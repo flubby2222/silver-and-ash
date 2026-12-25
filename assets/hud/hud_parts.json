@@ -1,7 +1,7 @@
 {
  "image": "hud_parts.png",
  "width": 512,
- "height": 333,
+ "height": 480,
  "designWidth": 854,
  "designHeight": 480,
  "notes": [
@@ -56,6 +56,11 @@
     227,
     202,
     111
+   ],
+   "level": [
+    238,
+    228,
+    160
    ]
   }
  },
@@ -109,36 +114,6 @@
    "layoutY": 459
   },
   {
-   "name": "frame_weapon_0",
-   "x": 441,
-   "y": 0,
-   "w": 44,
-   "h": 38,
-   "layoutX": 687,
-   "layoutY": 442,
-   "body": [
-    3,
-    5,
-    38,
-    30
-   ]
-  },
-  {
-   "name": "frame_weapon_0_active",
-   "x": 0,
-   "y": 39,
-   "w": 44,
-   "h": 38,
-   "layoutX": 687,
-   "layoutY": 442,
-   "body": [
-    3,
-    5,
-    38,
-    30
-   ]
-  },
-  {
    "name": "icon_blade",
    "x": 158,
    "y": 179,
@@ -155,36 +130,6 @@
    "h": 7,
    "layoutX": 698,
    "layoutY": 459
-  },
-  {
-   "name": "frame_weapon_1",
-   "x": 45,
-   "y": 39,
-   "w": 44,
-   "h": 38,
-   "layoutX": 728,
-   "layoutY": 442,
-   "body": [
-    3,
-    5,
-    38,
-    30
-   ]
-  },
-  {
-   "name": "frame_weapon_1_active",
-   "x": 90,
-   "y": 39,
-   "w": 44,
-   "h": 38,
-   "layoutX": 728,
-   "layoutY": 442,
-   "body": [
-    3,
-    5,
-    38,
-    30
-   ]
   },
   {
    "name": "icon_pistol",
@@ -205,36 +150,6 @@
    "layoutY": 458
   },
   {
-   "name": "frame_weapon_2",
-   "x": 135,
-   "y": 39,
-   "w": 44,
-   "h": 38,
-   "layoutX": 769,
-   "layoutY": 442,
-   "body": [
-    3,
-    5,
-    38,
-    30
-   ]
-  },
-  {
-   "name": "frame_weapon_2_active",
-   "x": 180,
-   "y": 39,
-   "w": 44,
-   "h": 38,
-   "layoutX": 769,
-   "layoutY": 442,
-   "body": [
-    3,
-    5,
-    38,
-    30
-   ]
-  },
-  {
    "name": "icon_rifle",
    "x": 445,
    "y": 190,
@@ -251,36 +166,6 @@
    "h": 6,
    "layoutX": 776,
    "layoutY": 461
-  },
-  {
-   "name": "frame_weapon_3",
-   "x": 225,
-   "y": 39,
-   "w": 44,
-   "h": 38,
-   "layoutX": 810,
-   "layoutY": 442,
-   "body": [
-    3,
-    5,
-    38,
-    30
-   ]
-  },
-  {
-   "name": "frame_weapon_3_active",
-   "x": 270,
-   "y": 39,
-   "w": 44,
-   "h": 38,
-   "layoutX": 810,
-   "layoutY": 442,
-   "body": [
-    3,
-    5,
-    38,
-    30
-   ]
   },
   {
    "name": "icon_blunder",
@@ -463,54 +348,6 @@
    ]
   },
   {
-   "name": "frame_xp",
-   "x": 0,
-   "y": 115,
-   "w": 66,
-   "h": 21,
-   "layoutX": 36,
-   "layoutY": 7,
-   "body": [
-    2,
-    5,
-    62,
-    14
-   ]
-  },
-  {
-   "name": "xp_empty",
-   "x": 0,
-   "y": 179,
-   "w": 56,
-   "h": 10,
-   "layoutX": 41,
-   "layoutY": 14
-  },
-  {
-   "name": "xp_full",
-   "x": 57,
-   "y": 179,
-   "w": 56,
-   "h": 10,
-   "layoutX": 41,
-   "layoutY": 14
-  },
-  {
-   "name": "frame_skill_0",
-   "x": 429,
-   "y": 78,
-   "w": 30,
-   "h": 36,
-   "layoutX": 103,
-   "layoutY": 0,
-   "body": [
-    3,
-    5,
-    24,
-    28
-   ]
-  },
-  {
    "name": "icon_flame",
    "x": 363,
    "y": 115,
@@ -551,21 +388,6 @@
    "h": 11,
    "layoutX": 167,
    "layoutY": 14
-  },
-  {
-   "name": "frame_currency",
-   "x": 263,
-   "y": 78,
-   "w": 132,
-   "h": 36,
-   "layoutX": 721,
-   "layoutY": 0,
-   "body": [
-    3,
-    5,
-    126,
-    28
-   ]
   },
   {
    "name": "icon_coin",
@@ -715,138 +537,6 @@
    "layoutY": 455
   },
   {
-   "name": "frame_life",
-   "x": 0,
-   "y": 198,
-   "w": 323,
-   "h": 25,
-   "layoutX": 36,
-   "layoutY": 1,
-   "body": [
-    2,
-    5,
-    326,
-    18
-   ],
-   "source": "tools/hud/hud_lebensbalken.py"
-  },
-  {
-   "name": "life_frame_end",
-   "x": 324,
-   "y": 198,
-   "w": 7,
-   "h": 25,
-   "layoutX": 359,
-   "layoutY": 1,
-   "source": "tools/hud/hud_lebensbalken.py"
-  },
-  {
-   "name": "life_bar_empty",
-   "x": 0,
-   "y": 248,
-   "w": 312,
-   "h": 14,
-   "layoutX": 41,
-   "layoutY": 8,
-   "source": "tools/hud/hud_lebensbalken.py"
-  },
-  {
-   "name": "life_cap_empty",
-   "x": 313,
-   "y": 263,
-   "w": 8,
-   "h": 14,
-   "layoutX": 353,
-   "layoutY": 8,
-   "source": "tools/hud/hud_lebensbalken.py"
-  },
-  {
-   "name": "life_bar_full",
-   "x": 0,
-   "y": 263,
-   "w": 312,
-   "h": 14,
-   "layoutX": 41,
-   "layoutY": 8,
-   "source": "tools/hud/hud_lebensbalken.py"
-  },
-  {
-   "name": "life_cap_full",
-   "x": 322,
-   "y": 263,
-   "w": 8,
-   "h": 14,
-   "layoutX": 353,
-   "layoutY": 8,
-   "source": "tools/hud/hud_lebensbalken.py"
-  },
-  {
-   "name": "life_tick_full",
-   "x": 342,
-   "y": 263,
-   "w": 1,
-   "h": 4,
-   "layoutX": 54,
-   "layoutY": 16,
-   "source": "tools/hud/hud_lebensbalken.py"
-  },
-  {
-   "name": "life_tick_long_full",
-   "x": 333,
-   "y": 263,
-   "w": 1,
-   "h": 9,
-   "layoutX": 74,
-   "layoutY": 11,
-   "source": "tools/hud/hud_lebensbalken.py"
-  },
-  {
-   "name": "life_tick_empty",
-   "x": 340,
-   "y": 263,
-   "w": 1,
-   "h": 4,
-   "layoutX": 54,
-   "layoutY": 16,
-   "source": "tools/hud/hud_lebensbalken.py"
-  },
-  {
-   "name": "life_tick_long_empty",
-   "x": 331,
-   "y": 263,
-   "w": 1,
-   "h": 9,
-   "layoutX": 74,
-   "layoutY": 11,
-   "source": "tools/hud/hud_lebensbalken.py"
-  },
-  {
-   "name": "life_rivet",
-   "x": 335,
-   "y": 263,
-   "w": 4,
-   "h": 4,
-   "layoutX": 36,
-   "layoutY": 20,
-   "source": "tools/hud/hud_lebensbalken.py"
-  },
-  {
-   "name": "frame_stamina",
-   "x": 0,
-   "y": 224,
-   "w": 366,
-   "h": 23,
-   "layoutX": 244,
-   "layoutY": 457,
-   "body": [
-    3,
-    5,
-    360,
-    15
-   ],
-   "source": "tools/hud/hud_lebensbalken.py"
-  },
-  {
    "name": "icon_axe",
    "x": 0,
    "y": 278,
@@ -925,6 +615,392 @@
    "layoutX": 698,
    "layoutY": 456,
    "source": "tools/hud/hud_wurfmesser.py"
+  },
+  {
+   "name": "frame_shield",
+   "x": 0,
+   "y": 334,
+   "w": 48,
+   "h": 52,
+   "layoutX": 5,
+   "layoutY": 5,
+   "body": [
+    1,
+    1,
+    46,
+    50
+   ],
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "frame_shield_low",
+   "x": 49,
+   "y": 334,
+   "w": 48,
+   "h": 52,
+   "layoutX": 5,
+   "layoutY": 5,
+   "body": [
+    1,
+    1,
+    46,
+    50
+   ],
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "frame_life",
+   "x": 123,
+   "y": 334,
+   "w": 226,
+   "h": 22,
+   "layoutX": 41,
+   "layoutY": 10,
+   "body": [
+    0,
+    1,
+    246,
+    19
+   ],
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "life_frame_end",
+   "x": 350,
+   "y": 334,
+   "w": 21,
+   "h": 22,
+   "layoutX": 267,
+   "layoutY": 10,
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "life_bar_empty",
+   "x": 0,
+   "y": 387,
+   "w": 229,
+   "h": 13,
+   "layoutX": 44,
+   "layoutY": 14,
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "life_bar_full",
+   "x": 230,
+   "y": 387,
+   "w": 229,
+   "h": 13,
+   "layoutX": 44,
+   "layoutY": 14,
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "life_cap_empty",
+   "x": 460,
+   "y": 387,
+   "w": 11,
+   "h": 13,
+   "layoutX": 273,
+   "layoutY": 14,
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "life_cap_full",
+   "x": 472,
+   "y": 387,
+   "w": 11,
+   "h": 13,
+   "layoutX": 273,
+   "layoutY": 14,
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "life_tick_full",
+   "x": 113,
+   "y": 401,
+   "w": 1,
+   "h": 7,
+   "layoutX": 54,
+   "layoutY": 15,
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "life_tick_empty",
+   "x": 111,
+   "y": 401,
+   "w": 1,
+   "h": 7,
+   "layoutX": 54,
+   "layoutY": 15,
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "life_tick_long_full",
+   "x": 486,
+   "y": 387,
+   "w": 1,
+   "h": 11,
+   "layoutX": 74,
+   "layoutY": 15,
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "life_tick_long_empty",
+   "x": 484,
+   "y": 387,
+   "w": 1,
+   "h": 11,
+   "layoutX": 74,
+   "layoutY": 15,
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "life_rivet",
+   "x": 95,
+   "y": 401,
+   "w": 7,
+   "h": 7,
+   "layoutX": 141,
+   "layoutY": 24,
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "life_rivet_top",
+   "x": 103,
+   "y": 401,
+   "w": 7,
+   "h": 7,
+   "layoutX": 141,
+   "layoutY": 10,
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "frame_xp",
+   "x": 0,
+   "y": 401,
+   "w": 94,
+   "h": 10,
+   "layoutX": 43,
+   "layoutY": 33,
+   "body": [
+    6,
+    1,
+    83,
+    8
+   ],
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "xp_empty",
+   "x": 115,
+   "y": 401,
+   "w": 77,
+   "h": 4,
+   "layoutX": 52,
+   "layoutY": 36,
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "xp_full",
+   "x": 193,
+   "y": 401,
+   "w": 77,
+   "h": 4,
+   "layoutX": 52,
+   "layoutY": 36,
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "frame_badge",
+   "x": 98,
+   "y": 334,
+   "w": 24,
+   "h": 24,
+   "layoutX": 124,
+   "layoutY": 26,
+   "body": [
+    1,
+    1,
+    22,
+    22
+   ],
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "frame_skill_0",
+   "x": 372,
+   "y": 334,
+   "w": 16,
+   "h": 16,
+   "layoutX": 155,
+   "layoutY": 30,
+   "body": [
+    1,
+    1,
+    14,
+    14
+   ],
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "frame_weapon_0",
+   "x": 0,
+   "y": 412,
+   "w": 40,
+   "h": 44,
+   "layoutX": 701,
+   "layoutY": 431,
+   "body": [
+    1,
+    13,
+    38,
+    30
+   ],
+   "source": "tools/hud/hud_arkade.py"
+  },
+  {
+   "name": "frame_weapon_0_active",
+   "x": 41,
+   "y": 412,
+   "w": 40,
+   "h": 44,
+   "layoutX": 701,
+   "layoutY": 431,
+   "body": [
+    1,
+    13,
+    38,
+    30
+   ],
+   "source": "tools/hud/hud_arkade.py"
+  },
+  {
+   "name": "frame_weapon_1",
+   "x": 82,
+   "y": 412,
+   "w": 40,
+   "h": 44,
+   "layoutX": 737,
+   "layoutY": 431,
+   "body": [
+    1,
+    13,
+    38,
+    30
+   ],
+   "source": "tools/hud/hud_arkade.py"
+  },
+  {
+   "name": "frame_weapon_1_active",
+   "x": 123,
+   "y": 412,
+   "w": 40,
+   "h": 44,
+   "layoutX": 737,
+   "layoutY": 431,
+   "body": [
+    1,
+    13,
+    38,
+    30
+   ],
+   "source": "tools/hud/hud_arkade.py"
+  },
+  {
+   "name": "frame_weapon_2",
+   "x": 164,
+   "y": 412,
+   "w": 40,
+   "h": 44,
+   "layoutX": 773,
+   "layoutY": 431,
+   "body": [
+    1,
+    13,
+    38,
+    30
+   ],
+   "source": "tools/hud/hud_arkade.py"
+  },
+  {
+   "name": "frame_weapon_2_active",
+   "x": 205,
+   "y": 412,
+   "w": 40,
+   "h": 44,
+   "layoutX": 773,
+   "layoutY": 431,
+   "body": [
+    1,
+    13,
+    38,
+    30
+   ],
+   "source": "tools/hud/hud_arkade.py"
+  },
+  {
+   "name": "frame_weapon_3",
+   "x": 246,
+   "y": 412,
+   "w": 40,
+   "h": 44,
+   "layoutX": 809,
+   "layoutY": 431,
+   "body": [
+    1,
+    13,
+    38,
+    30
+   ],
+   "source": "tools/hud/hud_arkade.py"
+  },
+  {
+   "name": "frame_weapon_3_active",
+   "x": 287,
+   "y": 412,
+   "w": 40,
+   "h": 44,
+   "layoutX": 809,
+   "layoutY": 431,
+   "body": [
+    1,
+    13,
+    38,
+    30
+   ],
+   "source": "tools/hud/hud_arkade.py"
+  },
+  {
+   "name": "frame_currency",
+   "x": 328,
+   "y": 412,
+   "w": 132,
+   "h": 36,
+   "layoutX": 721,
+   "layoutY": 0,
+   "body": [
+    3,
+    5,
+    126,
+    28
+   ],
+   "source": "tools/hud/hud_arkade.py"
+  },
+  {
+   "name": "frame_stamina",
+   "x": 0,
+   "y": 457,
+   "w": 366,
+   "h": 23,
+   "layoutX": 244,
+   "layoutY": 457,
+   "body": [
+    3,
+    5,
+    360,
+    15
+   ],
+   "source": "tools/hud/hud_arkade.py"
   }
  ]
 }

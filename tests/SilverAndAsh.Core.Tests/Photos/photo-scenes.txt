@@ -18,17 +18,18 @@ chest-first-find-black | ticks 1 menu None ----- | A chest 2.4 m away shortly be
 chest-first-find-splinters | ticks 38 menu None ----- | A chest 2.4 m away 35 ticks after the burst of an Epic piece found for the first time: the nine splinters of the filter in flight, the piece in its colour (issue #1312).
 chest-first-find-done | ticks 70 menu None ----- | A chest 2.4 m away 67 ticks after the burst of an Epic piece found for the first time: the splinters are gone, the piece hovers ready to take (issue #1312).
 chest-first-find-weapon-splinters | ticks 38 menu None ----- | A chest 2.4 m away 35 ticks after the burst of a Rare weapon (the rifle) found for the first time: the splinters of the filter in flight, the weapon in its colour (issue #1312).
-chest-first-find-axe-splinters | ticks 18 menu None ----- | A chest 2.4 m away 15 ticks after the burst of an Epic weapon without a lying model (the hunting axe) found for the first time: the shell is the cut box (issue #1312).
+chest-first-find-axe-splinters | ticks 18 menu None ----- | A chest 2.4 m away 15 ticks after the burst of an Epic weapon (the hunting axe) found for the first time: the shell is cut from its lying model (issues #1312, #999).
 well-ready | ticks 1 menu None ----- | Sirius' Relief 4 m away, ready: water in its basin and bowl, jets from the spouts.
 well-spent | ticks 1 menu None ----- | Sirius' Relief 4 m away, spent: dry.
 well-hint | ticks 1 menu None ----- | Sirius' Relief 2 m away, within reach: the hint [F] Use Sirius' Relief (issue #716).
 well-spent-2m | ticks 1 menu None ----- | Sirius' Relief 2 m away, spent: dry (issue #1423).
 well-ready-10m | ticks 1 menu None ----- | Sirius' Relief 10 m away, ready (issue #1423).
 well-spent-10m | ticks 1 menu None ----- | Sirius' Relief 10 m away, spent (issue #1423).
-teleporter-locked-3m | ticks 1 menu None ----- | A teleporter not found yet, 3 m away: dark crystal (issue #480).
-teleporter-unlocked-3m | ticks 1 menu None ----- | A found teleporter 3 m away: its crystal shines by itself (issue #480).
+teleporter-locked-3m | ticks 1 menu None ----- | A teleporter not found yet, 3 m away: blind silver, ash in the bowls (issues #480, #1575).
+teleporter-unlocked-3m | ticks 1 menu None ----- | A found teleporter 3 m away: cold flames in the bowls, the mirrors shine (issues #480, #1575).
 teleporter-locked-10m | ticks 1 menu None ----- | A teleporter not found yet, 10 m away (issue #480).
-teleporter-unlocked-10m | ticks 1 menu None ----- | A found teleporter 10 m away: the crystal still shines through the dark (issue #480).
+teleporter-unlocked-10m | ticks 1 menu None ----- | A found teleporter 10 m away: the flames still show through the dark (issues #480, #1575).
+teleporter-in-use | ticks 1 menu None ----- | Standing on a found teleporter, looking at the tall mirror: the flames stand high, a way opens in the glass (issue #1575).
 teleporter-hint | ticks 1 menu None ----- | On the start-hall teleporter of level 0 with every teleporter found: the hint [T] Travel (issue #480).
 menu-travel | ticks 1 menu Travel ----- | The destination choice on the start-hall teleporter: map, marks, Boss Gate chosen (issue #480).
 menu-travel-sealed | ticks 1 menu Travel ----- | The destination choice with the boss-gate room sealed: its mark grey, no Travel (issue #480).
@@ -74,6 +75,13 @@ door-normal-open-below | ticks 600 menu None ----S | The arch of a wooden double
 door-barred-open-below | ticks 600 menu None ----S | The arch of a wooden double door with a portcullis hanging up, leaves half open, seen from 1.5 m before its plane, looking up at the arch springer: the guide ring shows there (issues #730, #722).
 door-level-barred | ticks 600 menu None ----S | An open door of the first combat room of level 0 from inside, 4 to 6 m away, the room sealed and the grate down (issue #558).
 door-level-barred-shut | ticks 600 menu None ----S | A closed door of the first combat room of level 0 from inside, 4 to 6 m away, the room sealed and the grate down (issue #572).
+door-marks-normal | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of a wooden double door, from the side: every mark lies on what is drawn (issue #1569).
+door-marks-normal-front | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of a wooden double door, from the front: every mark lies on what is drawn (issue #1569).
+door-marks-locked | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of a locked door, from the side: every mark lies on what is drawn (issue #1569).
+door-marks-iron | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of an iron door, from the side: every mark lies on what is drawn (issue #1569).
+door-marks-boss | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of the boss portal, from the side: every mark lies on what is drawn (issue #1569).
+door-marks-grate | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of a shut wooden door with its grate down, from the side: every mark lies on what is drawn (issue #1569).
+door-marks-open | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of the open arch of a wooden door, from the side: every mark lies on what is drawn (issue #1569).
 ghoul-4m | ticks 1 menu None ----- | A ghoul 4 m away in a bare hall.
 ghoul-10m | ticks 1 menu None ----- | A ghoul 10 m away in a bare hall.
 ghoul-windup | ticks 600 menu None ----S | A ghoul drawing back for a blow, halfway through.
@@ -99,7 +107,7 @@ ghoul-chilled-step | ticks 1 menu None ----- | A chilled ghoul 4 m away on the e
 ghoul-chill-ended | ticks 600 menu None ----S | The same ghoul the tick its chill has run out: no frost left (issue #775).
 ghoul-stunned-4m | ticks 1 menu None ----- | A ghoul 4 m away, just stunned: three silver-grey sparks circling above its head, its time left above them (issues #509, #778).
 ghoul-stunned-10m | ticks 1 menu None ----- | A stunned ghoul 10 m away: can the sparks still be told at a distance? (issue #778)
-ghouls-chilled-stunned | ticks 1 menu None ----- | Two ghouls side by side 6 m away, one just chilled (2.0s), the other just stunned (0.5s): can the two effects be told apart? (issue #509)
+ghouls-chilled-stunned | ticks 1 menu None ----- | Two ghouls side by side 6 m away, one just chilled (4.0s), the other just stunned (1.5s): can the two effects be told apart? (issue #509)
 ghouls-chilled-stunned-4m | ticks 1 menu None ----- | Two ghouls side by side 4 m away, the left one just stunned, the right one just chilled: sparks above the head next to frost on the body (issue #778).
 ghouls-chilled-stunned-10m | ticks 1 menu None ----- | The same two ghouls 10 m away: frost and sparks still told apart by shape? (issue #778)
 ghouls-burning-stunned-4m | ticks 1 menu None ----- | Two ghouls side by side 4 m away, the left one just stunned, the right one just set alight: the sparks next to the burning shimmer (issue #778).
@@ -121,8 +129,8 @@ pistol-recoil | ticks 2 menu None ---I- | The pistol right after a shot: kicked 
 pistol-recoil-consecrated | ticks 2 menu None ---I- | The pistol right after a consecrated shot: the muzzle flash in its pale cold colours (issue #853).
 bullet-impact-wall | ticks 2 menu None ---I- | A pistol shot into the wall 3 m away, 2 ticks later: the spark of the impact still shows (issue #609).
 blade-charged | ticks 600 menu None ---IS | The silver blade fully charged, drawn back and trembling (issue #249).
-blade-swing-half | ticks 3 menu None ---I- | A quick blade swing halfway away: the forearm turns towards the shoulder (issue #265).
-blade-swing-full | ticks 8 menu None ---I- | A quick blade swing at its height: the forearm turns towards the shoulder (issue #265).
+blade-swing-half | ticks 3 menu None ---I- | A quick blade thrust two frames after it began: the hand still draws back before the blade goes forward (issues #265, #1583).
+blade-swing-full | ticks 11 menu None ---I- | A quick blade thrust in the frame its point arrives, the arm stretched forward (issues #265, #1583).
 club-rest | ticks 1 menu None ----- | The club in hand at rest, held like the blade (issue #403).
 club-swing-half | ticks 3 menu None ---I- | A quick club swing halfway out, the same movement as the blade's (issue #403).
 club-charged | ticks 600 menu None ---IS | The club fully wound up: the bend at the grip eases to 20 degrees, the head turns in (issue #417).
@@ -146,7 +154,7 @@ gorm | ticks 1 menu None ----- | Gorm, the Chained, 6 m away in his boss room.
 gorm-chilled | ticks 1 menu None ----- | Gorm 8 m away, just chilled by a Grave Chill: his body tinted cold, rime flecks on him, the disc of rime at his feet; in a hall as high as his boss room (issue #775).
 gorm-chilled-step | ticks 1 menu None ----- | Chilled Gorm 8 m away on the edge of a step of 0.25 m, his middle out over the lower floor: his disc of rime lies on both floors, cut at the edge; in a hall as high as his boss room (issue #785).
 gorm-burning | ticks 1 menu None ----- | Gorm 8 m away, just set alight by a Cleansing Flame: brass flames on his head, shoulders, arms and legs, his body tinted brass; in a hall as high as his boss room (issue #889).
-gorm-stunned | ticks 1 menu None ----- | Gorm 8 m away, just stunned - he staggers for a moment: three sparks circling above his head; in a hall as high as his boss room (issue #778).
+gorm-stunned | ticks 1 menu None ----- | Gorm 8 m away, just stunned - he walks on, slowed: three sparks circling above his head; in a hall as high as his boss room (issue #778).
 gorm-stunned-windup | ticks 3000 menu None ----S | Gorm stunned while he whirls his chain above his head, the warning before the swing, which goes on: the sparks above his head next to the chain; in a hall as high as his boss room (issue #778).
 gorm-swing-windup | ticks 3000 menu None ----S | Gorm whirling his chain above his head, the warning before the swing, the chain out to his right; in a hall as high as his boss room (issues #249, #254).
 gorm-swing | ticks 3000 menu None ----S | Gorm sweeping his chain from his left to his right, a third of the way; in a hall as high as his boss room (issues #249, #254).
@@ -156,12 +164,15 @@ gorm-shockwave | ticks 120 menu None ----S | Gorm's shock wave half way out (6 m
 gorm-crash-wave | ticks 1 menu None ----- | Gorm has run into a wall in his charge; the small shock wave round his feet is about half way out (issue #1253).
 gorm-crash-rebound | ticks 1 menu None ----- | Gorm thrown back from the wall after his charge, his wave already gone, seen from behind, his face to the wall (issue #1253).
 gorm-phase2 | ticks 600 menu None ----S | Gorm in phase 2 (half his health gone, red marks), 10 m away in his boss room, at the end of his roar (issue #249).
+gorm-roar-deflect | ticks 90 menu None ---IS | Gorm roaring into phase 2, 6 m away: a pistol shot has just bounced off him - the cold sheen on him and the sparks where it struck (issue #1584).
+gorm-roar-axe | ticks 90 menu None ---IS | Gorm roaring into phase 2, the hunter's axe has just reached him and bounces off: the sparks come with its edge, not with the swing (issue #1618).
 gorm-stones-early | ticks 1 menu None ----- | Gorm in phase 2 has just shaken six stones loose: their landing zones on the floor, a ring each with the disc inside a third full, seen at eye height in his boss room (issue #1045).
 gorm-stones-late | ticks 1 menu None ----- | The same stones shortly before they land: the discs nearly fill their rings (issue #1045).
 stairs-4m | ticks 600 menu None ----S | The spiral staircase of stone, standing in the boss room after Gorm's death, seen from 4 m, its lamp lit (issue #300).
 stairs-10m | ticks 600 menu None ----S | Like stairs-4m, from 10 m: what is left of its outline at that distance (issue #300).
-gorm-loot-4m | ticks 90 menu None --O-- | Gorm dead on his back in his boss room, seen from 4 m, from his front and side: his piece of equipment, his blood vial and his silver lie next to the body, none of them under it (issue #833).
-gorm-loot-8m | ticks 90 menu None --O-- | The same from 8 m, from his other side: the loot is still seen next to the body (issue #833).
+gorm-loot-4m | ticks 120 menu None --O-- | Gorm dead on his face in his boss room, seen from 4 m, from behind him: his piece of equipment, his blood vial and his silver lie next to the body, none of them under it (issues #833, #1530).
+gorm-loot-8m | ticks 120 menu None --O-- | The same from 8 m, from behind him and his left: the loot is still seen next to the body (issue #833).
+gorm-loot-before | ticks 120 menu None --O-- | The same from before him, at eye height 3 m beyond his body: equipment, silver and blood vial are seen past it, none of them hidden by it (issue #1530).
 hud-weapons | ticks 1 menu None ----- | The HUD with every weapon place taken: club in hand, pistol, rifle and blunderbuss.
 hud-axe | ticks 1 menu None ----- | Like hud-weapons, but the hunter's axe in hand: its icon, a small picture of the model (issue #776).
 hud-rifle | ticks 30 menu None ---I- | Like hud-weapons, but the rifle chosen (2): a placeholder next to the club (issue #249).
@@ -186,9 +197,12 @@ hud-reload-mid | ticks 56 menu None ---I- | The pistol half way through its relo
 hud-hit | ticks 1200 menu None ----S | A ghoul's blow has just landed: the picture darkened for a moment, the ghoul still visible (issue #370).
 hud-lowlife | ticks 48 menu None ----- | Little life left: the dark red edge at the height of its slow pulse (issue #370).
 hud-skillpoint-glow | ticks 1200 menu None ---IS | A ghoul shot dead brings a level up: the short gold shine at the edge (issue #370).
-inventory | ticks 1 menu None ---I- | The equipment page of the menu (G) open, every place of the bag taken (issue #348).
-inventory-items | ticks 1 menu None ---I- | The equipment page with every item carried, the Iron Flask three times and the Leech twice: each listed once with its number and effect (issue #976).
-inventory-items-scrolled | ticks 1 menu None ---I- | Like inventory-items, the list turned as far down as it goes: on a window too narrow for all lines the last ones are in view (issue #976).
+inventory | ticks 1 menu None ---I- | The equipment page of the menu (G) open, every weapon place taken (issues #348, #1665).
+inventory-items | ticks 1 menu None ---I- | The equipment page with every item carried, the Iron Flask three times and the Leech twice: one niche each with its number (issues #976, #1632).
+inventory-items-many | ticks 1 menu None ---I- | The equipment page with fourteen item niches (kinds repeated): two rows in view and the bar (issue #1632).
+inventory-items-scrolled | ticks 1 menu None ---I- | Like inventory-items-many, turned to the end, the pointer on the last item (issue #1632).
+inventory-card-weapon | ticks 1 menu None ---I- | The equipment page with the pointer on the rifle on key 2: it stands in the window with its values (issue #1632).
+inventory-card-item | ticks 1 menu None ---I- | The equipment page with the pointer on the second item niche: the item stands in the window (issue #1632).
 map | ticks 1 menu None ---I- | The map page of the menu (Tab) early in a run: values and five chosen boons on the right, the map left of them (issues #347, #348, #1261).
 map-skillpoint | ticks 1 menu None ---I- | The map page of the menu (Tab) while a boon waits: the yellow "[X] to level up" clear of the menu page (issues #387, #1261).
 map-doors | ticks 1 menu None ---I- | The map page with the whole level discovered: wooden doors, the iron door and the locked iron door each with its own sign (issue #1488).
@@ -214,7 +228,12 @@ crypt-warden-enemy-windup | ticks 900 menu None ----S | A crypt warden of the le
 crypt-warden-swing-hit | ticks 900 menu None ----S | A crypt warden of the level in the tick its blow lands, 4 m away in a bare hall: the lantern swung wide, the eye gone out (issue #1331).
 crypt-warden-swing-recovery | ticks 900 menu None ----S | A crypt warden of the level in the recovery after its blow, 4 m away in a bare hall: halfway back into the guard, the lantern still out wide (issue #1331).
 crypt-warden-enemy-hit | ticks 60 menu None ---IS | A crypt warden of the level just hit by a shot, 4 m away in a bare hall: it flashes and jerks back (issue #1398).
-crypt-warden-enemy-hit-critical | ticks 120 menu None ---IS | A crypt warden of the level 2 m away in the tick a blade blow right after a shot strikes it: the critical flash in red (issue #1398).
+crypt-warden-enemy-hit-critical | ticks 120 menu None ---IS | A crypt warden of the level 2 m away in the tick the point of a critical blade blow arrives: the critical flash in red (issues #1398, #1583).
+crypt-warden-ring-release | ticks 900 menu None ----S | A crypt warden's light ring just gone out, 3.6 m away in a bare hall: the low wave of light on its way to the player (issue #1566).
+crypt-warden-ring-heal | ticks 900 menu None ----S | A crypt warden's light ring healing one wounded ghoul 4.8 m away: the crosses over it and the sparks running in (issue #1608).
+crypt-warden-ring-heal-three | ticks 900 menu None ----S | A crypt warden's light ring healing three wounded ghouls at once: a healing sign over each (issue #1608).
+crypt-warden-ring-heal-start | ticks 900 menu None ----S | The same ring as the wave just reaches the wounded ghoul: the body brightens, the first cross at its head (issue #1608).
+crypt-warden-ring-heal-warden | ticks 900 menu None ----S | A crypt warden's light ring healing a second, wounded warden behind it: the sign over its head (issue #1608).
 model-probe-4m | ticks 1 menu None P---- | One target on a bare floor, 4 m away - stands in for a model under game conditions.
 model-probe-10m | ticks 1 menu None P---- | One target on a bare floor, 10 m away - stands in for a model under game conditions.
 showroom-a-corridor | ticks 1 menu None ----- | The showroom, wall variant A: the corridor (3.5 m) with its doors and cracked wall.
@@ -281,6 +300,7 @@ column-broken-10m | ticks 1 menu None ----- | The breaking column of the showroo
 showroom-stairs | ticks 1 menu None ----- | The spiral staircase in the showroom's hall from 5 m, looking up to its top: the staircase and its label under the 6 m ceiling, nothing through it (issue #727).
 showroom-boss-door | ticks 1 menu None ----- | The boss door of the showroom's section A from 4.5 m in front of its middle, looking at it 2.5 m up: the portal over two cells with its label (issue #599).
 equipment-rifle | ticks 1 menu None ----- | The rifle (Rare) lying in the showroom, 0.8 m away: "[F] Take Rifle (Rare)" in bone white (issues #317, #832).
+equipment-swap | ticks 1 menu None ----- | The rifle within reach with every ranged place taken: "[F] Swap Pistol for Rifle (Rare)" and "[F] Swap" on its card (issue #1576).
 equipment-common | ticks 1 menu None ----- | Hunter's Boots (Common) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
 equipment-rare | ticks 1 menu None ----- | Silver Rosary (Rare) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
 equipment-epic | ticks 1 menu None ----- | Hunter's Eye (Epic) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
@@ -291,7 +311,17 @@ equipment-crossbow | ticks 1 menu None ----- | StakeCrossbow lying in the showro
 menu-levelup-equipment | ticks 1 menu LevelUp ----- | The rifle within reach while the level up window is open (issue #1311): the window alone, no card and no stat panel of the rifle behind it.
 equipment-taken-epic | ticks 45 menu None ---I- | Hunter's Eye (Epic) just taken with F: its card on the left, framed in purple (issues #317, #1305).
 equipment-taken-vampiric | ticks 15 menu None ---I- | The Leech (Vampiric) just taken with F: its card and the short blood-red glow from the edges (issue #317).
-course-1-arms | ticks 215 menu None ----- | Station 1 of the test course from its south-west corner: every weapon in two rows by the north wall, the Leech on the south wall, the start teleporter on the way and the sign (issues #718, #722, #204).
+effect-card-marked | ticks 1 menu None ----- | Club with Marked lying in the showroom: the effect in the prompt and on its card with chance and summary (issue #1580).
+effect-card-flame | ticks 1 menu None ----- | HuntersAxe with CleansingFlame lying in the showroom: the effect in the prompt and on its card with chance and summary (issue #1580).
+effect-card-chill | ticks 1 menu None ----- | Whip with GraveChill lying in the showroom: the effect in the prompt and on its card with chance and summary (issue #1580).
+effect-card-stun | ticks 1 menu None ----- | Rifle with Stun lying in the showroom: the effect in the prompt and on its card with chance and summary (issue #1580).
+effect-card-leech | ticks 1 menu None ----- | Blunderbuss with Leech lying in the showroom: the effect in the prompt and on its card with chance and summary (issue #1580).
+effect-inventory | ticks 1 menu None ---I- | The equipment page with a weapon of another effect in every place and the pointer on the hunting axe (issue #1580).
+effect-hud | ticks 1 menu None ----- | The HUD's four weapon fields: Marked in the hand, Stun, Flame and Chill on the ranged places (issue #1580).
+effect-hud-2 | ticks 1 menu None ----- | The HUD's weapon fields: Leech in the hand, Marked and Chill, and a pistol without an effect (issue #1580).
+effect-taken | ticks 45 menu None ---I- | The rifle with Stun just taken with F: the toast and the card after taking it (issue #1580).
+effect-room | ticks 220 menu None ----- | The start room of level 0: the hunting axe with Flame in hand, the club with Marked it was swapped for at the feet, with prompt, card and stats (issue #1580).
+course-1-arms | ticks 215 menu None ----- | Station 1 of the test course from its south-west corner: every weapon in two rows by the north wall, the Leech on the south wall, the start teleporter beside the way and the sign (issues #718, #722, #204).
 course-1-arms-row | ticks 215 menu None ----- | Station 1 of the test course close to its two rows of weapons by the north wall, from the way northwards and down at them (issues #736, #204).
 course-1-axe | ticks 215 menu None ----- | Like course-1-arms-row, the hunter's axe in hand: its model in the light of the test course (issue #776).
 course-1-crossbow | ticks 215 menu None ----- | Like course-1-arms-row, the stake crossbow in hand: its model in the light of the test course (issues #203, #793).
@@ -332,12 +362,17 @@ knives-reload-up | ticks 271 menu None ---I- | The throwing knives in the reload
 hud-knives | ticks 1 menu None ----- | Like hud-weapons, but the throwing knives in hand: their icon, a small picture of the knife (issue #821).
 loot-shimmer-3m | ticks 30 menu None --O-- | Loot of every tier with equipment 3 m away, an item of each (boxes) and the throwing knives: each floats without a plate, lights up, glows on the floor and throws sparks in the colour of its tier (issue #825).
 loot-shimmer-8m | ticks 30 menu None --O-- | The same loot of every tier with equipment 8 m away: can each piece and its tier still be told? (issue #825)
-loot-shimmer-weapons-3m | ticks 30 menu None --O-- | Weapons lying as loot 3 m away - club, rifle (its own model, issue #892), hunting axe, crossbow as bars until they have models, and the throwing knives as three knives, tips together (issue #825).
+loot-shimmer-weapons-3m | ticks 30 menu None --O-- | Weapons lying as loot 3 m away - club, rifle and hunting axe as their models (issues #892, #999), the crossbow as its model, and the throwing knives as three knives, tips together (issue #825).
 loot-shimmer-knives-2m | ticks 30 menu None --O-- | The throwing knives lying as loot, seen from 2 m: three knives, tips together at the bottom, leaning apart (form a2 of the trial piece, issue #825).
 loot-shimmer-blade-2m | ticks 30 menu None --O-- | The silver blade lying as loot, seen from 2 m: its own straight model - pommel, grip, cross-guard and blade on one axis - 0.8 m long, tip lifted, floating clear of the floor (issue #841).
 loot-shimmer-rifle-2m | ticks 30 menu None --O-- | The rifle lying as loot, seen from 2 m: its own model (the shaft grip of the trial piece), 0.75 m long, muzzle lifted, floating clear of the floor and lighting up in the colour of its tier (issue #892).
 loot-shimmer-blunderbuss-2m | ticks 30 menu None --O-- | The blunderbuss lying as loot, seen from 2 m: its own model (the bell mouth and stock neck of the trial piece), 0.55 m long, muzzle lifted, floating clear of the floor and lighting up in the colour of its tier (issue #892).
-loot-shimmer-long-3m | ticks 30 menu None --O-- | The rifle and the blunderbuss lying side by side 3 m away, with the throwing knives: can the two long weapons be told apart from each other and from the bars and knives? (issue #892)
+loot-shimmer-long-3m | ticks 30 menu None --O-- | The rifle and the blunderbuss lying side by side 3 m away, with the throwing knives: can the two long weapons be told apart from each other and from the knives? (issue #892)
+loot-shimmer-melee-3m | ticks 30 menu None --O-- | The club, the hunting axe and the whip lying as loot side by side 3 m away: each as its own model, lit up in the colour of its tier (Common, Epic, Epic) with its glow on the floor (issue #999).
+loot-shimmer-melee-5m | ticks 30 menu None --O-- | The same three melee weapons as loot 5 m away: can each be told from the others and from a plain bar? (issue #999)
+loot-shimmer-pistol-crossbow-3m | ticks 30 menu None --O-- | The pistol, the blunderbuss and the stake crossbow lying as loot side by side 3 m away: can the pistol be told from the blunderbuss and the crossbow from a plain bar? (issue #999)
+loot-shimmer-pistol-crossbow-5m | ticks 30 menu None --O-- | The same three pieces as loot 5 m away (issue #999).
+loot-shimmer-all-weapons-3m | ticks 30 menu None --O-- | All nine weapons lying as loot in two rows, the front row 3 m away: silver blade, club, hunting axe, whip and throwing knives in front, pistol, blunderbuss, rifle and stake crossbow behind - can each be told apart, is none in the floor? (issue #999)
 loot-shimmer-pair-3m | ticks 30 menu None --O-- | Two pieces of loot 0.4 m apart, 3 m away: their glows on the floor overlap without flickering (issue #825).
 loot-shimmer-frost-4m | ticks 3 menu None --O-- | A piece of loot next to a chilled ghoul 4 m away: its glow on the floor lies over the disc of rime without flickering (issue #825).
 loot-shimmer-step-4m | ticks 30 menu None --O-- | Two pieces of loot 4 m away, the right one at a pillar, the left one in front of a step of 0.25 m: the glow is cut off at the wall and does not climb the step (issue #825).
@@ -350,7 +385,7 @@ loot-prompt-vampiric | ticks 30 menu None ----- | Leech (Vampiric) lying 1.2 m a
 weapon-pictures-hud | ticks 40 menu None ----- | The HUD's weapon fields as turning models: silver blade, pistol, stake crossbow and throwing knives, tilted, each at its own angle, lighting up in the colour of its tier - no glow on a floor, no sparks (issue #838).
 weapon-pictures-hud-melee | ticks 40 menu None ----- | Like weapon-pictures-hud, but models next to flat signs: the hunter's axe, the pistol, the rifle and the blunderbuss all turn as models (issues #838, #892).
 weapon-pictures-hud-long | ticks 40 menu None ----- | The HUD's weapon fields with the three guns side by side: pistol, rifle and blunderbuss as turning models at HUD size - can the three be told apart? (issue #892).
-weapon-pictures-inventory | ticks 40 menu None ---I- | The equipment page (G): a tile with the turning model in every box that holds a weapon - all nine models; no name reaches its tile (issues #838, #892).
+weapon-pictures-inventory | ticks 40 menu None ---I- | The equipment page (G): the turning model in every weapon place - hunting axe, rifle, stake crossbow and throwing knives; no name reaches its tile (issues #838, #892).
 texture-wall-d | ticks 1 menu None --O-- | Wall D (ashlar blocks) on the far wall of a bare hall. (issue #891)
 texture-floor-d | ticks 1 menu None --O-- | Floor D (square slabs) in front of the player. (issue #891)
 texture-floor-e | ticks 1 menu None --O-- | Floor E (polygonal slabs) in front of the player. (issue #891)
@@ -375,3 +410,36 @@ height-45 | ticks 600 menu None ----S | An open wooden door between a room of 4.
 height-60 | ticks 600 menu None ----S | An open wooden door between a room of 6 m before it and a room of 4.5 m behind it (issue #1405).
 height-80 | ticks 600 menu None ----S | An open wooden door between a room of 8 m before it and a room of 3.5 m behind it (issue #1405).
 height-stairs-80 | ticks 600 menu None ----S | The spiral staircase after Gorm's death in a boss room of 8 m: it reaches the ceiling (issue #1405).
+lights-torches | ticks 1 menu None ----- | A room of 10 x 14 m with two pillars and six torches on its walls: warm pools, the pillars' shadows (issue #1409).
+lights-candles | ticks 1 menu None ----- | The same room with six candle stands on the floor along its walls instead of torches (issue #1409).
+lights-chests | ticks 1 menu None ----- | The chest place: three chests between two candle stands, a torch on the wall behind them (issue #1409).
+lights-wall-lit | ticks 1 menu None ----- | Two rooms with a wall between them and a torch 30 cm from it in the left one: seen from the lit room (issue #1409).
+lights-wall-dark | ticks 1 menu None ----- | The same two rooms seen from the other side of the wall: no light comes through (issue #1409).
+lights-crowd | ticks 1 menu None ----- | Sixty torches and fireplaces in one room, eight of them on every spot: the most the picture ever computes (issue #1409).
+wall-tile-fan-tower-2m | ticks 1 menu None ----- | The wall piece FanTower from 2 m, by the lantern alone (issue #1543).
+wall-tile-fan-tower-9m | ticks 1 menu None ----- | The wall piece FanTower from 9 m, by the lantern alone (issue #1543).
+wall-tile-tomb-high-2m | ticks 1 menu None ----- | The wall piece TombHigh from 2 m, by the lantern alone (issue #1543).
+wall-tile-tomb-high-9m | ticks 1 menu None ----- | The wall piece TombHigh from 9 m, by the lantern alone (issue #1543).
+wall-tile-collapse-high-2m | ticks 1 menu None ----- | The wall piece CollapseHigh from 2 m, by the lantern alone (issue #1543).
+wall-tile-collapse-high-9m | ticks 1 menu None ----- | The wall piece CollapseHigh from 9 m, by the lantern alone (issue #1543).
+wall-tile-gargoyle-2m | ticks 1 menu None ----- | The wall piece Gargoyle from 2 m, by the lantern alone (issue #1543).
+wall-tile-gargoyle-9m | ticks 1 menu None ----- | The wall piece Gargoyle from 9 m, by the lantern alone (issue #1543).
+wall-tile-blind-window-2m | ticks 1 menu None ----- | The wall piece BlindWindow from 2 m, by the lantern alone (issue #1543).
+wall-tile-blind-window-9m | ticks 1 menu None ----- | The wall piece BlindWindow from 9 m, by the lantern alone (issue #1543).
+wall-tile-skull-frieze-2m | ticks 1 menu None ----- | The wall piece SkullFrieze from 2 m, by the lantern alone (issue #1543).
+wall-tile-skull-frieze-9m | ticks 1 menu None ----- | The wall piece SkullFrieze from 9 m, by the lantern alone (issue #1543).
+wall-tile-fan-stack-2m | ticks 1 menu None ----- | The wall piece FanStack from 2 m, by the lantern alone (issue #1543).
+wall-tile-fan-stack-9m | ticks 1 menu None ----- | The wall piece FanStack from 9 m, by the lantern alone (issue #1543).
+wall-tile-tomb-low-2m | ticks 1 menu None ----- | The wall piece TombLow from 2 m, by the lantern alone (issue #1543).
+wall-tile-tomb-low-9m | ticks 1 menu None ----- | The wall piece TombLow from 9 m, by the lantern alone (issue #1543).
+wall-tile-collapse-low-2m | ticks 1 menu None ----- | The wall piece CollapseLow from 2 m, by the lantern alone (issue #1543).
+wall-tile-collapse-low-9m | ticks 1 menu None ----- | The wall piece CollapseLow from 9 m, by the lantern alone (issue #1543).
+wall-tiles-6m | ticks 1 menu None ----- | The high wall pieces side by side on the wall of a room 6 m high (issue #1543).
+wall-tiles-8m | ticks 1 menu None ----- | The same wall in a room 8 m high: the pieces end below the ceiling (issue #1543).
+wall-tiles-corridor | ticks 1 menu None ----- | The low wall pieces of a corridor 3.5 m high (issue #1543).
+wall-tiles-level | ticks 1 menu None ----- | A high wall piece as the game sets it, in a room of level 0, seen along its wall (issue #1543).
+wall-marks-tomb | ticks 910 menu None ---I- | Pistol shots, two knives and a stake at the tomb niche, seen from the side: each lies on the stone that is drawn (issue #1629).
+wall-marks-collapse | ticks 910 menu None ---I- | Pistol shots, two knives and a stake at the collapsed wall and its rubble, seen from the side: each lies on the stone that is drawn (issue #1629).
+wall-marks-gargoyle | ticks 910 menu None ---I- | Pistol shots, two knives and a stake at the gargoyle, seen from the side: each lies on the stone that is drawn (issue #1629).
+door-knives | ticks 330 menu None ---I- | Three knives thrown at a shut wooden door, from the side: none hangs in the air (issue #1613).
+door-knives-opened | ticks 450 menu None ---I- | Three knives thrown at a wooden door that has opened since, from the side: none hangs in the air (issue #1613).

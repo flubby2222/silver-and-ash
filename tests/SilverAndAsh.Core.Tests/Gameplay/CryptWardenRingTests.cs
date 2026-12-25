@@ -591,4 +591,81 @@ public class CryptWardenRingTests
         Assert.Equal(Values.MaxHealth, first.Health);
         Assert.True(world.Player.Health < world.Player.MaxHealth);
     }
+
+    // Issue #1566, from the playtest of 0.14.0: "its area attack should damage the player". The rule over the real ticks of
+    // the world: the player at the edge and further in, a ghoul standing between, and just outside the circle.
+    [Theory]
+    [InlineData(-0.05f, true)]
+    [InlineData(-1.1f, true)]
+    [InlineData(0.05f, false)]
+    public void Through_the_world_the_ring_hurts_up_to_its_edge_with_a_ghoul_between(float metresFromEdge, bool hurt)
+    {
+        var still = RingOnly with { Ghoul = RingOnly.Ghoul with { Speed = 0.01f, AttackDamage = 0 } };
+        var level = LevelParser.Parse(string.Join('\n', Enumerable.Range(0, 14).Select(row => row == 2 ? "...P..." : ".......")))
+            .WithEnemies([(3, 6)], [], null, [(3, 7)]);
+        var world = new GameWorld(level, 0, still);
+        var warden = world.CryptWardens[0];
+        var distance = Values.RingRadius + metresFromEdge;
+        world.Player.PlaceAt(warden.Position - new Vector3(0f, 0f, distance));
+        Assert.True(RunUntil(world, PlayerInput.None, IntervalTicks + 20, w => w.Events.Any(e => e is CryptWardenRingWindUp)));
+
+        // It stands during the announcement: set the player to the exact distance from where it stands.
+        world.Player.PlaceAt(warden.Position - new Vector3(0f, 0f, distance));
+        var ghoul = world.Ghouls[0];
+        Assert.InRange(ghoul.Position.Z, world.Player.Position.Z + 0.5f, warden.Position.Z - 0.5f);
+        var damage = 0;
+        Assert.True(RunUntil(world, PlayerInput.None, WindUpTicks + 10, w =>
+        {
+            damage += w.Events.OfType<PlayerHit>().Sum(hit => hit.Damage);
+            return w.Events.Any(e => e is CryptWardenRingReleased);
+        }));
+
+        Assert.Equal(hurt ? Values.RingDamage : 0, damage);
+        Assert.Equal(world.Player.MaxHealth - damage, world.Player.Health);
+    }
+
+    // Issue #1566: the ring went out without a trace - the picture of its release needs to know when and where.
+    [Fact]
+    public void A_ring_that_went_out_is_remembered_and_ages_with_every_tick()
+    {
+        var rig = new Rig(Values.RingRadius - 1f);
+        rig.RunUntil<CryptWardenRingWindUp>(IntervalTicks + 10);
+        Assert.Null(rig.Warden.LastRelease);
+
+        rig.RunUntil<CryptWardenRingReleased>(WindUpTicks + 10);
+        var released = rig.Warden.LastRelease;
+        rig.Step();
+        rig.Step();
+
+        Assert.Equal((1, rig.Warden.Position), released);
+        Assert.Equal((3, released!.Value.Place), rig.Warden.LastRelease);
+    }
+
+    [Fact]
+    public void The_wave_of_a_ring_runs_on_when_the_warden_dies()
+    {
+        var rig = new Rig(Values.RingRadius - 1f);
+        rig.RunUntil<CryptWardenRingReleased>(IntervalTicks + WindUpTicks + 10);
+
+        rig.Warden.TakeDamage(rig.Warden.Health, rig.All);
+        rig.Step();
+
+        Assert.True(rig.Warden.IsDead);
+        Assert.Equal(2, rig.Warden.LastRelease?.Age);
+    }
+
+    [Fact]
+    public void An_announcement_that_is_broken_off_leaves_no_wave()
+    {
+        var rig = new Rig(Values.RingRadius - 1f);
+        rig.RunUntil<CryptWardenRingWindUp>(IntervalTicks + 10);
+
+        rig.Warden.TakeDamage(rig.Warden.Health, rig.All);
+        for (var tick = 0; tick < WindUpTicks * 2; tick++)
+        {
+            rig.Step();
+        }
+
+        Assert.Null(rig.Warden.LastRelease);
+    }
 }

@@ -274,6 +274,27 @@ public class ChestAndBossLootTests
     }
 
     [Theory]
+    [InlineData(ItemTier.Rare, ItemTier.Common)]
+    [InlineData(ItemTier.Epic, ItemTier.Rare)]
+    [InlineData(ItemTier.Vampiric, ItemTier.Epic)]
+    public void A_chest_whose_tier_is_used_up_holds_a_piece_from_the_highest_tier_below(ItemTier tier, ItemTier below)
+    {
+        // Issue #1568: no chest is empty while the pool gives something - here everything from the chest's tier up is gone.
+        for (var seed = 0; seed < 20; seed++)
+        {
+            var world = ChestWorld(seed, tier, AlwaysEquipment(tier));
+            foreach (var piece in world.LootPool.Left.Where(piece => piece.Tier >= tier).ToList())
+            {
+                world.LootPool.Take(piece);
+            }
+
+            var events = OpenChest(world);
+
+            Assert.Equal(below, Assert.Single(events.OfType<EquipmentDropped>()).Piece.Tier);
+        }
+    }
+
+    [Theory]
     [InlineData(ItemTier.Rare)]
     [InlineData(ItemTier.Epic)]
     [InlineData(ItemTier.Vampiric)]
@@ -359,11 +380,11 @@ public class ChestAndBossLootTests
     }
 
     /// <summary>
-    /// Issue #833: he falls onto his back, so his piece no longer lies behind him (under his body) but before his feet,
-    /// beyond his standing body and to his right - the vial lies in the middle (issue #635), the silver to his left.
+    /// Issue #1530 (decision of the lead, replaces the rule of #833): he falls onto his face, so his piece lies beside
+    /// where his feet stood, beyond his standing body and to his right - the silver to his left, the vial behind.
     /// </summary>
     [Fact]
-    public void Gorm_s_equipment_lies_before_his_feet_to_his_right_on_his_floor()
+    public void Gorm_s_equipment_lies_beside_his_feet_to_his_right_on_his_floor()
     {
         var world = BossWorld(3);
         var gorm = world.Gorm!;
@@ -374,11 +395,12 @@ public class ChestAndBossLootTests
         var flat = new Vector2(drop.Position.X - gorm.Position.X, drop.Position.Z - gorm.Position.Z);
         var forward = new Vector2(gorm.Facing.X, gorm.Facing.Z);
         var right = new Vector2(-gorm.Facing.Z, gorm.Facing.X);
-        Assert.Equal(BossLootPlacement.BeforeHisFeet, Vector2.Dot(flat, forward), 0.01f);
-        Assert.Equal(BossLootPlacement.ToHisSide, Vector2.Dot(flat, right), 0.01f);
+        Assert.Equal(0f, Vector2.Dot(flat, forward), 0.01f);
+        // In the open hall there is floor a step farther out, past his arm and hook (issue #1530).
+        Assert.Equal(BossLootPlacement.ToHisSide + BossLootPlacement.ClearOfHisArm, Vector2.Dot(flat, right), 0.01f);
         Assert.True(
-            BossLootPlacement.BeforeHisFeet - EquipmentDrop.BoxRadius > BodySizes.Gorm.Radius,
-            "The piece's box reaches into his standing body: he would sink back through it.");
+            BossLootPlacement.ToHisSide - EquipmentDrop.BoxRadius > BodySizes.Gorm.Radius,
+            "The piece's box reaches into his standing body: he would drop through it.");
         var silver = Assert.Single(world.Loot);
         Assert.Equal(BossLootPlacement.BesideHisFeet(gorm.Position, gorm.Facing, -1f).X, silver.Position.X, 0.01f);
         Assert.Equal(BossLootPlacement.BesideHisFeet(gorm.Position, gorm.Facing, -1f).Z, silver.Position.Z, 0.01f);
@@ -455,9 +477,9 @@ public class ChestAndBossLootTests
     /// Issue #713: Gorm dies right where the staircase will rise, and where his piece moves out to first there is no
     /// floor for it: a wall, an open cell outside the boss room, or a raised floor - on all four sides of him, so turning
     /// round him would not help either. The piece moves out in a later direction, the nearest free one: onto the room's
-    /// own floor at his height, with a gap between its box and the staircase's box. Since issue #833 the piece lies
-    /// before his feet to his right instead of behind him, so that direction is the staircase's corner before him to
-    /// his right (135° off "behind him", where it was 45° before).
+    /// own floor at his height, with a gap between its box and the staircase's box. Since issue #1530 the piece is
+    /// wanted beside his feet to his right and he falls forward, so that direction is the staircase's corner behind
+    /// him to his right (45° off "behind him"; it was 135° while he fell onto his back).
     /// </summary>
     [Theory]
     [InlineData("wall")]
@@ -495,7 +517,7 @@ public class ChestAndBossLootTests
 
         Assert.Equal(gorm.Position.Y, drop.Position.Y, 0.01f);
         var offBehind = MathF.Atan2(MathF.Abs(drop.Position.X - stairs.X), drop.Position.Z - stairs.Z) * 180f / MathF.PI;
-        Assert.Equal(135f, offBehind, 0.5f);
+        Assert.Equal(45f, offBehind, 0.5f);
         Assert.True(drop.Position.X > stairs.X, "The piece moved out to his left, though it lies to his right.");
     }
 
@@ -525,7 +547,7 @@ public class ChestAndBossLootTests
     /// Issue #608: Gorm dies edge to edge with a standing column - in front of him (where the vial falls), behind him
     /// (where the piece falls) or to a side. None of his loot lies in the column, another column, a wall or the
     /// staircase, and a player who walks into the hall takes every piece: the piece with F, the vial and the silver by
-    /// walking over them.
+    /// walking over them. Only a weapon given up in the swap stays on the floor (issue #1665).
     /// </summary>
     [Theory]
     [MemberData(nameof(ColumnsAtGorm))]
@@ -598,6 +620,8 @@ public class ChestAndBossLootTests
         taken.AddRange(VisitFrom(world, drop.Position, at, column));
         LookAt(world.Player, drop.Position + new Vector3(0f, EquipmentDrop.BoxHeight / 2f, 0f));
         Assert.Same(drop, world.InteractionTarget(world.Player));
+        var held = CarriedWeapons(world.Player);
+        var meleeBefore = world.Player.Melee;
         taken.AddRange(Run(world, PressF, 1));
         taken.AddRange(VisitFrom(world, vial.Position, at, column, onto: true));
         taken.AddRange(VisitFrom(world, silver.Position, at, column, onto: true));
@@ -605,10 +629,31 @@ public class ChestAndBossLootTests
         Assert.Contains(taken, e => e is EquipmentTaken { DropId: var id } && id == drop.Id);
         Assert.Contains(taken, e => e is PickupTaken { PickupId: var id } && id == vial.Id);
         Assert.Contains(taken, e => e is SilverTaken { PileId: var id } && id == silver.Id);
-        Assert.Empty(world.EquipmentDrops);
+
+        // Issue #1665: a melee weapon is swapped for the one in the hand, which then lies where the new one lay.
+        // Anything else goes to the player for good (the ranged places are free), and nothing else stays behind.
+        var left = world.EquipmentDrops.Select(d => Assert.IsType<WeaponDrop>(d)).ToList();
+        if (drop.Piece.Weapon is { } melee && Weapons.Info(melee).Hand == WeaponHand.Melee)
+        {
+            var given = Assert.Single(left);
+            Assert.Equal(meleeBefore, given.Kind);
+            Assert.Equal(drop.Position, given.Position);
+            Assert.Equal(melee, world.Player.Melee);
+        }
+        else
+        {
+            Assert.Empty(left);
+        }
+
+        // No weapon is lost or doubled.
+        var before = drop.Piece.Weapon is { } found ? [.. held, found] : held;
+        Assert.Equal(before.Order(), CarriedWeapons(world.Player).Concat(left.Select(d => d.Kind)).Order());
         Assert.Empty(world.Pickups);
         Assert.Empty(world.Loot);
     }
+
+    private static List<WeaponKind> CarriedWeapons(Player player) =>
+        [player.Melee, .. player.RangedSlots.OfType<RangedWeapon>().Select(weapon => weapon.Kind)];
 
     // A column in the direction degrees from facing, edge to edge with Gorm at at plus farther metres.
     private static Column ColumnAt(Vector3 at, Vector3 facing, int degrees, float farther)
@@ -719,9 +764,10 @@ public class ChestAndBossLootTests
     }
 
     /// <summary>
-    /// Issue #608, review of PR #613: a column Gorm has broken no longer stands - his loot does not turn away from it.
-    /// A player hides behind the column in front of him until his blows break it; he dies right then, and his vial lies
-    /// where it falls without a column, though that is where the broken one stood.
+    /// Issue #608, review of PR #613: a column Gorm has broken no longer stands - his body and his loot do not turn away
+    /// from it. The column stands where his vial is going to lie (beside and behind him, issue #1530); a player before
+    /// him waits until his blows break it, he dies, and the vial lies there as if there had never been a column. Where
+    /// that is, a rehearsal in the same hall without the column tells.
     /// </summary>
     [Theory]
     [InlineData(1)]
@@ -729,26 +775,25 @@ public class ChestAndBossLootTests
     public void A_broken_column_does_not_push_gorm_s_loot_aside(int seed)
     {
         var tough = NoOtherLoot with { Player = NoOtherLoot.Player with { MaxHealth = 100_000 } };
-        var plain = BossWorld(seed, tough);
-        var column = ColumnAt(plain.Gorm!.Position, plain.Gorm.Facing, 0, 0f);
-        var world = BossWorld(seed, tough, columns: [column]);
-        var gorm = world.Gorm!;
-        var behind = new Vector2(column.X, column.Z) + (Vector2.Normalize(new Vector2(gorm.Facing.X, gorm.Facing.Z)) * 1.2f);
-
-        Run(world, PressF, 1);
-        WalkTo(world, world.Level.CellCenter(3, 2));
-        WalkTo(world, new Vector3(behind.X, 0f, behind.Y));
-        var broke = false;
-        for (var tick = 0; tick < 120 * Second && !broke; tick++)
+        static void Fight(GameWorld world)
         {
-            world.Tick(PlayerInput.None);
-            broke = world.Events.Contains(new ColumnBroke(column));
+            Run(world, PressF, 1);
+            WalkTo(world, world.Level.CellCenter(3, 2));
+            Run(world, PlayerInput.None, 40 * Second);
         }
 
-        Assert.True(broke, "Gorm never broke the column.");
+        var rehearsal = BossWorld(seed, tough);
+        Fight(rehearsal);
+        var there = BossLootPlacement.BehindTheSilver(rehearsal.Gorm!.Position, rehearsal.Gorm.Facing, Balance.Default.Gorm.VialDistance);
+        var column = new Column(there.X, there.Z);
+
+        var world = BossWorld(seed, tough, columns: [column]);
+        var gorm = world.Gorm!;
+        Fight(world);
         Assert.Empty(world.Level.Columns);
+
         var (at, facing) = (gorm.Position, gorm.Facing);
-        var falls = at + (facing * Balance.Default.Gorm.VialDistance);
+        var falls = BossLootPlacement.BehindTheSilver(at, facing, Balance.Default.Gorm.VialDistance);
         var flat = new Vector2(falls.X, falls.Z);
         var nearest = Vector2.Clamp(column.Centre, flat - new Vector2(BodySizes.Pickup.Radius), flat + new Vector2(BodySizes.Pickup.Radius));
         Assert.True(
@@ -764,14 +809,15 @@ public class ChestAndBossLootTests
     }
 
     /// <summary>
-    /// Issue #635: how far in front of Gorm his vial falls is a balancing value (gorm.vialDistance), not a number in the
-    /// code. In the open hall nothing is in the way: it lies exactly that far in front of him - with the standard value
-    /// and with another one.
+    /// Issue #635: how far Gorm's vial lies from its mark is a balancing value (gorm.vialDistance), not a number in the
+    /// code. Since issue #1530 (he falls forward) the mark is the silver beside his feet and the vial lies that far
+    /// behind it. In the open hall nothing is in the way: it lies exactly there - with the standard value and with
+    /// another one.
     /// </summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void Gorm_s_vial_falls_as_far_in_front_of_him_as_the_balance_says(bool standard)
+    public void Gorm_s_vial_lies_as_far_behind_the_silver_as_the_balance_says(bool standard)
     {
         var vialDistance = standard ? Balance.Default.Gorm.VialDistance : 2f;
         var balance = NoOtherLoot with { Gorm = NoOtherLoot.Gorm with { VialDistance = vialDistance } };
@@ -782,7 +828,7 @@ public class ChestAndBossLootTests
         Run(world, PlayerInput.None, Second);
 
         var vial = Assert.Single(world.Pickups);
-        var falls = at + (facing * vialDistance);
+        var falls = BossLootPlacement.BesideHisFeet(at, facing, -1f) - (facing * vialDistance);
         Assert.Equal(falls.X, vial.Position.X, 0.001f);
         Assert.Equal(falls.Z, vial.Position.Z, 0.001f);
     }

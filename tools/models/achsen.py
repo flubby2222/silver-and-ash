@@ -41,9 +41,9 @@ LAENGLICH = 1.8         # ein Teil hat nur dann eine Achse, wenn es so viel laen
 # Datei -> (Name A, Punkt nahe der Mitte von A, Name B, Punkt nahe der Mitte von B, erwarteter Winkel in Grad).
 # Punkte im Raum der Datei (x, y oben, z vorn), in Metern. Neue Waffe ohne Hand: eine Zeile hier.
 WAFFEN = {
-    "blade_whole.glb": ("Klinge", (0.0, 0.0, 0.155), "Griff", (0.0, 0.0, -0.038), 0.0),
+    "blade_whole.glb": ("Klinge", (0.0, 0.0, 0.130), "Griff", (0.0, 0.0, -0.038), 0.0),
     "club.glb": ("Kopf", (0.0, 0.0, 0.180), "Stiel", (0.0, 0.0, 0.052), 0.0),
-    "hunters_axe.glb": ("Dorn", (0.0, 0.0, 0.386), "Stiel", (0.0, 0.0, 0.074), 0.0),
+    "hunters_axe.glb": ("Haube", (0.0, 0.0, 0.239), "Stiel", (0.0, 0.0, 0.111), 0.0),
     "pistol.glb": ("Lauf", (0.0, 0.013, 0.156), "Schaft", (0.0, -0.009, 0.142), 0.0),
     "stake_crossbow_loaded.glb": ("Pflock", (0.0, 0.026, 0.042), "Schaft", (0.0, 0.004, 0.015), 0.0),
     "throwing_knife.glb": ("Klinge", (0.0, 0.003, 0.098), "Griff", (0.0, 0.0, -0.060), 0.0),

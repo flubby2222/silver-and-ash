@@ -153,6 +153,7 @@ public sealed class Level
         {
             WallCutouts = WallCutouts,
             Solids = Solids,
+            PlacedLights = PlacedLights,
         };
     }
 
@@ -186,12 +187,13 @@ public sealed class Level
         {
             WallCutouts = list,
             Solids = Solids,
+            PlacedLights = PlacedLights,
         };
     }
 
     /// <summary>
     /// Everything solid that stands in the level besides its walls (issue #694): the <see cref="Columns"/>, the
-    /// <see cref="Stairs"/>, the <see cref="Portals"/> and any other <see cref="ILevelSolid"/>. Walking, shots, sight, the
+    /// <see cref="Stairs"/>, the <see cref="Props"/>, the <see cref="Portals"/> and any other <see cref="ILevelSolid"/>. Walking, shots, sight, the
     /// search for a free place and way-finding ask this list and no certain kind, so a new solid in it is known to them
     /// all. A body is pushed out in this order; the portals are the last, right before the walls.
     /// </summary>
@@ -204,17 +206,31 @@ public sealed class Level
             Columns = [.. _solids.OfType<Column>()];
             Portals = [.. _solids.OfType<BossPortal>()];
             Stairs = [.. _solids.OfType<StairsBody>()];
+            Props = [.. _solids.OfType<Prop>()];
+            _solidsByCell = new SolidIndex(_solids);
         }
     }
 
     private readonly List<ILevelSolid> _solids = [];
+    private readonly SolidIndex _solidsByCell = new([]);
+
+    /// <summary>
+    /// Those of <see cref="Solids"/> that may hold a point of the cell at (<paramref name="worldX"/>,
+    /// <paramref name="worldZ"/>), in the same order (issue #1007): what the steps of rays and straight ways ask, so a tick
+    /// costs no more the more props the rest of the level has.
+    /// </summary>
+    internal IReadOnlyList<ILevelSolid> SolidsAt(float worldX, float worldZ)
+    {
+        var (x, z) = ToGrid(worldX, worldZ);
+        return _solidsByCell.At(x, z);
+    }
 
     /// <summary>
     /// A copy of this level with <paramref name="solids"/> as all of its <see cref="Solids"/> (cells, start, figures and
     /// holes stay). To add one, pass the old ones with it; to take one away while the game runs, pass the others - a level
     /// never changes itself.
     /// </summary>
-    /// <exception cref="ArgumentException">If one is null, or a column, portal or staircase does not stand where one can.</exception>
+    /// <exception cref="ArgumentException">If one is null, or a column, portal, staircase or prop does not stand where one can.</exception>
     internal Level WithSolids(IEnumerable<ILevelSolid> solids)
     {
         ArgumentNullException.ThrowIfNull(solids);
@@ -228,6 +244,7 @@ public sealed class Level
         {
             WallCutouts = WallCutouts,
             Solids = list,
+            PlacedLights = PlacedLights,
         };
     }
 
@@ -254,6 +271,7 @@ public sealed class Level
         {
             WallCutouts = WallCutouts,
             Solids = [.. Solids.Where(solid => solid is not TSolid), .. list],
+            PlacedLights = PlacedLights,
         };
     }
 
@@ -267,10 +285,20 @@ public sealed class Level
                 throw new ArgumentException($"The column at {column.X}/{column.Z} m does not stand on an open cell.", parameter);
             case StairsBody stairs when !IsOnOpenCell(stairs.X, stairs.Z):
                 throw new ArgumentException($"The staircase at {stairs.X}/{stairs.Z} m does not stand on an open cell.", parameter);
+            case TeleporterBody body when !IsOnOpenCell(body.X, body.Z) || !float.IsFinite(body.Floor):
+                throw new ArgumentException($"The teleporter at {body.X}/{body.Z} m does not stand on an open cell.", parameter);
             case BossPortal portal when !IsInside(portal.X, portal.Z) || !float.IsFinite(portal.Floor):
                 throw new ArgumentException($"The portal at {portal.X}/{portal.Z} m does not lie inside the level.", parameter);
+            case Prop prop when !StandsInTheOpen(prop):
+                throw new ArgumentException(
+                    $"The {prop.Kind.Name} at {prop.Centre.X}/{prop.Centre.Y} m, foot at {prop.Foot} m, reaches into a wall or the floor.", parameter);
         }
     }
+
+    // Every cell under the prop is open, and its foot is not below the floor of one (a hair is rounding).
+    private bool StandsInTheOpen(Prop prop) =>
+        IsInside(prop.Centre.X, prop.Centre.Y) && float.IsFinite(prop.Foot)
+        && PropWays.CellsUnder(prop).All(cell => !this[cell.X, cell.Z].IsSolid && this[cell.X, cell.Z].FloorHeight <= prop.Foot + 0.001f);
 
     private bool IsOnOpenCell(float worldX, float worldZ) =>
         IsInside(worldX, worldZ) && !CellAt(new Vector3(worldX, 0f, worldZ)).IsSolid;
@@ -347,6 +375,20 @@ public sealed class Level
     }
 
     /// <summary>
+    /// The props standing in the level (issue #1007), those of <see cref="Solids"/>. Each stops walking, shots and sight as
+    /// far as its <see cref="PropKind"/> says; the cells they stand on stay open.
+    /// </summary>
+    public IReadOnlyList<Prop> Props { get; private init; } = [];
+
+    /// <summary>
+    /// A copy of this level with <paramref name="props"/> as its props (cells, start, figures, holes and all other solids
+    /// stay). Only checks that each stands in the open; the gaps it leaves are for whoever places it: closed or wide enough
+    /// for every figure.
+    /// </summary>
+    /// <exception cref="ArgumentException">If a prop reaches into a wall, below the floor or out of the level.</exception>
+    public Level WithProps(IEnumerable<Prop> props) => WithKind(props, nameof(props));
+
+    /// <summary>
     /// Where a way through cell (<paramref name="x"/>, <paramref name="z"/>) goes: its middle, but in a doorway framed by
     /// a boss portal the middle of the portal's opening (<see cref="BossPortal.PassagePoint"/>).
     /// </summary>
@@ -361,6 +403,55 @@ public sealed class Level
         }
 
         return CellCenter(x, z);
+    }
+
+    // Not a property: the showroom's recording (issue #588) lists the public properties of a level.
+    private IReadOnlyList<RoomLight> PlacedLights { get; init; } = [];
+
+    /// <summary>The fixed lights of the level (issue #1409): torches, candles and the like. None in a level without them.</summary>
+    public IReadOnlyList<RoomLight> Lights() => PlacedLights;
+
+    /// <summary>
+    /// A copy of this level with <paramref name="lights"/> as all of its lights (cells, start, figures, holes and solids
+    /// stay). To add one, pass the old ones with it. Lights are only for the picture: they block and hurt nothing.
+    /// </summary>
+    /// <exception cref="ArgumentException">
+    /// If a light does not stand in an open cell between floor and ceiling, at least <see cref="RoomLight.Clearance"/> from
+    /// every wall, or there are more than <see cref="RoomLight.MostPerLevel"/>.
+    /// </exception>
+    public Level WithLights(IEnumerable<RoomLight> lights)
+    {
+        ArgumentNullException.ThrowIfNull(lights);
+        var list = lights.ToList();
+        if (list.Count > RoomLight.MostPerLevel)
+        {
+            throw new ArgumentException($"A level holds at most {RoomLight.MostPerLevel} lights, not {list.Count}.", nameof(lights));
+        }
+
+        foreach (var light in list)
+        {
+            CheckLight(light);
+        }
+
+        return new Level(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells)
+        {
+            WallCutouts = WallCutouts,
+            Solids = Solids,
+            PlacedLights = list,
+        };
+    }
+
+    private void CheckLight(RoomLight light)
+    {
+        var at = light.Position;
+        var clear = float.IsFinite(at.Y) && IsOnOpenCell(at.X, at.Z)
+            && IsOnOpenCell(at.X - RoomLight.Clearance, at.Z) && IsOnOpenCell(at.X + RoomLight.Clearance, at.Z)
+            && IsOnOpenCell(at.X, at.Z - RoomLight.Clearance) && IsOnOpenCell(at.X, at.Z + RoomLight.Clearance);
+        var cell = clear ? CellAt(at) : default;
+        if (!clear || at.Y < cell.FloorHeight || at.Y > cell.CeilingHeight)
+        {
+            throw new ArgumentException($"The light at {at.X}/{at.Y}/{at.Z} m does not stand in an open cell, clear of the walls.", nameof(light));
+        }
     }
 
     private void CheckCutout(WallCutout cutout)
@@ -387,7 +478,12 @@ public sealed class Level
     public Level WithEnemies(
         IEnumerable<(int X, int Z)> ghoulCells, IEnumerable<(int X, int Z)> batCells, IEnumerable<(int X, int Z)>? bossCells = null,
         IEnumerable<(int X, int Z)>? wardenCells = null) =>
-        new(_cells, PlayerStartX, PlayerStartZ, _dummyCells, ghoulCells, batCells, bossCells, wardenCells) { WallCutouts = WallCutouts, Solids = Solids };
+        new(_cells, PlayerStartX, PlayerStartZ, _dummyCells, ghoulCells, batCells, bossCells, wardenCells)
+        {
+            WallCutouts = WallCutouts,
+            Solids = Solids,
+            PlacedLights = PlacedLights,
+        };
 
     /// <summary>True if (x, z) is a grid position inside the level.</summary>
     public bool IsInside(int x, int z) => x >= 0 && x < Width && z >= 0 && z < Depth;

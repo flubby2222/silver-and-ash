@@ -131,6 +131,9 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
     /// <summary>The crypt warden is the stronger elite (issue #1315).</summary>
     public EnemyClass Class => EnemyClass.ElitePlus;
 
+    /// <summary>So many ticks its body lies after death before it is gone.</summary>
+    public int CorpseTicks => _corpseTicks;
+
     /// <summary>True when the dead body has disappeared - it is no longer drawn.</summary>
     public bool IsGone => IsDead && _corpseTicksLeft == 0;
 
@@ -233,13 +236,14 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
 
         if (Stun.Holds(Status))
         {
-            BeStunned(level, obstacles);
+            BeStunned(level, obstacles, events);
             return;
         }
 
         // A recovery that has begun runs to its end first (issue #1331: the film of the blow must not jump to rest on the fatal hit).
         if (_target is { IsDead: true } && State != CryptWardenState.Recovering)
         {
+            SayRingBroken(events);
             State = CryptWardenState.Lurking;
             _target = null;
             _alerted = false;
@@ -292,7 +296,7 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
             return;
         }
 
-        if (!InReach(target, _values.AttackReach))
+        if (!InReach(target, _values.AttackReach) || _steering.MustGoRoundTo(level, Position, Eye, target))
         {
             Walk(level, target, obstacles);
             return;
@@ -338,8 +342,9 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
     }
 
     // Stunned (issue #509): it stands still; a blow it draws back for breaks off and no blow comes.
-    private void BeStunned(Level level, IReadOnlyList<CylinderBody> obstacles)
+    private void BeStunned(Level level, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
     {
+        SayRingBroken(events);
         if (State is CryptWardenState.WindingUp or CryptWardenState.WindingUpRing)
         {
             State = CryptWardenState.Advancing;
@@ -350,9 +355,9 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
     }
 
     private bool CanSee(Level level, Player player) =>
-        EnemySteering.CanSee(
-            level, Position, Position + new Vector3(0f, BodySizes.CryptWarden.EyeHeight, 0f), player, _values.SightRange,
-            SightMeasure.AlongTheFloor);
+        EnemySteering.CanSee(level, Position, Eye, player, _values.SightRange, SightMeasure.AlongTheFloor);
+
+    private Vector3 Eye => Position + new Vector3(0f, BodySizes.CryptWarden.EyeHeight, 0f);
 
     private bool InReach(Player player, float reach) =>
         EnemySteering.FlatDistance(Position, player.Position) <= reach
@@ -379,7 +384,7 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
             return;
         }
 
-        FaceTowards(ColumnDetour.Around(level, Position, point, BodySizes.CryptWarden.Radius));
+        FaceTowards(_steering.PastSolids(level, Position, point));
         Move(level, Facing * (_values.Speed * GraveChill.Pace(Status, _chill)), obstacles);
     }
 
@@ -395,6 +400,7 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
     {
         ArgumentNullException.ThrowIfNull(events);
         Emergence.Tick();
+        AgeRelease();
         if (_corpseTicksLeft > 0)
         {
             _corpseTicksLeft--;

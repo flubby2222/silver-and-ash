@@ -66,7 +66,10 @@ public class GormPoseTests
         var linkHalf = 0.12f;
         foreach (var phase2 in new[] { false, true })
         {
-            var fist = FistAt(Motion(GormState.WindingUp, GormAttack.Swing) with { Progress = 1f, Phase2 = phase2 });
+            // Issue #1513: the whirl no longer lasts the whole wind-up - in its last ticks the chain comes down to the
+            // height it sweeps at. 0.6 of the wind-up lies in the whirl with the arm held high, in both phases.
+            var seconds = Seconds(GormState.WindingUp, GormAttack.Swing, phase2);
+            var fist = FistAt(Motion(GormState.WindingUp, GormAttack.Swing) with { Progress = 0.6f, Phase2 = phase2, StateSeconds = seconds });
 
             Assert.InRange(fist.Y, BodySizes.Gorm.Height - BodySizes.Gorm.HeadHeight + linkHalf, RoomTemplate.RoomCeilingHeight - linkHalf);
         }
@@ -77,7 +80,8 @@ public class GormPoseTests
     {
         var file = GormFile();
         var club = GormPose.IndexOf(GormPose.Club);
-        var frames = Frames(Motion(GormState.WindingUp, GormAttack.Hammer) with { Progress = 1f });
+        // Issue #1513: the club is highest at 0.78 of the wind-up; the rest of it is the blow (at 1 the club has landed).
+        var frames = Frames(Motion(GormState.WindingUp, GormAttack.Hammer) with { Progress = 0.78f });
         var part = file.Single(part => part.Name == GormPose.Club);
 
         var top = Corners(part).Max(corner => Vector3.Transform(corner, frames[club]).Y);
@@ -301,7 +305,8 @@ public class GormPoseTests
     }
 
     // The motions all the way through a phase (progress in steps of 0.05), in both phases of the fight; swinging, with
-    // the chain from his left to his right.
+    // the chain from his left to his right. Each with the time the state has lasted by then, as the game counts it (the
+    // real ticks are walked through in GormStrikesTests).
     private static IEnumerable<GormMotion> Through(GormState state, GormAttack? attack)
     {
         foreach (var phase2 in new[] { false, true })
@@ -310,9 +315,29 @@ public class GormPoseTests
             {
                 var progress = step / 20f;
                 var angle = state == GormState.Swinging ? (progress - 0.5f) * MathF.PI : (float?)null;
-                yield return new GormMotion(state, attack, progress, phase2, 0f, 0f, angle);
+                var seconds = Seconds(state, attack, phase2);
+                yield return new GormMotion(state, attack, progress, phase2, 0f, 0f, angle, StateSeconds: seconds, Since: progress * seconds);
             }
         }
+    }
+
+    // How long a state lasts in the game: wind-ups, swing and rest are quicker in phase 2; the shock wave runs its
+    // radius; the hook flies at most its range.
+    private static float Seconds(GormState state, GormAttack? attack, bool phase2)
+    {
+        var gorm = Balance.Default.Gorm;
+        var faster = phase2 ? gorm.Phase2SpeedUp : 1f;
+        return (state, attack) switch
+        {
+            (GormState.WindingUp, GormAttack.Hammer) => gorm.HammerWindUp / faster,
+            (GormState.WindingUp, GormAttack.Swing) => gorm.SwingWindUp / faster,
+            (GormState.WindingUp, _) => gorm.ThrowWindUp / faster,
+            (GormState.Swinging, _) => gorm.SwingTime / faster,
+            (GormState.Slamming, _) => gorm.ShockwaveRadius / gorm.ShockwaveSpeed,
+            (GormState.Throwing, _) => (gorm.FarRange + 3f) / gorm.HookSpeed,
+            (GormState.Stuck, _) => gorm.StuckTime,
+            _ => gorm.RoarTime,
+        };
     }
 
     // Every corner of the links and the hook lies between the floor (0) and the ceiling of his boss room.
@@ -347,14 +372,15 @@ public class GormPoseTests
         return joints;
     }
 
+    // The parts as the game draws them (issue #1513: hammer, swing and throw are posed by GormStrikes, not by joints).
     private static Matrix4x4[] Frames(GormMotion motion)
     {
         var file = GormFile();
         var rig = new Rig(GormPose.Parts, [.. GormPose.Parts.Select(part => Pivot(file, part.Name))]);
         var turns = new Matrix4x4[rig.Count];
         var frames = new Matrix4x4[rig.Count];
-        GormPose.Turns(Joints(motion), turns);
-        rig.Pose(turns, Matrix4x4.Identity, frames);
+        var lift = new GormAnimator().Turns(rig, motion, turns);
+        rig.Pose(turns, Matrix4x4.CreateTranslation(0f, lift, 0f), frames);
         return frames;
     }
 

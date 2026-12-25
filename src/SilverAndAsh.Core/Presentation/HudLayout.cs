@@ -18,6 +18,9 @@ public enum HudTextColor
 
     /// <summary>Yellow: only the hint to level up (issue #387).</summary>
     Hint,
+
+    /// <summary>Light gold: only the level number in its diamond (issue #1630).</summary>
+    Level,
 }
 
 /// <summary>A rectangle of the HUD canvas in design pixels.</summary>
@@ -47,7 +50,31 @@ public readonly record struct HudPlacedPart(string Name, int X, int Y, int Width
 /// A text placed on the HUD canvas in the pixel font: its left edge, the top of its capitals, the whole-number
 /// enlargement and the colour. The game draws a dark shadow one pixel below and right of it.
 /// </summary>
-public readonly record struct HudPlacedText(string Text, int X, int Top, int Scale, HudTextColor Color);
+public readonly record struct HudPlacedText(string Text, int X, int Top, int Scale, HudTextColor Color)
+{
+    /// <summary>
+    /// 0, or half a canvas pixel to the right: for a text whose ink cannot stand in the middle on whole pixels (issue
+    /// #1662). <see cref="DrawnAt"/> makes a whole window pixel of it.
+    /// </summary>
+    public float ShiftX { get; init; }
+
+    /// <summary>0, or half a canvas pixel down; see <see cref="ShiftX"/>.</summary>
+    public float ShiftY { get; init; }
+
+    /// <summary>
+    /// Where the game draws the text's top left corner, in canvas pixels, on a canvas that stands at
+    /// (<paramref name="offsetX"/>, <paramref name="offsetY"/>) of the window, <paramref name="zoom"/> times as large.
+    /// A shifted text is moved on to a whole window pixel, so the point filter never has to choose between two texels.
+    /// </summary>
+    public (float X, float Top) DrawnAt(float offsetX, float offsetY, float zoom)
+    {
+        return (Place(X, ShiftX, offsetX), Place(Top, ShiftY, offsetY));
+
+        float Place(int whole, float shift, float offset) => shift == 0f
+            ? whole
+            : (MathF.Round(offset + ((whole + shift) * zoom), MidpointRounding.AwayFromZero) - offset) / zoom;
+    }
+}
 
 /// <summary>
 /// Everything the HUD draws in one frame, in drawing order: parts first, then the reload veils, then texts. A reload
@@ -61,6 +88,17 @@ public sealed record HudPicture(IReadOnlyList<HudPlacedPart> Parts, IReadOnlyLis
 
     /// <summary>The weapons shown as their turning model (issue #838), drawn after the parts and under the reload veils.</summary>
     public IReadOnlyList<HudPlacedModel> Models { get; init; } = [];
+
+    /// <summary>The items, the coin and the key shown as their turning models (issue #1632).</summary>
+    public IReadOnlyList<HudPlacedPiece> Pieces { get; init; } = [];
+
+    /// <summary>
+    /// The effects of the weapons shown (issue #1580), drawn behind their pictures - over the frames, under the models.
+    /// </summary>
+    public IReadOnlyList<HudPlacedEffect> Effects { get; init; } = [];
+
+    /// <summary>The names of weapon effects marked in their colour (issue #1580), drawn over the texts.</summary>
+    public IReadOnlyList<EffectMark> Marks { get; init; } = [];
 }
 
 /// <summary>
@@ -69,6 +107,13 @@ public sealed record HudPicture(IReadOnlyList<HudPlacedPart> Parts, IReadOnlyLis
 /// the pulse, <see cref="WeaponPicture.PhaseId"/>).
 /// </summary>
 public readonly record struct HudPlacedModel(WeaponKind Kind, HudRect Area, int Place);
+
+/// <summary>
+/// The effect of a weapon on the ground of its field (issue #1580, <see cref="WeaponEffectPicture"/>). A weapon without a
+/// turning model has a flat <paramref name="Sign"/> among the parts, which lies under the effect and is drawn once more
+/// over it, so the effect never covers it.
+/// </summary>
+public readonly record struct HudPlacedEffect(StatusKind Kind, HudRect Area, HudPlacedPart? Sign);
 
 /// <summary>
 /// The canvas the HUD is laid out on, in design pixels: as wide as the picture of the 3D world (issue #350) and
@@ -124,6 +169,12 @@ public sealed class HudLayout
 
     /// <summary>The hint under the level while a boon waits to be chosen.</summary>
     public const string LevelUpHint = "[X] to level up";
+
+    /// <summary>
+    /// Columns two neighbouring weapon fields share (issue #1632, design A of #1577): the pointed niches stand as an
+    /// arcade, post against post. The gold niche of the chosen weapon is drawn last, so it keeps both its posts.
+    /// </summary>
+    public const int ArcadeOverlap = 2;
 
     private static readonly FrozenDictionary<WeaponKind, string> WeaponIcons = new Dictionary<WeaponKind, string>
     {
@@ -181,11 +232,12 @@ public sealed class HudLayout
     public static string? IconOf(ItemKind kind) => ItemIcons.GetValueOrDefault(kind);
 
     /// <summary>
-    /// The line under the top left group (issues #387, #435): level, life, experience and skill frames and, while a boon
-    /// waits, the yellow hint under them with its shadow. The same on every canvas - the group keeps to the top left corner. The
-    /// menus start their frame of values <see cref="Spacing"/> below it (<see cref="MenuLayout.SheetTopUnder"/>).
+    /// The line under the top left group (issues #387, #435, #1630): the shield with its ornament, the lowest thing of the
+    /// group - lance, experience line, level diamond and the notes right of it end above it. The same on every canvas - the
+    /// group keeps to the top left corner. The menus start their frame of values <see cref="Spacing"/> below it
+    /// (<see cref="MenuLayout.SheetTopUnder"/>).
     /// </summary>
-    public int TopLeftBottom => LevelHintTop() + _font.CapHeight + 1;
+    public int TopLeftBottom => Spacing - _parts["frame_shield"].Body.Y + _parts["frame_shield"].Height;
 
     /// <summary>
     /// The line of the canvas the boss frame ends on, ornament and all: the same on every canvas, in a boss fight or not.
@@ -219,18 +271,18 @@ public sealed class HudLayout
     /// The weapons the game can draw as their turning model (issue #838): they get a <see cref="HudPlacedModel"/>
     /// instead of their flat sign. None while null.
     /// </param>
-    public HudPicture Arrange(HudReadout readout, string? toast, HudCanvas canvas, IReadOnlySet<WeaponKind>? turning = null)
+    /// <param name="toastEffect">The status effect of the weapon the toast names (issue #1580), or null.</param>
+    public HudPicture Arrange(
+        HudReadout readout, string? toast, HudCanvas canvas, IReadOnlySet<WeaponKind>? turning = null, StatusKind? toastEffect = null,
+        IReadOnlySet<PicturePiece>? pieces = null)
     {
         ArgumentNullException.ThrowIfNull(readout);
+        pieces ??= System.Collections.Frozen.FrozenSet<PicturePiece>.Empty;
         var picture = new Builder(this);
 
-        ArrangeItems(picture, readout.Items, canvas);
-        ArrangeStamina(picture, readout, canvas);
-        if (!readout.IsDead)
+        if (!readout.IsInventoryOpen)
         {
-            ArrangeWeapons(picture, readout, canvas, turning);
-            var crosshair = _parts["crosshair"];
-            picture.Part("crosshair", (canvas.Width / 2) - (crosshair.Width / 2), (canvas.Height / 2) - (crosshair.Height / 2));
+            ArrangeBottom(picture, readout, canvas, turning, pieces);
         }
 
         var topLeftRight = ArrangeLevel(picture, readout);
@@ -239,13 +291,20 @@ public sealed class HudLayout
             ArrangeBoss(picture, boss, canvas, topLeftRight + Spacing);
         }
 
-        ArrangeCurrency(picture, readout, canvas);
+        ArrangeCurrency(picture, readout, canvas, pieces);
         if (toast is not null)
         {
-            ArrangeToast(picture, toast, ToastCorner(readout.IsMenuPageOpen, canvas));
+            ArrangeToast(picture, toast, toastEffect, readout.IsInventoryOpen ? ToastUnderShrine(canvas) : ToastCorner(readout.IsMenuPageOpen, canvas));
         }
 
-        return new HudPicture(picture.Parts, picture.Texts) { ReloadVeils = picture.Veils, Models = picture.Models };
+        return new HudPicture(picture.Parts, picture.Texts)
+        {
+            ReloadVeils = picture.Veils,
+            Models = picture.Models,
+            Effects = picture.Effects,
+            Marks = picture.Marks,
+            Pieces = picture.Pieces,
+        };
     }
 
     /// <summary>
@@ -297,8 +356,31 @@ public sealed class HudLayout
         return places;
     }
 
+    // What the bottom of the HUD shows; nothing of it while the equipment page is open (issue #1632).
+    private void ArrangeBottom(
+        Builder picture, HudReadout readout, HudCanvas canvas, IReadOnlySet<WeaponKind>? turning, IReadOnlySet<PicturePiece> pieces)
+    {
+        ArrangeItems(picture, readout.Items, canvas, pieces);
+        ArrangeStamina(picture, readout, canvas);
+        if (readout.IsDead)
+        {
+            return;
+        }
+
+        ArrangeWeapons(picture, readout, canvas, turning);
+        var crosshair = _parts["crosshair"];
+        picture.Part("crosshair", (canvas.Width / 2) - (crosshair.Width / 2), (canvas.Height / 2) - (crosshair.Height / 2));
+    }
+
+    // With the equipment page open the toast stands in the middle of the bottom edge, under the shrine.
+    private (int X, int Y) ToastUnderShrine(HudCanvas canvas)
+    {
+        var body = _parts["frame_toast"].Body;
+        return ((canvas.Width - body.Width) / 2, canvas.Height - Spacing - body.Height);
+    }
+
     // Bottom left: one frame per item, as many as fit before the stamina frame; more items end in a "+N" frame.
-    private void ArrangeItems(Builder picture, IReadOnlyList<ItemKind> items, HudCanvas canvas)
+    private void ArrangeItems(Builder picture, IReadOnlyList<ItemKind> items, HudCanvas canvas, IReadOnlySet<PicturePiece> pieces)
     {
         if (items.Count == 0)
         {
@@ -316,6 +398,10 @@ public sealed class HudLayout
             if (i >= shown)
             {
                 picture.CentredText(string.Create(CultureInfo.InvariantCulture, $"+{items.Count - shown}"), ground, 1, HudTextColor.Main);
+            }
+            else if (pieces.Contains(PiecePictures.PieceOf(items[i])))
+            {
+                picture.Pieces.Add(new HudPlacedPiece(PiecePictures.PieceOf(items[i]), FourToThree(ground)));
             }
             else if (IconOf(items[i]) is { } icon)
             {
@@ -363,15 +449,15 @@ public sealed class HudLayout
     private void ArrangeWeapons(Builder picture, HudReadout readout, HudCanvas canvas, IReadOnlySet<WeaponKind>? turning)
     {
         var count = readout.Weapons.Count;
-        var bodyWidth = _parts["frame_weapon_0"].Body.Width;
-        var rowX = canvas.Width - Spacing - (count * bodyWidth) - ((count - 1) * Spacing);
+        var rowWidth = ArcadeWidth(count);
+        var rowX = canvas.Width - Spacing - rowWidth;
+        var bodies = ArrangeArcade(picture, rowX, BottomBodyTop(canvas), count,
+            i => readout.Weapons[i].IsSelected ? $"frame_weapon_{i}_active" : $"frame_weapon_{i}",
+            i => readout.Weapons[i].IsSelected);
         for (var i = 0; i < count; i++)
         {
             var weapon = readout.Weapons[i];
-            var frameName = weapon.IsSelected ? $"frame_weapon_{i}_active" : $"frame_weapon_{i}";
-            var bodyX = canvas.Width - Spacing - ((count - i) * bodyWidth) - ((count - 1 - i) * Spacing);
-            var body = picture.Frame(frameName, bodyX, BottomBodyTop(canvas));
-            var ground = body.Inset(Rim);
+            var ground = bodies[i].Inset(Rim);
             if (weapon.IsReloading && ReloadVeil(ground, weapon.ReloadProgress) is { } veil)
             {
                 picture.Veils.Add(veil);
@@ -383,12 +469,20 @@ public sealed class HudLayout
             }
 
             // Only the picture, in the middle of the ground: the rounds stand above the row since issue #388.
+            var parts = picture.Parts.Count;
+            var texts = picture.Texts.Count;
             ArrangeWeaponPicture(picture, kind, weapon.IsSelected, ground, i, turning);
+            if (weapon.Effect is { } effect)
+            {
+                // A sign is the one part the picture of this field added; a letter (no sign at all) stays a text on top.
+                var sign = picture.Parts.Count > parts && picture.Texts.Count == texts ? picture.Parts[^1] : (HudPlacedPart?)null;
+                picture.Effects.Add(new HudPlacedEffect(effect, ground, sign));
+            }
         }
 
         // What stands above the row ends this line: Spacing above the ornament of the weapon frames.
         var above = BottomBodyTop(canvas) - _parts["frame_weapon_0"].Body.Y - Spacing;
-        if (ArrangeRounds(picture, readout, rowX, canvas.Width - Spacing - rowX, above) is { } roundsTop)
+        if (ArrangeRounds(picture, readout, rowX, rowWidth, above) is { } roundsTop)
         {
             above = roundsTop - Spacing;
         }
@@ -400,6 +494,23 @@ public sealed class HudLayout
             var size = TextSize(text, 1);
             picture.Text(text, canvas.Width - Spacing - size.Width, above - size.Height, 1, HudTextColor.Main);
         }
+    }
+
+    // The width of `count` weapon fields standing as an arcade.
+    private int ArcadeWidth(int count) => (count * _parts["frame_weapon_0"].Body.Width) - ((count - 1) * ArcadeOverlap);
+
+    // A row of pointed niches sharing their posts (issue #1632), from `x` on, their bodies' tops at `y`: the plain ones
+    // first, the lit ones over them. Returns the bodies in the order of the places.
+    private HudRect[] ArrangeArcade(Builder picture, int x, int y, int count, Func<int, string> part, Func<int, bool> lit)
+    {
+        var step = _parts["frame_weapon_0"].Body.Width - ArcadeOverlap;
+        var bodies = new HudRect[count];
+        foreach (var i in Enumerable.Range(0, count).OrderBy(lit))
+        {
+            bodies[i] = picture.Frame(part(i), x + (i * step), y);
+        }
+
+        return bodies;
     }
 
     // The picture of a weapon on the ground of field `place`: its turning model where the game can draw one (issue
@@ -447,60 +558,114 @@ public sealed class HudLayout
         return top;
     }
 
-    // Top left (issue #435, layout B): the life bar above the experience bar, the level frame with its number left of
-    // them in the middle of the stack, and while a boon waits the skill point in a second row with the hint under it.
-    // Returns the rightmost column of the group's top rows (the life frame or the skill points beside the experience bar).
+    // Top left (issue #1630, design A of #1577): the shield with the health left over the highest health, the glass lance
+    // of the life bar running out of it to the right, the thin experience line under the lance ending in the diamond with
+    // the level number, and right of the diamond the sign of a waiting boon with the hint and under the hint the skill
+    // points. Returns the rightmost column of the lance and the skill points, which the boss frame keeps clear of.
     private int ArrangeLevel(Builder picture, HudReadout readout)
     {
-        var lines = TopLeft();
-        var level = picture.Frame("frame_level", Spacing, lines.LevelY);
-        var levelGround = level.Inset(Rim);
-        var number = readout.Level.ToString(CultureInfo.InvariantCulture);
-        var scale = TextSize(number, PixelFont.NumberScale).Width <= levelGround.Width ? PixelFont.NumberScale : 1;
-        picture.CentredText(number, levelGround, scale, HudTextColor.Main);
+        var shield = _parts["frame_shield"].Body with { X = Spacing, Y = Spacing };
+        var lanceX = shield.Right - LanceUnderShield;
+        var lanceY = shield.Y + LanceDrop;
 
-        var life = ArrangeLife(picture, readout, lines.StackX, lines.LifeY);
+        // Back to front: the lance and the experience line run under the shield and the diamond.
+        var life = ArrangeLife(picture, readout, lanceX, lanceY);
+        var experience = ArrangeExperience(picture, readout.Experience, lanceX + ExperienceIndent, life.Bottom + ExperienceUnderLance);
+        ArrangeShield(picture, readout);
 
-        var xp = picture.Frame("frame_xp", lines.StackX, lines.ExperienceY);
-        var bar = picture.CentredPart("xp_empty", xp.Inset(Rim));
-        var filled = (int)MathF.Round(_parts["xp_full"].Width * readout.Experience);
+        var badge = _parts["frame_badge"].Body;
+        var level = picture.Frame("frame_badge", experience.Right - BadgeOverExperience,
+            Spread(experience.Y, experience.Height, [badge.Height])[0]);
+        picture.InkCentredText(readout.Level.ToString(CultureInfo.InvariantCulture), level.Inset(Rim), HudTextColor.Level);
+
+        var notes = ArrangeNotes(picture, readout, level);
+        return Math.Max(life.Right, notes?.Right ?? 0);
+    }
+
+    /// <summary>Columns the lance of the life bar starts left of the shield's right edge (design A: it runs out of the shield).</summary>
+    private const int LanceUnderShield = 11;
+
+    /// <summary>Lines from the shield's top to the lance's top.</summary>
+    private const int LanceDrop = 5;
+
+    /// <summary>Lines between the lance and the experience line: the level diamond then stays off the lance's glass.</summary>
+    private const int ExperienceUnderLance = 4;
+
+    /// <summary>Columns the experience line's body starts right of the lance's body (its left end lies under the shield).</summary>
+    private const int ExperienceIndent = 8;
+
+    /// <summary>Columns the level diamond starts left of the experience line's right end (the line runs into it).</summary>
+    private const int BadgeOverExperience = 7;
+
+    // The experience line with its gold glass, cut from the right at the share of the next level. Returns its body.
+    private HudRect ArrangeExperience(Builder picture, float share, int bodyX, int bodyY)
+    {
+        var frame = picture.Frame("frame_xp", bodyX, bodyY);
+        var bar = picture.CentredPart("xp_empty", frame.Inset(Rim));
+        var filled = (int)MathF.Round(_parts["xp_full"].Width * share);
         if (filled > 0)
         {
             picture.Part("xp_full", bar.X, bar.Y, filled);
         }
 
+        return frame;
+    }
+
+    // The heraldic shield at the corner: the health left large, the highest health small under the rule line, on a red
+    // ground while the health is low (the same share that shows the red edge).
+    private void ArrangeShield(Builder picture, HudReadout readout)
+    {
+        var name = readout.Life < ScreenEffects.LowLifeShare ? "frame_shield_low" : "frame_shield";
+        var ground = picture.Frame(name, Spacing, Spacing).Inset(Rim);
+        var numbers = LifeText(readout.Life, readout.MaxLife).Split('/');
+        var (left, highest) = (numbers[0], numbers[1]);
+        var scale = TextSize(left, PixelFont.NumberScale).Width <= ground.Width ? PixelFont.NumberScale : 1;
+        var rows = Spread(ground.Y, ground.Height, [TextSize(left, scale).Height, TextSize(highest, 1).Height]);
+
+        picture.Text(left, Spread(ground.X, ground.Width, [TextSize(left, scale).Width])[0], rows[0], scale, HudTextColor.Main);
+        picture.Text(highest, Spread(ground.X, ground.Width, [TextSize(highest, 1).Width])[0], rows[1], 1, HudTextColor.Second);
+    }
+
+    // Right of the level diamond: while a boon waits its sign with the yellow hint, and under the hint's line the skill
+    // points (there also without a waiting boon, so the text never jumps). The sign is small enough to stand in the diamond's
+    // middle height without lying over the lance. Returns what the skill points cover.
+    private HudRect? ArrangeNotes(Builder picture, HudReadout readout, HudRect level)
+    {
+        var sign = _parts["frame_skill_0"].Body;
+        var signX = level.Right + Spacing;
+        var textX = signX + sign.Width + SignGap;
+        var textHeight = TextSize(LevelUpHint, 1).Height;
+        var hintY = Spread(level.Y, level.Height, [textHeight])[0];
         if (readout.PendingBoons > 0)
         {
-            var skill = picture.Frame("frame_skill_0", Spacing, lines.SkillY);
+            var skill = picture.Frame("frame_skill_0", signX, Spread(level.Y, level.Height, [sign.Height])[0]);
             picture.CentredPart("icon_skillpoint", skill.Inset(Rim));
-            picture.Text(LevelUpHint, Spacing, LevelHintTop(), 1, HudTextColor.Hint);
+            picture.Text(LevelUpHint, textX, hintY, 1, HudTextColor.Hint);
         }
 
-        var skillPoints = ArrangeSkillPoints(picture, readout.SkillPoints, xp);
-        return Math.Max(life.Right, skillPoints?.Right ?? 0);
+        return ArrangeSkillPoints(picture, readout.SkillPoints, textX, hintY + textHeight + 1);
     }
 
     /// <summary>The placeholder text of the skill points (issue #502): "1 skill point", "2 skill points" ...</summary>
     public static string SkillPointsText(int points) =>
         string.Create(CultureInfo.InvariantCulture, $"{points} skill point{(points == 1 ? string.Empty : "s")}");
 
-    // Beside the experience bar, the spacing right of its body and in the middle of its height: a placeholder text of
-    // the skill points while there are any (issue #502; the skill screen will get its own picture). Returns what it covers.
-    private HudRect? ArrangeSkillPoints(Builder picture, int points, HudRect xp)
+    // A placeholder text of the skill points while there are any (issue #502; the skill screen will get its own
+    // picture). Returns what it covers.
+    private HudRect? ArrangeSkillPoints(Builder picture, int points, int x, int top)
     {
         if (points <= 0)
         {
             return null;
         }
 
-        var text = SkillPointsText(points);
-        var size = TextSize(text, 1);
-        var placed = picture.Text(text, xp.Right + Spacing, Spread(xp.Y, xp.Height, [size.Height])[0], 1, HudTextColor.Main);
-        return Bounds(placed);
+        return Bounds(picture.Text(SkillPointsText(points), x, top, 1, HudTextColor.Main));
     }
 
-    // The life bar (issue #435): as long as the highest health says (LifeBar.Length, growing less with every upgrade and never past LifeBar.LongestLength, issue #973), in a frame cut to its length and closed by
-    // its end cap, filled from the left, with a tick mark per 25 points of health (LifeBar.HealthPerTick). Returns the frame's body.
+    // The life bar (issue #435, lance of issue #1630): as long as the highest health says (LifeBar.Length, growing less with every
+    // upgrade and never past LifeBar.LongestLength, issue #973), a frame cut to its length and closed by its pointed end, glass
+    // filled from the left with the pane under the point full only at full health, a tick mark per 25 points of health
+    // (LifeBar.HealthPerTick) and a pair of rivets half way between two long ones. Returns the frame's body.
     private HudRect ArrangeLife(Builder picture, HudReadout readout, int bodyX, int bodyY)
     {
         var bar = _parts["life_bar_empty"];
@@ -508,7 +673,6 @@ public sealed class HudLayout
         var shape = LifeBar.Shape(readout.MaxLife, readout.Life, LifeBar.HealthPerTick, cap.Width, Math.Min(bar.Width + cap.Width, LifeBar.LongestLength));
 
         var (frame, body) = picture.CutFrame("frame_life", bodyX, bodyY, shape.Length + (2 * Rim));
-        picture.Part("life_frame_end", frame.X + frame.Width, frame.Y);
 
         var x = body.X + Rim;
         var y = Spread(body.Y, body.Height, [bar.Height])[0];
@@ -525,36 +689,31 @@ public sealed class HudLayout
             picture.Part("life_cap_full", capX, y);
         }
 
+        // The end of the lance lies over the glass: the rivets where its point begins reach into it.
+        picture.Part("life_frame_end", frame.X + frame.Width, frame.Y);
+
         foreach (var tick in shape.Ticks)
         {
             var name = (tick.IsLong ? "life_tick_long_" : "life_tick_") + (tick.IsOverFill ? "full" : "empty");
             picture.Part(name, x + tick.X, y + (_parts[name].LayoutY - bar.LayoutY));
         }
 
-        // The rivets (issue #1058) stand on the frame's lower rim under the tick mark half way between two long ones; their
-        // centre is the second of the four columns of the part, the same column as the tick mark.
-        var rivet = _parts["life_rivet"];
+        // The rivets (issue #1058) stand on the frame's lower and upper rim under and over the tick mark half way between
+        // two long ones; the middle column of the part is the column of the tick mark.
         foreach (var column in shape.Rivets)
         {
-            picture.Part("life_rivet", x + column - (rivet.Width / 2), frame.Y + (rivet.LayoutY - _parts["frame_life"].LayoutY));
+            foreach (var name in new[] { "life_rivet", "life_rivet_top" })
+            {
+                var rivet = _parts[name];
+                picture.Part(name, x + column - (rivet.Width / 2), frame.Y + (rivet.LayoutY - _parts["frame_life"].LayoutY));
+            }
         }
-
-        // The numbers (issue #991) stand on the bar itself, right-aligned before the end cap and on its upper rows, above the short tick marks.
-        var text = LifeText(readout.Life, readout.MaxLife);
-        var textSize = TextSize(text, 1);
-        picture.Text(text, capX - LifeTextGap - textSize.Width, y + LifeTextRow, 1, HudTextColor.Main);
 
         return body;
     }
 
-    /// <summary>Columns between the numbers on the life bar and its end cap (issue #991).</summary>
-    public const int LifeTextGap = 3;
-
-    /// <summary>Rows between the top of the life bar and the top of the numbers on it (issue #991).</summary>
-    public const int LifeTextRow = 0;
-
     /// <summary>
-    /// The numbers on the life bar (issue #991): health left and highest health as whole numbers, "75/100". While there is any
+    /// The numbers of the health (issue #991; in the shield since issue #1630): health left and highest health as whole numbers, "75/100". While there is any
     /// life left (<paramref name="life"/> above 0) the first number is at least 1, never a rounded 0.
     /// </summary>
     public static string LifeText(float life, int maxLife)
@@ -568,26 +727,6 @@ public sealed class HudLayout
         }
 
         return string.Create(CultureInfo.InvariantCulture, $"{left}/{highest}");
-    }
-
-    // The lines of the top left group, the same on every canvas: the life body on line Spacing, the experience body
-    // Spacing under it, both from column StackX; the level body in the middle of their height left of them; the skill
-    // body Spacing under the stack.
-    private (int StackX, int LifeY, int ExperienceY, int LevelY, int SkillY) TopLeft()
-    {
-        var level = _parts["frame_level"].Body;
-        var experienceY = Spacing + _parts["frame_life"].Body.Height + Spacing;
-        var stackBottom = experienceY + _parts["frame_xp"].Body.Height;
-        var levelY = Spread(Spacing, stackBottom - Spacing, [level.Height])[0];
-        return (Spacing + level.Width + Spacing, Spacing, experienceY, levelY, stackBottom + Spacing);
-    }
-
-    // Where the hint to level up starts: Spacing under the ornament of the skill frame, placed as ArrangeLevel places it
-    // (the lowest frame of the group).
-    private int LevelHintTop()
-    {
-        var skill = _parts["frame_skill_0"];
-        return TopLeft().SkillY - skill.Body.Y + skill.Height + Spacing;
     }
 
     // Top middle, only in a boss fight: the boss's name above a thin bar of his health. Centred, but never left of
@@ -611,7 +750,7 @@ public sealed class HudLayout
     }
 
     // Top right: silver behind its coin, keys behind the key - two signs with their numbers, spread over the ground.
-    private void ArrangeCurrency(Builder picture, HudReadout readout, HudCanvas canvas)
+    private void ArrangeCurrency(Builder picture, HudReadout readout, HudCanvas canvas, IReadOnlySet<PicturePiece> pieces)
     {
         var body = _parts["frame_currency"].Body;
         var ground = picture.Frame("frame_currency", canvas.Width - Spacing - body.Width, Spacing).Inset(Rim);
@@ -629,12 +768,35 @@ public sealed class HudLayout
         var keysWidth = key.Width + SignGap + TextSize(keys, keysScale).Width;
         var xs = Spread(ground.X, ground.Width, [silverWidth, keysWidth]);
 
-        picture.Part("icon_coin", xs[0], Spread(ground.Y, ground.Height, [coin.Height])[0]);
+        Sign(picture, pieces, PicturePiece.Coin, "icon_coin", xs[0], Spread(ground.Y, ground.Height, [coin.Height])[0]);
         picture.Text(silver, xs[0] + coin.Width + SignGap, Spread(ground.Y, ground.Height, [TextSize(silver, silverScale).Height])[0],
             silverScale, HudTextColor.Main);
-        picture.Part("icon_key", xs[1], Spread(ground.Y, ground.Height, [key.Height])[0]);
+        // The turning key is as high as the coin; its flat sign is half that.
+        Sign(picture, pieces, PicturePiece.Key, "icon_key", xs[1], Spread(ground.Y, ground.Height, [key.Height])[0]);
         picture.Text(keys, xs[1] + key.Width + SignGap, Spread(ground.Y, ground.Height, [TextSize(keys, keysScale).Height])[0],
             keysScale, HudTextColor.Main);
+    }
+
+    // A sign of the currency field: the turning model on a tile round the place of the flat sign, or the flat sign.
+    private void Sign(Builder picture, IReadOnlySet<PicturePiece> pieces, PicturePiece piece, string part, int x, int y)
+    {
+        if (!pieces.Contains(piece))
+        {
+            picture.Part(part, x, y);
+            return;
+        }
+
+        var flat = _parts[part];
+        var (width, height) = (flat.Width + 4, (flat.Width + 4) * 3 / 4);
+        picture.Pieces.Add(new HudPlacedPiece(piece, new HudRect(x - 2, y + ((flat.Height - height) / 2), width, height)));
+    }
+
+    // The widest four-to-three tile in the middle of `ground`.
+    private static HudRect FourToThree(HudRect ground)
+    {
+        var width = Math.Min(ground.Width, ground.Height * 4 / 3);
+        var height = width * 3 / 4;
+        return new HudRect(ground.X + ((ground.Width - width) / 2), ground.Y + ((ground.Height - height) / 2), width, height);
     }
 
     // Where the toast's frame has its top left corner: above the bottom left, clear of the item frames' ornament. An
@@ -659,14 +821,20 @@ public sealed class HudLayout
         - TextSize("0", PixelFont.NumberScale).Height - Spacing - TextSize("0", 1).Height;
 
     // The gold toast of what was just picked up.
-    private void ArrangeToast(Builder picture, string toast, (int X, int Y) corner)
+    private void ArrangeToast(Builder picture, string toast, StatusKind? effect, (int X, int Y) corner)
     {
         var ground = picture.Frame("frame_toast", corner.X, corner.Y).Inset(Rim);
         var eye = _parts["icon_toast_eye"];
         var text = TextSize(toast, 1);
         var x = Spread(ground.X, ground.Width, [eye.Width + SignGap + text.Width])[0];
         picture.Part("icon_toast_eye", x, Spread(ground.Y, ground.Height, [eye.Height])[0]);
-        picture.Text(toast, x + eye.Width + SignGap, Spread(ground.Y, ground.Height, [text.Height])[0], 1, HudTextColor.Pickup);
+        var textX = x + eye.Width + SignGap;
+        var textTop = Spread(ground.Y, ground.Height, [text.Height])[0];
+        picture.Text(toast, textX, textTop, 1, HudTextColor.Pickup);
+        if (EffectMarks.AtEnd(_font, toast, textX, textTop, effect) is { } mark)
+        {
+            picture.Marks.Add(mark);
+        }
     }
 
     private int StaminaBodyX(HudCanvas canvas) => (canvas.Width - _parts["frame_stamina"].Body.Width) / 2;
@@ -689,6 +857,12 @@ public sealed class HudLayout
         public List<HudRect> Veils { get; } = [];
 
         public List<HudPlacedModel> Models { get; } = [];
+
+        public List<HudPlacedPiece> Pieces { get; } = [];
+
+        public List<HudPlacedEffect> Effects { get; } = [];
+
+        public List<EffectMark> Marks { get; } = [];
 
         // The part with its top left corner at a place of the canvas.
         public HudPlacedPart Part(string name, int x, int y, int? width = null)
@@ -733,6 +907,19 @@ public sealed class HudLayout
             var placed = new HudPlacedText(text, x, top, scale, color);
             Texts.Add(placed);
             return placed;
+        }
+
+        // A small text whose ink - without the shadow, which is dark on a dark ground - stands exactly in the middle of a
+        // rectangle of the canvas, on half pixels where it does not fit whole ones (issue #1662: the level number).
+        public void InkCentredText(string text, HudRect area, HudTextColor color)
+        {
+            var freeX = area.Width - layout._font.Width(text);
+            var freeY = area.Height - layout._font.CapHeight;
+            Texts.Add(new HudPlacedText(text, area.X + FloorDiv(freeX, 2), area.Y + FloorDiv(freeY, 2), 1, color)
+            {
+                ShiftX = (freeX & 1) * 0.5f,
+                ShiftY = (freeY & 1) * 0.5f,
+            });
         }
 
         // A text (with its shadow) centred in a rectangle of the canvas.

@@ -21,6 +21,7 @@ public static class PhotoScenes
         .. RoomScenes(),
         .. FixtureScenes(),
         .. DoorAndWallScenes(),
+        .. DoorMarkScenes.All(),
         .. GhoulScenes(),
         .. WeaponScenes(),
         .. BatScenes(),
@@ -40,6 +41,7 @@ public static class PhotoScenes
         .. ShowroomStairsScenes(),
         .. ShowroomBossDoorScenes(),
         .. EquipmentScenes(),
+        .. WeaponEffectScenes.All(),
         .. CourseScenes.All(),
         .. WhipScenes.All(),
         .. StakeCrossbowScenes.All(),
@@ -49,6 +51,9 @@ public static class PhotoScenes
         .. TextureScenes.All(),
         .. WeaponRestScenes.All(),
         .. HeightScenes.All(),
+        .. RoomLightScenes.All(),
+        .. WallTileScenes.All(),
+        .. WallMarkScenes.All(),
     ];
 
     /// <summary>
@@ -115,7 +120,7 @@ public static class PhotoScenes
             studio => FirstFind(studio, ChestRevealTiming.BurstTick(ItemTier.Epic) - 3, 70)),
         new("chest-first-find-weapon-splinters", "A chest 2.4 m away 35 ticks after the burst of a Rare weapon (the rifle) found for the first time: the splinters of the filter in flight, the weapon in its colour (issue #1312).",
             studio => FirstFind(studio, ChestRevealTiming.BurstTick(ItemTier.Rare) - 3, 38, Equipment.Of(WeaponKind.Rifle))),
-        new("chest-first-find-axe-splinters", "A chest 2.4 m away 15 ticks after the burst of an Epic weapon without a lying model (the hunting axe) found for the first time: the shell is the cut box (issue #1312).",
+        new("chest-first-find-axe-splinters", "A chest 2.4 m away 15 ticks after the burst of an Epic weapon (the hunting axe) found for the first time: the shell is cut from its lying model (issues #1312, #999).",
             studio => FirstFind(studio, ChestRevealTiming.BurstTick(ItemTier.Epic) - 3, 18, Equipment.Of(WeaponKind.HuntersAxe))),
         new("well-ready", "Sirius' Relief 4 m away, ready: water in its basin and bowl, jets from the spouts.",
             studio => new PhotoSetup(studio.Well(spent: false))),
@@ -129,14 +134,16 @@ public static class PhotoScenes
             studio => new PhotoSetup(studio.Well(spent: false, cells: 5))),
         new("well-spent-10m", "Sirius' Relief 10 m away, spent (issue #1423).",
             studio => new PhotoSetup(studio.Well(spent: true, cells: 5))),
-        new("teleporter-locked-3m", "A teleporter not found yet, 3 m away: dark crystal (issue #480).",
+        new("teleporter-locked-3m", "A teleporter not found yet, 3 m away: blind silver, ash in the bowls (issues #480, #1575).",
             studio => new PhotoSetup(studio.TeleporterHall(3f, unlocked: false))),
-        new("teleporter-unlocked-3m", "A found teleporter 3 m away: its crystal shines by itself (issue #480).",
+        new("teleporter-unlocked-3m", "A found teleporter 3 m away: cold flames in the bowls, the mirrors shine (issues #480, #1575).",
             studio => new PhotoSetup(studio.TeleporterHall(3f, unlocked: true))),
         new("teleporter-locked-10m", "A teleporter not found yet, 10 m away (issue #480).",
             studio => new PhotoSetup(studio.TeleporterHall(10f, unlocked: false))),
-        new("teleporter-unlocked-10m", "A found teleporter 10 m away: the crystal still shines through the dark (issue #480).",
+        new("teleporter-unlocked-10m", "A found teleporter 10 m away: the flames still show through the dark (issues #480, #1575).",
             studio => new PhotoSetup(studio.TeleporterHall(10f, unlocked: true))),
+        new("teleporter-in-use", "Standing on a found teleporter, looking at the tall mirror: the flames stand high, a way opens in the glass (issue #1575).",
+            studio => new PhotoSetup(studio.OnTeleporter())),
         new("teleporter-hint", "On the start-hall teleporter of level 0 with every teleporter found: the hint [T] Travel (issue #480).",
             studio => new PhotoSetup(studio.AtStartTeleporter(sealBossGate: false))),
         new("menu-travel", "The destination choice on the start-hall teleporter: map, marks, Boss Gate chosen (issue #480).",
@@ -194,9 +201,9 @@ public static class PhotoScenes
         new("ghoul-strong-10m", "The stronger ghoul (right) next to an ordinary one (left) 10 m away: can the two still be told apart? (issue #851)",
             studio => new PhotoSetup(studio.ArenaStrongAndOrdinaryGhoul(10))),
         new("ghouls-lifebars-4m", "Three ghouls side by side 4 m away, one of them an elite: the health bars over their heads, the elite's with a gold frame and a blue gem (issue #1315).",
-            studio => new PhotoSetup(studio.ArenaTripleOneElite(4))),
+            studio => new PhotoSetup(studio.ArenaTripleOneElite(4)) { ShowsEnemyBars = true }),
         new("ghouls-lifebars-10m", "The same three ghouls 10 m away: the bars narrower, the elite's gem smaller (issue #1315).",
-            studio => new PhotoSetup(studio.ArenaTripleOneElite(10))),
+            studio => new PhotoSetup(studio.ArenaTripleOneElite(10)) { ShowsEnemyBars = true }),
         new("ghoul-strong-windup", "The stronger ghoul drawing back for a blow, halfway through, 4 m away (issue #851).",
             studio => new PhotoSetup(studio.ArenaStrongGhoul(4))
             {
@@ -212,7 +219,7 @@ public static class PhotoScenes
         new("ghoul-marked-4m", "A marked ghoul 4 m away, just marked: the ring of bone-white stripes round it, its time left above its head (issues #506, #890).",
             studio => new PhotoSetup(Marked(studio.Arena('G', 4)))),
         new("ghoul-marked-late", "A marked ghoul coming closer, 0.4 s of its mark left (issue #506).",
-            studio => new PhotoSetup(Marked(studio.Arena('G', 4)))
+            studio => new PhotoSetup(Marked(studio.Arena('G', 4, balance: Harmless(studio.Balance))))
             {
                 Ticks = 600,
                 StopWhen = world => world.Ghouls[0].Status.Get(StatusKind.Marked) is not { TicksLeft: > 24 },
@@ -260,7 +267,7 @@ public static class PhotoScenes
             studio => new PhotoSetup(Stunned(studio.Arena('G', 4), 0))),
         new("ghoul-stunned-10m", "A stunned ghoul 10 m away: can the sparks still be told at a distance? (issue #778)",
             studio => new PhotoSetup(Stunned(studio.Arena('G', 10), 0))),
-        new("ghouls-chilled-stunned", "Two ghouls side by side 6 m away, one just chilled (2.0s), the other just stunned (0.5s): can the two effects be told apart? (issue #509)",
+        new("ghouls-chilled-stunned", "Two ghouls side by side 6 m away, one just chilled (4.0s), the other just stunned (1.5s): can the two effects be told apart? (issue #509)",
             studio => new PhotoSetup(Stunned(Chilled(studio.ArenaPair('G', 6)), 1))),
         new("ghouls-chilled-stunned-4m", "Two ghouls side by side 4 m away, the left one just stunned, the right one just chilled: sparks above the head next to frost on the body (issue #778).",
             studio => new PhotoSetup(Stunned(Chilled(studio.ArenaPair('G', 4)), 1))),
@@ -283,7 +290,7 @@ public static class PhotoScenes
         new("ghoul-leech-8m", "A ghoul with a Leech 8 m away (issue #890).",
             studio => new PhotoSetup(Leeched(studio.Arena('G', 8)))),
         new("ghoul-mark-ended", "The same marked ghoul the tick its mark has run out: no ring left (issue #890).",
-            studio => new PhotoSetup(Marked(studio.Arena('G', 8)))
+            studio => new PhotoSetup(Marked(studio.Arena('G', 8, balance: Harmless(studio.Balance))))
             {
                 Ticks = 900,
                 StopWhen = world => !world.Ghouls[0].Status.Has(StatusKind.Marked),
@@ -319,6 +326,9 @@ public static class PhotoScenes
         world.ApplyStatus(pick(world), StatusKind.Marked, world.Player);
         return world;
     }
+
+    // For scenes that wait for a long effect to run out: ghouls that do no harm, so the player still stands at the end.
+    private static Balance Harmless(Balance balance) => balance with { Ghoul = balance.Ghoul with { AttackDamage = 0 } };
 
     /// <summary>How long the pictures keep a Leech on an enemy: 1.5 s, one round and a half of the loop of its beads and drops (issue #890).</summary>
     public const int LeechPhotoTicks = 90;
@@ -387,7 +397,7 @@ public static class PhotoScenes
         return world;
     }
 
-    // Gorm stunned by a player, as a weapon would (issue #778): he staggers, then is immune for a while.
+    // Gorm stunned by a player, as a weapon would (issue #778): he is slowed for the time of the stun (issue #1594).
     private static GameWorld StunnedGorm(GameWorld world)
     {
         world.ApplyStatus(world.Gorm ?? throw new InvalidOperationException("The world has no Gorm."), StatusKind.Stun, world.Player);
@@ -427,18 +437,18 @@ public static class PhotoScenes
                 Input = _ => PlayerInput.None with { Melee = true },
                 StopWhen = world => world.Player.MeleeCharge is { IsCharging: true, Fraction: >= 1f },
             }),
-        new("blade-swing-half", "A quick blade swing halfway away: the forearm turns towards the shoulder (issue #265).",
+        new("blade-swing-half", "A quick blade thrust two frames after it began: the hand still draws back before the blade goes forward (issues #265, #1583).",
             studio => new PhotoSetup(studio.Arena('G', 10))
             {
-                // Pressed on tick 0, released on tick 1 - the swing starts; two frames later it is halfway out.
+                // Pressed on tick 0, released on tick 1 - the thrust starts; two frames later it is still drawing back.
                 Ticks = 3,
                 Input = tick => PlayerInput.None with { Melee = tick == 0 },
             }),
-        new("blade-swing-full", "A quick blade swing at its height: the forearm turns towards the shoulder (issue #265).",
+        new("blade-swing-full", "A quick blade thrust in the frame its point arrives, the arm stretched forward (issues #265, #1583).",
             studio => new PhotoSetup(studio.Arena('G', 10))
             {
-                // Seven frames after the release the blade is fully out, just before it swings back.
-                Ticks = 8,
+                // The thrust starts in the second tick, then the ticks until its point arrives.
+                Ticks = 2 + BladeTicksToImpact(studio.Balance),
                 Input = tick => PlayerInput.None with { Melee = tick == 0 },
             }),
         new("club-rest", "The club in hand at rest, held like the blade (issue #403).",
@@ -530,7 +540,7 @@ public static class PhotoScenes
             studio => new PhotoSetup(ChilledGorm(studio.ArenaAtStep('T', 8, 0.5f, RoomTemplate.RoomCeilingHeight)))),
         new("gorm-burning", "Gorm 8 m away, just set alight by a Cleansing Flame: brass flames on his head, shoulders, arms and legs, his body tinted brass; in a hall as high as his boss room (issue #889).",
             studio => new PhotoSetup(BurningGorm(studio.Arena('T', 8, RoomTemplate.RoomCeilingHeight)))),
-        new("gorm-stunned", "Gorm 8 m away, just stunned - he staggers for a moment: three sparks circling above his head; in a hall as high as his boss room (issue #778).",
+        new("gorm-stunned", "Gorm 8 m away, just stunned - he walks on, slowed: three sparks circling above his head; in a hall as high as his boss room (issue #778).",
             studio => new PhotoSetup(StunnedGorm(studio.Arena('T', 8, RoomTemplate.RoomCeilingHeight)))),
         new("gorm-stunned-windup", "Gorm stunned while he whirls his chain above his head, the warning before the swing, which goes on: the sparks above his head next to the chain; in a hall as high as his boss room (issue #778).",
             studio => new PhotoSetup(studio.Arena('T', 8, RoomTemplate.RoomCeilingHeight))
@@ -583,6 +593,20 @@ public static class PhotoScenes
             {
                 Ticks = 600,
                 StopWhen = world => world.Gorm is { IsInPhase2: true, State: GormState.Roaring, StateProgress: >= 0.95f },
+            }),
+        new("gorm-roar-deflect", "Gorm roaring into phase 2, 6 m away: a pistol shot has just bounced off him - the cold sheen on him and the sparks where it struck (issue #1584).",
+            studio => new PhotoSetup(HalfHealth(studio.BeforeGorm(6f)))
+            {
+                Ticks = 90,
+                Input = tick => PlayerInput.None with { Shoot = tick == 45 },
+                StopWhen = world => world.Events.Any(gameEvent => gameEvent is AttackDeflected),
+            }),
+        new("gorm-roar-axe", "Gorm roaring into phase 2, the hunter's axe has just reached him and bounces off: the sparks come with its edge, not with the swing (issue #1618).",
+            studio => new PhotoSetup(AxeInHand(HalfHealth(studio.BeforeGorm(3f))))
+            {
+                Ticks = 90,
+                Input = tick => PlayerInput.None with { Melee = tick == 30 },
+                StopWhen = TicksAfter<AttackDeflected>(9),
             }),
         new("gorm-stones-early", "Gorm in phase 2 has just shaken six stones loose: their landing zones on the floor, a ring each with the disc inside a third full, seen at eye height in his boss room (issue #1045).",
             studio => GormStones(studio, 0.33f)),
@@ -700,7 +724,7 @@ public static class PhotoScenes
                 Ticks = SimulationClock.SecondsToTicks(ScreenEffects.LowLifePulseSeconds) / 2,
             }),
         new("hud-skillpoint-glow", "A ghoul shot dead brings a level up: the short gold shine at the edge (issue #370).",
-            studio => new PhotoSetup(OneShortOfLevel(studio.Arena('G', 10)))
+            studio => new PhotoSetup(OneShortOfLevel(NearDeath(studio.Arena('G', 10))))
             {
                 Ticks = 1200,
                 Input = tick => PlayerInput.None with { Shoot = tick % 4 == 0 },
@@ -711,20 +735,40 @@ public static class PhotoScenes
     // The pages of the menu in a run and the title, pause, settings and quit screens.
     private static PhotoScene[] MenuScenes() =>
     [
-        new("inventory", "The equipment page of the menu (G) open, every place of the bag taken (issue #348).",
-            studio => new PhotoSetup(FullBag(AllWeapons(studio.StartRun())))
+        new("inventory", "The equipment page of the menu (G) open, every weapon place taken (issues #348, #1665).",
+            studio => new PhotoSetup(AllWeapons(studio.StartRun()))
             {
                 Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
             }),
-        new("inventory-items", "The equipment page with every item carried, the Iron Flask three times and the Leech twice: each listed once with its number and effect (issue #976).",
+        new("inventory-items", "The equipment page with every item carried, the Iron Flask three times and the Leech twice: one niche each with its number (issues #976, #1632).",
             studio => new PhotoSetup(ManyItems(studio.StartRun()))
             {
                 Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
             }),
-        new("inventory-items-scrolled", "Like inventory-items, the list turned as far down as it goes: on a window too narrow for all lines the last ones are in view (issue #976).",
+        new("inventory-items-many", "The equipment page with fourteen item niches (kinds repeated): two rows in view and the bar (issue #1632).",
             studio => new PhotoSetup(ManyItems(studio.StartRun()))
             {
-                InventoryScroll = Enum.GetValues<ItemKind>().Length,
+                InventoryItemsShown = 14,
+                Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
+            }),
+        new("inventory-items-scrolled", "Like inventory-items-many, turned to the end, the pointer on the last item (issue #1632).",
+            studio => new PhotoSetup(ManyItems(studio.StartRun()))
+            {
+                InventoryItemsShown = 14,
+                InventoryItemRow = 2,
+                InventoryItemPointed = 13,
+                Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
+            }),
+        new("inventory-card-weapon", "The equipment page with the pointer on the rifle on key 2: it stands in the window with its values (issue #1632).",
+            studio => new PhotoSetup(AllWeapons(studio.StartRun()))
+            {
+                InventoryPointed = new InventorySpot(InventoryPlace.Ranged, 1),
+                Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
+            }),
+        new("inventory-card-item", "The equipment page with the pointer on the second item niche: the item stands in the window (issue #1632).",
+            studio => new PhotoSetup(ManyItems(studio.StartRun()))
+            {
+                InventoryItemPointed = 1,
                 Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
             }),
         new("map", "The map page of the menu (Tab) early in a run: values and five chosen boons on the right, the map left of them (issues #347, #348, #1261).",
@@ -819,24 +863,62 @@ public static class PhotoScenes
                 Input = tick => PlayerInput.None with { Shoot = tick == 0 },
                 StopWhen = TicksAfter<CryptWardenHit>(1),
             }),
-        new("crypt-warden-enemy-hit-critical", "A crypt warden of the level 2 m away in the tick a blade blow right after a shot strikes it: the critical flash in red (issue #1398).",
-            studio => new PhotoSetup(studio.ArenaCryptWarden(2))
+        new("crypt-warden-enemy-hit-critical", "A crypt warden of the level 2 m away in the tick the point of a critical blade blow arrives: the critical flash in red (issues #1398, #1583).",
+            CriticalWardenHit),
+        new("crypt-warden-ring-release", "A crypt warden's light ring just gone out, 3.6 m away in a bare hall: the low wave of light on its way to the player (issue #1566).",
+            studio => new PhotoSetup(studio.ArenaCryptWardenRing(3.6f))
             {
-                Ticks = 120,
-                Input = tick => PlayerInput.None with { Shoot = tick == 0, Melee = tick == 1 },
-                StopWhen = world => world.Events.OfType<CryptWardenHit>().Any(hit => hit.Critical),
+                Ticks = 900,
+                StopWhen = world => world.CryptWardens[0].LastRelease is { Age: >= 9 },
             }),
+        new("crypt-warden-ring-heal", "A crypt warden's light ring healing one wounded ghoul 4.8 m away: the crosses over it and the sparks running in (issue #1608).",
+            studio => CryptWardenHeals(studio, 1)),
+        new("crypt-warden-ring-heal-three", "A crypt warden's light ring healing three wounded ghouls at once: a healing sign over each (issue #1608).",
+            studio => CryptWardenHeals(studio, 3)),
+        new("crypt-warden-ring-heal-start", "The same ring as the wave just reaches the wounded ghoul: the body brightens, the first cross at its head (issue #1608).",
+            studio => CryptWardenHeals(studio, 1, releaseAge: 19)),
+        new("crypt-warden-ring-heal-warden", "A crypt warden's light ring healing a second, wounded warden behind it: the sign over its head (issue #1608).",
+            studio => CryptWardenHeals(studio, 0, releaseAge: 37, secondWarden: true)),
         new("model-probe-4m", "One target on a bare floor, 4 m away - stands in for a model under game conditions.",
             studio => new PhotoSetup(studio.Arena('G', 4)) { IsModelProbe = true }),
         new("model-probe-10m", "One target on a bare floor, 10 m away - stands in for a model under game conditions.",
             studio => new PhotoSetup(studio.Arena('G', 10)) { IsModelProbe = true }),
     ];
 
+    // The picture some ticks after the ring went out, by default when the signs over the healed are full (issue #1608).
+    private static PhotoSetup CryptWardenHeals(PhotoStudio studio, int hurt, int releaseAge = 37, bool secondWarden = false) =>
+        new(studio.ArenaCryptWardenRingHeal(hurt, secondWarden))
+        {
+            Ticks = 900,
+            StopWhen = world => world.CryptWardens[0].LastRelease is { } release && release.Age >= releaseAge,
+        };
+
+    // No blow on a crypt warden is critical by itself (it has no head zone, and the combo gives none since issue #1593): a
+    // rule of this scene makes the blade's so, as a boon will (issue #1551). The rules strike in the tick of the swing, the picture
+    // shows the hit when the point arrives (HeldBlows, issue #1583): the scene waits for that.
+    private static PhotoSetup CriticalWardenHit(PhotoStudio studio)
+    {
+        var world = studio.ArenaCryptWarden(2);
+        world.DamageRules.Add(new ZoneBonus(Weapon.Blade, HitZone.Body, 1.5f));
+        return new PhotoSetup(world)
+        {
+            Ticks = 120,
+            Input = tick => PlayerInput.None with { Melee = tick == 0 },
+            StopWhen = TicksAfter<CryptWardenHit>(BladeTicksToImpact(studio.Balance)),
+        };
+    }
+
+    // The whole ticks from the start of a blade's thrust until its point arrives and the hit shows.
+    private static int BladeTicksToImpact(Balance balance) =>
+        HeldBlows.TicksToImpact(HitStop.SecondsToImpact(WeaponKind.SilverBlade, balance.Blade.Cooldown));
+
     // The equipment lying in the showroom with its "[F] Take" prompt, and just taken (issue #317).
     private static PhotoScene[] EquipmentScenes() =>
     [
         new("equipment-rifle", "The rifle (Rare) lying in the showroom, 0.8 m away: \"[F] Take Rifle (Rare)\" in bone white (issues #317, #832).",
-            studio => new PhotoSetup(BeforeEquipment(studio, piece => piece is WeaponPiece { Weapon: WeaponKind.Rifle }))),
+            studio => new PhotoSetup(BeforeEquipment(studio, piece => piece is WeaponPiece { Weapon: WeaponKind.Rifle }, armed: false))),
+        new("equipment-swap", "The rifle within reach with every ranged place taken: \"[F] Swap Pistol for Rifle (Rare)\" and \"[F] Swap\" on its card (issue #1576).",
+            studio => new PhotoSetup(NoRoom(BeforeEquipment(studio, piece => piece is WeaponPiece { Weapon: WeaponKind.Rifle })))),
         .. EquipmentTierScenes(),
         .. EquipmentWeaponScenes(),
         new("menu-levelup-equipment", "The rifle within reach while the level up window is open (issue #1311): the window alone, no card and no stat panel of the rifle behind it.",
@@ -1227,12 +1309,12 @@ public static class PhotoScenes
 
     // The showroom with a player 0.8 m south of the first piece that is `isPiece`, looking at it - close enough for F
     // (issue #317).
-    internal static GameWorld BeforeEquipment(PhotoStudio studio, Func<ShowroomPiece, bool> isPiece)
+    internal static GameWorld BeforeEquipment(PhotoStudio studio, Func<ShowroomPiece, bool> isPiece, bool armed = true)
     {
         var layout = ShowroomLayout.Build();
         var placed = layout.Placed.First(place => isPiece(place.Piece));
         var spot = layout.Level.CellCenter(placed.X, placed.Z);
-        var world = layout.NewWorldAt(placed.X, placed.Z + 1, spot, studio.Balance);
+        var world = layout.NewWorldAt(placed.X, placed.Z + 1, spot, studio.Balance, armed);
         world.Player.PlaceAt(spot + new Vector3(0f, 0f, 0.8f));
         PhotoStudio.Face(world.Player, spot + new Vector3(0f, EquipmentDrop.BoxHeight / 2f, 0f));
         return world;
@@ -1570,6 +1652,18 @@ public static class PhotoScenes
         return world;
     }
 
+    // Every ghoul down to its last health point, so the first shot that hits kills (issue #1551: a single head shot no
+    // longer kills a fresh ghoul).
+    private static GameWorld NearDeath(GameWorld world)
+    {
+        foreach (var ghoul in world.Ghouls)
+        {
+            ghoul.TakeDamage(ghoul.Health - 1, new List<GameEvent>());
+        }
+
+        return world;
+    }
+
     // One experience point short of the next level: the next ghoul shot dead brings the level up (issue #370).
     private static GameWorld OneShortOfLevel(GameWorld world)
     {
@@ -1581,7 +1675,7 @@ public static class PhotoScenes
     // waits: with the pistol fired empty, every HUD text shows at the same time (issue #340).
     private static GameWorld AllHudTexts(PhotoStudio studio)
     {
-        var world = BeforeEquipment(studio, piece => piece is WeaponPiece { Weapon: WeaponKind.Rifle });
+        var world = BeforeEquipment(studio, piece => piece is WeaponPiece { Weapon: WeaponKind.Rifle }, armed: false);
         world.Player.Consecrate(60f);
         world.Player.AddExperience(world.Player.ExperienceToNextLevel, new List<GameEvent>());
         return world;
@@ -1772,14 +1866,11 @@ public static class PhotoScenes
         return world;
     }
 
-    private static GameWorld FullBag(GameWorld world)
+    // Every ranged place taken, so a ranged weapon from the floor can only swap (issue #1576).
+    private static GameWorld NoRoom(GameWorld world)
     {
-        WeaponKind[] kinds = [WeaponKind.SilverBlade, WeaponKind.Pistol, WeaponKind.Rifle, WeaponKind.Blunderbuss, WeaponKind.Club, WeaponKind.Rifle];
-        foreach (var kind in kinds)
-        {
-            world.Player.Stow(kind);
-        }
-
+        world.Player.Equip(1, WeaponKind.Blunderbuss);
+        world.Player.Equip(2, WeaponKind.StakeCrossbow);
         return world;
     }
 }
