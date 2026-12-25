@@ -11,7 +11,7 @@ namespace SilverAndAsh.Game.Rendering;
 /// The HUD (issue #369): the approved design A3 with ornament V3, drawn from the parts picture
 /// <c>assets/hud/hud_parts.png</c> where <see cref="HudLayout"/> puts them. The HUD is laid out on a canvas of 480
 /// lines over the picture of the 3D world and scaled with it, so both keep their proportions in every window. Only the
-/// hints under the crosshair stay in full window resolution (<see cref="HudTextLines"/>). Pure presentation - what it
+/// hints under the crosshair and the messages over it stay in full window resolution (<see cref="HudTextLines"/>). Pure presentation - what it
 /// shows comes from <see cref="HudReadout"/>.
 /// </summary>
 internal sealed class HudView : IDisposable
@@ -24,6 +24,8 @@ internal sealed class HudView : IDisposable
 
     private static readonly Color HintColor = new(200, 200, 210, 255);
     private static readonly Color HintOutline = new(12, 10, 16, 180);
+    private static readonly Color KillColor = new(227, 202, 111, 255);
+    private static readonly Color PaleGold = new(238, 228, 160, 255);
 
     private readonly HudParts _parts;
     private readonly HudLayout _layout;
@@ -215,6 +217,26 @@ internal sealed class HudView : IDisposable
         }
     }
 
+    /// <summary>
+    /// The messages over the crosshair (issues #1015, #1017), in full window resolution like the hints under it. The game
+    /// calls it only while no window lies over the picture.
+    /// </summary>
+    public static void DrawNotices(EventNotices notices)
+    {
+        var height = Raylib.GetScreenHeight();
+        if (notices.Kill is { } kill)
+        {
+            // Pale while it settles, then the gold of the experience bar.
+            var step = notices.KillPopStep;
+            DrawCentred(HudTextLines.KillNoticeAt(step, height), kill, step > 0 ? PaleGold : KillColor, 2);
+        }
+
+        if (notices.LevelUp is { } levelUp)
+        {
+            DrawCentred(HudTextLines.Of(HudText.LevelUpNotice, height), levelUp, PaleGold, 2);
+        }
+    }
+
     public void Dispose()
     {
         if (_disposed)
@@ -231,15 +253,18 @@ internal sealed class HudView : IDisposable
     /// A short hint centred under the crosshair (issue #259), in full window resolution with a dark outline, large
     /// enough to catch the eye in a fight, on light walls and in the dark alike.
     /// </summary>
-    private static void DrawHint(HudTextLine line, string text)
+    private static void DrawHint(HudTextLine line, string text) => DrawCentred(line, text, HintColor, 1);
+
+    // Centred on the screen with a dark outline of outlinePx pixels, so it reads against any wall.
+    private static void DrawCentred(HudTextLine line, string text, Color color, int outlinePx)
     {
         var left = (Raylib.GetScreenWidth() / 2) - (PixelText.Measure(text, line.FontSize) / 2);
-        foreach (var (dx, dy) in new[] { (-1, 0), (1, 0), (0, -1), (0, 1) })
+        foreach (var (dx, dy) in new[] { (-1, 0), (1, 0), (0, -1), (0, 1), (1, 1) })
         {
-            PixelText.Draw(text, left + dx, line.Top + dy, line.FontSize, HintOutline);
+            PixelText.Draw(text, left + (dx * outlinePx), line.Top + (dy * outlinePx), line.FontSize, HintOutline);
         }
 
-        PixelText.Draw(text, left, line.Top, line.FontSize, HintColor);
+        PixelText.Draw(text, left, line.Top, line.FontSize, color);
     }
 
     /// <summary>
