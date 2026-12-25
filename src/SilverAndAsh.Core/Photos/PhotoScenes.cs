@@ -48,6 +48,7 @@ public static class PhotoScenes
         .. WeaponPictureScenes.All(),
         .. TextureScenes.All(),
         .. WeaponRestScenes.All(),
+        .. RoomLightScenes.All(),
     ];
 
     /// <summary>
@@ -114,7 +115,7 @@ public static class PhotoScenes
             studio => FirstFind(studio, ChestRevealTiming.BurstTick(ItemTier.Epic) - 3, 70)),
         new("chest-first-find-weapon-splinters", "A chest 2.4 m away 35 ticks after the burst of a Rare weapon (the rifle) found for the first time: the splinters of the filter in flight, the weapon in its colour (issue #1312).",
             studio => FirstFind(studio, ChestRevealTiming.BurstTick(ItemTier.Rare) - 3, 38, Equipment.Of(WeaponKind.Rifle))),
-        new("chest-first-find-axe-splinters", "A chest 2.4 m away 15 ticks after the burst of an Epic weapon without a lying model (the hunting axe) found for the first time: the shell is the cut box (issue #1312).",
+        new("chest-first-find-axe-splinters", "A chest 2.4 m away 15 ticks after the burst of an Epic weapon (the hunting axe) found for the first time: the shell is cut from its lying model (issues #1312, #999).",
             studio => FirstFind(studio, ChestRevealTiming.BurstTick(ItemTier.Epic) - 3, 18, Equipment.Of(WeaponKind.HuntersAxe))),
         new("well-ready", "Sirius' Relief 4 m away, ready: water in its basin and bowl, jets from the spouts.",
             studio => new PhotoSetup(studio.Well(spent: false))),
@@ -193,9 +194,9 @@ public static class PhotoScenes
         new("ghoul-strong-10m", "The stronger ghoul (right) next to an ordinary one (left) 10 m away: can the two still be told apart? (issue #851)",
             studio => new PhotoSetup(studio.ArenaStrongAndOrdinaryGhoul(10))),
         new("ghouls-lifebars-4m", "Three ghouls side by side 4 m away, one of them an elite: the health bars over their heads, the elite's with a gold frame and a blue gem (issue #1315).",
-            studio => new PhotoSetup(studio.ArenaTripleOneElite(4))),
+            studio => new PhotoSetup(studio.ArenaTripleOneElite(4)) { ShowsEnemyBars = true }),
         new("ghouls-lifebars-10m", "The same three ghouls 10 m away: the bars narrower, the elite's gem smaller (issue #1315).",
-            studio => new PhotoSetup(studio.ArenaTripleOneElite(10))),
+            studio => new PhotoSetup(studio.ArenaTripleOneElite(10)) { ShowsEnemyBars = true }),
         new("ghoul-strong-windup", "The stronger ghoul drawing back for a blow, halfway through, 4 m away (issue #851).",
             studio => new PhotoSetup(studio.ArenaStrongGhoul(4))
             {
@@ -211,7 +212,7 @@ public static class PhotoScenes
         new("ghoul-marked-4m", "A marked ghoul 4 m away, just marked: the ring of bone-white stripes round it, its time left above its head (issues #506, #890).",
             studio => new PhotoSetup(Marked(studio.Arena('G', 4)))),
         new("ghoul-marked-late", "A marked ghoul coming closer, 0.4 s of its mark left (issue #506).",
-            studio => new PhotoSetup(Marked(studio.Arena('G', 4)))
+            studio => new PhotoSetup(Marked(studio.Arena('G', 4, balance: Harmless(studio.Balance))))
             {
                 Ticks = 600,
                 StopWhen = world => world.Ghouls[0].Status.Get(StatusKind.Marked) is not { TicksLeft: > 24 },
@@ -259,7 +260,7 @@ public static class PhotoScenes
             studio => new PhotoSetup(Stunned(studio.Arena('G', 4), 0))),
         new("ghoul-stunned-10m", "A stunned ghoul 10 m away: can the sparks still be told at a distance? (issue #778)",
             studio => new PhotoSetup(Stunned(studio.Arena('G', 10), 0))),
-        new("ghouls-chilled-stunned", "Two ghouls side by side 6 m away, one just chilled (2.0s), the other just stunned (0.5s): can the two effects be told apart? (issue #509)",
+        new("ghouls-chilled-stunned", "Two ghouls side by side 6 m away, one just chilled (4.0s), the other just stunned (1.5s): can the two effects be told apart? (issue #509)",
             studio => new PhotoSetup(Stunned(Chilled(studio.ArenaPair('G', 6)), 1))),
         new("ghouls-chilled-stunned-4m", "Two ghouls side by side 4 m away, the left one just stunned, the right one just chilled: sparks above the head next to frost on the body (issue #778).",
             studio => new PhotoSetup(Stunned(Chilled(studio.ArenaPair('G', 4)), 1))),
@@ -282,7 +283,7 @@ public static class PhotoScenes
         new("ghoul-leech-8m", "A ghoul with a Leech 8 m away (issue #890).",
             studio => new PhotoSetup(Leeched(studio.Arena('G', 8)))),
         new("ghoul-mark-ended", "The same marked ghoul the tick its mark has run out: no ring left (issue #890).",
-            studio => new PhotoSetup(Marked(studio.Arena('G', 8)))
+            studio => new PhotoSetup(Marked(studio.Arena('G', 8, balance: Harmless(studio.Balance))))
             {
                 Ticks = 900,
                 StopWhen = world => !world.Ghouls[0].Status.Has(StatusKind.Marked),
@@ -318,6 +319,9 @@ public static class PhotoScenes
         world.ApplyStatus(pick(world), StatusKind.Marked, world.Player);
         return world;
     }
+
+    // For scenes that wait for a long effect to run out: ghouls that do no harm, so the player still stands at the end.
+    private static Balance Harmless(Balance balance) => balance with { Ghoul = balance.Ghoul with { AttackDamage = 0 } };
 
     /// <summary>How long the pictures keep a Leech on an enemy: 1.5 s, one round and a half of the loop of its beads and drops (issue #890).</summary>
     public const int LeechPhotoTicks = 90;
@@ -386,7 +390,7 @@ public static class PhotoScenes
         return world;
     }
 
-    // Gorm stunned by a player, as a weapon would (issue #778): he staggers, then is immune for a while.
+    // Gorm stunned by a player, as a weapon would (issue #778): he is slowed for the time of the stun (issue #1594).
     private static GameWorld StunnedGorm(GameWorld world)
     {
         world.ApplyStatus(world.Gorm ?? throw new InvalidOperationException("The world has no Gorm."), StatusKind.Stun, world.Player);
@@ -529,7 +533,7 @@ public static class PhotoScenes
             studio => new PhotoSetup(ChilledGorm(studio.ArenaAtStep('T', 8, 0.5f, RoomTemplate.RoomCeilingHeight)))),
         new("gorm-burning", "Gorm 8 m away, just set alight by a Cleansing Flame: brass flames on his head, shoulders, arms and legs, his body tinted brass; in a hall as high as his boss room (issue #889).",
             studio => new PhotoSetup(BurningGorm(studio.Arena('T', 8, RoomTemplate.RoomCeilingHeight)))),
-        new("gorm-stunned", "Gorm 8 m away, just stunned - he staggers for a moment: three sparks circling above his head; in a hall as high as his boss room (issue #778).",
+        new("gorm-stunned", "Gorm 8 m away, just stunned - he walks on, slowed: three sparks circling above his head; in a hall as high as his boss room (issue #778).",
             studio => new PhotoSetup(StunnedGorm(studio.Arena('T', 8, RoomTemplate.RoomCeilingHeight)))),
         new("gorm-stunned-windup", "Gorm stunned while he whirls his chain above his head, the warning before the swing, which goes on: the sparks above his head next to the chain; in a hall as high as his boss room (issue #778).",
             studio => new PhotoSetup(studio.Arena('T', 8, RoomTemplate.RoomCeilingHeight))
@@ -582,6 +586,13 @@ public static class PhotoScenes
             {
                 Ticks = 600,
                 StopWhen = world => world.Gorm is { IsInPhase2: true, State: GormState.Roaring, StateProgress: >= 0.95f },
+            }),
+        new("gorm-roar-deflect", "Gorm roaring into phase 2, 6 m away: a pistol shot has just bounced off him - the cold sheen on him and the sparks where it struck (issue #1584).",
+            studio => new PhotoSetup(HalfHealth(studio.BeforeGorm(6f)))
+            {
+                Ticks = 90,
+                Input = tick => PlayerInput.None with { Shoot = tick == 45 },
+                StopWhen = world => world.Events.Any(gameEvent => gameEvent is AttackDeflected),
             }),
         new("gorm-stones-early", "Gorm in phase 2 has just shaken six stones loose: their landing zones on the floor, a ring each with the disc inside a third full, seen at eye height in his boss room (issue #1045).",
             studio => GormStones(studio, 0.33f)),
@@ -818,18 +829,33 @@ public static class PhotoScenes
                 Input = tick => PlayerInput.None with { Shoot = tick == 0 },
                 StopWhen = TicksAfter<CryptWardenHit>(1),
             }),
-        new("crypt-warden-enemy-hit-critical", "A crypt warden of the level 2 m away in the tick a blade blow right after a shot strikes it: the critical flash in red (issue #1398).",
-            studio => new PhotoSetup(studio.ArenaCryptWarden(2))
+        new("crypt-warden-enemy-hit-critical", "A crypt warden of the level 2 m away in the tick a critical blade blow strikes it: the critical flash in red (issue #1398).",
+            CriticalWardenHit),
+        new("crypt-warden-ring-release", "A crypt warden's light ring just gone out, 3.6 m away in a bare hall: the low wave of light on its way to the player (issue #1566).",
+            studio => new PhotoSetup(studio.ArenaCryptWardenRing(3.6f))
             {
-                Ticks = 120,
-                Input = tick => PlayerInput.None with { Shoot = tick == 0, Melee = tick == 1 },
-                StopWhen = world => world.Events.OfType<CryptWardenHit>().Any(hit => hit.Critical),
+                Ticks = 900,
+                StopWhen = world => world.CryptWardens[0].LastRelease is { Age: >= 9 },
             }),
         new("model-probe-4m", "One target on a bare floor, 4 m away - stands in for a model under game conditions.",
             studio => new PhotoSetup(studio.Arena('G', 4)) { IsModelProbe = true }),
         new("model-probe-10m", "One target on a bare floor, 10 m away - stands in for a model under game conditions.",
             studio => new PhotoSetup(studio.Arena('G', 10)) { IsModelProbe = true }),
     ];
+
+    // No blow on a crypt warden is critical by itself (it has no head zone, and the combo gives none since issue #1593): a
+    // rule of this scene makes the blade's so, as a boon will (issue #1551).
+    private static PhotoSetup CriticalWardenHit(PhotoStudio studio)
+    {
+        var world = studio.ArenaCryptWarden(2);
+        world.DamageRules.Add(new ZoneBonus(Weapon.Blade, HitZone.Body, 1.5f));
+        return new PhotoSetup(world)
+        {
+            Ticks = 120,
+            Input = tick => PlayerInput.None with { Melee = tick == 0 },
+            StopWhen = after => after.Events.OfType<CryptWardenHit>().Any(hit => hit.Critical),
+        };
+    }
 
     // The equipment lying in the showroom with its "[F] Take" prompt, and just taken (issue #317).
     private static PhotoScene[] EquipmentScenes() =>

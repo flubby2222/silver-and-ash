@@ -204,7 +204,10 @@ public sealed class PhotoStudio
     /// player stands on the floor cell nearest to <paramref name="metres"/> from the foot of the staircase that sees its
     /// middle, looking there (half its height above the floor).
     /// </summary>
-    public GameWorld AfterGorm(float metres)
+    public GameWorld AfterGorm(float metres) => AfterGorm(metres, Balance);
+
+    /// <summary>As <see cref="AfterGorm(float)"/>, in a world with other balancing values.</summary>
+    public GameWorld AfterGorm(float metres, Balance balance)
     {
         var (generated, room) = FirstRoom(RoomKind.Boss);
         var level = generated.Level;
@@ -213,7 +216,7 @@ public sealed class PhotoStudio
         var middle = foot + new Vector3(0f, Stairs.Height / 2f, 0f);
         var cell = BestPlace(level, room, middle, cell => MathF.Abs(Vector3.Distance(level.CellCenter(cell.X, cell.Z), foot) - metres));
 
-        var world = World(generated, cell);
+        var world = World(generated, cell, balance);
         world.Gorm!.TakeDamage(world.Gorm.Health, new List<GameEvent>());
         Face(world.Player, middle);
         return world;
@@ -236,6 +239,20 @@ public sealed class PhotoStudio
     /// </summary>
     public GameWorld ArenaCryptWarden(int metres, float ceiling = Cell.DefaultCeilingHeight) =>
         ArenaOf(HallText(metres, _ => null), ceiling, TextureVariant.A, Balance, [(HallWidth / 2, 2 + (metres / (int)Level.CellSize))]);
+
+    /// <summary>
+    /// A warden that only casts its light ring (issue #1566) - no blow, hardly a step - with the player
+    /// <paramref name="metres"/> in front of it, looking at it.
+    /// </summary>
+    public GameWorld ArenaCryptWardenRing(float metres)
+    {
+        var values = Balance with { CryptWarden = Balance.CryptWarden with { AttackReach = 0.1f, HitReach = 0.1f, Speed = 0.01f } };
+        var world = ArenaOf(HallText(4, _ => null), Cell.DefaultCeilingHeight, TextureVariant.A, values, [(HallWidth / 2, 4)]);
+        var warden = world.CryptWardens[0];
+        world.Player.PlaceAt(warden.Position + (Vector3.Normalize(world.Player.Position - warden.Position) * metres));
+        Face(world.Player, warden.Position + new Vector3(0f, CryptWardenLook.Height * 0.4f, 0f));
+        return world;
+    }
 
     /// <summary>
     /// The bare hall of <see cref="Arena"/>, with a step (issue #785): every column beyond the figure's (larger x) is a

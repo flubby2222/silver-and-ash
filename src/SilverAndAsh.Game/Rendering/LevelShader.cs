@@ -1,6 +1,7 @@
 using System.Numerics;
 using Raylib_cs;
 using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Game.Rendering;
 
@@ -23,6 +24,11 @@ internal sealed class LevelShader : IDisposable
     private Vector4 _muzzleLight = Vector4.Zero;
     private readonly int _strikeLightLocation;
     private Vector4 _strikeLight = Vector4.Zero;
+    private readonly int _roomLightsLocation;
+    private readonly int _roomShareLocation;
+    private readonly int _roomWrapLocation;
+    private readonly RoomLightTextures _roomLightTextures = new();
+    private float _roomShare = 1f;
 
     public LevelShader(string shaderDirectory)
     {
@@ -58,6 +64,13 @@ internal sealed class LevelShader : IDisposable
         _strikeLightLocation = Raylib.GetShaderLocation(Shader, "strikeLight");
         Raylib.SetShaderValue(Shader, _strikeLightLocation, Vector4.Zero, ShaderUniformDataType.Vec4);
         SetFloat("strikeReach", BulletStrike.LightReach);
+        _roomLightsLocation = Raylib.GetShaderLocation(Shader, "roomLights");
+        _roomShareLocation = Raylib.GetShaderLocation(Shader, "roomShare");
+        _roomWrapLocation = Raylib.GetShaderLocation(Shader, "roomWrap");
+        SetInt("lightCells", RoomLightTextures.CellsUnit);
+        SetInt("lightSources", RoomLightTextures.SourcesUnit);
+        SetInt("roomLights", 0);
+        SetRoomLightShare(1f);
 
         // These values do not change while playing - set them once.
         SetFloat("fogStart", LookSettings.FogStart);
@@ -125,6 +138,37 @@ internal sealed class LevelShader : IDisposable
     }
 
     /// <summary>
+    /// The fixed lights of the level (issue #1409) as they shine at <paramref name="tick"/>, for everything drawn from now
+    /// on. Set it once per frame before the world is drawn and switch it off after (<see cref="ClearRoomLights"/>). Pass the
+    /// level as everything in the world sees it (closed doors are walls), so no light goes through a closed door.
+    /// </summary>
+    public void SetRoomLights(Level level, long tick)
+    {
+        Rlgl.DrawRenderBatchActive();
+        Raylib.SetShaderValue(Shader, _roomLightsLocation, _roomLightTextures.Bind(level, tick) ? 1 : 0, ShaderUniformDataType.Int);
+    }
+
+    /// <summary>Switches the fixed lights off again, for pictures that are not the world (the HUD's turning weapons).</summary>
+    public void ClearRoomLights()
+    {
+        Rlgl.DrawRenderBatchActive();
+        Raylib.SetShaderValue(Shader, _roomLightsLocation, 0, ShaderUniformDataType.Int);
+    }
+
+    /// <summary>
+    /// How much of the fixed lights what is drawn next takes: <paramref name="share"/> of it (1: all), with at least
+    /// <paramref name="wrap"/> for surfaces that do not face a light. A candle stand right under its own flames takes less
+    /// (trial piece #1419: share 0.4, wrap 0.7). Set it back to 1 and 0 afterwards.
+    /// </summary>
+    public void SetRoomLightShare(float share, float wrap = 0f)
+    {
+        Rlgl.DrawRenderBatchActive();
+        _roomShare = share;
+        Raylib.SetShaderValue(Shader, _roomShareLocation, share, ShaderUniformDataType.Float);
+        Raylib.SetShaderValue(Shader, _roomWrapLocation, wrap, ShaderUniformDataType.Float);
+    }
+
+    /// <summary>
     /// Switches the light of the shot and the light of a strike off for what is drawn next (the muzzle blast and the strike's
     /// own sparks must show their palette colour, not be lit by their own light); <see cref="ResumeMuzzleLight"/> brings both
     /// back. Flush the draw batch before and after.
@@ -133,6 +177,7 @@ internal sealed class LevelShader : IDisposable
     {
         Raylib.SetShaderValue(Shader, _muzzleLightLocation, Vector4.Zero, ShaderUniformDataType.Vec4);
         Raylib.SetShaderValue(Shader, _strikeLightLocation, Vector4.Zero, ShaderUniformDataType.Vec4);
+        Raylib.SetShaderValue(Shader, _roomShareLocation, 0f, ShaderUniformDataType.Float);
     }
 
     /// <summary>Brings back the lights set by <see cref="SetMuzzleLight"/> and <see cref="SetStrikeLight"/> after <see cref="SuspendMuzzleLight"/>.</summary>
@@ -140,6 +185,7 @@ internal sealed class LevelShader : IDisposable
     {
         Raylib.SetShaderValue(Shader, _muzzleLightLocation, _muzzleLight, ShaderUniformDataType.Vec4);
         Raylib.SetShaderValue(Shader, _strikeLightLocation, _strikeLight, ShaderUniformDataType.Vec4);
+        Raylib.SetShaderValue(Shader, _roomShareLocation, _roomShare, ShaderUniformDataType.Float);
     }
 
     /// <summary>
@@ -259,7 +305,11 @@ internal sealed class LevelShader : IDisposable
     /// <summary>Ends drawing figures.</summary>
     public void EndFigures() => Raylib.EndShaderMode();
 
-    public void Dispose() => Raylib.UnloadShader(Shader);
+    public void Dispose()
+    {
+        _roomLightTextures.Dispose();
+        Raylib.UnloadShader(Shader);
+    }
 
     private void SetFloat(string name, float value) =>
         Raylib.SetShaderValue(Shader, Raylib.GetShaderLocation(Shader, name), value, ShaderUniformDataType.Float);

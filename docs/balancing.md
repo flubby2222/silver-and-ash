@@ -122,6 +122,59 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Zwischenschritt – 24.12.2026 (#1594, Waffeneffekte deutlich stärker, vorläufig)
+
+**Anlass:** Spieltest: Die Effekte sind zu kurz und zu schwach, um sie zu merken („Stun sollte signifikant stärker sein. – Gilt für alle elementareffekte“). Betäubung hält Gorm nicht mehr an, sondern macht ihn langsamer.
+
+| Wert | vorher | nachher |
+|---|---|---|
+| `statusEffects.stun.seconds` | 0,5 s | **1,5 s** |
+| `statusEffects.stun.gormSlow` | – (Taumeln 0,2 s, danach 5 s immun) | **20 %** langsameres Gehen |
+| `statusEffects.cleansingFlame.seconds` / `.damagePerSecond` | 2 s / 5 (10 Schaden) | **4 s / 10** (40 Schaden) |
+| `statusEffects.graveChill.slow` / `.seconds` | 20 % / 2 s | **40 % / 4 s** |
+| `statusEffects.graveChill.gormSlow` | – (wie alle: 20 %) | **20 %** (eigener Wert) |
+| `statusEffects.marked.bonus` / `.seconds` | 12,5 % / 3 s | **25 % / 6 s** |
+| `statusEffects.leech.share` (Waffeneffekt; der Gegenstand `items.leech` bleibt) | 2,5 % | **5 %** |
+| `statusEffects.stun.gormStaggerSeconds`, `.gormImmuneSeconds` | 0,2 s / 5 s | entfallen; #1086 legt eigene Werte für Gorms Taumeln an |
+
+Alle Werte sind **vorläufig**. Die Chance je Treffer (10 bis 25 %) bleibt.
+
+**Folge für die Fledermaus:** Die Reinigende Flamme macht jetzt 40 Schaden, eine Fledermaus hat 40 Leben. Eine einzige Auslösung tötet sie also immer, wenn die Flamme zu Ende brennt.
+
+**Messung der Betäubungszeit** (`dotnet run tools/stun-uptime.cs`, 10 min Dauerangriff je Zeile auf einen stehenden, unsterblichen Gegner, Seed 1; Zahlen: Anteil der Zeit betäubt):
+
+| Angriff auf den Ghul | Common 10 % | Rare 15 % | Epic 20 % | Legendary 22,5 % | Vampiric 25 % | längste am Stück | mit 1,5 s Schonzeit |
+|---|---|---|---|---|---|---|---|
+| Keule, 2 m | **24,5 %** | 35,3 % | 44 % | 46,7 % | 49,8 % | 3,8 s | 17,6 % |
+| Jagdbeil, 2 m | 16,7 % | 25,5 % | **33,1 %** | 35,3 % | 38,2 % | 3,2 s | 22,5 % |
+| Peitsche, 2 m | 18,6 % | 28,2 % | **37,2 %** | 39,8 % | 43 % | 6,6 s | 20,8 % |
+| Gewehr, 8 m | 9,3 % | **13,7 %** | 19,9 % | 21,1 % | 23 % | 2,9 s | 11,6 % |
+| Donnerbüchse, 2 m | 50,2 % | **63 %** | 69,2 % | 71,4 % | 73,4 % | 1,5 s | 35,6 % |
+| Donnerbüchse, 4 m | 31,2 % | **43,3 %** | 48,8 % | 52,2 % | 55,2 % | 1,5 s | 26,7 % |
+| Donnerbüchse, 8 m | 8,4 % | **11,9 %** | 16,8 % | 17,6 % | 19 % | 1,5 s | 9,9 % |
+| Armbrust, 8 m | 4,9 % | 7,7 % | 10,1 % | 10,9 % | **12,4 %** | 1,5 s | 12,4 % |
+| Wurfmesser, 8 m | 11,5 % | 17,2 % | 23,7 % | 25,8 % | **27,9 %** | 3,5 s | 21,5 % |
+| Peitsche und Donnerbüchse, 2 m | 59,6 % | 73,1 % | 80,8 % | 83,3 % | 85,6 % | 10,7 s | 37,1 % |
+| Keule und Wurfmesser, 2 m | 33,6 % | 46,8 % | 55,7 % | 59,2 % | 63 % | 5,5 s | 26 % |
+
+Fett ist die eigene Stufe der Waffe. Die Stufenspalten geben jeder Waffe die Chance dieser Stufe. Längste Betäubung und Schonzeit rechnen mit den eigenen Chancen der Waffen; bei zwei Waffen gilt dann: Peitsche und Donnerbüchse **75,6 %**, Keule und Wurfmesser **42,9 %** der Zeit betäubt.
+
+Der Gruftwächter kommt auf dieselben Werte, außer bei der Donnerbüchse, die ihn mit mehr Kugeln trifft:
+
+| Angriff auf den Gruftwächter | Common 10 % | Rare 15 % | Epic 20 % | Legendary 22,5 % | Vampiric 25 % | längste am Stück | mit 1,5 s Schonzeit |
+|---|---|---|---|---|---|---|---|
+| Donnerbüchse, 2 m | 53,7 % | **64,6 %** | 71,3 % | 73 % | 74,5 % | 1,5 s | 36,3 % |
+| Donnerbüchse, 4 m | 48,8 % | **59,9 %** | 66,6 % | 68,8 % | 71,3 % | 1,5 s | 34,4 % |
+| Donnerbüchse, 8 m | 23,7 % | **33,6 %** | 41 % | 43,3 % | 45,5 % | 1,5 s | 23,2 % |
+
+Die Donnerbüchse würfelt je Kugel: Ihre Betäubung reißt zwar nach 1,5 s ab, kommt aber fast mit jedem Schuss wieder. Zwei Waffen zusammen halten einen Gegner drei Viertel der Zeit fest.
+
+**Schonzeit (für #1088, hier nicht gebaut):** Eine Sperre von 0,5 bis 2 s nach dem Ende einer Betäubung hält jede einzelne Waffe bei höchstens 36 % (Donnerbüchse: jeder zweite Schuss betäubt nicht), zwei Waffen zusammen bei 36 bis 44 %; bei 1,5 s bleibt jede gemessene Zeile bei höchstens 37 %. 3 s drücken die höchsten Werte auf etwa 25 %. Vorschlag: 1,5 s wie die geplante Schonzeit des Taumelns.
+
+**Report und Bot-Läufe:** Der Balance-Report rechnet keine Statuseffekte ein, und kein Bot-Modus zählt sie; neu gemessen ist nur die Betäubungszeit.
+
+**Offen:** Ein Lauf im Spiel steht aus.
+
 ### Runde 6 – 24.12.2026 (vor Release 0.14.0, Issue #1515, kein Wert geändert)
 
 **Anlass:** Balancing-Runde vor dem Release, Stand `main` 4b7e3f92, verglichen mit dem Tag `v0.13.0`. Neu seit 0.13.0, soweit es die Zahlen berührt: Gruftwächter, Gorms Sturmangriff, Combo beider Hände, neue Beute-Regeln (Kisten, Schlüssel, Silber, Fläschchen), Wucht je Gegner und Lauftempo ×1,5 in leeren Ebenen. **In dieser Runde ist kein Wert geändert.** Nach der Runde, am selben Tag, hat der Mensch den Combo-Faktor von 2 auf 1,5 gesetzt; die Messungen gelten weiter, weil keine die Combo erfasst.
@@ -136,7 +189,7 @@ Ergebnis hier eintragen, neueste Runde oben.
 | `whip.angle`, `.coneStartBehind` | 50 → 26, 0,6 → 2 | #1044 | Mensch: „sehr stark“ |
 | `stakeCrossbow.damage` | 100 → 180 | #1046 | Mensch: „viel zu schwach“ |
 | `variants.ghoul.healthFactor` | 2 → 2,5 | #1043 | Mensch: starker Ghul zu schwach |
-| `combo.window`, `.damageMultiplier` | neu 1,5 s, ×1,5 (bis 24.12.2026 ×2) | #1016 | zweiter Treffer der anderen Hand ist kritisch |
+| `combo.window`, `.damageMultiplier` | neu 1,5 s, ×1,5 (bis 24.12.2026 ×2) | #1016 | zweiter Treffer der anderen Hand ist kritisch (nach 0.14.0 ersetzt, #1593) |
 | `player.attackBufferWindow` / `rangedPutAwayBuffer` / `reloadDashBuffer` | neu 0,2 s / 0,2 (Anteil der Wartezeit) / 0,75 s | #1024, #1146, #1281 | Eingabe vormerken; Wartezeit nur in der Hand; fast fertiges Nachladen bleibt |
 | `player.emptyLevelSpeedFactor` | neu 1,5 | #978 | Rückwege ohne Gegner |
 | `cryptWarden.*`, `experience.cryptWarden`, `difficulty.cryptWardenCost` / `…RoomsBeforeBoss` | neu (300 Leben, 40 Schaden, Lichtring; 60 EP; 8 / 2) | #940, #1331, #1332 | neuer Gegner |
@@ -1049,6 +1102,8 @@ Der Wert muss größer als 0 sein; liegt er außerhalb, warnt der Lader und nimm
 | `statusEffects.stun.gormStaggerSeconds` | – | 0,2 s (nie länger als `seconds`, **vorläufig**) | Wert aus dem Issue: Der Boss soll nur kurz stocken. Ist er länger als `seconds`, nimmt der Lader für beide die Standardwerte. |
 | `statusEffects.stun.gormImmuneSeconds` | – | 5 s (höchstens 60, **vorläufig**) | Wert aus dem Issue: Gorm lässt sich nicht im Dauertakt festhalten. Die Immunität beginnt schon mit dem Taumeln. |
 
+> Seit #1594 (24.12.2026) gibt es `gormStaggerSeconds` und `gormImmuneSeconds` nicht mehr, und Gorm taumelt nicht.
+
 Alle drei Werte müssen größer als 0 sein; liegt einer außerhalb, warnt der Lader und nimmt den Standardwert.
 
 **Report und Bot-Läufe:** für diesen Schritt nicht gelaufen. Wie bei #507 und #508 rechnet der Report keine Statuseffekte ein, und kein Bot-Modus zählt sie.
@@ -1400,17 +1455,42 @@ Der Trefferbereich folgt dem Bild: Der Hieb trifft, wenn die Laterne den Körper
 
 Der Wächter läuft bis `attackReach` heran (Test `The_warden_walks_up_to_its_attack_reach_and_the_blow_lands_there`); `ringTriggerRange` (5 m) und sein Körperradius (0,5 m, zusammen 0,85 m) stehen dem nicht im Weg.
 
-## Combo beider Hände (#1016, vorläufig)
+## Mehrfach-Kill (#1015, vorläufig)
 
-Trifft ein Spieler denselben Gegner erst mit der einen Hand (Nahkampf oder Fernkampf) und innerhalb des Fensters mit der anderen, ist der zweite Treffer kritisch. Er verbraucht die Markierung. Werte unter `combo`, Startwerte bis zum Spieltest.
+Tötet ein Angriff (Hieb, Peitschenschlag, Messerwurf, Schuss mit allen Kugeln) mehrere Gegner, geben alle zusammen mehr Erfahrung. Werte unter `experience`, Stufen vom Menschen festgelegt (24.12.2026). Die Reinigende Flamme zählt nicht.
+
+| Wert | Standard | gilt für |
+|---|---|---|
+| `doubleKillBonus` | 0,25 | 2 Kills mit einem Angriff |
+| `tripleKillBonus` | 0,5 | 3 und 4 Kills |
+| `multiKillBonus` | 0,75 | ab 5 Kills |
+
+Zwei Ghule mit einem Hieb: 75 statt 60 EP, drei: 135 statt 90, fünf: 263 statt 150 (gerundet einmal je Angriff). Der Balance-Report rechnet die Erfahrung ohne diesen Bonus. Mit dem Bonus der Combo (#1593) wird er nicht addiert, der höhere gilt.
+
+## Combo beider Hände (#1593, vorläufig)
+
+Jeder Treffer mit der anderen Hand zählt eins hoch, dieselbe Hand zweimal bricht ab. Ab einer Stufe gibt jeder Kill mehr Erfahrung. Die ganze Regel: [Wiki, Waffen](wiki/waffen.md#kombo-beider-hände-ist-so). Werte unter `combo`, Stufen vom Menschen festgelegt (24.12.2026).
 
 | Wert | Standard | Bedeutung |
 |---|---|---|
-| `window` | 1,5 | Sekunden vom ersten zum zweiten Treffer (90 Ticks; der letzte zählt noch) |
-| `damageMultiplier` | 1,5 | Faktor des zweiten Treffers, zusätzlich zu Kopftreffer, Aufladen, Markierung und Deckung; 1 = kein Bonus |
+| `extraTime` | 1 | Sekunden zusätzlich zu den Wartezeiten beider Waffen in der Hand |
+| `firstTierHits` / `firstTierBonus` | 5 / 0,25 | ab 5 Treffern 25 % mehr Erfahrung je Kill |
+| `secondTierHits` / `secondTierBonus` | 10 / 0,5 | ab 10 Treffern 50 % |
+| `thirdTierHits` / `thirdTierBonus` | 15 / 0,75 | ab 15 Treffern 75 % |
 
-**Fenster 1,5 s:** Nahkampf und Fernkampf haben eigene Tasten und eigene Abklingzeiten, die zweite Hand ist also in der Regel sofort bereit. Selbst wenn sie gerade erst benutzt wurde, liegen alle Abklingzeiten darunter (Klinge 0,4 s, Pistole und Peitsche 0,7 s, Axt 0,8 s, Messer 1 s, Büchse 1,4 s), und ein voll aufgeladener Schlag passt hinein (Klinge 1 s, Axt 1,2 s). Nur eine leere Waffe mit langem Nachladen (Donnerbüchse 1,8 s, Armbrust 3 s) schafft es nicht.
+**Zeit:** Mit Klinge und Pistole sind das 0,4 + 0,7 + 1 = 2,1 s, mit Axt und Rifle 3,2 s, mit Klinge und Armbrust 1,9 s und beim Nachladen 3 s dazu. Eine Waffe mit einem Schuss (Donnerbüchse 1,8 s, Armbrust 3 s Nachladen) hält die Combo also, wenn das Nachladen gleich beginnt.
 
-**Faktor 1,5 (Entscheidung vom 24.12.2026, nach dem Film zur Anzeige):** Der Mensch wörtlich: „Die doppelkombo sollte 1,5x damage machen.“ Vorher war es 2, der kleinste Kopftreffer-Faktor, den eine Waffe hat (Armbrust, Messer). Folge: Ein Ghul (100) fällt nach zwei gemischten Körpertreffern nicht mehr (Pistole 35 + Klinge 60 = 95, umgekehrt 40 + 53 = 93), er braucht drei.
+**Was wegfällt:** Bis 24.12.2026 war der zweite Treffer der anderen Hand auf denselben Gegner innerhalb von 1,5 s kritisch und machte 150 % Schaden (#1016). Wer immer abwechselte, machte damit rund 25 bis 47 % mehr Schaden; das ist ersatzlos weg, kritisch trifft nur noch, wer den Kopf trifft (Gaben dafür: #1551).
 
-**Wirkung:** Wer jeden Treffer abwechselt, verstärkt jeden zweiten. Bei gleich starken Waffen sind das 25 % mehr Schaden, bei ungleichen mehr, wenn die stärkere Hand den zweiten Treffer setzt, aber immer unter 50 % (Pistole, dann Klinge: 27 %; Klinge, dann Armbrust: 41 % am Körper, 45 % in den Kopf, 47 % in den Kopf mit Hunter's Eye). Spitzenwerte: Pistole in den Kopf 158, voll geladene Axt 240, Armbrust in den Kopf 540 (bei Gorm 405). Balance-Report vorher und nachher gleich (er schätzt die Kampfzeit mit der Klinge allein).
+**Messung (24.12.2026, Werte oben):**
+
+- **Balance-Report** (500 Ebenen, ohne jeden Bonus gerechnet, deshalb vorher und nachher gleich): 2646 EP je Ebene im Mittel, Stufe 9,25.
+- **Kampf-Bot mit beiden Händen**, `BotRun fight --seeds 1..12 --weapon blade,axe,whip --both-hands`: Er eröffnet mit der Pistole und wechselt dann ab; während des Nachladens schlägt er weiter und bricht die Combo damit oft selbst. „Nur Kills“ und „Mehrfach-Kill“ sind der Stand vor diesem Umbau, „Combo“ kommt dazu.
+
+| Waffe | nur Kills | + Mehrfach-Kill | + Combo | Kills auf Stufe 0 / 1 / 2 / 3 | längste Combo |
+|---|---|---|---|---|---|
+| Klinge | 9580 EP | 50 | 2648 (+27,5 %) | 100 / 128 / 94 / 24 | 25 |
+| Jagdaxt | 10460 EP | 75 | 2483 (+23,6 %) | 122 / 160 / 78 / 18 | 27 |
+| Peitsche | 11010 EP | 100 | 2695 (+24,3 %) | 138 / 144 / 97 / 19 | 32 |
+
+- **Einordnung:** Rund ein Viertel mehr Erfahrung. Hochgerechnet auf die Ebene aus dem Report sind das etwa 3300 statt 2646 EP, also Stufe 11 statt 9 bis 10 (ab Stufe 10 kostet eine Stufe doppelt so viel). Die Obergrenze, jeder Kill auf der dritten Stufe, läge bei 4630 EP oder etwa Stufe 13. Der Bot stirbt in jedem Lauf nach 1 bis 2 Minuten (4 bis 5 geräumte Räume); wie lang die Combo in einem ganzen Lauf und bei einem Menschen hält, zeigt erst der Spieltest.

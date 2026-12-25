@@ -207,6 +207,10 @@ Regeln, die immer gelten (und über viele Seeds getestet werden):
 - Ein **Gang** führt immer von einem Raum zu einem anderen, nie ins Leere und nie direkt in einen weiteren Gang.
 - Räume mit **nur einem Eingang** (Boss, Schatz und Secret, später Händler, Altar) bekommen nie eine zweite Tür.
 - Der **Vorraum** hat genau zwei Türen (Eingang und Bosstür) und bekommt keine Schleife.
+- Jede Ebene hat **drei Teleporter** ([`TeleporterPlacement`](../src/SilverAndAsh.Core/World/TeleporterPlacement.cs), ohne Würfeln):
+  - **Startraum** (Issue #979): in der **Ecke rechts vom Ausgang**, aus Sicht eines Spielers im Startraum, der auf den Ausgang schaut: das letzte Feld rechts an der Wand des Ausgangs, mit der Schauseite zur Raummitte. Der Startraum hat genau eine Tür. Ist die Ecke nicht frei (Truhenplatz, Spielerstart, andere Tür), nimmt er das freie Feld rechts vom Ausgang, das ihr am nächsten ist (bei gleichem Abstand das nähere an der Ausgangswand), sonst dasselbe links; zuletzt das Feld nahe der Raummitte.
+  - **Mitte** (Issue #979): in dem Kampf- oder Schatzraum, dessen **kürzerer Weg** zu einem der beiden anderen Teleporter am längsten ist (Weg in gegangenen Feldern, ohne Diagonalen, bis zur Raummitte; verschlossene Türen und rissige Wände zählen als Wand). Gleichstand: die größere Summe beider Wege, dann die kleinere Raumnummer. Im Raum steht er auf dem freien Feld nahe der Mitte, nie auf oder neben einer Truhe oder dem Brunnen.
+  - **Bosstor** (nächster Punkt).
 - Der **Boss-Tor-Teleporter** steht im Vorraum in der Ecke gegenüber der Bosstür (das erlaubte Feld, das am weitesten von ihr weg ist) und ist zur Raummitte gedreht. Das ist eine **vorläufige Entscheidung der Leitung** (Issue #565).
 - Ungenutzte Türplätze bleiben Wand. Türen sind 3,5 m hoch, auch in hohen Räumen.
 - Bleibt der Generator stecken (kein Raum passt mehr), versucht er es mit den nächsten Zufallszahlen **desselben** Seeds noch einmal – das Ergebnis bleibt also gleich.

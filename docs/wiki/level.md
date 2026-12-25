@@ -31,12 +31,13 @@ Nur ein voll aufgeladener Nahkampfschlag mit freier Schlaglinie bricht eine riss
 
 ## Gitter-Reise (Teleporter) (ist so)
 
+- Jede Ebene hat drei Teleporter: im Startraum in der Ecke rechts vom Ausgang, vor der Bosstür und in der Mitte, im Raum mit dem längsten Weg zu den beiden anderen ([Level-Format](../level-format.md), [TeleporterPlacement.cs](../../src/SilverAndAsh.Core/World/TeleporterPlacement.cs)).
 - Ein Teleporter wird freigeschaltet (`Teleporter.IsUnlocked`, wie: ungeprüft). Steht ein Spieler mit den Füßen darauf (`balance:teleporters.radius`, `balance:teleporters.height`), zeigt `TravelChoices` alle freigeschalteten Teleporter mit Zustand: `Here` (dieser), `Ready` (Reise möglich), `Sealed` (liegt in einem versiegelten Raum).
 - Die Reise (`Teleport`, Eingabe `TeleportTo`) geschieht nur von einem freigeschalteten Teleporter zu einem anderen freigeschalteten, bereiten; nicht, wenn der Spieler im selben Tick schlägt oder schießt, und nicht in oder aus einem versiegelten Raum. Alles andere tut nichts. Im Spiel wählt man das Ziel mit T ([Bedienung](bedienung.md)).
 
 ## Brunnen (ist so)
 
-Ein Level hat mit der Chance `balance:well.levelChance` einen Brunnen (vorläufig: jedes Level); man nutzt ihn einmal. Ob der Wurf glückt, entscheidet ein Würfelwurf mit `balance:well.luckChance`; das Glück wird nur erzählt und gehört, gibt noch nichts (Kommentar in balance.json, Issue #438; vorläufig).
+Ein Level hat mit der Chance `balance:well.levelChance` einen Brunnen, sofern ein erlaubter Raum Platz für ihn hat (vorläufig: jedes solche Level); man nutzt ihn einmal. Nie steht er im Startraum (Issue #1571), auch Kampf-, Boss- und Vorraum scheiden aus; ohne Platz in den übrigen Räumen hat das Level keinen. Ob der Wurf glückt, entscheidet ein Würfelwurf mit `balance:well.luckChance`; das Glück wird nur erzählt und gehört, gibt noch nichts (Kommentar in balance.json, Issue #438; vorläufig).
 
 ## Ungeprüft
 

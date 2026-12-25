@@ -117,7 +117,6 @@ public sealed partial class GameWorld
         _restartTicks = SimulationClock.SecondsToTicks(Balance.RestartDelay);
         _victoryTicks = SimulationClock.SecondsToTicks(Balance.VictoryDelay);
         DamageRules = DamageRules.Standard(Balance);
-        _combo = new WeaponCombo(Balance.Combo);
 
         // Online co-op rule 3: all chance comes from the seed, each part with a stream of its own (SeedStreams, issue
         // #484). Loot (silver) never shifts what the fights roll - and the fights never shift the loot.

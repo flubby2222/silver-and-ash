@@ -626,6 +626,7 @@ public static class SoundBoard
         // Issue #820: a thrown knife is heard where it sticks, and (issue #822) where it glances off stone.
         Sound<KnifeStuck>(table, StuckKind);
         Sound<KnifeRicocheted>(table, RicochetKind);
+        Sound<AttackDeflected>(table, DeflectKind);
 
         // Issue #854: a teleporter wakes, and a journey is heard at both ends - the leaving where the traveller stood,
         // the arrival where they land (each event has its own place).
@@ -690,6 +691,11 @@ public static class SoundBoard
         }.ToImmutableDictionary();
 
     private static SoundKind? RicochetKind(KnifeRicocheted ricochet) => Lookup(RicochetKinds, ricochet.Weapon);
+
+    // The scraping glance off stone also for an attack bouncing off a body (issue #1584); a knife's ricochet already
+    // sounds it.
+    private static SoundKind? DeflectKind(AttackDeflected off) =>
+        off.Weapon == WeaponKind.ThrowingKnives ? null : SoundKind.KnifeStoneHit;
 
     private static SoundKind? StuckKind(KnifeStuck stuck) => Lookup(StuckKinds, (stuck.Weapon, stuck.TargetId is not null));
 
@@ -981,6 +987,17 @@ public sealed class SoundCues
     }
 
     /// <summary>
+    /// The same with the events as this player hears them: the hits of the axe with its impact (<see cref="HeldBlows"/>, issue #1541).
+    /// <paramref name="blows"/> has read the last tick of <paramref name="world"/>.
+    /// </summary>
+    public IReadOnlyList<SoundCue> For(GameWorld world, HeldBlows blows, SoundPack pack, SoundListener listener)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(blows);
+        return world.Ticks == _tick ? [] : Placed(blows.Heard, pack, listener, world.Balance.Hearing, world.Ticks, blows.SilentSwing);
+    }
+
+    /// <summary>
     /// The charge sounds that play and have not yet reached their end mark (issue #776): the game holds them while the
     /// world stands still (menu, lost focus), so their thump still falls on the full charge.
     /// </summary>
@@ -1014,14 +1031,14 @@ public sealed class SoundCues
     }
 
     private List<SoundCue> Placed(
-        IEnumerable<GameEvent> events, SoundPack pack, SoundListener listener, HearingBalance hearing, long tick)
+        IEnumerable<GameEvent> events, SoundPack pack, SoundListener listener, HearingBalance hearing, long tick, GameEvent? silent = null)
     {
         ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(hearing);
         return Cues(
             events.Where(gameEvent => SoundBoard.IsInEarshot(gameEvent, listener.Ears)),
             pack,
-            gameEvent => Hearing.MixFor(gameEvent, listener, hearing),
+            gameEvent => ReferenceEquals(gameEvent, silent) ? default : Hearing.MixFor(gameEvent, listener, hearing),
             tick);
     }
 

@@ -114,6 +114,9 @@ internal sealed class WorldPainter : IDisposable
         var (strikeAt, strikeStrength) = session.StrikeView.Light();
         levelShader.SetStrikeLight(strikeAt, strikeStrength);
 
+        // The fixed lights of the level (issue #1409). The level as everybody sees it: a closed door stops their light.
+        levelShader.SetRoomLights(session.GameWorld.Level, session.GameWorld.Ticks);
+
         // The picture follows the window: 480 lines, as wide as the window's shape (issue #350).
         picture.FitToWindow(look.RenderHeight);
         picture.BeginDrawing();
@@ -139,6 +142,7 @@ internal sealed class WorldPainter : IDisposable
         cryptWardenView.Draw(session.GameWorld.Showroom?.CryptWardens ?? [], viewCone);
         cryptWardenView.DrawEnemies(session.GameWorld.CryptWardens, session.WardenReactions, viewCone);
         CryptWardenRingMarker.Draw(session.GameWorld.CryptWardens);
+        CryptWardenRingWaveView.Draw(levelShader, session.GameWorld.CryptWardens);
         hunterView.Draw(session.GameWorld.Showroom?.Hunters ?? [], viewCone, session.GameWorld.Ticks, session.GameWorld.Balance);
         wallPillarView.Draw(session.GameWorld.Showroom?.WallPillars ?? [], viewCone, levelTextures);
         ceilingArchView.Draw(session.GameWorld.Showroom?.CeilingArches ?? [], viewCone, levelTextures);
@@ -209,6 +213,7 @@ internal sealed class WorldPainter : IDisposable
         levelShader.EndFigures();
         levelShader.SetMuzzleLight(Vector3.Zero, 0f);
         levelShader.SetStrikeLight(Vector3.Zero, 0f);
+        levelShader.ClearRoomLights();
         if (session.ShotBodiesShown)
         {
             ShotBodyView.Draw(session.GameWorld.Targets);
@@ -219,8 +224,8 @@ internal sealed class WorldPainter : IDisposable
         // The health bars over the enemies' heads (issues #1279, #1315), the timers above them.
         var lifeBars = EnemyLifeBarLayout.Of(
             session.GameWorld, camera.Position, Vector3.Normalize(camera.Target - camera.Position), session.EnemyHealthBars,
-            statuses.ToDictionary(readout => readout.EnemyId, readout => readout.TimerLift));
-        EnemyLifeBarView.Draw(lifeBars, camera, picture.Width, picture.Height);
+            statuses.ToDictionary(readout => readout.EnemyId, readout => readout.TimerLift), session.HeldBlows.StandOf);
+        EnemyLifeBarView.Draw(session.HeldBlows.Bars(lifeBars), camera, picture.Width, picture.Height);
         StatusView.DrawTimers(
             statuses, session.GameWorld.Level, camera, picture.Width, picture.Height,
             lifeBars.ToDictionary(bar => bar.EnemyId, bar => bar.TimerLiftPx));
