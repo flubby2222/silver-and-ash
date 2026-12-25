@@ -125,7 +125,8 @@ public class WellPlacementTests
     [Fact]
     public void The_well_keeps_its_block_of_three_by_three_cells_clear_of_every_teleporter()
     {
-        // Teleporters (issue #436) are placed before the well; the well must not stand on one or reach into it.
+        // The well stands on no teleporter and does not reach into one. The start and boss-gate teleporters (issue #436)
+        // are there before it; the midway one (issue #979) comes after it and keeps clear of it.
         var sharingARoom = 0;
         foreach (var level in Levels.Value.Where(level => level.Well is not null))
         {
@@ -136,18 +137,18 @@ public class WellPlacementTests
                 Assert.True(
                     Math.Max(Math.Abs(teleporter.X - well.X), Math.Abs(teleporter.Z - well.Z)) >= 2,
                     $"Seed {level.Seed}: well at ({well.X}, {well.Z}), teleporter at ({teleporter.X}, {teleporter.Z}).");
+                sharingARoom += teleporter.Room == well.Room ? 1 : 0;
             }
 
-            // The generator's teleporters stand in rooms the well never takes (start room since issue #1571, antechamber),
-            // so one is set next to the well by hand: no cell that reaches it stays a candidate.
+            // No teleporter that is there before the well stands in a room the well may take, so one is set next to the
+            // well by hand: no cell that reaches it stays a candidate.
             var added = new TeleporterPlan(well.X + 1, well.Z, well.Room, TeleporterSite.Start);
             var crowded = level with { Teleporters = [.. level.Teleporters!, added] };
             Assert.DoesNotContain(
                 WellPlacement.Candidates(crowded), cell => Math.Max(Math.Abs(cell.X - added.X), Math.Abs(cell.Z - added.Z)) < 2);
-            sharingARoom++;
         }
 
-        // Not empty: in many levels well and teleporter stand in the same room.
+        // Not empty: in some levels the midway teleporter stands in the room of the well.
         Assert.True(sharingARoom >= 10, $"Only {sharingARoom} levels have well and teleporter in one room.");
     }
 
