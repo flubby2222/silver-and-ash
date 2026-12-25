@@ -119,7 +119,7 @@ public class PhotoSceneTests
             "menu-title", "menu-pause", "menu-settings", "menu-settings-gif", "menu-quit", "menu-end", "menu-levelup", "menu-levelup-late",
             "ghoul-shotbody-front", "ghoul-shotbody-side",
             "crossbow-skeleton-rest-4m", "crossbow-skeleton-announce-4m", "crossbow-skeleton-announce-2m",
-            "crypt-warden-rest-4m", "crypt-warden-announce-4m", "crypt-warden-announce-2m", "crypt-warden-enemy-4m", "crypt-warden-enemy-windup", "crypt-warden-swing-hit", "crypt-warden-swing-recovery", "crypt-warden-enemy-hit", "crypt-warden-enemy-hit-critical",
+            "crypt-warden-rest-4m", "crypt-warden-announce-4m", "crypt-warden-announce-2m", "crypt-warden-enemy-4m", "crypt-warden-enemy-windup", "crypt-warden-swing-hit", "crypt-warden-swing-recovery", "crypt-warden-enemy-hit", "crypt-warden-enemy-hit-critical", "crypt-warden-ring-release",
             "wall-pillar-a-corridor", "wall-pillar-a-room", "wall-pillar-b-corridor", "wall-pillar-b-room",
             "wall-pillar-c-corridor", "wall-pillar-c-room",
             "ceiling-arch-a", "ceiling-arch-b", "ceiling-arch-c", "ceiling-arch-sequence",
@@ -155,6 +155,7 @@ public class PhotoSceneTests
             "bat-chilled-4m",
             "gorm-chilled",
             "gorm-loot-4m", "gorm-loot-8m",
+            "gorm-loot-before", // issue #1530
             "ghoul-stunned-10m", "ghouls-chilled-stunned-4m", "ghouls-chilled-stunned-10m", "ghouls-burning-stunned-4m",
             "ghouls-marked-stunned-4m", "ghoul-chilled-and-stunned-4m", "bat-stunned-4m", "gorm-stunned", "gorm-stunned-windup",
             "axe-rest", "axe-swing-04", "axe-swing-end", "axe-charged-release", "showroom-axe", "hud-axe", "course-1-axe",
@@ -173,6 +174,7 @@ public class PhotoSceneTests
             "rest-world", "rest-blade-pistol", "rest-club", "rest-axe", "rest-whip", "rest-rifle", "rest-blunderbuss", "rest-crossbow", "rest-knives", // issue #1067
             "rest-sleeve-blade", "rest-sleeve-club", "rest-sleeve-axe", "rest-sleeve-whip", // issue #1077
             "gorm-stones-early", "gorm-stones-late", // issue #1045
+            "lights-torches", "lights-candles", "lights-chests", "lights-wall-lit", "lights-wall-dark", "lights-crowd", // issue #1409
         ];
 
         Assert.Equal(wanted.Order(), PhotoScenes.All.Select(scene => scene.Name).Order());
@@ -1507,6 +1509,18 @@ public class PhotoSceneTests
 
         Assert.Equal(Equipment.Of(kind), Assert.Single(taken).Piece);
         Assert.Equal([kind], setup.World.Player.Items);
+    }
+
+    [Fact]
+    public void The_life_bar_scenes_show_the_bars_although_the_setting_is_off_as_delivered()
+    {
+        var shown = PhotoScenes.All.Where(scene => scene.Build(Studio()).ShowsEnemyBars).Select(scene => scene.Name);
+
+        Assert.Equal(["ghouls-lifebars-4m", "ghouls-lifebars-10m"], shown);
+
+        var filmed = MotionScenes.All.Where(scene => scene.Build(Studio()).ShowsEnemyBars).Select(scene => scene.Name);
+
+        Assert.Equal(["feedback-kills"], filmed);
     }
 
     private static Vector2 Flat(Vector3 point) => new(point.X, point.Z);

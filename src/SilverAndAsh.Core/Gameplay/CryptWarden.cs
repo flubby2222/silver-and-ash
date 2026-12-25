@@ -395,6 +395,7 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
     {
         ArgumentNullException.ThrowIfNull(events);
         Emergence.Tick();
+        AgeRelease();
         if (_corpseTicksLeft > 0)
         {
             _corpseTicksLeft--;

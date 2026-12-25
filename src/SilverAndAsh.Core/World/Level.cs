@@ -153,6 +153,7 @@ public sealed class Level
         {
             WallCutouts = WallCutouts,
             Solids = Solids,
+            PlacedLights = PlacedLights,
         };
     }
 
@@ -186,6 +187,7 @@ public sealed class Level
         {
             WallCutouts = list,
             Solids = Solids,
+            PlacedLights = PlacedLights,
         };
     }
 
@@ -228,6 +230,7 @@ public sealed class Level
         {
             WallCutouts = WallCutouts,
             Solids = list,
+            PlacedLights = PlacedLights,
         };
     }
 
@@ -254,6 +257,7 @@ public sealed class Level
         {
             WallCutouts = WallCutouts,
             Solids = [.. Solids.Where(solid => solid is not TSolid), .. list],
+            PlacedLights = PlacedLights,
         };
     }
 
@@ -363,6 +367,55 @@ public sealed class Level
         return CellCenter(x, z);
     }
 
+    // Not a property: the showroom's recording (issue #588) lists the public properties of a level.
+    private IReadOnlyList<RoomLight> PlacedLights { get; init; } = [];
+
+    /// <summary>The fixed lights of the level (issue #1409): torches, candles and the like. None in a level without them.</summary>
+    public IReadOnlyList<RoomLight> Lights() => PlacedLights;
+
+    /// <summary>
+    /// A copy of this level with <paramref name="lights"/> as all of its lights (cells, start, figures, holes and solids
+    /// stay). To add one, pass the old ones with it. Lights are only for the picture: they block and hurt nothing.
+    /// </summary>
+    /// <exception cref="ArgumentException">
+    /// If a light does not stand in an open cell between floor and ceiling, at least <see cref="RoomLight.Clearance"/> from
+    /// every wall, or there are more than <see cref="RoomLight.MostPerLevel"/>.
+    /// </exception>
+    public Level WithLights(IEnumerable<RoomLight> lights)
+    {
+        ArgumentNullException.ThrowIfNull(lights);
+        var list = lights.ToList();
+        if (list.Count > RoomLight.MostPerLevel)
+        {
+            throw new ArgumentException($"A level holds at most {RoomLight.MostPerLevel} lights, not {list.Count}.", nameof(lights));
+        }
+
+        foreach (var light in list)
+        {
+            CheckLight(light);
+        }
+
+        return new Level(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells)
+        {
+            WallCutouts = WallCutouts,
+            Solids = Solids,
+            PlacedLights = list,
+        };
+    }
+
+    private void CheckLight(RoomLight light)
+    {
+        var at = light.Position;
+        var clear = float.IsFinite(at.Y) && IsOnOpenCell(at.X, at.Z)
+            && IsOnOpenCell(at.X - RoomLight.Clearance, at.Z) && IsOnOpenCell(at.X + RoomLight.Clearance, at.Z)
+            && IsOnOpenCell(at.X, at.Z - RoomLight.Clearance) && IsOnOpenCell(at.X, at.Z + RoomLight.Clearance);
+        var cell = clear ? CellAt(at) : default;
+        if (!clear || at.Y < cell.FloorHeight || at.Y > cell.CeilingHeight)
+        {
+            throw new ArgumentException($"The light at {at.X}/{at.Y}/{at.Z} m does not stand in an open cell, clear of the walls.", nameof(light));
+        }
+    }
+
     private void CheckCutout(WallCutout cutout)
     {
         var (x, z) = (cutout.X, cutout.Z);
@@ -387,7 +440,12 @@ public sealed class Level
     public Level WithEnemies(
         IEnumerable<(int X, int Z)> ghoulCells, IEnumerable<(int X, int Z)> batCells, IEnumerable<(int X, int Z)>? bossCells = null,
         IEnumerable<(int X, int Z)>? wardenCells = null) =>
-        new(_cells, PlayerStartX, PlayerStartZ, _dummyCells, ghoulCells, batCells, bossCells, wardenCells) { WallCutouts = WallCutouts, Solids = Solids };
+        new(_cells, PlayerStartX, PlayerStartZ, _dummyCells, ghoulCells, batCells, bossCells, wardenCells)
+        {
+            WallCutouts = WallCutouts,
+            Solids = Solids,
+            PlacedLights = PlacedLights,
+        };
 
     /// <summary>True if (x, z) is a grid position inside the level.</summary>
     public bool IsInside(int x, int z) => x >= 0 && x < Width && z >= 0 && z < Depth;

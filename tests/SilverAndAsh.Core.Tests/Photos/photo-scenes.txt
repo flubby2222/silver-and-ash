@@ -99,7 +99,7 @@ ghoul-chilled-step | ticks 1 menu None ----- | A chilled ghoul 4 m away on the e
 ghoul-chill-ended | ticks 600 menu None ----S | The same ghoul the tick its chill has run out: no frost left (issue #775).
 ghoul-stunned-4m | ticks 1 menu None ----- | A ghoul 4 m away, just stunned: three silver-grey sparks circling above its head, its time left above them (issues #509, #778).
 ghoul-stunned-10m | ticks 1 menu None ----- | A stunned ghoul 10 m away: can the sparks still be told at a distance? (issue #778)
-ghouls-chilled-stunned | ticks 1 menu None ----- | Two ghouls side by side 6 m away, one just chilled (2.0s), the other just stunned (0.5s): can the two effects be told apart? (issue #509)
+ghouls-chilled-stunned | ticks 1 menu None ----- | Two ghouls side by side 6 m away, one just chilled (4.0s), the other just stunned (1.5s): can the two effects be told apart? (issue #509)
 ghouls-chilled-stunned-4m | ticks 1 menu None ----- | Two ghouls side by side 4 m away, the left one just stunned, the right one just chilled: sparks above the head next to frost on the body (issue #778).
 ghouls-chilled-stunned-10m | ticks 1 menu None ----- | The same two ghouls 10 m away: frost and sparks still told apart by shape? (issue #778)
 ghouls-burning-stunned-4m | ticks 1 menu None ----- | Two ghouls side by side 4 m away, the left one just stunned, the right one just set alight: the sparks next to the burning shimmer (issue #778).
@@ -146,7 +146,7 @@ gorm | ticks 1 menu None ----- | Gorm, the Chained, 6 m away in his boss room.
 gorm-chilled | ticks 1 menu None ----- | Gorm 8 m away, just chilled by a Grave Chill: his body tinted cold, rime flecks on him, the disc of rime at his feet; in a hall as high as his boss room (issue #775).
 gorm-chilled-step | ticks 1 menu None ----- | Chilled Gorm 8 m away on the edge of a step of 0.25 m, his middle out over the lower floor: his disc of rime lies on both floors, cut at the edge; in a hall as high as his boss room (issue #785).
 gorm-burning | ticks 1 menu None ----- | Gorm 8 m away, just set alight by a Cleansing Flame: brass flames on his head, shoulders, arms and legs, his body tinted brass; in a hall as high as his boss room (issue #889).
-gorm-stunned | ticks 1 menu None ----- | Gorm 8 m away, just stunned - he staggers for a moment: three sparks circling above his head; in a hall as high as his boss room (issue #778).
+gorm-stunned | ticks 1 menu None ----- | Gorm 8 m away, just stunned - he walks on, slowed: three sparks circling above his head; in a hall as high as his boss room (issue #778).
 gorm-stunned-windup | ticks 3000 menu None ----S | Gorm stunned while he whirls his chain above his head, the warning before the swing, which goes on: the sparks above his head next to the chain; in a hall as high as his boss room (issue #778).
 gorm-swing-windup | ticks 3000 menu None ----S | Gorm whirling his chain above his head, the warning before the swing, the chain out to his right; in a hall as high as his boss room (issues #249, #254).
 gorm-swing | ticks 3000 menu None ----S | Gorm sweeping his chain from his left to his right, a third of the way; in a hall as high as his boss room (issues #249, #254).
@@ -160,8 +160,9 @@ gorm-stones-early | ticks 1 menu None ----- | Gorm in phase 2 has just shaken si
 gorm-stones-late | ticks 1 menu None ----- | The same stones shortly before they land: the discs nearly fill their rings (issue #1045).
 stairs-4m | ticks 600 menu None ----S | The spiral staircase of stone, standing in the boss room after Gorm's death, seen from 4 m, its lamp lit (issue #300).
 stairs-10m | ticks 600 menu None ----S | Like stairs-4m, from 10 m: what is left of its outline at that distance (issue #300).
-gorm-loot-4m | ticks 90 menu None --O-- | Gorm dead on his back in his boss room, seen from 4 m, from his front and side: his piece of equipment, his blood vial and his silver lie next to the body, none of them under it (issue #833).
-gorm-loot-8m | ticks 90 menu None --O-- | The same from 8 m, from his other side: the loot is still seen next to the body (issue #833).
+gorm-loot-4m | ticks 120 menu None --O-- | Gorm dead on his face in his boss room, seen from 4 m, from behind him: his piece of equipment, his blood vial and his silver lie next to the body, none of them under it (issues #833, #1530).
+gorm-loot-8m | ticks 120 menu None --O-- | The same from 8 m, from behind him and his left: the loot is still seen next to the body (issue #833).
+gorm-loot-before | ticks 120 menu None --O-- | The same from before him, at eye height 3 m beyond his body: equipment, silver and blood vial are seen past it, none of them hidden by it (issue #1530).
 hud-weapons | ticks 1 menu None ----- | The HUD with every weapon place taken: club in hand, pistol, rifle and blunderbuss.
 hud-axe | ticks 1 menu None ----- | Like hud-weapons, but the hunter's axe in hand: its icon, a small picture of the model (issue #776).
 hud-rifle | ticks 30 menu None ---I- | Like hud-weapons, but the rifle chosen (2): a placeholder next to the club (issue #249).
@@ -214,7 +215,8 @@ crypt-warden-enemy-windup | ticks 900 menu None ----S | A crypt warden of the le
 crypt-warden-swing-hit | ticks 900 menu None ----S | A crypt warden of the level in the tick its blow lands, 4 m away in a bare hall: the lantern swung wide, the eye gone out (issue #1331).
 crypt-warden-swing-recovery | ticks 900 menu None ----S | A crypt warden of the level in the recovery after its blow, 4 m away in a bare hall: halfway back into the guard, the lantern still out wide (issue #1331).
 crypt-warden-enemy-hit | ticks 60 menu None ---IS | A crypt warden of the level just hit by a shot, 4 m away in a bare hall: it flashes and jerks back (issue #1398).
-crypt-warden-enemy-hit-critical | ticks 120 menu None ---IS | A crypt warden of the level 2 m away in the tick a blade blow right after a shot strikes it: the critical flash in red (issue #1398).
+crypt-warden-enemy-hit-critical | ticks 120 menu None ---IS | A crypt warden of the level 2 m away in the tick a critical blade blow strikes it: the critical flash in red (issue #1398).
+crypt-warden-ring-release | ticks 900 menu None ----S | A crypt warden's light ring just gone out, 3.6 m away in a bare hall: the low wave of light on its way to the player (issue #1566).
 model-probe-4m | ticks 1 menu None P---- | One target on a bare floor, 4 m away - stands in for a model under game conditions.
 model-probe-10m | ticks 1 menu None P---- | One target on a bare floor, 10 m away - stands in for a model under game conditions.
 showroom-a-corridor | ticks 1 menu None ----- | The showroom, wall variant A: the corridor (3.5 m) with its doors and cracked wall.
@@ -372,3 +374,9 @@ rest-sleeve-blade | ticks 30 menu None ---I- | The sleeve of the silver blade at
 rest-sleeve-club | ticks 30 menu None ---I- | The sleeve of the club at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
 rest-sleeve-axe | ticks 30 menu None ---I- | The sleeve of the hunter's axe at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
 rest-sleeve-whip | ticks 30 menu None ---I- | The sleeve of the whip at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
+lights-torches | ticks 1 menu None ----- | A room of 10 x 14 m with two pillars and six torches on its walls: warm pools, the pillars' shadows (issue #1409).
+lights-candles | ticks 1 menu None ----- | The same room with six candle stands on the floor along its walls instead of torches (issue #1409).
+lights-chests | ticks 1 menu None ----- | The chest place: three chests between two candle stands, a torch on the wall behind them (issue #1409).
+lights-wall-lit | ticks 1 menu None ----- | Two rooms with a wall between them and a torch 30 cm from it in the left one: seen from the lit room (issue #1409).
+lights-wall-dark | ticks 1 menu None ----- | The same two rooms seen from the other side of the wall: no light comes through (issue #1409).
+lights-crowd | ticks 1 menu None ----- | Sixty torches and fireplaces in one room, eight of them on every spot: the most the picture ever computes (issue #1409).
