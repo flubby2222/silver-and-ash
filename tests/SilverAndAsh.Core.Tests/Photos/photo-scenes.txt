@@ -321,7 +321,7 @@ effect-hud | ticks 1 menu None ----- | The HUD's four weapon fields: Marked in t
 effect-hud-2 | ticks 1 menu None ----- | The HUD's weapon fields: Leech in the hand, Marked and Chill, and a pistol without an effect (issue #1580).
 effect-taken | ticks 45 menu None ---I- | The rifle with Stun just taken with F: the toast and the card after taking it (issue #1580).
 effect-room | ticks 220 menu None ----- | The start room of level 0: the hunting axe with Flame in hand, the club with Marked it was swapped for at the feet, with prompt, card and stats (issue #1580).
-course-1-arms | ticks 215 menu None ----- | Station 1 of the test course from its south-west corner: every weapon in two rows by the north wall, the Leech on the south wall, the start teleporter on the way and the sign (issues #718, #722, #204).
+course-1-arms | ticks 215 menu None ----- | Station 1 of the test course from its south-west corner: every weapon in two rows by the north wall, the Leech on the south wall, the start teleporter beside the way and the sign (issues #718, #722, #204).
 course-1-arms-row | ticks 215 menu None ----- | Station 1 of the test course close to its two rows of weapons by the north wall, from the way northwards and down at them (issues #736, #204).
 course-1-axe | ticks 215 menu None ----- | Like course-1-arms-row, the hunter's axe in hand: its model in the light of the test course (issue #776).
 course-1-crossbow | ticks 215 menu None ----- | Like course-1-arms-row, the stake crossbow in hand: its model in the light of the test course (issues #203, #793).

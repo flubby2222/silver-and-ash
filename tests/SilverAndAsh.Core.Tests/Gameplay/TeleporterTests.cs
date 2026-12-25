@@ -15,7 +15,8 @@ public class TeleporterTests
     private static readonly TeleporterPlan[] HallTeleporters =
     [
         new(2, 1, 0, TeleporterSite.Start),
-        new(2, 4, 0, TeleporterSite.Start),
+        // Open towards the start, where the player comes from: the mirrors are solid (issue #1611).
+        new(2, 4, 0, TeleporterSite.Start) { Facing = new Vector2(0f, -1f) },
         new(1, 5, 0, TeleporterSite.Start),
     ];
 
@@ -167,7 +168,8 @@ public class TeleporterTests
         GameWorld Past()
         {
             var world = OnSecondTeleporter();
-            Run(world, Forward, 120, () => world.TeleporterUnder(world.Player) is null);
+            // Off the way it came: behind the plate stands a solid mirror (issue #1611).
+            Run(world, Forward with { Move = new Vector2(0f, -1f) }, 120, () => world.TeleporterUnder(world.Player) is null);
             Assert.Null(world.TeleporterUnder(world.Player));
             return world;
         }
@@ -222,7 +224,11 @@ public class TeleporterTests
             new(2, RoomKind.Corridor, "corridor", 0, 7, 5, 2, 2, Rows(7, 8), [], []),
         ];
         LevelDoor[] doors = [new(2, 1, 0, 1, RoomSide.South), new(2, 6, 1, 2, RoomSide.South)];
-        TeleporterPlan[] teleporters = [new(2, 0, 0, TeleporterSite.Start), new(2, 3, 1, TeleporterSite.BossGate)];
+        TeleporterPlan[] teleporters =
+        [
+            new(2, 0, 0, TeleporterSite.Start),
+            new(2, 3, 1, TeleporterSite.BossGate) { Facing = new Vector2(0f, -1f) },   // open towards the way in (issue #1611)
+        ];
         var world = new GameWorld(LevelParser.Parse(Arena), 1, Balance.Default, doors, rooms, teleporters: teleporters);
 
         Run(world, PlayerInput.None with { Interact = true }, 1);   // opens the door
@@ -320,7 +326,8 @@ public class TeleporterTests
     public void A_player_who_stands_on_no_teleporter_gets_no_choice()
     {
         var world = OnSecondTeleporter();
-        Run(world, Forward, 120, () => world.TeleporterUnder(world.Player) is null);
+        // Off the way it came: behind the plate stands a solid mirror (issue #1611).
+        Run(world, Forward with { Move = new Vector2(0f, -1f) }, 120, () => world.TeleporterUnder(world.Player) is null);
 
         Assert.Empty(world.TravelChoices(world.Player));
     }
@@ -431,7 +438,11 @@ public class TeleporterTests
             new(0, RoomKind.Start, "start", 0, 1, 5, 2, 0, Rows(1, 2), [], []),
             new(1, RoomKind.Combat, "middle", 0, 3, 5, 5, 1, Rows(3, 7), [(2, 7)], []),
         ];
-        TeleporterPlan[] teleporters = [new(2, 1, 0, TeleporterSite.Start), new(2, 3, 1, TeleporterSite.BossGate)];
+        TeleporterPlan[] teleporters =
+        [
+            new(2, 1, 0, TeleporterSite.Start),
+            new(2, 3, 1, TeleporterSite.BossGate) { Facing = new Vector2(0f, -1f) },   // open towards the way in (issue #1611)
+        ];
         var world = new GameWorld(LevelParser.Parse(OpenArena), 1, Balance.Default, [], rooms, teleporters: teleporters);
 
         Run(world, Forward, 240, () => world.Teleporters[1].IsUnlocked);

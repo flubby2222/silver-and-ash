@@ -103,7 +103,7 @@ public sealed partial class GameWorld
     {
         ArgumentNullException.ThrowIfNull(level);
         _doorPlan = doors ?? [];
-        _levelWithOpenDoors = WorldBuilder.WithBossPortals(level, _doorPlan);
+        _levelWithOpenDoors = WorldBuilder.WithTeleporterBodies(WorldBuilder.WithBossPortals(level, _doorPlan), teleporters ?? []);
         _standingLevel = _levelWithOpenDoors;
         Balance = balance ?? Balance.Default;
         _columnWear = new ColumnWear(Balance.Columns.HitsToBreak);
@@ -124,7 +124,7 @@ public sealed partial class GameWorld
 
         // The figures at their start cells (bats and Gorm draw from _random here - before the player does).
         _roomPlan = rooms ?? [];
-        var cast = WorldBuilder.Figures(level, seed, Balance, _roomPlan, _random);
+        var cast = WorldBuilder.Figures(_levelWithOpenDoors, seed, Balance, _roomPlan, _random);
         _dummies = cast.Dummies;
         _ghouls = cast.Ghouls;
         _bats = cast.Bats;
@@ -432,8 +432,8 @@ public sealed partial class GameWorld
             .Concat(WellBodies)
             .ToList();
 
-    // The level ghouls and Gorm find their way in: EnemyLevel with the cells of standing chests (and the well, and the risen
-    // staircase - issue #1001) as walls, so they plan
+    // The level ghouls and Gorm find their way in: EnemyLevel with the cells of standing chests (and the well, the risen
+    // staircase - issue #1001 - and the teleporters - issue #1611) as walls, so they plan
     // a way round a chest instead of pushing against it. Not the cell a player stands in (on a chest) - the way to
     // them must stay findable. Built anew only when those cells change. It is only a map for planning: it has no
     // enemy starts (a chest may stand where an enemy started), and the player's start and the dummies' cells stay open.
@@ -446,6 +446,7 @@ public sealed partial class GameWorld
         var walls = StandingChests
             .Select(chest => Level.ToGrid(chest.Position.X, chest.Position.Z))
             .Concat(Well is null ? [] : [(Well.Plan.X, Well.Plan.Z)])
+            .Concat(_teleporters.Select(teleporter => (teleporter.Plan.X, teleporter.Plan.Z)))
             .Concat(_stairs is null ? [] : [Level.ToGrid(_stairs.Position.X, _stairs.Position.Z)])
             .Where(cell => !open.Contains(cell))
             .ToList();
