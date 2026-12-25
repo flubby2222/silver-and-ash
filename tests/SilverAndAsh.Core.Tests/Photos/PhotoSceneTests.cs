@@ -189,7 +189,7 @@ public class PhotoSceneTests
             "showroom-crossbow", "hud-crossbow",
             "knives-rest-3", "knives-rest-2", "knives-rest-1", "knives-throw", "knives-flight", "knives-dummy-3m", "knives-gorm-3m", "knives-stone-3m",
             "knives-reload-down", "knives-reload-up", "hud-knives", "knives-stone-8m",
-            "loot-shimmer-3m", "loot-shimmer-8m", "loot-shimmer-weapons-3m", "loot-shimmer-knives-2m", "loot-shimmer-blade-2m", "loot-shimmer-rifle-2m", "loot-shimmer-blunderbuss-2m", "loot-shimmer-long-3m", "loot-shimmer-melee-3m", "loot-shimmer-melee-5m", "loot-shimmer-pair-3m",
+            "loot-shimmer-3m", "loot-shimmer-8m", "loot-shimmer-weapons-3m", "loot-shimmer-knives-2m", "loot-shimmer-blade-2m", "loot-shimmer-rifle-2m", "loot-shimmer-blunderbuss-2m", "loot-shimmer-long-3m", "loot-shimmer-melee-3m", "loot-shimmer-melee-5m", "loot-shimmer-pistol-crossbow-3m", "loot-shimmer-pistol-crossbow-5m", "loot-shimmer-all-weapons-3m", "loot-shimmer-pair-3m",
             "loot-shimmer-frost-4m", "loot-shimmer-step-4m", "loot-shimmer-30",
             "loot-items-3m", "loot-prompt-common", "loot-prompt-rare", "loot-prompt-epic", "loot-prompt-vampiric",
             "weapon-pictures-hud", "weapon-pictures-hud-melee", "weapon-pictures-hud-long", "weapon-pictures-inventory",
