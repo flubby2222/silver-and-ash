@@ -296,7 +296,7 @@ class Film:
             naechster = min((s for _, s, _, _ in self.neue if s > start), default=start + 2205)
             stueck = [b - a for a, b in zip(x, x[1:max(441, min(2205, naechster - start)) + 1])]
             beste, wo = -1e9, 0
-            for d in range(-1764, 1765, 8):
+            for d in range(-1764, 1765):      # jeder Abtastwert: in Achterschritten traf er hohe Toene nicht
                 a = start + d
                 if a < 0 or a + len(stueck) > len(spur):
                     continue
