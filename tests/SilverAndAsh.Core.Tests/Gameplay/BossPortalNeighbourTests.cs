@@ -293,23 +293,39 @@ public class BossPortalNeighbourTests
     [Fact]
     public void Gorms_vial_does_not_lie_in_the_buttress_when_he_falls_beside_it()
     {
-        // He falls 1.5 m in front of the wall of the boss room, 1.5 m beside the middle, looking along -Z: the vial would
-        // lie Balance.Gorm.VialDistance (1.2 m) in front of him - on open floor of the boss room, but reaching into the
-        // buttress.
+        // He falls 1.5 m in front of the wall of the boss room, his back to the portal. Since issue #1530 the vial lies
+        // Balance.Gorm.VialDistance behind the silver beside his feet: he stands so far to the side that this is 1.5 m
+        // beside the middle - on open floor of the boss room, but reaching into the buttress.
         var world = World(1, withBat: false);
         var gorm = world.Gorm!;
-        Assert.Equal(-Vector3.UnitZ, gorm.Facing);
-        var fell = new Vector3(MiddleX + 1.5f, 0f, DoorPlaneZ + BossPortalShape.HalfDepth + 1.5f);
+        var fell = new Vector3(MiddleX + 1.5f - BossLootPlacement.ToHisSide, 0f, DoorPlaneZ + BossPortalShape.HalfDepth + 1.5f);
+        world.Player.PlaceAt(new Vector3(MiddleX, 0f, 6f));
+        world.Tick(PressF);
+        for (var tick = 0; tick < 5 * Second && !world.Rooms[1].IsSealed; tick++)
+        {
+            world.Tick(Forward);
+        }
+
+        // The player stands straight before the place he will fall on, so that Gorm turns his back to the portal.
+        world.Player.PlaceAt(fell + new Vector3(0f, 0f, 6f));
+        for (var tick = 0; tick < 5 * Second && gorm.Facing.Z < 0.99999f; tick++)
+        {
+            ((IEnemy)gorm).PlaceAt(fell);
+            world.Tick(PlayerInput.None);
+        }
+
         ((IEnemy)gorm).PlaceAt(fell);
+        Assert.True(gorm.Facing.Z >= 0.99999f, $"Gorm never turned his back to the portal: {gorm.Facing}");
         var portal = Assert.Single(world.Level.Portals);
-        Assert.True(portal.Covers(new Vector2(fell.X, fell.Z - Balance.Default.Gorm.VialDistance), BodySizes.Pickup.Radius), "the vial would not reach the stone - the test would prove nothing");
+        var planned = BossLootPlacement.BehindTheSilver(fell, gorm.Facing, Balance.Default.Gorm.VialDistance);
+        Assert.True(portal.Covers(new Vector2(planned.X, planned.Z), BodySizes.Pickup.Radius), "the vial would not reach the stone - the test would prove nothing");
 
         gorm.TakeDamage(gorm.Health, new List<GameEvent>());
         world.Tick(PlayerInput.None);
 
         var vial = Assert.Single(world.Pickups, pickup => pickup.Kind == ConsumableKind.BloodVial);
         Assert.False(portal.Covers(new Vector2(vial.Position.X, vial.Position.Z), BodySizes.Pickup.Radius), $"the vial lies at {vial.Position}");
-        Assert.Equal(Balance.Default.Gorm.VialDistance, Vector2.Distance(new Vector2(vial.Position.X, vial.Position.Z), new Vector2(fell.X, fell.Z)), 0.001f);
+        Assert.Equal(new Vector2(BossLootPlacement.ToHisSide, Balance.Default.Gorm.VialDistance).Length(), Vector2.Distance(new Vector2(vial.Position.X, vial.Position.Z), new Vector2(fell.X, fell.Z)), 0.001f);
         for (var y = 0.01f; y < BossPortalShape.Height; y += 0.1f)
         {
             foreach (var corner in new[] { new Vector2(-1f, -1f), new Vector2(-1f, 1f), new Vector2(1f, -1f), new Vector2(1f, 1f) })
