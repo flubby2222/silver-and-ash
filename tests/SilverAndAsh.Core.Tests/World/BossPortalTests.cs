@@ -52,6 +52,32 @@ public class BossPortalTests
         Assert.Equal(stone, BossPortalShape.IsStone(-across, -along, up));
     }
 
+    [Theory]
+    [MemberData(nameof(PortalModels))]
+    public void The_crown_at_the_door_plane_falls_like_the_last_piece_of_the_models_arch(string file)
+    {
+        // The last piece of the arch runs straight from the crown to the next corner of the model, below the circle of the
+        // arch (issue #1574). Between these two corners the stone ends on that line, to 2 mm, on both sides of the middle.
+        var arch = Vertices(RepositoryFiles.Find($"assets/models/{file}"))
+            .Where(vertex => MathF.Abs(vertex.Z) < 0.001f && vertex.X > -0.001f && vertex.Y < BossPortalShape.Height - 0.1f)
+            .OrderByDescending(vertex => vertex.Y)
+            .ToList();
+        var crown = arch[0];
+        var next = arch.First(vertex => vertex.X > 0.01f);
+        Assert.Equal(0f, crown.X, 0.001f);
+        Assert.InRange(next.X, 0.2f, 0.4f);
+
+        foreach (var part in new[] { 0.25f, 0.5f, 0.75f })
+        {
+            var at = Vector3.Lerp(crown, next, part);
+            foreach (var side in new[] { 1f, -1f })
+            {
+                Assert.False(BossPortalShape.IsStone(side * at.X, 0f, at.Y - 0.002f), $"{file}: stone below the crown at {at}.");
+                Assert.True(BossPortalShape.IsStone(side * at.X, 0f, at.Y + 0.002f), $"{file}: no stone above the crown at {at}.");
+            }
+        }
+    }
+
     [Fact]
     public void A_ray_up_under_the_arch_hits_its_underside_with_the_normal_towards_the_arch_centre()
     {
