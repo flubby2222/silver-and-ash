@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Die lauteren Klaenge (Issue #1582, abgenommene Fassung B): Gorm, Truhen-Enthuellung und Bossmusik.
+"""Die lauteren Klaenge (Issue #1582, abgenommene Fassung B): Gorm, Freischalt-Klang der Truhe und Bossmusik.
 
     python tools/audio/lautstaerke.py                    baut sie aus den Originalen (Stand BASIS) nach assets/audio/
     python tools/audio/lautstaerke.py --pruefen          baut neu und vergleicht Byte fuer Byte mit assets/audio/
@@ -9,7 +9,9 @@ danach: python tools/models/checksums.py
 Lauter wird nur die Datei (Verstaerkung, dahinter ein Begrenzer, Spitze bleibt unter der Decke). Werte und Ablauf
 kommen aus dem abgenommenen Probestueck design/proben/audio/laut-1582/bauen.py. "Alles andere 4 dB leiser" steht nicht
 hier, sondern als ein Faktor im Code (SoundBoard.RestVolume, SoundCues.cs).
-Wer eine dieser Dateien neu erzeugt (monsterklaenge.py, kistenklang.py, paket1.py tun das schon), schickt sie durch
+Die Truhen-Enthuellung gehoert nicht mehr dazu (Issue #1640): neuer Klang, kistenklang.py hebt ihn selbst an (nur
+Verstaerkung, ohne Begrenzer). Sie bleibt im Spiel in der Gruppe "vorne".
+Wer eine dieser Dateien neu erzeugt (monsterklaenge.py, kistenklang.py fuer den Freischalt-Klang, paket1.py tun das schon), schickt sie durch
 anheben_an_ort() oder anheben_bytes(); ein zweites Anheben derselben Datei darf nicht passieren.
 """
 import os as _os, sys as _sys; _sys.path.append(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
@@ -39,7 +41,7 @@ def gruppe(name):
     """"gorm", "truhe", "boss" oder None (bleibt, wie sie ist)."""
     if name.startswith("p1-gorm-"):
         return "gorm"
-    if name.startswith("kiste-enthuellung-") or name == "kiste-freigeschaltet.wav":
+    if name == "kiste-freigeschaltet.wav":
         return "truhe"
     return "boss" if name == "musik-boss-r43.ogg" else None
 
@@ -101,7 +103,8 @@ def main():
             anheben_an_ort(pfad)
             print("angehoben:", pfad)
         return 0
-    namen = sorted(n for liste in _probe().dateien().values() for n in liste)
+    # ohne Gruppe keine Datei: sonst schriebe der Lauf den alten Stand ueber die neue Enthuellung
+    namen = sorted(n for liste in _probe().dateien().values() for n in liste if gruppe(n))
     schlecht = []
     for name in namen:
         neu = anheben_bytes(name, original(name))
