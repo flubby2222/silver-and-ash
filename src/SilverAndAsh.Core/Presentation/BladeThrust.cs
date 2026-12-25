@@ -116,7 +116,7 @@ public sealed class BladeThrust
     public void Step(float swing, float windUp)
     {
         var rest = DrawnBack(Math.Clamp(windUp, 0f, 1f));
-        _now = swing >= 1f ? rest : At(swing * Ticks, rest);
+        _now = swing >= 1f ? rest : At(MathF.Max(swing, 0f) * Ticks, rest);
     }
 
     // Along the bow from the rest to the hip.
