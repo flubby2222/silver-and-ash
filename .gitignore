@@ -492,3 +492,6 @@ tmp-fahrten/
 
 # Arbeitsdateien der Sitzungen im eigenen Worktree (CLAUDE.md: Arbeitsdateien auf D:)
 tmp/
+
+# Abnahmen des Menschen fuer Design (.claude/hooks/design-abnahme.ps1, Issue #1658)
+.claude/design-abnahmen.jsonl

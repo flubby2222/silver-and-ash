@@ -265,13 +265,12 @@ public class RangedWaitInHandTests
     }
 
     [Fact]
-    public void Dropping_the_weapon_in_the_hand_settles_its_wait_like_putting_it_away()
+    public void Swapping_the_weapon_in_the_hand_for_one_from_the_floor_settles_its_wait_like_putting_it_away()
     {
         var player = FullHandsAfterAShot();
         var pistol = player.Ranged;
-        player.Tick(PlayerInput.None with { PressMenu = MenuKey.Equipment });
 
-        player.Tick(PlayerInput.None with { InventoryClick = new InventoryClick(InventoryPlace.Ranged, 0, Drop: true) });
+        player.SwapIntoHand(WeaponKind.Rifle, null, player.Position);
 
         Assert.NotSame(pistol, player.Ranged);
         Assert.Equal(1f, pistol.Cooldown.RemainingFraction);

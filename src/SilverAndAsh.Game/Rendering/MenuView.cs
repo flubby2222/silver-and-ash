@@ -23,7 +23,10 @@ internal sealed class MenuView
     private int? _held;
 
     /// <summary>The button the keyboard (or the mouse pointer) is on.</summary>
-    public int Selected { get; private set; }
+    public int Selected { get; set; }
+
+    /// <summary>The first button in view of a list that turns - the settings (issue #1030); 0 elsewhere.</summary>
+    public int FirstRow { get; set; }
 
     /// <summary>
     /// True for the frame in which the selection moved, a value row was nudged or a button was chosen - the menu click
@@ -48,6 +51,7 @@ internal sealed class MenuView
     public void Open()
     {
         Selected = 0;
+        FirstRow = 0;
         _held = null;
         _lastMouse = Controls.GetMousePosition();
     }
@@ -62,11 +66,23 @@ internal sealed class MenuView
 
     /// <summary>
     /// As above, for the entries <paramref name="rows"/> of a menu laid out on <paramref name="canvas"/>
-    /// (<see cref="MenuLayout"/>, issue #371) - the pointer is tested against them where the canvas shows them.
+    /// (<see cref="MenuLayout"/>, issue #371) - the pointer is tested against them where the canvas shows them. On a list
+    /// that has turned they are the rows in view from entry <paramref name="first"/> on, of <paramref name="total"/>
+    /// (issue #1030): the others have no area for the pointer, the keyboard walks through all of them.
     /// </summary>
-    public int Update(IReadOnlyList<MenuRect> rows, MenuCanvas canvas, out int step) =>
-        Update(rows.Select(row => new Rectangle(canvas.Screen.X + (row.X * canvas.Scale), canvas.ToWindowY(row.Y),
-            row.Width * canvas.Scale, row.Height * canvas.Scale)).ToArray(), out step);
+    public int Update(IReadOnlyList<MenuRect> rows, MenuCanvas canvas, out int step, int first = 0, int total = 0)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        var targets = new Rectangle[Math.Max(total, first + rows.Count)];
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            targets[first + i] = new Rectangle(canvas.Screen.X + (row.X * canvas.Scale), canvas.ToWindowY(row.Y),
+                row.Width * canvas.Scale, row.Height * canvas.Scale);
+        }
+
+        return Update(targets, out step);
+    }
 
     private int Update(Rectangle[] buttons, out int step)
     {

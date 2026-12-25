@@ -4,6 +4,7 @@
 #
 # Exit code 0 = all passed, 1 = at least one failed. Keep this file ASCII-only.
 
+. (Join-Path $PSScriptRoot 'temp-umlenken.ps1')   # temp files go to tmp\t of this worktree (#1563)
 . (Join-Path $PSScriptRoot 'stryker.lib.ps1')
 
 $script:failed = 0

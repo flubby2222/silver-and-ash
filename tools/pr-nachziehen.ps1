@@ -2,6 +2,8 @@
 # "review" and "tester" over to the new commit - but only if the pull request's own
 # changes are identical before and after. If anything differs, the statuses are NOT
 # copied and a fresh review and test are needed.
+# "design" (tools/design-sperre.ps1) is carried over too, but only if the design files are the same
+# byte for byte, apart from what came in from main. A review that says "unsichtbar:" keeps this word, because the design gate reads it.
 # In the list files ($ListFiles in pr-nachziehen.lib.ps1: CHANGELOG.md, assets/HERKUNFT.md
 # and three lists in docs/) only the pull request's own added and removed lines count,
 # not the neighbouring entries from main.
@@ -23,11 +25,12 @@ param(
     [int]$Number = 0,
     [switch]$DryRun
 )
+. (Join-Path $PSScriptRoot 'temp-umlenken.ps1')   # temp files go to tmp\t of this worktree (#1563)
 
-. (Join-Path $PSScriptRoot 'pr-nachziehen.lib.ps1')
+. (Join-Path $PSScriptRoot 'design-sperre.lib.ps1')   # brings pr-nachziehen.lib.ps1 along
 
 $ErrorActionPreference = 'Stop'
-$carried = 'review', 'tester'
+$carried = 'review', 'tester', 'design'
 
 $root = Get-RepositoryRoot $PSScriptRoot
 if (-not $root) { 'Cannot find the repository of this script - nothing done.'; exit 1 }
@@ -127,8 +130,9 @@ foreach ($pr in $list) {
     foreach ($context in $carried) {
         $entry = $oldStatus | Where-Object { $_.context -eq $context } | Select-Object -First 1
         if (-not $entry) { continue }
-        $description = "Uebernommen von $($oldHead.Substring(0,7)): Aenderungen unveraendert"
-        gh api "repos/$repo/statuses/$newHead" -f state=$($entry.state) -f context=$context -f description=$description | Out-Null
+        if ($context -eq 'design' -and -not (Test-SameDesign -OldHead $oldHead -NewHead $newHead)) { $done += 'design NOT carried over (design differs)'; continue }
+        $description = Get-CarriedDescription -Context $context -Old ([string]$entry.description) -From $oldHead
+        gh api "repos/$repo/statuses/$newHead" -f state=$($entry.state) -f context=$context -f "description=$description" | Out-Null
         $done += "$context=$($entry.state)"
     }
     $what = if ($done.Count -gt 0) { $done -join ', ' } else { 'none were set' }

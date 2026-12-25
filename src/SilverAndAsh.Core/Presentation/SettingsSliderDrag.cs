@@ -52,12 +52,23 @@ public sealed class SettingsSliderDrag
             Row = null;
         }
 
-        return Row is { } row && row < sliders.Count && !float.IsNaN(point.X)
-            ? WithFraction(settings, row, Fraction(sliders[row], point.X))
-            : settings;
+        if (Row is not { } row || float.IsNaN(point.X))
+        {
+            return settings;
+        }
+
+        foreach (var slider in sliders)
+        {
+            if (slider.Row == row)
+            {
+                return WithFraction(settings, row, Fraction(slider, point.X));
+            }
+        }
+
+        return settings;
     }
 
-    /// <summary>The index of the slider under the canvas point <paramref name="point"/>, or null.</summary>
+    /// <summary>The settings row of the slider under the canvas point <paramref name="point"/>, or null.</summary>
     public static int? SliderAt(IReadOnlyList<MenuSlider> sliders, Vector2 point)
     {
         ArgumentNullException.ThrowIfNull(sliders);
@@ -70,7 +81,7 @@ public sealed class SettingsSliderDrag
                 slider.Left + TroughLength + Grab, slider.CentreY + reach);
             if (area.Contains(point))
             {
-                return i;
+                return slider.Row;
             }
         }
 

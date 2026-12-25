@@ -1,6 +1,8 @@
 using SilverAndAsh.Core;
 using SilverAndAsh.Core.Audio;
+using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Core.World;
 using SilverAndAsh.Game.Rendering;
 
 namespace SilverAndAsh.Game;
@@ -14,11 +16,19 @@ internal sealed class RunEvents
 {
     private readonly RunSession session;
     private readonly HudView? hud;
+    private readonly RunAssets assets;
+    private bool worldStands;
 
-    public RunEvents(RunSession session, HudView? hud)
+    // The drawn doors and wall pieces of the tick being read: a blunderbuss puts all its pellets into one of them at once
+    // (issues #1569, #1629).
+    private readonly Dictionary<Door, DrawnSurface> drawnDoors = [];
+    private readonly Dictionary<WallTile, DrawnSurface> drawnTiles = [];
+
+    public RunEvents(RunSession session, HudView? hud, RunAssets assets)
     {
         this.session = session;
         this.hud = hud;
+        this.assets = assets;
     }
 
     /// <summary>Which part of the run the music follows (issue #552): the level, the boss fight, the merchant.</summary>
@@ -28,27 +38,33 @@ internal sealed class RunEvents
     // stood still in (the Esc menu): then nothing flew, and the ways of what flies stay as they are.
     public void Read(bool worldWentOn = true)
     {
+        worldStands = !worldWentOn;
         Music.Read(session.GameWorld);
+        var secondsToImpact = HitStop.SecondsToImpact(session.Player.Melee, session.Player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick);
+        ReadHits(secondsToImpact);
+        drawnDoors.Clear();
+        drawnTiles.Clear();
         foreach (var gameEvent in session.GameWorld.Events)
         {
-            session.DummyView.OnEvent(gameEvent, session.Player.Position);
-            session.GhoulView.OnEvent(gameEvent);
-            session.WardenReactions.OnEvent(gameEvent);
-            session.GormView.OnEvent(gameEvent);
-            session.BatView.OnEvent(gameEvent);
             session.ProjectileView.OnEvent(gameEvent);
             session.ThrownKnifeView.OnEvent(gameEvent);
-            session.ImpactMarks.OnEvent(gameEvent);
-            session.StrikeView.OnEvent(gameEvent);
+            if (gameEvent is not AttackDeflected)   // its sparks may wait for the weapon to arrive (issue #1618): see ReadHits
+            {
+                MarkHit(gameEvent);
+            }
+
             session.WallBreakView.OnEvent(gameEvent, session.GameWorld.Doors, session.Player.Position, session.GameWorld.Surfaces, session.GameWorld.Ticks);
             session.ColumnLooks.OnEvent(gameEvent, session.GameWorld.Ticks, session.GameWorld.Gorm?.Position);
             session.WeaponView.OnEvent(gameEvent);
-            session.HitStop.OnEvent(gameEvent, HitStop.SecondsToImpact(session.Player.Melee, session.Player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick));
-            session.HitShake.OnEvent(gameEvent, HitStop.SecondsToImpact(session.Player.Melee, session.Player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick));
+            session.HitStop.OnEvent(gameEvent, secondsToImpact);
+            session.HitShake.OnEvent(gameEvent, secondsToImpact);
             session.DamageFeedback.OnEvent(gameEvent);
             session.GroundQuake.OnEvent(gameEvent);
             session.StartRoar(gameEvent);
             session.ScreenEffects.OnEvent(gameEvent);
+            session.HealSigns.OnEvent(gameEvent);
+            session.Notices.OnEvent(gameEvent);
+            session.ComboCrosshair.OnEvent(gameEvent);
             session.EquipmentCard.OnEvent(gameEvent, session.Player.Id);
             hud?.OnEvent(gameEvent, session.Player.Id);
         }
@@ -60,11 +76,22 @@ internal sealed class RunEvents
             session.ShardView.Start(unlock, session.GameWorld.Ticks);
         }
 
-        // The bats' postures count in ticks (issue #1482): after the events, which name the shots; not while the world
-        // stands still.
+        // The bats' postures (issue #1482) and Gorm's blows (issue #1513) count in ticks: after the events, which name the
+        // shots; not while the world stands still.
         if (worldWentOn)
         {
             session.BatView.Tick(session.GameWorld.Bats);
+            session.GormView.Tick(session.GameWorld.Gorm);
+
+            // The healing signs of the crypt warden's ring count in ticks too (issue #1608).
+            session.HealSigns.Tick(session.GameWorld);
+
+            // The damage numbers (issue #343): what the views of the enemies see, so the axe's number waits for its edge.
+            session.DamageNumbers.Tick(session.GameWorld, session.HeldBlows.Shown);
+
+            // The messages over the crosshair and the arc beside it count in ticks too, and wait with the world.
+            session.Notices.Tick();
+            session.ComboCrosshair.Tick();
         }
 
         // Once per tick, like the events: the edge effects count in ticks (issue #370).
@@ -78,11 +105,67 @@ internal sealed class RunEvents
         }
     }
 
+    // The mark of a shot in stone (issues #858, #793) and the sparks of an attack that bounced off (issue #1584): at a door
+    // or a wall piece the mark goes onto what is drawn there, or there is none (issues #1569, #1629). A knife that sticks
+    // goes where its mark goes (issue #1613).
+    private void MarkHit(GameEvent gameEvent)
+    {
+        var drawn = DrawnWorld();
+        var place = session.StrikeView.OnEvent(gameEvent, drawn);
+        if (gameEvent is BulletImpact impact)
+        {
+            if (place is not null)
+            {
+                session.ImpactMarks.Put(impact.Weapon, place);
+            }
+
+            session.ThrownKnifeView.Put(impact, place, drawn);
+        }
+    }
+
+    private DrawnWorld DrawnWorld()
+    {
+        var world = session.GameWorld;
+        return new DrawnWorld(
+            world.Doors,
+            door => drawnDoors.TryGetValue(door, out var drawn) ? drawn : drawnDoors[door] = assets.DrawnOf(door, world.Surfaces),
+            world.LevelAsBuilt,
+            world.WallTiles,
+            tile => drawnTiles.TryGetValue(tile, out var drawn) ? drawn : drawnTiles[tile] = assets.DrawnOf(tile, world.LevelAsBuilt));
+    }
+
+    // The views of the enemies see a blow of the axe or the blade when it arrives, not in the tick of the swing (issues #1541, #1583),
+    // and so come the sparks where it bounces off (issue #1618).
+    private void ReadHits(float secondsToImpact)
+    {
+        session.HeldBlows.Read(session.GameWorld, secondsToImpact);
+        foreach (var enemyId in session.HeldBlows.Doomed)
+        {
+            session.HitStop.Stand(enemyId, secondsToImpact);
+            session.BatView.Doom(enemyId);
+        }
+
+        foreach (var gameEvent in session.HeldBlows.Shown)
+        {
+            session.DummyView.OnEvent(gameEvent, session.Player.Position);
+            session.GhoulView.OnEvent(gameEvent);
+            session.WardenReactions.OnEvent(gameEvent);
+            session.GormView.OnEvent(gameEvent);
+            session.BatView.OnEvent(gameEvent);
+            if (gameEvent is AttackDeflected)
+            {
+                MarkHit(gameEvent);
+            }
+        }
+    }
+
     public void UpdateViews(float frameSeconds)
     {
+        // In a menu the ticks to the impact stand still, so the weapon on its way and what waits for it do as well (issue #1541).
+        var blowSeconds = session.HeldBlows.SecondsOnTheWay(frameSeconds, worldStands);
         session.DummyView.Update(frameSeconds);
-        session.HitStop.Step(frameSeconds);
-        session.HitShake.Step(frameSeconds);
+        session.HitStop.Step(blowSeconds);
+        session.HitShake.Step(blowSeconds);
         session.GhoulView.Update(session.HitStop);
         session.WardenReactions.Update(session.HitStop);
         session.BatView.Update(frameSeconds);
@@ -91,7 +174,7 @@ internal sealed class RunEvents
         session.ImpactMarks.Update(frameSeconds);
         session.StrikeView.Update(frameSeconds);
         session.WallBreakView.Update(frameSeconds);
-        session.WeaponView.Update(frameSeconds, session.Player, session.HitStop.WeaponSeconds);
+        session.WeaponView.Update(blowSeconds, session.Player, session.HitStop.WeaponSeconds);
         session.DamageFeedback.Update(frameSeconds);
         session.GroundQuake.Step(frameSeconds);
         session.UpdateRoar(frameSeconds);

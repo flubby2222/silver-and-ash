@@ -14,6 +14,8 @@ uniform vec4 colDiffuse;       // tint (set by raylib)
 uniform int fineSteps;         // fine pixels per pixel of the picture, per side
 uniform int coveredToSet;      // a pixel is set from this many covered fine pixels on
 
+uniform float bright;          // how much brighter than lit the picture is shown (1 for the weapons)
+
 out vec4 finalColor;
 
 void main()
@@ -42,5 +44,5 @@ void main()
         discard;
     }
 
-    finalColor = vec4(sum / float(covered), 1.0) * colDiffuse * fragColor;
+    finalColor = vec4(min(sum / float(covered) * bright, vec3(1.0)), 1.0) * colDiffuse * fragColor;
 }

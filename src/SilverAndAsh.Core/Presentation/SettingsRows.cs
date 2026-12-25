@@ -56,8 +56,8 @@ public sealed record BackRow() : SettingsRow("Back");
 
 /// <summary>
 /// The rows of the settings page from top to bottom: a new setting is one more entry here (and its property in
-/// <see cref="GameSettings"/> and <see cref="SettingsFile"/>). The sliders come first - the mouse counts them as the
-/// rows (tested) -, "Back" comes last.
+/// <see cref="GameSettings"/> and <see cref="SettingsFile"/>). The sliders come first, "Back" comes last. More rows than
+/// <see cref="MenuLayout.SettingsRowsShown"/> turn the list (issue #1030).
 /// </summary>
 public static class SettingsRows
 {
@@ -69,6 +69,18 @@ public static class SettingsRows
         "Enemy health bars",
         settings => OnOff(settings.EnemyHealthBars),
         (settings, _) => settings with { EnemyHealthBars = !settings.EnemyHealthBars });
+
+    /// <summary>"Damage numbers" (issue #343).</summary>
+    public static readonly ChoiceRow DamageNumbers = new(
+        "Damage numbers",
+        settings => OnOff(settings.DamageNumbers),
+        (settings, _) => settings with { DamageNumbers = !settings.DamageNumbers });
+
+    /// <summary>"Fast walk out of combat" (issue #1579).</summary>
+    public static readonly ChoiceRow FastWalk = new(
+        "Fast walk out of combat",
+        settings => OnOff(settings.FastWalkOutOfCombat),
+        (settings, _) => settings with { FastWalkOutOfCombat = !settings.FastWalkOutOfCombat });
 
     /// <summary>The clip recorder (issue #1038): Off, On or No HUD (issue #1040).</summary>
     public static readonly ChoiceRow ClipRecorder = new(
@@ -96,6 +108,8 @@ public static class SettingsRows
         Percentage("Hit-stop", settings => settings.HitStop,
             (settings, steps) => settings.ChangedHitStop(steps), (settings, value) => settings with { HitStop = value }),
         HealthBars,
+        DamageNumbers,
+        FastWalk,
         ClipRecorder,
         new DisplayRow(),
         new BackRow(),
@@ -123,7 +137,8 @@ public static class SettingsRows
         Func<GameSettings, float, GameSettings> at) =>
         new(label, value, settings => Percent(value(settings)), moved, at);
 
-    private static string Percent(float value) => string.Create(CultureInfo.InvariantCulture, $"{value * 100f:0}%");
+    private static string Percent(float value) =>
+        string.Create(CultureInfo.InvariantCulture, $"{MathF.Round(value * 100f):0}%");
 
     private static string OnOff(bool on) => on ? "On" : "Off";
 

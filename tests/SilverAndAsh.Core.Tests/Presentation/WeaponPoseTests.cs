@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Collections.Concurrent;
 using System.Numerics;
 using System.Text.Json;
 using SilverAndAsh.Core.Presentation;
@@ -226,6 +227,12 @@ public class WeaponPoseTests
     // Keeps the part of a convex polygon where inside(point) >= 0 (Sutherland-Hodgman); inside must be linear.
     internal static Vector3[] Clip(Vector3[] polygon, Func<Vector3, float> inside)
     {
+        // Most polygons lie wholly inside: they come back as they are, without building a list (issue #1620).
+        if (AllInside(polygon, inside))
+        {
+            return polygon;
+        }
+
         var kept = new List<Vector3>();
         for (var i = 0; i < polygon.Length; i++)
         {
@@ -246,6 +253,19 @@ public class WeaponPoseTests
         return [.. kept];
     }
 
+    private static bool AllInside(Vector3[] polygon, Func<Vector3, float> inside)
+    {
+        foreach (var point in polygon)
+        {
+            if (!(inside(point) >= 0f))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private static void AssertNear(string file, string part, Vector3 point)
     {
         var distance = point.Length();
@@ -254,9 +274,18 @@ public class WeaponPoseTests
             $"{file}, part '{part}': a drawn point lies {distance:0.000} m from the eyes, more than {WeaponPose.Reach} m.");
     }
 
+    // Each model file is read once per test run (issue #1620): the sweeps ask for the same file for every pose, some
+    // thousand times. Only Triangles reads this, and it hands out copies, so no test can change what another one gets.
+    private static readonly ConcurrentDictionary<string, Lazy<List<(string, Vector3, Vector3[], int[])>>> ModelFiles = new();
+
     // The corners and triangles of every part with a mesh, read straight from the .glb (the files are checked by
     // GlbScene and its tests; here only what the test needs).
-    internal static IEnumerable<(string Name, Vector3 Pivot, Vector3[] Corners, int[] Triangles)> Triangles(string file)
+    internal static IEnumerable<(string Name, Vector3 Pivot, Vector3[] Corners, int[] Triangles)> Triangles(string file) =>
+        ModelFiles.GetOrAdd(file, key => new(() => ReadTriangles(key))).Value
+            .Select(part => (part.Item1, part.Item2, (Vector3[])part.Item3.Clone(), (int[])part.Item4.Clone()))
+            .ToList();
+
+    private static List<(string, Vector3, Vector3[], int[])> ReadTriangles(string file)
     {
         var bytes = File.ReadAllBytes(RepositoryFiles.Find(Path.Combine("assets", "models", file)));
         var jsonLength = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(12));

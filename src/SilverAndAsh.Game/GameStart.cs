@@ -59,8 +59,6 @@ internal sealed class GameStart : IDisposable
     /// <summary>The sound player; there is none before <see cref="OpenSound"/> (photo modes never open a sound device).</summary>
     public SoundPlayer Sounds => sounds!;
 
-    public SoundPackSwitch SoundPacks { get; private set; } = null!;
-
     /// <summary>The recording of the last seconds (issue #1038), F9.</summary>
     public ClipRecording Clips { get; private set; } = null!;
 
@@ -202,28 +200,23 @@ internal sealed class GameStart : IDisposable
             Session, Picture, hud, Frame.TravelWindow, Menus.EndMenu, Menus.TitleMenu, Menus.EscMenuView, Menus.QuitMenu, Menus.SettingsMenuView, displayVersion);
 
         // What the views take from the world (issue #1160, step 7): the events after every tick, the views per frame.
-        Events = new RunEvents(Session, hud);
+        Events = new RunEvents(Session, hud, assets);
     }
 
     /// <summary>
     /// Sound (issue #267) - only after photo and bench mode: those never open a sound device. No device, a missing or broken
-    /// file: a warning in the log, the game runs silent or without that sound. Then the sound packs, the menus' sound and the
-    /// ticks of the loop.
+    /// file: a warning in the log, the game runs silent or without that sound. Then the menus' sound and the ticks of the loop.
     /// </summary>
     public void OpenSound()
     {
         sounds = SoundPlayer.Open(Path.Combine(AppContext.BaseDirectory, "assets", "audio"), log);
         sounds.UseBalance(Balance.Music);
 
-        // Which sound pack plays (issue #290): K switches between sound pack 1 and the old sounds. Presentation only,
-        // never part of the world.
-        SoundPacks = new SoundPackSwitch();
-
         // The menus click and take the volumes of the settings from now on (issue #291, issue #349).
-        Menus.UseSound(sounds, SoundPacks);
+        Menus.UseSound(sounds);
 
         // The ticks of each frame, with their events and sounds, and the end screen of a run (issue #1160, step 7).
-        Ticks = new RunTicks(Session, Frame, Menus, Events, Accumulator, sounds, SoundPacks);
+        Ticks = new RunTicks(Session, Frame, Menus, Events, Accumulator, sounds);
     }
 
     /// <summary>

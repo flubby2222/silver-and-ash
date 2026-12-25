@@ -43,20 +43,24 @@ public class SleeveNearPlaneTests
     [Fact]
     public void No_part_of_the_axes_sleeve_comes_nearer_than_the_near_plane_within_the_picture()
     {
-        // Issue #1097: the axe's sleeve turns with the axe's bend and rest turn (WeaponPose.MeleeSleeve), so it stands
-        // elsewhere than the club's on the same file.
-        var pivot = ForearmPivot("club_hand.glb");
-        foreach (var swing in Fractions(100).Select(WeaponPose.SwingCurve).Concat(Fractions(20)))
+        // Issue #1541: the axe is held in the fist with a sleeve of its own (FistGrip) and strikes by its own table
+        // (AxeStrike), so every pose of the blow that lands and of the one that misses is measured, with the fist as well.
+        var pivot = ForearmPivot(FistGrip.SleeveFile);
+        foreach (var windUp in Fractions(4))
         {
-            foreach (var windUp in Fractions(4))
+            foreach (var lands in (bool[])[false, true])
             {
-                foreach (var tremble in Trembles)
+                var strike = DrawnAxe.Begun(windUp, lands);
+                foreach (var swing in Fractions(100))
                 {
-                    AssertBeyondTheNearPlane(
-                        "club_hand.glb",
-                        WeaponPose.MeleeSleeve(WeaponKind.HuntersAxe, swing, windUp, tremble),
-                        WeaponPose.MeleeForearm(WeaponKind.HuntersAxe, swing, windUp, tremble, pivot),
-                        $"axe, swing {swing}, wind-up {windUp}, tremble {tremble}");
+                    strike.Step(swing, windUp);
+                    foreach (var tremble in Trembles)
+                    {
+                        var arm = FistGrip.Hold(strike.Pose, AxeStrike.Rest, tremble, pivot);
+                        var label = $"axe, swing {swing}, wind-up {windUp}, tremble {tremble}, lands {lands}";
+                        AssertBeyondTheNearPlane(FistGrip.SleeveFile, arm.Sleeve, arm.Forearm, label);
+                        AssertBeyondTheNearPlane(FistGrip.HandFile, FistGrip.FistInSleeve * arm.Unit, Matrix4x4.Identity, label);
+                    }
                 }
             }
         }
@@ -140,6 +144,12 @@ public class SleeveNearPlaneTests
     // Keeps the part of a convex polygon where inside(point) >= 0 (Sutherland-Hodgman); inside must be linear.
     private static Vector3[] Clip(Vector3[] polygon, Func<Vector3, float> inside)
     {
+        // Wholly inside, as most are: the same polygon, without building a list (issue #1620).
+        if (Array.TrueForAll(polygon, point => inside(point) >= 0f))
+        {
+            return polygon;
+        }
+
         var kept = new List<Vector3>();
         for (var i = 0; i < polygon.Length; i++)
         {

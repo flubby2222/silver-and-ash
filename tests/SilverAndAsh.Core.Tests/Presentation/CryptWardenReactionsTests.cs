@@ -15,8 +15,6 @@ public class CryptWardenReactionsTests
     private static readonly PlayerInput Melee = PlayerInput.None with { Melee = true };
     private static readonly PlayerInput Shoot = PlayerInput.None with { Shoot = true };
 
-    private static readonly int Window = SimulationClock.SecondsToTicks(Balance.Default.Combo.Window);
-
     // A world with its picture: the hit-stop and the reactions, one frame per tick.
     private sealed class Shown
     {
@@ -120,10 +118,10 @@ public class CryptWardenReactionsTests
     public void A_critical_hit_flashes_longer_and_the_next_plain_one_does_not()
     {
         var shown = new Shown();
-        shown.UntilHit(Melee);
-        shown.Wait(Window / 2);
 
-        // The shot after the blade, inside the window: the combo of both hands.
+        // The warden has no weak spot, and the combo is not critical any more (issue #1593): a bonus of the pistol on the
+        // body, as a boon could give it, makes the shot critical and leaves the swing plain.
+        shown.World.DamageRules.Add(new ZoneBonus(Weapon.Pistol, HitZone.Body, 1.5f));
         Assert.True(shown.UntilHit(Shoot).Critical);
 
         Assert.True(shown.Warden.Critical);
@@ -133,8 +131,8 @@ public class CryptWardenReactionsTests
         shown.Wait(2);
         Assert.Equal(0f, shown.Warden.Flash);
 
-        shown.Wait(2 * Window);
-        Assert.False(shown.UntilHit(Shoot).Critical);
+        shown.Wait(60);
+        Assert.False(shown.UntilHit(Melee).Critical);
         Assert.False(shown.Warden.Critical);
         Assert.True(shown.Warden.Flash > 0f);
     }
@@ -205,7 +203,7 @@ public class CryptWardenReactionsTests
         Assert.True(
             events.IndexOf("session.WardenReactions.Update(session.HitStop);", StringComparison.Ordinal)
             > events.IndexOf("session.HitStop.Step(frameSeconds);", StringComparison.Ordinal));
-        Assert.Contains("DrawEnemies(session.GameWorld.CryptWardens, session.WardenReactions, viewCone)", Source("WorldPainter.cs"), StringComparison.Ordinal);
+        Assert.Contains("DrawEnemies(session.GameWorld.CryptWardens, session.WardenReactions, session.HealSigns, viewCone)", Source("WorldPainter.cs"), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -51,10 +51,10 @@ public static class BalanceFile
         "blade.pullTo", "club.pullTo", "huntersAxe.pullTo", "whip.pullTo",
         "pistol.damage", "pistol.pierce", "rifle.damage", "rifle.pierce", "pistol.spread", "rifle.spread", "blunderbuss.damage", "blunderbuss.pierce", "blunderbuss.spread", "stakeCrossbow.damage", "stakeCrossbow.pierce", "stakeCrossbow.spread", "throwingKnives.damage", "throwingKnives.pierce", "throwingKnives.spread", "knifeFlight.ricochets", "ghoul.attackDamage", "bat.biteDamage", "bat.spitAimBelowEyes", "bloodBolt.damage",
         "drops.ghoulChance", "drops.batChance", "drops.cryptWardenVialsMin", "drops.cryptWardenVialsMax", "silver.cryptWardenMin", "silver.cryptWardenMax", "experience.cryptWarden", "difficulty.cryptWardenRoomsBeforeBoss", "drops.consecratedAmmoShare", "bloodVial.heal",
-        "keys.roomChance", "keys.enemyChance", "keys.cryptWardenChance", "variants.ghoul.minDistance", "variants.ghoul.chance", "variants.ghoul.chancePerStep", "variants.ghoul.maxChance", "variants.ghoul.keyChance", "loot.higherTierChance", "loot.itemShare", "loot.piecesPerLevelMin", "loot.guaranteedWeapons", "loot.guaranteedItems", "chests.combatRoomChance", "chests.treasureChestsMin", "chests.treasureChestsMax", "chests.goodChestsMax",
-        "chests.combat.lockedChance", "chests.combat.open.common", "chests.combat.open.rare", "chests.combat.open.epic", "chests.combat.open.legendary", "chests.combat.open.vampiric", "chests.combat.locked.common", "chests.combat.locked.rare", "chests.combat.locked.epic", "chests.combat.locked.legendary", "chests.combat.locked.vampiric", "chests.treasure.lockedChance", "chests.treasure.open.common", "chests.treasure.open.rare", "chests.treasure.open.epic", "chests.treasure.open.legendary", "chests.treasure.open.vampiric", "chests.treasure.locked.common", "chests.treasure.locked.rare", "chests.treasure.locked.epic", "chests.treasure.locked.legendary", "chests.treasure.locked.vampiric", "chests.secret.lockedChance", "chests.secret.open.common", "chests.secret.open.rare", "chests.secret.open.epic", "chests.secret.open.legendary", "chests.secret.open.vampiric", "chests.secret.locked.common", "chests.secret.locked.rare", "chests.secret.locked.epic", "chests.secret.locked.legendary", "chests.secret.locked.vampiric", "chests.equipmentChance.common", "chests.equipmentChance.rare", "chests.equipmentChance.epic", "chests.equipmentChance.legendary", "chests.equipmentChance.vampiric", "silver.ghoulChance", "silver.batChance", "silver.ghoulMin", "silver.ghoulMax", "silver.batMin", "silver.batMax", "silver.collectDelay",
-        "experience.ghoul", "experience.bat", "well.levelChance", "well.luckChance", "well.waterVolume",
-        "boons.staminaRegen", "boons.health", "boons.damage", "boons.experience",
+        "keys.roomChance", "keys.enemyChance", "keys.cryptWardenChance", "variants.ghoul.minDistance", "variants.ghoul.chance", "variants.ghoul.chancePerStep", "variants.ghoul.maxChance", "variants.ghoul.keyChance", "loot.higherTierChance", "loot.itemShare", "loot.piecesPerLevelMin", "loot.guaranteedWeapons", "loot.guaranteedItems", "chests.treasureChestsMin", "chests.treasureChestsMax", "chests.goodChestsMax",
+        "chests.treasure.lockedChance", "chests.treasure.open.common", "chests.treasure.open.rare", "chests.treasure.open.epic", "chests.treasure.open.legendary", "chests.treasure.open.vampiric", "chests.treasure.locked.common", "chests.treasure.locked.rare", "chests.treasure.locked.epic", "chests.treasure.locked.legendary", "chests.treasure.locked.vampiric", "chests.secret.lockedChance", "chests.secret.open.common", "chests.secret.open.rare", "chests.secret.open.epic", "chests.secret.open.legendary", "chests.secret.open.vampiric", "chests.secret.locked.common", "chests.secret.locked.rare", "chests.secret.locked.epic", "chests.secret.locked.legendary", "chests.secret.locked.vampiric", "chests.equipmentChance.common", "chests.equipmentChance.rare", "chests.equipmentChance.epic", "chests.equipmentChance.legendary", "chests.equipmentChance.vampiric", "silver.ghoulChance", "silver.batChance", "silver.ghoulMin", "silver.ghoulMax", "silver.batMin", "silver.batMax", "silver.collectDelay",
+        "experience.ghoul", "experience.bat", "experience.doubleKillBonus", "experience.tripleKillBonus", "experience.multiKillBonus", "combo.extraTime", "combo.firstTierBonus", "combo.secondTierBonus", "combo.thirdTierBonus", "well.levelChance", "well.luckChance", "well.waterVolume",
+        "boons.staminaRegen", "boons.health", "boons.damage", "boons.experience", "boons.critDamage",
         "layout.corridorChance", "layout.maxLoops", "gorm.pauseTime", "gorm.stoneCount", "gorm.stoneDamage", "gorm.equipmentVampiricChance", "gorm.extraSilver", "layout.treasureRooms", "layout.treasureDoorLockedChance", "layout.secretRooms",
         "difficulty.budgetNear", "difficulty.budgetFar", "difficulty.budgetBoss",
         "difficulty.ghoulWeightNear", "difficulty.ghoulWeightFar", "difficulty.batWeightNear", "difficulty.batWeightFar",
@@ -62,7 +62,7 @@ public static class BalanceFile
         "statusEffects.weaponShare", "statusEffects.weaponHitChance.common", "statusEffects.weaponHitChance.rare",
         "statusEffects.weaponHitChance.epic", "statusEffects.weaponHitChance.legendary", "statusEffects.weaponHitChance.vampiric",
         "items.huntersBootsSpeed", "items.ironFlaskHeal", "items.silverRosaryHeal", "items.quickdrawHolsterReload",
-        "items.huntersEyeHeadshot", "items.leech.share",
+        "items.huntersEyeCritDamage", "items.leech.share",
         "ghoul.knockbackFactor", "bat.knockbackFactor", "variants.ghoul.knockbackFactor",   // 0 = stands firm (issue #1023)
         "gorm.chargeTurnRate", "gorm.chargeMinDistance", "gorm.chargeDamage", "gorm.chargeKnockback", "gorm.chargeClubReach", "gorm.chargeCooldown", "gorm.chargeRepeatWindUp",   // 0 = runs straight, at any distance, ... (issue #1231)
         "hitShake.dealt.light.radians", "hitShake.dealt.light.seconds", "hitShake.dealt.heavy.radians", "hitShake.dealt.heavy.seconds",   // 0 = no shake (issue #1021)
@@ -80,10 +80,10 @@ public static class BalanceFile
         ["player.maxSpeed"] = 0.5,
         ["coat.crossStretch"] = 1,               // neighbouring lanes of the coat may part at least as far as at rest (issue #1135)
         ["player.emptyLevelSpeedFactor"] = 0.5,
+        ["player.critDamage"] = 1,          // below 100 % a head hit would do less than a body hit (issue #1551)
         ["difficulty.doorDistance"] = Level.CellSize,
         ["difficulty.playerDistance"] = Level.CellSize,
         ["difficulty.sideDoorDistance"] = Level.CellSize,
-        ["combo.damageMultiplier"] = 1,   // the second hit of a combo never does less (issue #1016)
         ["music.boonWindowCutoffHz"] = 100,       // below that the music is all but gone (issue #1269)
         ["music.boonWindowFadeSeconds"] = 0.05,   // a shorter fade is heard as a click (issue #1269)
     };
@@ -106,8 +106,7 @@ public static class BalanceFile
         ["stakeCrossbow.spread"] = 90,
         ["throwingKnives.spread"] = 90,
         ["throwingKnives.pierce"] = 0,   // a knife sticks in the first thing it hits (issue #204)
-        ["combo.window"] = 10,           // longer than a fight with one enemy: no combo any more (issue #1016)
-        ["combo.damageMultiplier"] = 5,
+        ["combo.extraTime"] = 10,        // longer than from one fight to the next: a combo would never end (issue #1593)
         ["ghoul.attackHalfAngle"] = 180,
         ["drops.ghoulChance"] = 1,
         ["drops.batChance"] = 1,
@@ -124,11 +123,8 @@ public static class BalanceFile
         ["variants.ghoul.maxChance"] = 1,
         ["variants.ghoul.keyChance"] = 1,
         ["variants.ghoul.bodyFactor"] = BodySizes.Gorm.Radius / BodySizes.Ghoul.Radius,   // never wider than Gorm, the widest figure the gaps are made for (issue #851)
-        ["chests.combatRoomChance"] = 1,
         ["loot.higherTierChance"] = 1,
         ["loot.itemShare"] = 1,
-        ["chests.combat.lockedChance"] = 1,
-        ["chests.combat.open.vampiric"] = 0,   // Vampiric only from a locked chest (issue #1306)
         ["chests.treasure.lockedChance"] = 1,
         ["chests.treasure.open.vampiric"] = 0,   // Vampiric only from a locked chest (issue #1306)
         ["chests.secret.lockedChance"] = 1,
@@ -162,7 +158,6 @@ public static class BalanceFile
         ["statusEffects.cleansingFlame.tickSeconds"] = 5,
         ["statusEffects.graveChill.seconds"] = 30,
         ["statusEffects.stun.seconds"] = 5,
-        ["statusEffects.stun.gormImmuneSeconds"] = 60,
         ["statusEffects.leech.share"] = 1,   // all the damage back as health, no more (issue #510)
         ["items.leech.share"] = 1,           // the same for the item (issue #196)
         ["statusEffects.weaponShare"] = 1,
@@ -202,6 +197,8 @@ public static class BalanceFile
     {
         ["player.exhaustedJumpSpeedPenalty"] = 1,
         ["statusEffects.graveChill.slow"] = 1,   // a chill of 100 % would freeze the enemy (issue #508)
+        ["statusEffects.graveChill.gormSlow"] = 1,   // the same for Gorm (issue #1594)
+        ["statusEffects.stun.gormSlow"] = 1,     // a stun must not stop him any more (issue #1594)
         ["items.quickdrawHolsterReload"] = 1,    // a reload 100 % shorter would take no time at all (issue #195)
         ["coat.crossSquash"] = 1,                // neighbouring lanes of the coat may come closer than at rest, not further (issue #1135)
     };
@@ -213,6 +210,10 @@ public static class BalanceFile
         ("club", "knockback", "chargedKnockback"),
         ("huntersAxe", "knockback", "chargedKnockback"),
         ("whip", "knockback", "chargedKnockback"),
+        ("combo", "firstTierHits", "secondTierHits"),   // a higher tier needs more hits and gives no less (issue #1593)
+        ("combo", "secondTierHits", "thirdTierHits"),
+        ("combo", "firstTierBonus", "secondTierBonus"),
+        ("combo", "secondTierBonus", "thirdTierBonus"),
         ("bat", "circleRadiusMin", "circleRadiusMax"),
         ("bat", "turnRoundMin", "turnRoundMax"),
         ("bat", "circleHeightMin", "circleHeightMax"),
@@ -230,7 +231,6 @@ public static class BalanceFile
         ("difficulty", "doorDistance", "sideDoorDistance"),
         ("hearing", "nearDistance", "range"),
         ("statusEffects.cleansingFlame", "tickSeconds", "seconds"),   // at least one pulse while it burns
-        ("statusEffects.stun", "gormStaggerSeconds", "seconds"),      // the boss never stands longer than a ghoul (issue #509)
     ];
 
     /// <summary>Reads the file at <paramref name="path"/>. A missing or unreadable file gives the standard values.</summary>

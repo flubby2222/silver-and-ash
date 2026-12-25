@@ -28,8 +28,8 @@ public class GhoulBehaviourTests
     [Fact]
     public void It_lurks_while_the_player_is_too_far_away()
     {
-        // 16 m: farther than the sight range of 12 m.
-        var world = new GameWorld(LevelParser.Parse("P.......G"));
+        // 20 m: farther than the sight range of 19 m (12 m until issue #1573).
+        var world = new GameWorld(LevelParser.Parse("P.........G"));
 
         RunTicks(world, PlayerInput.None, 2 * Second);
 

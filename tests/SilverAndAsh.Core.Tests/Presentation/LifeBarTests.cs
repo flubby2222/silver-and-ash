@@ -60,6 +60,7 @@ public class LifeBarTests
         Assert.True(LengthAt(Balance.Default.Boons.HealthCap) <= LifeBar.LongestLength);
         Assert.True(LengthAt(Balance.Default.Boons.HealthCap) > LengthAt(Balance.Default.Boons.HealthCap - Step), "The last upgrade must still show.");
         Assert.Equal(LifeBar.LongestLength, LengthAt(100_000));
+        Assert.Equal(204, LengthAt(100_000)); // the rule of issue #1630: at most 204 columns
         for (var max = 1; max <= 2000; max++)
         {
             Assert.InRange(LengthAt(max), (2 * Cap) + 1, LifeBar.LongestLength);
@@ -67,7 +68,7 @@ public class LifeBarTests
     }
 
     [Theory]
-    [InlineData(1000, Longest)]
+    [InlineData(2000, Longest)] // the curve of issue #1630 reaches 320 columns only above 1000 points
     [InlineData(0, (2 * Cap) + 1)]
     [InlineData(-5, (2 * Cap) + 1)]
     public void The_length_stays_between_the_two_caps_and_the_longest_part(int maxLife, int length)
@@ -80,7 +81,7 @@ public class LifeBarTests
     {
         var shape = LifeBar.Shape(100, 1f, Step, Cap, Longest);
 
-        Assert.Equal(100 - Cap, shape.Filled);
+        Assert.Equal(144 - Cap, shape.Filled); // 144 columns long at 100 points (issue #1630)
         Assert.True(shape.IsFull);
     }
 
@@ -102,7 +103,7 @@ public class LifeBarTests
     {
         var shape = LifeBar.Shape(100, 0.5f, Step, Cap, Longest);
 
-        Assert.Equal(Cap + ((100 - (2 * Cap)) / 2), shape.Filled);
+        Assert.Equal(Cap + ((144 - (2 * Cap)) / 2), shape.Filled);
         Assert.False(shape.IsFull);
     }
 
@@ -145,8 +146,8 @@ public class LifeBarTests
     }
 
     [Theory]
-    [InlineData(100, new[] { 8 + 21, 8 + 42, 8 + 63 })]  // inside 84 columns for 100 points: 21 columns per 25 points
-    [InlineData(235, new[] { 28, 48, 68, 88, 107, 127, 147, 167, 187 })]  // bar 203 long (issue #973), inside 187 columns: 8 + round(25 * k * 187 / 235)
+    [InlineData(100, new[] { 8 + 32, 8 + 64, 8 + 96 })]  // inside 128 columns for 100 points: 32 columns per 25 points (issue #1630)
+    [InlineData(235, new[] { 28, 48, 68, 88, 108, 128, 148, 168, 188 })]  // bar 204 long (issues #973, #1630), inside 188 columns: 8 + round(25 * k * 188 / 235)
     public void The_ticks_stand_where_the_fill_reaches_that_health(int maxLife, int[] columns)
     {
         Assert.Equal(columns, LifeBar.Shape(maxLife, 1f, Tick, Cap, Longest).Ticks.Select(tick => tick.X));
@@ -185,10 +186,10 @@ public class LifeBarTests
     [Fact]
     public void The_long_ticks_stand_at_every_hundred_points()
     {
-        // Fixed columns, not compared with the constant: 100 and 200 points of 235 (bar 203 long, inside 187 columns) are columns 88 and 167.
+        // Fixed columns, not compared with the constant: 100 and 200 points of 235 (bar 204 long, inside 188 columns) are columns 88 and 168.
         var shape = LifeBar.Shape(235, 1f, Tick, Cap, Longest);
 
-        Assert.Equal(new[] { 88, 167 }, shape.Ticks.Where(tick => tick.IsLong).Select(tick => tick.X));
+        Assert.Equal(new[] { 88, 168 }, shape.Ticks.Where(tick => tick.IsLong).Select(tick => tick.X));
     }
 
     [Fact]
@@ -210,7 +211,7 @@ public class LifeBarTests
     [Fact]
     public void A_tick_that_rounds_onto_the_right_cap_is_left_out()
     {
-        // 1000 points over the longest bar (inside 304 columns): 999 points round to column 304, which is the cap.
+        // 1000 points over a bar 306 long (inside 290 columns): 999 points round to column 290, which is the cap.
         Assert.Empty(LifeBar.Shape(1000, 1f, 999, Cap, Longest).Ticks);
     }
 
@@ -233,10 +234,10 @@ public class LifeBarTests
     [Fact]
     public void A_rivet_stands_under_the_tick_half_way_between_two_long_ones_issue_1058()
     {
-        // 235 points: long ticks at 100 and 200 (columns 88 and 167); the rivets at 50 and 150 stand on the ticks of those points.
+        // 235 points: long ticks at 100 and 200 (columns 88 and 168); the rivets at 50 and 150 stand on the ticks of those points.
         var shape = LifeBar.Shape(235, 1f, Tick, Cap, Longest);
 
-        Assert.Equal(new[] { 48, 127 }, shape.Rivets);
+        Assert.Equal(new[] { 48, 128 }, shape.Rivets);
         foreach (var column in shape.Rivets)
         {
             Assert.Contains(shape.Ticks, tick => tick.X == column && !tick.IsLong);

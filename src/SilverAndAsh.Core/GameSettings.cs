@@ -3,7 +3,8 @@ namespace SilverAndAsh.Core;
 /// <summary>
 /// The player's own settings (not balancing, not part of the world): mouse sensitivity, three volumes and full screen
 /// or window (issue #349). Changed in the settings menu and kept in a small local file (see <see cref="SettingsFile"/>) -
-/// no save game, just settings. Only the game window uses them; the simulation never sees them.
+/// no save game, just settings. Only the game window uses them; the simulation never reads them - what changes the game
+/// (<see cref="FastWalkOutOfCombat"/>) goes into the tick as input.
 /// </summary>
 public sealed record GameSettings
 {
@@ -61,10 +62,26 @@ public sealed record GameSettings
     public float HitStop { get; init; } = 1f;
 
     /// <summary>
-    /// True: the health bars show over ordinary enemies (issues #1279, #1315). Elite and elite-plus enemies always show
-    /// theirs, the boss never does (his bar is in the HUD). Only the picture uses it. An old file without the entry means on.
+    /// True: the health bars show over the heads of all enemies - ordinary, elite and elite plus (issues #1279, #1315,
+    /// #1578). The boss never has one there (his frame stands in the HUD and stays either way). Only the picture uses it.
+    /// Off as delivered; an old file without the entry means off, a saved value is kept.
     /// </summary>
-    public bool EnemyHealthBars { get; init; } = true;
+    public bool EnemyHealthBars { get; init; }
+
+    /// <summary>
+    /// True: a number for the damage jumps up over every enemy that is hit (issue #343). Off as delivered; an old file
+    /// without the entry means off. Only the picture uses it.
+    /// </summary>
+    public bool DamageNumbers { get; init; }
+
+    /// <summary>
+    /// True: the player walks faster while no enemy is around (issues #978, #1579), by the factor of the balance. Off as
+    /// delivered. It reaches the world only as <see cref="Input.PlayerInput.PlainPace"/> of each tick (<see cref="Applied"/>).
+    /// </summary>
+    public bool FastWalkOutOfCombat { get; init; }
+
+    /// <summary>The input of one tick with this player's choices that change the game written into it (issue #1579).</summary>
+    public Input.PlayerInput Applied(Input.PlayerInput input) => input with { PlainPace = !FastWalkOutOfCombat };
 
     /// <summary>
     /// True: the game keeps the last five seconds of play as small pictures, and F9 hands them over (issue #1038). An old

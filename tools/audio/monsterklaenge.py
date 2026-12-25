@@ -9,6 +9,8 @@ nimmt je Klang die gewaehlte Fassung und schreibt sie unter dem alten Dateinamen
 
 Danach: python tools/models/checksums.py (schreibt audio.sha256 neu).
 """
+import os as _os, sys as _sys; _sys.path.append(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+import arbeitsordner  # noqa: E402,F401  temporary files go to tmp/t of this worktree (#1563)
 import importlib.util
 import os
 import sys
@@ -39,8 +41,9 @@ def laden():
 
 
 def bauen(m):
-    """Liefert {Dateiname im Spiel: WAV-Bytes}."""
+    """Liefert {Dateiname im Spiel: WAV-Bytes}; die Gorm-Dateien lauter wie im Spiel (lautstaerke.py, Issue #1582)."""
     import tempfile
+    from lautstaerke import anheben_bytes, gruppe
     ergebnis = {}
     with tempfile.TemporaryDirectory() as t:
         for name, alt, _, _, fa, fb, _ in list(m.KLAENGE) + list(m.RUNDE2):
@@ -51,7 +54,8 @@ def bauen(m):
             p = os.path.join(t, alt)
             m.schreibe(p, x)
             with open(p, "rb") as f:
-                ergebnis[alt] = f.read()
+                daten = f.read()
+            ergebnis[alt] = anheben_bytes(alt, daten) if gruppe(alt) else daten
     return ergebnis
 
 
