@@ -109,6 +109,14 @@ public sealed class WeaponEffects
     }
 
     /// <summary>
+    /// The chance that one hit (one pellet) of weapon <paramref name="kind"/> sets off its effect, 0 for a weapon
+    /// without one. <see cref="RollHit"/> rolls against this very number and the card shows it (issue #1580): whatever
+    /// changes the chance one day changes it here.
+    /// </summary>
+    public float HitChance(WeaponKind kind) =>
+        Of(kind) is null ? 0f : _values.WeaponHitChance.Of(Weapons.Info(kind).Tier);
+
+    /// <summary>
     /// The effect that one hit of weapon <paramref name="kind"/> sets off, or null: a weapon without an effect never
     /// rolls; one with an effect rolls once with the chance of its tier. Called once for every hit (issue #887: for
     /// every pellet of a blunderbuss shot that hits).
@@ -120,7 +128,7 @@ public sealed class WeaponEffects
             return null;
         }
 
-        return _hitRandom.NextDouble() < _values.WeaponHitChance.Of(Weapons.Info(kind).Tier) ? effect : null;
+        return _hitRandom.NextDouble() < HitChance(kind) ? effect : null;
     }
 
     /// <summary>True if <paramref name="kind"/> acts on the player who hit instead of on the enemy (Leech, issue #510).</summary>

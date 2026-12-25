@@ -4,7 +4,11 @@ using SilverAndAsh.Core.Gameplay;
 namespace SilverAndAsh.Core.Presentation;
 
 /// <summary>One line of the map page: a name on the left, its value on the right.</summary>
-public readonly record struct SheetLine(string Label, string Value);
+public readonly record struct SheetLine(string Label, string Value)
+{
+    /// <summary>The effect the value names (issue #1580): it is marked in its colour. Null for every other line.</summary>
+    public StatusKind? Effect { get; init; }
+}
 
 /// <summary>
 /// The lines of the frame of values at the right of the map page (issues #347, #1261): a player's values and the boons they chose. Everything is read
@@ -34,8 +38,8 @@ public static class CharacterSheet
             new("Health", Text($"{player.Health} / {player.MaxHealth}")),
             new("Stamina", StaminaBars(player.Stamina)),
             new("Stamina regen", Percent(player.Stamina.RegenMultiplier)),
-            new("Melee", Text($"{meleeDamage}  {Weapons.Info(player.Melee).Name}")),
-            new("Ranged", Text($"{perShot}  {player.Ranged.Info.Name}")),
+            .. WeaponLines(world, new("Melee", Text($"{meleeDamage}  {Weapons.Info(player.Melee).Name}")), player.Melee),
+            .. WeaponLines(world, new("Ranged", Text($"{perShot}  {player.Ranged.Info.Name}")), player.Ranged.Kind),
             new("Crit damage", Percent(player.CritDamage)),
             new("Speed", Text($"{player.WalkSpeed:0.#} m/s")),
             new("Experience", Percent(player.ExperienceMultiplier)),
@@ -57,6 +61,13 @@ public static class CharacterSheet
                 $"{BoonTexts.Amount(boon, boons, player.BoonCount(boon))} {BoonTexts.What(boon)}"))
             .ToList();
     }
+
+    // The line of a weapon in hand; an effect it carries stands in a line of its own under its name - beside the name it
+    // would not fit into the frame (issue #1580).
+    private static IEnumerable<SheetLine> WeaponLines(GameWorld world, SheetLine line, WeaponKind kind) =>
+        world.WeaponEffects.Of(kind) is { } effect
+            ? [line, new SheetLine(string.Empty, WeaponEffects.NameOf(effect)) { Effect = effect }]
+            : [line];
 
     // One body hit, uncharged, with the player's damage boons - through the same rules as a real hit.
     private static int Damage(GameWorld world, Player player, Weapon weapon, int baseDamage) =>
