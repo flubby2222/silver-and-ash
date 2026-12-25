@@ -15,3 +15,12 @@ der Gegenstände; die sechs Tests haben an der neuen Seite kein Gegenstück.
 
 **Beim Verschieben zu beachten:** Ein aktiver Test (`No_text_of_a_weapon_box_touches_the_tile_or_leaves_the_box`) nutzt
 `MenuLayout.TileGap` aus der alten Seite; die Konstante (2) muss dann nach `ShrineLayout.cs`.
+
+## InventoryCards.cs und GearCards.PerShot
+
+`InventoryCards.cs` (Karte des Stücks unter dem Zeiger, früher `src/SilverAndAsh.Core/Presentation/`) ist die unveränderte
+Abschrift aus `main`: Seit dem Schrein zeigt das Fenster in der Mitte das Stück, die Karte braucht niemand mehr. Sie wurde in
+Commit `ee8cad54` entfernt; zurück mit `git checkout ee8cad54~1 -- src/SilverAndAsh.Core/Presentation/InventoryCards.cs`.
+
+`GearCards-PerShot.cs`: die Methode `PerShot` aus `GearCards.cs`, ohne Aufrufer, seit dieselbe in `WeaponComparison` steht.
+
