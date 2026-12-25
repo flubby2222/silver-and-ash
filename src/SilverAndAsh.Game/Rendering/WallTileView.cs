@@ -79,6 +79,25 @@ internal sealed class WallTileView : IDisposable
         }
     }
 
+    /// <summary>
+    /// Puts into <paramref name="drawn"/> the triangles <see cref="Draw"/> shows of <paramref name="tile"/> in
+    /// <paramref name="level"/> - for the marks of hits (issue #1629). Nothing for a piece one of whose models did not load.
+    /// </summary>
+    public void AddDrawn(WallTile tile, Level level, DrawnSurface drawn)
+    {
+        if (!tile.Shape.Modules.All(_models.ContainsKey))
+        {
+            return;
+        }
+
+        var (position, facing) = WallTileLook.Place(level, tile);
+        var frame = ModelPlacement.Place(position, facing);
+        foreach (var module in tile.Shape.Modules)
+        {
+            DoorView.Add(drawn, _models[module], 0, frame, moves: false);
+        }
+    }
+
     public void Dispose()
     {
         foreach (var model in _models.Values)

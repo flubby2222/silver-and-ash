@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.World;
 using SilverAndAsh.Core.Logging;
 using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Game.Rendering;
@@ -147,6 +148,14 @@ internal sealed class RunAssets : IDisposable
         var drawn = new DrawnSurface();
         Doors.AddDrawn(door, surfaces, Textures, drawn);
         Portcullises.AddDrawn(door, surfaces, Textures, drawn);
+        return drawn;
+    }
+
+    /// <summary>What the picture shows of the wall piece <paramref name="tile"/> of <paramref name="level"/> (issue #1629).</summary>
+    public DrawnSurface DrawnOf(WallTile tile, Level level)
+    {
+        var drawn = new DrawnSurface();
+        WallTiles.AddDrawn(tile, level, drawn);
         return drawn;
     }
 
