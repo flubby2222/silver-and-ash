@@ -15,7 +15,8 @@ nicht mehr gedropt werden können nur noch geswapped.“ Zu den Tests: „Die te
 nur archivieren“. Mit dem Beutel entfiel auch der Vergleich im Fenster (Unterschied zur getragenen Waffe), weil es ihn
 nur für Waffen aus dem Beutel gab.
 
-**Abgeschrieben aus Commit:** `1fbb2f82` (Zweig `feat/inventar-schrein-1632`).
+**Abgeschrieben aus Commit:** `1fbb2f82`, `ShrineTests-Vergleich-Auszug.cs` aus `3c46a079` (beide Zweig
+`feat/inventar-schrein-1632`).
 
 **Beim Wiederverwenden zu beachten:** Die Tests rechnen mit `InventoryClick`, `Player.Bag` und `GameWorld.Wield`; die gibt
 es im aktiven Code nicht mehr.
