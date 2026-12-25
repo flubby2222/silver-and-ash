@@ -253,6 +253,7 @@ public static class MotionScenes
             }),
         BatSpitClip("bat-spit-5m", 5),
         BatSpitClip("bat-spit-8m", 8),
+        .. CombatFeedbackScenes.Clips(),
     ];
 
     /// <summary>The clip called <paramref name="name"/>, or null.</summary>
