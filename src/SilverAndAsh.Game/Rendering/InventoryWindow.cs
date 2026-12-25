@@ -211,10 +211,12 @@ internal static class InventoryWindow
         DrawInWindow(window, detail.Piece);
 
         var texts = layout.Window(page, detail);
-        MenuArt.DrawText(texts.Name, tier);
+        // Issue #1556: lettering in a tier colour is brighter where the colour itself is too dark to read.
+        var lettering = TierColours.Lettering(detail.Piece.Tier, tier);
+        MenuArt.DrawText(texts.Name, lettering);
         if (texts.NameRest is { } rest)
         {
-            MenuArt.DrawText(rest, tier);
+            MenuArt.DrawText(rest, lettering);
         }
 
         foreach (var line in texts.Lines)

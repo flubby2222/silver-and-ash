@@ -202,10 +202,7 @@ internal static class MenuArt
     {
         PixelText.DrawScaled(text.Text, text.X + 1, text.Top + 1, text.Scale, ColorOf(_parts?.TextShadow ?? new MenuColor(8, 6, 10)));
         PixelText.DrawScaled(text.Text, text.X, text.Top, text.Scale, ColorOf(text.Color));
-        if (Hud is { } hud && EffectMarks.AtEnd(hud.Font, text.Text, text.X, text.Top, text.Effect, text.Scale) is { } mark)
-        {
-            EffectMarkPainter.Draw(mark);
-        }
+        MarkEffect(text);
     }
 
     /// <summary>A text in another colour than the menu's own (e.g. a weapon's tier), with its shadow.</summary>
@@ -213,6 +210,16 @@ internal static class MenuArt
     {
         PixelText.DrawScaled(text.Text, text.X + 1, text.Top + 1, text.Scale, ColorOf(_parts?.TextShadow ?? new MenuColor(8, 6, 10)));
         PixelText.DrawScaled(text.Text, text.X, text.Top, text.Scale, color);
+        MarkEffect(text);
+    }
+
+    // The effect word at the end of a line in the colour of its effect, over the line as it was written.
+    private static void MarkEffect(MenuText text)
+    {
+        if (Hud is { } hud && EffectMarks.AtEnd(hud.Font, text.Text, text.X, text.Top, text.Effect, text.Scale) is { } mark)
+        {
+            EffectMarkPainter.Draw(mark);
+        }
     }
 
     /// <summary>The colour of a menu text.</summary>
