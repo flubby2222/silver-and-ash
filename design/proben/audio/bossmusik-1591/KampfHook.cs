@@ -48,7 +48,8 @@ internal static class Kampf
 
     private static PhotoSetup Fight(PhotoStudio studio)
     {
-        const int ticks = 88 * 60, thresholdAt = 40 * 60, deathAt = 78 * 60;
+        var ticks = int.TryParse(Environment.GetEnvironmentVariable("KAMPF_TICKS"), out var wantedTicks) ? wantedTicks : 88 * 60;
+        const int thresholdAt = 40 * 60, deathAt = 78 * 60;
         var world = studio.BeforeGorm(8f, 1_000_000);
         var cues = new SoundCues(1);
         var sources = new[] { MusicTrack.Catacombs, MusicTrack.BossFight, MusicTrack.Antechamber }.ToDictionary(t => t, Load);
@@ -65,14 +66,25 @@ internal static class Kampf
         void Music()
         {
             var score = world.Music.Score;
+            // As SoundPlayer does it: the plan and the engine count in the world's ticks, and the engine follows them.
+            // The studio's world does not start at tick 0; a stream counted from 0 never reaches the boss piece.
+            var clock = new CoreReading(world.Ticks, 0f, world);
             if (!begun)
             {
-                engine.Begin(adapter.Begin(score, 0, true), null);
+                Console.WriteLine(string.Create(Inv, $"MUS-START world tick {world.Ticks}"));
+                adapter.Music = world.Balance.Music;
+                engine.Begin(adapter.Begin(score, world.Ticks, true), clock);
                 begun = true;
             }
-            else if (adapter.Step(engine.ContentTick, score) is { } changed)
+            else
             {
-                engine.Plan(changed);
+                engine.Follow(clock);
+                if (adapter.Step(world.Ticks, score) is { } changed)
+                {
+                    engine.Plan(changed);
+                    Console.WriteLine($"PLAN at tick {world.Ticks}: " + string.Join(", ",
+                        score.Plan.Select(e => $"{e.Tick} {e.Kind} {e.Track} {e.Section}")));
+                }
             }
 
             var volume = mixer.Step(new MusicWish(MusicTrack.Catacombs, false), 1f / 60).Volume;

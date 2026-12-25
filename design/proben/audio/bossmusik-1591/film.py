@@ -25,6 +25,7 @@ def aufnehmen():
     zeilen = r.stdout.splitlines()
     (AUF / "hf-kampf.txt").write_text("\n".join(z for z in zeilen if z.startswith("CUE ")) + "\n", encoding="utf-8")
     (AUF / "musik.txt").write_text("\n".join(z for z in zeilen if z.startswith("MUS ")) + "\n", encoding="utf-8")
+    (AUF / "plan.txt").write_text("\n".join(z for z in zeilen if z.startswith(("MUS-START", "PLAN "))) + "\n", encoding="utf-8")
     if r.returncode or not any((AUF / "hf-kampf").glob("frame-*.png")):
         raise SystemExit("Aufnahme gescheitert:\n" + (r.stdout[-3000:] + r.stderr[-3000:]))
     # hoerfilm wants one picture per tick: hard links, no extra disk space. Backwards, so no source is overwritten.
@@ -37,7 +38,7 @@ def aufnehmen():
 
 
 NAMEN = {(1, 2): "Phase-1-Auftakt", (3, 8): "Phase-1-Schleife", (9, 16): "Riser", (17, 24): "Drop",
-         (25, 32): "Percussion (= Takte der Phase 2)", (33, 34): "Outro"}
+         (25, 32): "Takte 25–32 (Percussion, auch Phase 2)", (33, 34): "Outro"}
 
 
 def abschnitt(stueck, takt):
@@ -64,7 +65,7 @@ def film():
                           24, 20, hf.H + hf.KOPF - 38, hf.BLAU, von, bis))
             seit = i
         letzte = jetzt
-    f.szene(AUF, "hf-kampf", "Gorm: ein ganzer Kampf in v0.14.0", "Musik und Geraeusche wie im Spiel, Gorms Leben nach Plan gesenkt",
+    f.szene(AUF, "hf-kampf", "Gorm: ein ganzer Kampf in v0.14.0", "Musik und Geräusche wie im Spiel, Gorms Leben nach Plan gesenkt",
             extra_text=texte)
     f.schreiben(crf=28)
     ziel = HIER / "kampf-v0.14.0.mp4"

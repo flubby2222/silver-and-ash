@@ -11,9 +11,13 @@ bash design/proben/audio/bossmusik-1591/aufbauen.sh sonde v0140 v0.14.0
 dotnet tmp/p/v0140/bin/Release/net10.0/probe.dll straight tmp/out/v0140        # 45 ungestörte Kämpfe, kampf.txt = ein Verlauf
 dotnet tmp/p/v0140/bin/Release/net10.0/probe.dll rebase tmp/out/v0140          # Lauf verlassen und vor der Titelmusik neu starten
 dotnet tmp/p/v0140/bin/Release/net10.0/probe.dll fuzz tmp/out/v0140 0 30 esdvt # Störungen, ab Seed 0, 30 Sitzungen
+dotnet tmp/p/v0140/bin/Release/net10.0/probe.dll burst tmp/out/v0140           # ungleichmäßiger Schaden, Tabelle burst.txt
+dotnet tmp/p/v0140/bin/Release/net10.0/probe.dll esc tmp/out/v0140             # Esc wenige Ticks vor einem Wechsel, Tabelle esc.txt
 ```
 
 Störungen für `fuzz`: `e` Esc-Pause, `s` Aussetzer, `l` langsame Bilder, `d` Tod und neuer Lauf, `v` Sieg und neuer Lauf, `t` über das Hauptmenü.
+
+In `burst.txt` steht je Fall, wann Riser und Drop zu hören sind, verglichen mit dem Brüllen (das ist, woran man Phase 2 sieht).
 
 ## Film (`KampfHook.cs`, `film.py`)
 

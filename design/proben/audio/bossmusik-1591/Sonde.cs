@@ -111,6 +111,80 @@ else if (mode == "fuzz")
     }
 }
 
+else if (mode == "burst")
+{
+    // Uneven damage: long pauses after the threshold, one big blow, the threshold right on a section boundary.
+    var lead = Balance.Default.Music.LeadTicks;
+    var cases = new List<(string Name, bool Before, (long Tick, double Health)[] Blows, double Seconds)>();
+    for (var t = 2; t <= 44; t += 3)
+    {
+        cases.Add(($"halten-{t}", false, [(0, 0.70), (t * 60, 0.66)], t + 45));
+    }
+
+    foreach (var t in new[] { 12, 18, 25, 30, 38 })
+    {
+        cases.Add(($"knapp-dann-gross-{t}", false, [(600, 0.675), (t * 60, 0.05)], t + 40));
+    }
+
+    foreach (var t in new[] { 3, 10, 17, 24, 31 })
+    {
+        cases.Add(($"ein-schlag-auf-5-{t}", false, [(t * 60, 0.05)], t + 40));
+    }
+
+    foreach (var t in new[] { 3, 17, 31 })
+    {
+        cases.Add(($"ein-schlag-tot-{t}", false, [(t * 60, 0.0)], t + 20));
+    }
+
+    foreach (var k in new[] { 4, 12, 16, 17, 20 })
+    {
+        cases.Add(($"tot-{k}s-nach-schwelle", false, [(1200, 0.66), (1200 + (k * 60), 0.0)], 20 + k + 20));
+    }
+
+    cases.Add(("vor-dem-versiegeln-verletzt", true, [(0, 0.50)], 60));
+    foreach (var boundary in new long[] { 960, 1920, 2640, 3600 })
+    {
+        foreach (var off in new long[] { -lead - 2, -lead - 1, -lead, -lead + 1, -lead + 2, -1, 0, 1 })
+        {
+            cases.Add(($"grenze-{boundary}{off:+0;-0;+0}", false, [(boundary + off, 0.66)], (boundary / 60) + 45));
+        }
+    }
+
+    var rows = new StringBuilder("Fall | Riser gehoert s nach Schwelle | Drop gehoert minus Bruellen sichtbar ms | Riser vor Bruellen s | Treffer\n");
+    var n = 0;
+    foreach (var (name, before, blows, seconds) in cases)
+    {
+        var x = new Sim(++n);
+        x.Burst(before, blows, seconds);
+        Report($"burst-{name}", x, name is "halten-20" or "knapp-dann-gross-25" or "grenze-1920-14" or "vor-dem-versiegeln-verletzt");
+        string S(double v) => double.IsNaN(v) ? "-" : v.ToString("0.00");
+        rows.AppendLine($"{name} | {S(x.RiserHeard - x.BelowAt)} | {S((x.DropHeard - x.RoarAt) * 1000)} | {S(x.RoarAt - x.RiserHeard)} | {x.Hits.Count}{(x.RoarAt >= 0 && double.IsNaN(x.DropHeard) ? " (kein Drop gehoert)" : "")}");
+    }
+
+    File.WriteAllText(Path.Combine(outDir, "burst.txt"), rows.ToString());
+}
+
+else if (mode == "esc")
+{
+    // The Esc menu opened a few ticks before a planned change and closed again: is the change still played?
+    var rows = new StringBuilder("Wechsel | Esc so viele Ticks davor | Bossstueck gehoert | Riser | Drop | Treffer\n");
+    var n = 0;
+    foreach (var change in new[] { "boss", BossSections.Riser, BossSections.Drop })
+    {
+        foreach (var before in new[] { 1, 2, 3, 6 })
+        {
+            var x = new Sim(++n);
+            x.EscBefore(change, before);
+            Report($"esc-{change}-{before}", x, before == 1);
+            var heard = x.Log.ToString().Contains("| BossFight ");
+            string Y(bool v) => v ? "ja" : "NEIN";
+            rows.AppendLine($"{change} | {before} | {Y(heard)} | {Y(!double.IsNaN(x.RiserHeard))} | {Y(!double.IsNaN(x.DropHeard))} | {x.Hits.Count}");
+        }
+    }
+
+    File.WriteAllText(Path.Combine(outDir, "esc.txt"), rows.ToString());
+}
+
 summary.AppendLine($"{mode}: {total} sessions, {bad} with hits; {fights} boss piece starts, {rebases} rebases, {jumps} jumps, {starts} stream starts.");
 Console.Write(summary.ToString());
 
@@ -153,6 +227,16 @@ internal sealed class Sim
     private bool _menuOpen;
     private bool _onTitle;
     private bool _runOver;
+    private long _bossStart = -1;
+
+    // When the threshold was reached, the roar of phase 2 was first on screen, the riser and the drop first heard.
+    public double BelowAt { get; private set; } = double.NaN;
+
+    public double RoarAt { get; private set; } = double.NaN;
+
+    public double RiserHeard { get; private set; } = double.NaN;
+
+    public double DropHeard { get; private set; } = double.NaN;
 
     public StringBuilder Log { get; } = new();
 
@@ -234,6 +318,25 @@ internal sealed class Sim
         if (_world.Gorm is { } gorm && gorm.Health <= gorm.MaxHealth * _balance.Music.TensionHealth)
         {
             _below = true;
+            if (double.IsNaN(BelowAt))
+            {
+                BelowAt = _now;
+            }
+        }
+
+        // What the player sees of phase 2: the roar (the health bar has no mark for it).
+        if (_world.Gorm is { IsInPhase2: true } seen && double.IsNaN(RoarAt))
+        {
+            RoarAt = _now;
+            Log.AppendLine($"{_now,8:0.00} | == sichtbar: Gorm bruellt (Zustand {seen.State})");
+        }
+
+        foreach (var entry in _world.Music.Score.Plan)
+        {
+            if (_bossStart < 0 && entry.Kind == MusicChangeKind.Track && entry.Track == MusicTrack.BossFight)
+            {
+                _bossStart = entry.Tick;
+            }
         }
     }
 
@@ -438,12 +541,22 @@ internal sealed class Sim
         var phase2 = gorm?.IsInPhase2 == true;
         var planned = _world.Music.Score.Track == MusicTrack.BossFight ? _world.Music.Score.Section : _world.Music.Score.Track.ToString();
         var audible = _volume > 0.05f;
+        if (audible && mark.Track == "BossFight" && mark.Bar is >= 9 and <= 16 && double.IsNaN(RiserHeard))
+        {
+            RiserHeard = _now;
+        }
+
+        if (audible && mark.Track == "BossFight" && mark.Bar is >= 17 and <= 24 && double.IsNaN(DropHeard))
+        {
+            DropHeard = _now;
+        }
+
         var key = $"{_worldNo}|{mark.Track} {mark.Bar}|{(phase2 ? 2 : 1)}|{planned}";
         if (key != _lastLine && audible)
         {
             _lastLine = key;
             var flags = (_onTitle ? " TITEL" : "") + (_runOver ? " ENDBILD" : "") + (mark.Fading ? " Blende" : "");
-            Log.AppendLine($"{_now,8:0.00} | W{_worldNo} | {mark.Track} {mark.Bar,2} {SectionOf(mark.Track, mark.Bar)} | {hp,3:0}% P{(phase2 ? 2 : 1)} | {planned} | J{_engine.Jumps} | {_volume:0.00}{flags}");
+            Log.AppendLine($"{_now,8:0.00} | W{_worldNo} | {mark.Track} {mark.Bar,2} {SectionOf(mark.Track, mark.Bar)} | Balken {hp,3:0}% Spiel P{(phase2 ? 2 : 1)} sieht P{(double.IsNaN(RoarAt) ? 1 : 2)} | {planned} | J{_engine.Jumps} | {_volume:0.00}{flags}");
         }
 
         var Step = Math.Min(Fpt, BlockFrames - mark.Offset) / (double)Rate;
@@ -547,6 +660,79 @@ internal sealed class Sim
 
             Frame(PlayerInput.None);
             during?.Invoke(t);
+        }
+    }
+
+    // Gorm's health is set to each value at its tick, counted from the start of the boss piece; no blows in between.
+    public void Burst(bool hurtBeforeSealing, (long Tick, double Health)[] blows, double seconds)
+    {
+        void Set(double health)
+        {
+            var gorm = _world.Gorm!;
+            var damage = gorm.Health - (int)(gorm.MaxHealth * health);
+            if (damage > 0 && !gorm.IsDead)
+            {
+                gorm.TakeDamage(Math.Min(damage, gorm.Health), []);
+            }
+        }
+
+        var next = 0;
+        if (hurtBeforeSealing)
+        {
+            Seconds(0.5);
+            Set(blows[next++].Health);
+        }
+
+        ToBossRoom();
+        if (_bossStart < 0)
+        {
+            _bossStart = _world.Ticks; // the piece was never planned (hurt before sealing)
+        }
+
+        var end = _bossStart + (long)(seconds * 60);
+        while (_world.Ticks < end)
+        {
+            while (next < blows.Length && _world.Ticks >= _bossStart + blows[next].Tick)
+            {
+                Set(blows[next++].Health);
+            }
+
+            Frame(PlayerInput.None);
+        }
+    }
+
+    public void EscBefore(string change, int ticksBefore)
+    {
+        ToBossRoom();
+        var gorm = _world.Gorm!;
+        var done = false;
+        var end = _bossStart + (60 * 60);
+        while (_world.Ticks < end)
+        {
+            if (_world.Ticks >= _bossStart + 600 && gorm.Health > gorm.MaxHealth * 0.66f)
+            {
+                gorm.TakeDamage(gorm.Health - (int)(gorm.MaxHealth * 0.66f), []);
+            }
+
+            long target = change == "boss" ? _bossStart : -1;
+            foreach (var entry in _world.Music.Score.Plan)
+            {
+                if (entry.Kind == MusicChangeKind.Section && entry.Section == change)
+                {
+                    target = entry.Tick;
+                }
+            }
+
+            if (!done && target >= 0 && _world.Ticks >= target - ticksBefore)
+            {
+                done = true;
+                Log.AppendLine($"{_now,8:0.00} | == Esc bei Tick {_world.Ticks}, Wechsel {change} bei {target}");
+                Frame(PlayerInput.None, () => _menuOpen = true);
+                Seconds(1);
+                Frame(PlayerInput.None, () => _menuOpen = false);
+            }
+
+            Frame(PlayerInput.None);
         }
     }
 
