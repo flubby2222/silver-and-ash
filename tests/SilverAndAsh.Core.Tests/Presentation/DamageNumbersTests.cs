@@ -84,6 +84,18 @@ public class DamageNumbersTests
     }
 
     [Fact]
+    public void One_pellet_in_the_head_makes_the_number_of_the_shot_critical()
+    {
+        var (numbers, _) = Play("damage-numbers-blunderbuss");
+
+        var mixed = numbers[1];
+        var pellets = mixed.Events.OfType<GhoulHit>().ToList();
+        Assert.Contains(pellets, hit => hit.Critical);
+        Assert.Contains(pellets, hit => !hit.Critical);
+        Assert.Equal(DamageNumberKind.Critical, mixed.Number.Kind);
+    }
+
+    [Fact]
     public void Burning_comes_in_bundles_and_loses_nothing()
     {
         var (numbers, events) = Play("damage-numbers-burn");
@@ -129,6 +141,93 @@ public class DamageNumbersTests
         Assert.Equal(ghoul.ShownPosition.X, number.Anchor.X, 0.001f);
         var headTop = ghoul.ShotBodies.Max(body => body.Position.Y + body.Height);
         Assert.Equal(headTop + EnemyLifeBarLayout.HeadClearance, number.Anchor.Y, 0.001f);
+    }
+
+    // A hall with a ghoul, a bat and a crypt warden, the player before them.
+    private static GameWorld Hall()
+    {
+        var level = LevelParser.Parse(string.Join('\n', Enumerable.Range(0, 9).Select(row => row == 1 ? "...P..." : ".......")))
+            .WithEnemies([(1, 5)], [(3, 5)], null, [(5, 5)]);
+        return new GameWorld(level, 0, Balance.Default);
+    }
+
+    [Fact]
+    public void A_bat_and_a_crypt_warden_get_numbers_too()
+    {
+        var world = Hall();
+        var numbers = new DamageNumbers();
+        var events = new List<GameEvent>();
+        var bat = world.Bats[0];
+        var warden = world.CryptWardens[0];
+        var batDamage = bat.TakeDamage(Balance.Default.Pistol.Damage, events);
+        var wardenDamage = warden.TakeDamage(Balance.Default.Pistol.Damage, events);
+
+        numbers.Tick(world, events);
+
+        Assert.Equal(batDamage, Assert.Single(numbers.Current, number => number.EnemyId == bat.Id).Amount);
+        Assert.Equal(wardenDamage, Assert.Single(numbers.Current, number => number.EnemyId == warden.Id).Amount);
+    }
+
+    [Fact]
+    public void The_open_burn_bundle_shows_at_once_when_the_enemy_dies()
+    {
+        var world = Hall();
+        var numbers = new DamageNumbers();
+        var ghoul = world.Ghouls[0];
+        var flame = Balance.Default.StatusEffects.CleansingFlame;
+        var pulse = (int)(flame.DamagePerSecond * flame.TickSeconds);
+        var burning = new List<GameEvent>();
+        ghoul.TakeDamage(pulse, burning, kind: DamageKind.Burn);
+        numbers.Tick(world, burning);
+        Assert.Empty(numbers.Current);
+
+        var killing = new List<GameEvent>();
+        ghoul.TakeDamage(ghoul.Health, killing);
+        numbers.Tick(world, killing);
+
+        Assert.Equal(pulse, Assert.Single(numbers.Current, number => number.Kind == DamageNumberKind.Burn).Amount);
+    }
+
+    [Fact]
+    public void No_more_than_the_most_numbers_are_up_and_the_oldest_goes_first()
+    {
+        var world = Hall();
+        var numbers = new DamageNumbers();
+        var warden = world.CryptWardens[0];
+
+        // One number each tick, all within their lifetime: one more than may be up.
+        const int hits = DamageNumbers.MaxNumbers + 1;
+        for (var hit = 0; hit < hits; hit++)
+        {
+            var events = new List<GameEvent>();
+            warden.TakeDamage(1, events);
+            numbers.Tick(world, events);
+        }
+
+        Assert.True(hits <= DamageNumbers.LifeTicks && !warden.IsDead);
+        Assert.Equal(DamageNumbers.MaxNumbers, numbers.Current.Count);
+        // The oldest went: what is left came in the last ticks.
+        Assert.Equal(DamageNumbers.MaxNumbers - 1, numbers.Current.Max(number => number.Age));
+    }
+
+    [Fact]
+    public void No_number_shows_behind_a_wall_or_behind_the_camera()
+    {
+        var level = LevelParser.Parse(".......\n...P...\n#######\n.......\n.......\n.......")
+            .WithEnemies([(3, 3)], [], null, []);
+        var world = new GameWorld(level, 0, Balance.Default);
+        var numbers = new DamageNumbers();
+        var events = new List<GameEvent>();
+        world.Ghouls[0].TakeDamage(Balance.Default.Pistol.Damage, events);
+        numbers.Tick(world, events);
+        var anchor = Assert.Single(numbers.Current).Anchor;
+        var near = anchor + new Vector3(0f, 0f, 3f);
+        var towards = Vector3.Normalize(anchor - near);
+
+        Assert.Single(numbers.Visible(world, near, towards));
+        Assert.Empty(numbers.Visible(world, near, -towards));
+        var beyondTheWall = world.Player.EyePosition;
+        Assert.Empty(numbers.Visible(world, beyondTheWall, Vector3.Normalize(anchor - beyondTheWall)));
     }
 
     [Fact]
