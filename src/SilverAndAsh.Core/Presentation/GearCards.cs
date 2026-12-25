@@ -79,7 +79,6 @@ public static class GearCards
         return $"{piece.Tier} {what}";
     }
 
-
     /// <summary>One short line per weapon (provisional wording, until the lexicon of #1312 brings the real texts).</summary>
     private static readonly Dictionary<WeaponKind, string> Descriptions = new()
     {
