@@ -448,7 +448,7 @@
     "collisionRadius": 0.95,            // m: the circle nobody walks through
     "luckChance": 0.5,                  // chance that a throw is lucky; provisional until #438 decides the rules
     "waterRange": 8,                    // m from the ears: the water of a ready well is silent from here on (#815)
-    "waterVolume": 1                    // volume of that water right at the well, 0 to 1 (the file peaks at -18 dBFS)
+    "waterVolume": 0.631                // volume of that water right at the well, 0 to 1 (the file peaks at -18 dBFS); 4 dB down with the rest (issue #1582)
   },
 
   // Free-standing columns (#539): the gap to a wall, door or other column is 0 (never: nothing leans on a column) or
