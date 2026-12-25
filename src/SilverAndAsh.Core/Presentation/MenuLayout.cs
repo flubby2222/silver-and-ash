@@ -36,7 +36,7 @@ public readonly record struct MenuPanel(MenuRect Rect, bool Gable)
     public bool Arched { get; init; }
 }
 
-/// <summary>The silver cursor around a selected entry; the small one for a short word in a row.</summary>
+/// <summary>The cursor around a selected entry, a gold lance (issue #1631); the small one for a short word in a row.</summary>
 public readonly record struct MenuCursor(MenuRect Rect, bool Small);
 
 /// <summary>A slider whose trough starts at <paramref name="Left"/>, filled to <paramref name="Fraction"/> (0 to 1).</summary>
@@ -150,10 +150,12 @@ public readonly record struct MenuCanvas(int Width, int Height, ScreenRect Scree
 }
 
 /// <summary>
-/// Where the menus draw what (issue #371): the approved design "C2 Slim" (art bible, section "Menus"), 854 x 480, kept
-/// in the middle of the canvas - except the map and equipment pages (issue #390), which stand left of the frame of
-/// values at the right edge of the canvas (issue #1261), with their tabs at the same place on both. Pure arithmetic - the Game project draws the result with the parts of
-/// <see cref="MenuParts"/>. Texts are measured with the width function given, so the layout works with any font.
+/// Where the menus draw what (issue #371), on 854 x 480 (art bible, section "Menus"): the windows in the gothic panel
+/// (issue #1631), kept in the middle of the canvas, and the map and equipment pages in the design "C2 Slim" (issue
+/// #390), which stand left of the frame of values at the right edge of the canvas (issue #1261), with their tabs at
+/// the same place on both. Pure arithmetic - the Game project draws the result with the parts of
+/// <see cref="TafelParts"/> and <see cref="MenuParts"/>. Texts are measured with the width function given, so the
+/// layout works with any font.
 /// </summary>
 public sealed class MenuLayout
 {
@@ -770,7 +772,7 @@ public sealed class MenuLayout
         return space > 0 ? (name[..space], name[(space + 1)..]) : null;
     }
 
-    // A narrow panel with a gable and one entry per row at the design's pitch; returns the panel.
+    // A narrow arched panel with one entry per row at the design's pitch.
     private void Column(Builder picture, MenuCanvas canvas, IReadOnlyList<string> items, float centre, int top, int selected)
     {
         var height = (2 * ColumnPadding) + ((items.Count - 1) * RowPitch) + CursorHeight;
