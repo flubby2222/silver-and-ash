@@ -54,6 +54,7 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
     private readonly Matrix4x4[] _figure = new Matrix4x4[GormPose.Parts.Count];   // the parts in his own space
     private readonly Matrix4x4[] _alive = new Matrix4x4[GormPose.BodyPartCount];   // as he was last drawn alive
     private bool _drawnAlive;
+    private bool _standsDead;   // dead in the rules, the killing blow still on its way
 
     // His death (issue #1530): the fall, its ticks and how far he slides out of the stone.
     private GormDeathPlay? _death;
@@ -89,8 +90,14 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
         }
     }
 
-    public void Tick(Gorm? gorm)
+    public void Tick(Gorm? gorm, bool dead)
     {
+        _standsDead = gorm is { IsDead: true } && !dead;
+        if (_standsDead)
+        {
+            return;   // he stands as he was drawn last until the blow arrives (issue #1558)
+        }
+
         if (gorm is null)
         {
             return;
@@ -118,7 +125,7 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
         _flash = MathF.Max(0f, _flash - frameSeconds / FlashSeconds);
         _time += frameSeconds;
         _hookFall = MathF.Min(1f, _hookFall + frameSeconds / HookFallSeconds);
-        var dead = gorm.IsDead;
+        var dead = gorm.IsDead && !_standsDead;
         var place = Matrix4x4.CreateRotationY(MathF.Atan2(gorm.Facing.X, gorm.Facing.Z))
             * Matrix4x4.CreateTranslation(gorm.Position + (_death is null ? Vector3.Zero : _wayOut * GormDeath.SlideShare(_deathTicks)));
         var motion = Pose(gorm, frameSeconds);
@@ -177,8 +184,9 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
             model.DrawPart(part, _frames[part], alternate: Phase2Parts.Contains(part) ? skin : null);
         }
 
-        var hookGlows = !flashing && !dead && gorm is { State: GormState.WindingUp, Attack: GormAttack.Throw };
-        if (dead)
+        // Once he is dead in the rules, hook and sweep are gone there: the chain is drawn where it was last.
+        var hookGlows = !flashing && !gorm.IsDead && gorm is { State: GormState.WindingUp, Attack: GormAttack.Throw };
+        if (gorm.IsDead)
         {
             DrawFallingChain(gorm);
         }
@@ -206,6 +214,12 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
         if (_death is { } death)
         {
             death.FramesAt(_deathTicks, _figure.AsSpan(0, GormPose.BodyPartCount));
+            return motion;
+        }
+
+        if (_standsDead && _drawnAlive)
+        {
+            _alive.CopyTo(_figure.AsSpan());
             return motion;
         }
 
