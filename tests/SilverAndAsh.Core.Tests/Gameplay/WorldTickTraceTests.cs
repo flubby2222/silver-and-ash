@@ -42,7 +42,9 @@ public class WorldTickTraceTests
     // took up dropped silver in the run, so the seed is 498 (the bot reaches every phase again) and the checksum is new.
     // Changed on purpose in #1015: Core tells about a multi-kill (MultiKill), so the event stands in the trace. With this one
     // event not added the trace gives the checksum from before, byte for byte.
-    private const string HallChecksum = "BBCF6CC0A3BA1BCE895633206FE0C5E52490DC423EF77AA2379C0D655D9F36AE";
+    // Changed on purpose in #1593: the combo of both hands counts and tells about it (ComboCounted, ComboTierReached,
+    // ComboEnded, ComboKill). With these four events left out of the trace it gives the checksum from before, byte for byte.
+    private const string HallChecksum = "3677A92CE3CFDF0F276425274F5B9B50DD381E3244F3A317CDF8F6BB50101E9D";
 
     private const int Seed = 498;
 

@@ -136,7 +136,7 @@ Ergebnis hier eintragen, neueste Runde oben.
 | `whip.angle`, `.coneStartBehind` | 50 → 26, 0,6 → 2 | #1044 | Mensch: „sehr stark“ |
 | `stakeCrossbow.damage` | 100 → 180 | #1046 | Mensch: „viel zu schwach“ |
 | `variants.ghoul.healthFactor` | 2 → 2,5 | #1043 | Mensch: starker Ghul zu schwach |
-| `combo.window`, `.damageMultiplier` | neu 1,5 s, ×1,5 (bis 24.12.2026 ×2) | #1016 | zweiter Treffer der anderen Hand ist kritisch |
+| `combo.window`, `.damageMultiplier` | neu 1,5 s, ×1,5 (bis 24.12.2026 ×2) | #1016 | zweiter Treffer der anderen Hand ist kritisch (nach 0.14.0 ersetzt, #1593) |
 | `player.attackBufferWindow` / `rangedPutAwayBuffer` / `reloadDashBuffer` | neu 0,2 s / 0,2 (Anteil der Wartezeit) / 0,75 s | #1024, #1146, #1281 | Eingabe vormerken; Wartezeit nur in der Hand; fast fertiges Nachladen bleibt |
 | `player.emptyLevelSpeedFactor` | neu 1,5 | #978 | Rückwege ohne Gegner |
 | `cryptWarden.*`, `experience.cryptWarden`, `difficulty.cryptWardenCost` / `…RoomsBeforeBoss` | neu (300 Leben, 40 Schaden, Lichtring; 60 EP; 8 / 2) | #940, #1331, #1332 | neuer Gegner |
@@ -1410,21 +1410,32 @@ Tötet ein Angriff (Hieb, Peitschenschlag, Messerwurf, Schuss mit allen Kugeln) 
 | `tripleKillBonus` | 0,5 | 3 und 4 Kills |
 | `multiKillBonus` | 0,75 | ab 5 Kills |
 
-Zwei Ghule mit einem Hieb: 75 statt 60 EP, drei: 135 statt 90, fünf: 263 statt 150 (gerundet einmal je Angriff). Der Balance-Report rechnet die Erfahrung ohne diesen Bonus.
+Zwei Ghule mit einem Hieb: 75 statt 60 EP, drei: 135 statt 90, fünf: 263 statt 150 (gerundet einmal je Angriff). Der Balance-Report rechnet die Erfahrung ohne diesen Bonus. Mit dem Bonus der Combo (#1593) wird er nicht addiert, der höhere gilt.
 
-## Combo beider Hände (#1016, vorläufig)
+## Combo beider Hände (#1593, vorläufig)
 
-> **Überholt, sobald #1593 gemergt ist (2026-12-24):** Nach dem Spieltest beschlossen ist eine Combo aus abwechselnden Treffern, die mehr EP je Kill gibt und keinen Extraschaden. Bis dahin gelten die Werte unten.
-
-Trifft ein Spieler denselben Gegner erst mit der einen Hand (Nahkampf oder Fernkampf) und innerhalb des Fensters mit der anderen, ist der zweite Treffer kritisch. Er verbraucht die Markierung. Werte unter `combo`, Startwerte bis zum Spieltest.
+Jeder Treffer mit der anderen Hand zählt eins hoch, dieselbe Hand zweimal bricht ab. Ab einer Stufe gibt jeder Kill mehr Erfahrung. Die ganze Regel: [Wiki, Waffen](wiki/waffen.md#kombo-beider-hände-ist-so). Werte unter `combo`, Stufen vom Menschen festgelegt (24.12.2026).
 
 | Wert | Standard | Bedeutung |
 |---|---|---|
-| `window` | 1,5 | Sekunden vom ersten zum zweiten Treffer (90 Ticks; der letzte zählt noch) |
-| `damageMultiplier` | 1,5 | Faktor des zweiten Treffers, zusätzlich zu Kopftreffer, Aufladen, Markierung und Deckung; 1 = kein Bonus |
+| `extraTime` | 1 | Sekunden zusätzlich zu den Wartezeiten beider Waffen in der Hand |
+| `firstTierHits` / `firstTierBonus` | 5 / 0,25 | ab 5 Treffern 25 % mehr Erfahrung je Kill |
+| `secondTierHits` / `secondTierBonus` | 10 / 0,5 | ab 10 Treffern 50 % |
+| `thirdTierHits` / `thirdTierBonus` | 15 / 0,75 | ab 15 Treffern 75 % |
 
-**Fenster 1,5 s:** Nahkampf und Fernkampf haben eigene Tasten und eigene Abklingzeiten, die zweite Hand ist also in der Regel sofort bereit. Selbst wenn sie gerade erst benutzt wurde, liegen alle Abklingzeiten darunter (Klinge 0,4 s, Pistole und Peitsche 0,7 s, Axt 0,8 s, Messer 1 s, Büchse 1,4 s), und ein voll aufgeladener Schlag passt hinein (Klinge 1 s, Axt 1,2 s). Nur eine leere Waffe mit langem Nachladen (Donnerbüchse 1,8 s, Armbrust 3 s) schafft es nicht.
+**Zeit:** Mit Klinge und Pistole sind das 0,4 + 0,7 + 1 = 2,1 s, mit Axt und Rifle 3,2 s, mit Klinge und Armbrust 1,9 s und beim Nachladen 3 s dazu. Eine Waffe mit einem Schuss (Donnerbüchse 1,8 s, Armbrust 3 s Nachladen) hält die Combo also, wenn das Nachladen gleich beginnt.
 
-**Faktor 1,5 (Entscheidung vom 24.12.2026, nach dem Film zur Anzeige):** Der Mensch wörtlich: „Die doppelkombo sollte 1,5x damage machen.“ Vorher war es 2, der kleinste Kopftreffer-Faktor, den eine Waffe hat (Armbrust, Messer). Folge: Ein Ghul (100) fällt nach zwei gemischten Körpertreffern nicht mehr (Pistole 35 + Klinge 60 = 95, umgekehrt 40 + 53 = 93), er braucht drei.
+**Was wegfällt:** Bis 24.12.2026 war der zweite Treffer der anderen Hand auf denselben Gegner innerhalb von 1,5 s kritisch und machte 150 % Schaden (#1016). Wer immer abwechselte, machte damit rund 25 bis 47 % mehr Schaden; das ist ersatzlos weg, kritisch trifft nur noch, wer den Kopf trifft (Gaben dafür: #1551).
 
-**Wirkung:** Wer jeden Treffer abwechselt, verstärkt jeden zweiten. Bei gleich starken Waffen sind das 25 % mehr Schaden, bei ungleichen mehr, wenn die stärkere Hand den zweiten Treffer setzt, aber immer unter 50 % (Pistole, dann Klinge: 27 %; Klinge, dann Armbrust: 41 % am Körper, 45 % in den Kopf, 47 % in den Kopf mit Hunter's Eye). Spitzenwerte: Pistole in den Kopf 158, voll geladene Axt 240, Armbrust in den Kopf 540 (bei Gorm 405). Balance-Report vorher und nachher gleich (er schätzt die Kampfzeit mit der Klinge allein).
+**Messung (24.12.2026, Werte oben):**
+
+- **Balance-Report** (500 Ebenen, ohne jeden Bonus gerechnet, deshalb vorher und nachher gleich): 2646 EP je Ebene im Mittel, Stufe 9,25.
+- **Kampf-Bot mit beiden Händen**, `BotRun fight --seeds 1..12 --weapon blade,axe,whip --both-hands`: Er eröffnet mit der Pistole und wechselt dann ab; während des Nachladens schlägt er weiter und bricht die Combo damit oft selbst. „Nur Kills“ und „Mehrfach-Kill“ sind der Stand vor diesem Umbau, „Combo“ kommt dazu.
+
+| Waffe | nur Kills | + Mehrfach-Kill | + Combo | Kills auf Stufe 0 / 1 / 2 / 3 | längste Combo |
+|---|---|---|---|---|---|
+| Klinge | 9580 EP | 50 | 2648 (+27,5 %) | 100 / 128 / 94 / 24 | 25 |
+| Jagdaxt | 10460 EP | 75 | 2483 (+23,6 %) | 122 / 160 / 78 / 18 | 27 |
+| Peitsche | 11010 EP | 100 | 2695 (+24,3 %) | 138 / 144 / 97 / 19 | 32 |
+
+- **Einordnung:** Rund ein Viertel mehr Erfahrung. Hochgerechnet auf die Ebene aus dem Report sind das etwa 3300 statt 2646 EP, also Stufe 11 statt 9 bis 10 (ab Stufe 10 kostet eine Stufe doppelt so viel). Die Obergrenze, jeder Kill auf der dritten Stufe, läge bei 4630 EP oder etwa Stufe 13. Der Bot stirbt in jedem Lauf nach 1 bis 2 Minuten (4 bis 5 geräumte Räume); wie lang die Combo in einem ganzen Lauf und bei einem Menschen hält, zeigt erst der Spieltest.

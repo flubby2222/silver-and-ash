@@ -120,6 +120,7 @@ public class BossLootSweepTests
             ("second piece", places.SecondEquipment, EquipmentDrop.BoxRadius, BossLootPlacement.EquipmentReach, at - (facing * BossLootPlacement.UnderGormDistance * 0.5f)),
         ];
         var faults = new List<string>();
+        var lies = at + GormCorpse.Slide(level, cells, at, facing);
         foreach (var (name, position, halfWidth, reach, lastResort) in pieces)
         {
             var where = string.Create(CultureInfo.InvariantCulture, $"{name} at ({position.X:0.00}|{position.Z:0.00})");
@@ -128,7 +129,8 @@ public class BossLootSweepTests
                 faults.Add($"{where} took its last resort");
             }
 
-            if (GormCorpse.Covers(at, facing, position, reach))
+            // His body lies where it has slid out of the stone (issue #1530).
+            if (GormCorpse.Covers(lies, facing, position, reach))
             {
                 faults.Add($"{where} lies under his body");
             }
