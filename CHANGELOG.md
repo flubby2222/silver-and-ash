@@ -21,6 +21,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Schnelles Laufen ohne Gegner ist jetzt ein Schalter (#1579):** „Fast walk out of combat“ in den Einstellungen, ab Werk aus. An läufst du ohne Gegner in der Ebene wieder mit dem 1,5-fachen Tempo.
 
 ### Behoben
+- **Karte: Das Zeichen der Eisentür ist nicht mehr riesig (#1570):** Die Platte ist so groß wie ihre Tür und auf großen Fenstern nie breiter als das Vorhängeschloss.
 - **Gorm: Kopftreffer beim Brüllen zählen (#1548):** Während er zum Wechsel in Phase 2 brüllt, folgt die Kopfzone jetzt dem gezeichneten Kopf (beim Ducken vorn unten, beim Aufbäumen hinter der Körpermitte). Bisher galt dabei der obere Rand seines Körpers, und die meisten Schüsse auf den sichtbaren Kopf zählten nicht.
 - **Der Lichtring des Gruftwächters ist zu sehen, wenn er auslöst (#1566):** Eine Welle aus Licht läuft vom Wächter bis an den Rand seines Kreises. Schaden gab es dort auch vorher, nur war er nicht zu erkennen; Werte und Ablauf sind gleich.
 
