@@ -7,6 +7,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Raumlicht: feste Lichtquellen für Fackeln, Kerzen und Kamin (#1409, Grundlage):** Ein Level kann jetzt feste Lichtquellen tragen (`Level.WithLights`): Ort, Art (Fackel, Kerzenständer, Kohlebecken, Kamin), Farbe, Stärke, Reichweite und Flackern. Wände und geschlossene Türen halten ihr Licht auf, je Feld leuchten höchstens 8 (die Auswahl hängt nicht am Spieler, nichts springt beim Gehen). Im Spiel ist noch keine eingetragen: Alle bisherigen Räume sehen aus wie vorher. Testräume als Fotoszenen `lights-*`; Modelle und Einbau kommen mit #855, #1446 und #1542.
 - **Mehrfach-Kill gibt mehr Erfahrung (#1015, vorläufig):** Tötet ein Angriff (Hieb, Peitschenschlag, Messerwurf, Schuss mit allen Kugeln) mehrere Gegner, geben alle zusammen mehr Erfahrung: 2 Kills +25 %, 3 und 4 +50 %, ab 5 +75 %. Über dem Fadenkreuz steht dazu „Double kill +25% XP“, bei einem Stufenaufstieg darüber „Level up!“. Gibt die Combo (#1593) den höheren Bonus, fehlt die Meldung zum Mehrfach-Kill; was dann dort steht, kommt mit #1017. Die Reinigende Flamme zählt nicht als Angriff. Werte unter `experience` in `balance.json`.
 
 ### Geändert
