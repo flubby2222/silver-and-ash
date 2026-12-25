@@ -6,6 +6,9 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+- **Mehrfach-Kill gibt mehr Erfahrung (#1015, vorläufig):** Tötet ein Angriff (Hieb, Peitschenschlag, Messerwurf, Schuss mit allen Kugeln) mehrere Gegner, geben alle zusammen mehr Erfahrung: 2 Kills +25 %, 3 und 4 +50 %, ab 5 +75 %. Über dem Fadenkreuz steht dazu „Double kill +25% XP“, bei einem Stufenaufstieg darüber „Level up!“. Die Reinigende Flamme zählt nicht als Angriff. Werte unter `experience` in `balance.json`.
+
 ### Geändert
 - **Teleporter haben feste Plätze (#979, vorläufig):** Im Startraum steht er immer in der Ecke rechts vom Ausgang. Neu ist ein dritter, „Midway Hall“, in dem Raum, der zu Fuß am weitesten von den beiden anderen liegt.
 - **Keule, Jagdaxt und Peitsche liegen als eigenes Modell am Boden (#999, vorläufig):** Statt eines farbigen Balkens liegt jetzt das Stück selbst da, etwa 0,8 m lang, schwebend und drehend wie die übrige Beute, in der Farbe seiner Stufe (Keule Common, Axt und Peitsche Epic). Pistole und Pfahl-Armbrust bleiben vorerst Balken.
