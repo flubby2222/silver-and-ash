@@ -16,6 +16,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Wandstücke mit echter Tiefe (#1543, vorläufig):** In den Katakomben sind einzelne Wandfelder jetzt Grabnischen, Wandgräber, Einstürze, Wasserspeier, vermauerte Fenster und Schädelfriese; unter niedrigen Decken gibt es eigene niedrige Fassungen. Wo sie stehen, hängt vom Seed ab. Die Wand hält wie vorher auf.
 
 ### Geändert
+- **Neue Fenster (#1631):** Pausenmenü, Titel, Einstellungen, Reisefenster und die Frage vor dem Beenden tragen dieselbe gotische Tafel mit Spitzbogen und goldener Auswahl. Das Pausenmenü steht links, das Spiel bleibt zu sehen; vier Glasfenster zeigen das Leben.
 - **Klangpaket-Umschalter (#1572):** Die Taste K wechselt nicht mehr zwischen den Geräuschen, der eingeblendete Paketname entfällt. Das Spiel lädt nur noch das neue Klangpaket.
 - **Krit-Schaden als eigener Wert (#1551, vorläufig):** Nur Kopftreffer sind kritisch und machen 150 % Schaden; der neue Boon „Precision“ gibt je Wahl 25 Punkte dazu, Hunter's Eye 50. Die Kopf-Faktoren der Waffen entfallen, ein Ghul braucht jetzt zwei Pistolen-Kopftreffer.
 - **Neuer Klang der Truhen-Enthüllung (#1640):** Der Lauf vor jedem Schlag ist dichter, vor dem Schlag zieht ein Ton hoch, und am Ende löst eine kurze Figur auf. Höhere Stufen klingen voller.
@@ -39,6 +40,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Gruftwächter: neuer Tod (#1546, vorläufig):** Er verschwindet nicht mehr schlagartig, sondern sinkt an seinem Stab auf die Knie, die Laterne flackert und erlischt, und am Ende zerfällt er in Rasterpunkte. Seine Beute fällt kurz nach dem Tod vom Gürtel und liegt neben ihm. Stirbt er während der Ansage des Lichtrings, flackert der Ring aus.
 
 ### Behoben
+- **Kein Ruckler beim Tod des Gruftwächters (#1633):** Der Platz für seinen Sturz wird viel schneller berechnet; er fällt an dieselben Stellen wie bisher.
 - **Wendeltreppe: Geländer bis unten, ohne Pfosten oben (#1586):** Der Handlauf beginnt jetzt an der untersten Stufe und läuft oben ins Kapitell, statt an einem Pfosten zu enden.
 - **Messer und Einschläge schweben nicht mehr (#1613, #1629):** An Türen und Wandnischen liegen Einschlaglöcher, Pflock-Bolzen und Wurfmesser jetzt auf dem, was man sieht. Öffnet sich eine Tür, verschwinden die Stücke, die darin steckten.
 - **Kiste: Der Schein im Inneren ist vom ersten Moment an grün (#1556):** Vor dem ersten Schlag leuchtete er blassgelb.
