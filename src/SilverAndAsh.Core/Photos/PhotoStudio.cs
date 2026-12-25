@@ -901,7 +901,7 @@ public sealed class PhotoStudio
 
     /// <summary>
     /// Level 0 with the player before an iron door without a padlock as the generator placed it (issue #1574): the first
-    /// one, from seed <see cref="Seed"/> on, with a place 4 to 6 m away on both sides. The player stands in the corridor,
+    /// one without a grate, from seed <see cref="Seed"/> on, with a place 4 to 6 m away on both sides. The player stands in the corridor,
     /// or in the treasure room behind the door with <paramref name="fromTreasureRoom"/>, and has opened it with
     /// <paramref name="open"/> (its leaf still has to swing).
     /// </summary>
@@ -911,7 +911,7 @@ public sealed class PhotoStudio
         for (var seed = Seed; seed < Seed + SeedsToTry; seed++)
         {
             var generated = _levelZero.Build(seed, Balance);
-            foreach (var plan in generated.Doors.Where(door => door.Kind == DoorKind.Iron))
+            foreach (var plan in generated.Doors.Where(door => door.Kind == DoorKind.Iron && !door.HasGrate))
             {
                 // Side points to the room behind the door, for an iron door the treasure room.
                 var into = plan.Side is RoomSide.East or RoomSide.South ? 1 : -1;

@@ -1129,8 +1129,10 @@ public static class PhotoScenes
     // 4 m in front of them; the barred door open from its closet, too - there its frame has the straight niche.
     private static IEnumerable<PhotoScene> ExhibitDoorScenes()
     {
-        const int swing = ShowroomDoorCycle.HoldTicks + ShowroomDoorCycle.BoltTicks;
-        (string State, int Ticks)[] states = [("closed", 30), ("half", swing + (ShowroomDoorCycle.SwingTicks / 2)), ("open", swing + ShowroomDoorCycle.SwingTicks + 30)];
+        // In the second round of the cycle: during the first one the title of the level hangs in front of the door.
+        const int start = ShowroomDoorCycle.Length;
+        const int swing = start + ShowroomDoorCycle.HoldTicks + ShowroomDoorCycle.BoltTicks;
+        (string State, int Ticks)[] states = [("closed", start + 30), ("half", swing + (ShowroomDoorCycle.SwingTicks / 2)), ("open", swing + ShowroomDoorCycle.SwingTicks + 30)];
         foreach (var kind in Enum.GetValues<ExhibitDoorKind>())
         {
             var file = $"exhibit-door-{kind.ToString().ToLowerInvariant()}";
