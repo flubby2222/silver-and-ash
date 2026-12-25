@@ -166,6 +166,8 @@ internal sealed class ScreenPainter
 
         if (hintsShown)
         {
+            HudView.DrawNotices(session.Notices);
+
             // The travel hint only where F offers nothing, so the two never share the line.
             var target = session.GameWorld.InteractionTarget(session.Player);
             InteractionPrompt.Draw(target, session.Player);

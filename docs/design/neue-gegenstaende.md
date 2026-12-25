@@ -33,7 +33,7 @@ Die Liste ersetzt nicht die Stil-Dokumente. Bei Bild und Ton gelten [art-bible.m
 
 ## Bei Effekten, Schaden über Zeit und Gegnern (Regeln vom 2026-12-24)
 
-**Beschlossen, noch nicht im Spiel.** Bis die genannten Issues gemergt sind, gilt der Stand im [Wiki](../wiki/README.md): Die Combo macht ×1,5 Schaden in einem festen Fenster von 1,5 s, und der Stun hält Gorm 0,2 s an. Neue Stücke werden schon nach den Regeln hier entworfen.
+**Beschlossen, zum Teil noch nicht im Spiel.** Die Regeln der Combo gelten seit #1593. Bis die übrigen genannten Issues gemergt sind, gilt der Stand im [Wiki](../wiki/README.md): Der Stun hält Gorm 0,2 s an. Neue Stücke werden schon nach den Regeln hier entworfen.
 
 - **Schaden, der ohne eigenen Treffer weiterläuft**, zählt nicht für die Combo und bricht sie nicht ab; sein Kill bekommt den Bonus der laufenden Stufe (#1593). Neue Stücke dieser Art gehen denselben Weg wie die Reinigende Flamme.
 - **Kein Stück gibt der Combo Extraschaden.** Kritische Treffer kommen nur über Kopftreffer und Boons (#1551).

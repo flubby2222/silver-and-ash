@@ -227,7 +227,7 @@ public sealed record Balance
     /// <summary>Status effects that enemies carry for a while (issue #504).</summary>
     public StatusEffectsBalance StatusEffects { get; init; } = new();
 
-    /// <summary>The bonus for hitting one target with both hands in quick succession (issue #1016).</summary>
+    /// <summary>The combo of both hands: how long it waits and what its kills give (issue #1593).</summary>
     public ComboBalance Combo { get; init; } = new();
 
     /// <summary>Skills: how a player earns the points to learn them (issue #502).</summary>
@@ -283,16 +283,33 @@ public sealed record ItemsBalance
 }
 
 /// <summary>
-/// The combo of both hands (issue #1016, provisional until the playtest): a player's second hit on a target within
-/// <see cref="Window"/> - melee after ranged or ranged after melee - is critical (<see cref="Gameplay.ComboBonus"/>).
+/// The combo of both hands (issue #1593, provisional until the playtest): every hit with the other hand counts one up,
+/// and from a tier on every kill gives more experience (<see cref="Gameplay.HandCombo"/>). It changes no damage.
 /// </summary>
 public sealed record ComboBalance
 {
-    /// <summary>Seconds after a hit in which a hit of the other hand on the same target completes the combo.</summary>
-    public float Window { get; init; } = 1.5f;
+    /// <summary>
+    /// Seconds a combo waits for the next hit on top of the cooldowns of both weapons in the hands (and of a reload).
+    /// </summary>
+    public float ExtraTime { get; init; } = 1f;
 
-    /// <summary>What the second hit is multiplied by (1.5 = half as much again; 1 = no bonus, not critical).</summary>
-    public float DamageMultiplier { get; init; } = 1.5f;
+    /// <summary>From how many hits on the first tier counts.</summary>
+    public int FirstTierHits { get; init; } = 5;
+
+    /// <summary>What a kill gives on top at the first tier (0.25 = 25 % more experience).</summary>
+    public float FirstTierBonus { get; init; } = 0.25f;
+
+    /// <summary>From how many hits on the second tier counts.</summary>
+    public int SecondTierHits { get; init; } = 10;
+
+    /// <summary>What a kill gives on top at the second tier.</summary>
+    public float SecondTierBonus { get; init; } = 0.5f;
+
+    /// <summary>From how many hits on the third and highest tier counts.</summary>
+    public int ThirdTierHits { get; init; } = 15;
+
+    /// <summary>What a kill gives on top at the third tier.</summary>
+    public float ThirdTierBonus { get; init; } = 0.75f;
 }
 
 /// <summary>
@@ -488,6 +505,18 @@ public sealed record ExperienceBalance
     public int CryptWarden { get; init; } = 60;
 
     /// <summary>
+    /// Experience on top when one attack kills two enemies (issue #1015; 0.25 = +25 % on both). See
+    /// <see cref="Gameplay.MultiKillRules"/>.
+    /// </summary>
+    public float DoubleKillBonus { get; init; } = 0.25f;
+
+    /// <summary>The same when one attack kills three or four enemies.</summary>
+    public float TripleKillBonus { get; init; } = 0.5f;
+
+    /// <summary>The same when one attack kills five enemies or more.</summary>
+    public float MultiKillBonus { get; init; } = 0.75f;
+
+    /// <summary>
     /// What each level costs (issue #503, curve B of the skills draft): every level the same, from a threshold on more.
     /// Each entry holds from its <see cref="LevelCost.FromLevel"/> until the next one - 270 from level 0 to 10, 540 from
     /// 10 to 20, 1080 from 20 on. The balancing file only takes a table that starts at 0, rises and costs something.
@@ -515,10 +544,12 @@ public sealed record ExperienceBalance
 
     /// <summary>Equal when all values and every threshold are equal (a list on its own would compare as the same list).</summary>
     public bool Equals(ExperienceBalance? other) =>
-        other is not null && Ghoul == other.Ghoul && Bat == other.Bat && CryptWarden == other.CryptWarden && LevelCosts.SequenceEqual(other.LevelCosts);
+        other is not null && Ghoul == other.Ghoul && Bat == other.Bat && CryptWarden == other.CryptWarden
+        && DoubleKillBonus == other.DoubleKillBonus && TripleKillBonus == other.TripleKillBonus && MultiKillBonus == other.MultiKillBonus
+        && LevelCosts.SequenceEqual(other.LevelCosts);
 
     /// <inheritdoc/>
-    public override int GetHashCode() => HashCode.Combine(Ghoul, Bat, CryptWarden, LevelCosts.Count);
+    public override int GetHashCode() => HashCode.Combine(Ghoul, Bat, CryptWarden, DoubleKillBonus, TripleKillBonus, MultiKillBonus, LevelCosts.Count);
 }
 
 /// <summary>One threshold of the level costs: from <paramref name="FromLevel"/> on, every level costs <paramref name="Cost"/> experience.</summary>
@@ -1428,8 +1459,8 @@ public sealed record GormBalance
     public int ExtraSilver { get; init; } = 100;
 
     /// <summary>
-    /// How far in front of him (metres) his blood vial falls when he dies. Where stone, a column, a wall or the staircase
-    /// is in the way there, it turns round him at this distance (issue #608, #635).
+    /// How far behind the silver (metres) his blood vial lies when he dies. Where stone, a column, a wall or the staircase
+    /// is in the way there, it turns round him (issues #608, #635, #1530).
     /// </summary>
     public float VialDistance { get; init; } = 1.2f;
 

@@ -204,7 +204,10 @@ public sealed class PhotoStudio
     /// player stands on the floor cell nearest to <paramref name="metres"/> from the foot of the staircase that sees its
     /// middle, looking there (half its height above the floor).
     /// </summary>
-    public GameWorld AfterGorm(float metres)
+    public GameWorld AfterGorm(float metres) => AfterGorm(metres, Balance);
+
+    /// <summary>As <see cref="AfterGorm(float)"/>, in a world with other balancing values.</summary>
+    public GameWorld AfterGorm(float metres, Balance balance)
     {
         var (generated, room) = FirstRoom(RoomKind.Boss);
         var level = generated.Level;
@@ -213,7 +216,7 @@ public sealed class PhotoStudio
         var middle = foot + new Vector3(0f, Stairs.Height / 2f, 0f);
         var cell = BestPlace(level, room, middle, cell => MathF.Abs(Vector3.Distance(level.CellCenter(cell.X, cell.Z), foot) - metres));
 
-        var world = World(generated, cell);
+        var world = World(generated, cell, balance);
         world.Gorm!.TakeDamage(world.Gorm.Health, new List<GameEvent>());
         Face(world.Player, middle);
         return world;
