@@ -85,7 +85,7 @@ public class TafelPartsTests
     {
         var canvas = MenuCanvas.For(854, 480);
 
-        Assert.All(Layout.Equipment(canvas, Player.InventorySlotCount).Frame.Panels, panel => Assert.False(panel.Arched));
+        Assert.All(Layout.Equipment(canvas).Frame.Panels, panel => Assert.False(panel.Arched));
         Assert.All(Layout.Map(canvas).Frame.Panels, panel => Assert.False(panel.Arched));
     }
 

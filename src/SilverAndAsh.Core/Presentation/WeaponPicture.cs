@@ -58,11 +58,8 @@ public static class WeaponPicture
     /// <summary>A pixel of the picture is set if at least this many of its <see cref="FineSteps"/> x <see cref="FineSteps"/> fine pixels are covered.</summary>
     public const int CoveredToSet = 4;
 
-    /// <summary>The fields of the HUD that show a weapon (melee and three ranged).</summary>
+    /// <summary>The fields that show a weapon (melee and three ranged), in the HUD and in the inventory alike.</summary>
     public const int HudPlaces = 1 + Player.RangedSlotCount;
-
-    /// <summary>The boxes of the inventory that show a weapon (the hands and the bag).</summary>
-    public const int InventoryPlaces = HudPlaces + Player.InventorySlotCount;
 
     /// <summary>Half the width of the tile in the picture's space.</summary>
     public const float HalfWidth = 0.5f;

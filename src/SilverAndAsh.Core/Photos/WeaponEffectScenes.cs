@@ -42,7 +42,7 @@ internal static class WeaponEffectScenes
             $"effect-card-{card.Name}",
             $"{card.Weapon} with {card.Effect} lying in the showroom: the effect in the prompt and on its card with chance and summary (issue #1580).",
             studio => new PhotoSetup(Lying(studio, card.Weapon, card.Effect)))),
-        new("effect-inventory", "The equipment page with a weapon of every effect and the pointer on the hunting axe in the bag (issue #1580).",
+        new("effect-inventory", "The equipment page with a weapon of another effect in every place and the pointer on the hunting axe (issue #1580).",
             Inventory),
         new("effect-hud", "The HUD's four weapon fields: Marked in the hand, Stun, Flame and Chill on the ranged places (issue #1580).",
             studio => InHands(
@@ -101,20 +101,19 @@ internal static class WeaponEffectScenes
             world.WeaponEffects.Give(weapon, effect);
         }
 
-        world.Player.EquipMelee(WeaponKind.Club);
+        world.WeaponEffects.Give(WeaponKind.StakeCrossbow, StatusKind.GraveChill);
+        world.Player.EquipMelee(WeaponKind.HuntersAxe);
+        world.Player.Equip(0, WeaponKind.StakeCrossbow);
         world.Player.Equip(1, WeaponKind.Rifle);
         world.Player.Equip(2, WeaponKind.Blunderbuss);
-        // The card covers the places right of the one pointed at: the whip stands left of it, so every effect stays in view.
-        world.Player.Stow(WeaponKind.Whip);
-        world.Player.Stow(WeaponKind.HuntersAxe);
         return new PhotoSetup(world)
         {
-            InventoryPointed = new InventoryClick(InventoryPlace.Bag, 1),
+            InventoryPointed = new InventorySpot(InventoryPlace.Melee, 0),
             Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
         };
     }
 
-    // Every place is taken, so giving one more weapon swaps the club in the hand onto the floor, as F would (issue #1576).
+    // Giving a melee weapon swaps the club in the hand onto the floor, as F would (issue #1576).
     private static GameWorld InTheStartRoom(PhotoStudio studio)
     {
         var world = studio.StartRun();
@@ -123,11 +122,6 @@ internal static class WeaponEffectScenes
         player.EquipMelee(WeaponKind.Club);
         player.Equip(1, WeaponKind.Rifle);
         player.Equip(2, WeaponKind.Blunderbuss);
-        while (player.HasRoomFor(WeaponKind.HuntersAxe))
-        {
-            player.Stow(WeaponKind.Rifle);
-        }
-
         world.WeaponEffects.Give(WeaponKind.HuntersAxe, StatusKind.CleansingFlame);
         world.Give(player, Equipment.Of(WeaponKind.HuntersAxe));
         var lying = player.Position;

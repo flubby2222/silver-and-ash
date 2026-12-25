@@ -63,6 +63,12 @@ public sealed record GameSettings
     public bool EnemyHealthBars { get; init; }
 
     /// <summary>
+    /// True: a number for the damage jumps up over every enemy that is hit (issue #343). Off as delivered; an old file
+    /// without the entry means off. Only the picture uses it.
+    /// </summary>
+    public bool DamageNumbers { get; init; }
+
+    /// <summary>
     /// True: the player walks faster while no enemy is around (issues #978, #1579), by the factor of the balance. Off as
     /// delivered. It reaches the world only as <see cref="Input.PlayerInput.PlainPace"/> of each tick (<see cref="Applied"/>).
     /// </summary>

@@ -547,7 +547,7 @@ public class ChestAndBossLootTests
     /// Issue #608: Gorm dies edge to edge with a standing column - in front of him (where the vial falls), behind him
     /// (where the piece falls) or to a side. None of his loot lies in the column, another column, a wall or the
     /// staircase, and a player who walks into the hall takes every piece: the piece with F, the vial and the silver by
-    /// walking over them.
+    /// walking over them. Only a weapon given up in the swap stays on the floor (issue #1665).
     /// </summary>
     [Theory]
     [MemberData(nameof(ColumnsAtGorm))]
@@ -620,6 +620,8 @@ public class ChestAndBossLootTests
         taken.AddRange(VisitFrom(world, drop.Position, at, column));
         LookAt(world.Player, drop.Position + new Vector3(0f, EquipmentDrop.BoxHeight / 2f, 0f));
         Assert.Same(drop, world.InteractionTarget(world.Player));
+        var held = CarriedWeapons(world.Player);
+        var meleeBefore = world.Player.Melee;
         taken.AddRange(Run(world, PressF, 1));
         taken.AddRange(VisitFrom(world, vial.Position, at, column, onto: true));
         taken.AddRange(VisitFrom(world, silver.Position, at, column, onto: true));
@@ -627,10 +629,31 @@ public class ChestAndBossLootTests
         Assert.Contains(taken, e => e is EquipmentTaken { DropId: var id } && id == drop.Id);
         Assert.Contains(taken, e => e is PickupTaken { PickupId: var id } && id == vial.Id);
         Assert.Contains(taken, e => e is SilverTaken { PileId: var id } && id == silver.Id);
-        Assert.Empty(world.EquipmentDrops);
+
+        // Issue #1665: a melee weapon is swapped for the one in the hand, which then lies where the new one lay.
+        // Anything else goes to the player for good (the ranged places are free), and nothing else stays behind.
+        var left = world.EquipmentDrops.Select(d => Assert.IsType<WeaponDrop>(d)).ToList();
+        if (drop.Piece.Weapon is { } melee && Weapons.Info(melee).Hand == WeaponHand.Melee)
+        {
+            var given = Assert.Single(left);
+            Assert.Equal(meleeBefore, given.Kind);
+            Assert.Equal(drop.Position, given.Position);
+            Assert.Equal(melee, world.Player.Melee);
+        }
+        else
+        {
+            Assert.Empty(left);
+        }
+
+        // No weapon is lost or doubled.
+        var before = drop.Piece.Weapon is { } found ? [.. held, found] : held;
+        Assert.Equal(before.Order(), CarriedWeapons(world.Player).Concat(left.Select(d => d.Kind)).Order());
         Assert.Empty(world.Pickups);
         Assert.Empty(world.Loot);
     }
+
+    private static List<WeaponKind> CarriedWeapons(Player player) =>
+        [player.Melee, .. player.RangedSlots.OfType<RangedWeapon>().Select(weapon => weapon.Kind)];
 
     // A column in the direction degrees from facing, edge to edge with Gorm at at plus farther metres.
     private static Column ColumnAt(Vector3 at, Vector3 facing, int degrees, float farther)
