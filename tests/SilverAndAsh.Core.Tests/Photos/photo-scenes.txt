@@ -295,7 +295,7 @@ equipment-crossbow | ticks 1 menu None ----- | StakeCrossbow lying in the showro
 menu-levelup-equipment | ticks 1 menu LevelUp ----- | The rifle within reach while the level up window is open (issue #1311): the window alone, no card and no stat panel of the rifle behind it.
 equipment-taken-epic | ticks 45 menu None ---I- | Hunter's Eye (Epic) just taken with F: its card on the left, framed in purple (issues #317, #1305).
 equipment-taken-vampiric | ticks 15 menu None ---I- | The Leech (Vampiric) just taken with F: its card and the short blood-red glow from the edges (issue #317).
-course-1-arms | ticks 215 menu None ----- | Station 1 of the test course from its south-west corner: every weapon in two rows by the north wall, the Leech on the south wall, the start teleporter on the way and the sign (issues #718, #722, #204).
+course-1-arms | ticks 215 menu None ----- | Station 1 of the test course from its south-west corner: every weapon in two rows by the north wall, the Leech on the south wall, the start teleporter beside the way and the sign (issues #718, #722, #204).
 course-1-arms-row | ticks 215 menu None ----- | Station 1 of the test course close to its two rows of weapons by the north wall, from the way northwards and down at them (issues #736, #204).
 course-1-axe | ticks 215 menu None ----- | Like course-1-arms-row, the hunter's axe in hand: its model in the light of the test course (issue #776).
 course-1-crossbow | ticks 215 menu None ----- | Like course-1-arms-row, the stake crossbow in hand: its model in the light of the test course (issues #203, #793).

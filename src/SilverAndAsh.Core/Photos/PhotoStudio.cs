@@ -89,7 +89,7 @@ public sealed class PhotoStudio
 
     /// <summary>
     /// Level 0 with the player in the doorway of the antechamber (issue #565), looking at the middle of the room: the boss
-    /// door on one side, the boss-gate teleporter (found, so its crystal shines) in the far corner.
+    /// door on one side, the boss-gate teleporter (found, so its mirrors glow and their fire bowls burn) in the far corner.
     /// </summary>
     public GameWorld AtAntechamberEntrance()
     {
