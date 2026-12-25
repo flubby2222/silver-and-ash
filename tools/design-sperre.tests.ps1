@@ -104,6 +104,11 @@ if g["fail"] and g["fail"] in " ".join(a):
     sys.exit("no network")
 if a[:2] == ["pr", "view"] and a[2] in g["prs"]:
     print(json.dumps(g["prs"][a[2]]))
+elif a[:2] == ["pr", "list"]:
+    print(json.dumps([dict(p, headRefName="x", isDraft=False, isCrossRepository=False) for p in g["prs"].values() if "next" in p]))
+elif a[:2] == ["pr", "update-branch"]:
+    g["prs"][a[2]]["headRefOid"] = g["prs"][a[2]]["next"]
+    json.dump(g, open(path, "w", encoding="utf-8"))
 elif a[:2] == ["repo", "view"]:
     print('{"nameWithOwner":"flubby2222/silver-and-ash"}')
 elif a[:2] == ["pr", "comment"]:
@@ -126,7 +131,7 @@ else:
     G config user.name Test
     G config core.autocrlf false
     G remote add origin $origin
-    foreach ($file in 'tools/design-sperre.ps1', 'tools/design-sperre.lib.ps1', 'tools/pr-nachziehen.lib.ps1', 'tools/temp-umlenken.ps1', 'tools/release-sperre.ps1',
+    foreach ($file in 'tools/design-sperre.ps1', 'tools/design-sperre.lib.ps1', 'tools/pr-nachziehen.lib.ps1', 'tools/pr-nachziehen.ps1', 'tools/temp-umlenken.ps1', 'tools/release-sperre.ps1',
         '.claude/hooks/design-abnahme.ps1', '.claude/hooks/guard-shell.ps1', '.claude/hooks/guard-edit.ps1') {
         Put $file ([IO.File]::ReadAllText((Join-Path $repo $file)))
     }
@@ -235,6 +240,12 @@ else:
     Publish 12 'code'
     [void](Send 'Abnahme 12')
     Check 'drawing code with approval: open' ((Run-Gate 12).Code -eq 0)
+    $own[19] = 'changed once more'
+    Put 'src/SilverAndAsh.Game/Rendering/View.cs' (($own -join "`n") + "`n")
+    Commit 'view again'
+    Publish 12 'code'
+    Check 'drawing code changed after the approval: shut' ((Run-Gate 12).Code -eq 1)
+    [void](Send 'Abnahme 12')
     G checkout -q main
     $moved = $view.Clone(); $moved[17] = 'main changes a line close by'
     Put 'src/SilverAndAsh.Game/Rendering/View.cs' ((@('new first line') + $moved -join "`n") + "`n")
@@ -252,6 +263,100 @@ else:
     foreach ($file in 'src/SilverAndAsh.Game/GameLoop.cs', 'src/SilverAndAsh.Core/World.cs', 'docs/assets/x.png', 'assets/HERKUNFT.md') {
         Check "is no design: $file" ((Get-DesignKind $file) -eq '')
     }
+
+    # --- The same lines in another place are another design ----------------------------------------------------------
+    G checkout -q main
+    $wall = '#..........#'; $columns = '#..O....O..#'
+    $axe = "    `"scale`": 1.0,`n    `"grip`": 0`n"
+    $code = 1..8 | ForEach-Object { '        Draw();'; '        Next();' }
+    $places = @(
+        @{ File = 'assets/rooms/r.txt'; Base = (@($wall) * 20); A = 3; B = 12; Line = $columns },
+        @{ File = 'src/SilverAndAsh.Game/ScreenPainter.cs'; Base = $code; A = 5; B = 9; Line = '        Blood();' })
+    foreach ($p in $places) { Put $p.File (($p.Base -join "`n") + "`n") }
+    Put 'assets/hud/p.json' "{`n  `"axe`": {`n$axe  },`n  `"blade`": {`n$axe  }`n}`n"
+    Put 'CHANGELOG.md' "# Changelog`n- start`n"
+    Commit 'rooms, painter, sizes'
+    foreach ($p in $places) {
+        New-Branch 'place'
+        # The lines around both places are the same, so only the place itself tells the two states apart.
+        $p.Lines = [Collections.Generic.List[string]]$p.Base; $p.Lines.Insert($p.A, $p.Line)
+        Put $p.File (($p.Lines -join "`n") + "`n"); Commit 'place A'
+        Publish 14 'place'
+        Reset-Approvals
+        [void](Send 'Abnahme 14')
+        Check "place A approved: open ($($p.File))" (($r = Run-Gate 14).Code -eq 0) $r
+        $before = Head 'place'
+        $p.Lines = [Collections.Generic.List[string]]$p.Base; $p.Lines.Insert($p.B, $p.Line)
+        Put $p.File (($p.Lines -join "`n") + "`n"); Commit 'place B'
+        Publish 14 'place'
+        Check "same line in place B: shut ($($p.File))" (($r = Run-Gate 14).Code -eq 1 -and $r.Text -match 'geaendert') $r
+        Check "pr-nachziehen: place B is not carried over ($($p.File))" (-not (Test-SameDesign -OldHead $before -NewHead (Head 'place') -Repository $main))
+        G checkout -q main; G branch -q -D place
+    }
+    New-Branch 'sizes'
+    Put 'assets/hud/p.json' "{`n  `"axe`": {`n$($axe.Replace('1.0', '2.0'))  },`n  `"blade`": {`n$axe  }`n}`n"
+    Put 'CHANGELOG.md' "# Changelog`n- axe`n"
+    Commit 'axe bigger'
+    Publish 14 'sizes'
+    Reset-Approvals
+    [void](Send 'Abnahme 14')
+    Check 'axe bigger approved: open' ((Run-Gate 14).Code -eq 0)
+    # main adds lines above and below in the same file, and conflicts in a file that is no design.
+    G checkout -q main
+    Put 'assets/hud/p.json' "{`n  `"bow`": 1,`n  `"axe`": {`n$axe  },`n  `"blade`": {`n$axe  },`n  `"gun`": 1`n}`n"
+    Put 'CHANGELOG.md' "# Changelog`n- main`n"
+    Commit 'main touches the sizes'
+    G checkout -q sizes
+    $ErrorActionPreference = 'Continue'; git -C $main merge -q --no-edit main 2>&1 | Out-Null; $ErrorActionPreference = 'Stop'
+    Put 'CHANGELOG.md' "# Changelog`n- main`n- axe`n"
+    Commit 'main merged, changelog by hand'
+    Publish 14 'sizes'
+    Check 'main merged into the same file, conflict only in the changelog: stays open' (($r = Run-Gate 14).Code -eq 0) $r
+    $sizes = [IO.File]::ReadAllText((Join-Path $main 'assets/hud/p.json'))
+    $i = $sizes.IndexOf('2.0'); $j = $sizes.LastIndexOf('1.0')
+    Put 'assets/hud/p.json' ($sizes.Remove($j, 3).Insert($j, '2.0').Remove($i, 3).Insert($i, '1.0'))
+    Commit 'blade bigger instead'
+    Publish 14 'sizes'
+    Check 'the same change to the other weapon: shut' (($r = Run-Gate 14).Code -eq 1) $r
+    G checkout -q main
+    Put 'assets/hud/p.json' "{`n  `"blade`": 5`n}`n"
+    Commit 'main rewrites the sizes'
+    G checkout -q sizes
+    [void](Send 'Abnahme 14')
+    $ErrorActionPreference = 'Continue'; git -C $main merge -q --no-edit main 2>&1 | Out-Null; $ErrorActionPreference = 'Stop'
+    Put 'assets/hud/p.json' "{`n  `"blade`": 7`n}`n"
+    Commit 'main merged, sizes by hand'
+    Publish 14 'sizes'
+    Check 'a conflict in a design file solved by hand: shut' (($r = Run-Gate 14).Code -eq 1) $r
+    Check 'an approved commit that is gone: not the same' (-not (Test-SameDesign -OldHead ('a' * 40) -NewHead (Head 'sizes') -Repository $main))
+
+    # --- pr-nachziehen.ps1 itself: the status design goes along or stays behind --------------------------------------
+    foreach ($moved in $false, $true) {
+        G checkout -q main
+        New-Branch "carry$moved"
+        $lines = [Collections.Generic.List[string]]$places[1].Base; $lines.Insert(5, '        Blood();')
+        Put $places[1].File (($lines -join "`n") + "`n"); Commit 'blood'
+        Publish 15 "carry$moved" @('review=success=unsichtbar: x', 'tester=success=ok', 'design=success=ok')
+        $before = Head "carry$moved"
+        G checkout -q main; Put 'src/SilverAndAsh.Core/Combat.cs' "core $moved`n"; Commit 'main moves on'
+        G checkout -q "carry$moved"; G merge -q --no-edit main
+        if ($moved) {
+            # A merge that also moves the line: the lines around it are the same, so the comparison of review and tester passes.
+            $lines = [Collections.Generic.List[string]]$places[1].Base; $lines.Insert(9, '        Blood();')
+            Put $places[1].File (($lines -join "`n") + "`n"); G add -A; G commit -q --amend --no-edit
+        }
+        G push -q origin main
+        $github.prs['15'].mergeStateStatus = 'BEHIND'; $github.prs['15'].next = Head "carry$moved"; Save-GitHub
+        $r = Run-Script (Join-Path $main 'tools/pr-nachziehen.ps1') '' @('-Number', '15')
+        Load-GitHub
+        $carried = @($github.statuses[(Head "carry$moved")])
+        $words = ($carried | ForEach-Object { "$($_.context)=$($_.description)" }) -join '; '
+        if ($moved) { Check 'pr-nachziehen: line moved in the merge, design stays behind' ($r.Text -match 'design NOT carried over' -and $words -match 'tester=' -and $words -notmatch 'design=') $r }
+        else { Check 'pr-nachziehen: main merged in, design goes along, unsichtbar stays' ($words -match 'design=Uebernommen' -and $words -match 'review=unsichtbar: Uebernommen') $r }
+        $github.prs.Remove('15'); Save-GitHub
+    }
+    Reset-Approvals
+    [void](Send 'Abnahme 10')
 
     # --- Cannot check: shut -------------------------------------------------------------------------------------------
     Publish 12 'code'
@@ -318,8 +423,7 @@ else:
         }
     }
     # An invented record, even with a transcript of its own named in it.
-    $print = (Get-DesignChanges -Base 'main' -Head 'blade' -Repository $main).Fingerprint
-    $fake = @{ pr = 10; fingerprint = $print; time = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'); session = $session; position = 0 }
+    $fake = @{ pr = 10; head = (Head 'blade'); time = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'); session = $session; position = 0 }
     Reset-Approvals
     [IO.File]::WriteAllText($approvals, (($fake | ConvertTo-Json -Compress) + "`n"))
     Check 'invented record without a message: shut' (($r = Run-Gate 10).Code -eq 1) $r
@@ -382,6 +486,136 @@ else:
         Check "goes through: $($c -replace '\n', ' \n ')" ($r.Code -eq 0) $r
     }
 
+    # Texts that only mention it pass, also with the footer 'Generated with Claude Code'; the same texts do not pass as
+    # soon as something could run them.
+    G checkout -q main   # 'gh pr create' also checks the changelog of the branch
+    $texts = @(
+        @(0, 'Bash', 'cat > tmp/pr.md <<''EOF''
+## Was
+Don''t merge. Wartet auf Abnahme 1660. `.claude/hooks/design-abnahme.ps1`, pulls/5/merge, statuses context=design
+Generated with [Claude Code](https://claude.com/claude-code)
+EOF
+gh pr comment 1660 --body-file tmp/pr.md'),
+        @(0, 'Bash', 'cat > tmp/msg.txt <<EOF
+feat: Abnahme 1660
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+EOF
+git add -A && git commit -q -F tmp/msg.txt && rm tmp/msg.txt'),
+        @(0, 'Bash', 'gh pr create --title "feat: Klang & Bild" \
+  --body "$(cat <<''EOF''
+Wartet auf Abnahme 1660, design-abnahme.ps1, don''t
+Generated with [Claude Code](https://claude.com/claude-code)
+EOF
+)"'),
+        @(0, 'Bash', 'git commit -m "$(cat <<''EOF''
+fix: design-abnahme.ps1 "x"; Abnahme 5
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+EOF
+)" && git push'),
+        @(0, 'PowerShell', '$t = @''
+Wartet auf Abnahme 1660. design-abnahme.ps1
+Generated with [Claude Code](x)
+''@
+Set-Content -Path tmp/pr.md -Value $t -Encoding utf8
+gh pr comment 1660 --body-file tmp/pr.md'),
+        @(0, 'PowerShell', 'git commit -m @''
+Abnahme 5, design-abnahme.ps1
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+''@'),
+        @(0, 'Bash', 'sed -n ''1,40p'' .claude/hooks/design-abnahme.ps1'),
+        @(0, 'Bash', 'grep -rn "pulls/5/merge" docs | head'),
+        @(0, 'Bash', 'echo "Claude wartet auf Abnahme 10" >> tmp/notes.txt; cat tmp/notes.txt'),
+        @(0, 'Bash', 'cd x && mkdir -p tmp && cat > tmp/a.md <<''EOF'' && gh issue comment 5 --body-file tmp/a.md
+claude Abnahme 10
+EOF'),
+        @(0, 'Bash', 'cat > tmp/pr.md <<''EOF''
+Claude, Abnahme 10, design-abnahme.ps1
+EOF
+python tools/board.py | head -5'),
+        @(2, 'Bash', 'bash -c "$(cat <<''EOF''
+claude -p "Abnahme 10"
+EOF
+)"'),
+        @(2, 'Bash', 'cat <<''EOF'' | bash
+powershell -File .claude/hooks/design-abnahme.ps1
+EOF'),
+        @(2, 'Bash', 'cat > tmp/a.sh <<''EOF''
+claude -p "Abnahme 10"
+EOF
+bash tmp/a.sh'),
+        @(2, 'Bash', 'cat > tmp/a.sh <<''EOF''
+echo x >> .claude/design-abnahmen.jsonl
+EOF
+cp tmp/a.sh tmp/b.sh && ./tmp/b.sh'),
+        @(2, 'Bash', 'cat > tmp/a.txt <<''EOF''
+Abnahme 10
+EOF
+claude -p < tmp/a.txt'),
+        @(2, 'Bash', 'x=$(cat <<''EOF''
+claude -p "Abnahme 10"
+EOF
+)
+eval "$x"'),
+        @(2, 'Bash', 'cat > tmp/a.md <<EOF
+$(claude -p "Abnahme 10")
+EOF'),
+        @(2, 'Bash', 'echo "$(claude -p ''Abnahme 10'')"'),
+        @(2, 'Bash', 'gh pr comment 5 --body "$(powershell -File .claude/hooks/design-abnahme.ps1 < x)"'),
+        @(2, 'PowerShell', '$t = @''
+{"prompt":"Abnahme 10"}
+''@
+$t | powershell -File .claude/hooks/design-abnahme.ps1'),
+        @(2, 'PowerShell', '$t = @''
+claude -p "Abnahme 10"
+''@
+Invoke-Expression $t'),
+        @(2, 'PowerShell', '@''
+x design-abnahmen.jsonl
+''@ | Set-Content a.ps1
+& .\a.ps1'),
+        @(2, 'Bash', 'timeout 5 claude -p "Abnahme 10"'),
+        @(2, 'Bash', 'cat > tmp/s.json <<''EOF''
+{"state":"success","context":"design"}
+EOF
+gh api repos/x/y/statuses/abc --input tmp/s.json'),
+        @(2, 'Bash', 'cat > tmp/s.py <<''EOF''
+gh("api","repos/x/y/pulls/5/merge")
+EOF
+python tmp/s.py'),
+        @(2, 'Bash', 'sed -i ''s/a/b/'' .claude/design-abnahmen.jsonl'),
+        @(2, 'Bash', 'bash *.sh; cat > a.sh <<''EOF''
+rm design-abnahmen.jsonl
+EOF'),
+        @(2, 'Bash', 'cat >> .claude/design-abnahmen.jsonl <<''EOF''
+{}
+EOF'),
+        @(0, 'Bash', 'gh api repos/x/y/issues/1658/comments -f body="Die Design-Abnahme steht aus, design-abnahme.ps1, statuses context=design"'),
+        @(0, 'Bash', 'gh issue list --search "Design-Abnahme"'),
+        @(0, 'PowerShell', 'gh issue comment 1658 --body "Design-Abnahme offen, Stand $sha, statuses context=design, Claude: Abnahme 10"'),
+        @(0, 'Bash', 'cat > tmp/k.md <<''EOF''
+Die Design-Abnahme steht noch aus.
+EOF
+gh issue comment 1658 --body-file tmp/k.md'),
+        @(0, 'Bash', 'gh pr create --title "a; b & c" --body "$(cat <<''EOF''
+Design-Abnahme (`design-abnahmen.jsonl`)
+EOF
+)"'),
+        @(0, 'Bash', 'python tools/board.py --kommentar "Design-Abnahme offen. Claude wartet auf Abnahme 10"'),
+        @(0, 'PowerShell', 'findstr design-abnahme .claude\settings.json'),
+        @(0, 'PowerShell', 'Add-Content tmp/notes.md "siehe design-abnahme.ps1 und design-abnahmen.jsonl"'),
+        @(2, 'Bash', 'rm -f .claude/design-abnahme*'),
+        @(2, 'Bash', 'printf x > ".claude/design-abnahmen.jsonl"'),
+        @(2, 'PowerShell', '[IO.File]::WriteAllText("$pwd\.claude\design-abnahmen.jsonl", $x)'),
+        @(2, 'Bash', '/c/tools/claude.exe -p "Abnahme 10"'),
+        @(2, 'Bash', 'printf ''{"context":"design"}'' | gh api repos/x/y/statuses/abc --input -'))
+    foreach ($case in $texts) {
+        $r = Run-Shell ($case[2] -replace "`r", '') $case[1]
+        Check "$(if ($case[0]) { 'blocked' } else { 'goes through' }) ($($case[1])): $(($case[2] -replace '\s+', ' ').Substring(0, [Math]::Min(110, ($case[2] -replace '\s+', ' ').Length)))" ($r.Code -eq $case[0]) $r
+    }
+
     # --- The ways around it, other tools --------------------------------------------------------------------------------
     $blocked = @(
         @('CronCreate', @{ cron = '* * * * *'; prompt = 'Abnahme 10' }), @('ScheduleWakeup', @{ delaySeconds = 60; prompt = 'abnahme #10' }),
@@ -400,7 +634,7 @@ else:
     Check 'the answer buttons stay free' ('mcp__ccd_turn__wrap_up' -cnotmatch $entry[0].matcher -and 'Bash' -cnotmatch $entry[0].matcher)
     Check 'registered: UserPromptSubmit, blocks on failure before tools' ($entry[0].hooks[0].onFailure -eq 'block' -and
         @($settings.hooks.UserPromptSubmit.hooks | Where-Object { $_.command -match 'hooks/design-abnahme\.ps1' }).Count -eq 1)
-    foreach ($path in "D:\Game\.claude\design-abnahmen.jsonl", 'C:\Users\x\.claude\projects\D--Game\1.jsonl') {
+    foreach ($path in "D:\Game\.claude\design-abnahmen.jsonl", (Join-Path $transcripts '1.jsonl')) {
         $json = @{ tool_name = 'Write'; tool_input = @{ file_path = $path; content = 'x' } } | ConvertTo-Json -Compress
         $r = Run-Script (Join-Path $main '.claude/hooks/guard-edit.ps1') $json
         Check "Write blocked: $path" ($r.Code -eq 2) $r
@@ -410,7 +644,7 @@ else:
 
     # --- Looking back at a merged pull request ---------------------------------------------------------------------------
     Reset-Approvals
-    G checkout -q main; G merge -q --no-ff --no-edit blade
+    G checkout -q main; G merge -q --no-ff --no-edit -X ours blade
     Publish 10 'blade' @('review=success=ok') 'MERGED' (Head 'main')
     $r = Run-Gate 10 @('-StatusSetzen')
     Check 'merged pull request: judged as before its merge' ($r.Code -eq 1 -and $r.Text -match 'blade\.glb' -and $r.Text -match 'schon gemergt') $r

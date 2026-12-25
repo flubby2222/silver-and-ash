@@ -1,6 +1,6 @@
 # Shared by tools/design-sperre.ps1 (the gate), .claude/hooks/design-abnahme.ps1 (writes the approvals) and
 # tools/pr-nachziehen.ps1 (carries the status 'design' over). Issue #1658.
-# What counts as design, the fingerprint of a pull request's own design changes, and the approvals of the human.
+# What counts as design, whether it is still the same after main was merged in, and the approvals of the human.
 # Order of the human, 2026-12-25: everything that is design comes to him before it reaches main.
 # Test: tools/design-sperre.tests.ps1. Keep this file ASCII-only.
 . (Join-Path $PSScriptRoot 'pr-nachziehen.lib.ps1')
@@ -17,73 +17,42 @@ function Get-DesignKind([string]$path) {
     return ''
 }
 
-function Get-DesignChanges {
-    <#
-    The design files a pull request itself changes: the diff from the merge base of $Base and $Head to $Head.
-    Returns Files (Path, Kind) and Fingerprint, or $null if anything cannot be read. The fingerprint has one entry per
-    file: for a binary file the blob id, for a text file its added and removed lines without the lines around them.
-    So merging main in leaves it as it is, and every own change to a design file alters it. Needs both commits locally.
-    #>
-    param([string]$Base, [string]$Head, [string]$Repository = '.')
-    $root = Get-RepositoryRoot $Repository
-    if (-not $root) { return $null }
-    Push-Location -LiteralPath $root
-    $raw = [IO.Path]::GetTempFileName()
-    $stat = [IO.Path]::GetTempFileName()
-    try {
-        $mergeBase = ([string](Invoke-CleanGit @('merge-base', "$Base^{commit}", "$Head^{commit}"))).Trim()
-        if ($LASTEXITCODE -ne 0 -or $mergeBase -notmatch '^[0-9a-f]{40}$') { return $null }
-        $options = @('--no-renames', '--no-relative', '--no-ext-diff', '--no-textconv', '--ignore-submodules=none')
-        Invoke-CleanGit (@('diff', '--raw', '-z', '--no-abbrev') + $options + @("--output=$raw", $mergeBase, $Head)) | Out-Null
-        if ($LASTEXITCODE -ne 0) { return $null }
-        Invoke-CleanGit (@('diff', '--numstat', '-z') + $options + @("--output=$stat", $mergeBase, $Head)) | Out-Null
-        if ($LASTEXITCODE -ne 0) { return $null }
-
-        $binary = New-Object 'System.Collections.Generic.HashSet[string]'
-        foreach ($entry in ([Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($stat)) -split "`0")) {
-            if ($entry -match '^-\t-\t(?s)(.+)$') { [void]$binary.Add($Matches[1]) }
-        }
-        $files = @(); $texts = @()
-        $lines = New-Object 'System.Collections.Generic.List[string]'
-        $parts = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($raw)) -split "`0"
-        for ($i = 0; $i + 1 -lt $parts.Count; $i += 2) {
-            if ($parts[$i] -notmatch '^:(\d{6}) (\d{6}) [0-9a-f]{40} ([0-9a-f]{40}) ') { return $null }
-            $modes = "$($Matches[1]) $($Matches[2])"; $blob = $Matches[3]
-            $path = $parts[$i + 1]
-            $kind = Get-DesignKind $path
-            if (-not $kind) { continue }
-            $files += [pscustomobject]@{ Path = $path; Kind = $kind }
-            if ($binary.Contains($path)) { $lines.Add("binary $modes $blob $path") }
-            else { $lines.Add("text $modes $path"); $texts += $path }
-        }
-        if ($files.Count -eq 0) { return [pscustomobject]@{ Files = @(); Fingerprint = '' } }
-        # In portions: a command line must not get too long.
-        for ($i = 0; $i -lt $texts.Count; $i += 100) {
-            $some = @($texts | Select-Object -Skip $i -First 100)
-            $patch = Get-GitDiffText (@('-U0', $mergeBase, $Head, '--') + @($some | ForEach-Object { ConvertTo-LiteralPathspec $_ }))
-            if ($null -eq $patch) { return $null }
-            $headers = 0; $inHeader = $false
-            foreach ($line in $patch -split "`n") {
-                if ($line.StartsWith('diff --git ')) { $headers++; $inHeader = $true; $lines.Add($line); continue }
-                if ($line.StartsWith('@@')) { $inHeader = $false; continue }
-                if (-not $inHeader -and $line -match '^[-+\\]') { $lines.Add($line) }
-            }
-            if ($headers -ne $some.Count) { return $null }
-        }
-        $sha = [Security.Cryptography.SHA256]::Create()
-        $hash = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes(($lines -join "`n")))
-        return [pscustomobject]@{ Files = $files; Fingerprint = ([BitConverter]::ToString($hash) -replace '-', '').ToLower() }
-    } finally {
-        Remove-Item -LiteralPath $raw, $stat -Force -ErrorAction SilentlyContinue
-        Pop-Location
-    }
+# The design files that differ between two commits or trees (Path, Kind), or $null on a git error. Run at the root.
+function Get-DesignDifference([string]$From, [string]$To) {
+    $changed = Get-ChangedPaths $From $To
+    if ($null -eq $changed) { return $null }
+    $files = @(foreach ($c in $changed) { $kind = Get-DesignKind $c.Path; if ($kind) { [pscustomobject]@{ Path = $c.Path; Kind = $kind } } })
+    return , $files
 }
 
-# For tools/pr-nachziehen.ps1: are the design changes of a pull request the same before and after main was merged in?
-function Test-SameDesign([string]$OldHead, [string]$NewHead, [string]$Repository = '.') {
-    $old = Get-DesignChanges -Base $MainRef -Head $OldHead -Repository $Repository
-    $new = Get-DesignChanges -Base $MainRef -Head $NewHead -Repository $Repository
-    return ($null -ne $old -and $null -ne $new -and $old.Fingerprint -ceq $new.Fingerprint)
+function Get-CommonBase([string]$Main, [string]$Head) {
+    $base = ([string](Invoke-CleanGit @('merge-base', "$Main^{commit}", "$Head^{commit}"))).Trim()
+    if ($LASTEXITCODE -ne 0 -or $base -notmatch '^[0-9a-f]{40}$') { return '' }
+    return $base
+}
+
+function Test-SameDesign {
+    <#
+    Is the design in $NewHead what it was in $OldHead, apart from what came in from $Main? Merges into $OldHead (only
+    in memory) the state of main that $NewHead contains; then every design file must be the same, byte for byte. So
+    nothing has to be boiled down to a fingerprint that could overlook something, such as a line that moved to another
+    place. Conflicts in other files do not matter; a design file with a conflict is never the same.
+    $false also if anything cannot be read, for example an old commit that is gone.
+    #>
+    param([string]$OldHead, [string]$NewHead, [string]$Main = $MainRef, [string]$Repository = '.')
+    if ($OldHead -notmatch '^[0-9a-f]{40}$') { return $false }
+    $root = Get-RepositoryRoot $Repository
+    if (-not $root) { return $false }
+    Push-Location -LiteralPath $root
+    try {
+        $base = Get-CommonBase $Main $NewHead
+        if (-not $base) { return $false }
+        # merge.renames as on GitHub; $PinnedGitConfig switches it off otherwise. Exit code 1: merged, with conflicts.
+        $result = @(Invoke-CleanGit @('-c', 'merge.renames=true', 'merge-tree', '--write-tree', '--no-messages', $OldHead, $base))
+        if ($LASTEXITCODE -gt 1 -or $LASTEXITCODE -lt 0 -or [string]$result[0] -notmatch '^[0-9a-f]{40}$') { return $false }
+        $differences = Get-DesignDifference $result[0] $NewHead
+        return ($null -ne $differences -and $differences.Count -eq 0)
+    } finally { Pop-Location }
 }
 
 function Get-CarriedDescription([string]$Context, [string]$Old, [string]$From) {
@@ -94,7 +63,8 @@ function Get-CarriedDescription([string]$Context, [string]$Old, [string]$From) {
 
 function Get-PullRequestDesign {
     <#
-    Asks GitHub for a pull request and compares it: Number, State, Head, Files, Fingerprint - or Error with the reason.
+    Asks GitHub for a pull request and compares it: Number, State, Main (what it is compared with),
+    Head, Files (the design files it changes) - or Error with the reason.
     A merged pull request is compared with main as it was before that merge (for looking back).
     #>
     param([int]$Number, [string]$Repo, [string]$Repository)
@@ -120,14 +90,13 @@ function Get-PullRequestDesign {
         if ($head -ne $pr.headRefOid) { return Fail 'der Kopf des PRs hat sich gerade geaendert, noch einmal versuchen' }
         Invoke-CleanGit @('fetch', '--quiet', '--no-tags', '--no-write-fetch-head', '--refmap=', 'origin', 'refs/heads/main', "refs/pull/$Number/head") | Out-Null
         if ($LASTEXITCODE -ne 0) { return Fail 'git fetch' }
-        $base = $main
-        if ($pr.state -eq 'MERGED') { $base = "$($pr.mergeCommit.oid)^1" }
+        if ($pr.state -eq 'MERGED') { $main = "$($pr.mergeCommit.oid)^1" }
+        $base = Get-CommonBase $main $head
+        if (-not $base) { return Fail 'gemeinsamer Stand mit main nicht gefunden' }
+        $files = Get-DesignDifference $base $head
+        if ($null -eq $files) { return Fail 'Aenderungen nicht lesbar' }
     } finally { Pop-Location }
-
-    $changes = Get-DesignChanges -Base $base -Head $head -Repository $Repository
-    if ($null -eq $changes) { return Fail 'Aenderungen nicht vergleichbar' }
-    return [pscustomobject]@{ Error = ''; Number = $Number; State = [string]$pr.state; Head = $head
-                              Files = @($changes.Files); Fingerprint = $changes.Fingerprint }
+    return [pscustomobject]@{ Error = ''; Number = $Number; State = [string]$pr.state; Main = $main; Head = $head; Files = $files }
 }
 
 # --- The approvals of the human ---------------------------------------------------------------------------------
@@ -197,8 +166,9 @@ function Test-HumanMessage {
     return $human
 }
 
-# '' if the human approved exactly this state, else the reason why not.
-function Get-ApprovalProblem([string]$File, [int]$Number, [string]$Fingerprint) {
+# '' if the human approved exactly this state of a pull request (from Get-PullRequestDesign), else the reason why not.
+function Get-ApprovalProblem([string]$File, $Pr, [string]$Repository) {
+    $Number = $Pr.Number
     if (-not $File -or -not (Test-Path -LiteralPath $File)) { return 'Es gibt keine Abnahme.' }
     $mine = @(foreach ($line in [IO.File]::ReadAllLines($File)) {
         if (-not $line.Trim()) { continue }
@@ -206,7 +176,7 @@ function Get-ApprovalProblem([string]$File, [int]$Number, [string]$Fingerprint) 
         if ([string]$entry.pr -eq "$Number") { $entry }
     })
     if ($mine.Count -eq 0) { return 'Es gibt keine Abnahme.' }
-    $same = @($mine | Where-Object { [string]$_.fingerprint -ceq $Fingerprint })
+    $same = @($mine | Where-Object { Test-SameDesign -OldHead ([string]$_.head) -NewHead $Pr.Head -Main $Pr.Main -Repository $Repository })
     if ($same.Count -eq 0) { return "Das Design hat sich nach der Abnahme vom $($mine[-1].time) geaendert." }
     [array]::Reverse($same)
     foreach ($entry in $same) {

@@ -1,6 +1,6 @@
 # The approval of design by the human (issue #1658). Registered in .claude/settings.json for:
 #   UserPromptSubmit   a message that is nothing but 'Abnahme <nr>' (typed, or a click on an answer button) records the
-#                      approval of that pull request: number, fingerprint of its design changes, time, session.
+#                      approval of that pull request: number, commit, time, session.
 #   PreToolUse         stops tools that could send such a message in the place of the human (schedules, wake-ups,
 #                      messages to other sessions, typing into a window).
 # The hook input does not say who sent a message. So the approval names the session, and tools/design-sperre.ps1 looks
@@ -41,12 +41,12 @@ function Add-Approval([int]$number, [string]$session, [string]$file, [string]$ro
     if ($pr.Files.Count -eq 0) { return "PR #${number}: nothing recorded, it changes no design; the gate is free without an approval." }
 
     $time = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
-    $entry = [ordered]@{ pr = $number; fingerprint = $pr.Fingerprint; head = $pr.Head; time = $time; session = $session
+    $entry = [ordered]@{ pr = $number; head = $pr.Head; time = $time; session = $session
                          position = [long](Get-Transcript $session).Length }
     [IO.File]::AppendAllText($file, (($entry | ConvertTo-Json -Compress) + "`n"))
 
     $short = $pr.Head.Substring(0, 7)
-    $note = "Design-Abnahme durch den Menschen im Chat: Stand $short, $($pr.Files.Count) Dateien, Fingerabdruck $($pr.Fingerprint.Substring(0, 12)), $time. Aendert sich das Design danach, gilt sie nicht mehr."
+    $note = "Design-Abnahme aus dem Chat eingetragen: Stand $short, $($pr.Files.Count) Dateien, $time. Dass sie vom Menschen kommt, prueft die Sperre vor dem Merge. Aendert sich das Design danach, gilt sie nicht mehr."
     gh pr comment $number -R $Repo --body $note | Out-Null
     $comment = if ($LASTEXITCODE -eq 0) { '' } else { ' The comment on the pull request failed; the approval holds anyway.' }
     return "PR #${number}: recorded for commit $short ($($pr.Files.Count) design files).$comment If what you showed the human was another state, tell them now."

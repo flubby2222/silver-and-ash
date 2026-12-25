@@ -2,8 +2,8 @@
 # "review" and "tester" over to the new commit - but only if the pull request's own
 # changes are identical before and after. If anything differs, the statuses are NOT
 # copied and a fresh review and test are needed.
-# "design" (tools/design-sperre.ps1) is carried over too, but only if the fingerprint of the design files is the same as
-# well. A review that says "unsichtbar:" keeps this word, because the design gate reads it.
+# "design" (tools/design-sperre.ps1) is carried over too, but only if the design files are the same
+# byte for byte, apart from what came in from main. A review that says "unsichtbar:" keeps this word, because the design gate reads it.
 # In the list files ($ListFiles in pr-nachziehen.lib.ps1: CHANGELOG.md, assets/HERKUNFT.md
 # and three lists in docs/) only the pull request's own added and removed lines count,
 # not the neighbouring entries from main.

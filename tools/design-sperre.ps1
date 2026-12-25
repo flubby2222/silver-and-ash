@@ -4,8 +4,9 @@
 # Design is everything under assets/ (except HERKUNFT.md, models/models.sha256 and balance.json) and the code that draws
 # or sounds (lists in design-sperre.lib.ps1). If only such code changes, a successful commit status 'review' whose
 # description starts with 'unsichtbar:' is enough: the independent review says the change can be neither seen nor heard.
-# Otherwise the human sends 'Abnahme <nr>' in the chat; .claude/hooks/design-abnahme.ps1 records it with the fingerprint of
-# the design changes. If they change afterwards, the approval no longer holds. If it cannot check, the gate stays shut.
+# Otherwise the human sends 'Abnahme <nr>' in the chat; .claude/hooks/design-abnahme.ps1 records it with the commit.
+# If the design changes afterwards, even if a line only moves, the approval no longer holds; merging main in does not
+# matter (Test-SameDesign). If it cannot check, the gate stays shut.
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\design-sperre.ps1 -Number 1653
 #   -StatusSetzen: if free, set the commit status 'design' on the head (pull requests the human merges need it too).
 # A merged pull request is judged as it was before its merge (looking back).
@@ -46,7 +47,7 @@ try {
     if ($pr.Error) { Stop-Unchecked $pr.Error }
     if ($pr.Files.Count -eq 0) { Stop-Free 'Kein Design geaendert.' }
 
-    $problem = Get-ApprovalProblem -File (Get-ApprovalFile $root) -Number $Number -Fingerprint $pr.Fingerprint
+    $problem = Get-ApprovalProblem -File (Get-ApprovalFile $root) -Pr $pr -Repository $root
     if (-not $problem) { Stop-Free 'Vom Menschen abgenommen.' }
 
     $assets = @($pr.Files | Where-Object { $_.Kind -eq 'asset' })
