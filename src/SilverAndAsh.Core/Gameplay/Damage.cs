@@ -93,7 +93,7 @@ public sealed record ZoneBonus(Weapon Weapon, HitZone Zone, float Factor) : IDam
 }
 
 /// <summary>
-/// Marked (issue #504): a marked target takes <paramref name="Bonus"/> more damage from every hit (0.125 = 12.5 %),
+/// Marked (issue #504): a marked target takes <paramref name="Bonus"/> more damage from every hit (0.25 = 25 %),
 /// whatever the weapon and the zone. Not critical by itself.
 /// </summary>
 public sealed record MarkedBonus(float Bonus) : IDamageRule

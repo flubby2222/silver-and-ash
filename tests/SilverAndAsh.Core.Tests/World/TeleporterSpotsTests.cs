@@ -15,7 +15,8 @@ public class TeleporterSpotsTests
 
     private static readonly LevelZero Catacombs = new(Templates);
 
-    private static readonly Lazy<GeneratedLevel[]> Levels = new(() => Enumerable.Range(0, 200)
+    // Built once for this class and for WellPlacementTests: generating is the slow part of both.
+    internal static readonly Lazy<GeneratedLevel[]> Levels = new(() => Enumerable.Range(0, 200)
         .Select(seed => Catacombs.Build(seed, Balance.Default))
         .ToArray());
 
@@ -277,6 +278,42 @@ public class TeleporterSpotsTests
         });
     }
 
+    // Issue #1575: the mirrors have a front. In its corner the start teleporter stands diagonally, however long the room is.
+    [Fact]
+    public void The_start_teleporter_stands_diagonally_in_its_corner()
+    {
+        Assert.All(Levels.Value, level =>
+        {
+            var facing = At(level, TeleporterSite.Start).Facing;
+
+            Assert.Equal(MathF.Sqrt(0.5f), MathF.Abs(facing.X), 4);
+            Assert.Equal(MathF.Sqrt(0.5f), MathF.Abs(facing.Y), 4);
+        });
+    }
+
+    // Issue #1575: a player who comes into the room sees the midway teleporter from the front.
+    [Fact]
+    public void The_midway_teleporter_looks_towards_the_entrance_of_its_room()
+    {
+        Assert.All(Levels.Value, level =>
+        {
+            var midway = At(level, TeleporterSite.Midway);
+            var room = level.Rooms[midway.Room];
+            var fromStart = Walk(level, (level.Level.PlayerStartX, level.Level.PlayerStartZ));
+
+            // The entrance: the door of the room a player reaches first.
+            var entrance = level.Doors.Where(door => door.Joins(room.Index))
+                .SelectMany(door => door.Cells)
+                .Where(fromStart.ContainsKey)
+                .MinBy(cell => fromStart[cell]);
+            var towards = Vector2.Normalize(new Vector2(entrance.X - midway.X, entrance.Z - midway.Z));
+            var what = $"seed {level.Seed}: at ({midway.X}, {midway.Z}), entrance {entrance}, facing {midway.Facing}";
+
+            Assert.Equal(1f, midway.Facing.Length(), 3);
+            Assert.True(Vector2.Dot(midway.Facing, towards) > 0.99f, what);
+        });
+    }
+
     [Fact]
     public void A_room_without_a_free_cell_leaves_the_midway_teleporter_to_the_next_farthest()
     {
@@ -330,29 +367,31 @@ public class TeleporterSpotsTests
     }
 
     [Fact]
-    public void The_well_moves_only_if_the_start_teleporter_stands_in_its_way()
+    public void The_start_teleporter_never_moves_the_well()
     {
-        var moved = 0;
+        // Issue #1571: there is no well in the start room, so the teleporter in its corner is never in a well's way.
+        var inItsWay = 0;
+        var withWell = 0;
         foreach (var level in Levels.Value)
         {
             var start = At(level, TeleporterSite.Start);
 
-            // The roll alone: the start teleporter somewhere out of the way (the corner of the grid, a wall).
-            var others = level.Teleporters!.Where(t => t.Site != TeleporterSite.Start).ToList();
+            // The roll alone, as it happens before the midway teleporter is added: the start teleporter somewhere out of
+            // the way (the corner of the grid, a wall).
+            var others = level.Teleporters!.Where(t => t.Site == TeleporterSite.BossGate).ToList();
             var out_of_the_way = level with { Teleporters = [start with { X = 0, Z = 0 }, .. others], Well = null };
             var rolled = WellPlacement.Place(out_of_the_way, Balance.Default.Well).Well;
 
-            if (rolled is null || Steps((start.X, start.Z), (rolled.X, rolled.Z)) >= 2)
+            Assert.Equal(rolled, level.Well);
+            if (level.Well is { } well)
             {
-                Assert.Equal(rolled, level.Well);
-                continue;
+                withWell++;
+                inItsWay += Steps((start.X, start.Z), (well.X, well.Z)) < 2 ? 1 : 0;
             }
-
-            moved++;
-            Assert.NotEqual(rolled, level.Well);
         }
 
-        Assert.InRange(moved, 1, Levels.Value.Length / 4);
+        Assert.Equal(0, inItsWay);
+        Assert.True(withWell >= Levels.Value.Length / 2, $"Only {withWell} levels have a well - the test would prove nothing.");
     }
 
     // The cells walked from one cell to every cell it reaches (straight, not diagonal), locked doors and cracked walls

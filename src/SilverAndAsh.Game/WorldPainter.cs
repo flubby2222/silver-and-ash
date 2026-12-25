@@ -114,6 +114,9 @@ internal sealed class WorldPainter : IDisposable
         var (strikeAt, strikeStrength) = session.StrikeView.Light();
         levelShader.SetStrikeLight(strikeAt, strikeStrength);
 
+        // The fixed lights of the level (issue #1409). The level as everybody sees it: a closed door stops their light.
+        levelShader.SetRoomLights(session.GameWorld.Level, session.GameWorld.Ticks);
+
         // The picture follows the window: 480 lines, as wide as the window's shape (issue #350).
         picture.FitToWindow(look.RenderHeight);
         picture.BeginDrawing();
@@ -134,11 +137,13 @@ internal sealed class WorldPainter : IDisposable
         chestView.Draw(session.GameWorld.Chests, session.Seconds);
         stairsView.Draw(session.GameWorld.Stairs, session.Seconds, viewCone, session.GameWorld.Surfaces, levelTextures);
         wellView.Draw(session.GameWorld.Well, session.Seconds, viewCone);
-        teleporterView.Draw(session.GameWorld.Teleporters, viewCone, levelShader);
+        teleporterView.Draw(session.GameWorld, viewCone, levelShader, eye);
         crossbowSkeletonView.Draw(session.GameWorld.Showroom?.CrossbowSkeletons ?? [], viewCone);
         cryptWardenView.Draw(session.GameWorld.Showroom?.CryptWardens ?? [], viewCone);
-        cryptWardenView.DrawEnemies(session.GameWorld.CryptWardens, session.WardenReactions, viewCone);
+        cryptWardenView.DrawEnemies(session.GameWorld.CryptWardens, session.WardenReactions, session.HealSigns, viewCone);
         CryptWardenRingMarker.Draw(session.GameWorld.CryptWardens);
+        CryptWardenRingWaveView.Draw(levelShader, session.GameWorld.CryptWardens);
+        CryptWardenHealSignView.Draw(levelShader, session.HealSigns, forward);
         hunterView.Draw(session.GameWorld.Showroom?.Hunters ?? [], viewCone, session.GameWorld.Ticks, session.GameWorld.Balance);
         wallPillarView.Draw(session.GameWorld.Showroom?.WallPillars ?? [], viewCone, levelTextures);
         ceilingArchView.Draw(session.GameWorld.Showroom?.CeilingArches ?? [], viewCone, levelTextures);
@@ -155,7 +160,7 @@ internal sealed class WorldPainter : IDisposable
         // Enemies of a combat room wait hidden in the floor or the ceiling until it seals (issue #424).
         foreach (var ghoul in session.GameWorld.Ghouls.Where(ghoul => !ghoul.Emergence.IsHidden))
         {
-            session.GhoulView.Draw(ghoul, session.HitStop.Shown(ghoul.Id, ghoul.ShownPosition), session.GameWorld.Level);
+            session.GhoulView.Draw(ghoul, session.HitStop.Shown(ghoul.Id, ghoul.ShownPosition), session.GameWorld.Level, session.HealSigns.FlashOf(ghoul.Id));
         }
 
         if (session.GameWorld.Gorm is { } gorm)
@@ -171,7 +176,7 @@ internal sealed class WorldPainter : IDisposable
 
         foreach (var bat in session.GameWorld.Bats.Where(bat => !bat.Emergence.IsHidden))
         {
-            session.BatView.Draw(bat, eye);
+            session.BatView.Draw(bat, eye, session.HealSigns.FlashOf(bat.Id));
         }
 
         // The status effects on the enemies (issue #506): the shimmer here, the timers over the picture below.
@@ -209,6 +214,7 @@ internal sealed class WorldPainter : IDisposable
         levelShader.EndFigures();
         levelShader.SetMuzzleLight(Vector3.Zero, 0f);
         levelShader.SetStrikeLight(Vector3.Zero, 0f);
+        levelShader.ClearRoomLights();
         if (session.ShotBodiesShown)
         {
             ShotBodyView.Draw(session.GameWorld.Targets);

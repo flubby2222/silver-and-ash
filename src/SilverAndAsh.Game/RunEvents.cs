@@ -1,5 +1,6 @@
 using SilverAndAsh.Core;
 using SilverAndAsh.Core.Audio;
+using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Game.Rendering;
 
@@ -14,12 +15,17 @@ internal sealed class RunEvents
 {
     private readonly RunSession session;
     private readonly HudView? hud;
+    private readonly RunAssets assets;
     private bool worldStands;
 
-    public RunEvents(RunSession session, HudView? hud)
+    // The drawn doors of the tick being read: a blunderbuss puts all its pellets into one door at once (issue #1569).
+    private readonly Dictionary<Door, DrawnSurface> drawnDoors = [];
+
+    public RunEvents(RunSession session, HudView? hud, RunAssets assets)
     {
         this.session = session;
         this.hud = hud;
+        this.assets = assets;
     }
 
     /// <summary>Which part of the run the music follows (issue #552): the level, the boss fight, the merchant.</summary>
@@ -33,12 +39,12 @@ internal sealed class RunEvents
         Music.Read(session.GameWorld);
         var secondsToImpact = HitStop.SecondsToImpact(session.Player.Melee, session.Player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick);
         ReadHits(secondsToImpact);
+        drawnDoors.Clear();
         foreach (var gameEvent in session.GameWorld.Events)
         {
             session.ProjectileView.OnEvent(gameEvent);
             session.ThrownKnifeView.OnEvent(gameEvent);
-            session.ImpactMarks.OnEvent(gameEvent);
-            session.StrikeView.OnEvent(gameEvent);
+            MarkHit(gameEvent);
             session.WallBreakView.OnEvent(gameEvent, session.GameWorld.Doors, session.Player.Position, session.GameWorld.Surfaces, session.GameWorld.Ticks);
             session.ColumnLooks.OnEvent(gameEvent, session.GameWorld.Ticks, session.GameWorld.Gorm?.Position);
             session.WeaponView.OnEvent(gameEvent);
@@ -48,6 +54,7 @@ internal sealed class RunEvents
             session.GroundQuake.OnEvent(gameEvent);
             session.StartRoar(gameEvent);
             session.ScreenEffects.OnEvent(gameEvent);
+            session.HealSigns.OnEvent(gameEvent);
             session.Notices.OnEvent(gameEvent);
             session.EquipmentCard.OnEvent(gameEvent, session.Player.Id);
             hud?.OnEvent(gameEvent, session.Player.Id);
@@ -67,6 +74,9 @@ internal sealed class RunEvents
             session.BatView.Tick(session.GameWorld.Bats);
             session.GormView.Tick(session.GameWorld.Gorm);
 
+            // The healing signs of the crypt warden's ring count in ticks too (issue #1608).
+            session.HealSigns.Tick(session.GameWorld);
+
             // The messages over the crosshair count in ticks too, and wait with the world.
             session.Notices.Tick();
         }
@@ -79,6 +89,19 @@ internal sealed class RunEvents
         {
             session.ProjectileView.Tick(session.GameWorld.Projectiles);
             session.ThrownKnifeView.Tick(session.GameWorld);
+        }
+    }
+
+    // The mark of a shot in stone (issues #858, #793) and the sparks of an attack that bounced off (issue #1584): at a door
+    // the mark goes onto what is drawn there, or there is none (issue #1569).
+    private void MarkHit(GameEvent gameEvent)
+    {
+        var world = session.GameWorld;
+        var place = session.StrikeView.OnEvent(gameEvent, world.Doors, door =>
+            drawnDoors.TryGetValue(door, out var drawn) ? drawn : drawnDoors[door] = assets.DrawnOf(door, world.Surfaces));
+        if (gameEvent is BulletImpact impact && place is not null)
+        {
+            session.ImpactMarks.Put(impact.Weapon, place);
         }
     }
 

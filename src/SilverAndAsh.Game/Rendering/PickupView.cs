@@ -107,7 +107,7 @@ internal sealed class PickupView
     /// Equipment lying in the level (issues #317, #825): it floats freely, turning slowly, and shimmers in the colour of
     /// its tier so it can be found - the piece lights up in steps, a glow of dots pulses on the floor below it and small
     /// sparks rise round it. No plate under it. A weapon in the table of <see cref="WeaponLoot"/> lies as its own model
-    /// (the silver blade, tip lifted; the throwing knives as three knives, tips together at the bottom, issue #841); any
+    /// (front down by <see cref="WeaponLoot.TipDownDegrees"/>; the throwing knives as three knives, tips together at the bottom, issue #841); any
     /// other weapon is a bar - long and thin for a melee weapon, short and thick for a ranged one. An item lies as its model
     /// too (issue #1349) and is a small box only where its file did not load. How it pulses is <see cref="LootShimmer"/>, driven by the world's
     /// <paramref name="ticks"/> (a photo of the same tick looks the same); here it is only drawn. Call between

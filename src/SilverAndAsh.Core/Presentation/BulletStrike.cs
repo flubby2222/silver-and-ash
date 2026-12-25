@@ -1,5 +1,6 @@
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Presentation;
 
@@ -171,12 +172,18 @@ public sealed class BulletStrike
     ];
 
     private readonly Particle[] _particles = new Particle[ParticleCount];
+    private readonly int _holeShown = (1 << HoleSquareCount) - 1;
     private float _seconds;
     private bool _fresh = true;
 
-    /// <summary>Makes a strike at <paramref name="point"/> on a surface facing <paramref name="normal"/>, with its random numbers from <paramref name="seed"/>.</summary>
-    public BulletStrike(Vector3 point, Vector3 normal, uint seed)
+    /// <summary>
+    /// Makes a strike at <paramref name="point"/> on a surface facing <paramref name="normal"/>, with its random numbers from
+    /// <paramref name="seed"/>. <paramref name="sparksOnly"/>: an attack bouncing off a body (issue #1584) - flash, sparks
+    /// and light, but no stone dust, splinters or hole.
+    /// </summary>
+    public BulletStrike(Vector3 point, Vector3 normal, uint seed, bool sparksOnly = false)
     {
+        SparksOnly = sparksOnly;
         Point = point;
         Normal = normal.LengthSquared() > 1e-8f ? Vector3.Normalize(normal) : Vector3.UnitY;
         Seed = seed;
@@ -190,6 +197,29 @@ public sealed class BulletStrike
         MakeParticles(ref dice);
         HoleTurn = (int)(dice.Next() * 4f) & 3;
     }
+
+    /// <summary>A strike where <paramref name="place"/> puts it: only the squares of the hole that lie on surface there.</summary>
+    public BulletStrike(MarkPlace place, uint seed)
+        : this((place ?? throw new ArgumentNullException(nameof(place))).Point, place.Normal, seed)
+    {
+        Place = place;
+        Span<StrikeSquare> squares = stackalloc StrikeSquare[HoleSquareCount];
+        FillHole(squares);
+        for (var index = 0; index < HoleSquareCount; index++)
+        {
+            var onSurface = squares[index].Centre - (Normal * Hole[index].Lift);
+            if (!place.Supports(onSurface))
+            {
+                _holeShown &= ~(1 << index);
+            }
+        }
+    }
+
+    /// <summary>Where the picture put the strike; null for one made from a point and a normal.</summary>
+    public MarkPlace? Place { get; }
+
+    /// <summary>Whether this strike is only flash and sparks (no dust, splinters or hole).</summary>
+    public bool SparksOnly { get; }
 
     /// <summary>The place of the hit in the world, in metres.</summary>
     public Vector3 Point { get; }
@@ -216,10 +246,10 @@ public sealed class BulletStrike
     public bool IsActive => Tick <= EffectLastTick;
 
     /// <summary>Whether the hole is still there (the strike is removed when it is not).</summary>
-    public bool HasHole => Tick >= HoleFirstTick && Tick <= HoleLastTick;
+    public bool HasHole => !SparksOnly && Tick >= HoleFirstTick && Tick <= HoleLastTick;
 
     /// <summary>Whether there is anything left to show of this strike, the hole included.</summary>
-    public bool IsAlive => Tick <= HoleLastTick;
+    public bool IsAlive => Tick <= (SparksOnly ? EffectLastTick : HoleLastTick) && (Place?.IsStillThere ?? true);
 
     /// <summary>The palette colour of <paramref name="shade"/>.</summary>
     public static (byte R, byte G, byte B) Colour(StrikeShade shade) => Colours[(int)shade].Colour;
@@ -318,7 +348,7 @@ public sealed class BulletStrike
         {
             foreach (var particle in _particles)
             {
-                if (particle.Kind == kind && particle.SquareAt(this, Tick) is { } square)
+                if (particle.Kind == kind && (!SparksOnly || kind == StrikeKind.Spark) && particle.SquareAt(this, Tick) is { } square)
                 {
                     squares[count++] = square with { Size = SquareSide(square.Size, Vector3.Distance(eye, square.Centre)) };
                 }
@@ -339,6 +369,22 @@ public sealed class BulletStrike
             return 0;
         }
 
+        Span<StrikeSquare> all = stackalloc StrikeSquare[HoleSquareCount];
+        FillHole(all);
+        var count = 0;
+        for (var index = 0; index < all.Length; index++)
+        {
+            if ((_holeShown & (1 << index)) != 0)
+            {
+                squares[count++] = all[index];
+            }
+        }
+
+        return count;
+    }
+
+    private void FillHole(Span<StrikeSquare> squares)
+    {
         for (var index = 0; index < Hole.Length; index++)
         {
             var (across, up, size, lift, shade) = Hole[index];
@@ -349,8 +395,6 @@ public sealed class BulletStrike
 
             squares[index] = new StrikeSquare(Point + (Across * across) + (Up * up) + (Normal * lift), size, shade);
         }
-
-        return Hole.Length;
     }
 
     private static readonly StrikeKind[] PaintOrder = [StrikeKind.Dust, StrikeKind.Chip, StrikeKind.Spark];
@@ -492,16 +536,56 @@ public sealed class BulletStrikes
         }
     }
 
-    /// <summary>A game event: a bullet impact of a weapon that makes a strike puts one at the place of the hit; everything else is ignored.</summary>
-    public void OnEvent(GameEvent gameEvent)
+    /// <summary>
+    /// A game event where no door is around: see the overload with the doors.
+    /// </summary>
+    public void OnEvent(GameEvent gameEvent) => OnEvent(gameEvent, [], static _ => new DrawnSurface());
+
+    /// <summary>
+    /// The one way a game event becomes a strike. A bullet impact of a weapon that makes one puts it where
+    /// <see cref="DoorMarks.Place"/> says (issue #1569: at a door on what is drawn there, or nowhere); an attack bouncing off
+    /// a body (issue #1584) throws flash and sparks where it bounced; everything else is ignored. Returns where the mark of
+    /// a bullet impact goes - of a stake or a knife too, which have marks of their own -, null when the event leaves none.
+    /// </summary>
+    public MarkPlace? OnEvent(GameEvent gameEvent, IReadOnlyList<Door> doors, Func<Door, DrawnSurface> drawnOf)
     {
-        if (gameEvent is BulletImpact impact && Makes(impact.Weapon))
+        if (gameEvent is BulletImpact impact)
         {
-            _strikes.Add(new BulletStrike(impact.Point, impact.Normal, SeedFor(impact.Point, _made++)));
-            if (_strikes.Count > MaxStrikes)
+            var place = DoorMarks.Place(impact, doors, drawnOf);
+            if (place is not null)
             {
-                _strikes.RemoveAt(0);
+                Put(impact.Weapon, place);
             }
+
+            return place;
+        }
+
+        if (gameEvent is AttackDeflected off)
+        {
+            Add(new BulletStrike(off.Point, off.Normal, SeedFor(off.Point, _made++), sparksOnly: true));
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The strike of a shot of <paramref name="weapon"/> at <paramref name="place"/>; nothing for a weapon without a strike.
+    /// </summary>
+    public void Put(WeaponKind weapon, MarkPlace place)
+    {
+        ArgumentNullException.ThrowIfNull(place);
+        if (Makes(weapon))
+        {
+            Add(new BulletStrike(place, SeedFor(place.Point, _made++)));
+        }
+    }
+
+    private void Add(BulletStrike strike)
+    {
+        _strikes.Add(strike);
+        if (_strikes.Count > MaxStrikes)
+        {
+            _strikes.RemoveAt(0);
         }
     }
 

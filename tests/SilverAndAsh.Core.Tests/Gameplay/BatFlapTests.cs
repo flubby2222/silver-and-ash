@@ -58,7 +58,7 @@ public class BatFlapTests
     [Fact]
     public void A_bat_too_far_away_to_notice_a_player_does_not_flap()
     {
-        var world = new GameWorld(LevelParser.Parse("P........B"));
+        var world = new GameWorld(LevelParser.Parse("P.........B")); // 20 m: farther than its sight range of 19 m (issue #1573)
 
         var events = Run(world, 2 * Second);
 
