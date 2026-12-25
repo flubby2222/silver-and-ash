@@ -15,9 +15,11 @@ namespace SilverAndAsh.Core.Presentation;
 public readonly record struct LootLie(float? Length, float Lowest);
 
 /// <summary>
-/// The weapons that lie on the floor as their own model instead of a bar (issues #825, #841): one entry per weapon
+/// The weapons that lie on the floor as their own model instead of a bar (issues #825, #841, #999): one entry per weapon
 /// says how its model lies. Which file, which parts and how the file is laid and lifted comes from the weapon's small
 /// picture (<see cref="WeaponPicture.ModelOf"/>) - loot is the same piece, only in the world and at a length in metres.
+/// Where the file of the hand is no good on the floor (the club, the axe and the whip), the weapon has a loot file of its
+/// own, laid and lifted like every other (<see cref="ModelOf"/>).
 /// It turns, bobs and lights up like every piece of loot (<see cref="LootShimmer"/>). A weapon without an entry keeps
 /// its bar. Every number of the look stands here; the game only draws what this class works out.
 /// <para>
@@ -49,6 +51,19 @@ public static class WeaponLoot
             [WeaponKind.Rifle] = new(RifleLength, Lowest),
             [WeaponKind.Blunderbuss] = new(BlunderbussLength, Lowest),
             [WeaponKind.ThrowingKnives] = new(Length: null, Lowest: 0f),
+            [WeaponKind.Club] = new(MeleeLength, Lowest),
+            [WeaponKind.HuntersAxe] = new(MeleeLength, Lowest),
+            [WeaponKind.Whip] = new(MeleeLength, Lowest),
+        }.ToImmutableDictionary();
+
+    // The loot files of issue #999 (tools/models/drop_waffen.py): one part each, named as in the trial piece. They have
+    // the axes of every weapon file (length +z, broad side to the sides), so they are turned tip to the right without a roll.
+    private static readonly ImmutableDictionary<WeaponKind, WeaponPictureModel> OwnFiles =
+        new Dictionary<WeaponKind, WeaponPictureModel>
+        {
+            [WeaponKind.Club] = Own("club_drop.glb", "club_drop"),
+            [WeaponKind.HuntersAxe] = Own("axe_drop.glb", "axe_drop"),
+            [WeaponKind.Whip] = Own("whip_drop.glb", "whip_drop_b"),
         }.ToImmutableDictionary();
 
     /// <summary>The weapons that lie as their model.</summary>
@@ -57,8 +72,12 @@ public static class WeaponLoot
     /// <summary>How the model of <paramref name="kind"/> lies, or null if it lies as a bar.</summary>
     public static LootLie? LieOf(WeaponKind kind) => Lies.TryGetValue(kind, out var lie) ? lie : null;
 
-    /// <summary>The model of <paramref name="kind"/> lying as loot (file, parts, copies, lift of the tip), or null if it lies as a bar.</summary>
-    public static WeaponPictureModel? ModelOf(WeaponKind kind) => Lies.ContainsKey(kind) ? WeaponPicture.ModelOf(kind) : null;
+    /// <summary>
+    /// The model of <paramref name="kind"/> lying as loot (file, parts, copies, lift of the tip), or null if it lies as a
+    /// bar: its own loot file where it has one, otherwise the model of its picture.
+    /// </summary>
+    public static WeaponPictureModel? ModelOf(WeaponKind kind) =>
+        Lies.ContainsKey(kind) ? OwnFiles.GetValueOrDefault(kind) ?? WeaponPicture.ModelOf(kind) : null;
 
     /// <summary>
     /// Where each copy of the model of <paramref name="kind"/> stands in the piece: one matrix per copy, the file's own
@@ -71,7 +90,7 @@ public static class WeaponLoot
     public static IReadOnlyList<Matrix4x4> Frames(WeaponKind kind, IReadOnlyCollection<Vector3> corners)
     {
         ArgumentNullException.ThrowIfNull(corners);
-        if (LieOf(kind) is not { } lie || WeaponPicture.ModelOf(kind) is not { } model)
+        if (LieOf(kind) is not { } lie || ModelOf(kind) is not { } model)
         {
             throw new ArgumentOutOfRangeException(nameof(kind), kind, "This weapon has no model lying as loot.");
         }
@@ -103,4 +122,7 @@ public static class WeaponLoot
         var raise = Matrix4x4.CreateTranslation(0f, lie.Lowest - bottom, 0f);
         return [.. model.Copies.Select(copy => copy * upright * raise)];
     }
+
+    private static WeaponPictureModel Own(string file, string part) =>
+        new(file, [new RigPart(part, null)], [Matrix4x4.CreateRotationY(MathF.PI / 2f)], WeaponPicture.TiltDegrees);
 }

@@ -71,6 +71,36 @@ public class WellPlacementTests
     }
 
     [Fact]
+    public void In_a_thousand_levels_the_well_and_the_teleporters_never_stand_in_each_others_way()
+    {
+        // Issues #979 and #1571: the start teleporter stands in a corner of the start room, the well in another room, and
+        // the midway teleporter comes last and keeps clear of the well.
+        var withWell = 0;
+        var cornered = 0;
+        var built = Levels.Value.Concat(Enumerable.Range(Levels.Value.Length, 1000 - Levels.Value.Length)
+            .Select(seed => new LevelZero(Templates).Build(seed, Balance.Default)));
+        foreach (var level in built)
+        {
+            var start = level.Teleporters!.Single(teleporter => teleporter.Site == TeleporterSite.Start);
+            cornered += start.Facing != default ? 1 : 0;
+            if (level.Well is not { } well)
+            {
+                continue;
+            }
+
+            withWell++;
+            Assert.True(level.Rooms[well.Room].Kind != RoomKind.Start, $"Seed {level.Seed}: the well stands in the start room.");
+            Assert.All(level.Teleporters!, teleporter => Assert.True(
+                Math.Max(Math.Abs(teleporter.X - well.X), Math.Abs(teleporter.Z - well.Z)) >= 2,
+                $"Seed {level.Seed}: well at ({well.X}, {well.Z}), {teleporter.Site} teleporter at ({teleporter.X}, {teleporter.Z})."));
+        }
+
+        // Not empty: the case is the start teleporter in its corner in levels that have a well.
+        Assert.True(withWell >= 700, $"Only {withWell} of 1000 levels have a well.");
+        Assert.True(cornered >= 900, $"Only {cornered} of 1000 start teleporters stand in a corner.");
+    }
+
+    [Fact]
     public void The_well_stands_in_a_quiet_room_amid_eight_floor_cells_of_it_away_from_chests_and_the_start()
     {
         foreach (var level in Levels.Value.Where(level => level.Well is not null))

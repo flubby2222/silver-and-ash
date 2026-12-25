@@ -6,7 +6,7 @@ namespace SilverAndAsh.Core.World;
 /// room, so enemies never have to come out next to it, not the antechamber, and not the start room (issue #1571) - whose eight neighbours are floor of the same room too (no wall,
 /// no door), with no chest and no teleporter in that block. A level where no other room has such a cell has no well. Rolled with its own random numbers
 /// from the seed, after the chests and teleporters: it never shifts rooms, enemies, chests or teleporters, and the same
-/// seed always gives the same well.
+/// seed always gives the same well. The midway teleporter comes after it and keeps clear of it (issue #979).
 /// </summary>
 public static class WellPlacement
 {
