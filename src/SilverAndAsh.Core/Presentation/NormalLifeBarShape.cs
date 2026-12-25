@@ -14,7 +14,8 @@ public static class NormalLifeBarShape
     private static readonly HudColor SteelLight = new(163, 175, 187);
     private static readonly HudColor SteelMiddle = new(126, 144, 165);
     private static readonly HudColor SteelDark = new(73, 83, 112);
-    private static readonly HudColor BloodLight = new(225, 58, 48);
+    /// <summary>The fresh blood of a life bar, written here alone: the bars of the elites take it from here too.</summary>
+    public static readonly HudColor BloodLight = new(225, 58, 48);
     private static readonly HudColor Blood = new(200, 30, 40);
     private static readonly HudColor BloodDark = new(150, 20, 30);
     private static readonly HudColor EmptyFirst = new(16, 11, 20);
