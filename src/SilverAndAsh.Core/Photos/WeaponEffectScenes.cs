@@ -25,6 +25,7 @@ internal static class WeaponEffectScenes
 
     /// <summary>
     /// The clips: every card, the equipment page and the HUD's weapon fields over two seconds - one round of every effect.
+    /// The equipment page is filmed without the pointer's card, which would hide the box of the hunting axe.
     /// </summary>
     public static IEnumerable<MotionScene> Clips() => All()
         .Where(scene => scene.Name.StartsWith("effect-card-", StringComparison.Ordinal)
@@ -33,7 +34,7 @@ internal static class WeaponEffectScenes
         .Select(scene => new MotionScene(
             $"{scene.Name}-moves",
             $"Two seconds of {scene.Name}: the effects on the weapon pictures move (issue #1580).",
-            studio => scene.Build(studio) with { Ticks = WeaponEffectPicture.LoopTicks }));
+            studio => scene.Build(studio) with { Ticks = WeaponEffectPicture.LoopTicks, InventoryPointed = null }));
 
     public static IEnumerable<PhotoScene> All() =>
     [
