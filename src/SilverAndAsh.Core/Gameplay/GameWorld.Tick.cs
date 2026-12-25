@@ -76,8 +76,7 @@ public sealed partial class GameWorld
     }
 
     /// <summary>
-    /// The tick of <paramref name="player"/> itself: moving, its weapons and menus. A sealed room keeps them in; a weapon
-    /// dropped from the inventory lies where they stood.
+    /// The tick of <paramref name="player"/> itself: moving, its weapons and menus. A sealed room keeps them in.
     /// </summary>
     private void MovePlayer(Player player, PlayerInput input)
     {
@@ -86,11 +85,6 @@ public sealed partial class GameWorld
         player.Tick(input);
         _events.AddRange(player.Events);
         KeepInSealedRoom(player, sealedIn);
-
-        foreach (var dropped in player.Events.OfType<WeaponDropped>())
-        {
-            _equipmentDrops.Add(new WeaponDrop(_nextEquipmentDropId++, dropped.Kind, dropped.Position, dropped.Ranged));
-        }
     }
 
     /// <summary>
