@@ -76,7 +76,7 @@ internal sealed class ScreenPainter
                 }
                 else
                 {
-                    EscMenu.Draw(escMenu);
+                    EscMenu.Draw(escMenu, (float)session.Player.Health / session.Player.MaxHealth);
                 }
 
                 break;

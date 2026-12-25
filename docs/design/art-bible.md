@@ -612,6 +612,15 @@ Regel für die Betäubung an einem Gegner, im Spiel seit Issue #778 (abgenommen 
 
 ## Menüs (entschieden, Issue #351)
 
+**Seit dem 25.12.2026 (Issue #1631) gilt für Pausenmenü, Titel, Frage vor dem Beenden, Einstellungen und Reisefenster die gotische Tafel** (Entwurf B aus #1577; Urteil des Menschen zum HUD-Stil: „Wird der neue standard.“). C2 gilt darunter nur noch für Karte und Ausrüstung, bis deren eigenes Issue sie umstellt.
+
+- **Ein Baustein:** `TafelParts` (`Core`) mit den Teilen aus `tools/menu/menue_tafel.py`. Kein Fenster zeichnet einen eigenen Rahmen.
+- **Form:** ein gerader Körper aus dunklem Grund (80 % deckend) mit Silberfassung, darüber ein Spitzbogen. Schmale Tafeln (240) tragen die hohe Lanzette (Anstieg 160), breite (454, 654) einen flachen Bogen (8, 12), damit er in 480 Zeilen Platz hat.
+- **Nieten sind Pflicht:** an den Bogenansätzen, an der Spitze, an den unteren Ecken und an den geraden Seiten höchstens alle 130 Einheiten eine.
+- **Kopf und Linie:** Die Überschrift (3-fach) steht in der Tafel, darunter eine Silberlinie mit Spitzen (180 breit); bei Einstellungen und Reisefenster trennen die vorhandenen Überschriften.
+- **Auswahl:** die goldene Lanze (spitz an beiden Enden) mit goldener Schrift; alle übrigen Einträge hell. Zeilen unter 33 Höhe nehmen die kleine Lanze, gestaucht wird sie nicht.
+- **Pausenmenü:** links, das Spiel bleibt rechts unter einem leichten Schleier sichtbar. Im Bogen vier Spitzbogenfenster aus rotem Glas, jedes ein Viertel des Lebens, von unten gefüllt.
+
 **Gewählt: C2 „Schlank“ (Runde 2); vom Menschen am 18.11.2026 abgenommen.** Er hat nur „C2 Schlank“ gesagt; was er an C2 mag, hat er nicht begründet. Vorlage: `design/proben/grafik/menue/runde2/menue_r2.py` (Fassung `P_SCHLANK`, Blatt `blatt-menue-r2.png`, 854 × 480). C2 ist die Form von C aus Runde 1 (HUD-Silberfassung, Schrift A „Kapitell“), schlanker gesetzt:
 
 - **Schmale, hohe Tafeln:** Halbbreite 120 px, also 240 px breit (Runde 1: 300 px). Einträge im Abstand von 62 px, Cursor 36 px hoch.
