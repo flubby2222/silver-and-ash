@@ -33,6 +33,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Kein Brunnen mehr im Startraum (#1571):** Sirius' Relief steht nie mehr in dem Raum, in dem der Lauf beginnt. Findet sich kein anderer Platz, hat die Ebene keinen Brunnen (etwa jede fünfte).
 - **Einschlaglöcher schweben nicht mehr am Türrahmen (#1569):** Löcher, Funken und Pflock-Spuren liegen an Türen jetzt auf dem gezeichneten Stein, Flügel oder Gitter. Geht ein Schuss dort ins Leere, bleibt keine Marke.
 - **Keine leeren Kisten mehr (#1568):** Kisten stehen nur noch in Schatz- und Geheimräumen, drei je Ebene, und jede gibt eine Waffe oder einen Gegenstand.
+- **Silberner Rosenkranz hängt aufrecht (#1588):** Als Beute, in der Kiste und im Ausstellungsraum schwebt er jetzt mit der Schlaufe oben und dem Kreuz unten
 
 ## [0.14.0] – 2026-12-25 – Kreative Überarbeitung
 
