@@ -484,7 +484,10 @@ foreach ($effect in $effects) {
         # Last, so that the status 'design' only lands on a commit that may be merged.
         $gate = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tools/design-sperre.ps1'
         $answer = & powershell -NoProfile -ExecutionPolicy Bypass -File $gate -Number $pr.number -Repo $repo -StatusSetzen
-        if ($LASTEXITCODE -ne 0) { Block ("Blocked: design gate.`n" + ($answer -join "`n")) }
+        # Exit code 0 alone is not enough, a script that broke off can have it too: the answer must say that it is free.
+        if ($LASTEXITCODE -ne 0 -or @($answer | Where-Object { $_ -cmatch "^Design-Sperre: PR #$($pr.number) ist frei\." }).Count -eq 0) {
+            Block ("Blocked: design gate.`n" + ($answer -join "`n"))
+        }
     }
     catch {
         Block "Blocked: could not verify the pull request before merging ($($_.Exception.Message)). Nothing was merged."
