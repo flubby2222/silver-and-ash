@@ -2,7 +2,8 @@
 
   <Python mit numpy, etwa das von Blender> pruefen.py <Modellordner> [--gegenprobe]
 
-Erwartet darin auch door_frame_normal_a.glb und door_frame_locked_a.glb. --gegenprobe verschiebt die Fluegel um 4 cm zum
+Erwartet darin auch door_locked.glb, door_frame_normal_a.glb und door_frame_locked_a.glb (Runde 3: vorn Spitzbogen, hinten
+offene Nische; Eisen- und Gittertuer oeffnen nur nach -z). --gegenprobe verschiebt die Fluegel um 4 cm zum
 Pfosten: dann MUSS der Schwenk Schnitte melden. +Grad oeffnet nach +z (zum Spieler), -Grad nach -z."""
 import os
 import sys
@@ -13,7 +14,7 @@ HIER = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HIER, "..", "tueren-1574"))
 from messen import gedreht, laden, licht, offen, schnitte  # noqa: E402,F401
 
-AUF_GITTER = 85
+AUF_GITTER, AUF_EISEN = 85, 80
 
 
 def rollen(tri, grad):
@@ -36,6 +37,9 @@ def stellung(F, art, grad, riegel=1.0, versatz=0.0, ohne=()):
             achse = F["leaf"][0]
             t = tri + T - achse + (np.array((0.13 * riegel, 0, 0)) if name == "bolt" else 0)
             aus[name] = gedreht(achse + np.array((versatz, 0, 0)), t, grad)
+        elif art == "door_locked":
+            achse = F["leaf"][0]
+            aus[name] = gedreht(achse + np.array((versatz, 0, 0)), tri + T - achse, grad)
         else:
             links = name == "leaf_b"
             achse = F["leaf_b" if links else "leaf_a"][0]
@@ -51,13 +55,13 @@ def alle(a, b):
 def schwenk(F, art, stein, grade, versatz=0.0):
     treffer = {}
     for g in grade:
-        W = stellung(F, art, float(g), 1.0, versatz, ohne=("padlock", "shackle", "bail"))
+        W = stellung(F, art, float(g), 1.0, versatz, ohne=("padlock", "shackle", "bail", "lock"))
         paare = [(n, "Rahmen", alle(W[n], stein)) for n in W if n != "pintle"]
         if art == "door_gate":
             q = alle(W["leaf"], W["pintle"])
             d = np.hypot(q[:, 0] - F["leaf"][0][0], q[:, 2] - F["leaf"][0][2])
             paare.append(("leaf", "Kloben", q[d > 0.0285]))      # der Zapfen steckt im Auge, das ist gewollt
-        else:
+        elif art != "door_locked":
             rechts = np.concatenate([W[n] for n in W if n != "leaf_b"])
             paare.append(("Fluegel", "Fluegel", alle(rechts, W["leaf_b"])))
         for a, b, q in paare:
@@ -76,13 +80,16 @@ def main():
     ordner, versatz = sys.argv[1], 0.04 if "--gegenprobe" in sys.argv else 0.0
     lade = lambda n: laden(os.path.join(ordner, n + ".glb"))      # noqa: E731
     stein = {n: np.concatenate([tri + T for T, tri, _ in lade(n).values()]) for n in ("door_frame_normal_a", "door_frame_locked_a")}
-    H, B, G = lade("door_merchant"), lade("door_loot"), lade("door_gate")
+    H, B, G, E = lade("door_merchant"), lade("door_loot"), lade("door_gate"), lade("door_locked")
+    zeigen("Eisen 0..-80 Grad im neuen Rahmen", schwenk(E, "door_locked", stein["door_frame_locked_a"], range(-AUF_EISEN, 1), versatz))
     zeigen("Haendler -90..+90 Grad im Rahmen der Holztuer", schwenk(H, "door_merchant", stein["door_frame_normal_a"], range(-90, 91), versatz))
     zeigen("Beuteraum -90..0 Grad (vom Spieler weg)", schwenk(B, "door_loot", stein["door_frame_normal_a"], range(-90, 1), versatz))
     zeigen("Beuteraum 0..+90 Grad (zum Spieler)", schwenk(B, "door_loot", stein["door_frame_normal_a"], range(0, 91), versatz))
-    zeigen("Gitter 0..-85 Grad im Rahmen der Eisentuer", schwenk(G, "door_gate", stein["door_frame_locked_a"], range(-AUF_GITTER, 1), versatz))
+    zeigen("Gitter 0..-85 Grad im neuen Rahmen", schwenk(G, "door_gate", stein["door_frame_locked_a"], range(-AUF_GITTER, 1), versatz))
     if versatz:
         return
+    zeigen("Eisen 0..-80 Grad im Rahmen der Holztuer", schwenk(E, "door_locked", stein["door_frame_normal_a"], range(-AUF_EISEN, 1)))
+    zeigen("Eisen 0..+80 Grad (zum Spieler) im neuen Rahmen", schwenk(E, "door_locked", stein["door_frame_locked_a"], range(0, AUF_EISEN + 1)))
     zeigen("Gitter 0..-85 Grad im Rahmen der Holztuer", schwenk(G, "door_gate", stein["door_frame_normal_a"], range(-AUF_GITTER, 1)))
     # Entriegeln: Der Riegel schwenkt um den rechten Zapfen nach unten, frei von Haken, Baendern und Schlagleiste
     t = {}
@@ -103,8 +110,8 @@ def main():
             m = np.all(B3[:, :, :2].min(1) <= hi[:2], 1) & np.all(B3[:, :, :2].max(1) >= lo[:2], 1) & (B3[:, :, 2].max(1) <= hi[2])
             print("%s: %s auf %s, Abstand %.1f mm" % (art, a, b, (za - B3[m][:, :, 2].max()) * 1000))
     # Luecken der geschlossenen Holztueren, gemessen wie in tueren-1574 (Luke eigens)
-    for name, F in (("Haendler", H), ("Beuteraum", B)):
-        T = np.concatenate([stein["door_frame_normal_a"]] + [tri + T for T, tri, _ in F.values()])
+    for name, F in (("Haendler", H), ("Beuteraum", B), ("Eisen", {k: v for k, v in E.items() if k != "lock"})):
+        T = np.concatenate([stein["door_frame_locked_a" if name == "Eisen" else "door_frame_normal_a"]] + [tri + T for T, tri, _ in F.values()])
         M = offen(T, (0, 1.6, 6), -0.87, 0.87, 3.3) * 0.002 * 0.002 * 1e4
         y, x = (np.arange(M.shape[0]) + 0.5) * 0.002, (np.arange(M.shape[1]) + 0.5) * 0.002 - 0.87
         L = np.ix_((y > 1.40) & (y < 1.80), (x > 0.05) & (x < 0.70))
