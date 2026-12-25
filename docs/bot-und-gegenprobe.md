@@ -171,18 +171,18 @@ Sonst werden innere Zeitgeber der Gegner nicht gelesen (nur der gezeigte Fortsch
 
 **Messung #809** (Seeds 1..40, vorher → nachher; STUCK, TICK LIMIT und Siege waren vorher und nachher bei allen fünf Waffen 0): Median geräumter Kampfräume SilverBlade 3 → 3, Pistol 3 → 3, HuntersAxe 3,5 → 3, Whip 3,5 → 3, StakeCrossbow 3 → 2,5; Median der Dauer 60,5 → 64,5 s, 65,2 → 59,7 s, 68,2 → 63,4 s, 71,4 → 65,6 s, 83,3 → 65,0 s. Die Zahlen sind eine Messung, kein Ziel. Der Bot weiß jetzt weniger als zuvor (nichts über Gegner hinter Wänden) und kommt im Median gleich weit oder eine halbe Raumstufe kürzer; die Läufe enden weiter nur durch den Tod.
 
-**Messung #1514** (Seeds 1..40, alle fünf Waffen, vorher `main` bd02ddf0 → nachher; vorher und nachher 0 Befunde, 0 STUCK, 0 TICK LIMIT; gemessen vor der Korrektur der Umkreis-Seite beim Gruftwächter, Test von PR #1549):
+**Messung #1514** (Seeds 1..40, alle fünf Waffen, vorher `main` bd02ddf0 → nachher; vorher und nachher 0 Befunde, 0 STUCK, 0 TICK LIMIT; nachher neu gemessen am 25.12.2026 mit beiden Korrekturen der Umkreis-Seite; die Vorher-Werte stammen von bd02ddf0, das Spiel hat sich dazwischen geändert, die Spalten sind daher nur grob vergleichbar):
 
 | Waffe | Kampfräume zusammen | Median | Siege (von 40) | Gorm erreicht | Schaden je geräumtem Raum |
 |---|---|---|---|---|---|
-| Silberklinge | 125 → 237 | 3 → 6 | 0 → 40 | 4 → 40 | 42,0 → 1,9 |
-| Pistole | 108 → 235 | 3 → 6 | 0 → 39 | 0 → 39 | 42,0 → 4,1 |
-| Jägeraxt | 115 → 237 | 3 → 6 | 0 → 40 | 1 → 40 | 41,6 → 0,8 |
-| Peitsche | 105 → 236 | 3 → 6 | 0 → 39 | 0 → 39 | 42,6 → 2,0 |
-| Pflockarmbrust | 90 → 237 | 2 → 6 | 0 → 40 | 0 → 40 | 48,6 → 3,7 |
-| **zusammen** | **543 → 1182** | | **0 → 198 (von 200)** | **5 → 198** | **43,1 → 2,5** |
+| Silberklinge | 125 → 235 | 3 → 6 | 0 → 39 | 4 → 39 | 42,0 → 1,2 |
+| Pistole | 108 → 237 | 3 → 6 | 0 → 40 | 0 → 40 | 42,0 → 3,8 |
+| Jägeraxt | 115 → 237 | 3 → 6 | 0 → 40 | 1 → 40 | 41,6 → 0,9 |
+| Peitsche | 105 → 237 | 3 → 6 | 0 → 40 | 0 → 40 | 42,6 → 2,3 |
+| Pflockarmbrust | 90 → 235 | 2 → 6 | 0 → 39 | 0 → 39 | 48,6 → 3,3 |
+| **zusammen** | **543 → 1181** | | **0 → 198 (von 200)** | **5 → 198** | **43,1 → 2,3** |
 
-Letzte Schadensquelle der nicht gewonnenen Läufe: vorher Ghul 114, Geschoss 78, unbekannt 3, Gorm 4, Fledermaus 1; nachher Geschoss 1 (Seed 11, Peitsche), Ghul 1 (Seed 17, Pistole). Von Gorms 196 angesagten Stürmen dieser Läufe trifft keiner. Die Dauer eines Laufs steigt mit (Median je Waffe 50–62 s → 151–222 s), weil er viel weiter kommt. Gorms Kettenschwung meldet `GormSwung` erst am Ende des Schwungs, nicht im Tick des Treffers; dafür liest der Bot Gorms sichtbare Haltung und nennt „Gorm (swing)“.
+Letzte Schadensquelle der nicht gewonnenen Läufe: vorher Ghul 114, Geschoss 78, unbekannt 3, Gorm 4, Fledermaus 1; nachher Ghul 2 (Seed 15, Pflockarmbrust; Seed 17, Silberklinge). Von Gorms 196 angesagten Stürmen traf in der früheren Messung (vor den Korrekturen der Umkreis-Seite) keiner. Die Dauer eines Laufs steigt mit (Median je Waffe 50–62 s → 146–223 s), weil er viel weiter kommt. Gorms Kettenschwung meldet `GormSwung` erst am Ende des Schwungs, nicht im Tick des Treffers; dafür liest der Bot Gorms sichtbare Haltung und nennt „Gorm (swing)“.
 
 ### Hängende Gegner (`stuck`)
 
