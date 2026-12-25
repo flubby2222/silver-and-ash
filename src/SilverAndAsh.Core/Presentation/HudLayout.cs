@@ -64,6 +64,14 @@ public sealed record HudPicture(IReadOnlyList<HudPlacedPart> Parts, IReadOnlyLis
 
     /// <summary>The weapons shown as their turning model (issue #838), drawn after the parts and under the reload veils.</summary>
     public IReadOnlyList<HudPlacedModel> Models { get; init; } = [];
+
+    /// <summary>
+    /// The effects of the weapons shown (issue #1580), drawn behind their pictures - over the frames, under the models.
+    /// </summary>
+    public IReadOnlyList<HudPlacedEffect> Effects { get; init; } = [];
+
+    /// <summary>The names of weapon effects marked in their colour (issue #1580), drawn over the texts.</summary>
+    public IReadOnlyList<EffectMark> Marks { get; init; } = [];
 }
 
 /// <summary>
@@ -72,6 +80,13 @@ public sealed record HudPicture(IReadOnlyList<HudPlacedPart> Parts, IReadOnlyLis
 /// the pulse, <see cref="WeaponPicture.PhaseId"/>).
 /// </summary>
 public readonly record struct HudPlacedModel(WeaponKind Kind, HudRect Area, int Place);
+
+/// <summary>
+/// The effect of a weapon on the ground of its field (issue #1580, <see cref="WeaponEffectPicture"/>). A weapon without a
+/// turning model has a flat <paramref name="Sign"/> among the parts, which lies under the effect and is drawn once more
+/// over it, so the effect never covers it.
+/// </summary>
+public readonly record struct HudPlacedEffect(StatusKind Kind, HudRect Area, HudPlacedPart? Sign);
 
 /// <summary>
 /// The canvas the HUD is laid out on, in design pixels: as wide as the picture of the 3D world (issue #350) and
@@ -223,7 +238,9 @@ public sealed class HudLayout
     /// The weapons the game can draw as their turning model (issue #838): they get a <see cref="HudPlacedModel"/>
     /// instead of their flat sign. None while null.
     /// </param>
-    public HudPicture Arrange(HudReadout readout, string? toast, HudCanvas canvas, IReadOnlySet<WeaponKind>? turning = null)
+    /// <param name="toastEffect">The status effect of the weapon the toast names (issue #1580), or null.</param>
+    public HudPicture Arrange(
+        HudReadout readout, string? toast, HudCanvas canvas, IReadOnlySet<WeaponKind>? turning = null, StatusKind? toastEffect = null)
     {
         ArgumentNullException.ThrowIfNull(readout);
         var picture = new Builder(this);
@@ -246,10 +263,16 @@ public sealed class HudLayout
         ArrangeCurrency(picture, readout, canvas);
         if (toast is not null)
         {
-            ArrangeToast(picture, toast, ToastCorner(readout.IsMenuPageOpen, canvas));
+            ArrangeToast(picture, toast, toastEffect, ToastCorner(readout.IsMenuPageOpen, canvas));
         }
 
-        return new HudPicture(picture.Parts, picture.Texts) { ReloadVeils = picture.Veils, Models = picture.Models };
+        return new HudPicture(picture.Parts, picture.Texts)
+        {
+            ReloadVeils = picture.Veils,
+            Models = picture.Models,
+            Effects = picture.Effects,
+            Marks = picture.Marks,
+        };
     }
 
     /// <summary>
@@ -387,7 +410,15 @@ public sealed class HudLayout
             }
 
             // Only the picture, in the middle of the ground: the rounds stand above the row since issue #388.
+            var parts = picture.Parts.Count;
+            var texts = picture.Texts.Count;
             ArrangeWeaponPicture(picture, kind, weapon.IsSelected, ground, i, turning);
+            if (weapon.Effect is { } effect)
+            {
+                // A sign is the one part the picture of this field added; a letter (no sign at all) stays a text on top.
+                var sign = picture.Parts.Count > parts && picture.Texts.Count == texts ? picture.Parts[^1] : (HudPlacedPart?)null;
+                picture.Effects.Add(new HudPlacedEffect(effect, ground, sign));
+            }
         }
 
         // What stands above the row ends this line: Spacing above the ornament of the weapon frames.
@@ -691,14 +722,20 @@ public sealed class HudLayout
         - TextSize("0", PixelFont.NumberScale).Height - Spacing - TextSize("0", 1).Height;
 
     // The gold toast of what was just picked up.
-    private void ArrangeToast(Builder picture, string toast, (int X, int Y) corner)
+    private void ArrangeToast(Builder picture, string toast, StatusKind? effect, (int X, int Y) corner)
     {
         var ground = picture.Frame("frame_toast", corner.X, corner.Y).Inset(Rim);
         var eye = _parts["icon_toast_eye"];
         var text = TextSize(toast, 1);
         var x = Spread(ground.X, ground.Width, [eye.Width + SignGap + text.Width])[0];
         picture.Part("icon_toast_eye", x, Spread(ground.Y, ground.Height, [eye.Height])[0]);
-        picture.Text(toast, x + eye.Width + SignGap, Spread(ground.Y, ground.Height, [text.Height])[0], 1, HudTextColor.Pickup);
+        var textX = x + eye.Width + SignGap;
+        var textTop = Spread(ground.Y, ground.Height, [text.Height])[0];
+        picture.Text(toast, textX, textTop, 1, HudTextColor.Pickup);
+        if (EffectMarks.AtEnd(_font, toast, textX, textTop, effect) is { } mark)
+        {
+            picture.Marks.Add(mark);
+        }
     }
 
     private int StaminaBodyX(HudCanvas canvas) => (canvas.Width - _parts["frame_stamina"].Body.Width) / 2;
@@ -721,6 +758,10 @@ public sealed class HudLayout
         public List<HudRect> Veils { get; } = [];
 
         public List<HudPlacedModel> Models { get; } = [];
+
+        public List<HudPlacedEffect> Effects { get; } = [];
+
+        public List<EffectMark> Marks { get; } = [];
 
         // The part with its top left corner at a place of the canvas.
         public HudPlacedPart Part(string name, int x, int y, int? width = null)

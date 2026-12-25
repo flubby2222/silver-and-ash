@@ -197,6 +197,7 @@ Die Liste ersetzt nichts: Stil-Urteile zu Probestücken stehen weiter in [design
 | 128 | Klangmix: Gorm, Bossmusik und Truhe lauter, alles andere 4 dB leiser. Neue Klänge für Donnerbüchse, Gewehr, Silber und Levelaufstieg. *Erst ab der Version nach 0.14.0.* | #1582 | **[Zip]** Bosskampf, eine Truhe öffnen, mit beiden Gewehren schießen, Silber sammeln, eine Stufe aufsteigen | Sind Gorm, Boss und Truhe laut genug, und ist der Rest nicht zu leise? | offen | |
 | 129 | Beute: Die fünf Stufen in den Farben „Satz B“, überall gleich: Boden, Karte, Inventar, HUD, Kiste, Lebensbalken. Rare ist als Schrift hellblau. *Erst ab der Version nach 0.14.0.* | #1556 | **[Entwickler]** `dotnet run --project src/SilverAndAsh.Game -- --showroom` | Erkennst du die Stufe an der Farbe, auch Blau gegen Lila und Orange gegen Rot? Ist das helle Blau als kleine Schrift gut lesbar? | offen |  |
 | 130 | Kiste: Der Schein im Inneren ist vom ersten Moment an grün statt blassgelb und wechselt dann mit jedem Schlag. *Erst ab der Version nach 0.14.0.* | #1556 | **[Zip]** Spiel, Kiste öffnen | Passt das Grün am Anfang? | offen |  |
+| 139 | Je Waffeneffekt eine Bewegung auf dem Waffenbild, der Name in derselben Farbe. *Erst ab der Version nach 0.14.0.* | #1580 | **[Zip]** Waffe mit Effekt finden (Karte), aufheben, Waffenfeld unten rechts, [G] Inventar | Erkennt man alle fünf? Stört die Bewegung im Waffenfeld beim Spielen (vor allem Flame)? Passen die Farben, obwohl sie am Gegner anders sind? | offen | |
 
 ### Ohne Frage (nichts zu spielen)
 

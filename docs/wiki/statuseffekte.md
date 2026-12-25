@@ -2,7 +2,7 @@
 
 Fünf Effekte kann eine gefundene Waffe tragen; vier liegen auf dem getroffenen Gegner, einer wirkt auf den Spieler. Betäubung (Stun) steht ausführlich in [Trefferzustände](trefferzustaende.md), hier nur die Stelle im Ablauf. Werte stehen unter `balance:statusEffects` in [assets/balance.json](../../assets/balance.json).
 
-Gelesen wurden [WeaponEffects.cs](../../src/SilverAndAsh.Core/Gameplay/WeaponEffects.cs), [StatusEffects.cs](../../src/SilverAndAsh.Core/Gameplay/StatusEffects.cs), [CleansingFlame.cs](../../src/SilverAndAsh.Core/Gameplay/CleansingFlame.cs), [GraveChill.cs](../../src/SilverAndAsh.Core/Gameplay/GraveChill.cs), [Leech.cs](../../src/SilverAndAsh.Core/Gameplay/Leech.cs), [Stun.cs](../../src/SilverAndAsh.Core/Gameplay/Stun.cs) und in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs) `SetOffWeaponEffect`, `SetOffForEachHit`, `SetOff`, `ApplyStatus`, `BurnWithCleansingFlame`, `TickStatusEffects`; Gorms Verlangsamung in [GormPace.cs](../../src/SilverAndAsh.Core/Gameplay/GormPace.cs). Stand der Prüfung 2026-12-14, die Darstellung und Gorm 2026-12-24.
+Gelesen wurden [WeaponEffects.cs](../../src/SilverAndAsh.Core/Gameplay/WeaponEffects.cs), [StatusEffects.cs](../../src/SilverAndAsh.Core/Gameplay/StatusEffects.cs), [CleansingFlame.cs](../../src/SilverAndAsh.Core/Gameplay/CleansingFlame.cs), [GraveChill.cs](../../src/SilverAndAsh.Core/Gameplay/GraveChill.cs), [Leech.cs](../../src/SilverAndAsh.Core/Gameplay/Leech.cs), [Stun.cs](../../src/SilverAndAsh.Core/Gameplay/Stun.cs) und in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs) `SetOffWeaponEffect`, `SetOffForEachHit`, `SetOff`, `ApplyStatus`, `BurnWithCleansingFlame`, `TickStatusEffects`; Gorms Verlangsamung in [GormPace.cs](../../src/SilverAndAsh.Core/Gameplay/GormPace.cs). Stand der Prüfung 2026-12-14, die Darstellung und Gorm 2026-12-24, die Anzeige an der Waffe 2026-12-25.
 
 ## Woher ein Effekt kommt (ist so)
 
@@ -28,7 +28,9 @@ Während Gorm in Phase 2 brüllt, nimmt er keinen dieser Effekte an, und seine l
 
 ## Wie man sie sieht (ist so)
 
-Über einem lebenden Gegner mit Effekten stehen höchstens drei Zeilen mit der Restzeit ([EnemyStatusReadout.cs](../../src/SilverAndAsh.Core/Presentation/EnemyStatusReadout.cs)). Am Körper hat jeder Effekt eine eigene Form ([StatusLooks.cs](../../src/SilverAndAsh.Core/Presentation/StatusLooks.cs), gezeichnet in [StatusView.cs](../../src/SilverAndAsh.Game/Rendering/StatusView.cs)):
+**An der Waffe** (#1580, vorläufig): Jeder Effekt hat eine Farbe – Marked Koralle, Cleansing Flame („Flame“) Zitronengelb, Grave Chill („Chill“) Eisblau, Stun Gelbgrün, Leech Rosa. In ihr steht sein Name: auf der Karte (im Titel und im Effektblock), im Aufheben-Hinweis, in der Meldung „Picked up …“, im Inventar und in den Wertetafeln ([EffectMarks.cs](../../src/SilverAndAsh.Core/Presentation/EffectMarks.cs), [WeaponEffectLooks.cs](../../src/SilverAndAsh.Core/Presentation/WeaponEffectLooks.cs)). Auf dem Bild der Waffe läuft er zudem hinter der Waffe mit – auf der Karte, im Inventar und in den Waffenrahmen unten rechts: Marked ein Visier, das einrastet, Flame Flammen von unten, Chill Reif aus den Ecken mit Flocken, Stun Funken im Ring, Leech eine tropfende Kante ([WeaponEffectPicture.cs](../../src/SilverAndAsh.Core/Presentation/WeaponEffectPicture.cs), gezeichnet in [WeaponEffectPainter.cs](../../src/SilverAndAsh.Game/Rendering/WeaponEffectPainter.cs)). Waffen ohne Effekt sehen aus wie zuvor. Die Karte nennt außerdem die Chance je Treffer (bei Schrot je Kugel) – dieselbe Zahl, gegen die gewürfelt wird – und was der Effekt tut ([GearCards.cs](../../src/SilverAndAsh.Core/Presentation/GearCards.cs)).
+
+**Am Gegner:** Die Farben dort sind andere als an der Waffe. Über einem lebenden Gegner mit Effekten stehen höchstens drei Zeilen mit der Restzeit ([EnemyStatusReadout.cs](../../src/SilverAndAsh.Core/Presentation/EnemyStatusReadout.cs)). Am Körper hat jeder Effekt eine eigene Form ([StatusLooks.cs](../../src/SilverAndAsh.Core/Presentation/StatusLooks.cs), gezeichnet in [StatusView.cs](../../src/SilverAndAsh.Game/Rendering/StatusView.cs)):
 
 - Marked: ein Umriss um die Figur ([StatusOutlineView.cs](../../src/SilverAndAsh.Game/Rendering/StatusOutlineView.cs)).
 - Cleansing Flame: Flammen auf dem Körper, auch am größeren Ghul an seiner Größe ausgerichtet.
@@ -37,8 +39,6 @@ Während Gorm in Phase 2 brüllt, nimmt er keinen dieser Effekte an, und seine l
 - Leech: keine Zeile, denn es liegt nicht auf dem Gegner (`ApplyStatus` in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs) setzt es nie auf ihn).
 
 ## Geplant (nicht im Spiel)
-
-Farbiger Name und Auslöse-Chance auf der Karte ([Issue #1580](https://github.com/flubby2222/silver-and-ash/issues/1580)).
 
 Siehe [docs/design/trefferzustaende.md](../design/trefferzustaende.md); Einzelheiten und Abgrenzung in [Trefferzustände](trefferzustaende.md).
 
