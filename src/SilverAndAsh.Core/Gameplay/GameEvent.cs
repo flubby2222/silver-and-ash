@@ -135,7 +135,14 @@ public sealed record AttackDeflected(int TargetId, int PlayerId, WeaponKind Weap
 /// <paramref name="Point"/>; <paramref name="Normal"/> points out of the surface. The weapon is there for its own sound
 /// and mark (issue #203: a stake sticks in the stone where a bullet leaves a hole).
 /// </summary>
-public sealed record BulletImpact(Vector3 Point, Vector3 Normal, WeaponKind Weapon = WeaponKind.Pistol) : GameEvent;
+public sealed record BulletImpact(Vector3 Point, Vector3 Normal, WeaponKind Weapon = WeaponKind.Pistol) : GameEvent
+{
+    /// <summary>
+    /// Which way the shot flew when it hit (length 1), so the picture can put the mark on what it draws there
+    /// (issue #1569); zero if unknown.
+    /// </summary>
+    public Vector3 Direction { get; init; }
+}
 
 /// <summary>
 /// Training dummy <paramref name="DummyId"/> took <paramref name="Damage"/>; <paramref name="Critical"/> for a critical
@@ -364,6 +371,14 @@ public sealed record CryptWardenHit(int WardenId, int Damage, bool Critical = fa
 
 /// <summary>Crypt warden <paramref name="WardenId"/> reached 0 health.</summary>
 public sealed record CryptWardenDied(int WardenId) : GameEvent;
+
+/// <summary>
+/// The loot of crypt warden <paramref name="WardenId"/> fell from his belt (issue #1546), a while after his death, where
+/// he stood at <paramref name="Position"/> looking along <paramref name="Facing"/>. <paramref name="LootIds"/> and
+/// <paramref name="PickupIds"/> name what came down; each has its own drop event too. For the picture.
+/// </summary>
+public sealed record CryptWardenLootFell(
+    int WardenId, Vector3 Position, Vector3 Facing, IReadOnlyList<int> LootIds, IReadOnlyList<int> PickupIds) : GameEvent;
 
 /// <summary>
 /// Crypt warden <paramref name="WardenId"/> starts to draw back for its wide blow (issue #335). The blow follows exactly

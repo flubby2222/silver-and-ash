@@ -17,7 +17,7 @@ Ein Level ist ein Raster aus Zellen von 2 x 2 m mit je einer Boden- und einer De
 
 - Ein Kampfraum kann zur Arena werden: `RoomState.IsSealed` heißt, alle seine Türen sind versperrt, bis die Gegner tot sind. Beim Versiegeln kommen die Gegner aus Boden oder Decke (`balance:difficulty.emergeTime`).
 - Sind alle Gegner tot (und gibt es keine weitere Welle), wird der Raum geräumt (`ClearRooms`): die Gitter heben sich, ein Schlüssel kann in der Mitte liegen, und im Bossraum endet der Kampf und die Treppe fährt aus ([Beute](beute.md)). Das Versiegeln selbst (wann es auslöst) ist ungeprüft.
-- Ein Gegner, der näher als `balance:difficulty.playerDistance` an einem Spieler auftauchen würde, taucht in einer anderen Zelle auf ([GameWorld.Rooms.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Rooms.cs), `MoveAwayFromPlayers`).
+- Ein Gegner, dem ein Spieler während des Auftauchens näher als `balance:difficulty.playerDistance` kommen könnte (schnellster Laufweg eingerechnet: zwei Dashes, der Rest im Sprung), taucht in einer anderen Zelle auf, möglichst mit `balance:difficulty.spacing` zu den anderen Gegnern. Umgesetzt wird er nur im Tick des Verriegelns, solange er noch ganz verborgen ist; danach bleibt er, wo er auftaucht, #1573 ([GameWorld.Rooms.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Rooms.cs), `KeepAwayFromPlayers`).
 - Türen (`balance:doors`): Holztüren, Eisentüren (mit oder ohne Schloss) und die Bossraum-Tür haben eigene Öffnungszeiten; die Zeiten betreffen nach dem Kommentar nur das Bild, der Weg ist sofort frei. Die Bossraum-Tür schlägt zu (`bossCloseTicks`, `bossShutTick`). Gitter vor Arena-Türen (`balance:grates`): Fallzeit `fallTicks`, Hebezeit `liftTicks`, ein steigendes Gitter blockiert, bis es über `blockHeight` ist.
 
 ## Rissige Wände (ist so)
@@ -28,6 +28,12 @@ Nur ein voll aufgeladener Nahkampfschlag mit freier Schlaglinie bricht eine riss
 
 - Die ausgefahrene Wendeltreppe ist massiv: Sie hält jede Figur, Sicht und Schüsse in jeder Höhe auf ([StairsBody.cs](../../src/SilverAndAsh.Core/World/StairsBody.cs)).
 - Auch der Stein des Bosstors ist fest ([BossPortal.cs](../../src/SilverAndAsh.Core/World/BossPortal.cs)).
+
+## Wandstücke mit Tiefe (ist so)
+
+- Einzelne Wandfelder sind statt der glatten Wand ein Stück mit echter Tiefe: Fächerturm, Wandgrab, Einsturz, Wasserspeier, vermauertes Fenster und Schädelfries in hohen Räumen, Fächerstapel, niedriges Wandgrab und niedriger Einsturz unter niedrigen Decken ([WallTile.cs](../../src/SilverAndAsh.Core/World/WallTile.cs), `WallTileShape`).
+- Wo welches Stück steht, folgt aus dem Seed: wenige je Raum, jedes höchstens einmal, nicht an Türen, Truhen, Teleportern, Treppe, Brunnen oder neben einem festen Licht ([WallTilePlacement.cs](../../src/SilverAndAsh.Core/World/WallTilePlacement.cs)).
+- Die Stücke sind nur Bild: Die Wand hält Figuren, Sicht und Schüsse wie vorher auf ([WallTileLook.cs](../../src/SilverAndAsh.Core/Presentation/WallTileLook.cs), `WithHoles`). Keines bringt ein Licht mit.
 
 ## Gitter-Reise (Teleporter) (ist so)
 

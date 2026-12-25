@@ -60,9 +60,6 @@ public sealed partial class GameWorld
     private readonly List<RoomState> _rooms;
     private readonly Dictionary<(int X, int Z), RoomState> _roomOfCell;
     private readonly HashSet<int> _asleep;
-
-    // Enemies that already gave way once while coming out (issue #987): a second time they come out where they are.
-    private readonly HashSet<int> _gaveWay = [];
     private readonly IReadOnlyList<ChestPlan> _chestPlan;
     private readonly List<(int X, int Z)> _safeCells;
     private Level? _enemyPaths;
@@ -194,6 +191,12 @@ public sealed partial class GameWorld
     /// Variant A everywhere unless the level was generated (see <see cref="SurfaceVariants.For"/>).
     /// </summary>
     public SurfaceVariants Surfaces { get; init; } = SurfaceVariants.Plain;
+
+    /// <summary>
+    /// The wall pieces of the level (issue #1543): picture only - the walls stay as solid as they are, and whoever draws the
+    /// level cuts its holes (<see cref="Presentation.WallTileLook.WithHoles"/>).
+    /// </summary>
+    public IReadOnlyList<WallTile> WallTiles { get; init; } = [];
 
     /// <summary>
     /// The exhibits of the showroom (issue #283, see <see cref="ShowroomExhibits"/>), placed when set - or null in a
@@ -497,6 +500,7 @@ public sealed partial class GameWorld
     public GameWorld Restarted() => new(_levelWithOpenDoors, SeedStreams.Next(Seed), Balance, _doorPlan, _roomPlan, _chestPlan, Well?.Plan, _teleporterPlan)
     {
         Surfaces = Surfaces,
+        WallTiles = WallTiles,
     };
 
     private void OpenDoor(Door door, Player player)
@@ -623,7 +627,6 @@ public sealed partial class GameWorld
         MovePlayer(Player, input);
         UseTheWorld(Player, input);
         StrikeAndShoot(Player);
-        KeepEmergingAwayFromPlayers();
         TickDummies();
         TickGhouls();
         TickGorm();

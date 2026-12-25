@@ -46,9 +46,9 @@ public sealed partial class GameWorld
     /// <summary>
     /// Every enemy that died since the last tick gets exactly one chance to drop a consumable (its own chance from
     /// <see cref="DropsBalance"/>, rolled with the world's random generator; the crypt warden is the exception: it
-    /// rolls everything with the loot's generator, see <c>DropWardensLoot</c>) and may drop silver
+    /// rolls everything with the loot's generator, see <c>HoldWardensLoot</c>) and may drop silver
     /// (<see cref="SilverBalance"/>) and a key (<see cref="KeysBalance"/>), both rolled with the loot's own random
-    /// generator. Everything appears where it died. Keys and silver come from the dead and from cleared rooms, never from
+    /// generator. Everything appears where it died - the crypt warden's a little later and beside it. Keys and silver come from the dead and from cleared rooms, never from
     /// chests (issue #1304): an ordinary enemy drops no key, an elite ghoul its own chance, the crypt warden its sure share.
     /// </summary>
     private void DropFromTheDead()
@@ -62,8 +62,10 @@ public sealed partial class GameWorld
 
         foreach (var warden in _wardens.Where(warden => warden.IsDead && _dropsRolled.Add(warden.Id)))
         {
-            DropWardensLoot(warden.Position);
+            HoldWardensLoot(warden);
         }
+
+        LayWardensLoot();
 
         foreach (var bat in _bats.Where(bat => bat.IsDead && _dropsRolled.Add(bat.Id)))
         {
@@ -71,22 +73,6 @@ public sealed partial class GameWorld
             MaybeDropSilver(Balance.Silver.BatChance, Balance.Silver.BatMin, Balance.Silver.BatMax, bat.Position);
             MaybeDropKey(Balance.Keys.EnemyChance, bat.Position);
         }
-    }
-
-    /// <summary>
-    /// The crypt warden (the strong elite, issue #1304) always leaves silver and one to three blood vials where it fell,
-    /// and a key with <see cref="KeysBalance.CryptWardenChance"/>. All three come from the loot's own random generator.
-    /// </summary>
-    private void DropWardensLoot(Vector3 position)
-    {
-        Drop(LootKind.Silver, _lootRandom.Next(Balance.Silver.CryptWardenMin, Balance.Silver.CryptWardenMax + 1), position);
-        var vials = _lootRandom.Next(Balance.Drops.CryptWardenVialsMin, Balance.Drops.CryptWardenVialsMax + 1);
-        for (var i = 0; i < vials; i++)
-        {
-            Drop(ConsumableKind.BloodVial, position);
-        }
-
-        MaybeDropKey(Balance.Keys.CryptWardenChance, position);
     }
 
     /// <summary>

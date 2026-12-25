@@ -202,7 +202,7 @@ internal sealed class GameStart : IDisposable
             Session, Picture, hud, Frame.TravelWindow, Menus.EndMenu, Menus.TitleMenu, Menus.EscMenuView, Menus.QuitMenu, Menus.SettingsMenuView, displayVersion);
 
         // What the views take from the world (issue #1160, step 7): the events after every tick, the views per frame.
-        Events = new RunEvents(Session, hud);
+        Events = new RunEvents(Session, hud, assets);
     }
 
     /// <summary>
