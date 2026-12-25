@@ -497,6 +497,29 @@ public class HandComboTests
     }
 
     [Fact]
+    public void Hits_that_kill_nobody_tell_of_no_kill_on_any_tier()
+    {
+        // Every hit strikes both wardens, and both live on through all three tiers.
+        var world = AtWardens(2, Still with
+        {
+            Blade = Still.Blade with { Range = 30 },
+            Pistol = Still.Pistol with { Pierce = 9, MagazineSize = 100 },
+        });
+        var events = new List<GameEvent>();
+
+        for (var hit = 1; hit <= Combo.ThirdTierHits + 2; hit++)
+        {
+            events.AddRange(HitWith(world, hit % 2 == 1 ? WeaponHand.Ranged : WeaponHand.Melee));
+        }
+
+        Assert.Equal(3, world.Player.Combo.Tier);
+        Assert.Equal(2 * (Combo.ThirdTierHits + 2), events.OfType<CryptWardenHit>().Count());
+        Assert.Empty(events.OfType<ComboKill>());
+        Assert.Empty(events.OfType<MultiKill>());
+        Assert.Empty(events.OfType<ExperienceGained>());
+    }
+
+    [Fact]
     public void A_kill_with_the_same_hand_breaks_the_combo_first_and_gives_nothing_on_top()
     {
         var world = AtWardens(1, FallingAt(Combo.FirstTierHits + 1));

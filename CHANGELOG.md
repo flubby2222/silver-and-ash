@@ -7,7 +7,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
-- **Mehrfach-Kill gibt mehr Erfahrung (#1015, vorläufig):** Tötet ein Angriff (Hieb, Peitschenschlag, Messerwurf, Schuss mit allen Kugeln) mehrere Gegner, geben alle zusammen mehr Erfahrung: 2 Kills +25 %, 3 und 4 +50 %, ab 5 +75 %. Über dem Fadenkreuz steht dazu „Double kill +25% XP“, bei einem Stufenaufstieg darüber „Level up!“. Die Reinigende Flamme zählt nicht als Angriff. Werte unter `experience` in `balance.json`.
+- **Mehrfach-Kill gibt mehr Erfahrung (#1015, vorläufig):** Tötet ein Angriff (Hieb, Peitschenschlag, Messerwurf, Schuss mit allen Kugeln) mehrere Gegner, geben alle zusammen mehr Erfahrung: 2 Kills +25 %, 3 und 4 +50 %, ab 5 +75 %. Über dem Fadenkreuz steht dazu „Double kill +25% XP“, bei einem Stufenaufstieg darüber „Level up!“. Gibt die Combo (#1593) den höheren Bonus, fehlt die Meldung zum Mehrfach-Kill; was dann dort steht, kommt mit #1017. Die Reinigende Flamme zählt nicht als Angriff. Werte unter `experience` in `balance.json`.
 
 ### Geändert
 - **Combo beider Hände: zählen statt Schaden (#1593, ersetzt #1016, vorläufig):** Jeder Treffer mit der anderen Hand zählt die Combo eins hoch, über alle Gegner; dieselbe Hand zweimal oder abgelaufene Zeit beendet sie. Ab 5 Treffern gibt jeder Kill 25 % mehr Erfahrung, ab 10 50 %, ab 15 75 %. Nachladen und Aufladen eines Schlags geben Zeit dazu. Mit einem Mehrfach-Kill zusammen gilt der höhere Bonus. Der kritische zweite Treffer mit 150 % Schaden entfällt. Eine Anzeige folgt mit #1017. Werte unter `combo` in `balance.json`.
