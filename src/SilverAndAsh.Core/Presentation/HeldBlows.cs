@@ -66,6 +66,12 @@ public sealed class HeldBlows(int playerId)
     /// </summary>
     public float SecondsOnTheWay(float frameSeconds, bool worldStands) => worldStands && _blows.Count > 0 ? 0f : frameSeconds;
 
+    /// <summary>
+    /// How many ticks after the swing a blow shows whose edge arrives in <paramref name="secondsToImpact"/>. Rounded down: the tick
+    /// whose picture reaches the impact, in which the hold of the hit-stop begins as well.
+    /// </summary>
+    public static int TicksToImpact(float secondsToImpact) => (int)MathF.Floor((secondsToImpact * SimulationClock.TicksPerSecond) + 0.001f);
+
     /// <summary>Reads the events of the last tick of <paramref name="world"/>; the edge of a blow that begins now arrives in <paramref name="secondsToImpact"/>.</summary>
     public void Read(GameWorld world, float secondsToImpact)
     {
@@ -96,8 +102,7 @@ public sealed class HeldBlows(int playerId)
             Arrive(blow);
         }
 
-        // Rounded down: the tick whose picture reaches the impact, in which the hold of the hit-stop begins as well.
-        var due = now + (int)MathF.Floor((secondsToImpact * SimulationClock.TicksPerSecond) + 0.001f);
+        var due = now + TicksToImpact(secondsToImpact);
         for (var i = 0; i < events.Count; i++)
         {
             // The target's own hit event says how much, the one right behind it who and what with.

@@ -129,8 +129,8 @@ pistol-recoil | ticks 2 menu None ---I- | The pistol right after a shot: kicked 
 pistol-recoil-consecrated | ticks 2 menu None ---I- | The pistol right after a consecrated shot: the muzzle flash in its pale cold colours (issue #853).
 bullet-impact-wall | ticks 2 menu None ---I- | A pistol shot into the wall 3 m away, 2 ticks later: the spark of the impact still shows (issue #609).
 blade-charged | ticks 600 menu None ---IS | The silver blade fully charged, drawn back and trembling (issue #249).
-blade-swing-half | ticks 3 menu None ---I- | A quick blade swing halfway away: the forearm turns towards the shoulder (issue #265).
-blade-swing-full | ticks 8 menu None ---I- | A quick blade swing at its height: the forearm turns towards the shoulder (issue #265).
+blade-swing-half | ticks 3 menu None ---I- | A quick blade thrust two frames after it began: the hand still draws back before the blade goes forward (issues #265, #1583).
+blade-swing-full | ticks 11 menu None ---I- | A quick blade thrust in the frame its point arrives, the arm stretched forward (issues #265, #1583).
 club-rest | ticks 1 menu None ----- | The club in hand at rest, held like the blade (issue #403).
 club-swing-half | ticks 3 menu None ---I- | A quick club swing halfway out, the same movement as the blade's (issue #403).
 club-charged | ticks 600 menu None ---IS | The club fully wound up: the bend at the grip eases to 20 degrees, the head turns in (issue #417).
@@ -226,7 +226,7 @@ crypt-warden-enemy-windup | ticks 900 menu None ----S | A crypt warden of the le
 crypt-warden-swing-hit | ticks 900 menu None ----S | A crypt warden of the level in the tick its blow lands, 4 m away in a bare hall: the lantern swung wide, the eye gone out (issue #1331).
 crypt-warden-swing-recovery | ticks 900 menu None ----S | A crypt warden of the level in the recovery after its blow, 4 m away in a bare hall: halfway back into the guard, the lantern still out wide (issue #1331).
 crypt-warden-enemy-hit | ticks 60 menu None ---IS | A crypt warden of the level just hit by a shot, 4 m away in a bare hall: it flashes and jerks back (issue #1398).
-crypt-warden-enemy-hit-critical | ticks 120 menu None ---IS | A crypt warden of the level 2 m away in the tick a critical blade blow strikes it: the critical flash in red (issue #1398).
+crypt-warden-enemy-hit-critical | ticks 120 menu None ---IS | A crypt warden of the level 2 m away in the tick the point of a critical blade blow arrives: the critical flash in red (issues #1398, #1583).
 crypt-warden-ring-release | ticks 900 menu None ----S | A crypt warden's light ring just gone out, 3.6 m away in a bare hall: the low wave of light on its way to the player (issue #1566).
 crypt-warden-ring-heal | ticks 900 menu None ----S | A crypt warden's light ring healing one wounded ghoul 4.8 m away: the crosses over it and the sparks running in (issue #1608).
 crypt-warden-ring-heal-three | ticks 900 menu None ----S | A crypt warden's light ring healing three wounded ghouls at once: a healing sign over each (issue #1608).

@@ -84,8 +84,8 @@ dotnet run --project src/SilverAndAsh.Game -- --bench ghoul-4m --hidden
 | `pistol-recoil` | die Pistole gleich nach dem Schuss: hochgerissen, Hahn gefallen, Mündungsfeuer |
 | `pistol-recoil-consecrated` | die Pistole gleich nach einem geweihten Schuss: das Mündungsfeuer in blassen, kalten Farben (Smoke-Test prüft die Palettenfarben, #853) |
 | `blade-charged` | die Silberklinge voll aufgeladen: zurückgezogen und zitternd |
-| `blade-swing-half` | ein schneller Klingenhieb halb ausgeholt: der Unterarm dreht sich zur Schulter (#265) |
-| `blade-swing-full` | ein schneller Klingenhieb auf dem Höhepunkt: der Unterarm dreht sich zur Schulter (#265) |
+| `blade-swing-half` | ein schneller Klingenstoß zwei Bilder nach dem Beginn: Die Hand holt noch aus, bevor die Klinge nach vorn geht (#265, #1583) |
+| `blade-swing-full` | ein schneller Klingenstoß in dem Bild, in dem die Spitze ankommt, der Arm nach vorn gestreckt (#265, #1583) |
 | `club-rest` | die Keule als Modell in der Hand, in Ruhe, gehalten wie die Klinge (#403) |
 | `club-swing-half` | ein schneller Keulenhieb halb ausgeholt, dieselbe Bewegung wie bei der Klinge (#403) |
 | `showroom-club` | die Keule in der Hand vor der liegenden Keule (Common) im Schauraum (#403) |
