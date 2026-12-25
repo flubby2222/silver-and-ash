@@ -50,7 +50,31 @@ public readonly record struct HudPlacedPart(string Name, int X, int Y, int Width
 /// A text placed on the HUD canvas in the pixel font: its left edge, the top of its capitals, the whole-number
 /// enlargement and the colour. The game draws a dark shadow one pixel below and right of it.
 /// </summary>
-public readonly record struct HudPlacedText(string Text, int X, int Top, int Scale, HudTextColor Color);
+public readonly record struct HudPlacedText(string Text, int X, int Top, int Scale, HudTextColor Color)
+{
+    /// <summary>
+    /// 0, or half a canvas pixel to the right: for a text whose ink cannot stand in the middle on whole pixels (issue
+    /// #1662). <see cref="DrawnAt"/> makes a whole window pixel of it.
+    /// </summary>
+    public float ShiftX { get; init; }
+
+    /// <summary>0, or half a canvas pixel down; see <see cref="ShiftX"/>.</summary>
+    public float ShiftY { get; init; }
+
+    /// <summary>
+    /// Where the game draws the text's top left corner, in canvas pixels, on a canvas that stands at
+    /// (<paramref name="offsetX"/>, <paramref name="offsetY"/>) of the window, <paramref name="zoom"/> times as large.
+    /// A shifted text is moved on to a whole window pixel, so the point filter never has to choose between two texels.
+    /// </summary>
+    public (float X, float Top) DrawnAt(float offsetX, float offsetY, float zoom)
+    {
+        return (Place(X, ShiftX, offsetX), Place(Top, ShiftY, offsetY));
+
+        float Place(int whole, float shift, float offset) => shift == 0f
+            ? whole
+            : (MathF.Round(offset + ((whole + shift) * zoom), MidpointRounding.AwayFromZero) - offset) / zoom;
+    }
+}
 
 /// <summary>
 /// Everything the HUD draws in one frame, in drawing order: parts first, then the reload veils, then texts. A reload
@@ -469,7 +493,7 @@ public sealed class HudLayout
         var badge = _parts["frame_badge"].Body;
         var level = picture.Frame("frame_badge", experience.Right - BadgeOverExperience,
             Spread(experience.Y, experience.Height, [badge.Height])[0]);
-        picture.CentredText(readout.Level.ToString(CultureInfo.InvariantCulture), level.Inset(Rim), 1, HudTextColor.Level);
+        picture.InkCentredText(readout.Level.ToString(CultureInfo.InvariantCulture), level.Inset(Rim), HudTextColor.Level);
 
         var notes = ArrangeNotes(picture, readout, level);
         return Math.Max(life.Right, notes?.Right ?? 0);
@@ -765,6 +789,19 @@ public sealed class HudLayout
             var placed = new HudPlacedText(text, x, top, scale, color);
             Texts.Add(placed);
             return placed;
+        }
+
+        // A small text whose ink - without the shadow, which is dark on a dark ground - stands exactly in the middle of a
+        // rectangle of the canvas, on half pixels where it does not fit whole ones (issue #1662: the level number).
+        public void InkCentredText(string text, HudRect area, HudTextColor color)
+        {
+            var freeX = area.Width - layout._font.Width(text);
+            var freeY = area.Height - layout._font.CapHeight;
+            Texts.Add(new HudPlacedText(text, area.X + FloorDiv(freeX, 2), area.Y + FloorDiv(freeY, 2), 1, color)
+            {
+                ShiftX = (freeX & 1) * 0.5f,
+                ShiftY = (freeY & 1) * 0.5f,
+            });
         }
 
         // A text (with its shadow) centred in a rectangle of the canvas.
