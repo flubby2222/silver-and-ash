@@ -50,6 +50,9 @@ internal static class GearView
         Raylib.EndMode2D();
     }
 
+    /// <summary>Draws <paramref name="card"/> alone at <paramref name="place"/>, on a canvas already begun (the inventory, issue #1576).</summary>
+    public static void DrawCardAt(HudView hud, GearCard card, GearCardPlace place) => DrawCard(hud, card, place, 1f);
+
     private static void DrawCard(HudView hud, GearCard card, GearCardPlace place, float fade)
     {
         var tier = TierLooks.Of(card.Piece.Tier);

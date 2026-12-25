@@ -1225,6 +1225,9 @@ public sealed class SoundCues
                     // The charge stays short of full in this hold: no thump may say "full".
                     EndCharge(stalled.PlayerId, cues);
                     break;
+                case MeleeChargeDropped dropped:
+                    EndCharge(dropped.PlayerId, cues);
+                    break;
                 case PlayerDied died:
                     EndCharge(died.PlayerId, cues);
                     break;

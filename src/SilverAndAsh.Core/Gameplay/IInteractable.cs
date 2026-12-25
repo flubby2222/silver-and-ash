@@ -29,5 +29,6 @@ public interface IInteractable
 /// What a player is offered when looking at something usable: the <paramref name="Text"/> next to the key ("[F] Open"),
 /// and whether F does something now (<paramref name="IsPossible"/>). If not, the text says why and shows without "[F]".
 /// Equipment (issue #317) gives its <paramref name="Tier"/>: the prompt shows in that colour.
+/// <paramref name="Swaps"/> is true where F exchanges a weapon for the one in the hand (issue #1576).
 /// </summary>
-public sealed record InteractionOffer(string Text, bool IsPossible, ItemTier? Tier = null);
+public sealed record InteractionOffer(string Text, bool IsPossible, ItemTier? Tier = null, bool Swaps = false);

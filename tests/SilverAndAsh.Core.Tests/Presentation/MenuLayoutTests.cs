@@ -761,34 +761,31 @@ public class MenuLayoutTests
         Assert.All(boxes, box => Assert.True(panel.Encloses(box), $"box {box} leaves the panel"));
         Assert.All(page.Frame.Texts.Where(text => !MenuLayout.TabLabels.Contains(text.Text)),
             text => Assert.True(panel.Encloses(Layout.Bounds(text)), $"'{text.Text}' leaves the panel"));
-        Assert.True(panel.Encloses(Layout.Bounds(page.LastWeaponNote)), "the note leaves the panel");
         for (var i = 0; i < boxes.Length; i++)
         {
             Assert.All(boxes.Skip(i + 1), other => Assert.False(boxes[i].Overlaps(other), $"box {i} overlaps another"));
             Assert.All(page.Frame.Texts, text => Assert.False(boxes[i].Overlaps(Layout.Bounds(text)), $"'{text.Text}' covers box {i}"));
         }
 
-        Assert.All(page.Frame.Texts, text => Assert.False(Layout.Bounds(page.LastWeaponNote).Overlaps(Layout.Bounds(text)),
-            $"the note runs into '{text.Text}'"));
         Assert.True(panel.Encloses(page.Divider));
         Assert.All(boxes, box => Assert.False(box.Overlaps(page.Divider)));
     }
 
     [Theory]
     [MemberData(nameof(Windows))]
-    public void The_equipment_boxes_and_the_note_keep_air_between_them(int windowWidth, int windowHeight)
+    public void The_equipment_boxes_and_the_heading_of_the_items_keep_air_between_them(int windowWidth, int windowHeight)
     {
         var page = Layout.Equipment(MenuCanvas.For(windowWidth, windowHeight), 3);
         var boxes = page.Hands.Concat(page.Bag).ToArray();
-        var note = Layout.Bounds(page.LastWeaponNote);
+        var heading = Layout.Bounds(page.Frame.Texts.Single(text => text.Text == "ITEMS"));
 
         for (var i = 0; i < boxes.Length; i++)
         {
             Assert.All(boxes.Skip(i + 1), other => Assert.True(Apart(boxes[i], other, MinBoxGap), $"box {i} touches {other}"));
-            Assert.True(Apart(note, boxes[i], MinBoxGap), $"the note {note} runs into box {i} {boxes[i]}");
+            Assert.True(Apart(heading, boxes[i], MinBoxGap), $"the heading {heading} runs into box {i} {boxes[i]}");
         }
 
-        Assert.True(note.Y >= page.Bag[^1].Bottom + MinBoxGap, "the note stands above the last row of boxes");
+        Assert.True(heading.Y >= page.Bag[^1].Bottom + MinBoxGap, "the heading stands above the last row of boxes");
     }
 
     [Fact]
@@ -1086,7 +1083,6 @@ public class MenuLayoutTests
             var page = Layout.Equipment(canvas, Player.InventorySlotCount);
             rects.AddRange(page.Hands);
             rects.AddRange(page.Bag);
-            rects.Add(Layout.Bounds(page.LastWeaponNote));
         }
 
         return MenuRect.FromEdges(rects.Min(r => r.X), rects.Min(r => r.Y), rects.Max(r => r.Right), rects.Max(r => r.Bottom));

@@ -739,6 +739,18 @@ public static class PhotoScenes
                 InventoryScroll = Enum.GetValues<ItemKind>().Length,
                 Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
             }),
+        new("inventory-card-weapon", "The equipment page with the pointer on the rifle in the bag: its card beside the pointer (issue #1576).",
+            studio => new PhotoSetup(FullBag(AllWeapons(studio.StartRun())))
+            {
+                InventoryPointed = new InventoryClick(InventoryPlace.Bag, 2),
+                Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
+            }),
+        new("inventory-card-item", "The equipment page with the pointer on the second line of the item list: the card of that item (issue #1576).",
+            studio => new PhotoSetup(ManyItems(studio.StartRun()))
+            {
+                InventoryItemPointed = 1,
+                Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
+            }),
         new("map", "The map page of the menu (Tab) early in a run: values and five chosen boons on the right, the map left of them (issues #347, #348, #1261).",
             studio => new PhotoSetup(WithBoons(studio.StartRun()))
             {
@@ -864,6 +876,8 @@ public static class PhotoScenes
     [
         new("equipment-rifle", "The rifle (Rare) lying in the showroom, 0.8 m away: \"[F] Take Rifle (Rare)\" in bone white (issues #317, #832).",
             studio => new PhotoSetup(BeforeEquipment(studio, piece => piece is WeaponPiece { Weapon: WeaponKind.Rifle }))),
+        new("equipment-swap", "The rifle within reach with every place taken: \"[F] Swap Pistol for Rifle (Rare)\" and \"[F] Swap\" on its card (issue #1576).",
+            studio => new PhotoSetup(NoRoom(BeforeEquipment(studio, piece => piece is WeaponPiece { Weapon: WeaponKind.Rifle })))),
         .. EquipmentTierScenes(),
         .. EquipmentWeaponScenes(),
         new("menu-levelup-equipment", "The rifle within reach while the level up window is open (issue #1311): the window alone, no card and no stat panel of the rifle behind it.",
@@ -1797,6 +1811,14 @@ public static class PhotoScenes
         gorm.TakeDamage(gorm.MaxHealth / 2, events);
         gorm.BeginPhase2(events);
         return world;
+    }
+
+    // Every ranged place and every place of the bag taken, so a weapon from the floor can only swap (issue #1576).
+    private static GameWorld NoRoom(GameWorld world)
+    {
+        world.Player.Equip(1, WeaponKind.Blunderbuss);
+        world.Player.Equip(2, WeaponKind.StakeCrossbow);
+        return FullBag(world);
     }
 
     private static GameWorld FullBag(GameWorld world)

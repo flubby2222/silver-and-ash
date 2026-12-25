@@ -31,7 +31,7 @@ public class GearLayoutTests
     }
 
     private static GearFocus FocusOf(GameWorld world, Player player, Equipment piece) =>
-        new(GearCards.Of(world, player, piece, new InteractionOffer("Inventory full", false, piece.Tier), $"{piece.Name} - Marked"),
+        new(GearCards.Of(world, player, piece, new InteractionOffer("Locked - needs a key", false, piece.Tier), $"{piece.Name} - Marked"),
             CharacterSheet.Stats(world, player), CharacterSheet.Boons(player, world.Balance.Boons));
 
     [Theory]
