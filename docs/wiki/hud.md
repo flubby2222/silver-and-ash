@@ -8,8 +8,8 @@ Gelesen wurden die Anordnung ([HudLayout.cs](../../src/SilverAndAsh.Core/Present
 
 Die Daten sammelt [HudReadout](../../src/SilverAndAsh.Core/Presentation/HudReadout.cs), die Plätze legt [HudLayout](../../src/SilverAndAsh.Core/Presentation/HudLayout.cs) fest, gezeichnet wird in [HudView.cs](../../src/SilverAndAsh.Game/Rendering/HudView.cs). Fehlen die HUD-Bilddateien, wird kein HUD gezeichnet.
 
-- **Oben links:** Stufe im Rahmen, daneben der Lebensbalken über dem Erfahrungsbalken. Die Lebenszahl („75/100“) steht rechts im Balken; sie zeigt nie 0, solange der Spieler lebt. Alle 25 Lebenspunkte steht ein Strich, jeder vierte ist länger. Der Balken wird mit mehr Höchstleben länger, aber immer langsamer (logarithmisch) und nur bis zu einer Höchstlänge ([LifeBar.cs](../../src/SilverAndAsh.Core/Presentation/LifeBar.cs)). Daneben stehen offene Fertigkeitspunkte („1 skill point“) und, solange ein Bonus wartet, das Zeichen mit „[X] to level up“.
-- **Oben Mitte:** nur während des Bosskampfs Name und Lebensbalken von [Gorm](gorm.md); bei langem Lebensbalken rückt der Rahmen nach rechts.
+- **Oben links:** ein Wappenschild mit dem Leben, das Höchstleben kleiner darunter; unter 25 % wird der Schild rot, und die Zahl zeigt nie 0, solange der Spieler lebt. Daneben der Lebensbalken als Lanze, darunter die Erfahrungsleiste, an deren rechtem Ende die Stufe in einer Raute steht (#1630). Alle 25 Lebenspunkte steht ein Strich, jeder vierte ist länger. Der Balken wird mit mehr Höchstleben länger, aber immer langsamer (logarithmisch) und nur bis zu einer Höchstlänge ([LifeBar.cs](../../src/SilverAndAsh.Core/Presentation/LifeBar.cs)). Rechts der Raute steht, solange ein Bonus wartet, das Zeichen mit „[X] to level up“, darunter offene Fertigkeitspunkte („1 skill point“).
+- **Oben Mitte:** nur während des Bosskampfs Name und Lebensbalken von [Gorm](gorm.md); der Rahmen bleibt immer in der Mitte.
 - **Oben rechts:** Silber und Schlüssel.
 - **Unten links:** je getragener Gegenstand ein Rahmen mit Zeichen, was nicht passt als „+N“. Darüber die Meldung beim Aufheben („Picked up …“) für Ausrüstung, Verbrauchsgegenstände und Schlüssel, nicht für Silber ([PickupToast.cs](../../src/SilverAndAsh.Core/Presentation/PickupToast.cs), 3 s). Ist eine Menüseite offen, rückt die Meldung nach rechts über die Waffen.
 - **Unten Mitte:** die Ausdauer in Segmenten, ohne Zahl ([Spieler](spieler.md)).
@@ -33,7 +33,7 @@ Außerhalb der Ecken:
 
 | Klasse | Gegner | Balken |
 | --- | --- | --- |
-| Normal | Ghul, Fledermaus | schmaler Eisenrahmen |
+| Normal | Ghul, Fledermaus | schlank, ohne Rahmen, an beiden Enden spitz |
 | Elite | Ghul-Variante | Goldrahmen mit spitzen Enden und blauem Edelstein |
 | ElitePlus | Gruftwächter | breiter, mit Zierspitzen und orangem Edelstein |
 | Boss | Gorm | keiner über dem Kopf, sein Balken steht im HUD |
