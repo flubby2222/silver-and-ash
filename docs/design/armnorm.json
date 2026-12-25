@@ -1,0 +1,145 @@
+{
+  "zweck": "Armnorm (Issue #1661): So steht der Arm jeder Waffe in Ruhe im Bild. Einzige Quelle; ArmNormTests (Core) und tools/waffenhaltung_pruefen.py messen daran. Wer Hand oder Waffe ändert, dreht die Hand, nicht den Arm. Ein neuer Wert braucht die Abnahme des Menschen, die Toleranz wird nie geweitet.",
+  "masse": {
+    "bild": "854 x 480 px, Ursprung oben links; Kästen als [links, oben, rechts, unten], Ränder als [von, bis]",
+    "gier": "Unterarm vom Ellbogen zur Hand, Grad nach rechts von geradeaus",
+    "nick": "dasselbe nach oben",
+    "rolle": "Drehung des Ärmels um den Unterarm: x-Richtung der Datei gegen oben, Grad nach rechts",
+    "manschette": "Kasten der Manschette (Teil arm_cuff der Ärmeldatei) im Bild",
+    "rand_links, rand_rechts, rand_unten": "wo der Ärmel das Bild verlässt; null: dort nicht"
+  },
+  "toleranz": {
+    "achse_grad": 2,
+    "rolle_grad": 2,
+    "bild_px": 4,
+    "grund": "Beim Gehen wippen die Hände um etwa 6 px; 2 Grad verschieben den Rand der Manschette (rund 110 px vom Drehpunkt) um knapp 4 px. Was darunter liegt, geht in der Bewegung unter."
+  },
+  "waffen": {
+    "SilverBlade": {
+      "foto": "rest-sleeve-blade",
+      "szene": "rest-blade-pistol",
+      "hand": "links",
+      "gier": -10.7,
+      "nick": 7.5,
+      "rolle": 130.4,
+      "manschette": [0, 287, 204, 480],
+      "rand_links": [332, 480],
+      "rand_rechts": null,
+      "rand_unten": [0, 140],
+      "abnahme": "Stand v0.14.0 (2026-12-09, #1069: „Die Klinge bleibt wie im bestand“; #1661: Haltung „wie in der Vorherigen version“); die Fassung mit der neuen Hand wartet auf die Abnahme"
+    },
+    "Pistol": {
+      "foto": "rest-blade-pistol",
+      "szene": "rest-blade-pistol",
+      "hand": "rechts",
+      "gier": -31.1,
+      "nick": 11.7,
+      "rolle": -113.2,
+      "manschette": [561, 341, 854, 480],
+      "rand_links": null,
+      "rand_rechts": [372, 480],
+      "rand_unten": [606, 854],
+      "abnahme": "2026-12-21, U5 und U6: „0 grad“, „da soll er sich von der haltung mehr am original orientieren“ (#1358)"
+    },
+    "Club": {
+      "foto": "rest-sleeve-club",
+      "szene": "rest-club",
+      "hand": "links",
+      "gier": 56.3,
+      "nick": 66.9,
+      "rolle": -23.2,
+      "manschette": [0, 294, 344, 480],
+      "rand_links": [477, 480],
+      "rand_rechts": null,
+      "rand_unten": [0, 331],
+      "abnahme": "2026-12-09, #1069 Runde 2: „Die Klinge bleibt wie im bestand. Die beiden anderen Models bekommen S1“"
+    },
+    "Whip": {
+      "foto": "rest-sleeve-whip",
+      "szene": "rest-whip",
+      "hand": "links",
+      "gier": 56.3,
+      "nick": 66.9,
+      "rolle": -23.2,
+      "manschette": [0, 294, 344, 480],
+      "rand_links": [477, 480],
+      "rand_rechts": null,
+      "rand_unten": [0, 331],
+      "abnahme": "2026-12-09, #1069 Runde 2: „Die Klinge bleibt wie im bestand. Die beiden anderen Models bekommen S1“"
+    },
+    "HuntersAxe": {
+      "foto": "rest-sleeve-axe",
+      "szene": "rest-axe",
+      "hand": "links",
+      "gier": 15.5,
+      "nick": 30.6,
+      "rolle": -65.7,
+      "manschette": [0, 357, 158, 480],
+      "rand_links": [388, 480],
+      "rand_rechts": null,
+      "rand_unten": [0, 148],
+      "abnahme": "2026-12-10, #1064 Runde 13, Probe im Spiel mit zurückgesetztem Arm: „Ja, passt“ zur Ruhehaltung",
+      "foto_misst_nicht": {
+        "manschette": "im Foto ohne Axt steht die Faust noch vor der Manschette"
+      }
+    },
+    "Rifle": {
+      "foto": "rest-rifle",
+      "szene": "rest-rifle",
+      "hand": "rechts",
+      "gier": -42.0,
+      "nick": 61.3,
+      "rolle": -133.6,
+      "manschette": [635, 359, 854, 480],
+      "rand_links": null,
+      "rand_rechts": [359, 480],
+      "rand_unten": [636, 854],
+      "abnahme": "2026-12-09, #1069: „Dass die schusswaffen näher am fadenkreuz sind, stört mich ehrlich gesagt nicht. Es passt zur haltung irl“ (Haltung bleibt)",
+      "foto_misst_nicht": {
+        "rand_unten": "im Foto verlässt dort auch der Schaft das Bild"
+      }
+    },
+    "Blunderbuss": {
+      "foto": "rest-blunderbuss",
+      "szene": "rest-blunderbuss",
+      "hand": "rechts",
+      "gier": -42.0,
+      "nick": 61.3,
+      "rolle": -133.6,
+      "manschette": [525, 302, 854, 480],
+      "rand_links": null,
+      "rand_rechts": [459, 480],
+      "rand_unten": [525, 854],
+      "abnahme": "2026-12-09, #1069: „Dass die schusswaffen näher am fadenkreuz sind, stört mich ehrlich gesagt nicht. Es passt zur haltung irl“ (Haltung bleibt)"
+    },
+    "StakeCrossbow": {
+      "foto": "rest-crossbow",
+      "szene": "rest-crossbow",
+      "hand": "rechts",
+      "gier": -32.1,
+      "nick": 60.5,
+      "rolle": -122.1,
+      "manschette": [582, 365, 854, 480],
+      "rand_links": null,
+      "rand_rechts": [477, 480],
+      "rand_unten": [582, 854],
+      "abnahme": "2026-12-09, #1067: „Die armbrust ist unproblematisch“, „Passt so“",
+      "foto_misst_nicht": {
+        "rand_rechts": "im Foto verlässt dort auch der Bogen das Bild"
+      }
+    },
+    "ThrowingKnives": {
+      "foto": "rest-knives",
+      "szene": "rest-knives",
+      "hand": "rechts",
+      "gier": -18.3,
+      "nick": 63.9,
+      "rolle": -106.6,
+      "manschette": [494, 364, 726, 480],
+      "rand_links": null,
+      "rand_rechts": null,
+      "rand_unten": [494, 726],
+      "abnahme": "Kein Urteil zum Arm; Bestand von v0.14.0, vorläufig. 2026-12-09, #1067: „Die wurfmesser sind zu weit in der mitte“, Änderung mit der Überarbeitung der Waffenmodelle (#998)"
+    }
+  }
+}
