@@ -22,6 +22,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Inventar zeigt die Karte des Stücks, Waffen werden nur noch getauscht (#1576):** Die Maus über einer Waffe oder einem Gegenstand zeigt dieselbe Karte wie am Boden. Ablegen per Rechtsklick entfällt; ist kein Platz frei, tauscht F die Waffe am Boden gegen die in der Hand. Ein Tausch verkürzt Wartezeiten nicht mehr als ein Waffenwechsel.
 - **Gorm ist beim Brüllen unverwundbar (#1584, vorläufig):** Während er zum Wechsel in Phase 2 brüllt (2 s), nimmt er weder Schaden noch Effekte, laufende Effekte enden. Schüsse, Messer und Schläge prallen ab, ein kalter Schimmer zeigt es.
 - **Teleporter: neues Modell (#1575):** Der Teleporter ist jetzt ein Kreis aus drei Silberspiegeln mit Feuerschalen. Solange er ruht, ist das Silber blind. Freigeschaltet brennen kalte Flammen, und wer darin steht, sieht in den Spiegeln einen Gang.
+- **Teleporter: Die Spiegel sind fest (#1611, vorläufig):** Niemand läuft mehr durch sie hindurch, und Kugeln, Bolzen und Messer treffen sie. Auf die Platte kommt man durch drei offene Seiten, eine davon vorne. Im Testparcours stehen beide Teleporter jetzt neben dem Weg.
 
 ### Behoben
 - **Gorm: Die Kopfzone folgt beim Brüllen dem gezeichneten Kopf (#1548):** Beim Ducken vorn unten, beim Aufbäumen hinter der Körpermitte; vorher galt der obere Rand seines Körpers. Schaden macht dort seit #1584 kein Treffer mehr, er prallt aber am sichtbaren Kopf ab.
