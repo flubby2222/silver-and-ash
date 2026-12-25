@@ -11,8 +11,10 @@ namespace SilverAndAsh.Core.Gameplay;
 /// </summary>
 public sealed class ThrownKnife
 {
-    internal ThrownKnife(int id, Player thrower, WeaponKind weapon, Vector3 position, Vector3 direction, ThrownBalance flight, float range)
+    internal ThrownKnife(
+        int id, Player thrower, WeaponKind weapon, Vector3 position, Vector3 direction, ThrownBalance flight, float range, AttackKills kills)
     {
+        Kills = kills;
         Id = id;
         Thrower = thrower;
         Weapon = weapon;
@@ -56,6 +58,9 @@ public sealed class ThrownKnife
     internal Player Thrower { get; }
 
     internal ThrownBalance Flight { get; }
+
+    /// <summary>What the throw it came from has killed so far - shared by all knives of that throw (issue #1015).</summary>
+    internal AttackKills Kills { get; }
 }
 
 /// <summary>
@@ -151,10 +156,12 @@ internal sealed class ThrownKnives
     /// <summary>
     /// <paramref name="thrower"/> throws a knife of <paramref name="weapon"/> from <paramref name="origin"/> in
     /// <paramref name="direction"/>; it flies as <paramref name="flight"/> says, <paramref name="range"/> metres at most.
+    /// Its deaths count in <paramref name="kills"/>, the tally its throw shares (issue #1015); without one it has its own.
     /// </summary>
-    public ThrownKnife Throw(Player thrower, WeaponKind weapon, Vector3 origin, Vector3 direction, ThrownBalance flight, float range)
+    public ThrownKnife Throw(
+        Player thrower, WeaponKind weapon, Vector3 origin, Vector3 direction, ThrownBalance flight, float range, AttackKills? kills = null)
     {
-        var knife = new ThrownKnife(_nextId++, thrower, weapon, origin, Vector3.Normalize(direction), flight, range);
+        var knife = new ThrownKnife(_nextId++, thrower, weapon, origin, Vector3.Normalize(direction), flight, range, kills ?? new AttackKills());
         _flying.Add(knife);
         return knife;
     }
