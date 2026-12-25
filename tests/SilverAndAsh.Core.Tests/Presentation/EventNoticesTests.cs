@@ -22,6 +22,29 @@ public class EventNoticesTests
         Assert.Equal(text, EventNotices.TextFor(kills, bonus));
     }
 
+    [Theory]
+    [InlineData(0.25f, "Combo XP +25%")]
+    [InlineData(0.5f, "Combo XP +50%")]
+    [InlineData(0.75f, "Combo XP +75%")]
+    public void A_kill_in_a_combo_says_what_it_brought_in_the_place_of_the_multi_kill(float bonus, string text)
+    {
+        var notices = new EventNotices(0);
+        var other = new EventNotices(1);
+        notices.OnEvent(new MultiKill(0, 2, 0.25f));
+        Pass(notices, KillTicks - 2);
+
+        notices.OnEvent(new ComboKill(0, 1, bonus));
+        other.OnEvent(new ComboKill(0, 1, bonus));
+
+        Assert.Equal(text, notices.Kill);
+        Assert.True(notices.KillPopStep > 0, "the new message does not appear anew");
+        Assert.Null(other.Kill);
+        Pass(notices, KillTicks - 1);
+        Assert.Equal(text, notices.Kill);
+        Pass(notices, 1);
+        Assert.Null(notices.Kill);
+    }
+
     [Fact]
     public void One_kill_has_no_text()
     {
@@ -93,6 +116,14 @@ public class EventNoticesTests
         var texts = Enumerable.Range(2, 8).Select(kills => EventNotices.TextFor(kills, 0.75f)).Append(EventNotices.LevelUpText);
 
         Assert.All(texts, text => Assert.Empty(font.Missing(text)));
+    }
+
+    [Fact]
+    public void The_combo_message_can_be_written_in_the_game_font()
+    {
+        var font = PixelFont.Parse(File.ReadAllText(RepositoryFiles.Find("assets/fonts/kapitell.json")));
+
+        Assert.Empty(font.Missing(EventNotices.ComboTextFor(0.25f) + EventNotices.ComboTextFor(0.5f) + EventNotices.ComboTextFor(0.75f)));
     }
 
     private static void Pass(EventNotices notices, int ticks)
