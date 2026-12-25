@@ -54,6 +54,12 @@ public interface ILevelSolid : ISolid
     GroundCircle? WayRound { get; }
 
     /// <summary>
+    /// The directions (X, Z; length 1) from the middle of <see cref="WayRound"/> in which a walker gets into it, between
+    /// the parts of the solid, like the open sides of a teleporter (issue #1611). Empty for a solid that is full inside.
+    /// </summary>
+    IReadOnlyList<Vector2> Openings => [];
+
+    /// <summary>
     /// The rectangle a walker goes round (<see cref="BoxDetour"/>, issue #1007), if the solid stands in the way of a body
     /// with its feet at <paramref name="feet"/>, <paramref name="height"/> metres high, that climbs
     /// <paramref name="stepHeight"/>. Null if it does not, or for a solid with a <see cref="WayRound"/>.
