@@ -125,6 +125,12 @@ public sealed record WeaponDropped(
     int PlayerId, WeaponKind Kind, Vector3 Position, RangedWeapon? Ranged = null, Cooldown? Wait = null) : GameEvent;
 
 /// <summary>
+/// An attack bounced off a target that takes nothing right now (<see cref="ITarget.Deflects"/>, issue #1584): where it
+/// struck and which way that place faces. A thrown knife reports <see cref="KnifeRicocheted"/> as well.
+/// </summary>
+public sealed record AttackDeflected(int TargetId, int PlayerId, WeaponKind Weapon, Vector3 Point, Vector3 Normal) : GameEvent;
+
+/// <summary>
 /// A shot of the ranged weapon <paramref name="Weapon"/> hit a wall, a column, the floor or the ceiling at
 /// <paramref name="Point"/>; <paramref name="Normal"/> points out of the surface. The weapon is there for its own sound
 /// and mark (issue #203: a stake sticks in the stone where a bullet leaves a hole).

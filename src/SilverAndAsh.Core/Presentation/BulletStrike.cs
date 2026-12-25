@@ -174,9 +174,14 @@ public sealed class BulletStrike
     private float _seconds;
     private bool _fresh = true;
 
-    /// <summary>Makes a strike at <paramref name="point"/> on a surface facing <paramref name="normal"/>, with its random numbers from <paramref name="seed"/>.</summary>
-    public BulletStrike(Vector3 point, Vector3 normal, uint seed)
+    /// <summary>
+    /// Makes a strike at <paramref name="point"/> on a surface facing <paramref name="normal"/>, with its random numbers from
+    /// <paramref name="seed"/>. <paramref name="sparksOnly"/>: an attack bouncing off a body (issue #1584) - flash, sparks
+    /// and light, but no stone dust, splinters or hole.
+    /// </summary>
+    public BulletStrike(Vector3 point, Vector3 normal, uint seed, bool sparksOnly = false)
     {
+        SparksOnly = sparksOnly;
         Point = point;
         Normal = normal.LengthSquared() > 1e-8f ? Vector3.Normalize(normal) : Vector3.UnitY;
         Seed = seed;
@@ -190,6 +195,9 @@ public sealed class BulletStrike
         MakeParticles(ref dice);
         HoleTurn = (int)(dice.Next() * 4f) & 3;
     }
+
+    /// <summary>Whether this strike is only flash and sparks (no dust, splinters or hole).</summary>
+    public bool SparksOnly { get; }
 
     /// <summary>The place of the hit in the world, in metres.</summary>
     public Vector3 Point { get; }
@@ -216,10 +224,10 @@ public sealed class BulletStrike
     public bool IsActive => Tick <= EffectLastTick;
 
     /// <summary>Whether the hole is still there (the strike is removed when it is not).</summary>
-    public bool HasHole => Tick >= HoleFirstTick && Tick <= HoleLastTick;
+    public bool HasHole => !SparksOnly && Tick >= HoleFirstTick && Tick <= HoleLastTick;
 
     /// <summary>Whether there is anything left to show of this strike, the hole included.</summary>
-    public bool IsAlive => Tick <= HoleLastTick;
+    public bool IsAlive => Tick <= (SparksOnly ? EffectLastTick : HoleLastTick);
 
     /// <summary>The palette colour of <paramref name="shade"/>.</summary>
     public static (byte R, byte G, byte B) Colour(StrikeShade shade) => Colours[(int)shade].Colour;
@@ -318,7 +326,7 @@ public sealed class BulletStrike
         {
             foreach (var particle in _particles)
             {
-                if (particle.Kind == kind && particle.SquareAt(this, Tick) is { } square)
+                if (particle.Kind == kind && (!SparksOnly || kind == StrikeKind.Spark) && particle.SquareAt(this, Tick) is { } square)
                 {
                     squares[count++] = square with { Size = SquareSide(square.Size, Vector3.Distance(eye, square.Centre)) };
                 }
@@ -497,11 +505,20 @@ public sealed class BulletStrikes
     {
         if (gameEvent is BulletImpact impact && Makes(impact.Weapon))
         {
-            _strikes.Add(new BulletStrike(impact.Point, impact.Normal, SeedFor(impact.Point, _made++)));
-            if (_strikes.Count > MaxStrikes)
-            {
-                _strikes.RemoveAt(0);
-            }
+            Add(new BulletStrike(impact.Point, impact.Normal, SeedFor(impact.Point, _made++)));
+        }
+        else if (gameEvent is AttackDeflected off)
+        {
+            Add(new BulletStrike(off.Point, off.Normal, SeedFor(off.Point, _made++), sparksOnly: true));
+        }
+    }
+
+    private void Add(BulletStrike strike)
+    {
+        _strikes.Add(strike);
+        if (_strikes.Count > MaxStrikes)
+        {
+            _strikes.RemoveAt(0);
         }
     }
 

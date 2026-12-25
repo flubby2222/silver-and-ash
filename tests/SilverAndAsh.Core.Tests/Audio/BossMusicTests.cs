@@ -812,19 +812,23 @@ public class BossMusicTests
         Assert.True(RunUntil(world, PlayerInput.None, 20 * Second, _ => gorm.IsInPhase2), "He never roared.");
         Assert.Single(world.Events.OfType<GormRoared>());
 
-        // A blow every tick for two seconds, each one through the world's own step.
-        for (var tick = 0; tick < 2 * Second; tick++)
+        // A blow every tick for four seconds, each one through the world's own step. None gets through while he still
+        // roars (issue #1584); every one after it does.
+        for (var tick = 0; tick < 4 * Second; tick++)
         {
             var health = gorm.Health;
             var hit = new List<GameEvent>();
+            var roaring = gorm.State == GormState.Roaring;
             gorm.TakeDamage(1, hit);
-            Assert.Equal(health - 1, gorm.Health);
+            Assert.Equal(roaring ? health : health - 1, gorm.Health);
             Assert.DoesNotContain(hit, e => e is GormRoared);
 
             world.Tick(PlayerInput.None);
             Assert.DoesNotContain(world.Events, e => e is GormRoared or BossTensionReached);
             Assert.True(gorm.IsInPhase2);
         }
+
+        Assert.NotEqual(GormState.Roaring, gorm.State);
     }
 
     [Fact]

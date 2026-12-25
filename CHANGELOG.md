@@ -20,10 +20,12 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Schalter für Lebensbalken gilt für alle Gegner (#1578):** „Enemy health bars“ blendet jetzt auch die Balken der Elite-Gegner ein oder aus und ist ab Werk aus. Wer ihn schon gespeichert hat, behält seinen Wert; der Rahmen des Bosses bleibt.
 - **Schnelles Laufen ohne Gegner ist jetzt ein Schalter (#1579):** „Fast walk out of combat“ in den Einstellungen, ab Werk aus. An läufst du ohne Gegner in der Ebene wieder mit dem 1,5-fachen Tempo.
 - **Inventar zeigt die Karte des Stücks, Waffen werden nur noch getauscht (#1576):** Die Maus über einer Waffe oder einem Gegenstand zeigt dieselbe Karte wie am Boden. Ablegen per Rechtsklick entfällt; ist kein Platz frei, tauscht F die Waffe am Boden gegen die in der Hand. Ein Tausch verkürzt Wartezeiten nicht mehr als ein Waffenwechsel.
+- **Gorm ist beim Brüllen unverwundbar (#1584, vorläufig):** Während er zum Wechsel in Phase 2 brüllt (2 s), nimmt er weder Schaden noch Effekte, laufende Effekte enden. Schüsse, Messer und Schläge prallen ab, ein kalter Schimmer zeigt es.
 
 ### Behoben
-- **Gorm: Kopftreffer beim Brüllen zählen (#1548):** Während er zum Wechsel in Phase 2 brüllt, folgt die Kopfzone jetzt dem gezeichneten Kopf (beim Ducken vorn unten, beim Aufbäumen hinter der Körpermitte). Bisher galt dabei der obere Rand seines Körpers, und die meisten Schüsse auf den sichtbaren Kopf zählten nicht.
+- **Gorm: Die Kopfzone folgt beim Brüllen dem gezeichneten Kopf (#1548):** Beim Ducken vorn unten, beim Aufbäumen hinter der Körpermitte; vorher galt der obere Rand seines Körpers. Schaden macht dort seit #1584 kein Treffer mehr, er prallt aber am sichtbaren Kopf ab.
 - **Der Lichtring des Gruftwächters ist zu sehen, wenn er auslöst (#1566):** Eine Welle aus Licht läuft vom Wächter bis an den Rand seines Kreises. Schaden gab es dort auch vorher, nur war er nicht zu erkennen; Werte und Ablauf sind gleich.
+- **Karte: Das Zeichen der Eisentür ist nicht mehr riesig (#1570):** Die Platte ist jetzt immer höchstens so breit wie ihre Türzelle oder schmaler als das Vorhängeschloss.
 - **Kein Brunnen mehr im Startraum (#1571):** Sirius' Relief steht nie mehr in dem Raum, in dem der Lauf beginnt. Findet sich kein anderer Platz, hat die Ebene keinen Brunnen (etwa jede fünfte).
 
 ## [0.14.0] – 2026-12-25 – Kreative Überarbeitung
