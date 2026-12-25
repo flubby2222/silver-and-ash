@@ -168,6 +168,7 @@ Die Liste ersetzt nichts: Stil-Urteile zu Probestücken stehen weiter in [design
 | 100 | Jagdaxt: neues Modell in der Faust, neuer Hieb nach vorn; Trefferton, Aufleuchten und Lebensbalken kommen mit dem Aufprall. *Überholt Zeile 19 (alte Ruhehaltung). Erst ab der Version nach 0.14.0.* | #1541 | **[Zip nach Fund]** Spiel, Axt; Abkürzung in der Entwickler-Version: `dotnet run --project src/SilverAndAsh.Game -- --give huntersaxe` | Sitzt der Hieb, schnell, aufgeladen und ins Leere? Kommt der Ton im richtigen Moment? Stört es, dass die Axt etwas links vom Fadenkreuz einschlägt und an der Wand nicht abprallt? | offen | |
 | 104 | Lebensbalken über den Gegnern: ab Werk aus; „Enemy health bars“ auf On zeigt sie für alle Gegner, auch Elite und Elite+. Wurde in 0.14.0 irgendeine Einstellung geändert, erscheinen die Balken weiter, weil `settings.json` alle Werte speichert: dann einmal auf Off stellen. *Erst ab der Version nach 0.14.0.* | #1578 | **[Zip]** Spiel, Einstellungen → „Enemy health bars“ | Ist „aus“ als Start richtig? Fehlt dir bei „aus“ etwas? | offen | |
 | 110 | Schnelles Laufen ohne Gegner: ab Werk aus; „Fast walk out of combat“ auf On schaltet es ein. | #1579 | **[Zip]** Spiel (erst ab der Version nach 0.14.0), Einstellungen → „Fast walk out of combat“ auf On, dann zwischen zwei Kampfräumen laufen | Ist „aus“ ab Werk richtig, und reicht das Tempo mit „an“? | offen | |
+| 112 | Sirius' Brunnen steht nie mehr im Startraum, nur noch in Schatzkammern; etwa jede fünfte Ebene hat keinen. | #1571 | **[Zip]** Spiel (erst ab der Version nach 0.14.0), mehrere Läufe starten | Startraum immer ohne Brunnen? Findest du ihn noch oft genug? | offen | |
 
 ### Ohne Frage (nichts zu spielen)
 
@@ -184,6 +185,7 @@ Diese Änderungen stehen im Changelog, haben aber kein Spielgefühl, das ein Spi
 | Startoption `--hidden`: Fotos, Clips und Bildzeit ohne sichtbares Fenster, ohne Zugriff auf den Datenordner des Spielers | #1434 | Werkzeug; im Spiel ändert sich nichts |
 | Werkzeuge räumen ihre Temp-Ordner selbst weg; `tools/leere-temp-ordner.ps1` zählt die leeren | #1442 | Werkzeug; im Spiel ändert sich nichts |
 | Leiche eines Ghuls am Bosstor liegt neben dem Stein statt darin | #1501 | Im heutigen Spiel nicht erreichbar: Am Bosstor stehen keine Ghule. Vorsorge für die Props (#1007) |
+| Feste Lichtquellen für Fackeln, Kerzen und Kamin (Grundlage) | #1409 | Im Spiel ist noch keine eingetragen; zu sehen ist es erst mit #855, #1446 und #1542 |
 
 ## Erledigt
 

@@ -37,7 +37,7 @@ Nur ein voll aufgeladener Nahkampfschlag mit freier Schlaglinie bricht eine riss
 
 ## Brunnen (ist so)
 
-Ein Level hat mit der Chance `balance:well.levelChance` einen Brunnen (vorläufig: jedes Level); man nutzt ihn einmal. Ob der Wurf glückt, entscheidet ein Würfelwurf mit `balance:well.luckChance`; das Glück wird nur erzählt und gehört, gibt noch nichts (Kommentar in balance.json, Issue #438; vorläufig).
+Ein Level hat mit der Chance `balance:well.levelChance` einen Brunnen, sofern ein erlaubter Raum Platz für ihn hat (vorläufig: jedes solche Level); man nutzt ihn einmal. Nie steht er im Startraum (Issue #1571), auch Kampf-, Boss- und Vorraum scheiden aus; ohne Platz in den übrigen Räumen hat das Level keinen. Ob der Wurf glückt, entscheidet ein Würfelwurf mit `balance:well.luckChance`; das Glück wird nur erzählt und gehört, gibt noch nichts (Kommentar in balance.json, Issue #438; vorläufig).
 
 ## Ungeprüft
 
