@@ -99,7 +99,7 @@ public class PhotoSceneTests
             "start-room", "room-combat", "room-corridor", "room-treasure", "room-secret", "room-boss",
             "ghoul-4m", "ghoul-10m", "bat-4m", "bat-10m", "ghoul-windup", "gorm", "hud-weapons", "inventory", "inventory-items", "inventory-items-scrolled", "map", "map-skillpoint", "map-doors",
             "model-probe-4m", "model-probe-10m", "chests-4m", "chests-3m", "chest-unlatching", "chest-reveal-common", "chest-reveal-rare", "chest-reveal-epic", "chest-reveal-vampiric", "chest-reveal-flashing", "chest-first-find-flashing", "chest-first-find-black", "chest-first-find-splinters", "chest-first-find-done", "chest-first-find-weapon-splinters", "chest-first-find-axe-splinters", "showroom-hunter-walk", "showroom-hunter-turn", "pistol-recoil", "pistol-recoil-consecrated", "blade-charged", "blade-swing-half", "blade-swing-full", "club-rest", "club-swing-half", "club-charged", "club-swing-full", "club-charged-release", "showroom-club", "hud-rifle",
-            "bat-screech", "bat-dive", "gorm-swing-windup", "gorm-swing", "gorm-throw-windup", "gorm-phase2", "hud-reload", "hud-texts",
+            "bat-screech", "bat-dive", "gorm-swing-windup", "gorm-swing", "gorm-throw-windup", "gorm-phase2", "gorm-roar-deflect", "hud-reload", "hud-texts",
             "hud-calm", "hud-calm-life-235", "hud-items", "hud-boss", "hud-boss-life-235", "hud-skillpoint", "hud-skillpoints", "hud-pickup",
             "hud-reload-start", "hud-reload-mid", "hud-hit", "hud-lowlife", "hud-skillpoint-glow", "hud-blunderbuss", "hud-melee",
             "rifle-at-wall", "blunderbuss-at-wall",
@@ -120,7 +120,7 @@ public class PhotoSceneTests
             "menu-title", "menu-pause", "menu-settings", "menu-settings-gif", "menu-quit", "menu-end", "menu-levelup", "menu-levelup-late",
             "ghoul-shotbody-front", "ghoul-shotbody-side",
             "crossbow-skeleton-rest-4m", "crossbow-skeleton-announce-4m", "crossbow-skeleton-announce-2m",
-            "crypt-warden-rest-4m", "crypt-warden-announce-4m", "crypt-warden-announce-2m", "crypt-warden-enemy-4m", "crypt-warden-enemy-windup", "crypt-warden-swing-hit", "crypt-warden-swing-recovery", "crypt-warden-enemy-hit", "crypt-warden-enemy-hit-critical",
+            "crypt-warden-rest-4m", "crypt-warden-announce-4m", "crypt-warden-announce-2m", "crypt-warden-enemy-4m", "crypt-warden-enemy-windup", "crypt-warden-swing-hit", "crypt-warden-swing-recovery", "crypt-warden-enemy-hit", "crypt-warden-enemy-hit-critical", "crypt-warden-ring-release",
             "wall-pillar-a-corridor", "wall-pillar-a-room", "wall-pillar-b-corridor", "wall-pillar-b-room",
             "wall-pillar-c-corridor", "wall-pillar-c-room",
             "ceiling-arch-a", "ceiling-arch-b", "ceiling-arch-c", "ceiling-arch-sequence",
@@ -175,6 +175,7 @@ public class PhotoSceneTests
             "rest-world", "rest-blade-pistol", "rest-club", "rest-axe", "rest-whip", "rest-rifle", "rest-blunderbuss", "rest-crossbow", "rest-knives", // issue #1067
             "rest-sleeve-blade", "rest-sleeve-club", "rest-sleeve-axe", "rest-sleeve-whip", // issue #1077
             "gorm-stones-early", "gorm-stones-late", // issue #1045
+            "lights-torches", "lights-candles", "lights-chests", "lights-wall-lit", "lights-wall-dark", "lights-crowd", // issue #1409
         ];
 
         Assert.Equal(wanted.Order(), PhotoScenes.All.Select(scene => scene.Name).Order());
@@ -1509,6 +1510,18 @@ public class PhotoSceneTests
 
         Assert.Equal(Equipment.Of(kind), Assert.Single(taken).Piece);
         Assert.Equal([kind], setup.World.Player.Items);
+    }
+
+    [Fact]
+    public void The_life_bar_scenes_show_the_bars_although_the_setting_is_off_as_delivered()
+    {
+        var shown = PhotoScenes.All.Where(scene => scene.Build(Studio()).ShowsEnemyBars).Select(scene => scene.Name);
+
+        Assert.Equal(["ghouls-lifebars-4m", "ghouls-lifebars-10m"], shown);
+
+        var filmed = MotionScenes.All.Where(scene => scene.Build(Studio()).ShowsEnemyBars).Select(scene => scene.Name);
+
+        Assert.Equal(["feedback-kills"], filmed);
     }
 
     private static Vector2 Flat(Vector3 point) => new(point.X, point.Z);

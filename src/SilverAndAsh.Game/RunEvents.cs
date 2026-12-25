@@ -84,15 +84,15 @@ internal sealed class RunEvents
         }
     }
 
-    // The mark of a shot in stone (issues #858, #793): at a door on what is drawn there, or none (issue #1569).
+    // The mark of a shot in stone (issues #858, #793) and the sparks of an attack that bounced off (issue #1584): at a door
+    // the mark goes onto what is drawn there, or there is none (issue #1569).
     private void MarkHit(GameEvent gameEvent)
     {
         var world = session.GameWorld;
-        if (gameEvent is BulletImpact impact
-            && DoorMarks.Place(impact, world.Doors, door => assets.DrawnOf(door, world.Surfaces)) is { } place)
+        var place = session.StrikeView.OnEvent(gameEvent, world.Doors, door => assets.DrawnOf(door, world.Surfaces));
+        if (gameEvent is BulletImpact impact && place is not null)
         {
             session.ImpactMarks.Put(impact.Weapon, place);
-            session.StrikeView.Put(impact.Weapon, place);
         }
     }
 

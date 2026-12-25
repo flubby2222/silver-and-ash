@@ -215,10 +215,10 @@ public sealed class SettingsFileTests : IDisposable
     }
 
     [Fact]
-    public void The_enemy_health_bars_are_on_by_default()
+    public void The_enemy_health_bars_are_off_by_default()
     {
-        Assert.True(GameSettings.Default.EnemyHealthBars);
-        Assert.True(SettingsFile.Load(FilePath).EnemyHealthBars);
+        Assert.False(GameSettings.Default.EnemyHealthBars);
+        Assert.False(SettingsFile.Load(FilePath).EnemyHealthBars);
     }
 
     [Theory]
@@ -236,26 +236,35 @@ public sealed class SettingsFileTests : IDisposable
     }
 
     [Fact]
-    public void An_old_file_without_the_enemy_health_bars_key_gives_on()
+    public void An_old_file_without_the_enemy_health_bars_key_gives_off()
     {
         Directory.CreateDirectory(_folder);
         File.WriteAllText(FilePath, """{ "mouseSensitivity": 1.5, "fullScreen": false }""");
 
         var loaded = SettingsFile.Load(FilePath);
 
-        Assert.True(loaded.EnemyHealthBars);
+        Assert.False(loaded.EnemyHealthBars);
         Assert.Equal(1.5f, loaded.MouseSensitivity, 0.0001f);
+    }
+
+    [Fact]
+    public void A_saved_on_of_the_enemy_health_bars_is_kept()
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(FilePath, """{ "enemyHealthBars": true }""");
+
+        Assert.True(SettingsFile.Load(FilePath).EnemyHealthBars);
     }
 
     [Fact]
     public void An_enemy_health_bars_entry_of_the_wrong_type_is_skipped_and_the_rest_is_kept()
     {
         Directory.CreateDirectory(_folder);
-        File.WriteAllText(FilePath, """{ "enemyHealthBars": "off", "mouseSensitivity": 1.5 }""");
+        File.WriteAllText(FilePath, """{ "enemyHealthBars": "on", "mouseSensitivity": 1.5 }""");
 
         var loaded = SettingsFile.Load(FilePath);
 
-        Assert.True(loaded.EnemyHealthBars);
+        Assert.False(loaded.EnemyHealthBars);
         Assert.Equal(1.5f, loaded.MouseSensitivity, 0.0001f);
     }
 }
