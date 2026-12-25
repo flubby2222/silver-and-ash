@@ -816,6 +816,41 @@ public class ShowroomLayoutTests
     }
 
     [Fact]
+    public void Every_exhibit_door_stands_once_per_section_in_the_north_wall_of_the_room_part_with_a_closet_behind()
+    {
+        // Issue #1574: merchant, loot room and barred door have no place in the game yet, only here.
+        var kinds = Enum.GetValues<ExhibitDoorKind>();
+        Assert.Equal(Layout.Sections.Count * kinds.Length, Layout.Exhibits.Doors.Count);
+        foreach (var section in Layout.Sections)
+        {
+            foreach (var kind in kinds)
+            {
+                var door = Assert.Single(Layout.Exhibits.Doors, door => door.Kind == kind && door.Variant == section.Variant);
+                var (x, z) = (door.X, door.Z);
+                Assert.Equal(ShowroomLayout.ExhibitDoorCell(section, kind), (x, z));
+                Assert.Equal(RoomSide.North, door.Side);
+                Assert.Equal(Layout.Level.CellCenter(x, z), door.Position);
+                Assert.Equal(section.DoorRow, z);
+                Assert.InRange(x, section.RoomX + 1, section.RoomX + section.Length - 2);
+
+                // Wall either side; the 6 m room in front, a closet of three cells behind that belongs to this door alone.
+                Assert.True(Layout.Level[x - 1, z].IsSolid && Layout.Level[x + 1, z].IsSolid);
+                Assert.True(Layout.Level[x - 2, z - 1].IsSolid && Layout.Level[x + 2, z - 1].IsSolid);
+                Assert.All(new[] { x - 1, x, x + 1 }, column => Assert.False(Layout.Level[column, z - 1].IsSolid));
+                Assert.Equal(RoomTemplate.RoomCeilingHeight, Layout.Level[x, z + 1].CeilingHeight);
+                Assert.Equal(Cell.DefaultCeilingHeight, Layout.Level[x, z].CeilingHeight);
+                Assert.Equal(section.Variant, Layout.Surfaces.At(x, z - 1, SurfaceKind.Wall));
+
+                Assert.DoesNotContain(Layout.Doors, other => other.Cells.Contains((x, z)));
+                Assert.All(PillarsOf(section, ShowroomPart.Room), pillar =>
+                    Assert.True(MathF.Abs(pillar.Position.X - door.Position.X) >= 2 * Level.CellSize));
+                Assert.Contains(Layout.Labels, label => label.Text == ShowroomLayout.ExhibitDoorLabel(kind)
+                    && Level.ToGrid(label.Position.X, label.Position.Z) == (x, z + 1));
+            }
+        }
+    }
+
+    [Fact]
     public void Every_piece_and_every_part_has_a_label()
     {
         foreach (var place in Layout.Placed)

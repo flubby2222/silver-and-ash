@@ -35,7 +35,7 @@ public class EnvironmentPaletteTests
     private static readonly string[] StoneAndWerksteinModels = ["door_frame_boss_a", "door_frame_boss_b", "door_frame_boss_c", "door_frame_boss_d"];
 
     /// <summary>The door leaves (with their head panels): only the colours of the rows "Tür" below.</summary>
-    private static readonly string[] DoorLeafModels = ["door_normal", "door_locked", "door_boss"];
+    private static readonly string[] DoorLeafModels = ["door_normal", "door_locked", "door_boss", "door_merchant", "door_loot", "door_gate"];
 
     /// <summary>The spiral stairs: Stein for wall and steps, Werkstein for the edges, Messing/Gold for the lamp, Eisen for the railing.</summary>
     private static readonly string[] StairsModels = ["stairs_spiral_a", "stairs_spiral_b", "stairs_spiral_c", "stairs_spiral_d"];
@@ -98,7 +98,7 @@ public class EnvironmentPaletteTests
     /// </remarks>
     private static readonly Dictionary<string, (byte R, byte G, byte B)[]> DoorRows = new()
     {
-        ["Tür Holz"] = [(16, 12, 16), (36, 30, 32), (65, 54, 45), (84, 70, 58), (93, 77, 64), (101, 84, 69)],
+        ["Tür Holz"] = [(36, 30, 32), (65, 54, 45), (84, 70, 58), (93, 77, 64), (101, 84, 69), (110, 92, 76)],
         ["Tür Eisen"] =
         [
             (108, 111, 124), (136, 141, 157), (25, 21, 27), (37, 34, 39), (48, 49, 58), (59, 61, 71), (73, 73, 81),

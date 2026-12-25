@@ -806,9 +806,10 @@ public sealed class PhotoStudio
     /// (2 m each, so 6 m by default, at most 5 cells) in front of the player, who looks at its middle (issue #245).
     /// <paramref name="sideways"/>: the wall runs North/South and the passage along X (the door model turned a quarter).
     /// <paramref name="open"/>: the door is opened by the player before the first tick - its leaves swing away from them
-    /// while the scene's ticks run.
+    /// while the scene's ticks run. <paramref name="fromBehind"/>: seen from the room behind the door, 4 m from it - for
+    /// an iron door the treasure room (issue #1574); it is still opened from the front.
     /// </summary>
-    public GameWorld DoorHall(DoorKind kind, bool sideways = false, bool open = false, int cells = 3, bool grate = false)
+    public GameWorld DoorHall(DoorKind kind, bool sideways = false, bool open = false, int cells = 3, bool grate = false, bool fromBehind = false)
     {
         const int Width = 9;
         const int Depth = 10;
@@ -872,6 +873,12 @@ public sealed class PhotoStudio
             world.Player.PlaceAt(start);
         }
 
+        if (fromBehind)
+        {
+            var (behindX, behindZ) = sideways ? (DoorRow + 2, Middle) : (Middle, DoorRow + 2);
+            world.Player.PlaceAt(world.Level.CellCenter(behindX, behindZ));
+        }
+
         Face(world.Player, doorMiddle);
         return world;
     }
@@ -887,19 +894,61 @@ public sealed class PhotoStudio
         var generated = _levelZero.Build(seed, Balance);
         var plan = generated.Doors.FirstOrDefault(door => door.Kind == kind)
             ?? throw new InvalidOperationException($"Level 0 with seed {seed} has no {kind} door.");
+        var place = PlaceBefore(generated, plan, [2, 3, -2, -3])
+            ?? throw new InvalidOperationException($"No place before the first {kind} door of level 0 with seed {seed}.");
+        return LookingAt(generated, plan, place);
+    }
+
+    /// <summary>
+    /// Level 0 with the player before an iron door without a padlock as the generator placed it (issue #1574): the first
+    /// one, from seed <see cref="Seed"/> on, with a place 4 to 6 m away on both sides. The player stands in the corridor,
+    /// or in the treasure room behind the door with <paramref name="fromTreasureRoom"/>, and has opened it with
+    /// <paramref name="open"/> (its leaf still has to swing).
+    /// </summary>
+    /// <exception cref="InvalidOperationException">If no seed gives such a door.</exception>
+    public GameWorld BeforeIronDoor(bool fromTreasureRoom, bool open)
+    {
+        for (var seed = Seed; seed < Seed + SeedsToTry; seed++)
+        {
+            var generated = _levelZero.Build(seed, Balance);
+            foreach (var plan in generated.Doors.Where(door => door.Kind == DoorKind.Iron))
+            {
+                // Side points to the room behind the door, for an iron door the treasure room.
+                var into = plan.Side is RoomSide.East or RoomSide.South ? 1 : -1;
+                if (PlaceBefore(generated, plan, [-2 * into, -3 * into]) is { } corridor && PlaceBefore(generated, plan, [2 * into, 3 * into]) is { } treasure)
+                {
+                    var world = LookingAt(generated, plan, fromTreasureRoom ? treasure : corridor);
+                    if (open)
+                    {
+                        world.Doors.First(door => door.X == plan.X && door.Z == plan.Z).Open(world.Player.Position);
+                    }
+
+                    return world;
+                }
+            }
+        }
+
+        throw new InvalidOperationException($"No iron door with a place on both sides in {SeedsToTry} seeds.");
+    }
+
+    // The first floor cell, `steps` cells along the passage of the door, that sees it.
+    private static (int X, int Z)? PlaceBefore(GeneratedLevel generated, LevelDoor plan, int[] steps)
+    {
         var level = generated.Level;
         var target = level.CellCenter(plan.X, plan.Z) + new Vector3(0f, LookHeight, 0f);
         var alongX = plan.Side is RoomSide.East or RoomSide.West;
         var eye = new Vector3(0f, BodySizes.Player.EyeHeight, 0f);
-        var place = new[] { 2, 3, -2, -3 }
+        return steps
             .Select(step => alongX ? (X: plan.X + step, Z: plan.Z) : (X: plan.X, Z: plan.Z + step))
             .Where(cell => cell.X >= 0 && cell.Z >= 0 && cell.X < level.Width && cell.Z < level.Depth && !level[cell.X, cell.Z].IsSolid)
             .Where(cell => !generated.Doors.Any(door => door.Cells.Contains((cell.X, cell.Z))))
             .Where(cell => LineOfSight.IsClear(level, level.CellCenter(cell.X, cell.Z) + eye, target))
             .Select(cell => ((int X, int Z)?)cell)
-            .FirstOrDefault()
-            ?? throw new InvalidOperationException($"No place before the first {kind} door of level 0 with seed {seed}.");
+            .FirstOrDefault();
+    }
 
+    private GameWorld LookingAt(GeneratedLevel generated, LevelDoor plan, (int X, int Z) place)
+    {
         var world = World(generated, place);
         var door = world.Doors.First(door => door.X == plan.X && door.Z == plan.Z);
         Face(world.Player, (door.BoxMin + door.BoxMax) / 2f);

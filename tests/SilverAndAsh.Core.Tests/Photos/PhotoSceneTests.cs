@@ -130,6 +130,11 @@ public class PhotoSceneTests
             "door-boss", "door-boss-half", "door-boss-open", "door-cracked", "door-sideways-half", "door-level-seed1",
             "door-level-seed2-boss", "door-normal-open-below", "door-barred-open-below", "door-level-barred", "door-level-barred-shut", "door-normal-10m", "door-locked-10m", "door-boss-10m",
             "door-iron", "door-iron-half", "door-iron-open", "door-iron-10m",
+            "door-iron-behind", "door-iron-behind-open", "door-iron-grate-behind", // issue #1574
+            "door-level-iron", "door-level-iron-open", "door-level-iron-treasure", "door-level-iron-treasure-open",
+            "exhibit-door-merchant-closed", "exhibit-door-merchant-half", "exhibit-door-merchant-open",
+            "exhibit-door-loot-closed", "exhibit-door-loot-half", "exhibit-door-loot-open",
+            "exhibit-door-gate-closed", "exhibit-door-gate-half", "exhibit-door-gate-open", "exhibit-door-gate-open-closet",
             "door-marks-normal", "door-marks-normal-front", "door-marks-locked", "door-marks-iron", "door-marks-boss", "door-marks-grate", "door-marks-open", // issue #1569
             "wall-marks-tomb", "wall-marks-collapse", "wall-marks-gargoyle", "door-knives", "door-knives-opened", // issues #1613, #1629
             "cracked-wall-2m", "cracked-wall-4m", "cracked-wall-10m", "cracked-wall-flat", "cracked-wall-a-4m",

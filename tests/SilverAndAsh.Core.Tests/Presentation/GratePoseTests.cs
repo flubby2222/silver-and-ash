@@ -318,12 +318,44 @@ public class GratePoseTests
                 }
 
                 Assert.True(iron.Max <= leaf.Max - Clear, $"The grate stands out of the {kind} door at ({x}, {y}): {iron.Max} against {leaf.Max}.");
-                Assert.True(iron.Min >= leaf.Min + Clear, $"The grate stands out of the back of the {kind} door at ({x}, {y}).");
+                // Rule 7 of the issue (provisional): behind the notch at the head of the iron door only a thin sheet closes the
+                // front. Nothing of the leaf stands behind the door plane there, so only the front is compared.
+                Assert.True(
+                    iron.Min >= leaf.Min + Clear || (kind == DoorKind.Locked && leaf.Min > 0f),
+                    $"The grate stands out of the back of the {kind} door at ({x}, {y}).");
                 bandPoints += iron.Max > 0.035f + Clear ? 1 : 0;
             }
         }
 
         Assert.True(bandPoints > 100, $"Only {bandPoints} points on the bands of the grate were compared.");
+        AssertOnlyTheNotchIsOpenBehind(kind, leaves);
+    }
+
+    /// <summary>
+    /// Where the leaf has no back, the test above does not compare it: this may be the notch beside the head of the iron door
+    /// (129 cm² at x 0.625 to 0.715 m, y 2.42 to 2.78 m) and nothing else, on any part of the leaf.
+    /// </summary>
+    private static void AssertOnlyTheNotchIsOpenBehind(DoorKind kind, List<Vector3[]> leaves)
+    {
+        const float Step = 0.01f;
+        const float NotchArea = 0.0135f;
+        var open = 0;
+        for (var y = 0.025f; y < 3.35f; y += Step)
+        {
+            for (var x = -0.9f; x <= 0.9f; x += Step)
+            {
+                if (DepthsAt(leaves, x, y) is not { } leaf || leaf.Min <= 0f)
+                {
+                    continue;
+                }
+
+                Assert.True(x is > 0.62f and < 0.72f && y is > 2.4f and < 2.8f, $"The {kind} door has no back at ({x}, {y}).");
+                open++;
+            }
+        }
+
+        var allowed = kind == DoorKind.Locked ? NotchArea : 0f;
+        Assert.True(open * Step * Step <= allowed, $"The {kind} door has no back on {open} cm², allowed are {allowed * 10000f}.");
     }
 
     private static List<Vector3[]> TrianglesOf(string file) => WeaponPoseTests.Triangles(file)

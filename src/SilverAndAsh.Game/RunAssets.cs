@@ -110,6 +110,9 @@ internal sealed class RunAssets : IDisposable
             // The portcullises (issues #540, #558): in the doors of the arenas, and in the showroom falling and lifting in a loop.
             Portcullises = Own(PortcullisView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
 
+            // The doors only the showroom shows (issue #1574); without its model a doorway stays bare.
+            ExhibitDoors = Own(ExhibitDoorView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
+
             // The free-standing columns and their stages of breaking (issue #601); a stage without its model keeps the stand-in.
             Columns = Own(ColumnView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
 
@@ -162,6 +165,8 @@ internal sealed class RunAssets : IDisposable
     public DoorView Doors { get; }
 
     public PortcullisView Portcullises { get; }
+
+    public ExhibitDoorView ExhibitDoors { get; }
 
     public ChestView Chests { get; }
 

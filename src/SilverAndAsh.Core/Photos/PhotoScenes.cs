@@ -36,6 +36,7 @@ public static class PhotoScenes
         .. CeilingArchScenes(),
         .. WallNicheScenes(),
         .. PortcullisScenes(),
+        .. ExhibitDoorScenes(),
         .. ColumnScenes(),
         .. BreakingColumnScenes(),
         .. ShowroomStairsScenes(),
@@ -158,6 +159,7 @@ public static class PhotoScenes
         .. DoorScenes(DoorKind.Locked, "locked door"),
         .. DoorScenes(DoorKind.Iron, "padlockless iron door"),
         .. DoorScenes(DoorKind.Boss, "boss door"),
+        .. IronDoorFromBehindScenes(),
         new("door-cracked", "A cracked wall 6 m away in a bare hall: only its fine cracks give it away (issue #245).",
             studio => new PhotoSetup(studio.DoorHall(DoorKind.Cracked))),
         .. CrackedWallScenes(),
@@ -1123,6 +1125,38 @@ public static class PhotoScenes
         }
     }
 
+    // The doors only the showroom shows (issue #1574), section A: shut, halfway through the swing and open, from the room
+    // 4 m in front of them; the barred door open from its closet, too - there its frame has the straight niche.
+    private static IEnumerable<PhotoScene> ExhibitDoorScenes()
+    {
+        const int swing = ShowroomDoorCycle.HoldTicks + ShowroomDoorCycle.BoltTicks;
+        (string State, int Ticks)[] states = [("closed", 30), ("half", swing + (ShowroomDoorCycle.SwingTicks / 2)), ("open", swing + ShowroomDoorCycle.SwingTicks + 30)];
+        foreach (var kind in Enum.GetValues<ExhibitDoorKind>())
+        {
+            var file = $"exhibit-door-{kind.ToString().ToLowerInvariant()}";
+            var name = ShowroomLayout.ExhibitDoorLabel(kind).ToLowerInvariant();
+            foreach (var (state, ticks) in states)
+            {
+                yield return new($"{file}-{state}", $"The {name} of the showroom {state}, seen from the room (issue #1574).",
+                    studio => new PhotoSetup(BeforeExhibitDoor(studio, kind, 4f)) { Ticks = ticks });
+            }
+        }
+
+        yield return new("exhibit-door-gate-open-closet", "The barred door of the showroom open, seen from its closet: the straight niche its leaf swings into (issue #1574).",
+            studio => new PhotoSetup(BeforeExhibitDoor(studio, ExhibitDoorKind.Gate, -4f)) { Ticks = states[^1].Ticks });
+    }
+
+    // back: metres into the room (negative: into the closet), looking at the middle of the doorway.
+    private static GameWorld BeforeExhibitDoor(PhotoStudio studio, ExhibitDoorKind kind, float back)
+    {
+        var layout = ShowroomLayout.Build();
+        var door = layout.Exhibits.Doors.First(door => door.Kind == kind);
+        var world = layout.NewWorldAt(door.X, door.Z, door.Position, studio.Balance);
+        world.Player.PlaceAt(door.Position + new Vector3(0f, 0f, back));
+        PhotoStudio.Face(world.Player, door.Position + new Vector3(0f, 1.6f, 0f));
+        return world;
+    }
+
     // Shut: 30 ticks into the shut hold. Half: 55 % into the lift, the grate about 1.7 m up (the lift stretches with
     // its length, so the share holds for any LiftTicks). Open: in the open hold.
     private static IEnumerable<(string State, Func<GratesBalance, int> Ticks)> PortcullisStates()
@@ -1395,6 +1429,42 @@ public static class PhotoScenes
             new($"{file}-10m", $"A {name} 10 m away in a bare hall, closed: can its kind still be told apart (issue #245)?",
                 studio => new PhotoSetup(studio.DoorHall(kind, cells: 5))),
         ];
+    }
+
+    // The iron door from the room behind it (issue #1574), 4 m away: only there its frame has the straight niche, and only
+    // there its leaf swings - towards the camera here.
+    private static PhotoScene[] IronDoorFromBehindScenes() =>
+    [
+        new("door-iron-behind", "A padlockless iron door from the treasure room's side, 4 m away, closed (issue #1574).",
+            studio => new PhotoSetup(studio.DoorHall(DoorKind.Iron, fromBehind: true))),
+        new("door-iron-behind-open", "A padlockless iron door from the treasure room's side, 4 m away, fully swung open into the straight niche (issue #1574).",
+            studio => new PhotoSetup(studio.DoorHall(DoorKind.Iron, open: true, fromBehind: true)) { Ticks = 600, StopWhen = Swung(1f) }),
+        new("door-iron-grate-behind", "A shut padlockless iron door from the treasure room's side, 4 m away, its grate all the way down: does it show beside the head of the leaf (issue #1574)?",
+            studio => IronDoorBarred(studio)),
+        new("door-level-iron", "An iron door as the generator placed it, from the corridor, closed (issue #1574).",
+            studio => new PhotoSetup(studio.BeforeIronDoor(fromTreasureRoom: false, open: false))),
+        new("door-level-iron-open", "The same iron door from the corridor, open into the treasure room (issue #1574).",
+            studio => IronDoorOpen(studio, fromTreasureRoom: false)),
+        new("door-level-iron-treasure", "The same iron door from the treasure room, closed: the straight niche (issue #1574).",
+            studio => new PhotoSetup(studio.BeforeIronDoor(fromTreasureRoom: true, open: false))),
+        new("door-level-iron-treasure-open", "The same iron door from the treasure room, open (issue #1574).",
+            studio => IronDoorOpen(studio, fromTreasureRoom: true)),
+    ];
+
+    // The grate of the shut door falls on the first tick, as when a combat room behind it seals.
+    private static PhotoSetup IronDoorBarred(PhotoStudio studio)
+    {
+        var world = studio.DoorHall(DoorKind.Iron, grate: true, fromBehind: true);
+        var door = world.Doors[0];
+        door.Bar();
+        return new PhotoSetup(world) { Ticks = 600, StopWhen = _ => door.GrateHeight <= 0f };
+    }
+
+    private static PhotoSetup IronDoorOpen(PhotoStudio studio, bool fromTreasureRoom)
+    {
+        var world = studio.BeforeIronDoor(fromTreasureRoom, open: true);
+        var door = world.Doors.Single(door => door.IsOpen);
+        return new PhotoSetup(world) { Ticks = 600, StopWhen = _ => door.OpenFraction >= 1f };
     }
 
     // The boss portal in the level (issue #568): from 6 m on both sides, closed and open, slammed shut from inside the boss

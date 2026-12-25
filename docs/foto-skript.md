@@ -120,6 +120,11 @@ dotnet run --project src/SilverAndAsh.Game -- --bench ghoul-4m --hidden
 | `door-normal-half`, `door-locked-half`, `door-iron-half`, `door-boss-half` | dieselbe Tür halb aufgeschwungen (Fortschritt 0,5, im Bild geglättet) |
 | `door-normal-open`, `door-locked-open`, `door-iron-open`, `door-boss-open` | dieselbe Tür ganz offen |
 | `door-normal-10m`, `door-locked-10m`, `door-iron-10m`, `door-boss-10m` | dieselbe Tür geschlossen aus 10 m: Ist die Türart noch zu erkennen? |
+| `door-iron-behind`, `door-iron-behind-open` | die Eisentür von der Seite des Schatzraums aus 4 m, zu und offen: die gerade Nische, in die ihr Flügel aufgeht (Issue #1574) |
+| `door-iron-grate-behind` | die geschlossene Eisentür von derselben Seite mit gesenktem Fallgitter: Steht das Gitter neben dem Blattkopf hervor (Issue #1574)? |
+| `door-level-iron`, `door-level-iron-open`, `door-level-iron-treasure`, `door-level-iron-treasure-open` | eine Eisentür, wie der Generator sie gesetzt hat, aus dem Gang und aus dem Schatzraum, zu und offen (Issue #1574) |
+| `exhibit-door-merchant-closed`, `-half`, `-open`, ebenso `exhibit-door-loot-…` und `exhibit-door-gate-…` | Händler-, Beuteraum- und Gittertür aus Abschnitt A des Musterraums, aus 4 m: zu, halb und ganz offen (Issue #1574) |
+| `exhibit-door-gate-open-closet` | die offene Gittertür aus ihrer Kammer: die gerade Nische ihres Rahmens (Issue #1574) |
 | `door-cracked` | die rissige Wand zum Geheimraum, ungebrochen |
 | `cracked-wall-2m`, `cracked-wall-4m`, `cracked-wall-10m` | die erste rissige Wand der Ebene 0 (ab Seed 1), wie der Generator sie gesetzt hat, aus 2, 4 und 10 m von außen: sitzt die Platte ohne Naht in der Wand (Issue #246)? |
 | `cracked-wall-flat` | dieselbe Art Wand von 1 m vor der Fläche und 6 m daneben, also sehr flach (etwa 9°): flimmert die Platte? |

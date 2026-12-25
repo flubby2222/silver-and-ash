@@ -1,4 +1,4 @@
-"""Tueren (Issue #245): Holztuer, verschlossene Tuer und Risswand. Das Bosstor baut boss_portal.py.
+"""Tueren (Issue #245): Holztuer, Eisentuer, Haendler-, Beuteraum- und Gittertuer, Risswand. Das Bosstor baut boss_portal.py.
 
 Erzeuger fuer das Spiel. Erzeugt nur Modelle und Texturen nach assets/models/, keine Probebilder, dazu die Liste der gelesenen
 Wand-Texturen (tools/models/door_frame_sources.sha256).
@@ -10,11 +10,14 @@ Alles per Skript, nichts heruntergeladen. Spiel-Achsen (x seitlich, y oben, z vo
 auf dem Boden, Tuerflaeche in der x/y-Ebene, Dicke in z. Durchgang = Zelle des Spiels: 2 m breit, 2 m tief, 3,5 m hoch.
 
 Je Tuerart zwei Sorten Dateien, gebaut von tuer_bauen.py (Issue #1574, hoechstens 400 Dreiecke je Datei):
-  door_<art>.glb               nur bewegliche Teile (leaf_a, leaf_b bzw. leaf, lock), kein Stein.
+  door_<art>.glb               nur bewegliche Teile (leaf_a, leaf_b bzw. leaf, lock), kein Stein. Haendler-, Beuteraum- und
+                               Gittertuer (merchant, loot, gate) stehen bisher nur im Musterraum; Knoten in tuer_weitere.py.
   door_frame_<art>_<v>.glb     der Steinrahmen fuer die Wandvariante v (a, b, c, d): Knoten "portal_front" (Stein der +z-Seite)
                                und "portal_back" (Stein der -z-Seite), beide fest; die Wandflaeche zeigt die Wandkachel der
                                Variante Pixel fuer Pixel. Das Spiel zeichnet portal_front aus der Datei der Variante der
                                +z-Seite und portal_back aus der der -z-Seite (DoorFrameLook im Core).
+                               door_frame_locked traegt Eisen- und Gittertuer: Sie gehen nur zu portal_back hin auf, dort ist
+                               die Nische oben gerade; vorn ist es der Rahmen der Holztuer.
 Aendert sich eine Wand-Textur oder die Palette, passt der Rahmen nicht mehr; ein Test vergleicht door_frame_sources.sha256 mit
 assets/textures/textures.sha256 und schlaegt fehl, bis dieses Skript neu gelaufen ist.
 
@@ -40,6 +43,7 @@ ROOT = os.path.dirname(os.path.dirname(TOOLS))
 OUT_DIR = os.path.join(ROOT, "assets", "models")
 SOURCES = os.path.join(TOOLS, "door_frame_sources.sha256")
 TEX = 128
+TUEREN = ["door_normal", "door_locked", "door_merchant", "door_loot", "door_gate", "door_frame_normal", "door_frame_locked"]
 
 
 # --- Risswand (aus Runde 1 unveraendert: eigener Atlas, alles dunkel) -------------------------------------------------
@@ -116,7 +120,7 @@ def paint_on_stein(pixel_rects, painters_, size, paint=4):
 
 
 def main():
-    TB.bauen(OUT_DIR, ["door_normal", "door_locked", "door_frame_normal", "door_frame_locked"])
+    TB.bauen(OUT_DIR, TUEREN)
     write("door_cracked", paint_on_stein(CRACKED_RECTS, cracked_painters(), TEX), [cracked_node()])
     PK.write_sources(SOURCES, "tools/models/door.py", "door frames")
 

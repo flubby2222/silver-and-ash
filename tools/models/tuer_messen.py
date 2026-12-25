@@ -1,10 +1,11 @@
-"""Misst die Tueren (#1574): Schwenk gegen den Rahmen, Lage der Rahmenstirn in der Wandebene, Aussenmasse.
+"""Misst die Tueren (#1574): Schwenk gegen den Rahmen, Entriegeln, Sitz der Beschlaege, Aussenmasse, Luecken.
 
   <Python mit numpy, etwa das von Blender> tools/models/tuer_messen.py <Modellordner> [--gegenprobe | --licht]
 
 --gegenprobe verschiebt jeden Fluegel um 4 cm zum Pfosten: dann MUSS der Schwenk Schnitte melden.
 --licht misst die Luecken der geschlossenen Tuer: Flaeche in cm2 in der Tuerebene, durch die ein Auge geradeaus auf die
-andere Seite sieht, geteilt in unten (Bodenspalt), oben (Bogen, ueber 1,9 m) und Rest."""
+andere Seite sieht, geteilt in unten (Bodenspalt), oben (Bogen, ueber 1,9 m) und Rest.
++Grad oeffnet nach +z, -Grad nach -z (bei Eisen- und Gittertuer die Seite der offenen Nische)."""
 import os
 import sys
 
@@ -13,7 +14,14 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check_closed as CC  # noqa: E402
 
-TUEREN = [("door_normal", "door_frame_normal_a", 90), ("door_locked", "door_frame_locked_a", 80), ("door_boss", "door_frame_boss_a", 90)]
+HOLZ, TIEF = "door_frame_normal_a", "door_frame_locked_a"
+# Tuer, Rahmen, Schwenk von bis (Grad) - so weit geht sie im Spiel oder im Musterraum auf
+TUEREN = [("door_normal", HOLZ, -90, 90), ("door_locked", TIEF, -80, 0), ("door_boss", "door_frame_boss_a", -90, 90),
+          ("door_merchant", HOLZ, -90, 90), ("door_loot", HOLZ, -90, 90), ("door_gate", TIEF, -85, 0)]
+# Warum Eisen- und Gittertuer nur in ihrem Rahmen und nur nach -z aufgehen: Hier MUSS der Schwenk Schnitte melden
+VERBOTEN = [("door_locked", HOLZ, -80, 0), ("door_locked", TIEF, 0, 80), ("door_gate", HOLZ, -85, 0)]
+WEG = ("lock", "padlock", "shackle", "bail")                 # verschwindet mit dem Aufschliessen
+RIEGELWEG = 0.13                                             # so weit zieht sich der Riegel der Gittertuer zurueck
 
 
 def laden(pfad):
@@ -89,10 +97,79 @@ def offen(T, auge, x0, x1, y1, s=0.002):
     return ~M
 
 
+def rollen(tri, grad):
+    """Um die z-Achse des Drehpunkts; positiv = gegen den Uhrzeiger von vorn."""
+    a = np.radians(grad)
+    R = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
+    return tri @ R.T
+
+
+def stellung(F, tuer, grad, riegel=1.0, versatz=0.0, ohne=()):
+    """{Knoten: Dreiecke in Weltlage}. grad: Oeffnung; riegel: 0 verriegelt bis 1 frei (Riegel haengt bzw. ist zurueck)."""
+    aus = {}
+    for name, (T, tri, _) in F.items():
+        if name in ohne:
+            continue
+        if name == "pintle":                                 # der Kloben steckt im Stein
+            aus[name] = tri + T
+            continue
+        links = name == "leaf_b"
+        achse = F["leaf_b" if links else "leaf" if "leaf" in F else "leaf_a"][0]
+        t = tri
+        if name == "bolt":
+            t = tri + np.array((RIEGELWEG * riegel, 0, 0)) if tuer == "door_gate" else rollen(tri, 90 * riegel)
+        aus[name] = gedreht(achse + np.array((-versatz if links else versatz, 0, 0)), t + T - achse, -grad if links else grad)
+    return aus
+
+
+def alle(a, b):
+    return np.concatenate([schnitte(a, b), schnitte(b, a)])
+
+
+def schwenk(F, tuer, stein, von, bis, versatz=0.0):
+    """[(Teil gegen Teil, Grad, Schnitte, Ort)] in Schritten von 1 Grad."""
+    orte = []
+    for grad in range(von, bis + 1):
+        W = stellung(F, tuer, float(grad), 1.0, versatz, WEG if grad or tuer not in ("door_locked",) else ())
+        paare = [(n + "/Rahmen", alle(W[n], stein)) for n in W if n != "pintle"]
+        if "pintle" in W:
+            q = alle(W["leaf"], W["pintle"])
+            d = np.hypot(q[:, 0] - F["leaf"][0][0], q[:, 2] - F["leaf"][0][2])
+            paare.append(("leaf/Kloben", q[d > 0.0285]))     # der Zapfen steckt im Auge, das ist gewollt
+        if "leaf_b" in W:
+            paare.append(("Fluegel/Fluegel", alle(np.concatenate([W[n] for n in W if n != "leaf_b"]), W["leaf_b"])))
+        orte += [(a, grad, len(q), q.mean(0).round(2).tolist()) for a, q in paare if len(q)]
+    return orte
+
+
+def entriegeln(F):
+    """Der Riegel der Beuteraumtuer schwenkt um den rechten Zapfen nach unten: [(Fluegel, Grad, Schnitte)]"""
+    orte = []
+    for g in range(0, 91, 2):
+        W = stellung(F, "door_loot", 0.0, g / 90, ohne=WEG)
+        orte += [(n, g, len(q)) for n in ("leaf_a", "leaf_b") for q in (alle(W["bolt"], W[n]),) if len(q)]
+    return orte
+
+
+def sitz(F, a, b):
+    """Kleinster Abstand (m) in z zwischen Beschlag a und dem, was ihn traegt (b)."""
+    A, B = F[a][1] + F[a][0], F[b][1] + F[b][0]
+    lo, hi = A.reshape(-1, 3).min(0), A.reshape(-1, 3).max(0)
+    m = np.all(B[:, :, :2].min(1) <= hi[:2], 1) & np.all(B[:, :, :2].max(1) >= lo[:2], 1) & (B[:, :, 2].max(1) <= hi[2])
+    return A[:, :, 2].min() - B[m][:, :, 2].max()
+
+
+SITZ = [("door_loot", "bolt", "leaf_a"), ("door_loot", "padlock", "leaf_a"), ("door_loot", "shackle", "bolt"),
+        ("door_gate", "lockcase", "leaf"), ("door_gate", "padlock", "lockcase"), ("door_gate", "bail", "bolt"),
+        ("door_gate", "bolt", "lockcase")]
+
+
 def licht(ordner, s=0.002):
-    for tuer, rahmen, _ in TUEREN:
+    for tuer, rahmen, _, _ in TUEREN:
+        if tuer == "door_gate":                              # durch ein Gitter sieht man immer
+            continue
         teile = {**laden(os.path.join(ordner, rahmen + ".glb")), **laden(os.path.join(ordner, tuer + ".glb"))}
-        T = np.concatenate([tri + T for name, (T, tri, _) in teile.items() if name != "lock"])
+        T = np.concatenate([tri + T for name, (T, tri, _) in teile.items() if name not in WEG])
         b, h = (0.98, 5.15) if "boss" in tuer else (0.87, 3.3)
         for auge in ((0, 1.6, -2.5), (0.7, 1.6, -2.5), (-0.7, 1.6, -2.5), (0, 1.6, -6)):
             M = offen(T, auge, -b, b, h, s) * s * s * 1e4
@@ -105,38 +182,24 @@ def main():
     if "--licht" in sys.argv:
         return licht(sys.argv[1])
     ordner, versatz = sys.argv[1], 0.04 if "--gegenprobe" in sys.argv else 0.0
-    for tuer, rahmen, weit in TUEREN:
-        R = laden(os.path.join(ordner, rahmen + ".glb"))
-        stein = np.concatenate([tri + T for T, tri, _ in R.values()])
+    lade = lambda n: laden(os.path.join(ordner, n + ".glb"))      # noqa: E731
+    for tuer, rahmen, von, bis in TUEREN + ([] if versatz else VERBOTEN):
+        stein = np.concatenate([tri + T for T, tri, _ in lade(rahmen).values()])
         lo, hi = stein.reshape(-1, 3).min(0), stein.reshape(-1, 3).max(0)
         vorn = stein[np.all(np.abs(stein[:, :, 2] - 1.0) < 1e-5, 1)]
         flaeche = np.linalg.norm(np.cross(vorn[:, 1] - vorn[:, 0], vorn[:, 2] - vorn[:, 0]), axis=1).sum() / 2
-        F = laden(os.path.join(ordner, tuer + ".glb"))
-        treffer, orte = 0, []
-        for grad in np.arange(-weit, weit + 1, 1.0):
-            teile = {}
-            for name, (T, tri, eltern) in F.items():
-                if name == "lock" and abs(grad) > 0:          # das Schloss ist weg, sobald die Tuer aufgeht
-                    continue
-                dreh = F[eltern][0] if eltern in F else T
-                s = 1 if dreh[0] >= 0 else -1
-                ort = dreh + np.array((s * versatz, 0, 0))
-                teile[name] = gedreht(ort, tri + (T - dreh), s * grad)
-            for name, W in teile.items():
-                q = np.concatenate([schnitte(W, stein), schnitte(stein, W)])
-                if len(q):
-                    treffer += len(q)
-                    orte.append((name, float(grad), len(q), q.mean(0).round(2).tolist()))
-            if len(teile) == 2 and "lock" not in teile:
-                a, b = teile.values()
-                q = np.concatenate([schnitte(a, b), schnitte(b, a)])
-                if len(q):
-                    treffer += len(q)
-                    orte.append(("Fluegel/Fluegel", float(grad), len(q), q.mean(0).round(2).tolist()))
-        print("%-12s Schwenk +-%d Grad: %d Schnitte | Rahmen %s .. %s | Stirn in z=1: %.2f m2"
-              % (tuer, weit, treffer, lo.round(3).tolist(), hi.round(3).tolist(), flaeche))
-        for o in orte[:12]:
+        orte = schwenk(lade(tuer), tuer, stein, von, bis, versatz)
+        print("%-13s in %s %d..%d Grad: %d Schnitte%s | Rahmen %s .. %s | Stirn in z=1: %.2f m2"
+              % (tuer, rahmen, von, bis, sum(o[2] for o in orte), " (gewollt)" if (tuer, rahmen, von, bis) in VERBOTEN else "",
+                 lo.round(3).tolist(), hi.round(3).tolist(), flaeche))
+        for o in orte[:4]:
             print("     ", *o)
+    if versatz:
+        return
+    print("Beuteraum entriegeln 0..90 Grad: %d Schnitte" % sum(o[2] for o in entriegeln(lade("door_loot"))))
+    for tuer, a, b in SITZ:
+        print("%s: %s auf %s, Abstand %.1f mm" % (tuer, a, b, sitz(lade(tuer), a, b) * 1000))
 
 
-main()
+if __name__ == "__main__":
+    main()
