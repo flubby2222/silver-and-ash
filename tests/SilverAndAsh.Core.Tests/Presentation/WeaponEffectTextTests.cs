@@ -66,32 +66,41 @@ public class WeaponEffectTextTests
     [Theory]
     [InlineData(WeaponKind.Rifle)]
     [InlineData(WeaponKind.Blunderbuss)]
-    public void The_share_of_hits_that_set_the_effect_off_is_the_chance_on_the_card(WeaponKind weapon)
+    public void The_shots_set_the_effect_off_as_often_as_the_chance_on_the_card_says(WeaponKind weapon)
     {
-        // Fired tick by tick at a ghoul that stands and survives: every hit (every pellet) rolls once.
-        var balance = Chances(0.35f, 0.35f, 0.35f, 0.35f) with { Ghoul = Balance.Default.Ghoul with { Speed = 0f, MaxHealth = 1_000_000 } };
+        // Fired tick by tick at a ghoul that stands and survives. Every hit (every pellet) rolls once, and the effect is put
+        // on once per shot: a shot with n hits sets it off with 1 - (1 - chance)^n.
+        var balance = Chances(0.15f, 0.15f, 0.15f, 0.15f) with { Ghoul = Balance.Default.Ghoul with { Speed = 0f, MaxHealth = 1_000_000 } };
         var world = new GameWorld(LevelParser.Parse(Range), 1, balance);
         world.WeaponEffects.Give(weapon, StatusKind.Stun);
         world.Give(world.Player, Equipment.Of(weapon));
-        var hits = 0;
-        var set = 0;
         world.Tick(PlayerInput.None with { SelectSlot = 1 });
         Assert.Equal(weapon, world.Player.Ranged.Kind);
+        var card = GearCards.Of(world, world.Player, Equipment.Of(weapon));
+        var shown = float.Parse(card.Effect!.Chance.Split('%')[0], CultureInfo.InvariantCulture) / 100f;
+
+        var shots = 0;
+        var set = 0;
+        var expected = 0f;
         var values = world.Balance.Ranged(weapon);
         var wait = SimulationClock.SecondsToTicks(values.ReloadTime + values.Cooldown) + 1;
-        for (var shot = 0; shot < 1_000 && hits < 400; shot++)
+        for (var tries = 0; tries < 1_500 && shots < 400; tries++)
         {
             AimAtTheBody(world);
             world.Tick(PlayerInput.None with { Shoot = true });
-            hits += world.Events.OfType<GhoulHit>().Count();
-            set += world.Events.OfType<StatusApplied>().Count();
+            var hits = world.Events.OfType<GhoulHit>().Count();
+            if (hits > 0)
+            {
+                shots++;
+                expected += 1f - MathF.Pow(1f - shown, hits);
+                set += world.Events.OfType<StatusApplied>().Count();
+            }
+
             TestKit.RunTicks(world, PlayerInput.None, wait);
         }
 
-        Assert.True(hits >= 300, $"Only {hits} hits - the run proves nothing.");
-        var card = GearCards.Of(world, world.Player, Equipment.Of(weapon));
-        var shown = float.Parse(card.Effect!.Chance.Split('%')[0], CultureInfo.InvariantCulture) / 100f;
-        Assert.InRange((float)set / hits, shown - 0.1f, shown + 0.1f);   // over three and a half standard deviations at 300 hits
+        Assert.True(shots >= 300, $"Only {shots} shots hit - the run proves nothing.");
+        Assert.InRange((float)set / shots, (expected / shots) - 0.07f, (expected / shots) + 0.07f);   // about three standard deviations
     }
 
     [Fact]
