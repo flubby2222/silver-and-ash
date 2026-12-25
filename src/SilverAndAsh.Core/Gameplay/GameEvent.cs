@@ -224,7 +224,7 @@ public sealed record KeyTaken(int LootId, int PlayerId) : GameEvent;
 /// <summary>Player <paramref name="PlayerId"/> used a key on the locked door <paramref name="DoorId"/> (it opens in the same tick).</summary>
 public sealed record DoorUnlocked(int DoorId, int PlayerId) : GameEvent;
 
-/// <summary>The chest <paramref name="ChestId"/> of a cleared combat room starts rising from the floor.</summary>
+/// <summary>The chest <paramref name="ChestId"/> of a cleared combat room starts rising from the floor (no generated level has one since issue #1568).</summary>
 public sealed record ChestRose(int ChestId) : GameEvent;
 
 /// <summary>Player <paramref name="PlayerId"/> used a key on the locked chest <paramref name="ChestId"/> (it opens in the same tick).</summary>

@@ -164,7 +164,7 @@ Regeln für Vorlagen:
   #.....#    #.....#
   ```
 - `G` und `B` sind in Vorlagen erlaubt, werden aber **nicht mehr benutzt**: Seit dem Spawn-Budget stehen Gegner auf zufälligen freien Feldern (siehe „Arenen und Schwierigkeit“). Die mitgelieferten Vorlagen haben keine mehr.
-- `C` ist ein **Kistenplatz** (Boden), nur in Kampf-, Schatz- und Secret-Räumen. Ob dort wirklich eine Kiste steht, entscheidet der Seed (siehe „Kisten“). Jede Kampf-Vorlage hat einen, jede Schatz-Vorlage einen oder zwei.
+- `C` ist ein **Kistenplatz** (Boden), nur in Kampf-, Schatz- und Secret-Räumen. Kisten stehen nur in Schatz- und Secret-Räumen (seit #1568, siehe „Kisten“); der Platz in Kampf-Vorlagen bleibt frei. Jede Kampf-Vorlage hat einen, jede Schatz-Vorlage einen oder zwei.
 - **Schatzräume** (`assets/rooms/treasure/`) und **Secret Rooms** (`assets/rooms/secret/`) haben **genau einen** Türplatz, **keine** Gegnerplätze und **mindestens einen** Kistenplatz.
 - Sie sind **Schutzräume**: Gegner betreten sie nie, auch nicht ihre Tür, und sehen keinen Spieler darin. Für Bewegung, Sicht und Wegsuche der Gegner sind diese Felder Wand (`GameWorld.EnemyLevel`).
 - `P` gibt es **nur im Startraum**, Trainingspuppen (`D`) gar nicht.
@@ -232,12 +232,12 @@ Jede Tür des Generators wird im Spiel zu einer echten Tür ([`Door.cs`](../src/
 
 Kisten setzt [`ChestPlacement`](../src/SilverAndAsh.Core/World/ChestPlacement.cs) nach den Gegnern auf die Kistenplätze `C` (ADR 0006):
 
-- Etwa **jeder 7. Kampfraum** (15 %, `chests.combatRoomChance`) bekommt eine Kiste. Sie **steigt aus dem Boden, wenn der Raum geräumt ist**.
+- Kisten stehen **nur in Schatz- und Secret-Räumen** (seit #1568), nie in Kampfräumen und nie im Start-, Händler- oder Bossraum.
 - **Schatzräume** bekommen `chests.treasureChestsMin` … `treasureChestsMax` Kisten (Standard 1), **Secret Rooms** **eine**; sie stehen von Anfang an.
-- **Stufe des Inhalts:** Common, Rare, Epic, Legendary (noch leer) oder Vampiric. Es gibt nur eine Art Kiste (seit #1306): Jede würfelt erst, ob sie verschlossen ist (`lockedChance`), dann die Stufe nach den Anteilen ihrer **Raumart** und ihres **Schlosses** (`open` / `locked` unter `chests.combat`, `treasure`, `secret`). Vampiric gibt es nur aus verschlossenen Kisten. Der Abstand zum Start spielt keine Rolle.
+- **Stufe des Inhalts:** Common, Rare, Epic, Legendary (noch leer) oder Vampiric. Es gibt nur eine Art Kiste (seit #1306): Jede würfelt erst, ob sie verschlossen ist (`lockedChance`), dann die Stufe nach den Anteilen ihrer **Raumart** und ihres **Schlosses** (`open` / `locked` unter `chests.treasure`, `secret`). Vampiric gibt es nur aus verschlossenen Kisten. Der Abstand zum Start spielt keine Rolle.
 - **Richtung** (#990, vorläufig): Die Vorderseite zeigt in die der vier Achsenrichtungen, die am ehesten zum **Eingang** des Raums weist, das ist die Tür, die vom Start aus auf dem kürzesten Weg erreicht wird. Steht direkt davor Wand, Fels oder eine Stufe, die höher ist als ein Schritt, nimmt sie die nächstbeste freie Richtung. Bei seitlicher Richtung drehen sich Körper und Trefferfläche mit. Die Richtung wird nicht gewürfelt: Plätze und Inhalt hängen nur am Seed ([`ChestFacing`](../src/SilverAndAsh.Core/World/ChestFacing.cs)).
 - Höchstens `chests.goodChestsMax` Kisten (3) je Ebene liegen über Common; überzählige werden zu Common, die Kiste im Secret Room nie.
-- **Verschluss und Inhalt** (seit #1304 nur noch ein Ausrüstungsstück oder nichts, Chance je Stufe unter `chests.equipmentChance`; Silber und Blutfläschchen kommen von Gegnern) werden gleich beim Bauen der Ebene gewürfelt: **gleicher Seed = gleiche Kisten**, egal wie man spielt.
+- **Verschluss und Inhalt** (ein Ausrüstungsstück, seit #1568 aus jeder Kiste; Chance je Stufe unter `chests.equipmentChance`; Silber und Blutfläschchen kommen von Gegnern, seit #1304) werden gleich beim Bauen der Ebene gewürfelt: **gleicher Seed = gleiche Kisten**, egal wie man spielt.
 - **Öffnen** mit F (aus der Nähe auf die Kiste schauen). Eine verschlossene Kiste braucht einen Schlüssel. Der Inhalt springt zum Spieler heraus und wird durch Drüberlaufen aufgenommen; die offene Kiste bleibt leer stehen.
 - Alle Werte stehen in `balance.json` unter `chests`, pro Raumart ein eigener Block.
 
