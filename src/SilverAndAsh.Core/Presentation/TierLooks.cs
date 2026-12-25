@@ -3,26 +3,32 @@ using SilverAndAsh.Core.Gameplay;
 namespace SilverAndAsh.Core.Presentation;
 
 /// <summary>
-/// The colour of each item tier (issue #1305), in one place: green, blue, purple, orange and blood red, as is usual for
-/// loot - wherever equipment shows (its glow on the floor, the card after taking it, the inventory, the weapon picture)
-/// its frame or name has this colour. The chests keep their own colours (wood, steel, gold, red); since issue #1305 a
-/// tier no longer looks like the chest it comes from. The same values stand in the palette
-/// (<c>assets/palette/hauptpalette.json</c>, <c>stufenfarben</c>). Provisional until the designer has looked at them.
+/// The colour of each item tier, in one place: green, blue, purple, orange and blood red, as is usual for loot - set B of
+/// the trial piece of issue #1311 (design/proben/grafik/stufenfarben-1311/reihen.json, the main colour of each row), chosen
+/// by the client; it replaces the provisional set of issue #1305 (issue #1556). Wherever a tier shows - a piece lying as
+/// loot with its glow on the floor and its sparks, the card, the inventory, the weapon picture, the light of an opening
+/// chest (<see cref="ChestReveal"/>), the gems of the life bars (<see cref="EnemyLifeBarLayout"/>) - it has this colour,
+/// and nowhere else may the numbers be written again. The chests themselves keep their own colours (wood, steel, gold,
+/// red); since issue #1305 a tier no longer looks like the chest it comes from. The same values stand in the palette
+/// (<c>assets/palette/hauptpalette.json</c>, <c>stufenfarben</c>).
 /// </summary>
 public static class TierLooks
 {
     /// <summary>The colour of each tier; for Vampiric the darker end of its pulse.</summary>
     public static IReadOnlyDictionary<ItemTier, HudColor> Colours { get; } = new Dictionary<ItemTier, HudColor>
     {
-        [ItemTier.Common] = new(84, 140, 72),
-        [ItemTier.Rare] = new(64, 112, 190),
-        [ItemTier.Epic] = new(128, 72, 176),
-        [ItemTier.Legendary] = new(214, 120, 40),
-        [ItemTier.Vampiric] = new(150, 20, 30),
+        [ItemTier.Common] = new(96, 170, 104),
+        [ItemTier.Rare] = new(40, 82, 170),
+        [ItemTier.Epic] = new(174, 119, 209),
+        [ItemTier.Legendary] = new(234, 128, 38),
+        [ItemTier.Vampiric] = new(175, 25, 35),
     };
 
-    /// <summary>The brighter end of the Vampiric pulse - the same blood red as the Vampire's chest.</summary>
-    public static HudColor VampiricBright { get; } = new(200, 30, 40);
+    /// <summary>
+    /// The brighter end of the Vampiric pulse: two steps up the blood red row of the palette from its dark end (step 4),
+    /// as far as the pulse has always reached.
+    /// </summary>
+    public static HudColor VampiricBright { get; } = new(225, 58, 48);
 
     /// <summary>The colour of <paramref name="tier"/>.</summary>
     public static HudColor Of(ItemTier tier) =>

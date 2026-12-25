@@ -73,7 +73,21 @@ public class TierLooksTests
         Assert.InRange(bright.R, TierLooks.VampiricBright.R - 1, TierLooks.VampiricBright.R);
         Assert.InRange(bright.G, TierLooks.VampiricBright.G - 1, TierLooks.VampiricBright.G);
         Assert.InRange(bright.B, TierLooks.VampiricBright.B - 1, TierLooks.VampiricBright.B);
-        Assert.Equal(175, half.R);
+        // Halfway between 175 (dark) and 225 (bright), the two reds of issue #1556.
+        Assert.Equal(200, half.R);
+    }
+
+    [Theory]
+    [InlineData(ItemTier.Common, 96, 170, 104)]
+    [InlineData(ItemTier.Rare, 40, 82, 170)]
+    [InlineData(ItemTier.Epic, 174, 119, 209)]
+    [InlineData(ItemTier.Legendary, 234, 128, 38)]
+    [InlineData(ItemTier.Vampiric, 175, 25, 35)]
+    public void The_colours_are_set_B_of_the_trial_piece_the_client_chose(ItemTier tier, byte r, byte g, byte b)
+    {
+        // Issue #1556: the values stand in the issue (rows in reihen.json of issue #1311). The other tests compare code
+        // and palette; this one holds both against the choice.
+        Assert.Equal(new HudColor(r, g, b), TierLooks.Of(tier));
     }
 
     [Fact]

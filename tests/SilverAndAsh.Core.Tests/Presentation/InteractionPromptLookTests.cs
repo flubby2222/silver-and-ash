@@ -76,8 +76,8 @@ public class InteractionPromptLookTests
 
         Assert.Equal(Enum.GetValues<ItemTier>().Order(), colours.Keys.Order());
         Assert.All(colours.Values, ofATier => Assert.True(ofATier.Count >= 1));
-        Assert.Contains(new HudColor(64, 112, 190), colours[ItemTier.Rare]);
-        Assert.Contains(new HudColor(150, 20, 30), colours[ItemTier.Vampiric]);
+        Assert.Contains(new HudColor(40, 82, 170), colours[ItemTier.Rare]);
+        Assert.Contains(new HudColor(175, 25, 35), colours[ItemTier.Vampiric]);
     }
 
     // Review of PR #834: the shadow was drawn as one joined line "[F] Take ...", the key and the text as two pieces. A

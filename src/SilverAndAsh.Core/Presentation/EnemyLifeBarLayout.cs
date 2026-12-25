@@ -75,10 +75,10 @@ public static class EnemyLifeBarLayout
     };
 
     /// <summary>The colour of the gem in the bottom edge of an elite's bar (sapphire blue), as in the palette (<c>lebensbalken</c>).</summary>
-    public static HudColor EliteGem { get; } = new(40, 82, 170);
+    public static HudColor EliteGem { get; } = TierLooks.Of(ItemTier.Rare);
 
     /// <summary>The colour of the gem in the bottom edge of an elite plus's bar (amber orange), as in the palette (<c>lebensbalken</c>).</summary>
-    public static HudColor ElitePlusGem { get; } = new(234, 128, 38);
+    public static HudColor ElitePlusGem { get; } = TierLooks.Of(ItemTier.Legendary);
 
     /// <summary>The colour of the gem of <paramref name="enemyClass"/>; none for a class without a gem.</summary>
     public static HudColor? GemColour(EnemyClass enemyClass) => enemyClass switch
