@@ -126,7 +126,8 @@ function Reset-Approvals {
 }
 
 try {
-    New-Item -ItemType Directory -Path $main, $transcripts | Out-Null
+    # Without AppData/Local in the invented home, PowerShell puts its module cache into the current folder.
+    New-Item -ItemType Directory -Path $main, $transcripts, (Join-Path $work 'home/AppData/Local') | Out-Null
     [IO.File]::WriteAllText((Join-Path $work 'gh.cmd'), "@echo off`r`npython -X utf8 `"%~dp0gh.py`" %*`r`nexit /b %errorlevel%`r`n")
     [IO.File]::WriteAllText((Join-Path $work 'gh.py'), @'
 import json, os, sys
