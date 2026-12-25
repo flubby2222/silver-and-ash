@@ -70,6 +70,18 @@ try {
     $r = Run-Hook @{ hook_event_name = 'UserPromptSubmit'; prompt = 'Spieltest' } $listOnly
     Check 'no changelog: speaks, but claims no comparison' ($r.Text -match 'has 2 open rows' -and $r.Text -notmatch 'Every changelog entry' -and $r.Text -notmatch 'without a row')
 
+    # Rows asked once and still undecided read "offen (<date>): <words>"; they are open, too.
+    $dated = Join-Path $work 'dated'
+    New-Item -ItemType Directory -Path (Join-Path $dated 'docs') | Out-Null
+    [IO.File]::WriteAllText((Join-Path $dated 'docs/spieltest-liste.md'), @"
+| 1 | invented one | #11 | game | ok? | offen (2026-12-24): "not found yet" | |
+| 2 | invented two | #12 | game | ok? | offen | |
+| 3 | invented three | #13 | game | ok? | passt (2026-12-24): "still offen (more or less)" | |
+| 4 | invented four | #14 | game | offen (or shut)? | weg (2026-12-24): "no" | #15 |
+"@, $utf8)
+    $r = Run-Hook @{ hook_event_name = 'UserPromptSubmit'; prompt = 'Spieltest' } $dated
+    Check 'open row with date and words counts, other verdicts do not' ($r.Text -match 'has 2 open rows')
+
     # Input with a byte order mark in front, the way a PowerShell 5.1 parent on code page 65001 pipes it.
     $bomFile = Join-Path $work 'bom.json'
     [IO.File]::WriteAllText($bomFile, '{"hook_event_name":"UserPromptSubmit","prompt":"Spieltest"}', (New-Object Text.UTF8Encoding $true))
