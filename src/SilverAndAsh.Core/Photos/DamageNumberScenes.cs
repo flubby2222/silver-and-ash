@@ -110,18 +110,18 @@ public static class DamageNumberScenes
         };
     }
 
-    // The head: the middle of the highest shot body. The body: the lowest one, aimed at beside its middle, for a ghoul's
+    // The head: near the top of the narrowest shot body (Gorm's is the top of his one body until he swings). The body: the widest one, aimed at beside its middle, for a ghoul's
     // head hangs before its torso.
     private static Vector3 PointOn(Player player, ITarget target, Aim aim)
     {
-        var bodies = target.ShotBodies.OrderBy(body => body.Position.Y + body.Height).ToList();
+        var bodies = target.ShotBodies;
         if (aim == Aim.Head)
         {
-            var head = bodies[^1];
+            var head = bodies.MinBy(body => body.Radius);
             return head.Position + new Vector3(0f, head.Height - 0.15f, 0f);
         }
 
-        var torso = bodies[0];
+        var torso = bodies.MaxBy(body => body.Radius);
         var across = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, torso.Position - player.Position));
         return torso.Position + new Vector3(0f, torso.Height * 0.45f, 0f) + (across * (torso.Radius - 0.12f));
     }

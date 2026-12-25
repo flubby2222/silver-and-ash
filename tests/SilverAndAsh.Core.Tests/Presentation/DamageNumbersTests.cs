@@ -107,7 +107,8 @@ public class DamageNumbersTests
         Assert.Equal(hits.Select(hit => hit.Damage), numbers.Select(seen => seen.Number.Amount));
         Assert.Equal(hits.Select(hit => hit.Critical), numbers.Select(seen => seen.Number.Kind == DamageNumberKind.Critical));
         Assert.Contains(hits, hit => hit.Critical);
-        Assert.Contains(hits, hit => !hit.Critical);
+        // Two shots at the body, then two at the head.
+        Assert.Equal([false, false, true, true], hits.Select(hit => hit.Critical));
         Assert.All(numbers, seen => Assert.False(EnemyLifeBarLayout.ShowsBar(seen.Number.Class!.Value, true)));
     }
 
