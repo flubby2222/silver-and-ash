@@ -64,15 +64,16 @@ public class ShrineTests
     }
 
     [Fact]
-    public void A_weapon_in_hand_shows_its_values_without_a_difference()
+    public void A_weapon_in_hand_shows_its_values()
     {
         var world = World();
 
-        var detail = ShrineDetail.OfPlace(world, world.Player, new InventoryClick(InventoryPlace.Melee, 0))!;
+        var detail = ShrineDetail.OfPlace(world, world.Player, new InventorySpot(InventoryPlace.Melee, 0))!;
 
+        // Name and value only: the difference to the worn weapon went with the bag (issue #1665).
         Assert.Equal(4, detail.Rows.Count);
-        Assert.All(detail.Rows, row => Assert.Equal(string.Empty, row.Delta));
-        Assert.All(detail.Rows, row => Assert.Null(row.Better));
+        Assert.Equal(["Damage", "Swing", "Reach", "Arc"], detail.Rows.Select(row => row.Label));
+        Assert.All(detail.Rows, row => Assert.NotEqual(string.Empty, row.Value));
     }
 
     [Theory]
@@ -80,9 +81,9 @@ public class ShrineTests
     public void The_niches_and_the_window_lie_in_the_board_and_off_each_other(int width, int height)
     {
         var canvas = MenuCanvas.For(width, height);
-        var page = Layout.Equipment(canvas, 3);
+        var page = Layout.Equipment(canvas);
         var board = page.Frame.Panels.Single().Rect;
-        var places = page.Hands.Concat(page.Bag).Concat(page.Items).Append(page.Window).ToList();
+        var places = page.Hands.Concat(page.Items).Append(page.Window).ToList();
 
         Assert.Equal(Enum.GetValues<ItemKind>().Length, page.Items.Count);
         Assert.True(canvas.Bounds.Encloses(board));
@@ -99,14 +100,14 @@ public class ShrineTests
     {
         var world = World();
         world.WeaponEffects.Give(WeaponKind.Blunderbuss, StatusKind.CleansingFlame);
-        Assert.True(world.Player.Stow(WeaponKind.Blunderbuss));
-        var page = Layout.Equipment(MenuCanvas.For(width, height), 6);
+        world.Player.Equip(1, WeaponKind.Blunderbuss);
+        var page = Layout.Equipment(MenuCanvas.For(width, height));
         var board = page.Frame.Panels.Single().Rect;
         var boons = Enum.GetValues<Boon>().Select(boon => new SheetLine($"{boon} x99", "+999 % damage")).ToList();
         var values = Layout.Values(page, CharacterSheet.Stats(world, world.Player), boons);
-        var window = Layout.Window(page, ShrineDetail.OfPlace(world, world.Player, FirstOfBag)!).All.ToList();
+        var window = Layout.Window(page, ShrineDetail.OfPlace(world, world.Player, new InventorySpot(InventoryPlace.Ranged, 1))!).All.ToList();
         var texts = page.Frame.Texts.Where(text => !MenuLayout.TabLabels.Contains(text.Text)).Concat(values).Concat(window).ToList();
-        var niches = page.Hands.Concat(page.Bag).Concat(page.Items).Append(page.Window).ToList();
+        var niches = page.Hands.Concat(page.Items).Append(page.Window).ToList();
 
         for (var i = 0; i < texts.Count; i++)
         {
@@ -121,7 +122,7 @@ public class ShrineTests
     [Fact]
     public void The_pointer_finds_its_weapon_place_and_only_taken_item_niches()
     {
-        var page = Layout.Equipment(MenuCanvas.For(854, 480), 0);
+        var page = Layout.Equipment(MenuCanvas.For(854, 480));
         var middle = new Vector2(page.Items[2].CentreX, page.Items[2].CentreY);
 
         Assert.All(MenuLayout.Places, place =>

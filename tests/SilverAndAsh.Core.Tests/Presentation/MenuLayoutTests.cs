@@ -255,7 +255,7 @@ public class MenuLayoutTests
         "settings-full" => Layout.Settings(canvas, selected,
             new GameSettings { FullScreen = true, MouseSensitivity = GameSettings.MaxMouseSensitivity, MasterVolume = 1f }),
         "map" => Layout.Map(canvas).Frame,
-        _ => Layout.Equipment(canvas, Player.InventorySlotCount).Frame,
+        _ => Layout.Equipment(canvas).Frame,
     };
 
     [Theory]
@@ -514,7 +514,7 @@ public class MenuLayoutTests
     public void Tab_labels_fit_their_tabs(int windowWidth, int windowHeight)
     {
         var canvas = MenuCanvas.For(windowWidth, windowHeight);
-        foreach (var picture in new[] { Layout.Map(canvas).Frame, Layout.Equipment(canvas, 0).Frame })
+        foreach (var picture in new[] { Layout.Map(canvas).Frame, Layout.Equipment(canvas).Frame })
         {
             Assert.Equal(2, picture.Tabs.Count);
             foreach (var tab in picture.Tabs)
@@ -539,7 +539,7 @@ public class MenuLayoutTests
         // mouse clicks it there.
         var canvas = MenuCanvas.For(windowWidth, windowHeight);
         var map = Layout.Map(canvas).Frame.Tabs;
-        var equipment = Layout.Equipment(canvas, 0).Frame.Tabs;
+        var equipment = Layout.Equipment(canvas).Frame.Tabs;
 
         Assert.Equal(0, map.Single(tab => tab.Open).Index);
         Assert.Equal(1, equipment.Single(tab => tab.Open).Index);
@@ -622,7 +622,7 @@ public class MenuLayoutTests
         Assert.True(Layout.Map(canvas).MapArea.Right <= frame.X - 4, "the map stands left of the frame of values");
 
         // Issue #1632, rule 1: on the equipment page the values lie in the board, at its right.
-        var equipment = Layout.Equipment(canvas, Player.InventorySlotCount);
+        var equipment = Layout.Equipment(canvas);
         var board = equipment.Frame.Panels.Single().Rect;
         Assert.Equal(canvas.Width - board.X, board.Right);
         Assert.All(InventoryValues(equipment), text =>
@@ -647,7 +647,7 @@ public class MenuLayoutTests
             .Where(thing => thing.Rect.Y < canvas.Height / 2f && thing.What != "crosshair")
             .ToList();
         var map = Layout.Map(canvas);
-        var equipment = Layout.Equipment(canvas, Player.InventorySlotCount);
+        var equipment = Layout.Equipment(canvas);
         var pages = new List<MenuRect> { map.MapArea, equipment.Frame.Panels.Single().Rect };
         pages.AddRange(map.Frame.Tabs.Concat(equipment.Frame.Tabs).Select(tab => Parts.Tab(tab.Index, tab.Open, tab.Left, tab.Top).Target));
         pages.AddRange(map.Frame.Texts.Concat(equipment.Frame.Texts).Select(Layout.Bounds));
@@ -670,7 +670,7 @@ public class MenuLayoutTests
         var hudCanvas = new HudCanvas(canvas.Width, canvas.Height);
         var open = BusyHud() with { MaxLife = 400, SkillPoints = 9, Boss = null, IsMenuPageOpen = true };
         var map = Layout.Map(canvas);
-        var equipment = Layout.Equipment(canvas, Player.InventorySlotCount);
+        var equipment = Layout.Equipment(canvas);
         var mapPages = new List<MenuRect> { map.MapArea, WidestSheet(canvas).Frame };
         mapPages.AddRange(map.Frame.Tabs.Select(tab => Parts.Tab(tab.Index, tab.Open, tab.Left, tab.Top).Target));
         mapPages.AddRange(map.Frame.Texts.Select(Layout.Bounds));
@@ -756,7 +756,7 @@ public class MenuLayoutTests
         var canvas = MenuCanvas.For(windowWidth, windowHeight);
         var frame = WidestSheet(canvas).Frame;
         var map = Layout.Map(canvas);
-        var equipment = Layout.Equipment(canvas, Player.InventorySlotCount);
+        var equipment = Layout.Equipment(canvas);
         var taken = new List<MenuRect> { map.MapArea };
         taken.AddRange(map.Frame.Tabs.Select(tab => Parts.Tab(tab.Index, tab.Open, tab.Left, tab.Top).Target));
         taken.AddRange(map.Frame.Texts.Select(Layout.Bounds));
@@ -781,12 +781,11 @@ public class MenuLayoutTests
     public void The_equipment_page_keeps_its_boxes_items_and_help_inside_the_panel(int windowWidth, int windowHeight)
     {
         var canvas = MenuCanvas.For(windowWidth, windowHeight);
-        var page = Layout.Equipment(canvas, 3);
+        var page = Layout.Equipment(canvas);
         var panel = page.Frame.Panels.Single().Rect;
-        var boxes = page.Hands.Concat(page.Bag).Concat(page.Items).Append(page.Window).ToArray();
+        var boxes = page.Hands.Concat(page.Items).Append(page.Window).ToArray();
 
         Assert.Equal(1 + Player.RangedSlotCount, page.Hands.Count);
-        Assert.Equal(Player.InventorySlotCount, page.Bag.Count);
         Assert.Equal(Enum.GetValues<ItemKind>().Length, page.Items.Count);
         Assert.All(boxes, box => Assert.True(panel.Encloses(box), $"box {box} leaves the panel"));
         Assert.All(page.Frame.Texts.Where(text => !MenuLayout.TabLabels.Contains(text.Text)),
@@ -802,8 +801,8 @@ public class MenuLayoutTests
     [MemberData(nameof(Windows))]
     public void The_equipment_boxes_and_the_heading_of_the_items_keep_air_between_them(int windowWidth, int windowHeight)
     {
-        var page = Layout.Equipment(MenuCanvas.For(windowWidth, windowHeight), 3);
-        var boxes = page.Hands.Concat(page.Bag).Concat(page.Items).ToArray();
+        var page = Layout.Equipment(MenuCanvas.For(windowWidth, windowHeight));
+        var boxes = page.Hands.Concat(page.Items).ToArray();
         var heading = Layout.Bounds(page.Frame.Texts.Single(text => text.Text == "ITEMS"));
 
         for (var i = 0; i < boxes.Length; i++)
@@ -822,7 +821,7 @@ public class MenuLayoutTests
         foreach (var (width, height) in new[] { (854, 480), (768, 480), (1280, 800) })
         {
             var canvas = MenuCanvas.For(width, height);
-            var panel = Layout.Equipment(canvas, 0).Frame.Panels.Single().Rect;
+            var panel = Layout.Equipment(canvas).Frame.Panels.Single().Rect;
 
             Assert.True(panel.X >= 12 && panel.Right <= canvas.Width - 12, $"{width} x {height}: {panel}");
         }
@@ -853,7 +852,7 @@ public class MenuLayoutTests
     // The window in the middle of the equipment page and its texts for a piece with this name and tier line.
     private static (MenuRect Window, WindowTexts Texts) WindowOf(string name, string tierLine)
     {
-        var page = Layout.Equipment(MenuCanvas.For(854, 480), 0);
+        var page = Layout.Equipment(MenuCanvas.For(854, 480));
         return (page.Window, Layout.Window(page, new ShrineDetail(Equipment.Of(WeaponKind.Pistol), name, tierLine, [], string.Empty)));
     }
 
@@ -873,11 +872,10 @@ public class MenuLayoutTests
             world.WeaponEffects.Give(kind, StatusKind.CleansingFlame);
         }
 
-        // Both hands with a weapon that carries an effect: the club from the bag, the blunderbuss in the second slot.
+        // Both hands with a weapon that carries an effect: the club in the melee hand, the blunderbuss in the second slot.
         world.Player.Equip(1, WeaponKind.Blunderbuss);
-        world.Player.Stow(WeaponKind.Club);
+        world.Player.EquipMelee(WeaponKind.Club);
         world.Tick(PlayerInput.None with { PressMenu = MenuKey.Equipment });
-        world.Tick(PlayerInput.None with { InventoryClick = new InventoryClick(InventoryPlace.Bag, 0) });
         world.Tick(PlayerInput.None with { SelectSlot = 1 });
         Assert.Equal(WeaponKind.Club, world.Player.Melee);
         var boons = Enum.GetValues<Boon>().Select(boon => new SheetLine($"{boon} x99", "+999 % damage")).ToList();
@@ -938,12 +936,12 @@ public class MenuLayoutTests
     [Fact]
     public void The_tile_of_a_weapon_box_has_the_size_of_the_picture_and_lies_inside_the_box()
     {
-        var page = Layout.Equipment(MenuCanvas.For(854, 480), 0);
+        var page = Layout.Equipment(MenuCanvas.For(854, 480));
         foreach (var place in MenuLayout.Places)
         {
             var box = MenuLayout.NicheOf(page, place);
             var tile = MenuLayout.NichePicture(page, place);
-            var width = place.Place == InventoryPlace.Bag ? MenuLayout.BagPictureWidth : MenuLayout.HandPictureWidth;
+            var width = MenuLayout.HandPictureWidth;
 
             Assert.Equal(width, tile.Width);
             Assert.Equal(width * 3 / 4, tile.Height);
@@ -959,7 +957,7 @@ public class MenuLayoutTests
     public void No_text_of_a_weapon_box_touches_the_tile_or_leaves_the_box()
     {
         // Issue #838: in the trial piece "Hunter's Axe" ran into the picture. Every name, plain and with every effect.
-        var page = Layout.Equipment(MenuCanvas.For(854, 480), 0);
+        var page = Layout.Equipment(MenuCanvas.For(854, 480));
         var board = page.Frame.Panels.Single().Rect;
 
         // The one text in a niche is the key of a hand: inside, and clear of the picture.
@@ -1146,9 +1144,8 @@ public class MenuLayoutTests
             .ToList();
         if (screen == "equipment")
         {
-            var page = Layout.Equipment(canvas, Player.InventorySlotCount);
+            var page = Layout.Equipment(canvas);
             rects.AddRange(page.Hands);
-            rects.AddRange(page.Bag);
         }
 
         return MenuRect.FromEdges(rects.Min(r => r.X), rects.Min(r => r.Y), rects.Max(r => r.Right), rects.Max(r => r.Bottom));

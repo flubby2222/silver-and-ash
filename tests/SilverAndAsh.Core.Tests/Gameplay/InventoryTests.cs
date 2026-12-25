@@ -173,11 +173,6 @@ public class InventoryTests
             player.Equip(slot, WeaponKind.Blunderbuss);
         }
 
-        while (player.HasBagRoom)
-        {
-            Assert.True(player.Stow(WeaponKind.Whip));
-        }
-
         player.Look(PlayerInput.None with { Look = new Vector2(0f, 85f * MathF.PI / 180f / ControlSettings.MouseSensitivity) });
         return world;
     }
@@ -202,7 +197,6 @@ public class InventoryTests
         Assert.Single(world.WeaponDrops);
         Assert.Equal(world.Level[0, 0].FloorHeight, world.WeaponDrops[0].Position.Y, 3);
         Assert.Equal(WeaponKind.Club, world.Player.Melee);
-        Assert.DoesNotContain(WeaponKind.SilverBlade, world.Player.Bag.OfType<WeaponKind>());
     }
 
     [Fact]
@@ -283,53 +277,45 @@ public class InventoryTests
         Assert.False(player.IsInventoryOpen);
     }
 
-    /// <summary>All three ranged places taken (pistol in the hand), the rifle in the bag.</summary>
-    private static Player FullHandsWithRifleInTheBag()
-    {
-        var player = OpenPlayer();
-        player.Equip(1, WeaponKind.Blunderbuss);
-        player.Equip(2, WeaponKind.Blunderbuss);
-        player.Stow(WeaponKind.Rifle);
-        return player;
-    }
-
     [Fact]
-    public void A_ranged_weapon_keeps_its_magazine_in_the_bag()
+    public void A_ranged_weapon_swapped_away_and_back_keeps_its_empty_magazine()
     {
-        var player = FullHandsWithRifleInTheBag();
+        var world = NoRoomAt(WeaponKind.Rifle);
+        var player = world.Player;
         var pistol = player.Ranged;
         while (pistol.Magazine.TryTake())
         {
         }
 
-        Click(player, InventoryPlace.Bag, 0);
-        Assert.Same(pistol, player.BagRanged(0));
+        world.Tick(PlayerInput.None with { Interact = true });
+        Assert.Same(pistol, Assert.Single(world.WeaponDrops).Ranged);
         Assert.Equal(WeaponKind.Rifle, player.Ranged.Kind);
 
-        Click(player, InventoryPlace.Bag, 0);
+        world.Tick(PlayerInput.None);
+        world.Tick(PlayerInput.None with { Interact = true });
 
         Assert.Same(pistol, player.Ranged);
         Assert.Equal(0, player.Ranged.Magazine.Rounds);
-        Assert.Equal(WeaponKind.Rifle, player.Bag[0]);
+        Assert.Equal(WeaponKind.Rifle, Assert.Single(world.WeaponDrops).Kind);
     }
 
     [Fact]
-    public void Putting_a_weapon_into_the_bag_breaks_its_reload_off()
+    public void Swapping_a_weapon_away_breaks_its_reload_off()
     {
-        var player = FullHandsWithRifleInTheBag();
-        var pistol = player.Ranged;
+        var world = NoRoomAt(WeaponKind.Rifle);
+        var pistol = world.Player.Ranged;
         pistol.Magazine.TryTake();
         var rounds = pistol.Magazine.Rounds;
         Assert.True(pistol.Magazine.StartReload());
 
-        Click(player, InventoryPlace.Bag, 0);
+        world.Tick(PlayerInput.None with { Interact = true });
         for (var tick = 0; tick < SimulationClock.SecondsToTicks(Balance.Default.Pistol.ReloadTime) + 10; tick++)
         {
-            player.Tick(PlayerInput.None);
+            world.Tick(PlayerInput.None);
         }
 
         Assert.False(pistol.Magazine.IsReloading);
-        Assert.Equal(rounds, player.BagRanged(0)!.Magazine.Rounds);
+        Assert.Equal(rounds, Assert.Single(world.WeaponDrops).Ranged!.Magazine.Rounds);
     }
 
     [Fact]

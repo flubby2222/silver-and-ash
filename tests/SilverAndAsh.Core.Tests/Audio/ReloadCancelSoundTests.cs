@@ -134,11 +134,6 @@ public class ReloadCancelSoundTests
         world.Player.Equip(0, WeaponKind.StakeCrossbow);
         world.Player.Equip(1, WeaponKind.Pistol);
         world.Player.Equip(2, WeaponKind.Blunderbuss);
-        while (world.Player.HasBagRoom)
-        {
-            Assert.True(world.Player.Stow(WeaponKind.Club));
-        }
-
         Assert.True(world.Player.Ranged.Magazine.TryTake());
         world.Player.Look(PlayerInput.None with { Look = new Vector2(0f, 85f * MathF.PI / 180f / ControlSettings.MouseSensitivity) });
         var events = new List<GameEvent>();

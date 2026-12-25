@@ -225,7 +225,6 @@ public class WeaponEffectTextTests
         var world = World();
         world.WeaponEffects.Give(WeaponKind.Club, StatusKind.Leech);
         world.Give(world.Player, Equipment.Of(WeaponKind.Club));
-        world.Wield(world.Player, WeaponKind.Club);
         Assert.Equal(WeaponKind.Club, world.Player.Melee);
 
         var stats = CharacterSheet.Stats(world, world.Player);
@@ -260,11 +259,7 @@ public class WeaponEffectTextTests
         world.WeaponEffects.Give(WeaponKind.Club, StatusKind.Stun);
         world.WeaponEffects.Give(WeaponKind.HuntersAxe, StatusKind.Marked);
         world.Give(player, Equipment.Of(WeaponKind.Club));
-        world.Wield(player, WeaponKind.Club);
-        while (player.HasRoomFor(WeaponKind.HuntersAxe))
-        {
-            world.Give(player, Equipment.Of(WeaponKind.Rifle));
-        }
+        Assert.Equal(WeaponKind.Club, player.Melee);
 
         var prompt = EffectPrompt.Of(world, player, new WeaponDrop(1, WeaponKind.HuntersAxe, Vector3.Zero));
 

@@ -15,7 +15,7 @@ public class WeaponSwapTests
 
     private static Vector3 Feet => LevelParser.Parse(Map).CellCenter(1, 1);
 
-    /// <summary>A player with every ranged place and every place of the bag taken, looking down at <paramref name="lying"/>.</summary>
+    /// <summary>A player with every ranged place taken, looking down at <paramref name="lying"/>.</summary>
     private static GameWorld NoRoomAt(WeaponKind lying)
     {
         var world = new GameWorld(LevelParser.Parse(Map), 1)
@@ -25,11 +25,6 @@ public class WeaponSwapTests
         var player = world.Player;
         player.Equip(1, WeaponKind.Blunderbuss);
         player.Equip(2, WeaponKind.StakeCrossbow);
-        while (player.HasBagRoom)
-        {
-            Assert.True(player.Stow(WeaponKind.Whip));
-        }
-
         player.Look(PlayerInput.None with { Look = new Vector2(0f, 85f * MathF.PI / 180f / ControlSettings.MouseSensitivity) });
         return world;
     }
@@ -40,7 +35,6 @@ public class WeaponSwapTests
         var world = NoRoomAt(WeaponKind.Club);
         var player = world.Player;
         var lying = world.EquipmentDrops[0];
-        var bag = player.Bag;
         var ranged = player.RangedSlots.ToList();
         Assert.Equal(new InteractionOffer("Swap Silver Blade for Club (Common)", true, ItemTier.Common, Swaps: true), lying.OfferFor(player));
 
@@ -51,7 +45,6 @@ public class WeaponSwapTests
         Assert.Equal(WeaponKind.SilverBlade, left.Kind);
         Assert.Equal(lying.Position, left.Position);
         Assert.False(left.Hovers);
-        Assert.Equal(bag, player.Bag);
         Assert.Equal(ranged, player.RangedSlots);
         Assert.Single(world.Events.OfType<EquipmentTaken>());
         Assert.Equal(WeaponKind.SilverBlade, Assert.Single(world.Events.OfType<WeaponDropped>()).Kind);
@@ -282,6 +275,47 @@ public class WeaponSwapTests
         Assert.True(left.Hovers);
         Assert.Equal(7, left.ChestId);
         Assert.False(left.IsRevealing);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]   // the inventory open
+    public void With_no_piece_in_reach_no_input_lays_a_weapon_or_an_item_down(bool inventoryOpen)
+    {
+        // Issue #1665: nothing leaves a player unless another weapon comes in its place. Every input is given through the
+        // real tick with nothing on the floor.
+        var world = new GameWorld(LevelParser.Parse(Map), 1);
+        var player = world.Player;
+        player.Equip(1, WeaponKind.Rifle);
+        player.Equip(2, WeaponKind.Blunderbuss);
+        world.Give(player, Equipment.Of(ItemKind.Leech));
+        world.Give(player, Equipment.Of(ItemKind.IronFlask));
+        List<WeaponKind> Carried() => [player.Melee, .. player.RangedSlots.Select(slot => slot!.Kind)];
+        var before = Carried();
+        var none = PlayerInput.None;
+        if (inventoryOpen)
+        {
+            world.Tick(none with { PressMenu = MenuKey.Equipment });
+        }
+
+        PlayerInput[] inputs =
+        [
+            none with { Move = new Vector2(1f, 1f) }, none with { Look = new Vector2(40f, 200f) }, none with { Jump = true },
+            none with { Dash = true }, none with { Melee = true }, none with { Shoot = true }, none with { Interact = true },
+            none with { Reload = true }, none with { SelectSlot = 1 }, none with { SelectSlot = 2 }, none with { CycleSlot = 1 },
+            none with { CycleSlot = -1 }, none with { ChooseBoon = Boon.Damage }, none with { TeleportTo = 0 },
+            none with { PressMenu = MenuKey.Equipment }, none with { PressMenu = MenuKey.Map },
+            none with { PressMenu = MenuKey.Close },
+        ];
+
+        foreach (var input in inputs)
+        {
+            Run(world, input, none, none);
+
+            Assert.Empty(world.EquipmentDrops);
+            Assert.Equal(before, Carried());
+            Assert.Equal([ItemKind.Leech, ItemKind.IronFlask], player.Items);
+        }
     }
 
     [Fact]

@@ -863,13 +863,15 @@ public class ShowroomLayoutTests
     private sealed record UnknownPiece() : ShowroomPiece("Unknown");
 
     [Fact]
-    public void The_player_has_every_weapon()
+    public void The_player_has_every_weapon_place_filled()
     {
-        var player = Layout.NewWorld().Player;
+        var world = Layout.NewWorld();
+        var player = world.Player;
 
         Assert.Equal(WeaponKind.SilverBlade, player.Melee);
         Assert.Equal([WeaponKind.Pistol, WeaponKind.Rifle, WeaponKind.Blunderbuss], player.RangedSlots.Select(weapon => weapon!.Kind));
-        Assert.Contains(WeaponKind.Club, player.Bag);
+        // The club, not carried (issue #1665: one weapon per place), lies on show and is swapped for with F.
+        Assert.Contains(world.WeaponDrops, drop => drop.Kind == WeaponKind.Club);
     }
 
     [Fact]
