@@ -44,7 +44,10 @@ public class WorldTickTraceTests
     // event not added the trace gives the checksum from before, byte for byte.
     // Changed on purpose in #1593: the combo of both hands counts and tells about it (ComboCounted, ComboTierReached,
     // ComboEnded, ComboKill). With these four events left out of the trace it gives the checksum from before, byte for byte.
-    private const string HallChecksum = "3677A92CE3CFDF0F276425274F5B9B50DD381E3244F3A317CDF8F6BB50101E9D";
+    // Changed on purpose in #1551: a head hit does the player's crit damage (150 %) instead of the weapon's head factor, and
+    // there is a fifth boon (the bot picks from all of them). With the old head factors and a pool of the four other boons
+    // the trace gives the checksum from before, byte for byte.
+    private const string HallChecksum = "5473CBA1238B579E60E5CFAB1A16BCAC9CF7AD0F84C987FD16692B0DF0C0AD7A";
 
     private const int Seed = 498;
 

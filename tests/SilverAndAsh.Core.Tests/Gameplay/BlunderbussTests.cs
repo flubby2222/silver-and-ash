@@ -54,7 +54,10 @@ public class BlunderbussTests
 
         Assert.True(hits.Count >= Blunderbuss.Pellets - 1, $"Only {hits.Count} of {Blunderbuss.Pellets} pellets hit.");
         Assert.True(hits.Count <= Blunderbuss.Pellets);
-        Assert.Equal(hits.Count * Blunderbuss.Damage, Sturdy.Dummy.MaxHealth - world.Dummies[0].Health);
+        // Issue #1551: a pellet on the head (the eyes are at its height) does the crit damage now, like every gun.
+        var head = (int)MathF.Round(Blunderbuss.Damage * Balance.Default.Player.CritDamage, MidpointRounding.AwayFromZero);
+        Assert.All(hits, hit => Assert.Equal(hit.Critical ? head : Blunderbuss.Damage, hit.Damage));
+        Assert.Equal(hits.Sum(hit => hit.Critical ? head : Blunderbuss.Damage), Sturdy.Dummy.MaxHealth - world.Dummies[0].Health);
     }
 
     [Fact]

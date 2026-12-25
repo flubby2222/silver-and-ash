@@ -16,6 +16,7 @@ public class CritDamageTests
     private static readonly Balance Sturdy = Balance.Default with
     {
         Boons = Balance.Default.Boons with { Offered = Enum.GetValues<Boon>().Length },
+        Dummy = Balance.Default.Dummy with { MaxHealth = 100_000 },
         Ghoul = Balance.Default.Ghoul with { MaxHealth = 100_000, Speed = 0f },
         Gorm = Balance.Default.Gorm with { MaxHealth = 100_000, Speed = 0f, NearRange = 0f, FarRange = 0f },
     };
