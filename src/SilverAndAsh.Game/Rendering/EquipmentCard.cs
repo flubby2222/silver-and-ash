@@ -23,9 +23,6 @@ internal sealed class EquipmentCard
     private static readonly Color VampireEdge = new(120, 0, 14, 255);
 
     private Equipment? _piece;
-
-    // The piece's name with its status effect, if it carries one (issue #505: "Club - Marked").
-    private string _name = string.Empty;
     private float _seconds;
     private float _flash;
 
@@ -38,7 +35,6 @@ internal sealed class EquipmentCard
         }
 
         _piece = taken.Piece;
-        _name = taken.Label;
         _seconds = 0f;
         _flash = taken.Tier == ItemTier.Vampiric ? 1f : 0f;
     }
@@ -84,7 +80,7 @@ internal sealed class EquipmentCard
         }
 
         var fade = Math.Clamp(MathF.Min(_seconds / FadeIn, (Duration - _seconds) / FadeOut), 0f, 1f);
-        var card = GearCards.Of(world, player, piece, offer: null, name: _name);
+        var card = GearCards.Of(world, player, piece);
         GearView.Draw(hud, card, null, pictureWidth, pictureHeight, fade);
     }
 

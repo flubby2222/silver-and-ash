@@ -13,7 +13,7 @@ namespace SilverAndAsh.Game.Rendering;
 /// </summary>
 internal static class InteractionPrompt
 {
-    public static void Draw(IInteractable? target, Player player)
+    public static void Draw(GameWorld world, Player player, IInteractable? target, EffectMarkStyle markStyle)
     {
         if (target is null)
         {
@@ -21,7 +21,22 @@ internal static class InteractionPrompt
         }
 
         var line = HudTextLines.Of(HudText.InteractionPrompt, Raylib.GetScreenHeight());
-        Draw(InteractionPromptLook.Parts(target.OfferFor(player), Raylib.GetScreenWidth(), line, PixelText.Measure), line);
+        var prompt = EffectPrompt.Of(world, player, target);
+        var parts = InteractionPromptLook.Parts(prompt.Offer, Raylib.GetScreenWidth(), line, PixelText.Measure);
+        Draw(parts, line);
+        if (PixelText.Font is not { } font)
+        {
+            return;
+        }
+
+        // The text of the offer is the last part; the names of the effects in it get their marks (issue #1580).
+        var text = parts[^1];
+        foreach (var (kind, start) in prompt.Effects)
+        {
+            var mark = EffectMarks.At(
+                font, text.Text, start, text.X, text.Y + font.TopOffset(line.FontSize), kind, PixelFont.ScaleFor(line.FontSize));
+            EffectMarkPainter.Draw(mark, markStyle);
+        }
     }
 
     /// <summary>Draws the pieces of a prompt as <see cref="InteractionPromptLook"/> placed them.</summary>

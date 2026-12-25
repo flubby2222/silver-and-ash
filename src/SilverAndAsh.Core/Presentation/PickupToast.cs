@@ -20,6 +20,10 @@ public static class PickupToast
         _ => null,
     };
 
+    /// <summary>The status effect of the weapon <see cref="TextFor"/> names, or null: its name is marked in the toast (issue #1580).</summary>
+    public static StatusKind? EffectFor(GameEvent gameEvent, int playerId) =>
+        gameEvent is EquipmentTaken taken && taken.PlayerId == playerId ? taken.Effect : null;
+
     /// <summary>Every text the toast can show - for the test that each fits its frame.</summary>
     public static IEnumerable<string> AllTexts() =>
         Equipment.All.Select(piece => Picked(piece.Name))

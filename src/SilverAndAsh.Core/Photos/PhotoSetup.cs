@@ -1,5 +1,6 @@
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Presentation;
 
 namespace SilverAndAsh.Core.Photos;
 
@@ -21,6 +22,9 @@ public sealed record PhotoSetup(GameWorld World)
 
     /// <summary>Which menu the picture shows over the scene (issue #349) - a matter of the screen, not of the world.</summary>
     public PhotoMenu Menu { get; init; }
+
+    /// <summary>How the names of weapon effects stand out in this picture (issue #1580): the stripe the game uses, or the other look of the probe.</summary>
+    public EffectMarkStyle MarkStyle { get; init; }
 
     /// <summary>With <see cref="PhotoMenu.End"/>: the numbers the end screen shows (issue #1436).</summary>
     public RunSummary? EndSummary { get; init; }

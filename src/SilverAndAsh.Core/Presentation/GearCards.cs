@@ -21,7 +21,14 @@ public sealed record GearCard(
     IReadOnlyList<SheetLine> Values,
     string Description,
     string? Note,
-    string Offer);
+    string Offer)
+{
+    /// <summary>The status effect of a weapon that carries one (issue #1580), else null.</summary>
+    public GearEffect? Effect { get; init; }
+}
+
+/// <summary>What the card says about the status effect of a weapon: its name, the chance and what it does.</summary>
+public sealed record GearEffect(StatusKind Kind, string Name, string Chance, string Summary);
 
 /// <summary>Builds the <see cref="GearCard"/> of a piece of equipment.</summary>
 public static class GearCards
@@ -37,7 +44,7 @@ public static class GearCards
     /// world's damage rules with the player's boons, as a real hit would.
     /// </summary>
     /// <param name="offer">What F does for the player, or null for the card after taking (no line with the key).</param>
-    /// <param name="name">Another name than the piece's own (with its status effect), or null.</param>
+    /// <param name="name">Another name than the piece's own, or null: then the name with the status effect of the weapon, if it has one.</param>
     public static GearCard Of(GameWorld world, Player player, Equipment piece, InteractionOffer? offer = null, string? name = null)
     {
         ArgumentNullException.ThrowIfNull(world);
@@ -46,7 +53,22 @@ public static class GearCards
         var line = offer is null ? string.Empty : !offer.IsPossible ? offer.Text : offer.Swaps ? SwapLine : TakeLine;
         var values = piece.Weapon is { } weapon ? ValuesOf(world, player, weapon) : [];
         var description = piece.Weapon is { } kind ? WeaponDescription(kind) : Items.Info(piece.Item!.Value, world.Balance.Items).Effect;
-        return new GearCard(piece, name ?? piece.Name, TierLineOf(piece), values, description, EquipmentCardText.Note(piece), line);
+        var effect = piece.Weapon is { } held ? EffectOf(world, held) : null;
+        var named = name ?? WeaponEffects.Label(piece.Name, effect?.Kind);
+        return new GearCard(piece, named, TierLineOf(piece), values, description, EquipmentCardText.Note(piece), line) { Effect = effect };
+    }
+
+    // The chance is the number the hit rolls against (WeaponEffects.HitChance), never worked out a second time.
+    private static GearEffect? EffectOf(GameWorld world, WeaponKind kind)
+    {
+        if (world.WeaponEffects.Of(kind) is not { } effect)
+        {
+            return null;
+        }
+
+        var pellets = Weapons.Info(kind).Hand == WeaponHand.Ranged ? world.Balance.Ranged(kind).Pellets : 1;
+        var chance = WeaponEffectLooks.ChanceText(world.WeaponEffects.HitChance(kind), pellets);
+        return new GearEffect(effect, WeaponEffects.NameOf(effect), chance, WeaponEffectLooks.Of(effect).Summary(world.Balance.StatusEffects));
     }
 
     /// <summary>"Epic melee", "Rare ranged", "Vampiric item".</summary>

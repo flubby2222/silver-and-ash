@@ -13,7 +13,7 @@ namespace SilverAndAsh.Game;
 /// What the screen needs to know from the game loop to draw the menus and windows: the loop keeps these in its own
 /// variables and hands them over at every call (issue #1160, step 3).
 /// </summary>
-internal readonly record struct ScreenState(bool MenuOpen, bool BoonOpen, MenuPage MenuPage, GameSettings Settings, float ReloadedNoticeSeconds, int? BoonPointed = null, int InventoryScroll = 0, InventoryClick? InventoryPointed = null, int? InventoryItemPointed = null);
+internal readonly record struct ScreenState(bool MenuOpen, bool BoonOpen, MenuPage MenuPage, GameSettings Settings, float ReloadedNoticeSeconds, int? BoonPointed = null, int InventoryScroll = 0, InventoryClick? InventoryPointed = null, int? InventoryItemPointed = null, EffectMarkStyle MarkStyle = EffectMarkStyle.Stripe);
 
 /// <summary>
 /// Draws the small picture scaled up onto the screen with the HUD, the windows and the menus on top (issue #1160, step 3).
@@ -154,6 +154,11 @@ internal sealed class ScreenPainter
             ShowroomLabelView.Draw(labels, session.GameWorld.Level, session.LastCamera, picture.Width, picture.Height);
         }
 
+        if (hud is not null)
+        {
+            hud.MarkStyle = state.MarkStyle;
+        }
+
         hud?.Draw(session.GameWorld, session.Player, picture.Width, picture.Height);
         DrawFrameRate(debugInfo);
         // The card and the key hint only where no window lies over the picture (issue #1311); the flash of a Vampiric
@@ -170,7 +175,7 @@ internal sealed class ScreenPainter
 
             // The travel hint only where F offers nothing, so the two never share the line.
             var target = session.GameWorld.InteractionTarget(session.Player);
-            InteractionPrompt.Draw(target, session.Player);
+            InteractionPrompt.Draw(session.GameWorld, session.Player, target, hud?.MarkStyle ?? EffectMarkStyle.Stripe);
             if (target is null && session.GameWorld.TeleporterUnder(session.Player) is not null)
             {
                 TravelWindow.DrawHint();

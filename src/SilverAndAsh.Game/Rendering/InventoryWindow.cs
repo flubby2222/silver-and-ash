@@ -162,10 +162,10 @@ internal static class InventoryWindow
         var texts = MenuArt.Layout.WeaponBox(box, key, WeaponEffects.Label(info.Name, effects.Of(held)), kind);
         var nameColor = selected ? MenuTextColor.Selected : MenuTextColor.Main;
         MenuArt.DrawText(texts.Key);
-        MenuArt.DrawText(texts.Name with { Color = nameColor });
+        MenuArt.DrawText(texts.Name with { Color = nameColor, Effect = effects.Of(held) });
         if (texts.NameRest is { } rest)
         {
-            MenuArt.DrawText(rest with { Color = nameColor });
+            MenuArt.DrawText(rest with { Color = nameColor, Effect = effects.Of(held) });
         }
 
         MenuArt.DrawText(texts.Kind, frame);

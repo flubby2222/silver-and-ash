@@ -33,6 +33,7 @@ internal sealed class HudView : IDisposable
     private readonly Texture2D _texture;
     private readonly CardPictures _cardPictures;
     private string? _toast;
+    private StatusKind? _toastEffect;
     private float _toastLeft;
     private bool _disposed;
 
@@ -130,12 +131,19 @@ internal sealed class HudView : IDisposable
         }
     }
 
+    /// <summary>
+    /// How the names of weapon effects stand out (issue #1580), in the toast, on cards and in the inventory. Only the
+    /// picture probe of the other look sets it.
+    /// </summary>
+    public EffectMarkStyle MarkStyle { get; set; } = EffectMarkStyle.Stripe;
+
     /// <summary>Starts the toast when <paramref name="playerId"/> took something - a new find replaces the one shown.</summary>
     public void OnEvent(GameEvent gameEvent, int playerId)
     {
         if (PickupToast.TextFor(gameEvent, playerId) is { } text)
         {
             _toast = text;
+            _toastEffect = PickupToast.EffectFor(gameEvent, playerId);
             _toastLeft = ToastSeconds;
         }
     }
@@ -176,7 +184,7 @@ internal sealed class HudView : IDisposable
         }
 
         var canvas = HudCanvas.For(pictureWidth);
-        var picture = _layout.Arrange(readout, _toast, canvas, WeaponPictures?.Loaded);
+        var picture = _layout.Arrange(readout, _toast, canvas, WeaponPictures?.Loaded, _toastEffect);
         var screen = Letterbox.Fit(pictureWidth, pictureHeight, Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
         var camera = new Camera2D(new Vector2(screen.X, screen.Y), Vector2.Zero, 0f, screen.Width / canvas.Width);
         RenderWeaponTiles(picture.Models, PictureSeconds(world));
@@ -207,6 +215,11 @@ internal sealed class HudView : IDisposable
         {
             PixelText.DrawScaled(text.Text, text.X + 1, text.Top + 1, text.Scale, shadow);
             PixelText.DrawScaled(text.Text, text.X, text.Top, text.Scale, ColorOf(text.Color));
+        }
+
+        foreach (var mark in picture.Marks)
+        {
+            EffectMarkPainter.Draw(mark, MarkStyle);
         }
 
         Raylib.EndMode2D();
