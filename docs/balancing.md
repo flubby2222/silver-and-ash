@@ -1539,3 +1539,16 @@ Seit #1551 haben die Waffen keine eigenen Kopf-Faktoren mehr (`headshotMultiplie
 | Donnerbüchse (alle 9 Kugeln am Kopf) | 1 → 1 / 1 / 1 | 3 → 2 / 2 / 2 | 3 → 2 / 2 / 2 | 23 → 23 / 20 / 15 |
 
 Gorm bleibt ohne Boons genau gleich (vorher ×1,5 auf seinem Kopf, jetzt ×1,5 über den Spielerwert). Am stärksten trifft die Änderung die Pistole (Ghul zwei statt ein Kopftreffer, so gewollt) und Hunter's Eye, das vorher mit dem Kopf-Faktor malgenommen wurde.
+
+**Messung vorher/nachher (25.12.2026):** Der Balance-Report (500 Level) ist bis auf die Laufzeit gleich; die Änderung trifft nur den Kampf. Kampf-Bot, Seeds 1–6, geräumte Kampfräume (vorher wie nachher alle Läufe verloren):
+
+| Seed | Pistole vorher → nachher | Armbrust vorher → nachher |
+|---|---|---|
+| 1 | 1 → 0 | 1 → 1 |
+| 2 | 2 → 2 | 2 → 2 |
+| 3 | 3 → 2 | 2 → 2 |
+| 4 | 2 → 2 | 1 → 1 |
+| 5 | 1 → 1 | 1 → 1 |
+| 6 | 0 → 0 | 0 → 0 |
+
+Mit der Pistole räumt der Bot 7 statt 9 Räume, mit der Armbrust gleich viele. Der Bot zielt auf die Mitte der Körperhöhe, beim Ghul ist das der Kopf; er trifft also öfter am Kopf als ein Mensch, und die Änderung wirkt bei ihm stärker.
