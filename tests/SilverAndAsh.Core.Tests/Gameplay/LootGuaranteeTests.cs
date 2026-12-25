@@ -66,9 +66,14 @@ public class LootGuaranteeTests
     [Fact]
     public void Where_no_chest_outside_the_secret_rooms_gives_equipment_Gorm_gives_both_kinds_in_a_real_run()
     {
+        // Issue #1568: the standard treasure chests always give, so such a level has no treasure chest at all.
+        var noTreasureChests = Balance.Default with
+        {
+            Chests = Balance.Default.Chests with { TreasureChestsMin = 0, TreasureChestsMax = 0 },
+        };
         foreach (var seed in NamedSeeds)
         {
-            var run = LootReport.Run(Templates, Balance.Default, seed, seed).Single();
+            var run = LootReport.Run(Templates, noTreasureChests, seed, seed).Single();
 
             var fromGorm = run.Pieces.Where(piece => piece.Source == LootReport.Gorm).ToList();
             Assert.Equal(2, fromGorm.Count);

@@ -62,11 +62,7 @@ internal static class KnifeThrows
     // its number key in one tick.
     private static void TakeKnivesInHand(GameWorld world, Play play)
     {
-        if (!world.Give(world.Player, Equipment.Of(WeaponKind.ThrowingKnives)))
-        {
-            throw new InvalidOperationException($"{play.Context}: no room for the throwing knives");
-        }
-
+        world.Give(world.Player, Equipment.Of(WeaponKind.ThrowingKnives));
         var slot = world.Player.RangedSlots.ToList().FindIndex(weapon => weapon?.Kind == WeaponKind.ThrowingKnives);
         play.Tick(PlayerInput.None with { SelectSlot = slot });
     }

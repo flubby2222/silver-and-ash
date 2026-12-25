@@ -16,10 +16,8 @@ internal static class DefaultLootRuns
 
     public sealed record PlayedChest(ChestPlan Plan);
 
-    public sealed record PlayedPool(IReadOnlyList<Equipment> Left);
-
-    /// <summary>What a test reads of the world after the run: its chests and what is left in its loot pool.</summary>
-    public sealed record PlayedWorld(IReadOnlyList<PlayedChest> Chests, PlayedPool LootPool);
+    /// <summary>What a test reads of the world after the run: its chests.</summary>
+    public sealed record PlayedWorld(IReadOnlyList<PlayedChest> Chests);
 
     public sealed record Played(PlayedWorld World, LootRun Run);
 
@@ -40,6 +38,6 @@ internal static class DefaultLootRuns
         var world = levelZero.NewRun(seed, Balance.Default);
         var run = LootReport.Measure(world);
         var chests = world.Chests.Select(chest => new PlayedChest(chest.Plan)).ToArray();
-        return new(new(Array.AsReadOnly(chests), new(Array.AsReadOnly(world.LootPool.Left.ToArray()))), run);
+        return new(new(Array.AsReadOnly(chests)), run);
     }
 }

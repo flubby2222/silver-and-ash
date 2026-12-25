@@ -29,7 +29,7 @@ Zum **Ausprobieren** die Kopie neben dem Spiel ändern. Ein Wert, der **bleiben*
   "drops":  { "ghoulChance": 0.3, "batChance": 0.15, "consecratedAmmoShare": 0.3 },   // 0 = nie, 1 = immer
   "silver": { "ghoulChance": 0.5, "batChance": 0.5, "ghoulMin": 1, "ghoulMax": 3, "batMin": 1, "batMax": 3, "flySpeed": 12, "collectDelay": 0.5 },   // Chance und Silber pro Kill; Flug zum Spieler im geräumten Raum (#1041)
   "keys":   { "roomChance": 0.05, "enemyChance": 0, "cryptWardenChance": 0.6 },         // Schlüssel pro geräumtem Raum / Kill / Gruftwächter (Elite-Ghul: variants.ghoul.keyChance)
-  "chests": { "combatRoomChance": 0.15, "combat": { ... }, "treasure": { ... }, "secret": { ... }, "equipmentChance": { ... } },   // eine Kistenart: Stufe des Inhalts nach Ort und Schloss (#1306); kein Silber, keine Fläschchen (#1304)
+  "chests": { "treasureChestsMin": 1, "treasureChestsMax": 1, "treasure": { ... }, "secret": { ... }, "equipmentChance": { ... } },   // eine Kistenart: Stufe des Inhalts nach Ort und Schloss (#1306); kein Silber, keine Fläschchen (#1304)
   "loot": { "higherTierChance": 0.1, "itemShare": 0.7 },   // Beute-Topf: Chance auf eine Stufe höher, Anteil Gegenstand statt Waffe
   "doors":  { "normalOpenTime": 0.9, "lockedOpenTime": 1.3, "bossOpenTime": 2.2 },  // Sekunden, bis eine Tür ganz aufgeschwungen ist
   "bloodVial": { "heal": 50 },
@@ -1494,3 +1494,22 @@ Jeder Treffer mit der anderen Hand zählt eins hoch, dieselbe Hand zweimal brich
 | Peitsche | 11010 EP | 100 | 2695 (+24,3 %) | 138 / 144 / 97 / 19 | 32 |
 
 - **Einordnung:** Rund ein Viertel mehr Erfahrung. Hochgerechnet auf die Ebene aus dem Report sind das etwa 3300 statt 2646 EP, also Stufe 11 statt 9 bis 10 (ab Stufe 10 kostet eine Stufe doppelt so viel). Die Obergrenze, jeder Kill auf der dritten Stufe, läge bei 4630 EP oder etwa Stufe 13. Der Bot stirbt in jedem Lauf nach 1 bis 2 Minuten (4 bis 5 geräumte Räume); wie lang die Combo in einem ganzen Lauf und bei einem Menschen hält, zeigt erst der Spieltest.
+
+## Kisten nur in Schatz- und Geheimräumen (#1568)
+
+Spieltest: „Kisten droppen häufig nichts und spawnen, wo sie nicht mehr spawnen sollten“. Urteil zu den Kampfräumen: „Ja, nur dort“.
+
+- Kisten stehen nur noch in Schatz- und Geheimräumen. `combatRoomChance` und der Block `chests.combat` sind entfallen; alte Dateien bekommen dafür eine Warnung.
+- `chests.equipmentChance.common` 0,3 → **1**: Jede Kiste gibt ein Stück.
+- Ist im Vorrat ab der Stufe des Inhalts nichts mehr da, gibt die Kiste ein Stück aus der nächsten Stufe darunter. Leer bleibt sie nur, wenn der Vorrat bis zu ihrer höchsten Stufe ganz leer ist.
+
+Balance-Report über die Seeds 1 bis 200 (alle Kisten geöffnet, Gorm getötet):
+
+| Je Ebene | vorher | nachher |
+|---|---|---|
+| Kisten (min / Median / max, Mittel) | 3 / 5 / 9, 4,99 | 3 / 3 / 3, 3,00 |
+| Stücke (Mittel; Verteilung) | 3,83; 3 Stück: 34, 4 Stück: 166 | 4,00; 4 Stück: 200 |
+| Geöffnete Kisten ohne Stück | 433 von 997 (43 %) | 0 von 600 |
+| Ebenen ohne Kiste | 0 von 200 | 0 von 200 |
+
+**Schwäche:** Mit den Standardwerten hat jede Ebene gleich viele Kisten (zwei Schatzräume mit je einer und ein Geheimraum) und damit gleich viele Stücke. Mehr Streuung gäbe `treasureChestsMax`; ab der vierten Kiste deckelt aber `loot.piecesPerLevelMax` die Stücke, und eine Kiste mit Common-Inhalt bliebe leer.
