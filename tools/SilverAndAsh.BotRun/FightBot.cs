@@ -57,6 +57,7 @@ internal sealed class FightBot
     private readonly GameWorld _world;
     private readonly WeaponKind _weapon;
     private readonly bool _isRanged;
+    private readonly bool _bothHands;
     private readonly float _reach;
     private bool _pressed;
     private Vector3 _lastWalk;
@@ -68,7 +69,8 @@ internal sealed class FightBot
     private IReadOnlyList<Vector3> _way = [];
     private RoomState _room;
 
-    public FightBot(Play play, WeaponKind weapon, Balance balance)
+    /// <param name="bothHands">With a melee weapon: shoot whenever the combo wants the ranged hand next (issue #1593).</param>
+    public FightBot(Play play, WeaponKind weapon, Balance balance, bool bothHands = false)
     {
         _play = play;
         _world = play.World;
@@ -76,6 +78,7 @@ internal sealed class FightBot
         _weapon = weapon;
         _balance = balance;
         _isRanged = Weapons.Info(weapon).Hand == WeaponHand.Ranged;
+        _bothHands = bothHands && !_isRanged;
         _reach = _isRanged ? balance.Ranged(weapon).Range : balance.Melee(weapon).Range;
         _room = _world.Rooms.First(room => room.Kind == RoomKind.Start);
     }
@@ -115,6 +118,11 @@ internal sealed class FightBot
             vial?.Distance, key?.Distance, threat is null ? null : DistanceTo(player, threat),
             player.IsGrounded && !player.IsDodging && player.Stamina.CanPayFor(_balance.Player.DodgeStaminaSegments), search is not null);
         var choice = FightPolicy.Decide(view);
+        if (_bothHands && OtherHand(player, target, choice.Goal) is { } shot)
+        {
+            return shot;
+        }
+
         _pressed = choice.Attack && !_pressed;
         return choice.Goal switch
         {
@@ -154,6 +162,35 @@ internal sealed class FightBot
         var body = target.Body;
         PhotoStudio.Face(player, new Vector3(body.Position.X, body.Position.Y + (body.Height / 2f), body.Position.Z));
         return _isRanged ? PlayerInput.None with { Shoot = _pressed } : PlayerInput.None with { Melee = _pressed };
+    }
+
+    // The ranged hand of a bot that plays for the combo (issue #1593): it reloads with nobody in sight, opens a fight with
+    // a shot and shoots again whenever that hand is next, standing still until the weapon is ready. Null: the melee
+    // weapon's turn - also while it reloads, so the bot never stands without a weapon.
+    private PlayerInput? OtherHand(Player player, ITarget? target, FightGoal goal)
+    {
+        var magazine = player.Ranged.Magazine;
+        if (target is null)
+        {
+            return magazine.Rounds < magazine.Size && !magazine.IsReloading && goal is FightGoal.Route or FightGoal.Search
+                ? PlayerInput.None with { Reload = true }
+                : null;
+        }
+
+        if (goal is not (FightGoal.Fight or FightGoal.Approach) || magazine.IsReloading || player.Combo.NextHand == WeaponHand.Melee)
+        {
+            return null;
+        }
+
+        if (magazine.Rounds == 0)
+        {
+            return PlayerInput.None with { Reload = true };
+        }
+
+        var body = target.Body;
+        PhotoStudio.Face(player, new Vector3(body.Position.X, body.Position.Y + (body.Height / 2f), body.Position.Z));
+        _pressed = !_pressed;
+        return PlayerInput.None with { Shoot = _pressed };
     }
 
     // What an enemy shows before it strikes: the ghoul draws back, the bat hovers and screeches.
