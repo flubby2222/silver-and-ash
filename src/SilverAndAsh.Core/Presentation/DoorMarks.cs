@@ -33,6 +33,26 @@ public sealed class DrawnSurface
         }
     }
 
+    // The triangles whose box comes within `reach` of `point`: all a mark there can lie on. A door has a few thousand, and
+    // a mark asks for its support many times over.
+    internal DrawnSurface Around(Vector3 point, float reach)
+    {
+        var around = new DrawnSurface();
+        var (min, max) = (point - new Vector3(reach), point + new Vector3(reach));
+        foreach (var triangle in _triangles)
+        {
+            var (a, ab, ac, _) = triangle;
+            var low = Vector3.Min(a, Vector3.Min(a + ab, a + ac));
+            var high = Vector3.Max(a, Vector3.Max(a + ab, a + ac));
+            if (Vector3.Max(low, max) == max && Vector3.Min(high, min) == min)
+            {
+                around._triangles.Add(triangle);
+            }
+        }
+
+        return around;
+    }
+
     // The same triangles in a surface of their own, to which more can be added without changing this one.
     internal DrawnSurface Copy()
     {
@@ -88,6 +108,9 @@ public sealed class MarkPlace
     /// <summary>How far above or below the mark the drawn surface may lie and still carry a part of the mark, in metres.</summary>
     public const float SupportReach = 0.025f;
 
+    /// <summary>How far from its point a part of a mark may lie, in metres: <see cref="Supports"/> knows the surface that far.</summary>
+    public const float SupportRange = 0.15f;
+
     private readonly DrawnSurface? _surface;
     private readonly Door? _door;
     private readonly float _openFraction;
@@ -97,7 +120,7 @@ public sealed class MarkPlace
     {
         Point = point;
         Normal = normal;
-        _surface = surface;
+        _surface = surface?.Around(point, SupportRange);
         _door = door;
         _openFraction = door?.OpenFraction ?? 0f;
         _grateHeight = door?.GrateHeight ?? 0f;
@@ -121,8 +144,9 @@ public sealed class MarkPlace
     }
 
     /// <summary>
-    /// Whether there is surface under <paramref name="point"/> (a point in the plane of the mark): a part of the mark that
-    /// would hang over an edge of the stone is left out. Always true for a mark as Core hit it.
+    /// Whether there is surface under <paramref name="point"/> (a point in the plane of the mark, at most
+    /// <see cref="SupportRange"/> from it): a part of the mark that would hang over an edge of the stone is left out. Always
+    /// true for a mark as Core hit it.
     /// </summary>
     public bool Supports(Vector3 point) =>
         _surface is null || _surface.Cast(point + (Normal * SupportReach), -Normal, 2f * SupportReach) is not null;

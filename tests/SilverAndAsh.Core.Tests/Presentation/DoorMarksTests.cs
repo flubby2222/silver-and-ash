@@ -34,11 +34,16 @@ public class DoorMarksTests
     {
         world.Player.PlaceAt(new Vector3(x, 0f, z));
         Run(world, PlayerInput.None, 60); // the pistol's cooldown after the shot before
+        Aim(world, target);
+        world.Tick(Shoot);
+        return Assert.Single(world.Events.OfType<BulletImpact>());
+    }
+
+    private static void Aim(GameWorld world, Vector3 target)
+    {
         var aim = Vector3.Normalize(target - world.Player.EyePosition);
         var view = world.Player.View;
         view.ApplyMouse(new Vector2(view.YawRadians - MathF.Atan2(aim.X, aim.Z), view.PitchRadians - MathF.Asin(aim.Y)), 1f);
-        world.Tick(Shoot);
-        return Assert.Single(world.Events.OfType<BulletImpact>());
     }
 
     private static MarkPlace? Place(GameWorld world, BulletImpact impact) => DoorMarks.Place(impact, world.Doors, Drawn);
@@ -95,6 +100,53 @@ public class DoorMarksTests
         var onCell = MathF.Abs(p.Y - door.BoxMin.Y) < 0.002f || MathF.Abs(p.Y - door.BoxMax.Y) < 0.002f
             || MathF.Abs(p.X - door.BoxMin.X) < 0.002f || MathF.Abs(p.X - door.BoxMax.X) < 0.002f;
         return onStone || onCell;
+    }
+
+    // Issues #1569 and #1584 together: the sparks off the roaring Gorm are no mark on a door and go out with the sparks; the
+    // shot into the shut portal behind the player after them lands on what is drawn of it, and its hole stays.
+    [Fact]
+    public void Sparks_off_the_roaring_gorm_and_a_mark_on_the_shut_portal_after_them_go_their_own_ways()
+    {
+        var world = GormHallWorld(balance: Balance.Default with
+        {
+            Gorm = Balance.Default.Gorm with { NearRange = 0f, FarRange = 0f, ChargeRange = 0f },
+        });
+        EnterGormHall(world);
+        var portal = world.Doors[0];
+        Run(world, PlayerInput.None, 2 * SimulationClock.TicksPerSecond); // the portal slams shut behind the player
+        Assert.True(portal.Blocks);
+        var gorm = world.Gorm!;
+        gorm.BeginPhase2(new List<GameEvent>());
+        var strikes = new BulletStrikes();
+
+        Aim(world, gorm.Position + new Vector3(0f, gorm.Body.Height / 2f, 0f));
+        world.Tick(Shoot);
+        var off = Assert.Single(world.Events.OfType<AttackDeflected>());
+        var places = world.Events.Select(gameEvent => strikes.OnEvent(gameEvent, world.Doors, Drawn)).ToList();
+
+        Assert.All(places, Assert.Null);
+        var sparks = Assert.Single(strikes.Strikes);
+        Assert.True(sparks.SparksOnly);
+        Assert.Equal(off.Point, sparks.Point);
+
+        var middle = (portal.BoxMin + portal.BoxMax) / 2f;
+        var impact = ShootAt(world, new Vector3(middle.X + 0.4f, 1.2f, portal.BoxMax.Z), x: middle.X, z: portal.BoxMax.Z + 4f);
+        var place = strikes.OnEvent(impact, world.Doors, Drawn);
+
+        Assert.NotNull(place);
+        Assert.True(LiesOnSomething(portal, place), $"the mark hangs in the air at {place.Point}");
+        Assert.NotEqual(impact.Point, place.Point);
+        Assert.Equal(2, strikes.Strikes.Count);
+        Assert.Same(place, strikes.Strikes[1].Place);
+
+        for (var tick = 0; tick <= BulletStrike.EffectLastTick + 1; tick++)
+        {
+            strikes.Step((float)SimulationClock.SecondsPerTick);
+        }
+
+        var mark = Assert.Single(strikes.Strikes);
+        Assert.Same(place, mark.Place);
+        Assert.True(mark.HasHole);
     }
 
     [Theory]
