@@ -25,7 +25,17 @@ public sealed record GearCardPlace(
     int DescriptionTop,
     IReadOnlyList<string> NoteLines,
     int NoteTop,
-    int OfferTop);
+    int OfferTop)
+{
+    /// <summary>The top of the line with the effect's name and chance (issue #1580); 0 on a card without an effect.</summary>
+    public int EffectTop { get; init; }
+
+    /// <summary>The lines that say what the effect does (empty without an effect).</summary>
+    public IReadOnlyList<string> EffectLines { get; init; } = [];
+
+    /// <summary>The top of the first of <see cref="EffectLines"/>.</summary>
+    public int EffectLinesTop { get; init; }
+}
 
 /// <summary>Where the stat panel is drawn.</summary>
 /// <param name="Bounds">The whole panel, frame included.</param>
@@ -67,6 +77,9 @@ public static class GearLayout
 
     /// <summary>The pitch of a line of running text.</summary>
     public const int TextPitch = 9;
+
+    /// <summary>The pitch of the line with the effect's name and chance, with a little air to the lines that set it apart.</summary>
+    public const int EffectPitch = 11;
 
     /// <summary>The least space between a label and its value, for the dot leaders.</summary>
     public const int LeaderGap = 12;
@@ -112,6 +125,16 @@ public static class GearLayout
         }
 
         y += 3;
+        var effectTop = 0;
+        var effectLinesTop = 0;
+        var effectLines = card.Effect is null ? [] : Wrap(font, card.Effect.Summary, inner);
+        if (card.Effect is not null)
+        {
+            effectTop = y + 2;
+            effectLinesTop = effectTop + EffectPitch;
+            y = effectLinesTop + (effectLines.Count * TextPitch) + 3;
+        }
+
         var description = Wrap(font, card.Description, inner);
         var descriptionTop = y;
         y += description.Count * TextPitch;
@@ -122,7 +145,12 @@ public static class GearLayout
         var bottom = card.Offer.Length == 0 ? y + 4 : offerTop + TextPitch + 4;
         return new GearCardPlace(
             new HudRect(left, top, CardWidth, bottom - top + 4),
-            picture, band, nameLines, nameTop, tierTop, rows, description, descriptionTop, noteLines, noteTop, offerTop);
+            picture, band, nameLines, nameTop, tierTop, rows, description, descriptionTop, noteLines, noteTop, offerTop)
+        {
+            EffectTop = effectTop,
+            EffectLines = effectLines,
+            EffectLinesTop = effectLinesTop,
+        };
     }
 
     /// <summary>The place of the stat panel at the right edge of <paramref name="canvas"/>, its top at <paramref name="top"/>.</summary>

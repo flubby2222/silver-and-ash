@@ -7,7 +7,8 @@ namespace SilverAndAsh.Core.Tests.Audio;
 
 /// <summary>
 /// Issue #1582: the mix the human chose ("version B" of its listening test). Gorm, the reveal of a chest and the boss
-/// music stand out - their files are louder (tools/audio/lautstaerke.py) - and everything else plays 4 dB lower. Two
+/// music stand out - their files are louder (tools/audio/lautstaerke.py; the boss music by bossmusik-1591/bauen.py) - and
+/// everything else plays 4 dB lower. Two
 /// groups, not a value per sound.
 /// </summary>
 public class LoudnessGroupTests

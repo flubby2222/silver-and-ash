@@ -76,7 +76,7 @@ internal sealed class ScreenPainter
                 }
                 else
                 {
-                    EscMenu.Draw(escMenu);
+                    EscMenu.Draw(escMenu, (float)session.Player.Health / session.Player.MaxHealth);
                 }
 
                 break;
@@ -164,7 +164,7 @@ internal sealed class ScreenPainter
 
             // The travel hint only where F offers nothing, so the two never share the line.
             var target = session.GameWorld.InteractionTarget(session.Player);
-            InteractionPrompt.Draw(target, session.Player);
+            InteractionPrompt.Draw(session.GameWorld, session.Player, target);
             if (target is null && session.GameWorld.TeleporterUnder(session.Player) is not null)
             {
                 TravelWindow.DrawHint();
