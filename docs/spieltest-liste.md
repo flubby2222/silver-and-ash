@@ -178,6 +178,7 @@ Die Liste ersetzt nichts: Stil-Urteile zu Probestücken stehen weiter in [design
 | 110 | Schnelles Laufen ohne Gegner: ab Werk aus; „Fast walk out of combat“ auf On schaltet es ein. | #1579 | **[Zip]** Spiel (erst ab der Version nach 0.14.0), Einstellungen → „Fast walk out of combat“ auf On, dann zwischen zwei Kampfräumen laufen | Ist „aus“ ab Werk richtig, und reicht das Tempo mit „an“? | offen | |
 | 112 | Sirius' Brunnen steht nie mehr im Startraum, nur noch in Schatzkammern; etwa jede fünfte Ebene hat keinen. | #1571 | **[Zip]** Spiel (erst ab der Version nach 0.14.0), mehrere Läufe starten | Startraum immer ohne Brunnen? Findest du ihn noch oft genug? | offen | |
 | 115 | Inventar zeigt unter der Maus die Karte des Stücks. Waffen lassen sich nicht mehr ablegen, nur tauschen: Bei vollem Beutel tauscht F mit der Waffe in der Hand (vorläufig). | #1576 | **[Zip]** Spiel (erst ab der Version nach 0.14.0): G, Maus über Waffen und Gegenstände; dann mit vollem Beutel vor eine Waffe, F | Ist die Karte neben dem Zeiger gut lesbar? Fühlt sich der Tausch mit der Waffe in der Hand richtig an? | offen | |
+| 125 | Beute am Boden: Pistole und Pfahl-Armbrust liegen als eigenes Modell statt als Balken. *Erst ab der Version nach 0.14.0.* | #999 | **[Zip nach Fund]** Spiel, beide Waffen als Beute aus 3 und 5 m ansehen; **[Entwickler]** `dotnet run --project src/SilverAndAsh.Game -- --photo loot-shimmer-pistol-crossbow-3m` | Erkennst du beide aus 3 und 5 m? | offen | |
 
 ### Ohne Frage (nichts zu spielen)
 

@@ -18,8 +18,7 @@ bleibt aber als Variante waehlbar (whip_drop_a).
   - Keule: 64 x 64.
 
 Achsen der Datei wie alle Waffendateien: Laenge +z, y oben, Breitseite nach +-x. Das Spiel legt sie mit der Spitze nach
-rechts und neigt sie um 35 Grad nach unten (WeaponLoot.TipDownDegrees); die Peitsche ist so gebaut, dass ihre Schnur dann
-waagerecht liegt und der Griff mit dem Kopf nach unten zeigt (NEIGUNG_DATEI).
+rechts und hebt sie um 35 Grad an (WeaponLoot.Frames); die Peitsche ist so gebaut, dass ihre Schnur dann waagerecht liegt.
 
 Aufruf (Wurzelverzeichnis, TEMP auf einen Ordner auf D:):
   blender --background --python-exit-code 1 --python tools/models/drop_waffen.py -- <absoluter Ausgabeordner> [--flach] [name ...]
@@ -247,13 +246,12 @@ LAGEN = {
         (0.19, 0.045, -0.13), (0.31, 0.045, -0.02), (0.32, 0.05, 0.13), (0.22, 0.11, 0.20), (0.08, 0.06, 0.13),
         (-0.05, 0.05, 0.06), (-0.10, 0.06, 0.13), (-0.06, 0.10, 0.25), (0.03, 0.03, 0.36), (0.16, 0.03, 0.40),
         (0.27, 0.03, 0.36)]),
-    # b: ueber den Griff geworfen - der Griff steckt schraeg in den Schlaufen, der Kopf unten (35 Grad wie jede Waffe am
-    # Boden), der Knauf oben
-    "b": dict(knauf=(-0.250, 0.267, 0.0), richtung=(math.cos(math.radians(35)), -math.sin(math.radians(35)), 0.0), schnur=[
-        (-0.050, 0.24, 0.01), (0.040, 0.24, 0.05), (0.050, 0.12, 0.14), (-0.060, 0.05, 0.20), (-0.200, 0.13, 0.16),
-        (-0.250, 0.24, 0.02), (-0.220, 0.17, -0.12), (-0.100, 0.05, -0.20), (0.070, 0.05, -0.18), (0.170, 0.06, -0.02),
-        (0.100, 0.08, 0.13), (-0.050, 0.14, 0.20), (-0.170, 0.24, 0.13), (-0.185, 0.24, 0.01), (-0.160, 0.24, -0.11),
-        (-0.040, 0.08, -0.17), (0.120, 0.04, -0.11), (0.260, 0.03, 0.02), (0.250, 0.03, 0.17), (0.150, 0.03, 0.26)]),
+    # b: ueber den Griff geworfen - der Griff steckt schraeg in den Schlaufen, sie lehnen oben auf ihm und liegen unten auf
+    "b": dict(knauf=(-0.30, 0.055, 0.0), richtung=(math.cos(math.radians(46)), math.sin(math.radians(46)), 0.0), schnur=[
+        (0.03, 0.33, 0.01), (0.12, 0.26, 0.05), (0.13, 0.12, 0.14), (0.02, 0.05, 0.20), (-0.12, 0.13, 0.16),
+        (-0.17, 0.27, 0.02), (-0.14, 0.17, -0.12), (-0.02, 0.05, -0.20), (0.15, 0.05, -0.18), (0.25, 0.06, -0.02),
+        (0.18, 0.08, 0.13), (0.03, 0.14, 0.20), (-0.09, 0.27, 0.13), (-0.105, 0.36, 0.01), (-0.08, 0.26, -0.11),
+        (0.04, 0.08, -0.17), (0.20, 0.04, -0.11), (0.34, 0.03, 0.02), (0.33, 0.03, 0.17), (0.23, 0.03, 0.26)]),
 }
 
 
@@ -693,9 +691,9 @@ def baue_keule(ordner):
 
 # --- Zusammenbauen ------------------------------------------------------------------------------------------------------
 
-def in_datei(ob, neigung=TILT):
-    """gesehene Lage (um neigung angehoben) -> Dateiachsen (Laenge +z, y oben, Breitseite +-x), Fuss auf 0, sonst mittig."""
-    c, s = math.cos(neigung), math.sin(neigung)
+def in_datei(ob):
+    """gesehene Lage (35 Grad angehoben) -> Dateiachsen (Laenge +z, y oben, Breitseite +-x), Fuss auf 0, sonst mittig."""
+    c, s = math.cos(TILT), math.sin(TILT)
     pts = []
     for v in ob.data.vertices:
         g = to_game(v.co)
@@ -712,10 +710,6 @@ def in_datei(ob, neigung=TILT):
 MODELLE = {"axe_drop": (axt, male_axt, TEX_A, 0.030, 3.2, "axe_drop"),
            "whip_drop": (lambda: peitsche("b"), male_peitsche, TEX_P, 0.085, 1.0, "whip_drop_b"),
            "whip_drop_a": (lambda: peitsche("a"), male_peitsche, TEX_P, 0.085, 1.0, "whip_drop_a")}
-
-# Wie weit die gebaute Lage angehoben ist, wo es nicht TILT ist: die Peitsche ist so gebaut, wie man sie am Boden sieht,
-# das Spiel neigt sie um TILT nach unten.
-NEIGUNG_DATEI = {"whip_drop": -TILT, "whip_drop_a": -TILT}
 
 # --- Pistole und Pfahl-Armbrust: die Stuecke in der Hand -----------------------------------------------------------------
 
@@ -771,7 +765,7 @@ def baue(datei, ordner, flach=False):
     rgb = maler(feld, extra, flach)
     bild = save_image(name, rgb, os.path.join(ordner, name + ".png"))  # der Dateiname steht in der .glb
     ob.data.materials[0] = export_material(name, bild)
-    in_datei(ob, NEIGUNG_DATEI.get(datei, TILT))
+    in_datei(ob)
     for v in ob.data.vertices:
         v.co = v.co * mass
     export_glb([ob], os.path.join(ordner, datei + ".glb"))
