@@ -376,7 +376,7 @@ public sealed record StatusEffectsBalance
     /// <summary>Grave Chill (issue #508): the enemy walks and flies slower.</summary>
     public GraveChillBalance GraveChill { get; init; } = new();
 
-    /// <summary>Stun (issue #509): the enemy stands still and attacks no more; Gorm only staggers.</summary>
+    /// <summary>Stun (issue #509): the enemy stands still and attacks no more; Gorm is only slowed (issue #1594).</summary>
     public StunBalance Stun { get; init; } = new();
 
     /// <summary>Leech (issue #510): a share of the damage heals the player who dealt it.</summary>
@@ -427,11 +427,11 @@ public sealed record WeaponHitChanceBalance
 /// <summary>Marked (skills draft, section 4): more damage from every hit, for a few seconds.</summary>
 public sealed record MarkedBalance
 {
-    /// <summary>How much more damage a marked enemy takes from every hit (0.125 = 12.5 %).</summary>
-    public float Bonus { get; init; } = 0.125f;
+    /// <summary>How much more damage a marked enemy takes from every hit (0.25 = 25 %).</summary>
+    public float Bonus { get; init; } = 0.25f;
 
     /// <summary>Seconds a fresh mark lasts.</summary>
-    public float Seconds { get; init; } = 3f;
+    public float Seconds { get; init; } = 6f;
 }
 
 /// <summary>
@@ -441,10 +441,10 @@ public sealed record MarkedBalance
 public sealed record CleansingFlameBalance
 {
     /// <summary>Seconds a fresh flame lasts.</summary>
-    public float Seconds { get; init; } = 2f;
+    public float Seconds { get; init; } = 4f;
 
     /// <summary>Damage per second while it burns, spread over the pulses.</summary>
-    public float DamagePerSecond { get; init; } = 5f;
+    public float DamagePerSecond { get; init; } = 10f;
 
     /// <summary>Seconds between two pulses of damage (0.5: two pulses per second).</summary>
     public float TickSeconds { get; init; } = 0.5f;
@@ -456,28 +456,30 @@ public sealed record CleansingFlameBalance
 /// </summary>
 public sealed record GraveChillBalance
 {
-    /// <summary>Share of its speed a chilled enemy loses (0.2 = 20 % slower). Below 1, or it would stand still.</summary>
-    public float Slow { get; init; } = 0.2f;
+    /// <summary>Share of its speed a chilled enemy loses (0.4 = 40 % slower). Below 1, or it would stand still.</summary>
+    public float Slow { get; init; } = 0.4f;
+
+    /// <summary>The same for Gorm, who is slowed less (issue #1594; with a stun at the same time the stronger slow counts).</summary>
+    public float GormSlow { get; init; } = 0.2f;
 
     /// <summary>Seconds a fresh chill lasts.</summary>
-    public float Seconds { get; init; } = 2f;
+    public float Seconds { get; init; } = 4f;
 }
 
 /// <summary>
 /// Stun (skills draft, section 4; issue #509): a stunned ghoul or bat stands still and attacks no more - a blow it is
-/// drawing back for breaks off. Gorm only staggers for a moment (his wind-ups go on) and cannot be stunned for a while
-/// after that.
+/// drawing back for breaks off. Gorm is not stopped by it: he only walks slower for as long (issue #1594).
 /// </summary>
 public sealed record StunBalance
 {
-    /// <summary>Seconds a fresh stun lasts on a ghoul or a bat.</summary>
-    public float Seconds { get; init; } = 0.5f;
+    /// <summary>Seconds a fresh stun lasts, on every enemy, Gorm too.</summary>
+    public float Seconds { get; init; } = 1.5f;
 
-    /// <summary>Seconds Gorm staggers instead: he stops walking, an attack he announces goes on.</summary>
-    public float GormStaggerSeconds { get; init; } = 0.2f;
-
-    /// <summary>Seconds after his stagger in which a new stun does nothing to Gorm.</summary>
-    public float GormImmuneSeconds { get; init; } = 5f;
+    /// <summary>
+    /// Share of his walking speed a stunned Gorm loses (issue #1594). His wind-ups, attacks and charge keep their length;
+    /// with a grave chill at the same time only the stronger slow counts.
+    /// </summary>
+    public float GormSlow { get; init; } = 0.2f;
 }
 
 /// <summary>
@@ -486,8 +488,8 @@ public sealed record StunBalance
 /// </summary>
 public sealed record LeechBalance
 {
-    /// <summary>Share of the damage that comes back as health (0.025 = 2.5 %).</summary>
-    public float Share { get; init; } = 0.025f;
+    /// <summary>Share of the damage that comes back as health (0.05 = 5 %).</summary>
+    public float Share { get; init; } = 0.05f;
 }
 
 /// <summary>Experience: what a kill is worth and how much each level needs.</summary>
