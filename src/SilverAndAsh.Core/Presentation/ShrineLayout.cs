@@ -36,6 +36,9 @@ public sealed partial class MenuLayout
     /// <summary>The height of the board of the equipment page, ending above the HUD's weapon row.</summary>
     public const int ShrineHeight = 380;
 
+    // How far the frame of the board and its rivets reach into its rectangle.
+    private const int BoardFrameReach = 7;
+
     private const int ShrineMargin = 28;
     private const int ShrineTop = 66;
     private const int ShrinePadding = 12;
@@ -218,12 +221,17 @@ public sealed partial class MenuLayout
         var headings = 2 * ((2 * _capHeight) + 3);
         var needed = headings + 2 + ((stats.Count + Math.Max(1, boons.Count)) * SheetLinePitch);
         var pitch = y + needed <= board.Bottom ? SheetLinePitch : SheetLinePitch - 1;
+
+        // Only the fullest column would still reach the frame and its rivets: there the gaps close, the lines stay.
+        var end = y + headings + 2 + ((stats.Count + Math.Max(1, boons.Count) - 1) * pitch) + _capHeight + 1;
+        var tight = end > board.Bottom - BoardFrameReach ? 1 : 0;
+        y -= 2 * tight;
         var texts = new List<MenuText>();
 
         void Heading(string text)
         {
             texts.Add(new MenuText(text, left, y, 2, MenuTextColor.Quiet));
-            y += (2 * _capHeight) + 3;
+            y += (2 * _capHeight) + 3 - tight;
         }
 
         void Lines(IEnumerable<SheetLine> lines)
@@ -238,7 +246,7 @@ public sealed partial class MenuLayout
 
         Heading("HUNTER");
         Lines(stats);
-        y += 2;
+        y += 2 - tight;
         Heading("BOONS");
         if (boons.Count == 0)
         {
