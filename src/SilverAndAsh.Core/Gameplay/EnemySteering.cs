@@ -127,9 +127,10 @@ internal sealed class EnemySteering
     public Vector3? NextPoint(Level ways, Level level, Vector3 position, Vector3 target)
     {
         // By the mirrors only what the map of the ways adds is passed over - the teleporter's cell as a wall -, never a
-        // real wall: the body has to fit past it.
+        // real wall: the round body has to fit past it (the square around it is too strict at a corner).
         if (CanGoStraight(ways, position, target)
-            || (IsByTheMirrors(level, position, target) && CanGoStraight(level, position, target)))
+            || (IsByTheMirrors(level, position, target)
+                && Pathfinder.CanWalkStraightRound(level, position, target, _radius, _stepHeight)))
         {
             ForgetWay();
             return target;

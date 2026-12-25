@@ -340,6 +340,8 @@ public class TeleporterBodyTests
     // Stuck farther out, two cells from the player.
     [InlineData(650, false, false, -0.56f, 0.72f, 3.32f, -1.62f)]
     [InlineData(650, true, false, -0.56f, 0.72f, 3.32f, -1.62f)]
+    // Past the corner of a wall the square around the body touches and the body itself does not.
+    [InlineData(1152, false, false, 0.336853f, 0.996613f, 3.738792f, -2.181641f)]
     public void Beside_a_teleporter_no_walker_stops_outside_a_mirror(
         int seed, bool warden, bool big, float playerX, float playerZ, float fromX, float fromZ)
     {
@@ -368,6 +370,21 @@ public class TeleporterBodyTests
         var hit = IsHit(world, middle + new Vector3(-1.36f, 0f, -0.44f), middle + new Vector3(-3.97f, 0f, -1.16f), 15);
 
         Assert.True(hit, $"Stuck at {world.Enemies.First().Body.Position - middle} from the middle.");
+    }
+
+    // Review of PR #1626: from the diagonal cell the grid search leads round the teleporter's cell, to the middle of the
+    // cell between - at the corner the walker has to head for the player, or the rule flips there with every step.
+    [Fact]
+    public void At_the_corner_of_a_diagonal_cell_a_walker_heads_straight_for_the_player()
+    {
+        var level = HallWorld(South).Level;
+        var ways = level.WithCells([(4, 4, Cell.Wall)]);
+        var steering = new EnemySteering(0.4f, BodySizes.Player.Height, gravity: 20f, repathTicks: Second);
+        var player = new Vector3(8.3f, 0f, 7.7f);
+
+        var next = steering.NextPoint(ways, level, new Vector3(7.7f, 0f, 8.3f), player);
+
+        Assert.Equal(player, next);
     }
 
     // Issue #1611, review of PR #1626: at a boss gate (and in the start room) a wall stands close behind a mirror and
