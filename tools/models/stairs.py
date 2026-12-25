@@ -310,7 +310,8 @@ def rail_iron(part, first=0, last=17, end=TOP_END):
     else:                                                                           # Kruemmling: kurz weiter, dann nach unten
         path += [(a_top + 7.0, 0.93, y_top, a_top + 7.0, 45.0), (a_top + 9.0, 0.93, y_top - 0.12, a_top + 9.0, 90.0)]
     ribbon(part, path, section, "iron")
-    post(part, a_first, tread_top(first) - 0.12, 1.05)                              # Antrittspfosten auf der ersten Stufe
+    # Fuss wie bei den Staeben 0,05 unter der Trittflaeche: tiefer laege er in der Unterseite und schaute unter der Stufe heraus.
+    post(part, a_first, tread_top(first) - 0.02, 0.95)                              # Antrittspfosten auf der ersten Stufe
 
 
 def post(part, a, base, height, tip=0.11):
