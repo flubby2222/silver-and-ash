@@ -1440,8 +1440,8 @@ public sealed record GormBalance
     public int ExtraSilver { get; init; } = 100;
 
     /// <summary>
-    /// How far in front of him (metres) his blood vial falls when he dies. Where stone, a column, a wall or the staircase
-    /// is in the way there, it turns round him at this distance (issue #608, #635).
+    /// How far behind the silver (metres) his blood vial lies when he dies. Where stone, a column, a wall or the staircase
+    /// is in the way there, it turns round him (issues #608, #635, #1530).
     /// </summary>
     public float VialDistance { get; init; } = 1.2f;
 
