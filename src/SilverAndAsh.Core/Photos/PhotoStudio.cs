@@ -241,6 +241,20 @@ public sealed class PhotoStudio
         ArenaOf(HallText(metres, _ => null), ceiling, TextureVariant.A, Balance, [(HallWidth / 2, 2 + (metres / (int)Level.CellSize))]);
 
     /// <summary>
+    /// A warden that only casts its light ring (issue #1566) - no blow, hardly a step - with the player
+    /// <paramref name="metres"/> in front of it, looking at it.
+    /// </summary>
+    public GameWorld ArenaCryptWardenRing(float metres)
+    {
+        var values = Balance with { CryptWarden = Balance.CryptWarden with { AttackReach = 0.1f, HitReach = 0.1f, Speed = 0.01f } };
+        var world = ArenaOf(HallText(4, _ => null), Cell.DefaultCeilingHeight, TextureVariant.A, values, [(HallWidth / 2, 4)]);
+        var warden = world.CryptWardens[0];
+        world.Player.PlaceAt(warden.Position + (Vector3.Normalize(world.Player.Position - warden.Position) * metres));
+        Face(world.Player, warden.Position + new Vector3(0f, CryptWardenLook.Height * 0.4f, 0f));
+        return world;
+    }
+
+    /// <summary>
     /// The bare hall of <see cref="Arena"/>, with a step (issue #785): every column beyond the figure's (larger x) is a
     /// platform of 0.25 m. The figure stands on the step's edge, its middle <paramref name="overhang"/> metres out over the
     /// lower floor - where it still stands on the step - and the player looks at it.

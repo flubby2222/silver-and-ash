@@ -116,9 +116,9 @@ public static class TeleporterPlacement
 
     /// <summary>
     /// The allowed floor cell of the start room nearest to its middle: where the start teleporter stands only if no cell
-    /// on either side of the exit is free. The roll of Sirius' Relief keeps it clear, too (see <see cref="WellPlacement"/>).
+    /// on either side of the exit is free.
     /// </summary>
-    internal static (int X, int Z) MiddleSpot(GeneratedLevel generated, PlacedRoom room) =>
+    private static (int X, int Z) MiddleSpot(GeneratedLevel generated, PlacedRoom room) =>
         Choose(generated, room, PlacementMath.MiddleCell(room.FloorCells));
 
     /// <summary>

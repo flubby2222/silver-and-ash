@@ -92,7 +92,7 @@ public sealed partial class Gorm : IEnemy
     public const float StepLength = 2f;
 
     private readonly GormBalance _gorm;
-    private readonly GraveChillBalance _chill;
+    private readonly StatusEffectsBalance _effects;
     private readonly EnemySteering _steering;
     private readonly Random _random;
     private Level? _paths;
@@ -146,7 +146,7 @@ public sealed partial class Gorm : IEnemy
 
         balance ??= Balance.Default;
         _gorm = balance.Gorm;
-        _chill = balance.StatusEffects.GraveChill;
+        _effects = balance.StatusEffects;
         _steering = new EnemySteering(
             BodySizes.Gorm.Radius, BodySizes.Gorm.Height, balance.Player.Gravity,
             SimulationClock.SecondsToTicks(_gorm.RepathTime));
@@ -296,11 +296,14 @@ public sealed partial class Gorm : IEnemy
 
     public CylinderBody Body => new(Position, BodySizes.Gorm.Radius, BodySizes.Gorm.Height);
 
+    /// <summary>While he roars into phase 2 nothing gets through to him (issue #1584).</summary>
+    public bool Deflects => !IsDead && State == GormState.Roaring;
+
     public int TakeDamage(int damage, ICollection<GameEvent> events, bool critical = false, DamageKind kind = DamageKind.Strike)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(damage);
         ArgumentNullException.ThrowIfNull(events);
-        if (IsDead)
+        if (IsDead || Deflects)
         {
             return 0;
         }
@@ -350,6 +353,7 @@ public sealed partial class Gorm : IEnemy
         LyingHook = null;
         Attack = null;
         Begin(GormState.Roaring, _gorm.RoarTime);
+        Status.Clear(Id, events);   // he roars every effect off (issue #1584)
         _openingCharge = true;
         events.Add(new GormRoared(Id) { Place = Position });
     }
@@ -384,7 +388,7 @@ public sealed partial class Gorm : IEnemy
         switch (State)
         {
             case GormState.Walking:
-                WalkUnlessStaggering(level, target, obstacles, events);
+                Walk(level, target, obstacles, events);
                 break;
 
             case GormState.WindingUp:
@@ -593,19 +597,6 @@ public sealed partial class Gorm : IEnemy
         level.Solids.Any(solid => !(solid is Column column && _wear?.IsBroken(column) == true)
             && solid.Covers(new Vector2(x, z), 0f, 0f));
 
-    // Issue #509: a stun only makes him stagger - while it lasts he stands and starts no attack. It reaches him only
-    // here, while he walks: a wind-up, an attack and a pause go on as if nothing had happened.
-    private void WalkUnlessStaggering(Level level, Player? target, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
-    {
-        if (Stun.Holds(Status))
-        {
-            Stand(level, obstacles);
-            return;
-        }
-
-        Walk(level, target, obstacles, events);
-    }
-
     // Walking: close enough for an attack? Otherwise on towards the target (stopping close in front of them).
     private void Walk(Level level, Player? target, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
     {
@@ -658,7 +649,7 @@ public sealed partial class Gorm : IEnemy
 
         FaceTowards(ColumnDetour.Around(level, Position, point, BodySizes.Gorm.Radius));
         var before = Position;
-        var speed = (IsInPhase2 ? _gorm.Speed * _gorm.Phase2SpeedUp : _gorm.Speed) * GraveChill.Pace(Status, _chill);
+        var speed = (IsInPhase2 ? _gorm.Speed * _gorm.Phase2SpeedUp : _gorm.Speed) * GormPace.Of(Status, _effects);
         Move(level, Facing * speed, obstacles);
         CountSteps(before, events);
     }
