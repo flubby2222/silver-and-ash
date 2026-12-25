@@ -109,7 +109,7 @@ public static class LootShimmer
     /// <summary>The lowest point of the throwing knives floats this high above the floor, in metres (without the bobbing).</summary>
     public const float KnivesHeight = 0.12f;
 
-    /// <summary>The three knives of the loot "Dreistich" (form a2) lean this far outward from the upright, in degrees; their tips meet at the bottom.</summary>
+    /// <summary>The three knives of the form "Dreistich" (a2) lean this far outward from the upright in the weapon's picture, in degrees; their tips meet at the bottom. Lying as loot they lean by <see cref="WeaponLoot.TipDownDegrees"/>.</summary>
     public const float KnivesLeanDegrees = 24f;
 
     /// <summary>How much larger than in the world's hand a knife of the loot is (the trial piece: 2.5), so it can be seen from 8 m.</summary>
@@ -270,19 +270,22 @@ public static class LootShimmer
     public static float TurnOf(double seconds, int id) => MathF.Tau * Fraction((seconds / TurnPeriod) + Phase(id));
 
     /// <summary>
-    /// Where knife <paramref name="index"/> (0..2) of the throwing knives lying as loot stands in the piece (form a2
-    /// "Dreistich"): the piece's origin is its lowest point, where the three tips meet; each knife leans
-    /// <see cref="KnivesLeanDegrees"/> outward, grip up, the three evenly round the upright. For the knife's file
+    /// Where knife <paramref name="index"/> (0..2) of the throwing knives stands in the piece (form a2 "Dreistich") as
+    /// the weapon's picture shows it: the piece's origin is its lowest point, where the three tips meet; each knife
+    /// leans <see cref="KnivesLeanDegrees"/> outward, grip up, the three evenly round the upright. For the knife's file
     /// (<see cref="ThrowingKnivesPose.KnifeFile"/>: origin at the base of the blade, tip to +z, <see cref="ThrowingKnivesPose.FileScale"/> times its size).
     /// </summary>
-    public static Matrix4x4 KnifeInPiece(int index)
+    public static Matrix4x4 KnifeInPiece(int index) => KnifeLeaning(index, KnivesLeanDegrees);
+
+    /// <summary>Like <see cref="KnifeInPiece"/>, leaning <paramref name="leanDegrees"/> outward from the upright (the loot, <see cref="WeaponLoot"/>).</summary>
+    public static Matrix4x4 KnifeLeaning(int index, float leanDegrees)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, ThrowingKnivesPose.Count);
         return Matrix4x4.CreateScale(KnivesScale / ThrowingKnivesPose.FileScale)
             * Matrix4x4.CreateRotationX(MathF.PI / 2f)
             * Matrix4x4.CreateTranslation(0f, ThrowingKnivesPose.BladeLength * KnivesScale, 0f)
-            * Matrix4x4.CreateRotationZ(-KnivesLeanDegrees * MathF.PI / 180f)
+            * Matrix4x4.CreateRotationZ(-leanDegrees * MathF.PI / 180f)
             * Matrix4x4.CreateRotationY(index * MathF.Tau / ThrowingKnivesPose.Count);
     }
 
