@@ -8,8 +8,10 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ### Hinzugefügt
 - **Raumlicht: feste Lichtquellen für Fackeln, Kerzen und Kamin (#1409, Grundlage):** Ein Level kann jetzt feste Lichtquellen tragen (`Level.WithLights`): Ort, Art (Fackel, Kerzenständer, Kohlebecken, Kamin), Farbe, Stärke, Reichweite und Flackern. Wände und geschlossene Türen halten ihr Licht auf, je Feld leuchten höchstens 8 (die Auswahl hängt nicht am Spieler, nichts springt beim Gehen). Im Spiel ist noch keine eingetragen: Alle bisherigen Räume sehen aus wie vorher. Testräume als Fotoszenen `lights-*`; Modelle und Einbau kommen mit #855, #1446 und #1542.
+- **Mehrfach-Kill gibt mehr Erfahrung (#1015, vorläufig):** Tötet ein Angriff (Hieb, Peitschenschlag, Messerwurf, Schuss mit allen Kugeln) mehrere Gegner, geben alle zusammen mehr Erfahrung: 2 Kills +25 %, 3 und 4 +50 %, ab 5 +75 %. Über dem Fadenkreuz steht dazu „Double kill +25% XP“, bei einem Stufenaufstieg darüber „Level up!“. Die Reinigende Flamme zählt nicht als Angriff. Werte unter `experience` in `balance.json`.
 
 ### Geändert
+- **Keule, Jagdaxt und Peitsche liegen als eigenes Modell am Boden (#999, vorläufig):** Statt eines farbigen Balkens liegt jetzt das Stück selbst da, etwa 0,8 m lang, schwebend und drehend wie die übrige Beute, in der Farbe seiner Stufe (Keule Common, Axt und Peitsche Epic). Pistole und Pfahl-Armbrust bleiben vorerst Balken.
 - **Jagdaxt: neues Modell, echte Hand, neuer Hieb (#1541, #1448, #1064, #1103):** Die Hunting Axe ist jetzt die überholte Fassung „A mit Haken“ und steckt in einer geschlossenen Faust. Der Hieb spaltet von oben nach vorn: Trifft er, bleibt die Axt kurz stecken und wird losgehebelt; geht er ins Leere, läuft sie durch. Aufleuchten, Trefferton, Lebensbalken und Umfallen kommen erst, wenn die Schneide ankommt (gut 8 Ticks nach dem Klick), nur bei der Axt: Auch ein getöteter Gegner steht so lange mit seinem Balken da, eine Fledermaus hängt so lange in der Luft. Nur Gorm fällt noch sofort (#1558). Schaden, Reichweite und Trefferzeit in den Regeln sind unverändert. Kartenbild und HUD-Zeichen zeigen das neue Modell.
 
 ### Behoben
