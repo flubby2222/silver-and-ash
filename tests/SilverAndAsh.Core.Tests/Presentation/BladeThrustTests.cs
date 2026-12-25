@@ -8,9 +8,9 @@ using SilverAndAsh.Core.World;
 namespace SilverAndAsh.Core.Tests.Presentation;
 
 /// <summary>
-/// The silver blade's thrust with the fist (issue #977): variant E1, forearm 6 cm, 0.364 s. The thrust replaces the swing, so
-/// it follows the raw progress of <see cref="HandsMotion.Swing"/> tick by tick, as WeaponView draws it. The pose is measured at
-/// the point where the fist holds the blade (the rest position of the grip in the model's space).
+/// The silver blade's thrust with the fist (issue #977), 0.364 s, in the poses of version A (issue #1583, haltungen.json, "huefte"). The
+/// thrust replaces the swing, so it follows the raw progress of <see cref="HandsMotion.Swing"/> tick by tick, as WeaponView draws it. The
+/// pose is measured at the middle of the grip in the fist.
 /// </summary>
 public class BladeThrustTests
 {
@@ -19,9 +19,19 @@ public class BladeThrustTests
     private const float Frame = SimulationClock.SecondsPerTick;
     private const float Tolerance = 2e-3f;
 
-    private static readonly Vector3 Grip = new(-0.18699f, -0.14752f, 0.13271f);
+    private static readonly Vector3 Grip = new(0f, 0f, -0.042f);
 
-    private static Vector3 GripAt(float progress) => Vector3.Transform(Grip, BladeThrust.Pose(progress));
+    // The grip at `progress` of a thrust begun from the rest (windUp 0) or fully charged from the hip (1).
+    private static Vector3 GripAt(float progress, float windUp = 0f)
+    {
+        var thrust = new BladeThrust();
+        thrust.Step(1f, windUp);
+        thrust.Begin(windUp);
+        thrust.Step(progress, windUp);
+        return Vector3.Transform(Grip, thrust.Pose);
+    }
+
+    private static float AtTick(float tick) => tick * Frame / BladeThrust.Seconds;
 
     [Fact]
     public void The_thrust_takes_0_364_seconds_whatever_the_cooldown()
@@ -45,13 +55,20 @@ public class BladeThrustTests
     [Fact]
     public void The_fist_holds_the_rest_position_at_both_ends_and_reaches_forward_in_between()
     {
-        // The E1 stage: 6 cm of forearm and a quarter turn to the side - the golden points of the accepted picture.
-        AssertNear(new Vector3(-0.1398f, -0.2890f, 0.4207f), GripAt(0f));
-        AssertNear(new Vector3(-0.2728f, -0.3526f, 0.3793f), GripAt(0.25f));
-        AssertNear(new Vector3(0.0187f, -0.2720f, 0.4798f), GripAt(0.5f));
-        AssertNear(new Vector3(-0.0968f, -0.3008f, 0.4662f), GripAt(0.75f));
+        // The quick thrust - the golden points of the accepted picture (version A): rest, drawn back, impact, forward, on the way back.
+        AssertNear(new Vector3(-0.170f, -0.125f, 0.300f), GripAt(0f));
+        AssertNear(new Vector3(-0.200f, -0.140f, 0.250f), GripAt(AtTick(4.6f)));
+        AssertNear(new Vector3(-0.100f, -0.119f, 0.360f), GripAt(AtTick(9.17f)));
+        AssertNear(new Vector3(-0.099f, -0.118f, 0.370f), GripAt(AtTick(12f)));
+        AssertNear(new Vector3(-0.160f, -0.128f, 0.308f), GripAt(AtTick(16f)));
         AssertNear(GripAt(0f), GripAt(1f));
-        Assert.Equal(170, BladeThrust.Rows);
+
+        // Fully charged it begins at the hip and reaches further.
+        AssertNear(new Vector3(-0.185f, -0.105f, 0.175f), GripAt(0f, 1f));
+        AssertNear(new Vector3(-0.195f, -0.112f, 0.160f), GripAt(AtTick(3f), 1f));
+        AssertNear(new Vector3(-0.080f, -0.112f, 0.420f), GripAt(AtTick(9.17f), 1f));
+        AssertNear(new Vector3(-0.078f, -0.110f, 0.434f), GripAt(AtTick(12.5f), 1f));
+        AssertNear(new Vector3(-0.165f, -0.135f, 0.320f), GripAt(AtTick(17f), 1f));
     }
 
     [Fact]
@@ -84,7 +101,9 @@ public class BladeThrustTests
 
             // The raw progress, not the swing's curve: every tick advances by one frame of the thrust time.
             Assert.Equal(MathF.Min(1f, before + (Frame / BladeThrust.Seconds)), hands.Swing, 5);
-            var reach = Vector3.Distance(GripAt(hands.Swing), GripAt(0f));
+            var grip = Vector3.Transform(Grip, hands.Thrust);
+            AssertNear(GripAt(hands.Swing), grip);
+            var reach = Vector3.Distance(grip, GripAt(0f));
             if (reach > farthest)
             {
                 (farthest, farthestTick) = (reach, ticks);
@@ -93,9 +112,9 @@ public class BladeThrustTests
 
         Assert.Equal(22, ticks); // ceil(0.364 s * 60 ticks/s)
         Assert.InRange(seconds, BladeThrust.Seconds, BladeThrust.Seconds + Frame);
-        Assert.InRange(farthest, 0.13f, 0.30f); // the thrust really leaves the rest position
+        Assert.InRange(farthest, 0.098f, 0.102f); // the thrust really leaves the rest position: the forward pose of version A is 0.100 m away
         Assert.InRange(farthestTick, 8, 16);
-        AssertNear(GripAt(0f), GripAt(hands.Swing)); // and ends where it began
+        AssertNear(GripAt(0f), Vector3.Transform(Grip, hands.Thrust)); // and ends where it began
     }
 
     /// <summary>One run of the real game: the blade button pressed for the ticks <paramref name="held"/> says, the hands stepped as the game does; the grip as drawn each tick.</summary>
@@ -115,7 +134,7 @@ public class BladeThrustTests
             }
 
             hands.Step(Frame, world.Player);
-            run.Add((Vector3.Transform(Grip, BladeThrust.Drawn(hands.Swing, hands.WindUp, hands.Tremble)), hands.Swing, hands.WindUp));
+            run.Add((Vector3.Transform(Grip, hands.Thrust), hands.Swing, hands.WindUp));
         }
 
         return run;
@@ -136,19 +155,24 @@ public class BladeThrustTests
         Assert.Equal(1, quickSwings);
         Assert.Equal(1, chargedSwings);
 
-        // Charging: the blade leaves the rest position at once and, fully charged, stands at the pull-back of the table.
+        // Charging: the blade leaves the rest position at once and, fully charged, stands at the hip (version A).
         var holdTick = 5 + full + 10;
-        Assert.True(Vector3.Distance(rest, charged[10].Grip) > 0.02f, $"The charge does not draw the blade back.");
+        // The way to the hip is a bow (version A), so its first two centimetres take 9 ticks.
+        Assert.True(Vector3.Distance(rest, charged[13].Grip) > 0.02f, $"The charge does not draw the blade back.");
         Assert.True(Vector3.Distance(rest, charged[holdTick].Grip) > 0.10f, "Fully charged the blade is not drawn back.");
-        Assert.True(Vector3.Distance(GripAt(BladeThrust.WindUpProgress), charged[holdTick].Grip) < 0.01f, "Fully charged the blade is not at the pull-back of the table.");
+        Assert.True(Vector3.Distance(new Vector3(-0.185f, -0.105f, 0.175f), charged[holdTick].Grip) < 0.01f, "Fully charged the blade is not at the hip.");
         var xs = charged.Skip(holdTick).Take(10).Select(sample => sample.Grip.X).ToArray();
         Assert.True(xs.Max() - xs.Min() > 0.0005f, "Fully charged the blade does not tremble.");
 
-        // No tick moves the blade more than the plain thrust does at its fastest: the release does not jump.
-        Assert.True(LargestStep(charged) <= LargestStep(quick) * 1.05f, $"Charge and release jump: {LargestStep(charged):0.000} m in a tick against {LargestStep(quick):0.000} m of the plain thrust.");
+        // Until the thrust itself goes forward (3 ticks after the release) no tick moves the blade more than the quick thrust does at its
+        // fastest: the release does not jump. The charged thrust then goes further in the same time, so it is faster (version A).
+        var begun = charged.Take(release + 4).ToList();
+        Assert.True(LargestStep(begun) <= LargestStep(quick) * 1.05f, $"Charge and release jump: {LargestStep(begun):0.000} m in a tick against {LargestStep(quick):0.000} m of the plain thrust.");
+        Assert.InRange(LargestStep(charged), LargestStep(quick), 0.09f);
 
-        // The quick thrust is the plain table, tick for tick (the wind-up of a tap is far below the swing).
-        foreach (var sample in quick.Where(sample => sample.Swing > 0.3f))
+        // The quick thrust runs through the poses of version A, tick for tick (the wind-up of a tap is far below the swing),
+        // and on to the rest. Before the swing the tap already draws the blade back by a few millimetres.
+        foreach (var sample in quick.SkipWhile(sample => sample.Swing >= 1f).Where(sample => sample.Swing > 0.3f))
         {
             AssertNear(GripAt(sample.Swing), sample.Grip);
         }

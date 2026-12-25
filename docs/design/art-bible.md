@@ -107,15 +107,17 @@ Die Palette steht in [`assets/palette/hauptpalette.json`](../../assets/palette/h
 
 **Aufbau der Datei:** `grund` und `akzent` mit je Reihe Name, Farben und Verwendung bzw. Zweck; `katakomben` ist die Auswahl der Katakomben-Texturen (Stein, Holz 1–4, Eisen 1–3, Haut/Knochen 6–7, 24 Farben); `stufenfarben` sind die festen Ankerpunkte der Beute. Die Reihen außer Stein haben 8 Stufen (dunkel nach hell, Farbton-Verschiebung), Methode wie bei Slynyrd „Pixelblog 1: Color Palettes“.
 
-**Stufenfarben der Beute** (Issue #1305, vorläufig bis zur Abnahme durch den Menschen; festgelegt in [`TierLooks.cs`](../../src/SilverAndAsh.Core/Presentation/TierLooks.cs), gezeichnet über [`TierColours.cs`](../../src/SilverAndAsh.Game/Rendering/TierColours.cs); die Palette übernimmt sie genau als `stufenfarben`). Sie färben Leuchten, Bodenschein, Funken, Ausrüstungskarte und Hinweistext:
+**Stufenfarben der Beute** (Satz B aus Probe [#1311](https://github.com/flubby2222/silver-and-ash/issues/1311), vom Menschen am 2026-12-20 gewählt, eingebaut mit [#1556](https://github.com/flubby2222/silver-and-ash/issues/1556); einzige Quelle ist [`TierLooks.cs`](../../src/SilverAndAsh.Core/Presentation/TierLooks.cs), gezeichnet über [`TierColours.cs`](../../src/SilverAndAsh.Game/Rendering/TierColours.cs); die Palette übernimmt sie genau als `stufenfarben`). Sie färben das Aufleuchten der Beute, Bodenschein, Funken, Karte, Inventar, Waffenbild im HUD, das Licht der sich öffnenden Kiste (vor dem ersten Schlag schon grün) und die Steine der Lebensbalken (Elite = Rare, Elite plus = Legendary):
 
 | Stufe | Farbe | RGB |
 |---|---|---|
-| Common | Grün | 84, 140, 72 |
-| Rare | Blau | 64, 112, 190 |
-| Epic | Violett | 128, 72, 176 |
-| Legendary | Orange | 214, 120, 40 (noch ohne Ausrüstung) |
-| Vampiric | Blutrot | 150, 20, 30 bis 200, 30, 40 (pulsiert) |
+| Common | Grün | 96, 170, 104 |
+| Rare | Blau | 40, 82, 170 (Schrift: 173, 196, 238) |
+| Epic | Violett | 174, 119, 209 |
+| Legendary | Orange | 234, 128, 38 (noch ohne Ausrüstung) |
+| Vampiric | Blutrot | 175, 25, 35 bis 225, 58, 48 (pulsiert) |
+
+**Schrift in Stufenfarbe** (Urteil des Menschen vom 2026-12-25 zu #1556: Satz B übernommen, nur die blaue Schrift heller): Namen im Inventar, die Zeile „Ranged - Rare“ und die Stufenzeile der Karte schreiben Rare in 173, 196, 238, der hellsten Stufe der blauen Reihe (`TierLooks.BrightLettering`; Kontrast auf der dunklen Tafel 9,9 statt 2,4). Die Stufe darunter wäre bei Rot-Grün-Schwäche nicht vom Violett (Epic) zu unterscheiden. Rahmen, Beute und Schein behalten das tiefe Blau.
 
 Bis Issue #1305 hießen die Stufen Worn, Forged, Royal und Vampiric und trugen die Farben ihrer Kisten. **Die Kisten behalten ihre Farben** (`kistenfarben` in der Palette, [`ChestView.cs`](../../src/SilverAndAsh.Game/Rendering/ChestView.cs), Stand des Codes 2026-11-17):
 
@@ -307,7 +309,7 @@ Gilt für Waffen mit und ohne sichtbare Hand. Die Lage zur Bildmitte folgt „Wa
 
 | Nr. | Punkt | Grenze | Quelle | Messung | Bestand (nachgemessen) |
 |---|---|---|---|---|---|
-| W1 | Dreiecke je Datei | Richtwert: höchstens 1 500 | „Regeln für Modelle“ | `dreiecke_zaehlen.py` | Peitsche 1 200 je Haltung, Axt 580, Pistole 626, Gewehr 622, Donnerbüchse 496, Armbrust 416 und 428, Keule 368, Wurfmesser 196, Klinge 152 |
+| W1 | Dreiecke je Datei | Richtwert: höchstens 1 500 | „Regeln für Modelle“ | `dreiecke_zaehlen.py` | Peitsche 1 200 je Haltung, Axt 580, Pistole 626, Gewehr 622, Donnerbüchse 496, Armbrust 416 und 428, Keule 368, Wurfmesser 196, Klinge 270 |
 | W2 | Textur 128 × 128, höchstens 32 Farben | Richtwert: ja | „Regeln für Modelle“ | `textur_pruefen.py` | alle gemessenen 128 × 128 |
 | W3 | Nur Palettenfarben | 0 fremde | Regel 33 (gilt für neue und überarbeitete Modelle; Palettenregel 4 lässt ältere unverändert) | `textur_pruefen.py` | erfüllt: Axt, Wurfmesser, Peitsche, Armbrust; **nicht erfüllt:** Klinge (31 Farben außerhalb, nachgemessen mit `textur_pruefen.py`), Keule und Pistole (je 32 außerhalb); Gewehr und Donnerbüchse nicht geprüft |
 | W4 | Stiel und Kopf (Griff und Klinge, Schaft und Lauf) liegen ohne Hand auf einer Achse | Soll 0°, Toleranz `TOLERANZ` im Skript | Regel 21, Issue #841 | `python tools/models/achsen.py` (Tabelle `WAFFEN`; neue Waffe dort eintragen) | – |
@@ -329,7 +331,7 @@ Gilt für Waffen mit und ohne sichtbare Hand. Die Lage zur Bildmitte folgt „Wa
 
 | Nr. | Punkt | Grenze | Quelle | Messung | Bestand (nachgemessen) |
 |---|---|---|---|---|---|
-| D1 | Dreiecke | Richtwert: Waffe bis 1 500, Kiste 100 bis 400 | „Regeln für Modelle“ | `dreiecke_zaehlen.py` | Messer 196, Klinge 152, Kisten 120 bis 188 |
+| D1 | Dreiecke | Richtwert: Waffe bis 1 500, Kiste 100 bis 400 | „Regeln für Modelle“ | `dreiecke_zaehlen.py` | Messer 196, Klinge 270, Kisten 120 bis 188 |
 | D2 | Textur 128 × 128 (Waffe); Kiste: Größe nach Regel 36 | Richtwert: ja | „Regeln für Modelle“, Regel 36 | `textur_pruefen.py`, `texeldichte.py` | Messer, Klinge 128 × 128; Kisten 128 × 128 (81 px/m) |
 | D3 | Die ganze Waffe liegt auf einer Achse, auch wenn die Handdatei geknickt ist | Soll 0° | Regel 21, Issue #841 | `python tools/models/achsen.py` | – |
 | D4 | Schwebt frei, keine Platte, kein Sockel | ja | Regel 31 (Urteil „ohne die unterlage, frei schwebend“) | von Hand | – |
@@ -530,6 +532,7 @@ Regel für die Betäubung an einem Gegner, im Spiel seit Issue #778 (abgenommen 
 | 37 | 2026-12-22 | Brunnen „Sirius' Relief“, Runde 1 (Issue #1410) | Urteil des Auftraggebers: „Der Hundebrunnen gefällt mir vom design her. Allerdings passt der hund mir nicht thematisch. Die spitze des quellsteins sehe ich da“. Der Hund kam allein aus dem Namen (Sirius, der Hundsstern) | **Ein Motiv muss zur Welt passen, nicht nur zum Namen des Stücks.** Tier, Figur oder Zeichen an einem Stück braucht einen Grund in der Welt: wer hat es gebaut, wofür, was glauben die Leute dort. Ein Wortspiel mit dem Namen genügt nicht. Trägt ein Motiv den Entwurf, liegt der ersten Runde auch ein Entwurf ohne dieses Motiv bei, damit sich Form und Thema getrennt beurteilen lassen (hier kam die Spitze aus so einem Entwurf). |
 | 38 | 2026-12-23 | Brunnen „Sirius' Relief“, Runde 2 (Issue #1410) | Urteil des Auftraggebers: „Nachbessern“, auf die Frage der Leitung, ob das Stück so bleibt oder Strahlen und Münzen nachgebessert werden; einen eigenen Grund nennt er nicht. Befund im Bild: Die Strahlen waren von der Seite nur dünne Streifen | **Fallendes Wasser hat Tiefe.** Ein Strahl ist ein geschlossener Körper, der aus jeder Richtung als Wasser lesbar ist, auch genau im Profil, keine dünne Bahn. Jede Vorlage mit Wasser zeigt deshalb eine Ansicht genau von der Seite in Spielauflösung (854 × 480; Muster: `design/proben/grafik/brunnen-1410/ansichten/strahl_seite_spielbild.png`). Ein freies, großes Profilbild ohne Raum darf dazukommen, ersetzt sie aber nicht (Muster: `strahl_profil.png` im selben Ordner). |
 | 39 | 2026-12-25 | Waffen als Beute, eine gemeinsame Ausrichtung (Issue #999) | Erstes Urteil: „Passt. es sollte jedoch eine Standart ausrichtung für waffen geben (Lauf/Spitze schräg nach unten)“. Nach dem Versuch mit 35° nach unten: „Ne, bleiben doch bei der uhrsprünglichen ausrichtung“ | **Waffen, die als Beute liegen oder schweben, liegen mit Spitze bzw. Lauf nach oben (35° angehoben), Peitsche und Wurfmesser („Dreistich“) in der abgenommenen Form. Der Versuch, alle 35° nach unten zu neigen, wurde am 2026-12-25 abgelehnt.** Nichts steckt im Boden: Der tiefste Punkt schwebt 0,12 m darüber, auch bei den Wurfmessern. |
+| 40 | 2026-12-25 | Stufenfarben „Satz B“ im Spiel (Issue #1556) | Urteil des Auftraggebers: „dein rat“ zum Rat, nur die blaue Schrift heller zu machen und sonst zu übernehmen. | **Kleine Schrift in Stufenfarbe muss auf dunklem Grund lesbar sein (mindestens 4,5 : 1).** Ist die Stufenfarbe dafür zu dunkel, bekommt nur die Schrift eine hellere Stufe derselben Reihe (`TierLooks.BrightLettering`), und sie muss auch bei Farbfehlsichtigkeit von den anderen Stufen zu unterscheiden sein (`tools/palette/farbabstand.py`). |
 
 ## HUD (entschieden, Issue #341)
 
@@ -614,13 +617,13 @@ Regel für die Betäubung an einem Gegner, im Spiel seit Issue #778 (abgenommen 
 
 ## Menüs (entschieden, Issue #351)
 
-**Seit dem 25.12.2026 (Issue #1631) gilt für Pausenmenü, Titel, Frage vor dem Beenden, Einstellungen und Reisefenster die gotische Tafel** (Entwurf B aus #1577; Urteil des Menschen zum HUD-Stil: „Wird der neue standard.“). C2 gilt darunter nur noch für Karte und Ausrüstung, bis deren eigenes Issue sie umstellt.
+**Seit dem 25.12.2026 (Issue #1631) gilt für Pausenmenü, Titel, Frage vor dem Beenden, Einstellungen und Reisefenster die gotische Tafel** (Entwurf B aus #1577; Urteil des Menschen zum HUD-Stil: „Wird der neue standard.“). C2 gilt darunter nur noch für Karte und Ausrüstung, bis deren eigenes Issue sie umstellt; die goldene Auswahl-Lanze haben auch sie.
 
 - **Ein Baustein:** `TafelParts` (`Core`) mit den Teilen aus `tools/menu/menue_tafel.py`. Kein Fenster zeichnet einen eigenen Rahmen.
 - **Form:** ein gerader Körper aus dunklem Grund (80 % deckend) mit Silberfassung, darüber ein Spitzbogen. Schmale Tafeln (240) tragen die hohe Lanzette (Anstieg 160), breite (454, 654) einen flachen Bogen (8, 12), damit er in 480 Zeilen Platz hat.
-- **Nieten sind Pflicht:** an den Bogenansätzen, an der Spitze, an den unteren Ecken und an den geraden Seiten höchstens alle 130 Einheiten eine.
+- **Nieten sind Pflicht:** an den Bogenansätzen, an der Spitze, an den unteren Ecken und an den geraden Seiten etwa alle 130 Einheiten eine (die Seite wird gerundet geteilt, unter 195 Einheiten bleibt sie ohne).
 - **Kopf und Linie:** Die Überschrift (3-fach) steht in der Tafel, darunter eine Silberlinie mit Spitzen (180 breit); bei Einstellungen und Reisefenster trennen die vorhandenen Überschriften.
-- **Auswahl:** die goldene Lanze (spitz an beiden Enden) mit goldener Schrift; alle übrigen Einträge hell. Zeilen unter 33 Höhe nehmen die kleine Lanze, gestaucht wird sie nicht.
+- **Auswahl:** die goldene Lanze (spitz an beiden Enden) mit goldener Schrift. Die übrigen Einträge stehen im Titel, im Pausenmenü und bei „Quit?“ hell; in den Einstellungen stehen die Zeilennamen und „Back“ in der gedämpften zweiten Farbe, die Werte hell. Zeilen unter 33 Höhe nehmen die kleine Lanze, gestaucht wird sie nicht.
 - **Pausenmenü:** links, das Spiel bleibt rechts unter einem leichten Schleier sichtbar. Im Bogen vier Spitzbogenfenster aus rotem Glas, jedes ein Viertel des Lebens, von unten gefüllt.
 
 **Gewählt: C2 „Schlank“ (Runde 2); vom Menschen am 18.11.2026 abgenommen.** Er hat nur „C2 Schlank“ gesagt; was er an C2 mag, hat er nicht begründet. Vorlage: `design/proben/grafik/menue/runde2/menue_r2.py` (Fassung `P_SCHLANK`, Blatt `blatt-menue-r2.png`, 854 × 480). C2 ist die Form von C aus Runde 1 (HUD-Silberfassung, Schrift A „Kapitell“), schlanker gesetzt:
@@ -638,7 +641,7 @@ Regel für die Betäubung an einem Gegner, im Spiel seit Issue #778 (abgenommen 
 - **C in der ersten Fassung:** „Menü design C aber noch was eleganter“, also nicht elegant genug. Was „elegant“ heißt, sagte er nicht; die drei Auslegungen in Runde 2 stammen von der Leitung.
 - **C1 „Fein“** und **C3 „Geordnet“** (Runde 2): abgelehnt, Gründe nannte er nicht. Einschätzung des Grafikdesigners, nicht sein Urteil: C1 hat den kleinsten Giebel und wirkt am wenigsten wie C; C3 behält viel Zierrat.
 
-Wer die Menüs später ändert, geht von C2 aus. Die Darstellung im Spiel ist Sache der Umsetzungs-Issues (u. a. #348, #349).
+Wer Karte oder Ausrüstung später ändert, geht von C2 aus, beim Cursor von der goldenen Lanze; für die fünf Fenster oben gilt die gotische Tafel. Die Darstellung im Spiel ist Sache der Umsetzungs-Issues (u. a. #348, #349).
 
 ### Karte und Ausrüstung als ein Menü (Issue #390, vorläufig)
 
@@ -646,4 +649,4 @@ Wer die Menüs später ändert, geht von C2 aus. Die Darstellung im Spiel ist Sa
 - **Werte-Tafel auf beiden Seiten:** „HUNTER“ und „BOONS“ am rechten Bildrand (8 px Abstand, seit Issue #1261; vorher links), ohne Grund, nur mit 1-px-Rahmen in gedämpftem Silber. Sie beginnt im Abstand der HUD-Regel (6 px) unter der linken oberen HUD-Gruppe einschließlich des gelben Hinweises „[X] to level up“ (`MenuLayout.SheetTopUnder`, aus `HudLayout` gerechnet, seit Issue #387 keine feste Zeile mehr) und deckt kein HUD-Teil und keinen HUD-Text zu. Überschriften 2×, Zeilen 1× wie die HUD-Texte, Namen in der zweiten Farbe, Werte in der Hauptfarbe, alle mit Schatten.
 - **Die Seiten stehen links davon:** Karte und Ausrüstungstafel enden 6 px vor der Werte-Tafel, damit nichts sie verdeckt. Links halten sie die obere HUD-Gruppe frei; wo das Bild dafür zu schmal ist (16:10), beginnen sie unter dem Hinweis „[X] to level up“ und sind niedriger.
 - **Fund-Meldung bei offener Seite (vorläufig, seit Issue #1261):** „Picked up …“ steht sonst links unten über den Item-Feldern, dort liegt jetzt die Seite. Solange Karte oder Ausrüstung offen ist, steht sie rechtsbündig (6 px Abstand) über allem, was über der Waffenreihe stehen kann (Patronenzahl, „Consecrated“), und bleibt dort, auch wenn diese fehlen.
-- **Tafeln zu 70 % deckend** (Tafel, Giebel, Reiter, in allen Menüs): Die Szene scheint durch, Schrift und Felder bleiben lesbar. Wird ein Menü damit unlesbar, geht die Deckkraft wieder hoch, nicht die Schrift auf schwarzen Grund.
+- **Tafeln zu 70 % deckend** (Tafel, Giebel, Reiter, auf Karte und Ausrüstung): Die Szene scheint durch, Schrift und Felder bleiben lesbar. Wird ein Menü damit unlesbar, geht die Deckkraft wieder hoch, nicht die Schrift auf schwarzen Grund.

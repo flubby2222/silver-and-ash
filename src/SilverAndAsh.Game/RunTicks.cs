@@ -19,11 +19,10 @@ internal sealed class RunTicks
     private readonly RunEvents events;
     private readonly TickAccumulator accumulator;
     private readonly SoundPlayer sounds;
-    private readonly SoundPackSwitch soundPacks;
 
     public RunTicks(
         RunSession session, FrameInput frame, MenuController menus, RunEvents events, TickAccumulator accumulator,
-        SoundPlayer sounds, SoundPackSwitch soundPacks)
+        SoundPlayer sounds)
     {
         this.session = session;
         this.frame = frame;
@@ -31,7 +30,6 @@ internal sealed class RunTicks
         this.events = events;
         this.accumulator = accumulator;
         this.sounds = sounds;
-        this.soundPacks = soundPacks;
     }
 
     // The accepted sound of a first find (issue #1312), once per new piece, not from an event: the list is the player's, not the world's.
@@ -39,7 +37,7 @@ internal sealed class RunTicks
     {
         for (var count = 0; count < session.Discovery.Unlocks.Count; count++)
         {
-            sounds.Play(session.SoundCues.For(SoundKind.PieceUnlocked, soundPacks.Current));
+            sounds.Play(session.SoundCues.For(SoundKind.PieceUnlocked, SoundPack.Default));
         }
     }
 
@@ -58,7 +56,7 @@ internal sealed class RunTicks
             events.Read(worldWentOn: session.GameWorld.Ticks != ticksBefore);
             // Heard by this player (issue #491): from the side it comes from, quieter with distance; far-off wing
             // beats stay silent (issue #297). On the world's clock: a paused tick moves no sound plan (issue #776).
-            sounds.Play(session.SoundCues.For(session.GameWorld, session.HeldBlows, soundPacks.Current, SoundListener.Of(session.Player)));
+            sounds.Play(session.SoundCues.For(session.GameWorld, session.HeldBlows, SoundPack.Default, SoundListener.Of(session.Player)));
             PlayUnlock();
         }
 

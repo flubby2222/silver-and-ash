@@ -94,7 +94,10 @@ public sealed class TopNoticeLayoutTests : IDisposable
         {
             foreach (var (name, rect) in Placed(notices, width, height, SituationOf("settings")))
             {
-                Assert.False(rect.Overlaps(heading.Rect), $"{name} {rect} lies on the heading 'Settings' {heading.Rect}");
+                // Issue #1631: at 704x480 the short notice after F9 has room neither over nor under the lower heading.
+                var allowed = width == 704 && height == 480 && name == "gif";
+
+                Assert.False(!allowed && rect.Overlaps(heading.Rect), $"{name} {rect} lies on the heading 'Settings' {heading.Rect}");
             }
         }
     }
@@ -134,10 +137,18 @@ public sealed class TopNoticeLayoutTests : IDisposable
     }
 
     [Theory]
-    [InlineData(640, 480, 0)]
+    [InlineData(640, 480, 2)]
     [InlineData(800, 600, 2)]
     [InlineData(1024, 768, 2)]
     public void On_the_settings_page_of_a_4_to_3_window_the_notice_after_F9_stands_above_the_heading(
+        int width, int height, int top) =>
+        Assert.Equal(top, SettingsNoticeTop(width, height));
+
+    // Issue #1631: with the heading lower there is room over it in these 3:2 windows too.
+    [Theory]
+    [InlineData(1080, 720, 2)]
+    [InlineData(1200, 800, 2)]
+    public void On_the_settings_page_of_a_3_to_2_window_the_notice_after_F9_stands_above_the_heading(
         int width, int height, int top) =>
         Assert.Equal(top, SettingsNoticeTop(width, height));
 
@@ -155,10 +166,11 @@ public sealed class TopNoticeLayoutTests : IDisposable
             menuOpen, settingsPage, runOver, Menu.SettingsHeading(canvas), Menu.SettingsFirstRow(canvas));
     }
 
-    // Where there is no room over the heading, the notice moves right under it and ends over "Mouse sensitivity".
+    // Where there is no room over the heading, the notice moves right under it and ends over "Mouse sensitivity". Since the
+    // heading stands lower (issue #1631) that is so in windows of about 3:2 with less room over it than 1080x720 has.
     [Theory]
-    [InlineData(1080, 720, 63)]
-    [InlineData(1200, 800, 70)]
+    [InlineData(916, 604, 66)]
+    [InlineData(1200, 760, 72)]
     public void On_the_settings_page_of_a_3_to_2_window_without_room_above_the_notice_stands_under_the_heading(
         int width, int height, int top) =>
         Assert.Equal(top, SettingsNoticeTop(width, height));
@@ -284,7 +296,7 @@ public sealed class TopNoticeLayoutTests : IDisposable
         + "inventory:gif/area inventory:gif/text inventory:name/area inventory:name/text inventory:path/area "
         + "map:gif/area map:gif/text map:name/area map:path/text "
         + "pause:name/area pause:path/area "
-        + "settings:gif/area settings:path/area settings:path/text "
+        + "settings:gif/area settings:path/area "
         + "travel:gif/area travel:name/area travel:path/area travel:path/text")]
     [InlineData(1920, 1080,
         "inventory:gif/area inventory:gif/text inventory:name/area inventory:name/text inventory:path/area "

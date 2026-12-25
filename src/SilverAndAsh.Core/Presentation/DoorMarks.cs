@@ -67,6 +67,19 @@ public sealed class DrawnSurface
     /// </summary>
     public DrawnHit? Cast(Vector3 origin, Vector3 direction, float reach) => Cast(origin, direction, reach, stillOnly: false);
 
+    // How far the farthest corner lies from `from` along `direction` (length 1), 0 if none lies that way.
+    internal float FarthestAlong(Vector3 from, Vector3 direction)
+    {
+        var farthest = 0f;
+        foreach (var (a, ab, ac, _) in _triangles)
+        {
+            var at = Vector3.Dot(a - from, direction);
+            farthest = MathF.Max(farthest, at + MathF.Max(0f, MathF.Max(Vector3.Dot(ab, direction), Vector3.Dot(ac, direction))));
+        }
+
+        return farthest;
+    }
+
     // With `stillOnly` leaves and grates do not count.
     internal DrawnHit? Cast(Vector3 origin, Vector3 direction, float reach, bool stillOnly)
     {
@@ -123,9 +136,11 @@ public sealed class MarkPlace
     private readonly Door? _door;
     private readonly float _openFraction;
     private readonly float _grateHeight;
+    private readonly float _supportReach;
 
-    internal MarkPlace(Vector3 point, Vector3 normal, DrawnSurface? surface = null, Door? door = null)
+    internal MarkPlace(Vector3 point, Vector3 normal, DrawnSurface? surface = null, Door? door = null, float supportReach = SupportReach)
     {
+        _supportReach = supportReach;
         Point = point;
         Normal = normal;
         _surface = surface?.Around(point, SupportRange);
@@ -157,7 +172,7 @@ public sealed class MarkPlace
     /// true for a mark as Core hit it.
     /// </summary>
     public bool Supports(Vector3 point) =>
-        _surface is null || _surface.Cast(point + (Normal * SupportReach), -Normal, 2f * SupportReach) is not null;
+        _surface is null || _surface.Cast(point + (Normal * _supportReach), -Normal, 2f * _supportReach) is not null;
 }
 
 /// <summary>
@@ -219,7 +234,7 @@ public static class DoorMarks
 
         // From before the stone that may stand out of the wall: up to the hit - and on the face of a shut door on into the
         // doorway, to the leaves or the grate in its middle.
-        var back = OutOfWall / steep;
+        var back = NotBehindTheShooter(impact, OutOfWall / steep);
         var depth = onFace ? (Vector3.Dot(door.BoxMax - door.BoxMin, passage) / 2f) + PastThePlane : 0f;
         var start = impact.Point - (flight * back);
         var nothing = drawn.IsEmpty;
@@ -260,14 +275,18 @@ public static class DoorMarks
         var along = Vector3.Dot(flight, passage);
         var face = Vector3.Dot(along >= 0f ? door.BoxMin : door.BoxMax, passage);
         var deep = MathF.Abs(Vector3.Dot(impact.Point, passage) - face);
-        var back = MathF.Min(
+        var back = NotBehindTheShooter(impact, MathF.Min(
             (OutOfWall + deep) / MathF.Max(MathF.Abs(along), Shallowest),
-            OutOfWall / MathF.Abs(Vector3.Dot(flight, impact.Normal)));
+            OutOfWall / MathF.Abs(Vector3.Dot(flight, impact.Normal))));
         var start = impact.Point - (flight * back);
         return back > searched && drawn.Cast(start, flight, back - searched, stillOnly: true) is { } hit
             ? new MarkPlace(start + (flight * hit.Distance), hit.Normal, drawn)
             : null;
     }
+
+    // Who stands in a doorway has a swung leaf behind them: the way back from a hit ends where the shot started.
+    internal static float NotBehindTheShooter(BulletImpact impact, float back) =>
+        impact.Flown > 0f ? MathF.Min(back, impact.Flown) : back;
 
     // Behind the face of a shut door the level draws the doorway cell itself: its floor, its ceiling and its two sides,
     // seen through every gap of the door - a shot at the threshold ends on the floor there.

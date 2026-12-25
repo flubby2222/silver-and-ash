@@ -10,7 +10,8 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 
 /// <summary>
 /// The blows of the axe that wait for their edge (<see cref="HeldBlows"/>, issue #1541): flash, sound, life bar and death come with the
-/// impact, 8.4 ticks after the swing - only in the picture and only for the axe. The rules deal the damage in the tick of the swing.
+/// impact, 8.4 ticks after the swing - only in the picture and only for the axe and the blade (issue #1583, <see cref="BladeBlowsTests"/>).
+/// The rules deal the damage in the tick of the swing.
 /// </summary>
 public class HeldBlowsTests
 {
@@ -106,10 +107,10 @@ public class HeldBlowsTests
     }
 
     [Theory]
-    [InlineData(Weapon.Blade)]
     [InlineData(Weapon.Club)]
     [InlineData(Weapon.Whip)]
     [InlineData(Weapon.Pistol)]
+    [InlineData(Weapon.Rifle)]
     public void The_hits_of_every_other_weapon_are_shown_at_once(Weapon weapon)
     {
         var blows = new HeldBlows(0);
@@ -256,9 +257,8 @@ public class HeldBlowsTests
         Assert.DoesNotContain(axe, cue => cue.Kind == SoundKind.AxeSwing);
         Assert.Equal(missedAt, miss.Single(cue => cue.Kind == SoundKind.AxeSwing).Tick);
 
-        // The blade is heard in the tick of its swing, as before.
-        Assert.NotEmpty(blade);
-        Assert.All(blade, cue => Assert.Equal(bladeAt, cue.Tick));
+        // The blade too is heard when its point arrives, 9.17 ticks after the swing (issue #1583), and only once.
+        Assert.Equal([(bladeAt + 9, SoundKind.Blade)], blade);
     }
 
     // The audible cues of one tap by tick, as the game's tick loop asks for them, and the tick of the swing.
@@ -272,7 +272,7 @@ public class HeldBlowsTests
         for (var tick = 0; tick < 14; tick++)
         {
             swungAt = Run(world, tick == 0 ? Melee : PlayerInput.None, 1).Any(e => e is MeleeSwung) ? tick : swungAt;
-            blows.Read(world, ToImpact);
+            blows.Read(world, HitStop.SecondsToImpact(weapon, Balance.Default.Melee(weapon).Cooldown));
             foreach (var cue in sounds.For(world, blows, SoundPack.Pack1, SoundListener.Of(world.Player)))
             {
                 if (cue.Volume > 0f && ofTheWeapon.Contains(cue.Kind))
@@ -324,8 +324,8 @@ public class HeldBlowsTests
     [Theory]
     [InlineData(Weapon.HuntersAxe, true)]
     [InlineData(Weapon.Club, false)]
-    [InlineData(Weapon.Blade, false)]
-    public void Through_the_hold_only_the_flash_of_the_axe_fades_on(Weapon weapon, bool fades)
+    [InlineData(Weapon.Blade, true)]
+    public void Through_the_hold_only_the_flash_of_the_axe_and_the_blade_fades_on(Weapon weapon, bool fades)
     {
         var hold = new HitStop(0, HitStopSettings.Default);
         hold.OnEvent(new TargetHitBy(Target, 0, weapon), ToImpact);

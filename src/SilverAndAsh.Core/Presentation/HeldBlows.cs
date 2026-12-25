@@ -7,12 +7,14 @@ namespace SilverAndAsh.Core.Presentation;
 public readonly record struct LastStand(Vector3 Place, int Health, float TimerLift);
 
 /// <summary>
-/// The blows of the hunter's axe that are still on their way in one player's picture (issue #1541). <c>Core</c>'s rules deal the
-/// damage in the tick of the swing; the edge is seen to arrive 8.4 ticks later (<see cref="HitStop.SecondsToImpact"/>). What
-/// shows and sounds the hit - the flash, the hit sound, the life bar, the death - waits here until then. The hit-stop, the shake
+/// The blows of the hunter's axe (issue #1541) and the silver blade (issue #1583) that are still on their way in one player's picture
+/// (<see cref="HitStopSettings.ShowsWithTheImpact"/>). <c>Core</c>'s rules deal the damage in the tick of the swing; the edge is seen to
+/// arrive 8.4 ticks later, the point of the blade 9.2 (<see cref="HitStop.SecondsToImpact"/>). What
+/// shows and sounds the hit - the flash, the hit sound, the life bar, the death, and the sparks and the clang of a blow that bounces
+/// off (issue #1618) - waits here until then. The hit-stop, the shake
 /// and the hands have a clock of their own for the impact and take the events of the tick itself.
 /// <para>
-/// Only this player's own melee hits with the axe wait. Every other hit is shown at once, also on a target that a blow is still on
+/// Only this player's own hits with these two wait. Every other hit is shown at once, also on a target that a blow is still on
 /// its way to. The world is never changed. Call <see cref="Read"/> once per tick, then ask for the rest.
 /// </para>
 /// </summary>
@@ -32,7 +34,7 @@ public sealed class HeldBlows(int playerId)
     private readonly List<int> _doomed = [];
     private readonly Dictionary<int, LastStand> _lastStands = [];
 
-    /// <summary>The events of the last tick for the views of the enemies: without what still waits, with what has just arrived.</summary>
+    /// <summary>The events of the last tick for the views of the enemies and the sparks: without what still waits, with what has just arrived.</summary>
     public IReadOnlyList<GameEvent> Shown => _shown;
 
     /// <summary>The same for the sounds: a ghoul's death is heard when the edge arrives, though its view knows at once (<see cref="Doomed"/>).</summary>
@@ -61,9 +63,15 @@ public sealed class HeldBlows(int playerId)
 
     /// <summary>
     /// The part of a frame's <paramref name="frameSeconds"/> that counts for the hands and the hit-stop: none while the world stands still
-    /// (<paramref name="worldStands"/>: a menu is open) with a blow on its way. The blow arrives in ticks, so the axe waits for it.
+    /// (<paramref name="worldStands"/>: a menu is open) with a blow on its way. The blow arrives in ticks, so the weapon waits for it.
     /// </summary>
     public float SecondsOnTheWay(float frameSeconds, bool worldStands) => worldStands && _blows.Count > 0 ? 0f : frameSeconds;
+
+    /// <summary>
+    /// How many ticks after the swing a blow shows whose edge arrives in <paramref name="secondsToImpact"/>. Rounded down: the tick
+    /// whose picture reaches the impact, in which the hold of the hit-stop begins as well.
+    /// </summary>
+    public static int TicksToImpact(float secondsToImpact) => (int)MathF.Floor((secondsToImpact * SimulationClock.TicksPerSecond) + 0.001f);
 
     /// <summary>Reads the events of the last tick of <paramref name="world"/>; the edge of a blow that begins now arrives in <paramref name="secondsToImpact"/>.</summary>
     public void Read(GameWorld world, float secondsToImpact)
@@ -95,8 +103,7 @@ public sealed class HeldBlows(int playerId)
             Arrive(blow);
         }
 
-        // Rounded down: the tick whose picture reaches the impact, in which the hold of the hit-stop begins as well.
-        var due = now + (int)MathF.Floor((secondsToImpact * SimulationClock.TicksPerSecond) + 0.001f);
+        var due = now + TicksToImpact(secondsToImpact);
         for (var i = 0; i < events.Count; i++)
         {
             // The target's own hit event says how much, the one right behind it who and what with.
@@ -105,6 +112,10 @@ public sealed class HeldBlows(int playerId)
                 var full = maxHealth(hit.TargetId);
                 _blows.Add(new Blow(hit.TargetId, due, [events[i], by]) { Share = full > 0 ? hit.Damage / (float)full : 0f });
                 i++;
+            }
+            else if (BouncesOff(events[i]) is { } off)
+            {
+                _blows.Add(new Blow(off.TargetId, due, [off]));
             }
             else if (DeathOf(events[i]) is { } dead && Waiting(dead) is { } last)
             {
@@ -180,7 +191,13 @@ public sealed class HeldBlows(int playerId)
         _heard.AddRange(blow.Events);
     }
 
-    private bool IsHeld(GameEvent gameEvent) => gameEvent is TargetHitBy { Weapon: Weapon.HuntersAxe } hit && hit.PlayerId == playerId;
+    private bool IsHeld(GameEvent gameEvent) =>
+        gameEvent is TargetHitBy hit && hit.PlayerId == playerId && HitStopSettings.ShowsWithTheImpact(hit.Weapon);
+
+    // Such a blow bounces off its target (issue #1618): sparks and clang come with the weapon as well. The swing is heard at
+    // once, because no hit sound takes its place.
+    private AttackDeflected? BouncesOff(GameEvent gameEvent) =>
+        gameEvent is AttackDeflected off && off.PlayerId == playerId && HitStopSettings.ShowsWithTheImpact(Weapons.ForDamage(off.Weapon)) ? off : null;
 
     private Blow? Waiting(int targetId) => _blows.LastOrDefault(blow => blow.TargetId == targetId);
 

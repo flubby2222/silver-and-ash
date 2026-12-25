@@ -4,9 +4,10 @@ Erzeuger fuer das Spiel (Uebergabe aus dem Probestueck klinge, Branch claude/des
 Erzeugt nur Modell und Textur, keine Probebilder; die Bilder entstehen im Probestueck-Skript.
 
 Drei Dateien: blade.glb (Parierstange und Klinge fuer die Hand, die Klinge 25 Grad hochgestellt), blade_hand.glb (Hand
-und Aermel) und blade_whole.glb (die ganze, gerade Waffe fuer HUD, Inventar und Beute, Issue #841).
-blade.glb laedt das Spiel nicht mehr (Issue #1376): Sie geht ins Archiv design/archiv/modelle/, der Rest nach
-assets/models/.
+und Aermel) und blade_whole.glb (die ganze, gerade Waffe, Issue #841).
+blade.glb (Issue #1376) und blade_whole.glb (Issue #1583) laedt das Spiel nicht mehr: Sie gehen ins Archiv
+design/archiv/modelle/, der Rest nach assets/models/. Die blade_whole.glb des Spiels kommt seitdem aus
+design/proben/animation/klinge-ausholen-1583/skripte/klinge.py.
 
 Aufruf (aus dem Repository-Wurzelverzeichnis):
     "D:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe" --background --python tools/models/blade.py
@@ -35,7 +36,7 @@ from psx import (V, G, Part, tube, rects_from_pixels, vnoise, blob, mix, paint_a
 import arm as _arm  # noqa: E402
 OUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
                        "assets", "models")
-# Die Klinge fuer die alte Hand ist archiviert: ausserhalb von assets/, damit sie nicht ausgeliefert wird.
+# Die Klinge fuer die alte Hand und die alte ganze Klinge sind archiviert: ausserhalb von assets/, damit sie nicht ausgeliefert wird.
 ARCHIVE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
                            "design", "archiv", "modelle")
 TEX = 128
@@ -164,7 +165,7 @@ def export_whole():
     parts = [part.build(coll, mat, smooth=False) for part in build_whole()]
     pose(parts, {}, root=Matrix.Scale(SCALE, 4))
     bake_scale(parts)
-    export_glb(parts, os.path.join(OUT_DIR, "blade_whole.glb"))
+    export_glb(parts, os.path.join(ARCHIVE_DIR, "blade_whole.glb"))
     report_parts("blade_whole", parts)
 
 
