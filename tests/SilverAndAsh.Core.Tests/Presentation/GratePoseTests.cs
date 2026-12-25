@@ -299,15 +299,18 @@ public class GratePoseTests
     public void A_shut_leaf_hides_the_lowered_grate_behind_both_of_its_faces(DoorKind kind)
     {
         // Issue #1574: the grate falls in the door plane, right through a shut door. The slim leaves are 0.09 and 0.1 m thick;
-        // bands as deep as before (0.05 m to either side) looked out of the wood and flickered on the iron. Wherever a leaf
-        // stands, the grate must end at least 3 mm behind its face - and its bands still 3 mm before its bars.
+        // bands as deep as before (0.05 m to either side) looked out of the wood and flickered on the iron. On the boards the
+        // grate must end at least 3 mm behind the face of the leaf - and its bands still 3 mm before its bars. Further out than
+        // the boards the leaf is cut back to swing (from 0.655 m, beside its head) and rounded at its hinge: there an edge of
+        // the grate does show.
         const float Clear = 0.003f;
+        const float Boards = 0.64f;
         var leaves = TrianglesOf(DoorPose.FileName(kind));
         var grate = TrianglesOf(GratePose.FileName);
         var bandPoints = 0;
         for (var y = 0.05f; y < 3.3f; y += 0.0501f)
         {
-            for (var x = -0.84f; x < 0.85f; x += 0.0205f)
+            for (var x = -Boards; x <= Boards; x += 0.0205f)
             {
                 if (DepthsAt(leaves, x, y) is not { } leaf || DepthsAt(grate, x, y) is not { } iron)
                 {

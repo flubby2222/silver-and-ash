@@ -131,6 +131,9 @@ public class DoorFrameLookTests
     private const float ArchCentreX = 0.5625f;
     private const float Springing = 2f;
 
+    // How deep the strip under the arch reaches to either side of the door plane.
+    private const float StripDepth = 0.07f;
+
     public static TheoryData<DoorKind, TextureVariant> NormalAndLocked()
     {
         var data = new TheoryData<DoorKind, TextureVariant>();
@@ -182,10 +185,26 @@ public class DoorFrameLookTests
                 }
             }
 
+            // The stone beside the arch stands flat at the front edge of the strip (issue #1574): it faces outwards, and no
+            // corner of it stands in the arch.
+            var side = part == DoorFrameLook.Front ? 1f : -1f;
+            var stoneFace = surfaces.Where(t => t.All(c => MathF.Abs(c.Z - (side * StripDepth)) <= Tolerance)).ToList();
+            Assert.NotEmpty(stoneFace);
+            foreach (var triangle in stoneFace)
+            {
+                Assert.True(Vector3.Cross(triangle[1] - triangle[0], triangle[2] - triangle[0]).Z * side > 0f, $"The stone beside the arch of the {part} faces inwards.");
+                foreach (var corner in triangle)
+                {
+                    var radius = Vector2.Distance(new Vector2(corner.X, corner.Y), CentreOf(corner));
+                    Assert.True(radius >= ArchRadius - 0.01f, $"The stone beside the arch of the {part} stands in the arch at {corner} (radius {radius}).");
+                }
+            }
+
             var strip = surfaces
                 .Where(triangle => triangle.Any(corner => MathF.Abs(corner.Z) > Tolerance))
                 .Where(triangle => !IsLedgeAtTheSpringing(triangle))
-                .Where(triangle => triangle.All(corner => corner.Y > Springing - Tolerance && MathF.Abs(corner.Z) < 0.07f + Tolerance))
+                .Where(triangle => !stoneFace.Contains(triangle))
+                .Where(triangle => triangle.All(corner => corner.Y > Springing - Tolerance && MathF.Abs(corner.Z) < StripDepth + Tolerance))
                 .ToList();
             Assert.True(strip.Count >= 24, $"{part} of the {kind} frame has only {strip.Count} strip triangles under the arch.");
             foreach (var triangle in strip)
