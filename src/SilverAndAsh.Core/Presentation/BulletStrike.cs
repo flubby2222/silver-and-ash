@@ -541,17 +541,21 @@ public sealed class BulletStrikes
     /// </summary>
     public void OnEvent(GameEvent gameEvent) => OnEvent(gameEvent, [], static _ => new DrawnSurface());
 
+    /// <summary>A game event where only doors are drawn otherwise than Core's stone.</summary>
+    public MarkPlace? OnEvent(GameEvent gameEvent, IReadOnlyList<Door> doors, Func<Door, DrawnSurface> drawnOf) =>
+        OnEvent(gameEvent, new DrawnWorld(doors, drawnOf));
+
     /// <summary>
     /// The one way a game event becomes a strike. A bullet impact of a weapon that makes one puts it where
-    /// <see cref="DoorMarks.Place"/> says (issue #1569: at a door on what is drawn there, or nowhere); an attack bouncing off
-    /// a body (issue #1584) throws flash and sparks where it bounced; everything else is ignored. Returns where the mark of
+    /// <see cref="ShotMarks.Place"/> says (issues #1569, #1629: at a door or a wall piece on what is drawn there, or
+    /// nowhere); an attack bouncing off a body (issue #1584) throws flash and sparks where it bounced; everything else is ignored. Returns where the mark of
     /// a bullet impact goes - of a stake or a knife too, which have marks of their own -, null when the event leaves none.
     /// </summary>
-    public MarkPlace? OnEvent(GameEvent gameEvent, IReadOnlyList<Door> doors, Func<Door, DrawnSurface> drawnOf)
+    public MarkPlace? OnEvent(GameEvent gameEvent, DrawnWorld world)
     {
         if (gameEvent is BulletImpact impact)
         {
-            var place = DoorMarks.Place(impact, doors, drawnOf);
+            var place = ShotMarks.Place(impact, world);
             if (place is not null)
             {
                 Put(impact.Weapon, place);

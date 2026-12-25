@@ -23,12 +23,24 @@ internal sealed class ThrownKnifeView(TexturedModel? knife)
     private readonly Matrix4x4[] _turn = [Matrix4x4.Identity];
     private readonly Matrix4x4[] _frame = new Matrix4x4[1];
     private readonly FlightTrails _trails = new(FlightTrail.Knife, FlightTrail.OfKnife);
+    private readonly StuckKnifePlaces _places = new();
 
     /// <summary>Call for every event of a tick.</summary>
-    public void OnEvent(GameEvent gameEvent) => _trails.OnEvent(gameEvent);
+    public void OnEvent(GameEvent gameEvent)
+    {
+        _trails.OnEvent(gameEvent);
+        _places.OnEvent(gameEvent);
+    }
+
+    /// <summary>After <see cref="OnEvent"/> of an impact in stone: where its mark went (issue #1613).</summary>
+    public void Put(BulletImpact impact, MarkPlace? place, DrawnWorld world) => _places.Put(impact, place, world);
 
     /// <summary>Once per tick in which <paramref name="world"/> went on, after its events: its knives in flight now.</summary>
-    public void Tick(GameWorld world) => _trails.Step(world.FlyingKnives, world.Level, world.Targets);
+    public void Tick(GameWorld world)
+    {
+        _trails.Step(world.FlyingKnives, world.Level, world.Targets);
+        _places.Keep(world.StuckKnives);
+    }
 
     /// <summary>Draws the trails of the knives. Call between BeginFigures and EndFigures, after everything solid.</summary>
     public void DrawTrails(LevelShader shader, float alpha) => FlightTrailView.Draw(shader, _trails, alpha);
@@ -46,7 +58,11 @@ internal sealed class ThrownKnifeView(TexturedModel? knife)
 
         foreach (var held in stuck)
         {
-            DrawKnife(ThrowingKnivesPose.Stuck(held.Point, held.Direction, held.Id));
+            // In stone where its mark is, not where Core has it; not at all once that has moved away (issue #1613).
+            if (_places.PointOf(held) is { } point)
+            {
+                DrawKnife(ThrowingKnivesPose.Stuck(point, held.Direction, held.Id));
+            }
         }
     }
 

@@ -2,6 +2,7 @@ using SilverAndAsh.Core;
 using SilverAndAsh.Core.Audio;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Core.World;
 using SilverAndAsh.Game.Rendering;
 
 namespace SilverAndAsh.Game;
@@ -18,8 +19,10 @@ internal sealed class RunEvents
     private readonly RunAssets assets;
     private bool worldStands;
 
-    // The drawn doors of the tick being read: a blunderbuss puts all its pellets into one door at once (issue #1569).
+    // The drawn doors and wall pieces of the tick being read: a blunderbuss puts all its pellets into one of them at once
+    // (issues #1569, #1629).
     private readonly Dictionary<Door, DrawnSurface> drawnDoors = [];
+    private readonly Dictionary<WallTile, DrawnSurface> drawnTiles = [];
 
     public RunEvents(RunSession session, HudView? hud, RunAssets assets)
     {
@@ -40,6 +43,7 @@ internal sealed class RunEvents
         var secondsToImpact = HitStop.SecondsToImpact(session.Player.Melee, session.Player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick);
         ReadHits(secondsToImpact);
         drawnDoors.Clear();
+        drawnTiles.Clear();
         foreach (var gameEvent in session.GameWorld.Events)
         {
             session.ProjectileView.OnEvent(gameEvent);
@@ -95,16 +99,32 @@ internal sealed class RunEvents
     }
 
     // The mark of a shot in stone (issues #858, #793) and the sparks of an attack that bounced off (issue #1584): at a door
-    // the mark goes onto what is drawn there, or there is none (issue #1569).
+    // or a wall piece the mark goes onto what is drawn there, or there is none (issues #1569, #1629). A knife that sticks
+    // goes where its mark goes (issue #1613).
     private void MarkHit(GameEvent gameEvent)
     {
-        var world = session.GameWorld;
-        var place = session.StrikeView.OnEvent(gameEvent, world.Doors, door =>
-            drawnDoors.TryGetValue(door, out var drawn) ? drawn : drawnDoors[door] = assets.DrawnOf(door, world.Surfaces));
-        if (gameEvent is BulletImpact impact && place is not null)
+        var drawn = DrawnWorld();
+        var place = session.StrikeView.OnEvent(gameEvent, drawn);
+        if (gameEvent is BulletImpact impact)
         {
-            session.ImpactMarks.Put(impact.Weapon, place);
+            if (place is not null)
+            {
+                session.ImpactMarks.Put(impact.Weapon, place);
+            }
+
+            session.ThrownKnifeView.Put(impact, place, drawn);
         }
+    }
+
+    private DrawnWorld DrawnWorld()
+    {
+        var world = session.GameWorld;
+        return new DrawnWorld(
+            world.Doors,
+            door => drawnDoors.TryGetValue(door, out var drawn) ? drawn : drawnDoors[door] = assets.DrawnOf(door, world.Surfaces),
+            world.LevelAsBuilt,
+            world.WallTiles,
+            tile => drawnTiles.TryGetValue(tile, out var drawn) ? drawn : drawnTiles[tile] = assets.DrawnOf(tile, world.LevelAsBuilt));
     }
 
     // The views of the enemies see a blow of the axe or the blade when it arrives, not in the tick of the swing (issues #1541, #1583).
