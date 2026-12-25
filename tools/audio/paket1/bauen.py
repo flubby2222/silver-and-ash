@@ -10,6 +10,8 @@ Ablauf je Stueck:
   3. b = SoundCraft-Ausgabe -> Mono (Sounds) -> PS1-Kette aus uebergabe/tools/audio (dieselbe wie bei a).
   4. a und b gleich laut (Energie ueber gleiche Laenge), Spitze <= -1 dBFS; Dateien in hoerprobe-8-soundcraft/.
 """
+import os as _os, sys as _sys; _sys.path.append(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "..", ".."))
+import arbeitsordner  # noqa: E402,F401  temporary files go to tmp/t of this worktree (#1563)
 import argparse
 import hashlib
 import json
