@@ -26,8 +26,9 @@ public sealed record TeleporterPlan(int X, int Z, int Room, TeleporterSite Site)
 {
     /// <summary>
     /// Where its show side looks on the ground plane (X = east, Y = south, i.e. level Z), as a unit vector - or zero for
-    /// "not turned" (the show side looks along +Z, as in the model file). Turned are the start teleporter (issue #979) and
-    /// the boss-gate teleporter in the antechamber (issue #565), both from their corner towards the middle of the room.
+    /// "not turned" (the show side looks along +Z, as in the model file). Turned are the start teleporter (issue #979,
+    /// diagonally out of its corner), the boss-gate teleporter in the antechamber (issue #565, from its corner towards the
+    /// middle of the room) and the midway teleporter (issue #1575, towards the entrance of its room).
     /// </summary>
     public Vector2 Facing { get; init; }
 
