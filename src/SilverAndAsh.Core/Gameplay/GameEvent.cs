@@ -60,7 +60,8 @@ public sealed record MeleeSwung(
 /// <summary>
 /// Player <paramref name="PlayerId"/> began charging the melee weapon <paramref name="Weapon"/> (pressed the button while
 /// it was ready); held on, it is fully charged <paramref name="TicksToFull"/> ticks later (issue #776). The swing that
-/// ends the charge is <see cref="MeleeSwung"/>; dying ends it without one (<see cref="PlayerDied"/>).
+/// ends the charge is <see cref="MeleeSwung"/>; dying ends it without one (<see cref="PlayerDied"/>), and so does another
+/// melee weapon coming into the hand (<see cref="MeleeChargeDropped"/>).
 /// </summary>
 public sealed record MeleeChargeStarted(int PlayerId, WeaponKind Weapon, int TicksToFull) : GameEvent, IPlayerSound;
 
@@ -70,6 +71,12 @@ public sealed record MeleeChargeStarted(int PlayerId, WeaponKind Weapon, int Tic
 /// this hold - the charge sound must not say "full" (issue #776).
 /// </summary>
 public sealed record MeleeChargeStalled(int PlayerId) : GameEvent, IPlayerSound;
+
+/// <summary>
+/// The charge of player <paramref name="PlayerId"/> ended without a blow because another melee weapon came into the hand,
+/// by a swap with F (issue #1576) or out of the bag. The new one charges nothing yet, so the charge sound ends here.
+/// </summary>
+public sealed record MeleeChargeDropped(int PlayerId) : GameEvent, IPlayerSound;
 
 /// <summary>
 /// A hit of player <paramref name="PlayerId"/> with the melee weapon <paramref name="Weapon"/> (the whip, issue #202)

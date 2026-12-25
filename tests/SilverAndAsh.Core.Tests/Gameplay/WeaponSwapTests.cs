@@ -1,4 +1,5 @@
 using System.Numerics;
+using SilverAndAsh.Core.Audio;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.World;
@@ -222,6 +223,51 @@ public class WeaponSwapTests
         Assert.Equal(pistol.Magazine.Size - 1, pistol.Magazine.Rounds);
         Run(world, Idle(2));
         Assert.Equal(pistol.Magazine.Size, pistol.Magazine.Rounds);
+    }
+
+    [Theory]
+    [InlineData(WeaponKind.HuntersAxe, SoundKind.AxeCharge, false)]   // F before the charge sound has started
+    [InlineData(WeaponKind.HuntersAxe, SoundKind.AxeCharge, true)]    // F while it plays
+    [InlineData(WeaponKind.Whip, SoundKind.WhipCharge, false)]
+    [InlineData(WeaponKind.Whip, SoundKind.WhipCharge, true)]
+    public void A_swap_in_the_middle_of_a_charge_ends_its_sound(WeaponKind held, SoundKind charge, bool playing)
+    {
+        var world = NoRoomAt(WeaponKind.SilverBlade);
+        var player = world.Player;
+        player.EquipMelee(held);
+        var full = SimulationClock.SecondsToTicks(Balance.Default.Melee(held).ChargeTime);
+        var start = full - SoundBoard.ChargeLeadTicks(charge);
+        var swapAt = playing ? start + 2 : 2;
+        Assert.InRange(swapAt, 2, playing ? full - 1 : start - 1);
+        var sounds = new SoundCues(world.Seed);
+        var cues = new List<(int Tick, SoundCue Cue)>();
+        var events = new List<GameEvent>();
+
+        // The attack button stays down throughout.
+        for (var tick = 0; tick < full * 2; tick++)
+        {
+            world.Tick(HoldMelee with { Interact = tick == swapAt });
+            events.AddRange(world.Events);
+            cues.AddRange(sounds.For(world.Events, SoundPack.Pack1).Where(cue => cue.Kind == charge).Select(cue => (tick, cue)));
+        }
+
+        Assert.Equal(WeaponKind.SilverBlade, player.Melee);
+        Assert.Single(events.OfType<MeleeChargeStarted>());
+        Assert.Single(events.OfType<MeleeChargeDropped>());
+        (int Tick, bool Stop)[] expected = playing ? [(start, false), (swapAt, true)] : [];
+        Assert.Equal(expected, cues.Select(cue => (cue.Tick, cue.Cue.Stop)));
+        Assert.Empty(sounds.PlayingChargeFiles);
+    }
+
+    [Fact]
+    public void A_swap_without_a_charge_drops_none()
+    {
+        var world = NoRoomAt(WeaponKind.Club);
+
+        // Struck and let go: nothing is charging when F comes.
+        Run(world, HoldMelee, PlayerInput.None);
+
+        Assert.DoesNotContain(Run(world, PressF), gameEvent => gameEvent is MeleeChargeDropped);
     }
 
     [Fact]

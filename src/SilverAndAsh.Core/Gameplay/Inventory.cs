@@ -150,7 +150,10 @@ public sealed partial class Player
         }
 
         var putAway = Ranged;
+        var told = _events.Count;
         CancelReload(putAway);
+        // The world swaps after the player's own tick, so the combo hears of the broken-off reload here (issue #1593).
+        Combo.Follow([.. _events.Skip(told)], _events);
         PutAway(putAway);
         _events.Add(new WeaponDropped(Id, putAway.Kind, place, putAway));
         _rangedSlots[SelectedSlot] = ranged ?? new RangedWeapon(kind, _balance);
