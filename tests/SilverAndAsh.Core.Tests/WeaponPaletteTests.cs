@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Numerics;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
 
@@ -29,24 +30,58 @@ public class WeaponPaletteTests
         "throwing_knife.glb", "throwing_knife_hand.glb",
     ];
 
-    // Weapons made before the weapon palette, each with the share of its covered texels in other colours on 2026-12-25.
-    // Nothing new goes in here; a weapon leaves the list as soon as its texture keeps the rule.
-    private static readonly string[] NotYet =
+    // Weapons made before the weapon palette, each with the share (in percent) of its covered texels in other colours on
+    // 2026-12-25. That share is the most it may have; nothing new goes in here, and a weapon leaves the list as soon as
+    // its texture keeps the rule.
+    private static readonly Dictionary<string, double> NotYet = new()
+    {
+        ["blade_fist.glb"] = 100.0, // #1657
+        ["blade_whole.glb"] = 100.0, // #1657
+        ["pistol.glb"] = 11.5,
+        ["pistol_drop.glb"] = 11.5,
+        ["club.glb"] = 100.0,
+        ["club_drop.glb"] = 100.0,
+        ["hunters_axe.glb"] = 100.0,
+        ["axe_drop.glb"] = 100.0,
+        ["whip_rest.glb"] = 100.0,
+        ["whip_strike.glb"] = 100.0,
+        ["whip_drop.glb"] = 100.0,
+        ["throwing_knife.glb"] = 100.0,
+        ["throwing_knife_hand.glb"] = 100.0,
+    };
+
+    // The same for the card pictures (assets/hud/karten), as a share of all opaque points.
+    private static readonly Dictionary<string, double> CardsNotYet = new()
+    {
+        ["SilverBlade"] = 77.1, // #1657
+        ["Pistol"] = 76.4,
+        ["Club"] = 84.4,
+        ["HuntersAxe"] = 82.1,
+        ["Whip"] = 80.9,
+        ["ThrowingKnives"] = 62.0,
+    };
+
+    // The colours of assets/palette/waffenpalette.json as the human fixed them on 2026-12-25 ("Alle 3 Ja", issue #1476).
+    // They change only with a new verdict of the human.
+    private static readonly string[] Accepted =
     [
-        "blade_fist.glb", // 100 %, #1657
-        "blade_whole.glb", // 100 %, #1657
-        "pistol.glb", // 11.5 %
-        "pistol_drop.glb", // 11.5 %
-        "club.glb", // 100 %
-        "club_drop.glb", // 100 %
-        "hunters_axe.glb", // 100 %
-        "axe_drop.glb", // 100 %
-        "whip_rest.glb", // 100 %
-        "whip_strike.glb", // 100 %
-        "whip_drop.glb", // 100 %
-        "throwing_knife.glb", // 100 %
-        "throwing_knife_hand.glb", // 100 %
+        "Waffe Holz: 2e1f16 3a271b 432d1e 493121 513625 5b3d29 6a4731",
+        "Waffe Stahl: 211f24 37343b 454147 5d5a5f 6f6f75 808088 a8aab5",
+        "Waffe Silber: 37343b 5d5a5f 808088 969497 a8aab5 c1c4d1 ebe9e1",
+        "Waffe Messing: 261d16 3c2d1c 533e24 6a502d 816238 9a7847 c2a16a",
+        "Waffe Feuerstein: 6e675c 969497 afa592",
+        "Waffe Schwarz: 0e0c0e",
+        "Klingensilber: 71717c 878994 9799a3 a1a3ad acafbb bbbec9 cbcfdb e4e9f6",
     ];
+
+    // The outline round a card picture (HELL in tools/models/kartenbild.py): not a colour of the weapon.
+    private static readonly (byte, byte, byte) Outline = (150, 153, 158);
+
+    // Every model that is no weapon, by name. A new file in assets/models must go either here or into Weapons.
+    private static readonly Regex NoWeapon = new(
+        "^(bat|blade_hand|blade_fist_hand|club_hand|pistol_hand|old_pistol_hand|melee_fist|fist_sleeve|ghoul|ghoul_strong|gorm|hunter|"
+        + "chest|portcullis|shock_wave|(ceiling_arch|column|cracked_wall|crossbow_skeleton|crypt_warden|door|item|munition|phiole|"
+        + "portcullis|schluessel|silber|stairs_spiral|teleporter|wall|warden|well_of_sirius)_[a-z0-9_]+)\\.glb$");
 
     // The hand of the silver blade is in the same part as the blade: its faces each take one point of this row of the
     // picture (HANDZEILE in design/proben/animation/klinge-ausholen-1583/skripte/hand.py).
@@ -60,9 +95,11 @@ public class WeaponPaletteTests
     {
         var (foreign, covered, colours) = ForeignTexels(file);
 
-        if (NotYet.Contains(file))
+        if (NotYet.TryGetValue(file, out var most))
         {
+            var share = Math.Round(100.0 * foreign / covered, 1);
             Assert.True(foreign > 0, $"{file} keeps the weapon palette by now: take it off the list NotYet.");
+            Assert.True(share <= most, $"{file}: {share} % foreign texels, the list NotYet allows {most} %, most often {colours}.");
         }
         else
         {
@@ -81,9 +118,55 @@ public class WeaponPaletteTests
             Assert.All(files, file => Assert.Contains(file, Weapons));
         }
 
-        var loot = Directory.GetFiles(Path.GetDirectoryName(RepositoryFiles.Find("assets/models/pistol.glb"))!, "*_drop*.glb");
-        Assert.All(loot, path => Assert.Contains(Path.GetFileName(path), Weapons));
-        Assert.All(NotYet, file => Assert.Contains(file, Weapons));
+        Assert.All(NotYet.Keys, file => Assert.Contains(file, Weapons));
+    }
+
+    [Fact]
+    public void Every_model_in_the_folder_is_named_as_a_weapon_or_as_none()
+    {
+        var folder = Path.GetDirectoryName(RepositoryFiles.Find("assets/models/pistol.glb"))!;
+        var unnamed = Directory.GetFiles(folder, "*.glb").Select(path => Path.GetFileName(path)!)
+            .Where(file => !Weapons.Contains(file) && !NoWeapon.IsMatch(file));
+
+        Assert.Empty(unnamed);
+        Assert.DoesNotContain(Weapons, file => NoWeapon.IsMatch(file));
+    }
+
+    [Fact]
+    public void The_weapon_palette_has_exactly_the_colours_the_human_accepted()
+    {
+        using var json = JsonDocument.Parse(File.ReadAllText(RepositoryFiles.Find(PalettePath)));
+        var rows = json.RootElement.GetProperty("reihen").EnumerateArray().Select(row =>
+            row.GetProperty("name").GetString() + ": " + string.Join(' ', row.GetProperty("farben").EnumerateArray()
+                .Select(colour => $"{colour[0].GetByte():x2}{colour[1].GetByte():x2}{colour[2].GetByte():x2}")));
+
+        Assert.Equal(Accepted, rows);
+    }
+
+    public static TheoryData<WeaponKind> Kinds => new(Enum.GetValues<WeaponKind>());
+
+    [Theory]
+    [MemberData(nameof(Kinds))]
+    public void A_weapon_card_uses_only_the_weapon_palette_and_the_outline_unless_it_is_named_as_not_yet(WeaponKind kind)
+    {
+        var palette = Palette();
+        var (_, _, rgba) = TestPng.Read(RepositoryFiles.Find($"assets/hud/karten/{kind}.png"));
+        var shown = Enumerable.Range(0, rgba.Length / 4)
+            .Where(at => rgba[(at * 4) + 3] > 0)
+            .Select(at => (rgba[at * 4], rgba[(at * 4) + 1], rgba[(at * 4) + 2]))
+            .ToList();
+        var foreign = shown.Count(colour => colour != Outline && !palette.Contains(colour));
+        var share = Math.Round(100.0 * foreign / shown.Count, 1);
+
+        if (CardsNotYet.TryGetValue(kind.ToString(), out var most))
+        {
+            Assert.True(foreign > 0, $"The card of {kind} keeps the weapon palette by now: take it off the list CardsNotYet.");
+            Assert.True(share <= most, $"The card of {kind}: {share} % foreign points, the list CardsNotYet allows {most} %.");
+        }
+        else
+        {
+            Assert.True(foreign == 0, $"The card of {kind}: {share} % of its points are not in {PalettePath}.");
+        }
     }
 
     private static IEnumerable<string> FilesOf(WeaponKind kind)
