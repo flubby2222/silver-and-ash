@@ -15,6 +15,7 @@ Die Daten sammelt [HudReadout](../../src/SilverAndAsh.Core/Presentation/HudReado
 - **Unten Mitte:** die Ausdauer in Segmenten, ohne Zahl ([Spieler](spieler.md)).
 - **Unten rechts:** vier Waffenrahmen (Nahkampf und drei Fernkampf), der gewählte hell, mit dem Bild der Waffe; beim Nachladen schrumpft ein Schleier über dem Rahmen. Darüber groß „Patronen / Magazin“ der gewählten Fernkampfwaffe: ausgeblendet, solange der Nahkampf auflädt oder wartet, grau beim Nachladen. Darüber die Restzeit der geweihten Munition („Consecrated …s“), die in den letzten 3 s blinkt ([HudView.cs](../../src/SilverAndAsh.Game/Rendering/HudView.cs)). Eine Anzeige für die Aufladung des Nahkampfs hat das HUD nicht; nur die Debug-Version schreibt Tempo, Aufladung und Wartezeiten als Testtext ins Bild ([HostSupport.cs](../../src/SilverAndAsh.Game/HostSupport.cs), `DrawDebugInfo`).
 - **Mitte:** das Fadenkreuz. Bei leerem Magazin steht darunter „Reload [R]“ ([AmmoHint.cs](../../src/SilverAndAsh.Core/Gameplay/AmmoHint.cs)).
+- **Über dem Fadenkreuz** (#1015, #1017): bei einem Mehrfach-Kill „Double kill +25% XP“ und so weiter (erscheint kurz groß), beim Stufenaufstieg darüber größer und länger „Level up!“ ([EventNotices.cs](../../src/SilverAndAsh.Core/Presentation/EventNotices.cs)). Ohne Klang.
 - Ist der Spieler tot, fehlen Waffen und Fadenkreuz.
 
 Außerhalb der Ecken:
@@ -27,13 +28,13 @@ Außerhalb der Ecken:
 
 ## Balken und Zeichen über den Gegnern (ist so)
 
-**Lebensbalken** ([EnemyLifeBarLayout.cs](../../src/SilverAndAsh.Core/Presentation/EnemyLifeBarLayout.cs), [EnemyLifeBarView.cs](../../src/SilverAndAsh.Game/Rendering/EnemyLifeBarView.cs)): über jedem lebenden, aufgetauchten Gegner, der höchstens 14 m entfernt ist, vor der Kamera und nicht hinter einer Wand. Er ist von nah breiter als von fern (zwischen 4 und 10 m gleitend). Die Klasse bestimmt das Aussehen ([EnemyClass.cs](../../src/SilverAndAsh.Core/Gameplay/EnemyClass.cs)):
+**Lebensbalken** ([EnemyLifeBarLayout.cs](../../src/SilverAndAsh.Core/Presentation/EnemyLifeBarLayout.cs), [EnemyLifeBarView.cs](../../src/SilverAndAsh.Game/Rendering/EnemyLifeBarView.cs)): nur mit der Einstellung „Enemy health bars“ (ab Werk aus, [Bedienung](bedienung.md)), dann über jedem lebenden, aufgetauchten Gegner, der höchstens 14 m entfernt ist, vor der Kamera und nicht hinter einer Wand. Er ist von nah breiter als von fern (zwischen 4 und 10 m gleitend). Die Klasse bestimmt das Aussehen ([EnemyClass.cs](../../src/SilverAndAsh.Core/Gameplay/EnemyClass.cs)):
 
 | Klasse | Gegner | Balken |
 | --- | --- | --- |
-| Normal | Ghul, Fledermaus | schmaler Eisenrahmen; nur mit der Einstellung „Enemy health bars“ (ab Werk an, [Bedienung](bedienung.md)) |
-| Elite | Ghul-Variante | Goldrahmen mit spitzen Enden und blauem Edelstein; immer |
-| ElitePlus | Gruftwächter | breiter, mit Zierspitzen und orangem Edelstein; immer |
+| Normal | Ghul, Fledermaus | schmaler Eisenrahmen |
+| Elite | Ghul-Variante | Goldrahmen mit spitzen Enden und blauem Edelstein |
+| ElitePlus | Gruftwächter | breiter, mit Zierspitzen und orangem Edelstein |
 | Boss | Gorm | keiner über dem Kopf, sein Balken steht im HUD |
 
 **Statuseffekte:** Über dem Kopf höchstens drei Zeilen mit der Restzeit, am Körper die Form des Effekts; siehe [Statuseffekte](statuseffekte.md).

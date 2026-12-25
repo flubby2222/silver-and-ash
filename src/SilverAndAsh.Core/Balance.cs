@@ -486,6 +486,18 @@ public sealed record ExperienceBalance
     public int CryptWarden { get; init; } = 60;
 
     /// <summary>
+    /// Experience on top when one attack kills two enemies (issue #1015; 0.25 = +25 % on both). See
+    /// <see cref="Gameplay.MultiKillRules"/>.
+    /// </summary>
+    public float DoubleKillBonus { get; init; } = 0.25f;
+
+    /// <summary>The same when one attack kills three or four enemies.</summary>
+    public float TripleKillBonus { get; init; } = 0.5f;
+
+    /// <summary>The same when one attack kills five enemies or more.</summary>
+    public float MultiKillBonus { get; init; } = 0.75f;
+
+    /// <summary>
     /// What each level costs (issue #503, curve B of the skills draft): every level the same, from a threshold on more.
     /// Each entry holds from its <see cref="LevelCost.FromLevel"/> until the next one - 270 from level 0 to 10, 540 from
     /// 10 to 20, 1080 from 20 on. The balancing file only takes a table that starts at 0, rises and costs something.
@@ -513,10 +525,12 @@ public sealed record ExperienceBalance
 
     /// <summary>Equal when all values and every threshold are equal (a list on its own would compare as the same list).</summary>
     public bool Equals(ExperienceBalance? other) =>
-        other is not null && Ghoul == other.Ghoul && Bat == other.Bat && CryptWarden == other.CryptWarden && LevelCosts.SequenceEqual(other.LevelCosts);
+        other is not null && Ghoul == other.Ghoul && Bat == other.Bat && CryptWarden == other.CryptWarden
+        && DoubleKillBonus == other.DoubleKillBonus && TripleKillBonus == other.TripleKillBonus && MultiKillBonus == other.MultiKillBonus
+        && LevelCosts.SequenceEqual(other.LevelCosts);
 
     /// <inheritdoc/>
-    public override int GetHashCode() => HashCode.Combine(Ghoul, Bat, CryptWarden, LevelCosts.Count);
+    public override int GetHashCode() => HashCode.Combine(Ghoul, Bat, CryptWarden, DoubleKillBonus, TripleKillBonus, MultiKillBonus, LevelCosts.Count);
 }
 
 /// <summary>One threshold of the level costs: from <paramref name="FromLevel"/> on, every level costs <paramref name="Cost"/> experience.</summary>

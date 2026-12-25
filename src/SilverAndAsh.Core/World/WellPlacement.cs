@@ -6,7 +6,12 @@ namespace SilverAndAsh.Core.World;
 /// room, so enemies never have to come out next to it, and not the antechamber - whose eight neighbours are floor of the same room too (no wall,
 /// no door), with no chest, no teleporter and not the player's start in that block. Rolled with its own random numbers
 /// from the seed, after the chests and teleporters: it never shifts rooms, enemies, chests or teleporters, and the same
-/// seed always gives the same well.
+/// seed always gives the same well. The midway teleporter comes after it and keeps clear of it (issue #979).
+/// <para>
+/// The roll is made over the cells that leave the middle of the start room open (where its teleporter stood until issue
+/// #979). So a seed keeps its well unless the teleporter in the corner by the exit now stands in its way; then the well moves to
+/// the nearest free cell of the same room, or - if that room has none left - on to the next free cell of the list.
+/// </para>
 /// </summary>
 public static class WellPlacement
 {
@@ -22,24 +27,57 @@ public static class WellPlacement
             return generated with { Well = null };
         }
 
-        var cells = Candidates(generated);
-        if (cells.Count == 0)
+        var rolled = Cells(generated, RolledClearOf(generated));
+        if (rolled.Count == 0)
         {
             return generated with { Well = null };
         }
 
-        var (x, z, room) = cells[random.Next(cells.Count)];
-        return generated with { Well = new WellPlan(x, z, room) };
+        var first = random.Next(rolled.Count);
+        return generated with { Well = Clear(generated, rolled, first) };
+    }
+
+    // The rolled cell if it is clear of every teleporter; else the nearest such cell of its room, else the next one of
+    // the list. None if no cell of the list is clear.
+    private static WellPlan? Clear(GeneratedLevel generated, List<(int X, int Z, int Room)> rolled, int first)
+    {
+        var (x, z, room) = rolled[first];
+        var free = Candidates(generated).ToHashSet();
+        var inOrder = Enumerable.Range(0, rolled.Count)
+            .Select(step => rolled[(first + step) % rolled.Count])
+            .Where(free.Contains)
+            .ToList();
+        return inOrder
+            .Where(cell => cell.Room == room)
+            .OrderBy(cell => ((cell.X - x) * (cell.X - x)) + ((cell.Z - z) * (cell.Z - z)))
+            .ThenBy(cell => cell.Z)
+            .ThenBy(cell => cell.X)
+            .Concat(inOrder)
+            .Select(cell => new WellPlan(cell.X, cell.Z, cell.Room))
+            .FirstOrDefault();
     }
 
     /// <summary>All cells a well may stand on, in a fixed order (room, then row, then column).</summary>
     public static IReadOnlyList<(int X, int Z, int Room)> Candidates(GeneratedLevel generated)
     {
         ArgumentNullException.ThrowIfNull(generated);
+        return Cells(generated, (generated.Teleporters ?? []).Select(teleporter => (teleporter.X, teleporter.Z)));
+    }
+
+    // What the roll keeps clear of: the boss-gate teleporter and, in place of the start teleporter, the middle of the
+    // start room. The midway teleporter is not there yet when the well is placed.
+    private static IEnumerable<(int X, int Z)> RolledClearOf(GeneratedLevel generated) =>
+        (generated.Teleporters ?? [])
+            .Where(teleporter => teleporter.Site != TeleporterSite.Midway)
+            .Select(teleporter => teleporter.Site == TeleporterSite.Start
+                ? TeleporterPlacement.MiddleSpot(generated, generated.Rooms[teleporter.Room])
+                : (teleporter.X, teleporter.Z));
+
+    private static List<(int X, int Z, int Room)> Cells(GeneratedLevel generated, IEnumerable<(int X, int Z)> teleporters)
+    {
         var level = generated.Level;
         var chests = (generated.Chests ?? []).Select(chest => (chest.X, chest.Z)).ToHashSet();
         var start = (level.PlayerStartX, level.PlayerStartZ);
-        var teleporters = (generated.Teleporters ?? []).Select(teleporter => (teleporter.X, teleporter.Z));
 
         var candidates = new List<(int X, int Z, int Room)>();
         foreach (var room in generated.Rooms.Where(IsQuiet))
