@@ -114,7 +114,7 @@ public static class PhotoScenes
             studio => FirstFind(studio, ChestRevealTiming.BurstTick(ItemTier.Epic) - 3, 70)),
         new("chest-first-find-weapon-splinters", "A chest 2.4 m away 35 ticks after the burst of a Rare weapon (the rifle) found for the first time: the splinters of the filter in flight, the weapon in its colour (issue #1312).",
             studio => FirstFind(studio, ChestRevealTiming.BurstTick(ItemTier.Rare) - 3, 38, Equipment.Of(WeaponKind.Rifle))),
-        new("chest-first-find-axe-splinters", "A chest 2.4 m away 15 ticks after the burst of an Epic weapon without a lying model (the hunting axe) found for the first time: the shell is the cut box (issue #1312).",
+        new("chest-first-find-axe-splinters", "A chest 2.4 m away 15 ticks after the burst of an Epic weapon (the hunting axe) found for the first time: the shell is cut from its lying model (issues #1312, #999).",
             studio => FirstFind(studio, ChestRevealTiming.BurstTick(ItemTier.Epic) - 3, 18, Equipment.Of(WeaponKind.HuntersAxe))),
         new("well-ready", "Sirius' Relief 4 m away, ready: water in its basin and bowl, jets from the spouts.",
             studio => new PhotoSetup(studio.Well(spent: false))),
