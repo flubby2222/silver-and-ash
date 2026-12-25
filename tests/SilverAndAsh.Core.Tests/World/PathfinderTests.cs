@@ -167,6 +167,9 @@ public class PathfinderTests
     // A cup that opens towards the start: heading straight for the goal leads into a dead end.
     // Shortest: around the top - 2 diagonals and 8 straight steps.
     [InlineData(".........|..#####..|P.....#.G|..#####..|.........", 0, 2, 8, 2, 10.828)]
+    // The shortest way is not the one with the fewest steps: 6 straight steps, against 5 steps of which 3 are diagonal
+    // (6.243). Step costs that do not tell the two kinds of step apart take the second.
+    [InlineData("#.....|P.#...|......", 0, 1, 5, 0, 6.0)]
     public void The_path_is_the_shortest_one(string rows, int sx, int sz, int gx, int gz, double shortest)
     {
         var level = LevelParser.Parse(rows.Replace('|', '\n'));

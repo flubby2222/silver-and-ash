@@ -172,6 +172,10 @@ public sealed class SoundPack
         [SoundKind.TeleporterUnlocked] = ["teleporter-freischalten.wav"],
         [SoundKind.TeleporterDeparture] = ["teleporter-abreise.wav"],
         [SoundKind.TeleporterArrival] = ["teleporter-ankunft.wav"],
+        // The light ring of the crypt warden (issue #1608, variant A of the listening test of #1332).
+        [SoundKind.CryptWardenRingWindUp] = ["lichtring-ankuendigung.wav"],
+        [SoundKind.CryptWardenRingRelease] = ["lichtring-ausloesung.wav"],
+        [SoundKind.CryptWardenRingHeal] = ["lichtring-heilung.wav"],
     }.ToImmutableDictionary());
 
     /// <summary>The pack the game starts with: the new one.</summary>

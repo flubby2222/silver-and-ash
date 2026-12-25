@@ -186,7 +186,7 @@ public class HeldBlowsTests
             killedAt = Run(world, tick == 2 ? Melee : PlayerInput.None, 1).Any(e => e is GhoulDied) ? tick : killedAt;
             blows.Read(world, ToImpact);
             var bars = blows.Bars(EnemyLifeBarLayout.Of(
-                world, world.Player.Position + new Vector3(0f, 1.6f, 0f), Vector3.UnitZ, ordinaryBarsOn: true, timerLift: null, blows.StandOf));
+                world, world.Player.Position + new Vector3(0f, 1.6f, 0f), Vector3.UnitZ, barsOn: true, timerLift: null, blows.StandOf));
             if (killedAt >= 0 && tick >= killedAt + TicksToImpact)
             {
                 Assert.True(bars.Count == 0, $"tick {tick}: the dead ghoul still has a bar.");

@@ -101,6 +101,20 @@ public class GuaranteedLootKeyTests
         Assert.Equal(1, LootPlan.GuaranteedKeys(1, chests, Rooms, [], Promising(0)).Values.Sum());
     }
 
+    // Issue #1568: a generated level has no chest in an arena any more, so the case of issue #1490 is laid out by hand - the
+    // chest that holds the promised weapon is moved into an arena and locked, every other chest is unlocked.
+    private static GameWorld WithThePromisedWeaponLockedInAnArena(int seed)
+    {
+        var level = Zero.Build(seed, SureKeysOnly);
+        var chests = level.Chests!.Select(chest => chest with { IsLocked = false }).ToList();
+        var giving = LootPlan.ChestsGivingEquipment(seed, chests, level.Rooms, level.Level.BossPositions.Count > 0, SureKeysOnly);
+        var weapon = LootPlan.Guarantee(seed, chests, level.Rooms, giving, SureKeysOnly).ChestKinds.Single(kind => !kind.Value).Key;
+        var arena = level.Rooms.First(room => room.Kind == RoomKind.Combat && room.ChestSlots is { Count: > 0 });
+        var (x, z) = arena.ChestSlots![0];
+        chests[weapon] = chests[weapon] with { X = x, Z = z, Room = arena.Index, IsLocked = true, RisesWhenCleared = true };
+        return new GameWorld(level.Level, seed, SureKeysOnly, level.Doors, level.Rooms, chests, level.Well, level.Teleporters);
+    }
+
     // The seeds of the tester's report (PR #1485): the promised weapon lies in a locked chest of an arena, and nothing else
     // of the level is locked in a treasure room, so before issue #1490 the run had no key.
     [Theory]
@@ -108,7 +122,7 @@ public class GuaranteedLootKeyTests
     [InlineData(664)]
     public void A_cleared_run_of_a_named_seed_has_a_key_that_opens_the_locked_chest_with_the_promised_weapon(int seed)
     {
-        var world = Zero.NewRun(seed, SureKeysOnly);
+        var world = WithThePromisedWeaponLockedInAnArena(seed);
         var chest = Assert.Single(world.Chests, chest => chest.Plan.IsLocked && world.Rooms[chest.Plan.Room].Kind == RoomKind.Combat);
         ClearArenas(world);
         Assert.Equal(1, world.Player.Keys);
@@ -134,17 +148,17 @@ public class GuaranteedLootKeyTests
         var runs = LootReport.Run(Templates, SureKeysOnly, 1, ManySeeds);
 
         Assert.Equal(ManySeeds, runs.Count);
-        var onlyThePromised = 0;
         Assert.All(runs, run =>
         {
             var level = Zero.Build(run.Seed, SureKeysOnly);
             var promised = LockedPromisedChests(level, SureKeysOnly);
-            onlyThePromised += run.TreasureLocks == 0 && promised > 0 ? 1 : 0;
 
+            // Issue #1568: chests stand only in treasure and secret rooms, and the promise never takes a secret room's chest.
+            Assert.Equal(0, promised);
             Assert.Equal(run.TreasureLocks + promised, run.BySource[LootReport.ClearedRooms].Keys);
             Assert.Equal(run.TreasureLocks + promised, run.Total.Keys);
         });
-        Assert.True(onlyThePromised > 20, "Hardly any level has a promised chest as its only lock - the test would prove nothing.");
+        Assert.True(runs.Count(run => run.TreasureLocks > 0) > 20, "Hardly any level has a lock - the test would prove nothing.");
     }
 
     [Fact]

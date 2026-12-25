@@ -19,6 +19,28 @@ Level sind einfache Textdateien in `assets/levels/`. **Ein Zeichen = eine Zelle*
 | `B` | Boden, über dem eine **Vampirfledermaus** schwebt (beliebig oft), ca. 2,2 m hoch und immer mit Abstand zur Decke | 0 m | 3,5 m |
 | `T` | Boden, auf dem **Gorm** (der Troll, Boss) startet; er schaut zum Spielerstart | 0 m | 3,5 m |
 
+### Props
+
+Großbuchstaben sind Figuren, **Kleinbuchstaben sind Props** (Issue #1007). Die Zelle ist normaler Boden (0 m, Decke 3,5 m), der Prop steht darauf:
+
+| Zeichen | Prop | Grundfläche, Höhe | Platz in der Zelle | Zerbricht |
+|---|---|---|---|---|
+| `b` | Fass | rund, Ø 0,72 m, 0,96 m | Ecke | ja |
+| `p` | Kürbis | rund, Ø 0,58 m, 0,51 m | frei | ja |
+| `c` | Kistenstapel aus drei einzelnen Kisten | 0,7 × 0,7 × 0,7 m, 0,62 × 0,63 × 0,61 m, oben 0,58 × 0,58 × 0,46 m | Ecke | ja, jede für sich |
+| `t` | Tisch | 1,5 × 0,77 m, 0,78 m | Wand | ja |
+| `s` | Stuhl | 0,48 × 0,53 m, 1,18 m | Wand | ja |
+| `e` | Eimer | rund, Ø 0,36 m, 0,45 m | frei | ja |
+| `u` | Urne | rund, Ø 0,4 m, 0,65 m | Ecke | ja |
+| `k` | Kerzenständer | rund, Ø 0,48 m, 1,06 m | Ecke | nein |
+
+- **Wand:** Der Prop dreht den Rücken zur ersten Wand neben seiner Zelle (Reihenfolge Norden, Westen, Süden, Osten; Norden ist die Zeile darüber) und steht direkt davor. **Ecke:** Er rückt zusätzlich an die zweite Wand. **Frei:** Er steht in der Mitte. Ohne Wand steht jeder Prop in der Mitte; in einem Gang von einer Zelle Breite rückt auch ein freier an die Wand, damit man vorbeikommt.
+- **Trefferkörper:** ein stehender Zylinder oder Quader je Prop, etwas gröber als das Modell. Er hält Körper, Schüsse und Sicht auf; beim Tisch bleibt frei, was auf der Platte liegt. Über niedrige Props schießt man hinweg und springt darauf.
+- **Gegner** gehen um Props herum. Damit das geht, muss neben einem Prop ein Weg von mindestens 1,2 m Breite bleiben (im Bossraum 2 m, Gorm ist breiter). Eine Reihe von Props quer durch einen Gang schließt ihn, und die Gegner bleiben davor stehen. Zwei Plätze sind deshalb auch für einen einzelnen Prop heikel, und dort gehört keiner hin: die Mitte einer **T-Kreuzung** aus Gängen von einer Zelle Breite (dort gelten keine zwei gegenüberliegenden Wände, ein freier Prop bleibt also in der Mitte stehen) und die **Zelle direkt vor einem Durchgang**. Ein Gegner, der geradeaus vorbei will, kann davor stehen bleiben. Bei Gorm kommt ein dritter dazu: ein Prop in der **letzten freien Zelle zwischen anderen Props und einer Wand**, selbst wenn er daneben noch durchpasst.
+- **Neuer Prop:** eine Zeile in [`PropLibrary.Kinds`](../src/SilverAndAsh.Core/World/PropLibrary.cs) (Modell, Trefferkörper, Ausrichtung, Material, was er aufhält) und eine in `PropLibrary.Sets` (Zeichen). Mehr Code braucht er nicht.
+- **Genauer gesetzt** (jeder Ort, Vierteldrehungen, jede Höhe) wird ein Prop im Code: `Level.WithProps([new Prop(kind, x, z, foot, turns)])`.
+- **Raum-Vorlagen** kennen diese Zeichen noch nicht, und die erzeugte Ebene stellt noch keine Props auf. Das Spiel zeichnet sie auch noch nicht: Bis die Modelle eingebaut sind (Issue #1443), ist ein Prop in einem Level unsichtbar.
+
 ## Regeln
 
 - Kürzere Zeilen werden mit Wand aufgefüllt. Alles außerhalb des Levels gilt als Wand.
@@ -68,7 +90,7 @@ dotnet run --project src/SilverAndAsh.Game -- --level test
 dotnet run --project src/SilverAndAsh.Game -- --level heights
 ```
 
-**Waffen und Items ausprobieren**, bevor man sie finden kann: Mit `--give <waffe>` oder `--give <item>` beginnt jeder Durchlauf mit dieser Waffe oder diesem Item. Eine Nahkampfwaffe kommt in die Hand, eine Fernwaffe auf den ersten freien Platz, ein Item zu den Items (Issue #791). Die Namen sind die englischen ohne Leer- und Satzzeichen, Groß- und Kleinschreibung egal: Waffen `silverblade`, `club`, `pistol` …, Items `huntersboots`, `ironflask`, `silverrosary`, `quickdrawholster`, `bladeparry`, `hunterseye`, `leech`, `ashenheart`. Ein unbekannter Name bricht mit „Unknown weapon '…'. Known: …“ und der vollständigen Liste ab. Das geht auch mehrfach und lässt sich mit `--seed` kombinieren. Es wirkt **nur in der Debug-Version** (`dotnet run`), nicht im Release:
+**Waffen und Items ausprobieren**, bevor man sie finden kann: Mit `--give <waffe>` oder `--give <item>` beginnt jeder Durchlauf mit dieser Waffe oder diesem Item. Eine Nahkampfwaffe kommt in die Hand, eine Fernwaffe auf den ersten freien Platz (ist keiner mehr frei, tauscht sie wie F mit der Waffe in der Hand, Issue #1576), ein Item zu den Items (Issue #791). Die Namen sind die englischen ohne Leer- und Satzzeichen, Groß- und Kleinschreibung egal: Waffen `silverblade`, `club`, `pistol` …, Items `huntersboots`, `ironflask`, `silverrosary`, `quickdrawholster`, `bladeparry`, `hunterseye`, `leech`, `ashenheart`. Ein unbekannter Name bricht mit „Unknown weapon '…'. Known: …“ und der vollständigen Liste ab. Das geht auch mehrfach und lässt sich mit `--seed` kombinieren. Es wirkt **nur in der Debug-Version** (`dotnet run`), nicht im Release:
 
 ```
 dotnet run --project src/SilverAndAsh.Game -- --give club
@@ -142,7 +164,7 @@ Regeln für Vorlagen:
   #.....#    #.....#
   ```
 - `G` und `B` sind in Vorlagen erlaubt, werden aber **nicht mehr benutzt**: Seit dem Spawn-Budget stehen Gegner auf zufälligen freien Feldern (siehe „Arenen und Schwierigkeit“). Die mitgelieferten Vorlagen haben keine mehr.
-- `C` ist ein **Kistenplatz** (Boden), nur in Kampf-, Schatz- und Secret-Räumen. Ob dort wirklich eine Kiste steht, entscheidet der Seed (siehe „Kisten“). Jede Kampf-Vorlage hat einen, jede Schatz-Vorlage einen oder zwei.
+- `C` ist ein **Kistenplatz** (Boden), nur in Kampf-, Schatz- und Secret-Räumen. Kisten stehen nur in Schatz- und Secret-Räumen (seit #1568, siehe „Kisten“); der Platz in Kampf-Vorlagen bleibt frei. Jede Kampf-Vorlage hat einen, jede Schatz-Vorlage einen oder zwei.
 - **Schatzräume** (`assets/rooms/treasure/`) und **Secret Rooms** (`assets/rooms/secret/`) haben **genau einen** Türplatz, **keine** Gegnerplätze und **mindestens einen** Kistenplatz.
 - Sie sind **Schutzräume**: Gegner betreten sie nie, auch nicht ihre Tür, und sehen keinen Spieler darin. Für Bewegung, Sicht und Wegsuche der Gegner sind diese Felder Wand (`GameWorld.EnemyLevel`).
 - `P` gibt es **nur im Startraum**, Trainingspuppen (`D`) gar nicht.
@@ -185,6 +207,10 @@ Regeln, die immer gelten (und über viele Seeds getestet werden):
 - Ein **Gang** führt immer von einem Raum zu einem anderen, nie ins Leere und nie direkt in einen weiteren Gang.
 - Räume mit **nur einem Eingang** (Boss, Schatz und Secret, später Händler, Altar) bekommen nie eine zweite Tür.
 - Der **Vorraum** hat genau zwei Türen (Eingang und Bosstür) und bekommt keine Schleife.
+- Jede Ebene hat **drei Teleporter** ([`TeleporterPlacement`](../src/SilverAndAsh.Core/World/TeleporterPlacement.cs), ohne Würfeln):
+  - **Startraum** (Issue #979): in der **Ecke rechts vom Ausgang**, aus Sicht eines Spielers im Startraum, der auf den Ausgang schaut: das letzte Feld rechts an der Wand des Ausgangs, mit der Schauseite zur Raummitte. Der Startraum hat genau eine Tür. Ist die Ecke nicht frei (Truhenplatz, Spielerstart, andere Tür), nimmt er das freie Feld rechts vom Ausgang, das ihr am nächsten ist (bei gleichem Abstand das nähere an der Ausgangswand), sonst dasselbe links; zuletzt das Feld nahe der Raummitte.
+  - **Mitte** (Issue #979): in dem Kampf- oder Schatzraum, dessen **kürzerer Weg** zu einem der beiden anderen Teleporter am längsten ist (Weg in gegangenen Feldern, ohne Diagonalen, bis zur Raummitte; verschlossene Türen und rissige Wände zählen als Wand). Gleichstand: die größere Summe beider Wege, dann die kleinere Raumnummer. Im Raum steht er auf dem freien Feld nahe der Mitte, nie auf oder neben einer Truhe oder dem Brunnen.
+  - **Bosstor** (nächster Punkt).
 - Der **Boss-Tor-Teleporter** steht im Vorraum in der Ecke gegenüber der Bosstür (das erlaubte Feld, das am weitesten von ihr weg ist) und ist zur Raummitte gedreht. Das ist eine **vorläufige Entscheidung der Leitung** (Issue #565).
 - Ungenutzte Türplätze bleiben Wand. Türen sind 3,5 m hoch, auch in hohen Räumen.
 - Bleibt der Generator stecken (kein Raum passt mehr), versucht er es mit den nächsten Zufallszahlen **desselben** Seeds noch einmal – das Ergebnis bleibt also gleich.
@@ -206,12 +232,12 @@ Jede Tür des Generators wird im Spiel zu einer echten Tür ([`Door.cs`](../src/
 
 Kisten setzt [`ChestPlacement`](../src/SilverAndAsh.Core/World/ChestPlacement.cs) nach den Gegnern auf die Kistenplätze `C` (ADR 0006):
 
-- Etwa **jeder 7. Kampfraum** (15 %, `chests.combatRoomChance`) bekommt eine Kiste. Sie **steigt aus dem Boden, wenn der Raum geräumt ist**.
+- Kisten stehen **nur in Schatz- und Secret-Räumen** (seit #1568), nie in Kampfräumen und nie im Start-, Händler- oder Bossraum.
 - **Schatzräume** bekommen `chests.treasureChestsMin` … `treasureChestsMax` Kisten (Standard 1), **Secret Rooms** **eine**; sie stehen von Anfang an.
-- **Stufe des Inhalts:** Common, Rare, Epic, Legendary (noch leer) oder Vampiric. Es gibt nur eine Art Kiste (seit #1306): Jede würfelt erst, ob sie verschlossen ist (`lockedChance`), dann die Stufe nach den Anteilen ihrer **Raumart** und ihres **Schlosses** (`open` / `locked` unter `chests.combat`, `treasure`, `secret`). Vampiric gibt es nur aus verschlossenen Kisten. Der Abstand zum Start spielt keine Rolle.
+- **Stufe des Inhalts:** Common, Rare, Epic, Legendary (noch leer) oder Vampiric. Es gibt nur eine Art Kiste (seit #1306): Jede würfelt erst, ob sie verschlossen ist (`lockedChance`), dann die Stufe nach den Anteilen ihrer **Raumart** und ihres **Schlosses** (`open` / `locked` unter `chests.treasure`, `secret`). Vampiric gibt es nur aus verschlossenen Kisten. Der Abstand zum Start spielt keine Rolle.
 - **Richtung** (#990, vorläufig): Die Vorderseite zeigt in die der vier Achsenrichtungen, die am ehesten zum **Eingang** des Raums weist, das ist die Tür, die vom Start aus auf dem kürzesten Weg erreicht wird. Steht direkt davor Wand, Fels oder eine Stufe, die höher ist als ein Schritt, nimmt sie die nächstbeste freie Richtung. Bei seitlicher Richtung drehen sich Körper und Trefferfläche mit. Die Richtung wird nicht gewürfelt: Plätze und Inhalt hängen nur am Seed ([`ChestFacing`](../src/SilverAndAsh.Core/World/ChestFacing.cs)).
 - Höchstens `chests.goodChestsMax` Kisten (3) je Ebene liegen über Common; überzählige werden zu Common, die Kiste im Secret Room nie.
-- **Verschluss und Inhalt** (seit #1304 nur noch ein Ausrüstungsstück oder nichts, Chance je Stufe unter `chests.equipmentChance`; Silber und Blutfläschchen kommen von Gegnern) werden gleich beim Bauen der Ebene gewürfelt: **gleicher Seed = gleiche Kisten**, egal wie man spielt.
+- **Verschluss und Inhalt** (ein Ausrüstungsstück, seit #1568 aus jeder Kiste; Chance je Stufe unter `chests.equipmentChance`; Silber und Blutfläschchen kommen von Gegnern, seit #1304) werden gleich beim Bauen der Ebene gewürfelt: **gleicher Seed = gleiche Kisten**, egal wie man spielt.
 - **Öffnen** mit F (aus der Nähe auf die Kiste schauen). Eine verschlossene Kiste braucht einen Schlüssel. Der Inhalt springt zum Spieler heraus und wird durch Drüberlaufen aufgenommen; die offene Kiste bleibt leer stehen.
 - Alle Werte stehen in `balance.json` unter `chests`, pro Raumart ein eigener Block.
 

@@ -18,6 +18,17 @@ public class RoomLightingTests
         #######
         """);
 
+    // The same two rooms with x and z swapped: the wall runs along x (row 3: z = 6..8 m).
+    private static readonly Level TwoRoomsTurned = LevelParser.Parse("""
+        #####
+        #.P.#
+        #...#
+        #####
+        #...#
+        #...#
+        #####
+        """);
+
     private const float WallFrom = 6f;
     private const float WallTo = 8f;
 
@@ -101,6 +112,74 @@ public class RoomLightingTests
         // Points inside the wall cell, as the leaf of a door has them.
         Assert.True(Lit(level, new Vector3(WallFrom + 0.4f, 2f, 5f), -Vector3.UnitX).X > 0f);
         Assert.Equal(Vector3.Zero, Lit(level, new Vector3(WallTo - 0.4f, 2f, 5f), -Vector3.UnitX));
+    }
+
+    // The leaf of a closed door stands in the middle of its wall cell (x = 7 m here, the wall cell is x 6..8, z 4..6).
+    // Lights off to the side: in front of the door's own cell, and so far that the straight way would cross the jamb.
+    [Theory]
+    [InlineData(false, 4.15f, false)]
+    [InlineData(false, 2.5f, false)]
+    [InlineData(true, 4.15f, false)]
+    [InlineData(true, 2.5f, false)]
+    [InlineData(false, 4.15f, true)]
+    [InlineData(false, 2.5f, true)]
+    [InlineData(true, 4.15f, true)]
+    [InlineData(true, 2.5f, true)]
+    public void A_door_leaf_is_lit_all_over_on_the_side_of_the_light_and_not_at_all_on_the_other(bool farSide, float along, bool turned)
+    {
+        Vector3 Turn(float x, float y, float z) => turned ? new Vector3(z, y, x) : new Vector3(x, y, z);
+        var room = turned ? TwoRoomsTurned : TwoRooms;
+        var level = room.WithLights([new RoomLight(Turn(farSide ? WallTo + 0.3f : WallFrom - 0.3f, 2f, along), RoomLightKind.Fireplace)]);
+        var toLight = farSide ? 1f : -1f;
+
+        for (var across = 4.05f; across < 6f; across += 0.19f)
+        {
+            var lit = Lit(level, Turn(7f + (0.05f * toLight), 1.5f, across), Turn(toLight, 0f, 0f));
+            var dark = Lit(level, Turn(7f - (0.05f * toLight), 1.5f, across), Turn(-toLight, 0f, 0f));
+
+            Assert.True(lit.X > 0f, $"the leaf is dark on the light's side at {across}");
+            Assert.Equal(Vector3.Zero, dark);
+        }
+    }
+
+    [Fact]
+    public void A_point_inside_a_pillar_is_lit_from_the_half_toward_the_light()
+    {
+        // Open on both axes: there is no way through to take an axis from.
+        var hall = LevelParser.Parse("""
+            #######
+            #.....#
+            #..#..#
+            #P....#
+            #######
+            """);
+        var level = hall.WithLights([new RoomLight(new Vector3(5f, 2f, 3f), RoomLightKind.Torch)]);
+
+        // Each point is on the light's half by one axis alone and on the other half by the other.
+        Assert.True(Lit(level, new Vector3(7.7f, 2f, 4.1f), -Vector3.UnitZ).X > 0f);
+        Assert.Equal(Vector3.Zero, Lit(level, new Vector3(6.3f, 2f, 5.9f), -Vector3.UnitX));
+    }
+
+    [Fact]
+    public void Of_more_than_eight_lights_in_sight_the_strongest_at_the_cell_shine_into_it()
+    {
+        // A long hall seen from cell (1, 1), x = 2..4 m: every light is in sight and in reach. The two weak ones stand
+        // first in the level: a candle stand (nearer than three of the torches, but weaker) and the farthest torch.
+        var hall = LevelParser.Parse("""
+            ############
+            #P.........#
+            #..........#
+            ############
+            """);
+        static RoomLight At(float distance, RoomLightKind kind = RoomLightKind.Torch) => new(new Vector3(4f + distance, 2f, 3f), kind);
+        var level = hall.WithLights([
+            At(2f, RoomLightKind.Candelabrum), At(3.4f),
+            At(2.8f), At(0f), At(2.4f), At(0.4f), At(2.6f), At(0.8f), At(1.6f), At(1.2f),
+        ]);
+
+        var chosen = RoomLightGrid.Of(level).LightsAt(1, 1);
+
+        Assert.Equal(Enumerable.Range(2, RoomLightGrid.MostPerCell), chosen.Order());
     }
 
     [Fact]
@@ -335,6 +414,7 @@ public class RoomLightingTests
         Assert.Contains($"constfloatcellSize={N(Level.CellSize)};", shader, StringComparison.Ordinal);
         Assert.Contains($"i<{RoomLightGrid.MostPerCell};i++)", shader, StringComparison.Ordinal);
         Assert.Contains($"normal.xz*{N(RoomLighting.Lift)};", shader, StringComparison.Ordinal);
+        Assert.Contains($"(0.5*cellSize-{N(RoomLighting.FaceInset)})", shader, StringComparison.Ordinal);
         Assert.Contains($"if(most>{N(RoomLighting.MostLight)})", shader, StringComparison.Ordinal);
         Assert.Contains($"sum*={N(RoomLighting.MostLight)}/most;", shader, StringComparison.Ordinal);
         Assert.Contains("smoothstep(-0.02,0.45,dot(normal,toLight/d))", shader, StringComparison.Ordinal);

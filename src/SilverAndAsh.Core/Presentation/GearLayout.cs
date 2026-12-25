@@ -85,14 +85,13 @@ public static class GearLayout
     }
 
     /// <summary>
-    /// The place of <paramref name="card"/> at the left edge of the canvas, its top at <paramref name="top"/>. A card
-    /// without a line with the key (<see cref="GearCard.Offer"/> empty, the card after taking) is that line shorter.
+    /// The place of <paramref name="card"/>, its left at <paramref name="left"/> (at the floor: the left edge of the
+    /// canvas) and its top at <paramref name="top"/>. A card without a line with the key (<see cref="GearCard.Offer"/> empty, the card after taking) is that line shorter.
     /// </summary>
-    public static GearCardPlace Card(GearCard card, PixelFont font, int top)
+    public static GearCardPlace Card(GearCard card, PixelFont font, int top, int left = HudLayout.Spacing)
     {
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(font);
-        var left = HudLayout.Spacing;
         var inner = CardWidth - (2 * Inset);
         var y = top + InsetTop;
         var picture = new HudRect(left + Inset - 2, y, CardWidth - (2 * (Inset - 2)), PictureHeight);

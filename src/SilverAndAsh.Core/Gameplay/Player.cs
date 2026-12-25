@@ -50,6 +50,7 @@ public sealed partial class Player
         MeleeCooldown = new Cooldown(balance.Blade.Cooldown);
         MeleeCharge = new MeleeCharge(balance.Blade);
         _meleeBuffer = new InputBuffer(_player.AttackBufferWindow);
+        Combo = new HandCombo(this, balance.Combo);
 
         // Every run starts with the silver blade and the pistol (decision record 0008).
         _balance = balance;
@@ -61,6 +62,9 @@ public sealed partial class Player
         _dodgeTicks = SimulationClock.SecondsToTicks(_player.DodgeDuration);
         _perfectWindowTicks = SimulationClock.SecondsToTicks(_player.PerfectJumpWindow);
     }
+
+    /// <summary>The combo of this player's two hands (issue #1593): how many hits, which hand next, how much time is left.</summary>
+    public HandCombo Combo { get; }
 
     /// <summary>Position of the feet in world coordinates (metres) after the latest tick.</summary>
     public Vector3 Position { get; private set; }
@@ -409,12 +413,15 @@ public sealed partial class Player
 
     internal void SetLevelIsEmpty(bool empty) => LevelIsEmpty = empty;
 
+    // The player's own choice, told by the input of each tick (issue #1579, decision record 0003).
+    private bool _plainPace;
+
     /// <summary>
     /// The walking speed the player is aiming for right now: <see cref="WalkSpeed"/>, times the empty-level factor while
-    /// <see cref="LevelIsEmpty"/> (issue #978). For drawing, what the weapons' bobbing is measured against; the character
+    /// <see cref="LevelIsEmpty"/> (issue #978), unless this player's input asks for the plain pace (issue #1579). For drawing, what the weapons' bobbing is measured against; the character
     /// sheet keeps showing <see cref="WalkSpeed"/>, which does not jump back and forth.
     /// </summary>
-    public float CurrentWalkSpeed => WalkSpeed * (LevelIsEmpty ? _player.EmptyLevelSpeedFactor : 1f);
+    public float CurrentWalkSpeed => WalkSpeed * (LevelIsEmpty && !_plainPace ? _player.EmptyLevelSpeedFactor : 1f);
 
     /// <summary>True at 0 health: the player can no longer move, look around or attack.</summary>
     public bool IsDead => Health == 0;
@@ -521,6 +528,11 @@ public sealed partial class Player
         if (Weapons.Info(kind).Hand != WeaponHand.Melee)
         {
             throw new ArgumentException($"{kind} is no melee weapon.", nameof(kind));
+        }
+
+        if (MeleeCharge.IsCharging)
+        {
+            _events.Add(new MeleeChargeDropped(Id) { Place = EyePosition });
         }
 
         var values = _balance.Melee(kind);
@@ -657,6 +669,7 @@ public sealed partial class Player
     internal void Tick(PlayerInput input)
     {
         PreviousPosition = Position;
+        _plainPace = input.PlainPace;   // read before the limits: it is a setting, not something a dead or pulled player loses
         input = LimitInput(input, out var pulled);
 
         _events.Clear();
@@ -677,6 +690,9 @@ public sealed partial class Player
         TrackFallAndLanding(wasGrounded, grounded, fallSpeed, airTicksBeforeLanding);
 
         Attack(input);
+
+        // Last, so the time of the combo knows the charge and the reload of this very tick (issue #1593).
+        Combo.Tick([.. _events], _events);
     }
 
     /// <summary>

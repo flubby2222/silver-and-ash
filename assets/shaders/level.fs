@@ -108,16 +108,28 @@ bool wallAt(ivec2 cell)
 }
 
 // Whether walls keep the light at "light" from the point "from" (x and z in metres, RoomLighting.IsHidden): a wall cell
-// lies on the straight way, or the point is inside a wall cell (a door, a niche) on the half turned away from the light.
+// lies on the straight way. A point inside a wall cell (a door's leaf, its frame) is hidden on the half turned away from
+// the light; in a cell with its way through along one axis only, only that axis counts and the other half is lit like the
+// cell's face there (neither the jamb nor the other leaf of a double door shades it).
 bool behindWall(vec2 from, vec2 light)
 {
     ivec2 cell = ivec2(floor(from / cellSize));
     if (wallAt(cell))
     {
         vec2 middle = (vec2(cell) + 0.5) * cellSize;
-        if (dot(from - middle, light - middle) <= 0.0)
+        vec2 toward = light - middle;
+        bool alongX = !wallAt(cell - ivec2(1, 0)) || !wallAt(cell + ivec2(1, 0));
+        bool alongZ = !wallAt(cell - ivec2(0, 1)) || !wallAt(cell + ivec2(0, 1));
+        vec2 through = vec2(alongX, alongZ);
+        if (dot((from - middle) * through, toward) <= 0.0)
         {
             return true;
+        }
+
+        if (alongX != alongZ)
+        {
+            vec2 face = middle + sign(toward) * (0.5 * cellSize - 0.001);    // RoomLighting.FaceInset
+            from = alongX ? vec2(face.x, from.y) : vec2(from.x, face.y);
         }
     }
 

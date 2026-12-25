@@ -14,7 +14,7 @@ public enum SeedStream
     /// <summary>Which enemies stand in which room, and on which cells (<c>EnemyPlacement</c>).</summary>
     Enemies,
 
-    /// <summary>Which combat rooms get a chest, of which tier, on which cell (<c>ChestPlacement</c>).</summary>
+    /// <summary>The chests of the treasure and secret rooms: which cell, which lock, which tier (<c>ChestPlacement</c>).</summary>
     Chests,
 
     /// <summary>Whether a level gets Sirius' Relief, and where (<c>WellPlacement</c>).</summary>

@@ -5,7 +5,7 @@ namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
 /// Level 0, the catacombs (ADR 0005): every run is a freshly generated level from the room templates, with enemies
-/// placed by distance and chests in some combat rooms. A lost run is followed by a new one with a new seed - so a new layout.
+/// placed by distance and chests in the treasure and secret rooms. A lost run is followed by a new one with a new seed - so a new layout.
 /// </summary>
 public sealed class LevelZero
 {
@@ -35,16 +35,18 @@ public sealed class LevelZero
 
     /// <summary>
     /// The level of a run with <paramref name="seed"/>, exactly as <see cref="NewRun"/> uses it: rooms, then the boss
-    /// room's columns (issue #597, nothing rolled), then enemies, then chests, then teleporters, then Sirius' Relief (which keeps clear of the teleporters), then the grates of the
-    /// arena doors (issue #558, nothing rolled). The balance
-    /// report builds its levels with this, too.
+    /// room's columns (issue #597, nothing rolled), then enemies, then chests, then the teleporters of the start room and
+    /// the boss door, then Sirius' Relief (which keeps clear of them), then the midway teleporter (issue #979, which keeps
+    /// clear of the relief), then the grates of the arena doors (issue #558, nothing rolled). The balance report builds
+    /// its levels with this, too.
     /// </summary>
     public GeneratedLevel Build(int seed, Balance balance)
     {
         ArgumentNullException.ThrowIfNull(balance);
         var built = BossRoomColumns.Place(LevelGenerator.Generate(_templates, seed, balance.Layout), balance.Columns);
         var withChests = ChestPlacement.Place(EnemyPlacement.Populate(built, balance.Difficulty), balance.Chests);
-        return GratePlacement.Place(WellPlacement.Place(TeleporterPlacement.Place(withChests), balance.Well));
+        var withWell = WellPlacement.Place(TeleporterPlacement.Place(withChests), balance.Well);
+        return GratePlacement.Place(TeleporterPlacement.PlaceMidway(withWell));
     }
 
     /// <summary>The run after <paramref name="finished"/>: a new seed taken from its seed, the same balancing values.</summary>

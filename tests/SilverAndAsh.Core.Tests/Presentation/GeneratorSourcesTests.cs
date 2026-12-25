@@ -32,6 +32,7 @@ public class GeneratorSourcesTests
     {
         ["bauteil_kit.py"] = "kit for design samples",
         ["blade.py"] = "reads back the blade.png it has just written",
+        ["blatt.py"] = "sheet of pictures for judging",
         ["column_base.py"] = "library of column_break.py, which notes the sources",
         ["drehfilm.py"] = "films a model and reads its own renders",
         ["gegenstandsblatt.py"] = "sheet of pictures for judging",

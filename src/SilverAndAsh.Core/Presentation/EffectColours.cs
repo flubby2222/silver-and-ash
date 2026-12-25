@@ -71,6 +71,9 @@ public static class EffectColours
         // The sparks, dust, splinters, flash and hole of a bullet strike in stone (issue #858).
         .. BulletStrike.Colours.Select(colour => (colour.Name, colour.Ramp, colour.Colour)),
 
+        // The crosses and sparks over the enemies the crypt warden's ring healed (issue #1608).
+        .. Enum.GetValues<HealShade>().Select(shade => ($"ring heal {shade}", Bone, CryptWardenHealSigns.Colour(shade))),
+
         // The frost of Grave Chill on the body and the floor (issue #775).
         ("frost rime", Cloth, FrostLook.Rime),
         ("frost cold", Cloth, FrostLook.Cold),
