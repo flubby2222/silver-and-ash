@@ -125,8 +125,10 @@ public class InventoryCardsTests
     [InlineData(1280, 800)]
     public void The_line_of_the_item_list_under_the_pointer_is_found_also_after_scrolling(int width, int height)
     {
-        // Issue #1632, rule 4: eight fixed niches stand in place of the list; there is no scrolling any more.
+        // Issue #1632, rule 4: eight niches stand in place of the list, turned row by row where there are more items.
         var page = Layout.Equipment(MenuCanvas.For(width, height), 0);
+        Assert.All(Enumerable.Range(0, page.Items.Count), i => Assert.Equal(
+            8 + i, MenuLayout.ItemAt(page, new Vector2(page.Items[i].CentreX, page.Items[i].CentreY), 24, row: 2)));
         var count = page.Items.Count;
 
         Assert.Equal(Rows.Count, count);

@@ -42,6 +42,12 @@ public sealed record PhotoSetup(GameWorld World)
     /// <summary>With the equipment page open: the item niche the pointer rests on (issue #1632); null: none.</summary>
     public int? InventoryItemPointed { get; init; }
 
+    /// <summary>The first row of item niches in view (issue #1632).</summary>
+    public int InventoryItemRow { get; init; }
+
+    /// <summary>With more than the items carried: their niches repeated up to this number (issue #1632).</summary>
+    public int InventoryItemsShown { get; init; }
+
     /// <summary>
     /// True for a picture of the health bars over the enemies (issue #1578): the game draws them whatever the player's
     /// setting says - as delivered it is off, and the scene would show none.

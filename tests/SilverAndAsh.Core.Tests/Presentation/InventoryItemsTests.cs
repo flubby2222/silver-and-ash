@@ -138,12 +138,15 @@ public class InventoryItemsTests
     [MemberData(nameof(Windows))]
     public void The_heading_the_note_and_the_hint_of_the_wheel_keep_apart(int width, int height)
     {
-        var page = Layout.Equipment(MenuCanvas.For(width, height), 6, Many(40), 99);
+        // Issue #1632, rule 4: the hint of the wheel is now the bar beside the item niches.
+        var page = Layout.Equipment(MenuCanvas.For(width, height), 6);
         var panel = page.Frame.Panels.Single().Rect;
         var texts = page.Frame.Texts.Where(text => !MenuLayout.TabLabels.Contains(text.Text)).ToList();
-        var hint = Assert.Single(texts, text => text.Text.StartsWith("Wheel:", StringComparison.Ordinal));
+        var bar = MenuLayout.ScrollBar(page, 40, 99)!.Value.Track;
 
-        Assert.True(panel.Encloses(Layout.Bounds(hint)));
+        Assert.True(panel.Encloses(bar));
+        Assert.All(texts, text => Assert.False(bar.Overlaps(Layout.Bounds(text)), $"the bar runs into '{text.Text}'"));
+        Assert.All(page.Items.Concat(page.Hands).Concat(page.Bag).Append(page.Window), box => Assert.False(bar.Overlaps(box)));
         for (var i = 0; i < texts.Count; i++)
         {
             Assert.All(texts.Skip(i + 1), other =>
@@ -155,23 +158,24 @@ public class InventoryItemsTests
     [MemberData(nameof(Windows))]
     public void Turning_the_wheel_reaches_every_line_of_a_long_list(int width, int height)
     {
-        var canvas = MenuCanvas.For(width, height);
+        // Issue #1632, rule 4: the wheel turns the item niches row by row.
+        var page = Layout.Equipment(MenuCanvas.For(width, height), 0);
         var rows = Many(40);
-        // Retired list (issue #1632, rule 4): the same page as below, asked with its lines.
-        var capacity = Layout.Equipment(canvas, 0, rows).ItemCapacity;
         var seen = new HashSet<string>();
         var first = 0;
 
         for (var step = 0; step <= rows.Count; step++)
         {
-            var page = Layout.Equipment(canvas, 0, rows, first);
-            Assert.Equal(capacity, page.Items.Count);
-            seen.UnionWith(page.Items.Select(line => line.Name.Text));
-            first = InventoryItems.Scroll(first, 1, rows.Count, capacity);
+            var shown = page.Items
+                .Select(niche => MenuLayout.ItemAt(page, new System.Numerics.Vector2(niche.CentreX, niche.CentreY), rows.Count, first))
+                .ToList();
+            Assert.Equal(page.Items.Count, shown.Count(index => index is not null));
+            seen.UnionWith(shown.Select(index => rows[index!.Value].Label));
+            first = MenuLayout.ScrollItems(first, 1, rows.Count);
         }
 
         Assert.Equal(rows.Select(row => row.Label).Order(), seen.Order());
-        Assert.Equal(rows.Count - capacity, first);
+        Assert.Equal((rows.Count / MenuLayout.ItemColumns) - MenuLayout.ItemRowsShown, first);
     }
 
     [Fact]

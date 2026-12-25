@@ -24,6 +24,8 @@ internal static class InventoryWindow
     private static readonly Color Shade = new(10, 6, 12, 140);
     private static readonly Color Better = new(120, 192, 104, 255);
     private static readonly Color Worse = new(214, 72, 72, 255);
+    private static readonly Color BarTrack = new(92, 88, 96, 120);   // the silver of the niches, faint
+    private static readonly Color BarThumb = new(201, 162, 74, 255); // their gold
 
     /// <summary>
     /// The left click of this frame (equip) on the place under the cursor, once the window has been open for
@@ -46,9 +48,12 @@ internal static class InventoryWindow
     /// <param name="seconds">The clock of the views (in photos: the ticks run so far), for the pulse of Vampiric - not the
     /// time since the window opened, so two photos of the same scene are the same picture (issue #651).</param>
     /// <param name="pointedPlace">The place the pointer rests on instead of the mouse (a photo has none), or null.</param>
-    /// <param name="pointedItem">The item niche the pointer rests on instead, or null.</param>
+    /// <param name="pointedItem">The item (its number) the pointer rests on instead, or null.</param>
+    /// <param name="itemRow">The first row of item niches in view.</param>
+    /// <param name="itemsShown">Photos only: the items repeated up to this number.</param>
     public static void Draw(
-        GameWorld world, Player player, float seconds, InventoryClick? pointedPlace = null, int? pointedItem = null)
+        GameWorld world, Player player, float seconds, InventoryClick? pointedPlace = null, int? pointedItem = null,
+        int itemRow = 0, int itemsShown = 0)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(player);
@@ -61,12 +66,16 @@ internal static class InventoryWindow
         var canvas = MenuArt.Canvas;
         var layout = MenuArt.Layout;
         var page = layout.Equipment(canvas, player.Bag.Count(place => place is not null));
-        var items = InventoryItems.Rows(player.Items, world.Balance.Items);
+        var items = InventoryItems.Filled(InventoryItems.Rows(player.Items, world.Balance.Items), itemsShown);
+        var shownRows = Enumerable.Range(0, page.Items.Count)
+            .Select(i => MenuLayout.ItemIn(i, items.Count, itemRow) is { } index ? items[index] : (InventoryItemRow?)null)
+            .ToList();
         var pointer = pointedPlace is { } aimed ? Middle(MenuLayout.NicheOf(page, aimed))
-            : pointedItem is { } listed ? Middle(page.Items[listed])
+            : pointedItem is { } listed
+                ? Middle(page.Items[listed - (MenuLayout.ItemTopRow(itemRow, items.Count) * MenuLayout.ItemColumns)])
             : Mouse(canvas);
         var hoveredPlace = MenuLayout.PlaceAt(page, pointer);
-        var hoveredItem = MenuLayout.ItemAt(page, pointer, items.Count);
+        var hoveredItem = MenuLayout.ItemAt(page, pointer, items.Count, itemRow);
 
         // In the window: what the pointer rests on, else the ranged weapon in the hand.
         var shown = hoveredPlace ?? new InventoryClick(InventoryPlace.Ranged, player.SelectedSlot);
@@ -74,7 +83,9 @@ internal static class InventoryWindow
             ? ShrineDetail.OfItem(world, items[item].Kind)
             : ShrineDetail.OfPlace(world, player, shown);
 
-        var pieces = page.Items.Zip(items, (niche, row) => new HudPlacedPiece(PiecePictures.PieceOf(row.Kind), ItemPicture(niche)))
+        var pieces = page.Items.Zip(shownRows)
+            .Where(pair => pair.Second is not null)
+            .Select(pair => new HudPlacedPiece(PiecePictures.PieceOf(pair.Second!.Value.Kind), ItemPicture(pair.First)))
             .ToList();
         MenuArt.Hud?.RenderWeaponTiles(
             tiles, HudView.PictureSeconds(world), pieces, detail?.Piece.Weapon,
@@ -91,8 +102,11 @@ internal static class InventoryWindow
 
         for (var i = 0; i < page.Items.Count; i++)
         {
-            DrawItemNiche(page.Items[i], i < items.Count ? items[i] : null, hoveredItem == i, seconds);
+            var hovered = hoveredItem is not null && hoveredItem == MenuLayout.ItemIn(i, items.Count, itemRow);
+            DrawItemNiche(page.Items[i], shownRows[i], hovered, seconds);
         }
+
+        DrawScrollBar(MenuLayout.ScrollBar(page, items.Count, itemRow));
 
         DrawWindow(layout, page, detail, seconds, world.Ticks);
 
@@ -133,7 +147,7 @@ internal static class InventoryWindow
 
     private static void DrawItemNiche(MenuRect niche, InventoryItemRow? row, bool hovered, float seconds)
     {
-        MenuArt.DrawSprite(hovered ? "niche_item_gold" : "niche_item", niche, Color.White);
+        MenuArt.DrawSprite(hovered ? "niche_bag_gold" : "niche_bag", niche, Color.White);
         if (row is not { } item)
         {
             return;
@@ -151,6 +165,32 @@ internal static class InventoryWindow
             MenuArt.DrawText(new MenuText(
                 count, (int)niche.Right - 6 - PixelText.MeasureScaled(count, 1), (int)niche.Bottom - 15, 1, MenuTextColor.Main));
         }
+    }
+
+    /// <summary>
+    /// The first row of item niches in view after this frame's wheel: it turns only with the pointer over the items (the
+    /// free mouse of the menu sends no wheel to the weapons).
+    /// </summary>
+    public static int Turn(Player player, int row)
+    {
+        var count = player.Items.Distinct().Count();
+        var wheel = Controls.GetMouseWheelMove();
+        var canvas = MenuArt.Canvas;
+        var over = wheel != 0f && MenuLayout.ItemArea(MenuArt.Layout.Equipment(canvas, 0)).Contains(Mouse(canvas));
+        return MenuLayout.ScrollItems(row, over ? -Math.Sign(wheel) : 0, count);
+    }
+
+    private static void DrawScrollBar(ItemScrollBar? bar)
+    {
+        if (bar is not { } shown)
+        {
+            return;
+        }
+
+        Raylib.DrawRectangleRec(Box(shown.Track), BarTrack);
+        Raylib.DrawRectangleRec(Box(shown.Thumb), BarThumb);
+
+        static Rectangle Box(MenuRect rect) => new(rect.X, rect.Y, rect.Width, rect.Height);
     }
 
     private static void DrawWindow(MenuLayout layout, EquipmentPage page, ShrineDetail? detail, float seconds, long ticks)

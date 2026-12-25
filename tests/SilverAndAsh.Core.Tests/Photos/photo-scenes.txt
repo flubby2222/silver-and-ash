@@ -199,7 +199,8 @@ hud-lowlife | ticks 48 menu None ----- | Little life left: the dark red edge at 
 hud-skillpoint-glow | ticks 1200 menu None ---IS | A ghoul shot dead brings a level up: the short gold shine at the edge (issue #370).
 inventory | ticks 1 menu None ---I- | The equipment page of the menu (G) open, every place of the bag taken (issue #348).
 inventory-items | ticks 1 menu None ---I- | The equipment page with every item carried, the Iron Flask three times and the Leech twice: one niche each with its number (issues #976, #1632).
-inventory-items-scrolled | ticks 1 menu None ---I- | Like inventory-items, the pointer on the last item niche: it stands in the window (issue #1632).
+inventory-items-many | ticks 1 menu None ---I- | The equipment page with fourteen item niches (kinds repeated): two rows in view and the bar (issue #1632).
+inventory-items-scrolled | ticks 1 menu None ---I- | Like inventory-items-many, turned to the end, the pointer on the last item (issue #1632).
 inventory-card-weapon | ticks 1 menu None ---I- | The equipment page with the pointer on the rifle in the bag: it stands in the window beside the worn one (issue #1632).
 inventory-card-item | ticks 1 menu None ---I- | The equipment page with the pointer on the second item niche: the item stands in the window (issue #1632).
 map | ticks 1 menu None ---I- | The map page of the menu (Tab) early in a run: values and five chosen boons on the right, the map left of them (issues #347, #348, #1261).

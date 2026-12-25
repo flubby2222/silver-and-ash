@@ -97,7 +97,7 @@ def side_rivet(left):
 
 # ------------------------------------------------ Schrein des Inventars (Issue #1632, Entwurf "Inventar A" aus #1577)
 BOARD_CORNER = 16            # Ecke der breiten Tafel ohne PAD
-NICHES = {"niche_hand": (56, 66), "niche_bag": (76, 70), "niche_item": (56, 68)}
+NICHES = {"niche_hand": (56, 66), "niche_bag": (60, 70)}
 SHRINE_WINDOW = (190, 178, 126)    # Breite, Hoehe, Hoehe des Bogens
 
 

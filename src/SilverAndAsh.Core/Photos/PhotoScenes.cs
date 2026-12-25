@@ -744,10 +744,18 @@ public static class PhotoScenes
             {
                 Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
             }),
-        new("inventory-items-scrolled", "Like inventory-items, the pointer on the last item niche: it stands in the window (issue #1632).",
+        new("inventory-items-many", "The equipment page with fourteen item niches (kinds repeated): two rows in view and the bar (issue #1632).",
             studio => new PhotoSetup(ManyItems(studio.StartRun()))
             {
-                InventoryItemPointed = Enum.GetValues<ItemKind>().Length - 1,
+                InventoryItemsShown = 14,
+                Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
+            }),
+        new("inventory-items-scrolled", "Like inventory-items-many, turned to the end, the pointer on the last item (issue #1632).",
+            studio => new PhotoSetup(ManyItems(studio.StartRun()))
+            {
+                InventoryItemsShown = 14,
+                InventoryItemRow = 2,
+                InventoryItemPointed = 13,
                 Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
             }),
         new("inventory-card-weapon", "The equipment page with the pointer on the rifle in the bag: it stands in the window beside the worn one (issue #1632).",

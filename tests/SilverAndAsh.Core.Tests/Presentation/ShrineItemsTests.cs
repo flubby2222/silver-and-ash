@@ -1,0 +1,113 @@
+using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Presentation;
+
+namespace SilverAndAsh.Core.Tests.Presentation;
+
+/// <summary>
+/// The items on the equipment page (issue #1632): niches like the bag's, eight in view, turned row by row. There are only
+/// eight kinds today, so the longer lists here repeat them.
+/// </summary>
+public class ShrineItemsTests
+{
+    private static readonly PixelFont Font =
+        PixelFont.Parse(File.ReadAllText(RepositoryFiles.Find("assets/fonts/kapitell.json")));
+
+    private static readonly MenuLayout Layout = MenuLayout.For(Font, new HudLayout(
+        HudParts.Parse(File.ReadAllText(RepositoryFiles.Find("assets/hud/hud_parts.json"))), Font));
+
+    public static TheoryData<int, int> Windows => new() { { 854, 480 }, { 1920, 1080 }, { 1280, 800 }, { 1024, 768 }, { 600, 900 } };
+
+    private static EquipmentPage Page(int width = 854, int height = 480) => Layout.Equipment(MenuCanvas.For(width, height), 0);
+
+    private static Vector2 Middle(MenuRect box) => new(box.CentreX, box.CentreY);
+
+    [Theory]
+    [MemberData(nameof(Windows))]
+    public void The_items_are_built_like_the_bag_eight_niches_of_the_same_size(int width, int height)
+    {
+        var page = Page(width, height);
+
+        Assert.Equal(8, page.Items.Count);
+        Assert.All(page.Items, niche => Assert.Equal((page.Bag[0].Width, page.Bag[0].Height), (niche.Width, niche.Height)));
+        Assert.Equal(page.Bag[1].X - page.Bag[0].X, page.Items[1].X - page.Items[0].X);
+        Assert.Equal(page.Bag[3].Y - page.Bag[0].Y, page.Items[4].Y - page.Items[0].Y);
+        var area = MenuLayout.ItemArea(page);
+        Assert.True(page.Frame.Panels.Single().Rect.Encloses(area), $"{area} leaves the board");
+        Assert.All(page.Hands.Concat(page.Bag).Append(page.Window), other => Assert.False(area.Overlaps(other), $"{other} under the items"));
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(8, 0)]
+    [InlineData(9, 1)]
+    [InlineData(24, 4)]
+    public void The_wheel_turns_row_by_row_and_stops_at_both_ends(int count, int last)
+    {
+        Assert.Equal(Math.Min(1, last), MenuLayout.ScrollItems(0, 1, count));
+        Assert.Equal(last, MenuLayout.ScrollItems(0, 99, count));
+        Assert.Equal(0, MenuLayout.ScrollItems(0, -1, count));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(8)]
+    public void Up_to_eight_items_there_is_no_bar(int count) => Assert.Null(MenuLayout.ScrollBar(Page(), count, 0));
+
+    [Theory]
+    [InlineData(9)]
+    [InlineData(24)]
+    public void With_more_the_bar_runs_from_the_top_to_the_end_beside_the_niches(int count)
+    {
+        var page = Page();
+        var top = MenuLayout.ScrollBar(page, count, 0)!.Value;
+        var end = MenuLayout.ScrollBar(page, count, 99)!.Value;
+
+        Assert.Equal(top.Track.Y, top.Thumb.Y);
+        Assert.Equal(end.Track.Bottom, end.Thumb.Bottom, 1f);
+        Assert.True(end.Thumb.Y > top.Thumb.Y);
+        Assert.True(top.Thumb.Height < top.Track.Height);
+        Assert.All(page.Items, niche => Assert.False(niche.Overlaps(top.Track), $"{niche} under the bar"));
+        Assert.True(MenuLayout.ItemArea(page).Encloses(top.Track));
+    }
+
+    [Theory]
+    [InlineData(0, 0, 0, null)]
+    [InlineData(8, 0, 7, 7)]
+    // Nine items: turned down by a row the first niche holds the fifth item, and only five are in view.
+    [InlineData(9, 1, 0, 4)]
+    [InlineData(9, 1, 4, 8)]
+    [InlineData(9, 1, 5, null)]
+    [InlineData(24, 4, 0, 16)]
+    [InlineData(24, 4, 7, 23)]
+    [InlineData(24, 2, 1, 9)]
+    public void A_click_on_a_turned_niche_hits_the_item_shown_there(int count, int row, int niche, int? item)
+    {
+        var page = Page();
+
+        Assert.Equal(item, MenuLayout.ItemAt(page, Middle(page.Items[niche]), count, row));
+    }
+
+    [Fact]
+    public void A_row_kept_from_a_longer_list_answers_for_the_shorter_one()
+    {
+        var page = Page();
+
+        Assert.Equal(1, MenuLayout.ItemTopRow(4, 9));
+        Assert.Equal(0, MenuLayout.ItemTopRow(4, 8));
+        Assert.Equal(0, MenuLayout.ItemAt(page, Middle(page.Items[0]), 8, row: 4));
+        Assert.Equal(0, MenuLayout.ScrollItems(4, -1, 9)); // the first step up shows at once
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(8, 8)]
+    [InlineData(9, 9)]
+    [InlineData(24, 24)]
+    public void Photos_repeat_the_kinds_to_fill_a_long_list(int asked, int shown)
+    {
+        var rows = InventoryItems.Rows(Enum.GetValues<ItemKind>().Take(asked == 0 ? 0 : 8).ToList());
+
+        Assert.Equal(shown, InventoryItems.Filled(rows, asked).Count);
+    }
+}

@@ -7,7 +7,7 @@ namespace SilverAndAsh.Core.Presentation;
 /// <summary>
 /// The equipment page as a shrine (issue #1632, design A of #1577): the board with its tabs, headings and help, the
 /// niches of the hands (melee, then the three ranged places) and of the bag at the left, the arched window in the middle,
-/// and at the right one niche for each of the items with the values below.
+/// and at the right the niches in view for the items, built like the bag, with the values below.
 /// </summary>
 public sealed record EquipmentPage(
     MenuPicture Frame,
@@ -38,8 +38,12 @@ public sealed partial class MenuLayout
 
     private const int ShrineMargin = 28;
     private const int ShrineTop = 66;
-    private const int ShrinePadding = 18;
-    private const int ColumnSpan = 238;       // each side column
+    private const int ShrinePadding = 12;
+    private const int NicheWidth = 60;        // of the bag and of the items alike
+    private const int NicheHeight = 70;
+    private const int NicheStepX = NicheWidth + 4;
+    private const int NicheStepY = NicheHeight + 4;
+    private const int ItemSpan = (ItemColumns * NicheStepX) - 4;
     private const int WindowWidth = 190;
     private const int WindowHeight = 178;
 
@@ -57,14 +61,16 @@ public sealed partial class MenuLayout
         Tabs(picture, PlayerMenuPage.Equipment, TabsLeft(panel), panel.Y - TabsAbovePanel);
 
         var left = board.X + ShrinePadding;
-        var right = board.Right - ShrinePadding - ColumnSpan;
+        var right = board.Right - ShrinePadding - ItemSpan;
         var top = board.Y;
         var hands = Enumerable.Range(0, 1 + Player.RangedSlotCount)
             .Select(i => new MenuRect(left + (i * 60), top + 36, 56, 66)).ToArray();
         var bag = Enumerable.Range(0, Player.InventorySlotCount)
-            .Select(i => new MenuRect(left + (i % 3 * 80), top + 142 + (i / 3 * 74), 76, 70)).ToArray();
-        var items = Enumerable.Range(0, Enum.GetValues<ItemKind>().Length)
-            .Select(i => new MenuRect(right + (i % 4 * 60), top + 36 + (i / 4 * 72), 56, 68)).ToArray();
+            .Select(i => new MenuRect(left + (i % 3 * NicheStepX), top + 142 + (i / 3 * NicheStepY), NicheWidth, NicheHeight)).ToArray();
+        var items = Enumerable.Range(0, ItemColumns * ItemRowsShown)
+            .Select(i => new MenuRect(
+                right + (i % ItemColumns * NicheStepX), top + 36 + (i / ItemColumns * NicheStepY), NicheWidth, NicheHeight))
+            .ToArray();
 
         picture.Text("IN HAND", (int)left, (int)top + 14, 2, MenuTextColor.Quiet);
         picture.Text(string.Create(CultureInfo.InvariantCulture, $"BAG  {bagUsed} / {Player.InventorySlotCount}"),
@@ -78,8 +84,9 @@ public sealed partial class MenuLayout
         picture.Text("ITEMS", (int)(items[0].X + items[3].Right - _width("ITEMS", 2)) / 2, (int)top + 14, 2, MenuTextColor.Quiet);
 
         // Under the tabs: on a narrow canvas they are pushed down, over the upper edge of the board (PagePanel).
-        var window = new MenuRect(
-            MathF.Floor(board.CentreX - (WindowWidth / 2f)), MathF.Max(top + 18, panel.Y), WindowWidth, WindowHeight);
+        // In the middle of the board; on a narrow one it gives way to the four columns of the items.
+        var windowLeft = MathF.Min(MathF.Floor(board.CentreX - (WindowWidth / 2f)), right - 4 - WindowWidth);
+        var window = new MenuRect(windowLeft, MathF.Max(top + 18, panel.Y), WindowWidth, WindowHeight);
         return new EquipmentPage(picture.Build(), hands, bag, items, window);
     }
 
@@ -87,7 +94,7 @@ public sealed partial class MenuLayout
     public const int HandPictureWidth = 48;
 
     /// <summary>The width of the picture of a weapon in a niche of the bag, in pixels; four to three.</summary>
-    public const int BagPictureWidth = 64;
+    public const int BagPictureWidth = 52;
 
     /// <summary>Where the picture of the weapon stands in the niche of <paramref name="place"/>: in its middle, on whole pixels.</summary>
     public static MenuRect NichePicture(EquipmentPage page, InventoryClick place)
@@ -132,21 +139,6 @@ public sealed partial class MenuLayout
     /// <summary>The weapon place under <paramref name="point"/>, or null.</summary>
     public static InventoryClick? PlaceAt(EquipmentPage page, Vector2 point) =>
         Places.Where(place => NicheOf(page, place).Contains(point)).Select(place => (InventoryClick?)place).FirstOrDefault();
-
-    /// <summary>The item niche under <paramref name="point"/> among the first <paramref name="count"/> (the taken ones), or null.</summary>
-    public static int? ItemAt(EquipmentPage page, Vector2 point, int count)
-    {
-        ArgumentNullException.ThrowIfNull(page);
-        for (var i = 0; i < Math.Min(count, page.Items.Count); i++)
-        {
-            if (page.Items[i].Contains(point))
-            {
-                return i;
-            }
-        }
-
-        return null;
-    }
 
     /// <summary>
     /// The texts under the picture in the window of <paramref name="page"/>: the name (large where it fits), the tier
@@ -218,7 +210,7 @@ public sealed partial class MenuLayout
         ArgumentNullException.ThrowIfNull(stats);
         ArgumentNullException.ThrowIfNull(boons);
         var left = (int)page.Items[0].X;
-        var right = left + ColumnSpan - 1;
+        var right = left + ItemSpan - 1;
         var y = (int)page.Items[^1].Bottom + 4;
 
         // With every effect and every boon the lines close up by a pixel, so the last one stays on the board.

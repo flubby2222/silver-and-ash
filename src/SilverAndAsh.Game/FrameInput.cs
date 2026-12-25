@@ -50,7 +50,8 @@ internal sealed class FrameInput
         this.menus = menus;
     }
 
-    /// <summary>The first line in view of the item list on the equipment page (issue #976); back to the top once it closes.</summary>
+    /// <summary>The first row of item niches in view on the equipment page (issue #1632); back to the top once it closes.</summary>
+    public int ItemRow { get; private set; }
 
     /// <summary>The window to choose a level-up bonus is open (X).</summary>
     public bool BoonOpen { get; private set; }
@@ -141,8 +142,10 @@ internal sealed class FrameInput
         UpdateTravelWindow(escClosedOverlay);
 
         inventoryOpenSeconds = inventoryOpen ? inventoryOpenSeconds + Raylib.GetFrameTime() : 0f;
+        ItemRow = inventoryOpen ? ItemRow : 0;
         if (inventoryOpen && !Frozen)
         {
+            ItemRow = InventoryWindow.Turn(session.Player, ItemRow);
             inventoryClick ??= InventoryWindow.Pick(inventoryOpenSeconds);
         }
     }
