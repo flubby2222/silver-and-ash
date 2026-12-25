@@ -309,7 +309,7 @@ Gilt für Waffen mit und ohne sichtbare Hand. Die Lage zur Bildmitte folgt „Wa
 
 | Nr. | Punkt | Grenze | Quelle | Messung | Bestand (nachgemessen) |
 |---|---|---|---|---|---|
-| W1 | Dreiecke je Datei | Richtwert: höchstens 1 500 | „Regeln für Modelle“ | `dreiecke_zaehlen.py` | Peitsche 1 200 je Haltung, Axt 580, Pistole 626, Gewehr 622, Donnerbüchse 496, Armbrust 416 und 428, Keule 368, Wurfmesser 196, Klinge 152 |
+| W1 | Dreiecke je Datei | Richtwert: höchstens 1 500 | „Regeln für Modelle“ | `dreiecke_zaehlen.py` | Peitsche 1 200 je Haltung, Axt 580, Pistole 626, Gewehr 622, Donnerbüchse 496, Armbrust 416 und 428, Keule 368, Wurfmesser 196, Klinge 270 |
 | W2 | Textur 128 × 128, höchstens 32 Farben | Richtwert: ja | „Regeln für Modelle“ | `textur_pruefen.py` | alle gemessenen 128 × 128 |
 | W3 | Nur Palettenfarben | 0 fremde | Regel 33 (gilt für neue und überarbeitete Modelle; Palettenregel 4 lässt ältere unverändert) | `textur_pruefen.py` | erfüllt: Axt, Wurfmesser, Peitsche, Armbrust; **nicht erfüllt:** Klinge (31 Farben außerhalb, nachgemessen mit `textur_pruefen.py`), Keule und Pistole (je 32 außerhalb); Gewehr und Donnerbüchse nicht geprüft |
 | W4 | Stiel und Kopf (Griff und Klinge, Schaft und Lauf) liegen ohne Hand auf einer Achse | Soll 0°, Toleranz `TOLERANZ` im Skript | Regel 21, Issue #841 | `python tools/models/achsen.py` (Tabelle `WAFFEN`; neue Waffe dort eintragen) | – |
@@ -331,7 +331,7 @@ Gilt für Waffen mit und ohne sichtbare Hand. Die Lage zur Bildmitte folgt „Wa
 
 | Nr. | Punkt | Grenze | Quelle | Messung | Bestand (nachgemessen) |
 |---|---|---|---|---|---|
-| D1 | Dreiecke | Richtwert: Waffe bis 1 500, Kiste 100 bis 400 | „Regeln für Modelle“ | `dreiecke_zaehlen.py` | Messer 196, Klinge 152, Kisten 120 bis 188 |
+| D1 | Dreiecke | Richtwert: Waffe bis 1 500, Kiste 100 bis 400 | „Regeln für Modelle“ | `dreiecke_zaehlen.py` | Messer 196, Klinge 270, Kisten 120 bis 188 |
 | D2 | Textur 128 × 128 (Waffe); Kiste: Größe nach Regel 36 | Richtwert: ja | „Regeln für Modelle“, Regel 36 | `textur_pruefen.py`, `texeldichte.py` | Messer, Klinge 128 × 128; Kisten 128 × 128 (81 px/m) |
 | D3 | Die ganze Waffe liegt auf einer Achse, auch wenn die Handdatei geknickt ist | Soll 0° | Regel 21, Issue #841 | `python tools/models/achsen.py` | – |
 | D4 | Schwebt frei, keine Platte, kein Sockel | ja | Regel 31 (Urteil „ohne die unterlage, frei schwebend“) | von Hand | – |
