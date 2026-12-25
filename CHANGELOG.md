@@ -17,6 +17,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Wandstücke mit echter Tiefe (#1543, vorläufig):** In den Katakomben sind einzelne Wandfelder jetzt Grabnischen, Wandgräber, Einstürze, Wasserspeier, vermauerte Fenster und Schädelfriese; unter niedrigen Decken gibt es eigene niedrige Fassungen. Wo sie stehen, hängt vom Seed ab. Die Wand hält wie vorher auf.
 
 ### Geändert
+- **Bossmusik Phase 1 ohne Pumpe (#1591):** Der Percussion-Abschnitt in Gorms erster Phase spielt das schnelle Arpeggio ohne den pumpenden Ton. Pumpe und Riser-Chor kommen erst mit Phase 2.
 - **Neue Fenster (#1631):** Pausenmenü, Titel, Einstellungen, Reisefenster und die Frage vor dem Beenden tragen dieselbe gotische Tafel mit Spitzbogen und goldener Auswahl. Das Pausenmenü steht links, das Spiel bleibt zu sehen; vier Glasfenster zeigen das Leben.
 - **Klangpaket-Umschalter (#1572):** Die Taste K wechselt nicht mehr zwischen den Geräuschen, der eingeblendete Paketname entfällt. Das Spiel lädt nur noch das neue Klangpaket.
 - **Krit-Schaden als eigener Wert (#1551, vorläufig):** Nur Kopftreffer sind kritisch und machen 150 % Schaden; der neue Boon „Precision“ gibt je Wahl 25 Punkte dazu, Hunter's Eye 50. Die Kopf-Faktoren der Waffen entfallen, ein Ghul braucht jetzt zwei Pistolen-Kopftreffer.
