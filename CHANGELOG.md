@@ -26,6 +26,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Inventar zeigt die Karte des Stücks, Waffen werden nur noch getauscht (#1576):** Die Maus über einer Waffe oder einem Gegenstand zeigt dieselbe Karte wie am Boden. Ablegen per Rechtsklick entfällt; ist kein Platz frei, tauscht F die Waffe am Boden gegen die in der Hand. Ein Tausch verkürzt Wartezeiten nicht mehr als ein Waffenwechsel.
 - **Gorm ist beim Brüllen unverwundbar (#1584, vorläufig):** Während er zum Wechsel in Phase 2 brüllt (2 s), nimmt er weder Schaden noch Effekte, laufende Effekte enden. Schüsse, Messer und Schläge prallen ab, ein kalter Schimmer zeigt es.
 - **Teleporter: neues Modell (#1575):** Der Teleporter ist jetzt ein Kreis aus drei Silberspiegeln mit Feuerschalen. Solange er ruht, ist das Silber blind. Freigeschaltet brennen kalte Flammen, und wer darin steht, sieht in den Spiegeln einen Gang.
+- **Gruftwächter: neuer Tod (#1546, vorläufig):** Er verschwindet nicht mehr schlagartig, sondern sinkt an seinem Stab auf die Knie, die Laterne flackert und erlischt, und am Ende zerfällt er in Rasterpunkte. Seine Beute fällt kurz nach dem Tod vom Gürtel und liegt neben ihm. Stirbt er während der Ansage des Lichtrings, flackert der Ring aus.
 
 ### Behoben
 - **Gegner stehen nicht mehr untätig in Sichtweite (#1573, vorläufig):** Ghul, Gruftwächter und Fledermaus bemerken dich, sobald du sie sehen kannst. Beim Auftauchen verschwindet kein Gegner mehr vor deinen Augen, um woanders zu erscheinen.

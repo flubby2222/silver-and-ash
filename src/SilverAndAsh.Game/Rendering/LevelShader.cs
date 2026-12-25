@@ -18,6 +18,7 @@ internal sealed class LevelShader : IDisposable
     private readonly int _seeThroughLocation;
     private readonly int _patternLocation;
     private readonly int _patternOnlyLocation;
+    private readonly int _dissolveLocation;
     private readonly int _patternAltLocation;
     private readonly int _patternPhaseLocation;
     private readonly int _muzzleLightLocation;
@@ -50,6 +51,7 @@ internal sealed class LevelShader : IDisposable
         _seeThroughLocation = Raylib.GetShaderLocation(Shader, "seeThrough");
         _patternLocation = Raylib.GetShaderLocation(Shader, "pattern");
         _patternOnlyLocation = Raylib.GetShaderLocation(Shader, "patternOnly");
+        _dissolveLocation = Raylib.GetShaderLocation(Shader, "dissolve");
         _patternAltLocation = Raylib.GetShaderLocation(Shader, "patternAlt");
         _patternPhaseLocation = Raylib.GetShaderLocation(Shader, "patternPhase");
         _muzzleLightLocation = Raylib.GetShaderLocation(Shader, "muzzleLight");
@@ -268,6 +270,17 @@ internal sealed class LevelShader : IDisposable
         // As with the flash: triangles collected before must not get the new value.
         Rlgl.DrawRenderBatchActive();
         Raylib.SetShaderValue(Shader, _patternOnlyLocation, on ? 1 : 0, ShaderUniformDataType.Int);
+    }
+
+    /// <summary>
+    /// Lets what is drawn next fall apart (issue #1546, a dead body): <paramref name="share"/> of its pixels (0..1) are
+    /// left out after the 4 x 4 pattern of the small picture. 0 draws as without it; set it back afterwards.
+    /// </summary>
+    public void SetDissolve(float share)
+    {
+        // As with the flash: triangles collected before must not get the new value.
+        Rlgl.DrawRenderBatchActive();
+        Raylib.SetShaderValue(Shader, _dissolveLocation, Math.Clamp(share, 0f, 1f), ShaderUniformDataType.Float);
     }
 
     /// <summary>
