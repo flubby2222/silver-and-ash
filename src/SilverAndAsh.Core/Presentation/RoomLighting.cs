@@ -19,6 +19,9 @@ public static class RoomLighting
     /// <summary>Metres the point of a surface is moved toward the eye before walls are looked for: off the wall it lies on.</summary>
     public const float Lift = 0.02f;
 
+    /// <summary>Metres inside the face of a door's cell at which the search for walls starts (<see cref="IsHidden"/>).</summary>
+    public const float FaceInset = 0.001f;
+
     /// <summary>How the light falls off: 1 at the source, gently (smoothstep, no rings) to 0 at the reach.</summary>
     public static float Fall(float distance, float reach)
     {
@@ -46,9 +49,12 @@ public static class RoomLighting
 
     /// <summary>
     /// True if walls keep the light at (<paramref name="lightX"/>, <paramref name="lightZ"/>) from the point
-    /// (<paramref name="x"/>, <paramref name="z"/>), seen from above: a solid cell lies on the straight way, or the point is
-    /// itself inside a solid cell (a door, a niche) on the half turned away from the light. Cells are taken as whole walls
-    /// from floor to ceiling; columns, steps and figures cast no shadow.
+    /// (<paramref name="x"/>, <paramref name="z"/>), seen from above: a solid cell lies on the straight way. Cells are taken
+    /// as whole walls from floor to ceiling; columns, steps and figures cast no shadow.
+    /// <para>A point inside a solid cell (a door's leaf, its frame, a niche) lies on one side of it. A cell with open
+    /// neighbours along one axis only has its way through along that axis: the point is hidden on the half turned away from
+    /// the light, and on the other half it is lit like the face of the cell there, so neither the jamb beside a door nor the
+    /// other leaf of a double door shades it. A pillar or a corner (open along both) compares both axes.</para>
     /// </summary>
     public static bool IsHidden(Func<int, int, bool> isSolid, float x, float z, float lightX, float lightZ)
     {
@@ -57,9 +63,19 @@ public static class RoomLighting
         if (isSolid(cellX, cellZ))
         {
             var middle = new Vector2((cellX + 0.5f) * Level.CellSize, (cellZ + 0.5f) * Level.CellSize);
-            if (Vector2.Dot(new Vector2(x, z) - middle, new Vector2(lightX, lightZ) - middle) <= 0f)
+            var toward = new Vector2(lightX, lightZ) - middle;
+            var alongX = !isSolid(cellX - 1, cellZ) || !isSolid(cellX + 1, cellZ);
+            var alongZ = !isSolid(cellX, cellZ - 1) || !isSolid(cellX, cellZ + 1);
+            var through = new Vector2(alongX ? 1f : 0f, alongZ ? 1f : 0f);
+            if (Vector2.Dot((new Vector2(x, z) - middle) * through, toward) <= 0f)
             {
                 return true;
+            }
+
+            if (alongX != alongZ)
+            {
+                const float Face = (Level.CellSize / 2f) - FaceInset;
+                (x, z) = alongX ? (middle.X + MathF.CopySign(Face, toward.X), z) : (x, middle.Y + MathF.CopySign(Face, toward.Y));
             }
         }
 
