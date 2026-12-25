@@ -54,6 +54,10 @@ FRAGE_AN_DIE_LEITUNG = " Ist das eine Antwort darauf? Dann am Issue eintragen un
 class Abbruch(Exception):
     """Etwas fehlt oder ist unvollstaendig; weiterrechnen waere falsch."""
 
+    def __init__(self, text: str, ausgabe: str = ""):
+        super().__init__(text)
+        self.ausgabe = ausgabe  # was gh trotz Fehler geantwortet hat
+
 
 @dataclass(frozen=True)
 class Karte:
@@ -299,7 +303,7 @@ query($owner: String!, $repo: String!, $nr: Int!) {
   rateLimit { cost }
   repository(owner: $owner, name: $repo) { pullRequest(number: $nr) {
     state
-    closingIssuesReferences(first: 20) { totalCount nodes { number repository { nameWithOwner } } }
+    closingIssuesReferences(first: 20) { totalCount nodes { number state repository { nameWithOwner } } }
   } }
 }'''
 
@@ -351,20 +355,22 @@ def _spalte_im_projekt(knoten: dict) -> str | None:
     return None
 
 
-def widersprueche(karten: list[Karte], inhalte: dict[int, Inhalt], prs: list[dict], ordner: dict[int, str],
-                  vorlagen: dict[int, dict | None]) -> list[tuple[str, str]]:
-    """(Schluessel, Text) je Widerspruch zwischen Board, offenen PRs und vorlagen/offen.
+def widersprueche(karten: list[Karte], inhalte: dict[int, Inhalt], prs: list[dict]) -> list[tuple[str, str]]:
+    """(Schluessel, Text) je Widerspruch zwischen Board und offenen PRs; nur diese blockiert der Stop-Hook.
 
-    karten/inhalte: die Karten der gefragten Spalten; prs: offene PRs wie in frage_stand;
-    ordner: Issue-Nummer -> Ordnername; vorlagen: Issue-Nummer -> Antwort zum Issue (None: gibt es nicht).
+    Ein PR, der nur geschlossene Issues nennt, ist keiner: Deren Karten bleiben in Fertig.
+    karten/inhalte: die Karten der gefragten Spalten; prs: offene PRs wie in frage_stand.
     """
     funde: list[tuple[str, str]] = []
     mit_pr: set[int] = set()
     for pr in prs:
-        issues = [i for i in pr["closingIssuesReferences"]["nodes"] if _dieses_repo(i) and i["state"] == "OPEN"]
+        refs = [i for i in pr["closingIssuesReferences"]["nodes"] if _dieses_repo(i)]
+        issues = [i for i in refs if i["state"] == "OPEN"]
         mit_pr.add(pr["number"])
         mit_pr.update(i["number"] for i in issues)
-        ziele = [(i["number"], _spalte_im_projekt(i)) for i in issues] or [(pr["number"], _spalte_im_projekt(pr))]
+        ziele = [(i["number"], _spalte_im_projekt(i)) for i in issues]
+        if not refs:
+            ziele = [(pr["number"], _spalte_im_projekt(pr))]
         for nummer, spalte in ziele:
             if spalte not in (PRUEFUNG, WARTET):
                 funde.append((f"pr{nummer}", f"#{nummer}: offener PR #{pr['number']}, Karte nicht in Prüfung"))
@@ -375,12 +381,30 @@ def widersprueche(karten: list[Karte], inhalte: dict[int, Inhalt], prs: list[dic
             funde.append((f"ohne{karte.nummer}", f"#{karte.nummer}: in Prüfung ohne offenen PR"))
         if karte.spalte == WARTET and not offen:
             funde.append((f"zu{karte.nummer}", f"#{karte.nummer}: wartet auf dich, ist aber zu"))
+    return funde
 
+
+def _ist_issue(stand: dict | None) -> bool:
+    return bool(stand) and stand.get("__typename") == "Issue"
+
+
+def ordner_hinweise(ordner: dict[int, str], vorlagen: dict[int, dict | None]) -> list[tuple[str, str]]:
+    """Was an vorlagen/offen nicht stimmt. Nur --pruefen meldet es: Ob die Leitung in diesem Zug etwas vorgelegt
+    hat oder ein Ordner eine Altlast ist, laesst sich nicht sicher erkennen; neue Ordner setzt der Hook selbst.
+
+    ordner: Issue-Nummer -> Ordnername; vorlagen: Issue-Nummer -> Antwort zur Nummer (None: gibt es nicht).
+    """
+    hinweise = []
     for nummer, name in sorted(ordner.items()):
         stand = vorlagen.get(nummer)
-        if stand is None or _spalte_im_projekt(stand) != WARTET:
-            funde.append((f"ordner{nummer}", f"#{nummer}: vorlagen/offen/{name} ohne Karte in Wartet auf dich"))
-    return funde
+        if not _ist_issue(stand):
+            hinweise.append((f"unbekannt{nummer}", f"#{nummer}: vorlagen/offen/{name} gehört zu keinem Issue"))
+        elif stand["state"] != "OPEN":
+            hinweise.append((f"erledigt{nummer}", f"#{nummer}: Issue ist zu, vorlagen/offen/{name} "
+                                                  "vorlegen oder nach dem Urteil löschen"))
+        elif _spalte_im_projekt(stand) != WARTET:
+            hinweise.append((f"ordner{nummer}", f"#{nummer}: vorlagen/offen/{name} ohne Karte in Wartet auf dich"))
+    return hinweise
 
 
 def ueberfaellig(karten: list[Karte], heute: date) -> list[tuple[str, str]]:
@@ -422,7 +446,7 @@ def rufe_gh(argumente: list[str], frist: float = 600) -> str:
     except (OSError, subprocess.TimeoutExpired) as fehler:
         raise Abbruch(f"gh {' '.join(argumente[:2])}: {fehler}") from fehler
     if lauf.returncode != 0:
-        raise Abbruch(f"gh {' '.join(argumente[:2])}: {lauf.stderr.strip()}")
+        raise Abbruch(f"gh {' '.join(argumente[:2])}: {lauf.stderr.strip()}", lauf.stdout)
     return lauf.stdout
 
 
@@ -434,6 +458,18 @@ def _json(gh, argumente: list[str]):
         raise Abbruch(f"gh {' '.join(argumente[:2])}: keine lesbare JSON-Antwort") from fehler
 
 
+def _nur_fehlende_nummern(antwort) -> dict | None:
+    """Die Antwort, wenn ihr einziger Fehler Nummern sind, die es nicht gibt, sonst None."""
+    try:
+        antwort = json.loads(antwort) if isinstance(antwort, str) else antwort
+        fehler = antwort["errors"]
+        ok = all(f.get("type") == "NOT_FOUND" and len(f.get("path") or []) == 2 and f["path"][0] == "repository"
+                 for f in fehler)
+        return antwort if ok and fehler and antwort.get("data") else None
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
 class Leser:
     """Liest per `gh api graphql` und zaehlt die Punkte, die GitHub dafuer berechnet."""
 
@@ -441,14 +477,20 @@ class Leser:
         self.gh = gh
         self.punkte = 0
 
-    def frage(self, abfrage: str, **variablen) -> dict:
+    def frage(self, abfrage: str, fehlend_erlaubt: bool = False, **variablen) -> dict:
+        """fehlend_erlaubt: eine Nummer, die es nicht gibt, ist kein Abbruch; ihr Feld ist dann None."""
         argumente = ["api", "graphql", "-f", f"query={abfrage}"]
         for name, wert in variablen.items():
             # -F macht aus der Zahl eine GraphQL-Int, -f laesst Text Text.
             argumente += ["-F" if isinstance(wert, int) else "-f", f"{name}={wert}"]
-        antwort = _json(self.gh, argumente)
+        try:
+            antwort = _json(self.gh, argumente)
+        except Abbruch as fehler:
+            antwort = _nur_fehlende_nummern(fehler.ausgabe) if fehlend_erlaubt else None
+            if antwort is None:
+                raise
         daten = antwort.get("data")
-        if antwort.get("errors") or not daten:
+        if (antwort.get("errors") and not (fehlend_erlaubt and _nur_fehlende_nummern(antwort))) or not daten:
             raise Abbruch(f"GraphQL: {antwort.get('errors') or 'keine Daten'}")
         self.punkte += daten["rateLimit"]["cost"]
         return daten
@@ -492,10 +534,11 @@ def lies_stand(leser: Leser) -> tuple[list[Karte], dict[int, Inhalt], dict[int, 
 def lies_pruefstand(leser: Leser, spalten: tuple[str, ...], ordner: dict[int, str]):
     """(Karten, Inhalte, offene PRs, Antworten zu den Vorlagen-Ordnern) in moeglichst einer Abfrage."""
     filter_ = "status:" + ",".join(f'"{s}"' for s in spalten)
-    abfrage = frage_stand(sorted(ordner))
+    # Eine Zahl, die keine GraphQL-Int ist (Datum im Ordnernamen), kann kein Issue sein.
+    abfrage = frage_stand(sorted(n for n in ordner if n < 2 ** 31))
     variablen_ = {"login": BESITZER, "nr": int(PROJEKT), "owner": BESITZER, "repo": REPO.split("/")[1],
                   "filter": filter_}
-    daten = leser.frage(abfrage, **variablen_)
+    daten = leser.frage(abfrage, fehlend_erlaubt=True, **variablen_)
     repo = daten["repository"]
     prs = repo["pullRequests"]
     pruefe_vollstaendig("Offene Pull Requests", len(prs["nodes"]), prs["totalCount"])
@@ -505,7 +548,8 @@ def lies_pruefstand(leser: Leser, spalten: tuple[str, ...], ordner: dict[int, st
     seite = daten["user"]["projectV2"]["seite"]
     knoten = list(seite["nodes"])
     while seite["pageInfo"]["hasNextPage"] and seite["nodes"] and len(knoten) < LIMIT:
-        seite = leser.frage(abfrage, **variablen_, cursor=seite["pageInfo"]["endCursor"])["user"]["projectV2"]["seite"]
+        seite = leser.frage(abfrage, fehlend_erlaubt=True, **variablen_,
+                            cursor=seite["pageInfo"]["endCursor"])["user"]["projectV2"]["seite"]
         knoten += seite["nodes"]
     pruefe_vollstaendig("Board", len(knoten), seite["totalCount"])
     karten, inhalte = karten_aus(knoten)
@@ -547,6 +591,8 @@ def pruefen(gh, cache: Cache, ordner: dict[int, str], heute: date, nur_widerspru
             frisch: bool) -> list[tuple[str, str]]:
     """Widersprueche aus dem Zwischenspeicher; findet er welche, wird vor dem Melden neu gelesen."""
     spalten = (PRUEFUNG, WARTET) if nur_widersprueche else (PRUEFUNG, WARTET, ARBEIT, NAECHSTES)
+    if nur_widersprueche:
+        ordner = {}
     name = f"pruefen-{len(spalten)}-" + "-".join(str(n) for n in sorted(ordner))
 
     def lade():
@@ -559,8 +605,10 @@ def pruefen(gh, cache: Cache, ordner: dict[int, str], heute: date, nur_widerspru
         karten = [Karte(n, "", s, t, f and date.fromisoformat(f)) for n, s, t, f in roh["karten"]]
         inhalte = {n: Inhalt(n, p, o, t) for n, p, o, t in roh["inhalte"]}
         vorlagen = {int(n): v for n, v in roh["vorlagen"].items()}
-        funde = widersprueche(karten, inhalte, roh["prs"], ordner, vorlagen)
-        return funde if nur_widersprueche else funde + ueberfaellig(karten, heute)
+        funde = widersprueche(karten, inhalte, roh["prs"])
+        if nur_widersprueche:
+            return funde
+        return funde + ordner_hinweise(ordner, vorlagen) + ueberfaellig(karten, heute)
 
     if frisch:
         cache.leere()
@@ -610,8 +658,11 @@ def zeile(a: Aenderung) -> str:
 def plane_einzeln(leser: Leser, projekt_id: str, nummer: int, spalte: str, ausser: tuple[str, ...] = (),
                   nur_offenes_issue: bool = False) -> list[Aenderung]:
     """Liest nur das eine Issue oder den einen PR mit seinen Karten, nicht das Board."""
-    inhalt = leser.frage(FRAGE_EINE, owner=BESITZER, repo=REPO.split("/")[1], nr=nummer)
+    inhalt = leser.frage(FRAGE_EINE, fehlend_erlaubt=nur_offenes_issue, owner=BESITZER, repo=REPO.split("/")[1],
+                         nr=nummer)
     inhalt = inhalt["repository"]["issueOrPullRequest"]
+    if inhalt is None and nur_offenes_issue:
+        return []
     if inhalt is None:
         raise Abbruch(f"#{nummer} gibt es nicht.")
     if nur_offenes_issue and (inhalt["__typename"] != "Issue" or inhalt.get("state") != "OPEN"):
@@ -626,15 +677,18 @@ def plane_einzeln(leser: Leser, projekt_id: str, nummer: int, spalte: str, ausse
 
 def plane_pr(leser: Leser, projekt_id: str, nummer: int) -> list[Aenderung]:
     """Nach gh pr create/merge: offen -> Prüfung (nicht aus "Wartet auf dich"), gemergt -> Fertig; je Issue,
-    das der PR schliesst, ohne Issue fuer den PR selbst."""
+    das der PR schliesst, ohne Issue fuer den PR selbst. Ein offener PR zu geschlossenen Issues setzt nichts."""
     pr = leser.frage(FRAGE_PR, owner=BESITZER, repo=REPO.split("/")[1], nr=nummer)["repository"]["pullRequest"]
     if pr is None:
         raise Abbruch(f"PR #{nummer} gibt es nicht.")
     refs = pr["closingIssuesReferences"]
     pruefe_vollstaendig(f"Issues zu PR #{nummer}", len(refs["nodes"]), refs["totalCount"])
-    ziele = [r["number"] for r in refs["nodes"] if _dieses_repo(r)] or [nummer]
+    eigene = [r for r in refs["nodes"] if _dieses_repo(r)]
+    ziele = [r["number"] for r in eigene] or [nummer]
     if pr["state"] == "OPEN":
         spalte, ausser = PRUEFUNG, (WARTET,)
+        if eigene:
+            ziele = [r["number"] for r in eigene if r["state"] == "OPEN"]
     elif pr["state"] == "MERGED":
         spalte, ausser = FERTIG, ()
     else:
@@ -644,14 +698,32 @@ def plane_pr(leser: Leser, projekt_id: str, nummer: int) -> list[Aenderung]:
 
 # --sitzung, --vorlage, --geschlossen: (Zielspalte, ausser aus diesen Spalten, nur offenes Issue)
 EREIGNISSE = {
-    "sitzung": (ARBEIT, (WARTET,), True),
+    # Eine Sitzung holt nur aus Backlog und Als Nächstes: Nacharbeit laesst Prüfung stehen.
+    "sitzung": (ARBEIT, (WARTET, PRUEFUNG, FERTIG), True),
     "vorlage": (WARTET, (), True),
     "geschlossen": (FERTIG, (), False),
 }
 
 
-def plane_ereignis(leser: Leser, projekt_id: str, ereignis: str, nummer: int) -> list[Aenderung]:
+def erstes_offenes_issue(leser: Leser, nummern: list[int]) -> int | None:
+    """Die erste Nummer, die ein offenes Issue ist; Farbwerte, PRs und fremde Zahlen werden still uebergangen."""
+    for nummer in nummern:
+        if nummer >= 2 ** 31:
+            continue
+        antwort = leser.frage(FRAGE_EINE, fehlend_erlaubt=True, owner=BESITZER, repo=REPO.split("/")[1], nr=nummer)
+        inhalt = antwort["repository"]["issueOrPullRequest"]
+        if inhalt and inhalt["__typename"] == "Issue" and inhalt.get("state") == "OPEN":
+            return nummer
+    return None
+
+
+def plane_ereignis(leser: Leser, projekt_id: str, ereignis: str, nummern: list[int]) -> list[Aenderung]:
     spalte, ausser, nur_offen = EREIGNISSE[ereignis]
+    nummer = nummern[0]
+    if ereignis == "sitzung" and len(nummern) > 1:
+        nummer = erstes_offenes_issue(leser, nummern)
+        if nummer is None:
+            return []
     if ereignis == "geschlossen":
         inhalt = leser.frage(FRAGE_EINE, owner=BESITZER, repo=REPO.split("/")[1], nr=nummer)
         stand = inhalt["repository"]["issueOrPullRequest"]
@@ -670,7 +742,8 @@ def main(argv: list[str] | None = None, gh=rufe_gh, heute: date | None = None) -
     aktion.add_argument("--wartet", action="store_true", help="eine Zeile mit den Karten in 'Wartet auf dich'")
     aktion.add_argument("--pr", type=int, metavar="NUMMER", help="Karten nach gh pr create/merge setzen")
     for name in EREIGNISSE:
-        aktion.add_argument(f"--{name}", type=int, metavar="NUMMER", help=f"Karte bei Ereignis '{name}' setzen")
+        aktion.add_argument(f"--{name}", type=int, nargs="+" if name == "sitzung" else 1, metavar="NUMMER",
+                            help=f"Karte bei Ereignis '{name}' setzen")
     parser.add_argument("--nur-widersprueche", action="store_true", help="--pruefen ohne Fällig (Stop-Hook)")
     parser.add_argument("--kurz", action="store_true", help="--pruefen: je Fund 'Schluessel<Tab>Text' (Hooks)")
     parser.add_argument("--frisch", action="store_true", help="den Zwischenspeicher nicht benutzen")

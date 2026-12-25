@@ -92,9 +92,13 @@ try {
         Check "read-only agent $type without number: silent" (Silent ($r = Run-Hook (AgentStart $type 'look' 'look around'))) $r
     }
     $r = Run-Hook (AgentStart 'general-purpose' 'Board (#1642)' 'see PR #9')
-    Check 'building session: In Arbeit' ($r.Code -eq 0 -and $r.Calls -eq '--sitzung 1642 --anwenden' -and $r.Out -eq '') $r
+    Check 'building session: In Arbeit' ($r.Code -eq 0 -and $r.Calls -eq '--sitzung 1642 9 --anwenden' -and $r.Out -eq '') $r
     $r = Run-Hook (AgentStart 'grafikdesigner' 'doors' 'compare PR #9, then Issue #1574.')
-    Check 'the number named as Issue wins' ($r.Calls -eq '--sitzung 1574 --anwenden') $r
+    Check 'the number named as Issue comes first' ($r.Calls -eq '--sitzung 1574 9 --anwenden') $r
+    $r = Run-Hook (AgentStart 'grafikdesigner' 'colour #331111' 'paint it #402020, see #1574')
+    Check 'colour values are no numbers' ($r.Calls -eq '--sitzung 1574 --anwenden') $r
+    $r = Run-Hook (AgentStart 'grafikdesigner' 'colour' 'paint it #331111')
+    Check 'only a colour: blocked like no number' ($r.Code -eq 2) $r
     foreach ($type in 'reviewer', 'tester') {
         $r = Run-Hook (AgentStart $type 'PR for #7' 'check it')
         Check "$type with number: allowed, no card move" (Silent $r) $r

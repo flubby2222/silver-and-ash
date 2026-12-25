@@ -8,6 +8,7 @@ Aufruf: python tools/board.tests.py
 import contextlib
 import io
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -525,20 +526,50 @@ class PruefTests(unittest.TestCase):
             self.assertEqual([], funde(prs=[pr_stand(9, None, (1, spalte))]), spalte)
 
     def test_a_pr_without_open_issue_of_this_repository_needs_the_card_itself(self):
-        for issues in ((), ((1, b.ARBEIT, "CLOSED"),), ((1, b.ARBEIT, "OPEN", "x/anderes"),)):
+        for issues in ((), ((1, b.ARBEIT, "OPEN", "x/anderes"),)):
             self.assertEqual(["pr9"], funde(prs=[pr_stand(9, b.ARBEIT, *issues)]), issues)
             self.assertEqual([], funde(prs=[pr_stand(9, b.PRUEFUNG, *issues)]), issues)
+
+    def test_an_open_pr_to_a_closed_issue_does_not_block(self):
+        for spalte in (b.FERTIG, None):
+            self.assertEqual([], funde(prs=[pr_stand(9, None, (1, spalte, "CLOSED"))]), spalte)
+        self.assertEqual(["pr2"], funde(prs=[pr_stand(9, None, (1, b.FERTIG, "CLOSED"), (2, b.ARBEIT))]))
 
     def test_a_card_of_another_project_does_not_count(self):
         pr_ = pr_stand(9, None)
         pr_["projectItems"] = projekt_spalte(b.PRUEFUNG, nummer=2)["projectItems"]
         self.assertEqual(["pr9"], funde(prs=[pr_]))
 
-    def test_a_folder_needs_a_card_in_wartet(self):
+    def test_a_folder_without_card_in_wartet_is_reported_but_does_not_block(self):
         ordner = {5: "5-thema"}
-        for stand_ in (vorlage_issue(b.ARBEIT), vorlage_issue(None), None):
-            self.assertEqual(["ordner5"], funde(ordner=ordner, vorlagen={5: stand_}), stand_)
-        self.assertEqual([], funde(ordner=ordner, vorlagen={5: vorlage_issue(b.WARTET)}))
+        for stand_ in (vorlage_issue(b.ARBEIT), vorlage_issue(None), vorlage_issue(b.PRUEFUNG)):
+            self.assertEqual(["ordner5"], funde(ordner=ordner, vorlagen={5: stand_}, nur=False), stand_)
+            self.assertEqual([], funde(ordner=ordner, vorlagen={5: stand_}), stand_)
+        self.assertEqual([], funde(ordner=ordner, vorlagen={5: vorlage_issue(b.WARTET)}, nur=False))
+
+    def test_folders_of_closed_or_unknown_numbers_are_hints_and_do_not_block(self):
+        ordner = {5: "5-zu", 6: "6-pr", 7: "7-weg", 20261225000: "20261225000-notizen"}
+        vorlagen = {5: vorlage_issue(b.FERTIG, "CLOSED"), 6: {"__typename": "PullRequest"}, 7: None}
+        self.assertEqual([], funde(ordner=ordner, vorlagen=vorlagen))
+        self.assertEqual(["erledigt5", "unbekannt6", "unbekannt7", "unbekannt20261225000"],
+                         funde(ordner=ordner, vorlagen=vorlagen, nur=False))
+        texte = dict(b.ordner_hinweise(ordner, vorlagen))
+        self.assertIn("vorlegen oder nach dem Urteil löschen", texte["erledigt5"])
+        self.assertNotIn(20261225000, [n for n in ordner if f"number: {n})" in b.frage_stand([5])])
+
+    def test_an_unknown_folder_number_is_skipped_and_the_rest_is_checked(self):
+        """GitHub antwortet mit NOT_FOUND und gh endet mit 1."""
+        gh = GitHub({10: ("OPEN", b.PRUEFUNG)})
+        ergebnis = b.pruefen(gh, b.Cache(None), {999999: "999999-x", 20261225000: "d"}, HEUTE, False, False)
+        self.assertEqual(["ohne10", "unbekannt999999", "unbekannt20261225000"], [s for s, _ in ergebnis])
+        self.assertNotIn("20261225000", gh.abfragen[-1])
+
+    def test_another_graphql_error_stays_an_abort(self):
+        def gh(_):
+            raise b.Abbruch("kaputt", json.dumps({"data": {"x": 1}, "errors": [{"type": "RATE_LIMITED"}]}))
+
+        with self.assertRaisesRegex(b.Abbruch, "kaputt"):
+            b.pruefen(gh, b.Cache(None), {}, HEUTE, True, False)
 
     def test_a_card_in_wartet_with_a_closed_issue(self):
         self.assertEqual(["zu1"], funde([eintrag(1, b.WARTET, stand="CLOSED")]))
@@ -555,8 +586,10 @@ class PruefTests(unittest.TestCase):
         gh = PruefAttrappe(vorlagen={5: vorlage_issue(b.WARTET)})
         b.pruefen(gh, b.Cache(None), {5: "5-x"}, HEUTE, True, False)
         self.assertEqual(1, len(gh.aufrufe))
+        self.assertNotIn("v5:", gh.aufrufe[0][3])  # Der Stop-Hook fragt die Ordner nicht ab.
         self.assertEqual('status:"Prüfung","Wartet auf dich"', variablen(gh.aufrufe[0])["filter"][1])
-        self.assertIn("v5: issueOrPullRequest(number: 5)", gh.aufrufe[0][3])
+        b.pruefen(gh, b.Cache(None), {5: "5-x"}, HEUTE, False, False)  # nur --pruefen fragt die Ordner ab
+        self.assertIn("v5: issueOrPullRequest(number: 5)", gh.aufrufe[1][3])
 
     def test_all_pages_of_the_filtered_cards_are_read(self):
         gh = PruefAttrappe([eintrag(n, b.PRUEFUNG) for n in (1, 2, 3)], je_seite=2)
@@ -624,9 +657,11 @@ class EreignisTests(unittest.TestCase):
         self.assertEqual(0, code)
         return [o for _, o in gh.bearbeitet()]
 
-    def test_a_session_start_sets_in_arbeit_but_never_leaves_wartet(self):
-        self.assertEqual(["opt In Arbeit"], self.gesetzt(self.attrappe(b.BACKLOG), "--sitzung", "1"))
-        self.assertEqual([], self.gesetzt(self.attrappe(b.WARTET), "--sitzung", "1"))
+    def test_a_session_start_sets_in_arbeit_only_from_backlog_or_als_naechstes(self):
+        for spalte in (b.BACKLOG, b.NAECHSTES):
+            self.assertEqual(["opt In Arbeit"], self.gesetzt(self.attrappe(spalte), "--sitzung", "1"), spalte)
+        for spalte in (b.WARTET, b.PRUEFUNG, b.FERTIG, b.ARBEIT):
+            self.assertEqual([], self.gesetzt(self.attrappe(spalte), "--sitzung", "1"), spalte)
         self.assertEqual([], self.gesetzt(self.attrappe(b.BACKLOG, "CLOSED"), "--sitzung", "1"))
         self.assertEqual([], self.gesetzt(self.attrappe(b.BACKLOG, "OPEN", "PullRequest"), "--sitzung", "1"))
 
@@ -645,7 +680,7 @@ class EreignisTests(unittest.TestCase):
 
     def pr_gh(self, stand_, spalte, *refs):
         gh = self.attrappe(spalte)
-        refs_ = [{"number": n, "repository": {"nameWithOwner": b.REPO}} for n in refs]
+        refs_ = [{"number": n, "state": "OPEN", "repository": {"nameWithOwner": b.REPO}} for n in refs]
         antwort = gh.antwort
 
         def mit_pr(argumente):
@@ -668,6 +703,165 @@ class EreignisTests(unittest.TestCase):
             (Path(ordner) / "board-wartet.json").write_text("[]")
             self.gesetzt(self.attrappe(b.BACKLOG), "--sitzung", "1", "--cache", ordner)
             self.assertEqual([], list(Path(ordner).glob("board-*.json")))
+
+
+class GitHub:
+    """Nachgestelltes GitHub mit Zustand: Issues (Stand, Spalte), PRs (Stand, Issues, Spalte); Karten lassen
+    sich setzen. Beantwortet alle Abfragen der Ereignisse und von --pruefen."""
+
+    def __init__(self, issues, prs=None):
+        self.issues = {n: list(w) for n, w in issues.items()}
+        self.prs = {n: list(w) for n, w in (prs or {}).items()}  # [Stand, [Issues], Spalte]
+        self.abfragen = []
+
+    def spalte(self, nummer):
+        return self.issues[nummer][1] if nummer in self.issues else self.prs[nummer][2]
+
+    def _karten(self, nummer):
+        spalte = self.spalte(nummer)
+        knoten = [] if spalte is None else [{"id": f"item{nummer}", "project": {"id": "projekt", "number": 1},
+                                             "status": {"name": spalte}}]
+        return {"projectItems": {"nodes": knoten}}
+
+    def _inhalt(self, nummer):
+        if nummer in self.issues:
+            return {"__typename": "Issue", "title": "T", "state": self.issues[nummer][0], **self._karten(nummer)}
+        return {"__typename": "PullRequest", "title": "T", **self._karten(nummer)}
+
+    def _refs(self, nummer):
+        refs = [{"number": i, "state": self.issues[i][0], "repository": {"nameWithOwner": b.REPO},
+                 **self._karten(i)} for i in self.prs[nummer][1]]
+        return {"totalCount": len(refs), "nodes": refs}
+
+    def __call__(self, argumente):
+        if tuple(argumente[:2]) == ("project", "item-add"):
+            return json.dumps({"id": "item" + argumente[argumente.index("--url") + 1].rsplit("/", 1)[1]})
+        if tuple(argumente[:2]) == ("project", "item-edit"):
+            nummer = int(argumente[argumente.index("--id") + 1].removeprefix("item"))
+            spalte = argumente[argumente.index("--single-select-option-id") + 1].removeprefix("opt ")
+            (self.issues[nummer] if nummer in self.issues else self.prs[nummer])[-1] = spalte
+            return ""
+        abfrage = argumente[3].removeprefix("query=")
+        self.abfragen.append(abfrage)
+        werte = {n: w for n, (_, w) in variablen(argumente).items()}
+        fehlend = []
+        if abfrage == b.FRAGE_PROJEKT:
+            daten = {"user": {"projectV2": {"id": "projekt", "fields": {"nodes": feldliste()["fields"]}}}}
+        elif abfrage == b.FRAGE_EINE:
+            nummer = int(werte["nr"])
+            bekannt = nummer in self.issues or nummer in self.prs
+            daten = {"repository": {"issueOrPullRequest": self._inhalt(nummer) if bekannt else None}}
+            if not bekannt:
+                fehlend.append({"type": "NOT_FOUND", "path": ["repository", "issueOrPullRequest"]})
+        elif abfrage == b.FRAGE_PR:
+            nummer = int(werte["nr"])
+            daten = {"repository": {"pullRequest": {"state": self.prs[nummer][0],
+                                                    "closingIssuesReferences": self._refs(nummer)}}}
+        else:
+            karten = [eintrag(n, self.spalte(n), stand=self.issues[n][0]) for n in self.issues if self.spalte(n)]
+            karten += [eintrag(n, w[2], typ="PullRequest", stand=w[0]) for n, w in self.prs.items() if w[2]]
+            prs = [{"number": n, "title": "T", **self._karten(n), "closingIssuesReferences": self._refs(n)}
+                   for n, w in self.prs.items() if w[0] == "OPEN"]
+            repo = {"pullRequests": {"totalCount": len(prs), "nodes": prs}}
+            for name in re.findall(r"v(\d+): issueOrPullRequest", abfrage):
+                nummer = int(name)
+                bekannt = nummer in self.issues or nummer in self.prs
+                repo[f"v{name}"] = self._inhalt(nummer) if bekannt else None
+                if not bekannt:
+                    fehlend.append({"type": "NOT_FOUND", "path": ["repository", f"v{name}"]})
+            seite = {"totalCount": len(karten), "nodes": karten,
+                     "pageInfo": {"hasNextPage": False, "endCursor": "1"}}
+            daten = {"user": {"projectV2": {"seite": seite}}, "repository": repo}
+        antwort = {"data": {"rateLimit": {"cost": 1}, **daten}}
+        if fehlend:
+            raise b.Abbruch("gh api graphql: nicht gefunden", json.dumps({**antwort, "errors": fehlend}))
+        return json.dumps(antwort)
+
+
+class VorlagenAblaufTests(unittest.TestCase):
+    """Altlasten in vorlagen/offen blockieren nicht, neue Ordner setzt das Ereignis selbst."""
+
+    ORDNER = {1569: "1569-a", 1629: "1629-b", 1551: "1551-c"}
+
+    def altlasten(self):
+        return GitHub({1569: ("CLOSED", b.FERTIG), 1629: ("OPEN", b.PRUEFUNG), 1551: ("OPEN", b.ARBEIT)},
+                      {20: ("OPEN", [1629], None)})
+
+    def test_old_folders_are_reported_and_do_not_block(self):
+        gh = self.altlasten()
+        self.assertEqual([], b.pruefen(gh, b.Cache(None), self.ORDNER, HEUTE, True, False))
+        gemeldet = [s for s, _ in b.pruefen(gh, b.Cache(None), self.ORDNER, HEUTE, False, False)]
+        self.assertEqual(["ordner1551", "erledigt1569", "ordner1629"], gemeldet)
+
+    def test_a_new_folder_sets_the_card_and_nothing_is_left(self):
+        gh = self.altlasten()
+        self.assertEqual(0, lauf(gh, "--vorlage", "1551", "--anwenden")[0])
+        self.assertEqual(b.WARTET, gh.spalte(1551))
+        self.assertEqual([], b.pruefen(gh, b.Cache(None), self.ORDNER, HEUTE, True, False))
+        self.assertNotIn("ordner1551", [s for s, _ in b.pruefen(gh, b.Cache(None), self.ORDNER, HEUTE, False, False)])
+
+
+class AblaufTests(unittest.TestCase):
+    """Je Ereignis der Hook-Tabelle: erst das Ereignis, dann --pruefen ohne Fund."""
+
+    def ablauf(self, gh, *ereignis, ordner=None):
+        code, ausgabe = lauf(gh, *ereignis, "--anwenden")
+        self.assertEqual(0, code, ausgabe)
+        self.assertEqual([], b.pruefen(gh, b.Cache(None), ordner or {}, HEUTE, True, False))
+
+    def test_session_start_counts_only_an_open_issue(self):
+        gh = GitHub({5: ("CLOSED", b.FERTIG), 10: ("OPEN", b.BACKLOG)}, {20: ("OPEN", [10], None)})
+        code, ausgabe = lauf(gh, "--sitzung", "33111", "20", "5", "10", "--anwenden")
+        self.assertEqual(0, code, ausgabe)
+        self.assertEqual(b.ARBEIT, gh.spalte(10))
+        code, ausgabe = lauf(gh, "--sitzung", "33111", "20", "--anwenden")
+        self.assertEqual((0, True), (code, "Aenderungen: 0" in ausgabe), ausgabe)
+
+    def test_session_start(self):
+        gh = GitHub({10: ("OPEN", b.NAECHSTES)})
+        self.ablauf(gh, "--sitzung", "10")
+        self.assertEqual(b.ARBEIT, gh.spalte(10))
+
+    def test_session_start_for_rework_keeps_pruefung(self):
+        gh = GitHub({10: ("OPEN", b.PRUEFUNG)}, {20: ("OPEN", [10], None)})
+        self.ablauf(gh, "--sitzung", "10")
+        self.assertEqual(b.PRUEFUNG, gh.spalte(10))
+
+    def test_new_folder(self):
+        gh = GitHub({10: ("OPEN", b.ARBEIT)})
+        self.ablauf(gh, "--vorlage", "10", ordner={10: "10-x"})
+        self.assertEqual(b.WARTET, gh.spalte(10))
+
+    def test_new_folder_with_unknown_number(self):
+        gh = GitHub({})
+        self.ablauf(gh, "--vorlage", "999999", ordner={999999: "999999-x"})
+
+    def test_pr_create(self):
+        gh = GitHub({10: ("OPEN", b.ARBEIT)}, {20: ("OPEN", [10], None)})
+        self.ablauf(gh, "--pr", "20")
+        self.assertEqual(b.PRUEFUNG, gh.spalte(10))
+
+    def test_pr_create_without_issue(self):
+        gh = GitHub({}, {20: ("OPEN", [], None)})
+        self.ablauf(gh, "--pr", "20")
+        self.assertEqual(b.PRUEFUNG, gh.spalte(20))
+
+    def test_pr_create_for_a_closed_issue(self):
+        gh = GitHub({10: ("CLOSED", b.FERTIG)}, {20: ("OPEN", [10], None)})
+        self.ablauf(gh, "--pr", "20", ordner={10: "10-x"})
+        self.assertEqual(b.FERTIG, gh.spalte(10))
+        aenderungen, _ = b.plane([], {10: issue(10, offen=False), 20: pr(20)}, {20: {10}})
+        self.assertEqual([], aenderungen)
+
+    def test_pr_merge(self):
+        gh = GitHub({10: ("CLOSED", b.PRUEFUNG)}, {20: ("MERGED", [10], None)})
+        self.ablauf(gh, "--pr", "20", ordner={10: "10-x"})
+        self.assertEqual(b.FERTIG, gh.spalte(10))
+
+    def test_issue_close(self):
+        gh = GitHub({10: ("CLOSED", b.WARTET)})
+        self.ablauf(gh, "--geschlossen", "10", ordner={10: "10-x"})
+        self.assertEqual(b.FERTIG, gh.spalte(10))
 
 
 if __name__ == "__main__":

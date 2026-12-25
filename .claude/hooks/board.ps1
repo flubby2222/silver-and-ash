@@ -2,7 +2,7 @@
 #   PreToolUse Agent|Task     a new session needs an issue number; a building session sets "In Arbeit"
 #   PostToolUse Bash|PowerShell  gh pr create / gh pr merge / gh issue close move the card
 #   UserPromptSubmit          a message of the human: one line with the cards in "Wartet auf dich"
-#   Stop                      blocks while board, open PRs and vorlagen/offen contradict each other
+#   Stop                      blocks while board and open PRs contradict each other
 # A new folder vorlagen/offen/<nr>-... sets the card to "Wartet auf dich" (seen at the three events after PreToolUse).
 # Only the main session: no subagent (agent_id) and no session in a worktree (.git is a file there).
 # The rules and all access to GitHub are in tools/board.py. Only the number-less Agent call and a contradiction
@@ -53,26 +53,30 @@ function Sync-Folders {
     [IO.File]::WriteAllLines($file, [string[]]$keep)
 }
 
-# The issue a session is started for: "Issue #n" in the description, then in the prompt, else the first "#n".
-function Get-IssueNumber([string]$description, [string]$prompt) {
-    foreach ($pattern in '(?i)\bissue\s*#?(\d+)', '#(\d+)\b') {
+# The numbers a session may be started for, best first: "Issue #n" in the description, then in the prompt, then
+# every "#n". Six digits and more are colours like #331111, not numbers of this repository. board.py takes the
+# first one that is an open issue.
+function Get-IssueNumbers([string]$description, [string]$prompt) {
+    $numbers = @()
+    foreach ($pattern in '(?i)\bissue\s*#?(\d{1,5})\b', '#(\d{1,5})\b') {
         foreach ($text in $description, $prompt) {
-            $m = [regex]::Match($text, $pattern)
-            if ($m.Success) { return $m.Groups[1].Value }
+            foreach ($m in [regex]::Matches($text, $pattern)) {
+                if ($numbers -notcontains $m.Groups[1].Value) { $numbers += $m.Groups[1].Value }
+            }
         }
     }
-    return ''
+    return @($numbers | Select-Object -First 5)
 }
 
 function On-AgentStart($data) {
     $type = [string]$data.tool_input.subagent_type
     if ($readOnlyAgents -contains $type) { exit 0 }
-    $nr = Get-IssueNumber ([string]$data.tool_input.description) ([string]$data.tool_input.prompt)
-    if (-not $nr) {
+    $numbers = @(Get-IssueNumbers ([string]$data.tool_input.description) ([string]$data.tool_input.prompt))
+    if ($numbers.Count -eq 0) {
         [Console]::Error.WriteLine("Board: Der Auftrag nennt keine Issue-Nummer. Jede Sitzung gehoert zu einem Issue: '#<nr>' in Beschreibung oder Auftrag schreiben (frei nur fuer $($readOnlyAgents -join ', ')).")
         exit 2
     }
-    if ($checkingAgents -notcontains $type) { [void](Set-Card @('--sitzung', $nr)) }
+    if ($checkingAgents -notcontains $type) { [void](Set-Card (@('--sitzung') + $numbers)) }
 }
 
 # The part of a command line that belongs to "gh <what> <verb>", or $null. Another repository (-R) gives $null.
@@ -147,7 +151,7 @@ function On-Stop($data) {
     if ($new.Count -eq 0) { return }
     [IO.File]::WriteAllLines($file, [string[]](@($told) + $new))
 
-    $tail = ' -> Karte setzen oder Ordner aufraeumen (python tools/board.py --pruefen).'
+    $tail = ' -> Karte setzen (python tools/board.py --pruefen).'
     $line = 'Board widerspricht sich: ' + ($texts -join '; ')
     if ($line.Length + $tail.Length -gt $lineMax) { $line = $line.Substring(0, $lineMax - $tail.Length - 4) + ' ...' }
     [Console]::Error.WriteLine($line + $tail)

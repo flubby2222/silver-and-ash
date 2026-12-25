@@ -89,17 +89,17 @@ python tools/board.py --pruefen
 
 Das Skript ändert nie ein Datum und löscht oder archiviert nie eine Karte. Nur **gemeldet**, nicht verschoben, werden: *Prüfung* ohne offenen PR und ein offenes Issue in *Fertig*. Ein PR gilt nur dann als „schließt das Issue“, wenn GitHub die Verknüpfung kennt (`Closes #<nr>` in einem PR gegen `main`); ein gestapelter PR gegen einen anderen Branch zählt als PR ohne Issue.
 
-**`--pruefen`** (Exitcode 3, wenn etwas gefunden ist) meldet: *Prüfung* ohne offenen PR; offener PR, dessen Issue weder in *Prüfung* noch in *Wartet auf dich* steht; Ordner `vorlagen/offen/<nr>-…` ohne Karte in *Wartet auf dich*; Karte dort, deren Issue zu ist; dazu *In Arbeit* oder *Als Nächstes* mit überschrittenem *Fällig*. Der Ordner liegt neben `tools/`, sonst `--vorlagen <Pfad>`.
+**`--pruefen`** (Exitcode 3, wenn etwas gefunden ist) meldet: *Prüfung* ohne offenen PR; offener PR, dessen Issue weder in *Prüfung* noch in *Wartet auf dich* steht; Karte in *Wartet auf dich*, deren Issue zu ist. Als Hinweise, die den `Stop`-Hook nicht blockieren: Ordner `vorlagen/offen/<nr>-…` eines offenen Issues ohne Karte in *Wartet auf dich* (ob etwas in diesem Zug vorgelegt wurde, ist nicht sicher erkennbar; neue Ordner setzt der Hook selbst), Ordner eines geschlossenen Issues („vorlegen oder nach dem Urteil löschen“), Ordner, dessen Nummer kein Issue ist, und *In Arbeit* oder *Als Nächstes* mit überschrittenem *Fällig*. Ein offener PR, der nur geschlossene Issues nennt, ist kein Widerspruch: Deren Karten bleiben in *Fertig*. Der Ordner liegt neben `tools/`, sonst `--vorlagen <Pfad>`.
 
 **Hooks** (`.claude/hooks/board.ps1`, Prüfskript ohne Netz: `tools/board-hooks.tests.ps1`). Sie wirken nur in der Hauptsitzung, nicht in Subagenten und nicht in Sitzungen in einem Worktree, und sagen nur bei einem Fehler oder einer Aufgabe etwas (eine Zeile, höchstens 300 Zeichen).
 
 | Ereignis | Wirkung |
 | --- | --- |
-| Leitung startet eine Sitzung (`Agent`) | ohne Issue-Nummer blockiert (frei: `Explore`, `Plan`, `claude-code-guide`, `web-fetch`, `fork`); außer bei `reviewer` und `tester` geht die Karte auf *In Arbeit* |
+| Leitung startet eine Sitzung (`Agent`) | ohne Issue-Nummer blockiert (frei: `Explore`, `Plan`, `claude-code-guide`, `web-fetch`, `fork`); außer bei `reviewer` und `tester` geht die Karte aus *Backlog* oder *Als Nächstes* auf *In Arbeit* (*Prüfung* und *Wartet auf dich* bleiben) |
 | neuer Ordner `vorlagen/offen/<nr>-…` (bemerkt beim nächsten Befehl, bei der nächsten Nachricht oder am Zugende) | *Wartet auf dich* |
 | `gh pr create`, `gh pr merge`, `gh issue close` | *Prüfung*, nach dem Merge *Fertig* |
 | Nachricht des Menschen | eine Zeile mit den Karten aus *Wartet auf dich* |
-| Zug beenden (`Stop`) | blockiert bei einem Widerspruch wie oben (ohne *Fällig*), denselben je Zug nur einmal; ohne Netz lässt er durch und sagt es |
+| Zug beenden (`Stop`) | blockiert bei einem Widerspruch wie oben (ohne die Hinweise), denselben je Zug nur einmal; ohne Netz lässt er durch und sagt es |
 
 Den Merge durch Auto-Merge und die Befehle von Subagenten sieht kein Hook; das fängt die Prüfung am Zugende. *Wartet auf dich* überschreiben weder ein offener PR noch ein Sitzungsstart; das löst die Leitung.
 
