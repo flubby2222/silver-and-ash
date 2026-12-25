@@ -44,6 +44,12 @@ public interface ILevelSolid : ISolid
     GroundCircle? WayRound { get; }
 
     /// <summary>
+    /// The directions (X, Z; length 1) from the middle of <see cref="WayRound"/> in which a walker gets into it, between
+    /// the parts of the solid, like the open sides of a teleporter (issue #1611). Empty for a solid that is full inside.
+    /// </summary>
+    IReadOnlyList<Vector2> Openings => [];
+
+    /// <summary>
     /// True if no straight way of the grid search (<see cref="Pathfinder.CanWalkStraight"/>) leads over
     /// <paramref name="point"/> (X, Z). False everywhere for a solid with a <see cref="WayRound"/>: the ways lead through
     /// it, and the walker goes round it.

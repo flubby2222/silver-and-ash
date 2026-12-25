@@ -54,7 +54,7 @@ internal static class CourseScenes
     /// <summary>One scene per station, in the order of <see cref="TestCourse.Stations"/>.</summary>
     public static PhotoScene[] All() =>
     [
-        new("course-1-arms", "Station 1 of the test course from its south-west corner: every weapon in two rows by the north wall, the Leech on the south wall, the start teleporter on the way and the sign (issues #718, #722, #204).",
+        new("course-1-arms", "Station 1 of the test course from its south-west corner: every weapon in two rows by the north wall, the Leech on the south wall, the start teleporter beside the way and the sign (issues #718, #722, #204).",
             studio => Settled(Within(studio, 0, ArmsShot))),
         new("course-1-arms-row", "Station 1 of the test course close to its two rows of weapons by the north wall, from the way northwards and down at them (issues #736, #204).",
             studio => Settled(Within(studio, 0, ArmsRowShot))),

@@ -267,6 +267,8 @@ public sealed class Level
                 throw new ArgumentException($"The column at {column.X}/{column.Z} m does not stand on an open cell.", parameter);
             case StairsBody stairs when !IsOnOpenCell(stairs.X, stairs.Z):
                 throw new ArgumentException($"The staircase at {stairs.X}/{stairs.Z} m does not stand on an open cell.", parameter);
+            case TeleporterBody body when !IsOnOpenCell(body.X, body.Z) || !float.IsFinite(body.Floor):
+                throw new ArgumentException($"The teleporter at {body.X}/{body.Z} m does not stand on an open cell.", parameter);
             case BossPortal portal when !IsInside(portal.X, portal.Z) || !float.IsFinite(portal.Floor):
                 throw new ArgumentException($"The portal at {portal.X}/{portal.Z} m does not lie inside the level.", parameter);
         }
