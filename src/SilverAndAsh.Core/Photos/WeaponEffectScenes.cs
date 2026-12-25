@@ -41,7 +41,7 @@ internal static class WeaponEffectScenes
                 Input = tick => PlayerInput.None with { Interact = tick == 0 },
             }),
         new("effect-room", "The start room of level 0: the hunting axe with Flame in hand, the club with Marked it was swapped for at the feet, with prompt, card and stats (issue #1580).",
-            studio => new PhotoSetup(InTheStartRoom(studio)) { Ticks = 300 }),
+            studio => new PhotoSetup(InTheStartRoom(studio)) { Ticks = 220 }),
     ];
 
     private static GameWorld Lying(PhotoStudio studio, WeaponKind weapon, StatusKind effect)
@@ -62,12 +62,13 @@ internal static class WeaponEffectScenes
         world.Player.EquipMelee(WeaponKind.Club);
         world.Player.Equip(1, WeaponKind.Rifle);
         world.Player.Equip(2, WeaponKind.Blunderbuss);
-        world.Player.Stow(WeaponKind.HuntersAxe);
+        // The card covers the places right of the one pointed at: the whip stands left of it, so every effect stays in view.
         world.Player.Stow(WeaponKind.Whip);
+        world.Player.Stow(WeaponKind.HuntersAxe);
         return new PhotoSetup(world)
         {
             MarkStyle = style,
-            InventoryPointed = new InventoryClick(InventoryPlace.Bag, 0),
+            InventoryPointed = new InventoryClick(InventoryPlace.Bag, 1),
             Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
         };
     }
