@@ -50,9 +50,14 @@ public class BossLootSweepTests
     {
         if (givesTwoPieces)
         {
-            // Issue #1042: in these levels no chest outside the secret rooms gives equipment, so Gorm really gives two
-            // pieces - the second one lies at the fourth place, which the sweep checks like the others.
-            var run = LootReport.Run(Templates, Balance.Default, seed, seed).Single();
+            // Issue #1042: without a chest outside the secret rooms that gives equipment Gorm really gives two pieces - the
+            // second one lies at the fourth place, which the sweep checks like the others. Since issue #1568 the standard
+            // treasure chests always give, so this is a level without treasure chests.
+            var noTreasureChests = Balance.Default with
+            {
+                Chests = Balance.Default.Chests with { TreasureChestsMin = 0, TreasureChestsMax = 0 },
+            };
+            var run = LootReport.Run(Templates, noTreasureChests, seed, seed).Single();
             Assert.Equal(2, run.Pieces.Count(piece => piece.Source == LootReport.Gorm));
         }
 

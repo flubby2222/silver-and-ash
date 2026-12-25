@@ -129,14 +129,16 @@ public static class PhotoScenes
             studio => new PhotoSetup(studio.Well(spent: false, cells: 5))),
         new("well-spent-10m", "Sirius' Relief 10 m away, spent (issue #1423).",
             studio => new PhotoSetup(studio.Well(spent: true, cells: 5))),
-        new("teleporter-locked-3m", "A teleporter not found yet, 3 m away: dark crystal (issue #480).",
+        new("teleporter-locked-3m", "A teleporter not found yet, 3 m away: blind silver, ash in the bowls (issues #480, #1575).",
             studio => new PhotoSetup(studio.TeleporterHall(3f, unlocked: false))),
-        new("teleporter-unlocked-3m", "A found teleporter 3 m away: its crystal shines by itself (issue #480).",
+        new("teleporter-unlocked-3m", "A found teleporter 3 m away: cold flames in the bowls, the mirrors shine (issues #480, #1575).",
             studio => new PhotoSetup(studio.TeleporterHall(3f, unlocked: true))),
         new("teleporter-locked-10m", "A teleporter not found yet, 10 m away (issue #480).",
             studio => new PhotoSetup(studio.TeleporterHall(10f, unlocked: false))),
-        new("teleporter-unlocked-10m", "A found teleporter 10 m away: the crystal still shines through the dark (issue #480).",
+        new("teleporter-unlocked-10m", "A found teleporter 10 m away: the flames still show through the dark (issues #480, #1575).",
             studio => new PhotoSetup(studio.TeleporterHall(10f, unlocked: true))),
+        new("teleporter-in-use", "Standing on a found teleporter, looking at the tall mirror: the flames stand high, a way opens in the glass (issue #1575).",
+            studio => new PhotoSetup(studio.OnTeleporter())),
         new("teleporter-hint", "On the start-hall teleporter of level 0 with every teleporter found: the hint [T] Travel (issue #480).",
             studio => new PhotoSetup(studio.AtStartTeleporter(sealBossGate: false))),
         new("menu-travel", "The destination choice on the start-hall teleporter: map, marks, Boss Gate chosen (issue #480).",
@@ -587,6 +589,13 @@ public static class PhotoScenes
                 Ticks = 600,
                 StopWhen = world => world.Gorm is { IsInPhase2: true, State: GormState.Roaring, StateProgress: >= 0.95f },
             }),
+        new("gorm-roar-deflect", "Gorm roaring into phase 2, 6 m away: a pistol shot has just bounced off him - the cold sheen on him and the sparks where it struck (issue #1584).",
+            studio => new PhotoSetup(HalfHealth(studio.BeforeGorm(6f)))
+            {
+                Ticks = 90,
+                Input = tick => PlayerInput.None with { Shoot = tick == 45 },
+                StopWhen = world => world.Events.Any(gameEvent => gameEvent is AttackDeflected),
+            }),
         new("gorm-stones-early", "Gorm in phase 2 has just shaken six stones loose: their landing zones on the floor, a ring each with the disc inside a third full, seen at eye height in his boss room (issue #1045).",
             studio => GormStones(studio, 0.33f)),
         new("gorm-stones-late", "The same stones shortly before they land: the discs nearly fill their rings (issue #1045).",
@@ -730,6 +739,18 @@ public static class PhotoScenes
                 InventoryScroll = Enum.GetValues<ItemKind>().Length,
                 Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
             }),
+        new("inventory-card-weapon", "The equipment page with the pointer on the rifle in the bag: its card beside the pointer (issue #1576).",
+            studio => new PhotoSetup(FullBag(AllWeapons(studio.StartRun())))
+            {
+                InventoryPointed = new InventoryClick(InventoryPlace.Bag, 2),
+                Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
+            }),
+        new("inventory-card-item", "The equipment page with the pointer on the second line of the item list: the card of that item (issue #1576).",
+            studio => new PhotoSetup(ManyItems(studio.StartRun()))
+            {
+                InventoryItemPointed = 1,
+                Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
+            }),
         new("map", "The map page of the menu (Tab) early in a run: values and five chosen boons on the right, the map left of them (issues #347, #348, #1261).",
             studio => new PhotoSetup(WithBoons(studio.StartRun()))
             {
@@ -830,11 +851,27 @@ public static class PhotoScenes
                 Ticks = 900,
                 StopWhen = world => world.CryptWardens[0].LastRelease is { Age: >= 9 },
             }),
+        new("crypt-warden-ring-heal", "A crypt warden's light ring healing one wounded ghoul 4.8 m away: the crosses over it and the sparks running in (issue #1608).",
+            studio => CryptWardenHeals(studio, 1)),
+        new("crypt-warden-ring-heal-three", "A crypt warden's light ring healing three wounded ghouls at once: a healing sign over each (issue #1608).",
+            studio => CryptWardenHeals(studio, 3)),
+        new("crypt-warden-ring-heal-start", "The same ring as the wave just reaches the wounded ghoul: the body brightens, the first cross at its head (issue #1608).",
+            studio => CryptWardenHeals(studio, 1, releaseAge: 19)),
+        new("crypt-warden-ring-heal-warden", "A crypt warden's light ring healing a second, wounded warden behind it: the sign over its head (issue #1608).",
+            studio => CryptWardenHeals(studio, 0, releaseAge: 37, secondWarden: true)),
         new("model-probe-4m", "One target on a bare floor, 4 m away - stands in for a model under game conditions.",
             studio => new PhotoSetup(studio.Arena('G', 4)) { IsModelProbe = true }),
         new("model-probe-10m", "One target on a bare floor, 10 m away - stands in for a model under game conditions.",
             studio => new PhotoSetup(studio.Arena('G', 10)) { IsModelProbe = true }),
     ];
+
+    // The picture some ticks after the ring went out, by default when the signs over the healed are full (issue #1608).
+    private static PhotoSetup CryptWardenHeals(PhotoStudio studio, int hurt, int releaseAge = 37, bool secondWarden = false) =>
+        new(studio.ArenaCryptWardenRingHeal(hurt, secondWarden))
+        {
+            Ticks = 900,
+            StopWhen = world => world.CryptWardens[0].LastRelease is { } release && release.Age >= releaseAge,
+        };
 
     // No blow on a crypt warden is critical by itself (it has no head zone, and the combo gives none since issue #1593): a
     // rule of this scene makes the blade's so, as a boon will (issue #1551).
@@ -855,6 +892,8 @@ public static class PhotoScenes
     [
         new("equipment-rifle", "The rifle (Rare) lying in the showroom, 0.8 m away: \"[F] Take Rifle (Rare)\" in bone white (issues #317, #832).",
             studio => new PhotoSetup(BeforeEquipment(studio, piece => piece is WeaponPiece { Weapon: WeaponKind.Rifle }))),
+        new("equipment-swap", "The rifle within reach with every place taken: \"[F] Swap Pistol for Rifle (Rare)\" and \"[F] Swap\" on its card (issue #1576).",
+            studio => new PhotoSetup(NoRoom(BeforeEquipment(studio, piece => piece is WeaponPiece { Weapon: WeaponKind.Rifle })))),
         .. EquipmentTierScenes(),
         .. EquipmentWeaponScenes(),
         new("menu-levelup-equipment", "The rifle within reach while the level up window is open (issue #1311): the window alone, no card and no stat panel of the rifle behind it.",
@@ -1788,6 +1827,14 @@ public static class PhotoScenes
         gorm.TakeDamage(gorm.MaxHealth / 2, events);
         gorm.BeginPhase2(events);
         return world;
+    }
+
+    // Every ranged place and every place of the bag taken, so a weapon from the floor can only swap (issue #1576).
+    private static GameWorld NoRoom(GameWorld world)
+    {
+        world.Player.Equip(1, WeaponKind.Blunderbuss);
+        world.Player.Equip(2, WeaponKind.StakeCrossbow);
+        return FullBag(world);
     }
 
     private static GameWorld FullBag(GameWorld world)

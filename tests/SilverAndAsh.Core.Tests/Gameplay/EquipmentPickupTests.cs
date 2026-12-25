@@ -101,24 +101,26 @@ public class EquipmentPickupTests
     }
 
     [Fact]
-    public void With_a_full_bag_a_weapon_stays_lying_and_the_prompt_says_why()
+    public void With_no_room_a_ranged_weapon_swaps_with_the_one_in_the_hand_and_the_prompt_says_so()
     {
-        // Full bag and all ranged places taken (issue #434: a free ranged place would still take the rifle).
+        // Full bag and all ranged places taken (issue #434: a free ranged place would still take the rifle). Then F swaps
+        // the rifle with the pistol in the hand (issue #1576).
         var world = World(weapons: [new ExhibitWeapon(WeaponKind.Rifle, Feet)]);
         FillBag(world.Player);
         FillRangedPlaces(world.Player);
         LookAtFeet(world.Player);
         var bag = world.Player.Bag;
-        var ranged = world.Player.RangedSlots.ToList();
+        var others = world.Player.RangedSlots.Skip(1).ToList();
 
-        var target = world.InteractionTarget(world.Player);
+        var offer = world.InteractionTarget(world.Player)!.OfferFor(world.Player);
         world.Tick(PressF);
 
-        Assert.Equal(new InteractionOffer("Inventory full", false, ItemTier.Rare), target!.OfferFor(world.Player));
-        Assert.Single(world.EquipmentDrops);
+        Assert.Equal(new InteractionOffer("Swap Pistol for Rifle (Rare)", true, ItemTier.Rare, Swaps: true), offer);
+        Assert.Equal(WeaponKind.Pistol, Assert.IsType<WeaponDrop>(Assert.Single(world.EquipmentDrops)).Kind);
+        Assert.Equal(WeaponKind.Rifle, world.Player.Ranged.Kind);
         Assert.Equal(bag, world.Player.Bag);
-        Assert.Equal(ranged, world.Player.RangedSlots);
-        Assert.DoesNotContain(world.Events, gameEvent => gameEvent is EquipmentTaken);
+        Assert.Equal(others, world.Player.RangedSlots.Skip(1));
+        Assert.Single(world.Events.OfType<EquipmentTaken>());
     }
 
     [Fact]
@@ -176,16 +178,18 @@ public class EquipmentPickupTests
     }
 
     [Fact]
-    public void A_full_bag_leaves_a_melee_weapon_lying_even_with_free_ranged_places()
+    public void With_a_full_bag_a_melee_weapon_swaps_with_the_one_in_the_hand_even_with_free_ranged_places()
     {
         var world = World(weapons: [new ExhibitWeapon(WeaponKind.Club, Feet)]);
         FillBag(world.Player);
         LookAtFeet(world.Player);
+        var offer = world.EquipmentDrops[0].OfferFor(world.Player);
 
         world.Tick(PressF);
 
-        Assert.Equal(new InteractionOffer("Inventory full", false, ItemTier.Common), world.EquipmentDrops[0].OfferFor(world.Player));
-        Assert.Single(world.EquipmentDrops);
+        Assert.Equal(new InteractionOffer("Swap Silver Blade for Club (Common)", true, ItemTier.Common, Swaps: true), offer);
+        Assert.Equal(WeaponKind.SilverBlade, Assert.IsType<WeaponDrop>(Assert.Single(world.EquipmentDrops)).Kind);
+        Assert.Equal(WeaponKind.Club, world.Player.Melee);
         Assert.Equal([WeaponKind.Pistol, null, null], world.Player.RangedSlots.Select(slot => slot?.Kind));
     }
 
@@ -200,7 +204,7 @@ public class EquipmentPickupTests
         var drop = new WeaponDrop(1, WeaponKind.Rifle, Feet);
         var fullBefore = full.RangedSlots.ToList();
 
-        Assert.Equal(new InteractionOffer("Inventory full", false, ItemTier.Rare), drop.OfferFor(full));
+        Assert.Equal(new InteractionOffer("Swap Pistol for Rifle (Rare)", true, ItemTier.Rare, Swaps: true), drop.OfferFor(full));
         Assert.Equal(new InteractionOffer("Take Rifle (Rare)", true, ItemTier.Rare), drop.OfferFor(free));
         Assert.False(full.PickUp(drop.Kind, drop.Ranged));
         Assert.True(free.PickUp(drop.Kind, drop.Ranged));
@@ -231,24 +235,23 @@ public class EquipmentPickupTests
     }
 
     [Fact]
-    public void A_dropped_ranged_weapon_comes_back_with_its_magazine()
+    public void A_ranged_weapon_swapped_away_comes_back_with_its_magazine()
     {
-        var world = new GameWorld(LevelParser.Parse(Map), 1);
-        world.Player.Equip(1, WeaponKind.Rifle);
-        var rifle = world.Player.RangedSlots[1]!;
+        var world = World(weapons: [new ExhibitWeapon(WeaponKind.Blunderbuss, Feet)]);
+        world.Player.Equip(0, WeaponKind.Rifle);
+        var rifle = world.Player.Ranged;
         rifle.Magazine.TryTake();
-        world.Tick(Toggle);
-        world.Tick(PlayerInput.None with { InventoryClick = new InventoryClick(InventoryPlace.Ranged, 1, Drop: true) });
-        world.Tick(Toggle);
-        RunTicks(world, PlayerInput.None, SimulationClock.TicksPerSecond);
+        FillBag(world.Player);
+        FillRangedPlaces(world.Player);
         LookAtFeet(world.Player);
+        world.Tick(PressF);
+        RunTicks(world, PlayerInput.None, SimulationClock.TicksPerSecond);
 
         world.Tick(PressF);
 
-        // Its place 1 became free when it was dropped, so it goes back there (issue #434), not into the bag.
-        Assert.Empty(world.EquipmentDrops);
-        Assert.Same(rifle, world.Player.RangedSlots[1]);
-        Assert.All(world.Player.Bag, Assert.Null);
+        // The rifle comes back into the hand, and the blunderbuss lies there again (issue #1576).
+        Assert.Equal(WeaponKind.Blunderbuss, Assert.IsType<WeaponDrop>(Assert.Single(world.EquipmentDrops)).Kind);
+        Assert.Same(rifle, world.Player.Ranged);
         Assert.Equal(rifle.Magazine.Size - 1, rifle.Magazine.Rounds);
     }
 

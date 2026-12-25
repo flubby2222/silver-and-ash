@@ -16,8 +16,20 @@ public class SurfaceVariantsTests
         new(() => Enumerable.Range(0, ManySeeds).Select(seed => LevelGenerator.Generate(Rooms, seed, Layout)).ToArray());
 
     // The levels as a run builds them for the well: Sirius' Relief placed with the balancing values of the game.
+    // Since issue #1571 the generator puts it into treasure rooms only, so the same levels follow once more with a well
+    // set into the start room by hand (as the test course sets its well): the rule "the room of the well may have the
+    // rich ceilings" holds for any kind of room.
     private static readonly Lazy<GeneratedLevel[]> ManyLevelsWithWell =
-        new(() => ManyLevels.Value.Select(level => WellPlacement.Place(level, Balance.Default.Well)).ToArray());
+        new(() => ManyLevels.Value.Select(level => WellPlacement.Place(level, Balance.Default.Well))
+            .Concat(ManyLevels.Value.Select(WithWellInTheStartRoom))
+            .ToArray());
+
+    private static GeneratedLevel WithWellInTheStartRoom(GeneratedLevel level)
+    {
+        var start = level.Rooms.First(room => room.Kind == RoomKind.Start);
+        var (x, z) = start.FloorCells[0];
+        return level with { Well = new WellPlan(x, z, start.Index) };
+    }
 
     [Fact]
     public void The_same_seed_gives_the_same_choice()

@@ -112,6 +112,13 @@ public sealed class HandCombo
         }
 
         RunOn(events);
+        Follow(happened, events);
+    }
+
+    // What happened to the reload, without a tick of its own: also for what the world does to the player's weapons after
+    // their tick - a swap off the floor breaks a reload off then (issue #1576).
+    internal void Follow(IEnumerable<GameEvent> happened, ICollection<GameEvent> events)
+    {
         foreach (var gameEvent in happened)
         {
             FollowReload(gameEvent, events);
