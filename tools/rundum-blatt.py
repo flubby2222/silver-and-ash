@@ -27,11 +27,12 @@ Beispiele:
   Hand nah:        ... -- figur.glb out --ansichten 0,180,270,90 --ziel 0.43,1.37,0.07 --ausschnitt 0.35 --width 450 --height 500
   Taille alt/neu:  ... -- neu.glb out --ansichten 0,90,180,315:20 --ziel 0,0.98,0 --ausschnitt 0.9 --vergleich alt.glb
 """
+import os as _os, sys as _sys; _sys.path.append(_os.path.dirname(_os.path.abspath(__file__)))
+import arbeitsordner  # noqa: E402,F401  temporary files go to tmp/t of this worktree (#1563)
 import argparse
 import math
 import os
 import sys
-import tempfile
 
 import bpy
 import numpy as np
@@ -149,7 +150,7 @@ light("rim", "AREA", 600, (0.5, 4.0, 2.5), 3)
 light("top", "AREA", 250, (0, 0, 5), 4)
 
 cam.parent = rig
-tmp = args.out if args.keep_single else tempfile.mkdtemp()
+tmp = args.out if args.keep_single else arbeitsordner.neu("rundum_")
 if args.ansichten:
     views = []
     for t in args.ansichten.split(","):
