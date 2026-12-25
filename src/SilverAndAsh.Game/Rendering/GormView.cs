@@ -17,9 +17,9 @@ internal interface IGormView
 
     /// <summary>
     /// One tick of the world has passed (not while it stands still): the poses of hammer, swing and throw and his death
-    /// count in ticks. <paramref name="level"/>: as it is now - where he dies, he slides out of its stone.
+    /// count in ticks.
     /// </summary>
-    void Tick(Gorm? gorm, Level level);
+    void Tick(Gorm? gorm);
 
     /// <summary>
     /// Lets <paramref name="frameSeconds"/> pass for what counts in seconds (the boxes' fall). With the other views'
@@ -98,7 +98,7 @@ internal sealed class PlaceholderGormView : IGormView
     }
 
     // The placeholder has no blows that count in ticks.
-    public void Tick(Gorm? gorm, Level level)
+    public void Tick(Gorm? gorm)
     {
     }
 
@@ -143,7 +143,7 @@ internal sealed class PlaceholderGormView : IGormView
             Matrix4x4.CreateRotationX(GormCorpse.FallAngle * fall) *
             Matrix4x4.CreateTranslation(0f, GormCorpse.Lift * fall, 0f) *
             Matrix4x4.CreateRotationY(yaw) *
-            Matrix4x4.CreateTranslation(gorm.Position);
+            Matrix4x4.CreateTranslation(gorm.Position + (gorm.CorpseSlide * fall));
 
         var flashColor = _flashIsCritical ? CriticalFlashColor : FlashColor;
         Color Shown(Color color) => _flash > 0f ? Blend(color, flashColor, _flash) : color;

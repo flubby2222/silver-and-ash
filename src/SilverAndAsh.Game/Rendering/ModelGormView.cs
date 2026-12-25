@@ -3,7 +3,6 @@ using Raylib_cs;
 using SilverAndAsh.Core;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
-using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Game.Rendering;
 
@@ -90,7 +89,7 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
         }
     }
 
-    public void Tick(Gorm? gorm, Level level)
+    public void Tick(Gorm? gorm)
     {
         if (gorm is null)
         {
@@ -104,7 +103,7 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
         }
         else if (gorm.IsDead)
         {
-            Die(gorm, level);
+            Die(gorm);
         }
     }
 
@@ -227,7 +226,7 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
     }
 
     // The tick of his death: the fall starts from the pose he was last drawn in (from his rest if he never was).
-    private void Die(Gorm gorm, Level level)
+    private void Die(Gorm gorm)
     {
         if (!_drawnAlive)
         {
@@ -238,7 +237,7 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
 
         _death = new GormDeathPlay(_alive);
         _deathTicks = 0;
-        _wayOut = GormCorpse.Slide(level, null, gorm.Position, gorm.Facing);
+        _wayOut = gorm.CorpseSlide;
     }
 
     public void DrawEffects(Gorm gorm)

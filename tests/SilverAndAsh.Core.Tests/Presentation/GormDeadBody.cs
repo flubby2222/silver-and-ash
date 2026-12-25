@@ -15,12 +15,17 @@ internal static class GormDeadBody
         GlbVertices.TrianglesOfParts(File.ReadAllBytes(RepositoryFiles.Find("assets/models/gorm.glb")));
 
     /// <summary>The corners of the body in the world, three per triangle, for a Gorm who died at <paramref name="at"/>.</summary>
-    public static Vector3[] Triangles(Level level, Vector3 at, Vector3 facing)
+    public static Vector3[] Triangles(Level level, Vector3 at, Vector3 facing) =>
+        LyingAt(at + GormCorpse.Slide(level, null, at, facing), facing);
+
+    /// <summary>The same for a dead <paramref name="gorm"/> of a world, moved as his view moves him: by <see cref="Gorm.CorpseSlide"/>.</summary>
+    public static Vector3[] Drawn(Gorm gorm) => LyingAt(gorm.Position + gorm.CorpseSlide, gorm.Facing);
+
+    private static Vector3[] LyingAt(Vector3 lies, Vector3 facing)
     {
         var frames = new Matrix4x4[GormPose.BodyPartCount];
         GormDeath.Frames(GormDeath.LastTick, frames);
-        var place = Matrix4x4.CreateRotationY(MathF.Atan2(facing.X, facing.Z))
-            * Matrix4x4.CreateTranslation(at + GormCorpse.Slide(level, null, at, facing));
+        var place = Matrix4x4.CreateRotationY(MathF.Atan2(facing.X, facing.Z)) * Matrix4x4.CreateTranslation(lies);
         return
         [
             .. Enumerable.Range(0, GormPose.BodyPartCount)

@@ -52,7 +52,7 @@ Wo die Beute liegt: Ausrüstung rechts, Silber links neben der Stelle, an der Go
 
 ## Tod (ist so)
 
-Gorm sinkt auf die Knie und schlägt nach vorn aufs Gesicht; die Keule fliegt ihm zur Linken davon, die Kette bleibt liegen ([GormDeath.cs](../../src/SilverAndAsh.Core/Presentation/GormDeath.cs), Bewegung von Astra). Aus jeder Haltung, auch mitten im Angriff, geht er in den Fall über ([GormDeathPlay.cs](../../src/SilverAndAsh.Core/Presentation/GormDeathPlay.cs)). Die Leiche bedeckt den Boden vor der Stelle, an der er stand; läge sie in Wand, Säule oder Treppe, rutscht sie heraus, wie beim Ghul ([GormCorpse.cs](../../src/SilverAndAsh.Core/Gameplay/GormCorpse.cs)). Stirbt er genau dort, wo die Treppe aufsteigt, wächst sie durch ihn hindurch.
+Gorm sinkt auf die Knie und schlägt nach vorn aufs Gesicht; die Keule fliegt ihm zur Linken davon, die Kette bleibt liegen ([GormDeath.cs](../../src/SilverAndAsh.Core/Presentation/GormDeath.cs), Bewegung von Astra). Aus jeder Haltung, auch mitten im Angriff, geht er in den Fall über ([GormDeathPlay.cs](../../src/SilverAndAsh.Core/Presentation/GormDeathPlay.cs)). Die Leiche bedeckt den Boden vor der Stelle, an der er stand; läge sie in Wand, Säule, Treppe oder im Stein des Bosstor-Portals, rutscht sie heraus, wie beim Ghul ([GormCorpse.cs](../../src/SilverAndAsh.Core/Gameplay/GormCorpse.cs)). Wohin, steht im Tick seines Todes einmal fest, solange das Tor noch zu ist; Beute und Darstellung benutzen denselben Wert ([Gorm.Corpse.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.Corpse.cs)). Stirbt er genau dort, wo die Treppe aufsteigt, wächst sie durch ihn hindurch.
 
 ## Ungeprüft
 

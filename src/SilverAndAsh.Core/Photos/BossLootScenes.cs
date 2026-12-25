@@ -42,7 +42,7 @@ internal static class BossLootScenes
     {
         var world = studio.AfterGorm(6f, KeepsItsSilver(studio));
         var gorm = world.Gorm!;
-        var lies = gorm.Position + GormCorpse.Slide(world.Level, null, gorm.Position, gorm.Facing);
+        var lies = gorm.Position + gorm.CorpseSlide;
         var place = lies + (gorm.Facing * (GormCorpse.Length + metres));
 
         world.Player.PlaceAt(place with { Y = world.Level.CellAt(place).FloorHeight });

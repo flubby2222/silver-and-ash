@@ -64,7 +64,7 @@ internal sealed class RunEvents
         if (worldWentOn)
         {
             session.BatView.Tick(session.GameWorld.Bats);
-            session.GormView.Tick(session.GameWorld.Gorm, session.GameWorld.Level);
+            session.GormView.Tick(session.GameWorld.Gorm);
         }
 
         // Once per tick, like the events: the edge effects count in ticks (issue #370).

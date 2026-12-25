@@ -87,10 +87,12 @@ public static class BossLootPlacement
     /// free only if no piece placed before lies there. The last resorts, where a search finds nothing (a boss room too
     /// small): within his body's radius, where his own body kept the walls away - the piece
     /// <see cref="UnderGormDistance"/> behind where he stood, the vial as far before it (under him), the silver right
-    /// on it.
+    /// on it. <paramref name="slide"/>: how far his body lies from where he stood (<see cref="Gorm.CorpseSlide"/>);
+    /// without it, it is worked out from <paramref name="level"/>.
     /// </summary>
     public static GormLootPlaces Places(
-        Level level, IReadOnlySet<(int X, int Z)>? bossCells, Vector3 gormPosition, Vector3 gormFacing, float vialDistance)
+        Level level, IReadOnlySet<(int X, int Z)>? bossCells, Vector3 gormPosition, Vector3 gormFacing, float vialDistance,
+        Vector3? slide = null)
     {
         var equipment = BesideHisFeetClearOfTheArm(level, bossCells, gormPosition, gormFacing);
         (Vector3 Wanted, float HalfWidth, float Reach, Vector3 LastResort)[] pieces =
@@ -101,7 +103,7 @@ public static class BossLootPlacement
             // Issue #1042: the second piece of equipment, only used if Gorm must give both kinds; it never moves the others.
             (equipment - (gormFacing * ((2f * EquipmentReach) + PieceClearance)), EquipmentDrop.BoxRadius, EquipmentReach, gormPosition - (gormFacing * UnderGormDistance * 0.5f)),
         ];
-        var lies = gormPosition + GormCorpse.Slide(level, bossCells, gormPosition, gormFacing);
+        var lies = gormPosition + (slide ?? GormCorpse.Slide(level, bossCells, gormPosition, gormFacing));
         var lying = new List<LyingPiece>();
         foreach (var (wanted, halfWidth, reach, lastResort) in pieces)
         {

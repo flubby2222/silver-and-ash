@@ -29,6 +29,9 @@ public static class GormCorpse
     private const float FarthestSlide = 8f;
     private const int SlideDirections = 32;
 
+    // A boss portal this near his feet (metres, a square) can reach the floor he covers.
+    private const float PortalNear = 4.5f;
+
     /// <summary>
     /// The floor he covers lying, as rectangles seen from above in metres from where he stood: X towards his left hand
     /// (the club's side), Z ahead of him. Measured from the last pose of his death and the way there once he has slid
@@ -79,9 +82,9 @@ public static class GormCorpse
     }
 
     /// <summary>
-    /// How far his body slides from where he stood so that it lies in no wall, column or staircase
-    /// (<see cref="StoneWayOut"/>, the rule of the dying ghouls): flat, in metres. His views draw him dead this far off
-    /// and his loot keeps clear of him there. Where the push leaves part of him in the stone, he takes the nearest free
+    /// How far his body slides from where he stood so that it lies in no wall, column, staircase or boss portal
+    /// (<see cref="StoneWayOut"/> and the portal's stone, as the dying ghouls keep out of them): flat, in metres. His
+    /// views draw him dead this far off and his loot keeps clear of him there (<see cref="Gorm.CorpseSlide"/>). Where the push leaves part of him in the stone, he takes the nearest free
     /// place instead. <paramref name="bossCells"/>: the staircase that rises in their middle counts already; null: only
     /// what stands in the level.
     /// </summary>
@@ -94,7 +97,7 @@ public static class GormCorpse
 
         var stairs = Staircases(level, bossCells, position);
         var feet = new Vector2(position.X, position.Z);
-        if (!ReachesStone(level, stairs, feet, forward))
+        if (!ReachesStone(level, stairs, feet, forward) && !level.Portals.Any(portal => portal.Covers(feet, PortalNear)))
         {
             // Nothing to slide out of - most places. Told from the rectangles themselves, far faster than point by point.
             return Vector3.Zero;
@@ -109,17 +112,18 @@ public static class GormCorpse
         }
 
         var way = StoneWayOut.Pushed(level, stairs, feet, points);
-        if (!StoneWayOut.IsFree(level, stairs, points, way))
+        if (!StoneWayOut.IsFree(level, stairs, points, way) || InPortal(level, points, way))
         {
             // Nowhere free (a room too narrow for him): what the push gave, unless it takes him through a wall.
-            way = NearestFree(level, stairs, feet, forward) ?? (OpenBetween(level, feet, feet + way) ? way : Vector2.Zero);
+            way = NearestFree(level, stairs, feet, forward, points) ?? (OpenBetween(level, feet, feet + way) ? way : Vector2.Zero);
         }
 
         return new(way.X, 0f, way.Y);
     }
 
     // The shortest way that frees all points and takes his feet through no wall, or null if there is none near.
-    private static Vector2? NearestFree(Level level, IReadOnlyList<StairsBody> stairs, Vector2 feet, Vector2 forward)
+    private static Vector2? NearestFree(
+        Level level, IReadOnlyList<StairsBody> stairs, Vector2 feet, Vector2 forward, Vector3[] points)
     {
         for (var ring = 1; ring * SampleStep <= FarthestSlide; ring++)
         {
@@ -127,7 +131,8 @@ public static class GormCorpse
             {
                 var angle = step * MathF.Tau / SlideDirections;
                 var way = new Vector2(MathF.Sin(angle), MathF.Cos(angle)) * (ring * SampleStep);
-                if (!ReachesStone(level, stairs, feet + way, forward) && OpenBetween(level, feet, feet + way))
+                if (!ReachesStone(level, stairs, feet + way, forward) && !InPortal(level, points, way)
+                    && OpenBetween(level, feet, feet + way))
                 {
                     return way;
                 }
@@ -221,6 +226,23 @@ public static class GormCorpse
                 var off = round - centre;
                 var at = new Vector2(Vector2.Dot(off, left), Vector2.Dot(off, forward));
                 return Vector2.DistanceSquared(Vector2.Clamp(at, -half, half), at) < radius * radius;
+            }
+        }
+
+        return false;
+    }
+
+    // True if one of the points, moved by way, stands on the stone of a boss portal - StoneWayOut does not know it.
+    private static bool InPortal(Level level, Vector3[] points, Vector2 way)
+    {
+        foreach (var portal in level.Portals)
+        {
+            foreach (var point in points)
+            {
+                if (portal.Covers(new Vector2(point.X, point.Z) + way, SampleStep / 4f))
+                {
+                    return true;
+                }
             }
         }
 
