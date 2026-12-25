@@ -169,7 +169,7 @@ public sealed class MenuLayout
     /// <summary>The labels of the settings rows.</summary>
     public static readonly IReadOnlyList<string> SettingsLabels =
         ["Mouse sensitivity", "Master volume", "Effects volume", "Ambience volume", "Camera shake", "Enemy health bars",
-            "Fast walk out of combat", "Clip recorder (F9)", "Display", "Back"];
+            "Damage numbers", "Fast walk out of combat", "Clip recorder (F9)", "Display", "Back"];
 
     /// <summary>The labels of the two tabs (map, equipment), with their keys.</summary>
     public static readonly IReadOnlyList<string> TabLabels = ["[Tab] Map", "[G] Equipment"];
@@ -255,20 +255,22 @@ public sealed class MenuLayout
     /// <summary>The row of "Enemy health bars" (issue #1279): On or Off as text, no slider. The rows before it are sliders.</summary>
     public const int HealthBarsRow = 5;
 
+    /// <summary>The row of "Damage numbers" (issue #343): On or Off as text.</summary>
+    public const int DamageNumbersRow = 6;
+
     /// <summary>The row of "Fast walk out of combat" (issue #1579): On or Off as text.</summary>
-    public const int FastWalkRow = 6;
+    public const int FastWalkRow = 7;
 
     /// <summary>The row of the clip recorder (issue #1038): Off, On or No HUD as text (issue #1040).</summary>
-    public const int ClipRecorderRow = 7;
+    public const int ClipRecorderRow = 8;
 
     // By ClipRecorderChoice.
     private static readonly string[] ClipRecorderValues = ["Off", "On", "No HUD"];
 
-    // Ten rows in the panel as approved with eight: a pitch of 36, so the rows and their cursor are lower than on the
-    // other screens (28 instead of CursorHeight) and keep 8 units of air (issues #1038, #1579). The first row starts and
-    // the last one ends where they did with nine.
-    private const int SettingsRowHeight = 28;
-    private static readonly int[] SettingsRowCentres = [80, 116, 152, 188, 224, 260, 296, 332, 368, 404];
+    // Eleven rows in the panel as approved with eight: a pitch of 33, so the rows and their cursor are lower than on the
+    // other screens (24 instead of CursorHeight) and keep 9 units of air; the first row keeps its top edge (issues #1038, #1579, #343).
+    private const int SettingsRowHeight = 24;
+    private static readonly int[] SettingsRowCentres = [78, 111, 144, 177, 210, 243, 276, 309, 342, 375, 408];
 
     private readonly Func<string, int, int> _width;
     private readonly int _capHeight;
@@ -377,7 +379,7 @@ public sealed class MenuLayout
     }
 
     /// <summary>
-    /// The settings: one row each for the mouse sensitivity, three volumes and the camera shake (with sliders), the enemy health bars, the fast walk and the clip recorder (On or Off), window or full screen, and
+    /// The settings: one row each for the mouse sensitivity, three volumes and the camera shake (with sliders), the enemy health bars, the damage numbers, the fast walk and the clip recorder (On or Off), window or full screen, and
     /// "Back" - in a wide panel under the heading, the hint below.
     /// </summary>
     public MenuPicture Settings(MenuCanvas canvas, int selected, GameSettings settings)
@@ -426,6 +428,10 @@ public sealed class MenuLayout
             {
                 AddSwitchRow(picture, dx, centreY, settings.EnemyHealthBars);
             }
+            else if (i == DamageNumbersRow)
+            {
+                AddSwitchRow(picture, dx, centreY, settings.DamageNumbers);
+            }
             else if (i == FastWalkRow)
             {
                 AddSwitchRow(picture, dx, centreY, settings.FastWalkOutOfCombat);
@@ -467,7 +473,7 @@ public sealed class MenuLayout
             fullScreen ? MenuTextColor.Selected : MenuTextColor.Main);
         var chosen = fullScreen ? full : window;
         picture.Cursors.Add(new MenuCursor(
-            new MenuRect(chosen.X - 14, centreY - 14, _width(chosen.Text, 2) + 28, SettingsRowHeight), Small: true));
+            new MenuRect(chosen.X - 14, centreY - (SettingsRowHeight / 2), _width(chosen.Text, 2) + 28, SettingsRowHeight), Small: true));
         picture.Texts.Add(window);
         picture.Texts.Add(full);
     }

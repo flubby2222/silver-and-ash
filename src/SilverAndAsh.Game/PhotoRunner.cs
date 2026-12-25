@@ -274,6 +274,7 @@ internal sealed class PhotoRunner
     private void StartScene(PhotoSetup setup)
     {
         session.EnemyHealthBars = settings.EnemyHealthBars || setup.ShowsEnemyBars;
+        session.ShowDamageNumbers = settings.DamageNumbers || setup.ShowsDamageNumbers;
         session.StartScene(setup);
     }
 

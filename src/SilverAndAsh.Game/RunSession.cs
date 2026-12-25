@@ -72,6 +72,7 @@ internal sealed class RunSession
         HeldBlows = new HeldBlows(Player.Id);
         WardenReactions = new CryptWardenReactions();
         HealSigns = new CryptWardenHealSigns();
+        DamageNumbers = new DamageNumbers();
         HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake);
         NewThrownKnifeView = () => new ThrownKnifeView(null);
         ThrownKnifeView = NewThrownKnifeView();
@@ -171,6 +172,12 @@ internal sealed class RunSession
     /// It outlasts a restart. Only the picture uses it.
     /// </summary>
     public bool EnemyHealthBars { get; set; }
+
+    /// <summary>The setting "damage numbers" (issue #343); it outlasts a restart. Only the picture uses it.</summary>
+    public bool ShowDamageNumbers { get; set; }
+
+    /// <summary>The damage numbers over the enemies hit (issue #343).</summary>
+    public DamageNumbers DamageNumbers { get; private set; }
 
     public Func<ThrownKnifeView> NewThrownKnifeView { get; set; }
 
@@ -292,6 +299,7 @@ internal sealed class RunSession
         HeldBlows = new HeldBlows(Player.Id);
         WardenReactions = new CryptWardenReactions();
         HealSigns = new CryptWardenHealSigns();
+        DamageNumbers = new DamageNumbers();
         HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake);
         DamageFeedback = new DamageFeedback();
         GroundQuake = new GroundQuake();

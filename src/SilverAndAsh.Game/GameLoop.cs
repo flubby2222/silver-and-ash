@@ -217,6 +217,7 @@ internal sealed class GameLoop
 #endif
 
         session.CameraShakeStrength = menus.Settings.CameraShake;   // the setting of the player (issue #1021)
+        session.ShowDamageNumbers = menus.Settings.DamageNumbers;   // issue #343
         session.EnemyHealthBars = menus.Settings.EnemyHealthBars;   // the setting of the player (issues #1279, #1315)
         events.UpdateViews(gameFrameSeconds);
 
