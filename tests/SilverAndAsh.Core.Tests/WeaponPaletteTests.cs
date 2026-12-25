@@ -35,8 +35,6 @@ public class WeaponPaletteTests
     // its texture keeps the rule.
     private static readonly Dictionary<string, double> NotYet = new()
     {
-        ["blade_fist.glb"] = 100.0, // #1657
-        ["blade_whole.glb"] = 100.0, // #1657
         ["pistol.glb"] = 11.5,
         ["pistol_drop.glb"] = 11.5,
         ["club.glb"] = 100.0,
@@ -53,7 +51,6 @@ public class WeaponPaletteTests
     // The same for the card pictures (assets/hud/karten), as a share of all opaque points.
     private static readonly Dictionary<string, double> CardsNotYet = new()
     {
-        ["SilverBlade"] = 77.1, // #1657
         ["Pistol"] = 76.4,
         ["Club"] = 84.4,
         ["HuntersAxe"] = 82.1,
