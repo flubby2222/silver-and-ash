@@ -1,5 +1,6 @@
 using SilverAndAsh.Core;
 using SilverAndAsh.Core.Audio;
+using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Game.Rendering;
 
@@ -14,12 +15,14 @@ internal sealed class RunEvents
 {
     private readonly RunSession session;
     private readonly HudView? hud;
+    private readonly RunAssets assets;
     private bool worldStands;
 
-    public RunEvents(RunSession session, HudView? hud)
+    public RunEvents(RunSession session, HudView? hud, RunAssets assets)
     {
         this.session = session;
         this.hud = hud;
+        this.assets = assets;
     }
 
     /// <summary>Which part of the run the music follows (issue #552): the level, the boss fight, the merchant.</summary>
@@ -37,8 +40,7 @@ internal sealed class RunEvents
         {
             session.ProjectileView.OnEvent(gameEvent);
             session.ThrownKnifeView.OnEvent(gameEvent);
-            session.ImpactMarks.OnEvent(gameEvent);
-            session.StrikeView.OnEvent(gameEvent);
+            MarkHit(gameEvent);
             session.WallBreakView.OnEvent(gameEvent, session.GameWorld.Doors, session.Player.Position, session.GameWorld.Surfaces, session.GameWorld.Ticks);
             session.ColumnLooks.OnEvent(gameEvent, session.GameWorld.Ticks, session.GameWorld.Gorm?.Position);
             session.WeaponView.OnEvent(gameEvent);
@@ -79,6 +81,18 @@ internal sealed class RunEvents
         {
             session.ProjectileView.Tick(session.GameWorld.Projectiles);
             session.ThrownKnifeView.Tick(session.GameWorld);
+        }
+    }
+
+    // The mark of a shot in stone (issues #858, #793): at a door on what is drawn there, or none (issue #1569).
+    private void MarkHit(GameEvent gameEvent)
+    {
+        var world = session.GameWorld;
+        if (gameEvent is BulletImpact impact
+            && DoorMarks.Place(impact, world.Doors, door => assets.DrawnOf(door, world.Surfaces)) is { } place)
+        {
+            session.ImpactMarks.Put(impact.Weapon, place);
+            session.StrikeView.Put(impact.Weapon, place);
         }
     }
 

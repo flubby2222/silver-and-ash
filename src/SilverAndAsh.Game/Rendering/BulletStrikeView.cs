@@ -16,7 +16,7 @@ internal sealed class BulletStrikeView
 {
     private readonly BulletStrikes _strikes = new();
 
-    public void OnEvent(GameEvent gameEvent) => _strikes.OnEvent(gameEvent);
+    public void Put(WeaponKind weapon, MarkPlace place) => _strikes.Put(weapon, place);
 
     public void Update(float frameSeconds) => _strikes.Step(frameSeconds);
 

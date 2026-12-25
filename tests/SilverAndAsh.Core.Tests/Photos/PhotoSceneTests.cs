@@ -173,6 +173,7 @@ public class PhotoSceneTests
             "rest-world", "rest-blade-pistol", "rest-club", "rest-axe", "rest-whip", "rest-rifle", "rest-blunderbuss", "rest-crossbow", "rest-knives", // issue #1067
             "rest-sleeve-blade", "rest-sleeve-club", "rest-sleeve-axe", "rest-sleeve-whip", // issue #1077
             "gorm-stones-early", "gorm-stones-late", // issue #1045
+            "door-marks-normal", "door-marks-normal-front", "door-marks-locked", "door-marks-iron", "door-marks-boss", "door-marks-grate", "door-marks-open", // issue #1569
         ];
 
         Assert.Equal(wanted.Order(), PhotoScenes.All.Select(scene => scene.Name).Order());

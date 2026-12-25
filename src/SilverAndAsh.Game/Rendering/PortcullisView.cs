@@ -72,6 +72,31 @@ internal sealed class PortcullisView : IDisposable
     }
 
     /// <summary>
+    /// Puts into <paramref name="drawn"/> the triangles <see cref="Draw"/> shows of the portcullis of
+    /// <paramref name="door"/>, where they stand now - for the marks of hits (issue #1569).
+    /// </summary>
+    public void AddDrawn(Door door, SurfaceVariants surfaces, LevelTextures textures, DrawnSurface drawn)
+    {
+        if (!door.HasGrate)
+        {
+            return;
+        }
+
+        var centre = (door.BoxMin + door.BoxMax) / 2f;
+        var place = Matrix4x4.CreateRotationY(DoorPose.Yaw(door.Side)) * Matrix4x4.CreateTranslation(centre.X, door.BoxMin.Y, centre.Z);
+        var (front, _) = DoorFrameLook.Variants(surfaces, door.X, door.Z, door.Side);
+        if (_guides.Pick(textures.Resolve(SurfaceKind.Wall, front)) is { } guide)
+        {
+            AddFixed(drawn, guide, place, moves: false);
+        }
+
+        if (_grate is not null && GratePose.IsDrawn(door.GrateHeight))
+        {
+            AddFixed(drawn, _grate, Matrix4x4.CreateTranslation(0f, door.GrateHeight, 0f) * place, moves: true);
+        }
+    }
+
+    /// <summary>
     /// Draws every portcullis of <paramref name="portcullises"/> that <paramref name="view"/> may see, in the frame of a
     /// normal door from <paramref name="frames"/>, its grate at <paramref name="height"/> (<see cref="GratePose.Height"/>).
     /// <paramref name="surfaces"/> and <paramref name="textures"/>: the wall variants of the level and the ones really
@@ -112,13 +137,18 @@ internal sealed class PortcullisView : IDisposable
     }
 
     // Nothing in these files moves: every part stands where it is in its file, the whole set at place.
-    private void DrawFixed(TexturedModel model, int part, Matrix4x4 place)
+    private void DrawFixed(TexturedModel model, int part, Matrix4x4 place) => model.DrawPart(part, Posed(model, place)[part]);
+
+    private void AddFixed(DrawnSurface drawn, TexturedModel model, Matrix4x4 place, bool moves) =>
+        DoorView.Add(drawn, model, 0, Posed(model, place)[0], moves);
+
+    private Span<Matrix4x4> Posed(TexturedModel model, Matrix4x4 place)
     {
         var count = model.Rig.Count;
         var turns = _turns.AsSpan(0, count);
         var poses = _poses.AsSpan(0, count);
         turns.Fill(Matrix4x4.Identity);
         model.Rig.Pose(turns, place, poses);
-        model.DrawPart(part, poses[part]);
+        return poses;
     }
 }

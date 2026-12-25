@@ -171,6 +171,7 @@ public sealed class BulletStrike
     ];
 
     private readonly Particle[] _particles = new Particle[ParticleCount];
+    private readonly int _holeShown = (1 << HoleSquareCount) - 1;
     private float _seconds;
     private bool _fresh = true;
 
@@ -190,6 +191,26 @@ public sealed class BulletStrike
         MakeParticles(ref dice);
         HoleTurn = (int)(dice.Next() * 4f) & 3;
     }
+
+    /// <summary>A strike where <paramref name="place"/> puts it: only the squares of the hole that lie on surface there.</summary>
+    public BulletStrike(MarkPlace place, uint seed)
+        : this((place ?? throw new ArgumentNullException(nameof(place))).Point, place.Normal, seed)
+    {
+        Place = place;
+        Span<StrikeSquare> squares = stackalloc StrikeSquare[HoleSquareCount];
+        FillHole(squares);
+        for (var index = 0; index < HoleSquareCount; index++)
+        {
+            var onSurface = squares[index].Centre - (Normal * Hole[index].Lift);
+            if (!place.Supports(onSurface))
+            {
+                _holeShown &= ~(1 << index);
+            }
+        }
+    }
+
+    /// <summary>Where the picture put the strike; null for one made from a point and a normal.</summary>
+    public MarkPlace? Place { get; }
 
     /// <summary>The place of the hit in the world, in metres.</summary>
     public Vector3 Point { get; }
@@ -219,7 +240,7 @@ public sealed class BulletStrike
     public bool HasHole => Tick >= HoleFirstTick && Tick <= HoleLastTick;
 
     /// <summary>Whether there is anything left to show of this strike, the hole included.</summary>
-    public bool IsAlive => Tick <= HoleLastTick;
+    public bool IsAlive => Tick <= HoleLastTick && (Place?.IsStillThere ?? true);
 
     /// <summary>The palette colour of <paramref name="shade"/>.</summary>
     public static (byte R, byte G, byte B) Colour(StrikeShade shade) => Colours[(int)shade].Colour;
@@ -339,6 +360,22 @@ public sealed class BulletStrike
             return 0;
         }
 
+        Span<StrikeSquare> all = stackalloc StrikeSquare[HoleSquareCount];
+        FillHole(all);
+        var count = 0;
+        for (var index = 0; index < all.Length; index++)
+        {
+            if ((_holeShown & (1 << index)) != 0)
+            {
+                squares[count++] = all[index];
+            }
+        }
+
+        return count;
+    }
+
+    private void FillHole(Span<StrikeSquare> squares)
+    {
         for (var index = 0; index < Hole.Length; index++)
         {
             var (across, up, size, lift, shade) = Hole[index];
@@ -349,8 +386,6 @@ public sealed class BulletStrike
 
             squares[index] = new StrikeSquare(Point + (Across * across) + (Up * up) + (Normal * lift), size, shade);
         }
-
-        return Hole.Length;
     }
 
     private static readonly StrikeKind[] PaintOrder = [StrikeKind.Dust, StrikeKind.Chip, StrikeKind.Spark];
@@ -495,13 +530,28 @@ public sealed class BulletStrikes
     /// <summary>A game event: a bullet impact of a weapon that makes a strike puts one at the place of the hit; everything else is ignored.</summary>
     public void OnEvent(GameEvent gameEvent)
     {
-        if (gameEvent is BulletImpact impact && Makes(impact.Weapon))
+        if (gameEvent is BulletImpact impact)
         {
-            _strikes.Add(new BulletStrike(impact.Point, impact.Normal, SeedFor(impact.Point, _made++)));
-            if (_strikes.Count > MaxStrikes)
-            {
-                _strikes.RemoveAt(0);
-            }
+            Put(impact.Weapon, MarkPlace.AsHit(impact));
+        }
+    }
+
+    /// <summary>
+    /// The strike of a shot of <paramref name="weapon"/> where <paramref name="place"/> puts it (issue #1569: at a door on
+    /// what is drawn there); nothing for a weapon without a strike.
+    /// </summary>
+    public void Put(WeaponKind weapon, MarkPlace place)
+    {
+        ArgumentNullException.ThrowIfNull(place);
+        if (!Makes(weapon))
+        {
+            return;
+        }
+
+        _strikes.Add(new BulletStrike(place, SeedFor(place.Point, _made++)));
+        if (_strikes.Count > MaxStrikes)
+        {
+            _strikes.RemoveAt(0);
         }
     }
 

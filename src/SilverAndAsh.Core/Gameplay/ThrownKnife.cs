@@ -189,7 +189,7 @@ internal sealed class ThrownKnives
             events.Add(new KnifeStuck(stuck.Id, knife.ThrowerId, stuck.Weapon, stuck.Point, stuck.Direction, stuck.TargetId) { Place = stuck.Point });
             if (stone is { } wall)
             {
-                events.Add(new BulletImpact(wall.Point, wall.Normal, stuck.Weapon));
+                events.Add(new BulletImpact(wall.Point, wall.Normal, stuck.Weapon) { Direction = stuck.Direction });
             }
         }
 

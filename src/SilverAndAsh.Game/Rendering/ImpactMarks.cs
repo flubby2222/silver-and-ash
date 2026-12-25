@@ -10,7 +10,8 @@ namespace SilverAndAsh.Game.Rendering;
 /// a short bright spark, then a dark mark that disappears after a while. The
 /// stake crossbow's shot (issue #793) leaves a mark of its own: a bigger crack and the stake's end sticking out of the stone,
 /// which stays longer.
-/// Pure presentation - Core only reports where the shot hit (<see cref="BulletImpact"/>).
+/// Pure presentation - Core only reports where the shot hit (<see cref="BulletImpact"/>); at a door the mark goes onto
+/// what is drawn there (<see cref="DoorMarks"/>, issue #1569).
 /// </summary>
 internal sealed class ImpactMarks
 {
@@ -24,25 +25,27 @@ internal sealed class ImpactMarks
     private const float StakeStubWidth = 0.03f;
     private const float StakeStubLength = 0.09f;
     private const float KnifeNickSize = 0.03f;
+    private const float SmallestMark = 0.04f;
 
     // Steps of the palette (EffectColours, issue #609).
     private static readonly Color Spark = PaletteColour.Opaque(EffectColours.ImpactSpark);
     private static readonly Color Mark = PaletteColour.Opaque(EffectColours.ImpactMark);
     private static readonly Color StakeStub = PaletteColour.Opaque(EffectColours.StakeStub);
 
-    private readonly List<(BulletImpact Impact, float Age)> _marks = [];
+    private readonly List<(WeaponKind Weapon, MarkPlace Place, float Size, float Age)> _marks = [];
 
-    public void OnEvent(GameEvent gameEvent)
+    /// <summary>A shot of <paramref name="weapon"/> ended at <paramref name="place"/>.</summary>
+    public void Put(WeaponKind weapon, MarkPlace place)
     {
         // A bullet's strike is drawn by BulletStrikeView (issue #858); only the stake and the knife keep their mark here.
-        if (gameEvent is BulletImpact impact && !BulletStrikes.Makes(impact.Weapon))
+        if (!BulletStrikes.Makes(weapon))
         {
             if (_marks.Count == MaxMarks)
             {
                 _marks.RemoveAt(0);   // the oldest one goes
             }
 
-            _marks.Add((impact, 0f));
+            _marks.Add((weapon, place, SizeOn(place, SizeOf(weapon)), 0f));
         }
     }
 
@@ -51,42 +54,63 @@ internal sealed class ImpactMarks
         for (var i = _marks.Count - 1; i >= 0; i--)
         {
             var age = _marks[i].Age + frameSeconds;
-            if (age > LifeOf(_marks[i].Impact))
+            if (age > LifeOf(_marks[i].Weapon) || !_marks[i].Place.IsStillThere)
             {
                 _marks.RemoveAt(i);
             }
             else
             {
-                _marks[i] = (_marks[i].Impact, age);
+                _marks[i] = _marks[i] with { Age = age };
             }
         }
     }
 
-    private static float LifeOf(BulletImpact impact) => impact.Weapon == WeaponKind.StakeCrossbow ? StakeLifeSeconds : LifeSeconds;
+    private static float LifeOf(WeaponKind weapon) => weapon == WeaponKind.StakeCrossbow ? StakeLifeSeconds : LifeSeconds;
 
     // A throwing knife (issue #821) leaves only a nick: the knife itself sticks there and must not vanish in a bullet's mark.
-    private static float SizeOf(BulletImpact impact) => impact.Weapon switch
+    private static float SizeOf(WeaponKind weapon) => weapon switch
     {
         WeaponKind.StakeCrossbow => StakeCrackSize,
         WeaponKind.ThrowingKnives => KnifeNickSize,
         _ => Size,
     };
 
+    // Near an edge of the drawn stone the mark gets smaller until its corners lie on it (issue #1569).
+    private static float SizeOn(MarkPlace place, float size)
+    {
+        var up = MathF.Abs(place.Normal.Y) > 0.9f ? Vector3.UnitZ : Vector3.UnitY;
+        up = Vector3.Normalize(up - (place.Normal * Vector3.Dot(up, place.Normal)));
+        var across = Vector3.Cross(up, place.Normal);
+        while (size > SmallestMark)
+        {
+            var half = size / 2f;
+            if (place.Supports(place.Point + ((across + up) * half)) && place.Supports(place.Point - ((across + up) * half))
+                && place.Supports(place.Point + ((across - up) * half)) && place.Supports(place.Point - ((across - up) * half)))
+            {
+                break;
+            }
+
+            size /= 2f;
+        }
+
+        return size;
+    }
+
     /// <summary>Draws all marks. Call between BeginMode3D and EndMode3D.</summary>
     public void Draw()
     {
-        foreach (var (impact, age) in _marks)
+        foreach (var (weapon, place, across, age) in _marks)
         {
             // A thin square lying flat on the surface, lifted a few millimetres so it is not swallowed by it.
-            var normal = impact.Normal;
-            var isStake = impact.Weapon == WeaponKind.StakeCrossbow;
-            var size = FlatOn(normal, SizeOf(impact), Thickness);
-            var centre = impact.Point + normal * (Thickness / 2f + 0.003f);
+            var normal = place.Normal;
+            var isStake = weapon == WeaponKind.StakeCrossbow;
+            var size = FlatOn(normal, across, Thickness);
+            var centre = place.Point + normal * (Thickness / 2f + 0.003f);
             ShadedBox.Draw(Matrix4x4.CreateTranslation(centre), size, age < SparkSeconds ? Spark : Mark);
             if (isStake)
             {
                 // The stake's end, a short square beam standing out of the surface.
-                var stub = impact.Point + normal * (StakeStubLength / 2f);
+                var stub = place.Point + normal * (StakeStubLength / 2f);
                 ShadedBox.Draw(Matrix4x4.CreateTranslation(stub), FlatOn(normal, StakeStubWidth, StakeStubLength), StakeStub);
             }
         }

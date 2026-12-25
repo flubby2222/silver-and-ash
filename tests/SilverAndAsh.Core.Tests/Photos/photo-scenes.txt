@@ -372,3 +372,10 @@ rest-sleeve-blade | ticks 30 menu None ---I- | The sleeve of the silver blade at
 rest-sleeve-club | ticks 30 menu None ---I- | The sleeve of the club at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
 rest-sleeve-axe | ticks 30 menu None ---I- | The sleeve of the hunter's axe at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
 rest-sleeve-whip | ticks 30 menu None ---I- | The sleeve of the whip at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
+door-marks-normal | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of a wooden double door, from the side: every mark lies on what is drawn (issue #1569).
+door-marks-normal-front | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of a wooden double door, from the front: every mark lies on what is drawn (issue #1569).
+door-marks-locked | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of a locked door, from the side: every mark lies on what is drawn (issue #1569).
+door-marks-iron | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of an iron door, from the side: every mark lies on what is drawn (issue #1569).
+door-marks-boss | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of the boss portal, from the side: every mark lies on what is drawn (issue #1569).
+door-marks-grate | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of a shut wooden door with its grate down, from the side: every mark lies on what is drawn (issue #1569).
+door-marks-open | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of the open arch of a wooden door, from the side: every mark lies on what is drawn (issue #1569).
