@@ -104,15 +104,15 @@ Die Palette steht in [`assets/palette/hauptpalette.json`](../../assets/palette/h
 
 **Aufbau der Datei:** `grund` und `akzent` mit je Reihe Name, Farben und Verwendung bzw. Zweck; `katakomben` ist die Auswahl der Katakomben-Texturen (Stein, Holz 1–4, Eisen 1–3, Haut/Knochen 6–7, 24 Farben); `stufenfarben` sind die festen Ankerpunkte der Beute. Die Reihen außer Stein haben 8 Stufen (dunkel nach hell, Farbton-Verschiebung), Methode wie bei Slynyrd „Pixelblog 1: Color Palettes“.
 
-**Stufenfarben der Beute** (Issue #1305, vorläufig bis zur Abnahme durch den Menschen; festgelegt in [`TierLooks.cs`](../../src/SilverAndAsh.Core/Presentation/TierLooks.cs), gezeichnet über [`TierColours.cs`](../../src/SilverAndAsh.Game/Rendering/TierColours.cs); die Palette übernimmt sie genau als `stufenfarben`). Sie färben Leuchten, Bodenschein, Funken, Ausrüstungskarte und Hinweistext:
+**Stufenfarben der Beute** (Satz B aus Probe [#1311](https://github.com/flubby2222/silver-and-ash/issues/1311), vom Menschen am 2026-12-20 gewählt, eingebaut mit [#1556](https://github.com/flubby2222/silver-and-ash/issues/1556); einzige Quelle ist [`TierLooks.cs`](../../src/SilverAndAsh.Core/Presentation/TierLooks.cs), gezeichnet über [`TierColours.cs`](../../src/SilverAndAsh.Game/Rendering/TierColours.cs); die Palette übernimmt sie genau als `stufenfarben`). Sie färben das Aufleuchten der Beute, Bodenschein, Funken, Karte, Inventar, Waffenbild im HUD, das Licht der sich öffnenden Kiste (vor dem ersten Schlag schon grün) und die Steine der Lebensbalken (Elite = Rare, Elite plus = Legendary):
 
 | Stufe | Farbe | RGB |
 |---|---|---|
-| Common | Grün | 84, 140, 72 |
-| Rare | Blau | 64, 112, 190 |
-| Epic | Violett | 128, 72, 176 |
-| Legendary | Orange | 214, 120, 40 (noch ohne Ausrüstung) |
-| Vampiric | Blutrot | 150, 20, 30 bis 200, 30, 40 (pulsiert) |
+| Common | Grün | 96, 170, 104 |
+| Rare | Blau | 40, 82, 170 |
+| Epic | Violett | 174, 119, 209 |
+| Legendary | Orange | 234, 128, 38 (noch ohne Ausrüstung) |
+| Vampiric | Blutrot | 175, 25, 35 bis 225, 58, 48 (pulsiert) |
 
 Bis Issue #1305 hießen die Stufen Worn, Forged, Royal und Vampiric und trugen die Farben ihrer Kisten. **Die Kisten behalten ihre Farben** (`kistenfarben` in der Palette, [`ChestView.cs`](../../src/SilverAndAsh.Game/Rendering/ChestView.cs), Stand des Codes 2026-11-17):
 
