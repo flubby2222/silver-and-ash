@@ -25,6 +25,8 @@ Schreibt assets/models/stake_crossbow_loaded.glb, stake_crossbow_relaxed.glb und
 Herkunft: alles per Skript, nichts heruntergeladen.
 """
 
+import os as _os, sys as _sys; _sys.path.append(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+import arbeitsordner  # noqa: E402,F401  temporary files go to tmp/t of this worktree (#1563)
 import hashlib
 import importlib.util
 import os

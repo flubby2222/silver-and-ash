@@ -23,6 +23,7 @@ param(
     [int]$Number = 0,
     [switch]$DryRun
 )
+. (Join-Path $PSScriptRoot 'temp-umlenken.ps1')   # temp files go to tmp\t of this worktree (#1563)
 
 . (Join-Path $PSScriptRoot 'pr-nachziehen.lib.ps1')
 
