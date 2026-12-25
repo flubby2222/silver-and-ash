@@ -34,8 +34,8 @@ internal static class ComboCrosshairView
     private static Color ColourOf(ComboArcShade shade) => shade switch
     {
         ComboArcShade.Rim => new Color(16, 11, 20, 217),
-        ComboArcShade.BoneLight => new Color(196, 188, 170, 255),
-        ComboArcShade.BoneShade => new Color(158, 149, 133, 255),
+        ComboArcShade.BoneLight => new Color(236, 231, 219, 255),
+        ComboArcShade.BoneShade => new Color(204, 197, 183, 255),
         ComboArcShade.GoldLight => new Color(238, 228, 160, 255),
         ComboArcShade.GoldShade => new Color(227, 202, 111, 255),
         _ => new Color(255, 250, 225, 255),

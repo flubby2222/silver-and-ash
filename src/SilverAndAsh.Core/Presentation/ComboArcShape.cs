@@ -9,7 +9,7 @@ public enum ComboArcShade
     /// <summary>The dark edge around the arc, so it reads on a bright ground.</summary>
     Rim,
 
-    /// <summary>Dull bone, the upper half: a combo that gives no bonus yet.</summary>
+    /// <summary>Light bone, the upper half: a combo that gives no bonus yet.</summary>
     BoneLight,
 
     /// <summary>The lower half of it.</summary>
@@ -33,14 +33,14 @@ public readonly record struct ComboArcCell(int X, int Y, ComboArcShade Shade);
 
 /// <summary>
 /// The pixels of the arc beside the crosshair (issue #1017). The shape is defined in the units of the HUD canvas, like the
-/// crosshair's dot, and laid on a grid of square screen pixels, so it grows with the window and stays hard. It never
-/// reaches the line of the hints under the crosshair.
+/// crosshair's dot, and laid on a grid of square screen pixels, so it grows with the window and stays hard. It leaves the
+/// middle free, where the enemy a player aims at stands, and never reaches the line of the hints under the crosshair
+/// (<see cref="HudTextLines"/>).
 /// </summary>
 public static class ComboArcShape
 {
     /// <summary>
-    /// The largest scale of the arc: beyond it (1440p and more) it no longer grows with the crosshair, or it would reach
-    /// down to the hint line, which hangs a fixed number of screen pixels under the middle.
+    /// The largest scale of the arc: beyond it (1440p and more) it no longer grows with the crosshair.
     /// </summary>
     public const float MaxScale = 2.5f;
 
@@ -48,16 +48,17 @@ public static class ComboArcShape
     public const int OnsetTicks = 6;
 
     // HUD units from the middle of the dot. The dot with its dark halo has a radius of 2.2.
-    private const float Radius = 9.5f;
+    private const float Radius = 14.25f;
     private const float HalfSpanDegrees = 54f;
     private const float ShortestDegrees = 7f;
-    private const float OnsetPush = 3f;
+    private const float OnsetPush = 4.5f;
 
     // Below this share of the time the arc gets thinner, too, so what is left at the end is no second dot.
     private const float ThinsBelow = 0.25f;
 
-    // Half the thickness in the middle of the arc, by tier.
-    private static readonly ImmutableArray<float> HalfThickness = [1f, 1.5f, 2.1f, 2.7f];
+    // Half the thickness in the middle of the arc, by tier. Strong from the first hit on: a combo that gives no bonus yet
+    // must be seen, too; the colour tells it from one that does.
+    private static readonly ImmutableArray<float> HalfThickness = [2f, 2.6f, 3.3f, 4.05f];
 
     /// <summary>The side of a cell in screen pixels at <paramref name="scale"/> screen pixels per HUD unit.</summary>
     public static int CellPx(float scale) => Math.Max(1, (int)MathF.Min(scale, MaxScale));

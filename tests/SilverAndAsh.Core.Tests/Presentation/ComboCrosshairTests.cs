@@ -1,3 +1,4 @@
+using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.Presentation;
@@ -172,8 +173,9 @@ public class ComboCrosshairTests
     public void The_side_alone_tells_the_hand_and_the_arc_keeps_clear_of_the_dot_and_the_texts(float scale)
     {
         var cell = ComboArcShape.CellPx(scale);
-        var hint = HudTextLines.Of(HudText.ReloadHint, HudTextLines.SmallestScreenHeight);
-        var hintBelowMiddle = hint.Top - (HudTextLines.SmallestScreenHeight / 2);
+        // The lowest window with this scale: one HUD unit is a 480th of the picture's height.
+        var height = Math.Max(HudTextLines.SmallestScreenHeight, (int)(HudTextLines.SmallestScreenHeight * scale));
+        var hintBelowMiddle = HudTextLines.Of(HudText.ReloadHint, height).Top - (height / 2);
         var dot = 2.2f * scale;
 
         foreach (var (left, tier, age, flash) in
@@ -194,6 +196,39 @@ public class ComboCrosshairTests
             // Mirrored left to right, and above the middle as far as below it.
             Assert.Equal(ranged.Select(at => (X: -at.X - cell, at.Y)).Order(), melee.Select(at => (at.X, at.Y)).Order());
             Assert.Equal(ranged.Select(at => (at.X, Y: -at.Y - cell)).Order(), ranged.Select(at => (at.X, at.Y)).Order());
+        }
+    }
+
+    [Fact]
+    public void In_every_window_height_the_arc_ends_above_the_hint_line_and_the_texts_over_the_crosshair_stay_clear()
+    {
+        for (var height = HudTextLines.SmallestScreenHeight; height <= 2160; height += 8)
+        {
+            var scale = (float)height / HudTextLines.SmallestScreenHeight;
+            var cells = ComboArcShape.Cells(new ComboMark(WeaponHand.Melee, 1f, 3, 0, 1f), scale);
+            var bottom = cells.Max(cell => cell.Y) + ComboArcShape.CellPx(scale);
+
+            // One pixel more: the dark outline of the text.
+            var hint = HudTextLines.Of(HudText.ReloadHint, height).Top - (height / 2);
+            Assert.True(bottom < hint, $"height {height}: the arc ends at {bottom}, the hint starts at {hint}");
+            Assert.True(cells.Min(cell => cell.Y) > HudTextLines.Of(HudText.KillNotice, height).Bottom - (height / 2));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Scales))]
+    public void The_arc_leaves_the_middle_free_for_the_enemy_a_player_aims_at(float scale)
+    {
+        var used = MathF.Min(scale, ComboArcShape.MaxScale);
+        var middleOfCell = ComboArcShape.CellPx(scale) / 2f;
+        for (var tier = 0; tier <= 3; tier++)
+        {
+            foreach (var left in new[] { 1f, 0.5f, 0.02f })
+            {
+                var nearest = ComboArcShape.Cells(new ComboMark(WeaponHand.Ranged, left, tier, 60, 0f), scale)
+                    .Min(cell => new Vector2(cell.X + middleOfCell, cell.Y + middleOfCell).Length() / used);
+                Assert.True(nearest > 8f, $"tier {tier}, {left} left: a cell {nearest} units from the middle");
+            }
         }
     }
 
