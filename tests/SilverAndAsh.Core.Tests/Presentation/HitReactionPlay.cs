@@ -7,8 +7,8 @@ using SilverAndAsh.Core.World;
 namespace SilverAndAsh.Core.Tests.Presentation;
 
 /// <summary>
-/// A ghoul in a real world, played tick by tick and drawn once per tick the way the game's view draws it (issue #1022): events, hit-stop,
-/// crawl, pose, hit reaction, figure. The frames are given in the space of the ghoul as it faces in the world, so a turn of the reaction
+/// A ghoul in a real world, played tick by tick and drawn once per tick the way the game's view draws it (issue #1022): events (the views
+/// get them from <see cref="HeldBlows"/>), hit-stop, crawl, pose, hit reaction, figure. The frames are given in the space of the ghoul as it faces in the world, so a turn of the reaction
 /// shows, and walking does not.
 /// </summary>
 internal sealed class HitReactionPlay
@@ -26,6 +26,7 @@ internal sealed class HitReactionPlay
         """;
 
     private readonly HitStop _hold;
+    private readonly HeldBlows _blows;
     private readonly GhoulStrikes _strikes = new();
     private readonly HitRecoils _recoils;
     private HitReaction _reaction;
@@ -44,6 +45,7 @@ internal sealed class HitReactionPlay
         Body = DyingGhoul.Of(strong);
         _recoils = new HitRecoils(profile ?? HitRecoilProfile.Ghoul);
         _hold = new HitStop(World.Player.Id, HitStopSettings.Default);
+        _blows = new HeldBlows(World.Player.Id);
         Frame();
     }
 
@@ -66,6 +68,12 @@ internal sealed class HitReactionPlay
     public float Flinch => _reaction.EasedFlinch;
 
     public float Flash => _reaction.Flash;
+
+    /// <summary>The seconds of this frame that count for the ghoul: 0 while the hit-stop holds it.</summary>
+    public float Seconds { get; private set; }
+
+    /// <summary>The ticks from the swing of the equipped weapon to its impact.</summary>
+    public int TicksToImpact => HeldBlows.TicksToImpact(SecondsToImpact);
 
     /// <summary>What the view hands to the flames and the frost on its body.</summary>
     public GhoulMotion Gait { get; private set; }
@@ -111,7 +119,8 @@ internal sealed class HitReactionPlay
         var attacker = Ghoul.Position + (2f * new Vector3(MathF.Sin(yaw), 0f, MathF.Cos(yaw)));
         foreach (var gameEvent in events)
         {
-            Read(gameEvent);
+            _hold.OnEvent(gameEvent, SecondsToImpact);
+            Show(gameEvent);
         }
 
         _recoils.Hit(Ghoul.Id, weapon, attacker, leadSeconds);
@@ -128,22 +137,33 @@ internal sealed class HitReactionPlay
 
     private float WorldYaw => MathF.Atan2(Ghoul.Facing.X, Ghoul.Facing.Z);
 
+    private float SecondsToImpact =>
+        HitStop.SecondsToImpact(World.Player.Melee, World.Player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick);
+
+    // As RunEvents reads a tick: the views get what HeldBlows shows, the hit-stop the events of the tick itself.
     private void Frame()
     {
+        _blows.Read(World, SecondsToImpact);
+        foreach (var enemyId in _blows.Doomed)
+        {
+            _hold.Stand(enemyId, SecondsToImpact);
+        }
+
+        foreach (var gameEvent in _blows.Shown)
+        {
+            Show(gameEvent);
+        }
+
         foreach (var gameEvent in World.Events)
         {
-            Read(gameEvent);
+            _hold.OnEvent(gameEvent, SecondsToImpact);
         }
 
         Draw();
     }
 
-    // As RunEvents reads them.
-    private void Read(GameEvent gameEvent)
+    private void Show(GameEvent gameEvent)
     {
-        var player = World.Player;
-        var cooldown = player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick;
-        _hold.OnEvent(gameEvent, HitStop.SecondsToImpact(player.Melee, cooldown));
         if (gameEvent is GhoulHit { Kind: DamageKind.Strike } hit)
         {
             _reaction = HitReaction.Struck(hit.Critical);
@@ -151,8 +171,8 @@ internal sealed class HitReactionPlay
 
         if (gameEvent is TargetHitBy by && by.TargetId == Ghoul.Id)
         {
-            var lead = HitStopSettings.IsMelee(by.Weapon) ? HitStop.SecondsToImpact(player.Melee, cooldown) : 0f;
-            _recoils.Hit(by.TargetId, by.Weapon, player.Position, lead);
+            var lead = HitRecoils.LeadSeconds(by.Weapon, _blows.Waits(by), SecondsToImpact);
+            _recoils.Hit(by.TargetId, by.Weapon, World.Player.Position, lead);
         }
     }
 
@@ -161,7 +181,8 @@ internal sealed class HitReactionPlay
     {
         _hold.Step(SimulationClock.SecondsPerTick);
         var seconds = _hold.SecondsFor(Ghoul.Id);
-        _reaction = _reaction.After(seconds);
+        Seconds = seconds;
+        _reaction = _reaction.After(seconds, _hold.FlashSecondsFor(Ghoul.Id));
         _gait = GhoulGait.Advance(_gait.Phase, _gait.Crawl, GhoulGait.SpeedOf(Ghoul.Velocity), seconds);
         var posture = _strikes.Show(Ghoul, new GhoulMotion(Ghoul.WindUpProgress, 0f, _gait.Phase, _gait.Crawl), seconds);
         Recoil = _recoils.Show(

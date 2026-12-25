@@ -74,7 +74,11 @@ public class BossRoomNoWayBackTests
             var side = PassesAlongZ ? RoomSide.South : RoomSide.East;
             LevelDoor[] doors = [new(doorX, doorZ, Antechamber, BossRoom, side, DoorKind.Boss) { MoreCells = [Cell(1, 3)] }];
             var (tx, tz) = Cell(0, 2);
-            TeleporterPlan[] teleporters = [new(tx, tz, Antechamber, TeleporterSite.BossGate)];
+            // Its open front looks along the player's first steps (60° from across towards the door: diagonally to the
+            // middle of the passage, then straight on), so they walk out through it without touching a mirror
+            // (issue #1611) and reach the threshold as without one.
+            var front = PassesAlongZ ? new Vector2(0.5f, 0.866f) : new Vector2(0.866f, 0.5f);
+            TeleporterPlan[] teleporters = [new(tx, tz, Antechamber, TeleporterSite.BossGate) { Facing = front }];
             var world = new GameWorld(LevelParser.Parse(Map), 1, Balance.Default, doors, rooms, teleporters: teleporters);
 
             // A mouse to the left by a quarter turn (sensitivity 1 rad per pixel): from +Z to +X.

@@ -20,7 +20,6 @@ Nach dem Titelbildschirm stehst du am Westende des Wegs und blickst nach Osten. 
 |---|---|
 | **L** | Schilder aus- und einblenden |
 | **F** | Türen öffnen, Gegenstände aufheben, Teleporter und Brunnen benutzen |
-| **K** | Klangpaket wechseln (wie im Spiel) |
 | **N** | Ton und Musik stumm |
 | **1 / 2 / 3**, Mausrad | Waffe wechseln; weitere liegen im Inventar (**G**) |
 
@@ -41,7 +40,7 @@ Nach dem Titelbildschirm stehst du am Westende des Wegs und blickst nach Osten. 
 
 ### Abweichungen vom Spiel
 
-- **Teleporter:** Der zweite Teleporter (Station 5) trägt den Ort `BossGate`, weil das Spiel nur Start und Bosstor als Orte kennt. So gibt es zwei Teleporter, zwischen denen man reisen kann. Im Reisefenster heißen beide nach ihrer Station, wie auf dem Schild („1 - Arms“, „5 - Teleporter“), nicht nach dem Ort (`TeleporterPlan.Name`, Issue #722).
+- **Teleporter:** Der zweite Teleporter (Station 5) trägt den Ort `BossGate`, einen der Orte des Spiels. So gibt es zwei Teleporter, zwischen denen man reisen kann. Im Reisefenster heißen beide nach ihrer Station, wie auf dem Schild („1 - Arms“, „5 - Teleporter“), nicht nach dem Ort (`TeleporterPlan.Name`, Issue #722).
 - **Zerbrechende Säulen:** Säulen zerbrechen nur durch Gorms Angriff. Die Säulen in Station 2 und 4 bleiben stehen; das Zerbrechen ist im Bossraum (Station 6) zu sehen, wo das Spiel selbst Säulen stellt.
 - **Vampir-Waffe:** Eine Waffe mit der Eigenschaft *Vampiric* gibt es (noch) nicht als Fund. Station 1 zeigt stattdessen die beiden Gegenstände der Stufe *Vampiric*: *Leech* (heilt um einen Teil des Schadens) und *Ashen Heart* (bewahrt einmal vor dem Tod).
 

@@ -1,0 +1,69 @@
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Photos;
+using SilverAndAsh.Core.World;
+
+namespace SilverAndAsh.Core.Tests.Photos;
+
+/// <summary>Issues #1015 and #1017: the clips of the feedback without sound show what they claim.</summary>
+public class CombatFeedbackClipTests
+{
+    [Fact]
+    public void The_kill_clip_shows_two_three_and_five_and_the_level_up_with_the_five()
+    {
+        var events = Film("feedback-kills");
+
+        var multi = events.Where(step => step.Event is MultiKill).ToList();
+        Assert.Equal(new[] { 2, 3, 5 }, multi.Select(step => ((MultiKill)step.Event).Kills));
+        var levelUp = Assert.Single(events, step => step.Event is LevelUp);
+        Assert.Equal(multi[^1].Tick, levelUp.Tick);
+        Assert.DoesNotContain(events, step => step.Event is PlayerHit);
+    }
+
+    [Theory]
+    [InlineData("feedback-combo-bright")]
+    [InlineData("feedback-combo-dark")]
+    public void The_combo_clips_show_every_tier_a_charge_a_multi_kill_a_break_and_the_end(string name)
+    {
+        var events = Film(name);
+        var values = Balance.Default.Combo;
+
+        // One kill on every tier, then the group with one charged blow: both bonuses are the same, the multi-kill is named.
+        var kills = events.Where(step => step.Event is ComboKill or MultiKill).ToList();
+        Assert.Equal(
+            new GameEvent[]
+            {
+                new ComboKill(0, 1, values.FirstTierBonus),
+                new ComboKill(0, 1, values.SecondTierBonus),
+                new ComboKill(0, 1, values.ThirdTierBonus),
+                new MultiKill(0, 5, Balance.Default.Experience.MultiKillBonus),
+            },
+            kills.Select(step => step.Event));
+        Assert.Equal([1, 2, 3], events.Select(step => step.Event).OfType<ComboTierReached>().Select(reached => reached.Tier));
+
+        // The combo of 21 breaks at the same hand, the new one runs out.
+        var ends = events.Where(step => step.Event is ComboEnded).ToList();
+        Assert.Equal([ComboEnd.SameHand, ComboEnd.TimeUp], ends.Select(step => ((ComboEnded)step.Event).Reason));
+        Assert.Equal(CombatFeedbackScenes.ComboLastShots.Breaks, ends[0].Tick, 2.0);
+        Assert.DoesNotContain(events, step => step.Event is PlayerHit or LevelUp);
+
+        // No hit on a bystander: 18 on the lone ghouls, one shot and five blows on the group, two shots on the last one.
+        Assert.Equal(26, events.Count(step => step.Event is GhoulHit));
+    }
+
+    // Every event of the clip with the tick it happened in.
+    private static List<(int Tick, GameEvent Event)> Film(string name)
+    {
+        var templates = RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms"));
+        var scene = MotionScenes.Find(name)!;
+        var setup = scene.Build(new PhotoStudio(templates, Balance.Default));
+        var events = new List<(int, GameEvent)>();
+        var tick = 0;
+
+        setup.Film(scene.FrameEvery, _ => { }, afterTick: () =>
+        {
+            tick++;
+            events.AddRange(setup.World.Events.Select(gameEvent => (tick, gameEvent)));
+        });
+        return events;
+    }
+}

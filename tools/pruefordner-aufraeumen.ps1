@@ -262,7 +262,11 @@ function Write-SpaceWarning {
     if ($free -ge $SchwelleGB * 1GB) { return }
     "WARNUNG: auf $($disk.Name) sind nur $(Format-Gigabytes $free) frei (Schwelle $SchwelleGB GB)."
     $temp = $TempPfad
-    if (-not $temp) { $temp = [IO.Path]::GetTempPath() }
+    if (-not $temp) {
+        $temp = [IO.Path]::GetTempPath()
+        # A redirected TEMP (<worktree>\tmp\t, issue #1563) is not the folder that fills the drive C:.
+        if ($temp -match '[\\/]tmp[\\/]t[\\/]?$' -and $env:LOCALAPPDATA) { $temp = Join-Path $env:LOCALAPPDATA 'Temp' }
+    }
     try { $folders = @((New-Object IO.DirectoryInfo $temp).GetDirectories()) }
     catch { "  Temp-Ordner nicht lesbar: $temp"; return }
     "  Gr$oe$([char]0xDF)te Ordner unter ${temp}:"

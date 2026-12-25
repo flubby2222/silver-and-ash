@@ -48,6 +48,21 @@ internal static class BoonWindow
     private static readonly Color[] Blood = [new(64, 17, 28, 255), new(105, 20, 34, 255), new(175, 25, 35, 255), new(225, 58, 48, 255), new(231, 110, 85, 255)];
 
     private static readonly string[] HeartRows = [".XX...XX.", "XXXX.XXXX", "XXXXXXXXX", "XXXXXXXXX", ".XXXXXXX.", "..XXXXX..", "...XXX...", "....X...."];
+    // The sign of precision (issue #1551): a silver target ring with four marks ('X') round a drop of blood ('o', lit 'O').
+    private static readonly string[] TargetRows =
+    [
+        ".....X.....",
+        "...XXXXX...",
+        "..X..X..X..",
+        ".X.......X.",
+        ".X..Ooo..X.",
+        "XXX.ooo.XXX",
+        ".X..ooo..X.",
+        ".X.......X.",
+        "..X..X..X..",
+        "...XXXXX...",
+        ".....X.....",
+    ];
     private static readonly string[] ArrowRows = ["....X..", ".....X.", "XXXXXXX", ".....X.", "....X.."];
 
     private static readonly KeyboardKey[] Keys = [KeyboardKey.One, KeyboardKey.Two, KeyboardKey.Three, KeyboardKey.Four];
@@ -214,6 +229,9 @@ internal static class BoonWindow
             case LevelUpIcon.Blade:
                 MenuArt.Hud?.DrawIcon("icon_blade", cx, cy);
                 break;
+            case LevelUpIcon.Target:
+                DrawTarget(cx - 5, cy - 5);
+                break;
             default:
                 MenuArt.Hud?.DrawIcon("icon_eye", cx, cy);
                 break;
@@ -233,6 +251,28 @@ internal static class BoonWindow
 
                 var colour = i + j < 5 ? Blood[3] : i + j > 9 ? Blood[1] : Blood[2];
                 Dot(x + i, y + j, (i, j) is (1, 1) or (2, 1) ? Blood[4] : colour);
+            }
+        }
+    }
+
+    private static void DrawTarget(int x, int y)
+    {
+        for (var j = 0; j < TargetRows.Length; j++)
+        {
+            for (var i = 0; i < TargetRows[j].Length; i++)
+            {
+                switch (TargetRows[j][i])
+                {
+                    case 'X':
+                        Dot(x + i, y + j, i + j < 10 ? Silver[5] : Silver[3]);
+                        break;
+                    case 'o':
+                        Dot(x + i, y + j, i + j > 11 ? Blood[1] : Blood[2]);
+                        break;
+                    case 'O':
+                        Dot(x + i, y + j, Blood[4]);
+                        break;
+                }
             }
         }
     }

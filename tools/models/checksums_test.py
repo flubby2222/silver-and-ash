@@ -6,6 +6,8 @@ Aufruf aus dem Repository-Wurzelverzeichnis:
 Jeder Test baut einen eigenen Wegwerf-Ordner mit den drei Asset-Ordnern; das echte assets/ wird nie angefasst.
 """
 
+import os as _os, sys as _sys; _sys.path.append(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+import arbeitsordner  # noqa: E402,F401  temporary files go to tmp/t of this worktree (#1563)
 import contextlib
 import io
 import os

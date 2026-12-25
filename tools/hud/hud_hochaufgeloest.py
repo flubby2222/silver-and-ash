@@ -19,6 +19,8 @@ golden; gleiche Abstaende (ein Mass G fuer Rand und Zwischenraeume); grosse Muni
 mittig ueber den Waffenfeldern; "[X] to level up" gelb; Leben und Ausdauer ohne Zahl; Menue-Tafeln leicht durchsichtig;
 kein Rot ausser der Lebensfuellung.
 """
+import os as _os, sys as _sys; _sys.path.append(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+import arbeitsordner  # noqa: E402,F401  temporary files go to tmp/t of this worktree (#1563)
 import bpy, bmesh, sys, os, math, tempfile, hashlib
 import numpy as np
 from mathutils import Vector

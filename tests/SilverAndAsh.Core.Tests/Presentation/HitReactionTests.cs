@@ -41,6 +41,8 @@ public class HitReactionTests
     public void In_melee_the_pose_is_there_at_once_and_stands_until_the_blow_arrives()
     {
         var play = new HitReactionPlay();
+        // The club shows its hit in the tick of the swing; the axe and the blade wait for the impact (below).
+        play.World.Player.EquipMelee(WeaponKind.Club);
         for (var tick = 0; tick < 900 && Vector3.Distance(play.Ghoul.Position, play.World.Player.Position) > 1.7f; tick++)
         {
             play.Tick();
@@ -60,6 +62,72 @@ public class HitReactionTests
         play.Tick();
         play.Tick();
         Assert.Equal(1f, play.Recoil.Body, 0.001f);
+    }
+
+    // The axe and the blade show their hit when they arrive (issues #1541, #1583): the body is thrown then, not in the tick of the swing,
+    // and does not wait a second time for the swing.
+    [Theory]
+    [InlineData(WeaponKind.SilverBlade)]
+    [InlineData(WeaponKind.HuntersAxe)]
+    public void A_blow_that_shows_with_its_impact_throws_the_body_when_it_arrives_and_no_later(WeaponKind weapon)
+    {
+        var play = new HitReactionPlay();
+        play.World.Player.EquipMelee(weapon);
+        for (var tick = 0; tick < 900 && Vector3.Distance(play.Ghoul.Position, play.World.Player.Position) > 1.7f; tick++)
+        {
+            play.Tick();
+        }
+
+        play.ApplyStun();
+        play.Attack(melee: true);
+        var swung = play.World.Events.OfType<MeleeSwung>().Any();
+        for (var tick = 0; tick < 30 && !swung; tick++)
+        {
+            play.Tick();
+            swung = play.World.Events.OfType<MeleeSwung>().Any();
+        }
+
+        Assert.Contains(play.World.Events, gameEvent => gameEvent is GhoulHit);
+        for (var tick = 0; tick < play.TicksToImpact; tick++)
+        {
+            Assert.False(play.Recoil.Active, $"Thrown {play.TicksToImpact - tick} ticks before the impact.");
+            play.Tick();
+        }
+
+        Assert.True(play.Recoil.Active, "Nothing at the impact.");
+        Assert.Equal(1f, play.Recoil.Body);
+        var full = 0f;
+        for (var tick = 0; tick < 40 && play.Recoil.Body >= 1f; tick++)
+        {
+            play.Tick();
+            full += play.Seconds * SimulationClock.TicksPerSecond;
+        }
+
+        // The hit-stop holds the pose on top; of the ghoul's own time only the hold of the profile passes at full.
+        Assert.InRange(full, 0.5f, HitRecoilProfile.Ghoul.HoldTicks + 1.5f);
+    }
+
+    [Theory]
+    [InlineData(Weapon.Club, false, 0.15f)]
+    [InlineData(Weapon.Whip, false, 0.15f)]
+    [InlineData(Weapon.Blade, false, 0.15f)]
+    [InlineData(Weapon.Blade, true, 0f)]
+    [InlineData(Weapon.HuntersAxe, true, 0f)]
+    [InlineData(Weapon.Pistol, false, 0f)]
+    public void The_pose_waits_only_for_a_swing_that_is_still_on_its_way(Weapon weapon, bool hasArrived, float lead) =>
+        Assert.Equal(lead, HitRecoils.LeadSeconds(weapon, hasArrived, 0.15f));
+
+    // The game has no tests with a window: this holds only WHERE the reaction is wired in.
+    [Fact]
+    public void The_game_throws_the_bodies_with_what_HeldBlows_shows()
+    {
+        var events = File.ReadAllText(Path.Combine(RepositoryFiles.Find("src/SilverAndAsh.Game"), "RunEvents.cs"));
+        var shown = events.IndexOf("foreach (var gameEvent in session.HeldBlows.Shown)", StringComparison.Ordinal);
+        var call = events.IndexOf("ShowRecoil(gameEvent);", StringComparison.Ordinal);
+
+        Assert.True(shown >= 0 && call > shown, "The reaction is not fed from the shown events.");
+        Assert.Equal(call, events.LastIndexOf("ShowRecoil(gameEvent);", StringComparison.Ordinal));
+        Assert.Contains("session.HeldBlows.Waits(hit)", events, StringComparison.Ordinal);
     }
 
     [Theory]

@@ -27,6 +27,14 @@ public sealed class HitRecoils(HitRecoilProfile profile)
     private readonly Dictionary<int, State> _states = [];
 
     /// <summary>
+    /// How long the pose of a hit holds before it comes back: until the swing of a melee weapon reaches the target
+    /// (<paramref name="secondsToImpact"/>). Not at all for a shot, nor for a blow that <see cref="HeldBlows"/> held back
+    /// (<paramref name="hasArrived"/>): that one is told when it has arrived.
+    /// </summary>
+    public static float LeadSeconds(Weapon weapon, bool hasArrived, float secondsToImpact) =>
+        HitStopSettings.IsMelee(weapon) && !hasArrived ? secondsToImpact : 0f;
+
+    /// <summary>
     /// A hit on enemy <paramref name="enemyId"/> from a player standing at <paramref name="attacker"/>. The reaction starts with
     /// the next <see cref="Show"/>. <paramref name="leadSeconds"/>: how long until the swing reaches the target (melee).
     /// </summary>

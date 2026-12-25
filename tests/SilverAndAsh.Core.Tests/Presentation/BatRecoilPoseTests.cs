@@ -86,6 +86,31 @@ public class BatRecoilPoseTests
         Assert.Equal(["diving", "hovering", "screeching", "spitting"], seen.Order());
     }
 
+    // A blow of the axe or the blade on its way has killed it (issue #1541): in the picture it hangs as it was, its reaction with it.
+    [Fact]
+    public void A_bat_killed_by_a_blow_on_its_way_keeps_its_reaction_until_its_death_is_told()
+    {
+        var world = new GameWorld(Hall, 1, Balance.Default);
+        var bat = world.Bats[0];
+        var motion = new BatMotion();
+        var recoils = new HitRecoils(HitRecoilProfile.Bat);
+        motion.Tick(world.Bats, 0f);
+        recoils.Hit(bat.Id, Weapon.Pistol, bat.Position + new Vector3(3f, 0f, 0f), 0f);
+        BatRecoilPose.Show(recoils, bat, motion.Look(bat, 0f), 0f, Tick, deathTold: false);
+        var before = BatRecoilPose.Show(recoils, bat, motion.Look(bat, Tick), 0f, Tick, deathTold: false);
+        Assert.True(before.Active);
+
+        motion.Doom(bat.Id, Tick);
+        bat.TakeDamage(10_000, []);
+        for (var tick = 0; tick < 9; tick++)
+        {
+            var hanging = BatRecoilPose.Show(recoils, bat, motion.Look(bat, Tick), 0f, Tick, deathTold: false);
+            Assert.Equal(before with { Took = false }, hanging with { Took = false });
+        }
+
+        Assert.False(BatRecoilPose.Show(recoils, bat, motion.Look(bat, Tick), 0f, Tick, deathTold: true).Active);
+    }
+
     private static RecoilFrame Show(HitRecoils recoils) =>
         recoils.Show(1, Vector3.Zero, 0f, Tick, free: true, canTurn: true, dead: false);
 
