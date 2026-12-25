@@ -2,7 +2,7 @@
 
 Urteil zu Runde 3: „Glocke sollte nicht so lange ausklingen“. Anschlag, Tonhöhe und Lautstärke bleiben: Die ersten 100 ms
 sind Abtastwert für Abtastwert gleich Runde 3 (das Skript prüft es). Danach klingen die Teiltöne schneller ab, die tiefen am
-stärksten, der Hall ebenso. **K1 und K2 hat noch niemand gehört.** Alle Werte sind gemessen.
+stärksten, der Hall ebenso. **K1 ist abgenommen (Mensch, 2026-12-25: „K1“).** Alle Werte sind gemessen.
 
 Bauen: `python design/proben/audio/levelup-1589/runde-4/bauen.py` (Prüfsummen in `wav.sha256`).
 
@@ -12,7 +12,7 @@ Bauen: `python design/proben/audio/levelup-1589/runde-4/bauen.py` (Prüfsummen i
 |---|---|---|---|---|---|---|
 | Aufstiegs-Klang auf `main` | 0,96 | 0,87 | 0,88 | −12,9 | −18,5 | schon zu Ende |
 | Glocke A kurz (Runde 3) | 2,00 | **1,73** | 1,84 | −9,6 | −19,5 | 13 dB |
-| **K1** (vorläufig eingebaut) | 1,80 | **1,19** | 1,58 | −9,6 | −19,7 | 24 dB |
+| **K1** (abgenommen, eingebaut) | 1,80 | **1,19** | 1,58 | −9,6 | −19,7 | 24 dB |
 | K2 | 1,25 | **0,80** | 1,04 | −9,6 | −19,8 | 35 dB |
 
 Teiltöne (`tools/audio/klanganalyse.py`): 13, wie in Runde 3. Pegel nach 1 s gegen den Anschlag: Runde 3 −12, K1 −24, K2 −38 dB.
