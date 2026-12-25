@@ -17,6 +17,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Wandstücke mit echter Tiefe (#1543, vorläufig):** In den Katakomben sind einzelne Wandfelder jetzt Grabnischen, Wandgräber, Einstürze, Wasserspeier, vermauerte Fenster und Schädelfriese; unter niedrigen Decken gibt es eigene niedrige Fassungen. Wo sie stehen, hängt vom Seed ab. Die Wand hält wie vorher auf.
 
 ### Geändert
+- **Bossmusik Phase 1 ohne Pumpe (#1591):** Der Percussion-Abschnitt in Gorms erster Phase spielt das schnelle Arpeggio ohne den pumpenden Ton. Pumpe und Riser-Chor kommen erst mit Phase 2.
 - **Inventar als „Schrein“ (#1632):** Links Waffen und Tasche in Nischen, in der Mitte das gewählte Stück groß mit seinen Werten und dem Vergleich zur getragenen Waffe, rechts Gegenstände und Werte. Alle acht Gegenstände, Münze und Schlüssel sind drehende Modelle statt Text. Ab dem neunten Gegenstand dreht das Mausrad die Nischen weiter. Die Waffenfelder im Kampf haben dieselbe Form.
 - **Neue Fenster (#1631):** Pausenmenü, Titel, Einstellungen, Reisefenster und die Frage vor dem Beenden tragen dieselbe gotische Tafel mit Spitzbogen und goldener Auswahl. Das Pausenmenü steht links, das Spiel bleibt zu sehen; vier Glasfenster zeigen das Leben.
 - **Klangpaket-Umschalter (#1572):** Die Taste K wechselt nicht mehr zwischen den Geräuschen, der eingeblendete Paketname entfällt. Das Spiel lädt nur noch das neue Klangpaket.

@@ -410,7 +410,7 @@ public static class SoundBoard
     /// <summary>
     /// The factor on everything that is not in the foreground (issue #1582, "version B" of its listening test): -4 dB,
     /// 10^(-4/20). Gorm, the reveal of a chest and the boss music stand out of the mix this way; their files are louder
-    /// as well (tools/audio/lautstaerke.py).
+    /// as well (tools/audio/lautstaerke.py; the boss music: design/proben/audio/bossmusik-1591/bauen.py).
     /// </summary>
     public const float RestVolume = 0.631f;
 
