@@ -3,7 +3,7 @@
 # Keep this file ASCII-only: Windows PowerShell 5.1 reads scripts without BOM as ANSI.
 
 [Console]::InputEncoding = New-Object System.Text.UTF8Encoding $false
-$data = [Console]::In.ReadToEnd() | ConvertFrom-Json
+$data = [Console]::In.ReadToEnd().TrimStart([char]0xFEFF) | ConvertFrom-Json
 
 function Block([string]$message) {
     [Console]::Error.WriteLine($message)
@@ -17,6 +17,11 @@ $normalized = $path -replace '\\', '/'
 # The vault has no version history; its settings folder is never ours to change.
 if ($normalized -match '(?i)/Obsidian/Gamedev/\.obsidian/') {
     Block "Blocked: $path belongs to the Obsidian settings (.obsidian). The vault has no version history. Write notes only, never settings."
+}
+
+# The approvals of design come from the human ('Abnahme <nr>' in the chat), and the transcripts prove it (#1658).
+if ($normalized -match '(?i)(^|/)design-abnahmen' -or $normalized -match '(?i)/\.claude/projects/.+\.jsonl') {
+    Block "Blocked: $path is written by the program only. The approval of design is the human's: show the finished state in the chat and offer 'Abnahme <nr>' as an answer button."
 }
 
 # Tests must not be removed or skipped to get a green run.
