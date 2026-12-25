@@ -172,6 +172,35 @@ public class CryptWardenLootTests
         Assert.All(places, place => AssertFree(level, place, death, "cell"));
     }
 
+    public static TheoryData<string> EveryProp() => [.. PropLibrary.Kinds.Select(kind => kind.Name)];
+
+    // A prop of each kind stands on his first spot and one on its mirrored side: the loot, laid in the real run of the
+    // world, keeps clear of both. The bucket is lower than the line of sight to a place, so only the ground plan says so.
+    [Theory]
+    [MemberData(nameof(EveryProp))]
+    public void No_piece_lies_in_a_prop_that_stands_on_his_spots(string name)
+    {
+        var kind = PropLibrary.Kinds.Single(kind => kind.Name == name);
+        var open = new GameWorld(Room(Hall, (4, 4)), 3, Full).CryptWardens[0];
+        var spot = CryptWardenLootPlacement.Spots[0];
+        Prop[] props =
+        [
+            .. new[] { spot, spot with { X = -spot.X } }
+                .Select(local => CryptWardenLootPlacement.ToWorld(local, open.Position, open.Facing))
+                .Select(at => new Prop(kind, at.X, at.Z)),
+        ];
+        var world = new GameWorld(Room(Hall, (4, 4)).WithProps(props), 3, Full);
+        var warden = world.CryptWardens[0];
+        warden.TakeDamage(warden.MaxHealth, []);
+
+        RunTicks(world, PlayerInput.None, Delay);
+
+        var lying = world.Pickups.Select(pickup => pickup.Position).Concat(world.Loot.Select(loot => loot.Position)).ToList();
+        Assert.Equal(5, lying.Count);
+        Assert.All(lying, place => Assert.All(props, prop => Assert.False(
+            prop.Covers(new Vector2(place.X, place.Z), BodySizes.Pickup.Radius, 0f), $"{place} lies in the {name} at {prop.Centre}.")));
+    }
+
     private static void AssertFree(Level level, Vector3 place, Vector3 death, string where)
     {
         foreach (var (dx, dz) in new[] { (-1f, -1f), (-1f, 1f), (1f, -1f), (1f, 1f) })
