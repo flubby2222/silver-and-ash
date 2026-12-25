@@ -15,7 +15,7 @@ public class LootRulesTests
     private static readonly IReadOnlyList<RoomTemplate> Templates = RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms"));
 
     /// <summary>Real runs of level 0: every enemy beaten, every chest opened, Gorm last (see <see cref="LootReport"/>).</summary>
-    private static readonly Lazy<IReadOnlyList<LootRun>> Runs = new(() => LootReport.Run(Templates, Balance.Default, 1, 60));
+    private static readonly Lazy<IReadOnlyList<LootRun>> Runs = new(() => DefaultLootRuns.Runs(60));
 
     private static LootBalance Loot => Balance.Default.Loot;
 
@@ -111,15 +111,14 @@ public class LootRulesTests
     {
         // Issue #975: fewer and fewer good chests instead of empty ones - at most GoodChestsMax stand in a level, and
         // every level (chests and Gorm together) holds 2 to 4 pieces, as long as the pool reaches.
-        var levelZero = new LevelZero(Templates);
         var chestCounts = new List<int>();
         for (var seed = 1; seed <= 200; seed++)
         {
-            var world = levelZero.NewRun(seed, Balance.Default);
+            var (world, run) = DefaultLootRuns.Of(seed);
             var good = world.Chests.Count(chest => chest.Plan.Tier != ItemTier.Common);
             Assert.True(good <= Balance.Default.Chests.GoodChestsMax, $"Seed {seed}: {good} good chests.");
             chestCounts.Add(world.Chests.Count);
-            var pieces = LootReport.Measure(world);
+            var pieces = run;
             Assert.InRange(pieces.Total.Weapons + pieces.Total.Items, Loot.PiecesPerLevelMin, Loot.PiecesPerLevelMax);
         }
 
@@ -131,12 +130,10 @@ public class LootRulesTests
     public void Every_chest_gives_a_piece_as_long_as_the_pool_reaches()
     {
         // Issue #1568: no chest is empty, whatever the tier of its contents.
-        var levelZero = new LevelZero(Templates);
         var commonChests = 0;
         for (var seed = 1; seed <= 200; seed++)
         {
-            var world = levelZero.NewRun(seed, Balance.Default);
-            var run = LootReport.Measure(world);
+            var (world, run) = DefaultLootRuns.Of(seed);
             Assert.Equal(run.Chests, run.ChestsOpened);
             Assert.Equal(run.Chests, run.Pieces.Count(piece => piece.Chest is not null));
             commonChests += world.Chests.Count(chest => chest.Plan.Tier == ItemTier.Common);

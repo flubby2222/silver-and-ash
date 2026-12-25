@@ -53,8 +53,17 @@ public sealed partial class CryptWarden
     {
         State = CryptWardenState.WindingUpRing;
         _stateTicksLeft = RingWindUpTicks;
-        events.Add(new CryptWardenRingWindUp(Id) { Place = Position });
+        events.Add(new CryptWardenRingWindUp(Id) { Place = Position, TicksToRelease = _stateTicksLeft });
         Stand(level, obstacles);
+    }
+
+    // Says so if the announcement of a ring is what breaks off now (issue #1608): whoever heard or saw it start must know.
+    private void SayRingBroken(ICollection<GameEvent> events)
+    {
+        if (State == CryptWardenState.WindingUpRing)
+        {
+            events.Add(new CryptWardenRingBroken(Id) { Place = Position });
+        }
     }
 
     private void WindUpRing(Level level, IReadOnlyList<Player> players, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)

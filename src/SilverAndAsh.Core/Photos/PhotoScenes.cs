@@ -851,11 +851,27 @@ public static class PhotoScenes
                 Ticks = 900,
                 StopWhen = world => world.CryptWardens[0].LastRelease is { Age: >= 9 },
             }),
+        new("crypt-warden-ring-heal", "A crypt warden's light ring healing one wounded ghoul 4.8 m away: the crosses over it and the sparks running in (issue #1608).",
+            studio => CryptWardenHeals(studio, 1)),
+        new("crypt-warden-ring-heal-three", "A crypt warden's light ring healing three wounded ghouls at once: a healing sign over each (issue #1608).",
+            studio => CryptWardenHeals(studio, 3)),
+        new("crypt-warden-ring-heal-start", "The same ring as the wave just reaches the wounded ghoul: the body brightens, the first cross at its head (issue #1608).",
+            studio => CryptWardenHeals(studio, 1, releaseAge: 19)),
+        new("crypt-warden-ring-heal-warden", "A crypt warden's light ring healing a second, wounded warden behind it: the sign over its head (issue #1608).",
+            studio => CryptWardenHeals(studio, 0, releaseAge: 37, secondWarden: true)),
         new("model-probe-4m", "One target on a bare floor, 4 m away - stands in for a model under game conditions.",
             studio => new PhotoSetup(studio.Arena('G', 4)) { IsModelProbe = true }),
         new("model-probe-10m", "One target on a bare floor, 10 m away - stands in for a model under game conditions.",
             studio => new PhotoSetup(studio.Arena('G', 10)) { IsModelProbe = true }),
     ];
+
+    // The picture some ticks after the ring went out, by default when the signs over the healed are full (issue #1608).
+    private static PhotoSetup CryptWardenHeals(PhotoStudio studio, int hurt, int releaseAge = 37, bool secondWarden = false) =>
+        new(studio.ArenaCryptWardenRingHeal(hurt, secondWarden))
+        {
+            Ticks = 900,
+            StopWhen = world => world.CryptWardens[0].LastRelease is { } release && release.Age >= releaseAge,
+        };
 
     // No blow on a crypt warden is critical by itself (it has no head zone, and the combo gives none since issue #1593): a
     // rule of this scene makes the blade's so, as a boon will (issue #1551).
