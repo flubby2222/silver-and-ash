@@ -103,6 +103,7 @@ public class MotionSceneTests
             "pistol-shot-in-swing", "pistol-reload-in-swing", "pistol-reload-cancelled", "rifle-reload-to-pistol", "rifle-rest-walk", "blunderbuss-rest-walk",
             "rifle-shot", "blunderbuss-shot", "rifle-shot-consecrated", "blunderbuss-shot-consecrated", // issue #878
             "rifle-reload", "blunderbuss-reload", // issue #926
+            "gorm-death", "gorm-death-front", "gorm-death-hammer", // issue #1530
             "gorm-slam", "gorm-slam-far", "gorm-slam-far-b", "gorm-slam-far-c", "stairs-rising", "column-breaking",
             "knives-ricochet", // issue #822
             "loot-shimmer-near", "loot-shimmer-far", "loot-shimmer-melee-turn", "loot-shimmer-pistol-crossbow-turn","chest-reveal-common-clip", "chest-reveal-vampiric-clip", "chest-first-find-clip", "chest-first-find-weapon-clip",
