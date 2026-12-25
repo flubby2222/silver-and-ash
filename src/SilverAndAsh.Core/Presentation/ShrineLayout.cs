@@ -77,7 +77,9 @@ public sealed partial class MenuLayout
         // Over the middle of its niches: further in, the GIF notice of a small window would lie on it.
         picture.Text("ITEMS", (int)(items[0].X + items[3].Right - _width("ITEMS", 2)) / 2, (int)top + 14, 2, MenuTextColor.Quiet);
 
-        var window = new MenuRect(MathF.Floor(board.CentreX - (WindowWidth / 2f)), top + 18, WindowWidth, WindowHeight);
+        // Under the tabs: on a narrow canvas they are pushed down, over the upper edge of the board (PagePanel).
+        var window = new MenuRect(
+            MathF.Floor(board.CentreX - (WindowWidth / 2f)), MathF.Max(top + 18, panel.Y), WindowWidth, WindowHeight);
         return new EquipmentPage(picture.Build(), hands, bag, items, window);
     }
 
@@ -158,7 +160,7 @@ public sealed partial class MenuLayout
         var top = (int)window.Bottom + 8;
         // Large where it fits, else small on one line, else broken before its effect (or at its last space).
         var room = (int)window.Width - 8;
-        var scale = _width(detail.Name, 2) <= window.Width ? 2 : 1;
+        var scale = _width(detail.Name, 2) < window.Width ? 2 : 1; // its shadow is one pixel more
         var broken = scale == 1 && _width(detail.Name, 1) > room ? SplitName(detail.Name) : null;
         var name = CentredText(broken?.Head ?? detail.Name, window.CentreX, top, scale, MenuTextColor.Main);
         MenuText? rest = null;
@@ -218,6 +220,12 @@ public sealed partial class MenuLayout
         var left = (int)page.Items[0].X;
         var right = left + ColumnSpan - 1;
         var y = (int)page.Items[^1].Bottom + 4;
+
+        // With every effect and every boon the lines close up by a pixel, so the last one stays on the board.
+        var board = page.Frame.Panels[0].Rect;
+        var headings = 2 * ((2 * _capHeight) + 3);
+        var needed = headings + 2 + ((stats.Count + Math.Max(1, boons.Count)) * SheetLinePitch);
+        var pitch = y + needed <= board.Bottom ? SheetLinePitch : SheetLinePitch - 1;
         var texts = new List<MenuText>();
 
         void Heading(string text)
@@ -232,7 +240,7 @@ public sealed partial class MenuLayout
             {
                 texts.Add(new MenuText(line.Label, left, y, 1, MenuTextColor.Second));
                 texts.Add(new MenuText(line.Value, right - _width(line.Value, 1), y, 1, MenuTextColor.Main) { Effect = line.Effect });
-                y += SheetLinePitch;
+                y += pitch;
             }
         }
 

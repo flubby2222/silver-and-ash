@@ -49,7 +49,7 @@ public class PiecePictureTests
         var readout = HudReadout.Of(world, world.Player) with { Items = [ItemKind.IronFlask, ItemKind.Leech] };
         var loaded = new HashSet<PicturePiece> { PicturePiece.IronFlask, PicturePiece.Coin };
 
-        var picture = Hud.Arrange(readout, null, new HudCanvas(854, 480), null, loaded);
+        var picture = Hud.Arrange(readout, null, new HudCanvas(854, 480), pieces: loaded);
 
         Assert.Equal([PicturePiece.IronFlask, PicturePiece.Coin], picture.Pieces.Select(piece => piece.Piece));
         Assert.DoesNotContain(picture.Parts, part => part.Name is "icon_flask" or "icon_coin");

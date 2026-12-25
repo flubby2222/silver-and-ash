@@ -39,11 +39,11 @@ public class ShrineTests
         var detail = ShrineDetail.OfPlace(world, world.Player, FirstOfBag)!;
 
         Assert.Equal("replaces Pistol [1]", detail.Note);
-        var shot = detail.Rows[1];
+        var shot = detail.Rows.Single(row => row.Label == "Shot");
         Assert.Equal(FormattableString.Invariant($"{rifle.Cooldown:0.##} s"), shot.Value);
         Assert.Equal(FormattableString.Invariant($"+{rifle.Cooldown - pistol.Cooldown:0.##} s"), shot.Delta);
         Assert.False(shot.Better); // a longer wait between shots is the worse thing
-        var range = detail.Rows[3];
+        var range = detail.Rows.Single(row => row.Label == "Range");
         Assert.Equal(FormattableString.Invariant($"+{rifle.Range - pistol.Range:0.##} m"), range.Delta);
         Assert.True(range.Better);
     }
@@ -98,6 +98,7 @@ public class ShrineTests
     public void The_longest_texts_keep_in_the_board_and_off_the_niches(int width, int height)
     {
         var world = World();
+        world.WeaponEffects.Give(WeaponKind.Blunderbuss, StatusKind.CleansingFlame);
         Assert.True(world.Player.Stow(WeaponKind.Blunderbuss));
         var page = Layout.Equipment(MenuCanvas.For(width, height), 6);
         var board = page.Frame.Panels.Single().Rect;

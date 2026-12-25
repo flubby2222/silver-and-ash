@@ -101,9 +101,11 @@ public class InventoryItemsTests
     [InlineData(1920, 1080)]
     public void Every_item_of_the_game_is_in_view_at_once_on_a_wide_window(int width, int height)
     {
-        var page = Layout.Equipment(MenuCanvas.For(width, height), 0, EveryItem);
+        var page = Layout.Equipment(MenuCanvas.For(width, height), 0);
+        var panel = page.Frame.Panels.Single().Rect;
 
         Assert.Equal(Enum.GetValues<ItemKind>().Length, page.Items.Count);
+        Assert.All(page.Items, niche => Assert.True(panel.Encloses(niche), $"{niche} is out of view"));
         Assert.DoesNotContain(page.Frame.Texts, text => text.Text.StartsWith("Wheel:", StringComparison.Ordinal));
         Assert.DoesNotContain(page.Frame.Texts, text => text.Text == "No items yet");
     }
@@ -112,27 +114,23 @@ public class InventoryItemsTests
     [MemberData(nameof(Windows))]
     public void The_lines_keep_inside_the_panel_and_clear_of_everything_else(int width, int height)
     {
-        foreach (var rows in new[] { EveryItem, Many(40) })
-        {
-            var page = Layout.Equipment(MenuCanvas.For(width, height), 6, rows);
-            var panel = page.Frame.Panels.Single().Rect;
-            var lines = page.Items.SelectMany(line => new[] { line.Name, line.Effect }).ToList();
-            var others = page.Frame.Texts.Select(Layout.Bounds).ToList();
+        // Issue #1632, rule 4: each line of the list is now the niche of an item, at its right.
+        var page = Layout.Equipment(MenuCanvas.For(width, height), 6);
+        var panel = page.Frame.Panels.Single().Rect;
+        var niches = page.Items;
+        var others = page.Frame.Texts.Select(Layout.Bounds).ToList();
 
-            Assert.NotEmpty(lines);
-            Assert.All(lines, text =>
-            {
-                var rect = Layout.Bounds(text);
-                Assert.True(panel.Encloses(rect), $"'{text.Text}' leaves the panel {panel}");
-                Assert.All(others, other => Assert.False(rect.Overlaps(other), $"'{text.Text}' runs into another text"));
-                Assert.All(page.Hands.Concat(page.Bag), box => Assert.False(rect.Overlaps(box), $"'{text.Text}' covers a box"));
-                Assert.False(rect.Overlaps(page.Divider), $"'{text.Text}' covers the line");
-            });
-            var bounds = lines.Select(Layout.Bounds).ToList();
-            for (var i = 0; i < bounds.Count; i++)
-            {
-                Assert.All(bounds.Skip(i + 1), other => Assert.False(bounds[i].Overlaps(other), $"'{lines[i].Text}' overlaps a line"));
-            }
+        Assert.Equal(EveryItem.Count, niches.Count);
+        Assert.All(niches, niche =>
+        {
+            Assert.True(panel.Encloses(niche), $"{niche} leaves the panel {panel}");
+            Assert.All(others, other => Assert.False(niche.Overlaps(other), $"{niche} runs into a text"));
+            Assert.All(page.Hands.Concat(page.Bag), box => Assert.False(niche.Overlaps(box), $"{niche} covers a weapon niche"));
+            Assert.False(niche.Overlaps(page.Window), $"{niche} covers the window");
+        });
+        for (var i = 0; i < niches.Count; i++)
+        {
+            Assert.All(niches.Skip(i + 1), other => Assert.False(niches[i].Overlaps(other), $"niche {i} overlaps another"));
         }
     }
 
@@ -159,7 +157,8 @@ public class InventoryItemsTests
     {
         var canvas = MenuCanvas.For(width, height);
         var rows = Many(40);
-        var capacity = Layout.Equipment(canvas, 0).ItemCapacity;
+        // Retired list (issue #1632, rule 4): the same page as below, asked with its lines.
+        var capacity = Layout.Equipment(canvas, 0, rows).ItemCapacity;
         var seen = new HashSet<string>();
         var first = 0;
 

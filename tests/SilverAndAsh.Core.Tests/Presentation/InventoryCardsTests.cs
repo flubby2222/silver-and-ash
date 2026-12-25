@@ -29,15 +29,16 @@ public class InventoryCardsTests
         Assert.True(player.Stow(WeaponKind.Club));
         var floor = GearCards.Of(world, player, Equipment.Of(WeaponKind.Rifle), new InteractionOffer("Take Rifle (Rare)", true, ItemTier.Rare));
 
-        var rifle = InventoryCards.OfPlace(world, player, new InventoryClick(InventoryPlace.Ranged, 1))!;
+        var rifle = ShrineDetail.OfPlace(world, player, new InventoryClick(InventoryPlace.Ranged, 1))!;
 
         Assert.Equal("Rifle", rifle.Name);
-        Assert.Equal(floor.TierLine, rifle.TierLine);
-        Assert.Equal(floor.Values, rifle.Values);
-        Assert.Equal(floor.Description, rifle.Description);
-        Assert.Equal(string.Empty, rifle.Offer);
-        Assert.Equal(WeaponKind.SilverBlade, InventoryCards.OfPlace(world, player, new InventoryClick(InventoryPlace.Melee, 0))!.Piece.Weapon);
-        Assert.Equal(WeaponKind.Club, InventoryCards.OfPlace(world, player, new InventoryClick(InventoryPlace.Bag, 0))!.Piece.Weapon);
+        // The window writes tier and hand with a dash between them ("Rare - Ranged").
+        Assert.Equal($"{floor.Piece.Tier} - {Weapons.Info(WeaponKind.Rifle).Hand}", rifle.TierLine);
+        Assert.Equal(floor.Values, rifle.Rows.Select(row => new SheetLine(row.Label, row.Value)));
+        // The note of a weapon in hand is its description and nothing else: no line with a key.
+        Assert.Equal(floor.Description, rifle.Note);
+        Assert.Equal(WeaponKind.SilverBlade, ShrineDetail.OfPlace(world, player, new InventoryClick(InventoryPlace.Melee, 0))!.Piece.Weapon);
+        Assert.Equal(WeaponKind.Club, ShrineDetail.OfPlace(world, player, new InventoryClick(InventoryPlace.Bag, 0))!.Piece.Weapon);
     }
 
     [Fact]
@@ -45,8 +46,8 @@ public class InventoryCardsTests
     {
         var world = World();
 
-        Assert.Null(InventoryCards.OfPlace(world, world.Player, new InventoryClick(InventoryPlace.Ranged, 2)));
-        Assert.Null(InventoryCards.OfPlace(world, world.Player, new InventoryClick(InventoryPlace.Bag, 0)));
+        Assert.Null(ShrineDetail.OfPlace(world, world.Player, new InventoryClick(InventoryPlace.Ranged, 2)));
+        Assert.Null(ShrineDetail.OfPlace(world, world.Player, new InventoryClick(InventoryPlace.Bag, 0)));
     }
 
     [Fact]
@@ -56,9 +57,9 @@ public class InventoryCardsTests
         world.WeaponEffects.RollFind(WeaponKind.Club);
         Assert.True(world.Player.Stow(WeaponKind.Club));
 
-        var card = InventoryCards.OfPlace(world, world.Player, new InventoryClick(InventoryPlace.Bag, 0))!;
+        var detail = ShrineDetail.OfPlace(world, world.Player, new InventoryClick(InventoryPlace.Bag, 0))!;
 
-        Assert.Equal(WeaponEffects.Label("Club", world.WeaponEffects.Of(WeaponKind.Club)), card.Name);
+        Assert.Equal(WeaponEffects.Label("Club", world.WeaponEffects.Of(WeaponKind.Club)), detail.Name);
     }
 
     [Fact]
@@ -66,11 +67,12 @@ public class InventoryCardsTests
     {
         var world = World();
 
-        var card = InventoryCards.OfItem(world, world.Player, ItemKind.HuntersEye);
+        var detail = ShrineDetail.OfItem(world, ItemKind.HuntersEye);
 
-        Assert.Equal(Equipment.Of(ItemKind.HuntersEye), card.Piece);
-        Assert.Equal(Items.Info(ItemKind.HuntersEye, world.Balance.Items).Effect, card.Description);
-        Assert.Equal(string.Empty, card.Offer);
+        Assert.Equal(Equipment.Of(ItemKind.HuntersEye), detail.Piece);
+        // The note is the effect and nothing else: no line with a key.
+        Assert.Equal(Items.Info(ItemKind.HuntersEye, world.Balance.Items).Effect, detail.Note);
+        Assert.Empty(detail.Rows);
     }
 
     [Theory]
@@ -81,18 +83,26 @@ public class InventoryCardsTests
     public void The_card_stays_on_the_canvas_and_never_covers_the_pointer(int width, int height)
     {
         var world = World();
-        var card = InventoryCards.OfPlace(world, world.Player, new InventoryClick(InventoryPlace.Ranged, 0))!;
         var canvas = MenuCanvas.For(width, height);
+        var page = Layout.Equipment(canvas, 0);
+        var detail = ShrineDetail.OfPlace(world, world.Player, new InventoryClick(InventoryPlace.Ranged, 0))!;
+        var shown = Layout.Window(page, detail).All.Select(Layout.Bounds).Append(page.Window).ToList();
 
-        for (var y = 0; y <= canvas.Height; y += 20)
+        Assert.All(shown, bounds =>
         {
-            for (var x = 0; x <= canvas.Width; x += 20)
-            {
-                var bounds = InventoryCards.Place(card, Font, canvas, new Vector2(x, y)).Bounds;
+            Assert.InRange(bounds.X, 0, canvas.Width - bounds.Width);
+            Assert.InRange(bounds.Y, 0, canvas.Height - bounds.Height);
+        });
 
-                Assert.InRange(bounds.X, 0, canvas.Width - bounds.Width);
-                Assert.InRange(bounds.Y, 0, canvas.Height - bounds.Height);
-                Assert.False(x >= bounds.X && x < bounds.Right && y >= bounds.Y && y < bounds.Bottom, $"covers {x},{y}");
+        // Every point the pointer can rest on to choose a piece: the window and its texts cover none of them.
+        foreach (var niche in page.Hands.Concat(page.Bag).Concat(page.Items))
+        {
+            for (var y = niche.Y; y < niche.Bottom; y += 4)
+            {
+                for (var x = niche.X; x < niche.Right; x += 4)
+                {
+                    Assert.All(shown, bounds => Assert.False(bounds.Contains(new Vector2(x, y)), $"covers {x},{y}"));
+                }
             }
         }
     }
@@ -100,13 +110,14 @@ public class InventoryCardsTests
     [Fact]
     public void The_card_stands_right_of_the_pointer_and_left_of_it_near_the_right_edge()
     {
-        var world = World();
-        var card = InventoryCards.OfItem(world, world.Player, ItemKind.HuntersEye);
-        var canvas = MenuCanvas.For(854, 480);
+        // Issue #1632, rule 5: the window in the middle takes the card's place. It does not follow the pointer: it stands
+        // in the middle of the board, right of every weapon niche and left of every item niche.
+        var page = Layout.Equipment(MenuCanvas.For(854, 480), 0);
+        var board = page.Frame.Panels.Single().Rect;
 
-        Assert.Equal(100 + InventoryCards.PointerGap, InventoryCards.Place(card, Font, canvas, new Vector2(100, 100)).Bounds.X);
-        var left = InventoryCards.Place(card, Font, canvas, new Vector2(800, 100)).Bounds;
-        Assert.Equal(800 - InventoryCards.PointerGap, left.Right);
+        Assert.InRange(page.Window.CentreX - board.CentreX, -1f, 1f);
+        Assert.All(page.Hands.Concat(page.Bag), niche => Assert.True(niche.Right <= page.Window.X, $"{niche} right of the window"));
+        Assert.All(page.Items, niche => Assert.True(niche.X >= page.Window.Right, $"{niche} left of the window"));
     }
 
     [Theory]
@@ -114,19 +125,23 @@ public class InventoryCardsTests
     [InlineData(1280, 800)]
     public void The_line_of_the_item_list_under_the_pointer_is_found_also_after_scrolling(int width, int height)
     {
-        var many = Enumerable.Range(0, 40).Select(i => Rows[i % Rows.Count]).ToList();
-        var page = Layout.Equipment(MenuCanvas.For(width, height), 0, many, 5);
+        // Issue #1632, rule 4: eight fixed niches stand in place of the list; there is no scrolling any more.
+        var page = Layout.Equipment(MenuCanvas.For(width, height), 0);
+        var count = page.Items.Count;
 
-        Assert.NotEmpty(page.Items);
-        for (var line = 0; line < page.Items.Count; line++)
+        Assert.Equal(Rows.Count, count);
+        for (var i = 0; i < count; i++)
         {
-            var name = page.Items[line].Name;
+            var niche = page.Items[i];
 
-            Assert.Equal(page.FirstItem + line, Layout.ItemAt(page, new Vector2(name.X + 3, name.Top + 3)));
+            Assert.Equal(i, MenuLayout.ItemAt(page, new Vector2(niche.CentreX, niche.CentreY), count));
+            Assert.Equal(i, MenuLayout.ItemAt(page, new Vector2(niche.X + 1, niche.Y + 1), count));
+            Assert.Equal(i, MenuLayout.ItemAt(page, new Vector2(niche.Right - 1, niche.Bottom - 1), count));
         }
 
-        Assert.Null(Layout.ItemAt(page, new Vector2(page.Items[0].Name.X + 3, page.Items[0].Name.Top - 12)));
-        Assert.Null(Layout.ItemAt(page, new Vector2(page.Divider.X - 5, page.Items[0].Name.Top + 3)));
-        Assert.Null(Layout.ItemAt(page, new Vector2(page.Items[0].Name.X + 3, page.Items[^1].Name.Top + 20)));
+        var (first, last) = (page.Items[0], page.Items[^1]);
+        Assert.Null(MenuLayout.ItemAt(page, new Vector2(first.X + 3, first.Y - 12), count));
+        Assert.Null(MenuLayout.ItemAt(page, new Vector2(first.X - 5, first.Y + 3), count));
+        Assert.Null(MenuLayout.ItemAt(page, new Vector2(last.X + 3, last.Bottom + 20), count));
     }
 }
