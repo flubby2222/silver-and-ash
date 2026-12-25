@@ -26,6 +26,9 @@ internal sealed record FightResult(
     /// <summary>What the kills gave and how far the combo came (issue #1593); null leaves it out of the line.</summary>
     public KillExperience? Experience { get; init; }
 
+    /// <summary>How often the bot turned round its targets, by rule (issue #1514); printed in a line of its own.</summary>
+    public CircleTurns Circle { get; init; }
+
     public bool Won => End == FightEnd.Won;
 
     public string Line() => string.Create(CultureInfo.InvariantCulture,
@@ -106,7 +109,8 @@ internal static class FightWeapons
 /// Mode "fight" (issue #803): a mortal player with a real weapon fights his way from the start to Gorm, played by the
 /// simple bot <see cref="FightBot"/>. Nothing is set but the start weapon, which comes the way --give gives it
 /// (<see cref="GiveOptions.GiveTo"/>). Not part of "all": a run takes long, and a lost fight is no finding.
-/// What it measures is a lower bound - the bot keeps away, retreats and dodges (issue #805) but does not pick its weapon.
+/// Its win rate is no lower bound of what a player achieves: the bot reacts without delay and knows reaches and times
+/// exactly, so it shows what clean dodging allows (issue #1514). It does not pick its weapon.
 /// </summary>
 internal sealed class FightMode
 {
@@ -131,13 +135,13 @@ internal sealed class FightMode
     /// </summary>
     public bool BothHands { get; set; }
 
-    public const string LowerBound = "NOTE the fight bot plays simply and the same every time (walk or aim, attack, reload, heal at half health, rooms in order up to Gorm; it keeps its distance, steps out of reach and dodges, but picks no weapon and visits no side rooms): every result is a lower bound of what a player achieves, not what the game allows.";
+    public const string ReadingNote = "NOTE the fight bot plays simply and the same every time (walk or aim, attack, reload, heal at half health, rooms in order up to Gorm; it goes round its target, gets out of the way of announced blows and shots and dodges when walking is not enough, but picks no weapon and visits no side rooms). It reacts without delay and knows reaches and times exactly, so its win rate is no lower bound of what a player achieves; it shows what clean dodging allows.";
 
     public void Run(LevelZero zero, int seed, Report report)
     {
         if (!_noted)
         {
-            Console.WriteLine(LowerBound);
+            Console.WriteLine(ReadingNote);
             _noted = true;
         }
 
@@ -147,6 +151,7 @@ internal sealed class FightMode
             {
                 var result = Fight(zero, seed, weapon, report);
                 Console.WriteLine(result.Line());
+                Console.WriteLine($"seed {seed} {weapon}: {result.Circle.Text()}");
                 var (won, played) = _tally.GetValueOrDefault(weapon);
                 _tally[weapon] = (won + (result.Won ? 1 : 0), played + 1);
                 report.Count($"{weapon}: {Outcome(result)}");
@@ -162,7 +167,7 @@ internal sealed class FightMode
     public void PrintWinRates(Report report)
     {
         Console.WriteLine();
-        Console.WriteLine(LowerBound);
+        Console.WriteLine(ReadingNote);
         foreach (var weapon in Weapons)
         {
             var (won, played) = _tally.GetValueOrDefault(weapon);
@@ -216,7 +221,7 @@ internal sealed class FightMode
             }
 
             play.Tick(bot.Next());
-            lastDamage = DamageSource.Of(world.Events) ?? lastDamage;
+            lastDamage = DamageSource.Of(world) ?? lastDamage;
             kills.Add(world.Events, world.Player.Combo.Tier);
             if (progress.TicksUnchanged(world) >= StuckTicks)
             {
@@ -232,6 +237,7 @@ internal sealed class FightMode
             PlaceOf(world), lastDamage, world.Statistics.DamageTaken, world.Statistics.DamageDealt)
         {
             Experience = BothHands ? kills.Result : null,
+            Circle = bot.CircleTurns,
         };
     }
 

@@ -176,7 +176,7 @@ public class CryptWardenTests
             var world = Hall(cellsAhead: 6, balance: noKey, seed: seed);
             world.CryptWardens[0].TakeDamage(Values.MaxHealth, []);
 
-            var events = Run(world, PlayerInput.None, 3);
+            var events = Run(world, PlayerInput.None, GameWorld.WardenLootDelayTicks);
 
             var silver = Assert.Single(world.Loot, loot => loot.Kind == LootKind.Silver);
             Assert.InRange(silver.Amount, Balance.Default.Silver.CryptWardenMin, Balance.Default.Silver.CryptWardenMax);
@@ -204,7 +204,7 @@ public class CryptWardenTests
             var world = Hall(cellsAhead: 6, balance: never, seed: seed);
             world.CryptWardens[0].TakeDamage(Values.MaxHealth, []);
 
-            var events = Run(world, PlayerInput.None, 3);
+            var events = Run(world, PlayerInput.None, GameWorld.WardenLootDelayTicks);
 
             Assert.DoesNotContain(events, e => e is KeyDropped);
         }
@@ -219,7 +219,7 @@ public class CryptWardenTests
             var world = Hall(cellsAhead: 6, balance: always, seed: seed);
             world.CryptWardens[0].TakeDamage(Values.MaxHealth, []);
 
-            var events = Run(world, PlayerInput.None, 3);
+            var events = Run(world, PlayerInput.None, GameWorld.WardenLootDelayTicks);
 
             Assert.Single(events.OfType<KeyDropped>());
         }
@@ -236,7 +236,7 @@ public class CryptWardenTests
             var world = Hall(cellsAhead: 6, seed: seed);
             world.CryptWardens[0].TakeDamage(Values.MaxHealth, []);
 
-            keys += Run(world, PlayerInput.None, 3).Count(e => e is KeyDropped);
+            keys += Run(world, PlayerInput.None, GameWorld.WardenLootDelayTicks).Count(e => e is KeyDropped);
         }
 
         Assert.InRange(keys / (float)seeds, chance - 0.07f, chance + 0.07f);

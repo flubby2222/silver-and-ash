@@ -35,6 +35,7 @@ internal sealed class WorldPainter : IDisposable
     private readonly WallPillarView wallPillarView;
     private readonly CeilingArchView ceilingArchView;
     private readonly WallNicheView wallNicheView;
+    private readonly WallTileView wallTileView;
     private readonly ColumnView columnView;
     private readonly ShockwaveView shockwaveView;
     private readonly LootModels lootModels;
@@ -67,6 +68,7 @@ internal sealed class WorldPainter : IDisposable
         this.wallPillarView = assets.WallPillars;
         this.ceilingArchView = assets.CeilingArches;
         this.wallNicheView = assets.WallNiches;
+        this.wallTileView = assets.WallTiles;
         this.columnView = assets.Columns;
         this.shockwaveView = assets.Shockwave;
         this.lootModels = assets.Loot;
@@ -79,7 +81,9 @@ internal sealed class WorldPainter : IDisposable
     public void Dispose() => levelRenderer.Dispose();
 
     // A deep wall niche without its model leaves no hole in the wall face (issue #553).
-    private Level LevelToDraw() => wallNicheView.AsDrawn(session.GameWorld.LevelAsBuilt, session.GameWorld.Showroom?.WallNiches ?? [], levelTextures);
+    private Level LevelToDraw() => wallTileView.AsDrawn(
+        wallNicheView.AsDrawn(session.GameWorld.LevelAsBuilt, session.GameWorld.Showroom?.WallNiches ?? [], levelTextures),
+        session.GameWorld.WallTiles);
 
     // 3a. The 3D world goes into the small low-resolution picture, blended between the last two ticks by alpha.
     public void Draw(float alpha, float frameSeconds, LookVariant look)
@@ -141,13 +145,15 @@ internal sealed class WorldPainter : IDisposable
         crossbowSkeletonView.Draw(session.GameWorld.Showroom?.CrossbowSkeletons ?? [], viewCone);
         cryptWardenView.Draw(session.GameWorld.Showroom?.CryptWardens ?? [], viewCone);
         cryptWardenView.DrawEnemies(session.GameWorld.CryptWardens, session.WardenReactions, session.HealSigns, viewCone);
-        CryptWardenRingMarker.Draw(session.GameWorld.CryptWardens);
+        cryptWardenView.DrawDead(session.GameWorld.CryptWardens, session.WardenReactions, session.GameWorld.Level, viewCone);
+        CryptWardenRingMarker.Draw(session.GameWorld.CryptWardens, session.WardenReactions);
         CryptWardenRingWaveView.Draw(levelShader, session.GameWorld.CryptWardens);
         CryptWardenHealSignView.Draw(levelShader, session.HealSigns, forward);
         hunterView.Draw(session.GameWorld.Showroom?.Hunters ?? [], viewCone, session.GameWorld.Ticks, session.GameWorld.Balance);
         wallPillarView.Draw(session.GameWorld.Showroom?.WallPillars ?? [], viewCone, levelTextures);
         ceilingArchView.Draw(session.GameWorld.Showroom?.CeilingArches ?? [], viewCone, levelTextures);
         wallNicheView.Draw(session.GameWorld.Showroom?.WallNiches ?? [], viewCone, levelTextures);
+        wallTileView.Draw(viewCone, session.GameWorld.Surfaces, levelTextures);
         portcullisView.Draw(
             session.GameWorld.Showroom?.Portcullises ?? [], ShowroomGrateCycle.Height(session.GameWorld.Ticks, session.GameWorld.Balance.Grates),
             viewCone, session.GameWorld.Surfaces, levelTextures, doorView);
@@ -185,8 +191,8 @@ internal sealed class WorldPainter : IDisposable
 
         session.ProjectileView.Draw(session.GameWorld.Projectiles, alpha);
         session.ThrownKnifeView.Draw(session.GameWorld.FlyingKnives, session.GameWorld.StuckKnives, alpha);
-        session.PickupView.Draw(session.GameWorld.Pickups, alpha, levelShader, pickupModels);
-        session.PickupView.DrawLoot(session.GameWorld.Loot, alpha, levelShader, pickupModels);
+        session.PickupView.Draw(session.GameWorld.Pickups, alpha, levelShader, pickupModels, session.WardenReactions);
+        session.PickupView.DrawLoot(session.GameWorld.Loot, alpha, levelShader, pickupModels, session.WardenReactions);
         session.PickupView.DrawEquipment(session.GameWorld.EquipmentDrops, alpha, session.GameWorld.Level, session.GameWorld.Ticks, levelShader, lootModels);
         ChestRevealView.Draw(session.PickupView, session.GameWorld.EquipmentDrops, session.GameWorld.Chests, alpha, session.GameWorld.Ticks * (double)SimulationClock.SecondsPerTick, levelShader, lootModels, session.Discovery, session.ShardView);
         session.ShardView.Draw(session.GameWorld.Ticks, alpha, levelShader, lootModels);
