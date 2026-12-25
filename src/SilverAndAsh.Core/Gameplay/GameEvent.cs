@@ -135,7 +135,14 @@ public sealed record AttackDeflected(int TargetId, int PlayerId, WeaponKind Weap
 /// <paramref name="Point"/>; <paramref name="Normal"/> points out of the surface. The weapon is there for its own sound
 /// and mark (issue #203: a stake sticks in the stone where a bullet leaves a hole).
 /// </summary>
-public sealed record BulletImpact(Vector3 Point, Vector3 Normal, WeaponKind Weapon = WeaponKind.Pistol) : GameEvent;
+public sealed record BulletImpact(Vector3 Point, Vector3 Normal, WeaponKind Weapon = WeaponKind.Pistol) : GameEvent
+{
+    /// <summary>
+    /// Which way the shot flew when it hit (length 1), so the picture can put the mark on what it draws there
+    /// (issue #1569); zero if unknown.
+    /// </summary>
+    public Vector3 Direction { get; init; }
+}
 
 /// <summary>
 /// Training dummy <paramref name="DummyId"/> took <paramref name="Damage"/>; <paramref name="Critical"/> for a critical

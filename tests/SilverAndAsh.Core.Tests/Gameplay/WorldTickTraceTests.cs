@@ -44,12 +44,12 @@ public class WorldTickTraceTests
     // event not added the trace gives the checksum from before, byte for byte.
     // Changed on purpose in #1593: the combo of both hands counts and tells about it (ComboCounted, ComboTierReached,
     // ComboEnded, ComboKill). With these four events left out of the trace it gives the checksum from before, byte for byte.
-    // Changed on purpose in #1551: a head hit does the player's crit damage (150 %) instead of the weapon's head factor, and
-    // there is a fifth boon (the bot picks from all of them). With the old head factors and a pool of the four other boons
-    // the trace gives the checksum from before, byte for byte.
-    private const string HallChecksum = "5473CBA1238B579E60E5CFAB1A16BCAC9CF7AD0F84C987FD16692B0DF0C0AD7A";
+    // Changed on purpose in #1573: ghoul and bat notice a player from 19 m instead of 12 and 15, so nobody in sight stands
+    // idle. With the old sight ranges seed 498 gives the checksum from before (3677A92C...), byte for byte. With the new
+    // ones the bot kills no ghoul with seed 498; the next seed, 499, reaches every phase again.
+    private const string HallChecksum = "336CBB543CF7348901CBF94B0481964940A21B2C93BCB8EEE2A656A9B6EE3630";
 
-    private const int Seed = 498;
+    private const int Seed = 499;
 
     [Fact]
     public void A_bot_run_in_a_hall_full_of_enemies_gives_the_same_trace_as_before()

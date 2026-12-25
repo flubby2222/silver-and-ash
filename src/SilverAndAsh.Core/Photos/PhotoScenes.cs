@@ -21,6 +21,7 @@ public static class PhotoScenes
         .. RoomScenes(),
         .. FixtureScenes(),
         .. DoorAndWallScenes(),
+        .. DoorMarkScenes.All(),
         .. GhoulScenes(),
         .. WeaponScenes(),
         .. BatScenes(),
