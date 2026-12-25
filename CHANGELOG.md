@@ -7,6 +7,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- Das Log nennt beim Start und nach jeder Änderung die eingestellten Lautstärken; bei Gesamtlautstärke 0 % steht eine Warnung darin (#1560).
 - **Waffeneffekte farbig im Namen und auf dem Waffenbild (#1580, vorläufig):** Jeder Effekt hat eine Farbe (Marked Koralle, Flame Zitronengelb, Chill Eisblau, Stun Gelbgrün, Leech Rosa). In ihr steht sein Name, und in ihr läuft sein Effekt auf dem Waffenbild: Visier, Flammen, Reif, Funken, Tropfen – auf der Karte, im Inventar und im Waffenfeld. Die Karte nennt die Auslöse-Chance und was der Effekt tut.
 - **Schadenszahlen (#343):** Im Einstellungsmenü unter *Damage numbers* einschaltbar (zu Beginn aus): Über getroffenen Gegnern steht der Schaden, weiß bei Rumpftreffern, größer und golden bei Kopftreffern, orange und gebündelt beim Brennen.
 - **Kampf-Bot weicht aus (#1514, Werkzeug):** Der Bot `fight` umkreist sein Ziel, meidet Ecken, geht angesagten Angriffen und Geschossen aller Gegner aus dem Weg (auch Gruftwächter und Gorm), springt über Schockwellen und gibt Ausdauer nur aus, wenn Gehen nicht reicht. Er gewinnt damit fast alle Läufe (vor #1573 gemessen: 198 von 200, Seeds 1..40, alle fünf Waffen). Das ist keine untere Schranke für Menschen, denn er reagiert ohne Verzögerung; seine Messreihen sind mit den früheren nicht vergleichbar.
@@ -47,6 +48,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Gruftwächter: neuer Tod (#1546, vorläufig):** Er verschwindet nicht mehr schlagartig, sondern sinkt an seinem Stab auf die Knie, die Laterne flackert und erlischt, und am Ende zerfällt er in Rasterpunkte. Seine Beute fällt kurz nach dem Tod vom Gürtel und liegt neben ihm. Stirbt er während der Ansage des Lichtrings, flackert der Ring aus.
 
 ### Behoben
+- „damage dealt“ am Ende eines Laufs und in `runs.log` zählt auch den Schaden an Gruftwächtern (#1560).
 - **Stufenzahl mittig (#1662):** Die Zahl in der goldenen Raute am Erfahrungsbalken sitzt jetzt in der Mitte, bei ein- und zweistelligen Stufen.
 - **Kein Ruckler beim Tod des Gruftwächters (#1633):** Der Platz für seinen Sturz wird viel schneller berechnet; er fällt an dieselben Stellen wie bisher.
 - **Wendeltreppe: Geländer bis unten, ohne Pfosten oben (#1586):** Der Handlauf beginnt jetzt an der untersten Stufe und läuft oben ins Kapitell, statt an einem Pfosten zu enden.
