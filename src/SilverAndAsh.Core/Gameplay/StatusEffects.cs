@@ -95,6 +95,21 @@ public sealed class StatusEffects
     }
 
     /// <summary>
+    /// Ends every effect at once and reports <see cref="StatusEnded"/> for each, for the enemy <paramref name="targetId"/>
+    /// (issue #1584). Immunities stay.
+    /// </summary>
+    public void Clear(int targetId, ICollection<GameEvent> events)
+    {
+        ArgumentNullException.ThrowIfNull(events);
+        foreach (var kind in _effects.Keys.Order().ToList())
+        {
+            _effects.Remove(kind);
+            _ages.Remove(kind);
+            events.Add(new StatusEnded(targetId, kind));
+        }
+    }
+
+    /// <summary>
     /// One tick has passed: every effect has a tick less. One that reaches zero is gone and reports
     /// <see cref="StatusEnded"/> for the enemy <paramref name="targetId"/>.
     /// </summary>
