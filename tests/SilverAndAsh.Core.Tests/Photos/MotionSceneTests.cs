@@ -119,6 +119,8 @@ public class MotionSceneTests
             "feedback-combo-bright", "feedback-combo-dark", // issue #1017
             "effect-card-marked-moves", "effect-card-flame-moves", "effect-card-chill-moves", "effect-card-stun-moves", "effect-card-leech-moves",
             "effect-inventory-moves", "effect-hud-moves", "effect-hud-2-moves", // issue #1580
+            "damage-numbers-body", "damage-numbers-head", "damage-numbers-crit", "damage-numbers-blunderbuss",
+            "damage-numbers-burn", "damage-numbers-gorm", // issue #343
         ];
 
         Assert.Equal(wanted.Order(), MotionScenes.All.Select(scene => scene.Name).Order());
