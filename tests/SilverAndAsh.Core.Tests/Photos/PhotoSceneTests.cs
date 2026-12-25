@@ -1515,6 +1515,10 @@ public class PhotoSceneTests
         var shown = PhotoScenes.All.Where(scene => scene.Build(Studio()).ShowsEnemyBars).Select(scene => scene.Name);
 
         Assert.Equal(["ghouls-lifebars-4m", "ghouls-lifebars-10m"], shown);
+
+        var filmed = MotionScenes.All.Where(scene => scene.Build(Studio()).ShowsEnemyBars).Select(scene => scene.Name);
+
+        Assert.Equal(["feedback-kills"], filmed);
     }
 
     private static Vector2 Flat(Vector3 point) => new(point.X, point.Z);
