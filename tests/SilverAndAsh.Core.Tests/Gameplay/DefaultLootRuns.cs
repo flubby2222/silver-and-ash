@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using SilverAndAsh.Core.Balancing;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.World;
@@ -8,7 +9,9 @@ namespace SilverAndAsh.Core.Tests.Gameplay;
 /// The played levels 0 of the seeds 1 .. <see cref="Seeds"/> with the standard balancing values, computed once for all
 /// loot tests that ask (issue #1620): every seed builds its level, the world plays its loot rules as the loot report does
 /// (<see cref="LootReport.Measure"/> on a new run - what <see cref="LootReport.Run"/> does for each seed). Only copies of
-/// what the tests read are kept, no world: no test can change what another one gets.
+/// what the tests read are kept, no world, and every list and table in them is read-only (issue #1161): no test can change
+/// what another one gets, whatever order the tests run in. A test that is about computing twice (the same seeds give the
+/// same loot) computes its second time itself.
 /// </summary>
 internal static class DefaultLootRuns
 {
@@ -36,8 +39,16 @@ internal static class DefaultLootRuns
     private static Played Play(LevelZero levelZero, int seed)
     {
         var world = levelZero.NewRun(seed, Balance.Default);
-        var run = LootReport.Measure(world);
+        var run = ReadOnly(LootReport.Measure(world));
         var chests = world.Chests.Select(chest => new PlayedChest(chest.Plan)).ToArray();
         return new(new(Array.AsReadOnly(chests)), run);
     }
+
+    // The same run with tables and a list that throw on any write, also behind a cast.
+    private static LootRun ReadOnly(LootRun run) => run with
+    {
+        BySource = run.BySource.ToFrozenDictionary(),
+        Pieces = Array.AsReadOnly(run.Pieces.ToArray()),
+        ChestsByTier = run.ChestsByTier?.ToFrozenDictionary(),
+    };
 }

@@ -29,12 +29,18 @@ public class LootReportTests
         Assert.Equal(LootReport.ToCsv(first), LootReport.ToCsv(second));
         Assert.Equal(LootReport.ToMarkdown(first), LootReport.ToMarkdown(second));
         Assert.Equal(first.SelectMany(run => run.Pieces), second.SelectMany(run => run.Pieces));
+
+        // Tests below read the shared runs of the standard values (issue #1161): these are the report's own.
+        var shared = DefaultLootRuns.Runs(12);
+        Assert.Equal(LootReport.ToCsv(first), LootReport.ToCsv(shared));
+        Assert.Equal(LootReport.ToMarkdown(first), LootReport.ToMarkdown(shared));
+        Assert.Equal(first.SelectMany(run => run.Pieces), shared.SelectMany(run => run.Pieces));
     }
 
     [Fact]
     public void Another_seed_gives_another_loot()
     {
-        var runs = LootReport.Run(Templates, Balance.Default, 1, 12);
+        var runs = DefaultLootRuns.Runs(12);
 
         Assert.True(runs.Select(run => run.Total).Distinct().Count() > 6, "Twelve seeds gave nearly the same loot - the seed is not what rolls.");
     }
@@ -42,7 +48,7 @@ public class LootReportTests
     [Fact]
     public void Every_chest_of_the_level_is_opened_and_each_piece_found_only_once()
     {
-        foreach (var run in LootReport.Run(Templates, Balance.Default, 1, 25))
+        foreach (var run in DefaultLootRuns.Runs(25))
         {
             var level = new LevelZero(Templates).Build(run.Seed, Balance.Default);
             Assert.Equal(level.Chests!.Count, run.Chests);
@@ -55,7 +61,7 @@ public class LootReportTests
     [Fact]
     public void Weapons_and_items_are_counted_apart_by_what_the_pieces_are()
     {
-        var runs = LootReport.Run(Templates, Balance.Default, 1, 25);
+        var runs = DefaultLootRuns.Runs(25);
 
         foreach (var run in runs)
         {
@@ -98,16 +104,17 @@ public class LootReportTests
 
         // Without any chance, the cleared rooms leave just the sure keys: one per lock in the treasure rooms (issue #974)
         // and one per locked chest outside them with promised loot (issue #1490).
-        Assert.All(LootReport.Run(Templates, never, 1, 6), run => Assert.Equal(
+        var withoutChance = LootReport.Run(Templates, never, 1, 6);
+        Assert.All(withoutChance, run => Assert.Equal(
             run.TreasureLocks + GuaranteedLootKeyTests.LockedPromisedChests(new LevelZero(Templates).Build(run.Seed, never), never),
             run.BySource[LootReport.ClearedRooms].Keys));
-        Assert.Contains(LootReport.Run(Templates, never, 1, 6), run => run.TreasureLocks > 0);
+        Assert.Contains(withoutChance, run => run.TreasureLocks > 0);
     }
 
     [Fact]
     public void Pieces_are_at_least_of_the_tier_of_their_chest_or_Epic_from_Gorm()
     {
-        foreach (var piece in LootReport.Run(Templates, Balance.Default, 1, 40).SelectMany(run => run.Pieces))
+        foreach (var piece in DefaultLootRuns.Runs(40).SelectMany(run => run.Pieces))
         {
             if (piece.Chest is { } chest)
             {
@@ -177,7 +184,7 @@ public class LootReportTests
     [Fact]
     public void Gorm_gives_his_piece_and_his_silver_and_the_enemies_none_of_it()
     {
-        var run = LootReport.Run(Templates, Balance.Default, 7, 7).Single();
+        var run = DefaultLootRuns.Of(7).Run;
 
         Assert.Equal(1, run.BySource[LootReport.Gorm].Weapons + run.BySource[LootReport.Gorm].Items);
         Assert.InRange(run.BySource[LootReport.Gorm].Silver, Balance.Default.Gorm.SilverMin, Balance.Default.Gorm.SilverMax + Balance.Default.Gorm.ExtraSilver);
