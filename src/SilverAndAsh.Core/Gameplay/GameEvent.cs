@@ -385,9 +385,19 @@ public sealed record CryptWardenStruck(int WardenId, bool Hit) : GameEvent;
 /// <summary>
 /// Crypt warden <paramref name="WardenId"/> plants its staff and starts the announcement of its light ring (issue #1332). The
 /// ring goes out exactly <see cref="CryptWardenBalance.RingWindUpTime"/> later (<see cref="CryptWardenRingReleased"/>) unless it
-/// dies or is stunned first. For sound and effect.
+/// dies (<see cref="CryptWardenDied"/>) or the announcement is broken off first (<see cref="CryptWardenRingBroken"/>). For sound and effect.
 /// </summary>
-public sealed record CryptWardenRingWindUp(int WardenId) : GameEvent;
+public sealed record CryptWardenRingWindUp(int WardenId) : GameEvent
+{
+    /// <summary>Ticks from the tick of this event to the tick the ring goes out, unless it never does (issue #1608).</summary>
+    public int TicksToRelease { get; init; }
+}
+
+/// <summary>
+/// Crypt warden <paramref name="WardenId"/> breaks off the announcement of its light ring while it lives (issue #1608): it was
+/// stunned, or the player it went after died. No ring comes from that announcement. Its death is <see cref="CryptWardenDied"/>.
+/// </summary>
+public sealed record CryptWardenRingBroken(int WardenId) : GameEvent;
 
 /// <summary>
 /// The light ring of crypt warden <paramref name="WardenId"/> goes out (issue #1332): it hurt <paramref name="PlayersHit"/>
