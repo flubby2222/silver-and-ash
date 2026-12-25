@@ -28,6 +28,21 @@ public class WeaponTextureTests
         Assert.Contains("ausserhalb der Palette", asAnything.Output);
     }
 
+    [Theory]
+    [InlineData("Rifle")]
+    [InlineData("Blunderbuss")]
+    [InlineData("StakeCrossbow")]
+    public void A_weapon_card_passes_the_checker_as_a_card_which_lets_the_outline_and_the_clear_ground_through(string name)
+    {
+        var card = RepositoryFiles.Find($"assets/hud/karten/{name}.png");
+
+        var asCard = Check(card, "--karte");
+        var asWeapon = Check(card, "--waffe");
+
+        Assert.True(asCard.ExitCode == 0, asCard.Output);
+        Assert.True(asWeapon.ExitCode == 1, asWeapon.Output);
+    }
+
     [Fact]
     public void A_colour_of_neither_palette_nor_weapon_rows_fails_for_a_weapon_too()
     {

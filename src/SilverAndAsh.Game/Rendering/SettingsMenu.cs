@@ -61,7 +61,7 @@ internal static class SettingsMenu
         return chosen == Back ? Back : -1;
     }
 
-    /// <summary>Draws the settings in the design "C2 Slim" (issue #371): a slider per value, the display in use framed.</summary>
+    /// <summary>Draws the settings in the gothic panel (issue #1631): a slider per value, the display in use framed.</summary>
     public static void Draw(MenuView menu, GameSettings settings)
     {
         MenuArt.Shade(Shade);

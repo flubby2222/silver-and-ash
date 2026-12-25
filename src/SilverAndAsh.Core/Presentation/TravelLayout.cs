@@ -150,7 +150,7 @@ public sealed class TravelLayout
         var map = Fit(rooms.Concat(choices.Select(choice => (choice.Teleporter.Plan.X, choice.Teleporter.Plan.Z))), mapArea);
         var spots = choices.Select(choice => Spot(choice, map)).ToList();
 
-        var frame = new MenuPicture([new MenuPanel(panel, Gable: true)], cursors, [], [], texts, [button]);
+        var frame = new MenuPicture([new MenuPanel(panel, Gable: false) { Arched = true }], cursors, [], [], texts, [button]);
         return new TravelPage(frame, mapArea, detail, button, map, spots, legend);
     }
 

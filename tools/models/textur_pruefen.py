@@ -5,7 +5,7 @@ Reines Python (zlib), kein Blender, kein NumPy. Liest 8-Bit-PNGs mit RGB oder RG
 
 Aufruf (aus dem Repository-Wurzelverzeichnis):
     python tools/models/textur_pruefen.py <bild.png> [--max-farben 32] [--groesse 128]
-           [--extra "58,36,40;98,64,60"] [--palette assets/palette/hauptpalette.json] [--waffe] [--alle]
+           [--extra "58,36,40;98,64,60"] [--palette assets/palette/hauptpalette.json] [--waffe] [--karte] [--alle]
 
   --max-farben   hoechstens so viele verschiedene Farben (Art Bible: 32 je Figur); 0 = nicht pruefen
   --groesse      Breite und Hoehe muessen genau so gross sein; 0 = nicht pruefen
@@ -13,6 +13,8 @@ Aufruf (aus dem Repository-Wurzelverzeichnis):
                  sie werden im Bericht eigens gezaehlt, damit die Abweichung sichtbar bleibt
   --waffe        die Textur gehoert zu einer Waffe: dann gilt NUR die Waffenpalette (assets/palette/waffenpalette.json)
                  statt Hauptpalette und Zusatzreihen
+  --karte        das Bild ist das Kartenbild einer Waffe (assets/hud/karten): wie --waffe, dazu ist der Umriss
+                 (150, 153, 158) erlaubt, und durchsichtige Punkte (Hintergrund) zaehlen nicht mit
   --alle         jede Farbe mit Reihe und Stufe und Anteil auflisten
 
 Zusatzreihen (ZUSATZREIHEN unten) sind vom Menschen angenommene Reihen, die noch nicht in hauptpalette.json stehen
@@ -33,8 +35,9 @@ import zlib
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
-def png_lesen(pfad):
-    """Liefert (breite, hoehe, liste von (r, g, b)) je Pixel, Zeile fuer Zeile von oben."""
+def png_lesen(pfad, ohne_durchsichtige=False):
+    """Liefert (breite, hoehe, liste von (r, g, b)) je Pixel, Zeile fuer Zeile von oben. Mit ohne_durchsichtige fehlen
+    die Punkte mit Deckung 0 in der Liste."""
     daten = open(pfad, "rb").read()
     if daten[:8] != b"\x89PNG\r\n\x1a\n":
         raise ValueError("keine PNG-Datei: %s" % pfad)
@@ -76,7 +79,8 @@ def png_lesen(pfad):
                 p = a + b - c
                 pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
                 z[x] = (z[x] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
-        pixel.extend(tuple(z[x:x + 3]) for x in range(0, zeile, bpp))
+        pixel.extend(tuple(z[x:x + 3]) for x in range(0, zeile, bpp)
+                     if not (ohne_durchsichtige and bpp == 4 and z[x + 3] == 0))
         vorher = z
     return w, h, pixel
 
@@ -87,6 +91,7 @@ ZUSATZREIHEN = {
 }
 
 
+KARTEN_UMRISS = (150, 153, 158)  # HELL in tools/models/kartenbild.py, gehoert nicht zur Waffe
 WAFFENPALETTE = os.path.join(ROOT, "assets", "palette", "waffenpalette.json")
 
 
@@ -123,12 +128,16 @@ def main(argv=None):
     ap.add_argument("--extra", default="")
     ap.add_argument("--palette", default=os.path.join(ROOT, "assets", "palette", "hauptpalette.json"))
     ap.add_argument("--waffe", action="store_true")
+    ap.add_argument("--karte", action="store_true")
     ap.add_argument("--alle", action="store_true")
     a = ap.parse_args(argv)
-    w, h, pixel = png_lesen(a.bild)
+    a.waffe = a.waffe or a.karte
+    w, h, pixel = png_lesen(a.bild, ohne_durchsichtige=a.karte)
     pal = {} if a.waffe else palette_farben(a.palette)
     zusatz = {} if a.waffe else zusatz_farben(pal)
     waffe = waffen_farben() if a.waffe else {}
+    if a.karte:
+        waffe[KARTEN_UMRISS] = "Umriss des Kartenbilds"
     extra = {}
     for i, t in enumerate(x for x in a.extra.split(";") if x.strip()):
         extra[tuple(int(v) for v in t.split(","))] = "extra %d" % i
