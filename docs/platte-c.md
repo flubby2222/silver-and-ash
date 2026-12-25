@@ -10,11 +10,13 @@
    powershell -NoProfile -ExecutionPolicy Bypass -File tools/platte-pruefen.ps1 -Anzahl 9
    ```
 
-2. **Prüfordner gemergter PRs** ansehen, dann ohne `-DryRun` entfernen. `-Root` ist der Ordner, in dem sie liegen, etwa `.claude/worktrees` oder das eigene Scratchpad:
+2. **Scratchpads und Ausgabedateien der Sitzungen** ansehen, meist der größte Posten auf C: (löscht nichts):
 
    ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File tools/pruefordner-aufraeumen.ps1 -Root .claude/worktrees -DryRun
+   powershell -NoProfile -ExecutionPolicy Bypass -File tools/platte-pruefen.ps1 -Sitzungen
    ```
+
+   Jede Sitzung entfernt, was sie selbst angelegt hat; alte Sitzungsordner schlägt sie dem Menschen vor ([Befehl](#scratchpads-und-ausgabedateien-der-sitzungen)).
 
 3. **Leere Ordner und Protokolle von dotnet** zählen, dann mit `-Loeschen` entfernen:
 
@@ -23,8 +25,10 @@
    powershell -NoProfile -ExecutionPolicy Bypass -File tools/leere-temp-ordner.ps1 -Loeschen
    ```
 
-4. **Reste in Temp**, für die es kein Werkzeug gibt: die Abschnitte unten.
-5. **Reicht das nicht**, entscheidet der Mensch: Scratchpads beendeter Sitzungen, Datenträgerbereinigung von Windows, fremde Programme.
+4. **Klone, Baukopien, Einzelbilder und andere Reste in Temp:** die Abschnitte unten.
+5. **Reicht das nicht**, entscheidet der Mensch: Datenträgerbereinigung von Windows, fremde Programme.
+
+Prüfordner gemergter PRs liegen meist im Worktree-Ordner auf D: und machen C: nicht frei ([Klone und Baukopien](#klone-und-baukopien)).
 
 ## Nicht anfassen
 
@@ -93,27 +97,63 @@ Ein neues Werkzeug, das `dotnet` startet oder Temp-Dateien anlegt, bindet eine d
 
   ```powershell
   $alt = Get-ChildItem "$env:LOCALAPPDATA\Temp" -Directory -Force | Where-Object { $_.Name -eq '.vstest' -and $_.CreationTime -lt (Get-Date).AddDays(-1) }; $alt
-  $alt | ForEach-Object { cmd /c rmdir /s /q $_.FullName }
+  $alt | ForEach-Object { & $env:ComSpec /c rmdir /s /q $_.FullName }
   ```
 
 - **Vermeiden:** Stryker nur über `tools/stryker.ps1`; es nutzt `tmp/` und räumt auf.
 
 ### Klone und Baukopien
 
-- **Erkennen:** Ordner mit `.git` in Temp oder im Scratchpad; Prüfordner wie `tester-1365`, `rev1374`.
-- **Wegräumen:** `tools/pruefordner-aufraeumen.ps1` (Schritt 2 oben). Es behält alles mit ungesicherter Arbeit. Ein eigener Worktree geht mit `git worktree remove <Pfad>`.
+- **Erkennen:** Ordner mit `.git` in Temp oder im Scratchpad; Prüfordner wie `tester-1365`, `rev1374`. Alle unter Temp, auch in Scratchpads (nur ansehen):
+
+  ```powershell
+  Get-ChildItem "$env:LOCALAPPDATA\Temp" -Recurse -Depth 5 -Force -Filter .git -ErrorAction SilentlyContinue | ForEach-Object { Split-Path $_.FullName }
+  ```
+
+- **Wegräumen:**
+  - Prüfordner gemergter PRs: `tools/pruefordner-aufraeumen.ps1`, erst mit `-DryRun`. `-Root` ist der Ordner, in dem sie liegen, etwa das eigene Scratchpad oder `.claude/worktrees`. Es behält alles mit ungesicherter Arbeit.
+  - Ein Arbeitsordner unseres Repositorys: `git worktree remove <Pfad>`; bei ungesicherter Arbeit weigert sich git.
+  - Ein eigener Klon unter anderem Namen: nur, wenn diese drei Befehle nichts ausgeben, also nichts offen, ungepusht oder beiseitegelegt ist:
+
+    ```powershell
+    git -C <Pfad> status --short
+    git -C <Pfad> log --branches --not --remotes --oneline
+    git -C <Pfad> stash list
+    ```
+
+    Dann `& $env:ComSpec /c rmdir /s /q <Pfad>`. Fremde Klone entfernt der Mensch.
 - **Vermeiden:** Kopien nur unter `tmp/` im eigenen Worktree (liegt auf D:) und am Ende selbst entfernen. Ein Agent im Worktree legt keinen zweiten an.
 
 ### Einzelbilder von Filmen
 
-- **Erkennen:** `pruefordner-aufraeumen.ps1 -DryRun` meldet Ordner mit vielen durchnummerierten Bildern.
-- **Wegräumen:** Ordner eigener Läufe nach dem fertigen Film löschen; das Werkzeug löscht sie nicht.
+- **Erkennen:** Ordner mit 50 und mehr Bildern unter Temp (nur ansehen, kann Minuten dauern):
+
+  ```powershell
+  Get-ChildItem "$env:LOCALAPPDATA\Temp" -Recurse -File -Include *.png, *.jpg, *.bmp -ErrorAction SilentlyContinue | Group-Object DirectoryName | Where-Object Count -ge 50 | ForEach-Object { '{0,6} Bilder  {1}' -f $_.Count, $_.Name }
+  ```
+
+  Im Worktree meldet sie `pruefordner-aufraeumen.ps1 -DryRun`.
+- **Wegräumen:** nur Ordner eigener Läufe, nach dem fertigen Film: `& $env:ComSpec /c rmdir /s /q <Ordner>`. Fremde schlägt die Sitzung dem Menschen vor.
 - **Vermeiden:** Bilder unter `tmp/` rendern und löschen, sobald der Film steht.
 
 ### Scratchpads und Ausgabedateien der Sitzungen
 
-- **Erkennen:** `%LOCALAPPDATA%\Temp\claude`; die Messung nennt die Größe.
-- **Wegräumen:** Jede Sitzung löscht nur, was sie selbst angelegt hat. Alte Sitzungsordner räumt der Mensch weg, wenn keine Sitzung läuft.
+- **Erkennen:** `%LOCALAPPDATA%\Temp\claude`. `tools/platte-pruefen.ps1 -Sitzungen` nennt je Sitzungsordner die Größe und die letzte Änderung (löscht nichts).
+- **Wegräumen:** Eine Sitzung löscht nur, was sie selbst angelegt hat. Alte Sitzungsordner räumt **nur der Mensch** weg, **wenn keine Claude-Sitzung läuft** (App und alle Konsolen mit `claude` geschlossen). In einer eigenen PowerShell, erst die Vorschau: Ordner, in denen sich seit sieben Tagen nichts geändert hat.
+
+  ```powershell
+  $grenze = (Get-Date).AddDays(-7)
+  $alt = Get-ChildItem "$env:LOCALAPPDATA\Temp\claude" -Directory | Get-ChildItem -Directory | Where-Object {
+      $_.LastWriteTime -lt $grenze -and -not (Get-ChildItem $_.FullName -Recurse -Force -ErrorAction SilentlyContinue | Where-Object LastWriteTime -ge $grenze | Select-Object -First 1) }
+  $alt | Select-Object LastWriteTime, FullName
+  ```
+
+  Passt die Liste, und gibt `Get-Process claude -ErrorAction SilentlyContinue` nichts aus:
+
+  ```powershell
+  $alt | ForEach-Object { & $env:ComSpec /c rmdir /s /q $_.FullName }
+  ```
+
 - **Vermeiden:** Arbeitsdateien in `tmp/` des Worktrees statt ins Scratchpad. Jeden Befehl mit langer Ausgabe begrenzen (`| head -200`), jede Schleife mit fester Obergrenze und `timeout`. Am 24.12. schrieb eine Suche ohne Ende 1,3 GB Zahlen.
 
 ### Arbeitsordner von gegenprobe.sh und mktemp
@@ -123,10 +163,10 @@ Ein neues Werkzeug, das `dotnet` startet oder Temp-Dateien anlegt, bindet eine d
 
   ```powershell
   $alt = Get-ChildItem "$env:LOCALAPPDATA\Temp" -Directory | Where-Object { $_.Name -cmatch '^tmp\.[A-Za-z0-9]{10}$' -and $_.LastWriteTime -lt (Get-Date).AddDays(-1) }; $alt
-  $alt | ForEach-Object { cmd /c rmdir /s /q $_.FullName }
+  $alt | ForEach-Object { & $env:ComSpec /c rmdir /s /q $_.FullName }
   ```
 
-  `cmd /c rmdir` folgt Verknüpfungen nicht; `Remove-Item -Recurse` in Windows PowerShell 5.1 kann das.
+  `rmdir` der Eingabeaufforderung folgt Verknüpfungen nicht; `Remove-Item -Recurse` in Windows PowerShell 5.1 kann das. Immer über `& $env:ComSpec /c`: Ein bloßes `cmd` startet, wenn ein anderes Programm dieses Namens im `PATH` vorn steht, nicht die Eingabeaufforderung.
 - **Vermeiden:** `gegenprobe.sh` arbeitet jetzt in `tmp/t` und räumt auch nach einem Abbruch auf.
 
 ### Ordner unserer Werkzeuge, Tests und Python-Skripte
@@ -136,7 +176,7 @@ Ein neues Werkzeug, das `dotnet` startet oder Temp-Dateien anlegt, bindet eine d
 
   ```powershell
   $alt = Get-ChildItem "$env:LOCALAPPDATA\Temp" -Directory | Where-Object { $_.Name -cmatch '^tmp[a-z0-9_]{8}$' -and $_.LastWriteTime -lt (Get-Date).AddDays(-7) }; $alt
-  $alt | ForEach-Object { cmd /c rmdir /s /q $_.FullName }
+  $alt | ForEach-Object { & $env:ComSpec /c rmdir /s /q $_.FullName }
   ```
 
 - **Vermeiden:** `tools/arbeitsordner.py` einbinden; `arbeitsordner.neu(...)` räumt beim Ende von Python auf.

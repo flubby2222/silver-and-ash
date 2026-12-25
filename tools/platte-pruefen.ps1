@@ -3,7 +3,10 @@
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\platte-pruefen.ps1 [-WarnungGB 20] [-SperreGB 10]
 #       [-Laufwerk C] [-TempPfad <folder>] [-Anzahl 5] [-ZeitbudgetSekunden 60] [-FreiGB <pretended value>]
+#       [-Sitzungen]
 #
+# -Sitzungen lists, instead of the causes, the folders of the sessions (<Temp>\claude\<project>\<session>) with size
+# and the newest write time in them, largest first, -Anzahl of them (15 if not given). It only looks.
 # Exit 0 = enough, 1 = tight (below -WarnungGB), 2 = too little (below -SperreGB: the hook
 # .claude/hooks/platte-check.ps1 stops heavy commands), 3 = the free space cannot be measured.
 # -FreiGB pretends a free space, for the test and to see what a limit would say.
@@ -16,7 +19,8 @@ param(
     [string]$TempPfad = '',
     [ValidateRange(1, 1000)][int]$Anzahl = 5,
     [ValidateRange(0, 3600)][int]$ZeitbudgetSekunden = 60,
-    [double]$FreiGB = -1
+    [double]$FreiGB = -1,
+    [switch]$Sitzungen
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'platte.lib.ps1')
@@ -34,8 +38,49 @@ if ($null -eq $free) {
         $Laufwerk, $free, $WarnungGB, $SperreGB, $word
 }
 
+# Size and newest write time of each session folder; links are not followed.
+function Get-Sitzungsordner([string]$basis, [int]$zeitbudgetMs) {
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    foreach ($project in (New-Object IO.DirectoryInfo $basis).GetDirectories()) {
+        if ($project.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+        foreach ($session in $project.GetDirectories()) {
+            if ($session.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+            $bytes = [long]0; $last = $session.LastWriteTime; $complete = $true
+            $stack = New-Object Collections.Generic.Stack[IO.DirectoryInfo]
+            $stack.Push($session)
+            while ($stack.Count -gt 0) {
+                if ($watch.ElapsedMilliseconds -ge $zeitbudgetMs) { $complete = $false; break }
+                try {
+                    foreach ($item in $stack.Pop().EnumerateFileSystemInfos()) {
+                        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+                        if ($item.LastWriteTime -gt $last) { $last = $item.LastWriteTime }
+                        if ($item -is [IO.DirectoryInfo]) { $stack.Push($item) } else { $bytes += $item.Length }
+                    }
+                } catch { }
+            }
+            [pscustomobject]@{ Pfad = "claude\$($project.Name)\$($session.Name)"; Bytes = $bytes; Zuletzt = $last
+                Vollstaendig = $complete }
+        }
+    }
+}
+
 $name = '-TempPfad'
 if (-not $TempPfad) { $TempPfad = Get-BenutzerTemp; $name = '%LOCALAPPDATA%\Temp' }
-Format-Verursacher (Get-Verursacher $TempPfad ($ZeitbudgetSekunden * 1000)) $Anzahl $name
+if ($Sitzungen) {
+    if (-not $PSBoundParameters.ContainsKey('Anzahl')) { $Anzahl = 15 }
+    $basis = Join-Path $TempPfad 'claude'
+    if (-not (Test-Path -LiteralPath $basis)) { "Keine Sitzungsordner in $name\claude." }
+    else {
+        "Sitzungsordner in $name\claude (nur angesehen, nichts gel$([char]0xF6)scht):"
+        foreach ($row in (Get-Sitzungsordner $basis ($ZeitbudgetSekunden * 1000) | Sort-Object Bytes -Descending |
+                Select-Object -First $Anzahl)) {
+            $bound = if ($row.Vollstaendig) { '  ' } else { '>=' }
+            '  {0} {1,9:N0} MB  zuletzt {2:yyyy-MM-dd HH:mm}  {3}' -f $bound, ($row.Bytes / 1MB), $row.Zuletzt, $row.Pfad
+        }
+        "Alte Ordner wegr$([char]0xE4)umen entscheidet der Mensch: docs/platte-c.md, Scratchpads."
+    }
+} else {
+    Format-Verursacher (Get-Verursacher $TempPfad ($ZeitbudgetSekunden * 1000)) $Anzahl $name
+}
 if ($level -ne 0) { 'Aufr' + [char]0xE4 + 'umen: docs/platte-c.md' }
 exit $level

@@ -78,6 +78,22 @@ try {
     $r = Invoke-Tool @('-FreiGB', '50', '-ZeitbudgetSekunden', '0')
     Check 'tool: says when the time limit cut the measuring' ($r.Out -match 'nicht zu Ende gemessen')
 
+    # The folders of the sessions: size, newest write time deep inside, nothing removed.
+    New-Bytes "$fakeTemp\claude\projekt\alt-sitzung\scratchpad\bild.png" 5242880
+    New-Bytes "$fakeTemp\claude\projekt\neu-sitzung\tasks\b1.output" 1048576
+    $old = (Get-Date).AddDays(-9)
+    foreach ($path in 'alt-sitzung\scratchpad\bild.png', 'alt-sitzung\scratchpad', 'alt-sitzung') {
+        (Get-Item -LiteralPath "$fakeTemp\claude\projekt\$path").LastWriteTime = $old
+    }
+    $r = Invoke-Tool @('-FreiGB', '50', '-Sitzungen')
+    Check 'sessions: lists them, largest first' ($r.Code -eq 0 -and $r.Out -match 'alt-sitzung' -and
+        $r.Out.IndexOf('alt-sitzung') -lt $r.Out.IndexOf('neu-sitzung'))
+    Check 'sessions: size and newest write time' ($r.Out -match "5 MB  zuletzt $($old.ToString('yyyy-MM-dd'))[^\n]*alt-sitzung" -and
+        $r.Out -match "1 MB  zuletzt $((Get-Date).ToString('yyyy-MM-dd'))[^\n]*neu-sitzung")
+    Check 'sessions: -Anzahl limits the list' ((Invoke-Tool @('-FreiGB', '50', '-Sitzungen', '-Anzahl', '1')).Out -notmatch 'neu-sitzung')
+    Check 'sessions: nothing removed' ((Test-Path "$fakeTemp\claude\projekt\alt-sitzung\scratchpad\bild.png") -and
+        (Test-Path "$fakeTemp\claude\projekt\neu-sitzung\tasks\b1.output"))
+
     # --- the hook: what counts as heavy ------------------------------------------
     $heavy = @(
         @('Bash', 'dotnet build'),
@@ -100,7 +116,46 @@ try {
         @('PowerShell', 'Start-Process -FilePath blender -ArgumentList "-b" -Wait'),
         @('Bash', "for i in 1 2; do`n  dotnet build`ndone"),
         @('Bash', "bash <<'EOF'`ndotnet build`nEOF"),
-        @('Monitor', 'dotnet test')
+        @('Monitor', 'dotnet test'),
+        # command substitution, also inside double quotes; backticks; nested
+        @('Bash', 'out="$(dotnet test 2>&1 | tail -5)"'),
+        @('Bash', 'echo "result: $(cd "a b" && echo "$(dotnet build)")"'),
+        @('Bash', 'x=`dotnet test`'),
+        @('Bash', 'echo "built: `dotnet build`"'),
+        @('PowerShell', 'Write-Host "done: $(dotnet test)"'),
+        @('PowerShell', "Write-Host @`"`n`$(dotnet build)`n`"@"),
+        # groups and blocks
+        @('Bash', '(cd x && dotnet build)'),
+        @('Bash', '{ dotnet build; } 2>&1 | tail -3'),
+        @('Bash', 'case $1 in a) dotnet build ;; esac'),
+        @('PowerShell', '& { dotnet build }'),
+        @('PowerShell', 'if ($true) { dotnet test }'),
+        @('PowerShell', 'Invoke-Command -ScriptBlock {ffmpeg -i a.png b.mp4}'),
+        @('PowerShell', '$x = @(dotnet build)'),
+        # the call operator and shells handed a command
+        @('PowerShell', '& dotnet build'),
+        @('PowerShell', '& "dotnet" test'),
+        @('PowerShell', '& $env:ComSpec /c dotnet build'),
+        @('PowerShell', 'powershell -NoProfile "dotnet build"'),
+        @('PowerShell', 'cmd /c "cd x && dotnet build"'),
+        @('Bash', 'bash -c ''out="$(dotnet test)"; echo "$out"'''),
+        @('Bash', 'eval "dotnet build"'),
+        # Start-Process
+        @('PowerShell', 'Start-Process dotnet -ArgumentList ''build'',''-c'',''Release'''),
+        @('PowerShell', 'Start-Process dotnet -ArgumentList ''test'', ''tests/X'' -Wait -NoNewWindow'),
+        @('PowerShell', 'Start-Process dotnet -ArgumentList @(''build'', ''-c'', ''Release'')'),
+        @('PowerShell', 'Start-Process -ArgumentList "build -c Release" -FilePath dotnet'),
+        @('PowerShell', 'Start-Process git -ArgumentList ''worktree'',''add'',''x'''),
+        @('PowerShell', 'Start-Process dotnet build'),
+        # words in front of the program
+        @('Bash', 'env -u X dotnet build'),
+        @('Bash', '2>/dev/null dotnet build'),
+        @('Bash', '> out.txt dotnet test'),
+        @('Bash', 'find . -name "*.csproj" -exec dotnet build {} \;'),
+        # our tools that start Blender
+        @('PowerShell', 'powershell -NoProfile -File tools\models\figur_pruefen.ps1 -Modell a.glb'),
+        @('Bash', 'tools/models/gegenstaende_bauen.sh tmp/x'),
+        @('Bash', 'bash tools/steam/vorschau.sh tmp/x')
     )
     foreach ($case in $heavy) {
         $r = Invoke-Hook $case[0] $case[1] '5'
@@ -124,7 +179,24 @@ try {
         @('PowerShell', 'powershell -NoProfile -File tools\leere-temp-ordner.ps1 -Loeschen'),
         @('PowerShell', 'powershell -NoProfile -File tools\platte-pruefen.ps1'),
         @('PowerShell', 'Remove-Item -Recurse -Force tmp\bau'),
-        @('Bash', 'gh issue comment 1 --body "Bitte dotnet build ausfuehren"')
+        @('Bash', 'gh issue comment 1 --body "Bitte dotnet build ausfuehren"'),
+        # asking about a program, help, reading a script
+        @('Bash', 'command -v ffmpeg'),
+        @('Bash', 'ffmpeg -h'),
+        @('Bash', 'sh -n tools/gegenprobe.sh'),
+        @('PowerShell', 'Get-Command ffmpeg'),
+        # text that only mentions a command
+        @('Bash', "bash tools/hook-proben.sh && git commit -F - <<'EOF'`ndotnet build geht wieder`nffmpeg auch`nEOF"),
+        @('Bash', "git commit -m `"`$(cat <<'EOF'`ndotnet build (neu)`nEOF`n)`""),
+        @('Bash', 'git commit -m "fix: \`dotnet build\` geht"'),
+        @('Bash', 'git commit -m ''fix: $(dotnet build)'''),
+        @('PowerShell', 'git commit -m "fix: `dotnet build`"'),
+        @('PowerShell', "git commit -m @'`n`$(dotnet build)`n'@"),
+        @('Bash', 'echo $(date) dotnet build'),
+        @('Bash', 'echo "$(date)" ffmpeg'),
+        @('Bash', 'echo ok > blender.txt'),
+        @('Bash', 'git log --format="%h (%an)" | grep -i blender'),
+        @('PowerShell', 'Start-Process notepad -ArgumentList ''docs/ffmpeg.md''')
     )
     foreach ($case in $free) {
         $r = Invoke-Hook $case[0] $case[1] '5'
@@ -136,6 +208,8 @@ try {
     $r = Invoke-Hook 'Bash' 'dotnet build' '5'
     Check 'hook locked: message names causes, clean-up and the page' ($r.Err -match 'Temp\\claude|mktemp' -and
         $r.Err -match 'leere-temp-ordner\.ps1' -and $r.Err -match 'docs/platte-c\.md' -and $r.Err -notmatch 'foreign')
+    Check 'hook locked: message shows how to look at Temp\claude and suggests, not deletes' (
+        $r.Err -match 'platte-pruefen\.ps1 -Sitzungen' -and $r.Err -match 'Menschen' -and $r.Err -notmatch 'rmdir|Remove-Item')
     foreach ($name in 'Agent', 'Task', 'Workflow') {
         Check "hook locked: blocks the start of an agent ($name)" ((Invoke-Hook $name '' '5').Code -eq 2)
     }
