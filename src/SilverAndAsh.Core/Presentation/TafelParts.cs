@@ -86,7 +86,7 @@ public sealed class TafelParts
 
     /// <summary>
     /// The pieces of the wide board (issue #1632) covering <paramref name="body"/>: the middle and the four edges
-    /// stretched, the four corners 1:1, then a rivet on every side at most every <see cref="RivetSpacing"/>.
+    /// stretched, the four corners 1:1, then rivets on every side about every <see cref="RivetSpacing"/>.
     /// </summary>
     public IReadOnlyList<MenuPiece> Board(MenuRect body)
     {

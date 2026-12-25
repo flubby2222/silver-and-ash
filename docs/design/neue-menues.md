@@ -77,3 +77,4 @@ Das gibt es heute nur im Inventar oder in einem einzelnen Fenster. Es wird herau
 | `InventoryWindow.Better`, `Worse`, `Shade` | Farben für besser und schlechter, Schleier | `MenuArt` |
 | `MenuLayout.Window`, `NichePicture` | verlangen eine `EquipmentPage`; die Musterseite baut dafür eine | Rechtecke statt Seite |
 | `MenuLayout.Settings` (`AddSliderRow`, `AddSwitchRow`), `Tabs` | Regler, Schalter, Reiter | `MenuLayout.Blocks` |
+| `HudReadout.IsInventoryOpen` | nur das Inventar blendet den unteren Teil des HUD aus; bei der Musterseite bleibt er hinter der Tafel stehen | ein Merkmal „eine Tafel ist offen“ |
