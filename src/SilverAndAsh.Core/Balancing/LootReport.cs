@@ -70,13 +70,12 @@ public static class LootReport
 {
     public const string Enemies = "Enemies";
     public const string ClearedRooms = "Cleared rooms (keys)";
-    public const string CombatChests = "Combat room chests";
     public const string TreasureChests = "Treasure room chests";
     public const string SecretChests = "Secret room chests";
     public const string Gorm = "Gorm";
 
     /// <summary>All sources, in the order of the report.</summary>
-    public static IReadOnlyList<string> Sources { get; } = [Enemies, ClearedRooms, CombatChests, TreasureChests, SecretChests, Gorm];
+    public static IReadOnlyList<string> Sources { get; } = [Enemies, ClearedRooms, TreasureChests, SecretChests, Gorm];
 
     /// <summary>The label of the total over all sources.</summary>
     public const string All = "All together";
@@ -114,16 +113,16 @@ public static class LootReport
         ArgumentNullException.ThrowIfNull(world);
         var tally = new Tally(world);
 
-        // 1. Everybody but Gorm falls; the world rolls the drops of the dead in its next tick.
+        // 1. Everybody but Gorm falls; the world rolls the drops of the dead in its next tick, a warden's appears later (#1546).
         foreach (var enemy in world.Enemies.Where(enemy => !ReferenceEquals(enemy, world.Gorm)).ToList())
         {
             enemy.TakeDamage(1_000_000, new List<GameEvent>());
         }
 
-        tally.Step(Enemies);
+        tally.Step(Enemies, ticks: GameWorld.WardenLootDelayTicks);
 
         // 2. Every room in room order: the player stands in it (an arena with all enemies dead clears and drops a key
-        //    maybe; its chest rises), then its chests are opened. Gorm's room is not entered: he is still alive.
+        //    maybe), then its chests are opened. Gorm's room is not entered: he is still alive.
         foreach (var room in world.Rooms.Where(room => room.Kind != RoomKind.Boss))
         {
             Enter(world, room);
@@ -149,7 +148,7 @@ public static class LootReport
     {
         RoomKind.Treasure => TreasureChests,
         RoomKind.Secret => SecretChests,
-        _ => CombatChests,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Only treasure and secret rooms hold chests."),
     };
 
     // The player stands, at rest, on the floor cell nearest to the middle of the room.
@@ -357,7 +356,7 @@ public static class LootReport
         text.Append("|---|").Append(string.Concat(tiers.Select(_ => "---:|"))).AppendLine();
         var pieces = runs.SelectMany(run => run.Pieces).ToList();
         // Issue #1306: the place and the lock decide the tier of a chest's contents - one row for each.
-        var origins = new[] { CombatChests, TreasureChests, SecretChests }
+        var origins = new[] { TreasureChests, SecretChests }
             .SelectMany(source => new[] { false, true }.Select(locked => (
                 Name: $"{source}, {(locked ? "locked" : "unlocked")}",
                 Takes: (Func<LootPiece, bool>)(piece => piece.Source == source && piece.Chest is { } chest && chest.IsLocked == locked))))
@@ -371,6 +370,10 @@ public static class LootReport
 
         var chests = runs.Select(run => run.Chests).Order().ToList();
         text.AppendLine().AppendLine(string.Create(culture, $"Chests per run: min {chests[0]}, median {chests[chests.Count / 2]}, max {chests[^1]}; opened {runs.Sum(run => run.ChestsOpened)} of {runs.Sum(run => run.Chests)}.")).AppendLine();
+        // Issue #1568: a chest that gave nothing, and a level without any chest.
+        var empty = runs.Sum(run => run.ChestsOpened - run.Pieces.Count(piece => piece.Chest is not null));
+        text.AppendLine(string.Create(culture, $"Opened chests without equipment: {empty}; runs without any chest: {runs.Count(run => run.Chests == 0)} of {runs.Count}; mean chests per run {chests.Average():0.00}, mean pieces per run {runs.Average(Pieces):0.00}.")).AppendLine();
+
         foreach (var tier in tiers)
         {
             var byTier = runs.Where(run => run.ChestsByTier is not null).Select(run => run.ChestsByTier!.GetValueOrDefault(tier)).Order().ToList();

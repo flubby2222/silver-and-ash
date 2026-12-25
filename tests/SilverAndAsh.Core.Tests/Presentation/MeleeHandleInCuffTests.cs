@@ -5,7 +5,8 @@ using SilverAndAsh.Core.Presentation;
 namespace SilverAndAsh.Core.Tests.Presentation;
 
 /// <summary>
-/// The handle and the pommel of the blade and the club stay inside the closed cuff (issue #637). The cuff hangs unturned on
+/// The handle and the pommel of the club, the axe and the whip stay inside the closed cuff (issue #637); those of the blade lie free in the
+/// fist (issue #1583). The cuff hangs unturned on
 /// the grip (pivot 0, as WeaponView draws it), so whatever lies inside it is hidden in every pose. Before, the pommel
 /// reached past the end of the cuff, which is offset to the side; at rest the forearm still hid it, but in the full swing
 /// the forearm turns towards the shoulder and a silver (or wooden) knob stood at the lower left of the picture.
@@ -13,8 +14,22 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 /// </summary>
 public class MeleeHandleInCuffTests
 {
+    [Fact]
+    public void Grip_and_pommel_of_the_blade_lie_free_in_the_fist_and_nowhere_in_the_cuff()
+    {
+        // Issue #1583: the forearm comes from the side, so the accepted hand shows grip and pommel. The whole blade (without the hand)
+        // says which corners of the model in the fist are the weapon.
+        var files = WeaponPose.MeleeModel(WeaponKind.SilverBlade)!;
+        var held = WeaponPoseTests.Triangles(files.Weapon).Single(part => part.Name == files.Parts[0].Name).Corners;
+        var whole = WeaponPoseTests.Triangles("blade_whole.glb").SelectMany(part => part.Corners.Select(corner => corner + part.Pivot)).Distinct().ToList();
+        var cuff = CuffTriangles(files.Hand);
+
+        Assert.True(whole.Min(corner => corner.Z) < -0.09f, "The blade has no pommel.");
+        Assert.All(whole, corner => Assert.True(held.Any(other => Vector3.Distance(corner, other) < 0.0002f), $"The blade in the fist lacks the corner {corner}."));
+        Assert.All(whole, corner => Assert.False(ClubBendTests.Inside(corner, cuff), $"The corner {corner} of the blade is in the cuff."));
+    }
+
     [Theory]
-    [InlineData(WeaponKind.SilverBlade)]
     [InlineData(WeaponKind.Club)]
     [InlineData(WeaponKind.HuntersAxe)]
     [InlineData(WeaponKind.Whip)]

@@ -2,7 +2,7 @@
  "image": "hud_parts_x2.png",
  "scale": 2,
  "width": 1024,
- "height": 696,
+ "height": 849,
  "designWidth": 1708,
  "designHeight": 960,
  "notes": [
@@ -53,6 +53,11 @@
     227,
     202,
     111
+   ],
+   "level": [
+    238,
+    228,
+    160
    ]
   }
  },
@@ -460,54 +465,6 @@
    ]
   },
   {
-   "name": "frame_xp",
-   "x": 203,
-   "y": 227,
-   "w": 132,
-   "h": 42,
-   "layoutX": 72,
-   "layoutY": 14,
-   "body": [
-    4,
-    10,
-    124,
-    28
-   ]
-  },
-  {
-   "name": "xp_empty",
-   "x": 0,
-   "y": 357,
-   "w": 112,
-   "h": 20,
-   "layoutX": 82,
-   "layoutY": 28
-  },
-  {
-   "name": "xp_full",
-   "x": 113,
-   "y": 357,
-   "w": 112,
-   "h": 20,
-   "layoutX": 82,
-   "layoutY": 28
-  },
-  {
-   "name": "frame_skill_0",
-   "x": 855,
-   "y": 154,
-   "w": 60,
-   "h": 72,
-   "layoutX": 206,
-   "layoutY": 0,
-   "body": [
-    6,
-    10,
-    48,
-    56
-   ]
-  },
-  {
    "name": "icon_flame",
    "x": 873,
    "y": 227,
@@ -712,122 +669,6 @@
    "layoutY": 904
   },
   {
-   "name": "frame_life",
-   "x": 0,
-   "y": 393,
-   "w": 646,
-   "h": 50,
-   "layoutX": 72,
-   "layoutY": 2,
-   "body": [
-    4,
-    10,
-    652,
-    36
-   ],
-   "source": "tools/hud/hud_lebensbalken.py"
-  },
-  {
-   "name": "life_frame_end",
-   "x": 647,
-   "y": 393,
-   "w": 14,
-   "h": 50,
-   "layoutX": 718,
-   "layoutY": 2,
-   "source": "tools/hud/hud_lebensbalken.py"
-  },
-  {
-   "name": "life_bar_empty",
-   "x": 0,
-   "y": 491,
-   "w": 624,
-   "h": 28,
-   "layoutX": 82,
-   "layoutY": 16,
-   "source": "tools/hud/hud_lebensbalken.py"
-  },
-  {
-   "name": "life_cap_empty",
-   "x": 625,
-   "y": 520,
-   "w": 16,
-   "h": 28,
-   "layoutX": 706,
-   "layoutY": 16,
-   "source": "tools/hud/hud_lebensbalken.py"
-  },
-  {
-   "name": "life_bar_full",
-   "x": 0,
-   "y": 520,
-   "w": 624,
-   "h": 28,
-   "layoutX": 82,
-   "layoutY": 16,
-   "source": "tools/hud/hud_lebensbalken.py"
-  },
-  {
-   "name": "life_cap_full",
-   "x": 642,
-   "y": 520,
-   "w": 16,
-   "h": 28,
-   "layoutX": 706,
-   "layoutY": 16,
-   "source": "tools/hud/hud_lebensbalken.py"
-  },
-  {
-   "name": "life_tick_full",
-   "x": 677,
-   "y": 520,
-   "w": 2,
-   "h": 8,
-   "layoutX": 108,
-   "layoutY": 32,
-   "source": "tools/hud/hud_lebensbalken.py"
-  },
-  {
-   "name": "life_tick_long_full",
-   "x": 662,
-   "y": 520,
-   "w": 2,
-   "h": 18,
-   "layoutX": 148,
-   "layoutY": 22,
-   "source": "tools/hud/hud_lebensbalken.py"
-  },
-  {
-   "name": "life_tick_empty",
-   "x": 674,
-   "y": 520,
-   "w": 2,
-   "h": 8,
-   "layoutX": 108,
-   "layoutY": 32,
-   "source": "tools/hud/hud_lebensbalken.py"
-  },
-  {
-   "name": "life_tick_long_empty",
-   "x": 659,
-   "y": 520,
-   "w": 2,
-   "h": 18,
-   "layoutX": 148,
-   "layoutY": 22,
-   "source": "tools/hud/hud_lebensbalken.py"
-  },
-  {
-   "name": "life_rivet",
-   "x": 665,
-   "y": 520,
-   "w": 8,
-   "h": 8,
-   "layoutX": 72,
-   "layoutY": 40,
-   "source": "tools/hud/hud_lebensbalken.py"
-  },
-  {
    "name": "frame_stamina",
    "x": 0,
    "y": 444,
@@ -922,6 +763,232 @@
    "layoutX": 1389,
    "layoutY": 907,
    "source": "tools/hud/hud_wurfmesser.py"
+  },
+  {
+   "name": "frame_shield",
+   "x": 0,
+   "y": 697,
+   "w": 96,
+   "h": 104,
+   "layoutX": 10,
+   "layoutY": 10,
+   "body": [
+    2,
+    2,
+    92,
+    100
+   ],
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "frame_shield_low",
+   "x": 97,
+   "y": 697,
+   "w": 96,
+   "h": 104,
+   "layoutX": 10,
+   "layoutY": 10,
+   "body": [
+    2,
+    2,
+    92,
+    100
+   ],
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "frame_life",
+   "x": 243,
+   "y": 697,
+   "w": 452,
+   "h": 44,
+   "layoutX": 82,
+   "layoutY": 20,
+   "body": [
+    0,
+    2,
+    492,
+    38
+   ],
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "life_frame_end",
+   "x": 696,
+   "y": 697,
+   "w": 42,
+   "h": 44,
+   "layoutX": 534,
+   "layoutY": 20,
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "life_bar_empty",
+   "x": 0,
+   "y": 802,
+   "w": 458,
+   "h": 26,
+   "layoutX": 88,
+   "layoutY": 28,
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "life_bar_full",
+   "x": 459,
+   "y": 802,
+   "w": 458,
+   "h": 26,
+   "layoutX": 88,
+   "layoutY": 28,
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "life_cap_empty",
+   "x": 918,
+   "y": 802,
+   "w": 22,
+   "h": 26,
+   "layoutX": 546,
+   "layoutY": 28,
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "life_cap_full",
+   "x": 941,
+   "y": 802,
+   "w": 22,
+   "h": 26,
+   "layoutX": 546,
+   "layoutY": 28,
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "life_tick_full",
+   "x": 222,
+   "y": 829,
+   "w": 2,
+   "h": 14,
+   "layoutX": 108,
+   "layoutY": 30,
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "life_tick_empty",
+   "x": 219,
+   "y": 829,
+   "w": 2,
+   "h": 14,
+   "layoutX": 108,
+   "layoutY": 30,
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "life_tick_long_full",
+   "x": 967,
+   "y": 802,
+   "w": 2,
+   "h": 22,
+   "layoutX": 148,
+   "layoutY": 30,
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "life_tick_long_empty",
+   "x": 964,
+   "y": 802,
+   "w": 2,
+   "h": 22,
+   "layoutX": 148,
+   "layoutY": 30,
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "life_rivet",
+   "x": 189,
+   "y": 829,
+   "w": 14,
+   "h": 14,
+   "layoutX": 282,
+   "layoutY": 48,
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "life_rivet_top",
+   "x": 204,
+   "y": 829,
+   "w": 14,
+   "h": 14,
+   "layoutX": 282,
+   "layoutY": 20,
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "frame_xp",
+   "x": 0,
+   "y": 829,
+   "w": 188,
+   "h": 20,
+   "layoutX": 86,
+   "layoutY": 66,
+   "body": [
+    12,
+    2,
+    166,
+    16
+   ],
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "xp_empty",
+   "x": 225,
+   "y": 829,
+   "w": 154,
+   "h": 8,
+   "layoutX": 104,
+   "layoutY": 72,
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "xp_full",
+   "x": 380,
+   "y": 829,
+   "w": 154,
+   "h": 8,
+   "layoutX": 104,
+   "layoutY": 72,
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "frame_badge",
+   "x": 194,
+   "y": 697,
+   "w": 48,
+   "h": 48,
+   "layoutX": 248,
+   "layoutY": 52,
+   "body": [
+    2,
+    2,
+    44,
+    44
+   ],
+   "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "frame_skill_0",
+   "x": 739,
+   "y": 697,
+   "w": 32,
+   "h": 32,
+   "layoutX": 310,
+   "layoutY": 60,
+   "body": [
+    2,
+    2,
+    28,
+    28
+   ],
+   "source": "tools/hud/hud_lanze.py"
   }
  ]
 }

@@ -50,6 +50,9 @@ internal static class GearView
         Raylib.EndMode2D();
     }
 
+    /// <summary>Draws <paramref name="card"/> alone at <paramref name="place"/>, on a canvas already begun (the inventory, issue #1576).</summary>
+    public static void DrawCardAt(HudView hud, GearCard card, GearCardPlace place) => DrawCard(hud, card, place, 1f);
+
     private static void DrawCard(HudView hud, GearCard card, GearCardPlace place, float fade)
     {
         var tier = TierLooks.Of(card.Piece.Tier);
@@ -74,7 +77,7 @@ internal static class GearView
             Centred(name, band, place.NameTop + (line++ * GearLayout.TextPitch), Faded(Main, fade));
         }
 
-        Centred(card.TierLine, band, place.TierTop, Faded(ramp[3], fade));
+        Centred(card.TierLine, band, place.TierTop, Faded(TierColours.Lettering(card.Piece.Tier, ramp[3]), fade));
         var inner = new HudRect(b.X + GearLayout.Inset, band.Y, b.Width - (2 * GearLayout.Inset), band.Height);
         foreach (var (row, rowTop) in place.Rows)
         {

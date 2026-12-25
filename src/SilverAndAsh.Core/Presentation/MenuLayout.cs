@@ -80,7 +80,6 @@ public sealed record EquipmentPage(
     IReadOnlyList<MenuRect> Hands,
     IReadOnlyList<MenuRect> Bag,
     MenuRect Divider,
-    MenuText LastWeaponNote,
     IReadOnlyList<ItemLine> Items,
     int FirstItem,
     int ItemCapacity);
@@ -156,19 +155,16 @@ public sealed class MenuLayout
     /// <summary>The labels of the settings rows.</summary>
     public static readonly IReadOnlyList<string> SettingsLabels =
         ["Mouse sensitivity", "Master volume", "Effects volume", "Ambience volume", "Camera shake", "Enemy health bars",
-            "Clip recorder (F9)", "Display", "Back"];
+            "Fast walk out of combat", "Clip recorder (F9)", "Display", "Back"];
 
     /// <summary>The labels of the two tabs (map, equipment), with their keys.</summary>
     public static readonly IReadOnlyList<string> TabLabels = ["[Tab] Map", "[G] Equipment"];
 
     /// <summary>The help line of the equipment page.</summary>
-    public const string EquipmentHelp = "Left click: equip   Right click: drop   [G] or [Esc] close   [Tab] map";
+    public const string EquipmentHelp = "Left click: equip   [G] or [Esc] close   [Tab] map";
 
     /// <summary>The hint under the tabs of the map page.</summary>
     public const string MapHint = "Tab or Esc: close   G: equipment";
-
-    /// <summary>The note while the pointer is on the only ranged weapon left.</summary>
-    public const string LastWeaponText = "Your last ranged weapon stays";
 
     /// <summary>Space between the frame of values and the canvas's right edge (issue #1261), and to the top without a HUD.</summary>
     public const int SheetMargin = 8;
@@ -239,16 +235,20 @@ public sealed class MenuLayout
     /// <summary>The row of "Enemy health bars" (issue #1279): On or Off as text, no slider. The rows before it are sliders.</summary>
     public const int HealthBarsRow = 5;
 
+    /// <summary>The row of "Fast walk out of combat" (issue #1579): On or Off as text.</summary>
+    public const int FastWalkRow = 6;
+
     /// <summary>The row of the clip recorder (issue #1038): Off, On or No HUD as text (issue #1040).</summary>
-    public const int ClipRecorderRow = 6;
+    public const int ClipRecorderRow = 7;
 
     // By ClipRecorderChoice.
     private static readonly string[] ClipRecorderValues = ["Off", "On", "No HUD"];
 
-    // Nine rows in the panel as approved with eight: a pitch of 40, so the rows and their cursor are lower than on the
-    // other screens (32 instead of CursorHeight) and keep 8 units of air (issue #1038).
-    private const int SettingsRowHeight = 32;
-    private static readonly int[] SettingsRowCentres = [82, 122, 162, 202, 242, 282, 322, 362, 402];
+    // Ten rows in the panel as approved with eight: a pitch of 36, so the rows and their cursor are lower than on the
+    // other screens (28 instead of CursorHeight) and keep 8 units of air (issues #1038, #1579). The first row starts and
+    // the last one ends where they did with nine.
+    private const int SettingsRowHeight = 28;
+    private static readonly int[] SettingsRowCentres = [80, 116, 152, 188, 224, 260, 296, 332, 368, 404];
 
     private readonly Func<string, int, int> _width;
     private readonly int _capHeight;
@@ -343,7 +343,7 @@ public sealed class MenuLayout
     }
 
     /// <summary>
-    /// The settings: one row each for the mouse sensitivity, three volumes and the camera shake (with sliders), the enemy health bars and the clip recorder (On or Off), window or full screen, and
+    /// The settings: one row each for the mouse sensitivity, three volumes and the camera shake (with sliders), the enemy health bars, the fast walk and the clip recorder (On or Off), window or full screen, and
     /// "Back" - in a wide panel under the heading, the hint below.
     /// </summary>
     public MenuPicture Settings(MenuCanvas canvas, int selected, GameSettings settings)
@@ -392,6 +392,10 @@ public sealed class MenuLayout
             {
                 AddSwitchRow(picture, dx, centreY, settings.EnemyHealthBars);
             }
+            else if (i == FastWalkRow)
+            {
+                AddSwitchRow(picture, dx, centreY, settings.FastWalkOutOfCombat);
+            }
             else if (i == ClipRecorderRow)
             {
                 AddValueRow(picture, dx, centreY, ClipRecorderValues[(int)settings.ClipChoice]);
@@ -429,7 +433,7 @@ public sealed class MenuLayout
             fullScreen ? MenuTextColor.Selected : MenuTextColor.Main);
         var chosen = fullScreen ? full : window;
         picture.Cursors.Add(new MenuCursor(
-            new MenuRect(chosen.X - 14, centreY - 15, _width(chosen.Text, 2) + 28, 30), Small: true));
+            new MenuRect(chosen.X - 14, centreY - 14, _width(chosen.Text, 2) + 28, SettingsRowHeight), Small: true));
         picture.Texts.Add(window);
         picture.Texts.Add(full);
     }
@@ -583,8 +587,6 @@ public sealed class MenuLayout
         var lastBox = bag[^1].Bottom;
         var divider = new MenuRect(left, lastBox + 4, gridWidth, 1);
         var itemsTop = (int)lastBox + 9;
-        var note = new MenuText(LastWeaponText, (int)MathF.Round(left + (gridWidth / 2f) - (_width(LastWeaponText, 2) / 2f)),
-            itemsTop, 2, MenuTextColor.Selected);
         picture.Text("ITEMS", (int)left, itemsTop, 2, MenuTextColor.Quiet);
 
         var helpScale = _width(EquipmentHelp, 2) <= panel.Width - (2 * EquipmentPadding) ? 2 : 1;
@@ -606,7 +608,26 @@ public sealed class MenuLayout
             picture.Text(hint, (int)left + gridWidth - _width(hint, 1) - 1, itemsTop + _capHeight, 1, MenuTextColor.Quiet);
         }
 
-        return new EquipmentPage(picture.Build(), hands, bag, divider, note, lines, first, capacity);
+        return new EquipmentPage(picture.Build(), hands, bag, divider, lines, first, capacity);
+    }
+
+    /// <summary>
+    /// The line of the item list of <paramref name="page"/> under <paramref name="point"/>, counted from the first line
+    /// of the whole list (the row of <see cref="InventoryItems.Rows"/>), or null.
+    /// </summary>
+    public int? ItemAt(EquipmentPage page, Vector2 point)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        for (var i = 0; i < page.Items.Count; i++)
+        {
+            var top = page.Items[i].Name.Top - 2;
+            if (new MenuRect(page.Divider.X, top, page.Divider.Width, ItemLinePitch).Contains(point))
+            {
+                return page.FirstItem + i;
+            }
+        }
+
+        return null;
     }
 
     // The lines in view from line first on. The effects start in one column, right of the widest name of all lines, so

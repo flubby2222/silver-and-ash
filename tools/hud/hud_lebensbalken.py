@@ -1,4 +1,4 @@
-"""Teile fuer den wachsenden Lebensbalken oben links und die flache Ausdauer-Fassung (Issue #435, Layout B).
+"""Die flache Ausdauer-Fassung (Issue #435, Layout B) und die PNG-Helfer der HUD-Skripte.
 
 Aufruf (Blender dient nur als Python mit numpy; nichts wird heruntergeladen):
   "D:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe" --background --python tools/hud/hud_lebensbalken.py [-- <Ausgabeordner>]
@@ -8,40 +8,20 @@ assets/hud/hud_parts_x2.(png|json) und assets/hud/hud_parts.(png|json), nimmt se
 sie neu unten an beide Atlanten an. Zwei Laeufe hintereinander liefern bitgleiche Dateien. Ohne Ausgabeordner schreibt es nach
 assets/hud/, sonst nach <Ordner>/hud/.
 
-Die Teile entstehen wie in der abgenommenen Probe design/proben/grafik/lebensbalken-435/lebensbalken_runde2.py aus Teilen des doppelt
-feinen Atlas, nur gestreckt und geschnitten, ohne neue Farbe:
-  frame_life, life_frame_end      Fassung aus frame_xp (8 Zeilen hoeher), lang gestreckt; das Spiel schneidet sie von rechts auf die
-                                  Laenge des Balkens und setzt den Abschluss life_frame_end dahinter.
-  life_bar_empty/_full,           Lebensleiste aus life_empty/life_full, lang gestreckt, ebenso geschnitten; life_cap_empty/_full ist
-  life_cap_empty/_full            ihr rechtes Ende.
-  life_tick(_long)_full/_empty    Teilstrich (je 25 Lebenspunkte, jeder vierte lang, #972); dunkel ueber dem vollen, grau ueber dem leeren Teil.
-  life_rivet                      eine Niete (Halbkugel, Radius 3) fuer den unteren Rand der Fassung. Sie ist NICHT in frame_life eingebrannt: Die
-                                  Laenge des Balkens waechst mit dem Logarithmus der hoechsten Lebenspunkte (#973), also wandern die Striche
-                                  mit; das Spiel setzt die Nieten selbst, je eine mittig zwischen zwei langen Strichen (bei 50, 150 ... Lebenspunkten),
-                                  also genau unter den Strich in der Mitte (#1058, LifeBar.Shape und HudLayout.ArrangeLife). Die Ecknieten
-                                  der Fassung bleiben eingebrannt.
   frame_stamina                   frame_vitals ohne die Zeile des Lebens (30 Zeilen kuerzer), fuer die Ausdauer allein.
-Der einfache Atlas bekommt dieselben Teile mit jedem zweiten Pixel (genau halbe Lage und Groesse).
+Der einfache Atlas bekommt dasselbe Teil mit jedem zweiten Pixel (genau halbe Lage und Groesse).
+
+Den Lebensbalken selbst zeichnet seit Issue #1630 tools/hud/hud_lanze.py. read_png, write_png und pack werden von den anderen
+HUD-Skripten mitbenutzt.
 """
 import sys, os, re, json, zlib, struct
 import numpy as np
-import importlib.util
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 SRC = os.path.join(REPO, "assets", "hud")
 OUT = os.path.join(sys.argv[sys.argv.index("--") + 1], "hud") if "--" in sys.argv and len(sys.argv) > sys.argv.index("--") + 1 else SRC
 MARK = "tools/hud/hud_lebensbalken.py"
-# Nieten als Relief (Issue #412): die Niete fuer den unteren Rand des Lebensbalkens (life_rivet, siehe Kopf und #1058)
-_nspec = importlib.util.spec_from_file_location("hud_nieten", os.path.join(HERE, "hud_nieten.py"))
-NIETEN = importlib.util.module_from_spec(_nspec)
-_nspec.loader.exec_module(NIETEN)
-RIVET_R = 3                  # Radius der Niete am unteren Rand (wie die Ecknieten der Fassung)
-
-MAX_BAR = 640               # laengste Lebensleiste im doppelten Raster (320 px bei 854 x 480, also bis 320 Lebenspunkte)
-FRAME_CAP, BAR_CAP = 14, 16  # rechte Abschluesse im doppelten Raster (wie in der Probe)
-DARK, DIM = (20, 14, 24), (100, 100, 100)
-LIFE_X, LIFE_Y = 72, 2       # Lage im Entwurf 1708 x 960 wie in der Probe (nur fuer layoutX/Y)
 
 
 # ---------------------------------------------------------------- PNG lesen und schreiben (RGBA, 8 Bit)
@@ -100,78 +80,18 @@ def write_png(path, rgba):
         f.write(data)
 
 
-# ---------------------------------------------------------------- Strecken und Schneiden (wie in der Probe)
-def hstretch(im, new_w, left, right, tile_at, tile_w=2):
-    h, w = im.shape[:2]
-    out = np.zeros((h, new_w, 4), np.uint8)
-    out[:, :left] = im[:, :left]
-    out[:, new_w - right:] = im[:, w - right:]
-    strip = im[:, tile_at:tile_at + tile_w]
-    for x in range(left, new_w - right):
-        out[:, x] = strip[:, (x - left) % tile_w]
-    return out
-
-
-def vadd(im, row, n):
-    return np.concatenate([im[:row + 1]] + [im[row:row + 1]] * n + [im[row + 1:]], 0)
-
-
-def vcut(im, r0, r1):
-    return np.concatenate([im[:r0], im[r1:]], 0)
-
-
-def tick(h, col):
-    t = np.zeros((h, 2, 4), np.uint8)
-    t[..., :3] = col
-    t[..., 3] = 255
-    return t
-
-
 # ---------------------------------------------------------------- Teile im doppelten Raster: (Name, Bild, layoutX, layoutY, body)
 def make_parts(atlas, table):
-    def part(name):
-        p = table[name]
-        return atlas[p["y"]:p["y"] + p["h"], p["x"]:p["x"] + p["w"]].copy()
-
-    xp = table["frame_xp"]
-    frame = hstretch(vadd(part("frame_xp"), 24, 8), MAX_BAR + 20, FRAME_CAP, FRAME_CAP, 50)
-    fw = frame.shape[1] - FRAME_CAP
-    body = [xp["body"][0], xp["body"][1], fw + FRAME_CAP - 2 * xp["body"][0], xp["body"][3] + 8]
-    bx, by = LIFE_X + 10, LIFE_Y + 14
-    out = [("frame_life", frame[:, :fw], LIFE_X, LIFE_Y, body),
-           ("life_frame_end", frame[:, fw:], LIFE_X + fw, LIFE_Y, None)]
-    bw = MAX_BAR - BAR_CAP
-    for state in ("empty", "full"):
-        bar = hstretch(part("life_" + state), MAX_BAR, BAR_CAP, BAR_CAP, 40)
-        out.append(("life_bar_" + state, bar[:, :bw], bx, by, None))
-        out.append(("life_cap_" + state, bar[:, bw:], bx + bw, by, None))
-    for state, col in (("full", DARK), ("empty", DIM)):
-        out.append(("life_tick_" + state, tick(8, col), bx + BAR_CAP + 10, by + 16, None))
-        out.append(("life_tick_long_" + state, tick(18, col), bx + BAR_CAP + 50, by + 6, None))
-    out.append(rivet_part(body, LIFE_Y))
     fv = table["frame_vitals"]
     b = fv["body"]
+    vitals = atlas[fv["y"]:fv["y"] + fv["h"], fv["x"]:fv["x"] + fv["w"]]
     # Zeilen 20 bis 50 von frame_vitals sind die Zeile des Lebens (30 Zeilen); ohne sie bleibt die Ausdauer allein (siehe Kopf)
-    out.append(("frame_stamina", vcut(part("frame_vitals"), 20, 50), fv["layoutX"], fv["layoutY"] + 30, [b[0], b[1], b[2], b[3] - 30]))
+    stamina = np.concatenate([vitals[:20], vitals[50:]], 0)
+    out = [("frame_stamina", stamina, fv["layoutX"], fv["layoutY"] + 30, [b[0], b[1], b[2], b[3] - 30])]
     for name, im, lx, ly, bd in out:
         assert im.shape[0] % 2 == 0 and im.shape[1] % 2 == 0 and lx % 2 == 0 and ly % 2 == 0, name
         assert bd is None or all(v % 2 == 0 for v in bd), name
     return out
-
-
-def rivet_part(frame_body, frame_ly):
-    """Die Niete fuer den unteren Rand der Fassung als eigenes Teil (8 x 8 im doppelten Raster, Mitte bei (4, 4)).
-
-    Lage im Entwurf: Mitte auf der Mitte des unteren Randes der Fassung (Randstaerke 4,4 px), wie die eingebrannten Nieten vor #1058.
-    Im einfachen Atlas (jedes zweite Pixel) bleiben 3 x 3 Pixel Halbkugel in einem Feld 4 x 4, Mitte bei (2, 2); das Spiel setzt
-    das Teil so, dass diese Mitte unter den Strich faellt (HudLayout.ArrangeLife).
-    """
-    im = np.zeros((8, 8, 4), np.uint8)
-    NIETEN.stamp_dome_u8(im, 4, 4, RIVET_R)
-    centre_y = frame_body[1] + frame_body[3] - 1 - round(2.2 * 2) // 2
-    centre_y -= centre_y % 2      # gerade Mitte, damit sie im einfachen Atlas (jedes zweite Pixel) auf einem Pixel liegt
-    print('Niete: Mitte im Bild der Fassung y =', centre_y, '(Rand unten bis', frame_body[1] + frame_body[3] - 1, ')')
-    return ("life_rivet", im, LIFE_X, frame_ly + centre_y - 4, None)
 
 
 # ---------------------------------------------------------------- Anhaengen

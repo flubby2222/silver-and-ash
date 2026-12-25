@@ -117,7 +117,7 @@ public class InventoryItemsTests
             var page = Layout.Equipment(MenuCanvas.For(width, height), 6, rows);
             var panel = page.Frame.Panels.Single().Rect;
             var lines = page.Items.SelectMany(line => new[] { line.Name, line.Effect }).ToList();
-            var others = page.Frame.Texts.Append(page.LastWeaponNote).Select(Layout.Bounds).ToList();
+            var others = page.Frame.Texts.Select(Layout.Bounds).ToList();
 
             Assert.NotEmpty(lines);
             Assert.All(lines, text =>
@@ -142,7 +142,7 @@ public class InventoryItemsTests
     {
         var page = Layout.Equipment(MenuCanvas.For(width, height), 6, Many(40), 99);
         var panel = page.Frame.Panels.Single().Rect;
-        var texts = page.Frame.Texts.Where(text => !MenuLayout.TabLabels.Contains(text.Text)).Append(page.LastWeaponNote).ToList();
+        var texts = page.Frame.Texts.Where(text => !MenuLayout.TabLabels.Contains(text.Text)).ToList();
         var hint = Assert.Single(texts, text => text.Text.StartsWith("Wheel:", StringComparison.Ordinal));
 
         Assert.True(panel.Encloses(Layout.Bounds(hint)));

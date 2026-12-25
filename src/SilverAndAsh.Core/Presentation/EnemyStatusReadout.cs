@@ -115,7 +115,7 @@ public sealed record EnemyStatusReadout(int EnemyId, Vector3 Feet, float Height,
             {
                 Floor = floor,
                 HeadOffset = (head.Position - body.Position) with { Y = 0f },
-                TimerLift = MathF.Max(StunLook.TimerLiftFor(lines, body.Radius), FlameLook.TimerLiftFor(lines, body.Radius)),
+                TimerLift = LiftOf(lines, body.Radius),
                 FlameSpots = flame ? FlamePlacement.Of(enemy, gaitOf?.Invoke(enemy.Id)) : [],
                 Cores = FrostCore.Of(enemy, gaitOf?.Invoke(enemy.Id)),
                 Disc = frost ? FrostDisc.Of(world.Level, enemy.ShownPosition, FrostLook.DiscRadiusFor(body.Radius), floor) : null,
@@ -124,6 +124,16 @@ public sealed record EnemyStatusReadout(int EnemyId, Vector3 Feet, float Height,
 
         return readouts;
     }
+
+    /// <summary>The <see cref="TimerLift"/> of <paramref name="enemy"/> now, 0 without an effect that lifts the timers.</summary>
+    internal static float TimerLiftOf(IEnemy enemy)
+    {
+        ArgumentNullException.ThrowIfNull(enemy);
+        return LiftOf(LinesOf(enemy.Status, StatusLooks.All), enemy.Body.Radius);
+    }
+
+    private static float LiftOf(IReadOnlyList<StatusLine> lines, float radius) =>
+        MathF.Max(StunLook.TimerLiftFor(lines, radius), FlameLook.TimerLiftFor(lines, radius));
 
     /// <summary>
     /// The time left as the display shows it: seconds with one decimal, rounded up to the next tenth, so the last tick

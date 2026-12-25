@@ -42,7 +42,7 @@ internal sealed class FightMemory(GameWorld world)
     public void Look(Player player, RoomState room)
     {
         var inSight = world.Targets
-            .Where(each => each is Ghoul or Bat or Gorm)
+            .Where(each => each is Ghoul or Bat or CryptWarden or Gorm)
             .Where(each => IsInReach(player, room, each) && Sees(player, each))
             .ToList();
         foreach (var enemy in inSight)

@@ -72,19 +72,8 @@ public static class ChestReveal
     /// <summary>The longest gap between two flashes, at the end of the flashing.</summary>
     public const int FlashGapLast = 12;
 
-    /// <summary>The colour before the first strike: pale, warm.</summary>
-    public static HudColor Pale { get; } = new(255, 236, 196);
-
-    // Set B of the tier colours (issue #1311, design/proben/grafik/stufenfarben-1311/reihen.json, main colour of each row).
-    // TierLooks still has the provisional set of issue #1305; these are the colours of the reveal until the palette moves.
-    private static readonly HudColor[] SetB =
-    [
-        new(96, 170, 104),
-        new(40, 82, 170),
-        new(174, 119, 209),
-        new(234, 128, 38),
-        new(175, 25, 35),
-    ];
+    // One strike for every tier, the strongest has them all.
+    private static readonly int Strikes = ChestRevealTiming.StrikeCount(ItemTier.Vampiric);
 
     // The inner particles per stage (round 5 of the trial piece): how many, the edge of one in metres, and how much
     // faster than the slowest they rise.
@@ -120,12 +109,16 @@ public static class ChestReveal
         return stage;
     }
 
-    /// <summary>The colour of strike <paramref name="strike"/> (1 = green), or <see cref="Pale"/> for 0.</summary>
+    /// <summary>
+    /// The colour of strike <paramref name="strike"/> (1 = green): that of the tier it stands for (<see cref="TierLooks"/>).
+    /// Before the first strike (0) it is already the green of the first one - the light in the chest is never of another
+    /// colour (issue #1556: the pale warm light before green looked yellow).
+    /// </summary>
     public static HudColor StageColour(int strike) =>
-        strike <= 0 ? Pale : SetB[Math.Min(strike, SetB.Length) - 1];
+        TierLooks.Of((ItemTier)(Math.Clamp(strike, 1, Strikes) - 1));
 
     /// <summary>How many rays shine in <paramref name="stage"/>: a pair more with every strike, as many on the left as on the right.</summary>
-    public static int RayCount(int stage) => 2 * Math.Clamp(stage, 0, SetB.Length);
+    public static int RayCount(int stage) => 2 * Math.Clamp(stage, 0, Strikes);
 
     /// <summary>
     /// How far the rays of <paramref name="stage"/> are grown at <paramref name="tick"/>, from 0 (not there) to 1 (full):
