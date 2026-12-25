@@ -193,6 +193,12 @@ public sealed partial class GameWorld
     public SurfaceVariants Surfaces { get; init; } = SurfaceVariants.Plain;
 
     /// <summary>
+    /// The wall pieces of the level (issue #1543): picture only - the walls stay as solid as they are, and whoever draws the
+    /// level cuts its holes (<see cref="Presentation.WallTileLook.WithHoles"/>).
+    /// </summary>
+    public IReadOnlyList<WallTile> WallTiles { get; init; } = [];
+
+    /// <summary>
     /// The exhibits of the showroom (issue #283, see <see cref="ShowroomExhibits"/>), placed when set - or null in a
     /// normal game, which this never changes.
     /// </summary>
@@ -494,6 +500,7 @@ public sealed partial class GameWorld
     public GameWorld Restarted() => new(_levelWithOpenDoors, SeedStreams.Next(Seed), Balance, _doorPlan, _roomPlan, _chestPlan, Well?.Plan, _teleporterPlan)
     {
         Surfaces = Surfaces,
+        WallTiles = WallTiles,
     };
 
     private void OpenDoor(Door door, Player player)
