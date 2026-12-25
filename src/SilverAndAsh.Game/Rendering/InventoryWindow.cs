@@ -96,7 +96,7 @@ internal static class InventoryWindow
         var rows = InventoryItems.Rows(player.Items, world.Balance.Items);
         var page = layout.Equipment(canvas, used, rows, firstItem);
         var pointer = pointedPlace is { } aimed ? Middle(BoxAt(page, aimed))
-            : pointedItem is { } line ? new Vector2(page.Divider.X + PhotoPointerIndent, page.Items[line].Name.Top + 3)
+            : pointedItem is { } listed ? new Vector2(page.Divider.X + PhotoPointerIndent, page.Items[listed].Name.Top + 3)
             : Mouse(canvas);
         var hovered = Hovered(page, pointer);
 
