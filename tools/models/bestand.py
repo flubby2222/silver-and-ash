@@ -18,6 +18,8 @@ Without --out the table goes to stdout.
 Not measured: what the lists mark "von Hand" (A2-A4, A6-A10, A12-A14, G3, G5-G16, W4-W13, D3-D10, P3-P10) and the
 colour-share of a single texture (see textur_pruefen.py --alle).
 """
+import os as _os, sys as _sys; _sys.path.append(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+import arbeitsordner  # noqa: E402,F401  temporary files go to tmp/t of this worktree (#1563)
 import argparse
 import datetime
 import fnmatch

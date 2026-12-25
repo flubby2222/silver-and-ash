@@ -22,6 +22,8 @@ Ablauf: Workbench-Render (ohne Glaettung) mit festem Licht -> Kasten-Mittel auf 
 Fenstergroesse 126 x 44 = Bildfenster der Karte (GearLayout.CardWidth - 2 * (Inset - 2), PictureHeight); --faktor 2 rechnet
 doppelt so fein (fuer den x2-Atlas). Zwei Laeufe liefern bitgleiche Dateien.
 """
+import os as _os, sys as _sys; _sys.path.append(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+import arbeitsordner  # noqa: E402,F401  temporary files go to tmp/t of this worktree (#1563)
 import argparse, json, math, os, sys, tempfile
 import numpy as np
 import bpy
