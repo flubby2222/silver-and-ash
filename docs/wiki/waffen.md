@@ -74,7 +74,7 @@ Jeder Treffer mit der **anderen** Hand (Nah- oder Fernkampf) zählt die Kombo ei
 - **Nachladen:** Sein Beginn gibt seine Dauer dazu, je gezähltem Treffer einmal. Ein Treffer während des Nachladens rechnet den Rest dazu. Wird es abgebrochen (Waffenwechsel, Ausweichen, Dash), entfällt der ganze Aufschlag; war nur noch er übrig, endet die Kombo.
 - **Aufladen:** Solange ein Schlag auflädt, steht die Zeit, je gezähltem Treffer einmal, längstens bis er voll ist oder die Ausdauer fehlt.
 - **Bonus je Kill:** ab `balance:combo.firstTierHits` Treffern `balance:combo.firstTierBonus` mehr Erfahrung, ab `balance:combo.secondTierHits` `balance:combo.secondTierBonus`, ab `balance:combo.thirdTierHits` `balance:combo.thirdTierBonus`. Der tödliche Treffer zählt zuerst (oder bricht ab), dann gilt die Stufe. Ein Kill durch die Flamme bekommt die Stufe, die gerade läuft. Mit einem Mehrfach-Kill zusammen gilt nur der höhere der beiden Boni ([Beute und Boni](beute.md)).
-- **Für die Anzeige:** Ereignisse `ComboCounted` (mit der nächsten Hand), `ComboTierReached`, `ComboEnded`, `ComboKill`; Zustand in `Player.Combo`. Eine Anzeige gibt es noch nicht (#1017).
+- **Für die Anzeige:** Ereignisse `ComboCounted` (mit der nächsten Hand), `ComboTierReached`, `ComboEnded`, `ComboKill`; Zustand in `Player.Combo`. Der Bogen am Fadenkreuz und die Meldung beim Kill stehen unter [HUD](hud.md) (#1017).
 
 ## Schadensrechnung (ist so)
 
