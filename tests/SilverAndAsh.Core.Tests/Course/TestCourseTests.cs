@@ -185,9 +185,11 @@ public class TestCourseTests
             Assert.True(player.CannotDie);
             Assert.Equal(WeaponKind.SilverBlade, player.Melee);
             Assert.Equal([WeaponKind.Pistol, WeaponKind.Rifle, WeaponKind.Blunderbuss], player.RangedSlots.Select(weapon => weapon!.Kind));
-            Assert.Contains(WeaponKind.Club, player.Bag);
             Assert.Equal(1f, Vector3.Dot(Vector3.Normalize(player.View.Forward with { Y = 0f }), Vector3.UnitX), 0.001f);
         }
+
+        // Carried is one weapon per place; the club lies on show and is swapped for with F (issue #1665).
+        Assert.Contains(world.WeaponDrops, drop => drop.Kind == WeaponKind.Club);
     }
 
     [Fact]

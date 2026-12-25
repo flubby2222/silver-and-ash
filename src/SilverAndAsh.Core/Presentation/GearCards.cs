@@ -51,7 +51,7 @@ public static class GearCards
         ArgumentNullException.ThrowIfNull(player);
         ArgumentNullException.ThrowIfNull(piece);
         var line = offer is null ? string.Empty : !offer.IsPossible ? offer.Text : offer.Swaps ? SwapLine : TakeLine;
-        var values = piece.Weapon is { } weapon ? ValuesOf(world, player, weapon) : [];
+        var values = piece.Weapon is { } weapon ? WeaponValues.Of(world, player, weapon) : [];
         var description = piece.Weapon is { } kind ? WeaponDescription(kind) : Items.Info(piece.Item!.Value, world.Balance.Items).Effect;
         var effect = piece.Weapon is { } held ? EffectOf(world, held) : null;
         var named = name ?? WeaponEffects.Label(piece.Name, effect?.Kind);
@@ -79,8 +79,6 @@ public static class GearCards
         return $"{piece.Tier} {what}";
     }
 
-    private static IReadOnlyList<SheetLine> ValuesOf(GameWorld world, Player player, WeaponKind kind) =>
-        WeaponComparison.Stats(world, player, kind).Select(stat => new SheetLine(stat.Label, stat.Value)).ToList();
 
     /// <summary>One short line per weapon (provisional wording, until the lexicon of #1312 brings the real texts).</summary>
     private static readonly Dictionary<WeaponKind, string> Descriptions = new()

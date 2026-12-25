@@ -101,7 +101,7 @@ public class InventoryItemsTests
     [InlineData(1920, 1080)]
     public void Every_item_of_the_game_is_in_view_at_once_on_a_wide_window(int width, int height)
     {
-        var page = Layout.Equipment(MenuCanvas.For(width, height), 0);
+        var page = Layout.Equipment(MenuCanvas.For(width, height));
         var panel = page.Frame.Panels.Single().Rect;
 
         Assert.Equal(Enum.GetValues<ItemKind>().Length, page.Items.Count);
@@ -115,7 +115,7 @@ public class InventoryItemsTests
     public void The_lines_keep_inside_the_panel_and_clear_of_everything_else(int width, int height)
     {
         // Issue #1632, rule 4: each line of the list is now the niche of an item, at its right.
-        var page = Layout.Equipment(MenuCanvas.For(width, height), 6);
+        var page = Layout.Equipment(MenuCanvas.For(width, height));
         var panel = page.Frame.Panels.Single().Rect;
         var niches = page.Items;
         var others = page.Frame.Texts.Select(Layout.Bounds).ToList();
@@ -125,7 +125,7 @@ public class InventoryItemsTests
         {
             Assert.True(panel.Encloses(niche), $"{niche} leaves the panel {panel}");
             Assert.All(others, other => Assert.False(niche.Overlaps(other), $"{niche} runs into a text"));
-            Assert.All(page.Hands.Concat(page.Bag), box => Assert.False(niche.Overlaps(box), $"{niche} covers a weapon niche"));
+            Assert.All(page.Hands, box => Assert.False(niche.Overlaps(box), $"{niche} covers a weapon niche"));
             Assert.False(niche.Overlaps(page.Window), $"{niche} covers the window");
         });
         for (var i = 0; i < niches.Count; i++)
@@ -139,14 +139,14 @@ public class InventoryItemsTests
     public void The_heading_the_note_and_the_hint_of_the_wheel_keep_apart(int width, int height)
     {
         // Issue #1632, rule 4: the hint of the wheel is now the bar beside the item niches.
-        var page = Layout.Equipment(MenuCanvas.For(width, height), 6);
+        var page = Layout.Equipment(MenuCanvas.For(width, height));
         var panel = page.Frame.Panels.Single().Rect;
         var texts = page.Frame.Texts.Where(text => !MenuLayout.TabLabels.Contains(text.Text)).ToList();
         var bar = MenuLayout.ScrollBar(page, 40, 99)!.Value.Track;
 
         Assert.True(panel.Encloses(bar));
         Assert.All(texts, text => Assert.False(bar.Overlaps(Layout.Bounds(text)), $"the bar runs into '{text.Text}'"));
-        Assert.All(page.Items.Concat(page.Hands).Concat(page.Bag).Append(page.Window), box => Assert.False(bar.Overlaps(box)));
+        Assert.All(page.Items.Concat(page.Hands).Append(page.Window), box => Assert.False(bar.Overlaps(box)));
         for (var i = 0; i < texts.Count; i++)
         {
             Assert.All(texts.Skip(i + 1), other =>
@@ -159,7 +159,7 @@ public class InventoryItemsTests
     public void Turning_the_wheel_reaches_every_line_of_a_long_list(int width, int height)
     {
         // Issue #1632, rule 4: the wheel turns the item niches row by row.
-        var page = Layout.Equipment(MenuCanvas.For(width, height), 0);
+        var page = Layout.Equipment(MenuCanvas.For(width, height));
         var rows = Many(40);
         var seen = new HashSet<string>();
         var first = 0;
@@ -182,7 +182,7 @@ public class InventoryItemsTests
     public void A_list_longer_than_the_room_says_which_lines_are_in_view()
     {
         var canvas = MenuCanvas.For(1280, 800);
-        var page = Layout.Equipment(canvas, 0, EveryItem, 2);
+        var page = Layout.Equipment(canvas, EveryItem, 2);
 
         Assert.InRange(page.ItemCapacity, 1, Enum.GetValues<ItemKind>().Length - 1);
         Assert.Equal(page.ItemCapacity, page.Items.Count);
@@ -196,8 +196,8 @@ public class InventoryItemsTests
     {
         var canvas = MenuCanvas.For(1280, 800);
         var rows = EveryItem;
-        var top = Layout.Equipment(canvas, 0, rows);
-        var bottom = Layout.Equipment(canvas, 0, rows, 99);
+        var top = Layout.Equipment(canvas, rows);
+        var bottom = Layout.Equipment(canvas, rows, 99);
 
         var column = Assert.Single(top.Items.Concat(bottom.Items).Select(line => line.Effect.X).Distinct());
         Assert.All(rows, row => Assert.True(column > top.Items[0].Name.X + Font.Width(row.Label, 1)));
@@ -206,7 +206,7 @@ public class InventoryItemsTests
     [Fact]
     public void Without_items_the_page_says_so()
     {
-        var page = Layout.Equipment(MenuCanvas.For(854, 480), 0, []);
+        var page = Layout.Equipment(MenuCanvas.For(854, 480), []);
 
         Assert.Empty(page.Items);
         Assert.Contains(page.Frame.Texts, text => text.Text == "No items yet");

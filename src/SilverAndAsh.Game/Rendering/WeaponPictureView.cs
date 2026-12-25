@@ -28,7 +28,7 @@ internal sealed class WeaponPictureView : IDisposable
 
     // The cells: the weapon places of the HUD and the inventory, the window of the inventory, the pieces in their
     // niches or fields.
-    private const int WindowCell = WeaponPicture.InventoryPlaces;
+    private const int WindowCell = WeaponPicture.HudPlaces;
     private const int FirstPieceCell = WindowCell + 1;
 
     // In front of the tile, well inside the fog's start: the shader finds neither fog nor a darker lantern.
@@ -154,7 +154,7 @@ internal sealed class WeaponPictureView : IDisposable
         DrawInWindow(inWindow, pieceInWindow, seconds);
         foreach (var picture in shown)
         {
-            if (!_entries.TryGetValue(picture.Kind, out var entry) || picture.Place < 0 || picture.Place >= WeaponPicture.InventoryPlaces)
+            if (!_entries.TryGetValue(picture.Kind, out var entry) || picture.Place < 0 || picture.Place >= WeaponPicture.HudPlaces)
             {
                 continue;
             }

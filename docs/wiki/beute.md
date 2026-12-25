@@ -76,8 +76,19 @@ Acht Gegenstände ([Items.cs](../../src/SilverAndAsh.Core/Gameplay/Items.cs), Wi
 
 Die Texte in `Items.Info` rechnen ihre Zahlen aus den Werten in balance.json (`ItemsBalance`), wie die Bonus-Texte (`BoonTexts.Effect`); ändert man dort eine Zahl, folgt die Ausrüstungskarte (`EquipmentCardText.Effect`). Ohne Angabe nimmt `Items.Info` die Werte von `Balance.Default`; das Spiel übergibt die Werte seiner laufenden Welt.
 
+## Waffenplätze und Tausch (ist so)
+
+Ein Spieler trägt eine Nahkampfwaffe und bis zu drei Fernwaffen, sonst keine Waffen; einen Beutel gibt es nicht (#1665). Aufgehoben wird mit F ([Inventory.cs](../../src/SilverAndAsh.Core/Gameplay/Inventory.cs)):
+
+- Eine Fernwaffe kommt auf einen freien Fernkampfplatz; die Waffe in der Hand bleibt.
+- Sind alle drei belegt, tauscht sie mit der Fernwaffe in der Hand. Eine Nahkampfwaffe tauscht immer mit der in der Hand. Der Hinweis am Stück nennt, welche man hergibt („[F] Swap Pistol for Rifle (Rare)“).
+- Die weggetauschte Waffe liegt, wo die neue lag, mit Magazin und Restwartezeit (#1576); man kann zurücktauschen.
+- Gegenstände haben keine Platzgrenze und werden nie abgelegt.
+
+`--give` folgt derselben Regel; die dabei weggetauschte Waffe liegt zu Füßen des Spielers.
+
 ## Ungeprüft
 
-- `LootPool`, `LootPlan`, `Inventory`, `Receive` (wohin eine gefundene Waffe kommt, wenn die Plätze voll sind: Kommentar sagt "free ranged place, otherwise the bag").
+- `LootPool`, `LootPlan`.
 - Fertigkeiten und was Silber kauft.
 - Der Flug des Silbers und der Magnet ([SilverMagnet.cs](../../src/SilverAndAsh.Core/Gameplay/SilverMagnet.cs)).
