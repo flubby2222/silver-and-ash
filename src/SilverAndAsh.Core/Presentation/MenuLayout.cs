@@ -175,7 +175,7 @@ public sealed class MenuLayout
     public static readonly IReadOnlyList<string> TabLabels = ["[Tab] Map", "[G] Equipment"];
 
     /// <summary>The help line of the equipment page.</summary>
-    public const string EquipmentHelp = "Left click: equip   [G] or [Esc] close   [Tab] map";
+    public const string EquipmentHelp = "Left click: equip   Hold [Q] + 1-6: swap   [G]/[Esc] close";
 
     /// <summary>The hint under the tabs of the map page.</summary>
     public const string MapHint = "Tab or Esc: close   G: equipment";

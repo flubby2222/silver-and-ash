@@ -39,6 +39,7 @@ internal sealed class FrameInput
     private bool interactPressed;
     private int? slotChosen;
     private int wheelSteps;
+    private int? quickSwapChosen;
 
     // What this frame has read (set by Collect).
     private PlayerInput playerInput;
@@ -58,6 +59,9 @@ internal sealed class FrameInput
 
     /// <summary>The destination choice of the teleporters (issue #480, T at an unlocked teleporter).</summary>
     public TravelWindow TravelWindow { get; } = new();
+
+    /// <summary>Q is held and the bag lies open over the weapon fields (issue #1634) - display and what the digits mean.</summary>
+    public bool QuickSwapOpen { get; private set; }
 
     /// <summary>The world stands still this frame: the Esc menu is open or the end screen is up.</summary>
     public bool Frozen { get; private set; }
@@ -131,15 +135,19 @@ internal sealed class FrameInput
         }
 
         // 1. Input: looking around happens every frame, so it feels immediate.
-        playerInput = input.Read(keysWithFreeMouse: (BoonOpen || playerMenuOpen || TravelWindow.IsOpen) && !Frozen);
+        playerInput = input.Read(
+            keysWithFreeMouse: (BoonOpen || playerMenuOpen || TravelWindow.IsOpen) && !Frozen,
+            quickSwapOpen: IsQuickSwapOpen());
         session.GameWorld.Look(session.Player, playerInput, menus.Settings.MouseSensitivity);
         interactPressed |= playerInput.Interact;
         slotChosen = playerInput.SelectSlot ?? slotChosen;
         wheelSteps += playerInput.CycleSlot;
+        quickSwapChosen = playerInput.QuickSwap ?? quickSwapChosen;
 
         UpdateBoonWindow(escClosedOverlay);
         UpdatePlayerMenu(escClosedOverlay, playerMenuOpen);
         UpdateTravelWindow(escClosedOverlay);
+        QuickSwapOpen = IsQuickSwapOpen();   // after the windows: one opened in this frame shuts the bag at once
 
         inventoryOpenSeconds = inventoryOpen ? inventoryOpenSeconds + Raylib.GetFrameTime() : 0f;
         if (inventoryOpen && !Frozen)
@@ -162,7 +170,7 @@ internal sealed class FrameInput
         var tickInput = playerInput with
         {
             ChooseBoon = chosenBoon, Interact = interactPressed, Paused = Frozen,
-            SelectSlot = slotChosen, CycleSlot = Math.Sign(wheelSteps),
+            SelectSlot = slotChosen, CycleSlot = Math.Sign(wheelSteps), QuickSwap = quickSwapChosen,
             PressMenu = menuKey, InventoryClick = inventoryClick, TeleportTo = travelTo,
         };
         tickInput = menus.Settings.Applied(tickInput);   // the player's setting goes in as input (issue #1579)
@@ -173,8 +181,13 @@ internal sealed class FrameInput
         interactPressed = false;
         slotChosen = null;
         wheelSteps = 0;
+        quickSwapChosen = null;
         return tickInput;
     }
+
+    // Q held, unless a window, the menu or death is in the way (issue #1634).
+    private bool IsQuickSwapOpen() => QuickSwapRules.IsOpen(
+        Controls.IsKeyDown(KeyboardKey.Q), session.Player.IsDead, Frozen, BoonOpen, session.Player.Menu.IsOpen, TravelWindow.IsOpen);
 
     // The bonus choice (decision record 0008): X opens and closes it while boons wait; it stays open while walking
     // and when hit - only X or Esc close it (issue #346). Several level ups come one after the other. A dead

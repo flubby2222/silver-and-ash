@@ -1,6 +1,7 @@
 using System.Numerics;
 using Raylib_cs;
 using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Presentation;
 
 namespace SilverAndAsh.Game.Input;
 
@@ -53,8 +54,9 @@ internal sealed class RaylibInput
     /// playing; free on the title screen, in the Esc menu and while a bonus is chosen).
     /// <paramref name="keysWithFreeMouse"/>: the mouse is free for a window in the running game (the bonus choice) -
     /// keys still count (you walk on while choosing), the mouse neither turns the view nor attacks.
+    /// <paramref name="quickSwapOpen"/>: Q is held and the bag lies open (issue #1634), so a digit names a bag place.
     /// </summary>
-    public PlayerInput Read(bool keysWithFreeMouse = false)
+    public PlayerInput Read(bool keysWithFreeMouse = false, bool quickSwapOpen = false)
     {
         var look = Vector2.Zero;
         if (IsMouseCaptured && !_ignoreNextMouseDelta)
@@ -80,6 +82,7 @@ internal sealed class RaylibInput
             return PlayerInput.None;
         }
 
+        var digit = QuickSwapRules.Digit(ReadDigitKeys(), quickSwapOpen);
         return new PlayerInput(
             ReadMoveKeys(),
             look,
@@ -89,15 +92,19 @@ internal sealed class RaylibInput
             Shoot: Controls.IsMouseButtonDown(MouseButton.Right),
             Interact: Controls.IsKeyPressed(KeyboardKey.F),
             Reload: Controls.IsKeyDown(KeyboardKey.R),
-            SelectSlot: ReadSlotKeys(),
-            CycleSlot: ReadWheel());
+            SelectSlot: digit.SelectSlot,
+            CycleSlot: ReadWheel(),
+            QuickSwap: digit.QuickSwap);
     }
 
-    // 1 / 2 / 3 pressed this frame: that ranged weapon place (0, 1, 2).
-    private static int? ReadSlotKeys() =>
+    // 1 to 6 pressed this frame, as 0 to 5; what it means depends on the quick swap (QuickSwapRules).
+    private static int? ReadDigitKeys() =>
         Controls.IsKeyPressed(KeyboardKey.One) ? 0
         : Controls.IsKeyPressed(KeyboardKey.Two) ? 1
         : Controls.IsKeyPressed(KeyboardKey.Three) ? 2
+        : Controls.IsKeyPressed(KeyboardKey.Four) ? 3
+        : Controls.IsKeyPressed(KeyboardKey.Five) ? 4
+        : Controls.IsKeyPressed(KeyboardKey.Six) ? 5
         : null;
 
     // Mouse wheel this frame: towards you (down) = the next weapon, away (up) = the one before.

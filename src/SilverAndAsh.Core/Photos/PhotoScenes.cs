@@ -622,6 +622,8 @@ public static class PhotoScenes
     [
         new("hud-weapons", "The HUD with every weapon place taken: club in hand, pistol, rifle and blunderbuss.",
             studio => new PhotoSetup(AllWeapons(studio.StartRun()))),
+        new("hud-quickswap", "Like hud-weapons with Q held: the bag open over the weapon fields, three weapons in it and three places free (issue #1634).",
+            studio => new PhotoSetup(SwapBag(AllWeapons(studio.StartRun()))) { QuickSwapOpen = true }),
         new("hud-axe", "Like hud-weapons, but the hunter's axe in hand: its icon, a small picture of the model (issue #776).",
             studio => new PhotoSetup(AxeInHand(AllWeapons(studio.StartRun())))),
         new("hud-rifle", "Like hud-weapons, but the rifle chosen (2): a placeholder next to the club (issue #249).",
@@ -1837,6 +1839,17 @@ public static class PhotoScenes
         world.Player.Equip(1, WeaponKind.Blunderbuss);
         world.Player.Equip(2, WeaponKind.StakeCrossbow);
         return FullBag(world);
+    }
+
+    private static GameWorld SwapBag(GameWorld world)
+    {
+        WeaponKind[] kinds = [WeaponKind.HuntersAxe, WeaponKind.Rifle, WeaponKind.StakeCrossbow];
+        foreach (var kind in kinds)
+        {
+            world.Player.Stow(kind);
+        }
+
+        return world;
     }
 
     private static GameWorld FullBag(GameWorld world)

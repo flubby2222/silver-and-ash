@@ -233,6 +233,12 @@ internal static class MenuArt
         });
     }
 
+    /// <summary>
+    /// The arched Gothic panel with the body <paramref name="body"/> in the 2D mode that is on, or a plain frame without
+    /// its parts - for what the HUD lays on such a panel (the quick swap, issue #1634).
+    /// </summary>
+    public static void DrawArched(MenuRect body) => DrawPanel(new MenuPanel(body, Gable: false) { Arched = true });
+
     // The rules under headings and a player's life in the arch of the first panel (issue #1631).
     private static void DrawOrnaments(MenuPicture picture)
     {

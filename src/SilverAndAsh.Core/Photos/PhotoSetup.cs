@@ -48,6 +48,9 @@ public sealed record PhotoSetup(GameWorld World)
     /// <summary>With the equipment page open: the line in view of the item list the pointer rests on (issue #1576); null: none.</summary>
     public int? InventoryItemPointed { get; init; }
 
+    /// <summary>True for a picture with Q held: the bag lies open over the weapon fields (issue #1634).</summary>
+    public bool QuickSwapOpen { get; init; }
+
     /// <summary>
     /// True for a picture of the health bars over the enemies (issue #1578): the game draws them whatever the player's
     /// setting says - as delivered it is off, and the scene would show none.

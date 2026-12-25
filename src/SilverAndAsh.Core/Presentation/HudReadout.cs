@@ -41,6 +41,9 @@ public readonly record struct HudBoss(string Name, float Health);
 /// True while the player has the map or the equipment page open (issue #1261): the page lies over the bottom left, so
 /// the pickup toast stands elsewhere meanwhile.
 /// </param>
+/// <param name="QuickBag">
+/// The bag while Q is held (issue #1634), one entry per place, empty ones null; null while the quick swap is closed.
+/// </param>
 public sealed record HudReadout(
     bool IsDead,
     float Life,
@@ -57,10 +60,11 @@ public sealed record HudReadout(
     bool IsMeleeInUse = false,
     int MaxLife = 100,
     int SkillPoints = 0,
-    bool IsMenuPageOpen = false)
+    bool IsMenuPageOpen = false,
+    IReadOnlyList<WeaponKind?>? QuickBag = null)
 {
     /// <summary>The HUD of <paramref name="player"/> in <paramref name="world"/> as it is now.</summary>
-    public static HudReadout Of(GameWorld world, Player player)
+    public static HudReadout Of(GameWorld world, Player player, bool quickSwapOpen = false)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(player);
@@ -94,7 +98,8 @@ public sealed record HudReadout(
             player.MeleeCharge.IsCharging || !player.MeleeCooldown.IsReady,
             player.MaxHealth,
             player.SkillPoints,
-            player.Menu.IsOpen);
+            player.Menu.IsOpen,
+            quickSwapOpen && !player.IsDead ? player.Bag : null);
     }
 
     private static float Fraction(int part, int whole) => whole > 0 ? Math.Clamp((float)part / whole, 0f, 1f) : 0f;
