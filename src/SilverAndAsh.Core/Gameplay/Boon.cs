@@ -18,6 +18,9 @@ public enum Boon
 
     /// <summary>A bit more experience for every kill.</summary>
     Experience,
+
+    /// <summary>A bit more critical damage - what a head hit does (issue #1551, <see cref="Player.CritDamage"/>).</summary>
+    CritDamage,
 }
 
 /// <summary>
