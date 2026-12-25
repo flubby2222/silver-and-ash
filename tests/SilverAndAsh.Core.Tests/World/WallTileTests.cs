@@ -45,6 +45,19 @@ public class WallTileTests
     }
 
     [Fact]
+    public void The_pieces_stand_as_before_in_the_second_and_third_run_of_a_level()
+    {
+        // The level starts again with a new seed (GameWorld.Restarted), but its walls are the same walls.
+        var world = Catacombs.NewRun(7, Balance.Default);
+        var second = world.Restarted();
+        var third = second.Restarted();
+
+        Assert.NotEmpty(world.WallTiles);
+        Assert.Equal(world.WallTiles, second.WallTiles);
+        Assert.Equal(world.WallTiles, third.WallTiles);
+    }
+
+    [Fact]
     public void Another_seed_gives_other_pieces()
     {
         var different = Levels.Value.Take(20).Select(entry => string.Join(";", entry.Tiles)).Distinct().Count();
