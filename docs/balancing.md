@@ -139,12 +139,12 @@ Ergebnis hier eintragen, neueste Runde oben.
 |---|---|---|
 | Gegner, die beim Auftauchen den Platz wechseln, je nach Bewegungsart | 48 bis 257 | 0 (gleiche drei) |
 | Sichtbare Gegner, die 55 Ticks nach dem Verriegeln untätig stehen | 185 bis 253 | 0 bis 6 (drei Bewegungsarten gemessen: stehen, gehen, jagen mit Sprung und Dash); bei drei angesehenen Fällen verdeckte eine Säule die Augen, nur der Körperrand war zu sehen |
-| Beim Verriegeln verborgen umgesetzt | 15 | 423 |
-| Mittlerer Abstand zum Spieler beim Verriegeln | 14,7 m | 16,8 m |
+| Beim Verriegeln verborgen umgesetzt | 15 | 569 |
+| Mittlerer Abstand zum Spieler beim Verriegeln | 14,7 m | 18,5 m (kleinster 14,9 m) |
 
-Über 100 Seeds (724 Räume, 5396 Gegner, sieben Bewegungsarten; `EnemyMinimumDistanceTests`): kein Platzwechsel, keiner kommt näher als 3 m heraus, 0 bis 2 sichtbare Gegner untätig.
+Über 100 Seeds (724 Räume, 5396 Gegner, neun Bewegungsarten; `EnemyMinimumDistanceTests`): kein Platzwechsel, 0 bis 2 sichtbare Gegner untätig. Näher als 3 m kommt nur in Räumen ohne eine Zelle in rund 15 m Abstand einer heraus, und nur beim schnellsten Weg (Sprung, Dash, Landung, Sprung, Dash): 4 Gegner, mit Hunter's Boots im Sprung durch die Tür 7, kleinster Abstand 2,49 m. Der Laufweg ist eine obere Schranke: Der weiteste gemessene Weg in 0,8 s ist 11,9 m, mit Stiefeln 12,3 m (je 3000 zufällige Eingabefolgen). Für einen dritten Dash oder ein Ausweichen dazu reicht die Ausdauer nicht; Boons ändern daran nichts. Das gilt, solange die Böden der Räume eben sind: Wer von einer Kante läuft, ist ohne bezahlten Sprung in der Luft.
 
-**Kampf-Bot** (`fight`, Seeds 1–12, alle fünf Waffen, je 60 Läufe): geräumte Kampfräume je Lauf 2,58 → 2,25, Überlebenszeit 54 → 48 s, ausgeteilter Schaden 2263 → 1967, Gorm erreicht 3 → 2 Läufe. **Das Spiel wird für den Bot also etwas schwerer** (rund ein Achtel weniger Räume), weil ferne Gegner sofort mitkämpfen. Wertung offen bis zum Spieltest; einen Ausgleich (Budget, Schaden) gibt es hier bewusst nicht. `stuck` (Seeds 1–5): 0 Befunde.
+**Kampf-Bot** (`fight`, Seeds 1–12, alle fünf Waffen, je 60 Läufe): geräumte Kampfräume je Lauf 2,62 → 2,23, Überlebenszeit 55 → 49 s, ausgeteilter Schaden 2297 → 2026, Gorm erreicht 4 → 2 Läufe, Siege 0 → 0. **Das Spiel wird für den Bot also etwas schwerer** (rund ein Siebtel weniger Räume), weil ferne Gegner sofort mitkämpfen. Wertung offen bis zum Spieltest; einen Ausgleich (Budget, Schaden) gibt es hier bewusst nicht. `stuck` (Seeds 1–5): 0 Befunde.
 
 ### Runde 6 – 24.12.2026 (vor Release 0.14.0, Issue #1515, kein Wert geändert)
 
