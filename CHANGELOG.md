@@ -7,10 +7,12 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Kampf-Bot weicht aus (#1514, Werkzeug):** Der Bot `fight` umkreist sein Ziel, meidet Ecken, geht angesagten Angriffen und Geschossen aller Gegner aus dem Weg (auch Gruftwächter und Gorm), springt über Schockwellen und gibt Ausdauer nur aus, wenn Gehen nicht reicht. Er gewinnt damit fast alle Läufe (vor #1573 gemessen: 198 von 200, Seeds 1..40, alle fünf Waffen). Das ist keine untere Schranke für Menschen, denn er reagiert ohne Verzögerung; seine Messreihen sind mit den früheren nicht vergleichbar.
 - **Raumlicht: feste Lichtquellen für Fackeln, Kerzen und Kamin (#1409, Grundlage):** Ein Level kann jetzt feste Lichtquellen tragen (`Level.WithLights`): Ort, Art (Fackel, Kerzenständer, Kohlebecken, Kamin), Farbe, Stärke, Reichweite und Flackern. Wände und geschlossene Türen halten ihr Licht auf, je Feld leuchten höchstens 8 (die Auswahl hängt nicht am Spieler, nichts springt beim Gehen). Im Spiel ist noch keine eingetragen: Alle bisherigen Räume sehen aus wie vorher. Testräume als Fotoszenen `lights-*`; Modelle und Einbau kommen mit #855, #1446 und #1542.
 - **Die Platte C: wird geprüft und bleibt freier (#1596, #1563, Werkzeug):** `tools/platte-pruefen.ps1` meldet freien Platz und größte Verursacher; unter 10 GB sperrt ein Hook schwere Befehle und neue Agenten. Bash-Befehle und unsere Werkzeuge legen Temp-Dateien in `tmp/` des Arbeitsordners ab, `leere-temp-ordner.ps1` entfernt auch alte Protokolle von dotnet. Ursachen und Aufräumen: `docs/platte-c.md`.
 - **Mehrfach-Kill gibt mehr Erfahrung (#1015, vorläufig):** Tötet ein Angriff (Hieb, Peitschenschlag, Messerwurf, Schuss mit allen Kugeln) mehrere Gegner, geben alle zusammen mehr Erfahrung: 2 Kills +25 %, 3 und 4 +50 %, ab 5 +75 %. Über dem Fadenkreuz steht dazu „Double kill +25% XP“, bei einem Stufenaufstieg darüber „Level up!“. Gibt die Combo (#1593) den höheren Bonus, fehlt die Meldung zum Mehrfach-Kill; was dann dort steht, kommt mit #1017. Die Reinigende Flamme zählt nicht als Angriff. Werte unter `experience` in `balance.json`.
 - **Der Lichtring des Gruftwächters ist zu hören (#1608):** Ankündigung, Auslösung und Heilung haben eigene Klänge. Geheilte Gegner leuchten kurz auf, und über ihnen steigen helle Kreuze auf.
+- **Wandstücke mit echter Tiefe (#1543, vorläufig):** In den Katakomben sind einzelne Wandfelder jetzt Grabnischen, Wandgräber, Einstürze, Wasserspeier, vermauerte Fenster und Schädelfriese; unter niedrigen Decken gibt es eigene niedrige Fassungen. Wo sie stehen, hängt vom Seed ab. Die Wand hält wie vorher auf.
 
 ### Geändert
 - **Waffeneffekte deutlich stärker, Betäubung bremst Gorm (#1594, vorläufig):** Betäubung 1,5 s, Reinigende Flamme 40 Schaden in 4 s, Grabeskälte 40 % für 4 s, Markierung 25 % für 6 s, Lebensraub als Waffeneffekt 5 %. Gorm bleibt von Betäubung nicht mehr stehen, sondern geht 20 % langsamer; sein kurzes Taumeln entfällt, bis #1086 ein eigenes bringt.
@@ -24,6 +26,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Inventar zeigt die Karte des Stücks, Waffen werden nur noch getauscht (#1576):** Die Maus über einer Waffe oder einem Gegenstand zeigt dieselbe Karte wie am Boden. Ablegen per Rechtsklick entfällt; ist kein Platz frei, tauscht F die Waffe am Boden gegen die in der Hand. Ein Tausch verkürzt Wartezeiten nicht mehr als ein Waffenwechsel.
 - **Gorm ist beim Brüllen unverwundbar (#1584, vorläufig):** Während er zum Wechsel in Phase 2 brüllt (2 s), nimmt er weder Schaden noch Effekte, laufende Effekte enden. Schüsse, Messer und Schläge prallen ab, ein kalter Schimmer zeigt es.
 - **Teleporter: neues Modell (#1575):** Der Teleporter ist jetzt ein Kreis aus drei Silberspiegeln mit Feuerschalen. Solange er ruht, ist das Silber blind. Freigeschaltet brennen kalte Flammen, und wer darin steht, sieht in den Spiegeln einen Gang.
+- **Gruftwächter: neuer Tod (#1546, vorläufig):** Er verschwindet nicht mehr schlagartig, sondern sinkt an seinem Stab auf die Knie, die Laterne flackert und erlischt, und am Ende zerfällt er in Rasterpunkte. Seine Beute fällt kurz nach dem Tod vom Gürtel und liegt neben ihm. Stirbt er während der Ansage des Lichtrings, flackert der Ring aus.
 
 ### Behoben
 - **Gegner stehen nicht mehr untätig in Sichtweite (#1573, vorläufig):** Ghul, Gruftwächter und Fledermaus bemerken dich, sobald du sie sehen kannst. Beim Auftauchen verschwindet kein Gegner mehr vor deinen Augen, um woanders zu erscheinen.
@@ -33,6 +36,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Kein Brunnen mehr im Startraum (#1571):** Sirius' Relief steht nie mehr in dem Raum, in dem der Lauf beginnt. Findet sich kein anderer Platz, hat die Ebene keinen Brunnen (etwa jede fünfte).
 - **Einschlaglöcher schweben nicht mehr am Türrahmen (#1569):** Löcher, Funken und Pflock-Spuren liegen an Türen jetzt auf dem gezeichneten Stein, Flügel oder Gitter. Geht ein Schuss dort ins Leere, bleibt keine Marke.
 - **Keine leeren Kisten mehr (#1568):** Kisten stehen nur noch in Schatz- und Geheimräumen, drei je Ebene, und jede gibt eine Waffe oder einen Gegenstand.
+- **Silberner Rosenkranz hängt aufrecht (#1588):** Als Beute, in der Kiste und im Ausstellungsraum schwebt er jetzt mit der Schlaufe oben und dem Kreuz unten
 
 ## [0.14.0] – 2026-12-25 – Kreative Überarbeitung
 

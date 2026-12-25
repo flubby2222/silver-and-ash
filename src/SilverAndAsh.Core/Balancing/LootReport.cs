@@ -113,13 +113,13 @@ public static class LootReport
         ArgumentNullException.ThrowIfNull(world);
         var tally = new Tally(world);
 
-        // 1. Everybody but Gorm falls; the world rolls the drops of the dead in its next tick.
+        // 1. Everybody but Gorm falls; the world rolls the drops of the dead in its next tick, a warden's appears later (#1546).
         foreach (var enemy in world.Enemies.Where(enemy => !ReferenceEquals(enemy, world.Gorm)).ToList())
         {
             enemy.TakeDamage(1_000_000, new List<GameEvent>());
         }
 
-        tally.Step(Enemies);
+        tally.Step(Enemies, ticks: GameWorld.WardenLootDelayTicks);
 
         // 2. Every room in room order: the player stands in it (an arena with all enemies dead clears and drops a key
         //    maybe), then its chests are opened. Gorm's room is not entered: he is still alive.
