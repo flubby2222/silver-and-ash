@@ -50,6 +50,7 @@ public sealed partial class Player
         MeleeCooldown = new Cooldown(balance.Blade.Cooldown);
         MeleeCharge = new MeleeCharge(balance.Blade);
         _meleeBuffer = new InputBuffer(_player.AttackBufferWindow);
+        Combo = new HandCombo(this, balance.Combo);
 
         // Every run starts with the silver blade and the pistol (decision record 0008).
         _balance = balance;
@@ -61,6 +62,9 @@ public sealed partial class Player
         _dodgeTicks = SimulationClock.SecondsToTicks(_player.DodgeDuration);
         _perfectWindowTicks = SimulationClock.SecondsToTicks(_player.PerfectJumpWindow);
     }
+
+    /// <summary>The combo of this player's two hands (issue #1593): how many hits, which hand next, how much time is left.</summary>
+    public HandCombo Combo { get; }
 
     /// <summary>Position of the feet in world coordinates (metres) after the latest tick.</summary>
     public Vector3 Position { get; private set; }
@@ -681,6 +685,9 @@ public sealed partial class Player
         TrackFallAndLanding(wasGrounded, grounded, fallSpeed, airTicksBeforeLanding);
 
         Attack(input);
+
+        // Last, so the time of the combo knows the charge and the reload of this very tick (issue #1593).
+        Combo.Tick([.. _events], _events);
     }
 
     /// <summary>
