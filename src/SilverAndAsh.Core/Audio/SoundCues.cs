@@ -175,15 +175,15 @@ public enum SoundKind
     VampiricEquipmentTaken,
 
     /// <summary>
-    /// A player levels up: the experience bar is full and starts anew (issue #1333). Set J-b of the listening test of
-    /// issue #1262 (0.96 s, <see cref="SoundBoard.LevelUpSoundSeconds"/>): a rising run of bright, damped bell tones.
+    /// A player levels up: the experience bar is full and starts anew (issue #1333). A church tower bell, "A" of round 2
+    /// of the listening test of issue #1589, cut to 2 s and made 5 dB quieter (round 3, the human's "too loud and too long").
     /// </summary>
     LevelUp,
 
     /// <summary>
     /// A player gains a skill point with a level up (issue #1333; <see cref="SkillPointGained"/>). Set J-b of the listening
-    /// test of issue #1262 (0.42 s): the answer to the level up's run, which it follows
-    /// (<see cref="SoundBoard.FollowUpDelaySeconds"/>). Until issue #1333 the level up played the strike with choir of issue #375.
+    /// test of issue #1262 (0.42 s): it follows the level up's sound after
+    /// <see cref="SoundBoard.SkillPointDelaySeconds"/>. Until issue #1333 the level up played the strike with choir of issue #375.
     /// </summary>
     SkillPoint,
 
@@ -353,6 +353,12 @@ public enum SoundKind
 
     /// <summary>The ring gave another enemy health back (issue #1608): a little after the release (<see cref="SoundBoard.FollowUpDelaySeconds"/>).</summary>
     CryptWardenRingHeal,
+
+    /// <summary>A player fires the Rifle (issue #1565). Provisional: round 3 of the listening test, not yet judged by the human.</summary>
+    RifleShot,
+
+    /// <summary>A player fires the Blunderbuss (issue #1565): "Donnerbuechse A" of the listening test, a thunderclap with shot rattling on stone.</summary>
+    BlunderbussShot,
 }
 
 /// <summary>
@@ -365,8 +371,9 @@ public readonly record struct SoundCue(SoundKind Kind, string File, float Volume
 /// <summary>
 /// The files of assets/audio/ and their volumes, as the audio designer handed them over (issues #267, #290; which file
 /// plays for which sound is in <see cref="SoundPack"/>). The files
-/// already carry the loudness relation between each other, so every short sound plays at 1 and one master volume
-/// turns all of them down together. The music has values of its own (issue #271), because nobody could judge it in the game yet.
+/// already carry the loudness relation between each other, so there are only two groups of short sounds (issue #1582,
+/// <see cref="VolumeOf"/>) and one master volume that turns everything down together. The music has values of its own
+/// (issue #271), because nobody could judge it in the game yet.
 /// </summary>
 public static class SoundBoard
 {
@@ -400,20 +407,27 @@ public static class SoundBoard
     /// <summary>The music of the merchant's room, a loop of 40 s ("b - Chor-Atem" from the listening test of issue #548).</summary>
     public const string MerchantMusic = "musik-haendler.ogg";
 
-    /// <summary>Volume of <see cref="AntechamberMusic"/>: the level of its file, as it was when it was the boss music.</summary>
-    public const float AntechamberMusicVolume = 1f;
+    /// <summary>
+    /// The factor on everything that is not in the foreground (issue #1582, "version B" of its listening test): -4 dB,
+    /// 10^(-4/20). Gorm, the reveal of a chest and the boss music stand out of the mix this way; their files are louder
+    /// as well (tools/audio/lautstaerke.py).
+    /// </summary>
+    public const float RestVolume = 0.631f;
+
+    /// <summary>Volume of <see cref="AntechamberMusic"/> (before <see cref="MasterVolume"/>): its file's level, times <see cref="RestVolume"/>.</summary>
+    public const float AntechamberMusicVolume = RestVolume;
 
     /// <summary>Volume of everything the game plays (the designer's suggestion).</summary>
     public const float MasterVolume = 0.7f;
 
     /// <summary>Volume of the title theme (before <see cref="MasterVolume"/>); the louder of the two files.</summary>
-    public const float TitleMusicVolume = 0.8f;
+    public const float TitleMusicVolume = 0.8f * RestVolume;
 
     /// <summary>Volume of the catacomb music (before <see cref="MasterVolume"/>); the file itself is about as loud as the title file (-22.5 LUFS, raised by 10 dB in issue #427).</summary>
-    public const float CatacombsMusicVolume = 1f;
+    public const float CatacombsMusicVolume = RestVolume;
 
     /// <summary>Volume of the merchant's music (before <see cref="MasterVolume"/>); the file has the catacombs' mean level (issue #427's yardstick).</summary>
-    public const float MerchantMusicVolume = 1f;
+    public const float MerchantMusicVolume = RestVolume;
 
     /// <summary>Seconds a piece of music takes to fade out before the next one starts.</summary>
     public const float MusicFadeOutSeconds = 1.5f;
@@ -422,10 +436,27 @@ public static class SoundBoard
     public const float MusicFadeInSeconds = 3f;
 
     /// <summary>
-    /// Volume of every short sound (before <see cref="MasterVolume"/>). The files carry their loudness in themselves -
-    /// the audio designer set the peak per category (tools/audio/paket1/uebersicht.md) - so there is no volume per kind.
+    /// Volume of every short sound but those of <see cref="ForegroundKinds"/> (before <see cref="MasterVolume"/>). The files
+    /// carry their loudness in themselves - the audio designer set the peak per category (tools/audio/paket1/uebersicht.md) -
+    /// so there is no volume per kind, only these two groups (<see cref="VolumeOf"/>).
     /// </summary>
-    public const float SoundVolume = 1f;
+    public const float SoundVolume = RestVolume;
+
+    /// <summary>Volume of the short sounds of <see cref="ForegroundKinds"/> (before <see cref="MasterVolume"/>).</summary>
+    public const float ForegroundVolume = 1f;
+
+    /// <summary>The short sounds that stand out of the mix (issue #1582): all of Gorm's and the reveal of a chest.</summary>
+    public static ImmutableHashSet<SoundKind> ForegroundKinds { get; } =
+    [
+        SoundKind.GormStep, SoundKind.GormHammerWindUp, SoundKind.GormSwingWindUp, SoundKind.GormThrowWindUp,
+        SoundKind.GormSlam, SoundKind.GormChain, SoundKind.GormThrow, SoundKind.GormHookHit, SoundKind.GormHurt,
+        SoundKind.GormHeadHurt, SoundKind.GormRoar, SoundKind.GormDied,
+        SoundKind.ChestRevealCommon, SoundKind.ChestRevealRare, SoundKind.ChestRevealEpic, SoundKind.ChestRevealLegendary,
+        SoundKind.ChestRevealVampiric, SoundKind.PieceUnlocked,
+    ];
+
+    /// <summary>The volume of the short sound <paramref name="kind"/> at the player (before <see cref="MasterVolume"/>).</summary>
+    public static float VolumeOf(SoundKind kind) => ForegroundKinds.Contains(kind) ? ForegroundVolume : SoundVolume;
 
     /// <summary>
     /// Metres a player must drop (from the highest point in the air) for a landing to be heard (issue #291). Above the
@@ -489,8 +520,8 @@ public static class SoundBoard
 
     /// <summary>
     /// The volume of <paramref name="track"/> (before <see cref="MasterVolume"/>), 0 for no music. The boss fight music
-    /// takes its volume from <paramref name="music"/> (<see cref="MusicBalance.BossVolume"/>, issue #1229); the file of
-    /// the boss music itself stays as the human accepted it.
+    /// takes its volume from <paramref name="music"/> (<see cref="MusicBalance.BossVolume"/>, issue #1229) and is not
+    /// turned down with the rest (issue #1582).
     /// </summary>
     public static float MusicVolume(MusicTrack track, MusicBalance music) => track switch
     {
@@ -742,6 +773,8 @@ public static class SoundBoard
     private static readonly ImmutableDictionary<WeaponKind, SoundKind> ShotKinds =
         new Dictionary<WeaponKind, SoundKind>
         {
+            [WeaponKind.Rifle] = SoundKind.RifleShot,
+            [WeaponKind.Blunderbuss] = SoundKind.BlunderbussShot,
             [WeaponKind.StakeCrossbow] = SoundKind.CrossbowShot,
             [WeaponKind.ThrowingKnives] = SoundKind.KnifeThrow,
         }.ToImmutableDictionary();
@@ -855,19 +888,22 @@ public static class SoundBoard
     public static int ChargeLeadTicks(SoundKind kind) =>
         SimulationClock.SecondsToTicks(ChargeMarkSeconds.GetValueOrDefault(kind));
 
-    /// <summary>How long the level up sound runs (set J-b of issue #1262: 0.96 s with its fade-out), so the skill point sound waits for its end.</summary>
-    public const float LevelUpSoundSeconds = 0.96f;
+    /// <summary>
+    /// How long after the level up's sound the skill point's follows (issue #1333, as the human heard it). A value of its
+    /// own, not the length of the level up's file: the bell of issue #1589 rings on beneath the point.
+    /// </summary>
+    public const float SkillPointDelaySeconds = 0.96f;
 
     /// <summary>
-    /// The sounds that wait before they play (issue #1333): a skill point does not play with the level up but when its sound
-    /// has ended. A kind without an entry plays in the tick of its event. Of several events of one kind within the wait only
+    /// The sounds that wait before they play (issue #1333): a skill point does not play with the level up but
+    /// <see cref="SkillPointDelaySeconds"/> later. A kind without an entry plays in the tick of its event. Of several events of one kind within the wait only
     /// the last counts, so a jump over several levels gives one sequence, not a pile of sounds - except for the kinds of
     /// <see cref="StackingFollowUps"/>.
     /// </summary>
     public static ImmutableDictionary<SoundKind, float> FollowUpDelaySeconds { get; } =
         new Dictionary<SoundKind, float>
         {
-            [SoundKind.SkillPoint] = LevelUpSoundSeconds,
+            [SoundKind.SkillPoint] = SkillPointDelaySeconds,
             [SoundKind.CryptWardenRingHeal] = RingHealDelaySeconds,
         }.ToImmutableDictionary();
 
@@ -1162,7 +1198,7 @@ public sealed class SoundCues
             }
 
             var mix = mixes[kind];
-            cues.Add(new SoundCue(kind, files[NextVariant(set, files.Length)], SoundBoard.SoundVolume * mix.Volume, mix.Pan));
+            cues.Add(new SoundCue(kind, files[NextVariant(set, files.Length)], SoundBoard.VolumeOf(kind) * mix.Volume, mix.Pan));
         }
 
         AddDueFollowUps(pack, cues);
@@ -1224,7 +1260,7 @@ public sealed class SoundCues
 
     /// <summary>
     /// A level up without a point that comes while the point sound waits starts its own sound (issue #1333): the waiting
-    /// point sound moves back behind the newest level up sound, never over it.
+    /// point sound moves back, so it waits its full time after the newest level up sound.
     /// </summary>
     private void PushWaitingBehind(SoundKind kind, long now)
     {
@@ -1233,7 +1269,7 @@ public sealed class SoundCues
             return;
         }
 
-        var behind = now + (int)Math.Ceiling(SoundBoard.LevelUpSoundSeconds * SimulationClock.TicksPerSecond);
+        var behind = now + SoundBoard.FollowUpDelayTicks(SoundKind.SkillPoint);
         for (var i = 0; i < _followUps.Count; i++)
         {
             if (_followUps[i].Kind == SoundKind.SkillPoint && _followUps[i].DueTick < behind)
@@ -1258,7 +1294,7 @@ public sealed class SoundCues
 
             var mix = sameKind.MaxBy(pending => pending.Mix.Volume).Mix;
             var cue = new SoundCue(
-                sameKind.Key, files[NextVariant(string.Join('|', files), files.Length)], SoundBoard.SoundVolume * mix.Volume, mix.Pan);
+                sameKind.Key, files[NextVariant(string.Join('|', files), files.Length)], SoundBoard.VolumeOf(sameKind.Key) * mix.Volume, mix.Pan);
             cues.Add(cue);
             if (sameKind.Key == SoundKind.CryptWardenRingWindUp)
             {
@@ -1355,7 +1391,7 @@ public sealed class SoundCues
                 }
 
                 var file = files[NextVariant(string.Join('|', files), files.Length)];
-                cues.Add(new SoundCue(charge.Kind, file, SoundBoard.SoundVolume * charge.Mix.Volume, charge.Mix.Pan));
+                cues.Add(new SoundCue(charge.Kind, file, SoundBoard.VolumeOf(charge.Kind) * charge.Mix.Volume, charge.Mix.Pan));
                 _charges[playerId] = charge with { File = file };
             }
             else if (charge.File is not null && _tick >= charge.MarkTick)
@@ -1443,7 +1479,7 @@ public sealed class SoundCues
     {
         ArgumentNullException.ThrowIfNull(pack);
         var files = pack.Variants(kind);
-        return files.IsEmpty ? [] : [new SoundCue(kind, files[NextVariant(string.Join('|', files), files.Length)], SoundBoard.SoundVolume)];
+        return files.IsEmpty ? [] : [new SoundCue(kind, files[NextVariant(string.Join('|', files), files.Length)], SoundBoard.VolumeOf(kind))];
     }
 
     /// <summary>True if <paramref name="kind"/> played less than its <see cref="SoundBoard.MinimumGap"/> ago.</summary>

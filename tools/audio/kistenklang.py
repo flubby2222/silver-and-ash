@@ -118,6 +118,12 @@ def main():
         return 1
     ziele.append(f3)
 
+    # Erst nach den Vergleichen mit den Proben: lauter, wie im Spiel (Issue #1582).
+    sys.path.insert(0, str(STAMM / "tools" / "audio"))
+    from lautstaerke import anheben_an_ort
+    for ziel in ziele:
+        anheben_an_ort(ziel)
+
     print("| Datei | Sekunden | Spitze dBFS | True Peak dBTP |")
     for ziel in ziele:
         n = len(lesen(ziel))
