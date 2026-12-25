@@ -205,6 +205,110 @@ public class MultiKillTests
         Assert.Empty(events.OfType<MultiKill>());
     }
 
+    public static TheoryData<int, int> GroupsWithBoons() => new()
+    {
+        { 2, 1 }, { 3, 1 }, { 5, 1 },
+        { 2, 3 }, { 3, 3 }, { 5, 3 },
+    };
+
+    [Theory]
+    [MemberData(nameof(GroupsWithBoons))]
+    public void With_the_experience_boon_every_death_is_rounded_for_itself(int kills, int boons)
+    {
+        var balance = OfferAll with { StakeCrossbow = Balance.Default.StakeCrossbow with { Pierce = 9 } };
+        var world = WardensInARow(kills, balance, WeaponKind.StakeCrossbow);
+        ChooseExperience(world.Player, boons);
+
+        var events = Run(world, Shoot, 1);
+
+        // Every death pays at once and tells its own whole number, so the boon is rounded per death, half points up -
+        // not once over the group: the next death may come ticks later (knives), with a boon more than this one.
+        var shares = Shares(kills);
+        Assert.Equal(shares.Select(share => WithBoons(share, boons)), events.OfType<ExperienceGained>().Select(gained => gained.Amount));
+
+        // The price of it: a point at most away from the bonus and the boon on the whole group.
+        var exact = shares.Sum() * (1 + (boons * (decimal)Balance.Default.Boons.Experience));
+        Assert.InRange(events.OfType<ExperienceGained>().Sum(gained => gained.Amount) - exact, -1m, 1m);
+        AssertNews(events, world, kills, MultiKillRules.Bonus(kills, Balance.Default.Experience));
+    }
+
+    [Fact]
+    public void A_level_up_in_the_middle_of_the_group_takes_nothing_from_it()
+    {
+        var balance = Frail with { StakeCrossbow = Balance.Default.StakeCrossbow with { Pierce = 9 } };
+        var world = WardensInARow(3, balance, WeaponKind.StakeCrossbow);
+        var player = world.Player;
+        var shares = Shares(3);
+        player.AddExperience(player.ExperienceToNextLevel - shares[0] - 1, []);   // the second death levels up
+
+        var events = Run(world, Shoot, 1);
+
+        Assert.Equal(
+            new[] { typeof(ExperienceGained), typeof(ExperienceGained), typeof(LevelUp), typeof(ExperienceGained) },
+            events.Where(gameEvent => gameEvent is ExperienceGained or LevelUp).Select(gameEvent => gameEvent.GetType()));
+        Assert.Equal(new LevelUp(player.Id, 1), Assert.Single(events.OfType<LevelUp>()));
+        AssertPaid(events, world, Total(3, Balance.Default.Experience.TripleKillBonus, Warden));
+        AssertNews(events, world, 3, Balance.Default.Experience.TripleKillBonus);
+        Assert.Equal((1, shares[1] - 1 + shares[2]), (player.Level, player.Experience));
+    }
+
+    [Fact]
+    public void A_boon_chosen_between_two_deaths_of_a_group_counts_for_the_later_ones_only()
+    {
+        var balance = OfferAll with { ThrowingKnives = Balance.Default.ThrowingKnives with { Pellets = 3 } };
+        var world = WardensInARow(3, balance, WeaponKind.ThrowingKnives);
+        var player = world.Player;
+        player.AddExperience(player.ExperienceToNextLevel - 1, []);   // the first death levels up
+
+        var before = Run(world, Shoot, 1);
+        before.AddRange(Run(world, PlayerInput.None, 40, () => player.PendingBoons > 0));
+
+        // The world goes on while the boon waits: chosen at once, the other two knives are still in the air.
+        Assert.Single(before.OfType<CryptWardenDied>());
+        Assert.Single(before.OfType<LevelUp>());
+        Assert.Equal(2, world.FlyingKnives.Count);
+
+        var after = Run(world, PlayerInput.None with { ChooseBoon = Boon.Experience }, 1);
+        after.AddRange(Run(world, PlayerInput.None, 40));
+
+        var shares = Shares(3);
+        Assert.Equal(shares[0], Assert.Single(before.OfType<ExperienceGained>()).Amount);
+        Assert.Equal(new[] { WithBoons(shares[1], 1), WithBoons(shares[2], 1) }, after.OfType<ExperienceGained>().Select(gained => gained.Amount));
+        Assert.Empty(before.OfType<MultiKill>());
+        Assert.Equal(
+            new[]
+            {
+                new MultiKill(player.Id, 2, Balance.Default.Experience.DoubleKillBonus),
+                new MultiKill(player.Id, 3, Balance.Default.Experience.TripleKillBonus),
+            },
+            after.OfType<MultiKill>());
+    }
+
+    // Frail wardens, and a level up offers every boon: a test can choose the one it needs.
+    private static readonly Balance OfferAll = Frail with
+    {
+        Boons = Balance.Default.Boons with { Offered = Enum.GetValues<Boon>().Length },
+    };
+
+    // What each death of a group pays without a boon: what the grown group is owed, less what has been paid.
+    private static int[] Shares(int kills)
+    {
+        static int Owed(int count) => Total(count, MultiKillRules.Bonus(count, Balance.Default.Experience), Warden);
+        return [.. Enumerable.Range(1, kills).Select(count => Owed(count) - (count == 1 ? 0 : Owed(count - 1)))];
+    }
+
+    private static int WithBoons(int experience, int boons) =>
+        (int)Math.Round(experience * (1 + (boons * (decimal)Balance.Default.Boons.Experience)), MidpointRounding.AwayFromZero);
+
+    private static void ChooseExperience(Player player, int times)
+    {
+        for (var i = 0; i < times; i++)
+        {
+            player.AddExperience(player.ExperienceToNextLevel - player.Experience, []);
+            Assert.True(player.Choose(Boon.Experience, []));
+        }
+    }
+
     // A hall: the player looks along +Z at `count` wardens side by side two rows ahead.
     private static GameWorld WardensAbreast(int count, Balance balance)
     {

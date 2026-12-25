@@ -174,6 +174,7 @@ public class PhotoSceneTests
             "rest-world", "rest-blade-pistol", "rest-club", "rest-axe", "rest-whip", "rest-rifle", "rest-blunderbuss", "rest-crossbow", "rest-knives", // issue #1067
             "rest-sleeve-blade", "rest-sleeve-club", "rest-sleeve-axe", "rest-sleeve-whip", // issue #1077
             "gorm-stones-early", "gorm-stones-late", // issue #1045
+            "lights-torches", "lights-candles", "lights-chests", "lights-wall-lit", "lights-wall-dark", "lights-crowd", // issue #1409
         ];
 
         Assert.Equal(wanted.Order(), PhotoScenes.All.Select(scene => scene.Name).Order());
@@ -1508,6 +1509,18 @@ public class PhotoSceneTests
 
         Assert.Equal(Equipment.Of(kind), Assert.Single(taken).Piece);
         Assert.Equal([kind], setup.World.Player.Items);
+    }
+
+    [Fact]
+    public void The_life_bar_scenes_show_the_bars_although_the_setting_is_off_as_delivered()
+    {
+        var shown = PhotoScenes.All.Where(scene => scene.Build(Studio()).ShowsEnemyBars).Select(scene => scene.Name);
+
+        Assert.Equal(["ghouls-lifebars-4m", "ghouls-lifebars-10m"], shown);
+
+        var filmed = MotionScenes.All.Where(scene => scene.Build(Studio()).ShowsEnemyBars).Select(scene => scene.Name);
+
+        Assert.Equal(["feedback-kills"], filmed);
     }
 
     private static Vector2 Flat(Vector3 point) => new(point.X, point.Z);

@@ -62,12 +62,11 @@ public enum HitZone
 /// blade - how far it was charged (0 = not at all, 1 = fully), and how often the attacker chose
 /// <see cref="Boon.Damage"/>. <paramref name="TargetStatus"/>: the status effects the target carries (issue #504; none
 /// for a target that cannot carry any, like a training dummy). <paramref name="AttackerItems"/>: the items the attacker
-/// carries (issue #196: Hunter's Eye; none if not given). <paramref name="Combo"/>: the hit is the second one of a
-/// combo of both hands (issue #1016, <see cref="WeaponCombo"/>).
+/// carries (issue #196: Hunter's Eye; none if not given).
 /// </summary>
 public sealed record Hit(
     Weapon Weapon, HitZone Zone, int BaseDamage, float Charge = 0f, int DamageBoons = 0, StatusEffects? TargetStatus = null,
-    IReadOnlyList<ItemKind>? AttackerItems = null, float TargetGuard = 1f, bool Combo = false);
+    IReadOnlyList<ItemKind>? AttackerItems = null, float TargetGuard = 1f);
 
 /// <summary>The damage a hit really does, and whether it counts as a critical hit (shown differently).</summary>
 public readonly record struct DamageResult(int Amount, bool IsCritical);
@@ -127,17 +126,6 @@ public sealed record HuntersEyeBonus(ItemsBalance Values) : IDamageRule
 }
 
 /// <summary>
-/// The combo of both hands (issue #1016): the second hit - melee after ranged or ranged after melee, see
-/// <see cref="WeaponCombo"/> - does more damage and counts as critical, on top of every other bonus.
-/// </summary>
-public sealed record ComboBonus(float Factor) : IDamageRule
-{
-    public bool IsCritical => true;
-
-    public float Multiplier(Hit hit) => hit.Combo ? Factor : 1f;
-}
-
-/// <summary>
 /// The list of damage rules that apply in a game. Damage = base damage x all multipliers, rounded.
 /// Part of the game state (not static), so every game - and later every player - can have its own rules.
 /// </summary>
@@ -171,7 +159,6 @@ public sealed class DamageRules
         rules.Add(new DamageBoonBonus(balance.Boons.Damage));
         rules.Add(new MarkedBonus(balance.StatusEffects.Marked.Bonus));
         rules.Add(new HuntersEyeBonus(balance.Items));
-        rules.Add(new ComboBonus(balance.Combo.DamageMultiplier));
         rules.Add(new GuardBonus());
         return rules;
     }
