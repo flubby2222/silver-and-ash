@@ -61,6 +61,22 @@ public class TeleporterBodyTests
 
     private static readonly PlayerInput Forward = new(new Vector2(0f, 1f), Vector2.Zero, false);
 
+    // Issue #1007: with props a level asks cell by cell for its solids - the mirrors have to be in the list of the
+    // cell a prop shares with them, too, and they stay when the prop goes.
+    [Fact]
+    public void Next_to_a_prop_in_the_same_cell_the_mirrors_still_stop_sight_and_shots()
+    {
+        var bucket = new Prop(PropLibrary.Bucket, 8.2f, 8.2f);
+        var world = World(LevelParser.Parse(Hall).WithProps([bucket]), South);
+        var from = Middle + new Vector3(0f, 1.2f, 0f);
+        var to = from + (ToMirror[0] * 2f);
+
+        Assert.False(LineOfSight.IsClear(world.Level, from, to));
+        Assert.False(LineOfSight.IsClearForShots(world.Level, from, to));
+        Assert.True(world.RemoveProp(bucket));
+        Assert.False(LineOfSight.IsClear(world.Level, from, to));
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
