@@ -222,6 +222,9 @@ public class TafelPartsTests
         Assert.Equal(parts["cursor"].Y, parts.Cursor(new MenuRect(0, 0, 208, 36))[0].Source.Y);
         Assert.Equal(parts["cursor_small"].Y, parts.Cursor(new MenuRect(0, 0, 426, 28))[0].Source.Y);
         Assert.Equal(parts["cursor_small"].Height, parts.Cursor(new MenuRect(0, 0, 426, 28))[0].Target.Height);
+        // Both lie on one line of the picture: only the column tells them apart.
+        Assert.Equal(parts["cursor"].X, parts.Cursor(new MenuRect(0, 0, 208, 36))[0].Source.X);
+        Assert.Equal(parts["cursor_small"].X, parts.Cursor(new MenuRect(0, 0, 426, 28))[0].Source.X);
     }
 
     private static TafelParts Read(string name) =>
