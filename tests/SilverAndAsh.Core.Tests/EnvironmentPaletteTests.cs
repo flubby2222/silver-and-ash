@@ -80,7 +80,7 @@ public class EnvironmentPaletteTests
     /// <summary>Not environment (figures, weapons, chests, enemies, effects): they keep their own colours.</summary>
     private static readonly string[] NotEnvironmentModels =
     [
-        "bat", "blade", "club", "ghoul", "ghoul_strong", "hunters_axe", "long_weapons", "pistol", "shock_wave", "stake_crossbow", "throwing_knife", "well_of_sirius", "whip",
+        "bat", "blade", "blunderbuss", "club", "ghoul", "ghoul_strong", "hunters_axe", "pistol", "rifle", "shock_wave", "stake_crossbow", "throwing_knife", "well_of_sirius", "whip",
         "chest",
         "munition_d", "phiole_a", "schluessel_a", "silber_a",
         "crossbow_skeleton_announce", "crossbow_skeleton_rest", "warden_r6", "warden_r6_announce", "warden_r6_aus", "warden_r6_glimm",

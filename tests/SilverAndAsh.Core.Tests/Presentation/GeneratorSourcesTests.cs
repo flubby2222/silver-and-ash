@@ -42,11 +42,13 @@ public class GeneratorSourcesTests
         ["kachel_bausteine.py"] = "library of wall_tiles.py, which notes the sources",
         ["kartenbild.py"] = "reads its own renders",
         ["kartenbild_blatt.py"] = "sheet of pictures for judging",
+        ["nachtextur_blatt.py"] = "sheet of pictures for judging",
         ["pillar_kit.py"] = "library; the generators that use it note the sources",
         ["psx.py"] = "library",
         ["silhouetten.py"] = "sheet of pictures for judging",
         ["teleporter.py"] = "reads its own renders",
         ["tuer_werkzeug.py"] = "library of door.py and boss_portal.py, which note the sources",
+        ["waffen_ansichten.py"] = "sheet of pictures for judging",
     };
 
     [Theory]
