@@ -23,7 +23,7 @@ internal static class SampleWindow
         var layout = MenuArt.Layout;
         var page = layout.Sample(canvas, Selected);
         var kinds = Enum.GetValues<ItemKind>();
-        var shown = Enumerable.Range(0, page.Bag.Count)
+        var shown = Enumerable.Range(0, page.Items.Count)
             .Select(i => MenuLayout.ItemIn(i, Pieces, Row) is { } index ? kinds[index % kinds.Length] : (ItemKind?)null)
             .ToList();
         var detail = shown[Chosen] is { } chosen ? ShrineDetail.OfItem(world, chosen) : null;
@@ -41,12 +41,12 @@ internal static class SampleWindow
         MenuArt.Shade(MenuArt.Veil);
         MenuArt.Draw(page.Frame, canvas);
         MenuArt.Begin(canvas);
-        for (var i = 0; i < page.Bag.Count; i++)
+        for (var i = 0; i < page.Items.Count; i++)
         {
-            MenuArt.DrawSprite(i == Chosen ? "niche_bag_gold" : "niche_bag", page.Bag[i], Color.White);
+            MenuArt.DrawSprite(i == Chosen ? "niche_bag_gold" : "niche_bag", page.Items[i], Color.White);
             if (shown[i] is { } kind && MenuArt.Hud?.DrawPieceTile(PiecePictures.PieceOf(kind), InNiche(page, i)) == false)
             {
-                MenuArt.Hud.DrawItemSign(kind, page.Bag[i], 3);
+                MenuArt.Hud.DrawItemSign(kind, page.Items[i], 3);
             }
         }
 
@@ -87,7 +87,7 @@ internal static class SampleWindow
 
     private static HudRect InNiche(EquipmentPage page, int niche)
     {
-        var picture = MenuLayout.NichePicture(page, new InventoryClick(InventoryPlace.Bag, niche));
+        var picture = MenuLayout.ItemPicture(page.Items[niche]);
         return new HudRect((int)picture.X, (int)picture.Y, (int)picture.Width, (int)picture.Height);
     }
 }

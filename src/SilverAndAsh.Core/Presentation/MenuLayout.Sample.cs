@@ -15,8 +15,7 @@ public sealed partial class MenuLayout
 
     /// <summary>
     /// The sample page: list, niches and window side by side on the board. It comes as an <see cref="EquipmentPage"/>
-    /// without places of the hands, because the texts of the window (<see cref="Window"/>) and the pictures in the niches
-    /// (<see cref="NichePicture"/>) still ask for one.
+    /// without places of the hands, because the texts of the window (<see cref="Window"/>) still ask for one.
     /// </summary>
     public EquipmentPage Sample(MenuCanvas canvas, int selected)
     {

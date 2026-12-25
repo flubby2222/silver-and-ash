@@ -31,6 +31,21 @@ public sealed partial class MenuLayout
                 left + (i % ItemColumns * NicheStepX), top + (i / ItemColumns * NicheStepY), NicheWidth, NicheHeight))
             .ToArray();
 
+    /// <summary>The width of the picture of an item in its niche, in pixels; four to three.</summary>
+    public const int ItemPictureWidth = 52;
+
+    /// <summary>
+    /// Where the picture of an item stands in <paramref name="niche"/> of <see cref="NicheGrid"/>: in its middle, on
+    /// whole pixels, as in the inventory.
+    /// </summary>
+    public static MenuRect ItemPicture(MenuRect niche)
+    {
+        const int height = ItemPictureWidth * 3 / 4;
+        return new MenuRect(
+            MathF.Floor(niche.CentreX) - (ItemPictureWidth / 2), MathF.Floor(niche.CentreY) - (height / 2),
+            ItemPictureWidth, height);
+    }
+
     /// <summary>The arched window for the chosen piece, as large as the inventory's (the sprite "window").</summary>
     public static MenuRect DetailWindow(float left, float top) => new(left, top, WindowWidth, WindowHeight);
 

@@ -30,7 +30,7 @@ public class MenuStyleGuardTests
     private const string Bausteine = "Rendering/MenuArt.cs";
 
     private const string OldBoons = "the level up window is still in the old design, until the boons are redone (issue #1666)";
-    private const string Shrine = "not yet Bausteine: scroll bar, tier line, value colours, shade (issue #1669, after #1665)";
+    private const string Shrine = "not yet Bausteine: scroll bar, tier line, shade (issue #1669)";
     private const string Map = "the map itself is a drawing, not a window frame; the travel window draws it too";
     private const string OldMap = "the map page is still in the design C2";
     private const string End = "the end screen is not yet in the gothic panel";

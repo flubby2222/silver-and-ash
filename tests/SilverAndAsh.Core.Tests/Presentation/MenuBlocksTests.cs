@@ -40,10 +40,22 @@ public class MenuBlocksTests
     [Fact]
     public void The_niches_and_the_window_are_those_of_the_inventory()
     {
-        var page = Layout.Equipment(MenuCanvas.For(854, 480), bagUsed: 0);
+        var page = Layout.Equipment(MenuCanvas.For(854, 480));
 
         Assert.Equal(page.Items, MenuLayout.NicheGrid(page.Items[0].X, page.Items[0].Y));
         Assert.Equal(page.Window, MenuLayout.DetailWindow(page.Window.X, page.Window.Y));
+    }
+
+    // A niche of an item is 60 by 70; the fractions come from canvases of another width than 854.
+    [Theory]
+    [InlineData(100f, 200f, 104f, 216f)]
+    [InlineData(100.5f, 200.75f, 104f, 216f)]
+    public void The_picture_of_an_item_stands_in_the_middle_of_its_niche_on_whole_pixels(
+        float nicheX, float nicheY, float x, float y)
+    {
+        var niche = MenuLayout.NicheGrid(nicheX, nicheY)[0];
+
+        Assert.Equal(new MenuRect(x, y, 52, 39), MenuLayout.ItemPicture(niche));
     }
 
     [Theory]
@@ -57,10 +69,10 @@ public class MenuBlocksTests
         var page = Layout.Sample(MenuCanvas.For(width, height), selected: 0);
         var board = Assert.Single(page.Frame.Panels, panel => panel.Board).Rect;
 
-        Assert.All(page.Frame.Rows.Concat(page.Bag).Append(page.Window), box => AssertInside(board, box));
+        Assert.All(page.Frame.Rows.Concat(page.Items).Append(page.Window), box => AssertInside(board, box));
         Assert.All(page.Frame.Texts, text => AssertInside(board, Layout.Bounds(text)));
-        Assert.True(page.Frame.Rows.Max(row => row.Right) < page.Bag.Min(niche => niche.X));
-        Assert.True(page.Bag.Max(niche => niche.Right) < page.Window.X);
+        Assert.True(page.Frame.Rows.Max(row => row.Right) < page.Items.Min(niche => niche.X));
+        Assert.True(page.Items.Max(niche => niche.Right) < page.Window.X);
     }
 
     private static void AssertInside(MenuRect outer, MenuRect inner)

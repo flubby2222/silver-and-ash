@@ -23,7 +23,7 @@ Maße stehen im Code; hier steht nur, wo.
 | Farben | nur `MenuTextColor` (Haupt, zweite, Gold, gedämpft) und die Stufenfarben; **Gold nur für die Auswahl**; Schleier über dem Spiel `MenuArt.Veil` | `menu_parts.json`, `TierColours` |
 | Lanze | goldene Lanze um den gewählten Eintrag; niedrige Zeilen nehmen von selbst die kleine | `MenuParts.Cursor`, `CursorHeight`, `ListWidth` |
 | Abstände | Einträge im Abstand des Pausenmenüs (Titel weiter), Hinweis 1-fach über der Unterkante | `ListPitch`, `RowPitch`, `HintAboveBottom` |
-| Nischen | 4 × 2 in Sicht; Gold für gewählt, benutzt oder unter dem Zeiger; Bild mittig auf ganzen Pixeln | `MenuLayout.NicheGrid`, `ItemColumns`, `ItemRowsShown`, `NichePicture`; Teile `niche_bag`, `niche_hand` |
+| Nischen | 4 × 2 in Sicht; Gold für gewählt, benutzt oder unter dem Zeiger; Bild mittig auf ganzen Pixeln | `MenuLayout.NicheGrid`, `ItemColumns`, `ItemRowsShown`, `ItemPicture` (Gegenstände), `NichePicture` (Hände); Teile `niche_bag` (trotz des Namens die Nische der Gegenstände), `niche_hand` |
 | Schaufenster | Spitzbogenfenster mit dem Stück groß, Schein in der Stufenfarbe, Name darunter in `TierColours.Lettering` | `MenuLayout.DetailWindow`, `MenuLayout.Window`; Teile `window`, `window_glow` |
 | Klicken | Zeiger wählt erst, wenn er sich bewegt; Linksklick, Enter oder Leertaste löst aus; Auf/Ab läuft um; Links/Rechts stellt Werte; Esc schließt. Über dem laufenden Spiel zählt ein Klick erst nach der Wartezeit | `MenuView.Update`, `BoonWindow.ClickDelaySeconds` |
 | Blättern | Mausrad nur über der Liste, eine Zeile je Raste, am Ende Schluss; Leiste nur, wenn nicht alles in Sicht ist | `MenuLayout.TurnItems`, `ScrollItems`, `ScrollBar` |
@@ -40,7 +40,7 @@ Inhalt, Aufteilung, Größe und Platz der Tafel (in den Breiten oben), Zahl der 
 | Spitzbogen-Tafel, Nietenplatte | `Blocks.AddArched`, `Blocks.AddBoard` | `tools/menu/menue_tafel.py` |
 | Kopf und Linie, Zwischenüberschrift | `Blocks.Heading`, `Blocks.Caption` | `menue_tafel.py` (Linie) |
 | Liste mit Lanze, Hinweis, Lebensfenster | `Blocks.List`, `Blocks.Hint`, `Blocks.Life` | `menue_tafel.py` (Lanze, Lebensfenster) |
-| Nischen mit Blättern | `MenuLayout.NicheGrid`, `ItemTopRow`, `ItemIn`, `ScrollItems`; `MenuArt.DrawSprite` | `menue_tafel.py` (`NICHES`) |
+| Nischen mit Blättern | `MenuLayout.NicheGrid`, `ItemPicture`, `ItemTopRow`, `ItemIn`, `ScrollItems`; `MenuArt.DrawSprite` | `menue_tafel.py` (`NICHES`) |
 | Schaufenster | `MenuLayout.DetailWindow`, `Window`; `MenuArt.DrawSprite` | `menue_tafel.py` (`SHRINE_WINDOW`) |
 | Drehende Modelle | `HudView.RenderWeaponTiles` (vor dem Zeichnen), `DrawPieceTile`, `DrawWeaponTile`, `DrawWindowPicture` | Modelle aus `tools/models/` |
 | Zeichnen | `MenuArt.Draw`, `DrawText`, `DrawSprite`, `Shade` | – |
@@ -66,15 +66,16 @@ Was ältere Fenster selbst zeichnen, steht mit Anzahl und Grund in `MenuStyleGua
 
 ## Noch kein Baustein
 
-Das gibt es heute nur im Inventar oder in einem einzelnen Fenster. Es wird herausgezogen, wenn das nächste Fenster es braucht, nicht kopiert (Stand 2026-12-25, nach #1665 ansehen):
+Das gibt es heute nur im Inventar oder in einem einzelnen Fenster. Es wird herausgezogen, wenn das nächste Fenster es braucht, nicht kopiert (Stand 2026-12-25, nach #1665):
 
 | Heute | Was | Wohin |
 | --- | --- | --- |
 | `InventoryWindow.DrawScrollBar`, `BarTrack`, `BarThumb` | Blätterleiste | `MenuArt` |
 | `MenuLayout.TurnItems`, `ItemArea`, `ScrollBar` | verlangen eine `EquipmentPage` | Nischen als Liste |
-| `InventoryWindow.DrawItemNiche`, `DrawWeaponNiche`, `DrawTierLine`, `ItemPicture` | Nische mit Bild, Zeichen, Anzahl und Stufenstrich | `MenuArt` |
+| `InventoryWindow.DrawItemNiche`, `DrawWeaponNiche`, `DrawTierLine` | Nische mit Bild, Zeichen, Anzahl und Stufenstrich | `MenuArt` |
+| `InventoryWindow.ItemPicture` | doppelt zu `MenuLayout.ItemPicture` | auf den Baustein umstellen |
 | `InventoryWindow.DrawWindow`, `DrawInWindow`, `InWindow` | Schaufenster mit Inhalt; die Musterseite stellt das Bild in die Mitte, das Inventar 40 unter die Oberkante | `MenuArt`, `MenuLayout` |
-| `InventoryWindow.Better`, `Worse`, `Shade` | Farben für besser und schlechter, Schleier | `MenuArt` |
-| `MenuLayout.Window`, `NichePicture` | verlangen eine `EquipmentPage`; die Musterseite baut dafür eine | Rechtecke statt Seite |
+| `InventoryWindow.Shade` | eigener, schwächerer Schleier | `MenuArt` |
+| `MenuLayout.Window` | verlangt eine `EquipmentPage`; die Musterseite baut dafür eine | Rechteck statt Seite |
 | `MenuLayout.Settings` (`AddSliderRow`, `AddSwitchRow`), `Tabs` | Regler, Schalter, Reiter | `MenuLayout.Blocks` |
 | `HudReadout.IsInventoryOpen` | nur das Inventar blendet den unteren Teil des HUD aus; bei der Musterseite bleibt er hinter der Tafel stehen | ein Merkmal „eine Tafel ist offen“ |
