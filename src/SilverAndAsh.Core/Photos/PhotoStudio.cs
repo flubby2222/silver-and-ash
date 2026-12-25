@@ -255,6 +255,39 @@ public sealed class PhotoStudio
     }
 
     /// <summary>
+    /// The warden of <see cref="ArenaCryptWardenRing"/> with <paramref name="hurt"/> (1 to 3) wounded ghouls in its ring that
+    /// stand still and do no harm (issue #1608): the ring heals them. The player stands 4.8 m in front of the warden. With
+    /// <paramref name="secondWarden"/> a wounded warden stands behind it as well, too far from the player to ring itself.
+    /// </summary>
+    public GameWorld ArenaCryptWardenRingHeal(int hurt, bool secondWarden = false)
+    {
+        var values = Balance with
+        {
+            CryptWarden = Balance.CryptWarden with { AttackReach = 0.1f, HitReach = 0.1f, Speed = 0.01f },
+            Ghoul = Balance.Ghoul with { Speed = 0.01f, AttackDamage = 0 },
+        };
+        (int X, int Z)[] cells = [((HallWidth / 2) - 1, 3), ((HallWidth / 2) + 1, 3), ((HallWidth / 2) + 1, 4)];
+        (int X, int Z)[] wardens = [(HallWidth / 2, 4), ((HallWidth / 2) + 1, 5)];
+        var level = LevelParser.Parse(HallText(4, _ => null))
+            .WithEnemies(cells.Take(hurt), [], null, wardens.Take(secondWarden ? 2 : 1));
+        var world = new GameWorld(level, Seed, values);
+        foreach (var ghoul in world.Ghouls)
+        {
+            ghoul.TakeDamage(ghoul.MaxHealth / 2, []);
+        }
+
+        foreach (var other in world.CryptWardens.Skip(1))
+        {
+            other.TakeDamage(other.MaxHealth / 2, []);
+        }
+
+        var warden = world.CryptWardens[0];
+        world.Player.PlaceAt(warden.Position + (Vector3.Normalize(world.Player.Position - warden.Position) * 4.8f));
+        Face(world.Player, warden.Position + new Vector3(0f, CryptWardenLook.Height * 0.3f, 0f));
+        return world;
+    }
+
+    /// <summary>
     /// The bare hall of <see cref="Arena"/>, with a step (issue #785): every column beyond the figure's (larger x) is a
     /// platform of 0.25 m. The figure stands on the step's edge, its middle <paramref name="overhang"/> metres out over the
     /// lower floor - where it still stands on the step - and the player looks at it.

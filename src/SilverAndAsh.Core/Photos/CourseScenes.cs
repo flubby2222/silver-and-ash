@@ -208,7 +208,9 @@ internal static class CourseScenes
             var door = world.Doors.Single(door => door.X == first - 1 && door.Z == CourseRoom.Way);
             // From the station before - unless that is an arena, which would seal and drop its grates: then from behind.
             var side = course.Stations[station - 1].Kind == RoomKind.Combat ? 1 : -1;
-            world.Player.PlaceAt(world.Level.CellCenter(door.X + side, CourseRoom.Way));
+            // At the north edge of the cell before the door: the ghoul of station 2 stands north of the way and sees as far as
+            // a player does (issue #1573) - in the middle it would notice them the moment the door opens and leave its place.
+            world.Player.PlaceAt(world.Level.CellCenter(door.X + side, CourseRoom.Way) - new Vector3(0f, 0f, 0.9f));
             PhotoStudio.Face(world.Player, (door.BoxMin + door.BoxMax) / 2f);
             world.Tick(PlayerInput.None with { Interact = true });
             if (!door.IsOpen)
