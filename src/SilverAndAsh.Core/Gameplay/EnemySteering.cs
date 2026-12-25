@@ -35,6 +35,10 @@ internal sealed class EnemySteering
     /// <summary>A waypoint this near (metres, on the ground plane) counts as reached: on to the next one.</summary>
     public const float WaypointReached = 0.25f;
 
+    // By the mirrors (issue #1611): the last metres to the target that the straight check leaves out. Less than the closest
+    // a walker ever comes to a player (0.75 m, the two bodies), so it need not fit where the player stands, only get there.
+    private const float TargetStretch = 0.6f;
+
     private readonly float _radius;
     private readonly float _height;
     private readonly float _gravity;
@@ -126,11 +130,7 @@ internal sealed class EnemySteering
     /// </summary>
     public Vector3? NextPoint(Level ways, Level level, Vector3 position, Vector3 target)
     {
-        // By the mirrors only what the map of the ways adds is passed over - the teleporter's cell as a wall -, never a
-        // real wall: the round body has to fit past it (the square around it is too strict at a corner).
-        if (CanGoStraight(ways, position, target)
-            || (IsByTheMirrors(level, position, target)
-                && Pathfinder.CanWalkStraightRound(level, position, target, _radius, _stepHeight)))
+        if (CanGoStraight(ways, position, target) || CanGoStraightByTheMirrors(ways, level, position, target))
         {
             ForgetWay();
             return target;
@@ -138,6 +138,56 @@ internal sealed class EnemySteering
 
         return NextWaypoint(ways, level, position, target);
     }
+
+    // By the mirrors only the teleporter's cell, a wall in the map of the ways, is passed over - never a chest or a prop
+    // that map closes, nor a real wall: the round body has to fit past it (the square around it is too strict at a corner).
+    private bool CanGoStraightByTheMirrors(Level ways, Level level, Vector3 position, Vector3 target)
+    {
+        if (!IsByTheMirrors(level, position, target) || !PassesOnlyTheMirrors(ways, level, position, target))
+        {
+            return false;
+        }
+
+        var length = FlatDistance(position, target);
+        var checkedTo = Vector3.Lerp(position, target, length > TargetStretch ? 1f - (TargetStretch / length) : 0f);
+        return Pathfinder.CanWalkStraightRound(level, position, checkedTo, _radius, _stepHeight);
+    }
+
+    // False if the middle of the straight way runs through a cell that only the map of the ways closes (a chest, a prop),
+    // other than the cell of a teleporter.
+    private static bool PassesOnlyTheMirrors(Level ways, Level level, Vector3 from, Vector3 to)
+    {
+        const float SampleStep = 0.1f;
+        var samples = Math.Max(1, (int)MathF.Ceiling(FlatDistance(from, to) / SampleStep));
+        for (var i = 0; i <= samples; i++)
+        {
+            var point = Vector3.Lerp(from, to, (float)i / samples);
+            var (x, z) = Level.ToGrid(point.X, point.Z);
+            if (ways[x, z].IsSolid && !level[x, z].IsSolid && !HasMirrors(level, x, z))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool HasMirrors(Level level, int x, int z)
+    {
+        for (var i = 0; i < level.Solids.Count; i++)
+        {
+            if (MirrorsCell(level.Solids[i]) == (x, z))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // The cell of a solid one can go into (the mirrors of a teleporter), null for every other solid.
+    private static (int X, int Z)? MirrorsCell(ILevelSolid solid) =>
+        solid.Openings.Count > 0 && solid.WayRound is { } circle ? Level.ToGrid(circle.Centre.X, circle.Centre.Y) : null;
 
     // True at a teleporter (issue #1611: its cell or one next to it) for a target in the same cell or one around it: there
     // the grid search would lead to the middle of the target's cell - which may lie among the mirrors, so the walker would
@@ -153,13 +203,10 @@ internal sealed class EnemySteering
 
         for (var i = 0; i < level.Solids.Count; i++)
         {
-            if (level.Solids[i].Openings.Count > 0 && level.Solids[i].WayRound is { } circle)
+            if (MirrorsCell(level.Solids[i]) is { } mirrors
+                && Math.Abs(mirrors.X - targetX) <= 1 && Math.Abs(mirrors.Z - targetZ) <= 1)
             {
-                var (mirrorsX, mirrorsZ) = Level.ToGrid(circle.Centre.X, circle.Centre.Y);
-                if (Math.Abs(mirrorsX - targetX) <= 1 && Math.Abs(mirrorsZ - targetZ) <= 1)
-                {
-                    return true;
-                }
+                return true;
             }
         }
 

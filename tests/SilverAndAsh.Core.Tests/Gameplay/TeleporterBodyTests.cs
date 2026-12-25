@@ -387,6 +387,44 @@ public class TeleporterBodyTests
         Assert.Equal(player, next);
     }
 
+    // Review of PR #1626: by the mirrors a walker must not head straight into a chest beside the teleporter - the map of
+    // the ways closes its cell too.
+    [Theory]
+    [InlineData(3085, -1.048f, -0.807f, -3.101f, -3.839f)]
+    [InlineData(3232, 1.092f, 0.84f, 1.347f, 3.624f)]
+    public void Beside_a_teleporter_a_walker_goes_round_a_chest(int seed, float playerX, float playerZ, float fromX, float fromZ)
+    {
+        var generated = Catacombs.Build(seed, Balance.Default);
+        var plan = generated.Teleporters!.Single(teleporter => teleporter.Site == TeleporterSite.Midway);
+        var level = generated.Level.WithEnemies([], [], null, [(plan.X, plan.Z)]);
+        var world = new GameWorld(level, seed, WithGhouls(big: false), chests: generated.Chests, teleporters: [plan]);
+        var middle = generated.Level.CellCenter(plan.X, plan.Z);
+
+        var hit = IsHit(world, middle + new Vector3(playerX, 0f, playerZ), middle + new Vector3(fromX, 0f, fromZ), 15);
+
+        Assert.True(hit, $"Stuck at {world.Enemies.First().Body.Position - middle} from the middle.");
+    }
+
+    // Review of PR #1626: the player stands between a mirror and the corner of a wall, where the walker itself would not
+    // fit (3101, 3133), or its way runs past the corner by a hair (3264) - it still has to get to them.
+    [Theory]
+    [InlineData(3101, true, false, 0.919f, 0.647f, -3.3f, -0.644f)]
+    [InlineData(3133, false, true, -0.913f, 0.584f, 3.708f, 0.018f)]
+    [InlineData(3264, false, false, -0.496f, -1.053f, -1.443f, 0.694f)]
+    public void A_player_in_the_corner_by_a_teleporter_is_reached(
+        int seed, bool warden, bool big, float playerX, float playerZ, float fromX, float fromZ)
+    {
+        var generated = Catacombs.Build(seed, Balance.Default);
+        var plan = generated.Teleporters!.Single(teleporter => teleporter.Site == TeleporterSite.Midway);
+        var level = generated.Level.WithEnemies(warden ? [] : [(plan.X, plan.Z)], [], null, warden ? [(plan.X, plan.Z)] : []);
+        var world = new GameWorld(level, seed, WithGhouls(big), chests: generated.Chests, teleporters: [plan]);
+        var middle = generated.Level.CellCenter(plan.X, plan.Z);
+
+        var hit = IsHit(world, middle + new Vector3(playerX, 0f, playerZ), middle + new Vector3(fromX, 0f, fromZ), 15);
+
+        Assert.True(hit, $"Stuck at {world.Enemies.First().Body.Position - middle} from the middle.");
+    }
+
     // Issue #1611, review of PR #1626: at a boss gate (and in the start room) a wall stands close behind a mirror and
     // pressed a player who slid along it into the thin edge - and out through it.
     [Theory]
