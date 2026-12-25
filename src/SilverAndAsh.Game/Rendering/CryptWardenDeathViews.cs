@@ -44,10 +44,13 @@ internal sealed partial class ModelCryptWardenView
     private static readonly int LanternIndex = IndexOf("lantern");
     private static readonly int StaffIndex = IndexOf("pole");
 
+    // Ready from the start, so that a death takes only a moment (issue #1633).
+    private readonly CryptWardenDeathBody? _body = death is null ? null : BodyOf(model, death);
+
     public void DrawDead(CryptWarden warden, float ticks, CryptWardenReactions reactions, Level level)
     {
         // Without the table he is gone at once, as before.
-        if (death is null)
+        if (death is null || _body is null)
         {
             return;
         }
@@ -56,7 +59,7 @@ internal sealed partial class ModelCryptWardenView
         CryptWardenSwing.Pose(CryptWardenSwing.TickOf(warden), _pivots, _posed);
         CryptWardenDeathLook.Pose(death, ticks, _posed, _frames);
         var stood = ModelPlacement.Place(warden.ShownPosition, warden.Facing);
-        var way = reactions.WayOf(warden.Id, () => CryptWardenDeathLook.WayOut(level, death, Triangles(), stood));
+        var way = reactions.WayOf(warden.Id, () => _body.WayOut(level, stood));
         var reaction = reactions.Of(warden.Id);
         var place = reaction.Jerk * stood * Matrix4x4.CreateTranslation(way * GhoulDeathRoom.Share(ticks));
 
@@ -89,14 +92,19 @@ internal sealed partial class ModelCryptWardenView
         _ => null,
     };
 
-    private IReadOnlyList<Vector3>[] Triangles() =>
-    [
-        .. Enumerable.Range(0, CryptWardenLook.Parts.Count).Select(part =>
-        {
-            var (positions, indices) = model.Geometry(part);
-            return (IReadOnlyList<Vector3>)[.. indices.Select(corner => positions[corner])];
-        }),
-    ];
+    private static CryptWardenDeathBody BodyOf(TexturedModel model, CryptWardenDeathTable death)
+    {
+        var body = new CryptWardenDeathBody(death,
+        [
+            .. Enumerable.Range(0, CryptWardenLook.Parts.Count).Select(part =>
+            {
+                var (positions, indices) = model.Geometry(part);
+                return (IReadOnlyList<Vector3>)[.. indices.Select(corner => positions[corner])];
+            }),
+        ]);
+        body.Rehearse();
+        return body;
+    }
 }
 
 internal sealed partial class PlaceholderCryptWardenView
