@@ -57,7 +57,7 @@ public sealed partial class HeldBlows
         return _blows.Exists(blow => blow.Rewards.Count > 0) ? [.. all.Where(thing => !hidden(thing))] : all;
     }
 
-    private bool KillIsOnItsWay(int targetId) => _blows.Exists(blow => blow.Kills && blow.TargetId == targetId);
+    internal bool KillIsOnItsWay(int targetId) => _blows.Exists(blow => blow.Kills && blow.TargetId == targetId);
 
     // The events of a tick do not say which kill brought what: all of it waits with the first enemy a blow of this tick has
     // killed, and the others of the tick arrive in the same tick.

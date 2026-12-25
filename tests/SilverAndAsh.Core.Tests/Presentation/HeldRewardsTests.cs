@@ -207,6 +207,30 @@ public class HeldRewardsTests
         Assert.Single(delivered.OfType<ExperienceGained>());
     }
 
+    [Fact]
+    public void The_damage_numbers_of_the_kill_come_with_the_impact_also_the_gathered_burning()
+    {
+        var (world, blows) = Before(WeaponKind.HuntersAxe, Rich with { Ghoul = Balance.Default.Ghoul with { MaxHealth = 10 } });
+        var numbers = new DamageNumbers();
+        var ghoul = world.Ghouls[0];
+        numbers.Tick(world, [new GhoulHit(ghoul.Id, 3) { Kind = DamageKind.Burn }], blows);    // gathered, not shown yet
+
+        var swing = Swing(world, blows, WeaponKind.HuntersAxe);
+        Assert.True(ghoul.IsDead);
+        for (var tick = 0; tick < Ticks(WeaponKind.HuntersAxe); tick++)
+        {
+            numbers.Tick(world, blows.Shown, blows);
+            Assert.Empty(numbers.Current);
+            Step(world, blows, WeaponKind.HuntersAxe, PlayerInput.None);
+        }
+
+        numbers.Tick(world, blows.Shown, blows);
+        var hit = swing.OfType<GhoulHit>().Single();
+        Assert.Equal(
+            [(hit.Damage, DamageNumberKind.Normal), (3, DamageNumberKind.Burn)],
+            numbers.Current.Select(number => (number.Amount, number.Kind)));
+    }
+
     // Gorm in his hall, one blow from death, the player in front of him with the weapon.
     private static (GameWorld World, HeldBlows Blows, Gorm Gorm) BeforeGorm(WeaponKind weapon)
     {

@@ -86,7 +86,7 @@ internal sealed class RunEvents
             session.HealSigns.Tick(session.GameWorld);
 
             // The damage numbers (issue #343): what the views of the enemies see, so the axe's number waits for its edge.
-            session.DamageNumbers.Tick(session.GameWorld, session.HeldBlows.Shown);
+            session.DamageNumbers.Tick(session.GameWorld, session.HeldBlows.Shown, session.HeldBlows);
 
             // The messages over the crosshair and the arc beside it count in ticks too, and wait with the world.
             session.Notices.Tick();
