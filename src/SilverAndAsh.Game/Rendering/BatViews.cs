@@ -28,9 +28,10 @@ internal interface IBatView
 
     /// <summary>
     /// Draws one bat (nothing once its body is gone), turned towards <paramref name="lookAt"/> (the player's eyes).
-    /// Call between BeginMode3D and EndMode3D.
+    /// <paramref name="healFlash"/> brightens it after a crypt warden's ring healed it (issue #1608); a hit flash and the
+    /// warning glow go first. Call between BeginMode3D and EndMode3D.
     /// </summary>
-    void Draw(Bat bat, Vector3 lookAt);
+    void Draw(Bat bat, Vector3 lookAt, float healFlash);
 }
 
 /// <summary>
@@ -85,7 +86,7 @@ internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IB
         }
     }
 
-    public void Draw(Bat bat, Vector3 lookAt)
+    public void Draw(Bat bat, Vector3 lookAt, float healFlash)
     {
         ArgumentNullException.ThrowIfNull(bat);
         if (bat.IsGone)
@@ -124,6 +125,7 @@ internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IB
         var glow = state.IsDead ? 0f : look.Glow;
         var (tint, amount) = state.Flash > 0f ? (FlashColor, state.Flash)
             : glow > 0f ? (GlowColor, 0.25f + 0.65f * glow)
+            : healFlash > 0f ? (CryptWardenHealSignView.Tint, healFlash)
             : StatusView.Tint(StatusLooks.TintOf(bat));
         // The ring of Marked and Leech first, round the figure that is then drawn over it (issue #890).
         StatusOutlineView.Draw(
@@ -216,7 +218,7 @@ internal sealed class PlaceholderBatView : IBatView
         }
     }
 
-    public void Draw(Bat bat, Vector3 lookAt)
+    public void Draw(Bat bat, Vector3 lookAt, float healFlash)
     {
         ArgumentNullException.ThrowIfNull(bat);
         if (bat.IsGone)
@@ -245,7 +247,7 @@ internal sealed class PlaceholderBatView : IBatView
         var glow = state.IsDead ? 0f : look.Glow;
         Color Shown(Color color)
         {
-            var glowing = glow > 0f ? Blend(color, GlowColor, 0.25f + 0.65f * glow) : color;
+            var glowing = glow > 0f ? Blend(color, GlowColor, 0.25f + 0.65f * glow) : Blend(color, CryptWardenHealSignView.Tint, healFlash);
             return state.Flash > 0f ? Blend(glowing, FlashColor, state.Flash) : glowing;
         }
 
