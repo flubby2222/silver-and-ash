@@ -11,7 +11,8 @@ namespace SilverAndAsh.Core.Gameplay;
 /// The time to the next hit is set by every hit that counts: the cooldowns of both weapons in the hands plus
 /// <see cref="ComboBalance.ExtraTime"/>, plus what a reload under way still needs. A reload that starts later adds its
 /// length - once per counted hit, and not for good if it is broken off. Charging a blow holds the time until the blow is
-/// full (or stalls for want of stamina) - once per counted hit as well.
+/// full (or stalls for want of stamina) - once per counted hit as well. While Gorm roars and everything bounces off him the
+/// time stands for every player (issue #1618).
 /// </para>
 /// Counted in ticks. It belongs to its <see cref="Player"/>, so every player has one of their own (decision record 0003).
 /// </summary>
@@ -28,10 +29,14 @@ public sealed class HandCombo
     private WeaponHand _lastHand;
 
     // Since the latest counted hit: whether a reload has already given its time, how much of the time is that of a
-    // reload still running, and whether a charge has already held the time.
+    // reload still running, whether a charge has already held the time, and whether one holds it right now.
     private bool _reloadGiven;
     private int _runningReloadTicks;
     private bool _chargeUsed;
+    private bool _heldByCharge;
+
+    // Gorm roars, and nothing gets through to him (issue #1618).
+    private bool _heldByRoar;
 
     internal HandCombo(Player player, ComboBalance values)
     {
@@ -61,8 +66,8 @@ public sealed class HandCombo
     /// </summary>
     public int FullTicks { get; private set; }
 
-    /// <summary>True while a blow being charged holds the time.</summary>
-    public bool IsTimeStanding { get; private set; }
+    /// <summary>True while something holds the time: a blow being charged, or Gorm roaring (<see cref="HoldTime"/>).</summary>
+    public bool IsTimeStanding => Hits > 0 && (_heldByCharge || _heldByRoar);
 
     /// <summary>The hand <paramref name="weapon"/> strikes with, or null for passive damage, which is no hit at all.</summary>
     internal static WeaponHand? HandOf(Weapon weapon) => Hands.TryGetValue(weapon, out var hand) ? hand : null;
@@ -86,7 +91,7 @@ public sealed class HandCombo
         FullTicks = _player.MeleeCooldown.DurationTicks + _player.Ranged.Cooldown.DurationTicks + _extraTicks + _runningReloadTicks;
         TicksLeft = FullTicks;
         _chargeUsed = false;
-        IsTimeStanding = IsCharging;
+        _heldByCharge = IsCharging && !_heldByRoar;
 
         events.Add(new ComboCounted(_player.Id, Hits, Other(hand)));
         if (Tier > tierBefore)
@@ -125,29 +130,66 @@ public sealed class HandCombo
         }
     }
 
-    // One tick less - but for a charge, which holds the time once per counted hit until it is full or stalls.
+    /// <summary>
+    /// The world tells every player before their tick whether Gorm roars and nothing gets through to him (issue #1618):
+    /// then the time stands and the combo stays as it is, whatever happens to the reload. A reload that began in the roar
+    /// and still runs after it gives what is left of it.
+    /// </summary>
+    internal void HoldTime(bool roaring)
+    {
+        var roarIsOver = _heldByRoar && !roaring;
+        _heldByRoar = roaring;
+        if (roarIsOver && _player.Ranged.Magazine.IsReloading)
+        {
+            GiveReload();
+        }
+    }
+
+    // One tick less - but for the roar, and for a charge, which holds the time once per counted hit until it is full or
+    // stalls. A charge that begins and ends within the roar holds nothing, so it is not used up.
     private void RunOn(ICollection<GameEvent> events)
     {
-        if (IsCharging && !_chargeUsed)
+        if (IsCharging && !_chargeUsed && !_heldByRoar)
         {
-            IsTimeStanding = true;
+            _heldByCharge = true;
             return;
         }
 
-        _chargeUsed |= IsTimeStanding;
-        IsTimeStanding = false;
-        RunDown(1, events);
+        if (_heldByCharge && !IsCharging)
+        {
+            _chargeUsed = true;
+            _heldByCharge = false;
+        }
+
+        if (!_heldByRoar)
+        {
+            RunDown(1, events);
+        }
+    }
+
+    // The time of a reload under way comes on top, once per counted hit.
+    private void GiveReload()
+    {
+        if (Hits == 0 || _reloadGiven)
+        {
+            return;
+        }
+
+        _reloadGiven = true;
+        _runningReloadTicks = _player.Ranged.Magazine.ReloadTicksLeft;
+        FullTicks += _runningReloadTicks;
+        TicksLeft += _runningReloadTicks;
     }
 
     private void FollowReload(GameEvent gameEvent, ICollection<GameEvent> events)
     {
         switch (gameEvent)
         {
-            case ReloadStarted when Hits > 0 && !_reloadGiven:
-                _reloadGiven = true;
-                _runningReloadTicks = _player.Ranged.Magazine.ReloadTicksLeft;
-                FullTicks += _runningReloadTicks;
-                TicksLeft += _runningReloadTicks;
+            case ReloadStarted when !_heldByRoar:
+                GiveReload();
+                break;
+            case ReloadCancelled when _heldByRoar:
+                _runningReloadTicks = 0;   // what it gave stays, too (issue #1618)
                 break;
             case ReloadFinished:
                 _runningReloadTicks = 0;   // its time stays
@@ -175,7 +217,7 @@ public sealed class HandCombo
         TicksLeft = 0;
         FullTicks = 0;
         _runningReloadTicks = 0;
-        IsTimeStanding = false;
+        _heldByCharge = false;
     }
 
     // A blow is being charged further right now: not full yet, and the stamina still pays.

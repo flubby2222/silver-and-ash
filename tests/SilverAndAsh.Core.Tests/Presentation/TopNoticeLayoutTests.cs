@@ -266,21 +266,22 @@ public sealed class TopNoticeLayoutTests : IDisposable
     // for the tip of the Esc menu's arch, which reaches the upper edge (design "Pause B", issue #1631).
     [Theory]
     [InlineData(640, 360,
-        "boons:name/area boons:name/text boons:path/area boons:path/text "
+        "boons:gif/area boons:name/area boons:name/text boons:path/area boons:path/text "   // gif: the values panel is a row taller (#1551)
         + "inventory:gif/area inventory:name/area inventory:path/area inventory:path/text "
         + "map:gif/text map:name/area map:name/text map:path/area map:path/text "
         + "pause:gif/area pause:name/area pause:path/area "
         + "settings:gif/area settings:gif/text settings:name/area settings:path/area settings:path/text "
         + "travel:gif/area travel:gif/text travel:name/area travel:name/text travel:path/area travel:path/text")]
     [InlineData(854, 480,
-        "boons:name/area "
+        "boons:name/area boons:path/area "   // path: the values panel is a row taller (#1551)
         + "inventory:gif/area inventory:name/area inventory:path/area inventory:path/text "
         + "map:gif/area map:gif/text map:name/area map:name/text map:path/area map:path/text "
         + "pause:name/area pause:path/area "
         + "settings:gif/area settings:path/area settings:path/text "
         + "travel:gif/area travel:name/area travel:name/text travel:path/area travel:path/text")]
     [InlineData(1280, 720,
-        "inventory:gif/area inventory:gif/text inventory:name/area inventory:name/text inventory:path/area "
+        "boons:name/area "   // the values panel is a row taller (#1551)
+        + "inventory:gif/area inventory:gif/text inventory:name/area inventory:name/text inventory:path/area "
         + "map:gif/area map:gif/text map:name/area map:path/text "
         + "pause:name/area pause:path/area "
         + "settings:gif/area settings:path/area settings:path/text "

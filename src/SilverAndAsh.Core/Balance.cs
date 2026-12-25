@@ -73,7 +73,6 @@ public sealed record Balance
     public RangedBalance Rifle { get; init; } = new()
     {
         Damage = 80,
-        HeadshotMultiplier = 3f,
         Range = 80f,
         Cooldown = 1.4f,
         MagazineSize = 4,
@@ -85,7 +84,6 @@ public sealed record Balance
     public RangedBalance Blunderbuss { get; init; } = new()
     {
         Damage = 12,
-        HeadshotMultiplier = 1f,
         Range = 12f,
         Cooldown = 0.5f,
         MagazineSize = 1,
@@ -102,7 +100,6 @@ public sealed record Balance
     public RangedBalance StakeCrossbow { get; init; } = new()
     {
         Damage = 180,
-        HeadshotMultiplier = 2f,
         Range = 60f,
         Cooldown = 0.5f,
         MagazineSize = 1,
@@ -119,7 +116,6 @@ public sealed record Balance
     public RangedBalance ThrowingKnives { get; init; } = new()
     {
         Damage = 90,
-        HeadshotMultiplier = 2f,
         Range = 40f,
         Cooldown = 1f,
         MagazineSize = 3,
@@ -269,8 +265,8 @@ public sealed record ItemsBalance
 
     // Parry Shield (issue #196) has no value of its own: a swing shatters the blood bolts in its weapon's cone.
 
-    /// <summary>Hunter's Eye: how much more damage a headshot does (0.5 = 50 % more, on top of the weapon's headshot bonus).</summary>
-    public float HuntersEyeHeadshot { get; init; } = 0.5f;
+    /// <summary>Hunter's Eye: the critical damage it adds (0.5 = 50 percentage points, issue #1551).</summary>
+    public float HuntersEyeCritDamage { get; init; } = 0.5f;
 
     /// <summary>
     /// Leech, the item (issue #196): the share of the damage dealt that heals (0.05 = 5 %). The weapon effect of the same
@@ -581,6 +577,9 @@ public sealed record BoonBalance
 
     /// <summary>Experience: this much more experience per kill per choice (0.025 = +2.5 % of the base experience).</summary>
     public float Experience { get; init; } = 0.025f;
+
+    /// <summary>Critical damage: this much more per choice (0.25 = +25 percentage points, issue #1551; provisional).</summary>
+    public float CritDamage { get; init; } = 0.25f;
 }
 
 /// <summary>How often killed enemies drop a consumable.</summary>
@@ -1200,6 +1199,12 @@ public sealed record PlayerBalance
     /// <summary>The player's health at the start (and the most it can be).</summary>
     public int MaxHealth { get; init; } = 100;
 
+    /// <summary>
+    /// What a critical hit (a head hit) does, as a factor on the damage: 1.5 = 150 % (issue #1551; provisional). Boons and
+    /// Hunter's Eye add to it (<see cref="Gameplay.Player.CritDamage"/>).
+    /// </summary>
+    public float CritDamage { get; init; } = 1.5f;
+
     /// <summary>Top walking speed in metres per second.</summary>
     public float MaxSpeed { get; init; } = 6f;
 
@@ -1384,9 +1389,6 @@ public sealed record RangedBalance
     /// <summary>Damage per hit. A bit less than the blade, but with its slow rate every shot must count.</summary>
     public int Damage { get; init; } = 35;
 
-    /// <summary>Damage multiplier for a hit on the head (critical hit), e.g. 3 = 300 %.</summary>
-    public float HeadshotMultiplier { get; init; } = 3f;
-
     /// <summary>How far a shot reaches, in metres.</summary>
     public float Range { get; init; } = 50f;
 
@@ -1430,9 +1432,6 @@ public sealed record GormBalance
 
     /// <summary>He stops walking this close to the player (metres, middle to middle).</summary>
     public float StopDistance { get; init; } = 3f;
-
-    /// <summary>A pistol shot at his head does this many times the damage.</summary>
-    public float HeadMultiplier { get; init; } = 1.5f;
 
     /// <summary>Seconds between path searches.</summary>
     public float RepathTime { get; init; } = 0.5f;
@@ -1638,7 +1637,7 @@ public sealed record GormBalance
 /// <summary>Balancing values of the ghoul.</summary>
 public sealed record GhoulBalance
 {
-    /// <summary>Health (2 blade hits, 1 pistol headshot, 3 pistol body shots).</summary>
+    /// <summary>Health (2 blade hits, 2 pistol headshots, 3 pistol body shots).</summary>
     public int MaxHealth { get; init; } = 100;
 
     /// <summary>Seconds the dead body lies on the ground before it disappears.</summary>

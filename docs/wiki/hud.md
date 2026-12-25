@@ -8,14 +8,14 @@ Gelesen wurden die Anordnung ([HudLayout.cs](../../src/SilverAndAsh.Core/Present
 
 Die Daten sammelt [HudReadout](../../src/SilverAndAsh.Core/Presentation/HudReadout.cs), die Plätze legt [HudLayout](../../src/SilverAndAsh.Core/Presentation/HudLayout.cs) fest, gezeichnet wird in [HudView.cs](../../src/SilverAndAsh.Game/Rendering/HudView.cs). Fehlen die HUD-Bilddateien, wird kein HUD gezeichnet.
 
-- **Oben links:** Stufe im Rahmen, daneben der Lebensbalken über dem Erfahrungsbalken. Die Lebenszahl („75/100“) steht rechts im Balken; sie zeigt nie 0, solange der Spieler lebt. Alle 25 Lebenspunkte steht ein Strich, jeder vierte ist länger. Der Balken wird mit mehr Höchstleben länger, aber immer langsamer (logarithmisch) und nur bis zu einer Höchstlänge ([LifeBar.cs](../../src/SilverAndAsh.Core/Presentation/LifeBar.cs)). Daneben stehen offene Fertigkeitspunkte („1 skill point“) und, solange ein Bonus wartet, das Zeichen mit „[X] to level up“.
-- **Oben Mitte:** nur während des Bosskampfs Name und Lebensbalken von [Gorm](gorm.md); bei langem Lebensbalken rückt der Rahmen nach rechts.
+- **Oben links:** ein Wappenschild mit dem Leben, das Höchstleben kleiner darunter; unter 25 % wird der Schild rot, und die Zahl zeigt nie 0, solange der Spieler lebt. Daneben der Lebensbalken als Lanze, darunter die Erfahrungsleiste, an deren rechtem Ende die Stufe in einer Raute steht (#1630). Alle 25 Lebenspunkte steht ein Strich, jeder vierte ist länger. Der Balken wird mit mehr Höchstleben länger, aber immer langsamer (logarithmisch) und nur bis zu einer Höchstlänge ([LifeBar.cs](../../src/SilverAndAsh.Core/Presentation/LifeBar.cs)). Rechts der Raute steht, solange ein Bonus wartet, das Zeichen mit „[X] to level up“, darunter offene Fertigkeitspunkte („1 skill point“).
+- **Oben Mitte:** nur während des Bosskampfs Name und Lebensbalken von [Gorm](gorm.md); der Rahmen bleibt immer in der Mitte.
 - **Oben rechts:** Silber und Schlüssel.
 - **Unten links:** je getragener Gegenstand ein Rahmen mit Zeichen, was nicht passt als „+N“. Darüber die Meldung beim Aufheben („Picked up …“) für Ausrüstung, Verbrauchsgegenstände und Schlüssel, nicht für Silber ([PickupToast.cs](../../src/SilverAndAsh.Core/Presentation/PickupToast.cs), 3 s). Ist eine Menüseite offen, rückt die Meldung nach rechts über die Waffen.
 - **Unten Mitte:** die Ausdauer in Segmenten, ohne Zahl ([Spieler](spieler.md)).
 - **Unten rechts:** vier Waffenrahmen (Nahkampf und drei Fernkampf), der gewählte hell, mit dem Bild der Waffe; beim Nachladen schrumpft ein Schleier über dem Rahmen. Darüber groß „Patronen / Magazin“ der gewählten Fernkampfwaffe: ausgeblendet, solange der Nahkampf auflädt oder wartet, grau beim Nachladen. Darüber die Restzeit der geweihten Munition („Consecrated …s“), die in den letzten 3 s blinkt ([HudView.cs](../../src/SilverAndAsh.Game/Rendering/HudView.cs)). Eine Anzeige für die Aufladung des Nahkampfs hat das HUD nicht; nur die Debug-Version schreibt Tempo, Aufladung und Wartezeiten als Testtext ins Bild ([HostSupport.cs](../../src/SilverAndAsh.Game/HostSupport.cs), `DrawDebugInfo`).
 - **Mitte:** das Fadenkreuz. Bei leerem Magazin steht darunter „Reload [R]“ (in Fenstern über 720 Zeilen etwas tiefer, damit der Bogen der Combo darüber Platz hat, #1017) ([AmmoHint.cs](../../src/SilverAndAsh.Core/Gameplay/AmmoHint.cs)).
-- **Bogen am Fadenkreuz** (#1017): Solange die [Combo beider Hände](waffen.md#kombo-beider-hände-ist-so) läuft, steht neben dem Punkt ein Bogen auf der Seite der Hand, deren Treffer als Nächstes zählt: links Nahkampf, rechts Schusswaffe. Er zieht sich mit der Restzeit zusammen und steht still, solange ein aufgeladener Schlag die Zeit anhält. Er lässt die Mitte frei, in der der anvisierte Gegner steht. Ohne Bonus ist er schmal und knochenfarben, ab der ersten Stufe golden und mit jeder Stufe dicker; bei einer neuen Stufe blitzt er kurz hell auf. Ohne Klang ([ComboCrosshair.cs](../../src/SilverAndAsh.Core/Presentation/ComboCrosshair.cs), [ComboArcShape.cs](../../src/SilverAndAsh.Core/Presentation/ComboArcShape.cs)).
+- **Bogen am Fadenkreuz** (#1017): Solange die [Combo beider Hände](waffen.md#kombo-beider-hände-ist-so) läuft, steht neben dem Punkt ein Bogen auf der Seite der Hand, deren Treffer als Nächstes zählt: links Nahkampf, rechts Schusswaffe. Er zieht sich mit der Restzeit zusammen und steht still, solange ein aufgeladener Schlag oder Gorms Brüllen die Zeit anhält. Er lässt die Mitte frei, in der der anvisierte Gegner steht. Ohne Bonus ist er schmal und knochenfarben, ab der ersten Stufe golden und mit jeder Stufe dicker; bei einer neuen Stufe blitzt er kurz hell auf. Ohne Klang ([ComboCrosshair.cs](../../src/SilverAndAsh.Core/Presentation/ComboCrosshair.cs), [ComboArcShape.cs](../../src/SilverAndAsh.Core/Presentation/ComboArcShape.cs)).
 - **Über dem Fadenkreuz** (#1015, #1017): bei einem Kill mit Bonus steht da, was er wirklich gebracht hat – aus der Combo „Combo XP +25%“ (+50%, +75%), aus einem Mehrfach-Kill „Double kill +25% XP“ und so weiter; nur der höhere von beiden, bei Gleichstand der Mehrfach-Kill (erscheint kurz groß), beim Stufenaufstieg darüber größer und länger „Level up!“ ([EventNotices.cs](../../src/SilverAndAsh.Core/Presentation/EventNotices.cs)). Ohne Klang.
 - Ist der Spieler tot, fehlen Waffen und Fadenkreuz.
 
@@ -33,7 +33,7 @@ Außerhalb der Ecken:
 
 | Klasse | Gegner | Balken |
 | --- | --- | --- |
-| Normal | Ghul, Fledermaus | schmaler Eisenrahmen |
+| Normal | Ghul, Fledermaus | schlank, ohne Rahmen, an beiden Enden spitz |
 | Elite | Ghul-Variante | Goldrahmen mit spitzen Enden und blauem Edelstein |
 | ElitePlus | Gruftwächter | breiter, mit Zierspitzen und orangem Edelstein |
 | Boss | Gorm | keiner über dem Kopf, sein Balken steht im HUD |
@@ -69,5 +69,5 @@ Zwei Seiten mit Reitern: G öffnet die Ausrüstung, Tab die Karte; die Welt läu
 ## Ungeprüft
 
 - Reisefenster der Teleporter im Einzelnen ([TravelWindow.cs](../../src/SilverAndAsh.Game/Rendering/TravelWindow.cs); Tasten bei [Bedienung](bedienung.md)).
-- Titelbild, Pausenmenü und Einblendungen für GIF und Klangpaket im Einzelnen.
+- Titelbild, Pausenmenü und Einblendungen für GIF im Einzelnen.
 - Wie das Bild bei sehr schmalen oder breiten Fenstern aussieht.

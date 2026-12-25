@@ -41,7 +41,6 @@ Silver & Ash ist ein **Lernprojekt**: Ziel ist es, den Ablauf professioneller So
 | G | Menüseite „Equipment“ (Inventar) an/aus, aus der Kartenseite blättert G dorthin um; nur hier erscheint der Mauszeiger |
 | Tab | Menüseite „Map“ an/aus, aus der Ausrüstungsseite blättert Tab dorthin um: links Werte (Leben, Ausdauer, Schaden, Tempo …) und gewählte Boons, rechts die Karte mit betretenen Räumen, ihren Türen (Schloss, Boss-Tür), Kisten, liegen gelassenen Blutphiolen und der eigenen Position; das Spiel läuft weiter, Laufen und Treffer schließen sie nicht |
 | N | Ton aus/an |
-| K | Klangpaket wechseln: Klangpaket 1 ↔ alte Geräusche (zum Vergleichen, oben steht kurz der Name) |
 | F9 | Die letzten 5 Sekunden Spiel als GIF speichern (in `%LOCALAPPDATA%\SilverAndAsh\recordings`, die 20 neuesten bleiben; umbenannte Dateien werden nie gelöscht) |
 | X, dann 1–4 oder Klick | Bonus nach einem Stufenaufstieg wählen – das Spiel läuft weiter; mehrere Aufstiege warten und kommen nacheinander; man kann dabei laufen und getroffen werden; X oder Esc schließt die Wahl |
 | Q | Blutrausch |
