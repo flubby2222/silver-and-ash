@@ -18,8 +18,7 @@ internal sealed class BulletStrikeView
     private readonly BulletStrikes _strikes = new();
 
     /// <summary>See <see cref="BulletStrikes.OnEvent(GameEvent, IReadOnlyList{Door}, Func{Door, DrawnSurface})"/>.</summary>
-    public MarkPlace? OnEvent(GameEvent gameEvent, IReadOnlyList<Door> doors, Func<Door, DrawnSurface> drawnOf) =>
-        _strikes.OnEvent(gameEvent, doors, drawnOf);
+    public MarkPlace? OnEvent(GameEvent gameEvent, DrawnWorld world) => _strikes.OnEvent(gameEvent, world);
 
     public void Update(float frameSeconds) => _strikes.Step(frameSeconds);
 

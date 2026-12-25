@@ -69,5 +69,5 @@ Zwei Seiten mit Reitern: G öffnet die Ausrüstung, Tab die Karte; die Welt läu
 ## Ungeprüft
 
 - Reisefenster der Teleporter im Einzelnen ([TravelWindow.cs](../../src/SilverAndAsh.Game/Rendering/TravelWindow.cs); Tasten bei [Bedienung](bedienung.md)).
-- Titelbild, Pausenmenü und Einblendungen für GIF und Klangpaket im Einzelnen.
+- Titelbild, Pausenmenü und Einblendungen für GIF im Einzelnen.
 - Wie das Bild bei sehr schmalen oder breiten Fenstern aussieht.
