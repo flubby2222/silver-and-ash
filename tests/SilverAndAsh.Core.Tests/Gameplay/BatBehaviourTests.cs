@@ -41,8 +41,8 @@ public class BatBehaviourTests
     [Fact]
     public void It_lurks_while_the_player_is_too_far_away()
     {
-        // 18 m along a straight corridor: in plain sight, but farther than its 15 m.
-        var world = new GameWorld(LevelParser.Parse("P........B"));
+        // 20 m along a straight corridor: nothing in between, but farther than its 19 m (15 m until issue #1573).
+        var world = new GameWorld(LevelParser.Parse("P.........B"));
 
         Run(world, PlayerInput.None, Second);
 
