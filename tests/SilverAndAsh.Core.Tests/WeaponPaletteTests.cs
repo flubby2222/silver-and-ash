@@ -37,9 +37,6 @@ public class WeaponPaletteTests
         "blade_whole.glb", // 100 %, #1657
         "pistol.glb", // 11.5 %
         "pistol_drop.glb", // 11.5 %
-        "stake_crossbow_loaded.glb", // 100 %, accepted as it is: bluish
-        "stake_crossbow_relaxed.glb", // 100 %
-        "crossbow_drop.glb", // 100 %
         "club.glb", // 100 %
         "club_drop.glb", // 100 %
         "hunters_axe.glb", // 100 %

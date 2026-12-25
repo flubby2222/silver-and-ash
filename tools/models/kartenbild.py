@@ -14,11 +14,13 @@ Je Stueck ein Tabelleneintrag (TABELLE unten oder --tabelle JSON mit derselben F
   spreizen Kontrast: Helligkeit der Deckung wird auf den Bereich [unten, oben] gestreckt (Vorgabe 1: aus)
   drehung  Drehung des Bildes in der Bildebene in Grad (gegen den Uhrzeiger), damit lange Stuecke das breite Fenster fuellen
   ohne     Namensanfaenge von Teilen, die nicht ins Bild gehoeren (Muendungsfeuer, Hand, Aermel)
+  waffe    True: nur Farben der Waffenpalette (assets/palette/waffenpalette.json, Art Bible, Farben, Regel 10) statt der
+           Hauptpalette, die kein neutrales Grau hat (Stahl wird dort rosa)
   rahmen   Liste weiterer Modellnamen, deren Ausmasse den Bildausschnitt mitbestimmen (Bildfolgen ohne Wackeln)
   rand     Rand in Bildpunkten (1x), den das Stueck zum Fensterrand frei laesst
 
 Ablauf: Workbench-Render (ohne Glaettung) mit festem Licht -> Kasten-Mittel auf Fenstergroesse -> Deckung ab halber Abdeckung
-(kein weicher Rand) -> jede Farbe auf die naechste der Hauptpalette -> ein Pixel dunkler Umriss. Hintergrund durchsichtig.
+(kein weicher Rand) -> jede Farbe auf die naechste der Hauptpalette (Schluessel "waffe": Waffenpalette) -> ein Pixel dunkler Umriss. Hintergrund durchsichtig.
 Fenstergroesse 126 x 44 = Bildfenster der Karte (GearLayout.CardWidth - 2 * (Inset - 2), PictureHeight); --faktor 2 rechnet
 doppelt so fein (fuer den x2-Atlas). Zwei Laeufe liefern bitgleiche Dateien.
 """
@@ -44,7 +46,7 @@ TABELLE = [
     dict(name="Blunderbuss", modell="blunderbuss", ansicht="seite", ohne=["flash", "muzzle"]),
     dict(name="HuntersAxe", modell="hunters_axe", ansicht="oben", drehung=30, ohne=["flash"]),
     dict(name="Whip", modell="whip_rest", ansicht="oben"),
-    dict(name="StakeCrossbow", modell="stake_crossbow_loaded", ansicht="frei", az=60, el=40, ohne=["flash"], rand=5),
+    dict(name="StakeCrossbow", modell="stake_crossbow_loaded", ansicht="frei", az=60, el=40, ohne=["flash"], rand=5, waffe=True),
     dict(name="ThrowingKnives", modell="throwing_knife", ansicht="oben", drehung=20),
     # Gegenstaende (ItemKind), Issue #1345 Teil 2: Modelle assets/models/item_*.glb (Bau: tools/models/gegenstaende_bauen.sh), Sichten = die angenommenen
     dict(name="HuntersBoots", modell="item_hunters_boots", ansicht="frei", az=-18, el=12, hell=.5, spreizen=[30, 150], reihen=["Holz", "Eisen"]),
@@ -57,6 +59,7 @@ TABELLE = [
     dict(name="AshenHeart", modell="item_ashen_heart", ansicht="front", hell=.5, spreizen=None, reihen=["Stein", "Blutrot", "Messing/Gold"], drehung=35),
 ]
 INK = (16, 11, 20)
+WAFFENPALETTE = os.path.join(REPO, "assets", "palette", "waffenpalette.json")
 
 
 def args():
@@ -78,8 +81,8 @@ def palette(pfad, reihen=None):
     """Alle Palettenfarben; mit reihen=[Namen] nur diese Reihen (Eintrag-Schluessel "reihen": haelt z. B. Leder bei Holz-Toenen)."""
     d = json.load(open(pfad, encoding="utf-8"))
     cols = []
-    for gruppe in ("grund", "akzent"):
-        for reihe in d[gruppe]:
+    for gruppe in ("grund", "akzent", "reihen"):          # "reihen": Aufbau der Waffenpalette
+        for reihe in d.get(gruppe, []):
             if reihen and reihe["name"] not in reihen:
                 continue
             cols += [tuple(c) for c in reihe["farben"]]
@@ -223,7 +226,8 @@ def main():
                 continue
             e = dict(e); e["rand"] = e.get("rand", 3) * A.faktor
             roh = render_stueck(sc, cam, e, W, H, A.ss, A.modelle, tmp)
-            bild = verkleinern(roh, A.ss, palette(A.palette, e["reihen"]) if "reihen" in e else pal, e.get("hell", A.hell), tuple(e.get("umriss", HELL)), e.get("spreizen", SPREIZEN))
+            datei = WAFFENPALETTE if e.get("waffe") else A.palette
+            bild = verkleinern(roh, A.ss, palette(datei, e.get("reihen")) if "reihen" in e or e.get("waffe") else pal, e.get("hell", A.hell), tuple(e.get("umriss", HELL)), e.get("spreizen", SPREIZEN))
             png_schreiben(os.path.join(A.out, e["name"] + ".png"), bild)
             print("kartenbild", e["name"], bild.shape[1], "x", bild.shape[0], "Farben", len({tuple(p) for p in bild.reshape(-1, 4)}))
 
