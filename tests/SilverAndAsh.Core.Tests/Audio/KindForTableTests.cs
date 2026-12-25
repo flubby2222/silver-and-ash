@@ -153,8 +153,8 @@ public class KindForTableTests
         KnifeStuck Club in-target => -
         KnifeRicocheted Club => -
         EquipmentTaken Club => EquipmentTaken
-        ShotFired Rifle => -
-        ShotFired Rifle consecrated => -
+        ShotFired Rifle => RifleShot
+        ShotFired Rifle consecrated => RifleShot
         ReloadStarted Rifle => ReloadStarted
         ReloadFinished Rifle => ReloadFinished
         MeleeSwung Rifle => -
@@ -164,8 +164,8 @@ public class KindForTableTests
         KnifeStuck Rifle in-target => -
         KnifeRicocheted Rifle => -
         EquipmentTaken Rifle => EquipmentTaken
-        ShotFired Blunderbuss => -
-        ShotFired Blunderbuss consecrated => -
+        ShotFired Blunderbuss => BlunderbussShot
+        ShotFired Blunderbuss consecrated => BlunderbussShot
         ReloadStarted Blunderbuss => ReloadStarted
         ReloadFinished Blunderbuss => ReloadFinished
         MeleeSwung Blunderbuss => -
