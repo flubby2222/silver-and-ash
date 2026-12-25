@@ -16,6 +16,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Wandstücke mit echter Tiefe (#1543, vorläufig):** In den Katakomben sind einzelne Wandfelder jetzt Grabnischen, Wandgräber, Einstürze, Wasserspeier, vermauerte Fenster und Schädelfriese; unter niedrigen Decken gibt es eigene niedrige Fassungen. Wo sie stehen, hängt vom Seed ab. Die Wand hält wie vorher auf.
 
 ### Geändert
+- **Klangpaket-Umschalter (#1572):** Die Taste K wechselt nicht mehr zwischen den Geräuschen, der eingeblendete Paketname entfällt. Das Spiel lädt nur noch das neue Klangpaket.
 - **Krit-Schaden als eigener Wert (#1551, vorläufig):** Nur Kopftreffer sind kritisch und machen 150 % Schaden; der neue Boon „Precision“ gibt je Wahl 25 Punkte dazu, Hunter's Eye 50. Die Kopf-Faktoren der Waffen entfallen, ein Ghul braucht jetzt zwei Pistolen-Kopftreffer.
 - **Neuer Klang der Truhen-Enthüllung (#1640):** Der Lauf vor jedem Schlag ist dichter, vor dem Schlag zieht ein Ton hoch, und am Ende löst eine kurze Figur auf. Höhere Stufen klingen voller.
 - **Neuer Lebensbalken und schlichter Gegnerbalken (#1630):** Oben links steht das Leben groß in einem Wappenschild (unter 25 % rot), daneben der Balken als Lanze, darunter die Erfahrung mit der Stufe in einer Raute. Normale Gegner tragen einen schlanken Balken mit spitzen Enden; Elite und Boss bleiben.
