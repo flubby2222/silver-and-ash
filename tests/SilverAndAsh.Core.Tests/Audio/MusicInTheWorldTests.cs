@@ -105,9 +105,9 @@ public class MusicInTheWorldTests
         Assert.Equal(
             [
                 (start, 0, 8 * bar, false),
-                (start + (8 * BossBar), 24 * bar, 8 * bar, false),
+                (start + (8 * BossBar), 8 * bar, 8 * bar, false),
                 (start + (16 * BossBar), 2 * bar, 6 * bar, false),
-                (start + (22 * BossBar), 24 * bar, 8 * bar, false),
+                (start + (22 * BossBar), 8 * bar, 8 * bar, false),
             ],
             boss.Select(segment => (segment.StartTick, segment.FirstFrame, segment.Frames, segment.Loops)).ToArray());
         Assert.Equal(0, run.Engine.Jumps);
@@ -123,13 +123,13 @@ public class MusicInTheWorldTests
 
         // While the cross-fade from the level music runs (one bar of it, FadedBossBars bars of the boss piece) both
         // pieces sound mixed and no bar number can be heard; from there on: bars in order up to 8, then the percussion
-        // (25-32), then 3-8, then 25-32 again and so on (issue #1254), never bar 9 without the threshold. The segments
-        // of the fade bars are checked in the test above.
+        // (9-16, issue #1591), then 3-8, then 9-16 again and so on (issue #1254), never a bar of the drop or of phase 2
+        // without the threshold. The segments of the fade bars are checked in the test above.
         Assert.Equal(2, FadedBossBars);
         for (var k = FadedBossBars; k < 30; k++)
         {
             var turn = (k - 8) % 14;
-            var expected = k < 8 ? k + 1 : turn < 8 ? 25 + turn : 3 + (turn - 8);
+            var expected = k < 8 ? k + 1 : turn < 8 ? 9 + turn : 3 + (turn - 8);
             for (var tick = 0; tick < BossBar; tick++)
             {
                 Assert.Equal(expected, run.HeardBar(start + (k * BossBar) + tick));

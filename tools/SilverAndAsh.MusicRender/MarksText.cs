@@ -22,7 +22,7 @@ internal static class MarksText
             var from = plan.Segments[i - 1];
             var to = plan.Segments[i];
             var fade = to.CrossFadeTicks > 0 ? $" (Überblendung {to.CrossFadeTicks / 60.0:0.0#} s)" : string.Empty;
-            rows.Add((to.StartTick, $"{Time(to.StartTick)}\tNAHT\t{Name(from, clips)} -> {Name(to, clips)}{fade}"));
+            rows.Add((to.StartTick, $"{Time(to.StartTick)}\tNAHT\t{Name(from, to, clips)} -> {Name(to, i + 1 < plan.Segments.Count ? plan.Segments[i + 1] : null, clips)}{fade}"));
         }
 
         foreach (var row in rows.OrderBy(r => r.Tick).Select(r => r.Line))
@@ -39,15 +39,21 @@ internal static class MarksText
         return string.Create(CultureInfo.InvariantCulture, $"{(int)(seconds / 60)}:{seconds % 60:00.000}");
     }
 
-    private static string Name(MixSegment segment, MusicClips clips)
+    private static string Name(MixSegment segment, MixSegment? next, MusicClips clips)
     {
         var track = clips.TrackOf(segment.Base);
         var piece = MusicPieces.InRun.GetValueOrDefault(track);
-        // Percussion and phase 2 are the same bars; the one that loops is phase 2.
-        var section = piece?.Sections.FirstOrDefault(s =>
+        // Percussion and riser are the same bars (issue #1591); the riser is the one the drop follows.
+        var sections = piece?.Sections.Where(s =>
             s.Loops == segment.Loops
-            && (s.FirstBar - 1) * piece.TicksPerBar * Renderer.FramesPerTick == segment.FirstFrame
-            && s.Bars * piece.TicksPerBar * Renderer.FramesPerTick == segment.Frames);
+            && FirstFrame(piece, s) == segment.FirstFrame
+            && s.Bars * piece.TicksPerBar * Renderer.FramesPerTick == segment.Frames).ToList();
+        var intoDrop = piece is not null && next is not null && sections?.Count > 1
+            && next.FirstFrame == FirstFrame(piece, piece.Section(BossSections.Drop));
+        var section = intoDrop ? sections!.First(s => s.Name == BossSections.Riser) : sections?.FirstOrDefault();
         return section is null ? track.ToString() : $"{track}/{section.Name}";
     }
+
+    private static long FirstFrame(MusicPiece piece, MusicSection section) =>
+        (section.FirstBar - 1) * piece.TicksPerBar * Renderer.FramesPerTick;
 }

@@ -124,7 +124,7 @@ public class MusicPlanAdapterTests
         var plan = MusicPlanAdapter.Translate(MusicTrack.BossFight, 0, entries, _ => Source, Fpt, MusicPieces.Table);
 
         Assert.Equal([0L, 8L * bar, riser, riser + (8 * bar), riser + (16 * bar)], plan.Segments.Select(segment => segment.StartTick).ToArray());
-        Assert.Equal([1, 25, 9, 17, 25], plan.Segments.Select(segment => (int)(segment.FirstFrame / (bar * Fpt)) + 1).ToArray());
+        Assert.Equal([1, 9, 9, 17, 25], plan.Segments.Select(segment => (int)(segment.FirstFrame / (bar * Fpt)) + 1).ToArray());
         Assert.Equal([8, 8, 8, 8, 8], plan.Segments.Select(segment => (int)(segment.Frames / (bar * Fpt))).ToArray());
         Assert.Equal([false, false, false, false, true], plan.Segments.Select(segment => segment.Loops).ToArray());
         Assert.All(plan.Segments, segment => Assert.Equal(0, segment.GridOrigin));

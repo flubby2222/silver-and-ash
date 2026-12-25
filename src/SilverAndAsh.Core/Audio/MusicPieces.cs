@@ -147,9 +147,10 @@ public static class MusicPieces
     /// <summary>
     /// The accepted boss piece <c>boss-r43</c> (issue #907) with its cutting plan (issue #1226, music architecture,
     /// section 3): one file of 34 bars at 120 BPM, its sections are jump marks on bar boundaries. Phase 1 (bars 1-8) runs
-    /// once in full; then, until the riser, the percussion section (bars 25-32, the same bars as phase 2) and the loop
-    /// over bars 3-8 (bars 1-2 lack the plucker) take turns (issue #1254: the table above is the order, no branch); the
-    /// riser (9-16) runs once, from either of them, and leads into the drop (17-24), on which Gorm begins his phase 2;
+    /// once in full; then, until the riser, the percussion section (bars 9-16, the same bars as the riser; issue #1591:
+    /// no bar of the drop or of phase 2 before the threshold) and the loop over bars 3-8 (bars 1-2 lack the plucker)
+    /// take turns (issue #1254: the table above is the order, no branch); the riser (9-16) runs once, from either of them
+    /// (from within the percussion section it starts again at bar 9), and leads into the drop (17-24), on which Gorm begins his phase 2;
     /// phase 2 (25-32) loops until Gorm falls; the outro (33-34) ends the piece.
     /// </summary>
     public static MusicPiece BossR43 { get; } = Checked(new MusicPiece
@@ -162,7 +163,7 @@ public static class MusicPieces
         [
             new(BossSections.Phase1, 1, 8, BossSections.Percussion),
             new(BossSections.Phase1Loop, 3, 6, BossSections.Percussion),
-            new(BossSections.Percussion, 25, 8, BossSections.Phase1Loop),
+            new(BossSections.Percussion, 9, 8, BossSections.Phase1Loop),
             new(BossSections.Riser, 9, 8, BossSections.Drop),
             new(BossSections.Drop, 17, 8, BossSections.Phase2),
             new(BossSections.Phase2, 25, 8, BossSections.Phase2),
@@ -226,8 +227,8 @@ public static class BossSections
     public const string Phase1Loop = "phase1-loop";
 
     /// <summary>
-    /// The percussion section, bars 25-32 (the same bars as <see cref="Phase2"/>, issue #1254): in phase 1 it alternates
-    /// with <see cref="Phase1Loop"/>.
+    /// The percussion section, bars 9-16 (the same bars as <see cref="Riser"/>, issue #1591; until then bars 25-32): in
+    /// phase 1 it alternates with <see cref="Phase1Loop"/> (issue #1254).
     /// </summary>
     public const string Percussion = "percussion";
 

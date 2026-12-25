@@ -76,15 +76,36 @@ public class BossMusicTests
     }
 
     [Fact]
+    public void Without_the_threshold_phase_1_never_plays_a_bar_of_the_drop_or_of_phase_2()
+    {
+        // Issue #1591: whatever follows phase 1 on its own lies before the drop's first bar - bars 17 to 24 are the
+        // drop, 25 to 32 the loop of phase 2.
+        var boss = MusicPieces.BossR43;
+        var drop = boss.Section(BossSections.Drop);
+        var phase2 = boss.Section(BossSections.Phase2);
+        var reached = new HashSet<string>();
+        for (var name = BossSections.Phase1; name is not null && reached.Add(name); name = boss.Section(name).Next)
+        {
+            var section = boss.Section(name);
+            var end = section.FirstBar + section.Bars - 1;
+            Assert.True(end < drop.FirstBar && end < phase2.FirstBar, $"'{name}' plays up to bar {end}");
+        }
+
+        Assert.Contains(BossSections.Percussion, reached);
+        Assert.Contains(BossSections.Phase1Loop, reached);
+    }
+
+    [Fact]
     public void Phase_1_runs_once_through_and_then_the_percussion_and_the_loop_from_bar_3_take_turns()
     {
         // Issue #1254 replaced the rule "phase 1 runs once and then loops from bar 3": after the first eight bars the
-        // percussion section (bars 25-32) and the loop over bars 3-8 take turns until the riser.
+        // percussion section and the loop over bars 3-8 take turns until the riser. Since issue #1591 the percussion
+        // section is bars 9-16 (before: 25-32, the loop of phase 2).
         var boss = MusicPieces.BossR43;
         var loop = boss.Section(BossSections.Phase1Loop);
         Assert.Equal((3, 6, false), (loop.FirstBar, loop.Bars, loop.Loops));
         var percussion = boss.Section(BossSections.Percussion);
-        Assert.Equal((25, 8, false), (percussion.FirstBar, percussion.Bars, percussion.Loops));
+        Assert.Equal((9, 8, false), (percussion.FirstBar, percussion.Bars, percussion.Loops));
         Assert.Equal(BossSections.Percussion, boss.Section(BossSections.Phase1).Next);
         Assert.Equal(BossSections.Phase1Loop, percussion.Next);
         Assert.Equal(BossSections.Percussion, loop.Next);
