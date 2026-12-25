@@ -119,7 +119,7 @@ public class PhotoSceneTests
             "menu-title", "menu-pause", "menu-settings", "menu-settings-gif", "menu-quit", "menu-end", "menu-levelup", "menu-levelup-late",
             "ghoul-shotbody-front", "ghoul-shotbody-side",
             "crossbow-skeleton-rest-4m", "crossbow-skeleton-announce-4m", "crossbow-skeleton-announce-2m",
-            "crypt-warden-rest-4m", "crypt-warden-announce-4m", "crypt-warden-announce-2m", "crypt-warden-enemy-4m", "crypt-warden-enemy-windup", "crypt-warden-swing-hit", "crypt-warden-swing-recovery", "crypt-warden-enemy-hit", "crypt-warden-enemy-hit-critical",
+            "crypt-warden-rest-4m", "crypt-warden-announce-4m", "crypt-warden-announce-2m", "crypt-warden-enemy-4m", "crypt-warden-enemy-windup", "crypt-warden-swing-hit", "crypt-warden-swing-recovery", "crypt-warden-enemy-hit", "crypt-warden-enemy-hit-critical", "crypt-warden-ring-release",
             "wall-pillar-a-corridor", "wall-pillar-a-room", "wall-pillar-b-corridor", "wall-pillar-b-room",
             "wall-pillar-c-corridor", "wall-pillar-c-room",
             "ceiling-arch-a", "ceiling-arch-b", "ceiling-arch-c", "ceiling-arch-sequence",
@@ -174,6 +174,7 @@ public class PhotoSceneTests
             "rest-world", "rest-blade-pistol", "rest-club", "rest-axe", "rest-whip", "rest-rifle", "rest-blunderbuss", "rest-crossbow", "rest-knives", // issue #1067
             "rest-sleeve-blade", "rest-sleeve-club", "rest-sleeve-axe", "rest-sleeve-whip", // issue #1077
             "gorm-stones-early", "gorm-stones-late", // issue #1045
+            "lights-torches", "lights-candles", "lights-chests", "lights-wall-lit", "lights-wall-dark", "lights-crowd", // issue #1409
         ];
 
         Assert.Equal(wanted.Order(), PhotoScenes.All.Select(scene => scene.Name).Order());

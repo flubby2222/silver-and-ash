@@ -7,9 +7,11 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Raumlicht: feste Lichtquellen für Fackeln, Kerzen und Kamin (#1409, Grundlage):** Ein Level kann jetzt feste Lichtquellen tragen (`Level.WithLights`): Ort, Art (Fackel, Kerzenständer, Kohlebecken, Kamin), Farbe, Stärke, Reichweite und Flackern. Wände und geschlossene Türen halten ihr Licht auf, je Feld leuchten höchstens 8 (die Auswahl hängt nicht am Spieler, nichts springt beim Gehen). Im Spiel ist noch keine eingetragen: Alle bisherigen Räume sehen aus wie vorher. Testräume als Fotoszenen `lights-*`; Modelle und Einbau kommen mit #855, #1446 und #1542.
 - **Mehrfach-Kill gibt mehr Erfahrung (#1015, vorläufig):** Tötet ein Angriff (Hieb, Peitschenschlag, Messerwurf, Schuss mit allen Kugeln) mehrere Gegner, geben alle zusammen mehr Erfahrung: 2 Kills +25 %, 3 und 4 +50 %, ab 5 +75 %. Über dem Fadenkreuz steht dazu „Double kill +25% XP“, bei einem Stufenaufstieg darüber „Level up!“. Gibt die Combo (#1593) den höheren Bonus, fehlt die Meldung zum Mehrfach-Kill; was dann dort steht, kommt mit #1017. Die Reinigende Flamme zählt nicht als Angriff. Werte unter `experience` in `balance.json`.
 
 ### Geändert
+- **Waffeneffekte deutlich stärker, Betäubung bremst Gorm (#1594, vorläufig):** Betäubung 1,5 s, Reinigende Flamme 40 Schaden in 4 s, Grabeskälte 40 % für 4 s, Markierung 25 % für 6 s, Lebensraub als Waffeneffekt 5 %. Gorm bleibt von Betäubung nicht mehr stehen, sondern geht 20 % langsamer; sein kurzes Taumeln entfällt, bis #1086 ein eigenes bringt.
 - **Combo beider Hände: zählen statt Schaden (#1593, ersetzt #1016, vorläufig):** Jeder Treffer mit der anderen Hand zählt die Combo eins hoch, über alle Gegner; dieselbe Hand zweimal oder abgelaufene Zeit beendet sie. Ab 5 Treffern gibt jeder Kill 25 % mehr Erfahrung, ab 10 50 %, ab 15 75 %. Nachladen und Aufladen eines Schlags geben Zeit dazu. Mit einem Mehrfach-Kill zusammen gilt der höhere Bonus. Der kritische zweite Treffer mit 150 % Schaden entfällt. Eine Anzeige folgt mit #1017. Werte unter `combo` in `balance.json`.
 - **Gorm stirbt anders (#1530, vorläufig):** Er sinkt auf die Knie, verliert die Keule und schlägt nach vorn aufs Gesicht (Fassung von Astra), aus jeder Haltung ohne Sprung. Ausrüstung liegt jetzt rechts, Silber links neben der Stelle, an der er stand, Fläschchen und zweites Stück dahinter.
 - **Teleporter haben feste Plätze (#979, vorläufig):** Im Startraum steht er immer in der Ecke rechts vom Ausgang. Neu ist ein dritter, „Midway Hall“, in dem Raum, der zu Fuß am weitesten von den beiden anderen liegt.
@@ -20,6 +22,8 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ### Behoben
 - **Gorm: Kopftreffer beim Brüllen zählen (#1548):** Während er zum Wechsel in Phase 2 brüllt, folgt die Kopfzone jetzt dem gezeichneten Kopf (beim Ducken vorn unten, beim Aufbäumen hinter der Körpermitte). Bisher galt dabei der obere Rand seines Körpers, und die meisten Schüsse auf den sichtbaren Kopf zählten nicht.
+- **Der Lichtring des Gruftwächters ist zu sehen, wenn er auslöst (#1566):** Eine Welle aus Licht läuft vom Wächter bis an den Rand seines Kreises. Schaden gab es dort auch vorher, nur war er nicht zu erkennen; Werte und Ablauf sind gleich.
+- **Kein Brunnen mehr im Startraum (#1571):** Sirius' Relief steht nie mehr in dem Raum, in dem der Lauf beginnt. Findet sich kein anderer Platz, hat die Ebene keinen Brunnen (etwa jede fünfte).
 
 ## [0.14.0] – 2026-12-25 – Kreative Überarbeitung
 
