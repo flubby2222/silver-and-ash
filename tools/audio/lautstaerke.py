@@ -12,6 +12,8 @@ hier, sondern als ein Faktor im Code (SoundBoard.RestVolume, SoundCues.cs).
 Wer eine dieser Dateien neu erzeugt (monsterklaenge.py, kistenklang.py, paket1.py tun das schon), schickt sie durch
 anheben_an_ort() oder anheben_bytes(); ein zweites Anheben derselben Datei darf nicht passieren.
 """
+import os as _os, sys as _sys; _sys.path.append(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+import arbeitsordner  # noqa: E402,F401  temporary files go to tmp/t of this worktree (#1563)
 import importlib.util
 import shutil
 import subprocess

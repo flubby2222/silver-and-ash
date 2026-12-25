@@ -12,6 +12,8 @@ jeweils mit dem Faktor des Spiels (Datei x Lautstaerke x 0,7 Master). Entfernung
 eingerechnet: es gilt ein Klang direkt beim Spieler. Spitze = Abtastspitze der Datei x Faktor (ueber 0 dBFS
 schneidet die Ausgabe ab).
 """
+import os as _os, sys as _sys; _sys.path.append(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+import arbeitsordner  # noqa: E402,F401  temporary files go to tmp/t of this worktree (#1563)
 import argparse
 import math
 import re
