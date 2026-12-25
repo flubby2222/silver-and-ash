@@ -48,7 +48,7 @@ internal sealed class RunEvents
         {
             session.ProjectileView.OnEvent(gameEvent);
             session.ThrownKnifeView.OnEvent(gameEvent);
-            if (gameEvent is not AttackDeflected)   // its sparks wait for the edge of the axe (issue #1618): see ReadHits
+            if (gameEvent is not AttackDeflected)   // its sparks may wait for the weapon to arrive (issue #1618): see ReadHits
             {
                 MarkHit(gameEvent);
             }
@@ -131,8 +131,8 @@ internal sealed class RunEvents
             tile => drawnTiles.TryGetValue(tile, out var drawn) ? drawn : drawnTiles[tile] = assets.DrawnOf(tile, world.LevelAsBuilt));
     }
 
-    // The views of the enemies see a blow of the axe when its edge arrives, not in the tick of the swing (issue #1541), and so
-    // come the sparks where it bounces off (issue #1618).
+    // The views of the enemies see a blow of the axe or the blade when it arrives, not in the tick of the swing (issues #1541, #1583),
+    // and so come the sparks where it bounces off (issue #1618).
     private void ReadHits(float secondsToImpact)
     {
         session.HeldBlows.Read(session.GameWorld, secondsToImpact);
@@ -158,7 +158,7 @@ internal sealed class RunEvents
 
     public void UpdateViews(float frameSeconds)
     {
-        // In a menu the ticks to the impact stand still, so the axe on its way and what waits for it do as well (issue #1541).
+        // In a menu the ticks to the impact stand still, so the weapon on its way and what waits for it do as well (issue #1541).
         var blowSeconds = session.HeldBlows.SecondsOnTheWay(frameSeconds, worldStands);
         session.DummyView.Update(frameSeconds);
         session.HitStop.Step(blowSeconds);

@@ -21,6 +21,12 @@ public sealed record HitStopSettings(float LightSeconds = 0.06f, float HeavySeco
 
     /// <summary>True for the weapons that strike in melee - only these hold the picture.</summary>
     public static bool IsMelee(Weapon weapon) => weapon is Weapon.Blade or Weapon.Club or Weapon.HuntersAxe or Weapon.Whip;
+
+    /// <summary>
+    /// True for the weapons whose hit shows and sounds only when the weapon is seen to arrive (<see cref="HeldBlows"/>): the axe (issue #1541)
+    /// and the silver blade (issue #1583). The hits of the others show in the tick of the swing.
+    /// </summary>
+    public static bool ShowsWithTheImpact(Weapon weapon) => weapon is Weapon.HuntersAxe or Weapon.Blade;
 }
 
 /// <summary>
@@ -38,7 +44,7 @@ public sealed class HitStop(int playerId, HitStopSettings settings)
         public float Hold;
         public bool Holding;    // the hold has begun (the lead is over)
         public bool Begins;     // ... in this frame
-        public bool ByTheAxe;   // the flash comes with the impact and fades through the hold (issue #1541)
+        public bool LateFlash;  // the flash comes with the impact and fades through the hold (issue #1541)
         public float CatchUp;
         public float Seconds;
         public Vector3? Position;
@@ -110,7 +116,7 @@ public sealed class HitStop(int playerId, HitStopSettings settings)
         }
 
         held.Hold = MathF.Max(held.Hold, hold);
-        held.ByTheAxe = hit.Weapon == Weapon.HuntersAxe;
+        held.LateFlash = HitStopSettings.ShowsWithTheImpact(hit.Weapon);
     }
 
     /// <summary>
@@ -180,11 +186,11 @@ public sealed class HitStop(int playerId, HitStopSettings settings)
         _frameSeconds - _standing.GetValueOrDefault(targetId).Used);
 
     /// <summary>
-    /// The same for its flash. A hit of the axe flashes when the edge arrives (<see cref="HeldBlows"/>, issue #1541), so its flash fades
-    /// through the hold in real time; the flash of every other weapon, seen since the swing, stands still with the pose.
+    /// The same for its flash. A hit that shows with its impact (<see cref="HitStopSettings.ShowsWithTheImpact"/>) flashes when the hold begins,
+    /// so its flash fades through the hold in real time; the flash of every other weapon, seen since the swing, stands still with the pose.
     /// </summary>
     public float FlashSecondsFor(int targetId) =>
-        _held.TryGetValue(targetId, out var held) && held is { ByTheAxe: true, Holding: true, Begins: false } ? _frameSeconds : SecondsFor(targetId);
+        _held.TryGetValue(targetId, out var held) && held is { LateFlash: true, Holding: true, Begins: false } ? _frameSeconds : SecondsFor(targetId);
 
     /// <summary>
     /// Where to draw target <paramref name="targetId"/>, which really stands at <paramref name="actual"/>: held where it
