@@ -47,6 +47,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Gruftwächter: neuer Tod (#1546, vorläufig):** Er verschwindet nicht mehr schlagartig, sondern sinkt an seinem Stab auf die Knie, die Laterne flackert und erlischt, und am Ende zerfällt er in Rasterpunkte. Seine Beute fällt kurz nach dem Tod vom Gürtel und liegt neben ihm. Stirbt er während der Ansage des Lichtrings, flackert der Ring aus.
 
 ### Behoben
+- **Der Kill kommt mit dem Aufprall (#1558):** Beim tödlichen Hieb mit Jagdaxt oder Silberklinge fällt Gorm erst, wenn die Klinge ankommt, und erst dann erscheinen Beute, Erfahrung, Stufenaufstieg und Kill-Meldung.
 - **Stufenzahl mittig (#1662):** Die Zahl in der goldenen Raute am Erfahrungsbalken sitzt jetzt in der Mitte, bei ein- und zweistelligen Stufen.
 - **Kein Ruckler beim Tod des Gruftwächters (#1633):** Der Platz für seinen Sturz wird viel schneller berechnet; er fällt an dieselben Stellen wie bisher.
 - **Wendeltreppe: Geländer bis unten, ohne Pfosten oben (#1586):** Der Handlauf beginnt jetzt an der untersten Stufe und läuft oben ins Kapitell, statt an einem Pfosten zu enden.
