@@ -237,6 +237,73 @@ public class HandComboTests
         AssertTime(world, BladeAndPistol - (int)(world.Ticks - hit), BladeAndPistol);
     }
 
+    [Theory]
+    [MemberData(nameof(WaysToBreakAReloadOff))]
+    public void Breaking_a_reload_off_after_a_hit_during_it_takes_the_rest_away_that_the_hit_was_given(string way)
+    {
+        // Shot, reload, the blade hits meanwhile (its time has the rest of the reload in it), then the reload is broken off.
+        var world = AtWardens(1, Still);
+        world.Player.Equip(1, WeaponKind.Rifle);
+        Shot(world);
+        if (way == "dash")
+        {
+            RunTicks(world, PlayerInput.None with { Jump = true }, 8);   // the dash needs the air
+        }
+
+        world.Tick(Reload);
+        Swing(world);
+        var hit = world.Ticks;
+        var rest = world.Player.Ranged.Magazine.ReloadTicksLeft;
+        Assert.Equal(2, world.Player.Combo.Hits);
+        AssertTime(world, BladeAndPistol + rest, BladeAndPistol + rest);
+
+        var events = Run(world, way == "switch" ? PlayerInput.None with { SelectSlot = 1 } : PlayerInput.None with { Dash = true }, 1);
+
+        Assert.Single(events.OfType<ReloadCancelled>());
+        AssertTime(world, BladeAndPistol - (int)(world.Ticks - hit), BladeAndPistol);
+
+        // That hit has had its reload: one that starts anew gives nothing until the next hit counts.
+        RunTicks(world, PlayerInput.None, 30);
+        if (way == "switch")
+        {
+            world.Tick(PlayerInput.None with { SelectSlot = 0 });
+        }
+
+        Assert.Single(Run(world, Reload, 1).OfType<ReloadStarted>());
+        AssertTime(world, BladeAndPistol - (int)(world.Ticks - hit), BladeAndPistol);
+        Assert.Equal(2, world.Player.Combo.Hits);
+    }
+
+    [Fact]
+    public void A_reload_without_a_combo_starts_no_time()
+    {
+        var world = AtWardens(1, Still);
+        LookAway(world);
+        Shot(world);
+        AssertNoCombo(world);
+
+        Assert.Single(Run(world, Reload, 1).OfType<ReloadStarted>());
+
+        AssertNoCombo(world);
+        RunTicks(world, PlayerInput.None, PistolReload);
+        AssertNoCombo(world);
+    }
+
+    [Fact]
+    public void A_reload_that_starts_in_the_tick_the_time_is_up_does_not_save_the_combo()
+    {
+        var world = AtWardens(1, Still);
+        Shot(world);
+        RunTicks(world, PlayerInput.None, BladeAndPistol - 1);
+        AssertTime(world, 1, BladeAndPistol);
+
+        var events = Run(world, Reload, 1);
+
+        Assert.Single(events.OfType<ReloadStarted>());
+        Assert.Equal(new ComboEnded(world.Player.Id, 1, ComboEnd.TimeUp), Assert.Single(events.OfType<ComboEnded>()));
+        AssertNoCombo(world);
+    }
+
     [Fact]
     public void Breaking_a_reload_off_late_ends_the_combo_at_once()
     {
