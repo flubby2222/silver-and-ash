@@ -117,7 +117,7 @@ Ein neues Werkzeug, das `dotnet` startet oder Temp-Dateien anlegt, bindet eine d
 
     ```powershell
     git -C <Pfad> status --short
-    git -C <Pfad> log HEAD --branches --not --remotes --oneline
+    git -C <Pfad> log --all HEAD --not --remotes --oneline
     git -C <Pfad> stash list
     ```
 
