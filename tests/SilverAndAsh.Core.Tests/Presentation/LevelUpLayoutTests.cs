@@ -190,7 +190,7 @@ public class LevelUpLayoutTests
         var cards = LevelUpContent.Of(world, world.Player).Cards;
 
         Assert.Equal(Enum.GetValues<Boon>().Length, cards.Count);
-        Assert.Equal(["[1]", "[2]", "[3]", "[4]"], cards.Select(card => card.Key).ToArray());
+        Assert.Equal(["[1]", "[2]", "[3]", "[4]", "[5]"], cards.Select(card => card.Key).ToArray());   // five boons since #1551
         Assert.Equal("1 > 2", cards.Single(card => card.Boon == Boon.Damage).Count);
         Assert.All(cards.Where(card => card.Boon != Boon.Damage), card => Assert.Equal("0 > 1", card.Count));
     }
