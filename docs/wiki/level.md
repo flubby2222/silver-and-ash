@@ -29,6 +29,12 @@ Nur ein voll aufgeladener Nahkampfschlag mit freier Schlaglinie bricht eine riss
 - Die ausgefahrene Wendeltreppe ist massiv: Sie hält jede Figur, Sicht und Schüsse in jeder Höhe auf ([StairsBody.cs](../../src/SilverAndAsh.Core/World/StairsBody.cs)).
 - Auch der Stein des Bosstors ist fest ([BossPortal.cs](../../src/SilverAndAsh.Core/World/BossPortal.cs)).
 
+## Wandstücke mit Tiefe (ist so)
+
+- Einzelne Wandfelder sind statt der glatten Wand ein Stück mit echter Tiefe: Fächerturm, Wandgrab, Einsturz, Wasserspeier, vermauertes Fenster und Schädelfries in hohen Räumen, Fächerstapel, niedriges Wandgrab und niedriger Einsturz unter niedrigen Decken ([WallTile.cs](../../src/SilverAndAsh.Core/World/WallTile.cs), `WallTileShape`).
+- Wo welches Stück steht, folgt aus dem Seed: wenige je Raum, jedes höchstens einmal, nicht an Türen, Truhen, Teleportern, Treppe, Brunnen oder neben einem festen Licht ([WallTilePlacement.cs](../../src/SilverAndAsh.Core/World/WallTilePlacement.cs)).
+- Die Stücke sind nur Bild: Die Wand hält Figuren, Sicht und Schüsse wie vorher auf ([WallTileLook.cs](../../src/SilverAndAsh.Core/Presentation/WallTileLook.cs), `WithHoles`). Keines bringt ein Licht mit.
+
 ## Gitter-Reise (Teleporter) (ist so)
 
 - Jede Ebene hat drei Teleporter: im Startraum in der Ecke rechts vom Ausgang, vor der Bosstür und in der Mitte, im Raum mit dem längsten Weg zu den beiden anderen ([Level-Format](../level-format.md), [TeleporterPlacement.cs](../../src/SilverAndAsh.Core/World/TeleporterPlacement.cs)).
