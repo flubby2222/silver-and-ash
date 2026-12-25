@@ -1,6 +1,42 @@
 # Türen und Türrahmen im Stil des Baukastens (#1574)
 
-Stand 2026-12-25, Probe außerhalb des Spiels. Fotos im Spiellicht: Stand `feat/modell-kacheln-1543`, darin nur die Türmodelle getauscht.
+Stand 2026-12-25, Probe außerhalb des Spiels, zwei Runden. **Runde 2 „schlank“** (`modelle-schlank/`) ist die aktuelle Fassung, Runde 1 (ab *Kurzauftrag*) der Vergleich.
+
+## Runde 2: höchstens 400 Dreiecke je Datei
+
+Urteil des Menschen zu Runde 1: „1500 ist bei einem richtwert von 400 zu viel.“ Auftrag: Umriss und große Formen bleiben Körper, das Feine wird Textur. Maße, Drehachsen, Winkel, Knotennamen und Farben (Fassung A) sind gleich geblieben.
+
+| Dreiecke | heute im Spiel | Runde 1 | schlank |
+|---|---|---|---|
+| Holztür / Rahmen | 768 / 432 | 1280 / 512 | **392 / 328** |
+| Eisentür mit Schloss / Rahmen | 416 / 432 | 808 / 488 | **384 / 344** |
+| Bosstor / Portal | 732 / 1878 | 1560 / 1000 | **400 / 356** |
+
+**Wie:** Blatt und aufgedoppelter Rahmen sind ein Körper, Beschläge gehen als ein Körper durch das Blatt, verdeckte Flächen sind zusammengezogen.
+
+**Was dabei verloren geht** (nur noch gemalt): Lilienenden der Bänder, Nagelspitzen, Bandaugen, Ringe und Rosetten der Griffe, Fuß der Wendesäule, Fase der Rahmenkante. Am Bossportal ist nur der vordere Bogenlauf gebaut; die drei inneren sind eine Schräge mit gemalten Stufen, der Bogen hat 6 statt 8 Stücke je Seite, die Deckplatte der Pfeiler ist gemalt. Schräg von der Seite sieht man das am ehesten.
+
+**Schließt das Blatt?** Offene Fläche in der Türebene in cm², Auge 1,6 m hoch (`messen.py --licht`; unterste Zeile der Bilder `ansichten/schlank-*.png`):
+
+| Auge | heute (Holz / Eisen / Boss) | Runde 1 | schlank |
+|---|---|---|---|
+| 2,5 m davor, mittig | 531 / 606 / 1107 | 228 / 0,3 / 813 | **0 / 0,3 / 12** |
+| 2,5 m davor, 0,7 m rechts | 1050 / 1400 / 2006 | 76 / 433 / 724 | **0 / 51 / 29** |
+| 6 m davor, mittig | 2194 / 2819 / 6072 | 277 / 276 / 2584 | **0 / 1,5 / 62** |
+
+Der Rest liegt an der Eisentür und am Bosstor im Bogen direkt neben der Säule. Mehr Blatt dort schnitte beim Öffnen in den Stein.
+
+**Schwenk** in 1-Grad-Schritten gegen Rahmen (Variante a) und Gegenflügel: 0 Schnitte bei ±90/±80/±90°. Gegenprobe (4 cm versetzt): 55044 / 34098 / 59904. Alle 15 Dateien ohne offene Kante; Flügel nur in Farben der heutigen Türen.
+
+**Folge im Spiel:** Der Trefferkörper des Portals (`BossPortalShape`) hat im Bogen weiter Stufen; Einschläge lägen dort ein Stück vor der gemalten Schräge.
+
+**Bilder:** `ansichten/schlank-1-holztuer.png`, `-2-eisentuer.png`, `-3-bosstor.png`: heute, Runde 1 und schlank, gleiche Kamera, gleiches Licht. Spielfotos auf `main` e6e1877c in einer Kopie, nur die Türmodelle getauscht; die Szene aus 4 m gab es nur in der Kopie. Gebaut mit `tools/bildblatt.py`, unterste Zeile mit `ansichten.py gegenlicht`.
+
+**Dateien:** `fluegel_schlank.py`, `rahmen_schlank.py`; `tueren.py --form voll` baut Runde 1. Relative Pfade löst Blender beim Speichern von Bildern gegen `C:\` auf, deshalb rechnen die Skripte sie selbst um.
+
+---
+
+Fotos der Runde 1 im Spiellicht: Stand `feat/modell-kacheln-1543`, darin nur die Türmodelle getauscht.
 
 ## Kurzauftrag
 
@@ -40,7 +76,7 @@ Stand 2026-12-25, Probe außerhalb des Spiels. Fotos im Spiellicht: Stand `feat/
 |---|---|---|---|
 | Holztür | 1280 | 256 × 256 | 768 |
 | Eisentür mit Schloss | 808 (Blatt 608, Schloss 200) | 512 × 256 | 416 |
-| Bosstor | 1560 | 512 × 256 | 744 |
+| Bosstor | 1560 | 512 × 256 | 732 |
 | Rahmen Holz / Eisen / Boss | 512 / 488 / 1000 | 512 × 256 | |
 
 - Dichte der Flügel 62 bis 64 Pixel je Meter; alle 15 Dateien ohne offene Kante; Rahmen nur in Farben der Hauptpalette.
@@ -51,7 +87,7 @@ Stand 2026-12-25, Probe außerhalb des Spiels. Fotos im Spiellicht: Stand `feat/
 
 ## Schwächen
 
-- Mehr Dreiecke als der Bestand, über dem Richtwert von 400; eine Ausnahme ist in der Art Bible noch nicht eingetragen.
+- Mehr Dreiecke als der Bestand, über dem Richtwert von 400; vom Menschen als zu viel abgelehnt (siehe Runde 2).
 - Griffe der Holztür klein und zum Teil vom Text „[F] Open“ verdeckt.
 - Neben der Wendesäule bleibt oben eine kleine Kerbe zwischen Säule und Blatt, sonst schnitte der Kopf beim Öffnen in den Bogen.
 - Der Sturz der Eisentür liegt aus 2 m über dem Bild; dort wirkt der Rahmen als schlichter Kasten.

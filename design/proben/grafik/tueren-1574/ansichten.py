@@ -4,7 +4,7 @@
 
 vier      je Tuer vorn, Seite (nur der Fluegel), hinten, schraeg oben halb offen
 schwenk   je Tuer sechs Stellungen von oben ohne Sturzfeld, beide Richtungen
-gegenlicht  geschlossen, Tuer schwarz, dahinter eine weisse Wand: jede Luecke leuchtet; Auge 1,6 m hoch, 2,5 m davor,
+gegenlicht  geschlossen, Tuer abgedunkelt, dahinter eine leuchtende Wand: jede Luecke strahlt; Auge 1,6 m hoch, 2,5 m davor,
           mittig und 0,7 m seitlich
 nachbarn  Holztuer und Eisentuer im selben Massstab zwischen Fallgitter und Wandgrab aus dem Bestand"""
 import math
@@ -119,23 +119,22 @@ def main():
     elif WAS == "gegenlicht":
         for art, (t, r) in TUEREN.items():
             cam = leeren()
-            teile = laden(MODELLE, t, ohne=("lock",)) + laden(MODELLE, r)
-            schwarz = bpy.data.materials.new("schwarz")
-            schwarz.use_nodes = True
-            schwarz.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0, 0, 0, 1)
-            schwarz.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0
-            for o in teile:
-                if o.type == "MESH":
-                    o.data.materials.clear()
-                    o.data.materials.append(schwarz)
+            for o in laden(MODELLE, t, ohne=("lock",)) + laden(MODELLE, r):
+                for m in o.data.materials if o.type == "MESH" else ():
+                    rng = next(n for n in m.node_tree.nodes if n.type == "MAP_RANGE")
+                    rng.inputs[3].default_value, rng.inputs[4].default_value = 0.05, 0.16
             s = bpy.context.scene
-            s.world.node_tree.nodes["Background"].inputs[0].default_value = (0.004, 0.004, 0.006, 1)
-            bpy.ops.mesh.primitive_plane_add(size=6, location=(0, 2.5, 3), rotation=(math.pi / 2, 0, 0))
-            hell = bpy.data.materials.new("hell")
-            hell.use_nodes = True
-            hell.node_tree.nodes["Principled BSDF"].inputs["Emission Color"].default_value = (1, 0.95, 0.8, 1)
-            hell.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 1.0
-            bpy.context.object.data.materials.append(hell)
+            s.world.node_tree.nodes["Background"].inputs[0].default_value = (0, 0, 0, 1)
+            halb = 2.0 if art == "boss" else 1.0
+            for name, staerke, groesse, ort in (("hell", 1.0, 30, (0, 2.5, 15)), ("l", 0.0, 20, (-10 - halb, 0, 10)), ("r", 0.0, 20, (10 + halb, 0, 10)),
+                                                ("o", 0.0, 20, (0, 0, 10 + (6.0 if art == "boss" else 3.5)))):
+                bpy.ops.mesh.primitive_plane_add(size=groesse, location=ort, rotation=(math.pi / 2, 0, 0))
+                mat = bpy.data.materials.new(name)
+                mat.use_nodes = True
+                p = mat.node_tree.nodes["Principled BSDF"].inputs
+                p["Base Color"].default_value, p["Specular IOR Level"].default_value = (0, 0, 0, 1), 0
+                p["Emission Color"].default_value, p["Emission Strength"].default_value = (1, 0.92, 0.7, 1), staerke
+                bpy.context.object.data.materials.append(mat)
             s.cycles.samples = 16
             for i, x in enumerate((0, 0.7)):
                 cam.data.type, cam.data.sensor_fit, cam.data.angle = "PERSP", "HORIZONTAL", math.radians(50)

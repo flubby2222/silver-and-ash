@@ -4,8 +4,9 @@
           [--form schlank|voll]
 
 Dateien wie im Spiel: door_normal, door_locked (leaf + lock; Eisentuer = dieselbe Datei ohne lock), door_boss,
-door_frame_{normal,locked,boss}_{a,b,c,d}. --form schlank (Vorgabe): hoechstens 400 Dreiecke je Datei (*_schlank.py); voll: die erste Runde (808 bis 1560 je Tuer, 488 bis
-1000 je Rahmen), vom Menschen als zu viel abgelehnt. Alles per Skript, nichts heruntergeladen."""
+door_frame_{normal,locked,boss}_{a,b,c,d}.
+--form schlank (Vorgabe): hoechstens 400 Dreiecke je Datei (*_schlank.py); voll: die erste Runde (808 bis 1560 je Tuer, 488
+bis 1000 je Rahmen), vom Menschen als zu viel abgelehnt. Alles per Skript, nichts heruntergeladen."""
 import os
 import sys
 
