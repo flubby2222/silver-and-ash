@@ -40,6 +40,7 @@ public class PhotoSceneTests
     [InlineData("menu-levelup-equipment", PhotoMenu.LevelUp)]
     [InlineData("menu-settings-gif", PhotoMenu.Settings)]
     [InlineData("menu-end", PhotoMenu.End)]
+    [InlineData("menu-sample", PhotoMenu.Sample)]
     public void The_menu_scenes_show_their_menu(string name, PhotoMenu menu)
     {
         Assert.Equal(menu, Built(name).Menu);
@@ -141,7 +142,7 @@ public class PhotoSceneTests
             "teleporter-in-use", "teleporter-hint", "menu-travel", "menu-travel-sealed", "room-antechamber",
             "equipment-rifle", "equipment-swap", "equipment-common", "equipment-rare", "equipment-epic", "equipment-vampiric", "equipment-axe", "equipment-blade", "equipment-crossbow", "menu-levelup-equipment", "equipment-taken-epic", "equipment-taken-vampiric",
             "effect-card-marked", "effect-card-flame", "effect-card-chill", "effect-card-stun", "effect-card-leech", "effect-inventory", "effect-hud", "effect-hud-2", "effect-taken", "effect-room", // issue #1580
-            "menu-title", "menu-pause", "menu-settings", "menu-settings-gif", "menu-quit", "menu-end", "menu-levelup", "menu-levelup-late",
+            "menu-title", "menu-pause", "menu-settings", "menu-settings-gif", "menu-quit", "menu-sample", "menu-end", "menu-levelup", "menu-levelup-late",
             "ghoul-shotbody-front", "ghoul-shotbody-side",
             "crossbow-skeleton-rest-4m", "crossbow-skeleton-announce-4m", "crossbow-skeleton-announce-2m",
             "crypt-warden-rest-4m", "crypt-warden-announce-4m", "crypt-warden-announce-2m", "crypt-warden-enemy-4m", "crypt-warden-enemy-windup", "crypt-warden-swing-hit", "crypt-warden-swing-recovery", "crypt-warden-enemy-hit", "crypt-warden-enemy-hit-critical", "crypt-warden-ring-release", "crypt-warden-ring-heal", "crypt-warden-ring-heal-three", "crypt-warden-ring-heal-start", "crypt-warden-ring-heal-warden",

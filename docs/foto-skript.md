@@ -134,6 +134,7 @@ dotnet run --project src/SilverAndAsh.Game -- --bench ghoul-4m --hidden
 | `door-level-barred-shut` | dasselbe mit einer geschlossenen Tür des Kampfraums: Ist das Gitter vor den Flügeln zu sehen? (Issue #572) |
 | `menu-title`, `menu-pause`, `menu-settings` | das Titelbild, das Esc-Menü und die Einstellungen (aus dem Esc-Menü) über dem Startraum, gezeichnet wie im Spiel (Issue #349) |
 | `menu-settings-gif` | die Einstellungen mit der GIF-Meldung (F9) darüber bzw. darunter, an derselben Stelle wie im Spiel (Issue #1436) |
+| `menu-sample` | die Musterseite der Menü-Bausteine (Issue #1669, [neue-menues.md](design/neue-menues.md)): Überschrift mit Linie, Liste mit Lanze, um eine Zeile geblätterte Nischen, Schaufenster; kein Fenster des Spiels, nur dieses Foto zeigt sie |
 | `menu-end` | der Endbildschirm eines verlorenen Laufs mit allen Statistikzeilen, auch denen zum Kampf gegen Gorm (Issue #1436); mit `--window 800x600` für 4:3 |
 | `teleporter-locked-3m`, `teleporter-unlocked-3m`, `teleporter-locked-10m`, `teleporter-unlocked-10m` | ein Teleporter gesperrt bzw. freigeschaltet in einer leeren Halle aus 3 m bzw. 10 m, von der Schauseite, Blick auf die Spiegel (Issues #480, #1575) |
 | `teleporter-in-use` | man steht auf dem freigeschalteten Teleporter und schaut in den hohen Spiegel: Flammen hoch, Gang im Glas (Issue #1575) |

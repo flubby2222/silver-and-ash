@@ -153,4 +153,7 @@ public enum PhotoMenu
     Travel,
     LevelUp,
     End,
+
+    /// <summary>The sample page of the menu Bausteine (issue #1669): no window of the game.</summary>
+    Sample,
 }

@@ -23,7 +23,6 @@ internal static class SettingsMenu
     public const int Display = 8;
     public const int Back = 9;
 
-    private static readonly Color Shade = new(0, 0, 0, 160);
 
     /// <summary>The menu of the settings; where its rows sit decides <see cref="MenuLayout.Settings"/>.</summary>
     public static MenuView NewMenu() => new();
@@ -64,7 +63,7 @@ internal static class SettingsMenu
     /// <summary>Draws the settings in the gothic panel (issue #1631): a slider per value, the display in use framed.</summary>
     public static void Draw(MenuView menu, GameSettings settings)
     {
-        MenuArt.Shade(Shade);
+        MenuArt.Shade(MenuArt.Veil);
         var canvas = MenuArt.Canvas;
         MenuArt.Draw(MenuArt.Layout.Settings(canvas, menu.Selected, settings), canvas);
     }
