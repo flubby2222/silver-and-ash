@@ -72,6 +72,7 @@ internal static class CombatFeedbackScenes
         ], KillDistance, WardenDistance);
         return new PhotoSetup(world)
         {
+            ShowsEnemyBars = true,   // the warden's bar under the messages, although the setting is off as delivered (#1578)
             Ticks = KillSwings[^1] + 120,
             Input = tick =>
             {

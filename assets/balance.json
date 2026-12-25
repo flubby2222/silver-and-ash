@@ -166,9 +166,14 @@
     "ricochets": 2                      // times a knife glances off stone before the next stone keeps it (0 = never); a target always stops it
   },
 
-  "combo": {                            // both hands on one target: the second hit is critical (issue #1016, provisional)
-    "window": 1.5,                      // s after a hit in which a hit of the other hand (melee <-> ranged) counts
-    "damageMultiplier": 1.5             // the second hit does 150 % (on top of a headshot); 1 = no bonus
+  "combo": {                            // hits with both hands in turn: more experience per kill, never more damage (issue #1593, provisional)
+    "extraTime": 1,                     // s for the next hit on top of the cooldowns of both weapons in the hands (and of a reload)
+    "firstTierHits": 5,                 // from the 5th hit on ...
+    "firstTierBonus": 0.25,             // ... every kill gives 25 % more experience ...
+    "secondTierHits": 10,
+    "secondTierBonus": 0.5,             // ... from the 10th 50 % ...
+    "thirdTierHits": 15,
+    "thirdTierBonus": 0.75              // ... from the 15th 75 %. With a multi-kill only the higher bonus counts
   },
 
   "dummy": {

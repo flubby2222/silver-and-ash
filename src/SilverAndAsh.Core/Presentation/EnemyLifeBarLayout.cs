@@ -89,11 +89,10 @@ public static class EnemyLifeBarLayout
     };
 
     /// <summary>
-    /// True if an enemy of <paramref name="enemyClass"/> shows a bar: an ordinary one only with the setting on, an elite
-    /// and an elite plus always, the boss never.
+    /// True if an enemy of <paramref name="enemyClass"/> shows a bar: only with the setting on (issue #1578), and then
+    /// every class of the table above - the boss never.
     /// </summary>
-    public static bool ShowsBar(EnemyClass enemyClass, bool ordinaryBarsOn) =>
-        Styles.ContainsKey(enemyClass) && (enemyClass != EnemyClass.Normal || ordinaryBarsOn);
+    public static bool ShowsBar(EnemyClass enemyClass, bool barsOn) => barsOn && Styles.ContainsKey(enemyClass);
 
     /// <summary>Width of the bar in picture pixels: the near width up to <see cref="NearMetres"/>, the far width from <see cref="FarMetres"/>, in between a straight line.</summary>
     public static int WidthPx(EnemyClass enemyClass, float distance) =>
@@ -117,8 +116,8 @@ public static class EnemyLifeBarLayout
     /// alive and out, whose class shows a bar (<see cref="ShowsBar"/>), that stands within <see cref="LimitMetres"/>, in front
     /// of the camera and not behind a wall (<see cref="ShowroomLabelSight"/>, as the status timers).
     /// </summary>
-    public static IReadOnlyList<EnemyLifeBar> Of(GameWorld world, Vector3 eye, Vector3 forward, bool ordinaryBarsOn) =>
-        Of(world, eye, forward, ordinaryBarsOn, null);
+    public static IReadOnlyList<EnemyLifeBar> Of(GameWorld world, Vector3 eye, Vector3 forward, bool barsOn) =>
+        Of(world, eye, forward, barsOn, null);
 
     /// <summary>
     /// The same, with the bar standing as high above the head as the timers of the status effects do
@@ -127,7 +126,7 @@ public static class EnemyLifeBarLayout
     /// arrived in the picture (<see cref="HeldBlows.StandOf"/>, issue #1541): its bar stays where it was.
     /// </summary>
     public static IReadOnlyList<EnemyLifeBar> Of(
-        GameWorld world, Vector3 eye, Vector3 forward, bool ordinaryBarsOn, IReadOnlyDictionary<int, float>? timerLift,
+        GameWorld world, Vector3 eye, Vector3 forward, bool barsOn, IReadOnlyDictionary<int, float>? timerLift,
         Func<int, LastStand?>? standOf = null)
     {
         ArgumentNullException.ThrowIfNull(world);
@@ -135,7 +134,7 @@ public static class EnemyLifeBarLayout
         foreach (var enemy in world.Enemies)
         {
             var stand = enemy.IsDead ? standOf?.Invoke(enemy.Id) : null;
-            if ((enemy.IsDead && stand is null) || enemy.IsHidden || !ShowsBar(enemy.Class, ordinaryBarsOn))
+            if ((enemy.IsDead && stand is null) || enemy.IsHidden || !ShowsBar(enemy.Class, barsOn))
             {
                 continue;
             }
