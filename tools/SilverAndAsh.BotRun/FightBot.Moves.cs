@@ -32,12 +32,15 @@ internal sealed partial class FightBot
 
     private readonly FightThreats _threats;
     private readonly FightMover _mover;
-    private int _side = 1;
+    private readonly CircleCourse _course = new();
     private Vector2? _lastEvasion;
     private Vector2 _dodgeWay;
     private bool _mayDodge;
     private bool _pressedJump;
     private bool _pressedDash;
+
+    /// <summary>How often the way round was turned so far, by rule.</summary>
+    public CircleTurns CircleTurns => _course.Turns;
 
     // Waiting (to reload) with an enemy in sight: the bot keeps going round it.
     private PlayerInput Hold(Player player, ITarget? target, bool reload)
@@ -58,14 +61,13 @@ internal sealed partial class FightBot
         var here = Flat(player.Position);
         var at = Flat(target.Body.Position);
         var preferred = CircleDistance(target);
-        var side = FightCircle.Side(
-            _side, here, at, preferred, end => IsFree(player, end), end => Openness(player, end), FrontOf(target));
+        var side = _course.Next(
+            _world.Ticks, here, at, preferred, end => IsFree(player, end), end => Openness(player, end), FrontOf(target));
         if (side == 0)
         {
             return input;
         }
 
-        _side = side;
         return input with { Move = ToMove(player, FightCircle.Direction(here, at, preferred, side)) };
     }
 

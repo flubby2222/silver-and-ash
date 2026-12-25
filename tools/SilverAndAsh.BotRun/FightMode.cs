@@ -26,6 +26,9 @@ internal sealed record FightResult(
     /// <summary>What the kills gave and how far the combo came (issue #1593); null leaves it out of the line.</summary>
     public KillExperience? Experience { get; init; }
 
+    /// <summary>How often the bot turned round its targets, by rule (issue #1514); printed in a line of its own.</summary>
+    public CircleTurns Circle { get; init; }
+
     public bool Won => End == FightEnd.Won;
 
     public string Line() => string.Create(CultureInfo.InvariantCulture,
@@ -148,6 +151,7 @@ internal sealed class FightMode
             {
                 var result = Fight(zero, seed, weapon, report);
                 Console.WriteLine(result.Line());
+                Console.WriteLine($"seed {seed} {weapon}: {result.Circle.Text()}");
                 var (won, played) = _tally.GetValueOrDefault(weapon);
                 _tally[weapon] = (won + (result.Won ? 1 : 0), played + 1);
                 report.Count($"{weapon}: {Outcome(result)}");
@@ -233,6 +237,7 @@ internal sealed class FightMode
             PlaceOf(world), lastDamage, world.Statistics.DamageTaken, world.Statistics.DamageDealt)
         {
             Experience = BothHands ? kills.Result : null,
+            Circle = bot.CircleTurns,
         };
     }
 

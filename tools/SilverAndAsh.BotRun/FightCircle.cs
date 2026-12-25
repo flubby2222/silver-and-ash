@@ -1,6 +1,82 @@
+using System.Globalization;
 using System.Numerics;
 
 namespace SilverAndAsh.BotRun;
+
+/// <summary>The rule that turns the bot the other way round its target (issue #1514); Stay: none does.</summary>
+internal enum CircleRule
+{
+    Stay,
+    GroundEnds,
+    Back,
+    Open,
+}
+
+/// <summary>
+/// How often each rule turned the bot round in a run, and how many of those turns came within
+/// <see cref="CircleCourse.QuickTicks"/> of the one before - many of them mean the bot trembles instead of going round.
+/// <see cref="Waited"/> counts the ticks it stood because the side it held ended.
+/// </summary>
+internal readonly record struct CircleTurns(int GroundEnds, int Back, int Open, int Quick, int Waited = 0)
+{
+    public CircleTurns With(CircleRule rule, bool quick) => new(
+        GroundEnds + (rule == CircleRule.GroundEnds ? 1 : 0), Back + (rule == CircleRule.Back ? 1 : 0),
+        Open + (rule == CircleRule.Open ? 1 : 0), Quick + (quick ? 1 : 0), Waited);
+
+    public string Text() => string.Create(CultureInfo.InvariantCulture,
+        $"circle turns: ground ends {GroundEnds}, back {Back}, open {Open} | within {CircleCourse.QuickTicks} ticks of the one before {Quick} | ticks waited {Waited}");
+}
+
+/// <summary>
+/// The way round the bot is on: the side and since when. After a turn it holds the new side for
+/// <see cref="HoldTicks"/>, whichever rule turned it. The rules judge the ground 2 m ahead of where the bot stands, and
+/// one step later they can see it the other way: without the hold two of them, or one and itself, take turns tick by tick.
+/// </summary>
+internal sealed class CircleCourse
+{
+    /// <summary>A new side is held this long (ticks) before a rule may turn it again.</summary>
+    public const int HoldTicks = 30;
+
+    /// <summary>A turn this soon (ticks) after the one before counts as quick.</summary>
+    public const int QuickTicks = 12;
+
+    private long? _turnedAt;
+
+    /// <summary>+1 or -1, as for <see cref="FightCircle.Direction"/>.</summary>
+    public int Side { get; private set; } = 1;
+
+    public CircleTurns Turns { get; private set; }
+
+    /// <summary>
+    /// The side to go on at <paramref name="tick"/>, by <see cref="FightCircle.Decide"/>. 0: none - neither side is
+    /// free, or the side held ends here and the bot waits instead of turning back.
+    /// </summary>
+    public int Next(
+        long tick, Vector2 from, Vector2 target, float preferred, Func<Vector2, bool> isFree, Func<Vector2, float> openness,
+        Vector2? front = null)
+    {
+        if (tick - _turnedAt < HoldTicks)
+        {
+            if (isFree(from + (FightCircle.Direction(from, target, preferred, Side) * FightCircle.Probe)))
+            {
+                return Side;
+            }
+
+            Turns = Turns with { Waited = Turns.Waited + 1 };
+            return 0;
+        }
+
+        var (side, rule) = FightCircle.Decide(Side, from, target, preferred, isFree, openness, front);
+        if (side != 0 && side != Side)
+        {
+            Turns = Turns.With(rule, tick - _turnedAt <= QuickTicks);
+            _turnedAt = tick;
+            Side = side;
+        }
+
+        return side;
+    }
+}
 
 /// <summary>
 /// Going round the target instead of standing or walking to and fro (issue #1514): sideways, leaning in or out until the
@@ -42,6 +118,11 @@ internal static class FightCircle
     /// </summary>
     public static int Side(
         int current, Vector2 from, Vector2 target, float preferred, Func<Vector2, bool> isFree, Func<Vector2, float> openness,
+        Vector2? front = null) => Decide(current, from, target, preferred, isFree, openness, front).Side;
+
+    /// <summary><see cref="Side"/>, with the rule that turns the side round.</summary>
+    public static (int Side, CircleRule Rule) Decide(
+        int current, Vector2 from, Vector2 target, float preferred, Func<Vector2, bool> isFree, Func<Vector2, float> openness,
         Vector2? front = null)
     {
         Vector2 Ahead(int side) => from + (Direction(from, target, preferred, side) * Probe);
@@ -49,7 +130,7 @@ internal static class FightCircle
         var there = isFree(Ahead(-current));
         if (!here || !there)
         {
-            return here ? current : there ? -current : 0;
+            return here ? (current, CircleRule.Stay) : there ? (-current, CircleRule.GroundEnds) : (0, CircleRule.Stay);
         }
 
         if (front is { } facing)
@@ -58,17 +139,19 @@ internal static class FightCircle
             var other = Frontness(Ahead(-current) - target, facing);
             if (mine > WellBehind && other < mine - SameFront)
             {
-                return -current;
+                return (-current, CircleRule.Back);
             }
 
             // Otherwise the two rules would turn the side round in turn, tick by tick.
             if (other > mine + SameFront)
             {
-                return current;
+                return (current, CircleRule.Stay);
             }
         }
 
-        return openness(Ahead(-current)) > openness(Ahead(current)) + TurnForOpenness ? -current : current;
+        return openness(Ahead(-current)) > openness(Ahead(current)) + TurnForOpenness
+            ? (-current, CircleRule.Open)
+            : (current, CircleRule.Stay);
     }
 
     // How far in front of the target a spot lies: 1 straight ahead of it, -1 straight behind.
