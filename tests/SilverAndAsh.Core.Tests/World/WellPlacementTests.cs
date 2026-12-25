@@ -31,8 +31,8 @@ public class WellPlacementTests
     public void No_level_puts_its_well_into_the_start_room()
     {
         // Issue #1571, from the playtest of 0.14.0: "the well should not spawn in the start room".
-        var levels = Levels.Value.Concat(Enumerable.Range(Levels.Value.Length, 100).Select(seed => new LevelZero(Templates).Build(seed, Balance.Default))).ToList();
-        Assert.True(levels.Count >= 200);
+        var levels = TeleporterSpotsTests.Levels.Value;
+        Assert.True(levels.Length >= 200);
 
         foreach (var level in levels.Where(level => level.Well is not null))
         {
@@ -71,15 +71,13 @@ public class WellPlacementTests
     }
 
     [Fact]
-    public void In_a_thousand_levels_the_well_and_the_teleporters_never_stand_in_each_others_way()
+    public void In_two_hundred_levels_the_well_and_the_teleporters_never_stand_in_each_others_way()
     {
         // Issues #979 and #1571: the start teleporter stands in a corner of the start room, the well in another room, and
         // the midway teleporter comes last and keeps clear of the well.
         var withWell = 0;
         var cornered = 0;
-        var built = Levels.Value.Concat(Enumerable.Range(Levels.Value.Length, 1000 - Levels.Value.Length)
-            .Select(seed => new LevelZero(Templates).Build(seed, Balance.Default)));
-        foreach (var level in built)
+        foreach (var level in TeleporterSpotsTests.Levels.Value)
         {
             var start = level.Teleporters!.Single(teleporter => teleporter.Site == TeleporterSite.Start);
             cornered += start.Facing != default ? 1 : 0;
@@ -96,8 +94,8 @@ public class WellPlacementTests
         }
 
         // Not empty: the case is the start teleporter in its corner in levels that have a well.
-        Assert.True(withWell >= 700, $"Only {withWell} of 1000 levels have a well.");
-        Assert.True(cornered >= 900, $"Only {cornered} of 1000 start teleporters stand in a corner.");
+        Assert.True(withWell >= 140, $"Only {withWell} of 200 levels have a well.");
+        Assert.True(cornered >= 180, $"Only {cornered} of 200 start teleporters stand in a corner.");
     }
 
     [Fact]

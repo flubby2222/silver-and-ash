@@ -15,7 +15,8 @@ public class TeleporterSpotsTests
 
     private static readonly LevelZero Catacombs = new(Templates);
 
-    private static readonly Lazy<GeneratedLevel[]> Levels = new(() => Enumerable.Range(0, 200)
+    // Built once for this class and for WellPlacementTests: generating is the slow part of both.
+    internal static readonly Lazy<GeneratedLevel[]> Levels = new(() => Enumerable.Range(0, 200)
         .Select(seed => Catacombs.Build(seed, Balance.Default))
         .ToArray());
 
