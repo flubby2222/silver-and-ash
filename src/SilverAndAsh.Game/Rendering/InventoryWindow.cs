@@ -58,8 +58,6 @@ internal static class InventoryWindow
             .Where(place => ShrineDetail.WeaponIn(player, place) is not null)
             .Select(place => new HudPlacedModel(ShrineDetail.WeaponIn(player, place)!.Value, default, TileOf(place)))
             .ToList();
-        MenuArt.Hud?.RenderWeaponTiles(tiles, HudView.PictureSeconds(world));
-
         var canvas = MenuArt.Canvas;
         var layout = MenuArt.Layout;
         var page = layout.Equipment(canvas, player.Bag.Count(place => place is not null));
@@ -69,6 +67,18 @@ internal static class InventoryWindow
             : Mouse(canvas);
         var hoveredPlace = MenuLayout.PlaceAt(page, pointer);
         var hoveredItem = MenuLayout.ItemAt(page, pointer, items.Count);
+
+        // In the window: what the pointer rests on, else the ranged weapon in the hand.
+        var shown = hoveredPlace ?? new InventoryClick(InventoryPlace.Ranged, player.SelectedSlot);
+        var detail = hoveredItem is { } item
+            ? ShrineDetail.OfItem(world, items[item].Kind)
+            : ShrineDetail.OfPlace(world, player, shown);
+
+        var pieces = page.Items.Zip(items, (niche, row) => new HudPlacedPiece(PiecePictures.PieceOf(row.Kind), ItemPicture(niche)))
+            .ToList();
+        MenuArt.Hud?.RenderWeaponTiles(
+            tiles, HudView.PictureSeconds(world), pieces, detail?.Piece.Weapon,
+            detail?.Piece.Item is { } kind ? PiecePictures.PieceOf(kind) : null);
 
         MenuArt.Shade(Shade);
         MenuArt.Draw(page.Frame, canvas);
@@ -84,12 +94,7 @@ internal static class InventoryWindow
             DrawItemNiche(page.Items[i], i < items.Count ? items[i] : null, hoveredItem == i, seconds);
         }
 
-        // In the window: what the pointer rests on, else the ranged weapon in the hand.
-        var shown = hoveredPlace ?? new InventoryClick(InventoryPlace.Ranged, player.SelectedSlot);
-        var detail = hoveredItem is { } item
-            ? ShrineDetail.OfItem(world, items[item].Kind)
-            : ShrineDetail.OfPlace(world, player, shown);
-        DrawWindow(layout, page, detail, shown, seconds);
+        DrawWindow(layout, page, detail, seconds);
 
         foreach (var text in layout.Values(page, CharacterSheet.Stats(world, player), CharacterSheet.Boons(player, world.Balance.Boons)))
         {
@@ -131,7 +136,11 @@ internal static class InventoryWindow
             return;
         }
 
-        MenuArt.Hud?.DrawItemSign(item.Kind, niche, 3);
+        if (MenuArt.Hud?.DrawPieceTile(PiecePictures.PieceOf(item.Kind), ItemPicture(niche)) == false)
+        {
+            MenuArt.Hud.DrawItemSign(item.Kind, niche, 3);
+        }
+
         DrawTierLine(niche, item.Tier, seconds);
         if (item.Count > 1)
         {
@@ -141,8 +150,7 @@ internal static class InventoryWindow
         }
     }
 
-    private static void DrawWindow(
-        MenuLayout layout, EquipmentPage page, ShrineDetail? detail, InventoryClick place, float seconds)
+    private static void DrawWindow(MenuLayout layout, EquipmentPage page, ShrineDetail? detail, float seconds)
     {
         var window = page.Window;
         MenuArt.DrawSprite("window", window, Color.White);
@@ -153,14 +161,7 @@ internal static class InventoryWindow
 
         var tier = TierColours.Of(detail.Piece.Tier, seconds);
         MenuArt.DrawSprite("window_glow", window, tier);
-        if (detail.Piece.Weapon is { } kind)
-        {
-            MenuArt.Hud?.DrawWeaponTile(kind, TileOf(place), new HudRect((int)window.CentreX - 80, (int)window.Y + 50, 160, 120));
-        }
-        else
-        {
-            MenuArt.Hud?.DrawItemSign(detail.Piece.Item!.Value, new MenuRect(window.X, window.Y + 40, window.Width, 140), 8);
-        }
+        DrawInWindow(window, detail.Piece);
 
         var texts = layout.Window(page, detail);
         MenuArt.DrawText(texts.Name, tier);
@@ -179,6 +180,32 @@ internal static class InventoryWindow
             }
         }
     }
+
+    // The piece large in the window: its turning model, twice the pixels of its picture, or its flat sign without one.
+    private static void DrawInWindow(MenuRect window, Equipment piece)
+    {
+        var hud = MenuArt.Hud;
+        if (hud?.WeaponPictures is not { } pictures)
+        {
+            return;
+        }
+
+        var tile = new HudRect((int)window.CentreX - 80, (int)window.Y + 50, 160, 120);
+        if (piece.Weapon is { } weapon && !pictures.Loaded.Contains(weapon))
+        {
+            hud.DrawWeaponTile(weapon, 0, tile);
+        }
+        else if (piece.Item is { } item && !pictures.LoadedPieces.Contains(PiecePictures.PieceOf(item)))
+        {
+            hud.DrawItemSign(item, new MenuRect(window.X, window.Y + 40, window.Width, 140), 8);
+        }
+        else
+        {
+            hud.DrawWindowPicture(tile);
+        }
+    }
+
+    private static HudRect ItemPicture(MenuRect niche) => new((int)niche.CentreX - 26, (int)niche.CentreY - 19, 52, 39);
 
     private static void DrawTierLine(MenuRect niche, ItemTier tier, float seconds) =>
         Raylib.DrawRectangleRec(

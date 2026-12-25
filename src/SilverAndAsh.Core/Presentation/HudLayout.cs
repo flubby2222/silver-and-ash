@@ -65,6 +65,9 @@ public sealed record HudPicture(IReadOnlyList<HudPlacedPart> Parts, IReadOnlyLis
     /// <summary>The weapons shown as their turning model (issue #838), drawn after the parts and under the reload veils.</summary>
     public IReadOnlyList<HudPlacedModel> Models { get; init; } = [];
 
+    /// <summary>The items, the coin and the key shown as their turning models (issue #1632).</summary>
+    public IReadOnlyList<HudPlacedPiece> Pieces { get; init; } = [];
+
     /// <summary>The body of the Gothic panel behind the quick swap (issue #1634), drawn under everything else; null while closed.</summary>
     public MenuRect? QuickSwapPanel { get; init; }
 
@@ -252,14 +255,16 @@ public sealed class HudLayout
     /// The weapons the game can draw as their turning model (issue #838): they get a <see cref="HudPlacedModel"/>
     /// instead of their flat sign. None while null.
     /// </param>
-    public HudPicture Arrange(HudReadout readout, string? toast, HudCanvas canvas, IReadOnlySet<WeaponKind>? turning = null)
+    public HudPicture Arrange(HudReadout readout, string? toast, HudCanvas canvas, IReadOnlySet<WeaponKind>? turning = null,
+        IReadOnlySet<PicturePiece>? pieces = null)
     {
         ArgumentNullException.ThrowIfNull(readout);
+        pieces ??= System.Collections.Frozen.FrozenSet<PicturePiece>.Empty;
         var picture = new Builder(this);
 
         if (!readout.IsInventoryOpen)
         {
-            ArrangeBottom(picture, readout, canvas, turning);
+            ArrangeBottom(picture, readout, canvas, turning, pieces);
         }
 
         var topLeftRight = ArrangeLevel(picture, readout);
@@ -268,7 +273,7 @@ public sealed class HudLayout
             ArrangeBoss(picture, boss, canvas, topLeftRight + Spacing);
         }
 
-        ArrangeCurrency(picture, readout, canvas);
+        ArrangeCurrency(picture, readout, canvas, pieces);
         if (toast is not null)
         {
             ArrangeToast(picture, toast, readout.IsInventoryOpen ? ToastUnderShrine(canvas) : ToastCorner(readout.IsMenuPageOpen, canvas));
@@ -277,6 +282,7 @@ public sealed class HudLayout
         return new HudPicture(picture.Parts, picture.Texts)
         {
             ReloadVeils = picture.Veils, Models = picture.Models,
+            Pieces = picture.Pieces,
             QuickSwapPanel = picture.QuickSwapPanel, TierLines = picture.TierLines,
         };
     }
@@ -331,9 +337,10 @@ public sealed class HudLayout
     }
 
     // What the bottom of the HUD shows; nothing of it while the equipment page is open (issue #1632).
-    private void ArrangeBottom(Builder picture, HudReadout readout, HudCanvas canvas, IReadOnlySet<WeaponKind>? turning)
+    private void ArrangeBottom(
+        Builder picture, HudReadout readout, HudCanvas canvas, IReadOnlySet<WeaponKind>? turning, IReadOnlySet<PicturePiece> pieces)
     {
-        ArrangeItems(picture, readout.Items, canvas);
+        ArrangeItems(picture, readout.Items, canvas, pieces);
         ArrangeStamina(picture, readout, canvas);
         if (readout.IsDead)
         {
@@ -358,7 +365,7 @@ public sealed class HudLayout
     }
 
     // Bottom left: one frame per item, as many as fit before the stamina frame; more items end in a "+N" frame.
-    private void ArrangeItems(Builder picture, IReadOnlyList<ItemKind> items, HudCanvas canvas)
+    private void ArrangeItems(Builder picture, IReadOnlyList<ItemKind> items, HudCanvas canvas, IReadOnlySet<PicturePiece> pieces)
     {
         if (items.Count == 0)
         {
@@ -376,6 +383,10 @@ public sealed class HudLayout
             if (i >= shown)
             {
                 picture.CentredText(string.Create(CultureInfo.InvariantCulture, $"+{items.Count - shown}"), ground, 1, HudTextColor.Main);
+            }
+            else if (pieces.Contains(PiecePictures.PieceOf(items[i])))
+            {
+                picture.Pieces.Add(new HudPlacedPiece(PiecePictures.PieceOf(items[i]), FourToThree(ground)));
             }
             else if (IconOf(items[i]) is { } icon)
             {
@@ -755,7 +766,7 @@ public sealed class HudLayout
     }
 
     // Top right: silver behind its coin, keys behind the key - two signs with their numbers, spread over the ground.
-    private void ArrangeCurrency(Builder picture, HudReadout readout, HudCanvas canvas)
+    private void ArrangeCurrency(Builder picture, HudReadout readout, HudCanvas canvas, IReadOnlySet<PicturePiece> pieces)
     {
         var body = _parts["frame_currency"].Body;
         var ground = picture.Frame("frame_currency", canvas.Width - Spacing - body.Width, Spacing).Inset(Rim);
@@ -773,12 +784,35 @@ public sealed class HudLayout
         var keysWidth = key.Width + SignGap + TextSize(keys, keysScale).Width;
         var xs = Spread(ground.X, ground.Width, [silverWidth, keysWidth]);
 
-        picture.Part("icon_coin", xs[0], Spread(ground.Y, ground.Height, [coin.Height])[0]);
+        Sign(picture, pieces, PicturePiece.Coin, "icon_coin", xs[0], Spread(ground.Y, ground.Height, [coin.Height])[0]);
         picture.Text(silver, xs[0] + coin.Width + SignGap, Spread(ground.Y, ground.Height, [TextSize(silver, silverScale).Height])[0],
             silverScale, HudTextColor.Main);
-        picture.Part("icon_key", xs[1], Spread(ground.Y, ground.Height, [key.Height])[0]);
+        // The turning key is as high as the coin; its flat sign is half that.
+        Sign(picture, pieces, PicturePiece.Key, "icon_key", xs[1], Spread(ground.Y, ground.Height, [key.Height])[0]);
         picture.Text(keys, xs[1] + key.Width + SignGap, Spread(ground.Y, ground.Height, [TextSize(keys, keysScale).Height])[0],
             keysScale, HudTextColor.Main);
+    }
+
+    // A sign of the currency field: the turning model on a tile round the place of the flat sign, or the flat sign.
+    private void Sign(Builder picture, IReadOnlySet<PicturePiece> pieces, PicturePiece piece, string part, int x, int y)
+    {
+        if (!pieces.Contains(piece))
+        {
+            picture.Part(part, x, y);
+            return;
+        }
+
+        var flat = _parts[part];
+        var (width, height) = (flat.Width + 4, (flat.Width + 4) * 3 / 4);
+        picture.Pieces.Add(new HudPlacedPiece(piece, new HudRect(x - 2, y + ((flat.Height - height) / 2), width, height)));
+    }
+
+    // The widest four-to-three tile in the middle of `ground`.
+    private static HudRect FourToThree(HudRect ground)
+    {
+        var width = Math.Min(ground.Width, ground.Height * 4 / 3);
+        var height = width * 3 / 4;
+        return new HudRect(ground.X + ((ground.Width - width) / 2), ground.Y + ((ground.Height - height) / 2), width, height);
     }
 
     // Where the toast's frame has its top left corner: above the bottom left, clear of the item frames' ornament. An
@@ -837,6 +871,8 @@ public sealed class HudLayout
         public List<HudTierLine> TierLines { get; } = [];
 
         public List<HudPlacedModel> Models { get; } = [];
+
+        public List<HudPlacedPiece> Pieces { get; } = [];
 
         // The part with its top left corner at a place of the canvas.
         public HudPlacedPart Part(string name, int x, int y, int? width = null)

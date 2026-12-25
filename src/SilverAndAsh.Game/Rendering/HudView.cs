@@ -68,13 +68,31 @@ internal sealed class HudView : IDisposable
     /// Renders the turning pictures of <paramref name="shown"/> for the tiles drawn next with
     /// <see cref="DrawWeaponTile"/>. Call outside of 2D mode.
     /// </summary>
-    public void RenderWeaponTiles(IReadOnlyList<HudPlacedModel> shown, double seconds)
+    public void RenderWeaponTiles(
+        IReadOnlyList<HudPlacedModel> shown, double seconds, IReadOnlyList<HudPlacedPiece>? pieces = null,
+        WeaponKind? inWindow = null, PicturePiece? pieceInWindow = null)
     {
-        if (shown.Count > 0)
+        if (shown.Count > 0 || pieces is { Count: > 0 } || inWindow is not null || pieceInWindow is not null)
         {
-            WeaponPictures?.Render(shown, seconds);
+            WeaponPictures?.Render(shown, seconds, pieces, inWindow, pieceInWindow);
         }
     }
+
+    /// <summary>Draws the turning picture rendered for <paramref name="piece"/> on <paramref name="tile"/>, or nothing without its model.</summary>
+    public bool DrawPieceTile(PicturePiece piece, HudRect tile)
+    {
+        if (WeaponPictures is not { } pictures || !pictures.LoadedPieces.Contains(piece))
+        {
+            return false;
+        }
+
+        pictures.Draw(piece, new Rectangle(tile.X, tile.Y, tile.Width, tile.Height));
+        return true;
+    }
+
+    /// <summary>Draws the large turning picture of the inventory's window on <paramref name="tile"/>.</summary>
+    public void DrawWindowPicture(HudRect tile) =>
+        WeaponPictures?.DrawWindow(new Rectangle(tile.X, tile.Y, tile.Width, tile.Height));
 
     /// <summary>
     /// Draws the picture of <paramref name="kind"/> on <paramref name="tile"/> (in the pixels of the 2D mode that is
@@ -194,10 +212,10 @@ internal sealed class HudView : IDisposable
         }
 
         var canvas = HudCanvas.For(pictureWidth);
-        var picture = _layout.Arrange(readout, _toast, canvas, WeaponPictures?.Loaded);
+        var picture = _layout.Arrange(readout, _toast, canvas, WeaponPictures?.Loaded, WeaponPictures?.LoadedPieces);
         var screen = Letterbox.Fit(pictureWidth, pictureHeight, Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
         var camera = new Camera2D(new Vector2(screen.X, screen.Y), Vector2.Zero, 0f, screen.Width / canvas.Width);
-        RenderWeaponTiles(picture.Models, PictureSeconds(world));
+        RenderWeaponTiles(picture.Models, PictureSeconds(world), picture.Pieces);
 
         Raylib.BeginMode2D(camera);
         if (picture.QuickSwapPanel is { } panel)
@@ -213,6 +231,11 @@ internal sealed class HudView : IDisposable
         foreach (var model in picture.Models)
         {
             DrawWeaponTile(model.Kind, model.Place, model.Area);
+        }
+
+        foreach (var piece in picture.Pieces)
+        {
+            DrawPieceTile(piece.Piece, piece.Area);
         }
 
         foreach (var line in picture.TierLines)
