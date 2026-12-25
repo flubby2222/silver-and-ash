@@ -1,4 +1,5 @@
-"""Prueft eine Textur (PNG) gegen die Regeln der Art Bible: Groesse, Farbzahl und ob jede Farbe in der Hauptpalette liegt.
+"""Prueft eine Textur (PNG) gegen die Regeln der Art Bible: Groesse, Farbzahl und ob jede Farbe in der Hauptpalette liegt
+(bei Waffen: in der Waffenpalette).
 
 Reines Python (zlib), kein Blender, kein NumPy. Liest 8-Bit-PNGs mit RGB oder RGBA, ohne Interlacing.
 
@@ -10,14 +11,15 @@ Aufruf (aus dem Repository-Wurzelverzeichnis):
   --groesse      Breite und Hoehe muessen genau so gross sein; 0 = nicht pruefen
   --extra        zusaetzlich erlaubte Farben, die nicht in der Palette stehen (z. B. eine gemeldete Hautreihe);
                  sie werden im Bericht eigens gezaehlt, damit die Abweichung sichtbar bleibt
-  --waffe        die Textur gehoert zu einer Waffe: dann sind auch die Waffenreihen (WAFFENREIHEN unten) erlaubt
+  --waffe        die Textur gehoert zu einer Waffe: dann gilt NUR die Waffenpalette (assets/palette/waffenpalette.json)
+                 statt Hauptpalette und Zusatzreihen
   --alle         jede Farbe mit Reihe und Stufe und Anteil auflisten
 
 Zusatzreihen (ZUSATZREIHEN unten) sind vom Menschen angenommene Reihen, die noch nicht in hauptpalette.json stehen
 (Art Bible, Abschnitt Palette). Sie gelten als erlaubt und werden im Bericht eigens gezaehlt.
 
-Waffenreihen (WAFFENREIHEN unten, Art Bible "Farben" Regel 10) sind mit dem Urteil zu Gewehr und Donnerbuechse (#1378) erlaubt,
-aber nur fuer Waffen: ohne --waffe bleiben ihre Farben fremd.
+Die Waffenpalette (Art Bible "Farben" Regel 10) ist die einzige Quelle der Waffenfarben. Ohne --waffe bleiben ihre Farben
+fremd, soweit sie nicht auch in der Hauptpalette stehen.
 
 Ausgabe: je Farbe die Palettenreihe und Stufe, dazu "OK" oder "FEHLER". Rueckgabewert 1, wenn eine Regel verletzt ist.
 """
@@ -85,15 +87,7 @@ ZUSATZREIHEN = {
 }
 
 
-# Fuer Waffen angenommen (2026-12-23, #1378), nicht in hauptpalette.json (Art Bible, Farben, Regel 10)
-WAFFENREIHEN = {
-    "Waffe Holz": [(46, 31, 22), (58, 39, 27), (67, 45, 30), (73, 49, 33), (81, 54, 37), (91, 61, 41), (106, 71, 49)],
-    "Waffe Stahl": [(33, 31, 36), (55, 52, 59), (69, 65, 71), (93, 90, 95), (111, 111, 117), (128, 128, 136), (168, 170, 181)],
-    "Waffe Silber": [(55, 52, 59), (93, 90, 95), (128, 128, 136), (150, 148, 151), (168, 170, 181), (193, 196, 209), (235, 233, 225)],
-    "Waffe Messing": [(38, 29, 22), (60, 45, 28), (83, 62, 36), (106, 80, 45), (129, 98, 56), (154, 120, 71), (194, 161, 106)],
-    "Waffe Feuerstein": [(110, 103, 92), (150, 148, 151), (175, 165, 146)],
-    "Waffe Schwarz": [(14, 12, 14)],
-}
+WAFFENPALETTE = os.path.join(ROOT, "assets", "palette", "waffenpalette.json")
 
 
 def palette_farben(pfad):
@@ -106,10 +100,19 @@ def palette_farben(pfad):
     return farben
 
 
-def zusatz_farben(pal, reihen=ZUSATZREIHEN, art="Zusatzreihe"):
+def zusatz_farben(pal):
     """Farben der Zusatzreihen, die nicht schon in der Palette stehen -> 'Reihe Stufe'."""
-    return {tuple(f): "%s %d (%s)" % (n, i, art) for n, r in reihen.items() for i, f in enumerate(r)
+    return {tuple(f): "%s %d (Zusatzreihe)" % (n, i) for n, r in ZUSATZREIHEN.items() for i, f in enumerate(r)
             if tuple(f) not in pal}
+
+
+def waffen_farben(pfad=WAFFENPALETTE):
+    """Alle Farben der Waffenpalette -> 'Reihe Stufe'."""
+    farben = {}
+    for reihe in json.load(open(pfad, encoding="utf-8"))["reihen"]:
+        for stufe, f in enumerate(reihe["farben"]):
+            farben.setdefault(tuple(f), "%s %d" % (reihe["name"], stufe))
+    return farben
 
 
 def main(argv=None):
@@ -123,9 +126,9 @@ def main(argv=None):
     ap.add_argument("--alle", action="store_true")
     a = ap.parse_args(argv)
     w, h, pixel = png_lesen(a.bild)
-    pal = palette_farben(a.palette)
-    zusatz = zusatz_farben(pal)
-    waffe = zusatz_farben(pal, WAFFENREIHEN, "Waffenreihe") if a.waffe else {}
+    pal = {} if a.waffe else palette_farben(a.palette)
+    zusatz = {} if a.waffe else zusatz_farben(pal)
+    waffe = waffen_farben() if a.waffe else {}
     extra = {}
     for i, t in enumerate(x for x in a.extra.split(";") if x.strip()):
         extra[tuple(int(v) for v in t.split(","))] = "extra %d" % i
@@ -146,7 +149,7 @@ def main(argv=None):
           % (os.path.basename(a.bild), w, h, len(zahl), sum(1 for f in zahl if f in pal), n_zusatz,
              sum(1 for f in zahl if f in extra and f not in pal and f not in zusatz), 100.0 * n_extra / len(pixel),
              len(fremd))
-          + (", %d aus Waffenreihen" % sum(1 for f in zahl if f in waffe) if a.waffe else ""))
+          + (", %d aus der Waffenpalette" % sum(1 for f in zahl if f in waffe) if a.waffe else ""))
     if a.alle:
         for f, n in sorted(zahl.items(), key=lambda kv: -kv[1]):
             print("  %-16s %-20s %5.1f %%" % (f, pal.get(f) or zusatz.get(f) or waffe.get(f) or extra.get(f) or "FREMD", 100.0 * n / len(pixel)))
