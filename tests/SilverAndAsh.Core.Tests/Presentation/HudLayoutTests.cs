@@ -342,6 +342,18 @@ public class HudLayoutTests
         Assert.Equal(gap, Body("frame_boss").Y);
     }
 
+    [Fact]
+    public void The_gold_niche_of_the_chosen_weapon_is_drawn_over_its_neighbours_posts()
+    {
+        // Issue #1632: the arcade shares posts; the chosen one must be drawn last, or a neighbour cuts into its gold.
+        var fields = Arrange(Busy()).Parts.Where(part => part.Name.StartsWith("frame_weapon", StringComparison.Ordinal)).ToList();
+
+        Assert.Equal(4, fields.Count);
+        var chosen = Assert.Single(fields, part => part.Name.EndsWith("_active", StringComparison.Ordinal));
+        Assert.Equal(fields[^1], chosen);
+        Assert.NotEqual(fields.Max(part => part.X), chosen.X);
+    }
+
     [Theory]
     [MemberData(nameof(PictureWidths))]
     public void Frames_in_a_row_keep_the_spacing_between_their_bodies(int pictureWidth)
@@ -363,9 +375,11 @@ public class HudLayoutTests
         Assert.Equal(4, rows["weapons"].Count);
         foreach (var (name, row) in rows)
         {
+            // Issue #1632: the weapon fields are an arcade - neighbours share a post instead of keeping the spacing.
+            var between = name == "weapons" ? -HudLayout.ArcadeOverlap : HudLayout.Spacing;
             for (var i = 1; i < row.Count; i++)
             {
-                Assert.True(row[i].X - row[i - 1].Right == HudLayout.Spacing,
+                Assert.True(row[i].X - row[i - 1].Right == between,
                     $"{name}: frame {i} stands {row[i].X - row[i - 1].Right} from the one before on {canvas}");
             }
         }

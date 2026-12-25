@@ -244,7 +244,8 @@ internal sealed class PhotoRunner
     // What the screen painter needs from the menu variables of the game loop: in photo mode the menus are closed, and a
     // photo of a menu sets the open page for one picture only.
     private ScreenState Screen(bool menuOpen, MenuPage menuPage, bool boonOpen = false, PhotoSetup? setup = null) =>
-        new(menuOpen, boonOpen, menuPage, settings, 0f, setup?.BoonPointed, setup?.InventoryScroll ?? 0, setup?.InventoryPointed, setup?.InventoryItemPointed);
+        new(menuOpen, boonOpen, menuPage, settings, 0f, setup?.BoonPointed, setup?.InventoryPointed, setup?.InventoryItemPointed,
+            setup?.InventoryItemRow ?? 0, setup?.InventoryItemsShown ?? 0);
 
     // Builds a photo scene and ticks it to its moment, one frame per tick: views and banners age exactly as in a
     // game running at 60 frames per second. Then the cursor goes into the corner, so no box of the inventory is

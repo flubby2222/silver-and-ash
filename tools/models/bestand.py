@@ -81,13 +81,16 @@ EXCEPTIONS = [
 # rule 27: portcullis, chests.
 PALETTE_EXCEPTIONS = [
     (r"^(ghoul|ghoul_strong|bat|crossbow_skeleton_.*|gorm|crypt_warden_.*|warden_r6)$", "Ausnahme Palettenregel 4 (Gegner)"),
-    (r"^(blade|blade_hand|blade_fist|blade_fist_hand|blade_whole|club|club_hand|hunters_axe|melee_fist|fist_sleeve|pistol|pistol_hand|old_pistol_hand|rifle|blunderbuss|"
-     r"throwing_knife|throwing_knife_hand|whip_.*|stake_crossbow_.*)$", "Ausnahme Palettenregel 4 (Waffen)"),
+    (r"^(blade|blade_hand|blade_fist_hand|club_hand|pistol_hand|old_pistol_hand|melee_fist|fist_sleeve)$",
+     "Ausnahme Palettenregel 4 (Haende und Aermel)"),
     (r"^chest(_.*)?$", "Ausnahme Palettenregel 4 und Regel 27 (Kisten)"),
     (r"^door_(normal|locked|boss|cracked)$", "Ausnahme Palettenregel 7 (Tuerfluegel)"),
     (r"^portcullis$", "Ausnahme Regel 27 (Fallgitter)"),
     (r"^hunter$", "Ausnahme Palettenregel 4 (Spielfigur)"),
 ]
+# Weapons and their loot are measured against the weapon palette (rule 10), not against the main palette; no exception.
+WEAPONS = (r"^(blade_fist|blade_whole|club|club_drop|hunters_axe|axe_drop|pistol|pistol_drop|rifle|blunderbuss|"
+           r"throwing_knife|throwing_knife_hand|whip_.*|stake_crossbow_.*|crossbow_drop)$")
 # Models that are expected to have more than one texture (checklist G4 notes them as findings, not as rule).
 SHORT = {"Gegner": "Gegner", "Boss": "Boss"}
 
@@ -131,8 +134,8 @@ _texture_cache = {}
 
 
 def measure_texture(png, palette, zusatz):
-    """(width, height, colours, foreign colours) of a PNG; cached by content."""
-    key = hashlib.sha1(png).hexdigest()
+    """(width, height, colours, foreign colours) of a PNG; cached by content and palette."""
+    key = (hashlib.sha1(png).hexdigest(), frozenset(palette))
     if key not in _texture_cache:
         with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f:
             f.write(png)
@@ -184,12 +187,14 @@ def exception_for(name):
     return None
 
 
-def check_model(path, palette, zusatz, herkunft):
+def check_model(path, palette, zusatz, waffen, herkunft):
     """One row: dict with the measured values and a list of deviations."""
     name = os.path.splitext(os.path.basename(path))[0]
     cat = category(name)
     js, blob = read_glb(path)
     tris = count_triangles(js, blob)
+    if re.match(WEAPONS, name):
+        palette, zusatz = waffen, {}
     textures = [measure_texture(png, palette, zusatz) for _, png in embedded_pngs(js, blob)]
     parts = check_closed.check(path)
     open_edges = sum(p[2] for p in parts)
@@ -269,7 +274,8 @@ def build_report(rows, date, models_dir):
            "Stand, sie bricht nichts ab. Fremde Farben (A5) gelten laut Art Bible nur fuer neue und ueberarbeitete Modelle; "
            "die Ausnahmen der Art Bible (Palettenregel 4 und 7, Regel 27) stehen als Vermerk, nicht als Abweichung.", "",
            "Spalten: Dreiecke (G1, G2, W1, D1, P1), Textur (G4, W2, D2, P2: Groesse, Zahl der Texturen, Farben je Textur), "
-           "fremd = Farben ausserhalb der Hauptpalette (A5, mit der Zusatzreihe Haarbraun), geschlossen (A1, "
+           "fremd = Farben ausserhalb der Hauptpalette (A5, mit der Zusatzreihe Haarbraun), bei Waffen und ihrer Beute "
+           "ausserhalb der Waffenpalette (`assets/palette/waffenpalette.json`, Regel 10), geschlossen (A1, "
            "`check_closed.py`), HERKUNFT (A11: die Datei steht als `models/<datei>` in `assets/HERKUNFT.md`).", "",
            "| Modell | Kategorie | Dreiecke | Textur | Texturen | Farben | fremd | geschlossen | HERKUNFT | Abweichung |",
            "|---|---|---:|---|---:|---|---|---|---|---|"]
@@ -322,6 +328,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     palette = textur_pruefen.palette_farben(a.palette)
     zusatz = textur_pruefen.zusatz_farben(palette)
+    waffen = textur_pruefen.waffen_farben()
     herkunft = herkunft_patterns(open(a.herkunft, encoding="utf-8").read())
     if not os.path.isdir(a.models):
         print("Ordner nicht gefunden: %s (Parameter --models)" % a.models, file=sys.stderr)
@@ -330,7 +337,7 @@ def main(argv=None):
     rows = []
     for p in paths:
         try:
-            rows.append(check_model(p, palette, zusatz, herkunft))
+            rows.append(check_model(p, palette, zusatz, waffen, herkunft))
         except Exception as e:  # unreadable .glb: one line in the table instead of a traceback
             rows.append(unreadable_row(p, "%s: %s" % (type(e).__name__, e)))
     report = build_report(rows, a.date, os.path.relpath(a.models, ROOT) if a.models.startswith(ROOT) else a.models)

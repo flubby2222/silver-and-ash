@@ -41,6 +41,7 @@ public static class PhotoScenes
         .. ShowroomStairsScenes(),
         .. ShowroomBossDoorScenes(),
         .. EquipmentScenes(),
+        .. WeaponEffectScenes.All(),
         .. CourseScenes.All(),
         .. WhipScenes.All(),
         .. StakeCrossbowScenes.All(),
@@ -738,24 +739,32 @@ public static class PhotoScenes
             {
                 Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
             }),
-        new("inventory-items", "The equipment page with every item carried, the Iron Flask three times and the Leech twice: each listed once with its number and effect (issue #976).",
+        new("inventory-items", "The equipment page with every item carried, the Iron Flask three times and the Leech twice: one niche each with its number (issues #976, #1632).",
             studio => new PhotoSetup(ManyItems(studio.StartRun()))
             {
                 Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
             }),
-        new("inventory-items-scrolled", "Like inventory-items, the list turned as far down as it goes: on a window too narrow for all lines the last ones are in view (issue #976).",
+        new("inventory-items-many", "The equipment page with fourteen item niches (kinds repeated): two rows in view and the bar (issue #1632).",
             studio => new PhotoSetup(ManyItems(studio.StartRun()))
             {
-                InventoryScroll = Enum.GetValues<ItemKind>().Length,
+                InventoryItemsShown = 14,
                 Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
             }),
-        new("inventory-card-weapon", "The equipment page with the pointer on the rifle in the bag: its card beside the pointer (issue #1576).",
+        new("inventory-items-scrolled", "Like inventory-items-many, turned to the end, the pointer on the last item (issue #1632).",
+            studio => new PhotoSetup(ManyItems(studio.StartRun()))
+            {
+                InventoryItemsShown = 14,
+                InventoryItemRow = 2,
+                InventoryItemPointed = 13,
+                Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
+            }),
+        new("inventory-card-weapon", "The equipment page with the pointer on the rifle in the bag: it stands in the window beside the worn one (issue #1632).",
             studio => new PhotoSetup(FullBag(AllWeapons(studio.StartRun())))
             {
                 InventoryPointed = new InventoryClick(InventoryPlace.Bag, 2),
                 Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
             }),
-        new("inventory-card-item", "The equipment page with the pointer on the second line of the item list: the card of that item (issue #1576).",
+        new("inventory-card-item", "The equipment page with the pointer on the second item niche: the item stands in the window (issue #1632).",
             studio => new PhotoSetup(ManyItems(studio.StartRun()))
             {
                 InventoryItemPointed = 1,

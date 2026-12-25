@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Die lauteren Klaenge (Issue #1582, abgenommene Fassung B): Gorm, Freischalt-Klang der Truhe und Bossmusik.
+"""Die lauteren Klaenge (Issue #1582, abgenommene Fassung B): Gorm und Freischalt-Klang der Truhe.
 
     python tools/audio/lautstaerke.py                    baut sie aus den Originalen (Stand BASIS) nach assets/audio/
     python tools/audio/lautstaerke.py --pruefen          baut neu und vergleicht Byte fuer Byte mit assets/audio/
@@ -9,6 +9,8 @@ danach: python tools/models/checksums.py
 Lauter wird nur die Datei (Verstaerkung, dahinter ein Begrenzer, Spitze bleibt unter der Decke). Werte und Ablauf
 kommen aus dem abgenommenen Probestueck design/proben/audio/laut-1582/bauen.py. "Alles andere 4 dB leiser" steht nicht
 hier, sondern als ein Faktor im Code (SoundBoard.RestVolume, SoundCues.cs).
+Die Bossmusik gehoert seit Issue #1591 nicht mehr dazu (acht Takte laenger): design/proben/audio/bossmusik-1591/bauen.py
+baut sie samt derselben Anhebung; dieses Skript wuerde sie sonst mit der alten Fassung ueberschreiben.
 Die Truhen-Enthuellung gehoert nicht mehr dazu (Issue #1640): neuer Klang, kistenklang.py hebt ihn selbst an (nur
 Verstaerkung, ohne Begrenzer). Sie bleibt im Spiel in der Gruppe "vorne".
 Wer eine dieser Dateien neu erzeugt (monsterklaenge.py, kistenklang.py fuer den Freischalt-Klang, paket1.py tun das schon), schickt sie durch
@@ -38,12 +40,12 @@ def _probe():
 
 
 def gruppe(name):
-    """"gorm", "truhe", "boss" oder None (bleibt, wie sie ist)."""
+    """"gorm", "truhe" oder None (bleibt, wie sie ist)."""
     if name.startswith("p1-gorm-"):
         return "gorm"
     if name == "kiste-freigeschaltet.wav":
         return "truhe"
-    return "boss" if name == "musik-boss-r43.ogg" else None
+    return None
 
 
 def anheben(quelle, ziel):
@@ -54,20 +56,7 @@ def anheben(quelle, ziel):
         return
     probe = _probe()
     mehr, decke = probe.VORSCHLAG["b"][g], probe.DECKE[g]
-    if g == "boss":
-        _boss(probe, quelle, ziel, mehr, decke)
-        return
     (probe.um if g == "gorm" else probe.laute)(quelle, ziel, mehr, decke, ["-c:a", "pcm_s16le", "-ac", "1", *BITGENAU])
-
-
-def _boss(probe, quelle, ziel, mehr, decke):
-    """Ueber eine WAV-Zwischendatei kodiert: direkt aus dem Begrenzer bekommt die OGG-Datei schiefe Zeitstempel und
-    meldet 131 Abtastwerte zu viel - die Sprungmarken der Bossmusik brauchen die Laenge auf den Abtastwert."""
-    mitte = ziel.with_suffix(".mitte.wav")
-    probe.laute(quelle, mitte, mehr, decke, ["-c:a", "pcm_f32le", *BITGENAU])
-    subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-y", "-i", str(mitte), "-c:a", "libvorbis",
-                    "-q:a", "6", *BITGENAU, str(ziel)], check=True, timeout=600)
-    mitte.unlink()
 
 
 def _arbeitsordner():

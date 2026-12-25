@@ -33,6 +33,7 @@ internal sealed class HudView : IDisposable
     private readonly Texture2D _texture;
     private readonly CardPictures _cardPictures;
     private string? _toast;
+    private StatusKind? _toastEffect;
     private float _toastLeft;
     private bool _disposed;
 
@@ -68,13 +69,31 @@ internal sealed class HudView : IDisposable
     /// Renders the turning pictures of <paramref name="shown"/> for the tiles drawn next with
     /// <see cref="DrawWeaponTile"/>. Call outside of 2D mode.
     /// </summary>
-    public void RenderWeaponTiles(IReadOnlyList<HudPlacedModel> shown, double seconds)
+    public void RenderWeaponTiles(
+        IReadOnlyList<HudPlacedModel> shown, double seconds, IReadOnlyList<HudPlacedPiece>? pieces = null,
+        WeaponKind? inWindow = null, PicturePiece? pieceInWindow = null)
     {
-        if (shown.Count > 0)
+        if (shown.Count > 0 || pieces is { Count: > 0 } || inWindow is not null || pieceInWindow is not null)
         {
-            WeaponPictures?.Render(shown, seconds);
+            WeaponPictures?.Render(shown, seconds, pieces, inWindow, pieceInWindow);
         }
     }
+
+    /// <summary>Draws the turning picture rendered for <paramref name="piece"/> on <paramref name="tile"/>, or nothing without its model.</summary>
+    public bool DrawPieceTile(PicturePiece piece, HudRect tile)
+    {
+        if (WeaponPictures is not { } pictures || !pictures.LoadedPieces.Contains(piece))
+        {
+            return false;
+        }
+
+        pictures.Draw(piece, new Rectangle(tile.X, tile.Y, tile.Width, tile.Height));
+        return true;
+    }
+
+    /// <summary>Draws the large turning picture of the inventory's window on <paramref name="tile"/>.</summary>
+    public void DrawWindowPicture(HudRect tile) =>
+        WeaponPictures?.DrawWindow(new Rectangle(tile.X, tile.Y, tile.Width, tile.Height));
 
     /// <summary>
     /// Draws the picture of <paramref name="kind"/> on <paramref name="tile"/> (in the pixels of the 2D mode that is
@@ -90,6 +109,24 @@ internal sealed class HudView : IDisposable
         {
             DrawPart(sign);
         }
+    }
+
+    /// <summary>
+    /// The flat sign of the item <paramref name="kind"/>, <paramref name="scale"/> times as large, in the middle of
+    /// <paramref name="area"/> (the inventory's niches, issue #1632).
+    /// </summary>
+    public void DrawItemSign(ItemKind kind, MenuRect area, int scale)
+    {
+        if (HudLayout.IconOf(kind) is not { } name)
+        {
+            return;
+        }
+
+        var piece = _atlas.Piece(new HudPlacedPart(name, 0, 0, _parts[name].Width));
+        var (width, height) = (piece.Target.Width * scale, piece.Target.Height * scale);
+        var target = new Rectangle(
+            MathF.Round(area.CentreX - (width / 2f)), MathF.Round(area.CentreY - (height / 2f)), width, height);
+        Raylib.DrawTexturePro(_texture, ToRectangle(piece.Source), target, System.Numerics.Vector2.Zero, 0f, Color.White);
     }
 
     /// <summary>
@@ -136,6 +173,7 @@ internal sealed class HudView : IDisposable
         if (PickupToast.TextFor(gameEvent, playerId) is { } text)
         {
             _toast = text;
+            _toastEffect = PickupToast.EffectFor(gameEvent, playerId);
             _toastLeft = ToastSeconds;
         }
     }
@@ -176,10 +214,10 @@ internal sealed class HudView : IDisposable
         }
 
         var canvas = HudCanvas.For(pictureWidth);
-        var picture = _layout.Arrange(readout, _toast, canvas, WeaponPictures?.Loaded);
+        var picture = _layout.Arrange(readout, _toast, canvas, WeaponPictures?.Loaded, _toastEffect, WeaponPictures?.LoadedPieces);
         var screen = Letterbox.Fit(pictureWidth, pictureHeight, Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
         var camera = new Camera2D(new Vector2(screen.X, screen.Y), Vector2.Zero, 0f, screen.Width / canvas.Width);
-        RenderWeaponTiles(picture.Models, PictureSeconds(world));
+        RenderWeaponTiles(picture.Models, PictureSeconds(world), picture.Pieces);
 
         Raylib.BeginMode2D(camera);
         foreach (var part in picture.Parts)
@@ -187,9 +225,24 @@ internal sealed class HudView : IDisposable
             DrawPart(part);
         }
 
+        // Behind the pictures (issue #1580): over the ground of the fields, under the weapons.
+        foreach (var effect in picture.Effects)
+        {
+            WeaponEffectPainter.Draw(effect.Kind, effect.Area, world.Ticks);
+            if (effect.Sign is { } sign)
+            {
+                DrawPart(sign);
+            }
+        }
+
         foreach (var model in picture.Models)
         {
             DrawWeaponTile(model.Kind, model.Place, model.Area);
+        }
+
+        foreach (var piece in picture.Pieces)
+        {
+            DrawPieceTile(piece.Piece, piece.Area);
         }
 
         // The reload veil over the weapon picture (issue #370), inside the frame and shrinking towards the right as the
@@ -205,8 +258,14 @@ internal sealed class HudView : IDisposable
         var shadow = ColorOf(_parts.TextShadow);
         foreach (var text in picture.Texts)
         {
-            PixelText.DrawScaled(text.Text, text.X + 1, text.Top + 1, text.Scale, shadow);
-            PixelText.DrawScaled(text.Text, text.X, text.Top, text.Scale, ColorOf(text.Color));
+            var (x, top) = text.DrawnAt(screen.X, screen.Y, camera.Zoom);
+            PixelText.DrawScaled(text.Text, x + 1, top + 1, text.Scale, shadow);
+            PixelText.DrawScaled(text.Text, x, top, text.Scale, ColorOf(text.Color));
+        }
+
+        foreach (var mark in picture.Marks)
+        {
+            EffectMarkPainter.Draw(mark);
         }
 
         Raylib.EndMode2D();
