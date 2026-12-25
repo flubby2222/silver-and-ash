@@ -100,12 +100,14 @@ Die Abschnitte sind reine Schnitte der unveränderten Datei an Taktgrenzen (120 
 | Abschnitt | Takte | Zeit in der Datei | Folge |
 |---|---|---|---|
 | Phase 1 | 1–8 | 0–16 s | einmal ganz, dann Percussion |
-| Percussion | 25–32 | 48–64 s | einmal (16 s), dann Phase-1-Schleife; dieselben Takte wie die Phase-2-Schleife (#1254) |
+| Percussion (Wechsel-Abschnitt) | 9–16 | 16–32 s | einmal (16 s), dann Phase-1-Schleife; dieselben Takte wie der Riser (#1591, bis dahin Takte 25–32) |
 | Phase-1-Schleife | 3–8 | 4–16 s | einmal (12 s), dann Percussion; so wechseln beide ab, bis Gorm auf die Spannungs-Schwelle fällt; Ausgang an jeder Taktgrenze |
 | Riser | 9–16 | 16–32 s | genau einmal, 16 s, dann Drop |
 | Drop | 17–24 | 32–48 s | einmal, dann Phase-2-Schleife; Gorm wechselt im ersten Tick des Drops die Phase |
 | Phase-2-Schleife | 25–32 | 48–64 s | sich selbst, bis Gorm fällt |
 | Ausklang | 33–34 | 64–68 s | Ende, danach das ältere Boss-Stück `musik-boss` im Bossraum (#1254) |
+
+**Wechsel-Abschnitt der Phase 1 (Regel des Menschen vom 2026-12-25, #1591):** Ohne Spannungs-Schwelle klingt kein Takt des Drops (17–24) und keiner der Phase-2-Schleife (25–32). Nach #1254 liefen hier die Takte 25–32; der Mensch hörte das als Phase-2-Musik. Zwei Nähte entstehen daraus: Am Ende springt Takt 16 zurück auf Takt 3, der angeschwollene Chor bricht dabei ab. Fällt die Schwelle, während der Abschnitt läuft, beginnt der Riser an der nächsten Taktgrenze wieder bei Takt 9. Beides bleibt vorerst ohne Sonderregel; der Mensch hört es im Film.
 
 Spannungs-Schleife und Einstiegstakt entfallen. Ob die Nähte der Schleifen (Takt 8 → 3, Takt 32 → 25) im Spiel gut klingen, beurteilt der Mensch beim Spieltest; die Probe in Runde 5 enthielt beide Nähte je einmal.
 
