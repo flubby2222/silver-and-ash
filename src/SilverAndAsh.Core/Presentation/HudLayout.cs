@@ -67,16 +67,7 @@ public sealed record HudPicture(IReadOnlyList<HudPlacedPart> Parts, IReadOnlyLis
 
     /// <summary>The items, the coin and the key shown as their turning models (issue #1632).</summary>
     public IReadOnlyList<HudPlacedPiece> Pieces { get; init; } = [];
-
-    /// <summary>The body of the Gothic panel behind the quick swap (issue #1634), drawn under everything else; null while closed.</summary>
-    public MenuRect? QuickSwapPanel { get; init; }
-
-    /// <summary>The thin lines in the colour of a weapon's tier under its picture in the quick swap, drawn after the pictures.</summary>
-    public IReadOnlyList<HudTierLine> TierLines { get; init; } = [];
 }
-
-/// <summary>A line in the colour of a tier, in canvas pixels.</summary>
-public readonly record struct HudTierLine(HudRect Area, HudColor Colour);
 
 /// <summary>
 /// A weapon shown as its turning model (issue #838, <see cref="WeaponPicture"/>) on the ground of its field:
@@ -139,20 +130,6 @@ public sealed class HudLayout
 
     /// <summary>The hint under the level while a boon waits to be chosen.</summary>
     public const string LevelUpHint = "[X] to level up";
-
-    /// <summary>The words above the bag of the quick swap (issue #1634): the key held at the left, what a digit does at the right.</summary>
-    public const string QuickSwapHeld = "Hold [Q]";
-
-    /// <summary>See <see cref="QuickSwapHeld"/>.</summary>
-    public const string QuickSwapHint = "Bag: press 1-6 to swap";
-
-    /// <summary>Width of the panel of the quick swap: one of the widths of the Gothic panel (tools/menu/menue_tafel.py).</summary>
-    public const int QuickSwapWidth = 248;
-
-    // Lines from the panel's body to the words, from the words to the ornament of the fields, under the fields; the gap
-    // between two fields.
-    private const int QuickSwapPadding = 5;
-    private const int QuickSwapUnderWords = 3;
 
     /// <summary>
     /// Columns two neighbouring weapon fields share (issue #1632, design A of #1577): the pointed niches stand as an
@@ -283,7 +260,6 @@ public sealed class HudLayout
         {
             ReloadVeils = picture.Veils, Models = picture.Models,
             Pieces = picture.Pieces,
-            QuickSwapPanel = picture.QuickSwapPanel, TierLines = picture.TierLines,
         };
     }
 
@@ -348,11 +324,6 @@ public sealed class HudLayout
         }
 
         ArrangeWeapons(picture, readout, canvas, turning);
-        if (readout.QuickBag is { } bag)
-        {
-            ArrangeQuickSwap(picture, bag, canvas, turning);
-        }
-
         var crosshair = _parts["crosshair"];
         picture.Part("crosshair", (canvas.Width / 2) - (crosshair.Width / 2), (canvas.Height / 2) - (crosshair.Height / 2));
     }
@@ -488,45 +459,6 @@ public sealed class HudLayout
         }
 
         return bodies;
-    }
-
-    // The bag over the weapon fields while Q is held (issue #1634, template of #1577): a low Gothic panel at the right,
-    // above the highest line the weapon column reaches, with the six places in niches like the weapons' and their digits.
-    // An empty place keeps its field and digit.
-    private void ArrangeQuickSwap(Builder picture, IReadOnlyList<WeaponKind?> bag, HudCanvas canvas, IReadOnlySet<WeaponKind>? turning)
-    {
-        var field = _parts["frame_weapon_0"].Body;
-        var words = TextSize(QuickSwapHint, 1);
-        var above = field.Y;                                            // the ornament over a field's body
-        var below = _parts["frame_weapon_0"].Height - field.Y - field.Height;
-        var height = QuickSwapPadding + words.Height + QuickSwapUnderWords + above + field.Height + below + QuickSwapPadding;
-        var x = canvas.Width - Spacing - QuickSwapWidth;
-        var y = WeaponColumnTop(canvas) - Spacing - height;
-        picture.QuickSwapPanel = new MenuRect(x, y, QuickSwapWidth, height);
-
-        var rowWidth = ArcadeWidth(bag.Count);
-        var rowX = x + ((QuickSwapWidth - rowWidth) / 2);
-        picture.Text(QuickSwapHeld, rowX, y + QuickSwapPadding, 1, HudTextColor.Level);
-        picture.Text(QuickSwapHint, rowX + rowWidth - words.Width, y + QuickSwapPadding, 1, HudTextColor.Main);
-
-        var fieldTop = y + QuickSwapPadding + words.Height + QuickSwapUnderWords + above;
-        var bodies = ArrangeArcade(picture, rowX, fieldTop, bag.Count, _ => "frame_weapon_0", _ => false);
-        for (var i = 0; i < bag.Count; i++)
-        {
-            var ground = bodies[i].Inset(Rim);
-            if (bag[i] is { } kind)
-            {
-                // The pictures' places come after those of the fields, like the bag of the inventory.
-                ArrangeWeaponPicture(picture, kind, false, ground, WeaponPicture.HudPlaces + i, turning);
-                picture.TierLines.Add(new HudTierLine(
-                    new HudRect(ground.X + SignGap, ground.Y + ground.Height - 1, ground.Width - (2 * SignGap), 1),
-                    TierLooks.Of(Weapons.Info(kind).Tier)));
-            }
-
-            var digit = (i + 1).ToString(CultureInfo.InvariantCulture);
-            picture.Text(digit, ground.X + 1, ground.Y + ground.Height - 2 - TextSize(digit, 1).Height, 1,
-                bag[i] is null ? HudTextColor.Second : HudTextColor.Main);
-        }
     }
 
     // The picture of a weapon on the ground of field `place`: its turning model where the game can draw one (issue
@@ -865,10 +797,6 @@ public sealed class HudLayout
         public List<HudPlacedText> Texts { get; } = [];
 
         public List<HudRect> Veils { get; } = [];
-
-        public MenuRect? QuickSwapPanel { get; set; }
-
-        public List<HudTierLine> TierLines { get; } = [];
 
         public List<HudPlacedModel> Models { get; } = [];
 

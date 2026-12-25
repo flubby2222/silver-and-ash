@@ -31,7 +31,7 @@ public sealed record WindowTexts(MenuText Name, IReadOnlyList<MenuText> Lines, I
 public sealed partial class MenuLayout
 {
     /// <summary>The help at the bottom left of the equipment page.</summary>
-    public static readonly IReadOnlyList<string> EquipmentHelp = ["Left click: equip", "Hold [Q] + 1-6: swap", "[G]/[Esc] close"];
+    public static readonly IReadOnlyList<string> EquipmentHelp = ["Left click: equip", "[G]/[Esc] close", "[Tab] map"];
 
     /// <summary>The height of the board of the equipment page, ending above the HUD's weapon row.</summary>
     public const int ShrineHeight = 380;

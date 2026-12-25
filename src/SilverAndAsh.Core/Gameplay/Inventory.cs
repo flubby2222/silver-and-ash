@@ -201,11 +201,6 @@ public sealed partial class Player
         {
             Click(click);
         }
-
-        if (input.QuickSwap is { } place)
-        {
-            QuickSwap(place);
-        }
     }
 
     // Only the bag has something to click: a weapon in the hand is there already, and the hand is never empty.
@@ -218,28 +213,6 @@ public sealed partial class Player
     }
 
     /// <summary>
-    /// A digit of the quick swap (issue #1634, Q held): the weapon in bag place <paramref name="index"/> goes straight
-    /// into the hand and the one from there into that place - melee for melee, ranged for the ranged one in the hand, also
-    /// while a ranged place is free. An empty or unknown place does nothing. The swap itself is the one of the inventory
-    /// (<see cref="SwapMeleeWithBag"/>, <see cref="SwapRangedWithBag"/>), so magazine, waits and combo follow its rules.
-    /// </summary>
-    private void QuickSwap(int index)
-    {
-        if (index < 0 || index >= InventorySlotCount || _bag[index] is not { } entry)
-        {
-            return;
-        }
-
-        if (entry.Ranged is { } weapon)
-        {
-            SwapRangedWithBag(index, weapon);
-        }
-        else
-        {
-            SwapMeleeWithBag(index, entry);
-        }
-    }
-
     /// <summary>
     /// The place a left click on a weapon <paramref name="kind"/> of the bag puts it: the melee hand, the first free
     /// ranged place, or - all taken - the ranged place in the hand. The inventory compares with it (issue #1632).
@@ -257,13 +230,15 @@ public sealed partial class Player
 
     /// <summary>
     /// Left click on a weapon in the bag: a melee weapon swaps with the one in the hand; a ranged one goes into the first
-    /// free ranged place, or - all taken - swaps with the one in the hand.
+    /// free ranged place, or - all taken - swaps with the one in the hand. Ranged weapons keep their magazine; the one put
+    /// away stops reloading, like on a weapon switch.
     /// </summary>
     private void EquipFromBag(int index, BagEntry entry)
     {
         if (entry.Ranged is not { } weapon)
         {
-            SwapMeleeWithBag(index, entry);
+            _bag[index] = new BagEntry(Melee, null, MeleeCooldown);
+            EquipMelee(entry.Kind, entry.Melee);
             return;
         }
 
@@ -275,20 +250,6 @@ public sealed partial class Player
             return;
         }
 
-        SwapRangedWithBag(index, weapon);
-    }
-
-    // The melee weapon of bag place `index` and the one in the hand change places, each with its own wait.
-    private void SwapMeleeWithBag(int index, BagEntry entry)
-    {
-        _bag[index] = new BagEntry(Melee, null, MeleeCooldown);
-        EquipMelee(entry.Kind, entry.Melee);
-    }
-
-    // The ranged weapon of bag place `index` and the one in the hand change places. Both keep their magazine; the one put
-    // away stops reloading, like on a weapon switch.
-    private void SwapRangedWithBag(int index, RangedWeapon weapon)
-    {
         var putAway = Ranged;
         CancelReload(putAway);
         PutAway(putAway);

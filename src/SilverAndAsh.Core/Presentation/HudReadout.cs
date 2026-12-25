@@ -45,9 +45,6 @@ public readonly record struct HudBoss(string Name, float Health);
 /// True while the equipment page is open (issue #1632): it covers the middle of the screen and shows the weapons and
 /// items itself, so the bottom of the HUD is not drawn meanwhile.
 /// </param>
-/// <param name="QuickBag">
-/// The bag while Q is held (issue #1634), one entry per place, empty ones null; null while the quick swap is closed.
-/// </param>
 public sealed record HudReadout(
     bool IsDead,
     float Life,
@@ -65,11 +62,10 @@ public sealed record HudReadout(
     int MaxLife = 100,
     int SkillPoints = 0,
     bool IsMenuPageOpen = false,
-    IReadOnlyList<WeaponKind?>? QuickBag = null,
     bool IsInventoryOpen = false)
 {
     /// <summary>The HUD of <paramref name="player"/> in <paramref name="world"/> as it is now.</summary>
-    public static HudReadout Of(GameWorld world, Player player, bool quickSwapOpen = false)
+    public static HudReadout Of(GameWorld world, Player player)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(player);
@@ -104,7 +100,6 @@ public sealed record HudReadout(
             player.MaxHealth,
             player.SkillPoints,
             player.Menu.IsOpen,
-            quickSwapOpen && !player.IsDead ? player.Bag : null,
             player.IsInventoryOpen);
     }
 

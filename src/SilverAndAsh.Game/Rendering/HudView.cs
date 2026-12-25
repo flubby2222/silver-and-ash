@@ -199,9 +199,9 @@ internal sealed class HudView : IDisposable
     /// Draws the HUD of <paramref name="player"/> over a picture of the 3D world <paramref name="pictureWidth"/> x
     /// <paramref name="pictureHeight"/> pixels, placed in the window as <see cref="LowResolutionTarget"/> places it.
     /// </summary>
-    public void Draw(GameWorld world, Player player, int pictureWidth, int pictureHeight, bool quickSwapOpen = false)
+    public void Draw(GameWorld world, Player player, int pictureWidth, int pictureHeight)
     {
-        var readout = HudReadout.Of(world, player, quickSwapOpen);
+        var readout = HudReadout.Of(world, player);
         readout = HeldBlows?.Bars(readout, world.Gorm?.Id) ?? readout;
 
         // The consecrated time blinks in its last seconds: off every other quarter second.
@@ -218,11 +218,6 @@ internal sealed class HudView : IDisposable
         RenderWeaponTiles(picture.Models, PictureSeconds(world), picture.Pieces);
 
         Raylib.BeginMode2D(camera);
-        if (picture.QuickSwapPanel is { } panel)
-        {
-            MenuArt.DrawArched(panel);
-        }
-
         foreach (var part in picture.Parts)
         {
             DrawPart(part);
@@ -236,11 +231,6 @@ internal sealed class HudView : IDisposable
         foreach (var piece in picture.Pieces)
         {
             DrawPieceTile(piece.Piece, piece.Area);
-        }
-
-        foreach (var line in picture.TierLines)
-        {
-            Raylib.DrawRectangle(line.Area.X, line.Area.Y, line.Area.Width, line.Area.Height, ColorOf(line.Colour));
         }
 
         // The reload veil over the weapon picture (issue #370), inside the frame and shrinking towards the right as the

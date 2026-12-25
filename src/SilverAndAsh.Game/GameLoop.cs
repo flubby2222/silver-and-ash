@@ -99,9 +99,9 @@ internal sealed class GameLoop
     private ScreenState Screen()
     {
 #if DEBUG
-        return new ScreenState(menus.MenuOpen, frame.BoonOpen, menus.Page, menus.Settings, reloadedNoticeSeconds, QuickSwapOpen: frame.QuickSwapOpen);
+        return new ScreenState(menus.MenuOpen, frame.BoonOpen, menus.Page, menus.Settings, reloadedNoticeSeconds);
 #else
-        return new ScreenState(menus.MenuOpen, frame.BoonOpen, menus.Page, menus.Settings, 0f, QuickSwapOpen: frame.QuickSwapOpen);
+        return new ScreenState(menus.MenuOpen, frame.BoonOpen, menus.Page, menus.Settings, 0f);
 #endif
     }
 

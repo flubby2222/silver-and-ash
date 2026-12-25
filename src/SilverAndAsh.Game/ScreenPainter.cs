@@ -13,7 +13,7 @@ namespace SilverAndAsh.Game;
 /// What the screen needs to know from the game loop to draw the menus and windows: the loop keeps these in its own
 /// variables and hands them over at every call (issue #1160, step 3).
 /// </summary>
-internal readonly record struct ScreenState(bool MenuOpen, bool BoonOpen, MenuPage MenuPage, GameSettings Settings, float ReloadedNoticeSeconds, int? BoonPointed = null, InventoryClick? InventoryPointed = null, int? InventoryItemPointed = null, bool QuickSwapOpen = false);
+internal readonly record struct ScreenState(bool MenuOpen, bool BoonOpen, MenuPage MenuPage, GameSettings Settings, float ReloadedNoticeSeconds, int? BoonPointed = null, InventoryClick? InventoryPointed = null, int? InventoryItemPointed = null);
 
 /// <summary>
 /// Draws the small picture scaled up onto the screen with the HUD, the windows and the menus on top (issue #1160, step 3).
@@ -154,7 +154,7 @@ internal sealed class ScreenPainter
             ShowroomLabelView.Draw(labels, session.GameWorld.Level, session.LastCamera, picture.Width, picture.Height);
         }
 
-        hud?.Draw(session.GameWorld, session.Player, picture.Width, picture.Height, state.QuickSwapOpen);
+        hud?.Draw(session.GameWorld, session.Player, picture.Width, picture.Height);
         if (hud is not null && session.ComboCrosshair.Mark(session.GameWorld) is { } mark)
         {
             // Beside the crosshair, which only the HUD draws.

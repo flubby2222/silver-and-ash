@@ -28,9 +28,8 @@ SRC = os.path.join(REPO, "assets", "menu")
 OUT = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv and len(sys.argv) > sys.argv.index("--") + 1 else SRC
 MARK = "tools/menu/menue_tafel.py"
 
-# Breite der Tafel -> Hoehe ihres Bogens: 240 = Lanzette (Titel, Pause, Rueckfrage), die breiten haben einen flachen Giebel,
-# ebenso 248, die niedrige Tafel des Schnellwechsels im HUD (Issue #1634).
-FRAMES = {240: 160, 248: 8, 454: 8, 654: 12}
+# Breite der Tafel -> Hoehe ihres Bogens: 240 = Lanzette (Titel, Pause, Rueckfrage), die breiten haben einen flachen Giebel.
+FRAMES = {240: 160, 454: 8, 654: 12}
 THICK = 4                    # Rahmenstaerke der Tafel
 FILL = .8                    # Deckung des dunklen Grunds
 LIP, FOOT, PAD = 12, 12, 2   # Kopf reicht so weit unter den Bogenansatz, Fuss so hoch; PAD = dunkler Umriss

@@ -14,7 +14,6 @@ Tasten und Kommandozeile. Gelesen wurden die Eingabe- und Startdateien in `Silve
 | rechte Maustaste | Fernkampf schießen |
 | R | nachladen |
 | 1, 2, 3 oder Mausrad | Fernkampfplatz wählen |
-| Q halten, dann 1 bis 6 | Schnellwechsel: Die Tasche liegt über den Waffenfeldern, die Ziffer tauscht die Waffe dieses Platzes sofort in die Hand; Loslassen schließt ([Waffen](waffen.md)) |
 | F | benutzen: Truhe, Tür, Beute, Treppe, Brunnen ([Beute](beute.md), [Level](level.md)) |
 | X | Bonuswahl öffnen und schließen, solange ein Bonus wartet; gewählt wird per Klick oder mit 1 bis 4 ([BoonWindow.cs](../../src/SilverAndAsh.Game/Rendering/BoonWindow.cs)) |
 | G | Ausrüstungsseite |
@@ -28,7 +27,7 @@ Tasten und Kommandozeile. Gelesen wurden die Eingabe- und Startdateien in `Silve
 | L | Beschriftungen (nur im Schauraum und auf der Prüfstrecke) |
 | F5 | Balancing neu laden, nur in der Debug-Version |
 
-Ist die Maus für ein Fenster im laufenden Spiel freigegeben (Bonuswahl, Ausrüstungsseite, Kartenseite, Reisefenster), gelten Gehen, Springen, Ausweichen, F und R weiter; es entfallen Umsehen, Maustasten, 1/2/3, Q und Mausrad (`Program.cs`: `keysWithFreeMouse`, [RaylibInput.Read](../../src/SilverAndAsh.Game/Input/RaylibInput.cs)). Gar keine Eingabe gibt es mit freier Maus ohne solches Fenster, im Esc-Menü und auf dem Endbildschirm (Letzteres nach dem Kommentar zu `frozen` in Program.cs: ungeprüft im Einzelnen). Was die Seiten im Einzelnen zeigen, steht bei [HUD](hud.md). Auf der Ausrüstungsseite blättert das Mausrad durch die Gegenstände.
+Ist die Maus für ein Fenster im laufenden Spiel freigegeben (Bonuswahl, Ausrüstungsseite, Kartenseite, Reisefenster), gelten Gehen, Springen, Ausweichen, F und R weiter; es entfallen Umsehen, Maustasten, 1/2/3 und Mausrad (`Program.cs`: `keysWithFreeMouse`, [RaylibInput.Read](../../src/SilverAndAsh.Game/Input/RaylibInput.cs)). Gar keine Eingabe gibt es mit freier Maus ohne solches Fenster, im Esc-Menü und auf dem Endbildschirm (Letzteres nach dem Kommentar zu `frozen` in Program.cs: ungeprüft im Einzelnen). Was die Seiten im Einzelnen zeigen, steht bei [HUD](hud.md). Auf der Ausrüstungsseite blättert das Mausrad durch die Gegenstände.
 
 ## Menüs und Einstellungen (ist so)
 
