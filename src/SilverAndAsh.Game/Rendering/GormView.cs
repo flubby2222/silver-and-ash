@@ -41,9 +41,9 @@ internal interface IGormView
 /// </summary>
 internal static class GormWard
 {
-    public static readonly Color Colour = new(150, 190, 235, 255);
+    public static readonly Color Colour = new(170, 210, 255, 255);
 
-    public static float Amount(Gorm gorm) => 0.45f + (0.2f * MathF.Sin(gorm.StateProgress * 25f));
+    public static float Amount(Gorm gorm) => 0.65f + (0.2f * MathF.Sin(gorm.StateProgress * 25f));
 }
 
 /// <summary>
