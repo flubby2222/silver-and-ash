@@ -445,7 +445,7 @@ public class BalanceFileTests
     [InlineData("""{ "statusEffects": { "graveChill": { "slow": 1 } } }""", "statusEffects.graveChill.slow")]
     [InlineData("""{ "statusEffects": { "graveChill": { "slow": 1.5 } } }""", "statusEffects.graveChill.slow")]
     [InlineData("""{ "statusEffects": { "stun": { "seconds": 5.5 } } }""", "statusEffects.stun.seconds")]
-    [InlineData("""{ "statusEffects": { "stun": { "gormImmuneSeconds": 61 } } }""", "statusEffects.stun.gormImmuneSeconds")]
+    [InlineData("""{ "statusEffects": { "stun": { "gormSlow": 1.5 } } }""", "statusEffects.stun.gormSlow")]
     [InlineData("""{ "statusEffects": { "leech": { "share": 1.01 } } }""", "statusEffects.leech.share")]
     [InlineData("""{ "statusEffects": { "leech": { "share": 3 } } }""", "statusEffects.leech.share")]
     [InlineData("""{ "skills": { "levelsPerPoint": 21 } }""", "skills.levelsPerPoint")]
@@ -830,10 +830,10 @@ public class BalanceFileTests
     [Theory]
     [InlineData("seconds", "0")]
     [InlineData("seconds", "-0.5")]
-    [InlineData("gormStaggerSeconds", "0")]
-    [InlineData("gormStaggerSeconds", "-0.2")]
-    [InlineData("gormImmuneSeconds", "0")]   // Gorm stunned again and again, without a break
-    [InlineData("gormImmuneSeconds", "-5")]
+    [InlineData("gormSlow", "0")]      // a stun Gorm would not feel
+    [InlineData("gormSlow", "-0.2")]   // one that would speed him up
+    [InlineData("gormSlow", "-1")]
+    [InlineData("gormSlow", "-5")]
     public void A_stun_value_of_zero_or_below_falls_back_to_its_standard(string name, string value)
     {
         // Issue #509.
@@ -843,28 +843,30 @@ public class BalanceFileTests
         Assert.Contains(result.Warnings, w => w.Contains($"statusEffects.stun.{name}"));
     }
 
-    [Fact]
-    public void A_gorm_stagger_longer_than_a_stun_falls_back_to_both_standards()
+    [Theory]
+    [InlineData("stun")]
+    [InlineData("graveChill")]
+    public void A_gorm_slow_that_would_stop_him_falls_back_to_its_standard(string section)
     {
-        // Issue #509: the boss never stands longer than a ghoul.
-        var result = BalanceFile.Parse("""{ "statusEffects": { "stun": { "seconds": 0.3, "gormStaggerSeconds": 0.4 } } }""");
+        // Issue #1594: a slow of 100 % would stand him still, as a stun did before.
+        var result = BalanceFile.Parse($$"""{ "statusEffects": { "{{section}}": { "gormSlow": 1 } } }""");
 
-        Assert.Equal(Balance.Default.StatusEffects.Stun, result.Balance.StatusEffects.Stun);
-        Assert.Contains(result.Warnings, w => w.Contains("statusEffects.stun.gormStaggerSeconds"));
+        Assert.Equal(Balance.Default, result.Balance);
+        Assert.Contains(result.Warnings, w => w.Contains($"statusEffects.{section}.gormSlow"));
     }
 
     [Theory]
-    [InlineData(0.3, 0.3, 1)]     // the stagger as long as a stun: the edge, still allowed
-    [InlineData(5, 0.2, 60)]      // every limit at its edge
-    [InlineData(1, 0.5, 2)]
-    public void Stun_values_within_their_limits_are_read(double seconds, double stagger, double immune)
+    [InlineData(0.3, 0.05)]
+    [InlineData(5, 0.99)]     // both limits at their edge
+    [InlineData(1, 0.5)]
+    public void Stun_values_within_their_limits_are_read(double seconds, double gormSlow)
     {
         var json = string.Create(
             CultureInfo.InvariantCulture,
-            $$"""{ "statusEffects": { "stun": { "seconds": {{seconds}}, "gormStaggerSeconds": {{stagger}}, "gormImmuneSeconds": {{immune}} } } }""");
+            $$"""{ "statusEffects": { "stun": { "seconds": {{seconds}}, "gormSlow": {{gormSlow}} } } }""");
         var result = BalanceFile.Parse(json);
 
-        Assert.Equal(new StunBalance { Seconds = (float)seconds, GormStaggerSeconds = (float)stagger, GormImmuneSeconds = (float)immune }, result.Balance.StatusEffects.Stun);
+        Assert.Equal(new StunBalance { Seconds = (float)seconds, GormSlow = (float)gormSlow }, result.Balance.StatusEffects.Stun);
         Assert.Empty(result.Warnings);
     }
 
