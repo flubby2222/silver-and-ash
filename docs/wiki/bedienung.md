@@ -45,6 +45,17 @@ Das Einstellungsmenü ([SettingsMenu.cs](../../src/SilverAndAsh.Game/Rendering/S
 | Display | Fenster oder Vollbild |
 | Back | zurück |
 
+## Kein Ton? (ist so)
+
+Der Reihe nach prüfen:
+
+1. **Regler „Master volume“** in den Einstellungen: Bei 0 % ist alles stumm. Der Wert bleibt auch nach einem Update, weil die Einstellungen außerhalb des Spielordners liegen (`%LOCALAPPDATA%\SilverAndAsh\settings.json`).
+2. **Taste N** schaltet den Ton stumm und wieder an, auch auf dem Titelbild ([GameLoop.cs](../../src/SilverAndAsh.Game/GameLoop.cs)). Nach einem Neustart ist der Ton wieder an.
+3. **Windows:** richtiges Ausgabegerät gewählt, und das Spiel im Lautstärkemixer nicht leise oder stumm? Nach einem Wechsel des Geräts das Spiel neu starten (ob es einem Wechsel im laufenden Betrieb folgt: ungeprüft).
+4. **Fehlende Dateien:** Das ZIP ganz entpacken; der Ordner `assets\audio` gehört neben die `.exe`. Fehlen Klänge, bleibt das Spiel ganz oder teilweise stumm ([SoundPlayer.cs](../../src/SilverAndAsh.Game/Audio/SoundPlayer.cs)). So fehlte in v0.11.0 die Musik (Issue #422, behoben).
+
+Das Log hilft dabei: Die neueste Datei in `%LOCALAPPDATA%\SilverAndAsh\logs` nennt beim Start und nach jeder Änderung die Zeile `Volume settings: …` mit Master, Effekten, Umgebung und der daraus folgenden Gesamtlautstärke; bei Master 0 % ist es eine Warnung ([VolumeLog.cs](../../src/SilverAndAsh.Core/Logging/VolumeLog.cs)). Die Taste N steht als eigene Zeile darin, fehlende Dateien und ein fehlendes Tongerät stehen als Warnungen darin. Das Log bleibt auf dem Rechner.
+
 ## Startparameter (ist so)
 
 Aufruf: `dotnet run --project src/SilverAndAsh.Game -- <Optionen>`. Ein unbekannter Parameter bricht mit einer Fehlermeldung samt Liste der bekannten ab (`LaunchOptions.Parse`).
