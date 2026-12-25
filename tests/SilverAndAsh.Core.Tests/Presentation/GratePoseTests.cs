@@ -294,6 +294,64 @@ public class GratePoseTests
     }
 
     [Theory]
+    [InlineData(DoorKind.Normal)]
+    [InlineData(DoorKind.Locked)]
+    public void A_shut_leaf_hides_the_lowered_grate_behind_both_of_its_faces(DoorKind kind)
+    {
+        // Issue #1574: the grate falls in the door plane, right through a shut door. The slim leaves are 0.09 and 0.1 m thick;
+        // bands as deep as before (0.05 m to either side) looked out of the wood and flickered on the iron. Wherever a leaf
+        // stands, the grate must end at least 3 mm behind its face - and its bands still 3 mm before its bars.
+        const float Clear = 0.003f;
+        var leaves = TrianglesOf(DoorPose.FileName(kind));
+        var grate = TrianglesOf(GratePose.FileName);
+        var bandPoints = 0;
+        for (var y = 0.05f; y < 3.3f; y += 0.0501f)
+        {
+            for (var x = -0.84f; x < 0.85f; x += 0.0205f)
+            {
+                if (DepthsAt(leaves, x, y) is not { } leaf || DepthsAt(grate, x, y) is not { } iron)
+                {
+                    continue;
+                }
+
+                Assert.True(iron.Max <= leaf.Max - Clear, $"The grate stands out of the {kind} door at ({x}, {y}): {iron.Max} against {leaf.Max}.");
+                Assert.True(iron.Min >= leaf.Min + Clear, $"The grate stands out of the back of the {kind} door at ({x}, {y}).");
+                bandPoints += iron.Max > 0.035f + Clear ? 1 : 0;
+            }
+        }
+
+        Assert.True(bandPoints > 100, $"Only {bandPoints} points on the bands of the grate were compared.");
+    }
+
+    private static List<Vector3[]> TrianglesOf(string file) => WeaponPoseTests.Triangles(file)
+        .SelectMany(part => part.Triangles.Chunk(3).Select(t => t.Select(i => part.Corners[i] + part.Pivot).ToArray()))
+        .ToList();
+
+    // The frontmost and the backmost point of the faces at a place of the door plane, null where there is none.
+    private static (float Min, float Max)? DepthsAt(List<Vector3[]> triangles, float x, float y)
+    {
+        var depths = new List<float>();
+        foreach (var t in triangles)
+        {
+            var (ab, ac, ap) = (t[1] - t[0], t[2] - t[0], new Vector3(x, y, 0f) - t[0]);
+            var area = (ab.X * ac.Y) - (ac.X * ab.Y);
+            if (MathF.Abs(area) < 1e-9f)
+            {
+                continue;
+            }
+
+            var u = ((ap.X * ac.Y) - (ac.X * ap.Y)) / area;
+            var v = ((ab.X * ap.Y) - (ap.X * ab.Y)) / area;
+            if (u >= 0f && v >= 0f && u + v <= 1f)
+            {
+                depths.Add(t[0].Z + (u * ab.Z) + (v * ac.Z));
+            }
+        }
+
+        return depths.Count == 0 ? null : (depths.Min(), depths.Max());
+    }
+
+    [Theory]
     [InlineData(TextureVariant.A)]
     [InlineData(TextureVariant.B)]
     [InlineData(TextureVariant.C)]

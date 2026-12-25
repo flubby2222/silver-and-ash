@@ -46,7 +46,8 @@ SPIKE = 0.22                 # Laenge der Spitze unten (vierseitige Pyramide)
 BAR_TOP = 3.46               # Staebe enden im oberen Querband
 BANDS = (0.62, 1.55, 2.48)   # Mitte der Querbaender, je 0,10 hoch
 BAND_H = 0.05                # halbe Hoehe
-BAND_Z = 0.05                # halbe Tiefe (Stab: 0,035) - das Band umfasst die Staebe
+BAND_Z = 0.04                # halbe Tiefe (Stab: 0,035) - das Band umfasst die Staebe; bis #1574 0,05: Die schlanken Fluegel sind
+                             # nur +-0,045 (Holz) und +-0,05 (Eisen) dick, das Band schaute durch die geschlossene Tuer
 RAIL = (3.38, 3.50)          # oberer Abschluss, liegt im Zustand "zu" hinter dem Bogenscheitel (3,32)
 HALF_WIDTH, BARS = 0.85, 9   # Form "breit"
 
