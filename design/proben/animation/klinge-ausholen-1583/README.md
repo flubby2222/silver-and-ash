@@ -11,6 +11,7 @@ Probe des Animationsdesigners vom 2026-12-25. Angenommen („Passt“ zur Klinge
 - `runde1/`: Phasenblätter und Hand vorher/nachher. Filme und Nahbilder der Hand bleiben auf dem Branch `chore/klinge-ausholen-1583`.
 
 - `runde2/`: neue Klinge vorher/nachher, Nahbild, Kartenbild, Phasen und Film (`skripte/film2.sh`).
+- `einbau/spiel-vorher-nachher.jpg`: dasselbe im fertigen Spiel (Szene `stab-hit` aus `skripte/foto`, aufgeladener Stich), oben `013a1d65`, unten der Einbau; das Aufblitzen kommt jetzt mit dem Einschlag.
 
 Urteil zur Runde 1: „Ausholen A Das dolch Model sollte überholt werden“ – gebaut wird Fassung A (`huefte`).
 
