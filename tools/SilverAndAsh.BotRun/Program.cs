@@ -21,7 +21,7 @@ using SilverAndAsh.Core.World;
 var stuck = new HangingEnemies();
 var fight = new FightMode();
 var modes = BotModes.Create(stuck, fight);
-var usage = $"Usage: <{string.Join('|', modes.Select(m => m.Name))}|all> [--seeds FROM..TO] [--weapon NAMES (fight only)] [--repo FOLDER]";
+var usage = $"Usage: <{string.Join('|', modes.Select(m => m.Name))}|all> [--seeds FROM..TO] [--weapon NAMES (fight only)] [--both-hands (fight only)] [--repo FOLDER]";
 
 if (args.Length == 0 || args[0] is "--help" or "-h")
 {
@@ -65,6 +65,9 @@ for (var i = 1; i < args.Length; i++)
 
             fight.Weapons = weapons;
             i++;
+            break;
+        case "--both-hands":
+            fight.BothHands = true;
             break;
         default:
             Console.Error.WriteLine($"Unknown or incomplete argument '{args[i]}'. {usage}");

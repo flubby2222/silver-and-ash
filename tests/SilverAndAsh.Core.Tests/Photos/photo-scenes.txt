@@ -160,8 +160,9 @@ gorm-stones-early | ticks 1 menu None ----- | Gorm in phase 2 has just shaken si
 gorm-stones-late | ticks 1 menu None ----- | The same stones shortly before they land: the discs nearly fill their rings (issue #1045).
 stairs-4m | ticks 600 menu None ----S | The spiral staircase of stone, standing in the boss room after Gorm's death, seen from 4 m, its lamp lit (issue #300).
 stairs-10m | ticks 600 menu None ----S | Like stairs-4m, from 10 m: what is left of its outline at that distance (issue #300).
-gorm-loot-4m | ticks 90 menu None --O-- | Gorm dead on his back in his boss room, seen from 4 m, from his front and side: his piece of equipment, his blood vial and his silver lie next to the body, none of them under it (issue #833).
-gorm-loot-8m | ticks 90 menu None --O-- | The same from 8 m, from his other side: the loot is still seen next to the body (issue #833).
+gorm-loot-4m | ticks 120 menu None --O-- | Gorm dead on his face in his boss room, seen from 4 m, from behind him: his piece of equipment, his blood vial and his silver lie next to the body, none of them under it (issues #833, #1530).
+gorm-loot-8m | ticks 120 menu None --O-- | The same from 8 m, from behind him and his left: the loot is still seen next to the body (issue #833).
+gorm-loot-before | ticks 120 menu None --O-- | The same from before him, at eye height 3 m beyond his body: equipment, silver and blood vial are seen past it, none of them hidden by it (issue #1530).
 hud-weapons | ticks 1 menu None ----- | The HUD with every weapon place taken: club in hand, pistol, rifle and blunderbuss.
 hud-axe | ticks 1 menu None ----- | Like hud-weapons, but the hunter's axe in hand: its icon, a small picture of the model (issue #776).
 hud-rifle | ticks 30 menu None ---I- | Like hud-weapons, but the rifle chosen (2): a placeholder next to the club (issue #249).
@@ -214,7 +215,7 @@ crypt-warden-enemy-windup | ticks 900 menu None ----S | A crypt warden of the le
 crypt-warden-swing-hit | ticks 900 menu None ----S | A crypt warden of the level in the tick its blow lands, 4 m away in a bare hall: the lantern swung wide, the eye gone out (issue #1331).
 crypt-warden-swing-recovery | ticks 900 menu None ----S | A crypt warden of the level in the recovery after its blow, 4 m away in a bare hall: halfway back into the guard, the lantern still out wide (issue #1331).
 crypt-warden-enemy-hit | ticks 60 menu None ---IS | A crypt warden of the level just hit by a shot, 4 m away in a bare hall: it flashes and jerks back (issue #1398).
-crypt-warden-enemy-hit-critical | ticks 120 menu None ---IS | A crypt warden of the level 2 m away in the tick a blade blow right after a shot strikes it: the critical flash in red (issue #1398).
+crypt-warden-enemy-hit-critical | ticks 120 menu None ---IS | A crypt warden of the level 2 m away in the tick a critical blade blow strikes it: the critical flash in red (issue #1398).
 crypt-warden-ring-release | ticks 900 menu None ----S | A crypt warden's light ring just gone out, 3.6 m away in a bare hall: the low wave of light on its way to the player (issue #1566).
 model-probe-4m | ticks 1 menu None P---- | One target on a bare floor, 4 m away - stands in for a model under game conditions.
 model-probe-10m | ticks 1 menu None P---- | One target on a bare floor, 10 m away - stands in for a model under game conditions.
