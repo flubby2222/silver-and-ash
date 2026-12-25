@@ -26,6 +26,32 @@ index 45b5059a..f9b9b883 100644
          Whirl = WhipPose.WhirlStep(Whirl, WindUp, charge.IsCharging, frameSeconds);
  
          // Turning: the hands lag behind the view and then glide back to their place. First they catch up a part of the way,
+diff --git a/src/SilverAndAsh.Core/Presentation/HeldBlows.cs b/src/SilverAndAsh.Core/Presentation/HeldBlows.cs
+index dc5e0f7d..b26b32c2 100644
+--- a/src/SilverAndAsh.Core/Presentation/HeldBlows.cs
++++ b/src/SilverAndAsh.Core/Presentation/HeldBlows.cs
+@@ -180,7 +180,7 @@ public sealed class HeldBlows(int playerId)
+         _heard.AddRange(blow.Events);
+     }
+ 
+-    private bool IsHeld(GameEvent gameEvent) => gameEvent is TargetHitBy { Weapon: Weapon.HuntersAxe } hit && hit.PlayerId == playerId;
++    private bool IsHeld(GameEvent gameEvent) => gameEvent is TargetHitBy hit && hit.PlayerId == playerId && (hit.Weapon == Weapon.HuntersAxe || (KlingenProbe.Datei is not null && hit.Weapon == Weapon.Blade));
+ 
+     private Blow? Waiting(int targetId) => _blows.LastOrDefault(blow => blow.TargetId == targetId);
+ 
+diff --git a/src/SilverAndAsh.Core/Presentation/HitStop.cs b/src/SilverAndAsh.Core/Presentation/HitStop.cs
+index c3ccade0..63b46e14 100644
+--- a/src/SilverAndAsh.Core/Presentation/HitStop.cs
++++ b/src/SilverAndAsh.Core/Presentation/HitStop.cs
+@@ -110,7 +110,7 @@ public sealed class HitStop(int playerId, HitStopSettings settings)
+         }
+ 
+         held.Hold = MathF.Max(held.Hold, hold);
+-        held.ByTheAxe = hit.Weapon == Weapon.HuntersAxe;
++        held.ByTheAxe = hit.Weapon == Weapon.HuntersAxe || (KlingenProbe.Datei is not null && hit.Weapon == Weapon.Blade);
+     }
+ 
+     /// <summary>
 diff --git a/src/SilverAndAsh.Core/Presentation/KlingenProbe.cs b/src/SilverAndAsh.Core/Presentation/KlingenProbe.cs
 new file mode 100644
 index 00000000..a7436fb5

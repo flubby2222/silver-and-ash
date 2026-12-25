@@ -17,10 +17,11 @@ internal static class KlingenSzenen
 
     public static void Add()
     {
+        Backing(MotionScenes.All).Clear();   // so that --clip all takes only these: loading the game costs more than a scene
         // Rest, quick stab, rest, charge (1 s) held 24 ticks, charged stab, rest: nothing there.
         Scene("stab-air", 210, s => s.Arena('D', 10), tick => new(Tap(tick, 20) || Held(tick, 72, 156)));
         // Two quick stabs, then a charged one into a strong ghoul 2 m away.
-        Scene("stab-hit", 210, s => s.ArenaStrongGhoul(2), tick => new(Tap(tick, 6) || Tap(tick, 44) || Held(tick, 84, 156)));
+        Scene("stab-hit", 210, Standing, tick => new(Tap(tick, 6) || Tap(tick, 44) || Held(tick, 84, 156)));
         Scene("stab-half", 110, s => s.Arena('D', 10), tick => new(Held(tick, 10, 40)));
         Scene("stab-run", 170, s => s.Arena('G', 10), tick => new(Held(tick, 10, 90), Forward: tick is > 5 and < 100));
         Scene("stab-jump", 140, s => s.Arena('G', 6), tick => new(Held(tick, 4, 84), Jump: tick is > 50 and < 60));
@@ -53,8 +54,15 @@ internal static class KlingenSzenen
     private static void Equip(GameWorld world, WeaponKind weapon) =>
         world.Player.GetType().GetMethod("EquipMelee", Hidden)!.Invoke(world.Player, [weapon, null]);
 
+    // The ghoul stands still and does not strike back, so that the film shows the stabs and nothing else.
+    private static GameWorld Standing(PhotoStudio studio)
+    {
+        var balance = studio.WithStrongGhouls();
+        return studio.Arena('G', 2, balance: balance with { Ghoul = balance.Ghoul with { Speed = 0.01f, AttackReach = 0.01f } });
+    }
+
     private static void Scene(string name, int ticks, Func<PhotoStudio, GameWorld> build, Func<int, Do> act, Action<GameWorld, int>? before = null) =>
-        Backing(MotionScenes.All).Add(new MotionScene(name, name, studio =>
+        Wanted(new MotionScene(name, name, studio =>
         {
             var world = build(studio);
             Equip(world, WeaponKind.SilverBlade);
@@ -76,6 +84,15 @@ internal static class KlingenSzenen
                 },
             };
         }, 1));
+
+    // KLINGE_SZENEN: names of the scenes to take, separated by commas; not set: all of them.
+    private static void Wanted(MotionScene scene)
+    {
+        if (Environment.GetEnvironmentVariable("KLINGE_SZENEN") is not { Length: > 0 } names || names.Split(',').Contains(scene.Name))
+        {
+            Backing(MotionScenes.All).Add(scene);
+        }
+    }
 
     private static List<T> Backing<T>(IReadOnlyList<T> wrapper) =>
         wrapper as List<T> ?? (List<T>)wrapper.GetType().GetFields(Hidden).Single(f => f.FieldType == typeof(List<T>)).GetValue(wrapper)!;

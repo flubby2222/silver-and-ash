@@ -9,12 +9,17 @@ cp "${MODELL:-$HIER/../modell}"/klinge_*.glb "$BIN/assets/models/"
 L="$BIN/assets/models/models.sha256"; { grep -v ' klinge_' "$L"; for f in klinge_faust.glb klinge_aermel.glb; do
     echo "$(sha256sum "$BIN/assets/models/$f" | cut -d' ' -f1) $(stat -c %s "$BIN/assets/models/$f") $f"; done; } > "$L.neu"; mv "$L.neu" "$L"
 [ "$art" = heute ] || export KLINGE_HALTUNGEN="$HIER/haltungen.json" KLINGE_FASSUNG="$art"
-for szene in "$@"; do for versuch in 1 2 3; do
-    rm -rf "${ziel:?}/$art-$szene" "$ziel/roh"
-    DOTNET_STARTUP_HOOKS="$(cygpath -w "${HAKEN:-$WURZEL/tmp/hook/KlingenSzenen.dll}")" timeout 500 nice -n 10 "$BIN/SilverAndAsh.Game.exe" --clip "$szene" --hidden --window 854x480 --out "$ziel/roh" > "$ziel/$art-$szene.txt" 2>&1 || { tail -3 "$ziel/$art-$szene.txt"; continue; }
-    mv "$ziel/roh/$szene" "$ziel/$art-$szene"; rm -rf "$ziel/roh"
-    # Das verborgene Fenster kann mitten im Dreh eine andere Groesse bekommen.
-    g=$(file "$ziel/$art-$szene"/*.png | grep -o '[0-9]* x [0-9]*' | sort | uniq -c)
-    [ "$(wc -l <<< "$g")" = 1 ] && [[ "$g" == *"854 x 480" ]] && { echo "$art $szene: $g"; break; }
-    echo "$art $szene: Groesse wechselte: $g"
-done; done
+export KLINGE_SZENEN="$(IFS=,; echo "$*")"
+# Das verborgene Fenster kann mitten im Dreh eine andere Groesse bekommen: dann diese Szenen noch einmal, hoechstens dreimal.
+for versuch in 1 2 3; do
+    [ -n "$KLINGE_SZENEN" ] || break; rm -rf "$ziel/roh-$art"
+    DOTNET_STARTUP_HOOKS="$(cygpath -w "${HAKEN:-$WURZEL/tmp/hook/KlingenSzenen.dll}")" timeout 2400 nice -n 10 "$BIN/SilverAndAsh.Game.exe" --clip all --hidden --window 854x480 --out "$ziel/roh-$art" > "$ziel/$art.txt" 2>&1 || tail -3 "$ziel/$art.txt"
+    rest=""
+    for szene in ${KLINGE_SZENEN//,/ }; do
+        g=$(file "$ziel/roh-$art/$szene"/*.png | grep -o '[0-9]* x [0-9]*' | sort | uniq -c || true)
+        echo "$art $szene: $g"
+        if [ "$(wc -l <<< "$g")" = 1 ] && [[ "$g" == *"854 x 480" ]]; then rm -rf "${ziel:?}/$art-$szene"; mv "$ziel/roh-$art/$szene" "$ziel/$art-$szene"; else rest+=",$szene"; fi
+    done
+    export KLINGE_SZENEN="${rest#,}"
+done
+rm -rf "$ziel/roh-$art"
