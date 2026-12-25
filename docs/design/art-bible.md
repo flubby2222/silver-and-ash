@@ -586,10 +586,19 @@ Regel für die Betäubung an einem Gegner, im Spiel seit Issue #778 (abgenommen 
 
 - **Doppelte Auflösung, Pixel bleiben sichtbar:** keine Kantenglättung, kein weicher Schatten, Silber in 8 festen Stufen, Bayer-Raster in Verläufen. Schrift „Kapitell“ bleibt Pixelschrift (Kanten mit halben Pixelstufen, aber hart).
 - **Rahmen als Metall-Relief:** in Blender gerendert (Profil aus Fase, Plateau und Stufe, vier Nieten, Licht von oben links), auf harte Pixel heruntergerechnet.
-- **Nieten sind Pflicht (Issue #412, Regel 24):** Ecknieten an allen Rahmen, Reiter zusätzlich etwa alle 80 px, Lebensbalken je eine mittig zwischen zwei langen Strichen, vom Spiel gesetzt (`life_rivet`), sodass keine angeschnitten wird; als Relief aus `tools/hud/hud_nieten.py`, nur die sechs Silberstufen. Eckwinkel und Giebel als Rahmenschmuck sind verworfen (die Menütafel behält ihren Giebel). Vorher/Nachher: `design/proben/grafik/hud-nieten-412/blatt-vorher-nachher.png`.
+- **Nieten sind Pflicht (Issue #412, Regel 24):** Ecknieten an allen Rahmen, Reiter zusätzlich etwa alle 80 px, Lebensbalken je eine mittig zwischen zwei langen Strichen, vom Spiel gesetzt (`life_rivet`, seit #1630 auch auf dem oberen Rand: `life_rivet_top`), sodass keine angeschnitten wird; als Relief aus `tools/hud/hud_nieten.py`, nur die sechs Silberstufen. Eckwinkel und Giebel als Rahmenschmuck sind verworfen (die Menütafel behält ihren Giebel). Vorher/Nachher: `design/proben/grafik/hud-nieten-412/blatt-vorher-nachher.png`.
 - **Waffen zeigen überall ihr drehendes 3D-Modell (Regel 32, Issue #838),** im HUD wie auf der Ausrüstungsseite: 35° geneigt, volle Drehung in 5,2 s, Aufleuchten in der Stufenfarbe, auf harte Pixel gerechnet. Flache Waffen-Zeichen gibt es nur noch als Platzhalter für Waffen ohne Modell.
 - **Gegenstände im HUD zeigen am Ende kleine Renderings ihrer 3D-Modelle** (feste Kamera, gleiches Licht für alle, auf harte Pixel gerechnet), keine eigens gezeichneten Zeichen. Bis ein Modell existiert, bleibt das heutige Zeichen als Platzhalter.
 - **Fehlende Modelle:** Gegenstände Flasche, Auge, Stiefel, Rosenkranz, Halfter, Parade, Egel, Aschenherz; Waffen Gewehr, Donnerbüchse (Stand #838). Die Modelle entstehen in eigenen Issues.
+
+**Lebensbalken A „Lanze“ (Urteil in #1577: „1 A ist es“; Einbau #1630):**
+
+- Oben links ein **Wappenschild** mit dem Leben (groß, 2-fach) über dem höchsten Leben (klein); unter einem Viertel Leben wird sein Grund rot (dieselbe Schwelle wie der rote Bildrand).
+- Aus dem Schild läuft nach rechts die **Glaslanze**: Silberfassung mit Spitze, rotes Bleiglas in Rauten, Teilstriche je 25 Punkte, Nieten oben und unten. Sie wächst mit dem höchsten Leben (144 bis 204 Spalten) und schiebt den Bossbalken nie aus der Mitte.
+- Darunter eine **dünne Erfahrungslanze** aus Goldglas, die in der **Goldraute** mit der Stufenzahl endet.
+- Rechts neben der Raute das Zeichen eines wartenden Segens mit dem gelben Hinweis, darunter die Skillpunkte (nicht im Entwurf gezeichnet, Lage vorläufig). Das Zeichen ist 16 × 16 und als Leiste ohne Nieten gezeichnet: Größer läge es über der Lanze, und bei dieser Größe erdrücken Nieten das Bild (vorläufig).
+- **Gegner:** Der Balken eines gewöhnlichen Gegners ist die schlichte Lanze ohne Schmuck (an beiden Enden spitz, heller Stahlrand, rotes Glas in drei Zeilen, 40 × 5 Pixel nah). Elite, Elite+ und Boss bleiben.
+- Teile: `tools/hud/hud_lanze.py` mit `tools/design/metall.py`.
 
 **Doppelter Atlas (Issue #402, Teil 1 von #397):** `assets/hud/hud_parts_x2.*` und `assets/menu/menu_parts_x2.*`, Raster 1708 × 960, Maßstab 2. Er liegt neben dem heutigen Atlas, der unverändert bleibt.
 
