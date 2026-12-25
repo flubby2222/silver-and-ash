@@ -17,7 +17,7 @@ Ein Level ist ein Raster aus Zellen von 2 x 2 m mit je einer Boden- und einer De
 
 - Ein Kampfraum kann zur Arena werden: `RoomState.IsSealed` heißt, alle seine Türen sind versperrt, bis die Gegner tot sind. Beim Versiegeln kommen die Gegner aus Boden oder Decke (`balance:difficulty.emergeTime`).
 - Sind alle Gegner tot (und gibt es keine weitere Welle), wird der Raum geräumt (`ClearRooms`): die Gitter heben sich, ein Schlüssel kann in der Mitte liegen, Truhen steigen, und im Bossraum endet der Kampf und die Treppe fährt aus ([Beute](beute.md)). Das Versiegeln selbst (wann es auslöst) ist ungeprüft.
-- Ein Gegner, der näher als `balance:difficulty.playerDistance` an einem Spieler auftauchen würde, taucht in einer anderen Zelle auf ([GameWorld.Rooms.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Rooms.cs), `MoveAwayFromPlayers`).
+- Ein Gegner, dem ein Spieler während des Auftauchens näher als `balance:difficulty.playerDistance` kommen könnte (Laufweg mit Sprung, Dash und Ausweichen eingerechnet), taucht in einer anderen Zelle auf. Umgesetzt wird er nur im Tick des Verriegelns, solange er noch ganz verborgen ist; danach bleibt er, wo er auftaucht, #1573 ([GameWorld.Rooms.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Rooms.cs), `KeepAwayFromPlayers`).
 - Türen (`balance:doors`): Holztüren, Eisentüren (mit oder ohne Schloss) und die Bossraum-Tür haben eigene Öffnungszeiten; die Zeiten betreffen nach dem Kommentar nur das Bild, der Weg ist sofort frei. Die Bossraum-Tür schlägt zu (`bossCloseTicks`, `bossShutTick`). Gitter vor Arena-Türen (`balance:grates`): Fallzeit `fallTicks`, Hebezeit `liftTicks`, ein steigendes Gitter blockiert, bis es über `blockHeight` ist.
 
 ## Rissige Wände (ist so)

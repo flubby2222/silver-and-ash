@@ -6,7 +6,7 @@ Gelesen wurden die Zustandsabläufe in [Ghoul.cs](../../src/SilverAndAsh.Core/Ga
 
 ## Gemeinsam (ist so)
 
-- Ein Gegner wartet (`Lurking`), bis er einen lebenden Spieler sieht oder getroffen wird; ein Treffer weckt ihn auch, wenn er den Angreifer nie gesehen hat (`_alerted`, gesetzt in `TakeDamage`). Sichtweite: `balance:ghoul.sightRange`, `balance:bat.sightRange`, `balance:cryptWarden.sightRange`. Ghul und Gruftwächter messen sie entlang des Bodens, brauchen aber freie Sicht ([EnemySteering.CanSee](../../src/SilverAndAsh.Core/Gameplay/EnemySteering.cs); die Messung selbst: ungeprüft).
+- Ein Gegner wartet (`Lurking`), bis er einen lebenden Spieler sieht oder getroffen wird; ein Treffer weckt ihn auch, wenn er den Angreifer nie gesehen hat (`_alerted`, gesetzt in `TakeDamage`). Sichtweite: `balance:ghoul.sightRange`, `balance:bat.sightRange`, `balance:cryptWarden.sightRange`; sie reicht weiter als der Blick eines Spielers durch den Nebel (`CameraFrame.FogEnd`), damit kein sichtbarer Gegner untätig herumsteht (#1573). Ghul und Gruftwächter messen sie entlang des Bodens, brauchen aber freie Sicht ([EnemySteering.CanSee](../../src/SilverAndAsh.Core/Gameplay/EnemySteering.cs); die Messung selbst: ungeprüft).
 - Stirbt der angepeilte Spieler, kehrt der Gegner in den Wartezustand zurück (der Gruftwächter erst nach seiner Erholung).
 - Betäubt (Stun) stehen Ghul und Gruftwächter still; ein Ausholen wird abgebrochen. Bei der Fledermaus werden Kreischen und Sturzflug abgebrochen (siehe [Trefferzustände](trefferzustaende.md)). Grabeskälte (GraveChill) verlangsamt den Ghul und den Gruftwächter; bei der Fledermaus bremst sie nur Kreisen und Steigen, nicht den Sturzflug (siehe unten).
 - Rückstoß: Ghul, Fledermaus und Ghul-Variante haben einen Faktor (`balance:ghoul.knockbackFactor`, `balance:bat.knockbackFactor`, `balance:variants.ghoul.knockbackFactor`). Gruftwächter und Gorm haben keinen (`Knockback => null` in [CryptWarden.cs](../../src/SilverAndAsh.Core/Gameplay/CryptWarden.cs), [Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs)).
@@ -60,7 +60,7 @@ Ein Teil der Ghule ist stärker: größer (`balance:variants.ghoul.sizeFactor`, 
 
 ## Auftauchen und Zahl (ist so, teilweise)
 
-Gegner tauchen beim Betreten eines Kampfraums aus dem Boden oder von der Decke (`Emergence`, `balance:difficulty.emergeTime`; siehe [Level und Räume](level.md)). Wer näher als `balance:difficulty.playerDistance` an einem Spieler auftauchen würde, taucht in einer anderen Zelle auf ([GameWorld.Rooms.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Rooms.cs)). Wie viele Gegner ein Raum bekommt, regelt ein Budget (`balance:difficulty.budgetNear`, `.budgetFar`, `.ghoulCost`, `.batCost`, `.cryptWardenCost`); die Rechnung dahinter wurde nicht gelesen (ungeprüft).
+Gegner tauchen beim Betreten eines Kampfraums aus dem Boden oder von der Decke (`Emergence`, `balance:difficulty.emergeTime`; siehe [Level und Räume](level.md)). Wem ein Spieler bis dahin näher als `balance:difficulty.playerDistance` kommen könnte, der taucht in einer anderen Zelle auf; umgesetzt wird er nur, solange er noch ganz verborgen ist ([GameWorld.Rooms.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Rooms.cs)). Wie viele Gegner ein Raum bekommt, regelt ein Budget (`balance:difficulty.budgetNear`, `.budgetFar`, `.ghoulCost`, `.batCost`, `.cryptWardenCost`); die Rechnung dahinter wurde nicht gelesen (ungeprüft).
 
 ## Ungeprüft
 

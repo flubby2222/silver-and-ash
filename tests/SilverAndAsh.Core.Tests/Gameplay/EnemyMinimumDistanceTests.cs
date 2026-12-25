@@ -1,6 +1,8 @@
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Physics;
+using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Core.World;
 using Xunit.Abstractions;
 
@@ -102,20 +104,40 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
 
     private static readonly int EmergeTicks = SimulationClock.SecondsToTicks(Balance.Difficulty.EmergeTime);
 
-    // Time enough for an enemy to give way a few times and still come out.
+    // Time enough to notice an enemy that starts coming out anew again and again.
     private static readonly int Window = 10 * EmergeTicks;
 
-    // Time by which every enemy must be out: it may give way once (one more emerge time), so two emerge times, plus
-    // a little for the tick it is placed in.
-    private static readonly int OutByTick = (2 * EmergeTicks) + 2;
+    // Time by which every enemy must be out: one emerge time (nobody gives way while coming out, issue #1573).
+    private static readonly int OutByTick = EmergeTicks;
 
     /// <summary>
-    /// What a run into every combat room measured. GaveWay: enemies that sank back early (the prediction); Short: of
-    /// those, placed nearer than the predicted reach (the room had no cell that far); Hopped: enemies the last look moved
-    /// in the tick they came out.
+    /// What a run into every combat room measured. Moved: enemies that changed place after the tick the room sealed and
+    /// before they were out (issue #1573); PlacedElsewhere: enemies moved in that tick, still hidden; InSight: enemies a
+    /// player can see once all are out, Far: those of them farther away than 12 m (the ghoul's sight before issue #1573),
+    /// Idle: those of them that stand there and have noticed nobody.
     /// </summary>
     private sealed record Run(
-        List<string> PlacedTooNear, List<string> OutTooNear, List<string> Late, int Entered, int Checked, int SeedsHit, int GaveWay, int Short, int Hopped);
+        List<string> PlacedTooNear, List<string> OutTooNear, List<string> Late, List<string> Moved, List<string> Idle,
+        int Entered, int Checked, int SeedsHit, int PlacedElsewhere, int InSight, int Far);
+
+    // It has not noticed anybody yet: it stands still, an easy target.
+    private static bool IsIdle(IEnemy enemy) => enemy switch
+    {
+        Ghoul ghoul => ghoul.State == GhoulState.Lurking,
+        Bat bat => bat.State == BatState.Lurking,
+        CryptWarden warden => warden.State == CryptWardenState.Lurking,
+        _ => false,
+    };
+
+    // A player can see it: not beyond the end of the fog, and nothing between the player's eyes and its feet, its middle
+    // or its top. Where the player looks does not count - he can turn round.
+    private static bool IsInSight(GameWorld world, Player player, IEnemy enemy)
+    {
+        var body = enemy.Body;
+        return Vector3.Distance(player.EyePosition, body.Position + new Vector3(0f, body.Height / 2f, 0f)) <= CameraFrame.FogEnd
+            && new[] { 0.1f, 0.5f, 0.95f }.Any(part =>
+                LineOfSight.IsClear(world.Level, player.EyePosition, body.Position + new Vector3(0f, body.Height * part, 0f)));
+    }
 
     /// <summary>How the player moves after the room sealed.</summary>
     public enum Style
@@ -194,19 +216,19 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
         var placedTooNear = new List<string>();
         var outTooNear = new List<string>();
         var late = new List<string>();
+        var moved = new List<string>();
+        var idle = new List<string>();
         var entered = 0;
         var checkedEnemies = 0;
-        var gaveWay = 0;
-        var placedShort = 0;
-        var hopped = 0;
+        var placedElsewhere = 0;
+        var inSight = 0;
+        var far = 0;
         var least = balance.Difficulty.PlayerDistance;
-
-        // The reach the prediction of GameWorld.GiveWayOnce aims for - only to count how often a room had no cell that far.
-        var predicted = least + (balance.Player.MaxSpeed * balance.Difficulty.EmergeTime) + balance.Player.DashDistance;
         var hit = new HashSet<int>();
         for (var seed = 0; seed < seeds; seed++)
         {
             var generated = LevelZero.Build(seed, balance);
+            var startCells = generated.Level.GhoulPositions.Concat(generated.Level.BatPositions).Concat(generated.Level.WardenPositions).Select(Cell).ToHashSet();
             foreach (var plan in generated.Rooms.Where(room => room.Kind == RoomKind.Combat))
             {
                 foreach (var way in Entrances(generated, plan).Take(1))
@@ -226,17 +248,23 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
                     var room = world.Rooms[plan.Index];
                     var enemies = InRoom(world, room).Where(enemy => !enemy.IsDead).ToList();
                     var before = enemies.ToDictionary(enemy => enemy.Id, enemy => enemy.Body.Position);
+                    placedElsewhere += enemies.Count(enemy => !startCells.Contains(Cell(enemy.Body.Position)));
                     var seen = new HashSet<int>();
                     for (var tick = 0; tick <= Window && seen.Count < enemies.Count; tick++)
                     {
                         foreach (var enemy in enemies.Where(enemy => !seen.Contains(enemy.Id)))
                         {
+                            // From the tick the room seals to the tick it is out (an enemy that is out acts only from the next tick on).
+                            if (enemy.Body.Position != before[enemy.Id])
+                            {
+                                moved.Add($"seed {seed}, room {plan.Index}: {enemy.GetType().Name} {enemy.Id} changed place in tick {tick} while it came out.");
+                            }
+
                             var near = world.Players.Min(player => FlatMetres(enemy.Body.Position, player.Position));
                             if (enemy.IsOut)
                             {
                                 seen.Add(enemy.Id);
                                 checkedEnemies++;
-                                hopped += tick > 0 && enemy.Body.Position != before[enemy.Id] ? 1 : 0;
                                 if (near < least)
                                 {
                                     hit.Add(seed);
@@ -250,9 +278,7 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
                             }
                             else if (tick == 0 || enemy.Body.Position != before[enemy.Id])
                             {
-                                // Placed (in the tick the room seals, or again after giving way).
-                                gaveWay += tick > 0 ? 1 : 0;
-                                placedShort += tick > 0 && near < predicted ? 1 : 0;
+                                // Placed (in the tick the room seals; any later placement is counted in `moved`, too).
                                 if (near < least)
                                 {
                                     placedTooNear.Add($"seed {seed}, room {plan.Index}: {enemy.GetType().Name} {enemy.Id} placed {near:F2} m from a player in tick {tick}.");
@@ -268,11 +294,24 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
                     // An enemy that never comes out would hide a violation - and softlock the room.
                     late.AddRange(enemies.Where(enemy => !seen.Contains(enemy.Id))
                         .Select(enemy => $"seed {seed}, room {plan.Index}: {enemy.GetType().Name} {enemy.Id} never comes out."));
+
+                    // Issue #1573: all are out and had one tick to look round (the last Step above). Whom a player can see
+                    // has noticed a player.
+                    foreach (var enemy in enemies.Where(enemy => world.Players.Any(player => IsInSight(world, player, enemy))))
+                    {
+                        inSight++;
+                        var metres = world.Players.Min(player => FlatMetres(enemy.Body.Position, player.Position));
+                        far += metres > 12f ? 1 : 0;
+                        if (IsIdle(enemy))
+                        {
+                            idle.Add($"seed {seed}, room {plan.Index}: {enemy.GetType().Name} {enemy.Id} stands idle {metres:F1} m from a player who can see it.");
+                        }
+                    }
                 }
             }
         }
 
-        return new Run(placedTooNear, outTooNear, late, entered, checkedEnemies, hit.Count, gaveWay, placedShort, hopped);
+        return new Run(placedTooNear, outTooNear, late, moved, idle, entered, checkedEnemies, hit.Count, placedElsewhere, inSight, far);
     }
 
     [Fact]
@@ -289,10 +328,10 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void An_enemy_gives_way_once_and_is_out_by_a_fixed_tick_even_if_the_player_chases_it()
+    public void An_enemy_is_out_by_a_fixed_tick_even_if_the_player_chases_it()
     {
         // Review of PR 1061: a player running at an enemy that comes out made it sink and start anew without end (it is
-        // not hittable meanwhile, and the next wave waits). Now it gives way once; then it comes out, whatever the player does.
+        // not hittable meanwhile, and the next wave waits). It comes out in one emerge time, whatever the player does.
         var run = Measured(Style.Chase);
 
         Assert.True(run.Entered > 500, $"Only {run.Entered} rooms entered.");
@@ -311,14 +350,18 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
     [InlineData(Style.ChaseJumpAndDashInBoots)]
     public void No_enemy_is_out_nearer_than_the_player_distance_however_the_player_moves(Style style)
     {
-        // Issue #987, criterion 1, in the tick each enemy is out. The prediction of GiveWayOnce only guesses how far a player
-        // gets (it missed the dash in round 2 and jump + air dash + dodge in round 3 of the review); the last look in the
-        // tick the enemy comes out (ComeOutClear) holds whatever the player does - walking, chasing, dodging, jumping with
-        // air dashes and timed jumps, in Hunter's Boots - and it is still out by the fixed tick.
+        // Issue #987, criterion 1, in the tick each enemy is out - and issue #1573: it never changes place after the tick the
+        // room seals, so nobody can see it vanish. Both hold only if the place is chosen far enough away at once
+        // (GameWorld.ReachWhileEmerging), whatever the player does then - walking, chasing, dodging, jumping with air dashes
+        // and timed jumps, in Hunter's Boots.
         var run = Measured(style);
         output.WriteLine(
             $"{style}: {run.Entered} rooms, {run.Checked} enemies; out too near {run.OutTooNear.Count} ({run.SeedsHit} seeds), late {run.Late.Count}, " +
-            $"gave way {run.GaveWay} (nearer than the predicted reach: {run.Short}), moved in the tick they came out {run.Hopped}");
+            $"placed elsewhere while hidden {run.PlacedElsewhere}, moved while coming out {run.Moved.Count}");
+
+        // The case really happens: enemies would have come out too near and were placed elsewhere, still hidden.
+        Assert.True(run.PlacedElsewhere > 100, $"{style}: only {run.PlacedElsewhere} enemies were placed elsewhere.");
+        Assert.True(run.Moved.Count == 0, $"{style}: {run.Moved.Count} of {run.Checked} moved: {string.Join(" | ", run.Moved.Take(3))}");
 
         Assert.True(run.OutTooNear.Count == 0, $"{style}: {run.OutTooNear.Count} of {run.Checked} out too near, in {run.SeedsHit} seeds: {string.Join(" | ", run.OutTooNear.Take(3))}");
         Assert.True(run.PlacedTooNear.Count == 0, $"{style}: {run.PlacedTooNear.Count} placements: {string.Join(" | ", run.PlacedTooNear.Take(3))}");
@@ -326,11 +369,13 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void An_enemy_in_the_way_of_a_walking_player_gives_way_while_it_comes_out()
+    public void No_enemy_in_the_way_of_a_walking_player_changes_place_while_it_comes_out()
     {
-        // The case really happens: while they come out, enemies of 20 seeds sink back and come out on another cell (counted
-        // as: an enemy stands elsewhere when it is out than in the tick the room seals).
+        // Issue #1573: "Kein Gegner verschwindet oder wechselt den Platz im Blickfeld eines Spielers" - until then enemies
+        // sank back and came out on another cell, in front of the player's eyes (counted as: an enemy stands elsewhere when
+        // it is out than in the tick the room seals).
         var moved = 0;
+        var all = 0;
         for (var seed = 0; seed < 20; seed++)
         {
             var generated = LevelZero.Build(seed, Balance);
@@ -353,16 +398,49 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
                         moved += enemies.Count(enemy => enemy.IsOut && seen.Add(enemy.Id) && enemy.Body.Position != starts[enemy.Id]);
                         world.Tick(PlayerInput.None with { Move = new Vector2(0f, 1f) });
                     }
+
+                    all += seen.Count;
                 }
             }
         }
 
-        Assert.True(moved > 0, "No enemy ever gave way to the walking player.");
+        Assert.True(all > 500, $"Only {all} enemies came out.");
+        Assert.True(moved == 0, $"{moved} of {all} enemies changed place while they came out.");
+    }
+
+    [Theory]
+    [InlineData(Style.Walk)]
+    [InlineData(Style.Chase)]
+    [InlineData(Style.WalkAndDashOnce)]
+    [InlineData(Style.ChaseAndDash)]
+    [InlineData(Style.WalkJumpAndDash)]
+    [InlineData(Style.ChaseJumpAndDash)]
+    [InlineData(Style.ChaseJumpAndDashInBoots)]
+    public void No_enemy_a_player_can_see_stands_idle_once_it_is_out(Style style)
+    {
+        // Issue #1573: an enemy far away that a player sees but that has not noticed him is an easy target. It looks from its
+        // eyes, a player sees its whole body: one that stands behind a pillar and only sticks out at the side may still be
+        // idle - those few are the reason for the 1 %.
+        var run = Measured(style);
+        output.WriteLine($"{style}: in sight {run.InSight} of {run.Checked}, farther than 12 m {run.Far}, idle {run.Idle.Count}: {string.Join(" | ", run.Idle.Take(3))}");
+
+        Assert.True(run.Far > 100, $"{style}: only {run.Far} enemies in sight farther than 12 m - the case is missing.");
+        Assert.True(run.Idle.Count <= run.InSight / 100, $"{style}: {run.Idle.Count} of {run.InSight} stand idle: {string.Join(" | ", run.Idle.Take(3))}");
+    }
+
+    [Fact]
+    public void Every_enemy_that_waits_sees_farther_than_a_player_sees_through_the_fog()
+    {
+        // The rule behind the test above, for the values themselves: whoever raises the fog or lowers a sight range has to
+        // keep them together. The far edge of a body must be in the fog before the enemy stops noticing (issue #1573).
+        Assert.True(Balance.Ghoul.SightRange > CameraFrame.FogEnd + BodySizes.Ghoul.Radius, "Ghoul");
+        Assert.True(Balance.Bat.SightRange > CameraFrame.FogEnd + BodySizes.Bat.Radius, "Bat");
+        Assert.True(Balance.CryptWarden.SightRange > CameraFrame.FogEnd + BodySizes.CryptWarden.Radius, "CryptWarden");
     }
 
     // A hand-built combat room (as in FightStuckTests.WorldOf): 12 m long (a cell is 2 m), the player at one end, a ghoul 6 m from him. The
-    // player is nearer than playerDistance before the ghoul is out (0.8 s, he covers 4.8 m), and no cell of the room is as
-    // far as playerDistance plus reach from him - so the ghoul gives way to a cell 3 m away at best.
+    // player would be nearer than playerDistance before the ghoul is out (0.8 s, he covers 4.8 m), and no cell of the room
+    // is as far as playerDistance plus reach from him - so the ghoul comes out on the farthest cell.
     private const string ShortRoom = "########\n#P..G..#\n#......#\n#......#\n########";
 
     private static GameWorld HandBuiltRoom()
@@ -383,70 +461,67 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void In_a_room_without_a_safe_cell_a_chased_enemy_gives_way_once_and_is_out_by_the_fixed_tick()
+    public void In_a_room_without_a_safe_cell_a_chased_enemy_comes_out_on_the_farthest_cell_and_stays_there()
     {
-        // Without the once-only rule the ghoul would sink back every tick: after one step the player is nearer than the
-        // player distance again, and there is always a cell 3 m away. It would never come out.
+        // No cell is out of the player's reach, so the ghoul comes out as far away as the room allows, chosen in the tick the
+        // room seals (the first one here) - and it stays there, however near the player runs (issue #1573).
         var world = HandBuiltRoom();
         var enemies = world.Enemies.ToList();
         Assert.NotEmpty(enemies);
 
         var start = enemies.ToDictionary(enemy => enemy.Id, enemy => enemy.Body.Position);
-        var movedWhileComingOut = false;
+        Step(Style.Chase, world, enemies, 0);
+        Assert.True(world.Rooms[1].IsSealed, "The room is not sealed in the first tick.");
+        var placed = enemies.ToDictionary(enemy => enemy.Id, enemy => enemy.Body.Position);
+        Assert.All(enemies, enemy => Assert.True(placed[enemy.Id] != start[enemy.Id], "The ghoul stayed on its start cell - the room does not test the rule."));
+
         var outAt = -1;
-        for (var tick = 0; tick <= 4 * EmergeTicks && outAt < 0; tick++)
+        for (var tick = 1; tick <= 4 * EmergeTicks && outAt < 0; tick++)
         {
             Step(Style.Chase, world, enemies, tick);
-            movedWhileComingOut |= enemies.Any(enemy => !enemy.IsOut && enemy.Body.Position != start[enemy.Id]);
+            Assert.All(enemies, enemy => Assert.Equal(placed[enemy.Id], enemy.Body.Position));
             outAt = enemies.All(enemy => enemy.IsOut) ? tick : -1;
         }
 
-        Assert.True(movedWhileComingOut, "The ghoul never gave way - the room does not test the rule.");
-
         Assert.True(outAt >= 0 && outAt <= OutByTick, $"The ghoul is out in tick {outAt} (-1: never); the limit is {OutByTick}.");
 
-        // And the player who ran after it is not in front of it then: the last look moved it in the tick it came out.
+        // And the player who ran after it is not in front of it then.
         var near = enemies.Min(enemy => FlatMetres(enemy.Body.Position, world.Player.Position));
         Assert.True(near >= Balance.Difficulty.PlayerDistance, $"The ghoul is out {near:F2} m from the chasing player.");
     }
 
     [Fact]
-    public void The_last_look_is_taken_in_the_very_tick_the_enemy_comes_out()
+    public void Whenever_the_player_starts_to_chase_the_enemy_keeps_its_place_and_the_distance()
     {
-        // The guarantee must look in the tick the enemy comes out, not one before: a player who comes within the player
-        // distance only in that last tick must not find it in front of him. In the hand-built room the player chases the
-        // ghoul until it gave way once, stands, and starts chasing again in tick `wait` - one run for every wait, so in some
-        // run he crosses the player distance in exactly the last tick. Every run is driven tick by tick as the game does.
+        // The place chosen in the tick the room seals has to hold up to the very tick the enemy comes out, whenever the
+        // player starts running at it: he stands and starts chasing in tick `wait` - one run for every wait. Every run is
+        // driven tick by tick as the game does. (Until issue #1573 a last look moved the enemy in the tick it came out.)
         var least = Balance.Difficulty.PlayerDistance;
-        var lastTickCases = 0;
-        for (var wait = 0; wait <= 2 * EmergeTicks; wait++)
+        var wouldBeTooNear = 0;
+        for (var wait = 0; wait <= EmergeTicks; wait++)
         {
             var world = HandBuiltRoom();
             var enemies = world.Enemies.ToList();
-            var start = enemies.ToDictionary(enemy => enemy.Id, enemy => enemy.Body.Position);
-            var gaveWay = false;
-            var ghoulBefore = Vector3.Zero;
-            var playerBefore = Vector3.Zero;
+            var start = enemies[0].Body.Position;
+            var placed = Vector3.Zero;
             for (var tick = 0; tick <= 4 * EmergeTicks && !enemies.All(enemy => enemy.IsOut); tick++)
             {
-                var input = !gaveWay || tick >= wait ? ChaseInput(world, enemies) : PlayerInput.None;
-                ghoulBefore = enemies[0].Body.Position;
-                playerBefore = world.Player.Position;
+                var input = tick >= wait ? ChaseInput(world, enemies) : PlayerInput.None;
                 world.Player.Look(input);
                 world.Tick(input);
-                gaveWay |= enemies.Any(enemy => !enemy.IsOut && enemy.Body.Position != start[enemy.Id]);
+                placed = tick == 0 ? enemies[0].Body.Position : placed;
+                Assert.True(enemies[0].Body.Position == placed, $"Wait {wait}: the ghoul changed place in tick {tick}.");
             }
 
             Assert.True(enemies.All(enemy => enemy.IsOut), $"Wait {wait}: the ghoul never comes out.");
             var near = FlatMetres(enemies[0].Body.Position, world.Player.Position);
             Assert.True(near >= least, $"Wait {wait}: the ghoul is out {near:F2} m from the chasing player.");
 
-            // The case this test is for: before the last tick the player was far enough from where the ghoul was, after it
-            // he would have stood nearer than the player distance in front of it.
-            lastTickCases += FlatMetres(ghoulBefore, playerBefore) >= least && FlatMetres(ghoulBefore, world.Player.Position) < least ? 1 : 0;
+            // The case this test is for: on its start cell the ghoul would have come out in front of him.
+            wouldBeTooNear += FlatMetres(start, world.Player.Position) < least ? 1 : 0;
         }
 
-        Assert.True(lastTickCases > 0, "No run had the player cross the player distance in the last tick - the test checks nothing.");
+        Assert.True(wouldBeTooNear > 0, "In no run would the start cell have been too near - the test checks nothing.");
     }
 
     [Fact]

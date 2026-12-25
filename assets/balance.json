@@ -179,7 +179,7 @@
   "ghoul": {
     "maxHealth": 100,
     "corpseTime": 2,                    // s the body lies there
-    "sightRange": 12,                   // m
+    "sightRange": 19,                   // m: farther than a player sees (the fog ends at 18.2 m), so no enemy in sight stands idle (#1573)
     "speed": 5,                         // m/s crawling
     "attackReach": 1.6,                 // m: starts its blow this close
     "hitReach": 2.4,                    // m: the blow still hits this far
@@ -195,7 +195,7 @@
   "cryptWarden": {
     "maxHealth": 300,
     "corpseTime": 2.5,                  // s the body lies there
-    "sightRange": 14,                   // m
+    "sightRange": 19,                   // m: farther than a player sees, as for the ghoul (#1573)
     "speed": 1.6,                       // m/s walking - it only advances
     "attackReach": 2.1,                 // m: starts its blow this close (provisional, #1331: the lantern reaches 2.15 m forward)
     "hitReach": 2.5,                    // m: the blow still hits this far (provisional, #1331: lantern 2.15 m + the player's radius 0.35 m)
@@ -282,7 +282,7 @@
   "bat": {
     "maxHealth": 40,
     "corpseTime": 2.5,                  // s the body lies there
-    "sightRange": 15,                   // m
+    "sightRange": 19,                   // m: farther than a player sees, as for the ghoul (#1573)
     "circleRadiusMin": 4,               // m, each bat gets its own distance ...
     "circleRadiusMax": 6,               // ... between these two
     "turnRoundMin": 2,                  // s, turns round after a random time ...
@@ -515,7 +515,7 @@
     "doorDistance": 4,                  // m: no enemy closer than this to a door of its room (also where it comes out)
     "doorConeAngle": 30,                // degrees, half: straight into the room through a door; inside doorDistance is enough (#490)
     "sideDoorDistance": 10,             // m: outside that cone - beside the door frame, unseen on entering - enemies keep this far (#490)
-    "playerDistance": 3,                // m: no enemy comes out closer than this to any player (provisional, #445)
+    "playerDistance": 3,                // m: no enemy comes out closer than this to any player, however fast he runs at it (provisional, #445, #1573)
     "spacing": 2.5,                     // m: no two enemies closer than this
     "emergeTime": 0.8                   // s: a combat room's enemies come out of floor/ceiling when it seals (#424)
   },

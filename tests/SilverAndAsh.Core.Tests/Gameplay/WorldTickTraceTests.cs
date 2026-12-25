@@ -40,9 +40,12 @@ public class WorldTickTraceTests
     // longer breaks it off. With the buffer at 0 the trace gives the checksum from before, byte for byte.
     // Changed on purpose in #977: the blade's cone is 60 instead of 90 degrees, so the bot hits less; with seed 495 it no longer
     // took up dropped silver in the run, so the seed is 498 (the bot reaches every phase again) and the checksum is new.
-    private const string HallChecksum = "12170EBE56A34BBFA8D0CEA4B4FA1BA4C85D1A41FB211ED113BE0FEB62B39C7C";
+    // Changed on purpose in #1573: ghoul and bat notice a player from 19 m instead of 12 and 15, so nobody in sight stands
+    // idle. With the old sight ranges seed 498 gives the checksum from before, byte for byte. With the new ones the bot
+    // kills no ghoul with seed 498; the next seed, 499, reaches every phase again.
+    private const string HallChecksum = "3DE658C5BF12A8985DAEBFCDE69AC01B8E1141C04149EE8266E549009D063FA1";
 
-    private const int Seed = 498;
+    private const int Seed = 499;
 
     [Fact]
     public void A_bot_run_in_a_hall_full_of_enemies_gives_the_same_trace_as_before()
