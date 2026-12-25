@@ -46,7 +46,7 @@ public sealed class CryptWardenDeathBody
     /// </summary>
     public void Rehearse()
     {
-        var room = LevelParser.Parse(".....\n..P..\n.....");
+        var room = LevelParser.Parse(string.Join('\n', ".....", "..P..", "....."));
         var middle = room.CellCenter(2, 1);
         room = room.WithColumns([new Column(middle.X - 1.5f, middle.Z)])
             .WithPortals([new BossPortal(middle.X, middle.Z, middle.Y, false)]);
