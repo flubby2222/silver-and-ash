@@ -114,6 +114,10 @@ public class PhotoSceneTests
     {
         string[] wanted =
         [
+            "wall-tile-fan-tower-2m", "wall-tile-fan-tower-9m", "wall-tile-tomb-high-2m", "wall-tile-tomb-high-9m", "wall-tile-collapse-high-2m", "wall-tile-collapse-high-9m",
+            "wall-tile-gargoyle-2m", "wall-tile-gargoyle-9m", "wall-tile-blind-window-2m", "wall-tile-blind-window-9m", "wall-tile-skull-frieze-2m", "wall-tile-skull-frieze-9m",
+            "wall-tile-fan-stack-2m", "wall-tile-fan-stack-9m", "wall-tile-tomb-low-2m", "wall-tile-tomb-low-9m", "wall-tile-collapse-low-2m", "wall-tile-collapse-low-9m",
+            "wall-tiles-6m", "wall-tiles-8m", "wall-tiles-corridor", "wall-tiles-level",
             "start-room", "room-combat", "room-corridor", "room-treasure", "room-secret", "room-boss",
             "ghoul-4m", "ghoul-10m", "bat-4m", "bat-10m", "ghoul-windup", "gorm", "hud-weapons", "inventory", "inventory-items", "inventory-items-scrolled", "inventory-card-weapon", "inventory-card-item", "map", "map-skillpoint", "map-doors",
             "model-probe-4m", "model-probe-10m", "chests-4m", "chests-3m", "chest-unlatching", "chest-reveal-common", "chest-reveal-rare", "chest-reveal-epic", "chest-reveal-vampiric", "chest-reveal-flashing", "chest-first-find-flashing", "chest-first-find-black", "chest-first-find-splinters", "chest-first-find-done", "chest-first-find-weapon-splinters", "chest-first-find-axe-splinters", "showroom-hunter-walk", "showroom-hunter-turn", "pistol-recoil", "pistol-recoil-consecrated", "blade-charged", "blade-swing-half", "blade-swing-full", "club-rest", "club-swing-half", "club-charged", "club-swing-full", "club-charged-release", "showroom-club", "hud-rifle",
