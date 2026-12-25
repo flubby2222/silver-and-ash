@@ -130,7 +130,7 @@ public class ShrineTests
         world.Player.Equip(0, WeaponKind.StakeCrossbow);
         world.WeaponEffects.Give(WeaponKind.Club, StatusKind.CleansingFlame);
         world.WeaponEffects.Give(WeaponKind.StakeCrossbow, StatusKind.GraveChill);
-        var page = Layout.Equipment(MenuCanvas.For(width, height), 0);
+        var page = Layout.Equipment(MenuCanvas.For(width, height));
         var board = page.Frame.Panels.Single().Rect;
         var stats = CharacterSheet.Stats(world, world.Player);
         var boons = Enum.GetValues<Boon>()
