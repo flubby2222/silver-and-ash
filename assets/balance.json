@@ -227,7 +227,7 @@
     "silverMax": 150,
     "equipmentVampiricChance": 0.2,     // he always leaves a piece of equipment: Vampiric in 20 % of cases, else Epic ...
     "extraSilver": 100,                 // ... or this much silver if the loot pool has nothing of that tier or above
-    "vialDistance": 1.2,                // m in front of him his blood vial falls (turned round him where something is in the way)
+    "vialDistance": 1.2,                // m behind the silver (which lies beside where his feet stood) his blood vial lies (turned round him where something is in the way)
     "stairsRiseTime": 3,                // s the spiral staircase takes to rise after his death
     "nearRange": 8,                     // m: this close he uses hammer or chain swing (50/50) ...
     "farRange": 30,                     // ... up to this far he throws his chain. Never the same attack twice in a row
@@ -378,7 +378,7 @@
     }
   },
 
-  // Teleporters at special places of a level (start room, in front of the boss door). Stepping onto one unlocks it for all players.
+  // Teleporters at special places of a level (start room, in front of the boss door, midway). Stepping onto one unlocks it for all players.
   "teleporters": {
     "radius": 0.8,                      // metres from its middle within which the feet stand on it (to unlock it and to travel from it)
     "height": 1.5                       // metres above its floor up to which the feet still stand on it (a jump stays on it, a ledge above does not)
