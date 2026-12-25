@@ -482,7 +482,7 @@ Regel für die Betäubung an einem Gegner, im Spiel seit Issue #778 (abgenommen 
 - **Bewegung:** eine Umdrehung je Sekunde, die drei Funken ein Drittel auseinander. Das ist vorläufig, weil die Probe ein Standbild ist.
 - **Kein Körperton:** Stun tönt den Körper nicht. Beim gleichzeitigen Grave Chill bleibt der Kälteton.
 - **Restzeit über den Funken:** Hat ein Gegner Stun, steht die Restzeit so weit höher, wie die Funken über den Kopf reichen. Das ist vorläufig: In der Probe teilen sich Funken und Zahl den Platz, im Spiel verdeckte die Zahl einen Funken. Ohne Stun steht sie wie bisher.
-- **Unbeleuchtet, aber im Nebel**, wie der Frost. **Kein Verlauf:** Die Funken sind vom ersten bis zum letzten Tick der Betäubung da und mit ihrem Ende sofort weg. Bei Gorm sind das 0,2 s.
+- **Unbeleuchtet, aber im Nebel**, wie der Frost. **Kein Verlauf:** Die Funken sind vom ersten bis zum letzten Tick der Betäubung da und mit ihrem Ende sofort weg. Bei Gorm ist das seit #1594 dieselbe Zeit wie bei allen (1,5 s); er geht dabei weiter.
 
 ## Gelernte Regeln
 

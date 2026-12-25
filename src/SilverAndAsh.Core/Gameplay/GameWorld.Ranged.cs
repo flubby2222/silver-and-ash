@@ -121,8 +121,7 @@ public sealed partial class GameWorld
         var struck = new StruckTargets();
         struck.Add(target, dealt);
         SetOffWeaponEffect(struck, knife.Weapon, knife.Thrower);
-        RecordForCombo(struck, knife.Weapon, knife.Thrower);
-        ReportMultiKill(knife.Kills, knife.Thrower);
+        ReportKillBonus(knife.Kills, knife.Thrower);
         return true;
     }
 
@@ -161,8 +160,7 @@ public sealed partial class GameWorld
         }
 
         SetOffWeaponEffect(struck, shot.Weapon, attacker);
-        RecordForCombo(struck, shot.Weapon, attacker);
-        ReportMultiKill(kills, attacker);
+        ReportKillBonus(kills, attacker);
     }
 
     /// <summary>
@@ -216,6 +214,13 @@ public sealed partial class GameWorld
             .OrderBy(hit => hit.Distance)
             .ToList())
         {
+            if (target.Deflects)   // it stops the shot: no piercing, no mark in the wall (issue #1584)
+            {
+                Deflect(target, attacker.Id, kind, origin + (direction * distance!.Value), direction);
+                counted = places;
+                break;
+            }
+
             var zone = target.ZoneAlong(origin + direction * distance!.Value, direction, reach - distance.Value);
             if (Damage(target, new Hit(weapon, zone, values.Damage), attacker, kills, out var dealt))
             {
