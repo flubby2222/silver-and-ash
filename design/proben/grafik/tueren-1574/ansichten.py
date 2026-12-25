@@ -1,9 +1,11 @@
 """Ansichten der Tueren (#1574) in einem gleichmaessigen Licht, Texel ungefiltert.
 
-  blender --background --python ansichten.py -- <Modellordner> <Bildordner> vier|schwenk|nachbarn|einzeln:<art> [<Bestand>]
+  blender --background --python ansichten.py -- <Modellordner> <Bildordner> vier|schwenk|nachbarn|gegenlicht|einzeln:<art> [<Bestand>]
 
 vier      je Tuer vorn, Seite (nur der Fluegel), hinten, schraeg oben halb offen
 schwenk   je Tuer sechs Stellungen von oben ohne Sturzfeld, beide Richtungen
+gegenlicht  geschlossen, Tuer schwarz, dahinter eine weisse Wand: jede Luecke leuchtet; Auge 1,6 m hoch, 2,5 m davor,
+          mittig und 0,7 m seitlich
 nachbarn  Holztuer und Eisentuer im selben Massstab zwischen Fallgitter und Wandgrab aus dem Bestand"""
 import math
 import os
@@ -13,8 +15,8 @@ import bpy
 from mathutils import Matrix, Vector
 
 A = sys.argv[sys.argv.index("--") + 1:]
-MODELLE, BILDER, WAS = A[0], A[1], A[2]
-BESTAND = A[3] if len(A) > 3 else MODELLE
+MODELLE, BILDER, WAS = os.path.abspath(A[0]), os.path.abspath(A[1]), A[2]   # Blender loest relative Pfade gegen C:\\ auf
+BESTAND = os.path.abspath(A[3]) if len(A) > 3 else MODELLE
 TUEREN = {"normal": ("door_normal", "door_frame_normal_a"), "locked": ("door_locked", "door_frame_locked_a"),
           "boss": ("door_boss", "door_frame_boss_a")}
 
@@ -114,6 +116,35 @@ def main():
                 laden(MODELLE, r)
                 m = 3.0 if art == "boss" else 1.75
                 bild(cam, "%s_s%d" % (art, i), (0, -9, m - 3.4), (0, 0, m + 0.2), 4.4 if art == "boss" else 2.4, 300, 420)
+    elif WAS == "gegenlicht":
+        for art, (t, r) in TUEREN.items():
+            cam = leeren()
+            teile = laden(MODELLE, t, ohne=("lock",)) + laden(MODELLE, r)
+            schwarz = bpy.data.materials.new("schwarz")
+            schwarz.use_nodes = True
+            schwarz.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0, 0, 0, 1)
+            schwarz.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0
+            for o in teile:
+                if o.type == "MESH":
+                    o.data.materials.clear()
+                    o.data.materials.append(schwarz)
+            s = bpy.context.scene
+            s.world.node_tree.nodes["Background"].inputs[0].default_value = (0.004, 0.004, 0.006, 1)
+            bpy.ops.mesh.primitive_plane_add(size=6, location=(0, 2.5, 3), rotation=(math.pi / 2, 0, 0))
+            hell = bpy.data.materials.new("hell")
+            hell.use_nodes = True
+            hell.node_tree.nodes["Principled BSDF"].inputs["Emission Color"].default_value = (1, 0.95, 0.8, 1)
+            hell.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 1.0
+            bpy.context.object.data.materials.append(hell)
+            s.cycles.samples = 16
+            for i, x in enumerate((0, 0.7)):
+                cam.data.type, cam.data.sensor_fit, cam.data.angle = "PERSP", "HORIZONTAL", math.radians(50)
+                ziel = Vector((0, 0, 3.4 if art == "boss" else 2.0))
+                cam.location = (x, -2.5, 1.6)
+                cam.rotation_euler = (ziel - cam.location).to_track_quat("-Z", "Y").to_euler()
+                s.render.resolution_x, s.render.resolution_y = 420, 560
+                s.render.filepath = os.path.join(BILDER, "%s_licht%d.png" % (art, i))
+                bpy.ops.render.render(write_still=True)
     elif WAS == "nachbarn":
         cam = leeren()
         laden(BESTAND, "portcullis", (-4.4, 0, 0))

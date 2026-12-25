@@ -1,8 +1,10 @@
 """Misst die Tueren (#1574): Schwenk gegen den Rahmen, Lage der Rahmenstirn in der Wandebene, Aussenmasse.
 
-  <Python mit numpy, etwa das von Blender> messen.py <Modellordner> [--gegenprobe]
+  <Python mit numpy, etwa das von Blender> messen.py <Modellordner> [--gegenprobe | --licht]
 
---gegenprobe verschiebt jeden Fluegel um 4 cm zum Pfosten: dann MUSS der Schwenk Schnitte melden."""
+--gegenprobe verschiebt jeden Fluegel um 4 cm zum Pfosten: dann MUSS der Schwenk Schnitte melden.
+--licht misst die Luecken der geschlossenen Tuer: Flaeche in cm2 in der Tuerebene, durch die ein Auge geradeaus auf die
+andere Seite sieht, geteilt in unten (Bodenspalt), oben (Bogen, ueber 1,9 m) und Rest."""
 import os
 import sys
 
@@ -65,7 +67,43 @@ def gedreht(T, tri, grad):
     return tri @ R.T + T
 
 
+def offen(T, auge, x0, x1, y1, s=0.002):
+    """Raster in der Tuerebene z = 0: wahr, wo kein Dreieck zwischen Auge und unendlich liegt."""
+    nx, ny = int((x1 - x0) / s), int(y1 / s)
+    M = np.zeros((ny, nx), bool)
+    e = np.array(auge, float)
+    Q = e[:2] + (T[:, :, :2] - e[:2]) * (-e[2] / (T[:, :, 2] - e[2]))[:, :, None]
+    for a, b, c in Q:
+        d = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+        if abs(d) < 1e-12:
+            continue
+        lo, hi = np.minimum(np.minimum(a, b), c), np.maximum(np.maximum(a, b), c)
+        i0, i1 = max(int((lo[0] - x0) / s - 0.5), 0), min(int((hi[0] - x0) / s + 1), nx)
+        j0, j1 = max(int(lo[1] / s - 0.5), 0), min(int(hi[1] / s + 1), ny)
+        if i0 >= i1 or j0 >= j1:
+            continue
+        X, Y = np.meshgrid(x0 + (np.arange(i0, i1) + 0.5) * s, (np.arange(j0, j1) + 0.5) * s)
+        u = ((b[0] - X) * (c[1] - Y) - (b[1] - Y) * (c[0] - X)) / d
+        v = ((c[0] - X) * (a[1] - Y) - (c[1] - Y) * (a[0] - X)) / d
+        M[j0:j1, i0:i1] |= (u >= -1e-9) & (v >= -1e-9) & (u + v <= 1 + 1e-9)
+    return ~M
+
+
+def licht(ordner, s=0.002):
+    for tuer, rahmen, _ in TUEREN:
+        teile = {**laden(os.path.join(ordner, rahmen + ".glb")), **laden(os.path.join(ordner, tuer + ".glb"))}
+        T = np.concatenate([tri + T for name, (T, tri, _) in teile.items() if name != "lock"])
+        b, h = (0.98, 5.15) if "boss" in tuer else (0.87, 3.3)
+        for auge in ((0, 1.6, -2.5), (0.7, 1.6, -2.5), (-0.7, 1.6, -2.5), (0, 1.6, -6)):
+            M = offen(T, auge, -b, b, h, s) * s * s * 1e4
+            y = (np.arange(len(M)) + 0.5) * s
+            print("%-12s Auge %-16s offen %6.1f cm2 | unten %.1f | oben %.1f | Rest %.1f"
+                  % (tuer, auge, M.sum(), M[y < 0.03].sum(), M[y > 1.9].sum(), M[(y >= 0.03) & (y <= 1.9)].sum()))
+
+
 def main():
+    if "--licht" in sys.argv:
+        return licht(sys.argv[1])
     ordner, versatz = sys.argv[1], 0.04 if "--gegenprobe" in sys.argv else 0.0
     for tuer, rahmen, weit in TUEREN:
         R = laden(os.path.join(ordner, rahmen + ".glb"))
@@ -75,7 +113,7 @@ def main():
         flaeche = np.linalg.norm(np.cross(vorn[:, 1] - vorn[:, 0], vorn[:, 2] - vorn[:, 0]), axis=1).sum() / 2
         F = laden(os.path.join(ordner, tuer + ".glb"))
         treffer, orte = 0, []
-        for grad in np.arange(-weit, weit + 1, 5.0):
+        for grad in np.arange(-weit, weit + 1, 1.0):
             teile = {}
             for name, (T, tri, eltern) in F.items():
                 if name == "lock" and abs(grad) > 0:          # das Schloss ist weg, sobald die Tuer aufgeht

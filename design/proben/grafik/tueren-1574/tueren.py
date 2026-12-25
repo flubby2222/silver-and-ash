@@ -1,9 +1,11 @@
 """Erzeugt die Tueren und Rahmen des Probestuecks #1574.
 
   blender --background --python tueren.py -- <Ausgabeordner> [--nur name,...] [--ohne-schatten] [--farben heute|altholz]
+          [--form schlank|voll]
 
 Dateien wie im Spiel: door_normal, door_locked (leaf + lock; Eisentuer = dieselbe Datei ohne lock), door_boss,
-door_frame_{normal,locked,boss}_{a,b,c,d}. Alles per Skript, nichts heruntergeladen."""
+door_frame_{normal,locked,boss}_{a,b,c,d}. --form schlank (Vorgabe): hoechstens 400 Dreiecke je Datei (*_schlank.py); voll: die erste Runde (808 bis 1560 je Tuer, 488 bis
+1000 je Rahmen), vom Menschen als zu viel abgelehnt. Alles per Skript, nichts heruntergeladen."""
 import os
 import sys
 
@@ -11,7 +13,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import werkzeug as WZ  # noqa: E402
 import bpy  # noqa: E402
 import fluegel as FL  # noqa: E402
+import fluegel_schlank as FS  # noqa: E402
 import rahmen as RA  # noqa: E402
+import rahmen_schlank as RS  # noqa: E402
 
 
 def ohne_schloss(netz):
@@ -46,14 +50,16 @@ def fluegel_malen(maler, schatten):
 
 def main():
     a = sys.argv[sys.argv.index("--") + 1:]
-    ziel, nur = a[0], a[a.index("--nur") + 1].split(",") if "--nur" in a else None
+    ziel, nur = os.path.abspath(a[0]), a[a.index("--nur") + 1].split(",") if "--nur" in a else None
     schatten = "--ohne-schatten" not in a
     WZ.farben_setzen(a[a.index("--farben") + 1] if "--farben" in a else "heute")
+    schlank = (a[a.index("--form") + 1] if "--form" in a else "schlank") == "schlank"
+    F, R = (FS, RS) if schlank else (FL, RA)
     os.makedirs(ziel, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     will = lambda n: nur is None or any(n.startswith(x) for x in nur)      # noqa: E731
-    for name, bau, maler in (("door_normal", FL.holztuer, FL.maler_holztuer), ("door_locked", FL.eisentuer, FL.maler_eisentuer),
-                             ("door_boss", FL.bosstor, FL.maler_bosstor)):
+    for name, bau, maler in (("door_normal", F.holztuer, F.maler_holztuer), ("door_locked", F.eisentuer, F.maler_eisentuer),
+                             ("door_boss", F.bosstor, F.maler_bosstor)):
         if will(name):
             n = WZ.PB.Netz()
             bau(n)
@@ -65,14 +71,14 @@ def main():
                 continue
             n = WZ.PB.Netz()
             if art == "boss":
-                RA.bossportal(n)
-                m = RA.maler_boss(kachel)
+                R.bossportal(n)
+                m = R.maler_boss(kachel)
             else:
                 if art == "spitz":
-                    RA.einzelrahmen(n, RA.spitz_vorn(), FL.S_N, FL.P_N, FL.PF_N, FL.NISCHE)
+                    R.einzelrahmen(n, R.spitz_vorn(), *([] if schlank else [FL.S_N]), FL.P_N, FL.PF_N, FL.NISCHE)
                 else:
-                    RA.einzelrahmen(n, RA.schulter_vorn(), FL.S_L, FL.P_L, FL.PF_L, FL.NISCHE)
-                m = RA.maler_einzel(kachel, art)
+                    R.einzelrahmen(n, R.schulter_vorn(), *([] if schlank else [FL.S_L]), FL.P_L, FL.PF_L, FL.NISCHE)
+                m = R.maler_einzel(kachel, art)
             WZ.ausgeben(n, "%s_%s" % (name, v), ziel, lambda nz, no: WZ.rahmen_malen(nz, no, m, schatten=schatten))
 
 
