@@ -5,9 +5,10 @@ using SilverAndAsh.Core.Gameplay;
 namespace SilverAndAsh.Game.Rendering;
 
 /// <summary>
-/// Placeholder for the light ring of the crypt warden (issue #1332): a dashed circle of small boxes on the floor while it
-/// announces the ring, growing brighter until the ring goes out. The accepted effect (variant I) replaces it in a follow-up
-/// issue. Between BeginFigures and EndFigures; nothing for a warden that does not announce a ring.
+/// The announcement of the crypt warden's light ring (issue #1332): a dashed circle of small boxes on the floor, growing
+/// brighter until the ring goes out - the circle line of the accepted effect (variant I). What follows is drawn by
+/// <see cref="CryptWardenRingWaveView"/> (the wave of light) and <see cref="CryptWardenHealSignView"/> (the healed enemies).
+/// Between BeginFigures and EndFigures; nothing for a warden that does not announce a ring.
 /// </summary>
 internal static class CryptWardenRingMarker
 {

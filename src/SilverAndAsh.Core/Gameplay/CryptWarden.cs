@@ -233,13 +233,14 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
 
         if (Stun.Holds(Status))
         {
-            BeStunned(level, obstacles);
+            BeStunned(level, obstacles, events);
             return;
         }
 
         // A recovery that has begun runs to its end first (issue #1331: the film of the blow must not jump to rest on the fatal hit).
         if (_target is { IsDead: true } && State != CryptWardenState.Recovering)
         {
+            SayRingBroken(events);
             State = CryptWardenState.Lurking;
             _target = null;
             _alerted = false;
@@ -338,8 +339,9 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
     }
 
     // Stunned (issue #509): it stands still; a blow it draws back for breaks off and no blow comes.
-    private void BeStunned(Level level, IReadOnlyList<CylinderBody> obstacles)
+    private void BeStunned(Level level, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
     {
+        SayRingBroken(events);
         if (State is CryptWardenState.WindingUp or CryptWardenState.WindingUpRing)
         {
             State = CryptWardenState.Advancing;
