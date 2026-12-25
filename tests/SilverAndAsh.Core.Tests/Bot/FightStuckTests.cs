@@ -11,7 +11,10 @@ namespace SilverAndAsh.Core.Tests.Bot;
 // sight), and so on for 30 seconds. Real worlds, tick by tick, with Balance.Default.
 public class FightStuckTests
 {
-    private static readonly Balance Balance = Balance.Default;
+    // Without the player distance: since #1573 the room would let the ghoul come out far from the player as it seals, not
+    // behind the wall it lurks behind - and that wall is what these tests are about.
+    private static readonly Balance Balance =
+        Balance.Default with { Difficulty = Balance.Default.Difficulty with { PlayerDistance = 0f } };
 
     // Since #809 the bot knows a ghoul only by sight, so it has to look for one it cannot see: the room is a combat room
     // (not cleared, so it searches it), with an empty start room before it and a closed boss room after it (the route
@@ -64,8 +67,7 @@ public class FightStuckTests
     {
         var (world, play, bot) = Start(WallBetween);
 
-        // Since #987 a ghoul that is still coming out gives way to a player who gets near, onto a cell far from him - in
-        // the open, in sight. So the ghoul first comes out where it lurks (0.8 s), then the bot sets off.
+        // The ghoul first comes out where it lurks (0.8 s), then the bot sets off.
         for (var tick = 0; tick < 60; tick++)
         {
             world.Tick(PlayerInput.None);

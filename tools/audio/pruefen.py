@@ -1,5 +1,7 @@
 """Prueft die erzeugten Dateien gegen den technischen Rahmen der Audio Bible und gibt eine Tabelle aus.
 Aufruf: python pruefen.py <ordner mit den Dateien>   (nur Standardbibliothek und ffmpeg)"""
+import os as _os, sys as _sys; _sys.path.append(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+import arbeitsordner  # noqa: E402,F401  temporary files go to tmp/t of this worktree (#1563)
 import math
 import re
 import struct

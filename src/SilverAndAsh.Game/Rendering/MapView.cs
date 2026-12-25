@@ -123,15 +123,16 @@ internal static class MapView
             }
         }
 
-        // The marks keep their size on the canvas, so they read on a large window too (issue #1488).
+        // Padlock and skull keep their size on the canvas, so they read on a large window too (issue #1488).
         var smallestMark = 10f * canvas.Scale;
+        var ironPlate = MapIronPlate.For(size, smallestMark);
         foreach (var door in world.Doors.Where(world.IsKnown))
         {
             var sign = MapDoorSigns.Of(door.Kind);
             var color = door.IsBarred ? DoorBarred
                 : door.IsOpen ? DoorOpen
                 : new Color(sign.Colour.R, sign.Colour.G, sign.Colour.B, (byte)255);
-            var inset = size * 0.15f;
+            var inset = size * MapDoorSigns.SquareInset;
             foreach (var cell in door.Cells)
             {
                 // Every cell of a wider door (the boss door, issue #566) gets its square.
@@ -140,7 +141,7 @@ internal static class MapView
             }
 
             var middle = ToScreen(door.X, door.Z) + new Vector2(size / 2f, size / 2f);
-            DrawDoorMark(sign.MarkFor(door.IsOpen), middle, MathF.Max(size * 0.7f, smallestMark), color);
+            DrawDoorMark(sign.MarkFor(door.IsOpen), middle, MathF.Max(size * 0.7f, smallestMark), ironPlate, color);
         }
 
         // Unopened chests: a small box in the chest colour with its band (one kind of chest, issue #1306), a padlock if locked.
@@ -215,13 +216,14 @@ internal static class MapView
         }
     }
 
-    // The mark of a door (MapDoorSigns) around `centre`, about `size` tall; `square` is the colour of its door.
-    private static void DrawDoorMark(MapDoorMark mark, Vector2 centre, float size, Color square)
+    // The mark of a door (MapDoorSigns) around `centre`, about `size` tall - the iron plate instead has its own measure
+    // (MapIronPlate, issue #1570); `square` is the colour of its door.
+    private static void DrawDoorMark(MapDoorMark mark, Vector2 centre, float size, MapIronPlate ironPlate, Color square)
     {
         switch (mark)
         {
             case MapDoorMark.IronPlate:
-                DrawIronPlate(centre, size, square);
+                DrawIronPlate(centre, ironPlate, square);
                 break;
             case MapDoorMark.Padlock:
                 DrawPadlock(centre, size, Lock);
@@ -232,16 +234,13 @@ internal static class MapView
         }
     }
 
-    // An iron door, `size` wide: a plate in the door's colour with a dark rim and a dark rivet in every corner. On whole
-    // pixels, so the four rivets come out alike.
-    private static void DrawIronPlate(Vector2 centre, float size, Color plate)
+    // An iron door: a plate in the door's colour with a dark rim and a dark rivet in every corner. On whole pixels, so
+    // the four rivets come out alike.
+    private static void DrawIronPlate(Vector2 centre, MapIronPlate shape, Color plate)
     {
-        var side = (int)MathF.Round(size);
+        var (side, rim, rivet, inset) = shape;
         var left = (int)MathF.Round(centre.X - (side / 2f));
         var top = (int)MathF.Round(centre.Y - (side / 2f));
-        var rivet = Math.Max(2, side / 5);
-        var inset = Math.Max(1, side / 10);
-        var rim = Math.Max(1, side / 10);
         Raylib.DrawRectangle(left - rim, top - rim, side + (2 * rim), side + (2 * rim), Iron);
         Raylib.DrawRectangle(left, top, side, side, plate);
         foreach (var x in new[] { left + inset, left + side - inset - rivet })

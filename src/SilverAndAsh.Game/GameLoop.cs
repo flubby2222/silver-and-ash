@@ -33,7 +33,6 @@ internal sealed class GameLoop
     private readonly ScreenPainter screenPainter;
     private readonly RunEvents events;
     private readonly SoundPlayer sounds;
-    private readonly SoundPackSwitch soundPacks;
     private readonly RunTicks ticks;
     private readonly ClipRecording clips;
     private bool scriptEndLogged;
@@ -59,7 +58,6 @@ internal sealed class GameLoop
         this.screenPainter = start.ScreenPainter;
         this.events = start.Events;
         this.sounds = start.Sounds;
-        this.soundPacks = start.SoundPacks;
         this.ticks = start.Ticks;
         this.clips = start.Clips;
     }
@@ -99,9 +97,10 @@ internal sealed class GameLoop
     private ScreenState Screen()
     {
 #if DEBUG
-        return new ScreenState(menus.MenuOpen, frame.BoonOpen, menus.Page, menus.Settings, reloadedNoticeSeconds, InventoryScroll: frame.InventoryScroll);
+        return new ScreenState(menus.MenuOpen, frame.BoonOpen, menus.Page, menus.Settings, reloadedNoticeSeconds,
+            InventoryItemRow: frame.ItemRow);
 #else
-        return new ScreenState(menus.MenuOpen, frame.BoonOpen, menus.Page, menus.Settings, 0f, InventoryScroll: frame.InventoryScroll);
+        return new ScreenState(menus.MenuOpen, frame.BoonOpen, menus.Page, menus.Settings, 0f, InventoryItemRow: frame.ItemRow);
 #endif
     }
 
@@ -144,15 +143,6 @@ internal sealed class GameLoop
             sounds.ToggleMute();
         }
 
-        // K switches the sound pack (issue #290), so the human can compare old and new in the game.
-        if (Controls.IsKeyPressed(KeyboardKey.K))
-        {
-            soundPacks.Toggle();
-            log?.Info($"Sound pack: {soundPacks.Current.Name}.");
-        }
-
-        soundPacks.Update(Raylib.GetFrameTime());
-
         // L hides and shows the labels of the showroom (issue #283) and the signs of the test course (issue #718).
         // Presentation only, never part of the world.
         if (session.LabelsOf(session.GameWorld) is not null && Controls.IsKeyPressed(KeyboardKey.L))
@@ -184,7 +174,6 @@ internal sealed class GameLoop
             screenPainter.DrawMenuPage(Screen(), onTitle: true);
         }
 
-        SoundPackNotice.Draw(soundPacks, SoundPackNotice.TitleTop);
         Raylib.EndDrawing();
     }
 
@@ -232,11 +221,7 @@ internal sealed class GameLoop
         ClipFrameOrder.Draw(
             menus.Settings.ClipWithoutHud,
             screenPainter.DrawPicture,
-            drawHud: () =>
-            {
-                screenPainter.DrawHud(Screen(), gameFrameSeconds, frame.Frozen, debugInfo: true);
-                screenPainter.DrawSoundPackNotice(Screen(), soundPacks, clips.Saving);
-            },
+            drawHud: () => screenPainter.DrawHud(Screen(), gameFrameSeconds, frame.Frozen, debugInfo: true),
             takePicture: () => clips.Record(menus.Settings, session.GameWorld, playing: !frame.Frozen, Raylib.GetFrameTime()));
         screenPainter.DrawClipNotice(Screen(), clips.Saving);
         Raylib.EndDrawing();

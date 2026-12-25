@@ -23,7 +23,8 @@ public class MapTravelTests
     private static readonly TeleporterPlan[] HallTeleporters =
     [
         new(2, 1, 0, TeleporterSite.Start),
-        new(2, 5, 0, TeleporterSite.Start),
+        // Open towards the start, where the player comes from: the mirrors are solid (issue #1611).
+        new(2, 5, 0, TeleporterSite.Start) { Facing = new Vector2(0f, -1f) },
         new(1, 8, 0, TeleporterSite.Start),
     ];
 
@@ -34,7 +35,8 @@ public class MapTravelTests
     {
         var world = HallWorld();
         Run(world, Forward, 240, () => world.Teleporters[1].IsUnlocked);
-        Run(world, Forward, 120, () => world.TeleporterUnder(world.Player) is null);
+        // Off the way it came: behind the plate stands a solid mirror (issue #1611).
+        Run(world, Forward with { Move = new Vector2(0f, -1f) }, 120, () => world.TeleporterUnder(world.Player) is null);
         Run(world, PlayerInput.None, 30);   // coming to a halt
         Assert.True(world.Teleporters[0].IsUnlocked && world.Teleporters[1].IsUnlocked);
         Assert.False(world.Teleporters[2].IsUnlocked);
@@ -305,7 +307,7 @@ public class MapTravelTests
             new(0, RoomKind.Start, "start", 0, 1, 5, 2, 0, Rows(1, 2, 3), [], []),
             new(1, RoomKind.Combat, "middle", 0, 3, 5, 5, 1, Rows(3, 7, 3), [(2, 7)], []),
         ];
-        TeleporterPlan[] teleporters = [new(2, 1, 0, TeleporterSite.Start), new(2, 3, 1, TeleporterSite.BossGate)];
+        TeleporterPlan[] teleporters = [new(2, 1, 0, TeleporterSite.Start), new(2, 3, 1, TeleporterSite.BossGate) { Facing = new Vector2(0f, -1f) }];
         var world = new GameWorld(LevelParser.Parse(OpenArena), 1, Balance.Default, [], rooms, teleporters: teleporters);
         Run(world, Forward, 240, () => world.Teleporters[1].IsUnlocked);
         Run(world, Forward with { Move = new Vector2(0f, -1f) }, 240, () => world.TeleporterUnder(world.Player) is not null);

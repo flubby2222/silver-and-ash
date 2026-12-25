@@ -76,7 +76,6 @@ internal sealed class PhotoRunner
         this.travelWindow = travelWindow;
         this.displayVersion = displayVersion;
         this.settings = settings;
-        session.EnemyHealthBars = settings.EnemyHealthBars;   // a photo shows the bars as the player's settings say (issue #1315)
         this.readEvents = readEvents;
         this.updateViews = updateViews;
         this.clips = clips;
@@ -244,8 +243,9 @@ internal sealed class PhotoRunner
 
     // What the screen painter needs from the menu variables of the game loop: in photo mode the menus are closed, and a
     // photo of a menu sets the open page for one picture only.
-    private ScreenState Screen(bool menuOpen, MenuPage menuPage, bool boonOpen = false, int? boonPointed = null, int inventoryScroll = 0) =>
-        new(menuOpen, boonOpen, menuPage, settings, 0f, boonPointed, inventoryScroll);
+    private ScreenState Screen(bool menuOpen, MenuPage menuPage, bool boonOpen = false, PhotoSetup? setup = null) =>
+        new(menuOpen, boonOpen, menuPage, settings, 0f, setup?.BoonPointed, setup?.InventoryPointed, setup?.InventoryItemPointed,
+            setup?.InventoryItemRow ?? 0, setup?.InventoryItemsShown ?? 0);
 
     // Builds a photo scene and ticks it to its moment, one frame per tick: views and banners age exactly as in a
     // game running at 60 frames per second. Then the cursor goes into the corner, so no box of the inventory is
@@ -254,7 +254,7 @@ internal sealed class PhotoRunner
     {
         var setup = scene.Build(studio);
         session.EndSummary = null;   // the end screen of the scene before (issue #1436)
-        session.StartScene(setup);
+        StartScene(setup);
 
         // The scene "gorm-phase2" builds the roar by hand and so loses its event (issue #1240): start the effect from the state.
         session.StartRoarFromState();
@@ -268,6 +268,14 @@ internal sealed class PhotoRunner
         session.EndSummary = setup.EndSummary;   // as in the game: the run is over once its last tick has run (issue #1436)
         Raylib.SetMousePosition(0, 0);
         return (setup, ticks);
+    }
+
+    // A scene shows the bars over the enemies as the player's settings say (issue #1315), unless it is a picture of the
+    // bars themselves (issue #1578).
+    private void StartScene(PhotoSetup setup)
+    {
+        session.EnemyHealthBars = settings.EnemyHealthBars || setup.ShowsEnemyBars;
+        session.StartScene(setup);
     }
 
     // What the game does after every tick of a scene: read the events, age the views, count the seconds.
@@ -331,7 +339,7 @@ internal sealed class PhotoRunner
             var menuOpen = setup.Menu is not (PhotoMenu.None or PhotoMenu.Travel or PhotoMenu.LevelUp or PhotoMenu.End);
             var boonOpen = setup.Menu == PhotoMenu.LevelUp;
             var frozen = menuOpen || setup.EndSummary is not null;
-            screenPainter.DrawScreen(Screen(menuOpen, menuPage, boonOpen, setup.BoonPointed, setup.InventoryScroll), SimulationClock.SecondsPerTick, frozen, debugInfo: false);
+            screenPainter.DrawScreen(Screen(menuOpen, menuPage, boonOpen, setup), SimulationClock.SecondsPerTick, frozen, debugInfo: false);
             if (setup.ClipNotice is var (headline, detail))
             {
                 screenPainter.DrawClipNotice(Screen(menuOpen, menuPage), headline, detail);
@@ -348,7 +356,7 @@ internal sealed class PhotoRunner
         foreach (var clip in photos.Clips)
         {
             var setup = clip.Build(studio);
-            session.StartScene(setup);
+            StartScene(setup);
             session.StartRoarFromState();
             var clipFolder = Path.Combine(photos.Folder, clip.Name);
             Directory.CreateDirectory(clipFolder);

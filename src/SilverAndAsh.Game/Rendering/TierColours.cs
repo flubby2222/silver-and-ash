@@ -16,4 +16,14 @@ internal static class TierColours
         var colour = TierLooks.At(tier, seconds);
         return new Color(colour.R, colour.G, colour.B, (byte)255);
     }
+
+    /// <summary>
+    /// The colour for lettering of <paramref name="tier"/> that would otherwise be drawn in <paramref name="colour"/>
+    /// (<see cref="TierLooks.Lettering"/>): brighter where the tier's colour is too dark to read.
+    /// </summary>
+    public static Color Lettering(ItemTier tier, Color colour)
+    {
+        var lettering = TierLooks.Lettering(tier, new HudColor(colour.R, colour.G, colour.B));
+        return new Color(lettering.R, lettering.G, lettering.B, colour.A);
+    }
 }

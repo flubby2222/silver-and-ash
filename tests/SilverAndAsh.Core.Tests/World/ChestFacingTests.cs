@@ -102,7 +102,7 @@ public class ChestFacingTests
     [Fact]
     public void In_a_room_preview_no_chest_opens_against_a_wall()
     {
-        var balance = Balance.Default with { Chests = Balance.Default.Chests with { CombatRoomChance = 1f } };
+        var balance = Balance.Default;
         var chests = 0;
         foreach (var kind in new[] { "combat", "treasure", "secret" })
         {

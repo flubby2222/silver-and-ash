@@ -25,6 +25,8 @@ Skript sie neu. Steht an ihrer Stelle ein Ordner, enden beide Aufrufe mit Exit 1
 
 Danach: python tools/models/checksums.py (schreibt audio.sha256 neu).
 """
+import os as _os, sys as _sys; _sys.path.append(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+import arbeitsordner  # noqa: E402,F401  temporary files go to tmp/t of this worktree (#1563)
 import hashlib
 import importlib.util
 import json

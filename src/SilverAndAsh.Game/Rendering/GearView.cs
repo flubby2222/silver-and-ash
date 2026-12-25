@@ -33,7 +33,7 @@ internal static class GearView
     /// Draws <paramref name="card"/> (and <paramref name="panel"/>, if there is one) on the canvas of the picture
     /// <paramref name="pictureWidth"/> x <paramref name="pictureHeight"/>; <paramref name="fade"/> 1 is whole, 0 gone.
     /// </summary>
-    public static void Draw(HudView hud, GearCard card, GearFocus? panel, int pictureWidth, int pictureHeight, float fade)
+    public static void Draw(HudView hud, GearCard card, GearFocus? panel, int pictureWidth, int pictureHeight, float fade, long ticks)
     {
         var canvas = HudCanvas.For(pictureWidth);
         var screen = Letterbox.Fit(pictureWidth, pictureHeight, Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
@@ -41,16 +41,19 @@ internal static class GearView
         var top = GearLayout.Top(hud.Layout);
 
         Raylib.BeginMode2D(camera);
-        DrawCard(hud, card, GearLayout.Card(card, hud.Font, top), fade);
+        DrawCard(hud, card, GearLayout.Card(card, hud.Font, top), fade, ticks);
         if (panel is not null)
         {
-            DrawPanel(panel, GearLayout.Panel(panel, hud.Font, canvas, top), fade);
+            DrawPanel(hud, panel, GearLayout.Panel(panel, hud.Font, canvas, top), fade);
         }
 
         Raylib.EndMode2D();
     }
 
-    private static void DrawCard(HudView hud, GearCard card, GearCardPlace place, float fade)
+    /// <summary>Draws <paramref name="card"/> alone at <paramref name="place"/>, on a canvas already begun (the inventory, issue #1576).</summary>
+    public static void DrawCardAt(HudView hud, GearCard card, GearCardPlace place, long ticks) => DrawCard(hud, card, place, 1f, ticks);
+
+    private static void DrawCard(HudView hud, GearCard card, GearCardPlace place, float fade, long ticks)
     {
         var tier = TierLooks.Of(card.Piece.Tier);
         var ramp = Ramp(new Color(tier.R, tier.G, tier.B, (byte)255));
@@ -62,6 +65,12 @@ internal static class GearView
         var picture = place.Picture;
         Raylib.DrawTexture(PictureOf(ramp[1], picture.Width, picture.Height), picture.X, picture.Y, tint);
         Raylib.DrawRectangleLines(picture.X - 1, picture.Y - 1, picture.Width + 2, picture.Height + 2, Faded(Shadow, fade));
+        // The effect lies on the window's ground, behind the picture of the piece (issue #1580).
+        if (card.Effect is { } carried)
+        {
+            WeaponEffectPainter.Draw(carried.Kind, picture, ticks, fade);
+        }
+
         DrawPicture(hud, card.Piece, picture, ramp, fade);
 
         var band = place.NameBand;
@@ -71,14 +80,25 @@ internal static class GearView
         var line = 0;
         foreach (var name in place.NameLines)
         {
-            Centred(name, band, place.NameTop + (line++ * GearLayout.TextPitch), Faded(Main, fade));
+            var nameTop = place.NameTop + (line++ * GearLayout.TextPitch);
+            Centred(name, band, nameTop, Faded(Main, fade));
+            var nameLeft = band.X + ((band.Width - PixelText.MeasureScaled(name, 1)) / 2);
+            if (EffectMarks.AtEnd(hud.Font, name, nameLeft, nameTop, card.Effect?.Kind) is { } mark)
+            {
+                EffectMarkPainter.Draw(mark, fade);
+            }
         }
 
-        Centred(card.TierLine, band, place.TierTop, Faded(ramp[3], fade));
+        Centred(card.TierLine, band, place.TierTop, Faded(TierColours.Lettering(card.Piece.Tier, ramp[3]), fade));
         var inner = new HudRect(b.X + GearLayout.Inset, band.Y, b.Width - (2 * GearLayout.Inset), band.Height);
         foreach (var (row, rowTop) in place.Rows)
         {
             DrawRow(row, inner.X, inner.Right, rowTop, Second, ramp[4], fade);
+        }
+
+        if (card.Effect is { } effect)
+        {
+            DrawEffect(hud, effect, place, inner, ramp, fade);
         }
 
         DrawLines(place.Description, inner.X, place.DescriptionTop, Faded(Description, fade));
@@ -89,7 +109,22 @@ internal static class GearView
         }
     }
 
-    private static void DrawPanel(GearFocus focus, GearPanelPlace place, float fade)
+    // The effect of a weapon (issue #1580): its name in its colour, the chance to the right, what it does below, between
+    // two fine lines that set it apart from the values and from the description.
+    private static void DrawEffect(HudView hud, GearEffect effect, GearCardPlace place, HudRect inner, Color[] ramp, float fade)
+    {
+        var top = place.EffectTop;
+        var left = inner.X;
+        Raylib.DrawRectangle(inner.X, top - 4, inner.Width, 1, Faded(ramp[1], fade));
+        Shadowed(effect.Name, left, top, Faded(Main, fade));
+        EffectMarkPainter.Draw(EffectMarks.At(hud.Font, effect.Name, 0, left, top, effect.Kind), fade);
+        Shadowed(effect.Chance, inner.Right - PixelText.MeasureScaled(effect.Chance, 1), top, Faded(Main, fade));
+        DrawLines(place.EffectLines, inner.X, place.EffectLinesTop, Faded(Second, fade));
+        Raylib.DrawRectangle(
+            inner.X, place.EffectLinesTop + (place.EffectLines.Count * GearLayout.TextPitch), inner.Width, 1, Faded(ramp[1], fade));
+    }
+
+    private static void DrawPanel(HudView hud, GearFocus focus, GearPanelPlace place, float fade)
     {
         var b = place.Bounds;
         RelievoFrame.Draw(b.X, b.Y, b.Width, b.Height, [Silver[0], Silver[1], Silver[2], Silver[3], Silver[4]], 4, Dark, 3, true, Faded(Color.White, fade));
@@ -108,6 +143,11 @@ internal static class GearView
         foreach (var (line, top) in place.Stats)
         {
             DrawRow(line, left, right, top, Second, Main, fade);
+            if (line.Effect is { } effect)
+            {
+                var x = right - PixelText.MeasureScaled(line.Value, 1);
+                EffectMarkPainter.Draw(EffectMarks.At(hud.Font, line.Value, 0, x, top, effect), fade);
+            }
         }
 
         if (place.DividerY >= 0)
@@ -129,7 +169,7 @@ internal static class GearView
         Shadowed(line.Label, left, top, Faded(label, fade));
         Shadowed(line.Value, right - valueWidth, top, Faded(value, fade));
         var dots = Faded(Silver[1], fade);
-        for (var x = left + labelWidth + 4; x < right - valueWidth - 3; x += 3)
+        for (var x = left + labelWidth + 4; line.Label.Length > 0 && x < right - valueWidth - 3; x += 3)
         {
             Raylib.DrawRectangle(x, top + 6, 1, 1, dots);
         }

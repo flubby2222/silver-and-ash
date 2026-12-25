@@ -95,6 +95,21 @@ public sealed partial class GameWorld
         : IsInSealedRoom(teleporter) ? TravelState.Sealed
         : TravelState.Ready;
 
+    /// <summary>
+    /// What <paramref name="teleporter"/> shows (issue #1575): in use while any player stands on it and could travel from
+    /// it (<see cref="TeleporterUnder"/>), else active once unlocked, else dormant. In a sealed room it stays active.
+    /// </summary>
+    public TeleporterState StateOf(Teleporter teleporter)
+    {
+        ArgumentNullException.ThrowIfNull(teleporter);
+        if (!teleporter.IsUnlocked)
+        {
+            return TeleporterState.Dormant;
+        }
+
+        return Players.Any(player => ReferenceEquals(TeleporterUnder(player), teleporter)) ? TeleporterState.InUse : TeleporterState.Active;
+    }
+
     private TravelState TravelStateOf(Teleporter teleporter, Teleporter from) =>
         ReferenceEquals(teleporter, from) ? TravelState.Here
         : IsInSealedRoom(teleporter) ? TravelState.Sealed

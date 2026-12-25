@@ -17,6 +17,9 @@ public static class MotionScenes
     // Ticks of stillness before something happens and after it is over: the clip starts and ends at rest.
     private const int Rest = 12;
 
+    // Ticks a clip of Gorm's death shows him alive before he is killed.
+    private const int DeathAt = 0;
+
     // The smoke clips (issue #853): the player moves for this many ticks after the shot; a quarter turn is this many mouse pixels.
     private const int SmokeMoveTicks = 30;
     private const int WallTurnTicks = 10;      // the quarter turn to the side wall of the hall (issue #853)
@@ -194,6 +197,12 @@ public static class MotionScenes
                     },
                 };
             }),
+        Death("gorm-death", "Gorm dies standing: he drops to his knees and falls onto his face, the club flies off to his left (issue #1530).",
+            _ => true),
+        Death("gorm-death-front", "The same as a player before him sees it, 6 m away: he comes down towards the player (issue #1530).",
+            _ => true, fromBefore: true),
+        Death("gorm-death-hammer", "Gorm dies with his hammer raised over his head: from there into the same fall without a jump (issue #1530).",
+            gorm => gorm is { State: GormState.WindingUp, Attack: GormAttack.Hammer, StateProgress: >= 0.85f }),
         Slam("gorm-slam", 8, TextureVariant.A, "close"),
         Slam("gorm-slam-far", 14, TextureVariant.A, "from afar, just outside its reach"),
         Slam("gorm-slam-far-b", 14, TextureVariant.B, "from afar on floor B"),
@@ -209,6 +218,7 @@ public static class MotionScenes
             BeforeBreakingColumn, FrameEvery: 3),
         ThrowingKnivesScenes.Ricochet(),
         .. LootShimmerScenes.Clips(),
+        .. CryptWardenDeathScenes.Clips(),
         new("chest-reveal-common-clip", "The whole reveal of a Common piece out of an open chest 2.4 m away: the flashing models, the one strike, the piece rising (issue #1339).",
             studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Common, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Common) + 20 }),
         new("chest-reveal-vampiric-clip", "The whole reveal of a Vampiric piece out of an open chest 2.4 m away: the flashing models, the five strikes with their rays, the piece rising (issue #1339).",
@@ -223,7 +233,7 @@ public static class MotionScenes
         ThrowingKnivesScenes.AcrossNear(),
         ThrowingKnivesScenes.AtRunningGhoul(),
         .. WeaponPictureScenes.Clips(),
-        new("ghoul-burn-2s", "A ghoul 8 m away set alight by a Cleansing Flame, the whole fire (2 s) and three ticks after: the flames beat in their five frames, the sparks rise, and with the last tick the flames and the tint are gone (issue #889).",
+        new("ghoul-burn-2s", "A ghoul 8 m away set alight by a Cleansing Flame, the whole fire (4 s) and three ticks after: the flames beat in their five frames, the sparks rise, and with the last tick the flames and the tint are gone (issue #889).",
             studio =>
             {
                 var world = studio.Arena('G', 8);
@@ -240,7 +250,12 @@ public static class MotionScenes
         new("ghoul-marked-3s", "A ghoul 8 m away marked, the whole mark and three ticks after: the stripes of the ring wander round the figure, and with the last tick the ring is gone (issue #890).",
             studio =>
             {
-                var world = studio.Arena('G', 8);
+                // A mark of 3 s, shorter than the game's: the clip only has to show the ring wander and go.
+                var short3s = studio.Balance with
+                {
+                    StatusEffects = studio.Balance.StatusEffects with { Marked = studio.Balance.StatusEffects.Marked with { Seconds = 3f } },
+                };
+                var world = studio.Arena('G', 8, balance: short3s);
                 world.ApplyStatus(world.Ghouls[0], StatusKind.Marked, world.Player);
                 return new PhotoSetup(world) { Ticks = world.Ghouls[0].Status.Get(StatusKind.Marked)!.Value.TicksLeft + 3 };
             }),
@@ -253,6 +268,8 @@ public static class MotionScenes
             }),
         BatSpitClip("bat-spit-5m", 5),
         BatSpitClip("bat-spit-8m", 8),
+        .. CombatFeedbackScenes.Clips(),
+        .. WeaponEffectScenes.Clips(),
     ];
 
     /// <summary>The clip called <paramref name="name"/>, or null.</summary>
@@ -293,6 +310,49 @@ public static class MotionScenes
                 };
             },
             FrameEvery: 1);
+
+    // Gorm's death (issue #1530): left to fight until `when` holds, then the player put 7 m to his left side (or 6 m
+    // before him) and Gorm killed in the first tick: he has no tick left to turn after the player.
+    private static MotionScene Death(string name, string what, Func<Gorm, bool> when, bool fromBefore = false) =>
+        new(name, what,
+            studio =>
+            {
+                var world = studio.Arena('T', 8, RoomTemplate.RoomCeilingHeight);
+                var gorm = world.Gorm!;
+                for (var tick = 0; tick < 3000 && !when(gorm); tick++)
+                {
+                    world.Tick(PlayerInput.None);
+                }
+
+                var left = new Vector3(gorm.Facing.Z, 0f, -gorm.Facing.X);
+                var middle = gorm.Position + (gorm.Facing * 1.5f);
+                var place = middle + (left * 7f);
+                if (world.Level.CellAt(place).IsSolid)
+                {
+                    place = middle - (left * 7f);
+                }
+
+                if (fromBefore)
+                {
+                    place = gorm.Position + (gorm.Facing * 6f);
+                }
+
+                world.Player.PlaceAt(place with { Y = 0f });
+                PhotoStudio.Face(world.Player, middle + new Vector3(0f, fromBefore ? 0.5f : 1f, 0f));
+                return new PhotoSetup(world)
+                {
+                    Ticks = DeathAt + SimulationClock.SecondsToTicks(GormCorpse.FallSeconds) + 30,
+                    Input = tick =>
+                    {
+                        if (tick == DeathAt)
+                        {
+                            gorm.TakeDamage(gorm.Health, []);
+                        }
+
+                        return PlayerInput.None;
+                    },
+                };
+            });
 
     private static MotionScene Slam(string name, int metres, TextureVariant floor, string what) =>
         new(name, $"Gorm's hammer blow and the shock wave over the floor, {what} ({metres} m away).",

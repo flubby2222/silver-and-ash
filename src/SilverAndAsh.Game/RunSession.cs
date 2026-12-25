@@ -69,7 +69,9 @@ internal sealed class RunSession
         NewWeaponView = () => new WeaponView(Player.Id);
         WeaponView = NewWeaponView();
         HitStop = new HitStop(Player.Id, HitStopSettings.Default);
+        HeldBlows = new HeldBlows(Player.Id);
         WardenReactions = new CryptWardenReactions();
+        HealSigns = new CryptWardenHealSigns();
         HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake);
         NewThrownKnifeView = () => new ThrownKnifeView(null);
         ThrownKnifeView = NewThrownKnifeView();
@@ -77,7 +79,19 @@ internal sealed class RunSession
         GroundQuake = new GroundQuake();
         Roar = new RoarEffect();
         ScreenEffects = new ScreenEffects(Player.Id);
+        Notices = new EventNotices(Player.Id);
+        ComboCrosshair = new ComboCrosshair(Player.Id);
         EquipmentCard = new EquipmentCard();
+        ShareHeldBlows();
+    }
+
+    // Gorm's bar is drawn by the HUD, which outlives the run.
+    private void ShareHeldBlows()
+    {
+        if (_hud is not null)
+        {
+            _hud.HeldBlows = HeldBlows;
+        }
     }
 
     /// <summary>The whole simulation: level, player, enemies.</summary>
@@ -131,8 +145,14 @@ internal sealed class RunSession
 
     public HitStop HitStop { get; private set; }
 
+    /// <summary>The blows of the hunter's axe and the silver blade still on their way in the picture (issues #1541, #1583).</summary>
+    public HeldBlows HeldBlows { get; private set; }
+
     /// <summary>The flash and jerk of the crypt wardens hit (issue #1398); picture only.</summary>
     public CryptWardenReactions WardenReactions { get; private set; }
+
+    /// <summary>The healing signs over the enemies a crypt warden's ring healed (issue #1608).</summary>
+    public CryptWardenHealSigns HealSigns { get; private set; }
 
     /// <summary>The shake of this player's camera by hits landed and taken (issue #1021); picture only.</summary>
     public HitShake HitShake { get; private set; }
@@ -147,10 +167,10 @@ internal sealed class RunSession
     public GroundQuake GroundQuake { get; private set; }
 
     /// <summary>
-    /// The setting "enemy health bars" (issues #1279, #1315): True shows the bars over ordinary enemies; elite ones always
-    /// show theirs, the boss never. It outlasts a restart. Only the picture uses it.
+    /// The setting "enemy health bars" (issues #1279, #1315, #1578): True shows the bars over all enemies but the boss.
+    /// It outlasts a restart. Only the picture uses it.
     /// </summary>
-    public bool EnemyHealthBars { get; set; } = true;
+    public bool EnemyHealthBars { get; set; }
 
     public Func<ThrownKnifeView> NewThrownKnifeView { get; set; }
 
@@ -162,6 +182,12 @@ internal sealed class RunSession
     public RoarEffect Roar { get; private set; }
 
     public ScreenEffects ScreenEffects { get; private set; }
+
+    /// <summary>The messages over the crosshair (issues #1015, #1017).</summary>
+    public EventNotices Notices { get; private set; }
+
+    /// <summary>The arc of the combo beside the crosshair (issue #1017).</summary>
+    public ComboCrosshair ComboCrosshair { get; private set; }
 
     public EquipmentCard EquipmentCard { get; private set; }
 
@@ -263,14 +289,19 @@ internal sealed class RunSession
         ColumnLooks = new ColumnLooks();
         WeaponView = NewWeaponView();
         HitStop = new HitStop(Player.Id, HitStopSettings.Default);
+        HeldBlows = new HeldBlows(Player.Id);
         WardenReactions = new CryptWardenReactions();
+        HealSigns = new CryptWardenHealSigns();
         HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake);
         DamageFeedback = new DamageFeedback();
         GroundQuake = new GroundQuake();
         Roar = new RoarEffect();
         ScreenEffects = new ScreenEffects(Player.Id);
+        Notices = new EventNotices(Player.Id);
+        ComboCrosshair = new ComboCrosshair(Player.Id);
         EquipmentCard = new EquipmentCard();
         _hud?.Reset();
+        ShareHeldBlows();
     }
 
     // One line per run that ended or was left, in the local run log and the technical log. A test world (showroom,

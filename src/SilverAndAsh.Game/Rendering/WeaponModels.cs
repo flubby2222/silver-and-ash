@@ -15,6 +15,7 @@ internal sealed class WeaponModels : IDisposable
     private readonly Dictionary<WeaponKind, (TexturedModel Weapon, TexturedModel Hand)> _melee = [];
     private readonly Dictionary<WeaponKind, TexturedModel> _strikes = [];
     private readonly Dictionary<WeaponKind, TexturedModel> _long = [];
+    private TexturedModel? _fist;
 
     private WeaponModels(TexturedModel? pistol, TexturedModel? pistolHand)
     {
@@ -85,6 +86,17 @@ internal sealed class WeaponModels : IDisposable
         _strikes.TryGetValue(kind, out strike);
 
     /// <summary>
+    /// The closed fist (<see cref="FistGrip.HandFile"/>, issue #1064) if melee weapon <paramref name="kind"/> is held in it,
+    /// and how far the weapon is turned in it; false for a weapon on the blade's grip.
+    /// </summary>
+    public bool TryGetFist(WeaponKind kind, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out TexturedModel? fist, out float turnDegrees)
+    {
+        turnDegrees = WeaponPose.MeleeModel(kind)?.FistTurnDegrees ?? 0f;
+        fist = WeaponPose.MeleeModel(kind)?.FistTurnDegrees is null ? null : _fist;
+        return fist is not null;
+    }
+
+    /// <summary>
     /// Loads pistol.glb, pistol_hand.glb and the files of every melee weapon with a model from
     /// <paramref name="directory"/>. A missing or broken file: a warning in the log and the placeholder for that weapon.
     /// Needs the window.
@@ -99,6 +111,7 @@ internal sealed class WeaponModels : IDisposable
         models.LoadCrossbow(directory, log);
         models.LoadKnives(directory, log);
         models.LoadLongWeapons(directory, log);
+        models._fist = TexturedModel.TryLoad(Path.Combine(directory, FistGrip.HandFile), FistGrip.FistParts, log);
         foreach (var kind in Enum.GetValues<WeaponKind>())
         {
             if (WeaponPose.MeleeModel(kind) is not { } files)
@@ -111,7 +124,8 @@ internal sealed class WeaponModels : IDisposable
             var strike = files.StrikeWeapon is { } strikeFile
                 ? TexturedModel.TryLoad(Path.Combine(directory, strikeFile), files.Parts, log)
                 : null;
-            if (weapon is not null && hand is not null && (files.StrikeWeapon is null || strike is not null))
+            var held = files.FistTurnDegrees is null || models._fist is not null;   // never a weapon without the fist that holds it
+            if (weapon is not null && hand is not null && held && (files.StrikeWeapon is null || strike is not null))
             {
                 models._melee[kind] = (weapon, hand);
                 if (strike is not null)
@@ -180,6 +194,7 @@ internal sealed class WeaponModels : IDisposable
     public void Dispose()
     {
         KnifeHand?.Dispose();
+        _fist?.Dispose();
         OldHand?.Dispose();
         Knife?.Dispose();
         foreach (var model in _long.Values)

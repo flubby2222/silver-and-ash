@@ -31,13 +31,16 @@ internal sealed class PickupView
 
     public void Update(float frameSeconds) => _time += frameSeconds;
 
-    /// <summary>Draws all pickups. <paramref name="alpha"/> blends between the last two ticks.</summary>
-    public void Draw(IReadOnlyList<Pickup> pickups, float alpha, LevelShader shader, PickupModels models)
+    /// <summary>
+    /// Draws all pickups. <paramref name="alpha"/> blends between the last two ticks; one that falls from a dead crypt
+    /// warden's belt is drawn on its way down (<paramref name="wardens"/>, issue #1546).
+    /// </summary>
+    public void Draw(IReadOnlyList<Pickup> pickups, float alpha, LevelShader shader, PickupModels models, CryptWardenReactions wardens)
     {
         ArgumentNullException.ThrowIfNull(models);
         foreach (var pickup in pickups)
         {
-            var bottom = Vector3.Lerp(pickup.PreviousPosition, pickup.Position, alpha);
+            var bottom = wardens.PickupAt(pickup.Id, Vector3.Lerp(pickup.PreviousPosition, pickup.Position, alpha));
             var phase = _time * 2.5f + pickup.Id;
             var hover = 0.12f + MathF.Sin(phase) * 0.04f;
             var place =
@@ -69,12 +72,12 @@ internal sealed class PickupView
     /// turning slowly, its top coin glinting now and then so it catches the eye in the dark. A key: golden, floating
     /// and turning like a consumable.
     /// </summary>
-    public void DrawLoot(IReadOnlyList<Loot> loot, float alpha, LevelShader shader, PickupModels models)
+    public void DrawLoot(IReadOnlyList<Loot> loot, float alpha, LevelShader shader, PickupModels models, CryptWardenReactions wardens)
     {
         ArgumentNullException.ThrowIfNull(models);
         foreach (var piece in loot)
         {
-            var bottom = Vector3.Lerp(piece.PreviousPosition, piece.Position, alpha);
+            var bottom = wardens.LootAt(piece.Id, Vector3.Lerp(piece.PreviousPosition, piece.Position, alpha));
             var look = PickupLook.PieceOf(piece.Kind);
             var glint = MathF.Max(0f, MathF.Sin(_time * 3f + piece.Id * 1.7f));
             if (models.TryGet(look, out var model))

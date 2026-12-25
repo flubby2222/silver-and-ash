@@ -103,15 +103,22 @@ public class MotionSceneTests
             "pistol-shot-in-swing", "pistol-reload-in-swing", "pistol-reload-cancelled", "rifle-reload-to-pistol", "rifle-rest-walk", "blunderbuss-rest-walk",
             "rifle-shot", "blunderbuss-shot", "rifle-shot-consecrated", "blunderbuss-shot-consecrated", // issue #878
             "rifle-reload", "blunderbuss-reload", // issue #926
+            "gorm-death", "gorm-death-front", "gorm-death-hammer", // issue #1530
             "gorm-slam", "gorm-slam-far", "gorm-slam-far-b", "gorm-slam-far-c", "stairs-rising", "column-breaking",
             "knives-ricochet", // issue #822
-            "loot-shimmer-near", "loot-shimmer-far", "chest-reveal-common-clip", "chest-reveal-vampiric-clip", "chest-first-find-clip", "chest-first-find-weapon-clip",
+            "loot-shimmer-near", "loot-shimmer-far", "loot-shimmer-melee-turn", "loot-shimmer-pistol-crossbow-turn", "loot-shimmer-all-weapons-turn", "chest-reveal-common-clip", "chest-reveal-vampiric-clip", "chest-first-find-clip", "chest-first-find-weapon-clip",
             "knives-throw-8m", "knives-ricochet-across", "knives-throw-2m", "knives-ricochet-near", // issue #831
             "weapon-pictures-hud-turn", "weapon-pictures-inventory-turn", // issue #838
             "knives-throw-running-ghoul", // issue #842
             "ghoul-burn-2s", "gorm-burn-2s", // issue #889
             "ghoul-marked-3s", "ghoul-leech-1s", // issue #890
             "bat-spit-5m", "bat-spit-8m", // issue #1482
+            "crypt-warden-death", "crypt-warden-death-side", "crypt-warden-death-far", "crypt-warden-death-wall",
+            "crypt-warden-death-column", "crypt-warden-death-blow", "crypt-warden-death-ring", // issue #1546
+            "feedback-kills", // issue #1015
+            "feedback-combo-bright", "feedback-combo-dark", // issue #1017
+            "effect-card-marked-moves", "effect-card-flame-moves", "effect-card-chill-moves", "effect-card-stun-moves", "effect-card-leech-moves",
+            "effect-inventory-moves", "effect-hud-moves", "effect-hud-2-moves", // issue #1580
         ];
 
         Assert.Equal(wanted.Order(), MotionScenes.All.Select(scene => scene.Name).Order());

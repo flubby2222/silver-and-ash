@@ -22,7 +22,6 @@ Tasten und Kommandozeile. Gelesen wurden die Eingabe- und Startdateien in `Silve
 | Esc | Menü / Pause |
 | Alt + Eingabe | Vollbild |
 | N | Ton stumm |
-| K | Klangpaket wechseln |
 | F9 | die letzten 5 Sekunden Spiel als GIF nach `%LOCALAPPDATA%\SilverAndAsh\recordings` schreiben (die 20 neuesten bleiben; gelöscht werden nur Dateien mit dem Namen `clip-<Zeit>.gif`); abschaltbar in den Einstellungen („Clip recorder“) |
 | L | Beschriftungen (nur im Schauraum und auf der Prüfstrecke) |
 | F5 | Balancing neu laden, nur in der Debug-Version |
@@ -31,7 +30,7 @@ Ist die Maus für ein Fenster im laufenden Spiel freigegeben (Bonuswahl, Ausrüs
 
 ## Menüs und Einstellungen (ist so)
 
-Das Titelbild hat „Start“, „Settings“ und „Quit“; das Pausenmenü (Esc) „Resume“, „Settings“, „Back to title“ und „Quit“. „Quit“ fragt nach, „Cancel“ steht oben.
+Das Titelbild hat „Start“, „Settings“ und „Quit“; das Pausenmenü (Esc) „Resume“, „Settings“, „Back to title“ und „Quit“. „Quit“ fragt nach, „Cancel“ steht oben. Im Bogen des Pausenmenüs zeigen vier Spitzbogenfenster aus rotem Glas das Leben: Jedes steht für ein Viertel des Höchstlebens und ist von unten gefüllt ([TafelParts.cs](../../src/SilverAndAsh.Core/Presentation/TafelParts.cs)).
 
 Das Einstellungsmenü ([SettingsMenu.cs](../../src/SilverAndAsh.Game/Rendering/SettingsMenu.cs)) ist von beiden aus erreichbar:
 
@@ -40,7 +39,8 @@ Das Einstellungsmenü ([SettingsMenu.cs](../../src/SilverAndAsh.Game/Rendering/S
 | Mouse sensitivity | Mausempfindlichkeit |
 | Master volume, Effects volume, Ambience volume | Lautstärke gesamt, Effekte, Umgebung |
 | Camera shake | Stärke jedes Kamerawackelns, 0 bis 100 %, ab Werk 100 % ([Trefferzustände](trefferzustaende.md)) |
-| Enemy health bars | On oder Off, ab Werk On; schaltet nur die Balken der gewöhnlichen Gegner ([HUD](hud.md)) |
+| Enemy health bars | On oder Off, ab Werk Off; schaltet die Balken über allen Gegnern, der Rahmen des Bosses bleibt ([HUD](hud.md)) |
+| Fast walk out of combat | On oder Off, ab Werk Off; schnelleres Laufen, solange in der Ebene kein Gegner da ist ([Spieler](spieler.md)) |
 | Clip recorder (F9) | Off, On oder No HUD, ab Werk On; mit „No HUD“ fehlt im GIF das HUD. Bildhöhe und Bildrate des GIF stehen als `clipHeight` und `clipFramesPerSecond` in `settings.json` ([SettingsFile.cs](../../src/SilverAndAsh.Core/SettingsFile.cs)) |
 | Display | Fenster oder Vollbild |
 | Back | zurück |

@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Core.World;
 
@@ -357,7 +358,7 @@ public class MenuLayoutTests
     [InlineData("title", 3)]
     [InlineData("pause", 4)]
     [InlineData("quit", 2)]
-    [InlineData("settings", 9)]
+    [InlineData("settings", 10)]
     public void Only_the_selected_entry_is_gold_and_in_the_cursor(string screen, int rows)
     {
         var canvas = MenuCanvas.For(854, 480);
@@ -594,7 +595,8 @@ public class MenuLayoutTests
         var canvas = MenuCanvas.For(windowWidth, windowHeight);
         var hud = HudLayout.Arrange(BusyHud(), "Picked up Hunter's Eye", new HudCanvas(canvas.Width, canvas.Height));
         var frame = WidestSheet(canvas).Frame;
-        string[] zone = ["frame_level", "frame_xp", "xp_empty", "xp_full", "frame_skill_0", "frame_skill_1", "icon_skillpoint"];
+        string[] zone = ["frame_shield", "frame_badge", "frame_life", "life_frame_end", "frame_level", "frame_xp", "xp_empty", "xp_full",
+            "frame_skill_0", "frame_skill_1", "icon_skillpoint"];
 
         var zoneParts = hud.Parts.Where(part => zone.Contains(part.Name)).ToList();
         var hint = Assert.Single(hud.Texts, text => text.Text == HudLayout.LevelUpHint);
@@ -618,8 +620,16 @@ public class MenuLayoutTests
         Assert.Equal(canvas.Width - MenuLayout.SheetMargin, frame.Right);
         Assert.True(canvas.Bounds.Encloses(frame));
         Assert.True(Layout.Map(canvas).MapArea.Right <= frame.X - 4, "the map stands left of the frame of values");
-        Assert.True(Layout.Equipment(canvas, Player.InventorySlotCount).Frame.Panels.Single().Rect.Right <= frame.X - 4,
-            "the equipment panel stands left of the frame of values");
+
+        // Issue #1632, rule 1: on the equipment page the values lie in the board, at its right.
+        var equipment = Layout.Equipment(canvas, Player.InventorySlotCount);
+        var board = equipment.Frame.Panels.Single().Rect;
+        Assert.Equal(canvas.Width - board.X, board.Right);
+        Assert.All(InventoryValues(equipment), text =>
+        {
+            Assert.True(board.Encloses(Layout.Bounds(text)), $"'{text.Text}' leaves the board");
+            Assert.True(Layout.Bounds(text).X >= equipment.Window.Right, $"'{text.Text}' stands left of the right column");
+        });
     }
 
     [Theory]
@@ -654,36 +664,45 @@ public class MenuLayoutTests
     public void The_pickup_message_stays_off_an_open_page_and_off_the_rest_of_the_hud(int windowWidth, int windowHeight)
     {
         // Issue #1261: the pages moved to the left, over the corner the toast keeps. With a page open every message the
-        // game can show stands elsewhere - clear of both pages, the frame of values and all of the HUD, lower half too.
+        // game can show stands elsewhere - clear of the open page and all of the HUD, lower half too. Issue #1632,
+        // rule 2: with the inventory open it stands under the board, so each page is checked with what is open with it.
         var canvas = MenuCanvas.For(windowWidth, windowHeight);
         var hudCanvas = new HudCanvas(canvas.Width, canvas.Height);
-        var readout = BusyHud() with { MaxLife = 400, SkillPoints = 9, Boss = null, IsMenuPageOpen = true };
-        var bare = HudLayout.Arrange(readout, null, hudCanvas);
-        var others = bare.Parts.Where(part => part.Name != "crosshair").Select(part => (What: part.Name, Rect: ToMenu(HudLayout.Bounds(part))))
-            .Concat(bare.Texts.Select(text => (What: text.Text, Rect: ToMenu(HudLayout.Bounds(text)))))
-            .ToList();
+        var open = BusyHud() with { MaxLife = 400, SkillPoints = 9, Boss = null, IsMenuPageOpen = true };
         var map = Layout.Map(canvas);
         var equipment = Layout.Equipment(canvas, Player.InventorySlotCount);
-        var pages = new List<MenuRect> { map.MapArea, equipment.Frame.Panels.Single().Rect, WidestSheet(canvas).Frame };
-        pages.AddRange(map.Frame.Tabs.Concat(equipment.Frame.Tabs).Select(tab => Parts.Tab(tab.Index, tab.Open, tab.Left, tab.Top).Target));
-        pages.AddRange(map.Frame.Texts.Concat(equipment.Frame.Texts).Select(Layout.Bounds));
+        var mapPages = new List<MenuRect> { map.MapArea, WidestSheet(canvas).Frame };
+        mapPages.AddRange(map.Frame.Tabs.Select(tab => Parts.Tab(tab.Index, tab.Open, tab.Left, tab.Top).Target));
+        mapPages.AddRange(map.Frame.Texts.Select(Layout.Bounds));
+        var board = new List<MenuRect> { equipment.Frame.Panels.Single().Rect };
+        board.AddRange(equipment.Frame.Tabs.Select(tab => Parts.Tab(tab.Index, tab.Open, tab.Left, tab.Top).Target));
+        board.AddRange(equipment.Frame.Texts.Select(Layout.Bounds));
+        board.AddRange(InventoryValues(equipment).Select(Layout.Bounds));
 
-        Assert.All(PickupToast.AllTexts(), toast =>
+        foreach (var (readout, pages) in new[] { (open, mapPages), (open with { IsInventoryOpen = true }, board) })
         {
-            var hud = HudLayout.Arrange(readout, toast, hudCanvas);
-            var message = hud.Parts.Except(bare.Parts).Select(part => ToMenu(HudLayout.Bounds(part)))
-                .Concat(hud.Texts.Except(bare.Texts).Select(text => ToMenu(HudLayout.Bounds(text))))
+            var bare = HudLayout.Arrange(readout, null, hudCanvas);
+            var others = bare.Parts.Where(part => part.Name != "crosshair").Select(part => (What: part.Name, Rect: ToMenu(HudLayout.Bounds(part))))
+                .Concat(bare.Texts.Select(text => (What: text.Text, Rect: ToMenu(HudLayout.Bounds(text)))))
                 .ToList();
 
-            Assert.Equal(3, message.Count); // the frame, the eye and the words
-            Assert.All(message, rect =>
+            Assert.All(PickupToast.AllTexts(), toast =>
             {
-                Assert.True(canvas.Bounds.Encloses(rect), $"'{toast}' {rect} leaves the canvas");
-                Assert.All(pages, page => Assert.False(page.Overlaps(rect), $"'{toast}' {rect} lies on the page {page}"));
-                Assert.All(others, thing =>
-                    Assert.False(thing.Rect.Overlaps(rect), $"'{toast}' {rect} lies on '{thing.What}' {thing.Rect}"));
+                var hud = HudLayout.Arrange(readout, toast, hudCanvas);
+                var message = hud.Parts.Except(bare.Parts).Select(part => ToMenu(HudLayout.Bounds(part)))
+                    .Concat(hud.Texts.Except(bare.Texts).Select(text => ToMenu(HudLayout.Bounds(text))))
+                    .ToList();
+
+                Assert.Equal(3, message.Count); // the frame, the eye and the words
+                Assert.All(message, rect =>
+                {
+                    Assert.True(canvas.Bounds.Encloses(rect), $"'{toast}' {rect} leaves the canvas");
+                    Assert.All(pages, page => Assert.False(page.Overlaps(rect), $"'{toast}' {rect} lies on the page {page}"));
+                    Assert.All(others, thing =>
+                        Assert.False(thing.Rect.Overlaps(rect), $"'{toast}' {rect} lies on '{thing.What}' {thing.Rect}"));
+                });
             });
-        });
+        }
     }
 
     [Fact]
@@ -738,13 +757,23 @@ public class MenuLayoutTests
         var frame = WidestSheet(canvas).Frame;
         var map = Layout.Map(canvas);
         var equipment = Layout.Equipment(canvas, Player.InventorySlotCount);
-        var taken = new List<MenuRect> { map.MapArea, equipment.Frame.Panels.Single().Rect };
-        taken.AddRange(map.Frame.Tabs.Concat(equipment.Frame.Tabs).Select(tab => Parts.Tab(tab.Index, tab.Open, tab.Left, tab.Top).Target));
-        taken.AddRange(map.Frame.Texts.Concat(equipment.Frame.Texts).Select(Layout.Bounds));
+        var taken = new List<MenuRect> { map.MapArea };
+        taken.AddRange(map.Frame.Tabs.Select(tab => Parts.Tab(tab.Index, tab.Open, tab.Left, tab.Top).Target));
+        taken.AddRange(map.Frame.Texts.Select(Layout.Bounds));
 
         Assert.All(taken, rect => Assert.True(rect.Right <= frame.X - 4, $"{rect} runs into the frame of values {frame}"));
         Assert.All(taken, rect => Assert.True(canvas.Bounds.Encloses(rect), $"{rect} leaves the canvas"));
         Assert.True(canvas.Bounds.Encloses(frame));
+
+        // Issue #1632, rule 1: the board of the equipment page takes the whole width, the values lie in it.
+        var board = equipment.Frame.Panels.Single().Rect;
+        var shown = new List<MenuRect> { board };
+        shown.AddRange(equipment.Frame.Tabs.Select(tab => Parts.Tab(tab.Index, tab.Open, tab.Left, tab.Top).Target));
+        shown.AddRange(equipment.Frame.Texts.Select(Layout.Bounds));
+        Assert.All(shown, rect => Assert.True(canvas.Bounds.Encloses(rect), $"{rect} leaves the canvas"));
+        Assert.Equal(canvas.Width - board.X, board.Right);
+        Assert.All(InventoryValues(equipment), text =>
+            Assert.True(board.Encloses(Layout.Bounds(text)), $"'{text.Text}' leaves the board"));
     }
 
     [Theory]
@@ -754,41 +783,36 @@ public class MenuLayoutTests
         var canvas = MenuCanvas.For(windowWidth, windowHeight);
         var page = Layout.Equipment(canvas, 3);
         var panel = page.Frame.Panels.Single().Rect;
-        var boxes = page.Hands.Concat(page.Bag).ToArray();
+        var boxes = page.Hands.Concat(page.Bag).Concat(page.Items).Append(page.Window).ToArray();
 
         Assert.Equal(1 + Player.RangedSlotCount, page.Hands.Count);
         Assert.Equal(Player.InventorySlotCount, page.Bag.Count);
+        Assert.Equal(Enum.GetValues<ItemKind>().Length, page.Items.Count);
         Assert.All(boxes, box => Assert.True(panel.Encloses(box), $"box {box} leaves the panel"));
         Assert.All(page.Frame.Texts.Where(text => !MenuLayout.TabLabels.Contains(text.Text)),
             text => Assert.True(panel.Encloses(Layout.Bounds(text)), $"'{text.Text}' leaves the panel"));
-        Assert.True(panel.Encloses(Layout.Bounds(page.LastWeaponNote)), "the note leaves the panel");
         for (var i = 0; i < boxes.Length; i++)
         {
             Assert.All(boxes.Skip(i + 1), other => Assert.False(boxes[i].Overlaps(other), $"box {i} overlaps another"));
             Assert.All(page.Frame.Texts, text => Assert.False(boxes[i].Overlaps(Layout.Bounds(text)), $"'{text.Text}' covers box {i}"));
         }
-
-        Assert.All(page.Frame.Texts, text => Assert.False(Layout.Bounds(page.LastWeaponNote).Overlaps(Layout.Bounds(text)),
-            $"the note runs into '{text.Text}'"));
-        Assert.True(panel.Encloses(page.Divider));
-        Assert.All(boxes, box => Assert.False(box.Overlaps(page.Divider)));
     }
 
     [Theory]
     [MemberData(nameof(Windows))]
-    public void The_equipment_boxes_and_the_note_keep_air_between_them(int windowWidth, int windowHeight)
+    public void The_equipment_boxes_and_the_heading_of_the_items_keep_air_between_them(int windowWidth, int windowHeight)
     {
         var page = Layout.Equipment(MenuCanvas.For(windowWidth, windowHeight), 3);
-        var boxes = page.Hands.Concat(page.Bag).ToArray();
-        var note = Layout.Bounds(page.LastWeaponNote);
+        var boxes = page.Hands.Concat(page.Bag).Concat(page.Items).ToArray();
+        var heading = Layout.Bounds(page.Frame.Texts.Single(text => text.Text == "ITEMS"));
 
         for (var i = 0; i < boxes.Length; i++)
         {
             Assert.All(boxes.Skip(i + 1), other => Assert.True(Apart(boxes[i], other, MinBoxGap), $"box {i} touches {other}"));
-            Assert.True(Apart(note, boxes[i], MinBoxGap), $"the note {note} runs into box {i} {boxes[i]}");
+            Assert.True(Apart(heading, boxes[i], MinBoxGap), $"the heading {heading} runs into box {i} {boxes[i]}");
         }
 
-        Assert.True(note.Y >= page.Bag[^1].Bottom + MinBoxGap, "the note stands above the last row of boxes");
+        Assert.True(page.Items[0].Y >= heading.Bottom + MinBoxGap, "the heading stands under the first row of item niches");
     }
 
     [Fact]
@@ -807,45 +831,77 @@ public class MenuLayoutTests
     [Fact]
     public void Every_weapon_name_and_kind_fits_its_box()
     {
-        var box = Layout.Equipment(MenuCanvas.For(854, 480), 0).Hands[0];
         foreach (var kind in AllWeapons)
         {
             var info = Weapons.Info(kind);
             foreach (var tier in Enum.GetValues<ItemTier>())
             {
-                var texts = Layout.Box(box, "LMB", info.Name, $"{info.Hand} - {tier}");
+                var (window, texts) = WindowOf(info.Name, $"{tier} - {info.Hand}");
 
-                foreach (var text in new[] { texts.Key, texts.Name, texts.Kind!.Value })
+                foreach (var text in texts.All)
                 {
-                    Assert.True(box.Encloses(Layout.Bounds(text)), $"'{text.Text}' leaves its box");
+                    AssertInColumn(window, text);
                 }
 
                 Assert.Equal(2, texts.Name.Scale);
-                Assert.False(Layout.Bounds(texts.Key).Overlaps(Layout.Bounds(texts.Name)));
-                Assert.False(Layout.Bounds(texts.Name).Overlaps(Layout.Bounds(texts.Kind!.Value)));
+                Assert.Null(texts.NameRest);
+                Assert.False(Layout.Bounds(texts.Name).Overlaps(Layout.Bounds(texts.Lines[0])));
             }
         }
+    }
+
+    // The window in the middle of the equipment page and its texts for a piece with this name and tier line.
+    private static (MenuRect Window, WindowTexts Texts) WindowOf(string name, string tierLine)
+    {
+        var page = Layout.Equipment(MenuCanvas.For(854, 480), 0);
+        return (page.Window, Layout.Window(page, new ShrineDetail(Equipment.Of(WeaponKind.Pistol), name, tierLine, [], string.Empty)));
+    }
+
+    // Under the window and no wider than it: the column between the two sides of the board.
+    private static void AssertInColumn(MenuRect window, MenuText text)
+    {
+        var rect = Layout.Bounds(text);
+        Assert.True(rect.X >= window.X && rect.Right <= window.Right && rect.Y >= window.Bottom, $"'{text.Text}' leaves the window's column: {rect}");
+    }
+
+    // Everything the values can show under the item niches at once: an effect on every weapon and every boon.
+    private static IReadOnlyList<MenuText> InventoryValues(EquipmentPage page)
+    {
+        var world = new GameWorld(LevelParser.Parse("P"));
+        foreach (var kind in AllWeapons.Where(world.WeaponEffects.CanCarry))
+        {
+            world.WeaponEffects.Give(kind, StatusKind.CleansingFlame);
+        }
+
+        // Both hands with a weapon that carries an effect: the club from the bag, the blunderbuss in the second slot.
+        world.Player.Equip(1, WeaponKind.Blunderbuss);
+        world.Player.Stow(WeaponKind.Club);
+        world.Tick(PlayerInput.None with { PressMenu = MenuKey.Equipment });
+        world.Tick(PlayerInput.None with { InventoryClick = new InventoryClick(InventoryPlace.Bag, 0) });
+        world.Tick(PlayerInput.None with { SelectSlot = 1 });
+        Assert.Equal(WeaponKind.Club, world.Player.Melee);
+        var boons = Enum.GetValues<Boon>().Select(boon => new SheetLine($"{boon} x99", "+999 % damage")).ToList();
+        return Layout.Values(page, CharacterSheet.Stats(world, world.Player), boons);
     }
 
     [Fact]
     public void Every_weapon_name_with_a_status_effect_fits_its_box()
     {
         // Issue #505: the inventory shows the effect after the name ("Blunderbuss - Marked"), written smaller if needed.
-        var box = Layout.Equipment(MenuCanvas.For(854, 480), 0).Hands[0];
         foreach (var kind in AllWeapons)
         {
             var info = Weapons.Info(kind);
             foreach (var effect in WeaponEffects.Choosable)
             {
-                var texts = Layout.Box(box, "LMB", WeaponEffects.Label(info.Name, effect), $"{info.Hand} - {ItemTier.Vampiric}");
+                var (window, texts) = WindowOf(WeaponEffects.Label(info.Name, effect), $"{ItemTier.Vampiric} - {info.Hand}");
+                var bounds = texts.All.Select(Layout.Bounds).ToList();
 
-                foreach (var text in new[] { texts.Key, texts.Name, texts.Kind!.Value })
+                // The window's column, under its picture: AssertInColumn encloses the whole text, shadow included.
+                Assert.All(texts.All, text => AssertInColumn(window, text));
+                for (var a = 0; a < bounds.Count; a++)
                 {
-                    Assert.True(box.Encloses(Layout.Bounds(text)), $"'{text.Text}' leaves its box");
+                    Assert.All(bounds.Skip(a + 1), other => Assert.False(bounds[a].Overlaps(other), "two texts overlap"));
                 }
-
-                Assert.False(Layout.Bounds(texts.Key).Overlaps(Layout.Bounds(texts.Name)));
-                Assert.False(Layout.Bounds(texts.Name).Overlaps(Layout.Bounds(texts.Kind!.Value)));
             }
         }
     }
@@ -853,12 +909,11 @@ public class MenuLayoutTests
     [Fact]
     public void A_name_too_long_for_the_box_is_written_smaller()
     {
-        var box = new MenuRect(0, 0, MenuLayout.BoxWidth, MenuLayout.BoxHeight);
+        var (window, texts) = WindowOf("Consecrated Blunderbuss", "Royal - Ranged");
 
-        var texts = Layout.Box(box, "1", "Consecrated Blunderbuss", "Ranged - Royal");
-
+        // AssertInColumn: the whole name lies within the window's left and right edge and under its picture.
         Assert.Equal(1, texts.Name.Scale);
-        Assert.True(box.Encloses(Layout.Bounds(texts.Name)));
+        AssertInColumn(window, texts.Name);
     }
 
     [Fact]
@@ -884,14 +939,16 @@ public class MenuLayoutTests
     public void The_tile_of_a_weapon_box_has_the_size_of_the_picture_and_lies_inside_the_box()
     {
         var page = Layout.Equipment(MenuCanvas.For(854, 480), 0);
-        foreach (var box in page.Hands.Concat(page.Bag))
+        foreach (var place in MenuLayout.Places)
         {
-            var tile = Layout.WeaponBox(box, "LMB", "Pistol", "Ranged - Worn").Tile;
+            var box = MenuLayout.NicheOf(page, place);
+            var tile = MenuLayout.NichePicture(page, place);
+            var width = place.Place == InventoryPlace.Bag ? MenuLayout.BagPictureWidth : MenuLayout.HandPictureWidth;
 
-            Assert.Equal(WeaponPicture.Width, tile.Width);
-            Assert.Equal(WeaponPicture.Height, tile.Height);
-            Assert.Equal(box.Right - MenuLayout.TileMargin, tile.Right);
-            Assert.Equal(box.Bottom - MenuLayout.TileMargin, tile.Bottom);
+            Assert.Equal(width, tile.Width);
+            Assert.Equal(width * 3 / 4, tile.Height);
+            Assert.InRange(tile.CentreX - box.CentreX, -1f, 1f);
+            Assert.InRange(tile.CentreY - box.CentreY, -1f, 1f);
             Assert.True(box.Encloses(tile));
             Assert.Equal(tile.X, MathF.Floor(tile.X));
             Assert.Equal(tile.Y, MathF.Floor(tile.Y));
@@ -902,17 +959,30 @@ public class MenuLayoutTests
     public void No_text_of_a_weapon_box_touches_the_tile_or_leaves_the_box()
     {
         // Issue #838: in the trial piece "Hunter's Axe" ran into the picture. Every name, plain and with every effect.
-        var box = Layout.Equipment(MenuCanvas.For(854, 480), 0).Bag[^1];
+        var page = Layout.Equipment(MenuCanvas.For(854, 480), 0);
+        var board = page.Frame.Panels.Single().Rect;
+
+        // The one text in a niche is the key of a hand: inside, and clear of the picture.
+        foreach (var place in MenuLayout.Places)
+        {
+            if (MenuLayout.NicheKey(page, place, inUse: true) is { } key)
+            {
+                var rect = Layout.Bounds(key);
+                Assert.True(MenuLayout.NicheOf(page, place).Encloses(rect), $"'{key.Text}' leaves its niche");
+                Assert.True(rect.Y >= MenuLayout.NichePicture(page, place).Bottom + MenuLayout.TileGap,
+                    $"'{key.Text}' comes closer than {MenuLayout.TileGap} px to the picture: {rect}");
+            }
+        }
+
         foreach (var name in EveryWeaponLabel)
         {
             foreach (var kind in EveryKindLine)
             {
-                var texts = Layout.WeaponBox(box, "LMB", name, kind);
-                var bounds = texts.Texts.Select(Layout.Bounds).ToList();
+                var (window, texts) = WindowOf(name, kind);
+                var bounds = texts.All.Select(Layout.Bounds).ToList();
 
-                Assert.All(bounds, rect => Assert.True(box.Encloses(rect), $"'{name}' / '{kind}' leaves its box"));
-                Assert.All(bounds, rect => Assert.True(rect.Right <= texts.Tile.X - MenuLayout.TileGap,
-                    $"'{name}' / '{kind}' comes closer than {MenuLayout.TileGap} px to the tile: {rect}"));
+                Assert.All(bounds, rect => Assert.True(board.Encloses(rect), $"'{name}' / '{kind}' leaves the board"));
+                Assert.All(bounds, rect => Assert.False(rect.Overlaps(window), $"'{name}' / '{kind}' lies on the picture: {rect}"));
                 for (var a = 0; a < bounds.Count; a++)
                 {
                     for (var b = a + 1; b < bounds.Count; b++)
@@ -954,15 +1024,12 @@ public class MenuLayoutTests
     [Fact]
     public void A_short_weapon_name_stays_large_beside_the_tile()
     {
-        var box = new MenuRect(0, 0, MenuLayout.BoxWidth, MenuLayout.BoxHeight);
-        var plain = Layout.Box(box, "1", "Pistol", "Ranged - Worn");
+        var (window, texts) = WindowOf("Pistol", "Worn - Ranged");
 
-        var texts = Layout.WeaponBox(box, "1", "Pistol", "Ranged - Worn");
-
-        // Where the box without a picture has them.
-        Assert.Equal(plain.Key, texts.Key);
-        Assert.Equal(plain.Name, texts.Name);
-        Assert.Equal(plain.Kind, texts.Kind);
+        // In the middle under the window, as a name that fits always stands.
+        Assert.InRange(Layout.Bounds(texts.Name).CentreX - window.CentreX, -1f, 1f);
+        Assert.True(texts.Name.Top >= window.Bottom);
+        Assert.Equal("Worn - Ranged", texts.Lines[0].Text);
         Assert.Null(texts.NameRest);
         Assert.Equal(2, texts.Name.Scale);
     }
@@ -970,13 +1037,12 @@ public class MenuLayoutTests
     [Fact]
     public void A_weapon_name_too_wide_beside_the_tile_is_written_smaller_on_one_line()
     {
-        var box = new MenuRect(0, 0, MenuLayout.BoxWidth, MenuLayout.BoxHeight);
-        var room = box.Width - MenuLayout.TileMargin - WeaponPicture.Width - MenuLayout.TileGap - 6 - 1;
-        Assert.True(Font.Width("Silver Blade", 2) > room && Font.Width("Silver Blade", 1) <= room, "the case this test is for");
+        const string Name = "Consecrated Blunderbuss";
 
-        var texts = Layout.WeaponBox(box, "LMB", "Silver Blade", "Melee - Worn");
+        var (window, texts) = WindowOf(Name, "Worn - Melee");
 
-        Assert.Equal("Silver Blade", texts.Name.Text);
+        Assert.True(Font.Width(Name, 2) > window.Width && Font.Width(Name, 1) <= window.Width - 8, "the case this test is for");
+        Assert.Equal(Name, texts.Name.Text);
         Assert.Equal(1, texts.Name.Scale);
         Assert.Null(texts.NameRest);
     }
@@ -984,32 +1050,29 @@ public class MenuLayoutTests
     [Fact]
     public void A_weapon_name_too_wide_even_small_breaks_before_its_effect()
     {
-        var box = new MenuRect(0, 0, MenuLayout.BoxWidth, MenuLayout.BoxHeight);
-        var name = WeaponEffects.Label("Silver Blade", WeaponEffects.Choosable.First());
-        var room = box.Width - MenuLayout.TileMargin - WeaponPicture.Width - MenuLayout.TileGap - 6 - 1;
-        Assert.True(Font.Width(name, 1) > room, "the case this test is for");
+        const string Long = "Consecrated Blunderbuss of the Chapel";
+        var name = WeaponEffects.Label(Long, WeaponEffects.Choosable.First());
 
-        var texts = Layout.WeaponBox(box, "LMB", name, "Melee - Worn");
+        var (window, texts) = WindowOf(name, "Worn - Melee");
 
-        Assert.Equal("Silver Blade", texts.Name.Text);
+        Assert.True(Font.Width(name, 1) > window.Width - 8, "the case this test is for");
+        Assert.Equal(Long, texts.Name.Text);
         Assert.StartsWith("- ", texts.NameRest!.Value.Text, StringComparison.Ordinal);
         Assert.Equal(name, texts.Name.Text + " " + texts.NameRest.Value.Text);
         Assert.Equal(1, texts.Name.Scale);
         Assert.Equal(1, texts.NameRest.Value.Scale);
-        Assert.Equal(texts.Name.X, texts.NameRest.Value.X);
+        Assert.InRange(Layout.Bounds(texts.NameRest.Value).CentreX - Layout.Bounds(texts.Name).CentreX, -1f, 1f);
         Assert.True(texts.NameRest.Value.Top > Layout.Bounds(texts.Name).Bottom, "a free row between the two lines");
-        Assert.True(Layout.Bounds(texts.NameRest.Value).Bottom < texts.Kind.Top, "a free row above the kind");
+        Assert.True(Layout.Bounds(texts.NameRest.Value).Bottom < texts.Lines[0].Top, "a free row above the kind");
     }
 
     [Fact]
     public void A_weapon_name_without_an_effect_breaks_at_its_last_space()
     {
-        var box = new MenuRect(0, 0, MenuLayout.BoxWidth, MenuLayout.BoxHeight);
+        var (_, texts) = WindowOf("Consecrated Blunderbuss of the Old Chapel", "Royal - Ranged");
 
-        var texts = Layout.WeaponBox(box, "1", "Consecrated Blunderbuss", "Ranged - Royal");
-
-        Assert.Equal("Consecrated", texts.Name.Text);
-        Assert.Equal("Blunderbuss", texts.NameRest!.Value.Text);
+        Assert.Equal("Consecrated Blunderbuss of the Old", texts.Name.Text);
+        Assert.Equal("Chapel", texts.NameRest!.Value.Text);
     }
 
     // Air that must stay between two entries (rows of a menu) and between two boxes of the equipment page.
@@ -1086,7 +1149,6 @@ public class MenuLayoutTests
             var page = Layout.Equipment(canvas, Player.InventorySlotCount);
             rects.AddRange(page.Hands);
             rects.AddRange(page.Bag);
-            rects.Add(Layout.Bounds(page.LastWeaponNote));
         }
 
         return MenuRect.FromEdges(rects.Min(r => r.X), rects.Min(r => r.Y), rects.Max(r => r.Right), rects.Max(r => r.Bottom));
