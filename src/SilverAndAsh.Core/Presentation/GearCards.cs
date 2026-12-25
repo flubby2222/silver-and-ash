@@ -82,9 +82,6 @@ public static class GearCards
     private static IReadOnlyList<SheetLine> ValuesOf(GameWorld world, Player player, WeaponKind kind) =>
         WeaponComparison.Stats(world, player, kind).Select(stat => new SheetLine(stat.Label, stat.Value)).ToList();
 
-    // "53", or "18 x 9" for a weapon with pellets. Only ranged weapons have a "Critical" row: a melee swing hits no head.
-    private static string PerShot(int damage, int pellets) => pellets > 1 ? Text($"{damage} x {pellets}") : Text($"{damage}");
-
     /// <summary>One short line per weapon (provisional wording, until the lexicon of #1312 brings the real texts).</summary>
     private static readonly Dictionary<WeaponKind, string> Descriptions = new()
     {

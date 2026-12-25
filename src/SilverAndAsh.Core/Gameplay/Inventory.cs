@@ -213,7 +213,6 @@ public sealed partial class Player
     }
 
     /// <summary>
-    /// <summary>
     /// The place a left click on a weapon <paramref name="kind"/> of the bag puts it: the melee hand, the first free
     /// ranged place, or - all taken - the ranged place in the hand. The inventory compares with it (issue #1632).
     /// </summary>
