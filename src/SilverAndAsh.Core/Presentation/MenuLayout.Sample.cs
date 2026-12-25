@@ -37,6 +37,6 @@ public sealed partial class MenuLayout
         blocks.Caption("LIST", (int)left, (int)board.Y + SampleCaptionTop);
         blocks.Caption("PIECES", (int)niches[0].X, (int)board.Y + SampleCaptionTop);
         blocks.Hint("Esc: back", listCentre, board);
-        return new EquipmentPage(blocks.Build(), Hands: [], Bag: niches, Items: niches, window);
+        return new EquipmentPage(blocks.Build(), Hands: [], Items: niches, window);
     }
 }
