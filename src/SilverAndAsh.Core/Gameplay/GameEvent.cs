@@ -110,8 +110,8 @@ public sealed record ReloadFinished(int PlayerId, WeaponKind Weapon = WeaponKind
 public sealed record WeaponSwitched(int PlayerId, int Slot, WeaponKind Kind) : GameEvent;
 
 /// <summary>
-/// Player <paramref name="PlayerId"/> dropped <paramref name="Kind"/> from the inventory at <paramref name="Position"/> (#193);
-/// a ranged one comes as <paramref name="Ranged"/>, with its magazine.
+/// Player <paramref name="PlayerId"/> left <paramref name="Kind"/> at <paramref name="Position"/> in a swap for a weapon from
+/// there (issue #1576); a ranged one comes as <paramref name="Ranged"/>, with its magazine.
 /// </summary>
 public sealed record WeaponDropped(int PlayerId, WeaponKind Kind, Vector3 Position, RangedWeapon? Ranged = null) : GameEvent;
 

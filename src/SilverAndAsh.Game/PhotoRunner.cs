@@ -244,8 +244,8 @@ internal sealed class PhotoRunner
 
     // What the screen painter needs from the menu variables of the game loop: in photo mode the menus are closed, and a
     // photo of a menu sets the open page for one picture only.
-    private ScreenState Screen(bool menuOpen, MenuPage menuPage, bool boonOpen = false, int? boonPointed = null, int inventoryScroll = 0) =>
-        new(menuOpen, boonOpen, menuPage, settings, 0f, boonPointed, inventoryScroll);
+    private ScreenState Screen(bool menuOpen, MenuPage menuPage, bool boonOpen = false, PhotoSetup? setup = null) =>
+        new(menuOpen, boonOpen, menuPage, settings, 0f, setup?.BoonPointed, setup?.InventoryScroll ?? 0, setup?.InventoryPointed, setup?.InventoryItemPointed);
 
     // Builds a photo scene and ticks it to its moment, one frame per tick: views and banners age exactly as in a
     // game running at 60 frames per second. Then the cursor goes into the corner, so no box of the inventory is
@@ -331,7 +331,7 @@ internal sealed class PhotoRunner
             var menuOpen = setup.Menu is not (PhotoMenu.None or PhotoMenu.Travel or PhotoMenu.LevelUp or PhotoMenu.End);
             var boonOpen = setup.Menu == PhotoMenu.LevelUp;
             var frozen = menuOpen || setup.EndSummary is not null;
-            screenPainter.DrawScreen(Screen(menuOpen, menuPage, boonOpen, setup.BoonPointed, setup.InventoryScroll), SimulationClock.SecondsPerTick, frozen, debugInfo: false);
+            screenPainter.DrawScreen(Screen(menuOpen, menuPage, boonOpen, setup), SimulationClock.SecondsPerTick, frozen, debugInfo: false);
             if (setup.ClipNotice is var (headline, detail))
             {
                 screenPainter.DrawClipNotice(Screen(menuOpen, menuPage), headline, detail);

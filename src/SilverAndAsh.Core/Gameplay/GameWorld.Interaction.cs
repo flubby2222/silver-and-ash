@@ -107,10 +107,12 @@ public sealed partial class GameWorld
 
     // Whoever takes a piece first gets it: it leaves the floor at once, so in online co-op a second player pressing F
     // in the same tick (later in the order of Players) finds nothing there any more. A weapon goes with its magazine into
-    // a free ranged place, otherwise into the bag (issue #434); an item needs no place.
+    // a free ranged place, otherwise into the bag (issue #434), and without room into the hand (issue #1576); an item
+    // needs no place.
     private void Take(EquipmentDrop drop, Player taker)
     {
-        if (!Receive(taker, drop.Piece, (drop as WeaponDrop)?.Ranged))
+        var swapped = drop is WeaponDrop full && !taker.HasRoomFor(full.Kind) ? full : null;
+        if (swapped is null && !Receive(taker, drop.Piece, (drop as WeaponDrop)?.Ranged))
         {
             return;
         }
@@ -120,6 +122,32 @@ public sealed partial class GameWorld
         {
             Effect = drop.Piece.Weapon is { } kind ? WeaponEffects.Of(kind) : null,
         });
+        if (swapped is not null)
+        {
+            Swap(swapped, taker);
+        }
+    }
+
+    // No room (issue #1576): the weapon goes into the hand and the one from there lies where it lay - hovering over its
+    // chest if that one did, not falling into it.
+    private void Swap(WeaponDrop drop, Player taker)
+    {
+        var told = taker.Events.Count;
+        taker.SwapIntoHand(drop.Kind, drop.Ranged, drop.Position);
+        foreach (var gameEvent in taker.Events.Skip(told).ToList())
+        {
+            _events.Add(gameEvent);
+            if (gameEvent is WeaponDropped dropped)
+            {
+                var left = new WeaponDrop(_nextEquipmentDropId++, dropped.Kind, dropped.Position, dropped.Ranged);
+                if (drop.Hovers)
+                {
+                    left.BeginReveal(drop.ChestId, 0);
+                }
+
+                _equipmentDrops.Add(left);
+            }
+        }
     }
 
     // F starts the opening: a locked chest unlatches, then the lid slams open (issue #1338). The world runs on meanwhile;

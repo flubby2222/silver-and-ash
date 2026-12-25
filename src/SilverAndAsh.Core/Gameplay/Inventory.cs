@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>Where a place of the inventory window is: the bag of weapons not in use, the ranged places or the melee hand.</summary>
@@ -14,11 +16,11 @@ public enum InventoryPlace
 }
 
 /// <summary>
-/// A click into the open inventory (G, decision record 0008): <paramref name="Place"/> and <paramref name="Index"/> name the
-/// place, <paramref name="Drop"/> tells a right click (drop it) from a left click (equip it). It comes into the tick as input
-/// (online co-op rule 2), see <see cref="Input.PlayerInput.InventoryClick"/>.
+/// A left click into the open inventory (G, decision record 0008): <paramref name="Place"/> and <paramref name="Index"/> name
+/// the place; it equips what lies there - a weapon is only ever swapped, never thrown away (issue #1576). It comes into the
+/// tick as input (online co-op rule 2), see <see cref="Input.PlayerInput.InventoryClick"/>.
 /// </summary>
-public readonly record struct InventoryClick(InventoryPlace Place, int Index, bool Drop = false);
+public readonly record struct InventoryClick(InventoryPlace Place, int Index);
 
 /// <summary>The inventory of a player (decision record 0008, issue #193).</summary>
 public sealed partial class Player
@@ -40,7 +42,7 @@ public sealed partial class Player
     /// <summary>The ranged weapon in bag place <paramref name="index"/> with its magazine, or null (empty, or a melee weapon).</summary>
     public RangedWeapon? BagRanged(int index) => _bag[index]?.Ranged;
 
-    /// <summary>True while a place of the <see cref="Bag"/> is free - otherwise a weapon on the floor stays lying ("Inventory full").</summary>
+    /// <summary>True while a place of the <see cref="Bag"/> is free - otherwise a melee weapon from the floor swaps with the one in the hand.</summary>
     public bool HasBagRoom => Array.IndexOf(_bag, null) >= 0;
 
     /// <summary>
@@ -61,8 +63,7 @@ public sealed partial class Player
 
     /// <summary>
     /// Puts <paramref name="kind"/> (a ranged one ready and full) into the first free place of the <see cref="Bag"/>.
-    /// Returns false (and keeps nothing) if all places are taken - loot (#194) then leaves the weapon lying
-    /// ("Inventory full"). Tests use this, too.
+    /// Returns false (and keeps nothing) if all places are taken. Tests use this, too.
     /// </summary>
     internal bool Stow(WeaponKind kind) => Stow(kind, null);
 
@@ -95,7 +96,8 @@ public sealed partial class Player
 
     /// <summary>
     /// True if this player can take weapon <paramref name="kind"/> from the floor: a ranged one fits into a free ranged
-    /// place or the <see cref="Bag"/>, a melee one only into the bag (the melee hand is never empty).
+    /// place or the <see cref="Bag"/>, a melee one only into the bag (the melee hand is never empty). Without room, F swaps
+    /// it with the one in the hand (<see cref="SwapIntoHand"/>, issue #1576).
     /// </summary>
     public bool HasRoomFor(WeaponKind kind) =>
         HasBagRoom || (Weapons.Info(kind).Hand == WeaponHand.Ranged && Array.IndexOf(_rangedSlots, null) >= 0);
@@ -121,6 +123,34 @@ public sealed partial class Player
 
         _rangedSlots[free] = ranged ?? new RangedWeapon(kind, _balance);
         return true;
+    }
+
+    /// <summary>
+    /// F on weapon <paramref name="kind"/> while there is no room for it (issue #1576): it goes into the hand and the one
+    /// from there is told as <see cref="WeaponDropped"/> at <paramref name="place"/> - no weapon leaves a player in any
+    /// other way. A melee weapon takes the place of the melee one, a ranged one that of the ranged one in the hand, with
+    /// the magazine it brings (<paramref name="ranged"/>, or ready and full); the one laid down keeps its magazine.
+    /// </summary>
+    internal void SwapIntoHand(WeaponKind kind, RangedWeapon? ranged, Vector3 place)
+    {
+        if (ranged is not null && ranged.Kind != kind)
+        {
+            throw new ArgumentException($"The weapon {ranged.Kind} is no {kind}.", nameof(ranged));
+        }
+
+        if (Weapons.Info(kind).Hand == WeaponHand.Melee)
+        {
+            _events.Add(new WeaponDropped(Id, Melee, place));
+            EquipMelee(kind);
+            return;
+        }
+
+        var putAway = Ranged;
+        CancelReload(putAway);
+        PutAway(putAway);
+        _events.Add(new WeaponDropped(Id, putAway.Kind, place, putAway));
+        _rangedSlots[SelectedSlot] = ranged ?? new RangedWeapon(kind, _balance);
+        _events.Add(new WeaponSwitched(Id, SelectedSlot, kind));
     }
 
     /// <summary>Adds <paramref name="kind"/> to the <see cref="Items"/> - an item needs no place and is always taken.</summary>
@@ -166,27 +196,12 @@ public sealed partial class Player
         }
     }
 
+    // Only the bag has something to click: a weapon in the hand is there already, and the hand is never empty.
     private void Click(InventoryClick click)
     {
-        switch (click.Place)
+        if (click.Place == InventoryPlace.Bag && click.Index >= 0 && click.Index < InventorySlotCount && _bag[click.Index] is { } entry)
         {
-            case InventoryPlace.Bag when click.Index >= 0 && click.Index < InventorySlotCount && _bag[click.Index] is { } entry:
-                if (click.Drop)
-                {
-                    _bag[click.Index] = null;
-                    _events.Add(new WeaponDropped(Id, entry.Kind, Position, entry.Ranged));
-                }
-                else
-                {
-                    EquipFromBag(click.Index, entry);
-                }
-
-                break;
-            case InventoryPlace.Ranged when click.Drop && click.Index >= 0 && click.Index < RangedSlotCount:
-                DropRanged(click.Index);
-                break;
-
-            // A left click on an equipped weapon, and a right click on the melee hand, do nothing: the hand is never empty.
+            EquipFromBag(click.Index, entry);
         }
     }
 
@@ -218,27 +233,5 @@ public sealed partial class Player
         _bag[index] = new BagEntry(putAway.Kind, putAway);
         _rangedSlots[SelectedSlot] = weapon;
         _events.Add(new WeaponSwitched(Id, SelectedSlot, weapon.Kind));
-    }
-
-    /// <summary>Right click on a ranged place: drops that weapon with its magazine - never the last one (decision record 0008).</summary>
-    private void DropRanged(int slot)
-    {
-        if (_rangedSlots[slot] is not { } weapon || _rangedSlots.Count(place => place is not null) <= 1)
-        {
-            return;
-        }
-
-        CancelReload(weapon);
-        PutAway(weapon);
-        _rangedSlots[slot] = null;
-        _events.Add(new WeaponDropped(Id, weapon.Kind, Position, weapon));
-        if (slot != SelectedSlot)
-        {
-            return;
-        }
-
-        // The weapon in the hand is gone: the first other one comes into the hand.
-        SelectedSlot = Array.FindIndex(_rangedSlots, place => place is not null);
-        _events.Add(new WeaponSwitched(Id, SelectedSlot, Ranged.Kind));
     }
 }

@@ -80,7 +80,6 @@ public sealed record EquipmentPage(
     IReadOnlyList<MenuRect> Hands,
     IReadOnlyList<MenuRect> Bag,
     MenuRect Divider,
-    MenuText LastWeaponNote,
     IReadOnlyList<ItemLine> Items,
     int FirstItem,
     int ItemCapacity);
@@ -162,13 +161,10 @@ public sealed class MenuLayout
     public static readonly IReadOnlyList<string> TabLabels = ["[Tab] Map", "[G] Equipment"];
 
     /// <summary>The help line of the equipment page.</summary>
-    public const string EquipmentHelp = "Left click: equip   Right click: drop   [G] or [Esc] close   [Tab] map";
+    public const string EquipmentHelp = "Left click: equip   [G] or [Esc] close   [Tab] map";
 
     /// <summary>The hint under the tabs of the map page.</summary>
     public const string MapHint = "Tab or Esc: close   G: equipment";
-
-    /// <summary>The note while the pointer is on the only ranged weapon left.</summary>
-    public const string LastWeaponText = "Your last ranged weapon stays";
 
     /// <summary>Space between the frame of values and the canvas's right edge (issue #1261), and to the top without a HUD.</summary>
     public const int SheetMargin = 8;
@@ -583,8 +579,6 @@ public sealed class MenuLayout
         var lastBox = bag[^1].Bottom;
         var divider = new MenuRect(left, lastBox + 4, gridWidth, 1);
         var itemsTop = (int)lastBox + 9;
-        var note = new MenuText(LastWeaponText, (int)MathF.Round(left + (gridWidth / 2f) - (_width(LastWeaponText, 2) / 2f)),
-            itemsTop, 2, MenuTextColor.Selected);
         picture.Text("ITEMS", (int)left, itemsTop, 2, MenuTextColor.Quiet);
 
         var helpScale = _width(EquipmentHelp, 2) <= panel.Width - (2 * EquipmentPadding) ? 2 : 1;
@@ -606,7 +600,26 @@ public sealed class MenuLayout
             picture.Text(hint, (int)left + gridWidth - _width(hint, 1) - 1, itemsTop + _capHeight, 1, MenuTextColor.Quiet);
         }
 
-        return new EquipmentPage(picture.Build(), hands, bag, divider, note, lines, first, capacity);
+        return new EquipmentPage(picture.Build(), hands, bag, divider, lines, first, capacity);
+    }
+
+    /// <summary>
+    /// The line of the item list of <paramref name="page"/> under <paramref name="point"/>, counted from the first line
+    /// of the whole list (the row of <see cref="InventoryItems.Rows"/>), or null.
+    /// </summary>
+    public int? ItemAt(EquipmentPage page, Vector2 point)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        for (var i = 0; i < page.Items.Count; i++)
+        {
+            var top = page.Items[i].Name.Top - 2;
+            if (new MenuRect(page.Divider.X, top, page.Divider.Width, ItemLinePitch).Contains(point))
+            {
+                return page.FirstItem + i;
+            }
+        }
+
+        return null;
     }
 
     // The lines in view from line first on. The effects start in one column, right of the widest name of all lines, so

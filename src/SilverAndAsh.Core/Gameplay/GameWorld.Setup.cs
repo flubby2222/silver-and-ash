@@ -13,13 +13,22 @@ public sealed partial class GameWorld
     /// <summary>
     /// Gives <paramref name="piece"/> to <paramref name="receiver"/> as if it was taken from the floor with F
     /// (<see cref="EquipmentDrop"/>): an item is always taken; a ranged weapon goes ready and full into the first free
-    /// ranged place, otherwise - like a melee one - into the bag. Returns false (and gives nothing) if there is no room.
-    /// No event is raised: nothing lay on the floor.
+    /// ranged place, otherwise - like a melee one - into the bag. Without room it swaps with the one in the hand, which
+    /// then lies at the receiver's feet (issue #1576). No event is raised: nothing was taken from the floor.
     /// </summary>
-    public bool Give(Player receiver, Equipment piece)
+    public void Give(Player receiver, Equipment piece)
     {
         ArgumentNullException.ThrowIfNull(piece);
-        return Receive(Own(receiver), piece, null);
+        var taker = Own(receiver);
+        if (Receive(taker, piece, null))
+        {
+            return;
+        }
+
+        var told = taker.Events.Count;
+        taker.SwapIntoHand(piece.Weapon!.Value, null, taker.Position);
+        var left = taker.Events.Skip(told).OfType<WeaponDropped>().Single();
+        _equipmentDrops.Add(new WeaponDrop(_nextEquipmentDropId++, left.Kind, left.Position, left.Ranged));
     }
 
     /// <summary>

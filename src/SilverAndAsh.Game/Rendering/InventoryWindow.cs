@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 using Raylib_cs;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
@@ -11,7 +12,8 @@ namespace SilverAndAsh.Game.Rendering;
 /// to the map page: the frame of values at the right, the weapons in hand on top (melee and the three ranged places), the
 /// six places of the bag below, the items under them (name, number and effect, issue #976; more than fit turn with the
 /// mouse wheel). The game goes on behind it; only G or Esc
-/// close it, neither moving nor a hit (issue #346). A left click equips, a right click drops - every frame is in the colour of the weapon's
+/// close it, neither moving nor a hit (issue #346). A left click equips; nothing is ever dropped (issue #1576). While the pointer rests on
+/// a weapon or an item, its card shows beside it (<see cref="InventoryCards"/>). Every frame is in the colour of the weapon's
 /// tier. It only reads and shows - the click goes to Core as input (<see cref="Core.Input.PlayerInput.InventoryClick"/>).
 /// Drawn in the design "C2 Slim" on the menu canvas (issue #371), so it fits every window; where what sits decides
 /// <see cref="MenuLayout.Equipment"/>.
@@ -26,25 +28,22 @@ internal static class InventoryWindow
     private static readonly Color BoxHovered = new(58, 44, 52, 200);
     private static readonly Color Empty = new(90, 88, 98, 255);
 
+    // Where on a line of the item list a photo's pointer rests, from the line's left end.
+    private const int PhotoPointerIndent = 24;
+
     /// <summary>
-    /// The click of this frame (left: equip, right: drop) on the place under the cursor, once the window has been open for
+    /// The left click of this frame (equip) on the place under the cursor, once the window has been open for
     /// <see cref="ClickDelaySeconds"/> - <paramref name="openSeconds"/>; null without a click or off the places.
     /// </summary>
     public static InventoryClick? Pick(float openSeconds)
     {
-        if (openSeconds < ClickDelaySeconds)
-        {
-            return null;
-        }
-
-        var drop = Controls.IsMouseButtonPressed(MouseButton.Right);
-        if (!drop && !Controls.IsMouseButtonPressed(MouseButton.Left))
+        if (openSeconds < ClickDelaySeconds || !Controls.IsMouseButtonPressed(MouseButton.Left))
         {
             return null;
         }
 
         var canvas = MenuArt.Canvas;
-        return Hovered(canvas, MenuArt.Layout.Equipment(canvas, 0)) is { } place ? place with { Drop = drop } : null;
+        return Hovered(MenuArt.Layout.Equipment(canvas, 0), Mouse(canvas));
     }
 
     /// <summary>
@@ -73,7 +72,10 @@ internal static class InventoryWindow
     /// <param name="seconds">The clock of the views (in photos: the ticks run so far), for the pulse of Vampiric - not the
     /// time since the window opened, so two photos of the same scene are the same picture (issue #651).</param>
     /// <param name="firstItem">The first line of the item list in view (<see cref="Scroll"/>).</param>
-    public static void Draw(GameWorld world, Player player, float seconds, int firstItem = 0)
+    /// <param name="pointedPlace">The place the pointer rests on instead of the mouse (a photo has none), or null.</param>
+    /// <param name="pointedItem">The line in view of the item list the pointer rests on instead, or null.</param>
+    public static void Draw(
+        GameWorld world, Player player, float seconds, int firstItem = 0, InventoryClick? pointedPlace = null, int? pointedItem = null)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(player);
@@ -91,8 +93,12 @@ internal static class InventoryWindow
         var canvas = MenuArt.Canvas;
         var layout = MenuArt.Layout;
         var used = player.Bag.Count(place => place is not null);
-        var page = layout.Equipment(canvas, used, InventoryItems.Rows(player.Items, world.Balance.Items), firstItem);
-        var hovered = Hovered(canvas, page);
+        var rows = InventoryItems.Rows(player.Items, world.Balance.Items);
+        var page = layout.Equipment(canvas, used, rows, firstItem);
+        var pointer = pointedPlace is { } aimed ? Middle(BoxAt(page, aimed))
+            : pointedItem is { } line ? new Vector2(page.Divider.X + PhotoPointerIndent, page.Items[line].Name.Top + 3)
+            : Mouse(canvas);
+        var hovered = Hovered(page, pointer);
 
         MenuArt.Draw(page.Frame, canvas);
         MenuArt.Begin(canvas);
@@ -112,16 +118,19 @@ internal static class InventoryWindow
             DrawBox(page, new InventoryClick(InventoryPlace.Bag, index), string.Empty, player.Bag[index], effects, selected: false, hovered, seconds);
         }
 
-        if (hovered is { Place: InventoryPlace.Ranged } && player.RangedSlots.Count(weapon => weapon is not null) == 1
-            && player.RangedSlots[hovered.Value.Index] is not null)
-        {
-            MenuArt.DrawText(page.LastWeaponNote);
-        }
-
         foreach (var line in page.Items)
         {
             MenuArt.DrawText(line.Name, TierColours.Of(line.Tier, seconds));
             MenuArt.DrawText(line.Effect);
+        }
+
+        // On top of everything: the card of what the pointer rests on (issue #1576).
+        var card = hovered is { } over ? InventoryCards.OfPlace(world, player, over)
+            : layout.ItemAt(page, pointer) is { } row ? InventoryCards.OfItem(world, player, rows[row].Kind)
+            : null;
+        if (card is not null && MenuArt.Hud is { } hud)
+        {
+            GearView.DrawCardAt(hud, card, InventoryCards.Place(card, hud.Font, canvas, pointer));
         }
 
         MenuArt.End();
@@ -180,13 +189,16 @@ internal static class InventoryWindow
         _ => 1 + Player.RangedSlotCount + place.Index,
     };
 
-    /// <summary>The place under the mouse cursor, or null.</summary>
-    private static InventoryClick? Hovered(MenuCanvas canvas, EquipmentPage page)
+    private static Vector2 Mouse(MenuCanvas canvas) => canvas.ToCanvas(Controls.GetMousePosition());
+
+    private static Vector2 Middle(MenuRect box) => new(box.X + (box.Width / 2f), box.Y + (box.Height / 2f));
+
+    /// <summary>The place under <paramref name="pointer"/>, or null.</summary>
+    private static InventoryClick? Hovered(EquipmentPage page, Vector2 pointer)
     {
-        var mouse = canvas.ToCanvas(Controls.GetMousePosition());
         foreach (var place in Places())
         {
-            if (BoxAt(page, place).Contains(mouse))
+            if (BoxAt(page, place).Contains(pointer))
             {
                 return place;
             }

@@ -42,6 +42,12 @@ public sealed record PhotoSetup(GameWorld World)
     /// </summary>
     public int InventoryScroll { get; init; }
 
+    /// <summary>With the equipment page open: the weapon place the pointer rests on, for its card (issue #1576); null: none.</summary>
+    public InventoryClick? InventoryPointed { get; init; }
+
+    /// <summary>With the equipment page open: the line in view of the item list the pointer rests on (issue #1576); null: none.</summary>
+    public int? InventoryItemPointed { get; init; }
+
     /// <summary>
     /// True for the model probe: the single target stands for a model a designer wants to see under game conditions.
     /// The game may draw it with another view than the placeholder.

@@ -3,7 +3,7 @@ using System.Numerics;
 namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
-/// A weapon lying in the level - dropped from the inventory (right click, issue #193), from a chest or Gorm (#318), or
+/// A weapon lying in the level - left there by a swap (issue #1576), from a chest or Gorm (#318), or
 /// put there by the showroom. A player takes it up again with F (#317); a ranged one keeps its magazine.
 /// </summary>
 public sealed class WeaponDrop : EquipmentDrop
