@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Showroom;
@@ -21,12 +22,13 @@ public enum DamageNumberKind
 /// One damage number over an enemy (issue #343): <paramref name="Amount"/> over the enemy <paramref name="EnemyId"/>,
 /// standing at <paramref name="Anchor"/> in the world (just above its head, where it was when hit), <paramref name="Age"/>
 /// ticks old. <paramref name="Class"/> is null for a training dummy. <paramref name="Lane"/> counts the numbers of one
-/// enemy, so that two in a row stand side by side and not on each other.
+/// enemy, so that two in a row stand side by side and not on each other; <paramref name="Push"/> is what a wide number
+/// stands further out than its lane, so that it does not touch its neighbour (<see cref="DamageNumbers.Spread"/>).
 /// </summary>
-public sealed record DamageNumber(int EnemyId, int Amount, DamageNumberKind Kind, Vector3 Anchor, EnemyClass? Class, int Age, int Lane)
+public sealed record DamageNumber(int EnemyId, int Amount, DamageNumberKind Kind, Vector3 Anchor, EnemyClass? Class, int Age, int Lane, int Push = 0)
 {
     /// <summary>Picture pixels the number stands to the side of its enemy.</summary>
-    public int SidePx => DamageNumbers.SideOf(Lane);
+    public int SidePx => DamageNumbers.SideOf(Lane) + Push;
 
     /// <summary>Picture pixels the number has risen: fast at first (it jumps up), then slower.</summary>
     public int RisePx => DamageNumbers.RiseAt(Age);
@@ -68,6 +70,12 @@ public sealed class DamageNumbers
     /// <summary>No number stands higher than this in the picture, so one over a near or tall enemy stays in view.</summary>
     public const int TopMarginPx = 48;
 
+    // Free picture columns between the digits of two numbers of up to two digits: less than one, and they touch.
+    private const int ShortGapPx = 1;
+
+    // With three digits or more they read as one long number unless more is free than between two digits.
+    private const int LongGapPx = 4;
+
     private const int FadeSteps = 4;
 
     private readonly List<DamageNumber> _numbers = [];
@@ -107,6 +115,68 @@ public sealed class DamageNumbers
         return _numbers
             .Where(number => Vector3.Dot(number.Anchor - eye, forward) >= 0.5f && ShowroomLabelSight.Sees(world.Level, eye, number.Anchor))
             .ToList();
+    }
+
+    /// <summary>
+    /// Places <paramref name="shown"/> (the oldest first, as <see cref="Visible"/> gives them) so that no two numbers of one
+    /// enemy touch: one that would reach into an older one moves further out to its own side, by the widths of both.
+    /// <paramref name="anchorX"/> is the picture column of a number's anchor, <paramref name="width"/> the width of a text
+    /// at an enlargement in the game's font. A number that has moved stays there, also when its neighbour is gone. Only the
+    /// place in the picture changes.
+    /// </summary>
+    public IReadOnlyList<DamageNumber> Spread(IReadOnlyList<DamageNumber> shown, Func<DamageNumber, int> anchorX, Func<string, int, int> width)
+    {
+        ArgumentNullException.ThrowIfNull(shown);
+        ArgumentNullException.ThrowIfNull(anchorX);
+        ArgumentNullException.ThrowIfNull(width);
+        var placed = new List<DamageNumber>(shown.Count);
+        var taken = new List<Box>(shown.Count);
+        foreach (var number in shown.ToList())
+        {
+            var wide = width(number.Amount.ToString(CultureInfo.InvariantCulture), number.Scale);
+            var start = anchorX(number) + number.SidePx - (wide / 2);
+            var left = Clear(start, wide, number, taken);
+            var moved = left == start ? number : number with { Push = number.Push + left - start };
+            Keep(number, moved);
+            placed.Add(moved);
+            taken.Add(new Box(number.EnemyId, number.Amount, left, left + wide));
+        }
+
+        return placed;
+    }
+
+    // The first column from 'left' outwards (the third lane to the left, the others to the right) that is free.
+    private static int Clear(int left, int wide, DamageNumber number, List<Box> taken)
+    {
+        var outwards = number.Lane % 3 == 2 ? -1 : 1;
+        while (true)
+        {
+            var blocking = taken.FindIndex(other =>
+                other.EnemyId == number.EnemyId
+                && left < other.Right + GapBetween(number.Amount, other.Amount)
+                && other.Left < left + wide + GapBetween(number.Amount, other.Amount));
+            if (blocking < 0)
+            {
+                return left;
+            }
+
+            var gap = GapBetween(number.Amount, taken[blocking].Amount);
+            left = outwards > 0 ? taken[blocking].Right + gap : taken[blocking].Left - gap - wide;
+        }
+    }
+
+    private static int GapBetween(int amount, int other) => Math.Max(amount, other) >= 100 ? LongGapPx : ShortGapPx;
+
+    // The columns one placed number covers.
+    private readonly record struct Box(int EnemyId, int Amount, int Left, int Right);
+
+    private void Keep(DamageNumber before, DamageNumber after)
+    {
+        var index = _numbers.FindIndex(number => ReferenceEquals(number, before));
+        if (index >= 0)
+        {
+            _numbers[index] = after;
+        }
     }
 
     /// <summary>Lanes side by side: first in the middle, then right, then left.</summary>

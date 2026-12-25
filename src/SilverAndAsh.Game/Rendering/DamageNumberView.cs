@@ -11,11 +11,13 @@ namespace SilverAndAsh.Game.Rendering;
 /// </summary>
 internal static class DamageNumberView
 {
-    public static void Draw(IReadOnlyList<DamageNumber> numbers, Camera3D camera, int pictureWidth, int pictureHeight, bool barsOn)
+    public static void Draw(DamageNumbers numbers, IReadOnlyList<DamageNumber> shown, Camera3D camera, int pictureWidth, int pictureHeight, bool barsOn)
     {
-        foreach (var number in numbers)
+        Vector2 PointOf(DamageNumber number) => Raylib.GetWorldToScreenEx(number.Anchor, camera, pictureWidth, pictureHeight);
+
+        foreach (var number in numbers.Spread(shown, number => (int)MathF.Round(PointOf(number).X), PixelText.MeasureScaled))
         {
-            var point = Raylib.GetWorldToScreenEx(number.Anchor, camera, pictureWidth, pictureHeight);
+            var point = PointOf(number);
             var text = number.Amount.ToString(CultureInfo.InvariantCulture);
             var scale = number.Scale;
             var lift = DamageNumbers.LiftPx(number.Class, Vector3.Distance(camera.Position, number.Anchor), barsOn);

@@ -40,7 +40,7 @@ Außerhalb der Ecken:
 
 **Statuseffekte:** Über dem Kopf höchstens drei Zeilen mit der Restzeit, am Körper die Form des Effekts; siehe [Statuseffekte](statuseffekte.md).
 
-**Schadenszahlen** ([DamageNumbers.cs](../../src/SilverAndAsh.Core/Presentation/DamageNumbers.cs)): nur mit der Einstellung „Damage numbers“ (ab Werk aus, [Bedienung](bedienung.md)). Eine Zahl je Treffer; die Kugeln eines Schrotschusses werden je Gegner summiert, Brennen je Sekunde gebündelt. Kopftreffer sind größer und golden, Brennen ist orange. Die Zahl steigt und verblasst nach 0,8 s; höchstens 40 zugleich, keine hinter einer Wand, hinter der Kamera oder weiter als 16 m.
+**Schadenszahlen** ([DamageNumbers.cs](../../src/SilverAndAsh.Core/Presentation/DamageNumbers.cs)): nur mit der Einstellung „Damage numbers“ (ab Werk aus, [Bedienung](bedienung.md)). Eine Zahl je Treffer; die Kugeln eines Schrotschusses werden je Gegner summiert, Brennen je Sekunde gebündelt. Kopftreffer sind größer und golden, Brennen ist orange. Mehrere Zahlen eines Gegners stehen nebeneinander; breite Zahlen rücken so weit auseinander, dass sich keine zwei berühren. Die Zahl steigt und verblasst nach 0,8 s; höchstens 40 zugleich, keine hinter einer Wand, hinter der Kamera oder weiter als 16 m.
 
 ## Ausrüstung ansehen: Karte und Werte (ist so)
 

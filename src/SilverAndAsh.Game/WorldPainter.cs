@@ -241,6 +241,7 @@ internal sealed class WorldPainter : IDisposable
         if (session.ShowDamageNumbers)
         {
             DamageNumberView.Draw(
+                session.DamageNumbers,
                 session.DamageNumbers.Visible(session.GameWorld, camera.Position, Vector3.Normalize(camera.Target - camera.Position)), camera, picture.Width, picture.Height,
                 session.EnemyHealthBars);
         }
