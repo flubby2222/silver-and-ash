@@ -55,10 +55,11 @@ public sealed record GameSettings
     public float CameraShake { get; init; } = 1f;
 
     /// <summary>
-    /// True: the health bars show over ordinary enemies (issues #1279, #1315). Elite and elite-plus enemies always show
-    /// theirs, the boss never does (his bar is in the HUD). Only the picture uses it. An old file without the entry means on.
+    /// True: the health bars show over the heads of all enemies - ordinary, elite and elite plus (issues #1279, #1315,
+    /// #1578). The boss never has one there (his frame stands in the HUD and stays either way). Only the picture uses it.
+    /// Off as delivered; an old file without the entry means off, a saved value is kept.
     /// </summary>
-    public bool EnemyHealthBars { get; init; } = true;
+    public bool EnemyHealthBars { get; init; }
 
     /// <summary>
     /// True: the game keeps the last five seconds of play as small pictures, and F9 hands them over (issue #1038). An old

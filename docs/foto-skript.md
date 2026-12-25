@@ -48,7 +48,7 @@ dotnet run --project src/SilverAndAsh.Game -- --bench ghoul-4m --hidden
 
 - **Kein Fenster:** Es wird schon beim Öffnen versteckt und nie gezeigt. **Kein Ton:** Foto-, Clip- und Bench-Läufe öffnen ohnehin kein Audiogerät.
 - **Der Datenordner `%LOCALAPPDATA%\SilverAndAsh` bleibt unberührt:** `settings.json`, `runs.log` und Aufnahmen werden dort weder gelesen noch geschrieben (stattdessen gilt `%TEMP%\SilverAndAsh-tools\hidden-data`), das Log geht wie bei jedem Foto-Lauf nach `%TEMP%`. Deshalb verlangen `--photo` und `--clip` mit `--hidden` ein `--out`.
-- **Standard-Einstellungen:** Deine `settings.json` zählt nicht. Auf Fotos wirkt davon die Einstellung für die Lebensbalken der Gegner: Wer sie abgeschaltet hat, bekommt ohne `--hidden` Bilder ohne Balken, mit `--hidden` Bilder mit Balken. Die Szenen `menu-settings` und `menu-settings-gif` zeigen außerdem die eingestellten Werte (nur die Zeile „Display“ richtet sich nach dem Fenster).
+- **Standard-Einstellungen:** Deine `settings.json` zählt nicht. Auf Fotos wirkt davon die Einstellung für die Lebensbalken der Gegner: Sie ist ab Werk aus. Wer sie eingeschaltet hat, bekommt ohne `--hidden` Bilder mit Balken, mit `--hidden` Bilder ohne. Die Szenen `ghouls-lifebars-4m` und `ghouls-lifebars-10m` und der Clip `feedback-kills` zeigen die Balken immer. Die Szenen `menu-settings` und `menu-settings-gif` zeigen außerdem die eingestellten Werte (nur die Zeile „Display“ richtet sich nach dem Fenster).
 - **Bildzeiten** aus verborgenen und sichtbaren Läufen nicht miteinander vergleichen: Ob sie gleich sind, ist nicht gemessen.
 
 ## Szenen
