@@ -113,6 +113,7 @@ public class MotionSceneTests
             "ghoul-marked-3s", "ghoul-leech-1s", // issue #890
             "bat-spit-5m", "bat-spit-8m", // issue #1482
             "feedback-kills", // issue #1015
+            "feedback-combo-bright", "feedback-combo-dark", // issue #1017
         ];
 
         Assert.Equal(wanted.Order(), MotionScenes.All.Select(scene => scene.Name).Order());

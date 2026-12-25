@@ -2,6 +2,7 @@ using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.Photos;
+using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Core.World;
 using static SilverAndAsh.Core.Tests.TestKit;
 
@@ -554,6 +555,42 @@ public class HandComboTests
         Assert.Equal(news, Assert.Single(last, gameEvent => gameEvent is ComboKill or MultiKill));
 
         float HigherBonus(int count) => MathF.Max(MultiKillRules.Bonus(count, Balance.Default.Experience), Tier(hits));
+    }
+
+    public static TheoryData<int, int, string?> KillsAndTexts() => new()
+    {
+        // hits of the combo with the last blow, kills with it, how the message begins (null: none)
+        { Combo.FirstTierHits - 1, 1, null },
+        { Combo.FirstTierHits, 1, "Combo XP" },
+        { Combo.SecondTierHits, 1, "Combo XP" },
+        { Combo.ThirdTierHits, 1, "Combo XP" },
+        { Combo.SecondTierHits, 2, "Combo XP" },         // the combo's bonus is the higher one
+        { Combo.FirstTierHits, 2, "Double kill" },       // both are the same
+        { Combo.FirstTierHits, 3, "Triple kill" },       // the multi-kill's is the higher one
+        { Combo.ThirdTierHits, 5, "Multikill" },         // both are the same
+        { Combo.FirstTierHits - 1, 2, "Double kill" },   // no tier yet
+    };
+
+    [Theory]
+    [MemberData(nameof(KillsAndTexts))]
+    public void The_message_over_the_crosshair_names_the_bonus_the_experience_really_got(int hits, int kills, string? kind)
+    {
+        // Issue #1017. Every hit reaches the whole row, so all of them fall to the last one.
+        var balance = FallingAt(hits);
+        var world = AtWardens(kills, balance with
+        {
+            Blade = balance.Blade with { Range = 30 },
+            Pistol = balance.Pistol with { Pierce = 9 },
+        });
+        var notices = new EventNotices(world.Player.Id);
+
+        var last = Alternate(world, hits);
+        last.ForEach(notices.OnEvent);
+
+        var paid = last.OfType<ExperienceGained>().Sum(gained => gained.Amount);
+        var percent = (int)Math.Round((100.0 * paid / (kills * Warden)) - 100, MidpointRounding.AwayFromZero);
+        Assert.Equal(kind is null, percent == 0);
+        Assert.Equal(kind switch { null => null, "Combo XP" => $"Combo XP +{percent}%", _ => $"{kind} +{percent}% XP" }, notices.Kill);
     }
 
     private static float Tier(int hits) => hits >= Combo.SecondTierHits ? Combo.SecondTierBonus : Combo.FirstTierBonus;

@@ -155,6 +155,12 @@ internal sealed class ScreenPainter
         }
 
         hud?.Draw(session.GameWorld, session.Player, picture.Width, picture.Height);
+        if (hud is not null && session.ComboCrosshair.Mark(session.GameWorld) is { } mark)
+        {
+            // Beside the crosshair, which only the HUD draws.
+            ComboCrosshairView.Draw(mark, picture.Width, picture.Height);
+        }
+
         DrawFrameRate(debugInfo);
         // The card and the key hint only where no window lies over the picture (issue #1311); the flash of a Vampiric
         // find is drawn anyway.
