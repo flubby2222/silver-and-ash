@@ -10,7 +10,8 @@ namespace SilverAndAsh.Core.Presentation;
 /// chest (<see cref="ChestReveal"/>), the gems of the life bars (<see cref="EnemyLifeBarLayout"/>) - it has this colour,
 /// and nowhere else may the numbers be written again. The chests themselves keep their own colours (wood, steel, gold,
 /// red); since issue #1305 a tier no longer looks like the chest it comes from. The same values stand in the palette
-/// (<c>assets/palette/hauptpalette.json</c>, <c>stufenfarben</c>).
+/// (<c>assets/palette/hauptpalette.json</c>, <c>stufenfarben</c>). The one exception is small lettering on a dark ground,
+/// see <see cref="BrightLettering"/>.
 /// </summary>
 public static class TierLooks
 {
@@ -29,6 +30,23 @@ public static class TierLooks
     /// as far as the pulse has always reached.
     /// </summary>
     public static HudColor VampiricBright { get; } = new(225, 58, 48);
+
+    /// <summary>
+    /// The tiers whose colour is too dark to read as small lettering on a dark ground, and the colour their lettering has
+    /// instead: the client accepted set B with this one change, the blue lettering brighter (issue #1556). Rare takes the
+    /// lightest step of its row of set B; the step below would read like the violet of Epic with protanopia or
+    /// deuteranopia. The palette names it as <c>schrift</c>.
+    /// </summary>
+    public static IReadOnlyDictionary<ItemTier, HudColor> BrightLettering { get; } = new Dictionary<ItemTier, HudColor>
+    {
+        [ItemTier.Rare] = new(173, 196, 238),
+    };
+
+    /// <summary>
+    /// The colour of the lettering of <paramref name="tier"/> that would otherwise be drawn in <paramref name="colour"/>:
+    /// the one of <see cref="BrightLettering"/>, or <paramref name="colour"/> itself.
+    /// </summary>
+    public static HudColor Lettering(ItemTier tier, HudColor colour) => BrightLettering.GetValueOrDefault(tier, colour);
 
     /// <summary>The colour of <paramref name="tier"/>.</summary>
     public static HudColor Of(ItemTier tier) =>

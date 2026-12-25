@@ -82,6 +82,18 @@ public class TierColourSourceTests
         Assert.Contains(call, source);
     }
 
+    // Issue #1556: each place in Game that writes a tier in its colour asks for the colour of lettering.
+    [Theory]
+    [InlineData("InventoryWindow.cs", "TierColours.Lettering(line.Tier,")]
+    [InlineData("InventoryWindow.cs", "DrawText(texts.Kind, TierColours.Lettering(info.Tier,")]
+    [InlineData("GearView.cs", "TierColours.Lettering(card.Piece.Tier,")]
+    public void The_game_writes_a_tier_in_the_colour_of_its_lettering(string file, string call)
+    {
+        var source = File.ReadAllText(RepositoryFiles.Find($"src/SilverAndAsh.Game/Rendering/{file}"));
+
+        Assert.Contains(call, source);
+    }
+
     [Fact]
     public void No_other_source_file_writes_the_numbers_of_a_tier_colour_again()
     {

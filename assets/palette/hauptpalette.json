@@ -556,7 +556,13 @@
     40,
     82,
     170
-   ]
+   ],
+   "schrift": [
+    173,
+    196,
+    238
+   ],
+   "hinweis": "schrift: die hellste Stufe der Reihe, nur fuer Schrift"
   },
   {
    "stufe": "Epic",

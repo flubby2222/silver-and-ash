@@ -155,7 +155,8 @@ KATAKOMBEN = ([("Stein", i) for i in range(15)] + [("Holz", i) for i in (1, 2, 3
 # Blutrot; die Vampirkiste behält ihr dunkleres Blutrot (BLOOD_DARK, BLOOD_LIGHT).
 STUFENFARBEN = [
     {"stufe": "Common", "farbe": "Grün", "body": (96, 170, 104)},
-    {"stufe": "Rare", "farbe": "Blau", "body": (40, 82, 170)},
+    {"stufe": "Rare", "farbe": "Blau", "body": (40, 82, 170), "schrift": (173, 196, 238),
+     "hinweis": "schrift: die hellste Stufe der Reihe, nur fuer Schrift"},
     {"stufe": "Epic", "farbe": "Violett", "body": (174, 119, 209)},
     {"stufe": "Legendary", "farbe": "Orange", "body": (234, 128, 38), "hinweis": "noch ohne Ausrüstung"},
     {"stufe": "Vampiric", "farbe": "Blutrot", "body": (175, 25, 35), "body_hell": (225, 58, 48),
