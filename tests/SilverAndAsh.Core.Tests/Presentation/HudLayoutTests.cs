@@ -835,6 +835,24 @@ public class HudLayoutTests
         Assert.All(new[] { "frame_shield", "frame_badge" }, name => Assert.True(names.IndexOf(name) > underneath, $"{name} lies under the bar"));
     }
 
+    [Fact]
+    public void A_higher_maximum_moves_the_end_of_the_bar_and_its_frame_by_the_growth_of_the_length()
+    {
+        // The counter-check to the length: same life share, two maxima - only the right end moves.
+        var start = Balance.Default.Player.MaxHealth;
+        var grown = start + (4 * Balance.Default.Boons.Health);
+        var before = Arrange(Calm() with { MaxLife = start });
+        var after = Arrange(Calm() with { MaxLife = grown });
+
+        Assert.Equal(Single(before, "life_bar_empty").X, Single(after, "life_bar_empty").X);
+        Assert.Equal(Single(before, "frame_life").X, Single(after, "frame_life").X);
+        var cap = Parts["life_cap_empty"].Width;
+        var growth = LifeBar.Length(grown, cap, LifeBar.LongestLength) - LifeBar.Length(start, cap, LifeBar.LongestLength);
+        Assert.True(growth > 0, "The bar must grow - the case would prove nothing.");
+        Assert.Equal(growth, Single(after, "life_cap_empty").X - Single(before, "life_cap_empty").X);
+        Assert.Equal(growth, Single(after, "life_frame_end").X - Single(before, "life_frame_end").X);
+    }
+
     [Theory]
     [InlineData(1f)]
     [InlineData(0.5f)]
