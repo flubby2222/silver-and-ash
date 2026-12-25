@@ -80,6 +80,7 @@ internal sealed class RunSession
         Roar = new RoarEffect();
         ScreenEffects = new ScreenEffects(Player.Id);
         Notices = new EventNotices(Player.Id);
+        ComboCrosshair = new ComboCrosshair(Player.Id);
         EquipmentCard = new EquipmentCard();
         ShareHeldBlows();
     }
@@ -184,6 +185,9 @@ internal sealed class RunSession
 
     /// <summary>The messages over the crosshair (issues #1015, #1017).</summary>
     public EventNotices Notices { get; private set; }
+
+    /// <summary>The arc of the combo beside the crosshair (issue #1017).</summary>
+    public ComboCrosshair ComboCrosshair { get; private set; }
 
     public EquipmentCard EquipmentCard { get; private set; }
 
@@ -294,6 +298,7 @@ internal sealed class RunSession
         Roar = new RoarEffect();
         ScreenEffects = new ScreenEffects(Player.Id);
         Notices = new EventNotices(Player.Id);
+        ComboCrosshair = new ComboCrosshair(Player.Id);
         EquipmentCard = new EquipmentCard();
         _hud?.Reset();
         ShareHeldBlows();

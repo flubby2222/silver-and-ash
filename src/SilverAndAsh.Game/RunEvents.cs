@@ -60,6 +60,7 @@ internal sealed class RunEvents
             session.ScreenEffects.OnEvent(gameEvent);
             session.HealSigns.OnEvent(gameEvent);
             session.Notices.OnEvent(gameEvent);
+            session.ComboCrosshair.OnEvent(gameEvent);
             session.EquipmentCard.OnEvent(gameEvent, session.Player.Id);
             hud?.OnEvent(gameEvent, session.Player.Id);
         }
@@ -81,8 +82,9 @@ internal sealed class RunEvents
             // The healing signs of the crypt warden's ring count in ticks too (issue #1608).
             session.HealSigns.Tick(session.GameWorld);
 
-            // The messages over the crosshair count in ticks too, and wait with the world.
+            // The messages over the crosshair and the arc beside it count in ticks too, and wait with the world.
             session.Notices.Tick();
+            session.ComboCrosshair.Tick();
         }
 
         // Once per tick, like the events: the edge effects count in ticks (issue #370).

@@ -282,7 +282,7 @@ public static class BossLootPlacement
     // True if the square of half-width halfWidth around flat reaches into a solid of the level, or lies closer than
     // ColumnClearance to one that figures walk round. The stone of a boss portal is like a wall: loot may touch it, but
     // not lie in the jamb or in the buttress (issue #627).
-    private static bool TouchesSolid(Level level, Vector2 flat, float halfWidth)
+    internal static bool TouchesSolid(Level level, Vector2 flat, float halfWidth)
     {
         foreach (var solid in level.Solids)
         {
@@ -297,7 +297,7 @@ public static class BossLootPlacement
 
     // True if every corner of the square of half-width radius around position lies on an open cell whose floor is at
     // floorHeight - a cell of the room, or in a level without a boss room (roomCells null) any cell of the level.
-    private static bool OnFloorOf(
+    internal static bool OnFloorOf(
         Level level, IReadOnlySet<(int X, int Z)>? roomCells, Vector3 position, float radius, float floorHeight)
     {
         foreach (var (dx, dz) in new[] { (-1f, -1f), (-1f, 1f), (1f, -1f), (1f, 1f) })
