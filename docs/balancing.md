@@ -128,6 +128,30 @@ Seit #1514 umkreist der Bot `fight` sein Ziel, weicht angesagten Angriffen und G
 
 **Beim Deuten:** Der Bot reagiert ohne Verzögerung und kennt Reichweiten und Zeiten genau. Seine Siegquote ist damit keine untere Schranke mehr für das, was ein Mensch schafft; sie zeigt, was mit sauberem Ausweichen möglich ist. Er hält Ghule auch dadurch auf Abstand, dass er schneller ist als sie (6 gegen 5 m/s).
 
+### Zwischenschritt – 25.12.2026 (#1573, ruhende Gegner und Umsetzen, vorläufig)
+
+**Anlass:** Spieltest, „Gegner sind in der ferne ohne aggro immernoch sichtbar. Das macht sie zu leichten zielen - beheben“ und „man sieht sie manchmal despawnen“. **Vorläufig bis zum Spieltest.**
+
+| Wert | vorher | nachher | warum |
+|---|---|---|---|
+| `ghoul.sightRange` | 12 m | 19 m | Der Nebel endet bei 18,2 m (`CameraFrame.FogEnd`). Wer einen Gegner sehen kann, den sieht jetzt auch der Gegner |
+| `cryptWarden.sightRange` | 14 m | 19 m | wie oben |
+| `bat.sightRange` | 15 m | 19 m | wie oben |
+| Abstand beim Verriegeln (`difficulty.playerDistance` bleibt 3 m) | 3 m | 3 m + 12,1 m Laufweg (mit Hunter's Boots 12,5 m) | Der Platz wird einmal gewählt, solange der Gegner verborgen ist. Der Laufweg ist gerechnet (`GameWorld.ReachWhileEmerging`: zwei Dashes, Rest im Sprung mit Höchsttempo während `emergeTime`), kein eigener Wert |
+
+**Gemessen** (Seeds 0–19, 146 Kampfräume, 1073 Gegner; echter Ablauf, Spieler geht durch die Tür hinein; „sichtbar“ = bis 18,2 m und freie Sichtlinie):
+
+| | vorher | nachher |
+|---|---|---|
+| Gegner, die beim Auftauchen den Platz wechseln, je nach Bewegungsart | 48 bis 257 | 0 (gleiche drei) |
+| Sichtbare Gegner, die 55 Ticks nach dem Verriegeln untätig stehen | 185 bis 253 | 0 bis 6 (drei Bewegungsarten gemessen: stehen, gehen, jagen mit Sprung und Dash); bei drei angesehenen Fällen verdeckte eine Säule die Augen, nur der Körperrand war zu sehen |
+| Beim Verriegeln verborgen umgesetzt | 15 | 569 |
+| Mittlerer Abstand zum Spieler beim Verriegeln | 14,7 m | 18,5 m (kleinster 14,9 m) |
+
+Über 100 Seeds (724 Räume, 5396 Gegner, neun Bewegungsarten; `EnemyMinimumDistanceTests`): kein Platzwechsel, 0 bis 2 sichtbare Gegner untätig. Näher als 3 m kommt nur in Räumen ohne eine Zelle in rund 15 m Abstand einer heraus, und nur beim schnellsten Weg (Sprung, Dash, Landung, Sprung, Dash): 4 Gegner, mit Hunter's Boots im Sprung durch die Tür 7, kleinster Abstand 2,49 m. Der Laufweg ist eine obere Schranke: Der weiteste gemessene Weg in 0,8 s ist 11,9 m, mit Stiefeln 12,3 m (je 3000 zufällige Eingabefolgen). Für einen dritten Dash oder ein Ausweichen dazu reicht die Ausdauer nicht; Boons ändern daran nichts. Das gilt, solange die Böden der Räume eben sind: Wer von einer Kante läuft, ist ohne bezahlten Sprung in der Luft.
+
+**Kampf-Bot** (`fight`, Seeds 1–12, alle fünf Waffen, je 60 Läufe): geräumte Kampfräume je Lauf 2,62 → 2,23, Überlebenszeit 55 → 49 s, ausgeteilter Schaden 2297 → 2026, Gorm erreicht 4 → 2 Läufe, Siege 0 → 0. **Das Spiel wird für den Bot also etwas schwerer** (rund ein Siebtel weniger Räume), weil ferne Gegner sofort mitkämpfen. Wertung offen bis zum Spieltest; einen Ausgleich (Budget, Schaden) gibt es hier bewusst nicht. `stuck` (Seeds 1–5): 0 Befunde.
+
 ### Zwischenschritt – 24.12.2026 (#1594, Waffeneffekte deutlich stärker, vorläufig)
 
 **Anlass:** Spieltest: Die Effekte sind zu kurz und zu schwach, um sie zu merken („Stun sollte signifikant stärker sein. – Gilt für alle elementareffekte“). Betäubung hält Gorm nicht mehr an, sondern macht ihn langsamer.
