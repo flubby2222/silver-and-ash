@@ -135,8 +135,8 @@ public sealed partial class GameWorld
     // no blood vial (issue #1304) - those come from the dead.
     private void DropChestContents(Chest chest)
     {
-        // Equipment from the loot pool (decision record 0008), at least of the tier planned for the chest and never above
-        // its highest (Vampiric only from a chest made locked, issue #1306) - if the loot plan of the run gave this chest
+        // Equipment from the loot pool (decision record 0008), at least of the tier planned for the chest (below it only if
+        // nothing from that tier up is left, issue #1568) and never above its highest (Vampiric only from a chest made locked, issue #1306) - if the loot plan of the run gave this chest
         // some (issue #974). The draw comes from the pool's own generator, so keys, silver and
         // fights do not shift with it (chests roll no silver or vials any more, issue #1304).
         var chosen = _chestPieces.GetValueOrDefault(chest.Id);
@@ -146,7 +146,14 @@ public sealed partial class GameWorld
         }
 
         var kind = _lootGuarantee.ChestKinds.TryGetValue(chest.Id, out var isItem) ? isItem : (bool?)null;
-        var piece = chosen ?? LootPool.Draw(chest.Plan.Tier, item: kind, exact: kind is not null, highestTier: chest.Plan.HighestTier);
+        var piece = chosen ?? LootPool.Draw(chest.Plan.Tier, item: kind, exact: kind is not null, highestTier: chest.Plan.HighestTier, orLower: true);
+        if (piece is null)
+        {
+            // The rule for a pool with nothing left for this chest (issue #1568): it stays open and empty - no silver
+            // and no vial instead (issue #1304). The pool holds far more than the chests of a level can draw.
+            return;
+        }
+
         var drop = DropEquipment(piece, 0, chest.Position + new Vector3(0f, ChestRevealTiming.HoverHeight, 0f));
         drop?.BeginReveal(chest.Id, ChestRevealTiming.TotalTicks(drop.Piece.Tier));
 

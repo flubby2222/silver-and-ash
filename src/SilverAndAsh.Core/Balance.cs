@@ -739,15 +739,13 @@ public sealed record LootBalance
 
 /// <summary>
 /// Chests (decision record 0006, issue #1306): there is one kind of chest, and every chest looks the same whatever is
-/// inside. Where it stands decides the chances for the tier of its contents - a combat room gives little, a treasure room
-/// more, a secret room the most (<see cref="ChestPlaceBalance"/>) - and a locked chest has far better ones. Vampiric
+/// inside. Chests stand only in treasure and secret rooms (issue #1568). Where one stands decides the chances for the tier
+/// of its contents - a treasure room gives less, a secret room the most (<see cref="ChestPlaceBalance"/>) - and a locked
+/// chest has far better ones. Vampiric
 /// comes only from a locked chest (<see cref="World.ChestPlan.HighestTier"/>).
 /// </summary>
 public sealed record ChestsBalance
 {
-    /// <summary>Chance that a combat room gets a chest (on one of its chest places): 0 = never, 1 = always.</summary>
-    public float CombatRoomChance { get; init; } = 0.15f;
-
     /// <summary>Fewest chests in a treasure room (never more than it has chest places).</summary>
     public int TreasureChestsMin { get; init; } = 1;
 
@@ -761,15 +759,7 @@ public sealed record ChestsBalance
     /// </summary>
     public int GoodChestsMax { get; init; } = 3;
 
-    /// <summary>The chest of a combat room: the weakest chances.</summary>
-    public ChestPlaceBalance Combat { get; init; } = new()
-    {
-        LockedChance = 0.18f,
-        Open = new() { Common = 0.8f, Rare = 0.18f, Epic = 0.02f },
-        Locked = new() { Common = 0.39f, Rare = 0.44f, Epic = 0.17f },
-    };
-
-    /// <summary>The chest of a treasure room: better chances.</summary>
+    /// <summary>The chest of a treasure room: the weaker chances of the two.</summary>
     public ChestPlaceBalance Treasure { get; init; } = new()
     {
         LockedChance = 0.44f,
@@ -787,17 +777,17 @@ public sealed record ChestsBalance
 
     /// <summary>
     /// Chance that a chest whose contents are of a tier holds a piece of equipment at all (decision record 0008): 0 = never,
-    /// 1 = always. Only Common may stay empty - every chest above holds one (issue #975, <see cref="Gameplay.LootPlan"/>).
+    /// 1 = always. Every chest above Common holds one whatever it says (issue #975, <see cref="Gameplay.LootPlan"/>); no
+    /// chest of the standard stays empty (issue #1568), so all are 1.
     /// </summary>
-    public ItemTierValues EquipmentChance { get; init; } = new() { Common = 0.3f, Rare = 0.5f, Epic = 0.8f, Legendary = 1f, Vampiric = 1f };
+    public ItemTierValues EquipmentChance { get; init; } = new() { Common = 1f, Rare = 0.5f, Epic = 0.8f, Legendary = 1f, Vampiric = 1f };
 
-    /// <summary>The values of a chest in a room of <paramref name="kind"/>: combat, treasure or secret room.</summary>
+    /// <summary>The values of a chest in a room of <paramref name="kind"/>: treasure or secret room.</summary>
     public ChestPlaceBalance Of(World.RoomKind kind) => kind switch
     {
-        World.RoomKind.Combat => Combat,
         World.RoomKind.Treasure => Treasure,
         World.RoomKind.Secret => Secret,
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Only combat, treasure and secret rooms hold chests."),
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Only treasure and secret rooms hold chests."),
     };
 }
 

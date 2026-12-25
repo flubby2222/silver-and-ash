@@ -5,7 +5,7 @@ namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
 /// Level 0, the catacombs (ADR 0005): every run is a freshly generated level from the room templates, with enemies
-/// placed by distance and chests in some combat rooms. A lost run is followed by a new one with a new seed - so a new layout.
+/// placed by distance and chests in the treasure and secret rooms. A lost run is followed by a new one with a new seed - so a new layout.
 /// </summary>
 public sealed class LevelZero
 {

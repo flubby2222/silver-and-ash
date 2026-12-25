@@ -274,6 +274,27 @@ public class ChestAndBossLootTests
     }
 
     [Theory]
+    [InlineData(ItemTier.Rare, ItemTier.Common)]
+    [InlineData(ItemTier.Epic, ItemTier.Rare)]
+    [InlineData(ItemTier.Vampiric, ItemTier.Epic)]
+    public void A_chest_whose_tier_is_used_up_holds_a_piece_from_the_highest_tier_below(ItemTier tier, ItemTier below)
+    {
+        // Issue #1568: no chest is empty while the pool gives something - here everything from the chest's tier up is gone.
+        for (var seed = 0; seed < 20; seed++)
+        {
+            var world = ChestWorld(seed, tier, AlwaysEquipment(tier));
+            foreach (var piece in world.LootPool.Left.Where(piece => piece.Tier >= tier).ToList())
+            {
+                world.LootPool.Take(piece);
+            }
+
+            var events = OpenChest(world);
+
+            Assert.Equal(below, Assert.Single(events.OfType<EquipmentDropped>()).Piece.Tier);
+        }
+    }
+
+    [Theory]
     [InlineData(ItemTier.Rare)]
     [InlineData(ItemTier.Epic)]
     [InlineData(ItemTier.Vampiric)]

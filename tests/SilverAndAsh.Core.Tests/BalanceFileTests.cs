@@ -648,9 +648,9 @@ public class BalanceFileTests
     }
 
     [Theory]
-    [InlineData("""{ "chests": { "combatRoomChance": 1.5 } }""", "chests.combatRoomChance")]
+    [InlineData("""{ "chests": { "treasureChestsMax": -1 } }""", "chests.treasureChestsMax")]
     [InlineData("""{ "chests": { "treasure": { "lockedChance": 2 } } }""", "chests.treasure.lockedChance")]
-    [InlineData("""{ "chests": { "combat": { "open": { "common": -1.1 } } } }""", "chests.combat.open.common")]
+    [InlineData("""{ "chests": { "treasure": { "open": { "common": -1.1 } } } }""", "chests.treasure.open.common")]
     [InlineData("""{ "chests": { "secret": { "locked": { "epic": -5 } } } }""", "chests.secret.locked.epic")]
     [InlineData("""{ "chests": { "equipmentChance": { "vampiric": 1.5 } } }""", "chests.equipmentChance.vampiric")]
     [InlineData("""{ "chests": { "equipmentChance": { "common": -0.1 } } }""", "chests.equipmentChance.common")]
@@ -705,17 +705,27 @@ public class BalanceFileTests
     }
 
     [Fact]
-    public void Chests_may_hold_nothing_and_never_stand_in_combat_rooms()
+    public void The_removed_combat_room_chest_keys_are_reported_and_change_nothing()
+    {
+        // Issue #1568: chests stand only in treasure and secret rooms; a file that still asks for combat room chests is told.
+        var result = BalanceFile.Parse("""{ "chests": { "combatRoomChance": 1, "combat": { "lockedChance": 0.5 } } }""");
+
+        Assert.Equal(Balance.Default.Chests, result.Balance.Chests);
+        Assert.Contains(result.Warnings, w => w.Contains("'chests.combatRoomChance'"));
+        Assert.Contains(result.Warnings, w => w.Contains("'chests.combat'"));
+    }
+
+    [Fact]
+    public void Chests_may_hold_nothing()
     {
         var result = BalanceFile.Parse("""
-            { "chests": { "combatRoomChance": 0,
+            { "chests": {
               "secret": { "lockedChance": 0,
                 "open": { "common": 0, "rare": 0, "epic": 0, "legendary": 0, "vampiric": 0 },
                 "locked": { "common": 0, "rare": 0, "epic": 0, "legendary": 0, "vampiric": 0 } },
               "equipmentChance": { "common": 0, "rare": 0, "epic": 0, "legendary": 0, "vampiric": 0 } } }
             """);
 
-        Assert.Equal(0f, result.Balance.Chests.CombatRoomChance);
         Assert.Equal(new ChestPlaceBalance(), result.Balance.Chests.Secret);
         Assert.Equal(new ItemTierValues(), result.Balance.Chests.EquipmentChance);
         Assert.Empty(result.Warnings);

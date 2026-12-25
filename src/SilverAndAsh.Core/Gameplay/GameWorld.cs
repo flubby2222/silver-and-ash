@@ -92,7 +92,7 @@ public sealed partial class GameWorld
     /// start closed. Their cells must be walkable in <paramref name="level"/>. <paramref name="rooms"/> (optional) are
     /// the rooms of a generated level: enemies in combat and boss rooms sleep until a player enters, then the room
     /// becomes an arena (see <see cref="RoomState"/>). <paramref name="chests"/> (optional) are the chests of a generated
-    /// level; a combat room's chest rises once its room is cleared. <paramref name="well"/> (optional) is its well,
+    /// level; a chest that rises when cleared comes up with its room (generated levels have none since issue #1568). <paramref name="well"/> (optional) is its well,
     /// Sirius' Relief. <paramref name="teleporters"/> (optional) are the teleporters of a generated level; they all start
     /// locked (issue #436). Which ghouls are the stronger variant depends on how far their room is from the start room (issue #336).
     /// </summary>
