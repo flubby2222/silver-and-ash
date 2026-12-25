@@ -21,9 +21,10 @@ internal interface IGhoulView
 
     /// <summary>
     /// Draws one ghoul at <paramref name="shownPosition"/> in <paramref name="level"/>, whose walls its falling body keeps out of (nothing
-    /// once its body is gone). Call between BeginMode3D and EndMode3D.
+    /// once its body is gone). <paramref name="healFlash"/> brightens it after a crypt warden's ring healed it (issue #1608); a
+    /// hit flash goes first. Call between BeginMode3D and EndMode3D.
     /// </summary>
-    void Draw(Ghoul ghoul, Vector3 shownPosition, Level level);
+    void Draw(Ghoul ghoul, Vector3 shownPosition, Level level, float healFlash);
 
     /// <summary>
     /// The crawling of the ghoul <paramref name="ghoulId"/> as this view draws it (phase and weight), or null when the view does not
@@ -215,7 +216,7 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
     public GhoulMotion? GaitOf(int ghoulId) =>
         _animations.GaitOf(ghoulId) is { } gait ? gait with { Shown = _strikes.ShownOf(ghoulId) } : null;
 
-    public void Draw(Ghoul ghoul, Vector3 shownPosition, Level level)
+    public void Draw(Ghoul ghoul, Vector3 shownPosition, Level level, float healFlash)
     {
         ArgumentNullException.ThrowIfNull(ghoul);
         if (ghoul.IsGone)
@@ -255,9 +256,9 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
             model.Rig.Pose(_turns, figure, _frames);
         }
 
-        // A hit flashes over the tint of a status (the frost of Grave Chill, issue #775).
-        var (colour, amount) = state.Flash > 0f
-            ? (state.FlashColor, state.Flash)
+        // A hit flashes over the brightening of a heal, and both over the tint of a status (the frost of Grave Chill, issue #775).
+        var (colour, amount) = state.Flash > 0f ? (state.FlashColor, state.Flash)
+            : healFlash > 0f ? (CryptWardenHealSignView.Tint, healFlash)
             : StatusView.Tint(StatusLooks.TintOf(ghoul));
         // The ring of Marked and Leech first, round the figure that is then drawn over it (issue #890).
         StatusOutlineView.Draw(
@@ -350,7 +351,7 @@ internal sealed class PlaceholderGhoulView : IGhoulView
 
     public GhoulMotion? GaitOf(int ghoulId) => null;
 
-    public void Draw(Ghoul ghoul, Vector3 shownPosition, Level level)
+    public void Draw(Ghoul ghoul, Vector3 shownPosition, Level level, float healFlash)
     {
         ArgumentNullException.ThrowIfNull(ghoul);
         if (ghoul.IsGone)
@@ -380,7 +381,8 @@ internal sealed class PlaceholderGhoulView : IGhoulView
             Matrix4x4.CreateRotationY(yaw) *
             Matrix4x4.CreateTranslation(shownPosition);
 
-        Color Shown(Color color) => state.Flash > 0f ? Blend(color, state.FlashColor, state.Flash) : color;
+        Color Shown(Color color) => state.Flash > 0f ? Blend(color, state.FlashColor, state.Flash)
+            : Blend(color, CryptWardenHealSignView.Tint, healFlash);
 
         foreach (var (size, centre, tilt, color) in BodyParts)
         {
