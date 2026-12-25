@@ -10,9 +10,11 @@ namespace SilverAndAsh.Core.Tests;
 internal static class TestPng
 {
     /// <summary>The pixels row by row from the top, four bytes each (R, G, B, A); RGB pictures get alpha 255.</summary>
-    public static (int Width, int Height, byte[] Rgba) Read(string path)
+    public static (int Width, int Height, byte[] Rgba) Read(string path) => Read(File.ReadAllBytes(path));
+
+    /// <summary>The same for a picture already in memory, such as the one inside a .glb.</summary>
+    public static (int Width, int Height, byte[] Rgba) Read(byte[] bytes)
     {
-        var bytes = File.ReadAllBytes(path);
         var at = 8; // signature
         int width = 0, height = 0, colorType = -1;
         using var packed = new MemoryStream();

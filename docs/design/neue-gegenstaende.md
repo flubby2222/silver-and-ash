@@ -54,6 +54,7 @@ Die Liste ersetzt nicht die Stil-Dokumente. Bei Bild und Ton gelten [art-bible.m
 | W7 | **Trefferzustände und Rückstoß** prüfen | [trefferzustaende.md](trefferzustaende.md), `Knockback.cs` |
 | W8 | **Bot:** Der Bot kann die Waffe benutzen; ein Bot-Durchlauf ohne Befund gehört zum Test | `tools/SilverAndAsh.BotRun/`, `tests/…/Bot/` |
 | W9 | **Ausrichtung am Boden:** Spitze bzw. Lauf (+z der Datei) nach oben wie bei den übrigen Waffen; nichts steckt im Boden (art-bible Regel 39). Beute-Zeile in `WeaponLoot`, Foto `loot-shimmer-all-weapons-3m` um die Waffe ergänzen | `WeaponLoot.cs`, `LootShimmerScenes.cs`, `WeaponLootTests.cs` |
+| W10 | **Farben nur aus der Waffenpalette** ([`assets/palette/waffenpalette.json`](../../assets/palette/waffenpalette.json), art-bible Palettenregel 10; [Farbtafel](waffenpalette.png)), für Modell, Beute und Karte; Hand und Ärmel zählen nicht. Auf der Karte sind außerdem der Umriss (150, 153, 158) und der durchsichtige Grund (0, 0, 0 mit Deckung 0) erlaubt. Jede neue Modelldatei kommt in die Liste `Weapons` (oder `NoWeapon`) des Tests, nie in `NotYet` oder `CardsNotYet` | prüfen mit `python tools/models/textur_pruefen.py <png> --waffe`, das Kartenbild mit `--karte`; `tests/SilverAndAsh.Core.Tests/WeaponPaletteTests.cs` |
 
 ## Urteile des Menschen, auf die sich die Liste stützt
 
