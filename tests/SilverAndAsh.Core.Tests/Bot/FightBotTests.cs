@@ -151,30 +151,32 @@ public class FightBotTests
     }
 
     // A short real run that is lost: the player is mortal, the run ends by itself, and the same seed gives the same result.
-    // Since issue #1514 the bot gets out of the way of blows and wins nearly every run: seed 11 with the whip is one of
-    // the two of 200 it loses (seeds 1..40, all five weapons).
+    // Since issue #1514 the bot gets out of the way of blows and wins nearly every run, so the loss does not hang on a
+    // seed: the player starts with a single point of health (health boons add a few), so a blow which lands ends the run.
     [Fact]
     public void ARun_EndsAndRepeatsExactly()
     {
         var zero = new LevelZero(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")));
-        var mode = new FightMode { Balance = Balance };
+        var frail = Balance with { Player = Balance.Player with { MaxHealth = 1 } };
+        var mode = new FightMode { Balance = frail };
 
-        var first = mode.Fight(zero, 11, WeaponKind.Whip, new Report());
+        var first = mode.Fight(zero, 1, WeaponKind.Pistol, new Report());
 
-        Assert.Equal(first, mode.Fight(zero, 11, WeaponKind.Whip, new Report()));
+        Assert.Equal(first, mode.Fight(zero, 1, WeaponKind.Pistol, new Report()));
         Assert.Equal(FightEnd.Died, first.End);
     }
 
-    // The other way a run ends (issue #1514): seed 4 is won, the player takes damage on the way, and it repeats as well.
+    // The other way a run ends (issue #1514): with full health seed 1 with the pistol is won, the player takes damage on
+    // the way, and it repeats as well.
     [Fact]
     public void AWonRun_EndsAndRepeatsExactly()
     {
         var zero = new LevelZero(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")));
         var mode = new FightMode { Balance = Balance };
 
-        var first = mode.Fight(zero, 4, WeaponKind.SilverBlade, new Report());
+        var first = mode.Fight(zero, 1, WeaponKind.Pistol, new Report());
 
-        Assert.Equal(first, mode.Fight(zero, 4, WeaponKind.SilverBlade, new Report()));
+        Assert.Equal(first, mode.Fight(zero, 1, WeaponKind.Pistol, new Report()));
         Assert.Equal(FightEnd.Won, first.End);
         Assert.True(first.DamageTaken > 0);
     }
