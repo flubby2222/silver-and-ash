@@ -354,7 +354,7 @@ public enum SoundKind
     /// <summary>The ring gave another enemy health back (issue #1608): a little after the release (<see cref="SoundBoard.FollowUpDelaySeconds"/>).</summary>
     CryptWardenRingHeal,
 
-    /// <summary>A player fires the Rifle (issue #1565). Provisional: round 3 of the listening test, not yet judged by the human.</summary>
+    /// <summary>A player fires the Rifle (issue #1565): version A4 of the listening test.</summary>
     RifleShot,
 
     /// <summary>A player fires the Blunderbuss (issue #1565): "Donnerbuechse A" of the listening test, a thunderclap with shot rattling on stone.</summary>

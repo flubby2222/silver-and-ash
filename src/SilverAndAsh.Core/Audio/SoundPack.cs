@@ -157,7 +157,7 @@ public sealed class SoundPack
         [SoundKind.CrossbowHardHit] = ["armbrust-treffer-hart.wav"],
         [SoundKind.CrossbowReload] = ["armbrust-nachladen.wav"],
 
-        // Issue #1565: the shots of the two long guns (tools/audio/klaenge_uebernehmen.py). The rifle's is provisional.
+        // Issue #1565: the shots of the two long guns (tools/audio/klaenge_uebernehmen.py).
         [SoundKind.RifleShot] = ["gewehr-schuss.wav"],
         [SoundKind.BlunderbussShot] = ["donnerbuechse-schuss.wav"],
 

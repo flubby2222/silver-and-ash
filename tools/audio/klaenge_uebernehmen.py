@@ -21,8 +21,8 @@ TABELLE = {  # Datei im Spiel: Probe
     "aufheben-silber-2.wav": "silber-1587/silber-a-2.wav",
     "aufheben-silber-3.wav": "silber-1587/silber-a-3.wav",
     "donnerbuechse-schuss.wav": "schuss-1565/donner-a.wav",
-    "gewehr-schuss.wav": "schuss-1565/runde-3/gewehr-a4.wav",       # vorlaeufig, das Urteil des Menschen steht aus
-    "levelaufstieg.wav": "levelup-1589/runde-3/glocke-a-kurz.wav",  # Kuerzung von Glocke A, Kontrolle steht aus
+    "gewehr-schuss.wav": "schuss-1565/runde-3/gewehr-a4.wav",       # A4, abgenommen am 2026-12-25
+    "levelaufstieg.wav": "levelup-1589/runde-4/glocke-a-k1.wav",    # vorlaeufig, K1 oder K2 steht aus
 }
 
 
