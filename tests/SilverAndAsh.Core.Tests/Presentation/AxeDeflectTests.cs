@@ -10,11 +10,13 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 
 /// <summary>
 /// Issue #1618: a blow bouncing off the roaring Gorm throws its sparks and clangs when the weapon is seen to arrive - for the
-/// axe with its edge, like its hits (<see cref="HeldBlows"/>, issue #1541), for every other weapon in the tick of the swing.
+/// axe with its edge and for the silver blade with its point (issue #1583), like their hits (<see cref="HeldBlows"/>, issue #1541), for
+/// every other weapon in the tick of the swing.
 /// </summary>
 public class AxeDeflectTests
 {
     private const int TicksToImpact = 8;    // 8.4, in whole ticks, as in HeldBlowsTests
+    private const int BladeTicksToImpact = 9;    // 9.17, as in BladeBlowsTests
 
     private static readonly Balance NoAttacks = Balance.Default with
     {
@@ -23,7 +25,7 @@ public class AxeDeflectTests
 
     [Theory]
     [InlineData(WeaponKind.HuntersAxe, TicksToImpact)]
-    [InlineData(WeaponKind.SilverBlade, 0)]
+    [InlineData(WeaponKind.SilverBlade, BladeTicksToImpact)]
     [InlineData(WeaponKind.Club, 0)]
     [InlineData(WeaponKind.Whip, 0)]
     public void The_sparks_and_the_clang_of_a_blow_that_bounces_off_come_with_the_weapon(WeaponKind weapon, int ticksToImpact)

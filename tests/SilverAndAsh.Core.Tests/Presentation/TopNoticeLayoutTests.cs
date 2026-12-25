@@ -295,13 +295,11 @@ public sealed class TopNoticeLayoutTests : IDisposable
         + "travel:gif/area travel:name/area travel:path/area")]
     [InlineData(640, 480,
         "boons:name/area "
-        + "hud:path/text "
         + "inventory:gif/area inventory:gif/text inventory:name/area inventory:name/text inventory:path/area inventory:path/text "
         + "map:gif/area map:gif/text map:name/area map:name/text map:path/area map:path/text "
         + "travel:gif/area travel:name/area travel:path/area travel:path/text")]
     [InlineData(800, 600,
-        "hud:path/text "
-        + "inventory:gif/area inventory:name/area inventory:path/area inventory:path/text "
+        "inventory:gif/area inventory:name/area inventory:path/area inventory:path/text "
         + "map:gif/area map:name/area map:name/text map:path/area map:path/text "
         + "travel:name/area travel:path/area")]
     [InlineData(1024, 768,
