@@ -49,7 +49,7 @@ public class TafelPartsTests
     [Theory]
     [InlineData("menu_tafel", 1)]
     [InlineData("menu_tafel_x2", 2)]
-    public void Every_part_lies_in_its_picture_and_no_two_overlap(string name, int scale)
+    public void Every_part_lies_in_its_picture(string name, int scale)
     {
         var tafel = Read(name);
         var (width, height, _) = TestPng.Read(RepositoryFiles.Find("assets/menu/" + tafel.Image));
@@ -121,7 +121,7 @@ public class TafelPartsTests
     [InlineData(176, 0)] // the question before quitting
     [InlineData(456, 3)] // the settings
     [InlineData(388, 2)] // the travel window
-    public void The_straight_sides_have_a_rivet_at_most_every_130_units(int height, int pairs)
+    public void The_straight_sides_have_a_rivet_about_every_130_units(int height, int pairs)
     {
         var body = new MenuRect(100, 200, 240, height);
         var pieces = Tafel.Panel(body);

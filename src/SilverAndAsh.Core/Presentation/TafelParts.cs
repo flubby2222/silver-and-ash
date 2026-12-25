@@ -11,7 +11,10 @@ namespace SilverAndAsh.Core.Presentation;
 /// </summary>
 public sealed class TafelParts
 {
-    /// <summary>The longest stretch of a straight side without a rivet (the rule of <c>tools/design/metall.py</c>).</summary>
+    /// <summary>
+    /// About how far apart the rivets of a straight side sit: the side is divided into the rounded number of stretches of
+    /// this length, so one under 195 units has none (as <c>TEILUNG</c> in <c>tools/design/metall.py</c>).
+    /// </summary>
     public const int RivetSpacing = 130;
 
     private readonly Dictionary<string, (MenuRect Source, Vector2 Offset)> _parts;

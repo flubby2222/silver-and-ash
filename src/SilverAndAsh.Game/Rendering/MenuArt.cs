@@ -6,8 +6,9 @@ using SilverAndAsh.Core.Presentation;
 namespace SilverAndAsh.Game.Rendering;
 
 /// <summary>
-/// The menus' look (issue #371): the approved design "C2 Slim", drawn from the parts picture
-/// <c>assets/menu/menu_parts.png</c> where <see cref="MenuLayout"/> puts them. Like the HUD the menus are laid out on a
+/// The menus' look (issue #371): the windows in the gothic panel (issue #1631, <c>assets/menu/menu_tafel.png</c>), the
+/// map and equipment pages in the design "C2 Slim", drawn from the parts picture <c>assets/menu/menu_parts.png</c>,
+/// all where <see cref="MenuLayout"/> puts them. Like the HUD the menus are laid out on a
 /// canvas of 480 lines over the picture of the 3D world and scaled with it (<see cref="MenuCanvas"/>), so they keep
 /// their proportions in every window. Loaded once per window and held here, like the font; without the parts (missing
 /// or broken files, with a warning in the log) panels and cursors are drawn as plain frames - the menus keep working.
