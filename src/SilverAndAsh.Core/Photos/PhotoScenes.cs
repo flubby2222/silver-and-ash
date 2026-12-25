@@ -824,6 +824,12 @@ public static class PhotoScenes
             }),
         new("crypt-warden-enemy-hit-critical", "A crypt warden of the level 2 m away in the tick a critical blade blow strikes it: the critical flash in red (issue #1398).",
             CriticalWardenHit),
+        new("crypt-warden-ring-release", "A crypt warden's light ring just gone out, 3.6 m away in a bare hall: the low wave of light on its way to the player (issue #1566).",
+            studio => new PhotoSetup(studio.ArenaCryptWardenRing(3.6f))
+            {
+                Ticks = 900,
+                StopWhen = world => world.CryptWardens[0].LastRelease is { Age: >= 9 },
+            }),
         new("model-probe-4m", "One target on a bare floor, 4 m away - stands in for a model under game conditions.",
             studio => new PhotoSetup(studio.Arena('G', 4)) { IsModelProbe = true }),
         new("model-probe-10m", "One target on a bare floor, 10 m away - stands in for a model under game conditions.",
