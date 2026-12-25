@@ -23,6 +23,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ### Behoben
 - **Gorm: Kopftreffer beim Brüllen zählen (#1548):** Während er zum Wechsel in Phase 2 brüllt, folgt die Kopfzone jetzt dem gezeichneten Kopf (beim Ducken vorn unten, beim Aufbäumen hinter der Körpermitte). Bisher galt dabei der obere Rand seines Körpers, und die meisten Schüsse auf den sichtbaren Kopf zählten nicht.
 - **Der Lichtring des Gruftwächters ist zu sehen, wenn er auslöst (#1566):** Eine Welle aus Licht läuft vom Wächter bis an den Rand seines Kreises. Schaden gab es dort auch vorher, nur war er nicht zu erkennen; Werte und Ablauf sind gleich.
+- **Kein Brunnen mehr im Startraum (#1571):** Sirius' Relief steht nie mehr in dem Raum, in dem der Lauf beginnt. Findet sich kein anderer Platz, hat die Ebene keinen Brunnen (etwa jede fünfte).
 
 ## [0.14.0] – 2026-12-25 – Kreative Überarbeitung
 
