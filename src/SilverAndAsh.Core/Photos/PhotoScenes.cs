@@ -48,6 +48,7 @@ public static class PhotoScenes
         .. WeaponPictureScenes.All(),
         .. TextureScenes.All(),
         .. WeaponRestScenes.All(),
+        .. RoomLightScenes.All(),
     ];
 
     /// <summary>
@@ -193,9 +194,9 @@ public static class PhotoScenes
         new("ghoul-strong-10m", "The stronger ghoul (right) next to an ordinary one (left) 10 m away: can the two still be told apart? (issue #851)",
             studio => new PhotoSetup(studio.ArenaStrongAndOrdinaryGhoul(10))),
         new("ghouls-lifebars-4m", "Three ghouls side by side 4 m away, one of them an elite: the health bars over their heads, the elite's with a gold frame and a blue gem (issue #1315).",
-            studio => new PhotoSetup(studio.ArenaTripleOneElite(4))),
+            studio => new PhotoSetup(studio.ArenaTripleOneElite(4)) { ShowsEnemyBars = true }),
         new("ghouls-lifebars-10m", "The same three ghouls 10 m away: the bars narrower, the elite's gem smaller (issue #1315).",
-            studio => new PhotoSetup(studio.ArenaTripleOneElite(10))),
+            studio => new PhotoSetup(studio.ArenaTripleOneElite(10)) { ShowsEnemyBars = true }),
         new("ghoul-strong-windup", "The stronger ghoul drawing back for a blow, halfway through, 4 m away (issue #851).",
             studio => new PhotoSetup(studio.ArenaStrongGhoul(4))
             {
@@ -818,18 +819,27 @@ public static class PhotoScenes
                 Input = tick => PlayerInput.None with { Shoot = tick == 0 },
                 StopWhen = TicksAfter<CryptWardenHit>(1),
             }),
-        new("crypt-warden-enemy-hit-critical", "A crypt warden of the level 2 m away in the tick a blade blow right after a shot strikes it: the critical flash in red (issue #1398).",
-            studio => new PhotoSetup(studio.ArenaCryptWarden(2))
-            {
-                Ticks = 120,
-                Input = tick => PlayerInput.None with { Shoot = tick == 0, Melee = tick == 1 },
-                StopWhen = world => world.Events.OfType<CryptWardenHit>().Any(hit => hit.Critical),
-            }),
+        new("crypt-warden-enemy-hit-critical", "A crypt warden of the level 2 m away in the tick a critical blade blow strikes it: the critical flash in red (issue #1398).",
+            CriticalWardenHit),
         new("model-probe-4m", "One target on a bare floor, 4 m away - stands in for a model under game conditions.",
             studio => new PhotoSetup(studio.Arena('G', 4)) { IsModelProbe = true }),
         new("model-probe-10m", "One target on a bare floor, 10 m away - stands in for a model under game conditions.",
             studio => new PhotoSetup(studio.Arena('G', 10)) { IsModelProbe = true }),
     ];
+
+    // No blow on a crypt warden is critical by itself (it has no head zone, and the combo gives none since issue #1593): a
+    // rule of this scene makes the blade's so, as a boon will (issue #1551).
+    private static PhotoSetup CriticalWardenHit(PhotoStudio studio)
+    {
+        var world = studio.ArenaCryptWarden(2);
+        world.DamageRules.Add(new ZoneBonus(Weapon.Blade, HitZone.Body, 1.5f));
+        return new PhotoSetup(world)
+        {
+            Ticks = 120,
+            Input = tick => PlayerInput.None with { Melee = tick == 0 },
+            StopWhen = after => after.Events.OfType<CryptWardenHit>().Any(hit => hit.Critical),
+        };
+    }
 
     // The equipment lying in the showroom with its "[F] Take" prompt, and just taken (issue #317).
     private static PhotoScene[] EquipmentScenes() =>

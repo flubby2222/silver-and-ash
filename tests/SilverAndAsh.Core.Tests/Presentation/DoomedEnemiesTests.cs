@@ -88,7 +88,7 @@ public class DoomedEnemiesTests
         public IReadOnlyList<EnemyLifeBar> Bars()
         {
             var eye = World.Player.Position + new Vector3(0f, 1.6f, 0f);
-            return Blows.Bars(EnemyLifeBarLayout.Of(World, eye, Vector3.UnitZ, ordinaryBarsOn: true, timerLift: null, Blows.StandOf));
+            return Blows.Bars(EnemyLifeBarLayout.Of(World, eye, Vector3.UnitZ, barsOn: true, timerLift: null, Blows.StandOf));
         }
     }
 
