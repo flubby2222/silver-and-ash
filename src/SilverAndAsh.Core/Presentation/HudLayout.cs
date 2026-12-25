@@ -89,6 +89,9 @@ public sealed record HudPicture(IReadOnlyList<HudPlacedPart> Parts, IReadOnlyLis
     /// <summary>The weapons shown as their turning model (issue #838), drawn after the parts and under the reload veils.</summary>
     public IReadOnlyList<HudPlacedModel> Models { get; init; } = [];
 
+    /// <summary>The items, the coin and the key shown as their turning models (issue #1632).</summary>
+    public IReadOnlyList<HudPlacedPiece> Pieces { get; init; } = [];
+
     /// <summary>
     /// The effects of the weapons shown (issue #1580), drawn behind their pictures - over the frames, under the models.
     /// </summary>
@@ -166,6 +169,12 @@ public sealed class HudLayout
 
     /// <summary>The hint under the level while a boon waits to be chosen.</summary>
     public const string LevelUpHint = "[X] to level up";
+
+    /// <summary>
+    /// Columns two neighbouring weapon fields share (issue #1632, design A of #1577): the pointed niches stand as an
+    /// arcade, post against post. The gold niche of the chosen weapon is drawn last, so it keeps both its posts.
+    /// </summary>
+    public const int ArcadeOverlap = 2;
 
     private static readonly FrozenDictionary<WeaponKind, string> WeaponIcons = new Dictionary<WeaponKind, string>
     {
@@ -264,18 +273,16 @@ public sealed class HudLayout
     /// </param>
     /// <param name="toastEffect">The status effect of the weapon the toast names (issue #1580), or null.</param>
     public HudPicture Arrange(
-        HudReadout readout, string? toast, HudCanvas canvas, IReadOnlySet<WeaponKind>? turning = null, StatusKind? toastEffect = null)
+        HudReadout readout, string? toast, HudCanvas canvas, IReadOnlySet<WeaponKind>? turning = null, StatusKind? toastEffect = null,
+        IReadOnlySet<PicturePiece>? pieces = null)
     {
         ArgumentNullException.ThrowIfNull(readout);
+        pieces ??= System.Collections.Frozen.FrozenSet<PicturePiece>.Empty;
         var picture = new Builder(this);
 
-        ArrangeItems(picture, readout.Items, canvas);
-        ArrangeStamina(picture, readout, canvas);
-        if (!readout.IsDead)
+        if (!readout.IsInventoryOpen)
         {
-            ArrangeWeapons(picture, readout, canvas, turning);
-            var crosshair = _parts["crosshair"];
-            picture.Part("crosshair", (canvas.Width / 2) - (crosshair.Width / 2), (canvas.Height / 2) - (crosshair.Height / 2));
+            ArrangeBottom(picture, readout, canvas, turning, pieces);
         }
 
         var topLeftRight = ArrangeLevel(picture, readout);
@@ -284,10 +291,10 @@ public sealed class HudLayout
             ArrangeBoss(picture, boss, canvas, topLeftRight + Spacing);
         }
 
-        ArrangeCurrency(picture, readout, canvas);
+        ArrangeCurrency(picture, readout, canvas, pieces);
         if (toast is not null)
         {
-            ArrangeToast(picture, toast, toastEffect, ToastCorner(readout.IsMenuPageOpen, canvas));
+            ArrangeToast(picture, toast, toastEffect, readout.IsInventoryOpen ? ToastUnderShrine(canvas) : ToastCorner(readout.IsMenuPageOpen, canvas));
         }
 
         return new HudPicture(picture.Parts, picture.Texts)
@@ -296,6 +303,7 @@ public sealed class HudLayout
             Models = picture.Models,
             Effects = picture.Effects,
             Marks = picture.Marks,
+            Pieces = picture.Pieces,
         };
     }
 
@@ -348,8 +356,31 @@ public sealed class HudLayout
         return places;
     }
 
+    // What the bottom of the HUD shows; nothing of it while the equipment page is open (issue #1632).
+    private void ArrangeBottom(
+        Builder picture, HudReadout readout, HudCanvas canvas, IReadOnlySet<WeaponKind>? turning, IReadOnlySet<PicturePiece> pieces)
+    {
+        ArrangeItems(picture, readout.Items, canvas, pieces);
+        ArrangeStamina(picture, readout, canvas);
+        if (readout.IsDead)
+        {
+            return;
+        }
+
+        ArrangeWeapons(picture, readout, canvas, turning);
+        var crosshair = _parts["crosshair"];
+        picture.Part("crosshair", (canvas.Width / 2) - (crosshair.Width / 2), (canvas.Height / 2) - (crosshair.Height / 2));
+    }
+
+    // With the equipment page open the toast stands in the middle of the bottom edge, under the shrine.
+    private (int X, int Y) ToastUnderShrine(HudCanvas canvas)
+    {
+        var body = _parts["frame_toast"].Body;
+        return ((canvas.Width - body.Width) / 2, canvas.Height - Spacing - body.Height);
+    }
+
     // Bottom left: one frame per item, as many as fit before the stamina frame; more items end in a "+N" frame.
-    private void ArrangeItems(Builder picture, IReadOnlyList<ItemKind> items, HudCanvas canvas)
+    private void ArrangeItems(Builder picture, IReadOnlyList<ItemKind> items, HudCanvas canvas, IReadOnlySet<PicturePiece> pieces)
     {
         if (items.Count == 0)
         {
@@ -367,6 +398,10 @@ public sealed class HudLayout
             if (i >= shown)
             {
                 picture.CentredText(string.Create(CultureInfo.InvariantCulture, $"+{items.Count - shown}"), ground, 1, HudTextColor.Main);
+            }
+            else if (pieces.Contains(PiecePictures.PieceOf(items[i])))
+            {
+                picture.Pieces.Add(new HudPlacedPiece(PiecePictures.PieceOf(items[i]), FourToThree(ground)));
             }
             else if (IconOf(items[i]) is { } icon)
             {
@@ -414,15 +449,15 @@ public sealed class HudLayout
     private void ArrangeWeapons(Builder picture, HudReadout readout, HudCanvas canvas, IReadOnlySet<WeaponKind>? turning)
     {
         var count = readout.Weapons.Count;
-        var bodyWidth = _parts["frame_weapon_0"].Body.Width;
-        var rowX = canvas.Width - Spacing - (count * bodyWidth) - ((count - 1) * Spacing);
+        var rowWidth = ArcadeWidth(count);
+        var rowX = canvas.Width - Spacing - rowWidth;
+        var bodies = ArrangeArcade(picture, rowX, BottomBodyTop(canvas), count,
+            i => readout.Weapons[i].IsSelected ? $"frame_weapon_{i}_active" : $"frame_weapon_{i}",
+            i => readout.Weapons[i].IsSelected);
         for (var i = 0; i < count; i++)
         {
             var weapon = readout.Weapons[i];
-            var frameName = weapon.IsSelected ? $"frame_weapon_{i}_active" : $"frame_weapon_{i}";
-            var bodyX = canvas.Width - Spacing - ((count - i) * bodyWidth) - ((count - 1 - i) * Spacing);
-            var body = picture.Frame(frameName, bodyX, BottomBodyTop(canvas));
-            var ground = body.Inset(Rim);
+            var ground = bodies[i].Inset(Rim);
             if (weapon.IsReloading && ReloadVeil(ground, weapon.ReloadProgress) is { } veil)
             {
                 picture.Veils.Add(veil);
@@ -447,7 +482,7 @@ public sealed class HudLayout
 
         // What stands above the row ends this line: Spacing above the ornament of the weapon frames.
         var above = BottomBodyTop(canvas) - _parts["frame_weapon_0"].Body.Y - Spacing;
-        if (ArrangeRounds(picture, readout, rowX, canvas.Width - Spacing - rowX, above) is { } roundsTop)
+        if (ArrangeRounds(picture, readout, rowX, rowWidth, above) is { } roundsTop)
         {
             above = roundsTop - Spacing;
         }
@@ -459,6 +494,23 @@ public sealed class HudLayout
             var size = TextSize(text, 1);
             picture.Text(text, canvas.Width - Spacing - size.Width, above - size.Height, 1, HudTextColor.Main);
         }
+    }
+
+    // The width of `count` weapon fields standing as an arcade.
+    private int ArcadeWidth(int count) => (count * _parts["frame_weapon_0"].Body.Width) - ((count - 1) * ArcadeOverlap);
+
+    // A row of pointed niches sharing their posts (issue #1632), from `x` on, their bodies' tops at `y`: the plain ones
+    // first, the lit ones over them. Returns the bodies in the order of the places.
+    private HudRect[] ArrangeArcade(Builder picture, int x, int y, int count, Func<int, string> part, Func<int, bool> lit)
+    {
+        var step = _parts["frame_weapon_0"].Body.Width - ArcadeOverlap;
+        var bodies = new HudRect[count];
+        foreach (var i in Enumerable.Range(0, count).OrderBy(lit))
+        {
+            bodies[i] = picture.Frame(part(i), x + (i * step), y);
+        }
+
+        return bodies;
     }
 
     // The picture of a weapon on the ground of field `place`: its turning model where the game can draw one (issue
@@ -698,7 +750,7 @@ public sealed class HudLayout
     }
 
     // Top right: silver behind its coin, keys behind the key - two signs with their numbers, spread over the ground.
-    private void ArrangeCurrency(Builder picture, HudReadout readout, HudCanvas canvas)
+    private void ArrangeCurrency(Builder picture, HudReadout readout, HudCanvas canvas, IReadOnlySet<PicturePiece> pieces)
     {
         var body = _parts["frame_currency"].Body;
         var ground = picture.Frame("frame_currency", canvas.Width - Spacing - body.Width, Spacing).Inset(Rim);
@@ -716,12 +768,35 @@ public sealed class HudLayout
         var keysWidth = key.Width + SignGap + TextSize(keys, keysScale).Width;
         var xs = Spread(ground.X, ground.Width, [silverWidth, keysWidth]);
 
-        picture.Part("icon_coin", xs[0], Spread(ground.Y, ground.Height, [coin.Height])[0]);
+        Sign(picture, pieces, PicturePiece.Coin, "icon_coin", xs[0], Spread(ground.Y, ground.Height, [coin.Height])[0]);
         picture.Text(silver, xs[0] + coin.Width + SignGap, Spread(ground.Y, ground.Height, [TextSize(silver, silverScale).Height])[0],
             silverScale, HudTextColor.Main);
-        picture.Part("icon_key", xs[1], Spread(ground.Y, ground.Height, [key.Height])[0]);
+        // The turning key is as high as the coin; its flat sign is half that.
+        Sign(picture, pieces, PicturePiece.Key, "icon_key", xs[1], Spread(ground.Y, ground.Height, [key.Height])[0]);
         picture.Text(keys, xs[1] + key.Width + SignGap, Spread(ground.Y, ground.Height, [TextSize(keys, keysScale).Height])[0],
             keysScale, HudTextColor.Main);
+    }
+
+    // A sign of the currency field: the turning model on a tile round the place of the flat sign, or the flat sign.
+    private void Sign(Builder picture, IReadOnlySet<PicturePiece> pieces, PicturePiece piece, string part, int x, int y)
+    {
+        if (!pieces.Contains(piece))
+        {
+            picture.Part(part, x, y);
+            return;
+        }
+
+        var flat = _parts[part];
+        var (width, height) = (flat.Width + 4, (flat.Width + 4) * 3 / 4);
+        picture.Pieces.Add(new HudPlacedPiece(piece, new HudRect(x - 2, y + ((flat.Height - height) / 2), width, height)));
+    }
+
+    // The widest four-to-three tile in the middle of `ground`.
+    private static HudRect FourToThree(HudRect ground)
+    {
+        var width = Math.Min(ground.Width, ground.Height * 4 / 3);
+        var height = width * 3 / 4;
+        return new HudRect(ground.X + ((ground.Width - width) / 2), ground.Y + ((ground.Height - height) / 2), width, height);
     }
 
     // Where the toast's frame has its top left corner: above the bottom left, clear of the item frames' ornament. An
@@ -782,6 +857,8 @@ public sealed class HudLayout
         public List<HudRect> Veils { get; } = [];
 
         public List<HudPlacedModel> Models { get; } = [];
+
+        public List<HudPlacedPiece> Pieces { get; } = [];
 
         public List<HudPlacedEffect> Effects { get; } = [];
 
