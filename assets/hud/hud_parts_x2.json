@@ -2,7 +2,7 @@
  "image": "hud_parts_x2.png",
  "scale": 2,
  "width": 1024,
- "height": 849,
+ "height": 985,
  "designWidth": 1708,
  "designHeight": 960,
  "notes": [
@@ -111,36 +111,6 @@
    "layoutY": 913
   },
   {
-   "name": "frame_weapon_0",
-   "x": 879,
-   "y": 0,
-   "w": 88,
-   "h": 76,
-   "layoutX": 1374,
-   "layoutY": 884,
-   "body": [
-    6,
-    10,
-    76,
-    60
-   ]
-  },
-  {
-   "name": "frame_weapon_0_active",
-   "x": 0,
-   "y": 77,
-   "w": 88,
-   "h": 76,
-   "layoutX": 1374,
-   "layoutY": 884,
-   "body": [
-    6,
-    10,
-    76,
-    60
-   ]
-  },
-  {
    "name": "icon_blade",
    "x": 689,
    "y": 305,
@@ -157,36 +127,6 @@
    "h": 24,
    "layoutX": 1389,
    "layoutY": 913
-  },
-  {
-   "name": "frame_weapon_1",
-   "x": 89,
-   "y": 77,
-   "w": 88,
-   "h": 76,
-   "layoutX": 1456,
-   "layoutY": 884,
-   "body": [
-    6,
-    10,
-    76,
-    60
-   ]
-  },
-  {
-   "name": "frame_weapon_1_active",
-   "x": 178,
-   "y": 77,
-   "w": 88,
-   "h": 76,
-   "layoutX": 1456,
-   "layoutY": 884,
-   "body": [
-    6,
-    10,
-    76,
-    60
-   ]
   },
   {
    "name": "icon_pistol",
@@ -207,36 +147,6 @@
    "layoutY": 911
   },
   {
-   "name": "frame_weapon_2",
-   "x": 267,
-   "y": 77,
-   "w": 88,
-   "h": 76,
-   "layoutX": 1538,
-   "layoutY": 884,
-   "body": [
-    6,
-    10,
-    76,
-    60
-   ]
-  },
-  {
-   "name": "frame_weapon_2_active",
-   "x": 356,
-   "y": 77,
-   "w": 88,
-   "h": 76,
-   "layoutX": 1538,
-   "layoutY": 884,
-   "body": [
-    6,
-    10,
-    76,
-    60
-   ]
-  },
-  {
    "name": "icon_rifle",
    "x": 906,
    "y": 334,
@@ -253,36 +163,6 @@
    "h": 20,
    "layoutX": 1545,
    "layoutY": 918
-  },
-  {
-   "name": "frame_weapon_3",
-   "x": 445,
-   "y": 77,
-   "w": 88,
-   "h": 76,
-   "layoutX": 1620,
-   "layoutY": 884,
-   "body": [
-    6,
-    10,
-    76,
-    60
-   ]
-  },
-  {
-   "name": "frame_weapon_3_active",
-   "x": 534,
-   "y": 77,
-   "w": 88,
-   "h": 76,
-   "layoutX": 1620,
-   "layoutY": 884,
-   "body": [
-    6,
-    10,
-    76,
-    60
-   ]
   },
   {
    "name": "icon_blunder",
@@ -507,21 +387,6 @@
    "layoutY": 25
   },
   {
-   "name": "frame_currency",
-   "x": 525,
-   "y": 154,
-   "w": 264,
-   "h": 72,
-   "layoutX": 1442,
-   "layoutY": 0,
-   "body": [
-    6,
-    10,
-    252,
-    56
-   ]
-  },
-  {
    "name": "icon_coin",
    "x": 931,
    "y": 227,
@@ -667,22 +532,6 @@
    "h": 42,
    "layoutX": 32,
    "layoutY": 904
-  },
-  {
-   "name": "frame_stamina",
-   "x": 0,
-   "y": 444,
-   "w": 732,
-   "h": 46,
-   "layoutX": 488,
-   "layoutY": 914,
-   "body": [
-    6,
-    10,
-    720,
-    30
-   ],
-   "source": "tools/hud/hud_lebensbalken.py"
   },
   {
    "name": "icon_axe",
@@ -989,6 +838,166 @@
     28
    ],
    "source": "tools/hud/hud_lanze.py"
+  },
+  {
+   "name": "frame_weapon_0",
+   "x": 0,
+   "y": 850,
+   "w": 80,
+   "h": 88,
+   "layoutX": 1402,
+   "layoutY": 862,
+   "body": [
+    2,
+    26,
+    76,
+    60
+   ],
+   "source": "tools/hud/hud_arkade.py"
+  },
+  {
+   "name": "frame_weapon_0_active",
+   "x": 81,
+   "y": 850,
+   "w": 80,
+   "h": 88,
+   "layoutX": 1402,
+   "layoutY": 862,
+   "body": [
+    2,
+    26,
+    76,
+    60
+   ],
+   "source": "tools/hud/hud_arkade.py"
+  },
+  {
+   "name": "frame_weapon_1",
+   "x": 162,
+   "y": 850,
+   "w": 80,
+   "h": 88,
+   "layoutX": 1474,
+   "layoutY": 862,
+   "body": [
+    2,
+    26,
+    76,
+    60
+   ],
+   "source": "tools/hud/hud_arkade.py"
+  },
+  {
+   "name": "frame_weapon_1_active",
+   "x": 243,
+   "y": 850,
+   "w": 80,
+   "h": 88,
+   "layoutX": 1474,
+   "layoutY": 862,
+   "body": [
+    2,
+    26,
+    76,
+    60
+   ],
+   "source": "tools/hud/hud_arkade.py"
+  },
+  {
+   "name": "frame_weapon_2",
+   "x": 324,
+   "y": 850,
+   "w": 80,
+   "h": 88,
+   "layoutX": 1546,
+   "layoutY": 862,
+   "body": [
+    2,
+    26,
+    76,
+    60
+   ],
+   "source": "tools/hud/hud_arkade.py"
+  },
+  {
+   "name": "frame_weapon_2_active",
+   "x": 405,
+   "y": 850,
+   "w": 80,
+   "h": 88,
+   "layoutX": 1546,
+   "layoutY": 862,
+   "body": [
+    2,
+    26,
+    76,
+    60
+   ],
+   "source": "tools/hud/hud_arkade.py"
+  },
+  {
+   "name": "frame_weapon_3",
+   "x": 486,
+   "y": 850,
+   "w": 80,
+   "h": 88,
+   "layoutX": 1618,
+   "layoutY": 862,
+   "body": [
+    2,
+    26,
+    76,
+    60
+   ],
+   "source": "tools/hud/hud_arkade.py"
+  },
+  {
+   "name": "frame_weapon_3_active",
+   "x": 567,
+   "y": 850,
+   "w": 80,
+   "h": 88,
+   "layoutX": 1618,
+   "layoutY": 862,
+   "body": [
+    2,
+    26,
+    76,
+    60
+   ],
+   "source": "tools/hud/hud_arkade.py"
+  },
+  {
+   "name": "frame_currency",
+   "x": 648,
+   "y": 850,
+   "w": 264,
+   "h": 72,
+   "layoutX": 1442,
+   "layoutY": 0,
+   "body": [
+    6,
+    10,
+    252,
+    56
+   ],
+   "source": "tools/hud/hud_arkade.py"
+  },
+  {
+   "name": "frame_stamina",
+   "x": 0,
+   "y": 939,
+   "w": 732,
+   "h": 46,
+   "layoutX": 488,
+   "layoutY": 914,
+   "body": [
+    6,
+    10,
+    720,
+    30
+   ],
+   "source": "tools/hud/hud_arkade.py"
   }
  ]
 }

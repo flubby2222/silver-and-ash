@@ -84,14 +84,26 @@ public class TierColourSourceTests
 
     // Issue #1556: each place in Game that writes a tier in its colour asks for the colour of lettering.
     [Theory]
-    [InlineData("InventoryWindow.cs", "TierColours.Lettering(line.Tier,")]
-    [InlineData("InventoryWindow.cs", "DrawText(texts.Kind, TierColours.Lettering(info.Tier,")]
+    [InlineData("InventoryWindow.cs", "TierColours.Lettering(detail.Piece.Tier,")]
+    [InlineData("InventoryWindow.cs", "DrawText(texts.Name, lettering)")]
     [InlineData("GearView.cs", "TierColours.Lettering(card.Piece.Tier,")]
     public void The_game_writes_a_tier_in_the_colour_of_its_lettering(string file, string call)
     {
         var source = File.ReadAllText(RepositoryFiles.Find($"src/SilverAndAsh.Game/Rendering/{file}"));
 
         Assert.Contains(call, source);
+    }
+
+    [Fact]
+    public void A_text_in_its_own_colour_still_marks_its_effect()
+    {
+        // Issue #1632: the name in the window of the inventory has the colour of its tier, its effect word that of the
+        // effect.
+        var source = File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/Rendering/MenuArt.cs")).Replace("\r", "");
+        var start = source.IndexOf("void DrawText(MenuText text, Color color)", StringComparison.Ordinal);
+        var body = source[start..source.IndexOf("\n    }", start, StringComparison.Ordinal)];
+
+        Assert.Contains("MarkEffect(text)", body);
     }
 
     [Fact]

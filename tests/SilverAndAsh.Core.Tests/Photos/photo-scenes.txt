@@ -198,10 +198,11 @@ hud-hit | ticks 1200 menu None ----S | A ghoul's blow has just landed: the pictu
 hud-lowlife | ticks 48 menu None ----- | Little life left: the dark red edge at the height of its slow pulse (issue #370).
 hud-skillpoint-glow | ticks 1200 menu None ---IS | A ghoul shot dead brings a level up: the short gold shine at the edge (issue #370).
 inventory | ticks 1 menu None ---I- | The equipment page of the menu (G) open, every place of the bag taken (issue #348).
-inventory-items | ticks 1 menu None ---I- | The equipment page with every item carried, the Iron Flask three times and the Leech twice: each listed once with its number and effect (issue #976).
-inventory-items-scrolled | ticks 1 menu None ---I- | Like inventory-items, the list turned as far down as it goes: on a window too narrow for all lines the last ones are in view (issue #976).
-inventory-card-weapon | ticks 1 menu None ---I- | The equipment page with the pointer on the rifle in the bag: its card beside the pointer (issue #1576).
-inventory-card-item | ticks 1 menu None ---I- | The equipment page with the pointer on the second line of the item list: the card of that item (issue #1576).
+inventory-items | ticks 1 menu None ---I- | The equipment page with every item carried, the Iron Flask three times and the Leech twice: one niche each with its number (issues #976, #1632).
+inventory-items-many | ticks 1 menu None ---I- | The equipment page with fourteen item niches (kinds repeated): two rows in view and the bar (issue #1632).
+inventory-items-scrolled | ticks 1 menu None ---I- | Like inventory-items-many, turned to the end, the pointer on the last item (issue #1632).
+inventory-card-weapon | ticks 1 menu None ---I- | The equipment page with the pointer on the rifle in the bag: it stands in the window beside the worn one (issue #1632).
+inventory-card-item | ticks 1 menu None ---I- | The equipment page with the pointer on the second item niche: the item stands in the window (issue #1632).
 map | ticks 1 menu None ---I- | The map page of the menu (Tab) early in a run: values and five chosen boons on the right, the map left of them (issues #347, #348, #1261).
 map-skillpoint | ticks 1 menu None ---I- | The map page of the menu (Tab) while a boon waits: the yellow "[X] to level up" clear of the menu page (issues #387, #1261).
 map-doors | ticks 1 menu None ---I- | The map page with the whole level discovered: wooden doors, the iron door and the locked iron door each with its own sign (issue #1488).
@@ -320,7 +321,7 @@ effect-hud | ticks 1 menu None ----- | The HUD's four weapon fields: Marked in t
 effect-hud-2 | ticks 1 menu None ----- | The HUD's weapon fields: Leech in the hand, Marked and Chill, and a pistol without an effect (issue #1580).
 effect-taken | ticks 45 menu None ---I- | The rifle with Stun just taken with F: the toast and the card after taking it (issue #1580).
 effect-room | ticks 220 menu None ----- | The start room of level 0: the hunting axe with Flame in hand, the club with Marked it was swapped for at the feet, with prompt, card and stats (issue #1580).
-course-1-arms | ticks 215 menu None ----- | Station 1 of the test course from its south-west corner: every weapon in two rows by the north wall, the Leech on the south wall, the start teleporter on the way and the sign (issues #718, #722, #204).
+course-1-arms | ticks 215 menu None ----- | Station 1 of the test course from its south-west corner: every weapon in two rows by the north wall, the Leech on the south wall, the start teleporter beside the way and the sign (issues #718, #722, #204).
 course-1-arms-row | ticks 215 menu None ----- | Station 1 of the test course close to its two rows of weapons by the north wall, from the way northwards and down at them (issues #736, #204).
 course-1-axe | ticks 215 menu None ----- | Like course-1-arms-row, the hunter's axe in hand: its model in the light of the test course (issue #776).
 course-1-crossbow | ticks 215 menu None ----- | Like course-1-arms-row, the stake crossbow in hand: its model in the light of the test course (issues #203, #793).

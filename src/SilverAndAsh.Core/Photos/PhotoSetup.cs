@@ -36,17 +36,17 @@ public sealed record PhotoSetup(GameWorld World)
     /// </summary>
     public int? BoonPointed { get; init; }
 
-    /// <summary>
-    /// With the equipment page open: the first line of the item list in view, as the mouse wheel would leave it (issue
-    /// #976; a photo has no mouse). More than the list has room for is brought back to its end.
-    /// </summary>
-    public int InventoryScroll { get; init; }
-
-    /// <summary>With the equipment page open: the weapon place the pointer rests on, for its card (issue #1576); null: none.</summary>
+    /// <summary>With the equipment page open: the weapon place the pointer rests on, shown in the window (issue #1632); null: none.</summary>
     public InventoryClick? InventoryPointed { get; init; }
 
-    /// <summary>With the equipment page open: the line in view of the item list the pointer rests on (issue #1576); null: none.</summary>
+    /// <summary>With the equipment page open: the item niche the pointer rests on (issue #1632); null: none.</summary>
     public int? InventoryItemPointed { get; init; }
+
+    /// <summary>The first row of item niches in view (issue #1632).</summary>
+    public int InventoryItemRow { get; init; }
+
+    /// <summary>With more than the items carried: their niches repeated up to this number (issue #1632).</summary>
+    public int InventoryItemsShown { get; init; }
 
     /// <summary>
     /// True for a picture of the health bars over the enemies (issue #1578): the game draws them whatever the player's

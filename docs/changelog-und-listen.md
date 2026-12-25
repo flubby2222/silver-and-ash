@@ -12,7 +12,7 @@ Am Format des Changelogs ändert sich nichts. Der Release-Workflow liest den Cha
 
 ## Was `tools/pr-nachziehen.ps1` damit macht
 
-Nach jedem Merge bringt das Skript die übrigen offenen PRs auf den neuesten `main` und überträgt die Freigaben `review` und `tester`, wenn die **eigenen Änderungen** des PRs gleich geblieben sind. Verglichen wird ein Fingerabdruck dieser Änderungen.
+Nach jedem Merge bringt das Skript die übrigen offenen PRs auf den neuesten `main` und überträgt die Freigaben `review` und `tester`, wenn die **eigenen Änderungen** des PRs gleich geblieben sind. Verglichen wird ein Fingerabdruck dieser Änderungen. Die Freigabe `design` ([design-sperre.ps1](../tools/design-sperre.ps1)) überträgt es nur, wenn zusätzlich jede Design-Datei bis aufs Byte dem alten Stand mit eingemischtem `main` gleicht; ein `unsichtbar:` in der Beschreibung von `review` bleibt stehen.
 
 - **Code und alle anderen Dateien:** wie bisher mit drei Zeilen Kontext. Ändert `main` etwas direkt neben einer Code-Änderung des PRs, gilt der PR als verändert und wird neu geprüft.
 - **Listen-Dateien** – genau diese fünf, mit genau dieser Schreibweise und als normale Datei: `CHANGELOG.md`, `assets/HERKUNFT.md`, `docs/foto-skript.md`, `docs/modelle.md`, `docs/musterraum.md` (`$ListFiles` in `tools/pr-nachziehen.lib.ps1`). Jede andere Datei, auch `src/CHANGELOG.md` oder `docs/release.md`, zählt wie Code.
