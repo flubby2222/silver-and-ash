@@ -21,6 +21,12 @@ public static class ColumnDetour
     private const float MouthGap = 0.05f;
     private const float InFrontCosine = 0.906f;
 
+    // Radians between the places looked at on the way round a solid with open sides.
+    private const float ArcStep = 0.25f;
+
+    // Height above the floor at which a walker looks past the parts of a solid with open sides.
+    private const float ViewHeight = 1f;
+
     private const float Epsilon = 1e-5f;
 
     /// <summary>
@@ -37,7 +43,7 @@ public static class ColumnDetour
         var start = new Vector2(from.X, from.Z);
         var way = new Vector2(to.X, to.Z) - start;
         var length = way.Length();
-        if (length < Epsilon || NearestInTheWay(level, from, to, bodyRadius) is not { } column)
+        if (length < Epsilon || NearestInTheWay(level, from, to, bodyRadius) is not var (column, hasOpenSides))
         {
             return to;
         }
@@ -49,6 +55,15 @@ public static class ColumnDetour
 
         // The side to pass on: away from the column's middle; exactly in line, always the same (clockwise) side.
         var side = Cross(way, toCentre) >= 0f ? -1f : 1f;
+
+        // Round a solid with open sides the other way where a wall is in this one - it stands near walls, and a way into
+        // one would end there for good.
+        var goal = new Vector2(to.X, to.Z);
+        if (hasOpenSides && !IsFreeRound(level, column, bodyRadius, start, goal, side)
+            && IsFreeRound(level, column, bodyRadius, start, goal, -side))
+        {
+            side = -side;
+        }
 
         // Outside the widened circle: along the tangent past its edge. Already in it: round it, across the radius.
         var angle = distance > reach ? MathF.Asin(reach / distance) : MathF.PI / 2f;
@@ -90,9 +105,10 @@ public static class ColumnDetour
         }
     }
 
-    // Where to head where one end of the way lies inside a solid with open sides and the other one outside: straight on
-    // if the outer end is in front of an open side, else to the mouth of the open side nearest to it. A side whose mouth
-    // is in a wall is no way in.
+    // Where to head where one end of the way lies inside a solid with open sides and the other one outside: to the mouth
+    // of an open side - of those from which the walker sees where it wants to be, the one nearest to the outer end -, and
+    // straight on once the outer end is in front of that side and nothing of the solid is between. So also a walker too
+    // wide for the sides ends up where its blow lands. A side whose mouth is in a wall is no way in.
     private static Vector3 ThroughOpening(Level level, Vector3 from, Vector3 to, float bodyRadius)
     {
         for (var i = 0; i < level.Solids.Count; i++)
@@ -106,22 +122,46 @@ public static class ColumnDetour
             var outer = circle.Contains(from) ? to : from;
             var towards = Vector2.Normalize(new Vector2(outer.X, outer.Z) - circle.Centre);
             var best = float.NegativeInfinity;
+            var bestSees = false;
             var mouth = to;
             foreach (var opening in solid.Openings)
             {
                 var point = circle.Centre + (opening * (Reach(circle, bodyRadius) + MouthGap));
-                var along = Vector2.Dot(opening, towards);
-                if (along > best && HasRoom(level, point, bodyRadius))
+                if (!HasRoom(level, point, bodyRadius))
                 {
-                    best = along;
-                    mouth = new Vector3(point.X, to.Y, point.Y);
+                    continue;
+                }
+
+                var along = Vector2.Dot(opening, towards);
+                var spot = new Vector3(point.X, to.Y, point.Y);
+                var sees = InView(solid, spot, to);
+                if ((sees && !bestSees) || (sees == bestSees && along > best))
+                {
+                    (best, bestSees, mouth) = (along, sees, spot);
                 }
             }
 
-            return best >= InFrontCosine ? to : mouth;
+            return best >= InFrontCosine && (!bestSees || InView(solid, from, to)) ? to : mouth;
         }
 
         return to;
+    }
+
+    // True if no part of the solid stands between the two places (on the ground plane), looked at above the floor of to.
+    private static bool InView(ILevelSolid solid, Vector3 from, Vector3 to)
+    {
+        var end = to with { Y = to.Y + ViewHeight };
+        var start = new Vector3(from.X, end.Y, from.Z);
+        var steps = Math.Max(1, (int)MathF.Ceiling(Vector3.Distance(start, end) / LineOfSight.StepLength));
+        for (var step = 0; step <= steps; step++)
+        {
+            if (solid.Contains(Vector3.Lerp(start, end, (float)step / steps)))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     // True if no wall reaches under a body of that radius at the point.
@@ -131,15 +171,35 @@ public static class ColumnDetour
         && !level.CellAt(new Vector3(point.X - radius, 0f, point.Y + radius)).IsSolid
         && !level.CellAt(new Vector3(point.X + radius, 0f, point.Y + radius)).IsSolid;
 
+    // True if no wall is in the way of a body going round the circle from start to goal, passing it on that side (the
+    // sign the heading is turned by - which goes round the other way about).
+    private static bool IsFreeRound(Level level, GroundCircle circle, float bodyRadius, Vector2 start, Vector2 goal, float side)
+    {
+        var (first, last) = (start - circle.Centre, goal - circle.Centre);
+        var from = MathF.Atan2(first.Y, first.X);
+        var arc = (MathF.Atan2(last.Y, last.X) - from) * -side;
+        arc = (arc + MathF.Tau) % MathF.Tau;
+        for (var turned = ArcStep; turned < arc; turned += ArcStep)
+        {
+            var (sin, cos) = MathF.SinCos(from - (side * turned));
+            if (!HasRoom(level, circle.Centre + (new Vector2(cos, sin) * Reach(circle, bodyRadius)), bodyRadius))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     // The column nearest along the way whose widened circle the way runs into, ahead of the start; or null. A solid with
     // open sides is not walked round by a way that begins or ends in it.
-    private static GroundCircle? NearestInTheWay(Level level, Vector3 from, Vector3 to, float bodyRadius)
+    private static (GroundCircle Circle, bool HasOpenSides)? NearestInTheWay(Level level, Vector3 from, Vector3 to, float bodyRadius)
     {
         var start = new Vector2(from.X, from.Z);
         var way = new Vector2(to.X, to.Z) - start;
         var length = way.Length();
         var direction = way / length;
-        GroundCircle? nearest = null;
+        (GroundCircle Circle, bool HasOpenSides)? nearest = null;
         var nearestAlong = float.MaxValue;
         for (var i = 0; i < level.Solids.Count; i++)
         {
@@ -158,7 +218,7 @@ public static class ColumnDetour
             var closest = start + (direction * MathF.Min(along, length));
             if (IsWithin(Reach(column, bodyRadius), closest, column) && along < nearestAlong)
             {
-                nearest = column;
+                nearest = (column, level.Solids[i].Openings.Count > 0);
                 nearestAlong = along;
             }
         }

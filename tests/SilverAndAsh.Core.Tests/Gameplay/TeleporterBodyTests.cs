@@ -260,7 +260,162 @@ public class TeleporterBodyTests
         Assert.False(InAMirror(world.Level, enemy.Body.Position, enemy.Body.Radius, enemy.Body.Height));
     }
 
-    // The player stands (in cells) at playerX/playerZ; the first enemy is woken and has to start a blow within 12 s.
+    // Issue #1611, review of PR #1626: nobody is safe by a teleporter. On the plate, beside it, in front of a mirror and
+    // behind one, from 16 sides: every enemy that fights at arm's length lands a blow - not only draws back at the glass.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void From_every_side_an_enemy_hits_a_player_who_stands_by_a_teleporter(bool warden, bool big)
+    {
+        // Metres from the middle: a grid across the middle of the plate, the places at the mirrors and the corners beside it.
+        var grid = from x in Enumerable.Range(-4, 9)
+            from z in Enumerable.Range(-4, 9)
+            let spot = new Vector2(x, z) * 0.15f
+            where spot.Length() <= 0.6f
+            select spot;
+        Vector2[] beside = [new(0f, 0.8f), new(0.6f, -0.4f), new(-0.6f, -0.4f), new(0f, -1.25f), new(1f, -1f), new(-1f, 1f)];
+        var level = LevelParser.Parse(Hall.Replace('D', '.')).WithEnemies(warden ? [] : [(0, 0)], [], null, warden ? [(0, 0)] : []);
+        var balance = WithGhouls(big);
+        var safe = new List<string>();
+
+        // Those of the grid where a player can stand, clear of the mirrors.
+        var open = WorldBuilder.WithTeleporterBodies(level, [Plan(4, 4, South)]);
+        var places = grid.Concat(beside)
+            .Where(spot => !InAMirror(open, Middle + new Vector3(spot.X, 0f, spot.Y), BodySizes.Player.Radius, BodySizes.Player.Height))
+            .ToList();
+        Assert.All(beside, spot => Assert.Contains(spot, places));
+        Assert.True(places.Count >= 30, $"only {places.Count} places");
+
+        foreach (var spot in places)
+        {
+            for (var side = 0; side < 16; side++)
+            {
+                var world = new GameWorld(level, 1, balance, teleporters: [Plan(4, 4, South)]);
+                var player = Middle + new Vector3(spot.X, 0f, spot.Y);
+                var (sin, cos) = MathF.SinCos(side * MathF.PI / 8f);
+                if (!IsHit(world, player, Middle + (new Vector3(sin, 0f, cos) * 4f), 15))
+                {
+                    safe.Add($"{spot} against side {side}: enemy at {world.Enemies.First().Body.Position - Middle}");
+                }
+            }
+        }
+
+        Assert.Empty(safe);
+    }
+
+    // Behind the tall mirror of a teleporter that stands near a wall: the enemy goes round on the side that is free.
+    [Theory]
+    [InlineData(2, 157.5f)]
+    [InlineData(43, 90f)]
+    [InlineData(58, 0f)]
+    public void Round_a_teleporter_near_a_wall_the_enemy_takes_the_side_that_is_free(int seed, float degrees)
+    {
+        var generated = Catacombs.Build(seed, Balance.Default);
+        var plan = generated.Teleporters!.Single(teleporter => teleporter.Site == TeleporterSite.Midway);
+        var level = generated.Level.WithEnemies([(plan.X, plan.Z)], []);
+        var world = new GameWorld(level, seed, WithGhouls(false), teleporters: [plan]);
+        var middle = generated.Level.CellCenter(plan.X, plan.Z);
+        var front = Mirrors(world).Front;
+        var (sin, cos) = MathF.SinCos(degrees * MathF.PI / 180f);
+
+        var hit = IsHit(world, middle - (new Vector3(front.X, 0f, front.Y) * 1.25f), middle + (new Vector3(sin, 0f, cos) * 3.2f), 15);
+
+        Assert.True(hit, $"Stuck at {world.Enemies.First().Body.Position - middle} from the middle.");
+    }
+
+    // Issue #1611, review of PR #1626: at a boss gate (and in the start room) a wall stands close behind a mirror and
+    // pressed a player who slid along it into the thin edge - and out through it.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_player_who_leaves_the_plate_is_never_pressed_into_a_mirror(bool dash)
+    {
+        for (var seed = 0; seed < 3; seed++)
+        {
+            var world = Catacombs.NewRun(seed, Balance.Default);
+            foreach (var enemy in world.Enemies)
+            {
+                enemy.PlaceAt(new Vector3(-50f, 0f, -50f));
+            }
+
+            foreach (var teleporter in world.Teleporters)
+            {
+                for (var degrees = 0; degrees < 360; degrees += 15)
+                {
+                    var player = world.Player;
+                    player.TeleportTo(teleporter.Position);
+                    Run(world, PlayerInput.None, 3);
+                    var (sin, cos) = MathF.SinCos(degrees * MathF.PI / 180f);
+                    Face(player, player.EyePosition + new Vector3(sin, 0f, cos));
+
+                    for (var tick = 0; tick < 2 * Second; tick++)
+                    {
+                        world.Tick(Forward with { Dash = dash && tick == 5 });
+                        Assert.False(
+                            InAMirror(world.Level, player.Position, BodySizes.Player.Radius - 0.02f, BodySizes.Player.Height),
+                            $"seed {seed}, {teleporter.Plan.Site}, heading {degrees}: in a mirror at {player.Position}");
+                    }
+                }
+            }
+        }
+    }
+
+    // Review of PR #1626: a room that seals moves the enemies too near to a player - never among the mirrors, though the
+    // teleporter stands on the nearest cell far enough.
+    [Fact]
+    public void A_room_that_seals_moves_no_enemy_onto_a_teleporter()
+    {
+        // A passage of one cell: the player's room, the door, and a combat room with a ghoul near the door.
+        var level = LevelParser.Parse("P\n.\n.\nG\n.\n.\n.\n.");
+        PlacedRoom[] rooms =
+        [
+            new(0, RoomKind.Antechamber, "antechamber", 0, 0, 1, 1, 0, [(0, 0)], [], []),
+            new(1, RoomKind.Combat, "combat", 0, 2, 1, 6, 1, [.. Enumerable.Range(2, 6).Select(z => (0, z))], [(0, 3)], []),
+        ];
+        LevelDoor[] doors = [new(0, 1, 0, 1, RoomSide.South, DoorKind.Normal)];
+        var world = new GameWorld(level, 1, Balance.Default, doors, rooms, teleporters: [new(0, 4, 1, TeleporterSite.Midway)]);
+        Face(world.Player, world.Player.EyePosition + Vector3.UnitZ);
+        world.Tick(PlayerInput.None with { Interact = true });
+
+        for (var tick = 0; tick < 10 * Second && !world.Rooms[1].IsSealed; tick++)
+        {
+            world.Tick(Forward);
+        }
+
+        Assert.True(world.Rooms[1].IsSealed);
+        Assert.Equal((0, 5), Level.ToGrid(world.Enemies.Single().Body.Position.X, world.Enemies.Single().Body.Position.Z));
+    }
+
+    // Every ghoul of the level is a big one, or none.
+    private static Balance WithGhouls(bool big) => Balance.Default with
+    {
+        Variants = new VariantsBalance
+        {
+            Ghoul = Balance.Default.Variants.Ghoul with { MinDistance = big ? 0 : 99, Chance = 1f, MaxChance = 1f },
+        },
+    };
+
+    // The player stands still at that place, the first enemy comes from there, awake: true once a blow of it lands.
+    private static bool IsHit(GameWorld world, Vector3 player, Vector3 from, int seconds)
+    {
+        world.Player.TeleportTo(player);
+        var enemy = world.Enemies.First();
+        enemy.PlaceAt(from);
+        enemy.TakeDamage(1, []);
+        for (var tick = 0; tick < seconds * Second; tick++)
+        {
+            world.Tick(PlayerInput.None);
+            if (world.Events.Any(e => e is GhoulStruck { Hit: true } or CryptWardenStruck { Hit: true }))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // The player stands (in cells) at playerX/playerZ; the first enemy is woken and has to land a blow within 12 s.
     private static void AssertReaches(Level level, Vector2 front, int x, int z, float playerX, float playerZ)
     {
         var world = World(level, front, x, z);
@@ -274,7 +429,7 @@ public class TeleporterBodyTests
         {
             world.Tick(PlayerInput.None);
             Assert.False(InAMirror(world.Level, enemy.Body.Position, radius, height), $"In a mirror at {enemy.Body.Position}.");
-            struck = world.Events.Any(e => e is GhoulWindUp or CryptWardenWindUp);
+            struck = world.Events.Any(e => e is GhoulStruck { Hit: true } or CryptWardenStruck { Hit: true });
         }
 
         Assert.True(struck, $"Stuck at {enemy.Body.Position}, the player at {world.Player.Position}.");

@@ -119,13 +119,15 @@ internal sealed class EnemySteering
 
     /// <summary>
     /// The point to head for on the way from <paramref name="position"/> to <paramref name="target"/>: the target
-    /// itself if nothing is in the way, otherwise the next waypoint (<see cref="NextWaypoint"/>). Null if there is no
-    /// way. <paramref name="ways"/> is the level the way is searched in (chest cells may be wall there),
+    /// itself if nothing is in the way or it is in the same cell - no wall can be between them, and a way of the grid
+    /// search would only lead to the middle of that cell -, otherwise the next waypoint (<see cref="NextWaypoint"/>).
+    /// Null if there is no way. <paramref name="ways"/> is the level the way is searched in (chest cells may be wall there),
     /// <paramref name="level"/> the one whose columns it must get past.
     /// </summary>
     public Vector3? NextPoint(Level ways, Level level, Vector3 position, Vector3 target)
     {
-        if (CanGoStraight(ways, position, target))
+        if (CanGoStraight(ways, position, target)
+            || Level.ToGrid(position.X, position.Z) == Level.ToGrid(target.X, target.Z))
         {
             ForgetWay();
             return target;
@@ -169,9 +171,10 @@ internal sealed class EnemySteering
         ColumnDetour.Around(level, position, BoxDetour.Around(level, position, point, _radius, _height, _stepHeight), _radius);
 
     /// <summary>
-    /// True if a prop it can go round (<see cref="ILevelSolid.WayRoundBox"/>, issue #1007) hides <paramref name="player"/>
-    /// from its <paramref name="eye"/>: a blow from here would only hit the prop, so it walks on instead of drawing back
-    /// for one - else nobody behind a chair could ever be hit. Walls, columns and the staircase do not count.
+    /// True if a prop it can go round (<see cref="ILevelSolid.WayRoundBox"/>, issue #1007) or a solid it can go into
+    /// (<see cref="ILevelSolid.Openings"/>: the mirrors of a teleporter, issue #1611) hides <paramref name="player"/> from
+    /// its <paramref name="eye"/>: a blow from here would only hit that, so it walks on instead of drawing back for one -
+    /// else nobody behind a chair or a mirror could ever be hit. Walls, columns and the staircase do not count.
     /// </summary>
     public bool MustGoRoundTo(Level level, Vector3 position, Vector3 eye, Player player)
     {
@@ -184,7 +187,7 @@ internal sealed class EnemySteering
             var solids = level.SolidsAt(point.X, point.Z);
             for (var i = 0; i < solids.Count; i++)
             {
-                if (solids[i].HidesAt(point) && solids[i].WayRoundBox(position.Y, _height, _stepHeight) is not null)
+                if (solids[i].HidesAt(point) && CanBeGoneRound(solids[i], position.Y))
                 {
                     return true;
                 }
@@ -193,6 +196,9 @@ internal sealed class EnemySteering
 
         return false;
     }
+
+    private bool CanBeGoneRound(ILevelSolid solid, float feet) =>
+        solid.Openings.Count > 0 || solid.WayRoundBox(feet, _height, _stepHeight) is not null;
 
     /// <summary>Drops the way it followed: it goes straight now. The count to the next search runs on.</summary>
     public void ForgetWay() => _waypoints.Clear();
