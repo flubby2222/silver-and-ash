@@ -139,9 +139,10 @@ public static class Pathfinder
     // Where a solid lets no straight way pass, like the jambs and buttresses of a boss portal (issue #598).
     private static bool IsBlockedBySolid(Level level, Vector3 point)
     {
-        for (var i = 0; i < level.Solids.Count; i++)
+        var solids = level.SolidsAt(point.X, point.Z);
+        for (var i = 0; i < solids.Count; i++)
         {
-            if (level.Solids[i].BlocksStraightWay(new Vector2(point.X, point.Z)))
+            if (solids[i].BlocksStraightWay(new Vector2(point.X, point.Z)))
             {
                 return true;
             }
@@ -153,9 +154,22 @@ public static class Pathfinder
     private static bool IsWalkable(Level level, (int X, int Z) cell) =>
         level.IsInside(cell.X, cell.Z) && !level[cell.X, cell.Z].IsSolid;
 
-    /// <summary>A neighbour can be entered if it is walkable and its floor is not too high above this one.</summary>
-    private static bool CanStep(Level level, (int X, int Z) from, (int X, int Z) to, float stepHeight) =>
-        IsWalkable(level, to) && level[to.X, to.Z].FloorHeight - level[from.X, from.Z].FloorHeight <= stepHeight;
+    /// <summary>
+    /// The rule for one step, for the search here and for <see cref="PropWays"/>: whether one can go from
+    /// <paramref name="from"/> to its neighbour <paramref name="to"/> (straight or diagonal) - in this direction, for one
+    /// can jump down where one cannot climb up. Cells in <paramref name="closed"/> count as walls.
+    /// </summary>
+    internal static bool CanGo(
+        Level level, (int X, int Z) from, (int X, int Z) to, float stepHeight, HashSet<(int X, int Z)>? closed = null)
+    {
+        // Diagonal: both straight neighbours on the way must be enterable too - no cutting across a corner.
+        return CanEnter(to)
+            && (from.X == to.X || from.Z == to.Z || (CanEnter((to.X, from.Z)) && CanEnter((from.X, to.Z))));
+
+        // A neighbour can be entered if it is walkable and its floor is not too high above this one.
+        bool CanEnter((int X, int Z) cell) => IsWalkable(level, cell) && closed?.Contains(cell) != true
+            && level[cell.X, cell.Z].FloorHeight - level[from.X, from.Z].FloorHeight <= stepHeight;
+    }
 
     /// <summary>The eight neighbours that can be entered, with the length of the step (1 straight, about 1.41 diagonal).</summary>
     private static IEnumerable<((int X, int Z) Cell, float Cost)> Neighbours(Level level, (int X, int Z) cell, float stepHeight)
@@ -164,30 +178,10 @@ public static class Pathfinder
         {
             for (var dx = -1; dx <= 1; dx++)
             {
-                if (dx == 0 && dz == 0)
-                {
-                    continue;
-                }
-
                 var next = (cell.X + dx, cell.Z + dz);
-                if (!CanStep(level, cell, next, stepHeight))
+                if (next != cell && CanGo(level, cell, next, stepHeight))
                 {
-                    continue;
-                }
-
-                if (dx != 0 && dz != 0)
-                {
-                    // Diagonal: both straight neighbours on the way must be enterable too - no cutting across a corner.
-                    if (!CanStep(level, cell, (cell.X + dx, cell.Z), stepHeight) || !CanStep(level, cell, (cell.X, cell.Z + dz), stepHeight))
-                    {
-                        continue;
-                    }
-
-                    yield return (next, MathF.Sqrt(2f));
-                }
-                else
-                {
-                    yield return (next, 1f);
+                    yield return (next, dx != 0 && dz != 0 ? MathF.Sqrt(2f) : 1f);
                 }
             }
         }

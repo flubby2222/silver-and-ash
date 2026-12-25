@@ -98,17 +98,19 @@ public class GiveOptionsTests
     }
 
     [Fact]
-    public void A_melee_weapon_without_room_in_the_bag_is_not_given_and_the_hand_keeps_its_own()
+    public void A_melee_weapon_without_room_in_the_bag_goes_into_the_hand_and_the_old_one_lies_at_the_feet()
     {
-        // Like on the floor ("Inventory full"); before issue #483 --give lost the weapon in the hand instead.
+        // Like on the floor, where F swaps without room (issue #1576); before issue #483 --give lost the weapon in the hand.
         var world = FloorWorld(null, rangedPlacesFull: false, bagFull: true);
         var before = world.Player.Melee;
         var bag = world.Player.Bag;
 
         GiveOptions.GiveTo(world, [Equipment.Of(WeaponKind.Club)]);
 
-        Assert.Equal(before, world.Player.Melee);
+        Assert.Equal(WeaponKind.Club, world.Player.Melee);
         Assert.Equal(bag, world.Player.Bag);
+        var left = Assert.IsType<WeaponDrop>(Assert.Single(world.EquipmentDrops));
+        Assert.Equal((before, world.Player.Position), (left.Kind, left.Position));
     }
 
     [Fact]

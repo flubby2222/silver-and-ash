@@ -203,7 +203,7 @@ public class CryptWardenReactionsTests
         Assert.True(
             events.IndexOf("session.WardenReactions.Update(session.HitStop);", StringComparison.Ordinal)
             > events.IndexOf("session.HitStop.Step(frameSeconds);", StringComparison.Ordinal));
-        Assert.Contains("DrawEnemies(session.GameWorld.CryptWardens, session.WardenReactions, viewCone)", Source("WorldPainter.cs"), StringComparison.Ordinal);
+        Assert.Contains("DrawEnemies(session.GameWorld.CryptWardens, session.WardenReactions, session.HealSigns, viewCone)", Source("WorldPainter.cs"), StringComparison.Ordinal);
     }
 
     [Fact]
