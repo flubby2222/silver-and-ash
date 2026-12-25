@@ -16,6 +16,14 @@ public sealed partial class CryptWarden
     // The count starts when it first goes after someone, and runs while it is awake; a ring sets it back to 0.
     private int _ticksSinceRing;
 
+    // Ticks of the world since the last ring went out, -1 before the first. Runs on through a stun and its death: the
+    // wave of light is already on its way (issue #1566).
+    private int _releaseAge = -1;
+    private Vector3 _releasePlace;
+
+    /// <summary>The last ring that went out: ticks since then and where it stood; null before the first. For drawing.</summary>
+    public (int Age, Vector3 Place)? LastRelease => _releaseAge < 0 ? null : (_releaseAge, _releasePlace);
+
     /// <summary>How far the announcement has come: 0 at its start, 1 when the ring goes out. 0 in every other state. For drawing.</summary>
     public float RingProgress => State == CryptWardenState.WindingUpRing ? 1f - ((float)_stateTicksLeft / RingWindUpTicks) : 0f;
 
@@ -45,8 +53,17 @@ public sealed partial class CryptWarden
     {
         State = CryptWardenState.WindingUpRing;
         _stateTicksLeft = RingWindUpTicks;
-        events.Add(new CryptWardenRingWindUp(Id) { Place = Position });
+        events.Add(new CryptWardenRingWindUp(Id) { Place = Position, TicksToRelease = _stateTicksLeft });
         Stand(level, obstacles);
+    }
+
+    // Says so if the announcement of a ring is what breaks off now (issue #1608): whoever heard or saw it start must know.
+    private void SayRingBroken(ICollection<GameEvent> events)
+    {
+        if (State == CryptWardenState.WindingUpRing)
+        {
+            events.Add(new CryptWardenRingBroken(Id) { Place = Position });
+        }
     }
 
     private void WindUpRing(Level level, IReadOnlyList<Player> players, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
@@ -60,6 +77,7 @@ public sealed partial class CryptWarden
         var hurt = HurtPlayersInRing(level, players, events);
         var healed = HealAlliesInRing(level, events);
         events.Add(new CryptWardenRingReleased(Id, hurt, healed) { Place = Position });
+        (_releaseAge, _releasePlace) = (0, ShownPosition);
         _ticksSinceRing = 0;
         State = CryptWardenState.Recovering;
         _stateTicksLeft = _recoverTicks;
@@ -104,6 +122,14 @@ public sealed partial class CryptWarden
     // The same line as to a player, to the middle of the ally's body.
     private bool CanSee(Level level, IEnemy ally) =>
         LineOfSight.IsClear(level, Position + new Vector3(0f, BodySizes.CryptWarden.EyeHeight, 0f), ally.ShownPosition + new Vector3(0f, ally.BodyMiddleHeight, 0f));
+
+    private void AgeRelease()
+    {
+        if (_releaseAge >= 0)
+        {
+            _releaseAge++;
+        }
+    }
 
     private bool IsInRing(Vector3 point) => EnemySteering.FlatDistance(Position, point) <= _values.RingRadius;
 }

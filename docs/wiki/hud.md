@@ -15,11 +15,12 @@ Die Daten sammelt [HudReadout](../../src/SilverAndAsh.Core/Presentation/HudReado
 - **Unten Mitte:** die Ausdauer in Segmenten, ohne Zahl ([Spieler](spieler.md)).
 - **Unten rechts:** vier Waffenrahmen (Nahkampf und drei Fernkampf), der gewählte hell, mit dem Bild der Waffe; beim Nachladen schrumpft ein Schleier über dem Rahmen. Darüber groß „Patronen / Magazin“ der gewählten Fernkampfwaffe: ausgeblendet, solange der Nahkampf auflädt oder wartet, grau beim Nachladen. Darüber die Restzeit der geweihten Munition („Consecrated …s“), die in den letzten 3 s blinkt ([HudView.cs](../../src/SilverAndAsh.Game/Rendering/HudView.cs)). Eine Anzeige für die Aufladung des Nahkampfs hat das HUD nicht; nur die Debug-Version schreibt Tempo, Aufladung und Wartezeiten als Testtext ins Bild ([HostSupport.cs](../../src/SilverAndAsh.Game/HostSupport.cs), `DrawDebugInfo`).
 - **Mitte:** das Fadenkreuz. Bei leerem Magazin steht darunter „Reload [R]“ ([AmmoHint.cs](../../src/SilverAndAsh.Core/Gameplay/AmmoHint.cs)).
+- **Über dem Fadenkreuz** (#1015, #1017): bei einem Mehrfach-Kill „Double kill +25% XP“ und so weiter (erscheint kurz groß), beim Stufenaufstieg darüber größer und länger „Level up!“ ([EventNotices.cs](../../src/SilverAndAsh.Core/Presentation/EventNotices.cs)). Ohne Klang.
 - Ist der Spieler tot, fehlen Waffen und Fadenkreuz.
 
 Außerhalb der Ecken:
 
-- Unter dem Fadenkreuz der Hinweis zum Ziel („[F] …“, auf einem Teleporter der Reisehinweis): [InteractionPrompt.cs](../../src/SilverAndAsh.Game/Rendering/InteractionPrompt.cs). Ein Ziel, das gerade nicht geht, steht gedämpft mit dem Grund („Inventory full“). Die Farbe folgt nie der Stufe der Beute ([InteractionPromptLook.cs](../../src/SilverAndAsh.Core/Presentation/InteractionPromptLook.cs)).
+- Unter dem Fadenkreuz der Hinweis zum Ziel („[F] …“, auf einem Teleporter der Reisehinweis): [InteractionPrompt.cs](../../src/SilverAndAsh.Game/Rendering/InteractionPrompt.cs). Ein Ziel, das gerade nicht geht, steht gedämpft mit dem Grund. Ist für eine Waffe kein Platz frei, heißt es „Swap X for Y“: F tauscht sie gegen die in der Hand. Die Farbe folgt nie der Stufe der Beute ([InteractionPromptLook.cs](../../src/SilverAndAsh.Core/Presentation/InteractionPromptLook.cs)).
 - Beim Heilen steigt „+N“ auf und verblasst, **unten links** (feste Fensterposition in [DamageFeedback.cs](../../src/SilverAndAsh.Game/Rendering/DamageFeedback.cs)). Der Kommentar dort meint noch den Lebensbalken, der heute oben links steht.
 - Bei einem Treffer verdunkelt sich das Bild kurz, bei wenig Leben pulsiert ein dunkelroter Rand, ein neuer Fertigkeitspunkt gibt einen kurzen goldenen Schein ([ScreenEffects.cs](../../src/SilverAndAsh.Core/Presentation/ScreenEffects.cs)).
 - Beim Start eines Laufs steht der Name des Levels 3,5 s groß im Bild ([LevelNameBanner.cs](../../src/SilverAndAsh.Core/Presentation/LevelNameBanner.cs)), aber nie hinter einem Fenster; ebenso die Hinweise zum Ziel ([WorldHintRules.cs](../../src/SilverAndAsh.Core/Presentation/WorldHintRules.cs)).
@@ -27,13 +28,13 @@ Außerhalb der Ecken:
 
 ## Balken und Zeichen über den Gegnern (ist so)
 
-**Lebensbalken** ([EnemyLifeBarLayout.cs](../../src/SilverAndAsh.Core/Presentation/EnemyLifeBarLayout.cs), [EnemyLifeBarView.cs](../../src/SilverAndAsh.Game/Rendering/EnemyLifeBarView.cs)): über jedem lebenden, aufgetauchten Gegner, der höchstens 14 m entfernt ist, vor der Kamera und nicht hinter einer Wand. Er ist von nah breiter als von fern (zwischen 4 und 10 m gleitend). Die Klasse bestimmt das Aussehen ([EnemyClass.cs](../../src/SilverAndAsh.Core/Gameplay/EnemyClass.cs)):
+**Lebensbalken** ([EnemyLifeBarLayout.cs](../../src/SilverAndAsh.Core/Presentation/EnemyLifeBarLayout.cs), [EnemyLifeBarView.cs](../../src/SilverAndAsh.Game/Rendering/EnemyLifeBarView.cs)): nur mit der Einstellung „Enemy health bars“ (ab Werk aus, [Bedienung](bedienung.md)), dann über jedem lebenden, aufgetauchten Gegner, der höchstens 14 m entfernt ist, vor der Kamera und nicht hinter einer Wand. Er ist von nah breiter als von fern (zwischen 4 und 10 m gleitend). Die Klasse bestimmt das Aussehen ([EnemyClass.cs](../../src/SilverAndAsh.Core/Gameplay/EnemyClass.cs)):
 
 | Klasse | Gegner | Balken |
 | --- | --- | --- |
-| Normal | Ghul, Fledermaus | schmaler Eisenrahmen; nur mit der Einstellung „Enemy health bars“ (ab Werk an, [Bedienung](bedienung.md)) |
-| Elite | Ghul-Variante | Goldrahmen mit spitzen Enden und blauem Edelstein; immer |
-| ElitePlus | Gruftwächter | breiter, mit Zierspitzen und orangem Edelstein; immer |
+| Normal | Ghul, Fledermaus | schmaler Eisenrahmen |
+| Elite | Ghul-Variante | Goldrahmen mit spitzen Enden und blauem Edelstein |
+| ElitePlus | Gruftwächter | breiter, mit Zierspitzen und orangem Edelstein |
 | Boss | Gorm | keiner über dem Kopf, sein Balken steht im HUD |
 
 **Statuseffekte:** Über dem Kopf höchstens drei Zeilen mit der Restzeit, am Körper die Form des Effekts; siehe [Statuseffekte](statuseffekte.md).
@@ -60,7 +61,7 @@ X öffnet es, solange ein Bonus wartet, der Spieler lebt und kein anderes Fenste
 
 Zwei Seiten mit Reitern: G öffnet die Ausrüstung, Tab die Karte; die Welt läuft weiter. Rechts steht auf beiden Seiten die Wertetafel („HUNTER“ und „BOONS“).
 
-**Ausrüstungsseite** ([InventoryWindow.cs](../../src/SilverAndAsh.Game/Rendering/InventoryWindow.cs), [MenuLayout.Equipment](../../src/SilverAndAsh.Core/Presentation/MenuLayout.cs)): oben „IN HAND“ (Nahkampfplatz und drei Fernkampfplätze), darunter die Tasche („BAG n / Plätze“), darunter „ITEMS“ mit Name (in der Farbe der Stufe) und Wirkung je Gegenstand; doppelte werden gezählt („x2“). Passen nicht alle, blättert das Mausrad ([InventoryItems.cs](../../src/SilverAndAsh.Core/Presentation/InventoryItems.cs)). Linksklick nimmt eine Waffe in die Hand, Rechtsklick wirft sie ab; die letzte Fernkampfwaffe bleibt („Your last ranged weapon stays“).
+**Ausrüstungsseite** ([InventoryWindow.cs](../../src/SilverAndAsh.Game/Rendering/InventoryWindow.cs), [MenuLayout.Equipment](../../src/SilverAndAsh.Core/Presentation/MenuLayout.cs)): oben „IN HAND“ (Nahkampfplatz und drei Fernkampfplätze), darunter die Tasche („BAG n / Plätze“), darunter „ITEMS“ mit Name (in der Farbe der Stufe) und Wirkung je Gegenstand; doppelte werden gezählt („x2“). Passen nicht alle, blättert das Mausrad ([InventoryItems.cs](../../src/SilverAndAsh.Core/Presentation/InventoryItems.cs)). Linksklick nimmt eine Waffe in die Hand. Unter dem Zeiger steht die Karte der Waffe oder des Gegenstands, dieselbe wie beim Ansehen am Boden ([InventoryCards.cs](../../src/SilverAndAsh.Core/Presentation/InventoryCards.cs)). Aus dem Fenster heraus wird nichts abgelegt: Eine Waffe verlässt den Spieler nur im Tausch mit F. Die weggetauschte Nahkampfwaffe behält am Boden ihre Restwartezeit, die dort nicht weiterläuft; eine Fernkampfwaffe behält ihr Magazin, für ihre Wartezeit gilt dasselbe wie beim Waffenwechsel.
 
 **Kartenseite** ([MapView.cs](../../src/SilverAndAsh.Game/Rendering/MapView.cs)): die entdeckten Räume von oben, Norden oben, durchscheinend, mit Pfeil für Standort und Blick. Die Räume sind nach Art eingefärbt. Türen zeigen ihre Art am Zeichen, nicht nur an der Farbe ([MapDoorSigns.cs](../../src/SilverAndAsh.Core/Presentation/MapDoorSigns.cs)): Holztür schlichtes Quadrat, Eisentür Platte mit vier Nieten, verschlossene Tür Schloss, Bosstür Totenkopf (er bleibt auch bei offener Tür). Versperrte Türen sind grau, offene hell. Dazu ungeöffnete Truhen (mit Schloss, wenn verschlossen) und liegen gelassene Blutfläschchen. Ist noch nichts entdeckt, steht da „This level has no map.“
 

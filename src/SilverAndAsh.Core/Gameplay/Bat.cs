@@ -567,7 +567,7 @@ public sealed class Bat : IEnemy
             return Vector3.Zero;
         }
 
-        var toNext = (ColumnDetour.Around(level, Position, next, BodySizes.Bat.Radius) - Position) with { Y = 0f };
+        var toNext = (_steering.PastSolids(level, Position, next) - Position) with { Y = 0f };
         return Vector3.Normalize(toNext) * _bat.FlySpeed;
     }
 

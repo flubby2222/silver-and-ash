@@ -3,7 +3,7 @@
 Ein Pfeiler ist ein Leitsatz, an dem jede Kampf-Entscheidung gemessen wird. Passt eine Idee zu keinem Pfeiler oder widerspricht sie einem, kommt sie nicht ins Spiel.
 
 - **Stand:** vom Menschen am 2026-12-10 bestätigt („Stimmt alles ganz gut.“), mit einem Vorbehalt zu Pfeiler 4 (Wortlaut in [#1018](https://github.com/flubby2222/silver-and-ash/issues/1018)).
-- **Ergänzt am 2026-12-24** nach der Combo-Fragerunde (Wortlaut an [#1017](https://github.com/flubby2222/silver-and-ash/issues/1017)): die Sätze zu Taumeln und Stun, zur Combo und zum Festhalten. Die Entscheidungen sind vom Menschen, die Formulierungen und Begründungen von der Leitung. Noch nichts davon ist im Spiel; den heutigen Stand zeigt das [Wiki](../wiki/trefferzustaende.md).
+- **Ergänzt am 2026-12-24** nach der Combo-Fragerunde (Wortlaut an [#1017](https://github.com/flubby2222/silver-and-ash/issues/1017)): die Sätze zu Taumeln und Stun, zur Combo und zum Festhalten. Die Entscheidungen sind vom Menschen, die Formulierungen und Begründungen von der Leitung. Im Spiel sind davon die Combo (#1593) sowie der längere Stun samt Gorms Verlangsamung (#1594), noch nicht das Taumeln (#1086); den heutigen Stand zeigt das [Wiki](../wiki/trefferzustaende.md).
 - **Vorlage:** GDC-Vortrag „Dreamscaper: Killer Combat on an Indie Budget“, vom Menschen als Grundlage genannt. Die Übertragung auf Silver & Ash und die Beispiele stammen von der Leitung.
 - **Verwandt:** [trefferzustaende.md](trefferzustaende.md), [ADR 0003](../entscheidungen/0003-online-coop-offenhalten.md).
 

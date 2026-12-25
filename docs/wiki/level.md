@@ -16,8 +16,8 @@ Ein Level ist ein Raster aus Zellen von 2 x 2 m mit je einer Boden- und einer De
 ## Kampfräume, Türen, Gitter (ist so, soweit gelesen)
 
 - Ein Kampfraum kann zur Arena werden: `RoomState.IsSealed` heißt, alle seine Türen sind versperrt, bis die Gegner tot sind. Beim Versiegeln kommen die Gegner aus Boden oder Decke (`balance:difficulty.emergeTime`).
-- Sind alle Gegner tot (und gibt es keine weitere Welle), wird der Raum geräumt (`ClearRooms`): die Gitter heben sich, ein Schlüssel kann in der Mitte liegen, Truhen steigen, und im Bossraum endet der Kampf und die Treppe fährt aus ([Beute](beute.md)). Das Versiegeln selbst (wann es auslöst) ist ungeprüft.
-- Ein Gegner, der näher als `balance:difficulty.playerDistance` an einem Spieler auftauchen würde, taucht in einer anderen Zelle auf ([GameWorld.Rooms.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Rooms.cs), `MoveAwayFromPlayers`).
+- Sind alle Gegner tot (und gibt es keine weitere Welle), wird der Raum geräumt (`ClearRooms`): die Gitter heben sich, ein Schlüssel kann in der Mitte liegen, und im Bossraum endet der Kampf und die Treppe fährt aus ([Beute](beute.md)). Das Versiegeln selbst (wann es auslöst) ist ungeprüft.
+- Ein Gegner, dem ein Spieler während des Auftauchens näher als `balance:difficulty.playerDistance` kommen könnte (schnellster Laufweg eingerechnet: zwei Dashes, der Rest im Sprung), taucht in einer anderen Zelle auf, möglichst mit `balance:difficulty.spacing` zu den anderen Gegnern. Umgesetzt wird er nur im Tick des Verriegelns, solange er noch ganz verborgen ist; danach bleibt er, wo er auftaucht, #1573 ([GameWorld.Rooms.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Rooms.cs), `KeepAwayFromPlayers`).
 - Türen (`balance:doors`): Holztüren, Eisentüren (mit oder ohne Schloss) und die Bossraum-Tür haben eigene Öffnungszeiten; die Zeiten betreffen nach dem Kommentar nur das Bild, der Weg ist sofort frei. Die Bossraum-Tür schlägt zu (`bossCloseTicks`, `bossShutTick`). Gitter vor Arena-Türen (`balance:grates`): Fallzeit `fallTicks`, Hebezeit `liftTicks`, ein steigendes Gitter blockiert, bis es über `blockHeight` ist.
 
 ## Rissige Wände (ist so)
@@ -31,12 +31,15 @@ Nur ein voll aufgeladener Nahkampfschlag mit freier Schlaglinie bricht eine riss
 
 ## Gitter-Reise (Teleporter) (ist so)
 
+- Jede Ebene hat drei Teleporter: im Startraum in der Ecke rechts vom Ausgang, vor der Bosstür und in der Mitte, im Raum mit dem längsten Weg zu den beiden anderen ([Level-Format](../level-format.md), [TeleporterPlacement.cs](../../src/SilverAndAsh.Core/World/TeleporterPlacement.cs)).
 - Ein Teleporter wird freigeschaltet (`Teleporter.IsUnlocked`, wie: ungeprüft). Steht ein Spieler mit den Füßen darauf (`balance:teleporters.radius`, `balance:teleporters.height`), zeigt `TravelChoices` alle freigeschalteten Teleporter mit Zustand: `Here` (dieser), `Ready` (Reise möglich), `Sealed` (liegt in einem versiegelten Raum).
 - Die Reise (`Teleport`, Eingabe `TeleportTo`) geschieht nur von einem freigeschalteten Teleporter zu einem anderen freigeschalteten, bereiten; nicht, wenn der Spieler im selben Tick schlägt oder schießt, und nicht in oder aus einem versiegelten Raum. Alles andere tut nichts. Im Spiel wählt man das Ziel mit T ([Bedienung](bedienung.md)).
+- **Aussehen** (Issue #1575): ein Kreis aus drei Silberspiegeln um eine runde Platte, auf jedem eine Feuerschale. Drei Zustände (`GameWorld.StateOf`): **ruhend** (nicht freigeschaltet: blindes Silber, Asche in den Schalen, kein Licht), **aktiv** (kalte Flammen in den Schalen, Widerschein im Glas) und **im Gebrauch** (ein Spieler steht darauf und könnte reisen: die Flammen stehen hoch, in jedem Spiegel öffnet sich derselbe Gang). In einem versiegelten Raum bleibt er aktiv. Modelle: [TeleporterLook.cs](../../src/SilverAndAsh.Core/Presentation/TeleporterLook.cs), Flammen: [TeleporterFlames.cs](../../src/SilverAndAsh.Core/Presentation/TeleporterFlames.cs).
+- **Ausrichtung:** Im Startraum steht er diagonal in der Ecke, vor der Bosstür schaut er zur Raummitte, in der Mitte der Ebene zum Eingang des Raums. Die Spiegel haben keinen Körper in der Physik: Man kann durch sie hindurchgehen.
 
 ## Brunnen (ist so)
 
-Ein Level hat mit der Chance `balance:well.levelChance` einen Brunnen (vorläufig: jedes Level); man nutzt ihn einmal. Ob der Wurf glückt, entscheidet ein Würfelwurf mit `balance:well.luckChance`; das Glück wird nur erzählt und gehört, gibt noch nichts (Kommentar in balance.json, Issue #438; vorläufig).
+Ein Level hat mit der Chance `balance:well.levelChance` einen Brunnen, sofern ein erlaubter Raum Platz für ihn hat (vorläufig: jedes solche Level); man nutzt ihn einmal. Nie steht er im Startraum (Issue #1571), auch Kampf-, Boss- und Vorraum scheiden aus; ohne Platz in den übrigen Räumen hat das Level keinen. Ob der Wurf glückt, entscheidet ein Würfelwurf mit `balance:well.luckChance`; das Glück wird nur erzählt und gehört, gibt noch nichts (Kommentar in balance.json, Issue #438; vorläufig).
 
 ## Ungeprüft
 

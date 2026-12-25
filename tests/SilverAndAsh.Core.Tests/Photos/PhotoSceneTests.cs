@@ -75,6 +75,24 @@ public class PhotoSceneTests
         Assert.Equal(metres, Vector2.Distance(new(teleporter.Position.X, teleporter.Position.Z), new(setup.World.Player.Position.X, setup.World.Player.Position.Z)), 0.01f);
     }
 
+    // Issue #1575: the scenes show the front of the teleporter, and one shows it in use.
+    [Theory]
+    [InlineData("teleporter-locked-3m", TeleporterState.Dormant)]
+    [InlineData("teleporter-unlocked-10m", TeleporterState.Active)]
+    [InlineData("teleporter-in-use", TeleporterState.InUse)]
+    public void The_teleporter_scenes_show_their_state_from_the_front(string name, TeleporterState state)
+    {
+        var setup = Built(name);
+        setup.Run();
+        var teleporter = setup.World.Teleporters.Single();
+
+        Assert.Equal(state, setup.World.StateOf(teleporter));
+        var toPlayer = setup.World.Player.Position - teleporter.Position;
+        Assert.True(Vector3.Dot(teleporter.Facing, toPlayer with { Y = 0f }) > 0f, $"{name}: the player sees its back");
+        var view = setup.World.Player.View;
+        Assert.True(Vector3.Dot(view.Forward, -teleporter.Facing) > 0.8f, $"{name}: the player looks past it");
+    }
+
     [Fact]
     public void Scenes_of_the_game_show_no_menu()
     {
@@ -97,9 +115,9 @@ public class PhotoSceneTests
         string[] wanted =
         [
             "start-room", "room-combat", "room-corridor", "room-treasure", "room-secret", "room-boss",
-            "ghoul-4m", "ghoul-10m", "bat-4m", "bat-10m", "ghoul-windup", "gorm", "hud-weapons", "inventory", "inventory-items", "inventory-items-scrolled", "map", "map-skillpoint", "map-doors",
+            "ghoul-4m", "ghoul-10m", "bat-4m", "bat-10m", "ghoul-windup", "gorm", "hud-weapons", "inventory", "inventory-items", "inventory-items-scrolled", "inventory-card-weapon", "inventory-card-item", "map", "map-skillpoint", "map-doors",
             "model-probe-4m", "model-probe-10m", "chests-4m", "chests-3m", "chest-unlatching", "chest-reveal-common", "chest-reveal-rare", "chest-reveal-epic", "chest-reveal-vampiric", "chest-reveal-flashing", "chest-first-find-flashing", "chest-first-find-black", "chest-first-find-splinters", "chest-first-find-done", "chest-first-find-weapon-splinters", "chest-first-find-axe-splinters", "showroom-hunter-walk", "showroom-hunter-turn", "pistol-recoil", "pistol-recoil-consecrated", "blade-charged", "blade-swing-half", "blade-swing-full", "club-rest", "club-swing-half", "club-charged", "club-swing-full", "club-charged-release", "showroom-club", "hud-rifle",
-            "bat-screech", "bat-dive", "gorm-swing-windup", "gorm-swing", "gorm-throw-windup", "gorm-phase2", "hud-reload", "hud-texts",
+            "bat-screech", "bat-dive", "gorm-swing-windup", "gorm-swing", "gorm-throw-windup", "gorm-phase2", "gorm-roar-deflect", "hud-reload", "hud-texts",
             "hud-calm", "hud-calm-life-235", "hud-items", "hud-boss", "hud-boss-life-235", "hud-skillpoint", "hud-skillpoints", "hud-pickup",
             "hud-reload-start", "hud-reload-mid", "hud-hit", "hud-lowlife", "hud-skillpoint-glow", "hud-blunderbuss", "hud-melee",
             "rifle-at-wall", "blunderbuss-at-wall",
@@ -108,18 +126,19 @@ public class PhotoSceneTests
             "door-boss", "door-boss-half", "door-boss-open", "door-cracked", "door-sideways-half", "door-level-seed1",
             "door-level-seed2-boss", "door-normal-open-below", "door-barred-open-below", "door-level-barred", "door-level-barred-shut", "door-normal-10m", "door-locked-10m", "door-boss-10m",
             "door-iron", "door-iron-half", "door-iron-open", "door-iron-10m",
+            "door-marks-normal", "door-marks-normal-front", "door-marks-locked", "door-marks-iron", "door-marks-boss", "door-marks-grate", "door-marks-open", // issue #1569
             "cracked-wall-2m", "cracked-wall-4m", "cracked-wall-10m", "cracked-wall-flat", "cracked-wall-a-4m",
             "cracked-wall-b-4m", "cracked-wall-c-4m", "cracked-wall-sideways-4m", "cracked-wall-secret-4m", "cracked-wall-break",
             "cracked-wall-break-dust", "cracked-wall-break-after",
             "showroom-a-corridor", "showroom-a-room", "showroom-b-corridor", "showroom-b-room", "showroom-c-corridor",
             "showroom-c-room", "stairs-4m", "stairs-10m", "well-ready", "well-spent", "well-hint", "well-spent-2m", "well-ready-10m", "well-spent-10m",
             "teleporter-locked-3m", "teleporter-unlocked-3m", "teleporter-locked-10m", "teleporter-unlocked-10m",
-            "teleporter-hint", "menu-travel", "menu-travel-sealed", "room-antechamber",
-            "equipment-rifle", "equipment-common", "equipment-rare", "equipment-epic", "equipment-vampiric", "equipment-axe", "equipment-blade", "equipment-crossbow", "menu-levelup-equipment", "equipment-taken-epic", "equipment-taken-vampiric",
+            "teleporter-in-use", "teleporter-hint", "menu-travel", "menu-travel-sealed", "room-antechamber",
+            "equipment-rifle", "equipment-swap", "equipment-common", "equipment-rare", "equipment-epic", "equipment-vampiric", "equipment-axe", "equipment-blade", "equipment-crossbow", "menu-levelup-equipment", "equipment-taken-epic", "equipment-taken-vampiric",
             "menu-title", "menu-pause", "menu-settings", "menu-settings-gif", "menu-quit", "menu-end", "menu-levelup", "menu-levelup-late",
             "ghoul-shotbody-front", "ghoul-shotbody-side",
             "crossbow-skeleton-rest-4m", "crossbow-skeleton-announce-4m", "crossbow-skeleton-announce-2m",
-            "crypt-warden-rest-4m", "crypt-warden-announce-4m", "crypt-warden-announce-2m", "crypt-warden-enemy-4m", "crypt-warden-enemy-windup", "crypt-warden-swing-hit", "crypt-warden-swing-recovery", "crypt-warden-enemy-hit", "crypt-warden-enemy-hit-critical",
+            "crypt-warden-rest-4m", "crypt-warden-announce-4m", "crypt-warden-announce-2m", "crypt-warden-enemy-4m", "crypt-warden-enemy-windup", "crypt-warden-swing-hit", "crypt-warden-swing-recovery", "crypt-warden-enemy-hit", "crypt-warden-enemy-hit-critical", "crypt-warden-ring-release", "crypt-warden-ring-heal", "crypt-warden-ring-heal-three", "crypt-warden-ring-heal-start", "crypt-warden-ring-heal-warden",
             "wall-pillar-a-corridor", "wall-pillar-a-room", "wall-pillar-b-corridor", "wall-pillar-b-room",
             "wall-pillar-c-corridor", "wall-pillar-c-room",
             "ceiling-arch-a", "ceiling-arch-b", "ceiling-arch-c", "ceiling-arch-sequence",
@@ -155,6 +174,7 @@ public class PhotoSceneTests
             "bat-chilled-4m",
             "gorm-chilled",
             "gorm-loot-4m", "gorm-loot-8m",
+            "gorm-loot-before", // issue #1530
             "ghoul-stunned-10m", "ghouls-chilled-stunned-4m", "ghouls-chilled-stunned-10m", "ghouls-burning-stunned-4m",
             "ghouls-marked-stunned-4m", "ghoul-chilled-and-stunned-4m", "bat-stunned-4m", "gorm-stunned", "gorm-stunned-windup",
             "axe-rest", "axe-swing-04", "axe-swing-end", "axe-charged-release", "showroom-axe", "hud-axe", "course-1-axe",
@@ -173,6 +193,7 @@ public class PhotoSceneTests
             "rest-world", "rest-blade-pistol", "rest-club", "rest-axe", "rest-whip", "rest-rifle", "rest-blunderbuss", "rest-crossbow", "rest-knives", // issue #1067
             "rest-sleeve-blade", "rest-sleeve-club", "rest-sleeve-axe", "rest-sleeve-whip", // issue #1077
             "gorm-stones-early", "gorm-stones-late", // issue #1045
+            "lights-torches", "lights-candles", "lights-chests", "lights-wall-lit", "lights-wall-dark", "lights-crowd", // issue #1409
         ];
 
         Assert.Equal(wanted.Order(), PhotoScenes.All.Select(scene => scene.Name).Order());
@@ -1507,6 +1528,18 @@ public class PhotoSceneTests
 
         Assert.Equal(Equipment.Of(kind), Assert.Single(taken).Piece);
         Assert.Equal([kind], setup.World.Player.Items);
+    }
+
+    [Fact]
+    public void The_life_bar_scenes_show_the_bars_although_the_setting_is_off_as_delivered()
+    {
+        var shown = PhotoScenes.All.Where(scene => scene.Build(Studio()).ShowsEnemyBars).Select(scene => scene.Name);
+
+        Assert.Equal(["ghouls-lifebars-4m", "ghouls-lifebars-10m"], shown);
+
+        var filmed = MotionScenes.All.Where(scene => scene.Build(Studio()).ShowsEnemyBars).Select(scene => scene.Name);
+
+        Assert.Equal(["feedback-kills"], filmed);
     }
 
     private static Vector2 Flat(Vector3 point) => new(point.X, point.Z);
