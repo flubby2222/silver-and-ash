@@ -1,6 +1,6 @@
 # Silberklinge: weiter ausholen, neue Hand (#1583)
 
-Probe des Animationsdesigners vom 2026-12-25. Angenommen („Passt“ zur Klinge, „Ausholen A“ zur Bewegung) und eingebaut: `assets/models/blade_fist.glb`, `blade_fist_hand.glb` und `blade_whole.glb` sind byte-gleich mit `modell/`, die Haltungen stehen in `BladeThrust.cs`. Wortlaut aus dem Spieltest 0.14.0: „aufladung kaum erkennbar – Weiter ausholen“, „Dolch hand sieht funky aus - rework“.
+Probe des Animationsdesigners vom 2026-12-25. Angenommen („Passt“ zur Klinge, „Ausholen A“ zur Bewegung) und eingebaut: `assets/models/blade_fist.glb`, `blade_fist_hand.glb` und `blade_whole.glb` waren byte-gleich mit `modell/` (seit #1657 tragen Klinge und Faust eine neue Textur, siehe `design/proben/grafik/klinge-textur-1657/`), die Haltungen stehen in `BladeThrust.cs`. Wortlaut aus dem Spieltest 0.14.0: „aufladung kaum erkennbar – Weiter ausholen“, „Dolch hand sieht funky aus - rework“.
 
 - `modell/` (Runde 2): `klinge_faust.glb` (neue Klinge mit Hand, 1 488 Dreiecke), `klinge_aermel.glb` (184), `klinge_ganz.glb` (Waffe allein, 270, Knoten `sword` und `hilt` wie `blade_whole.glb`), `klinge.png`. Der Stand der Runde 1 steht in Commit `f8d698ae`.
 - `skripte/klinge.py`: die Waffe selbst (Klinge, Parierstange, Griff, Knauf, Textur); läuft vor `bauen.py`.

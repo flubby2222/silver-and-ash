@@ -39,7 +39,8 @@ SPREIZEN = [70, 235]    # Standard-Kontrast, gilt fuer jeden Eintrag ohne eigene
 # Ein Stueck = ein Eintrag; name = Kennung im Code (WeaponKind/ItemKind), damit das Spiel per Name zuordnet.
 # Die Pfeilrichtung der Modelle ist +z (Muendung/Spitze); "seite" legt sie nach rechts.
 TABELLE = [
-    dict(name="SilverBlade", modell="blade_whole", ansicht="oben", drehung=20),
+    dict(name="SilverBlade", modell="blade_whole", ansicht="oben", drehung=20, waffe=True, hell=.8, spreizen=[40, 225],
+         reihen=["Klingensilber", "Waffe Stahl", "Waffe Holz"]),
     dict(name="Pistol", modell="pistol", ansicht="seite", ohne=["flash"]),
     dict(name="Club", modell="club", ansicht="oben", drehung=20),
     dict(name="Rifle", modell="rifle", ansicht="seite", ohne=["flash", "muzzle"], waffe=True, hell=.8, spreizen=[40, 205],

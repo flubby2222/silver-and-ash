@@ -258,8 +258,9 @@ internal sealed class HudView : IDisposable
         var shadow = ColorOf(_parts.TextShadow);
         foreach (var text in picture.Texts)
         {
-            PixelText.DrawScaled(text.Text, text.X + 1, text.Top + 1, text.Scale, shadow);
-            PixelText.DrawScaled(text.Text, text.X, text.Top, text.Scale, ColorOf(text.Color));
+            var (x, top) = text.DrawnAt(screen.X, screen.Y, camera.Zoom);
+            PixelText.DrawScaled(text.Text, x + 1, top + 1, text.Scale, shadow);
+            PixelText.DrawScaled(text.Text, x, top, text.Scale, ColorOf(text.Color));
         }
 
         foreach (var mark in picture.Marks)

@@ -115,6 +115,42 @@ public class ShrineTests
         Assert.False(swing.Better);
     }
 
+    // The frame of the board is drawn inside its rectangle: the metal takes 5 pixels (board_bottom in menu_tafel.png),
+    // its rivets reach 7 (rivet_bottom).
+    private const int BoardFrame = 7;
+
+    [Theory]
+    [MemberData(nameof(Windows))]
+    public void The_fullest_column_of_values_stays_inside_the_frame_of_the_board(int width, int height)
+    {
+        // Every line there can be: an effect on both weapons in hand (a line of its own each) and every boon.
+        // The starting weapons carry none, so the hands get the club and the crossbow.
+        var world = World();
+        world.Player.EquipMelee(WeaponKind.Club);
+        world.Player.Equip(0, WeaponKind.StakeCrossbow);
+        world.WeaponEffects.Give(WeaponKind.Club, StatusKind.CleansingFlame);
+        world.WeaponEffects.Give(WeaponKind.StakeCrossbow, StatusKind.GraveChill);
+        var page = Layout.Equipment(MenuCanvas.For(width, height), 0);
+        var board = page.Frame.Panels.Single().Rect;
+        var stats = CharacterSheet.Stats(world, world.Player);
+        var boons = Enum.GetValues<Boon>()
+            .Select(boon => new SheetLine($"{BoonTexts.Name(boon)} x99", $"+999 % {BoonTexts.What(boon)}"))
+            .ToList();
+        Assert.Equal(2, stats.Count(line => line.Effect is not null));
+
+        var texts = Layout.Values(page, stats, boons).Select(text => (text.Text, Rect: Layout.Bounds(text))).ToList();
+
+        Assert.Equal(2 + (2 * (stats.Count + boons.Count)), texts.Count);
+        for (var i = 0; i < texts.Count; i++)
+        {
+            var (text, rect) = texts[i];
+            Assert.True(rect.Bottom <= board.Bottom - BoardFrame, $"'{text}' {rect} runs into the frame of {board}");
+            Assert.True(rect.Right <= board.Right - BoardFrame, $"'{text}' {rect} runs into the frame of {board}");
+            Assert.All(texts.Skip(i + 1), other =>
+                Assert.False(rect.Overlaps(other.Rect), $"'{text}' runs into '{other.Text}'"));
+        }
+    }
+
     [Fact]
     public void The_note_names_the_place_the_click_then_really_takes()
     {
