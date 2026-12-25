@@ -39,6 +39,7 @@ public class GeneratorSourcesTests
         ["gehalten_nah.py"] = "close-up pictures for judging",
         ["herz_blatt.py"] = "sheet of pictures for judging",
         ["holzverbau.py"] = "kit for design samples",
+        ["kachel_bausteine.py"] = "library of wall_tiles.py, which notes the sources",
         ["kartenbild.py"] = "reads its own renders",
         ["kartenbild_blatt.py"] = "sheet of pictures for judging",
         ["pillar_kit.py"] = "library; the generators that use it note the sources",
@@ -51,6 +52,8 @@ public class GeneratorSourcesTests
     [InlineData("shock_wave", "catacomb_wall.png", Textures)]
     [InlineData("column_break", "catacomb_wall.png", Textures)]
     [InlineData("warden_r6_auge", "warden_r6.png", Models)]
+    [InlineData("warden_death", "warden_r6.glb", Models)]
+    [InlineData("warden_r6_dunkel", "warden_r6.png", Models)]
     public void The_generator_ran_on_the_picture_in_the_game(string generator, string picture, string checksums)
     {
         var built = Assert.Single(Lines(RepositoryFiles.Find($"tools/models/{generator}_sources.sha256")));

@@ -56,8 +56,8 @@ internal readonly record struct FightChoice(FightGoal Goal, bool Attack, bool Re
 /// <summary>
 /// The bot's whole play, fixed and simple (issues #803, #805): step back from an enemy that draws back for a blow, keep a
 /// ranged weapon's distance, reload only with nobody near, heal when hurt and a vial lies in reach, fight what is in
-/// front of it, otherwise walk the route. No choice of weapon. What it wins is a lower bound of what a
-/// player can do.
+/// front of it, otherwise walk the route. No choice of weapon. What it wins is no lower bound of what a
+/// player can do: it reacts without delay (issue #1514).
 /// </summary>
 internal static class FightPolicy
 {
@@ -146,8 +146,14 @@ internal static class FightPolicy
 /// <summary>Who dealt the last damage: read from the events of the tick, since a hit names no source.</summary>
 internal static class DamageSource
 {
-    /// <summary>The source of a <see cref="PlayerHit"/> among <paramref name="events"/> (one tick), or null without one.</summary>
-    public static string? Of(IEnumerable<GameEvent> events)
+    /// <summary>The source of a hit of the tick <paramref name="world"/> has just played, or null without one.</summary>
+    public static string? Of(GameWorld world) => Of(world.Events, world.Gorm is { State: GormState.Swinging });
+
+    /// <summary>
+    /// The source of a <see cref="PlayerHit"/> among <paramref name="events"/> (one tick), or null without one.
+    /// <paramref name="gormSwinging"/>: Gorm's chain is in the air, which the game reports only when the swing is over.
+    /// </summary>
+    public static string? Of(IEnumerable<GameEvent> events, bool gormSwinging = false)
     {
         var list = events.ToList();
         if (!list.OfType<PlayerHit>().Any())
@@ -163,7 +169,7 @@ internal static class DamageSource
             }
         }
 
-        return "unknown";
+        return gormSwinging ? "Gorm (swing)" : "unknown";
     }
 
     // One line per source: a new one is a new line here. The order matters only where two land in one tick.
@@ -171,7 +177,10 @@ internal static class DamageSource
     [
         (e => e is GhoulStruck { Hit: true }, "ghoul"),
         (e => e is BatBit, "bat"),
+        (e => e is CryptWardenStruck { Hit: true }, "warden (swing)"),
+        (e => e is CryptWardenRingReleased { PlayersHit: > 0 }, "warden (ring)"),
         (e => e is GormSwung { Hit: true }, "Gorm (swing)"),
+        (e => e is GormChargeHit, "Gorm (charge)"),
         (e => e is ShockwaveHit, "Gorm (shockwave)"),
         (e => e is HookHit, "Gorm (hook)"),
         (e => e is StoneHit, "Gorm (stone)"),
