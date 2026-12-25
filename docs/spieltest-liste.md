@@ -10,6 +10,7 @@ Diese Liste sorgt dafür, dass keine Änderung ohne Urteil des Menschen durchrut
 4. **Das Urteil steht wörtlich in der Zeile**, mit Datum. Mögliche Ergebnisse: *passt*, *ändern*, *weg*, *offen*. Eine Zeile ohne Urteil, die eine andere ersetzt hat, bekommt *entfällt*; sie wird nicht mehr abgefragt.
 5. **Bei einem Problem wird sofort gehandelt:** Aus *ändern* oder *weg* macht die Leitung noch am selben Tag ein Issue (oder einen Kommentar am bestehenden) und trägt die Nummer in die Spalte *Folge* ein.
 6. **Erledigte Zeilen** (Urteil *passt*, oder Folge-Issue gemergt und erneut abgefragt) wandern beim Release in den Abschnitt *Erledigt* am Ende.
+7. **Probleme aus einem Spieltest sind vor dem nächsten Release gelöst.** Auftrag vom 2026-12-24, wörtlich: „Wir sollten auch eine regel anlegen, dass alle Probleme aus einem Vorherigen spieltest vor dem nächsten release gelöst sein müssen.“ Jedes Issue aus einem Spieltest-Problem trägt das Label `spieltest`. Der Release-Workflow fragt das als Erstes ab und bricht ab, solange eines offen ist (`tools/release-sperre.ps1`); gelöst heißt gemergt. Eine Ausnahme macht nur der Mensch, je Issue mit dem Label `release-ausnahme`. Neue Ideen, die im selben Spieltest entstehen, sind keine Probleme und tragen das Label nicht (Deutung der Leitung).
 
 Die Liste ersetzt nichts: Stil-Urteile zu Probestücken stehen weiter in [design/abnahmen.md](design/abnahmen.md), die Stationen zum Ausprobieren in der [Prüfstrecke](pruefstrecke.md), Zahlen in [balancing.md](balancing.md).
 
