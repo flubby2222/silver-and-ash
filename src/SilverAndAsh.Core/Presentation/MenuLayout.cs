@@ -265,10 +265,14 @@ public sealed class MenuLayout
     private static readonly string[] ClipRecorderValues = ["Off", "On", "No HUD"];
 
     // Ten rows in the panel as approved with eight: a pitch of 36, so the rows and their cursor are lower than on the
-    // other screens (28 instead of CursorHeight) and keep 8 units of air (issues #1038, #1579). The first row starts and
-    // the last one ends where they did with nine.
+    // other screens (28 instead of CursorHeight) and keep 8 units of air (issues #1038, #1579).
     private const int SettingsRowHeight = 28;
-    private static readonly int[] SettingsRowCentres = [80, 116, 152, 188, 224, 260, 296, 332, 368, 404];
+
+    // "Settings" hangs free under the arch (issue #1631). The rows below moved down with it, a little further than the
+    // heading, so that the notice after F9 still finds room between the two or above (issue #1436). A heading below 23
+    // would reach into that notice's usual line in the wide windows.
+    private const int SettingsHeadingTop = 23;
+    private static readonly int[] SettingsRowCentres = [96, 132, 168, 204, 240, 276, 312, 348, 384, 420];
 
     private readonly Func<string, int, int> _width;
     private readonly int _capHeight;
@@ -388,7 +392,7 @@ public sealed class MenuLayout
         var dy = canvas.OffsetY;
         var panel = new MenuRect(200 + dx, 10 + dy, 454, 456);
         picture.Panels.Add(Arched(panel));
-        picture.Centred("Settings", panel.CentreX, 9 + dy, 3, MenuTextColor.Main);
+        picture.Centred("Settings", panel.CentreX, SettingsHeadingTop + dy, 3, MenuTextColor.Main);
 
         (float Fraction, string Value)[] values =
         [
