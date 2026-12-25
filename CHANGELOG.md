@@ -16,6 +16,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Wandstücke mit echter Tiefe (#1543, vorläufig):** In den Katakomben sind einzelne Wandfelder jetzt Grabnischen, Wandgräber, Einstürze, Wasserspeier, vermauerte Fenster und Schädelfriese; unter niedrigen Decken gibt es eigene niedrige Fassungen. Wo sie stehen, hängt vom Seed ab. Die Wand hält wie vorher auf.
 
 ### Geändert
+- **Neuer Klangmix (#1582, #1565, #1587, #1589):** Gorm, die Bossmusik und die Truhen-Enthüllung sind lauter, alles andere 4 dB leiser. Donnerbüchse und Gewehr haben eigene Schussklänge, Silber klingt heller, und zum Levelaufstieg schlägt eine Glocke.
 - **Waffeneffekte deutlich stärker, Betäubung bremst Gorm (#1594, vorläufig):** Betäubung 1,5 s, Reinigende Flamme 40 Schaden in 4 s, Grabeskälte 40 % für 4 s, Markierung 25 % für 6 s, Lebensraub als Waffeneffekt 5 %. Gorm bleibt von Betäubung nicht mehr stehen, sondern geht 20 % langsamer; sein kurzes Taumeln entfällt, bis #1086 ein eigenes bringt.
 - **Combo beider Hände: zählen statt Schaden (#1593, ersetzt #1016, vorläufig):** Jeder Treffer mit der anderen Hand zählt die Combo eins hoch, über alle Gegner; dieselbe Hand zweimal oder abgelaufene Zeit beendet sie. Ab 5 Treffern gibt jeder Kill 25 % mehr Erfahrung, ab 10 50 %, ab 15 75 %. Nachladen und Aufladen eines Schlags geben Zeit dazu. Mit einem Mehrfach-Kill zusammen gilt der höhere Bonus. Der kritische zweite Treffer mit 150 % Schaden entfällt. Werte unter `combo` in `balance.json`.
 - **Gorm stirbt anders (#1530, vorläufig):** Er sinkt auf die Knie, verliert die Keule und schlägt nach vorn aufs Gesicht (Fassung von Astra), aus jeder Haltung ohne Sprung. Ausrüstung liegt jetzt rechts, Silber links neben der Stelle, an der er stand, Fläschchen und zweites Stück dahinter.
@@ -32,6 +33,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ### Behoben
 - **Wendeltreppe: Geländer bis unten, ohne Pfosten oben (#1586):** Der Handlauf beginnt jetzt an der untersten Stufe und läuft oben ins Kapitell, statt an einem Pfosten zu enden.
+- **Messer und Einschläge schweben nicht mehr (#1613, #1629):** An Türen und Wandnischen liegen Einschlaglöcher, Pflock-Bolzen und Wurfmesser jetzt auf dem, was man sieht. Öffnet sich eine Tür, verschwinden die Stücke, die darin steckten.
 - **Gegner stehen nicht mehr untätig in Sichtweite (#1573, vorläufig):** Ghul, Gruftwächter und Fledermaus bemerken dich, sobald du sie sehen kannst. Beim Auftauchen verschwindet kein Gegner mehr vor deinen Augen, um woanders zu erscheinen.
 - **Gorm: Die Kopfzone folgt beim Brüllen dem gezeichneten Kopf (#1548):** Beim Ducken vorn unten, beim Aufbäumen hinter der Körpermitte; vorher galt der obere Rand seines Körpers. Schaden macht dort seit #1584 kein Treffer mehr, er prallt aber am sichtbaren Kopf ab.
 - **Der Lichtring des Gruftwächters ist zu sehen, wenn er auslöst (#1566):** Eine Welle aus Licht läuft vom Wächter bis an den Rand seines Kreises. Schaden gab es dort auch vorher, nur war er nicht zu erkennen; Werte und Ablauf sind gleich.
