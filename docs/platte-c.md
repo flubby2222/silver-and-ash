@@ -113,11 +113,11 @@ Ein neues Werkzeug, das `dotnet` startet oder Temp-Dateien anlegt, bindet eine d
 - **Wegräumen:**
   - Prüfordner gemergter PRs: `tools/pruefordner-aufraeumen.ps1`, erst mit `-DryRun`. `-Root` ist der Ordner, in dem sie liegen, etwa das eigene Scratchpad oder `.claude/worktrees`. Es behält alles mit ungesicherter Arbeit.
   - Ein Arbeitsordner unseres Repositorys: `git worktree remove <Pfad>`; bei ungesicherter Arbeit weigert sich git.
-  - Ein eigener Klon unter anderem Namen: nur, wenn diese drei Befehle nichts ausgeben, also nichts offen, ungepusht oder beiseitegelegt ist:
+  - Ein eigener Klon unter anderem Namen: nur, wenn diese drei Befehle nichts ausgeben, also nichts offen, ungepusht oder beiseitegelegt ist (`HEAD` zählt auch Commits mit, die auf keinem Branch liegen):
 
     ```powershell
     git -C <Pfad> status --short
-    git -C <Pfad> log --branches --not --remotes --oneline
+    git -C <Pfad> log HEAD --branches --not --remotes --oneline
     git -C <Pfad> stash list
     ```
 

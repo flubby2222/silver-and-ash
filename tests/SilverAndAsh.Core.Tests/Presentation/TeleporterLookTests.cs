@@ -162,7 +162,7 @@ public class TeleporterLookTests
     {
         var names = Enum.GetValues<SilverAndAsh.Core.World.TeleporterSite>().Select(TeleporterLook.PlaceName).ToList();
 
-        Assert.Equal(["Start Hall", "Boss Gate"], names);
+        Assert.Equal(["Start Hall", "Boss Gate", "Midway Hall"], names);
     }
 
     private static readonly VectorComparer VectorTolerance = new();
