@@ -117,6 +117,8 @@ public class MotionSceneTests
             "crypt-warden-death-column", "crypt-warden-death-blow", "crypt-warden-death-ring", // issue #1546
             "feedback-kills", // issue #1015
             "feedback-combo-bright", "feedback-combo-dark", // issue #1017
+            "effect-card-marked-moves", "effect-card-flame-moves", "effect-card-chill-moves", "effect-card-stun-moves", "effect-card-leech-moves",
+            "effect-inventory-moves", "effect-hud-moves", "effect-hud-2-moves", // issue #1580
         ];
 
         Assert.Equal(wanted.Order(), MotionScenes.All.Select(scene => scene.Name).Order());

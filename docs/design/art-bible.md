@@ -592,7 +592,7 @@ Regel für die Betäubung an einem Gegner, im Spiel seit Issue #778 (abgenommen 
 
 - **Doppelte Auflösung, Pixel bleiben sichtbar:** keine Kantenglättung, kein weicher Schatten, Silber in 8 festen Stufen, Bayer-Raster in Verläufen. Schrift „Kapitell“ bleibt Pixelschrift (Kanten mit halben Pixelstufen, aber hart).
 - **Rahmen als Metall-Relief:** in Blender gerendert (Profil aus Fase, Plateau und Stufe, vier Nieten, Licht von oben links), auf harte Pixel heruntergerechnet.
-- **Nieten sind Pflicht (Issue #412, Regel 24):** Ecknieten an allen Rahmen, Reiter zusätzlich etwa alle 80 px, Lebensbalken je eine mittig zwischen zwei langen Strichen, vom Spiel gesetzt (`life_rivet`, seit #1630 auch auf dem oberen Rand: `life_rivet_top`), sodass keine angeschnitten wird; als Relief aus `tools/hud/hud_nieten.py`, nur die sechs Silberstufen. Eckwinkel und Giebel als Rahmenschmuck sind verworfen (die Menütafel behält ihren Giebel). Vorher/Nachher: `design/proben/grafik/hud-nieten-412/blatt-vorher-nachher.png`.
+- **Nieten sind Pflicht (Issue #412, Regel 24):** Ecknieten an allen Rahmen, Reiter zusätzlich etwa alle 80 px, Lebensbalken je eine mittig zwischen zwei langen Strichen, vom Spiel gesetzt (`life_rivet`, seit #1630 auch auf dem oberen Rand: `life_rivet_top`), sodass keine angeschnitten wird; als Relief aus `tools/hud/hud_nieten.py`, nur die sechs Silberstufen. Eckwinkel und Giebel als Rahmenschmuck sind verworfen (der Giebel der Menütafel ist seit #1631 dem Spitzbogen gewichen, siehe *Menüs*). Vorher/Nachher: `design/proben/grafik/hud-nieten-412/blatt-vorher-nachher.png`.
 - **Waffen zeigen überall ihr drehendes 3D-Modell (Regel 32, Issue #838),** im HUD wie auf der Ausrüstungsseite: 35° geneigt, volle Drehung in 5,2 s, Aufleuchten in der Stufenfarbe, auf harte Pixel gerechnet. Flache Waffen-Zeichen gibt es nur noch als Platzhalter für Waffen ohne Modell.
 - **Gegenstände im HUD zeigen am Ende kleine Renderings ihrer 3D-Modelle** (feste Kamera, gleiches Licht für alle, auf harte Pixel gerechnet), keine eigens gezeichneten Zeichen. Bis ein Modell existiert, bleibt das heutige Zeichen als Platzhalter.
 - **Fehlende Modelle:** Gegenstände Flasche, Auge, Stiefel, Rosenkranz, Halfter, Parade, Egel, Aschenherz; Waffen Gewehr, Donnerbüchse (Stand #838). Die Modelle entstehen in eigenen Issues.
@@ -616,6 +616,15 @@ Regel für die Betäubung an einem Gegner, im Spiel seit Issue #778 (abgenommen 
 
 ## Menüs (entschieden, Issue #351)
 
+**Seit dem 25.12.2026 (Issue #1631) gilt für Pausenmenü, Titel, Frage vor dem Beenden, Einstellungen und Reisefenster die gotische Tafel** (Entwurf B aus #1577; Urteil des Menschen zum HUD-Stil: „Wird der neue standard.“). C2 gilt darunter nur noch für Karte und Ausrüstung, bis deren eigenes Issue sie umstellt; die goldene Auswahl-Lanze haben auch sie.
+
+- **Ein Baustein:** `TafelParts` (`Core`) mit den Teilen aus `tools/menu/menue_tafel.py`. Kein Fenster zeichnet einen eigenen Rahmen.
+- **Form:** ein gerader Körper aus dunklem Grund (80 % deckend) mit Silberfassung, darüber ein Spitzbogen. Schmale Tafeln (240) tragen die hohe Lanzette (Anstieg 160), breite (454, 654) einen flachen Bogen (8, 12), damit er in 480 Zeilen Platz hat.
+- **Nieten sind Pflicht:** an den Bogenansätzen, an der Spitze, an den unteren Ecken und an den geraden Seiten etwa alle 130 Einheiten eine (die Seite wird gerundet geteilt, unter 195 Einheiten bleibt sie ohne).
+- **Kopf und Linie:** Die Überschrift (3-fach) steht in der Tafel, darunter eine Silberlinie mit Spitzen (180 breit); bei Einstellungen und Reisefenster trennen die vorhandenen Überschriften.
+- **Auswahl:** die goldene Lanze (spitz an beiden Enden) mit goldener Schrift. Die übrigen Einträge stehen im Titel, im Pausenmenü und bei „Quit?“ hell; in den Einstellungen stehen die Zeilennamen und „Back“ in der gedämpften zweiten Farbe, die Werte hell. Zeilen unter 33 Höhe nehmen die kleine Lanze, gestaucht wird sie nicht.
+- **Pausenmenü:** links, das Spiel bleibt rechts unter einem leichten Schleier sichtbar. Im Bogen vier Spitzbogenfenster aus rotem Glas, jedes ein Viertel des Lebens, von unten gefüllt.
+
 **Gewählt: C2 „Schlank“ (Runde 2); vom Menschen am 18.11.2026 abgenommen.** Er hat nur „C2 Schlank“ gesagt; was er an C2 mag, hat er nicht begründet. Vorlage: `design/proben/grafik/menue/runde2/menue_r2.py` (Fassung `P_SCHLANK`, Blatt `blatt-menue-r2.png`, 854 × 480). C2 ist die Form von C aus Runde 1 (HUD-Silberfassung, Schrift A „Kapitell“), schlanker gesetzt:
 
 - **Schmale, hohe Tafeln:** Halbbreite 120 px, also 240 px breit (Runde 1: 300 px). Einträge im Abstand von 62 px, Cursor 36 px hoch.
@@ -631,7 +640,7 @@ Regel für die Betäubung an einem Gegner, im Spiel seit Issue #778 (abgenommen 
 - **C in der ersten Fassung:** „Menü design C aber noch was eleganter“, also nicht elegant genug. Was „elegant“ heißt, sagte er nicht; die drei Auslegungen in Runde 2 stammen von der Leitung.
 - **C1 „Fein“** und **C3 „Geordnet“** (Runde 2): abgelehnt, Gründe nannte er nicht. Einschätzung des Grafikdesigners, nicht sein Urteil: C1 hat den kleinsten Giebel und wirkt am wenigsten wie C; C3 behält viel Zierrat.
 
-Wer die Menüs später ändert, geht von C2 aus. Die Darstellung im Spiel ist Sache der Umsetzungs-Issues (u. a. #348, #349).
+Wer Karte oder Ausrüstung später ändert, geht von C2 aus, beim Cursor von der goldenen Lanze; für die fünf Fenster oben gilt die gotische Tafel. Die Darstellung im Spiel ist Sache der Umsetzungs-Issues (u. a. #348, #349).
 
 ### Karte und Ausrüstung als ein Menü (Issue #390, vorläufig)
 
@@ -639,4 +648,4 @@ Wer die Menüs später ändert, geht von C2 aus. Die Darstellung im Spiel ist Sa
 - **Werte-Tafel auf beiden Seiten:** „HUNTER“ und „BOONS“ am rechten Bildrand (8 px Abstand, seit Issue #1261; vorher links), ohne Grund, nur mit 1-px-Rahmen in gedämpftem Silber. Sie beginnt im Abstand der HUD-Regel (6 px) unter der linken oberen HUD-Gruppe einschließlich des gelben Hinweises „[X] to level up“ (`MenuLayout.SheetTopUnder`, aus `HudLayout` gerechnet, seit Issue #387 keine feste Zeile mehr) und deckt kein HUD-Teil und keinen HUD-Text zu. Überschriften 2×, Zeilen 1× wie die HUD-Texte, Namen in der zweiten Farbe, Werte in der Hauptfarbe, alle mit Schatten.
 - **Die Seiten stehen links davon:** Karte und Ausrüstungstafel enden 6 px vor der Werte-Tafel, damit nichts sie verdeckt. Links halten sie die obere HUD-Gruppe frei; wo das Bild dafür zu schmal ist (16:10), beginnen sie unter dem Hinweis „[X] to level up“ und sind niedriger.
 - **Fund-Meldung bei offener Seite (vorläufig, seit Issue #1261):** „Picked up …“ steht sonst links unten über den Item-Feldern, dort liegt jetzt die Seite. Solange Karte oder Ausrüstung offen ist, steht sie rechtsbündig (6 px Abstand) über allem, was über der Waffenreihe stehen kann (Patronenzahl, „Consecrated“), und bleibt dort, auch wenn diese fehlen.
-- **Tafeln zu 70 % deckend** (Tafel, Giebel, Reiter, in allen Menüs): Die Szene scheint durch, Schrift und Felder bleiben lesbar. Wird ein Menü damit unlesbar, geht die Deckkraft wieder hoch, nicht die Schrift auf schwarzen Grund.
+- **Tafeln zu 70 % deckend** (Tafel, Giebel, Reiter, auf Karte und Ausrüstung): Die Szene scheint durch, Schrift und Felder bleiben lesbar. Wird ein Menü damit unlesbar, geht die Deckkraft wieder hoch, nicht die Schrift auf schwarzen Grund.

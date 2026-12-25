@@ -24,12 +24,23 @@ public enum MenuTextColor
 /// A text on the menu canvas in the pixel font: left edge, top of the capitals, whole-number enlargement and colour.
 /// The game draws a dark shadow one pixel below and right of it.
 /// </summary>
-public readonly record struct MenuText(string Text, int X, int Top, int Scale, MenuTextColor Color);
+public readonly record struct MenuText(string Text, int X, int Top, int Scale, MenuTextColor Color)
+{
+    /// <summary>The weapon effect whose name ends this text (issue #1580): the name is marked in its colour. Else null.</summary>
+    public StatusKind? Effect { get; init; }
+}
 
 /// <summary>A panel (with the gable over its upper edge or without).</summary>
-public readonly record struct MenuPanel(MenuRect Rect, bool Gable);
+public readonly record struct MenuPanel(MenuRect Rect, bool Gable)
+{
+    /// <summary>
+    /// The arched panel every window but the inventory has (issue #1631): <see cref="Rect"/> is its straight part, the
+    /// arch rises above it (<see cref="TafelParts.Panel"/>).
+    /// </summary>
+    public bool Arched { get; init; }
+}
 
-/// <summary>The silver cursor around a selected entry; the small one for a short word in a row.</summary>
+/// <summary>The cursor around a selected entry, a gold lance (issue #1631); the small one for a short word in a row.</summary>
 public readonly record struct MenuCursor(MenuRect Rect, bool Small);
 
 /// <summary>A slider whose trough starts at <paramref name="Left"/>, filled to <paramref name="Fraction"/> (0 to 1).</summary>
@@ -48,7 +59,14 @@ public sealed record MenuPicture(
     IReadOnlyList<MenuSlider> Sliders,
     IReadOnlyList<MenuTab> Tabs,
     IReadOnlyList<MenuText> Texts,
-    IReadOnlyList<MenuRect> Rows);
+    IReadOnlyList<MenuRect> Rows)
+{
+    /// <summary>The silver rules under headings (issue #1631): their ends, their middle line.</summary>
+    public IReadOnlyList<MenuRect> Rules { get; init; } = [];
+
+    /// <summary>The share of a player's life (0 to 1) shown in the windows of the first panel; null without windows.</summary>
+    public float? Life { get; init; }
+}
 
 /// <summary>The texts in one box of the equipment page: key, name (null for an empty place, which shows "-") and kind.</summary>
 public readonly record struct EquipmentBoxTexts(MenuText Key, MenuText Name, MenuText? Kind);
@@ -136,10 +154,12 @@ public readonly record struct MenuCanvas(int Width, int Height, ScreenRect Scree
 }
 
 /// <summary>
-/// Where the menus draw what (issue #371): the approved design "C2 Slim" (art bible, section "Menus"), 854 x 480, kept
-/// in the middle of the canvas - except the map and equipment pages (issue #390), which stand left of the frame of
-/// values at the right edge of the canvas (issue #1261), with their tabs at the same place on both. Pure arithmetic - the Game project draws the result with the parts of
-/// <see cref="MenuParts"/>. Texts are measured with the width function given, so the layout works with any font.
+/// Where the menus draw what (issue #371), on 854 x 480 (art bible, section "Menus"): the windows in the gothic panel
+/// (issue #1631), kept in the middle of the canvas, and the map and equipment pages in the design "C2 Slim" (issue
+/// #390), which stand left of the frame of values at the right edge of the canvas (issue #1261), with their tabs at
+/// the same place on both. Pure arithmetic - the Game project draws the result with the parts of
+/// <see cref="TafelParts"/> and <see cref="MenuParts"/>. Texts are measured with the width function given, so the
+/// layout works with any font.
 /// </summary>
 public sealed class MenuLayout
 {
@@ -205,6 +225,12 @@ public sealed class MenuLayout
     private const int ColumnWidth = 240;
     private const int ColumnCursorWidth = 208;
     private const int ColumnPadding = 18;
+    private const int PauseLeft = 46;
+    private const int PauseTop = 174;
+    private const int PauseHeight = 292;
+    private const int PauseRowPitch = 48;
+    private const int RuleWidth = 180;
+    private const int RuleThickness = 3;
     private const int EquipmentPadding = 12;
     private const int BoxGap = 6;
     private const int BoxColumns = 4;
@@ -245,10 +271,14 @@ public sealed class MenuLayout
     private static readonly string[] ClipRecorderValues = ["Off", "On", "No HUD"];
 
     // Ten rows in the panel as approved with eight: a pitch of 36, so the rows and their cursor are lower than on the
-    // other screens (28 instead of CursorHeight) and keep 8 units of air (issues #1038, #1579). The first row starts and
-    // the last one ends where they did with nine.
+    // other screens (28 instead of CursorHeight) and keep 8 units of air (issues #1038, #1579).
     private const int SettingsRowHeight = 28;
-    private static readonly int[] SettingsRowCentres = [80, 116, 152, 188, 224, 260, 296, 332, 368, 404];
+
+    // "Settings" hangs free under the arch (issue #1631). The rows below moved down with it, a little further than the
+    // heading, so that the notice after F9 still finds room between the two or above (issue #1436). A heading below 23
+    // would reach into that notice's usual line in the wide windows.
+    private const int SettingsHeadingTop = 23;
+    private static readonly int[] SettingsRowCentres = [96, 132, 168, 204, 240, 276, 312, 348, 384, 420];
 
     private readonly Func<string, int, int> _width;
     private readonly int _capHeight;
@@ -307,38 +337,52 @@ public sealed class MenuLayout
     {
         ArgumentNullException.ThrowIfNull(version);
         var picture = new Builder(this);
-        Column(picture, canvas, TitleItems, top: 204, selected);
-        picture.Centred("Silver & Ash", canvas.Width / 2f, 110 + canvas.OffsetY, 4, MenuTextColor.Main);
+        var centre = canvas.Width / 2f;
+        Column(picture, canvas, TitleItems, centre, top: 204, selected);
+        picture.Centred("Silver & Ash", centre, 140 + canvas.OffsetY, 3, MenuTextColor.Main);
+        picture.Rule(centre, 180 + canvas.OffsetY);
         var text = "v" + version;
         picture.Text(text, canvas.Width - 12 - _width(text, 1), canvas.Height - 12 - _capHeight, 1, MenuTextColor.Quiet);
         return picture.Build();
     }
 
-    /// <summary>The Esc menu: "Paused" over a narrow panel with four entries, the hint below.</summary>
-    public MenuPicture Pause(MenuCanvas canvas, int selected)
+    /// <summary>
+    /// The Esc menu (issue #1631, the design "Pause B"): a tall arched panel at the left, the game beside it; in the arch
+    /// the windows showing <paramref name="life"/> (a player's share of life, 0 to 1), "Paused", four entries, the hint.
+    /// </summary>
+    public MenuPicture Pause(MenuCanvas canvas, int selected, float life = 1f)
     {
         var picture = new Builder(this);
-        var panel = Column(picture, canvas, PauseItems, top: 160, selected);
-        picture.Centred("Paused", canvas.Width / 2f, panel.Y - 72, 3, MenuTextColor.Main);
-        picture.Centred("Esc: back to the game", canvas.Width / 2f, panel.Bottom + 14, 1, MenuTextColor.Quiet);
-        return picture.Build();
+        var body = new MenuRect(PauseLeft + canvas.OffsetX, PauseTop + canvas.OffsetY, ColumnWidth, PauseHeight);
+        picture.Panels.Add(Arched(body));
+        for (var i = 0; i < PauseItems.Count; i++)
+        {
+            var row = new MenuRect(body.CentreX - (ColumnCursorWidth / 2), body.Y + 51 + (i * PauseRowPitch), ColumnCursorWidth, CursorHeight);
+            Entry(picture, row, PauseItems[i], i == selected);
+        }
+
+        picture.Centred("Paused", body.CentreX, body.Y, 3, MenuTextColor.Main);
+        picture.Rule(body.CentreX, body.Y + 34);
+        picture.Centred("Esc: back to the game", body.CentreX, body.Bottom - 28, 1, MenuTextColor.Quiet);
+        return picture.Build() with { Life = Math.Clamp(life, 0f, 1f) };
     }
 
-    /// <summary>The question before quitting: "Quit?" in a small panel, "Cancel" over "Quit", the hint below.</summary>
+    /// <summary>The question before quitting: "Quit?" in the arch, "Cancel" over "Quit", the hint below.</summary>
     public MenuPicture Quit(MenuCanvas canvas, int selected)
     {
         var picture = new Builder(this);
         var centre = canvas.Width / 2f;
-        var panel = new MenuRect(centre - 104, 146 + canvas.OffsetY, 208, 190);
-        picture.Panels.Add(new MenuPanel(panel, Gable: true));
-        picture.Centred("Quit?", centre, panel.Y + 20, 3, MenuTextColor.Main);
+        var body = new MenuRect(centre - (ColumnWidth / 2), 228 + canvas.OffsetY, ColumnWidth, 176);
+        picture.Panels.Add(Arched(body));
+        picture.Centred("Quit?", centre, body.Y - 40, 3, MenuTextColor.Main);
+        picture.Rule(centre, body.Y - 8);
         for (var i = 0; i < QuitItems.Count; i++)
         {
-            var row = new MenuRect(centre - 88, panel.Y + 58 + (i * 56), 176, CursorHeight);
+            var row = new MenuRect(centre - (ColumnCursorWidth / 2), body.Y + 16 + (i * 56), ColumnCursorWidth, CursorHeight);
             Entry(picture, row, QuitItems[i], i == selected);
         }
 
-        picture.Centred("Esc: cancel", centre, panel.Bottom + 14, 1, MenuTextColor.Quiet);
+        picture.Centred("Esc: cancel", centre, body.Bottom - 28, 1, MenuTextColor.Quiet);
         return picture.Build();
     }
 
@@ -352,9 +396,9 @@ public sealed class MenuLayout
         var picture = new Builder(this);
         var dx = canvas.OffsetX;
         var dy = canvas.OffsetY;
-        var panel = new MenuRect(200 + dx, 56 + dy, 454, 378);
-        picture.Panels.Add(new MenuPanel(panel, Gable: true));
-        picture.Centred("Settings", panel.CentreX, panel.Y - 47, 3, MenuTextColor.Main);
+        var panel = new MenuRect(200 + dx, 10 + dy, 454, 456);
+        picture.Panels.Add(Arched(panel));
+        picture.Centred("Settings", panel.CentreX, SettingsHeadingTop + dy, 3, MenuTextColor.Main);
 
         (float Fraction, string Value)[] values =
         [
@@ -406,7 +450,7 @@ public sealed class MenuLayout
             }
         }
 
-        picture.Centred("Left/Right: change    Esc: back", panel.CentreX, panel.Bottom + 12, 1, MenuTextColor.Quiet);
+        picture.Centred("Left/Right: change    Esc: back", panel.CentreX, 446 + dy, 1, MenuTextColor.Quiet);
         return picture.Build();
     }
 
@@ -529,7 +573,7 @@ public sealed class MenuLayout
             foreach (var line in lines)
             {
                 texts.Add(new MenuText(line.Label, left, y, 1, MenuTextColor.Second));
-                texts.Add(new MenuText(line.Value, valueX, y, 1, MenuTextColor.Main));
+                texts.Add(new MenuText(line.Value, valueX, y, 1, MenuTextColor.Main) { Effect = line.Effect });
                 y += SheetLinePitch;
             }
         }
@@ -732,21 +776,21 @@ public sealed class MenuLayout
         return space > 0 ? (name[..space], name[(space + 1)..]) : null;
     }
 
-    // A narrow panel with a gable and one entry per row at the design's pitch; returns the panel.
-    private MenuRect Column(Builder picture, MenuCanvas canvas, IReadOnlyList<string> items, int top, int selected)
+    // A narrow arched panel with one entry per row at the design's pitch.
+    private void Column(Builder picture, MenuCanvas canvas, IReadOnlyList<string> items, float centre, int top, int selected)
     {
-        var centre = canvas.Width / 2f;
         var height = (2 * ColumnPadding) + ((items.Count - 1) * RowPitch) + CursorHeight;
         var panel = new MenuRect(centre - (ColumnWidth / 2), top + canvas.OffsetY, ColumnWidth, height);
-        picture.Panels.Add(new MenuPanel(panel, Gable: true));
+        picture.Panels.Add(Arched(panel));
         for (var i = 0; i < items.Count; i++)
         {
             var row = new MenuRect(centre - (ColumnCursorWidth / 2), panel.Y + ColumnPadding + (i * RowPitch), ColumnCursorWidth, CursorHeight);
             Entry(picture, row, items[i], i == selected);
         }
-
-        return panel;
     }
+
+    // A panel of the windows' common style: its straight part is rect, the arch rises above it (issue #1631).
+    private static MenuPanel Arched(MenuRect rect) => new(rect, Gable: false) { Arched = true };
 
     // One entry: its row for the mouse, the cursor if selected, the word in the middle.
     private void Entry(Builder picture, MenuRect row, string text, bool selected)
@@ -757,7 +801,7 @@ public sealed class MenuLayout
             picture.Cursors.Add(new MenuCursor(row, Small: false));
         }
 
-        picture.Centred(text, row.CentreX, TopFor(row.CentreY, 2), 2, selected ? MenuTextColor.Selected : MenuTextColor.Second);
+        picture.Centred(text, row.CentreX, TopFor(row.CentreY, 2), 2, selected ? MenuTextColor.Selected : MenuTextColor.Main);
     }
 
     // Both tabs from left, top (the top of an open tab); the open page's tab lit, its label gold.
@@ -804,6 +848,12 @@ public sealed class MenuLayout
 
         public List<MenuRect> Rows { get; } = [];
 
+        public List<MenuRect> Rules { get; } = [];
+
+        // The silver rule under a heading, centred on centreX with its middle line on centreY.
+        public void Rule(float centreX, float centreY) =>
+            Rules.Add(new MenuRect(centreX - (RuleWidth / 2), centreY - (RuleThickness / 2f), RuleWidth, RuleThickness));
+
         public void Text(string text, int x, int top, int scale, MenuTextColor color) =>
             Texts.Add(new MenuText(text, x, top, scale, color));
 
@@ -811,6 +861,6 @@ public sealed class MenuLayout
         public void Centred(string text, float centreX, float top, int scale, MenuTextColor color) =>
             Text(text, (int)MathF.Round(centreX - (layout._width(text, scale) / 2f)), (int)MathF.Round(top), scale, color);
 
-        public MenuPicture Build() => new(Panels, Cursors, Sliders, Tabs, Texts, Rows);
+        public MenuPicture Build() => new(Panels, Cursors, Sliders, Tabs, Texts, Rows) { Rules = Rules };
     }
 }
