@@ -139,21 +139,35 @@ Ergebnis hier eintragen, neueste Runde oben.
 
 Alle Werte sind **vorläufig**. Die Chance je Treffer (10 bis 25 %) bleibt.
 
+**Folge für die Fledermaus:** Die Reinigende Flamme macht jetzt 40 Schaden, eine Fledermaus hat 40 Leben. Eine einzige Auslösung tötet sie also immer, wenn die Flamme zu Ende brennt.
+
 **Messung der Betäubungszeit** (`dotnet run tools/stun-uptime.cs`, 10 min Dauerangriff je Zeile auf einen stehenden, unsterblichen Gegner, Seed 1; Zahlen: Anteil der Zeit betäubt):
 
-| Angriff auf den Ghul | heute (Chance der eigenen Seltenheit) | höchste Stufe (25 %) | längste Betäubung am Stück | mit 1,5 s Schonzeit |
-|---|---|---|---|---|
-| Keule, 2 m | 25 % | 50 % | 3,8 s | 18 % |
-| Jagdbeil, 2 m | 33 % | 38 % | 3,2 s | 23 % |
-| Peitsche, 2 m | 37 % | 43 % | 6,6 s | 21 % |
-| Gewehr, 8 m | 14 % | 23 % | 2,9 s | 12 % |
-| Donnerbüchse, 2 m / 4 m / 8 m | **63 %** / 43 % / 12 % | 73 % / 55 % / 19 % | 1,5 s | 36 % / 27 % / 10 % |
-| Armbrust, 8 m | 12 % | 12 % | 1,5 s | 13 % |
-| Wurfmesser, 8 m | 28 % | 28 % | 3,5 s | 22 % |
-| Peitsche und Donnerbüchse, 2 m | **76 %** | 86 % | **10,7 s** | 37 % |
-| Keule und Wurfmesser, 2 m | 43 % | 63 % | 5,5 s | 26 % |
+| Angriff auf den Ghul | Common 10 % | Rare 15 % | Epic 20 % | Legendary 22,5 % | Vampiric 25 % | längste am Stück | mit 1,5 s Schonzeit |
+|---|---|---|---|---|---|---|---|
+| Keule, 2 m | **24,5 %** | 35,3 % | 44 % | 46,7 % | 49,8 % | 3,8 s | 17,6 % |
+| Jagdbeil, 2 m | 16,7 % | 25,5 % | **33,1 %** | 35,3 % | 38,2 % | 3,2 s | 22,5 % |
+| Peitsche, 2 m | 18,6 % | 28,2 % | **37,2 %** | 39,8 % | 43 % | 6,6 s | 20,8 % |
+| Gewehr, 8 m | 9,3 % | **13,7 %** | 19,9 % | 21,1 % | 23 % | 2,9 s | 11,6 % |
+| Donnerbüchse, 2 m | 50,2 % | **63 %** | 69,2 % | 71,4 % | 73,4 % | 1,5 s | 35,6 % |
+| Donnerbüchse, 4 m | 31,2 % | **43,3 %** | 48,8 % | 52,2 % | 55,2 % | 1,5 s | 26,7 % |
+| Donnerbüchse, 8 m | 8,4 % | **11,9 %** | 16,8 % | 17,6 % | 19 % | 1,5 s | 9,9 % |
+| Armbrust, 8 m | 4,9 % | 7,7 % | 10,1 % | 10,9 % | **12,4 %** | 1,5 s | 12,4 % |
+| Wurfmesser, 8 m | 11,5 % | 17,2 % | 23,7 % | 25,8 % | **27,9 %** | 3,5 s | 21,5 % |
+| Peitsche und Donnerbüchse, 2 m | 59,6 % | 73,1 % | 80,8 % | 83,3 % | 85,6 % | 10,7 s | 37,1 % |
+| Keule und Wurfmesser, 2 m | 33,6 % | 46,8 % | 55,7 % | 59,2 % | 63 % | 5,5 s | 26 % |
 
-Beim Gruftwächter gelten dieselben Werte, nur die Donnerbüchse trifft ihn mit mehr Kugeln (2 m: 65 %, 4 m: 60 %, 8 m: 34 %). Die Donnerbüchse würfelt je Kugel: Ihre Betäubung reißt zwar nach 1,5 s ab, kommt aber fast mit jedem Schuss wieder. Zwei Waffen zusammen halten einen Gegner drei Viertel der Zeit fest.
+Fett ist die eigene Stufe der Waffe. Die Stufenspalten geben jeder Waffe die Chance dieser Stufe. Längste Betäubung und Schonzeit rechnen mit den eigenen Chancen der Waffen; bei zwei Waffen gilt dann: Peitsche und Donnerbüchse **75,6 %**, Keule und Wurfmesser **42,9 %** der Zeit betäubt.
+
+Der Gruftwächter kommt auf dieselben Werte, außer bei der Donnerbüchse, die ihn mit mehr Kugeln trifft:
+
+| Angriff auf den Gruftwächter | Common 10 % | Rare 15 % | Epic 20 % | Legendary 22,5 % | Vampiric 25 % | längste am Stück | mit 1,5 s Schonzeit |
+|---|---|---|---|---|---|---|---|
+| Donnerbüchse, 2 m | 53,7 % | **64,6 %** | 71,3 % | 73 % | 74,5 % | 1,5 s | 36,3 % |
+| Donnerbüchse, 4 m | 48,8 % | **59,9 %** | 66,6 % | 68,8 % | 71,3 % | 1,5 s | 34,4 % |
+| Donnerbüchse, 8 m | 23,7 % | **33,6 %** | 41 % | 43,3 % | 45,5 % | 1,5 s | 23,2 % |
+
+Die Donnerbüchse würfelt je Kugel: Ihre Betäubung reißt zwar nach 1,5 s ab, kommt aber fast mit jedem Schuss wieder. Zwei Waffen zusammen halten einen Gegner drei Viertel der Zeit fest.
 
 **Schonzeit (für #1088, hier nicht gebaut):** Eine Sperre von 0,5 bis 2 s nach dem Ende einer Betäubung hält jede einzelne Waffe bei höchstens 36 % (Donnerbüchse: jeder zweite Schuss betäubt nicht), zwei Waffen zusammen bei 36 bis 44 %; bei 1,5 s bleibt jede gemessene Zeile bei höchstens 37 %. 3 s drücken die höchsten Werte auf etwa 25 %. Vorschlag: 1,5 s wie die geplante Schonzeit des Taumelns.
 
