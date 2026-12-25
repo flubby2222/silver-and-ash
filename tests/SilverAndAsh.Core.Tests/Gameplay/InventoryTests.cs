@@ -5,16 +5,16 @@ using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Tests.Gameplay;
 
-/// <summary>The inventory (G): six places, equipping, swapping, dropping, closing (decision record 0008, issue #193).</summary>
+/// <summary>The inventory (G): six places, equipping, swapping, closing (decision record 0008, issue #193).</summary>
 public class InventoryTests
 {
     private static Player NewPlayer() => new(LevelParser.Parse("P"), new Random(0));
 
     private static PlayerInput Toggle => PlayerInput.None with { PressMenu = MenuKey.Equipment };
 
-    private static List<GameEvent> Click(Player player, InventoryPlace place, int index, bool drop = false)
+    private static List<GameEvent> Click(Player player, InventoryPlace place, int index)
     {
-        player.Tick(PlayerInput.None with { InventoryClick = new InventoryClick(place, index, drop) });
+        player.Tick(PlayerInput.None with { InventoryClick = new InventoryClick(place, index) });
         return [.. player.Events];
     }
 
@@ -159,21 +159,41 @@ public class InventoryTests
         Assert.Contains(new WeaponSwitched(player.Id, 1, WeaponKind.Pistol), events);
     }
 
-    [Fact]
-    public void A_right_click_drops_a_weapon_from_the_bag_and_it_lies_on_the_floor()
+    /// <summary>A world where the player has no room for a weapon and looks down at one of <paramref name="lying"/> (issue #1576).</summary>
+    private static GameWorld NoRoomAt(WeaponKind lying)
     {
-        var world = new GameWorld(LevelParser.Parse("P"), 1);
-        world.Player.Stow(WeaponKind.Club);
-        world.Tick(Toggle);
+        var level = LevelParser.Parse("P");
+        var world = new GameWorld(level, 1)
+        {
+            Showroom = new ShowroomExhibits(null, [], [], [new ExhibitWeapon(lying, level.CellCenter(0, 0))], []),
+        };
+        var player = world.Player;
+        for (var slot = 1; slot < Player.RangedSlotCount; slot++)
+        {
+            player.Equip(slot, WeaponKind.Blunderbuss);
+        }
 
-        world.Tick(PlayerInput.None with { InventoryClick = new InventoryClick(InventoryPlace.Bag, 0, Drop: true) });
+        while (player.HasBagRoom)
+        {
+            Assert.True(player.Stow(WeaponKind.Whip));
+        }
 
-        Assert.Null(world.Player.Bag[0]);
-        Assert.Contains(world.Events, gameEvent => gameEvent is WeaponDropped { Kind: WeaponKind.Club });
+        player.Look(PlayerInput.None with { Look = new Vector2(0f, 85f * MathF.PI / 180f / ControlSettings.MouseSensitivity) });
+        return world;
+    }
+
+    [Fact]
+    public void A_weapon_laid_down_in_a_swap_falls_to_the_floor_and_stays_there()
+    {
+        var world = NoRoomAt(WeaponKind.Club);
+
+        world.Tick(PlayerInput.None with { Interact = true });
+
+        Assert.Contains(world.Events, gameEvent => gameEvent is WeaponDropped { Kind: WeaponKind.SilverBlade });
         var lying = Assert.Single(world.WeaponDrops);
-        Assert.Equal(WeaponKind.Club, lying.Kind);
+        Assert.Equal(WeaponKind.SilverBlade, lying.Kind);
 
-        // It falls to the floor and stays there; walking over it does not take it (that is F, with #194).
+        // It stays there; walking over it does not take it (that is F, with #194).
         for (var tick = 0; tick < 120; tick++)
         {
             world.Tick(PlayerInput.None);
@@ -181,23 +201,23 @@ public class InventoryTests
 
         Assert.Single(world.WeaponDrops);
         Assert.Equal(world.Level[0, 0].FloorHeight, world.WeaponDrops[0].Position.Y, 3);
-        Assert.Null(world.Player.Bag[0]);
+        Assert.Equal(WeaponKind.Club, world.Player.Melee);
+        Assert.DoesNotContain(WeaponKind.SilverBlade, world.Player.Bag.OfType<WeaponKind>());
     }
 
     [Fact]
-    public void A_right_click_drops_an_equipped_ranged_weapon_and_the_next_one_comes_into_the_hand()
+    public void A_swap_puts_the_ranged_weapon_from_the_floor_into_the_hand()
     {
-        var player = OpenPlayer();
-        player.Equip(2, WeaponKind.Rifle);
+        var world = NoRoomAt(WeaponKind.Rifle);
+        var player = world.Player;
 
-        var events = Click(player, InventoryPlace.Ranged, 0, drop: true);
+        world.Tick(PlayerInput.None with { Interact = true });
 
-        Assert.Null(player.RangedSlots[0]);
-        Assert.Equal(2, player.SelectedSlot);
+        Assert.Equal(0, player.SelectedSlot);
         Assert.Equal(WeaponKind.Rifle, player.Ranged.Kind);
-        Assert.Contains(events, gameEvent => gameEvent is WeaponDropped { Kind: WeaponKind.Pistol } dropped
-            && dropped.PlayerId == player.Id && dropped.Position == player.Position);
-        Assert.Contains(new WeaponSwitched(player.Id, 2, WeaponKind.Rifle), events);
+        Assert.Contains(world.Events, gameEvent => gameEvent is WeaponDropped { Kind: WeaponKind.Pistol } dropped
+            && dropped.PlayerId == player.Id);
+        Assert.Contains(new WeaponSwitched(player.Id, 0, WeaponKind.Rifle), world.Events);
     }
 
     private static readonly PlayerInput Forward = PlayerInput.None with { Move = new Vector2(0f, 1f) };
@@ -313,27 +333,25 @@ public class InventoryTests
     }
 
     [Fact]
-    public void A_dropped_ranged_weapon_keeps_its_magazine()
+    public void A_ranged_weapon_laid_down_in_a_swap_keeps_its_magazine()
     {
-        var world = new GameWorld(LevelParser.Parse("P"), 1);
-        world.Player.Equip(1, WeaponKind.Rifle);
-        var rifle = world.Player.RangedSlots[1]!;
-        rifle.Magazine.TryTake();
-        world.Tick(Toggle);
+        var world = NoRoomAt(WeaponKind.Rifle);
+        var pistol = world.Player.Ranged;
+        pistol.Magazine.TryTake();
 
-        world.Tick(PlayerInput.None with { InventoryClick = new InventoryClick(InventoryPlace.Ranged, 1, Drop: true) });
+        world.Tick(PlayerInput.None with { Interact = true });
 
         var lying = Assert.Single(world.WeaponDrops);
-        Assert.Same(rifle, lying.Ranged);
-        Assert.Equal(rifle.Magazine.Size - 1, lying.Ranged!.Magazine.Rounds);
+        Assert.Same(pistol, lying.Ranged);
+        Assert.Equal(pistol.Magazine.Size - 1, lying.Ranged!.Magazine.Rounds);
     }
 
     [Fact]
-    public void The_last_ranged_weapon_cannot_be_dropped()
+    public void A_click_on_an_equipped_ranged_weapon_leaves_it_in_the_hand()
     {
         var player = OpenPlayer();
 
-        var events = Click(player, InventoryPlace.Ranged, 0, drop: true);
+        var events = Click(player, InventoryPlace.Ranged, 0);
 
         Assert.Equal(WeaponKind.Pistol, player.Ranged.Kind);
         Assert.Same(player.RangedSlots[0], player.Ranged);
@@ -345,7 +363,7 @@ public class InventoryTests
     {
         var player = OpenPlayer();
 
-        var events = Click(player, InventoryPlace.Melee, 0, drop: true);
+        var events = Click(player, InventoryPlace.Melee, 0);
 
         Assert.Equal(WeaponKind.SilverBlade, player.Melee);
         Assert.DoesNotContain(events, gameEvent => gameEvent is WeaponDropped);
@@ -357,10 +375,9 @@ public class InventoryTests
         var player = OpenPlayer();
 
         Click(player, InventoryPlace.Bag, 0);
-        Click(player, InventoryPlace.Bag, 0, drop: true);
         Click(player, InventoryPlace.Bag, Player.InventorySlotCount);
-        Click(player, InventoryPlace.Ranged, -1, drop: true);
-        Click(player, InventoryPlace.Ranged, 1, drop: true);
+        Click(player, InventoryPlace.Ranged, -1);
+        Click(player, InventoryPlace.Ranged, 1);
 
         Assert.All(player.Bag, place => Assert.Null(place));
         Assert.Equal(WeaponKind.Pistol, player.Ranged.Kind);
