@@ -28,7 +28,7 @@ public sealed partial class GameWorld
         var told = taker.Events.Count;
         taker.SwapIntoHand(piece.Weapon!.Value, null, taker.Position);
         var left = taker.Events.Skip(told).OfType<WeaponDropped>().Single();
-        _equipmentDrops.Add(new WeaponDrop(_nextEquipmentDropId++, left.Kind, left.Position, left.Ranged));
+        _equipmentDrops.Add(new WeaponDrop(_nextEquipmentDropId++, left.Kind, left.Position, left.Ranged, left.Wait));
     }
 
     /// <summary>
@@ -59,7 +59,7 @@ public sealed partial class GameWorld
 
     // Takes a piece the way F takes it from the floor: an item always, a weapon with PickUp (ranged place first, then
     // the bag). The one rule for the floor and for Give.
-    private static bool Receive(Player taker, Equipment piece, RangedWeapon? ranged)
+    private static bool Receive(Player taker, Equipment piece, RangedWeapon? ranged, Cooldown? wait = null)
     {
         if (piece.Item is { } item)
         {
@@ -67,7 +67,7 @@ public sealed partial class GameWorld
             return true;
         }
 
-        return taker.PickUp(piece.Weapon!.Value, ranged);
+        return taker.PickUp(piece.Weapon!.Value, ranged, wait);
     }
 
     // Only a player of this world may be changed through it.

@@ -99,6 +99,131 @@ public class WeaponSwapTests
         Assert.Single(world.Events.OfType<ReloadCancelled>());
     }
 
+    private static readonly int BladeWait = SimulationClock.SecondsToTicks(Balance.Default.Blade.Cooldown);
+    private static readonly PlayerInput HoldMelee = PlayerInput.None with { Melee = true };
+    private static readonly PlayerInput PullTrigger = PlayerInput.None with { Shoot = true };
+
+    /// <summary>Runs <paramref name="inputs"/> through the world tick by tick and returns everything that happened.</summary>
+    private static List<GameEvent> Run(GameWorld world, params PlayerInput[] inputs)
+    {
+        var events = new List<GameEvent>();
+        foreach (var input in inputs)
+        {
+            world.Tick(input);
+            events.AddRange(world.Events);
+        }
+
+        return events;
+    }
+
+    private static PlayerInput[] Idle(int ticks) => [.. Enumerable.Repeat(PlayerInput.None, ticks)];
+
+    [Theory]
+    [InlineData(0)]     // F, F at once
+    [InlineData(600)]   // the blade lies far longer than its wait
+    public void A_struck_melee_weapon_swapped_away_and_back_is_still_waiting(int idle)
+    {
+        var world = NoRoomAt(WeaponKind.Club);
+        var player = world.Player;
+        Assert.Single(Run(world, HoldMelee, PlayerInput.None).OfType<MeleeSwung>());
+        var wait = player.MeleeCooldown;
+
+        world.Tick(PressF);
+        var leftAt = wait.RemainingSeconds;
+        Assert.Equal((BladeWait - 1) * SimulationClock.SecondsPerTick, leftAt, 5);
+        Assert.True(player.MeleeCooldown.IsReady, "the club was never struck");
+        Run(world, Idle(idle));
+        Assert.Equal(leftAt, wait.RemainingSeconds);
+        world.Tick(PressF);
+
+        Assert.Equal(WeaponKind.SilverBlade, player.Melee);
+        Assert.Equal(leftAt, player.MeleeCooldown.RemainingSeconds);
+        var events = Run(world, HoldMelee, PlayerInput.None);
+        Assert.DoesNotContain(events, gameEvent => gameEvent is MeleeChargeStarted or MeleeSwung);
+    }
+
+    [Fact]
+    public void A_struck_melee_weapon_still_waits_when_it_is_taken_back_into_the_bag()
+    {
+        // The bag is full with a pistol among its weapons, ranged places are free: the blade is swapped away, the pistol
+        // then goes into a ranged place, and the blade is taken up again into the freed bag place (issue #1576).
+        var world = new GameWorld(LevelParser.Parse(Map), 1)
+        {
+            Showroom = new ShowroomExhibits(null, [], [], [new ExhibitWeapon(WeaponKind.Club, Feet)], []),
+        };
+        var player = world.Player;
+        Assert.True(player.Stow(WeaponKind.Pistol));
+        while (player.HasBagRoom)
+        {
+            Assert.True(player.Stow(WeaponKind.Whip));
+        }
+
+        player.Look(PlayerInput.None with { Look = new Vector2(0f, 85f * MathF.PI / 180f / ControlSettings.MouseSensitivity) });
+        var toggle = PlayerInput.None with { PressMenu = MenuKey.Equipment };
+        static PlayerInput ClickBag(int index) => PlayerInput.None with { InventoryClick = new InventoryClick(InventoryPlace.Bag, index) };
+        Run(world, HoldMelee, PlayerInput.None);
+        var wait = player.MeleeCooldown;
+        world.Tick(PressF);
+        var leftAt = wait.RemainingSeconds;
+        Run(world, toggle, ClickBag(0), toggle);
+        Assert.True(player.HasBagRoom);
+
+        world.Tick(PressF);
+        Assert.Equal(WeaponKind.SilverBlade, player.Bag[0]);
+        Assert.Empty(world.EquipmentDrops);
+        Run(world, toggle, ClickBag(0));
+
+        Assert.Equal(WeaponKind.SilverBlade, player.Melee);
+        Assert.Same(wait, player.MeleeCooldown);
+        // Only the tick of the click counts down again, in the hand.
+        Assert.Equal(leftAt - SimulationClock.SecondsPerTick, player.MeleeCooldown.RemainingSeconds, 5);
+        Assert.False(player.MeleeCooldown.IsReady);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(600)]
+    public void A_ranged_weapon_swapped_away_and_back_after_a_shot_is_still_waiting(int idle)
+    {
+        var world = NoRoomAt(WeaponKind.Rifle);
+        var player = world.Player;
+        var pistol = player.Ranged;
+        Assert.Single(Run(world, PullTrigger).OfType<ShotFired>());
+
+        world.Tick(PressF);
+        Run(world, Idle(idle));
+        world.Tick(PressF);
+
+        Assert.Same(pistol, player.Ranged);
+        Assert.False(pistol.Cooldown.IsReady);
+        Assert.Empty(Run(world, PullTrigger).OfType<ShotFired>());
+        Assert.Equal(pistol.Magazine.Size - 1, pistol.Magazine.Rounds);
+    }
+
+    [Fact]
+    public void A_swap_finishes_no_reload_and_shortens_none()
+    {
+        var world = NoRoomAt(WeaponKind.Rifle);
+        var player = world.Player;
+        var pistol = player.Ranged;
+        var full = SimulationClock.SecondsToTicks(Balance.Default.Ranged(WeaponKind.Pistol).ReloadTime);
+        Assert.True(pistol.Magazine.TryTake());
+        Run(world, [PlayerInput.None with { Reload = true }, .. Idle(full / 2)]);
+
+        world.Tick(PressF);
+        Run(world, Idle(full * 2));
+        world.Tick(PressF);
+
+        Assert.Same(pistol, player.Ranged);
+        Assert.False(pistol.Magazine.IsReloading);
+        Assert.Equal(pistol.Magazine.Size - 1, pistol.Magazine.Rounds);
+        // The next reload starts from nothing and takes its full time.
+        Run(world, [PlayerInput.None with { Reload = true }, .. Idle(full - 2)]);
+        Assert.Equal(pistol.Magazine.Size - 1, pistol.Magazine.Rounds);
+        Run(world, Idle(2));
+        Assert.Equal(pistol.Magazine.Size, pistol.Magazine.Rounds);
+    }
+
     [Fact]
     public void A_weapon_swapped_out_of_a_piece_over_a_chest_hovers_where_that_one_did()
     {

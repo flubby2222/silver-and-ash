@@ -70,9 +70,10 @@ public sealed partial class Player
     /// <summary>
     /// Puts <paramref name="kind"/> into the first free place of the <see cref="Bag"/> as it was taken from the floor:
     /// a ranged one as <paramref name="ranged"/>, with the magazine it was dropped with - or ready and full if it comes
-    /// without one (from a chest). Returns false (and keeps nothing) if all places are taken.
+    /// without one (from a chest). A melee one keeps the <paramref name="wait"/> it was left with. Returns false (and keeps
+    /// nothing) if all places are taken.
     /// </summary>
-    internal bool Stow(WeaponKind kind, RangedWeapon? ranged)
+    internal bool Stow(WeaponKind kind, RangedWeapon? ranged, Cooldown? wait = null)
     {
         if (ranged is not null && ranged.Kind != kind)
         {
@@ -90,7 +91,7 @@ public sealed partial class Player
             return false;
         }
 
-        _bag[free] = new BagEntry(kind, ranged);
+        _bag[free] = new BagEntry(kind, ranged, wait);
         return true;
     }
 
@@ -105,15 +106,16 @@ public sealed partial class Player
     /// <summary>
     /// Takes weapon <paramref name="kind"/> from the floor (issue #434): a ranged one goes straight into the first free
     /// ranged place - the weapon in the hand stays the same - otherwise, like a melee one, into the <see cref="Bag"/>
-    /// (<see cref="Stow(WeaponKind, RangedWeapon?)"/>). <paramref name="ranged"/> is the weapon with the magazine it was
-    /// dropped with, or null (ready and full). Returns false (and keeps nothing) if there is no room.
+    /// (<see cref="Stow(WeaponKind, RangedWeapon?, Cooldown?)"/>). <paramref name="ranged"/> is the weapon with the magazine
+    /// it was dropped with, or null (ready and full); <paramref name="wait"/> is what a melee one had left of its wait, or
+    /// null (ready). Returns false (and keeps nothing) if there is no room.
     /// </summary>
-    internal bool PickUp(WeaponKind kind, RangedWeapon? ranged)
+    internal bool PickUp(WeaponKind kind, RangedWeapon? ranged, Cooldown? wait = null)
     {
         var free = Array.IndexOf(_rangedSlots, null);
         if (free < 0 || Weapons.Info(kind).Hand != WeaponHand.Ranged)
         {
-            return Stow(kind, ranged);
+            return Stow(kind, ranged, wait);
         }
 
         if (ranged is not null && ranged.Kind != kind)
@@ -129,9 +131,11 @@ public sealed partial class Player
     /// F on weapon <paramref name="kind"/> while there is no room for it (issue #1576): it goes into the hand and the one
     /// from there is told as <see cref="WeaponDropped"/> at <paramref name="place"/> - no weapon leaves a player in any
     /// other way. A melee weapon takes the place of the melee one, a ranged one that of the ranged one in the hand, with
-    /// the magazine it brings (<paramref name="ranged"/>, or ready and full); the one laid down keeps its magazine.
+    /// the magazine it brings (<paramref name="ranged"/>, or ready and full). A swap shortens no wait: the one laid down
+    /// keeps its magazine and what is left of its wait (issue #1146), and the one taken up brings its own - for a melee
+    /// weapon as <paramref name="wait"/>. A reload breaks off, as on a weapon switch.
     /// </summary>
-    internal void SwapIntoHand(WeaponKind kind, RangedWeapon? ranged, Vector3 place)
+    internal void SwapIntoHand(WeaponKind kind, RangedWeapon? ranged, Vector3 place, Cooldown? wait = null)
     {
         if (ranged is not null && ranged.Kind != kind)
         {
@@ -140,8 +144,8 @@ public sealed partial class Player
 
         if (Weapons.Info(kind).Hand == WeaponHand.Melee)
         {
-            _events.Add(new WeaponDropped(Id, Melee, place));
-            EquipMelee(kind);
+            _events.Add(new WeaponDropped(Id, Melee, place, Wait: MeleeCooldown));
+            EquipMelee(kind, wait);
             return;
         }
 

@@ -111,9 +111,11 @@ public sealed record WeaponSwitched(int PlayerId, int Slot, WeaponKind Kind) : G
 
 /// <summary>
 /// Player <paramref name="PlayerId"/> left <paramref name="Kind"/> at <paramref name="Position"/> in a swap for a weapon from
-/// there (issue #1576); a ranged one comes as <paramref name="Ranged"/>, with its magazine.
+/// there (issue #1576); a ranged one comes as <paramref name="Ranged"/>, with its magazine and wait, a melee one with what
+/// is left of its wait as <paramref name="Wait"/>.
 /// </summary>
-public sealed record WeaponDropped(int PlayerId, WeaponKind Kind, Vector3 Position, RangedWeapon? Ranged = null) : GameEvent;
+public sealed record WeaponDropped(
+    int PlayerId, WeaponKind Kind, Vector3 Position, RangedWeapon? Ranged = null, Cooldown? Wait = null) : GameEvent;
 
 /// <summary>
 /// A shot of the ranged weapon <paramref name="Weapon"/> hit a wall, a column, the floor or the ceiling at

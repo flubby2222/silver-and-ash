@@ -112,7 +112,7 @@ public sealed partial class GameWorld
     private void Take(EquipmentDrop drop, Player taker)
     {
         var swapped = drop is WeaponDrop full && !taker.HasRoomFor(full.Kind) ? full : null;
-        if (swapped is null && !Receive(taker, drop.Piece, (drop as WeaponDrop)?.Ranged))
+        if (swapped is null && !Receive(taker, drop.Piece, (drop as WeaponDrop)?.Ranged, (drop as WeaponDrop)?.Wait))
         {
             return;
         }
@@ -133,13 +133,13 @@ public sealed partial class GameWorld
     private void Swap(WeaponDrop drop, Player taker)
     {
         var told = taker.Events.Count;
-        taker.SwapIntoHand(drop.Kind, drop.Ranged, drop.Position);
+        taker.SwapIntoHand(drop.Kind, drop.Ranged, drop.Position, drop.Wait);
         foreach (var gameEvent in taker.Events.Skip(told).ToList())
         {
             _events.Add(gameEvent);
             if (gameEvent is WeaponDropped dropped)
             {
-                var left = new WeaponDrop(_nextEquipmentDropId++, dropped.Kind, dropped.Position, dropped.Ranged);
+                var left = new WeaponDrop(_nextEquipmentDropId++, dropped.Kind, dropped.Position, dropped.Ranged, dropped.Wait);
                 if (drop.Hovers)
                 {
                     left.BeginReveal(drop.ChestId, 0);
