@@ -120,7 +120,7 @@ internal static class InventoryWindow
 
         foreach (var line in page.Items)
         {
-            MenuArt.DrawText(line.Name, TierColours.Of(line.Tier, seconds));
+            MenuArt.DrawText(line.Name, TierColours.Lettering(line.Tier, TierColours.Of(line.Tier, seconds)));
             MenuArt.DrawText(line.Effect);
         }
 
@@ -168,7 +168,7 @@ internal static class InventoryWindow
             MenuArt.DrawText(rest with { Color = nameColor });
         }
 
-        MenuArt.DrawText(texts.Kind, frame);
+        MenuArt.DrawText(texts.Kind, TierColours.Lettering(info.Tier, frame));
         var tile = texts.Tile;
         MenuArt.Hud?.DrawWeaponTile(held, TileOf(place), new HudRect((int)tile.X, (int)tile.Y, (int)tile.Width, (int)tile.Height));
     }
