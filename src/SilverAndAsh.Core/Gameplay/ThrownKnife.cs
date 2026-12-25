@@ -23,6 +23,7 @@ public sealed class ThrownKnife
         Direction = direction;
         Flight = flight;
         RangeLeft = range;
+        Range = range;
     }
 
     /// <summary>Number within its world (events and the stuck knife carry the same one).</summary>
@@ -54,6 +55,9 @@ public sealed class ThrownKnife
 
     /// <summary>Metres it may still fly.</summary>
     public float RangeLeft { get; internal set; }
+
+    // The metres it may fly from the hand.
+    internal float Range { get; }
 
     internal Player Thrower { get; }
 
@@ -184,12 +188,13 @@ internal sealed class ThrownKnives
                 continue;
             }
 
+            var flown = knife.Range - knife.RangeLeft + (stone?.Distance ?? 0f);
             knife.RangeLeft = 0f;
             Stick(stuck, knife.Flight.StuckMax);
             events.Add(new KnifeStuck(stuck.Id, knife.ThrowerId, stuck.Weapon, stuck.Point, stuck.Direction, stuck.TargetId) { Place = stuck.Point });
             if (stone is { } wall)
             {
-                events.Add(new BulletImpact(wall.Point, wall.Normal, stuck.Weapon) { Direction = stuck.Direction });
+                events.Add(new BulletImpact(wall.Point, wall.Normal, stuck.Weapon) { Direction = stuck.Direction, Flown = flown });
             }
         }
 

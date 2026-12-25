@@ -40,6 +40,7 @@ public static class CharacterSheet
             new("Stamina regen", Percent(player.Stamina.RegenMultiplier)),
             .. WeaponLines(world, new("Melee", Text($"{meleeDamage}  {Weapons.Info(player.Melee).Name}")), player.Melee),
             .. WeaponLines(world, new("Ranged", Text($"{perShot}  {player.Ranged.Info.Name}")), player.Ranged.Kind),
+            new("Crit damage", Percent(player.CritDamage)),
             new("Speed", Text($"{player.WalkSpeed:0.#} m/s")),
             new("Experience", Percent(player.ExperienceMultiplier)),
         ];
@@ -86,6 +87,14 @@ public static class CharacterSheet
     /// <summary>One body hit, uncharged, of <paramref name="weapon"/> with <paramref name="damageBoons"/> damage boons.</summary>
     internal static int HitDamage(GameWorld world, Weapon weapon, int baseDamage, int damageBoons) =>
         world.DamageRules.Calculate(new Hit(weapon, HitZone.Body, baseDamage, DamageBoons: damageBoons)).Amount;
+
+    /// <summary>
+    /// What one head hit, uncharged, of <paramref name="weapon"/> does for <paramref name="player"/> (issue #1551) - with
+    /// their damage boons and critical damage, through the same rules as a real hit.
+    /// </summary>
+    internal static int HeadHitDamage(GameWorld world, Player player, Weapon weapon, int baseDamage) =>
+        world.DamageRules.Calculate(new Hit(
+            weapon, HitZone.Head, baseDamage, DamageBoons: player.BoonCount(Boon.Damage), CritDamage: player.CritDamage)).Amount;
 
     internal static string Percent(float multiplier) => Text($"{multiplier * 100f:0.#} %");
 

@@ -107,15 +107,17 @@ Die Palette steht in [`assets/palette/hauptpalette.json`](../../assets/palette/h
 
 **Aufbau der Datei:** `grund` und `akzent` mit je Reihe Name, Farben und Verwendung bzw. Zweck; `katakomben` ist die Auswahl der Katakomben-Texturen (Stein, Holz 1–4, Eisen 1–3, Haut/Knochen 6–7, 24 Farben); `stufenfarben` sind die festen Ankerpunkte der Beute. Die Reihen außer Stein haben 8 Stufen (dunkel nach hell, Farbton-Verschiebung), Methode wie bei Slynyrd „Pixelblog 1: Color Palettes“.
 
-**Stufenfarben der Beute** (Issue #1305, vorläufig bis zur Abnahme durch den Menschen; festgelegt in [`TierLooks.cs`](../../src/SilverAndAsh.Core/Presentation/TierLooks.cs), gezeichnet über [`TierColours.cs`](../../src/SilverAndAsh.Game/Rendering/TierColours.cs); die Palette übernimmt sie genau als `stufenfarben`). Sie färben Leuchten, Bodenschein, Funken, Ausrüstungskarte und Hinweistext:
+**Stufenfarben der Beute** (Satz B aus Probe [#1311](https://github.com/flubby2222/silver-and-ash/issues/1311), vom Menschen am 2026-12-20 gewählt, eingebaut mit [#1556](https://github.com/flubby2222/silver-and-ash/issues/1556); einzige Quelle ist [`TierLooks.cs`](../../src/SilverAndAsh.Core/Presentation/TierLooks.cs), gezeichnet über [`TierColours.cs`](../../src/SilverAndAsh.Game/Rendering/TierColours.cs); die Palette übernimmt sie genau als `stufenfarben`). Sie färben das Aufleuchten der Beute, Bodenschein, Funken, Karte, Inventar, Waffenbild im HUD, das Licht der sich öffnenden Kiste (vor dem ersten Schlag schon grün) und die Steine der Lebensbalken (Elite = Rare, Elite plus = Legendary):
 
 | Stufe | Farbe | RGB |
 |---|---|---|
-| Common | Grün | 84, 140, 72 |
-| Rare | Blau | 64, 112, 190 |
-| Epic | Violett | 128, 72, 176 |
-| Legendary | Orange | 214, 120, 40 (noch ohne Ausrüstung) |
-| Vampiric | Blutrot | 150, 20, 30 bis 200, 30, 40 (pulsiert) |
+| Common | Grün | 96, 170, 104 |
+| Rare | Blau | 40, 82, 170 (Schrift: 173, 196, 238) |
+| Epic | Violett | 174, 119, 209 |
+| Legendary | Orange | 234, 128, 38 (noch ohne Ausrüstung) |
+| Vampiric | Blutrot | 175, 25, 35 bis 225, 58, 48 (pulsiert) |
+
+**Schrift in Stufenfarbe** (Urteil des Menschen vom 2026-12-25 zu #1556: Satz B übernommen, nur die blaue Schrift heller): Namen im Inventar, die Zeile „Ranged - Rare“ und die Stufenzeile der Karte schreiben Rare in 173, 196, 238, der hellsten Stufe der blauen Reihe (`TierLooks.BrightLettering`; Kontrast auf der dunklen Tafel 9,9 statt 2,4). Die Stufe darunter wäre bei Rot-Grün-Schwäche nicht vom Violett (Epic) zu unterscheiden. Rahmen, Beute und Schein behalten das tiefe Blau.
 
 Bis Issue #1305 hießen die Stufen Worn, Forged, Royal und Vampiric und trugen die Farben ihrer Kisten. **Die Kisten behalten ihre Farben** (`kistenfarben` in der Palette, [`ChestView.cs`](../../src/SilverAndAsh.Game/Rendering/ChestView.cs), Stand des Codes 2026-11-17):
 
@@ -530,6 +532,7 @@ Regel für die Betäubung an einem Gegner, im Spiel seit Issue #778 (abgenommen 
 | 37 | 2026-12-22 | Brunnen „Sirius' Relief“, Runde 1 (Issue #1410) | Urteil des Auftraggebers: „Der Hundebrunnen gefällt mir vom design her. Allerdings passt der hund mir nicht thematisch. Die spitze des quellsteins sehe ich da“. Der Hund kam allein aus dem Namen (Sirius, der Hundsstern) | **Ein Motiv muss zur Welt passen, nicht nur zum Namen des Stücks.** Tier, Figur oder Zeichen an einem Stück braucht einen Grund in der Welt: wer hat es gebaut, wofür, was glauben die Leute dort. Ein Wortspiel mit dem Namen genügt nicht. Trägt ein Motiv den Entwurf, liegt der ersten Runde auch ein Entwurf ohne dieses Motiv bei, damit sich Form und Thema getrennt beurteilen lassen (hier kam die Spitze aus so einem Entwurf). |
 | 38 | 2026-12-23 | Brunnen „Sirius' Relief“, Runde 2 (Issue #1410) | Urteil des Auftraggebers: „Nachbessern“, auf die Frage der Leitung, ob das Stück so bleibt oder Strahlen und Münzen nachgebessert werden; einen eigenen Grund nennt er nicht. Befund im Bild: Die Strahlen waren von der Seite nur dünne Streifen | **Fallendes Wasser hat Tiefe.** Ein Strahl ist ein geschlossener Körper, der aus jeder Richtung als Wasser lesbar ist, auch genau im Profil, keine dünne Bahn. Jede Vorlage mit Wasser zeigt deshalb eine Ansicht genau von der Seite in Spielauflösung (854 × 480; Muster: `design/proben/grafik/brunnen-1410/ansichten/strahl_seite_spielbild.png`). Ein freies, großes Profilbild ohne Raum darf dazukommen, ersetzt sie aber nicht (Muster: `strahl_profil.png` im selben Ordner). |
 | 39 | 2026-12-25 | Waffen als Beute, eine gemeinsame Ausrichtung (Issue #999) | Erstes Urteil: „Passt. es sollte jedoch eine Standart ausrichtung für waffen geben (Lauf/Spitze schräg nach unten)“. Nach dem Versuch mit 35° nach unten: „Ne, bleiben doch bei der uhrsprünglichen ausrichtung“ | **Waffen, die als Beute liegen oder schweben, liegen mit Spitze bzw. Lauf nach oben (35° angehoben), Peitsche und Wurfmesser („Dreistich“) in der abgenommenen Form. Der Versuch, alle 35° nach unten zu neigen, wurde am 2026-12-25 abgelehnt.** Nichts steckt im Boden: Der tiefste Punkt schwebt 0,12 m darüber, auch bei den Wurfmessern. |
+| 40 | 2026-12-25 | Stufenfarben „Satz B“ im Spiel (Issue #1556) | Urteil des Auftraggebers: „dein rat“ zum Rat, nur die blaue Schrift heller zu machen und sonst zu übernehmen. | **Kleine Schrift in Stufenfarbe muss auf dunklem Grund lesbar sein (mindestens 4,5 : 1).** Ist die Stufenfarbe dafür zu dunkel, bekommt nur die Schrift eine hellere Stufe derselben Reihe (`TierLooks.BrightLettering`), und sie muss auch bei Farbfehlsichtigkeit von den anderen Stufen zu unterscheiden sein (`tools/palette/farbabstand.py`). |
 
 ## HUD (entschieden, Issue #341)
 
@@ -590,10 +593,19 @@ Regel für die Betäubung an einem Gegner, im Spiel seit Issue #778 (abgenommen 
 
 - **Doppelte Auflösung, Pixel bleiben sichtbar:** keine Kantenglättung, kein weicher Schatten, Silber in 8 festen Stufen, Bayer-Raster in Verläufen. Schrift „Kapitell“ bleibt Pixelschrift (Kanten mit halben Pixelstufen, aber hart).
 - **Rahmen als Metall-Relief:** in Blender gerendert (Profil aus Fase, Plateau und Stufe, vier Nieten, Licht von oben links), auf harte Pixel heruntergerechnet.
-- **Nieten sind Pflicht (Issue #412, Regel 24):** Ecknieten an allen Rahmen, Reiter zusätzlich etwa alle 80 px, Lebensbalken je eine mittig zwischen zwei langen Strichen, vom Spiel gesetzt (`life_rivet`), sodass keine angeschnitten wird; als Relief aus `tools/hud/hud_nieten.py`, nur die sechs Silberstufen. Eckwinkel und Giebel als Rahmenschmuck sind verworfen (die Menütafel behält ihren Giebel). Vorher/Nachher: `design/proben/grafik/hud-nieten-412/blatt-vorher-nachher.png`.
+- **Nieten sind Pflicht (Issue #412, Regel 24):** Ecknieten an allen Rahmen, Reiter zusätzlich etwa alle 80 px, Lebensbalken je eine mittig zwischen zwei langen Strichen, vom Spiel gesetzt (`life_rivet`, seit #1630 auch auf dem oberen Rand: `life_rivet_top`), sodass keine angeschnitten wird; als Relief aus `tools/hud/hud_nieten.py`, nur die sechs Silberstufen. Eckwinkel und Giebel als Rahmenschmuck sind verworfen (die Menütafel behält ihren Giebel). Vorher/Nachher: `design/proben/grafik/hud-nieten-412/blatt-vorher-nachher.png`.
 - **Waffen zeigen überall ihr drehendes 3D-Modell (Regel 32, Issue #838),** im HUD wie auf der Ausrüstungsseite: 35° geneigt, volle Drehung in 5,2 s, Aufleuchten in der Stufenfarbe, auf harte Pixel gerechnet. Flache Waffen-Zeichen gibt es nur noch als Platzhalter für Waffen ohne Modell.
 - **Gegenstände im HUD zeigen am Ende kleine Renderings ihrer 3D-Modelle** (feste Kamera, gleiches Licht für alle, auf harte Pixel gerechnet), keine eigens gezeichneten Zeichen. Bis ein Modell existiert, bleibt das heutige Zeichen als Platzhalter.
 - **Fehlende Modelle:** Gegenstände Flasche, Auge, Stiefel, Rosenkranz, Halfter, Parade, Egel, Aschenherz; Waffen Gewehr, Donnerbüchse (Stand #838). Die Modelle entstehen in eigenen Issues.
+
+**Lebensbalken A „Lanze“ (Urteil in #1577: „1 A ist es“; Einbau #1630):**
+
+- Oben links ein **Wappenschild** mit dem Leben (groß, 2-fach) über dem höchsten Leben (klein); unter einem Viertel Leben wird sein Grund rot (dieselbe Schwelle wie der rote Bildrand).
+- Aus dem Schild läuft nach rechts die **Glaslanze**: Silberfassung mit Spitze, rotes Bleiglas in Rauten, Teilstriche je 25 Punkte, Nieten oben und unten. Sie wächst mit dem höchsten Leben (144 bis 204 Spalten) und schiebt den Bossbalken nie aus der Mitte.
+- Darunter eine **dünne Erfahrungslanze** aus Goldglas, die in der **Goldraute** mit der Stufenzahl endet.
+- Rechts neben der Raute das Zeichen eines wartenden Segens mit dem gelben Hinweis, darunter die Skillpunkte (nicht im Entwurf gezeichnet, Lage vorläufig). Das Zeichen ist 16 × 16 und als Leiste ohne Nieten gezeichnet: Größer läge es über der Lanze, und bei dieser Größe erdrücken Nieten das Bild (vorläufig).
+- **Gegner:** Der Balken eines gewöhnlichen Gegners ist die schlichte Lanze ohne Schmuck (an beiden Enden spitz, heller Stahlrand, rotes Glas in drei Zeilen, 40 × 5 Pixel nah). Elite, Elite+ und Boss bleiben.
+- Teile: `tools/hud/hud_lanze.py` mit `tools/design/metall.py`.
 
 **Doppelter Atlas (Issue #402, Teil 1 von #397):** `assets/hud/hud_parts_x2.*` und `assets/menu/menu_parts_x2.*`, Raster 1708 × 960, Maßstab 2. Er liegt neben dem heutigen Atlas, der unverändert bleibt.
 

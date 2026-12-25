@@ -54,7 +54,10 @@ public class BlunderbussTests
 
         Assert.True(hits.Count >= Blunderbuss.Pellets - 1, $"Only {hits.Count} of {Blunderbuss.Pellets} pellets hit.");
         Assert.True(hits.Count <= Blunderbuss.Pellets);
-        Assert.Equal(hits.Count * Blunderbuss.Damage, Sturdy.Dummy.MaxHealth - world.Dummies[0].Health);
+        // Issue #1551: a pellet on the head (the eyes are at its height) does the crit damage now, like every gun.
+        var head = (int)MathF.Round(Blunderbuss.Damage * Balance.Default.Player.CritDamage, MidpointRounding.AwayFromZero);
+        Assert.All(hits, hit => Assert.Equal(hit.Critical ? head : Blunderbuss.Damage, hit.Damage));
+        Assert.Equal(hits.Sum(hit => hit.Critical ? head : Blunderbuss.Damage), Sturdy.Dummy.MaxHealth - world.Dummies[0].Health);
     }
 
     [Fact]
@@ -154,8 +157,8 @@ public class BlunderbussTests
     [Fact]
     public void A_pellet_counts_the_head_and_Gorm_s_head_like_every_gun()
     {
-        // The standard factor is 1 (no head bonus); with another one the rule shows.
-        var balance = Balance.Default with { Blunderbuss = Blunderbuss with { HeadshotMultiplier = 2f } };
+        // Issue #1551: pellets get the critical damage on a head like every gun (with its own factor of 1 before).
+        var balance = Balance.Default with { Player = Balance.Default.Player with { CritDamage = 2f } };
         var rules = DamageRules.Standard(balance);
 
         Assert.Equal(new DamageResult((int)MathF.Round(Blunderbuss.Damage * 2f), true), rules.Calculate(new Hit(Weapon.Blunderbuss, HitZone.Head, Blunderbuss.Damage)));

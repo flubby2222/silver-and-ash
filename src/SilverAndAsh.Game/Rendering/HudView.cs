@@ -346,6 +346,7 @@ internal sealed class HudView : IDisposable
         HudTextColor.Second => _parts.TextSecond,
         HudTextColor.Pickup => _parts.TextPickup,
         HudTextColor.Hint => _parts.TextHint,
+        HudTextColor.Level => _parts.TextLevel,
         _ => _parts.TextMain,
     });
 

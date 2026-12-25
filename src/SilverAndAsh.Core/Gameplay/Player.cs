@@ -328,6 +328,14 @@ public sealed partial class Player
     /// <summary>Every kill's experience is multiplied by this (1 = base; every Experience boon adds a bit, counted from the base).</summary>
     public float ExperienceMultiplier => 1f + (_boons.Experience * BoonCount(Boon.Experience));
 
+    /// <summary>
+    /// What a critical hit of this player does, as a factor on the damage (issue #1551; 1.5 = 150 %): the base value, plus
+    /// every chosen <see cref="Boon.CritDamage"/>, plus Hunter's Eye - all added up, not compounded. A value of the
+    /// attacking player (online co-op, decision record 0003).
+    /// </summary>
+    public float CritDamage =>
+        _player.CritDamage + (_boons.CritDamage * BoonCount(Boon.CritDamage)) + ItemEffects.CritDamageBonus(_items, _balance.Items);
+
     /// <summary>Level ups whose bonus has not been chosen yet. While above 0, the world waits.</summary>
     public int PendingBoons => _offers.Count;
 
@@ -363,7 +371,7 @@ public sealed partial class Player
                 break;
         }
 
-        // Damage and experience work through their counts (the damage rule, AddExperience).
+        // Damage, experience and critical damage work through their counts (the damage rule, AddExperience, CritDamage).
         events.Add(new BoonChosen(Id, boon));
         return true;
     }

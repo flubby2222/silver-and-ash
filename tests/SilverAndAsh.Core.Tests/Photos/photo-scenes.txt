@@ -165,6 +165,7 @@ gorm-crash-wave | ticks 1 menu None ----- | Gorm has run into a wall in his char
 gorm-crash-rebound | ticks 1 menu None ----- | Gorm thrown back from the wall after his charge, his wave already gone, seen from behind, his face to the wall (issue #1253).
 gorm-phase2 | ticks 600 menu None ----S | Gorm in phase 2 (half his health gone, red marks), 10 m away in his boss room, at the end of his roar (issue #249).
 gorm-roar-deflect | ticks 90 menu None ---IS | Gorm roaring into phase 2, 6 m away: a pistol shot has just bounced off him - the cold sheen on him and the sparks where it struck (issue #1584).
+gorm-roar-axe | ticks 90 menu None ---IS | Gorm roaring into phase 2, the hunter's axe has just reached him and bounces off: the sparks come with its edge, not with the swing (issue #1618).
 gorm-stones-early | ticks 1 menu None ----- | Gorm in phase 2 has just shaken six stones loose: their landing zones on the floor, a ring each with the disc inside a third full, seen at eye height in his boss room (issue #1045).
 gorm-stones-late | ticks 1 menu None ----- | The same stones shortly before they land: the discs nearly fill their rings (issue #1045).
 stairs-4m | ticks 600 menu None ----S | The spiral staircase of stone, standing in the boss room after Gorm's death, seen from 4 m, its lamp lit (issue #300).
@@ -431,3 +432,8 @@ wall-tiles-6m | ticks 1 menu None ----- | The high wall pieces side by side on t
 wall-tiles-8m | ticks 1 menu None ----- | The same wall in a room 8 m high: the pieces end below the ceiling (issue #1543).
 wall-tiles-corridor | ticks 1 menu None ----- | The low wall pieces of a corridor 3.5 m high (issue #1543).
 wall-tiles-level | ticks 1 menu None ----- | A high wall piece as the game sets it, in a room of level 0, seen along its wall (issue #1543).
+wall-marks-tomb | ticks 910 menu None ---I- | Pistol shots, two knives and a stake at the tomb niche, seen from the side: each lies on the stone that is drawn (issue #1629).
+wall-marks-collapse | ticks 910 menu None ---I- | Pistol shots, two knives and a stake at the collapsed wall and its rubble, seen from the side: each lies on the stone that is drawn (issue #1629).
+wall-marks-gargoyle | ticks 910 menu None ---I- | Pistol shots, two knives and a stake at the gargoyle, seen from the side: each lies on the stone that is drawn (issue #1629).
+door-knives | ticks 330 menu None ---I- | Three knives thrown at a shut wooden door, from the side: none hangs in the air (issue #1613).
+door-knives-opened | ticks 450 menu None ---I- | Three knives thrown at a wooden door that has opened since, from the side: none hangs in the air (issue #1613).

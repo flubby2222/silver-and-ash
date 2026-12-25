@@ -89,7 +89,7 @@ internal static class GearView
             }
         }
 
-        Centred(card.TierLine, band, place.TierTop, Faded(ramp[3], fade));
+        Centred(card.TierLine, band, place.TierTop, Faded(TierColours.Lettering(card.Piece.Tier, ramp[3]), fade));
         var inner = new HudRect(b.X + GearLayout.Inset, band.Y, b.Width - (2 * GearLayout.Inset), band.Height);
         foreach (var (row, rowTop) in place.Rows)
         {
