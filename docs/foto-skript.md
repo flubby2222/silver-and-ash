@@ -133,7 +133,8 @@ dotnet run --project src/SilverAndAsh.Game -- --bench ghoul-4m --hidden
 | `menu-title`, `menu-pause`, `menu-settings` | das Titelbild, das Esc-Menü und die Einstellungen (aus dem Esc-Menü) über dem Startraum, gezeichnet wie im Spiel (Issue #349) |
 | `menu-settings-gif` | die Einstellungen mit der GIF-Meldung (F9) darüber bzw. darunter, an derselben Stelle wie im Spiel (Issue #1436) |
 | `menu-end` | der Endbildschirm eines verlorenen Laufs mit allen Statistikzeilen, auch denen zum Kampf gegen Gorm (Issue #1436); mit `--window 800x600` für 4:3 |
-| `teleporter-locked-3m`, `teleporter-unlocked-3m`, `teleporter-locked-10m`, `teleporter-unlocked-10m` | ein Teleporter gesperrt bzw. freigeschaltet in einer leeren Halle aus 3 m bzw. 10 m, Blick auf den Kristall (Issue #480) |
+| `teleporter-locked-3m`, `teleporter-unlocked-3m`, `teleporter-locked-10m`, `teleporter-unlocked-10m` | ein Teleporter gesperrt bzw. freigeschaltet in einer leeren Halle aus 3 m bzw. 10 m, von der Schauseite, Blick auf die Spiegel (Issues #480, #1575) |
+| `teleporter-in-use` | man steht auf dem freigeschalteten Teleporter und schaut in den hohen Spiegel: Flammen hoch, Gang im Glas (Issue #1575) |
 | `teleporter-hint` | Ebene 0, alle Teleporter freigeschaltet, man steht auf dem im Startraum: „[T] Travel“ unter dem Fadenkreuz |
 | `well-hint` | der Brunnen „Sirius' Relief“ aus 2 m in einer leeren Halle, in Reichweite: „[F] Use Sirius' Relief“ unter dem Fadenkreuz (Issue #716) |
 | `well-ready`, `well-ready-10m` | der Brunnen bereit aus 4 und 10 m: Wasser in Becken und Schale, Strahlen aus den Speiern (die 2 m zeigt `well-hint`) |

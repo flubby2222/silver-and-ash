@@ -8,15 +8,16 @@ namespace SilverAndAsh.Core.World;
 /// alone - no random number, so the rooms, enemies and chests of every seed stay exactly as they were.
 /// <para>
 /// The start teleporter stands in the corner right of the exit, as seen by a player in the start room who looks at it:
-/// the last floor cell to the right along the wall of the exit, its show side towards the middle of the room
-/// (issue #979). The generator gives the start room exactly one door. If that corner is not free, the free cell right of
+/// the last floor cell to the right along the wall of the exit, its show side diagonally into the room
+/// (issues #979 and #1575). The generator gives the start room exactly one door. If that corner is not free, the free cell right of
 /// the exit nearest to it is taken, else the same on the left side.
 /// </para>
 /// <para>
 /// The midway teleporter stands in the combat or treasure room whose shorter walking way to one of the other two
 /// teleporters is longest (issue #979; on a tie the longer sum of both ways, then the lower room number). The way is
 /// counted in cells walked (straight, not diagonal) to the middle of the room, with every locked door and cracked wall
-/// shut, so no key or secret is needed. In the room it takes the free cell nearest to the middle.
+/// shut, so no key or secret is needed. In the room it takes the free cell nearest to the middle and looks towards the
+/// entrance of the room (issue #1575).
 /// </para>
 /// <para>
 /// The room in front of the boss door is the antechamber (issue #565). There the teleporter stands in the corner across
@@ -88,17 +89,29 @@ public static class TeleporterPlacement
             .ThenByDescending(way => fromStart[way.Middle] + fromGate[way.Middle])
             .ThenBy(way => way.Room.Index);
 
+        var fromPlayer = ChestFacing.WalkingSteps(generated.Level);
         foreach (var (room, middle) in rooms)
         {
             var cells = Allowed(generated, room).Where(cell => !IsAtWellOrChest(generated, cell)).ToList();
             if (cells.Count > 0)
             {
                 var (x, z) = Nearest(cells, middle);
-                return generated with { Teleporters = [.. plans, new TeleporterPlan(x, z, room.Index, TeleporterSite.Midway)] };
+                var facing = TowardsEntrance(generated, fromPlayer, room.Index, (x, z));
+                return generated with { Teleporters = [.. plans, new TeleporterPlan(x, z, room.Index, TeleporterSite.Midway) { Facing = facing }] };
             }
         }
 
         return generated;
+    }
+
+    // The midway teleporter shows its front to a player who comes in: it looks towards the door the shortest way leads
+    // into its room through (issue #1575).
+    private static Vector2 TowardsEntrance(
+        GeneratedLevel generated, IReadOnlyDictionary<(int X, int Z), int> steps, int room, (int X, int Z) cell)
+    {
+        var (x, z) = ChestFacing.EntranceOf(generated, steps, room);
+        var towards = new Vector2(x - cell.X, z - cell.Z);
+        return towards == Vector2.Zero ? towards : Vector2.Normalize(towards);
     }
 
     /// <summary>
@@ -109,8 +122,8 @@ public static class TeleporterPlacement
         Choose(generated, room, PlacementMath.MiddleCell(room.FloorCells));
 
     /// <summary>
-    /// The teleporter of the start room: in the corner right of the exit (see the class comment), its show side towards
-    /// the middle of the room. Without a door, or with no free cell off the way through, near the middle of the room and
+    /// The teleporter of the start room: in the corner right of the exit (see the class comment), its show side diagonally
+    /// into the room. Without a door, or with no free cell off the way through, near the middle of the room and
     /// not turned.
     /// </summary>
     private static TeleporterPlan StartTeleporter(GeneratedLevel generated, PlacedRoom room)
@@ -125,7 +138,7 @@ public static class TeleporterPlacement
             var left = (X: outZ, Z: -outX);
             if ((NearCorner(generated, room, exit, right) ?? NearCorner(generated, room, exit, left)) is { } cell)
             {
-                var facing = Vector2.Normalize(Middle(room) - new Vector2(cell.X, cell.Z));
+                var facing = Diagonal(Middle(room) - new Vector2(cell.X, cell.Z));
                 return new TeleporterPlan(cell.X, cell.Z, room.Index, TeleporterSite.Start) { Facing = facing };
             }
         }
@@ -133,6 +146,10 @@ public static class TeleporterPlacement
         var (x, z) = MiddleSpot(generated, room);
         return new TeleporterPlan(x, z, room.Index, TeleporterSite.Start);
     }
+
+    // The diagonal of the floor grid nearest to <paramref name="towards"/>: in its corner the start teleporter stands
+    // across the room at 45 degrees, however long the room is (issue #1575).
+    private static Vector2 Diagonal(Vector2 towards) => Vector2.Normalize(new Vector2(MathF.Sign(towards.X), MathF.Sign(towards.Y)));
 
     // The free cell on the <paramref name="side"/> of the exit nearest to the corner of the room on that side - the
     // corner itself if it is free; on a tie the one nearer to the wall of the exit. Null if that side has no free cell.
