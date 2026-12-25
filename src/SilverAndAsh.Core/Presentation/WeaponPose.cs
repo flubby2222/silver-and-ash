@@ -23,7 +23,7 @@ public static class WeaponPose
     public const string Fittings = "fittings";
     public const string Sword = "sword";
 
-    /// <summary>Grip and pommel of the whole silver blade (assets/models/blade_whole.glb, issue #841); in the hand they sit hidden in the cuff.</summary>
+    /// <summary>Grip and pommel of the whole silver blade (assets/models/blade_whole.glb, issue #841); the file for the hand has them in its one part.</summary>
     public const string Hilt = "hilt";
     public const string Club = "club";
     public const string Axe = "axe";
@@ -117,7 +117,7 @@ public static class WeaponPose
     /// <summary>
     /// The whole silver blade without a hand (assets/models/blade_whole.glb, issue #841): cross-guard and blade, grip and
     /// pommel, all on one axis - for every view without a sleeve (HUD, inventory, loot). The file for the hand
-    /// (<see cref="BladeParts"/>) keeps its blade set up by 25 degrees, the accepted pose there.
+    /// (<see cref="BladeParts"/>) has the same axes and the hand with it (issue #1583).
     /// </summary>
     public static IReadOnlyList<RigPart> BladeWholeParts { get; } = [new(Sword, null), new(Hilt, null)];
 
@@ -542,7 +542,7 @@ public sealed record MeleeModelFiles(string Weapon, string Hand, IReadOnlyList<R
     /// <summary>A time of its own for the swing (seconds, issue #977: the blade's thrust, <see cref="BladeThrust.Seconds"/>) when there is no <see cref="SwingShareOfCooldown"/>; null: <see cref="WeaponPose.FixedSwingSeconds"/>.</summary>
     public float? SwingSecondsFixed { get; init; }
 
-    /// <summary>True if the weapon thrusts (<see cref="BladeThrust"/>, issue #977): the picture follows the table of the thrust, not the swing curve, and the sleeve stays on the grip.</summary>
+    /// <summary>True if the weapon thrusts (<see cref="BladeThrust"/>, issues #977 and #1583): the picture follows the poses of the thrust, not the swing curve, and the sleeve stays on the grip.</summary>
     public bool Thrusts { get; init; }
 
     /// <summary>
