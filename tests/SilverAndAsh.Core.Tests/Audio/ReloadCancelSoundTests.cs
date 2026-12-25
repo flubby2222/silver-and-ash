@@ -1,3 +1,4 @@
+using System.Numerics;
 using SilverAndAsh.Core.Audio;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
@@ -8,8 +9,8 @@ namespace SilverAndAsh.Core.Tests.Audio;
 
 /// <summary>
 /// The reload sound of the stake crossbow when the reload breaks off (issue #800, hint 242): it is one file of 3 s that
-/// starts with <see cref="ReloadStarted"/>, so a reload that ends early (weapon switch, swap from the bag, dropping the
-/// weapon, death, a new run) must stop it - Core tells the break as <see cref="ReloadCancelled"/>. Driven through a real
+/// starts with <see cref="ReloadStarted"/>, so a reload that ends early (weapon switch, swap from the bag or the floor,
+/// death, a new run) must stop it - Core tells the break as <see cref="ReloadCancelled"/>. Driven through a real
 /// world tick by tick with <see cref="Balance.Default"/>, the cues made by one <see cref="SoundCues"/> as the game does.
 /// </summary>
 public class ReloadCancelSoundTests
@@ -122,14 +123,29 @@ public class ReloadCancelSoundTests
     }
 
     [Fact]
-    public void Dropping_the_weapon_in_the_hand_stops_the_reload_sound()
+    public void Swapping_the_weapon_in_the_hand_with_one_from_the_floor_stops_the_reload_sound()
     {
-        var world = With("P\n.\n.", WeaponKind.Pistol);
+        // No room for the rifle on the floor, so F swaps it with the crossbow in the hand (issue #1576).
+        var level = LevelParser.Parse("P\n.\n.");
+        var world = new GameWorld(level, 1)
+        {
+            Showroom = new ShowroomExhibits(null, [], [], [new ExhibitWeapon(WeaponKind.Rifle, level.CellCenter(0, 0))], []),
+        };
+        world.Player.Equip(0, WeaponKind.StakeCrossbow);
+        world.Player.Equip(1, WeaponKind.Pistol);
+        world.Player.Equip(2, WeaponKind.Blunderbuss);
+        while (world.Player.HasBagRoom)
+        {
+            Assert.True(world.Player.Stow(WeaponKind.Club));
+        }
+
+        Assert.True(world.Player.Ranged.Magazine.TryTake());
+        world.Player.Look(PlayerInput.None with { Look = new Vector2(0f, 85f * MathF.PI / 180f / ControlSettings.MouseSensitivity) });
         var events = new List<GameEvent>();
         var sounds = new SoundCues(world.Seed);
-        var drop = PlayerInput.None with { InventoryClick = new InventoryClick(InventoryPlace.Ranged, 0, Drop: true) };
+        var swap = PlayerInput.None with { Interact = true };
 
-        var cues = Play(world, sounds, events, [OpenMenu, Reload, .. Idle(40), drop, .. Idle(ReloadTicks)]);
+        var cues = Play(world, sounds, events, [PlayerInput.None, Reload, .. Idle(40), swap, .. Idle(ReloadTicks)]);
 
         Assert.Single(world.WeaponDrops);
         Assert.Single(events.OfType<ReloadCancelled>());

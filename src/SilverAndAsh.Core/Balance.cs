@@ -376,7 +376,7 @@ public sealed record StatusEffectsBalance
     /// <summary>Grave Chill (issue #508): the enemy walks and flies slower.</summary>
     public GraveChillBalance GraveChill { get; init; } = new();
 
-    /// <summary>Stun (issue #509): the enemy stands still and attacks no more; Gorm only staggers.</summary>
+    /// <summary>Stun (issue #509): the enemy stands still and attacks no more; Gorm is only slowed (issue #1594).</summary>
     public StunBalance Stun { get; init; } = new();
 
     /// <summary>Leech (issue #510): a share of the damage heals the player who dealt it.</summary>
@@ -427,11 +427,11 @@ public sealed record WeaponHitChanceBalance
 /// <summary>Marked (skills draft, section 4): more damage from every hit, for a few seconds.</summary>
 public sealed record MarkedBalance
 {
-    /// <summary>How much more damage a marked enemy takes from every hit (0.125 = 12.5 %).</summary>
-    public float Bonus { get; init; } = 0.125f;
+    /// <summary>How much more damage a marked enemy takes from every hit (0.25 = 25 %).</summary>
+    public float Bonus { get; init; } = 0.25f;
 
     /// <summary>Seconds a fresh mark lasts.</summary>
-    public float Seconds { get; init; } = 3f;
+    public float Seconds { get; init; } = 6f;
 }
 
 /// <summary>
@@ -441,10 +441,10 @@ public sealed record MarkedBalance
 public sealed record CleansingFlameBalance
 {
     /// <summary>Seconds a fresh flame lasts.</summary>
-    public float Seconds { get; init; } = 2f;
+    public float Seconds { get; init; } = 4f;
 
     /// <summary>Damage per second while it burns, spread over the pulses.</summary>
-    public float DamagePerSecond { get; init; } = 5f;
+    public float DamagePerSecond { get; init; } = 10f;
 
     /// <summary>Seconds between two pulses of damage (0.5: two pulses per second).</summary>
     public float TickSeconds { get; init; } = 0.5f;
@@ -456,28 +456,30 @@ public sealed record CleansingFlameBalance
 /// </summary>
 public sealed record GraveChillBalance
 {
-    /// <summary>Share of its speed a chilled enemy loses (0.2 = 20 % slower). Below 1, or it would stand still.</summary>
-    public float Slow { get; init; } = 0.2f;
+    /// <summary>Share of its speed a chilled enemy loses (0.4 = 40 % slower). Below 1, or it would stand still.</summary>
+    public float Slow { get; init; } = 0.4f;
+
+    /// <summary>The same for Gorm, who is slowed less (issue #1594; with a stun at the same time the stronger slow counts).</summary>
+    public float GormSlow { get; init; } = 0.2f;
 
     /// <summary>Seconds a fresh chill lasts.</summary>
-    public float Seconds { get; init; } = 2f;
+    public float Seconds { get; init; } = 4f;
 }
 
 /// <summary>
 /// Stun (skills draft, section 4; issue #509): a stunned ghoul or bat stands still and attacks no more - a blow it is
-/// drawing back for breaks off. Gorm only staggers for a moment (his wind-ups go on) and cannot be stunned for a while
-/// after that.
+/// drawing back for breaks off. Gorm is not stopped by it: he only walks slower for as long (issue #1594).
 /// </summary>
 public sealed record StunBalance
 {
-    /// <summary>Seconds a fresh stun lasts on a ghoul or a bat.</summary>
-    public float Seconds { get; init; } = 0.5f;
+    /// <summary>Seconds a fresh stun lasts, on every enemy, Gorm too.</summary>
+    public float Seconds { get; init; } = 1.5f;
 
-    /// <summary>Seconds Gorm staggers instead: he stops walking, an attack he announces goes on.</summary>
-    public float GormStaggerSeconds { get; init; } = 0.2f;
-
-    /// <summary>Seconds after his stagger in which a new stun does nothing to Gorm.</summary>
-    public float GormImmuneSeconds { get; init; } = 5f;
+    /// <summary>
+    /// Share of his walking speed a stunned Gorm loses (issue #1594). His wind-ups, attacks and charge keep their length;
+    /// with a grave chill at the same time only the stronger slow counts.
+    /// </summary>
+    public float GormSlow { get; init; } = 0.2f;
 }
 
 /// <summary>
@@ -486,8 +488,8 @@ public sealed record StunBalance
 /// </summary>
 public sealed record LeechBalance
 {
-    /// <summary>Share of the damage that comes back as health (0.025 = 2.5 %).</summary>
-    public float Share { get; init; } = 0.025f;
+    /// <summary>Share of the damage that comes back as health (0.05 = 5 %).</summary>
+    public float Share { get; init; } = 0.05f;
 }
 
 /// <summary>Experience: what a kill is worth and how much each level needs.</summary>
@@ -756,15 +758,13 @@ public sealed record LootBalance
 
 /// <summary>
 /// Chests (decision record 0006, issue #1306): there is one kind of chest, and every chest looks the same whatever is
-/// inside. Where it stands decides the chances for the tier of its contents - a combat room gives little, a treasure room
-/// more, a secret room the most (<see cref="ChestPlaceBalance"/>) - and a locked chest has far better ones. Vampiric
+/// inside. Chests stand only in treasure and secret rooms (issue #1568). Where one stands decides the chances for the tier
+/// of its contents - a treasure room gives less, a secret room the most (<see cref="ChestPlaceBalance"/>) - and a locked
+/// chest has far better ones. Vampiric
 /// comes only from a locked chest (<see cref="World.ChestPlan.HighestTier"/>).
 /// </summary>
 public sealed record ChestsBalance
 {
-    /// <summary>Chance that a combat room gets a chest (on one of its chest places): 0 = never, 1 = always.</summary>
-    public float CombatRoomChance { get; init; } = 0.15f;
-
     /// <summary>Fewest chests in a treasure room (never more than it has chest places).</summary>
     public int TreasureChestsMin { get; init; } = 1;
 
@@ -778,15 +778,7 @@ public sealed record ChestsBalance
     /// </summary>
     public int GoodChestsMax { get; init; } = 3;
 
-    /// <summary>The chest of a combat room: the weakest chances.</summary>
-    public ChestPlaceBalance Combat { get; init; } = new()
-    {
-        LockedChance = 0.18f,
-        Open = new() { Common = 0.8f, Rare = 0.18f, Epic = 0.02f },
-        Locked = new() { Common = 0.39f, Rare = 0.44f, Epic = 0.17f },
-    };
-
-    /// <summary>The chest of a treasure room: better chances.</summary>
+    /// <summary>The chest of a treasure room: the weaker chances of the two.</summary>
     public ChestPlaceBalance Treasure { get; init; } = new()
     {
         LockedChance = 0.44f,
@@ -804,17 +796,17 @@ public sealed record ChestsBalance
 
     /// <summary>
     /// Chance that a chest whose contents are of a tier holds a piece of equipment at all (decision record 0008): 0 = never,
-    /// 1 = always. Only Common may stay empty - every chest above holds one (issue #975, <see cref="Gameplay.LootPlan"/>).
+    /// 1 = always. Every chest above Common holds one whatever it says (issue #975, <see cref="Gameplay.LootPlan"/>); no
+    /// chest of the standard stays empty (issue #1568), so all are 1.
     /// </summary>
-    public ItemTierValues EquipmentChance { get; init; } = new() { Common = 0.3f, Rare = 0.5f, Epic = 0.8f, Legendary = 1f, Vampiric = 1f };
+    public ItemTierValues EquipmentChance { get; init; } = new() { Common = 1f, Rare = 0.5f, Epic = 0.8f, Legendary = 1f, Vampiric = 1f };
 
-    /// <summary>The values of a chest in a room of <paramref name="kind"/>: combat, treasure or secret room.</summary>
+    /// <summary>The values of a chest in a room of <paramref name="kind"/>: treasure or secret room.</summary>
     public ChestPlaceBalance Of(World.RoomKind kind) => kind switch
     {
-        World.RoomKind.Combat => Combat,
         World.RoomKind.Treasure => Treasure,
         World.RoomKind.Secret => Secret,
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Only combat, treasure and secret rooms hold chests."),
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Only treasure and secret rooms hold chests."),
     };
 }
 
@@ -975,9 +967,10 @@ public sealed record DifficultyBalance
 
     /// <summary>
     /// Least distance (metres, flat, cell middle to the player's feet) of a combat room's enemy from every player when
-    /// it comes out (issue #445). A start cell nearer than this to a player is swapped for the nearest free cell of
-    /// the room that keeps this distance and <see cref="DoorDistance"/>; with none, the free cell farthest from all
-    /// players. Provisional.
+    /// it comes out (issue #445) - however fast the player runs at it meanwhile (issue #987). So when the room seals, an
+    /// enemy whose start cell is nearer to a player than this plus the farthest he can get in <see cref="EmergeTime"/>
+    /// moves, still hidden, to the nearest free cell that is far enough and keeps <see cref="DoorDistance"/>; with none,
+    /// to the free cell farthest from all players. Once it comes out it stays there (issue #1573). Provisional.
     /// </summary>
     public float PlayerDistance { get; init; } = 3f;
 
@@ -998,7 +991,10 @@ public sealed record DifficultyBalance
 /// </summary>
 public sealed record WellBalance
 {
-    /// <summary>Chance that a level has a well (at most one). Provisional: 1 = every level, so it can be seen.</summary>
+    /// <summary>
+    /// Chance that a level with room for a well (never its start room, see <see cref="World.WellPlacement"/>) has one, at
+    /// most one. Provisional: 1 = every such level, so it can be seen.
+    /// </summary>
     public float LevelChance { get; init; } = 1f;
 
     /// <summary>Radius in metres of the circle nobody walks through.</summary>
@@ -1648,8 +1644,12 @@ public sealed record GhoulBalance
     /// <summary>Seconds the dead body lies on the ground before it disappears.</summary>
     public float CorpseTime { get; init; } = 2f;
 
-    /// <summary>It notices a player it can see who is closer than this, in metres.</summary>
-    public float SightRange { get; init; } = 12f;
+    /// <summary>
+    /// It notices a player it can see who is closer than this, in metres. Farther than a player sees through the fog
+    /// (<see cref="Presentation.CameraFrame.FogEnd"/> plus its own body): whom a player can see sees him, too - no
+    /// enemy stands idle as an easy target in the distance (issue #1573).
+    /// </summary>
+    public float SightRange { get; init; } = 19f;
 
     /// <summary>Crawling speed in m/s - a little slower than the player's 6 m/s: you can get away, but not by strolling.</summary>
     public float Speed { get; init; } = 5f;
@@ -1694,8 +1694,12 @@ public sealed record CryptWardenBalance
     /// <summary>Seconds the dead body lies on the ground before it disappears.</summary>
     public float CorpseTime { get; init; } = 2.5f;
 
-    /// <summary>It notices a player it can see who is closer than this, in metres.</summary>
-    public float SightRange { get; init; } = 14f;
+    /// <summary>
+    /// It notices a player it can see who is closer than this, in metres. Farther than a player sees through the fog
+    /// (<see cref="Presentation.CameraFrame.FogEnd"/> plus its own body): whom a player can see sees him, too - no
+    /// enemy stands idle as an easy target in the distance (issue #1573).
+    /// </summary>
+    public float SightRange { get; init; } = 19f;
 
     /// <summary>Walking speed in m/s - slower than the ghoul's crawl: it advances, nothing more.</summary>
     public float Speed { get; init; } = 1.6f;
@@ -1761,8 +1765,12 @@ public sealed record BatBalance
     /// <summary>Seconds the dead body lies on the floor before it disappears (counted from its death).</summary>
     public float CorpseTime { get; init; } = 2.5f;
 
-    /// <summary>It notices a player it can see who is closer than this, in metres.</summary>
-    public float SightRange { get; init; } = 15f;
+    /// <summary>
+    /// It notices a player it can see who is closer than this, in metres. Farther than a player sees through the fog
+    /// (<see cref="Presentation.CameraFrame.FogEnd"/> plus its own body): whom a player can see sees him, too - no
+    /// enemy stands idle as an easy target in the distance (issue #1573).
+    /// </summary>
+    public float SightRange { get; init; } = 19f;
 
     /// <summary>Smallest distance (flat) at which a bat circles the player, in metres. Each bat gets its own.</summary>
     public float CircleRadiusMin { get; init; } = 4f;

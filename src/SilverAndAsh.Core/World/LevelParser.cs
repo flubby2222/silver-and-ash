@@ -12,6 +12,7 @@ namespace SilverAndAsh.Core.World;
 ///   <item><c>D</c> – floor with a training dummy in the middle</item>
 ///   <item><c>G</c> – floor where a ghoul starts</item>
 ///   <item><c>B</c> – floor with a bat hovering above it</item>
+///   <item>a small letter – floor with a prop (<see cref="PropLibrary.Sets"/>)</item>
 /// </list>
 /// The ceiling is always at the standard height. Lines may have different lengths; missing cells are walls.
 /// Empty lines at the end are ignored. Full description: docs/level-format.md.
@@ -24,7 +25,8 @@ public static class LevelParser
     /// <summary>Floor height of a pit ('_'), in metres.</summary>
     public const float PitFloorHeight = -1f;
 
-    private const string AllowedSymbols = "'#', ' ', '.', 'P', '1', '2', '3', '_', 'D', 'G', 'B', 'T'";
+    private static readonly string AllowedSymbols = string.Join(
+        ", ", "# .P123_DGBT".Concat(PropLibrary.Sets.Select(set => set.Symbol)).Select(symbol => $"'{symbol}'"));
 
     /// <summary>Reads the level file at <paramref name="path"/>.</summary>
     public static Level ParseFile(string path) => Parse(File.ReadAllText(path));
@@ -53,6 +55,7 @@ public static class LevelParser
         var ghoulCells = new List<(int X, int Z)>();
         var batCells = new List<(int X, int Z)>();
         var bossCells = new List<(int X, int Z)>();
+        var propCells = new List<(PropSet Set, int X, int Z)>();
 
         for (var z = 0; z < depth; z++)
         {
@@ -62,6 +65,12 @@ public static class LevelParser
             for (var x = 0; x < width; x++)
             {
                 var symbol = x < line.Length ? line[x] : '#';
+                if (PropLibrary.SetFor(symbol) is { } props)
+                {
+                    propCells.Add((props, x, z));
+                    symbol = '.';
+                }
+
                 cells[x, z] = symbol is '#' or ' '
                     ? Cell.Wall
                     : FloorHeightOf(symbol) is { } floor
@@ -107,7 +116,10 @@ public static class LevelParser
             throw new LevelFormatException(0, "The level has no player start 'P'.");
         }
 
-        return new Level(cells, playerStart.X, playerStart.Z, dummyCells, ghoulCells, batCells, bossCells);
+        var level = new Level(cells, playerStart.X, playerStart.Z, dummyCells, ghoulCells, batCells, bossCells);
+        return propCells.Count == 0
+            ? level
+            : level.WithProps(propCells.SelectMany(cell => PropPlacement.InCell(level, cell.Set, cell.X, cell.Z)));
     }
 
     /// <summary>
