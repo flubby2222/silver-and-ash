@@ -31,14 +31,14 @@ public class InteractionPromptLookTests
         var ofTheTier = TierColours()[tier];
 
         Assert.DoesNotContain(InteractionPromptLook.TextOf(new InteractionOffer("Take Leech", true, tier)), ofTheTier);
-        Assert.DoesNotContain(InteractionPromptLook.TextOf(new InteractionOffer("Inventory full", false, tier)), ofTheTier);
+        Assert.DoesNotContain(InteractionPromptLook.TextOf(new InteractionOffer("Locked - needs a key", false, tier)), ofTheTier);
     }
 
     [Theory]
     [MemberData(nameof(Tiers))]
     public void What_is_not_possible_is_dimmer_whatever_the_tier(ItemTier tier)
     {
-        var colour = InteractionPromptLook.TextOf(new InteractionOffer("Inventory full", false, tier));
+        var colour = InteractionPromptLook.TextOf(new InteractionOffer("Locked - needs a key", false, tier));
 
         Assert.Equal(InteractionPromptLook.NotPossible, colour);
         Assert.Equal(colour, InteractionPromptLook.TextOf(new InteractionOffer("Locked - needs a key", false)));
@@ -111,7 +111,7 @@ public class InteractionPromptLookTests
 
     [Theory]
     [InlineData(true, "Take Rifle (Rare)")]
-    [InlineData(false, "Inventory full")]
+    [InlineData(false, "Locked - needs a key")]
     public void The_pieces_of_an_offer_are_centred_with_the_key_only_if_f_would_do_something(bool possible, string text)
     {
         var line = new HudTextLine(300, 22);

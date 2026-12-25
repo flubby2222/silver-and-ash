@@ -6,7 +6,7 @@ namespace SilverAndAsh.Core.Gameplay;
 /// <summary>
 /// Weapons with a status effect (issue #505, skills draft section 5): which found weapon carries which effect, and
 /// whether a hit sets it off. It belongs to the world, like the loot pool: every weapon lies in a run only once, so its
-/// effect is rolled once, when it is first found, and stays with it - also when a player drops it and takes it again.
+/// effect is rolled once, when it is first found, and stays with it - also when a player swaps it away and takes it again.
 /// <para>
 /// A share of found weapons (<see cref="StatusEffectsBalance.WeaponShare"/>, the same for every tier) carries one effect
 /// from <see cref="Choosable"/>, all equally likely. The weapons a run starts with never carry one. A hit sets the
