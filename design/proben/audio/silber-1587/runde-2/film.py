@@ -35,7 +35,9 @@ A2/B2 (`bauen.py`): derselbe Ton und derselbe Aufbau, dazu 11 ms Mitten (430–1
 Anschlag (erste 20 ms 300–1200 Hz: A2 -5, B2 -3 dB), dichter Körper aus 8 Teiltönen, Abfall 0,05 statt 0,13 s (B2: 0,055 statt 0,085 s).
 
 Schwächen: Durch die Masse kann das Pling weniger klar wirken als in Runde 1; bei 50 ms Abstand füllen die Mitten die Reihe stärker.
-Vorhersage (kein Hörurteil): A2 - "Silbermünze klein und massiv", und A2 hat keine unharmonischen Töne, die blechern klingen können.
+Vorhersage (kein Hörurteil): A2 - "Silbermünze klein und massiv": A2 hat nur 6 Teiltöne, die unharmonischen darunter liegen 21 bis 27 dB
+unter dem Grundton und klingen nach 0,03 s ab; B2 hat zwei Anschläge und 24 dB mehr Anteil über 3 kHz, das liegt näher an Blech.
+Offen: Unter 1 kHz liegt A2 über die ganze Länge bei -21 dB; die Masse ist nur ein kurzer Schlag am Anfang.
 """
 
 
