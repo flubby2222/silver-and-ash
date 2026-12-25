@@ -296,23 +296,22 @@ public class StakeCrossbowTests
     {
         var rules = DamageRules.Standard();
 
-        Assert.Equal(new DamageResult((int)MathF.Round(Crossbow.Damage * Crossbow.HeadshotMultiplier), true), rules.Calculate(new Hit(Weapon.StakeCrossbow, HitZone.Head, Crossbow.Damage)));
+        Assert.Equal(new DamageResult((int)MathF.Round(Crossbow.Damage * Balance.Default.Player.CritDamage), true), rules.Calculate(new Hit(Weapon.StakeCrossbow, HitZone.Head, Crossbow.Damage)));
         Assert.Equal(Crossbow.Damage, rules.Calculate(new Hit(Weapon.StakeCrossbow, HitZone.Body, Crossbow.Damage)).Amount);
         Assert.True(rules.Calculate(new Hit(Weapon.StakeCrossbow, HitZone.BossHead, Crossbow.Damage)).Amount > Crossbow.Damage);
     }
 
     [Fact]
-    public void A_crossbow_headshot_in_the_world_uses_the_crossbow_s_multiplier()
+    public void A_crossbow_headshot_in_the_world_does_the_crit_damage_on_the_crossbow_s_damage()
     {
-        // The pistol gets no head bonus here, so a stake counted as a pistol shot would show.
-        var balance = Sturdy with { Pistol = Sturdy.Pistol with { HeadshotMultiplier = 1f } };
-        var world = World("P\n.\n.\nD\n.", balance);
+        // The crossbow does far more than the pistol, so a stake counted as a pistol shot would show.
+        var world = World("P\n.\n.\nD\n.", Sturdy);
         var dummy = world.Dummies[0];
         AimAt(world, dummy.Position with { Y = dummy.Position.Y + BodySizes.Dummy.Height - BodySizes.Dummy.HeadHeight / 2f });
 
         world.Tick(PlayerInput.None with { Shoot = true });
 
-        var damage = (int)MathF.Round(Crossbow.Damage * Crossbow.HeadshotMultiplier, MidpointRounding.AwayFromZero);
+        var damage = (int)MathF.Round(Crossbow.Damage * Balance.Default.Player.CritDamage, MidpointRounding.AwayFromZero);
         Assert.Contains(new DummyHit(0, damage, Critical: true), world.Events);
     }
 
@@ -332,7 +331,7 @@ public class StakeCrossbowTests
 
         world.Tick(PlayerInput.None with { Shoot = true });
 
-        var damage = (int)MathF.Round(Crossbow.Damage * gormBalance.HeadMultiplier, MidpointRounding.AwayFromZero);
+        var damage = (int)MathF.Round(Crossbow.Damage * Balance.Default.Player.CritDamage, MidpointRounding.AwayFromZero);
         Assert.True(damage > Crossbow.Damage, "The head must count more than the body - otherwise the test proves nothing.");
         Assert.Contains(new GormHit(gorm.Id, damage, Critical: true), world.Events);
         Assert.Equal(gormBalance.MaxHealth - damage, gorm.Health);

@@ -53,6 +53,7 @@ Die Liste ersetzt nicht die Stil-Dokumente. Bei Bild und Ton gelten [art-bible.m
 | W6 | **Effekte:** Mündungsfeuer, Treffer, Spur; Farbstärke angeglichen | Effektdesigner |
 | W7 | **Trefferzustände und Rückstoß** prüfen | [trefferzustaende.md](trefferzustaende.md), `Knockback.cs` |
 | W8 | **Bot:** Der Bot kann die Waffe benutzen; ein Bot-Durchlauf ohne Befund gehört zum Test | `tools/SilverAndAsh.BotRun/`, `tests/…/Bot/` |
+| W9 | **Ausrichtung am Boden:** Spitze bzw. Lauf (+z der Datei) nach oben wie bei den übrigen Waffen; nichts steckt im Boden (art-bible Regel 39). Beute-Zeile in `WeaponLoot`, Foto `loot-shimmer-all-weapons-3m` um die Waffe ergänzen | `WeaponLoot.cs`, `LootShimmerScenes.cs`, `WeaponLootTests.cs` |
 
 ## Urteile des Menschen, auf die sich die Liste stützt
 

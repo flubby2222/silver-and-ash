@@ -80,6 +80,7 @@ internal sealed class RunSession
         Roar = new RoarEffect();
         ScreenEffects = new ScreenEffects(Player.Id);
         Notices = new EventNotices(Player.Id);
+        ComboCrosshair = new ComboCrosshair(Player.Id);
         EquipmentCard = new EquipmentCard();
         ShareHeldBlows();
     }
@@ -144,7 +145,7 @@ internal sealed class RunSession
 
     public HitStop HitStop { get; private set; }
 
-    /// <summary>The blows of the hunter's axe still on their way in the picture (issue #1541).</summary>
+    /// <summary>The blows of the hunter's axe and the silver blade still on their way in the picture (issues #1541, #1583).</summary>
     public HeldBlows HeldBlows { get; private set; }
 
     /// <summary>The flash and jerk of the crypt wardens hit (issue #1398); picture only.</summary>
@@ -184,6 +185,9 @@ internal sealed class RunSession
 
     /// <summary>The messages over the crosshair (issues #1015, #1017).</summary>
     public EventNotices Notices { get; private set; }
+
+    /// <summary>The arc of the combo beside the crosshair (issue #1017).</summary>
+    public ComboCrosshair ComboCrosshair { get; private set; }
 
     public EquipmentCard EquipmentCard { get; private set; }
 
@@ -294,6 +298,7 @@ internal sealed class RunSession
         Roar = new RoarEffect();
         ScreenEffects = new ScreenEffects(Player.Id);
         Notices = new EventNotices(Player.Id);
+        ComboCrosshair = new ComboCrosshair(Player.Id);
         EquipmentCard = new EquipmentCard();
         _hud?.Reset();
         ShareHeldBlows();

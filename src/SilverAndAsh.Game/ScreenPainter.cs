@@ -109,18 +109,6 @@ internal sealed class ScreenPainter
             MenuArt.Layout.SettingsHeading(canvas), MenuArt.Layout.SettingsFirstRow(canvas));
     }
 
-    // The name of the sound pack in the run, under the boss frame and out of the way of the notice after F9 (issue #1425).
-    public void DrawSoundPackNotice(ScreenState state, SoundPackSwitch packs, ClipSaving saving)
-    {
-        var overMenu = ClipNoticeLayout.SoundPackOverMenu(state.MenuOpen, runOver: session.EndSummary is not null);
-        SoundPackNotice.Draw(
-            packs,
-            ClipNoticeLayout.SoundPackTop(
-                hud?.Layout, picture.Width, picture.Height, Raylib.GetScreenWidth(), Raylib.GetScreenHeight(),
-                clipNoticeShown: saving.NoticeSecondsLeft > 0f, overMenu),
-            overMenu);
-    }
-
     // The whole screen at once, for the photos; the game draws the two parts itself, with the recording between them or
     // after them (ClipFrameOrder, issue #1040).
     public void DrawScreen(ScreenState state, float frameSeconds, bool frozen, bool debugInfo)
@@ -155,6 +143,12 @@ internal sealed class ScreenPainter
         }
 
         hud?.Draw(session.GameWorld, session.Player, picture.Width, picture.Height);
+        if (hud is not null && session.ComboCrosshair.Mark(session.GameWorld) is { } mark)
+        {
+            // Beside the crosshair, which only the HUD draws.
+            ComboCrosshairView.Draw(mark, picture.Width, picture.Height);
+        }
+
         DrawFrameRate(debugInfo);
         // The card and the key hint only where no window lies over the picture (issue #1311); the flash of a Vampiric
         // find is drawn anyway.

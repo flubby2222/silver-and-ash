@@ -2,6 +2,7 @@ using SilverAndAsh.Core;
 using SilverAndAsh.Core.Audio;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Core.World;
 using SilverAndAsh.Game.Rendering;
 
 namespace SilverAndAsh.Game;
@@ -18,8 +19,10 @@ internal sealed class RunEvents
     private readonly RunAssets assets;
     private bool worldStands;
 
-    // The drawn doors of the tick being read: a blunderbuss puts all its pellets into one door at once (issue #1569).
+    // The drawn doors and wall pieces of the tick being read: a blunderbuss puts all its pellets into one of them at once
+    // (issues #1569, #1629).
     private readonly Dictionary<Door, DrawnSurface> drawnDoors = [];
+    private readonly Dictionary<WallTile, DrawnSurface> drawnTiles = [];
 
     public RunEvents(RunSession session, HudView? hud, RunAssets assets)
     {
@@ -40,11 +43,16 @@ internal sealed class RunEvents
         var secondsToImpact = HitStop.SecondsToImpact(session.Player.Melee, session.Player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick);
         ReadHits(secondsToImpact);
         drawnDoors.Clear();
+        drawnTiles.Clear();
         foreach (var gameEvent in session.GameWorld.Events)
         {
             session.ProjectileView.OnEvent(gameEvent);
             session.ThrownKnifeView.OnEvent(gameEvent);
-            MarkHit(gameEvent);
+            if (gameEvent is not AttackDeflected)   // its sparks may wait for the weapon to arrive (issue #1618): see ReadHits
+            {
+                MarkHit(gameEvent);
+            }
+
             session.WallBreakView.OnEvent(gameEvent, session.GameWorld.Doors, session.Player.Position, session.GameWorld.Surfaces, session.GameWorld.Ticks);
             session.ColumnLooks.OnEvent(gameEvent, session.GameWorld.Ticks, session.GameWorld.Gorm?.Position);
             session.WeaponView.OnEvent(gameEvent);
@@ -56,6 +64,7 @@ internal sealed class RunEvents
             session.ScreenEffects.OnEvent(gameEvent);
             session.HealSigns.OnEvent(gameEvent);
             session.Notices.OnEvent(gameEvent);
+            session.ComboCrosshair.OnEvent(gameEvent);
             session.EquipmentCard.OnEvent(gameEvent, session.Player.Id);
             hud?.OnEvent(gameEvent, session.Player.Id);
         }
@@ -77,8 +86,9 @@ internal sealed class RunEvents
             // The healing signs of the crypt warden's ring count in ticks too (issue #1608).
             session.HealSigns.Tick(session.GameWorld);
 
-            // The messages over the crosshair count in ticks too, and wait with the world.
+            // The messages over the crosshair and the arc beside it count in ticks too, and wait with the world.
             session.Notices.Tick();
+            session.ComboCrosshair.Tick();
         }
 
         // Once per tick, like the events: the edge effects count in ticks (issue #370).
@@ -93,19 +103,36 @@ internal sealed class RunEvents
     }
 
     // The mark of a shot in stone (issues #858, #793) and the sparks of an attack that bounced off (issue #1584): at a door
-    // the mark goes onto what is drawn there, or there is none (issue #1569).
+    // or a wall piece the mark goes onto what is drawn there, or there is none (issues #1569, #1629). A knife that sticks
+    // goes where its mark goes (issue #1613).
     private void MarkHit(GameEvent gameEvent)
     {
-        var world = session.GameWorld;
-        var place = session.StrikeView.OnEvent(gameEvent, world.Doors, door =>
-            drawnDoors.TryGetValue(door, out var drawn) ? drawn : drawnDoors[door] = assets.DrawnOf(door, world.Surfaces));
-        if (gameEvent is BulletImpact impact && place is not null)
+        var drawn = DrawnWorld();
+        var place = session.StrikeView.OnEvent(gameEvent, drawn);
+        if (gameEvent is BulletImpact impact)
         {
-            session.ImpactMarks.Put(impact.Weapon, place);
+            if (place is not null)
+            {
+                session.ImpactMarks.Put(impact.Weapon, place);
+            }
+
+            session.ThrownKnifeView.Put(impact, place, drawn);
         }
     }
 
-    // The views of the enemies see a blow of the axe when its edge arrives, not in the tick of the swing (issue #1541).
+    private DrawnWorld DrawnWorld()
+    {
+        var world = session.GameWorld;
+        return new DrawnWorld(
+            world.Doors,
+            door => drawnDoors.TryGetValue(door, out var drawn) ? drawn : drawnDoors[door] = assets.DrawnOf(door, world.Surfaces),
+            world.LevelAsBuilt,
+            world.WallTiles,
+            tile => drawnTiles.TryGetValue(tile, out var drawn) ? drawn : drawnTiles[tile] = assets.DrawnOf(tile, world.LevelAsBuilt));
+    }
+
+    // The views of the enemies see a blow of the axe or the blade when it arrives, not in the tick of the swing (issues #1541, #1583),
+    // and so come the sparks where it bounces off (issue #1618).
     private void ReadHits(float secondsToImpact)
     {
         session.HeldBlows.Read(session.GameWorld, secondsToImpact);
@@ -122,12 +149,16 @@ internal sealed class RunEvents
             session.WardenReactions.OnEvent(gameEvent);
             session.GormView.OnEvent(gameEvent);
             session.BatView.OnEvent(gameEvent);
+            if (gameEvent is AttackDeflected)
+            {
+                MarkHit(gameEvent);
+            }
         }
     }
 
     public void UpdateViews(float frameSeconds)
     {
-        // In a menu the ticks to the impact stand still, so the axe on its way and what waits for it do as well (issue #1541).
+        // In a menu the ticks to the impact stand still, so the weapon on its way and what waits for it do as well (issue #1541).
         var blowSeconds = session.HeldBlows.SecondsOnTheWay(frameSeconds, worldStands);
         session.DummyView.Update(frameSeconds);
         session.HitStop.Step(blowSeconds);

@@ -10,7 +10,7 @@ namespace SilverAndAsh.Game.Rendering;
 /// How a crypt warden is drawn (issue #530, see <see cref="CryptWardenLook"/>) - swappable like the other figures: the
 /// model of its pose, or boxes without the files. Pure presentation; where it stands and in which pose decides Core.
 /// </summary>
-internal interface ICryptWardenView : IDisposable
+internal partial interface ICryptWardenView : IDisposable
 {
     /// <summary>
     /// Draws a warden at film tick <paramref name="swingTick"/> of its blow (<see cref="CryptWardenSwing"/>; 0 is the guard),
@@ -26,13 +26,18 @@ internal interface ICryptWardenView : IDisposable
 internal static class CryptWardenViews
 {
     /// <summary>
-    /// The model from <paramref name="directory"/> with the picture of the red eye, or the placeholder if one of them is
-    /// missing or broken (a warning in the log). Needs the window.
+    /// The model from <paramref name="directory"/> with the pictures of the red and the dying eye and lantern and the table
+    /// of his death, or the placeholder if the model or a picture is missing or broken (a warning in the log; without the
+    /// table only a dead warden vanishes). Needs the window.
     /// </summary>
     public static ICryptWardenView Load(string directory, FileLog? log, LevelShader shader)
     {
-        var model = TexturedModel.TryLoad(Path.Combine(directory, CryptWardenLook.FileName), CryptWardenLook.Parts, log, [CryptWardenLook.AnnouncePictureFile]);
-        return model is null ? new PlaceholderCryptWardenView() : new ModelCryptWardenView(model, shader);
+        var model = TexturedModel.TryLoad(
+            Path.Combine(directory, CryptWardenLook.FileName), CryptWardenLook.Parts, log,
+            [CryptWardenLook.AnnouncePictureFile, CryptWardenDeathLook.GlimmerPictureFile, CryptWardenDeathLook.DarkPictureFile]);
+        return model is null
+            ? new PlaceholderCryptWardenView()
+            : new ModelCryptWardenView(model, shader, CryptWardenDeathTable.TryLoad(Path.Combine(directory, CryptWardenDeathTable.FileName), log));
     }
 
     /// <summary>Draws every warden of <paramref name="wardens"/> that <paramref name="view"/> may see. Call between BeginFigures and EndFigures.</summary>
@@ -72,7 +77,7 @@ internal static class CryptWardenEnemyViews
 }
 
 /// <summary>The model, posed every frame by <see cref="CryptWardenSwing"/>; the red eye is the model's second picture on the part "eyes".</summary>
-internal sealed class ModelCryptWardenView(TexturedModel model, LevelShader shader) : ICryptWardenView
+internal sealed partial class ModelCryptWardenView(TexturedModel model, LevelShader shader, CryptWardenDeathTable? death) : ICryptWardenView
 {
     private static readonly int EyesIndex = IndexOf(CryptWardenLook.Eyes);
 
@@ -135,7 +140,7 @@ internal sealed class ModelCryptWardenView(TexturedModel model, LevelShader shad
 }
 
 /// <summary>Boxes in place of the models: legs, body, head, a pole at rest or raised, a red eye only while announcing.</summary>
-internal sealed class PlaceholderCryptWardenView : ICryptWardenView
+internal sealed partial class PlaceholderCryptWardenView : ICryptWardenView
 {
     private static readonly Color Cloth = new(60, 56, 64, 255);
     private static readonly Color Wood = new(92, 64, 44, 255);

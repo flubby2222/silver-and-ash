@@ -12,6 +12,7 @@
 
   "player": {
     "maxHealth": 100,
+    "critDamage": 1.5,                  // a critical hit (on the head) does 150 % damage; boons and Hunter's Eye add to it (#1551, provisional)
     "maxSpeed": 6,                      // m/s walking
     "emptyLevelSpeedFactor": 1.5,       // walking speed times this while no enemy is alive in the level (1 = no change)
     "accelerationTime": 0.1,            // s from standing to full speed
@@ -102,7 +103,6 @@
 
   "pistol": {
     "damage": 35,
-    "headshotMultiplier": 3,            // 300 % on the head
     "range": 50,                        // m
     "cooldown": 0.7,                    // s between shots
     "magazineSize": 7,                  // rounds, then reload (R) ...
@@ -114,7 +114,6 @@
 
   "rifle": {                            // the rifle (Rare): heavy aimed shots
     "damage": 80,
-    "headshotMultiplier": 3,            // 300 % on the head
     "range": 80,                        // m
     "cooldown": 1.4,                    // s between shots
     "magazineSize": 4,
@@ -126,7 +125,6 @@
 
   "blunderbuss": {                      // the blunderbuss (Rare): a cone of pellets, only up close
     "damage": 12,                       // per pellet
-    "headshotMultiplier": 1,
     "range": 12,                        // m: beyond this the pellets do nothing
     "cooldown": 0.5,
     "magazineSize": 1,
@@ -138,7 +136,6 @@
 
   "stakeCrossbow": {                    // the stake crossbow (Vampiric): one stake through a whole row (provisional)
     "damage": 180,                      // in every enemy it runs through, the same (provisional, #1046: was 100)
-    "headshotMultiplier": 2,            // 200 % on the head
     "range": 60,                        // m
     "cooldown": 0.5,
     "magazineSize": 1,                  // one stake per load ...
@@ -150,7 +147,6 @@
 
   "throwingKnives": {                   // the throwing knives (Vampiric): heavy, slow, and they really fly (provisional)
     "damage": 90,
-    "headshotMultiplier": 2,            // 200 % on the head
     "range": 40,                        // m a knife flies before it is gone
     "cooldown": 1,                      // s between throws
     "magazineSize": 3,                  // knives to a hand ...
@@ -226,7 +222,6 @@
     "maxHealth": 3600,
     "speed": 2.5,                       // m/s walking, slower than the player
     "stopDistance": 3,                  // m: he stops walking this close
-    "headMultiplier": 1.5,              // a pistol shot at his head: 150 %
     "repathTime": 0.5,                  // s between path searches
     "silverMin": 100,                   // silver he leaves behind ...
     "silverMax": 150,
@@ -332,7 +327,8 @@
     "health": 5,                        // +5 maximum health, healed at once
     "healthCap": 235,                   // no more health boons offered once one would go beyond this (life bar: 1 px per point)
     "damage": 0.05,                     // +5 % damage with every weapon
-    "experience": 0.025                 // +2.5 % experience per kill
+    "experience": 0.025,                // +2.5 % experience per kill
+    "critDamage": 0.25                  // +25 percentage points critical damage (#1551, provisional)
   },
 
   "drops": {
@@ -448,7 +444,7 @@
     "collisionRadius": 0.95,            // m: the circle nobody walks through
     "luckChance": 0.5,                  // chance that a throw is lucky; provisional until #438 decides the rules
     "waterRange": 8,                    // m from the ears: the water of a ready well is silent from here on (#815)
-    "waterVolume": 1                    // volume of that water right at the well, 0 to 1 (the file peaks at -18 dBFS)
+    "waterVolume": 0.631                // volume of that water right at the well, 0 to 1 (the file peaks at -18 dBFS); 4 dB down with the rest (issue #1582)
   },
 
   // Free-standing columns (#539): the gap to a wall, door or other column is 0 (never: nothing leans on a column) or
@@ -573,7 +569,7 @@
     "silverRosaryHeal": 3,              // Silver Rosary: health back for every kill
     "quickdrawHolsterReload": 0.3,      // Quickdraw Holster: a reload takes 30 % less time; below 1
                                         // Parry Shield (issue #196): no value - a swing shatters the blood bolts in its weapon's cone
-    "huntersEyeHeadshot": 0.5,          // Hunter's Eye: a headshot does 50 % more damage (on top of the weapon's headshot bonus)
+    "huntersEyeCritDamage": 0.5,        // Hunter's Eye: +50 percentage points critical damage (#1551)
     "leech": {                          // Leech, the item (not the weapon effect of the same name above)
       "share": 0.05                     // share of the damage dealt that heals (0.05 = 5 %); fractions are saved up; at most 1
     },

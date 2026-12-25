@@ -9,19 +9,20 @@ namespace SilverAndAsh.Core.Presentation;
 /// </summary>
 /// <param name="Length">
 /// The longest side of the lying model in metres. Null: the copies of the model already stand in the piece at their own
-/// size and place (the throwing knives, <see cref="LootShimmer.KnifeInPiece"/>) and are drawn as they are.
+/// size and place (the throwing knives, <see cref="LootShimmer.KnifeInPiece"/>) and are only raised
+/// by the game (<see cref="WeaponLoot.Placed"/>).
 /// </param>
-/// <param name="Lowest">With a <paramref name="Length"/>: its lowest point floats this high above the floor, in metres (without the bobbing).</param>
+/// <param name="Lowest">The lowest point of the placed piece floats this high above the floor, in metres (without the bobbing).</param>
 public readonly record struct LootLie(float? Length, float Lowest);
 
 /// <summary>
 /// The weapons that lie on the floor as their own model instead of a bar (issues #825, #841, #999): one entry per weapon
 /// says how its model lies. Which file, which parts and how the file is laid and lifted comes from the weapon's small
 /// picture (<see cref="WeaponPicture.ModelOf"/>) - loot is the same piece, only in the world and at a length in metres.
-/// Where the file of the hand is no good on the floor (the club, the axe and the whip), the weapon has a loot file of its
-/// own, laid and lifted like every other (<see cref="ModelOf"/>).
-/// It turns, bobs and lights up like every piece of loot (<see cref="LootShimmer"/>). A weapon without an entry keeps
-/// its bar. Every number of the look stands here; the game only draws what this class works out.
+/// Where the file of the hand is no good on the floor (the club, the axe, the whip, the thin pistol and the flat bow of
+/// the stake crossbow), the weapon has a loot file of its own, laid and lifted like every other (<see cref="ModelOf"/>).
+/// It turns, bobs and lights up like every piece of loot (<see cref="LootShimmer"/>). Every weapon has an entry; one
+/// without would show as a bar. Every number of the look stands here; the game only draws what this class works out.
 /// <para>
 /// The piece's space: the origin is the point on the floor below the piece, y is up; the piece turns round the upright
 /// through the origin.
@@ -38,6 +39,15 @@ public static class WeaponLoot
     /// <summary>The blunderbuss lying as loot is this long, in metres: shorter than the rifle, so the two are told apart by their length too.</summary>
     public const float BlunderbussLength = 0.55f;
 
+    /// <summary>The pistol lying as loot is this long, in metres: the shortest of the firearms, so it reads as the small one.</summary>
+    public const float PistolLength = 0.5f;
+
+    /// <summary>
+    /// The longest side of the stake crossbow lying as loot, in metres. Its bow is wider than the piece is long, so it
+    /// is measured across the tilted bow as much as along the stock.
+    /// </summary>
+    public const float CrossbowLength = 0.65f;
+
     /// <summary>
     /// The lowest point of a lying model floats this high above the floor, in metres (without the bobbing): three
     /// times <see cref="LootShimmer.Bob"/>, so it never dips into the floor or its glow.
@@ -50,10 +60,12 @@ public static class WeaponLoot
             [WeaponKind.SilverBlade] = new(MeleeLength, Lowest),
             [WeaponKind.Rifle] = new(RifleLength, Lowest),
             [WeaponKind.Blunderbuss] = new(BlunderbussLength, Lowest),
-            [WeaponKind.ThrowingKnives] = new(Length: null, Lowest: 0f),
+            [WeaponKind.ThrowingKnives] = new(Length: null, LootShimmer.KnivesHeight),
             [WeaponKind.Club] = new(MeleeLength, Lowest),
             [WeaponKind.HuntersAxe] = new(MeleeLength, Lowest),
             [WeaponKind.Whip] = new(MeleeLength, Lowest),
+            [WeaponKind.Pistol] = new(PistolLength, Lowest),
+            [WeaponKind.StakeCrossbow] = new(CrossbowLength, Lowest),
         }.ToImmutableDictionary();
 
     // The loot files of issue #999 (tools/models/drop_waffen.py): one part each, named as in the trial piece. They have
@@ -64,6 +76,8 @@ public static class WeaponLoot
             [WeaponKind.Club] = Own("club_drop.glb", "club_drop"),
             [WeaponKind.HuntersAxe] = Own("axe_drop.glb", "axe_drop"),
             [WeaponKind.Whip] = Own("whip_drop.glb", "whip_drop_b"),
+            [WeaponKind.Pistol] = Own("pistol_drop.glb", "pistol_drop"),
+            [WeaponKind.StakeCrossbow] = Own("crossbow_drop.glb", "crossbow_drop"),
         }.ToImmutableDictionary();
 
     /// <summary>The weapons that lie as their model.</summary>
@@ -121,6 +135,26 @@ public static class WeaponLoot
         var bottom = laid.Min(corner => Vector3.Transform(corner, upright).Y);
         var raise = Matrix4x4.CreateTranslation(0f, lie.Lowest - bottom, 0f);
         return [.. model.Copies.Select(copy => copy * upright * raise)];
+    }
+
+    /// <summary>
+    /// The frames as the game places the piece: those of <see cref="Frames"/>, with the throwing knives raised so that
+    /// their tips float at <see cref="LootLie.Lowest"/> instead of dipping into the floor with the bobbing (issue #999).
+    /// A model with a length is raised by <see cref="Frames"/> already.
+    /// </summary>
+    /// <param name="kind">A weapon of <see cref="WithModel"/>.</param>
+    /// <param name="corners">The corners of the shown parts in the file's own space (pivot included).</param>
+    public static IReadOnlyList<Matrix4x4> Placed(WeaponKind kind, IReadOnlyCollection<Vector3> corners)
+    {
+        var frames = Frames(kind, corners);
+        if (LieOf(kind) is not { Length: null } lie)
+        {
+            return frames;
+        }
+
+        var bottom = frames.SelectMany(frame => corners.Select(corner => Vector3.Transform(corner, frame))).Min(corner => corner.Y);
+        var raise = Matrix4x4.CreateTranslation(0f, lie.Lowest - bottom, 0f);
+        return [.. frames.Select(frame => frame * raise)];
     }
 
     private static WeaponPictureModel Own(string file, string part) =>

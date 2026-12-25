@@ -98,7 +98,7 @@ internal sealed class SoundPlayer : IDisposable
         var music = new Dictionary<MusicTrack, MusicSource>();
         if (list is not null)
         {
-            foreach (var name in SoundBoard.SoundFiles)
+            foreach (var name in SoundBoard.GameFiles)
             {
                 if (Checked(directory, name, list, log) is { } path)
                 {
@@ -114,7 +114,7 @@ internal sealed class SoundPlayer : IDisposable
                 }
             }
 
-            log?.Info($"Sounds loaded ({sounds.Count} of {SoundBoard.SoundFiles.Length}): {string.Join(", ", sounds.Keys.Order(StringComparer.Ordinal))}.");
+            log?.Info($"Sounds loaded ({sounds.Count} of {SoundBoard.GameFiles.Length}): {string.Join(", ", sounds.Keys.Order(StringComparer.Ordinal))}.");
 
             foreach (var track in SoundBoard.MusicTracks)
             {

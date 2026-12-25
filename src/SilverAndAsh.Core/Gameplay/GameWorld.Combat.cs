@@ -312,8 +312,8 @@ public sealed partial class GameWorld
         dealt = 0;
 
         // The showroom's enemies are exhibits: hits do nothing to them.
-        // Nothing gets through to a target that deflects (issue #1584), not even a flame's pulse.
-        if (IsShowroom || target.Deflects)
+        // What bounces off a target that deflects (issue #1584) never comes here; the target itself takes nothing then.
+        if (IsShowroom)
         {
             return false;
         }
@@ -322,7 +322,7 @@ public sealed partial class GameWorld
         {
             DamageBoons = attacker.BoonCount(Boon.Damage),
             TargetStatus = (target as IEnemy)?.Status,
-            AttackerItems = attacker.Items,
+            CritDamage = attacker.CritDamage,
             TargetGuard = GuardAgainst(target, hit.Weapon, attacker),
         });
         var wasAlive = target.IsHittable;

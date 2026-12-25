@@ -142,6 +142,12 @@ public sealed record BulletImpact(Vector3 Point, Vector3 Normal, WeaponKind Weap
     /// (issue #1569); zero if unknown.
     /// </summary>
     public Vector3 Direction { get; init; }
+
+    /// <summary>
+    /// How many metres the shot had flown when it hit: the picture looks no farther back for what it hit (issue #1629);
+    /// zero if unknown.
+    /// </summary>
+    public float Flown { get; init; }
 }
 
 /// <summary>
@@ -371,6 +377,14 @@ public sealed record CryptWardenHit(int WardenId, int Damage, bool Critical = fa
 
 /// <summary>Crypt warden <paramref name="WardenId"/> reached 0 health.</summary>
 public sealed record CryptWardenDied(int WardenId) : GameEvent;
+
+/// <summary>
+/// The loot of crypt warden <paramref name="WardenId"/> fell from his belt (issue #1546), a while after his death, where
+/// he stood at <paramref name="Position"/> looking along <paramref name="Facing"/>. <paramref name="LootIds"/> and
+/// <paramref name="PickupIds"/> name what came down; each has its own drop event too. For the picture.
+/// </summary>
+public sealed record CryptWardenLootFell(
+    int WardenId, Vector3 Position, Vector3 Facing, IReadOnlyList<int> LootIds, IReadOnlyList<int> PickupIds) : GameEvent;
 
 /// <summary>
 /// Crypt warden <paramref name="WardenId"/> starts to draw back for its wide blow (issue #335). The blow follows exactly
