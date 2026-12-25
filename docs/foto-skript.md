@@ -97,6 +97,8 @@ dotnet run --project src/SilverAndAsh.Game -- --bench ghoul-4m --hidden
 | `gorm-shockwave` | Gorms Schlagwelle halb ausgelaufen (Radius 6 m) aus 14 m, wie das Ende von `gorm-slam-far` angehalten; mit `--bench` misst man, was das Zeichnen der Welle kostet (#299) |
 | `gorm-stones-early`, `gorm-stones-late` | Gorm in Phase 2 nach einem Hammerschlag: die Einschlagzonen der Steine auf dem Boden (Ring und Scheibe), ein Drittel gefüllt bzw. kurz vor dem Einschlag, auf Augenhöhe (#1045) |
 | `gorm-phase2` | Gorm in Phase 2 (rote Male) aus 10 m in seinem Bossraum, am Ende seines Brüllens |
+| `gorm-roar-deflect` | Gorm brüllt und ist unverwundbar, aus 6 m: Ein Pistolenschuss ist gerade an ihm abgeprallt, mit dem kalten Schimmer auf ihm und den Funken am Einschlag (#1584) |
+| `gorm-roar-axe` | dasselbe mit der Jagdaxt aus der Nähe: Ihre Schneide ist gerade angekommen, die Funken kommen mit ihr und nicht mit dem Schwung (#1618) |
 | `hud-weapons` | das HUD mit allen Waffenplätzen belegt (Keule, Pistole, Gewehr, Donnerbüchse) |
 | `hud-rifle` | wie `hud-weapons`, aber mit dem Gewehr (2) in der Hand |
 | `knives-rest-3`, `knives-rest-2`, `knives-rest-1`, `knives-throw`, `knives-flight`, `knives-dummy-3m`, `knives-gorm-3m`, `knives-stone-3m`, `knives-reload-down`, `knives-reload-up`, `hud-knives` | die Wurfmesser: Fächer in der Hand mit drei, zwei und einem Messer, Wurf, Messer im Flug, im Dummy, in Gorm und in der Wand aus 3 m (für dieses Bild ohne Abprallen, Issue #822), Nachladen, HUD-Zeichen (Issue #821) |

@@ -4,9 +4,9 @@ namespace SilverAndAsh.Core.Audio;
 
 /// <summary>
 /// One set of files for the short sounds (issue #290): which files of assets/audio/ play for which
-/// <see cref="SoundKind"/>. The game has two - the first sounds (issue #267) and sound pack 1 - and switches between
-/// them with a key, so the human can compare them in the game. Which one plays is presentation only: it never goes
-/// into the game state, the same run sounds different but plays the same.
+/// <see cref="SoundKind"/>. There are two - the first sounds (issue #267) and sound pack 1; the game plays
+/// <see cref="Default"/> (issue #1572). Which one plays is presentation only: it never goes into the game state, the
+/// same run sounds different but plays the same.
 /// <para>
 /// The loudness lives in the files (the audio designer set the peak per category, see
 /// tools/audio/paket1/uebersicht.md), so no file has a volume of its own, only its group (<see cref="SoundBoard.VolumeOf"/>).
@@ -183,10 +183,10 @@ public sealed class SoundPack
         [SoundKind.CryptWardenRingHeal] = ["lichtring-heilung.wav"],
     }.ToImmutableDictionary());
 
-    /// <summary>The pack the game starts with: the new one.</summary>
+    /// <summary>The pack the game plays: the new one.</summary>
     public static SoundPack Default => Pack1;
 
-    /// <summary>Every pack, in the order the key steps through them (starting with <see cref="Default"/>).</summary>
+    /// <summary>Every pack, starting with <see cref="Default"/>.</summary>
     public static ImmutableArray<SoundPack> All => [Pack1, Old];
 
     /// <summary>

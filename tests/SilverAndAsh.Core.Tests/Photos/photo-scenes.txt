@@ -165,6 +165,7 @@ gorm-crash-wave | ticks 1 menu None ----- | Gorm has run into a wall in his char
 gorm-crash-rebound | ticks 1 menu None ----- | Gorm thrown back from the wall after his charge, his wave already gone, seen from behind, his face to the wall (issue #1253).
 gorm-phase2 | ticks 600 menu None ----S | Gorm in phase 2 (half his health gone, red marks), 10 m away in his boss room, at the end of his roar (issue #249).
 gorm-roar-deflect | ticks 90 menu None ---IS | Gorm roaring into phase 2, 6 m away: a pistol shot has just bounced off him - the cold sheen on him and the sparks where it struck (issue #1584).
+gorm-roar-axe | ticks 90 menu None ---IS | Gorm roaring into phase 2, the hunter's axe has just reached him and bounces off: the sparks come with its edge, not with the swing (issue #1618).
 gorm-stones-early | ticks 1 menu None ----- | Gorm in phase 2 has just shaken six stones loose: their landing zones on the floor, a ring each with the disc inside a third full, seen at eye height in his boss room (issue #1045).
 gorm-stones-late | ticks 1 menu None ----- | The same stones shortly before they land: the discs nearly fill their rings (issue #1045).
 stairs-4m | ticks 600 menu None ----S | The spiral staircase of stone, standing in the boss room after Gorm's death, seen from 4 m, its lamp lit (issue #300).

@@ -10,7 +10,8 @@ public readonly record struct LastStand(Vector3 Place, int Health, float TimerLi
 /// The blows of the hunter's axe (issue #1541) and the silver blade (issue #1583) that are still on their way in one player's picture
 /// (<see cref="HitStopSettings.ShowsWithTheImpact"/>). <c>Core</c>'s rules deal the damage in the tick of the swing; the edge is seen to
 /// arrive 8.4 ticks later, the point of the blade 9.2 (<see cref="HitStop.SecondsToImpact"/>). What
-/// shows and sounds the hit - the flash, the hit sound, the life bar, the death - waits here until then. The hit-stop, the shake
+/// shows and sounds the hit - the flash, the hit sound, the life bar, the death, and the sparks and the clang of a blow that bounces
+/// off (issue #1618) - waits here until then. The hit-stop, the shake
 /// and the hands have a clock of their own for the impact and take the events of the tick itself.
 /// <para>
 /// Only this player's own hits with these two wait. Every other hit is shown at once, also on a target that a blow is still on
@@ -33,7 +34,7 @@ public sealed class HeldBlows(int playerId)
     private readonly List<int> _doomed = [];
     private readonly Dictionary<int, LastStand> _lastStands = [];
 
-    /// <summary>The events of the last tick for the views of the enemies: without what still waits, with what has just arrived.</summary>
+    /// <summary>The events of the last tick for the views of the enemies and the sparks: without what still waits, with what has just arrived.</summary>
     public IReadOnlyList<GameEvent> Shown => _shown;
 
     /// <summary>The same for the sounds: a ghoul's death is heard when the edge arrives, though its view knows at once (<see cref="Doomed"/>).</summary>
@@ -112,6 +113,10 @@ public sealed class HeldBlows(int playerId)
                 _blows.Add(new Blow(hit.TargetId, due, [events[i], by]) { Share = full > 0 ? hit.Damage / (float)full : 0f });
                 i++;
             }
+            else if (BouncesOff(events[i]) is { } off)
+            {
+                _blows.Add(new Blow(off.TargetId, due, [off]));
+            }
             else if (DeathOf(events[i]) is { } dead && Waiting(dead) is { } last)
             {
                 var byTheBlow = LastHitOn(events, i, dead) is { } killer && IsHeld(killer);
@@ -188,6 +193,11 @@ public sealed class HeldBlows(int playerId)
 
     private bool IsHeld(GameEvent gameEvent) =>
         gameEvent is TargetHitBy hit && hit.PlayerId == playerId && HitStopSettings.ShowsWithTheImpact(hit.Weapon);
+
+    // Such a blow bounces off its target (issue #1618): sparks and clang come with the weapon as well. The swing is heard at
+    // once, because no hit sound takes its place.
+    private AttackDeflected? BouncesOff(GameEvent gameEvent) =>
+        gameEvent is AttackDeflected off && off.PlayerId == playerId && HitStopSettings.ShowsWithTheImpact(Weapons.ForDamage(off.Weapon)) ? off : null;
 
     private Blow? Waiting(int targetId) => _blows.LastOrDefault(blow => blow.TargetId == targetId);
 

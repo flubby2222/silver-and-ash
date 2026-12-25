@@ -145,7 +145,7 @@ internal sealed class RunSession
 
     public HitStop HitStop { get; private set; }
 
-    /// <summary>The blows of the hunter's axe still on their way in the picture (issue #1541).</summary>
+    /// <summary>The blows of the hunter's axe and the silver blade still on their way in the picture (issues #1541, #1583).</summary>
     public HeldBlows HeldBlows { get; private set; }
 
     /// <summary>The flash and jerk of the crypt wardens hit (issue #1398); picture only.</summary>
