@@ -103,6 +103,9 @@ internal sealed class RunAssets : IDisposable
             // The wall niches (issue #538) - for now only in the showroom; without their models the walls stay bare.
             WallNiches = Own(WallNicheView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
 
+            // The wall pieces with real depth (issue #1543); without their models the walls stay plain.
+            WallTiles = Own(WallTileView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
+
             // The portcullises (issues #540, #558): in the doors of the arenas, and in the showroom falling and lifting in a loop.
             Portcullises = Own(PortcullisView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
 
@@ -170,6 +173,8 @@ internal sealed class RunAssets : IDisposable
     public CeilingArchView CeilingArches { get; }
 
     public WallNicheView WallNiches { get; }
+
+    public WallTileView WallTiles { get; }
 
     public ColumnView Columns { get; }
 

@@ -1,14 +1,18 @@
 # PreToolUse hook for Bash and PowerShell.
 # 1. Blocks commands whose effect cannot be undone (also in the 'git -C <dir> ...' form,
 #    which the prefix-based deny rules in settings.json do not catch).
+#    1c. Blocks release tags while problems from a playtest are open (tools/release-sperre.ps1).
 # 2. Checks a pull request before it is created (changelog, asset provenance).
 # 3. Allows 'gh pr merge' only as auto-merge, only with review and tester status,
 #    and never for guardrail pull requests.
 # Exit code 2 blocks the command and shows the message to Claude.
 # Keep this file ASCII-only.
 
-[Console]::InputEncoding = New-Object System.Text.UTF8Encoding $false
-$data = [Console]::In.ReadToEnd() | ConvertFrom-Json
+# Read the raw stream: setting [Console]::InputEncoding would switch the shared console to code page 65001, and from
+# then on Windows PowerShell puts a byte order mark in front of what it pipes on. With such a mark ConvertFrom-Json
+# fails and the hook would let everything through, so drop it.
+$reader = New-Object IO.StreamReader([Console]::OpenStandardInput(), (New-Object System.Text.UTF8Encoding $false), $false)
+$data = $reader.ReadToEnd().TrimStart([char]0xFEFF) | ConvertFrom-Json
 
 function Block([string]$message) {
     [Console]::Error.WriteLine($message)
@@ -86,6 +90,192 @@ if ($sleeps -and $openLoop) {
                'n=0; until ... || [ $n -ge 360 ]; do sleep 10; n=$((n+1)); done.  ' +
                'Better still: wait for the exit code of the process, not for a word in its output (dotnet test prints German words like "Fehler!").')
     }
+}
+
+# --- 1c. Release gate ----------------------------------------------------------
+# No release while problems from a playtest are open (order of the human, 2026-12-24). The hard gate is the first job
+# of .github/workflows/release.yml; this stops a session before the tag exists at all, because tags are never moved.
+# The exception label is set by the human only, so a session can neither set it nor take an issue out of the count.
+
+# Looked at word by word instead of with one pattern over the whole text: a word in quotes stays one word, so a comment,
+# a heredoc or a grep that only mentions a command is not that command, while "v1.2.3" in quotes still is a tag name.
+
+# Splits a command line into simple commands, each a list of words without their quotes. Heredocs, here-strings,
+# comments and redirections are dropped. What stands in (), {} or backticks is split into commands of its own; the
+# command around it goes on, and there the whole group is one word ('gh issue edit $(...) --add-label x').
+# $escape is the escape character of the shell as a regex.
+function Split-Commands([string]$text, [string]$escape) {
+    $text = [regex]::Replace($text, '(?s)(?<!<)<<(?!<)-?[ \t]*[''"]?(\w+)[''"]?([^\r\n]*)\r?\n(.*?\r?\n)?[ \t]*\1\b', '$2')
+    $text = [regex]::Replace($text, '(?s)@''[ \t]*\r?\n.*?\r?\n''@|@"[ \t]*\r?\n.*?\r?\n"@', "''")
+    $text = [regex]::Replace($text, $escape + '\r?\n', ' ')
+    $tick = if ($escape -eq '`') { '' } else { '|(?<tick>`)' }
+    $part = '"[^"E]*(?:E.[^"E]*)*"|''[^'']*''|E.|\$\{[^}\r\n]*\}|\$|[^\s;|&(){}<>"''E`$]+'.Replace('E', $escape)
+    $token = '(?<comment>(?<![^\s;|&()])#[^\r\n]*)|(?<redirect>&>>?|\d*>>?&?|<+)|(?<word>(?:' + $part + ')+)|' +
+             '(?<end>\r?\n|[;|&])|(?<open>[({])|(?<close>[)}])' + $tick + '|(?<other>[^ \t])'
+
+    $commands = New-Object System.Collections.ArrayList
+    $words = New-Object System.Collections.ArrayList
+    $groups = New-Object System.Collections.Stack
+    $isTarget = $false
+    $wordEnd = -1    # where the last word of this command ended: what starts there belongs to it
+    $targetEnd = -1  # the same for the target of a redirection, which is dropped
+    foreach ($m in [regex]::Matches($text, $token)) {
+        if ($m.Groups['comment'].Success -or $m.Groups['other'].Success) { continue }
+        if ($m.Groups['redirect'].Success) { $isTarget = $true; continue }
+        $end = $m.Index + $m.Length
+
+        if ($m.Groups['word'].Success) {
+            if ($isTarget -or $m.Index -eq $targetEnd) { $isTarget = $false; $targetEnd = $end; continue }
+            $word = ''
+            foreach ($p in [regex]::Matches($m.Value, $part)) {
+                $v = $p.Value
+                if ($v.Length -gt 1 -and ($v[0] -eq '"' -or $v[0] -eq "'")) { $v = $v.Substring(1, $v.Length - 2) }
+                elseif ($v -match ('^' + $escape + '[\s"''$`\\;|&(){}<>#]$')) { $v = $v.Substring(1) }
+                $word += $v
+            }
+            if ($m.Index -eq $wordEnd) { $words[$words.Count - 1] += $word } else { [void]$words.Add($word) }
+            $wordEnd = $end
+            continue
+        }
+
+        $closes = $groups.Count -gt 0 -and $groups.Peek().Closer -eq $m.Value
+        if (-not $closes -and ($m.Groups['open'].Success -or $m.Groups['tick'].Success)) {
+            $closer = switch ($m.Value) { '(' { ')' } '{' { '}' } default { '`' } }
+            $groups.Push(@{ Closer = $closer; Words = $words; Start = $m.Index; Glued = ($m.Index -eq $wordEnd)
+                            Target = ($isTarget -or $m.Index -eq $targetEnd) })
+            $words = New-Object System.Collections.ArrayList
+            $isTarget = $false; $wordEnd = -1; $targetEnd = -1
+            continue
+        }
+
+        # The end of a simple command: a separator, the end of a group, or a bracket without partner ('case x in a)').
+        if ($words.Count -gt 0) { [void]$commands.Add([string[]]$words.ToArray()); $words.Clear() }
+        $isTarget = $false; $wordEnd = -1; $targetEnd = -1
+        if ($closes) {
+            $group = $groups.Pop()
+            $words = $group.Words
+            if ($group.Target) { $targetEnd = $end }
+            else {
+                $whole = $text.Substring($group.Start, $end - $group.Start)
+                if ($group.Glued) { $words[$words.Count - 1] += $whole } else { [void]$words.Add($whole) }
+                $wordEnd = $end
+            }
+        }
+    }
+    while ($true) {
+        if ($words.Count -gt 0) { [void]$commands.Add([string[]]$words.ToArray()) }
+        if ($groups.Count -eq 0) { break }
+        $words = $groups.Pop().Words
+    }
+    return , $commands
+}
+
+# True if 'git <words>' creates a tag or pushes one. A variable as tag name counts; 'git push origin $v' does not,
+# because it cannot be told apart from a branch push (the release workflow still stops such a release).
+function Test-GitRelease([string[]]$words) {
+    $i = 0
+    while ($i -lt $words.Count -and $words[$i].StartsWith('-')) {
+        if ($words[$i] -cmatch '^(-C|-c|--git-dir|--work-tree|--namespace|--config-env)$') { $i++ }
+        $i++
+    }
+    if ($i -ge $words.Count) { return $false }
+    $rest = @($words | Select-Object -Skip ($i + 1))
+
+    if ($words[$i] -eq 'push') {
+        foreach ($w in $rest) {
+            if ($w -eq '--tags' -or $w -eq '--follow-tags') { return $true }
+            if ($w.StartsWith('-')) { continue }
+            $target = ($w -split ':')[-1].TrimStart('+')
+            if ($target -match '^((refs/)?tags/)?v(\d+\.\d|\$)' -or $target -match '^refs/tags/\$') { return $true }
+        }
+        return $false
+    }
+    if ($words[$i] -ne 'tag') { return $false }
+    $names = 0
+    for ($j = 0; $j -lt $rest.Count; $j++) {
+        $w = $rest[$j]
+        # Listing, deleting and verifying create nothing.
+        if ($w -cmatch '^(-[afsei]*[ldvn]|--(list|delete|verify|sort|contains|no-contains|merged|no-merged|points-at|format|column)(=|$))') { return $false }
+        # These take the next word as their value.
+        if ($w -cmatch '^(-[afsei]*[mFu]|--(message|file|local-user|cleanup|trailer))$') { $j++; continue }
+        if (-not $w.StartsWith('-')) { $names++ }
+    }
+    return $names -gt 0
+}
+
+# What 'gh <words>' does to the gate: 'release', 'exception' (sets the exception label), 'label' (takes the playtest
+# label away) or nothing.
+function Get-GhEffect([string[]]$words) {
+    $a = @(for ($i = 0; $i -lt $words.Count; $i++) {
+        if ($words[$i] -cmatch '^(-R|--repo)$') { $i++; continue }
+        if ($words[$i] -cnotmatch '^(-R.|--repo=)') { $words[$i] }
+    })
+    if ($a.Count -lt 2) { return }
+    if ($a[0] -eq 'release' -and $a[1] -eq 'create') { return 'release' }
+    if ($a[0] -eq 'api' -and $a -match 'labels' -and $a -match 'release-ausnahme') { return 'exception' }
+    if ($a[0] -eq 'label' -and $a[1] -match '^(delete|edit)$' -and $a -match '^(spieltest|release-ausnahme)$') { return 'label' }
+    if ($a[0] -ne 'issue' -or $a[1] -notmatch '^(edit|create|new)$') { return }
+    for ($i = 2; $i -lt $a.Count; $i++) {
+        if ($a[$i] -cnotmatch '^(--add-label|--remove-label|--label|-l)(=|$)') { continue }
+        $option = $Matches[1]
+        $value = if ($a[$i].Contains('=')) { $a[$i].Substring($a[$i].IndexOf('=') + 1) } else { [string]$a[$i + 1] }
+        if ($option -ceq '--remove-label') { if ($value -match 'spieltest') { return 'label' } }
+        elseif ($value -match 'release-ausnahme') { return 'exception' }
+    }
+}
+
+# The words behind position $i (no pipeline: a command can have thousands of words).
+function Get-Rest([string[]]$words, [int]$i) {
+    $rest = New-Object string[] ($words.Count - $i - 1)
+    [Array]::Copy($words, $i + 1, $rest, 0, $rest.Length)
+    return , $rest
+}
+
+# All effects of a command line, including what is handed to another shell ('bash -c "..."', 'eval ...').
+# The first git, gh or shell of a simple command decides; what follows are its arguments.
+function Get-GateEffects([string]$text, [string]$escape, [int]$depth = 0) {
+    $program = New-Object regex '(^|[\\/])(git|gh|bash|sh|cmd|powershell|pwsh)(\.exe)?$|^(eval)$', 'IgnoreCase'
+    foreach ($words in (Split-Commands $text $escape)) {
+        for ($i = 0; $i -lt $words.Count; $i++) {
+            $m = $program.Match($words[$i])
+            if (-not $m.Success) { continue }
+            $rest = Get-Rest $words $i
+            $name = if ($m.Groups[4].Success) { 'eval' } else { $m.Groups[2].Value }
+            if ($name -eq 'git') { if (Test-GitRelease $rest) { 'release' } }
+            elseif ($name -eq 'gh') { Get-GhEffect $rest }
+            elseif ($depth -ge 3) { }
+            elseif ($name -eq 'eval') { Get-GateEffects ($rest -join ' ') $escape ($depth + 1) }
+            else {
+                $inner = if ($name -match '^(powershell|pwsh)$') { '`' } else { '\\' }
+                for ($j = 0; $j -lt $rest.Count - 1; $j++) {
+                    if ($rest[$j] -match '^(-[a-z]*c|-command|//?c)$') {
+                        Get-GateEffects ((Get-Rest $rest $j) -join ' ') $inner ($depth + 1)
+                        break
+                    }
+                }
+            }
+            break
+        }
+    }
+}
+
+$effects = @()
+if ($command -match '(?i)\b(git|gh)\b') {
+    $escape = if ($data.tool_name -eq 'PowerShell') { '`' } else { '\\' }
+    $effects = @(Get-GateEffects $command $escape)
+}
+if ($effects -contains 'exception') {
+    Block 'Blocked: the label release-ausnahme lets an open playtest problem through the release gate. Only the human sets it.'
+}
+if ($effects -contains 'label') {
+    Block 'Blocked: the label spieltest feeds the release gate. Only the human takes it off an issue or changes the label.'
+}
+
+$tagsRelease = $effects -contains 'release'
+if ($tagsRelease) {
+    $gate = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tools/release-sperre.ps1'
+    $answer = & powershell -NoProfile -ExecutionPolicy Bypass -File $gate
+    if ($LASTEXITCODE -ne 0) { Block ("Blocked: release gate.`n" + ($answer -join "`n")) }
 }
 
 # --- 2. Before a pull request is created --------------------------------------

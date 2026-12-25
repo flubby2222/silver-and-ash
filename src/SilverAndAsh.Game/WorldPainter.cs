@@ -35,6 +35,7 @@ internal sealed class WorldPainter : IDisposable
     private readonly WallPillarView wallPillarView;
     private readonly CeilingArchView ceilingArchView;
     private readonly WallNicheView wallNicheView;
+    private readonly WallTileView wallTileView;
     private readonly ColumnView columnView;
     private readonly ShockwaveView shockwaveView;
     private readonly LootModels lootModels;
@@ -67,6 +68,7 @@ internal sealed class WorldPainter : IDisposable
         this.wallPillarView = assets.WallPillars;
         this.ceilingArchView = assets.CeilingArches;
         this.wallNicheView = assets.WallNiches;
+        this.wallTileView = assets.WallTiles;
         this.columnView = assets.Columns;
         this.shockwaveView = assets.Shockwave;
         this.lootModels = assets.Loot;
@@ -79,7 +81,9 @@ internal sealed class WorldPainter : IDisposable
     public void Dispose() => levelRenderer.Dispose();
 
     // A deep wall niche without its model leaves no hole in the wall face (issue #553).
-    private Level LevelToDraw() => wallNicheView.AsDrawn(session.GameWorld.LevelAsBuilt, session.GameWorld.Showroom?.WallNiches ?? [], levelTextures);
+    private Level LevelToDraw() => wallTileView.AsDrawn(
+        wallNicheView.AsDrawn(session.GameWorld.LevelAsBuilt, session.GameWorld.Showroom?.WallNiches ?? [], levelTextures),
+        session.GameWorld.WallTiles);
 
     // 3a. The 3D world goes into the small low-resolution picture, blended between the last two ticks by alpha.
     public void Draw(float alpha, float frameSeconds, LookVariant look)
@@ -148,6 +152,7 @@ internal sealed class WorldPainter : IDisposable
         wallPillarView.Draw(session.GameWorld.Showroom?.WallPillars ?? [], viewCone, levelTextures);
         ceilingArchView.Draw(session.GameWorld.Showroom?.CeilingArches ?? [], viewCone, levelTextures);
         wallNicheView.Draw(session.GameWorld.Showroom?.WallNiches ?? [], viewCone, levelTextures);
+        wallTileView.Draw(viewCone, session.GameWorld.Surfaces, levelTextures);
         portcullisView.Draw(
             session.GameWorld.Showroom?.Portcullises ?? [], ShowroomGrateCycle.Height(session.GameWorld.Ticks, session.GameWorld.Balance.Grates),
             viewCone, session.GameWorld.Surfaces, levelTextures, doorView);
