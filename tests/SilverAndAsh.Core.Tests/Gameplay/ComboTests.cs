@@ -158,7 +158,7 @@ public class ComboTests
         var hit = Assert.Single(Shot(world));
 
         Assert.True(hit.Critical);
-        Assert.Equal((int)(Pistol * Balance.Default.Pistol.HeadshotMultiplier), hit.Damage);
+        Assert.Equal((int)MathF.Round(Pistol * Balance.Default.Player.CritDamage, MidpointRounding.AwayFromZero), hit.Damage);
         AssertCombo(world, 2, WeaponHand.Melee);
     }
 
