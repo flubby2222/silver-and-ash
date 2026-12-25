@@ -15,8 +15,17 @@ namespace SilverAndAsh.Core.Physics;
 /// </summary>
 public interface ILevelSolid : ISolid
 {
-    /// <summary>True if <paramref name="point"/> lies in it: sight and shots end there.</summary>
+    /// <summary>
+    /// True if <paramref name="point"/> lies in it: shots end there, and so do blows, thrown weapons and spit - everything
+    /// with a body of its own. Sight too, unless <see cref="HidesAt"/> says otherwise.
+    /// </summary>
     bool Contains(Vector3 point);
+
+    /// <summary>
+    /// True if nobody sees through it at <paramref name="point"/> (issue #1007). The same as <see cref="Contains"/> for
+    /// everything massive; a solid that stops only the one or the other answers it itself.
+    /// </summary>
+    bool HidesAt(Vector3 point) => Contains(point);
 
     /// <summary>
     /// The outward direction of its surface between the free point <paramref name="free"/> and the point
@@ -39,7 +48,8 @@ public interface ILevelSolid : ISolid
 
     /// <summary>
     /// The circle an enemy walks round where the solid stands in its straight way (<see cref="ColumnDetour"/>), or null if
-    /// way-finding keeps clear of the solid by other means - then <see cref="BlocksStraightWay"/> says where.
+    /// way-finding keeps clear of the solid by other means - then <see cref="BlocksStraightWay"/> says where, or
+    /// <see cref="WayRoundBox"/> what to go round instead.
     /// </summary>
     GroundCircle? WayRound { get; }
 
@@ -50,9 +60,16 @@ public interface ILevelSolid : ISolid
     IReadOnlyList<Vector2> Openings => [];
 
     /// <summary>
+    /// The rectangle a walker goes round (<see cref="BoxDetour"/>, issue #1007), if the solid stands in the way of a body
+    /// with its feet at <paramref name="feet"/>, <paramref name="height"/> metres high, that climbs
+    /// <paramref name="stepHeight"/>. Null if it does not, or for a solid with a <see cref="WayRound"/>.
+    /// </summary>
+    GroundBox? WayRoundBox(float feet, float height, float stepHeight) => null;
+
+    /// <summary>
     /// True if no straight way of the grid search (<see cref="Pathfinder.CanWalkStraight"/>) leads over
-    /// <paramref name="point"/> (X, Z). False everywhere for a solid with a <see cref="WayRound"/>: the ways lead through
-    /// it, and the walker goes round it.
+    /// <paramref name="point"/> (X, Z). False everywhere for a solid with a <see cref="WayRound"/> or a
+    /// <see cref="WayRoundBox"/>: the ways lead through it, and the walker goes round it.
     /// </summary>
     bool BlocksStraightWay(Vector2 point);
 
@@ -73,6 +90,14 @@ public interface ILevelSolid : ISolid
     /// none.
     /// </summary>
     float BottomOver(Vector3 position, float radius, float height) => float.PositiveInfinity;
+
+    /// <summary>
+    /// The rectangle that holds all of it, or null if it names none (issue #1007). Outside of it no point is answered with
+    /// yes by <see cref="Contains"/>, <see cref="HidesAt"/>, <see cref="BlocksStraightWay"/> or
+    /// <see cref="HasThinEdgesNear"/>: rays and straight ways ask the solid only in the cells it reaches into
+    /// (<see cref="Level.SolidsAt"/>). Without one it is asked everywhere.
+    /// </summary>
+    GroundBox? Extent => null;
 
     /// <summary>
     /// True if a ray at <paramref name="point"/> could step over an edge of it within the next

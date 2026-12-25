@@ -524,7 +524,7 @@ public sealed partial class Gorm : IEnemy
     // noticing like EnemySteering.CanSee (the ghoul's and the bat's) - he always knows where the players are, there is
     // no sight range - so it starts at the hand that throws, not at his eyes, and ends at the body the hook catches.
     private bool IsInSight(Level level, Vector3 feet) =>
-        LineOfSight.IsClear(level, Hand, feet + new Vector3(0f, BodySizes.Player.Height / 2f, 0f));
+        LineOfSight.IsClearForShots(level, Hand, feet + new Vector3(0f, BodySizes.Player.Height / 2f, 0f));
 
     // Issue #437: chasing a player for long without an attack, he throws anyway - even right after a throw. The count
     // waits at its end while the target is out of sight or reach, and the warning (ChaseWarning) goes on meanwhile.
@@ -647,7 +647,7 @@ public sealed partial class Gorm : IEnemy
             return;
         }
 
-        FaceTowards(ColumnDetour.Around(level, Position, point, BodySizes.Gorm.Radius));
+        FaceTowards(_steering.PastSolids(level, Position, point));
         var before = Position;
         var speed = (IsInPhase2 ? _gorm.Speed * _gorm.Phase2SpeedUp : _gorm.Speed) * GormPace.Of(Status, _effects);
         Move(level, Facing * speed, obstacles);
@@ -902,7 +902,7 @@ public sealed partial class Gorm : IEnemy
             return;
         }
 
-        if (!LineOfSight.IsClear(level, from, to) || _hookTravelled >= _gorm.FarRange + 3f)
+        if (!LineOfSight.IsClearForShots(level, from, to) || _hookTravelled >= _gorm.FarRange + 3f)
         {
             events.Add(new HookStopped(to));
             Hook = null;
@@ -934,9 +934,9 @@ public sealed partial class Gorm : IEnemy
     // Straight at the target if nothing is in the way, otherwise along the smoothed path of the grid search.
     private Vector3? NextPoint(Level level, Player target)
     {
-        // With chests as walls. He never stands in a chest's cell himself (his body and the chest's are too wide for
-        // that), so the search can always start.
-        var ways = _paths ?? level;
+        // With chests and props as walls - unless he stands in such a cell himself (a prop may leave him room there), where
+        // a search could not even start.
+        var ways = _paths is { } paths && !paths.CellAt(Position).IsSolid ? paths : level;
         return _steering.NextPoint(ways, ways, Position, target.Position);
     }
 

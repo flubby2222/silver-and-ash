@@ -49,10 +49,11 @@ public sealed partial class GameWorld
     private int _nextProjectileId;
     private readonly Level _levelWithOpenDoors;
 
-    // Issue #590: what Gorm's blows did to the columns, and the level with open doors without the broken ones - the
-    // base of Level and LevelAsBuilt. A restart starts again from _levelWithOpenDoors, all columns standing.
+    // Issue #590: what Gorm's blows did to the columns, and the level with open doors as far as it still stands - without
+    // the broken columns and the props that are gone (issue #1007): the base of Level and LevelAsBuilt. A restart starts
+    // again from _levelWithOpenDoors, everything standing.
     private readonly ColumnWear _columnWear;
-    private Level _levelWithStandingColumns;
+    private Level _standingLevel;
     private readonly IReadOnlyList<LevelDoor> _doorPlan;
     private readonly List<Door> _doors;
     private readonly IReadOnlyList<PlacedRoom> _roomPlan;
@@ -66,6 +67,8 @@ public sealed partial class GameWorld
     private readonly List<(int X, int Z)> _safeCells;
     private Level? _enemyPaths;
     private List<(int X, int Z)> _enemyPathWalls = [];
+    private IReadOnlyList<(int X, int Z)> _propCells = [];
+    private List<(int X, int Z)> _openPropCells = [];
     private Level _enemyLevel;
     private readonly List<Chest> _chests;
 
@@ -104,7 +107,7 @@ public sealed partial class GameWorld
         ArgumentNullException.ThrowIfNull(level);
         _doorPlan = doors ?? [];
         _levelWithOpenDoors = WorldBuilder.WithTeleporterBodies(WorldBuilder.WithBossPortals(level, _doorPlan), teleporters ?? []);
-        _levelWithStandingColumns = _levelWithOpenDoors;
+        _standingLevel = _levelWithOpenDoors;
         Balance = balance ?? Balance.Default;
         _columnWear = new ColumnWear(Balance.Columns.HitsToBreak);
         _doors = _doorPlan.Select((plan, index) => new Door(index, plan, level, Balance.Doors, Balance.Grates)).ToList();
@@ -444,12 +447,25 @@ public sealed partial class GameWorld
             .Concat(_stairs is null ? [] : [Level.ToGrid(_stairs.Position.X, _stairs.Position.Z)])
             .Where(cell => !open.Contains(cell))
             .ToList();
-        if (_enemyPaths is null || !walls.SequenceEqual(_enemyPathWalls))
+        if (_enemyPaths is null)
+        {
+            _propCells = PropWays.CellsWithProps(_enemyLevel);
+        }
+
+        // Issue #1007: the cells of props too, as far as that cuts off no way (PropWays) - again not the one of a player.
+        var openPropCells = _propCells.Where(open.Contains).ToList();
+        if (_enemyPaths is null || !walls.SequenceEqual(_enemyPathWalls) || !openPropCells.SequenceEqual(_openPropCells))
         {
             _enemyPathWalls = walls;
+            _openPropCells = openPropCells;
             _enemyPaths = walls.Count == 0
                 ? _enemyLevel
                 : _enemyLevel.WithEnemies([], []).WithCells(walls.Select(cell => (cell.X, cell.Z, Cell.Wall)));
+            var closed = PropWays.CellsToClose(_enemyPaths, _propCells.Where(cell => !open.Contains(cell)));
+            if (closed.Count > 0)
+            {
+                _enemyPaths = _enemyPaths.WithEnemies([], []).WithCells(closed.Select(cell => (cell.X, cell.Z, Cell.Wall)));
+            }
         }
 
         return _enemyPaths;
@@ -516,14 +532,14 @@ public sealed partial class GameWorld
         : Level.WithCells(_safeCells.Select(cell => (cell.X, cell.Z, Cell.Wall)));
 
     private Level WithUnbrokenWalls() => _doors.Any(IsUnbrokenWall)
-        ? _levelWithStandingColumns.WithCells(_doors.Where(IsUnbrokenWall).SelectMany(WallCells))
-        : _levelWithStandingColumns;
+        ? _standingLevel.WithCells(_doors.Where(IsUnbrokenWall).SelectMany(WallCells))
+        : _standingLevel;
 
     private static bool IsUnbrokenWall(Door door) => door.Kind == DoorKind.Cracked && !door.IsOpen;
 
     private Level WithClosedDoors() => WithStairsBody(_doors.Count == 0
-        ? _levelWithStandingColumns
-        : _levelWithStandingColumns.WithCells(_doors.Where(door => door.Blocks).SelectMany(WallCells)));
+        ? _standingLevel
+        : _standingLevel.WithCells(_doors.Where(door => door.Blocks).SelectMany(WallCells)));
 
     /// <summary>
     /// Issue #1001: once the spiral staircase rises, its body is part of the level everybody plays in - nobody walks,
@@ -537,13 +553,33 @@ public sealed partial class GameWorld
     /// </summary>
     private void RemoveBrokenColumns()
     {
-        if (!_levelWithStandingColumns.Columns.Any(_columnWear.IsBroken))
+        if (_standingLevel.Columns.Any(_columnWear.IsBroken))
         {
-            return;
+            ChangeStandingLevel(_standingLevel.WithColumns(_standingLevel.Columns.Where(column => !_columnWear.IsBroken(column))));
+        }
+    }
+
+    /// <summary>
+    /// Issue #1007: takes <paramref name="prop"/> out of the level everybody plays in, for good - it no longer blocks the
+    /// way, sight or shots. Only a restart brings it back (<see cref="Restarted"/>). What breaks a prop calls this from
+    /// within <see cref="Tick(PlayerInput)"/> (issue #1443), so that every machine of a co-op game does it in the same tick.
+    /// </summary>
+    /// <returns>False if the prop does not stand in the level (any more).</returns>
+    internal bool RemoveProp(Prop prop)
+    {
+        if (!_standingLevel.Props.Contains(prop))
+        {
+            return false;
         }
 
-        _levelWithStandingColumns = _levelWithOpenDoors.WithColumns(
-            _levelWithOpenDoors.Columns.Where(column => !_columnWear.IsBroken(column)));
+        ChangeStandingLevel(_standingLevel.WithProps(_standingLevel.Props.Where(other => other != prop)));
+        return true;
+    }
+
+    // Always made from the present one, never from the level as it began: what is gone stays gone.
+    private void ChangeStandingLevel(Level level)
+    {
+        _standingLevel = level;
         UpdateLevel();
         LevelAsBuilt = WithUnbrokenWalls();
     }
