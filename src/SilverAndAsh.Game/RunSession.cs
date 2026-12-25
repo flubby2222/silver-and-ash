@@ -71,6 +71,7 @@ internal sealed class RunSession
         HitStop = new HitStop(Player.Id, HitStopSettings.Default);
         HeldBlows = new HeldBlows(Player.Id);
         WardenReactions = new CryptWardenReactions();
+        HealSigns = new CryptWardenHealSigns();
         HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake);
         NewThrownKnifeView = () => new ThrownKnifeView(null);
         ThrownKnifeView = NewThrownKnifeView();
@@ -150,6 +151,9 @@ internal sealed class RunSession
     /// <summary>The flash and jerk of the crypt wardens hit (issue #1398); picture only.</summary>
     public CryptWardenReactions WardenReactions { get; private set; }
 
+    /// <summary>The healing signs over the enemies a crypt warden's ring healed (issue #1608).</summary>
+    public CryptWardenHealSigns HealSigns { get; private set; }
+
     /// <summary>The shake of this player's camera by hits landed and taken (issue #1021); picture only.</summary>
     public HitShake HitShake { get; private set; }
 
@@ -163,10 +167,10 @@ internal sealed class RunSession
     public GroundQuake GroundQuake { get; private set; }
 
     /// <summary>
-    /// The setting "enemy health bars" (issues #1279, #1315): True shows the bars over ordinary enemies; elite ones always
-    /// show theirs, the boss never. It outlasts a restart. Only the picture uses it.
+    /// The setting "enemy health bars" (issues #1279, #1315, #1578): True shows the bars over all enemies but the boss.
+    /// It outlasts a restart. Only the picture uses it.
     /// </summary>
-    public bool EnemyHealthBars { get; set; } = true;
+    public bool EnemyHealthBars { get; set; }
 
     public Func<ThrownKnifeView> NewThrownKnifeView { get; set; }
 
@@ -287,6 +291,7 @@ internal sealed class RunSession
         HitStop = new HitStop(Player.Id, HitStopSettings.Default);
         HeldBlows = new HeldBlows(Player.Id);
         WardenReactions = new CryptWardenReactions();
+        HealSigns = new CryptWardenHealSigns();
         HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake);
         DamageFeedback = new DamageFeedback();
         GroundQuake = new GroundQuake();

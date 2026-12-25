@@ -214,6 +214,13 @@ public sealed partial class GameWorld
             .OrderBy(hit => hit.Distance)
             .ToList())
         {
+            if (target.Deflects)   // it stops the shot: no piercing, no mark in the wall (issue #1584)
+            {
+                Deflect(target, attacker.Id, kind, origin + (direction * distance!.Value), direction);
+                counted = places;
+                break;
+            }
+
             var zone = target.ZoneAlong(origin + direction * distance!.Value, direction, reach - distance.Value);
             if (Damage(target, new Hit(weapon, zone, values.Damage), attacker, kills, out var dealt))
             {
@@ -228,7 +235,7 @@ public sealed partial class GameWorld
         // Not stopped by enough targets: the bullet ends in the wall.
         if (counted < places && wall is { } impact)
         {
-            _events.Add(new BulletImpact(impact.Point, impact.Normal, kind));
+            _events.Add(new BulletImpact(impact.Point, impact.Normal, kind) { Direction = direction });
         }
     }
 }

@@ -202,14 +202,64 @@ public class HandComboTests
         Assert.Empty(events.OfType<ComboEnded>());
     }
 
-    public static TheoryData<string> WaysToBreakAReloadOff() => new() { "switch", "dodge", "dash" };
+    public static TheoryData<string> WaysToBreakAReloadOff() => new() { "switch", "dodge", "dash", "swap" };
+
+    // A rifle to change to: in the second ranged place, or for "swap" (issue #1576) at the player's feet with every place
+    // taken, so that F trades the pistol in the hand for it.
+    private static void ProvideARifle(GameWorld world, string way)
+    {
+        var player = world.Player;
+        if (way != "swap")
+        {
+            player.Equip(1, WeaponKind.Rifle);
+            return;
+        }
+
+        player.Equip(0, WeaponKind.Rifle);
+        player.Equip(1, WeaponKind.Blunderbuss);
+        player.Equip(2, WeaponKind.StakeCrossbow);
+        while (player.HasBagRoom)
+        {
+            Assert.True(player.Stow(WeaponKind.Whip));
+        }
+
+        world.Give(player, Equipment.Of(WeaponKind.Pistol));   // lays the rifle down
+    }
+
+    // One tick with the input that breaks the reload off.
+    private static List<GameEvent> BreakOff(GameWorld world, string way)
+    {
+        if (way == "swap")
+        {
+            var down = new Vector2(0f, 85f * MathF.PI / 180f / ControlSettings.MouseSensitivity);
+            world.Player.Look(PlayerInput.None with { Look = down });
+            return Run(world, PlayerInput.None with { Interact = true }, 1);
+        }
+
+        return Run(world, way == "switch" ? PlayerInput.None with { SelectSlot = 1 } : PlayerInput.None with { Dash = true }, 1);
+    }
+
+    // Takes the pistol into the hand again where breaking off put it away.
+    private static void TakeThePistolBack(GameWorld world, string way)
+    {
+        if (way == "switch")
+        {
+            world.Tick(PlayerInput.None with { SelectSlot = 0 });
+        }
+        else if (way == "swap")
+        {
+            world.Tick(PlayerInput.None with { Interact = true });
+        }
+
+        Assert.Equal(WeaponKind.Pistol, world.Player.Ranged.Kind);
+    }
 
     [Theory]
     [MemberData(nameof(WaysToBreakAReloadOff))]
     public void Breaking_a_reload_off_takes_its_time_away(string way)
     {
         var world = AtWardens(1, Still);
-        world.Player.Equip(1, WeaponKind.Rifle);
+        ProvideARifle(world, way);
         Shot(world);
         var hit = world.Ticks;
         if (way == "dash")
@@ -221,17 +271,14 @@ public class HandComboTests
         Assert.Equal(BladeAndPistol + PistolReload, world.Player.Combo.FullTicks);
         RunTicks(world, PlayerInput.None, 5);
 
-        var events = Run(world, way == "switch" ? PlayerInput.None with { SelectSlot = 1 } : PlayerInput.None with { Dash = true }, 1);
+        var events = BreakOff(world, way);
 
         Assert.Single(events.OfType<ReloadCancelled>());
         AssertTime(world, BladeAndPistol - (int)(world.Ticks - hit), BladeAndPistol);
 
         // A reload that starts anew gives nothing until the next hit counts.
         RunTicks(world, PlayerInput.None, 30);
-        if (way == "switch")
-        {
-            world.Tick(PlayerInput.None with { SelectSlot = 0 });
-        }
+        TakeThePistolBack(world, way);
 
         Assert.Single(Run(world, Reload, 1).OfType<ReloadStarted>());
         AssertTime(world, BladeAndPistol - (int)(world.Ticks - hit), BladeAndPistol);
@@ -243,7 +290,7 @@ public class HandComboTests
     {
         // Shot, reload, the blade hits meanwhile (its time has the rest of the reload in it), then the reload is broken off.
         var world = AtWardens(1, Still);
-        world.Player.Equip(1, WeaponKind.Rifle);
+        ProvideARifle(world, way);
         Shot(world);
         if (way == "dash")
         {
@@ -257,17 +304,14 @@ public class HandComboTests
         Assert.Equal(2, world.Player.Combo.Hits);
         AssertTime(world, BladeAndPistol + rest, BladeAndPistol + rest);
 
-        var events = Run(world, way == "switch" ? PlayerInput.None with { SelectSlot = 1 } : PlayerInput.None with { Dash = true }, 1);
+        var events = BreakOff(world, way);
 
         Assert.Single(events.OfType<ReloadCancelled>());
         AssertTime(world, BladeAndPistol - (int)(world.Ticks - hit), BladeAndPistol);
 
         // That hit has had its reload: one that starts anew gives nothing until the next hit counts.
         RunTicks(world, PlayerInput.None, 30);
-        if (way == "switch")
-        {
-            world.Tick(PlayerInput.None with { SelectSlot = 0 });
-        }
+        TakeThePistolBack(world, way);
 
         Assert.Single(Run(world, Reload, 1).OfType<ReloadStarted>());
         AssertTime(world, BladeAndPistol - (int)(world.Ticks - hit), BladeAndPistol);

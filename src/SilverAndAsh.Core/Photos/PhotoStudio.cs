@@ -241,6 +241,53 @@ public sealed class PhotoStudio
         ArenaOf(HallText(metres, _ => null), ceiling, TextureVariant.A, Balance, [(HallWidth / 2, 2 + (metres / (int)Level.CellSize))]);
 
     /// <summary>
+    /// A warden that only casts its light ring (issue #1566) - no blow, hardly a step - with the player
+    /// <paramref name="metres"/> in front of it, looking at it.
+    /// </summary>
+    public GameWorld ArenaCryptWardenRing(float metres)
+    {
+        var values = Balance with { CryptWarden = Balance.CryptWarden with { AttackReach = 0.1f, HitReach = 0.1f, Speed = 0.01f } };
+        var world = ArenaOf(HallText(4, _ => null), Cell.DefaultCeilingHeight, TextureVariant.A, values, [(HallWidth / 2, 4)]);
+        var warden = world.CryptWardens[0];
+        world.Player.PlaceAt(warden.Position + (Vector3.Normalize(world.Player.Position - warden.Position) * metres));
+        Face(world.Player, warden.Position + new Vector3(0f, CryptWardenLook.Height * 0.4f, 0f));
+        return world;
+    }
+
+    /// <summary>
+    /// The warden of <see cref="ArenaCryptWardenRing"/> with <paramref name="hurt"/> (1 to 3) wounded ghouls in its ring that
+    /// stand still and do no harm (issue #1608): the ring heals them. The player stands 4.8 m in front of the warden. With
+    /// <paramref name="secondWarden"/> a wounded warden stands behind it as well, too far from the player to ring itself.
+    /// </summary>
+    public GameWorld ArenaCryptWardenRingHeal(int hurt, bool secondWarden = false)
+    {
+        var values = Balance with
+        {
+            CryptWarden = Balance.CryptWarden with { AttackReach = 0.1f, HitReach = 0.1f, Speed = 0.01f },
+            Ghoul = Balance.Ghoul with { Speed = 0.01f, AttackDamage = 0 },
+        };
+        (int X, int Z)[] cells = [((HallWidth / 2) - 1, 3), ((HallWidth / 2) + 1, 3), ((HallWidth / 2) + 1, 4)];
+        (int X, int Z)[] wardens = [(HallWidth / 2, 4), ((HallWidth / 2) + 1, 5)];
+        var level = LevelParser.Parse(HallText(4, _ => null))
+            .WithEnemies(cells.Take(hurt), [], null, wardens.Take(secondWarden ? 2 : 1));
+        var world = new GameWorld(level, Seed, values);
+        foreach (var ghoul in world.Ghouls)
+        {
+            ghoul.TakeDamage(ghoul.MaxHealth / 2, []);
+        }
+
+        foreach (var other in world.CryptWardens.Skip(1))
+        {
+            other.TakeDamage(other.MaxHealth / 2, []);
+        }
+
+        var warden = world.CryptWardens[0];
+        world.Player.PlaceAt(warden.Position + (Vector3.Normalize(world.Player.Position - warden.Position) * 4.8f));
+        Face(world.Player, warden.Position + new Vector3(0f, CryptWardenLook.Height * 0.3f, 0f));
+        return world;
+    }
+
+    /// <summary>
     /// The bare hall of <see cref="Arena"/>, with a step (issue #785): every column beyond the figure's (larger x) is a
     /// platform of 0.25 m. The figure stands on the step's edge, its middle <paramref name="overhang"/> metres out over the
     /// lower floor - where it still stands on the step - and the player looks at it.
@@ -629,8 +676,8 @@ public sealed class PhotoStudio
     }
 
     /// <summary>
-    /// A long bare hall with a teleporter <paramref name="metres"/> in front of the player, who looks at its crystal
-    /// (issue #480). <paramref name="unlocked"/>: it has been found already and its crystal shines.
+    /// A long bare hall with a teleporter <paramref name="metres"/> in front of the player, its show side towards the
+    /// player, who looks at its mirrors (issues #480, #1575). <paramref name="unlocked"/>: it has been found already.
     /// </summary>
     public GameWorld TeleporterHall(float metres, bool unlocked)
     {
@@ -652,7 +699,7 @@ public sealed class PhotoStudio
         }
 
         var world = new GameWorld(LevelParser.Parse(text.ToString()), Seed, Balance,
-            teleporters: [new TeleporterPlan(Width / 2, PlayerRow + cells, 0, TeleporterSite.Start)]);
+            teleporters: [new TeleporterPlan(Width / 2, PlayerRow + cells, 0, TeleporterSite.Start) { Facing = new Vector2(0f, -1f) }]);
         var teleporter = world.Teleporters[0];
         if (unlocked)
         {
@@ -661,7 +708,20 @@ public sealed class PhotoStudio
 
         // The player's cell is the nearest whole one; the last bit forward makes the distance exact.
         world.Player.PlaceAt(teleporter.Position - new Vector3(0f, 0f, metres));
-        Face(world.Player, teleporter.Position + new Vector3(0f, TeleporterLook.CrystalHeight, 0f));
+        Face(world.Player, teleporter.Position + new Vector3(0f, TeleporterLook.LookHeight, 0f));
+        return world;
+    }
+
+    /// <summary>
+    /// The player on a teleporter of the bare hall, a step from its middle towards the open side, looking at the tall mirror
+    /// behind it (issue #1575): the teleporter is in use.
+    /// </summary>
+    public GameWorld OnTeleporter()
+    {
+        var world = TeleporterHall(2f, unlocked: true);
+        var teleporter = world.Teleporters[0];
+        world.Player.PlaceAt(teleporter.Position + (teleporter.Facing * 0.6f));
+        Face(world.Player, teleporter.Position - (teleporter.Facing * 0.8f) + new Vector3(0f, TeleporterLook.LookHeight, 0f));
         return world;
     }
 

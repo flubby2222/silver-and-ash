@@ -2,6 +2,7 @@ using System.Numerics;
 using Raylib_cs;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Game.Rendering;
 
@@ -16,7 +17,9 @@ internal sealed class BulletStrikeView
 {
     private readonly BulletStrikes _strikes = new();
 
-    public void OnEvent(GameEvent gameEvent) => _strikes.OnEvent(gameEvent);
+    /// <summary>See <see cref="BulletStrikes.OnEvent(GameEvent, IReadOnlyList{Door}, Func{Door, DrawnSurface})"/>.</summary>
+    public MarkPlace? OnEvent(GameEvent gameEvent, IReadOnlyList<Door> doors, Func<Door, DrawnSurface> drawnOf) =>
+        _strikes.OnEvent(gameEvent, doors, drawnOf);
 
     public void Update(float frameSeconds) => _strikes.Step(frameSeconds);
 

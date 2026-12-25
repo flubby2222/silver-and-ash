@@ -109,7 +109,7 @@ public static class Raycast
     // with its enumerator would make new objects each time (issue #642).
     private static float StepAt(Level level, Vector3 point)
     {
-        var solids = level.Solids;
+        var solids = level.SolidsAt(point.X, point.Z);
         for (var i = 0; i < solids.Count; i++)
         {
             if (solids[i].HasThinEdgesNear(point, StepLength))
@@ -158,9 +158,10 @@ public static class Raycast
             return null;
         }
 
-        for (var i = 0; i < level.Solids.Count; i++)
+        var solids = level.SolidsAt(blocked.X, blocked.Z);
+        for (var i = 0; i < solids.Count; i++)
         {
-            if (level.Solids[i].SideNormal(free, blocked) is { } side)
+            if (solids[i].SideNormal(free, blocked) is { } side)
             {
                 return side;
             }
