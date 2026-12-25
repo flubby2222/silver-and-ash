@@ -75,6 +75,24 @@ public class PhotoSceneTests
         Assert.Equal(metres, Vector2.Distance(new(teleporter.Position.X, teleporter.Position.Z), new(setup.World.Player.Position.X, setup.World.Player.Position.Z)), 0.01f);
     }
 
+    // Issue #1575: the scenes show the front of the teleporter, and one shows it in use.
+    [Theory]
+    [InlineData("teleporter-locked-3m", TeleporterState.Dormant)]
+    [InlineData("teleporter-unlocked-10m", TeleporterState.Active)]
+    [InlineData("teleporter-in-use", TeleporterState.InUse)]
+    public void The_teleporter_scenes_show_their_state_from_the_front(string name, TeleporterState state)
+    {
+        var setup = Built(name);
+        setup.Run();
+        var teleporter = setup.World.Teleporters.Single();
+
+        Assert.Equal(state, setup.World.StateOf(teleporter));
+        var toPlayer = setup.World.Player.Position - teleporter.Position;
+        Assert.True(Vector3.Dot(teleporter.Facing, toPlayer with { Y = 0f }) > 0f, $"{name}: the player sees its back");
+        var view = setup.World.Player.View;
+        Assert.True(Vector3.Dot(view.Forward, -teleporter.Facing) > 0.8f, $"{name}: the player looks past it");
+    }
+
     [Fact]
     public void Scenes_of_the_game_show_no_menu()
     {
@@ -114,7 +132,7 @@ public class PhotoSceneTests
             "showroom-a-corridor", "showroom-a-room", "showroom-b-corridor", "showroom-b-room", "showroom-c-corridor",
             "showroom-c-room", "stairs-4m", "stairs-10m", "well-ready", "well-spent", "well-hint", "well-spent-2m", "well-ready-10m", "well-spent-10m",
             "teleporter-locked-3m", "teleporter-unlocked-3m", "teleporter-locked-10m", "teleporter-unlocked-10m",
-            "teleporter-hint", "menu-travel", "menu-travel-sealed", "room-antechamber",
+            "teleporter-in-use", "teleporter-hint", "menu-travel", "menu-travel-sealed", "room-antechamber",
             "equipment-rifle", "equipment-swap", "equipment-common", "equipment-rare", "equipment-epic", "equipment-vampiric", "equipment-axe", "equipment-blade", "equipment-crossbow", "menu-levelup-equipment", "equipment-taken-epic", "equipment-taken-vampiric",
             "menu-title", "menu-pause", "menu-settings", "menu-settings-gif", "menu-quit", "menu-end", "menu-levelup", "menu-levelup-late",
             "ghoul-shotbody-front", "ghoul-shotbody-side",

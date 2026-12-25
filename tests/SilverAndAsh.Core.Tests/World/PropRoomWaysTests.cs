@@ -1,0 +1,258 @@
+using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Physics;
+using SilverAndAsh.Core.World;
+using static SilverAndAsh.Core.Tests.TestKit;
+
+namespace SilverAndAsh.Core.Tests.World;
+
+/// <summary>
+/// Issue #1007: props where a room bends, narrows or opens hold up no enemy. Every kind of enemy starts out of the player's
+/// sight, and a hit wakes it; what counts is that it hits the player, who stands still, in the end.
+/// </summary>
+public class PropRoomWaysTests
+{
+    private const int Second = SimulationClock.TicksPerSecond;
+
+    // Without a prop the slowest of them, the warden, needs up to 18 seconds.
+    private const int LongEnough = 25 * Second;
+
+    // A ghoul trembled at the edge of a cell with a prop: from one side its way led right, from the other left.
+    private const string TwoWays =
+        "##########\n#........#\n#..b.....#\n#ut.c....#\n#E...uP..#\n#.....u..#\n#......s.#\n#........#\n#........#\n##########";
+
+    // The way of the grid led through the cell of the pumpkin, the way round the props outside.
+    private const string PumpkinInTheRow =
+        "##########\n#........#\n#........#\n#........#\n#........#\n#........#\n#........#\n#E.u.....#\n#..pP....#\n##########";
+
+    // The player between three props that count as one rectangle for Gorm: it must not enclose them.
+    private const string PlayerInANook =
+        "##############\n#.k..........#\n#........t...#\n#..........e.#\n#....cu......#\n#...........c#\n#.......E....#\n#............#\n"
+        + "#.....s.k....#\n#.....k......#\n#....tPk.....#\n#......b.....#\n#.......c....#\n##############";
+
+    // The way round the bucket is longer than two cells: its cell must be closed all the same.
+    private const string LongWayRound =
+        "#########\n#.....c.#\n#.p...P.#\n#.....k.#\n#....uEe#\n#.......#\n#.......#\n#.......#\n#########";
+
+    // E: the enemy, P: the player, X: a prop. A bend one cell wide is too narrow for Gorm.
+    private static readonly Dictionary<string, (string Map, bool FitsGorm)> Rooms = new()
+    {
+        ["bend, before it"] = ("#######\n#E...X#\n#####.#\n#P....#\n#######", false),
+        ["bend, in it"] = ("#######\n#E....#\n#####X#\n#P....#\n#######", false),
+        ["bend, behind it"] = ("#######\n#E....#\n#####.#\n#P...X#\n#######", false),
+        ["dividing wall, before its end"] = ("#########\n#E......#\n#.....X.#\n######..#\n#.......#\n#P......#\n#########", true),
+        ["dividing wall, behind its end"] = ("#########\n#E......#\n#.......#\n######..#\n#.....X.#\n#P......#\n#########", true),
+        ["dividing wall, on both sides"] = ("#########\n#E......#\n#.....X.#\n######..#\n#.....X.#\n#P......#\n#########", true),
+        ["wide passage, in it"] = ("#######\n#..E..#\n#.....#\n##X.###\n#.....#\n#..P..#\n#######", true),
+        ["wide passage, before and behind it"] = ("#######\n#..E..#\n#..X..#\n##..###\n#.X...#\n#..P..#\n#######", true),
+        ["platform, at the foot of the only way down"] = ("########\n#E12333#\n######X#\n######.#\n#P.....#\n########", false),
+        ["hall, in the middle"] = ("#######\n#E....#\n#..X..#\n#..X..#\n#....P#\n#######", true),
+        ["hall, round the player"] = ("#######\n#E....#\n#.....#\n#...X.#\n#...XP#\n#######", true),
+    };
+
+    public static TheoryData<string, char, string> RoomsPropsAndEnemies
+    {
+        get
+        {
+            var data = new TheoryData<string, char, string>();
+            foreach (var (room, (_, fitsGorm)) in Rooms)
+            {
+                foreach (var set in PropLibrary.Sets)
+                {
+                    foreach (var enemy in (string[])["ghoul", "bat", "warden", .. fitsGorm ? ["Gorm"] : (string[])[]])
+                    {
+                        data.Add(room, set.Symbol, enemy);
+                    }
+                }
+            }
+
+            return data;
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(RoomsPropsAndEnemies))]
+    public void Every_enemy_hits_the_player_behind_it(string room, char symbol, string enemy)
+    {
+        var world = WorldWith(Rooms[room].Map.Replace('X', symbol), enemy);
+
+        Assert.True(TicksToTheHit(world, enemy) is not null, $"the {enemy} is stuck at {Feet(world)}");
+    }
+
+    [Theory]
+    [InlineData("ghoul", 1.5f, 1.5f, 10.8f)]
+    [InlineData("ghoul", 2f, 2f, 10.8f)]
+    [InlineData("ghoul", 2.6f, 1.2f, 11.2f)]
+    [InlineData("warden", 2.6f, 1.2f, 11.2f)]
+    public void A_waypoint_deep_in_a_wide_prop_leads_round_the_corner_behind_it(string enemy, float width, float depth, float x)
+    {
+        // Before the end of the wall, over the cell's middle at which the way bends: from where the enemy comes, the next
+        // waypoint lies behind the wall.
+        var block = new Prop(PropLibrary.Table with { Body = PropBody.Box(width, depth, 2.4f) }, x, 4.4f);
+        var world = WorldWith("########\n#E.....#\n#......#\n#####..#\n#P.....#\n#......#\n########", enemy, block);
+
+        Assert.True(TicksToTheHit(world, enemy) is not null, $"the {enemy} is stuck at {Feet(world)}");
+    }
+
+    [Fact]
+    public void A_warden_takes_the_wider_side_of_a_table_before_a_passage()
+    {
+        // 1.43 m on the left, 1.07 m on the right: the cell the table covers less stays open for the search.
+        var table = new Prop(PropLibrary.Table, 6.18f, 5.94f);
+        var world = WorldWith("#######\n#..E..#\n#.....#\n##..###\n#.....#\n#..P..#\n#######", "warden", table);
+
+        Assert.True(TicksToTheHit(world, "warden") is not null, $"the warden is stuck at {Feet(world)}");
+    }
+
+    [Fact]
+    public void A_bat_flies_over_a_low_prop_at_a_bend_as_if_it_was_not_there()
+    {
+        const string Bend = "#######\n#E....#\n#####.#\n#P....#\n#######";
+        var barrel = new Prop(PropLibrary.Barrel, 11f, 7f);
+
+        Assert.Equal(TicksToTheHit(WorldWith(Bend, "bat"), "bat"), TicksToTheHit(WorldWith(Bend, "bat", barrel), "bat"));
+    }
+
+    [Fact]
+    public void Gorm_finds_his_way_round_a_prop_on_the_edge_of_two_cells()
+    {
+        // Between the crate and the lower wall he does not fit, above it there is room for three of him.
+        var crate = new Prop(PropLibrary.LargeCrate, 8.75f, 8.1f);
+        var world = WorldWith("#######\n#E....#\n#.....#\n#.....#\n#....P#\n#######", "Gorm", crate);
+
+        Assert.True(TicksToTheHit(world, "Gorm") is not null, $"Gorm is stuck at {Feet(world)}");
+    }
+
+    [Fact]
+    public void Gorm_walks_out_of_the_cell_of_a_prop_that_leaves_him_room_in_it()
+    {
+        // The bucket stands in a corner of the cell he starts in: a wall for the grid search, but not for him.
+        var bucket = new Prop(PropLibrary.Bucket, 3.8f, 5.8f);
+        var world = WorldWith("#########\n#.......#\n#E......#\n######..#\n#.......#\n#P......#\n#########", "Gorm", bucket);
+
+        Assert.True(TicksToTheHit(world, "Gorm") is not null, $"Gorm is stuck at {Feet(world)}");
+    }
+
+    [Fact]
+    public void A_ghoul_still_finds_a_player_who_steps_into_the_cell_of_a_prop_while_it_hunts_them()
+    {
+        // The table's cell is closed for the search as long as nobody stands in it. Now the player leans on the table.
+        var table = new Prop(PropLibrary.Table, 7f, 9f);
+        var world = WorldWith("########\n#E.....#\n######.#\n#......#\n#......#\n#P.....#\n########", "ghoul", table);
+        RunTicks(world, PlayerInput.None, Second);
+
+        world.Player.PlaceAt(new Vector3(7f, 0f, table.Ground.Max.Y + BodySizes.Player.Radius));
+
+        Assert.Equal((3, 4), Level.ToGrid(world.Player.Position.X, world.Player.Position.Z));
+        Assert.True(TicksToTheHit(world, "ghoul") is not null, $"the ghoul is stuck at {Feet(world)}");
+    }
+
+    [Theory]
+    [InlineData(TwoWays, "ghoul")]
+    [InlineData(TwoWays, "bat")]
+    [InlineData(TwoWays, "warden")]
+    [InlineData(TwoWays, "Gorm")]
+    [InlineData(PumpkinInTheRow, "ghoul")]
+    [InlineData(PumpkinInTheRow, "bat")]
+    [InlineData(PumpkinInTheRow, "warden")]
+    [InlineData(PumpkinInTheRow, "Gorm")]
+    [InlineData(PlayerInANook, "Gorm")]
+    [InlineData(LongWayRound, "Gorm")]
+    public void In_a_furnished_hall_it_comes_straight_through_without_turning_back_and_forth(string map, string enemy) =>
+        AssertComesThrough(map, enemy);
+
+    [Theory]
+    [InlineData("ghoul")]
+    [InlineData("bat")]
+    [InlineData("warden")]
+    [InlineData("Gorm")]
+    public void In_random_halls_every_enemy_comes_through(string enemy)
+    {
+        // 6 to 12 cells wide, 3 to 12 % of them with props, the same halls in every run.
+        for (var seed = 0; seed < 60; seed++)
+        {
+            AssertComesThrough(RandomHall(seed), enemy);
+        }
+    }
+
+    private static void AssertComesThrough(string map, string enemy)
+    {
+        var world = WorldWith(map, enemy);
+        var (at, heading, turns) = (Feet(world), Vector3.Zero, 0);
+        var ticks = TicksToTheHit(world, enemy, w =>
+        {
+            var step = (Feet(w) - at) with { Y = 0f };
+            at = Feet(w);
+            if (step.Length() > 0.001f)
+            {
+                turns += Vector3.Dot(Vector3.Normalize(step), heading) < -0.5f ? 1 : 0;
+                heading = Vector3.Normalize(step);
+            }
+        });
+
+        Assert.True(ticks is not null, $"the {enemy} is stuck at {at} after {turns} turns in\n{map}");
+
+        // A bat circles before it dives, and turns at the walls while it does - in an empty hall too.
+        Assert.True(enemy == "bat" || turns <= 4, $"the {enemy} turned round {turns} times in\n{map}");
+    }
+
+    private static string RandomHall(int seed)
+    {
+        var random = new Random(seed);
+        var size = 6 + random.Next(7);
+        var share = 0.03 + (random.NextDouble() * 0.09);
+        var symbols = PropLibrary.Sets.Select(set => set.Symbol).ToArray();
+        var rows = Enumerable.Range(0, size + 2)
+            .Select(z => Enumerable.Range(0, size + 2)
+                .Select(x => x == 0 || z == 0 || x > size || z > size ? '#'
+                    : random.NextDouble() < share ? symbols[random.Next(symbols.Length)] : '.')
+                .ToArray())
+            .ToArray();
+        (int X, int Z) Cell() => (1 + random.Next(size), 1 + random.Next(size));
+
+        var player = Cell();
+        var enemy = Cell();
+        while (enemy == player)
+        {
+            enemy = Cell();
+        }
+
+        rows[player.Z][player.X] = 'P';
+        rows[enemy.Z][enemy.X] = 'E';
+        return string.Join('\n', rows.Select(row => new string(row)));
+    }
+
+    private static GameWorld WorldWith(string map, string enemy, params Prop[] props)
+    {
+        var at = map.IndexOf('E');
+        var row = map[..at].Count(sign => sign == '\n');
+        (int X, int Z)[] start = [(at - (map[..at].LastIndexOf('\n') + 1), row)];
+        (int X, int Z)[] none = [];
+        var level = LevelParser.Parse(map.Replace('E', '.'));
+        level = level.WithProps([.. level.Props, .. props]).WithEnemies(
+            enemy == "ghoul" ? start : none, enemy == "bat" ? start : none, enemy == "Gorm" ? start : none, enemy == "warden" ? start : none);
+
+        // Gorm only walks: his charge and his throw would hide whether he finds his way.
+        var world = new GameWorld(level, balance: Tough with { Gorm = Tough.Gorm with { NearRange = 0f, FarRange = 0f } });
+        Assert.Single(world.Enemies).TakeDamage(1, []);
+        return world;
+    }
+
+    // The ticks until the enemy first hits the player - Gorm: until he stands before them - or null if it never does.
+    private static long? TicksToTheHit(GameWorld world, string enemy, Action<GameWorld>? eachTick = null)
+    {
+        var health = world.Player.Health;
+        var before = world.Ticks;
+        var arrived = RunUntil(world, PlayerInput.None, LongEnough, w =>
+        {
+            eachTick?.Invoke(w);
+            return enemy == "Gorm"
+                ? FlatDistance(Feet(w), w.Player.Position) <= w.Balance.Gorm.StopDistance + 0.1f
+                : w.Player.Health < health;
+        });
+        return arrived ? world.Ticks - before : null;
+    }
+
+    private static Vector3 Feet(GameWorld world) => Assert.Single(world.Enemies).ShownPosition;
+}
