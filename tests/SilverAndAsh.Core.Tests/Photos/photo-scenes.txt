@@ -75,6 +75,13 @@ door-normal-open-below | ticks 600 menu None ----S | The arch of a wooden double
 door-barred-open-below | ticks 600 menu None ----S | The arch of a wooden double door with a portcullis hanging up, leaves half open, seen from 1.5 m before its plane, looking up at the arch springer: the guide ring shows there (issues #730, #722).
 door-level-barred | ticks 600 menu None ----S | An open door of the first combat room of level 0 from inside, 4 to 6 m away, the room sealed and the grate down (issue #558).
 door-level-barred-shut | ticks 600 menu None ----S | A closed door of the first combat room of level 0 from inside, 4 to 6 m away, the room sealed and the grate down (issue #572).
+door-marks-normal | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of a wooden double door, from the side: every mark lies on what is drawn (issue #1569).
+door-marks-normal-front | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of a wooden double door, from the front: every mark lies on what is drawn (issue #1569).
+door-marks-locked | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of a locked door, from the side: every mark lies on what is drawn (issue #1569).
+door-marks-iron | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of an iron door, from the side: every mark lies on what is drawn (issue #1569).
+door-marks-boss | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of the boss portal, from the side: every mark lies on what is drawn (issue #1569).
+door-marks-grate | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of a shut wooden door with its grate down, from the side: every mark lies on what is drawn (issue #1569).
+door-marks-open | ticks 460 menu None ---I- | Pistol shots at posts, lintel, threshold and middle of the open arch of a wooden door, from the side: every mark lies on what is drawn (issue #1569).
 ghoul-4m | ticks 1 menu None ----- | A ghoul 4 m away in a bare hall.
 ghoul-10m | ticks 1 menu None ----- | A ghoul 10 m away in a bare hall.
 ghoul-windup | ticks 600 menu None ----S | A ghoul drawing back for a blow, halfway through.
@@ -389,3 +396,25 @@ lights-chests | ticks 1 menu None ----- | The chest place: three chests between 
 lights-wall-lit | ticks 1 menu None ----- | Two rooms with a wall between them and a torch 30 cm from it in the left one: seen from the lit room (issue #1409).
 lights-wall-dark | ticks 1 menu None ----- | The same two rooms seen from the other side of the wall: no light comes through (issue #1409).
 lights-crowd | ticks 1 menu None ----- | Sixty torches and fireplaces in one room, eight of them on every spot: the most the picture ever computes (issue #1409).
+wall-tile-fan-tower-2m | ticks 1 menu None ----- | The wall piece FanTower from 2 m, by the lantern alone (issue #1543).
+wall-tile-fan-tower-9m | ticks 1 menu None ----- | The wall piece FanTower from 9 m, by the lantern alone (issue #1543).
+wall-tile-tomb-high-2m | ticks 1 menu None ----- | The wall piece TombHigh from 2 m, by the lantern alone (issue #1543).
+wall-tile-tomb-high-9m | ticks 1 menu None ----- | The wall piece TombHigh from 9 m, by the lantern alone (issue #1543).
+wall-tile-collapse-high-2m | ticks 1 menu None ----- | The wall piece CollapseHigh from 2 m, by the lantern alone (issue #1543).
+wall-tile-collapse-high-9m | ticks 1 menu None ----- | The wall piece CollapseHigh from 9 m, by the lantern alone (issue #1543).
+wall-tile-gargoyle-2m | ticks 1 menu None ----- | The wall piece Gargoyle from 2 m, by the lantern alone (issue #1543).
+wall-tile-gargoyle-9m | ticks 1 menu None ----- | The wall piece Gargoyle from 9 m, by the lantern alone (issue #1543).
+wall-tile-blind-window-2m | ticks 1 menu None ----- | The wall piece BlindWindow from 2 m, by the lantern alone (issue #1543).
+wall-tile-blind-window-9m | ticks 1 menu None ----- | The wall piece BlindWindow from 9 m, by the lantern alone (issue #1543).
+wall-tile-skull-frieze-2m | ticks 1 menu None ----- | The wall piece SkullFrieze from 2 m, by the lantern alone (issue #1543).
+wall-tile-skull-frieze-9m | ticks 1 menu None ----- | The wall piece SkullFrieze from 9 m, by the lantern alone (issue #1543).
+wall-tile-fan-stack-2m | ticks 1 menu None ----- | The wall piece FanStack from 2 m, by the lantern alone (issue #1543).
+wall-tile-fan-stack-9m | ticks 1 menu None ----- | The wall piece FanStack from 9 m, by the lantern alone (issue #1543).
+wall-tile-tomb-low-2m | ticks 1 menu None ----- | The wall piece TombLow from 2 m, by the lantern alone (issue #1543).
+wall-tile-tomb-low-9m | ticks 1 menu None ----- | The wall piece TombLow from 9 m, by the lantern alone (issue #1543).
+wall-tile-collapse-low-2m | ticks 1 menu None ----- | The wall piece CollapseLow from 2 m, by the lantern alone (issue #1543).
+wall-tile-collapse-low-9m | ticks 1 menu None ----- | The wall piece CollapseLow from 9 m, by the lantern alone (issue #1543).
+wall-tiles-6m | ticks 1 menu None ----- | The high wall pieces side by side on the wall of a room 6 m high (issue #1543).
+wall-tiles-8m | ticks 1 menu None ----- | The same wall in a room 8 m high: the pieces end below the ceiling (issue #1543).
+wall-tiles-corridor | ticks 1 menu None ----- | The low wall pieces of a corridor 3.5 m high (issue #1543).
+wall-tiles-level | ticks 1 menu None ----- | A high wall piece as the game sets it, in a room of level 0, seen along its wall (issue #1543).

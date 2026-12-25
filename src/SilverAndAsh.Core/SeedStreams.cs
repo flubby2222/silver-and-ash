@@ -67,6 +67,9 @@ public enum SeedStream
 
     /// <summary>Which death a ghoul dies (<c>GhoulDeathChoice</c>; picture only, no rule of the game).</summary>
     DeathLooks,
+
+    /// <summary>Which wall pieces stand where (<c>WallTilePlacement</c>; picture only, no rule of the game).</summary>
+    WallTiles,
 }
 
 /// <summary>
@@ -101,6 +104,7 @@ public static class SeedStreams
         SeedStream.ChestKinds => (seed * 2377) ^ 0x4B1D_5C3,
         SeedStream.DoorLocks => (seed * 9173) ^ 0x1D0C_4E7,
         SeedStream.DeathLooks => (seed * 7351) ^ 0x0DEA_D126,
+        SeedStream.WallTiles => (seed * 5381) ^ 0x71E5_0001,
         _ => throw new ArgumentOutOfRangeException(nameof(stream), stream, "No such seed stream."),
     });
 
