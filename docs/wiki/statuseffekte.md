@@ -36,6 +36,8 @@ Der Wert hinter Leech als **Item** ist ein anderer: `balance:items.leech.share`.
 
 ## Geplant (nicht im Spiel)
 
+Deutlich stärkere Werte für alle fünf Effekte; bei Gorm verlangsamt der Stun nur noch ([Issue #1594](https://github.com/flubby2222/silver-and-ash/issues/1594)). Farbiger Name und Auslöse-Chance auf der Karte ([Issue #1580](https://github.com/flubby2222/silver-and-ash/issues/1580)).
+
 Siehe [docs/design/trefferzustaende.md](../design/trefferzustaende.md); Einzelheiten und Abgrenzung in [Trefferzustände](trefferzustaende.md).
 
 ## Ungeprüft
