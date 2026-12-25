@@ -20,7 +20,7 @@ public class ItemEffectLineTests
         { ItemKind.IronFlask, Standard with { IronFlaskHeal = Standard.IronFlaskHeal + 0.2f }, $"Blood vials heal {Text((Standard.IronFlaskHeal + 0.2f) * 100)}% more." },
         { ItemKind.SilverRosary, Standard with { SilverRosaryHeal = Standard.SilverRosaryHeal + 4 }, $"Every kill heals {Standard.SilverRosaryHeal + 4}." },
         { ItemKind.QuickdrawHolster, Standard with { QuickdrawHolsterReload = Standard.QuickdrawHolsterReload + 0.1f }, $"Ranged weapons reload {Text((Standard.QuickdrawHolsterReload + 0.1f) * 100)}% faster." },
-        { ItemKind.HuntersEye, Standard with { HuntersEyeHeadshot = Standard.HuntersEyeHeadshot + 0.25f }, $"Headshots deal {Text((Standard.HuntersEyeHeadshot + 0.25f) * 100)}% more damage." },
+        { ItemKind.HuntersEye, Standard with { HuntersEyeCritDamage = Standard.HuntersEyeCritDamage + 0.25f }, $"Headshots gain +{Text((Standard.HuntersEyeCritDamage + 0.25f) * 100)}% crit damage." },
         { ItemKind.Leech, Standard with { Leech = new() { Share = Standard.Leech.Share + 0.03f } }, $"{Text((Standard.Leech.Share + 0.03f) * 100)}% of the damage you deal heals you." },
         { ItemKind.AshenHeart, Standard with { AshenHeartHealth = Standard.AshenHeartHealth + 15 }, $"Once: instead of dying, go on with {Standard.AshenHeartHealth + 15} health. Then it breaks." },
     };
