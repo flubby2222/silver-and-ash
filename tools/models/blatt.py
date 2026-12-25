@@ -172,9 +172,9 @@ def _rot_z(d):
     return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
 
 
-def lege_wie_spiel(objs, spitze_rechts=True, roll=0.0, tilt=-35.0, laenge=0.8, tiefster=0.12):
+def lege_wie_spiel(objs, spitze_rechts=True, roll=0.0, tilt=35.0, laenge=0.8, tiefster=0.12):
     """Setzt HOME der Teile so, wie das Spiel eine Waffe als Beute legt (WeaponLoot.Frames): Datei mit Spitze +z nach
-    rechts (+x) drehen (spitze_rechts), um roll rollen, auf die Mitte des Kastens setzen, um tilt neigen (negativ: Spitze nach unten, wie WeaponLoot.TipDownDegrees), so skalieren,
+    rechts (+x) drehen (spitze_rechts), um roll rollen, auf die Mitte des Kastens setzen, um tilt anheben, so skalieren,
     dass die laengste Seite VOR dem Anheben laenge misst, und bis tiefster (m) anheben. Gerechnet mit den echten Ecken,
     wie im Spiel (TexturedModel.RestCorners), nicht mit dem Kasten. Liefert den Massstab."""
     pre = (_rot_x(roll) @ _rot_y(90.0)) if spitze_rechts else _rot_x(roll)

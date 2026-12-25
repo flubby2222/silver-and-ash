@@ -53,7 +53,7 @@ internal sealed class LootModels : IDisposable
 
             var shown = Enumerable.Range(0, model.Rig.Count).Where(part => !table.Hidden.Contains(model.Rig.Names[part])).ToArray();
             var corners = shown.SelectMany(model.RestCorners).ToList();
-            models._models[kind] = new LootModel(model, WeaponLoot.Frames(kind, corners), shown);
+            models._models[kind] = new LootModel(model, WeaponLoot.Placed(kind, corners), shown);
         }
 
         // The items (issue #1349): one part each, one frame; a missing file or a wrong checksum leaves the box.

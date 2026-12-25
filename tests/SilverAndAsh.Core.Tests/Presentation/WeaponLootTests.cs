@@ -122,7 +122,7 @@ public class WeaponLootTests
         var piece = Lying(kind);
         // The length is the longest side of the box round the laid piece before its tip is lifted (a bulky gun's
         // corners are not on its axis, so the distance of the farthest two is longer).
-        var upright = piece.Select(corner => Vector3.Transform(corner, Matrix4x4.CreateRotationZ(WeaponLoot.TipDownDegrees * MathF.PI / 180f))).ToList();
+        var upright = piece.Select(corner => Vector3.Transform(corner, Matrix4x4.CreateRotationZ(-WeaponPicture.TiltDegrees * MathF.PI / 180f))).ToList();
         var size = upright.Aggregate(Vector3.Max) - upright.Aggregate(Vector3.Min);
         var longest = MathF.Max(size.X, MathF.Max(size.Y, size.Z));
         var lowestEver = float.PositiveInfinity;
@@ -149,7 +149,7 @@ public class WeaponLootTests
     [InlineData(WeaponKind.Whip, "whip_drop.glb", "whip_drop_b")]
     [InlineData(WeaponKind.Pistol, "pistol_drop.glb", "pistol_drop")]
     [InlineData(WeaponKind.StakeCrossbow, "crossbow_drop.glb", "crossbow_drop")]
-    public void A_weapon_with_a_loot_file_lies_as_it_with_the_tip_down_round_its_middle(WeaponKind kind, string file, string part)
+    public void A_weapon_with_a_loot_file_lies_as_it_with_the_tip_lifted_round_its_middle(WeaponKind kind, string file, string part)
     {
         var model = WeaponLoot.ModelOf(kind)!;
         var parts = GlbScene.Read(File.ReadAllBytes(RepositoryFiles.Find("assets/models/" + file))).Select(found => found.Name);
@@ -162,18 +162,18 @@ public class WeaponLootTests
         Assert.True(Matrix4x4.Invert(copy, out var back));
         var middle = Vector3.Transform(Vector3.Transform((turned.Aggregate(Vector3.Min) + turned.Aggregate(Vector3.Max)) / 2f, back), frame);
 
-        // The file's axis (+z, grip to tip) in the piece: to the side and down by the one angle of the loot, not rolled.
+        // The file's axis (+z, grip to tip) in the piece: to the side and up by the tilt of the pictures, not rolled.
         var axis = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitZ, frame));
         var up = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitY, frame));
-        var (sin, cos) = MathF.SinCos(WeaponLoot.TipDownDegrees * MathF.PI / 180f);
+        var (sin, cos) = MathF.SinCos(WeaponPicture.TiltDegrees * MathF.PI / 180f);
 
         Assert.Equal(file, model.File);
         Assert.Equal([part], model.Parts.Select(shown => shown.Name));
         Assert.Empty(model.Hidden);
         Assert.Contains(part, parts);
         Assert.Equal(cos, axis.X, 4);
-        Assert.Equal(-sin, axis.Y, 4);
-        Assert.Equal(sin, up.X, 4);
+        Assert.Equal(sin, axis.Y, 4);
+        Assert.Equal(-sin, up.X, 4);
         Assert.Equal(cos, up.Y, 4);
         Assert.Equal(0f, middle.X, 4);
         Assert.Equal(0f, middle.Z, 4);
@@ -202,7 +202,7 @@ public class WeaponLootTests
     }
 
     [Fact]
-    public void The_rifle_lies_longer_than_the_blunderbuss_and_both_turn_round_their_middle_with_the_muzzle_down()
+    public void The_rifle_lies_longer_than_the_blunderbuss_and_both_turn_round_their_middle_with_the_muzzle_lifted()
     {
         Assert.True(WeaponLoot.RifleLength > WeaponLoot.BlunderbussLength);
         foreach (var kind in new[] { WeaponKind.Rifle, WeaponKind.Blunderbuss })
@@ -210,13 +210,13 @@ public class WeaponLootTests
             var corners = CornersOf(kind);
             var frame = Assert.Single(WeaponLoot.Frames(kind, corners));
             var axis = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitZ, frame));
-            var (sin, cos) = MathF.SinCos(WeaponLoot.TipDownDegrees * MathF.PI / 180f);
+            var (sin, cos) = MathF.SinCos(WeaponPicture.TiltDegrees * MathF.PI / 180f);
             var piece = Lying(kind);
             var min = piece.Aggregate(Vector3.Min);
             var max = piece.Aggregate(Vector3.Max);
 
             Assert.Equal(cos, axis.X, 4);
-            Assert.Equal(-sin, axis.Y, 4);
+            Assert.Equal(sin, axis.Y, 4);
             Assert.Equal(0f, axis.Z, 4);
             Assert.Equal(-min.X, max.X, 0.03f);
             Assert.Equal(-min.Z, max.Z, 0.03f);
@@ -224,7 +224,7 @@ public class WeaponLootTests
     }
 
     [Fact]
-    public void The_lying_silver_blade_turns_round_its_middle_with_the_tip_down()
+    public void The_lying_silver_blade_turns_round_its_middle_with_the_tip_lifted()
     {
         var corners = CornersOf(WeaponKind.SilverBlade);
         var frame = Assert.Single(WeaponLoot.Frames(WeaponKind.SilverBlade, corners));
@@ -232,12 +232,12 @@ public class WeaponLootTests
         var min = blade.Aggregate(Vector3.Min);
         var max = blade.Aggregate(Vector3.Max);
 
-        // The file's axis (+z, pommel to tip) in the piece: to the side and down by the one angle of the loot.
+        // The file's axis (+z, pommel to tip) in the piece: to the side and up by the tilt of the picture.
         var axis = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitZ, frame));
-        var (sin, cos) = MathF.SinCos(WeaponLoot.TipDownDegrees * MathF.PI / 180f);
+        var (sin, cos) = MathF.SinCos(WeaponPicture.TiltDegrees * MathF.PI / 180f);
 
         Assert.Equal(cos, axis.X, 4);
-        Assert.Equal(-sin, axis.Y, 4);
+        Assert.Equal(sin, axis.Y, 4);
         Assert.Equal(0f, axis.Z, 4);
         Assert.Equal(WeaponLoot.Lowest, min.Y, 4);
 
@@ -247,7 +247,7 @@ public class WeaponLootTests
     }
 
     [Fact]
-    public void The_throwing_knives_lean_out_until_their_tips_point_down_like_every_weapon()
+    public void The_throwing_knives_stand_in_their_piece_as_before()
     {
         var frames = WeaponLoot.Frames(WeaponKind.ThrowingKnives, CornersOf(WeaponKind.ThrowingKnives));
 
@@ -255,46 +255,18 @@ public class WeaponLootTests
         Assert.Equal(ThrowingKnivesPose.Count, frames.Count);
         for (var index = 0; index < frames.Count; index++)
         {
-            // The same knife at the same size and turn round the upright, leaning out so far that its tip is down by the
-            // one angle, and raised off the floor.
-            var leaning = LootShimmer.KnifeLeaning(index, 90f - WeaponLoot.TipDownDegrees);
-            var raise = frames[index].Translation.Y - leaning.Translation.Y;
-            Assert.Equal(leaning * Matrix4x4.CreateTranslation(0f, raise, 0f), frames[index]);
-            Assert.True(raise > LootShimmer.Bob, $"knife {index} is raised by only {raise} m");
+            Assert.Equal(LootShimmer.KnifeInPiece(index), frames[index]);
         }
     }
 
-    // The rule of the art bible (issue #999): every weapon floats with its front down by the same angle.
-    private const float FrontDown = 35f;
-
-    [Theory]
-    [MemberData(nameof(WithModel))]
-    public void Every_weapon_lies_with_its_front_below_its_back_at_the_one_angle(WeaponKind kind)
-    {
-        // The front of every weapon file is +z: muzzle, blade, head, tip. Its two ends: the corners of the foremost and
-        // of the hindmost tenth of the file.
-        var corners = CornersOf(kind);
-        var (from, to) = (corners.Min(corner => corner.Z), corners.Max(corner => corner.Z));
-        var front = corners.Where(corner => corner.Z >= to - ((to - from) / 10f)).ToList();
-        var back = corners.Where(corner => corner.Z <= from + ((to - from) / 10f)).ToList();
-
-        foreach (var frame in WeaponLoot.Frames(kind, corners))
-        {
-            var axis = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitZ, frame));
-            Assert.Equal(-FrontDown, MathF.Asin(axis.Y) * 180f / MathF.PI, 0.01f);
-
-            var frontHeight = front.Average(corner => Vector3.Transform(corner, frame).Y);
-            var backHeight = back.Average(corner => Vector3.Transform(corner, frame).Y);
-            Assert.True(frontHeight < backHeight - 0.03f, $"{kind}: the front lies {frontHeight} m up, the back {backHeight} m");
-        }
-    }
-
+    // Issue #999: every weapon as the game places it floats at its lowest height, the bobbing included - the knives' tips
+    // used to dip into the floor.
     [Theory]
     [MemberData(nameof(WithModel))]
     public void No_weapon_ever_dips_into_the_floor_or_its_glow(WeaponKind kind)
     {
         var corners = CornersOf(kind);
-        var piece = WeaponLoot.Frames(kind, corners).SelectMany(frame => corners.Select(corner => Vector3.Transform(corner, frame))).ToList();
+        var piece = WeaponLoot.Placed(kind, corners).SelectMany(frame => corners.Select(corner => Vector3.Transform(corner, frame))).ToList();
         var lowestEver = float.PositiveInfinity;
         foreach (var id in (int[])[0, 1, 7, 12])
         {
@@ -310,6 +282,14 @@ public class WeaponLootTests
 
         Assert.Equal(WeaponLoot.LieOf(kind)!.Value.Lowest - LootShimmer.Bob, lowestEver, 0.002f);
         Assert.True(lowestEver > LootShimmer.GlowLiftOf(LootShimmer.GlowLiftSteps - 1), $"{kind} dips to {lowestEver} m, into the glow on the floor");
+    }
+
+    [Fact]
+    public void The_game_places_the_loot_with_the_knives_raised()
+    {
+        var source = File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/Rendering/LootModels.cs"));
+
+        Assert.Contains("WeaponLoot.Placed(kind, corners)", source);
     }
 
     [Fact]
