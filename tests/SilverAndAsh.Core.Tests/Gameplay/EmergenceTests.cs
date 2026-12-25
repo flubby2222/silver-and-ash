@@ -207,11 +207,18 @@ public class EmergenceTests(ITestOutputHelper output)
                     Assert.True(placed[enemy.Id] != starts[enemy.Id], $"{where} stayed on its start cell.");
                 }
 
+                // Rule 2: it keeps its place until it is out (the tick it is out included); from the tick after that it acts and
+                // runs off. So every enemy is coming out now, is held to its place in every tick it is still coming out before,
+                // and is out at the end.
+                Assert.All(between, enemy => Assert.True(IsEmerging(enemy), $"Seed {seed}, room {room.Index}: enemy {enemy.Id} does not come out."));
                 for (var tick = 0; tick < EmergeTicks; tick++)
                 {
+                    var comingOut = between.Where(IsEmerging).ToList();
                     world.Tick(PlayerInput.None);
-                    Assert.All(between, enemy => Assert.Equal(placed[enemy.Id], enemy.Body.Position));
+                    Assert.All(comingOut, enemy => Assert.Equal(placed[enemy.Id], enemy.Body.Position));
                 }
+
+                Assert.All(between, enemy => Assert.True(enemy.IsHittable && !IsEmerging(enemy), $"Seed {seed}, room {room.Index}: enemy {enemy.Id} is not out after the emerge time."));
             }
         }
 
