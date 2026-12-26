@@ -82,6 +82,18 @@ public class HuntTests
         Assert.Equal(5, counter.Longest);
     }
 
+    [Fact]
+    public void ABiteEndsTheStretchOfHangingStill()
+    {
+        var counter = new StillCounter(Vector3.Zero);
+        for (var tick = 1; tick <= 9; tick++)
+        {
+            counter.Step(Vector3.Zero, bit: tick % 4 == 0);
+        }
+
+        Assert.Equal(3, counter.Longest);
+    }
+
     // An open hall with the player at (3, 3) and the enemy east of him.
     [Theory]
     [InlineData(false)]

@@ -25,7 +25,7 @@ internal sealed class HuntMode
 
     private const int TurnEvery = 20;
 
-    /// <summary>A bat that hangs still for longer than this is a finding (seconds): more than three times what lies between two dives.</summary>
+    /// <summary>A bat that hangs still for longer than this is a finding (seconds), if it does not bite either: more than three times what lies between two dives.</summary>
     public const int StillSeconds = 20;
 
     /// <summary>From this many levels on, a hunter that was never checked makes the run a finding.</summary>
@@ -80,7 +80,7 @@ internal sealed class HuntMode
 
     /// <summary>
     /// How one run ended: the tick of the hit (or null), the turns after the walk, where the enemy stood. For a bat also the
-    /// ticks it hung still at a stretch at most, and whether it never bit (its spit alone is a hit, too).
+    /// ticks it hung still without a bite at a stretch at most, and whether it never bit (its spit alone is a hit, too).
     /// </summary>
     internal readonly record struct Outcome(int? HitAt, int Turns, Vector3 Enemy, int Still = 0, bool NeverBit = false);
 
@@ -246,8 +246,9 @@ internal sealed class HuntMode
             }
 
             turns.Step(enemy.Body.Position);
-            still.Step(enemy.Body.Position);
-            bitten |= world.Events.OfType<BatBit>().Any();
+            var bit = world.Events.OfType<BatBit>().Any();
+            still.Step(enemy.Body.Position, bit);
+            bitten |= bit;
             hitAt ??= world.Player.Health < health ? tick : null;
             if (hitAt is not null && enemy is not Bat)
             {
