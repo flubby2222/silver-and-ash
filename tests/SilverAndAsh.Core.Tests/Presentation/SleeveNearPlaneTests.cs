@@ -21,8 +21,9 @@ public class SleeveNearPlaneTests
     [InlineData(WeaponKind.Whip)]
     public void No_part_of_the_clubs_and_the_whips_sleeve_comes_nearer_than_the_near_plane_within_the_picture(WeaponKind kind)
     {
-        // Issue #1379: both are held in the fist of the axe with its sleeve (FistGrip) and strike by their own tables
-        // (ClubStrike, WhipStrike); every pose of the wind-up and of the strikes out of it, with the fist as well.
+        // Issue #1379: both are held in the fist of the axe (FistGrip) with the sleeve their entry names and strike by their own
+        // tables (ClubStrike, WhipStrike); every pose of the wind-up and of the strikes out of it, with the fist as well.
+        var sleeve = WeaponPose.MeleeModel(kind)!.Hand;
         foreach (var windUp in Fractions(4))
         {
             foreach (var (pose, at) in DrawnStrike.Poses(kind, windUp, 100).Concat(DrawnStrike.WindUps(kind, 100)).Select((pose, at) => (pose, at)))
@@ -31,7 +32,7 @@ public class SleeveNearPlaneTests
                 {
                     var arm = FistGrip.Hold(pose, tremble);
                     var label = $"{kind}, step {at}, wind-up {windUp}, tremble {tremble}";
-                    AssertBeyondTheNearPlane(FistGrip.SleeveFile, arm.Sleeve, arm.Forearm, label);
+                    AssertBeyondTheNearPlane(sleeve, arm.Sleeve, arm.Forearm, label);
                     AssertBeyondTheNearPlane(FistGrip.HandFile, FistGrip.FistInSleeve * arm.Unit, Matrix4x4.Identity, label);
                 }
             }

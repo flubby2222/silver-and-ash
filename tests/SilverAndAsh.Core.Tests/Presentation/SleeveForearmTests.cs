@@ -77,7 +77,7 @@ public class SleeveForearmTests
     [InlineData(WeaponKind.Whip)]
     public void Through_every_strike_the_forearm_of_the_club_and_the_whip_is_not_turned_against_the_cuff(WeaponKind kind)
     {
-        var pivot = Forearm(FistGrip.SleeveFile).Pivot;
+        var pivot = Forearm(WeaponPose.MeleeModel(kind)!.Hand).Pivot; // the sleeve the game draws, not the axe's
         foreach (var (hands, _) in PlayedStrikes.All(kind))
         {
             AssertNearlyIdentity(hands.Fist(pivot).Forearm);
@@ -89,8 +89,8 @@ public class SleeveForearmTests
     [InlineData(WeaponKind.Whip)]
     public void In_every_pose_of_the_club_and_the_whip_the_end_of_the_forearm_lies_outside_the_picture_and_it_never_crosses_the_middle(WeaponKind kind)
     {
-        // As the axe's: the arm follows the fist instead of pointing at one shoulder.
-        var forearm = Forearm(FistGrip.SleeveFile);
+        // As the axe's: the arm follows the fist instead of pointing at one shoulder. The sleeve is the file the game draws.
+        var forearm = Forearm(WeaponPose.MeleeModel(kind)!.Hand);
         foreach (var (hands, name) in PlayedStrikes.All(kind))
         {
             var arm = hands.Fist(forearm.Pivot);

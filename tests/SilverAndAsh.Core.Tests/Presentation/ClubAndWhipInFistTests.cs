@@ -33,6 +33,26 @@ public class ClubAndWhipInFistTests
         }
     }
 
+    [Theory]
+    [InlineData(WeaponKind.Club)]
+    [InlineData(WeaponKind.Whip)]
+    public void The_arm_hits_in_the_moment_the_hit_stop_holds_the_picture(WeaponKind kind)
+    {
+        // The club flies into the hit and is stopped there: nowhere else does its head lose so much speed at once. The whip's
+        // wrist stands still at the crack and then jerks back: nowhere else does it gain so much. Measured as in the test above.
+        const int steps = 1000;
+        var head = new Vector3(0f, 0f, 0.3f);
+        foreach (var windUp in (float[])[0f, 0.5f, 1f])
+        {
+            var heads = DrawnStrike.Poses(kind, windUp, steps).Select(pose => Vector3.Transform(head, FistGrip.WeaponInFist(0f) * FistGrip.Hold(pose, 0f).Unit)).ToList();
+            var speeds = heads.Zip(heads.Skip(1), Vector3.Distance).ToList();
+            var gains = speeds.Zip(speeds.Skip(1), (before, after) => after - before).ToList();
+            var hit = (gains.IndexOf(kind == WeaponKind.Club ? gains.Min() : gains.Max()) + 1) / (float)steps;
+
+            Assert.True(MathF.Abs(hit - HitStop.ImpactShare(kind)) < 0.003f, $"{kind}, wind-up {windUp}: hits at {hit} of the swing, the picture is held at {HitStop.ImpactShare(kind)}.");
+        }
+    }
+
     [Fact]
     public void The_whips_loop_goes_from_charging_to_holding_to_the_release_without_a_jump()
     {

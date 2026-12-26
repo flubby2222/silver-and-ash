@@ -4,7 +4,7 @@ Erzeuger fuer das Spiel (Issues #786 und #1379): zwei Haltungen derselben Peitsc
 Ursprung der Hand, Griff entlang +z) und 14 starre Glieder "seg01" ... "seg14" mit Drehpunkt am Gliedanfang, jedes am
 vorigen haengend. whip_rest.glb ist die Ruhe (Glieder kurz, zur Schlaufe gelegt), whip_strike.glb der Schlag (Glieder
 lang, gerade entlang +z). Massstab 1,8 eingebacken, Textur 128 x 128 ohne Filterung, flach schattiert. Kein Aermel: das
-Spiel haelt sie in der Faust der Jagdaxt (melee_fist.glb, 528 Dreiecke, mit fist_sleeve.glb).
+Spiel haelt sie in der Faust der Jagdaxt (melee_fist.glb, 528 Dreiecke) mit dem Aermel der Keule (club_hand.glb).
 
 Das Skript kopiert die Formen nicht, es laedt sie aus den abgenommenen Probestuecken: den Griff und den Dolch aus
 design/proben/grafik/whip-202/runde-1/peitsche.py (Entwurf B), Hals und Seil aus
