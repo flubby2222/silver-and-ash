@@ -289,6 +289,44 @@ public class CrossbowSkeletonPlaceTests
         });
     }
 
+    // Two pillars with a gap: across it, from corner to corner, it sees him, but the bolt is too thick. No few steps to the side help.
+    private static readonly string Pillars = Rows("............", (1, ".......#...."), (3, ".......#...."));
+    private static readonly Vector3 BehindThePillars = new(13f, 0f, 7f);
+    private static readonly Vector3 PastThePillar = new(13f, 0f, 1f);
+
+    public static TheoryData<float, float> AcrossTheGap() => new() { { 17f, 3f }, { 17.5f, 2.5f }, { 18f, 2f }, { 18.5f, 1.5f }, { 19f, 1f } };
+
+    [Theory]
+    [MemberData(nameof(AcrossTheGap))]
+    public void Where_no_step_to_the_side_helps_it_takes_the_way_round_and_hits(float x, float z)
+    {
+        var from = new Vector3(x, 0f, z);
+        var world = World(Pillars, from, BehindThePillars, teleporter: false);
+        Assert.Equal(new ShootingPlace(PastThePillar, false), Find(world, from));
+
+        var events = Run(world, PlayerInput.None, LongEnough);
+
+        Assert.True(FlatDistance(world.CrossbowSkeletons[0].Position, PastThePillar) < 0.5f, $"It stands at {world.CrossbowSkeletons[0].Position}.");
+        Assert.True(events.Count(e => e is ProjectileHitPlayer) >= 2, "It did not hit him.");
+        Assert.DoesNotContain(events, e => e is ProjectileImpact);
+    }
+
+    [Theory]
+    [MemberData(nameof(AcrossTheGap))]
+    public void The_way_round_does_not_lead_through_somebody_nor_past_another_player(float x, float z)
+    {
+        var from = new Vector3(x, 0f, z);
+        var world = World(Pillars, from, BehindThePillars, teleporter: false);
+        var between = new Vector3(15f, 0f, 1f);     // the way there is as wide as one cell
+
+        Assert.NotEqual(PastThePillar, Find(world, from, Someone(between))?.Point);
+
+        var other = new Player(world.Level, new Random(1));
+        other.PlaceAt(between);
+        var search = new ShootingPlace.Search(world.Level, world.EnemyLevel, [world.Player, other], world.Player, [], Values);
+        Assert.NotEqual(PastThePillar, ShootingPlace.Find(search, from)?.Point);
+    }
+
     [Fact]
     public void When_the_player_goes_on_it_does_not_go_to_a_place_that_is_of_no_use_any_more()
     {
