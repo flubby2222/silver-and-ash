@@ -27,6 +27,9 @@ internal sealed class Report
         _counts[key] = _counts.GetValueOrDefault(key) + 1;
     }
 
+    /// <summary>How often <paramref name="what"/> was counted in the section set last.</summary>
+    public int Counted(string what) => _counts.GetValueOrDefault($"{_section}: {what}");
+
     /// <summary>Takes over the findings and counts of a report a run of its own wrote (issue #1404).</summary>
     public void Absorb(Report other)
     {
