@@ -337,6 +337,50 @@ public class CounterTests
         return StrikeInWindow(world, enemy, 'G', at);
     }
 
+    [Theory]
+    [InlineData('G')]
+    [InlineData('V')]
+    [InlineData('B')]
+    [InlineData('W')]
+    [InlineData('R')]
+    public void After_the_attack_the_window_stays_shut_until_the_next_announcement(char attack)
+    {
+        // Also at the end of the rest after the blow, which counts down just as the wind-up does.
+        var (world, enemy) = Arena(attack);
+        Assert.True(RunUntil(world, PlayerInput.None, 60 * Second, w => w.Events.Any(Strikes)), "It never attacked.");
+        Assert.False(enemy.CounterWindow.IsOpen);
+
+        var waited = 0;
+        while (!Aimed(world, enemy, PlayerInput.None).Any(Begins))
+        {
+            Assert.False(enemy.CounterWindow.IsOpen, $"Open {waited} ticks after the attack, with nothing announced.");
+            Assert.True(++waited < 60 * Second, "It never announced another attack.");
+        }
+
+        Assert.True(waited > 0);
+    }
+
+    [Theory]
+    [InlineData('G')]
+    [InlineData('V')]
+    [InlineData('B')]
+    [InlineData('W')]
+    [InlineData('R')]
+    public void An_enemy_whose_prey_dies_while_it_announces_has_no_window_any_more(char attack)
+    {
+        var (world, enemy) = Arena(attack);
+        Assert.True(RunUntil(world, PlayerInput.None, 60 * Second, _ => enemy.CounterWindow.IsOpen), "The window never opened.");
+
+        world.Player.TakeDamage(world.Player.Health, []);
+
+        for (var tick = 0; tick < 2 * Warning(attack); tick++)
+        {
+            world.Tick(PlayerInput.None);
+            Assert.False(enemy.CounterWindow.IsOpen);
+            Assert.DoesNotContain(world.Events, Strikes);
+        }
+    }
+
     // ---- The charge --------------------------------------------------------------------------------------------------
 
     [Fact]
@@ -568,6 +612,42 @@ public class CounterTests
         Assert.DoesNotContain(Wait(world, ghoul, Second), e => e is MeleePulled);
     }
 
+    [Theory]
+    [InlineData('G')]
+    [InlineData('B')]
+    public void A_player_who_dies_during_the_flight_pulls_nobody_in(char attack)
+    {
+        var (world, enemy) = Arena(attack, WeaponKind.Whip);
+        var hitAt = StrikeInWindow(world, enemy, attack, at: 1).OfType<EnemyCountered>().Single().Place!.Value;
+        Wait(world, enemy, 3);
+        Assert.True(enemy.Knockback!.IsActive);
+
+        world.Player.TakeDamage(world.Player.Health, []);
+
+        // It flies to the end of the push and stays there.
+        Assert.DoesNotContain(Wait(world, enemy, Second), e => e is MeleePulled);
+        Assert.Equal(Values.Knockback * ShareOf(attack), FlatDistance(hitAt, enemy.Body.Position), 0.02f);
+    }
+
+    [Theory]
+    [InlineData('G')]
+    [InlineData('V')]
+    [InlineData('B')]
+    [InlineData('W')]
+    [InlineData('R')]
+    public void A_stun_during_the_flight_does_not_shorten_it(char attack)
+    {
+        var (world, enemy) = Arena(attack);
+        var hitAt = StrikeInWindow(world, enemy, attack, at: 1).OfType<EnemyCountered>().Single().Place!.Value;
+        Assert.True(world.ApplyStatus(enemy, StatusKind.Stun, world.Player));
+
+        Wait(world, enemy, Ticks(Values.KnockbackTime) - 1);
+
+        Assert.True(enemy.Status.Has(StatusKind.Stun));
+        Assert.False(enemy.Knockback!.IsActive);
+        Assert.Equal(Values.Knockback * ShareOf(attack), FlatDistance(hitAt, enemy.Body.Position), 0.02f);
+    }
+
     // ---- What is no counter ------------------------------------------------------------------------------------------
 
     [Fact]
@@ -591,6 +671,32 @@ public class CounterTests
         Assert.Single(events, e => e is EnemyStaggered);
         Assert.DoesNotContain(events, e => e is EnemyCountered);
         Assert.False(ghoul.Knockback!.IsActive);
+    }
+
+    [Theory]
+    [InlineData('G')]
+    [InlineData('W')]
+    public void A_hit_that_does_not_count_neither_staggers_nor_counters(char attack)
+    {
+        // In the showroom the enemies are exhibits: the blow reaches them and does nothing.
+        var level = LevelParser.Parse(Hall).WithEnemies(attack == 'G' ? [(8, 9)] : [], [], null, attack == 'W' ? [(8, 9)] : []);
+        var world = new GameWorld(level, 1, For(attack)) { Showroom = new ShowroomExhibits(null, [], [], [], []) };
+        world.Player.EquipMelee(WeaponKind.SilverBlade);
+        var enemy = world.Enemies.Single();
+        for (var tick = 0; tick <= Ticks(Balance.Default.Blade.ChargeTime); tick++)
+        {
+            Aimed(world, enemy, Melee);
+        }
+
+        BringIntoReach(world, enemy, Balance.Default.Blade);
+        Assert.True(enemy.IsHittable);
+        Assert.True(MeleeStrike.Hits(world.Level, world.Player.EyePosition, world.Player.View.Forward, enemy.Body, Balance.Default.Blade));
+        var events = Aimed(world, enemy, PlayerInput.None);
+
+        Assert.Equal(1f, events.OfType<MeleeSwung>().Single().Charge);
+        Assert.DoesNotContain(events, e => e is TargetHitBy or EnemyStaggered or EnemyCountered);
+        Assert.False(enemy.Stagger.IsImmune);
+        Assert.False(enemy.Knockback!.IsActive);
     }
 
     [Fact]
@@ -705,6 +811,27 @@ public class CounterTests
         Assert.Contains(events, e => e is TargetHitBy);
         Assert.DoesNotContain(events, e => e is MeleePulled);
         Assert.False(warden.Knockback!.IsActive);
+    }
+
+    [Theory]
+    [InlineData(1.5f)]
+    [InlineData(6f)]
+    public void A_warden_that_slides_neither_comes_on_nor_begins_an_attack(float distance)
+    {
+        // In a fight its stagger always lasts longer than its flight; here it slides without one, near enough to strike and far off.
+        var (world, warden) = Arena('W');
+        Assert.True(RunUntil(world, PlayerInput.None, 10 * Second, w => w.CryptWardens[0].State == CryptWardenState.Advancing && warden.IsHittable));
+        warden.PlaceAt(world.Player.Position + new Vector3(0f, 0f, distance));
+        var from = warden.Body.Position;
+        warden.Knockback!.Start(Vector3.UnitZ, 1f, 0.25f);
+        Assert.False(warden.Stagger.IsActive);
+
+        var events = Wait(world, warden, Ticks(0.25f));
+
+        Assert.False(warden.Knockback.IsActive);
+        Assert.Equal(1f, warden.Body.Position.Z - from.Z, 0.02f);
+        Assert.DoesNotContain(events, Begins);
+        AssertNextAttackIsAnnounced(world, warden);
     }
 
     // ---- The rule of the weight class --------------------------------------------------------------------------------

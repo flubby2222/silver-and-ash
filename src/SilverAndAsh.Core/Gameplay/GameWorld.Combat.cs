@@ -119,7 +119,7 @@ public sealed partial class GameWorld
             KnockBack(enemy, attacker, Balance.Counter.Knockback, Balance.Counter.KnockbackTime);
         }
 
-        _hurled.RemoveAll(pull => ReferenceEquals(pull.Enemy, enemy));
+        // Never in the list already: whoever still flies announces nothing, so it cannot be countered again.
         if (values.PullTo > 0f && !enemy.OnlyCountersMoveIt)
         {
             _hurled.Add((enemy, attacker, swing.Weapon));
