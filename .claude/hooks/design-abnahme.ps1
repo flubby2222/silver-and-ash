@@ -1,6 +1,6 @@
 # The approval of design by the human (issue #1658). Registered in .claude/settings.json for:
-#   UserPromptSubmit   a message that is nothing but 'Abnahme <nr>' (typed, or a click on an answer button) records the
-#                      approval of that pull request: number, commit, time, session.
+#   UserPromptSubmit   a message that is nothing but 'Abnahme <nr>', or a list of them (typed, or a click on an answer
+#                      button), records the approval of each pull request: number, commit, time, session.
 #   PreToolUse         stops tools that could send such a message in the place of the human (schedules, wake-ups,
 #                      messages to other sessions, typing into a window). Registered there with -Tor.
 # Input that cannot be read or an error (#1691): with -Tor the call is blocked. A message of the human is never blocked;
@@ -31,7 +31,9 @@ function On-Tool($data) {
     $terminal = [string]$data.tool_name -match '^mcp__terminal__'
     foreach ($text in @(Get-Texts $data.tool_input)) {
         $hit = $terminal -and $text -match '(?i)\babnahme\s+#?\d'
-        foreach ($line in $text -split '\r?\n|\\n') { if (@(Get-ApprovalNumbers $line.Trim(' "''`')).Count -gt 0) { $hit = $true } }
+        # Line by line, and the text as a whole: a list of approvals may be spread over several lines.
+        $lines = @($text -split '\r?\n|\\n')
+        foreach ($part in $lines + ($lines -join "`n")) { if (@(Get-ApprovalNumbers $part.Trim(" `t`r`n`"'``")).Count -gt 0) { $hit = $true } }
         if ($hit) {
             [Console]::Error.WriteLine("Blocked: 'Abnahme <nr>' is the approval of design by the human. No tool sends it. Show the human the finished state in the chat and offer 'Abnahme <nr>' as an answer button (wrap_up). In a message to someone else, write it inside a sentence.")
             exit 2
@@ -79,13 +81,17 @@ try {
     $numbers = @(Get-ApprovalNumbers ([string]$data.prompt) | Select-Object -Unique)
     if ($numbers.Count -eq 0) {
         if ([string]$data.prompt -match '\A\s*(?i:abnahme)\s+#?\d') {
-            Send-Context "Design approval: this message was NOT counted, because it is more than 'Abnahme <nr>'. If the human means an approval, offer exactly that as an answer button."
+            Send-Context "Design approval: this message was NOT counted, because it is more than approvals. It counts if it is 'Abnahme <nr>' or a list and nothing else: 'Abnahme 10, 12 und 13', 'Abnahme 10, Abnahme 12' or one per line. If the human means an approval, offer exactly that as an answer button."
         }
         exit 0
     }
     $file = Get-ApprovalFile $root
     if (-not $file) { throw 'main folder not found' }
-    $answers = @(foreach ($number in $numbers) { Add-Approval $number ([string]$data.session_id) $file $root })
+    # One number that fails must not take the others with it.
+    $answers = @(foreach ($number in $numbers) {
+        try { Add-Approval $number ([string]$data.session_id) $file $root }
+        catch { "PR #${number}: NOT recorded or not completely ($($_.Exception.Message -replace '\s+', ' ')). Tell the human and check with tools/design-sperre.ps1 -Number $number." }
+    })
     Send-Context ("Design approval (hook design-abnahme):`n" + ($answers -join "`n") +
         "`nNext: gh pr merge <nr> --auto --merge, or for a pull request that the human merges: tools/design-sperre.ps1 -Number <nr> -StatusSetzen.")
     exit 0
