@@ -294,6 +294,99 @@ public class GratePoseTests
     }
 
     [Theory]
+    [InlineData(DoorKind.Normal)]
+    [InlineData(DoorKind.Locked)]
+    public void A_shut_leaf_hides_the_lowered_grate_behind_both_of_its_faces(DoorKind kind)
+    {
+        // Issue #1574: the grate falls in the door plane, right through a shut door. The slim leaves are 0.09 and 0.1 m thick;
+        // bands as deep as before (0.05 m to either side) looked out of the wood and flickered on the iron. On the boards the
+        // grate must end at least 3 mm behind the face of the leaf - and its bands still 3 mm before its bars. Further out than
+        // the boards the leaf is cut back to swing (from 0.655 m, beside its head) and rounded at its hinge: there an edge of
+        // the grate does show.
+        const float Clear = 0.003f;
+        const float Boards = 0.64f;
+        var leaves = TrianglesOf(DoorPose.FileName(kind));
+        var grate = TrianglesOf(GratePose.FileName);
+        var bandPoints = 0;
+        for (var y = 0.05f; y < 3.3f; y += 0.0501f)
+        {
+            for (var x = -Boards; x <= Boards; x += 0.0205f)
+            {
+                if (DepthsAt(leaves, x, y) is not { } leaf || DepthsAt(grate, x, y) is not { } iron)
+                {
+                    continue;
+                }
+
+                Assert.True(iron.Max <= leaf.Max - Clear, $"The grate stands out of the {kind} door at ({x}, {y}): {iron.Max} against {leaf.Max}.");
+                // Rule 7 of the issue (provisional): behind the notch at the head of the iron door only a thin sheet closes the
+                // front. Nothing of the leaf stands behind the door plane there, so only the front is compared.
+                Assert.True(
+                    iron.Min >= leaf.Min + Clear || (kind == DoorKind.Locked && leaf.Min > 0f),
+                    $"The grate stands out of the back of the {kind} door at ({x}, {y}).");
+                bandPoints += iron.Max > 0.035f + Clear ? 1 : 0;
+            }
+        }
+
+        Assert.True(bandPoints > 100, $"Only {bandPoints} points on the bands of the grate were compared.");
+        AssertOnlyTheNotchIsOpenBehind(kind, leaves);
+    }
+
+    /// <summary>
+    /// Where the leaf has no back, the test above does not compare it: this may be the notch beside the head of the iron door
+    /// (129 cm² at x 0.625 to 0.715 m, y 2.42 to 2.78 m) and nothing else, on any part of the leaf.
+    /// </summary>
+    private static void AssertOnlyTheNotchIsOpenBehind(DoorKind kind, List<Vector3[]> leaves)
+    {
+        const float Step = 0.01f;
+        const float NotchArea = 0.0135f;
+        var open = 0;
+        for (var y = 0.025f; y < 3.35f; y += Step)
+        {
+            for (var x = -0.9f; x <= 0.9f; x += Step)
+            {
+                if (DepthsAt(leaves, x, y) is not { } leaf || leaf.Min <= 0f)
+                {
+                    continue;
+                }
+
+                Assert.True(x is > 0.62f and < 0.72f && y is > 2.4f and < 2.8f, $"The {kind} door has no back at ({x}, {y}).");
+                open++;
+            }
+        }
+
+        var allowed = kind == DoorKind.Locked ? NotchArea : 0f;
+        Assert.True(open * Step * Step <= allowed, $"The {kind} door has no back on {open} cm², allowed are {allowed * 10000f}.");
+    }
+
+    private static List<Vector3[]> TrianglesOf(string file) => WeaponPoseTests.Triangles(file)
+        .SelectMany(part => part.Triangles.Chunk(3).Select(t => t.Select(i => part.Corners[i] + part.Pivot).ToArray()))
+        .ToList();
+
+    // The frontmost and the backmost point of the faces at a place of the door plane, null where there is none.
+    private static (float Min, float Max)? DepthsAt(List<Vector3[]> triangles, float x, float y)
+    {
+        var depths = new List<float>();
+        foreach (var t in triangles)
+        {
+            var (ab, ac, ap) = (t[1] - t[0], t[2] - t[0], new Vector3(x, y, 0f) - t[0]);
+            var area = (ab.X * ac.Y) - (ac.X * ab.Y);
+            if (MathF.Abs(area) < 1e-9f)
+            {
+                continue;
+            }
+
+            var u = ((ap.X * ac.Y) - (ac.X * ap.Y)) / area;
+            var v = ((ab.X * ap.Y) - (ap.X * ab.Y)) / area;
+            if (u >= 0f && v >= 0f && u + v <= 1f)
+            {
+                depths.Add(t[0].Z + (u * ab.Z) + (v * ac.Z));
+            }
+        }
+
+        return depths.Count == 0 ? null : (depths.Min(), depths.Max());
+    }
+
+    [Theory]
     [InlineData(TextureVariant.A)]
     [InlineData(TextureVariant.B)]
     [InlineData(TextureVariant.C)]

@@ -21,6 +21,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ### Geändert
 - **Kein Beutel mehr (#1665):** Ein Spieler trägt eine Nahkampfwaffe und bis zu drei Fernwaffen. Sind die Plätze voll, tauscht F mit der Waffe in der Hand, und der Hinweis nennt, welche man hergibt. Im Inventar gibt es nichts mehr anzuklicken; der Vergleich zur getragenen Waffe im Fenster entfällt.
+- **Neue Türen (#1574):** Holztür, Eisentür und Bosstor haben neue Flügel und neue Steinrahmen. Die Eisentür geht immer in den Schatzraum hinein auf. Schüsse in den Bogen des Bosstors treffen den sichtbaren Stein. Das Fallgitter ist etwas flacher und schaut nicht mehr durch die geschlossene Tür. Im Musterraum stehen dazu eine Händler-, eine Beuteraum- und eine Gittertür.
 - **Silberklinge in angelaufenem Silber (#1657):** Die Klinge hat eine neue Oberfläche mit dunkler Hohlkehle und passt jetzt zur Pistole; ihr Kartenbild und das kleine Zeichen im Bonus-Fenster zeigen dasselbe Silber.
 - **Bossmusik Phase 1 ohne Pumpe (#1591):** Der Percussion-Abschnitt in Gorms erster Phase spielt das schnelle Arpeggio ohne den pumpenden Ton. Pumpe und Riser-Chor kommen erst mit Phase 2.
 - **Neue Texturen für Gewehr, Donnerbüchse und Armbrust (#1476):** Gewehr und Donnerbüchse haben warmes Nussholz, dunklen Stahl mit Silber (Donnerbüchse: gedämpftes Messing) statt blauem Metall und rotem Holz; die Armbrust hat graues Metall, braunes Holz, ein Rad aus Messing und eine durchgezogene Sehne. Waffen haben jetzt eine eigene, verbindliche Farbpalette. Auch die Kartenbilder der drei Waffen sind neu (ohne die rosa und violetten Töne). Form und Werte sind unverändert.
@@ -50,6 +51,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Gruftwächter: neuer Tod (#1546, vorläufig):** Er verschwindet nicht mehr schlagartig, sondern sinkt an seinem Stab auf die Knie, die Laterne flackert und erlischt, und am Ende zerfällt er in Rasterpunkte. Seine Beute fällt kurz nach dem Tod vom Gürtel und liegt neben ihm. Stirbt er während der Ansage des Lichtrings, flackert der Ring aus.
 
 ### Behoben
+- **Gegner bleiben am Teleporter nicht mehr hängen (#1655):** Stand eine Truhe schräg neben dem Teleporter, trat ein Gegner in seltenen Fällen auf der Stelle, statt dich anzugreifen. Jetzt geht er an den Spiegeln vorbei.
 - **Arm an der Silberklinge (#1661):** Der Arm steht wieder so wie in 0.14.0 und dreht sich nicht mehr mit der Hand mit; Hand und Klinge bleiben an ihrer Stelle.
 - „damage dealt“ am Ende eines Laufs und in `runs.log` zählt auch den Schaden an Gruftwächtern (#1560).
 - **Stufenzahl mittig (#1662):** Die Zahl in der goldenen Raute am Erfahrungsbalken sitzt jetzt in der Mitte, bei ein- und zweistelligen Stufen.
