@@ -6,7 +6,7 @@ namespace SilverAndAsh.Core.Presentation;
 public readonly record struct ItemScrollBar(MenuRect Track, MenuRect Thumb);
 
 /// <summary>
-/// The items on the equipment page, built like the bag (issue #1632): four niches in a row, two rows in view, turned row
+/// The items on the equipment page, in niches (issue #1632): four niches in a row, two rows in view, turned row
 /// by row where a player carries more kinds. How far it is turned is kept by the view; this only answers for a given row,
 /// and stays right when the number of items has changed meanwhile.
 /// </summary>

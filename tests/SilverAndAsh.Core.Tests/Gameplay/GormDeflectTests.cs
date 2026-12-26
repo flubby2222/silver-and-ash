@@ -65,11 +65,7 @@ public class GormDeflectTests
     {
         world.Give(world.Player, GiveOptions.Find(weapon.ToString().ToLowerInvariant()));
         var slot = world.Player.RangedSlots.ToList().FindIndex(held => held?.Kind == weapon);
-        if (slot < 0)
-        {
-            world.Wield(world.Player, weapon);
-        }
-        else
+        if (slot >= 0)
         {
             world.Tick(PlayerInput.None with { SelectSlot = slot });
         }

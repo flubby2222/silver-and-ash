@@ -107,12 +107,12 @@ public sealed partial class GameWorld
 
     // Whoever takes a piece first gets it: it leaves the floor at once, so in online co-op a second player pressing F
     // in the same tick (later in the order of Players) finds nothing there any more. A weapon goes with its magazine into
-    // a free ranged place, otherwise into the bag (issue #434), and without room into the hand (issue #1576); an item
+    // a free ranged place (issue #434), and without one - a melee one always - into the hand (issue #1576); an item
     // needs no place.
     private void Take(EquipmentDrop drop, Player taker)
     {
         var swapped = drop is WeaponDrop full && !taker.HasRoomFor(full.Kind) ? full : null;
-        if (swapped is null && !Receive(taker, drop.Piece, (drop as WeaponDrop)?.Ranged, (drop as WeaponDrop)?.Wait))
+        if (swapped is null && !Receive(taker, drop.Piece, (drop as WeaponDrop)?.Ranged))
         {
             return;
         }
@@ -128,7 +128,7 @@ public sealed partial class GameWorld
         }
     }
 
-    // No room (issue #1576): the weapon goes into the hand and the one from there lies where it lay - hovering over its
+    // No free place (issue #1576): the weapon goes into the hand and the one from there lies where it lay - hovering over its
     // chest if that one did, not falling into it.
     private void Swap(WeaponDrop drop, Player taker)
     {

@@ -74,7 +74,7 @@ public sealed record MeleeChargeStalled(int PlayerId) : GameEvent, IPlayerSound;
 
 /// <summary>
 /// The charge of player <paramref name="PlayerId"/> ended without a blow because another melee weapon came into the hand,
-/// by a swap with F (issue #1576) or out of the bag. The new one charges nothing yet, so the charge sound ends here.
+/// by a swap with F (issue #1576). The new one charges nothing yet, so the charge sound ends here.
 /// </summary>
 public sealed record MeleeChargeDropped(int PlayerId) : GameEvent, IPlayerSound;
 
@@ -105,7 +105,7 @@ public sealed record ReloadStarted(int PlayerId, WeaponKind Weapon = WeaponKind.
 
 /// <summary>
 /// The reload of player <paramref name="PlayerId"/>'s ranged weapon <paramref name="Weapon"/> broke off before it was done
-/// (weapon switch, swap with the bag, dropping the weapon; issue #800) - so a reload sound that plays can stop. Not sent
+/// (weapon switch, swap with F; issue #800) - so a reload sound that plays can stop. Not sent
 /// for a weapon that was not reloading, and not for death (<see cref="PlayerDied"/> says that).
 /// </summary>
 public sealed record ReloadCancelled(int PlayerId, WeaponKind Weapon = WeaponKind.Pistol) : GameEvent, IPlayerSound;

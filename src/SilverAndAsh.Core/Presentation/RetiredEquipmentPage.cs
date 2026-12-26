@@ -28,14 +28,13 @@ public readonly record struct ItemLine(MenuText Name, MenuText Effect, ItemTier 
 
 /// <summary>
 /// The equipment page: its frame (panel, tabs, headings, help), the boxes of the hands (melee, then the three ranged
-/// places) and of the bag, the line between boxes and items, and where the note on the last ranged weapon goes. Under
+/// places), the line between boxes and items, and where the note on the last ranged weapon goes. Under
 /// the line the item list (issue #976): the lines in view (<paramref name="Items"/>), which of all lines the first of
 /// them is, and how many the page has room for.
 /// </summary>
 public sealed record ItemListPage(
     MenuPicture Frame,
     IReadOnlyList<MenuRect> Hands,
-    IReadOnlyList<MenuRect> Bag,
     MenuRect Divider,
     IReadOnlyList<ItemLine> Items,
     int FirstItem,
@@ -46,7 +45,7 @@ public sealed partial class MenuLayout
     public const int BoxWidth = 128;
     public const int BoxHeight = 50;
 
-    private const string RetiredHelp = "Left click: equip   [G]/[Esc] close";
+    private const string RetiredHelp = "[G]/[Esc] close";
     private const int EquipmentPadding = 12;
     private const int BoxGap = 6;
     private const int BoxColumns = 4;
@@ -54,19 +53,17 @@ public sealed partial class MenuLayout
     private const int ItemEffectGap = 10;
 
     /// <summary>
-    /// The equipment page with <paramref name="bagUsed"/> places of the bag taken (issue #390): the panel left of the
-    /// frame of values (<see cref="PagePanel"/>), the tabs over its right end; the hands on top, the bag below, the items
-    /// under a line, the help at the bottom. The note on the last ranged weapon shares its line with the heading of the
+    /// The retired equipment page (issue #390): the panel left of the frame of values (<see cref="PagePanel"/>), the tabs
+    /// over its right end; the hands on top, the items under a line further down, the help at the bottom. The note on the last ranged weapon shares its line with the heading of the
     /// items.
     /// </summary>
     /// <param name="canvas">The canvas to lay out on.</param>
-    /// <param name="bagUsed">Places of the bag taken.</param>
     /// <param name="items">The lines of the items carried (<see cref="InventoryItems.Rows"/>), none while null.</param>
     /// <param name="firstItem">
     /// The line asked to be the first in view; more lines than the page holds turn with the mouse wheel
     /// (<see cref="InventoryItems.First"/>).
     /// </param>
-    public ItemListPage Equipment(MenuCanvas canvas, int bagUsed, IReadOnlyList<InventoryItemRow> items, int firstItem = 0)
+    public ItemListPage Equipment(MenuCanvas canvas, IReadOnlyList<InventoryItemRow> items, int firstItem = 0)
     {
         var rows = items;
         var picture = new Builder(this);
@@ -77,18 +74,13 @@ public sealed partial class MenuLayout
         const int gridWidth = (BoxColumns * BoxWidth) + ((BoxColumns - 1) * BoxGap);
         var left = panel.X + MathF.Floor((panel.Width - gridWidth) / 2f);
         var handsTop = panel.Y + 38;
-        var bagTop = panel.Y + 126;
         var hands = Enumerable.Range(0, 1 + Player.RangedSlotCount)
             .Select(i => new MenuRect(left + (i * (BoxWidth + BoxGap)), handsTop, BoxWidth, BoxHeight)).ToArray();
-        var bag = Enumerable.Range(0, Player.InventorySlotCount)
-            .Select(i => new MenuRect(left + (i % BoxColumns * (BoxWidth + BoxGap)), bagTop + (i / BoxColumns * (BoxHeight + BoxGap)), BoxWidth, BoxHeight))
-            .ToArray();
 
         picture.Text("IN HAND", (int)left, (int)handsTop - 20, 2, MenuTextColor.Quiet);
-        picture.Text(string.Create(CultureInfo.InvariantCulture, $"BAG  {bagUsed} / {Player.InventorySlotCount}"),
-            (int)left, (int)bagTop - 20, 2, MenuTextColor.Quiet);
 
-        var lastBox = bag[^1].Bottom;
+        // Where the boxes of the bag ended (gone with issue #1665); the list keeps its place and its room.
+        var lastBox = panel.Y + 232;
         var divider = new MenuRect(left, lastBox + 4, gridWidth, 1);
         var itemsTop = (int)lastBox + 9;
         picture.Text("ITEMS", (int)left, itemsTop, 2, MenuTextColor.Quiet);
@@ -112,7 +104,7 @@ public sealed partial class MenuLayout
             picture.Text(hint, (int)left + gridWidth - _width(hint, 1) - 1, itemsTop + _capHeight, 1, MenuTextColor.Quiet);
         }
 
-        return new ItemListPage(picture.Build(), hands, bag, divider, lines, first, capacity);
+        return new ItemListPage(picture.Build(), hands, divider, lines, first, capacity);
     }
 
     // The lines in view from line first on. The effects start in one column, right of the widest name of all lines, so

@@ -744,14 +744,14 @@ public class PhotoSceneTests
     }
 
     [Fact]
-    public void The_inventory_scene_opens_the_window_with_a_full_bag()
+    public void The_inventory_scene_opens_the_window_with_every_weapon_place_taken()
     {
         var setup = Built("inventory");
 
         setup.Run();
 
         Assert.True(setup.World.Player.IsInventoryOpen);
-        Assert.All(setup.World.Player.Bag, kind => Assert.NotNull(kind));
+        Assert.All(setup.World.Player.RangedSlots, weapon => Assert.NotNull(weapon));
     }
 
     [Fact]

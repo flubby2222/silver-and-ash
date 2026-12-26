@@ -218,11 +218,6 @@ public class HandComboTests
         player.Equip(0, WeaponKind.Rifle);
         player.Equip(1, WeaponKind.Blunderbuss);
         player.Equip(2, WeaponKind.StakeCrossbow);
-        while (player.HasBagRoom)
-        {
-            Assert.True(player.Stow(WeaponKind.Whip));
-        }
-
         world.Give(player, Equipment.Of(WeaponKind.Pistol));   // lays the rifle down
     }
 
