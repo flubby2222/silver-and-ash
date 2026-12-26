@@ -357,6 +357,76 @@ public sealed class EnemyTrembleTests
             TrembleOverlays.Shift((IReadOnlyList<EnemyLifeBar>)[bar, other], tremble.OffsetOf));
     }
 
+    // The real sequence (issues #1022, #1583): the axe and the blade show their hit only when they arrive (HeldBlows), and the
+    // tremble of the stronger ghoul begins there, together with its reaction - not in the tick of the swing.
+    [Theory]
+    [InlineData(WeaponKind.SilverBlade)]
+    [InlineData(WeaponKind.HuntersAxe)]
+    public void With_a_blow_that_shows_at_its_impact_the_tremble_begins_there(WeaponKind weapon)
+    {
+        var play = new HitReactionPlay(strong: true);
+        play.World.Player.EquipMelee(weapon);
+        for (var tick = 0; tick < 900 && Vector3.Distance(play.Ghoul.Position, play.World.Player.Position) > 2.4f; tick++)
+        {
+            play.Tick();
+        }
+
+        Assert.Equal(GhoulState.Chasing, play.Ghoul.State);
+        play.ApplyStun();
+        play.Attack(melee: true);
+        for (var tick = 0; tick < 30 && !play.World.Events.OfType<MeleeSwung>().Any(); tick++)
+        {
+            play.Tick();
+        }
+
+        Assert.Contains(play.World.Events, gameEvent => gameEvent is GhoulHit);
+        for (var tick = 0; tick < play.TicksToImpact; tick++)
+        {
+            Assert.Equal(Vector3.Zero, play.Shake);
+            play.Tick();
+        }
+
+        Assert.True(play.Recoil.Active, "Nothing at the impact.");
+        Assert.NotEqual(Vector3.Zero, play.Shake);
+    }
+
+    // A blow struck before the wind-up shows its pose over it (issue #1022), with a push back of its own: the tremble then adds
+    // none, though the ghoul winds up.
+    [Theory]
+    [InlineData(WeaponKind.SilverBlade)]
+    [InlineData(WeaponKind.HuntersAxe)]
+    public void Over_a_wind_up_the_pose_of_an_earlier_blow_takes_the_shove(WeaponKind weapon)
+    {
+        var overAWindUp = 0;
+        for (var tenths = 30; tenths >= 21; tenths--)
+        {
+            var play = new HitReactionPlay(strong: true);
+            play.World.Player.EquipMelee(weapon);
+            for (var tick = 0; tick < 900 && Vector3.Distance(play.Ghoul.Position, play.World.Player.Position) > tenths / 10f; tick++)
+            {
+                play.Tick();
+            }
+
+            play.Attack(melee: true);
+            for (var tick = 0; tick < 40 && !play.Recoil.Active; tick++)
+            {
+                play.Tick();
+            }
+
+            if (!play.Recoil.Active || !play.Ghoul.IsAnnouncingBlow)
+            {
+                continue;
+            }
+
+            overAWindUp++;
+            var forward = new Vector3(MathF.Sin(play.Recoil.Yaw), 0f, MathF.Cos(play.Recoil.Yaw));
+            Assert.NotEqual(Vector3.Zero, play.Shake);
+            Assert.Equal(0f, Vector3.Dot(play.Shake, forward), 4);
+        }
+
+        Assert.True(overAWindUp > 0, "No blow arrived over a wind-up.");
+    }
+
     [Fact]
     public void The_shipped_table_is_the_default_table()
     {
