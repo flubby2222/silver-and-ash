@@ -13,6 +13,7 @@ using SilverAndAsh.Core.World;
 //   dotnet run --project tools/SilverAndAsh.BotRun -c Release -- stuck --seeds 1..40   -> enemies that hang (issue #591)
 //   dotnet run --project tools/SilverAndAsh.BotRun -c Release -- seeds --seeds 1..1000
 //   dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --seeds 1..6 --weapon whip  -> a mortal fight to Gorm (issue #803)
+//   dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --room all --seeds 1..5     -> each fight room three ways (issue #1404)
 //   dotnet run --project tools/SilverAndAsh.BotRun -c Release -- all                                -> everything but "fight"
 // Exit code: 0 = no findings, 1 = findings, 2 = wrong arguments or the tool itself failed, 3 = assets/balance.json gave
 // a warning (nothing was played, issue #688).
@@ -21,7 +22,7 @@ using SilverAndAsh.Core.World;
 var stuck = new HangingEnemies();
 var fight = new FightMode();
 var modes = BotModes.Create(stuck, fight);
-var usage = $"Usage: <{string.Join('|', modes.Select(m => m.Name))}|all> [--seeds FROM..TO] [--weapon NAMES (fight only)] [--both-hands (fight only)] [--repo FOLDER]";
+var usage = $"Usage: <{string.Join('|', modes.Select(m => m.Name))}|all> [--seeds FROM..TO] [--weapon NAMES (fight only)] [--both-hands (fight only)] [--repo FOLDER]\n" + FightOptions.Usage;
 
 if (args.Length == 0 || args[0] is "--help" or "-h")
 {
@@ -69,10 +70,24 @@ for (var i = 1; i < args.Length; i++)
         case "--both-hands":
             fight.BothHands = true;
             break;
+        case var name when i + 1 < args.Length && FightOptions.ByName.TryGetValue(name, out var apply):
+            if (apply(fight, args[++i]) is { } error)
+            {
+                Console.Error.WriteLine(error);
+                return 2;
+            }
+
+            break;
         default:
             Console.Error.WriteLine($"Unknown or incomplete argument '{args[i]}'. {usage}");
             return 2;
     }
+}
+
+if (FightOptions.Check(fight) is { } misfit)
+{
+    Console.Error.WriteLine(misfit);
+    return 2;
 }
 
 repo ??= FindRepository();
@@ -90,6 +105,11 @@ if (ShippedBalance(repo) is not { } balance)
 
 Play.Use(balance);
 fight.Balance = balance;
+if (fight.Rooms.Load(Path.Combine(repo, "assets", "rooms")) is { } noRoom)
+{
+    Console.Error.WriteLine(noRoom);
+    return 2;
+}
 var zero = new LevelZero(RoomTemplateParser.LoadAll(Path.Combine(repo, "assets", "rooms")));
 var report = new Report();
 foreach (var current in chosen)

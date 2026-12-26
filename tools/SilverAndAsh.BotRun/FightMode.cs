@@ -29,6 +29,9 @@ internal sealed record FightResult(
     /// <summary>How often the bot turned round its targets, by rule (issue #1514); printed in a line of its own.</summary>
     public CircleTurns Circle { get; init; }
 
+    /// <summary>Attacks announced and attacks that hit, by kind (issue #1404); printed in a line of its own.</summary>
+    public AttackTally Attacks { get; init; } = new();
+
     public bool Won => End == FightEnd.Won;
 
     public string Line() => string.Create(CultureInfo.InvariantCulture,
@@ -111,8 +114,10 @@ internal static class FightWeapons
 /// Mode "fight" (issue #803): a mortal player with a real weapon fights his way from the start to Gorm, played by the
 /// simple bot <see cref="FightBot"/>. Nothing is set but the start weapon, which comes the way --give gives it
 /// (<see cref="GiveOptions.GiveTo"/>). Not part of "all": a run takes long, and a lost fight is no finding.
-/// Its win rate is no lower bound of what a player achieves: the bot reacts without delay and knows reaches and times
-/// exactly, so it shows what clean dodging allows (issue #1514). It does not pick its weapon.
+/// Its win rate is no lower bound of what a player achieves: unless --reaction says otherwise the bot reacts without
+/// delay, and it knows reaches and times exactly, so it shows what clean dodging allows (issue #1514). It does not pick
+/// its weapon. With --room it fights room templates instead of the way to Gorm, three ways each
+/// (<see cref="RoomFights"/>, issue #1404).
 /// </summary>
 internal sealed class FightMode
 {
@@ -124,6 +129,7 @@ internal sealed class FightMode
 
     private readonly Dictionary<WeaponKind, (int Won, int Played)> _tally = [];
     private readonly Dictionary<WeaponKind, KillExperience> _experience = [];
+    private readonly Dictionary<WeaponKind, AttackTally> _attacks = [];
     private bool _noted;
 
     /// <summary>The balancing the player and the enemies have - mortal, unlike <see cref="Play.Balance"/>.</summary>
@@ -137,13 +143,36 @@ internal sealed class FightMode
     /// </summary>
     public bool BothHands { get; set; }
 
+    /// <summary>
+    /// --reaction (issue #1404): seconds a threat must show before the bot gets out of its way. A run to Gorm takes one
+    /// value; a room comparison takes several and plays each. 0 is the bot as it was before.
+    /// </summary>
+    public IReadOnlyList<float> Reactions { get; set; } = [0f];
+
+    /// <summary>--room and its options (issue #1404): the room comparison, played instead of the way to Gorm.</summary>
+    public RoomFights Rooms { get; } = new();
+
+    private float Reaction => Reactions[0];
+
     public const string ReadingNote = "NOTE the fight bot plays simply and the same every time (walk or aim, attack, reload, heal at half health, rooms in order up to Gorm; it goes round its target, gets out of the way of announced blows and shots and dodges when walking is not enough, but picks no weapon and visits no side rooms). It reacts without delay and knows reaches and times exactly, so its win rate is no lower bound of what a player achieves; it shows what clean dodging allows.";
+
+    /// <summary>What a reader must know about the bot: <see cref="ReadingNote"/>, with its reaction time if it has one.</summary>
+    public static string NoteFor(float reaction) => reaction <= 0f
+        ? ReadingNote
+        : ReadingNote.Replace("It reacts without delay and knows", string.Create(CultureInfo.InvariantCulture,
+            $"It gets out of the way of a threat only {reaction:0.00} s after it shows, but walks, aims and attacks at once; it knows"));
 
     public void Run(LevelZero zero, int seed, Report report)
     {
+        if (Rooms.Active)
+        {
+            Rooms.Seeds.Add(seed); // played all together after the last seed, so they can run side by side
+            return;
+        }
+
         if (!_noted)
         {
-            Console.WriteLine(ReadingNote);
+            Console.WriteLine(NoteFor(Reaction));
             _noted = true;
         }
 
@@ -154,6 +183,8 @@ internal sealed class FightMode
                 var result = Fight(zero, seed, weapon, report);
                 Console.WriteLine(result.Line());
                 Console.WriteLine($"seed {seed} {weapon}: {result.Circle.Text()}");
+                Console.WriteLine($"seed {seed} {weapon}: attacks announced/hit: {result.Attacks.Text()}");
+                Tally(weapon).Add(result.Attacks);
                 var (won, played) = _tally.GetValueOrDefault(weapon);
                 _tally[weapon] = (won + (result.Won ? 1 : 0), played + 1);
                 report.Count($"{weapon}: {Outcome(result)}");
@@ -165,21 +196,31 @@ internal sealed class FightMode
         }
     }
 
-    /// <summary>One line per weapon: how many of the runs were won.</summary>
+    /// <summary>One line per weapon: how many of the runs were won. With --room: plays the rooms and prints their tables.</summary>
     public void PrintWinRates(Report report)
     {
+        if (Rooms.Active)
+        {
+            Rooms.PlayAndPrint(Balance, Reactions, report);
+            return;
+        }
+
         Console.WriteLine();
-        Console.WriteLine(ReadingNote);
+        Console.WriteLine(NoteFor(Reaction));
         foreach (var weapon in Weapons)
         {
             var (won, played) = _tally.GetValueOrDefault(weapon);
             Console.WriteLine(WinRateLine(weapon, won, played));
+            Console.WriteLine($"ATTACKS {weapon} (announced/hit): {Tally(weapon).Text()}");
             if (_experience.TryGetValue(weapon, out var gained))
             {
                 Console.WriteLine($"EXPERIENCE {weapon}: {gained.Text()}");
             }
         }
     }
+
+    private AttackTally Tally(WeaponKind weapon) =>
+        _attacks.TryGetValue(weapon, out var tally) ? tally : _attacks[weapon] = new();
 
     public static string WinRateLine(WeaponKind weapon, int won, int played) => string.Create(CultureInfo.InvariantCulture,
         $"WIN RATE {weapon}: {won}/{played} ({(played == 0 ? 0 : 100.0 * won / played):0}%)");
@@ -198,8 +239,9 @@ internal sealed class FightMode
         var world = zero.NewRun(seed, Balance);
         GiveStartWeapon(world, weapon);
         var play = new Play(world, report, $"seed {seed} fight {weapon}");
-        var bot = new FightBot(play, weapon, Balance, BothHands);
+        var bot = new FightBot(play, weapon, Balance, BothHands, Reaction);
         var kills = new KillLog(Balance);
+        var attacks = new AttackTally();
         var lastDamage = "none";
         var progress = new Progress(world);
         var end = FightEnd.TickLimit;
@@ -225,6 +267,7 @@ internal sealed class FightMode
             play.Tick(bot.Next());
             lastDamage = DamageSource.Of(world) ?? lastDamage;
             kills.Add(world.Events, world.Player.Combo.Tier);
+            attacks.Add(world.Events);
             if (progress.TicksUnchanged(world) >= StuckTicks)
             {
                 end = FightEnd.Stuck;
@@ -240,11 +283,12 @@ internal sealed class FightMode
         {
             Experience = BothHands ? kills.Result : null,
             Circle = bot.CircleTurns,
+            Attacks = attacks,
         };
     }
 
     // The one way to a start weapon: the one --give uses. The two start weapons are already in hand.
-    private static void GiveStartWeapon(GameWorld world, WeaponKind weapon)
+    internal static void GiveStartWeapon(GameWorld world, WeaponKind weapon)
     {
         var player = world.Player;
         if (player.Melee != weapon && !player.RangedSlots.Any(slot => slot?.Kind == weapon))
@@ -262,7 +306,7 @@ internal sealed class FightMode
     }
 
     /// <summary>Counts the ticks the world stays as it is: the player's cell, the health of all enemies, the rooms cleared, the doors open.</summary>
-    private sealed class Progress(GameWorld world)
+    internal sealed class Progress(GameWorld world)
     {
         private (int X, int Z, int Enemies, int Cleared, int Doors) _seen = Snapshot(world);
         private long _since = world.Ticks;
