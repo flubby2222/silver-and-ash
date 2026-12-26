@@ -56,7 +56,9 @@ public class WorldTickTraceTests
     // Changed on purpose in round 3 of #1087: a countered enemy stands until the weapon arrives in the picture and flies
     // only then (CounterLanded). With no ticks in between and this event not added the trace gives the checksum from
     // before (7CB38C47...), byte for byte.
-    private const string HallChecksum = "2159D4A10A9AB48B47D5CD25A8A064F47696099D975E884C209025E024BFF800";
+    // Changed on purpose in #1087 once more: a counter that kills tells of itself too (EnemyCountered, CounterLanded). With
+    // these two events left out for the enemies it killed the trace gives the checksum from before (2159D4A1...), byte for byte.
+    private const string HallChecksum = "ED25922676BDD1991C0469223D3AD20F5E555568CFCE7946E9685B2033E67286";
 
     private const int Seed = 499;
 

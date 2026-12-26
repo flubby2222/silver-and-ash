@@ -809,10 +809,10 @@ public class CounterTests
         Assert.Equal(Values.Knockback, FlatDistance(place, ghoul.Body.Position), 0.02f);
     }
 
-    [Fact]
-    public void One_whip_blow_hurls_all_it_countered_each_its_own_way_and_pulls_them_all_in()
+    // Two ghouls to the left and right of the middle line: they come on alike and draw back in the same tick. The whip is
+    // fully charged, and the next tick is the first in which its blow counters both.
+    private static GameWorld TwoGhoulsInTheirWindow()
     {
-        // Two ghouls to the left and right of the middle line: they come on alike and draw back in the same tick.
         var world = new GameWorld(LevelParser.Parse(Hall).WithEnemies([(7, 11), (9, 11)], [], null, []), 1, Lasting);
         world.Player.EquipMelee(WeaponKind.Whip);
         var ahead = world.Player.Position + new Vector3(0f, 1f, 5f);
@@ -829,6 +829,13 @@ public class CounterTests
             world.Ghouls[i].PlaceAt(world.Player.Position + new Vector3(i == 0 ? -0.5f : 0.5f, 0f, 1.8f));
         }
 
+        return world;
+    }
+
+    [Fact]
+    public void One_whip_blow_hurls_all_it_countered_each_its_own_way_and_pulls_them_all_in()
+    {
+        var world = TwoGhoulsInTheirWindow();
         var places = world.Ghouls.Select(ghoul => ghoul.Position).ToList();
         world.Tick(PlayerInput.None);
         Assert.Equal(2, world.Events.Count(e => e is EnemyCountered));
@@ -934,6 +941,136 @@ public class CounterTests
         // Beyond the tick in which it would arrive in the old world.
         Assert.DoesNotContain(Wait(world, fresh, (int)old.Ticks + Second), e => e is CounterLanded or MeleePulled);
         UntilTheWeaponArrives(old, ghoul);
+    }
+
+    // ---- A counter that kills ----------------------------------------------------------------------------------------
+
+    /// <summary>Everybody dies of the first blow; otherwise as in <see cref="For"/>.</summary>
+    private static Balance Frail(char attack)
+    {
+        var balance = For(attack);
+        return balance with
+        {
+            Ghoul = balance.Ghoul with { MaxHealth = 1 },
+            Bat = balance.Bat with { MaxHealth = 1 },
+            CryptWarden = balance.CryptWarden with { MaxHealth = 1 },
+        };
+    }
+
+    private static bool Dies(GameEvent e) => e is GhoulDied or BatDied or CryptWardenDied;
+
+    [Theory]
+    [MemberData(nameof(AttacksAndWeapons))]
+    public void A_blow_in_the_window_that_kills_counters_too_but_nothing_flies(char attack, WeaponKind weapon)
+    {
+        foreach (var at in new[] { 1, Window })
+        {
+            var (world, enemy) = Arena(attack, weapon, Frail(attack));
+            world.Player.Id = 2;
+
+            var events = StrikeInWindow(world, enemy, attack, at);
+
+            Assert.True(enemy.IsDead);
+            var told = Assert.Single(events.OfType<EnemyCountered>());
+            Assert.Equal(new EnemyCountered(enemy.Id, 2, weapon), told);
+
+            // Where it was struck: a dead bat begins to fall in this very tick.
+            var (body, place) = (enemy.Body, Assert.NotNull(told.Place));
+            Assert.True(Vector3.Distance(place, body.Position) < 0.01f);
+            var countered = events.FindIndex(e => e is EnemyCountered);
+            Assert.InRange(events.FindIndex(e => e is TargetHitBy), 0, countered - 1);
+            Assert.InRange(events.FindIndex(Dies), 0, countered - 1);
+            Assert.DoesNotContain(events, e => e is EnemyStaggered or CounterLanded || Strikes(e));
+
+            // The weapon arrives in the tick the picture shows it, once, at the body where it was struck (a dead bat falls
+            // meanwhile) and away from the player.
+            Assert.DoesNotContain(Wait(world, enemy, OnItsWay(weapon) - 1), e => e is CounterLanded);
+            var landed = Assert.Single(Aimed(world, enemy, PlayerInput.None).OfType<CounterLanded>());
+            var away = Vector3.Normalize((place - world.Player.Position) with { Y = 0f });
+            Assert.Equal((enemy.Id, 2, weapon), (landed.TargetId, landed.PlayerId, landed.Weapon));
+            Assert.Equal(landed.Point, landed.Place);
+            Assert.True(Vector3.Distance(away, landed.Direction) < 0.001f);
+            Assert.Equal(body.Radius, FlatDistance(place, landed.Point), 0.001f);
+            Assert.Equal(Math.Clamp(world.Player.EyePosition.Y, place.Y, place.Y + body.Height), landed.Point.Y, 0.001f);
+
+            Assert.DoesNotContain(Wait(world, enemy, Second), e => e is EnemyCountered or CounterLanded or EnemyStaggered or MeleePulled || Strikes(e));
+            Assert.Equal(0f, FlatDistance(place, enemy.Body.Position), 0.001f);
+            Assert.False(enemy.Knockback!.IsActive);
+            Assert.False(enemy.Stagger.IsActive);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(AttacksAndWeapons))]
+    public void A_blow_that_kills_before_the_window_or_with_too_little_charge_is_no_counter(char attack, WeaponKind weapon)
+    {
+        var tooShort = (int)(Ticks(Balance.Default.Melee(weapon).ChargeTime) * Values.MinCharge) - 1;
+        foreach (var (at, hold) in new (int, int?)[] { (0, null), (Window, Math.Min(tooShort, Warning(attack) - 2)), (Window, 1) })
+        {
+            var (world, enemy) = Arena(attack, weapon, Frail(attack));
+
+            var events = StrikeInWindow(world, enemy, attack, at, hold);
+
+            Assert.True(enemy.IsDead);
+            var charge = events.OfType<MeleeSwung>().Single().Charge;
+            Assert.True(hold is null ? charge == 1f : charge < Values.MinCharge, $"Charged to {charge}.");
+            events.AddRange(Wait(world, enemy, Second));
+            Assert.Single(events, Dies);
+            Assert.DoesNotContain(events, e => e is EnemyCountered or CounterLanded or EnemyStaggered or MeleePulled);
+        }
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void One_whip_blow_that_kills_one_or_both_tells_of_each_once_and_hurls_only_the_living(int killed)
+    {
+        var world = TwoGhoulsInTheirWindow();
+        foreach (var ghoul in world.Ghouls.Take(killed))
+        {
+            ghoul.TakeDamage(ghoul.Health - 1, []);
+        }
+
+        var places = world.Ghouls.Select(ghoul => ghoul.Position).ToList();
+        var ids = world.Ghouls.Select(ghoul => ghoul.Id).ToList();
+        world.Tick(PlayerInput.None);
+        Assert.Equal(killed, world.Ghouls.Count(ghoul => ghoul.IsDead));
+        Assert.Equal(ids, world.Events.OfType<EnemyCountered>().Select(e => e.TargetId));
+        Assert.Equal(ids.Skip(killed), world.Events.OfType<EnemyStaggered>().Select(e => e.TargetId));
+
+        var events = new List<GameEvent>();
+        for (var tick = 1; tick <= OnItsWay(WeaponKind.Whip) + Ticks(Values.KnockbackTime) - 1; tick++)
+        {
+            world.Tick(PlayerInput.None);
+            Assert.Equal(tick == OnItsWay(WeaponKind.Whip) ? ids : [], world.Events.OfType<CounterLanded>().Select(e => e.TargetId));
+            events.AddRange(world.Events);
+        }
+
+        Assert.Equal(ids.Skip(killed), events.OfType<MeleePulled>().Select(e => e.TargetId));
+        Assert.All(world.Ghouls, (ghoul, i) => Assert.Equal(i < killed ? 0f : Values.Knockback, FlatDistance(places[i], ghoul.Position), 0.02f));
+    }
+
+    [Theory]
+    [InlineData('G')]
+    [InlineData('V')]
+    [InlineData('B')]
+    [InlineData('W')]
+    [InlineData('R')]
+    public void A_countered_enemy_that_burns_to_death_before_the_weapon_arrives_is_not_struck_by_it(char attack)
+    {
+        // It survives the counter with one point of health left; the next pulse of the flame comes before the whip does.
+        var balance = For(attack);
+        var flame = balance.StatusEffects.CleansingFlame with { TickSeconds = 0.1f };
+        var (world, enemy) = Arena(attack, WeaponKind.Whip, balance with { StatusEffects = balance.StatusEffects with { CleansingFlame = flame } });
+        Assert.Single(StrikeInWindow(world, enemy, attack, at: 1), e => e is EnemyCountered);
+        enemy.TakeDamage(enemy.Health - 1, []);
+        world.ApplyStatus(enemy, StatusKind.CleansingFlame, world.Player);
+
+        var events = Wait(world, enemy, OnItsWay(WeaponKind.Whip) - 1);
+
+        Assert.Single(events, e => e is TargetHitBy { Weapon: Weapon.CleansingFlame });
+        Assert.Single(events, Dies);
+        Assert.DoesNotContain(events.Concat(Wait(world, enemy, Second)), e => e is CounterLanded or MeleePulled);
     }
 
     // ---- What is no counter ------------------------------------------------------------------------------------------

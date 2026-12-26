@@ -9,9 +9,12 @@ namespace SilverAndAsh.Core.Tests.Photos;
 /// <summary>Issue #1087: the clips of the counter show what their descriptions promise, by the rules of the game.</summary>
 public class CounterSceneTests
 {
+    private static PhotoSetup Build(string name) =>
+        MotionScenes.Find(name)!.Build(new PhotoStudio(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")), Balance.Default));
+
     private static (List<GameEvent> Events, int StarTicks) Run(string name)
     {
-        var setup = MotionScenes.Find(name)!.Build(new PhotoStudio(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")), Balance.Default));
+        var setup = Build(name);
         var (events, starTicks) = (new List<GameEvent>(), 0);
         for (var tick = 0; tick < setup.Ticks; tick++)
         {
@@ -60,6 +63,7 @@ public class CounterSceneTests
     [InlineData("counter-club", false)]
     [InlineData("counter-whip", false)]
     [InlineData("counter-blade-strong-ghoul", false)]
+    [InlineData("counter-kill-axe", true)]
     [InlineData("counter-kill-blade", true)]
     [InlineData("counter-kill-whip", true)]
     public void The_one_blow_counters_and_lands_and_kills_only_where_the_clip_says_so(string name, bool kills)
@@ -70,6 +74,32 @@ public class CounterSceneTests
         var countered = events.IndexOf(Assert.Single(events.OfType<EnemyCountered>()));
         Assert.True(events.IndexOf(Assert.Single(events.OfType<CounterLanded>())) > countered);
         Assert.Equal(kills ? 1 : 0, events.Count(e => e is GhoulDied));
+    }
+
+    [Fact]
+    public void The_impact_on_a_bat_the_counter_kills_sits_where_it_was_struck_though_its_body_falls_already()
+    {
+        var setup = Build("counter-kill-bat");
+        var bat = setup.World.Bats.Single();
+        var (sparks, alive, landed) = (new CounterSparks(), bat.Body, 0);
+        for (var tick = 0; tick < setup.Ticks && landed == 0; tick++)
+        {
+            setup.World.Tick(setup.Input?.Invoke(tick) ?? PlayerInput.None);
+            alive = bat.IsDead ? alive : bat.Body;
+            foreach (var gameEvent in setup.World.Events)
+            {
+                sparks.OnEvent(gameEvent, setup.World);
+                landed += gameEvent is CounterLanded ? 1 : 0;
+            }
+        }
+
+        Assert.Equal(1, landed);
+        Assert.True(bat.IsDead);
+        sparks.FlashLayer(0, 0, stackalloc System.Numerics.Vector2[CounterSparks.FlashCorners], out var place);
+        Assert.InRange(place.Y, alive.Position.Y, alive.Position.Y + alive.Height);
+
+        // Else this proves nothing: by the rules the body has dropped out of that place.
+        Assert.True(bat.Body.Position.Y + (bat.Body.Height * 0.9f) < place.Y);
     }
 
     [Theory]

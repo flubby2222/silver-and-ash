@@ -1,3 +1,5 @@
+using SilverAndAsh.Core.Physics;
+
 namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
@@ -7,18 +9,23 @@ namespace SilverAndAsh.Core.Gameplay;
 /// </summary>
 public sealed partial class GameWorld
 {
-    private sealed record CounterOnItsWay(IEnemy Enemy, Player Attacker, WeaponKind Weapon, float Charge, long LandsAt);
+    // KilledAt: the body where the blow itself killed the enemy (a dead bat falls), null if it lived. Its weapon still arrives, but nothing flies.
+    private sealed record CounterOnItsWay(IEnemy Enemy, Player Attacker, WeaponKind Weapon, float Charge, long LandsAt, CylinderBody? KilledAt);
 
     /// <summary>
     /// The counter: breaks the attack of <paramref name="enemy"/> off and lets it stand until the weapon of
-    /// <paramref name="attacker"/> arrives. It takes the place of the blow's own push.
+    /// <paramref name="attacker"/> arrives. It takes the place of the blow's own push. An enemy the blow has killed has nothing to break off.
     /// </summary>
     private void Counter(IEnemy enemy, Player attacker, MeleeSwung swing)
     {
-        enemy.BreakOffAttack(_events);
         var ticks = TicksToImpact(swing.Weapon);
-        enemy.Knockback?.Hold(ticks);
-        _counters.Add(new CounterOnItsWay(enemy, attacker, swing.Weapon, swing.Charge, Ticks + ticks));
+        if (!enemy.IsDead)
+        {
+            enemy.BreakOffAttack(_events);
+            enemy.Knockback?.Hold(ticks);
+        }
+
+        _counters.Add(new CounterOnItsWay(enemy, attacker, swing.Weapon, swing.Charge, Ticks + ticks, enemy.IsDead ? enemy.Body : null));
     }
 
     // The numbers the picture reads as well (HeldBlows, the hit-stop): there is no second one.
@@ -30,14 +37,15 @@ public sealed partial class GameWorld
 
     /// <summary>
     /// The weapons that arrive in this tick: whoever they countered begins its flight, and with it its whole stagger. Before the
-    /// enemies act, so the first tick of the flight is this one. The dead fly nowhere; a player who died since has struck all the same.
+    /// enemies act, so the first tick of the flight is this one. For an enemy the counter itself killed
+    /// this is only told; one that died of something else since is left out. A player who died since has struck all the same.
     /// </summary>
     private void LandCounters()
     {
         foreach (var counter in _counters.Where(counter => counter.LandsAt <= Ticks).ToList())
         {
             _counters.Remove(counter);
-            if (!counter.Enemy.IsDead)
+            if (counter.KilledAt is not null || !counter.Enemy.IsDead)
             {
                 Land(counter);
             }
@@ -51,8 +59,12 @@ public sealed partial class GameWorld
     private void Land(CounterOnItsWay counter)
     {
         var (enemy, attacker, weapon) = (counter.Enemy, counter.Attacker, counter.Weapon);
-        var (point, direction) = ContactOf(enemy, attacker.EyePosition);
+        var (point, direction) = ContactOf(counter.KilledAt ?? enemy.Body, attacker.EyePosition);
         _events.Add(new CounterLanded(enemy.Id, attacker.Id, weapon, point, direction) { Place = point });
+        if (counter.KilledAt is not null)
+        {
+            return;
+        }
 
         var values = Balance.Melee(weapon);
         var push = values.KnockbackAt(counter.Charge);

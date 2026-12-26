@@ -46,10 +46,14 @@ internal static class CounterScenes
             studio => Blow(studio, WeaponKind.Whip), FrameEvery: 1),
         new("counter-blade-strong-ghoul", "The same with the blade against the strong ghoul.",
             studio => Blow(studio, WeaponKind.SilverBlade, 'V'), FrameEvery: 1),
-        new("counter-kill-blade", "The blade counters a ghoul and kills it with the same blow; the ghoul has the health of the game.",
+        new("counter-kill-axe", "The axe counters a ghoul and kills it with the same blow; the ghoul has the health of the game.",
+            studio => Blow(studio, WeaponKind.HuntersAxe, kills: true), FrameEvery: 1),
+        new("counter-kill-blade", "The same with the blade, against a ghoul that is nearly dead.",
             studio => Blow(studio, WeaponKind.SilverBlade, kills: true), FrameEvery: 1),
-        new("counter-kill-whip", "The same with the whip, against a ghoul that is nearly dead.",
+        new("counter-kill-whip", "The same with the whip.",
             studio => Blow(studio, WeaponKind.Whip, kills: true), FrameEvery: 1),
+        new("counter-kill-bat", "The same against a nearly dead bat about to spit: it is hit in the air and only falls once the whip arrives.",
+            studio => Fight(studio, WeaponKind.Whip, 'B', 3, 170, 1, looksOn: true, health: 1), FrameEvery: 1),
         new("counter-eyes-2m", "A ghoul 2 m away draws back and its eyes flash, every tick a picture; nobody strikes.",
             studio => Eyes(studio, 'G', 1, 34), FrameEvery: 1),
         new("counter-eyes-4m", "The same from 4 m.",
@@ -95,7 +99,7 @@ internal static class CounterScenes
     // After the blow the player looks on without following the enemy: what moves then is the camera's answer alone.
     private static PhotoSetup Blow(PhotoStudio studio, WeaponKind weapon, char kind = 'G', bool kills = false)
     {
-        var health = !kills ? Tough : weapon == WeaponKind.SilverBlade ? studio.Balance.Ghoul.MaxHealth : 1;
+        var health = !kills ? Tough : weapon == WeaponKind.HuntersAxe ? studio.Balance.Ghoul.MaxHealth : 1;
         return Fight(studio, weapon, kind, 5, 215, 1, looksOn: true, health: health);
     }
 

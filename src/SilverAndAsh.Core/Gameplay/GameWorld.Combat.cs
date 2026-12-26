@@ -55,13 +55,15 @@ public sealed partial class GameWorld
                 }
 
                 // A melee weapon hits the whole body at once - it has no hit zone (and so no headshot bonus).
+                // Whether it comes in time is asked before the damage: a blow that kills counters as well.
+                var inTime = Counters(target, swing.Charge);
                 var staggers = false;
                 var counters = false;
                 if (Damage(target, new Hit(Weapons.ForDamage(swing.Weapon), HitZone.Body, values.Damage, swing.Charge), attacker, kills, out var dealt))
                 {
                     struck.Add(target, dealt);
                     staggers = Staggers(target, swing.Charge);
-                    counters = Counters(target, swing.Charge);
+                    counters = inTime;
                 }
 
                 if (counters)
@@ -102,26 +104,36 @@ public sealed partial class GameWorld
         target is IEnemy { IsDead: false, CounterWindow.IsOpen: true } && charge >= Balance.Counter.MinCharge;
 
     // After every hit of the swing: the staggers begin, each after the push or pull that moves its enemy (Stagger.TryStart).
+    // Whoever the counter killed does not stagger, it is only told.
     private void StartStaggers(IEnumerable<(IEnemy Enemy, bool Countered)> staggering, MeleeSwung swing, Player attacker)
     {
         foreach (var (enemy, countered) in staggering)
         {
-            var (values, slide) = (Balance.Stagger.Of(WeightClasses.Of(enemy)), SlideTicks(enemy, swing.Weapon));
-            if (countered)
+            if (!enemy.IsDead)
             {
-                enemy.Stagger.Start(values, slide);
-            }
-            else
-            {
-                enemy.Stagger.TryStart(values, slide);
+                StartStagger(enemy, countered, swing, attacker);
             }
 
-            _events.Add(new EnemyStaggered(enemy.Id, attacker.Id, swing.Weapon) { Place = enemy.Body.Position });
             if (countered)
             {
                 _events.Add(new EnemyCountered(enemy.Id, attacker.Id, swing.Weapon) { Place = enemy.Body.Position });
             }
         }
+    }
+
+    private void StartStagger(IEnemy enemy, bool countered, MeleeSwung swing, Player attacker)
+    {
+        var (values, slide) = (Balance.Stagger.Of(WeightClasses.Of(enemy)), SlideTicks(enemy, swing.Weapon));
+        if (countered)
+        {
+            enemy.Stagger.Start(values, slide);
+        }
+        else
+        {
+            enemy.Stagger.TryStart(values, slide);
+        }
+
+        _events.Add(new EnemyStaggered(enemy.Id, attacker.Id, swing.Weapon) { Place = enemy.Body.Position });
     }
 
     /// <summary>
