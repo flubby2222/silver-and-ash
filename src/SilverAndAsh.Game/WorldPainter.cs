@@ -91,18 +91,19 @@ internal sealed class WorldPainter : IDisposable
         wallNicheView.AsDrawn(session.GameWorld.LevelAsBuilt, WallNiches, levelTextures),
         session.GameWorld.WallTiles);
 
-    // The niches and pillars of the showroom, or those a room of the level brings along (issue #1585).
+    // The niches of the showroom, or those a room of the level brings along (issue #1585).
     private IReadOnlyList<ExhibitWallNiche> WallNiches => session.GameWorld.Showroom?.WallNiches ?? session.GameWorld.Fittings.Niches;
 
-    private IReadOnlyList<ExhibitWallPillar> WallPillars => session.GameWorld.Showroom?.WallPillars ?? session.GameWorld.Fittings.Pillars;
-
-    // Apart from the level: that one is built anew whenever a wall or a column breaks, and the fittings stay.
+    // Apart from the level: that one is built anew whenever a wall or a column breaks, and the fittings stay. Their niches
+    // and pillars are drawn with them, those of the showroom by their own views.
     private void RebuildFittings()
     {
         if (!ReferenceEquals(renderedFittings, session.GameWorld.Fittings))
         {
             renderedFittings = session.GameWorld.Fittings;
-            roomFittingsView.Rebuild(renderedFittings);
+            roomFittingsView.Rebuild(
+                renderedFittings,
+                [.. wallPillarView.Pieces(renderedFittings.Pillars, levelTextures), .. wallNicheView.Pieces(renderedFittings.Niches, levelTextures)]);
         }
     }
 
@@ -175,9 +176,9 @@ internal sealed class WorldPainter : IDisposable
         CryptWardenRingWaveView.Draw(levelShader, session.GameWorld.CryptWardens);
         CryptWardenHealSignView.Draw(levelShader, session.HealSigns, forward);
         hunterView.Draw(session.GameWorld.Showroom?.Hunters ?? [], viewCone, session.GameWorld.Ticks, session.GameWorld.Balance);
-        wallPillarView.Draw(WallPillars, viewCone, levelTextures);
+        wallPillarView.Draw(session.GameWorld.Showroom?.WallPillars ?? [], viewCone, levelTextures);
         ceilingArchView.Draw(session.GameWorld.Showroom?.CeilingArches ?? [], viewCone, levelTextures);
-        wallNicheView.Draw(WallNiches, viewCone, levelTextures);
+        wallNicheView.Draw(session.GameWorld.Showroom?.WallNiches ?? [], viewCone, levelTextures);
         wallTileView.Draw(viewCone, session.GameWorld.Surfaces, levelTextures);
         portcullisView.Draw(
             session.GameWorld.Showroom?.Portcullises ?? [], ShowroomGrateCycle.Height(session.GameWorld.Ticks, session.GameWorld.Balance.Grates),

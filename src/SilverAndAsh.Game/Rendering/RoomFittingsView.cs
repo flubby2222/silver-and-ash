@@ -10,7 +10,8 @@ namespace SilverAndAsh.Game.Rendering;
 /// Draws the models and flames of a level's fixed fittings (issue #1585, <see cref="PlacedFittings.Models"/>). None of the
 /// models ever moves, so they go to the graphics card once per level, like the level itself (<see cref="LevelRenderer"/>):
 /// one mesh for each picture, with the brightness of every corner in its colour. Only the flames are worked out anew in
-/// each frame. Niches, pillars and wall pieces of the fittings are drawn by their own views.
+/// each frame. Niches and pillars of the fittings go the same way: their own views only say where they stand. Wall pieces
+/// (tiles) are drawn by their own view.
 /// </summary>
 internal sealed class RoomFittingsView : IDisposable
 {
@@ -34,8 +35,11 @@ internal sealed class RoomFittingsView : IDisposable
         _log = log;
     }
 
-    /// <summary>Draws <paramref name="fittings"/> from now on; the old meshes are freed. Needs the window.</summary>
-    public void Rebuild(PlacedFittings fittings)
+    /// <summary>
+    /// Draws <paramref name="fittings"/> from now on; the old meshes are freed. <paramref name="inTheWalls"/>: their niches
+    /// and pillars, as the views of those would draw them. Needs the window.
+    /// </summary>
+    public void Rebuild(PlacedFittings fittings, IEnumerable<StillPiece> inTheWalls)
     {
         Unload();
         foreach (var (model, number) in fittings.Models.Select((model, number) => (model, number)).Where(each => each.model.Kind == FittedModelKind.Flame))
@@ -51,8 +55,9 @@ internal sealed class RoomFittingsView : IDisposable
             .Where(model => model.Kind != FittedModelKind.Flame)
             .Select(piece => (Piece: piece, Model: Model(piece)))
             .Where(each => each.Model is not null)
-            .SelectMany(each => each.Model!.Rig.Names.Select((_, part) => new Piece(each.Piece, each.Model!, part)));
-        foreach (var group in pieces.GroupBy(piece => (piece.Model.TextureOf(piece.Part).Id, IsStone: piece.Placed.Kind == FittedModelKind.Stone)))
+            .SelectMany(each => each.Model!.Rig.Names.Select((_, part) => Piece.Of(each.Piece, each.Model!, part)))
+            .Concat(inTheWalls.Select(piece => new Piece(piece, IsStone: true, IsMirrored: false)));
+        foreach (var group in pieces.GroupBy(piece => (piece.Texture.Id, piece.IsStone)))
         {
             _batches.AddRange(Batch.Build([.. group], group.Key.IsStone, _shader));
         }
@@ -128,10 +133,21 @@ internal sealed class RoomFittingsView : IDisposable
         _flames.Clear();
     }
 
-    // One part of one placed model.
-    private sealed record Piece(FittedModel Placed, TexturedModel Model, int Part)
+    // One part of one model where it stands. Mirrored: its frame turns it inside out.
+    private sealed record Piece(StillPiece Still, bool IsStone, bool IsMirrored)
     {
+        public TexturedModel Model => Still.Model;
+
+        public int Part => Still.Part;
+
+        public Texture2D Texture => Model.TextureOf(Part);
+
         public bool Shines => Model.Rig.Names[Part] == Shining;
+
+        public static Piece Of(FittedModel placed, TexturedModel model, int part) => new(
+            new StillPiece(model, part, Matrix4x4.CreateTranslation(model.Rig.Pivots[part]) * placed.Placement),
+            placed.Kind == FittedModelKind.Stone,
+            placed.IsMirrored);
     }
 
     // Pieces with the same picture as one mesh in world space, and the sphere round it.
@@ -179,14 +195,14 @@ internal sealed class RoomFittingsView : IDisposable
             var model = Raylib.LoadModelFromMesh(mesh);
             ref var material = ref model.MaterialsAsSpan()[0];
             material.Shader = shader;
-            Raylib.SetMaterialTexture(ref material, MaterialMapIndex.Albedo, pieces[0].Model.TextureOf(pieces[0].Part));
+            Raylib.SetMaterialTexture(ref material, MaterialMapIndex.Albedo, pieces[0].Texture);
             return new Batch(model, isStone, (bounds.Min + bounds.Max) / 2f, Vector3.Distance(bounds.Min, bounds.Max) / 2f);
         }
 
         private static void Fill(Piece piece, Mesh mesh, ref int corner, ref int index)
         {
             var first = corner;
-            var frame = Matrix4x4.CreateTranslation(piece.Model.Rig.Pivots[piece.Part]) * piece.Placed.Placement;
+            var frame = piece.Still.Frame;
             var normals = piece.Model.Normals(piece.Part);
             var texCoords = piece.Model.TexCoords(piece.Part);
             var (positions, indices) = piece.Model.Geometry(piece.Part);
@@ -202,7 +218,7 @@ internal sealed class RoomFittingsView : IDisposable
             }
 
             // A mirrored triangle runs the other way round and would show its back.
-            var (second, third) = piece.Placed.IsMirrored ? (2, 1) : (1, 2);
+            var (second, third) = piece.IsMirrored ? (2, 1) : (1, 2);
             for (var t = 0; t < indices.Count; t += 3, index += 3)
             {
                 mesh.IndicesAs<ushort>()[index] = (ushort)(first + indices[t]);

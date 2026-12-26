@@ -77,35 +77,56 @@ internal sealed class WallNicheView : IDisposable
         foreach (var niche in niches)
         {
             var (width, height) = WallNicheLook.Extent(niche.Form);
-            if (!view.MaySee(niche.Position + new Vector3(0f, height / 2f, 0f), (height / 2f) + width)
-                || Model(niche, textures.Resolve(SurfaceKind.Wall, niche.Variant)) is not { } model)
+            if (!view.MaySee(niche.Position + new Vector3(0f, height / 2f, 0f), (height / 2f) + width))
             {
                 continue;
             }
 
-            // Nothing of the niche moves in its file: it is turned to look into the cell and set on the wall's face.
-            DrawFixed(model, niche.Position, niche.Facing);
-
-            // Its filling only with the niche: without the pocket around it, it would stand in the wall.
-            if (WallNicheFillingLook.FileName(niche.Filling) is { } file && _fillings.TryGetValue(file, out var filling))
+            foreach (var piece in Pieces(niche, textures))
             {
-                var (position, facing) = WallNicheFillingLook.Place(niche.Form, niche.Filling, niche.Position, niche.Facing);
-                DrawFixed(filling, position, facing);
+                piece.Model.DrawPart(piece.Part, piece.Frame);
             }
         }
     }
 
-    private void DrawFixed(TexturedModel model, Vector3 position, Vector3 facing)
+    /// <summary>What <see cref="Draw"/> would draw of <paramref name="niches"/>, for niches that go to the graphics card once (issue #1585).</summary>
+    public IEnumerable<StillPiece> Pieces(IReadOnlyList<ExhibitWallNiche> niches, LevelTextures textures) =>
+        niches.SelectMany(niche => Pieces(niche, textures));
+
+    private IEnumerable<StillPiece> Pieces(ExhibitWallNiche niche, LevelTextures textures)
+    {
+        if (Model(niche, textures.Resolve(SurfaceKind.Wall, niche.Variant)) is not { } model)
+        {
+            return [];
+        }
+
+        // Nothing of the niche moves in its file: it is turned to look into the cell and set on the wall's face.
+        var pieces = Fixed(model, niche.Position, niche.Facing);
+
+        // Its filling only with the niche: without the pocket around it, it would stand in the wall.
+        if (WallNicheFillingLook.FileName(niche.Filling) is { } file && _fillings.TryGetValue(file, out var filling))
+        {
+            var (position, facing) = WallNicheFillingLook.Place(niche.Form, niche.Filling, niche.Position, niche.Facing);
+            pieces = [.. pieces, .. Fixed(filling, position, facing)];
+        }
+
+        return pieces;
+    }
+
+    private StillPiece[] Fixed(TexturedModel model, Vector3 position, Vector3 facing)
     {
         var count = model.Rig.Count;
         var turns = _turns.AsSpan(0, count);
         var frames = _frames.AsSpan(0, count);
         turns.Fill(Matrix4x4.Identity);
         model.Rig.Pose(turns, ModelPlacement.Place(position, facing), frames);
+        var pieces = new StillPiece[count];
         for (var part = 0; part < count; part++)
         {
-            model.DrawPart(part, frames[part]);
+            pieces[part] = new StillPiece(model, part, frames[part]);
         }
+
+        return pieces;
     }
 
     public void Dispose()
