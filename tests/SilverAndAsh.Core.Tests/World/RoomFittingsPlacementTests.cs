@@ -1,0 +1,345 @@
+using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Core.World;
+
+namespace SilverAndAsh.Core.Tests.World;
+
+/// <summary>
+/// Issue #1585: the fixed fittings of a room stand in the level whichever way it is laid, make way for the doors it
+/// really has, and change nothing else of the level. Most of it is measured on Gorm's hall as the game builds it.
+/// </summary>
+public class RoomFittingsPlacementTests
+{
+    private const string Hall = "boss/great-hall.txt";
+    private const float Near = 0.001f;
+
+    // The joints of floor D lie on every half metre; a patch ends inside one, at most this far from its middle.
+    private const float Joint = 0.5f;
+    private const float InJoint = 0.035f;
+
+    private static readonly IReadOnlyList<RoomTemplate> Templates = RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms"));
+    private static readonly IReadOnlyList<RoomTemplate> PlainTemplates =
+        [.. Templates.Select(template => template.Fittings is null
+            ? template
+            : RoomTemplateParser.Parse(File.ReadAllText(RepositoryFiles.Find($"assets/rooms/{template.Name}")), template.Kind, template.Name))];
+
+    // Whole levels, as the game builds them. Generating is the slow part, so once.
+    private static readonly Lazy<GeneratedLevel[]> Levels = new(() =>
+        [.. Enumerable.Range(0, 40).Select(seed => new LevelZero(Templates).Build(seed, Balance.Default))]);
+
+    // The parts of the floor that carry its joints.
+    private static readonly string[] Patches = ["weg_", "boden_bruch", "boden_nass", "boden_grab", "pfuetze_"];
+
+    /// <summary>Every way a room can lie: not or once mirrored, then turned.</summary>
+    public static TheoryData<bool, int> Ways => new()
+    {
+        { false, 0 }, { false, 1 }, { false, 2 }, { false, 3 }, { true, 0 }, { true, 1 }, { true, 2 }, { true, 3 },
+    };
+
+    [Theory]
+    [MemberData(nameof(Ways))]
+    public void The_hall_has_all_its_pieces_whichever_way_it_lies(bool mirrored, int turns)
+    {
+        var plan = Template(Hall).Fittings!.Groups.SelectMany(group => group.Pieces).ToList();
+        var placed = HallLying(mirrored, turns);
+
+        Assert.Equal(plan.OfType<FittedModel>().Count(), placed.Fittings.Models.Count);
+        Assert.Equal(plan.OfType<FittedTile>().Count(), placed.Fittings.Tiles.Count);
+        Assert.Equal(plan.OfType<FittedNiche>().Count(), placed.Fittings.Niches.Count);
+        Assert.Equal(plan.OfType<FittedPillar>().Count(), placed.Fittings.Pillars.Count);
+        Assert.Equal(plan.OfType<FittedLayer>().Count(), placed.Level.Layers().Count);
+        Assert.Equal(plan.OfType<FittedLight>().Count() + plan.OfType<FittedNiche>().Count(niche => niche.IsLit), placed.Level.Lights().Count);
+        Assert.Equal(plan.OfType<FittedModel>().Count(model => model.Body is not null), placed.Level.Solids.OfType<FittingSolid>().Count());
+    }
+
+    [Theory]
+    [MemberData(nameof(Ways))]
+    public void Every_model_keeps_its_place_to_gorm_and_its_front_to_the_room(bool mirrored, int turns)
+    {
+        // Straight: the plan itself. The distance to Gorm's place and to the four walls does not change by turning; where the
+        // front looks is measured at the walls.
+        var straight = HallLying(false, 0);
+        var turned = HallLying(mirrored, turns);
+
+        Assert.Equal(Measures(straight), Measures(turned));
+
+        static List<string> Measures(GeneratedLevel hall)
+        {
+            var gorm = hall.Level.BossPositions.Single();
+            var door = hall.Level.PlayerStartPosition;
+            return [.. hall.Fittings.Models.Select(model =>
+            {
+                // The point one metre before the model and the one one metre to the side: to both of them it has a distance to
+                // Gorm and to the door. Mirroring changes the side a model's right hand is on, so both sides count.
+                var front = Vector3.Transform(Vector3.UnitZ, model.Placement);
+                return $"{model.Model} {To(gorm, model.Position)} {To(door, model.Position)} {To(gorm, front)} {To(door, front)} {model.Position.Y:0.00}";
+            })];
+
+            static string To(Vector3 a, Vector3 b) => $"{MathF.Round(TestKit.FlatDistance(a, b), 2) + 0f:0.0}";
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Ways))]
+    public void Every_piece_of_a_wall_has_its_wall_behind_it(bool mirrored, int turns)
+    {
+        var hall = HallLying(mirrored, turns);
+        var level = hall.Level;
+
+        Assert.All(level.WallCutouts, hole => Assert.True(HasWall(level, hole.X, hole.Z, hole.Side), $"No wall behind {hole}."));
+        Assert.All(hall.Fittings.Tiles, tile => Assert.True(HasWall(level, tile.X, tile.Z, tile.Side), $"No wall behind {tile}."));
+
+        // The graves and the breach are models before a hole: they look into the room, and the wall is behind them.
+        var wallPieces = hall.Fittings.Models.Where(model => model.Model.StartsWith("graeber_", StringComparison.Ordinal) || model.Model.StartsWith("einsturz_", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(wallPieces);
+        Assert.All(wallPieces, model =>
+        {
+            var front = Vector3.Transform(new Vector3(0f, 0f, 0.2f), model.Placement);
+            var back = Vector3.Transform(new Vector3(0f, 0f, -0.2f), model.Placement);
+            Assert.False(level.CellAt(front).IsSolid, $"{model} looks into the wall.");
+            Assert.True(level.CellAt(back).IsSolid, $"{model} has no wall behind it.");
+        });
+    }
+
+    [Theory]
+    [MemberData(nameof(Ways))]
+    public void The_patches_of_the_floor_end_in_its_joints_and_lie_on_floor_D_only(bool mirrored, int turns)
+    {
+        var hall = HallLying(mirrored, turns);
+        var surfaces = SurfaceVariants.For(hall);
+        var patches = hall.Fittings.Models.Where(model => Patches.Any(name => model.Model.StartsWith(name, StringComparison.Ordinal))).ToList();
+        Assert.Equal(15, patches.Count);
+
+        foreach (var patch in patches)
+        {
+            var (min, max) = GroundOf(patch);
+            Assert.All((float[])[min.X, min.Y, max.X, max.Y], edge =>
+                Assert.True(MathF.Abs(edge - (MathF.Round(edge / Joint) * Joint)) <= InJoint, $"{patch.Model} ends at {edge} m, beside the joints."));
+
+            var (from, to) = (Level.ToGrid(min.X, min.Y), Level.ToGrid(max.X, max.Y));
+            for (var x = from.X; x <= to.X; x++)
+            {
+                for (var z = from.Z; z <= to.Z; z++)
+                {
+                    Assert.False(hall.Level[x, z].IsSolid);
+                    Assert.True(surfaces.At(x, z, SurfaceKind.Floor) == TextureVariant.D, $"{patch.Model} lies on floor {surfaces.At(x, z, SurfaceKind.Floor)} in cell {x}/{z}.");
+                }
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Ways))]
+    public void A_solid_piece_is_in_the_way_where_its_model_stands(bool mirrored, int turns)
+    {
+        var hall = HallLying(mirrored, turns);
+        var solids = hall.Level.Solids.OfType<FittingSolid>().ToList();
+        var models = hall.Fittings.Models.Where(model => model.Body is not null).ToList();
+        Assert.Equal(models.Count, solids.Count);
+
+        foreach (var (model, solid) in models.Zip(solids))
+        {
+            var body = model.Body!;
+            var corners = (Vector3[])
+            [
+                new(body.Min.X, 0f, body.Min.Y), new(body.Max.X, 0f, body.Min.Y), new(body.Min.X, 0f, body.Max.Y), new(body.Max.X, 0f, body.Max.Y),
+            ];
+
+            // The solid stands square to the walls, a coffin a few degrees askew: at most a hand's breadth between the two.
+            var placed = corners.Select(corner => Vector3.Transform(corner, model.Placement)).ToList();
+            var ground = solid.Shape.Ground;
+            Assert.InRange(MathF.Abs(placed.Min(corner => corner.X) - ground.Min.X), 0f, 0.15f);
+            Assert.InRange(MathF.Abs(placed.Max(corner => corner.X) - ground.Max.X), 0f, 0.15f);
+            Assert.InRange(MathF.Abs(placed.Min(corner => corner.Z) - ground.Min.Y), 0f, 0.15f);
+            Assert.InRange(MathF.Abs(placed.Max(corner => corner.Z) - ground.Max.Y), 0f, 0.15f);
+            Assert.Equal(model.Position.Y + body.Bottom, solid.Shape.Foot, Near);
+            Assert.Equal(model.Position.Y + body.Top, solid.Shape.Foot + solid.Shape.Kind.Body.Height, Near);
+        }
+    }
+
+    [Fact]
+    public void In_every_level_the_two_bowls_at_the_gate_stand_on_both_sides_of_the_door_that_is_there()
+    {
+        var shifts = new HashSet<bool>();
+        foreach (var level in Levels.Value)
+        {
+            var hall = level.Rooms.Single(room => room.TemplateName == Hall);
+            var door = level.Doors.Single(each => each.Joins(hall.Index));
+            var middle = door.Cells.Aggregate(Vector3.Zero, (sum, cell) => sum + level.Level.CellCenter(cell.X, cell.Z)) / door.Cells.Count;
+            var bowls = level.Fittings.Models.Where(model => model.Model == "feuerschale").OrderBy(model => TestKit.FlatDistance(model.Position, middle)).ToList();
+
+            Assert.Equal(4, bowls.Count);
+            Assert.Equal(TestKit.FlatDistance(bowls[0].Position, middle), TestKit.FlatDistance(bowls[1].Position, middle), Near);
+            Assert.InRange(TestKit.FlatDistance(bowls[0].Position, middle), 4f, 4.5f);
+            Assert.True(TestKit.FlatDistance(bowls[2].Position, middle) > 8f);
+
+            // Whether this door lies where the plan reckons with it: both must come up, or the test proves nothing.
+            var chain = level.Fittings.Models.Single(model => model.Model == "wand_ketten_gorm_kurz");
+            shifts.Add(Across(chain.Position - middle) < 1.5f);
+
+            float Across(Vector3 way) => door.Side is RoomSide.North or RoomSide.South ? MathF.Abs(way.X) : MathF.Abs(way.Z);
+        }
+
+        Assert.Equal(2, shifts.Count);
+    }
+
+    [Fact]
+    public void Nothing_solid_stands_at_a_door_a_column_a_chest_a_teleporter_or_where_gorm_and_the_stairs_come()
+    {
+        foreach (var level in Levels.Value)
+        {
+            var hall = level.Rooms.Single(room => room.TemplateName == Hall);
+            var solids = level.Level.Solids.OfType<FittingSolid>().Select(solid => solid.Shape.Ground).ToList();
+            Assert.NotEmpty(solids);
+            (int X, int Z)[] doors = [.. level.Doors.Where(door => door.Joins(hall.Index)).SelectMany(door => door.Cells)];
+            var free = BossRoomColumns.KeptClear(hall).Concat(doors)
+                .Concat(doors.SelectMany(cell => ((int X, int Z)[])[(cell.X + 1, cell.Z), (cell.X - 1, cell.Z), (cell.X, cell.Z + 1), (cell.X, cell.Z - 1)]))
+                .Concat((level.Chests ?? []).Select(chest => (chest.X, chest.Z)))
+                .Concat((level.Teleporters ?? []).Select(teleporter => (teleporter.X, teleporter.Z)));
+
+            Assert.All(free, cell => Assert.DoesNotContain(solids, solid =>
+                solid.Min.X < (cell.X + 1) * Level.CellSize && solid.Max.X > cell.X * Level.CellSize
+                && solid.Min.Y < (cell.Z + 1) * Level.CellSize && solid.Max.Y > cell.Z * Level.CellSize));
+            Assert.All(level.Level.Columns, column => Assert.DoesNotContain(solids, solid =>
+                Vector2.Distance(column.Centre, Vector2.Clamp(column.Centre, solid.Min, solid.Max)) < Column.Radius + (2f * BodySizes.Gorm.Radius)));
+        }
+    }
+
+    [Fact]
+    public void Fittings_change_nothing_of_the_other_rooms()
+    {
+        for (var seed = 0; seed < 40; seed++)
+        {
+            var fitted = Levels.Value[seed];
+            var plain = new LevelZero(PlainTemplates).Build(seed, Balance.Default);
+            var hall = fitted.Rooms.Single(room => room.TemplateName == Hall);
+            var inHall = hall.FloorCells.ToHashSet();
+
+            Assert.Equal(plain.Doors, fitted.Doors);
+            Assert.Equal(plain.Chests, fitted.Chests);
+            Assert.Equal(plain.Teleporters, fitted.Teleporters);
+            Assert.Equal(plain.Level.Columns, fitted.Level.Columns);
+            Assert.Equal(plain.Level.BossPositions, fitted.Level.BossPositions);
+            Assert.Equal(plain.Level.GhoulPositions, fitted.Level.GhoulPositions);
+            Assert.Equal(plain.Level.Props, fitted.Level.Props);
+            Assert.Equal(plain.Level.Lights(), fitted.Level.Lights().Take(plain.Level.Lights().Count));
+            Assert.Equal(plain.Level.WallCutouts, fitted.Level.WallCutouts.Where(hole => !inHall.Contains((hole.X, hole.Z))));
+
+            Assert.Equal(
+                WallTilePlacement.Place(plain).Where(tile => !inHall.Contains((tile.X, tile.Z))),
+                WallTilePlacement.Place(fitted).Where(tile => !inHall.Contains((tile.X, tile.Z))));
+
+            var (before, after) = (SurfaceVariants.For(plain), SurfaceVariants.For(fitted));
+            for (var x = 0; x < plain.Level.Width; x++)
+            {
+                for (var z = 0; z < plain.Level.Depth; z++)
+                {
+                    Assert.Equal(plain.Level[x, z], fitted.Level[x, z]);
+                    if (!inHall.Contains((x, z)) && !fitted.Doors.Any(door => door.Cells.Contains((x, z))))
+                    {
+                        Assert.All(Enum.GetValues<SurfaceKind>(), kind => Assert.Equal(before.At(x, z, kind), after.At(x, z, kind)));
+                    }
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void The_hall_shows_the_pieces_of_its_plan_and_no_rolled_ones()
+    {
+        var plan = Template(Hall).Fittings!.Groups.SelectMany(group => group.Pieces).OfType<FittedTile>().Select(tile => tile.Kind).Order().ToList();
+        var rolledSomewhere = false;
+        for (var seed = 0; seed < 40; seed++)
+        {
+            var level = Levels.Value[seed];
+            var inHall = level.Rooms.Single(room => room.TemplateName == Hall).FloorCells.ToHashSet();
+
+            Assert.Equal(plan, WallTilePlacement.Place(level).Where(tile => inHall.Contains((tile.X, tile.Z))).Select(tile => tile.Kind).Order());
+            rolledSomewhere |= WallTilePlacement.Place(new LevelZero(PlainTemplates).Build(seed, Balance.Default)).Any(tile => inHall.Contains((tile.X, tile.Z)));
+        }
+
+        Assert.True(rolledSomewhere, "No seed rolls a piece for the hall - the test would prove nothing.");
+    }
+
+    // Six by six cells, the doorway of the preview is the first slot in the north wall.
+    private const string Small = "###+##\n#....#\n#....#\n#....#\n#.GG.#\n######";
+
+    [Fact]
+    public void Where_a_door_is_the_piece_is_left_out_with_its_whole_group()
+    {
+        // The hole in the wall lies where the doorway opens, its light one cell aside; the coffin alone stands before the
+        // doorway; the other group stands at the west wall.
+        var level = Laid(
+            """
+            group
+            hole 3 1 north 0 1.5
+            light candelabrum 5 1 7
+            end
+            model coffin 7 0 3 0
+            group
+            hole 1 2 west 0 1.5
+            light brazier 3 1 5
+            end
+            model coffin 3 0 7 0
+            """);
+
+        Assert.Equal((2, 3), Assert.Single(level.Level.WallCutouts) is var hole ? (hole.X, hole.Z) : default);
+        Assert.Equal(RoomLightKind.Brazier, Assert.Single(level.Level.Lights()).Kind);
+        Assert.Equal(new Vector3(5f, 0f, 9f), Assert.Single(level.Fittings.Models).Position);
+    }
+
+    [Fact]
+    public void Slabs_before_a_door_and_what_hangs_above_it_stay()
+    {
+        var level = Laid("model slab 7 0 3 0\nmodel slab 7 3 3 0");
+
+        Assert.Equal(2, level.Fittings.Models.Count);
+    }
+
+    [Fact]
+    public void A_room_without_fittings_is_laid_as_ever()
+    {
+        var template = RoomTemplateParser.Parse(Small, RoomKind.Combat, "combat/small.txt");
+        var level = new RoomPreview(template).Build(3, Balance.Default);
+
+        Assert.Same(PlacedFittings.None, level.Fittings);
+        Assert.Same(level, RoomFittingsPlacement.Place(level));
+        Assert.Empty(level.Level.Solids.OfType<FittingSolid>());
+    }
+
+    // ---- Helpers ------------------------------------------------------------------------------------------------------
+
+    private static RoomTemplate Template(string name) => Templates.Single(template => template.Name == name);
+
+    private static GeneratedLevel HallLying(bool mirrored, int turns)
+    {
+        var template = Template(Hall);
+        return new RoomPreview((mirrored ? template.Mirrored() : template).Rotated(turns)).Build(1, Balance.Default);
+    }
+
+    private static GeneratedLevel Laid(string fittings)
+    {
+        var template = RoomTemplateParser.Parse(Small, RoomKind.Combat, "combat/small.txt");
+        fittings = "body coffin box -0.9 -0.3 0.9 0.3 0 0.8\n" + fittings;
+        return new RoomPreview(template.WithFittings(RoomFittingsParser.Parse(fittings, "combat/small.fittings", template, _ => true))).Build(3, Balance.Default);
+    }
+
+    private static bool HasWall(Level level, int x, int z, RoomSide side)
+    {
+        var behind = WallTilePlacement.Behind(x, z, side);
+        return !level[x, z].IsSolid && level[behind.X, behind.Z].IsSolid;
+    }
+
+    // The rectangle a model covers on the floor, from its file.
+    private static (Vector2 Min, Vector2 Max) GroundOf(FittedModel model)
+    {
+        var parts = GlbScene.Read(File.ReadAllBytes(RepositoryFiles.Find($"assets/models/{model.Model}.glb")));
+        var corners = parts.SelectMany(part => (Vector3[])
+        [
+            part.Pivot + part.PositionMin, part.Pivot + part.PositionMax,
+            part.Pivot + new Vector3(part.PositionMin.X, 0f, part.PositionMax.Z), part.Pivot + new Vector3(part.PositionMax.X, 0f, part.PositionMin.Z),
+        ]).Select(corner => Vector3.Transform(corner, model.Placement)).ToList();
+        return (new(corners.Min(at => at.X), corners.Min(at => at.Z)), new(corners.Max(at => at.X), corners.Max(at => at.Z)));
+    }
+}

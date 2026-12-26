@@ -167,7 +167,13 @@ model boden_bruch 27 0 20 0
 model boden_bruch_b 28 0 17 0
 prop boden_splitter 25.3 0 18.4 20
 prop boden_splitter 21.4 0 28.7 200
-# What runs down the wall gathers at the drain
+# Damp. Two key stones over the middle aisle drip: a wet skin on the stone, the stain on the worn path below it.
+model schlussstein_nass 16 4.25 12 0
+model schlussstein_nass 16 4.25 20 0
+model pfuetze_mitte 16 0 12 0
+model pfuetze_vorn 16 0 20 0
+# The wet side: what runs down the wall gathers at the drain and in front of the collapse.
+model pfuetze_einsturz 27 0 22 0
 model boden_nass 29 0 23 0
 model boden_nass_b 29 0 5 0
 # Graves in the floor before the kept wall, splinters before the ones broken open

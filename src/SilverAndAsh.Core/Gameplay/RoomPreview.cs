@@ -118,7 +118,10 @@ public sealed class RoomPreview
         var level = new Level(cells, Entrance.X, Entrance.Z);
         var generated = BossRoomColumns.Place(new GeneratedLevel(seed, level, [room], []), balance.Columns);
         var populated = WithEnemies ? EnemyPlacement.Populate(generated, balance.Difficulty) : generated;
-        return RoomFittingsPlacement.Place(ChestPlacement.Place(populated, balance.Chests));
+        var filled = ChestPlacement.Place(populated, balance.Chests);
+
+        // The doorway is no door of the preview, but the fittings make way for it as for one.
+        return RoomFittingsPlacement.Place(filled with { Doors = [Doorway] }) with { Doors = filled.Doors };
     }
 
     /// <summary>
@@ -137,7 +140,7 @@ public sealed class RoomPreview
             WallTiles = generated.Fittings.Tiles,
 
             // The doorway looks like the room it opens into, as a door cell does.
-            Surfaces = SurfaceVariants.For(generated with { Doors = [new LevelDoor(Entrance.X, Entrance.Z, 0, 0, SideOfRoom)] }),
+            Surfaces = SurfaceVariants.For(generated with { Doors = [Doorway] }),
         };
         var eyes = world.Player.EyePosition;
         PhotoStudio.Face(world.Player, eyes + (new Vector3(Inwards.X, 0f, Inwards.Z) * LookAhead));
@@ -161,5 +164,5 @@ public sealed class RoomPreview
         $"The entrance of the room template {Template.Name}, seen from its first door slot.",
         studio => new PhotoSetup(NewWorld(seed, studio.Balance)));
 
-    private RoomSide SideOfRoom => Template.DoorSlots[0].Side;
+    private LevelDoor Doorway => new(Entrance.X, Entrance.Z, 0, 0, Template.DoorSlots[0].Side);
 }
