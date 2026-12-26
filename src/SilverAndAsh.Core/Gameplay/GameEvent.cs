@@ -88,6 +88,13 @@ public sealed record MeleeChargeDropped(int PlayerId) : GameEvent, IPlayerSound;
 public sealed record MeleePulled(int TargetId, int PlayerId, WeaponKind Weapon, float Distance) : GameEvent;
 
 /// <summary>
+/// A charged blow of player <paramref name="PlayerId"/> with the melee weapon <paramref name="Weapon"/> made enemy
+/// <paramref name="TargetId"/> stagger (issue #1086, <see cref="Stagger"/>). Once per stagger, in the same tick after the
+/// enemy's hit events; <see cref="GameEvent.Place"/> is where the enemy was then. Nothing is heard or drawn from it yet.
+/// </summary>
+public sealed record EnemyStaggered(int TargetId, int PlayerId, WeaponKind Weapon) : GameEvent;
+
+/// <summary>
 /// Player <paramref name="PlayerId"/> fired the ranged weapon <paramref name="Weapon"/> (the pistol unless said
 /// otherwise) from <paramref name="Origin"/> (the eyes) in <paramref name="Direction"/> - with consecrated ammunition if
 /// <paramref name="Consecrated"/>. The shooter hears it in the middle, every other player from where it was fired
@@ -590,10 +597,11 @@ public sealed record TeleporterUnlocked(int TeleporterId, int PlayerId, System.N
 /// Player <paramref name="PlayerId"/> travelled from teleporter <paramref name="FromId"/> (at <paramref name="From"/>) to
 /// teleporter <paramref name="ToId"/> (at <paramref name="To"/>). <see cref="GameEvent.Place"/> is the place left
 /// (<paramref name="From"/>); the traveller hears the departure in the middle, everyone else from there (issue #854).
-/// The arrival follows in the same tick as <see cref="PlayerArrived"/>.
+/// Travelling from the map (issue #980) a player need not stand on a teleporter: then <paramref name="FromId"/> is null
+/// and <paramref name="From"/> is where they stood. The arrival follows in the same tick as <see cref="PlayerArrived"/>.
 /// </summary>
 public sealed record PlayerTeleported(
-    int PlayerId, int FromId, int ToId, System.Numerics.Vector3 From, System.Numerics.Vector3 To) : GameEvent, IPlayerSound;
+    int PlayerId, int? FromId, int ToId, System.Numerics.Vector3 From, System.Numerics.Vector3 To) : GameEvent, IPlayerSound;
 
 /// <summary>
 /// Player <paramref name="PlayerId"/> arrived at teleporter <paramref name="TeleporterId"/> (issue #854): the second half

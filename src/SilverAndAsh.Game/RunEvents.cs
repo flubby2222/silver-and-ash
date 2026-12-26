@@ -61,9 +61,7 @@ internal sealed class RunEvents
             session.DamageFeedback.OnEvent(gameEvent);
             session.GroundQuake.OnEvent(gameEvent);
             session.StartRoar(gameEvent);
-            session.ScreenEffects.OnEvent(gameEvent);
             session.HealSigns.OnEvent(gameEvent);
-            session.Notices.OnEvent(gameEvent);
             session.ComboCrosshair.OnEvent(gameEvent);
             session.EquipmentCard.OnEvent(gameEvent, session.Player.Id);
             hud?.OnEvent(gameEvent, session.Player.Id);
@@ -81,13 +79,14 @@ internal sealed class RunEvents
         if (worldWentOn)
         {
             session.BatView.Tick(session.GameWorld.Bats);
-            session.GormView.Tick(session.GameWorld.Gorm);
+            var gorm = session.GameWorld.Gorm;
+            session.GormView.Tick(gorm, gorm is not null && session.HeldBlows.ShowsDead(gorm));
 
             // The healing signs of the crypt warden's ring count in ticks too (issue #1608).
             session.HealSigns.Tick(session.GameWorld);
 
             // The damage numbers (issue #343): what the views of the enemies see, so the axe's number waits for its edge.
-            session.DamageNumbers.Tick(session.GameWorld, session.HeldBlows.Shown);
+            session.DamageNumbers.Tick(session.GameWorld, session.HeldBlows.Shown, session.HeldBlows);
 
             // The messages over the crosshair and the arc beside it count in ticks too, and wait with the world.
             session.Notices.Tick();
@@ -135,7 +134,7 @@ internal sealed class RunEvents
     }
 
     // The views of the enemies see a blow of the axe or the blade when it arrives, not in the tick of the swing (issues #1541, #1583),
-    // and so come the sparks where it bounces off (issue #1618).
+    // and so come the sparks where it bounces off (issue #1618) and the messages a kill brings (issue #1558).
     private void ReadHits(float secondsToImpact)
     {
         session.HeldBlows.Read(session.GameWorld, secondsToImpact);
@@ -152,6 +151,8 @@ internal sealed class RunEvents
             session.WardenReactions.OnEvent(gameEvent);
             session.GormView.OnEvent(gameEvent);
             session.BatView.OnEvent(gameEvent);
+            session.ScreenEffects.OnEvent(gameEvent);
+            session.Notices.OnEvent(gameEvent);
             if (gameEvent is AttackDeflected)
             {
                 MarkHit(gameEvent);

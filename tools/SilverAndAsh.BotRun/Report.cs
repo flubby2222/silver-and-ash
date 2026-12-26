@@ -27,6 +27,16 @@ internal sealed class Report
         _counts[key] = _counts.GetValueOrDefault(key) + 1;
     }
 
+    /// <summary>Takes over the findings and counts of a report a run of its own wrote (issue #1404).</summary>
+    public void Absorb(Report other)
+    {
+        Findings += other.Findings;
+        foreach (var (what, count) in other._counts)
+        {
+            _counts[what] = _counts.GetValueOrDefault(what) + count;
+        }
+    }
+
     /// <summary>A finding when <paramref name="bad"/> holds; returns <paramref name="bad"/>.</summary>
     public bool Check(bool bad, string what)
     {
