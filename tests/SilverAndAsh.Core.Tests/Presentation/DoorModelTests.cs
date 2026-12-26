@@ -56,7 +56,7 @@ public class DoorModelTests
         var rig = new Rig(parts, parts.Select(part => file.Single(p => p.Name == part.Name).Pivot).ToArray());
         var turns = new Matrix4x4[parts.Count];
         var frames = new Matrix4x4[parts.Count];
-        DoorPose.Turns(kind, door.OpenFraction, door.OpenedFromLowSide, turns);
+        DoorPose.Turns(kind, door.OpenFraction, DoorPose.SwingsTowardsPlusZ(kind, door.OpenedFromLowSide), turns);
         rig.Pose(turns, Matrix4x4.Identity, frames);
 
         var highest = 0f;
