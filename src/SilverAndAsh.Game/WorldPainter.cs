@@ -25,6 +25,7 @@ internal sealed class WorldPainter : IDisposable
     private readonly LevelTextures levelTextures;
     private readonly DoorView doorView;
     private readonly PortcullisView portcullisView;
+    private readonly ExhibitDoorView exhibitDoorView;
     private readonly ChestView chestView;
     private readonly StairsView stairsView;
     private readonly WellOfSiriusView wellView;
@@ -58,6 +59,7 @@ internal sealed class WorldPainter : IDisposable
         this.levelTextures = assets.Textures;
         this.doorView = assets.Doors;
         this.portcullisView = assets.Portcullises;
+        this.exhibitDoorView = assets.ExhibitDoors;
         this.chestView = assets.Chests;
         this.stairsView = assets.Stairs;
         this.wellView = assets.Well;
@@ -156,6 +158,9 @@ internal sealed class WorldPainter : IDisposable
         wallTileView.Draw(viewCone, session.GameWorld.Surfaces, levelTextures);
         portcullisView.Draw(
             session.GameWorld.Showroom?.Portcullises ?? [], ShowroomGrateCycle.Height(session.GameWorld.Ticks, session.GameWorld.Balance.Grates),
+            viewCone, session.GameWorld.Surfaces, levelTextures, doorView);
+        exhibitDoorView.Draw(
+            session.GameWorld.Showroom?.Doors ?? [], ShowroomDoorCycle.At(session.GameWorld.Ticks),
             viewCone, session.GameWorld.Surfaces, levelTextures, doorView);
         columnView.Draw(session.GameWorld.LevelAsBuilt, session.ColumnLooks, session.GameWorld.Showroom?.Columns ?? [], session.GameWorld.Ticks, viewCone);
         foreach (var dummy in session.GameWorld.Dummies)
