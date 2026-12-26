@@ -15,7 +15,11 @@ public readonly record struct HudWeapon(WeaponKind? Kind, int? Rounds, bool IsRe
 }
 
 /// <summary>The boss of a running boss fight: his name and how much of his health is left (0 to 1).</summary>
-public readonly record struct HudBoss(string Name, float Health);
+public readonly record struct HudBoss(string Name, float Health)
+{
+    /// <summary>Where the freshly lost health ends (issue #1711, <see cref="BossTrail"/>): the glass between <see cref="Health"/> and it flashes.</summary>
+    public float Trail { get; init; }
+}
 
 /// <summary>
 /// Everything the HUD shows of one player (issue #369), read from the world in one go: fractions from 0 to 1 for the

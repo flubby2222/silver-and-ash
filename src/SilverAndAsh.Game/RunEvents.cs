@@ -113,6 +113,9 @@ internal sealed class RunEvents
             // The messages over the crosshair and the arc beside it count in ticks too, and wait with the world.
             session.Notices.Tick();
             session.ComboCrosshair.Tick();
+
+            // The lit part of the boss's bar (issue #1711): after the held blows, which say what the bar shows.
+            hud?.Tick(session.GameWorld, session.Player);
         }
 
         // Once per tick, like the events: the edge effects count in ticks (issue #370).
