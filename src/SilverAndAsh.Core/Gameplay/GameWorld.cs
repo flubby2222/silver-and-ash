@@ -67,6 +67,8 @@ public sealed partial class GameWorld
     private List<(int X, int Z)> _enemyPathWalls = [];
     private IReadOnlyList<(int X, int Z)> _propCells = [];
     private List<(int X, int Z)> _openPropCells = [];
+    private Level? _flierPaths;
+    private List<(int X, int Z)> _flierPathWalls = [];
     private Level _enemyLevel;
     private readonly List<Chest> _chests;
 
@@ -476,6 +478,26 @@ public sealed partial class GameWorld
         return _enemyPaths;
     }
 
+    // The level the bats find their way in (issue #1694): EnemyLevel with the cells of the teleporters as walls - the
+    // mirrors reach up to where a bat flies. Chests, props and the well are no obstacle for it. Not the cell a player
+    // stands in: the way to them must stay findable. Without a teleporter it is EnemyLevel itself.
+    private Level FlierPaths()
+    {
+        var walls = _teleporters
+            .Select(teleporter => (teleporter.Plan.X, teleporter.Plan.Z))
+            .Where(cell => !Players.Any(player => Level.ToGrid(player.Position.X, player.Position.Z) == cell))
+            .ToList();
+        if (_flierPaths is null || !walls.SequenceEqual(_flierPathWalls))
+        {
+            _flierPathWalls = walls;
+            _flierPaths = walls.Count == 0
+                ? _enemyLevel
+                : _enemyLevel.WithEnemies([], []).WithCells(walls.Select(cell => (cell.X, cell.Z, Cell.Wall)));
+        }
+
+        return _flierPaths;
+    }
+
     /// <summary>All balancing values of this world. They never change while it runs.</summary>
     public Balance Balance { get; }
 
@@ -520,6 +542,7 @@ public sealed partial class GameWorld
         Level = WithClosedDoors();
         _enemyLevel = WithSafeRoomsWalled();
         _enemyPaths = null;
+        _flierPaths = null;
         foreach (var player in Players)
         {
             player.ChangeLevel(Level);

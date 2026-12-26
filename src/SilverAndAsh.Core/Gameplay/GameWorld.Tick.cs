@@ -187,7 +187,7 @@ public sealed partial class GameWorld
         {
             if (!_asleep.Contains(bat.Id) && ((IEnemy)bat).IsOut && !IsShowroom)
             {
-                bat.Act(_enemyLevel, Players, _events);
+                bat.Act(_enemyLevel, Players, _events, FlierPaths());
             }
 
             bat.Tick(_enemyLevel, _events);
