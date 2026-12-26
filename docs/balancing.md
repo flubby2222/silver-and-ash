@@ -128,6 +128,142 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Runde 7 – 26.12.2026 (vor dem Release nach 0.14.0, Issue #1713, kein Wert geändert)
+
+**Anlass:** Balancing-Runde vor dem nächsten Release, Stand `main` 9e016dc6, verglichen mit dem Tag `v0.14.0`. **In dieser Runde ist kein Wert geändert;** die Vorschläge unten entscheiden Leitung und Mensch. Die offenen PRs #1707 (Props), #1705 (Konter), #1693 (Skelett) und #1706 (Fledermaus am Teleporter) sind nicht enthalten.
+
+#### Werte seit 0.14.0 (`assets/balance.json`)
+
+| Wert | 0.14.0 → heute | Issue | Warum |
+|---|---|---|---|
+| `headshotMultiplier` (Pistole, Gewehr ×3; Armbrust, Messer ×2; Donnerbüchse ×1), `gorm.headMultiplier` 1,5 | entfallen; neu `player.critDamage` 1,5 | #1551 | Krit-Schaden statt Kopf-Faktor je Waffe |
+| `items.huntersEyeHeadshot` 0,5 → `items.huntersEyeCritDamage` 0,5, neu `boons.critDamage` | +50 % mal Kopf-Faktor → +50 Punkte Krit; Boon +25 Punkte | #1551 | wie oben |
+| `combo.window`, `.damageMultiplier` → `combo.extraTime`, Stufen ab 5 / 10 / 15 Treffern | 1,5 s und ×1,5 Schaden → +25 / 50 / 75 % Erfahrung, kein Schaden | #1593 | Combo belohnt, macht nicht stärker |
+| `experience.doubleKillBonus`, `.tripleKillBonus`, `.multiKillBonus` | neu 0,25 / 0,5 / 0,75 | #1015 | Mehrfach-Kill |
+| `ghoul` / `cryptWarden` / `bat.sightRange` | 12 / 14 / 15 → 19 m | #1573 | wer sichtbar ist, greift an |
+| `statusEffects.stun` | 0,5 s → 1,5 s, Gorm nur 20 % langsamer | #1594 | Effekte waren nicht zu merken |
+| `statusEffects.cleansingFlame` | 2 s × 5 → 4 s × 10 Schaden | #1594 | wie oben |
+| `statusEffects.graveChill` | 20 % / 2 s → 40 % / 4 s (Gorm 20 %) | #1594 | wie oben |
+| `statusEffects.marked` | +12,5 % / 3 s → +25 % / 6 s | #1594 | wie oben |
+| `statusEffects.leech.share` | 2,5 → 5 % | #1594 | wie oben |
+| `stagger.*` | neu: 0,3 s (Gorm 0,2 s), Schonzeit 1,5 s (Gorm 5 s) | #1086 | aufgeladene Schläge lohnen |
+| `chests.combatRoomChance`, `chests.combat` | 0,15 → entfallen | #1568 | Kisten nur in Schatz- und Geheimräumen |
+| `chests.equipmentChance.common` | 0,3 → 1 | #1568 | keine leere Kiste |
+
+Ohne Wirkung auf Kampf und Beute: `tremble.*` (#1529), `well.waterVolume` 1 → 0,631 (#1582). Waffenschaden, Leben, Schaden der Gegner und Budgets sind **unverändert, die Peitsche auch**.
+
+#### Balance-Report (vergleichbar)
+
+1000 Ebenen, je Stand mit seinem eigenen Code, seinen Vorlagen und Werten. Alle nicht genannten Zeilen sind gleich (Gegner 96,0, Gegner-Leben mit Gorm 13 131, Erfahrung 2646, Stufe 9,23, Silber 96, Schlüssel 2,48, Heilung 222, Zeit 11,0 min).
+
+| Kennzahl je Ebene | 0.14.0 | heute |
+|---|---|---|
+| Kisten (min bis max) | 4,95 (3 bis 9) | 3,0 (immer 3) |
+| davon verschlossen | 1,84 | 1,50 |
+| Schlösser / Schlüssel je Schloss | 2,81 / 1,03 | 2,48 / 1,13 |
+| Kisten mit Common-Inhalt | 2,3 | 0,56 |
+| Kisten mit Rare / Epic / Vampiric-Inhalt | 1,17 / 1,19 / 0,29 | 1,01 / 1,13 / 0,31 |
+| Ausrüstung aus Kisten / gesamt mit Gorm | 3,34 / 4,34 (2,6 bis 5,8) | 3,0 / 4,0 (immer 4) |
+
+Der Report rechnet ohne Gruftwächter, sichere Schlüssel, Combo, Mehrfach-Kill, Kopftreffer und Statuseffekte.
+
+#### Was die Zahlen des Reports nicht zeigen: Kopftreffer (#1551)
+
+Das merkt man im Spieltest am ehesten. Ghul mit der Pistole: **2 statt 1** Kopftreffer; Starker Ghul: **5 statt 3** (Gewehr 3 statt 2). Pistole mit Hunter's Eye 158 → 70 je Kopftreffer. Donnerbüchse am Kopf 12 → 18 je Kugel. Ganze Tabelle unter [Krit-Schaden statt Kopf-Faktoren](#krit-schaden-statt-kopf-faktoren-1551-vorläufig).
+
+#### Kampf-Bot: was vergleichbar ist und was nicht
+
+- **Nicht vergleichbar mit 0.14.0 und Runde 6:** Seit #1514 ist es ein anderer Bot (er umkreist und weicht aus; damals 0 Siege von 200). Jeder Unterschied wäre der Bot, nicht das Spiel.
+- **Vergleichbar** ab jetzt mit dieser Runde, und rückwärts mit der Messung zu PR #1645 (25.12., nach #1551): Die mittleren Zeiten je Waffe ohne Verzögerung weichen davon um höchstens 1 s ab.
+- **Grenzen:** Er zielt auf die Körpermitte (Krit-Schaden sieht er kaum), lädt nicht gezielt auf (kein Taumeln), kennt Keule, Donnerbüchse und Wurfmesser nicht. Ohne Verzögerung ist er keine untere Schranke für einen Menschen.
+
+**Ganzer Lauf bis Gorm** (`fight --seeds 1..6`, je Waffe 6 Läufe, 0 Befunde). Zeit und Schaden sind Mittel aller Läufe, auch der verlorenen.
+
+| Waffe | Siege 0 s | Zeit | erlittener Schaden | Siege 0,25 s | Zeit | erlittener Schaden |
+|---|---|---|---|---|---|---|
+| Klinge | 6/6 | 145 s | 16 | **3/6** | 101 s | 119 |
+| Jagdaxt | 6/6 | 141 s | 10 | 5/6 | 127 s | 70 |
+| Peitsche | 6/6 | 177 s | 10 | 6/6 | 175 s | 60 |
+| Pistole | 6/6 | 206 s | 10 | 5/6 | 192 s | 65 |
+| Gewehr | 6/6 | 196 s | 23 | 5/6 | 176 s | 63 |
+| Armbrust | 6/6 | 213 s | 25 | 6/6 | 203 s | 33 |
+
+Sechs Läufe streuen stark. Fünf der sechs verlorenen Läufe endeten durch ein Geschoss, einer durch einen Ghul.
+
+**Einzelne Räume** (`fight --room all --depth 1 --seeds 1..20`, 0 Befunde). Kampfräume: vier Vorlagen, 80 Kämpfe je Zelle; Gorm: 20 Kämpfe. Zeit nur gewonnener Kämpfe, je Zelle Reaktion 0 s / 0,25 s.
+
+| Waffe | Räume: Zeit | Räume: Schaden | Räume: Tode | Gorm: Zeit |
+|---|---|---|---|---|
+| Klinge | 16,2 / 14,1 s | 3 / 24 | 0 / 0 | 46 / 39 s |
+| Jagdaxt | 17,3 / 15,2 s | 6 / 25 | 0 / 0 | 43 / 39 s |
+| Peitsche | 16,4 / 16,1 s | 4 / **13** | 1 / 1 | **73 / 68 s** |
+| Pistole | 23,4 / 23,8 s | 8 / 14 | 1 / 2 | 71 / 71 s |
+| Armbrust | 26,9 / 27,1 s | 11 / 19 | 0 / 1 | 64 / 61 s |
+| Gewehr | 23,0 / 24,0 s | 9 / 18 | 1 / 3 | 69 / 64 s |
+| beide Hände: Klinge + Pistole | 13,9 / 12,9 s | 2 / 23 | 0 / 0 | 36 / 32 s |
+| beide Hände: Axt + Armbrust | 13,0 / 12,6 s | 3 / 19 | 0 / 0 | 25 / 21 s |
+| beide Hände: Peitsche + Gewehr | 13,5 / 13,9 s | 0 / **3** | 0 / 0 | 39 / 39 s |
+
+#### Peitsche (#1044)
+
+| Waffe | Schaden je s (Körper) | am Kopf | Reichweite | 5 Ghule bis 6 m | 5 Ghule bis 3 m |
+|---|---|---|---|---|---|
+| Klinge | 100 | – | 2,5 m | 83 | 331 |
+| Jagdaxt | 100 | – | 2,5 m | 112 | 447 |
+| Keule | 91 | – | 2,0 m | 69 | 272 |
+| **Peitsche** | **64** | – | **6 m** | **124** | **129** |
+| Wurfmesser | 68 | 101 | 40 m | | |
+| Armbrust | 60 | 90 | 60 m | | |
+| Donnerbüchse (alle Kugeln) | 60 | 90 | 12 m | | |
+| Gewehr | 48 | 72 | 80 m | | |
+| Pistole | 43 | 65 | 50 m | | |
+
+Schaden je Sekunde samt Nachladen, ohne Aufladen. Gruppen: `python tools/gruppen-treffer.py --reichweite 6` bzw. `3` (Ghule zufällig im 90°-Sektor, ohne Wände und ohne Heranziehen).
+
+**Befund:** Die Peitsche ist im Bot **nicht zu stark**: in Kampfräumen etwa so schnell wie Klinge und Axt bei rund halbem Schaden (0,25 s), gegen Gorm die langsamste Nahkampfwaffe. Ihre Stärke ist der Abstand. **Die beiden Urteile aus dem Spieltest zu 0.14.0** („im fernkampf mehr schaden als im nahkampf“, „ein paar mehr wären nicht schlecht“) **sind noch nicht umgesetzt.**
+
+**Empfehlung (Vorschlag, nicht geändert):**
+1. **Nur `balance.json`: `whip.angle` 26 → 30.** Treffer je Schlag bei 5 Ghulen bis 6 m 1,92 → 2,37 (Schaden je s 124 → 152), bis 3 m 2,01 → 2,74 (129 → 176). Das bleibt in beiden Abständen unter dem alten Kegel von 50° (2,97 und 2,81), den der Mensch „sehr stark“ fand. 32° wäre die nächste Stufe (2,58 und 3,10, nah schon über dem alten). Noch nicht gegen die Tests geprüft.
+2. **Eigener Schritt mit Code (Risikoklasse mittel): Schaden nach Entfernung.** Etwa ×0,7 bis 2,5 m (32 Schaden, 45 je s), linear bis ×1,25 ab 5 m (56, 80 je s). Ein Ghul braucht nah 4, an der Spitze 2 Treffer; mit Heranziehen (ein ferner, dann nahe Treffer) bleibt es bei 3 wie heute, der Starke Ghul bräuchte 8 statt 6. **Frage an den Menschen dazu:** Weil die Peitsche heranzieht, trifft gegen Ghule fast nur der erste Schlag aus der Ferne. Soll das Heranziehen bleiben?
+
+#### Gruftwächter (#1518)
+
+`dotnet run tools/warden-count.cs -- --seeds 1000`, Seeds 1..1000. 0.14.0 ergibt dieselben 169.
+
+| `cryptWardenRoomsBeforeBoss` | Ebenen mit Wächter | Wächter im Mittel | Ebenen mit 0 / 1 / 2 / 3 / 4+ | nächster, Räume ab Start |
+|---|---|---|---|---|
+| **2 (heute)** | **169 (16,9 %)** | 0,22 | 831 / 128 / 34 / 7 / 0 | 6 |
+| 3 | 1000 (100 %) | 1,51 | 0 / 655 / 237 / 68 / 40 | 5 |
+| 4 | 1000 (100 %) | 2,70 | 0 / 216 / 309 / 222 / 253 | 4 |
+| 5 | 1000 (100 %) | 4,50 | 0 / 0 / 158 / 197 / 645 | 3 |
+
+**Empfehlung: 3.** Jede Ebene hat mindestens einen, zwei Drittel genau einen; 4 und 5 machen aus der Elite einen Alltagsgegner. Zwischen 17 % und 100 % liegt kein Wert: Wer „oft, aber nicht immer“ will, braucht Code (etwa eine Chance je Ebene). Folgen von 3 je Ebene, gerechnet aus Report (`--compare`) plus Wächterwerte: Gegner-Leben etwa −1 %, Erfahrung −2 %, Schlüssel 2,6 → 3,2, Fläschchen 7,8 → 10,1. Die Fläschchen (Heilung +25 bis 30 %) sind vor allem zu beachten. #1567 (Beschwörung, mehr Leben) ist noch nicht gebaut und würde dazukommen.
+
+#### `runs.log`
+
+Keine Zahlen: Der Bot schreibt keine Zeile, eigene Spielläufe mit Fenster gab es nicht, die Datei des Menschen ist weder gelesen noch verändert.
+
+#### Nach dem Merge der offenen PRs wiederholen
+
+| PR | ändert | wiederholen |
+|---|---|---|
+| #1707 Props | Raum-Vorlagen, Silber aus Props | Report, Wächter-Zählung, Räume-Vergleich |
+| #1705 Konter | `counter`, `weight.heavyKnockbackMax` (weniger Rückstoß bei schweren Gegnern) | ganzer Lauf, Räume-Vergleich |
+| #1693 Skelett | neuer Gegner, Budget, Beute, Erfahrung | alle vier |
+| #1706 Fledermaus | Verhalten der Fledermaus, Teile des Bots | ganzer Lauf |
+
+```
+dotnet run --project tools/SilverAndAsh.BalanceReport -c Release -- --seeds 1000
+dotnet run tools/warden-count.cs -- --seeds 1000
+dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --seeds 1..6 --weapon blade,pistol,axe,whip,crossbow,rifle --reaction 0
+dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --seeds 1..6 --weapon blade,pistol,axe,whip,crossbow,rifle --reaction 0.25
+dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --room all --depth 1 --seeds 1..20 --reaction 0,0.25 --melee blade --ranged pistol --parallel 2
+dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --room all --depth 1 --seeds 1..20 --reaction 0,0.25 --melee axe --ranged crossbow --parallel 2
+dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --room all --depth 1 --seeds 1..20 --reaction 0,0.25 --melee whip --ranged rifle --parallel 2
+```
+
+`--parallel` gibt es nur mit `--room`; der ganze Lauf läuft einzeln (rund 20 s je Lauf auf ausgelastetem Rechner, ein Räume-Vergleich rund 2 min).
+
 ### Hinweis – 24.12.2026 (#1514): Reihen des Kampf-Bots sind ab hier nicht mehr vergleichbar
 
 Seit #1514 umkreist der Bot `fight` sein Ziel, weicht angesagten Angriffen und Geschossen aus und kämpft auch gegen den Gruftwächter. Alle Reihen davor (auch Runde 6) stammen vom alten Bot; Vergleiche über diese Grenze sagen nichts über das Spiel. Mit denselben Seeds 1..40: Siege 0 → 198 von 200, Gorm erreicht 5 → 198, Schaden je geräumtem Raum 43,1 → 2,3, in 117 der 198 Siege ohne jeden Schaden (nachher neu gemessen am 25.12.2026; die Vorher-Werte stammen von bd02ddf0, das Spiel hat sich dazwischen geändert) (Tabelle in [bot-und-gegenprobe.md](bot-und-gegenprobe.md#kampf-bot-fight)).

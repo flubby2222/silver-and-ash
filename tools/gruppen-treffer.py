@@ -1,6 +1,6 @@
 """Gruppenmessung der Nahkampfwaffen: erwartete Treffer und Schaden je Sekunde bei N Ghulen,
 zufällig verteilt in einem Sektor vor dem Spieler. Trefferregel wie MeleeStrike.Hits (ohne Wände, ohne Heranziehen).
-Aufruf: python tools/gruppen-treffer.py [--n 5] [--reichweite 6] [--sektor 90] [--versuche 200000]
+Aufruf: python tools/gruppen-treffer.py [--n 5] [--reichweite 6] [--sektor 90] [--versuche 200000] [--peitsche 30,34,38]
 Waffenwerte unten in WAFFEN (aus assets/balance.json; Peitsche mit altem Stand 50/0,6, mit Winkel 30 und mit dem neuen Stand 26/2,0).
 Seit PR 1364 gilt in MeleeStrike.Hits zusätzlich: nichts hinter der Blickebene durch die Augen; der Sektor liegt vor dem Spieler, die Regel ändert hier nichts."""
 import argparse, math, random
@@ -32,7 +32,10 @@ def main():
     p.add_argument("--reichweite", type=float, default=6.0)
     p.add_argument("--sektor", type=float, default=90.0)
     p.add_argument("--versuche", type=int, default=200000)
+    p.add_argument("--peitsche", default="", help="zusätzliche Peitschen-Winkel in Grad (Spitze 2,0), mit Komma")
     a = p.parse_args()
+    for winkel in filter(None, a.peitsche.split(",")):
+        WAFFEN[f"Peitsche {winkel}/2,0"] = (45, 0.7, 6.0, float(winkel), 2.0)
     random.seed(1)
     for name, w in WAFFEN.items():
         treffer = 0
