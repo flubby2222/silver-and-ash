@@ -8,16 +8,16 @@ namespace SilverAndAsh.Core.Audio;
 /// the first sign of one and is over after <see cref="MusicBalance.CombatAfterTicks"/> without a sign. A sign is an
 /// enemy that is after a player (the world says so tick by tick, see <see cref="GameWorld"/>) or one of the events of
 /// <see cref="Signs"/> - a table, a new sign is a new entry. A blow alone is no sign: an enemy that dies of the first
-/// one never noticed anybody, and one that survives it is after the player from then on. Core decides, not the
-/// presentation.
+/// one never noticed anybody, and one that survives it is after the player from then on. The begin of the boss fight is
+/// none either: it has its own piece without a layer. Core decides, not the presentation.
 /// </summary>
 public sealed class CombatWatch
 {
-    /// <summary>The events that show a fight: an enemy noticing or winding up, an arena sealing, the boss fight beginning.</summary>
+    /// <summary>The events that show a fight: an enemy noticing or winding up, an arena sealing.</summary>
     public static FrozenSet<Type> Signs { get; } = new[]
     {
         typeof(GhoulNoticed), typeof(GhoulWindUp), typeof(BatScreeched), typeof(BatSpitWindUp),
-        typeof(CryptWardenWindUp), typeof(CryptWardenRingWindUp), typeof(GormWindUp), typeof(RoomSealed), typeof(BossFightStarted),
+        typeof(CryptWardenWindUp), typeof(CryptWardenRingWindUp), typeof(GormWindUp), typeof(RoomSealed),
     }.ToFrozenSet();
 
     private readonly int _afterTicks;

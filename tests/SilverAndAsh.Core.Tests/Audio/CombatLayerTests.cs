@@ -47,9 +47,9 @@ public class CombatLayerTests
         Assert.True(world.Music.Fighting);
         Assert.Contains(new MusicEntry(Bar, MusicChangeKind.CombatLayerIn), world.Music.Score.Plan);
         RunTicks(world, PlayerInput.None, Bar - 2);
-        Assert.False(world.Music.Score.CombatLayer);
+        Assert.Equal(0f, world.Music.Score.CombatLayer);
         world.Tick(PlayerInput.None);
-        Assert.True(world.Music.Score.CombatLayer);
+        Assert.Equal(1f, world.Music.Score.CombatLayer);
 
         // The start and the end of a fight are the music's business, not events of the world.
         Assert.DoesNotContain(world.Events, happened => happened is CombatStarted or CombatEnded);
@@ -65,7 +65,7 @@ public class CombatLayerTests
         Assert.Single(events, happened => happened is GhoulNoticed);
         Assert.DoesNotContain(events, happened => happened is GhoulWindUp or PlayerHit);
         Assert.True(world.Music.Fighting);
-        Assert.True(world.Music.Score.CombatLayer);
+        Assert.Equal(1f, world.Music.Score.CombatLayer);
     }
 
     [Theory]
@@ -133,7 +133,7 @@ public class CombatLayerTests
         world.Tick(PlayerInput.None);
         KillEverything(world);
 
-        var changes = new List<bool>();
+        var changes = new List<float>();
         for (var i = 0; i < 6 * Bar; i++)
         {
             var before = world.Music.Score.CombatLayer;
@@ -144,7 +144,7 @@ public class CombatLayerTests
             }
         }
 
-        Assert.Equal([true, false], changes);
+        Assert.Equal([1f, 0f], changes);
     }
 
     [Theory]
@@ -285,14 +285,14 @@ public class CombatLayerTests
         }
 
         Assert.Equal(MusicTrack.BossFight, world.Music.Score.Track);
-        Assert.False(world.Music.Score.CombatLayer);
+        Assert.Equal(0f, world.Music.Score.CombatLayer);
         Assert.DoesNotContain(world.Music.Score.Plan, entry => entry.Kind == MusicChangeKind.CombatLayerIn);
 
         KillEverything(world);
         RunTicks(world, PlayerInput.None, After + Bar);
         Assert.True(world.Gorm!.IsDead);
         Assert.False(world.Music.Fighting);
-        Assert.False(world.Music.Score.CombatLayer);
+        Assert.Equal(0f, world.Music.Score.CombatLayer);
     }
 
     // ---- the mixer -------------------------------------------------------------------------------------------
