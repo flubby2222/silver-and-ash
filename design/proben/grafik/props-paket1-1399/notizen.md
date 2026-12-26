@@ -76,3 +76,15 @@ Ursprung aller Stücke: Mitte unten, y = 0 ist der Boden. Die Texturen entstehen
 - Die Prop-Palette ist brauner und dunkler als die Truhe im Spiel. Ob das gewollt ist, entscheidet das Urteil.
 - Der Kürbis (0,51 m hoch) ist groß.
 - Deckung: Der Kistenstapel passt in eine 2 × 2-m-Zone, ist mit 1,16 m aber nur Hüft- bis Brustdeckung.
+
+## Runde 3: gekürzt (2026-12-26, Issue #1443)
+
+Urteil des Menschen auf die Tabelle der Dreieckszahlen: „Kürzen“. Aufruf mit `--runde 3`, Ziel ist `assets/models/`. 
+
+| Stück | vorher | jetzt | gespart an |
+|---|---:|---:|---|
+| Fass | 576 | 396 | Dauben innen glatt (18 statt 28), Reifen als Blechband (40 statt 60) |
+| Kistenstapel | 288 + 412 + 300 | 288 + 400 + 300 | Seilbund mit 7 statt 8 Seiten |
+| Tisch mit Geschirr | 604 | 400 | jedes Ding ein Körper, Henkel hängt an der Lippe des Krugs |
+
+Die Bruchbewegung im Spiel sucht Teile nach Dreieckszahl und Lage: Krug 112, Spund 20 bleiben fest, das übrige Geschirr hat je Ding eine eigene Zahl.
