@@ -22,6 +22,7 @@ public sealed partial class GameWorld
     private int _ticksSinceVictory;
     private readonly List<GameEvent> _events = [];
     private readonly Random _random;
+    private readonly Random _staggerRandom;
     private readonly Random _lootRandom;
 
     /// <summary>Only for the spread of pellets: so shooting does not change what the other random rolls give.</summary>
@@ -60,9 +61,6 @@ public sealed partial class GameWorld
     private readonly List<RoomState> _rooms;
     private readonly Dictionary<(int X, int Z), RoomState> _roomOfCell;
     private readonly HashSet<int> _asleep;
-
-    // Enemies that already gave way once while coming out (issue #987): a second time they come out where they are.
-    private readonly HashSet<int> _gaveWay = [];
     private readonly IReadOnlyList<ChestPlan> _chestPlan;
     private readonly List<(int X, int Z)> _safeCells;
     private Level? _enemyPaths;
@@ -95,7 +93,7 @@ public sealed partial class GameWorld
     /// start closed. Their cells must be walkable in <paramref name="level"/>. <paramref name="rooms"/> (optional) are
     /// the rooms of a generated level: enemies in combat and boss rooms sleep until a player enters, then the room
     /// becomes an arena (see <see cref="RoomState"/>). <paramref name="chests"/> (optional) are the chests of a generated
-    /// level; a combat room's chest rises once its room is cleared. <paramref name="well"/> (optional) is its well,
+    /// level; a chest that rises when cleared comes up with its room (generated levels have none since issue #1568). <paramref name="well"/> (optional) is its well,
     /// Sirius' Relief. <paramref name="teleporters"/> (optional) are the teleporters of a generated level; they all start
     /// locked (issue #436). Which ghouls are the stronger variant depends on how far their room is from the start room (issue #336).
     /// </summary>
@@ -106,7 +104,7 @@ public sealed partial class GameWorld
     {
         ArgumentNullException.ThrowIfNull(level);
         _doorPlan = doors ?? [];
-        _levelWithOpenDoors = WorldBuilder.WithBossPortals(level, _doorPlan);
+        _levelWithOpenDoors = WorldBuilder.WithTeleporterBodies(WorldBuilder.WithBossPortals(level, _doorPlan), teleporters ?? []);
         _standingLevel = _levelWithOpenDoors;
         Balance = balance ?? Balance.Default;
         _columnWear = new ColumnWear(Balance.Columns.HitsToBreak);
@@ -117,7 +115,6 @@ public sealed partial class GameWorld
         _restartTicks = SimulationClock.SecondsToTicks(Balance.RestartDelay);
         _victoryTicks = SimulationClock.SecondsToTicks(Balance.VictoryDelay);
         DamageRules = DamageRules.Standard(Balance);
-        _combo = new WeaponCombo(Balance.Combo);
 
         // Online co-op rule 3: all chance comes from the seed, each part with a stream of its own (SeedStreams, issue
         // #484). Loot (silver) never shifts what the fights roll - and the fights never shift the loot.
@@ -125,10 +122,11 @@ public sealed partial class GameWorld
         _lootRandom = SeedStreams.Start(SeedStream.Silver, seed);
         _shotRandom = SeedStreams.Start(SeedStream.Shots, seed);
         _wellRandom = SeedStreams.Start(SeedStream.WellGifts, seed);
+        _staggerRandom = SeedStreams.Start(SeedStream.Stagger, seed);
 
         // The figures at their start cells (bats and Gorm draw from _random here - before the player does).
         _roomPlan = rooms ?? [];
-        var cast = WorldBuilder.Figures(level, seed, Balance, _roomPlan, _random);
+        var cast = WorldBuilder.Figures(_levelWithOpenDoors, seed, Balance, _roomPlan, _random);
         _dummies = cast.Dummies;
         _ghouls = cast.Ghouls;
         _bats = cast.Bats;
@@ -196,6 +194,12 @@ public sealed partial class GameWorld
     /// Variant A everywhere unless the level was generated (see <see cref="SurfaceVariants.For"/>).
     /// </summary>
     public SurfaceVariants Surfaces { get; init; } = SurfaceVariants.Plain;
+
+    /// <summary>
+    /// The wall pieces of the level (issue #1543): picture only - the walls stay as solid as they are, and whoever draws the
+    /// level cuts its holes (<see cref="Presentation.WallTileLook.WithHoles"/>).
+    /// </summary>
+    public IReadOnlyList<WallTile> WallTiles { get; init; } = [];
 
     /// <summary>
     /// The exhibits of the showroom (issue #283, see <see cref="ShowroomExhibits"/>), placed when set - or null in a
@@ -431,8 +435,8 @@ public sealed partial class GameWorld
             .Concat(WellBodies)
             .ToList();
 
-    // The level ghouls and Gorm find their way in: EnemyLevel with the cells of standing chests (and the well, and the risen
-    // staircase - issue #1001) as walls, so they plan
+    // The level ghouls and Gorm find their way in: EnemyLevel with the cells of standing chests (and the well, the risen
+    // staircase - issue #1001 - and the teleporters - issue #1611) as walls, so they plan
     // a way round a chest instead of pushing against it. Not the cell a player stands in (on a chest) - the way to
     // them must stay findable. Built anew only when those cells change. It is only a map for planning: it has no
     // enemy starts (a chest may stand where an enemy started), and the player's start and the dummies' cells stay open.
@@ -445,6 +449,7 @@ public sealed partial class GameWorld
         var walls = StandingChests
             .Select(chest => Level.ToGrid(chest.Position.X, chest.Position.Z))
             .Concat(Well is null ? [] : [(Well.Plan.X, Well.Plan.Z)])
+            .Concat(_teleporters.Select(teleporter => (teleporter.Plan.X, teleporter.Plan.Z)))
             .Concat(_stairs is null ? [] : [Level.ToGrid(_stairs.Position.X, _stairs.Position.Z)])
             .Where(cell => !open.Contains(cell))
             .ToList();
@@ -499,6 +504,7 @@ public sealed partial class GameWorld
     public GameWorld Restarted() => new(_levelWithOpenDoors, SeedStreams.Next(Seed), Balance, _doorPlan, _roomPlan, _chestPlan, Well?.Plan, _teleporterPlan)
     {
         Surfaces = Surfaces,
+        WallTiles = WallTiles,
     };
 
     private void OpenDoor(Door door, Player player)
@@ -628,7 +634,6 @@ public sealed partial class GameWorld
         MovePlayer(Player, input);
         UseTheWorld(Player, input);
         StrikeAndShoot(Player);
-        KeepEmergingAwayFromPlayers();
         TickDummies();
         TickGhouls();
         TickGorm();

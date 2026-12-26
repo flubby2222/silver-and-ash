@@ -27,9 +27,9 @@ public readonly record struct PortalStone(Vector2 Min, Vector2 Max, float Bottom
 }
 
 /// <summary>
-/// The measure of the boss portal's stone (issue #568, tools/models/boss_portal.py - the numbers are those of the model
-/// script): the stepped jambs (Gewände), the pointed arches above them - set back further than the jambs, so the leaves
-/// have room to swing (issue #1335) - the buttresses and their cover plates. The model and <see cref="BossPortal"/> -
+/// The measure of the boss portal's stone (issue #568, tools/models/tuer_rahmen_schlank.py - the numbers are those of the
+/// model script): the stepped jambs (Gewände), above them the pointed front arch and behind it a straight splay down to the
+/// door plane, so the leaves have room to swing (issues #1335, #1574) - the buttresses and their cover plates. The model and <see cref="BossPortal"/> -
 /// walking, sight, shots and way-finding - share these numbers (issues #598, #1342). Only the pinnacles on the cover
 /// plates (above 5.45 m, out of everybody's reach) are left out.
 /// </summary>
@@ -72,9 +72,21 @@ public static class BossPortalShape
     // 1.6, 1.4, 1.2 and 1.0 m to either side.
     private static ReadOnlySpan<float> RunFrom => [0.85f, 0.6f, 0.35f, 0f];
 
-    // Above the springing the same runs begin nearer to the door plane (arch_depths in the model script): the stone of a
-    // jamb ends there in a ledge 25 to 35 cm deep, and the arch of the run stands back behind it.
-    private static ReadOnlySpan<float> ArchFrom => [0.5f, 0.3f, 0.095f, 0f];
+    /// <summary>
+    /// Above the springing the front arch (radius 3.1 m) reaches from the wall face to this depth (metres from the door
+    /// plane); from there a straight splay narrows it to 2.5 m at the door plane (issue #1574, B_RUECK in the model script).
+    /// </summary>
+    public const float SplayDepth = 0.35f;
+
+    /// <summary>The height of the crown at the door plane: the last piece of the arch lies flat there, below its circle.</summary>
+    public const float InnerCrown = 5.075f;
+
+    // How much that flat last piece falls per metre away from the middle: the last chord of the model's arch.
+    private const float CrownFall = 0.447f;
+
+    // Bodies meet blocks, no slope: each run stands in the splay as a step whose edge lies in the middle of it, so block
+    // and stone are never more than 10 cm apart (across; 6 cm along the passage).
+    private static ReadOnlySpan<float> ArchFrom => [SplayDepth * 5f / 6f, SplayDepth / 2f, SplayDepth / 6f, 0f];
 
     private static ReadOnlySpan<float> RunRadius => [3.1f, 2.9f, 2.7f, 2.5f];
 
@@ -86,14 +98,14 @@ public static class BossPortalShape
 
     /// <summary>
     /// The runs above the springing, the outermost first: the rectangle each fills beside the foot of its arch, up to the
-    /// top. That the arch closes above the passage only <see cref="IsStone"/> knows.
+    /// top. That the arch closes above the passage and narrows in a slope, not in steps, only <see cref="IsStone"/> knows.
     /// </summary>
     public static IReadOnlyList<PortalBlock> Arches { get; } = [Arch(0), Arch(1), Arch(2), Arch(3)];
 
     /// <summary>The buttress (Strebepfeiler) before each wall face: from the floor up to its cover plate.</summary>
     public static PortalBlock Buttress { get; } = new(1.72f, HalfWidth, HalfDepth, 1.24f, 0f, 5.3f);
 
-    /// <summary>The cover plate (Deckplatte) on the buttress.</summary>
+    /// <summary>The cover plate (Deckplatte) on the buttress; the model only paints it, its 6 cm overhang stays here (issue #1574).</summary>
     public static PortalBlock CoverPlate { get; } = new(1.66f, HalfWidth, HalfDepth, 1.3f, 5.3f, 5.45f);
 
     /// <summary>
@@ -117,10 +129,10 @@ public static class BossPortalShape
     /// <summary>The depth where run <paramref name="run"/> ends below the springing: the wall face for the outermost, else where the one before begins.</summary>
     public static float RunEnd(int run) => run == 0 ? HalfDepth : RunFrom[run - 1];
 
-    /// <summary>The depth where run <paramref name="run"/> begins above the springing, in the arch.</summary>
+    /// <summary>The depth where the block of run <paramref name="run"/> begins above the springing, in the splay of the arch.</summary>
     public static float ArchStart(int run) => ArchFrom[run];
 
-    /// <summary>The depth where run <paramref name="run"/> ends above the springing, in the arch.</summary>
+    /// <summary>The depth where the block of run <paramref name="run"/> ends above the springing.</summary>
     public static float ArchEnd(int run) => run == 0 ? HalfDepth : ArchFrom[run - 1];
 
     /// <summary>The radius of the arch of run <paramref name="run"/>.</summary>
@@ -159,7 +171,7 @@ public static class BossPortalShape
     }
 
     // Inside the doorway: below the springing as wide as the opening of the jamb's run at that depth, above it under the
-    // arch of the run at that depth - the arches stand further back than the jambs (issue #1342).
+    // arch at that depth - further back than the jambs (issue #1342) - and under its flat crown (issue #1574).
     private static bool IsOpen(float across, float along, float up)
     {
         if (up < Spring)
@@ -167,24 +179,36 @@ public static class BossPortalShape
             return across < RunRadius[RunAt(along, RunFrom)] + ArchCentre;
         }
 
-        var radius = RunRadius[RunAt(along, ArchFrom)];
+        var radius = ArchRadius(along);
         var fromCentre = new Vector2(across - ArchCentre, up - Spring);
-        return fromCentre.LengthSquared() < radius * radius;
+        return fromCentre.LengthSquared() < radius * radius && up < CrownAt(along) - (CrownFall * across);
     }
 
+    /// <summary>The radius of the arch <paramref name="along"/> metres (0 or more) from the door plane.</summary>
+    public static float ArchRadius(float along) => float.Lerp(RunRadius[^1], RunRadius[0], OnSplay(along));
+
+    // The height of the crown at a depth: at the door plane the flat one, at the front arch the tip of its two circles.
+    private static float CrownAt(float along) =>
+        float.Lerp(InnerCrown, Spring + MathF.Sqrt((RunRadius[0] * RunRadius[0]) - (ArchCentre * ArchCentre)), OnSplay(along));
+
+    // How far up the splay a depth lies: 0 at the door plane, 1 from the front arch on.
+    private static float OnSplay(float along) => MathF.Min(along / SplayDepth, 1f);
+
     /// <summary>
-    /// The direction out of the stone at the underside of an arch, in the portal's measure (across, up) for a point with
-    /// <paramref name="across"/> &gt;= 0: towards the common centre of the arches. Null below the springing.
+    /// The direction out of the stone at the underside of the arch, in the portal's measure (across, up, along) for a point
+    /// with <paramref name="across"/> and <paramref name="along"/> &gt;= 0: towards the common centre of the arches, on the
+    /// splay also away from the door plane. Null below the springing.
     /// </summary>
-    public static Vector2? ArchNormal(float across, float up)
+    public static Vector3? ArchNormal(float across, float along, float up)
     {
-        if (up < Spring)
+        var towardsCentre = new Vector2(ArchCentre - across, Spring - up);
+        if (up < Spring || towardsCentre.LengthSquared() <= 1e-12f)
         {
             return null;
         }
 
-        var towardsCentre = new Vector2(ArchCentre - across, Spring - up);
-        return towardsCentre.LengthSquared() > 1e-12f ? Vector2.Normalize(towardsCentre) : null;
+        var slope = along is > 0f and < SplayDepth ? (RunRadius[0] - RunRadius[^1]) / SplayDepth : 0f;
+        return Vector3.Normalize(new Vector3(Vector2.Normalize(towardsCentre), slope));
     }
 
     private static bool Holds(PortalBlock block, float across, float along, float up) =>
@@ -470,17 +494,21 @@ public readonly record struct BossPortal(float X, float Z, float Floor, bool Pas
             return null;
         }
 
-        // The underside of an arch only if the stone lies above or beside the free point at its own depth: a ray along
-        // the passage through a wider run's arch hits the upright face of the next narrower run (issue #628). Nor if the
+        // The underside of the arch: on the splay from every side (issue #1574), under the front arch only if the stone
+        // lies above or beside the free point at its own depth - a ray along the passage hits the wall face. Not if the
         // stone lies below the springing: a ray down through the arch comes down on the ledge the jamb leaves before it
         // (issue #1342).
         var (across, along) = Local(free.X, free.Z);
+        var (_, stoneAlong) = Local(blocked.X, blocked.Z);
+        var depth = MathF.Abs(stoneAlong);
         var atFreeDepth = PassesAlongZ ? blocked with { Z = free.Z } : blocked with { X = free.X };
-        if (MathF.Abs(along) <= BossPortalShape.HalfDepth && blocked.Y - Floor >= BossPortalShape.Spring && Contains(atFreeDepth)
-            && BossPortalShape.ArchNormal(MathF.Abs(across), free.Y - Floor) is { } arch)
+        if (MathF.Abs(along) <= BossPortalShape.HalfDepth && blocked.Y - Floor >= BossPortalShape.Spring
+            && (depth < BossPortalShape.SplayDepth || Contains(atFreeDepth))
+            && BossPortalShape.ArchNormal(MathF.Abs(across), depth, free.Y - Floor) is { } arch)
         {
             var outward = arch.X * MathF.Sign(across);
-            return PassesAlongZ ? new Vector3(outward, arch.Y, 0f) : new Vector3(0f, arch.Y, outward);
+            var back = arch.Z * MathF.Sign(along);
+            return PassesAlongZ ? new Vector3(outward, arch.Y, back) : new Vector3(back, arch.Y, outward);
         }
 
         if (Contains(new Vector3(blocked.X, free.Y, free.Z)))

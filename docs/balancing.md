@@ -29,7 +29,7 @@ Zum **Ausprobieren** die Kopie neben dem Spiel ändern. Ein Wert, der **bleiben*
   "drops":  { "ghoulChance": 0.3, "batChance": 0.15, "consecratedAmmoShare": 0.3 },   // 0 = nie, 1 = immer
   "silver": { "ghoulChance": 0.5, "batChance": 0.5, "ghoulMin": 1, "ghoulMax": 3, "batMin": 1, "batMax": 3, "flySpeed": 12, "collectDelay": 0.5 },   // Chance und Silber pro Kill; Flug zum Spieler im geräumten Raum (#1041)
   "keys":   { "roomChance": 0.05, "enemyChance": 0, "cryptWardenChance": 0.6 },         // Schlüssel pro geräumtem Raum / Kill / Gruftwächter (Elite-Ghul: variants.ghoul.keyChance)
-  "chests": { "combatRoomChance": 0.15, "combat": { ... }, "treasure": { ... }, "secret": { ... }, "equipmentChance": { ... } },   // eine Kistenart: Stufe des Inhalts nach Ort und Schloss (#1306); kein Silber, keine Fläschchen (#1304)
+  "chests": { "treasureChestsMin": 1, "treasureChestsMax": 1, "treasure": { ... }, "secret": { ... }, "equipmentChance": { ... } },   // eine Kistenart: Stufe des Inhalts nach Ort und Schloss (#1306); kein Silber, keine Fläschchen (#1304)
   "loot": { "higherTierChance": 0.1, "itemShare": 0.7 },   // Beute-Topf: Chance auf eine Stufe höher, Anteil Gegenstand statt Waffe
   "doors":  { "normalOpenTime": 0.9, "lockedOpenTime": 1.3, "bossOpenTime": 2.2 },  // Sekunden, bis eine Tür ganz aufgeschwungen ist
   "bloodVial": { "heal": 50 },
@@ -118,9 +118,140 @@ Vor jedem Release gibt es eine Balancing-Runde (Regel in `CLAUDE.md`):
 3. Einen ganzen Durchlauf spielen und `runs.log` ansehen.
 4. Nachjustieren.
 
+**Kampfräume mit dem Bot vergleichen (#1404):** Ein Befehl kämpft jeden Kampfraum nur mit der Klinge, nur mit der Pistole und mit beiden (Combo) und gibt Überlebensrate, Zeit, Schaden, Combo-Stufen und „angesagt / getroffen“ als Tabelle aus. Schalter und Lesart stehen in [bot-und-gegenprobe.md](bot-und-gegenprobe.md#räume-vergleichen-fight---room).
+
+```
+dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --room all --seeds 1..20 --reaction 0,0.25 --parallel 2
+```
+
 Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreiben keine Zeile in `runs.log`. Ältere Vorschau-Läufe lassen sich dort nicht sicher erkennen, weil eine Zeile weder Raum noch Startart nennt; einen Hinweis gibt höchstens die Raumzahl (`rooms 0/0`, `0/1` oder `1/1` statt der Kampfräume einer ganzen Ebene 0, wie sie aber auch ein Lauf mit `--level` zeigt).
 
 Ergebnis hier eintragen, neueste Runde oben.
+
+### Hinweis – 24.12.2026 (#1514): Reihen des Kampf-Bots sind ab hier nicht mehr vergleichbar
+
+Seit #1514 umkreist der Bot `fight` sein Ziel, weicht angesagten Angriffen und Geschossen aus und kämpft auch gegen den Gruftwächter. Alle Reihen davor (auch Runde 6) stammen vom alten Bot; Vergleiche über diese Grenze sagen nichts über das Spiel. Mit denselben Seeds 1..40: Siege 0 → 198 von 200, Gorm erreicht 5 → 198, Schaden je geräumtem Raum 43,1 → 2,3, in 117 der 198 Siege ohne jeden Schaden (nachher neu gemessen am 25.12.2026; die Vorher-Werte stammen von bd02ddf0, das Spiel hat sich dazwischen geändert) (Tabelle in [bot-und-gegenprobe.md](bot-und-gegenprobe.md#kampf-bot-fight)).
+
+**Beim Deuten:** Der Bot reagiert ohne Verzögerung und kennt Reichweiten und Zeiten genau. Seine Siegquote ist damit keine untere Schranke mehr für das, was ein Mensch schafft; sie zeigt, was mit sauberem Ausweichen möglich ist. Er hält Ghule auch dadurch auf Abstand, dass er schneller ist als sie (6 gegen 5 m/s).
+
+### Zwischenschritt – 26.12.2026 (#1086, Taumeln durch aufgeladene Schläge, vorläufig)
+
+**Anlass:** Aufladen soll sich lohnen. Ein aufgeladener Nahkampfschlag bringt den Getroffenen kurz ins Taumeln, mit der Aufladung als Chance (Mensch: „Die chance auf Taumeln steigt linear mit aufladen des schlags“). Eine Schonzeit danach verhindert, dass ein Gegner dauerhaft festgehalten wird.
+
+| Wert (neu) | leicht (Ghul, Fledermaus) | schwer (Ghul-Variante, Gruftwächter) | Boss (Gorm) |
+|---|---|---|---|
+| `stagger.<light, heavy, boss>.seconds` | 0,3 s | 0,3 s | 0,2 s |
+| `stagger.<light, heavy, boss>.graceSeconds` | 1,5 s | 1,5 s | 5 s |
+
+Alle Werte sind **vorläufig**. Kein vorhandener Wert ist geändert.
+
+**Messung der Taumelzeit** (`dotnet run tools/stagger-uptime.cs`, 10 min Dauerangriff je Zelle auf einen stehenden, unsterblichen Gegner, den die Keule nicht schiebt (Rückstoß-Faktor 0), Seed 1; Anteil der Zeit im Taumeln, in Klammern Taumeln je Minute):
+
+| Angriff auf den Ghul | ohne Aufladung | 25 % | 50 % | 75 % | voll |
+|---|---|---|---|---|---|
+| Silberklinge | 0 % | 6,8 % (14,5) | 10,4 % (22) | 10,3 % (21,8) | 9,7 % (20,5) |
+| Keule | 0 % | 5,6 % (11,9) | 8,8 % (18,7) | 9,1 % (19,3) | 9 % (19) |
+| Jagdaxt | 0 % | 5 % (10,5) | 6,6 % (14) | 7 % (14,8) | 13,9 % (29,5) |
+| Peitsche | 0 % | 10,1 % (10,4) | 16 % (16,5) | 16,7 % (17,2) | 16,8 % (17,3) |
+
+Gorm taumelt je nach Waffe und Aufladung 2,1 bis 3,5 % der Zeit (7 bis 12 Mal je Minute). Zum Vergleich: Der Stun hält den Ghul mit Keule, Jagdaxt und Peitsche 24,5 bis 37,2 % der Zeit (#1594).
+
+**Höchstwerte mit echtem Tempo, Schub und Zug** (Messung des Testers zu PR #1685, 10 min je Zelle, Seed 1, alle vier Waffen und vier Wechsel-Paare). Während die Keule schiebt oder die Peitsche zieht, zählt das Gleiten schon als Taumeln; „abgepasst“ heißt, der Schlag kommt erst nach Ablauf der Schonzeit:
+
+| Gegner | nur Stehen | mit Gleiten, Dauerangriff | mit Gleiten, abgepasst |
+|---|---|---|---|
+| Ghul | 15,7 % | 20,0 % | 26,9 % |
+| Ghul-Variante | 15,7 % | 20,0 % | 27,8 % |
+| Gruftwächter | 15,7 % | 13,9 % | 15,7 % |
+| Fledermaus | 14,5 % | 14,3 % | 26,2 % |
+| Gorm | 3,5 % | 3,5 % | 3,5 % |
+
+Ein Ghul steht also höchstens 15,7 % der Zeit, mit Gleiten ist er bis zu 27,8 % beschäftigt (Peitsche gegen die Ghul-Variante). Gorm bleibt bei höchstens 3,5 %, auch im Waffenwechsel.
+
+- **Die Schonzeit begrenzt, nicht die Chance:** Ab halber Aufladung bringt weiteres Aufladen bei Klinge, Keule und Peitsche im Dauerangriff kaum mehr Taumeln je Minute; dafür ist der einzelne Schlag verlässlicher.
+- **Die Peitsche hält am längsten,** weil der Gegner nach ihrem Zug (0,3 s) noch die volle Dauer steht; der Zug zählt in der Messung mit.
+- **Die Jagdaxt springt bei voller Aufladung:** Ihr Schlagabstand (rund 2 s) liegt dann knapp über Taumeln und Schonzeit zusammen, also taumelt der Ghul bei jedem Schlag.
+
+**Report und Bot-Läufe:** Der Balance-Report ist vorher und nachher gleich (200 Seeds); er rechnet keine Trefferzustände ein. Die Läufe des Kampf-Bots ändern sich leicht: Er tippt nur, aber ein Tipp lädt schon einen Tick lang auf und taumelt damit in 1,7 % der Treffer (Jagdaxt 1,4 %). `fight` mit den Seeds 1–6 und allen fünf Waffen gewinnt vorher und nachher 30 von 30 Läufen (Messung des Testers), die mittlere Kampfdauer je Waffe ändert sich um höchstens 1 s, der mittlere erlittene Schaden nur bei der Klinge (13,0 → 16,3) und der Jagdaxt (13,3 → 10,0), also um einzelne Treffer. Über aufgeladene Schläge im ganzen Lauf sagt das nichts, denn der Bot lädt nicht gezielt auf. Die Betäubungszeit (`tools/stun-uptime.cs`) kommt nach der Änderung auf dieselben Zahlen wie in der Runde zu #1594.
+
+**Offen:** Ein Lauf im Spiel steht aus. Bild (#1089) und Ton fehlen noch, zu sehen ist nur das Stehenbleiben.
+
+### Zwischenschritt – 25.12.2026 (#1573, ruhende Gegner und Umsetzen, vorläufig)
+
+**Anlass:** Spieltest, „Gegner sind in der ferne ohne aggro immernoch sichtbar. Das macht sie zu leichten zielen - beheben“ und „man sieht sie manchmal despawnen“. **Vorläufig bis zum Spieltest.**
+
+| Wert | vorher | nachher | warum |
+|---|---|---|---|
+| `ghoul.sightRange` | 12 m | 19 m | Der Nebel endet bei 18,2 m (`CameraFrame.FogEnd`). Wer einen Gegner sehen kann, den sieht jetzt auch der Gegner |
+| `cryptWarden.sightRange` | 14 m | 19 m | wie oben |
+| `bat.sightRange` | 15 m | 19 m | wie oben |
+| Abstand beim Verriegeln (`difficulty.playerDistance` bleibt 3 m) | 3 m | 3 m + 12,1 m Laufweg (mit Hunter's Boots 12,5 m) | Der Platz wird einmal gewählt, solange der Gegner verborgen ist. Der Laufweg ist gerechnet (`GameWorld.ReachWhileEmerging`: zwei Dashes, Rest im Sprung mit Höchsttempo während `emergeTime`), kein eigener Wert |
+
+**Gemessen** (Seeds 0–19, 146 Kampfräume, 1073 Gegner; echter Ablauf, Spieler geht durch die Tür hinein; „sichtbar“ = bis 18,2 m und freie Sichtlinie):
+
+| | vorher | nachher |
+|---|---|---|
+| Gegner, die beim Auftauchen den Platz wechseln, je nach Bewegungsart | 48 bis 257 | 0 (gleiche drei) |
+| Sichtbare Gegner, die 55 Ticks nach dem Verriegeln untätig stehen | 185 bis 253 | 0 bis 6 (drei Bewegungsarten gemessen: stehen, gehen, jagen mit Sprung und Dash); bei drei angesehenen Fällen verdeckte eine Säule die Augen, nur der Körperrand war zu sehen |
+| Beim Verriegeln verborgen umgesetzt | 15 | 569 |
+| Mittlerer Abstand zum Spieler beim Verriegeln | 14,7 m | 18,5 m (kleinster 14,9 m) |
+
+Über 100 Seeds (724 Räume, 5396 Gegner, neun Bewegungsarten; `EnemyMinimumDistanceTests`): kein Platzwechsel, 0 bis 2 sichtbare Gegner untätig. Näher als 3 m kommt nur in Räumen ohne eine Zelle in rund 15 m Abstand einer heraus, und nur beim schnellsten Weg (Sprung, Dash, Landung, Sprung, Dash): 4 Gegner, mit Hunter's Boots im Sprung durch die Tür 7, kleinster Abstand 2,49 m. Der Laufweg ist eine obere Schranke: Der weiteste gemessene Weg in 0,8 s ist 11,9 m, mit Stiefeln 12,3 m (je 3000 zufällige Eingabefolgen). Für einen dritten Dash oder ein Ausweichen dazu reicht die Ausdauer nicht; Boons ändern daran nichts. Das gilt, solange die Böden der Räume eben sind: Wer von einer Kante läuft, ist ohne bezahlten Sprung in der Luft.
+
+**Kampf-Bot** (`fight`, Seeds 1–12, alle fünf Waffen, je 60 Läufe): geräumte Kampfräume je Lauf 2,62 → 2,23, Überlebenszeit 55 → 49 s, ausgeteilter Schaden 2297 → 2026, Gorm erreicht 4 → 2 Läufe, Siege 0 → 0. **Das Spiel wird für den Bot also etwas schwerer** (rund ein Siebtel weniger Räume), weil ferne Gegner sofort mitkämpfen. Wertung offen bis zum Spieltest; einen Ausgleich (Budget, Schaden) gibt es hier bewusst nicht. `stuck` (Seeds 1–5): 0 Befunde.
+
+### Zwischenschritt – 24.12.2026 (#1594, Waffeneffekte deutlich stärker, vorläufig)
+
+**Anlass:** Spieltest: Die Effekte sind zu kurz und zu schwach, um sie zu merken („Stun sollte signifikant stärker sein. – Gilt für alle elementareffekte“). Betäubung hält Gorm nicht mehr an, sondern macht ihn langsamer.
+
+| Wert | vorher | nachher |
+|---|---|---|
+| `statusEffects.stun.seconds` | 0,5 s | **1,5 s** |
+| `statusEffects.stun.gormSlow` | – (Taumeln 0,2 s, danach 5 s immun) | **20 %** langsameres Gehen |
+| `statusEffects.cleansingFlame.seconds` / `.damagePerSecond` | 2 s / 5 (10 Schaden) | **4 s / 10** (40 Schaden) |
+| `statusEffects.graveChill.slow` / `.seconds` | 20 % / 2 s | **40 % / 4 s** |
+| `statusEffects.graveChill.gormSlow` | – (wie alle: 20 %) | **20 %** (eigener Wert) |
+| `statusEffects.marked.bonus` / `.seconds` | 12,5 % / 3 s | **25 % / 6 s** |
+| `statusEffects.leech.share` (Waffeneffekt; der Gegenstand `items.leech` bleibt) | 2,5 % | **5 %** |
+| `statusEffects.stun.gormStaggerSeconds`, `.gormImmuneSeconds` | 0,2 s / 5 s | entfallen; #1086 legt eigene Werte für Gorms Taumeln an |
+
+Alle Werte sind **vorläufig**. Die Chance je Treffer (10 bis 25 %) bleibt.
+
+**Folge für die Fledermaus:** Die Reinigende Flamme macht jetzt 40 Schaden, eine Fledermaus hat 40 Leben. Eine einzige Auslösung tötet sie also immer, wenn die Flamme zu Ende brennt.
+
+**Messung der Betäubungszeit** (`dotnet run tools/stun-uptime.cs`, 10 min Dauerangriff je Zeile auf einen stehenden, unsterblichen Gegner, Seed 1; Zahlen: Anteil der Zeit betäubt):
+
+| Angriff auf den Ghul | Common 10 % | Rare 15 % | Epic 20 % | Legendary 22,5 % | Vampiric 25 % | längste am Stück | mit 1,5 s Schonzeit |
+|---|---|---|---|---|---|---|---|
+| Keule, 2 m | **24,5 %** | 35,3 % | 44 % | 46,7 % | 49,8 % | 3,8 s | 17,6 % |
+| Jagdbeil, 2 m | 16,7 % | 25,5 % | **33,1 %** | 35,3 % | 38,2 % | 3,2 s | 22,5 % |
+| Peitsche, 2 m | 18,6 % | 28,2 % | **37,2 %** | 39,8 % | 43 % | 6,6 s | 20,8 % |
+| Gewehr, 8 m | 9,3 % | **13,7 %** | 19,9 % | 21,1 % | 23 % | 2,9 s | 11,6 % |
+| Donnerbüchse, 2 m | 50,2 % | **63 %** | 69,2 % | 71,4 % | 73,4 % | 1,5 s | 35,6 % |
+| Donnerbüchse, 4 m | 31,2 % | **43,3 %** | 48,8 % | 52,2 % | 55,2 % | 1,5 s | 26,7 % |
+| Donnerbüchse, 8 m | 8,4 % | **11,9 %** | 16,8 % | 17,6 % | 19 % | 1,5 s | 9,9 % |
+| Armbrust, 8 m | 4,9 % | 7,7 % | 10,1 % | 10,9 % | **12,4 %** | 1,5 s | 12,4 % |
+| Wurfmesser, 8 m | 11,5 % | 17,2 % | 23,7 % | 25,8 % | **27,9 %** | 3,5 s | 21,5 % |
+| Peitsche und Donnerbüchse, 2 m | 59,6 % | 73,1 % | 80,8 % | 83,3 % | 85,6 % | 10,7 s | 37,1 % |
+| Keule und Wurfmesser, 2 m | 33,6 % | 46,8 % | 55,7 % | 59,2 % | 63 % | 5,5 s | 26 % |
+
+Fett ist die eigene Stufe der Waffe. Die Stufenspalten geben jeder Waffe die Chance dieser Stufe. Längste Betäubung und Schonzeit rechnen mit den eigenen Chancen der Waffen; bei zwei Waffen gilt dann: Peitsche und Donnerbüchse **75,6 %**, Keule und Wurfmesser **42,9 %** der Zeit betäubt.
+
+Der Gruftwächter kommt auf dieselben Werte, außer bei der Donnerbüchse, die ihn mit mehr Kugeln trifft:
+
+| Angriff auf den Gruftwächter | Common 10 % | Rare 15 % | Epic 20 % | Legendary 22,5 % | Vampiric 25 % | längste am Stück | mit 1,5 s Schonzeit |
+|---|---|---|---|---|---|---|---|
+| Donnerbüchse, 2 m | 53,7 % | **64,6 %** | 71,3 % | 73 % | 74,5 % | 1,5 s | 36,3 % |
+| Donnerbüchse, 4 m | 48,8 % | **59,9 %** | 66,6 % | 68,8 % | 71,3 % | 1,5 s | 34,4 % |
+| Donnerbüchse, 8 m | 23,7 % | **33,6 %** | 41 % | 43,3 % | 45,5 % | 1,5 s | 23,2 % |
+
+Die Donnerbüchse würfelt je Kugel: Ihre Betäubung reißt zwar nach 1,5 s ab, kommt aber fast mit jedem Schuss wieder. Zwei Waffen zusammen halten einen Gegner drei Viertel der Zeit fest.
+
+**Schonzeit (für #1088, hier nicht gebaut):** Eine Sperre von 0,5 bis 2 s nach dem Ende einer Betäubung hält jede einzelne Waffe bei höchstens 36 % (Donnerbüchse: jeder zweite Schuss betäubt nicht), zwei Waffen zusammen bei 36 bis 44 %; bei 1,5 s bleibt jede gemessene Zeile bei höchstens 37 %. 3 s drücken die höchsten Werte auf etwa 25 %. Vorschlag: 1,5 s wie die geplante Schonzeit des Taumelns.
+
+**Report und Bot-Läufe:** Der Balance-Report rechnet keine Statuseffekte ein, und kein Bot-Modus zählt sie; neu gemessen ist nur die Betäubungszeit.
+
+**Offen:** Ein Lauf im Spiel steht aus.
 
 ### Runde 6 – 24.12.2026 (vor Release 0.14.0, Issue #1515, kein Wert geändert)
 
@@ -136,7 +267,7 @@ Ergebnis hier eintragen, neueste Runde oben.
 | `whip.angle`, `.coneStartBehind` | 50 → 26, 0,6 → 2 | #1044 | Mensch: „sehr stark“ |
 | `stakeCrossbow.damage` | 100 → 180 | #1046 | Mensch: „viel zu schwach“ |
 | `variants.ghoul.healthFactor` | 2 → 2,5 | #1043 | Mensch: starker Ghul zu schwach |
-| `combo.window`, `.damageMultiplier` | neu 1,5 s, ×1,5 (bis 24.12.2026 ×2) | #1016 | zweiter Treffer der anderen Hand ist kritisch |
+| `combo.window`, `.damageMultiplier` | neu 1,5 s, ×1,5 (bis 24.12.2026 ×2) | #1016 | zweiter Treffer der anderen Hand ist kritisch (nach 0.14.0 ersetzt, #1593) |
 | `player.attackBufferWindow` / `rangedPutAwayBuffer` / `reloadDashBuffer` | neu 0,2 s / 0,2 (Anteil der Wartezeit) / 0,75 s | #1024, #1146, #1281 | Eingabe vormerken; Wartezeit nur in der Hand; fast fertiges Nachladen bleibt |
 | `player.emptyLevelSpeedFactor` | neu 1,5 | #978 | Rückwege ohne Gegner |
 | `cryptWarden.*`, `experience.cryptWarden`, `difficulty.cryptWardenCost` / `…RoomsBeforeBoss` | neu (300 Leben, 40 Schaden, Lichtring; 60 EP; 8 / 2) | #940, #1331, #1332 | neuer Gegner |
@@ -838,7 +969,7 @@ Jedes Ziel sagt, wofür es da ist und woran man es misst. **„vorläufig“** =
 | Keule | Langsamer, schwerer Schlag mit Rückstoß: hält Gegner auf Abstand. Beleg: 2 Treffer je Ghul. | Berechnung 91 Schaden/s; kein Bot-Modus | vorläufig |
 | Jägeraxt | Breiter Bogen (150°) gegen Gruppen, dafür langsam. Beleg: Bot räumt so viel wie die Klinge. | Bot 3,0 (Mittel 3,11, Streuung 0,88); Berechnung 100 Schaden/s | vorläufig |
 | Peitsche | Reichweite (6) und Heranziehen statt Wucht. Beleg: Bot knapp unter der Klinge (er zieht nicht), Effekt etwa alle 3,5 s. | Bot 2,5 (Mittel 2,56); Berechnung 64 Schaden/s, 0,29 Effekte/s | vorläufig |
-| Pistole | Startwaffe auf Distanz: Kopfschuss lohnt (x3), Nachladen kostet. Beleg: Bot räumt weniger als die Nahkämpfer. | Bot 2,0 (Mittel 2,30, Streuung 1,13); Berechnung 50 Schaden/s | vorläufig |
+| Pistole | Startwaffe auf Distanz: Kopfschuss lohnt (seit #1551: Krit-Schaden 150 %, vorher x3), Nachladen kostet. Beleg: Bot räumt weniger als die Nahkämpfer. | Bot 2,0 (Mittel 2,30, Streuung 1,13); Berechnung 50 Schaden/s | vorläufig |
 | Gewehr | Genauer, langsamer Schuss mit Durchschlag; Kopfschuss tötet einen Ghul. Betäubung löst aus und ist erkennbar. | Berechnung 57 Schaden/s, 0,11 Effekte/s; Tester: 16 m unverändert 0,161 | Stun erkennbar: Urteil des Menschen zum Bild (#884, 2026-11-30), kein Urteil über Stärke oder Häufigkeit; Stärke vorläufig |
 | Donnerbüchse | Starke Waffe auf kurze Distanz; **der Effekt gilt je Kugel**, das ist gewollt („ein Bonus für eine Donnerbüchse mit Effekt“, Mensch, 2026-11-30). Beleg: Tester-Zahlen unten. | Effekt je Schuss 0,43 bei 4 m, 0,30 bei 6 m, im Nahbereich bis 0,77 (neun Kugeln, 1−0,85⁹); Berechnung etwa 0,24 Effekte/s bei 4 m | Kugelregel: Urteil des Menschen; Stärke vorläufig |
 | Pflockarmbrust | Seltene Waffe: ein Schuss, hoher Schaden, Durchschlag durch eine Reihe. Beleg: tötet einen Ghul mit einem Treffer. | Bot 2,0 (Mittel 2,10, Streuung 1,21), der Bot reiht keine Gegner auf; Berechnung 33 Schaden/s mal Reihe | vorläufig |
@@ -852,7 +983,7 @@ Jedes Ziel sagt, wofür es da ist und woran man es misst. **„vorläufig“** =
 | Silberrosenkranz | Jede Tötung heilt 3: belohnt Rudelkämpfe. Beleg: Berechnung etwa 290 Heilung je Ebene bei 97 Gegnern. | Wert aus ADR 0005 (Wert des Menschen) | Wert: Entscheidung des Menschen; Ziel vorläufig |
 | Schnellzieh-Holster | Fernwaffen laden 30 % schneller: Waffenwahl für Schützen. Beleg: Nachladezeit mal 0,7 (Berechnung). | **nicht gemessen** | vorläufig |
 | Klingenparade | Nahkampf zerschlägt Blutbolzen: ein Gegenmittel gegen Fernangriffe. Beleg: Test, kein Report. | **nicht gemessen** | vorläufig |
-| Jägerauge | Kopfschüsse 50 % stärker: belohnt Zielen. Beleg: Berechnung (Pistole x3 wird x4,5). | **nicht gemessen** | vorläufig |
+| Jägerauge | +50 Prozentpunkte Krit-Schaden bei Kopftreffern (#1551): belohnt Zielen. Beleg: Berechnung (150 % wird 200 %). | **nicht gemessen** | vorläufig |
 | Blutegel (Item) | Heilt 5 % des ausgeteilten Schadens: soll Heilung bringen, ohne die Fläschchen zu ersetzen. Beleg: Berechnung 5 % von etwa 12 768 = etwa 640 Leben je Ebene, wenn von Anfang an getragen. | **Offen:** das ist mehr als doppelt so viel wie die Fläschchen (285) | vorläufig |
 | Aschenherz | Einmal Tod abwenden (30 Leben): ein Sicherheitsnetz. Beleg: Test, kein Report. | **nicht gemessen** | vorläufig |
 | Blutfläschchen | Hauptquelle der Heilung: 30 Leben, im Schnitt etwa das Dreifache des Maximums je Ebene. Beleg: Report „Healed / max health“. | 2,85 | vorläufig |
@@ -951,7 +1082,7 @@ Weitere Änderungen unterbleiben, weil Messung und Ziel nicht auseinanderlaufen 
 | `throwingKnives.magazineSize` | – | 3 (**vorläufig**) | eine Hand voll Messer; wer nicht vorhält, hat zwei weitere Würfe, bevor nachgeladen wird |
 | `throwingKnives.reloadTime` | – | 2 s (**vorläufig**) | zwischen Donnerbüchse (1,8 s) und Gewehr (2,5 s); deutlich unter der Armbrust (3 s), weil drei Würfe mit Flugzeit schon langsam sind |
 | `throwingKnives.range` | – | 40 m (**vorläufig**) | so weit fliegt ein Messer, dann ist es weg (1,3 s Flug). Unter Armbrust (60 m) und Gewehr (80 m): auf diese Entfernung trifft man ein bewegtes Ziel ohnehin kaum |
-| `throwingKnives.headshotMultiplier` | – | 2 (**vorläufig**) | wie die Armbrust; Gorms Kopf zählt wie bei jeder Fernwaffe |
+| `throwingKnives.headshotMultiplier` | – | 2 (**vorläufig**; mit #1551 entfallen) | wie die Armbrust; Gorms Kopf zählt wie bei jeder Fernwaffe |
 | `throwingKnives.pierce` | – | 0, fest | ein Messer bleibt im ersten Treffer stecken. Ein Wert über 0 wird abgelehnt |
 | `throwingKnives.pellets` / `spread` | – | 1 / 0 | ein Messer je Wurf, gerade aus |
 | `knifeFlight.stuckMax` | – | 24 (**vorläufig**) | so viele Messer bleiben in Wänden und Körpern stecken; beim nächsten verschwindet das älteste. Wirkt erst mit der Darstellung (Teil 2) |
@@ -974,7 +1105,7 @@ Weitere Änderungen unterbleiben, weil Messung und Ziel nicht auseinanderlaufen 
 | `stakeCrossbow.reloadTime` | – | 3 s (**vorläufig**) | „langsam“ aus dem Issue: langsamer als jede andere Fernwaffe (Gewehr 2,5 s, Donnerbüchse 1,8 s) |
 | `stakeCrossbow.cooldown` | – | 0,5 s (**vorläufig**) | wirkt kaum, weil nach jedem Schuss nachgeladen wird; wie die Donnerbüchse, die auch nur einen Schuss hält |
 | `stakeCrossbow.range` | – | 60 m (**vorläufig**) | weit wie für lange Gänge, aber unter dem Gewehr (80 m), das die Waffe für gezielte Fernschüsse bleibt |
-| `stakeCrossbow.headshotMultiplier` | – | 2 (**vorläufig**) | weniger als das Gewehr (3), weil der Pflock schon den Körper durchschlägt; Gorms Kopf zählt wie bei jeder Fernwaffe |
+| `stakeCrossbow.headshotMultiplier` | – | 2 (**vorläufig**; mit #1551 entfallen) | weniger als das Gewehr (3), weil der Pflock schon den Körper durchschlägt; Gorms Kopf zählt wie bei jeder Fernwaffe |
 | `stakeCrossbow.pellets` / `spread` | – | 1 / 0 | ein Pflock, gerade aus |
 
 `damage`, `pierce` und `spread` dürfen 0 sein, aber nicht negativ; `spread` höchstens 90. Alle anderen Werte müssen größer als 0 sein. Sonst warnt der Lader und nimmt den Standardwert.
@@ -989,12 +1120,12 @@ Weitere Änderungen unterbleiben, weil Messung und Ziel nicht auseinanderlaufen 
 
 | Wert | vorher | nachher | warum |
 |---|---|---|---|
-| `items.huntersEyeHeadshot` | – | 0,5 = Kopftreffer +50 % | Wert aus dem Issue. Er multipliziert zusätzlich zum Kopfbonus der Waffe und gilt auch an Gorms Kopf (**vorläufig**). |
+| `items.huntersEyeCritDamage` (bis #1551 `huntersEyeHeadshot`) | – | 0,5 = +50 Prozentpunkte | Wert aus dem Issue. Er wird seit #1551 zum Krit-Schaden addiert (vorher mit dem Kopfbonus malgenommen) und gilt auch an Gorms Kopf (**vorläufig**). |
 | `items.leech.share` | – | 0,05 = 5 % des Schadens heilen | Wert aus dem Issue. Gleicher Weg wie der Waffeneffekt Leech (2,5 %); Bruchteile sammeln sich gemeinsam. Jeder gezählte Treffer heilt, auch Brennpulse und jede Kugel der Donnerbüchse (**vorläufig**). |
 | `items.ashenHeartHealth` | – | 30 Leben nach der Rettung | Wert aus dem Issue, höchstens das Höchstleben |
 | Parry Shield | – | kein Wert | Der Hieb zerschlägt jeden Blutbolzen im Kegel der Waffe (Reichweite und Winkel der Waffe). |
 
-`huntersEyeHeadshot` und `leech.share` dürfen 0 sein, aber nicht negativ; `leech.share` höchstens 1. `ashenHeartHealth` muss mindestens 1 sein. Sonst warnt der Lader und nimmt den Standardwert.
+`huntersEyeCritDamage` und `leech.share` dürfen 0 sein, aber nicht negativ; `leech.share` höchstens 1. `ashenHeartHealth` muss mindestens 1 sein. Sonst warnt der Lader und nimmt den Standardwert.
 
 **Report und Bot-Läufe:** für diesen Schritt nicht gelaufen. Kein Bot-Modus nimmt Items.
 
@@ -1063,6 +1194,8 @@ Der Wert muss größer als 0 sein; liegt er außerhalb, warnt der Lader und nimm
 | `statusEffects.stun.seconds` | – | 0,5 s (höchstens 5, **vorläufig**) | Wert aus dem Issue: lang genug, um einen Ghul aus dem Ausholen zu reißen, zu kurz, um einen Gegner wehrlos zu halten. |
 | `statusEffects.stun.gormStaggerSeconds` | – | 0,2 s (nie länger als `seconds`, **vorläufig**) | Wert aus dem Issue: Der Boss soll nur kurz stocken. Ist er länger als `seconds`, nimmt der Lader für beide die Standardwerte. |
 | `statusEffects.stun.gormImmuneSeconds` | – | 5 s (höchstens 60, **vorläufig**) | Wert aus dem Issue: Gorm lässt sich nicht im Dauertakt festhalten. Die Immunität beginnt schon mit dem Taumeln. |
+
+> Seit #1594 (24.12.2026) gibt es `gormStaggerSeconds` und `gormImmuneSeconds` nicht mehr, und Gorm taumelt nicht.
 
 Alle drei Werte müssen größer als 0 sein; liegt einer außerhalb, warnt der Lader und nimmt den Standardwert.
 
@@ -1415,17 +1548,102 @@ Der Trefferbereich folgt dem Bild: Der Hieb trifft, wenn die Laterne den Körper
 
 Der Wächter läuft bis `attackReach` heran (Test `The_warden_walks_up_to_its_attack_reach_and_the_blow_lands_there`); `ringTriggerRange` (5 m) und sein Körperradius (0,5 m, zusammen 0,85 m) stehen dem nicht im Weg.
 
-## Combo beider Hände (#1016, vorläufig)
+## Mehrfach-Kill (#1015, vorläufig)
 
-Trifft ein Spieler denselben Gegner erst mit der einen Hand (Nahkampf oder Fernkampf) und innerhalb des Fensters mit der anderen, ist der zweite Treffer kritisch. Er verbraucht die Markierung. Werte unter `combo`, Startwerte bis zum Spieltest.
+Tötet ein Angriff (Hieb, Peitschenschlag, Messerwurf, Schuss mit allen Kugeln) mehrere Gegner, geben alle zusammen mehr Erfahrung. Werte unter `experience`, Stufen vom Menschen festgelegt (24.12.2026). Die Reinigende Flamme zählt nicht.
+
+| Wert | Standard | gilt für |
+|---|---|---|
+| `doubleKillBonus` | 0,25 | 2 Kills mit einem Angriff |
+| `tripleKillBonus` | 0,5 | 3 und 4 Kills |
+| `multiKillBonus` | 0,75 | ab 5 Kills |
+
+Zwei Ghule mit einem Hieb: 75 statt 60 EP, drei: 135 statt 90, fünf: 263 statt 150 (gerundet einmal je Angriff). Der Balance-Report rechnet die Erfahrung ohne diesen Bonus. Mit dem Bonus der Combo (#1593) wird er nicht addiert, der höhere gilt.
+
+## Combo beider Hände (#1593, vorläufig)
+
+Jeder Treffer mit der anderen Hand zählt eins hoch, dieselbe Hand zweimal bricht ab. Ab einer Stufe gibt jeder Kill mehr Erfahrung. Die ganze Regel: [Wiki, Waffen](wiki/waffen.md#kombo-beider-hände-ist-so). Werte unter `combo`, Stufen vom Menschen festgelegt (24.12.2026).
 
 | Wert | Standard | Bedeutung |
 |---|---|---|
-| `window` | 1,5 | Sekunden vom ersten zum zweiten Treffer (90 Ticks; der letzte zählt noch) |
-| `damageMultiplier` | 1,5 | Faktor des zweiten Treffers, zusätzlich zu Kopftreffer, Aufladen, Markierung und Deckung; 1 = kein Bonus |
+| `extraTime` | 1 | Sekunden zusätzlich zu den Wartezeiten beider Waffen in der Hand |
+| `firstTierHits` / `firstTierBonus` | 5 / 0,25 | ab 5 Treffern 25 % mehr Erfahrung je Kill |
+| `secondTierHits` / `secondTierBonus` | 10 / 0,5 | ab 10 Treffern 50 % |
+| `thirdTierHits` / `thirdTierBonus` | 15 / 0,75 | ab 15 Treffern 75 % |
 
-**Fenster 1,5 s:** Nahkampf und Fernkampf haben eigene Tasten und eigene Abklingzeiten, die zweite Hand ist also in der Regel sofort bereit. Selbst wenn sie gerade erst benutzt wurde, liegen alle Abklingzeiten darunter (Klinge 0,4 s, Pistole und Peitsche 0,7 s, Axt 0,8 s, Messer 1 s, Büchse 1,4 s), und ein voll aufgeladener Schlag passt hinein (Klinge 1 s, Axt 1,2 s). Nur eine leere Waffe mit langem Nachladen (Donnerbüchse 1,8 s, Armbrust 3 s) schafft es nicht.
+**Zeit:** Mit Klinge und Pistole sind das 0,4 + 0,7 + 1 = 2,1 s, mit Axt und Rifle 3,2 s, mit Klinge und Armbrust 1,9 s und beim Nachladen 3 s dazu. Eine Waffe mit einem Schuss (Donnerbüchse 1,8 s, Armbrust 3 s Nachladen) hält die Combo also, wenn das Nachladen gleich beginnt.
 
-**Faktor 1,5 (Entscheidung vom 24.12.2026, nach dem Film zur Anzeige):** Der Mensch wörtlich: „Die doppelkombo sollte 1,5x damage machen.“ Vorher war es 2, der kleinste Kopftreffer-Faktor, den eine Waffe hat (Armbrust, Messer). Folge: Ein Ghul (100) fällt nach zwei gemischten Körpertreffern nicht mehr (Pistole 35 + Klinge 60 = 95, umgekehrt 40 + 53 = 93), er braucht drei.
+**Was wegfällt:** Bis 24.12.2026 war der zweite Treffer der anderen Hand auf denselben Gegner innerhalb von 1,5 s kritisch und machte 150 % Schaden (#1016). Wer immer abwechselte, machte damit rund 25 bis 47 % mehr Schaden; das ist ersatzlos weg, kritisch trifft nur noch, wer den Kopf trifft (Gaben dafür: #1551).
 
-**Wirkung:** Wer jeden Treffer abwechselt, verstärkt jeden zweiten. Bei gleich starken Waffen sind das 25 % mehr Schaden, bei ungleichen mehr, wenn die stärkere Hand den zweiten Treffer setzt, aber immer unter 50 % (Pistole, dann Klinge: 27 %; Klinge, dann Armbrust: 41 % am Körper, 45 % in den Kopf, 47 % in den Kopf mit Hunter's Eye). Spitzenwerte: Pistole in den Kopf 158, voll geladene Axt 240, Armbrust in den Kopf 540 (bei Gorm 405). Balance-Report vorher und nachher gleich (er schätzt die Kampfzeit mit der Klinge allein).
+**Messung (24.12.2026, Werte oben):**
+
+- **Balance-Report** (500 Ebenen, ohne jeden Bonus gerechnet, deshalb vorher und nachher gleich): 2646 EP je Ebene im Mittel, Stufe 9,25.
+- **Kampf-Bot mit beiden Händen**, `BotRun fight --seeds 1..12 --weapon blade,axe,whip --both-hands`: Er eröffnet mit der Pistole und wechselt dann ab; während des Nachladens schlägt er weiter und bricht die Combo damit oft selbst. „Nur Kills“ und „Mehrfach-Kill“ sind der Stand vor diesem Umbau, „Combo“ kommt dazu.
+
+| Waffe | nur Kills | + Mehrfach-Kill | + Combo | Kills auf Stufe 0 / 1 / 2 / 3 | längste Combo |
+|---|---|---|---|---|---|
+| Klinge | 9580 EP | 50 | 2648 (+27,5 %) | 100 / 128 / 94 / 24 | 25 |
+| Jagdaxt | 10460 EP | 75 | 2483 (+23,6 %) | 122 / 160 / 78 / 18 | 27 |
+| Peitsche | 11010 EP | 100 | 2695 (+24,3 %) | 138 / 144 / 97 / 19 | 32 |
+
+- **Einordnung:** Rund ein Viertel mehr Erfahrung. Hochgerechnet auf die Ebene aus dem Report sind das etwa 3300 statt 2646 EP, also Stufe 11 statt 9 bis 10 (ab Stufe 10 kostet eine Stufe doppelt so viel). Die Obergrenze, jeder Kill auf der dritten Stufe, läge bei 4630 EP oder etwa Stufe 13. Der Bot stirbt in jedem Lauf nach 1 bis 2 Minuten (4 bis 5 geräumte Räume); wie lang die Combo in einem ganzen Lauf und bei einem Menschen hält, zeigt erst der Spieltest.
+
+## Kisten nur in Schatz- und Geheimräumen (#1568)
+
+Spieltest: „Kisten droppen häufig nichts und spawnen, wo sie nicht mehr spawnen sollten“. Urteil zu den Kampfräumen: „Ja, nur dort“.
+
+- Kisten stehen nur noch in Schatz- und Geheimräumen. `combatRoomChance` und der Block `chests.combat` sind entfallen; alte Dateien bekommen dafür eine Warnung.
+- `chests.equipmentChance.common` 0,3 → **1**: Jede Kiste gibt ein Stück.
+- Ist im Vorrat ab der Stufe des Inhalts nichts mehr da, gibt die Kiste ein Stück aus der nächsten Stufe darunter. Leer bleibt sie nur, wenn der Vorrat bis zu ihrer höchsten Stufe ganz leer ist.
+
+Balance-Report über die Seeds 1 bis 200 (alle Kisten geöffnet, Gorm getötet):
+
+| Je Ebene | vorher | nachher |
+|---|---|---|
+| Kisten (min / Median / max, Mittel) | 3 / 5 / 9, 4,99 | 3 / 3 / 3, 3,00 |
+| Stücke (Mittel; Verteilung) | 3,83; 3 Stück: 34, 4 Stück: 166 | 4,00; 4 Stück: 200 |
+| Geöffnete Kisten ohne Stück | 433 von 997 (43 %) | 0 von 600 |
+| Ebenen ohne Kiste | 0 von 200 | 0 von 200 |
+
+**Schwäche:** Mit den Standardwerten hat jede Ebene gleich viele Kisten (zwei Schatzräume mit je einer und ein Geheimraum) und damit gleich viele Stücke. Mehr Streuung gäbe `treasureChestsMax`; ab der vierten Kiste deckelt aber `loot.piecesPerLevelMax` die Stücke, und eine Kiste mit Common-Inhalt bliebe leer.
+
+## Krit-Schaden statt Kopf-Faktoren (#1551, vorläufig)
+
+Seit #1551 haben die Waffen keine eigenen Kopf-Faktoren mehr (`headshotMultiplier`, `gorm.headMultiplier` entfallen). Ein Kopftreffer macht den Krit-Schaden des angreifenden Spielers: `player.critDamage` 1,5, plus `boons.critDamage` 0,25 je Boon „Precision“, plus `items.huntersEyeCritDamage` 0,5 mit Hunter's Eye – addiert, einmal angewandt, einmal gerundet. Alle Werte vorläufig.
+
+**Schaden je Kopftreffer** (ohne Schadens-Boon; Donnerbüchse je Kugel):
+
+| Waffe | Körper | Kopf vorher | Kopf 0 / 1 / 3 Boons | mit Hunter's Eye vorher → nachher |
+|---|---|---|---|---|
+| Pistole | 35 | 105 | 53 / 61 / 79 | 158 → 70 |
+| Gewehr | 80 | 240 | 120 / 140 / 180 | 360 → 160 |
+| Armbrust | 180 | 360 | 270 / 315 / 405 | 540 → 360 |
+| Wurfmesser | 90 | 180 | 135 / 158 / 203 | 270 → 180 |
+| Donnerbüchse | 12 | 12 | 18 / 21 / 27 | 18 → 24 |
+
+**Kopftreffer bis zum Tod**, je Zelle: vorher → nachher mit 0 / 1 / 3 Boons:
+
+| Waffe | Ghul (100) | Starker Ghul (250) | Gorm (3600) |
+|---|---|---|---|
+| Pistole | 1 → 2 / 2 / 2 | 3 → 5 / 5 / 4 | 68 → 68 / 60 / 46 |
+| Gewehr | 1 → 1 / 1 / 1 | 2 → 3 / 2 / 2 | 30 → 30 / 26 / 20 |
+| Armbrust | 1 → 1 / 1 / 1 | 1 → 1 / 1 / 1 | 14 → 14 / 12 / 9 |
+| Wurfmesser | 1 → 1 / 1 / 1 | 2 → 2 / 2 / 2 | 27 → 27 / 23 / 18 |
+| Donnerbüchse (alle 9 Kugeln am Kopf) | 1 → 1 / 1 / 1 | 3 → 2 / 2 / 2 | 23 → 23 / 20 / 15 |
+
+Der Gruftwächter fehlt in der Tabelle: Er hat keine Kopfzone, jeder Treffer zählt als Körper (`CryptWarden.ZoneAt`). Krit-Schaden ändert an ihm nichts.
+
+Gorm bleibt ohne Boons genau gleich (vorher ×1,5 auf seinem Kopf, jetzt ×1,5 über den Spielerwert). Am stärksten trifft die Änderung die Pistole (Ghul zwei statt ein Kopftreffer, so gewollt) und Hunter's Eye, das vorher mit dem Kopf-Faktor malgenommen wurde.
+
+**Messung vorher/nachher (25.12.2026, Zahlen des Testers zu PR #1645):** `main` 013a1d65 gegen PR-Stand 62620b4f, beide mit #1573. Der Balance-Report ist bis auf die Laufzeit gleich; die Änderung trifft nur den Kampf. Kampf-Bot, Seeds 1–6: Alle 72 Läufe gewonnen. Die geräumten Kampfräume sind je Seed und Waffe vorher und nachher gleich: Seed 1 bis 6 = 6/12, 5/13, 5/14, 4/14, 5/12, 6/13 (31 von 78 je Waffe).
+
+| Waffe (6 Läufe) | Zeit vorher → nachher | erlittener Schaden | Summe Level |
+|---|---|---|---|
+| Klinge | 873 s → 873 s | 78 → 78 | 23 → 23 |
+| Axt | 862 s → 841 s (−2,5 %) | 100 → 80 | 23 → 21 |
+| Peitsche | 1055 s → 1067 s (+1,1 %) | 60 → 60 | 22 → 22 |
+| Pistole | 1190 s → 1240 s (+4,2 %) | 118 → 60 | 20 → 20 |
+| Gewehr | 1195 s → 1177 s (−1,5 %) | 120 → 140 | 22 → 21 |
+| Armbrust | 1278 s → 1276 s (−0,2 %) | 150 → 150 | 22 → 22 |
+
+Nahkampf macht nie kritischen Schaden; seine Abweichung (bis 2,5 %) kommt aus der anderen Boon-Auswahl (fünf statt vier im Vorrat, der Bot nimmt das erste Angebot). Darüber liegt nur die Pistole (+4,2 %), bei 6 Läufen ein schwacher Hinweis. Raumzahl und Siegquote unterscheiden die Stände nicht. Das Gewehr hat der Tester dafür in Wegwerf-Kopien ergänzt; seither wählt man es mit `--weapon rifle` (nicht in `all`).

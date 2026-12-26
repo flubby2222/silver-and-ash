@@ -26,13 +26,27 @@ internal interface IEnemy : ITarget
     bool IsOut { get; }
 
     /// <summary>
-    /// True in the tick it comes out: its own tick, after the world's checks, makes it <see cref="IsOut"/> (issue #987 -
-    /// the world looks once more where the players are). Never for an enemy that never hides (Gorm).
+    /// True in the tick it comes out: its own tick, after the world's checks, makes it <see cref="IsOut"/>. No rule asks
+    /// for it since issue #1573 (an enemy stays where it comes out). Never for an enemy that never hides (Gorm).
     /// </summary>
     bool ComesOutThisTick { get; }
 
+    /// <summary>
+    /// True if it is after <paramref name="player"/>: it has seen them, or it was hit and has not chosen a target yet
+    /// (a blow that knocks it back or stuns it does not let it look around). It stays so until that player dies. Whether
+    /// it still sleeps the world knows (<see cref="GameWorld.IsAsleep"/>). No travel from the map while somebody is
+    /// after you (issue #980).
+    /// </summary>
+    bool HasNoticed(Player player);
+
     /// <summary>The status effects it carries (issue #504); the world counts them down every tick.</summary>
     StatusEffects Status { get; }
+
+    /// <summary>
+    /// Its stagger from a charged melee blow (issue #1086); the world starts it and counts it down every tick, the enemy only
+    /// asks whether it staggers. How long: its row in <see cref="WeightClasses"/>.
+    /// </summary>
+    Stagger Stagger { get; }
 
     /// <summary>
     /// Where it is drawn (issue #506: the status display follows it): sunk into the floor or the ceiling while it is

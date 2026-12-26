@@ -75,6 +75,14 @@ public static class LevelGenerator
 
     private static RoomSide Opposite(RoomSide side) => (RoomSide)(((int)side + 2) % 4);
 
+    // A cell of the level being built as one number: X in the upper half, Z in the lower. A level is a few dozen rooms
+    // around its start room at 0/0, far inside the 32767 cells either way that fit.
+    private static int CellKey(int x, int z) => (x << 16) | (z & 0xFFFF);
+
+    private static int CellX(int key) => key >> 16;
+
+    private static int CellZ(int key) => (short)key;
+
     /// <summary>One way a template can lie: turned 0-3 quarter turns, mirrored or not. Cells are template cells.</summary>
     private sealed class Variant
     {
@@ -98,12 +106,35 @@ public static class LevelGenerator
 
             // The room claims its floor and every cell around it, even outside the template: so two rooms
             // can share a wall, but floor never touches floor of another room (not even diagonally).
-            Claimed = floor.SelectMany(cell =>
-                    from dx in new[] { -1, 0, 1 }
-                    from dz in new[] { -1, 0, 1 }
-                    select (cell.X + dx, cell.Z + dz))
-                .Distinct()
-                .ToList();
+            Claimed = ClaimedBy(floor);
+
+            // Fitting and CorridorsBetween ask for the door slots of one side over and over (issue #1620).
+            DoorsBySide = Enum.GetValues<RoomSide>()
+                .Select(side => template.DoorSlots.Where(door => door.Side == side).ToArray())
+                .ToArray();
+        }
+
+        // Every floor cell and the cells around it, each once, in the order the floor cells are listed (plain loops:
+        // every level builds every variant anew).
+        private (int X, int Z, bool Floor)[] ClaimedBy(List<(int X, int Z)> floor)
+        {
+            var seen = new HashSet<(int X, int Z)>();
+            var claimed = new List<(int X, int Z, bool Floor)>();
+            foreach (var (x, z) in floor)
+            {
+                for (var dx = -1; dx <= 1; dx++)
+                {
+                    for (var dz = -1; dz <= 1; dz++)
+                    {
+                        if (seen.Add((x + dx, z + dz)))
+                        {
+                            claimed.Add((x + dx, z + dz, FloorSet.Contains((x + dx, z + dz))));
+                        }
+                    }
+                }
+            }
+
+            return [.. claimed];
         }
 
         public RoomTemplate Template { get; }
@@ -114,7 +145,11 @@ public static class LevelGenerator
 
         public HashSet<(int X, int Z)> FloorSet { get; }
 
-        public IReadOnlyList<(int X, int Z)> Claimed { get; }
+        /// <summary>The claimed cells (template cells), each with whether it is floor of this room.</summary>
+        public (int X, int Z, bool Floor)[] Claimed { get; }
+
+        /// <summary>The door slots of the template by side (index = <see cref="RoomSide"/>), in template order.</summary>
+        public DoorSlot[][] DoorsBySide { get; }
 
         public static IEnumerable<Variant> AllOf(RoomTemplate template)
         {
@@ -130,10 +165,14 @@ public static class LevelGenerator
     /// <summary>A variant at a place in the level being built (offset = level cell of the template's corner).</summary>
     private sealed record Placement(Variant Variant, int OffsetX, int OffsetZ)
     {
+        private DoorSlot[]? _slots;
+
         public bool IsFloorAt(int x, int z) => Variant.FloorSet.Contains((x - OffsetX, z - OffsetZ));
 
-        public IEnumerable<DoorSlot> Slots => Variant.Template.DoorSlots
-            .Select(slot => slot with { X = slot.X + OffsetX, Z = slot.Z + OffsetZ });
+        /// <summary>The door slots in level cells; built on the first request, as most placements are only tried.</summary>
+        public DoorSlot[] Slots => _slots ??= Variant.Template.DoorSlots
+            .Select(slot => slot with { X = slot.X + OffsetX, Z = slot.Z + OffsetZ })
+            .ToArray();
     }
 
     /// <summary>A free door slot of a placed room: here another room may be joined.</summary>
@@ -142,7 +181,8 @@ public static class LevelGenerator
     private sealed class Builder(Dictionary<RoomKind, List<Variant>> catalog, Random random, LayoutBalance layout)
     {
         private readonly List<Placement> _rooms = [];
-        private readonly Dictionary<(int X, int Z), (int Room, bool Floor)> _claimed = [];
+        // By cell, packed into one number (CellKey): asked a hundred thousand times per level (issue #1620).
+        private readonly Dictionary<int, (int Room, bool Floor)> _claimed = [];
         private readonly List<OpenSlot> _open = [];
         private readonly List<LevelDoor> _doors = [];
         private int _loops;
@@ -174,10 +214,10 @@ public static class LevelGenerator
         public GeneratedLevel ToLevel(int seed)
         {
             // Shift everything so the level starts at 0/0 with a ring of wall around it.
-            var minX = _claimed.Keys.Min(cell => cell.X) - 1;
-            var minZ = _claimed.Keys.Min(cell => cell.Z) - 1;
-            var width = _claimed.Keys.Max(cell => cell.X) - minX + 2;
-            var depth = _claimed.Keys.Max(cell => cell.Z) - minZ + 2;
+            var minX = _claimed.Keys.Min(CellX) - 1;
+            var minZ = _claimed.Keys.Min(CellZ) - 1;
+            var width = _claimed.Keys.Max(CellX) - minX + 2;
+            var depth = _claimed.Keys.Max(CellZ) - minZ + 2;
 
             var cells = new Cell[width, depth];
             for (var x = 0; x < width; x++)
@@ -594,15 +634,30 @@ public static class LevelGenerator
         {
             foreach (var variant in catalog[RoomKind.Corridor])
             {
-                foreach (var first in variant.Template.DoorSlots.Where(door => door.Side == Opposite(start.Side)))
+                foreach (var first in variant.DoorsBySide[(int)Opposite(start.Side)])
                 {
-                    var corridor = new Placement(variant, start.X - first.X, start.Z - first.Z);
-                    if (corridor.Slots.Any(door => door.X == end.X && door.Z == end.Z && door.Side == Opposite(end.Side)))
+                    var offsetX = start.X - first.X;
+                    var offsetZ = start.Z - first.Z;
+                    if (HasDoor(variant, end.X - offsetX, end.Z - offsetZ, Opposite(end.Side)))
                     {
-                        yield return corridor;
+                        yield return new Placement(variant, offsetX, offsetZ);
                     }
                 }
             }
+        }
+
+        // True if the template of 'variant' has a door slot on its cell (x, z) facing 'side'.
+        private static bool HasDoor(Variant variant, int x, int z, RoomSide side)
+        {
+            foreach (var door in variant.DoorsBySide[(int)side])
+            {
+                if (door.X == x && door.Z == z)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // A corridor whose two ends meet free door slots of two different rooms.
@@ -642,7 +697,7 @@ public static class LevelGenerator
             var result = new List<Placement>();
             foreach (var variant in catalog[kind])
             {
-                foreach (var entrance in variant.Template.DoorSlots.Where(door => door.Side == Opposite(side)))
+                foreach (var entrance in variant.DoorsBySide[(int)Opposite(side)])
                 {
                     var placement = new Placement(variant, x - entrance.X, z - entrance.Z);
                     if (!Collides(placement))
@@ -674,14 +729,13 @@ public static class LevelGenerator
         // door's wall line and only meet there - wall on wall.
         private bool Collides(Placement placement)
         {
-            foreach (var (cellX, cellZ) in placement.Variant.Claimed)
+            foreach (var (cellX, cellZ, floor) in placement.Variant.Claimed)
             {
                 var x = cellX + placement.OffsetX;
                 var z = cellZ + placement.OffsetZ;
-                var floor = placement.IsFloorAt(x, z);
 
                 // Sharing a wall is fine; floor on a cell another room claims is not.
-                if (_claimed.TryGetValue((x, z), out var other) && (floor || other.Floor))
+                if (_claimed.TryGetValue(CellKey(x, z), out var other) && (floor || other.Floor))
                 {
                     return true;
                 }
@@ -698,10 +752,9 @@ public static class LevelGenerator
             var loopSlots = LoopSlots(placement, entranceCell).ToList();
             _rooms.Add(placement);
 
-            foreach (var (cellX, cellZ) in placement.Variant.Claimed)
+            foreach (var (cellX, cellZ, floor) in placement.Variant.Claimed)
             {
-                var cell = (cellX + placement.OffsetX, cellZ + placement.OffsetZ);
-                _claimed.TryAdd(cell, (index, placement.IsFloorAt(cell.Item1, cell.Item2)));
+                _claimed.TryAdd(CellKey(cellX + placement.OffsetX, cellZ + placement.OffsetZ), (index, floor));
             }
 
             if (entrance is not null)

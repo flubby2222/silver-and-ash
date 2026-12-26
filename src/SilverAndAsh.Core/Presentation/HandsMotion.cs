@@ -43,6 +43,7 @@ public sealed class HandsMotion
     private readonly KnifeThrowClock _knifeThrow = new();
     private readonly LongWeaponRecoilClock _longRecoil = new();   // the kick of the rifle and the blunderbuss (issue #878)
     private readonly AxeStrike _axe = new();              // the strike of the hunter's axe (issue #1103)
+    private readonly BladeThrust _blade = new();          // the thrust of the silver blade (issue #1583)
     private float _recoil = 1f;     // 0 = shot fired, 1 = settled
     private float _bobPhase;
     private float _bobStrength;
@@ -139,6 +140,18 @@ public sealed class HandsMotion
     public FistArm Fist(Vector3 forearmPivot) => FistGrip.Hold(_axe.Pose, AxeStrike.Rest, Tremble, forearmPivot);
 
     /// <summary>
+    /// The grip of the weapon that thrusts (<see cref="MeleeModelFiles.Thrusts"/>: the silver blade), as of the last <see cref="Step"/>, trembling
+    /// when fully charged, without the soft movements (<see cref="BladeThrust.Placed"/>). The sleeve has its own pose (<see cref="ThrustSleeve"/>).
+    /// </summary>
+    public Matrix4x4 Thrust => _blade.Pose * Matrix4x4.CreateTranslation(Tremble, 0f, 0f);
+
+    /// <summary>
+    /// The sleeve of the weapon that thrusts, file to camera space, trembling with it (<see cref="BladeThrust.Sleeve"/>, issue #1661):
+    /// the arm keeps the way it runs, the hand bends in the cuff. Placed like <see cref="Thrust"/>.
+    /// </summary>
+    public Matrix4x4 ThrustSleeve => _blade.Sleeve * Matrix4x4.CreateTranslation(Tremble, 0f, 0f);
+
+    /// <summary>
     /// The movements of the models: <paramref name="soft"/> (<see cref="Soft"/>), then shrunk towards the eye
     /// (<see cref="WeaponPose.ShrinkTowardsEye"/>: out of the walls, the picture unchanged). Still in camera space.
     /// </summary>
@@ -156,6 +169,7 @@ public sealed class HandsMotion
                 Swing = 0f;
                 Whirl = 0f;
                 _axe.Begin(WindUp);
+                _blade.Begin(WindUp);
                 break;
             case TargetHitBy { Weapon: Weapon.HuntersAxe } hit when hit.PlayerId == PlayerId:
                 _axe.Land();
@@ -209,6 +223,7 @@ public sealed class HandsMotion
         WindUp = WeaponPose.WindUpStep(WindUp, windUpTarget, frameSeconds);
         FullyCharged = charge.IsCharging && charge.Fraction >= 1f;
         _axe.Step(Swing, WindUp);
+        _blade.Step(Swing, WindUp);
         Whirl = WhipPose.WhirlStep(Whirl, WindUp, charge.IsCharging, frameSeconds);
 
         // Turning: the hands lag behind the view and then glide back to their place. First they catch up a part of the way,

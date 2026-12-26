@@ -110,7 +110,7 @@ public sealed record LevelDoor(int X, int Z, int RoomA, int RoomB, RoomSide Side
 /// <param name="Room">The room it stands in (number in <see cref="GeneratedLevel.Rooms"/>).</param>
 /// <param name="Tier">The least tier of its contents, by its place and lock (<see cref="ChestPlaceBalance"/>).</param>
 /// <param name="IsLocked">True if it needs a key.</param>
-/// <param name="RisesWhenCleared">True for the chest of a combat room: it rises from the floor once the room is cleared.</param>
+/// <param name="RisesWhenCleared">True for a chest that waits in the floor and rises once its room is cleared. None of level 0 does since issue #1568.</param>
 /// <param name="Front">
 /// Which way its front (lock) looks: towards the entrance of its room, as far as there is room (<see cref="ChestPlacement"/>,
 /// issue #990). Its solid body and the box F aims at turn with it.

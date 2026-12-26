@@ -4,20 +4,30 @@ using System.Numerics;
 namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
-/// Where the middle of Gorm's drawn head is while he attacks with hammer, chain or hook (issue #1534): support points
-/// measured from the poses of the picture, so that the rules need not know the picture (issue #704). A test plays every
-/// attack and holds this table and the drawn head together - change a pose, and it says where to measure again.
+/// Where the middle of Gorm's drawn head is while he attacks with hammer, chain or hook (issue #1534) and while he roars
+/// (issue #1548): support points measured from the poses of the picture, so that the rules need not know the picture
+/// (issue #704). A test plays every attack and roar and holds this table and the drawn head together - change a pose, and
+/// it says where to measure again.
 /// Places are metres from the middle of his feet: X towards his club side (his left), Y up, Z in front.
 /// Where a state has a length the support points lie over its progress (so phase 2 runs through them faster), slamming
-/// and throwing count ticks since their start.
+/// and throwing count ticks since their start; the first ticks of a roar count them too.
 /// </summary>
 internal static class GormHeadTrack
 {
     /// <summary>
-    /// The moment asked for. <paramref name="Ticks"/>: ticks since the hammer came down or the hook left his hand; in
-    /// the pause after the throw, how long the hook flew. <paramref name="FromStuck"/>: the pause follows the stuck club.
+    /// Ticks over which the picture brings him out of a blow that the roar (or his death) broke off; the head of the
+    /// rules takes the same time to get from where that blow had it into the roar.
     /// </summary>
-    internal readonly record struct Moment(GormAttack? Attack, GormState State, bool Phase2, float Progress, float Ticks, bool FromStuck);
+    public const int FadeTicks = 18;
+
+    /// <summary>
+    /// The moment asked for. <paramref name="Ticks"/>: ticks since the hammer came down or the hook left his hand; in
+    /// the pause after the throw, how long the hook flew; while he roars, since the roar began.
+    /// <paramref name="FromStuck"/>: the pause follows the stuck club. <paramref name="BrokenOff"/>: while he roars, where
+    /// his head was in the blow the roar broke off - null when it broke off none.
+    /// </summary>
+    internal readonly record struct Moment(
+        GormAttack? Attack, GormState State, bool Phase2, float Progress, float Ticks, bool FromStuck, Vector3? BrokenOff = null);
 
     private readonly record struct Point(float At, float X, float Y, float Z)
     {
@@ -118,11 +128,28 @@ internal static class GormHeadTrack
         new(0.486f, -0.14f, 2.4f, 1.12f), new(0.708f, -0.12f, 2.42f, 1.11f), new(0.875f, -0.03f, 2.74f, 0.79f), new(1f, 0f, 2.86f, 0.63f),
     ];
 
+    // The roar (issue #1241): he crouches, rears up with his head thrown back behind his middle, roars trembling (the
+    // table goes through the middle of the shaking) and comes back to the rest of phase 2.
+    private static readonly ImmutableArray<Point> Roar =
+    [
+        new(0f, 0f, 2.73f, 0.89f), new(0.05f, 0.04f, 2.61f, 1.05f), new(0.092f, 0.12f, 2.33f, 1.28f), new(0.125f, 0.19f, 2.08f, 1.4f),
+        new(0.15f, 0.22f, 1.99f, 1.44f), new(0.158f, 0.17f, 2.23f, 1.29f), new(0.167f, 0.11f, 2.56f, 0.97f), new(0.183f, 0.02f, 2.79f, 0.35f),
+        new(0.2f, 0f, 2.75f, -0.1f), new(0.225f, 0f, 2.68f, -0.46f), new(0.258f, 0f, 2.64f, -0.57f), new(0.283f, 0f, 2.65f, -0.55f),
+        new(0.333f, 0f, 2.75f, -0.36f), new(0.867f, 0f, 2.75f, -0.35f), new(0.9f, 0f, 2.83f, -0.15f), new(0.917f, 0f, 2.87f, 0.06f),
+        new(0.942f, 0f, 2.87f, 0.41f), new(0.967f, 0f, 2.81f, 0.72f), new(1f, 0f, 2.73f, 0.89f),
+    ];
+
+    /// <summary>
+    /// Whether his head is off the top of his round body: while he attacks in a way that takes it there
+    /// (<see cref="Strikes"/>) and while he roars.
+    /// </summary>
+    public static bool Handles(GormAttack? attack, GormState state) => state == GormState.Roaring || Strikes(attack, state);
+
     /// <summary>
     /// Whether he attacks in a way that takes his head off the top of his round body: hammer, swing and throw, from the
     /// wind-up to the end of the pause.
     /// </summary>
-    public static bool Handles(GormAttack? attack, GormState state) =>
+    public static bool Strikes(GormAttack? attack, GormState state) =>
         attack is GormAttack.Hammer or GormAttack.Swing or GormAttack.Throw
         && state is GormState.WindingUp or GormState.Slamming or GormState.Stuck or GormState.Swinging or GormState.Throwing
             or GormState.Recovering;
@@ -142,8 +169,18 @@ internal static class GormHeadTrack
         (GormAttack.Throw, GormState.Throwing) => Along(ThrowFlight, moment.Ticks),
         (GormAttack.Throw, GormState.Recovering) when moment.Progress < ThrowPause[0].At => Hauled(moment),
         (GormAttack.Throw, GormState.Recovering) => ToRest(ThrowPause, moment, 0.66f),
+        (_, GormState.Roaring) => Roared(moment),
         _ => throw new ArgumentOutOfRangeException(nameof(moment), moment, "No head track for this moment."),
     };
+
+    // Out of a blow he broke off he does not jump: as the picture (GormAnimator), eased over the first ticks of the roar.
+    private static Vector3 Roared(Moment moment)
+    {
+        var roar = Along(Roar, moment.Progress);
+        return moment.BrokenOff is { } from && moment.Ticks < FadeTicks
+            ? Vector3.Lerp(from, roar, Smooth((moment.Ticks + 1f) / (FadeTicks + 1f)))
+            : roar;
+    }
 
     private static Vector3 Hauled(Moment moment)
     {

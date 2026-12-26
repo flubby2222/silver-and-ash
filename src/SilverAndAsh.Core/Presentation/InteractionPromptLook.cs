@@ -25,7 +25,7 @@ public static class InteractionPromptLook
     /// </summary>
     public static HudColor Text { get; } = new(216, 210, 192);
 
-    /// <summary>Why F would do nothing right now ("Inventory full"): dimmer.</summary>
+    /// <summary>Why F would do nothing right now ("Locked - needs a key"): dimmer.</summary>
     public static HudColor NotPossible { get; } = new(160, 150, 150);
 
     /// <summary>

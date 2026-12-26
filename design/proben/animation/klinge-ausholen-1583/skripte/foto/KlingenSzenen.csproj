@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- dotnet build KlingenSzenen.csproj -p:CoreDll=<SilverAndAsh.Core.dll> -o <Ordner ausserhalb von design/> -->
+  <PropertyGroup><AssemblyName>KlingenSzenen</AssemblyName><TargetFramework>net10.0</TargetFramework></PropertyGroup>
+  <ItemGroup>
+    <Reference Include="SilverAndAsh.Core" HintPath="$(CoreDll)" Private="false" />
+  </ItemGroup>
+</Project>

@@ -6,7 +6,7 @@ namespace SilverAndAsh.Game.Rendering;
 
 /// <summary>
 /// The health bars over the enemies' heads (issues #1279, #1315) in the approved style B "gothic" of sample piece #1308:
-/// an ordinary enemy has a thin iron frame; an elite has a gold frame with pointed ends and a blue gem hanging from its
+/// an ordinary enemy has the plain pointed bar of <see cref="NormalLifeBarShape"/> (issue #1630); an elite has a gold frame with pointed ends and a blue gem hanging from its
 /// bottom edge, an elite plus a wider one with finials and wings at the gem and an orange gem. Which bars there are, how wide,
 /// how far from the head - all from <see cref="EnemyLifeBarLayout"/>; here they are only drawn, pixel by pixel, into the small
 /// picture, the farthest first.
@@ -20,13 +20,12 @@ internal static class EnemyLifeBarView
         new(188, 135, 45, 255), new(214, 170, 64, 255), new(227, 202, 111, 255), new(238, 228, 160, 255),
     ];
 
-    private static readonly Color BloodFirst = new(225, 58, 48, 255);
+    private static readonly Color BloodFirst = new(
+        NormalLifeBarShape.BloodLight.R, NormalLifeBarShape.BloodLight.G, NormalLifeBarShape.BloodLight.B, (byte)255);
     private static readonly Color Blood = new(200, 30, 40, 255);
     private static readonly Color BloodRim = new(27, 9, 15, 255);
     private static readonly Color EmptyFirst = new(16, 11, 20, 255);
     private static readonly Color Empty = new(38, 34, 40, 255);
-    private static readonly Color IronTop = new(73, 83, 112, 255);
-    private static readonly Color Iron = new(38, 36, 56, 255);
     private static readonly Color Dark = new(20, 14, 24, 255);
 
     /// <summary>
@@ -38,21 +37,38 @@ internal static class EnemyLifeBarView
         foreach (var bar in bars)
         {
             var point = Raylib.GetWorldToScreenEx(bar.Anchor, camera, pictureWidth, pictureHeight);
-            DrawBar(bar, (int)MathF.Round(point.X), (int)point.Y - bar.BottomLiftPx);
+            var (centre, bottom) = ((int)MathF.Round(point.X), (int)point.Y - bar.BottomLiftPx);
+            if (bar.Class == EnemyClass.Normal)
+            {
+                DrawNormalBar(bar, centre, bottom);
+            }
+            else
+            {
+                DrawEliteBar(bar, centre, bottom);
+            }
         }
     }
 
-    // The bar with its middle at x and the lowest row of its frame at bottom.
-    private static void DrawBar(EnemyLifeBar bar, int centre, int bottom)
+    // The plain bar of an ordinary enemy with its middle at x and the lowest row of its frame at bottom.
+    private static void DrawNormalBar(EnemyLifeBar bar, int centre, int bottom)
     {
-        var elite = bar.Class != EnemyClass.Normal;
+        var (left, top) = (centre - (bar.WidthPx / 2), bottom - bar.HeightPx + 1);
+        foreach (var pixel in NormalLifeBarShape.Pixels(bar.WidthPx, bar.Share))
+        {
+            Plot(left + pixel.X, top + pixel.Y, new Color(pixel.Colour.R, pixel.Colour.G, pixel.Colour.B, (byte)255));
+        }
+    }
+
+    // The framed bar of an elite, with its middle at x and the lowest row of its frame at bottom.
+    private static void DrawEliteBar(EnemyLifeBar bar, int centre, int bottom)
+    {
         var width = bar.WidthPx;
         var height = bar.HeightPx;
         var top = bottom - height + 1;
         var left = centre - (width / 2);
-        var body = Body(width, height, elite);
+        var body = Body(width, height);
         var inner = Erode(body);
-        var core = elite ? Erode(inner) : inner;
+        var core = Erode(inner);
         var (firstRow, firstColumn, lastColumn) = Extent(core);
         var filledTo = firstColumn + (int)MathF.Round((lastColumn - firstColumn + 1) * bar.Share);
         for (var y = 0; y < height; y++)
@@ -61,7 +77,7 @@ internal static class EnemyLifeBarView
             {
                 if (body[y, x])
                 {
-                    Plot(left + x, top + y, BodyColour(inner, core, x, y, elite, y - firstRow, x - firstColumn < filledTo - firstColumn));
+                    Plot(left + x, top + y, BodyColour(inner, core, x, y, y - firstRow, x - firstColumn < filledTo - firstColumn));
                 }
             }
         }
@@ -89,14 +105,14 @@ internal static class EnemyLifeBarView
     }
 
     // The colour of one pixel of the body: the frame, or the fill and its empty part.
-    private static Color BodyColour(bool[,] inner, bool[,] core, int x, int y, bool elite, int fillRow, bool filled)
+    private static Color BodyColour(bool[,] inner, bool[,] core, int x, int y, int fillRow, bool filled)
     {
         if (!inner[y, x])
         {
-            return elite ? Gold[0] : (y == 0 ? IronTop : Iron);
+            return Gold[0];
         }
 
-        if (elite && !core[y, x])
+        if (!core[y, x])
         {
             return GoldFrame(inner, x, y);
         }
@@ -176,14 +192,14 @@ internal static class EnemyLifeBarView
         return dx + dy == 0 ? mid : (dx + dy < 0 && dx <= 0 && dy <= 0) ? light : (dx + dy > 0 ? shade : mid);
     }
 
-    // The shape of a bar: a rectangle, or - for an elite - pointed at both ends (a pointed arch).
-    private static bool[,] Body(int width, int height, bool pointed)
+    // The shape of an elite's bar: pointed at both ends (a pointed arch).
+    private static bool[,] Body(int width, int height)
     {
         var body = new bool[height, width];
         var mid = height / 2;
         for (var x = 0; x < width; x++)
         {
-            var half = pointed ? Math.Min(mid, Math.Min(x, width - 1 - x)) : mid;
+            var half = Math.Min(mid, Math.Min(x, width - 1 - x));
             for (var y = mid - half; y <= mid + half; y++)
             {
                 body[y, x] = true;

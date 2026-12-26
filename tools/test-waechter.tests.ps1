@@ -4,6 +4,7 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\test-waechter.tests.ps1
 # Exit 0 = all cases pass. The real checker is covered by the counter-test in the pull request of issue #1143, not here.
 # Keep this file ASCII-only.
+. (Join-Path $PSScriptRoot 'temp-umlenken.ps1')   # temp files go to tmp\t of this worktree (#1563)
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 . (Join-Path $repo '.claude/hooks/test-waechter.lib.ps1')

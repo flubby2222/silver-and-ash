@@ -53,7 +53,7 @@ public enum HitZone
     Body,
     Head,
 
-    /// <summary>A boss's head - its own weak spot with its own multiplier (Gorm: x1.5, not the ghouls' x3).</summary>
+    /// <summary>A boss's head - its own weak spot (Gorm). Critical like any head.</summary>
     BossHead,
 }
 
@@ -61,13 +61,13 @@ public enum HitZone
 /// Everything about one hit that decides its damage: which weapon, which zone, its base damage, - for a charged
 /// blade - how far it was charged (0 = not at all, 1 = fully), and how often the attacker chose
 /// <see cref="Boon.Damage"/>. <paramref name="TargetStatus"/>: the status effects the target carries (issue #504; none
-/// for a target that cannot carry any, like a training dummy). <paramref name="AttackerItems"/>: the items the attacker
-/// carries (issue #196: Hunter's Eye; none if not given). <paramref name="Combo"/>: the hit is the second one of a
-/// combo of both hands (issue #1016, <see cref="WeaponCombo"/>).
+/// for a target that cannot carry any, like a training dummy). <paramref name="CritDamage"/>: the critical damage of the
+/// attacking player as a factor (<see cref="Player.CritDamage"/>, issue #1551; 1.5 = 150 %) - without it the base value
+/// of the balancing file.
 /// </summary>
 public sealed record Hit(
     Weapon Weapon, HitZone Zone, int BaseDamage, float Charge = 0f, int DamageBoons = 0, StatusEffects? TargetStatus = null,
-    IReadOnlyList<ItemKind>? AttackerItems = null, float TargetGuard = 1f, bool Combo = false);
+    float? CritDamage = null, float TargetGuard = 1f);
 
 /// <summary>The damage a hit really does, and whether it counts as a critical hit (shown differently).</summary>
 public readonly record struct DamageResult(int Amount, bool IsCritical);
@@ -78,14 +78,17 @@ public readonly record struct DamageResult(int Amount, bool IsCritical);
 /// </summary>
 public interface IDamageRule
 {
-    /// <summary>True if this rule makes a hit critical when it raises the damage (e.g. a headshot).</summary>
+    /// <summary>True if this rule makes a hit critical when it raises the damage (<see cref="CritBonus"/>).</summary>
     bool IsCritical { get; }
 
     /// <summary>The multiplier for <paramref name="hit"/>; 1 if the rule does not apply.</summary>
     float Multiplier(Hit hit);
 }
 
-/// <summary>A bonus for hitting a certain zone with a certain weapon, e.g. pistol + head = 3x.</summary>
+/// <summary>
+/// A critical bonus for hitting a certain zone with a certain weapon. No rule of a normal game (a head hit is
+/// <see cref="CritBonus"/>); a photo scene and tests add it to force a critical hit.
+/// </summary>
 public sealed record ZoneBonus(Weapon Weapon, HitZone Zone, float Factor) : IDamageRule
 {
     public bool IsCritical => true;
@@ -94,7 +97,7 @@ public sealed record ZoneBonus(Weapon Weapon, HitZone Zone, float Factor) : IDam
 }
 
 /// <summary>
-/// Marked (issue #504): a marked target takes <paramref name="Bonus"/> more damage from every hit (0.125 = 12.5 %),
+/// Marked (issue #504): a marked target takes <paramref name="Bonus"/> more damage from every hit (0.25 = 25 %),
 /// whatever the weapon and the zone. Not critical by itself.
 /// </summary>
 public sealed record MarkedBonus(float Bonus) : IDamageRule
@@ -116,62 +119,55 @@ public sealed record GuardBonus : IDamageRule
 }
 
 /// <summary>
-/// Hunter's Eye (issue #196): a headshot - a boss's head too - of an attacker who carries the item does more damage, on
-/// top of the weapon's own headshot bonus (<see cref="ItemEffects.HeadshotFactor"/>). Critical like every headshot.
+/// Critical damage (issue #1551): a hit on a head - a boss's head too - does the critical damage of the attacking player
+/// (<see cref="Hit.CritDamage"/>; <paramref name="BaseValue"/> if the hit names none), whatever the weapon. Only a head
+/// hit is critical; boons and items do not make a hit critical by themselves, they raise the value it multiplies with.
 /// </summary>
-public sealed record HuntersEyeBonus(ItemsBalance Values) : IDamageRule
+public sealed record CritBonus(float BaseValue) : IDamageRule
 {
     public bool IsCritical => true;
 
-    public float Multiplier(Hit hit) => ItemEffects.HeadshotFactor(hit.Zone, hit.AttackerItems ?? [], Values);
+    public float Multiplier(Hit hit) => hit.Zone is HitZone.Head or HitZone.BossHead ? hit.CritDamage ?? BaseValue : 1f;
 }
 
 /// <summary>
-/// The combo of both hands (issue #1016): the second hit - melee after ranged or ranged after melee, see
-/// <see cref="WeaponCombo"/> - does more damage and counts as critical, on top of every other bonus.
-/// </summary>
-public sealed record ComboBonus(float Factor) : IDamageRule
-{
-    public bool IsCritical => true;
-
-    public float Multiplier(Hit hit) => hit.Combo ? Factor : 1f;
-}
-
-/// <summary>
-/// The list of damage rules that apply in a game. Damage = base damage x all multipliers, rounded.
-/// Part of the game state (not static), so every game - and later every player - can have its own rules.
+/// The list of damage rules that apply in a game. Part of the game state (not static), so every game - and later every
+/// player - can have its own rules.
+///
+/// <para>The order of a calculation - written here and nowhere else (issue #1551). One call is one hit on one target:
+/// every swing, bullet, pellet, stake, knife and flame pulse is calculated on its own, also several in the same tick.</para>
+/// <list type="number">
+/// <item>Base damage of the weapon (of a flame pulse).</item>
+/// <item>Times the charge of a melee blow.</item>
+/// <item>Times 1 + all chosen Damage boons (added up first, not compounded).</item>
+/// <item>Times 1 + the Marked bonus on a marked target.</item>
+/// <item>Times the critical damage of the attacker on a head hit: base value + all Crit boons + Hunter's Eye, added up
+/// into one factor (<see cref="Player.CritDamage"/>) - applied once.</item>
+/// <item>Times what a guarded target lets through.</item>
+/// <item>Rounded once, at the end; a hit that does damage at all does at least 1.</item>
+/// </list>
+/// <para>All steps are multiplications, so their order does not change the result; rounding only once does.</para>
 /// </summary>
 public sealed class DamageRules
 {
     private readonly List<IDamageRule> _rules = [];
 
     /// <summary>
-    /// The rules of a normal game: headshots with the pistol do triple damage, a charged blade up to double, every
-    /// chosen Damage boon a bit more, a marked target a bit more - with the values from <paramref name="balance"/> (the standard values if none
-    /// is given).
+    /// The rules of a normal game: a charged blade does up to double damage, every chosen Damage boon a bit more, a marked
+    /// target a bit more, a head hit the attacker's critical damage - with the values from <paramref name="balance"/> (the
+    /// standard values if none is given).
     /// </summary>
     public static DamageRules Standard(Balance? balance = null)
     {
         balance ??= Balance.Default;
         var rules = new DamageRules();
-        rules.Add(new ZoneBonus(Weapon.Pistol, HitZone.Head, balance.Pistol.HeadshotMultiplier));
-        rules.Add(new ZoneBonus(Weapon.Pistol, HitZone.BossHead, balance.Gorm.HeadMultiplier));
-        rules.Add(new ZoneBonus(Weapon.Rifle, HitZone.Head, balance.Rifle.HeadshotMultiplier));
-        rules.Add(new ZoneBonus(Weapon.Rifle, HitZone.BossHead, balance.Gorm.HeadMultiplier));
-        rules.Add(new ZoneBonus(Weapon.Blunderbuss, HitZone.Head, balance.Blunderbuss.HeadshotMultiplier));
-        rules.Add(new ZoneBonus(Weapon.Blunderbuss, HitZone.BossHead, balance.Gorm.HeadMultiplier));
-        rules.Add(new ZoneBonus(Weapon.StakeCrossbow, HitZone.Head, balance.StakeCrossbow.HeadshotMultiplier));
-        rules.Add(new ZoneBonus(Weapon.StakeCrossbow, HitZone.BossHead, balance.Gorm.HeadMultiplier));
-        rules.Add(new ZoneBonus(Weapon.ThrowingKnives, HitZone.Head, balance.ThrowingKnives.HeadshotMultiplier));
-        rules.Add(new ZoneBonus(Weapon.ThrowingKnives, HitZone.BossHead, balance.Gorm.HeadMultiplier));
         rules.Add(new ChargeBonus(balance.Blade.ChargeMaxMultiplier));
         rules.Add(new ChargeBonus(balance.Club.ChargeMaxMultiplier, Weapon.Club));
         rules.Add(new ChargeBonus(balance.HuntersAxe.ChargeMaxMultiplier, Weapon.HuntersAxe));
         rules.Add(new ChargeBonus(balance.Whip.ChargeMaxMultiplier, Weapon.Whip));
         rules.Add(new DamageBoonBonus(balance.Boons.Damage));
         rules.Add(new MarkedBonus(balance.StatusEffects.Marked.Bonus));
-        rules.Add(new HuntersEyeBonus(balance.Items));
-        rules.Add(new ComboBonus(balance.Combo.DamageMultiplier));
+        rules.Add(new CritBonus(balance.Player.CritDamage));
         rules.Add(new GuardBonus());
         return rules;
     }

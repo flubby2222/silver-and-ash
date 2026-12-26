@@ -136,6 +136,62 @@ public static class Pathfinder
         return true;
     }
 
+    /// <summary>
+    /// Like <see cref="CanWalkStraight"/>, but the body is the circle it collides as, not the square around it: a way
+    /// past the corner of a wall the square would touch and the circle does not is free (issue #1611).
+    /// </summary>
+    public static bool CanWalkStraightRound(
+        Level level, Vector3 from, Vector3 to, float radius, float stepHeight = BodySizes.Player.StepHeight)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        const float SampleStep = 0.1f;
+        var flat = new Vector2(to.X - from.X, to.Z - from.Z);
+        var samples = Math.Max(1, (int)MathF.Ceiling(flat.Length() / SampleStep));
+        var floor = level.CellAt(from).FloorHeight;
+
+        for (var i = 0; i <= samples; i++)
+        {
+            var point = Vector3.Lerp(from, to, (float)i / samples);
+            if (ReachesIntoWall(level, point, radius, floor + stepHeight))
+            {
+                return false;
+            }
+
+            floor = level.CellAt(point).FloorHeight;
+        }
+
+        return true;
+    }
+
+    // True if the circle at the point reaches into a wall, onto a floor above highest, or a solid bars its way there.
+    // Touching is free: a body pressed against a wall stands exactly its radius from it.
+    private static bool ReachesIntoWall(Level level, Vector3 point, float radius, float highest)
+    {
+        const float Touch = 0.001f;
+        var (minX, minZ) = Level.ToGrid(point.X - radius, point.Z - radius);
+        var (maxX, maxZ) = Level.ToGrid(point.X + radius, point.Z + radius);
+        for (var z = minZ; z <= maxZ; z++)
+        {
+            for (var x = minX; x <= maxX; x++)
+            {
+                var cell = level[x, z];
+                var corner = new Vector2(x, z) * Level.CellSize;
+                if ((cell.IsSolid || cell.FloorHeight > highest)
+                    && Physics.CharacterCollision.RectanglePenetration(
+                        point, radius, corner.X, corner.Y, corner.X + Level.CellSize, corner.Y + Level.CellSize, out _) > Touch)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return IsBlockedBySolid(level, point)
+            || IsBlockedBySolid(level, point + new Vector3(radius, 0f, 0f))
+            || IsBlockedBySolid(level, point - new Vector3(radius, 0f, 0f))
+            || IsBlockedBySolid(level, point + new Vector3(0f, 0f, radius))
+            || IsBlockedBySolid(level, point - new Vector3(0f, 0f, radius));
+    }
+
     // Where a solid lets no straight way pass, like the jambs and buttresses of a boss portal (issue #598).
     private static bool IsBlockedBySolid(Level level, Vector3 point)
     {

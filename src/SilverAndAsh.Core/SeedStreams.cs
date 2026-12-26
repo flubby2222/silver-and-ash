@@ -14,7 +14,7 @@ public enum SeedStream
     /// <summary>Which enemies stand in which room, and on which cells (<c>EnemyPlacement</c>).</summary>
     Enemies,
 
-    /// <summary>Which combat rooms get a chest, of which tier, on which cell (<c>ChestPlacement</c>).</summary>
+    /// <summary>The chests of the treasure and secret rooms: which cell, which lock, which tier (<c>ChestPlacement</c>).</summary>
     Chests,
 
     /// <summary>Whether a level gets Sirius' Relief, and where (<c>WellPlacement</c>).</summary>
@@ -73,6 +73,12 @@ public enum SeedStream
 
     /// <summary>Which places of the small props are taken (<c>PropScatter</c>, issue #1443).</summary>
     PropPlace,
+
+    /// <summary>Which wall pieces stand where (<c>WallTilePlacement</c>; picture only, no rule of the game).</summary>
+    WallTiles,
+
+    /// <summary>Whether a charged melee blow staggers the enemy it hits (<c>GameWorld</c>, issue #1086).</summary>
+    Stagger,
 }
 
 /// <summary>
@@ -107,6 +113,8 @@ public static class SeedStreams
         SeedStream.ChestKinds => (seed * 2377) ^ 0x4B1D_5C3,
         SeedStream.DoorLocks => (seed * 9173) ^ 0x1D0C_4E7,
         SeedStream.DeathLooks => (seed * 7351) ^ 0x0DEA_D126,
+        SeedStream.WallTiles => (seed * 5381) ^ 0x71E5_0001,
+        SeedStream.Stagger => (seed * 6779) ^ 0x57A6_6E12,
         SeedStream.PropSilver => (seed * 4177) ^ 0x5A1C_0443,
         SeedStream.PropPlace => (seed * 5209) ^ 0x3B0C_1443,
         _ => throw new ArgumentOutOfRangeException(nameof(stream), stream, "No such seed stream."),

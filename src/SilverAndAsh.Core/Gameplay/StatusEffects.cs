@@ -12,7 +12,7 @@ public enum StatusKind
     /// <summary>Grave Chill: the enemy walks and flies slower while it lasts (issue #508, <see cref="Gameplay.GraveChill"/>).</summary>
     GraveChill,
 
-    /// <summary>Stun: the enemy stands still and attacks no more while it lasts; Gorm only staggers (issue #509, <see cref="Gameplay.Stun"/>).</summary>
+    /// <summary>Stun: the enemy stands still and attacks no more while it lasts; Gorm only walks slower (issues #509, #1594, <see cref="Gameplay.Stun"/>).</summary>
     Stun,
 
     /// <summary>
@@ -92,6 +92,21 @@ public sealed class StatusEffects
 
         _ages.TryAdd(kind, 0);
         _effects[kind] = new StatusEffect(ticks, sourcePlayerId, synergy);
+    }
+
+    /// <summary>
+    /// Ends every effect at once and reports <see cref="StatusEnded"/> for each, for the enemy <paramref name="targetId"/>
+    /// (issue #1584). Immunities stay.
+    /// </summary>
+    public void Clear(int targetId, ICollection<GameEvent> events)
+    {
+        ArgumentNullException.ThrowIfNull(events);
+        foreach (var kind in _effects.Keys.Order().ToList())
+        {
+            _effects.Remove(kind);
+            _ages.Remove(kind);
+            events.Add(new StatusEnded(targetId, kind));
+        }
     }
 
     /// <summary>

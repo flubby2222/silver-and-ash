@@ -31,18 +31,30 @@ Die Liste ersetzt nicht die Stil-Dokumente. Bei Bild und Ton gelten [art-bible.m
 | 14 | **Tests mit Gegenprobe:** Wirkung, Werte aus `Balance.Default`, Beute-Vorrat; ein Test wird rot, wenn man die Stelle kaputt macht | `tests/SilverAndAsh.Core.Tests/Gameplay/` |
 | 15 | **Doku:** Wiki-Seite (`beute.md` bzw. `waffen.md`), `CHANGELOG.md` unter *Unveröffentlicht*, nach dem Merge eine Zeile in der [Spieltest-Liste](../spieltest-liste.md), neue Begriffe ins [Glossar](../glossar.md) | `docs/` |
 
+## Bei Effekten, Schaden über Zeit und Gegnern (Regeln vom 2026-12-24)
+
+**Beschlossen, zum Teil noch nicht im Spiel.** Die Regeln der Combo gelten seit #1593, die Effektwerte und Gorms Verlangsamung durch den Stun seit #1594. Das Taumeln samt Schonzeit gilt seit #1086 ([Wiki](../wiki/trefferzustaende.md)); noch nicht im Spiel ist der Konter (#1087). Neue Stücke werden schon nach den Regeln hier entworfen.
+
+- **Schaden, der ohne eigenen Treffer weiterläuft**, zählt nicht für die Combo und bricht sie nicht ab; sein Kill bekommt den Bonus der laufenden Stufe (#1593). Neue Stücke dieser Art gehen denselben Weg wie die Reinigende Flamme.
+- **Kein Stück gibt der Combo Extraschaden.** Kritische Treffer kommen nur über Kopftreffer und Boons (#1551).
+- **Ein Effekt muss spürbar sein:** Als Anhalt gelten die Werte aus #1594 (Stun 1,5 s; Flamme, Grabeskälte und Markierung 4 bis 6 s; Lebensraub hat keine Dauer). Zeiten und Stärken stehen in `balance.json`.
+- **Gorm wird nie angehalten**, außer durch das kurze Taumeln mit 5 s Schonzeit (#1086). Ein Effekt, der andere festhält, verlangsamt ihn nur; mehrere Verlangsamungen addieren sich nicht.
+- **Ein neuer Gegner** bekommt seine Klasse (leicht, schwer, Boss) als Zeile in der Tabelle von [`WeightClass.cs`](../../src/SilverAndAsh.Core/Gameplay/WeightClass.cs) (#1086).
+
 ## Zusätzlich für Waffen
 
 | # | Was | Wo / Werkzeug |
 | --- | --- | --- |
-| W1 | **Werte:** Schaden, Tempo, Magazin, Nachladen, Abklingzeit; bei Nahkampf der Trefferkegel. Gegen Gruppen messen (keine Waffe trifft viele Gegner auf einmal, außer sie soll es) | `Weapons.cs`, `Damage.cs`, `GameWorld.Combat.cs`, `MeleeStrike.cs`, `tools/gruppen-treffer.py`, `tools/peitschen-raster.py` |
-| W2 | **Haltung in der Ich-Sicht:** Die Armhaltung orientiert sich am Original. Bei sichtbarer Hand läuft der Unterarm gerade in die Manschette (0°, kein Knick, kein zweites Handgelenk); es zählt das Bild, nicht der Messwert (Urteile U5, U6) | `WeaponPose.cs`, `HandsMotion.cs` |
+| W1 | **Werte:** Schaden, Tempo, Magazin, Nachladen, Abklingzeit (ab #1593 bestimmen Abklingzeit und Nachladen auch, wie lange die Combo wartet: gegen die langsamste Waffe der anderen Hand prüfen); bei Nahkampf der Trefferkegel. Gegen Gruppen messen (keine Waffe trifft viele Gegner auf einmal, außer sie soll es) | `Weapons.cs`, `Damage.cs`, `GameWorld.Combat.cs`, `MeleeStrike.cs`, `tools/gruppen-treffer.py`, `tools/peitschen-raster.py` |
+| W2 | **Haltung in der Ich-Sicht:** Die Armhaltung orientiert sich am Original. Bei sichtbarer Hand läuft der Unterarm gerade in die Manschette (0° zwischen Unterarm und Manschette, kein Knick, kein zweites Handgelenk); es zählt das Bild, nicht der Messwert (Urteile U5, U6). **Wer Hand oder Waffe ändert, dreht die Hand, nicht den Arm** (art-bible Regel 41): Der Arm folgt der Armnorm `docs/design/armnorm.json`; eine neue Armhaltung braucht erst die Abnahme des Menschen, dann einen Eintrag dort | `WeaponPose.cs`, `HandsMotion.cs`; Prüfung: `ArmNormTests`, `tools/waffenhaltung_pruefen.py` |
 | W3 | **Bewegungen:** Ziehen, Angriff bzw. Schuss, die Folge zwischen zwei Schüssen, Nachladen, Wegstecken. Jede Bewegung als mp4 vorlegen | Animationsdesigner, `tools/animation/` |
 | W4 | **Modell der Waffe:** kein Mündungsfeuer am Modell (das ist ein Effekt, Urteil U7); die Hand greift sauber, nichts dringt durch | `WeaponModels.cs`, `WeaponViews.cs` |
 | W5 | **Waffen-Bild im HUD:** drehendes 3D-Modell (art-bible Regel 32); Wurfwaffen im Fächer | `WeaponPicture.cs`, `WeaponPictureScenes.cs` |
 | W6 | **Effekte:** Mündungsfeuer, Treffer, Spur; Farbstärke angeglichen | Effektdesigner |
 | W7 | **Trefferzustände und Rückstoß** prüfen | [trefferzustaende.md](trefferzustaende.md), `Knockback.cs` |
 | W8 | **Bot:** Der Bot kann die Waffe benutzen; ein Bot-Durchlauf ohne Befund gehört zum Test | `tools/SilverAndAsh.BotRun/`, `tests/…/Bot/` |
+| W9 | **Ausrichtung am Boden:** Spitze bzw. Lauf (+z der Datei) nach oben wie bei den übrigen Waffen; nichts steckt im Boden (art-bible Regel 39). Beute-Zeile in `WeaponLoot`, Foto `loot-shimmer-all-weapons-3m` um die Waffe ergänzen | `WeaponLoot.cs`, `LootShimmerScenes.cs`, `WeaponLootTests.cs` |
+| W10 | **Farben nur aus der Waffenpalette** ([`assets/palette/waffenpalette.json`](../../assets/palette/waffenpalette.json), art-bible Palettenregel 10; [Farbtafel](waffenpalette.png)), für Modell, Beute und Karte; Hand und Ärmel zählen nicht. Auf der Karte sind außerdem der Umriss (150, 153, 158) und der durchsichtige Grund (0, 0, 0 mit Deckung 0) erlaubt. Jede neue Modelldatei kommt in die Liste `Weapons` (oder `NoWeapon`) des Tests, nie in `NotYet` oder `CardsNotYet` | prüfen mit `python tools/models/textur_pruefen.py <png> --waffe`, das Kartenbild mit `--karte`; `tests/SilverAndAsh.Core.Tests/WeaponPaletteTests.cs` |
 
 ## Urteile des Menschen, auf die sich die Liste stützt
 

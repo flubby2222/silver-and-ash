@@ -95,9 +95,10 @@ public sealed partial class GameWorld
     private void Throw(ShotFired shot, Player thrower, RangedBalance values, ThrownBalance flight)
     {
         var forward = Vector3.Normalize(shot.Direction);
+        var kills = new AttackKills();   // one throw is one attack, however far apart its knives land (issue #1015)
         for (var knife = 0; knife < values.Pellets; knife++)
         {
-            _knives.Throw(thrower, shot.Weapon, shot.Origin, Spread(forward, values.Spread), flight, values.Range);
+            _knives.Throw(thrower, shot.Weapon, shot.Origin, Spread(forward, values.Spread), flight, values.Range, kills);
         }
     }
 
@@ -127,7 +128,7 @@ public sealed partial class GameWorld
     private bool StrikeWithKnife(ThrownKnife knife, ITarget target, HitZone zone)
     {
         var hit = new Hit(Weapons.ForDamage(knife.Weapon), zone, Balance.Ranged(knife.Weapon).Damage);
-        if (!Damage(target, hit, knife.Thrower, out var dealt))
+        if (!Damage(target, hit, knife.Thrower, knife.Kills, out var dealt))
         {
             return false;
         }
@@ -135,7 +136,7 @@ public sealed partial class GameWorld
         var struck = new StruckTargets();
         struck.Add(target, dealt);
         SetOffWeaponEffect(struck, knife.Weapon, knife.Thrower);
-        RecordForCombo(struck, knife.Weapon, knife.Thrower);
+        ReportKillBonus(knife.Kills, knife.Thrower);
         return true;
     }
 
@@ -169,9 +170,10 @@ public sealed partial class GameWorld
         var struck = new StruckTargets();
         // Every prop the shot ended in, once however many pellets met it (issue #1443: a shot is one hit).
         var props = new List<(PropPiece Piece, Vector3 Spot, Vector3 Direction)>();
+        var kills = new AttackKills();
         for (var pellet = 0; pellet < values.Pellets; pellet++)
         {
-            FirePellet(shot.Origin, Spread(forward, values.Spread), values, shot.Weapon, attacker, struck, props);
+            FirePellet(shot.Origin, Spread(forward, values.Spread), values, shot.Weapon, attacker, struck, props, kills);
         }
 
         // The upper ones first: a crate the shot met is broken too, not sent falling by the one below it.
@@ -181,7 +183,7 @@ public sealed partial class GameWorld
         }
 
         SetOffWeaponEffect(struck, shot.Weapon, attacker);
-        RecordForCombo(struck, shot.Weapon, attacker);
+        ReportKillBonus(kills, attacker);
     }
 
     /// <summary>
@@ -220,7 +222,7 @@ public sealed partial class GameWorld
     /// </summary>
     private void FirePellet(
         Vector3 origin, Vector3 direction, RangedBalance values, WeaponKind kind, Player attacker, StruckTargets struck,
-        List<(PropPiece Piece, Vector3 Spot, Vector3 Direction)> props)
+        List<(PropPiece Piece, Vector3 Spot, Vector3 Direction)> props, AttackKills kills)
     {
         var weapon = Weapons.ForDamage(kind);
         var wall = Raycast.AgainstLevel(Level, origin, direction, values.Range);
@@ -237,8 +239,15 @@ public sealed partial class GameWorld
             .OrderBy(hit => hit.Distance)
             .ToList())
         {
+            if (target.Deflects)   // it stops the shot: no piercing, no mark in the wall (issue #1584)
+            {
+                Deflect(target, attacker.Id, kind, origin + (direction * distance!.Value), direction);
+                counted = places;
+                break;
+            }
+
             var zone = target.ZoneAlong(origin + direction * distance!.Value, direction, reach - distance.Value);
-            if (Damage(target, new Hit(weapon, zone, values.Damage), attacker, out var dealt))
+            if (Damage(target, new Hit(weapon, zone, values.Damage), attacker, kills, out var dealt))
             {
                 struck.Add(target, dealt);
                 if (++counted == places)
@@ -258,7 +267,7 @@ public sealed partial class GameWorld
                 props.Add((piece, impact.Point, direction));
             }
 
-            _events.Add(new BulletImpact(impact.Point, impact.Normal, kind) { PropId = piece?.Id });
+            _events.Add(new BulletImpact(impact.Point, impact.Normal, kind) { Direction = direction, Flown = impact.Distance, PropId = piece?.Id });
         }
     }
 }

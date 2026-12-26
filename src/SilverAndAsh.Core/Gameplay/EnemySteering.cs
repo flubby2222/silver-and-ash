@@ -35,6 +35,10 @@ internal sealed class EnemySteering
     /// <summary>A waypoint this near (metres, on the ground plane) counts as reached: on to the next one.</summary>
     public const float WaypointReached = 0.25f;
 
+    // By the mirrors (issue #1611): the last metres to the target that the straight check leaves out. Less than the closest
+    // a walker ever comes to a player (0.75 m, the two bodies), so it need not fit where the player stands, only get there.
+    private const float TargetStretch = 0.6f;
+
     private readonly float _radius;
     private readonly float _height;
     private readonly float _gravity;
@@ -44,6 +48,10 @@ internal sealed class EnemySteering
     private List<Vector3> _waypoints = [];
     private int _repathTicksLeft;
     private (int X, int Z) _pathGoal;
+
+    // How long it still heads straight by the mirrors without asking again, and for the target in which cell (issue #1655).
+    private int _mirrorTicksLeft;
+    private (int X, int Z) _mirrorGoal;
 
     /// <summary>
     /// Steering for a body of <paramref name="radius"/> and <paramref name="height"/> that falls with
@@ -119,19 +127,112 @@ internal sealed class EnemySteering
 
     /// <summary>
     /// The point to head for on the way from <paramref name="position"/> to <paramref name="target"/>: the target
-    /// itself if nothing is in the way, otherwise the next waypoint (<see cref="NextWaypoint"/>). Null if there is no
-    /// way. <paramref name="ways"/> is the level the way is searched in (chest cells may be wall there),
+    /// itself if nothing is in the way or it is right by it at a teleporter (<see cref="IsByTheMirrors"/>), otherwise the
+    /// next waypoint (<see cref="NextWaypoint"/>).
+    /// Null if there is no way. <paramref name="ways"/> is the level the way is searched in (chest cells may be wall there),
     /// <paramref name="level"/> the one whose columns it must get past.
     /// </summary>
     public Vector3? NextPoint(Level ways, Level level, Vector3 position, Vector3 target)
     {
-        if (CanGoStraight(ways, position, target))
+        if (CanGoStraight(ways, position, target) || HeadsStraightByTheMirrors(ways, level, position, target))
         {
             ForgetWay();
             return target;
         }
 
         return NextWaypoint(ways, level, position, target);
+    }
+
+    // Straight by the mirrors, once chosen, holds as long as a searched way does: until the next search would be due or the
+    // target changes its cell. Asked anew in every tick, the answer could change with each step - the straight way led past
+    // the mirrors to where it touches the cell of a chest, the searched way led back round that chest - and the walker
+    // stepped to and fro between the two for good (issue #1655).
+    private bool HeadsStraightByTheMirrors(Level ways, Level level, Vector3 position, Vector3 target)
+    {
+        var goal = Level.ToGrid(target.X, target.Z);
+        if (--_mirrorTicksLeft > 0 && goal == _mirrorGoal)
+        {
+            return true;
+        }
+
+        var straight = CanGoStraightByTheMirrors(ways, level, position, target);
+        _mirrorTicksLeft = straight ? _repathTicks : 0;
+        _mirrorGoal = goal;
+        return straight;
+    }
+
+    // By the mirrors only the teleporter's cell, a wall in the map of the ways, is passed over - never a chest or a prop
+    // that map closes, nor a real wall: the round body has to fit past it (the square around it is too strict at a corner).
+    private bool CanGoStraightByTheMirrors(Level ways, Level level, Vector3 position, Vector3 target)
+    {
+        if (!IsByTheMirrors(level, position, target) || !PassesOnlyTheMirrors(ways, level, position, target))
+        {
+            return false;
+        }
+
+        var length = FlatDistance(position, target);
+        var checkedTo = Vector3.Lerp(position, target, length > TargetStretch ? 1f - (TargetStretch / length) : 0f);
+        return Pathfinder.CanWalkStraightRound(level, position, checkedTo, _radius, _stepHeight);
+    }
+
+    // False if the middle of the straight way runs through a cell that only the map of the ways closes (a chest, a prop),
+    // other than the cell of a teleporter.
+    private static bool PassesOnlyTheMirrors(Level ways, Level level, Vector3 from, Vector3 to)
+    {
+        const float SampleStep = 0.1f;
+        var samples = Math.Max(1, (int)MathF.Ceiling(FlatDistance(from, to) / SampleStep));
+        for (var i = 0; i <= samples; i++)
+        {
+            var point = Vector3.Lerp(from, to, (float)i / samples);
+            var (x, z) = Level.ToGrid(point.X, point.Z);
+            if (ways[x, z].IsSolid && !level[x, z].IsSolid && !HasMirrors(level, x, z))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool HasMirrors(Level level, int x, int z)
+    {
+        for (var i = 0; i < level.Solids.Count; i++)
+        {
+            if (MirrorsCell(level.Solids[i]) == (x, z))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // The cell of a solid one can go into (the mirrors of a teleporter), null for every other solid.
+    private static (int X, int Z)? MirrorsCell(ILevelSolid solid) =>
+        solid.Openings.Count > 0 && solid.WayRound is { } circle ? Level.ToGrid(circle.Centre.X, circle.Centre.Y) : null;
+
+    // True at a teleporter (issue #1611: its cell or one next to it) for a target in the same cell or one around it: there
+    // the grid search would lead to the middle of the target's cell - which may lie among the mirrors, so the walker would
+    // stand there or step to and fro in front of it.
+    private static bool IsByTheMirrors(Level level, Vector3 position, Vector3 target)
+    {
+        var (x, z) = Level.ToGrid(position.X, position.Z);
+        var (targetX, targetZ) = Level.ToGrid(target.X, target.Z);
+        if (Math.Abs(x - targetX) > 1 || Math.Abs(z - targetZ) > 1)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < level.Solids.Count; i++)
+        {
+            if (MirrorsCell(level.Solids[i]) is { } mirrors
+                && Math.Abs(mirrors.X - targetX) <= 1 && Math.Abs(mirrors.Z - targetZ) <= 1)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -169,9 +270,10 @@ internal sealed class EnemySteering
         ColumnDetour.Around(level, position, BoxDetour.Around(level, position, point, _radius, _height, _stepHeight), _radius);
 
     /// <summary>
-    /// True if a prop it can go round (<see cref="ILevelSolid.WayRoundBox"/>, issue #1007) hides <paramref name="player"/>
-    /// from its <paramref name="eye"/>: a blow from here would only hit the prop, so it walks on instead of drawing back
-    /// for one - else nobody behind a chair could ever be hit. Walls, columns and the staircase do not count.
+    /// True if a prop it can go round (<see cref="ILevelSolid.WayRoundBox"/>, issue #1007) or a solid it can go into
+    /// (<see cref="ILevelSolid.Openings"/>: the mirrors of a teleporter, issue #1611) hides <paramref name="player"/> from
+    /// its <paramref name="eye"/>: a blow from here would only hit that, so it walks on instead of drawing back for one -
+    /// else nobody behind a chair or a mirror could ever be hit. Walls, columns and the staircase do not count.
     /// </summary>
     public bool MustGoRoundTo(Level level, Vector3 position, Vector3 eye, Player player)
     {
@@ -184,7 +286,7 @@ internal sealed class EnemySteering
             var solids = level.SolidsAt(point.X, point.Z);
             for (var i = 0; i < solids.Count; i++)
             {
-                if (solids[i].HidesAt(point) && solids[i].WayRoundBox(position.Y, _height, _stepHeight) is not null)
+                if (solids[i].HidesAt(point) && CanBeGoneRound(solids[i], position.Y))
                 {
                     return true;
                 }
@@ -193,6 +295,9 @@ internal sealed class EnemySteering
 
         return false;
     }
+
+    private bool CanBeGoneRound(ILevelSolid solid, float feet) =>
+        solid.Openings.Count > 0 || solid.WayRoundBox(feet, _height, _stepHeight) is not null;
 
     /// <summary>Drops the way it followed: it goes straight now. The count to the next search runs on.</summary>
     public void ForgetWay() => _waypoints.Clear();

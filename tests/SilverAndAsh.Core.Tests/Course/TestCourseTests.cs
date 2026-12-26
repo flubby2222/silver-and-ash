@@ -185,9 +185,11 @@ public class TestCourseTests
             Assert.True(player.CannotDie);
             Assert.Equal(WeaponKind.SilverBlade, player.Melee);
             Assert.Equal([WeaponKind.Pistol, WeaponKind.Rifle, WeaponKind.Blunderbuss], player.RangedSlots.Select(weapon => weapon!.Kind));
-            Assert.Contains(WeaponKind.Club, player.Bag);
             Assert.Equal(1f, Vector3.Dot(Vector3.Normalize(player.View.Forward with { Y = 0f }), Vector3.UnitX), 0.001f);
         }
+
+        // Carried is one weapon per place; the club lies on show and is swapped for with F (issue #1665).
+        Assert.Contains(world.WeaponDrops, drop => drop.Kind == WeaponKind.Club);
     }
 
     [Fact]
@@ -328,8 +330,12 @@ public class TestCourseTests
         var run = new CourseRun(Seed);
         var far = run.World.Teleporters.Single(teleporter => teleporter.Plan.Site == TeleporterSite.BossGate);
 
+        // Both stand beside the way (issue #1611): walk onto the start's one, back onto the way, on to the fifth station.
+        var near = run.World.Teleporters.Single(teleporter => teleporter.Plan.Site == TeleporterSite.Start);
+        run.WalkOnto(near);
+        run.WalkTo(run.World.Level.CellCenter(near.Plan.X, CourseRoom.Way));
         run.WalkToStation(4);
-        run.WalkTo(run.World.Level.CellCenter(far.Plan.X, far.Plan.Z));
+        run.WalkOnto(far);
 
         Assert.All(run.World.Teleporters, teleporter => Assert.True(teleporter.IsUnlocked));
         var choices = run.World.TravelChoices(run.World.Player);
@@ -347,8 +353,11 @@ public class TestCourseTests
         // Issue #722: the second teleporter stands at the fifth station, not before a boss door - not "Boss Gate".
         var run = new CourseRun(Seed);
         var far = run.World.Teleporters.Single(teleporter => teleporter.Plan.Site == TeleporterSite.BossGate);
+        var near = run.World.Teleporters.Single(teleporter => teleporter.Plan.Site == TeleporterSite.Start);
+        run.WalkOnto(near);
+        run.WalkTo(run.World.Level.CellCenter(near.Plan.X, CourseRoom.Way));
         run.WalkToStation(4);
-        run.WalkTo(run.World.Level.CellCenter(far.Plan.X, far.Plan.Z));
+        run.WalkOnto(far);
 
         var names = run.World.TravelChoices(run.World.Player).Select(TravelLayout.Name).ToList();
 
@@ -506,6 +515,14 @@ public class TestCourseTests
             Assert.True(portal.IsOpen, "The boss door did not open with F.");
             WalkTo(middle with { Z = (portal.Z + 3 + 0.5f) * Level.CellSize });
             Run(PlayerInput.None, Second / 2);
+        }
+
+        /// <summary>Walks onto a teleporter from a cell before its open front: its mirrors are solid (issue #1611).</summary>
+        public void WalkOnto(Teleporter teleporter)
+        {
+            var (x, z) = (teleporter.Plan.X, teleporter.Plan.Z);
+            WalkTo(World.Level.CellCenter(x + (int)teleporter.Plan.Facing.X, z + (int)teleporter.Plan.Facing.Y));
+            WalkTo(World.Level.CellCenter(x, z));
         }
 
         /// <summary>Walks (turning towards it each tick) until standing on <paramref name="spot"/>, then lets the player stop.</summary>

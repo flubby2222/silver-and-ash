@@ -92,7 +92,7 @@ public sealed partial class Gorm : IEnemy
     public const float StepLength = 2f;
 
     private readonly GormBalance _gorm;
-    private readonly GraveChillBalance _chill;
+    private readonly StatusEffectsBalance _effects;
     private readonly EnemySteering _steering;
     private readonly Random _random;
     private Level? _paths;
@@ -146,7 +146,7 @@ public sealed partial class Gorm : IEnemy
 
         balance ??= Balance.Default;
         _gorm = balance.Gorm;
-        _chill = balance.StatusEffects.GraveChill;
+        _effects = balance.StatusEffects;
         _steering = new EnemySteering(
             BodySizes.Gorm.Radius, BodySizes.Gorm.Height, balance.Player.Gravity,
             SimulationClock.SecondsToTicks(_gorm.RepathTime));
@@ -180,6 +180,9 @@ public sealed partial class Gorm : IEnemy
     /// <summary>Moves him out of a doorway that shuts (issue #558), like every other enemy.</summary>
     void IEnemy.PlaceAt(Vector3 position) => Position = position;
 
+    // He always knows where the players are: once awake he is after every one of them.
+    bool IEnemy.HasNoticed(Player player) => true;
+
     // Gorm never waits inside the floor or the ceiling: he stands in his room from the start.
     bool IEnemy.IsHidden => false;
 
@@ -210,6 +213,9 @@ public sealed partial class Gorm : IEnemy
 
     /// <summary>The status effects he carries (issue #504), e.g. Marked - on him with their full effect.</summary>
     public StatusEffects Status { get; } = new();
+
+    /// <summary>His stagger from a charged melee blow (issue #1086).</summary>
+    public Stagger Stagger { get; } = new();
 
     /// <summary>His movement in metres per second.</summary>
     public Vector3 Velocity { get; private set; }
@@ -296,11 +302,14 @@ public sealed partial class Gorm : IEnemy
 
     public CylinderBody Body => new(Position, BodySizes.Gorm.Radius, BodySizes.Gorm.Height);
 
+    /// <summary>While he roars into phase 2 nothing gets through to him (issue #1584).</summary>
+    public bool Deflects => !IsDead && State == GormState.Roaring;
+
     public int TakeDamage(int damage, ICollection<GameEvent> events, bool critical = false, DamageKind kind = DamageKind.Strike)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(damage);
         ArgumentNullException.ThrowIfNull(events);
-        if (IsDead)
+        if (IsDead || Deflects)
         {
             return 0;
         }
@@ -343,12 +352,14 @@ public sealed partial class Gorm : IEnemy
         }
 
         IsInPhase2 = true;
+        _brokenOffHead = _struckHead;
         Shockwave = null;
         Hook = null;
         HookAim = null;
         LyingHook = null;
         Attack = null;
         Begin(GormState.Roaring, _gorm.RoarTime);
+        Status.Clear(Id, events);   // he roars every effect off (issue #1584)
         _openingCharge = true;
         events.Add(new GormRoared(Id) { Place = Position });
     }
@@ -376,13 +387,14 @@ public sealed partial class Gorm : IEnemy
 
         // Online co-op rule 1: the nearest of THE living players.
         var target = EnemySteering.NearestLiving(players, Position);
+        RememberStruckHead();
         DropStones(players, events);
         CoolCharge();
         RunCrashWave(level, players, events);
         switch (State)
         {
             case GormState.Walking:
-                WalkUnlessStaggering(level, target, obstacles, events);
+                Walk(level, target, obstacles, events);
                 break;
 
             case GormState.WindingUp:
@@ -591,22 +603,17 @@ public sealed partial class Gorm : IEnemy
         level.Solids.Any(solid => !(solid is Column column && _wear?.IsBroken(column) == true)
             && solid.Covers(new Vector2(x, z), 0f, 0f));
 
-    // Issue #509: a stun only makes him stagger - while it lasts he stands and starts no attack. It reaches him only
-    // here, while he walks: a wind-up, an attack and a pause go on as if nothing had happened.
-    private void WalkUnlessStaggering(Level level, Player? target, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
+    // Walking: close enough for an attack? Otherwise on towards the target (stopping close in front of them).
+    private void Walk(Level level, Player? target, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
     {
-        if (Stun.Holds(Status))
+        // He staggers (issue #1086): he stands and begins no attack. It reaches him only here, while he walks - an attack or
+        // a pause goes on as if nothing had happened.
+        if (Stagger.IsActive)
         {
             Stand(level, obstacles);
             return;
         }
 
-        Walk(level, target, obstacles, events);
-    }
-
-    // Walking: close enough for an attack? Otherwise on towards the target (stopping close in front of them).
-    private void Walk(Level level, Player? target, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
-    {
         if (target is null)
         {
             _chaseTicks = 0;
@@ -656,7 +663,7 @@ public sealed partial class Gorm : IEnemy
 
         FaceTowards(_steering.PastSolids(level, Position, point));
         var before = Position;
-        var speed = (IsInPhase2 ? _gorm.Speed * _gorm.Phase2SpeedUp : _gorm.Speed) * GraveChill.Pace(Status, _chill);
+        var speed = (IsInPhase2 ? _gorm.Speed * _gorm.Phase2SpeedUp : _gorm.Speed) * GormPace.Of(Status, _effects);
         Move(level, Facing * speed, obstacles);
         CountSteps(before, events);
     }
