@@ -78,7 +78,9 @@ public static class FlameMotion
 
         Vector3 FootOf(IEnumerable<int> triangles)
         {
-            var corners = triangles.SelectMany(t => new[] { indices[t], indices[t + 1], indices[t + 2] }).Distinct()
+            // A hard edge has its corners twice; the foot counts each place once.
+            var corners = triangles.SelectMany(t => new[] { indices[t], indices[t + 1], indices[t + 2] })
+                .DistinctBy(corner => place[corner])
                 .Select(corner => positions[corner]).ToList();
             var lowest = corners.Min(corner => corner.Y);
             var feet = corners.Where(corner => corner.Y <= lowest + 0.001f).ToList();

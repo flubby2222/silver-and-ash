@@ -204,6 +204,40 @@ Beispiel (Gang mit Knick, `assets/rooms/corridor/bend.txt`):
 
 Im Code: [`RoomTemplateParser.cs`](../src/SilverAndAsh.Core/World/RoomTemplateParser.cs), [`RoomTemplate.cs`](../src/SilverAndAsh.Core/World/RoomTemplate.cs).
 
+### Feste Ausstattung eines Raums (Issue #1585)
+
+Neben einer Vorlage kann eine Datei gleichen Namens mit der Endung `.fittings` liegen, etwa `assets/rooms/boss/great-hall.fittings` neben `great-hall.txt`. Sie nennt, was in diesem Raum **immer an derselben Stelle** steht: Bodenmuster, Nischen, Wandstücke, Pfeiler, Löcher, Modelle, Flammen, Lichter und Schmutz. Räume ohne so eine Datei bleiben, wie sie waren.
+
+- **Eine Zeile je Stück:** erst das Wort, dann seine Werte, durch Leerzeichen getrennt. `#` beginnt einen Kommentar.
+- **Zellen** (Spalte, Zeile) zählen ab 0 von der nordwestlichen Ecke der Vorlage, die Außenwand mitgezählt. **Metermaße** (x, y, z) zählen von derselben Ecke; x nach Osten, z nach Süden, y nach oben ab Boden. Eine Zelle ist 2 m breit.
+- **Seite** ist `north`, `east`, `south` oder `west` und meint die Wand an dieser Seite der Zelle.
+
+| Wort | Werte | Bedeutung |
+|---|---|---|
+| `look` | Wand Boden Decke `[Zelle Zelle]` | Texturen des Raums (Buchstaben wie im Musterraum). Mit zwei Zellen, Nordwest und Südost, gilt die Zeile nur für dieses Rechteck und geht dort dem Look des Raums vor; die letzte passende Zeile zählt. Ohne `look`-Zeile würfelt der Raum seine Texturen wie jeder andere. |
+| `gate` | Zelle Zelle | die Türfelder, um die herum der Plan gezeichnet ist |
+| `group`, `group gate` … `end` | | Stücke, die zusammengehören: Fällt eines weg, fallen alle weg. `group gate` rückt mit der wirklichen Tür mit. |
+| `body` | Modell `round` Radius unten oben, oder Modell `box` x0 z0 x1 z1 unten oben | macht jedes Modell dieses Namens fest, in Metern um seinen Ursprung |
+| `tile` | Stück Zelle Seite | ein Wandstück, das es sonst per Zufall gibt (`WallTileKind`) |
+| `niche` | Form Füllung Zelle Seite `[lit]` | eine Nische (`WallNicheForm`, `WallNicheFilling`); `lit` stellt ein Kerzenlicht davor |
+| `pillar` | x z Seite | ein Wandpfeiler, in Metern |
+| `hole` | Zelle Seite unten oben `[von bis]` | ein Loch in der Wand für ein eingesetztes Modell |
+| `model` | Modell x y z Grad | ein Modell aus `assets/models/`, das zum Stein gehört |
+| `prop` | Modell x y z Grad | dasselbe für Dinge, die jemand hingestellt hat |
+| `flame` | Modell x y z Grad | eine Flamme: leuchtet selbst und bewegt sich (`FlameMotion`) |
+| `light` | Art x y z | ein festes Licht (`RoomLightKind`) |
+| `moss`, `earth` | x y z Reichweite Stärke `[Gewicht]` | Moos und Erde rund um einen Punkt |
+| `soot`, `water` | x y z Seite Länge Breite | Ruß- und Wasserspur an einer Wand |
+
+- **Drehen und spiegeln** macht der Generator mit der Vorlage zusammen; die Datei beschreibt nur die Lage, in der die Vorlage gezeichnet ist.
+- **Türen gehen vor:** Was in einer Tür, in ihrer Wand oder fest direkt vor ihr stünde, fällt mit seiner ganzen Gruppe weg. Bodenplatten und was ab 3,5 m Höhe hängt, bleiben.
+- **Fest** ist nur, was eine `body`-Zeile hat. Bis zur Stufenhöhe (0,4 m) steigt man darüber. Feste Ausstattung zerbricht nie.
+- **Zufall:** Es wird nichts gewürfelt, alle anderen Räume bleiben bei gleichem Seed gleich. Im Raum selbst fallen die zufälligen Wandstücke weg.
+- **Bodenplatten** enden in den Fugen des Halbmeter-Rasters von Boden D und liegen nur auf Boden D; sonst passen die Fugen nicht. Liegt eine auf der anderen, trennen sie mindestens 3 mm, sonst flimmert es.
+- **Fehler** nennen Datei und Zeile, z. B. `boss/great-hall.fittings, line 12: There is no model assets/models/barrel.glb.` Abgelehnt werden unbekannte Wörter, fehlende Modelle, Plätze außerhalb des Raums, ein Wandfeld mit zwei Stücken, eine Gruppe ohne `end` und eine Datei ohne Vorlage.
+
+Im Code: [`RoomFittingsParser.cs`](../src/SilverAndAsh.Core/World/RoomFittingsParser.cs) (lesen), [`RoomFittings.cs`](../src/SilverAndAsh.Core/World/RoomFittings.cs) (Daten), [`RoomFittingsPlacement.cs`](../src/SilverAndAsh.Core/World/RoomFittingsPlacement.cs) (ins Level setzen), [`RoomFittingsView.cs`](../src/SilverAndAsh.Game/Rendering/RoomFittingsView.cs) (zeichnen).
+
 ## Wie der Generator eine Ebene baut
 
 Der [`LevelGenerator`](../src/SilverAndAsh.Core/World/LevelGenerator.cs) setzt aus den Vorlagen per Seed eine Ebene zusammen:

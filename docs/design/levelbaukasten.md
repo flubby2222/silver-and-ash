@@ -69,6 +69,7 @@ Für jeden Kampfraum werden vier Fragen beantwortet:
 | Props | keine | Proben (#1399), Trefferkörper (#1007), Zonen (#1012) |
 | Kisten | nur in Schatz- und Geheimräumen (#1568) | Licht dafür (#1409) |
 | Licht | Laterne, Mündungsfeuer, Einschlag | feste Lichtquellen (#1409) |
+| Feste Ausstattung | je Vorlage eine Datei `.fittings` mit Bodenmuster, Nischen, Pfeilern, Modellen, Flammen und Lichtern; bisher nur Gorms Halle (#1585) | Moos, Erde, Ruß und Wasser im Bild (#1585, Teil 2) |
 
 ## Die vier Layout-Arten
 
@@ -149,7 +150,7 @@ Jede Frage mit **Ja** zu beantworten; ein **Nein** ist ein Fehler. Kampfräume b
 | `combat/niches` | Knoten mit nur zwei Teilen | 1, 3, 7, 8 | die Hälften hängen an einem einzigen 2-m-Durchlass |
 | `combat/pillars` | symmetrisch | 3, 4 | vier gleiche Blöcke: viele Wege, keiner anders |
 | `combat/t-crossing` | symmetrisch (Ansatz) | 3, 8 | Umlauf um den Block; Balkenenden mit ungenutztem Türplatz sind leer |
-| `boss/great-hall` | symmetrisch | 4 | sechs gleiche Säulen; dass Gorm sie zerschlägt, ist schon eine Art Konzept |
+| `boss/great-hall` | symmetrisch | 4 | sechs gleiche Säulen; dass Gorm sie zerschlägt, ist schon eine Art Konzept. Seit #1585 unterscheiden sich die Seiten im Bild: Westen und Tor erhalten, Osten eingestürzt, Süden Kerker |
 
 Zu Frage 10: Alle vier Kampfräume haben mindestens drei Türplätze und ein freies Feld von 6 × 6 m; eine Eingangszone ist noch nicht festgelegt. Der Bossraum hat absichtlich nur einen Zugang ([ADR 0005](../entscheidungen/0005-ebenen-raeume-durchlauf.md)).
 
@@ -162,6 +163,14 @@ Zu Frage 10: Alle vier Kampfräume haben mindestens drei Türplätze und ein fre
 5. Raumlicht (#1409), Props und Kacheln.
 6. Die übrigen Räume.
 7. Zuletzt #1014: Das Risiko steigt lesbar mit der Tiefe, der Rückweg ist eine Pause. Heute wachsen Gegner-Budget und Anteil der Fledermäuse schon mit dem Abstand zum Start, die Truhen-Güte nicht (nur Raumart und Schloss).
+
+## Feste Ausstattung (Issue #1585)
+
+Ein Raum mit eigener Geschichte bekommt sie als Datei neben seiner Vorlage; das Format steht in [level-format.md](../level-format.md#feste-ausstattung-eines-raums-issue-1585). Beim Zeichnen gilt:
+
+- **Zuerst die Wege:** Festes steht an der Wand. Ein Test lässt Gorm (auch im Ansturm) und Ghule zu jedem festen Stück laufen.
+- **Die Tür kann woanders liegen:** Was zum Tor gehört, kommt in eine `group gate`, was zusammengehört, in eine `group`.
+- **Decke:** Gewölbeteile verdecken im Kampf nichts.
 
 ## Offene Punkte
 

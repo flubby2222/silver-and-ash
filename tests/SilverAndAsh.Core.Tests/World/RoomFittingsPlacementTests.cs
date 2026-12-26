@@ -104,6 +104,79 @@ public class RoomFittingsPlacementTests
 
     [Theory]
     [MemberData(nameof(Ways))]
+    public void The_parts_of_the_hall_with_floor_D_turn_and_mirror_with_it(bool mirrored, int turns)
+    {
+        // Counted by hand on the plan, cells of the template as it is drawn: the middle aisle, the patches at the collapse and
+        // at the drain, the graves. Everywhere else lies floor A.
+        const int Size = 16;
+        var slabs = new HashSet<(int X, int Z)>();
+        foreach (var (left, top, right, bottom) in ((int, int, int, int)[])[(6, 1, 9, 14), (13, 8, 14, 12), (14, 2, 14, 2), (1, 5, 2, 6)])
+        {
+            for (var x = left; x <= right; x++)
+            {
+                for (var z = top; z <= bottom; z++)
+                {
+                    var cell = (X: mirrored ? Size - 1 - x : x, Z: z);
+                    for (var turn = 0; turn < turns; turn++)
+                    {
+                        cell = (Size - 1 - cell.Z, cell.X); // a quarter turn clockwise
+                    }
+
+                    slabs.Add(cell);
+                }
+            }
+        }
+
+        var hall = HallLying(mirrored, turns);
+        var surfaces = SurfaceVariants.For(hall);
+        var room = Assert.Single(hall.Rooms);
+        Assert.Equal((Size, Size), (room.Width, room.Depth));
+        foreach (var (x, z) in room.FloorCells)
+        {
+            Assert.Equal(slabs.Contains((x - room.X, z - room.Z)) ? TextureVariant.D : TextureVariant.A, surfaces.At(x, z, SurfaceKind.Floor));
+            Assert.Equal(TextureVariant.D, surfaces.At(x, z, SurfaceKind.Wall));
+            Assert.Equal(TextureVariant.D, surfaces.At(x, z, SurfaceKind.Ceiling));
+        }
+    }
+
+    [Fact]
+    public void Fittings_without_a_look_leave_the_room_the_look_it_rolls()
+    {
+        var rolled = new HashSet<RoomLook>();
+        for (var seed = 0; seed < 20; seed++)
+        {
+            var plain = SurfaceVariants.For(new RoomPreview(RoomTemplateParser.Parse(Small, RoomKind.Combat, "combat/small.txt")).Build(seed, Balance.Default));
+            var level = Laid("model slab 7 0 7 0", seed);
+            var fitted = SurfaceVariants.For(level);
+            Assert.All(level.Rooms[0].FloorCells, cell => Assert.All(Enum.GetValues<SurfaceKind>(), kind =>
+                Assert.Equal(plain.At(cell.X, cell.Z, kind), fitted.At(cell.X, cell.Z, kind))));
+            rolled.Add(fitted.Rooms[0]);
+        }
+
+        Assert.True(rolled.Count > 5, "Hardly any different looks - the test would prove nothing.");
+    }
+
+    [Fact]
+    public void A_look_for_some_cells_leaves_all_others_the_look_the_room_rolls()
+    {
+        for (var seed = 0; seed < 20; seed++)
+        {
+            var plain = SurfaceVariants.For(Laid("model slab 7 0 7 0", seed));
+            var level = Laid("look B E C  2 2 3 3", seed);
+            var fitted = SurfaceVariants.For(level);
+            foreach (var (x, z) in level.Rooms[0].FloorCells)
+            {
+                var part = x is 3 or 4 && z is 3 or 4; // one further than in the plan: the preview has a ring of wall
+                foreach (var kind in Enum.GetValues<SurfaceKind>())
+                {
+                    Assert.Equal(part ? new RoomLook(TextureVariant.B, TextureVariant.E, TextureVariant.C).For(kind) : plain.At(x, z, kind), fitted.At(x, z, kind));
+                }
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Ways))]
     public void The_patches_of_the_floor_end_in_its_joints_and_lie_on_floor_D_only(bool mirrored, int turns)
     {
         var hall = HallLying(mirrored, turns);
@@ -318,11 +391,11 @@ public class RoomFittingsPlacementTests
         return new RoomPreview((mirrored ? template.Mirrored() : template).Rotated(turns)).Build(1, Balance.Default);
     }
 
-    private static GeneratedLevel Laid(string fittings)
+    private static GeneratedLevel Laid(string fittings, int seed = 3)
     {
         var template = RoomTemplateParser.Parse(Small, RoomKind.Combat, "combat/small.txt");
         fittings = "body coffin box -0.9 -0.3 0.9 0.3 0 0.8\n" + fittings;
-        return new RoomPreview(template.WithFittings(RoomFittingsParser.Parse(fittings, "combat/small.fittings", template, _ => true))).Build(3, Balance.Default);
+        return new RoomPreview(template.WithFittings(RoomFittingsParser.Parse(fittings, "combat/small.fittings", template, _ => true))).Build(seed, Balance.Default);
     }
 
     private static bool HasWall(Level level, int x, int z, RoomSide side)
