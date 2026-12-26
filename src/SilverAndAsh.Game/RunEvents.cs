@@ -34,9 +34,9 @@ internal sealed class RunEvents
     /// <summary>Which part of the run the music follows (issue #552): the level, the boss fight, the merchant.</summary>
     public RunMusic Music { get; } = new();
 
-    // The body of a hit enemy reacts (issue #1022), turned to the player who hit it - whoever that is. After the event of the
-    // hit itself, which both views hear first (TargetHitBy follows it). It gets the events of HeldBlows: a blow of the axe or the
-    // blade throws the body when it arrives, not in the tick of the swing.
+    // The body of a hit enemy reacts (issue #1022), turned to the player who hit it - whoever that is - and the big ones tremble
+    // (issue #1529). After the event of the hit itself, which both views hear first (TargetHitBy follows it). It gets the events
+    // of HeldBlows: a blow of the axe or the blade throws the body when it arrives, not in the tick of the swing.
     private void ShowRecoil(GameEvent gameEvent)
     {
         if (gameEvent is not TargetHitBy hit
@@ -52,6 +52,7 @@ internal sealed class RunEvents
         var beforeWarning = session.HeldBlows.CameBeforeWarning(hit);
         session.GhoulView.OnHit(hit, attacker.Position, lead, beforeWarning);
         session.BatView.OnHit(hit, attacker.Position, lead, beforeWarning);
+        session.Tremble.OnEvent(hit, lead);
     }
 
     // Events must be read after EVERY tick - the next tick clears them. `worldWentOn` is false for a tick the world
@@ -188,6 +189,7 @@ internal sealed class RunEvents
         session.DummyView.Update(frameSeconds);
         session.HitStop.Step(blowSeconds);
         session.HitShake.Step(blowSeconds);
+        session.Tremble.Step(blowSeconds);
         session.GhoulView.Update(session.HitStop);
         session.WardenReactions.Update(session.HitStop);
         session.BatView.Update(frameSeconds);

@@ -67,6 +67,7 @@ public static class BalanceFile
         "gorm.chargeTurnRate", "gorm.chargeMinDistance", "gorm.chargeDamage", "gorm.chargeKnockback", "gorm.chargeClubReach", "gorm.chargeCooldown", "gorm.chargeRepeatWindUp",   // 0 = runs straight, at any distance, ... (issue #1231)
         "hitShake.dealt.light.radians", "hitShake.dealt.light.seconds", "hitShake.dealt.heavy.radians", "hitShake.dealt.heavy.seconds",   // 0 = no shake (issue #1021)
         "hitShake.taken.light.radians", "hitShake.taken.light.seconds", "hitShake.taken.heavy.radians", "hitShake.taken.heavy.seconds",
+        "tremble.light.ticks", "tremble.light.ghoul", "tremble.light.gorm", "tremble.heavy.ticks", "tremble.heavy.ghoul", "tremble.heavy.gorm",   // 0 = no tremble (issue #1529)
         "coat.airDrag", "coat.crossStiffness", "coat.pointMargin", "coat.cornerMargin",   // no air, loose neighbours, no gap (issue #1135)
     };
 
@@ -181,6 +182,12 @@ public static class BalanceFile
         ["hitShake.dealt.heavy.seconds"] = 2,
         ["hitShake.taken.light.seconds"] = 2,
         ["hitShake.taken.heavy.seconds"] = 2,
+        ["tremble.light.ticks"] = 60,   // a second: longer is a fever, not a hit (issue #1529)
+        ["tremble.heavy.ticks"] = 60,
+        ["tremble.light.ghoul"] = 0.3,   // metres to a side: more would leave the hit body behind visibly (issue #1529)
+        ["tremble.light.gorm"] = 0.3,
+        ["tremble.heavy.ghoul"] = 0.3,
+        ["tremble.heavy.gorm"] = 0.3,
         // The coat (issue #1135) is stepped 60 times a second: faster springs or more air would overshoot in one tick.
         ["coat.upper.frequency"] = 30,
         ["coat.thigh.frequency"] = 30,

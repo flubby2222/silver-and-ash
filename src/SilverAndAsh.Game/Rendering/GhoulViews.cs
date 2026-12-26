@@ -27,10 +27,10 @@ internal interface IGhoulView
 
     /// <summary>
     /// Draws one ghoul at <paramref name="shownPosition"/> in <paramref name="level"/>, whose walls its falling body keeps out of (nothing
-    /// once its body is gone). <paramref name="healFlash"/> brightens it after a crypt warden's ring healed it (issue #1608); a
-    /// hit flash goes first. Call between BeginMode3D and EndMode3D.
+    /// once its body is gone), shaken by <paramref name="tremble"/> if it trembles (issue #1529). <paramref name="healFlash"/>
+    /// brightens it after a crypt warden's ring healed it (issue #1608); a hit flash goes first. Call between BeginMode3D and EndMode3D.
     /// </summary>
-    void Draw(Ghoul ghoul, Vector3 shownPosition, Level level, float healFlash);
+    void Draw(Ghoul ghoul, Vector3 shownPosition, Level level, float healFlash, EnemyTremble tremble);
 
     /// <summary>
     /// The crawling of the ghoul <paramref name="ghoulId"/> as this view draws it (phase and weight), or null when the view does not
@@ -238,9 +238,10 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
             ? gait with { Shown = _strikes.ShownOf(ghoulId), Recoil = _reacting.GetValueOrDefault(ghoulId) }
             : null;
 
-    public void Draw(Ghoul ghoul, Vector3 shownPosition, Level level, float healFlash)
+    public void Draw(Ghoul ghoul, Vector3 shownPosition, Level level, float healFlash, EnemyTremble tremble)
     {
         ArgumentNullException.ThrowIfNull(ghoul);
+        ArgumentNullException.ThrowIfNull(tremble);
         if (ghoul.IsGone)
         {
             deaths.Forget(ghoul.Id);
@@ -272,6 +273,10 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
             state.Reaction = state.Reaction with { Flinch = 0f };
         }
 
+        // The stronger ghoul trembles instead of jerking back (issue #1529), on top of its reaction if it has one.
+        var shake = tremble.Show(ghoul, recoil.Yaw, recoil.Took);
+        state.Reaction = tremble.Still(ghoul, state.Reaction);
+
         // The whole figure: the pose carries it forward, a hit jerks it back and up a little; dead without a fall of its
         // own it sinks and rolls onto its side. Then turned to where it faces and put where it is.
         var place =
@@ -295,6 +300,11 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
         {
             model.Rig.Pose(_turns, figure, _frames);
             deaths.Alive(ghoul, place, _frames);
+            // After the death has taken note of the pose: a corpse does not keep the shake.
+            for (var part = 0; part < _frames.Length; part++)
+            {
+                _frames[part] *= Matrix4x4.CreateTranslation(shake);
+            }
         }
         else if (!deaths.Pose(ghoul, strong, level, place, state.Seconds, _frames))
         {
@@ -307,7 +317,7 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
             : StatusView.Tint(StatusLooks.TintOf(ghoul));
         // The ring of Marked and Leech first, round the figure that is then drawn over it (issue #890).
         StatusOutlineView.Draw(
-            shader, StatusLooks.OutlineOf(ghoul), shownPosition + new Vector3(0f, ghoul.Body.Height / 2f, 0f), _frames, _shifted, shifted => model.Draw(shifted));
+            shader, StatusLooks.OutlineOf(ghoul), shownPosition + shake + new Vector3(0f, ghoul.Body.Height / 2f, 0f), _frames, _shifted, shifted => model.Draw(shifted));
         if (amount > 0f)
         {
             shader.SetFlash(colour, amount);
@@ -401,9 +411,10 @@ internal sealed class PlaceholderGhoulView : IGhoulView
 
     public GhoulMotion? GaitOf(int ghoulId) => null;
 
-    public void Draw(Ghoul ghoul, Vector3 shownPosition, Level level, float healFlash)
+    public void Draw(Ghoul ghoul, Vector3 shownPosition, Level level, float healFlash, EnemyTremble tremble)
     {
         ArgumentNullException.ThrowIfNull(ghoul);
+        ArgumentNullException.ThrowIfNull(tremble);
         if (ghoul.IsGone)
         {
             return;
@@ -419,8 +430,9 @@ internal sealed class PlaceholderGhoulView : IGhoulView
         var windUp = ghoul.WindUpProgress;
         var lunge = state.Lunge;
 
-        // Flinch: jerks back and up a little. Death: sinks and rolls onto its side.
-        var flinch = state.EasedFlinch;
+        // Flinch: jerks back and up a little - the stronger ghoul trembles instead (issue #1529). Death: sinks and rolls onto its side.
+        var shake = tremble.Show(ghoul, yaw);
+        var flinch = tremble.Still(ghoul, state.Reaction).EasedFlinch;
         var collapse = state.EasedCollapse;
         var body =
             Matrix4x4.CreateRotationX(Deg(HitReaction.FlinchPitchDegrees * flinch - 22f * windUp + 14f * lunge)) *
@@ -429,7 +441,7 @@ internal sealed class PlaceholderGhoulView : IGhoulView
             Matrix4x4.CreateTranslation(0f, -0.2f * collapse, -HitReaction.FlinchBack * flinch) *
             Matrix4x4.CreateScale(ghoul.SizeScale) *
             Matrix4x4.CreateRotationY(yaw) *
-            Matrix4x4.CreateTranslation(shownPosition);
+            Matrix4x4.CreateTranslation(shownPosition + shake);
 
         Color Shown(Color color) => state.Flash > 0f ? Blend(color, state.FlashColor, state.Flash)
             : Blend(color, CryptWardenHealSignView.Tint, healFlash);
