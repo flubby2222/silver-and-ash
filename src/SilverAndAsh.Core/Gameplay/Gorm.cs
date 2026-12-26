@@ -211,6 +211,9 @@ public sealed partial class Gorm : IEnemy
     /// <summary>The status effects he carries (issue #504), e.g. Marked - on him with their full effect.</summary>
     public StatusEffects Status { get; } = new();
 
+    /// <summary>His stagger from a charged melee blow (issue #1086).</summary>
+    public Stagger Stagger { get; } = new();
+
     /// <summary>His movement in metres per second.</summary>
     public Vector3 Velocity { get; private set; }
 
@@ -600,6 +603,14 @@ public sealed partial class Gorm : IEnemy
     // Walking: close enough for an attack? Otherwise on towards the target (stopping close in front of them).
     private void Walk(Level level, Player? target, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
     {
+        // He staggers (issue #1086): he stands and begins no attack. It reaches him only here, while he walks - an attack or
+        // a pause goes on as if nothing had happened.
+        if (Stagger.IsActive)
+        {
+            Stand(level, obstacles);
+            return;
+        }
+
         if (target is null)
         {
             _chaseTicks = 0;

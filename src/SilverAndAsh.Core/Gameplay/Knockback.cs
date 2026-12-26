@@ -34,6 +34,9 @@ public sealed class Knockback
     /// <summary>True while the push lasts.</summary>
     public bool IsActive => _ticksLeft > 0;
 
+    /// <summary>How many ticks it still slides (0 when there is no push).</summary>
+    public int TicksLeft => _ticksLeft;
+
     /// <summary>The flat speed of the push right now (zero when there is none).</summary>
     public Vector3 Velocity => IsActive ? _velocity : Vector3.Zero;
 
