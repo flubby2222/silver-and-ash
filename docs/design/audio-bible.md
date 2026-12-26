@@ -59,6 +59,20 @@ Aus dem Urteil des Menschen zu Hörprobe 1 und aus der Recherche. Die Regeln 1 u
 
 Noch nicht entschieden, Vorschlag aus der Recherche: erkennbare Einzelereignisse (Tropfen, Poltern) nicht fest in die Ambiente-Schleife einbauen, sondern vom Spiel einzeln abspielen lassen. Das ist eine Code-Aufgabe und gehört zu v0.15.
 
+## Zuordnung der Prop-Klänge
+
+Welcher Klang zu welchem Material gehört, steht als Tabelle in `SoundBoard` (`src/SilverAndAsh.Core/Audio/SoundCues.cs`); die Dateien baut `tools/audio/trefferklang.py`. Abgenommen am 2026-12-24 (#1523), eingebaut mit #1535.
+
+| Stück | Material in `Core` | Vorgang | Klang |
+|---|---|---|---|
+| Sarkophag, Statue, Altar | `Stone` | Treffer | Stein A (`treffer-stein-1` bis `-4`) |
+| Hängekette, Kerkerkette | `Chain` | Treffer | Stein A, kein eigener Kettenklang |
+| Käfig, Kohlebecken, Kerzenständer | `Iron` | Treffer | Eisen A (`treffer-eisen-1` bis `-4`) |
+| Sargstapel, Fassstapel | `WoodPile` | zerbricht | Sargstapel A (`bruch-sargstapel-1` bis `-4`) |
+| Strohbett | `Straw` | zerfällt | Stroh B (`bruch-stroh-1` bis `-4`) |
+
+Urteile wörtlich: „Steintreffer A, Sargstapel A, Strohbett B, Eisentreffer A, […] Stein mit Klingentreffer A“; später zur Kette: „Ich glaube das kettenklirren nehmen wir raus und fügen einfach steintreffer ein. Ist simpler und besser zu verstehen.“ und zum Fasshaufen: „Sound für den Fasshaufen wird der selbe, wie für die Särge.“ Daraus: Einfach und verständlich geht vor eigenem Material-Klang.
+
 ## Technischer Rahmen
 
 Vorläufig, bis die erste Hörprobe und die Einbindung zeigen, was trägt:
