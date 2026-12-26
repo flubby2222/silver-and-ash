@@ -4,8 +4,9 @@ using SilverAndAsh.Core.Presentation;
 namespace SilverAndAsh.Core.Tests.Presentation;
 
 /// <summary>
-/// The settings are longer than their panel (issue #1030): eleven rows are in view, the list turns with the wheel and
-/// follows the selection, the bar of the inventory stands beside it.
+/// The settings are longer than their panel (issue #1030, "Regel für die Einstellungsliste"): eleven settings, ten of them
+/// in view. The list turns with the wheel and follows the selection, "Back" stands fixed below it, and the bar of the
+/// inventory reaches beside the list only.
 /// </summary>
 public sealed class SettingsScrollTests
 {
@@ -18,12 +19,26 @@ public sealed class SettingsScrollTests
 
     private static int Total => MenuLayout.SettingsLabels.Count;
 
-    private static int Last => Total - Shown;
+    // "Back" is the last entry and no part of the list.
+    private static int Back => Total - 1;
+
+    private static int LastSetting => Back - 1;
+
+    // How far the list can turn.
+    private static int Turns => Back - Shown;
 
     private static MenuPicture Settings(int selected, int first = 0) =>
         Layout.Settings(Canvas, selected, new GameSettings(), first);
 
     private static Vector2 Middle(MenuRect rect) => new(rect.CentreX, rect.CentreY);
+
+    [Fact]
+    public void Eleven_settings_turn_with_ten_of_them_in_view()
+    {
+        Assert.Equal("Back", MenuLayout.SettingsLabels[Back]);
+        Assert.Equal(11, Back);
+        Assert.Equal(10, Shown);
+    }
 
     [Theory]
     [InlineData(0)]
@@ -36,48 +51,98 @@ public sealed class SettingsScrollTests
         {
             var picture = Settings(selected, first);
 
-            Assert.InRange(selected, picture.FirstRow, picture.FirstRow + picture.Rows.Count - 1);
-            Assert.InRange(picture.FirstRow, 0, Last);
-            Assert.Equal(Shown, picture.Rows.Count);
+            Assert.InRange(picture.FirstRow, 0, Turns);
+            Assert.Equal([.. Enumerable.Range(picture.FirstRow, Shown), Back], picture.RowEntries);
+            Assert.Equal(Shown + 1, picture.Rows.Count);
             var around = Assert.Single(picture.Cursors, cursor => !cursor.Small);   // the small one frames the display
-            Assert.Equal(picture.Rows[selected - picture.FirstRow], around.Rect);
+            Assert.Equal(picture.RowOf(selected), around.Rect);
             var label = Assert.Single(picture.Texts, text => text.Text == MenuLayout.SettingsLabels[selected]);
             Assert.Equal(MenuTextColor.Selected, label.Color);
         }
     }
 
     [Fact]
+    public void Back_stands_fixed_below_the_list_wherever_the_list_stands()
+    {
+        var top = Settings(selected: 3);
+        var turned = Settings(selected: 3, first: Turns);
+
+        foreach (var picture in new[] { top, turned, Settings(selected: Back), Settings(selected: Back, first: Turns) })
+        {
+            var back = picture.RowOf(Back);
+            Assert.Equal(top.Rows[^1], back);
+            Assert.True(back.Y >= picture.Rows[Shown - 1].Bottom, "below the list");
+            var label = Assert.Single(picture.Texts, text => text.Text == "Back");
+            Assert.True(back.Encloses(Layout.Bounds(label)));
+        }
+    }
+
+    [Fact]
     public void The_list_turns_only_as_far_as_the_selection_asks()
     {
-        Assert.Equal(1, Last);   // one row more than the panel holds today
+        Assert.Equal(1, Turns);   // one setting more than the panel holds today
 
         Assert.Equal(0, Settings(selected: 0).FirstRow);
         Assert.Equal(0, Settings(selected: Shown - 1).FirstRow);
         Assert.Equal(1, Settings(selected: Shown).FirstRow);
         Assert.Equal(1, Settings(selected: 3, first: 1).FirstRow);   // turned by the wheel: it stays
         Assert.Equal(0, Settings(selected: 0, first: 1).FirstRow);
+        Assert.Equal(0, Settings(selected: Back).FirstRow);          // "Back" is in view anyway and turns nothing
+        Assert.Equal(1, Settings(selected: Back, first: 1).FirstRow);
+    }
+
+    /// <summary>
+    /// The window as a frame runs it: the menu steps through all entries and wraps, then the list turns as far as the new
+    /// selection asks (<see cref="MenuLayout.SettingsFirstInView"/>).
+    /// </summary>
+    [Fact]
+    public void The_arrows_go_from_the_last_setting_to_Back_and_on_to_the_first()
+    {
+        var (first, selected) = (Settings(LastSetting).FirstRow, LastSetting);
+
+        (first, selected) = Step(first, selected, +1);
+        Assert.Equal((1, Back), (first, selected));
+
+        (first, selected) = Step(first, selected, +1);
+        Assert.Equal((0, 0), (first, selected));
+
+        (first, selected) = Step(first, selected, -1);
+        Assert.Equal((0, Back), (first, selected));
+
+        (first, selected) = Step(first, selected, -1);
+        Assert.Equal((1, LastSetting), (first, selected));
+
+        var menu = File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/Rendering/MenuView.cs"));
+        Assert.Contains("Selected = (Selected + 1) % buttons.Length;", menu);
+        Assert.Contains("Selected = (Selected + buttons.Length - 1) % buttons.Length;", menu);
+
+        static (int First, int Selected) Step(int first, int selected, int down)
+        {
+            var next = (selected + down + Total) % Total;
+            return (MenuLayout.SettingsFirstInView(first, next), next);
+        }
     }
 
     [Fact]
     public void The_rows_keep_their_places_and_size_as_the_list_turns()
     {
         var top = Settings(selected: 3);
-        var turned = Settings(selected: 3, first: Last);
+        var turned = Settings(selected: 3, first: Turns);
 
         Assert.Equal(top.Rows, turned.Rows);
         Assert.All(top.Rows, row => Assert.Equal(24f, row.Height));
         Assert.All(top.Rows.Zip(top.Rows.Skip(1)), pair => Assert.Equal(MenuLayout.SettingsRowPitch, pair.Second.Y - pair.First.Y));
         Assert.Contains(top.Texts, text => text.Text == "Mouse sensitivity");
         Assert.DoesNotContain(turned.Texts, text => text.Text == "Mouse sensitivity");
-        Assert.DoesNotContain(top.Texts, text => text.Text == "Back");
-        Assert.Contains(turned.Texts, text => text.Text == "Back");
+        Assert.DoesNotContain(top.Texts, text => text.Text == "Display");
+        Assert.Contains(turned.Texts, text => text.Text == "Display");
     }
 
     [Fact]
-    public void The_bar_beside_the_rows_shows_where_the_view_stands()
+    public void The_bar_reaches_beside_the_list_only_and_shows_where_the_view_stands()
     {
         var top = Settings(selected: 0);
-        var turned = Settings(selected: Total - 1);
+        var turned = Settings(selected: LastSetting);
         var upper = Assert.NotNull(top.ScrollBar);
         var lower = Assert.NotNull(turned.ScrollBar);
         var panel = Assert.Single(top.Panels).Rect;
@@ -86,10 +151,11 @@ public sealed class SettingsScrollTests
         Assert.True(upper.Track.X >= top.Rows[0].Right, "right of the rows");
         Assert.True(upper.Track.Right < panel.Right, "inside the panel");
         Assert.Equal(top.Rows[0].Y, upper.Track.Y);
-        Assert.Equal(top.Rows[^1].Bottom, upper.Track.Bottom);
+        Assert.Equal(top.Rows[Shown - 1].Bottom, upper.Track.Bottom);
+        Assert.True(upper.Track.Bottom < top.RowOf(Back).Y, "not beside \"Back\"");
         Assert.Equal(upper.Track.Y, upper.Thumb.Y);
         Assert.Equal(lower.Track.Bottom, lower.Thumb.Bottom, 1.0);
-        Assert.Equal(MathF.Floor(upper.Track.Height * Shown / Total), upper.Thumb.Height);
+        Assert.Equal(MathF.Floor(upper.Track.Height * Shown / Back), upper.Thumb.Height);
     }
 
     [Fact]
@@ -98,6 +164,7 @@ public sealed class SettingsScrollTests
         var picture = Settings(selected: 3);
         var third = Middle(picture.Rows[2]);
         var bar = Middle(Assert.NotNull(picture.ScrollBar).Track);
+        var back = Middle(picture.RowOf(Back));
         var outside = new Vector2(Canvas.OffsetX + 40, third.Y);
 
         Assert.Equal((1, 3), MenuLayout.TurnSettings(Canvas, third, -1f, 0, 2));   // the row that came under the pointer
@@ -106,20 +173,25 @@ public sealed class SettingsScrollTests
         Assert.Equal((0, 2), MenuLayout.TurnSettings(Canvas, third, +1f, 1, 3));
         Assert.Equal((0, 3), MenuLayout.TurnSettings(Canvas, third, +1f, 0, 3));
         Assert.Equal((0, 2), MenuLayout.TurnSettings(Canvas, outside, -1f, 0, 2));
+        Assert.Equal((0, 2), MenuLayout.TurnSettings(Canvas, back, -1f, 0, 2));    // "Back" is no part of the list
         Assert.Equal((0, 2), MenuLayout.TurnSettings(Canvas, third, 0f, 0, 2));
 
         // Over the bar no row is under the pointer: the selection moves just far enough to stay in view.
         Assert.Equal((1, 1), MenuLayout.TurnSettings(Canvas, bar, -1f, 0, 0));
-        Assert.Equal((0, Shown - 1), MenuLayout.TurnSettings(Canvas, bar, +1f, 1, Total - 1));
+        Assert.Equal((0, Shown - 1), MenuLayout.TurnSettings(Canvas, bar, +1f, 1, LastSetting));
+
+        // "Back" is always in view, so it stays selected.
+        Assert.Equal((1, Back), MenuLayout.TurnSettings(Canvas, bar, -1f, 0, Back));
+        Assert.Equal((0, Back), MenuLayout.TurnSettings(Canvas, bar, +1f, 1, Back));
     }
 
     [Fact]
     public void On_a_turned_list_a_slider_is_still_the_one_of_its_row()
     {
-        var picture = Settings(selected: Total - 1);
+        var picture = Settings(selected: LastSetting);
         var hitStop = MenuLayout.SettingsLabels.ToList().IndexOf("Hit-stop");
         var slider = Assert.Single(picture.Sliders, s => s.Row == hitStop);
-        Assert.Equal(picture.Rows[hitStop - picture.FirstRow].CentreY, slider.CentreY);
+        Assert.Equal(picture.RowOf(hitStop).CentreY, slider.CentreY);
         Assert.Equal(1, picture.Sliders[0].Row);   // the sensitivity has turned out of view
 
         var drag = new SettingsSliderDrag();
@@ -139,7 +211,7 @@ public sealed class SettingsScrollTests
         var menu = File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/Rendering/SettingsMenu.cs"));
 
         Assert.Equal(2, menu.Split("MenuArt.Layout.Settings(canvas, menu.Selected, settings, menu.FirstRow)").Length - 1);
-        Assert.Contains("menu.Update(picture.Rows, canvas, out var step, picture.FirstRow, SettingsRows.All.Count)", menu);
+        Assert.Contains("menu.Update(picture.Rows, canvas, out var step, picture.RowEntries, SettingsRows.All.Count)", menu);
         Assert.Contains("MenuLayout.TurnSettings(canvas,", menu);
         Assert.Contains("Controls.GetMouseWheelMove()", menu);
         Assert.Contains("MenuArt.DrawScrollBar(picture.ScrollBar)", menu);

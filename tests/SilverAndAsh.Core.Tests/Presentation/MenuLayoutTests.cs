@@ -365,11 +365,11 @@ public class MenuLayoutTests
         for (var selected = 0; selected < rows; selected++)
         {
             var picture = Screen(screen, canvas, selected);
-            var row = picture.Rows[selected - picture.FirstRow];
+            var row = picture.RowOf(selected);
 
-            // A list longer than its panel shows as many rows as the settings have in view and turns to the selected one
-            // (issue #1030: with the row "Hit-stop" the settings no longer fit).
-            Assert.Equal(Math.Min(rows, MenuLayout.SettingsRowsShown), picture.Rows.Count);
+            // A list longer than its panel shows as many rows as the settings have in view and turns to the selected one;
+            // "Back" stands fixed below them (issue #1030, "Regel für die Einstellungsliste").
+            Assert.Equal(Math.Min(rows, MenuLayout.SettingsRowsShown + 1), picture.Rows.Count);
             Assert.Contains(picture.Cursors, cursor => !cursor.Small && cursor.Rect == row);
             Assert.Single(picture.Cursors, cursor => !cursor.Small);
             var inRows = picture.Texts.Where(text => picture.Rows.Any(other => other.Encloses(Layout.Bounds(text)))).ToArray();
@@ -432,7 +432,9 @@ public class MenuLayoutTests
     [InlineData(true, "Full screen")]
     public void The_small_cursor_frames_the_display_in_use(bool fullScreen, string inUse)
     {
-        var picture = Layout.Settings(MenuCanvas.For(854, 480), 0, new GameSettings { FullScreen = fullScreen });
+        // The display is the last setting: it is in view once the list has turned to it (issue #1030).
+        var display = MenuLayout.SettingsLabels.ToList().IndexOf("Display");
+        var picture = Layout.Settings(MenuCanvas.For(854, 480), display, new GameSettings { FullScreen = fullScreen });
         var small = Assert.Single(picture.Cursors, cursor => cursor.Small);
         var text = picture.Texts.Single(t => t.Text == inUse);
 
@@ -454,7 +456,9 @@ public class MenuLayoutTests
         Assert.Equal(texts[0].Top, texts[1].Top);
         Assert.Equal(MenuTextColor.Selected, texts[0].Color);
         Assert.Equal(6, picture.Sliders.Count);
-        Assert.Single(picture.Cursors, cursor => cursor.Small);
+        // The one small cursor frames the display, and that setting is below the view while the list stands at the top
+        // (issue #1030: ten of the eleven settings are in view).
+        Assert.DoesNotContain(picture.Cursors, cursor => cursor.Small);
     }
 
     [Theory]
