@@ -351,7 +351,7 @@ public class BatMirrorsTests
             && LineOfSight.IsClear(world.Level, bat.Centre, player.EyePosition);
     }
 
-    // For a minute: no two bites more than half of it apart, and it never hangs still for long.
+    // For a minute: no two bites more than half of it apart, and it never hangs still for longer than from one dive to the next.
     private static void AssertKeepsBiting(Place place, int seed, Vector3 player, Vector3 bat)
     {
         var world = place.World(seed, player, bat);
@@ -367,7 +367,7 @@ public class BatMirrorsTests
 
         var end = $"ends at {place.From(world.Bats[0].Position)}";
         Assert.True(longest <= 30 * Second, $"No bite for {longest} ticks, {end}.");
-        Assert.True(still.Longest <= 10 * Second, $"Hangs still for {still.Longest} ticks, {end}.");
+        Assert.True(still.Longest <= SimulationClock.SecondsToTicks(Balance.Default.Bat.DiveInterval + Balance.Default.Bat.ScreechTime), $"Hangs still for {still.Longest} ticks, {end}.");
     }
 
     private static bool BitesWithin(GameWorld world, int ticks)
