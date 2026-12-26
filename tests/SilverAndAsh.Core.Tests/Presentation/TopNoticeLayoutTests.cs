@@ -499,7 +499,7 @@ public sealed class TopNoticeLayoutTests : IDisposable
             ["boons"] = Boons(InWindow, canvas),
             ["end"] = EndScreen(width, height),
             ["hud"] = BossFight(width, height),
-            ["inventory"] = Page(Menu.Equipment(canvas, Player.InventorySlotCount).Frame, Values()),
+            ["inventory"] = Page(Menu.Equipment(canvas).Frame, Values()),
             ["map"] = Page(map.Frame, Values(Box("map", map.MapArea))),
             ["pause"] = Page(Menu.Pause(canvas, 0)),
             ["quit"] = Page(Menu.Quit(canvas, 0)),

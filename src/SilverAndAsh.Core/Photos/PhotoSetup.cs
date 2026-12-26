@@ -1,5 +1,6 @@
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Presentation;
 
 namespace SilverAndAsh.Core.Photos;
 
@@ -37,7 +38,7 @@ public sealed record PhotoSetup(GameWorld World)
     public int? BoonPointed { get; init; }
 
     /// <summary>With the equipment page open: the weapon place the pointer rests on, shown in the window (issue #1632); null: none.</summary>
-    public InventoryClick? InventoryPointed { get; init; }
+    public InventorySpot? InventoryPointed { get; init; }
 
     /// <summary>With the equipment page open: the item niche the pointer rests on (issue #1632); null: none.</summary>
     public int? InventoryItemPointed { get; init; }
@@ -156,4 +157,7 @@ public enum PhotoMenu
     Travel,
     LevelUp,
     End,
+
+    /// <summary>The sample page of the menu Bausteine (issue #1669): no window of the game.</summary>
+    Sample,
 }

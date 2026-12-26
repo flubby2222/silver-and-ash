@@ -337,10 +337,18 @@ internal sealed class PhotoRunner
                 travelWindow.Open(session.GameWorld.TravelChoices(session.GameWorld.Player));
             }
 
-            var menuOpen = setup.Menu is not (PhotoMenu.None or PhotoMenu.Travel or PhotoMenu.LevelUp or PhotoMenu.End);
+            var sample = setup.Menu == PhotoMenu.Sample;
+            var menuOpen = setup.Menu is not (PhotoMenu.None or PhotoMenu.Travel or PhotoMenu.LevelUp or PhotoMenu.End
+                or PhotoMenu.Sample);
             var boonOpen = setup.Menu == PhotoMenu.LevelUp;
-            var frozen = menuOpen || setup.EndSummary is not null;
+            var frozen = menuOpen || sample || setup.EndSummary is not null;
             screenPainter.DrawScreen(Screen(menuOpen, menuPage, boonOpen, setup), SimulationClock.SecondsPerTick, frozen, debugInfo: false);
+            if (sample)
+            {
+                // The sample page of the menu Bausteine (issue #1669): no window of the game, so only a photo draws it.
+                SampleWindow.Draw(session.GameWorld, session.Seconds);
+            }
+
             if (setup.ClipNotice is var (headline, detail))
             {
                 screenPainter.DrawClipNotice(Screen(menuOpen, menuPage), headline, detail);
