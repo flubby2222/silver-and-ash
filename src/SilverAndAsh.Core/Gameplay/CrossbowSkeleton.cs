@@ -64,6 +64,7 @@ public sealed class CrossbowSkeleton : IEnemy
     private readonly int _pauseTicks;
     private readonly EnemySteering _steering;
     private readonly int _experience;
+    private readonly EscapeMemory _escape = new();
 
     private int _corpseTicksLeft;
     private int _pauseLeft;
@@ -294,6 +295,7 @@ public sealed class CrossbowSkeleton : IEnemy
         }
 
         StateTicks++;
+        _escape.Watch(players);
         KeepDistance(level, players, events);
         var goal = State switch
         {
@@ -400,7 +402,7 @@ public sealed class CrossbowSkeleton : IEnemy
             var next = _steering.NextPoint(WaysIn(level), level, Position, target.Position);
             if (next is { } point && EnemySteering.FlatDistance(Position, point) > 0.001f)
             {
-                var way = ColumnDetour.Around(level, Position, point, BodySizes.CrossbowSkeleton.Radius) - Position;
+                var way = _steering.PastSolids(level, Position, point) - Position;
                 return new Goal(way, _values.WalkSpeed);
             }
         }
@@ -408,6 +410,7 @@ public sealed class CrossbowSkeleton : IEnemy
         var look = target.Position - Position;
         if (sees && !_walksUp && _pauseLeft == 0 && _speed < Standing && MathF.Abs(Turn(_yaw, YawOf(look))) < LooksAt)
         {
+            _escape.Forget();
             Enter(CrossbowSkeletonState.Announcing);
             events.Add(new CrossbowSkeletonWindUp(Id) { Place = Position });
         }
@@ -468,19 +471,22 @@ public sealed class CrossbowSkeleton : IEnemy
         {
             if (StateTicks >= CrossbowSkeletonGait.ShortestEvade)
             {
+                _escape.Stop(Position, _values.EvadeEndRange);
                 Enter(CrossbowSkeletonState.Regrouping);
             }
 
             return new Goal(_way, _way is null ? 0f : _values.EvadeSpeed, Runs: true);
         }
 
-        _way = FindWayOut(level, players, threats, obstacles);
+        _escape.Run(Position, threats);
+        _way = _escape.IsHopeless ? null : FindWayOut(level, players, threats, obstacles);
         if (_way is null)
         {
             Enter(CrossbowSkeletonState.Cornered);
             return new Goal(threats[0] - Position);
         }
 
+        _escape.Head(_way.Value);
         return new Goal(_way, StateTicks <= CrossbowSkeletonGait.TurnBeforeRun ? 0f : _values.EvadeSpeed, Runs: true);
     }
 
@@ -496,7 +502,7 @@ public sealed class CrossbowSkeleton : IEnemy
                 return new Goal(null);
             }
 
-            if (FindWayOut(level, players, threats, obstacles) is not null)
+            if (!_escape.IsHopeless && FindWayOut(level, players, threats, obstacles) is not null)
             {
                 BeginToEvade();
                 return new Goal(null);

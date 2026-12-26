@@ -323,6 +323,81 @@ public class CrossbowSkeletonTests
         stage.Until(CrossbowSkeletonState.Regrouping, 200);
     }
 
+    /// <summary>
+    /// A world in which nobody presses a key: how often the skeleton begins to run, how many half turns it makes on the run and
+    /// what it does in the last ten seconds.
+    /// </summary>
+    private static (int Flights, float HalfTurns, HashSet<CrossbowSkeletonState> AtTheEnd) WatchWithAPlayerWhoStandsStill(
+        GameWorld world, int ticks = 3600)
+    {
+        var skeleton = world.CrossbowSkeletons[0];
+        var (flights, turned) = (0, 0f);
+        var atTheEnd = new HashSet<CrossbowSkeletonState>();
+        for (var tick = 0; tick < ticks; tick++)
+        {
+            var (before, looked) = (skeleton.State, skeleton.Facing);
+            world.Tick(PlayerInput.None);
+            if (skeleton.State == CrossbowSkeletonState.Evading && before != CrossbowSkeletonState.Evading)
+            {
+                flights++;
+            }
+
+            // Running it looks where it runs to.
+            if (skeleton.State == CrossbowSkeletonState.Evading)
+            {
+                turned += MathF.Acos(Math.Clamp(Vector3.Dot(looked, skeleton.Facing), -1f, 1f));
+            }
+
+            if (tick >= ticks - 600)
+            {
+                atTheEnd.Add(skeleton.State);
+            }
+        }
+
+        return (flights, turned / MathF.PI, atTheEnd);
+    }
+
+    [Fact]
+    public void In_a_dead_end_it_does_not_run_to_and_fro_but_stands_with_its_back_to_the_wall()
+    {
+        // Every way out it finds takes it a little farther away, and from there the way back looks better.
+        var level = LevelParser.Parse("########\n#......#\n#...P..#\n#......#\n#...####\n#...####\n########")
+            .WithEnemies([], [], skeletonCells: [(4, 1)]);
+        var world = new GameWorld(level, 0, Balance.Default) { PlayersCannotDie = true };
+
+        var (_, halfTurns, atTheEnd) = WatchWithAPlayerWhoStandsStill(world);
+
+        Assert.InRange(halfTurns, 0f, 6f);
+        Assert.Equal([CrossbowSkeletonState.Cornered], atTheEnd);
+
+        // Only until the player leaves: then it attacks again.
+        world.Player.PlaceAt(new Vector3(13f, 0f, 7f));
+        var shots = 0;
+        for (var tick = 0; tick < 600; tick++)
+        {
+            world.Tick(PlayerInput.None);
+            shots += world.Events.Count(e => e is CrossbowSkeletonShot);
+        }
+
+        Assert.True(shots > 0, "It never shot again.");
+    }
+
+    [Fact]
+    public void Round_a_pillar_it_does_not_run_out_of_sight_and_back_again_for_ever()
+    {
+        // Out of sight it is still close by, so it comes back - straight in front of the player it ran from.
+        var level = LevelParser.Parse(
+            "############\n#........P.#\n#.##....##.#\n#.#.....#..#\n#..........#\n######.#####\n#..........#\n############")
+            .WithEnemies([], [], skeletonCells: [(10, 2)]);
+        var world = new GameWorld(level, 0, Balance.Default) { PlayersCannotDie = true };
+
+        var (flights, halfTurns, atTheEnd) = WatchWithAPlayerWhoStandsStill(world);
+
+        Assert.InRange(flights, 1, EscapeMemory.MostHidings + 1);
+        Assert.InRange(halfTurns, 0f, 6f);
+        Assert.Equal([CrossbowSkeletonState.Cornered], atTheEnd);
+    }
+
     [Fact]
     public void Between_two_players_it_gets_away_from_both()
     {
