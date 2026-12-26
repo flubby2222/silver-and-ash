@@ -401,6 +401,30 @@ public class CrossbowSkeletonTests
         Assert.Equal([CrossbowSkeletonState.Cornered], atTheEnd);
     }
 
+    // It ran behind the wall, came out and shot: that flight was of use. Pulled back by a whip it runs again, as often as he
+    // pulls it - only flights without a shot in between are given up.
+    [Fact]
+    public void After_a_shot_its_flights_are_counted_afresh()
+    {
+        var level = LevelParser.Parse(
+            "#########\n#...P...#\n#..##...#\n#..##...#\n#..##...#\n#.......#\n#.......#\n#.......#\n#########");
+        var stage = new Stage(level, level.CellCenter(2, 1), level.CellCenter(4, 1));
+        for (var pull = 0; pull <= EscapeMemory.MostHidings; pull++)
+        {
+            stage.Skeleton.PlaceAt(level.CellCenter(2, 1));
+            stage.Events.Clear();
+            stage.Until(CrossbowSkeletonState.Evading, 3);
+            stage.Until(CrossbowSkeletonState.Regrouping, 200);
+            Assert.True(stage.Distance < Values.EvadeEndRange, "It did not hide close by - the test would prove nothing.");
+            while (!stage.Events.Any(e => e is CrossbowSkeletonShot))
+            {
+                stage.Tick();
+                Assert.NotEqual(CrossbowSkeletonState.Cornered, stage.Skeleton.State);
+                Assert.True(stage.Skeleton.StateTicks < 600, $"Pull {pull}: it does nothing any more.");
+            }
+        }
+    }
+
     [Fact]
     public void Between_two_players_it_gets_away_from_both()
     {
