@@ -21,6 +21,12 @@ public sealed record HitStopSettings(float LightSeconds = 0.06f, float HeavySeco
 
     /// <summary>True for the weapons that strike in melee - only these hold the picture.</summary>
     public static bool IsMelee(Weapon weapon) => weapon is Weapon.Blade or Weapon.Club or Weapon.HuntersAxe or Weapon.Whip;
+
+    /// <summary>
+    /// True for the weapons whose hit shows and sounds only when the weapon is seen to arrive (<see cref="HeldBlows"/>): the axe (issue #1541)
+    /// and the silver blade (issue #1583). The hits of the others show in the tick of the swing.
+    /// </summary>
+    public static bool ShowsWithTheImpact(Weapon weapon) => weapon is Weapon.HuntersAxe or Weapon.Blade;
 }
 
 /// <summary>
@@ -37,6 +43,8 @@ public sealed class HitStop(int playerId, HitStopSettings settings)
         public float Lead;      // seconds until the swing reaches the target
         public float Hold;
         public bool Holding;    // the hold has begun (the lead is over)
+        public bool Begins;     // ... in this frame
+        public bool LateFlash;  // the flash comes with the impact and fades through the hold (issue #1541)
         public float CatchUp;
         public float Seconds;
         public Vector3? Position;
@@ -44,10 +52,17 @@ public sealed class HitStop(int playerId, HitStopSettings settings)
 
     private readonly Dictionary<int, Held> _held = [];
     private readonly Dictionary<int, (Vector3 Position, long Frame)> _lastShown = [];
+    private readonly Dictionary<int, (float Left, float Used)> _standing = [];
     private long _frame;
     private float _weaponLead;
     private float _weaponHold;
     private float _frameSeconds;
+
+    /// <summary>
+    /// The setting "hit-stop" (issue #1030), 0 to 1 (outside is clamped): scales the hold of the hits that come after it is
+    /// set. 1 = the values of the settings, 0 = the picture never holds.
+    /// </summary>
+    public float Strength { get; set; } = 1f;
 
     /// <summary>Seconds of the last <see cref="Step"/> that count for the weapon's animation clock (0 while held).</summary>
     public float WeaponSeconds { get; private set; }
@@ -81,7 +96,7 @@ public sealed class HitStop(int playerId, HitStopSettings settings)
             return;
         }
 
-        var hold = settings.HoldFor(hit.Weapon, hit.Charge);
+        var hold = settings.HoldFor(hit.Weapon, hit.Charge) * Math.Clamp(Strength, 0f, 1f);
         if (hold <= 0f)
         {
             return;
@@ -107,17 +122,38 @@ public sealed class HitStop(int playerId, HitStopSettings settings)
         }
 
         held.Hold = MathF.Max(held.Hold, hold);
+        held.LateFlash = HitStopSettings.ShowsWithTheImpact(hit.Weapon);
     }
+
+    /// <summary>
+    /// Lets target <paramref name="targetId"/> stand for <paramref name="seconds"/>, whatever the settings: a blow has killed it whose
+    /// edge is still on its way (<see cref="HeldBlows"/>, issue #1541).
+    /// </summary>
+    public void Stand(int targetId, float seconds) => _standing[targetId] = (seconds, 0f);
+
+    /// <summary>True while target <paramref name="targetId"/> stands like that.</summary>
+    public bool Stands(int targetId) => _standing.TryGetValue(targetId, out var standing) && standing.Left > 0f;
 
     /// <summary>Lets <paramref name="frameSeconds"/> of real time pass; call once per frame, after the events, before drawing.</summary>
     public void Step(float frameSeconds)
     {
         _frameSeconds = frameSeconds;
         _frame++;
+        foreach (var (id, standing) in _standing.ToList())
+        {
+            var used = MathF.Min(standing.Left, frameSeconds);
+            _standing[id] = (standing.Left - used, used);
+            if (used <= 0f && frameSeconds > 0f)
+            {
+                _standing.Remove(id);
+            }
+        }
+
         WeaponSeconds = Consume(ref _weaponLead, ref _weaponHold, frameSeconds);
         foreach (var (id, held) in _held.ToList())
         {
-            if (!held.Holding && held.Hold > 0f && held.Lead < frameSeconds)
+            held.Begins = !held.Holding && held.Hold > 0f && held.Lead < frameSeconds;
+            if (held.Begins)
             {
                 // The hold begins in this frame: the target stays where it was drawn last (also when it was still easing back).
                 held.Holding = true;
@@ -151,7 +187,16 @@ public sealed class HitStop(int playerId, HitStopSettings settings)
     }
 
     /// <summary>The seconds of this frame that count for the animation clock of target <paramref name="targetId"/>.</summary>
-    public float SecondsFor(int targetId) => _held.TryGetValue(targetId, out var held) ? held.Seconds : _frameSeconds;
+    public float SecondsFor(int targetId) => MathF.Min(
+        _held.TryGetValue(targetId, out var held) ? held.Seconds : _frameSeconds,
+        _frameSeconds - _standing.GetValueOrDefault(targetId).Used);
+
+    /// <summary>
+    /// The same for its flash. A hit that shows with its impact (<see cref="HitStopSettings.ShowsWithTheImpact"/>) flashes when the hold begins,
+    /// so its flash fades through the hold in real time; the flash of every other weapon, seen since the swing, stands still with the pose.
+    /// </summary>
+    public float FlashSecondsFor(int targetId) =>
+        _held.TryGetValue(targetId, out var held) && held is { LateFlash: true, Holding: true, Begins: false } ? _frameSeconds : SecondsFor(targetId);
 
     /// <summary>
     /// Where to draw target <paramref name="targetId"/>, which really stands at <paramref name="actual"/>: held where it

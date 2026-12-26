@@ -1,0 +1,320 @@
+{
+ "image": "menu_tafel_x2.png",
+ "scale": 2,
+ "notes": [
+  "x, y, w, h: Rechteck im Bild; dx, dy: linke obere Ecke relativ zum Anker, alles in Bildpunkten (Einheiten * scale).",
+  "crown_<b>: Anker = linke obere Ecke des Tafelrumpfs (Bogenansatz); foot_<b>: linke untere Ecke; waist_<b> fuellt dazwischen.",
+  "rivet_left / rivet_right: Anker = linke bzw. rechte Kante des Rumpfs auf der Hoehe der Niete.",
+  "rule: drei Stuecke, die Enden (ruleEnd) bleiben 1:1; Anker = linker Anfang, Mitte der Leiste.",
+  "life_full / life_empty: Anker = (Mitte, Bogenansatz) der Tafel; windows: Rechtecke der vier Fenster im Teil, rim: ihr Rahmen."
+ ],
+ "ruleEnd": 8,
+ "rim": 5.2,
+ "windows": [
+  [
+   4,
+   60,
+   70,
+   124
+  ],
+  [
+   72,
+   4,
+   70,
+   180
+  ],
+  [
+   140,
+   4,
+   70,
+   180
+  ],
+  [
+   208,
+   60,
+   70,
+   124
+  ]
+ ],
+ "parts": [
+  {
+   "name": "crown_240",
+   "x": 778,
+   "y": 0,
+   "w": 488,
+   "h": 348,
+   "dx": -4,
+   "dy": -324
+  },
+  {
+   "name": "waist_240",
+   "x": 282,
+   "y": 447,
+   "w": 488,
+   "h": 2,
+   "dx": -4,
+   "dy": 24
+  },
+  {
+   "name": "foot_240",
+   "x": 0,
+   "y": 418,
+   "w": 488,
+   "h": 28,
+   "dx": -4,
+   "dy": -24
+  },
+  {
+   "name": "crown_454",
+   "x": 1317,
+   "y": 365,
+   "w": 916,
+   "h": 44,
+   "dx": -4,
+   "dy": -20
+  },
+  {
+   "name": "waist_454",
+   "x": 771,
+   "y": 447,
+   "w": 916,
+   "h": 2,
+   "dx": -4,
+   "dy": 24
+  },
+  {
+   "name": "foot_454",
+   "x": 489,
+   "y": 418,
+   "w": 916,
+   "h": 28,
+   "dx": -4,
+   "dy": -24
+  },
+  {
+   "name": "crown_654",
+   "x": 0,
+   "y": 365,
+   "w": 1316,
+   "h": 52,
+   "dx": -4,
+   "dy": -28
+  },
+  {
+   "name": "waist_654",
+   "x": 0,
+   "y": 460,
+   "w": 1316,
+   "h": 2,
+   "dx": -4,
+   "dy": 24
+  },
+  {
+   "name": "foot_654",
+   "x": 1406,
+   "y": 418,
+   "w": 1316,
+   "h": 28,
+   "dx": -4,
+   "dy": -24
+  },
+  {
+   "name": "rivet_left",
+   "x": 2388,
+   "y": 365,
+   "w": 28,
+   "h": 32,
+   "dx": -4,
+   "dy": -16
+  },
+  {
+   "name": "rivet_right",
+   "x": 2417,
+   "y": 365,
+   "w": 28,
+   "h": 32,
+   "dx": -24,
+   "dy": -16
+  },
+  {
+   "name": "rivet_top",
+   "x": 2756,
+   "y": 418,
+   "w": 32,
+   "h": 28,
+   "dx": -16,
+   "dy": -4
+  },
+  {
+   "name": "rivet_bottom",
+   "x": 2723,
+   "y": 418,
+   "w": 32,
+   "h": 28,
+   "dx": -16,
+   "dy": -24
+  },
+  {
+   "name": "board_tl",
+   "x": 2311,
+   "y": 365,
+   "w": 36,
+   "h": 36,
+   "dx": -4,
+   "dy": -4
+  },
+  {
+   "name": "board_tr",
+   "x": 2351,
+   "y": 365,
+   "w": 36,
+   "h": 36,
+   "dx": -32,
+   "dy": -4
+  },
+  {
+   "name": "board_bl",
+   "x": 2234,
+   "y": 365,
+   "w": 36,
+   "h": 36,
+   "dx": -4,
+   "dy": -32
+  },
+  {
+   "name": "board_br",
+   "x": 2274,
+   "y": 365,
+   "w": 36,
+   "h": 36,
+   "dx": -32,
+   "dy": -32
+  },
+  {
+   "name": "board_top",
+   "x": 2348,
+   "y": 365,
+   "w": 2,
+   "h": 36,
+   "dx": 0,
+   "dy": -4
+  },
+  {
+   "name": "board_bottom",
+   "x": 2271,
+   "y": 365,
+   "w": 2,
+   "h": 36,
+   "dx": 0,
+   "dy": -32
+  },
+  {
+   "name": "board_left",
+   "x": 208,
+   "y": 447,
+   "w": 36,
+   "h": 2,
+   "dx": -4,
+   "dy": 0
+  },
+  {
+   "name": "board_right",
+   "x": 245,
+   "y": 447,
+   "w": 36,
+   "h": 2,
+   "dx": -32,
+   "dy": 0
+  },
+  {
+   "name": "board_centre",
+   "x": 205,
+   "y": 447,
+   "w": 2,
+   "h": 2,
+   "dx": 0,
+   "dy": 0
+  },
+  {
+   "name": "niche_hand",
+   "x": 2083,
+   "y": 0,
+   "w": 116,
+   "h": 136,
+   "dx": -2,
+   "dy": -2
+  },
+  {
+   "name": "niche_hand_gold",
+   "x": 2200,
+   "y": 0,
+   "w": 116,
+   "h": 136,
+   "dx": -2,
+   "dy": -2
+  },
+  {
+   "name": "niche_bag",
+   "x": 1833,
+   "y": 0,
+   "w": 124,
+   "h": 144,
+   "dx": -2,
+   "dy": -2
+  },
+  {
+   "name": "niche_bag_gold",
+   "x": 1958,
+   "y": 0,
+   "w": 124,
+   "h": 144,
+   "dx": -2,
+   "dy": -2
+  },
+  {
+   "name": "window",
+   "x": 0,
+   "y": 0,
+   "w": 388,
+   "h": 364,
+   "dx": -4,
+   "dy": -4
+  },
+  {
+   "name": "window_glow",
+   "x": 389,
+   "y": 0,
+   "w": 388,
+   "h": 364,
+   "dx": -4,
+   "dy": -4
+  },
+  {
+   "name": "rule",
+   "x": 0,
+   "y": 447,
+   "w": 204,
+   "h": 12,
+   "dx": -2,
+   "dy": -6
+  },
+  {
+   "name": "life_full",
+   "x": 1550,
+   "y": 0,
+   "w": 282,
+   "h": 188,
+   "dx": -140,
+   "dy": -216
+  },
+  {
+   "name": "life_empty",
+   "x": 1267,
+   "y": 0,
+   "w": 282,
+   "h": 188,
+   "dx": -140,
+   "dy": -216
+  }
+ ]
+}

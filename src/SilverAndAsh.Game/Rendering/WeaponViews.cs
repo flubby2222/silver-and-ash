@@ -89,11 +89,8 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
     private readonly Matrix4x4[] _crossbowTurns = new Matrix4x4[StakeCrossbowPose.Parts.Count];
     private readonly Matrix4x4[] _crossbowFrames = new Matrix4x4[StakeCrossbowPose.Parts.Count];
     private Matrix4x4 _modelMotion = Matrix4x4.Identity;
-    private readonly Matrix4x4[] _whipTurns = new Matrix4x4[WhipPose.Parts.Count];
     private readonly Matrix4x4[] _whipFrames = new Matrix4x4[WhipPose.Parts.Count];
-    private readonly Matrix4x4[] _lashFrames = new Matrix4x4[WhipPose.Parts.Count];
     private TexturedModel? _lash;   // the whip whose lash is still to be drawn in the world's depth
-    private Matrix4x4 _loopMotion;  // the movements for the whip's loop at rest: shrunk a little more (WhipPose.LoopNearer)
 
     public void OnEvent(GameEvent gameEvent)
     {
@@ -137,7 +134,6 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
 
         // The models: the same movements, then shrunk towards the eye (out of the walls, the picture unchanged).
         var modelMotion = HandsMotion.ModelMotion(soft) * camera;
-        _loopMotion = HandsMotion.LoopMotion(soft) * camera;
 
         _modelMotion = modelMotion;
 
@@ -161,23 +157,17 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
 
         if (models is not null && models.TryGetMelee(_hands.Melee, out var blade, out var bladeHand))
         {
-            // The sleeve hangs on the grip; the club and the whip bend in the cuff (issues #417, #786), the axe's sleeve
-            // turns with its bend (issue #1097).
-            // The blade thrusts (issue #977): its pose follows the table of the thrust by the raw swing, and its sleeve stays on the grip.
-            var thrust = WeaponPose.Thrusts(_hands.Melee);
-            var pose = thrust ? BladeThrust.Drawn(_hands.Swing, _hands.WindUp, tremble) : WeaponPose.MeleeGrip(_hands.Melee, t, _hands.WindUp, tremble);
-            var grip = thrust ? BladeThrust.Placed(pose, HandsMotion.ModelMotion(_hands.Soft)) * _camera : pose * modelMotion;
-            var bend = thrust ? Matrix4x4.Identity : WeaponPose.MeleeBend(_hands.Melee, t, _hands.WindUp);
-            if (models.TryGetStrike(_hands.Melee, out var strike))
+            if (models.TryGetFist(_hands.Melee, out var fist, out var files))
             {
-                DrawWhip(blade, strike, bend * pose, motion, modelMotion, t);
-            }
-            else
-            {
-                DrawOnePart(blade, bend * grip);
+                DrawInFist(blade, files, fist, bladeHand, modelMotion);
+                return;
             }
 
-            DrawSleeve(bladeHand, thrust ? grip : WeaponPose.MeleeSleeve(_hands.Melee, t, _hands.WindUp, tremble) * modelMotion, thrust ? Matrix4x4.Identity : WeaponPose.MeleeForearm(_hands.Melee, t, _hands.WindUp, tremble, bladeHand.Rig.Pivots[1]));
+            // Every other melee weapon thrusts, that is the blade (issues #977, #1583): its pose follows the raw swing and the
+            // charge, and its sleeve has a pose of its own (issue #1661).
+            var ownMotion = HandsMotion.ModelMotion(_hands.Soft);
+            DrawOnePart(blade, BladeThrust.Placed(_hands.Thrust, ownMotion) * _camera);
+            DrawSleeve(bladeHand, BladeThrust.Placed(_hands.ThrustSleeve, ownMotion) * _camera, Matrix4x4.Identity);
             return;
         }
 
@@ -208,34 +198,39 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
             new Vector3(0.016f, 0.005f, 0.15f), Silver);
     }
 
-    // The whip (issue #786): the rest file with its loop, whirling while charging, drawn whole with the weapons (the loop
-    // a little nearer, WhipPose.LoopNearer); or the strike file while a swing is out, its lash rolling out. Then only the
-    // handle is drawn with the weapons: the lash reaches metres into the world, so it is posed unshrunk (the same
-    // picture) and drawn after the weapons' depth, in the world's (DrawLash).
-    private void DrawWhip(TexturedModel rest, TexturedModel strike, Matrix4x4 pose, Matrix4x4 motion, Matrix4x4 modelMotion, float t)
+    // A weapon in the closed fist (issues #1064, #1379): fist and weapon are one rigid piece, the arm follows (FistGrip).
+    private void DrawInFist(TexturedModel weapon, MeleeModelFiles files, TexturedModel fist, TexturedModel sleeve, Matrix4x4 modelMotion)
     {
-        if (!WhipPose.ShowsStrike(_hands.Swing, t))
+        var arm = _hands.Fist(sleeve.Rig.Pivots[1]);
+        var unit = arm.Unit * modelMotion;
+        if (models!.TryGetStrike(_hands.Melee, out var strike))
         {
-            WhipPose.RestTurns(_hands.Whirl, _whipTurns);
-            rest.Rig.Pose(_whipTurns, pose * modelMotion, _whipFrames);
-            rest.DrawPart(0, _whipFrames[0]);
-            rest.Rig.Pose(_whipTurns, pose * _loopMotion, _lashFrames);
-            for (var part = 1; part < _lashFrames.Length; part++)
-            {
-                rest.DrawPart(part, _lashFrames[part]);
-            }
-
-            return;
+            DrawWhip(weapon, strike);
+        }
+        else
+        {
+            DrawOnePart(weapon, FistGrip.WeaponInFist(files) * unit);
         }
 
-        WhipPose.LashTurns(_hands.Swing, _whipTurns);
-        strike.Rig.Pose(_whipTurns, pose * modelMotion, _whipFrames);
-        strike.DrawPart(0, _whipFrames[0]);
-        strike.Rig.Pose(_whipTurns, pose * motion, _lashFrames);
-        _lash = strike;
+        DrawOnePart(fist, FistGrip.FistInSleeve * unit);
+        DrawSleeve(sleeve, arm.Sleeve * modelMotion, arm.Forearm);
     }
 
-    // The whip's lash, in the world's depth: walls in front of it hide it.
+    // The whip (issues #786, #1379), placed by HandsMotion.Whip: the handle and a coiled lash are drawn with the weapons, a
+    // thrown lash reaches metres into the world and is drawn after the weapons' depth, in the world's (DrawLash).
+    private void DrawWhip(TexturedModel rest, TexturedModel strike)
+    {
+        var picture = _hands.Whip(rest.Rig, strike.Rig, _whipFrames);
+        var whip = picture.Strike ? strike : rest;
+        whip.DrawPart(0, _whipFrames[0] * _camera);
+        _lash = whip;
+        if (!picture.InWorld)
+        {
+            DrawLash();
+        }
+    }
+
+    // The whip's lash. Called after the weapons, it is in the world's depth: walls in front of it hide it.
     private void DrawLash()
     {
         if (_lash is null)
@@ -243,9 +238,9 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
             return;
         }
 
-        for (var part = 1; part < _lashFrames.Length; part++)
+        for (var part = 1; part < _whipFrames.Length; part++)
         {
-            _lash.DrawPart(part, _lashFrames[part]);
+            _lash.DrawPart(part, _whipFrames[part] * _camera);
         }
 
         _lash = null;

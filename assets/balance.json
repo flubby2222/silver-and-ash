@@ -12,6 +12,7 @@
 
   "player": {
     "maxHealth": 100,
+    "critDamage": 1.5,                  // a critical hit (on the head) does 150 % damage; boons and Hunter's Eye add to it (#1551, provisional)
     "maxSpeed": 6,                      // m/s walking
     "emptyLevelSpeedFactor": 1.5,       // walking speed times this while no enemy is alive in the level (1 = no change)
     "accelerationTime": 0.1,            // s from standing to full speed
@@ -102,7 +103,6 @@
 
   "pistol": {
     "damage": 35,
-    "headshotMultiplier": 3,            // 300 % on the head
     "range": 50,                        // m
     "cooldown": 0.7,                    // s between shots
     "magazineSize": 7,                  // rounds, then reload (R) ...
@@ -114,7 +114,6 @@
 
   "rifle": {                            // the rifle (Rare): heavy aimed shots
     "damage": 80,
-    "headshotMultiplier": 3,            // 300 % on the head
     "range": 80,                        // m
     "cooldown": 1.4,                    // s between shots
     "magazineSize": 4,
@@ -126,7 +125,6 @@
 
   "blunderbuss": {                      // the blunderbuss (Rare): a cone of pellets, only up close
     "damage": 12,                       // per pellet
-    "headshotMultiplier": 1,
     "range": 12,                        // m: beyond this the pellets do nothing
     "cooldown": 0.5,
     "magazineSize": 1,
@@ -138,7 +136,6 @@
 
   "stakeCrossbow": {                    // the stake crossbow (Vampiric): one stake through a whole row (provisional)
     "damage": 180,                      // in every enemy it runs through, the same (provisional, #1046: was 100)
-    "headshotMultiplier": 2,            // 200 % on the head
     "range": 60,                        // m
     "cooldown": 0.5,
     "magazineSize": 1,                  // one stake per load ...
@@ -150,7 +147,6 @@
 
   "throwingKnives": {                   // the throwing knives (Vampiric): heavy, slow, and they really fly (provisional)
     "damage": 90,
-    "headshotMultiplier": 2,            // 200 % on the head
     "range": 40,                        // m a knife flies before it is gone
     "cooldown": 1,                      // s between throws
     "magazineSize": 3,                  // knives to a hand ...
@@ -166,9 +162,14 @@
     "ricochets": 2                      // times a knife glances off stone before the next stone keeps it (0 = never); a target always stops it
   },
 
-  "combo": {                            // both hands on one target: the second hit is critical (issue #1016, provisional)
-    "window": 1.5,                      // s after a hit in which a hit of the other hand (melee <-> ranged) counts
-    "damageMultiplier": 1.5             // the second hit does 150 % (on top of a headshot); 1 = no bonus
+  "combo": {                            // hits with both hands in turn: more experience per kill, never more damage (issue #1593, provisional)
+    "extraTime": 1,                     // s for the next hit on top of the cooldowns of both weapons in the hands (and of a reload)
+    "firstTierHits": 5,                 // from the 5th hit on ...
+    "firstTierBonus": 0.25,             // ... every kill gives 25 % more experience ...
+    "secondTierHits": 10,
+    "secondTierBonus": 0.5,             // ... from the 10th 50 % ...
+    "thirdTierHits": 15,
+    "thirdTierBonus": 0.75              // ... from the 15th 75 %. With a multi-kill only the higher bonus counts
   },
 
   "dummy": {
@@ -179,7 +180,7 @@
   "ghoul": {
     "maxHealth": 100,
     "corpseTime": 2,                    // s the body lies there
-    "sightRange": 12,                   // m
+    "sightRange": 19,                   // m: farther than a player sees (the fog ends at 18.2 m), so no enemy in sight stands idle (#1573)
     "speed": 5,                         // m/s crawling
     "attackReach": 1.6,                 // m: starts its blow this close
     "hitReach": 2.4,                    // m: the blow still hits this far
@@ -195,7 +196,7 @@
   "cryptWarden": {
     "maxHealth": 300,
     "corpseTime": 2.5,                  // s the body lies there
-    "sightRange": 14,                   // m
+    "sightRange": 19,                   // m: farther than a player sees, as for the ghoul (#1573)
     "speed": 1.6,                       // m/s walking - it only advances
     "attackReach": 2.1,                 // m: starts its blow this close (provisional, #1331: the lantern reaches 2.15 m forward)
     "hitReach": 2.5,                    // m: the blow still hits this far (provisional, #1331: lantern 2.15 m + the player's radius 0.35 m)
@@ -221,13 +222,12 @@
     "maxHealth": 3600,
     "speed": 2.5,                       // m/s walking, slower than the player
     "stopDistance": 3,                  // m: he stops walking this close
-    "headMultiplier": 1.5,              // a pistol shot at his head: 150 %
     "repathTime": 0.5,                  // s between path searches
     "silverMin": 100,                   // silver he leaves behind ...
     "silverMax": 150,
     "equipmentVampiricChance": 0.2,     // he always leaves a piece of equipment: Vampiric in 20 % of cases, else Epic ...
     "extraSilver": 100,                 // ... or this much silver if the loot pool has nothing of that tier or above
-    "vialDistance": 1.2,                // m in front of him his blood vial falls (turned round him where something is in the way)
+    "vialDistance": 1.2,                // m behind the silver (which lies beside where his feet stood) his blood vial lies (turned round him where something is in the way)
     "stairsRiseTime": 3,                // s the spiral staircase takes to rise after his death
     "nearRange": 8,                     // m: this close he uses hammer or chain swing (50/50) ...
     "farRange": 30,                     // ... up to this far he throws his chain. Never the same attack twice in a row
@@ -282,7 +282,7 @@
   "bat": {
     "maxHealth": 40,
     "corpseTime": 2.5,                  // s the body lies there
-    "sightRange": 15,                   // m
+    "sightRange": 19,                   // m: farther than a player sees, as for the ghoul (#1573)
     "circleRadiusMin": 4,               // m, each bat gets its own distance ...
     "circleRadiusMax": 6,               // ... between these two
     "turnRoundMin": 2,                  // s, turns round after a random time ...
@@ -308,6 +308,10 @@
     "ghoul": 30,                        // experience for killing a ghoul (the killing hit counts)
     "bat": 20,                          // for a bat
     "cryptWarden": 60,                  // for a crypt warden
+    // One attack (a swing, a whip crack, a shot with all pellets) that kills several enemies (issue #1015): experience on top for all of them.
+    "doubleKillBonus": 0.25,            // two: +25 %
+    "tripleKillBonus": 0.5,             // three or four: +50 %
+    "multiKillBonus": 0.75,             // five or more: +75 %
     // What each level costs: an entry holds from its level until the next entry. Must start at 0, rise, cost above 0.
     "levelCosts": [
       { "fromLevel": 0, "cost": 270 },  // levels 0 -> 1 up to 9 -> 10: 270 each
@@ -323,7 +327,8 @@
     "health": 5,                        // +5 maximum health, healed at once
     "healthCap": 235,                   // no more health boons offered once one would go beyond this (life bar: 1 px per point)
     "damage": 0.05,                     // +5 % damage with every weapon
-    "experience": 0.025                 // +2.5 % experience per kill
+    "experience": 0.025,                // +2.5 % experience per kill
+    "critDamage": 0.25                  // +25 percentage points critical damage (#1551, provisional)
   },
 
   "drops": {
@@ -374,32 +379,28 @@
     }
   },
 
-  // Teleporters at special places of a level (start room, in front of the boss door). Stepping onto one unlocks it for all players.
+  // Teleporters at special places of a level (start room, in front of the boss door, midway). Stepping onto one unlocks it for all players.
   "teleporters": {
     "radius": 0.8,                      // metres from its middle within which the feet stand on it (to unlock it and to travel from it)
     "height": 1.5                       // metres above its floor up to which the feet still stand on it (a jump stays on it, a ledge above does not)
   },
 
-  // Chests (decision record 0006). About every seventh combat room gets one; it rises from the floor once the room is cleared.
+  // Chests (decision record 0006). Chests stand only in treasure and secret rooms, from the start (issue #1568).
   // There is one kind of chest (issue #1306): every chest looks the same, only a lock shows. Where it stands decides the
-  // chances: per room kind (combat, treasure, secret) how often a chest is locked, and the shares of the tiers of its
+  // chances: per room kind (treasure, secret) how often a chest is locked, and the shares of the tiers of its
   // contents for an unlocked ("open") and a locked chest (the shares count in proportion). Vampiric comes only from a locked
   // chest: open.vampiric must stay 0. equipmentChance: per tier of the contents, the chance of a piece of equipment from the
-  // loot pool at all (at least of that tier; if the pool has nothing of that tier or above: nothing). Chests give no silver
-  // and no blood vials (issue #1304) - those come from the dead.
+  // loot pool at all - all 1, no chest is empty (issue #1568). The piece is at least of that tier; if the pool has nothing
+  // from that tier up, it comes from a lower one, and only a pool with nothing at all for the chest leaves it empty. The
+  // number of chests keeps a level inside loot.piecesPerLevel (a chest more than the most would stay empty). Chests give no
+  // silver and no blood vials (issue #1304) - those come from the dead.
   "chests": {
-    "combatRoomChance": 0.15,           // provisional (#975): fewer chests
     "treasureChestsMin": 1,             // a treasure room holds 1 chest (#975: was 1 to 2; provisional)
     "treasureChestsMax": 1,
     "goodChestsMax": 3,                 // most chests above Common in a level; each gives equipment, so this keeps the corridor of loot.piecesPerLevel (#975; provisional)
-    "combat": {                         // weakest chances (provisional, #1306: taken over from the four chest kinds)
-      "lockedChance": 0.18,
-      "open":   { "common": 0.8,  "rare": 0.18, "epic": 0.02, "legendary": 0, "vampiric": 0 },   // Vampiric only from locked chests (#1306); Legendary is still empty
-      "locked": { "common": 0.39, "rare": 0.44, "epic": 0.17, "legendary": 0, "vampiric": 0 }
-    },
-    "treasure": {                       // better chances
+    "treasure": {                       // the weaker chances of the two
       "lockedChance": 0.44,
-      "open":   { "common": 0.45, "rare": 0.38, "epic": 0.17, "legendary": 0, "vampiric": 0 },
+      "open":   { "common": 0.45, "rare": 0.38, "epic": 0.17, "legendary": 0, "vampiric": 0 },   // Vampiric only from locked chests (#1306); Legendary is still empty
       "locked": { "common": 0.06, "rare": 0.26, "epic": 0.51, "legendary": 0, "vampiric": 0.17 }
     },
     "secret": {                         // the best chances
@@ -407,7 +408,7 @@
       "open":   { "common": 0, "rare": 0.6, "epic": 0.4, "legendary": 0, "vampiric": 0 },
       "locked": { "common": 0, "rare": 0.2, "epic": 0.56, "legendary": 0, "vampiric": 0.24 }
     },
-    "equipmentChance": { "common": 0.3, "rare": 0.5, "epic": 0.8, "legendary": 1, "vampiric": 1 }
+    "equipmentChance": { "common": 1, "rare": 0.5, "epic": 0.8, "legendary": 1, "vampiric": 1 }
   },
 
   // Equipment as loot (decision records 0006 and 0008): every weapon and item lies once in the loot pool of a run, a draw takes it out.
@@ -439,11 +440,11 @@
   // Sirius' Relief, the well (#438, #716). Price per throw, what it gives and the most throws are still open: using it
   // spends it, and a lucky throw is only told and heard (#815).
   "well": {
-    "levelChance": 1,                   // chance that a level has a well (at most one); provisional: every level
+    "levelChance": 1,                   // chance that a level with room for a well has one (never in the start room); provisional: all of them
     "collisionRadius": 0.95,            // m: the circle nobody walks through
     "luckChance": 0.5,                  // chance that a throw is lucky; provisional until #438 decides the rules
     "waterRange": 8,                    // m from the ears: the water of a ready well is silent from here on (#815)
-    "waterVolume": 1                    // volume of that water right at the well, 0 to 1 (the file peaks at -18 dBFS)
+    "waterVolume": 0.631                // volume of that water right at the well, 0 to 1 (the file peaks at -18 dBFS); 4 dB down with the rest (issue #1582)
   },
 
   // Free-standing columns (#539): the gap to a wall, door or other column is 0 (never: nothing leans on a column) or
@@ -515,7 +516,7 @@
     "doorDistance": 4,                  // m: no enemy closer than this to a door of its room (also where it comes out)
     "doorConeAngle": 30,                // degrees, half: straight into the room through a door; inside doorDistance is enough (#490)
     "sideDoorDistance": 10,             // m: outside that cone - beside the door frame, unseen on entering - enemies keep this far (#490)
-    "playerDistance": 3,                // m: no enemy comes out closer than this to any player (provisional, #445)
+    "playerDistance": 3,                // m: no enemy comes out closer than this to any player, however fast he runs at it (provisional, #445, #1573)
     "spacing": 2.5,                     // m: no two enemies closer than this
     "emergeTime": 0.8                   // s: a combat room's enemies come out of floor/ceiling when it seals (#424)
   },
@@ -528,25 +529,25 @@
   },
   "statusEffects": {                    // effects that enemies carry for a while (issue #504)
     "marked": {
-      "bonus": 0.125,                   // more damage from every hit (0.125 = 12.5 %); at most 1
-      "seconds": 3                      // s a fresh mark lasts; a shorter one never cuts a longer one short; at most 30
+      "bonus": 0.25,                    // more damage from every hit (0.25 = 25 %); at most 1 (provisional, #1594)
+      "seconds": 6                      // s a fresh mark lasts; a shorter one never cuts a longer one short; at most 30
     },
     "cleansingFlame": {                 // damage over time in pulses (issue #507); a refresh lasts longer, never burns harder
-      "seconds": 2,                     // s a fresh flame lasts; at most 30, at least tickSeconds
-      "damagePerSecond": 5,             // damage per second, spread over the pulses; at most 100
+      "seconds": 4,                     // s a fresh flame lasts; at most 30, at least tickSeconds (provisional, #1594)
+      "damagePerSecond": 10,            // damage per second, spread over the pulses; at most 100 (provisional, #1594)
       "tickSeconds": 0.5                // s between two pulses; at most 5
     },
     "graveChill": {                     // slows an enemy's walking and flying (issue #508); attacks keep their length
-      "slow": 0.2,                      // share of speed lost (0.2 = 20 % slower); below 1
-      "seconds": 2                      // s a fresh chill lasts; a refresh never slows harder; at most 30
+      "slow": 0.4,                      // share of speed lost (0.4 = 40 % slower); below 1 (provisional, #1594)
+      "gormSlow": 0.2,                  // the same for Gorm, who is slowed less; below 1 (provisional, #1594)
+      "seconds": 4                      // s a fresh chill lasts; a refresh never slows harder; at most 30
     },
     "stun": {                           // a stunned enemy stands still and attacks no more; a ghoul's wind-up breaks off (issue #509)
-      "seconds": 0.5,                   // s a fresh stun lasts on a ghoul or a bat; at most 5
-      "gormStaggerSeconds": 0.2,        // s Gorm staggers instead: he stops walking, his wind-ups go on; not above seconds
-      "gormImmuneSeconds": 5            // s after his stagger in which a new stun does nothing; at most 60
+      "seconds": 1.5,                   // s a fresh stun lasts, on every enemy, Gorm too; at most 5 (provisional, #1594)
+      "gormSlow": 0.2                   // Gorm is not stopped, only walks this much slower; with a chill the stronger slow counts; below 1 (provisional, #1594)
     },
     "leech": {                          // heals the player who dealt the hit, at once, no duration (issue #510)
-      "share": 0.025                    // share of the hit's damage that comes back as health (0.025 = 2.5 %); fractions are saved up; at most 1
+      "share": 0.05                     // share of the hit's damage that comes back as health (0.05 = 5 %); fractions are saved up; at most 1 (provisional, #1594)
     },
     "weaponShare": 0.3,                 // share of found weapons with a status effect (0.3 = 30 %); 0 = none; at most 1
     "weaponHitChance": {                // chance per hit that a weapon's effect takes hold, by tier; 0 = never; at most 1
@@ -556,6 +557,13 @@
       "legendary": 0.225,               // no Legendary weapon yet (issue #1305) - provisional, balancing round
       "vampiric": 0.25
     }
+  },
+
+  "stagger": {                          // a charged melee blow stops an enemy for a moment; the chance is the charge itself (issue #1086; provisional)
+                                        // seconds: s it stands, at most 5; graceSeconds: s afterwards in which nothing staggers it again, at most 60
+    "light": { "seconds": 0.3, "graceSeconds": 1.5 },   // ghoul, bat
+    "heavy": { "seconds": 0.3, "graceSeconds": 1.5 },   // variant ghoul, crypt warden
+    "boss": { "seconds": 0.2, "graceSeconds": 5 }       // Gorm
   },
 
   "skills": {                           // skill points to learn skills with (issue #502)
@@ -568,7 +576,7 @@
     "silverRosaryHeal": 3,              // Silver Rosary: health back for every kill
     "quickdrawHolsterReload": 0.3,      // Quickdraw Holster: a reload takes 30 % less time; below 1
                                         // Parry Shield (issue #196): no value - a swing shatters the blood bolts in its weapon's cone
-    "huntersEyeHeadshot": 0.5,          // Hunter's Eye: a headshot does 50 % more damage (on top of the weapon's headshot bonus)
+    "huntersEyeCritDamage": 0.5,        // Hunter's Eye: +50 percentage points critical damage (#1551)
     "leech": {                          // Leech, the item (not the weapon effect of the same name above)
       "share": 0.05                     // share of the damage dealt that heals (0.05 = 5 %); fractions are saved up; at most 1
     },
@@ -585,6 +593,11 @@
       "heavy": { "radians": 0.01, "seconds": 0.2 }
     },
     "heavyDamage": 40                   // a hit that takes at least this much health counts as heavy
+  },
+
+  "tremble": {                          // shake of Gorm and the stronger ghoul by a weapon hit, picture only (issue #1529; provisional); 0 = none
+    "light": { "ticks": 14, "ghoul": 0.07, "gorm": 0.09 },   // ticks of 1/60 s; metres to a side
+    "heavy": { "ticks": 22, "ghoul": 0.13, "gorm": 0.17 }    // club, axe, fully charged swing, rifle
   },
 
   "coat": {                             // the hunter's coat swinging with walking and turning, picture only (issue #1135; values of the probe #1074)

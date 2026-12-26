@@ -4,19 +4,6 @@ using SilverAndAsh.Core.Gameplay;
 namespace SilverAndAsh.Core.Presentation;
 
 /// <summary>
-/// How one part of Gorm is turned (degrees), as in the designer's table: lifted forward (<see cref="Rig.Lift"/>), then
-/// spread away from the body (arms and legs: outwards on either side), then turned round the upright axis of its parent.
-/// </summary>
-public readonly record struct GormJoint(float Lift, float Spread = 0f, float Turn = 0f)
-{
-    /// <summary>Part of the way from <paramref name="from"/> to <paramref name="to"/> (0: from, 1: to).</summary>
-    public static GormJoint Blend(GormJoint from, GormJoint to, float amount) => new(
-        from.Lift + ((to.Lift - from.Lift) * amount),
-        from.Spread + ((to.Spread - from.Spread) * amount),
-        from.Turn + ((to.Turn - from.Turn) * amount));
-}
-
-/// <summary>
 /// What Gorm is doing, as far as his pose needs it.
 /// </summary>
 /// <param name="State">His state (<see cref="Gorm.State"/>).</param>
@@ -30,18 +17,28 @@ public readonly record struct GormJoint(float Lift, float Spread = 0f, float Tur
 /// <param name="ChargeTicks">Ticks since the run of his charge began (<see cref="Gorm.ChargeTicks"/>).</param>
 /// <param name="ChargeWarned">Whether the run followed a warning (<see cref="Gorm.ChargeWarned"/>).</param>
 /// <param name="ChargeEnding">How the last run ended (<see cref="Gorm.ChargeEnding"/>).</param>
+/// <param name="StateSeconds">How long the state lasts, as the world counts it (<see cref="Gorm.StateSeconds"/>).</param>
+/// <param name="Since">Seconds spent in the state, counted in ticks (<see cref="GormAnimator"/>) - for slamming and
+/// throwing, which have no progress of their own.</param>
+/// <param name="FromStuck">True in the pause that follows the stuck club.</param>
+/// <param name="ThrowSeconds">In the pause after a throw: how long the hook flew (seconds); null: long enough.</param>
+/// <param name="SwingHeight">The height above his feet the chain sweeps at (<see cref="Gorm.SwingArea"/>); null: the
+/// standard values.</param>
 public readonly record struct GormMotion(
     GormState State, GormAttack? Attack, float Progress, bool Phase2, float StridePhase, float Stride, float? SwingAngle,
-    int ChargeTicks = 0, bool ChargeWarned = false, GormChargeEnding? ChargeEnding = null)
+    int ChargeTicks = 0, bool ChargeWarned = false, GormChargeEnding? ChargeEnding = null,
+    float StateSeconds = 0f, float Since = 0f, bool FromStuck = false, float? ThrowSeconds = null, float? SwingHeight = null)
 {
     /// <summary>The motion of <paramref name="gorm"/>; stride as counted by the view (it advances with his speed).</summary>
     public static GormMotion Of(Gorm gorm, float stridePhase, float stride)
     {
         ArgumentNullException.ThrowIfNull(gorm);
         float? angle = gorm.SwingDirection is { } sweep ? GormPose.AngleOf(sweep, gorm.Facing) : null;
+        var (_, low, high) = gorm.SwingArea;
         return new(
             gorm.State, gorm.Attack, gorm.StateProgress, gorm.IsInPhase2, stridePhase, stride, angle,
-            gorm.ChargeTicks, gorm.ChargeWarned, gorm.ChargeEnding);
+            gorm.ChargeTicks, gorm.ChargeWarned, gorm.ChargeEnding,
+            StateSeconds: gorm.StateSeconds, SwingHeight: (low + high) / 2f);
     }
 }
 
@@ -102,80 +99,11 @@ public static class GormPose
     /// <summary>Number of parts that make up his body (the rest are the chain's building blocks).</summary>
     public const int BodyPartCount = 13;
 
-    /// <summary>Standing, the club hanging forward.</summary>
-    public static IReadOnlyDictionary<string, GormJoint> Rest { get; } = new Dictionary<string, GormJoint>
-    {
-        [Jaw] = new(-6f), [ClubForearm] = new(14f), [ChainForearm] = new(10f),
-    };
+    /// <summary>Standing, the club hanging forward (<see cref="GormBody.Rest"/>).</summary>
+    public static IReadOnlyDictionary<string, GormJoint> Rest { get; } = ByName(GormBody.Rest);
 
-    /// <summary>Phase 2: hunched forward, mouth open, arms out and bent.</summary>
-    public static IReadOnlyDictionary<string, GormJoint> Phase2Rest { get; } = new Dictionary<string, GormJoint>
-    {
-        [Torso] = new(-8f), [Head] = new(-6f), [Jaw] = new(-22f),
-        [ClubUpperArm] = new(8f, 18f), [ChainUpperArm] = new(8f, 18f),
-        [ClubForearm] = new(24f), [ChainForearm] = new(24f),
-    };
-
-    /// <summary>
-    /// Winding up the swing: the chain arm raised high above his head, whirling the chain there - below the ceiling of
-    /// his boss room (<see cref="World.RoomTemplate.RoomCeilingHeight"/>, 6 m; he is 3.2 m tall).
-    /// </summary>
-    public static IReadOnlyDictionary<string, GormJoint> SwingWindUp { get; } = new Dictionary<string, GormJoint>
-    {
-        [ChainUpperArm] = new(160f, 25f), [ChainForearm] = new(20f), [Head] = new(8f), [Jaw] = new(-20f),
-        [Torso] = new(6f), [ClubForearm] = new(14f),
-    };
-
-    /// <summary>
-    /// The swing: the chain arm out to the side, low enough that the fist holds the chain at the height it hits
-    /// (the designer had 85 degrees - his fist would then hang above the band the chain hits in). Turned after the chain.
-    /// The club forearm is bent a little more than the designer's 14 degrees: with the arm back and the torso forward,
-    /// the club would otherwise dip into the floor. The chain arm hangs lower (spread 49 instead of 52 degrees, lift 0 instead
-    /// of 15) since the chain hits low enough to be jumped over (issue #1252).
-    /// </summary>
-    public static IReadOnlyDictionary<string, GormJoint> Swing { get; } = new Dictionary<string, GormJoint>
-    {
-        [ChainUpperArm] = new(0f, 49f), [ChainForearm] = new(0f), [Torso] = new(-6f), [Jaw] = new(-25f),
-        [ClubUpperArm] = new(-10f, -15f), [ClubForearm] = new(20f),
-    };
-
-    /// <summary>Winding up the throw: the chain arm drawn back, the hook hanging ready (it glows).</summary>
-    public static IReadOnlyDictionary<string, GormJoint> ThrowWindUp { get; } = new Dictionary<string, GormJoint>
-    {
-        [ChainUpperArm] = new(-40f, 45f), [ChainForearm] = new(60f), [Torso] = new(4f), [Head] = new(-4f),
-        [Jaw] = new(-12f), [ClubForearm] = new(14f),
-    };
-
-    /// <summary>The throw: the chain arm thrust forward, after the hook.</summary>
-    public static IReadOnlyDictionary<string, GormJoint> Throw { get; } = new Dictionary<string, GormJoint>
-    {
-        [ChainUpperArm] = new(80f, 10f), [ChainForearm] = new(5f), [Torso] = new(-8f), [Jaw] = new(-20f),
-        [ClubForearm] = new(14f),
-    };
-
-    /// <summary>
-    /// The club raised high above his head - below the ceiling of his boss room (<see cref="World.RoomTemplate.RoomCeilingHeight"/>,
-    /// 6 m) - the top of the hammer's wind-up.
-    /// </summary>
-    public static IReadOnlyDictionary<string, GormJoint> HammerUp { get; } = new Dictionary<string, GormJoint>
-    {
-        [ClubUpperArm] = new(150f, 10f), [ClubForearm] = new(30f), [Torso] = new(8f), [Jaw] = new(-15f),
-        [ChainForearm] = new(10f),
-    };
-
-    /// <summary>The blow: bent forward, the club slammed down in front of him.</summary>
-    public static IReadOnlyDictionary<string, GormJoint> Slam { get; } = new Dictionary<string, GormJoint>
-    {
-        [ClubUpperArm] = new(55f, 5f), [ClubForearm] = new(10f), [Torso] = new(-20f), [Jaw] = new(-30f),
-        [ChainForearm] = new(10f),
-    };
-
-    /// <summary>The club stuck in the floor: bent far forward over it, head down with his hit zone.</summary>
-    public static IReadOnlyDictionary<string, GormJoint> Stuck { get; } = new Dictionary<string, GormJoint>
-    {
-        [Torso] = new(StuckBend), [Head] = new(10f), [Jaw] = new(-20f),
-        [ClubUpperArm] = new(60f, 5f), [ClubForearm] = new(0f), [ChainForearm] = new(10f),
-    };
+    /// <summary>Phase 2: hunched forward, mouth open, arms out and bent (<see cref="GormBody.Phase2Rest"/>).</summary>
+    public static IReadOnlyDictionary<string, GormJoint> Phase2Rest { get; } = ByName(GormBody.Phase2Rest);
 
     /// <summary>
     /// The part of the swing wind-up in which he raises his chain arm; only then does he whirl the chain (before it
@@ -184,8 +112,10 @@ public static class GormPose
     public const float SwingArmRaised = 0.25f;
 
     /// <summary>
-    /// The angle of every part (order of <see cref="Parts"/>) for <paramref name="motion"/>: the designer's poses,
-    /// eased in where the placeholder eased (wind-ups), the roar of phase 2 as <see cref="GormRoar" /> has it.
+    /// The angle of every part (order of <see cref="Parts"/>) for <paramref name="motion"/>: rest and walk, the roar of
+    /// phase 2 as <see cref="GormRoar"/> has it and the charge as <see cref="GormCharge"/>. Hammer, swing and throw are
+    /// not in these angles - they move hips and legs and need the rig: <see cref="GormStrikes"/> (the whole pose comes from
+    /// <see cref="GormAnimator"/>).
     /// </summary>
     public static void Joints(GormMotion motion, Span<GormJoint> joints)
     {
@@ -195,44 +125,23 @@ public static class GormPose
         }
 
         var rest = motion.Phase2 ? Phase2Rest : Rest;
-        var p = Math.Clamp(motion.Progress, 0f, 1f);
         if (motion.State == GormState.Roaring)
         {
             // Issue #1241: the roar into phase 2 has a motion of its own (the designer's), over the whole state.
-            GormRoar.Joints(p, rest, joints);
+            GormRoar.Joints(Math.Clamp(motion.Progress, 0f, 1f), rest, joints);
             return;
         }
 
         if (GormCharge.Handles(motion))
         {
             // Issue #1241: the charge - the warning, the run and its end - has a motion of its own (the designer's).
-            GormCharge.Joints(motion, rest, joints);
+            GormCharge.Joints(motion, joints);
             return;
         }
 
-        var (pose, amount) = (motion.State, motion.Attack) switch
-        {
-            (GormState.WindingUp, GormAttack.Swing) => (SwingWindUp, MathF.Min(1f, p / SwingArmRaised)),
-            (GormState.WindingUp, GormAttack.Throw) => (ThrowWindUp, MathF.Min(1f, p * 3f)),
-            (GormState.WindingUp, GormAttack.Hammer) => (HammerUp, p),
-            (GormState.Swinging, _) => (Swing, 1f),
-            (GormState.Throwing, _) => (Throw, 1f),
-            (GormState.Slamming, _) => (Slam, 1f),
-            (GormState.Stuck, _) => (Stuck, 1f),
-            _ => (rest, 0f),
-        };
-
         for (var i = 0; i < Parts.Count; i++)
         {
-            var name = Parts[i].Name;
-            joints[i] = GormJoint.Blend(rest.GetValueOrDefault(name), pose.GetValueOrDefault(name), amount);
-        }
-
-        if (motion.State == GormState.Swinging && motion.SwingAngle is { } angle)
-        {
-            // The chain arm follows the chain round, from the front (as far as his shoulder lets it) to his right.
-            var index = IndexOf(ChainUpperArm);
-            joints[index] = joints[index] with { Turn = ArmTurn(angle) };
+            joints[i] = rest.GetValueOrDefault(Parts[i].Name);
         }
 
         if (motion.State == GormState.Walking && motion.Stride > 0f)
@@ -305,12 +214,12 @@ public static class GormPose
         {
             var name = Parts[i].Name;
             var side = name.EndsWith("_px", StringComparison.Ordinal) ? 1f : name.EndsWith("_nx", StringComparison.Ordinal) ? -1f : 0f;
-            var joint = joints[i];
-            turns[i] = Rig.Lift(joint.Lift) *
-                Matrix4x4.CreateRotationZ(Radians(joint.Spread * side)) *
-                Matrix4x4.CreateRotationY(Radians(joint.Turn));
+            turns[i] = Turn(joints[i], side);
         }
     }
+
+    // One part's turn; `side` is 1 on the club side, -1 on the chain side, 0 in the middle (no spread).
+    internal static Matrix4x4 Turn(GormJoint joint, float side) => GormSkeleton.Turn(joint, side);
 
     /// <summary>Index of a part in <see cref="Parts"/>.</summary>
     public static int IndexOf(string name)
@@ -326,13 +235,41 @@ public static class GormPose
         throw new ArgumentException($"Gorm has no part '{name}'.", nameof(name));
     }
 
+    /// <summary>Lays <paramref name="body"/> onto the parts (order of <see cref="Parts"/>); the club and the chain are not turned.</summary>
+    internal static void Lay(GormBody body, Span<GormJoint> joints)
+    {
+        joints.Clear();
+        joints[IndexOf(Torso)] = body.Torso;
+        joints[IndexOf(Head)] = body.Head;
+        joints[IndexOf(Jaw)] = body.Jaw;
+        joints[IndexOf(ChainUpperArm)] = body.ChainUpperArm;
+        joints[IndexOf(ChainForearm)] = body.ChainForearm;
+        joints[IndexOf(ClubUpperArm)] = body.ClubUpperArm;
+        joints[IndexOf(ClubForearm)] = body.ClubForearm;
+        joints[IndexOf(ThighChainSide)] = body.ThighChainSide;
+        joints[IndexOf(ShinChainSide)] = body.ShinChainSide;
+        joints[IndexOf(ThighClubSide)] = body.ThighClubSide;
+        joints[IndexOf(ShinClubSide)] = body.ShinClubSide;
+    }
+
+    /// <summary>The body the parts are turned to: the other way round than <see cref="Lay"/>.</summary>
+    internal static GormBody BodyOf(ReadOnlySpan<GormJoint> joints) => new(
+        joints[IndexOf(Torso)], joints[IndexOf(Head)], joints[IndexOf(Jaw)],
+        joints[IndexOf(ChainUpperArm)], joints[IndexOf(ChainForearm)], joints[IndexOf(ClubUpperArm)], joints[IndexOf(ClubForearm)],
+        joints[IndexOf(ThighChainSide)], joints[IndexOf(ShinChainSide)], joints[IndexOf(ThighClubSide)], joints[IndexOf(ShinClubSide)]);
+
+    private static Dictionary<string, GormJoint> ByName(GormBody body)
+    {
+        var joints = new GormJoint[Parts.Count];
+        Lay(body, joints);
+        return Parts.Select((part, i) => (part.Name, Joint: joints[i])).ToDictionary(pair => pair.Name, pair => pair.Joint);
+    }
+
     private static void Add(Span<GormJoint> joints, string name, float lift)
     {
         var index = IndexOf(name);
         joints[index] = joints[index] with { Lift = joints[index].Lift + lift };
     }
-
-    private static float Radians(float degrees) => degrees * MathF.PI / 180f;
 }
 
 /// <summary>

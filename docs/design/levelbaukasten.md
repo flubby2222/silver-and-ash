@@ -80,7 +80,7 @@ Drei Leitsätze für alle Räume, aus einem vom Menschen genannten Video zum Lev
 | Empore, Geländer | nicht vorhanden; die Wegsuche kennt eine Ebene | Platte und Treppe mit Material Holz oder Stein (#1406), Wegsuche (#1407) |
 | Sperren | Wandzellen, Brunnen, stehende Kisten; Säulen nur im Bossraum | Gewölbe und Säulen (#1401, #284) |
 | Props | keine | Proben (#1399), Trefferkörper (#1007), Zonen (#1012) |
-| Kisten | in Schatz- und Geheimräumen, in 15 % der Kampfräume | Licht dafür (#1409) |
+| Kisten | nur in Schatz- und Geheimräumen (#1568) | Licht dafür (#1409) |
 | Licht | Laterne, Mündungsfeuer, Einschlag | feste Lichtquellen (#1409), jede an einem sichtbaren Stück |
 
 ## Die vier Layout-Arten

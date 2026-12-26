@@ -57,33 +57,20 @@ public static class BodySizes
         /// <summary>Height of his body in metres - almost twice the player.</summary>
         public const float Height = 3.2f;
 
-        /// <summary>The top part of this height (metres) is his head ...</summary>
+        /// <summary>Standing in his rest, the top part of this height (metres) is where his head is drawn ...</summary>
         public const float HeadHeight = 0.6f;
 
-        /// <summary>... this wide (metres, side to side), at the front.</summary>
+        /// <summary>... this wide (metres, side to side), at the front. Hits count by the head body below, not by these two.</summary>
         public const float HeadWidth = 0.7f;
 
         /// <summary>
-        /// Bent over (the hammer comes down, the club is stuck, issue #1249) his head is drawn in front of his round body,
-        /// so a shot from the side would pass it. A shot body round the head (metres; measured from assets/models/gorm.glb):
-        /// radius ...
+        /// His drawn head reaches out of his round body, walking and in every attack (issues #1249, #1534, #1548, #1562,
+        /// #1683): a shot body of this radius and height (metres; the drawn head of assets/models/gorm.glb) goes with it.
         /// </summary>
-        public const float CrouchHeadRadius = 0.4f;
+        public const float AttackHeadRadius = 0.38f;
 
         /// <summary>... and height.</summary>
-        public const float CrouchHeadHeight = 0.55f;
-
-        /// <summary>The head's middle in front of his feet while the hammer comes down (<see cref="GormState.Slamming"/>), metres.</summary>
-        public const float SlamHeadForward = 1.17f;
-
-        /// <summary>The head's middle above his feet while the hammer comes down, metres.</summary>
-        public const float SlamHeadMiddle = 2.54f;
-
-        /// <summary>The head's middle in front of his feet while the club is stuck, metres.</summary>
-        public const float StuckHeadForward = 1.51f;
-
-        /// <summary>The head's middle above his feet while the club is stuck, metres.</summary>
-        public const float StuckHeadMiddle = 2.18f;
+        public const float AttackHeadHeight = 0.6f;
     }
 
     /// <summary>

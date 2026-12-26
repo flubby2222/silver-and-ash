@@ -112,10 +112,10 @@ def stufe_waehlen(v, erlaubt):
 
 
 def palette_laden(pfad):
-    """Reihen der Hauptpalette als {Name: [[r, g, b], ...]} (grund und akzent)."""
+    """Reihen einer Palette als {Name: [[r, g, b], ...]}: Hauptpalette (grund und akzent) oder Waffenpalette (reihen)."""
     import json
     d = json.load(open(pfad, encoding="utf-8"))
-    return {r["name"]: r["farben"] for k in ("grund", "akzent") for r in d[k]}
+    return {r["name"]: r["farben"] for k in ("grund", "akzent", "reihen") for r in d.get(k, [])}
 
 
 def reihe_quantisieren(rgb, erlaubt):

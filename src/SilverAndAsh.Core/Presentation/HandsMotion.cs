@@ -42,6 +42,12 @@ public sealed class HandsMotion
     private readonly ReloadMotion _reload = new();
     private readonly KnifeThrowClock _knifeThrow = new();
     private readonly LongWeaponRecoilClock _longRecoil = new();   // the kick of the rifle and the blunderbuss (issue #878)
+    private readonly AxeStrike _axe = new();              // the strike of the hunter's axe (issue #1103)
+    private readonly BladeThrust _blade = new();          // the thrust of the silver blade (issue #1583)
+    private readonly ClubStrike _club = new();            // the strikes of the club and the whip (issue #1379)
+    private readonly WhipStrike _whip = new();
+    private readonly WhipCharge _whipCharge = new();      // the whip's loop while charging (issue #983)
+    private readonly WhipLash _whipLash = new();
     private float _recoil = 1f;     // 0 = shot fired, 1 = settled
     private float _bobPhase;
     private float _bobStrength;
@@ -69,8 +75,8 @@ public sealed class HandsMotion
     /// <summary>The real time passed since the start, in seconds (for trembling and shimmering).</summary>
     public float Time { get; private set; }
 
-    /// <summary>The whip's loop whirling while charging (turns, 0..1).</summary>
-    public float Whirl { get; private set; }
+    /// <summary>How the whip's loop hangs: swinging and curled tighter while charging (<see cref="WhipCharge"/>).</summary>
+    public WhipLoop WhipLoop => _whipCharge.Loop;
 
     /// <summary>Consecrated ammunition is loaded (the barrel shimmers).</summary>
     public bool Consecrated { get; private set; }
@@ -132,6 +138,44 @@ public sealed class HandsMotion
     }
 
     /// <summary>
+    /// The arm that holds the melee weapon in its fist (<see cref="MeleeModelFiles.FistTurnDegrees"/>: the hunter's axe, the club
+    /// and the whip), as of the last <see cref="Step"/>, without the soft movements. <paramref name="forearmPivot"/>: from the
+    /// sleeve's file.
+    /// </summary>
+    public FistArm Fist(Vector3 forearmPivot) => Melee switch
+    {
+        WeaponKind.Club => FistGrip.Hold(_club.Pose, Tremble),
+        WeaponKind.Whip => FistGrip.Hold(_whip.Pose, Tremble),
+        _ => FistGrip.Hold(_axe.Pose, AxeStrike.Rest, Tremble, forearmPivot),
+    };
+
+    /// <summary>
+    /// Every part of the whip in the fist, as of the last <see cref="Step"/>: corner relative to its pivot to camera space, soft
+    /// movements and shrinking (<see cref="ModelMotion"/>) included. The handle and a coiled lash are drawn with the weapons, a
+    /// thrown lash in the world (<see cref="WhipPicture.InWorld"/>).
+    /// </summary>
+    /// <param name="rest">The rig of the rest file.</param>
+    /// <param name="strike">The rig of the strike file.</param>
+    /// <param name="frames">Gets the frames, in the order of <see cref="WhipPose.Parts"/>.</param>
+    public WhipPicture Whip(Rig rest, Rig strike, Span<Matrix4x4> frames)
+    {
+        var handle = FistGrip.WeaponInFist(WeaponPose.MeleeModel(WeaponKind.Whip)!) * FistGrip.Hold(_whip.Pose, Tremble).Unit;
+        return _whipLash.Place(rest, strike, handle, Soft, Swing, WindUp, _whipCharge, frames);
+    }
+
+    /// <summary>
+    /// The grip of the weapon that thrusts (<see cref="MeleeModelFiles.Thrusts"/>: the silver blade), as of the last <see cref="Step"/>, trembling
+    /// when fully charged, without the soft movements (<see cref="BladeThrust.Placed"/>). The sleeve has its own pose (<see cref="ThrustSleeve"/>).
+    /// </summary>
+    public Matrix4x4 Thrust => _blade.Pose * Matrix4x4.CreateTranslation(Tremble, 0f, 0f);
+
+    /// <summary>
+    /// The sleeve of the weapon that thrusts, file to camera space, trembling with it (<see cref="BladeThrust.Sleeve"/>, issue #1661):
+    /// the arm keeps the way it runs, the hand bends in the cuff. Placed like <see cref="Thrust"/>.
+    /// </summary>
+    public Matrix4x4 ThrustSleeve => _blade.Sleeve * Matrix4x4.CreateTranslation(Tremble, 0f, 0f);
+
+    /// <summary>
     /// The movements of the models: <paramref name="soft"/> (<see cref="Soft"/>), then shrunk towards the eye
     /// (<see cref="WeaponPose.ShrinkTowardsEye"/>: out of the walls, the picture unchanged). Still in camera space.
     /// </summary>
@@ -140,14 +184,21 @@ public sealed class HandsMotion
     /// <summary>The movements of the whip's loop at rest: as <see cref="ModelMotion"/>, shrunk a little more (<see cref="WhipPose.LoopNearer"/>).</summary>
     public static Matrix4x4 LoopMotion(Matrix4x4 soft) => soft * Matrix4x4.CreateScale(WeaponPose.ShrinkTowardsEye * WhipPose.LoopNearer);
 
-    /// <summary>Reacts to something this player did in the simulation: a swing, a finished reload, a shot.</summary>
+    /// <summary>Reacts to something this player did in the simulation: a swing, a blow that landed, a finished reload, a shot.</summary>
     public void OnEvent(GameEvent gameEvent)
     {
         switch (gameEvent)
         {
             case MeleeSwung swung when swung.PlayerId == PlayerId:
                 Swing = 0f;
-                Whirl = 0f;
+                _axe.Begin(WindUp);
+                _blade.Begin(WindUp);
+                _club.Begin(WindUp);
+                _whip.Begin(WindUp);
+                _whipCharge.Release();
+                break;
+            case TargetHitBy { Weapon: Weapon.HuntersAxe } hit when hit.PlayerId == PlayerId:
+                _axe.Land();
                 break;
             case ReloadFinished finished when finished.PlayerId == PlayerId:
                 // The reload ran to its end: the click was the last of it, nothing to fade out.
@@ -197,7 +248,11 @@ public sealed class HandsMotion
         var windUpTarget = charge.IsCharging ? 0.25f + 0.75f * charge.Fraction : 0f;
         WindUp = WeaponPose.WindUpStep(WindUp, windUpTarget, frameSeconds);
         FullyCharged = charge.IsCharging && charge.Fraction >= 1f;
-        Whirl = WhipPose.WhirlStep(Whirl, WindUp, charge.IsCharging, frameSeconds);
+        _axe.Step(Swing, WindUp);
+        _blade.Step(Swing, WindUp);
+        _club.Step(Swing, WindUp);
+        _whip.Step(Swing, WindUp);
+        _whipCharge.Step(frameSeconds, WindUp, charge.IsCharging, charge.Fraction);
 
         // Turning: the hands lag behind the view and then glide back to their place. First they catch up a part of the way,
         // then they fall behind by this frame's turning, and the cap comes last: what is drawn never trails further than

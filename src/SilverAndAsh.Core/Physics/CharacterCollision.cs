@@ -29,6 +29,9 @@ public static class CharacterCollision
     /// </summary>
     private const int SinglePass = 1;
 
+    /// <summary>How deep in metres a body may be pressed into a solid with open sides before the step is taken back.</summary>
+    private const float PressTolerance = 0.01f;
+
     /// <summary>Upper limit for steps per move, so absurd inputs cannot freeze the game.</summary>
     private const int MaxSteps = 1000;
 
@@ -55,13 +58,19 @@ public static class CharacterCollision
 
     /// <summary>
     /// Moves <paramref name="position"/> by <paramref name="velocity"/> for <paramref name="seconds"/> and resolves
-    /// collisions with blocking cells (see <see cref="BlocksMovement"/>). Height (Y) is not touched. The velocity
-    /// that comes back has its "into the wall" part removed, which makes the character slide along walls.
+    /// collisions with blocking cells (see <see cref="BlocksMovement"/>). The velocity that comes back has its "into the
+    /// wall" part removed, which makes the character slide along walls.
+    /// <para>
+    /// Height (Y) is not touched, unless <paramref name="climbs"/> is true: then the feet go up every step the body
+    /// reaches before the next part of a move that is split into several (issue #1420). A dash passes two edges of a
+    /// staircase in one tick, and seen from the floor below the second one is too high. The step reached last is left to
+    /// <see cref="MoveVertically"/>, so a move in one piece is the same either way.
+    /// </para>
     /// </summary>
     public static (Vector3 Position, Vector3 Velocity) Move(
         Level level, Vector3 position, Vector3 velocity, float radius, float seconds,
         float height = BodySizes.Player.Height, float stepHeight = BodySizes.Player.StepHeight,
-        IReadOnlyList<CylinderBody>? bodies = null, IReadOnlyList<BoxBody>? boxes = null)
+        IReadOnlyList<CylinderBody>? bodies = null, IReadOnlyList<BoxBody>? boxes = null, bool climbs = false)
     {
         ArgumentNullException.ThrowIfNull(level);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(radius);
@@ -77,6 +86,12 @@ public static class CharacterCollision
 
         for (var step = 0; step < steps; step++)
         {
+            if (climbs && step > 0)
+            {
+                position = StepUp(level, position, radius, height, stepHeight, boxes);
+            }
+
+            var before = position;
             position += new Vector3(velocity.X, 0f, velocity.Z) * stepSeconds;
 
             // Bodies and boxes first, walls last: walls always win, so nobody is ever pushed into a wall.
@@ -84,9 +99,45 @@ public static class CharacterCollision
             (position, velocity) = ResolveSolidOverlaps(boxes, position, velocity, radius, height, stepHeight, SinglePass);
             (position, velocity) = ResolveSolidOverlaps(level.Solids, position, velocity, radius, height, stepHeight, SinglePass);
             (position, velocity) = ResolveOverlaps(level, position, velocity, radius, height, stepHeight);
+            if (PressedIntoOpenSolid(level, before, position, radius, height, stepHeight))
+            {
+                (position, velocity) = (before, new Vector3(0f, velocity.Y, 0f));
+            }
         }
 
         return (position, velocity);
+    }
+
+    /// <summary>
+    /// Puts the feet on the highest floor under the body that is above them by no more than
+    /// <paramref name="stepHeight"/>. Without such a floor, or where the head would hit a ceiling on it, the position stays.
+    /// </summary>
+    public static Vector3 StepUp(
+        Level level, Vector3 position, float radius, float height, float stepHeight, IReadOnlyList<BoxBody>? boxes = null)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        var (floor, ceiling) = StandingRoom(level, position, radius, height, stepHeight, boxes);
+        var isStep = floor > position.Y && floor <= position.Y + stepHeight;
+        return isStep && floor + height <= ceiling ? position with { Y = floor } : position;
+    }
+
+    // Walls win, so a wall can press a body into a solid with open sides that stands close to it - and out through the
+    // thin edge of a mirror of a teleporter (issue #1611). Such a step is not taken.
+    private static bool PressedIntoOpenSolid(
+        Level level, Vector3 before, Vector3 after, float radius, float height, float stepHeight)
+    {
+        for (var i = 0; i < level.Solids.Count; i++)
+        {
+            var solid = level.Solids[i];
+            if (solid.Openings.Count > 0
+                && solid.Overlaps(after, radius - PressTolerance, height, stepHeight)
+                && !solid.Overlaps(before, radius - PressTolerance, height, stepHeight))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -101,25 +152,7 @@ public static class CharacterCollision
     {
         ArgumentNullException.ThrowIfNull(level);
 
-        var (floor, ceiling) = FloorAndCeiling(level, position, radius, height);
-
-        // A box the circle stands over, whose top is not above the feet (by more than a step), is floor too - so a
-        // character lands on a chest, and a chest rising under someone lifts them up.
-        foreach (var box in boxes ?? [])
-        {
-            if (box.Max.Y <= position.Y + stepHeight && BoxPenetration(position, radius, box, out _) > 0f)
-            {
-                floor = MathF.Max(floor, box.Max.Y);
-            }
-        }
-
-        // The solids of the level the same way: a ledge a body in the air comes down on (issue #627), a cover plate it
-        // bumps its head against (issue #635).
-        for (var i = 0; i < level.Solids.Count; i++)
-        {
-            floor = MathF.Max(floor, level.Solids[i].TopUnder(position, radius, stepHeight));
-            ceiling = MathF.Min(ceiling, level.Solids[i].BottomOver(position, radius, height));
-        }
+        var (floor, ceiling) = StandingRoom(level, position, radius, height, stepHeight, boxes);
 
         // Move with the AVERAGE speed of this tick (start speed and end speed, halved).
         // Moving with only the start or only the end speed would make every jump slightly too high or too low;
@@ -145,6 +178,33 @@ public static class CharacterCollision
         }
 
         return (position, velocity, false);
+    }
+
+    // Highest floor and lowest ceiling for a body there: of the cells, the boxes and the solids of the level.
+    private static (float Floor, float Ceiling) StandingRoom(
+        Level level, Vector3 position, float radius, float height, float stepHeight, IReadOnlyList<BoxBody>? boxes)
+    {
+        var (floor, ceiling) = FloorAndCeiling(level, position, radius, height);
+
+        // A box the circle stands over, whose top is not above the feet (by more than a step), is floor too - so a
+        // character lands on a chest, and a chest rising under someone lifts them up.
+        foreach (var box in boxes ?? [])
+        {
+            if (box.Max.Y <= position.Y + stepHeight && BoxPenetration(position, radius, box, out _) > 0f)
+            {
+                floor = MathF.Max(floor, box.Max.Y);
+            }
+        }
+
+        // The solids of the level the same way: a ledge a body in the air comes down on (issue #627), a cover plate it
+        // bumps its head against (issue #635).
+        for (var i = 0; i < level.Solids.Count; i++)
+        {
+            floor = MathF.Max(floor, level.Solids[i].TopUnder(position, radius, stepHeight));
+            ceiling = MathF.Min(ceiling, level.Solids[i].BottomOver(position, radius, height));
+        }
+
+        return (floor, ceiling);
     }
 
     /// <summary>Highest floor and lowest ceiling of all walkable (non-blocking) cells that the circle touches.</summary>

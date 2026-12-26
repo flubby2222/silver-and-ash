@@ -70,61 +70,71 @@ public class SleeveForearmTests
         }
     }
 
-    // Issue #1069: the club and the whip are held lifted and turned at rest (WeaponPose.MeleeGrip); their sleeve follows
-    // the grip as drawn, so the forearm is not turned against the cuff at rest and meets every check the blade's does.
+    // Issue #1379: the club and the whip sit in the fist of the axe; hand, cuff and forearm are one rigid arm that strikes from
+    // the shoulder (FistGrip.Hold), so in no moment of a strike is the forearm turned against the cuff - no seam.
     [Theory]
     [InlineData(WeaponKind.Club)]
     [InlineData(WeaponKind.Whip)]
-    public void At_rest_the_forearm_follows_the_turned_grip_of_the_club_and_the_whip_and_is_not_turned_against_the_cuff(WeaponKind kind)
+    public void Through_every_strike_the_forearm_of_the_club_and_the_whip_is_not_turned_against_the_cuff(WeaponKind kind)
     {
-        var forearm = Forearm("club_hand.glb");
-        var turn = WeaponPose.MeleeForearm(kind, 0f, 0f, 0f, forearm.Pivot);
-
-        // Arm and weapon are turned together (issue #1069): at rest the forearm keeps its place against the cuff - no seam.
-        // (It then points past the shoulder by the grip's turn, about 13 degrees, with its end outside the picture: the
-        // pose test below.)
-        AssertNearlyIdentity(turn);
+        var pivot = Forearm(WeaponPose.MeleeModel(kind)!.Hand).Pivot; // the sleeve the game draws, not the axe's
+        foreach (var (hands, _) in PlayedStrikes.All(kind))
+        {
+            AssertNearlyIdentity(hands.Fist(pivot).Forearm);
+        }
     }
 
     [Theory]
     [InlineData(WeaponKind.Club)]
     [InlineData(WeaponKind.Whip)]
-    [InlineData(WeaponKind.HuntersAxe)]
-    public void In_every_pose_of_the_club_and_the_whip_the_forearm_points_at_the_shoulder_its_end_lies_outside_the_picture_and_it_never_crosses_the_middle(WeaponKind kind)
+    public void In_every_pose_of_the_club_and_the_whip_the_end_of_the_forearm_lies_outside_the_picture_and_it_never_crosses_the_middle(WeaponKind kind)
     {
-        // The sleeve as drawn (WeaponPose.MeleeSleeve): on the grip for the club and the whip, turned with the bend for the
-        // hunter's axe (issue #1097).
-        var forearm = Forearm("club_hand.glb");
-        var rest = WeaponPose.MeleeGrip(kind, 0f, 0f, 0f);
-        foreach (var swing in Fractions(20).Concat(Fractions(20).Select(WeaponPose.SwingCurve)))
+        // As the axe's: the arm follows the fist instead of pointing at one shoulder. The sleeve is the file the game draws.
+        var forearm = Forearm(WeaponPose.MeleeModel(kind)!.Hand);
+        foreach (var (hands, name) in PlayedStrikes.All(kind))
         {
-            foreach (var windUp in Fractions(20))
+            var arm = hands.Fist(forearm.Pivot);
+            AssertEndOutsideThePicture(forearm, arm.Sleeve, arm.Forearm, name);
+            AssertNotInTheMiddle(forearm, arm.Sleeve, arm.Forearm, name);
+            AssertNotCutOpenWithinThePicture(forearm, arm.Sleeve, arm.Forearm, name);
+        }
+    }
+
+    [Theory]
+    [InlineData(WeaponKind.Club)]
+    [InlineData(WeaponKind.Whip)]
+    public void Through_every_strike_the_arm_of_the_club_and_the_whip_turns_smoothly_without_rolling_over(WeaponKind kind)
+    {
+        // The whole arm turns now. A step is a thousandth of a swing here, as it strikes faster than the old sleeve turned.
+        foreach (var windUp in Fractions(4))
+        {
+            AssertSmooth(DrawnStrike.Poses(kind, windUp, 1000).Select(pose => FistGrip.Hold(pose, 0f).Sleeve), $"{kind} swing, wind-up {windUp}");
+        }
+
+        AssertSmooth(DrawnStrike.WindUps(kind, Steps).Select(pose => FistGrip.Hold(pose, 0f).Sleeve), $"{kind} wind-up");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void In_every_pose_of_the_axes_strike_the_end_of_the_forearm_lies_outside_the_picture_and_it_never_crosses_the_middle(bool lands)
+    {
+        // Issue #1541: the axe has an arm of its own (FistGrip) that follows the fist instead of pointing at one shoulder.
+        var forearm = Forearm(FistGrip.SleeveFile);
+        foreach (var windUp in Fractions(4))
+        {
+            var strike = DrawnAxe.Begun(windUp, lands);
+            foreach (var swing in Fractions(100))
             {
-                var pose = WeaponPose.MeleeSleeve(kind, swing, windUp, 0f);
-                var turn = WeaponPose.MeleeForearm(kind, swing, windUp, 0f, forearm.Pivot);
-                var name = $"{kind}, swing {swing:0.00}, wind-up {windUp:0.00}";
-                AssertPointsAtShoulder(forearm, pose, turn, WeaponPose.BladeShoulder, name, rest);
-                AssertEndOutsideThePicture(forearm, pose, turn, name);
-                AssertNotInTheMiddle(forearm, pose, turn, name);
-                AssertNotCutOpenWithinThePicture(forearm, pose, turn, name);
+                strike.Step(swing, windUp);
+                var arm = DrawnAxe.Arm(strike.Pose);
+                var name = $"axe, swing {swing:0.00}, wind-up {windUp:0.00}, lands {lands}";
+                AssertEndOutsideThePicture(forearm, arm.Sleeve, arm.Forearm, name);
+                AssertNotInTheMiddle(forearm, arm.Sleeve, arm.Forearm, name);
+                AssertNotCutOpenWithinThePicture(forearm, arm.Sleeve, arm.Forearm, name);
             }
         }
     }
-
-    [Theory]
-    [InlineData(WeaponKind.Club)]
-    [InlineData(WeaponKind.Whip)]
-    [InlineData(WeaponKind.HuntersAxe)]
-    public void Through_the_swing_and_the_wind_up_the_forearm_of_the_club_and_the_whip_turns_smoothly_the_turned_grip_fading_out_without_a_jump(WeaponKind kind)
-    {
-        var pivot = Forearm("club_hand.glb").Pivot;
-        foreach (var held in (float[])[0f, 0.5f, 1f])
-        {
-            AssertSmooth(Fractions(Steps).Select(swing => WeaponPose.MeleeForearm(kind, swing, held, 0f, pivot)), $"{kind} swing, wind-up {held}");
-            AssertSmooth(Fractions(Steps).Select(windUp => WeaponPose.MeleeForearm(kind, held, windUp, 0f, pivot)), $"{kind} wind-up, swing {held}");
-        }
-
-        AssertSmooth(Fractions(Steps).Select(step => WeaponPose.MeleeForearm(kind, step, 1f - step, 0f, pivot)), $"charged {kind} swing");    }
 
     [Fact]
     public void In_every_pistol_pose_the_forearm_points_at_the_shoulder_its_end_lies_outside_the_picture_and_it_never_crosses_the_middle()

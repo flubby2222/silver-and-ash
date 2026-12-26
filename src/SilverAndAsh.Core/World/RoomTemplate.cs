@@ -10,12 +10,19 @@ public sealed class RoomTemplate
     /// <summary>Ceiling height of rooms (high enough for the air dash), in metres. Corridors use the standard height.</summary>
     public const float RoomCeilingHeight = 6f;
 
+    /// <summary>The lowest ceiling a template may name (issue #1405), in metres: as high as a doorway.</summary>
+    public const float MinCeilingHeight = Cell.DefaultCeilingHeight;
+
+    /// <summary>The highest ceiling a template may name (issue #1405), in metres: a room with two floors.</summary>
+    public const float MaxCeilingHeight = 8f;
+
     private readonly Cell[,] _cells;
 
     internal RoomTemplate(
         string name,
         RoomKind kind,
         Cell[,] cells,
+        float ceilingHeight,
         IReadOnlyList<DoorSlot> doorSlots,
         IReadOnlyList<(int X, int Z)> ghoulSlots,
         IReadOnlyList<(int X, int Z)> batSlots,
@@ -26,6 +33,7 @@ public sealed class RoomTemplate
         Name = name;
         Kind = kind;
         _cells = cells;
+        CeilingHeight = ceilingHeight;
         DoorSlots = doorSlots;
         GhoulSlots = ghoulSlots;
         BatSlots = batSlots;
@@ -45,8 +53,11 @@ public sealed class RoomTemplate
     /// <summary>Number of cells from north to south.</summary>
     public int Depth => _cells.GetLength(1);
 
-    /// <summary>The ceiling height of every walkable cell, fixed by the kind of room.</summary>
-    public float CeilingHeight => CeilingFor(Kind);
+    /// <summary>
+    /// The ceiling height of every walkable cell in metres: the one the file names (<c>ceiling: 4.5</c>, issue #1405),
+    /// without a name the one of the kind of room (<see cref="CeilingFor"/>).
+    /// </summary>
+    public float CeilingHeight { get; }
 
     /// <summary>Places on the outer wall where a door may go.</summary>
     public IReadOnlyList<DoorSlot> DoorSlots { get; }
@@ -57,7 +68,8 @@ public sealed class RoomTemplate
     /// <summary>Cells above which a bat may hover ('B').</summary>
     public IReadOnlyList<(int X, int Z)> BatSlots { get; }
 
-    /// <summary>Cells where a chest may stand ('C'); only combat rooms have them for now.</summary>
+    /// <summary>Cells where a chest may stand ('C'); Chests are placed only in treasure and secret rooms
+    /// (issue #1568); the places of combat rooms stay free for the other fixtures.</summary>
     public IReadOnlyList<(int X, int Z)> ChestSlots { get; }
 
     /// <summary>The boss's place ('T'); only the boss room has one.</summary>
@@ -66,9 +78,16 @@ public sealed class RoomTemplate
     /// <summary>The player start ('P'); only the start room has one.</summary>
     public (int X, int Z)? PlayerStart { get; }
 
-    /// <summary>The ceiling height used for walkable cells of rooms of <paramref name="kind"/>.</summary>
+    /// <summary>The ceiling height of rooms of <paramref name="kind"/> whose file names none.</summary>
     public static float CeilingFor(RoomKind kind) =>
         kind == RoomKind.Corridor ? Cell.DefaultCeilingHeight : RoomCeilingHeight;
+
+    /// <summary>
+    /// The lowest ceiling a template of <paramref name="kind"/> may name. The boss room needs the full room height: Gorm's
+    /// raised club nearly reaches it.
+    /// </summary>
+    public static float MinCeilingFor(RoomKind kind) =>
+        kind == RoomKind.Boss ? RoomCeilingHeight : MinCeilingHeight;
 
     /// <summary>The cell at column <paramref name="x"/>, row <paramref name="z"/> (both 0-based).</summary>
     public Cell CellAt(int x, int z) => _cells[x, z];
@@ -131,6 +150,7 @@ public sealed class RoomTemplate
             Name,
             Kind,
             cells,
+            CeilingHeight,
             DoorSlots.Select(slot =>
             {
                 var (newX, newZ) = move(slot.X, slot.Z);

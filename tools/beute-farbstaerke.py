@@ -7,6 +7,9 @@ Messhaken im Spiel (`tools/beute-farbstaerke-messhaken.patch`, Umgebungsvariable
     <ordner>/aus/<szene>/...                   Beute ohne Einfärbung, ohne Bodenschein
     <ordner>/<Stufe>/<szene>/...               Beute in der Stufe (Common, Rare, Epic, Legendary, Vampiric)
 
+Der Haken bringt auch die Foto-Szene `loot-stufen-3m` mit: fünfmal derselbe Schild, mit SA_STUFEN=1 von links nach
+rechts Common bis Vampiric (so liegen alle Stufen nebeneinander, auch Legendary, das noch kein Stück hat).
+
 Gemessen wird der Farbabstand (Delta E in CIE-Lab) je Bildpunkt zwischen Stufe und "aus", getrennt nach
   - Stück: Punkte, an denen "aus" vom Hintergrund abweicht (der Gegenstand selbst: seine Einfärbung)
   - Boden: alle übrigen Punkte im Ausschnitt (der Bodenschein; die Funken sind im Messhaken abgeschaltet)

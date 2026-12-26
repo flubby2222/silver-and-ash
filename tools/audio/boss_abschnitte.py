@@ -31,7 +31,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-PLAN = "Phase 1:1-8,Riser:9-16,Drop:17-24,Phase 2:25-32,Ausklang:33-34"
+PLAN = "Phase 1:1-8,Riser:9-16,Drop:17-24,Phase 2:25-32,Ausklang:33-34,Percussion ohne Pumpe:35-42"
 KANAELE = 2
 BYTES_JE_FRAME = KANAELE * 2  # s16le Stereo
 

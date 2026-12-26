@@ -1,14 +1,16 @@
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Tests.Presentation;
 using SilverAndAsh.Core.World;
 using static SilverAndAsh.Core.Tests.TestKit;
 
 namespace SilverAndAsh.Core.Tests.Gameplay;
 
 /// <summary>
-/// Issue #833: Gorm falls onto his back and stays there, so his loot must not lie where his body comes to lie. The
-/// body is measured here as his views draw it: his standing cylinder, tipped back and lifted (<see cref="GormCorpse"/>).
+/// Issues #833 and #1530: Gorm falls onto his face and stays there, so his loot must not lie where his body comes to
+/// lie. The body is measured here as his view draws it: the model in the last pose of his death
+/// (<see cref="GormDeadBody"/>).
 /// </summary>
 public class GormCorpseLootTests
 {
@@ -60,8 +62,15 @@ public class GormCorpseLootTests
 
         // He has fallen; the player looks at the piece from where they stand, steps up to it and takes it.
         Run(world, PlayerInput.None, SimulationClock.SecondsToTicks(GormCorpse.FallSeconds) + 1);
+        // Beyond the piece, seen from where he died - but not in the hall's wall: since issue #1530 the loot lies farther
+        // out to his sides, so a piece may lie close to the wall (cells 1..5 across, 2..11 along).
         var outwards = (drop.Position - at) with { Y = 0f };
-        WalkTo(world, drop.Position + (Vector3.Normalize(outwards) * 0.9f));
+        var stand = drop.Position + (Vector3.Normalize(outwards) * 0.9f);
+        const float clear = BodySizes.Player.Radius + 0.05f;
+        WalkTo(world, Vector3.Clamp(
+            stand,
+            new Vector3(Level.CellSize + clear, stand.Y, (2 * Level.CellSize) + clear),
+            new Vector3((6 * Level.CellSize) - clear, stand.Y, (12 * Level.CellSize) - clear)));
         LookAt(world.Player, drop.Position + new Vector3(0f, EquipmentDrop.BoxHeight / 2f, 0f));
         Assert.Same(drop, world.InteractionTarget(world.Player));
         var taken = Assert.Single(Run(world, PressF, 1).OfType<EquipmentTaken>());
@@ -169,20 +178,21 @@ public class GormCorpseLootTests
 
     /// <summary>
     /// Where the search round him finds nothing near, it goes farther out instead of giving up: Gorm in a corridor one
-    /// cell wide, a wall right before his feet, the corridor behind him. Round him at the vial's distance is stone to
-    /// all sides and his own body behind - so the vial lies farther out, beyond his head, on the corridor's floor.
+    /// cell wide, a wall right behind him, the corridor before him. Round him at the silver's distance is stone to all
+    /// sides and his own body before - so the silver lies farther out, beyond his head, on the corridor's floor, and
+    /// the vial beyond his head too. (Since issue #1530 he falls forward: the map of this test is turned round.)
     /// </summary>
     [Fact]
-    public void With_stone_before_him_and_to_both_sides_gorm_s_vial_lies_farther_out_beyond_his_head()
+    public void With_stone_behind_him_and_to_both_sides_gorm_s_silver_and_vial_lie_beyond_his_head()
     {
         // The player's start lies behind four rows of stone: farther than the search goes.
-        string[] rows = ["#####", "##P##", "#####", "#####", "#####", "#####", "##T##", "##.##", "##.##", "##.##", "##.##", "#####"];
+        string[] rows = ["#####", "##P##", "#####", "#####", "#####", "#####", "##.##", "##.##", "##.##", "##.##", "##T##", "#####"];
         var world = new GameWorld(LevelParser.Parse(string.Join('\n', rows)), 3, Tough);
         var gorm = world.Gorm!;
         var (at, facing) = (gorm.Position, gorm.Facing);
         Assert.Equal(-Vector3.UnitZ, facing);
         var radius = BodySizes.Pickup.Radius;
-        var round = BossLootPlacement.Candidates(world.Level, null, at + (facing * Tough.Gorm.VialDistance), radius, at).Take(16);
+        var round = BossLootPlacement.Candidates(world.Level, null, BossLootPlacement.BesideHisFeet(at, facing, -1f), radius, at).Take(16);
         Assert.All(round, place => Assert.True(
             GormCorpse.Covers(at, facing, place, radius) || world.Level.CellAt(place + (Vector3.Normalize(place - at) * radius)).IsSolid,
             $"The place {place} round him is free - the test would prove nothing."));
@@ -190,16 +200,28 @@ public class GormCorpseLootTests
         gorm.TakeDamage(gorm.Health, []);
         var events = Run(world, PlayerInput.None, 2);
 
-        var vial = new Piece("vial", Assert.Single(events.OfType<PickupDropped>()).Position, radius);
-        AssertClearOfHisBody(at, facing, vial);
-        Assert.True(
-            Vector3.Dot(vial.Position - at, -facing) > GormCorpse.Behind,
-            $"The vial at {vial.Position} does not lie beyond his head.");
-        foreach (var (dx, dz) in new[] { (-1f, -1f), (-1f, 1f), (1f, -1f), (1f, 1f) })
+        Piece[] pieces =
+        [
+            new("vial", Assert.Single(events.OfType<PickupDropped>()).Position, radius),
+            new("silver", Assert.Single(events.OfType<SilverDropped>()).Position, radius),
+        ];
+        foreach (var piece in pieces)
         {
-            var (x, z) = Level.ToGrid(vial.Position.X + (dx * radius), vial.Position.Z + (dz * radius));
-            Assert.False(world.Level[x, z].IsSolid, $"A corner of the vial at {vial.Position} lies in the wall.");
+            AssertClearOfHisBody(world.Level, at, facing, piece);
+            Assert.True(
+                Vector3.Dot(piece.Position - at, facing) > GormCorpse.Length,
+                $"The {piece.Name} at {piece.Position} does not lie beyond his head.");
+            foreach (var (dx, dz) in new[] { (-1f, -1f), (-1f, 1f), (1f, -1f), (1f, 1f) })
+            {
+                var (x, z) = Level.ToGrid(piece.Position.X + (dx * radius), piece.Position.Z + (dz * radius));
+                Assert.False(world.Level[x, z].IsSolid, $"A corner of the {piece.Name} at {piece.Position} lies in the wall.");
+            }
         }
+
+        // The vial took the first place beyond his head, so the silver had to go on to a farther round.
+        Assert.True(
+            Vector3.Distance(at, pieces[1].Position) > BossLootPlacement.ToHisSide + 0.001f,
+            $"The silver at {pieces[1].Position} does not lie farther out than it is wanted.");
     }
 
     /// <summary>
@@ -243,8 +265,8 @@ public class GormCorpseLootTests
         Assert.Equal((3, 6), Stairs.CellIn(world.Rooms[1].Cells));
         foreach (var piece in pieces)
         {
-            AssertClearOfHisBody(at, facing, piece);
-            var apart = MathF.Max(MathF.Abs(piece.Position.X - stairs.X), MathF.Abs(piece.Position.Z - stairs.Z));
+            AssertClearOfHisBody(world.Level, at, facing, piece);
+            var apart =MathF.Max(MathF.Abs(piece.Position.X - stairs.X), MathF.Abs(piece.Position.Z - stairs.Z));
             Assert.True(apart >= Stairs.Radius + piece.HalfWidth, $"The {piece.Name} at {piece.Position} reaches into the staircase's box.");
             foreach (var (dx, dz) in new[] { (-1f, -1f), (-1f, 1f), (1f, -1f), (1f, 1f) })
             {
@@ -275,32 +297,39 @@ public class GormCorpseLootTests
     }
 
     /// <summary>
-    /// The test above would prove nothing if the measured body were not where he lies: straight behind where he stood,
-    /// inside his radius - where his piece lay before issue #833 - the body is above the piece; before his feet it is not.
+    /// The test above would prove nothing if the measured body were not where he lies: straight before where he stood,
+    /// inside his radius - where his piece would lie under his chest and face - the body is above the piece; beside his
+    /// feet and behind him it is not (issue #1530).
     /// </summary>
     [Fact]
-    public void The_measured_body_covers_the_floor_behind_where_he_stood_and_not_the_floor_before_his_feet()
+    public void The_measured_body_covers_the_floor_before_where_he_stood_and_not_the_floor_beside_or_behind_his_feet()
     {
-        var (at, facing) = (new Vector3(7f, 0f, 21f), -Vector3.UnitZ);
-        var behind = new Piece("piece behind him", at - (facing * BossLootPlacement.UnderGormDistance), EquipmentDrop.BoxRadius);
-        var before = new Piece("piece before his feet", BossLootPlacement.BesideHisFeet(at, facing, 1f), EquipmentDrop.BoxRadius);
+        var level = OpenFloor();
+        var (at, facing) = (new Vector3(21f, 0f, 21f), -Vector3.UnitZ);
+        var before = new Piece("piece before him", at + (facing * BossLootPlacement.UnderGormDistance), EquipmentDrop.BoxRadius);
+        var beside = new Piece("piece beside his feet", BossLootPlacement.BesideHisFeet(at, facing, 1f), EquipmentDrop.BoxRadius);
+        var behind = new Piece("vial behind the silver", BossLootPlacement.BehindTheSilver(at, facing, Balance.Default.Gorm.VialDistance), BodySizes.Pickup.Radius);
 
-        Assert.True(BodyIsAbove(at, facing, behind));
-        Assert.False(BodyIsAbove(at, facing, before));
-        Assert.True(GormCorpse.Covers(at, facing, behind.Position, BossLootPlacement.EquipmentReach));
-        Assert.False(GormCorpse.Covers(at, facing, before.Position, BossLootPlacement.EquipmentReach));
+        Assert.True(BodyIsAbove(level, at, facing, before));
+        Assert.False(BodyIsAbove(level, at, facing, beside));
+        Assert.False(BodyIsAbove(level, at, facing, behind));
+        Assert.True(GormCorpse.Covers(at, facing, before.Position, BossLootPlacement.EquipmentReach));
+        Assert.False(GormCorpse.Covers(at, facing, beside.Position, BossLootPlacement.EquipmentReach));
+        Assert.False(GormCorpse.Covers(at, facing, behind.Position, BodySizes.Pickup.Radius));
     }
 
     /// <summary>
-    /// The floor his body covers, edge by edge and for every way he may face: his whole length behind him, his radius
-    /// to each side, his soles in front - and a piece counts as far as it reaches. A body without a direction covers nothing.
+    /// The floor his body covers (<see cref="GormCorpse.Floor"/>), for every way he may face: a step inside and a step
+    /// outside of every edge of every rectangle, as far as no other rectangle hides the edge - and a piece counts as far
+    /// as it reaches. About as long as he was tall, all of it before where he stood. A body without a direction covers
+    /// nothing. That the rectangles cover the body as drawn is held by the test below.
     /// </summary>
     [Theory]
     [InlineData(0f)]
     [InlineData(40f)]
     [InlineData(135f)]
     [InlineData(270f)]
-    public void Gorm_s_body_covers_the_floor_from_his_soles_to_his_head_as_wide_as_he_is(float degrees)
+    public void Gorm_s_body_covers_the_floor_to_every_edge_of_every_part_of_it(float degrees)
     {
         var turn = degrees * MathF.PI / 180f;
         var facing = new Vector3(MathF.Sin(turn), 0f, MathF.Cos(turn));
@@ -308,44 +337,82 @@ public class GormCorpseLootTests
         var at = new Vector3(12f, 0.5f, 9f);
         const float reach = 0.25f;
         const float step = 0.05f;
+        Vector3 World(Vector2 local) => at - (right * local.X) + (facing * local.Y);
+        bool Hidden(int own, Vector2 local) => GormCorpse.Floor
+            .Where((_, index) => index != own)
+            .Any(other => Vector2.Distance(Vector2.Clamp(local, other.Min, other.Max), local) < reach + step);
 
-        Assert.True(GormCorpse.Behind > BodySizes.Gorm.Height * 0.9f, "Lying, he is about as long as he was tall.");
-        Assert.True(GormCorpse.InFront < BodySizes.Gorm.Radius, "Lying, less of him points forward than standing.");
-        Assert.True(GormCorpse.Covers(at, facing, at, reach));
-        Assert.True(GormCorpse.Covers(at, facing, at - (facing * GormCorpse.Behind / 2f), reach));
-        Assert.True(GormCorpse.Covers(at, facing, at - (facing * (GormCorpse.Behind + reach - step)), reach));
-        Assert.False(GormCorpse.Covers(at, facing, at - (facing * (GormCorpse.Behind + reach + step)), reach));
-        Assert.True(GormCorpse.Covers(at, facing, at + (facing * (GormCorpse.InFront + reach - step)), reach));
-        Assert.False(GormCorpse.Covers(at, facing, at + (facing * (GormCorpse.InFront + reach + step)), reach));
-        foreach (var side in new[] { -1f, 1f })
+        Assert.True(GormCorpse.Length > BodySizes.Gorm.Height * 0.9f, "Lying, he is about as long as he was tall.");
+        Assert.True(GormCorpse.Floor.All(part => part.Min.Y > 0f), "Lying, nothing of him is behind where he stood.");
+        for (var part = 0; part < GormCorpse.Floor.Count; part++)
         {
-            var beside = at - (facing * 1.5f);
-            Assert.True(GormCorpse.Covers(at, facing, beside + (right * (side * (GormCorpse.HalfWidth + reach - step))), reach));
-            Assert.False(GormCorpse.Covers(at, facing, beside + (right * (side * (GormCorpse.HalfWidth + reach + step))), reach));
+            var (min, max) = GormCorpse.Floor[part];
+            var edges = new (Vector2 From, Vector2 To, Vector2 Out)[]
+            {
+                (min, new(max.X, min.Y), -Vector2.UnitY),
+                (new(min.X, max.Y), max, Vector2.UnitY),
+                (min, new(min.X, max.Y), -Vector2.UnitX),
+                (new(max.X, min.Y), max, Vector2.UnitX),
+            };
+            var tested = 0;
+            foreach (var (from, to, outwards) in edges)
+            {
+                for (var share = 0f; share <= 1f; share += 0.125f)
+                {
+                    var edge = Vector2.Lerp(from, to, share);
+                    var outside = edge + (outwards * (reach + step));
+                    if (Hidden(part, outside))
+                    {
+                        continue;
+                    }
+
+                    tested++;
+                    Assert.True(GormCorpse.Covers(at, facing, World(edge + (outwards * (reach - step))), reach), $"Part {part} at {edge}.");
+                    Assert.False(GormCorpse.Covers(at, facing, World(outside), reach), $"Part {part} beyond {edge}.");
+                }
+            }
+
+            Assert.True(tested >= 8, $"Only {tested} places on the edges of part {part} tested.");
         }
 
-        Assert.False(GormCorpse.Covers(at, Vector3.Zero, at, reach));
+        Assert.False(GormCorpse.Covers(at, Vector3.Zero, at + (facing * 1.5f), reach));
     }
 
     /// <summary>
-    /// Gorm dies with his face to a wall, a metre before him: the row before his feet is in the stone. Every piece turns
-    /// round him - and none of them under his body, though that floor is open: to his sides.
+    /// Every corner of the model in the last pose of his death lies on the floor <see cref="GormCorpse.Floor"/> names -
+    /// were a rectangle too small, loot could be placed under the body.
     /// </summary>
     [Fact]
-    public void With_a_wall_before_his_feet_gorm_s_loot_turns_to_his_sides_and_never_under_his_body()
+    public void The_floor_of_gorm_s_corpse_covers_his_body_as_drawn()
+    {
+        var at = new Vector3(20f, 0f, 20f);
+
+        var body = GormDeadBody.Triangles(OpenFloor(), at, Vector3.UnitZ);
+
+        // Facing +Z his left hand is towards +X: the local coordinates of the rectangles are the world's.
+        var bare = body
+            .Select(corner => new Vector2(corner.X - at.X, corner.Z - at.Z))
+            .Where(corner => !GormCorpse.Floor.Any(part => Vector2.Distance(Vector2.Clamp(corner, part.Min, part.Max), corner) < 0.01f))
+            .Distinct()
+            .ToList();
+        Assert.True(bare.Count == 0, $"{bare.Count} corners outside: {string.Join(' ', bare.Take(12))}");
+    }
+
+    /// <summary>
+    /// Gorm dies with his face to a wall, a metre before him: he would fall into the stone, so his body slides back out
+    /// of it (issue #1530). His loot lies to his sides - and none of it under his body where it has slid to.
+    /// </summary>
+    [Fact]
+    public void With_a_wall_before_him_gorm_s_body_slides_back_and_his_loot_never_lies_under_it()
     {
         string[] rows = ["...P...", ".......", "...#...", "...T...", ".......", ".......", "......."];
         var world = new GameWorld(LevelParser.Parse(string.Join('\n', rows)), 3, Tough);
         var gorm = world.Gorm!;
         var (at, facing) = (gorm.Position, gorm.Facing);
         Assert.Equal(-Vector3.UnitZ, facing);
-        foreach (var side in new[] { -1f, 1f })
-        {
-            var before = BossLootPlacement.BesideHisFeet(at, facing, side);
-            Assert.True(
-                world.Level.CellAt(before + (facing * EquipmentDrop.BoxRadius)).IsSolid,
-                "The row before his feet does not reach the wall - the test would prove nothing.");
-        }
+        Assert.True(
+            Vector3.Dot(GormCorpse.Slide(world.Level, null, at, facing), facing) < -1f,
+            "The wall does not push his body back - the test would prove nothing.");
 
         gorm.TakeDamage(gorm.Health, []);
         var events = Run(world, PlayerInput.None, 2);
@@ -358,7 +425,7 @@ public class GormCorpseLootTests
         ];
         foreach (var piece in pieces)
         {
-            AssertClearOfHisBody(at, facing, piece);
+            AssertClearOfHisBody(world.Level, at, facing, piece);
             foreach (var (dx, dz) in new[] { (-1f, -1f), (-1f, 1f), (1f, -1f), (1f, 1f) })
             {
                 var (x, z) = Level.ToGrid(piece.Position.X + (dx * piece.HalfWidth), piece.Position.Z + (dz * piece.HalfWidth));
@@ -366,7 +433,7 @@ public class GormCorpseLootTests
             }
         }
 
-        // The piece to his right, the silver to his left - as before his feet.
+        // The piece to his right, the silver to his left - as beside his feet.
         var right = new Vector3(-facing.Z, 0f, facing.X);
         Assert.True(Vector3.Dot(pieces[0].Position - at, right) > BodySizes.Gorm.Radius);
         Assert.True(Vector3.Dot(pieces[2].Position - at, right) < -BodySizes.Gorm.Radius);
@@ -374,7 +441,7 @@ public class GormCorpseLootTests
 
     /// <summary>
     /// The branch of <see cref="BossLootPlacement.FreePlace"/> the levels above never reach: a place on open floor, clear
-    /// of every wall, but under his back. It is not free - the piece turns round him, as far from him as it was, to the
+    /// of every wall, but under his chest. It is not free - the piece turns round him, as far from him as it was, to the
     /// first place his body does not cover. A place next to him stays as it is.
     /// </summary>
     [Theory]
@@ -386,7 +453,7 @@ public class GormCorpseLootTests
         var world = new GameWorld(LevelParser.Parse(string.Join('\n', rows)), 3, Tough);
         var (at, facing) = (world.Gorm!.Position, world.Gorm.Facing);
         var reach = halfWidth * MathF.Sqrt(2f);
-        var under = at - (facing * (BodySizes.Gorm.Height / 2f));
+        var under = at + (facing * (BodySizes.Gorm.Height / 2f));
         var beside = BossLootPlacement.BesideHisFeet(at, facing, 1f);
         Assert.True(GormCorpse.Covers(at, facing, under, reach), "The place is not under his body - the test would prove nothing.");
 
@@ -428,37 +495,20 @@ public class GormCorpseLootTests
         Assert.True(BossLootPlacement.UnderGormDistance < BodySizes.Gorm.Radius, "Only within his body's radius is the floor sure to be free of walls.");
     }
 
+    // Twenty by twenty cells of open floor, with the player's start in a corner.
+    private static Level OpenFloor() =>
+        LevelParser.Parse("P" + new string('.', 19) + string.Concat(Enumerable.Repeat('\n' + new string('.', 20), 19)));
+
     // Fails if any part of Gorm's fallen body is above the piece's box.
-    private static void AssertClearOfHisBody(Vector3 at, Vector3 facing, Piece piece) =>
+    private static void AssertClearOfHisBody(Level level, Vector3 at, Vector3 facing, Piece piece) =>
         Assert.False(
-            BodyIsAbove(at, facing, piece),
+            BodyIsAbove(level, at, facing, piece),
             $"Gorm's body (fell at {at}, facing {facing}) lies over the {piece.Name} at {piece.Position}.");
 
-    // His standing cylinder, tipped back and lifted as his views draw him dead, sampled every 5 cm of height and every
-    // 10° round: true if a sample is above the square of the piece.
-    private static bool BodyIsAbove(Vector3 at, Vector3 facing, Piece piece)
-    {
-        var lying =
-            Matrix4x4.CreateRotationX(-GormCorpse.FallAngle) *
-            Matrix4x4.CreateTranslation(0f, GormCorpse.Lift, 0f) *
-            Matrix4x4.CreateRotationY(MathF.Atan2(facing.X, facing.Z)) *
-            Matrix4x4.CreateTranslation(at);
-        for (var height = 0f; height <= BodySizes.Gorm.Height + 0.001f; height += 0.05f)
-        {
-            for (var degrees = 0; degrees < 360; degrees += 10)
-            {
-                var turn = degrees * MathF.PI / 180f;
-                var standing = new Vector3(MathF.Sin(turn) * BodySizes.Gorm.Radius, height, MathF.Cos(turn) * BodySizes.Gorm.Radius);
-                var point = Vector3.Transform(standing, lying);
-                if (MathF.Abs(point.X - piece.Position.X) < piece.HalfWidth && MathF.Abs(point.Z - piece.Position.Z) < piece.HalfWidth)
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
+    // His dead body as his view draws it (issue #1530: the triangles of the model in the last pose of his death, moved
+    // out of the stone): true if any of it is above the square of the piece.
+    private static bool BodyIsAbove(Level level, Vector3 at, Vector3 facing, Piece piece) =>
+        GormDeadBody.LiesOver(GormDeadBody.Triangles(level, at, facing), piece.Position, piece.HalfWidth);
 
     // Turns the player's view (through the mouse, as in the game) to look at point.
     private static void LookAt(Player player, Vector3 point)

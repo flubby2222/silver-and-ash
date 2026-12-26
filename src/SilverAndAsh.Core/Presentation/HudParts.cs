@@ -28,13 +28,15 @@ public sealed class HudParts
     private readonly Dictionary<string, HudPart> _parts;
 
     private HudParts(string image, int designWidth, int designHeight, Dictionary<string, HudPart> parts,
-        HudColor textMain, HudColor textSecond, HudColor textShadow, HudColor textPickup, HudColor textHint)
+        HudColor textMain, HudColor textSecond, HudColor textShadow, HudColor textPickup, HudColor textHint,
+        HudColor textLevel)
     {
         Image = image;
         DesignWidth = designWidth;
         DesignHeight = designHeight;
         _parts = parts;
         TextHint = textHint;
+        TextLevel = textLevel;
         TextMain = textMain;
         TextSecond = textSecond;
         TextShadow = textShadow;
@@ -64,6 +66,9 @@ public sealed class HudParts
 
     /// <summary>Yellow, the gold of the experience bar: only the hint to level up (issue #387).</summary>
     public HudColor TextHint { get; }
+
+    /// <summary>The colour of the level number in its diamond (issue #1630).</summary>
+    public HudColor TextLevel { get; }
 
     /// <summary>The reload veil over a weapon picture (issue #370): its colour and opacity (0 to 1) ...</summary>
     public HudColor ReloadVeil { get; private init; }
@@ -127,7 +132,8 @@ public sealed class HudParts
             ColorOf(text.GetProperty("second")),
             ColorOf(text.GetProperty("shadow")),
             ColorOf(text.GetProperty("pickup")),
-            ColorOf(text.GetProperty("hint")))
+            ColorOf(text.GetProperty("hint")),
+            ColorOf(text.GetProperty("level")))
         {
             ReloadVeil = ColorOf(veil.GetProperty("color")),
             ReloadVeilAlpha = Math.Clamp(veil.GetProperty("alpha").GetSingle(), 0f, 1f),

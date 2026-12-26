@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 
@@ -24,16 +23,37 @@ public enum MenuTextColor
 /// A text on the menu canvas in the pixel font: left edge, top of the capitals, whole-number enlargement and colour.
 /// The game draws a dark shadow one pixel below and right of it.
 /// </summary>
-public readonly record struct MenuText(string Text, int X, int Top, int Scale, MenuTextColor Color);
+public readonly record struct MenuText(string Text, int X, int Top, int Scale, MenuTextColor Color)
+{
+    /// <summary>The weapon effect whose name ends this text (issue #1580): the name is marked in its colour. Else null.</summary>
+    public StatusKind? Effect { get; init; }
+}
 
 /// <summary>A panel (with the gable over its upper edge or without).</summary>
-public readonly record struct MenuPanel(MenuRect Rect, bool Gable);
+public readonly record struct MenuPanel(MenuRect Rect, bool Gable)
+{
+    /// <summary>
+    /// The arched panel every window but the inventory has (issue #1631): <see cref="Rect"/> is its straight part, the
+    /// arch rises above it (<see cref="TafelParts.Panel"/>).
+    /// </summary>
+    public bool Arched { get; init; }
 
-/// <summary>The silver cursor around a selected entry; the small one for a short word in a row.</summary>
+    /// <summary>
+    /// The wide riveted board of the inventory (issue #1632): the same metal as the arched panel, without the arch
+    /// (<see cref="TafelParts.Board"/>).
+    /// </summary>
+    public bool Board { get; init; }
+}
+
+/// <summary>The cursor around a selected entry, a gold lance (issue #1631); the small one for a short word in a row.</summary>
 public readonly record struct MenuCursor(MenuRect Rect, bool Small);
 
 /// <summary>A slider whose trough starts at <paramref name="Left"/>, filled to <paramref name="Fraction"/> (0 to 1).</summary>
-public readonly record struct MenuSlider(float Left, float CentreY, float Fraction);
+public readonly record struct MenuSlider(float Left, float CentreY, float Fraction)
+{
+    /// <summary>The settings row the slider belongs to - on a turned list not its place among the sliders (issue #1030).</summary>
+    public int Row { get; init; }
+}
 
 /// <summary>Tab <paramref name="Index"/> (0 map, 1 equipment) of a row of tabs starting at <paramref name="Left"/>, <paramref name="Top"/>.</summary>
 public readonly record struct MenuTab(int Index, bool Open, float Left, float Top);
@@ -48,42 +68,48 @@ public sealed record MenuPicture(
     IReadOnlyList<MenuSlider> Sliders,
     IReadOnlyList<MenuTab> Tabs,
     IReadOnlyList<MenuText> Texts,
-    IReadOnlyList<MenuRect> Rows);
-
-/// <summary>The texts in one box of the equipment page: key, name (null for an empty place, which shows "-") and kind.</summary>
-public readonly record struct EquipmentBoxTexts(MenuText Key, MenuText Name, MenuText? Kind);
-
-/// <summary>
-/// A box of the equipment page with a weapon in it (issue #838): key, name (with <paramref name="NameRest"/> as a
-/// second line if it is too long for one), kind and the tile its picture is drawn in.
-/// </summary>
-public readonly record struct WeaponBoxTexts(MenuText Key, MenuText Name, MenuText? NameRest, MenuText Kind, MenuRect Tile)
+    IReadOnlyList<MenuRect> Rows)
 {
-    /// <summary>All texts of the box.</summary>
-    public IEnumerable<MenuText> Texts => NameRest is { } rest ? [Key, Name, rest, Kind] : [Key, Name, Kind];
+    /// <summary>
+    /// Which entry of the menu the first of <see cref="Rows"/> is: above 0 only on a list that has turned - the settings
+    /// (issue #1030).
+    /// </summary>
+    public int FirstRow { get; init; }
+
+    /// <summary>
+    /// Which entry of the menu each of <see cref="Rows"/> is, in their order - the settings, where a list turns above a
+    /// fixed "Back" (issue #1030). Empty: the i-th row is the i-th entry.
+    /// </summary>
+    public IReadOnlyList<int> RowEntries { get; init; } = [];
+
+    /// <summary>The row of entry <paramref name="entry"/> of the menu; it has to be in view.</summary>
+    public MenuRect RowOf(int entry) =>
+        RowEntries.Count == 0 ? Rows[entry] : Rows.Zip(RowEntries).Single(pair => pair.Second == entry).First;
+
+    /// <summary>
+    /// What the pointer is tested against, by entry, for a menu of <paramref name="entries"/>: each entry has the row it
+    /// stands in, one that is not in view (issue #1030) an empty area, so the pointer never meets it.
+    /// </summary>
+    public IReadOnlyList<MenuRect> EntryAreas(int entries)
+    {
+        var areas = new MenuRect[entries];
+        for (var row = 0; row < Rows.Count; row++)
+        {
+            areas[RowEntries.Count == 0 ? row : RowEntries[row]] = Rows[row];
+        }
+
+        return areas;
+    }
+
+    /// <summary>The bar beside a list with more entries than are in view (issue #1030), or null.</summary>
+    public ItemScrollBar? ScrollBar { get; init; }
+
+    /// <summary>The silver rules under headings (issue #1631): their ends, their middle line.</summary>
+    public IReadOnlyList<MenuRect> Rules { get; init; } = [];
+
+    /// <summary>The share of a player's life (0 to 1) shown in the windows of the first panel; null without windows.</summary>
+    public float? Life { get; init; }
 }
-
-/// <summary>
-/// A line of the item list in view (issue #976): the name (the game draws it in the colour of <paramref name="Tier"/>)
-/// and the effect beside it.
-/// </summary>
-public readonly record struct ItemLine(MenuText Name, MenuText Effect, ItemTier Tier);
-
-/// <summary>
-/// The equipment page: its frame (panel, tabs, headings, help), the boxes of the hands (melee, then the three ranged
-/// places) and of the bag, the line between boxes and items, and where the note on the last ranged weapon goes. Under
-/// the line the item list (issue #976): the lines in view (<paramref name="Items"/>), which of all lines the first of
-/// them is, and how many the page has room for.
-/// </summary>
-public sealed record EquipmentPage(
-    MenuPicture Frame,
-    IReadOnlyList<MenuRect> Hands,
-    IReadOnlyList<MenuRect> Bag,
-    MenuRect Divider,
-    MenuText LastWeaponNote,
-    IReadOnlyList<ItemLine> Items,
-    int FirstItem,
-    int ItemCapacity);
 
 /// <summary>
 /// The player's values and boons on both pages of the menu (issue #390): a see-through frame (no dark ground) under the
@@ -137,12 +163,14 @@ public readonly record struct MenuCanvas(int Width, int Height, ScreenRect Scree
 }
 
 /// <summary>
-/// Where the menus draw what (issue #371): the approved design "C2 Slim" (art bible, section "Menus"), 854 x 480, kept
-/// in the middle of the canvas - except the map and equipment pages (issue #390), which stand left of the frame of
-/// values at the right edge of the canvas (issue #1261), with their tabs at the same place on both. Pure arithmetic - the Game project draws the result with the parts of
-/// <see cref="MenuParts"/>. Texts are measured with the width function given, so the layout works with any font.
+/// Where the menus draw what (issue #371), on 854 x 480 (art bible, section "Menus"): the windows in the gothic panel
+/// (issue #1631), kept in the middle of the canvas, and the map and equipment pages in the design "C2 Slim" (issue
+/// #390), which stand left of the frame of values at the right edge of the canvas (issue #1261), with their tabs at
+/// the same place on both. Pure arithmetic - the Game project draws the result with the parts of
+/// <see cref="TafelParts"/> and <see cref="MenuParts"/>. Texts are measured with the width function given, so the
+/// layout works with any font.
 /// </summary>
-public sealed class MenuLayout
+public sealed partial class MenuLayout
 {
     /// <summary>The entries of the title screen.</summary>
     public static readonly IReadOnlyList<string> TitleItems = ["Start", "Settings", "Quit"];
@@ -154,21 +182,13 @@ public sealed class MenuLayout
     public static readonly IReadOnlyList<string> QuitItems = ["Cancel", "Quit"];
 
     /// <summary>The labels of the settings rows.</summary>
-    public static readonly IReadOnlyList<string> SettingsLabels =
-        ["Mouse sensitivity", "Master volume", "Effects volume", "Ambience volume", "Camera shake", "Enemy health bars",
-            "Clip recorder (F9)", "Display", "Back"];
+    public static readonly IReadOnlyList<string> SettingsLabels = [.. SettingsRows.All.Select(row => row.Label)];
 
     /// <summary>The labels of the two tabs (map, equipment), with their keys.</summary>
     public static readonly IReadOnlyList<string> TabLabels = ["[Tab] Map", "[G] Equipment"];
 
-    /// <summary>The help line of the equipment page.</summary>
-    public const string EquipmentHelp = "Left click: equip   Right click: drop   [G] or [Esc] close   [Tab] map";
-
     /// <summary>The hint under the tabs of the map page.</summary>
     public const string MapHint = "Tab or Esc: close   G: equipment";
-
-    /// <summary>The note while the pointer is on the only ranged weapon left.</summary>
-    public const string LastWeaponText = "Your last ranged weapon stays";
 
     /// <summary>Space between the frame of values and the canvas's right edge (issue #1261), and to the top without a HUD.</summary>
     public const int SheetMargin = 8;
@@ -190,12 +210,6 @@ public sealed class MenuLayout
     /// <summary>Height of the cursor around an entry (art bible: 36 px).</summary>
     public const int CursorHeight = 36;
 
-    /// <summary>Width and height of a box on the equipment page.</summary>
-    public const int BoxWidth = 128;
-
-    /// <summary>Height of a box on the equipment page.</summary>
-    public const int BoxHeight = 50;
-
     /// <summary>The two tabs as the design draws them (left, top, right, bottom); the parts table holds the same (tested).</summary>
     public static readonly IReadOnlyList<MenuRect> TabShapes =
         [MenuRect.FromEdges(40, 8, 160, 58), MenuRect.FromEdges(168, 8, 358, 58)];
@@ -209,19 +223,20 @@ public sealed class MenuLayout
     private const int ColumnWidth = 240;
     private const int ColumnCursorWidth = 208;
     private const int ColumnPadding = 18;
-    private const int EquipmentPadding = 12;
-    private const int BoxGap = 6;
-    private const int BoxColumns = 4;
+    private const int PauseLeft = 46;
+    private const int PauseTop = 174;
+    private const int PauseHeight = 292;
+    private const int PauseRowPitch = 48;
+    private const int RuleWidth = 180;
+    private const int RuleThickness = 3;
     private const int TabsAbovePanel = 54;
     private const int PagePanelWidth = 774;
     private const int PagePanelTop = 62;
     private const int PagePanelHeight = 390;
     private const int PageMargin = 12;
 
-    // The item list under the boxes (issue #976): a small line each, the effect a gap right of the widest name.
-    private const int ItemLinePitch = 12;
-    private const int ItemEffectGap = 10;
-    private const int PageMinWidth = (BoxColumns * BoxWidth) + ((BoxColumns - 1) * BoxGap) + (2 * EquipmentPadding);
+    // The narrowest the panel of the map page gets before it reaches under the HUD's top left group.
+    private const int PageMinWidth = 554;
     private const int SheetGap = 6;
     private const int SheetPadding = 8;
 
@@ -236,19 +251,38 @@ public sealed class MenuLayout
     // 8 px further left (the longest label ends at 401).
     private const float SettingsSliderShift = -8f;
 
-    /// <summary>The row of "Enemy health bars" (issue #1279): On or Off as text, no slider. The rows before it are sliders.</summary>
-    public const int HealthBarsRow = 5;
+    /// <summary>The row of "Enemy health bars" (issue #1279): On or Off as text, no slider.</summary>
+    public static int HealthBarsRow => SettingsRows.IndexOf(SettingsRows.HealthBars);
+
+    /// <summary>The row of "Damage numbers" (issue #343): On or Off as text.</summary>
+    public static int DamageNumbersRow => SettingsRows.IndexOf(SettingsRows.DamageNumbers);
+
+    /// <summary>The row of "Fast walk out of combat" (issue #1579): On or Off as text.</summary>
+    public static int FastWalkRow => SettingsRows.IndexOf(SettingsRows.FastWalk);
 
     /// <summary>The row of the clip recorder (issue #1038): Off, On or No HUD as text (issue #1040).</summary>
-    public const int ClipRecorderRow = 6;
+    public static int ClipRecorderRow => SettingsRows.IndexOf(SettingsRows.ClipRecorder);
 
-    // By ClipRecorderChoice.
-    private static readonly string[] ClipRecorderValues = ["Off", "On", "No HUD"];
+    /// <summary>
+    /// Settings in view above the fixed "Back"; with more of them the list turns (issue #1030), as the items of the
+    /// inventory do.
+    /// </summary>
+    public const int SettingsRowsShown = 10;
 
-    // Nine rows in the panel as approved with eight: a pitch of 40, so the rows and their cursor are lower than on the
-    // other screens (32 instead of CursorHeight) and keep 8 units of air (issue #1038).
-    private const int SettingsRowHeight = 32;
-    private static readonly int[] SettingsRowCentres = [82, 122, 162, 202, 242, 282, 322, 362, 402];
+    /// <summary>The distance between two rows of the settings.</summary>
+    public const int SettingsRowPitch = 33;
+
+    // Eleven rows in view (ten settings and "Back") in the panel as approved with eight: a pitch of 33, so the rows and their cursor are lower than
+    // on the other screens (24 instead of CursorHeight) and keep 9 units of air (issues #1038, #1579, #343).
+    private const int SettingsRowHeight = 24;
+
+    // "Settings" hangs free under the arch (issue #1631). The rows below moved down with it, a little further than the
+    // heading, so that the notice after F9 still finds room between the two or above (issue #1436). A heading below 23
+    // would reach into that notice's usual line in the wide windows.
+    private const int SettingsHeadingTop = 23;
+
+    // The middle of the first row in view.
+    private const int SettingsFirstCentre = 94;
 
     private readonly Func<string, int, int> _width;
     private readonly int _capHeight;
@@ -307,69 +341,79 @@ public sealed class MenuLayout
     {
         ArgumentNullException.ThrowIfNull(version);
         var picture = new Builder(this);
-        Column(picture, canvas, TitleItems, top: 204, selected);
-        picture.Centred("Silver & Ash", canvas.Width / 2f, 110 + canvas.OffsetY, 4, MenuTextColor.Main);
+        var centre = canvas.Width / 2f;
+        Column(picture, canvas, TitleItems, centre, top: 204, selected);
+        picture.Centred("Silver & Ash", centre, 140 + canvas.OffsetY, 3, MenuTextColor.Main);
+        picture.Rule(centre, 180 + canvas.OffsetY);
         var text = "v" + version;
         picture.Text(text, canvas.Width - 12 - _width(text, 1), canvas.Height - 12 - _capHeight, 1, MenuTextColor.Quiet);
         return picture.Build();
     }
 
-    /// <summary>The Esc menu: "Paused" over a narrow panel with four entries, the hint below.</summary>
-    public MenuPicture Pause(MenuCanvas canvas, int selected)
+    /// <summary>
+    /// The Esc menu (issue #1631, the design "Pause B"): a tall arched panel at the left, the game beside it; in the arch
+    /// the windows showing <paramref name="life"/> (a player's share of life, 0 to 1), "Paused", four entries, the hint.
+    /// </summary>
+    public MenuPicture Pause(MenuCanvas canvas, int selected, float life = 1f)
     {
         var picture = new Builder(this);
-        var panel = Column(picture, canvas, PauseItems, top: 160, selected);
-        picture.Centred("Paused", canvas.Width / 2f, panel.Y - 72, 3, MenuTextColor.Main);
-        picture.Centred("Esc: back to the game", canvas.Width / 2f, panel.Bottom + 14, 1, MenuTextColor.Quiet);
-        return picture.Build();
+        var body = new MenuRect(PauseLeft + canvas.OffsetX, PauseTop + canvas.OffsetY, ColumnWidth, PauseHeight);
+        picture.Panels.Add(Arched(body));
+        for (var i = 0; i < PauseItems.Count; i++)
+        {
+            var row = new MenuRect(body.CentreX - (ColumnCursorWidth / 2), body.Y + 51 + (i * PauseRowPitch), ColumnCursorWidth, CursorHeight);
+            Entry(picture, row, PauseItems[i], i == selected);
+        }
+
+        picture.Centred("Paused", body.CentreX, body.Y, 3, MenuTextColor.Main);
+        picture.Rule(body.CentreX, body.Y + 34);
+        picture.Centred("Esc: back to the game", body.CentreX, body.Bottom - 28, 1, MenuTextColor.Quiet);
+        return picture.Build() with { Life = Math.Clamp(life, 0f, 1f) };
     }
 
-    /// <summary>The question before quitting: "Quit?" in a small panel, "Cancel" over "Quit", the hint below.</summary>
+    /// <summary>The question before quitting: "Quit?" in the arch, "Cancel" over "Quit", the hint below.</summary>
     public MenuPicture Quit(MenuCanvas canvas, int selected)
     {
         var picture = new Builder(this);
         var centre = canvas.Width / 2f;
-        var panel = new MenuRect(centre - 104, 146 + canvas.OffsetY, 208, 190);
-        picture.Panels.Add(new MenuPanel(panel, Gable: true));
-        picture.Centred("Quit?", centre, panel.Y + 20, 3, MenuTextColor.Main);
+        var body = new MenuRect(centre - (ColumnWidth / 2), 228 + canvas.OffsetY, ColumnWidth, 176);
+        picture.Panels.Add(Arched(body));
+        picture.Centred("Quit?", centre, body.Y - 40, 3, MenuTextColor.Main);
+        picture.Rule(centre, body.Y - 8);
         for (var i = 0; i < QuitItems.Count; i++)
         {
-            var row = new MenuRect(centre - 88, panel.Y + 58 + (i * 56), 176, CursorHeight);
+            var row = new MenuRect(centre - (ColumnCursorWidth / 2), body.Y + 16 + (i * 56), ColumnCursorWidth, CursorHeight);
             Entry(picture, row, QuitItems[i], i == selected);
         }
 
-        picture.Centred("Esc: cancel", centre, panel.Bottom + 14, 1, MenuTextColor.Quiet);
+        picture.Centred("Esc: cancel", centre, body.Bottom - 28, 1, MenuTextColor.Quiet);
         return picture.Build();
     }
 
     /// <summary>
-    /// The settings: one row each for the mouse sensitivity, three volumes and the camera shake (with sliders), the enemy health bars and the clip recorder (On or Off), window or full screen, and
-    /// "Back" - in a wide panel under the heading, the hint below.
+    /// The settings: one row per entry of <see cref="SettingsRows.All"/> - sliders, switches, window or full screen - in a
+    /// wide panel under the heading, "Back" fixed below them, then the hint. <see cref="SettingsRowsShown"/> settings are in
+    /// view, with <paramref name="first"/> on top where <paramref name="selected"/> allows it (issue #1030): the selected row
+    /// is always in view. <see cref="MenuPicture.Rows"/> holds the rows in view and "Back",
+    /// <see cref="MenuPicture.RowEntries"/> says which entries they are.
     /// </summary>
-    public MenuPicture Settings(MenuCanvas canvas, int selected, GameSettings settings)
+    public MenuPicture Settings(MenuCanvas canvas, int selected, GameSettings settings, int first = 0)
     {
         ArgumentNullException.ThrowIfNull(settings);
         var picture = new Builder(this);
         var dx = canvas.OffsetX;
         var dy = canvas.OffsetY;
-        var panel = new MenuRect(200 + dx, 56 + dy, 454, 378);
-        picture.Panels.Add(new MenuPanel(panel, Gable: true));
-        picture.Centred("Settings", panel.CentreX, panel.Y - 47, 3, MenuTextColor.Main);
+        var panel = new MenuRect(200 + dx, 10 + dy, 454, 456);
+        picture.Panels.Add(Arched(panel));
+        picture.Centred("Settings", panel.CentreX, SettingsHeadingTop + dy, 3, MenuTextColor.Main);
 
-        (float Fraction, string Value)[] values =
-        [
-            ((settings.MouseSensitivity - GameSettings.MinMouseSensitivity) / (GameSettings.MaxMouseSensitivity - GameSettings.MinMouseSensitivity),
-                string.Create(CultureInfo.InvariantCulture, $"{settings.MouseSensitivity:0.0}x")),
-            (settings.MasterVolume, Percent(settings.MasterVolume)),
-            (settings.EffectsVolume, Percent(settings.EffectsVolume)),
-            (settings.AmbienceVolume, Percent(settings.AmbienceVolume)),
-            (settings.CameraShake, Percent(settings.CameraShake)),
-        ];
-
-        for (var i = 0; i < SettingsRowCentres.Length; i++)
+        first = SettingsFirstInView(first, selected);
+        int[] entries = [.. Enumerable.Range(first, Math.Min(SettingsListRows, SettingsRowsShown)), SettingsListRows];
+        for (var slot = 0; slot < entries.Length; slot++)
         {
-            var centreY = SettingsRowCentres[i] + dy;
-            var row = new MenuRect(214 + dx, centreY - (SettingsRowHeight / 2), 426, SettingsRowHeight);
+            var i = entries[slot];
+            var row = SettingsSlot(canvas, slot);
+            var centreY = (int)row.CentreY;
             var isSelected = i == selected;
             picture.Rows.Add(row);
             if (isSelected)
@@ -377,45 +421,110 @@ public sealed class MenuLayout
                 picture.Cursors.Add(new MenuCursor(row, Small: false));
             }
 
-            if (i == SettingsLabels.Count - 1)
-            {
-                picture.Centred(SettingsLabels[i], row.CentreX, TopFor(centreY, 2), 2, isSelected ? MenuTextColor.Selected : MenuTextColor.Second);
-                continue;
-            }
+            AddSettingsRow(picture, i, row, centreY, dx, isSelected, settings);
+        }
 
-            picture.Text(SettingsLabels[i], 226 + dx, TopFor(centreY, 2), 2, isSelected ? MenuTextColor.Selected : MenuTextColor.Second);
-            if (i < values.Length)
+        picture.Centred("Left/Right: change    Esc: back", panel.CentreX, 446 + dy, 1, MenuTextColor.Quiet);
+        return picture.Build() with
+        {
+            FirstRow = first,
+            RowEntries = entries,
+            ScrollBar = ScrollBar(SettingsTrack(canvas), SettingsListRows, SettingsRowsShown, first),
+        };
+    }
+
+    // The settings that turn: every row but "Back", which comes last and stands fixed below them. Also its entry.
+    private static int SettingsListRows => SettingsRows.All.Count - 1;
+
+    /// <summary>
+    /// The first row in view when <paramref name="first"/> is asked for and <paramref name="selected"/> is the selected
+    /// one: turned no further than needed to show it. "Back" is always in view and turns nothing.
+    /// </summary>
+    public static int SettingsFirstInView(int first, int selected) => InventoryItems.First(
+        selected < SettingsListRows ? Math.Clamp(first, selected - SettingsRowsShown + 1, selected) : first,
+        SettingsListRows, SettingsRowsShown);
+
+    /// <summary>Where the wheel turns the settings: the rows in view and the room of the bar beside them, not "Back".</summary>
+    public static MenuRect SettingsList(MenuCanvas canvas)
+    {
+        var (top, bar) = (SettingsSlot(canvas, 0), SettingsTrack(canvas));
+        return MenuRect.FromEdges(top.X, top.Y, bar.Right, bar.Bottom);
+    }
+
+    /// <summary>
+    /// The first row in view and the selected row after a frame's mouse <paramref name="wheel"/> (negative: towards you,
+    /// further down) with the pointer at <paramref name="pointer"/>: it turns only over the list. The selection stays in
+    /// view - it goes to the row that has come under the pointer, else to the nearest row in view.
+    /// </summary>
+    public static (int First, int Selected) TurnSettings(MenuCanvas canvas, Vector2 pointer, float wheel, int first, int selected)
+    {
+        var steps = SettingsList(canvas).Contains(pointer) ? -Math.Sign(wheel) : 0;
+        var turned = InventoryItems.Scroll(first, steps, SettingsListRows, SettingsRowsShown);
+        if (turned == first)
+        {
+            return (first, selected);
+        }
+
+        for (var slot = 0; slot < SettingsRowsShown; slot++)
+        {
+            if (SettingsSlot(canvas, slot).Contains(pointer))
             {
-                AddSliderRow(picture, dx, centreY, values[i]);
-            }
-            else if (i == HealthBarsRow)
-            {
-                AddSwitchRow(picture, dx, centreY, settings.EnemyHealthBars);
-            }
-            else if (i == ClipRecorderRow)
-            {
-                AddValueRow(picture, dx, centreY, ClipRecorderValues[(int)settings.ClipChoice]);
-            }
-            else
-            {
-                AddDisplayRow(picture, dx, centreY, settings.FullScreen);
+                return (turned, turned + slot);
             }
         }
 
-        picture.Centred("Left/Right: change    Esc: back", panel.CentreX, panel.Bottom + 12, 1, MenuTextColor.Quiet);
-        return picture.Build();
+        var stays = selected >= SettingsListRows;   // "Back" does not turn out of view
+        return (turned, stays ? selected : Math.Clamp(selected, turned, turned + SettingsRowsShown - 1));
+    }
+
+    // The row in place `slot` of the rows in view, counted from 0.
+    private static MenuRect SettingsSlot(MenuCanvas canvas, int slot)
+    {
+        var centreY = SettingsFirstCentre + (slot * SettingsRowPitch) + canvas.OffsetY;
+        return new MenuRect(214 + canvas.OffsetX, centreY - (SettingsRowHeight / 2), 426, SettingsRowHeight);
+    }
+
+    // The bar beside the rows in view, from the top of the first to the bottom of the last.
+    private static MenuRect SettingsTrack(MenuCanvas canvas)
+    {
+        var (first, last) = (SettingsSlot(canvas, 0), SettingsSlot(canvas, SettingsRowsShown - 1));
+        return new MenuRect(first.Right + ScrollBarGap, first.Y, ScrollBarWidth, last.Bottom - first.Y);
+    }
+
+    // What one row shows: "Back" in the middle; every other one its label at the left and, by its kind, its value.
+    private void AddSettingsRow(
+        Builder picture, int index, MenuRect area, int centreY, int dx, bool selected, GameSettings settings)
+    {
+        var row = SettingsRows.All[index];
+        var color = selected ? MenuTextColor.Selected : MenuTextColor.Second;
+        if (row is BackRow)
+        {
+            picture.Centred(row.Label, area.CentreX, TopFor(centreY, 2), 2, color);
+            return;
+        }
+
+        picture.Text(row.Label, 226 + dx, TopFor(centreY, 2), 2, color);
+        switch (row)
+        {
+            case SliderRow slider:
+                AddSliderRow(picture, index, dx, centreY, (slider.Fraction(settings), slider.Value(settings)));
+                break;
+            case ChoiceRow choice:
+                AddValueRow(picture, dx, centreY, choice.Value(settings));
+                break;
+            default:
+                AddDisplayRow(picture, dx, centreY, settings.FullScreen);
+                break;
+        }
     }
 
     // A row with a slider and its value as text on the right.
-    private void AddSliderRow(Builder picture, int dx, int centreY, (float Fraction, string Value) row)
+    private void AddSliderRow(Builder picture, int index, int dx, int centreY, (float Fraction, string Value) row)
     {
-        picture.Sliders.Add(new MenuSlider(SliderLeft + SettingsSliderShift + dx, centreY, Math.Clamp(row.Fraction, 0f, 1f)));
+        picture.Sliders.Add(
+            new MenuSlider(SliderLeft + SettingsSliderShift + dx, centreY, Math.Clamp(row.Fraction, 0f, 1f)) { Row = index });
         picture.Text(row.Value, SettingsValueRight + dx - _width(row.Value, 2), TopFor(centreY, 2), 2, MenuTextColor.Main);
     }
-
-    // A row that switches something on or off (issue #1279): the state as text on the right, no slider, no small cursor.
-    private void AddSwitchRow(Builder picture, int dx, int centreY, bool on) =>
-        AddValueRow(picture, dx, centreY, on ? "On" : "Off");
 
     private void AddValueRow(Builder picture, int dx, int centreY, string value) =>
         picture.Text(value, SettingsValueRight + dx - _width(value, 2), TopFor(centreY, 2), 2, MenuTextColor.Main);
@@ -429,7 +538,7 @@ public sealed class MenuLayout
             fullScreen ? MenuTextColor.Selected : MenuTextColor.Main);
         var chosen = fullScreen ? full : window;
         picture.Cursors.Add(new MenuCursor(
-            new MenuRect(chosen.X - 14, centreY - 15, _width(chosen.Text, 2) + 28, 30), Small: true));
+            new MenuRect(chosen.X - 14, centreY - (SettingsRowHeight / 2), _width(chosen.Text, 2) + 28, SettingsRowHeight), Small: true));
         picture.Texts.Add(window);
         picture.Texts.Add(full);
     }
@@ -525,7 +634,7 @@ public sealed class MenuLayout
             foreach (var line in lines)
             {
                 texts.Add(new MenuText(line.Label, left, y, 1, MenuTextColor.Second));
-                texts.Add(new MenuText(line.Value, valueX, y, 1, MenuTextColor.Main));
+                texts.Add(new MenuText(line.Value, valueX, y, 1, MenuTextColor.Main) { Effect = line.Effect });
                 y += SheetLinePitch;
             }
         }
@@ -545,187 +654,21 @@ public sealed class MenuLayout
         return new ValuesSheet(new MenuRect(frameLeft, SheetTop, SheetWidth, bottom - SheetTop), texts);
     }
 
-    /// <summary>
-    /// The equipment page with <paramref name="bagUsed"/> places of the bag taken (issue #390): the panel left of the
-    /// frame of values (<see cref="PagePanel"/>), the tabs over its right end; the hands on top, the bag below, the items
-    /// under a line, the help at the bottom. The note on the last ranged weapon shares its line with the heading of the
-    /// items.
-    /// </summary>
-    /// <param name="canvas">The canvas to lay out on.</param>
-    /// <param name="bagUsed">Places of the bag taken.</param>
-    /// <param name="items">The lines of the items carried (<see cref="InventoryItems.Rows"/>), none while null.</param>
-    /// <param name="firstItem">
-    /// The line asked to be the first in view; more lines than the page holds turn with the mouse wheel
-    /// (<see cref="InventoryItems.First"/>).
-    /// </param>
-    public EquipmentPage Equipment(MenuCanvas canvas, int bagUsed, IReadOnlyList<InventoryItemRow>? items = null, int firstItem = 0)
+    // A narrow arched panel with one entry per row at the design's pitch.
+    private void Column(Builder picture, MenuCanvas canvas, IReadOnlyList<string> items, float centre, int top, int selected)
     {
-        var rows = items ?? [];
-        var picture = new Builder(this);
-        var panel = PagePanel(canvas);
-        picture.Panels.Add(new MenuPanel(panel, Gable: false));
-        Tabs(picture, PlayerMenuPage.Equipment, TabsLeft(panel), panel.Y - TabsAbovePanel);
-
-        const int gridWidth = (BoxColumns * BoxWidth) + ((BoxColumns - 1) * BoxGap);
-        var left = panel.X + MathF.Floor((panel.Width - gridWidth) / 2f);
-        var handsTop = panel.Y + 38;
-        var bagTop = panel.Y + 126;
-        var hands = Enumerable.Range(0, 1 + Player.RangedSlotCount)
-            .Select(i => new MenuRect(left + (i * (BoxWidth + BoxGap)), handsTop, BoxWidth, BoxHeight)).ToArray();
-        var bag = Enumerable.Range(0, Player.InventorySlotCount)
-            .Select(i => new MenuRect(left + (i % BoxColumns * (BoxWidth + BoxGap)), bagTop + (i / BoxColumns * (BoxHeight + BoxGap)), BoxWidth, BoxHeight))
-            .ToArray();
-
-        picture.Text("IN HAND", (int)left, (int)handsTop - 20, 2, MenuTextColor.Quiet);
-        picture.Text(string.Create(CultureInfo.InvariantCulture, $"BAG  {bagUsed} / {Player.InventorySlotCount}"),
-            (int)left, (int)bagTop - 20, 2, MenuTextColor.Quiet);
-
-        var lastBox = bag[^1].Bottom;
-        var divider = new MenuRect(left, lastBox + 4, gridWidth, 1);
-        var itemsTop = (int)lastBox + 9;
-        var note = new MenuText(LastWeaponText, (int)MathF.Round(left + (gridWidth / 2f) - (_width(LastWeaponText, 2) / 2f)),
-            itemsTop, 2, MenuTextColor.Selected);
-        picture.Text("ITEMS", (int)left, itemsTop, 2, MenuTextColor.Quiet);
-
-        var helpScale = _width(EquipmentHelp, 2) <= panel.Width - (2 * EquipmentPadding) ? 2 : 1;
-        var helpTop = panel.Bottom - 22 - (_capHeight * helpScale / 2);
-        picture.Centred(EquipmentHelp, panel.CentreX, helpTop, helpScale, MenuTextColor.Quiet);
-
-        var listTop = itemsTop + (2 * _capHeight) + 6;
-        var capacity = Math.Max(1, (((int)helpTop - 4 - listTop - (_capHeight + 1)) / ItemLinePitch) + 1);
-        var first = InventoryItems.First(firstItem, rows.Count, capacity);
-        var lines = ItemLines(rows, (int)left, listTop, first, capacity);
-        if (rows.Count == 0)
-        {
-            picture.Text("No items yet", (int)left, listTop, 2, MenuTextColor.Second);
-        }
-        else if (rows.Count > capacity)
-        {
-            // Not all in view: which ones are, and how to reach the others - at the right end of the heading's line.
-            var hint = string.Create(CultureInfo.InvariantCulture, $"Wheel: {first + 1}-{first + lines.Count} of {rows.Count}");
-            picture.Text(hint, (int)left + gridWidth - _width(hint, 1) - 1, itemsTop + _capHeight, 1, MenuTextColor.Quiet);
-        }
-
-        return new EquipmentPage(picture.Build(), hands, bag, divider, note, lines, first, capacity);
-    }
-
-    // The lines in view from line first on. The effects start in one column, right of the widest name of all lines, so
-    // nothing jumps while the list turns.
-    private IReadOnlyList<ItemLine> ItemLines(IReadOnlyList<InventoryItemRow> rows, int left, int top, int first, int capacity)
-    {
-        var effectLeft = left + rows.Select(row => _width(row.Label, 1)).DefaultIfEmpty(0).Max() + ItemEffectGap;
-        return rows.Skip(first).Take(capacity)
-            .Select((row, i) => new ItemLine(
-                new MenuText(row.Label, left, top + (i * ItemLinePitch), 1, MenuTextColor.Main),
-                new MenuText(row.Effect, effectLeft, top + (i * ItemLinePitch), 1, MenuTextColor.Second),
-                row.Tier))
-            .ToList();
-    }
-
-    /// <summary>
-    /// The texts in a box of the equipment page: the key small at the top, the name below (smaller if it would not fit,
-    /// "-" for an empty place), the kind small at the bottom.
-    /// </summary>
-    public EquipmentBoxTexts Box(MenuRect box, string key, string? name, string? kind)
-    {
-        ArgumentNullException.ThrowIfNull(key);
-        var x = (int)box.X + 6;
-        var keyText = new MenuText(key, x, (int)box.Y + 6, 1, MenuTextColor.Quiet);
-        if (name is null)
-        {
-            return new EquipmentBoxTexts(keyText, new MenuText("-", x, (int)box.Y + 18, 2, MenuTextColor.Quiet), null);
-        }
-
-        var nameScale = _width(name, 2) <= box.Width - 12 ? 2 : 1;
-        var nameTop = (int)box.Y + 18 + (nameScale == 2 ? 0 : _capHeight / 2);
-        MenuText? kindText = kind is null ? null : new MenuText(kind, x, (int)box.Y + 37, 1, MenuTextColor.Quiet);
-        return new EquipmentBoxTexts(keyText, new MenuText(name, x, nameTop, nameScale, MenuTextColor.Main), kindText);
-    }
-
-    /// <summary>
-    /// A box of the equipment page that holds a weapon (issue #838): the texts as in <see cref="Box"/> and, at the
-    /// bottom right, the tile for the weapon's picture (<see cref="WeaponPicture.Width"/> x
-    /// <see cref="WeaponPicture.Height"/>). No text reaches the tile: all of them end <see cref="TileGap"/> pixels
-    /// left of it. A name too wide for that at double size is written smaller, and one still too wide goes onto two
-    /// lines, broken before its status effect ("Silver Blade" / "- Marked"). A kind line too wide for that keeps only
-    /// what follows its dash: "Ranged - Legendary" becomes "Legendary" (issue #1305; the box's frame and the line
-    /// show the tier in its colour).
-    /// </summary>
-    public WeaponBoxTexts WeaponBox(MenuRect box, string key, string name, string kind)
-    {
-        ArgumentNullException.ThrowIfNull(key);
-        ArgumentNullException.ThrowIfNull(name);
-        ArgumentNullException.ThrowIfNull(kind);
-        var x = (int)box.X + 6;
-        var tile = new MenuRect(
-            box.Right - TileMargin - WeaponPicture.Width, box.Bottom - TileMargin - WeaponPicture.Height,
-            WeaponPicture.Width, WeaponPicture.Height);
-
-        // The widest a text may be, its shadow included.
-        var room = (int)tile.X - TileGap - x - 1;
-        var keyText = new MenuText(key, x, (int)box.Y + 6, 1, MenuTextColor.Quiet);
-        var kindText = new MenuText(FitKind(kind, room), x, (int)box.Y + 37, 1, MenuTextColor.Quiet);
-        if (_width(name, 2) <= room)
-        {
-            return new WeaponBoxTexts(keyText, new MenuText(name, x, (int)box.Y + 18, 2, MenuTextColor.Main), null, kindText, tile);
-        }
-
-        if (_width(name, 1) <= room || SplitName(name) is not { } lines)
-        {
-            return new WeaponBoxTexts(
-                keyText, new MenuText(name, x, (int)box.Y + 18 + (_capHeight / 2), 1, MenuTextColor.Main), null, kindText, tile);
-        }
-
-        var firstTop = (int)box.Y + 16;
-        return new WeaponBoxTexts(
-            keyText,
-            new MenuText(lines.Head, x, firstTop, 1, MenuTextColor.Main),
-            new MenuText(lines.Tail, x, firstTop + _capHeight + 3, 1, MenuTextColor.Main),
-            kindText,
-            tile);
-    }
-
-    /// <summary>The air between the tile of a weapon's picture and the rim of its box, in pixels.</summary>
-    public const int TileMargin = 3;
-
-    /// <summary>The air every text of a weapon's box keeps to the tile of its picture, in pixels.</summary>
-    public const int TileGap = 2;
-
-    // The kind line of a weapon's box as wide as the room allows: whole, else only what follows its dash.
-    private string FitKind(string kind, int room)
-    {
-        var dash = kind.IndexOf(" - ", StringComparison.Ordinal);
-        return _width(kind, 1) <= room || dash < 0 ? kind : kind[(dash + 3)..];
-    }
-
-    // A name in two lines: broken before its status effect (" - "), else at its last space; null if it has neither.
-    private static (string Head, string Tail)? SplitName(string name)
-    {
-        var dash = name.LastIndexOf(" - ", StringComparison.Ordinal);
-        if (dash > 0)
-        {
-            return (name[..dash], name[(dash + 1)..]);
-        }
-
-        var space = name.LastIndexOf(' ');
-        return space > 0 ? (name[..space], name[(space + 1)..]) : null;
-    }
-
-    // A narrow panel with a gable and one entry per row at the design's pitch; returns the panel.
-    private MenuRect Column(Builder picture, MenuCanvas canvas, IReadOnlyList<string> items, int top, int selected)
-    {
-        var centre = canvas.Width / 2f;
         var height = (2 * ColumnPadding) + ((items.Count - 1) * RowPitch) + CursorHeight;
         var panel = new MenuRect(centre - (ColumnWidth / 2), top + canvas.OffsetY, ColumnWidth, height);
-        picture.Panels.Add(new MenuPanel(panel, Gable: true));
+        picture.Panels.Add(Arched(panel));
         for (var i = 0; i < items.Count; i++)
         {
             var row = new MenuRect(centre - (ColumnCursorWidth / 2), panel.Y + ColumnPadding + (i * RowPitch), ColumnCursorWidth, CursorHeight);
             Entry(picture, row, items[i], i == selected);
         }
-
-        return panel;
     }
+
+    // A panel of the windows' common style: its straight part is rect, the arch rises above it (issue #1631).
+    private static MenuPanel Arched(MenuRect rect) => new(rect, Gable: false) { Arched = true };
 
     // One entry: its row for the mouse, the cursor if selected, the word in the middle.
     private void Entry(Builder picture, MenuRect row, string text, bool selected)
@@ -736,7 +679,7 @@ public sealed class MenuLayout
             picture.Cursors.Add(new MenuCursor(row, Small: false));
         }
 
-        picture.Centred(text, row.CentreX, TopFor(row.CentreY, 2), 2, selected ? MenuTextColor.Selected : MenuTextColor.Second);
+        picture.Centred(text, row.CentreX, TopFor(row.CentreY, 2), 2, selected ? MenuTextColor.Selected : MenuTextColor.Main);
     }
 
     // Both tabs from left, top (the top of an open tab); the open page's tab lit, its label gold.
@@ -766,9 +709,6 @@ public sealed class MenuLayout
     // The top of capitals whose middle is at centreY, as in the design (whole pixels).
     private int TopFor(float centreY, int scale) => (int)MathF.Round(centreY - (_capHeight * scale / 2f));
 
-    private static string Percent(float volume) =>
-        string.Create(CultureInfo.InvariantCulture, $"{MathF.Round(volume * 100f):0}%");
-
     private sealed class Builder(MenuLayout layout)
     {
         public List<MenuPanel> Panels { get; } = [];
@@ -783,6 +723,12 @@ public sealed class MenuLayout
 
         public List<MenuRect> Rows { get; } = [];
 
+        public List<MenuRect> Rules { get; } = [];
+
+        // The silver rule under a heading, centred on centreX with its middle line on centreY.
+        public void Rule(float centreX, float centreY) =>
+            Rules.Add(new MenuRect(centreX - (RuleWidth / 2), centreY - (RuleThickness / 2f), RuleWidth, RuleThickness));
+
         public void Text(string text, int x, int top, int scale, MenuTextColor color) =>
             Texts.Add(new MenuText(text, x, top, scale, color));
 
@@ -790,6 +736,6 @@ public sealed class MenuLayout
         public void Centred(string text, float centreX, float top, int scale, MenuTextColor color) =>
             Text(text, (int)MathF.Round(centreX - (layout._width(text, scale) / 2f)), (int)MathF.Round(top), scale, color);
 
-        public MenuPicture Build() => new(Panels, Cursors, Sliders, Tabs, Texts, Rows);
+        public MenuPicture Build() => new(Panels, Cursors, Sliders, Tabs, Texts, Rows) { Rules = Rules };
     }
 }

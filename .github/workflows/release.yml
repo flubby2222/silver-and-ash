@@ -14,8 +14,32 @@ permissions:
   contents: read
 
 jobs:
+  # Hard gate (order of the human, 2026-12-24): no release while problems from a playtest are open.
+  # Runs first, so a blocked release costs seconds instead of a whole build. A manual dry run only lists them.
+  spieltest:
+    name: Probleme aus dem Spieltest
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read   # needed to read the open issues
+
+    steps:
+      - name: Code auschecken
+        uses: actions/checkout@v5
+
+      - name: Offene Spieltest-Probleme abfragen
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $nurMelden = $env:GITHUB_REF_TYPE -ne 'tag'
+          ./tools/release-sperre.ps1 -Repo $env:GITHUB_REPOSITORY -NurMelden:$nurMelden
+          exit $LASTEXITCODE
+
   build:
     name: Windows-Paket bauen
+    needs: spieltest
     runs-on: windows-latest
     timeout-minutes: 20
     outputs:
@@ -74,6 +98,12 @@ jobs:
           -p:DebugType=embedded
           -p:Version=${{ steps.version.outputs.version }}
           --output publish
+
+      # v0.11.0 shipped without music (#422): the single-file bundler had packed two files into the .exe.
+      # "powershell" (5.1) on purpose: the same shell the script is tested with on the developer's PC.
+      - name: Prüfen, dass alle Assets im Paket liegen
+        shell: powershell
+        run: ./tools/paket-assets-pruefen.ps1 -Paket publish
 
       - name: Als .zip verpacken
         shell: pwsh

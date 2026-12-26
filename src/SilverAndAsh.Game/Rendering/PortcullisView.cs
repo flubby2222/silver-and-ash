@@ -65,9 +65,34 @@ internal sealed class PortcullisView : IDisposable
             var feet = new Vector3(centre.X, door.BoxMin.Y, centre.Z);
             if (view.MaySee(feet + new Vector3(0f, MiddleHeight, 0f), BoundingRadius))
             {
-                var (front, _) = DoorFrameLook.Variants(surfaces, door.X, door.Z, door.Side);
-                DrawPortcullis(textures.Resolve(SurfaceKind.Wall, front), door.Side, feet, door.GrateHeight);
+                var (front, _) = DoorFrameLook.Variants(surfaces, door.Kind, door.X, door.Z, door.Side);
+                DrawPortcullis(textures.Resolve(SurfaceKind.Wall, front), DoorPose.Yaw(door.Kind, door.Side), feet, door.GrateHeight);
             }
+        }
+    }
+
+    /// <summary>
+    /// Puts into <paramref name="drawn"/> the triangles <see cref="Draw"/> shows of the portcullis of
+    /// <paramref name="door"/>, where they stand now - for the marks of hits (issue #1569).
+    /// </summary>
+    public void AddDrawn(Door door, SurfaceVariants surfaces, LevelTextures textures, DrawnSurface drawn)
+    {
+        if (!door.HasGrate)
+        {
+            return;
+        }
+
+        var centre = (door.BoxMin + door.BoxMax) / 2f;
+        var place = Matrix4x4.CreateRotationY(DoorPose.Yaw(door.Kind, door.Side)) * Matrix4x4.CreateTranslation(centre.X, door.BoxMin.Y, centre.Z);
+        var (front, _) = DoorFrameLook.Variants(surfaces, door.Kind, door.X, door.Z, door.Side);
+        if (_guides.Pick(textures.Resolve(SurfaceKind.Wall, front)) is { } guide)
+        {
+            AddFixed(drawn, guide, place, moves: false);
+        }
+
+        if (_grate is not null && GratePose.IsDrawn(door.GrateHeight))
+        {
+            AddFixed(drawn, _grate, Matrix4x4.CreateTranslation(0f, door.GrateHeight, 0f) * place, moves: true);
         }
     }
 
@@ -85,7 +110,7 @@ internal sealed class PortcullisView : IDisposable
             if (view.MaySee(portcullis.Position + new Vector3(0f, MiddleHeight, 0f), BoundingRadius)
                 && frames.DrawFrame(DoorKind.Normal, portcullis.X, portcullis.Z, portcullis.Side, portcullis.Position, surfaces, textures))
             {
-                DrawPortcullis(textures.Resolve(SurfaceKind.Wall, portcullis.Variant), portcullis.Side, portcullis.Position, height);
+                DrawPortcullis(textures.Resolve(SurfaceKind.Wall, portcullis.Variant), DoorPose.Yaw(DoorKind.Normal, portcullis.Side), portcullis.Position, height);
             }
         }
     }
@@ -97,9 +122,9 @@ internal sealed class PortcullisView : IDisposable
     }
 
     // Ring and grate stand on the floor in the middle of the cell, turned like a door in that wall.
-    private void DrawPortcullis(TextureVariant variant, RoomSide side, Vector3 feet, float height)
+    private void DrawPortcullis(TextureVariant variant, float yaw, Vector3 feet, float height)
     {
-        var place = Matrix4x4.CreateRotationY(DoorPose.Yaw(side)) * Matrix4x4.CreateTranslation(feet);
+        var place = Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(feet);
         if (_guides.Pick(variant) is { } guide)
         {
             DrawFixed(guide, 0, place);
@@ -112,13 +137,18 @@ internal sealed class PortcullisView : IDisposable
     }
 
     // Nothing in these files moves: every part stands where it is in its file, the whole set at place.
-    private void DrawFixed(TexturedModel model, int part, Matrix4x4 place)
+    private void DrawFixed(TexturedModel model, int part, Matrix4x4 place) => model.DrawPart(part, Posed(model, place)[part]);
+
+    private void AddFixed(DrawnSurface drawn, TexturedModel model, Matrix4x4 place, bool moves) =>
+        DoorView.Add(drawn, model, 0, Posed(model, place)[0], moves);
+
+    private Span<Matrix4x4> Posed(TexturedModel model, Matrix4x4 place)
     {
         var count = model.Rig.Count;
         var turns = _turns.AsSpan(0, count);
         var poses = _poses.AsSpan(0, count);
         turns.Fill(Matrix4x4.Identity);
         model.Rig.Pose(turns, place, poses);
-        model.DrawPart(part, poses[part]);
+        return poses;
     }
 }

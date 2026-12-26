@@ -22,6 +22,7 @@ public sealed partial class GameWorld
     private int _ticksSinceVictory;
     private readonly List<GameEvent> _events = [];
     private readonly Random _random;
+    private readonly Random _staggerRandom;
     private readonly Random _lootRandom;
 
     /// <summary>Only for the spread of pellets: so shooting does not change what the other random rolls give.</summary>
@@ -49,23 +50,23 @@ public sealed partial class GameWorld
     private int _nextProjectileId;
     private readonly Level _levelWithOpenDoors;
 
-    // Issue #590: what Gorm's blows did to the columns, and the level with open doors without the broken ones - the
-    // base of Level and LevelAsBuilt. A restart starts again from _levelWithOpenDoors, all columns standing.
+    // Issue #590: what Gorm's blows did to the columns, and the level with open doors as far as it still stands - without
+    // the broken columns and the props that are gone (issue #1007): the base of Level and LevelAsBuilt. A restart starts
+    // again from _levelWithOpenDoors, everything standing.
     private readonly ColumnWear _columnWear;
-    private Level _levelWithStandingColumns;
+    private Level _standingLevel;
     private readonly IReadOnlyList<LevelDoor> _doorPlan;
     private readonly List<Door> _doors;
     private readonly IReadOnlyList<PlacedRoom> _roomPlan;
     private readonly List<RoomState> _rooms;
     private readonly Dictionary<(int X, int Z), RoomState> _roomOfCell;
     private readonly HashSet<int> _asleep;
-
-    // Enemies that already gave way once while coming out (issue #987): a second time they come out where they are.
-    private readonly HashSet<int> _gaveWay = [];
     private readonly IReadOnlyList<ChestPlan> _chestPlan;
     private readonly List<(int X, int Z)> _safeCells;
     private Level? _enemyPaths;
     private List<(int X, int Z)> _enemyPathWalls = [];
+    private IReadOnlyList<(int X, int Z)> _propCells = [];
+    private List<(int X, int Z)> _openPropCells = [];
     private Level _enemyLevel;
     private readonly List<Chest> _chests;
 
@@ -92,7 +93,7 @@ public sealed partial class GameWorld
     /// start closed. Their cells must be walkable in <paramref name="level"/>. <paramref name="rooms"/> (optional) are
     /// the rooms of a generated level: enemies in combat and boss rooms sleep until a player enters, then the room
     /// becomes an arena (see <see cref="RoomState"/>). <paramref name="chests"/> (optional) are the chests of a generated
-    /// level; a combat room's chest rises once its room is cleared. <paramref name="well"/> (optional) is its well,
+    /// level; a chest that rises when cleared comes up with its room (generated levels have none since issue #1568). <paramref name="well"/> (optional) is its well,
     /// Sirius' Relief. <paramref name="teleporters"/> (optional) are the teleporters of a generated level; they all start
     /// locked (issue #436). Which ghouls are the stronger variant depends on how far their room is from the start room (issue #336).
     /// </summary>
@@ -103,8 +104,8 @@ public sealed partial class GameWorld
     {
         ArgumentNullException.ThrowIfNull(level);
         _doorPlan = doors ?? [];
-        _levelWithOpenDoors = WorldBuilder.WithBossPortals(level, _doorPlan);
-        _levelWithStandingColumns = _levelWithOpenDoors;
+        _levelWithOpenDoors = WorldBuilder.WithTeleporterBodies(WorldBuilder.WithBossPortals(level, _doorPlan), teleporters ?? []);
+        _standingLevel = _levelWithOpenDoors;
         Balance = balance ?? Balance.Default;
         _columnWear = new ColumnWear(Balance.Columns.HitsToBreak);
         _doors = _doorPlan.Select((plan, index) => new Door(index, plan, level, Balance.Doors, Balance.Grates)).ToList();
@@ -114,7 +115,6 @@ public sealed partial class GameWorld
         _restartTicks = SimulationClock.SecondsToTicks(Balance.RestartDelay);
         _victoryTicks = SimulationClock.SecondsToTicks(Balance.VictoryDelay);
         DamageRules = DamageRules.Standard(Balance);
-        _combo = new WeaponCombo(Balance.Combo);
 
         // Online co-op rule 3: all chance comes from the seed, each part with a stream of its own (SeedStreams, issue
         // #484). Loot (silver) never shifts what the fights roll - and the fights never shift the loot.
@@ -122,10 +122,11 @@ public sealed partial class GameWorld
         _lootRandom = SeedStreams.Start(SeedStream.Silver, seed);
         _shotRandom = SeedStreams.Start(SeedStream.Shots, seed);
         _wellRandom = SeedStreams.Start(SeedStream.WellGifts, seed);
+        _staggerRandom = SeedStreams.Start(SeedStream.Stagger, seed);
 
         // The figures at their start cells (bats and Gorm draw from _random here - before the player does).
         _roomPlan = rooms ?? [];
-        var cast = WorldBuilder.Figures(level, seed, Balance, _roomPlan, _random);
+        var cast = WorldBuilder.Figures(_levelWithOpenDoors, seed, Balance, _roomPlan, _random);
         _dummies = cast.Dummies;
         _ghouls = cast.Ghouls;
         _bats = cast.Bats;
@@ -194,6 +195,12 @@ public sealed partial class GameWorld
     public SurfaceVariants Surfaces { get; init; } = SurfaceVariants.Plain;
 
     /// <summary>
+    /// The wall pieces of the level (issue #1543): picture only - the walls stay as solid as they are, and whoever draws the
+    /// level cuts its holes (<see cref="Presentation.WallTileLook.WithHoles"/>).
+    /// </summary>
+    public IReadOnlyList<WallTile> WallTiles { get; init; } = [];
+
+    /// <summary>
     /// The exhibits of the showroom (issue #283, see <see cref="ShowroomExhibits"/>), placed when set - or null in a
     /// normal game, which this never changes.
     /// </summary>
@@ -211,7 +218,7 @@ public sealed partial class GameWorld
             if (value.Stairs is { } stairs)
             {
                 // It stands from the start: one tick of rising is all it needs.
-                _stairs = new Stairs(stairs, 0f);
+                _stairs = StairsAt(stairs, 0f);
                 _stairs.Tick();
                 UpdateLevel();
             }
@@ -427,8 +434,8 @@ public sealed partial class GameWorld
             .Concat(WellBodies)
             .ToList();
 
-    // The level ghouls and Gorm find their way in: EnemyLevel with the cells of standing chests (and the well, and the risen
-    // staircase - issue #1001) as walls, so they plan
+    // The level ghouls and Gorm find their way in: EnemyLevel with the cells of standing chests (and the well, the risen
+    // staircase - issue #1001 - and the teleporters - issue #1611) as walls, so they plan
     // a way round a chest instead of pushing against it. Not the cell a player stands in (on a chest) - the way to
     // them must stay findable. Built anew only when those cells change. It is only a map for planning: it has no
     // enemy starts (a chest may stand where an enemy started), and the player's start and the dummies' cells stay open.
@@ -441,15 +448,29 @@ public sealed partial class GameWorld
         var walls = StandingChests
             .Select(chest => Level.ToGrid(chest.Position.X, chest.Position.Z))
             .Concat(Well is null ? [] : [(Well.Plan.X, Well.Plan.Z)])
+            .Concat(_teleporters.Select(teleporter => (teleporter.Plan.X, teleporter.Plan.Z)))
             .Concat(_stairs is null ? [] : [Level.ToGrid(_stairs.Position.X, _stairs.Position.Z)])
             .Where(cell => !open.Contains(cell))
             .ToList();
-        if (_enemyPaths is null || !walls.SequenceEqual(_enemyPathWalls))
+        if (_enemyPaths is null)
+        {
+            _propCells = PropWays.CellsWithProps(_enemyLevel);
+        }
+
+        // Issue #1007: the cells of props too, as far as that cuts off no way (PropWays) - again not the one of a player.
+        var openPropCells = _propCells.Where(open.Contains).ToList();
+        if (_enemyPaths is null || !walls.SequenceEqual(_enemyPathWalls) || !openPropCells.SequenceEqual(_openPropCells))
         {
             _enemyPathWalls = walls;
+            _openPropCells = openPropCells;
             _enemyPaths = walls.Count == 0
                 ? _enemyLevel
                 : _enemyLevel.WithEnemies([], []).WithCells(walls.Select(cell => (cell.X, cell.Z, Cell.Wall)));
+            var closed = PropWays.CellsToClose(_enemyPaths, _propCells.Where(cell => !open.Contains(cell)));
+            if (closed.Count > 0)
+            {
+                _enemyPaths = _enemyPaths.WithEnemies([], []).WithCells(closed.Select(cell => (cell.X, cell.Z, Cell.Wall)));
+            }
         }
 
         return _enemyPaths;
@@ -482,6 +503,7 @@ public sealed partial class GameWorld
     public GameWorld Restarted() => new(_levelWithOpenDoors, SeedStreams.Next(Seed), Balance, _doorPlan, _roomPlan, _chestPlan, Well?.Plan, _teleporterPlan)
     {
         Surfaces = Surfaces,
+        WallTiles = WallTiles,
     };
 
     private void OpenDoor(Door door, Player player)
@@ -516,14 +538,14 @@ public sealed partial class GameWorld
         : Level.WithCells(_safeCells.Select(cell => (cell.X, cell.Z, Cell.Wall)));
 
     private Level WithUnbrokenWalls() => _doors.Any(IsUnbrokenWall)
-        ? _levelWithStandingColumns.WithCells(_doors.Where(IsUnbrokenWall).SelectMany(WallCells))
-        : _levelWithStandingColumns;
+        ? _standingLevel.WithCells(_doors.Where(IsUnbrokenWall).SelectMany(WallCells))
+        : _standingLevel;
 
     private static bool IsUnbrokenWall(Door door) => door.Kind == DoorKind.Cracked && !door.IsOpen;
 
     private Level WithClosedDoors() => WithStairsBody(_doors.Count == 0
-        ? _levelWithStandingColumns
-        : _levelWithStandingColumns.WithCells(_doors.Where(door => door.Blocks).SelectMany(WallCells)));
+        ? _standingLevel
+        : _standingLevel.WithCells(_doors.Where(door => door.Blocks).SelectMany(WallCells)));
 
     /// <summary>
     /// Issue #1001: once the spiral staircase rises, its body is part of the level everybody plays in - nobody walks,
@@ -537,13 +559,33 @@ public sealed partial class GameWorld
     /// </summary>
     private void RemoveBrokenColumns()
     {
-        if (!_levelWithStandingColumns.Columns.Any(_columnWear.IsBroken))
+        if (_standingLevel.Columns.Any(_columnWear.IsBroken))
         {
-            return;
+            ChangeStandingLevel(_standingLevel.WithColumns(_standingLevel.Columns.Where(column => !_columnWear.IsBroken(column))));
+        }
+    }
+
+    /// <summary>
+    /// Issue #1007: takes <paramref name="prop"/> out of the level everybody plays in, for good - it no longer blocks the
+    /// way, sight or shots. Only a restart brings it back (<see cref="Restarted"/>). What breaks a prop calls this from
+    /// within <see cref="Tick(PlayerInput)"/> (issue #1443), so that every machine of a co-op game does it in the same tick.
+    /// </summary>
+    /// <returns>False if the prop does not stand in the level (any more).</returns>
+    internal bool RemoveProp(Prop prop)
+    {
+        if (!_standingLevel.Props.Contains(prop))
+        {
+            return false;
         }
 
-        _levelWithStandingColumns = _levelWithOpenDoors.WithColumns(
-            _levelWithOpenDoors.Columns.Where(column => !_columnWear.IsBroken(column)));
+        ChangeStandingLevel(_standingLevel.WithProps(_standingLevel.Props.Where(other => other != prop)));
+        return true;
+    }
+
+    // Always made from the present one, never from the level as it began: what is gone stays gone.
+    private void ChangeStandingLevel(Level level)
+    {
+        _standingLevel = level;
         UpdateLevel();
         LevelAsBuilt = WithUnbrokenWalls();
     }
@@ -588,7 +630,6 @@ public sealed partial class GameWorld
         MovePlayer(Player, input);
         UseTheWorld(Player, input);
         StrikeAndShoot(Player);
-        KeepEmergingAwayFromPlayers();
         TickDummies();
         TickGhouls();
         TickGorm();

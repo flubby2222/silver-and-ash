@@ -148,9 +148,10 @@ public sealed class TravelLayout
         }
 
         var map = Fit(rooms.Concat(choices.Select(choice => (choice.Teleporter.Plan.X, choice.Teleporter.Plan.Z))), mapArea);
-        var spots = choices.Select(choice => Spot(choice, map)).ToList();
+        var spots = Spots(choices, choices.Select(choice => map.CellCentre(choice.Teleporter.Plan.X, choice.Teleporter.Plan.Z)).ToList(),
+            mapArea, _width, _capHeight);
 
-        var frame = new MenuPicture([new MenuPanel(panel, Gable: true)], cursors, [], [], texts, [button]);
+        var frame = new MenuPicture([new MenuPanel(panel, Gable: false) { Arched = true }], cursors, [], [], texts, [button]);
         return new TravelPage(frame, mapArea, detail, button, map, spots, legend);
     }
 
@@ -211,12 +212,23 @@ public sealed class TravelLayout
         };
     }
 
-    private TravelSpot Spot(TravelChoice choice, TravelMap map)
+    /// <summary>
+    /// The destinations with their marks at <paramref name="centres"/> and their names where <see cref="TeleporterNames"/>
+    /// finds room inside <paramref name="mapArea"/> (issue #1606): the travel window and the map page alike.
+    /// </summary>
+    internal static List<TravelSpot> Spots(
+        IReadOnlyList<TravelChoice> choices, IReadOnlyList<Vector2> centres, MenuRect mapArea, Func<string, int, int> width, int capHeight)
     {
-        var centre = map.CellCentre(choice.Teleporter.Plan.X, choice.Teleporter.Plan.Z);
-        var target = new MenuRect(centre.X - MarkReach, centre.Y - MarkReach, 2 * MarkReach, 2 * MarkReach);
-        var name = new MenuText(Name(choice), (int)MathF.Round(centre.X + MarkReach + 3), TopFor(centre.Y, 1), 1, MenuTextColor.Second);
-        return new TravelSpot(choice, centre, target, name);
+        var names = choices.Select(Name).ToList();
+        var places = TeleporterNames.Place(
+            choices.Select((choice, i) => new TeleporterNameRequest(centres[i], width(names[i], 1) + 1, choice.State == TravelState.Here)).ToList(),
+            mapArea, capHeight);
+        return choices.Select((choice, i) => new TravelSpot(
+                choice,
+                centres[i],
+                new MenuRect(centres[i].X - MarkReach, centres[i].Y - MarkReach, 2 * MarkReach, 2 * MarkReach),
+                new MenuText(names[i], (int)places[i].X, (int)places[i].Y, 1, MenuTextColor.Second)))
+            .ToList();
     }
 
     private MenuText Centred(string text, float centreX, float centreY, int scale, MenuTextColor color) =>

@@ -31,7 +31,7 @@ public class HudLayoutTests
         ["stamina"] = ["frame_stamina"],
         ["weapons"] = ["frame_weapon_0", "frame_weapon_1", "frame_weapon_2", "frame_weapon_3",
             "frame_weapon_0_active", "frame_weapon_1_active", "frame_weapon_2_active", "frame_weapon_3_active"],
-        ["level"] = ["frame_level", "frame_life", "life_frame_end", "frame_xp", "frame_skill_0"],
+        ["level"] = ["frame_shield", "frame_shield_low", "frame_badge", "frame_life", "life_frame_end", "frame_xp", "frame_skill_0"],
         ["boss"] = ["frame_boss"],
         ["currency"] = ["frame_currency"],
         ["toast"] = ["frame_toast"],
@@ -325,9 +325,9 @@ public class HudLayoutTests
         var gap = HudLayout.Spacing;
         HudRect Body(string name) => Layout.BodyOf(picture.Parts.First(part => part.Name == name));
 
-        // Left: the spacing from the left edge (and the top edge for the top row: the life frame, issue #435).
-        Assert.Equal(gap, Body("frame_level").X);
-        Assert.Equal(gap, Body("frame_life").Y);
+        // Left: the spacing from the left edge (and the top edge: the shield at the corner, issue #1630).
+        Assert.Equal(gap, Body("frame_shield").X);
+        Assert.Equal(gap, Body("frame_shield").Y);
         Assert.Equal(gap, Body("frame_item_0").X);
 
         // Right: the spacing from the right edge.
@@ -340,6 +340,18 @@ public class HudLayoutTests
         var bossCentred = (canvas.Width - Body("frame_boss").Width) / 2;
         Assert.Equal(Math.Max(bossCentred, Body("frame_life").Right + gap), Body("frame_boss").X);
         Assert.Equal(gap, Body("frame_boss").Y);
+    }
+
+    [Fact]
+    public void The_gold_niche_of_the_chosen_weapon_is_drawn_over_its_neighbours_posts()
+    {
+        // Issue #1632: the arcade shares posts; the chosen one must be drawn last, or a neighbour cuts into its gold.
+        var fields = Arrange(Busy()).Parts.Where(part => part.Name.StartsWith("frame_weapon", StringComparison.Ordinal)).ToList();
+
+        Assert.Equal(4, fields.Count);
+        var chosen = Assert.Single(fields, part => part.Name.EndsWith("_active", StringComparison.Ordinal));
+        Assert.Equal(fields[^1], chosen);
+        Assert.NotEqual(fields.Max(part => part.X), chosen.X);
     }
 
     [Theory]
@@ -357,31 +369,36 @@ public class HudLayoutTests
         {
             ["items"] = Row(name => name.StartsWith("frame_item", StringComparison.Ordinal)),
             ["weapons"] = Row(name => name.StartsWith("frame_weapon", StringComparison.Ordinal)),
-            ["level and life"] = Row(name => name is "frame_level" or "frame_life"),
-            ["level and experience"] = Row(name => name is "frame_level" or "frame_xp"),
         };
 
         Assert.True(rows["items"].Count >= 4, "Too few item frames - the case would prove little.");
         Assert.Equal(4, rows["weapons"].Count);
-        Assert.Equal(2, rows["level and life"].Count);
-        Assert.Equal(2, rows["level and experience"].Count);
         foreach (var (name, row) in rows)
         {
+            // Issue #1632: the weapon fields are an arcade - neighbours share a post instead of keeping the spacing.
+            var between = name == "weapons" ? -HudLayout.ArcadeOverlap : HudLayout.Spacing;
             for (var i = 1; i < row.Count; i++)
             {
-                Assert.True(row[i].X - row[i - 1].Right == HudLayout.Spacing,
+                Assert.True(row[i].X - row[i - 1].Right == between,
                     $"{name}: frame {i} stands {row[i].X - row[i - 1].Right} from the one before on {canvas}");
             }
         }
 
-        // Issue #435, layout B: the life frame over the experience frame, one column, the spacing apart; the level frame
-        // in the middle of their height; the skill frame in a second row the spacing below, at the left edge.
+        // Issue #1630, design A: the lance runs out of the shield, the experience line lies under the lance and runs out of
+        // the shield too, its right end in the level diamond; right of the diamond the sign of the waiting boon.
         HudRect Body(string name) => Layout.BodyOf(Single(picture, name));
-        var (level, life, xp, skill) = (Body("frame_level"), Body("frame_life"), Body("frame_xp"), Body("frame_skill_0"));
-        Assert.Equal(life.X, xp.X);
-        Assert.Equal(life.Bottom + HudLayout.Spacing, xp.Y);
-        Assert.InRange((2 * level.Y) + level.Height - (life.Y + xp.Bottom), -1, 1);
-        Assert.Equal((HudLayout.Spacing, xp.Bottom + HudLayout.Spacing), (skill.X, skill.Y));
+        var (shield, life, xp) = (Body("frame_shield"), Body("frame_life"), Body("frame_xp"));
+        var (badge, skill) = (Body("frame_badge"), Body("frame_skill_0"));
+        Assert.True(shield.X < life.X && life.X < shield.Right && shield.Right < life.Right, $"lance {life} and shield {shield}");
+        Assert.True(life.Y > shield.Y && life.Bottom < shield.Bottom, $"lance {life} leaves the height of the shield {shield}");
+        Assert.True(life.X < xp.X && xp.X < shield.Right, $"experience line {xp} does not start under the shield {shield}");
+        Assert.True(xp.Y > life.Bottom && xp.Bottom < shield.Bottom, $"experience line {xp} and lance {life}");
+        // The point of the diamond may touch the lance's lower rim, never its glass.
+        var glass = Layout.Bounds(Single(picture, "life_bar_empty"));
+        Assert.True(badge.X < xp.Right && xp.Right < badge.Right && badge.Y >= glass.Bottom, $"diamond {badge}, line {xp}, glass {glass}");
+        Assert.InRange((2 * badge.Y) + badge.Height - ((2 * xp.Y) + xp.Height), -1, 1);
+        Assert.Equal(badge.Right + HudLayout.Spacing, skill.X);
+        Assert.InRange((2 * skill.Y) + skill.Height - ((2 * badge.Y) + badge.Height), -1, 1);
 
         // Between the groups of the bottom row at least the spacing as well.
         var stamina = Body("frame_stamina");
@@ -399,8 +416,10 @@ public class HudLayoutTests
             foreach (var frame in picture.Parts.Where(part => part.Name.StartsWith("frame_", StringComparison.Ordinal)))
             {
                 var ground = Layout.BodyOf(frame).Inset(HudLayout.Rim);
+                // The end of the lance and its rivets (issue #1630) are frame ornament, not contents.
                 var contents = picture.Parts.Where(part => !part.Name.StartsWith("frame_", StringComparison.Ordinal)
-                        && !part.Name.EndsWith("_full", StringComparison.Ordinal))
+                        && !part.Name.EndsWith("_full", StringComparison.Ordinal)
+                        && part.Name != "life_frame_end" && !part.Name.StartsWith("life_rivet", StringComparison.Ordinal))
                     .Select(Layout.Bounds)
                     .Concat(picture.Texts.Select(Layout.Bounds))
                     .Where(rect => Contains(ground, (2 * rect.X) + rect.Width, (2 * rect.Y) + rect.Height))
@@ -480,10 +499,11 @@ public class HudLayoutTests
         var alone = Layout.Bounds(Assert.Single(withoutRounds.Texts, text => text.Text.StartsWith("Consecrated", StringComparison.Ordinal)));
         Assert.Equal((canvas.Width - gap, weaponsTop - gap), (alone.Right, alone.Bottom));
 
-        // The hint under the level row's rivets, starting with the level frame.
+        // The hint (issue #1630): the sign gap right of the skill sign, as a number right of its sign, in its middle height.
         var hint = Layout.Bounds(Assert.Single(picture.Texts, text => text.Text == HudLayout.LevelUpHint));
-        var levelBottom = picture.Parts.Where(part => Groups["level"].Contains(part.Name)).Max(part => Layout.Bounds(part).Bottom);
-        Assert.Equal((gap, levelBottom + gap), (hint.X, hint.Y));
+        var sign = Layout.BodyOf(Single(picture, "frame_skill_0"));
+        Assert.Equal(sign.Right + HudLayout.SignGap, hint.X);
+        Assert.InRange((2 * hint.Y) + hint.Height - ((2 * sign.Y) + sign.Height), -1, 1);
     }
 
     [Fact]
@@ -530,8 +550,11 @@ public class HudLayoutTests
         foreach (var text in picture.Texts)
         {
             var rect = Layout.Bounds(text);
-            var inside = frames.Count(frame => frame.X <= rect.X && rect.Right <= frame.Right && frame.Y <= rect.Y && rect.Bottom <= frame.Bottom);
-            var touched = frames.Count(frame => frame.Overlaps(rect));
+            bool Holds(HudRect frame) => frame.X <= rect.X && rect.Right <= frame.Right && frame.Y <= rect.Y && rect.Bottom <= frame.Bottom;
+            var inside = frames.Count(Holds);
+            // Issue #1630: the shield is drawn over the lance; what lies under the frame that holds a text is covered there.
+            var holder = frames.FindIndex(Holds);
+            var touched = frames.Where((frame, i) => i >= holder && frame.Overlaps(rect)).Count();
             Assert.True(touched == inside && touched <= 1, $"'{text.Text}' {rect} lies across a frame edge on {canvas}");
         }
     }
@@ -559,22 +582,24 @@ public class HudLayoutTests
         Single(waiting, "frame_skill_0");
         Single(waiting, "icon_skillpoint");
 
-        // Issue #387: the key cap beside the star is gone; the hint stands under the level number and the experience bar.
+        // Issue #387: the key cap beside the star is gone; since issue #1630 the hint stands right of the star, beside the diamond.
         Assert.DoesNotContain(waiting.Parts, part => part.Name == "frame_prompt");
         var hint = Assert.Single(waiting.Texts, text => text.Color == HudTextColor.Hint);
         Assert.Equal("[X] to level up", hint.Text);
         Assert.Empty(Font.Missing(hint.Text));
         var hintRect = Layout.Bounds(hint);
-        var level = Layout.Bounds(Single(waiting, "frame_level"));
-        var xp = Layout.Bounds(Single(waiting, "frame_xp"));
-        Assert.True(hintRect.Y >= Math.Max(level.Bottom, xp.Bottom), $"The hint {hintRect} is not under level {level} and bar {xp}.");
-        Assert.True(hintRect.X < level.Right && hintRect.Right > xp.X, $"The hint {hintRect} does not reach under the number and the bar.");
+        var level = Layout.Bounds(Single(waiting, "frame_badge"));
+        var skill = Layout.Bounds(Single(waiting, "frame_skill_0"));
+        var life = Layout.BodyOf(Single(waiting, "frame_life"));
+        Assert.True(skill.X >= level.Right && hintRect.X >= skill.Right, $"The hint {hintRect} is not right of the diamond {level} and sign {skill}.");
+        Assert.True(hintRect.Y >= life.Bottom, $"The hint {hintRect} is not under the life bar {life}.");
+        Assert.True(skill.Y >= life.Bottom, $"The sign {skill} lies over the life bar {life}.");
     }
 
     [Fact]
     public void The_skill_points_show_beside_the_experience_bar_only_while_there_are_any()
     {
-        // Issue #502: a placeholder text the spacing right of the experience body, in the middle of its height.
+        // Issue #502: a placeholder text; since issue #1630 under the line of the hint right of the level diamond.
         var calm = Arrange(Calm());
         var one = Arrange(Calm() with { SkillPoints = 1 });
         var two = Arrange(Calm() with { SkillPoints = 2 });
@@ -585,10 +610,11 @@ public class HudLayoutTests
         Assert.Equal(HudTextColor.Main, placed.Color);
         Assert.Empty(Font.Missing("0123456789 skill points"));
 
-        var xp = Layout.BodyOf(Single(one, "frame_xp"));
+        var waiting = Arrange(Calm() with { SkillPoints = 1, PendingBoons = 1 });
+        var hint = Layout.Bounds(Assert.Single(waiting.Texts, text => text.Text == HudLayout.LevelUpHint));
         var rect = Layout.Bounds(placed);
-        Assert.Equal(xp.Right + HudLayout.Spacing, rect.X);
-        Assert.Equal(HudLayout.Spread(xp.Y, xp.Height, [rect.Height])[0], rect.Y);
+        Assert.Equal((hint.X, hint.Bottom + 1), (rect.X, rect.Y));
+        Assert.Equal(rect, Layout.Bounds(Assert.Single(waiting.Texts, text => text.Text == "1 skill point")));
     }
 
     [Theory]
@@ -651,14 +677,16 @@ public class HudLayoutTests
     [Fact]
     public void Stamina_shows_no_number_life_shows_only_its_own_and_ammo_silver_level_and_keys_do()
     {
-        // Issue #991: the life bar now carries its own numbers (and only those); the stamina bar still shows none.
+        // Issue #991: the health carries its numbers (and only those, since issue #1630 in the shield); the stamina bar still shows none.
         var picture = Arrange(Busy());
         var stamina = Layout.Bounds(Single(picture, "frame_stamina"));
         var life = Layout.BodyOf(Single(picture, "frame_life"));
-        var lifeText = HudLayout.LifeText(Busy().Life, Busy().MaxLife);
+        var shield = Layout.Bounds(Assert.Single(picture.Parts, part => part.Name.StartsWith("frame_shield", StringComparison.Ordinal)));
+        var (left, highest) = Numbers(picture, Busy().Life, Busy().MaxLife);
 
         Assert.DoesNotContain(picture.Texts, text => Layout.Bounds(text).Overlaps(stamina));
-        Assert.Equal([lifeText], picture.Texts.Where(text => Layout.Bounds(text).Overlaps(life)).Select(text => text.Text));
+        Assert.DoesNotContain(picture.Texts, text => text != left && text != highest && Layout.Bounds(text).Overlaps(life));
+        Assert.DoesNotContain(picture.Texts, text => Layout.Bounds(text).Overlaps(life) && Layout.Bounds(text).Right > shield.Right);
         var texts = picture.Texts.Select(text => text.Text).ToList();
         Assert.Contains("99", texts);    // level and keys
         Assert.Equal(2, texts.Count(text => text == "99"));
@@ -728,52 +756,97 @@ public class HudLayoutTests
         Assert.Empty(Font.Missing("0123456789/"));
     }
 
+    /// <summary>The health left and the highest health as the shield shows them (issue #1630).</summary>
+    private static (HudPlacedText Left, HudPlacedText Highest) Numbers(HudPicture picture, float life, int maxLife)
+    {
+        var parts = HudLayout.LifeText(life, maxLife).Split('/');
+        var shield = Layout.BodyOf(Assert.Single(picture.Parts, part => part.Name.StartsWith("frame_shield", StringComparison.Ordinal)));
+        var inShield = picture.Texts.Where(text => shield.Overlaps(Layout.Bounds(text))).OrderBy(text => text.Top).ToList();
+        Assert.Equal(parts, inShield.Select(text => text.Text));
+        return (inShield[0], inShield[1]);
+    }
+
     [Theory]
     [MemberData(nameof(MaxLives))]
-    public void The_life_text_stands_on_the_bar_between_its_left_end_and_the_cap_above_the_short_tick_marks_issue_991(int maxLife)
+    public void The_health_stands_large_in_the_shield_over_the_small_highest_health_issue_991(int maxLife)
     {
         var health = Balance.Default.Player.MaxHealth - 1;
         var picture = Arrange(Calm() with { Life = (float)health / maxLife, MaxLife = maxLife });
-        var bar = Layout.Bounds(Single(picture, "life_bar_empty"));
-        var cap = Layout.Bounds(Single(picture, "life_cap_empty"));
-        var shortTick = Layout.Bounds(picture.Parts.First(part => part.Name.StartsWith("life_tick_", StringComparison.Ordinal)
-            && !part.Name.StartsWith("life_tick_long_", StringComparison.Ordinal)));
+        var (left, highest) = Numbers(picture, (float)health / maxLife, maxLife);
+        var shield = Single(picture, "frame_shield");
+        var ground = Layout.BodyOf(shield).Inset(HudLayout.Rim);
 
-        var text = Assert.Single(picture.Texts, placed => placed.Text == $"{health}/{maxLife}");
-        var rect = Layout.Bounds(text);
-        Assert.Equal(HudTextColor.Main, text.Color);
-        Assert.True(rect.X >= bar.X && rect.Right + HudLayout.LifeTextGap <= cap.X + 1, $"The text {rect} leaves the bar {bar} or touches the cap {cap}.");
-        Assert.True(rect.Y >= bar.Y && rect.Bottom <= shortTick.Y, $"The text {rect} is not on the bar's upper rows above the ticks at {shortTick.Y}.");
+        Assert.Equal((HudTextColor.Main, PixelFont.NumberScale), (left.Color, left.Scale));
+        Assert.Equal((HudTextColor.Second, 1), (highest.Color, highest.Scale));
+        foreach (var rect in new[] { Layout.Bounds(left), Layout.Bounds(highest) })
+        {
+            Assert.True(rect.X >= ground.X && rect.Right <= ground.Right && rect.Y >= ground.Y && rect.Bottom <= ground.Bottom,
+                $"The number {rect} leaves the shield's ground {ground}.");
+        }
+
+        // The rule line of the shield lies between them.
+        Assert.True(Layout.Bounds(left).Bottom < Layout.Bounds(highest).Y - 1);
     }
 
     [Theory]
     [MemberData(nameof(PictureWidths))]
-    public void The_life_text_collides_with_no_other_hud_text_or_frame_on_any_canvas_issue_991(int pictureWidth)
+    public void The_health_numbers_collide_with_no_other_hud_text_or_frame_on_any_canvas_issue_991(int pictureWidth)
     {
         var canvas = HudCanvas.For(pictureWidth);
         foreach (var maxLife in new[] { Balance.Default.Player.MaxHealth, Balance.Default.Boons.HealthCap })
         {
             var picture = Arrange(Busy() with { MaxLife = maxLife }, canvas: canvas);
-            var text = Assert.Single(picture.Texts, placed => placed.Text == HudLayout.LifeText(Busy().Life, maxLife));
-            var rect = Layout.Bounds(text);
-            var life = Layout.BodyOf(Single(picture, "frame_life"));
-
-            Assert.True(rect.X >= life.X && rect.Right <= life.Right && rect.Y >= life.Y && rect.Bottom <= life.Bottom,
-                $"The life text {rect} leaves the life frame's body {life} on {canvas}.");
-            Assert.DoesNotContain(picture.Texts.Where(other => other != text), other => Layout.Bounds(other).Overlaps(rect));
-            Assert.DoesNotContain(picture.Parts.Where(part => part.Name.StartsWith("frame_", StringComparison.Ordinal) && part.Name != "frame_life"),
-                part => Layout.Bounds(part).Overlaps(rect));
+            var (left, highest) = Numbers(picture, Busy().Life, maxLife);
+            foreach (var text in new[] { left, highest })
+            {
+                var rect = Layout.Bounds(text);
+                Assert.DoesNotContain(picture.Texts.Where(other => other != text), other => Layout.Bounds(other).Overlaps(rect));
+                Assert.DoesNotContain(picture.Parts.Where(part => part.Name.StartsWith("frame_", StringComparison.Ordinal)
+                        && !part.Name.StartsWith("frame_shield", StringComparison.Ordinal) && part.Name != "frame_life"
+                        && part.Name != "frame_xp"),
+                    part => Layout.Bounds(part).Overlaps(rect));
+            }
         }
     }
 
     [Fact]
-    public void The_widest_life_text_an_int_can_give_still_fits_on_its_bar_issue_991()
+    public void The_widest_health_an_int_can_give_stays_on_the_canvas_and_over_the_shield_issue_991()
     {
         var picture = Arrange(Calm() with { MaxLife = int.MaxValue, Life = 1f });
-        var bar = Layout.Bounds(Single(picture, "life_bar_empty"));
+        var (left, highest) = Numbers(picture, 1f, int.MaxValue);
+        var shield = Layout.BodyOf(Single(picture, "frame_shield"));
 
-        var text = Layout.Bounds(Assert.Single(picture.Texts, placed => placed.Text == "2147483647/2147483647"));
-        Assert.True(text.X >= bar.X, $"The text {text} starts left of the bar {bar}.");
+        Assert.Equal((1, 1), (left.Scale, highest.Scale)); // too wide for the large numbers: both small
+        foreach (var rect in new[] { Layout.Bounds(left), Layout.Bounds(highest) })
+        {
+            Assert.True(rect.X >= 0 && rect.Y >= shield.Y && rect.Bottom <= shield.Bottom, $"The number {rect} leaves the canvas.");
+            Assert.InRange((2 * rect.X) + rect.Width - ((2 * shield.X) + shield.Width), -1, 1);
+        }
+    }
+
+    [Theory]
+    [InlineData(1f, "frame_shield")]
+    [InlineData(0.25f, "frame_shield")]
+    [InlineData(0.249f, "frame_shield_low")]
+    [InlineData(0f, "frame_shield_low")]
+    public void The_shield_turns_red_under_a_quarter_of_health_issue_1630(float life, string shield)
+    {
+        var picture = Arrange(Calm() with { Life = life });
+
+        Assert.Equal(shield, Assert.Single(picture.Parts, part => part.Name.StartsWith("frame_shield", StringComparison.Ordinal)).Name);
+    }
+
+    [Theory]
+    [MemberData(nameof(PictureWidths))]
+    public void The_shield_and_the_diamond_are_drawn_over_the_lance_and_the_experience_line_issue_1630(int pictureWidth)
+    {
+        var picture = Arrange(Busy(), canvas: HudCanvas.For(pictureWidth));
+        var names = picture.Parts.Select(part => part.Name).ToList();
+        var underneath = names.FindLastIndex(name => name.StartsWith("life_", StringComparison.Ordinal)
+            || name.StartsWith("xp_", StringComparison.Ordinal) || name is "frame_life" or "frame_xp");
+
+        Assert.True(underneath >= 0);
+        Assert.All(new[] { "frame_shield", "frame_badge" }, name => Assert.True(names.IndexOf(name) > underneath, $"{name} lies under the bar"));
     }
 
     [Fact]
@@ -798,6 +871,19 @@ public class HudLayoutTests
     [InlineData(1f)]
     [InlineData(0.5f)]
     [InlineData(0.01f)]
+    public void The_fill_starts_right_of_the_shield_so_the_last_sliver_shows_issue_1630(float life)
+    {
+        var picture = Arrange(Calm() with { Life = life });
+        var shield = Layout.Bounds(Assert.Single(picture.Parts, part => part.Name.StartsWith("frame_shield", StringComparison.Ordinal)));
+        var fill = Layout.Bounds(Single(picture, "life_bar_full"));
+
+        Assert.True(fill.Right > shield.Right, $"The fill {fill} hides under the shield {shield}.");
+    }
+
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(0.5f)]
+    [InlineData(0.01f)]
     [InlineData(0f)]
     public void The_life_bar_fills_from_the_left_and_nothing_but_its_ticks_lies_on_it(float life)
     {
@@ -815,14 +901,17 @@ public class HudLayoutTests
 
         Assert.Equal(life == 1f, picture.Parts.Any(part => part.Name == "life_cap_full"));
 
-        // Issue #387: no light edge at the fill level - only the bar parts and the tick marks lie on the bar.
+        // Issue #387: no light edge at the fill level - only the bar parts and the tick marks lie on the bar, besides the
+        // shield over its left end and the point of the level diamond under it (issue #1630).
         var bar = Union([Layout.Bounds(empty), Layout.Bounds(Single(picture, "life_cap_empty"))])!.Value;
-        Assert.All(picture.Parts.Where(part => !part.Name.StartsWith("life_", StringComparison.Ordinal) && part.Name != "frame_life"),
+        var shield = Layout.Bounds(Assert.Single(picture.Parts, part => part.Name.StartsWith("frame_shield", StringComparison.Ordinal)));
+        var right = new HudRect(shield.Right, bar.Y, bar.Right - shield.Right, bar.Height);
+        Assert.All(picture.Parts.Where(part => !part.Name.StartsWith("life_", StringComparison.Ordinal) && part.Name != "frame_life"
+                && !part.Name.StartsWith("frame_shield", StringComparison.Ordinal) && part.Name != "frame_badge"),
             part => Assert.False(Layout.Bounds(part).Overlaps(bar), $"{part.Name} lies on the life bar"));
-        // Issue #991: except for the numbers of the health, which the bar carries since then (their place is tested on its own).
-        var lifeText = HudLayout.LifeText(life, maxLife);
-        Assert.DoesNotContain(picture.Texts, text => text.Text != lifeText && Layout.Bounds(text).Overlaps(bar));
-        Assert.Contains(picture.Texts, text => text.Text == lifeText && Layout.Bounds(text).Overlaps(bar));
+        Assert.DoesNotContain(picture.Parts, part => part.Name == "frame_badge" && Layout.BodyOf(part).Overlaps(right));
+        // Issue #991: the numbers of the health stand in the shield, no text on the bar right of it.
+        Assert.DoesNotContain(picture.Texts, text => Layout.Bounds(text).Overlaps(right));
         Assert.DoesNotContain(picture.ReloadVeils, veil => veil.Overlaps(bar));
     }
 
@@ -831,13 +920,14 @@ public class HudLayoutTests
     {
         var maxLife = Balance.Default.Player.MaxHealth;
         var cap = Parts["life_cap_empty"].Width;
-        var inner = maxLife - (2 * cap);
+        var length = LifeBar.Length(maxLife, cap, LifeBar.LongestLength);
+        var inner = length - (2 * cap);
         var life = (inner - 0.4f) / inner; // rounds to the whole bar, cutting off would leave one pixel short
         Assert.Equal(inner - 1, (int)(inner * life));
 
         var picture = Arrange(Calm() with { Life = life, MaxLife = maxLife });
 
-        Assert.Equal(maxLife - cap, Single(picture, "life_bar_full").Width);
+        Assert.Equal(length - cap, Single(picture, "life_bar_full").Width);
         Single(picture, "life_cap_full");
     }
 
@@ -978,6 +1068,20 @@ public class HudLayoutTests
         Assert.Equal(LifeBar.LongestLength, cap.Right - bar.X);
         Assert.True(Balance.Default.Boons.HealthCap <= Longest, "The cap lets the life bar outgrow its parts.");
         Assert.True(LifeBar.LongestLength <= Longest, "The longest length is more than the parts can draw.");
+    }
+
+    [Theory]
+    [MemberData(nameof(MaxLives))]
+    public void Every_rivet_under_the_bar_has_its_twin_on_the_upper_rim_issue_1630(int maxLife)
+    {
+        var picture = Arrange(Calm() with { MaxLife = maxLife });
+        var bar = Layout.Bounds(Single(picture, "life_bar_empty"));
+        var below = picture.Parts.Where(part => part.Name == "life_rivet").Select(Layout.Bounds).OrderBy(rect => rect.X).ToList();
+        var above = picture.Parts.Where(part => part.Name == "life_rivet_top").Select(Layout.Bounds).OrderBy(rect => rect.X).ToList();
+
+        Assert.NotEmpty(below);
+        Assert.Equal(below.Select(rect => rect.X), above.Select(rect => rect.X));
+        Assert.All(above, rect => Assert.True(rect.Y + (rect.Height / 2) < bar.Y, $"The rivet at {rect} does not stand above the bar {bar}."));
     }
 
     [Theory]

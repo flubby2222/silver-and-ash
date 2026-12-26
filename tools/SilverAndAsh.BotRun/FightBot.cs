@@ -12,15 +12,13 @@ namespace SilverAndAsh.BotRun;
 /// The player of mode "fight" (issue #803): one input per tick, chosen by <see cref="FightPolicy"/> from what the bot
 /// sees. It acts only through <see cref="PlayerInput"/> and turns its view like a mouse (<see cref="Play.Face"/>, the
 /// same call the game makes every frame). It never sets health, position or damage. The route runs through the doors
-/// from the room it stands in to the boss room, by the shortest way; side rooms it does not visit.
+/// from the room it stands in to the boss room, by the shortest way; side rooms it does not visit. How it moves in a
+/// fight (round the target, out of the way of blows) is in <c>FightBot.Moves.cs</c>.
 /// </summary>
-internal sealed class FightBot
+internal sealed partial class FightBot
 {
     // The way (a few points) is worked out again this often, and when the goal moves to another cell.
     private const int RepathEvery = 15;
-
-    // A bat's dive hits within this far (m) of the spot it dived at.
-    private const float BatDiveRadius = 1.5f;
 
     // Enemies this close (to the edge of the body) push the retreat away from themselves, too.
     private const float PushRange = 6f;
@@ -57,6 +55,8 @@ internal sealed class FightBot
     private readonly GameWorld _world;
     private readonly WeaponKind _weapon;
     private readonly bool _isRanged;
+    private readonly bool _bothHands;
+    private readonly WeaponKind? _otherWeapon;
     private readonly float _reach;
     private bool _pressed;
     private Vector3 _lastWalk;
@@ -68,16 +68,25 @@ internal sealed class FightBot
     private IReadOnlyList<Vector3> _way = [];
     private RoomState _room;
 
-    public FightBot(Play play, WeaponKind weapon, Balance balance)
+    /// <param name="bothHands">With a melee weapon: shoot whenever the combo wants the ranged hand next (issue #1593).</param>
+    /// <param name="reaction">Seconds a threat must show before the bot gets out of its way (issue #1404).</param>
+    /// <param name="ranged">The ranged weapon of the other hand with <paramref name="bothHands"/>; null: the one in hand.</param>
+    public FightBot(Play play, WeaponKind weapon, Balance balance, bool bothHands = false, float reaction = 0f, WeaponKind? ranged = null)
     {
         _play = play;
         _world = play.World;
         _memory = new FightMemory(_world);
+        _threats = new FightThreats(_world, balance, reaction);
+        _mover = FightMover.From(balance.Player);
         _weapon = weapon;
         _balance = balance;
         _isRanged = Weapons.Info(weapon).Hand == WeaponHand.Ranged;
+        _bothHands = bothHands && !_isRanged;
+        _otherWeapon = _bothHands ? ranged : null;
         _reach = _isRanged ? balance.Ranged(weapon).Range : balance.Melee(weapon).Range;
-        _room = _world.Rooms.First(room => room.Kind == RoomKind.Start);
+
+        // A room on its own (--room) has no start room: the player stands in its doorway, before the one room there is.
+        _room = _world.Rooms.FirstOrDefault(room => room.Kind == RoomKind.Start) ?? _world.Rooms[0];
     }
 
     /// <summary>The input of the next tick.</summary>
@@ -86,25 +95,23 @@ internal sealed class FightBot
         var player = _world.Player;
         UpdateRoom();
         _memory.Look(player, _room);
-        var input = Choose(player);
+        _threats.Watch(player, _memory.Seen);
+        var input = Evade(player, Choose(player));
         return player.PendingBoons > 0 ? input with { ChooseBoon = player.CurrentOffer[0] } : input;
     }
 
     private PlayerInput Choose(Player player)
     {
-        if (_isRanged && player.Ranged.Kind != _weapon)
+        if ((_isRanged ? _weapon : _otherWeapon) is { } wanted && player.Ranged.Kind != wanted)
         {
-            var slot = player.RangedSlots.ToList().FindIndex(each => each?.Kind == _weapon);
-            return slot < 0
-                ? throw new InvalidOperationException($"{_weapon} is not in a ranged slot of the player")
-                : PlayerInput.None with { SelectSlot = slot };
+            return Draw(player, wanted);
         }
 
         var seen = _memory.Seen;
         var target = seen.FirstOrDefault();
         var remembered = target is null ? _memory.LastSeenSpot(player) : null;
         var search = target is null && remembered is null ? _memory.SearchPoint(player, _room) : null;
-        var threat = seen.FirstOrDefault(IsAnnouncingBlow);
+        var threat = seen.FirstOrDefault(each => IsAnnouncingBlow(each) && _threats.Notices(each));
         var vial = Nearest(player, _world.KnownBloodVials.Where(each => !each.IsTaken && !_givenUp.Contains(each.Position)).Select(each => each.Position));
         var key = Nearest(player, _world.Loot.Where(each => each.Kind == LootKind.Key && !each.IsTaken && _memory.KnowsKey(each)).Select(each => each.Position));
         var rounds = _isRanged ? player.Ranged.Magazine.Rounds : 0;
@@ -115,18 +122,33 @@ internal sealed class FightBot
             vial?.Distance, key?.Distance, threat is null ? null : DistanceTo(player, threat),
             player.IsGrounded && !player.IsDodging && player.Stamina.CanPayFor(_balance.Player.DodgeStaminaSegments), search is not null);
         var choice = FightPolicy.Decide(view);
+        _mayDodge = choice.Dodge;
+        if (_bothHands && OtherHand(player, target, choice.Goal) is { } shot)
+        {
+            return shot;
+        }
+
         _pressed = choice.Attack && !_pressed;
         return choice.Goal switch
         {
-            FightGoal.Hold => PlayerInput.None with { Reload = choice.Reload },
-            FightGoal.Fight => Attack(player, target!),
-            FightGoal.Retreat => Retreat(player, target!, threat ?? target!, seen, choice.Attack, choice.Reload, choice.Dodge),
+            FightGoal.Hold => Hold(player, target, choice.Reload),
+            FightGoal.Fight => Circle(player, target!, Attack(player, target!)),
+            FightGoal.Retreat => Retreat(player, target!, threat ?? target!, seen, choice.Attack, choice.Reload),
             FightGoal.Approach => WalkTo(target?.Body.Position ?? remembered!.Value),
             FightGoal.Vial => WalkToVial(vial!.Value),
             FightGoal.Key => WalkTo(key!.Value.Point),
             FightGoal.Search => WalkTo(search!.Value),
             _ => Route(player),
         };
+    }
+
+    // Takes the ranged weapon into the hand.
+    private static PlayerInput Draw(Player player, WeaponKind wanted)
+    {
+        var slot = player.RangedSlots.ToList().FindIndex(each => each?.Kind == wanted);
+        return slot < 0
+            ? throw new InvalidOperationException($"{wanted} is not in a ranged slot of the player")
+            : PlayerInput.None with { SelectSlot = slot };
     }
 
     // Walks to a vial. A vial the bot does not come nearer to for VialPatience ticks (behind something the way finder
@@ -156,49 +178,80 @@ internal sealed class FightBot
         return _isRanged ? PlayerInput.None with { Shoot = _pressed } : PlayerInput.None with { Melee = _pressed };
     }
 
-    // What an enemy shows before it strikes: the ghoul draws back, the bat hovers and screeches.
+    // The ranged hand of a bot that plays for the combo (issue #1593): it reloads with nobody in sight, opens a fight with
+    // a shot and shoots again whenever that hand is next, standing still until the weapon is ready. Null: the melee
+    // weapon's turn - also while it reloads, so the bot never stands without a weapon.
+    private PlayerInput? OtherHand(Player player, ITarget? target, FightGoal goal)
+    {
+        var magazine = player.Ranged.Magazine;
+        if (target is null)
+        {
+            return magazine.Rounds < magazine.Size && !magazine.IsReloading && goal is FightGoal.Route or FightGoal.Search
+                ? PlayerInput.None with { Reload = true }
+                : null;
+        }
+
+        if (goal is not (FightGoal.Fight or FightGoal.Approach) || magazine.IsReloading || player.Combo.NextHand == WeaponHand.Melee)
+        {
+            return null;
+        }
+
+        if (magazine.Rounds == 0)
+        {
+            return PlayerInput.None with { Reload = true };
+        }
+
+        var body = target.Body;
+        PhotoStudio.Face(player, new Vector3(body.Position.X, body.Position.Y + (body.Height / 2f), body.Position.Z));
+        _pressed = !_pressed;
+        return PlayerInput.None with { Shoot = _pressed };
+    }
+
+    // What an enemy shows before it strikes: the ghoul and the crypt warden draw back, the bat hovers and screeches.
+    // The rest of what is coming (the warden's ring, Gorm) only FightThreats reads: the bot does not step back for it.
     private static bool IsAnnouncingBlow(ITarget enemy) =>
-        enemy is Ghoul { State: GhoulState.WindingUp } or Bat { State: BatState.Screeching };
+        enemy is Ghoul { State: GhoulState.WindingUp } or Bat { State: BatState.Screeching }
+            or CryptWarden { State: CryptWardenState.WindingUp };
 
     // The step of a retreat: the view stays on the aim, the walk goes where FightRetreat finds the ground free of the
-    // blows that are coming; where every way is a wall the bot stands and fights.
-    private PlayerInput Retreat(Player player, ITarget target, ITarget from, IReadOnlyList<ITarget> seen, bool shoot, bool reload, bool dodge)
+    // blows that are coming; where every way is a wall the bot stands and fights. Whether it dodges, Evade decides.
+    private PlayerInput Retreat(Player player, ITarget target, ITarget from, IReadOnlyList<ITarget> seen, bool shoot, bool reload)
     {
         var aimAt = _isRanged ? target : from;
         PhotoStudio.Face(player, new Vector3(aimAt.Body.Position.X, aimAt.Body.Position.Y + (aimAt.Body.Height / 2f), aimAt.Body.Position.Z));
-        var foes = seen.Where(each => DistanceTo(player, each) < PushRange).Select(each => FoeOf(player, each)).ToList();
+        var foes = seen.Where(each => DistanceTo(player, each) < PushRange).Select(FoeOf).ToList();
         var here = new Vector2(player.Position.X, player.Position.Z);
-        var step = FightRetreat.Choose(here, foes, end => IsFree(player, end), _lastStep);
+        var step = FightRetreat.Choose(here, foes, end => IsFree(player, end), _lastStep, end => Openness(player, end));
         _lastStep = step;
         if (step is not { } direction)
         {
             return Attack(player, target);
         }
 
-        var view = player.View;
-        var flat = new Vector3(direction.X, 0f, direction.Y);
-        var move = new Vector2(Vector3.Dot(flat, view.FlatRight), Vector3.Dot(flat, view.FlatForward));
-        return PlayerInput.None with { Move = move, Shoot = shoot && _pressed, Reload = reload, Dash = dodge };
+        return PlayerInput.None with { Move = ToMove(player, direction), Shoot = shoot && _pressed, Reload = reload };
     }
 
-    // What the bot makes of an enemy: its body and, when it shows a blow coming, where that blow lands: a ghoul where it
-    // faces and reaches, a bat where the bot stands now (it dives at the spot it saw).
-    private Foe FoeOf(Player player, ITarget enemy)
-    {
-        var at = new Vector2(enemy.Body.Position.X, enemy.Body.Position.Z);
-        StrikeZone? zone = enemy switch
-        {
-            Ghoul { State: GhoulState.WindingUp } ghoul => new StrikeZone(
-                at, _balance.Ghoul.HitReach, new Vector2(ghoul.Facing.X, ghoul.Facing.Z), MathF.Cos(_balance.Ghoul.AttackHalfAngle * MathF.PI / 180f)),
-            Bat { State: BatState.Screeching } => new StrikeZone(new Vector2(player.Position.X, player.Position.Z), BatDiveRadius, Vector2.UnitY, -1f),
-            _ => null,
-        };
-        return new Foe(at, enemy.Body.Radius, zone);
-    }
+    // An enemy as the choice of a way sees it: its body. Where its blow lands, FightThreats tells.
+    private static Foe FoeOf(ITarget enemy) =>
+        new(new Vector2(enemy.Body.Position.X, enemy.Body.Position.Z), enemy.Body.Radius, null);
 
     // Free for the retreat: a straight way to the point, no wall, no step up.
-    private bool IsFree(Player player, Vector2 end) => Pathfinder.CanWalkStraight(
-        _world.Level, player.Position, new Vector3(end.X, player.Position.Y, end.Y), BodySizes.Player.Radius);
+    private bool IsFree(Player player, Vector2 end) =>
+        IsFreeWay(_world.Level, player.Position, new Vector3(end.X, player.Position.Y, end.Y));
+
+    // The check looks at the corners of a square round the body, which reach farther than the round body: beside the
+    // corner of a wall it would fail where the player stands, and every way with it. Then the square inside the body
+    // is looked at.
+    internal static bool IsFreeWay(Level level, Vector3 from, Vector3 to)
+    {
+        var radius = BodySizes.Player.Radius;
+        if (!Pathfinder.CanWalkStraight(level, from, from, radius))
+        {
+            radius *= MathF.Sqrt(0.5f);
+        }
+
+        return Pathfinder.CanWalkStraight(level, from, to, radius);
+    }
 
     private void UpdateRoom()
     {
@@ -366,7 +419,12 @@ internal sealed class FightBot
     // only with a key in the pocket; a cracked wall is no door for this bot.
     private (Door Door, RoomState Next)? NextHop()
     {
-        var goal = _world.Rooms.Single(room => room.Kind == RoomKind.Boss).Index;
+        // A combat room on its own has no boss room to walk to.
+        if (_world.Rooms.SingleOrDefault(room => room.Kind == RoomKind.Boss) is not { Index: var goal })
+        {
+            return null;
+        }
+
         var first = new Dictionary<int, Door>();
         var queue = new Queue<int>([_room.Index]);
         var seen = new HashSet<int> { _room.Index };

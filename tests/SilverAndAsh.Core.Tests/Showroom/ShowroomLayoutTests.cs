@@ -212,7 +212,13 @@ public class ShowroomLayoutTests
         {
             var offer = drop.OfferFor(world.Player);
             Assert.True(offer.IsPossible);
-            Assert.Equal($"Take {drop.Piece.Name} ({drop.Piece.Tier})", offer.Text);
+
+            // Every weapon place is taken here: a weapon is swapped for the one in the hand, and the prompt names that
+            // one (issues #1576, #1665). An item needs no place.
+            var expected = drop.Piece.Weapon is { } weapon
+                ? $"Swap {Weapons.Info(Weapons.Info(weapon).Hand == WeaponHand.Melee ? world.Player.Melee : world.Player.Ranged.Kind).Name} for {drop.Piece.Name} ({drop.Piece.Tier})"
+                : $"Take {drop.Piece.Name} ({drop.Piece.Tier})";
+            Assert.Equal(expected, offer.Text);
             Assert.Equal(drop.Piece.Tier, offer.Tier);
         });
     }
@@ -816,6 +822,41 @@ public class ShowroomLayoutTests
     }
 
     [Fact]
+    public void Every_exhibit_door_stands_once_per_section_in_the_north_wall_of_the_room_part_with_a_closet_behind()
+    {
+        // Issue #1574: merchant, loot room and barred door have no place in the game yet, only here.
+        var kinds = Enum.GetValues<ExhibitDoorKind>();
+        Assert.Equal(Layout.Sections.Count * kinds.Length, Layout.Exhibits.Doors.Count);
+        foreach (var section in Layout.Sections)
+        {
+            foreach (var kind in kinds)
+            {
+                var door = Assert.Single(Layout.Exhibits.Doors, door => door.Kind == kind && door.Variant == section.Variant);
+                var (x, z) = (door.X, door.Z);
+                Assert.Equal(ShowroomLayout.ExhibitDoorCell(section, kind), (x, z));
+                Assert.Equal(RoomSide.North, door.Side);
+                Assert.Equal(Layout.Level.CellCenter(x, z), door.Position);
+                Assert.Equal(section.DoorRow, z);
+                Assert.InRange(x, section.RoomX + 1, section.RoomX + section.Length - 2);
+
+                // Wall either side; the 6 m room in front, a closet of three cells behind that belongs to this door alone.
+                Assert.True(Layout.Level[x - 1, z].IsSolid && Layout.Level[x + 1, z].IsSolid);
+                Assert.True(Layout.Level[x - 2, z - 1].IsSolid && Layout.Level[x + 2, z - 1].IsSolid);
+                Assert.All(new[] { x - 1, x, x + 1 }, column => Assert.False(Layout.Level[column, z - 1].IsSolid));
+                Assert.Equal(RoomTemplate.RoomCeilingHeight, Layout.Level[x, z + 1].CeilingHeight);
+                Assert.Equal(Cell.DefaultCeilingHeight, Layout.Level[x, z].CeilingHeight);
+                Assert.Equal(section.Variant, Layout.Surfaces.At(x, z - 1, SurfaceKind.Wall));
+
+                Assert.DoesNotContain(Layout.Doors, other => other.Cells.Contains((x, z)));
+                Assert.All(PillarsOf(section, ShowroomPart.Room), pillar =>
+                    Assert.True(MathF.Abs(pillar.Position.X - door.Position.X) >= 2 * Level.CellSize));
+                Assert.Contains(Layout.Labels, label => label.Text == ShowroomLayout.ExhibitDoorLabel(kind)
+                    && Level.ToGrid(label.Position.X, label.Position.Z) == (x, z + 1));
+            }
+        }
+    }
+
+    [Fact]
     public void Every_piece_and_every_part_has_a_label()
     {
         foreach (var place in Layout.Placed)
@@ -863,13 +904,15 @@ public class ShowroomLayoutTests
     private sealed record UnknownPiece() : ShowroomPiece("Unknown");
 
     [Fact]
-    public void The_player_has_every_weapon()
+    public void The_player_has_every_weapon_place_filled()
     {
-        var player = Layout.NewWorld().Player;
+        var world = Layout.NewWorld();
+        var player = world.Player;
 
         Assert.Equal(WeaponKind.SilverBlade, player.Melee);
         Assert.Equal([WeaponKind.Pistol, WeaponKind.Rifle, WeaponKind.Blunderbuss], player.RangedSlots.Select(weapon => weapon!.Kind));
-        Assert.Contains(WeaponKind.Club, player.Bag);
+        // The club, not carried (issue #1665: one weapon per place), lies on show and is swapped for with F.
+        Assert.Contains(world.WeaponDrops, drop => drop.Kind == WeaponKind.Club);
     }
 
     [Fact]

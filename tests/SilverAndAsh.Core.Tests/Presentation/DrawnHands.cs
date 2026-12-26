@@ -16,6 +16,20 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 internal sealed class DrawnHands
 {
     private readonly Dictionary<string, Model> _models = [];
+    private readonly Matrix4x4[] _whipFrames = new Matrix4x4[WhipPose.Parts.Count];
+
+    // The models of the last Melee in a fist, still posed as drawn; their corners are only worked out when a test asks.
+    private Model? _fist;
+    private Model? _held;
+
+    /// <summary>The sleeve of the last <see cref="Ranged"/> or <see cref="Melee"/> as drawn (issue #1661: the norm of the arms).</summary>
+    public DrawnArm Arm { get; private set; } = new(Vector3.UnitZ, Vector3.UnitY, [], []);
+
+    /// <summary>The triangles of the fist of the last <see cref="Melee"/>, three corners each (empty for the blade, whose file has its hand).</summary>
+    public IReadOnlyList<Vector3> Fist => _fist?.Placed(0) ?? [];
+
+    /// <summary>The triangles of the weapon in that fist, part by part; of the whip every part (<see cref="WhipParts"/>).</summary>
+    public IReadOnlyList<Vector3[]> Held => _held is { } held ? [.. Enumerable.Range(0, held.Rig.Count).Select(held.Placed)] : [];
 
     /// <summary>The farthest points of one picture, in metres from the eyes.</summary>
     public readonly record struct Reach(float Weapon, float Sleeve)
@@ -108,52 +122,73 @@ internal sealed class DrawnHands
         var soft = hands.Soft;
         var models = HandsMotion.ModelMotion(soft);
         var files = WeaponPose.MeleeModel(hands.Melee) ?? throw new ArgumentException($"{hands.Melee} has no model.", nameof(hands));
-        var t = WeaponPose.SwingCurve(hands.Swing);
-        var tremble = hands.Tremble;
-        var thrust = WeaponPose.Thrusts(hands.Melee);
-        var pose = thrust ? BladeThrust.Drawn(hands.Swing, hands.WindUp, tremble) : WeaponPose.MeleeGrip(hands.Melee, t, hands.WindUp, tremble);
-        var grip = thrust ? BladeThrust.Placed(pose, models) : pose * models;
-        var bend = thrust ? Matrix4x4.Identity : WeaponPose.MeleeBend(hands.Melee, t, hands.WindUp);
-        float weapon;
-        if (files.StrikeWeapon is { } strikeFile)
+        if (files.FistTurnDegrees is not null)
         {
-            // The whip: at rest the handle with the weapons and the loop a little nearer; while it strikes only the handle.
-            var held = bend * pose;
-            if (!WhipPose.ShowsStrike(hands.Swing, t))
-            {
-                var rest = Load(files.Weapon, files.Parts);
-                WhipPose.RestTurns(hands.Whirl, rest.Turns);
-                rest.Rig.Pose(rest.Turns, held * models, rest.Frames);
-                weapon = rest.Corners(0);
-                rest.Rig.Pose(rest.Turns, held * HandsMotion.LoopMotion(soft), rest.Frames);
-                for (var part = 1; part < rest.Rig.Count; part++)
-                {
-                    weapon = MathF.Max(weapon, rest.Corners(part));
-                }
-            }
-            else
-            {
-                var strike = Load(strikeFile, files.Parts);
-                WhipPose.LashTurns(hands.Swing, strike.Turns);
-                strike.Rig.Pose(strike.Turns, held * models, strike.Frames);
-                weapon = strike.Corners(0);
-            }
-        }
-        else
-        {
-            weapon = Load(files.Weapon, files.Parts).OnePart(bend * grip);
+            return InFist(hands, files, models);
         }
 
+        // Every other melee weapon thrusts, that is the blade; its sleeve has a pose of its own (issue #1661).
+        var weapon = Load(files.Weapon, files.Parts).OnePart(BladeThrust.Placed(hands.Thrust, models));
+        return new(weapon, Sleeve(Load(files.Hand, WeaponPose.HandParts), BladeThrust.Placed(hands.ThrustSleeve, models), Matrix4x4.Identity));
+    }
+
+    // A weapon in the closed fist, as WeaponView.DrawInFist draws it; the fist counts as part of the weapon.
+    private Reach InFist(HandsMotion hands, MeleeModelFiles files, Matrix4x4 models)
+    {
         var sleeve = Load(files.Hand, WeaponPose.HandParts);
-        return new(weapon, Sleeve(sleeve, thrust ? grip : WeaponPose.MeleeSleeve(hands.Melee, t, hands.WindUp, tremble) * models, thrust ? Matrix4x4.Identity : WeaponPose.MeleeForearm(hands.Melee, t, hands.WindUp, tremble, sleeve.Rig.Pivots[1])));
+        var arm = hands.Fist(sleeve.Rig.Pivots[1]);
+        var unit = arm.Unit * models;
+        var held = Load(files.Weapon, files.Parts);
+        var weapon = files.StrikeWeapon is null ? held.OnePart(FistGrip.WeaponInFist(files) * unit) : Whip(hands, out held);
+        _held = held;
+        _fist = Load(FistGrip.HandFile, FistGrip.FistParts);
+        weapon = MathF.Max(weapon, _fist.OnePart(FistGrip.FistInSleeve * unit));
+        return new(weapon, Sleeve(sleeve, arm.Sleeve * models, arm.Forearm));
+    }
+
+    // The whip as WeaponView.DrawWhip draws it; a lash thrown into the world is not measured (issue #786).
+    private float Whip(HandsMotion hands, out Model whip)
+    {
+        var picture = PoseWhip(hands, out whip);
+        return Enumerable.Range(0, picture.InWorld ? 1 : whip.Rig.Count).Max(whip.Corners);
+    }
+
+    /// <summary>The whip as drawn, every part of it with its corners in camera space, three per triangle.</summary>
+    public (WhipPicture Picture, IReadOnlyList<Vector3[]> Parts) WhipParts(HandsMotion hands)
+    {
+        var picture = PoseWhip(hands, out var whip);
+        return (picture, [.. Enumerable.Range(0, whip.Rig.Count).Select(whip.Placed)]);
+    }
+
+    private WhipPicture PoseWhip(HandsMotion hands, out Model whip)
+    {
+        var files = WeaponPose.MeleeModel(WeaponKind.Whip)!;
+        var rest = Load(files.Weapon, files.Parts);
+        var strike = Load(files.StrikeWeapon!, files.Parts);
+        var picture = hands.Whip(rest.Rig, strike.Rig, _whipFrames);
+        whip = picture.Strike ? strike : rest;
+        _whipFrames.CopyTo(whip.Frames, 0);
+        return picture;
+    }
+
+    /// <summary>The sleeve of a melee weapon set rigidly on <paramref name="grip"/>, as <see cref="Melee"/> would draw it there.</summary>
+    public DrawnArm MeleeArmOn(WeaponKind kind, Matrix4x4 grip)
+    {
+        Sleeve(Load(WeaponPose.MeleeModel(kind)!.Hand, WeaponPose.HandParts), grip, Matrix4x4.Identity);
+        return Arm;
     }
 
     // A sleeve on the grip: the cuff rigidly, the forearm turned around its pivot towards the shoulder.
-    private static float Sleeve(Model sleeve, Matrix4x4 grip, Matrix4x4 forearmTurn)
+    private float Sleeve(Model sleeve, Matrix4x4 grip, Matrix4x4 forearmTurn)
     {
         sleeve.Turns[0] = Matrix4x4.Identity;
         sleeve.Turns[1] = forearmTurn;
         sleeve.Rig.Pose(sleeve.Turns, grip, sleeve.Frames);
+        Arm = new(
+            Vector3.Normalize(Vector3.TransformNormal(-sleeve.FarEnd(1), sleeve.Frames[1])),
+            Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitX, sleeve.Frames[1])),
+            sleeve.Placed(0),
+            sleeve.Placed(1));
         return MathF.Max(sleeve.Drawn(0), sleeve.Drawn(1));
     }
 
@@ -169,24 +204,28 @@ internal sealed class DrawnHands
     }
 
     // One model file with the parts of its rig, in the order of the rig: the corners of each part relative to its pivot
-    // (each corner once, for the corner rule) and its triangles (for the picture rule).
+    // (each corner once, for both rules) and its triangles as indices into them (for the picture rule).
     private sealed class Model
     {
         private readonly Vector3[][] _corners;
-        private readonly Vector3[][] _triangles;
+        private readonly int[][] _triangles;
+        private readonly Vector3[][] _placed;
 
         public Model(string file, IReadOnlyList<RigPart> parts)
         {
             var read = WeaponPoseTests.Triangles(file).ToDictionary(part => part.Name);
             var pivots = new Vector3[parts.Count];
             _corners = new Vector3[parts.Count][];
-            _triangles = new Vector3[parts.Count][];
+            _triangles = new int[parts.Count][];
+            _placed = new Vector3[parts.Count][];
             for (var i = 0; i < parts.Count; i++)
             {
                 var (_, pivot, corners, triangles) = read[parts[i].Name];
                 pivots[i] = pivot;
                 _corners[i] = [.. corners.Distinct()];
-                _triangles[i] = [.. triangles.Select(index => corners[index])];
+                var at = _corners[i].Select((corner, index) => (corner, index)).ToDictionary(pair => pair.corner, pair => pair.index);
+                _triangles[i] = [.. triangles.Select(index => at[corners[index]])];
+                _placed[i] = new Vector3[_corners[i].Length];
             }
 
             Rig = new Rig(parts, pivots);
@@ -227,23 +266,36 @@ internal sealed class DrawnHands
         {
             var frame = Frames[part];
             var triangles = _triangles[part];
+            var placed = _placed[part];
+            for (var i = 0; i < placed.Length; i++)
+            {
+                placed[i] = Vector3.Transform(_corners[part][i], frame);
+            }
+
             var farthest = 0f;
             for (var first = 0; first < triangles.Length; first += 3)
             {
-                Vector3[] drawn =
-                [
-                    Vector3.Transform(triangles[first], frame),
-                    Vector3.Transform(triangles[first + 1], frame),
-                    Vector3.Transform(triangles[first + 2], frame),
-                ];
-                if (!drawn.All(InPicture))
+                var (a, b, c) = (placed[triangles[first]], placed[triangles[first + 1]], placed[triangles[first + 2]]);
+                var corner = MathF.Max(a.LengthSquared(), MathF.Max(b.LengthSquared(), c.LengthSquared()));
+                if (InPicture(a) && InPicture(b) && InPicture(c))
                 {
-                    drawn = WeaponPoseTests.Clip(drawn, point => point.Z - WeaponPose.NearPlane);
-                    drawn = WeaponPoseTests.Clip(drawn, point => (point.Z * WeaponPoseTests.HalfHeight) + WeaponPoseTests.EdgeMargin - point.Y);
-                    drawn = WeaponPoseTests.Clip(drawn, point => (point.Z * WeaponPoseTests.HalfHeight) + WeaponPoseTests.EdgeMargin + point.Y);
-                    drawn = WeaponPoseTests.Clip(drawn, point => (point.Z * WeaponPoseTests.HalfWidth) + WeaponPoseTests.EdgeMargin - point.X);
-                    drawn = WeaponPoseTests.Clip(drawn, point => (point.Z * WeaponPoseTests.HalfWidth) + WeaponPoseTests.EdgeMargin + point.X);
+                    farthest = MathF.Max(farthest, corner);
+                    continue;
                 }
+
+                // Clipping only cuts off: no point of what is left lies farther than the farthest corner. A triangle whose
+                // corners all stay clearly (beyond any rounding) below the farthest found cannot change the result.
+                if (corner < farthest * 0.999f)
+                {
+                    continue;
+                }
+
+                Vector3[] drawn = [a, b, c];
+                drawn = WeaponPoseTests.Clip(drawn, point => point.Z - WeaponPose.NearPlane);
+                drawn = WeaponPoseTests.Clip(drawn, point => (point.Z * WeaponPoseTests.HalfHeight) + WeaponPoseTests.EdgeMargin - point.Y);
+                drawn = WeaponPoseTests.Clip(drawn, point => (point.Z * WeaponPoseTests.HalfHeight) + WeaponPoseTests.EdgeMargin + point.Y);
+                drawn = WeaponPoseTests.Clip(drawn, point => (point.Z * WeaponPoseTests.HalfWidth) + WeaponPoseTests.EdgeMargin - point.X);
+                drawn = WeaponPoseTests.Clip(drawn, point => (point.Z * WeaponPoseTests.HalfWidth) + WeaponPoseTests.EdgeMargin + point.X);
 
                 foreach (var point in drawn)
                 {
@@ -253,6 +305,17 @@ internal sealed class DrawnHands
 
             return MathF.Sqrt(farthest);
         }
+
+        // The middle of the end of a part that is farthest from its pivot (relative to it).
+        public Vector3 FarEnd(int part)
+        {
+            var farthest = _corners[part].Max(corner => corner.Length());
+            var end = _corners[part].Where(corner => corner.Length() > farthest * 0.85f).ToList();
+            return end.Aggregate(Vector3.Zero, (sum, corner) => sum + corner) / end.Count;
+        }
+
+        // The triangles of a posed part in camera space, three corners each.
+        public Vector3[] Placed(int part) => [.. _triangles[part].Select(index => Vector3.Transform(_corners[part][index], Frames[part]))];
 
         private static bool InPicture(Vector3 point) =>
             point.Z >= WeaponPose.NearPlane

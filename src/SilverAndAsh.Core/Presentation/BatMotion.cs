@@ -1,6 +1,13 @@
+using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 
 namespace SilverAndAsh.Core.Presentation;
+
+/// <summary>
+/// How a bat is drawn in a frame (<see cref="BatMotion.Look"/>): where, in which stance and posture, how strongly it glows before a spit
+/// (0 to 1) and at which time of its trembling and shivering.
+/// </summary>
+public readonly record struct BatLook(Vector3 Place, BatStance Stance, BatPosture Posture, float Glow, float Seconds);
 
 /// <summary>
 /// How every bat of a run stands, for drawing: the wing beat, the stance of what it is doing and on top of them the
@@ -12,13 +19,21 @@ namespace SilverAndAsh.Core.Presentation;
 /// off - a stun, the death of the bat or of its prey - or that gives way to a screech or a dive does not stop with a
 /// jump: the last posture of the cloak fades into the new one within <see cref="FadeTicks"/>.
 /// </para>
+/// <para>
+/// A bat killed by a blow that has not arrived in the picture (<see cref="Doom"/>, issue #1541) hangs as it was until its death is
+/// told. Then it falls the way it fell in the core, just as many ticks later: it never jumps to where the core has it by then.
+/// </para>
 /// </summary>
 public sealed class BatMotion
 {
+    private readonly record struct Living(Vector3 Place, BatStance Stance, float Glow);
+
     /// <summary>Ticks in which a broken-off cloak fades into the posture that follows.</summary>
     public const int FadeTicks = 6;
 
     private readonly Dictionary<int, Cloak> _cloaks = [];
+    private readonly Dictionary<int, Living> _living = [];
+    private readonly Dictionary<int, LateFall> _lateFalls = [];
 
     /// <summary>The pose stance of <paramref name="bat"/>.</summary>
     public static BatStance StanceOf(Bat bat)
@@ -33,12 +48,28 @@ public sealed class BatMotion
     public static float BeatPhase(int batId, float seconds) =>
         (seconds * BatPose.WingBeatsPerSecond * 2f * MathF.PI) + batId;
 
-    /// <summary>Takes note of a shot; everything else it reads from the bats themselves.</summary>
+    /// <summary>Takes note of a shot and of the death of a doomed bat; everything else it reads from the bats themselves.</summary>
     public void OnEvent(GameEvent gameEvent)
     {
         if (gameEvent is BatSpat spat)
         {
             CloakOf(spat.BatId).Shot = true;
+        }
+        else if (gameEvent is BatDied died && _lateFalls.TryGetValue(died.BatId, out var fall))
+        {
+            fall.Begun = true;
+        }
+    }
+
+    /// <summary>
+    /// Bat <paramref name="batId"/> has been killed in this tick by a blow that is still on its way in the picture: from now on it hangs as it
+    /// was drawn last, until <see cref="BatDied"/> comes. Call before <see cref="Tick"/>; <paramref name="seconds"/>: the time of the wing beat.
+    /// </summary>
+    public void Doom(int batId, float seconds)
+    {
+        if (_living.TryGetValue(batId, out var last))
+        {
+            _lateFalls[batId] = new LateFall(new BatLook(last.Place, last.Stance, PostureOf(batId, last.Stance, seconds), last.Glow, seconds));
         }
     }
 
@@ -48,17 +79,45 @@ public sealed class BatMotion
         ArgumentNullException.ThrowIfNull(bats);
         foreach (var bat in bats)
         {
+            if (_lateFalls.TryGetValue(bat.Id, out var fall))
+            {
+                fall.Tick(bat.ShownPosition);
+                if (!fall.Begun)
+                {
+                    continue;   // its cloak stands with it
+                }
+            }
+            else if (!bat.IsDead)
+            {
+                _living[bat.Id] = new Living(bat.ShownPosition, StanceOf(bat), bat.SpitWindUpProgress);
+            }
+
             CloakOf(bat.Id).Tick(bat, BeatPhase(bat.Id, seconds));
         }
     }
 
-    /// <summary>The posture of <paramref name="bat"/> to draw, the wings beating at <paramref name="seconds"/>.</summary>
+    /// <summary>How to draw <paramref name="bat"/> at <paramref name="seconds"/>: as it is, or - killed by a blow on its way - as it was.</summary>
+    public BatLook Look(Bat bat, float seconds)
+    {
+        ArgumentNullException.ThrowIfNull(bat);
+        var fall = _lateFalls.GetValueOrDefault(bat.Id);
+        return fall is { Begun: false }
+            ? fall.Hanging
+            : new BatLook(fall?.Place ?? bat.ShownPosition, StanceOf(bat), Posture(bat, seconds), bat.IsDead ? 0f : bat.SpitWindUpProgress, seconds);
+    }
+
+    /// <summary>The posture of <paramref name="bat"/> as it is, the wings beating at <paramref name="seconds"/>.</summary>
     public BatPosture Posture(Bat bat, float seconds)
     {
         ArgumentNullException.ThrowIfNull(bat);
-        var phase = BeatPhase(bat.Id, seconds);
-        var standing = BatPose.Posture(StanceOf(bat), phase);
-        if (!_cloaks.TryGetValue(bat.Id, out var cloak))
+        return PostureOf(bat.Id, StanceOf(bat), seconds);
+    }
+
+    private BatPosture PostureOf(int batId, BatStance stance, float seconds)
+    {
+        var phase = BeatPhase(batId, seconds);
+        var standing = BatPose.Posture(stance, phase);
+        if (!_cloaks.TryGetValue(batId, out var cloak))
         {
             return standing;
         }
@@ -81,6 +140,27 @@ public sealed class BatMotion
         }
 
         return cloak;
+    }
+
+    // The fall of a doomed bat: the places the core has it at, shown as many ticks later as the blow took to arrive.
+    private sealed class LateFall(BatLook hanging)
+    {
+        private readonly Queue<Vector3> _places = [];
+
+        public BatLook Hanging { get; } = hanging;
+
+        public bool Begun { get; set; }
+
+        public Vector3 Place { get; private set; } = hanging.Place;
+
+        public void Tick(Vector3 place)
+        {
+            _places.Enqueue(place);
+            if (Begun)
+            {
+                Place = _places.Dequeue();
+            }
+        }
     }
 
     private enum CloakPhase

@@ -82,7 +82,8 @@ internal sealed class SoundPlayer : IDisposable
         }
 
         Raylib.SetMasterVolume(SoundBoard.MasterVolume);
-        log?.Info(string.Create(CultureInfo.InvariantCulture, $"Sound device opened, master volume {SoundBoard.MasterVolume:0.00}."));
+        // No volume here: what the player hears follows from the settings, which VolumeLog writes (issue #1560).
+        log?.Info("Sound device opened.");
 
         ModelChecksums? list = null;
         try
@@ -98,7 +99,7 @@ internal sealed class SoundPlayer : IDisposable
         var music = new Dictionary<MusicTrack, MusicSource>();
         if (list is not null)
         {
-            foreach (var name in SoundBoard.SoundFiles)
+            foreach (var name in SoundBoard.GameFiles)
             {
                 if (Checked(directory, name, list, log) is { } path)
                 {
@@ -114,7 +115,7 @@ internal sealed class SoundPlayer : IDisposable
                 }
             }
 
-            log?.Info($"Sounds loaded ({sounds.Count} of {SoundBoard.SoundFiles.Length}): {string.Join(", ", sounds.Keys.Order(StringComparer.Ordinal))}.");
+            log?.Info($"Sounds loaded ({sounds.Count} of {SoundBoard.GameFiles.Length}): {string.Join(", ", sounds.Keys.Order(StringComparer.Ordinal))}.");
 
             foreach (var track in SoundBoard.MusicTracks)
             {

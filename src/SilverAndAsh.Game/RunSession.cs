@@ -30,6 +30,7 @@ internal sealed class RunSession
     // per world, not every frame.
     private GameWorld? _signedWorld;
     private IReadOnlyList<ShowroomLabel>? _signs;
+    private float _hitStopStrength = 1f;
 
     /// <summary>
     /// The first world stands in until "Start" on the title screen begins a run; the views are made for it as the
@@ -68,16 +69,32 @@ internal sealed class RunSession
         // Weapons: the designer's models once they are loaded (after the shader), boxes until then.
         NewWeaponView = () => new WeaponView(Player.Id);
         WeaponView = NewWeaponView();
-        HitStop = new HitStop(Player.Id, HitStopSettings.Default);
+        HitStop = new HitStop(Player.Id, HitStopSettings.Default) { Strength = HitStopStrength };
+        HeldBlows = new HeldBlows(Player.Id);
         WardenReactions = new CryptWardenReactions();
+        HealSigns = new CryptWardenHealSigns();
+        DamageNumbers = new DamageNumbers();
         HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake);
+        Tremble = new EnemyTremble(GameWorld.Balance.Tremble);
         NewThrownKnifeView = () => new ThrownKnifeView(null);
         ThrownKnifeView = NewThrownKnifeView();
         DamageFeedback = new DamageFeedback();
         GroundQuake = new GroundQuake();
         Roar = new RoarEffect();
         ScreenEffects = new ScreenEffects(Player.Id);
+        Notices = new EventNotices(Player.Id);
+        ComboCrosshair = new ComboCrosshair(Player.Id);
         EquipmentCard = new EquipmentCard();
+        ShareHeldBlows();
+    }
+
+    // Gorm's bar is drawn by the HUD, which outlives the run.
+    private void ShareHeldBlows()
+    {
+        if (_hud is not null)
+        {
+            _hud.HeldBlows = HeldBlows;
+        }
     }
 
     /// <summary>The whole simulation: level, player, enemies.</summary>
@@ -131,11 +148,20 @@ internal sealed class RunSession
 
     public HitStop HitStop { get; private set; }
 
+    /// <summary>The blows of the hunter's axe and the silver blade still on their way in the picture (issues #1541, #1583).</summary>
+    public HeldBlows HeldBlows { get; private set; }
+
     /// <summary>The flash and jerk of the crypt wardens hit (issue #1398); picture only.</summary>
     public CryptWardenReactions WardenReactions { get; private set; }
 
+    /// <summary>The healing signs over the enemies a crypt warden's ring healed (issue #1608).</summary>
+    public CryptWardenHealSigns HealSigns { get; private set; }
+
     /// <summary>The shake of this player's camera by hits landed and taken (issue #1021); picture only.</summary>
     public HitShake HitShake { get; private set; }
+
+    /// <summary>The shaking of the big enemies when a weapon hit lands (issue #1529); picture only.</summary>
+    public EnemyTremble Tremble { get; private set; }
 
     /// <summary>
     /// The setting "camera shake", 0 to 1 (1 = full, 0 = the camera stands still; issues #1021, #1329): scales every shake of
@@ -143,14 +169,31 @@ internal sealed class RunSession
     /// </summary>
     public float CameraShakeStrength { get; set; } = 1f;
 
+    /// <summary>The setting "hit-stop", 0 to 1 (1 = full, 0 = the picture never holds; issue #1030). It outlasts a restart.</summary>
+    public float HitStopStrength
+    {
+        get => _hitStopStrength;
+        set
+        {
+            _hitStopStrength = value;
+            HitStop.Strength = value;
+        }
+    }
+
     /// <summary>The trembling of the ground by landing stones and breaking walls (issue #1329); picture only.</summary>
     public GroundQuake GroundQuake { get; private set; }
 
     /// <summary>
-    /// The setting "enemy health bars" (issues #1279, #1315): True shows the bars over ordinary enemies; elite ones always
-    /// show theirs, the boss never. It outlasts a restart. Only the picture uses it.
+    /// The setting "enemy health bars" (issues #1279, #1315, #1578): True shows the bars over all enemies but the boss.
+    /// It outlasts a restart. Only the picture uses it.
     /// </summary>
-    public bool EnemyHealthBars { get; set; } = true;
+    public bool EnemyHealthBars { get; set; }
+
+    /// <summary>The setting "damage numbers" (issue #343); it outlasts a restart. Only the picture uses it.</summary>
+    public bool ShowDamageNumbers { get; set; }
+
+    /// <summary>The damage numbers over the enemies hit (issue #343).</summary>
+    public DamageNumbers DamageNumbers { get; private set; }
 
     public Func<ThrownKnifeView> NewThrownKnifeView { get; set; }
 
@@ -162,6 +205,12 @@ internal sealed class RunSession
     public RoarEffect Roar { get; private set; }
 
     public ScreenEffects ScreenEffects { get; private set; }
+
+    /// <summary>The messages over the crosshair (issues #1015, #1017).</summary>
+    public EventNotices Notices { get; private set; }
+
+    /// <summary>The arc of the combo beside the crosshair (issue #1017).</summary>
+    public ComboCrosshair ComboCrosshair { get; private set; }
 
     public EquipmentCard EquipmentCard { get; private set; }
 
@@ -262,15 +311,22 @@ internal sealed class RunSession
         WallBreakView = new WallBreakView();
         ColumnLooks = new ColumnLooks();
         WeaponView = NewWeaponView();
-        HitStop = new HitStop(Player.Id, HitStopSettings.Default);
+        HitStop = new HitStop(Player.Id, HitStopSettings.Default) { Strength = HitStopStrength };
+        HeldBlows = new HeldBlows(Player.Id);
         WardenReactions = new CryptWardenReactions();
+        HealSigns = new CryptWardenHealSigns();
+        DamageNumbers = new DamageNumbers();
         HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake);
+        Tremble = new EnemyTremble(GameWorld.Balance.Tremble);
         DamageFeedback = new DamageFeedback();
         GroundQuake = new GroundQuake();
         Roar = new RoarEffect();
         ScreenEffects = new ScreenEffects(Player.Id);
+        Notices = new EventNotices(Player.Id);
+        ComboCrosshair = new ComboCrosshair(Player.Id);
         EquipmentCard = new EquipmentCard();
         _hud?.Reset();
+        ShareHeldBlows();
     }
 
     // One line per run that ended or was left, in the local run log and the technical log. A test world (showroom,
