@@ -408,6 +408,7 @@ public sealed class CrossbowSkeleton : IEnemy
             return new Goal(null);
         }
 
+        _searchLeft--;
         if (GoToThePlace(level, target) is { } aside)
         {
             return aside;
@@ -427,13 +428,17 @@ public sealed class CrossbowSkeleton : IEnemy
         }
 
         var look = target.Position - Position;
-        if (sees && !_walksUp && !CrossbowBoltLine.IsFree(level, Position, target, _values.BoltRadius))
+        var spans = _pauseLeft == 0 && _speed < Standing && MathF.Abs(Turn(_yaw, YawOf(look))) < LooksAt;
+        if (!sees || _walksUp || (!spans && StateTicks % CrossbowSkeletonGait.LooksEvery != 0))
         {
-            LookForAPlace(level, players, target, obstacles);
             return new Goal(look);
         }
 
-        if (sees && !_walksUp && _pauseLeft == 0 && _speed < Standing && MathF.Abs(Turn(_yaw, YawOf(look))) < LooksAt)
+        if (!CrossbowBoltLine.IsFree(level, Position, target, _values.BoltRadius))
+        {
+            LookForAPlace(level, players, target, obstacles);
+        }
+        else if (spans)
         {
             _escape.Forget();
             _aimsAlong = look;
@@ -447,7 +452,7 @@ public sealed class CrossbowSkeleton : IEnemy
     // It sees the player, but its bolt would not get to him. It searches only every so often: he may be walking about.
     private void LookForAPlace(Level level, IReadOnlyList<Player> players, Player target, IReadOnlyList<CylinderBody> obstacles)
     {
-        if (--_searchLeft > 0)
+        if (_searchLeft > 0)
         {
             return;
         }
@@ -469,9 +474,10 @@ public sealed class CrossbowSkeleton : IEnemy
             return null;
         }
 
-        _searchLeft--;
+        var looks = ++_placeTicks % CrossbowSkeletonGait.LooksEvery == 0;
         if (_pullsUp ? _speed < Standing
-            : ++_placeTicks > CrossbowSkeletonGait.LongestStepAside || !ShootingPlace.IsGood(level, place.Point, target, _values.BoltRadius))
+            : _placeTicks > CrossbowSkeletonGait.LongestStepAside
+                || (looks && !ShootingPlace.IsGood(level, place.Point, target, _values.BoltRadius)))
         {
             _place = null;
             return null;

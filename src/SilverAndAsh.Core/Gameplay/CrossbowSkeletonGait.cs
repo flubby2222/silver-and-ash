@@ -42,6 +42,9 @@ internal static class CrossbowSkeletonGait
     /// <summary>Collecting itself after backing away, before it raises the crossbow again.</summary>
     public const int Regroup = 18;
 
+    /// <summary>Waiting and walking it looks only every so many ticks whether its bolt would get to the player; always before it spans.</summary>
+    public const int LooksEvery = 6;
+
     /// <summary>It gives up a place to shoot from that it has not reached by then (something stands in its way).</summary>
     public const int LongestStepAside = 480;
 
