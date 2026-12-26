@@ -37,6 +37,7 @@ internal sealed class HudView : IDisposable
     private StatusKind? _toastEffect;
     private float _toastLeft;
     private bool _disposed;
+    private readonly BossTrail _bossTrail = new();   // the freshly lost part of the boss's health (issue #1711)
 
     // The silver rail along the front of the reload veil (issue #1712).
     private static readonly Color RailShadow = new(10, 8, 12, 230);
@@ -214,11 +215,22 @@ internal sealed class HudView : IDisposable
     /// <summary>The blows of the run still on their way in the picture (issue #1541): the boss's bar waits for them.</summary>
     public HeldBlows? HeldBlows { get; set; }
 
-    /// <summary>A new run: no toast left from the last one.</summary>
+    /// <summary>After every tick in which the world went on, with <paramref name="player"/>'s HUD: the boss's bar counts in them.</summary>
+    public void Tick(GameWorld world, Player player) => _bossTrail.Tick(Shown(world, player));
+
+    // What the HUD shows of the world: a blow still on its way is not taken off the boss's bar yet.
+    private HudReadout Shown(GameWorld world, Player player)
+    {
+        var readout = HudReadout.Of(world, player);
+        return HeldBlows?.Bars(readout, world.Gorm?.Id) ?? readout;
+    }
+
+    /// <summary>A new run: no toast and no boss fight left from the last one.</summary>
     public void Reset()
     {
         _toast = null;
         _toastLeft = 0f;
+        _bossTrail.Reset();
     }
 
     /// <summary>
@@ -227,8 +239,7 @@ internal sealed class HudView : IDisposable
     /// </summary>
     public void Draw(GameWorld world, Player player, int pictureWidth, int pictureHeight)
     {
-        var readout = HudReadout.Of(world, player);
-        readout = HeldBlows?.Bars(readout, world.Gorm?.Id) ?? readout;
+        var readout = _bossTrail.Light(Shown(world, player));
 
         // The consecrated time blinks in its last seconds: off every other quarter second.
         var secondsLeft = readout.ConsecratedSecondsLeft;
