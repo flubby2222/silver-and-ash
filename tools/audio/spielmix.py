@@ -25,7 +25,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 AUDIO = REPO / "assets" / "audio"
 MASTER = 0.7
-MUSIK = {"Titel": ("musik-hauptmenue.ogg", 0.8), "Katakomben": ("musik-katakomben.ogg", 1.0), "Kampf-Schicht": ("musik-kampf.ogg", 1.0),
+MUSIK = {"Titel": ("musik-hauptmenue.ogg", 0.8), "Katakomben": ("musik-katakomben.ogg", 1.0), "Kampf": ("musik-jagd.ogg", 1.0),
          "Händler": ("musik-haendler.ogg", 1.0), "Vorraum": ("musik-boss.ogg", 1.0), "Bosskampf": ("musik-boss-r43.ogg", None)}
 GRUPPEN = [  # (Gruppe, Muster der SoundKind-Namen); die erste passende gewinnt
     ("Gorm", r"^Gorm"), ("Truhe: Enthüllung", r"^ChestReveal|^PieceUnlocked"), ("Schuss/Nachladen", r"Shot$|^Pistol|Reload|KnifeThrow"),

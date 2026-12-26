@@ -11,8 +11,8 @@ namespace SilverAndAsh.Core.Audio;
 /// plan the riser and the drop after it on the grid of <see cref="MusicPieces.InRun"/>. The game waits for the music:
 /// on the tick the drop begins (P, the riser's start plus its 16 s) it lets Gorm begin his phase 2, whatever his health.
 /// <para>
-/// While the level music plays, the combat layer follows the fight (issue #1208, music architecture, section 2):
-/// <see cref="CombatWatch"/> says when it begins and ends, the conductor plans the fades on the bar boundaries.
+/// While a fight goes on, the combat music takes the place of the level music (issue #1208, music architecture,
+/// section 2): <see cref="CombatWatch"/> says when the fight begins and ends. Boss music and antechamber come before it.
 /// </para>
 /// <para>
 /// Only ticks count, no chance and no static state (decision record 0003): every computer of a co-op game comes to
@@ -94,8 +94,8 @@ public sealed class WorldMusic
         }
 
         var cues = CuesOf(now, gorm, events);
-        var fight = _combat.Step(now, events, anEnemyIsAfterAPlayer);
-        Score = _conductor.Step(now, _wanted, false, [.. events, .. fight, .. cues]);
+        _combat.Step(now, events, anEnemyIsAfterAPlayer);
+        Score = _conductor.Step(now, WithTheFight(_wanted), false, [.. events, .. cues]);
         RememberTheOutro();
         if (cues.OfType<BossTensionReached>().Any())
         {
@@ -111,6 +111,10 @@ public sealed class WorldMusic
             gorm.BeginPhase2(events);
         }
     }
+
+    /// <summary>While a fight goes on, the combat music stands in for the level music - for no other piece.</summary>
+    private MusicTrack WithTheFight(MusicTrack wanted) =>
+        _combat.Fighting && wanted == MusicTrack.Catacombs ? MusicTrack.Combat : wanted;
 
     /// <summary>
     /// The fight ends before the boss piece has begun (it waits for a bar of the level music): there is no outro to play,

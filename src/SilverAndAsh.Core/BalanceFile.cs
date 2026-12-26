@@ -87,6 +87,8 @@ public static class BalanceFile
         ["difficulty.sideDoorDistance"] = Level.CellSize,
         ["music.boonWindowCutoffHz"] = 100,       // below that the music is all but gone (issue #1269)
         ["music.boonWindowFadeSeconds"] = 0.05,   // a shorter fade is heard as a click (issue #1269)
+        ["music.combatFadeInTicks"] = 1,           // 0 would be a hard cut (issue #1208)
+        ["music.combatFadeOutTicks"] = 1,          // the same
     };
 
     /// <summary>
@@ -146,6 +148,8 @@ public static class BalanceFile
         ["music.boonWindowVolume"] = 1,            // the window never turns the music up (issue #1269)
         ["music.boonWindowCutoffHz"] = 20000,      // about the top of hearing (issue #1269)
         ["music.boonWindowFadeSeconds"] = 5,       // longer and the window is closed before the music got there (issue #1269)
+        ["music.combatFadeInTicks"] = 60,          // the fight is heard after 1 s at the latest (issue #1208)
+        ["music.combatFadeOutTicks"] = 600,        // ten seconds: longer and the fight is never over
         ["gorm.equipmentVampiricChance"] = 1,
         ["hearing.maxPan"] = 1,
         ["well.luckChance"] = 1,

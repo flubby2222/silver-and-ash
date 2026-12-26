@@ -62,8 +62,10 @@ internal static class MixRenderer
             var into = frame - (segment.StartTick * framesPerTick);
             if (into < length)
             {
+                // The piece before may itself still be fading in (a fight taken up while its music fades out): then it
+                // goes on with its own fade, else a third piece would cut it off at an audible level (issue #1208).
                 fade = (float)into / length;
-                AddVoice(segments[index - 1], framesPerTick, frame, gain * (1f - fade), block, at);
+                AddFrame(segments, index - 1, framesPerTick, frame, gain * (1f - fade), block, at);
             }
         }
 
@@ -79,6 +81,7 @@ internal static class MixRenderer
             return;
         }
 
+        offset += segment.Elapsed * framesPerTick;
         if (segment.Loops)
         {
             offset %= segment.Frames;

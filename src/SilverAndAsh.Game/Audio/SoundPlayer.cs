@@ -125,7 +125,7 @@ internal sealed class SoundPlayer : IDisposable
                     var clip = MusicDecoder.Load(path);
                     if (clip is not null)
                     {
-                        music[track] = new MusicSource(clip, LoadCombatLayer(track, directory, list, log));
+                        music[track] = new MusicSource(clip, null);
                         log?.Info(string.Create(
                             CultureInfo.InvariantCulture,
                             $"Music loaded: {track} '{name}', {(double)clip.Frames / MusicStream.SampleRate:0.0} s, volume {SoundBoard.MusicVolume(track):0.00}."));
@@ -145,27 +145,6 @@ internal sealed class SoundPlayer : IDisposable
         }
 
         return player;
-    }
-
-    /// <summary>The combat layer of <paramref name="track"/>, or null: it has none, or its file cannot be used.</summary>
-    private static PcmClip? LoadCombatLayer(MusicTrack track, string directory, ModelChecksums list, FileLog? log)
-    {
-        if (SoundBoard.CombatLayerFile(track) is not { } name || Checked(directory, name, list, log) is not { } path)
-        {
-            return null;
-        }
-
-        var clip = MusicDecoder.Load(path);
-        if (clip is null)
-        {
-            log?.Warning($"Music '{name}' could not be loaded - {track} stays without a combat layer.");
-        }
-        else
-        {
-            log?.Info($"Combat layer loaded: {track} '{name}'.");
-        }
-
-        return clip;
     }
 
     private void LoadLoops(string directory, ModelChecksums list)
@@ -397,10 +376,7 @@ internal sealed class SoundPlayer : IDisposable
 
         if (direction.Rebase)
         {
-            var carry = new LayerCarry(clock!.Value.Tick, _musicStream.Engine.LayerLevel);
-            _musicStream.Rebase(
-                start => _adapter.Begin(score ?? MusicPlanAdapter.Idle(_director.Playing, start), start, score is not null, carry),
-                clock.Value, _adapter.StartTick);
+            _musicStream.Rebase(start => _adapter.Begin(score ?? MusicPlanAdapter.Idle(_director.Playing, start), start, score is not null), clock!.Value, _adapter.OriginAt(_musicStream.Engine.ContentTick));
         }
 
         var following = direction.Follow ? clock : null;

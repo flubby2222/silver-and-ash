@@ -679,7 +679,9 @@ Die Bots spielen den Bosskampf mit der Wartezeit: Gorms Phase 2 beginnt bis zu 0
 | Wert | vorher | nachher | warum |
 |---|---|---|---|
 | `music.leadTicks` | – | 14 Ticks (0,23 s) | Vorlauf V aus der Musik-Architektur: Ein Wechsel, ausgelöst im Tick T, beginnt an der ersten Taktgrenze ab T + V; ein geplanter Wechsel darf nur gestrichen werden, solange er mindestens V Ticks entfernt ist. 14 deckt den Puffer des Mischers (rund 186 ms) |
-| `music.combatAfterTicks` | – | 360 Ticks (6 s, **vorläufig**) | Nachlaufzeit des Kampfes: so lange ohne Anzeichen eines Kampfes (ein Gegner bemerkt, holt aus oder trifft, ein Spieler wird getroffen, ein Raum schließt sich), dann ist der Kampf vorbei und die Kampf-Schicht blendet aus. Ob „bemerkt“ der richtige Auslöser ist, ist offen (Musik-Architektur, Entscheidung 1) |
+| `music.combatAfterTicks` | – | 360 Ticks (6 s, **vorläufig**) | Nachlaufzeit des Kampfes: so lange ohne Anzeichen eines Kampfes (ein Gegner ist hinter einem Spieler her oder holt aus, ein Raum schließt sich), dann ist der Kampf vorbei und die Katakomben-Musik kommt zurück. Ob „bemerkt“ der richtige Auslöser ist, ist offen (Musik-Architektur, Entscheidung 1) |
+| `music.combatFadeInTicks` | – | 60 Ticks (1 s, **vorläufig**) | Überblendung in die Kampfmusik (#1208); sie beginnt `music.leadTicks` nach dem Kampf |
+| `music.combatFadeOutTicks` | – | 240 Ticks (4 s, **vorläufig**) | Überblendung zurück in die Katakomben, ab einer Taktgrenze des Kampfstücks |
 
 Beide müssen größer als 0 sein; sonst warnt der Lader und nimmt den Standardwert. Die Bots hören keine Musik, ihre Läufe hängen von den Werten nicht ab.
 

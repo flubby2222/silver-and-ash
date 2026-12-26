@@ -192,7 +192,8 @@ public static class MusicPieces
         },
         BossR43,
         Antechamber,
-        new MusicPiece { Track = MusicTrack.Merchant, File = SoundBoard.MusicFile(MusicTrack.Merchant)! });
+        new MusicPiece { Track = MusicTrack.Merchant, File = SoundBoard.MusicFile(MusicTrack.Merchant)! },
+        new MusicPiece { Track = MusicTrack.Combat, File = SoundBoard.MusicFile(MusicTrack.Combat)!, Bpm = 120, Bars = 40 });
 
     /// <summary>
     /// The pieces the world counts its music by (issue #1207, <see cref="WorldMusic"/>): since issue #1226 the very same

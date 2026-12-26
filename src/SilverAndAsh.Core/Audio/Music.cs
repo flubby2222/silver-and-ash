@@ -26,6 +26,12 @@ public enum MusicTrack
 
     /// <summary>The music of the merchant's room (issue #552, "b - Chor-Atem" from the listening test of #548).</summary>
     Merchant,
+
+    /// <summary>
+    /// The music of a fight in the catacombs, „Jagd im Ascheregen“ (issue #1208): it takes over from the level music
+    /// while a fight goes on. Boss music and antechamber come before it.
+    /// </summary>
+    Combat,
 }
 
 /// <summary>

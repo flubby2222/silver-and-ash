@@ -42,11 +42,6 @@ internal sealed class MusicEngine
     /// <summary>The plan being played.</summary>
     public MixPlan CurrentPlan => plan;
 
-    /// <summary>The volume of the combat layer (0 to 1) at the next frame to be written.</summary>
-    public float LayerLevel => plan.Segments.Count == 0
-        ? 0f
-        : MixRenderer.LayerLevel(plan.Segments[MixRenderer.SegmentAt(plan, framesPerTick, ContentFrame)], framesPerTick, ContentFrame);
-
     /// <summary>The content position, in frames, of the next frame to be written.</summary>
     public long ContentFrame => written + shift;
 
