@@ -84,6 +84,7 @@ public sealed class CrossbowSkeleton : IEnemy
     private Vector3? _way;
     private ShootingPlace? _place;
     private int _placeTicks;
+    private Vector3 _lookedFrom;
     private int _searchLeft;
     private bool _pullsUp;
     private Player? _target;
@@ -480,11 +481,12 @@ public sealed class CrossbowSkeleton : IEnemy
             new ShootingPlace.Search(level, WaysIn(level), players, target, others, _values), Position);
         _searchLeft = SimulationClock.SecondsToTicks(_values.RepathTime);
         _placeTicks = 0;
+        _lookedFrom = Position;
         _pullsUp = false;
     }
 
     // On its way to the place it goes on until it stands there, also if the bolt would get through before: a step farther it
-    // might not. Null without a place, or if the place is of no use any more because the player went on.
+    // might not. Null without a place, or if the place is of no use any more because the player went on or somebody is in the way.
     private Goal? GoToThePlace(Level level, Player target)
     {
         if (_place is not { } place)
@@ -495,11 +497,13 @@ public sealed class CrossbowSkeleton : IEnemy
         var looks = ++_placeTicks % CrossbowSkeletonGait.LooksEvery == 0;
         if (_pullsUp ? _speed < Standing
             : _placeTicks > CrossbowSkeletonGait.LongestStepAside
-                || (looks && !ShootingPlace.IsGood(level, place.Point, target, _values.BoltRadius)))
+                || (looks && (IsHeldUp() || !ShootingPlace.IsGood(level, place.Point, target, _values.BoltRadius))))
         {
             _place = null;
             return null;
         }
+
+        _lookedFrom = looks ? Position : _lookedFrom;
 
         // From its speed it comes to a stand within this many metres.
         var braking = _speed * _speed * CrossbowSkeletonGait.WalkUp / (2f * _values.WalkSpeed * SimulationClock.TicksPerSecond);
@@ -512,6 +516,12 @@ public sealed class CrossbowSkeleton : IEnemy
         var next = place.IsStraight ? place.Point : _steering.NextPoint(WaysIn(level), level, Position, place.Point) ?? place.Point;
         return new Goal((place.IsStraight ? next : _steering.PastSolids(level, Position, next)) - Position, _values.WalkSpeed);
     }
+
+    // It walks, but has hardly moved since the last look: other enemies stand in its way.
+    private bool IsHeldUp() =>
+        _speed > _values.WalkSpeed / 2f
+        && EnemySteering.FlatDistance(Position, _lookedFrom)
+            < _speed * GraveChill.Pace(Status, _chill) * CrossbowSkeletonGait.LooksEvery * SimulationClock.SecondsPerTick / 4f;
 
     private Goal Announce(ICollection<GameEvent> events)
     {

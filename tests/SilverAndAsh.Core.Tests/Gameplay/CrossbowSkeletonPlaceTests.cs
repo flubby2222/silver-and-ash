@@ -184,4 +184,172 @@ public class CrossbowSkeletonPlaceTests
 
         Assert.True(elsewhere >= 3, $"Only {elsewhere} other places - the test would prove nothing.");
     }
+
+    // ---- Others in its way -------------------------------------------------------------------------------------------
+
+    private const float SomeonesRadius = 0.4f;
+    private static readonly float Room = SomeonesRadius + BodySizes.CrossbowSkeleton.Radius;
+
+    private static CylinderBody Someone(Vector3 at) => new(at, SomeonesRadius, 1.8f);
+
+    private static ShootingPlace? Find(GameWorld world, Vector3 from, params CylinderBody[] others) => ShootingPlace.Find(
+        new ShootingPlace.Search(world.Level, world.EnemyLevel, [world.Player], world.Player, others, Values), from);
+
+    // Places at the teleporter from which it has a walk before it, and where that leads if nobody is in the way.
+    private static List<(GameWorld World, Vector3 From, Vector3 To)> Walks()
+    {
+        var player = new Vector3(13.5f, 0f, 13f);
+        var walks = (from place in BlockedPlaces(Open, player, teleporter: true)
+                     let world = World(Open, place, player, teleporter: true)
+                     let to = Find(world, place)
+                     where to is not null && FlatDistance(place, to.Value.Point) > 1.65f
+                     select (world, place, to.Value.Point)).ToList();
+        Assert.True(walks.Count >= 5, $"Only {walks.Count} walks - the test would prove nothing.");
+        return walks;
+    }
+
+    // One tick of the skeleton alone, the others standing where the test puts them; true if it begins to span.
+    private static bool Spans(GameWorld world, params CylinderBody[] others)
+    {
+        var events = new List<GameEvent>();
+        world.CrossbowSkeletons[0].Act(world.Level, [world.Player], [world.Player.Body, .. others], events, world.EnemyLevel);
+        return events.Any(e => e is CrossbowSkeletonWindUp);
+    }
+
+    // Two so close to each other that it does not fit between them, across the way.
+    private static CylinderBody[] Pair(Vector3 at, Vector3 way)
+    {
+        var side = new Vector3(way.Z, 0f, -way.X) * 0.45f;
+        return [Someone(at + side), Someone(at - side)];
+    }
+
+    [Fact]
+    public void Where_somebody_stands_is_no_place_for_it()
+    {
+        var touching = 0;
+        foreach (var (map, player, teleporter) in new[] { (Open, new Vector3(13.5f, 0f, 13f), true), (Block, new Vector3(9f, 0f, 15f), false) })
+        {
+            foreach (var from in BlockedPlaces(map, player, teleporter))
+            {
+                var world = World(map, from, player, teleporter);
+                var alone = Assert.NotNull(Find(world, from)).Point;
+                Check(Someone(alone));
+
+                // One it already touches, beside its way: that is not blocked, but at the place it would still stand in him.
+                var way = Vector3.Normalize(alone - from);
+                var beside = Someone(from + (new Vector3(way.Z, 0f, -way.X) * 0.6f));
+                if (FlatDistance(alone, beside.Position) < Room)
+                {
+                    touching++;
+                    Check(beside);
+                }
+
+                void Check(CylinderBody other) => Assert.True(
+                    Find(world, from, other) is not { } place || FlatDistance(place.Point, other.Position) >= Room - 0.001f, $"From {from} into {other.Position}.");
+            }
+        }
+
+        Assert.True(touching >= 5, $"Only {touching} beside somebody - the test would prove nothing.");
+    }
+
+    [Fact]
+    public void Two_who_stand_side_by_side_in_its_way_do_not_hold_it_up()
+    {
+        Assert.All(Walks(), walk =>
+        {
+            var pair = Pair(Vector3.Lerp(walk.From, walk.To, 0.5f), Vector3.Normalize(walk.To - walk.From));
+            var ticks = 0;
+            for (; !Spans(walk.World, pair); ticks++)
+            {
+                Assert.True(ticks < CrossbowSkeletonGait.LongestStepAside, $"From {walk.From} it walks against them.");
+            }
+        });
+    }
+
+    [Fact]
+    public void Two_who_step_into_its_way_do_not_hold_it_up_either()
+    {
+        Assert.All(Walks(), walk =>
+        {
+            var skeleton = walk.World.CrossbowSkeletons[0];
+            CylinderBody[] pair = [];
+            var ticks = 0;
+            for (; !Spans(walk.World, pair); ticks++)
+            {
+                if (pair.Length == 0 && FlatDistance(skeleton.Position, walk.From) > 0.1f)
+                {
+                    var way = Vector3.Normalize(walk.To - walk.From);
+                    pair = Pair(skeleton.Position + (way * 0.95f), way);
+                }
+
+                Assert.True(ticks < CrossbowSkeletonGait.LongestStepAside, $"From {walk.From} it walks against them.");
+            }
+
+            Assert.NotEmpty(pair);
+        });
+    }
+
+    [Fact]
+    public void When_the_player_goes_on_it_does_not_go_to_a_place_that_is_of_no_use_any_more()
+    {
+        var checkedWalks = 0;
+        foreach (var (world, from, to) in Walks())
+        {
+            var skeleton = world.CrossbowSkeletons[0];
+            for (var tick = 0; tick < 120 && FlatDistance(skeleton.Position, from) < 0.3f; tick++)
+            {
+                Assert.False(Spans(world));
+            }
+
+            // Where he is hit from here but not from the place it goes to.
+            var spots = from degrees in Enumerable.Range(0, 72)
+                        let spot = skeleton.Position + (Vector3.Transform(Vector3.UnitZ, Matrix4x4.CreateRotationY(degrees * 5f * MathF.PI / 180f)) * 7f)
+                        where !CharacterCollision.Overlaps(world.Level, spot, BodySizes.Player.Radius, BodySizes.Player.Height)
+                        select spot;
+            foreach (var spot in spots)
+            {
+                world.Player.PlaceAt(spot);
+                if (ShootingPlace.IsGood(world.Level, skeleton.Position, world.Player, Values.BoltRadius, ShootingPlace.Spare)
+                    && !ShootingPlace.IsGood(world.Level, to, world.Player, Values.BoltRadius))
+                {
+                    checkedWalks++;
+                    Assert.Contains(Enumerable.Range(0, 240), _ => Spans(world));
+                    Assert.True(FlatDistance(skeleton.Position, to) > 0.5f, $"From {from} it still went to {to}.");
+                    break;
+                }
+            }
+        }
+
+        Assert.True(checkedWalks >= 3, $"Only {checkedWalks} walks - the test would prove nothing.");
+    }
+
+    [Fact]
+    public void A_place_it_never_reaches_it_gives_up_after_a_while()
+    {
+        // Something keeps carrying it back a little, so it always gets on and never arrives. It looks every six ticks how far it got.
+        const int Look = CrossbowSkeletonGait.LooksEvery;
+        var (world, from, _) = Walks()[0];
+        var skeleton = world.CrossbowSkeletons[0];
+        while (skeleton.StateTicks == 0 || skeleton.State != CrossbowSkeletonState.Ready)
+        {
+            Assert.False(Spans(world));
+        }
+
+        // About now it has its place.
+        var back = skeleton.Position;
+        for (var tick = 1; tick <= CrossbowSkeletonGait.LongestStepAside; tick++)
+        {
+            if (tick > 30 && tick % (2 * Look) == 0)
+            {
+                skeleton.PlaceAt(back);
+            }
+
+            back = tick % (2 * Look) == 0 ? skeleton.Position : back;
+            Assert.False(Spans(world));
+            Assert.True(tick < 40 || skeleton.Velocity.Length() > Values.WalkSpeed * 0.99f, $"It stopped in tick {tick}, {FlatDistance(from, skeleton.Position)} m from where it began.");
+        }
+
+        // It may have found the place only at its first look.
+        Assert.Contains(Enumerable.Range(0, Look), _ => !Spans(world) && skeleton.Velocity.Length() < Values.WalkSpeed * 0.99f);
+    }
 }

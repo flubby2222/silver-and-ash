@@ -57,7 +57,7 @@ internal readonly record struct ShootingPlace(Vector3 Point, bool IsStraight)
             foreach (var degrees in Turns)
             {
                 var point = position + (Vector3.Transform(look, Matrix4x4.CreateRotationY(degrees * MathF.PI / 180f)) * step);
-                if (KeepsAway(search, position, position, point) && IsWalkable(search, position, point) && IsFit(search, point))
+                if (KeepsAway(search, position, position, point) && PassesTheBodies(search, position, point) && IsWalkable(search, position, point) && IsFit(search, point))
                 {
                     return new ShootingPlace(point with { Y = search.Level.CellAt(point).FloorHeight }, true);
                 }
@@ -105,7 +105,7 @@ internal readonly record struct ShootingPlace(Vector3 Point, bool IsStraight)
         var from = position;
         foreach (var next in Pathfinder.Smooth(search.Ways, path, BodySizes.CrossbowSkeleton.Radius, BodySizes.Player.StepHeight))
         {
-            if (!KeepsAway(search, position, from, next))
+            if (!KeepsAway(search, position, from, next) || !PassesTheBodies(search, from, next))
             {
                 return false;
             }
@@ -121,6 +121,10 @@ internal readonly record struct ShootingPlace(Vector3 Point, bool IsStraight)
         search.Players.Where(player => !player.IsDead).All(player =>
             EscapeRoute.DistanceToWay(player.Position, from, to)
                 >= MathF.Min(search.Values.EvadeRange + Distance, EnemySteering.FlatDistance(position, player.Position) - 0.01f));
+
+    // Past every enemy that stands there: it would slide past a single one, but two side by side hold it up.
+    private static bool PassesTheBodies(Search search, Vector3 from, Vector3 to) =>
+        !search.Bodies.Any(body => EscapeRoute.Blocks(body, from, to, BodySizes.CrossbowSkeleton.Radius));
 
     // The straight way for its round body: past walls and solids, over no chest, up and down no more than a step.
     private static bool IsWalkable(Search search, Vector3 from, Vector3 to)

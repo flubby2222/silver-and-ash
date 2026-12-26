@@ -100,7 +100,8 @@ internal static class EscapeRoute
     private static bool PassesTooNear(Vector3 from, Vector3 to, IReadOnlyList<Vector3> threats) =>
         threats.Any(threat => DistanceToWay(threat, from, to) < MathF.Min(PassingDistance, EnemySteering.FlatDistance(from, threat) - 0.01f));
 
-    private static bool Blocks(CylinderBody body, Vector3 from, Vector3 to, float radius)
+    /// <summary>True if <paramref name="body"/> is in the straight way of a body as wide as <paramref name="radius"/>.</summary>
+    internal static bool Blocks(CylinderBody body, Vector3 from, Vector3 to, float radius)
     {
         var room = body.Radius + radius;
 

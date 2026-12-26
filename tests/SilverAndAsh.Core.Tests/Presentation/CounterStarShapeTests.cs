@@ -96,6 +96,28 @@ public class CounterStarShapeTests
         Assert.Equal(0.063f, Vector3.Distance(EnemyEyes.Ghoul.Points[0], EnemyEyes.Ghoul.Points[1]), 0.0005f);
     }
 
+    [Fact]
+    public void The_eyes_of_the_crossbow_skeleton_lie_in_the_front_of_its_skull()
+    {
+        // Issue #334: one star in each socket, on the bone as the model has it (from the pivot of the skull, like the entry).
+        var skull = GlbVertices.TrianglesOfParts(File.ReadAllBytes(RepositoryFiles.Find("assets/models/" + CrossbowSkeletonLook.FileName)))[CrossbowSkeletonLook.Skull];
+        var eyes = EnemyEyes.CrossbowSkeleton.Points;
+
+        Assert.Equal(2, eyes.Count);
+        Assert.Equal(eyes[0] with { X = -eyes[0].X }, eyes[1]);
+        Assert.All(eyes, eye =>
+        {
+            Assert.InRange(ToMesh(skull, eye), 0f, 0.01f);
+            Assert.True(eye.Z > skull.Max(corner => corner.Z) - 0.04f, "Not in the face.");
+        });
+    }
+
+    // How far the surface is, from points a twentieth of each triangle apart.
+    private static float ToMesh(Vector3[] triangles, Vector3 point) => triangles.Chunk(3).SelectMany(corners =>
+        from a in Enumerable.Range(0, 21)
+        from b in Enumerable.Range(0, 21 - a)
+        select Vector3.Distance(point, corners[0] + ((corners[1] - corners[0]) * (a / 20f)) + ((corners[2] - corners[0]) * (b / 20f)))).Min();
+
     private static float Area(Vector2[] outline) => MathF.Abs(outline.Select((corner, i) =>
     {
         var next = outline[(i + 1) % outline.Length];
