@@ -7,6 +7,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Kampfmusik (#1208):** Sobald ein Gegner dich bemerkt hat, kommt über der Katakomben-Musik die Schlagzeug-Schicht „Nachtwache“ dazu, auf dem Takt ein- und ausgeblendet. Sind die Gegner erledigt, verklingt sie nach ein paar Sekunden.
 - **Große Gegner beben beim Treffer (#1529, vorläufig):** Gorm und der starke Ghul zittern bei jedem Waffentreffer kurz zur Seite, bei schweren Treffern (Keule, Jagdaxt, voll aufgeladen, Gewehr) länger und weiter. Bei Axt und Klinge beginnt es mit dem Aufprall. Nur Bild; Lebensbalken, Statuszeichen, Flammen und steckende Wurfmesser wandern mit. Auch ein Schlag kurz nach einem Schuss ist beim Aufprall zu sehen. Werte in `balance.json` unter `tremble`.
 - **Raumvorlagen nennen ihre Höhe selbst (#1405):** Eine Zeile `ceiling: 4.5` in der Vorlage legt die Decke fest (3,5 bis 8 m, Bossraum ab 6 m); die Wendeltreppe wächst mit. Noch nutzt keine Vorlage des Spiels das, im Spiel ändert sich nichts.
 - **Einstellungen:** neuer Regler „Hit-stop“ (0–100 %, ab Werk 100 %) – wie lange das Bild bei einem Nahkampftreffer anhält; 0 % schaltet es ab. Die Liste blättert jetzt mit Mausrad und Pfeiltasten, „Back“ steht fest darunter (#1030).
