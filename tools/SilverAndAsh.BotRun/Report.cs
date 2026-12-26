@@ -1,13 +1,18 @@
 namespace SilverAndAsh.BotRun;
 
 /// <summary>
-/// What a bot run found: one line per finding at once (so a long run shows them early), plus counters of what was
+/// What a bot run found: one line per finding at once (so a long run shows them early; a report that holds its lines
+/// keeps them until another one takes it over, so runs side by side print in order), plus counters of what was
 /// played through. Counters are printed sorted, without times, so two runs (e.g. head against main) can be diffed.
 /// </summary>
-internal sealed class Report
+internal sealed class Report(bool holdLines = false)
 {
     private readonly SortedDictionary<string, int> _counts = new(StringComparer.Ordinal);
+    private readonly List<string> _held = [];
     private string _section = "";
+
+    /// <summary>The lines this report holds, in the order they were written.</summary>
+    public IReadOnlyList<string> Held => _held;
 
     public int Findings { get; private set; }
 
@@ -18,7 +23,22 @@ internal sealed class Report
     {
         Findings++;
         Count("findings");
-        Console.WriteLine($"FINDING [{_section}] {what}");
+        Write($"FINDING [{_section}] {what}");
+    }
+
+    /// <summary>A line to read that is no finding, e.g. which seed was skipped and why.</summary>
+    public void Note(string what) => Write($"NOTE [{_section}] {what}");
+
+    private void Write(string line)
+    {
+        if (holdLines)
+        {
+            _held.Add(line);
+        }
+        else
+        {
+            Console.WriteLine(line);
+        }
     }
 
     public void Count(string what)
@@ -27,9 +47,13 @@ internal sealed class Report
         _counts[key] = _counts.GetValueOrDefault(key) + 1;
     }
 
+    /// <summary>How often <paramref name="what"/> was counted in the section set last.</summary>
+    public int Counted(string what) => _counts.GetValueOrDefault($"{_section}: {what}");
+
     /// <summary>Takes over the findings and counts of a report a run of its own wrote (issue #1404).</summary>
     public void Absorb(Report other)
     {
+        other._held.ForEach(Write);
         Findings += other.Findings;
         foreach (var (what, count) in other._counts)
         {
@@ -139,7 +163,8 @@ internal sealed class Report
         }
     }
 
-    public void Print(string mode, int from, int to)
+    /// <summary>The counters and the summary line; <paramref name="played"/> names what was played.</summary>
+    public void Print(string mode, string played)
     {
         Console.WriteLine();
         foreach (var (what, count) in _counts)
@@ -147,6 +172,6 @@ internal sealed class Report
             Console.WriteLine($"  {what}: {count}");
         }
 
-        Console.WriteLine($"SUMMARY mode {mode}, seeds {from}..{to}: {Findings} finding(s)");
+        Console.WriteLine($"SUMMARY mode {mode}, {played}: {Findings} finding(s)");
     }
 }
