@@ -1,4 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.World;
 using SilverAndAsh.Core.Logging;
 using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Game.Rendering;
@@ -81,7 +83,7 @@ internal sealed class RunAssets : IDisposable
             // Sirius' Relief, ready or spent (issue #438); without its model a stone placeholder.
             Well = Own(WellOfSiriusView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
 
-            // The teleporters, locked or unlocked (issue #480); without their models placeholder boxes.
+            // The teleporters, dormant, active or in use (issues #480, #1575); without their models placeholder boxes.
             Teleporters = Own(TeleporterView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
 
             // The crossbow skeleton (issue #497) - for now only as the showroom's figure; without its models placeholder boxes.
@@ -102,8 +104,14 @@ internal sealed class RunAssets : IDisposable
             // The wall niches (issue #538) - for now only in the showroom; without their models the walls stay bare.
             WallNiches = Own(WallNicheView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
 
+            // The wall pieces with real depth (issue #1543); without their models the walls stay plain.
+            WallTiles = Own(WallTileView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
+
             // The portcullises (issues #540, #558): in the doors of the arenas, and in the showroom falling and lifting in a loop.
             Portcullises = Own(PortcullisView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
+
+            // The doors only the showroom shows (issue #1574); without its model a doorway stays bare.
+            ExhibitDoors = Own(ExhibitDoorView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
 
             // The free-standing columns and their stages of breaking (issue #601); a stage without its model keeps the stand-in.
             Columns = Own(ColumnView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
@@ -137,9 +145,28 @@ internal sealed class RunAssets : IDisposable
     /// <summary>The stones of walls, floors and ceilings.</summary>
     public LevelTextures Textures { get; }
 
+    /// <summary>What the picture shows of <paramref name="door"/> now: model, frame and portcullis (issue #1569).</summary>
+    public DrawnSurface DrawnOf(Door door, SurfaceVariants surfaces)
+    {
+        var drawn = new DrawnSurface();
+        Doors.AddDrawn(door, surfaces, Textures, drawn);
+        Portcullises.AddDrawn(door, surfaces, Textures, drawn);
+        return drawn;
+    }
+
+    /// <summary>What the picture shows of the wall piece <paramref name="tile"/> of <paramref name="level"/> (issue #1629).</summary>
+    public DrawnSurface DrawnOf(WallTile tile, Level level)
+    {
+        var drawn = new DrawnSurface();
+        WallTiles.AddDrawn(tile, level, drawn);
+        return drawn;
+    }
+
     public DoorView Doors { get; }
 
     public PortcullisView Portcullises { get; }
+
+    public ExhibitDoorView ExhibitDoors { get; }
 
     public ChestView Chests { get; }
 
@@ -160,6 +187,8 @@ internal sealed class RunAssets : IDisposable
     public CeilingArchView CeilingArches { get; }
 
     public WallNicheView WallNiches { get; }
+
+    public WallTileView WallTiles { get; }
 
     public ColumnView Columns { get; }
 

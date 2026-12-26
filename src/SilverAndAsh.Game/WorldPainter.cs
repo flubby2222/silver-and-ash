@@ -25,6 +25,7 @@ internal sealed class WorldPainter : IDisposable
     private readonly LevelTextures levelTextures;
     private readonly DoorView doorView;
     private readonly PortcullisView portcullisView;
+    private readonly ExhibitDoorView exhibitDoorView;
     private readonly ChestView chestView;
     private readonly StairsView stairsView;
     private readonly WellOfSiriusView wellView;
@@ -35,6 +36,7 @@ internal sealed class WorldPainter : IDisposable
     private readonly WallPillarView wallPillarView;
     private readonly CeilingArchView ceilingArchView;
     private readonly WallNicheView wallNicheView;
+    private readonly WallTileView wallTileView;
     private readonly ColumnView columnView;
     private readonly ShockwaveView shockwaveView;
     private readonly LootModels lootModels;
@@ -57,6 +59,7 @@ internal sealed class WorldPainter : IDisposable
         this.levelTextures = assets.Textures;
         this.doorView = assets.Doors;
         this.portcullisView = assets.Portcullises;
+        this.exhibitDoorView = assets.ExhibitDoors;
         this.chestView = assets.Chests;
         this.stairsView = assets.Stairs;
         this.wellView = assets.Well;
@@ -67,6 +70,7 @@ internal sealed class WorldPainter : IDisposable
         this.wallPillarView = assets.WallPillars;
         this.ceilingArchView = assets.CeilingArches;
         this.wallNicheView = assets.WallNiches;
+        this.wallTileView = assets.WallTiles;
         this.columnView = assets.Columns;
         this.shockwaveView = assets.Shockwave;
         this.lootModels = assets.Loot;
@@ -79,7 +83,9 @@ internal sealed class WorldPainter : IDisposable
     public void Dispose() => levelRenderer.Dispose();
 
     // A deep wall niche without its model leaves no hole in the wall face (issue #553).
-    private Level LevelToDraw() => wallNicheView.AsDrawn(session.GameWorld.LevelAsBuilt, session.GameWorld.Showroom?.WallNiches ?? [], levelTextures);
+    private Level LevelToDraw() => wallTileView.AsDrawn(
+        wallNicheView.AsDrawn(session.GameWorld.LevelAsBuilt, session.GameWorld.Showroom?.WallNiches ?? [], levelTextures),
+        session.GameWorld.WallTiles);
 
     // 3a. The 3D world goes into the small low-resolution picture, blended between the last two ticks by alpha.
     public void Draw(float alpha, float frameSeconds, LookVariant look)
@@ -114,6 +120,9 @@ internal sealed class WorldPainter : IDisposable
         var (strikeAt, strikeStrength) = session.StrikeView.Light();
         levelShader.SetStrikeLight(strikeAt, strikeStrength);
 
+        // The fixed lights of the level (issue #1409). The level as everybody sees it: a closed door stops their light.
+        levelShader.SetRoomLights(session.GameWorld.Level, session.GameWorld.Ticks);
+
         // The picture follows the window: 480 lines, as wide as the window's shape (issue #350).
         picture.FitToWindow(look.RenderHeight);
         picture.BeginDrawing();
@@ -134,17 +143,24 @@ internal sealed class WorldPainter : IDisposable
         chestView.Draw(session.GameWorld.Chests, session.Seconds);
         stairsView.Draw(session.GameWorld.Stairs, session.Seconds, viewCone, session.GameWorld.Surfaces, levelTextures);
         wellView.Draw(session.GameWorld.Well, session.Seconds, viewCone);
-        teleporterView.Draw(session.GameWorld.Teleporters, viewCone, levelShader);
+        teleporterView.Draw(session.GameWorld, viewCone, levelShader, eye);
         crossbowSkeletonView.Draw(session.GameWorld.Showroom?.CrossbowSkeletons ?? [], viewCone);
         cryptWardenView.Draw(session.GameWorld.Showroom?.CryptWardens ?? [], viewCone);
-        cryptWardenView.DrawEnemies(session.GameWorld.CryptWardens, session.WardenReactions, viewCone);
-        CryptWardenRingMarker.Draw(session.GameWorld.CryptWardens);
+        cryptWardenView.DrawEnemies(session.GameWorld.CryptWardens, session.WardenReactions, session.HealSigns, viewCone);
+        cryptWardenView.DrawDead(session.GameWorld.CryptWardens, session.WardenReactions, session.GameWorld.Level, viewCone);
+        CryptWardenRingMarker.Draw(session.GameWorld.CryptWardens, session.WardenReactions);
+        CryptWardenRingWaveView.Draw(levelShader, session.GameWorld.CryptWardens);
+        CryptWardenHealSignView.Draw(levelShader, session.HealSigns, forward);
         hunterView.Draw(session.GameWorld.Showroom?.Hunters ?? [], viewCone, session.GameWorld.Ticks, session.GameWorld.Balance);
         wallPillarView.Draw(session.GameWorld.Showroom?.WallPillars ?? [], viewCone, levelTextures);
         ceilingArchView.Draw(session.GameWorld.Showroom?.CeilingArches ?? [], viewCone, levelTextures);
         wallNicheView.Draw(session.GameWorld.Showroom?.WallNiches ?? [], viewCone, levelTextures);
+        wallTileView.Draw(viewCone, session.GameWorld.Surfaces, levelTextures);
         portcullisView.Draw(
             session.GameWorld.Showroom?.Portcullises ?? [], ShowroomGrateCycle.Height(session.GameWorld.Ticks, session.GameWorld.Balance.Grates),
+            viewCone, session.GameWorld.Surfaces, levelTextures, doorView);
+        exhibitDoorView.Draw(
+            session.GameWorld.Showroom?.Doors ?? [], ShowroomDoorCycle.At(session.GameWorld.Ticks),
             viewCone, session.GameWorld.Surfaces, levelTextures, doorView);
         columnView.Draw(session.GameWorld.LevelAsBuilt, session.ColumnLooks, session.GameWorld.Showroom?.Columns ?? [], session.GameWorld.Ticks, viewCone);
         foreach (var dummy in session.GameWorld.Dummies)
@@ -155,7 +171,7 @@ internal sealed class WorldPainter : IDisposable
         // Enemies of a combat room wait hidden in the floor or the ceiling until it seals (issue #424).
         foreach (var ghoul in session.GameWorld.Ghouls.Where(ghoul => !ghoul.Emergence.IsHidden))
         {
-            session.GhoulView.Draw(ghoul, session.HitStop.Shown(ghoul.Id, ghoul.ShownPosition), session.GameWorld.Level);
+            session.GhoulView.Draw(ghoul, session.HitStop.Shown(ghoul.Id, ghoul.ShownPosition), session.GameWorld.Level, session.HealSigns.FlashOf(ghoul.Id));
         }
 
         if (session.GameWorld.Gorm is { } gorm)
@@ -171,7 +187,7 @@ internal sealed class WorldPainter : IDisposable
 
         foreach (var bat in session.GameWorld.Bats.Where(bat => !bat.Emergence.IsHidden))
         {
-            session.BatView.Draw(bat, eye);
+            session.BatView.Draw(bat, eye, session.HealSigns.FlashOf(bat.Id));
         }
 
         // The status effects on the enemies (issue #506): the shimmer here, the timers over the picture below.
@@ -180,10 +196,12 @@ internal sealed class WorldPainter : IDisposable
 
         session.ProjectileView.Draw(session.GameWorld.Projectiles, alpha);
         session.ThrownKnifeView.Draw(session.GameWorld.FlyingKnives, session.GameWorld.StuckKnives, alpha);
-        session.PickupView.Draw(session.GameWorld.Pickups, alpha, levelShader, pickupModels);
-        session.PickupView.DrawLoot(session.GameWorld.Loot, alpha, levelShader, pickupModels);
-        session.PickupView.DrawEquipment(session.GameWorld.EquipmentDrops, alpha, session.GameWorld.Level, session.GameWorld.Ticks, levelShader, lootModels);
-        ChestRevealView.Draw(session.PickupView, session.GameWorld.EquipmentDrops, session.GameWorld.Chests, alpha, session.GameWorld.Ticks * (double)SimulationClock.SecondsPerTick, levelShader, lootModels, session.Discovery, session.ShardView);
+        // What a kill by the axe or the blade drops is seen when the blow arrives (issue #1558).
+        var equipment = session.HeldBlows.InPicture(session.GameWorld.EquipmentDrops);
+        session.PickupView.Draw(session.HeldBlows.InPicture(session.GameWorld.Pickups), alpha, levelShader, pickupModels, session.WardenReactions);
+        session.PickupView.DrawLoot(session.HeldBlows.InPicture(session.GameWorld.Loot), alpha, levelShader, pickupModels, session.WardenReactions);
+        session.PickupView.DrawEquipment(equipment, alpha, session.GameWorld.Level, session.GameWorld.Ticks, levelShader, lootModels);
+        ChestRevealView.Draw(session.PickupView, equipment, session.GameWorld.Chests, alpha, session.GameWorld.Ticks * (double)SimulationClock.SecondsPerTick, levelShader, lootModels, session.Discovery, session.ShardView);
         session.ShardView.Draw(session.GameWorld.Ticks, alpha, levelShader, lootModels);
 
         session.ImpactMarks.Draw();
@@ -209,6 +227,7 @@ internal sealed class WorldPainter : IDisposable
         levelShader.EndFigures();
         levelShader.SetMuzzleLight(Vector3.Zero, 0f);
         levelShader.SetStrikeLight(Vector3.Zero, 0f);
+        levelShader.ClearRoomLights();
         if (session.ShotBodiesShown)
         {
             ShotBodyView.Draw(session.GameWorld.Targets);
@@ -219,11 +238,20 @@ internal sealed class WorldPainter : IDisposable
         // The health bars over the enemies' heads (issues #1279, #1315), the timers above them.
         var lifeBars = EnemyLifeBarLayout.Of(
             session.GameWorld, camera.Position, Vector3.Normalize(camera.Target - camera.Position), session.EnemyHealthBars,
-            statuses.ToDictionary(readout => readout.EnemyId, readout => readout.TimerLift));
-        EnemyLifeBarView.Draw(lifeBars, camera, picture.Width, picture.Height);
+            statuses.ToDictionary(readout => readout.EnemyId, readout => readout.TimerLift), session.HeldBlows.StandOf);
+        EnemyLifeBarView.Draw(session.HeldBlows.Bars(lifeBars), camera, picture.Width, picture.Height);
         StatusView.DrawTimers(
             statuses, session.GameWorld.Level, camera, picture.Width, picture.Height,
             lifeBars.ToDictionary(bar => bar.EnemyId, bar => bar.TimerLiftPx));
+
+        // The damage numbers (issue #343), over bars and timers.
+        if (session.ShowDamageNumbers)
+        {
+            DamageNumberView.Draw(
+                session.DamageNumbers,
+                session.DamageNumbers.Visible(session.GameWorld, camera.Position, Vector3.Normalize(camera.Target - camera.Position)), camera, picture.Width, picture.Height,
+                session.EnemyHealthBars);
+        }
 
         // The edge effects in the small picture, so they get its big pixels (issue #370); not over the end screen.
         if (session.EndSummary is null)

@@ -4,12 +4,12 @@ namespace SilverAndAsh.Core.Audio;
 
 /// <summary>
 /// One set of files for the short sounds (issue #290): which files of assets/audio/ play for which
-/// <see cref="SoundKind"/>. The game has two - the first sounds (issue #267) and sound pack 1 - and switches between
-/// them with a key, so the human can compare them in the game. Which one plays is presentation only: it never goes
-/// into the game state, the same run sounds different but plays the same.
+/// <see cref="SoundKind"/>. There are two - the first sounds (issue #267) and sound pack 1; the game plays
+/// <see cref="Default"/> (issue #1572). Which one plays is presentation only: it never goes into the game state, the
+/// same run sounds different but plays the same.
 /// <para>
 /// The loudness lives in the files (the audio designer set the peak per category, see
-/// tools/audio/paket1/uebersicht.md), so every file plays at <see cref="SoundBoard.SoundVolume"/>.
+/// tools/audio/paket1/uebersicht.md), so no file has a volume of its own, only its group (<see cref="SoundBoard.VolumeOf"/>).
 /// </para>
 /// </summary>
 public sealed class SoundPack
@@ -60,7 +60,8 @@ public sealed class SoundPack
         [SoundKind.GhoulDied] = ["p1-ghul-sterben.wav", "p1-ghul-sterben-2.wav"],
         [SoundKind.DoorOpened] = ["p1-tuer-oeffnen.wav"],
         [SoundKind.ChestOpened] = ["p1-kiste-oeffnen.wav"],
-        [SoundKind.SilverTaken] = ["p1-aufheben-silber.wav"],
+        // Issue #1587: three takes of one "pling" that take turns, so many coins in a row do not sound like one file.
+        [SoundKind.SilverTaken] = ["aufheben-silber-1.wav", "aufheben-silber-2.wav", "aufheben-silber-3.wav"],
         [SoundKind.BloodVialTaken] = ["p1-aufheben-phiole.wav"],
         [SoundKind.ConsecratedAmmoTaken] = ["p1-aufheben-weihmunition.wav"],
         [SoundKind.KeyTaken] = ["p1-aufheben-schluessel.wav"],
@@ -115,7 +116,7 @@ public sealed class SoundPack
 
         // Issue #1333: set J-b of the listening test of issue #1262 (tools/audio/levelaufstieg.py): the level up's run, and
         // after it the skill point's answer. Several level ups in one tick play each once, like every other set.
-        [SoundKind.LevelUp] = ["levelaufstieg.wav"],
+        [SoundKind.LevelUp] = ["levelaufstieg.wav"], // since issue #1589 a tower bell, no longer the run of J-b
         [SoundKind.SkillPoint] = ["skillpunkt-erhalten.wav"],
 
         // Issue #605: the breaking column, from round 4 of its listening test (tools/audio/saeulenklang.py). Stage 2 is
@@ -156,6 +157,10 @@ public sealed class SoundPack
         [SoundKind.CrossbowHardHit] = ["armbrust-treffer-hart.wav"],
         [SoundKind.CrossbowReload] = ["armbrust-nachladen.wav"],
 
+        // Issue #1565: the shots of the two long guns (tools/audio/klaenge_uebernehmen.py).
+        [SoundKind.RifleShot] = ["gewehr-schuss.wav"],
+        [SoundKind.BlunderbussShot] = ["donnerbuechse-schuss.wav"],
+
         // Issue #815: Sirius' Relief, from the listening test of issue #438 (tools/audio/brunnenklang.py). Throw "A coin
         // plops", luck "A sparkle rises"; no luck stays silent. The water is a loop, not an event: see SoundLoops.
         [SoundKind.WellThrow] = ["brunnen-wurf.wav"],
@@ -172,12 +177,16 @@ public sealed class SoundPack
         [SoundKind.TeleporterUnlocked] = ["teleporter-freischalten.wav"],
         [SoundKind.TeleporterDeparture] = ["teleporter-abreise.wav"],
         [SoundKind.TeleporterArrival] = ["teleporter-ankunft.wav"],
+        // The light ring of the crypt warden (issue #1608, variant A of the listening test of #1332).
+        [SoundKind.CryptWardenRingWindUp] = ["lichtring-ankuendigung.wav"],
+        [SoundKind.CryptWardenRingRelease] = ["lichtring-ausloesung.wav"],
+        [SoundKind.CryptWardenRingHeal] = ["lichtring-heilung.wav"],
     }.ToImmutableDictionary());
 
-    /// <summary>The pack the game starts with: the new one.</summary>
+    /// <summary>The pack the game plays: the new one.</summary>
     public static SoundPack Default => Pack1;
 
-    /// <summary>Every pack, in the order the key steps through them (starting with <see cref="Default"/>).</summary>
+    /// <summary>Every pack, starting with <see cref="Default"/>.</summary>
     public static ImmutableArray<SoundPack> All => [Pack1, Old];
 
     /// <summary>

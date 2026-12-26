@@ -49,7 +49,7 @@ Wer unterbrach wen, mit Code-Stelle. Zeilen beziehen sich auf `src/SilverAndAsh.
 | Schuss – Erholung | Ausweichen / Dash / Wechsel | läuft weiter (die Erholung gehört zur Waffe) | `TickWeaponTimers` (Z. 683) |
 | Nachladen | Ausweichen / Dash | **lief weiter** | `TryStartDodge`/`TryStartDash` |
 | Nachladen | Waffenwechsel | bricht ab, `ReloadCancelled`, Neustart von vorn (#800) | `SwitchRanged` (Z. 1179), `Magazine.CancelReload` |
-| Nachladen | Weglegen in die Tasche / Fallenlassen | bricht ab (#800) | `Inventory.cs` Z. 215 und 229 |
+| Nachladen | Tausch am Boden (F) | bricht ab (#800) | `SwapIntoHand` in `Inventory.cs` |
 | Nachladen | Schuss | Schuss geht nicht (Magazin gesperrt) | `UseRanged` (Z. 1125) |
 | Dash / Ausweichen | Schlag, Schuss, Nachladen | laufen nebenher, brechen nichts ab | `Attack` (Z. 1027) |
 | Dash / Ausweichen | Sprung | gesperrt; Druck am Ende wird zum perfekten Sprung | `RegisterJumpPress` (Z. 772), `TryJump` (Z. 854) |

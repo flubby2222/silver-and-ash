@@ -43,10 +43,8 @@ internal static class MarksText
     {
         var track = clips.TrackOf(segment.Base);
         var piece = MusicPieces.InRun.GetValueOrDefault(track);
-        // Percussion and phase 2 are the same bars; the one that loops is phase 2.
         var section = piece?.Sections.FirstOrDefault(s =>
-            s.Loops == segment.Loops
-            && (s.FirstBar - 1) * piece.TicksPerBar * Renderer.FramesPerTick == segment.FirstFrame
+            (s.FirstBar - 1) * piece.TicksPerBar * Renderer.FramesPerTick == segment.FirstFrame
             && s.Bars * piece.TicksPerBar * Renderer.FramesPerTick == segment.Frames);
         return section is null ? track.ToString() : $"{track}/{section.Name}";
     }

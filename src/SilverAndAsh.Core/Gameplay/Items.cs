@@ -42,7 +42,7 @@ public static class Items
             [ItemKind.SilverRosary] = values => string.Create(CultureInfo.InvariantCulture, $"Every kill heals {values.SilverRosaryHeal}."),
             [ItemKind.QuickdrawHolster] = values => $"Ranged weapons reload {Percent(values.QuickdrawHolsterReload)} faster.",
             [ItemKind.BladeParry] = _ => "Melee strikes shatter blood bolts.",
-            [ItemKind.HuntersEye] = values => $"Headshots deal {Percent(values.HuntersEyeHeadshot)} more damage.",
+            [ItemKind.HuntersEye] = values => $"Headshots gain +{Percent(values.HuntersEyeCritDamage)} crit damage.",
             [ItemKind.Leech] = values => $"{Percent(values.Leech.Share)} of the damage you deal heals you.",
             [ItemKind.AshenHeart] = values => string.Create(
                 CultureInfo.InvariantCulture, $"Once: instead of dying, go on with {values.AshenHeartHealth} health. Then it breaks."),

@@ -17,13 +17,14 @@ public class DoorFrameLookTests
 
     // How far the stone of each frame stands out of the wall in front of the doorway. The plates of the door frames sit
     // flush in the wall plane (issue #715, art bible rule 26: nothing stands into an opening without a purpose); only the
-    // buttresses of the boss portal stand out, 0.3 m (issue #568).
+    // buttresses of the boss portal stand out, 0.24 m (issue #568; their cover plate, 0.06 m further out, is painted since
+    // issue #1574).
     private static readonly Dictionary<DoorKind, float> OutOfWall = new()
     {
         [DoorKind.Normal] = 0f,
         [DoorKind.Locked] = 0f,
         [DoorKind.Iron] = 0f,
-        [DoorKind.Boss] = 0.3f,
+        [DoorKind.Boss] = 0.24f,
     };
     private static readonly IReadOnlyList<RoomTemplate> Rooms = RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms"));
 
@@ -80,7 +81,7 @@ public class DoorFrameLookTests
         // Both faces fill the doorway's width and height: from the floor to the ceiling of its cells, across all its cells
         // (the boss portal two, issue #568), the wall at +-1 m. Each face ends exactly OutOfWall in front of the wall: the
         // door frames in the wall plane (issue #715, a plate standing out again is red), the buttresses of the boss portal
-        // 0.3 m in front of it. The front face lies on the file's +z side, the back face on its -z side.
+        // 0.24 m in front of it. The front face lies on the file's +z side, the back face on its -z side.
         var front = parts[DoorFrameLook.Front];
         var back = parts[DoorFrameLook.Back];
         var halfWidth = DoorFrameLook.CellsWide(kind) * Level.CellSize / 2f;
@@ -129,6 +130,9 @@ public class DoorFrameLookTests
     private const float ArchRadius = 1.4375f;
     private const float ArchCentreX = 0.5625f;
     private const float Springing = 2f;
+
+    // How deep the strip under the arch reaches to either side of the door plane.
+    private const float StripDepth = 0.07f;
 
     public static TheoryData<DoorKind, TextureVariant> NormalAndLocked()
     {
@@ -181,9 +185,26 @@ public class DoorFrameLookTests
                 }
             }
 
+            // The stone beside the arch stands flat at the front edge of the strip (issue #1574): it faces outwards, and no
+            // corner of it stands in the arch.
+            var side = part == DoorFrameLook.Front ? 1f : -1f;
+            var stoneFace = surfaces.Where(t => t.All(c => MathF.Abs(c.Z - (side * StripDepth)) <= Tolerance)).ToList();
+            Assert.NotEmpty(stoneFace);
+            foreach (var triangle in stoneFace)
+            {
+                Assert.True(Vector3.Cross(triangle[1] - triangle[0], triangle[2] - triangle[0]).Z * side > 0f, $"The stone beside the arch of the {part} faces inwards.");
+                foreach (var corner in triangle)
+                {
+                    var radius = Vector2.Distance(new Vector2(corner.X, corner.Y), CentreOf(corner));
+                    Assert.True(radius >= ArchRadius - 0.01f, $"The stone beside the arch of the {part} stands in the arch at {corner} (radius {radius}).");
+                }
+            }
+
             var strip = surfaces
                 .Where(triangle => triangle.Any(corner => MathF.Abs(corner.Z) > Tolerance))
-                .Where(triangle => triangle.All(corner => corner.Y > Springing - Tolerance && MathF.Abs(corner.Z) < 0.07f + Tolerance))
+                .Where(triangle => !IsLedgeAtTheSpringing(triangle))
+                .Where(triangle => !stoneFace.Contains(triangle))
+                .Where(triangle => triangle.All(corner => corner.Y > Springing - Tolerance && MathF.Abs(corner.Z) < StripDepth + Tolerance))
                 .ToList();
             Assert.True(strip.Count >= 24, $"{part} of the {kind} frame has only {strip.Count} strip triangles under the arch.");
             foreach (var triangle in strip)
@@ -274,21 +295,20 @@ public class DoorFrameLookTests
     public void The_step_between_the_hinge_post_and_the_springing_of_a_normal_door_is_closed_from_below(TextureVariant variant)
     {
         // Issue #730 (review of #726): the stone post on the hinge side of a normal door stands at x = 0.895, the arch begins
-        // at x = 0.875. At the springing (y = 2) a strip 0.02 m wide, as deep as the post (0.1 m either side of the door
-        // plane), was open downwards: no face of the frame covered it. Every point of the strip must lie in a face at y = 2
+        // at x = 0.875. At the springing (y = 2) a strip 0.02 m wide, as deep as the post (0.07 m either side of the door
+        // plane since issue #1574, behind it the niche has its own ceiling), was open downwards: no face of the frame covered it. Every point of the strip must lie in a face at y = 2
         // that faces down. Both posts, front and back.
         var file = DoorFrameLook.FileName(DoorKind.Normal, variant);
         foreach (var (part, side) in new[] { (DoorFrameLook.Front, 1f), (DoorFrameLook.Back, -1f) })
         {
             var ledges = TrianglesOf(file, part)
-                .Where(triangle => triangle.All(corner => MathF.Abs(corner.Y - Springing) < Tolerance))
-                .Where(triangle => Vector3.Normalize(Vector3.Cross(triangle[1] - triangle[0], triangle[2] - triangle[0])).Y < -0.99f)
+                .Where(IsLedgeAtTheSpringing)
                 .ToList();
             foreach (var x in new[] { -1f, 1f })
             {
                 foreach (var xStep in new[] { 0.877f, 0.885f, 0.893f })
                 {
-                    foreach (var zStep in new[] { 0.005f, 0.05f, 0.095f })
+                    foreach (var zStep in new[] { 0.005f, 0.035f, 0.065f, 0.07f })
                     {
                         var point = new Vector3(x * xStep, Springing, side * zStep);
                         Assert.True(
@@ -299,6 +319,11 @@ public class DoorFrameLookTests
             }
         }
     }
+
+    // The level step beside the post: every corner at the springing, the face looking down.
+    private static bool IsLedgeAtTheSpringing(Vector3[] triangle) =>
+        triangle.All(corner => MathF.Abs(corner.Y - Springing) < Tolerance)
+        && Vector3.Normalize(Vector3.Cross(triangle[1] - triangle[0], triangle[2] - triangle[0])).Y < -0.99f;
 
     private static bool InsideTriangle(Vector3 point, Vector3[] triangle, Vector3 normal)
     {

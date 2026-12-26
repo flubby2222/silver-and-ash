@@ -173,7 +173,7 @@ public class WeaponSlotTests
     // weapon in the pocket is ready again after its wait - exactly what #1146 removes). The old shot is kept; what is
     // asserted now is the new rule: the wait does not run in the pocket, and starts in full when the weapon is drawn.
     [Fact]
-    public void A_weapon_in_the_bag_does_not_cool_down_and_starts_its_wait_again_when_drawn()
+    public void A_weapon_in_the_pocket_does_not_cool_down_and_starts_its_wait_again_when_drawn()
     {
         var player = NewPlayer();
         player.Equip(1, WeaponKind.Pistol);

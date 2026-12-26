@@ -28,8 +28,8 @@ public class LightingTests
         }
     }
 
-    // Issue #480: the crystal of an unlocked teleporter shines by itself. Its glow is a floor for the lantern; without
-    // glow (0) nothing changes.
+    // Issue #480: the glass in the mirrors of a found teleporter shines by itself (the part is called "crystal"). Its glow
+    // is a floor for the lantern; without glow (0) nothing changes.
     [Theory]
     [InlineData(0f, 1f, 1f)]       // close: full light anyway
     [InlineData(14f, 1f, 1f)]      // far away: still full light, where the lantern alone gives the minimum

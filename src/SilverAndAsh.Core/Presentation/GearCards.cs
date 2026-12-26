@@ -13,7 +13,7 @@ namespace SilverAndAsh.Core.Presentation;
 /// <param name="Values">The value rows (empty for an item).</param>
 /// <param name="Description">What it does.</param>
 /// <param name="Note">The note of an item whose effect comes later, else null.</param>
-/// <param name="Offer">The line at the bottom: "[F] Take", or why F does nothing ("Inventory full"); empty after taking.</param>
+/// <param name="Offer">The line at the bottom: "[F] Take" or "[F] Swap", or why F does nothing; empty after taking and in the inventory.</param>
 public sealed record GearCard(
     Equipment Piece,
     string Name,
@@ -21,7 +21,14 @@ public sealed record GearCard(
     IReadOnlyList<SheetLine> Values,
     string Description,
     string? Note,
-    string Offer);
+    string Offer)
+{
+    /// <summary>The status effect of a weapon that carries one (issue #1580), else null.</summary>
+    public GearEffect? Effect { get; init; }
+}
+
+/// <summary>What the card says about the status effect of a weapon: its name, the chance and what it does.</summary>
+public sealed record GearEffect(StatusKind Kind, string Name, string Chance, string Summary);
 
 /// <summary>Builds the <see cref="GearCard"/> of a piece of equipment.</summary>
 public static class GearCards
@@ -29,21 +36,39 @@ public static class GearCards
     /// <summary>The line with the key on a card that can be taken.</summary>
     public const string TakeLine = "[F] Take";
 
+    /// <summary>The line with the key on a card of a weapon that swaps with the one in the hand (issue #1576).</summary>
+    public const string SwapLine = "[F] Swap";
+
     /// <summary>
     /// The card of <paramref name="piece"/> as <paramref name="player"/> sees it: a weapon's damage goes through the
     /// world's damage rules with the player's boons, as a real hit would.
     /// </summary>
     /// <param name="offer">What F does for the player, or null for the card after taking (no line with the key).</param>
-    /// <param name="name">Another name than the piece's own (with its status effect), or null.</param>
+    /// <param name="name">Another name than the piece's own, or null: then the name with the status effect of the weapon, if it has one.</param>
     public static GearCard Of(GameWorld world, Player player, Equipment piece, InteractionOffer? offer = null, string? name = null)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(player);
         ArgumentNullException.ThrowIfNull(piece);
-        var line = offer is null ? string.Empty : offer.IsPossible ? TakeLine : offer.Text;
-        var values = piece.Weapon is { } weapon ? ValuesOf(world, player, weapon) : [];
+        var line = offer is null ? string.Empty : !offer.IsPossible ? offer.Text : offer.Swaps ? SwapLine : TakeLine;
+        var values = piece.Weapon is { } weapon ? WeaponValues.Of(world, player, weapon) : [];
         var description = piece.Weapon is { } kind ? WeaponDescription(kind) : Items.Info(piece.Item!.Value, world.Balance.Items).Effect;
-        return new GearCard(piece, name ?? piece.Name, TierLineOf(piece), values, description, EquipmentCardText.Note(piece), line);
+        var effect = piece.Weapon is { } held ? EffectOf(world, held) : null;
+        var named = name ?? WeaponEffects.Label(piece.Name, effect?.Kind);
+        return new GearCard(piece, named, TierLineOf(piece), values, description, EquipmentCardText.Note(piece), line) { Effect = effect };
+    }
+
+    // The chance is the number the hit rolls against (WeaponEffects.HitChance), never worked out a second time.
+    internal static GearEffect? EffectOf(GameWorld world, WeaponKind kind)
+    {
+        if (world.WeaponEffects.Of(kind) is not { } effect)
+        {
+            return null;
+        }
+
+        var pellets = Weapons.Info(kind).Hand == WeaponHand.Ranged ? world.Balance.Ranged(kind).Pellets : 1;
+        var chance = WeaponEffectLooks.ChanceText(world.WeaponEffects.HitChance(kind), pellets);
+        return new GearEffect(effect, WeaponEffects.NameOf(effect), chance, WeaponEffectLooks.Of(effect).Summary(world.Balance.StatusEffects));
     }
 
     /// <summary>"Epic melee", "Rare ranged", "Vampiric item".</summary>
@@ -52,36 +77,6 @@ public static class GearCards
         ArgumentNullException.ThrowIfNull(piece);
         var what = piece.Weapon is { } weapon ? (Weapons.Info(weapon).Hand == WeaponHand.Melee ? "melee" : "ranged") : "item";
         return $"{piece.Tier} {what}";
-    }
-
-    private static IReadOnlyList<SheetLine> ValuesOf(GameWorld world, Player player, WeaponKind kind) =>
-        Weapons.Info(kind).Hand == WeaponHand.Melee ? MeleeValues(world, player, kind) : RangedValues(world, player, kind);
-
-    private static IReadOnlyList<SheetLine> MeleeValues(GameWorld world, Player player, WeaponKind kind)
-    {
-        var values = world.Balance.Melee(kind);
-        var damage = CharacterSheet.HitDamage(world, Weapons.ForDamage(kind), values.Damage, player.BoonCount(Boon.Damage));
-        return
-        [
-            new("Damage", Text($"{damage}")),
-            new("Swing", Text($"{values.Cooldown:0.##} s")),
-            new("Reach", Text($"{values.Range:0.#} m")),
-            new("Arc", Text($"{values.Angle:0} deg")),
-        ];
-    }
-
-    private static IReadOnlyList<SheetLine> RangedValues(GameWorld world, Player player, WeaponKind kind)
-    {
-        var values = world.Balance.Ranged(kind);
-        var damage = CharacterSheet.HitDamage(world, Weapons.ForDamage(kind), values.Damage, player.BoonCount(Boon.Damage));
-        var perShot = values.Pellets > 1 ? Text($"{damage} x {values.Pellets}") : Text($"{damage}");
-        return
-        [
-            new("Damage", perShot),
-            new("Shot", Text($"{values.Cooldown:0.##} s")),
-            new("Magazine", Text($"{values.MagazineSize}")),
-            new("Range", Text($"{values.Range:0.#} m")),
-        ];
     }
 
     /// <summary>One short line per weapon (provisional wording, until the lexicon of #1312 brings the real texts).</summary>
@@ -98,7 +93,7 @@ public static class GearCards
         [WeaponKind.ThrowingKnives] = "Fast and straight. Lead your target.",
     };
 
-    private static string WeaponDescription(WeaponKind kind) => Descriptions.TryGetValue(kind, out var text) ? text : string.Empty;
+    internal static string WeaponDescription(WeaponKind kind) => Descriptions.TryGetValue(kind, out var text) ? text : string.Empty;
 
     private static string Text(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 }

@@ -95,6 +95,9 @@ public sealed class Ghoul : IEnemy
     /// <summary>The status effects it carries (issue #504), e.g. Marked.</summary>
     public StatusEffects Status { get; } = new();
 
+    /// <summary>Its stagger from a charged melee blow (issue #1086).</summary>
+    public Stagger Stagger { get; } = new();
+
     /// <summary>Its crawling speed in m/s (for drawing: how fast the arms move).</summary>
     public float Speed => _ghoul.Speed;
 
@@ -174,6 +177,8 @@ public sealed class Ghoul : IEnemy
     internal void PlaceAt(Vector3 position) => Position = position;
 
     void IEnemy.PlaceAt(Vector3 position) => PlaceAt(position);
+
+    bool IEnemy.HasNoticed(Player player) => ReferenceEquals(_target, player) || (_alerted && _target is null);
 
     bool IEnemy.IsHidden => Emergence.IsHidden;
 
@@ -323,7 +328,15 @@ public sealed class Ghoul : IEnemy
         switch (State)
         {
             case GhoulState.Chasing:
-                if (InReach(target))
+                // It staggers (issue #1086): it does not come on and begins no blow. One it has begun is another state and
+                // runs on. Asked in here and not as a case of its own, so a rest that ends in a stagger comes past it too.
+                if (Stagger.IsActive)
+                {
+                    Stand(level, obstacles);
+                    break;
+                }
+
+                if (InReach(target) && !_steering.MustGoRoundTo(level, Position, Eye, target))
                 {
                     // Commit to a direction: the blow goes where it faces now. Stepping aside or away helps.
                     FaceTowards(target.Position);
@@ -389,9 +402,9 @@ public sealed class Ghoul : IEnemy
     /// nothing in between (from eye to eye).
     /// </summary>
     private bool CanSee(Level level, Player player) =>
-        EnemySteering.CanSee(
-            level, Position, Position + new Vector3(0f, BodySizes.Ghoul.EyeHeight * _body, 0f), player, _ghoul.SightRange,
-            SightMeasure.AlongTheFloor);
+        EnemySteering.CanSee(level, Position, Eye, player, _ghoul.SightRange, SightMeasure.AlongTheFloor);
+
+    private Vector3 Eye => Position + new Vector3(0f, BodySizes.Ghoul.EyeHeight * _body, 0f);
 
     /// <summary>Close enough to start a blow.</summary>
     private bool InReach(Player player) => IsWithin(player, _attackReach);
@@ -433,7 +446,7 @@ public sealed class Ghoul : IEnemy
             return;
         }
 
-        FaceTowards(ColumnDetour.Around(level, Position, point, BodySizes.Ghoul.Radius * _body));
+        FaceTowards(_steering.PastSolids(level, Position, point));
         Move(level, Facing * (_ghoul.Speed * GraveChill.Pace(Status, _chill)), obstacles);
     }
 

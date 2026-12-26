@@ -482,8 +482,9 @@ def schattierung(P, N, netz, boden=True, strahlen=32, weite=0.16):
     return ao, sch
 
 
-def malen(netz, maler, palette, normalen, ppm=64.0, schattiert=True, boden=True, schmutz=0.11):
-    """Liefert (rgb H x W x 3 mit Zeile 0 unten, uv je Flaeche in 0..1, Kennzahlen)."""
+def malen(netz, maler, palette, normalen, ppm=64.0, schattiert=True, boden=True, schmutz=0.11, ohne=()):
+    """ohne: Tags, die selbst leuchten und darum keine Schattierung bekommen (Issue #1575).
+    Liefert (rgb H x W x 3 mit Zeile 0 unten, uv je Flaeche in 0..1, Kennzahlen)."""
     felder, info, lage_, W, H, p = atlas_legen(netz, ppm)
     d, tag, belegt, fest, uvpx = _raster(netz, felder, info, lage_, W, H, normalen)
     ids = np.nonzero(belegt)[0]
@@ -510,6 +511,8 @@ def malen(netz, maler, palette, normalen, ppm=64.0, schattiert=True, boden=True,
         if boden:
             Q = P[ids]
             s -= (0.5 + 0.7 * np.clip(TB.rauschen3(Q + 3.1, 14.0, 5), 0, 1)) * TB.verlauf(Q[:, 1], schmutz, 0.0)
+        if ohne:
+            s = np.where(np.isin(tag[ids].astype(str), list(ohne)), stufen[ids], s)
         stufen[ids] = s
     for j in ids:
         ramp = palette[reihen[j]]
@@ -528,12 +531,13 @@ def palette_laden(pfad):
     return TB.palette_laden(pfad)
 
 
-def bauen(netz, name, palette, maler, ordner, ppm=64.0, schattiert=True, boden=True, exportieren=True, schmutz=0.11):
+def bauen(netz, name, palette, maler, ordner, ppm=64.0, schattiert=True, boden=True, exportieren=True, schmutz=0.11,
+          ohne=()):
     """Baut die Objekte in eine neue Sammlung, malt den Atlas, schreibt <name>.png und <name>.glb. Liefert Kennzahlen."""
     sammlung = bpy.data.collections.new(name)
     bpy.context.scene.collection.children.link(sammlung)
     paare, normalen = netz_objekte(netz, sammlung)
-    bild, uv, zahlen = malen(netz, maler, palette, normalen, ppm, schattiert, boden, schmutz)
+    bild, uv, zahlen = malen(netz, maler, palette, normalen, ppm, schattiert, boden, schmutz, ohne)
     os.makedirs(ordner, exist_ok=True)
     png = os.path.join(ordner, name + ".png")
     img = TB.bild_speichern(bild, png, name)

@@ -13,7 +13,7 @@ namespace SilverAndAsh.Game;
 /// What the screen needs to know from the game loop to draw the menus and windows: the loop keeps these in its own
 /// variables and hands them over at every call (issue #1160, step 3).
 /// </summary>
-internal readonly record struct ScreenState(bool MenuOpen, bool BoonOpen, MenuPage MenuPage, GameSettings Settings, float ReloadedNoticeSeconds, int? BoonPointed = null, int InventoryScroll = 0);
+internal readonly record struct ScreenState(bool MenuOpen, bool BoonOpen, MenuPage MenuPage, GameSettings Settings, float ReloadedNoticeSeconds, int? BoonPointed = null, InventorySpot? InventoryPointed = null, int? InventoryItemPointed = null, int InventoryItemRow = 0, int InventoryItemsShown = 0);
 
 /// <summary>
 /// Draws the small picture scaled up onto the screen with the HUD, the windows and the menus on top (issue #1160, step 3).
@@ -76,7 +76,7 @@ internal sealed class ScreenPainter
                 }
                 else
                 {
-                    EscMenu.Draw(escMenu);
+                    EscMenu.Draw(escMenu, (float)session.Player.Health / session.Player.MaxHealth);
                 }
 
                 break;
@@ -107,18 +107,6 @@ internal sealed class ScreenPainter
             hud?.Layout, picture.Width, picture.Height, width, height,
             state.MenuOpen, state.MenuPage == MenuPage.Settings, runOver: session.EndSummary is not null,
             MenuArt.Layout.SettingsHeading(canvas), MenuArt.Layout.SettingsFirstRow(canvas));
-    }
-
-    // The name of the sound pack in the run, under the boss frame and out of the way of the notice after F9 (issue #1425).
-    public void DrawSoundPackNotice(ScreenState state, SoundPackSwitch packs, ClipSaving saving)
-    {
-        var overMenu = ClipNoticeLayout.SoundPackOverMenu(state.MenuOpen, runOver: session.EndSummary is not null);
-        SoundPackNotice.Draw(
-            packs,
-            ClipNoticeLayout.SoundPackTop(
-                hud?.Layout, picture.Width, picture.Height, Raylib.GetScreenWidth(), Raylib.GetScreenHeight(),
-                clipNoticeShown: saving.NoticeSecondsLeft > 0f, overMenu),
-            overMenu);
     }
 
     // The whole screen at once, for the photos; the game draws the two parts itself, with the recording between them or
@@ -155,20 +143,28 @@ internal sealed class ScreenPainter
         }
 
         hud?.Draw(session.GameWorld, session.Player, picture.Width, picture.Height);
+        if (hud is not null && session.ComboCrosshair.Mark(session.GameWorld) is { } mark)
+        {
+            // Beside the crosshair, which only the HUD draws.
+            ComboCrosshairView.Draw(mark, picture.Width, picture.Height);
+        }
+
         DrawFrameRate(debugInfo);
         // The card and the key hint only where no window lies over the picture (issue #1311); the flash of a Vampiric
         // find is drawn anyway.
         var hintsShown = WorldHintRules.MayShow(frozen, state.BoonOpen, session.Player.Menu.IsOpen, travelWindow.IsOpen);
         if (!frozen)
         {
-            session.EquipmentCard.Draw(hud, session.GameWorld, session.Player, picture.Width, picture.Height, hintsShown);
+            session.EquipmentCard.Draw(hud, session.GameWorld, session.Player, session.HeldBlows, picture.Width, picture.Height, hintsShown);
         }
 
         if (hintsShown)
         {
+            HudView.DrawNotices(session.Notices);
+
             // The travel hint only where F offers nothing, so the two never share the line.
             var target = session.GameWorld.InteractionTarget(session.Player);
-            InteractionPrompt.Draw(target, session.Player);
+            InteractionPrompt.Draw(session.GameWorld, session.Player, session.HeldBlows.Hides(target) ? null : target);
             if (target is null && session.GameWorld.TeleporterUnder(session.Player) is not null)
             {
                 TravelWindow.DrawHint();
@@ -183,12 +179,13 @@ internal sealed class ScreenPainter
 
         if (!frozen && !state.BoonOpen && session.Player.Menu.Page == PlayerMenuPage.Map)
         {
-            MapView.Draw(session.GameWorld, session.Player, session.Seconds);
+            MapView.Draw(session.GameWorld, session.Player, session.Seconds, travelWindow.Map.Selected);
         }
 
         if (session.Player.IsInventoryOpen && !frozen)
         {
-            InventoryWindow.Draw(session.GameWorld, session.Player, session.Seconds, state.InventoryScroll);
+            InventoryWindow.Draw(session.GameWorld, session.Player, session.Seconds, state.InventoryPointed, state.InventoryItemPointed,
+                state.InventoryItemRow, state.InventoryItemsShown);
         }
         else if (state.BoonOpen && !frozen)
         {

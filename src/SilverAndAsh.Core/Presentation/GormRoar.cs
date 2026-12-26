@@ -76,13 +76,8 @@ public static class GormRoar
     private const float TremorFadeIn = 4f;
     private const float TremorFadeOut = 8f;
 
-    // The soles of his boots (in the file, around the pivot of the shin on his club side; mirrored for the other):
-    // the lowest points of the boot, the ball of the foot and the heel.
-    private static readonly ImmutableArray<Vector3> SoleClubSide =
-    [
-        new(-0.02f, -0.599f, 0.149f), new(-0.161f, -0.587f, 0.153f), new(0.121f, -0.587f, 0.153f),
-        new(-0.02f, -0.577f, -0.082f), new(-0.02f, -0.536f, -0.289f), new(-0.02f, -0.569f, 0.217f), new(-0.161f, -0.587f, 0.153f), new(0.121f, -0.587f, 0.153f), new(-0.02f, -0.419f, -0.308f), new(-0.008f, -0.17f, -0.282f), new(-0.002f, -0.03f, 0.222f),
-    ];
+    /// <summary>The sole points of the boot on his club side (see <see cref="GormStrikes"/>, which places his feet).</summary>
+    internal static ImmutableArray<Vector3> SoleCorners => GormSkeleton.SoleClubSide;
 
     private static readonly ImmutableArray<Section> Sections =
     [
@@ -160,7 +155,7 @@ public static class GormRoar
         foreach (var (name, mirror) in new[] { (GormPose.ShinClubSide, 1f), (GormPose.ShinChainSide, -1f) })
         {
             var frame = frames[GormPose.IndexOf(name)];
-            foreach (var sole in SoleClubSide)
+            foreach (var sole in SoleCorners)
             {
                 low = MathF.Min(low, Vector3.Transform(new Vector3(sole.X * mirror, sole.Y, sole.Z), frame).Y);
             }

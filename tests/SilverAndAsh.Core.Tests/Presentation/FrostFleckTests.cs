@@ -208,8 +208,9 @@ public class FrostFleckTests
             && point.Y >= body.Position.Y - 1e-4f && point.Y <= body.Position.Y + body.Height + 1e-4f;
     }
 
-    // An enemy the frost has no table for (issue #785: the fallback of FrostCore.Of).
-    private sealed class Unknown(CylinderBody body) : IEnemy
+    // An enemy the frost has no table for (issue #785: the fallback of FrostCore.Of); StaggerTests takes it as an enemy
+    // without a weight class (issue #1086).
+    internal sealed class Unknown(CylinderBody body) : IEnemy
     {
         public int Id => 99;
 
@@ -227,7 +228,11 @@ public class FrostFleckTests
 
         public StatusEffects Status { get; } = new();
 
+        public Stagger Stagger { get; } = new();
+
         public Vector3 ShownPosition => body.Position;
+
+        public bool HasNoticed(Player player) => false;
 
         public HitZone ZoneAt(Vector3 point) => default;
 

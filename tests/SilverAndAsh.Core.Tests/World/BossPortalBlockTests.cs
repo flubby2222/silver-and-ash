@@ -22,7 +22,7 @@ public class BossPortalBlockTests
 
     private static readonly (float Side, float Front)[] Mirrored = [(1f, 1f), (-1f, 1f), (1f, -1f), (-1f, -1f)];
 
-    // The stone as the model has it (tools/models/boss_portal.py, written out here on purpose, not read from
+    // The stone as the model has it (tools/models/tuer_rahmen_schlank.py, written out here on purpose, not read from
     // BossPortalShape): the place across the passage and the height of the probe, then the faces it must meet - towards
     // the room (metres from the door plane) and towards the passage (metres from its middle, probed at the depth).
     public static TheoryData<string, float, float, float, float, float> Stone => new()
@@ -34,10 +34,7 @@ public class BossPortalBlockTests
         { "jamb run 4", 1.1f, 1f, 0.35f, 1f, 0.175f },
         { "jamb run 1, at the floor", 1.66f, 0.1f, 1f, 1.6f, 0.925f },
         { "jamb run 4, below the springing", 1.1f, 3.1f, 0.35f, 1f, 0.175f },
-        { "arch run 1", 1.66f, 3.25f, 1f, 1.6f, 0.75f },
-        { "arch run 2", 1.5f, 3.25f, 0.5f, 1.4f, 0.4f },
-        { "arch run 3", 1.3f, 3.25f, 0.3f, 1.2f, 0.2f },
-        { "arch run 4", 1.1f, 3.25f, 0.095f, 1f, 0.047f },
+        { "front arch", 1.66f, 3.25f, 1f, 1.6f, 0.75f },
         { "buttress, at the floor", 1.86f, 0.1f, 1.24f, 1.72f, 1.12f },
         { "buttress", 1.86f, 2f, 1.24f, 1.72f, 1.12f },
         { "buttress, below its cover plate", 1.86f, 5.2f, 1.24f, 1.72f, 1.12f },
@@ -58,8 +55,33 @@ public class BossPortalBlockTests
         }
     }
 
+    // The splay behind the front arch (issue #1574), 0.05 m above the springing: a straight slope from 1.6 m to either side
+    // at 0.35 m before the door plane to 1 m in it. Bodies meet it as steps whose edges lie in its middle. The inner step is
+    // only 0.0583 m deep to either side of the door plane: a body fits between its neighbours only right in the plane.
+    public static TheoryData<string, float, float, float, float, float> SplaySteps => new()
+    {
+        { "splay, outer step", 1.5f, 3.25f, 0.2917f, 1.4f, 0.2333f },
+        { "splay, middle step", 1.3f, 3.25f, 0.175f, 1.2f, 0.1167f },
+        { "splay, inner step", 1.1f, 3.25f, 0.0583f, 1f, 0f },
+    };
+
+    [Theory]
+    [InlineData(1.5f, 0.2917f)]
+    [InlineData(1.3f, 0.175f)]
+    [InlineData(1.1f, 0.0583f)]
+    public void A_shot_hits_the_splay_on_its_slope_from_the_room_and_from_the_passage(float across, float along)
+    {
+        foreach (var (level, portal, sideways, ahead) in Places())
+        {
+            var normal = Vector3.Normalize((ahead * 0.6f) - (sideways * 0.35f));
+            AssertHit("splay", level, At(portal, (sideways * across) + (ahead * 2.5f), 3.25f), -ahead, 2.5f - along, normal);
+            AssertHit("splay", level, At(portal, ahead * along, 3.25f), sideways, across, normal);
+        }
+    }
+
     [Theory]
     [MemberData(nameof(Stone))]
+    [MemberData(nameof(SplaySteps))]
     public void A_body_flies_tick_by_tick_up_to_the_face_of_each_block_and_stops_there(string block, float across, float up, float front, float side, float depth)
     {
         foreach (var (level, portal, sideways, ahead) in Places())

@@ -11,7 +11,7 @@ namespace SilverAndAsh.Game.Rendering;
 /// The HUD (issue #369): the approved design A3 with ornament V3, drawn from the parts picture
 /// <c>assets/hud/hud_parts.png</c> where <see cref="HudLayout"/> puts them. The HUD is laid out on a canvas of 480
 /// lines over the picture of the 3D world and scaled with it, so both keep their proportions in every window. Only the
-/// hints under the crosshair stay in full window resolution (<see cref="HudTextLines"/>). Pure presentation - what it
+/// hints under the crosshair and the messages over it stay in full window resolution (<see cref="HudTextLines"/>). Pure presentation - what it
 /// shows comes from <see cref="HudReadout"/>.
 /// </summary>
 internal sealed class HudView : IDisposable
@@ -24,6 +24,8 @@ internal sealed class HudView : IDisposable
 
     private static readonly Color HintColor = new(200, 200, 210, 255);
     private static readonly Color HintOutline = new(12, 10, 16, 180);
+    private static readonly Color KillColor = new(227, 202, 111, 255);
+    private static readonly Color PaleGold = new(238, 228, 160, 255);
 
     private readonly HudParts _parts;
     private readonly HudLayout _layout;
@@ -31,6 +33,7 @@ internal sealed class HudView : IDisposable
     private readonly Texture2D _texture;
     private readonly CardPictures _cardPictures;
     private string? _toast;
+    private StatusKind? _toastEffect;
     private float _toastLeft;
     private bool _disposed;
 
@@ -66,13 +69,31 @@ internal sealed class HudView : IDisposable
     /// Renders the turning pictures of <paramref name="shown"/> for the tiles drawn next with
     /// <see cref="DrawWeaponTile"/>. Call outside of 2D mode.
     /// </summary>
-    public void RenderWeaponTiles(IReadOnlyList<HudPlacedModel> shown, double seconds)
+    public void RenderWeaponTiles(
+        IReadOnlyList<HudPlacedModel> shown, double seconds, IReadOnlyList<HudPlacedPiece>? pieces = null,
+        WeaponKind? inWindow = null, PicturePiece? pieceInWindow = null)
     {
-        if (shown.Count > 0)
+        if (shown.Count > 0 || pieces is { Count: > 0 } || inWindow is not null || pieceInWindow is not null)
         {
-            WeaponPictures?.Render(shown, seconds);
+            WeaponPictures?.Render(shown, seconds, pieces, inWindow, pieceInWindow);
         }
     }
+
+    /// <summary>Draws the turning picture rendered for <paramref name="piece"/> on <paramref name="tile"/>, or nothing without its model.</summary>
+    public bool DrawPieceTile(PicturePiece piece, HudRect tile)
+    {
+        if (WeaponPictures is not { } pictures || !pictures.LoadedPieces.Contains(piece))
+        {
+            return false;
+        }
+
+        pictures.Draw(piece, new Rectangle(tile.X, tile.Y, tile.Width, tile.Height));
+        return true;
+    }
+
+    /// <summary>Draws the large turning picture of the inventory's window on <paramref name="tile"/>.</summary>
+    public void DrawWindowPicture(HudRect tile) =>
+        WeaponPictures?.DrawWindow(new Rectangle(tile.X, tile.Y, tile.Width, tile.Height));
 
     /// <summary>
     /// Draws the picture of <paramref name="kind"/> on <paramref name="tile"/> (in the pixels of the 2D mode that is
@@ -88,6 +109,24 @@ internal sealed class HudView : IDisposable
         {
             DrawPart(sign);
         }
+    }
+
+    /// <summary>
+    /// The flat sign of the item <paramref name="kind"/>, <paramref name="scale"/> times as large, in the middle of
+    /// <paramref name="area"/> (the inventory's niches, issue #1632).
+    /// </summary>
+    public void DrawItemSign(ItemKind kind, MenuRect area, int scale)
+    {
+        if (HudLayout.IconOf(kind) is not { } name)
+        {
+            return;
+        }
+
+        var piece = _atlas.Piece(new HudPlacedPart(name, 0, 0, _parts[name].Width));
+        var (width, height) = (piece.Target.Width * scale, piece.Target.Height * scale);
+        var target = new Rectangle(
+            MathF.Round(area.CentreX - (width / 2f)), MathF.Round(area.CentreY - (height / 2f)), width, height);
+        Raylib.DrawTexturePro(_texture, ToRectangle(piece.Source), target, System.Numerics.Vector2.Zero, 0f, Color.White);
     }
 
     /// <summary>
@@ -134,6 +173,7 @@ internal sealed class HudView : IDisposable
         if (PickupToast.TextFor(gameEvent, playerId) is { } text)
         {
             _toast = text;
+            _toastEffect = PickupToast.EffectFor(gameEvent, playerId);
             _toastLeft = ToastSeconds;
         }
     }
@@ -146,6 +186,9 @@ internal sealed class HudView : IDisposable
             _toast = null;
         }
     }
+
+    /// <summary>The blows of the run still on their way in the picture (issue #1541): the boss's bar waits for them.</summary>
+    public HeldBlows? HeldBlows { get; set; }
 
     /// <summary>A new run: no toast left from the last one.</summary>
     public void Reset()
@@ -161,6 +204,7 @@ internal sealed class HudView : IDisposable
     public void Draw(GameWorld world, Player player, int pictureWidth, int pictureHeight)
     {
         var readout = HudReadout.Of(world, player);
+        readout = HeldBlows?.Bars(readout, world.Gorm?.Id) ?? readout;
 
         // The consecrated time blinks in its last seconds: off every other quarter second.
         var secondsLeft = readout.ConsecratedSecondsLeft;
@@ -170,10 +214,10 @@ internal sealed class HudView : IDisposable
         }
 
         var canvas = HudCanvas.For(pictureWidth);
-        var picture = _layout.Arrange(readout, _toast, canvas, WeaponPictures?.Loaded);
+        var picture = _layout.Arrange(readout, _toast, canvas, WeaponPictures?.Loaded, _toastEffect, WeaponPictures?.LoadedPieces);
         var screen = Letterbox.Fit(pictureWidth, pictureHeight, Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
         var camera = new Camera2D(new Vector2(screen.X, screen.Y), Vector2.Zero, 0f, screen.Width / canvas.Width);
-        RenderWeaponTiles(picture.Models, PictureSeconds(world));
+        RenderWeaponTiles(picture.Models, PictureSeconds(world), picture.Pieces);
 
         Raylib.BeginMode2D(camera);
         foreach (var part in picture.Parts)
@@ -181,9 +225,24 @@ internal sealed class HudView : IDisposable
             DrawPart(part);
         }
 
+        // Behind the pictures (issue #1580): over the ground of the fields, under the weapons.
+        foreach (var effect in picture.Effects)
+        {
+            WeaponEffectPainter.Draw(effect.Kind, effect.Area, world.Ticks);
+            if (effect.Sign is { } sign)
+            {
+                DrawPart(sign);
+            }
+        }
+
         foreach (var model in picture.Models)
         {
             DrawWeaponTile(model.Kind, model.Place, model.Area);
+        }
+
+        foreach (var piece in picture.Pieces)
+        {
+            DrawPieceTile(piece.Piece, piece.Area);
         }
 
         // The reload veil over the weapon picture (issue #370), inside the frame and shrinking towards the right as the
@@ -199,8 +258,14 @@ internal sealed class HudView : IDisposable
         var shadow = ColorOf(_parts.TextShadow);
         foreach (var text in picture.Texts)
         {
-            PixelText.DrawScaled(text.Text, text.X + 1, text.Top + 1, text.Scale, shadow);
-            PixelText.DrawScaled(text.Text, text.X, text.Top, text.Scale, ColorOf(text.Color));
+            var (x, top) = text.DrawnAt(screen.X, screen.Y, camera.Zoom);
+            PixelText.DrawScaled(text.Text, x + 1, top + 1, text.Scale, shadow);
+            PixelText.DrawScaled(text.Text, x, top, text.Scale, ColorOf(text.Color));
+        }
+
+        foreach (var mark in picture.Marks)
+        {
+            EffectMarkPainter.Draw(mark);
         }
 
         Raylib.EndMode2D();
@@ -208,6 +273,26 @@ internal sealed class HudView : IDisposable
         if (!player.IsDead && player.AmmoHint == AmmoHint.Reload)
         {
             DrawHint(HudTextLines.Of(HudText.ReloadHint, Raylib.GetScreenHeight()), "Reload [R]");
+        }
+    }
+
+    /// <summary>
+    /// The messages over the crosshair (issues #1015, #1017), in full window resolution like the hints under it. The game
+    /// calls it only while no window lies over the picture.
+    /// </summary>
+    public static void DrawNotices(EventNotices notices)
+    {
+        var height = Raylib.GetScreenHeight();
+        if (notices.Kill is { } kill)
+        {
+            // Pale while it settles, then the gold of the experience bar.
+            var step = notices.KillPopStep;
+            DrawCentred(HudTextLines.KillNoticeAt(step, height), kill, step > 0 ? PaleGold : KillColor, 2);
+        }
+
+        if (notices.LevelUp is { } levelUp)
+        {
+            DrawCentred(HudTextLines.Of(HudText.LevelUpNotice, height), levelUp, PaleGold, 2);
         }
     }
 
@@ -227,15 +312,18 @@ internal sealed class HudView : IDisposable
     /// A short hint centred under the crosshair (issue #259), in full window resolution with a dark outline, large
     /// enough to catch the eye in a fight, on light walls and in the dark alike.
     /// </summary>
-    private static void DrawHint(HudTextLine line, string text)
+    private static void DrawHint(HudTextLine line, string text) => DrawCentred(line, text, HintColor, 1);
+
+    // Centred on the screen with a dark outline of outlinePx pixels, so it reads against any wall.
+    private static void DrawCentred(HudTextLine line, string text, Color color, int outlinePx)
     {
         var left = (Raylib.GetScreenWidth() / 2) - (PixelText.Measure(text, line.FontSize) / 2);
-        foreach (var (dx, dy) in new[] { (-1, 0), (1, 0), (0, -1), (0, 1) })
+        foreach (var (dx, dy) in new[] { (-1, 0), (1, 0), (0, -1), (0, 1), (1, 1) })
         {
-            PixelText.Draw(text, left + dx, line.Top + dy, line.FontSize, HintOutline);
+            PixelText.Draw(text, left + (dx * outlinePx), line.Top + (dy * outlinePx), line.FontSize, HintOutline);
         }
 
-        PixelText.Draw(text, left, line.Top, line.FontSize, HintColor);
+        PixelText.Draw(text, left, line.Top, line.FontSize, color);
     }
 
     /// <summary>
@@ -300,6 +388,7 @@ internal sealed class HudView : IDisposable
         HudTextColor.Second => _parts.TextSecond,
         HudTextColor.Pickup => _parts.TextPickup,
         HudTextColor.Hint => _parts.TextHint,
+        HudTextColor.Level => _parts.TextLevel,
         _ => _parts.TextMain,
     });
 
