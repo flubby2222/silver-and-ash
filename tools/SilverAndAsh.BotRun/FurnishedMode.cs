@@ -34,17 +34,31 @@ internal sealed class FurnishedMode
     /// <summary>--hall: the one hall to play instead of the random ones, or null.</summary>
     public string? Hall { get; private set; }
 
-    /// <summary>One kind of enemy: its body, how close a way must lead to the player, and when it has got to him.</summary>
-    internal sealed record Kind(
-        string Name, float Radius, float Height, bool CountsTurns, Func<Balance, float> Reach, Func<GameWorld, int, bool> HasArrived);
+    /// <summary>The kinds played: <see cref="Kinds"/> (a test puts in its own).</summary>
+    internal Kind[] Played { get; init; } = Kinds;
 
-    // A new kind of enemy is one more line here.
+    /// <summary>More turns than this are a finding: <see cref="MostTurns"/> (a test lowers it).</summary>
+    internal int AllowedTurns { get; init; } = MostTurns;
+
+    /// <summary>
+    /// One kind of enemy: its body, how it gets into the hall at its mark, how close a way must lead to the player, and
+    /// when it has got to him.
+    /// </summary>
+    internal sealed record Kind(
+        string Name, float Radius, float Height, bool CountsTurns, Func<Level, (int X, int Z)[], Level> Enter,
+        Func<Balance, float> Reach, Func<GameWorld, int, bool> HasArrived);
+
+    // A new kind of enemy is one more line here (a test is red as long as an enemy of the game has none).
     internal static readonly Kind[] Kinds =
     [
-        new("ghoul", BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height, true, Close(BodySizes.Ghoul.Radius), Hit),
-        new("bat", BodySizes.Bat.Radius, BodySizes.Bat.Height, false, Close(BodySizes.Bat.Radius), Hit),
-        new("warden", BodySizes.CryptWarden.Radius, BodySizes.CryptWarden.Height, true, Close(BodySizes.CryptWarden.Radius), Hit),
-        new("Gorm", BodySizes.Gorm.Radius, BodySizes.Gorm.Height, true, balance => balance.Gorm.StopDistance - 0.1f,
+        new("ghoul", BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height, true, (level, at) => level.WithEnemies(at, []),
+            Close(BodySizes.Ghoul.Radius), Hit),
+        new("bat", BodySizes.Bat.Radius, BodySizes.Bat.Height, false, (level, at) => level.WithEnemies([], at),
+            Close(BodySizes.Bat.Radius), Hit),
+        new("warden", BodySizes.CryptWarden.Radius, BodySizes.CryptWarden.Height, true, (level, at) => level.WithEnemies([], [], null, at),
+            Close(BodySizes.CryptWarden.Radius), Hit),
+        new("Gorm", BodySizes.Gorm.Radius, BodySizes.Gorm.Height, true, (level, at) => level.WithEnemies([], [], at),
+            balance => balance.Gorm.StopDistance - 0.1f,
             (world, _) => Play.Distance(world.Gorm!.Position, world.Player.Position) <= world.Balance.Gorm.StopDistance + 0.1f),
     ];
 
@@ -91,8 +105,13 @@ internal sealed class FurnishedMode
         var halls = Hall is null
             ? _seeds.Select(seed => (Seed: seed, Text: FurnishedHalls.Hall(seed, Density))).ToList()
             : [(Seed: _seeds[0], Text: Hall)];
-        var jobs = (from hall in halls from kind in Kinds select (hall.Seed, hall.Text, kind)).ToList();
-        var own = jobs.Select(_ => new Report()).ToList();
+        if (Hall is not null)
+        {
+            report.Count("one hall of --hall played, whatever the seeds");
+        }
+
+        var jobs = (from hall in halls from kind in Played select (hall.Seed, hall.Text, kind)).ToList();
+        var own = jobs.Select(_ => new Report(holdLines: true)).ToList();
         var lines = new string?[jobs.Count];
         var had = new bool[jobs.Count];
         System.Threading.Tasks.Parallel.For(0, jobs.Count, new ParallelOptions { MaxDegreeOfParallelism = Parallel }, i =>
@@ -111,7 +130,7 @@ internal sealed class FurnishedMode
             }
         }
 
-        foreach (var kind in Kinds)
+        foreach (var kind in Played)
         {
             var watched = jobs.Where((job, i) => job.kind == kind && had[i]).Any();
             report.Check(!watched && halls.Count >= EnoughHalls, $"furnished: the {kind.Name} had a way in none of {halls.Count} halls - the mode checks nothing for it");
@@ -131,6 +150,7 @@ internal sealed class FurnishedMode
         if (!FurnishedWay.Exists(world.Level, enemy.Body.Position, kind.Radius, kind.Height, player, kind.Reach(world.Balance)))
         {
             report.Count($"{kind.Name}: no way (skipped)");
+            report.Note($"seed {seed}: no way for the {kind.Name} (skipped)");
             return false;
         }
 
@@ -148,7 +168,7 @@ internal sealed class FurnishedMode
         }
 
         var at = enemy.Body.Position;
-        var turning = kind.CountsTurns && turns.Turns > MostTurns;
+        var turning = kind.CountsTurns && turns.Turns > AllowedTurns;
         if (!arrived || turning)
         {
             var what = arrived
@@ -165,15 +185,12 @@ internal sealed class FurnishedMode
     }
 
     // The world of one kind in the hall, where the enemy stands at its mark.
-    private static GameWorld World(string text, Kind kind)
+    internal static GameWorld World(string text, Kind kind)
     {
         var rows = text.Split('\n');
         var z = Array.FindIndex(rows, row => row.Any(IsEnemy));
         (int X, int Z)[] start = [(rows[z].IndexOfAny(['E', 'G', 'T']), z)];
-        (int X, int Z)[] none = [];
-        var level = LevelParser.Parse(WithoutEnemy(text)).WithEnemies(
-            kind.Name == "ghoul" ? start : none, kind.Name == "bat" ? start : none,
-            kind.Name == "Gorm" ? start : none, kind.Name == "warden" ? start : none);
+        var level = kind.Enter(LevelParser.Parse(WithoutEnemy(text)), start);
 
         // Gorm only walks: his charge and his throw would hide whether he finds his way.
         return new GameWorld(level, balance: Play.Balance with { Gorm = Play.Balance.Gorm with { NearRange = 0f, FarRange = 0f } });

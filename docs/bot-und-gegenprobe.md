@@ -98,12 +98,13 @@ Für die QC-Runde und vor Aufstellungen mit Props (#1479):
 dotnet run --project tools/SilverAndAsh.BotRun -c Release -- furnished --seeds 1..3000 --parallel 2
 ```
 
-Gemessen auf `main` (47e9afb8): 3 000 Hallen in etwa 100 s, 2 Befunde (Seeds 1706 und 1963, Gorm, #1510).
+Gemessen auf `main` (e3520334): 3 000 Hallen in etwa 45 s (stark belasteter Rechner: 100 s), 2 Befunde (Seeds 1706 und 1963, Gorm, #1510).
 
 - **Halle:** ummauertes Quadrat mit 6 bis 12 Zellen Seite, 3 bis 12 % der Zellen mit einem Prop, ein Spieler und die Startzelle des Gegners. Gleicher Seed gibt die gleiche Halle, dieselbe wie im Test `In_random_halls_every_enemy_comes_through`.
 - **Ablauf:** Ein Treffer weckt den Gegner, dann hat er 40 s. Ghul, Fledermaus und Wächter müssen den Spieler treffen, Gorm muss in seiner Halte-Entfernung stehen. Gorm läuft nur, ohne Ansturm und Wurf.
 - **Weg:** Gemeldet wird nur, wenn der Körper (mit 5 cm Luft je Seite) zu Fuß zum Spieler käme. Das rechnet der Modus selbst, ohne die Wegsuche des Spiels. Hallen ohne Weg stehen als „no way (skipped)“ im Zähler. Bei der Fledermaus zählt nur der Weg am Boden.
 - **Wenden:** mehr als 4 Kehrtwenden (über 120 Grad) auf dem Weg. Die Fledermaus kreist und zählt nicht.
+- **Übersprungen:** Hallen ohne Weg nennt eine `NOTE`-Zeile mit Seed.
 - **Befund:** nennt Seed, Gegner, Halle (Zeilen durch `/` getrennt, `E` = Gegner) und den Aufruf zum Nachstellen.
 
 | Schalter | Bedeutung | ohne Angabe |
@@ -122,6 +123,7 @@ dotnet run --project tools/SilverAndAsh.BotRun -c Release -- hunt --seeds 1..200
 
 - **Ablauf:** In der erzeugten Ebene eines Seeds startet ein Gegner (Ghul, starker Ghul, Gruftwächter, Fledermaus) 2 bis 4,5 m vom Teleporter, der Spieler höchstens 1,6 m davon, mit den Truhen der Ebene. Jeder Start wird zweimal gespielt: Der Spieler steht, oder er läuft erst 4 s (alle 20 Ticks in eine neue Richtung) und steht dann.
 - **Befund:** Der Gegner trifft in 90 s nicht, oder er wendet danach mehr als 4 Mal (Fledermaus zählt nicht) – und derselbe Start ohne Teleporter gelingt. Sonst zählt er als „fails without the teleporter too (skipped)“. Beim laufenden Spieler kann der Teleporter auch den Lauf ablenken; der Vergleich ist dort nur ungefähr.
+- **Plätze:** nie hinter einer Mauer vom Teleporter aus (sonst stünde der Gegner im Nachbarraum). Was übersprungen wird, nennt eine `NOTE`-Zeile mit Seed.
 - **Grenze:** Gorm jagt nicht mit, er passt nicht neben jeden Teleporter.
 
 | Schalter | Bedeutung | ohne Angabe |

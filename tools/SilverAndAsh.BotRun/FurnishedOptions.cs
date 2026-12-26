@@ -36,7 +36,7 @@ internal static class FurnishedOptions
 
     private static string? Density(FurnishedMode furnished, string value)
     {
-        if (!double.TryParse(value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var share) || share > 1)
+        if (!double.TryParse(value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var share) || !(share <= 1))
         {
             return $"--density takes the share of cells with a prop from 0 to 1, not '{value}'.";
         }

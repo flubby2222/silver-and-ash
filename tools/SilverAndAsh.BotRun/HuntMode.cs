@@ -43,11 +43,18 @@ internal sealed class HuntMode
 
     public int Parallel { get; set; } = 1;
 
+    /// <summary>The level of a seed, instead of one built from the templates (a test puts in its own).</summary>
+    internal Func<int, GeneratedLevel>? Levels { get; init; }
+
+    /// <summary>What plays one run: <see cref="Chase"/> (a test answers for itself).</summary>
+    internal Func<GameWorld, Start, Report, string, Outcome> Chaser { get; init; } = Chase;
+
     /// <summary>One kind of hunter: its body, how it gets into the level, and the balancing that makes it what it is.</summary>
     internal sealed record Hunter(
         string Name, float Radius, Func<Level, (int X, int Z), Level> Enter, Func<Balance, Balance> Balanced);
 
-    // A new kind of hunter is one more line here. Gorm is left out: he does not fit beside a teleporter everywhere.
+    // A new kind of hunter is one more line here (a test is red as long as an enemy of the game has none). Gorm is left
+    // out: he does not fit beside a teleporter everywhere.
     internal static readonly Hunter[] Hunters =
     [
         new("ghoul", BodySizes.Ghoul.Radius, (level, at) => level.WithEnemies([at], []), balance => Ghouls(balance, strong: false)),
@@ -75,15 +82,17 @@ internal sealed class HuntMode
     /// <summary>After the last seed: hunts in every level and reports in the order of the seeds.</summary>
     public void PlayAndPrint(Report report)
     {
-        var zero = new LevelZero(_templates ?? throw new InvalidOperationException("The hunt has no room templates."));
-        var own = _seeds.Select(_ => new Report()).ToList();
+        var build = Levels ?? FromTemplates(new LevelZero(_templates ?? throw new InvalidOperationException("The hunt has no room templates.")));
+        var own = _seeds.Select(_ => new Report(holdLines: true)).ToList();
         System.Threading.Tasks.Parallel.For(0, _seeds.Count, new ParallelOptions { MaxDegreeOfParallelism = Parallel }, i =>
         {
             own[i].Section("hunt");
-            own[i].Try($"seed {_seeds[i]} hunt", () => InLevel(zero.Build(_seeds[i], Play.Balance), _seeds[i], own[i]));
+            own[i].Try($"seed {_seeds[i]} hunt", () => InLevel(build(_seeds[i]), _seeds[i], own[i]));
         });
         own.ForEach(report.Absorb);
     }
+
+    private static Func<int, GeneratedLevel> FromTemplates(LevelZero zero) => seed => zero.Build(seed, Play.Balance);
 
     /// <summary>Every try of every kind of hunter in <paramref name="level"/>, standing and walking.</summary>
     internal void InLevel(GeneratedLevel level, int seed, Report report)
@@ -91,6 +100,7 @@ internal sealed class HuntMode
         if (level.Teleporters?.FirstOrDefault(plan => plan.Site == Site) is not { } plan)
         {
             report.Count($"no {Site} teleporter (skipped)");
+            report.Note($"seed {seed}: no {Site} teleporter (skipped)");
             return;
         }
 
@@ -105,6 +115,7 @@ internal sealed class HuntMode
                     || FreeSpot(level, world, random, middle, NearestStart, FarthestStart, hunter.Radius) is not { } enemy)
                 {
                     report.Count($"{hunter.Name}: no free place (skipped)");
+                    report.Note($"seed {seed} try {attempt}: no free place for the {hunter.Name} (skipped)");
                     continue;
                 }
 
@@ -122,13 +133,18 @@ internal sealed class HuntMode
     {
         var how = start.Walking ? "walking" : "standing";
         var context = $"seed {seed} hunt {hunter.Name} {how} try {attempt}";
-        var outcome = Chase(World(level, plan, hunter, seed, teleporter: true), start, report, context);
+        var outcome = Chaser(World(level, plan, hunter, seed, teleporter: true), start, report, context);
         var (skipped, what) = Verdict(
             outcome, countsTurns: hunter.Name != "bat",
-            () => Chase(World(level, plan, hunter, seed, teleporter: false), start, report, $"{context} without teleporter"));
+            () => Chaser(World(level, plan, hunter, seed, teleporter: false), start, report, $"{context} without teleporter"));
         if (what is null)
         {
             report.Count($"{hunter.Name} {how}: {(skipped ? "fails without the teleporter too (skipped)" : "hit the player")}");
+            if (skipped)
+            {
+                report.Note($"{context}: fails without the teleporter too (skipped)");
+            }
+
             return;
         }
 
@@ -199,7 +215,8 @@ internal sealed class HuntMode
         return new Outcome(null, turns.Turns, enemy.Body.Position);
     }
 
-    // A spot at floor height of the teleporter, from least to most metres from its middle, free of walls and chests.
+    // A spot at floor height of the teleporter, from least to most metres from its middle, free of walls and chests and
+    // not behind a wall (that would be the room next door, where the teleporter plays no part).
     private static Vector3? FreeSpot(
         GeneratedLevel level, GameWorld world, Random random, Vector3 middle, float least, float most, float radius)
     {
@@ -210,7 +227,7 @@ internal sealed class HuntMode
             var spot = middle + new Vector3(MathF.Sin(angle) * far, 0f, MathF.Cos(angle) * far);
             var cell = world.Level.CellAt(spot);
             if (!cell.IsSolid && MathF.Abs(cell.FloorHeight - middle.Y) <= 0.01f
-                && !CharacterCollision.Overlaps(world.Level, spot, radius)
+                && !CharacterCollision.Overlaps(world.Level, spot, radius) && !BehindAWall(world.Level, middle, spot)
                 && !(level.Chests ?? []).Any(chest => Play.Distance(level.Level.CellCenter(chest.X, chest.Z), spot) < radius + ByTheChest))
             {
                 return spot;
@@ -218,5 +235,20 @@ internal sealed class HuntMode
         }
 
         return null;
+    }
+
+    /// <summary>True if the straight line on the ground between the two runs through a wall cell.</summary>
+    internal static bool BehindAWall(Level level, Vector3 from, Vector3 to)
+    {
+        var samples = (int)MathF.Ceiling(Play.Distance(from, to) / 0.1f);
+        for (var i = 1; i <= samples; i++)
+        {
+            if (level.CellAt(Vector3.Lerp(from, to, (float)i / samples)).IsSolid)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
