@@ -205,6 +205,30 @@ public class RoomHeightTests
     }
 
     [Theory]
+    [MemberData(nameof(EveryHeight))]
+    public void The_wall_pieces_fit_under_the_ceiling_at_every_height(float height)
+    {
+        // Issue #1543 came after #1405: the pieces in the walls of level 0 are picked by the clear height of their wall.
+        var zero = new LevelZero(WithHeights(_ => height));
+        var pieces = 0;
+
+        for (var seed = 1; seed <= Seeds; seed++)
+        {
+            var generated = zero.Build(seed, Balance.Default);
+            foreach (var tile in WallTilePlacement.Place(generated))
+            {
+                var cell = generated.Level[tile.X, tile.Z];
+                Assert.True(
+                    tile.Shape.Top <= cell.CeilingHeight - cell.FloorHeight,
+                    string.Create(CultureInfo.InvariantCulture, $"{tile} reaches through a ceiling of {cell.CeilingHeight} m."));
+                pieces++;
+            }
+        }
+
+        Assert.True(pieces > 0, "No wall piece was placed at all.");
+    }
+
+    [Theory]
     [InlineData("combat/height-35.txt")]
     [InlineData("combat/height-45.txt")]
     [InlineData("combat/height-60.txt")]
