@@ -155,45 +155,45 @@ Alle Werte sind **vorläufig**, kein vorhandener Wert ist geändert. Bei der vol
 
 | Gegner, Waffe | blind, gleichmäßig | blind, ungleichmäßig | Stern +0,20 | +0,25 | +0,30 | +0,20 mit Aufschlag | +0,25 mit Aufschlag | +0,30 mit Aufschlag |
 |---|---|---|---|---|---|---|---|---|
-| Ghul, Silberklinge | 22 % | 15 % | 99 % | 90 % | 55 % | 90 % | 55 % | 14 % |
-| Ghul, Keule | 0 % | 1 % | 99 % | 88 % | 56 % | 88 % | 56 % | 13 % |
-| Ghul, Jagdaxt | 86 % | 38 % | 100 % | 89 % | 55 % | 89 % | 55 % | 14 % |
-| Ghul, Peitsche | 87 % | 16 % | 99 % | 89 % | 55 % | 89 % | 55 % | 13 % |
-| Ghul-Variante, Silberklinge | 98 % | 21 % | 99 % | 89 % | 55 % | 89 % | 55 % | 14 % |
-| Ghul-Variante, Keule | 93 % | 43 % | 99 % | 89 % | 54 % | 89 % | 54 % | 13 % |
-| Ghul-Variante, Jagdaxt | 29 % | 26 % | 99 % | 89 % | 55 % | 89 % | 55 % | 14 % |
-| Ghul-Variante, Peitsche | 88 % | 21 % | 99 % | 89 % | 55 % | 89 % | 55 % | 13 % |
-| Gruftwächter, Silberklinge | 13 % | 7 % | 100 % | 90 % | 56 % | 90 % | 56 % | 14 % |
-| Gruftwächter, Keule | 11 % | 13 % | 100 % | 91 % | 58 % | 91 % | 58 % | 14 % |
-| Gruftwächter, Jagdaxt | 13 % | 15 % | 100 % | 90 % | 57 % | 90 % | 57 % | 14 % |
-| Gruftwächter, Peitsche | 11 % | 11 % | 100 % | 90 % | 55 % | 90 % | 55 % | 14 % |
+| Ghul, Silberklinge | 25 % | 10 % | 99 % | 89 % | 55 % | 89 % | 55 % | 14 % |
+| Ghul, Keule | 0 % | 1 % | 99 % | 88 % | 55 % | 88 % | 55 % | 13 % |
+| Ghul, Jagdaxt | 19 % | 42 % | 100 % | 89 % | 55 % | 89 % | 55 % | 13 % |
+| Ghul, Peitsche | 24 % | 32 % | 100 % | 90 % | 55 % | 90 % | 55 % | 13 % |
+| Ghul-Variante, Silberklinge | 17 % | 27 % | 99 % | 89 % | 55 % | 89 % | 55 % | 13 % |
+| Ghul-Variante, Keule | 93 % | 46 % | 99 % | 89 % | 54 % | 89 % | 54 % | 12 % |
+| Ghul-Variante, Jagdaxt | 25 % | 28 % | 99 % | 89 % | 55 % | 89 % | 55 % | 14 % |
+| Ghul-Variante, Peitsche | 35 % | 30 % | 100 % | 90 % | 55 % | 90 % | 55 % | 13 % |
+| Gruftwächter, Silberklinge | 14 % | 8 % | 99 % | 90 % | 56 % | 90 % | 56 % | 14 % |
+| Gruftwächter, Keule | 12 % | 16 % | 100 % | 91 % | 58 % | 91 % | 58 % | 14 % |
+| Gruftwächter, Jagdaxt | 11 % | 13 % | 100 % | 91 % | 56 % | 91 % | 56 % | 14 % |
+| Gruftwächter, Peitsche | 20 % | 13 % | 100 % | 90 % | 56 % | 90 % | 56 % | 14 % |
 
-- **Warum 0,3 s:** Wer 0,25 s nach dem Stern loslässt, trifft mit Bildschirm und Maus in gut der Hälfte der Fälle, mit 0,20 s in neun von zehn. Mit einem Fenster von 0,25 s waren es ohne den Aufschlag schon nur 54 bis 58 %, mit ihm wären es 13 bis 14 %.
-- **Ungeladenes Schnellschlagen kontert nie.** Blind mit halber Aufladung gelingt in ungleichmäßigem Takt zwischen 1 und 43 % der Schläge, gegen den Gruftwächter 7 bis 15 %.
-- **Für die Balancing-Runde (#1088):** Ein völlig gleichmäßiger Takt fällt in einzelnen Paarungen mit dem des Gegners zusammen und kontert dann bis zu 98 % der Schläge. Das gilt für lange Kämpfe; ein echter Ghul stirbt nach ein bis zwei Treffern.
+- **Warum 0,3 s:** Wer 0,25 s nach dem Stern loslässt, trifft mit Bildschirm und Maus in gut der Hälfte der Fälle, mit 0,20 s in neun von zehn. Mit einem Fenster von 0,25 s waren es ohne den Aufschlag schon nur 54 bis 58 %, mit ihm wären es 12 bis 14 %.
+- **Ungeladenes Schnellschlagen kontert nie.** Blind mit halber Aufladung gelingt in ungleichmäßigem Takt zwischen 1 und 46 % der Schläge, gegen den Gruftwächter 8 bis 16 %.
+- **Für die Balancing-Runde (#1088):** Ein völlig gleichmäßiger Takt fällt in einzelnen Paarungen mit dem des Gegners zusammen und kontert dann bis zu 93 % der Schläge (Ghul-Variante mit Keule). Welche Paarung das trifft, hängt an wenigen Ticks: Seit der Gegner erst beim Ankommen der Waffe losfliegt, sind es andere als vorher. Das gilt für lange Kämpfe; ein echter Ghul stirbt nach ein bis zwei Treffern.
 
 *Was bringt er im Kampf?* Sekunden bis zum Tod / erlittene Treffer / Konter je Kampf, 10 Zweikämpfe je Zelle. „Schnell“ schlägt ohne Aufladung, „halb“ mit halber, „voll“ mit voller Aufladung, sobald der Gegner in Reichweite ist; „Stern“ hält den Schlag und lässt 0,20 s nach dem Stern los.
 
 | Gegner, Waffe | schnell | halb | voll | Stern |
 |---|---|---|---|---|
-| Ghul, Silberklinge | 1,9 s / 1 / 0 | 2,0 s / 0 / 0 | 2,5 s / 1 / 0 | 3,3 s / 0 / 1 |
+| Ghul, Silberklinge | 1,9 s / 1 / 0 | 2,0 s / 0 / 0 | 2,5 s / 1 / 0 | 3,4 s / 0 / 1 |
 | Ghul, Keule | 1,8 s / 0 / 0 | 1,2 s / 0 / 0 | 1,2 s / 0 / 0 | 1,7 s / 0 / 0 |
 | Ghul, Jagdaxt | 1,9 s / 1 / 0 | 1,1 s / 0 / 0 | 1,2 s / 0 / 0 | 1,7 s / 0 / 0 |
-| Ghul, Peitsche | 1,8 s / 1 / 0 | 1,8 s / 1 / 0 | 2,8 s / 1 / 0 | 4,1 s / 1 / 1 |
-| Ghul-Variante, Silberklinge | 3,6 s / 2 / 0 | 3,8 s / 0 / 2 | 5,3 s / 4 / 0 | 8,2 s / 3 / 3 |
-| Ghul-Variante, Keule | 3,8 s / 1 / 0 | 3,5 s / 1 / 0 | 4,3 s / 2 / 0 | 6,3 s / 2 / 2 |
-| Ghul-Variante, Jagdaxt | 3,5 s / 2 / 0 | 2,5 s / 1 / 0 | 3,3 s / 2 / 0 | 3,8 s / 1 / 1 |
-| Ghul-Variante, Peitsche | 4,0 s / 3 / 0 | 4,2 s / 3 / 0 | 4,5 s / 2 / 0 | 6,3 s / 2 / 2 |
-| Gruftwächter, Silberklinge | 35,2 s / 12 / 0 | 48,9 s / 9,5 / 9,7 | 57,6 s / 21 / 0 | 103,7 s / 7 / 37 |
-| Gruftwächter, Keule | 37,9 s / 13 / 0 | 43,6 s / 11 / 5 | 63,7 s / 17 / 5 | 101,2 s / 8 / 29 |
-| Gruftwächter, Jagdaxt | 34,0 s / 12 / 0 | 37,6 s / 13 / 0 | 39,8 s / 12 / 3 | 80,5 s / 13 / 18 |
-| Gruftwächter, Peitsche | 44,3 s / 16 / 0 | 52,8 s / 14,6 / 5 | 58,2 s / 12 / 12 | 90,9 s / 0 / 33 |
+| Ghul, Peitsche | 1,8 s / 1 / 0 | 1,8 s / 1 / 0 | 2,8 s / 1 / 0 | 4,3 s / 1 / 1 |
+| Ghul-Variante, Silberklinge | 3,6 s / 2 / 0 | 3,8 s / 1 / 1 | 5,3 s / 4 / 0 | 8,7 s / 3 / 3 |
+| Ghul-Variante, Keule | 3,8 s / 1 / 0 | 3,5 s / 1 / 0 | 4,3 s / 2 / 0 | 6,5 s / 2 / 2 |
+| Ghul-Variante, Jagdaxt | 3,5 s / 2 / 0 | 2,5 s / 1 / 0 | 3,3 s / 2 / 0 | 4,0 s / 1 / 1 |
+| Ghul-Variante, Peitsche | 4,0 s / 3 / 0 | 4,2 s / 3 / 0 | 4,5 s / 2 / 0 | 6,8 s / 2 / 2 |
+| Gruftwächter, Silberklinge | 35,2 s / 12 / 0 | 48,9 s / 14,9 / 3,1 | 57,6 s / 21 / 0 | 109,3 s / 7 / 37 |
+| Gruftwächter, Keule | 37,9 s / 13 / 0 | 48,6 s / 10 / 8 | 64,1 s / 17 / 5 | 106,3 s / 9 / 29 |
+| Gruftwächter, Jagdaxt | 34,0 s / 12 / 0 | 37,6 s / 13 / 0 | 39,8 s / 10 / 5 | 53,9 s / 3 / 18 |
+| Gruftwächter, Peitsche | 44,3 s / 16 / 0 | 52,8 s / 11 / 6,4 | 58,2 s / 15 / 7 | 99,2 s / 0 / 33 |
 
-- **Der Konter spart Treffer, nicht Zeit.** Wer beim Gruftwächter nur auf den Stern schlägt, braucht gut doppelt bis dreimal so lang wie mit schnellen Schlägen; er nimmt dafür mit Klinge und Keule rund zwei Fünftel weniger Treffer und mit der Peitsche keinen. Mit der Jagdaxt spart er keine: Vermutlich lädt sie zu langsam für jede Ankündigung.
+- **Der Konter spart Treffer, nicht Zeit.** Wer beim Gruftwächter nur auf den Stern schlägt, braucht rund anderthalb- bis dreimal so lang wie mit schnellen Schlägen; er nimmt dafür mit Klinge und Keule 5 und 4 Treffer weniger, mit der Jagdaxt 3 statt 12 und mit der Peitsche keinen.
 - **Beim Ghul lohnt er sich nur mit der Klinge** (kein Treffer statt einem); mit Keule und Jagdaxt ist er nach einem vollen Schlag ohnehin tot.
 - **Ohne Konter bleibt beim Gruftwächter alles wie vorher** (Entscheidung der Leitung vom 26.12.2026, vorläufig): Kein Schlag schiebt ihn, auch nicht die voll aufgeladene Keule.
 
-**Taumelzeit** (`tools/stagger-uptime.cs`): Gegenüber der Messung zu #1086 ändern sich beim Ghul nur zwei Zellen der Peitsche, 16 % → 23,5 % bei halber und 16,7 % → 17 % bei drei Vierteln Aufladung. Halb aufgeladen fällt der gleichmäßige Takt dieser Messung oft ins Fenster, und ein Konter hält sich nicht an die Schonzeit. Gorm und die anderen Waffen: gleiche Zahlen.
+**Taumelzeit** (`tools/stagger-uptime.cs`), gegenüber der Messung zu #1086: Beim Ghul ändert sich nur die Peitsche, bei halber Aufladung 16 % → 67,1 %, bei drei Vierteln 16,7 % → 17,3 %, bei voller 16,8 % → 27,2 %. Halb aufgeladen fällt der völlig gleichmäßige Takt dieser Messung fast immer ins Fenster (48,4 Taumeln auf 48,7 Schläge je Minute), und ein Konter hält sich nicht an die Schonzeit. Bevor der Gegner erst beim Ankommen der Waffe losflog, waren es bei halber Aufladung 23,5 %. Mit 0,04 s Streuung kontert dieselbe Paarung im Zweikampf nur 24 % der Schläge; für #1088 bleibt das zu prüfen. Gorm und die anderen Waffen: gleiche Zahlen.
 
 **Report und Bot-Läufe** (Stand der ersten Fassung, nicht wiederholt): Der Balance-Report war vorher und nachher gleich (200 Seeds); er rechnet keine Trefferzustände ein. Der Bot lädt nicht gezielt auf, seine Läufe sagen also nichts über den Konter; dafür ist der Zweikampf da.
 
