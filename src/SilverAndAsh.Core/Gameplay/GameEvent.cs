@@ -88,6 +88,13 @@ public sealed record MeleeChargeDropped(int PlayerId) : GameEvent, IPlayerSound;
 public sealed record MeleePulled(int TargetId, int PlayerId, WeaponKind Weapon, float Distance) : GameEvent;
 
 /// <summary>
+/// A charged blow of player <paramref name="PlayerId"/> with the melee weapon <paramref name="Weapon"/> made enemy
+/// <paramref name="TargetId"/> stagger (issue #1086, <see cref="Stagger"/>). Once per stagger, in the same tick after the
+/// enemy's hit events; <see cref="GameEvent.Place"/> is where the enemy was then. Nothing is heard or drawn from it yet.
+/// </summary>
+public sealed record EnemyStaggered(int TargetId, int PlayerId, WeaponKind Weapon) : GameEvent;
+
+/// <summary>
 /// Player <paramref name="PlayerId"/> fired the ranged weapon <paramref name="Weapon"/> (the pistol unless said
 /// otherwise) from <paramref name="Origin"/> (the eyes) in <paramref name="Direction"/> - with consecrated ammunition if
 /// <paramref name="Consecrated"/>. The shooter hears it in the middle, every other player from where it was fired

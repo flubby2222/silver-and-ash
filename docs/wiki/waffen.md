@@ -81,9 +81,13 @@ Jeder Treffer mit der **anderen** Hand (Nah- oder Fernkampf) zählt die Kombo ei
 
 `DamageRules.Standard` multipliziert für jeden Treffer diese Regeln, in dieser Liste (Reihenfolge für das Ergebnis unerheblich, da alles Multiplikation ist): Aufladung (nur Nahkampf, je Waffe), Schadens-Boon (`balance:boons.damage` je gewähltem Boon, addiert: dreimal gewählt ist +15 %, nicht 1,05 hoch 3), Markiert (`balance:statusEffects.marked.bonus`), Krit-Schaden bei Kopftreffern (Spielerwert samt Boons und Hunter's Eye), und der Schutz des Gruftwächters von vorn (`balance:cryptWarden.frontDamageFactor`). Das Ergebnis wird gerundet (halbe Punkte nach oben) und ist, wenn überhaupt Schaden vorgesehen war, mindestens 1 ([DamageRules.Calculate](../../src/SilverAndAsh.Core/Gameplay/Damage.cs)). Die Flamme des Statuseffekts Cleansing Flame läuft durch dieselbe Rechnung, ohne Krit- und Aufladungsbonus und ohne den Schutz des Gruftwächters ([GameWorld.GuardAgainst](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs)).
 
+## Taumeln durch Aufladung (ist so)
+
+Je weiter ein Nahkampfschlag aufgeladen ist, desto wahrscheinlicher bringt er den Getroffenen kurz ins Taumeln: Die Chance ist die Aufladung selbst, für Klinge, Keule, Jagdaxt und Peitsche gleich. Fernwaffen lösen es nie aus. Dauer und Schonzeit: [Trefferzustände](trefferzustaende.md).
+
 ## Geplant (nicht im Spiel)
 
-Aus [docs/design/trefferzustaende.md](../design/trefferzustaende.md): Taumeln durch Aufladung, Konter, Wandschaden beim Schleudern; Einzelheiten und Issue-Nummern in [Trefferzustände](trefferzustaende.md).
+Aus [docs/design/trefferzustaende.md](../design/trefferzustaende.md): Konter, Wandschaden beim Schleudern; Einzelheiten und Issue-Nummern in [Trefferzustände](trefferzustaende.md).
 
 ## Ungeprüft
 
