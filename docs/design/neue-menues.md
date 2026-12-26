@@ -48,6 +48,7 @@ Inhalt, Aufteilung, Größe und Platz der Tafel (in den Breiten oben), Zahl der 
 | Liste mit Lanze, Hinweis, Lebensfenster | `Blocks.List`, `Blocks.Hint`, `Blocks.Life` | `menue_tafel.py` (Lanze, Lebensfenster) |
 | Nischen mit Blättern | `MenuLayout.NicheGrid`, `ItemPicture`, `ItemTopRow`, `ItemIn`, `ScrollItems`; `MenuArt.DrawSprite` | `menue_tafel.py` (`NICHES`) |
 | Schaufenster | `MenuLayout.DetailWindow`, `Window`; `MenuArt.DrawSprite` | `menue_tafel.py` (`SHRINE_WINDOW`) |
+| Blätterleiste | `MenuLayout.ScrollBar` (Rechnung), `MenuArt.DrawScrollBar` | – |
 | Drehende Modelle | `HudView.RenderWeaponTiles` (vor dem Zeichnen), `DrawPieceTile`, `DrawWeaponTile`, `DrawWindowPicture` | Modelle aus `tools/models/` |
 | Zeichnen | `MenuArt.Draw`, `DrawText`, `DrawSprite`, `Shade` | – |
 | Eingabe | `MenuView.Update(picture.Rows, canvas, out step)` | – |
@@ -76,7 +77,6 @@ Das gibt es heute nur im Inventar oder in einem einzelnen Fenster. Es wird herau
 
 | Heute | Was | Wohin |
 | --- | --- | --- |
-| `InventoryWindow.DrawScrollBar`, `BarTrack`, `BarThumb` | Blätterleiste | `MenuArt` |
 | `MenuLayout.TurnItems`, `ItemArea`, `ScrollBar` | verlangen eine `EquipmentPage` | Nischen als Liste |
 | `InventoryWindow.DrawItemNiche`, `DrawWeaponNiche`, `DrawTierLine` | Nische mit Bild, Zeichen, Anzahl und Stufenstrich | `MenuArt` |
 | `InventoryWindow.ItemPicture` | doppelt zu `MenuLayout.ItemPicture` | auf den Baustein umstellen |

@@ -219,8 +219,10 @@ map-travel | ticks 1 menu None ---I- | The map page with every teleporter found:
 map-travel-sealed | ticks 1 menu None ---I- | The map page in a sealed combat room: the teleporters greyed, the line says why not (issue #980).
 menu-title | ticks 1 menu Title ----- | The title screen: Start, Settings, Quit (issue #349).
 menu-pause | ticks 1 menu Pause ----- | The pause menu (Esc) over a run: Resume, Settings, Back to title, Quit (issue #349).
-menu-settings | ticks 1 menu Settings ----- | The settings opened from the pause menu: sensitivity, three volumes, window or full screen (issue #349).
+menu-settings | ticks 1 menu Settings ----- | The settings opened from the pause menu, the list at its top (issues #349, #1030).
 menu-settings-gif | ticks 1 menu Settings ----- | The settings with the notice after F9 (issue #1436).
+menu-settings-middle | ticks 1 menu Settings ----- | The settings with a row in the middle selected: Hit-stop (issue #1030).
+menu-settings-end | ticks 1 menu Settings ----- | The settings turned to their end, the last one above "Back" selected (issue #1030).
 menu-quit | ticks 1 menu Quit ----- | The question before quitting, asked from the pause menu: Cancel, Quit (issues #349, #371).
 menu-sample | ticks 1 menu Sample ----- | The sample page of the menu Bausteine (issue #1669): heading, list, niches scrolled by a row, the window for the chosen piece.
 menu-end | ticks 1 menu End ----- | The end screen of a lost run with every line, the fight against Gorm too (issue #1436).

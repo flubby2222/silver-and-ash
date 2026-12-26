@@ -47,8 +47,8 @@ public class MenuStyleGuardTests
     [
         ("Rendering/BoonWindow.cs", Frame, 9, OldBoons),
         ("Rendering/BoonWindow.cs", Colour, 26, OldBoons),
-        ("Rendering/InventoryWindow.cs", Frame, 3, Shrine),
-        ("Rendering/InventoryWindow.cs", Colour, 3, Shrine),
+        ("Rendering/InventoryWindow.cs", Frame, 1, Shrine),
+        ("Rendering/InventoryWindow.cs", Colour, 1, Shrine),
         ("Rendering/TravelWindow.cs", Frame, 11, Map),
         ("Rendering/TravelWindow.cs", Colour, 9, Map),
         ("Rendering/MapView.cs", Frame, 23, OldMap),
