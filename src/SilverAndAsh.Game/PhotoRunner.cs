@@ -318,6 +318,7 @@ internal sealed class PhotoRunner
         titleMenu.Open();
         escMenu.Open();
         settingsMenu.Open();
+        settingsMenu.Selected = setup.SettingsSelected;
         quitMenu.Open();
         var menuPage = setup.Menu switch
         {
