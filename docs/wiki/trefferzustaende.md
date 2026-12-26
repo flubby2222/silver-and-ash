@@ -68,7 +68,7 @@ Issue #1087, alle Werte vorläufig. Was einen Schlag zum Konter macht, steht in 
 - **Aufladung:** ab `balance:counter.minCharge` (Stand: die Hälfte) gelingt der Konter im Fenster immer, darunter nie. Gewürfelt wird nicht. Nur Nahkampf; Fernwaffen und die Combo kontern nicht.
 - **Keine Wartezeit:** Ein Konter gelingt auch in der Schonzeit eines früheren Taumelns und mehrmals hintereinander, sobald der Gegner neu ankündigt.
 - **Stern:** Genau wenn das Fenster öffnet, blitzt in den Augen des Gegners ein Stern auf ([CounterStar.cs](../../src/SilverAndAsh.Core/Presentation/CounterStar.cs), gezeichnet von [CounterStarView.cs](../../src/SilverAndAsh.Game/Rendering/CounterStarView.cs)). Er springt auf volle Größe und schrumpft in harten Stufen, bis das Fenster schließt. Bild und Regel fragen dasselbe `CounterWindow` ab. Das rote Leuchten davor gibt es nicht mehr ([Archiv](../../design/archiv/code/konter-augen-1087/LIESMICH.md)).
-- **Wirkung:** Das Loslassen entscheidet: In diesem Tick bricht der Angriff ab und kommt nicht mehr. Der Gegner steht, bis die Waffe im Bild ankommt (`SwingTiming`, dieselbe Quelle wie im Bild; Stand: Keule 4, Jagdaxt 8, Silberklinge 9, Peitsche 15 Ticks). Bis dahin verletzen ihn andere Treffer, verschieben ihn aber nicht; stirbt er vorher, fliegt er nicht. Dann fliegt er vom Angreifer weg und taumelt nach der Landung seine volle Zeit. Danach kündigt er neu an, mit voller Vorwarnzeit.
+- **Wirkung:** Das Loslassen entscheidet: In diesem Tick bricht der Angriff ab und kommt nicht mehr. Der Gegner steht, bis die Waffe im Bild ankommt (`SwingTiming`, dieselbe Quelle wie im Bild; Stand: Keule 4, Jagdaxt 8, Silberklinge 9, Peitsche 15 Ticks). Bis dahin verletzen ihn andere Treffer, verschieben ihn aber nicht; stirbt er vorher an etwas anderem, fliegt er nicht, und `CounterLanded` entfällt. Dann fliegt er vom Angreifer weg und taumelt nach der Landung seine volle Zeit. Danach kündigt er neu an, mit voller Vorwarnzeit.
 
 | Gegner | Was abbricht | Flug (Stand) |
 | --- | --- | --- |
@@ -80,6 +80,7 @@ Issue #1087, alle Werte vorläufig. Was einen Schlag zum Konter macht, steht in 
 
 - **Weite:** `balance:counter.knockback` (Stand: 3 m) in `balance:counter.knockbackTime` (Stand: 0.25 s), für alle Nahkampfwaffen gleich, mal Faktor des Gegners. Stößt die Waffe selbst weiter (die voll aufgeladene Keule: 6 m), gilt ihr Wert mit ihrer Dauer; beides addiert sich nicht. Wände halten den Flug auf.
 - **Peitsche:** Beim Konter schleudert sie den Gegner erst weg und zieht ihn heran, sobald der Flug vorbei ist (`PullTheHurled`); `MeleePulled` kommt dann erst in diesem Tick. Wen sie sonst nicht zieht (Gruftwächter), den schleudert sie nur.
+- **Tödlicher Konter:** Ob das Fenster offen ist und die Aufladung reicht, zählt vor dem Schaden. Stirbt der Gegner an diesem Schlag, kommen beide Ereignisse trotzdem: `EnemyCountered` nach Treffer und Tod, ohne `EnemyStaggered`, und `CounterLanded`, wenn die Waffe ankommt. Es gibt dann keinen Flug, kein Taumeln und kein Heranziehen.
 - **Ereignisse:** `EnemyCountered` (Gegner, Spieler, Waffe, Ort) beim Loslassen, einmal je Konter, direkt nach `EnemyStaggered`. `CounterLanded` (dazu Treffpunkt und Flugrichtung) in dem Tick, in dem die Waffe ankommt und der Flug beginnt.
 
 ### Zurückschleudern
