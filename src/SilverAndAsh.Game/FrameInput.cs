@@ -25,8 +25,10 @@ internal sealed class FrameInput
     private float boonOpenSeconds;
     private Boon? chosenBoon;
 
-    // The chosen destination of the teleporters waits for the next tick, like a chosen bonus.
+    // The chosen destination of the teleporters waits for the next tick, like a chosen bonus - from the window at a
+    // teleporter and from the map page (issue #980).
     private int? travelTo;
+    private int? travelFromMapTo;
 
     // The menu with the map page (Tab) and the equipment page (G): Core keeps which page is open; the key waits for the
     // next tick, like a chosen bonus.
@@ -138,6 +140,7 @@ internal sealed class FrameInput
         UpdateBoonWindow(escClosedOverlay);
         UpdatePlayerMenu(escClosedOverlay, playerMenuOpen);
         UpdateTravelWindow(escClosedOverlay);
+        UpdateMapTravel(escClosedOverlay);
 
         ItemRow = inventoryOpen ? ItemRow : 0;
         if (inventoryOpen && !Frozen)
@@ -156,11 +159,12 @@ internal sealed class FrameInput
         {
             ChooseBoon = chosenBoon, Interact = interactPressed, Paused = Frozen,
             SelectSlot = slotChosen, CycleSlot = Math.Sign(wheelSteps),
-            PressMenu = menuKey, TeleportTo = travelTo,
+            PressMenu = menuKey, TeleportTo = travelTo, TravelFromMapTo = travelFromMapTo,
         };
         tickInput = menus.Settings.Applied(tickInput);   // the player's setting goes in as input (issue #1579)
         chosenBoon = null;
         travelTo = null;
+        travelFromMapTo = null;
         menuKey = null;
         interactPressed = false;
         slotChosen = null;
@@ -226,6 +230,23 @@ internal sealed class FrameInput
         {
             // Under another window, the menu or the end screen it closes - so it never stays over a new run.
             TravelWindow.Close();
+        }
+    }
+
+    // Travel from the map page (issue #980): while it is shown and nothing lies over it.
+    private void UpdateMapTravel(bool escClosedOverlay)
+    {
+        if (Frozen || BoonOpen || escClosedOverlay || session.Player.Menu.Page != PlayerMenuPage.Map)
+        {
+            TravelWindow.Map.Close();
+            return;
+        }
+
+        var chosen = TravelWindow.Map.Update(session.GameWorld, session.Player, Raylib.GetFrameTime(), out var closeAsked);
+        travelFromMapTo ??= chosen;
+        if (closeAsked)
+        {
+            menuKey ??= MenuKey.Close;
         }
     }
 }

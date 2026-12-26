@@ -1,15 +1,26 @@
 # PreToolUse hook for Edit and Write.
 # Blocks (exit code 2) edits that would weaken tests or touch the Obsidian settings.
+# Input that cannot be read and any error in this script block too (#1691).
 # Keep this file ASCII-only: Windows PowerShell 5.1 reads scripts without BOM as ANSI.
 
-[Console]::InputEncoding = New-Object System.Text.UTF8Encoding $false
-$data = [Console]::In.ReadToEnd().TrimStart([char]0xFEFF) | ConvertFrom-Json
+# Without this an error would leave the script running or end it with exit code 0, which means allowed.
+trap {
+    [Console]::Error.WriteLine("Blocked: guard-edit could not check this call ($($_.Exception.Message -replace '\s+', ' ')).")
+    exit 2
+}
+
+# The raw stream, see guard-shell.ps1.
+$reader = New-Object IO.StreamReader([Console]::OpenStandardInput(), (New-Object System.Text.UTF8Encoding $false), $false)
+$data = $reader.ReadToEnd().TrimStart([char]0xFEFF) | ConvertFrom-Json
 
 function Block([string]$message) {
     [Console]::Error.WriteLine($message)
     exit 2
 }
 
+if ($data.tool_input -isnot [Management.Automation.PSCustomObject] -or -not $data.tool_input.PSObject.Properties['file_path']) {
+    throw 'the input has no tool_input.file_path'
+}
 $path = [string]$data.tool_input.file_path
 if (-not $path) { exit 0 }
 $normalized = $path -replace '\\', '/'

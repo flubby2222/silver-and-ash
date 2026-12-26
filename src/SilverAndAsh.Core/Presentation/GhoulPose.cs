@@ -13,6 +13,9 @@ public readonly record struct GhoulMotion(float WindUp, float Lunge, float Crawl
 {
     /// <summary>The pose as the picture last showed the ghoul (issue #1481), for what sits on its body; null when it was not drawn.</summary>
     public GhoulPosture? Shown { get; init; }
+
+    /// <summary>What a hit reaction shows in place of <see cref="Shown"/> (issue #1022), turned against the ghoul's facing; null without one.</summary>
+    public GhoulRecoilBody? Recoil { get; init; }
 }
 
 /// <summary>

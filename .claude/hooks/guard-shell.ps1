@@ -6,8 +6,15 @@
 #    1d. Blocks faking the approval of design by the human (tools/design-sperre.ps1).
 # 3. Allows 'gh pr merge' only as auto-merge, only with review and tester status, only when the design gate is free
 #    (it then sets the commit status 'design'), and never for guardrail pull requests.
-# Exit code 2 blocks the command and shows the message to Claude.
+# Exit code 2 blocks the command and shows the message to Claude. Input that cannot be read and any error in this
+# script block too (#1691).
 # Keep this file ASCII-only.
+
+# Without this an error would leave the script running or end it with exit code 0, which means allowed.
+trap {
+    [Console]::Error.WriteLine("Blocked: guard-shell could not check this call ($($_.Exception.Message -replace '\s+', ' ')).")
+    exit 2
+}
 
 # Read the raw stream: setting [Console]::InputEncoding would switch the shared console to code page 65001, and from
 # then on Windows PowerShell puts a byte order mark in front of what it pipes on. With such a mark ConvertFrom-Json
@@ -20,6 +27,9 @@ function Block([string]$message) {
     exit 2
 }
 
+if ($data.tool_input -isnot [Management.Automation.PSCustomObject] -or -not $data.tool_input.PSObject.Properties['command']) {
+    throw 'the input has no tool_input.command'
+}
 $command = [string]$data.tool_input.command
 if (-not $command) { exit 0 }
 if ($data.cwd -and (Test-Path -LiteralPath $data.cwd)) { Set-Location -LiteralPath $data.cwd }
@@ -289,7 +299,10 @@ $tagsRelease = $effects -contains 'release'
 if ($tagsRelease) {
     $gate = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tools/release-sperre.ps1'
     $answer = & powershell -NoProfile -ExecutionPolicy Bypass -File $gate
-    if ($LASTEXITCODE -ne 0) { Block ("Blocked: release gate.`n" + ($answer -join "`n")) }
+    # Exit code 0 alone is not enough, see the design gate below.
+    if ($LASTEXITCODE -ne 0 -or @($answer | Where-Object { $_ -cmatch '^Release-Sperre: frei\.' }).Count -eq 0) {
+        Block ("Blocked: release gate.`n" + ($answer -join "`n"))
+    }
 }
 
 # --- 1d. The approval of design belongs to the human ----------------------------
