@@ -63,6 +63,19 @@ public class CrossbowBoltsTests
         Assert.Empty(bolts.Stuck);
     }
 
+    [Fact]
+    public void Only_a_crossbow_bolt_draws_its_trail_and_that_from_the_first_tick()
+    {
+        var bolts = new CrossbowBolts();
+        var bolt = new Projectile(1, Muzzle, Vector3.UnitX * 14f, 1, 0.05f, 3f) { Kind = ProjectileKind.CrossbowBolt };
+        var blood = new Projectile(2, Muzzle, Vector3.UnitZ * 14f, 1, 0.1f, 3f) { Kind = ProjectileKind.BloodBolt };
+
+        bolts.Tick([blood]);
+        Assert.Equal(0, bolts.Trails.Count);
+        bolts.Tick([blood, bolt]);
+        Assert.Equal(1, bolts.Trails.Count);
+    }
+
     [Theory]
     [InlineData(1f, 0f, 0f)]
     [InlineData(0f, 0f, -1f)]

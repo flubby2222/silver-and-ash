@@ -517,6 +517,32 @@ public class CrossbowSkeletonTests
     }
 
     [Fact]
+    public void In_the_showroom_it_stands_still_in_front_of_a_player()
+    {
+        var level = LevelParser.Parse("P\n.\n.\n.\n.\n.").WithEnemies([], [], skeletonCells: [(0, 5)]);
+        var world = new GameWorld(level, 1, Balance.Default) { Showroom = new ShowroomExhibits(null, [], [], [], []) };
+        var skeleton = world.CrossbowSkeletons[0];
+        var start = skeleton.Position;
+
+        Assert.DoesNotContain(Run(world, PlayerInput.None, 300), e => e is CrossbowSkeletonWindUp or CrossbowSkeletonStepped);
+        Assert.Equal((CrossbowSkeletonState.Lurking, start), (skeleton.State, skeleton.Position));
+    }
+
+    [Fact]
+    public void Its_bones_lie_for_the_whole_corpse_time_and_then_are_gone()
+    {
+        var world = World(4);
+        var skeleton = world.CrossbowSkeletons[0];
+        skeleton.TakeDamage(Values.MaxHealth, []);
+        var ticks = SimulationClock.SecondsToTicks(Values.CorpseTime);
+
+        Run(world, PlayerInput.None, ticks - 1);
+        Assert.False(skeleton.IsGone);
+        Run(world, PlayerInput.None, 1);
+        Assert.True(skeleton.IsGone);
+    }
+
+    [Fact]
     public void Its_skull_is_a_weak_spot()
     {
         var skeleton = new CrossbowSkeleton(1, Vector3.Zero);
