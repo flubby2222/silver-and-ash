@@ -1,0 +1,234 @@
+// Room trial (issue #1585): shows a room template with fixed wall pieces, niches, pillars, lights and floor zones in a real
+// level 0, in the running hidden photo process and without touching a source file or the game's rooms. See raumprobe.sh.
+//   RAUM         the template to try, e.g. .../a/boss/great-hall.txt (it replaces the game's template of the same name)
+//   RAUM_PLAN    what stands in it, in cells of the template as written (empty: as the generator dresses it today)
+//   RAUM_KAMERAS the cameras: name x z lookX lookY lookZ [nogorm] [world], positions in metres from the template's corner
+//   RAUM_ZAHLEN  a file for the counts (faces of the room, pieces) of the last camera's world
+using System.Globalization;
+using System.Numerics;
+using System.Reflection;
+using SilverAndAsh.Core;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Photos;
+using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Core.World;
+
+internal class StartupHook
+{
+    public static void Initialize() => RaumProbe.Add();
+}
+
+internal static class RaumProbe
+{
+    private const BindingFlags Hidden = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static;
+
+    // How far a light hangs in front of the wall's face, and how high the flames of candles on a niche's shelf are.
+    private const float OffWall = 0.5f;
+    private const float FlameHeight = 1.35f;
+
+    public static void Add()
+    {
+        var photos = Backing(PhotoScenes.All);
+        photos.Clear();                                              // --photo all then takes only these
+        foreach (var words in Lines(Need("RAUM_KAMERAS")))
+        {
+            photos.Add(new PhotoScene(words[0], "room trial", studio => Scene(studio, words)));
+        }
+    }
+
+    private static PhotoSetup Scene(PhotoStudio studio, string[] words)
+    {
+        var (world, room, exhibits) = Build(studio);
+        var corner = new Vector3(room.X * Level.CellSize, 0f, room.Z * Level.CellSize);
+        typeof(Player).GetMethod("PlaceAt", Hidden)!.Invoke(world.Player, [corner + new Vector3(F(words[1]), 0f, F(words[2]))]);
+        PhotoStudio.Face(world.Player, corner + new Vector3(F(words[3]), F(words[4]), F(words[5])));
+        var options = words[6..];
+        if (options.Contains("nogorm"))
+        {
+            typeof(GameWorld).GetField("_gorm", Hidden)!.SetValue(world, null);
+        }
+
+        // In a showroom the enemies stand still as exhibits; niches and pillars are drawn only there. So the world lives a
+        // moment as a normal one (Gorm notices the player), then gets its exhibits for the picture.
+        for (var tick = 0; tick < 30; tick++)
+        {
+            world.Tick(PlayerInput.None);
+        }
+
+        typeof(GameWorld).GetField("_showroom", Hidden)!.SetValue(world, exhibits);
+        return new PhotoSetup(world) { ShowsOnlyTheWorld = options.Contains("world") };
+    }
+
+    private static (GameWorld World, PlacedRoom Room, ShowroomExhibits? Exhibits) Build(PhotoStudio studio)
+    {
+        var path = Need("RAUM");
+        var kind = Enum.Parse<RoomKind>(Path.GetFileName(Path.GetDirectoryName(Path.GetFullPath(path)))!, true);
+        var name = $"{kind.ToString().ToLowerInvariant()}/{Path.GetFileName(path)}";
+        var own = RoomTemplateParser.Parse(File.ReadAllText(path), kind, name);
+        var templates = RoomTemplateParser.LoadAll(Path.Combine(AppContext.BaseDirectory, "assets", "rooms"))
+            .Select(each => each.Name == name ? own : each).ToList();
+        var zero = new LevelZero(templates);
+        for (var seed = 1; seed < 2000; seed++)
+        {
+            var generated = zero.Build(seed, studio.Balance);
+            if (generated.Rooms.FirstOrDefault(each => each.TemplateName == name && LiesAsWritten(each, own)) is not { } room)
+            {
+                continue;
+            }
+
+            var (world, exhibits) = World(generated, room, seed, studio.Balance);
+            Count(world, exhibits, room, seed);
+            return (world, room, exhibits);
+        }
+
+        throw new InvalidOperationException($"No seed lays {name} as it is written.");
+    }
+
+    // Neither turned nor mirrored: the plan then only needs the room's corner added.
+    private static bool LiesAsWritten(PlacedRoom room, RoomTemplate template)
+    {
+        List<(int X, int Z)> Moved(IReadOnlyList<(int X, int Z)> slots) => slots.Select(slot => (slot.X + room.X, slot.Z + room.Z)).ToList();
+        bool Same(IReadOnlyList<(int X, int Z)>? placed, IReadOnlyList<(int X, int Z)> written) => (placed ?? []).ToHashSet().SetEquals(Moved(written));
+        return room.Width == template.Width && room.Depth == template.Depth
+            && Same(room.BossSlots, template.BossSlots) && Same(room.GhoulSlots, template.GhoulSlots) && Same(room.ChestSlots, template.ChestSlots);
+    }
+
+    private static (GameWorld World, ShowroomExhibits? Exhibits) World(GeneratedLevel generated, PlacedRoom room, int seed, Balance balance)
+    {
+        var tiles = WallTilePlacement.Place(generated).ToList();
+        var surfaces = SurfaceVariants.For(generated);
+        var plan = Environment.GetEnvironmentVariable("RAUM_PLAN") is { Length: > 0 } file ? Lines(file) : null;
+        if (plan is null)
+        {
+            return (New(generated, generated.Level, seed, balance, surfaces, tiles), null);
+        }
+
+        var cells = room.FloorCells.ToHashSet();
+        tiles.RemoveAll(tile => cells.Contains((tile.X, tile.Z)));
+        var looks = surfaces.Rooms.ToList();
+        var lookOf = new Dictionary<(int X, int Z), int>();
+        foreach (var each in generated.Rooms)
+        {
+            foreach (var cell in each.FloorCells)
+            {
+                lookOf[cell] = each.Index;
+            }
+        }
+
+        var niches = new List<ExhibitWallNiche>();
+        var pillars = new List<ExhibitWallPillar>();
+        var columns = new List<ExhibitColumn>();
+        var lights = new List<RoomLight>();
+        var look = looks[room.Index];
+        foreach (var w in plan)
+        {
+            switch (w[0])
+            {
+                case "look":                                         // look <wall> <floor> <ceiling> [x0 z0 x1 z1]: a zone, else the room
+                    var zone = new RoomLook(E<TextureVariant>(w[1]), E<TextureVariant>(w[2]), E<TextureVariant>(w[3]));
+                    if (w.Length == 4)
+                    {
+                        looks[room.Index] = look = zone;
+                        break;
+                    }
+
+                    looks.Add(zone);
+                    foreach (var cell in cells.Where(c => c.X - room.X >= I(w[4]) && c.Z - room.Z >= I(w[5]) && c.X - room.X <= I(w[6]) && c.Z - room.Z <= I(w[7])))
+                    {
+                        lookOf[cell] = looks.Count - 1;
+                    }
+
+                    break;
+                case "tile":                                         // tile <kind> <x> <z> <side>
+                    tiles.Add(new WallTile(I(w[2]) + room.X, I(w[3]) + room.Z, E<RoomSide>(w[4]), E<WallTileKind>(w[1])));
+                    break;
+                case "pillar":                                       // pillar <x> <z> <side>
+                    var cellOf = generated.Level[I(w[1]) + room.X, I(w[2]) + room.Z];
+                    var (foot, front) = WallPillarLook.Place(generated.Level, I(w[1]) + room.X, I(w[2]) + room.Z, E<RoomSide>(w[3]));
+                    pillars.Add(new ExhibitWallPillar(look.Wall, cellOf.CeilingHeight - cellOf.FloorHeight, foot, front));
+                    break;
+                case "column":                                       // column <stage> <x> <z> in metres: an extra one, to check a break
+                    columns.Add(new ExhibitColumn(E<ColumnStage>(w[1]), new Vector3(F(w[2]) + (room.X * Level.CellSize), 0f, F(w[3]) + (room.Z * Level.CellSize)), 0f));
+                    break;
+                case "niche":                                        // niche <form> <filling> <x> <z> <side> [lit]
+                    var (at, facing) = WallPillarLook.Place(generated.Level, I(w[3]) + room.X, I(w[4]) + room.Z, E<RoomSide>(w[5]));
+                    niches.Add(new ExhibitWallNiche(look.Wall, WallNicheSize.Room, at, facing) { Form = E<WallNicheForm>(w[1]), Filling = E<WallNicheFilling>(w[2]) });
+                    if (w.Length > 6)
+                    {
+                        lights.Add(new RoomLight(at + (facing * OffWall) + new Vector3(0f, FlameHeight, 0f), RoomLightKind.Candelabrum, lights.Count * 7));
+                    }
+
+                    break;
+                default:
+                    throw new FormatException($"The plan knows no '{w[0]}'.");
+            }
+        }
+
+        var level = generated.Level.WithLights([.. generated.Level.Lights(), .. lights]);
+        level = level.WithWallCutouts([.. level.WallCutouts, .. niches.Select(WallNicheLook.HoleOf).OfType<WallCutout>()]);
+        var exhibits = new ShowroomExhibits(null, [], [], [], []) { WallNiches = niches, WallPillars = pillars, Columns = columns };
+        return (New(generated, level, seed, balance, SurfaceVariants.Of(looks, lookOf), tiles), exhibits);
+    }
+
+    private static GameWorld New(
+        GeneratedLevel generated, Level level, int seed, Balance balance, SurfaceVariants surfaces, IReadOnlyList<WallTile> tiles) =>
+        new(level, seed, balance, generated.Doors, generated.Rooms, generated.Chests, generated.Well, generated.Teleporters)
+        {
+            Surfaces = surfaces,
+            WallTiles = tiles,
+        };
+
+    // What the room is made of, for the triangle count (zaehlen.py adds the models).
+    private static void Count(GameWorld world, ShowroomExhibits? exhibits, PlacedRoom room, int seed)
+    {
+        if (Environment.GetEnvironmentVariable("RAUM_ZAHLEN") is not { Length: > 0 } file)
+        {
+            return;
+        }
+
+        var cells = room.FloorCells.ToHashSet();
+        var tiles = world.WallTiles.Where(tile => cells.Contains((tile.X, tile.Z))).ToList();
+        var faces = LevelGeometry.Build(WallTileLook.WithHoles(world.LevelAsBuilt, tiles)).Where(face => cells.Contains(LevelGeometry.CellOf(face))).ToList();
+        var look = world.Surfaces.Rooms[room.Index];
+        var lines = new List<string> { $"# seed {seed}, room at cell {room.X},{room.Z}, look {look}", $"faces {faces.Count}", $"lights {world.Level.Lights().Count()}" };
+        foreach (var column in world.Level.Columns)
+        {
+            lines.Add($"# column {column.X - (room.X * Level.CellSize)} {column.Z - (room.Z * Level.CellSize)}");
+            lines.Add("model column_intact.glb");
+        }
+
+        foreach (var tile in tiles)
+        {
+            lines.Add($"# tile {tile.Kind} {tile.X - room.X} {tile.Z - room.Z} {tile.Side}");
+            lines.AddRange(tile.Shape.Modules.Select(module => $"model {WallTileLook.FileName(module)}"));
+        }
+
+        foreach (var niche in exhibits?.WallNiches ?? [])
+        {
+            lines.Add($"model {WallNicheLook.FileName(niche.Form, niche.Size, niche.Variant)}");
+            if (WallNicheFillingLook.FileName(niche.Filling) is { } filling)
+            {
+                lines.Add($"model {filling}");
+            }
+        }
+
+        lines.AddRange((exhibits?.WallPillars ?? []).Select(pillar => $"model {WallPillarLook.FileName(pillar.Variant, pillar.CeilingHeight)}"));
+        File.WriteAllLines(file, lines);
+    }
+
+    private static string Need(string name) =>
+        Environment.GetEnvironmentVariable(name) is { Length: > 0 } value ? value : throw new InvalidOperationException($"{name} is missing.");
+
+    private static List<string[]> Lines(string file) => File.ReadAllLines(file)
+        .Select(line => line.Split('#')[0].Split(' ', StringSplitOptions.RemoveEmptyEntries)).Where(words => words.Length > 0).ToList();
+
+    private static T E<T>(string word) where T : struct, Enum => Enum.Parse<T>(word, true);
+
+    private static int I(string text) => int.Parse(text, CultureInfo.InvariantCulture);
+
+    private static float F(string text) => float.Parse(text, CultureInfo.InvariantCulture);
+
+    private static List<T> Backing<T>(IReadOnlyList<T> wrapper) =>
+        wrapper as List<T> ?? (List<T>)wrapper.GetType().GetFields(Hidden).Single(f => typeof(IList<T>).IsAssignableFrom(f.FieldType)).GetValue(wrapper)!;
+}

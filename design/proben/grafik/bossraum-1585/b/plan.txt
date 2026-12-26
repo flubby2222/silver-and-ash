@@ -1,0 +1,30 @@
+# Fassung B "Aufgebrochene Halle": 8 m, ungleich: im Osten und hinter Gorm eingestuerzt, Kerzen neben dem Schutt, Westen dunkle Grabseite
+look B A E
+look B E E  1 9 14 14           # Gorms Ende: gebrochene Platten
+# Westen: Grabseite, fast ohne Licht
+tile tombhigh 1 3 west
+niche deepwithshelf candles 1 5 west lit
+tile tombhigh 1 7 west
+tile gargoyle 1 9 west
+niche deepwithshelf skulls 1 11 west
+niche deepwithshelf skulls 1 12 west
+# Osten: zwei Einstuerze, Kerzen dazwischen
+tile blindwindow 14 3 east
+tile collapsehigh 14 6 east
+niche deepwithshelf candles 14 7 east lit
+niche deepwithshelf candles 14 8 east lit
+niche deepwithshelf candles 14 9 east lit
+tile collapsehigh 14 10 east
+tile gargoyle 14 12 east
+# Hinter Gorm: Einsturz, Kerzen auf einer Seite
+tile blindwindow 3 14 south
+tile gargoyle 5 14 south
+tile collapsehigh 7 14 south
+niche deepwithshelf candles 8 14 south lit
+niche deepwithshelf candles 9 14 south lit
+niche deepwithshelf candles 10 14 south lit
+tile collapsehigh 11 14 south
+# Torwand
+tile gargoyle 4 1 north
+niche deepwithshelf candles 10 1 north lit
+tile gargoyle 12 1 north

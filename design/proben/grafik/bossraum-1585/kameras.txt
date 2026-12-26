@@ -1,0 +1,4 @@
+# Name x z  Blick x y z (Meter ab der Ecke der Vorlage; dieselben drei fuer heute, A und B)
+1-eingang 15 3.0   15.6 1.9 25
+2-mitte   16 17.5  15.0 2.3 28
+3-wand    26.5 27  21.5 2.0 8

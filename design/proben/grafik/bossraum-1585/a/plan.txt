@@ -1,0 +1,46 @@
+# Fassung A "Grabkirche": 6 m, gleich auf beiden Seiten der Achse Tor - Gorm
+look D A D
+look D D D  6 1 9 14            # Mittelgang: Quaderplatten vom Tor bis zur Stirnwand
+# Laengswaende: Pfeiler teilen Doppeljoche - Kerzen, Wandgraeber, Kerzen, zuletzt Schaedel neben Gorm
+pillar 1 3 west
+pillar 1 6 west
+pillar 1 9 west
+pillar 1 12 west
+niche deepwithshelf candles 1 4 west lit
+niche deepwithshelf candles 1 5 west lit
+niche deepwithshelf candles 1 10 west lit
+niche deepwithshelf candles 1 11 west lit
+tile tombhigh 1 7 west
+tile tombhigh 1 8 west
+niche deepwithshelf skulls 1 13 west
+pillar 14 3 east
+pillar 14 6 east
+pillar 14 9 east
+pillar 14 12 east
+niche deepwithshelf candles 14 4 east lit
+niche deepwithshelf candles 14 5 east lit
+niche deepwithshelf candles 14 10 east lit
+niche deepwithshelf candles 14 11 east lit
+tile tombhigh 14 7 east
+tile tombhigh 14 8 east
+niche deepwithshelf skulls 14 13 east
+# Stirnwand hinter Gorm: Kerzenwand, dazwischen das zugemauerte Doppelfenster
+niche deepwithshelf candles 4 14 south lit
+niche deepwithshelf candles 5 14 south lit
+niche deepwithshelf candles 6 14 south lit
+niche deepwithshelf candles 9 14 south lit
+niche deepwithshelf candles 10 14 south lit
+niche deepwithshelf candles 11 14 south lit
+tile blindwindow 7 14 south
+tile blindwindow 8 14 south
+pillar 3 14 south
+pillar 12 14 south
+tile gargoyle 2 14 south
+tile gargoyle 13 14 south
+# Torwand
+pillar 5 1 north
+pillar 10 1 north
+tile gargoyle 2 1 north
+niche deepwithshelf candles 4 1 north lit
+tile gargoyle 13 1 north
+niche deepwithshelf candles 11 1 north lit

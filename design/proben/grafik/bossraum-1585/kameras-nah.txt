@@ -1,0 +1,6 @@
+# zusaetzliche Blicke, nur Welt: Stirnwand aus 8 m, Ostwand aus 6 m, Westwand aus 6 m, Seitenblick vom Eingang, zum Tor
+4-stirnwand 16 21.5  16 2.6 30 world nogorm
+5-ostwand   23 13  30 2.6 18 world nogorm
+6-westwand  9 13  2 2.6 18 world nogorm
+7-tor       16 12  16 2.2 2 world nogorm
+8-seite     15 4  28 2 11 world nogorm
