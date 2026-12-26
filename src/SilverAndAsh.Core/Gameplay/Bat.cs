@@ -83,9 +83,8 @@ public sealed class Bat : IEnemy
     private int _blockedTicks;
     private int _bobTick;
 
-    // Issue #1694: for how long of its circling no dive would have reached its target, and whether it now flies to it.
+    // Issue #1694: for how long of its circling no dive would have reached its target.
     private int _noWayInTicks;
-    private bool _seeksWayIn;
 
     /// <summary>
     /// Creates a bat whose body starts at <paramref name="position"/> (the bottom of its body, in the air).
@@ -132,6 +131,9 @@ public sealed class Bat : IEnemy
 
     /// <summary>What it is doing right now.</summary>
     public BatState State { get; private set; } = BatState.Lurking;
+
+    /// <summary>True while it flies to its target behind the mirrors of a teleporter instead of circling (<see cref="LookForTheTarget"/>).</summary>
+    internal bool SeeksWayIn { get; private set; }
 
     /// <summary>Its own distance to the player while circling, in metres (chosen at random when it is created).</summary>
     public float CircleRadius { get; }
@@ -311,7 +313,7 @@ public sealed class Bat : IEnemy
             _spitTicksLeft = _spitTicks;
             _diveTicksLeft = _diveTicks;
             _noWayInTicks = 0;
-            _seeksWayIn = false;
+            SeeksWayIn = false;
         }
 
         var target = _target!;
@@ -464,8 +466,8 @@ public sealed class Bat : IEnemy
     /// <summary>
     /// Counts down to the next dive. When it is due and the target is in sight, the bat stops and screeches - and
     /// fixes the spot it will dive at: where the target is NOW. Whoever moves away during the screech is missed.
-    /// While it glows for a spit, the dive waits until the spit is out - and while it flies round the mirrors of a
-    /// teleporter, until it is where a dive gets through between them (<see cref="LookForTheTarget"/>).
+    /// While it glows for a spit, the dive waits until the spit is out - and where it would end
+    /// at a mirror of a teleporter, until it is where one gets through between them (issue #1694).
     /// </summary>
     private void PrepareDive(Level level, Player target, ICollection<GameEvent> events)
     {
@@ -474,7 +476,7 @@ public sealed class Bat : IEnemy
             _diveTicksLeft--;
         }
 
-        if (_diveTicksLeft > 0 || _spitWarned || _seeksWayIn || !CanSee(level, target))
+        if (_diveTicksLeft > 0 || _spitWarned || !CanSee(level, target) || DiveFromHere(level, target) == DiveEnd.AtAMirror)
         {
             return;
         }
@@ -523,20 +525,43 @@ public sealed class Bat : IEnemy
         next.Y < level.CellAt(next).FloorHeight
         || CharacterCollision.Overlaps(level, next, BodySizes.Bat.Radius, BodySizes.Bat.Height, BodySizes.Bat.StepHeight);
 
-    // True if a dive from here would touch the target where it is now: the same steps as in Dive.
-    private bool WouldBite(Level level, Player target)
+    private enum DiveEnd
+    {
+        Bite,
+        AtAMirror,
+        Elsewhere,
+    }
+
+    // What a dive from here at the target as it stands now would come to: the same steps as in Dive.
+    private DiveEnd DiveFromHere(Level level, Player target)
     {
         var way = MiddleOf(target) - Centre;
-        var steps = Math.Max(1, (int)MathF.Ceiling(way.Length() / (_bat.DiveSpeed * SimulationClock.SecondsPerTick)));
-        for (var step = 0; step <= steps; step++)
+        var distance = way.Length();
+        var step = _bat.DiveSpeed * SimulationClock.SecondsPerTick;
+        for (var flown = step; flown < distance + step; flown += step)
         {
-            var place = Position + (way * step / steps);
+            var place = Position + (way * MathF.Min(1f, flown / distance));
             if (EndsADive(level, place))
             {
-                return false;
+                return IsAtAMirror(level, place) ? DiveEnd.AtAMirror : DiveEnd.Elsewhere;
             }
 
             if (Touches(place, target.Body))
+            {
+                return DiveEnd.Bite;
+            }
+        }
+
+        return DiveEnd.Elsewhere;
+    }
+
+    // True if its body reaches into a mirror there (a solid with open sides).
+    private static bool IsAtAMirror(Level level, Vector3 place)
+    {
+        for (var i = 0; i < level.Solids.Count; i++)
+        {
+            if (level.Solids[i].Openings.Count > 0
+                && level.Solids[i].Overlaps(place, BodySizes.Bat.Radius, BodySizes.Bat.Height, BodySizes.Bat.StepHeight))
             {
                 return true;
             }
@@ -549,15 +574,16 @@ public sealed class Bat : IEnemy
     /// Behind the mirrors of a teleporter its target may stay out of reach for good: they do not stop its circle, and
     /// where the room is narrow it turns round at the walls before it comes to an open side (issue #1694). Once no dive
     /// would have reached its target for as long as it circles one way at most (<see cref="BatBalance.TurnRoundMax"/>)
-    /// and mirrors are between them, it stops circling and flies to it, until a dive gets there. Then it circles again for
+    /// and mirrors are between them, it stops circling and flies to it, until a dive gets there or it is right above it. Then it circles again for
     /// at least that long, so it never changes its mind from tick to tick. Only seeing the target is not enough: a glimpse
-    /// past the edge of a mirror again and again would bring nothing but spit and dives that end in the mirror.
+    /// past the edge of a mirror again and again would bring nothing but spit that ends in the mirror.
     /// </summary>
     private void LookForTheTarget(Level level, Player target)
     {
-        _noWayInTicks = CanSee(level, target) && WouldBite(level, target) ? 0 : _noWayInTicks + 1;
-        _seeksWayIn = _noWayInTicks > 0
-            && (_seeksWayIn || (_noWayInTicks >= _turnRoundMaxTicks && MirrorsHide(level, target)));
+        var foundIt = CanSee(level, target) && (IsOver(Position, target.Body) || DiveFromHere(level, target) == DiveEnd.Bite);
+        _noWayInTicks = foundIt ? 0 : _noWayInTicks + 1;
+        SeeksWayIn = _noWayInTicks > 0
+            && (SeeksWayIn || (_noWayInTicks >= _turnRoundMaxTicks && MirrorsHide(level, target)));
     }
 
     // True if mirrors (a solid with open sides) are in the line from its body to the target's eyes.
@@ -596,7 +622,7 @@ public sealed class Bat : IEnemy
         }
 
         Vector3 velocity;
-        if (_seeksWayIn)
+        if (SeeksWayIn)
         {
             velocity = ToTheTarget(level, target, paths);
         }
@@ -671,14 +697,15 @@ public sealed class Bat : IEnemy
 
     /// <summary>
     /// The height it wants to be at while circling: a slow wave between <see cref="BatBalance.CircleHeightMin"/> and
-    /// <see cref="BatBalance.CircleHeightMax"/> above the floor below it - but never too close to the ceiling.
+    /// <see cref="BatBalance.CircleHeightMax"/> above the floor below it - but never too close to the ceiling. On its
+    /// way in between mirrors it stays at the lowest: from high up a dive would hit a mirror before it is down.
     /// </summary>
     private float CircleHeight(Level level)
     {
         var cell = level.CellAt(Position);
         var middle = (_bat.CircleHeightMin + _bat.CircleHeightMax) / 2f;
         var swing = (_bat.CircleHeightMax - _bat.CircleHeightMin) / 2f;
-        var wave = MathF.Sin(2f * MathF.PI * _bobTick / _bobTicks);
+        var wave = SeeksWayIn ? -1f : MathF.Sin(2f * MathF.PI * _bobTick / _bobTicks);
         var highest = cell.CeilingHeight - BodySizes.Bat.CeilingGap - BodySizes.Bat.Height;
         return MathF.Min(cell.FloorHeight + middle + swing * wave, highest);
     }
@@ -692,9 +719,13 @@ public sealed class Bat : IEnemy
 
     /// <summary>Does its body at <paramref name="place"/> touch <paramref name="body"/>? (Two upright cylinders.)</summary>
     private static bool Touches(Vector3 place, CylinderBody body) =>
-        EnemySteering.FlatDistance(place, body.Position) <= BodySizes.Bat.Radius + body.Radius
+        IsOver(place, body)
         && place.Y < body.Position.Y + body.Height
         && body.Position.Y < place.Y + BodySizes.Bat.Height;
+
+    // The same without the heights: seen from above, the two circles touch.
+    private static bool IsOver(Vector3 place, CylinderBody body) =>
+        EnemySteering.FlatDistance(place, body.Position) <= BodySizes.Bat.Radius + body.Radius;
 
     /// <summary>One tick of the body: it sinks further out of the ceiling; dead it falls to the floor and disappears after a while.</summary>
     public void Tick(Level level, ICollection<GameEvent> events)
