@@ -55,6 +55,24 @@ public class CounterSceneTests
     }
 
     [Theory]
+    [InlineData("counter-blade", false)]
+    [InlineData("counter-axe", false)]
+    [InlineData("counter-club", false)]
+    [InlineData("counter-whip", false)]
+    [InlineData("counter-blade-strong-ghoul", false)]
+    [InlineData("counter-kill-blade", true)]
+    [InlineData("counter-kill-whip", true)]
+    public void The_one_blow_counters_and_lands_and_kills_only_where_the_clip_says_so(string name, bool kills)
+    {
+        var (events, _) = Run(name);
+
+        Assert.Equal(1f, Assert.Single(events.OfType<TargetHitBy>()).Charge);
+        var countered = events.IndexOf(Assert.Single(events.OfType<EnemyCountered>()));
+        Assert.True(events.IndexOf(Assert.Single(events.OfType<CounterLanded>())) > countered);
+        Assert.Equal(kills ? 1 : 0, events.Count(e => e is GhoulDied));
+    }
+
+    [Theory]
     [InlineData("counter-star-far")]
     [InlineData("counter-star-far-dark")]
     public void The_stars_far_away_flash_and_nobody_strikes(string name)

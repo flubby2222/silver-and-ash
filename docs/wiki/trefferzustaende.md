@@ -13,7 +13,7 @@ Stand der Prüfung: 2026-12-14, `main` bei `fe75387f`; Hit-Stop und Kamerawackel
 | Zurückschleudern | ja | Keule (Aufladung zählt), Konter | alle Gegner außer Gorm; schwere höchstens ein Viertel, der Gruftwächter nur beim Konter |
 | Heranziehen | ja | Peitsche | Ghul, Fledermaus, Ghul-Variante; nicht Gorm, nicht Gruftwächter (gleiche Klasse `Knockback`) |
 | Spieler wird herangezogen | ja | Gorms Haken | Spieler |
-| Konter | ja (Stern in den Augen; der Treffer selbst noch ohne eigenes Bild und Ton) | aufgeladener Nahkampfschlag im kurzen Fenster vor dem Angriff | alle Gegner außer Gorm |
+| Konter | ja (Blitz in den Augen, Einschlag und Zoom beim Treffer; noch ohne eigenen Ton) | aufgeladener Nahkampfschlag im kurzen Fenster vor dem Angriff | alle Gegner außer Gorm |
 | Wandschaden beim Schleudern | **nein, geplant** | Aufprall | zurückgeschleuderte Gegner (Plan) |
 
 ## Heute im Spiel
@@ -67,16 +67,17 @@ Issue #1087, alle Werte vorläufig. Was einen Schlag zum Konter macht, steht in 
 - **Fenster:** die letzten `balance:counter.window` Sekunden (Stand: 0.3 s) vor dem angekündigten Angriff ([CounterWindow.cs](../../src/SilverAndAsh.Core/Gameplay/CounterWindow.cs)). Der letzte Schlag, der zählt, kommt im selben Tick wie der Angriff. Davor und danach ist ein Treffer ein gewöhnlicher Treffer und bricht nichts ab.
 - **Aufladung:** ab `balance:counter.minCharge` (Stand: die Hälfte) gelingt der Konter im Fenster immer, darunter nie. Gewürfelt wird nicht. Nur Nahkampf; Fernwaffen und die Combo kontern nicht.
 - **Keine Wartezeit:** Ein Konter gelingt auch in der Schonzeit eines früheren Taumelns und mehrmals hintereinander, sobald der Gegner neu ankündigt.
-- **Stern:** Genau wenn das Fenster öffnet, blitzt in den Augen des Gegners ein Stern auf ([CounterStar.cs](../../src/SilverAndAsh.Core/Presentation/CounterStar.cs), gezeichnet von [CounterStarView.cs](../../src/SilverAndAsh.Game/Rendering/CounterStarView.cs)). Er springt auf volle Größe und schrumpft in harten Stufen, bis das Fenster schließt. Bild und Regel fragen dasselbe `CounterWindow` ab. Das rote Leuchten davor gibt es nicht mehr ([Archiv](../../design/archiv/code/konter-augen-1087/LIESMICH.md)).
+- **Blitz in den Augen:** Genau wenn das Fenster öffnet, blitzt es in jedem Auge des Gegners einzeln auf, beim Gruftwächter in seinem einen ([CounterStar.cs](../../src/SilverAndAsh.Core/Presentation/CounterStar.cs) sagt wann, [CounterStarShape.cs](../../src/SilverAndAsh.Core/Presentation/CounterStarShape.cs) die Form, [EnemyEyes.cs](../../src/SilverAndAsh.Core/Presentation/EnemyEyes.cs) wo die Augen sitzen, gezeichnet von [CounterStarView.cs](../../src/SilverAndAsh.Game/Rendering/CounterStarView.cs)). Nach gut einem halben Fenster bleibt nur ein Punkt je Auge, bis das Fenster schließt. Bild und Regel fragen dasselbe `CounterWindow` ab. Ältere Fassungen: rotes Leuchten ([Archiv](../../design/archiv/code/konter-augen-1087/LIESMICH.md)), ein großer Stern ([Archiv](../../design/archiv/code/konter-stern-1087/LIESMICH.md)).
+- **Bild des Treffers:** In dem Tick, in dem die Waffe ankommt (`CounterLanded`), leuchtet der Gegner auf, am Treffpunkt sitzt ein kleiner Einschlag mit acht Funken in Silber und Gold ([CounterSparks.cs](../../src/SilverAndAsh.Core/Presentation/CounterSparks.cs)), und die Kamera des Spielers, der gekontert hat, zoomt kurz hinein: 12 % größer, 0,05 s auf, 0,07 s halten, 0,28 s zurück ([CounterZoom.cs](../../src/SilverAndAsh.Core/Presentation/CounterZoom.cs)). Alles auch, wenn der Konter den Gegner tötet. Das Aufleuchten wartet beim Konter mit jeder Waffe auf ihr Ankommen, bei gewöhnlichen Treffern nur mit Jagdaxt und Silberklinge. Der Zoom ist nur Darstellung: Zielen und Trefferprüfung kennen ihn nicht, und die Waffe in der Hand bleibt gleich groß. Die Einstellung „Camera shake“ regelt ihn mit; bei 0 gibt es keinen Zoom, Aufleuchten und Einschlag bleiben.
 - **Wirkung:** Das Loslassen entscheidet: In diesem Tick bricht der Angriff ab und kommt nicht mehr. Der Gegner steht, bis die Waffe im Bild ankommt (`SwingTiming`, dieselbe Quelle wie im Bild; Stand: Keule 4, Jagdaxt 8, Silberklinge 9, Peitsche 15 Ticks). Bis dahin verletzen ihn andere Treffer, verschieben ihn aber nicht; stirbt er vorher, fliegt er nicht. Dann fliegt er vom Angreifer weg und taumelt nach der Landung seine volle Zeit. Danach kündigt er neu an, mit voller Vorwarnzeit.
 
 | Gegner | Was abbricht | Flug (Stand) |
 | --- | --- | --- |
 | Ghul | Ausholen | 3 m |
 | Ghul-Variante | Ausholen | 0.75 m |
-| Fledermaus | die Ankündigung des Spuckens; Kreischen und Sturzflug laufen weiter und zeigen keinen Stern (vorläufig) | 4.5 m |
+| Fledermaus | die Ankündigung des Spuckens; Kreischen und Sturzflug laufen weiter und zeigen keinen Blitz (vorläufig) | 4.5 m |
 | Gruftwächter | Ausholen und Lichtring (`CryptWardenRingBroken`) | 0.75 m, mit der voll aufgeladenen Keule 1.5 m |
-| Gorm | nichts: Er taumelt nur, sein Angriff läuft weiter, kein Stern | keiner |
+| Gorm | nichts: Er taumelt nur, sein Angriff läuft weiter, kein Blitz | keiner |
 
 - **Weite:** `balance:counter.knockback` (Stand: 3 m) in `balance:counter.knockbackTime` (Stand: 0.25 s), für alle Nahkampfwaffen gleich, mal Faktor des Gegners. Stößt die Waffe selbst weiter (die voll aufgeladene Keule: 6 m), gilt ihr Wert mit ihrer Dauer; beides addiert sich nicht. Wände halten den Flug auf.
 - **Peitsche:** Beim Konter schleudert sie den Gegner erst weg und zieht ihn heran, sobald der Flug vorbei ist (`PullTheHurled`); `MeleePulled` kommt dann erst in diesem Tick. Wen sie sonst nicht zieht (Gruftwächter), den schleudert sie nur.
@@ -121,7 +122,7 @@ Jeder Treffer, den ein Spieler landet (`TargetHitBy`, auch Fernwaffen) oder erle
 | ausgeteilt | 0,012 rad, 0,12 s | 0,024 rad, 0,2 s |
 | erlitten | 0,005 rad, 0,12 s | 0,01 rad, 0,2 s |
 
-Erlittene Treffer wackeln viel schwächer als ausgeteilte, weil es dort besonders stört. Die Einstellung „Camera shake“ (0 bis 100 %, `cameraShake` in `settings.json`) skaliert das Wackeln der Treffer, das Beben von Gorms Brüllen und das Beben, wenn ein fallender Stein aufschlägt oder eine rissige Wand bricht ([CameraShake.cs](../../src/SilverAndAsh.Core/Presentation/CameraShake.cs), [GroundQuake.cs](../../src/SilverAndAsh.Core/Presentation/GroundQuake.cs)); bei 0 steht die Kamera still. Gedreht wird nur die Blickrichtung beim Zeichnen: Zielen, Trefferprüfung und Simulation kennen das Wackeln nicht. Das Ruckeln der Kamera bei einem erlittenen Treffer in `DamageFeedback` (feste 0,035 rad) ist dafür weggefallen.
+Erlittene Treffer wackeln viel schwächer als ausgeteilte, weil es dort besonders stört. Die Einstellung „Camera shake“ (0 bis 100 %, `cameraShake` in `settings.json`) skaliert das Wackeln der Treffer, das Beben von Gorms Brüllen und das Beben, wenn ein fallender Stein aufschlägt oder eine rissige Wand bricht, dazu den Zoom beim Konter ([CameraShake.cs](../../src/SilverAndAsh.Core/Presentation/CameraShake.cs), [GroundQuake.cs](../../src/SilverAndAsh.Core/Presentation/GroundQuake.cs)); bei 0 steht die Kamera still und zoomt nicht. Gedreht wird nur die Blickrichtung beim Zeichnen: Zielen, Trefferprüfung und Simulation kennen das Wackeln nicht. Das Ruckeln der Kamera bei einem erlittenen Treffer in `DamageFeedback` (feste 0,035 rad) ist dafür weggefallen.
 
 ### Nur Darstellung: Zittern der großen Gegner
 

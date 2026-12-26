@@ -107,12 +107,12 @@ public class CounterLandingTests
         Assert.Empty(seen.Waits);
     }
 
-    [Theory]
-    [InlineData(CounterCamera.ZoomIn, CounterZoom.In)]
-    [InlineData(CounterCamera.ZoomOut, CounterZoom.Out)]
-    public void The_zoom_jumps_with_the_landing_and_eases_back_to_nothing(CounterCamera camera, float peak)
+    [Fact]
+    public void The_zoom_jumps_with_the_landing_and_eases_back_to_nothing()
     {
-        var zoom = new CounterZoom(0, camera);
+        // The player chose "2 Zoom hinein", 12 % (issue #1087); the shake and the zoom out are in design/archiv/code/konter-kamera-1087.
+        const float peak = 1.12f;
+        var zoom = new CounterZoom(0);
         zoom.Step(Frame);
         Assert.Equal(1f, zoom.Magnification);
 
@@ -140,32 +140,20 @@ public class CounterLandingTests
     [Fact]
     public void The_setting_camera_shake_scales_the_zoom_and_0_leaves_the_picture_as_it_is()
     {
-        Assert.Equal(70f, CameraShake.Zoom(0f, 70f, CounterZoom.In));
+        Assert.Equal(70f, CameraShake.Zoom(0f, 70f, CounterZoom.Peak));
         Assert.Equal(70f, CameraShake.Zoom(1f, 70f, 1f));
-        var (full, half) = (CameraShake.Zoom(1f, 70f, CounterZoom.In), CameraShake.Zoom(0.5f, 70f, CounterZoom.In));
+        var (full, half) = (CameraShake.Zoom(1f, 70f, CounterZoom.Peak), CameraShake.Zoom(0.5f, 70f, CounterZoom.Peak));
         Assert.True(full < half && half < 70f);
-        Assert.Equal(CounterZoom.In, MathF.Tan(35f * MathF.PI / 180f) / MathF.Tan(full * MathF.PI / 360f), 0.0001f);
-        Assert.True(CameraShake.Zoom(1f, 70f, CounterZoom.Out) > 70f);
+        Assert.Equal(CounterZoom.Peak, MathF.Tan(35f * MathF.PI / 180f) / MathF.Tan(full * MathF.PI / 360f), 0.0001f);
     }
 
     [Fact]
-    public void Only_the_chosen_shake_answers_a_counter_and_it_is_stronger_than_that_of_a_heavy_hit()
+    public void A_counter_adds_no_shake_of_its_own_to_that_of_the_hit()
     {
-        float Peak(bool counters, GameEvent gameEvent)
-        {
-            var shake = new HitShake(0, Balance.Default.HitShake) { ShakesOnCounters = counters };
-            shake.OnEvent(gameEvent);
-            return Enumerable.Range(0, 40).Max(_ =>
-            {
-                shake.Step(Frame);
-                return shake.Offset(1f).Length();
-            });
-        }
+        var shake = new HitShake(0, Balance.Default.HitShake);
+        shake.OnEvent(new CounterLanded(5, 0, WeaponKind.Club, Vector3.Zero, Vector3.UnitX));
 
-        var landed = new CounterLanded(5, 0, WeaponKind.Club, Vector3.Zero, Vector3.UnitX);
-        Assert.Equal(0f, Peak(false, landed));
-        Assert.Equal(0f, Peak(true, landed with { PlayerId = 1 }));
-        Assert.True(Peak(true, landed) > 1.6f * Peak(false, new TargetHitBy(5, 0, Weapon.Club)));
+        Assert.False(shake.IsActive);
     }
 
     [Fact]

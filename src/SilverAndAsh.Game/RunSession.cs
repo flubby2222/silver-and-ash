@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using Raylib_cs;
 using SilverAndAsh.Core;
 using SilverAndAsh.Core.Audio;
@@ -75,7 +74,8 @@ internal sealed class RunSession
         WardenReactions = new CryptWardenReactions();
         HealSigns = new CryptWardenHealSigns();
         DamageNumbers = new DamageNumbers();
-        AnswerCounters(CounterCamera.None);
+        HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake);
+        CounterZoom = new CounterZoom(Player.Id);
         Tremble = new EnemyTremble(GameWorld.Balance.Tremble);
         NewThrownKnifeView = () => new ThrownKnifeView(null);
         ThrownKnifeView = NewThrownKnifeView();
@@ -88,14 +88,6 @@ internal sealed class RunSession
         ComboCrosshair = new ComboCrosshair(Player.Id);
         EquipmentCard = new EquipmentCard();
         ShareHeldBlows();
-    }
-
-    // How the camera answers a counter (issue #1087): only a clip scene chooses, until one of the candidates is in the game.
-    [MemberNotNull(nameof(HitShake), nameof(CounterZoom))]
-    private void AnswerCounters(CounterCamera camera)
-    {
-        HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake) { ShakesOnCounters = camera == CounterCamera.Shake };
-        CounterZoom = new CounterZoom(Player.Id, camera);
     }
 
     // Gorm's bar is drawn by the HUD, which outlives the run.
@@ -332,7 +324,8 @@ internal sealed class RunSession
         WardenReactions = new CryptWardenReactions();
         HealSigns = new CryptWardenHealSigns();
         DamageNumbers = new DamageNumbers();
-        AnswerCounters(CounterCamera.None);
+        HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake);
+        CounterZoom = new CounterZoom(Player.Id);
         Tremble = new EnemyTremble(GameWorld.Balance.Tremble);
         DamageFeedback = new DamageFeedback();
         GroundQuake = new GroundQuake();
@@ -372,7 +365,6 @@ internal sealed class RunSession
     public void StartScene(PhotoSetup setup)
     {
         StartFresh(setup.World);
-        AnswerCounters(setup.CounterCamera);
         Discovery = setup.FirstFind ? PieceDiscovery.InMemory() : PieceDiscovery.AllFound();
         ShotBodiesShown = setup.ShowsShotBodies;
         OnlyTheWorldShown = setup.ShowsOnlyTheWorld;
