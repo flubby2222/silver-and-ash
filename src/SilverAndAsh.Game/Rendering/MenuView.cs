@@ -100,21 +100,21 @@ internal sealed class MenuView
     }
 
     /// <summary>
-    /// Left/Right move between the buttons instead of Up/Down - the end screen while its list turns (issue #1690).
+    /// Set where the caller says which keys move between the buttons: by how many, this frame - the end screen, whose list
+    /// may take Up/Down (issue #1690). Null: Up/Down do.
     /// </summary>
-    public bool Sideways { get; set; }
+    public int? Move { get; set; }
 
     private int Read(Rectangle[] buttons, out int step)
     {
         step = 0;
 
-        var (next, previous) = Sideways ? (KeyboardKey.Right, KeyboardKey.Left) : (KeyboardKey.Down, KeyboardKey.Up);
-        if (Controls.IsKeyPressed(next))
+        if (Move is null ? Controls.IsKeyPressed(KeyboardKey.Down) : Move > 0)
         {
             Selected = (Selected + 1) % buttons.Length;
         }
 
-        if (Controls.IsKeyPressed(previous))
+        if (Move is null ? Controls.IsKeyPressed(KeyboardKey.Up) : Move < 0)
         {
             Selected = (Selected + buttons.Length - 1) % buttons.Length;
         }

@@ -6,9 +6,9 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 /// <summary>The end screen with more lines than fit turns above its two buttons (issue #1690).</summary>
 public class EndScreenScrollTests
 {
-    // 854x480 holds 12 lines 18 apart; 813x457 holds exactly 11, the second button ending on the last row of the window.
+    // 813x457 holds exactly the usual 11 lines, the second button ending on the last row of the window.
     [Theory]
-    [InlineData(854, 480, 12)]
+    [InlineData(854, 480, 11)]
     [InlineData(813, 457, 11)]
     [InlineData(1920, 1080, 11)]
     public void Lines_that_just_fit_are_all_in_view_and_have_no_bar(int width, int height, int lines)
@@ -21,9 +21,9 @@ public class EndScreenScrollTests
     }
 
     [Theory]
-    [InlineData(854, 480, 13, 10)]
-    [InlineData(813, 457, 12, 9)]
-    [InlineData(1920, 1080, 50, 39)]
+    [InlineData(854, 480, 12, 9)]
+    [InlineData(813, 457, 12, 8)]
+    [InlineData(1920, 1080, 50, 36)]
     [InlineData(640, 360, 11, 4)]
     public void One_line_too_many_shows_the_bar_and_keeps_the_buttons_in_the_window(int width, int height, int lines, int shown)
     {
@@ -33,6 +33,53 @@ public class EndScreenScrollTests
         Assert.NotNull(EndScreenLayout.ScrollBar(place, width, lines, 0));
         Assert.True(place.Buttons[^1].Bottom <= height);
         Assert.True(place.Buttons[0].Y >= EndScreenLayout.List(place, width).Bottom);
+    }
+
+    // The HUD's stamina frame, ornament and all, as the HUD places it in this window.
+    [Theory]
+    [InlineData(854, 480)]
+    [InlineData(1920, 1080)]
+    public void With_more_than_the_usual_lines_both_buttons_end_above_the_bar_at_the_foot_of_the_HUD(int width, int height)
+    {
+        var parts = HudParts.Parse(File.ReadAllText(RepositoryFiles.Find("assets/hud/hud_parts.json")));
+        var frame = parts["frame_stamina"];
+        var canvas = MenuCanvas.For(width, height);
+        var barTop = canvas.ToWindowY(canvas.Height - HudLayout.Spacing - frame.Body.Height - frame.Body.Y);
+
+        for (var lines = 12; lines <= 60; lines++)
+        {
+            var place = EndScreenLayout.For(width, height, lines);
+
+            Assert.True(place.Buttons[^1].Bottom < barTop, $"{lines} lines: {place.Buttons[^1].Bottom} on the bar at {barTop}");
+        }
+    }
+
+    [Theory]
+    [InlineData(false, true, false, false, false, 0, -1)]
+    [InlineData(false, false, true, false, false, 0, 1)]
+    [InlineData(false, false, false, true, false, 0, 0)]
+    [InlineData(false, false, false, false, true, 0, 0)]
+    [InlineData(true, true, false, false, false, -1, 0)]
+    [InlineData(true, false, true, false, false, 1, 0)]
+    [InlineData(true, false, false, true, false, 0, -1)]
+    [InlineData(true, false, false, false, true, 0, 1)]
+    public void Up_and_down_choose_a_button_until_the_list_turns(
+        bool turns, bool up, bool down, bool left, bool right, int turn, int move) =>
+        Assert.Equal(new EndScreenKeys(turn, move), EndScreenKeys.For(turns, up, down, left, right));
+
+    [Fact]
+    public void The_wheel_stops_at_both_ends()
+    {
+        const int width = 854;
+        const int lines = 14;
+        var place = EndScreenLayout.For(width, 480, lines);
+        var list = EndScreenLayout.List(place, width);
+        var over = new Vector2(list.CentreX, list.CentreY);
+        var last = lines - place.RowsShown;
+
+        Assert.Equal(0, EndScreenLayout.Turn(place, width, lines, 0, over, 1f, 0));
+        Assert.Equal(last, EndScreenLayout.Turn(place, width, lines, last, over, -1f, 0));
+        Assert.Equal(last - 1, EndScreenLayout.Turn(place, width, lines, last, over, 1f, 0));
     }
 
     [Fact]

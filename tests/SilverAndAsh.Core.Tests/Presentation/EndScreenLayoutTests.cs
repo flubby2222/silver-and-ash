@@ -111,7 +111,7 @@ public class EndScreenLayoutTests
     [InlineData(960, 540, 54, 138, 23, 407)]
     [InlineData(1280, 600, 60, 144, 28, 468)]
     [InlineData(1147, 645, 64, 148, 31, 505)]
-    [InlineData(811, 456, 57, 141, 18, 319)]
+    [InlineData(811, 456, 57, 141, 18, 301)] // Eight rows: the buttons end above the HUD's bar (issue #1690).
     [InlineData(640, 360, 45, 129, 18, 217)]
     public void A_low_wide_window_stands_the_numbers_closer_together_down_to_457_rows(
         int width, int height, int heading, int statsTop, int lineHeight, int newRun)

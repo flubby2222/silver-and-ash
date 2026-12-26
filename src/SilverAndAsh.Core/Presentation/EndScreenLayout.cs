@@ -49,6 +49,15 @@ public static class EndScreenLayout
     /// <summary>From the right end of the values to that bar.</summary>
     public const int ScrollBarGap = 8;
 
+    /// <summary>
+    /// The lines of the HUD's picture at its foot that the buttons of a screen with more than the usual lines keep clear:
+    /// the stamina frame with its ornament (26) and a little air.
+    /// </summary>
+    public const int HudBarLines = 30;
+
+    // The lines of a lost run with Gorm: the screen as approved, which stands as it does wherever it ends in the window.
+    private const int UsualLines = 11;
+
     private const int ButtonCount = 2;
 
     // From the line of the heading to the first number.
@@ -65,13 +74,14 @@ public static class EndScreenLayout
     /// <summary>
     /// The end screen with <paramref name="lines"/> lines of numbers in a window <paramref name="windowWidth"/> x
     /// <paramref name="windowHeight"/>. Wherever the buttons end inside the window, it stands as it always did; otherwise
-    /// it closes up, and where even that is not enough only so many lines are in view as fit above the buttons.
+    /// it closes up, and where even that is not enough only so many lines are in view as fit above the buttons. With more
+    /// lines than usual, and wherever the list turns, the buttons end above the HUD's bar at the foot of the picture.
     /// </summary>
     public static EndScreenPlacement For(int windowWidth, int windowHeight, int lines)
     {
         var heading = windowHeight / 8;
         var roomy = Place(windowWidth, heading, heading + UnderHeading, LineHeight, OverButtons, lines);
-        return roomy.Buttons[^1].Bottom <= windowHeight ? roomy : ClosedUp(windowWidth, windowHeight, lines);
+        return Holds(roomy, windowWidth, windowHeight, lines) ? roomy : ClosedUp(windowWidth, windowHeight, lines);
     }
 
     /// <summary>The rows in view and the room of the bar beside them: where the wheel turns the list.</summary>
@@ -114,7 +124,18 @@ public static class EndScreenLayout
         var forNumbers = windowHeight - statsTop - OverButtonsClosedUp - buttons - BottomMargin;
         var lineHeight = Math.Clamp(forNumbers / Math.Max(1, lines), LeastLineHeight, LineHeight);
         var all = Place(windowWidth, heading, statsTop, lineHeight, OverButtonsClosedUp, lines);
-        return all.Buttons[^1].Bottom <= windowHeight ? all : Turning(windowWidth, windowHeight);
+        return Holds(all, windowWidth, windowHeight, lines) ? all : Turning(windowWidth, windowHeight);
+    }
+
+    // Whether a screen with every line may stand as placed.
+    private static bool Holds(EndScreenPlacement place, int windowWidth, int windowHeight, int lines) =>
+        place.Buttons[^1].Bottom <= (lines <= UsualLines ? windowHeight : AboveHudBar(windowWidth, windowHeight));
+
+    // The window line the HUD's bar at the foot of the picture leaves free above it (the picture as the HUD places it).
+    private static float AboveHudBar(int windowWidth, int windowHeight)
+    {
+        var canvas = MenuCanvas.For(windowWidth, windowHeight);
+        return canvas.Screen.Y + canvas.Screen.Height - (HudBarLines * canvas.Scale);
     }
 
     // The list turns: the heading stays where it always is, clear of the notices at the top, and the rows stand as close
@@ -124,7 +145,7 @@ public static class EndScreenLayout
         var heading = windowHeight / 8;
         var statsTop = heading + UnderHeadingClosedUp;
         var buttons = (ButtonCount * ButtonHeight) + ((ButtonCount - 1) * ButtonGap);
-        var rows = (windowHeight - statsTop - OverButtonsClosedUp - buttons - BottomMargin) / LeastLineHeight;
+        var rows = (int)((AboveHudBar(windowWidth, windowHeight) - statsTop - OverButtonsClosedUp - buttons) / LeastLineHeight);
         return Place(windowWidth, heading, statsTop, LeastLineHeight, OverButtonsClosedUp, Math.Max(1, rows));
     }
 
