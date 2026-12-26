@@ -226,6 +226,9 @@ public sealed record Balance
     /// <summary>Status effects that enemies carry for a while (issue #504).</summary>
     public StatusEffectsBalance StatusEffects { get; init; } = new();
 
+    /// <summary>How long a charged melee blow staggers an enemy, by its weight class (issue #1086).</summary>
+    public StaggerBalance Stagger { get; init; } = new();
+
     /// <summary>The combo of both hands: how long it waits and what its kills give (issue #1593).</summary>
     public ComboBalance Combo { get; init; } = new();
 
@@ -309,6 +312,41 @@ public sealed record ComboBalance
 
     /// <summary>What a kill gives on top at the third tier.</summary>
     public float ThirdTierBonus { get; init; } = 0.75f;
+}
+
+/// <summary>
+/// The stagger from a charged melee blow (issue #1086), per weight class of the enemy (<see cref="Gameplay.WeightClass"/>),
+/// provisional until the playtest. The chance is no value of its own: it is the charge of the blow.
+/// </summary>
+public sealed record StaggerBalance
+{
+    /// <summary>Light enemies: the ghoul, the bat.</summary>
+    public StaggerStep Light { get; init; } = new() { Seconds = 0.3f, GraceSeconds = 1.5f };
+
+    /// <summary>Heavy enemies: the variant ghoul, the crypt warden.</summary>
+    public StaggerStep Heavy { get; init; } = new() { Seconds = 0.3f, GraceSeconds = 1.5f };
+
+    /// <summary>The boss: Gorm.</summary>
+    public StaggerStep Boss { get; init; } = new() { Seconds = 0.2f, GraceSeconds = 5f };
+
+    /// <summary>The values of <paramref name="weight"/>.</summary>
+    public StaggerStep Of(Gameplay.WeightClass weight) => weight switch
+    {
+        Gameplay.WeightClass.Light => Light,
+        Gameplay.WeightClass.Heavy => Heavy,
+        Gameplay.WeightClass.Boss => Boss,
+        _ => throw new ArgumentOutOfRangeException(nameof(weight), weight, "No such weight class."),
+    };
+}
+
+/// <summary>How long one weight class staggers and how long it is safe afterwards (issue #1086).</summary>
+public sealed record StaggerStep
+{
+    /// <summary>Seconds the enemy stands (at least one tick).</summary>
+    public float Seconds { get; init; }
+
+    /// <summary>Seconds after the stagger in which nothing staggers it again.</summary>
+    public float GraceSeconds { get; init; }
 }
 
 /// <summary>

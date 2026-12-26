@@ -162,6 +162,12 @@ public static class BalanceFile
         ["statusEffects.cleansingFlame.tickSeconds"] = 5,
         ["statusEffects.graveChill.seconds"] = 30,
         ["statusEffects.stun.seconds"] = 5,
+        ["stagger.light.seconds"] = 5,
+        ["stagger.heavy.seconds"] = 5,
+        ["stagger.boss.seconds"] = 5,
+        ["stagger.light.graceSeconds"] = 60,
+        ["stagger.heavy.graceSeconds"] = 60,
+        ["stagger.boss.graceSeconds"] = 60,
         ["statusEffects.leech.share"] = 1,   // all the damage back as health, no more (issue #510)
         ["items.leech.share"] = 1,           // the same for the item (issue #196)
         ["statusEffects.weaponShare"] = 1,

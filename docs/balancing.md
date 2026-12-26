@@ -128,6 +128,48 @@ Seit #1514 umkreist der Bot `fight` sein Ziel, weicht angesagten Angriffen und G
 
 **Beim Deuten:** Der Bot reagiert ohne Verzögerung und kennt Reichweiten und Zeiten genau. Seine Siegquote ist damit keine untere Schranke mehr für das, was ein Mensch schafft; sie zeigt, was mit sauberem Ausweichen möglich ist. Er hält Ghule auch dadurch auf Abstand, dass er schneller ist als sie (6 gegen 5 m/s).
 
+### Zwischenschritt – 26.12.2026 (#1086, Taumeln durch aufgeladene Schläge, vorläufig)
+
+**Anlass:** Aufladen soll sich lohnen. Ein aufgeladener Nahkampfschlag bringt den Getroffenen kurz ins Taumeln, mit der Aufladung als Chance (Mensch: „Die chance auf Taumeln steigt linear mit aufladen des schlags“). Eine Schonzeit danach verhindert, dass ein Gegner dauerhaft festgehalten wird.
+
+| Wert (neu) | leicht (Ghul, Fledermaus) | schwer (Ghul-Variante, Gruftwächter) | Boss (Gorm) |
+|---|---|---|---|
+| `stagger.<light, heavy, boss>.seconds` | 0,3 s | 0,3 s | 0,2 s |
+| `stagger.<light, heavy, boss>.graceSeconds` | 1,5 s | 1,5 s | 5 s |
+
+Alle Werte sind **vorläufig**. Kein vorhandener Wert ist geändert.
+
+**Messung der Taumelzeit** (`dotnet run tools/stagger-uptime.cs`, 10 min Dauerangriff je Zelle auf einen stehenden, unsterblichen Gegner, den die Keule nicht schiebt (Rückstoß-Faktor 0), Seed 1; Anteil der Zeit im Taumeln, in Klammern Taumeln je Minute):
+
+| Angriff auf den Ghul | ohne Aufladung | 25 % | 50 % | 75 % | voll |
+|---|---|---|---|---|---|
+| Silberklinge | 0 % | 6,8 % (14,5) | 10,4 % (22) | 10,3 % (21,8) | 9,7 % (20,5) |
+| Keule | 0 % | 5,6 % (11,9) | 8,8 % (18,7) | 9,1 % (19,3) | 9 % (19) |
+| Jagdaxt | 0 % | 5 % (10,5) | 6,6 % (14) | 7 % (14,8) | 13,9 % (29,5) |
+| Peitsche | 0 % | 10,1 % (10,4) | 16 % (16,5) | 16,7 % (17,2) | 16,8 % (17,3) |
+
+Gorm taumelt je nach Waffe und Aufladung 2,1 bis 3,5 % der Zeit (7 bis 12 Mal je Minute). Zum Vergleich: Der Stun hält den Ghul mit Keule, Jagdaxt und Peitsche 24,5 bis 37,2 % der Zeit (#1594).
+
+**Höchstwerte mit echtem Tempo, Schub und Zug** (Messung des Testers zu PR #1685, 10 min je Zelle, Seed 1, alle vier Waffen und vier Wechsel-Paare). Während die Keule schiebt oder die Peitsche zieht, zählt das Gleiten schon als Taumeln; „abgepasst“ heißt, der Schlag kommt erst nach Ablauf der Schonzeit:
+
+| Gegner | nur Stehen | mit Gleiten, Dauerangriff | mit Gleiten, abgepasst |
+|---|---|---|---|
+| Ghul | 15,7 % | 20,0 % | 26,9 % |
+| Ghul-Variante | 15,7 % | 20,0 % | 27,8 % |
+| Gruftwächter | 15,7 % | 13,9 % | 15,7 % |
+| Fledermaus | 14,5 % | 14,3 % | 26,2 % |
+| Gorm | 3,5 % | 3,5 % | 3,5 % |
+
+Ein Ghul steht also höchstens 15,7 % der Zeit, mit Gleiten ist er bis zu 27,8 % beschäftigt (Peitsche gegen die Ghul-Variante). Gorm bleibt bei höchstens 3,5 %, auch im Waffenwechsel.
+
+- **Die Schonzeit begrenzt, nicht die Chance:** Ab halber Aufladung bringt weiteres Aufladen bei Klinge, Keule und Peitsche im Dauerangriff kaum mehr Taumeln je Minute; dafür ist der einzelne Schlag verlässlicher.
+- **Die Peitsche hält am längsten,** weil der Gegner nach ihrem Zug (0,3 s) noch die volle Dauer steht; der Zug zählt in der Messung mit.
+- **Die Jagdaxt springt bei voller Aufladung:** Ihr Schlagabstand (rund 2 s) liegt dann knapp über Taumeln und Schonzeit zusammen, also taumelt der Ghul bei jedem Schlag.
+
+**Report und Bot-Läufe:** Der Balance-Report ist vorher und nachher gleich (200 Seeds); er rechnet keine Trefferzustände ein. Die Läufe des Kampf-Bots ändern sich leicht: Er tippt nur, aber ein Tipp lädt schon einen Tick lang auf und taumelt damit in 1,7 % der Treffer (Jagdaxt 1,4 %). `fight` mit den Seeds 1–6 und allen fünf Waffen gewinnt vorher und nachher 30 von 30 Läufen (Messung des Testers), die mittlere Kampfdauer je Waffe ändert sich um höchstens 1 s, der mittlere erlittene Schaden nur bei der Klinge (13,0 → 16,3) und der Jagdaxt (13,3 → 10,0), also um einzelne Treffer. Über aufgeladene Schläge im ganzen Lauf sagt das nichts, denn der Bot lädt nicht gezielt auf. Die Betäubungszeit (`tools/stun-uptime.cs`) kommt nach der Änderung auf dieselben Zahlen wie in der Runde zu #1594.
+
+**Offen:** Ein Lauf im Spiel steht aus. Bild (#1089) und Ton fehlen noch, zu sehen ist nur das Stehenbleiben.
+
 ### Zwischenschritt – 25.12.2026 (#1573, ruhende Gegner und Umsetzen, vorläufig)
 
 **Anlass:** Spieltest, „Gegner sind in der ferne ohne aggro immernoch sichtbar. Das macht sie zu leichten zielen - beheben“ und „man sieht sie manchmal despawnen“. **Vorläufig bis zum Spieltest.**

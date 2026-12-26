@@ -588,6 +588,13 @@
     }
   },
 
+  "stagger": {                          // a charged melee blow stops an enemy for a moment; the chance is the charge itself (issue #1086; provisional)
+                                        // seconds: s it stands, at most 5; graceSeconds: s afterwards in which nothing staggers it again, at most 60
+    "light": { "seconds": 0.3, "graceSeconds": 1.5 },   // ghoul, bat
+    "heavy": { "seconds": 0.3, "graceSeconds": 1.5 },   // variant ghoul, crypt warden
+    "boss": { "seconds": 0.2, "graceSeconds": 5 }       // Gorm
+  },
+
   "skills": {                           // skill points to learn skills with (issue #502)
     "levelsPerPoint": 3                 // a point on every level that is a multiple of this (3: levels 3, 6, 9 ...); at most 20
   },

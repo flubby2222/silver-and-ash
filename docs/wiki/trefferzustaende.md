@@ -2,17 +2,17 @@
 
 Was mit einem Gegner (oder dem Spieler) passiert, wenn ein Schlag trifft, abgesehen vom Schaden: betäubt, zurückgeschleudert, herangezogen, ins Taumeln gebracht. Der Entwurf dazu steht in [docs/design/trefferzustaende.md](../design/trefferzustaende.md); diese Seite beschreibt, wie es **heute im Spiel** ist, und trennt davon streng, was nur **geplant** ist.
 
-Stand der Prüfung: 2026-12-14, `main` bei `fe75387f`; Hit-Stop und Kamerawackeln 2026-12-24. Schreibweise: Werte stehen mit ihrem Schlüssel in [assets/balance.json](../../assets/balance.json) (`balance:…`), nicht mit Zahl; die Zahl ändert sich beim Balancing. Wo eine Zahl steht, ist sie der Stand vom genannten Tag.
+Stand der Prüfung: 2026-12-14, `main` bei `fe75387f`; Hit-Stop und Kamerawackeln 2026-12-24; Taumeln 2026-12-26. Schreibweise: Werte stehen mit ihrem Schlüssel in [assets/balance.json](../../assets/balance.json) (`balance:…`), nicht mit Zahl; die Zahl ändert sich beim Balancing. Wo eine Zahl steht, ist sie der Stand vom genannten Tag.
 
 ## Überblick
 
 | Zustand | Im Spiel? | Auslöser | Wirkt auf |
 | --- | --- | --- | --- |
 | Stun (Betäubung) | ja | zufälliger Waffeneffekt | Ghul, Fledermaus, Armbrust-Skelett, Gruftwächter; Gorm wird nur langsamer |
+| Taumeln | ja (noch ohne Bild und Ton) | aufgeladener Nahkampfschlag, Chance = Aufladung | alle Gegner, Gorm kürzer |
 | Zurückschleudern | ja | Keule (Aufladung zählt) | Ghul, Fledermaus, Armbrust-Skelett, Ghul-Variante; nicht Gorm, nicht Gruftwächter |
 | Heranziehen | ja | Peitsche | wie Zurückschleudern (gleiche Klasse `Knockback`) |
 | Spieler wird herangezogen | ja | Gorms Haken | Spieler |
-| Taumeln durch Aufladung | **nein, geplant** | Schlag mit Aufladung | alle Gegner (Plan) |
 | Konter | **nein, geplant** | Taumeln beim Ausholen | alle Gegner außer Gorm (Plan) |
 | Wandschaden beim Schleudern | **nein, geplant** | Aufprall | zurückgeschleuderte Gegner (Plan) |
 
@@ -40,7 +40,26 @@ Gorm bleibt vom Stun nicht stehen (Issue #1594; [GormPace.cs](../../src/SilverAn
 - Grabeskälte bremst ihn um `balance:statusEffects.graveChill.gormSlow` (Stand: 20 %). Beides zugleich addiert sich nicht, die stärkere Verlangsamung gilt.
 - Er hat keine Schonzeit gegen neue Betäubung und kein Zurückschleudern (`Knockback => null` in [Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs)).
 
-Ein Taumeln gibt es zurzeit bei keinem Gegner; es ist geplant (Issue #1086).
+Kurz anhalten kann ihn nur das Taumeln.
+
+### Taumeln (aufgeladene Schläge)
+
+Issue #1086, alle Werte vorläufig. Regel in [Stagger.cs](../../src/SilverAndAsh.Core/Gameplay/Stagger.cs), ausgelöst in `StaggerStruck` von [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs).
+
+- **Auslöser:** ein Nahkampfschlag mit Klinge, Keule, Jagdaxt oder Peitsche. Die Chance ist die Aufladung des Schlags: 0 % ohne, 100 % voll, dazwischen linear. Gewürfelt wird mit einem eigenen Zufallsstrom (`SeedStream.Stagger`), genau einmal je getroffenem, noch lebendem Gegner. Fernwaffen, Waffeneffekte und die Combo lösen kein Taumeln aus.
+- **Wirkung:** Der Gegner steht und beginnt nichts Neues, weder einen Angriff noch den Lichtring. Was er schon begonnen hat (Ausholen, Lichtring, Spucken, Kreischen und Sturzflug, Gorms Angriffe und Pausen), läuft weiter; ob ein Taumeln beim Ausholen den Angriff abbricht, regelt Issue #1087. Die Fledermaus hängt still in der Luft, auch beim Steigen nach einem Sturzflug. Das Armbrust-Skelett geht und flieht nicht und fängt nicht an zu spannen; ein begonnenes Spannen läuft bis zum Schuss weiter. Kommt ihm ein Spieler zu nahe, nimmt es die Armbrust wie sonst herunter, rennt aber erst nach dem Taumeln los ([CrossbowSkeleton.cs](../../src/SilverAndAsh.Core/Gameplay/CrossbowSkeleton.cs)).
+- **Dauer und Schonzeit** je Gewichtsklasse. In der Schonzeit und während des Taumelns löst nichts ein neues aus; sie beginnt, wenn das Taumeln endet.
+
+| Klasse | Gegner | Dauer | Schonzeit |
+| --- | --- | --- | --- |
+| leicht (`Light`) | Ghul, Fledermaus | `balance:stagger.light.seconds` (Stand: 0.3 s) | `balance:stagger.light.graceSeconds` (Stand: 1.5 s) |
+| schwer (`Heavy`) | Ghul-Variante (der „große Ghul“), Armbrust-Skelett, Gruftwächter | `balance:stagger.heavy.seconds` (Stand: 0.3 s) | `balance:stagger.heavy.graceSeconds` (Stand: 1.5 s) |
+| Boss (`Boss`) | Gorm | `balance:stagger.boss.seconds` (Stand: 0.2 s) | `balance:stagger.boss.graceSeconds` (Stand: 5 s) |
+
+- **Welcher Gegner welche Klasse hat,** steht in einer Tabelle: [WeightClass.cs](../../src/SilverAndAsh.Core/Gameplay/WeightClass.cs). Ein neuer Gegner ist dort eine Zeile.
+- **Mit Schub oder Zug:** Schleudert die Keule den Gegner oder zieht die Peitsche ihn heran, gleitet er zuerst und steht danach die volle Dauer. Sonst wäre das Taumeln bei der Peitsche unsichtbar (ihr Zug dauert selbst 0,3 s).
+- **Neben dem Stun:** Beide sind unabhängig. Ein Stun hält weiter seine volle Zeit und bricht ein Ausholen ab, auch bei einem taumelnden Gegner.
+- **Ereignis:** `EnemyStaggered` (Gegner, Spieler, Waffe, Ort), einmal je Taumeln. Bild (Issue #1089) und Ton hängen noch nicht daran.
 
 ### Zurückschleudern
 
@@ -83,10 +102,9 @@ Erlittene Treffer wackeln viel schwächer als ausgeteilte, weil es dort besonder
 
 ## Geplant, nicht im Spiel
 
-Quelle: Ergebnis-Kommentar des Grillings "Cluster A (Trefferzustände)", 2026-12-14, an [Issue #1086](https://github.com/flubby2222/silver-and-ash/issues/1086). Alles vorläufig bis zum Spieltest; alle Zeiten und Strecken sollen in `balance.json` stehen und später verstellbar sein. Es ist **nichts davon im Code nachweisbar** (kein Treffer für ein Taumeln durch Aufladung, keinen Konter, keinen Wandschaden in `src/`).
+Quelle: Ergebnis-Kommentar des Grillings "Cluster A (Trefferzustände)", 2026-12-14, an [Issue #1086](https://github.com/flubby2222/silver-and-ash/issues/1086). Alles vorläufig bis zum Spieltest; alle Zeiten und Strecken sollen in `balance.json` stehen und später verstellbar sein. Es ist **nichts davon im Code nachweisbar** (kein Konter, kein Wandschaden in `src/`). Das Taumeln aus demselben Plan ist seit Issue #1086 im Spiel, siehe oben.
 
-- **Taumeln durch Aufladung** (Issue #1086): Die Chance ist die Aufladung des Schlags (0 % ohne, 100 % voll, linear), gewürfelt mit dem Seed im Spielzustand. Gleiche Regel für Klinge, Keule, Axt und Peitsche; Fernwaffen lösen kein Taumeln aus. Der Gegner steht kurz (vorläufig 0,3 s, Gorm 0,2 s). Danach gilt eine Schonzeit ohne neues Taumeln: 1,5 s für normale Gegner, 5 s für Gorm; in der Schonzeit gibt es auch keinen Konter. "Schonzeit" ist der geplante Begriff; heute hat kein Gegner eine (Gorms frühere Werte sind mit Issue #1594 entfallen, #1086 legt eigene an).
-- **Konter** (Issue #1087, ersetzt die Parade aus Issue #1085): Wer einen Gegner beim Ausholen (rote Augen) ins Taumeln bringt, bricht den Angriff ab und schleudert ihn zurück. Strecke: ein eigener Wert für alle Nahkampfwaffen, vorläufig 3 m beim Ghul; die Gegner-Faktoren gelten; bei der voll aufgeladenen Keule gilt der größere der beiden Werte. Schwere Gegner fliegen verkürzt (vorläufig ein Viertel; Deutung der Leitung, vom Menschen mit "Stimmt so" bestätigt). Gorm taumelt nur, sein Angriff läuft weiter. Zurückschleudern allein bricht keinen Angriff ab.
+- **Konter** (Issue #1087, ersetzt die Parade aus Issue #1085): Wer einen Gegner beim Ausholen (rote Augen) ins Taumeln bringt, bricht den Angriff ab und schleudert ihn zurück. Strecke: ein eigener Wert für alle Nahkampfwaffen, vorläufig 3 m beim Ghul; die Gegner-Faktoren gelten; bei der voll aufgeladenen Keule gilt der größere der beiden Werte. Schwere Gegner fliegen verkürzt (vorläufig ein Viertel; Deutung der Leitung, vom Menschen mit "Stimmt so" bestätigt). Gorm taumelt nur, sein Angriff läuft weiter. Zurückschleudern allein bricht keinen Angriff ab. In der Schonzeit des Taumelns gibt es keinen Konter.
 - **Gegnerklassen laut Plan**: leicht (Ghul, Fledermaus): Taumeln, Stun, Zurückschleudern, Konter. Schwer (Gruftwächter, großer Ghul, Armbrust-Skelett): Taumeln, Stun, Konter, verkürztes Zurückschleudern. Boss (Gorm): Taumeln; der Stun verlangsamt ihn nur (seit #1594 im Spiel).
 - **Wandschaden und Mitreißen** (Issue #1035): fester kleiner Schaden beim Aufprall auf Wand oder Säule; trifft der Gegner einen anderen, nehmen beide Schaden, ohne Kettenreaktion.
 - **Stun bleibt** als Statuseffekt mit dem zufälligen Waffeneffekt; seit Issue #1594 dauert er 1,5 s und verlangsamt Gorm nur, statt ihn anzuhalten.
@@ -95,5 +113,4 @@ Quelle: Ergebnis-Kommentar des Grillings "Cluster A (Trefferzustände)", 2026-12
 
 Ungeprüft:
 
-- Das **Armbrust-Skelett** ist seit Issue #334 ein Gegner im Spiel ([CrossbowSkeleton.cs](../../src/SilverAndAsh.Core/Gameplay/CrossbowSkeleton.cs)). Die Einstufung "schwer" (Nachtrag an #1086) gibt es dort noch nicht: Es fliegt beim Zurückschleudern weiter als ein Ghul (`balance:crossbowSkeleton.knockbackFactor`).
-- Ein "großer Ghul" als eigener Gegner: im Code ist die Ghul-Variante `variants.ghoul` mit `knockbackFactor` 0.25 belegt; ob sie der "große Ghul" des Plans ist, ist ungeprüft (Deutung der Leitung laut Nachtrag an #1086: ja; die Code-Sitzung prüft es beim Bau).
+- Das **Armbrust-Skelett** ist "schwer" (Mensch, 2026-12-14), fliegt beim Zurückschleudern aber weiter als ein Ghul (`balance:crossbowSkeleton.knockbackFactor`). Das verkürzte Zurückschleudern der schweren Gegner aus dem Plan gibt es für das Skelett nicht; ob es dazukommt, ist offen (Issue #1087).

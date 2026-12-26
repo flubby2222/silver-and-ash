@@ -115,6 +115,9 @@ public sealed class CrossbowSkeleton : IEnemy
     /// <summary>The status effects it carries (issue #504).</summary>
     public StatusEffects Status { get; } = new();
 
+    /// <summary>The stagger from a charged melee blow (issue #1086).</summary>
+    public Stagger Stagger { get; } = new();
+
     /// <summary>What it is doing right now.</summary>
     public CrossbowSkeletonState State { get; private set; } = CrossbowSkeletonState.Lurking;
 
