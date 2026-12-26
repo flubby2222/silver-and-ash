@@ -25,12 +25,18 @@ public sealed class RunStatistics
     /// <summary>How long the run has been going, in seconds.</summary>
     public float Seconds => Ticks / (float)SimulationClock.TicksPerSecond;
 
-    public int GhoulsKilled { get; private set; }
+    // Deaths so far, by the event that tells of them; which events count is EnemyTally's table.
+    private readonly Dictionary<Type, int> _slain = [];
 
-    public int BatsKilled { get; private set; }
+    public int GhoulsKilled => Slain(typeof(GhoulDied));
+
+    public int BatsKilled => Slain(typeof(BatDied));
 
     /// <summary>Crossbow skeletons killed (issue #334).</summary>
-    public int SkeletonsKilled { get; private set; }
+    public int SkeletonsKilled => Slain(typeof(CrossbowSkeletonDied));
+
+    /// <summary>Crypt wardens killed (issue #1690).</summary>
+    public int WardensKilled => Slain(typeof(CryptWardenDied));
 
     /// <summary>Damage done to enemies (training dummies do not count).</summary>
     public int DamageDealt { get; private set; }
@@ -71,17 +77,9 @@ public sealed class RunStatistics
         ArgumentNullException.ThrowIfNull(events);
         foreach (var gameEvent in events)
         {
+            CountDeath(gameEvent);
             switch (gameEvent)
             {
-                case GhoulDied:
-                    GhoulsKilled++;
-                    break;
-                case BatDied:
-                    BatsKilled++;
-                    break;
-                case CrossbowSkeletonDied:
-                    SkeletonsKilled++;
-                    break;
                 case GhoulHit hit:
                     DamageDealt += hit.Damage;
                     break;
@@ -113,6 +111,17 @@ public sealed class RunStatistics
             }
         }
     }
+
+    private int Slain(Type death) => _slain.GetValueOrDefault(death);
+
+    private void CountDeath(GameEvent gameEvent)
+    {
+        var death = gameEvent.GetType();
+        if (EnemyTally.All.Any(kind => kind.Death == death))
+        {
+            _slain[death] = Slain(death) + 1;
+        }
+    }
 }
 
 /// <summary>Everything worth keeping about a run: shown on the end screen and written to the local run log.</summary>
@@ -132,7 +141,8 @@ public sealed record RunSummary(
     float GormFightSeconds = 0f,
     int Ticks = 0,
     string? Room = null,
-    int SkeletonsKilled = 0)
+    int SkeletonsKilled = 0,
+    int WardensKilled = 0)
 {
     /// <summary>The run time as minutes:seconds, e.g. "12:34".</summary>
     public string Time
@@ -147,15 +157,17 @@ public sealed record RunSummary(
     /// <summary>
     /// One line for the run log, e.g. "2026-11-15 18:40:12 | won | seed 123 | 12:34 | ghouls 31 | ... | ticks 45264 |
     /// room boss/great-hall.txt". New fields go to the end, so older lines stay readable (tools/spielzeit.ps1); a run with
-    /// killed crossbow skeletons (issue #334) ends with " | skeletons 2".
+    /// killed crossbow skeletons (issue #334) or crypt wardens (issue #1690) ends with " | skeletons 2 | wardens 1".
     /// <see cref="Room"/> is where the run ended; "-" in a level without rooms.
     /// </summary>
     public string ToLogLine(DateTimeOffset when) => string.Create(
         CultureInfo.InvariantCulture,
         $"{when:yyyy-MM-dd HH:mm:ss} | {Outcome.ToString().ToLowerInvariant()} | seed {Seed} | {Time} | ghouls {GhoulsKilled} | "
-        + $"bats {BatsKilled} | dealt {DamageDealt} | taken {DamageTaken} | level {Level} | rooms {RoomsCleared}/{ArenaRooms} | silver {Silver} | gorm {(GormSlain ? "slain" : "alive")} {MinutesAndSeconds(GormFightSeconds)} | ticks {Ticks} | room {Room ?? "-"}{Skeletons}");
+        + $"bats {BatsKilled} | dealt {DamageDealt} | taken {DamageTaken} | level {Level} | rooms {RoomsCleared}/{ArenaRooms} | silver {Silver} | gorm {(GormSlain ? "slain" : "alive")} {MinutesAndSeconds(GormFightSeconds)} | ticks {Ticks} | room {Room ?? "-"}{LaterKills}");
 
-    private string Skeletons => SkeletonsKilled == 0 ? string.Empty : string.Create(CultureInfo.InvariantCulture, $" | skeletons {SkeletonsKilled}");
+    private string LaterKills => string.Concat(EnemyTally.All
+        .Where(kind => kind.EndsLogLine && kind.Killed(this) != 0)
+        .Select(kind => string.Create(CultureInfo.InvariantCulture, $" | {kind.LogName} {kind.Killed(this)}")));
 
     /// <summary>The fight against Gorm as minutes:seconds, e.g. "1:23" (0:00 if it never began).</summary>
     public string GormFightTime => MinutesAndSeconds(GormFightSeconds);

@@ -370,7 +370,8 @@ public sealed partial class GameWorld
         Statistics.BossFightSeconds,
         Statistics.Ticks,
         Player.LastRoom?.TemplateName,
-        Statistics.SkeletonsKilled);
+        Statistics.SkeletonsKilled,
+        Statistics.WardensKilled);
 
     /// <summary>The rooms of a generated level and what happened in them (empty for hand-made levels).</summary>
     public IReadOnlyList<RoomState> Rooms => _rooms;

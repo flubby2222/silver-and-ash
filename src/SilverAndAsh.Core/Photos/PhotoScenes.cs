@@ -809,7 +809,7 @@ public static class PhotoScenes
                 EndSummary = new RunSummary(
                     Seed: 1234567890, RunOutcome.Lost, Seconds: 754f, GhoulsKilled: 31, BatsKilled: 12, DamageDealt: 4210,
                     DamageTaken: 180, Level: 6, RoomsCleared: 8, ArenaRooms: 9, Silver: 240, GormSlain: false,
-                    GormFightSeconds: 83f),
+                    GormFightSeconds: 83f, SkeletonsKilled: 9, WardensKilled: 3),
             }),
     ];
 
