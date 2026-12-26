@@ -446,6 +446,25 @@ public class CrossbowSkeletonTests
         Assert.Contains(stage.Events, e => e is CrossbowSkeletonStepped { Running: true });
     }
 
+    // Pits all over the floor, so its ways lead along edges and past corners: chased from every side it falls into none.
+    [Fact]
+    public void Chased_between_pits_it_falls_into_none()
+    {
+        var level = Hall();
+        level = level.WithCells(from x in Enumerable.Range(1, 18) from z in Enumerable.Range(1, 18) where x % 3 == 0 && z % 3 != 1 select (x, z, new Cell(false, -2f, 3.5f)));
+        for (var start = 0; start < 24; start++)
+        {
+            var angle = start * MathF.PI / 12f;
+            var skeleton = new Vector3(21f + (start % 4 * 0.4f), 0f, 17f);
+            var stage = new Stage(level, skeleton, skeleton + (new Vector3(MathF.Sin(angle), 0f, MathF.Cos(angle)) * 3f) with { Y = 0f });
+            for (var tick = 0; tick < 600; tick++)
+            {
+                stage.Tick(pursuer: 0, upTo: 2f);
+                Assert.True(stage.Skeleton.Position.Y > -0.1f, $"Start {start}: it fell in tick {tick} at {stage.Skeleton.Position}.");
+            }
+        }
+    }
+
     [Fact]
     public void A_hit_does_not_disturb_its_spanning()
     {
