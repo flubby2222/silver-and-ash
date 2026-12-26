@@ -134,6 +134,28 @@ public class CrossbowSkeletonPlaceTests
         Assert.True(RunUntil(world, PlayerInput.None, 300, w => w.Events.Any(e => e is CrossbowSkeletonWindUp)));
     }
 
+    [Theory]
+    [InlineData(true, 11f, 15f)]
+    [InlineData(true, 13.5f, 13f)]
+    [InlineData(false, 9f, 15f)]
+    [InlineData(false, 15.2f, 14.6f)]
+    public void At_the_place_the_way_is_free_also_a_little_beside_it(bool teleporter, float x, float z)
+    {
+        // It comes to a stand some centimetres before or beside the place: it must not have to go on from there.
+        var target = new Vector3(x, 0f, z);
+        var map = teleporter ? Open : Block;
+        Assert.All(BlockedPlaces(map, target, teleporter), from =>
+        {
+            var world = World(map, from, target, teleporter);
+            var place = ShootingPlace.Find(new ShootingPlace.Search(world.Level, world.EnemyLevel, [world.Player], world.Player, [], Values), from);
+            Assert.NotNull(place);
+            var look = Vector3.Normalize(target - place.Value.Point);
+            var beside = new Vector3(look.Z, 0f, -look.X) * 0.15f;
+            Assert.All([-beside, Vector3.Zero, beside], shift => Assert.True(
+                CrossbowBoltLine.IsFree(world.Level, place.Value.Point + shift, world.Player, Values.BoltRadius), $"From {from}: {place.Value.Point} + {shift}."));
+        });
+    }
+
     [Fact]
     public void The_place_is_not_near_to_another_player_either()
     {
