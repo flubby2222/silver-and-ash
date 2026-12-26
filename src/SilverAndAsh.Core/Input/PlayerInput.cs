@@ -26,7 +26,6 @@ namespace SilverAndAsh.Core.Input;
 /// The key of the menu pressed (Tab: map page, G: equipment page, Esc: close - issue #348) or the tab clicked (issue #390),
 /// in the one tick after it was pressed; null for none.
 /// </param>
-/// <param name="InventoryClick">A click into the open equipment page (equips what was clicked), or null.</param>
 /// <param name="Paused">
 /// True while the player has the Esc menu open. The world only stands still while ALL players have paused - alone
 /// that is this one; in online co-op it would go on.
@@ -43,7 +42,7 @@ namespace SilverAndAsh.Core.Input;
 public readonly record struct PlayerInput(
     Vector2 Move, Vector2 Look, bool Jump, bool Dash = false, bool Melee = false, bool Shoot = false,
     Gameplay.Boon? ChooseBoon = null, bool Interact = false, bool Paused = false, bool Reload = false,
-    int? SelectSlot = null, int CycleSlot = 0, Gameplay.MenuKey? PressMenu = null, Gameplay.InventoryClick? InventoryClick = null,
+    int? SelectSlot = null, int CycleSlot = 0, Gameplay.MenuKey? PressMenu = null,
     int? TeleportTo = null, bool PlainPace = false)
 {
     /// <summary>No input at all.</summary>

@@ -142,10 +142,6 @@ int WithPause(List<int> procs, int pause)
     foreach (var weapon in weapons)
     {
         world.Give(player, GiveOptions.Find(weapon.ToString().ToLowerInvariant()));
-        if (Weapons.Info(weapon).Hand == WeaponHand.Melee)
-        {
-            world.Wield(player, weapon);
-        }
 
         world.WeaponEffects.Give(weapon, StatusKind.Stun);
     }

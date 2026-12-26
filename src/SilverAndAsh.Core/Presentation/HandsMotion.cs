@@ -141,9 +141,15 @@ public sealed class HandsMotion
 
     /// <summary>
     /// The grip of the weapon that thrusts (<see cref="MeleeModelFiles.Thrusts"/>: the silver blade), as of the last <see cref="Step"/>, trembling
-    /// when fully charged, without the soft movements (<see cref="BladeThrust.Placed"/>). The sleeve is rigid on it.
+    /// when fully charged, without the soft movements (<see cref="BladeThrust.Placed"/>). The sleeve has its own pose (<see cref="ThrustSleeve"/>).
     /// </summary>
     public Matrix4x4 Thrust => _blade.Pose * Matrix4x4.CreateTranslation(Tremble, 0f, 0f);
+
+    /// <summary>
+    /// The sleeve of the weapon that thrusts, file to camera space, trembling with it (<see cref="BladeThrust.Sleeve"/>, issue #1661):
+    /// the arm keeps the way it runs, the hand bends in the cuff. Placed like <see cref="Thrust"/>.
+    /// </summary>
+    public Matrix4x4 ThrustSleeve => _blade.Sleeve * Matrix4x4.CreateTranslation(Tremble, 0f, 0f);
 
     /// <summary>
     /// The movements of the models: <paramref name="soft"/> (<see cref="Soft"/>), then shrunk towards the eye

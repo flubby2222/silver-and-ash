@@ -734,8 +734,8 @@ public static class PhotoScenes
     // The pages of the menu in a run and the title, pause, settings and quit screens.
     private static PhotoScene[] MenuScenes() =>
     [
-        new("inventory", "The equipment page of the menu (G) open, every place of the bag taken (issue #348).",
-            studio => new PhotoSetup(FullBag(AllWeapons(studio.StartRun())))
+        new("inventory", "The equipment page of the menu (G) open, every weapon place taken (issues #348, #1665).",
+            studio => new PhotoSetup(AllWeapons(studio.StartRun()))
             {
                 Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
             }),
@@ -758,10 +758,10 @@ public static class PhotoScenes
                 InventoryItemPointed = 13,
                 Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
             }),
-        new("inventory-card-weapon", "The equipment page with the pointer on the rifle in the bag: it stands in the window beside the worn one (issue #1632).",
-            studio => new PhotoSetup(FullBag(AllWeapons(studio.StartRun())))
+        new("inventory-card-weapon", "The equipment page with the pointer on the rifle on key 2: it stands in the window with its values (issue #1632).",
+            studio => new PhotoSetup(AllWeapons(studio.StartRun()))
             {
-                InventoryPointed = new InventoryClick(InventoryPlace.Bag, 2),
+                InventoryPointed = new InventorySpot(InventoryPlace.Ranged, 1),
                 Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
             }),
         new("inventory-card-item", "The equipment page with the pointer on the second item niche: the item stands in the window (issue #1632).",
@@ -799,6 +799,8 @@ public static class PhotoScenes
             }),
         new("menu-quit", "The question before quitting, asked from the pause menu: Cancel, Quit (issues #349, #371).",
             studio => new PhotoSetup(studio.StartRun()) { Menu = PhotoMenu.Quit }),
+        new("menu-sample", "The sample page of the menu Bausteine (issue #1669): heading, list, niches scrolled by a row, the window for the chosen piece.",
+            studio => new PhotoSetup(studio.StartRun()) { Menu = PhotoMenu.Sample }),
         new("menu-end", "The end screen of a lost run with every line, the fight against Gorm too (issue #1436).",
             studio => new PhotoSetup(studio.StartRun())
             {
@@ -915,8 +917,8 @@ public static class PhotoScenes
     private static PhotoScene[] EquipmentScenes() =>
     [
         new("equipment-rifle", "The rifle (Rare) lying in the showroom, 0.8 m away: \"[F] Take Rifle (Rare)\" in bone white (issues #317, #832).",
-            studio => new PhotoSetup(BeforeEquipment(studio, piece => piece is WeaponPiece { Weapon: WeaponKind.Rifle }))),
-        new("equipment-swap", "The rifle within reach with every place taken: \"[F] Swap Pistol for Rifle (Rare)\" and \"[F] Swap\" on its card (issue #1576).",
+            studio => new PhotoSetup(BeforeEquipment(studio, piece => piece is WeaponPiece { Weapon: WeaponKind.Rifle }, armed: false))),
+        new("equipment-swap", "The rifle within reach with every ranged place taken: \"[F] Swap Pistol for Rifle (Rare)\" and \"[F] Swap\" on its card (issue #1576).",
             studio => new PhotoSetup(NoRoom(BeforeEquipment(studio, piece => piece is WeaponPiece { Weapon: WeaponKind.Rifle })))),
         .. EquipmentTierScenes(),
         .. EquipmentWeaponScenes(),
@@ -1308,12 +1310,12 @@ public static class PhotoScenes
 
     // The showroom with a player 0.8 m south of the first piece that is `isPiece`, looking at it - close enough for F
     // (issue #317).
-    internal static GameWorld BeforeEquipment(PhotoStudio studio, Func<ShowroomPiece, bool> isPiece)
+    internal static GameWorld BeforeEquipment(PhotoStudio studio, Func<ShowroomPiece, bool> isPiece, bool armed = true)
     {
         var layout = ShowroomLayout.Build();
         var placed = layout.Placed.First(place => isPiece(place.Piece));
         var spot = layout.Level.CellCenter(placed.X, placed.Z);
-        var world = layout.NewWorldAt(placed.X, placed.Z + 1, spot, studio.Balance);
+        var world = layout.NewWorldAt(placed.X, placed.Z + 1, spot, studio.Balance, armed);
         world.Player.PlaceAt(spot + new Vector3(0f, 0f, 0.8f));
         PhotoStudio.Face(world.Player, spot + new Vector3(0f, EquipmentDrop.BoxHeight / 2f, 0f));
         return world;
@@ -1674,7 +1676,7 @@ public static class PhotoScenes
     // waits: with the pistol fired empty, every HUD text shows at the same time (issue #340).
     private static GameWorld AllHudTexts(PhotoStudio studio)
     {
-        var world = BeforeEquipment(studio, piece => piece is WeaponPiece { Weapon: WeaponKind.Rifle });
+        var world = BeforeEquipment(studio, piece => piece is WeaponPiece { Weapon: WeaponKind.Rifle }, armed: false);
         world.Player.Consecrate(60f);
         world.Player.AddExperience(world.Player.ExperienceToNextLevel, new List<GameEvent>());
         return world;
@@ -1865,22 +1867,11 @@ public static class PhotoScenes
         return world;
     }
 
-    // Every ranged place and every place of the bag taken, so a weapon from the floor can only swap (issue #1576).
+    // Every ranged place taken, so a ranged weapon from the floor can only swap (issue #1576).
     private static GameWorld NoRoom(GameWorld world)
     {
         world.Player.Equip(1, WeaponKind.Blunderbuss);
         world.Player.Equip(2, WeaponKind.StakeCrossbow);
-        return FullBag(world);
-    }
-
-    private static GameWorld FullBag(GameWorld world)
-    {
-        WeaponKind[] kinds = [WeaponKind.SilverBlade, WeaponKind.Pistol, WeaponKind.Rifle, WeaponKind.Blunderbuss, WeaponKind.Club, WeaponKind.Rifle];
-        foreach (var kind in kinds)
-        {
-            world.Player.Stow(kind);
-        }
-
         return world;
     }
 }
