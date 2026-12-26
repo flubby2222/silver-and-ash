@@ -1,0 +1,541 @@
+using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Presentation;
+
+namespace SilverAndAsh.Core.Tests.Presentation;
+
+/// <summary>
+/// Issue #1686: the crypt warden, braced on his staff, gives way to a weapon hit. The fight is played tick by tick and drawn
+/// as the game draws it (<see cref="WardenRecoilPlay"/>).
+/// </summary>
+public class WardenRecoilTests
+{
+    // Parts, in the order of CryptWardenLook.Parts.
+    private const int Torso = 0, Head = 1, ForeL = 11, FootL = 6, FootR = 9, Pole = 16;
+
+    private static readonly (int From, int To)[] Joints =
+        [(4, 5), (5, 6), (7, 8), (8, 9), (10, 11), (11, 12), (13, 14), (14, 15)];
+
+    private static HitRecoilProfile Profile => HitRecoilProfile.Warden;
+
+    [Fact]
+    public void The_times_are_those_of_the_probe()
+    {
+        Assert.Equal(new HitRecoilProfile(4f, 26f, RecoilFall.Eased, 22f, 36f, 0.16f, 9f) { RestartAfterTicks = 12f, KickTicks = 10f }, Profile);
+        Assert.Equal(45f, Profile.EndTicks);
+    }
+
+    // Hold 4, back by 26, past rest to 36, the head 9 behind, all over at 45.
+    [Fact]
+    public void Tick_by_tick_the_pose_runs_by_the_wardens_clock()
+    {
+        var play = new WardenRecoilPlay();
+        play.Struck(180f);
+
+        for (var tick = 0; tick < 45; tick++)
+        {
+            Assert.True(play.Recoil.Frame.Active, $"At rest at tick {tick}.");
+            Assert.Equal(Profile.Envelope(tick), play.Recoil.Frame.Body, 0.001f);
+            Assert.Equal(Profile.Envelope(MathF.Max(0f, tick - 9f)), play.Recoil.Frame.Head, 0.001f);
+            play.Tick();
+        }
+
+        Assert.False(play.Recoil.Frame.Active);
+        Assert.Equal(0f, WardenRecoilPlay.Farthest(play.Unhit, play.Shown), 0.0001f);
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(90f)]
+    [InlineData(180f)]
+    [InlineData(-90f)]
+    public void The_pose_is_there_in_the_tick_of_the_hit_then_the_weight_arrives_and_it_swings_past(float from)
+    {
+        var play = new WardenRecoilPlay();
+        play.Struck(from);
+        var atTheHit = play.Shown;
+
+        // There at once, held.
+        Assert.InRange(WardenRecoilPlay.Farthest(play.Unhit, atTheHit), 0.15f, 1f);
+        play.Wait((int)Profile.HoldTicks);
+        Assert.Equal(0f, WardenRecoilPlay.Farthest(atTheHit, play.Shown, Torso), 0.001f);
+
+        // Then he sinks as the chest comes back.
+        var lowest = atTheHit[Torso].Translation.Y;
+        for (var tick = 0; tick < 12; tick++)
+        {
+            play.Tick();
+            lowest = MathF.Min(lowest, play.Shown[Torso].Translation.Y);
+        }
+
+        Assert.True(lowest < atTheHit[Torso].Translation.Y - 0.01f, $"Sinks only to {lowest} from {atTheHit[Torso].Translation.Y}.");
+
+        // Past rest, then at rest.
+        play.Wait(13);
+        Assert.True(play.Recoil.Frame.Body < -0.05f, $"Does not swing past: {play.Recoil.Frame.Body}.");
+        play.Wait(16);
+        Assert.False(play.Recoil.Frame.Active);
+    }
+
+    [Fact]
+    public void The_flash_stays_and_the_pose_takes_the_place_of_the_old_jerk()
+    {
+        var play = new WardenRecoilPlay();
+        play.Struck(180f);
+
+        Assert.Equal(1f, play.Flash, 0.2f);
+        Assert.Equal(0f, play.Flinch);
+        Assert.True(play.Reactions.Of(play.Warden.Id).Flinch > 0f, "The reaction itself still has its jerk; the pose stands in for it.");
+    }
+
+    [Theory]
+    [InlineData(Weapon.Pistol, 0f, 1f)]
+    [InlineData(Weapon.Blade, 0f, 1f)]
+    [InlineData(Weapon.Blade, 1f, 1.45f)]
+    [InlineData(Weapon.Club, 0f, 1.45f)]
+    [InlineData(Weapon.HuntersAxe, 0f, 1.45f)]
+    [InlineData(Weapon.Rifle, 0f, 1.45f)]
+    public void A_heavy_blow_throws_him_further(Weapon weapon, float charge, float strength)
+    {
+        var play = new WardenRecoilPlay();
+        play.Struck(180f, weapon, charge);
+
+        Assert.Equal(strength, play.Recoil.Strength, 0.001f);
+    }
+
+    [Fact]
+    public void A_heavy_blow_moves_him_visibly_further_than_a_light_one()
+    {
+        var light = new WardenRecoilPlay();
+        var heavy = new WardenRecoilPlay();
+        light.Struck(90f);
+        heavy.Struck(90f, Weapon.Rifle);
+
+        Assert.True(
+            WardenRecoilPlay.Farthest(heavy.Unhit, heavy.Shown) > 1.2f * WardenRecoilPlay.Farthest(light.Unhit, light.Shown));
+    }
+
+    // Variant B: a blow from within sixty degrees of his front lands on the armour and he gives way only half.
+    [Theory]
+    [InlineData(0f, Weapon.Pistol, 0.5f)]
+    [InlineData(55f, Weapon.Pistol, 0.5f)]
+    [InlineData(-55f, Weapon.Pistol, 0.5f)]
+    [InlineData(65f, Weapon.Pistol, 1f)]
+    [InlineData(-65f, Weapon.Pistol, 1f)]
+    [InlineData(90f, Weapon.Pistol, 1f)]
+    [InlineData(180f, Weapon.Pistol, 1f)]
+    [InlineData(0f, Weapon.Rifle, 0.725f)]
+    public void A_blow_on_his_armour_from_the_front_throws_him_only_half(float from, Weapon weapon, float strength)
+    {
+        var play = new WardenRecoilPlay();
+        play.Struck(from, weapon);
+
+        Assert.Equal(strength, play.Recoil.Strength, 0.001f);
+    }
+
+    [Fact]
+    public void Without_armour_the_front_gives_way_like_any_side()
+    {
+        var play = new WardenRecoilPlay(front: 1f);
+        play.Struck(0f);
+
+        Assert.Equal(1f, play.Recoil.Strength, 0.001f);
+    }
+
+    // Feet and the foot of the staff stand, nothing goes into the floor, no limb comes apart.
+    [Theory]
+    [InlineData(0f, Weapon.Pistol)]
+    [InlineData(90f, Weapon.Pistol)]
+    [InlineData(180f, Weapon.Pistol)]
+    [InlineData(-90f, Weapon.Pistol)]
+    [InlineData(0f, Weapon.Club)]
+    [InlineData(90f, Weapon.Club)]
+    [InlineData(180f, Weapon.Club)]
+    [InlineData(-90f, Weapon.Club)]
+    public void His_feet_and_the_foot_of_his_staff_stand(float from, Weapon weapon)
+    {
+        var play = new WardenRecoilPlay();
+        play.Struck(from, weapon);
+
+        while (play.Recoil.Frame.Active)
+        {
+            AssertStands(play);
+            play.Tick();
+        }
+    }
+
+    // Where it counts in a fight: he has struck and rests, the pose of his own blow is under the reaction.
+    [Theory]
+    [InlineData(105f, Weapon.Pistol, 0)]
+    [InlineData(105f, Weapon.Rifle, 0)]
+    [InlineData(-105f, Weapon.Rifle, 6)]
+    [InlineData(180f, Weapon.Rifle, 10)]
+    [InlineData(90f, Weapon.Rifle, 30)]
+    public void Over_the_recovery_of_his_own_blow_he_still_stands_on_his_feet(float from, Weapon weapon, int into)
+    {
+        var play = new WardenRecoilPlay(blows: true);
+        play.Until(CryptWardenState.Recovering);
+        play.Wait(into);
+        play.Struck(from, weapon);
+
+        Assert.True(play.Recoil.Frame.Active);
+        for (var tick = 0; tick < 45; tick++)
+        {
+            Assert.True(
+                WardenRecoilPlay.Farthest(play.Unhit, play.Shown, FootL, FootR) < 0.001f || !play.Recoil.Frame.Active, $"A foot moves at {tick}.");
+            Assert.True(WardenRecoilPlay.Lowest(play.Shown) > WardenRecoilPlay.Lowest(play.Unhit) - 0.01f, $"Under the floor at {tick}.");
+            play.Tick();
+        }
+    }
+
+    // At rest it lays nothing over any pose of his blow: the reaction ends and gives way without a cut.
+    [Fact]
+    public void Faded_out_it_leaves_every_pose_of_his_blow_as_it_is()
+    {
+        var faded = new WardenRecoil(new RecoilFrame(true, 0f, 0f, 0f, 0f, 1f, 0f, -Vector3.UnitZ, false), 1f, 1f, true);
+        for (var tick = -24f; tick <= 168f; tick += 0.5f)
+        {
+            var swing = new Matrix4x4[CryptWardenLook.Parts.Count];
+            CryptWardenSwing.Pose(tick, WardenRecoilPlay.Pivots, swing);
+            foreach (var push in new[] { Vector3.UnitX, -Vector3.UnitX, Vector3.UnitZ, -Vector3.UnitZ })
+            {
+                var posed = (Matrix4x4[])swing.Clone();
+                WardenRecoilPose.Apply(faded with { Frame = faded.Frame with { Push = push } }, WardenRecoilPlay.Pivots, posed);
+
+                var moved = WardenRecoilPlay.Farthest(swing, posed);
+                Assert.True(moved < 0.001f, $"Swing tick {tick}: moved {moved} m.");
+            }
+        }
+    }
+
+    // Only the tick of the hit throws him; after it the figure changes only a little from tick to tick.
+    [Theory]
+    [InlineData(0f, Weapon.Pistol)]
+    [InlineData(90f, Weapon.Pistol)]
+    [InlineData(180f, Weapon.Pistol)]
+    [InlineData(-90f, Weapon.Rifle)]
+    [InlineData(180f, Weapon.Rifle)]
+    public void Only_the_tick_of_the_hit_jumps(float from, Weapon weapon)
+    {
+        var play = new WardenRecoilPlay();
+        var before = play.Shown;
+        play.Struck(from, weapon);
+        Assert.True(WardenRecoilPlay.Farthest(before, play.Shown) > 0.15f);
+
+        for (var tick = 0; tick < 70; tick++)
+        {
+            before = play.Shown;
+            play.Tick();
+            var moved = WardenRecoilPlay.Farthest(before, play.Shown);
+            Assert.True(moved < 0.09f, $"Tick {tick}: {moved} m.");
+        }
+    }
+
+    // Hits in a row: another shoulder, another side, a heavy after a light one. No tick may throw him as far as the first
+    // hit from rest does, and between the hits he swings over to the new blow instead of snapping there.
+    [Theory]
+    [InlineData(12, 0f, Weapon.Pistol, 36, 0f, Weapon.Blade)]
+    [InlineData(5, -90f, Weapon.Pistol, 30, 90f, Weapon.Pistol)]
+    [InlineData(6, 0f, Weapon.Pistol, 13, -90f, Weapon.Pistol)]
+    [InlineData(12, 0f, Weapon.Pistol, 24, 180f, Weapon.Pistol)]
+    [InlineData(4, 180f, Weapon.Pistol, 8, 180f, Weapon.Pistol)]
+    public void Hits_in_a_row_never_make_him_jump(int second, float secondFrom, Weapon secondWeapon, int third, float thirdFrom, Weapon thirdWeapon)
+    {
+        foreach (var (firstFrom, firstWeapon) in new[] { (0f, Weapon.Pistol), (90f, Weapon.Pistol), (90f, Weapon.Rifle), (180f, Weapon.Pistol) })
+        {
+            var furthest = new[] { (firstFrom, firstWeapon), (secondFrom, secondWeapon), (thirdFrom, thirdWeapon) }
+                .Max(hit => Thrown(hit.Item1, hit.Item2));
+            var play = new WardenRecoilPlay();
+            var before = play.Shown;
+            play.Struck(firstFrom, firstWeapon);
+
+            for (var tick = 1; tick < 90; tick++)
+            {
+                before = play.Shown;
+                // A hit may throw him as far as the furthest of these blows would from rest; between the hits he only swings.
+                var most = tick == second || tick == third ? furthest : 0.3f;
+                if (tick == second)
+                {
+                    play.Struck(secondFrom, secondWeapon);
+                }
+                else if (tick == third)
+                {
+                    play.Struck(thirdFrom, thirdWeapon);
+                }
+                else
+                {
+                    play.Tick();
+                }
+
+                var moved = WardenRecoilPlay.Farthest(before, play.Shown);
+                Assert.True(moved < most, $"First from {firstFrom} with {firstWeapon}: tick {tick} moves {moved} m, at most {most} m.");
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(CryptWardenState.WindingUp)]
+    [InlineData(CryptWardenState.WindingUpRing)]
+    public void What_he_announces_reads_as_ever(CryptWardenState state)
+    {
+        foreach (var from in new[] { 0f, 90f, 180f })
+        {
+            var play = new WardenRecoilPlay(blows: true);
+            play.Until(state);
+
+            play.Struck(from, Weapon.Rifle);
+
+            Assert.Equal(state, play.Warden.State);
+            Assert.False(play.Recoil.Frame.Active);
+
+            // Today's look and nothing else: the flash and the jerk of the whole figure.
+            var jerk = play.Reactions.Of(play.Warden.Id).Jerk;
+            Assert.Equal(0f, WardenRecoilPlay.Farthest([.. play.Unhit.Select(frame => frame * jerk)], play.Shown), 0.0001f);
+            Assert.True(play.Flinch > 0f);
+        }
+    }
+
+    // A blade blow struck before he draws back and seen only after that begins: the announcement wins as well.
+    [Fact]
+    public void A_reaction_gives_way_within_a_few_ticks_when_he_draws_back()
+    {
+        var unhit = new WardenRecoilPlay(blows: true);
+        var windUpAfter = 0;
+        while (unhit.Warden.State != CryptWardenState.WindingUp)
+        {
+            unhit.Tick();
+            windUpAfter++;
+        }
+
+        var play = new WardenRecoilPlay(blows: true);
+        play.Wait(windUpAfter - 10);
+        play.Struck(90f, Weapon.Rifle);
+        while (play.Warden.State != CryptWardenState.WindingUp)
+        {
+            Assert.True(play.Recoil.Frame.Active);
+            play.Tick();
+        }
+
+        var ticks = 0;
+        while (play.Recoil.Frame.Active)
+        {
+            var before = play.Shown;
+            play.Tick();
+            Assert.True(WardenRecoilPlay.Farthest(before, play.Shown) < 0.3f, "Cut off instead of giving way.");
+            ticks++;
+        }
+
+        Assert.InRange(ticks, 2, (int)Profile.ReleaseTicks + 1);
+        Assert.Equal(0f, WardenRecoilPlay.Farthest(play.Unhit, play.Shown), 0.0001f);
+    }
+
+    [Fact]
+    public void The_blow_that_kills_him_adds_no_pose()
+    {
+        var play = new WardenRecoilPlay();
+        play.Struck(180f, damage: int.MaxValue / 2);
+
+        Assert.True(play.Warden.IsDead);
+        Assert.False(play.Recoil.Frame.Active);
+        Assert.True(play.Flinch > 0f, "The killing blow keeps today's jerk.");
+    }
+
+    // His fall blends out of the pose he died in, so a reaction cut down by a later blow stays as it was.
+    [Fact]
+    public void A_reaction_running_at_his_death_stays_as_it_was()
+    {
+        var play = new WardenRecoilPlay();
+        play.Struck(90f);
+        play.Wait(2);
+        var last = play.Recoil.Frame;
+
+        play.Struck(-90f, damage: int.MaxValue / 2);
+
+        for (var tick = 0; tick < 60; tick++)
+        {
+            Assert.Equal(last, play.Recoil.Frame);
+            play.Tick();
+        }
+    }
+
+    // A blade kill shows only at the impact (issue #1583): until then the warden stands as he was, his reaction with him.
+    [Fact]
+    public void Until_the_killing_blade_arrives_he_stands_as_he_was()
+    {
+        var play = new WardenRecoilPlay();
+        play.Warden.TakeDamage(play.Warden.Health - 2, []);
+        play.World.Player.PlaceAt((play.Warden.Position with { Y = play.World.Player.Position.Y }) + (play.Warden.Facing * 1.6f));
+        play.Struck(180f);
+        play.Wait(2);
+        play.Swing();
+        Assert.True(play.Warden.IsDead);
+
+        Assert.True(play.Recoil.Frame.Active);
+        var last = play.Recoil.Frame;
+        var standing = 0;
+        while (play.Reactions.StillStands(play.Warden.Id))
+        {
+            Assert.Equal(last, play.Recoil.Frame);
+            standing++;
+            play.Tick();
+        }
+
+        Assert.InRange(standing, 5, 15);
+        for (var tick = 0; tick < 30; tick++)
+        {
+            Assert.Equal(last, play.Recoil.Frame);
+            play.Tick();
+        }
+    }
+
+    // A blade hit shows when the blade arrives, and the pose holds as long as the hit-stop does.
+    [Fact]
+    public void A_blade_blow_throws_him_when_it_arrives()
+    {
+        var play = new WardenRecoilPlay();
+        play.World.Player.PlaceAt((play.Warden.Position with { Y = play.World.Player.Position.Y }) + (play.Warden.Facing * 1.6f));
+        var health = play.Warden.Health;
+        play.Swing();
+        Assert.True(play.Warden.Health < health);
+        Assert.False(play.Recoil.Frame.Active);
+
+        var ticks = 0;
+        while (!play.Recoil.Frame.Active && ticks < 30)
+        {
+            play.Tick();
+            ticks++;
+        }
+
+        Assert.InRange(ticks, 5, 12);
+        Assert.Equal(0.5f, play.Recoil.Strength, 0.001f);
+        var atImpact = play.Shown;
+        play.Tick();
+        Assert.Equal(0f, WardenRecoilPlay.Farthest(atImpact, play.Shown, Torso, Pole), 0.001f);
+    }
+
+    // A stun has no pose of its own (issue #509): the blow still shows.
+    [Fact]
+    public void Stunned_he_gives_way_as_ever()
+    {
+        var play = new WardenRecoilPlay(blows: true);
+        play.Until(CryptWardenState.WindingUp);
+        play.World.ApplyStatus(play.Warden, StatusKind.Stun, play.World.Player);
+        play.Tick();
+        Assert.NotEqual(CryptWardenState.WindingUp, play.Warden.State);
+
+        play.Struck(90f);
+
+        Assert.True(play.Recoil.Frame.Active);
+        Assert.True(WardenRecoilPlay.Farthest(play.Unhit, play.Shown) > 0.15f);
+    }
+
+    // A stagger has no pose of its own either (issue #1086): it only stops him, and the blow that staggers him shows.
+    [Fact]
+    public void The_charged_blow_that_staggers_him_shows_on_him()
+    {
+        var play = new WardenRecoilPlay();
+        play.World.Player.PlaceAt((play.Warden.Position with { Y = play.World.Player.Position.Y }) + (play.Warden.Facing * 1.6f));
+        var full = SimulationClock.SecondsToTicks(play.World.Balance.Melee(play.World.Player.Melee).ChargeTime) + 1;
+        play.Swing(full);
+
+        for (var tick = 0; tick < 30 && !(play.Recoil.Frame.Active && play.Recoil.Strength > 0.6f); tick++)
+        {
+            play.Tick();
+        }
+
+        Assert.True(play.Warden.Stagger.IsActive, "No stagger: the test proves nothing.");
+        Assert.True(play.Recoil.Frame.Active);
+        Assert.Equal(0.725f, play.Recoil.Strength, 0.001f);
+    }
+
+    // He does not tremble (issue #1529): the reaction is all that moves him.
+    [Fact]
+    public void He_does_not_tremble_under_a_heavy_blow()
+    {
+        var play = new WardenRecoilPlay();
+        var tremble = new EnemyTremble(Balance.Default.Tremble);
+        tremble.OnEvent(new TargetHitBy(play.Warden.Id, play.World.Player.Id, Weapon.HuntersAxe));
+        tremble.Step(SimulationClock.SecondsPerTick);
+
+        Assert.Equal(Vector3.Zero, tremble.OffsetOf(play.Warden.Id));
+        Assert.DoesNotContain("tremble", Source("Rendering/CryptWardenViews.cs"), StringComparison.OrdinalIgnoreCase);
+    }
+
+    // The same fight with and without the picture: health, places and what he does are the same, and his hit body stays
+    // the upright one of the rules while the figure is bent.
+    [Fact]
+    public void The_hit_body_and_the_rules_stay_those_of_the_warden_without_a_reaction()
+    {
+        var shown = new WardenRecoilPlay(blows: true);
+        var bare = new WardenRecoilPlay(blows: true, picture: false);
+        var bent = 0f;
+        for (var tick = 0; tick < 600; tick++)
+        {
+            foreach (var play in new[] { shown, bare })
+            {
+                if (tick % 40 == 0)
+                {
+                    play.Attack();
+                }
+                else
+                {
+                    play.Tick();
+                }
+            }
+
+            bent = MathF.Max(bent, WardenRecoilPlay.Farthest(shown.Unhit, shown.Shown, Head));
+            Assert.Equal(bare.Warden.Health, shown.Warden.Health);
+            Assert.Equal(bare.Warden.Position, shown.Warden.Position);
+            Assert.Equal(bare.Warden.Facing, shown.Warden.Facing);
+            Assert.Equal(bare.Warden.State, shown.Warden.State);
+            Assert.Equal(bare.Warden.Body, shown.Warden.Body);
+            Assert.Equal(shown.Warden.Position, shown.Warden.Body.Position);
+        }
+
+        Assert.True(shown.Warden.Health < shown.Warden.MaxHealth, "Never hit: the test proves nothing.");
+        Assert.True(bent > 0.15f, $"Never bent ({bent} m): the test proves nothing.");
+    }
+
+    // The game has no tests with a window: these hold only WHERE the pose is wired in.
+    [Fact]
+    public void The_game_hands_on_the_hits_and_lays_the_pose_over_the_living_and_the_dying()
+    {
+        Assert.Contains("session.WardenReactions.OnHit(hit, attacker.Position, lead);", Source("RunEvents.cs"), StringComparison.Ordinal);
+
+        var views = Source("Rendering/CryptWardenViews.cs");
+        var recoil = views.IndexOf("reactions.RecoilOf(warden)", StringComparison.Ordinal);
+        Assert.True(recoil > 0 && recoil < views.IndexOf("view.MaySee(shown", StringComparison.Ordinal), "The pose must run on out of sight.");
+        Assert.Contains("WardenRecoilPose.Apply(recoil, _pivots, _posed);", views, StringComparison.Ordinal);
+        Assert.Contains("recoil.Under(reaction)", views, StringComparison.Ordinal);
+
+        var dying = Source("Rendering/CryptWardenDeathViews.cs");
+        Assert.Contains("WardenRecoilPose.Apply(recoil, _pivots, _posed);", dying, StringComparison.Ordinal);
+        Assert.Contains("recoil.Under(reactions.Of(warden.Id))", dying, StringComparison.Ordinal);
+    }
+
+    // How far a single blow throws him from rest, in its tick.
+    private static float Thrown(float from, Weapon weapon)
+    {
+        var play = new WardenRecoilPlay();
+        var before = play.Shown;
+        play.Struck(from, weapon);
+        return WardenRecoilPlay.Farthest(before, play.Shown);
+    }
+
+    private static void AssertStands(WardenRecoilPlay play)
+    {
+        Assert.InRange(WardenRecoilPlay.Farthest(play.Unhit, play.Shown, FootL, FootR), 0f, 0.001f);
+        var staff = Vector3.Distance(
+            Vector3.Transform(WardenRecoilPose.StaffFoot, play.Shown[Pole]), Vector3.Transform(WardenRecoilPose.StaffFoot, play.Unhit[Pole]));
+        Assert.InRange(staff, 0f, 0.012f);
+        Assert.True(WardenRecoilPlay.Lowest(play.Shown) > WardenRecoilPlay.Lowest(play.Unhit) - 0.01f, "Under the floor.");
+        foreach (var (from, to) in Joints)
+        {
+            var onParent = Vector3.Transform(WardenRecoilPlay.Pivots[to] - WardenRecoilPlay.Pivots[from], play.Shown[from]);
+            Assert.InRange(Vector3.Distance(onParent, play.Shown[to].Translation), 0f, 0.012f);
+        }
+    }
+
+    private static string Source(string file) => File.ReadAllText(Path.Combine(RepositoryFiles.Find("src/SilverAndAsh.Game"), file));
+}

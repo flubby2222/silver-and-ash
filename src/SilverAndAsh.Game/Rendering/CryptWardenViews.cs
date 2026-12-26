@@ -17,9 +17,10 @@ internal partial interface ICryptWardenView : IDisposable
     /// the eye red if <paramref name="redEye"/>, standing at <paramref name="position"/>, looking along <paramref name="facing"/>.
     /// <paramref name="reaction"/> flashes the figure and jerks it back after a hit (issue #1398); the pose of the blow
     /// goes on unchanged under it, and a red eye is never covered by the flash. <paramref name="healFlash"/> brightens the
-    /// figure after another warden's ring healed it (issue #1608); the flash of a hit goes first.
+    /// figure after another warden's ring healed it (issue #1608); the flash of a hit goes first. <paramref name="recoil"/>
+    /// lays the pose of a blow over it all (issue #1686).
     /// </summary>
-    void Draw(float swingTick, bool redEye, Vector3 position, Vector3 facing, HitReaction reaction, float healFlash);
+    void Draw(float swingTick, bool redEye, Vector3 position, Vector3 facing, HitReaction reaction, float healFlash, WardenRecoil recoil = default);
 }
 
 /// <summary>Loading the crypt warden's view and drawing the showroom's wardens.</summary>
@@ -59,7 +60,7 @@ internal static class CryptWardenEnemyViews
     /// <summary>
     /// Draws every living crypt warden of <paramref name="wardens"/> that is out of its hiding place and that
     /// <paramref name="view"/> may see, in the pose of its blow (<see cref="CryptWardenSwing.TickOf"/>; at rest outside
-    /// the blow), the eye red while it draws back for the blow, flashing and jerking by <paramref name="reactions"/>
+    /// the blow), the eye red while it draws back for the blow, flashing and giving way by <paramref name="reactions"/>
     /// after a hit, brightening by <paramref name="signs"/> after a heal. Call between BeginFigures and EndFigures.
     /// </summary>
     public static void DrawEnemies(
@@ -67,10 +68,14 @@ internal static class CryptWardenEnemyViews
     {
         foreach (var warden in wardens.Where(warden => (!warden.IsDead || reactions.StillStands(warden.Id)) && !warden.Emergence.IsHidden))
         {
+            // Before the cull: the time of the pose goes on out of sight as well.
+            var recoil = reactions.RecoilOf(warden);
             var shown = warden.ShownPosition;
             if (view.MaySee(shown + new Vector3(0f, CryptWardenLook.Height / 2f, 0f), CryptWardenLook.BoundingRadius))
             {
-                figure.Draw(CryptWardenSwing.TickOf(warden), reactions.HasRedEye(warden), shown, warden.Facing, reactions.Of(warden.Id), signs.FlashOf(warden.Id));
+                figure.Draw(
+                    CryptWardenSwing.TickOf(warden), reactions.HasRedEye(warden), shown, warden.Facing, reactions.Of(warden.Id),
+                    signs.FlashOf(warden.Id), recoil);
             }
         }
     }
@@ -85,9 +90,11 @@ internal sealed partial class ModelCryptWardenView(TexturedModel model, LevelSha
     private readonly Matrix4x4[] _posed = new Matrix4x4[CryptWardenLook.Parts.Count];
     private readonly Matrix4x4[] _frames = new Matrix4x4[CryptWardenLook.Parts.Count];
 
-    public void Draw(float swingTick, bool redEye, Vector3 position, Vector3 facing, HitReaction reaction, float healFlash)
+    public void Draw(float swingTick, bool redEye, Vector3 position, Vector3 facing, HitReaction reaction, float healFlash, WardenRecoil recoil = default)
     {
         CryptWardenSwing.Pose(swingTick, _pivots, _posed);
+        WardenRecoilPose.Apply(recoil, _pivots, _posed);
+        reaction = recoil.Under(reaction);
         var place = reaction.Jerk * ModelPlacement.Place(position, facing);
         for (var i = 0; i < _frames.Length; i++)
         {
@@ -148,7 +155,8 @@ internal sealed partial class PlaceholderCryptWardenView : ICryptWardenView
     private static readonly Color Eye = new(170, 24, 24, 255);
     private static readonly Vector3 EyeSize = new(0.07f, 0.05f, 0.03f);
 
-    public void Draw(float swingTick, bool redEye, Vector3 position, Vector3 facing, HitReaction reaction, float healFlash)
+    // The boxes have no pose of a blow: they keep the jerk.
+    public void Draw(float swingTick, bool redEye, Vector3 position, Vector3 facing, HitReaction reaction, float healFlash, WardenRecoil recoil = default)
     {
         var body = reaction.Jerk * ModelPlacement.Place(position, facing);
         var flash = reaction.Critical ? GhoulAnimations.CriticalFlashColor : GhoulAnimations.FlashColor;
