@@ -15,6 +15,11 @@ dieselbe Hand in derselben Lage ohne die Waffe (Szenen rest-sleeve-*, Nahkampfwa
 von keiner anderen Waffe ab, ändert sich also nur, wenn sich Ärmel oder Lage dieser einen Waffe ändern.
 Bei den Fernwaffen ist das Referenzfoto noch das einer anderen Waffe (siehe Tabelle ALLE).
 
+Armnorm (Issue #1661): Mit --ordner vergleicht das Werkzeug außerdem den Ärmel jeder Waffe mit docs/design/armnorm.json:
+wo er das Bild verlässt und, wo es ein Foto ohne Waffe gibt (Nahkampf, rest-sleeve-*), den Kasten seiner Manschette. Bei
+den Fernwaffen verdeckt die Waffe den Ärmel, dort zählt am Foto nur der Rand. Das ist die eine Quelle der abgenommenen Armhaltungen; der Core-Test ArmNormTests misst an
+derselben Datei zusätzlich Richtung und Drehung des Unterarms. Gemessen wird an Fotos in der Größe 854 x 480.
+
 Einzelnes Foto:
     python tools/waffenhaltung_pruefen.py --welt A/rest-world.png --foto B/rest-axe.png --referenz C/rest-sleeve-axe.png
 Alle neun Waffen aus einem Ordner mit den Fotos der rest-*-Szenen:
@@ -27,6 +32,7 @@ Exit-Code 1 bei jeder Verletzung, 2 bei falscher Bedienung (auch fehlende, defek
 des Menschen im Spieltest.
 """
 import argparse
+import json
 import math
 import os
 import sys
@@ -77,6 +83,9 @@ ALLE = [
 ABGENOMMEN = {
     "HuntersAxe": {"max_oben": 125.0, "achse_bis": 10.0},
 }
+
+
+ARMNORM = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "design", "armnorm.json")
 
 
 class BildFehler(Exception):
@@ -167,6 +176,55 @@ def pruefe(name, welt, foto, referenz, g):
     return m
 
 
+def arm_im_bild(welt, foto, links, nur_aermel):
+    """Wo der Arm das Bild verlässt: {rand_links/rand_rechts: [y von, bis], rand_unten: [x von, bis]}, None ohne Austritt.
+    nur_aermel (Foto ohne Waffe): dazu der Kasten "manschette" [links, oben, rechts, unten]; sie ist der höchste und
+    der vorderste Teil des Ärmels, der Kasten des ganzen Ärmels ist deshalb ihrer.
+
+    links: die Hälfte der Nahkampfhand, sonst die der Fernkampfhand; die andere Hand steht in der anderen Hälfte."""
+    b, h, w = welt
+    f = foto[2]
+    halb = range(0, b // 2) if links else range(b // 2, b)
+    seite = 0 if links else b - 1
+    ys = [y for y in range(h) if not gleich(w[y * b + seite], f[y * b + seite])]
+    xs = [x for x in halb if not gleich(w[(h - 1) * b + x], f[(h - 1) * b + x])]
+    # Ein Rand zählt bis zur Außenkante des letzten Pixels, wie die Projektion im Core-Test.
+    ist = {"rand_links" if links else "rand_rechts": [min(ys), max(ys) + 1] if ys else None,
+           "rand_unten": [min(xs), max(xs) + 1] if xs else None}
+    if nur_aermel:
+        arm = [(x, y) for y in range(h) for x in halb if not gleich(w[y * b + x], f[y * b + x])]
+        ist["manschette"] = [min(x for x, _ in arm), min(y for _, y in arm),
+                             max(x for x, _ in arm) + 1, max(y for _, y in arm) + 1] if arm else None
+    return ist
+
+
+def pruefe_armnorm(ordner, norm):
+    """Vergleicht den Austritt jedes Ärmels mit der Norm. Rückgabe: Zahl der Verletzungen, None bei einem unbrauchbaren Bild."""
+    grenze = norm["toleranz"]["bild_px"]
+    verletzt = 0
+    print(f"Armnorm (docs/design/armnorm.json, Ärmel im Bild, Grenze {grenze:g} px)")
+    try:
+        welt = lade(os.path.join(ordner, "rest-world.png"))
+        for name, soll in norm["waffen"].items():
+            foto = lade(os.path.join(ordner, soll["foto"] + ".png"))
+            ist = arm_im_bild(welt, foto, soll["hand"] == "links", soll["foto"].startswith("rest-sleeve-"))
+            for rand, wert in ist.items():
+                if rand in soll.get("foto_misst_nicht", {}):
+                    print(f"  {name:15} {rand:12} {str(wert):20} Norm {str(soll[rand]):20} zählt nicht: {soll['foto_misst_nicht'][rand]}")
+                    continue
+                if wert is None or soll[rand] is None:
+                    ok, text = wert is None and soll[rand] is None, "-"
+                else:
+                    ab = max(abs(a - n) for a, n in zip(wert, soll[rand]))
+                    ok, text = ab <= grenze, f"{ab:.0f} px"
+                verletzt += not ok
+                print(f"  {name:15} {rand:12} {str(wert):20} Norm {str(soll[rand]):20} Abweichung {text:6} {'bestanden' if ok else 'VERLETZT'}")
+    except BildFehler as e:
+        print(e, file=sys.stderr)
+        return None
+    return verletzt
+
+
 def urteil(nr, klasse, ok):
     """'bestanden', 'VERLETZT' oder 'nicht belegt - Urteil offen' (Regel ohne Urteil des Menschen für die Klasse)."""
     if klasse in GILT_NICHT.get(nr, ()):
@@ -232,6 +290,12 @@ def main(argv=None):
         if m is None:
             return 2
         verletzt += drucke(name, klasse, m, g)
+    if g.ordner:
+        with open(ARMNORM, encoding="utf-8") as f:
+            arme = pruefe_armnorm(g.ordner, json.load(f))
+        if arme is None:
+            return 2
+        verletzt += arme
     print(f"{verletzt} Verletzung(en)")
     return 1 if verletzt else 0
 
