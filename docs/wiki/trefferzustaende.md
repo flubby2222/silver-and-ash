@@ -13,7 +13,7 @@ Stand der Prüfung: 2026-12-14, `main` bei `fe75387f`; Hit-Stop und Kamerawackel
 | Zurückschleudern | ja | Keule (Aufladung zählt), Konter | alle Gegner außer Gorm; schwere höchstens ein Viertel, der Gruftwächter nur beim Konter |
 | Heranziehen | ja | Peitsche | Ghul, Fledermaus, Ghul-Variante; nicht Gorm, nicht Gruftwächter (gleiche Klasse `Knockback`) |
 | Spieler wird herangezogen | ja | Gorms Haken | Spieler |
-| Konter | ja (noch ohne eigenes Bild und Ton) | Taumeln, während der Gegner einen Angriff ankündigt | alle Gegner außer Gorm |
+| Konter | ja (Stern in den Augen; der Treffer selbst noch ohne eigenes Bild und Ton) | aufgeladener Nahkampfschlag im kurzen Fenster vor dem Angriff | alle Gegner außer Gorm |
 | Wandschaden beim Schleudern | **nein, geplant** | Aufprall | zurückgeschleuderte Gegner (Plan) |
 
 ## Heute im Spiel
@@ -47,7 +47,7 @@ Issue #1086, alle Werte vorläufig. Regel in [Stagger.cs](../../src/SilverAndAsh
 
 - **Auslöser:** ein Nahkampfschlag mit Klinge, Keule, Jagdaxt oder Peitsche. Die Chance ist die Aufladung des Schlags: 0 % ohne, 100 % voll, dazwischen linear. Gewürfelt wird mit einem eigenen Zufallsstrom (`SeedStream.Stagger`), genau einmal je getroffenem, noch lebendem Gegner. Fernwaffen, Waffeneffekte und die Combo lösen kein Taumeln aus.
 - **Wirkung:** Der Gegner steht und beginnt nichts Neues, weder einen Angriff noch den Lichtring. Was er schon begonnen hat (Ausholen, Lichtring, Spucken, Kreischen und Sturzflug, Gorms Angriffe und Pausen), hält das Taumeln selbst nicht auf; einen angekündigten Angriff bricht der *Konter* ab (nächster Abschnitt). Die Fledermaus hängt still in der Luft, auch beim Steigen nach einem Sturzflug.
-- **Dauer und Schonzeit** je Gewichtsklasse. In der Schonzeit und während des Taumelns löst nichts ein neues aus; sie beginnt, wenn das Taumeln endet.
+- **Dauer und Schonzeit** je Gewichtsklasse. In der Schonzeit und während des Taumelns löst nichts ein neues aus, außer einem *Konter*; sie beginnt, wenn das Taumeln endet.
 
 | Klasse | Gegner | Dauer | Schonzeit |
 | --- | --- | --- | --- |
@@ -60,24 +60,27 @@ Issue #1086, alle Werte vorläufig. Regel in [Stagger.cs](../../src/SilverAndAsh
 - **Neben dem Stun:** Beide sind unabhängig. Ein Stun hält weiter seine volle Zeit und bricht ein Ausholen ab, auch bei einem taumelnden Gegner.
 - **Ereignis:** `EnemyStaggered` (Gegner, Spieler, Waffe, Ort), einmal je Taumeln. Bild (Issue #1089) und Ton hängen noch nicht daran.
 
-### Konter (Taumeln beim Ausholen)
+### Konter (Schlag im letzten Augenblick)
 
-Issue #1087, alle Werte vorläufig. Regel in `Counters` von [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs); abgebrochen wird über `BreakOffAttack` in [IEnemy.cs](../../src/SilverAndAsh.Core/Gameplay/IEnemy.cs).
+Issue #1087, alle Werte vorläufig. Was einen Schlag zum Konter macht, steht in genau einer Methode: `Counters` in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs). Abgebrochen wird über `BreakOffAttack` in [IEnemy.cs](../../src/SilverAndAsh.Core/Gameplay/IEnemy.cs).
 
-- **Auslöser:** Ein Schlag bringt einen Gegner ins Taumeln, während dieser einen Angriff ankündigt. Es gibt ihn also nur mit aufgeladenen Nahkampfschlägen; ohne Taumeln (kein Glück beim Würfeln, Schonzeit, Fernwaffe, Combo) gibt es keinen Konter.
+- **Fenster:** die letzten `balance:counter.window` Sekunden (Stand: 0.3 s) vor dem angekündigten Angriff ([CounterWindow.cs](../../src/SilverAndAsh.Core/Gameplay/CounterWindow.cs)). Der letzte Schlag, der zählt, kommt im selben Tick wie der Angriff. Davor und danach ist ein Treffer ein gewöhnlicher Treffer und bricht nichts ab.
+- **Aufladung:** ab `balance:counter.minCharge` (Stand: die Hälfte) gelingt der Konter im Fenster immer, darunter nie. Gewürfelt wird nicht. Nur Nahkampf; Fernwaffen und die Combo kontern nicht.
+- **Keine Wartezeit:** Ein Konter gelingt auch in der Schonzeit eines früheren Taumelns und mehrmals hintereinander, sobald der Gegner neu ankündigt.
+- **Stern:** Genau wenn das Fenster öffnet, blitzt in den Augen des Gegners ein Stern auf ([CounterStar.cs](../../src/SilverAndAsh.Core/Presentation/CounterStar.cs), gezeichnet von [CounterStarView.cs](../../src/SilverAndAsh.Game/Rendering/CounterStarView.cs)). Er springt auf volle Größe und schrumpft in harten Stufen, bis das Fenster schließt. Bild und Regel fragen dasselbe `CounterWindow` ab. Das rote Leuchten davor gibt es nicht mehr ([Archiv](../../design/archiv/code/konter-augen-1087/LIESMICH.md)).
 - **Wirkung:** Der Angriff bricht ab und kommt nicht mehr. Der Gegner fliegt vom Angreifer weg und taumelt nach der Landung seine volle Zeit. Danach kündigt er neu an, mit voller Vorwarnzeit.
 
 | Gegner | Was abbricht | Flug (Stand) |
 | --- | --- | --- |
 | Ghul | Ausholen | 3 m |
 | Ghul-Variante | Ausholen | 0.75 m |
-| Fledermaus | die Ankündigung des Spuckens (rotes Glühen); Kreischen und Sturzflug laufen weiter (vorläufig) | 4.5 m |
+| Fledermaus | die Ankündigung des Spuckens; Kreischen und Sturzflug laufen weiter und zeigen keinen Stern (vorläufig) | 4.5 m |
 | Gruftwächter | Ausholen und Lichtring (`CryptWardenRingBroken`) | 0.75 m, mit der voll aufgeladenen Keule 1.5 m |
-| Gorm | nichts: Er taumelt nur, sein Angriff läuft weiter | keiner |
+| Gorm | nichts: Er taumelt nur, sein Angriff läuft weiter, kein Stern | keiner |
 
-- **Weite:** `balance:counter.knockback` (Stand: 3 m) in `balance:counter.knockbackTime` (Stand: 0.25 s), für alle Nahkampfwaffen gleich, mal Faktor des Gegners. Stößt die Waffe selbst weiter (die voll aufgeladene Keule: 6 m), gilt ihr Wert mit ihrer Dauer; beides addiert sich nicht.
-- **Peitsche:** Beim Konter schleudert sie den Gegner weg, statt ihn heranzuziehen (vorläufig); `MeleePulled` entfällt dann.
-- **Ereignis:** `EnemyCountered` (Gegner, Spieler, Waffe, Ort), einmal je Konter, direkt nach `EnemyStaggered`. Bild und Ton hängen noch nicht daran.
+- **Weite:** `balance:counter.knockback` (Stand: 3 m) in `balance:counter.knockbackTime` (Stand: 0.25 s), für alle Nahkampfwaffen gleich, mal Faktor des Gegners. Stößt die Waffe selbst weiter (die voll aufgeladene Keule: 6 m), gilt ihr Wert mit ihrer Dauer; beides addiert sich nicht. Wände halten den Flug auf.
+- **Peitsche:** Beim Konter schleudert sie den Gegner erst weg und zieht ihn heran, sobald der Flug vorbei ist (`PullTheHurled`); `MeleePulled` kommt dann erst in diesem Tick. Wen sie sonst nicht zieht (Gruftwächter), den schleudert sie nur.
+- **Ereignis:** `EnemyCountered` (Gegner, Spieler, Waffe, Ort), einmal je Konter, direkt nach `EnemyStaggered`. Bild und Ton des Treffers hängen noch nicht daran.
 
 ### Zurückschleudern
 

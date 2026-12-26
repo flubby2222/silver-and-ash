@@ -47,6 +47,7 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
     private readonly GraveChillBalance _chill;
     private readonly int _corpseTicks;
     private readonly int _windUpTicks;
+    private readonly int _counterTicks;
     private readonly int _recoverTicks;
     private readonly float _frontCosine;
     private readonly float _swingCosine;
@@ -73,6 +74,7 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
         _experience = balance.Experience.CryptWarden;
         _corpseTicks = SimulationClock.SecondsToTicks(_values.CorpseTime);
         _windUpTicks = SimulationClock.SecondsToTicks(_values.WindUpTime);
+        _counterTicks = SimulationClock.SecondsToTicks(balance.Counter.Window);
         _recoverTicks = SimulationClock.SecondsToTicks(_values.RecoverTime);
         _frontCosine = MathF.Cos(_values.FrontHalfAngle * MathF.PI / 180f);
         _swingCosine = MathF.Cos(_values.SwingHalfAngle * MathF.PI / 180f);
@@ -111,6 +113,14 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
 
     /// <summary>True while it draws back for the blow and is alive: the pose with the raised pole and the red eye (<see cref="Presentation.CryptWardenStance.Announce"/>).</summary>
     public bool IsAnnouncingBlow => !IsDead && State == CryptWardenState.WindingUp;
+
+    /// <summary>The end of the warning of its blow or its ring, in which a charged blow counters it (issue #1087). Dead, it stands as it did at the death.</summary>
+    public CounterWindow CounterWindow => State switch
+    {
+        CryptWardenState.WindingUp => CounterWindow.Of(_stateTicksLeft, _windUpTicks, _counterTicks),
+        CryptWardenState.WindingUpRing => CounterWindow.Of(_stateTicksLeft, RingWindUpTicks, _counterTicks),
+        _ => default,
+    };
 
     /// <summary>The health it starts with.</summary>
     public int MaxHealth { get; }

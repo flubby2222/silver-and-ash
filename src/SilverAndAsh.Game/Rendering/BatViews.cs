@@ -28,8 +28,8 @@ internal interface IBatView
 
     /// <summary>
     /// Draws one bat (nothing once its body is gone), turned towards <paramref name="lookAt"/> (the player's eyes).
-    /// <paramref name="healFlash"/> brightens it after a crypt warden's ring healed it (issue #1608); a hit flash and the
-    /// warning glow go first. Call between BeginMode3D and EndMode3D.
+    /// <paramref name="healFlash"/> brightens it after a crypt warden's ring healed it (issue #1608); a hit flash goes
+    /// first. Call between BeginMode3D and EndMode3D.
     /// </summary>
     void Draw(Bat bat, Vector3 lookAt, float healFlash);
 }
@@ -37,8 +37,8 @@ internal interface IBatView
 /// <summary>
 /// The bat as the designer's model (assets/models/bat.glb, issue #249), with the movements of the placeholder: the wings
 /// beat, screeching it rears up with the wings high and shivers (the warning before a dive), diving it sweeps the wings
-/// back, before a spit it wraps itself in its wings, glowing red, and rips them open with the shot (issue #1482), it
-/// flashes when hit, and dead it folds its wings and tumbles while it falls.
+/// back, before a spit it wraps itself in its wings, a star flashes in its eyes (<see cref="CounterStarView"/>, issue #1087)
+/// and it rips them open with the shot (issue #1482), it flashes when hit, and dead it folds its wings and tumbles while it falls.
 /// </summary>
 internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IBatView
 {
@@ -46,7 +46,10 @@ internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IB
     private const float TumbleDegreesPerSecond = 540f;
 
     private static readonly Color FlashColor = new(255, 250, 235, 255);
-    private static readonly Color GlowColor = new(255, 60, 50, 255);
+
+    // The middle between the eyes, from the pivot of the head (tools/models/bat.py).
+    private static readonly Vector3 Eyes = new(0f, 0.03f, 0.14f);
+    private static readonly int Head = BatPose.Parts.ToList().FindIndex(part => part.Name == BatPose.Head);
 
     private readonly Dictionary<int, State> _states = [];
     private readonly BatMotion _motion = new();
@@ -120,11 +123,8 @@ internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IB
         BatPose.Turns(angles, _turns);
         model.Rig.Pose(_turns, figure, _frames);
 
-        // Before a spit it glows up red - the warning, a tint in code (the model has no red). A hit flash wins; the
-        // tint of a status (the frost of Grave Chill, issue #775) gives way to both.
-        var glow = state.IsDead ? 0f : look.Glow;
+        // A hit flash goes first; the tint of a status (the frost of Grave Chill, issue #775) last.
         var (tint, amount) = state.Flash > 0f ? (FlashColor, state.Flash)
-            : glow > 0f ? (GlowColor, 0.25f + 0.65f * glow)
             : healFlash > 0f ? (CryptWardenHealSignView.Tint, healFlash)
             : StatusView.Tint(StatusLooks.TintOf(bat));
         // The ring of Marked and Leech first, round the figure that is then drawn over it (issue #890).
@@ -140,6 +140,9 @@ internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IB
         {
             model.Draw(_frames);
         }
+
+        // Clear of the head and of the wings it wraps round itself.
+        CounterStarView.Draw(shader, Vector3.Transform(Eyes, _frames[Head]), state.IsDead ? 0f : look.Star, 0.3f);
     }
 
     private State StateOf(int id)
@@ -166,8 +169,8 @@ internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IB
 }
 
 /// <summary>
-/// Placeholder bat made of boxes, drawn when the model cannot be loaded: a dark body, two pointed ears and two wings that beat fast. It glows red before a
-/// spit, raises its wings and shivers while screeching, sweeps them back in a dive and flashes when hit; dead, it
+/// Placeholder bat made of boxes, drawn when the model cannot be loaded: a dark body, two pointed ears and two wings that beat fast. A star flashes in its eyes before a
+/// spit, it raises its wings and shivers while screeching, sweeps them back in a dive and flashes when hit; dead, it
 /// folds its wings and tumbles while it falls.
 /// </summary>
 internal sealed class PlaceholderBatView : IBatView
@@ -180,7 +183,6 @@ internal sealed class PlaceholderBatView : IBatView
     private static readonly Color Wing = new(88, 52, 62, 255);
     private static readonly Color Eye = new(220, 40, 40, 255);
     private static readonly Color FlashColor = new(255, 250, 235, 255);
-    private static readonly Color GlowColor = new(255, 60, 50, 255);
 
     private readonly Dictionary<int, State> _states = [];
     private readonly BatMotion _motion = new();
@@ -243,13 +245,7 @@ internal sealed class PlaceholderBatView : IBatView
             Matrix4x4.CreateRotationY(yaw) *
             Matrix4x4.CreateTranslation(look.Place);
 
-        // Before a spit it glows up red - the warning. A hit flash wins over the glow.
-        var glow = state.IsDead ? 0f : look.Glow;
-        Color Shown(Color color)
-        {
-            var glowing = glow > 0f ? Blend(color, GlowColor, 0.25f + 0.65f * glow) : Blend(color, CryptWardenHealSignView.Tint, healFlash);
-            return state.Flash > 0f ? Blend(glowing, FlashColor, state.Flash) : glowing;
-        }
+        Color Shown(Color color) => state.Flash > 0f ? Blend(color, FlashColor, state.Flash) : Blend(color, CryptWardenHealSignView.Tint, healFlash);
 
         ShadedBox.Draw(body, new Vector3(0.2f, 0.18f, 0.24f), Shown(Fur));                                  // body
         ShadedBox.Draw(Matrix4x4.CreateTranslation(-0.06f, 0.13f, 0.05f) * body, new Vector3(0.04f, 0.09f, 0.04f), Shown(Fur));   // ears
@@ -272,6 +268,8 @@ internal sealed class PlaceholderBatView : IBatView
                 body;
             ShadedBox.Draw(wing, new Vector3(0.4f, 0.02f, 0.22f), Shown(Wing));
         }
+
+        CounterStarView.Draw(null, Vector3.Transform(new Vector3(0f, 0.03f, 0.13f), body), state.IsDead ? 0f : look.Star, 0.3f);
     }
 
     private State StateOf(int id)

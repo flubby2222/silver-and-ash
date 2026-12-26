@@ -353,11 +353,17 @@ public sealed record StaggerStep
 }
 
 /// <summary>
-/// The counter (issue #1087), the same for every melee weapon, provisional until the playtest: whoever staggers an enemy
-/// that announces an attack breaks the attack off and hurls the enemy back.
+/// The counter (issue #1087), the same for every melee weapon, provisional until the playtest: a charged
+/// blow in the last moment before the attack an enemy announces breaks the attack off and hurls the enemy back.
 /// </summary>
 public sealed record CounterBalance
 {
+    /// <summary>So many seconds before the announced attack the window opens (<see cref="Gameplay.CounterWindow"/>); it closes with the attack.</summary>
+    public float Window { get; init; } = 0.3f;
+
+    /// <summary>How far a melee blow must be charged to counter: 0.5 is half. At this charge and above it always does, below it never.</summary>
+    public float MinCharge { get; init; } = 0.5f;
+
     /// <summary>
     /// How far a ghoul is hurled back, in metres; other enemies times their own knockback factor, heavy ones at most
     /// <see cref="WeightBalance.HeavyKnockbackMax"/> of it. A blow that pushes further by itself (the charged club) keeps

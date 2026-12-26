@@ -8,7 +8,7 @@ public enum CryptWardenStance
     /// <summary>Pole propped up, eye dull.</summary>
     Rest,
 
-    /// <summary>Upper body twisted, pole raised for the blow, eye blood red - the warning before the attack.</summary>
+    /// <summary>Upper body twisted, pole raised for the blow, a star in the eye (<see cref="CounterStar"/>) - the warning before the attack.</summary>
     Announce,
 }
 
@@ -17,8 +17,8 @@ public enum CryptWardenStance
 /// issue #1455): one model, assets/models/warden_r6.glb (made by tools/models/warden_r6.py),
 /// 18 parts with their pivots in the file (torso, head, eyes, tabard, both legs in three parts, both arms in three parts,
 /// the pole and the lantern on it). The figure stands with its origin on the floor, looking along +Z. Where the parts stand
-/// is <see cref="CryptWardenSwing"/>'s business (the accepted blow, issue #1026); the eye is red only while it draws back
-/// for the blow - the part <see cref="Eyes"/> then gets the picture <see cref="AnnouncePictureFile"/> instead of its own.
+/// is <see cref="CryptWardenSwing"/>'s business (the accepted blow, issue #1026); while it can be countered a star
+/// flashes before the part <see cref="Eyes"/> (<see cref="CounterStar"/>, issue #1087).
 /// Only the look: the enemy's rules belong to issue #335.
 /// </summary>
 public static class CryptWardenLook
@@ -31,7 +31,7 @@ public static class CryptWardenLook
     /// <summary>The file of the model.</summary>
     public const string FileName = "warden_r6.glb";
 
-    /// <summary>The picture next to the model with the blood-red eye (tools/models/warden_r6_auge.py): for the part <see cref="Eyes"/>.</summary>
+    /// <summary>The picture next to the model with the blood-red eye (tools/models/warden_r6_auge.py): for the part <see cref="Eyes"/>. The game shows the star instead since issue #1087; the picture stays with the model.</summary>
     public const string AnnouncePictureFile = "warden_r6_announce.png";
 
     /// <summary>

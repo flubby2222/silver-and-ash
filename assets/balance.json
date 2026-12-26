@@ -567,7 +567,9 @@
     "boss": { "seconds": 0.2, "graceSeconds": 5 }       // Gorm
   },
 
-  "counter": {                          // staggering an enemy that announces an attack breaks the attack off and hurls the enemy back (issue #1087; provisional); not Gorm
+  "counter": {                          // a charged melee blow in the last moment before an announced attack breaks the attack off and hurls the enemy back (issue #1087; provisional); not Gorm
+    "window": 0.3,                      // s before the attack in which it works; a star flashes in the enemy's eyes when it opens. 0.3 because a hand that answers the star after 0.25 s, plus 0.05 s for screen and mouse, then still makes about every other counter - with 0.25 almost none (tools/counter-duel.cs)
+    "minCharge": 0.5,                   // share of the full charge the blow needs: from here on always, below never; at most 1
     "knockback": 3,                     // m a ghoul flies, with every melee weapon; others times their knockbackFactor; the charged club keeps its own longer push; 0 = only breaks off
     "knockbackTime": 0.25               // s the flight takes, at most 5
   },

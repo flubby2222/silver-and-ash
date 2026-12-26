@@ -42,6 +42,7 @@ public sealed class Bat : IEnemy
     private readonly int _corpseTicks;
     private readonly int _spitTicks;
     private readonly int _spitWindUpTicks;
+    private readonly int _counterTicks;
     private readonly int _diveTicks;
     private readonly int _screechTicks;
     private readonly EnemySteering _steering;
@@ -105,6 +106,7 @@ public sealed class Bat : IEnemy
         _corpseTicks = SimulationClock.SecondsToTicks(_bat.CorpseTime);
         _spitTicks = SimulationClock.SecondsToTicks(_bat.SpitInterval);
         _spitWindUpTicks = SimulationClock.SecondsToTicks(_bat.SpitWindUpTime);
+        _counterTicks = SimulationClock.SecondsToTicks(balance.Counter.Window);
         _diveTicks = SimulationClock.SecondsToTicks(_bat.DiveInterval);
         _screechTicks = SimulationClock.SecondsToTicks(_bat.ScreechTime);
         _steering = new EnemySteering(
@@ -137,6 +139,9 @@ public sealed class Bat : IEnemy
 
     /// <summary>How far the spit warning has come: 0 before it, 1 at the spit. For drawing.</summary>
     public float SpitWindUpProgress => _spitWarned ? 1f - (float)_spitTicksLeft / _spitWindUpTicks : 0f;
+
+    /// <summary>The last moment before its spit, in which a charged blow counters it (issue #1087) - never the screech or the dive. Dead, it stands as it did at the death.</summary>
+    public CounterWindow CounterWindow => CounterWindow.Of(_spitWarned ? _spitTicksLeft : 0, _spitWindUpTicks, _counterTicks);
 
     /// <summary>How far the screech has come: 0 at its start, 1 at the dive. 0 in every other state. For drawing.</summary>
     public float ScreechProgress => State == BatState.Screeching ? 1f - (float)_stateTicksLeft / _screechTicks : 0f;
@@ -361,7 +366,7 @@ public sealed class Bat : IEnemy
         };
     }
 
-    // Only the spit it glows red for (issue #1087): a screech and a dive run on, as before.
+    // Only the spit it warns of (issue #1087): a screech and a dive run on, as before.
     bool IEnemy.BreakOffAttack(ICollection<GameEvent> events) => BreakOffSpit();
 
     // Drops the spit it glows for; it will be announced anew, with its full warning. False if it does not glow.

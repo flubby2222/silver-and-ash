@@ -31,6 +31,7 @@ public sealed class Ghoul : IEnemy
     private readonly GraveChillBalance _chill;
     private readonly int _corpseTicks;
     private readonly int _windUpTicks;
+    private readonly int _counterTicks;
     private readonly int _recoverTicks;
     private readonly float _attackCosine;
     private readonly EnemySteering _steering;
@@ -65,6 +66,7 @@ public sealed class Ghoul : IEnemy
         _experience = balance.Experience.Ghoul;
         _corpseTicks = SimulationClock.SecondsToTicks(_ghoul.CorpseTime);
         _windUpTicks = SimulationClock.SecondsToTicks(_ghoul.WindUpTime);
+        _counterTicks = SimulationClock.SecondsToTicks(balance.Counter.Window);
         _recoverTicks = SimulationClock.SecondsToTicks(_ghoul.RecoverTime);
         _attackCosine = MathF.Cos(_ghoul.AttackHalfAngle * MathF.PI / 180f);
         _variant = isVariant ? balance.Variants.Ghoul : null;
@@ -121,6 +123,10 @@ public sealed class Ghoul : IEnemy
     /// the wind-up itself (<see cref="GhoulBalance.WindUpTime"/>), no timing of its own.
     /// </summary>
     public bool IsAnnouncingBlow => !IsDead && State == GhoulState.WindingUp;
+
+    /// <summary>The end of its wind-up, in which a charged blow counters it (issue #1087). Dead, it stands as it did at the death.</summary>
+    public CounterWindow CounterWindow =>
+        CounterWindow.Of(State == GhoulState.WindingUp ? _stateTicksLeft : 0, _windUpTicks, _counterTicks);
 
     /// <summary>True for the stronger variant (issue #336).</summary>
     public bool IsVariant => _variant is not null;

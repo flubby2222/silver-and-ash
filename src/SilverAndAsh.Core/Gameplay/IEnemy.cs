@@ -41,6 +41,12 @@ internal interface IEnemy : ITarget
     Stagger Stagger { get; }
 
     /// <summary>
+    /// When it can be countered (issue #1087): the world asks it for the blow, the picture for the star. Closed for good
+    /// unless a kind says otherwise together with its <see cref="BreakOffAttack"/> (Gorm is never countered).
+    /// </summary>
+    CounterWindow CounterWindow => default;
+
+    /// <summary>
     /// A counter (issue #1087): breaks off the attack it announces right now - the attack does not come, and afterwards it
     /// goes on as after a stun. Returns false, and changes nothing, if it announces none, or if nothing breaks off its
     /// attacks (Gorm). Only what is still announced counts, not an attack already under way (the dive of a bat).

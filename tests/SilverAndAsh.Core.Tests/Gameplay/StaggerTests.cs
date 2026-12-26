@@ -59,6 +59,9 @@ public class StaggerTests
         Gorm = Lasting.Gorm with { NearRange = 0f, FarRange = 0f, ChargeRange = 0f, StopDistance = 1.5f },
     };
 
+    /// <summary>The same without counters, which need no luck and know no grace (issue #1087): only the stagger itself.</summary>
+    private static readonly Balance NoCounters = Calm with { Counter = Calm.Counter with { MinCharge = 2f } };
+
     /// <summary>A stagger so long that a whole attack fits into it.</summary>
     private static readonly StaggerStep Long = new() { Seconds = 5f, GraceSeconds = 1f };
 
@@ -214,7 +217,7 @@ public class StaggerTests
     public void The_chance_is_the_charge_of_the_blow(float share)
     {
         // No grace and a stagger of a single tick: every blow can stagger again.
-        var free = Calm with { Stagger = Calm.Stagger with { Light = new StaggerStep { Seconds = 0.001f, GraceSeconds = 0f } } };
+        var free = NoCounters with { Stagger = Calm.Stagger with { Light = new StaggerStep { Seconds = 0.001f, GraceSeconds = 0f } } };
         var (world, ghoul) = Arena('G', balance: free, seed: 7);
         var rolls = SeedStreams.Start(SeedStream.Stagger, 7);
         const int Blows = 300;
@@ -238,12 +241,13 @@ public class StaggerTests
     }
 
     [Fact]
-    public void Every_hit_takes_one_roll_also_an_uncharged_one_and_one_in_the_time_of_grace()
+    public void Every_hit_takes_one_roll_also_an_uncharged_one_a_counter_and_one_in_the_time_of_grace()
     {
-        // So what the next hit gets hangs only on the hits before it, never on whether they could stagger.
+        // So what the next hit gets hangs only on the hits before it, never on whether they could stagger. A counter
+        // staggers against its roll (issue #1087), but takes one all the same.
         var (world, ghoul) = Arena('G', seed: 3);
         var rolls = SeedStreams.Start(SeedStream.Stagger, 3);
-        var (refused, started) = (0, 0);
+        var (refused, started, counters) = (0, 0, 0);
         foreach (var hold in Enumerable.Repeat(new[] { 1, 31, 46, 61 }, 20).SelectMany(holds => holds))
         {
             // One tick before the blow and at the blow the answer is the same but for the edge, which the test of the grace holds.
@@ -251,14 +255,16 @@ public class StaggerTests
             var events = Blow(world, ghoul, hold);
             var lucky = rolls.NextDouble() < events.OfType<MeleeSwung>().Single().Charge;
             var staggered = events.Any(e => e is EnemyStaggered);
-            Assert.True(lucky || !staggered, "It staggered against its roll - the rolls are out of step.");
+            var countered = events.Any(e => e is EnemyCountered);
+            counters += countered ? 1 : 0;
+            Assert.True(lucky || countered || !staggered, "It staggered against its roll - the rolls are out of step.");
             Assert.True(staggered || !lucky || before, "A lucky roll on an enemy that could stagger did nothing.");
             refused += lucky && !staggered ? 1 : 0;
             started += staggered ? 1 : 0;
             Wait(world, ghoul, Ticks(Balance.Default.Blade.Cooldown));
         }
 
-        Assert.True(refused > 0 && started > 5, $"{refused} refused, {started} started - the test would prove little.");
+        Assert.True(refused > 0 && started - counters > 5 && counters > 0, $"{refused} refused, {started} started, {counters} counters - the test would prove little.");
     }
 
     [Theory]
@@ -491,12 +497,13 @@ public class StaggerTests
     }
 
     [Fact]
-    public void A_charged_blow_into_a_ghoul_s_wind_up_breaks_it_off()
+    public void A_charged_blow_at_the_end_of_a_ghoul_s_wind_up_breaks_it_off()
     {
         // The rule since issue #1087 (before it, the blow still came in the same tick); all about it in CounterTests.
         var (world, ghoul) = Arena('G');
-        while (!Aimed(world, ghoul, Melee).Any(e => e is GhoulWindUp))
+        while (!ghoul.CounterWindow.IsOpen)
         {
+            Aimed(world, ghoul, Melee);
         }
 
         Assert.Single(Aimed(world, ghoul, PlayerInput.None), e => e is EnemyStaggered);
@@ -613,7 +620,7 @@ public class StaggerTests
         // The second blow lands so many ticks after the first: in the last tick of the grace, and in the first one after it.
         List<GameEvent> SecondBlowAfter(int ticks)
         {
-            var (world, enemy) = Arena(kind);
+            var (world, enemy) = Arena(kind, balance: NoCounters);
             Assert.Single(Blow(world, enemy), e => e is EnemyStaggered);
             var hold = FullCharge(WeaponKind.SilverBlade);
             Assert.DoesNotContain(Wait(world, enemy, ticks - 1 - hold), e => e is EnemyStaggered);

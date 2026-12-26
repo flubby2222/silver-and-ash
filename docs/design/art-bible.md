@@ -133,7 +133,7 @@ Abweichung: Die dunklen Bänder der Kistenplatzhalter im Code (56, 44, 36; 52, 5
 **Figuren und Gegenstände** müssen sich vom Stein abheben:
 
 - Untote: **kränklich, kalt, etwas heller als die Wand** (Haut um 124, 132, 112).
-- **Rot ist reserviert** für Blut, Treffer, Gefahr (Blitz bei kritischem Treffer 230, 40, 50; der normale Treffer-Blitz ist fast weiß) und die höchste Stufe *Vampiric* (blutrot, pulsierend). Dazu kommen die Augen eines Ghuls, der zum Schlag ausholt (Blutrot-Stufen 150, 20, 30 → 200, 30, 40 → 225, 58, 48, hart, ohne Schein). Kein Rot als bloße Zierde.
+- **Rot ist reserviert** für Blut, Treffer, Gefahr (Blitz bei kritischem Treffer 230, 40, 50; der normale Treffer-Blitz ist fast weiß) und die höchste Stufe *Vampiric* (blutrot, pulsierend). Dazu kommt der Rand des Sterns, der kurz vor einem Angriff in den Augen eines Gegners aufblitzt (Blutrot 225, 58, 48 um einen Kern aus Messing/Gold 238, 228, 160; hart, ohne Schein). Kein Rot als bloße Zierde.
 - **Warmes Licht** (Gelb, Orange) gehört der Laterne und allem, was der Spieler haben will.
 - **Silber** – hell, kühl, fast weiß – gehört dem Jäger und seinen Waffen.
 - **Die vier Stufen von Ausrüstung und Kisten haben eigene Farben** (Tabelle oben). Lies sie im Code nach, bevor du Kisten oder Beute gestaltest, und verwende sie für nichts anderes.
@@ -307,7 +307,7 @@ Maßstab laut Art-Bible: der Ghul aus Probestück 3; seither angenommen sind sta
 | G11 | Aus 10 m ist die Figur als Masse mit erkennbarer Haltung lesbar, jede Gliedbreite mindestens 2 bis 3 Bildpunkte; aus 4 m ein Gesicht mit dunklen Formen | Gliedbreite 2 bis 3 Bildpunkte **aus 10 m** | Regeln 2 und 7 | von Hand am Bild 854 × 480 (Foto-Skript `--photo`, [`docs/foto-skript.md`](../foto-skript.md)); **Werkzeug fehlt** zum Messen der Breite im Bild | – |
 | G12 | Von vorn als das erkennbar, was die Figur ist; aus der Sicht des Spielers geprüft (Fledermaus und Gorm von unten) | ja | Regel 6, „Technischer Rahmen“ | von Hand | – |
 | G13 | Ankündigung als eigenes Bild: Die Silhouette wechselt zwischen Ruhe und Ausholen deutlich | ja | Regel 3, „Form“ | von Hand (Datei `*_announce.glb` oder Haltung im Skript) | – |
-| G14 | Keine große Fläche im Farbton von Boden, Wand oder Decke; Untote kränklich, kalt, etwas heller als die Wand (Haut um 124, 132, 112); Rot nur in den Augen beim Ausholen | ja | Regel 1, „Farben“, Regel 22 | von Hand; die Farben der Textur gibt `textur_pruefen.py` aus | – |
+| G14 | Keine große Fläche im Farbton von Boden, Wand oder Decke; Untote kränklich, kalt, etwas heller als die Wand (Haut um 124, 132, 112); Rot nur im Stern vor dem Angriff (das Spiel zeichnet ihn, das Modell bleibt ohne) | ja | Regel 1, „Farben“, Regel 22 | von Hand; die Farben der Textur gibt `textur_pruefen.py` aus | – |
 | G15 | Figur blickt nach +z, Ursprung zwischen den Füßen auf dem Boden | ja | „Vom Modell ins Spiel“ | **Werkzeug fehlt:** Maße in der Lage (mit Knoten-Verschiebung) misst kein Skript | – |
 | G16 | Bewegliche Teile haben sinnvolle Drehpunkte, keine Skelett-Animation | ja | „Regeln für Modelle“ (Bewegung) | von Hand; `tools/models/simulation.py` und die Pose-Tests des Modells | – |
 
@@ -408,7 +408,7 @@ Effekte sind Flammen, Funken, Staub, Blut, Treffer und Licht, das sich bewegt. D
 - **Nur Farben aus der Hauptpalette** (siehe „Farben“). Feuer und Glut nehmen die Reihe *Messing/Gold*, das Licht einer Fackel ist Messing 5.
 - **Mitgekörnt.** Effekte werden vor der 15-Bit-Körnung gezeichnet und bekommen dasselbe Punktmuster wie die Wand dahinter (siehe „Technischer Rahmen“).
 - **Kein weiches Glühen.** Kein Bloom, kein Leuchtschein um Flammen und Funken. Was hell sein soll, ist hell, weil das Licht die Umgebung aufhellt.
-- **Rot an Gegnern nur als kurze Angriffs-Ankündigung in den Augen; weiterhin keine roten Umrisse oder Warnzeichen.** Die Augen leuchten nur, solange der Gegner zum Schlag ausholt, in harten Stufen ohne Schein oder Halo (Urteil 22). Feuer und Glut sind Gold und Messing, nicht Rot. Wo Rot erlaubt ist, steht unter „Farben“.
+- **Rot an Gegnern nur als kurzer Stern in den Augen, direkt vor dem Angriff; weiterhin keine roten Umrisse oder anderen Warnzeichen.** Der Stern blitzt auf, wenn sich das Zeitfenster für den Konter öffnet, und schrumpft in harten Stufen, bis es schließt: flache Zacken, harte Kanten, kein Schein oder Halo (Urteile 22 und 42). Er muss auf 8 m und bei hellem Kerzenlicht erkennbar sein. Feuer und Glut sind Gold und Messing, nicht Rot. Wo Rot erlaubt ist, steht unter „Farben“.
 
 ### Format der Probestücke
 
@@ -544,6 +544,7 @@ Regel für die Betäubung an einem Gegner, im Spiel seit Issue #778 (abgenommen 
 | 39 | 2026-12-25 | Waffen als Beute, eine gemeinsame Ausrichtung (Issue #999) | Erstes Urteil: „Passt. es sollte jedoch eine Standart ausrichtung für waffen geben (Lauf/Spitze schräg nach unten)“. Nach dem Versuch mit 35° nach unten: „Ne, bleiben doch bei der uhrsprünglichen ausrichtung“ | **Waffen, die als Beute liegen oder schweben, liegen mit Spitze bzw. Lauf nach oben (35° angehoben), Peitsche und Wurfmesser („Dreistich“) in der abgenommenen Form. Der Versuch, alle 35° nach unten zu neigen, wurde am 2026-12-25 abgelehnt.** Nichts steckt im Boden: Der tiefste Punkt schwebt 0,12 m darüber, auch bei den Wurfmessern. |
 | 40 | 2026-12-25 | Stufenfarben „Satz B“ im Spiel (Issue #1556) | Urteil des Auftraggebers: „dein rat“ zum Rat, nur die blaue Schrift heller zu machen und sonst zu übernehmen. | **Kleine Schrift in Stufenfarbe muss auf dunklem Grund lesbar sein (mindestens 4,5 : 1).** Ist die Stufenfarbe dafür zu dunkel, bekommt nur die Schrift eine hellere Stufe derselben Reihe (`TierLooks.BrightLettering`), und sie muss auch bei Farbfehlsichtigkeit von den anderen Stufen zu unterscheiden sein (`tools/palette/farbabstand.py`). |
 | 41 | 2026-12-25 | Arm an der Silberklinge (Issue #1661) | Urteil des Auftraggebers: „Zudem ist seit die Haltung der hand geändert wurde, der arm wieder verdreht.“ Der Ärmel hing starr an der Hand; als sie sich um den Griff drehte, drehte sich der Unterarm um 40 Grad mit | **Wer Hand oder Waffe ändert, dreht die Hand, nicht den Arm.** Der Arm folgt der Armnorm (`armnorm.json`); eine neue Armhaltung braucht die Abnahme des Menschen |
+| 42 | 2026-12-26 | Ankündigung des Konters (Issue #1087) | Urteil des Auftraggebers: „Zudem sollte die Animation für die Augen überhiolt werden. es sollte ein kurzes aufblitzen in sternform sein, gut erkennbar.“ | Statt des roten Leuchtens (Urteil 22) ein kurzer Stern in den Augen, genau wenn das Zeitfenster für den Konter öffnet, bei jedem Gegner, den man kontern kann. Form, Größe und Farben (Kern Gold, Rand Blutrot) vorläufig, bis der Mensch den Film gesehen hat |
 
 ## HUD (entschieden, Issue #341)
 

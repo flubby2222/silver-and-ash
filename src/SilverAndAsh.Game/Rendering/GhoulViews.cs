@@ -153,19 +153,8 @@ internal sealed class GhoulAnimation
     /// <summary>The flash colour of the last hit.</summary>
     public Color FlashColor => Reaction.Critical ? GhoulAnimations.CriticalFlashColor : GhoulAnimations.FlashColor;
 
-    /// <summary>
-    /// The colour the eyes of <paramref name="ghoul"/> glow in, or null when they do not glow: while it announces a
-    /// blow, the step of the blood red ramp <see cref="GhoulEyes"/> picks (issue #447).
-    /// </summary>
-    public Color? EyeGlow(Ghoul ghoul) => GhoulEyes.GlowStep(ghoul, StillStands) switch
-    {
-        // Rows of "Blutrot" in assets/palette/hauptpalette.json.
-        3 => new Color(150, 20, 30, 255),
-        5 => new Color(200, 30, 40, 255),
-        6 => new Color(225, 58, 48, 255),
-        null => null,
-        var step => throw new InvalidOperationException($"No colour for blood red step {step}."),
-    };
+    /// <summary>The size of the star in the eyes of <paramref name="ghoul"/>, 0 for none (<see cref="CounterStar"/>, issue #1087).</summary>
+    public float Star(Ghoul ghoul) => CounterStar.Size(ghoul.CounterWindow, ghoul.IsDead, StillStands);
 
     /// <summary>The flinch eased: a fast jerk, a soft return.</summary>
     public float EasedFlinch => Reaction.EasedFlinch;
@@ -181,21 +170,23 @@ internal sealed class GhoulAnimation
 /// claws to the floor, it lies open and pants, then pushes back up (<see cref="GhoulStrikes"/>, issue #1481). It flashes
 /// when hit (blood red for a headshot) and flinches back. It dies one of three deaths
 /// (<see cref="GhoulDeaths"/>, issue #1480); without their table it sinks and rolls onto its side as the placeholder does.
-/// While it winds up, two small boxes in its eye sockets glow blood red (issue #447); they turn with the head.
+/// When it can be countered a star flashes in its eyes (<see cref="CounterStarView"/>, issue #1087); it moves with the head.
 /// </summary>
 internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader shader, TexturedModel? strongModel, GhoulDeaths deaths) : IGhoulView
 {
     // The eye sockets, as tools/models/ghul_bau.py builds the head: centre (0, 0.81, 0.34), tilted up 14 degrees and
     // rolled 10 degrees to the side; the sockets are the dents of the ring 0.005 below the centre, 0.032 to each side.
     private static readonly Vector3 HeadCentre = new(0f, 0.81f, 0.34f);
-    private static readonly Vector3 EyeSize = new(0.024f, 0.018f, 0.012f);   // across, up, deep - small, inside the dent
-    private static readonly Matrix4x4[] EyeBoxes = EyeBoxesInFigure(HeadCentre, 1f);
+    private static readonly Vector3 Eyes = EyesInFigure(HeadCentre, 1f);
 
     // The head of the stronger ghoul (tools/models/ghul_bau.py, issue #851) sits on the raised shoulders and is 0.92 times
     // the size: its centre is the ordinary head centre moved by the same rule (neck point (0, 0.687, 0.24), offset times 0.92).
     private const float StrongHeadScale = 0.92f;
     private static readonly Vector3 StrongHeadCentre = new Vector3(0f, 0.687f, 0.24f) + ((HeadCentre - new Vector3(0f, 0.68f, 0.24f)) * StrongHeadScale);
-    private static readonly Matrix4x4[] StrongEyeBoxes = EyeBoxesInFigure(StrongHeadCentre, StrongHeadScale);
+    private static readonly Vector3 StrongEyes = EyesInFigure(StrongHeadCentre, StrongHeadScale);
+
+    // Metres the star stands before the eyes, towards the viewer: clear of the head and the raised arms.
+    private const float StarClear = 0.35f;
 
     private readonly GhoulAnimations _animations = new();
     private readonly GhoulStrikes _strikes = new();
@@ -230,8 +221,6 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
         var strong = ghoul.IsVariant && strongModel is not null;
         var model = strong ? strongModel! : ordinaryModel;
         var head = strong ? _strongHead : _head;
-        var eyeBoxes = strong ? StrongEyeBoxes : EyeBoxes;
-        var eyeSize = strong ? EyeSize * StrongHeadScale : EyeSize;
 
         // The parts: crawling, winding up, the blow and the rest after it (GhoulStrikes, tested in Core).
         var motion = new GhoulMotion(ghoul.WindUpProgress, 0f, state.CrawlPhase, state.Crawl);
@@ -274,15 +263,9 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
             model.Draw(_frames);
         }
 
-        if (state.EyeGlow(ghoul) is { } glow)
-        {
-            // From the figure's own space to "relative to the head pivot", then with the head into the world.
-            var toHead = Matrix4x4.CreateTranslation(-model.Rig.Pivots[head]) * _frames[head];
-            foreach (var eye in eyeBoxes)
-            {
-                ShadedBox.DrawGlowing(eye * toHead, eyeSize, glow);
-            }
-        }
+        // From the figure's own space to "relative to the head pivot", then with the head into the world.
+        var eyes = Vector3.Transform((strong ? StrongEyes : Eyes) - model.Rig.Pivots[head], _frames[head]);
+        CounterStarView.Draw(shader, eyes, state.Star(ghoul), StarClear);
     }
 
     private static int IndexOfHead(TexturedModel model)
@@ -291,28 +274,15 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
         return index >= 0 ? index : throw new InvalidOperationException("The ghoul model has no head.");
     }
 
-    // The two eye boxes in the figure's own space, turned like the head (same axes as the model script).
-    private static Matrix4x4[] EyeBoxesInFigure(Vector3 headCentre, float scale)
+    // The middle between the two eyes in the figure's own space, turned like the head (same axes as the model script).
+    private static Vector3 EyesInFigure(Vector3 headCentre, float scale)
     {
         var tilt = Deg(14f);
         var roll = Deg(10f);
         var up = Vector3.Normalize(new Vector3(MathF.Sin(roll), MathF.Cos(roll) * MathF.Cos(tilt), -MathF.Sin(tilt) * MathF.Cos(roll)));
         var forward = new Vector3(0f, MathF.Sin(tilt), MathF.Cos(tilt));
         forward = Vector3.Normalize(forward - up * Vector3.Dot(forward, up));
-        var side = Vector3.Normalize(Vector3.Cross(up, forward));
-
-        var socketRow = headCentre + (up * (-0.005f * scale));
-        return [Box(-1f), Box(1f)];
-
-        Matrix4x4 Box(float sign)
-        {
-            var centre = socketRow + (side * (0.032f * sign * scale)) + (forward * (0.052f * scale));
-            return new Matrix4x4(
-                side.X, side.Y, side.Z, 0f,
-                up.X, up.Y, up.Z, 0f,
-                forward.X, forward.Y, forward.Z, 0f,
-                centre.X, centre.Y, centre.Z, 1f);
-        }
+        return headCentre + (up * (-0.005f * scale)) + (forward * (0.052f * scale));
     }
 
     private static float Deg(float degrees) => degrees * MathF.PI / 180f;
@@ -322,8 +292,8 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
 /// Placeholder ghoul made of boxes, drawn when the model cannot be loaded: crouched hips, a hunched torso, the head
 /// pushed forward, long arms reaching for the ground. Movement by code: the arms reach forward in turn while it
 /// crawls; winding up, it rears up and lifts its arms (the warning to step away); the blow is a short lunge. It
-/// flashes when hit (blood red for a headshot), flinches back, and at death it sinks and rolls onto its side. While it
-/// winds up, its eyes glow blood red.
+/// flashes when hit (blood red for a headshot), flinches back, and at death it sinks and rolls onto its side. When it can
+/// be countered a star flashes in its eyes.
 /// </summary>
 internal sealed class PlaceholderGhoulView : IGhoulView
 {
@@ -403,18 +373,9 @@ internal sealed class PlaceholderGhoulView : IGhoulView
             ShadedBox.Draw(arm, ArmSize, Shown(Skin));
         }
 
-        // Announcing a blow: two eyes glow blood red on the front of the head (issue #447).
-        if (state.EyeGlow(ghoul) is { } glow)
-        {
-            foreach (var side in (ReadOnlySpan<float>)[-1f, 1f])
-            {
-                ShadedBox.DrawGlowing(Matrix4x4.CreateTranslation(0.06f * side, 0.86f, 0.51f) * body, PlaceholderEyeSize, glow);
-            }
-        }
+        // The front face of the head box: z = 0.36 + 0.30 / 2 = 0.51.
+        CounterStarView.Draw(null, Vector3.Transform(new Vector3(0f, 0.86f, 0.51f), body), state.Star(ghoul), 0.35f);
     }
-
-    // Half inside the front of the head box (front face at z = 0.36 + 0.30 / 2 = 0.51).
-    private static readonly Vector3 PlaceholderEyeSize = new(0.05f, 0.03f, 0.02f);
 
     private static float Deg(float degrees) => degrees * MathF.PI / 180f;
 

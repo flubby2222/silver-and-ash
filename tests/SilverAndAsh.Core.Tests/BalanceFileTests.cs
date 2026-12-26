@@ -874,16 +874,24 @@ public class BalanceFileTests
     {
         // Issue #1087: balance.json promises 0 for each of the three pushes, and the warden's factor reaches it.
         var result = BalanceFile.Parse("""
-            { "counter": { "knockback": 0, "knockbackTime": 0.4 }, "weight": { "heavyKnockbackMax": 0 }, "cryptWarden": { "knockbackFactor": 0 } }
+            {
+              "counter": { "window": 0.45, "minCharge": 0.8, "knockback": 0, "knockbackTime": 0.4 },
+              "weight": { "heavyKnockbackMax": 0 },
+              "cryptWarden": { "knockbackFactor": 0 }
+            }
             """);
 
         Assert.Empty(result.Warnings);
-        Assert.Equal(new CounterBalance { Knockback = 0f, KnockbackTime = 0.4f }, result.Balance.Counter);
+        Assert.Equal(new CounterBalance { Window = 0.45f, MinCharge = 0.8f, Knockback = 0f, KnockbackTime = 0.4f }, result.Balance.Counter);
         Assert.Equal(0f, result.Balance.Weight.KnockbackMax(WeightClass.Heavy));
         Assert.Equal(0f, new CryptWarden(1, Vector3.Zero, balance: result.Balance).Knockback.Factor);
     }
 
     [Theory]
+    [InlineData("""{ "counter": { "window": 0 } }""", "counter.window")]
+    [InlineData("""{ "counter": { "window": 5.5 } }""", "counter.window")]
+    [InlineData("""{ "counter": { "minCharge": 0 } }""", "counter.minCharge")]
+    [InlineData("""{ "counter": { "minCharge": 1.1 } }""", "counter.minCharge")]
     [InlineData("""{ "counter": { "knockback": -1 } }""", "counter.knockback")]
     [InlineData("""{ "counter": { "knockbackTime": 0 } }""", "counter.knockbackTime")]
     [InlineData("""{ "counter": { "knockbackTime": 5.5 } }""", "counter.knockbackTime")]

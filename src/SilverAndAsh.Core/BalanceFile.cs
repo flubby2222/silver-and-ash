@@ -165,6 +165,8 @@ public static class BalanceFile
         ["stagger.light.graceSeconds"] = 60,
         ["stagger.heavy.graceSeconds"] = 60,
         ["stagger.boss.graceSeconds"] = 60,
+        ["counter.window"] = 5,              // no announcement lasts longer (issue #1087)
+        ["counter.minCharge"] = 1,           // the full charge
         ["counter.knockbackTime"] = 5,       // an enemy is held no longer than by the longest stagger (issue #1087)
         ["statusEffects.leech.share"] = 1,   // all the damage back as health, no more (issue #510)
         ["items.leech.share"] = 1,           // the same for the item (issue #196)

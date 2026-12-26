@@ -83,7 +83,7 @@ public sealed record MeleeChargeDropped(int PlayerId) : GameEvent, IPlayerSound;
 /// pulls target <paramref name="TargetId"/> (a ghoul or a bat) <paramref name="Distance"/> metres in towards them. Comes
 /// in the same tick after the target's hit events; <see cref="GameEvent.Place"/> is where the target was when it was
 /// caught, so the pull is heard there. A hit that pulls no one (Gorm, an enemy already close, the edge of a pit right
-/// in front of it) sends none.
+/// in front of it) sends none. After a counter (issue #1087) it comes later, in the tick in which the flight ends and the pull begins.
 /// </summary>
 public sealed record MeleePulled(int TargetId, int PlayerId, WeaponKind Weapon, float Distance) : GameEvent;
 
@@ -95,9 +95,9 @@ public sealed record MeleePulled(int TargetId, int PlayerId, WeaponKind Weapon, 
 public sealed record EnemyStaggered(int TargetId, int PlayerId, WeaponKind Weapon) : GameEvent;
 
 /// <summary>
-/// A counter (issue #1087): the stagger of enemy <paramref name="TargetId"/> by player <paramref name="PlayerId"/> with the
-/// melee weapon <paramref name="Weapon"/> came while it announced an attack - the attack is broken off and the enemy hurled
-/// back. Once per counter, right after its <see cref="EnemyStaggered"/>; <see cref="GameEvent.Place"/> is where the enemy was
+/// A counter (issue #1087): a charged blow of player <paramref name="PlayerId"/> with the melee weapon
+/// <paramref name="Weapon"/> hit enemy <paramref name="TargetId"/> in its <see cref="CounterWindow"/>, right before an attack -
+/// the attack is broken off and the enemy hurled back. Once per counter, right after its <see cref="EnemyStaggered"/>; <see cref="GameEvent.Place"/> is where the enemy was
 /// then. Nothing is heard or drawn from it yet.
 /// </summary>
 public sealed record EnemyCountered(int TargetId, int PlayerId, WeaponKind Weapon) : GameEvent;
