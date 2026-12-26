@@ -174,6 +174,44 @@ public class HitReactionTests
         Assert.True(hit, "The blow missed.");
     }
 
+    // A fully charged blow staggers (issue #1086), and while it does the rules hold the ghoul's facing. The picture must not wheel to the
+    // attacker, back again and round once more: all its turning is what the rules do.
+    [Theory]
+    [InlineData(WeaponKind.Club, 90f)]
+    [InlineData(WeaponKind.Club, 180f)]
+    [InlineData(WeaponKind.Whip, 90f)]
+    [InlineData(WeaponKind.Whip, 180f)]
+    [InlineData(WeaponKind.SilverBlade, 180f)]
+    [InlineData(WeaponKind.HuntersAxe, 180f)]
+    public void A_blow_that_staggers_from_the_side_or_behind_does_not_turn_the_picture_to_and_fro(WeaponKind weapon, float degrees)
+    {
+        var play = new HitReactionPlay(unaware: true);
+        play.World.Player.EquipMelee(weapon);
+        var (shown, world) = (play.Recoil.Yaw, WorldYaw(play));
+        var (shownWay, worldWay) = (0f, 0f);
+        void Add()
+        {
+            shownWay += MathF.Abs(MathF.IEEERemainder(play.Recoil.Yaw - shown, MathF.Tau));
+            worldWay += MathF.Abs(MathF.IEEERemainder(WorldYaw(play) - world, MathF.Tau));
+            (shown, world) = (play.Recoil.Yaw, WorldYaw(play));
+        }
+
+        play.ChargedBlow(degrees);
+        Assert.True(play.Ghoul.Stagger.IsActive, "The blow did not stagger it.");
+        Add();
+        var reacted = play.Recoil.Active;
+        for (var tick = 0; tick < 60; tick++)
+        {
+            play.Tick();
+            reacted |= play.Recoil.Active;
+            Add();
+        }
+
+        Assert.True(reacted, "Nothing showed.");
+        Assert.InRange(worldWay, 0.9f * degrees * MathF.PI / 180f, 1.1f * degrees * MathF.PI / 180f);
+        Assert.InRange(shownWay, 0f, worldWay + 0.02f);
+    }
+
     // Over a warning the pose comes without a turn, and only for a blow that was first and only in the first half of the warning.
     [Theory]
     [InlineData(true, 0.2f, true)]
@@ -217,6 +255,8 @@ public class HitReactionTests
         Assert.Equal(call, events.LastIndexOf("ShowRecoil(gameEvent);", StringComparison.Ordinal));
         Assert.Contains("session.HeldBlows.Waits(hit)", events, StringComparison.Ordinal);
         Assert.Contains("session.HeldBlows.CameBeforeWarning(hit)", events, StringComparison.Ordinal);
+        var ghouls = File.ReadAllText(Path.Combine(RepositoryFiles.Find("src/SilverAndAsh.Game"), "Rendering", "GhoulViews.cs"));
+        Assert.Contains("canTurn: GhoulRecoilPose.MayTurn(ghoul)", ghouls, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -433,6 +473,8 @@ public class HitReactionTests
         Assert.InRange(Vector3.Distance(carried, drawn), 0f, 0.01f);
         Assert.InRange(Vector3.Distance(without, drawn), 0.06f, 1f);
     }
+
+    private static float WorldYaw(HitReactionPlay play) => MathF.Atan2(play.Ghoul.Facing.X, play.Ghoul.Facing.Z);
 
     private static HitReactionPlay Stunned(bool strong, int wait, float from)
     {

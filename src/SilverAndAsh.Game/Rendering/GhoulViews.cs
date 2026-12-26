@@ -266,7 +266,7 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
         var worldYaw = MathF.Atan2(ghoul.Facing.X, ghoul.Facing.Z);
         var recoil = _recoils.Show(
             ghoul.Id, ghoul.Position, worldYaw, state.Seconds,
-            GhoulRecoilPose.Reacts(ghoul), canTurn: !Stun.Holds(ghoul.Status), ghoul.IsDead, GhoulRecoilPose.WarningOf(ghoul));
+            GhoulRecoilPose.Reacts(ghoul), canTurn: GhoulRecoilPose.MayTurn(ghoul), ghoul.IsDead, GhoulRecoilPose.WarningOf(ghoul));
         if (recoil.Took)
         {
             state.Reaction = state.Reaction with { Flinch = 0f };

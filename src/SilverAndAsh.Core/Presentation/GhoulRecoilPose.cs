@@ -58,6 +58,16 @@ public static class GhoulRecoilPose
     }
 
     /// <summary>
+    /// Whether a hit may turn the shown <paramref name="ghoul"/> to the attacker. Not while it is stunned or staggers (issue #1086): the
+    /// rules hold its facing then, and the picture would wheel to the attacker, back to that facing and round again.
+    /// </summary>
+    public static bool MayTurn(Ghoul ghoul)
+    {
+        ArgumentNullException.ThrowIfNull(ghoul);
+        return !Stun.Holds(ghoul.Status) && !ghoul.Stagger.IsActive;
+    }
+
+    /// <summary>
     /// How far the wind-up of <paramref name="ghoul"/> is, null without one; a blow struck before it may still show
     /// (<see cref="HitRecoils"/>). The opening after a blow stays as ever.
     /// </summary>

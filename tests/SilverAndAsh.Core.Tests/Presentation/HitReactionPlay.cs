@@ -32,13 +32,14 @@ internal sealed class HitReactionPlay
     private HitReaction _reaction;
     private (float Phase, float Crawl) _gait;
 
-    public HitReactionPlay(bool strong = false, HitRecoilProfile? profile = null)
+    /// <param name="unaware">The ghoul sees nobody: it lurks, facing away from the player, until it is hit.</param>
+    public HitReactionPlay(bool strong = false, HitRecoilProfile? profile = null, bool unaware = false)
     {
         var variant = Balance.Default.Variants.Ghoul with { MinDistance = 0, Chance = strong ? 1f : 0f, ChancePerStep = 0f, MaxChance = strong ? 1f : 0f };
         var balance = Balance.Default with
         {
             Player = Balance.Default.Player with { MaxHealth = 100_000 },
-            Ghoul = Balance.Default.Ghoul with { MaxHealth = 100_000 },
+            Ghoul = Balance.Default.Ghoul with { MaxHealth = 100_000, SightRange = unaware ? 0f : Balance.Default.Ghoul.SightRange },
             Variants = Balance.Default.Variants with { Ghoul = variant },
         };
         World = new GameWorld(LevelParser.Parse(Hall), 7, balance);
@@ -127,6 +128,25 @@ internal sealed class HitReactionPlay
         Draw();
     }
 
+    /// <summary>
+    /// The player steps 1.6 m away from the ghoul, <paramref name="degrees"/> off the way it faces, and charges a blow in full; the last
+    /// tick run is the one of the swing.
+    /// </summary>
+    public void ChargedBlow(float degrees)
+    {
+        var way = Vector3.Transform(Ghoul.Facing, Matrix4x4.CreateRotationY(degrees * MathF.PI / 180f));
+        World.Player.PlaceAt((Ghoul.Position with { Y = World.Player.Position.Y }) + (way * 1.6f));
+        var full = SimulationClock.SecondsToTicks(World.Balance.Melee(World.Player.Melee).ChargeTime) + 1;
+        for (var tick = 0; tick < full; tick++)
+        {
+            Face(World.Player, Ghoul.Position + new Vector3(0f, 0.4f, 0f));
+            Tick(PlayerInput.None with { Melee = true });
+        }
+
+        Face(World.Player, Ghoul.Position + new Vector3(0f, 0.4f, 0f));
+        Tick();
+    }
+
     public void ApplyStun() => World.ApplyStatus(Ghoul, StatusKind.Stun, World.Player);
 
     /// <summary>The longest way any corner of the model goes from <paramref name="from"/> to <paramref name="to"/>.</summary>
@@ -186,7 +206,7 @@ internal sealed class HitReactionPlay
         _gait = GhoulGait.Advance(_gait.Phase, _gait.Crawl, GhoulGait.SpeedOf(Ghoul.Velocity), seconds);
         var posture = _strikes.Show(Ghoul, new GhoulMotion(Ghoul.WindUpProgress, 0f, _gait.Phase, _gait.Crawl), seconds);
         Recoil = _recoils.Show(
-            Ghoul.Id, Ghoul.Position, WorldYaw, seconds, GhoulRecoilPose.Reacts(Ghoul), !Stun.Holds(Ghoul.Status), Ghoul.IsDead,
+            Ghoul.Id, Ghoul.Position, WorldYaw, seconds, GhoulRecoilPose.Reacts(Ghoul), GhoulRecoilPose.MayTurn(Ghoul), Ghoul.IsDead,
             GhoulRecoilPose.WarningOf(Ghoul));
         if (Recoil.Took)
         {
