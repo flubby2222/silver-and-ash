@@ -217,6 +217,9 @@ public sealed partial class Gorm : IEnemy
     /// <summary>His stagger from a charged melee blow (issue #1086).</summary>
     public Stagger Stagger { get; } = new();
 
+    // No counter against him (issue #1087): he only staggers, his attack runs on.
+    bool IEnemy.BreakOffAttack(ICollection<GameEvent> events) => false;
+
     /// <summary>His movement in metres per second.</summary>
     public Vector3 Velocity { get; private set; }
 

@@ -262,6 +262,23 @@ public class StunTests
     }
 
     [Fact]
+    public void A_stunned_ghoul_has_no_speed_left_and_still_falls_to_the_floor()
+    {
+        var world = World(GhoulCorridor);
+        var ghoul = world.Ghouls[0];
+        Assert.True(RunUntil(world, PlayerInput.None, 5 * Second, _ => ghoul.Velocity.Length() > 0.1f));
+        var floor = ghoul.Position.Y;
+        ghoul.PlaceAt(ghoul.Position + new Vector3(0f, 1f, 0f));
+
+        world.ApplyStatus(ghoul, StatusKind.Stun, world.Player);
+        world.Tick(PlayerInput.None);
+
+        Assert.Equal(0f, (ghoul.Velocity with { Y = 0f }).Length());
+        Assert.True(RunUntil(world, PlayerInput.None, StunTicks - 2, _ => ghoul.Position.Y <= floor + 0.001f), "It hangs in the air.");
+        Assert.True(ghoul.Status.Has(StatusKind.Stun));
+    }
+
+    [Fact]
     public void A_ghoul_stunned_during_its_wind_up_does_not_strike_and_winds_up_anew_afterwards()
     {
         var world = World(GhoulClose, Tough);

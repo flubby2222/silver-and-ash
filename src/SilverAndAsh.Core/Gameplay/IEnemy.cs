@@ -49,6 +49,19 @@ internal interface IEnemy : ITarget
     Stagger Stagger { get; }
 
     /// <summary>
+    /// When it can be countered (issue #1087): the world asks it for the blow, the picture for the star. Closed for good
+    /// unless a kind says otherwise together with its <see cref="BreakOffAttack"/> (Gorm is never countered).
+    /// </summary>
+    CounterWindow CounterWindow => default;
+
+    /// <summary>
+    /// A counter (issue #1087): breaks off the attack it announces right now - the attack does not come, and afterwards it
+    /// goes on as after a stun. Returns false, and changes nothing, if it announces none, or if nothing breaks off its
+    /// attacks (Gorm). Only what is still announced counts, not an attack already under way (the dive of a bat).
+    /// </summary>
+    bool BreakOffAttack(ICollection<GameEvent> events);
+
+    /// <summary>
     /// Where it is drawn (issue #506: the status display follows it): sunk into the floor or the ceiling while it is
     /// hidden or coming out; an enemy that never hides (Gorm) is drawn where it is.
     /// </summary>
@@ -72,6 +85,12 @@ internal interface IEnemy : ITarget
     /// starts it; the enemy slides while it lasts.
     /// </summary>
     Knockback? Knockback { get; }
+
+    /// <summary>
+    /// True for an enemy that stands firm against every push and pull of a weapon and that only a counter hurls back (issue
+    /// #1087): the crypt warden. Its <see cref="Knockback"/> then only ever runs after a counter.
+    /// </summary>
+    bool OnlyCountersMoveIt => false;
 
     /// <summary>The step it gets over when it is pulled (<see cref="PullPath"/>): a walker a player's step, a flier any.</summary>
     float StepHeight { get; }

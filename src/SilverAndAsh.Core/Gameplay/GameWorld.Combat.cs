@@ -31,8 +31,9 @@ public sealed partial class GameWorld
 
     /// <summary>
     /// A swing of <paramref name="attacker"/> hits every target in the weapon's cone (see <see cref="MeleeStrike"/>).
-    /// A heavy weapon (the club) also knocks living ghouls and bats back - further when charged; the whip pulls them in
-    /// (<see cref="PullIn"/>); Gorm stands firm.
+    /// A heavy weapon (the club) also knocks living enemies back - further when charged; the whip pulls them in
+    /// (<see cref="PullIn"/>); a counter hurls them back with any weapon (<see cref="Counter"/>), and it alone moves the
+    /// crypt warden (<see cref="IEnemy.OnlyCountersMoveIt"/>); Gorm stands firm.
     /// </summary>
     private void StrikeWithMelee(MeleeSwung swing, Player attacker)
     {
@@ -42,6 +43,7 @@ public sealed partial class GameWorld
 
         var struck = new StruckTargets();
         var kills = new AttackKills();
+        var staggering = new List<(IEnemy Enemy, bool Countered)>();
         foreach (var target in Targets.Where(target => target.IsHittable).ToList())
         {
             if (MeleeStrike.Hits(Level, swing.Origin, swing.Direction, target.Body, values))
@@ -53,17 +55,33 @@ public sealed partial class GameWorld
                 }
 
                 // A melee weapon hits the whole body at once - it has no hit zone (and so no headshot bonus).
+                var staggers = false;
+                var counters = false;
                 if (Damage(target, new Hit(Weapons.ForDamage(swing.Weapon), HitZone.Body, values.Damage, swing.Charge), attacker, kills, out var dealt))
                 {
                     struck.Add(target, dealt);
+                    staggers = Staggers(target, swing.Charge);
+                    counters = Counters(target, swing.Charge);
                 }
 
-                KnockBack(target, attacker, values, swing.Charge);
-                PullIn(target, attacker, values, swing.Weapon);
+                if (counters)
+                {
+                    Counter((IEnemy)target, attacker, values, swing);
+                }
+                else if (target is not IEnemy { OnlyCountersMoveIt: true })
+                {
+                    KnockBack(target, attacker, values.KnockbackAt(swing.Charge), values.KnockbackTime);
+                    PullIn(target, attacker, values, swing.Weapon);
+                }
+
+                if (staggers || counters)
+                {
+                    staggering.Add(((IEnemy)target, counters));
+                }
             }
         }
 
-        StaggerStruck(struck, swing, attacker);
+        StartStaggers(staggering, swing, attacker);
         SetOffWeaponEffect(struck, swing.Weapon, attacker);
         ReportKillBonus(kills, attacker);
     }
@@ -73,14 +91,82 @@ public sealed partial class GameWorld
     /// itself (none uncharged, always at full charge). Every living enemy struck takes exactly one roll, whether or not it
     /// can stagger right now, so what the next one gets hangs only on the hits. Shots and throws never come here.
     /// </summary>
-    private void StaggerStruck(StruckTargets struck, MeleeSwung swing, Player attacker)
+    private bool Staggers(ITarget target, float charge) =>
+        target is IEnemy { IsDead: false } enemy && _staggerRandom.NextDouble() < charge && !enemy.Stagger.IsImmune;
+
+    /// <summary>
+    /// What makes a melee blow a counter (issue #1087), all of it: it lands while the enemy's <see cref="CounterWindow"/> is
+    /// open and is charged far enough. No chance and no time of grace - whoever strikes in the right moment always counters.
+    /// </summary>
+    private bool Counters(ITarget target, float charge) =>
+        target is IEnemy { IsDead: false, CounterWindow.IsOpen: true } && charge >= Balance.Counter.MinCharge;
+
+    /// <summary>
+    /// The counter: breaks the attack of <paramref name="enemy"/> off and hurls it away from <paramref name="attacker"/> -
+    /// as far with every melee weapon, unless the blow itself pushes further (the charged club). It takes the place of the
+    /// blow's own push. A weapon that pulls (the whip) pulls it in once it has landed (<see cref="PullTheHurled"/>).
+    /// </summary>
+    private void Counter(IEnemy enemy, Player attacker, MeleeBalance values, MeleeSwung swing)
     {
-        foreach (var enemy in struck.Targets.OfType<IEnemy>().Where(enemy => !enemy.IsDead))
+        enemy.BreakOffAttack(_events);
+        var push = values.KnockbackAt(swing.Charge);
+        if (push > Balance.Counter.Knockback)
         {
-            var staggers = _staggerRandom.NextDouble() < swing.Charge;
-            if (staggers && enemy.Stagger.TryStart(Balance.Stagger.Of(WeightClasses.Of(enemy)), enemy.Knockback?.TicksLeft ?? 0))
+            KnockBack(enemy, attacker, push, values.KnockbackTime);
+        }
+        else
+        {
+            KnockBack(enemy, attacker, Balance.Counter.Knockback, Balance.Counter.KnockbackTime);
+        }
+
+        // Never in the list already: whoever still flies announces nothing, so it cannot be countered again.
+        if (values.PullTo > 0f && !enemy.OnlyCountersMoveIt)
+        {
+            _hurled.Add((enemy, attacker, swing.Weapon));
+        }
+    }
+
+    /// <summary>
+    /// Issue #1087: whoever the whip countered and hurled away is pulled in as soon as the flight is over - from where it
+    /// really landed (a wall may have stopped it), to where the player who struck stands by then. After the enemies have
+    /// acted, so the pull goes on in the tick after the last one of the flight.
+    /// </summary>
+    private void PullTheHurled()
+    {
+        foreach (var pull in _hurled.Where(pull => pull.Enemy.Knockback is not { IsActive: true }).ToList())
+        {
+            _hurled.Remove(pull);
+            if (!pull.Attacker.IsDead)
             {
-                _events.Add(new EnemyStaggered(enemy.Id, attacker.Id, swing.Weapon) { Place = enemy.Body.Position });
+                PullIn(pull.Enemy, pull.Attacker, Balance.Melee(pull.Weapon), pull.Weapon);
+            }
+        }
+    }
+
+    // How long the push or pull of a blow moves an enemy: a hurled one also through the pull that follows (PullTheHurled).
+    private int SlideTicks(IEnemy enemy, WeaponKind weapon) =>
+        (enemy.Knockback?.TicksLeft ?? 0)
+        + (_hurled.Any(pull => ReferenceEquals(pull.Enemy, enemy)) ? SimulationClock.SecondsToTicks(Balance.Melee(weapon).KnockbackTime) : 0);
+
+    // After every hit of the swing: the staggers begin, each after the push or pull that moves its enemy (Stagger.TryStart).
+    private void StartStaggers(IEnumerable<(IEnemy Enemy, bool Countered)> staggering, MeleeSwung swing, Player attacker)
+    {
+        foreach (var (enemy, countered) in staggering)
+        {
+            var (values, slide) = (Balance.Stagger.Of(WeightClasses.Of(enemy)), SlideTicks(enemy, swing.Weapon));
+            if (countered)
+            {
+                enemy.Stagger.Start(values, slide);
+            }
+            else
+            {
+                enemy.Stagger.TryStart(values, slide);
+            }
+
+            _events.Add(new EnemyStaggered(enemy.Id, attacker.Id, swing.Weapon) { Place = enemy.Body.Position });
+            if (countered)
+            {
+                _events.Add(new EnemyCountered(enemy.Id, attacker.Id, swing.Weapon) { Place = enemy.Body.Position });
             }
         }
     }
@@ -213,18 +299,19 @@ public sealed partial class GameWorld
         ApplyStatus(enemy, kind, attacker);
     }
 
-    private static void KnockBack(ITarget target, Player attacker, MeleeBalance values, float charge)
+    // How far: the push in metres times the enemy's own factor (issue #1023), at most the share of its weight class (#1087).
+    private void KnockBack(ITarget target, Player attacker, float push, float seconds)
     {
-        // How far: the attack's push times the enemy's own factor (issue #1023) - never "the player's".
-        var away = target.Body.Position - attacker.Position;
-        var knockback = target is IEnemy { IsDead: false } enemy ? enemy.Knockback : null;
-        knockback?.Blow(away, values.KnockbackAt(charge), values.KnockbackTime);
+        if (target is IEnemy { IsDead: false, Knockback: { } knockback } enemy)
+        {
+            knockback.Blow(target.Body.Position - attacker.Position, push, seconds, Balance.Weight.KnockbackMax(WeightClasses.Of(enemy)));
+        }
     }
 
     /// <summary>
     /// A weapon that pulls (the whip, issue #202: <see cref="MeleeBalance.PullTo"/> above 0) drags a living ghoul or bat
     /// in towards <paramref name="attacker"/>, over <see cref="MeleeBalance.KnockbackTime"/> - charged or not. Gorm
-    /// stands firm. How far: see <see cref="PullPath"/> (a ghoul stops at the edge of a pit, a bat keeps its height).
+    /// and the crypt warden (<see cref="StrikeWithMelee"/>) stand firm. How far: see <see cref="PullPath"/> (a ghoul stops at the edge of a pit, a bat keeps its height).
     /// </summary>
     private void PullIn(ITarget target, Player attacker, MeleeBalance values, WeaponKind weapon)
     {

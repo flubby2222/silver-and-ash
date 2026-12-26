@@ -206,6 +206,7 @@
     "recoverTime": 1.4,                 // s of rest after the blow
     "frontHalfAngle": 60,               // degrees to the side of its looking direction that still count as "in front"
     "frontDamageFactor": 0.1,           // what a hit from the front still does (at least 1 point); side and back do all
+    "knockbackFactor": 1,               // the push of a counter times this, but as a heavy enemy at most weight.heavyKnockbackMax; without a counter nothing pushes it; 0 = stands firm (provisional, #1087)
     "repathTime": 0.5,                  // s between path searches
     "ringRadius": 4,                    // m: the light ring (#1332) reaches this far round it - hurts players, heals other enemies (provisional)
     "ringTriggerRange": 5,              // m: it plants its staff when a player it goes after is this close and the ring is ready
@@ -564,6 +565,17 @@
     "light": { "seconds": 0.3, "graceSeconds": 1.5 },   // ghoul, bat
     "heavy": { "seconds": 0.3, "graceSeconds": 1.5 },   // variant ghoul, crypt warden
     "boss": { "seconds": 0.2, "graceSeconds": 5 }       // Gorm
+  },
+
+  "counter": {                          // a charged melee blow in the last moment before an announced attack breaks the attack off and hurls the enemy back (issue #1087; provisional); not Gorm
+    "window": 0.3,                      // s before the attack in which it works; a star flashes in the enemy's eyes when it opens. 0.3 because a hand that answers the star after 0.25 s, plus 0.05 s for screen and mouse, then still makes about every other counter - with 0.25 almost none (tools/counter-duel.cs)
+    "minCharge": 0.5,                   // share of the full charge the blow needs: from here on always, below never; at most 1
+    "knockback": 3,                     // m a ghoul flies, with every melee weapon; others times their knockbackFactor; the charged club keeps its own longer push; 0 = only breaks off
+    "knockbackTime": 0.25               // s the flight takes, at most 5
+  },
+
+  "weight": {                           // what the weight class of an enemy does to every push (issue #1087; provisional)
+    "heavyKnockbackMax": 0.25           // a heavy enemy (variant ghoul, crypt warden) takes at most this share of a push, whatever its knockbackFactor; 0 = stands firm
   },
 
   "skills": {                           // skill points to learn skills with (issue #502)

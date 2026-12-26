@@ -242,6 +242,8 @@ public class FrostFleckTests
         {
         }
 
+        public bool BreakOffAttack(ICollection<GameEvent> events) => false;
+
         public Knockback? Knockback => null;
 
         public float StepHeight => 0f;

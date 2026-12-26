@@ -4,10 +4,10 @@ using SilverAndAsh.Core.Gameplay;
 namespace SilverAndAsh.Core.Presentation;
 
 /// <summary>
-/// How a bat is drawn in a frame (<see cref="BatMotion.Look"/>): where, in which stance and posture, how strongly it glows before a spit
-/// (0 to 1) and at which time of its trembling and shivering.
+/// How a bat is drawn in a frame (<see cref="BatMotion.Look"/>): where, in which stance and posture, how big the star in its eyes is before a
+/// spit (<see cref="CounterStar"/>, 0 for none) and at which time of its trembling and shivering.
 /// </summary>
-public readonly record struct BatLook(Vector3 Place, BatStance Stance, BatPosture Posture, float Glow, float Seconds);
+public readonly record struct BatLook(Vector3 Place, BatStance Stance, BatPosture Posture, float Star, float Seconds);
 
 /// <summary>
 /// How every bat of a run stands, for drawing: the wing beat, the stance of what it is doing and on top of them the
@@ -26,7 +26,7 @@ public readonly record struct BatLook(Vector3 Place, BatStance Stance, BatPostur
 /// </summary>
 public sealed class BatMotion
 {
-    private readonly record struct Living(Vector3 Place, BatStance Stance, float Glow);
+    private readonly record struct Living(Vector3 Place, BatStance Stance, float Star);
 
     /// <summary>Ticks in which a broken-off cloak fades into the posture that follows.</summary>
     public const int FadeTicks = 6;
@@ -69,7 +69,7 @@ public sealed class BatMotion
     {
         if (_living.TryGetValue(batId, out var last))
         {
-            _lateFalls[batId] = new LateFall(new BatLook(last.Place, last.Stance, PostureOf(batId, last.Stance, seconds), last.Glow, seconds));
+            _lateFalls[batId] = new LateFall(new BatLook(last.Place, last.Stance, PostureOf(batId, last.Stance, seconds), last.Star, seconds));
         }
     }
 
@@ -89,7 +89,7 @@ public sealed class BatMotion
             }
             else if (!bat.IsDead)
             {
-                _living[bat.Id] = new Living(bat.ShownPosition, StanceOf(bat), bat.SpitWindUpProgress);
+                _living[bat.Id] = new Living(bat.ShownPosition, StanceOf(bat), CounterStar.Size(bat.CounterWindow));
             }
 
             CloakOf(bat.Id).Tick(bat, BeatPhase(bat.Id, seconds));
@@ -103,7 +103,7 @@ public sealed class BatMotion
         var fall = _lateFalls.GetValueOrDefault(bat.Id);
         return fall is { Begun: false }
             ? fall.Hanging
-            : new BatLook(fall?.Place ?? bat.ShownPosition, StanceOf(bat), Posture(bat, seconds), bat.IsDead ? 0f : bat.SpitWindUpProgress, seconds);
+            : new BatLook(fall?.Place ?? bat.ShownPosition, StanceOf(bat), Posture(bat, seconds), CounterStar.Size(bat.CounterWindow, bat.IsDead), seconds);
     }
 
     /// <summary>The posture of <paramref name="bat"/> as it is, the wings beating at <paramref name="seconds"/>.</summary>

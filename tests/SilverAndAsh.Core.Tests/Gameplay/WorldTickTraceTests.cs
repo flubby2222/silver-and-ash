@@ -50,7 +50,10 @@ public class WorldTickTraceTests
     // Changed on purpose in #1086: a charged blow can stagger the enemy it hits, which then stands for a moment
     // (EnemyStaggered). With a chance of 0 for every blow the trace gives the checksum from before (336CBB54...), byte
     // for byte.
-    private const string HallChecksum = "2C74EBB5619EC7F2FC10C9CF5631BAB9B4B90290EAE7AB8B2533CD707C160304";
+    // Changed on purpose in #1087: a charged blow in the last moment before an attack counters it (EnemyCountered). With
+    // a CounterBalance.MinCharge of 2, which no blow reaches, the trace gives the checksum from before (2C74EBB5...),
+    // byte for byte.
+    private const string HallChecksum = "7CB38C470BA12325FCEC027AD1C7EB29454BC485ECE0E0338CEAE5F337D49AF6";
 
     private const int Seed = 499;
 
