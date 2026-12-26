@@ -142,6 +142,6 @@ public sealed class SettingsScrollTests
         Assert.Contains("menu.Update(picture.Rows, canvas, out var step, picture.FirstRow, SettingsRows.All.Count)", menu);
         Assert.Contains("MenuLayout.TurnSettings(canvas,", menu);
         Assert.Contains("Controls.GetMouseWheelMove()", menu);
-        Assert.Contains("InventoryWindow.DrawScrollBar(picture.ScrollBar)", menu);
+        Assert.Contains("MenuArt.DrawScrollBar(picture.ScrollBar)", menu);
     }
 }

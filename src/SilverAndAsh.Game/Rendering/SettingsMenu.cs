@@ -16,7 +16,6 @@ internal static class SettingsMenu
     /// <summary>The row "Back".</summary>
     public static int Back => SettingsRows.All.Count - 1;
 
-    private static readonly Color Shade = new(0, 0, 0, 160);
 
     /// <summary>The menu of the settings; where its rows sit decides <see cref="MenuLayout.Settings"/>.</summary>
     public static MenuView NewMenu() => new();
@@ -54,14 +53,14 @@ internal static class SettingsMenu
     /// <summary>Draws the settings in the gothic panel (issue #1631): a slider per value, the display in use framed.</summary>
     public static void Draw(MenuView menu, GameSettings settings)
     {
-        MenuArt.Shade(Shade);
+        MenuArt.Shade(MenuArt.Veil);
         var canvas = MenuArt.Canvas;
         var picture = MenuArt.Layout.Settings(canvas, menu.Selected, settings, menu.FirstRow);
         MenuArt.Draw(picture, canvas);
 
         // The bar of the inventory (issue #1632), beside the rows.
         MenuArt.Begin(canvas);
-        InventoryWindow.DrawScrollBar(picture.ScrollBar);
+        MenuArt.DrawScrollBar(picture.ScrollBar);
         MenuArt.End();
     }
 }

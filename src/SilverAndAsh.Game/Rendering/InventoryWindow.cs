@@ -18,8 +18,6 @@ namespace SilverAndAsh.Game.Rendering;
 internal static class InventoryWindow
 {
     private static readonly Color Shade = new(10, 6, 12, 140);
-    private static readonly Color BarTrack = new(92, 88, 96, 120);   // the silver of the niches, faint
-    private static readonly Color BarThumb = new(201, 162, 74, 255); // their gold
 
     /// <summary>Draws the window for <paramref name="player"/>.</summary>
     /// <param name="world">The world whose values the window shows.</param>
@@ -85,7 +83,7 @@ internal static class InventoryWindow
             DrawItemNiche(page.Items[i], shownRows[i], hovered, seconds);
         }
 
-        DrawScrollBar(MenuLayout.ScrollBar(page, items.Count, itemRow));
+        MenuArt.DrawScrollBar(MenuLayout.ScrollBar(page, items.Count, itemRow));
 
         DrawWindow(layout, page, detail, seconds, world.Ticks);
 
@@ -152,20 +150,6 @@ internal static class InventoryWindow
         return MenuLayout.TurnItems(
             MenuArt.Layout.Equipment(canvas), Mouse(canvas), Controls.GetMouseWheelMove(), row,
             InventoryItems.Rows(player.Items).Count);
-    }
-
-    /// <summary>The bar beside a list, in canvas pixels; nothing without one. Also used by the settings (issue #1030).</summary>
-    internal static void DrawScrollBar(ItemScrollBar? bar)
-    {
-        if (bar is not { } shown)
-        {
-            return;
-        }
-
-        Raylib.DrawRectangleRec(Box(shown.Track), BarTrack);
-        Raylib.DrawRectangleRec(Box(shown.Thumb), BarThumb);
-
-        static Rectangle Box(MenuRect rect) => new(rect.X, rect.Y, rect.Width, rect.Height);
     }
 
     private static void DrawWindow(MenuLayout layout, EquipmentPage page, ShrineDetail? detail, float seconds, long ticks)

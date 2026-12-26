@@ -213,6 +213,7 @@ menu-settings-gif | ticks 1 menu Settings ----- | The settings with the notice a
 menu-settings-middle | ticks 1 menu Settings ----- | The settings with a row in the middle selected: Hit-stop (issue #1030).
 menu-settings-end | ticks 1 menu Settings ----- | The settings turned to their end, the last one above "Back" selected (issue #1030).
 menu-quit | ticks 1 menu Quit ----- | The question before quitting, asked from the pause menu: Cancel, Quit (issues #349, #371).
+menu-sample | ticks 1 menu Sample ----- | The sample page of the menu Bausteine (issue #1669): heading, list, niches scrolled by a row, the window for the chosen piece.
 menu-end | ticks 1 menu End ----- | The end screen of a lost run with every line, the fight against Gorm too (issue #1436).
 ghoul-shotbody-front | ticks 1 menu None -W--- | The showroom's ghoul from 1.8 m in front, with what a shot can hit drawn over it as wires (issue #433).
 ghoul-shotbody-side | ticks 1 menu None -W--- | The showroom's ghoul from 1.8 m to its side, with what a shot can hit drawn over it as wires (issue #433).

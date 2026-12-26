@@ -27,6 +27,12 @@ internal static class MenuArt
     // The frame of values has no ground, only this edge (issue #390).
     private static readonly Color SheetEdge = new(163, 175, 187, 170);
 
+    /// <summary>The dark veil under a window over the game, which holds the eye (settings, question before quitting).</summary>
+    public static readonly Color Veil = new(0, 0, 0, 160);
+
+    private static readonly Color BarTrack = new(92, 88, 96, 120);   // the silver of the niches, faint
+    private static readonly Color BarThumb = new(201, 162, 74, 255); // their gold
+
     private static MenuParts? _parts;
     private static MenuAtlas? _atlas;
     private static Texture2D _texture;
@@ -178,6 +184,21 @@ internal static class MenuArt
         }
 
         End();
+    }
+
+    /// <summary>
+    /// The bar beside a list (issues #1632 and #1030), in canvas pixels, between <see cref="Begin"/> and <see cref="End"/>;
+    /// nothing without one.
+    /// </summary>
+    public static void DrawScrollBar(ItemScrollBar? bar)
+    {
+        if (bar is not { } shown)
+        {
+            return;
+        }
+
+        Raylib.DrawRectangleRec(ToRectangle(shown.Track), BarTrack);
+        Raylib.DrawRectangleRec(ToRectangle(shown.Thumb), BarThumb);
     }
 
     /// <summary>
