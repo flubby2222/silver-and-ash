@@ -38,6 +38,19 @@ public class PropNeighbourTests
         });
     }
 
+    // A large prop on the teleporter's own place pushes it into a corner of a small room, where an enemy does not get at a
+    // player behind its mirrors (the chair of the vault, seed 1070). Only the well, which keeps off the props, may move it.
+    [Fact]
+    public void No_prop_drives_the_midway_teleporter_from_the_place_it_has_in_a_bare_room()
+    {
+        var bare = Build([.. Templates.Select(WithoutProps)]);
+
+        var same = Levels.Value.Zip(bare).Where(pair => pair.First.Well == pair.Second.Well).ToList();
+
+        Assert.Contains(same, pair => MidwayRoom(pair.First).TemplateName == "treasure/vault.txt");
+        Assert.All(same, pair => Assert.Equal(Midway(pair.Second), Midway(pair.First)));
+    }
+
     [Fact]
     public void The_midway_teleporter_stands_beside_no_prop_where_another_cell_is_free()
     {
@@ -67,4 +80,15 @@ public class PropNeighbourTests
 
         Assert.True(above > 0, "no piece hangs above a prop: the walls behind them would all be plain");
     }
+
+    private static RoomTemplate WithoutProps(RoomTemplate template)
+    {
+        var text = File.ReadAllText(RepositoryFiles.Find($"assets/rooms/{template.Name}"));
+        return RoomTemplateParser.Parse(
+            PropLibrary.Sets.Aggregate(text, (rows, set) => rows.Replace(set.Symbol, '.')), template.Kind, template.Name);
+    }
+
+    private static TeleporterPlan Midway(GeneratedLevel level) => level.Teleporters!.Single(plan => plan.Site == TeleporterSite.Midway);
+
+    private static PlacedRoom MidwayRoom(GeneratedLevel level) => level.Rooms[Midway(level).Room];
 }
