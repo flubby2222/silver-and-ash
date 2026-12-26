@@ -1,0 +1,323 @@
+diff --git a/src/SilverAndAsh.Game/Rendering/HudReload.cs b/src/SilverAndAsh.Game/Rendering/HudReload.cs
+new file mode 100644
+index 00000000..168f2b7a
+--- /dev/null
++++ b/src/SilverAndAsh.Game/Rendering/HudReload.cs
+@@ -0,0 +1,228 @@
++using System.Numerics;
++using Raylib_cs;
++using SilverAndAsh.Core.Presentation;
++
++namespace SilverAndAsh.Game.Rendering;
++
++/// <summary>
++/// The reload of a weapon niche as a lancet window (issue #1712): while the weapon reloads, a leaded window of cold glass
++/// lights up behind its picture from left to right, the part not yet lit keeps the picture in shadow, and a full window
++/// glints once before it goes dark again. Glass and shadow are cut to the pointed shape of the niche's dark ground, read
++/// from the parts picture itself; both stay inside the frame (issue #389), and the effect colours lie on top of the glass.
++/// </summary>
++internal sealed class HudReload : IDisposable
++{
++    /// <summary>How long a full window glints after the reload, in ticks.</summary>
++    private const int GlintTicks = 18;
++
++    private static readonly Color Lead = new(10, 8, 12, 255);
++    private static readonly Color Gleam = new(198, 205, 210, 255);
++
++    // The cold steps of the HUD's iron, dark to light (tools/design/metall.py, EISEN).
++    private static readonly Color[] Panes =
++    [
++        new(38, 36, 56, 255), new(55, 57, 84, 255), new(73, 83, 112, 255),
++        new(92, 112, 140, 255), new(126, 144, 165, 255), new(163, 175, 187, 255),
++    ];
++
++    private readonly float[] _share = new float[4];
++    private readonly long[] _glintFrom = [-GlintTicks, -GlintTicks, -GlintTicks, -GlintTicks];
++
++    private readonly Texture2D _mask;
++    private readonly Texture2D _glass;
++    private readonly int _left;
++    private readonly int _right;
++    private readonly int _height;
++
++    private HudReload(Texture2D mask, Texture2D glass, int left, int right, int height)
++    {
++        _mask = mask;
++        _glass = glass;
++        _left = left;
++        _right = right;
++        _height = height;
++    }
++
++    /// <summary>Reads the shape of the niche ground out of <paramref name="niche"/> of the picture at <paramref name="imagePath"/>.</summary>
++    public static HudReload Load(string imagePath, HudPart niche, int scale)
++    {
++        var image = Raylib.LoadImage(imagePath);
++        try
++        {
++            var inside = NicheGround(ImagePixels.Rgba(image), image.Width, niche);
++            var mask = Raylib.GenImageColor(niche.Width, niche.Height, new Color(0, 0, 0, 0));
++            var (left, right) = (niche.Width, 0);
++            for (var y = 0; y < niche.Height; y++)
++            {
++                for (var x = 0; x < niche.Width; x++)
++                {
++                    if (inside[(y * niche.Width) + x])
++                    {
++                        Raylib.ImageDrawPixel(ref mask, x, y, Color.White);
++                        (left, right) = (Math.Min(left, x), Math.Max(right, x + 1));
++                    }
++                }
++            }
++
++            var texture = Raylib.LoadTextureFromImage(mask);
++            Raylib.UnloadImage(mask);
++            Raylib.SetTextureFilter(texture, TextureFilter.Point);
++            return new HudReload(texture, Window(inside, niche, left, right, scale), left, right, niche.Height);
++        }
++        finally
++        {
++            Raylib.UnloadImage(image);
++        }
++    }
++
++    /// <summary>The pixels of the ground: everything of the same colour reachable from the middle of the niche's body.</summary>
++    private static bool[] NicheGround(byte[] rgba, int imageWidth, HudPart niche)
++    {
++        uint ColourAt(int x, int y) => BitConverter.ToUInt32(rgba, 4 * (((niche.Y + y) * imageWidth) + niche.X + x));
++
++        var start = (X: niche.Body.X + (niche.Body.Width / 2), Y: niche.Body.Y + (niche.Body.Height / 2));
++        var ground = ColourAt(start.X, start.Y);
++        var inside = new bool[niche.Width * niche.Height];
++        var open = new Stack<(int X, int Y)>();
++        open.Push(start);
++        while (open.Count > 0)
++        {
++            var (x, y) = open.Pop();
++            if (x < 0 || y < 0 || x >= niche.Width || y >= niche.Height
++                || inside[(y * niche.Width) + x] || ColourAt(x, y) != ground)
++            {
++                continue;
++            }
++
++            inside[(y * niche.Width) + x] = true;
++            open.Push((x - 1, y));
++            open.Push((x + 1, y));
++            open.Push((x, y - 1));
++            open.Push((x, y + 1));
++        }
++
++        return inside;
++    }
++
++    /// <summary>The leaded window: slanted diamond panes, lighter towards the top, and a round light in the arch.</summary>
++    private static Texture2D Window(bool[] inside, HudPart niche, int left, int right, int scale)
++    {
++        var rows = Enumerable.Range(0, niche.Height).Where(y => Enumerable.Range(left, right - left).Any(x => inside[(y * niche.Width) + x])).ToArray();
++        var (top, bottom) = (rows[0], rows[^1]);
++        var image = Raylib.GenImageColor(niche.Width, niche.Height, new Color(0, 0, 0, 0));
++        var centre = new Vector2((left + right) / 2f, top + (10f * scale));
++        var radius = 5.2f * scale;
++        for (var y = top; y <= bottom; y++)
++        {
++            for (var x = left; x < right; x++)
++            {
++                if (inside[(y * niche.Width) + x])
++                {
++                    var high = (y - top) / (float)Math.Max(bottom - top, 1);
++                    Raylib.ImageDrawPixel(ref image, x, y, Pane(x, y, high, centre, radius, scale));
++                }
++            }
++        }
++
++        var texture = Raylib.LoadTextureFromImage(image);
++        Raylib.UnloadImage(image);
++        Raylib.SetTextureFilter(texture, TextureFilter.Point);
++        return texture;
++    }
++
++    private static Color Pane(int x, int y, float high, Vector2 centre, float radius, int scale)
++    {
++        var fine = 1f / scale;
++        var from = new Vector2(x + 0.5f, y + 0.5f) - centre;
++        var distance = from.Length();
++        if (distance < radius + scale)
++        {
++            // The round light: a lead ring around a quatrefoil, divided by a cross.
++            if (distance >= radius - fine || MathF.Abs(from.X) < 1f || MathF.Abs(from.Y) < 1f)
++            {
++                return Lead;
++            }
++
++            return Panes[from.X + from.Y < 0 ? 4 : from.X * from.Y < 0 ? 3 : 2];
++        }
++
++        const float Spacing = 9f;
++        var (cx, cy) = (x * fine, y * fine * 0.62f);
++        var (u, v) = (MathF.Floor((cx + cy) / Spacing), MathF.Floor((cx - cy) / Spacing));
++        var (inU, inV) = (cx + cy - (u * Spacing), cx - cy - (v * Spacing));
++        if (inU < 1f || inV < 1f)
++        {
++            return Lead;
++        }
++
++        var hash = MathF.Sin((u * 12.9898f) + (v * 78.233f) + 7.4f) * 43758.547f;
++        int[] vary = [0, -1, 0, 1, -1];
++        var tone = (high < 0.2f ? 3 : high < 0.62f ? 2 : 1) + vary[(int)((hash - MathF.Floor(hash)) * 5f)];
++        tone += inU < 2f ? 1 : 0; // the glint along the upper edge of a pane
++        return Panes[Math.Clamp(tone, 0, Panes.Length - 1)];
++    }
++
++    /// <summary>
++    /// Draws the window behind the picture of the niche at <paramref name="place"/> (slot <paramref name="slot"/>):
++    /// lit up to <paramref name="progress"/> while reloading, and its glint afterwards.
++    /// </summary>
++    public void DrawBehind(int slot, MenuRect place, bool reloading, float progress, long tick)
++    {
++        if (reloading)
++        {
++            _share[slot] = Math.Clamp(progress, 0f, 1f);
++            var front = Front(_share[slot]);
++            Columns(_glass, place, _left, front, Color.White);
++            if (front < _right)
++            {
++                Columns(_mask, place, front - 2, front, Gleam);
++            }
++
++            return;
++        }
++
++        if (_share[slot] > 0.9f)
++        {
++            _glintFrom[slot] = tick;
++        }
++
++        _share[slot] = 0f;
++        var age = tick - _glintFrom[slot];
++        if (age is < 0 or >= GlintTicks)
++        {
++            return;
++        }
++
++        var left = 1f - (age / (float)GlintTicks);
++        Columns(_glass, place, _left, _right, Color.White with { A = (byte)(255 * left) });
++        Columns(_mask, place, _left, _right, Gleam with { A = (byte)(150 * left * left) });
++    }
++
++    /// <summary>Draws the shadow over the part of the picture the reload has not yet reached.</summary>
++    public void DrawOver(MenuRect place, float progress, Color veil) =>
++        Columns(_mask, place, Front(progress), _right, veil);
++
++    private int Front(float progress) => _left + (int)MathF.Round((_right - _left) * Math.Clamp(progress, 0f, 1f));
++
++    private void Columns(Texture2D texture, MenuRect place, int from, int to, Color colour)
++    {
++        (from, to) = (Math.Max(from, _left), Math.Min(to, _right));
++        if (to <= from)
++        {
++            return;
++        }
++
++        var fine = place.Width / texture.Width;
++        Raylib.DrawTexturePro(
++            texture,
++            new Rectangle(from, 0, to - from, _height),
++            new Rectangle(place.X + (from * fine), place.Y, (to - from) * fine, place.Height),
++            Vector2.Zero, 0f, colour);
++    }
++
++    public void Dispose()
++    {
++        Raylib.UnloadTexture(_mask);
++        Raylib.UnloadTexture(_glass);
++    }
++}
+diff --git a/src/SilverAndAsh.Game/Rendering/HudView.cs b/src/SilverAndAsh.Game/Rendering/HudView.cs
+index c21b9e94..10f017da 100644
+--- a/src/SilverAndAsh.Game/Rendering/HudView.cs
++++ b/src/SilverAndAsh.Game/Rendering/HudView.cs
+@@ -32,13 +32,15 @@ internal sealed class HudView : IDisposable
+     private readonly HudAtlas _atlas;
+     private readonly Texture2D _texture;
+     private readonly CardPictures _cardPictures;
++    private readonly HudReload _reload;
+     private string? _toast;
+     private StatusKind? _toastEffect;
+     private float _toastLeft;
+     private bool _disposed;
+ 
+-    private HudView(HudParts parts, HudAtlas atlas, PixelFont font, Texture2D texture, string hudDirectory)
++    private HudView(HudParts parts, HudAtlas atlas, PixelFont font, Texture2D texture, HudReload reload, string hudDirectory)
+     {
++        _reload = reload;
+         _cardPictures = new CardPictures(hudDirectory);
+         _parts = parts;
+         _atlas = atlas;
+@@ -156,7 +158,8 @@ internal sealed class HudView : IDisposable
+             }
+ 
+             Raylib.SetTextureFilter(texture, TextureFilter.Point);
+-            return new HudView(parts, new HudAtlas(parts, picture, file.Scale), font, texture, hudDirectory);
++            var reload = HudReload.Load(imagePath, picture["frame_weapon_0"], file.Scale);
++            return new HudView(parts, new HudAtlas(parts, picture, file.Scale), font, texture, reload, hudDirectory);
+         }
+         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
+                                               or System.Text.Json.JsonException or FormatException
+@@ -225,6 +228,16 @@ internal sealed class HudView : IDisposable
+             DrawPart(part);
+         }
+ 
++        // The window of a reloading weapon lights up in its niche (issue #1712), under the effects and the picture.
++        foreach (var part in picture.Parts)
++        {
++            if (NicheSlot(part) is { } slot)
++            {
++                var weapon = readout.Weapons[slot];
++                _reload.DrawBehind(slot, _atlas.Piece(part).Target, weapon.IsReloading, weapon.ReloadProgress, world.Ticks);
++            }
++        }
++
+         // Behind the pictures (issue #1580): over the ground of the fields, under the weapons.
+         foreach (var effect in picture.Effects)
+         {
+@@ -245,14 +258,14 @@ internal sealed class HudView : IDisposable
+             DrawPieceTile(piece.Piece, piece.Area);
+         }
+ 
+-        // The reload veil over the weapon picture (issue #370), inside the frame and shrinking towards the right as the
+-        // reload comes on (issue #389); its left column is the light front edge.
+-        var veilColor = ColorOf(_parts.ReloadVeil, _parts.ReloadVeilAlpha);
+-        var veilEdge = ColorOf(_parts.ReloadVeilEdge, _parts.ReloadVeilEdgeAlpha);
+-        foreach (var veil in picture.ReloadVeils)
++        // The part of the picture the reload has not yet reached stays in shadow (issue #1712).
++        var shade = ColorOf(_parts.ReloadVeil, _parts.ReloadVeilAlpha * 0.65f);
++        foreach (var part in picture.Parts)
+         {
+-            Raylib.DrawRectangle(veil.X, veil.Y, 1, veil.Height, veilEdge);
+-            Raylib.DrawRectangle(veil.X + 1, veil.Y, veil.Width - 1, veil.Height, veilColor);
++            if (NicheSlot(part) is { } slot && readout.Weapons[slot].IsReloading)
++            {
++                _reload.DrawOver(_atlas.Piece(part).Target, readout.Weapons[slot].ReloadProgress, shade);
++            }
+         }
+ 
+         var shadow = ColorOf(_parts.TextShadow);
+@@ -305,6 +318,7 @@ internal sealed class HudView : IDisposable
+ 
+         Raylib.UnloadTexture(_texture);
+         _cardPictures.Dispose();
++        _reload.Dispose();
+         _disposed = true;
+     }
+ 
+@@ -381,6 +395,10 @@ internal sealed class HudView : IDisposable
+         Raylib.DrawTexturePro(_texture, ToRectangle(piece.Source), ToRectangle(piece.Target), Vector2.Zero, 0f, Color.White);
+     }
+ 
++    /// <summary>The place of the weapon whose niche <paramref name="part"/> is, or null for every other part.</summary>
++    private static int? NicheSlot(HudPlacedPart part) =>
++        part.Name.StartsWith("frame_weapon_", StringComparison.Ordinal) ? part.Name["frame_weapon_".Length] - '0' : null;
++
+     private static Rectangle ToRectangle(MenuRect rect) => new(rect.X, rect.Y, rect.Width, rect.Height);
+ 
+     private Color ColorOf(HudTextColor color) => ColorOf(color switch
