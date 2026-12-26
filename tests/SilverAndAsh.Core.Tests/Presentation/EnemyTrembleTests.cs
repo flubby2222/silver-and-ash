@@ -307,11 +307,10 @@ public sealed class EnemyTrembleTests
     }
 
     // A swing is judged where it arrives, and what still runs goes on until then. Whip shortly after the pistol, club shortly
-    // after the rifle, and the same club again, arriving once the first is over.
+    // after the rifle.
     [Theory]
     [InlineData(Weapon.Pistol, Weapon.Whip, 3, 15)]
     [InlineData(Weapon.Rifle, Weapon.Club, 18, 5)]
-    [InlineData(Weapon.Club, Weapon.Club, 15, 10)]
     public void A_swing_shortly_after_another_hit_shows_at_its_impact(Weapon first, Weapon second, int after, int lead)
     {
         var ghoul = World().Ghouls[0];
@@ -327,6 +326,14 @@ public sealed class EnemyTrembleTests
         Assert.Equal(expected, shown);
         var atImpact = Shown(both, ghoul, 6);
         Assert.Contains(atImpact, offset => MathF.Abs(offset.X) > 0.5f * Table.Light.Ghoul);
+    }
+
+    // The same club again, swung while the first tremble still runs and arriving once it is over.
+    [Fact]
+    public void The_same_swing_arriving_once_the_tremble_is_over_shows_at_its_impact()
+    {
+        const int Lead = 10;
+        A_swing_shortly_after_another_hit_shows_at_its_impact(Weapon.Club, Weapon.Club, Table.Heavy.Ticks - (Lead / 2), Lead);
     }
 
     // A shot that lands while a swing is on its way shows at once, and the swing still at its impact.

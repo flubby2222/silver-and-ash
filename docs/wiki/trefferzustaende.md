@@ -101,7 +101,7 @@ Erlittene Treffer wackeln viel schwächer als ausgeteilte, weil es dort besonder
 
 ### Nur Darstellung: Zittern der großen Gegner
 
-Gorm und der starke Ghul beben bei jedem Waffentreffer (`TargetHitBy`, die ganze Figur springt kurz zur Seite und klingt ab, am Anfang dazu ein kleiner Ruck nach hinten): [EnemyTremble.cs](../../src/SilverAndAsh.Core/Presentation/EnemyTremble.cs) (Issue #1529, Werte vorläufig). Position und Trefferkörper bleiben, wo sie sind. Lebensbalken, Statuszeichen, Flammen und Reif auf dem Gegner wandern mit, die Frostscheibe am Boden nicht ([TrembleOverlays.cs](../../src/SilverAndAsh.Core/Presentation/TrembleOverlays.cs)). Die Werte stehen in `balance.json` unter `tremble` (Dauer in Ticks, Ausschlag zur Seite in Metern; 0 schaltet ab):
+Gorm und der starke Ghul beben bei jedem Waffentreffer (`TargetHitBy`, die ganze Figur springt kurz zur Seite und klingt ab, am Anfang dazu ein kleiner Ruck nach hinten): [EnemyTremble.cs](../../src/SilverAndAsh.Core/Presentation/EnemyTremble.cs) (Issue #1529, Werte vorläufig). Position und Trefferkörper bleiben, wo sie sind. Lebensbalken, Statuszeichen, Flammen, Reif und steckende Wurfmesser auf dem Gegner wandern mit, die Frostscheibe am Boden nicht ([TrembleOverlays.cs](../../src/SilverAndAsh.Core/Presentation/TrembleOverlays.cs)). Die Werte stehen in `balance.json` unter `tremble` (Dauer in Ticks, Ausschlag zur Seite in Metern; 0 schaltet ab):
 
 | Treffer | Dauer | starker Ghul | Gorm |
 |---|---|---|---|
@@ -109,7 +109,8 @@ Gorm und der starke Ghul beben bei jedem Waffentreffer (`TargetHitBy`, die ganze
 | schwer (Keule, Jagdaxt, voll aufgeladen, Gewehr) | 22 Ticks | 13 cm | 17 cm |
 
 - Die Pulse der Reinigenden Flamme lösen kein Zittern aus; ein brennender Gegner zittert also nicht dauernd.
-- Schnelle Treffer flackern nicht: ein leichtes Zittern beginnt frühestens nach 12 Ticks neu, ein schwerer Treffer unterbricht ein leichtes sofort und läuft immer aus.
+- Schnelle Treffer derselben Waffe flackern nicht: ein leichtes Zittern beginnt frühestens nach 12 Ticks neu, ein schwerer Treffer unterbricht ein leichtes sofort und läuft aus.
+- Eine andere Waffe lässt den Gegner bei ihrem Aufprall neu zittern, mit ihrer eigenen Stärke, auch wenn noch ein schwereres Zittern läuft. Bis zum Aufprall eines Schlags läuft das bisherige weiter.
 - Ein Nahkampftreffer zittert erst, wenn die Waffe angekommen ist. Das Zittern läuft während des Hit-Stops weiter.
 - Zusammen mit der Treffer-Reaktion des Ghuls (#1022): Die Reaktion dreht und beugt die Figur, das Zittern verschiebt sie nur. Wo die Reaktion den Treffer annimmt (lauern, verfolgen), entfällt der Ruck nach hinten, damit sich die beiden Stöße nicht addieren. Das alte Zucken entfällt beim starken Ghul.
 - Der gewöhnliche Ghul, die Fledermaus und der Gruftwächter zittern nicht.
