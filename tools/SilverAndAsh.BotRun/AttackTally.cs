@@ -22,7 +22,8 @@ internal sealed class AttackTally : IEquatable<AttackTally>
     [
         ("ghoul", e => e is GhoulWindUp, e => e is GhoulStruck { Hit: true }),
         ("bat dive", e => e is BatScreeched, e => e is BatBit),
-        ("bat spit", e => e is BatSpitWindUp, e => e is ProjectileHitPlayer),
+        ("bat spit", e => e is BatSpitWindUp, e => e is ProjectileHitPlayer { Kind: ProjectileKind.BloodBolt }),
+        ("skeleton shot", e => e is CrossbowSkeletonWindUp, e => e is ProjectileHitPlayer { Kind: ProjectileKind.CrossbowBolt }),
         ("warden swing", e => e is CryptWardenWindUp, e => e is CryptWardenStruck { Hit: true }),
         ("warden ring", e => e is CryptWardenRingWindUp, e => e is CryptWardenRingReleased { PlayersHit: > 0 }),
         ("Gorm swing", e => e is GormWindUp { Attack: GormAttack.Swing }, null),

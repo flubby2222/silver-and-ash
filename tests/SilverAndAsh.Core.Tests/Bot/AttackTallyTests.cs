@@ -1,6 +1,7 @@
 using SilverAndAsh.BotRun;
 using SilverAndAsh.Core;
 using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.World;
 using static SilverAndAsh.Core.Tests.TestKit;
 
@@ -34,6 +35,30 @@ public class AttackTallyTests
         Assert.Equal(GormState.Swinging, world.Gorm!.State); // he dies in the middle of a swing
         Assert.Empty(world.Events.OfType<GormSwung>());
         Assert.Equal(play.Events.OfType<PlayerHit>().Count(), Hits(result.Attacks));
+    }
+
+    // Issue #334: the bolt of a crossbow skeleton hits with the same event as the spit of a bat, but counts for the skeleton.
+    // A player who stands still, 8 m in front of one: every announced shot flies, all but the last ones hit in time.
+    [Fact]
+    public void TheBoltsOfACrossbowSkeleton_AreCountedForIt_AndNotForTheBat()
+    {
+        var level = LevelParser.Parse("P\n.\n.\n.\n.\n.").WithEnemies([], [], skeletonCells: [(0, 4)]);
+        var world = new GameWorld(level, 0, Balance.Default) { PlayersCannotDie = true };
+        var play = new Play(world, new Report(), "test");
+        var tally = new AttackTally();
+        for (var tick = 0; tick < 900; tick++)
+        {
+            play.Tick(PlayerInput.None);
+            tally.Add(world);
+        }
+
+        var announced = play.Events.OfType<CrossbowSkeletonWindUp>().Count();
+        var hits = play.Events.OfType<PlayerHit>().Count();
+        Assert.True(hits >= 3, $"only {hits} hits - the test would prove little");
+        Assert.Equal(new AttackCount(announced, hits), tally.Of("skeleton shot"));
+        Assert.Equal(default, tally.Of("bat spit"));
+        Assert.Equal(hits, Hits(tally));
+        Assert.Equal($"skeleton shot {announced}/{hits}", tally.Text());
     }
 
     // The way to Gorm, with a player who lasts: hits of the chain in the middle of a swing, and of the bat's spit.

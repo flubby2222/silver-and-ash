@@ -109,6 +109,9 @@ internal sealed class RoomFights
                 BudgetNear = (int)MathF.Round(Towards(values.BudgetNear, values.BudgetFar), MidpointRounding.AwayFromZero),
                 GhoulWeightNear = Towards(values.GhoulWeightNear, values.GhoulWeightFar),
                 BatWeightNear = Towards(values.BatWeightNear, values.BatWeightFar),
+
+                // A room on its own is the nearest one there is: without this it would never have a crossbow skeleton.
+                CrossbowSkeletonFromShare = Depth >= values.CrossbowSkeletonFromShare ? 0f : values.CrossbowSkeletonFromShare,
             },
         };
     }

@@ -205,7 +205,11 @@ public sealed record KnifeRicocheted(int KnifeId, int PlayerId, WeaponKind Weapo
 public sealed record ProjectileFired(int ProjectileId, Vector3 Origin) : GameEvent;
 
 /// <summary>Projectile <paramref name="ProjectileId"/> hit player <paramref name="PlayerId"/> at <paramref name="Point"/>.</summary>
-public sealed record ProjectileHitPlayer(int ProjectileId, int PlayerId, Vector3 Point) : GameEvent;
+public sealed record ProjectileHitPlayer(int ProjectileId, int PlayerId, Vector3 Point) : GameEvent
+{
+    /// <summary>What it was: the spit of a bat or the bolt of a crossbow skeleton (issue #334).</summary>
+    public ProjectileKind Kind { get; init; }
+}
 
 /// <summary>Projectile <paramref name="ProjectileId"/> hit a wall, the floor or the ceiling at <paramref name="Point"/>.</summary>
 public sealed record ProjectileImpact(int ProjectileId, Vector3 Point) : GameEvent;
