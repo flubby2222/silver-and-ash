@@ -17,15 +17,15 @@ internal static class WhipScenes
 
     public static PhotoScene[] All() =>
     [
-        new("whip-rest", "The whip in hand at rest: the handle in the sleeve, the short loop of the lash hanging from the hand (issue #786).",
+        new("whip-rest", "The whip in the closed fist at rest: the handle upright, the short loop of the lash hanging from its tip (issues #786 and #1379).",
             studio => new PhotoSetup(WhipInHand(studio.Arena('D', DummyMetres)))),
         new("whip-swing-out", "A quick whip swing at 0.16 of its way: the lash rolling out from the hand (issue #786).",
             studio => Swing(studio, 7)),
-        new("whip-swing-hit", "A quick whip swing at 0.4 of its way, where it hits: the lash straight out to the dummy 6 m away (issue #786).",
+        new("whip-swing-hit", "A quick whip swing at 0.4 of its way, where it hits: the lash out in an arc to the dummy 6 m away (issues #786 and #1379).",
             studio => Swing(studio, 16)),
-        new("whip-swing-back", "A quick whip swing at 0.56 of its way: the lash sagging towards the floor on the way back (issue #786).",
+        new("whip-swing-back", "A quick whip swing at 0.56 of its way: the lash dropping before it is drawn back into its coil (issues #786 and #1379).",
             studio => Swing(studio, 22)),
-        new("whip-charging", "The whip held charging for two thirds of a second: its loop whirling around the handle (issue #786).",
+        new("whip-charging", "The whip held charging for two thirds of a second: its loop swinging and curling tighter (issues #786 and #983).",
             studio => new PhotoSetup(WhipInHand(studio.Arena('D', DummyMetres)))
             {
                 Ticks = 40,
