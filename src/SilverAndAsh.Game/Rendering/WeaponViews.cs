@@ -168,7 +168,7 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
             }
 
             // The sleeve hangs on the grip; the club and the whip bend in the cuff (issues #417, #786).
-            // The blade thrusts (issues #977, #1583): its pose follows the raw swing and the charge, and its sleeve stays on the grip.
+            // The blade thrusts (issues #977, #1583): its pose follows the raw swing and the charge, and its sleeve has a pose of its own (issue #1661).
             var thrust = WeaponPose.Thrusts(_hands.Melee);
             var pose = thrust ? _hands.Thrust : WeaponPose.MeleeGrip(_hands.Melee, t, _hands.WindUp, tremble);
             var grip = thrust ? BladeThrust.Placed(pose, HandsMotion.ModelMotion(_hands.Soft)) * _camera : pose * modelMotion;
@@ -182,7 +182,13 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
                 DrawOnePart(blade, bend * grip);
             }
 
-            DrawSleeve(bladeHand, grip, thrust ? Matrix4x4.Identity : WeaponPose.MeleeForearm(_hands.Melee, t, _hands.WindUp, tremble, bladeHand.Rig.Pivots[1]));
+            if (thrust)
+            {
+                DrawSleeve(bladeHand, BladeThrust.Placed(_hands.ThrustSleeve, HandsMotion.ModelMotion(_hands.Soft)) * _camera, Matrix4x4.Identity);
+                return;
+            }
+
+            DrawSleeve(bladeHand, grip, WeaponPose.MeleeForearm(_hands.Melee, t, _hands.WindUp, tremble, bladeHand.Rig.Pivots[1]));
             return;
         }
 
