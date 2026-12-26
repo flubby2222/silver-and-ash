@@ -504,13 +504,13 @@ Regel für die Betäubung an einem Gegner, im Spiel seit Issue #778 (abgenommen 
 
 ### Schicht auf dem Stein: Moos, Erde, Ruß und Wasser (Issues #1545, #1414)
 
-Vorlage ist die angenommene Probe zu Gorms Halle (#1585). Der Level-Shader zeichnet alle vier Arten; Formeln und Zahlen stehen doppelt, im Shader und in `SurfaceLayerLook` (`Core`), Tests vergleichen sie.
+Vorlage ist die angenommene Probe zu Gorms Halle (#1585). Der Level-Shader zeichnet alle Arten; Formeln und Zahlen stehen doppelt, im Shader und in `SurfaceLayerLook` (`Core`), Tests vergleichen sie.
 
 - **Nur auf Stein.** Boden, Wände, Decken, Säulen, Nischen und die Modelle aus Mauerstein. Alles andere bleibt frei: Türen, Gitter, Treppen, Beute, Einrichtung, Figuren, Waffen.
 - **Feste Stellen, kein Zufall im Bild.** Jede Stelle ist ein Eintrag im Level (Art, Ort, Reichweite, Stärke). Das Muster rechnet der Shader aus dem Ort in der Welt; es schwimmt und flackert nicht.
 - **Im Texel des Steins.** 64 Texel je Meter, harte Ränder. Moos sitzt zuerst in den Fugen, hängt höchstens 5 Texel (8 cm) herunter und wird am Wandfuß dicker. Erde verweht an Wand und Säule und liegt sonst dünn in den Fugen.
 - **Ruß und Wasser sind dunklerer Stein,** 1 bis 4 Stufen in der Reihe Stein. Ruß steigt über einer Flamme auf, Wasser läuft an der Wand herunter oder liegt als **feuchter Fleck** auf Boden und Decke. Der Mensch zu den Pfützen der Probe: „Weniger Blau. Flecken, keine Pfützen“. Also kein Glanz, keine Spiegelung, kein heller Rand; die Fugen bleiben sichtbar.
-- **Aus der Ferne ruhig.** Wo mehr als 0,8 Texel auf einen Bildpunkt kommen, geht das Muster in ruhige Flächen über (ab 1,5 ganz); die Fugen bleiben dabei stärker bewachsen als die Steine, sonst wirkt Moos wie grüner Nebel.
+- **Aus der Ferne ruhig.** Wo mehr als 0,8 Texel auf einen Bildpunkt kommen, geht das Muster in ruhige Flächen über, in zwei Stufen: bis 1,5 Texel zu 60 %, der Rest zwischen 1,8 und 3,6. In einer Stufe verschwimmt Moos am Boden schon ab rund 5 m. Die Fugen bleiben dabei stärker bewachsen als die Steine, sonst wirkt Moos wie grüner Nebel.
 - **Der Rand nutzt das 4×4-Punktmuster,** am Stein festgemacht statt am Bildpunkt (Ausnahme von „Dithering in der Textur: keines“).
 
 ## Gelernte Regeln

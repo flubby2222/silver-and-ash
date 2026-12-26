@@ -622,8 +622,10 @@ vec3 layered(vec3 stone, int ownJoint, vec3 dpx, vec3 dpy, vec2 tx, vec2 ty)
         texelPlane = 300000 + iq.z / 4;
     }
 
-    // How many texels fall into one pixel: above one they would shimmer, so there the even patch takes over.
-    float calm = smoothstep(0.8, 1.5, sqrt(length(cross(dpx, dpy))) * layerTexels);
+    // How many texels fall into one pixel: above one they would shimmer, so there the even patch takes over - in two
+    // steps, so that the pattern does not blur into a fog a few metres off.
+    float texels = sqrt(length(cross(dpx, dpy))) * layerTexels;
+    float calm = 0.6 * smoothstep(0.8, 1.5, texels) + (1.0 - 0.6) * smoothstep(1.8, 3.6, texels);
     float darker = 0.0;
     if (streaks > 0)
     {

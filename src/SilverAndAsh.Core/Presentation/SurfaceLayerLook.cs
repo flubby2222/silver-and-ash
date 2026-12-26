@@ -20,8 +20,17 @@ public static class SurfaceLayerLook
     /// </summary>
     public const float CalmFrom = 0.8f;
 
-    /// <summary>With this many texels in a pixel only the even patch is left.</summary>
+    /// <summary>With this many texels in a pixel the first step is done: the even patch counts by <see cref="CalmFirst"/>, a rest of the texels still shows.</summary>
     public const float CalmTo = 1.5f;
+
+    /// <summary>How much the even patch counts after the first step. More, and moss on the floor a few metres off is a green fog; less, and it shimmers.</summary>
+    public const float CalmFirst = 0.6f;
+
+    /// <summary>From here on the rest of the texels goes too ...</summary>
+    public const float CalmFarFrom = 1.8f;
+
+    /// <summary>... and with this many texels in a pixel only the even patch is left.</summary>
+    public const float CalmFarTo = 3.6f;
 
     /// <summary>A streak lies this far behind its wall face at most (metres, negative: into niches and joints) ...</summary>
     public const float StreakBehind = -0.7f;
@@ -76,7 +85,8 @@ public static class SurfaceLayerLook
     }
 
     /// <summary>How calm the picture of the layers is (0: every texel, 1: even patches) where <paramref name="texels"/> of them fall into one pixel.</summary>
-    public static float Calm(float texels) => SmoothStep(CalmFrom, CalmTo, texels);
+    public static float Calm(float texels) =>
+        (CalmFirst * SmoothStep(CalmFrom, CalmTo, texels)) + ((1f - CalmFirst) * SmoothStep(CalmFarFrom, CalmFarTo, texels));
 
     /// <summary>How much of a round patch counts at <paramref name="point"/>: 1 in its middle, 0 from its reach on.</summary>
     public static float Share(SurfaceLayer patch, Vector3 point)

@@ -127,12 +127,17 @@ public class SurfaceLayerLookTests
     }
 
     [Fact]
-    public void Single_texels_give_way_before_two_of_them_fall_into_a_pixel()
+    public void The_pattern_gives_way_in_two_steps_by_sixty_percent_up_to_one_and_a_half_texels_a_pixel_and_the_rest_up_to_3_6()
     {
-        Assert.Equal(0f, SurfaceLayerLook.Calm(SurfaceLayerLook.CalmFrom));
-        Assert.Equal(1f, SurfaceLayerLook.Calm(SurfaceLayerLook.CalmTo));
-        Assert.InRange(SurfaceLayerLook.Calm(1.1f), 0.2f, 0.8f);
-        Assert.True(SurfaceLayerLook.CalmTo < 2f);
+        // The rule of issue #1545, "Geänderte Regeln" (2026-12-26): up to 1.5 texels a pixel the pattern goes over into the
+        // even patch by 60 % only, the rest between 1.8 and 3.6. In one step moss on the floor blurred from 5 m on.
+        Assert.Equal(0f, SurfaceLayerLook.Calm(0.8f));           // every texel has a pixel of its own
+        Assert.InRange(SurfaceLayerLook.Calm(1.1f), 0.2f, 0.5f);
+        Assert.Equal(0.6f, SurfaceLayerLook.Calm(1.5f), 4);
+        Assert.Equal(0.6f, SurfaceLayerLook.Calm(1.8f), 4);
+        Assert.InRange(SurfaceLayerLook.Calm(2.7f), 0.75f, 0.85f);
+        Assert.Equal(1f, SurfaceLayerLook.Calm(3.6f), 4);
+        Assert.Equal(1f, SurfaceLayerLook.Calm(20f), 4);
     }
 
     [Fact]
@@ -298,7 +303,8 @@ public class SurfaceLayerLookTests
         Has($"layerTexels={N(SurfaceLayerLook.TexelsPerMetre)};");
         Has($"uint(v.x)*{SurfaceNoise.FactorX}u)^(uint(v.y)*{SurfaceNoise.FactorY}u)^(uint(v.z)*{SurfaceNoise.FactorZ}u)^(uint(seed)*{SurfaceNoise.FactorSeed}u)");
         Has($"h*={SurfaceNoise.FactorMix}u;");
-        Has($"calm=smoothstep({N(SurfaceLayerLook.CalmFrom)},{N(SurfaceLayerLook.CalmTo)},");
+        var first = N(SurfaceLayerLook.CalmFirst);
+        Has($"calm={first}*smoothstep({N(SurfaceLayerLook.CalmFrom)},{N(SurfaceLayerLook.CalmTo)},texels)+(1.0-{first})*smoothstep({N(SurfaceLayerLook.CalmFarFrom)},{N(SurfaceLayerLook.CalmFarTo)},texels);");
         Has($"before<{N(SurfaceLayerLook.StreakBehind)}||before>{N(SurfaceLayerLook.StreakBefore)}");
         Has($"vec4({string.Join(',', SurfaceLayerLook.SootSteps.Select(N))})");
         Has($"vec4({string.Join(',', SurfaceLayerLook.WaterSteps.Select(N))})");
