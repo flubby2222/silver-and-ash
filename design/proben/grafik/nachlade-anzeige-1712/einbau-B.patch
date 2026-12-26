@@ -1,9 +1,9 @@
 diff --git a/src/SilverAndAsh.Game/Rendering/HudReload.cs b/src/SilverAndAsh.Game/Rendering/HudReload.cs
 new file mode 100644
-index 00000000..168f2b7a
+index 00000000..1d8b053e
 --- /dev/null
 +++ b/src/SilverAndAsh.Game/Rendering/HudReload.cs
-@@ -0,0 +1,228 @@
+@@ -0,0 +1,230 @@
 +using System.Numerics;
 +using Raylib_cs;
 +using SilverAndAsh.Core.Presentation;
@@ -163,7 +163,9 @@ index 00000000..168f2b7a
 +
 +        var hash = MathF.Sin((u * 12.9898f) + (v * 78.233f) + 7.4f) * 43758.547f;
 +        int[] vary = [0, -1, 0, 1, -1];
-+        var tone = (high < 0.2f ? 3 : high < 0.62f ? 2 : 1) + vary[(int)((hash - MathF.Floor(hash)) * 5f)];
++        // Light falls from the arch: bright panes above, night-dark ones behind the weapon so its picture stands out.
++        var tone = (high < 0.3f ? 3 : high < 0.45f ? 2 : high < 0.85f ? 1 : 0) + vary[(int)((hash - MathF.Floor(hash)) * 5f)];
++        tone = high < 0.45f ? tone : Math.Min(tone, 0);
 +        tone += inU < 2f ? 1 : 0; // the glint along the upper edge of a pane
 +        return Panes[Math.Clamp(tone, 0, Panes.Length - 1)];
 +    }
