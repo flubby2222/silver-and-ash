@@ -123,6 +123,9 @@ internal sealed class WorldPainter : IDisposable
         // The fixed lights of the level (issue #1409). The level as everybody sees it: a closed door stops their light.
         levelShader.SetRoomLights(session.GameWorld.Level, session.GameWorld.Ticks);
 
+        // The moss, earth, soot and water on its stone (issue #1545). The level as built: a door that opens moves no moss.
+        levelShader.SetSurfaceLayers(session.GameWorld.LevelAsBuilt);
+
         // The picture follows the window: 480 lines, as wide as the window's shape (issue #350).
         picture.FitToWindow(look.RenderHeight);
         picture.BeginDrawing();
@@ -230,6 +233,7 @@ internal sealed class WorldPainter : IDisposable
         levelShader.SetMuzzleLight(Vector3.Zero, 0f);
         levelShader.SetStrikeLight(Vector3.Zero, 0f);
         levelShader.ClearRoomLights();
+        levelShader.ClearSurfaceLayers();
         if (session.ShotBodiesShown)
         {
             ShotBodyView.Draw(session.GameWorld.Targets);

@@ -100,6 +100,9 @@ internal sealed class LevelTextures : IDisposable
             return null;
         }
 
+        // With the map of its joints, for the moss and earth on it (issue #1545).
+        texture = StoneTexture.From(texture);
+
         // Hard pixels as in the PlayStation era (decision record 0010): LoadTexture makes no mipmaps, point filtering
         // never blends neighbouring texels, and the tile repeats over the whole level.
         Raylib.SetTextureFilter(texture, TextureFilter.Point);

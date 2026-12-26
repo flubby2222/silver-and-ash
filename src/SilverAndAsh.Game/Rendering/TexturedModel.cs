@@ -77,7 +77,11 @@ internal sealed class TexturedModel : IDisposable
     /// can stand in for a part's own texture when drawing (<see cref="DrawPart"/>) - Gorm's phase 2. If one of them is
     /// missing or broken, the whole model counts as broken.
     /// </para>
-    public static TexturedModel? TryLoad(string path, IReadOnlyList<RigPart> parts, FileLog? log, IReadOnlyList<string>? alternates = null)
+    /// <para>
+    /// <paramref name="stone"/>: the model is part of the room's stone, so moss, earth, soot and water lie on it where the
+    /// level has some (issue #1545, <see cref="StoneTexture"/>).
+    /// </para>
+    public static TexturedModel? TryLoad(string path, IReadOnlyList<RigPart> parts, FileLog? log, IReadOnlyList<string>? alternates = null, bool stone = false)
     {
         ArgumentNullException.ThrowIfNull(parts);
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -129,6 +133,11 @@ internal sealed class TexturedModel : IDisposable
             return null;
         }
 
+        if (stone)
+        {
+            TurnToStone(model);
+        }
+
         // Hard pixels as in the PlayStation era (decision record 0010). Raylib makes no mipmaps when loading a model's
         // textures (checked in Check), and point filtering never blends neighbouring texels.
         foreach (var texture in Textures(model))
@@ -136,7 +145,7 @@ internal sealed class TexturedModel : IDisposable
             Raylib.SetTextureFilter(texture, TextureFilter.Point);
         }
 
-        var extra = LoadAlternates(path, alternates ?? [], log);
+        var extra = LoadAlternates(path, alternates ?? [], stone, log);
         if (extra is null)
         {
             Unload(model);
@@ -254,7 +263,7 @@ internal sealed class TexturedModel : IDisposable
 
     // The alternate pictures next to the model: checked against the checksum list like the model, hard pixels, no
     // mipmaps. Null (and a warning) if one is missing or broken; those loaded so far are unloaded again.
-    private static Texture2D[]? LoadAlternates(string path, IReadOnlyList<string> names, FileLog? log)
+    private static Texture2D[]? LoadAlternates(string path, IReadOnlyList<string> names, bool stone, FileLog? log)
     {
         var folder = Path.GetDirectoryName(path) ?? ".";
         var loaded = new List<Texture2D>();
@@ -288,6 +297,7 @@ internal sealed class TexturedModel : IDisposable
                 return null;
             }
 
+            texture = stone ? StoneTexture.From(texture) : texture;
             Raylib.SetTextureFilter(texture, TextureFilter.Point);
             loaded.Add(texture);
         }
@@ -382,6 +392,27 @@ internal sealed class TexturedModel : IDisposable
     {
         var material = model.MaterialsAsSpan()[model.MeshMaterialAsSpan()[mesh]];
         return material.Maps[(int)MaterialMapIndex.Albedo].Texture;
+    }
+
+    // Every picture of the model gets the map of its joints; materials that share one still share it.
+    private static unsafe void TurnToStone(Model model)
+    {
+        var turned = new Dictionary<uint, Texture2D>();
+        foreach (var material in model.MaterialsAsSpan())
+        {
+            if (material.Maps == null || material.Maps[(int)MaterialMapIndex.Albedo].Texture is not { Id: not 0 } texture
+                || texture.Id == Rlgl.GetTextureIdDefault())
+            {
+                continue;
+            }
+
+            if (!turned.TryGetValue(texture.Id, out var stone))
+            {
+                turned[texture.Id] = stone = StoneTexture.From(texture);
+            }
+
+            material.Maps[(int)MaterialMapIndex.Albedo].Texture = stone;
+        }
     }
 
     // Each texture the meshes use, once.

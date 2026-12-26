@@ -42,7 +42,7 @@ internal sealed class WallNicheView : IDisposable
             .SelectMany(form => Enum.GetValues<WallNicheSize>().Select(size => (form, size)));
         var niches = WallVariantModels<(WallNicheForm Form, WallNicheSize Size)>.Load(
             directory, shapes, (shape, variant) => WallNicheLook.FileName(shape.Form, shape.Size, variant),
-            shape => WallNicheLook.PartsOf(shape.Form), log);
+            shape => WallNicheLook.PartsOf(shape.Form), log, stone: true);
 
         // The fillings of the deep niches (issue #553); a missing one leaves its pocket empty.
         var fillings = new Dictionary<string, TexturedModel>();
