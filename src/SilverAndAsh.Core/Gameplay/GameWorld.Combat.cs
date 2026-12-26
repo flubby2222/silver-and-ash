@@ -66,9 +66,9 @@ public sealed partial class GameWorld
 
                 if (counters)
                 {
-                    Counter((IEnemy)target, attacker, values, swing);
+                    Counter((IEnemy)target, attacker, swing);
                 }
-                else if (target is not IEnemy { OnlyCountersMoveIt: true })
+                else if (target is not IEnemy { OnlyCountersMoveIt: true } && !AwaitsItsCounter(target))
                 {
                     KnockBack(target, attacker, values.KnockbackAt(swing.Charge), values.KnockbackTime);
                     PullIn(target, attacker, values, swing.Weapon);
@@ -100,53 +100,6 @@ public sealed partial class GameWorld
     /// </summary>
     private bool Counters(ITarget target, float charge) =>
         target is IEnemy { IsDead: false, CounterWindow.IsOpen: true } && charge >= Balance.Counter.MinCharge;
-
-    /// <summary>
-    /// The counter: breaks the attack of <paramref name="enemy"/> off and hurls it away from <paramref name="attacker"/> -
-    /// as far with every melee weapon, unless the blow itself pushes further (the charged club). It takes the place of the
-    /// blow's own push. A weapon that pulls (the whip) pulls it in once it has landed (<see cref="PullTheHurled"/>).
-    /// </summary>
-    private void Counter(IEnemy enemy, Player attacker, MeleeBalance values, MeleeSwung swing)
-    {
-        enemy.BreakOffAttack(_events);
-        var push = values.KnockbackAt(swing.Charge);
-        if (push > Balance.Counter.Knockback)
-        {
-            KnockBack(enemy, attacker, push, values.KnockbackTime);
-        }
-        else
-        {
-            KnockBack(enemy, attacker, Balance.Counter.Knockback, Balance.Counter.KnockbackTime);
-        }
-
-        // Never in the list already: whoever still flies announces nothing, so it cannot be countered again.
-        if (values.PullTo > 0f && !enemy.OnlyCountersMoveIt)
-        {
-            _hurled.Add((enemy, attacker, swing.Weapon));
-        }
-    }
-
-    /// <summary>
-    /// Issue #1087: whoever the whip countered and hurled away is pulled in as soon as the flight is over - from where it
-    /// really landed (a wall may have stopped it), to where the player who struck stands by then. After the enemies have
-    /// acted, so the pull goes on in the tick after the last one of the flight.
-    /// </summary>
-    private void PullTheHurled()
-    {
-        foreach (var pull in _hurled.Where(pull => pull.Enemy.Knockback is not { IsActive: true }).ToList())
-        {
-            _hurled.Remove(pull);
-            if (!pull.Attacker.IsDead)
-            {
-                PullIn(pull.Enemy, pull.Attacker, Balance.Melee(pull.Weapon), pull.Weapon);
-            }
-        }
-    }
-
-    // How long the push or pull of a blow moves an enemy: a hurled one also through the pull that follows (PullTheHurled).
-    private int SlideTicks(IEnemy enemy, WeaponKind weapon) =>
-        (enemy.Knockback?.TicksLeft ?? 0)
-        + (_hurled.Any(pull => ReferenceEquals(pull.Enemy, enemy)) ? SimulationClock.SecondsToTicks(Balance.Melee(weapon).KnockbackTime) : 0);
 
     // After every hit of the swing: the staggers begin, each after the push or pull that moves its enemy (Stagger.TryStart).
     private void StartStaggers(IEnumerable<(IEnemy Enemy, bool Countered)> staggering, MeleeSwung swing, Player attacker)

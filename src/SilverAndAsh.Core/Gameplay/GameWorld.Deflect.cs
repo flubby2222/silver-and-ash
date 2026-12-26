@@ -9,14 +9,22 @@ public sealed partial class GameWorld
     private void Deflect(ITarget target, int playerId, WeaponKind weapon, Vector3 point, Vector3 direction) =>
         _events.Add(new AttackDeflected(target.Id, playerId, weapon, point, Deflection.Normal(target, point, direction)) { Place = point });
 
-    // A blow from `origin` landed: it bounces where the target's body faces the attacker, at the height it was swung from.
+    // A blow from `origin` landed: it bounces off where it met the body.
     private void DeflectBlow(ITarget target, Player attacker, WeaponKind weapon, Vector3 origin)
+    {
+        var (point, direction) = ContactOf(target, origin);
+        Deflect(target, attacker.Id, weapon, point, direction);
+    }
+
+    // Where a blow from `origin` meets the target, and which way it goes on, level: where the target's body faces the
+    // attacker, at the height it was swung from.
+    private static (Vector3 Point, Vector3 Direction) ContactOf(ITarget target, Vector3 origin)
     {
         var body = target.Body;
         var height = Math.Clamp(origin.Y, body.Position.Y, body.Position.Y + body.Height);
         var axis = new Vector3(body.Position.X, height, body.Position.Z);
         var towards = Deflection.Normal(target, origin, origin - axis);
-        Deflect(target, attacker.Id, weapon, axis + (towards * body.Radius), -towards);
+        return (axis + (towards * body.Radius), -towards);
     }
 }
 

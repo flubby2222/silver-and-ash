@@ -39,6 +39,7 @@ public sealed partial class GameWorld
     private bool _gormLootDropped;
     private Stairs? _stairs;
     private readonly List<Projectile> _projectiles = [];
+    private readonly List<CounterOnItsWay> _counters = [];   // countered, but the weapon has not arrived in the picture yet (issue #1087)
     private readonly List<(IEnemy Enemy, Player Attacker, WeaponKind Weapon)> _hurled = [];   // countered with the whip, still flying (issue #1087)
     private readonly ThrownKnives _knives = new();
     private readonly List<Pickup> _pickups = [];
@@ -631,6 +632,7 @@ public sealed partial class GameWorld
         MovePlayer(Player, input);
         UseTheWorld(Player, input);
         StrikeAndShoot(Player);
+        LandCounters();
         TickDummies();
         TickGhouls();
         TickGorm();

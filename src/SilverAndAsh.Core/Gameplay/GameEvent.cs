@@ -97,10 +97,20 @@ public sealed record EnemyStaggered(int TargetId, int PlayerId, WeaponKind Weapo
 /// <summary>
 /// A counter (issue #1087): a charged blow of player <paramref name="PlayerId"/> with the melee weapon
 /// <paramref name="Weapon"/> hit enemy <paramref name="TargetId"/> in its <see cref="CounterWindow"/>, right before an attack -
-/// the attack is broken off and the enemy hurled back. Once per counter, right after its <see cref="EnemyStaggered"/>; <see cref="GameEvent.Place"/> is where the enemy was
-/// then. Nothing is heard or drawn from it yet.
+/// the attack is broken off at once. Once per counter, in the tick of the swing, right after its <see cref="EnemyStaggered"/>; <see cref="GameEvent.Place"/> is where the enemy was
+/// then. The enemy stands until the weapon arrives: <see cref="CounterLanded"/>.
 /// </summary>
 public sealed record EnemyCountered(int TargetId, int PlayerId, WeaponKind Weapon) : GameEvent;
+
+/// <summary>
+/// The weapon <paramref name="Weapon"/> of player <paramref name="PlayerId"/> arrives in the picture at enemy
+/// <paramref name="TargetId"/>, which it has countered (issue #1087): in this tick the enemy's flight begins. It met the
+/// body at <paramref name="Point"/> (also the <see cref="GameEvent.Place"/>); <paramref name="Direction"/> (level, length 1)
+/// is the way it flies, straight away from the player. Once per countered enemy, <see cref="Presentation.HitStop.SecondsToImpact"/>
+/// after its <see cref="EnemyCountered"/> - in the very tick in which <see cref="Presentation.HeldBlows"/> shows a blow of axe or
+/// blade. None for an enemy that died in between.
+/// </summary>
+public sealed record CounterLanded(int TargetId, int PlayerId, WeaponKind Weapon, Vector3 Point, Vector3 Direction) : GameEvent;
 
 /// <summary>
 /// Player <paramref name="PlayerId"/> fired the ranged weapon <paramref name="Weapon"/> (the pistol unless said

@@ -126,6 +126,28 @@ public class CounterTests
         return events;
     }
 
+    /// <summary>The ticks from the release of the button until <paramref name="weapon"/> is seen to arrive: the picture's own answer.</summary>
+    private static int OnItsWay(WeaponKind weapon) =>
+        HeldBlows.TicksToImpact(HitStop.SecondsToImpact(weapon, new Cooldown(Balance.Default.Melee(weapon).Cooldown).DurationTicks * SimulationClock.SecondsPerTick));
+
+    /// <summary>
+    /// After a counter, up to the tick in which the weapon arrives: until then the enemy stands and nothing else happens to it.
+    /// Returns the events of that tick, the first one of the flight.
+    /// </summary>
+    private static List<GameEvent> UntilTheWeaponArrives(GameWorld world, IEnemy enemy)
+    {
+        var place = enemy.Body.Position;
+        for (var tick = 1; tick < OnItsWay(world.Player.Melee); tick++)
+        {
+            Assert.DoesNotContain(Aimed(world, enemy, PlayerInput.None), e => e is CounterLanded or MeleePulled || Strikes(e) || Begins(e));
+            Assert.Equal(place, enemy.Body.Position);
+        }
+
+        var events = Aimed(world, enemy, PlayerInput.None);
+        Assert.Single(events, e => e is CounterLanded landed && landed.TargetId == enemy.Id);
+        return events;
+    }
+
     private static void BringIntoReach(GameWorld world, IEnemy enemy, MeleeBalance values)
     {
         PhotoStudio.Face(world.Player, enemy.Body.Position + new Vector3(0f, enemy.Body.Height / 2f, 0f));
@@ -178,7 +200,8 @@ public class CounterTests
         Assert.False(enemy.CounterWindow.IsOpen);
         Assert.Equal(attack == 'R', events.Any(e => e is CryptWardenRingBroken));
 
-        // The flight: straight away from the player, as far as the shipped values say.
+        // The flight, once the weapon arrives: straight away from the player, as far as the shipped values say.
+        UntilTheWeaponArrives(world, enemy);
         var own = Balance.Default.Melee(weapon);
         var (push, seconds) = own.ChargedKnockback > Values.Knockback ? (own.ChargedKnockback, own.KnockbackTime) : (Values.Knockback, Values.KnockbackTime);
         var after = Wait(world, enemy, Ticks(seconds) - 1);
@@ -495,7 +518,8 @@ public class CounterTests
             Assert.Single(events, e => e is EnemyCountered);
             Assert.Single(events, e => e is EnemyStaggered);
 
-            // Each one brings its whole stagger again.
+            // Each one brings its whole stagger again, after the flight.
+            UntilTheWeaponArrives(world, enemy);
             Wait(world, enemy, Ticks(Values.KnockbackTime) + stagger - 2);
             Assert.True(enemy.Stagger.IsActive);
             Aimed(world, enemy, PlayerInput.None);
@@ -526,6 +550,7 @@ public class CounterTests
         var (world, ghoul) = Arena('G', WeaponKind.Club, far);
 
         var hitAt = StrikeInWindow(world, ghoul, 'G', at: 1).OfType<EnemyCountered>().Single().Place!.Value;
+        UntilTheWeaponArrives(world, ghoul);
         Wait(world, ghoul, Ticks(Values.KnockbackTime) - 1);
 
         Assert.Equal(far.Counter.Knockback * ShareOf('G'), FlatDistance(hitAt, ghoul.Body.Position), 0.02f);
@@ -541,7 +566,8 @@ public class CounterTests
         var events = StrikeInWindow(world, ghoul, 'G', at: 1);
         Assert.Single(events, e => e is EnemyCountered);
 
-        // The whip pulls at once then - if the ghoul is not that near already.
+        // The whip pulls as soon as it arrives then - if the ghoul is not that near already.
+        events = UntilTheWeaponArrives(world, ghoul);
         Assert.Equal(events.Any(e => e is MeleePulled), ghoul.Knockback!.IsActive);
         AssertNextAttackIsAnnounced(world, ghoul);
     }
@@ -555,6 +581,7 @@ public class CounterTests
         var (world, ghoul) = Arena('G', map: WallBehind, row: 9);
 
         var hitAt = StrikeInWindow(world, ghoul, 'G', at: 1).OfType<EnemyCountered>().Single().Place!.Value;
+        UntilTheWeaponArrives(world, ghoul);
         Wait(world, ghoul, Ticks(Values.KnockbackTime));
 
         Assert.True(FlatDistance(hitAt, ghoul.Body.Position) < Values.Knockback - 0.1f);
@@ -572,6 +599,7 @@ public class CounterTests
         var passage = string.Join('\n', Enumerable.Range(0, 17).Select(z => new string('#', 8) + (z == 8 ? 'P' : z == 9 ? '.' : '#') + new string('#', 8)));
         var (world, enemy) = Arena(attack, WeaponKind.Whip, map: passage, row: 9);
         StrikeInWindow(world, enemy, attack, at: 1);
+        UntilTheWeaponArrives(world, enemy);
 
         // The flight, tick by tick: never into the wall, and a ghoul that flies far enough ends right at it.
         var wall = 10 * Level.CellSize;
@@ -604,6 +632,7 @@ public class CounterTests
     {
         var (world, ghoul) = Arena('G', WeaponKind.Whip);
         StrikeInWindow(world, ghoul, 'G', at: 1);
+        UntilTheWeaponArrives(world, ghoul);
         Wait(world, ghoul, 3);
 
         ghoul.TakeDamage(ghoul.Health, []);
@@ -619,6 +648,7 @@ public class CounterTests
     {
         var (world, enemy) = Arena(attack, WeaponKind.Whip);
         var hitAt = StrikeInWindow(world, enemy, attack, at: 1).OfType<EnemyCountered>().Single().Place!.Value;
+        UntilTheWeaponArrives(world, enemy);
         Wait(world, enemy, 3);
         Assert.True(enemy.Knockback!.IsActive);
 
@@ -639,6 +669,7 @@ public class CounterTests
     {
         var (world, enemy) = Arena(attack);
         var hitAt = StrikeInWindow(world, enemy, attack, at: 1).OfType<EnemyCountered>().Single().Place!.Value;
+        UntilTheWeaponArrives(world, enemy);
         Assert.True(world.ApplyStatus(enemy, StatusKind.Stun, world.Player));
 
         Wait(world, enemy, Ticks(Values.KnockbackTime) - 1);

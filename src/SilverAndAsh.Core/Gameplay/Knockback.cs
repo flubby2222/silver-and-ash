@@ -55,6 +55,17 @@ public sealed class Knockback
         _velocity = Vector3.Normalize(flat) * (distance / (_ticksLeft * SimulationClock.SecondsPerTick));
     }
 
+    /// <summary>
+    /// The body stands for <paramref name="ticks"/> ticks and does nothing else, as in a push without speed; what still pushed it ends.
+    /// A countered enemy stands like this until the weapon arrives in the picture (issue #1087).
+    /// </summary>
+    public void Hold(int ticks)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(ticks);
+        _ticksLeft = ticks;
+        _velocity = Vector3.Zero;
+    }
+
     /// <summary>One tick has passed.</summary>
     public void Tick()
     {
