@@ -35,6 +35,28 @@ public class HuntTests
         Assert.Null(Verdict(pendulum, Hit, countsTurns: false).Finding);
     }
 
+    [Fact]
+    public void AtBayItIsNoFinding_UnlessItTurnedBackAndForthBefore()
+    {
+        var atBay = Never with { AtBay = true };
+
+        Assert.Equal((false, (string?)null), HuntMode.Verdict(atBay, true, () => throw new InvalidOperationException("control asked")));
+        Assert.NotNull(Verdict(atBay with { Turns = 9 }, Hit).Finding);
+    }
+
+    // Issue #334: in a dead end a crossbow skeleton does not shoot as long as the player stands before it.
+    [Fact]
+    public void ACrossbowSkeletonInADeadEndIsAtBay()
+    {
+        var level = LevelParser.Parse("######\n#P...#\n######");
+        var world = new GameWorld(level.WithEnemies([], [], null, null, [(4, 1)]), balance: Play.Balance);
+
+        var outcome = HuntMode.Chase(world, new HuntMode.Start(level.CellCenter(1, 1), level.CellCenter(3, 1), false, 5), new Report(), "test");
+
+        Assert.Null(outcome.HitAt);
+        Assert.True(outcome.AtBay);
+    }
+
     // An open hall with the player at (3, 3) and the enemy east of him.
     [Theory]
     [InlineData(false)]

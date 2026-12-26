@@ -123,6 +123,7 @@ dotnet run --project tools/SilverAndAsh.BotRun -c Release -- hunt --seeds 1..200
 
 - **Ablauf:** In der erzeugten Ebene eines Seeds startet ein Gegner (Ghul, starker Ghul, Gruftwächter, Armbrust-Skelett, Fledermaus) 2 bis 4,5 m vom Teleporter, der Spieler höchstens 1,6 m davon, mit den Truhen der Ebene. Jeder Start wird zweimal gespielt: Der Spieler steht, oder er läuft erst 4 s (alle 20 Ticks in eine neue Richtung) und steht dann.
 - **Befund:** Der Gegner trifft in 90 s nicht, oder er wendet danach mehr als 4 Mal (Fledermaus zählt nicht) – und derselbe Start ohne Teleporter gelingt. Sonst zählt er als „fails without the teleporter too (skipped)“. Beim laufenden Spieler kann der Teleporter auch den Lauf ablenken; der Vergleich ist dort nur ungefähr.
+- **Armbrust-Skelett (#334):** Steht es am Ende mit dem Rücken zur Wand, weil der Spieler zu nah ist, zählt es als „stands at bay“ und ist kein Befund. Seeds 1..200: 988 Treffer, 182-mal gestellt, 7 übersprungen, **23 Befunde**: Es sieht den Spieler, aber seine Armbrust sitzt tiefer und seitlich vom Auge, und jeder Bolzen bleibt im Teleporter (16) oder an einer Mauerecke (7) stecken. Solange der Spieler steht, wiederholt es das.
 - **Plätze:** nie hinter einer Mauer vom Teleporter aus (sonst stünde der Gegner im Nachbarraum). Was übersprungen wird, nennt eine `NOTE`-Zeile mit Seed.
 - **Grenze:** Gorm jagt nicht mit, er passt nicht neben jeden Teleporter.
 

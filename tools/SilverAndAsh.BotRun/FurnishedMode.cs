@@ -73,7 +73,7 @@ internal sealed class FurnishedMode
 
     // A crossbow skeleton (issue #334) shoots from afar. With the player too near and no way out it stands with its back to the
     // wall and does not shoot: that is its end of the way as well.
-    private static bool StandsAtBay(GameWorld world) =>
+    internal static bool StandsAtBay(GameWorld world) =>
         world.CrossbowSkeletons is [{ State: CrossbowSkeletonState.Cornered } skeleton] && skeleton.StateTicks >= AtBay;
 
     /// <summary>Reads the level text of <paramref name="path"/> for --hall: a 'P', and the enemy at 'E', 'G' or 'T'.</summary>
