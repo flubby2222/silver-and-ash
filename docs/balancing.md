@@ -239,6 +239,38 @@ Schaden je Sekunde samt Nachladen, ohne Aufladen. Gruppen: `python tools/gruppen
 
 **Empfehlung: 3.** Jede Ebene hat mindestens einen, zwei Drittel genau einen; 4 und 5 machen aus der Elite einen Alltagsgegner. Zwischen 17 % und 100 % liegt kein Wert: Wer „oft, aber nicht immer“ will, braucht Code (etwa eine Chance je Ebene). Folgen von 3 je Ebene, gerechnet aus Report (`--compare`) plus Wächterwerte: Gegner-Leben etwa −1 %, Erfahrung −2 %, Schlüssel 2,6 → 3,2, Fläschchen 7,8 → 10,1. Die Fläschchen (Heilung +25 bis 30 %) sind vor allem zu beachten. #1567 (Beschwörung, mehr Leben) ist noch nicht gebaut und würde dazukommen.
 
+**Entscheidung des Menschen (26.12.2026, #1518):** „Ja“ zu mindestens einem Gruftwächter je Ebene, dazu „nicht mehr als 2“.
+
+**Umsetzung** (Branch `feat/gruftwaechter-haeufiger-1518`, noch nicht auf `main`): `difficulty.cryptWardenRoomsBeforeBoss` 2 → 3, neu `difficulty.cryptWardensPerLevelMax` = 2. Kommen mehr Räume in Frage, zieht der Seed zwei; die anderen kaufen Ghule und Fledermäuse. Der Balance-Report zählt die Wächter jetzt mit; beide Spalten stammen aus demselben Report, je 1000 Seeds.
+
+| Kennzahl je Ebene | vorher | nachher |
+|---|---|---|
+| Ebenen mit 0 / 1 / 2 / 3+ Wächtern (von 1000) | 831 / 128 / 34 / 7 | 0 / 655 / 345 / 0 |
+| Wächter | 0,22 | 1,35 |
+| Ghule / Fledermäuse | 72,6 / 23,39 | 69,17 / 22,78 |
+| Gegner-Leben (mit Gorm) | 13196 | 13046 (−1,1 %) |
+| Erfahrung / erreichte Stufe | 2659 / 9,27 | 2612 / 9,14 (−1,8 %) |
+| Silber | 97,3 | 100 |
+| Schlüssel / je Schloss | 2,61 / 1,19 | 3,13 / 1,43 (+0,52 Schlüssel) |
+| Fläschchen / geheilte Leben | 7,84 / 235 | 9,78 / 293 (**+25 %**) |
+
+Auch über 10 000 Seeds hat keine Ebene null Wächter (6362 mit einem, 3638 mit zwei), keiner steht näher als 4 Räume am Start.
+
+**Kampf-Bot, 0,25 s Reaktion, 0 Befunde.** Räume mit Wächter einzeln (Seeds 1..12, 17 Räume je Waffe, Eintritt durch die Tür mit vollem Leben, Stufe 0), dieselben Räume ohne Wächter daneben:
+
+| Waffe | mit Wächter geräumt | ohne | Schaden mit / ohne | Sekunden mit / ohne |
+|---|---|---|---|---|
+| Klinge | 17/17 | 16/17 | 31 / 33 | 33 / 14 |
+| Pistole | 16/17 | 16/17 | 19 / 27 | 52 / 27 |
+| Axt | 16/17 | 16/17 | 33 / 34 | 27 / 15 |
+| Peitsche | 17/17 | 17/17 | 12 / 15 | 42 / 16 |
+| Armbrust | 16/17 | 17/17 | 12 / 20 | 50 / 28 |
+| Gewehr | 17/17 | 15/17 | 8 / 29 | 51 / 26 |
+
+Kein Tod in diesen Räumen kam zuletzt vom Wächter. Die Räume sind zu schaffen, dauern aber etwa doppelt so lang. Ganze Läufe (Seeds 1..6), vorher → nachher: Klinge 3/6 → 3/6, Pistole 5/6 → 6/6, Axt 5/6 → 6/6, Peitsche 6/6 → 6/6, Armbrust 6/6 → 6/6, Gewehr 5/6 → 5/6; eine der Niederlagen mit der Klinge endet am Lichtring eines Wächters.
+
+**Offen (Vorschlag, nicht geändert):** Die Heilung durch Fläschchen steigt um 25 %, deutlich über 10 %. `drops.cryptWardenVialsMax` 3 → 1 (immer genau ein Fläschchen) ergäbe 8,43 Fläschchen (+7,5 %), 3 → 2 ergäbe 9,11 (+16 %); beides gerechnet, nicht gemessen.
+
 #### `runs.log`
 
 Keine Zahlen: Der Bot schreibt keine Zeile, eigene Spielläufe mit Fenster gab es nicht, die Datei des Menschen ist weder gelesen noch verändert.
