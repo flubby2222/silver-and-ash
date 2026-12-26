@@ -659,11 +659,11 @@ public sealed record DropsBalance
     /// <summary>Chance that a killed bat drops something: 0 = never, 1 = always.</summary>
     public float BatChance { get; init; } = 0.08f;
 
-    /// <summary>Least blood vials a killed crypt warden always drops (issue #1304; provisional).</summary>
+    /// <summary>Least blood vials a killed crypt warden always drops (issues #1304 and #1518).</summary>
     public int CryptWardenVialsMin { get; init; } = 1;
 
-    /// <summary>Most blood vials a killed crypt warden always drops (issue #1304; provisional).</summary>
-    public int CryptWardenVialsMax { get; init; } = 3;
+    /// <summary>Most blood vials a killed crypt warden always drops (issues #1304 and #1518: exactly one).</summary>
+    public int CryptWardenVialsMax { get; init; } = 1;
 
     /// <summary>Of all drops, this share is consecrated ammunition (0.3 = 30 %); the rest are blood vials.</summary>
     public float ConsecratedAmmoShare { get; init; } = 0.3f;

@@ -74,7 +74,8 @@ public class BalanceReportTests
         {
             Keys = new KeysBalance { RoomChance = 1f, EnemyChance = 1f },
             Silver = new SilverBalance { GhoulChance = 1f, GhoulMin = 2, GhoulMax = 2, BatChance = 0.5f, BatMin = 4, BatMax = 6 },
-            Drops = new DropsBalance { GhoulChance = 1f, BatChance = 0f, ConsecratedAmmoShare = 0.25f },
+            // The warden's vials get a range of their own: the game's values are one number (#1518), the average of a span is checked here.
+            Drops = new DropsBalance { GhoulChance = 1f, BatChance = 0f, ConsecratedAmmoShare = 0.25f, CryptWardenVialsMin = 2, CryptWardenVialsMax = 5 },
             // Variants (far from the start) have a key chance of their own; this test is about the plain chances.
             Variants = new VariantsBalance { Ghoul = Balance.Default.Variants.Ghoul with { Chance = 0f, MaxChance = 0f } },
         };
