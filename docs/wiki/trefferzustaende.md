@@ -112,4 +112,4 @@ Quelle: Ergebnis-Kommentar des Grillings "Cluster A (Trefferzustände)", 2026-12
 
 Ungeprüft:
 
-- Ein **Armbrust-Skelett als Gegner** gibt es im Spiel nicht. Im Code kommt es nur als Darstellung und Schaustück vor ([CrossbowSkeletonLook.cs](../../src/SilverAndAsh.Core/Presentation/CrossbowSkeletonLook.cs), [ShowroomExhibits.cs](../../src/SilverAndAsh.Core/Gameplay/ShowroomExhibits.cs)); der Gegner dazu ist Issue #334 (offen). Seine Klasse ist "schwer" (Mensch, 2026-12-24); mit #334 bekommt es seine Zeile in der Tabelle von [WeightClass.cs](../../src/SilverAndAsh.Core/Gameplay/WeightClass.cs).
+- Ein **Armbrust-Skelett als Gegner** gibt es im Spiel nicht. Im Code kommt es nur als Darstellung und Schaustück vor ([CrossbowSkeletonLook.cs](../../src/SilverAndAsh.Core/Presentation/CrossbowSkeletonLook.cs), [ShowroomExhibits.cs](../../src/SilverAndAsh.Core/Gameplay/ShowroomExhibits.cs)); der Gegner dazu ist Issue #334 (offen). Seine Klasse ist "schwer" (Mensch, 2026-12-14); mit #334 bekommt es seine Zeile in der Tabelle von [WeightClass.cs](../../src/SilverAndAsh.Core/Gameplay/WeightClass.cs).
