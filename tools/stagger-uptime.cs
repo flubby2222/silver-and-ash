@@ -4,7 +4,8 @@
 //   dotnet run tools/stagger-uptime.cs -- [--balance assets/balance.json] [--minutes 10] [--seed 1]
 //
 // The enemy stands in reach, does no harm and does not die; the player charges to the given share, strikes and charges
-// again at once. That is the upper bound of a real fight.
+// again at once. Nobody is pushed away (knockback factor 0), so the slide of the club, which counts as staggering in the
+// game, is missing here: a ghoul that is pushed, or struck only when its time of grace is over, gets to higher shares.
 #:project ../src/SilverAndAsh.Core/SilverAndAsh.Core.csproj
 #:property PublishAot=false
 

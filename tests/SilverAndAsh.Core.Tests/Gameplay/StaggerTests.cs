@@ -2,6 +2,8 @@ using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.Photos;
+using SilverAndAsh.Core.Physics;
+using SilverAndAsh.Core.Tests.Presentation;
 using SilverAndAsh.Core.World;
 using static SilverAndAsh.Core.Tests.TestKit;
 
@@ -374,6 +376,46 @@ public class StaggerTests
     }
 
     [Theory]
+    [InlineData('G')]
+    [InlineData('V')]
+    [InlineData('W')]
+    [InlineData('T')]
+    public void A_staggering_enemy_has_no_speed_left_and_gets_it_back_afterwards(char kind)
+    {
+        // The speed is what others go by (how fast the legs move, issue #1089): an enemy that merely is not moved on would
+        // keep the speed of its last step while it stands.
+        var (world, enemy) = Arena(kind);
+        for (var held = 0; held < FullCharge(WeaponKind.SilverBlade) || !Reaches(world, enemy); held++)
+        {
+            Aimed(world, enemy, Melee);
+        }
+
+        Assert.True(FlatSpeed(enemy) > 0.1f, "It was not coming on - the test would prove nothing.");
+        Assert.Single(Aimed(world, enemy, PlayerInput.None), e => e is EnemyStaggered);
+
+        // The tick of the blow is the first one it stands.
+        for (var tick = 1; tick <= Ticks(Values.Of(Kinds[kind]).Seconds); tick++)
+        {
+            Assert.Equal(0f, FlatSpeed(enemy), 0.0001f);
+            world.Tick(PlayerInput.None);
+        }
+
+        Assert.True(FlatSpeed(enemy) > 0.1f, "It did not go on after its stagger.");
+    }
+
+    private static float FlatSpeed(IEnemy enemy)
+    {
+        var velocity = enemy switch
+        {
+            Ghoul ghoul => ghoul.Velocity,
+            CryptWarden warden => warden.Velocity,
+            Gorm gorm => gorm.Velocity,
+            _ => throw new ArgumentException($"{enemy.GetType().Name} has no speed to look at.", nameof(enemy)),
+        };
+        return new Vector2(velocity.X, velocity.Z).Length();
+    }
+
+    [Theory]
     [InlineData(WeaponKind.Club)]
     [InlineData(WeaponKind.Whip)]
     public void A_pushed_or_pulled_ghoul_stands_its_whole_stagger_after_the_slide(WeaponKind weapon)
@@ -667,6 +709,17 @@ public class StaggerTests
         // A new kind of enemy must be added to the list of this test - and so to the table.
         var kinds = typeof(IEnemy).Assembly.GetTypes().Where(type => type.IsClass && !type.IsAbstract && typeof(IEnemy).IsAssignableFrom(type));
         Assert.Equal(kinds.OrderBy(type => type.Name), enemies.Keys.Select(enemy => enemy.GetType()).Distinct().OrderBy(type => type.Name));
+    }
+
+    [Fact]
+    public void An_enemy_without_a_row_in_the_table_is_an_error_that_names_it()
+    {
+        // Never a weight class by default: a forgotten row must show at the first charged blow.
+        var enemy = new FrostFleckTests.Unknown(new CylinderBody(Vector3.Zero, 0.4f, 1.5f));
+
+        var error = Assert.Throws<InvalidOperationException>(() => WeightClasses.Of(enemy));
+
+        Assert.Contains($"{nameof(FrostFleckTests.Unknown)} ({EnemyClass.Normal})", error.Message);
     }
 
     [Fact]
