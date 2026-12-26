@@ -27,7 +27,8 @@ public class BalanceReportTests
         // Issue #1304: chests give no silver; the total is what the enemies are expected to drop (from Balance.Default).
         var silver = Balance.Default.Silver;
         var expectedSilver = (level.Level.GhoulPositions.Count * silver.GhoulChance * ((silver.GhoulMin + silver.GhoulMax) / 2.0))
-            + (level.Level.BatPositions.Count * silver.BatChance * ((silver.BatMin + silver.BatMax) / 2.0));
+            + (level.Level.BatPositions.Count * silver.BatChance * ((silver.BatMin + silver.BatMax) / 2.0))
+            + (level.Level.WardenPositions.Count * ((silver.CryptWardenMin + silver.CryptWardenMax) / 2.0));
         Assert.Equal(expectedSilver, Value(figures, BalanceReport.Silver, "Total"), 6);
         Assert.Equal(
             level.Chests!.Count(chest => chest.IsLocked) + level.Doors.Count(door => door.Kind == DoorKind.Locked),
@@ -35,6 +36,35 @@ public class BalanceReportTests
         Assert.Equal(
             Enum.GetValues<ItemTier>().Sum(tier => Value(figures, BalanceReport.Chests, $"{tier} contents")),
             Value(figures, BalanceReport.Chests, "Chests"));
+    }
+
+    [Fact]
+    public void Crypt_wardens_count_with_their_health_experience_and_loot()
+    {
+        var balance = Balance.Default;
+        var level = Catacombs.Build(4, balance);
+        var wardens = level.Level.WardenPositions.Count;
+        static (int X, int Z) Cell(System.Numerics.Vector3 position) => Level.ToGrid(position.X, position.Z);
+        var without = level with
+        {
+            Level = level.Level.WithEnemies(
+                level.Level.GhoulPositions.Select(Cell), level.Level.BatPositions.Select(Cell), level.Level.BossPositions.Select(Cell)),
+        };
+
+        var figures = BalanceReport.Measure(level, balance);
+        var plain = BalanceReport.Measure(without, balance);
+        double Extra(string group, string name) => Value(figures, group, name) - Value(plain, group, name);
+
+        Assert.True(wardens > 0, "The level has no crypt warden - the test would prove nothing.");
+        Assert.Equal(wardens, Value(figures, BalanceReport.Enemies, "Crypt wardens"));
+        Assert.Equal(wardens, Extra(BalanceReport.Enemies, "Enemies"));
+        Assert.Equal(wardens * balance.CryptWarden.MaxHealth, Extra(BalanceReport.Enemies, "Enemy health (with Gorm)"), 6);
+        Assert.Equal(wardens * balance.Experience.CryptWarden, Extra(BalanceReport.Enemies, "Experience"));
+        Assert.Equal(wardens * (balance.Silver.CryptWardenMin + balance.Silver.CryptWardenMax) / 2.0, Extra(BalanceReport.Silver, "Total"), 6);
+        Assert.Equal(wardens * balance.Keys.CryptWardenChance, Extra(BalanceReport.Keys, "Keys (expected)"), 6);
+        Assert.Equal(
+            wardens * (balance.Drops.CryptWardenVialsMin + balance.Drops.CryptWardenVialsMax) / 2.0,
+            Extra(BalanceReport.Healing, "Blood vials from enemies (expected)"), 6);
     }
 
     [Fact]
@@ -54,10 +84,14 @@ public class BalanceReportTests
         var arenas = level.Rooms.Count(room => room.Kind is RoomKind.Combat or RoomKind.Boss);
 
         var figures = BalanceReport.Measure(level, always);
+        // Crypt wardens (issue #1518: nearly every level has one) bring their own silver, key chance and vials.
+        var wardens = level.Level.WardenPositions.Count;
+        var wardenSilver = (always.Silver.CryptWardenMin + always.Silver.CryptWardenMax) / 2.0;
+        var wardenVials = (always.Drops.CryptWardenVialsMin + always.Drops.CryptWardenVialsMax) / 2.0;
 
-        Assert.Equal(arenas + ghouls + bats, Value(figures, BalanceReport.Keys, "Keys (expected)"), 6);
-        Assert.Equal((ghouls * 2) + (bats * 0.5 * 5), Value(figures, BalanceReport.Silver, "From enemies (expected)"), 6);
-        Assert.Equal(ghouls * 0.75, Value(figures, BalanceReport.Healing, "Blood vials from enemies (expected)"), 6);
+        Assert.Equal(arenas + ghouls + bats + (wardens * (double)always.Keys.CryptWardenChance), Value(figures, BalanceReport.Keys, "Keys (expected)"), 6);
+        Assert.Equal((ghouls * 2) + (bats * 0.5 * 5) + (wardens * wardenSilver), Value(figures, BalanceReport.Silver, "From enemies (expected)"), 6);
+        Assert.Equal((ghouls * 0.75) + (wardens * wardenVials), Value(figures, BalanceReport.Healing, "Blood vials from enemies (expected)"), 6);
     }
 
     [Fact]
@@ -79,7 +113,8 @@ public class BalanceReportTests
         var figures = BalanceReport.Measure(level, balance);
 
         Assert.Equal(ghouls * 0.5, Value(figures, BalanceReport.Enemies, "Ghoul variants (expected)"), 6);
-        Assert.Equal(ghouls * 0.5, Value(figures, BalanceReport.Keys, "Keys (expected)"), 6);
+        var wardenKeys = level.Level.WardenPositions.Count * balance.Keys.CryptWardenChance;
+        Assert.Equal((ghouls * 0.5) + wardenKeys, Value(figures, BalanceReport.Keys, "Keys (expected)"), 6);
         Assert.Equal(0, Value(plain, BalanceReport.Enemies, "Ghoul variants (expected)"));
         Assert.Equal(
             Value(plain, BalanceReport.Enemies, "Enemy health (with Gorm)") + (ghouls * 0.5 * 2 * Balance.Default.Ghoul.MaxHealth),
@@ -105,7 +140,8 @@ public class BalanceReportTests
 
         var figures = BalanceReport.Measure(level, balance);
 
-        Assert.Equal((bats * 0.5) + (ghouls * 0.75), Value(figures, BalanceReport.Keys, "Keys (expected)"), 6);
+        var wardenKeys = level.Level.WardenPositions.Count * balance.Keys.CryptWardenChance;
+        Assert.Equal((bats * 0.5) + (ghouls * 0.75) + wardenKeys, Value(figures, BalanceReport.Keys, "Keys (expected)"), 6);
     }
 
     [Fact]

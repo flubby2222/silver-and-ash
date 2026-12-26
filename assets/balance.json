@@ -507,7 +507,8 @@
     "ghoulCost": 2,
     "batCost": 3,
     "cryptWardenCost": 8,               // crypt wardens come only in the combat rooms just before the boss room ...
-    "cryptWardenRoomsBeforeBoss": 2,    // ... at most this many steps of distance short of it (0 = none); at most one per room
+    "cryptWardenRoomsBeforeBoss": 3,    // ... at most this many steps of distance short of it (0 = none); at most one per room
+    "cryptWardensPerLevelMax": 2,       // at most this many wardens per level; the seed draws the rooms, the others buy other enemies
     "ghoulWeightNear": 0.85,            // near the start mostly ghouls ...
     "ghoulWeightFar": 0.6,
     "batWeightNear": 0.15,              // ... far away more bats
