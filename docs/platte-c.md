@@ -37,9 +37,23 @@ Prüfordner gemergter PRs liegen meist im Worktree-Ordner auf D: und machen C: n
 - Ordner laufender Sitzungen, auch ihr Scratchpad und ihre Ausgabedateien.
 - `%USERPROFILE%\.claude`: Einstellungen, Verläufe und Zugangsdaten. Nicht öffnen, nicht auflisten, nichts löschen.
 
+## Das Laufwerk des Projekts (D:, Issue #1703)
+
+Jede Sitzung bekommt eine eigene Arbeitskopie (Git: *Worktree*), die danach liegen bleibt. `tools/platte-pruefen.ps1` warnt deshalb auch unter 50 GB freiem Platz auf dem Laufwerk des Projekts (`$PlatteProjektWarnungGB` in `tools/platte.lib.ps1`, vorläufig; nur Warnung, keine Sperre).
+
+```powershell
+python tools/arbeitskopien.py              # fertige Kopien auflisten, ändert nichts (etwa eine Minute)
+python tools/arbeitskopien.py --groessen   # dazu der Platz je Kopie (einige Minuten)
+python tools/arbeitskopien.py --entfernen  # entfernen: Entscheidung des Menschen
+```
+
+**Fertig** ist eine Kopie unter `.claude/` nur, wenn alles zutrifft: ihr Stand liegt in einem Branch, Tag oder auf GitHub; keine geänderten oder unversionierten Dateien; ignoriert sind nur `bin`, `obj`, `__pycache__` und `.claude/settings.local.json`; nicht gesperrt; kein offener Merge oder Rebase; seit 48 Stunden unbenutzt (`--alter`; gezählt ab dem letzten Eintrag in `logs/HEAD` und den Bauordnern). Im Zweifel bleibt sie stehen, etwa bei `tmp/` mit eigenen Bildern.
+
+**Geschützt** sind `codex-*`, `leitung-*` und `spielbar-*`; weitere Namen mit `--schuetzen <Muster>`. `--entfernen` prüft jede Kopie direkt davor noch einmal (auch auf Verknüpfungen), nutzt `git worktree remove` ohne `--force`, behält alle Branches und schreibt Beginn und Ende je Ordner nach `tmp/arbeitskopien.log` im Hauptordner. Prüfskript: `python tools/arbeitskopien.tests.py`.
+
 ## Die Prüfung
 
-`tools/platte-pruefen.ps1` gibt `0` zurück, wenn genug frei ist, `1` unter 20 GB (Warnung), `2` unter 10 GB (Sperre) und `3`, wenn sich der Platz nicht messen lässt. Die Grenzen sind vorläufig und als Parameter änderbar (`-WarnungGB`, `-SperreGB`); ihre Vorgabe steht in `tools/platte.lib.ps1`.
+`tools/platte-pruefen.ps1` gibt `0` zurück, wenn genug frei ist, `1` unter 20 GB (Warnung), `2` unter 10 GB (Sperre) und `3`, wenn sich der Platz nicht messen lässt. Die Grenzen sind vorläufig und als Parameter änderbar (`-WarnungGB`, `-SperreGB`); ihre Vorgabe steht in `tools/platte.lib.ps1`. Ein Aufruf mit `-Laufwerk` oder `-FreiGB` sieht nur dieses eine Laufwerk an (zur Probe), sonst zusätzlich das Laufwerk des Projekts.
 
 Der Hook `.claude/hooks/platte-check.ps1` sieht jeden Befehl und jeden Agentenstart an:
 
