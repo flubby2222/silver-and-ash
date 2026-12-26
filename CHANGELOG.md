@@ -48,6 +48,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Gruftwächter: neuer Tod (#1546, vorläufig):** Er verschwindet nicht mehr schlagartig, sondern sinkt an seinem Stab auf die Knie, die Laterne flackert und erlischt, und am Ende zerfällt er in Rasterpunkte. Seine Beute fällt kurz nach dem Tod vom Gürtel und liegt neben ihm. Stirbt er während der Ansage des Lichtrings, flackert der Ring aus.
 
 ### Behoben
+- **Arm an der Silberklinge (#1661):** Der Arm steht wieder so wie in 0.14.0 und dreht sich nicht mehr mit der Hand mit; Hand und Klinge bleiben an ihrer Stelle.
 - **Stufenzahl mittig (#1662):** Die Zahl in der goldenen Raute am Erfahrungsbalken sitzt jetzt in der Mitte, bei ein- und zweistelligen Stufen.
 - **Kein Ruckler beim Tod des Gruftwächters (#1633):** Der Platz für seinen Sturz wird viel schneller berechnet; er fällt an dieselben Stellen wie bisher.
 - **Wendeltreppe: Geländer bis unten, ohne Pfosten oben (#1586):** Der Handlauf beginnt jetzt an der untersten Stufe und läuft oben ins Kapitell, statt an einem Pfosten zu enden.
