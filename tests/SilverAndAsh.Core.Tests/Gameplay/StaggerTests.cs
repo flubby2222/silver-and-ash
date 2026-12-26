@@ -461,7 +461,8 @@ public class StaggerTests
     [InlineData('T', "gorm")]
     public void An_attack_it_has_begun_runs_on_unchanged(char kind, string attack)
     {
-        // Whether a stagger breaks an attack off is the matter of issue #1087. Here a stagger longer than the attack changes nothing.
+        // The stagger alone, without the counter of issue #1087 (the world breaks the attack off, not the stagger): even one
+        // longer than the attack changes nothing.
         var (begins, isOver) = AttackOf(attack);
         var balance = attack == "warden blow" ? Lasting with { CryptWarden = Calm.CryptWarden } : Lasting;
         int Length(bool staggered)
@@ -490,8 +491,9 @@ public class StaggerTests
     }
 
     [Fact]
-    public void A_charged_blow_into_a_ghoul_s_wind_up_does_not_break_it_off()
+    public void A_charged_blow_into_a_ghoul_s_wind_up_breaks_it_off()
     {
+        // The rule since issue #1087 (before it, the blow still came in the same tick); all about it in CounterTests.
         var (world, ghoul) = Arena('G');
         while (!Aimed(world, ghoul, Melee).Any(e => e is GhoulWindUp))
         {
@@ -500,7 +502,7 @@ public class StaggerTests
         Assert.Single(Aimed(world, ghoul, PlayerInput.None), e => e is EnemyStaggered);
         var events = Wait(world, ghoul, Ticks(Balance.Default.Ghoul.WindUpTime) - 2);
         Assert.DoesNotContain(events, e => e is GhoulStruck);
-        Assert.Contains(Aimed(world, ghoul, PlayerInput.None), e => e is GhoulStruck);
+        Assert.DoesNotContain(Aimed(world, ghoul, PlayerInput.None), e => e is GhoulStruck);
     }
 
     [Theory]

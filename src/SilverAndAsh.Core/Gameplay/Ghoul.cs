@@ -326,8 +326,7 @@ public sealed class Ghoul : IEnemy
         switch (State)
         {
             case GhoulState.Chasing:
-                // It staggers (issue #1086): it does not come on and begins no blow. One it has begun is another state and
-                // runs on. Asked in here and not as a case of its own, so a rest that ends in a stagger comes past it too.
+                // It staggers (issue #1086): it does not come on and begins no blow. Asked in here and not as a case of its own, so a rest that ends in a stagger comes past it too.
                 if (Stagger.IsActive)
                 {
                     Stand(level, obstacles);
@@ -386,13 +385,23 @@ public sealed class Ghoul : IEnemy
     /// </summary>
     private void BeStunned(Level level, IReadOnlyList<CylinderBody> obstacles)
     {
-        if (State == GhoulState.WindingUp)
+        BreakOffBlow();
+        Stand(level, obstacles);
+    }
+
+    bool IEnemy.BreakOffAttack(ICollection<GameEvent> events) => BreakOffBlow();
+
+    // Drops the blow it is drawing back for; it chases again. False if it is not drawing back.
+    private bool BreakOffBlow()
+    {
+        if (State != GhoulState.WindingUp)
         {
-            State = GhoulState.Chasing;
-            _stateTicksLeft = 0;
+            return false;
         }
 
-        Stand(level, obstacles);
+        State = GhoulState.Chasing;
+        _stateTicksLeft = 0;
+        return true;
     }
 
     /// <summary>

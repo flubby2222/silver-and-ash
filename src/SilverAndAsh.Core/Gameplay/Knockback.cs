@@ -26,10 +26,12 @@ public sealed class Knockback
 
     /// <summary>
     /// A blow pushes the body: <paramref name="push"/> metres of the attack (<see cref="MeleeBalance.KnockbackAt"/>)
-    /// times <see cref="Factor"/>, along the flat <paramref name="direction"/>, over <paramref name="seconds"/>. A pull
+    /// times <see cref="Factor"/>, along the flat <paramref name="direction"/>, over <paramref name="seconds"/>. The body
+    /// takes at most the share <paramref name="atMost"/> of the push (its weight class, <see cref="WeightBalance"/>). A pull
     /// (the whip) goes to a set place and so uses <see cref="Start"/> as it is.
     /// </summary>
-    public void Blow(Vector3 direction, float push, float seconds) => Start(direction, push * Factor, seconds);
+    public void Blow(Vector3 direction, float push, float seconds, float atMost = float.PositiveInfinity) =>
+        Start(direction, push * MathF.Min(Factor, atMost), seconds);
 
     /// <summary>True while the push lasts.</summary>
     public bool IsActive => _ticksLeft > 0;

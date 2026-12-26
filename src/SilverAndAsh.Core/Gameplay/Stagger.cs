@@ -2,8 +2,8 @@ namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
 /// The stagger of one enemy (issue #1086): a charged melee blow stops it in its tracks for a moment. While it lasts the
-/// enemy does not come on and begins nothing new; an attack it has already begun runs on (whether that breaks off is the
-/// matter of issue #1087). After it comes a time of grace in which nothing staggers it again, so it is never held in a
+/// enemy does not come on and begins nothing new. A stagger into an announced attack is a counter (issue #1087): the world
+/// breaks the attack off (<see cref="IEnemy.BreakOffAttack"/>); any other attack under way runs on. After it comes a time of grace in which nothing staggers it again, so it is never held in a
 /// loop. The enemy asks <see cref="IsActive"/>; the world decides when it starts and counts it down once a tick.
 /// </summary>
 public sealed class Stagger

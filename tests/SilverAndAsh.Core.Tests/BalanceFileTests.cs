@@ -869,6 +869,34 @@ public class BalanceFileTests
             result.Balance.Stagger);
     }
 
+    [Fact]
+    public void The_values_of_the_counter_are_read_and_0_is_no_push()
+    {
+        // Issue #1087: balance.json promises 0 for each of the three pushes, and the warden's factor reaches it.
+        var result = BalanceFile.Parse("""
+            { "counter": { "knockback": 0, "knockbackTime": 0.4 }, "weight": { "heavyKnockbackMax": 0 }, "cryptWarden": { "knockbackFactor": 0 } }
+            """);
+
+        Assert.Empty(result.Warnings);
+        Assert.Equal(new CounterBalance { Knockback = 0f, KnockbackTime = 0.4f }, result.Balance.Counter);
+        Assert.Equal(0f, result.Balance.Weight.KnockbackMax(WeightClass.Heavy));
+        Assert.Equal(0f, new CryptWarden(1, Vector3.Zero, balance: result.Balance).Knockback.Factor);
+    }
+
+    [Theory]
+    [InlineData("""{ "counter": { "knockback": -1 } }""", "counter.knockback")]
+    [InlineData("""{ "counter": { "knockbackTime": 0 } }""", "counter.knockbackTime")]
+    [InlineData("""{ "counter": { "knockbackTime": 5.5 } }""", "counter.knockbackTime")]
+    [InlineData("""{ "weight": { "heavyKnockbackMax": -0.1 } }""", "weight.heavyKnockbackMax")]
+    [InlineData("""{ "cryptWarden": { "knockbackFactor": -1 } }""", "cryptWarden.knockbackFactor")]
+    public void A_counter_value_out_of_its_range_falls_back_to_its_standard(string json, string name)
+    {
+        var result = BalanceFile.Parse(json);
+
+        Assert.Equal(Balance.Default, result.Balance);
+        Assert.Contains(result.Warnings, w => w.Contains(name));
+    }
+
     [Theory]
     [InlineData("seconds", "0")]
     [InlineData("seconds", "-0.5")]

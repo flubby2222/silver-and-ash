@@ -95,6 +95,14 @@ public sealed record MeleePulled(int TargetId, int PlayerId, WeaponKind Weapon, 
 public sealed record EnemyStaggered(int TargetId, int PlayerId, WeaponKind Weapon) : GameEvent;
 
 /// <summary>
+/// A counter (issue #1087): the stagger of enemy <paramref name="TargetId"/> by player <paramref name="PlayerId"/> with the
+/// melee weapon <paramref name="Weapon"/> came while it announced an attack - the attack is broken off and the enemy hurled
+/// back. Once per counter, right after its <see cref="EnemyStaggered"/>; <see cref="GameEvent.Place"/> is where the enemy was
+/// then. Nothing is heard or drawn from it yet.
+/// </summary>
+public sealed record EnemyCountered(int TargetId, int PlayerId, WeaponKind Weapon) : GameEvent;
+
+/// <summary>
 /// Player <paramref name="PlayerId"/> fired the ranged weapon <paramref name="Weapon"/> (the pistol unless said
 /// otherwise) from <paramref name="Origin"/> (the eyes) in <paramref name="Direction"/> - with consecrated ammunition if
 /// <paramref name="Consecrated"/>. The shooter hears it in the middle, every other player from where it was fired

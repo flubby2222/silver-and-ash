@@ -310,7 +310,8 @@ public sealed class Bat : IEnemy
         var target = _target!;
         switch (State)
         {
-            // It staggers (issue #1086): it hangs still in the air and begins nothing. A spit it already glows for still comes.
+            // It staggers (issue #1086): it hangs still in the air and begins nothing. A spit it already glows for still
+            // comes, unless the stagger was a counter (issue #1087): then it glows no more.
             case BatState.Circling when Stagger.IsActive:
                 if (_spitWarned)
                 {
@@ -351,18 +352,29 @@ public sealed class Bat : IEnemy
     /// </summary>
     private void BeStunned()
     {
-        if (_spitWarned)
-        {
-            _spitWarned = false;
-            _spitTicksLeft = _spitWindUpTicks;
-        }
-
+        BreakOffSpit();
         State = State switch
         {
             BatState.Screeching => BatState.Circling,
             BatState.Diving => BatState.Rising,
             _ => State,
         };
+    }
+
+    // Only the spit it glows red for (issue #1087): a screech and a dive run on, as before.
+    bool IEnemy.BreakOffAttack(ICollection<GameEvent> events) => BreakOffSpit();
+
+    // Drops the spit it glows for; it will be announced anew, with its full warning. False if it does not glow.
+    private bool BreakOffSpit()
+    {
+        if (!_spitWarned)
+        {
+            return false;
+        }
+
+        _spitWarned = false;
+        _spitTicksLeft = _spitWindUpTicks;
+        return true;
     }
 
     /// <summary>

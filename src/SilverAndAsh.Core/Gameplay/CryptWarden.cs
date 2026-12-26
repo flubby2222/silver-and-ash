@@ -68,6 +68,7 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
 
         balance ??= Balance.Default;
         _values = balance.CryptWarden;
+        Knockback = new Knockback(_values.KnockbackFactor);
         _chill = balance.StatusEffects.GraveChill;
         _experience = balance.Experience.CryptWarden;
         _corpseTicks = SimulationClock.SecondsToTicks(_values.CorpseTime);
@@ -146,8 +147,15 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
     /// <summary>Where it is drawn: its position, sunk into the floor while it is hidden or rising.</summary>
     public Vector3 ShownPosition => Position + Emergence.Offset;
 
-    /// <summary>It stands firm: a heavy blow or a pull does not move it.</summary>
-    public Knockback? Knockback => null;
+    /// <summary>
+    /// A push from a heavy blow or a counter (issue #1087): it is heavy and only slides a little. Its blow and its ring run on
+    /// meanwhile - their warning always has the same length. It stands firm against the pull of the whip.
+    /// </summary>
+    public Knockback Knockback { get; }
+
+    Knockback? IEnemy.Knockback => Knockback;
+
+    bool IEnemy.CanBePulled => false;
 
     public bool IsHittable => !IsDead && Emergence.IsPresent;
 
@@ -292,8 +300,8 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
 
     private void Advance(Level level, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
     {
-        // It staggers (issue #1086): it does not come on and begins neither a blow nor its ring. What it has begun runs on.
-        if (Stagger.IsActive)
+        // It staggers (issue #1086) or slides (issue #1087): it does not come on and begins neither a blow nor its ring.
+        if (Stagger.IsActive || Knockback.IsActive)
         {
             Stand(level, obstacles);
             return;
@@ -354,14 +362,24 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
     // Stunned (issue #509): it stands still; a blow it draws back for breaks off and no blow comes.
     private void BeStunned(Level level, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
     {
-        SayRingBroken(events);
-        if (State is CryptWardenState.WindingUp or CryptWardenState.WindingUpRing)
+        BreakOffAttack(events);
+        Stand(level, obstacles);
+    }
+
+    bool IEnemy.BreakOffAttack(ICollection<GameEvent> events) => BreakOffAttack(events);
+
+    // Drops the blow it draws back for or the ring it announces; it advances again. False if it announces neither.
+    private bool BreakOffAttack(ICollection<GameEvent> events)
+    {
+        if (State is not (CryptWardenState.WindingUp or CryptWardenState.WindingUpRing))
         {
-            State = CryptWardenState.Advancing;
-            _stateTicksLeft = 0;
+            return false;
         }
 
-        Stand(level, obstacles);
+        SayRingBroken(events);
+        State = CryptWardenState.Advancing;
+        _stateTicksLeft = 0;
+        return true;
     }
 
     private bool CanSee(Level level, Player player) =>
@@ -398,7 +416,12 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
         Move(level, Facing * (_values.Speed * GraveChill.Pace(Status, _chill)), obstacles);
     }
 
-    private void Stand(Level level, IReadOnlyList<CylinderBody> obstacles) => Move(level, Vector3.Zero, obstacles);
+    // It does not walk; a push still moves it (the only place where it does, once a tick).
+    private void Stand(Level level, IReadOnlyList<CylinderBody> obstacles)
+    {
+        Move(level, Knockback.Velocity, obstacles);
+        Knockback.Tick();
+    }
 
     private void Move(Level level, Vector3 flatVelocity, IReadOnlyList<CylinderBody> obstacles) =>
         (Position, Velocity) = _steering.Walk(level, Position, Velocity, flatVelocity, obstacles);
