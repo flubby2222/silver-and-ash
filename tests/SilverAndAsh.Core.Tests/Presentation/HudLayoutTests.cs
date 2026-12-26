@@ -334,12 +334,12 @@ public class HudLayoutTests
         Assert.Equal((canvas.Width - gap, gap), (Body("frame_currency").Right, Body("frame_currency").Y));
         Assert.Equal(canvas.Width - gap, Body("frame_weapon_3").Right);
 
-        // Middle: centred (within the half pixel of an odd difference); the boss the spacing below the top edge, centred
-        // unless the life bar reaches that far - then the spacing right of it (issue #435).
+        // Middle: centred (within the half pixel of an odd difference); the boss's lance (issue #1711) as design A draws it,
+        // 11 lines below the top edge, centred unless the life bar reaches that far - then the spacing right of it (issue #435).
         Assert.InRange(Body("frame_stamina").X + Body("frame_stamina").Right - canvas.Width, -1, 0);
-        var bossCentred = (canvas.Width - Body("frame_boss").Width) / 2;
-        Assert.Equal(Math.Max(bossCentred, Body("frame_life").Right + gap), Body("frame_boss").X);
-        Assert.Equal(gap, Body("frame_boss").Y);
+        var lance = Lance(picture);
+        Assert.Equal(Math.Max((canvas.Width - lance.Width) / 2, Body("frame_life").Right + gap), lance.X);
+        Assert.Equal(11, lance.Y);
     }
 
     [Fact]
@@ -415,6 +415,13 @@ public class HudLayoutTests
         {
             foreach (var frame in picture.Parts.Where(part => part.Name.StartsWith("frame_", StringComparison.Ordinal)))
             {
+                if (frame.Name == "frame_boss")
+                {
+                    // Issue #1711: a setting around the glass of the boss's lance; his name stands below it, not inside.
+                    AssertLanceHoldsItsGlass(picture, canvas);
+                    continue;
+                }
+
                 var ground = Layout.BodyOf(frame).Inset(HudLayout.Rim);
                 // The end of the lance and its rivets (issue #1630) are frame ornament, not contents.
                 var contents = picture.Parts.Where(part => !part.Name.StartsWith("frame_", StringComparison.Ordinal)
@@ -568,7 +575,10 @@ public class HudLayoutTests
         Assert.DoesNotContain(calm.Parts, part => part.Name.StartsWith("boss", StringComparison.Ordinal) || part.Name == "frame_boss");
         Assert.DoesNotContain(calm.Texts, text => text.Text == Gorm.Name);
         Assert.Single(fight.Texts, text => text.Text == Gorm.Name);
-        Assert.Equal((int)MathF.Round(Parts["boss_full"].Width * 0.25f), Single(fight, "boss_full").Width);
+        // A quarter of the glass is lit (issue #1711: on the design canvas the lance is 338 columns wide), all in the shaft.
+        Assert.Equal(338, Lance(fight).Width);
+        Assert.Equal((int)MathF.Round(338 * 0.25f), Single(fight, "boss_bar_full").Width);
+        Assert.DoesNotContain(fight.Parts, part => part.Name == "boss_cap_full");
     }
 
     [Fact]
@@ -974,15 +984,18 @@ public class HudLayoutTests
         // a spacing left of where the centred boss starts on 16:10, so the boss is not pushed right (issue #435 pushed it by 28 pixels).
         static HudRect Body(HudPicture picture, string name) => Layout.BodyOf(Single(picture, name));
         var fight = Calm() with { Boss = new HudBoss(Gorm.Name, 0.5f), MaxLife = Balance.Default.Boons.HealthCap + extra };
-        var bossWidth = Parts["frame_boss"].Body.Width;
 
+        // Issue #1711: the boss is a lance as wide as the room there is, on the narrowest canvas at its least.
         var narrow = Arrange(fight, canvas: HudCanvas.For(HudCanvas.MinimumWidth));
-        Assert.Equal((HudCanvas.MinimumWidth - bossWidth) / 2, Body(narrow, "frame_boss").X);
-        Assert.True(Body(narrow, "frame_life").Right + HudLayout.Spacing <= Body(narrow, "frame_boss").X,
-            $"The life frame ends at {Body(narrow, "frame_life").Right}, the boss starts at {Body(narrow, "frame_boss").X}.");
+        var lance = Lance(narrow);
+        Assert.Equal(HudLayout.BossNarrowest, lance.Width);
+        Assert.Equal((HudCanvas.MinimumWidth - lance.Width) / 2, lance.X);
+        Assert.True(Body(narrow, "frame_life").Right + HudLayout.Spacing <= lance.X,
+            $"The life frame ends at {Body(narrow, "frame_life").Right}, the boss starts at {lance.X}.");
 
         var wide = Arrange(fight, canvas: Design);
-        Assert.Equal((Design.Width - bossWidth) / 2, Body(wide, "frame_boss").X);
+        Assert.Equal(RoomForTheLance(Design), Lance(wide).Width);
+        Assert.Equal((Design.Width - Lance(wide).Width) / 2, Lance(wide).X);
     }
 
     [Fact]
@@ -1006,12 +1019,12 @@ public class HudLayoutTests
         var pictureWidth = PictureWidth.For(windowWidth, windowHeight, CameraFrame.PictureHeight);
         var canvas = HudCanvas.For(pictureWidth);
         var fight = Arrange(Calm() with { Boss = new HudBoss(Gorm.Name, 0.5f) }, canvas: canvas);
-        var frame = Layout.Bounds(Single(fight, "frame_boss"));
+        var bossEnd = LowestOfTheBoss(fight);   // issue #1711: the name stands under the bar
 
         // Placed in the window as the HUD is drawn: the canvas over the letterboxed picture.
         var screen = Letterbox.Fit(pictureWidth, CameraFrame.PictureHeight, windowWidth, windowHeight);
         var zoom = screen.Width / canvas.Width;
-        var frameEnd = screen.Y + (frame.Bottom * zoom);
+        var frameEnd = screen.Y + (bossEnd * zoom);
         var top = ClipNoticeLayout.Top(Layout, pictureWidth, CameraFrame.PictureHeight, windowWidth, windowHeight);
 
         Assert.InRange((float)top, frameEnd, frameEnd + (HudLayout.Spacing * zoom) + 1f);
@@ -1030,9 +1043,8 @@ public class HudLayoutTests
         var pictureWidth = PictureWidth.For(windowWidth, windowHeight, CameraFrame.PictureHeight);
         var canvas = HudCanvas.For(pictureWidth);
         var fight = Arrange(Calm() with { Boss = new HudBoss(Gorm.Name, 0.5f) }, canvas: canvas);
-        var frame = Layout.Bounds(Single(fight, "frame_boss"));
         var screen = Letterbox.Fit(pictureWidth, CameraFrame.PictureHeight, windowWidth, windowHeight);
-        var frameEnd = screen.Y + (frame.Bottom * (screen.Width / canvas.Width));
+        var frameEnd = screen.Y + (LowestOfTheBoss(fight) * (screen.Width / canvas.Width));
 
         var top = ClipNoticeLayout.SoundPackTop(
             Layout, pictureWidth, CameraFrame.PictureHeight, windowWidth, windowHeight, clipNoticeShown);
@@ -1408,6 +1420,37 @@ public class HudLayoutTests
                 : (2 * block.Y) + block.Height - ((2 * ground.Y) + ground.Height);
             Assert.True(Math.Abs(across) <= 1, $"{what}: {block} is {across / 2.0} off the middle of {ground}");
         }
+    }
+
+    // The boss's lance (issue #1711), from the tip of its frame to the tip of its pointed end.
+    private static HudRect Lance(HudPicture picture)
+    {
+        var frame = Layout.BodyOf(Single(picture, "frame_boss"));
+        return new HudRect(frame.X, frame.Y, Layout.Bounds(Single(picture, "boss_end")).Right - frame.X, frame.Height);
+    }
+
+    // Issue #1711: the lance takes the canvas less the room of its neighbours on either side, within its least and most.
+    private static int RoomForTheLance(HudCanvas canvas) =>
+        Math.Clamp(canvas.Width - (2 * HudLayout.BossClear), HudLayout.BossNarrowest, HudLayout.BossWidest);
+
+    // The line under everything of the boss: his lance with its frame, and his name below it.
+    private static int LowestOfTheBoss(HudPicture picture) => Math.Max(
+        Layout.Bounds(Single(picture, "frame_boss")).Bottom,
+        Layout.Bounds(Assert.Single(picture.Texts, text => text.Text == Gorm.Name)).Bottom);
+
+    // The glass fills the lance from tip to tip, the shaft running into the pointed cap without a gap, and the name stands
+    // under the middle of the lance.
+    private static void AssertLanceHoldsItsGlass(HudPicture picture, HudCanvas canvas)
+    {
+        var lance = Lance(picture);
+        var shaft = Layout.Bounds(Single(picture, "boss_bar_empty"));
+        var cap = Layout.Bounds(Single(picture, "boss_cap_empty"));
+        Assert.Equal((lance.X, cap.X, lance.Right), (shaft.X, shaft.Right, cap.Right));
+
+        var name = Layout.Bounds(Assert.Single(picture.Texts, text => text.Text == Gorm.Name));
+        var across = name.X + name.Right - (lance.X + lance.Right);
+        Assert.True(Math.Abs(across) <= 1, $"frame_boss on {canvas}: the name is {across / 2.0} off the middle of the lance {lance}");
+        Assert.Equal(lance.Bottom + HudLayout.BossNameUnder, name.Y);
     }
 
     private static void AssertCentredIn(HudRect frame, HudRect icon)

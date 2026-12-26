@@ -240,10 +240,11 @@ public sealed class HudLayout
     public int TopLeftBottom => Spacing - _parts["frame_shield"].Body.Y + _parts["frame_shield"].Height;
 
     /// <summary>
-    /// The line of the canvas the boss frame ends on, ornament and all: the same on every canvas, in a boss fight or not.
-    /// The notice after F9 starts under it (<see cref="ClipNoticeLayout"/>).
+    /// The line of the canvas the letters of the boss's name end on, under his bar: the same on every canvas, in a boss fight
+    /// or not. The notice after F9 starts under it (<see cref="ClipNoticeLayout"/>).
     /// </summary>
-    public int BossBottom => Spacing - _parts["frame_boss"].Body.Y + _parts["frame_boss"].Height;
+    public int BossBottom => _parts["frame_boss"].LayoutY + _parts["frame_boss"].Body.Y + _parts["frame_boss"].Body.Height
+        + BossNameUnder + _font.CapHeight;
 
     /// <summary>The rectangle a placed part covers.</summary>
     public HudRect Bounds(HudPlacedPart part) => new(part.X, part.Y, part.Width, _parts[part.Name].Height);
@@ -729,23 +730,84 @@ public sealed class HudLayout
         return string.Create(CultureInfo.InvariantCulture, $"{left}/{highest}");
     }
 
-    // Top middle, only in a boss fight: the boss's name above a thin bar of his health. Centred, but never left of
-    // `leftmost` - a long life bar pushes it right on a narrow canvas (issue #435).
+    /// <summary>
+    /// The boss's lance (issue #1711) takes the room between its neighbours: the canvas less this much on either side, which the
+    /// longest life bar stays short of, but never less than <see cref="BossNarrowest"/> and never more than <see cref="BossWidest"/>.
+    /// </summary>
+    public const int BossClear = 258;
+
+    /// <summary>The least columns of the boss's lance.</summary>
+    public const int BossNarrowest = 252;
+
+    /// <summary>The most columns of the boss's lance.</summary>
+    public const int BossWidest = 360;
+
+    /// <summary>
+    /// The least columns of glass lit while the boss lives: the frame's left tip lies over the first nine, so what is left of
+    /// his last health would be hidden behind it (the player's life bar keeps its left end lit for the same reason).
+    /// </summary>
+    public const int BossLeastLit = 12;
+
+    /// <summary>Lines between the boss's lance and his name.</summary>
+    public const int BossNameUnder = 3;
+
+    // Top middle, only in a boss fight (issue #1711): a lance pointed at both ends, put together from pieces that are only
+    // ever cut from the right (tools/hud/hud_boss.py), with his name under it. Its width depends on the canvas alone, so it
+    // never moves mid-fight. A longer life bar than any the game has would push it right instead of overlapping (issue #435).
     private void ArrangeBoss(Builder picture, HudBoss boss, HudCanvas canvas, int leftmost)
     {
-        var body = _parts["frame_boss"].Body;
-        var ground = picture.Frame("frame_boss", Math.Max((canvas.Width - body.Width) / 2, leftmost), Spacing).Inset(Rim);
-        var bar = _parts["boss_empty"];
-        var name = TextSize(boss.Name, 1);
-        var rows = Spread(ground.Y, ground.Height, [name.Height, bar.Height]);
+        var frame = _parts["frame_boss"];
+        var end = _parts["boss_end"];
+        var width = Math.Clamp(canvas.Width - (2 * BossClear), BossNarrowest, BossWidest);
+        var x = Math.Max((canvas.Width - width) / 2, leftmost);
+        var y = frame.LayoutY + frame.Body.Y;
+        var filled = boss.Health > 0f ? Math.Max((int)MathF.Round(width * boss.Health), BossLeastLit) : 0;
+        var trail = (int)MathF.Round(width * boss.Trail);
 
-        picture.Text(boss.Name, Spread(ground.X, ground.Width, [name.Width])[0], rows[0], 1, HudTextColor.Main);
-        var barX = Spread(ground.X, ground.Width, [bar.Width])[0];
-        picture.Part("boss_empty", barX, rows[1]);
-        var filled = (int)MathF.Round(_parts["boss_full"].Width * boss.Health);
-        if (filled > 0)
+        ArrangeBossGlass(picture, "empty", x, width, width);
+        if (trail > filled)
         {
-            picture.Part("boss_full", barX, rows[1], filled);
+            ArrangeBossGlass(picture, "flash", x, width, trail);
+        }
+
+        ArrangeBossGlass(picture, "full", x, width, filled);
+
+        // The frame lies over the glass, so the rivets at both tips stay whole.
+        picture.Part(frame.Name, x - frame.Body.X, frame.LayoutY, width - end.Width + frame.Body.X);
+        picture.Part(end.Name, x + width - end.Width, end.LayoutY);
+
+        // Quarters as tick marks with rivets above and below.
+        for (var quarter = 1; quarter <= 3; quarter++)
+        {
+            var at = width * quarter / 4;
+            var tick = _parts[at < filled ? "boss_tick_full" : "boss_tick_empty"];
+            picture.Part(tick.Name, x + at, tick.LayoutY);
+            foreach (var name in (ReadOnlySpan<string>)["boss_rivet_top", "boss_rivet"])
+            {
+                var rivet = _parts[name];
+                picture.Part(name, x + at - (rivet.Width / 2), rivet.LayoutY);
+            }
+        }
+
+        var text = TextSize(boss.Name, 1);
+        picture.Text(boss.Name, Spread(x, width, [text.Width])[0], y + frame.Body.Height + BossNameUnder, 1, HudTextColor.Main);
+    }
+
+    // One state of the boss's glass over `width` columns, lit from the left over `lit` of them: the shaft cut from the right,
+    // then the pointed cap.
+    private void ArrangeBossGlass(Builder picture, string state, int x, int width, int lit)
+    {
+        var shaft = _parts["boss_bar_" + state];
+        var cap = _parts["boss_cap_" + state];
+        var straight = width - cap.Width;
+        if (lit > 0)
+        {
+            picture.Part(shaft.Name, x, shaft.LayoutY, Math.Min(lit, straight));
+        }
+
+        if (lit > straight)
+        {
+            picture.Part(cap.Name, x + straight, shaft.LayoutY, Math.Min(lit - straight, cap.Width));
         }
     }
 
