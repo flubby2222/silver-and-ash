@@ -29,7 +29,7 @@ internal sealed class EscapeMemory
     private const float LeastGain = 0.1f;
 
     // A tick in which it moved less than this it did not run, in metres.
-    private const float LeastStep = 0.005f;
+    private const float LeastStep = 0.0005f;
 
     private readonly List<Vector3> _stood = [];
     private float _farthest;
