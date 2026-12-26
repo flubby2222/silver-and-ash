@@ -270,10 +270,12 @@ internal sealed class EnemySteering
         ColumnDetour.Around(level, position, BoxDetour.Around(level, position, point, _radius, _height, _stepHeight), _radius);
 
     /// <summary>
-    /// True if a prop it can go round (<see cref="ILevelSolid.WayRoundBox"/>, issue #1007) or a solid it can go into
-    /// (<see cref="ILevelSolid.Openings"/>: the mirrors of a teleporter, issue #1611) hides <paramref name="player"/> from
-    /// its <paramref name="eye"/>: a blow from here would only hit that, so it walks on instead of drawing back for one -
-    /// else nobody behind a chair or a mirror could ever be hit. Walls, columns and the staircase do not count.
+    /// True if a wall (issue #1681), a prop it can go round (<see cref="ILevelSolid.WayRoundBox"/>,
+    /// issue #1007) or a solid it can go into (<see cref="ILevelSolid.Openings"/>: the mirrors of a teleporter, issue #1611)
+    /// hides <paramref name="player"/> from its <paramref name="eye"/>: a blow from here would only hit that, so it walks on
+    /// instead of drawing back for one - else nobody behind the corner of a wall, a chair or a mirror could ever be hit.
+    /// It looks at the same points as the blow itself (<see cref="CanSee"/>), so the two never disagree about a corner the
+    /// line only grazes. Columns and the staircase do not count.
     /// </summary>
     public bool MustGoRoundTo(Level level, Vector3 position, Vector3 eye, Player player)
     {
@@ -283,6 +285,11 @@ internal sealed class EnemySteering
         for (var step = 1; step <= steps; step++)
         {
             var point = Vector3.Lerp(eye, player.EyePosition, (float)step / steps);
+            if (level.CellAt(point).IsSolid)
+            {
+                return true;
+            }
+
             var solids = level.SolidsAt(point.X, point.Z);
             for (var i = 0; i < solids.Count; i++)
             {
