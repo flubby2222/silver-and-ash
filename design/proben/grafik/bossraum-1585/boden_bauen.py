@@ -1,8 +1,8 @@
-"""Bodenstuecke zu Gorms Halle, Runde 4 (#1585): flach (hoechstens 3 cm), alle unter 400 Dreiecken, liegen auf dem Boden auf.
+"""Bodenstuecke zu Gorms Halle, Runden 4 bis 6 (#1585): flach (hoechstens 3 cm), alle unter 400 Dreiecken, liegen auf dem Boden auf.
 
   weg_1 .. weg_6      abgetretene Platten vom Tor (16, 2) zu Gorm (15, 25): heller, Fugen zugetreten, einzelne Risse
   boden_bruch(_b)     vor dem Einsturz: gesprungene, verkantete Platten ueber dunkler Erde
-  pfuetze_*, boden_nass(_b)   Wasser: in der Mitte unter zwei tropfenden Schlusssteinen (liegt auf dem Weg, 7 mm), am Einsturz,
+  pfuetze_*, boden_nass(_b)   feuchte Flecken (seit Runde 6 kein stehendes Wasser): in der Mitte unter zwei tropfenden Schlusssteinen (liegt auf dem Weg, 7 mm), am Einsturz,
                       am steinernen Abfluss und unter dem Wasserlauf bei z 5
   schlussstein_nass   feuchte Haut ueber dem Schlussstein, von dem es tropft
   boden_grab(_b)      Grabplatte, Kopf nach -x: ein lesbares Kreuz / glatt getreten und gesprungen
@@ -16,7 +16,6 @@ Aufruf aus der Wurzel des Repositorys (Namen nach -- sind wahlfrei):
     blender -b -t 2 --python-exit-code 1 --python design/proben/grafik/bossraum-1585/boden_bauen.py -- [name ...]
 """
 import importlib.util
-import json
 import math
 import os
 import sys
@@ -32,8 +31,6 @@ ST = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ST)
 KB, PB, PF, PM, W, PROPS = ST.KB, ST.PB, ST.PF, ST.PM, ST.W, ST.PROPS
 PALETTE = dict(PROPS.PALETTE, Stein=[tuple(c) for c in ST.PALETTE["Stein"]])
-with open(os.path.join(ST.WURZEL, "assets", "palette", "hauptpalette.json"), encoding="utf-8") as _f:
-    PALETTE["Eisen"] = [tuple(c) for r in json.load(_f)["akzent"] if r["name"] == "Eisen" for c in r["farben"]]
 PX, FUGE = 1 / 64, 2 / 64                                                  # FUGE: so weit bleibt ein Stueck von der Fugenmitte weg
 FLACH = 0.004
 STOLLEN = ("Stein", 6)
@@ -196,9 +193,13 @@ def gitter(t, x, z):
     t.setzen(schlitz, "Tiefe", 0)
 
 
+BAYER = np.array([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5])       # 4x4-Punktmuster der Fleckenschicht
+
+
 def wasser(x0, z0, x1, z1, flecken, seed, laeufe=(), abfluss=None, auf_weg=False, hoch=FLACH):
-    """Pfuetze in Weltmassen. flecken: Ellipsen (x, z, Halbachse x, Halbachse z), laeufe: Rinnsale (x, z, x, z, halbe Breite).
-    Nasser Stein mit ausgefranstem Rand, darin stehendes Wasser: dunkel und kuehl, Fugen scheinen durch, wenige Glanzstellen."""
+    """Feuchter Fleck in Weltmassen. flecken: Ellipsen (x, z, Halbachse x, Halbachse z), laeufe: Rinnsale (x, z, x, z, halbe Breite).
+    Dieselbe Rechnung wie die angenommenen Wasserlaeufe an der Wand (#1414, `stained` in schichten.glsl): Der Stein wird 1 bis 4
+    Stufen seiner eigenen Reihe dunkler, der Rand loest sich im 4x4-Punktmuster auf. Platten und Fugen bleiben sichtbar."""
     n = PROPS.Netz()
     n.gruppe("body")
     mx, mz = flicken(n, x0, z0, x1, z1, "wasser", hoch)
@@ -211,43 +212,29 @@ def wasser(x0, z0, x1, z1, flecken, seed, laeufe=(), abfluss=None, auf_weg=False
             s = np.where((x > links) & (x < links + 2 - 2 * FUGE), weg_stufe(x, z), boden(x, z))
         else:
             s = boden(x, z)
-        f = fuge(x, z)
-        e = np.full(t.n, 9.0)
-        klein = np.full(t.n, 9.0)                                             # Spritzer: nur nasser Stein, kein stehendes Wasser
+        v = np.full(t.n, -9.0)                                                # 1 in der Mitte, 0 am Rand, darunter trocken
+        tropfen = v.copy()                                                    # kleine Tropfstellen daneben: klarer Umriss
         for px, pz, a, b in flecken:
-            ziel = klein if min(a, b) < 0.15 else e
-            np.minimum(ziel, (np.hypot((x - px) / a, (z - pz) / b) - 1) * min(a, b), out=ziel)
+            ziel = tropfen if min(a, b) < 0.15 else v
+            np.maximum(ziel, np.minimum((1 - np.hypot((x - px) / a, (z - pz) / b)) * min(a, b) / 0.13, 1.35), out=ziel)
         for ax, az, bx, bz, breite in laeufe:
             t01 = np.clip(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2), 0, 1)
-            e = np.minimum(e, np.hypot(x - ax - t01 * (bx - ax), z - az - t01 * (bz - az)) - breite)
-        e = e + 0.13 * r2(x, z, 2.6, seed) + 0.05 * r2(x, z, 8.0, seed + 1) - 0.03 * (f < 0.045)
+            v = np.maximum(v, (breite - np.hypot(x - ax - t01 * (bx - ax), z - az - t01 * (bz - az))) / 0.17)
+        v = v + 0.95 * r2(x, z, 2.6, seed) + 0.55 * r2(x, z, 7.0, seed + 1)
+        v = np.maximum(v, tropfen + 0.30 * r2(x, z, 9.0, seed + 2)) + 0.12 * (fuge(x, z) < 0.045)     # die Fuge zieht Wasser
         frei = np.minimum(np.minimum(x - x0, 9.0 if x1 == 30 else x1 - x), np.minimum(z - z0, z1 - z)) - FUGE
-        e = np.maximum(e, 0.17 - frei)
-        nass, see = np.minimum(e, klein + 0.09) < 0.14, e < 0.0
-        s = np.where(nass, s - 2.0 - 0.8 * (e < 0.06), s)
-        t.setzen(None, "Stein", np.maximum(s, 2.0))
-        mitte = np.clip(-e / 0.30, 0, 1)
-        welle = r2(x * 0.42, z * 1.5, 3.4, seed + 2) + 0.35 * r2(x * 0.5, z * 1.6, 9.0, seed + 4) + 0.30 * mitte
-        rang = np.zeros(t.n)                                                  # 0 .. 1: gleicher Anteil Spiegelung in jeder Pfuetze
-        rang[see] = np.argsort(np.argsort(welle[see])) / max(1, see.sum())
-        t.setzen(see, "Stein", np.where(f < 0.035, 1.0, np.where(e < -0.10, 2.0, 3.0)))      # der Stein scheint durch
-        t.setzen(see & (e < -0.03) & (rang > 0.52), "Eisen", 1.0)
-        t.setzen(see & (e < -0.03) & (rang > 0.68), "Eisen", 2.0)                              # Spiegelung: kuehl, nur in Baendern
-        t.setzen(see & (e < -0.05) & (rang > 0.88), "Eisen", 3.0)
-        saum = r2(x, z, 4.0, seed + 3)
-        t.setzen((e < 0) & (e > -1.4 * PX) & (saum > -0.10), "Stein", 9.0 + 2.0 * (saum > 0.25))
-        zeile, spalte = np.floor(z / PX), np.floor(x / PX)
-        w = PM.zufall(zeile * 3.7 + np.floor((spalte + 5 * np.mod(zeile, 7)) / 6) * 11.3 + seed)
-        strich = (e < -0.05) & (rang > 0.66) & (np.mod(zeile + (w > 0.5), 3) == 0) & (w > 0.74)
-        t.setzen(strich, "Eisen", 4.0 + (w > 0.82) + (w > 0.91))
-        print("Eisen-Anteil am Wasser: %.0f %%" % (100 * np.mean((t.reihe == "Eisen")[see])))
+        v = np.minimum(v, frei / 0.14 - 0.35)
+        punkt = (BAYER[(np.mod(np.floor(z / PX), 4) * 4 + np.mod(np.floor(x / PX), 4)).astype(int)] + 0.5) / 16
+        w = v + 0.12 * auf_weg + (punkt - 0.5) * 0.3
+        dunkler = (w > -0.10) * 1 + (w > 0.02) + (w > 0.16) + (w > (0.38 if auf_weg else 0.60))
+        t.setzen(None, "Stein", np.maximum(np.round(s) - dunkler, 2.0))
         if abfluss:
             gitter(t, x - abfluss[0], z - abfluss[1])
     return n, {"wasser": maler}
 
 
 def schluss_nass():
-    """Feuchter Schlussstein, eine duenne Haut ueber dem vorhandenen: von hier tropft es in die Pfuetze darunter."""
+    """Feuchter Schlussstein, eine duenne Haut ueber dem vorhandenen: von hier tropft es auf den Fleck darunter."""
     bpy.ops.import_scene.gltf(filepath=os.path.join(ST.ZIEL, "schlussstein.glb"))
     obs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     stein = np.array(PALETTE["Stein"], float)
@@ -356,9 +343,12 @@ STUECKE = {"weg_%d" % (i + 1): (lambda i=i: weg(i)) for i in range(6)}
 STUECKE.update({
     "boden_bruch": lambda: bruch({(1, 0): 1, (2, 0): 1, (3, 1): 2, (1, 1): 2, (2, 1): 2, (2, 2): 1, (0, 2): 1, (1, 3): 1}, 5),
     "boden_bruch_b": lambda: bruch({(2, 1): 2, (3, 2): 1, (1, 2): 1, (3, 0): 1, (2, 3): 1}, 9),
-    "pfuetze_mitte": lambda: wasser(15, 10.5, 17, 13.5, [(16.02, 12.0, 0.60, 0.78), (15.62, 12.62, 0.28, 0.32), (16.5, 11.0, 0.12, 0.10)], 101, auf_weg=True, hoch=0.007),
-    "pfuetze_vorn": lambda: wasser(15, 19, 17, 21, [(16.0, 20.0, 0.46, 0.34), (15.62, 19.72, 0.20, 0.15), (16.55, 20.35, 0.10, 0.08)], 131, auf_weg=True, hoch=0.007),
-    "pfuetze_einsturz": lambda: wasser(26, 21, 28, 23, [(27.05, 21.9, 0.46, 0.60), (26.75, 22.3, 0.34, 0.26)], 212),
+    "pfuetze_mitte": lambda: wasser(15, 10.5, 17, 13.5, [(15.95, 12.0, 0.62, 0.52), (16.3, 11.5, 0.34, 0.40), (15.6, 12.6, 0.30, 0.26),
+                                                         (16.6, 12.55, 0.14, 0.12), (16.35, 12.95, 0.09, 0.10), (15.35, 11.4, 0.11, 0.09), (16.72, 12.1, 0.07, 0.07)],
+                                    101, auf_weg=True, hoch=0.007),
+    "pfuetze_vorn": lambda: wasser(15, 19, 17, 21, [(15.9, 20.05, 0.48, 0.36), (16.3, 19.75, 0.28, 0.22), (16.6, 20.4, 0.13, 0.11), (15.4, 19.5, 0.11, 0.10),
+                                                    (16.2, 20.62, 0.08, 0.08)], 131, auf_weg=True, hoch=0.007),
+    "pfuetze_einsturz": lambda: wasser(26, 21, 28, 23, [(27.1, 21.9, 0.50, 0.52), (26.7, 22.3, 0.34, 0.26), (27.6, 22.5, 0.13, 0.12), (26.45, 21.6, 0.10, 0.11)], 212),
     "boden_nass": lambda: wasser(28, 21, 30, 25, [(29.0, 23.25, 0.55, 0.62), (29.4, 22.5, 0.32, 0.45)], 171,
                                  [(30.0, 21.6, 29.4, 22.4, 0.10), (30.0, 24.6, 29.1, 23.7, 0.08)], abfluss=(28.75, 23.25)),
     "boden_nass_b": lambda: wasser(28, 4, 30, 6, [(29.35, 4.95, 0.50, 0.36), (28.8, 5.2, 0.26, 0.20)], 191, [(30.0, 5.0, 29.4, 5.0, 0.16)]),

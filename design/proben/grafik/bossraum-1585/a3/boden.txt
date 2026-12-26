@@ -15,7 +15,7 @@ model ../modelle/boden_bruch.glb 27 0 20 0
 model ../modelle/boden_bruch_b.glb 28 0 17 0
 prop ../modelle/boden_splitter.glb 25.3 0 18.4 20
 prop ../modelle/boden_splitter.glb 21.4 0 28.7 200
-# Wasser (Runde 5). Von zwei Schlusssteinen im Mittelgang tropft es: feuchte Haut am Stein, darunter die Pfuetze auf dem Weg
+# Feuchte Flecken (Runde 6). Von zwei Schlusssteinen im Mittelgang tropft es: feuchte Haut am Stein, darunter der Fleck auf dem Weg
 model ../modelle/schlussstein_nass.glb 16 4.25 12 0
 model ../modelle/schlussstein_nass.glb 16 4.25 20 0
 model ../modelle/pfuetze_mitte.glb 16 0 12 0
