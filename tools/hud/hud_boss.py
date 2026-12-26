@@ -2,7 +2,7 @@
 
 Aufruf (nach hud_arkade.py):
   "D:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe" --background --python tools/hud/hud_boss.py \
-      -- <Ausgabeordner> [--variante A|B]
+      -- <Ausgabeordner> [--variante A|B]   (der Ausgabeordner zuerst; "assets" = Einbau)
 
 A: die Lanze des Spielers, symmetrisch, breit, mit schmaler Silberfassung.
 B: dieselbe Lanze, in der Mitte Gorms Gitterhelm als Silberrelief (er teilt das Glas in zwei Fenster), die Spitzen an Ketten,
@@ -11,6 +11,9 @@ Die Teile heissen frame_boss (der lange Rahmen, body = die Lanze) und boss_*; da
 zusammen, die es nur von rechts beschneidet (wie den des Spielers), und liest die Lagen aus layoutX/Y: Spitze der Lanze =
 frame_boss.layoutX + body.x, die Ketten haengen mit dieser Spalte an den Spitzen. Ohne Ausgabeordner schreibt das Skript nach
 assets/hud (Einbau).
+
+Eingebaut ist A. HudLayout setzt nur A zusammen; der Aufbau fuer Helm und Ketten (B) liegt in
+design/proben/grafik/gorm-balken-1711/einbau.patch.
 """
 import math
 import os
@@ -25,6 +28,7 @@ import hud_lanze as L  # noqa: E402
 from hud_lanze import M, render  # noqa: E402
 
 L.MARK = "tools/hud/hud_boss.py"
+OLD = ("boss_empty", "boss_full")   # der rechteckige Balken vor #1711 (hud_teile.py), archiviert unter design/archiv/
 
 VARIANT = sys.argv[sys.argv.index("--variante") + 1] if "--variante" in sys.argv else "A"
 
@@ -235,7 +239,7 @@ def parts():
 def main():
     listed = parts()
     for atlas_name, factor in (("hud_parts", 1), ("hud_parts_x2", 2)):
-        L.append(atlas_name, factor, [(name, box, make(factor), body) for name, box, make, body in listed])
+        L.append(atlas_name, factor, [(name, box, make(factor), body) for name, box, make, body in listed], drop=OLD)
 
 
 if __name__ == "__main__":
