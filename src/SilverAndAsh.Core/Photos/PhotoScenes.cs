@@ -150,7 +150,35 @@ public static class PhotoScenes
             studio => new PhotoSetup(studio.AtStartTeleporter(sealBossGate: false)) { Menu = PhotoMenu.Travel }),
         new("menu-travel-sealed", "The destination choice with the boss-gate room sealed: its mark grey, no Travel (issue #480).",
             studio => new PhotoSetup(studio.AtStartTeleporter(sealBossGate: true)) { Menu = PhotoMenu.Travel }),
+        new("menu-travel-seed14", "The destination choice on the level of seed 14, where \"Midway Hall\" lay over the legend (issue #1606).",
+            studio => new PhotoSetup(studio.AtStartTeleporterOfSeed(14)) { Menu = PhotoMenu.Travel }),
+        new("menu-travel-seed23", "The destination choice on the level of seed 23, where one name lay over \"Boss Gate\" (issue #1606).",
+            studio => new PhotoSetup(studio.AtStartTeleporterOfSeed(23)) { Menu = PhotoMenu.Travel }),
     ];
+
+    // The player in the middle of a combat room: the first tick seals it (issue #980).
+    private static GameWorld InCombatRoom(GameWorld world)
+    {
+        var (x, z) = PlacementMath.MiddleCell([.. world.Rooms.First(room => room.Kind == RoomKind.Combat).Cells]);
+        world.Player.PlaceAt(world.Level.CellCenter(x, z));
+        return world;
+    }
+
+    // Every room on the map and every teleporter found (issue #980).
+    private static GameWorld TeleportersFound(GameWorld world)
+    {
+        foreach (var room in world.Rooms)
+        {
+            room.Discover();
+        }
+
+        foreach (var teleporter in world.Teleporters)
+        {
+            teleporter.Unlock();
+        }
+
+        return world;
+    }
 
     // The doors in a bare hall and in the level, the cracked walls and the boss portal.
     private static PhotoScene[] DoorAndWallScenes() =>
@@ -784,6 +812,16 @@ public static class PhotoScenes
             }),
         new("map-doors", "The map page with the whole level discovered: wooden doors, the iron door and the locked iron door each with its own sign (issue #1488).",
             studio => new PhotoSetup(studio.MappedRun())
+            {
+                Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Map : null },
+            }),
+        new("map-travel", "The map page with every teleporter found: their marks, names and the Travel button (issue #980).",
+            studio => new PhotoSetup(TeleportersFound(studio.MappedRun()))
+            {
+                Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Map : null },
+            }),
+        new("map-travel-sealed", "The map page in a sealed combat room: the teleporters greyed, the line says why not (issue #980).",
+            studio => new PhotoSetup(InCombatRoom(TeleportersFound(studio.MappedRun())))
             {
                 Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Map : null },
             }),
