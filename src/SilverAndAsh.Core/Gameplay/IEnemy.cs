@@ -43,6 +43,12 @@ internal interface IEnemy : ITarget
     StatusEffects Status { get; }
 
     /// <summary>
+    /// Its stagger from a charged melee blow (issue #1086); the world starts it and counts it down every tick, the enemy only
+    /// asks whether it staggers. How long: its row in <see cref="WeightClasses"/>.
+    /// </summary>
+    Stagger Stagger { get; }
+
+    /// <summary>
     /// Where it is drawn (issue #506: the status display follows it): sunk into the floor or the ceiling while it is
     /// hidden or coming out; an enemy that never hides (Gorm) is drawn where it is.
     /// </summary>

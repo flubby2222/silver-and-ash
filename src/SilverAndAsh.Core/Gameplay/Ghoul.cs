@@ -95,6 +95,9 @@ public sealed class Ghoul : IEnemy
     /// <summary>The status effects it carries (issue #504), e.g. Marked.</summary>
     public StatusEffects Status { get; } = new();
 
+    /// <summary>Its stagger from a charged melee blow (issue #1086).</summary>
+    public Stagger Stagger { get; } = new();
+
     /// <summary>Its crawling speed in m/s (for drawing: how fast the arms move).</summary>
     public float Speed => _ghoul.Speed;
 
@@ -325,6 +328,14 @@ public sealed class Ghoul : IEnemy
         switch (State)
         {
             case GhoulState.Chasing:
+                // It staggers (issue #1086): it does not come on and begins no blow. One it has begun is another state and
+                // runs on. Asked in here and not as a case of its own, so a rest that ends in a stagger comes past it too.
+                if (Stagger.IsActive)
+                {
+                    Stand(level, obstacles);
+                    break;
+                }
+
                 if (InReach(target) && !_steering.MustGoRoundTo(level, Position, Eye, target))
                 {
                     // Commit to a direction: the blow goes where it faces now. Stepping aside or away helps.

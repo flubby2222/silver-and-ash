@@ -155,7 +155,7 @@ internal sealed class ScreenPainter
         var hintsShown = WorldHintRules.MayShow(frozen, state.BoonOpen, session.Player.Menu.IsOpen, travelWindow.IsOpen);
         if (!frozen)
         {
-            session.EquipmentCard.Draw(hud, session.GameWorld, session.Player, picture.Width, picture.Height, hintsShown);
+            session.EquipmentCard.Draw(hud, session.GameWorld, session.Player, session.HeldBlows, picture.Width, picture.Height, hintsShown);
         }
 
         if (hintsShown)
@@ -164,7 +164,7 @@ internal sealed class ScreenPainter
 
             // The travel hint only where F offers nothing, so the two never share the line.
             var target = session.GameWorld.InteractionTarget(session.Player);
-            InteractionPrompt.Draw(session.GameWorld, session.Player, target);
+            InteractionPrompt.Draw(session.GameWorld, session.Player, session.HeldBlows.Hides(target) ? null : target);
             if (target is null && session.GameWorld.TeleporterUnder(session.Player) is not null)
             {
                 TravelWindow.DrawHint();

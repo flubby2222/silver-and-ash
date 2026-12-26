@@ -445,6 +445,12 @@ public class BalanceFileTests
     [InlineData("""{ "statusEffects": { "graveChill": { "slow": 1 } } }""", "statusEffects.graveChill.slow")]
     [InlineData("""{ "statusEffects": { "graveChill": { "slow": 1.5 } } }""", "statusEffects.graveChill.slow")]
     [InlineData("""{ "statusEffects": { "stun": { "seconds": 5.5 } } }""", "statusEffects.stun.seconds")]
+    [InlineData("""{ "stagger": { "light": { "seconds": 5.5 } } }""", "stagger.light.seconds")]
+    [InlineData("""{ "stagger": { "light": { "graceSeconds": 61 } } }""", "stagger.light.graceSeconds")]
+    [InlineData("""{ "stagger": { "heavy": { "seconds": 5.5 } } }""", "stagger.heavy.seconds")]
+    [InlineData("""{ "stagger": { "heavy": { "graceSeconds": 61 } } }""", "stagger.heavy.graceSeconds")]
+    [InlineData("""{ "stagger": { "boss": { "seconds": 5.5 } } }""", "stagger.boss.seconds")]
+    [InlineData("""{ "stagger": { "boss": { "graceSeconds": 61 } } }""", "stagger.boss.graceSeconds")]
     [InlineData("""{ "statusEffects": { "stun": { "gormSlow": 1.5 } } }""", "statusEffects.stun.gormSlow")]
     [InlineData("""{ "statusEffects": { "leech": { "share": 1.01 } } }""", "statusEffects.leech.share")]
     [InlineData("""{ "statusEffects": { "leech": { "share": 3 } } }""", "statusEffects.leech.share")]
@@ -825,6 +831,42 @@ public class BalanceFileTests
 
         Assert.Equal(new GraveChillBalance { Slow = 0.5f, Seconds = 4f }, result.Balance.StatusEffects.GraveChill);
         Assert.Empty(result.Warnings);
+    }
+
+    [Theory]
+    [InlineData("light", "seconds", "0")]
+    [InlineData("heavy", "seconds", "-0.5")]
+    [InlineData("boss", "graceSeconds", "0")]   // without a time of grace he could be held in a loop
+    [InlineData("light", "graceSeconds", "-1")]
+    public void A_stagger_value_of_zero_or_below_falls_back_to_its_standard(string weight, string name, string value)
+    {
+        // Issue #1086.
+        var result = BalanceFile.Parse($$"""{ "stagger": { "{{weight}}": { "{{name}}": {{value}} } } }""");
+
+        Assert.Equal(Balance.Default, result.Balance);
+        Assert.Contains(result.Warnings, w => w.Contains($"stagger.{weight}.{name}"));
+    }
+
+    [Fact]
+    public void The_stagger_of_every_class_can_be_set_in_the_file()
+    {
+        // Issue #1086: the seconds must stay adjustable afterwards.
+        var result = BalanceFile.Parse("""
+            { "stagger": {
+                "light": { "seconds": 0.4, "graceSeconds": 2 },
+                "heavy": { "seconds": 0.7, "graceSeconds": 2.5 },
+                "boss": { "seconds": 1, "graceSeconds": 3 } } }
+            """);
+
+        Assert.Empty(result.Warnings);
+        Assert.Equal(
+            new StaggerBalance
+            {
+                Light = new StaggerStep { Seconds = 0.4f, GraceSeconds = 2f },
+                Heavy = new StaggerStep { Seconds = 0.7f, GraceSeconds = 2.5f },
+                Boss = new StaggerStep { Seconds = 1f, GraceSeconds = 3f },
+            },
+            result.Balance.Stagger);
     }
 
     [Theory]

@@ -51,6 +51,13 @@ door-boss | ticks 1 menu None ----- | A boss door 6 m away in a bare hall, close
 door-boss-half | ticks 600 menu None ----S | A boss door 6 m away, opened by the player, halfway through its swing (issue #245).
 door-boss-open | ticks 600 menu None ----S | A boss door 6 m away, opened by the player and fully swung open (issue #245).
 door-boss-10m | ticks 1 menu None ----- | A boss door 10 m away in a bare hall, closed: can its kind still be told apart (issue #245)?
+door-iron-behind | ticks 1 menu None ----- | A padlockless iron door from the treasure room's side, 4 m away, closed (issue #1574).
+door-iron-behind-open | ticks 600 menu None ----S | A padlockless iron door from the treasure room's side, 4 m away, fully swung open into the straight niche (issue #1574).
+door-iron-grate-behind | ticks 600 menu None ----S | A shut padlockless iron door from the treasure room's side, 4 m away, its grate all the way down: does it show beside the head of the leaf (issue #1574)?
+door-level-iron | ticks 1 menu None ----- | An iron door as the generator placed it, from the corridor, closed (issue #1574).
+door-level-iron-open | ticks 600 menu None ----S | The same iron door from the corridor, open into the treasure room (issue #1574).
+door-level-iron-treasure | ticks 1 menu None ----- | The same iron door from the treasure room, closed: the straight niche (issue #1574).
+door-level-iron-treasure-open | ticks 600 menu None ----S | The same iron door from the treasure room, open (issue #1574).
 door-cracked | ticks 1 menu None ----- | A cracked wall 6 m away in a bare hall: only its fine cracks give it away (issue #245).
 cracked-wall-2m | ticks 1 menu None ----- | The first cracked wall of level 0 from 2 m, outside the secret room (issue #246).
 cracked-wall-4m | ticks 1 menu None ----- | The first cracked wall of level 0 from 4 m (issue #246).
@@ -292,6 +299,16 @@ portcullis-half-far | ticks 312 menu None ----- | The portcullis of the showroom
 portcullis-open-room | ticks 10 menu None ----- | The portcullis of the showroom open, seen from room (issue #540).
 portcullis-open-closet | ticks 10 menu None ----- | The portcullis of the showroom open, seen from closet (issue #540).
 portcullis-open-far | ticks 10 menu None ----- | The portcullis of the showroom open, seen from far (issue #540).
+exhibit-door-merchant-closed | ticks 390 menu None ----- | The merchant door of the showroom closed, seen from the room (issue #1574).
+exhibit-door-merchant-half | ticks 510 menu None ----- | The merchant door of the showroom half, seen from the room (issue #1574).
+exhibit-door-merchant-open | ticks 570 menu None ----- | The merchant door of the showroom open, seen from the room (issue #1574).
+exhibit-door-loot-closed | ticks 390 menu None ----- | The loot door of the showroom closed, seen from the room (issue #1574).
+exhibit-door-loot-half | ticks 510 menu None ----- | The loot door of the showroom half, seen from the room (issue #1574).
+exhibit-door-loot-open | ticks 570 menu None ----- | The loot door of the showroom open, seen from the room (issue #1574).
+exhibit-door-gate-closed | ticks 390 menu None ----- | The barred door of the showroom closed, seen from the room (issue #1574).
+exhibit-door-gate-half | ticks 510 menu None ----- | The barred door of the showroom half, seen from the room (issue #1574).
+exhibit-door-gate-open | ticks 570 menu None ----- | The barred door of the showroom open, seen from the room (issue #1574).
+exhibit-door-gate-open-closet | ticks 570 menu None ----- | The barred door of the showroom open, seen from its closet: the straight niche its leaf swings into (issue #1574).
 column-corridor | ticks 1 menu None ----- | The free-standing column of the showroom under the 3.5 m ceiling, from 4 m in front (issue #539).
 column-room | ticks 1 menu None ----- | The free-standing column of the showroom under the 6 m ceiling, from 4 m in front (issue #539).
 column-intact-6m | ticks 1 menu None ----- | The breaking column of the showroom: Intact, from 6 m (issue #601).
