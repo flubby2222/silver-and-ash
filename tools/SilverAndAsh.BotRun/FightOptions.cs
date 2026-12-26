@@ -90,14 +90,22 @@ internal static class FightOptions
 
     private static string? SideBySide(FightMode fight, string value)
     {
-        if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var count) || count < 1 || count > MostParallel)
+        if (!TryParallel(value, out var count, out var error))
         {
-            return $"--parallel takes a whole number from 1 to {MostParallel}, not '{value}'.";
+            return error;
         }
 
         fight.Rooms.Parallel = count;
         fight.Rooms.HasRoomOptions = true;
         return null;
+    }
+
+    /// <summary>Reads the value of <c>--parallel</c>, of mode fight and mode furnished alike.</summary>
+    public static bool TryParallel(string value, out int count, out string? error)
+    {
+        var ok = int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out count) && count >= 1 && count <= MostParallel;
+        error = ok ? null : $"--parallel takes a whole number from 1 to {MostParallel}, not '{value}'.";
+        return ok;
     }
 
     private static bool TryNumber(string text, float least, float most, out float number) =>
