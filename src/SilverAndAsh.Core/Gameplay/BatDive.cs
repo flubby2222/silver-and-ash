@@ -119,21 +119,6 @@ internal static class BatDive
         return IsStoppedAt(level, place) ? null : place;
     }
 
-    /// <summary>True if <paramref name="place"/> is within the ring of the mirrors of a teleporter.</summary>
-    public static bool IsAmongMirrors(Level level, Vector3 place)
-    {
-        for (var i = 0; i < level.Solids.Count; i++)
-        {
-            if (level.Solids[i].Openings.Count > 0 && level.Solids[i].WayRound is { } ring
-                && Vector2.Distance(ring.Centre, new Vector2(place.X, place.Z)) < ring.Radius)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     // True if the body of a bat there reaches into a mirror (a solid with open sides).
     private static bool IsAtAMirror(Level level, Vector3 place)
     {

@@ -556,7 +556,7 @@ public sealed class Bat : IEnemy
         _placeTicksLeft--;
         if (!SeeksWayIn)
         {
-            if (_noWayInTicks >= _turnRoundMaxTicks && (dive == BatDiveEnd.AtAMirror || BatDive.IsAmongMirrors(level, Position) || MirrorsHide(level, target)))
+            if (_noWayInTicks >= _turnRoundMaxTicks && (dive == BatDiveEnd.AtAMirror || MirrorsHide(level, target)))
             {
                 LookForPlaces(level, target);
             }

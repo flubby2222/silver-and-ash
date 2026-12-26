@@ -244,6 +244,26 @@ public class BatMirrorsTests
     public void Seeing_the_player_from_outside_it_does_not_only_spit(int seed) =>
         AssertKeepsBiting(Chamber, seed, new Vector3(-0.03f, 0f, 0.38f), new Vector3(3.12f, 2.2f, -2.05f));
 
+    // It never gets to any place: it gives each of them up after a while, circles, and looks again.
+    [Fact]
+    public void A_place_it_does_not_get_to_does_not_hold_it_for_good()
+    {
+        var world = NarrowHall.World(1, AmongTheMirrors, new Vector3(-1.6f, 2.2f, 3.2f), HangingStill);
+        var bat = world.Bats[0];
+        var (seeking, longest, setOff) = (0, 0, 0);
+
+        for (var tick = 0; tick < 60 * Second; tick++)
+        {
+            world.Tick(PlayerInput.None);
+            setOff += bat.SeeksWayIn && seeking == 0 ? 1 : 0;
+            seeking = bat.SeeksWayIn ? seeking + 1 : 0;
+            longest = Math.Max(longest, seeking);
+        }
+
+        Assert.True(setOff > 1, $"It set off {setOff} times.");
+        Assert.InRange(longest, LongestTurn, 4 * LongestTurn);
+    }
+
     // Its walls are only for the search of a way. The player's start cannot be one, a level like that cannot be built.
     [Fact]
     public void A_teleporter_on_the_players_start_does_not_break_the_tick()
@@ -393,10 +413,10 @@ public class BatMirrorsTests
 
         public Vector3 From(Vector3 position) => position - Middle;
 
-        public GameWorld World(int seed, Vector3 player, Vector3 bat)
+        public GameWorld World(int seed, Vector3 player, Vector3 bat, Balance? balance = null)
         {
             var world = new GameWorld(
-                _level.WithEnemies([], [(X, Z)]), seed, Lasting,
+                _level.WithEnemies([], [(X, Z)]), seed, balance ?? Lasting,
                 teleporters: [new TeleporterPlan(X, Z, 0, TeleporterSite.Midway) { Facing = Front }]);
             world.Player.TeleportTo(Middle + player);
             world.Bats[0].PlaceAt(Middle + bat);
