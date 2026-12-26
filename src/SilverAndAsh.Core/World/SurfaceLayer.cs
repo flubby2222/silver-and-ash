@@ -19,13 +19,16 @@ public enum SurfaceLayerKind
 
     /// <summary>A trace of water on a wall, running down from a leak.</summary>
     Water,
+
+    /// <summary>Damp stone round a place, on a floor or ceiling: water that dripped there or seeped in - a stain, never a puddle.</summary>
+    Damp,
 }
 
 /// <summary>
-/// One patch of moss, earth, soot or water on the stone of a level (issue #1585), as plain data: <c>Core</c> says where
+/// One patch of moss, earth, soot, water or damp on the stone of a level (issue #1585), as plain data: <c>Core</c> says where
 /// it is and how strong, the picture draws it. Part of the level like the lights (<see cref="Level.WithLayers"/>,
 /// <see cref="Level.Layers"/>); it blocks and hurts nothing. There are two shapes: a patch round a place
-/// (<see cref="Round"/>: moss, earth) and a streak on a wall (<see cref="OnWall"/>: soot, water).
+/// (<see cref="Round"/>: moss, earth, damp) and a streak on a wall (<see cref="OnWall"/>: soot, water).
 /// </summary>
 public readonly record struct SurfaceLayer
 {
@@ -70,7 +73,7 @@ public readonly record struct SurfaceLayer
     /// <summary>True for the kinds that lie on a wall as a streak (<see cref="OnWall"/>), false for those round a place (<see cref="Round"/>).</summary>
     public static bool IsStreak(SurfaceLayerKind kind) => kind is SurfaceLayerKind.Soot or SurfaceLayerKind.Water;
 
-    /// <summary>A patch round <paramref name="position"/>: moss or earth.</summary>
+    /// <summary>A patch round <paramref name="position"/>: moss, earth or damp.</summary>
     /// <exception cref="ArgumentException">If the kind lies on walls as a streak, or a number is out of its range.</exception>
     public static SurfaceLayer Round(SurfaceLayerKind kind, Vector3 position, float reach, float strength, float heightWeight = 1f)
     {

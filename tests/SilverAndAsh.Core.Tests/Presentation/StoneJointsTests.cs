@@ -55,6 +55,14 @@ public class StoneJointsTests
     }
 
     [Fact]
+    public void The_highest_number_of_a_joint_stays_below_what_the_shader_takes_for_no_stone()
+    {
+        var highest = (StoneJoints.MostHang * StoneJoints.HangUnit) | StoneJoints.Level | StoneJoints.Steep | StoneJoints.Beside | StoneJoints.Clump;
+
+        Assert.InRange(highest, 0, 127);
+    }
+
+    [Fact]
     public void Beside_and_within_a_clump_of_a_joint_is_marked()
     {
         var numbers = Numbers(row: 8);     // the joint runs on to its left and right, so it is beside itself
@@ -89,6 +97,36 @@ public class StoneJointsTests
         Assert.Contains(numbers, number => number / StoneJoints.HangUnit == StoneJoints.MostHang);
         Assert.Equal(255, StoneJoints.None);
     }
+
+    [Fact]
+    public void No_model_carries_an_alpha_the_shader_would_take_for_stone()
+    {
+        // Every picture without the map of joints must be solid: a clear texel of a figure or weapon would grow moss.
+        var models = Directory.GetFiles(Path.GetDirectoryName(RepositoryFiles.Find("assets/models/models.sha256"))!, "*.glb");
+        Assert.NotEmpty(models);
+        foreach (var model in models)
+        {
+            var bytes = File.ReadAllBytes(model);
+            for (var at = bytes.AsSpan().IndexOf(PngStart); at >= 0;)
+            {
+                if (bytes[at + ColourTypeAt] is 4 or 6)
+                {
+                    var rgba = TestPng.Read(OnePng(bytes, at)).Rgba;
+                    Assert.True(Enumerable.Range(0, rgba.Length / 4).All(i => rgba[(i * 4) + 3] >= 128), $"{Path.GetFileName(model)} has clear texels.");
+                }
+
+                var next = bytes.AsSpan(at + 8).IndexOf(PngStart);
+                at = next < 0 ? -1 : at + 8 + next;
+            }
+        }
+    }
+
+    private const int ColourTypeAt = 25;
+
+    private static readonly byte[] PngStart = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+
+    // The picture that starts there, up to its end mark.
+    private static byte[] OnePng(byte[] bytes, int start) => bytes[start..(start + bytes.AsSpan(start).IndexOf("IEND"u8) + 8)];
 
     [Fact]
     public void Bytes_that_are_no_such_picture_are_refused()

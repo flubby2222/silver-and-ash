@@ -38,6 +38,7 @@ public class SurfaceLayerGridTests
             SurfaceLayer.OnWall(SurfaceLayerKind.Soot, new Vector3(6f, 1f, 2f), RoomSide.North, 1.4f, 0.8f, 0.8f),
             SurfaceLayer.OnWall(SurfaceLayerKind.Water, new Vector3(12f, 3f, 7f), RoomSide.East, 3f, 0.9f),
             SurfaceLayer.OnWall(SurfaceLayerKind.Water, new Vector3(7f, 3f, 10f), RoomSide.South, 2f, 1.1f),
+            SurfaceLayer.Round(SurfaceLayerKind.Damp, new Vector3(5.9f, 0f, 8.2f), 0.9f, 1f),
         ];
         var grid = SurfaceLayerGrid.Of(Room.WithLayers(layers));
         var listed = 0;
@@ -94,6 +95,16 @@ public class SurfaceLayerGridTests
         Assert.Equal(0, grid.At(1, 3).Walls & 2);
         Assert.Equal(2, grid.At(2, 4).Walls & 2);
         Assert.Equal(0f, grid.At(0, 3).Floor);      // a wall cell stands on the floor beside it
+    }
+
+    [Theory]
+    [InlineData(0.35f, 0)]
+    [InlineData(0.45f, 2)]
+    public void The_line_between_a_step_and_a_wall_lies_at_forty_centimetres(float height, int walls)
+    {
+        var grid = SurfaceLayerGrid.Of(Room.WithCells([(2, 3, Cell.Floor with { FloorHeight = height })]));
+
+        Assert.Equal(walls, grid.At(1, 3).Walls & 2);
     }
 
     [Fact]

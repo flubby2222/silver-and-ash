@@ -7,7 +7,7 @@ namespace SilverAndAsh.Core.Presentation;
 /// How moss, earth, soot and water look on the stone (issues #1545 and #1414): decided per texel of the world, 64 to the
 /// metre like the stone's own pixels, in steps of the main palette. Moss sits in the joints, hangs from them and thickens
 /// at the foot of walls; earth drifts against walls and columns; soot and water only darken the stone by steps of its own
-/// row. assets/shaders/level.fs draws it with the same formulas and numbers, here they are tested - change both together.
+/// row, water on a wall as on a floor: damp stone, no puddle, nothing shines. assets/shaders/level.fs draws it with the same formulas and numbers, here they are tested - change both together.
 /// </summary>
 public static class SurfaceLayerLook
 {
@@ -31,6 +31,9 @@ public static class SurfaceLayerLook
 
     /// <summary>The strength at which a patch grows as its place says; less thins it out, more thickens it.</summary>
     public const float EvenStrength = 0.62f;
+
+    // A damp patch with a smaller reach (metres) has less and less of the noise at its border.
+    private const float DampEvenBelow = 0.5f;
 
     // How far the dot pattern spreads the border between two steps of soot or water.
     private const float DotsWide = 0.3f;
@@ -56,6 +59,9 @@ public static class SurfaceLayerLook
     /// <summary>The steps of water (the fourth is never reached).</summary>
     public static IReadOnlyList<float> WaterSteps { get; } = [-0.05f, 0.25f, 0.55f, 9f];
 
+    /// <summary>The steps of a damp patch: a narrow border of three, the fourth where it is wettest.</summary>
+    public static IReadOnlyList<float> DampSteps { get; } = [-0.1f, 0.02f, 0.16f, 0.6f];
+
     /// <summary>The way out of the wall on <paramref name="side"/> of a room and the way along it (x, z).</summary>
     public static (Vector2 Front, Vector2 Along) Facing(RoomSide side)
     {
@@ -72,11 +78,30 @@ public static class SurfaceLayerLook
     /// <summary>How calm the picture of the layers is (0: every texel, 1: even patches) where <paramref name="texels"/> of them fall into one pixel.</summary>
     public static float Calm(float texels) => SmoothStep(CalmFrom, CalmTo, texels);
 
-    /// <summary>How much of a round patch (moss, earth) counts at <paramref name="point"/>: 1 in its middle, 0 from its reach on.</summary>
+    /// <summary>How much of a round patch counts at <paramref name="point"/>: 1 in its middle, 0 from its reach on.</summary>
     public static float Share(SurfaceLayer patch, Vector3 point)
     {
         var away = (point - patch.Position) * new Vector3(1f, patch.HeightWeight, 1f);
         return 1f - SmoothStep(0.35f, 1f, away.Length() / patch.Reach);
+    }
+
+    /// <summary>
+    /// How damp the stone is at <paramref name="point"/> of a damp patch, to be measured with
+    /// <see cref="DampSteps"/>; null outside of it. It ends at about four fifths of the reach, with a border as uneven as
+    /// the noise makes it; a drop beside it (a patch with a small reach) has a clearer one. A joint (<paramref name="inJoint"/>) draws water.
+    /// </summary>
+    public static float? DampAt(SurfaceLayer patch, Vector3 point, bool inJoint)
+    {
+        var away = ((point - patch.Position) * new Vector3(1f, patch.HeightWeight, 1f)).Length();
+        if (away >= patch.Reach)
+        {
+            return null;
+        }
+
+        var uneven = (((SurfaceNoise.Value(point / 0.4f, 61) * 2f) - 1f) * 0.95f) + (((SurfaceNoise.Value(point / 0.14f, 62) * 2f) - 1f) * 0.55f);
+        uneven *= MathF.Min(patch.Reach / DampEvenBelow, 1f);
+        var damp = MathF.Min(((0.8f * patch.Reach) - away) / 0.13f, 1.35f) + uneven;
+        return MathF.Min(damp - ((1f - patch.Strength) * 1.5f) + (inJoint ? 0.12f : 0f), ((patch.Reach - away) / 0.05f) - 0.35f);
     }
 
     /// <summary>

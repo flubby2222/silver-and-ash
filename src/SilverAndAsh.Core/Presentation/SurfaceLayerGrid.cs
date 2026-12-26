@@ -11,7 +11,7 @@ namespace SilverAndAsh.Core.Presentation;
 /// </summary>
 public sealed class SurfaceLayerGrid
 {
-    /// <summary>The most patches of moss and earth that count in one cell of 2 x 2 m.</summary>
+    /// <summary>The most patches of moss, earth and damp that count in one cell of 2 x 2 m.</summary>
     public const int MostPatches = 8;
 
     /// <summary>The most streaks of soot and water that count in one cell.</summary>
@@ -66,10 +66,10 @@ public sealed class SurfaceLayerGrid
     /// <summary>What stands round cell (x, z).</summary>
     public Surroundings At(int x, int z) => IsInside(x, z) ? _cells[(z * Width) + x] : default;
 
-    /// <summary>The moss and earth that reach cell (x, z), wall cells too (their faces and niches); at most <see cref="MostPatches"/>, the strongest there.</summary>
+    /// <summary>The patches (moss, earth, damp) that reach cell (x, z), wall cells too (their faces and niches); at most <see cref="MostPatches"/>, the strongest there.</summary>
     public IReadOnlyList<int> PatchesAt(int x, int z) => IsInside(x, z) ? _patches[(z * Width) + x] : [];
 
-    /// <summary>The soot and water that reach cell (x, z); at most <see cref="MostStreaks"/>, the nearest.</summary>
+    /// <summary>The streaks (soot, water on walls) that reach cell (x, z); at most <see cref="MostStreaks"/>, the nearest.</summary>
     public IReadOnlyList<int> StreaksAt(int x, int z) => IsInside(x, z) ? _streaks[(z * Width) + x] : [];
 
     private int[] Strongest(int x, int z, bool streaks, int most) =>

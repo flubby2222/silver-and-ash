@@ -89,6 +89,22 @@ public class SurfaceLayerLookTests
     }
 
     [Fact]
+    public void The_foot_of_a_wall_and_what_stands_near_draw_moss_and_earth_at_the_very_same_place()
+    {
+        // One and the same place with and without its surroundings, so the noise plays no part.
+        var (wall, floor) = (Wall()[0], Floor()[0]);
+
+        Assert.Equal(
+            0.55f, SurfaceLayerLook.MossGrowth(wall with { AboveFloor = 0f }, 0.6f) - SurfaceLayerLook.MossGrowth(wall with { AboveFloor = 2f }, 0.6f), 3);
+        Assert.Equal(
+            0.4f, SurfaceLayerLook.MossGrowth(floor with { First = 0f }, 0.6f) - SurfaceLayerLook.MossGrowth(floor with { First = 2f }, 0.6f), 3);
+
+        // With a growth that covers nothing in the open, earth lies against the wall and only there.
+        Assert.All(Floor(), texel => Assert.False(SurfaceLayerLook.EarthCovers(texel with { First = 2f, Second = 2f }, 0, -0.5f, 0)));
+        Assert.Contains(Floor(), texel => SurfaceLayerLook.EarthCovers(texel with { First = 0f, Second = 2f }, 0, -0.5f, 0));
+    }
+
+    [Fact]
     public void Seen_from_afar_the_joints_still_fill_before_the_stones()
     {
         var (wall, floor) = (Wall(1.5f)[0], Floor()[0]);
@@ -183,6 +199,44 @@ public class SurfaceLayerLookTests
         Assert.Equal(SurfaceLayerLook.Darker(0.18f, 0f, SurfaceLayerLook.SootSteps, 1f), SurfaceLayerLook.Darker(0.18f, 1f, SurfaceLayerLook.SootSteps, 1f));
     }
 
+    // Steps darker on every texel of the floor (or ceiling) within 1.2 m of the middle of a damp patch, with its distance.
+    private static List<(float Away, float Darker)> Damp(float strength = 1f, bool inJoint = false, float y = 0f)
+    {
+        var patch = SurfaceLayer.Round(SurfaceLayerKind.Damp, new Vector3(7f, y, 6f), 1f, strength);
+        return
+        [
+            .. from row in Enumerable.Range(-76, 152)
+               from column in Enumerable.Range(-76, 152)
+               let texel = SurfaceTexel.At(Grid, new Vector3(7f + ((column + 0.5f) * Texel), y, 6f + ((row + 0.5f) * Texel)), y > 0f ? -Vector3.UnitY : Vector3.UnitY)
+               let value = SurfaceLayerLook.DampAt(patch, texel.Centre, inJoint)
+               select (Vector3.Distance(texel.Centre, patch.Position), value is { } damp ? SurfaceLayerLook.Darker(damp, texel.Dots(), SurfaceLayerLook.DampSteps, 0f) : 0f),
+        ];
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(3.5f)]
+    public void A_damp_patch_is_darker_stone_with_an_uneven_border_on_floor_and_ceiling(float y)
+    {
+        var texels = Damp(y: y);
+
+        // Whole steps of the stone's row; a texel or two may hit the hair-thin blend between two of them.
+        Assert.All(texels, each => Assert.InRange(each.Darker, 0f, 4f));
+        Assert.InRange(texels.Count(each => each.Darker != MathF.Round(each.Darker)), 0, 5);
+        Assert.True(texels.Where(each => each.Away < 0.4f).Average(each => each.Darker) > 3f);
+        Assert.All(texels.Where(each => each.Away >= 0.99f), each => Assert.Equal(0f, each.Darker));  // it ends within its reach
+        var border = texels.Where(each => each.Away is > 0.7f and < 0.8f).ToList();
+        Assert.Contains(border, each => each.Darker == 0f);
+        Assert.Contains(border, each => each.Darker >= 3f);
+    }
+
+    [Fact]
+    public void A_weaker_damp_patch_is_smaller_and_lighter_and_a_joint_draws_water()
+    {
+        Assert.True(Damp(strength: 0.6f).Sum(each => each.Darker) < 0.8f * Damp().Sum(each => each.Darker));
+        Assert.True(Damp(inJoint: true).Sum(each => each.Darker) > Damp().Sum(each => each.Darker));
+    }
+
     [Fact]
     public void A_round_patch_is_no_streak() =>
         Assert.Throws<ArgumentException>(() => SurfaceLayerLook.StreakAt(SurfaceLayer.Round(SurfaceLayerKind.Moss, Vector3.One, 1f, 1f), Vector3.One));
@@ -248,6 +302,7 @@ public class SurfaceLayerLookTests
         Has($"before<{N(SurfaceLayerLook.StreakBehind)}||before>{N(SurfaceLayerLook.StreakBefore)}");
         Has($"vec4({string.Join(',', SurfaceLayerLook.SootSteps.Select(N))})");
         Has($"vec4({string.Join(',', SurfaceLayerLook.WaterSteps.Select(N))})");
+        Has($"vec4({string.Join(',', SurfaceLayerLook.DampSteps.Select(N))})");
         Assert.Equal(2, Regex.Count(shader, Regex.Escape($"(strength-{N(SurfaceLayerLook.EvenStrength)})*1.7")));
         Has($"texelFloor=n.y>{N(SurfaceTexel.FloorFrom)};texelWall=abs(n.y)<={N(SurfaceTexel.FloorFrom)};");
         Has($"texelLedge=texelFloor&&texelAbove>{N(SurfaceTexel.LedgeFrom)};");
@@ -266,6 +321,9 @@ public class SurfaceLayerLookTests
         Has("floatsoot=1.0-abs(u+sway)/wide-to.y/place.w-max(before-0.3,0.0)*0.8+fine*0.9-weaker;");
         Has("floatwide=(0.16+0.34*to.y)*what.z;");
         Has("wide=what.z*0.725*clamp(1.0-0.5*down/place.w,0.0,1.0);");
+        Has("(layerNoise(texelAt/0.4,61)*2.0-1.0)*0.95+(layerNoise(texelAt/0.14,62)*2.0-1.0)*0.55;");
+        Has("floatdamp=min((0.8*place.w-away)/0.13,1.35)+uneven*min(place.w/0.5,1.0);");
+        Has("damp=min(damp-(1.0-what.y)*1.5+(inJoint?0.12:0.0),(place.w-away)/0.05-0.35);");
         Has("layerNoise(texelAt/0.9,1)*0.65+layerNoise(texelAt/0.3,2)*0.35-0.5)*2.6");
         Has("layerNoise(texelAt/1.1,31)*0.65+layerNoise(texelAt/0.29,32)*0.35-0.5)*2.4");
         Has("0.55*(1.0-smoothstep(0.0,1.0,texelAbove))+0.3*clamp(1.0-texelNear.y/0.5,0.0,1.0):0.4*clamp(1.0-texelNear.x/0.6,0.0,1.0)+(texelLedge?0.35:0.0)");
@@ -282,7 +340,7 @@ public class SurfaceLayerLookTests
         var shader = Shader();
 
         Assert.Contains("if(surfaceLayers==1){vec3dpx=dFdx(fragPosition);", shader, StringComparison.Ordinal);
-        Assert.Contains("if(texel.a<0.5){texel.rgb=layered(texel.rgb,dpx,dpy,tx,ty);}", shader, StringComparison.Ordinal);
+        Assert.Contains("if(texel.a<0.5){texel.rgb=layered(texel.rgb,int(texel.a*255.0+0.5),dpx,dpy,tx,ty);}", shader, StringComparison.Ordinal);
         Assert.Equal(2, Regex.Count(shader, @"layered\("));
     }
 

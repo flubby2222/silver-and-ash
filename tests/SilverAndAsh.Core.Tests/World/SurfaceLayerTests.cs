@@ -71,6 +71,16 @@ public class SurfaceLayerTests
         Assert.Throws<ArgumentException>(() => SurfaceLayer.OnWall(SurfaceLayerKind.Earth, Vector3.One, RoomSide.East, 1f, 1f));
     }
 
+    [Fact]
+    public void Damp_lies_round_a_place_and_never_as_a_streak()
+    {
+        var damp = SurfaceLayer.Round(SurfaceLayerKind.Damp, new Vector3(8f, 0f, 3f), 0.7f, 1f);
+
+        Assert.Null(damp.Side);
+        Assert.Equal([damp], Room.WithLayers([damp]).Layers());
+        Assert.Throws<ArgumentException>(() => SurfaceLayer.OnWall(SurfaceLayerKind.Damp, Vector3.One, RoomSide.East, 1f, 1f));
+    }
+
     [Theory]
     [InlineData(0f, 1f, 1f)]
     [InlineData(float.NaN, 1f, 1f)]

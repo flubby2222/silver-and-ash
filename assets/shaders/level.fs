@@ -316,6 +316,22 @@ float layerStreak(vec4 place, vec4 what, float fine, float calm)
     return layerDarker(water, vec4(-0.05, 0.25, 0.55, 9.0), calm);
 }
 
+// A damp patch on a floor or ceiling (SurfaceLayerLook.DampAt): steps darker; place: xyz and reach, what: kind, strength,
+// weight of height.
+float layerDamp(vec4 place, vec4 what, bool inJoint, float calm)
+{
+    float away = length((texelAt - place.xyz) * vec3(1.0, what.z, 1.0));
+    if (away >= place.w)
+    {
+        return 0.0;
+    }
+
+    float uneven = (layerNoise(texelAt / 0.4, 61) * 2.0 - 1.0) * 0.95 + (layerNoise(texelAt / 0.14, 62) * 2.0 - 1.0) * 0.55;
+    float damp = min((0.8 * place.w - away) / 0.13, 1.35) + uneven * min(place.w / 0.5, 1.0);
+    damp = min(damp - (1.0 - what.y) * 1.5 + (inJoint ? 0.12 : 0.0), (place.w - away) / 0.05 - 0.35);
+    return layerDarker(damp, vec4(-0.1, 0.02, 0.16, 0.6), calm);
+}
+
 // The stone taken down by so many steps of its own row; what is no step of it only gets darker.
 vec3 layerStained(vec3 stone, float darker)
 {
@@ -559,7 +575,7 @@ vec2 layerNear(vec2 local, int walls, int columns)
 }
 
 // The stone of this pixel with what lies on it. The derivatives come from outside: they must be taken for every pixel.
-vec3 layered(vec3 stone, vec3 dpx, vec3 dpy, vec2 tx, vec2 ty)
+vec3 layered(vec3 stone, int ownJoint, vec3 dpx, vec3 dpy, vec2 tx, vec2 ty)
 {
     vec3 n = normalize(cross(dpx, dpy));
     n = dot(n, viewPos - fragPosition) < 0.0 ? -n : n;
@@ -608,10 +624,9 @@ vec3 layered(vec3 stone, vec3 dpx, vec3 dpy, vec2 tx, vec2 ty)
 
     // How many texels fall into one pixel: above one they would shimmer, so there the even patch takes over.
     float calm = smoothstep(0.8, 1.5, sqrt(length(cross(dpx, dpy))) * layerTexels);
-    vec3 colour = stone;
+    float darker = 0.0;
     if (streaks > 0)
     {
-        float darker = 0.0;
         float fine = (layerNoise(texelAt / 0.11, 53) - 0.5) * (1.0 - 0.7 * calm);
         vec4 numbers = texelFetch(layerCells, ivec2(cell.x * 4 + 3, cell.y), 0);
         for (int i = 0; i < streaks; i++)
@@ -619,25 +634,27 @@ vec3 layered(vec3 stone, vec3 dpx, vec3 dpy, vec2 tx, vec2 ty)
             int number = int(numbers[i]);
             darker = max(darker, layerStreak(texelFetch(layerSources, ivec2(0, number), 0), texelFetch(layerSources, ivec2(1, number), 0), fine, calm));
         }
-
-        if (darker > 0.0)
-        {
-            colour = layerStained(stone, darker);
-        }
     }
 
-    // Moss and earth: the strongest patch of each kind that reaches this place; none under ceilings.
+    // Damp darkens too. Moss and earth: the strongest patch of each kind that reaches this place; none under ceilings.
     vec2 strength = vec2(0.0);
-    for (int i = 0; i < patches && (texelFloor || texelWall); i++)
+    for (int i = 0; i < patches; i++)
     {
         int number = int(texelFetch(layerCells, ivec2(cell.x * 4 + 1 + i / 4, cell.y), 0)[i % 4]);
         vec4 place = texelFetch(layerSources, ivec2(0, number), 0);
         vec4 what = texelFetch(layerSources, ivec2(1, number), 0);
+        if (what.x > 2.5)
+        {
+            darker = max(darker, layerDamp(place, what, (ownJoint & 7) != 0, calm));
+            continue;
+        }
+
         float share = what.y * (1.0 - smoothstep(0.35, 1.0, length((texelAt - place.xyz) * vec3(1.0, what.z, 1.0)) / place.w));
         strength = max(strength, what.x < 0.5 ? vec2(share, 0.0) : vec2(0.0, share));
     }
 
-    if (max(strength.x, strength.y) <= 0.0)
+    vec3 colour = darker > 0.0 ? layerStained(stone, darker) : stone;
+    if (max(strength.x, strength.y) <= 0.0 || !(texelFloor || texelWall))
     {
         return colour;
     }
@@ -684,7 +701,7 @@ void main()
         vec2 ty = dFdy(fragTexCoord);
         if (texel.a < 0.5)    // only stone carries the map of its joints there (StoneJoints)
         {
-            texel.rgb = layered(texel.rgb, dpx, dpy, tx, ty);
+            texel.rgb = layered(texel.rgb, int(texel.a * 255.0 + 0.5), dpx, dpy, tx, ty);
         }
     }
 
