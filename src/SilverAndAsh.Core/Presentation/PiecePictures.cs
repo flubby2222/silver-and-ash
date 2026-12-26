@@ -83,7 +83,7 @@ public static class PiecePictures
     public static float TurnOf(PicturePiece piece, double seconds)
     {
         // Each piece at its own place of the wave, past the places of the weapons.
-        var place = WeaponPicture.InventoryPlaces + (int)piece;
+        var place = WeaponPicture.HudPlaces + (int)piece;
         return Of(piece).Swings
             ? SwingDegrees * MathF.PI / 180f * (float)Math.Sin((seconds * Math.Tau / SwingSeconds) + place)
             : WeaponPicture.TurnOf(seconds, place);

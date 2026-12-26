@@ -681,7 +681,7 @@ public sealed partial class Player
         input = LimitInput(input, out var pulled);
 
         _events.Clear();
-        UseInventory(input);
+        UseMenu(input);
         TickWeaponTimers();
 
         var wasGrounded = IsGrounded;
