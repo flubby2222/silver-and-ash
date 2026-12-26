@@ -227,6 +227,8 @@ public class FrostFleckTests
 
         public StatusEffects Status { get; } = new();
 
+        public Stagger Stagger { get; } = new();
+
         public Vector3 ShownPosition => body.Position;
 
         public HitZone ZoneAt(Vector3 point) => default;
