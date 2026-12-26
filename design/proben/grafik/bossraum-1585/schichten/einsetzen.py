@@ -36,5 +36,37 @@ aendern(os.path.join(SPIEL, "WorldPainter.cs"),
         ("        wallPillarView.Draw(", P + "Blocks(true);\n        wallPillarView.Draw("),
         ("        foreach (var dummy in session.GameWorld.Dummies)", P + "Blocks(false);\n        foreach (var dummy in session.GameWorld.Dummies)"))
 os.makedirs(os.path.join(SPIEL, "Probe"), exist_ok=True)
-with open(os.path.join(SPIEL, "Probe", "LayerProbe.cs"), "w", encoding="utf-8", newline="\n") as f:
-    f.write(lesen("LayerProbe.cs"))
+for name in ("LayerProbe.cs", "WalkProbe.cs"):
+    with open(os.path.join(SPIEL, "Probe", name), "w", encoding="utf-8", newline="\n") as f:
+        f.write(lesen(name))
+
+# Begehbar (WalkProbe.cs): Start in der Halle, und der Datenordner des Spielers bleibt in dieser Kopie unerreichbar.
+ORT = "Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)"
+aendern(os.path.join(SPIEL, "Program.cs"),
+        ("        log?.Info(start.Description);\n",
+         "        log?.Info(start.Description);\n        if (SilverAndAsh.Game.Probe.WalkProbe.On)\n        {\n"
+         "            newWorld = (_, balance) => SilverAndAsh.Game.Probe.WalkProbe.NewWorld(balance);\n"
+         "            nextWorld = world => SilverAndAsh.Game.Probe.WalkProbe.NewWorld(world.Balance);\n"
+         "            startOnTitle = false;\n        }\n"))
+for datei in ("Program.cs", "GameStart.cs", os.path.join("Recording", "ClipRecording.cs")):
+    pfad = os.path.join(SPIEL, datei)
+    with open(pfad, encoding="utf-8-sig") as f:
+        text = f.read()
+    assert ORT in text, pfad
+    with open(pfad, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text.replace(ORT, "SilverAndAsh.Game.Probe.WalkProbe.Data"))
+aendern(os.path.join(SPIEL, "GameStart.cs"),
+        ("        Raylib.SetConfigFlags(photos switch\n        {\n",
+         "        Raylib.SetConfigFlags(photos switch\n        {\n"
+         "            null when Probe.WalkProbe.Hidden => ConfigFlags.HiddenWindow | ConfigFlags.ResizableWindow,\n"),
+        ("if (photos is null && window is null && FullScreenToggle", "if (photos is null && window is null && !Probe.WalkProbe.Hidden && FullScreenToggle"))
+aendern(os.path.join(SPIEL, "Audio", "SoundPlayer.cs"),
+        ("        Raylib.InitAudioDevice();\n",
+         "        if (Probe.WalkProbe.Hidden)\n        {\n            return new SoundPlayer(false, [], [], null, log);\n        }\n\n        Raylib.InitAudioDevice();\n"))
+aendern(os.path.join(SPIEL, "GameLoop.cs"),
+        ("frame.Frozen, debugInfo: true)", "frame.Frozen, debugInfo: false)"),
+        ("        screenPainter.DrawClipNotice(Screen(), clips.Saving);\n        Raylib.EndDrawing();\n",
+         "        screenPainter.DrawClipNotice(Screen(), clips.Saving);\n        Raylib.EndDrawing();\n        Probe.WalkProbe.AfterFrame(session.Player);\n"))
+# Die Schilder des Musterraums gehoeren nicht in die Halle.
+aendern(os.path.join(KOPIE, "src", "SilverAndAsh.Core", "Course", "WorldSigns.cs"),
+        ("return ShowroomLayout.Build().Labels;", "return null;"))

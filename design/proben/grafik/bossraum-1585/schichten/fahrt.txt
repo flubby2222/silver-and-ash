@@ -1,0 +1,32 @@
+# Fahrt durch die Halle fuer begehen-pruefen.sh: vor bis Gorm, umsehen, springen, Dash, Menue auf und zu, Tor, neuer Lauf, Ende
+150 key W hold=400
++60 key Space hold=10
++20 key LeftShift hold=5
++340 look 900 0
++20 key W hold=200
++100 key Space hold=10
++110 look 1200 -60
++20 key W hold=300
++320 look 900 60
++20 key W hold=300
++320 key Escape
++130 key Escape
++60 look 600 0
++20 key W hold=300
++320 key F
++30 key S hold=100
+# Menue: zum Titel, neuer Lauf, dann beenden mit Nachfrage
++130 key Escape
++30 key Down
++20 key Down
++20 key Enter
++130 key Enter
++130 key W hold=60
++130 key Escape
++30 key Down
++20 key Down
++20 key Down
++20 key Enter
++30 key Down
++20 key Enter
++300 close

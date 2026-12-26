@@ -4,6 +4,8 @@
 //   RAUM_PLAN    what stands in it, in cells of the template as written (empty: as the generator dresses it today)
 //   RAUM_KAMERAS the cameras: name x z lookX lookY lookZ [nogorm] [world], positions in metres from the template's corner
 //   RAUM_ZAHLEN  a file for the counts (faces of the room, pieces) of the last camera's world
+//   RAUM_BEGEHEN 1: no photos - a trial copy with WalkProbe starts its normal loop in the room, at the first camera
+//   RAUM_LAUF    with RAUM_BEGEHEN: a file for the report of a walk over every floor cell, done before the window opens
 using System.Globalization;
 using System.Numerics;
 using System.Reflection;
@@ -16,16 +18,25 @@ using SilverAndAsh.Core.World;
 
 internal class StartupHook
 {
-    public static void Initialize() => RaumProbe.Add();
+    public static void Initialize()
+    {
+        if (Environment.GetEnvironmentVariable("RAUM_BEGEHEN") != "1")
+        {
+            RaumProbe.Add();
+        }
+    }
 }
 
-internal static class RaumProbe
+public static class RaumProbe
 {
     private const BindingFlags Hidden = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static;
 
     // How far a light hangs in front of the wall's face, and how high the flames of candles on a niche's shelf are.
     private const float OffWall = 0.5f;
     private const float FlameHeight = 1.35f;
+
+    private static int _seed = 1;
+    private static bool _walked;
 
     public static void Add()
     {
@@ -37,9 +48,75 @@ internal static class RaumProbe
         }
     }
 
+    // The world to walk in: the player at the first camera, whoever is in the room an exhibit that stands still.
+    public static GameWorld Walk(Balance balance)
+    {
+        if (!_walked && Environment.GetEnvironmentVariable("RAUM_LAUF") is { Length: > 0 } report)
+        {
+            _walked = true;
+            var (trial, hall) = Entered(balance);
+            File.WriteAllLines(report, WalkEveryCell(trial, hall));
+        }
+
+        return Entered(balance).World;
+    }
+
+    private static (GameWorld World, PlacedRoom Room) Entered(Balance balance)
+    {
+        var (world, room, exhibits) = Build(balance);
+        var corner = new Vector3(room.X * Level.CellSize, 0f, room.Z * Level.CellSize);
+        var words = Lines(Need("RAUM_KAMERAS"))[0];
+        typeof(Player).GetMethod("PlaceAt", Hidden)!.Invoke(world.Player, [corner + new Vector3(F(words[1]), 0f, F(words[2]))]);
+        PhotoStudio.Face(world.Player, corner + new Vector3(F(words[3]), F(words[4]), F(words[5])));
+        if (world.Gorm is { } gorm)
+        {
+            typeof(Gorm).GetProperty(nameof(Gorm.Facing))!.SetValue(gorm, Vector3.Normalize((world.Player.Position - gorm.Position) with { Y = 0f }));
+        }
+
+        typeof(GameWorld).GetField("_showroom", Hidden)!.SetValue(world, exhibits ?? new ShowroomExhibits(null, [], [], [], []));
+        return (world, room);
+    }
+
+    // Row by row from cell to cell, back and forth, as the game ticks. A cell not reached in four seconds is reported.
+    private static List<string> WalkEveryCell(GameWorld world, PlacedRoom room)
+    {
+        var report = new List<string>();
+        var reached = 0;
+        var cells = room.FloorCells.GroupBy(cell => cell.Z).OrderBy(row => row.Key)
+            .SelectMany((row, index) => index % 2 == 0 ? row.OrderBy(cell => cell.X) : row.OrderByDescending(cell => cell.X)).ToList();
+        foreach (var (x, z) in cells)
+        {
+            var goal = world.Level.CellCenter(x, z);
+            var ticks = 0;
+            float Away() => Vector2.Distance(new Vector2(goal.X, goal.Z), new Vector2(world.Player.Position.X, world.Player.Position.Z));
+            for (; ticks < 240 && Away() > 0.3f; ticks++)
+            {
+                PhotoStudio.Face(world.Player, goal with { Y = world.Player.EyePosition.Y });
+                world.Tick(new PlayerInput(new Vector2(ticks / 60 % 2, 1f), Vector2.Zero, Jump: ticks % 90 == 60, Dash: ticks % 120 == 100));
+            }
+
+            if (Away() <= 0.3f)
+            {
+                reached++;
+            }
+            else
+            {
+                report.Add(string.Create(CultureInfo.InvariantCulture, $"not reached: cell {x - room.X} {z - room.Z}, {Away():0.00} m short, player at {world.Player.Position - new Vector3(room.X * Level.CellSize, 0f, room.Z * Level.CellSize)}"));
+            }
+        }
+
+        report.Insert(0, $"{reached} of {cells.Count} cells reached in {world.Ticks} ticks, health {world.Player.Health}");
+        foreach (var door in world.Doors.Where(door => door.RoomA == room.Index || door.RoomB == room.Index))
+        {
+            report.Add($"door {door.Kind} at {string.Join(' ', door.Cells.Select(cell => (cell.X - room.X, cell.Z - room.Z)))}: open {door.IsOpen}");
+        }
+
+        return report;
+    }
+
     private static PhotoSetup Scene(PhotoStudio studio, string[] words)
     {
-        var (world, room, exhibits) = Build(studio);
+        var (world, room, exhibits) = Build(studio.Balance);
         var corner = new Vector3(room.X * Level.CellSize, 0f, room.Z * Level.CellSize);
         typeof(Player).GetMethod("PlaceAt", Hidden)!.Invoke(world.Player, [corner + new Vector3(F(words[1]), 0f, F(words[2]))]);
         PhotoStudio.Face(world.Player, corner + new Vector3(F(words[3]), F(words[4]), F(words[5])));
@@ -71,7 +148,7 @@ internal static class RaumProbe
         return new PhotoSetup(world) { ShowsOnlyTheWorld = options.Contains("world") };
     }
 
-    private static (GameWorld World, PlacedRoom Room, ShowroomExhibits? Exhibits) Build(PhotoStudio studio)
+    private static (GameWorld World, PlacedRoom Room, ShowroomExhibits? Exhibits) Build(Balance balance)
     {
         var path = Need("RAUM");
         var kind = Enum.Parse<RoomKind>(Path.GetFileName(Path.GetDirectoryName(Path.GetFullPath(path)))!, true);
@@ -80,15 +157,16 @@ internal static class RaumProbe
         var templates = RoomTemplateParser.LoadAll(Path.Combine(AppContext.BaseDirectory, "assets", "rooms"))
             .Select(each => each.Name == name ? own : each).ToList();
         var zero = new LevelZero(templates);
-        for (var seed = 1; seed < 2000; seed++)
+        for (var seed = _seed; seed < 2000; seed++)
         {
-            var generated = zero.Build(seed, studio.Balance);
+            var generated = zero.Build(seed, balance);
             if (generated.Rooms.FirstOrDefault(each => each.TemplateName == name && LiesAsWritten(each, own)) is not { } room)
             {
                 continue;
             }
 
-            var (world, exhibits) = World(generated, room, seed, studio.Balance);
+            var (world, exhibits) = World(generated, room, seed, balance);
+            _seed = seed;                                            // the next world needs no search
             Count(world, exhibits, room, seed);
             return (world, room, exhibits);
         }
