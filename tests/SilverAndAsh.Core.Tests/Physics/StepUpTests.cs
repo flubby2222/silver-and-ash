@@ -71,6 +71,17 @@ public class StepUpTests
     }
 
     [Theory]
+    [InlineData(StepHeight, StepHeight)]   // exactly one step is still a step
+    [InlineData(0.41f, 0f)]
+    public void The_feet_go_up_a_box_that_is_at_most_a_step_high(float top, float feet)
+    {
+        var level = Row(Cell.Floor, Cell.Floor);
+        var box = new BoxBody(new Vector3(1.9f, 0f, 0.5f), new Vector3(2.5f, top, 1.5f));
+
+        Assert.Equal(feet, CharacterCollision.StepUp(level, AtTheBorder, Radius, Height, StepHeight, [box]).Y);
+    }
+
+    [Theory]
     [InlineData(false, 0f)]
     [InlineData(true, 0.25f)]
     public void A_move_in_several_parts_lifts_the_feet_only_when_it_climbs(bool climbs, float feet)
@@ -88,7 +99,8 @@ public class StepUpTests
     [Fact]
     public void A_move_in_one_part_leaves_the_height_alone_even_over_a_step()
     {
-        // Walking and jumping (at most 0.14 m per tick) are such moves: they stay as they were.
+        // Up to 0.175 m per tick (half the radius, 10.5 m/s) a move has one part: walking and jumping stay as they were.
+        // Only a body made faster than that by speed bonuses climbs between the parts, like a dash.
         var level = Row(Cell.Floor, new Cell(false, 0.25f, 3.5f));
 
         Assert.Equal(0f, Move(level, AtTheBorder, 0.14f, climbs: true).Position.Y);
