@@ -168,12 +168,15 @@ public class NoticeLinesTests
         var layout = new HudLayout(HudParts.Parse(File.ReadAllText(RepositoryFiles.Find("assets/hud/hud_parts.json"))), Font);
         var world = new GameWorld(LevelParser.Parse("P"));
         var readout = HudReadout.Of(world, world.Player) with { Boss = new HudBoss(Gorm.Name, 0.5f) };
-        var boss = layout.BodyOf(Assert.Single(
-            layout.Arrange(readout, null, new HudCanvas(854, 480)).Parts, part => part.Name == "frame_boss"));
+        var fight = layout.Arrange(readout, null, new HudCanvas(854, 480));
+        var boss = layout.BodyOf(Assert.Single(fight.Parts, part => part.Name == "frame_boss"));
+        // Issue #1711: his name stands under the bar, so the level up keeps under the name as well.
+        var name = layout.Bounds(Assert.Single(fight.Texts, text => text.Text == Gorm.Name));
+        var lowest = Math.Max(boss.Bottom, name.Bottom);
 
         var level = HudTextLines.Of(HudText.LevelUpNotice, height);
 
-        Assert.True(level.Top >= boss.Bottom * height / 480, $"level up starts at {level.Top}, the boss bar ends at {boss.Bottom * height / 480}");
+        Assert.True(level.Top >= lowest * height / 480, $"level up starts at {level.Top}, the boss bar and name end at {lowest * height / 480}");
     }
 
     [Theory]
