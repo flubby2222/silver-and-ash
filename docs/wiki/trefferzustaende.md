@@ -10,7 +10,7 @@ Stand der Prüfung: 2026-12-14, `main` bei `fe75387f`; Hit-Stop und Kamerawackel
 | --- | --- | --- | --- |
 | Stun (Betäubung) | ja | zufälliger Waffeneffekt | Ghul, Fledermaus, Gruftwächter; Gorm wird nur langsamer |
 | Taumeln | ja (noch ohne Bild und Ton) | aufgeladener Nahkampfschlag, Chance = Aufladung | alle Gegner, Gorm kürzer |
-| Zurückschleudern | ja | Keule (Aufladung zählt), Konter | alle Gegner außer Gorm; schwere höchstens ein Viertel |
+| Zurückschleudern | ja | Keule (Aufladung zählt), Konter | alle Gegner außer Gorm; schwere höchstens ein Viertel, der Gruftwächter nur beim Konter |
 | Heranziehen | ja | Peitsche | Ghul, Fledermaus, Ghul-Variante; nicht Gorm, nicht Gruftwächter (gleiche Klasse `Knockback`) |
 | Spieler wird herangezogen | ja | Gorms Haken | Spieler |
 | Konter | ja (noch ohne eigenes Bild und Ton) | Taumeln, während der Gegner einen Angriff ankündigt | alle Gegner außer Gorm |
@@ -72,7 +72,7 @@ Issue #1087, alle Werte vorläufig. Regel in `Counters` von [GameWorld.Combat.cs
 | Ghul | Ausholen | 3 m |
 | Ghul-Variante | Ausholen | 0.75 m |
 | Fledermaus | die Ankündigung des Spuckens (rotes Glühen); Kreischen und Sturzflug laufen weiter (vorläufig) | 4.5 m |
-| Gruftwächter | Ausholen und Lichtring (`CryptWardenRingBroken`) | 0.75 m |
+| Gruftwächter | Ausholen und Lichtring (`CryptWardenRingBroken`) | 0.75 m, mit der voll aufgeladenen Keule 1.5 m |
 | Gorm | nichts: Er taumelt nur, sein Angriff läuft weiter | keiner |
 
 - **Weite:** `balance:counter.knockback` (Stand: 3 m) in `balance:counter.knockbackTime` (Stand: 0.25 s), für alle Nahkampfwaffen gleich, mal Faktor des Gegners. Stößt die Waffe selbst weiter (die voll aufgeladene Keule: 6 m), gilt ihr Wert mit ihrer Dauer; beides addiert sich nicht.
@@ -81,16 +81,17 @@ Issue #1087, alle Werte vorläufig. Regel in `Counters` von [GameWorld.Combat.cs
 
 ### Zurückschleudern
 
-- Klasse `Knockback` ([Knockback.cs](../../src/SilverAndAsh.Core/Gameplay/Knockback.cs)): Der Gegner gleitet vom Angreifer weg (Richtung vom Angreifer zum Gegner, `KnockBack` in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs)) und tut währenddessen nichts anderes. Ein Schub allein bricht keinen Angriff ab: Das Ausholen des Ghuls wartet währenddessen ([Ghoul.cs](../../src/SilverAndAsh.Core/Gameplay/Ghoul.cs)); Ausholen und Lichtring des Gruftwächters laufen weiter, weil ihre Vorwarnung immer gleich lang ist ([CryptWarden.cs](../../src/SilverAndAsh.Core/Gameplay/CryptWarden.cs)).
+- Klasse `Knockback` ([Knockback.cs](../../src/SilverAndAsh.Core/Gameplay/Knockback.cs)): Der Gegner gleitet vom Angreifer weg (Richtung vom Angreifer zum Gegner, `KnockBack` in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs)) und tut währenddessen nichts anderes. Ein Schub allein bricht keinen Angriff ab: Das Ausholen des Ghuls wartet währenddessen ([Ghoul.cs](../../src/SilverAndAsh.Core/Gameplay/Ghoul.cs)).
 - Die Strecke ist die der Waffe mal ein Faktor je Gegner. Von selbst schleudert nur die Keule (jede Nahkampfwaffe beim Konter, siehe oben): `balance:club.knockback` (ohne Aufladung) und `balance:club.chargedKnockback` (voll aufgeladen), Dauer `balance:club.knockbackTime`; dazwischen wird nach Aufladung linear gemischt (`KnockbackAt` in [Balance.cs](../../src/SilverAndAsh.Core/Balance.cs)). Stand: 1.5 m, 6 m, 0.25 s. Klinge und Jagdaxt haben 0 (`balance:blade.knockback`, `balance:huntersAxe.knockback`), die Peitsche schleudert nicht, sondern zieht heran.
 - Faktor je Gegner: `balance:ghoul.knockbackFactor` (Stand: 1), `balance:bat.knockbackFactor` (Stand: 1.5, die Fledermaus fliegt weiter), `balance:variants.ghoul.knockbackFactor` (Stand: 0.25, die schwere Ghul-Variante). Der Faktor der Variante wird mit dem des Ghuls malgenommen (1 mal 0.25; [Ghoul.cs](../../src/SilverAndAsh.Core/Gameplay/Ghoul.cs)); ändert sich der Ghul-Faktor, ändert sich auch der der Variante. Gruftwächter: `balance:cryptWarden.knockbackFactor` (Stand: 1), begrenzt durch die nächste Regel.
-- **Schwere Gegner** (`Heavy` in [WeightClass.cs](../../src/SilverAndAsh.Core/Gameplay/WeightClass.cs)) nehmen von jedem Schub höchstens den Anteil `balance:weight.heavyKnockbackMax` (Stand: 0.25), egal welchen Faktor sie selbst haben (`WeightBalance.KnockbackMax` in [Balance.cs](../../src/SilverAndAsh.Core/Balance.cs)). Ein neuer schwerer Gegner fliegt damit von selbst kurz. Der Gruftwächter gleitet seit #1087 auch vor der Keule zurück (Stand: 0.375 m, voll aufgeladen 1.5 m).
+- **Schwere Gegner** (`Heavy` in [WeightClass.cs](../../src/SilverAndAsh.Core/Gameplay/WeightClass.cs)) nehmen von jedem Schub höchstens den Anteil `balance:weight.heavyKnockbackMax` (Stand: 0.25), egal welchen Faktor sie selbst haben (`WeightBalance.KnockbackMax` in [Balance.cs](../../src/SilverAndAsh.Core/Balance.cs)). Ein neuer schwerer Gegner fliegt damit von selbst kurz.
+- **Gruftwächter:** Nur ein Konter bewegt ihn (vorläufig; `OnlyCountersMoveIt` in [IEnemy.cs](../../src/SilverAndAsh.Core/Gameplay/IEnemy.cs)). Ohne Konter steht er fest, auch gegen die voll aufgeladene Keule.
 - Ohne Zurückschleudern (`Knockback => null`): Gorm ([Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs)).
 - Die Spielwelt ruft es aus `StrikeWithMelee` heraus auf (`KnockBack` in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs)).
 
 ### Heranziehen (Peitsche)
 
-Die Peitsche zieht Gegner (ohne den Faktor je Gegner: die schwere Variante wird voll herangezogen, `PullIn` nutzt `Knockback.Start`, nicht `Blow`) bis `balance:whip.pullTo` vor den Schwinger (Stand: 1.5 m; wer näher steht, bleibt), in `balance:whip.knockbackTime` (Stand: 0.3 s). Dieselbe Klasse `Knockback` trägt die Bewegung; der Weg wird in `PullIn` und `PullPath` berechnet ([GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs)), der Gruftwächter bleibt stehen (`CanBePulled` in [IEnemy.cs](../../src/SilverAndAsh.Core/Gameplay/IEnemy.cs)); das Ereignis heißt `MeleePulled` (Klang: [SoundCues.cs](../../src/SilverAndAsh.Core/Audio/SoundCues.cs)).
+Die Peitsche zieht Gegner (ohne den Faktor je Gegner: die schwere Variante wird voll herangezogen, `PullIn` nutzt `Knockback.Start`, nicht `Blow`) bis `balance:whip.pullTo` vor den Schwinger (Stand: 1.5 m; wer näher steht, bleibt), in `balance:whip.knockbackTime` (Stand: 0.3 s). Dieselbe Klasse `Knockback` trägt die Bewegung; der Weg wird in `PullIn` und `PullPath` berechnet ([GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs)), der Gruftwächter bleibt stehen (`OnlyCountersMoveIt` in [IEnemy.cs](../../src/SilverAndAsh.Core/Gameplay/IEnemy.cs)); das Ereignis heißt `MeleePulled` (Klang: [SoundCues.cs](../../src/SilverAndAsh.Core/Audio/SoundCues.cs)).
 
 ### Spieler wird gezogen und Gorms Zustände
 

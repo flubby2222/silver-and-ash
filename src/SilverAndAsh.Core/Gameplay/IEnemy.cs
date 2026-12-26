@@ -73,10 +73,10 @@ internal interface IEnemy : ITarget
     Knockback? Knockback { get; }
 
     /// <summary>
-    /// Whether the whip pulls it in. False for the crypt warden: a blow pushes it a little (issue #1087), but it still
-    /// stands firm against a pull. An enemy without a <see cref="Knockback"/> is never pulled.
+    /// True for an enemy that stands firm against every push and pull of a weapon and that only a counter hurls back (issue
+    /// #1087): the crypt warden. Its <see cref="Knockback"/> then only ever runs after a counter.
     /// </summary>
-    bool CanBePulled => true;
+    bool OnlyCountersMoveIt => false;
 
     /// <summary>The step it gets over when it is pulled (<see cref="PullPath"/>): a walker a player's step, a flier any.</summary>
     float StepHeight { get; }

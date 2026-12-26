@@ -148,14 +148,14 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
     public Vector3 ShownPosition => Position + Emergence.Offset;
 
     /// <summary>
-    /// A push from a heavy blow or a counter (issue #1087): it is heavy and only slides a little. Its blow and its ring run on
-    /// meanwhile - their warning always has the same length. It stands firm against the pull of the whip.
+    /// The push of a counter (issue #1087): it is heavy and only slides a little. Without a counter it stands firm, against
+    /// the club as against the pull of the whip (<see cref="IEnemy.OnlyCountersMoveIt"/>).
     /// </summary>
     public Knockback Knockback { get; }
 
     Knockback? IEnemy.Knockback => Knockback;
 
-    bool IEnemy.CanBePulled => false;
+    bool IEnemy.OnlyCountersMoveIt => true;
 
     public bool IsHittable => !IsDead && Emergence.IsPresent;
 

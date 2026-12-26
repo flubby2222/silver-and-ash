@@ -32,7 +32,8 @@ public sealed partial class GameWorld
     /// <summary>
     /// A swing of <paramref name="attacker"/> hits every target in the weapon's cone (see <see cref="MeleeStrike"/>).
     /// A heavy weapon (the club) also knocks living enemies back - further when charged; the whip pulls them in
-    /// (<see cref="PullIn"/>); a counter hurls them back with any weapon (<see cref="Counters"/>); Gorm stands firm.
+    /// (<see cref="PullIn"/>); a counter hurls them back with any weapon (<see cref="Counters"/>), and it alone moves the
+    /// crypt warden (<see cref="IEnemy.OnlyCountersMoveIt"/>); Gorm stands firm.
     /// </summary>
     private void StrikeWithMelee(MeleeSwung swing, Player attacker)
     {
@@ -62,7 +63,7 @@ public sealed partial class GameWorld
                 }
 
                 var countered = staggers && Counters((IEnemy)target, attacker, values, swing.Charge);
-                if (!countered)
+                if (!countered && target is not IEnemy { OnlyCountersMoveIt: true })
                 {
                     KnockBack(target, attacker, values.KnockbackAt(swing.Charge), values.KnockbackTime);
                     PullIn(target, attacker, values, swing.Weapon);
@@ -267,7 +268,7 @@ public sealed partial class GameWorld
     /// <summary>
     /// A weapon that pulls (the whip, issue #202: <see cref="MeleeBalance.PullTo"/> above 0) drags a living ghoul or bat
     /// in towards <paramref name="attacker"/>, over <see cref="MeleeBalance.KnockbackTime"/> - charged or not. Gorm
-    /// and the crypt warden stand firm. How far: see <see cref="PullPath"/> (a ghoul stops at the edge of a pit, a bat keeps its height).
+    /// and the crypt warden (<see cref="StrikeWithMelee"/>) stand firm. How far: see <see cref="PullPath"/> (a ghoul stops at the edge of a pit, a bat keeps its height).
     /// </summary>
     private void PullIn(ITarget target, Player attacker, MeleeBalance values, WeaponKind weapon)
     {
@@ -276,7 +277,7 @@ public sealed partial class GameWorld
             return;
         }
 
-        if (target is not IEnemy { IsDead: false, CanBePulled: true, Knockback: { } knockback } enemy)
+        if (target is not IEnemy { IsDead: false, Knockback: { } knockback } enemy)
         {
             return;
         }

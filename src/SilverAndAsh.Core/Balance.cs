@@ -1803,8 +1803,8 @@ public sealed record CryptWardenBalance
     public float FrontDamageFactor { get; init; } = 0.1f;
 
     /// <summary>
-    /// How much of a blow's push it takes (issue #1087): the attack's knockback times this, but as a heavy enemy never more
-    /// than <see cref="WeightBalance.HeavyKnockbackMax"/>. 0 = it stands firm.
+    /// How much of the push of a counter it takes (issue #1087): the push times this, but as a heavy enemy never more than
+    /// <see cref="WeightBalance.HeavyKnockbackMax"/>. 0 = it stands firm. Without a counter no blow moves it.
     /// </summary>
     public float KnockbackFactor { get; init; } = 1f;
 

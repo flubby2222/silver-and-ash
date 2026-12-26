@@ -206,7 +206,7 @@
     "recoverTime": 1.4,                 // s of rest after the blow
     "frontHalfAngle": 60,               // degrees to the side of its looking direction that still count as "in front"
     "frontDamageFactor": 0.1,           // what a hit from the front still does (at least 1 point); side and back do all
-    "knockbackFactor": 1,               // the push of a blow times this, but as a heavy enemy at most weight.heavyKnockbackMax; 0 = stands firm (provisional, #1087)
+    "knockbackFactor": 1,               // the push of a counter times this, but as a heavy enemy at most weight.heavyKnockbackMax; without a counter nothing pushes it; 0 = stands firm (provisional, #1087)
     "repathTime": 0.5,                  // s between path searches
     "ringRadius": 4,                    // m: the light ring (#1332) reaches this far round it - hurts players, heals other enemies (provisional)
     "ringTriggerRange": 5,              // m: it plants its staff when a player it goes after is this close and the ring is ready

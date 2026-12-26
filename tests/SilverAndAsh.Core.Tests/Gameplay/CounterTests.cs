@@ -250,14 +250,14 @@ public class CounterTests
     [InlineData('W')]
     public void An_uncharged_blow_breaks_nothing_off_also_when_it_pushes(char attack)
     {
-        // The plain blow of the club pushes and never staggers: the announced blow comes, as before the counter.
+        // The plain blow of the club never staggers, it only pushes (not the warden): the announced blow comes, as before the counter.
         var (world, enemy) = Arena(attack, WeaponKind.Club);
 
         var events = StrikeIntoWarning(world, enemy, hold: 1);
 
         Assert.Equal(0f, events.OfType<MeleeSwung>().Single().Charge);
         Assert.DoesNotContain(events, e => e is EnemyStaggered or EnemyCountered);
-        Assert.True(enemy.Knockback!.IsActive);
+        Assert.Equal(attack == 'G', enemy.Knockback!.IsActive);
         Assert.True(Announces(enemy));
         AssertAttackComes(world, enemy);
     }
@@ -372,38 +372,54 @@ public class CounterTests
         Assert.Equal(BatState.Diving, world.Bats[0].State);
     }
 
-    // ---- The crypt warden, which nothing pushed before ----------------------------------------------------------------
+    // ---- The crypt warden, which only a counter moves -----------------------------------------------------------------
 
     [Theory]
-    [InlineData('W')]
-    [InlineData('R')]
-    public void A_push_slides_the_warden_but_its_warning_keeps_its_length(char attack)
+    [InlineData('W', false)]
+    [InlineData('W', true)]
+    [InlineData('R', false)]
+    [InlineData('R', true)]
+    public void Without_a_counter_no_blow_of_the_club_moves_the_warden(char attack, bool charged)
     {
-        // The sound of the ring is timed to its warning; so a push must not hold it up (a ghoul's warning waits, #1023).
-        int Warning(bool pushed)
+        // Uncharged it does not stagger, and the full charge falls into the time of grace: no counter, so no push either.
+        var (world, warden) = Arena(attack, WeaponKind.Club);
+        if (charged)
         {
-            var (world, warden) = Arena(attack);
-            Assert.True(RunUntil(world, PlayerInput.None, 30 * Second, w => w.Events.Any(Begins)));
-            var before = warden.Body.Position;
-            if (pushed)
-            {
-                warden.Knockback!.Blow(Vector3.UnitZ, 1f, 0.2f);
-            }
-
-            for (var tick = 1; tick < 10 * Second; tick++)
-            {
-                world.Tick(PlayerInput.None);
-                if (world.Events.Any(Strikes))
-                {
-                    Assert.Equal(pushed ? 1f : 0f, FlatDistance(before, warden.Body.Position), 0.02f);
-                    return tick;
-                }
-            }
-
-            throw new Xunit.Sdk.XunitException("The attack never came.");
+            Assert.True(warden.Stagger.TryStart(new StaggerStep { Seconds = 0.001f, GraceSeconds = 60f }, 0));
         }
 
-        Assert.Equal(Warning(pushed: false), Warning(pushed: true));
+        var events = StrikeIntoWarning(world, warden, hold: charged ? null : 1);
+        Assert.Equal(charged ? 1f : 0f, events.OfType<MeleeSwung>().Single().Charge);
+        AssertItStands(world, warden, Ticks(Balance.Default.Club.KnockbackTime));
+    }
+
+    [Fact]
+    public void A_stagger_that_is_no_counter_does_not_move_the_warden_either()
+    {
+        // It comes on and announces nothing: the full charge of the club staggers it on the spot.
+        var (world, warden) = Arena('W', WeaponKind.Club);
+        var held = 0;
+        while (held <= Ticks(Balance.Default.Club.ChargeTime) || !world.CryptWardens[0].IsHittable)
+        {
+            Aimed(world, warden, Melee);
+            Assert.True(++held < 20 * Second);
+            warden.PlaceAt(world.Player.Position + new Vector3(0f, 0f, 2.4f));
+        }
+
+        Assert.False(Announces(warden), "It announces its attack - that would be a counter.");
+        var events = Aimed(world, warden, PlayerInput.None);
+
+        Assert.Single(events, e => e is EnemyStaggered);
+        Assert.DoesNotContain(events, e => e is EnemyCountered);
+        AssertItStands(world, warden, Ticks(Balance.Default.Stagger.Of(WeightClass.Heavy).Seconds) - 1);
+    }
+
+    private static void AssertItStands(GameWorld world, IEnemy enemy, int ticks)
+    {
+        Assert.False(enemy.Knockback!.IsActive);
+        var before = enemy.Body.Position;
+        Wait(world, enemy, ticks);
+        Assert.Equal(0f, FlatDistance(before, enemy.Body.Position), 0.001f);
     }
 
     [Fact]
