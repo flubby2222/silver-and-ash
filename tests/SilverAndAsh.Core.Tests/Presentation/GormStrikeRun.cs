@@ -132,6 +132,40 @@ internal sealed class GormStrikeRun
         }
     }
 
+    /// <summary>
+    /// His walk as the view draws it (issue #1683): a player stands <paramref name="distance"/> metres ahead, he comes
+    /// towards them - or stands, once he is close enough - for <paramref name="ticks"/> ticks, in phase 2 after his roar;
+    /// every sample with the stride the view counts from his speed. <paramref name="stagger"/> staggers him for that long
+    /// (seconds) before the first of these ticks. <paramref name="during"/> is called after every tick.
+    /// </summary>
+    public static void Walk(bool phase2, int ticks, float distance, Balance balance, Action<GormStrikeRun> during, float stagger = 0f)
+    {
+        var run = new GormStrikeRun(distance, balance);
+        if (phase2)
+        {
+            run.Gorm.TakeDamage((run.Gorm.MaxHealth / 2) + 1, new List<GameEvent>());
+            run.Gorm.BeginPhase2(new List<GameEvent>());
+            run.Until(() => run.Gorm.State != GormState.Roaring);
+        }
+
+        if (stagger > 0f)
+        {
+            Assert.True(run.Gorm.Stagger.TryStart(new StaggerStep { Seconds = stagger }, 0));
+        }
+
+        var stride = 0f;
+        for (var tick = 0; tick < ticks; tick++)
+        {
+            run.Tick();
+            Assert.Equal(GormState.Walking, run.Gorm.State);
+            var speed = new Vector2(run.Gorm.Velocity.X, run.Gorm.Velocity.Z).Length();
+            stride += speed * SimulationClock.SecondsPerTick * 1.6f * MathF.PI;
+            var motion = run._animator.Timed(GormMotion.Of(run.Gorm, stride, MathF.Min(1f, speed)));
+            run.Samples.Add(new Sample(run.Gorm.State, motion, Frames(run._animator, motion), run.Gorm.Hook));
+            during(run);
+        }
+    }
+
     /// <summary>How far the player is from him over the ground, in metres.</summary>
     public float Distance => ((_player.Position - Gorm.Position) with { Y = 0f }).Length();
 
