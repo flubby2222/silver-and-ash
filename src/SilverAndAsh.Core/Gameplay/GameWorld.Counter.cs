@@ -1,5 +1,3 @@
-using SilverAndAsh.Core.Presentation;
-
 namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
@@ -23,9 +21,9 @@ public sealed partial class GameWorld
         _counters.Add(new CounterOnItsWay(enemy, attacker, swing.Weapon, swing.Charge, Ticks + ticks));
     }
 
-    // The picture's own answer, the one HeldBlows and the hit-stop use: the rules have no second number for it.
-    private int TicksToImpact(WeaponKind weapon) => HeldBlows.TicksToImpact(
-        HitStop.SecondsToImpact(weapon, SimulationClock.SecondsToTicks(Balance.Melee(weapon).Cooldown) * SimulationClock.SecondsPerTick));
+    // The numbers the picture reads as well (HeldBlows, the hit-stop): there is no second one.
+    private int TicksToImpact(WeaponKind weapon) => SwingTiming.TicksToImpact(
+        SwingTiming.SecondsToImpact(weapon, SimulationClock.SecondsToTicks(Balance.Melee(weapon).Cooldown) * SimulationClock.SecondsPerTick));
 
     // Until its counter lands no other blow pushes or pulls the enemy.
     private bool AwaitsItsCounter(ITarget target) => _counters.Any(counter => ReferenceEquals(counter.Enemy, target));

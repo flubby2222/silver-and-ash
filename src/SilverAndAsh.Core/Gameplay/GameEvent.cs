@@ -106,7 +106,7 @@ public sealed record EnemyCountered(int TargetId, int PlayerId, WeaponKind Weapo
 /// The weapon <paramref name="Weapon"/> of player <paramref name="PlayerId"/> arrives in the picture at enemy
 /// <paramref name="TargetId"/>, which it has countered (issue #1087): in this tick the enemy's flight begins. It met the
 /// body at <paramref name="Point"/> (also the <see cref="GameEvent.Place"/>); <paramref name="Direction"/> (level, length 1)
-/// is the way it flies, straight away from the player. Once per countered enemy, <see cref="Presentation.HitStop.SecondsToImpact"/>
+/// is the way it flies, straight away from the player. Once per countered enemy, <see cref="SwingTiming.SecondsToImpact"/>
 /// after its <see cref="EnemyCountered"/> - in the very tick in which <see cref="Presentation.HeldBlows"/> shows a blow of axe or
 /// blade. None for an enemy that died in between.
 /// </summary>

@@ -83,7 +83,7 @@ public sealed partial class HeldBlows(int playerId)
     /// How many ticks after the swing a blow shows whose edge arrives in <paramref name="secondsToImpact"/>. Rounded down: the tick
     /// whose picture reaches the impact, in which the hold of the hit-stop begins as well.
     /// </summary>
-    public static int TicksToImpact(float secondsToImpact) => (int)MathF.Floor((secondsToImpact * SimulationClock.TicksPerSecond) + 0.001f);
+    public static int TicksToImpact(float secondsToImpact) => SwingTiming.TicksToImpact(secondsToImpact);
 
     /// <summary>Whether <paramref name="hit"/> is one that waits for its weapon to arrive: when <see cref="Shown"/> has it, it has arrived.</summary>
     public bool Waits(TargetHitBy hit) => IsHeld(hit);
