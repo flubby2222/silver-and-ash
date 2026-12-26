@@ -1,0 +1,857 @@
+diff --git a/src/SilverAndAsh.Core/Gameplay/CrossbowSkeleton.cs b/src/SilverAndAsh.Core/Gameplay/CrossbowSkeleton.cs
+index 5f0c6e16..257613a2 100644
+--- a/src/SilverAndAsh.Core/Gameplay/CrossbowSkeleton.cs
++++ b/src/SilverAndAsh.Core/Gameplay/CrossbowSkeleton.cs
+@@ -610,6 +610,11 @@ public sealed class CrossbowSkeleton : IEnemy
+ 
+     private void TurnTo(Goal goal)
+     {
++        if (Presentation.Probe.ProbeRecoil.NoTurn)     // PROBE (issue #1686): the clips keep the figure from turning
++        {
++            return;
++        }
++
+         var (fastest, quicker) = goal.Aims ? (AimTurnFastest, AimTurnQuicker)
+             : goal.Speed > 0f && !goal.Runs ? (WalkTurnFastest, WalkTurnQuicker)
+             : (TurnFastest, TurnQuicker);
+diff --git a/src/SilverAndAsh.Core/Gameplay/CryptWarden.cs b/src/SilverAndAsh.Core/Gameplay/CryptWarden.cs
+index a502f9ac..fb2f9048 100644
+--- a/src/SilverAndAsh.Core/Gameplay/CryptWarden.cs
++++ b/src/SilverAndAsh.Core/Gameplay/CryptWarden.cs
+@@ -405,7 +405,8 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
+     private void Move(Level level, Vector3 flatVelocity, IReadOnlyList<CylinderBody> obstacles) =>
+         (Position, Velocity) = _steering.Walk(level, Position, Velocity, flatVelocity, obstacles);
+ 
+-    private void FaceTowards(Vector3 point) => Facing = EnemySteering.FacingTowards(Position, point, Facing);
++    private void FaceTowards(Vector3 point) =>     // PROBE (issue #1686): the clips keep the figure from turning
++        Facing = Presentation.Probe.ProbeRecoil.NoTurn ? Facing : EnemySteering.FacingTowards(Position, point, Facing);
+ 
+     /// <summary>Advances the timers by one tick: it rises further out of the floor; a dead body disappears after a while.</summary>
+     public void Tick(ICollection<GameEvent> events)
+diff --git a/src/SilverAndAsh.Core/Photos/CrossbowSkeletonScenes.cs b/src/SilverAndAsh.Core/Photos/CrossbowSkeletonScenes.cs
+index ade35cff..8dabe974 100644
+--- a/src/SilverAndAsh.Core/Photos/CrossbowSkeletonScenes.cs
++++ b/src/SilverAndAsh.Core/Photos/CrossbowSkeletonScenes.cs
+@@ -111,7 +111,7 @@ internal static class CrossbowSkeletonScenes
+     private static float Distance(GameWorld world) => Vector3.Distance(world.Player.Position, world.CrossbowSkeletons[0].Position);
+ 
+     // A hall of 18 by 32 m, the player near one end, the skeleton `metres` in front of them, both looking at each other.
+-    private static GameWorld Hall(PhotoStudio studio, float metres, Balance? balance = null)
++    internal static GameWorld Hall(PhotoStudio studio, float metres, Balance? balance = null)
+     {
+         const int Depth = 16;
+         var text = string.Join('\n', Enumerable.Range(0, Depth).Select(z => new string([.. Enumerable.Range(0, HallWidth).Select(x =>
+diff --git a/src/SilverAndAsh.Core/Photos/HitReactScenes.cs b/src/SilverAndAsh.Core/Photos/HitReactScenes.cs
+new file mode 100644
+index 00000000..3ec2b6e1
+--- /dev/null
++++ b/src/SilverAndAsh.Core/Photos/HitReactScenes.cs
+@@ -0,0 +1,201 @@
++using System.Numerics;
++using SilverAndAsh.Core.Gameplay;
++using SilverAndAsh.Core.Input;
++using SilverAndAsh.Core.World;
++
++namespace SilverAndAsh.Core.Photos;
++
++/// <summary>
++/// PROBE (issue #1686, not for main): the clips that compare the hit reactions of crypt warden and crossbow skeleton. Which
++/// picture the game shows is chosen with SILVERANDASH_RECOIL; the scenes are the same for both runs.
++/// </summary>
++internal static class HitReactScenes
++{
++    private const int Shot = 10;
++
++    // The skeleton's picture blends in from nothing when a clip starts: the first ticks are cut from the film.
++    private const int Settled = 40;
++
++    public static IEnumerable<MotionScene> Clips() =>
++    [
++        Warden("treffer-w-vorn", 0f, WeaponKind.Pistol, 70),
++        Warden("treffer-w-schwer", 0f, WeaponKind.Club, 80),
++        Warden("treffer-w-seite", 90f, WeaponKind.Pistol, 70),
++        Warden("treffer-w-hinten", 180f, WeaponKind.Pistol, 70),
++        WardenSeries("treffer-w-serie"),
++        WardenWarns("treffer-w-ansage"),
++        WardenFlanked("treffer-w-flanke"),
++        Skeleton("treffer-s-vorn", 0f, WeaponKind.Pistol, 60),
++        Skeleton("treffer-s-schwer", 0f, WeaponKind.Club, 70),
++        Skeleton("treffer-s-seite", 90f, WeaponKind.Pistol, 60),
++        Skeleton("treffer-s-hinten", 180f, WeaponKind.Pistol, 60),
++        SkeletonSeries("treffer-s-serie"),
++        SkeletonWarns("treffer-s-ansage"),
++    ];
++
++    private static PlayerInput Hit(bool shot, bool blow) => PlayerInput.None with { Shoot = shot, Melee = blow };
++
++    private static MotionScene Warden(string name, float angle, WeaponKind weapon, int ticks) =>
++        new(name, "PROBE #1686: one hit on a standing crypt warden.", studio =>
++        {
++            var melee = weapon == WeaponKind.Club;
++            var world = WardenHall(studio, melee ? 2.2f : 4.4f, angle);
++            if (melee)
++            {
++                world.Player.EquipMelee(weapon);
++            }
++
++            return new PhotoSetup(world)
++            {
++                Ticks = ticks,
++                Input = tick => Hit(!melee && tick == Shot, melee && tick == Shot),
++            };
++        }, FrameEvery: 1);
++
++    // Three hits within 34 ticks: pistol, blade, blade.
++    private static MotionScene WardenSeries(string name) =>
++        new(name, "PROBE #1686: three quick hits on a crypt warden.", studio =>
++        {
++            var world = WardenHall(studio, 2.3f, 0f);
++            return new PhotoSetup(world)
++            {
++                Ticks = 100,
++                Input = tick => Hit(tick == Shot, tick == Shot + 12 || tick == Shot + 36),
++            };
++        }, FrameEvery: 1);
++
++    // He draws back for his blow and is shot in the middle of it: the warning stays as it is.
++    private static MotionScene WardenWarns(string name) =>
++        new(name, "PROBE #1686: a crypt warden shot while he draws back.", studio =>
++        {
++            var balance = studio.Balance;
++            balance = balance with { CryptWarden = balance.CryptWarden with { MaxHealth = 100_000, Speed = 0.01f } };
++            var world = studio.ArenaCryptWarden(4, balance: balance);
++            var warden = world.CryptWardens[0];
++            var way = warden.Facing with { Y = 0f };
++            world.Player.PlaceAt((warden.Position with { Y = world.Player.Position.Y }) + (way * 2f));
++            PhotoStudio.Face(world.Player, warden.Position + new Vector3(0f, 1.3f, 0f));
++            for (var tick = 0; tick < 400 && warden.State != CryptWardenState.WindingUp; tick++)
++            {
++                world.Tick(PlayerInput.None);
++            }
++
++            return new PhotoSetup(world) { Ticks = 90, Input = tick => Hit(tick == 18, false) };
++        }, FrameEvery: 1);
++
++    // The case that counts in a fight: he has struck, the player has stepped to his side and shoots while he recovers.
++    private static MotionScene WardenFlanked(string name) =>
++        new(name, "PROBE #1686: a crypt warden flanked while it recovers from its blow.", studio =>
++        {
++            var balance = studio.Balance;
++            balance = balance with { CryptWarden = balance.CryptWarden with { MaxHealth = 100_000, Speed = 0.01f, RingRadius = 0.1f } };
++            var world = studio.ArenaCryptWarden(6, balance: balance);
++            var warden = world.CryptWardens[0];
++            var way = warden.Facing with { Y = 0f };
++            world.Player.PlaceAt((warden.Position with { Y = world.Player.Position.Y }) + (way * 2f));
++            PhotoStudio.Face(world.Player, warden.Position + new Vector3(0f, 1.3f, 0f));
++            for (var tick = 0; tick < 500 && warden.State != CryptWardenState.Recovering; tick++)
++            {
++                world.Tick(PlayerInput.None);
++            }
++
++            var side = Vector3.Transform(warden.Facing, Matrix4x4.CreateRotationY(105f * MathF.PI / 180f));
++            world.Player.PlaceAt((warden.Position with { Y = world.Player.Position.Y }) + (side * 2.8f));
++            PhotoStudio.Face(world.Player, warden.Position + new Vector3(0f, 1.1f, 0f));
++            return new PhotoSetup(world) { Ticks = 75, Input = tick => Hit(tick == 12, false) };
++        }, FrameEvery: 1);
++
++    private static GameWorld WardenHall(PhotoStudio studio, float metres, float angle)
++    {
++        var balance = studio.Balance;
++        balance = balance with
++        {
++            CryptWarden = balance.CryptWarden with { MaxHealth = 100_000, Speed = 0.001f, AttackReach = 0.1f, HitReach = 0.1f, RingRadius = 0.1f },
++        };
++        var world = studio.ArenaCryptWarden(6, balance: balance);
++        var warden = world.CryptWardens[0];
++        var way = Vector3.Transform(warden.Facing, Matrix4x4.CreateRotationY(angle * MathF.PI / 180f));
++        world.Player.PlaceAt((warden.Position with { Y = world.Player.Position.Y }) + (way * metres));
++        PhotoStudio.Face(world.Player, warden.Position + new Vector3(0f, 1.25f, 0f));
++        return world;
++    }
++
++    private static MotionScene Skeleton(string name, float angle, WeaponKind weapon, int ticks) =>
++        new(name, "PROBE #1686: one hit on a waiting crossbow skeleton.", studio =>
++        {
++            var melee = weapon == WeaponKind.Club;
++            var world = SkeletonHall(studio, melee ? 1.9f : 3.6f, angle);
++            if (melee)
++            {
++                world.Player.EquipMelee(weapon);
++            }
++
++            return new PhotoSetup(world)
++            {
++                Ticks = Settled + ticks,
++                Input = tick => Hit(!melee && tick == Settled, melee && tick == Settled),
++            };
++        }, FrameEvery: 1);
++
++    private static MotionScene SkeletonSeries(string name) =>
++        new(name, "PROBE #1686: three quick hits on a crossbow skeleton.", studio =>
++        {
++            var world = SkeletonHall(studio, 2f, 0f);
++            return new PhotoSetup(world)
++            {
++                Ticks = Settled + 90,
++                Input = tick => Hit(tick == Settled, tick == Settled + 12 || tick == Settled + 36),
++            };
++        }, FrameEvery: 1);
++
++    private static MotionScene SkeletonWarns(string name) =>
++        new(name, "PROBE #1686: a crossbow skeleton shot while it spans and aims.", studio =>
++        {
++            var balance = studio.Balance;
++            balance = balance with
++            {
++                CrossbowSkeleton = balance.CrossbowSkeleton with { MaxHealth = 100_000, EvadeRange = 0.5f, EvadeEndRange = 0.7f, PauseTime = 0.9f, StandRange = 99f },
++            };
++            var world = SkeletonWorld(studio, 4f, balance);
++            var skeleton = world.CrossbowSkeletons[0];
++            PhotoStudio.Face(world.Player, skeleton.Position + new Vector3(0f, 1.05f, 0f));
++            return new PhotoSetup(world)
++            {
++                Ticks = 150,
++                Input = _ => Hit(skeleton.State == CrossbowSkeletonState.Announcing && skeleton.StateTicks == 30, false),
++            };
++        }, FrameEvery: 1);
++
++    private static GameWorld SkeletonHall(PhotoStudio studio, float metres, float angle)
++    {
++        var balance = studio.Balance;
++        balance = balance with
++        {
++            CrossbowSkeleton = balance.CrossbowSkeleton with
++            {
++                MaxHealth = 100_000, WalkSpeed = 0.001f, EvadeSpeed = 0.001f, EvadeRange = 0.1f, EvadeEndRange = 0.2f,
++                PauseTime = 1000f, ApproachRange = 100f, StandRange = 99f,
++            },
++        };
++        var world = SkeletonWorld(studio, 6f, balance);
++        var skeleton = world.CrossbowSkeletons[0];
++        // It waits, crossbow lowered, facing the player's first place.
++        for (var tick = 0; tick < 200 && skeleton.State != CrossbowSkeletonState.Ready; tick++)
++        {
++            world.Tick(PlayerInput.None);
++        }
++
++        var way = Vector3.Transform(skeleton.Facing, Matrix4x4.CreateRotationY(angle * MathF.PI / 180f));
++        world.Player.PlaceAt((skeleton.Position with { Y = world.Player.Position.Y }) + (way * metres));
++        PhotoStudio.Face(world.Player, skeleton.Position + new Vector3(0f, 1.05f, 0f));
++        for (var tick = 0; tick < 40; tick++)
++        {
++            world.Tick(PlayerInput.None);
++        }
++
++        return world;
++    }
++
++    private static GameWorld SkeletonWorld(PhotoStudio studio, float metres, Balance balance) =>
++        CrossbowSkeletonScenes.Hall(studio, metres, balance);
++}
+diff --git a/src/SilverAndAsh.Core/Photos/MotionScenes.cs b/src/SilverAndAsh.Core/Photos/MotionScenes.cs
+index 39a5c08c..70a9a610 100644
+--- a/src/SilverAndAsh.Core/Photos/MotionScenes.cs
++++ b/src/SilverAndAsh.Core/Photos/MotionScenes.cs
+@@ -234,6 +234,7 @@ public static class MotionScenes
+         ThrowingKnivesScenes.AcrossNear(),
+         ThrowingKnivesScenes.AtRunningGhoul(),
+         .. WeaponPictureScenes.Clips(),
++        .. HitReactScenes.Clips(),     // PROBE (issue #1686, not for main)
+         new("ghoul-burn-2s", "A ghoul 8 m away set alight by a Cleansing Flame, the whole fire (4 s) and three ticks after: the flames beat in their five frames, the sparks rise, and with the last tick the flames and the tint are gone (issue #889).",
+             studio =>
+             {
+diff --git a/src/SilverAndAsh.Core/Photos/PhotoStudio.cs b/src/SilverAndAsh.Core/Photos/PhotoStudio.cs
+index 1f435ca7..9d37bc89 100644
+--- a/src/SilverAndAsh.Core/Photos/PhotoStudio.cs
++++ b/src/SilverAndAsh.Core/Photos/PhotoStudio.cs
+@@ -247,8 +247,8 @@ public sealed class PhotoStudio
+     /// The bare hall of <see cref="Arena"/> with a crypt warden <paramref name="metres"/> in front of the player (issue #335);
+     /// the warden has no symbol in a map, so it is set into the level by its cell.
+     /// </summary>
+-    public GameWorld ArenaCryptWarden(int metres, float ceiling = Cell.DefaultCeilingHeight) =>
+-        ArenaOf(HallText(metres, _ => null), ceiling, TextureVariant.A, Balance, [(HallWidth / 2, 2 + (metres / (int)Level.CellSize))]);
++    public GameWorld ArenaCryptWarden(int metres, float ceiling = Cell.DefaultCeilingHeight, Balance? balance = null) =>
++        ArenaOf(HallText(metres, _ => null), ceiling, TextureVariant.A, balance ?? Balance, [(HallWidth / 2, 2 + (metres / (int)Level.CellSize))]);
+ 
+     /// <summary>
+     /// A warden that only casts its light ring (issue #1566) - no blow, hardly a step - with the player
+diff --git a/src/SilverAndAsh.Core/Presentation/CrossbowSkeletonMotion.cs b/src/SilverAndAsh.Core/Presentation/CrossbowSkeletonMotion.cs
+index fdd5afff..30597bb9 100644
+--- a/src/SilverAndAsh.Core/Presentation/CrossbowSkeletonMotion.cs
++++ b/src/SilverAndAsh.Core/Presentation/CrossbowSkeletonMotion.cs
+@@ -1,5 +1,6 @@
+ using System.Numerics;
+ using SilverAndAsh.Core.Gameplay;
++using SilverAndAsh.Core.Presentation.Probe;
+ 
+ namespace SilverAndAsh.Core.Presentation;
+ 
+@@ -64,6 +65,11 @@ public sealed class CrossbowSkeletonMotion
+ 
+     internal SkeletonFeet Feet => _feet;
+ 
++    // PROBE (issue #1686): the hit reaction of this tick.
++    public RecoilFrame Recoil { get; set; }
++
++    public float Strength { get; set; } = 1f;
++
+     private sealed record Blow(int Tick, float Side, float Strength);
+ 
+     /// <summary>It was hit: shown from the next tick on.</summary>
+@@ -102,7 +108,7 @@ public sealed class CrossbowSkeletonMotion
+         _film = film;
+         _last = posture;
+ 
+-        posture = WithBlows(posture);
++        posture = ProbeRecoil.Active ? SkeletonRecoilPose.Apply(posture, Recoil, Strength) : WithBlows(posture);
+         posture = LookAt(skeleton, posture, yaw, film);
+         var (left, right) = _feet.InFigure;
+         Missing = CrossbowSkeletonBones.Solve(posture, left, right, _bones);
+diff --git a/src/SilverAndAsh.Core/Presentation/CrossbowSkeletonMotions.cs b/src/SilverAndAsh.Core/Presentation/CrossbowSkeletonMotions.cs
+index 76f66b5f..41f9775a 100644
+--- a/src/SilverAndAsh.Core/Presentation/CrossbowSkeletonMotions.cs
++++ b/src/SilverAndAsh.Core/Presentation/CrossbowSkeletonMotions.cs
+@@ -1,4 +1,6 @@
++using System.Numerics;
+ using SilverAndAsh.Core.Gameplay;
++using SilverAndAsh.Core.Presentation.Probe;
+ 
+ namespace SilverAndAsh.Core.Presentation;
+ 
+@@ -11,6 +13,19 @@ public sealed class CrossbowSkeletonMotions(CrossbowSkeletonBalance values, Skel
+ {
+     private readonly Dictionary<int, Shown> _shown = [];
+ 
++    // PROBE (issue #1686).
++    private readonly HitRecoils _recoils = new(ProbeRecoil.Skeleton);
++
++    public void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds, bool beforeWarning)
++    {
++        ArgumentNullException.ThrowIfNull(hit);
++        if (ProbeRecoil.Active && _shown.TryGetValue(hit.TargetId, out var shown))
++        {
++            shown.Motion.Strength = ProbeRecoil.Heavy(hit) ? 1.4f : 1f;
++            _recoils.Hit(hit.TargetId, hit.Weapon, attacker, leadSeconds, beforeWarning);
++        }
++    }
++
+     private sealed class Shown(CrossbowSkeletonMotion motion)
+     {
+         public CrossbowSkeletonMotion Motion { get; } = motion;
+@@ -62,6 +77,10 @@ public sealed class CrossbowSkeletonMotions(CrossbowSkeletonBalance values, Skel
+             var shown = Of(skeleton);
+             if (!shown.Doomed)
+             {
++                var announces = skeleton.State == CrossbowSkeletonState.Announcing;
++                shown.Motion.Recoil = _recoils.Show(
++                    skeleton.Id, skeleton.ShownPosition, MathF.Atan2(skeleton.Facing.X, skeleton.Facing.Z), (float)SimulationClock.SecondsPerTick,
++                    free: !announces, canTurn: false, dead: skeleton.IsDead, warning: announces ? skeleton.WindUpProgress : null);
+                 shown.Motion.Tick(skeleton);
+             }
+         }
+diff --git a/src/SilverAndAsh.Core/Presentation/CryptWardenReactions.cs b/src/SilverAndAsh.Core/Presentation/CryptWardenReactions.cs
+index 703da290..b9ddc668 100644
+--- a/src/SilverAndAsh.Core/Presentation/CryptWardenReactions.cs
++++ b/src/SilverAndAsh.Core/Presentation/CryptWardenReactions.cs
+@@ -1,5 +1,6 @@
+ using System.Numerics;
+ using SilverAndAsh.Core.Gameplay;
++using SilverAndAsh.Core.Presentation.Probe;
+ 
+ namespace SilverAndAsh.Core.Presentation;
+ 
+@@ -17,6 +18,30 @@ public sealed class CryptWardenReactions
+     private readonly Dictionary<int, (int Warden, Vector3 Belt)> _fallingPickups = [];
+     private HitStop? _hold;
+ 
++    // PROBE (issue #1686).
++    private readonly HitRecoils _recoils = new(ProbeRecoil.Warden);
++    private readonly Dictionary<int, float> _strengths = [];
++
++    public void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds, bool beforeWarning)
++    {
++        ArgumentNullException.ThrowIfNull(hit);
++        if (ProbeRecoil.Active)
++        {
++            _strengths[hit.TargetId] = ProbeRecoil.Heavy(hit) ? 1.45f : 1f;
++            _recoils.Hit(hit.TargetId, hit.Weapon, attacker, leadSeconds, beforeWarning);
++        }
++    }
++
++    public (RecoilFrame Frame, float Strength) Recoil(CryptWarden warden)
++    {
++        ArgumentNullException.ThrowIfNull(warden);
++        var announces = warden.IsAnnouncingBlow || warden.State == CryptWardenState.WindingUpRing;
++        var frame = _recoils.Show(
++            warden.Id, warden.ShownPosition, MathF.Atan2(warden.Facing.X, warden.Facing.Z), _hold?.SecondsFor(warden.Id) ?? 0f,
++            free: !announces, canTurn: false, dead: warden.IsDead, warning: warden.IsAnnouncingBlow ? warden.WindUpProgress : null);
++        return (frame, _strengths.GetValueOrDefault(warden.Id, 1f));
++    }
++
+     /// <summary>Reads one event of the tick. Only a weapon hit makes a reaction, not burning (issue #771).</summary>
+     public void OnEvent(GameEvent gameEvent)
+     {
+diff --git a/src/SilverAndAsh.Core/Presentation/Probe/ProbeMeasure.cs b/src/SilverAndAsh.Core/Presentation/Probe/ProbeMeasure.cs
+new file mode 100644
+index 00000000..e2fe82f2
+--- /dev/null
++++ b/src/SilverAndAsh.Core/Presentation/Probe/ProbeMeasure.cs
+@@ -0,0 +1,89 @@
++using System.Globalization;
++using System.Numerics;
++using System.Text;
++using SilverAndAsh.Core.Gameplay;
++
++namespace SilverAndAsh.Core.Presentation.Probe;
++
++/// <summary>PROBE (issue #1686): writes the frames of both reactions tick by tick, for messen.py.</summary>
++public static class ProbeMeasure
++{
++    private static readonly Vector3[] WardenPivots =
++    [
++        new(0f, 1f, 0f), new(0f, 1.98f, 0.18f), new(0f, 1.98f, 0.18f), new(0f, 1.08f, 0.2f),
++        new(-0.25f, 0.98f, -0.02f), new(-0.26f, 0.52f, 0.07f), new(-0.26f, 0.1f, -0.03f),
++        new(0.25f, 0.98f, -0.02f), new(0.26f, 0.52f, 0.07f), new(0.26f, 0.1f, -0.03f),
++        new(-0.58f, 1.72f, 0.1f), new(-0.68f, 1.32f, 0.16f), new(-0.7f, 1.06f, 0.4f),
++        new(0.58f, 1.72f, 0.1f), new(0.68f, 1.34f, 0.16f), new(0.7f, 1.16f, 0.5f), new(0.7f, 1.14f, 0.66f), new(0.7f, 1.92f, 0.66f),
++    ];
++
++    public static (string Warden, string Skeleton) Dump()
++    {
++        var warden = new StringBuilder();
++        var skeleton = new StringBuilder();
++        var directions = new (string, Vector3)[] { ("vorn", new(0, 0, 5)), ("hinten", new(0, 0, -5)), ("seiteP", new(5, 0, 0)), ("seiteN", new(-5, 0, 0)) };
++        foreach (var (name, attacker) in directions)
++        foreach (var strength in new[] { 1f, 1.45f })
++        foreach (var series in new[] { false, true })
++        {
++            // The warden over his guard and over points of his own recovery.
++            foreach (var swing in new[] { 0f, 66f, 75f, 90f, 105f, 125f })
++            {
++                Run(ProbeRecoil.Warden, attacker, series, (tick, frame) =>
++                {
++                    var rest = new Matrix4x4[18];
++                    CryptWardenSwing.Pose(swing, WardenPivots, rest);
++                    var posed = (Matrix4x4[])rest.Clone();
++                    WardenRecoilPose.Apply(frame, strength, WardenPivots, posed);
++                    Line(warden, $"{name}|{strength}|{(series ? 1 : 0)}|{swing}|{tick}|base|0", rest);
++                    Line(warden, $"{name}|{strength}|{(series ? 1 : 0)}|{swing}|{tick}|hit|0", posed);
++                });
++            }
++
++            var feet = new SkeletonFeet();
++            feet.Follow(Vector3.Zero, 0f, false);
++            var (left, right) = feet.InFigure;
++            var skeletonStrength = strength > 1f ? 1.4f : 1f;
++            Run(ProbeRecoil.Skeleton, attacker, series, (tick, frame) =>
++            {
++                var rest = new BonePlacement[CrossbowSkeletonBones.Pivots.Count];
++                var posed = new BonePlacement[CrossbowSkeletonBones.Pivots.Count];
++                var ready = CrossbowSkeletonActs.Ready;
++                CrossbowSkeletonBones.Solve(ready, left, right, rest);
++                var missing = CrossbowSkeletonBones.Solve(SkeletonRecoilPose.Apply(ready, frame, skeletonStrength), left, right, posed);
++                Line(skeleton, $"{name}|{strength}|{(series ? 1 : 0)}|0|{tick}|base|0", [.. rest.Select(bone => bone.Frame)]);
++                Line(skeleton, $"{name}|{strength}|{(series ? 1 : 0)}|0|{tick}|hit|{missing.ToString("F4", CultureInfo.InvariantCulture)}", [.. posed.Select(bone => bone.Frame)]);
++            });
++        }
++
++        return (warden.ToString(), skeleton.ToString());
++    }
++
++    private static void Run(HitRecoilProfile profile, Vector3 attacker, bool series, Action<int, RecoilFrame> frame)
++    {
++        var recoils = new HitRecoils(profile);
++        for (var tick = 0; tick <= 60; tick++)
++        {
++            if (tick == 0 || (series && (tick == 12 || tick == 36)))
++            {
++                recoils.Hit(1, Weapon.Pistol, attacker, 0f);
++            }
++
++            frame(tick, recoils.Show(1, Vector3.Zero, 0f, tick == 0 ? 0f : 1f / 60f, free: true, canTurn: false, dead: false));
++        }
++    }
++
++    private static void Line(StringBuilder text, string key, Matrix4x4[] frames)
++    {
++        text.Append(key);
++        foreach (var m in frames)
++        {
++            foreach (var v in new[] { m.M11, m.M12, m.M13, m.M14, m.M21, m.M22, m.M23, m.M24, m.M31, m.M32, m.M33, m.M34, m.M41, m.M42, m.M43, m.M44 })
++            {
++                text.Append(';').Append(v.ToString("R", CultureInfo.InvariantCulture));
++            }
++        }
++
++        text.AppendLine();
++    }
++}
+diff --git a/src/SilverAndAsh.Core/Presentation/Probe/ProbeRecoil.cs b/src/SilverAndAsh.Core/Presentation/Probe/ProbeRecoil.cs
+new file mode 100644
+index 00000000..c7f18c3c
+--- /dev/null
++++ b/src/SilverAndAsh.Core/Presentation/Probe/ProbeRecoil.cs
+@@ -0,0 +1,30 @@
++using SilverAndAsh.Core.Gameplay;
++
++namespace SilverAndAsh.Core.Presentation.Probe;
++
++/// <summary>
++/// PROBE (issue #1686, not for main): switch and timing of the hit reactions of crypt warden and crossbow skeleton.
++/// SILVERANDASH_RECOIL=neu shows them (the warden gives way only half to a blow on his armoured front), =voll gives him
++/// the full jolt from every side, anything else is the picture of today.
++/// </summary>
++public static class ProbeRecoil
++{
++    public static bool Active { get; } = Environment.GetEnvironmentVariable("SILVERANDASH_RECOIL") is "neu" or "voll";
++
++    /// <summary>What is left of the warden's jolt when the blow lands on his armoured front.</summary>
++    public static float FrontShare { get; } = Environment.GetEnvironmentVariable("SILVERANDASH_RECOIL") == "voll" ? 1f : 0.5f;
++
++    /// <summary>For the clips only: the two figures do not turn, so that a hit from the side or from behind stays one.</summary>
++    public static bool NoTurn { get; } = Environment.GetEnvironmentVariable("SILVERANDASH_PROBE_NOTURN") == "1";
++
++    /// <summary>Heavy and slow: held 4 ticks, eased back by tick 26, a slow swing past, the trailing parts 9 ticks late.</summary>
++    public static HitRecoilProfile Warden { get; } =
++        new(4f, 26f, RecoilFall.Eased, 22f, 36f, 0.16f, 9f) { RestartAfterTicks = 12f, KickTicks = 10f };
++
++    /// <summary>Stiff: thrown, held rigid for 7 ticks (the tremble shakes it meanwhile), snapped back; no swing of its own.</summary>
++    public static HitRecoilProfile Skeleton { get; } =
++        new(7f, 16f, RecoilFall.Eased, 16f, 16f, 0f, 2f) { RestartAfterTicks = 8f, KickTicks = 8f };
++
++    /// <summary>Heavy as for the tremble (issue #1529): club, axe, a fully charged swing, the rifle.</summary>
++    public static bool Heavy(TargetHitBy hit) => HitStopSettings.IsHeavy(hit.Weapon, hit.Charge) || hit.Weapon == Weapon.Rifle;
++}
+diff --git a/src/SilverAndAsh.Core/Presentation/Probe/SkeletonRecoilPose.cs b/src/SilverAndAsh.Core/Presentation/Probe/SkeletonRecoilPose.cs
+new file mode 100644
+index 00000000..85ea92df
+--- /dev/null
++++ b/src/SilverAndAsh.Core/Presentation/Probe/SkeletonRecoilPose.cs
+@@ -0,0 +1,45 @@
++using System.Numerics;
++
++namespace SilverAndAsh.Core.Presentation.Probe;
++
++/// <summary>
++/// PROBE (issue #1686): the crossbow skeleton tips as one stiff piece away from the blow (legs straight, spine straight),
++/// the loose skull lags to where it came from and the jaw clacks. No swing of its own: the tremble of issue #1529 is the
++/// only shake.
++/// </summary>
++public static class SkeletonRecoilPose
++{
++    public static SkeletonPosture Apply(SkeletonPosture pose, in RecoilFrame r, float strength)
++    {
++        if (!r.Active)
++        {
++            return pose;
++        }
++
++        var b = r.Body * strength;
++        var h = r.Head * strength;
++        var kick = r.Kick * strength;
++        var (px, pz) = (r.Push.X, r.Push.Z);    // the way of the blow in its own space, z to the front
++        // A blow from the front or behind lands in one shoulder (they take turns): the plank spins on its long axis and tips
++        // over that side, so that the jolt shows in the plane of the picture.
++        var s = r.Side * (1f - MathF.Min(1f, MathF.Abs(px)));
++        // From the side the push runs along the player's line of sight: there it is also whipped over backwards, which shows
++        // in profile (the heavy warden folds forward instead).
++        var fold = MathF.Abs(px);
++        var change = new SkeletonPosture
++        {
++            Hip = new(px * 0.055f * b, -0.012f * MathF.Abs(b), pz * 0.055f * b),
++            HipTurn = new((((pz < 0f ? 14f : 16f) * pz) - (19f * fold)) * b, ((-14f * px) + (20f * s)) * b, ((-15f * px) - (10f * s)) * b),
++            ChestTurn = new(((4f * pz) - (13f * fold)) * b, ((-6f * px) + (12f * s)) * b, -4f * s * b),
++            HeadTurn = new((((pz < 0f ? -34f : -30f)) + (-12f * fold)) * h, -26f * s * h, (((26f * px) + (24f * s)) * h) + (14f * r.Side * kick)),
++            Jaw = (24f * MathF.Max(0f, b)) + (14f * kick),
++            Stock = new(((px * 0.03f) + (s * 0.06f)) * b, ((0.09f * fold) - 0.02f) * b, pz * 0.04f * b),
++            StockTurn = new((-10f - (22f * fold)) * h, ((6f * px) + (10f * s)) * h, ((-14f * px) - (26f * s)) * h),
++            LeftHand = new(px * 0.12f * h, 0f, pz * 0.14f * h),     // a hand that is not at the crossbow flies along
++        };
++        var sum = pose + change;
++
++        // The crossbow goes with the stiff body, or the arms could not reach it.
++        return sum with { StockWithChest = Math.Clamp(pose.StockWithChest + MathF.Max(0f, b), 0f, 1f) };
++    }
++}
+diff --git a/src/SilverAndAsh.Core/Presentation/Probe/WardenRecoilPose.cs b/src/SilverAndAsh.Core/Presentation/Probe/WardenRecoilPose.cs
+new file mode 100644
+index 00000000..380efff2
+--- /dev/null
++++ b/src/SilverAndAsh.Core/Presentation/Probe/WardenRecoilPose.cs
+@@ -0,0 +1,221 @@
++using System.Numerics;
++
++namespace SilverAndAsh.Core.Presentation.Probe;
++
++/// <summary>
++/// PROBE (issue #1686): the crypt warden braced on his staff. The blow throws the trunk a little away, the knees give, the
++/// weight arrives after it (he sinks as the chest comes back), the free arm and the cloth trail, the head turns heavily to
++/// where it came from. The foot of the staff stays where it stands, so the lantern on top sways; the feet do not move.
++/// Added on top of the frames of <see cref="CryptWardenSwing"/> (so it also works over the recovery of his own blow).
++/// </summary>
++public static class WardenRecoilPose
++{
++    // The order of CryptWardenLook.Parts.
++    private const int Torso = 0, Head = 1, Eyes = 2, Tabard = 3, ThighL = 4, ShinL = 5, FootL = 6, ThighR = 7, ShinR = 8, FootR = 9,
++        UpperL = 10, ForeL = 11, HandL = 12, UpperR = 13, ForeR = 14, HandR = 15, Pole = 16, Lantern = 17;
++
++    // The foot of the staff, from the pivot of the part "pole" (model: y 0.03, pivot y 1.14).
++    private static readonly Vector3 StaffFoot = new(0f, -1.11f, 0f);
++    private static readonly Vector3 StaffTop = new(0f, 1.32f, 0f);        // the cap of the lantern, from the same pivot
++
++    private static readonly int[] Upper = [Torso, Head, Eyes, Tabard, UpperL, ForeL, HandL, UpperR, ForeR, HandR, Pole, Lantern];
++
++    public static void Apply(in RecoilFrame r, float strength, IReadOnlyList<Vector3> rest, Span<Matrix4x4> frames)
++    {
++        ArgumentNullException.ThrowIfNull(rest);
++        if (!r.Active)
++        {
++            return;
++        }
++
++        // His front is armoured (a tenth of the damage, within sixty degrees): the picture must not claim that it hurt.
++        if (r.Push.Z < -0.5f)
++        {
++            strength *= ProbeRecoil.FrontShare;
++        }
++
++        Span<Matrix4x4> old = stackalloc Matrix4x4[18];
++        frames[..18].CopyTo(old);
++        var b = r.Body * strength;
++        var h = r.Head * strength;
++        var trail = MathF.Max(0f, h - b);       // the weight that arrives after the jolt
++        var kick = r.Kick * strength;
++        var (px, pz) = (r.Push.X, r.Push.Z);    // the way of the blow in his own space, z to the front
++
++        // A blow from the front or behind lands in one shoulder (they take turns): without it the whole jolt would run into
++        // the depth of the picture, where nobody sees it.
++        var shoulderHit = r.Side * (1f - MathF.Min(1f, MathF.Abs(px)));
++        var across = px + shoulderHit;
++        // A blow from the side pushes along the player's line of sight: there he also folds forward, which shows in profile.
++        var fold = MathF.Abs(px);
++
++        // The trunk about the hips: back from a blow in front, stumbling forward from one behind, over to the side, twisted.
++        var lean = Rad(((pz < 0f ? 9f : 11f) * pz) + (13f * fold)) * b;
++        var roll = Rad((-10f * px) - (8f * shoulderHit)) * b;
++        var twist = Rad((-13f * px) + (17f * shoulderHit)) * b;
++        var turn = Matrix4x4.CreateRotationY(twist) * Matrix4x4.CreateRotationX(lean + (Rad(4f) * trail))
++            * Matrix4x4.CreateRotationZ(roll);
++        var hips = (old[ThighL].Translation + old[ThighR].Translation) / 2f;
++        var moved = new Vector3(((px * 0.08f) + (shoulderHit * 0.06f)) * b, (-0.05f * b) - (0.11f * trail), pz * 0.08f * b);
++        var body = About(hips, turn, moved);
++
++        // A leg that would be too short for the moved hip: give way in the knee instead.
++        var lower = 0f;
++        foreach (var (thigh, shin, foot) in new[] { (ThighL, ShinL, FootL), (ThighR, ShinR, FootR) })
++        {
++            var hip = Vector3.Transform(old[thigh].Translation, body);
++            var ankle = old[foot].Translation;
++            var longest = (Vector3.Distance(rest[shin], rest[thigh]) + Vector3.Distance(rest[foot], rest[shin])) * 0.998f;
++            var aside = new Vector2(hip.X - ankle.X, hip.Z - ankle.Z).LengthSquared();
++            lower = MathF.Max(lower, hip.Y - ankle.Y - MathF.Sqrt(MathF.Max(0f, (longest * longest) - aside)));
++        }
++
++        body *= Matrix4x4.CreateTranslation(0f, -lower, 0f);
++        foreach (var part in Upper)
++        {
++            frames[part] = old[part] * body;
++        }
++
++        foreach (var (thigh, shin, foot) in new[] { (ThighL, ShinL, FootL), (ThighR, ShinR, FootR) })
++        {
++            var hip = Vector3.Transform(old[thigh].Translation, body);
++            var ankle = old[foot].Translation;
++            var forward = old[shin].Translation - ((old[thigh].Translation + ankle) / 2f);
++            var knee = Joint(hip, ankle, Vector3.Distance(rest[shin], rest[thigh]), Vector3.Distance(rest[foot], rest[shin]), forward);
++            frames[thigh] = Aim(old[thigh], old[shin].Translation - old[thigh].Translation, knee - hip, hip);
++            frames[shin] = Aim(old[shin], ankle - old[shin].Translation, ankle - knee, knee);
++        }
++
++        // Head: chin up with the jolt, lags to the side the blow came from, then turns heavily towards it.
++        var back = -r.Push;
++        var round = MathF.Atan2(back.X, back.Z);
++        round = MathF.Abs(round) > Rad(150f) ? r.Side * Rad(34f) : Math.Clamp(round, -Rad(34f), Rad(34f));
++        var glance = Math.Clamp(1.8f * MathF.Max(0f, h) * (1f - MathF.Max(0f, b)), 0f, 1f);
++        var headTurn = Matrix4x4.CreateRotationZ((Rad((11f * px) + (13f * shoulderHit)) * b) + (Rad(9f * r.Side) * kick))
++            * Matrix4x4.CreateRotationX(Rad(-14f + (30f * fold)) * b)
++            * Matrix4x4.CreateRotationY(round * glance);
++        Spin(frames, frames[Head].Translation, headTurn, [Head, Eyes]);
++
++        // The free arm is dead weight: it trails the trunk and swings wide.
++        var shoulder = frames[UpperL].Translation;
++        var spread = Rad(-24f) * h * MathF.Min(1f, MathF.Abs(px) + (0.7f * MathF.Abs(pz)));
++        Spin(frames, shoulder, Matrix4x4.CreateRotationX(Rad((19f * pz) + (26f * fold)) * h) * Matrix4x4.CreateRotationZ(spread), [UpperL, ForeL, HandL]);
++        Spin(frames, frames[ForeL].Translation, Matrix4x4.CreateRotationX(Rad(-24f) * MathF.Max(0f, h)), [ForeL, HandL]);
++
++        // The cloth hangs: it does not lean with him, and swings on.
++        Spin(frames, frames[Tabard].Translation, Matrix4x4.CreateRotationX((-lean * 0.8f) + (Rad(12f * pz) * trail)), [Tabard]);
++
++        Staff(old, frames, body, rest, b, trail, across, pz);
++    }
++
++    // The right arm and the staff: the foot of the staff stays on the floor, the grip follows the body part of the way.
++    private static void Staff(
++        ReadOnlySpan<Matrix4x4> old, Span<Matrix4x4> frames, Matrix4x4 body, IReadOnlyList<Vector3> rest,
++        float b, float trail, float across, float pz)
++    {
++        var grip = old[HandR].Translation;
++        var foot = Vector3.Transform(StaffFoot, old[Pole]);
++        var planted = 1f - HitRecoilProfile.Smooth((foot.Y - 0.08f) / 0.27f);
++        var carried = Vector3.Transform(grip, body);
++        var shoulder = Vector3.Transform(old[UpperR].Translation, body);
++        var upper = Vector3.Distance(rest[ForeR], rest[UpperR]);
++        var lower = Vector3.Distance(rest[HandR], rest[ForeR]);
++        var up = grip - foot;
++
++        var wanted = grip + ((carried - grip) * 0.6f);
++        var sway = (Matrix4x4.CreateRotationX(Rad((3f * pz * b) + (4f * pz * trail))) * Matrix4x4.CreateRotationZ(Rad(-5f * across * b) + Rad(-6f * across * trail)));
++        var held = foot + Vector3.Transform(Vector3.Normalize(wanted - foot) * up.Length(), sway);
++        for (var i = 0; i < 4; i++)
++        {
++            var reach = (upper + lower) * 0.99f;
++            var far = Vector3.Distance(held, shoulder) - reach;
++            if (far <= 0f)
++            {
++                break;
++            }
++
++            held = foot + (Vector3.Normalize(held + (Vector3.Normalize(shoulder - held) * far) - foot) * up.Length());
++        }
++
++        var target = Vector3.Lerp(carried, held, planted);
++        var turn = Quaternion.Slerp(Quaternion.CreateFromRotationMatrix(body), Between(up, held - foot), planted);
++        var rotation = Matrix4x4.CreateFromQuaternion(turn);
++
++        // Still out of reach: the hand slides along the staff towards the shoulder, the staff stays where it is.
++        var down = Vector3.TransformNormal(Vector3.TransformNormal(-Vector3.UnitY, old[Pole]), rotation);
++        var nearest = Math.Clamp(Vector3.Dot(shoulder - target, down), -0.45f, 0.45f);
++        var slide = 0f;
++        while (MathF.Abs(slide) < MathF.Abs(nearest) && Vector3.Distance(target + (down * slide), shoulder) > (upper + lower) * 0.995f)
++        {
++            slide += MathF.CopySign(0.005f, nearest);
++        }
++
++        var handShift = down * (slide * planted);
++
++        // Neither end of the staff goes into the floor (stretched out after his blow, the fold would push it there).
++        foreach (var end in new[] { StaffFoot, StaffTop })
++        {
++            var before = Vector3.Transform(end, old[Pole]);
++            var y = (target + Vector3.Transform(before - grip, rotation)).Y;
++            target.Y += MathF.Max(0f, MathF.Min(before.Y, 0.03f) - y);
++        }
++        foreach (var part in new[] { HandR, Pole, Lantern })
++        {
++            var frame = old[part];
++            var at = target + Vector3.Transform(frame.Translation - grip, rotation) + (part == HandR ? handShift : Vector3.Zero);
++            frame.Translation = Vector3.Zero;
++            frame *= rotation;
++            frame.Translation = at;
++            frames[part] = frame;
++        }
++
++        var elbowOld = Vector3.Transform(old[ForeR].Translation, body);
++        var out_ = elbowOld - ((shoulder + carried) / 2f);
++        target += handShift;
++        var elbow = Joint(shoulder, target, upper, lower, out_);
++        frames[UpperR] = Aim(old[UpperR] * body, elbowOld - shoulder, elbow - shoulder, shoulder);
++        frames[ForeR] = Aim(old[ForeR] * body, carried - elbowOld, target - elbow, elbow);
++    }
++
++    // Where the middle joint of a limb goes: it keeps bending towards `bend`.
++    private static Vector3 Joint(Vector3 from, Vector3 to, float upper, float lower, Vector3 bend)
++    {
++        var span = to - from;
++        var length = Math.Clamp(span.Length(), MathF.Abs(upper - lower) + 0.001f, (upper + lower) - 0.001f);
++        var axis = Vector3.Normalize(span);
++        bend -= axis * Vector3.Dot(bend, axis);
++        bend = Vector3.Normalize(bend);
++        var along = ((length * length) + (upper * upper) - (lower * lower)) / (2f * length);
++        return from + (axis * along) + (bend * MathF.Sqrt(MathF.Max(0f, (upper * upper) - (along * along))));
++    }
++
++    private static Matrix4x4 Aim(Matrix4x4 frame, Vector3 from, Vector3 to, Vector3 at)
++    {
++        frame.Translation = Vector3.Zero;
++        frame *= Matrix4x4.CreateFromQuaternion(Between(from, to));
++        frame.Translation = at;
++        return frame;
++    }
++
++    private static Quaternion Between(Vector3 from, Vector3 to)
++    {
++        var a = Vector3.Normalize(from);
++        var c = Vector3.Normalize(to);
++        var cross = Vector3.Cross(a, c);
++        return Quaternion.Normalize(new Quaternion(cross, 1f + Vector3.Dot(a, c)));
++    }
++
++    private static Matrix4x4 About(Vector3 centre, Matrix4x4 turn, Vector3 move) =>
++        Matrix4x4.CreateTranslation(-centre) * turn * Matrix4x4.CreateTranslation(centre + move);
++
++    private static void Spin(Span<Matrix4x4> frames, Vector3 centre, Matrix4x4 turn, ReadOnlySpan<int> parts)
++    {
++        var all = About(centre, turn, Vector3.Zero);
++        foreach (var part in parts)
++        {
++            frames[part] *= all;
++        }
++    }
++
++    private static float Rad(float degrees) => degrees * MathF.PI / 180f;
++}
+diff --git a/src/SilverAndAsh.Game/Rendering/CryptWardenViews.cs b/src/SilverAndAsh.Game/Rendering/CryptWardenViews.cs
+index cfab7dc5..80bc8b20 100644
+--- a/src/SilverAndAsh.Game/Rendering/CryptWardenViews.cs
++++ b/src/SilverAndAsh.Game/Rendering/CryptWardenViews.cs
+@@ -3,6 +3,7 @@ using Raylib_cs;
+ using SilverAndAsh.Core.Gameplay;
+ using SilverAndAsh.Core.Logging;
+ using SilverAndAsh.Core.Presentation;
++using SilverAndAsh.Core.Presentation.Probe;
+ 
+ namespace SilverAndAsh.Game.Rendering;
+ 
+@@ -70,6 +71,11 @@ internal static class CryptWardenEnemyViews
+             var shown = warden.ShownPosition;
+             if (view.MaySee(shown + new Vector3(0f, CryptWardenLook.Height / 2f, 0f), CryptWardenLook.BoundingRadius))
+             {
++                if (figure is ModelCryptWardenView model)
++                {
++                    model.Recoil = reactions.Recoil(warden);
++                }
++
+                 figure.Draw(CryptWardenSwing.TickOf(warden), reactions.HasRedEye(warden), shown, warden.Facing, reactions.Of(warden.Id), signs.FlashOf(warden.Id));
+             }
+         }
+@@ -85,10 +91,16 @@ internal sealed partial class ModelCryptWardenView(TexturedModel model, LevelSha
+     private readonly Matrix4x4[] _posed = new Matrix4x4[CryptWardenLook.Parts.Count];
+     private readonly Matrix4x4[] _frames = new Matrix4x4[CryptWardenLook.Parts.Count];
+ 
++    // PROBE (issue #1686): set by DrawEnemies for the warden that is drawn next.
++    public (RecoilFrame Frame, float Strength) Recoil { get; set; }
++
+     public void Draw(float swingTick, bool redEye, Vector3 position, Vector3 facing, HitReaction reaction, float healFlash)
+     {
+         CryptWardenSwing.Pose(swingTick, _pivots, _posed);
+-        var place = reaction.Jerk * ModelPlacement.Place(position, facing);
++        var (recoil, strength) = Recoil;
++        Recoil = default;
++        WardenRecoilPose.Apply(recoil, strength, _pivots, _posed);
++        var place = (recoil.Active || recoil.Took ? Matrix4x4.Identity : reaction.Jerk) * ModelPlacement.Place(position, facing);
+         for (var i = 0; i < _frames.Length; i++)
+         {
+             _frames[i] = _posed[i] * place;
+diff --git a/src/SilverAndAsh.Game/RunEvents.cs b/src/SilverAndAsh.Game/RunEvents.cs
+index f6c6c5a2..319d7998 100644
+--- a/src/SilverAndAsh.Game/RunEvents.cs
++++ b/src/SilverAndAsh.Game/RunEvents.cs
+@@ -53,6 +53,8 @@ internal sealed class RunEvents
+         session.GhoulView.OnHit(hit, attacker.Position, lead, beforeWarning);
+         session.BatView.OnHit(hit, attacker.Position, lead, beforeWarning);
+         session.Tremble.OnEvent(hit, lead);
++        session.WardenReactions.OnHit(hit, attacker.Position, lead, beforeWarning);     // PROBE (issue #1686)
++        session.Skeletons.Motions.OnHit(hit, attacker.Position, lead, beforeWarning);   // PROBE (issue #1686)
+     }
+ 
+     // Events must be read after EVERY tick - the next tick clears them. `worldWentOn` is false for a tick the world

@@ -1,0 +1,34 @@
+warden
+  (Sprung: hand_l Tick 23 vorn)
+  Stärke 1    Schwung 0    unter Boden +0.0 cm, Füße bewegt 0.0 cm, größter Sprung/Tick  6 cm, Kopfweg 47 cm, Stabfuß 0.7 cm, Gelenklücke 0.0 cm, Stab-Rumpf +17.6 cm, Arm-Leib +7.6 cm
+  (Sprung: hand_l Tick 23 vorn)
+  Stärke 1    Schwung 105  unter Boden +0.0 cm, Füße bewegt 0.0 cm, größter Sprung/Tick  6 cm, Kopfweg 52 cm, Stabfuß 0.0 cm, Gelenklücke 0.0 cm, Stab-Rumpf +44.4 cm, Arm-Leib +18.7 cm
+  (Sprung: hand_l Tick 23 vorn)
+  Stärke 1    Schwung 125  unter Boden +0.0 cm, Füße bewegt 0.0 cm, größter Sprung/Tick  6 cm, Kopfweg 49 cm, Stabfuß 0.0 cm, Gelenklücke 0.0 cm, Stab-Rumpf +22.5 cm, Arm-Leib +12.6 cm
+  (Sprung: hand_l Tick 23 vorn)
+  Stärke 1    Schwung 66   unter Boden +0.0 cm, Füße bewegt 0.0 cm, größter Sprung/Tick  6 cm, Kopfweg 55 cm, Stabfuß 0.0 cm, Gelenklücke 0.0 cm, Stab-Rumpf +73.9 cm, Arm-Leib +16.3 cm
+  (Sprung: lantern Tick 23 hinten)
+  Stärke 1    Schwung 75   unter Boden +0.1 cm, Füße bewegt 0.0 cm, größter Sprung/Tick  6 cm, Kopfweg 53 cm, Stabfuß 0.0 cm, Gelenklücke 0.0 cm, Stab-Rumpf +67.5 cm, Arm-Leib +17.7 cm
+  (Sprung: hand_l Tick 23 vorn)
+  Stärke 1    Schwung 90   unter Boden +0.1 cm, Füße bewegt 0.0 cm, größter Sprung/Tick  6 cm, Kopfweg 55 cm, Stabfuß 0.0 cm, Gelenklücke 0.0 cm, Stab-Rumpf +54.4 cm, Arm-Leib +17.6 cm
+  (Sprung: hand_l Tick 23 vorn)
+  Stärke 1,45 Schwung 0    unter Boden +0.0 cm, Füße bewegt 0.0 cm, größter Sprung/Tick  8 cm, Kopfweg 69 cm, Stabfuß 1.1 cm, Gelenklücke 0.0 cm, Stab-Rumpf +12.7 cm, Arm-Leib +6.8 cm
+  (Sprung: hand_l Tick 23 vorn)
+  Stärke 1,45 Schwung 105  unter Boden +16.6 cm, Füße bewegt 0.0 cm, größter Sprung/Tick  9 cm, Kopfweg 73 cm, Stabfuß 0.0 cm, Gelenklücke 0.0 cm, Stab-Rumpf +43.4 cm, Arm-Leib +15.2 cm
+  (Sprung: hand_l Tick 23 vorn)
+  Stärke 1,45 Schwung 125  unter Boden +0.0 cm, Füße bewegt 0.0 cm, größter Sprung/Tick  9 cm, Kopfweg 71 cm, Stabfuß 0.0 cm, Gelenklücke 0.0 cm, Stab-Rumpf +15.5 cm, Arm-Leib +11.9 cm
+  (Sprung: hand_l Tick 23 vorn)
+  Stärke 1,45 Schwung 66   unter Boden +0.3 cm, Füße bewegt 0.0 cm, größter Sprung/Tick  9 cm, Kopfweg 79 cm, Stabfuß 0.0 cm, Gelenklücke 0.0 cm, Stab-Rumpf +73.3 cm, Arm-Leib +5.1 cm
+  (Sprung: lantern Tick 23 hinten)
+  Stärke 1,45 Schwung 75   unter Boden +0.3 cm, Füße bewegt 0.0 cm, größter Sprung/Tick  9 cm, Kopfweg 76 cm, Stabfuß 0.0 cm, Gelenklücke 0.0 cm, Stab-Rumpf +67.0 cm, Arm-Leib +11.7 cm
+  (Sprung: hand_l Tick 23 vorn)
+  Stärke 1,45 Schwung 90   unter Boden +0.3 cm, Füße bewegt 0.0 cm, größter Sprung/Tick  9 cm, Kopfweg 78 cm, Stabfuß 0.0 cm, Gelenklücke 0.0 cm, Stab-Rumpf +54.0 cm, Arm-Leib +11.0 cm
+skeleton
+  (Sprung: bolzenspitze Tick 13 hinten)
+  Stärke 1    Schwung 0    unter Boden +0.0 cm, Füße bewegt 0.0 cm, größter Sprung/Tick 18 cm, Kopfweg 70 cm, Arm/Bein zu kurz 0.0 cm, Hand löst sich rechts 0.0 cm, links 0.0 cm
+  (Sprung: bolzenspitze Tick 13 hinten)
+  Stärke 1,45 Schwung 0    unter Boden +0.0 cm, Füße bewegt 0.0 cm, größter Sprung/Tick 24 cm, Kopfweg 95 cm, Arm/Bein zu kurz 0.0 cm, Hand löst sich rechts 0.0 cm, links 0.0 cm
+
+Nach der Korrektur am Stabende (Schwung 105, nur diese Zeilen neu gerechnet):
+  Stärke 1    Schwung 105  unter Boden +0.0 cm, Füße bewegt 0.0 cm, größter Sprung/Tick  6 cm, Kopfweg 52 cm, Stabfuß 0.0 cm, Gelenklücke 0.0 cm, Stab-Rumpf +44.4 cm, Arm-Leib +18.7 cm
+  Stärke 1,45 Schwung 105  unter Boden +0.2 cm, Füße bewegt 0.0 cm, größter Sprung/Tick  9 cm, Kopfweg 73 cm, Stabfuß 0.0 cm, Gelenklücke 0.0 cm, Stab-Rumpf +39.7 cm, Arm-Leib +15.2 cm
