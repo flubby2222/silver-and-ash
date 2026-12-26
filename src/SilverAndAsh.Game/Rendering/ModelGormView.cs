@@ -119,9 +119,10 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
     {
     }
 
-    public void Draw(Gorm gorm, float frameSeconds)
+    public void Draw(Gorm gorm, float frameSeconds, EnemyTremble tremble)
     {
         ArgumentNullException.ThrowIfNull(gorm);
+        ArgumentNullException.ThrowIfNull(tremble);
         _flash = MathF.Max(0f, _flash - frameSeconds / FlashSeconds);
         _time += frameSeconds;
         _hookFall = MathF.Min(1f, _hookFall + frameSeconds / HookFallSeconds);
@@ -134,10 +135,17 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
             _frames[part] = _figure[part] * place;
         }
 
+        // A weapon hit makes the whole figure tremble (issue #1529); chain and hook hang from his fist and follow.
+        var shake = tremble.Show(gorm);
+        for (var part = 0; part < _frames.Length; part++)
+        {
+            _frames[part] *= Matrix4x4.CreateTranslation(shake);
+        }
+
         // The ring of Marked and Leech first, round the body that is then drawn over it (issue #890); the chain and the hook
         // are not part of the silhouette's ring.
         StatusOutlineView.Draw(
-            shader, StatusLooks.OutlineOf(gorm), gorm.Position + new Vector3(0f, gorm.Body.Height / 2f, 0f), _frames, _shifted, shifted =>
+            shader, StatusLooks.OutlineOf(gorm), gorm.Position + shake + new Vector3(0f, gorm.Body.Height / 2f, 0f), _frames, _shifted, shifted =>
         {
             for (var part = 0; part < GormPose.BodyPartCount; part++)
             {

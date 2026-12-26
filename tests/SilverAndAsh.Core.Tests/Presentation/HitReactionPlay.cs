@@ -29,6 +29,7 @@ internal sealed class HitReactionPlay
     private readonly HeldBlows _blows;
     private readonly GhoulStrikes _strikes = new();
     private readonly HitRecoils _recoils;
+    private readonly EnemyTremble _tremble = new(Balance.Default.Tremble);
     private HitReaction _reaction;
     private (float Phase, float Crawl) _gait;
 
@@ -69,6 +70,9 @@ internal sealed class HitReactionPlay
     public float Flinch => _reaction.EasedFlinch;
 
     public float Flash => _reaction.Flash;
+
+    /// <summary>How far the whole figure is moved by its tremble (issue #1529); zero for the ordinary ghoul.</summary>
+    public Vector3 Shake { get; private set; }
 
     /// <summary>The seconds of this frame that count for the ghoul: 0 while the hit-stop holds it.</summary>
     public float Seconds { get; private set; }
@@ -125,6 +129,7 @@ internal sealed class HitReactionPlay
         }
 
         _recoils.Hit(Ghoul.Id, weapon, attacker, leadSeconds);
+        _tremble.OnEvent(new TargetHitBy(Ghoul.Id, World.Player.Id, weapon), leadSeconds);
         Draw();
     }
 
@@ -193,6 +198,7 @@ internal sealed class HitReactionPlay
         {
             var lead = HitRecoils.LeadSeconds(by.Weapon, _blows.Waits(by), SecondsToImpact);
             _recoils.Hit(by.TargetId, by.Weapon, World.Player.Position, lead, _blows.CameBeforeWarning(by));
+            _tremble.OnEvent(by, lead);
         }
     }
 
@@ -212,6 +218,10 @@ internal sealed class HitReactionPlay
         {
             _reaction = _reaction with { Flinch = 0f };
         }
+
+        _tremble.Step(SimulationClock.SecondsPerTick);
+        Shake = _tremble.Show(Ghoul, Recoil.Yaw, Recoil.Took);
+        _reaction = _tremble.Still(Ghoul, _reaction);
 
         var turns = new Matrix4x4[GhoulPose.Parts.Count];
         posture.Turns(turns);

@@ -28,8 +28,11 @@ internal interface IGormView
     /// </summary>
     void Update(Gorm? gorm, float frameSeconds);
 
-    /// <summary>Draws Gorm, advancing his animations by <paramref name="frameSeconds"/>. Between BeginFigures and EndFigures.</summary>
-    void Draw(Gorm gorm, float frameSeconds);
+    /// <summary>
+    /// Draws Gorm, advancing his animations by <paramref name="frameSeconds"/>, shaken by <paramref name="tremble"/> when hit
+    /// (issue #1529). Between BeginFigures and EndFigures.
+    /// </summary>
+    void Draw(Gorm gorm, float frameSeconds, EnemyTremble tremble);
 
     /// <summary>
     /// What lies on the floor and in the air around him (warning circle, stones - and with the boxes the sweeping chain
@@ -120,9 +123,10 @@ internal sealed class PlaceholderGormView : IGormView
         }
     }
 
-    public void Draw(Gorm gorm, float frameSeconds)
+    public void Draw(Gorm gorm, float frameSeconds, EnemyTremble tremble)
     {
         ArgumentNullException.ThrowIfNull(gorm);
+        ArgumentNullException.ThrowIfNull(tremble);
         _flash = MathF.Max(0f, _flash - frameSeconds / FlashSeconds);
         _glowPhase += frameSeconds;
 
@@ -153,7 +157,7 @@ internal sealed class PlaceholderGormView : IGormView
             Matrix4x4.CreateRotationX(GormCorpse.FallAngle * fall) *
             Matrix4x4.CreateTranslation(0f, GormCorpse.Lift * fall, 0f) *
             Matrix4x4.CreateRotationY(yaw) *
-            Matrix4x4.CreateTranslation(gorm.Position + (gorm.CorpseSlide * fall));
+            Matrix4x4.CreateTranslation(gorm.Position + (gorm.CorpseSlide * fall) + tremble.Show(gorm));
 
         var flashColor = _flashIsCritical ? CriticalFlashColor : FlashColor;
         var (tint, amount) = _flash > 0f ? (flashColor, _flash)
