@@ -71,17 +71,26 @@ public static class RoomFittingsPlacement
             return generated;
         }
 
+        var models = placed.Models.Select(model => placed.Niches.Any(niche => IsIn(niche, model)) ? model with { IsMirrored = false } : model).ToList();
         var lights = placed.Lights
             .Select((light, index) => new RoomLight(light.Position, light.Kind, (level.Lights().Count + index) * PhaseStep)).ToList();
         return generated with
         {
             Level = level
                 .WithWallCutouts([.. level.WallCutouts, .. placed.Holes])
-                .WithSolids([.. level.Solids, .. placed.Models.Select(FittingSolid.Of).OfType<FittingSolid>()])
+                .WithSolids([.. level.Solids, .. models.Select(FittingSolid.Of).OfType<FittingSolid>()])
                 .WithLights([.. level.Lights(), .. lights])
                 .WithLayers([.. level.Layers(), .. placed.Layers]),
-            Fittings = new PlacedFittings(placed.Tiles, placed.Niches, placed.Pillars, placed.Models) { Holes = placed.Holes, Lights = lights },
+            Fittings = new PlacedFittings(placed.Tiles, placed.Niches, placed.Pillars, models) { Holes = placed.Holes, Lights = lights },
         };
+    }
+
+    // Whether a model stands in the pocket of a niche. A niche and its filling look the same in a mirrored room, so what
+    // stands in it must too - else the flames would burn beside their candles.
+    private static bool IsIn(ExhibitWallNiche niche, FittedModel model)
+    {
+        var from = (model.Position - niche.Position) with { Y = 0f };
+        return Vector3.Dot(from, niche.Facing) < 0f && from.Length() < Level.CellSize / 2f;
     }
 
     private static void PlaceRoom(GeneratedLevel generated, PlacedRoom room, RoomFittings fittings, Collected placed)

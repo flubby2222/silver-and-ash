@@ -28,6 +28,9 @@ public class RoomFittingsPlacementTests
     private static readonly Lazy<GeneratedLevel[]> Levels = new(() =>
         [.. Enumerable.Range(0, 40).Select(seed => new LevelZero(Templates).Build(seed, Balance.Default))]);
 
+    // This close to a wick a flame burns on it, in metres.
+    private const float OnWick = 0.06f;
+
     // The parts of the floor that carry its joints.
     private static readonly string[] Patches = ["weg_", "boden_bruch", "boden_nass", "boden_grab", "pfuetze_"];
 
@@ -381,6 +384,32 @@ public class RoomFittingsPlacementTests
         Assert.Empty(level.Level.Solids.OfType<FittingSolid>());
     }
 
+    [Theory]
+    [MemberData(nameof(Ways))]
+    public void The_flames_in_a_niche_stand_on_its_candles(bool mirrored, int turns)
+    {
+        // A niche looks the same in a mirrored room, so the flames of its candles must too: each burns on a wick.
+        var hall = HallLying(mirrored, turns);
+        var wicks = hall.Fittings.Niches.Where(niche => niche.Filling == WallNicheFilling.Candles).SelectMany(niche =>
+        {
+            var (position, facing) = WallNicheFillingLook.Place(niche.Form, niche.Filling, niche.Position, niche.Facing);
+            var frame = Matrix4x4.CreateRotationY(MathF.Atan2(facing.X, facing.Z)) * Matrix4x4.CreateTranslation(position);
+            return MeshOf("wall_niche_candles").Corners.Select(corner => Vector3.Transform(corner, frame));
+        }).ToList();
+        var flames = hall.Fittings.Models.Where(model => model.Model == "flammen_nische").ToList();
+
+        Assert.Equal(3, flames.Count);
+        Assert.All(flames, flame =>
+        {
+            var mesh = MeshOf(flame.Model);
+            Assert.All(FlameMotion.Split(mesh.Corners, [.. mesh.Triangles.Select(corner => (ushort)corner)]), single =>
+            {
+                var foot = Vector3.Transform(single.Foot, flame.Placement);
+                Assert.True(wicks.Min(wick => Vector3.Distance(wick, foot)) < OnWick, $"{foot} is on no candle");
+            });
+        });
+    }
+
     // ---- Helpers ------------------------------------------------------------------------------------------------------
 
     private static RoomTemplate Template(string name) => Templates.Single(template => template.Name == name);
@@ -403,6 +432,9 @@ public class RoomFittingsPlacementTests
         var behind = WallTilePlacement.Behind(x, z, side);
         return !level[x, z].IsSolid && level[behind.X, behind.Z].IsSolid;
     }
+
+    private static GlbMesh MeshOf(string model) =>
+        GlbMeshes.Read(File.ReadAllBytes(RepositoryFiles.Find($"assets/models/{model}.glb"))).Values.Single();
 
     // The rectangle a model covers on the floor, from its file.
     private static (Vector2 Min, Vector2 Max) GroundOf(FittedModel model)
