@@ -87,13 +87,16 @@ internal sealed class WeaponModels : IDisposable
 
     /// <summary>
     /// The closed fist (<see cref="FistGrip.HandFile"/>, issue #1064) if melee weapon <paramref name="kind"/> is held in it,
-    /// and how far the weapon is turned in it; false for a weapon on the blade's grip.
+    /// and the entry of the weapon, which says how it sits in it; false for a weapon on the blade's grip.
     /// </summary>
-    public bool TryGetFist(WeaponKind kind, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out TexturedModel? fist, out float turnDegrees)
+    public bool TryGetFist(
+        WeaponKind kind,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out TexturedModel? fist,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out MeleeModelFiles? files)
     {
-        turnDegrees = WeaponPose.MeleeModel(kind)?.FistTurnDegrees ?? 0f;
-        fist = WeaponPose.MeleeModel(kind)?.FistTurnDegrees is null ? null : _fist;
-        return fist is not null;
+        files = WeaponPose.MeleeModel(kind) is { FistTurnDegrees: not null } inFist ? inFist : null;
+        fist = files is null ? null : _fist;
+        return files is not null && fist is not null;
     }
 
     /// <summary>

@@ -37,13 +37,8 @@ public class WeaponPaletteTests
     {
         ["pistol.glb"] = 11.5,
         ["pistol_drop.glb"] = 11.5,
-        ["club.glb"] = 100.0,
-        ["club_drop.glb"] = 100.0,
         ["hunters_axe.glb"] = 100.0,
         ["axe_drop.glb"] = 100.0,
-        ["whip_rest.glb"] = 100.0,
-        ["whip_strike.glb"] = 100.0,
-        ["whip_drop.glb"] = 100.0,
         ["throwing_knife.glb"] = 100.0,
         ["throwing_knife_hand.glb"] = 100.0,
     };
@@ -52,9 +47,7 @@ public class WeaponPaletteTests
     private static readonly Dictionary<string, double> CardsNotYet = new()
     {
         ["Pistol"] = 76.4,
-        ["Club"] = 84.4,
         ["HuntersAxe"] = 82.1,
-        ["Whip"] = 80.9,
         ["ThrowingKnives"] = 62.0,
     };
 

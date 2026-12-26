@@ -10,11 +10,18 @@ Aufruf (aus dem Repository-Wurzelverzeichnis):
 
 Masse wie der Platzhalter in WeaponViews.cs (DrawBlade, Zweig Club): Griff 0,1 m lang und 0,022 m dick, Kopf 0,11 m lang
 und 0,038 m dick, gerade auf dem Griff (seit #414; vorher 25 Grad geneigt), ab z = 0,04 im Griff steckend (Spielmass; die Datei ist 1,8-fach, das Spiel zeichnet sie halb).
+Farben: Holz, Eisen und Griff der Keule tragen seit #1379 nur Stufen der Waffenpalette (Art Bible, Farben, Regel 10): das Muster
+bleibt, jeder Texel wird nach seiner Helligkeit auf eine Stufe gelegt (in_waffenpalette). Hand und Aermel zaehlen nicht zur
+Waffe: club_hand.glb behaelt sein Bild, darum entstehen zwei Texturen; club.png ist die der Keule.
 Herkunft: alles per Skript, nichts heruntergeladen.
 """
 
+import os as _os, sys as _sys; _sys.path.append(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+import arbeitsordner  # noqa: E402,F401  temporary files go to tmp/t of this worktree (#1563)
+import json
 import os
 import sys
+import tempfile
 
 import numpy as np
 
@@ -134,6 +141,40 @@ def build_club():
     return part
 
 
+# Feld -> Reihen der Waffenpalette, dunkel nach hell. rost: die warmen Stellen im Eisen, garn: der Faden der Griffwicklung.
+def waffenpalette():
+    path = os.path.join(os.path.dirname(OUT_DIR), "palette", "waffenpalette.json")
+    with open(path, encoding="utf-8") as f:
+        return {row["name"]: np.array(row["farben"], float) for row in json.load(f)["reihen"]}
+
+
+def stufen(hell, dunkelste, hellste, ramp):
+    """Helligkeit in harten Stufen auf die Rampe legen: nur Palettenfarben, kein Mischen."""
+    t = (hell - dunkelste) / (hellste - dunkelste)
+    return ramp[np.clip((t * len(ramp)).astype(int), 0, len(ramp) - 1)]
+
+
+def in_waffenpalette(tex):
+    """Die Felder der Keule in der Waffenpalette; die Felder des Aermels braucht ihr Bild nicht, sie sind schwarz."""
+    reihen = waffenpalette()
+    holz, stahl, messing = reihen["Waffe Holz"], reihen["Waffe Stahl"], reihen["Waffe Messing"]
+    out = np.zeros_like(tex) + reihen["Waffe Schwarz"][0]
+
+    def feld(name):
+        x0, y0, x1, y1 = RECTS[name]
+        return (slice(y0, y1), slice(x0, x1))
+
+    a = tex[feld("wood")]
+    out[feld("wood")] = stufen(a.mean(-1), 40, 105, holz)
+    a = tex[feld("iron")]
+    rost = a[..., 0] - a[..., 2] > 8
+    out[feld("iron")] = np.where(rost[..., None], stufen(a.mean(-1), 55, 90, holz[2:6]), stufen(a.mean(-1), 52, 112, stahl[0:6]))
+    a = tex[feld("grip")]
+    garn = a.mean(-1) > 72
+    out[feld("grip")] = np.where(garn[..., None], messing[3], stufen(a.mean(-1), 34, 72, holz[0:5]))
+    return out
+
+
 def build_hand_parts():
     parts = _arm.build_hand_parts("blade", UV)       # gleicher Aermel wie bei der Klinge
     for p in parts:
@@ -145,16 +186,19 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     os.makedirs(OUT_DIR, exist_ok=True)
     tex = paint_atlas(RECTS, PAINTERS, TEX, colors=32, seed=11)
-    image = save_image("club", tex, os.path.join(OUT_DIR, "club.png"))
     coll = bpy.data.collections.new("Keule")
     bpy.context.scene.collection.children.link(coll)
-    mat = export_material("club", image)
-    club = build_club().build(coll, mat, smooth=False)
-    hands = [part.build(coll, mat, smooth=True) for part in build_hand_parts()]
-    pose([club] + hands, {}, root=Matrix.Scale(SCALE, 4))
-    bake_scale([club] + hands)
+    with tempfile.TemporaryDirectory() as folder:
+        mat = export_material("club", save_image("club", tex, os.path.join(folder, "club.png")))
+        club = build_club().build(coll, mat, smooth=False)
+        hands = [part.build(coll, mat, smooth=True) for part in build_hand_parts()]
+        pose([club] + hands, {}, root=Matrix.Scale(SCALE, 4))
+        bake_scale([club] + hands)
+        export_glb(hands, os.path.join(OUT_DIR, "club_hand.glb"))
+    for block in (bpy.data.images, bpy.data.materials):     # Bild und Material der Keule heissen in ihrer Datei wieder "club"
+        block["club"].name = "hand"
+    club.data.materials[0] = export_material("club", save_image("club", in_waffenpalette(tex), os.path.join(OUT_DIR, "club.png")))
     export_glb([club], os.path.join(OUT_DIR, "club.glb"))
-    export_glb(hands, os.path.join(OUT_DIR, "club_hand.glb"))
     report_parts("club", [club] + hands)
 
 

@@ -72,7 +72,7 @@ Welche Regeln je Modellart vor dem Einbau zu prüfen sind, steht gesammelt in �
 | Licht in der Textur | nur gemalte Tiefe (Rippen, Höhlen, Falten) und Licht von oben; nie die Richtung der Laterne |
 | UVs | entstehen beim Bauen im Skript; Nähte auf die Unterseite; spiegelbildliche Teile dürfen sich Textur teilen |
 | Bewegung | getrennte Teile mit sinnvollem Drehpunkt, per Code gedreht; keine Skelett-Animation |
-| Waffen ohne sichtbare Hand (2026-11-19) | **Waffen ohne sichtbare Hand knicken am Griff ab, der Ärmel verdeckt den Ansatz.** Der Drehpunkt liegt im Griff innerhalb der Manschette; der Ärmel bleibt, wie er ist. Ein Knick so stark, dass das Griffende vorn aus der Manschette sticht, ist zu viel (Keule: 35 Grad sauber, 50 Grad sticht durch; Prüfung in `ClubBendTests`) |
+| Waffen ohne sichtbare Hand (2026-11-19) | **Waffen ohne sichtbare Hand knicken am Griff ab, der Ärmel verdeckt den Ansatz.** Der Drehpunkt liegt im Griff innerhalb der Manschette; der Ärmel bleibt, wie er ist. Ein Knick so stark, dass das Griffende vorn aus der Manschette sticht, ist zu viel (Keule: 35 Grad sauber, 50 Grad sticht durch; Prüfung in `ClubBendTests`). Seit #1541 (Axt) und #1379 (Keule, Peitsche) halten die Nahkampfwaffen eine sichtbare Faust, dort gibt es keinen Knick mehr |
 | Herkunft | Geometrie, UVs, Textur und Bilder entstehen aus **einem** Skript je Stück; nichts heruntergeladen |
 | Werkzeuge | Blender-Python mit den mitgelieferten Modulen (auch NumPy); kein `pip install`, keine weiteren Programme |
 
@@ -217,8 +217,8 @@ Benannt nach dem, was die Fotos der Ruhehaltung (`rest-*`) zeigen; die Tabelle `
 
 | Klasse | Was das Foto zeigt | Waffen | Urteile des Menschen |
 |---|---|---|---|
-| aufrecht | Nahkampfwaffe links, Stiel steht aufrecht in der Faust, Kopf oben | Hunting Axe | ja, sieben Runden |
-| schraeg | Nahkampfwaffe links, schräg nach oben zur Bildmitte geführt | Silver Blade, Club, Whip | keine |
+| aufrecht | Nahkampfwaffe links, Stiel steht aufrecht in der Faust, Kopf oben | Hunting Axe, Club, Whip | Axt: ja, sieben Runden; Club und Whip: Haltung in der Faust am 2026-12-23 abgenommen („Ja, beide passen“, #1379) |
+| schraeg | Nahkampfwaffe links, schräg nach oben zur Bildmitte geführt | Silver Blade | keine |
 | seitlich | Fernwaffe rechts, waagerecht an der rechten Seite geführt | Pistol, Rifle, Blunderbuss, Throwing Knives | keine |
 | mittig | Fernwaffe rechts, quer angelegt, reicht über die Bildmitte | Stake Crossbow | ja, nur zur Lage der Armbrust (2026-12-09): „Passt so“; Regel 4 gilt hier nicht (Festlegung der Leitung daraus) |
 
@@ -228,20 +228,22 @@ Alle Waffen in der Ruhehaltung (Messwert je Regel; „ok“ = Messwert innerhalb
 |---|---|---|---|---|---|---|
 | Hunting Axe (mit Faust, #1541) | aufrecht | 62,9 bestanden | 115 bestanden (eigene Grenze 125) | 0 bestanden | 61,5 bestanden | +6,4 bestanden (eigene Grenze 10) |
 | Silver Blade | schraeg | 48,4 n.b. | 222 n.b. | 0 n.b. | 47,5 n.b. | +9,8 n.b. |
-| Club | schraeg | 98,3 n.b. | 68 n.b. | 0 n.b. | 63,5 n.b. | +10,6 n.b. |
-| Whip | schraeg | 76,5 n.b. | 57 n.b. | 0 n.b. | 59,5 n.b. | +14,1 n.b. |
+| Club (mit Faust, #1379) | aufrecht | 117,1 bestanden | 84 bestanden (Ausnahme, eigene Grenze 90) | 0 bestanden | 99,5 bestanden | +6,1 bestanden (Ausnahme, eigene Grenze 10) |
+| Whip (mit Faust, #1379) | aufrecht | 108,5 bestanden | 57 bestanden | 0 bestanden | 97,5 bestanden | +6,8 bestanden (Ausnahme, eigene Grenze 10) |
 | Pistol | seitlich | 72,7 n.b. | 278 n.b. | 0 n.b. | 56,5 n.b. | −30,9 n.b. |
 | Rifle | seitlich | 68,8 n.b. | 257 n.b. | 0 n.b. | 63,5 n.b. | −47,9 n.b. |
 | Blunderbuss | seitlich | 48,7 n.b. | 241 n.b. | 0 n.b. | 40,5 n.b. | −40,2 n.b. |
 | Throwing Knives | seitlich | 33,8 n.b. | 238 n.b. | 0 n.b. | 11,5 n.b. | −5,1 n.b. |
 | Stake Crossbow | mittig | 100,3 n.b. | 281 n.b. | 0 n.b. | 0,5 gilt nicht | +33,2 n.b. |
 
+**Ausnahmen für Keule und Peitsche (#1379), vorläufig von der Leitung.** Beide gehören zur Klasse „aufrecht“, überschreiten aber je eine allgemeine Grenze, wie die Axt vor ihnen: Die Oberkante der Keule liegt bei y = 84 (Regel 2: höchstens 80, für sie gilt 90), und beide neigen sich mit der Faust nach rechts, die Keule um 6,1 und die Peitsche um 6,8 Grad (Regel 5: höchstens 0 Grad, für beide gilt 10 wie bei der Axt). Beleg: Der Mensch hat genau diese Haltung am 2026-12-23 abgenommen („Ja, beide passen“). Die Ausnahmen gelten nur für die beiden genannten Waffen (`ABGENOMMEN` in `tools/waffenhaltung_pruefen.py`).
+
 ### Offene Urteile für den Spieltest
 
 Für diese Fälle misst der Check, hat aber keine Grenze, die ein Urteil des Menschen trägt (Messwerte der Ruhehaltung im aktuellen Stand):
 
-- **Regel 1 (Fadenkreuz), 3 (Oberkante) und 4 (Mittelspalte) für schraeg, seitlich und mittig.** Kritisch sind Regel 4 bei Silver Blade (47,5 px), Club (63,5), Whip (59,5), Blunderbuss (40,5), Throwing Knives (11,5) und Stake Crossbow (0,5 px, kreuzt die Mittelspalte; Urteil 2026-12-09 zur Armbrust: „Passt so“; Regel 4 gilt für die Klasse nach Festlegung der Leitung nicht); ob die Mitte bei den übrigen Klassen frei bleiben muss, ist offen, nur die Wurfmesser nannte der Mensch „zu weit in der mitte“.
-- **Regel 2 und 5 für schraeg, seitlich, mittig:** Ob es für diese Klassen eine eigene Regel zur Neigung gibt (Achse Silver Blade +9,8 Grad, Club +10,6, Whip +14,1, Pistol −30,9, Rifle −47,9, Blunderbuss −40,2, Stake Crossbow +33,2, Throwing Knives −5,1), ist offen.
+- **Regel 1 (Fadenkreuz), 3 (Oberkante) und 4 (Mittelspalte) für schraeg, seitlich und mittig.** Kritisch sind Regel 4 bei Silver Blade (47,5 px), Blunderbuss (40,5), Throwing Knives (11,5) und Stake Crossbow (0,5 px, kreuzt die Mittelspalte; Urteil 2026-12-09 zur Armbrust: „Passt so“; Regel 4 gilt für die Klasse nach Festlegung der Leitung nicht); ob die Mitte bei den übrigen Klassen frei bleiben muss, ist offen, nur die Wurfmesser nannte der Mensch „zu weit in der mitte“.
+- **Regel 2 und 5 für schraeg, seitlich, mittig:** Ob es für diese Klassen eine eigene Regel zur Neigung gibt (Achse Silver Blade +9,8 Grad, Pistol −30,9, Rifle −47,9, Blunderbuss −40,2, Stake Crossbow +33,2, Throwing Knives −5,1), ist offen.
 - Die Klassen selbst sind eine Einteilung des Codes nach den Fotos, kein Urteil des Menschen.
 
 Gegenprobe der Axt-Stufen (Messwerte der Regeln 1 bis 5 mit Grenze 15 px für Regel 4; fett = Regel verletzt). Herkunft der Messung: **neu** = in dieser Runde mit dem Check am Foto der Stufe gemessen (C3, D2 und E2 auch vom Tester, F1 und G1 auch vom Reviewer und vom Tester, jeweils mit denselben Werten); **erste Messung** = nur beim Bau des Checks gemessen, seither nicht wiederholt (F2 und G2 hat der Reviewer nachgemessen); **nachgestellt** = die Konstanten der Stufe sind nicht mehr bekannt, das Foto ist ein Nachbau:
@@ -319,13 +321,13 @@ Gilt für Waffen mit und ohne sichtbare Hand. Die Lage zur Bildmitte folgt „Wa
 
 | Nr. | Punkt | Grenze | Quelle | Messung | Bestand (nachgemessen) |
 |---|---|---|---|---|---|
-| W1 | Dreiecke je Datei | Richtwert: höchstens 1 500 | „Regeln für Modelle“ | `dreiecke_zaehlen.py` | Peitsche 1 200 je Haltung, Axt 580, Pistole 626, Gewehr 622, Donnerbüchse 496, Armbrust 416 und 428, Keule 368, Wurfmesser 196, Klinge 270 |
+| W1 | Dreiecke je Datei | Richtwert: höchstens 1 500 | „Regeln für Modelle“ | `dreiecke_zaehlen.py` | Peitsche 966 in Ruhe und 950 im Schlag (mit der Faust, 528, höchstens 1 494), Axt 580, Pistole 626, Gewehr 622, Donnerbüchse 496, Armbrust 416 und 428, Keule 368, Wurfmesser 196, Klinge 270 |
 | W2 | Textur 128 × 128, höchstens 32 Farben | Richtwert: ja | „Regeln für Modelle“ | `textur_pruefen.py` | alle gemessenen 128 × 128 |
-| W3 | Nur Farben der Waffenpalette (kein Eisen und keine andere Reihe der Hauptpalette) | 0 fremde in den Flächen der Waffe; Hand und Ärmel zählen nicht | Palettenregel 10 (gilt für jede neue und überarbeitete Waffe) | `textur_pruefen.py <png> --waffe`, Kartenbild mit `--karte` (Umriss und durchsichtiger Grund erlaubt); Test `WeaponPaletteTests` | erfüllt (Modell, Beute, Karte): Silberklinge, Gewehr, Donnerbüchse, Pflockarmbrust; **noch nicht erfüllt** (Stand 2026-12-25, Liste `NotYet` im Test): Pistole (11,5 % der Fläche, zwei Töne), Keule, Jagdaxt, Peitsche, Wurfmesser, auch ihre Karten (Liste `CardsNotYet`) |
+| W3 | Nur Farben der Waffenpalette (kein Eisen und keine andere Reihe der Hauptpalette) | 0 fremde in den Flächen der Waffe; Hand und Ärmel zählen nicht | Palettenregel 10 (gilt für jede neue und überarbeitete Waffe) | `textur_pruefen.py <png> --waffe`, Kartenbild mit `--karte` (Umriss und durchsichtiger Grund erlaubt); Test `WeaponPaletteTests` | erfüllt (Modell, Beute, Karte): Silberklinge, Gewehr, Donnerbüchse, Pflockarmbrust, Keule, Peitsche; **noch nicht erfüllt** (Stand 2026-12-26, Liste `NotYet` im Test): Pistole (11,5 % der Fläche, zwei Töne), Jagdaxt, Wurfmesser, auch ihre Karten (Liste `CardsNotYet`) |
 | W4 | Stiel und Kopf (Griff und Klinge, Schaft und Lauf) liegen ohne Hand auf einer Achse | Soll 0°, Toleranz `TOLERANZ` im Skript | Regel 21, Issue #841 | `python tools/models/achsen.py` (Tabelle `WAFFEN`; neue Waffe dort eintragen) | – |
 | W5 | Ohne sichtbare Hand: Knick am Griff, Drehpunkt im Griff innerhalb der Manschette; kein Griffende sticht vorn aus der Manschette | Keule: 35° sauber, 50° sticht | Regel 23, „Regeln für Modelle“ | `ClubBendTests` (Core); von Hand am Bild | – |
 | W6 | Ohne sichtbare Hand: mindestens die hintere Hälfte des Griffs steckt im Ärmel | ja | Regel 30 | von Hand an der Ich-Sicht; das Skript nennt das Maß (Klingenansatz zum Haltepunkt) | – |
-| W7 | Kein Dreieck sticht durch Manschette oder Ärmel (Deckel ausgenommen); mehrere Stücke in einer Hand sind gestaffelt und überdecken sich im Bild nicht | 0 Dreieckspaare | Regel 30 | `mathutils.bvhtree` im Skript des Stücks; als Test nur bei den Wurfmessern (`ThrowingKnivesPoseTests`), sonst **Werkzeug fehlt** | – |
+| W7 | Kein Dreieck sticht durch Manschette oder Ärmel (Deckel ausgenommen); mehrere Stücke in einer Hand sind gestaffelt und überdecken sich im Bild nicht | 0 Dreieckspaare | Regel 30 | `mathutils.bvhtree` im Skript des Stücks; als Test bei Wurfmessern (`ThrowingKnivesPoseTests`), Keule (`ClubBendTests`) und Peitsche (`ClubAndWhipInFistTests`), sonst **Werkzeug fehlt** | – |
 | W8 | Waffe breiter als die Pistole: eigener Maßstab beim Backen (`SHRINK`); alle Teile liegen im Bildrand bei Ruhe, Schuss und Nachladen | ja | „Breite Waffen in der Ich-Sicht“ | `StakeCrossbowPoseTests` (Core), Foto `--photo crossbow-loaded` | – |
 | W9 | Zwei Haltungen als zwei Dateien mit denselben Knoten statt eines verformten Netzes | ja | „Breite Waffen in der Ich-Sicht“ | von Hand | – |
 | W10 | Lage zur Bildmitte (Fadenkreuz-Abstand, Oberkante, Breite oben, Mittelspalte, Achse) | Regeln 1 bis 5 der Platzierungstabelle; belegt nur für die Klasse „aufrecht“, sonst steht der Messwert da und zählt nicht | „Waffen in der Ich-Sicht“ | `python tools/waffenhaltung_pruefen.py --ordner <fotos>` | – |
