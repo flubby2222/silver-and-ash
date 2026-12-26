@@ -710,8 +710,9 @@ public class CounterTests
         Assert.True(OnItsWay(weapon) > 0);
         Assert.True(FlatDistance(place, enemy.Body.Position) > 0.01f, "It does not fly yet.");
 
-        // The picture shows a hit of axe and blade in the same tick, that of the others with the swing.
-        Assert.Equal(HitStopSettings.ShowsWithTheImpact(Weapons.ForDamage(weapon)) ? world.Ticks : struckAt, shownAt);
+        // The picture shows a hit that counters in the same tick, with every weapon (issue #1087); the ordinary hits of club and
+        // whip still show with the swing (CounterLandingTests).
+        Assert.Equal(world.Ticks, shownAt);
 
         // It met the side of the body that faces the player, at the height of the eyes or the end of the body next to it.
         var landed = Assert.Single(world.Events.OfType<CounterLanded>());
