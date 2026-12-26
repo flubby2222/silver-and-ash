@@ -33,13 +33,14 @@ Ist die Maus für ein Fenster im laufenden Spiel freigegeben (Bonuswahl, Ausrüs
 
 Das Titelbild hat „Start“, „Settings“ und „Quit“; das Pausenmenü (Esc) „Resume“, „Settings“, „Back to title“ und „Quit“. „Quit“ fragt nach, „Cancel“ steht oben. Im Bogen des Pausenmenüs zeigen vier Spitzbogenfenster aus rotem Glas das Leben: Jedes steht für ein Viertel des Höchstlebens und ist von unten gefüllt ([TafelParts.cs](../../src/SilverAndAsh.Core/Presentation/TafelParts.cs)).
 
-Das Einstellungsmenü ([SettingsMenu.cs](../../src/SilverAndAsh.Game/Rendering/SettingsMenu.cs)) ist von beiden aus erreichbar:
+Das Einstellungsmenü ([SettingsMenu.cs](../../src/SilverAndAsh.Game/Rendering/SettingsMenu.cs)) ist von beiden aus erreichbar. Zehn Einstellungen sind in Sicht, „Back“ steht fest darunter. Die Liste blättert mit dem Mausrad (über der Liste, eine Zeile je Raste) und folgt der Auswahl mit den Pfeiltasten, rechts neben ihr steht die Blätterleiste:
 
 | Eintrag | Bedeutung |
 | --- | --- |
 | Mouse sensitivity | Mausempfindlichkeit |
 | Master volume, Effects volume, Ambience volume | Lautstärke gesamt, Effekte, Umgebung |
 | Camera shake | Stärke jedes Kamerawackelns, 0 bis 100 %, ab Werk 100 % ([Trefferzustände](trefferzustaende.md)) |
+| Hit-stop | wie lange das Bild beim Nahkampftreffer anhält, 0 bis 100 %, ab Werk 100 %, 0 % = aus ([Trefferzustände](trefferzustaende.md)) |
 | Enemy health bars | On oder Off, ab Werk Off; schaltet die Balken über allen Gegnern, der Rahmen des Bosses bleibt ([HUD](hud.md)) |
 | Damage numbers | On oder Off, ab Werk Off; zeigt den Schaden über getroffenen Gegnern ([HUD](hud.md)) |
 | Fast walk out of combat | On oder Off, ab Werk Off; schnelleres Laufen, solange in der Ebene kein Gegner da ist ([Spieler](spieler.md)) |

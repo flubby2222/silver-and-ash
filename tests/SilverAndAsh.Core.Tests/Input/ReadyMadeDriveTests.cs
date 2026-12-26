@@ -153,8 +153,9 @@ public class ReadyMadeDriveTests
     public void The_model_catches_the_miscount_of_the_review_one_Down_too_many_after_Back_starts_a_run()
     {
         var model = new MenuModel();
-        // Ten Downs reach "Back" (the clip recorder, the fast walk and the damage numbers added a row, issues #1038, #1579, #343).
-        foreach (var key in new[] { "Down", "Enter", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Enter", "Down", "Down", "Enter" })
+        // Eleven Downs reach "Back" (the clip recorder, the fast walk, the damage numbers and the hit-stop added a row,
+        // issues #1038, #1579, #343, #1030).
+        foreach (var key in new[] { "Down", "Enter", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Enter", "Down", "Down", "Enter" })
         {
             model.Press(key);
         }

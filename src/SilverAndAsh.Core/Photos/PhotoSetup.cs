@@ -37,6 +37,9 @@ public sealed record PhotoSetup(GameWorld World)
     /// </summary>
     public int? BoonPointed { get; init; }
 
+    /// <summary>With <see cref="PhotoMenu.Settings"/>: the selected row; a long list turns to it (issue #1030).</summary>
+    public int SettingsSelected { get; init; }
+
     /// <summary>With the equipment page open: the weapon place the pointer rests on, shown in the window (issue #1632); null: none.</summary>
     public InventorySpot? InventoryPointed { get; init; }
 

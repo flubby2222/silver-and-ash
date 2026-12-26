@@ -211,6 +211,7 @@ public class PhotoSceneTests
             "props-2m-barrel-chair-broken", "props-2m-bucket-urn", "props-2m-bucket-urn-broken", "props-2m-pumpkin-candle",
             "props-2m-pumpkin-candle-broken", "props-2m-table-hit-1", "props-2m-table-hit-2", // issue #1443
             "lights-torches", "lights-candles", "lights-chests", "lights-wall-lit", "lights-wall-dark", "lights-crowd", // issue #1409
+            "menu-settings-middle", "menu-settings-end", // issue #1030: the list turns
         ];
 
         Assert.Equal(wanted.Order(), PhotoScenes.All.Select(scene => scene.Name).Order());

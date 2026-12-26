@@ -7,6 +7,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Einstellungen:** neuer Regler „Hit-stop“ (0–100 %, ab Werk 100 %) – wie lange das Bild bei einem Nahkampftreffer anhält; 0 % schaltet es ab. Die Liste blättert jetzt mit Mausrad und Pfeiltasten, „Back“ steht fest darunter (#1030).
 - **Taumeln durch aufgeladene Schläge (#1086, vorläufig):** Je weiter ein Nahkampfschlag aufgeladen ist, desto eher bringt er den Gegner ins Taumeln, voll aufgeladen immer. Er bleibt dann kurz stehen (0,3 s, Gorm 0,2 s) und beginnt keinen Angriff; ein begonnener läuft weiter. Danach ist er 1,5 s lang sicher davor, Gorm 5 s. Ein eigenes Bild und einen Ton gibt es noch nicht.
 - Das Log nennt beim Start und nach jeder Änderung die eingestellten Lautstärken; bei Gesamtlautstärke 0 % steht eine Warnung darin (#1560).
 - **Teleporter von der Karte aus nutzen (#980, vorläufig):** Die Karte (Tab) zeigt jeden freigeschalteten Teleporter mit Zeichen und Namen. Wählen mit Pfeiltasten, D-Pad oder Klick; reisen mit Enter, A, Doppelklick oder dem Knopf unter der Karte. Das geht von überall, aber nicht, solange ein lebender Gegner dich entdeckt hat oder dein Raum versiegelt ist; dann sagt eine Zeile unter der Karte, warum. Ohne freigeschaltetes Ziel steht unter der Karte nichts.
