@@ -262,24 +262,141 @@ public sealed class EnemyTrembleTests
         Assert.NotEqual(Vector3.Zero, Shown(tremble, ghoul, 1)[0]);
     }
 
-    // The ticks after which a second hit comes, and the tick the figure stands still again.
-    [Theory]
-    [InlineData(Weapon.Pistol, Weapon.Pistol, 6, 14)]    // too soon: the first runs on
-    [InlineData(Weapon.Pistol, Weapon.Pistol, 13, 27)]   // late enough: anew
-    [InlineData(Weapon.Pistol, Weapon.Club, 3, 25)]      // a heavy one interrupts at once
-    [InlineData(Weapon.Club, Weapon.Club, 15, 22)]       // a heavy one always runs out
-    [InlineData(Weapon.Club, Weapon.Pistol, 15, 22)]
-    [InlineData(Weapon.Club, Weapon.Pistol, 23, 37)]     // once over, anything starts again
-    public void Quick_hits_do_not_flicker(Weapon first, Weapon second, int after, int stillAt)
+    // When the second hit comes; the ticks follow from the table and the pause.
+    public enum After
     {
+        TooSoon,
+        LongEnough,
+        AtOnce,
+        LateInAHeavyOne,
+        Over,
+    }
+
+    private static int TicksOf(After after) => after switch
+    {
+        After.TooSoon => (int)EnemyTremble.RestartAfterTicks / 2,
+        After.LongEnough => (int)EnemyTremble.RestartAfterTicks + 1,
+        After.AtOnce => 3,
+        After.LateInAHeavyOne => (int)EnemyTremble.RestartAfterTicks + 3,
+        _ => Table.Heavy.Ticks + 1,
+    };
+
+    // Whether the second hit starts anew (then the figure stands still its own length after it) or the first runs on.
+    [Theory]
+    [InlineData(Weapon.Pistol, Weapon.Pistol, After.TooSoon, false)]          // too soon: the first runs on
+    [InlineData(Weapon.Pistol, Weapon.Pistol, After.LongEnough, true)]        // late enough: anew
+    [InlineData(Weapon.Pistol, Weapon.Club, After.AtOnce, true)]              // a heavy one interrupts at once
+    [InlineData(Weapon.Club, Weapon.Club, After.LateInAHeavyOne, false)]      // the same heavy weapon lets it run out
+    [InlineData(Weapon.Rifle, Weapon.Club, After.AtOnce, true)]               // another weapon shows at once
+    [InlineData(Weapon.Club, Weapon.Pistol, After.LateInAHeavyOne, true)]
+    [InlineData(Weapon.Club, Weapon.Pistol, After.Over, true)]                // once over, anything starts again
+    public void Quick_hits_do_not_flicker(Weapon first, Weapon second, After after, bool anew)
+    {
+        // Otherwise the cases would prove nothing.
+        Assert.True(TicksOf(After.LongEnough) < Table.Light.Ticks && TicksOf(After.LateInAHeavyOne) < Table.Heavy.Ticks);
+        static int Length(Weapon weapon) => (weapon is Weapon.Pistol ? Table.Light : Table.Heavy).Ticks;
         var ghoul = World().Ghouls[0];
         var tremble = new EnemyTremble(Table);
         tremble.OnEvent(Hit(ghoul.Id, first));
-        var shown = Shown(tremble, ghoul, after);
+        var shown = Shown(tremble, ghoul, TicksOf(after));
         tremble.OnEvent(Hit(ghoul.Id, second));
-        shown.AddRange(Shown(tremble, ghoul, 40));
+        shown.AddRange(Shown(tremble, ghoul, 2 * Table.Heavy.Ticks));
 
-        Assert.Equal(stillAt - 1, LastMoved(shown));
+        Assert.Equal((anew ? TicksOf(after) + Length(second) : Length(first)) - 1, LastMoved(shown));
+    }
+
+    // A swing is judged where it arrives, and what still runs goes on until then. Whip shortly after the pistol, club shortly
+    // after the rifle, and the same club again, arriving once the first is over.
+    [Theory]
+    [InlineData(Weapon.Pistol, Weapon.Whip, 3, 15)]
+    [InlineData(Weapon.Rifle, Weapon.Club, 18, 5)]
+    [InlineData(Weapon.Club, Weapon.Club, 15, 10)]
+    public void A_swing_shortly_after_another_hit_shows_at_its_impact(Weapon first, Weapon second, int after, int lead)
+    {
+        var ghoul = World().Ghouls[0];
+        var alone = new EnemyTremble(Table);
+        var both = new EnemyTremble(Table);
+        alone.OnEvent(Hit(ghoul.Id, first));
+        var expected = Shown(alone, ghoul, after + lead - 1);
+        both.OnEvent(Hit(ghoul.Id, first));
+        var shown = Shown(both, ghoul, after);
+        both.OnEvent(Hit(ghoul.Id, second), lead * Tick);
+        shown.AddRange(Shown(both, ghoul, lead - 1));
+
+        Assert.Equal(expected, shown);
+        var atImpact = Shown(both, ghoul, 6);
+        Assert.Contains(atImpact, offset => MathF.Abs(offset.X) > 0.5f * Table.Light.Ghoul);
+    }
+
+    // A shot that lands while a swing is on its way shows at once, and the swing still at its impact.
+    [Fact]
+    public void A_shot_during_a_swing_shows_at_once_and_the_swing_still_arrives()
+    {
+        var ghoul = World().Ghouls[0];
+        var tremble = new EnemyTremble(Table);
+        var lead = Table.Light.Ticks + 6;
+        tremble.OnEvent(Hit(ghoul.Id, Weapon.Whip), lead * Tick);
+        tremble.OnEvent(Hit(ghoul.Id));
+        var shown = Shown(tremble, ghoul, lead + Table.Light.Ticks + 4);
+
+        Assert.NotEqual(Vector3.Zero, shown[0]);
+        Assert.Equal(Vector3.Zero, shown[lead - 2]);
+        Assert.InRange(LastMoved(shown), lead + Table.Light.Ticks - 2, lead + Table.Light.Ticks);
+    }
+
+    [Fact]
+    public void Gorm_dead_stands_still()
+    {
+        var gorm = World().Gorm!;
+        var tremble = new EnemyTremble(Table);
+        tremble.OnEvent(Hit(gorm.Id, Weapon.Club));
+        gorm.TakeDamage(1_000_000, []);
+
+        Assert.True(gorm.IsDead);
+        for (var tick = 0; tick < Table.Heavy.Ticks; tick++)
+        {
+            tremble.Step(Tick);
+            Assert.Equal(Vector3.Zero, tremble.Show(gorm));
+            Assert.Equal(Vector3.Zero, tremble.OffsetOf(gorm.Id));
+        }
+    }
+
+    // A knife thrown into the strong ghoul moves with it; one in a wall does not.
+    [Fact]
+    public void A_stuck_knife_trembles_with_its_enemy_and_one_in_a_wall_does_not()
+    {
+        var world = World(still: true);
+        var ghoul = world.Ghouls[0];
+        world.Player.Equip(0, WeaponKind.ThrowingKnives);
+        var tremble = new EnemyTremble(Table);
+        for (var tick = 0; tick < 600 && !world.StuckKnives.Any(knife => knife.TargetId == ghoul.Id); tick++)
+        {
+            Aim(world.Player, ghoul.Position + new Vector3(0f, 0.9f, 0f));
+            world.Tick(tick % 60 == 30 ? PlayerInput.None with { Shoot = true } : PlayerInput.None);
+            foreach (var gameEvent in world.Events)
+            {
+                tremble.OnEvent(gameEvent);
+            }
+        }
+
+        var inGhoul = Assert.Single(world.StuckKnives, knife => knife.TargetId == ghoul.Id);
+        tremble.Step(Tick);
+        var offset = tremble.Show(ghoul, 0f);
+
+        Assert.NotEqual(Vector3.Zero, offset);
+        Near(inGhoul.Point + offset, TrembleOverlays.Shift(inGhoul, inGhoul.Point, tremble.OffsetOf));
+
+        // In a world of its own, at the floor in front of the player.
+        var bare = World(still: true);
+        bare.Player.Equip(0, WeaponKind.ThrowingKnives);
+        for (var tick = 0; tick < 120 && bare.StuckKnives.Count == 0; tick++)
+        {
+            Aim(bare.Player, bare.Player.Position + new Vector3(0.3f, 0f, 1f));
+            bare.Tick(tick == 30 ? PlayerInput.None with { Shoot = true } : PlayerInput.None);
+        }
+
+        var inStone = Assert.Single(bare.StuckKnives, knife => knife.TargetId is null);
+        Assert.Equal(inStone.Point, TrembleOverlays.Shift(inStone, inStone.Point, _ => Vector3.One));
     }
 
     [Fact]

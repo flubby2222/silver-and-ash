@@ -197,7 +197,7 @@ internal sealed class WorldPainter : IDisposable
         StatusView.DrawShimmer(statuses, session.GameWorld.Ticks, eye, levelShader);
 
         session.ProjectileView.Draw(session.GameWorld.Projectiles, alpha);
-        session.ThrownKnifeView.Draw(session.GameWorld.FlyingKnives, session.GameWorld.StuckKnives, alpha);
+        session.ThrownKnifeView.Draw(session.GameWorld.FlyingKnives, session.GameWorld.StuckKnives, alpha, session.Tremble.OffsetOf);
         // What a kill by the axe or the blade drops is seen when the blow arrives (issue #1558).
         var equipment = session.HeldBlows.InPicture(session.GameWorld.EquipmentDrops);
         session.PickupView.Draw(session.HeldBlows.InPicture(session.GameWorld.Pickups), alpha, levelShader, pickupModels, session.WardenReactions);

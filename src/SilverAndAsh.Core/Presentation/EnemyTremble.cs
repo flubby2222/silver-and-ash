@@ -16,14 +16,15 @@ namespace SilverAndAsh.Core.Presentation;
 /// </summary>
 public sealed class EnemyTremble(TrembleBalance balance)
 {
-    /// <summary>A new hit starts a light tremble anew only after so many ticks, so quick hits do not flicker.</summary>
+    /// <summary>A new hit of the same weapon starts a light tremble anew only after so many ticks, so quick hits do not flicker.</summary>
     public const float RestartAfterTicks = 12f;
 
     // The share of the way out per step of two ticks, dying down; the side changes with every step.
     private static readonly float[] LightSteps = [1f, 1f, 0.85f, 0.65f, 0.45f, 0.3f, 0.15f];
     private static readonly float[] HeavySteps = [1f, 1f, 1f, 0.85f, 0.75f, 0.65f, 0.5f, 0.4f, 0.3f, 0.2f, 0.1f];
 
-    private readonly Dictionary<int, State> _states = [];
+    // Per enemy: the tremble that shows, and those of swings still on their way.
+    private readonly Dictionary<int, List<State>> _states = [];
     private readonly Dictionary<int, Vector3> _shown = [];
 
     /// <summary>
@@ -40,24 +41,36 @@ public sealed class EnemyTremble(TrembleBalance balance)
 
         // Heavy as for the hit-stop - and the rifle (provisional, issue #1529): without it no shot from afar is ever heavy.
         var heavy = HitStopSettings.IsHeavy(hit.Weapon, hit.Charge) || hit.Weapon == Weapon.Rifle;
-        if (_states.TryGetValue(hit.TargetId, out var running) && Keeps(running, heavy))
+        var lead = HitStopSettings.IsMelee(hit.Weapon) ? MathF.Max(0f, secondsToImpact) * SimulationClock.TicksPerSecond : 0f;
+        if (!_states.TryGetValue(hit.TargetId, out var states))
+        {
+            _states[hit.TargetId] = states = [];
+        }
+
+        if (RunningIn(states, lead) is { } running && Keeps(running, hit.Weapon, heavy, lead))
         {
             return;
         }
 
-        var lead = HitStopSettings.IsMelee(hit.Weapon) ? MathF.Max(0f, secondsToImpact) * SimulationClock.TicksPerSecond : 0f;
-        _states[hit.TargetId] = new State { Heavy = heavy, Lead = lead };
+        states.Add(new State { Weapon = hit.Weapon, Heavy = heavy, Lead = lead });
     }
 
     /// <summary>Lets <paramref name="seconds"/> of real time pass; call once per frame, after the events.</summary>
     public void Step(float seconds)
     {
         var ticks = seconds * SimulationClock.TicksPerSecond;
-        foreach (var state in _states.Values)
+        foreach (var states in _states.Values)
         {
-            var wait = MathF.Min(state.Lead, ticks);
-            state.Lead -= wait;
-            state.Ticks += ticks - wait;
+            foreach (var state in states)
+            {
+                var wait = MathF.Min(state.Lead, ticks);
+                state.Lead -= wait;
+                state.Ticks += ticks - wait;
+            }
+
+            // What a later hit has taken over from is done with.
+            var shown = RunningIn(states, 0f);
+            states.RemoveAll(state => state.Lead <= 0f && state != shown);
         }
     }
 
@@ -87,7 +100,7 @@ public sealed class EnemyTremble(TrembleBalance balance)
     {
         ArgumentNullException.ThrowIfNull(ghoul);
         var offset = Trembles(ghoul)
-            ? Offset(ghoul.Id, new Vector3(MathF.Sin(shownYaw), 0f, MathF.Cos(shownYaw)), Amplitude(ghoul.Id, step => step.Ghoul), reactionTook || GhoulRecoilPose.Reacts(ghoul))
+            ? Offset(ghoul.Id, new Vector3(MathF.Sin(shownYaw), 0f, MathF.Cos(shownYaw)), step => step.Ghoul, reactionTook || GhoulRecoilPose.Reacts(ghoul))
             : Vector3.Zero;
         _shown[ghoul.Id] = offset;
         return offset;
@@ -97,7 +110,7 @@ public sealed class EnemyTremble(TrembleBalance balance)
     public Vector3 Show(Gorm gorm)
     {
         ArgumentNullException.ThrowIfNull(gorm);
-        var offset = gorm.IsDead ? Vector3.Zero : Offset(gorm.Id, gorm.Facing, Amplitude(gorm.Id, step => step.Gorm), reacts: false);
+        var offset = gorm.IsDead ? Vector3.Zero : Offset(gorm.Id, gorm.Facing, step => step.Gorm, reacts: false);
         _shown[gorm.Id] = offset;
         return offset;
     }
@@ -110,33 +123,62 @@ public sealed class EnemyTremble(TrembleBalance balance)
 
     private TrembleStep StepOf(bool heavy) => heavy ? balance.Heavy : balance.Light;
 
-    private float Amplitude(int id, Func<TrembleStep, float> of) => _states.TryGetValue(id, out var state) ? of(StepOf(state.Heavy)) : 0f;
-
-    // A running tremble goes on unless a heavier hit comes, or a light one has run long enough; a heavy one always runs out.
-    private bool Keeps(State running, bool heavy) =>
-        running.Ticks < StepOf(running.Heavy).Ticks
-        && !(heavy && !running.Heavy)
-        && (running.Heavy || running.Ticks < RestartAfterTicks);
-
-    private Vector3 Offset(int id, Vector3 facing, float amplitude, bool reacts)
+    // The tremble that shows <paramref name="ticks"/> from now: of those that have arrived by then, the last to arrive (of two
+    // at once the later hit).
+    private static State? RunningIn(List<State> states, float ticks)
     {
-        if (!_states.TryGetValue(id, out var state))
+        State? running = null;
+        foreach (var state in states)
+        {
+            if (state.Lead <= ticks && (running is null || state.Lead - state.Ticks >= running.Lead - running.Ticks))
+            {
+                running = state;
+            }
+        }
+
+        return running;
+    }
+
+    // Judged where the new hit arrives, <paramref name="lead"/> ticks from now: what still runs then goes on only against the
+    // same weapon - and not against a heavier hit of it, or a light one that has run long enough.
+    private bool Keeps(State running, Weapon weapon, bool heavy, float lead)
+    {
+        var then = running.Ticks + (lead - running.Lead);
+        return running.Weapon == weapon
+            && then < StepOf(running.Heavy).Ticks
+            && !(heavy && !running.Heavy)
+            && (running.Heavy || then < RestartAfterTicks);
+    }
+
+    private Vector3 Offset(int id, Vector3 facing, Func<TrembleStep, float> of, bool reacts)
+    {
+        if (!_states.TryGetValue(id, out var states))
         {
             return Vector3.Zero;
         }
 
         // Decided in the first frame after the hit, as the hit reaction decides whether it takes it - also while a swing is
         // still on its way.
-        state.Shoves ??= !reacts;
+        foreach (var pending in states)
+        {
+            pending.Shoves ??= !reacts;
+        }
+
+        if (RunningIn(states, 0f) is not { } state)
+        {
+            return Vector3.Zero;
+        }
+
+        var amplitude = of(StepOf(state.Heavy));
         var length = StepOf(state.Heavy).Ticks;
-        if (state.Lead > 0f || state.Ticks <= 0f || state.Ticks >= length)
+        if (state.Ticks <= 0f || state.Ticks >= length)
         {
             return Vector3.Zero;
         }
 
         var forward = Vector3.Normalize(facing with { Y = 0f });
         var side = new Vector3(-forward.Z, 0f, forward.X);
-        var shove = state.Shoves.Value ? ShoveShare(state.Ticks) : 0f;
+        var shove = state.Shoves!.Value ? ShoveShare(state.Ticks) : 0f;
         return (side * (SideShare(state.Heavy, state.Ticks, length) * amplitude)) - (forward * (shove * amplitude));
     }
 
@@ -153,6 +195,8 @@ public sealed class EnemyTremble(TrembleBalance balance)
 
     private sealed class State
     {
+        public Weapon Weapon { get; init; }
+
         public bool Heavy { get; init; }
 
         // Ticks until the swing of a melee weapon reaches the target.

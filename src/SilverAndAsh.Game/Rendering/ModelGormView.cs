@@ -135,17 +135,6 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
             _frames[part] = _figure[part] * place;
         }
 
-        // The ring of Marked and Leech first, round the body that is then drawn over it (issue #890); the chain and the hook
-        // are not part of the silhouette's ring.
-        StatusOutlineView.Draw(
-            shader, StatusLooks.OutlineOf(gorm), gorm.Position + new Vector3(0f, gorm.Body.Height / 2f, 0f), _frames, _shifted, shifted =>
-        {
-            for (var part = 0; part < GormPose.BodyPartCount; part++)
-            {
-                model.DrawPart(part, shifted[part]);
-            }
-        });
-
         // A weapon hit makes the whole figure tremble (issue #1529); chain and hook hang from his fist and follow.
         var shake = tremble.Show(gorm);
         for (var part = 0; part < _frames.Length; part++)
@@ -153,8 +142,6 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
             _frames[part] *= Matrix4x4.CreateTranslation(shake);
         }
 
-        // A hit flash tints everything and wins over the glow of the club and the hook. Without one the tint of a status
-        // (the frost of Grave Chill, issue #775) lies on him - but the glows of club and hook still show through it.
         // The ring of Marked and Leech first, round the body that is then drawn over it (issue #890); the chain and the hook
         // are not part of the silhouette's ring.
         StatusOutlineView.Draw(
@@ -166,6 +153,8 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
             }
         });
 
+        // A hit flash tints everything and wins over the glow of the club and the hook. Without one the tint of a status
+        // (the frost of Grave Chill, issue #775) lies on him - but the glows of club and hook still show through it.
         var flashing = _flash > 0f;
         _body = flashing ? (_flashIsCritical ? CriticalFlashColor : FlashColor, _flash)
             : gorm.Deflects ? (GormWard.Colour, GormWard.Amount(gorm))   // nothing gets through (issue #1584)
