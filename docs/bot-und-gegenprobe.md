@@ -33,8 +33,10 @@ Aufbau: `<modus> [--seeds VON..BIS] [--repo ORDNER]`. Ohne `--seeds` laufen die 
 | `seeds` | Baut jede Ebene zweimal und vergleicht sie (gleicher Seed muss gleiche Ebene geben) und zählt, wie viele Versuche der Generator brauchte. | etwa 3 s; 1 000 Seeds etwa 100 s |
 | `knives` | Ein Spieler mit den Wurfmessern steht am Start und in der Mitte jedes Raums, dreht sich einmal im Kreis und wirft Hand um Hand, waagrecht, nach unten und nach oben, und lädt dazwischen nach (#816, #821, #822). Nach jedem Tick gilt: nie stecken mehr Messer, als `stuckMax` aus der Balance erlaubt; kein Messer fliegt im Stein oder länger, als seine Reichweite trägt; ein Messer in einem Gegner steckt in einem, der getroffen werden kann; kein Messer prallt öfter ab, als `knifeFlight.ricochets` erlaubt, jeder Abpraller zählt um eins weiter, und der Zähler am Messer stimmt mit den gemeldeten Abprallern überein (#822); die Hand hält nie mehr Messer, als sie fasst. Am Ende ist jedes geworfene Messer gelandet oder ausgeflogen. | wenige Sekunden |
 | `prints` | Je Seed eine Zeile mit einem Fingerabdruck der Räume, wie der Generator sie legt (`rooms`: ohne Gegner, Kisten und Brunnen), eine mit dem der fertigen Ebene (`level`) und einer mit dem ihrer Beute (`loot`: das Spiel des Beute-Berichts, alle Kisten geöffnet, alle Räume geräumt, danach jedes liegende Stück mit Nummer, Art, Menge und Ort). Gedacht für Umbauten ohne Verhaltensänderung (#484): auf `main` und auf dem Branch mit denselben Seeds laufen lassen und die Ausgaben vergleichen (`fc`); jede abweichende Zeile nennt den Seed. Prüft selbst nichts, findet also keinen Fehler. | wenige Sekunden; 1 000 Seeds etwa 85 s |
+| `furnished` | Je Seed eine Halle mit zufälligen Props, darin jeder Gegner (Ghul, Fledermaus, Gruftwächter, Gorm) für sich, ein stehender Spieler: Keiner darf trotz vorhandenem Weg ausbleiben oder dauernd wenden (#1509, siehe [Hallen mit Props](#hallen-mit-props-furnished)). | wenige Sekunden; 3 000 Seeds mit `--parallel 2` etwa 100 s |
+| `hunt` | Jagd um einen festen Körper: der Teleporter einer erzeugten Ebene, der Spieler stehend und erst weglaufend; kein Gegner darf ausbleiben, der ohne Teleporter ankommt (#1509, siehe [Jagd um den Teleporter](#jagd-um-den-teleporter-hunt)). | etwa 5 s; 200 Seeds mit `--parallel 2` etwa 25 s |
 | `fight` | Ein **sterblicher** Spieler mit einer echten Waffe kämpft sich vom Start bis zu Gorm (#803, siehe [Kampf-Bot](#kampf-bot-fight)). Nicht in `all`. Mit `--weapon blade\|pistol\|axe\|whip\|crossbow\|all` (Standard `all`). Mit `--room` kämpft er stattdessen [einzelne Räume in drei Arten](#räume-vergleichen-fight---room). | etwa 4 min für Seeds 1..6 und alle fünf Waffen (30 Läufe), auf einem ausgelasteten Rechner mehr |
-| `all` | alle neun nacheinander, in der Reihenfolge der Tabelle (auch `stuck`, aber nicht `fight`) | etwa 8 min |
+| `all` | alle elf nacheinander, in der Reihenfolge der Tabelle (auch `stuck`, aber nicht `fight`) | etwa 8 min |
 
 Nebenbei prüft der Bot nach **jedem Tick**, dass weder ein Spieler noch ein Gegner (Ghul, Fledermaus, Gorm) in einer geschlossenen Tür oder im Stein eines Bossportals steckt und kein Spieler in einer festen Zelle. Für den Stein prüft er bei jedem Körper die Achse und 24 Punkte 5 mm innerhalb seines Rands (für jeden Körper gleich, auch für Gorm), in Höhen von den Füßen bis zum Kopf (`BossPortal.Contains`); ein Körper, der den Stein nur berührt, ist kein Befund. Der Abstand der Höhen folgt aus `BossPortalShape.Blocks`: vier Fünftel des dünnsten Blocks (heute die Deckplatte, 0,15 m, also 0,12 m). `slam` und `bat` prüfen zu Beginn selbst, dass für keine ihrer Körperhöhen ein Block zwischen zwei Messhöhen durchrutscht („the stone check misses the block …“, #647) – bekommt das Portal einen dünneren Block, rücken die Höhen von selbst enger. Auch eine tote Fledermaus zählt, solange sie noch fällt oder liegt.
 
@@ -87,6 +89,50 @@ git worktree remove tmp/vergleich-main
 Der zweite Arbeitsordner und die beiden Ausgaben liegen unter `tmp/` im eigenen Arbeitsordner, nicht daneben und nicht in `%TEMP%` (Issue #1442); `tmp/` nie committen. Solange `main` das Werkzeug noch nicht hat, geht das erst nach dem Merge von #573.
 
 Ein Agent, der selbst schon in einem Worktree arbeitet, legt keinen zweiten an. Er holt den Stand von `main` für einzelne Dateien mit `git checkout origin/main -- <pfad>`, lässt den Modus laufen und holt seinen eigenen Stand mit `git checkout HEAD -- <pfad>` zurück.
+
+### Hallen mit Props (`furnished`)
+
+Für die QC-Runde und vor Aufstellungen mit Props (#1479):
+
+```
+dotnet run --project tools/SilverAndAsh.BotRun -c Release -- furnished --seeds 1..3000 --parallel 2
+```
+
+Gemessen auf `main` (e3520334): 3 000 Hallen in etwa 45 s (stark belasteter Rechner: 100 s), 2 Befunde (Seeds 1706 und 1963, Gorm, #1510).
+
+- **Halle:** ummauertes Quadrat mit 6 bis 12 Zellen Seite, 3 bis 12 % der Zellen mit einem Prop, ein Spieler und die Startzelle des Gegners. Gleicher Seed gibt die gleiche Halle, dieselbe wie im Test `In_random_halls_every_enemy_comes_through`.
+- **Ablauf:** Ein Treffer weckt den Gegner, dann hat er 40 s. Ghul, Fledermaus und Wächter müssen den Spieler treffen, Gorm muss in seiner Halte-Entfernung stehen. Gorm läuft nur, ohne Ansturm und Wurf.
+- **Weg:** Gemeldet wird nur, wenn der Körper (mit 5 cm Luft je Seite) zu Fuß zum Spieler käme. Das rechnet der Modus selbst, ohne die Wegsuche des Spiels. Hallen ohne Weg stehen als „no way (skipped)“ im Zähler. Bei der Fledermaus zählt nur der Weg am Boden.
+- **Wenden:** mehr als 4 Kehrtwenden (über 120 Grad) auf dem Weg. Die Fledermaus kreist und zählt nicht.
+- **Übersprungen:** Hallen ohne Weg nennt eine `NOTE`-Zeile mit Seed.
+- **Befund:** nennt Seed, Gegner, Halle (Zeilen durch `/` getrennt, `E` = Gegner) und den Aufruf zum Nachstellen.
+
+| Schalter | Bedeutung | ohne Angabe |
+|---|---|---|
+| `--density 0.25` | Anteil der Zellen mit Prop, für alle Hallen. Gleicher Seed, andere Dichte: andere Halle gleicher Größe. | je Halle 0,03 bis 0,12 |
+| `--hall datei.txt` | statt der Zufallshallen eine eigene im Level-Format: genau ein `P` und ein Gegner `E`, `G` oder `T`; alle vier Arten werden nacheinander dort eingesetzt. | |
+| `--parallel N` | Hallen nebeneinander (1 bis 32), Ausgabe gleich | `1` |
+
+**Gegenprobe (#1509):** `PropWays.cs`, `BoxDetour.cs` und `EnemySteering.cs` auf den Stand 85979659 (vor der Korrektur aus #1507) gesetzt: `--hall` meldet beide Räume des Testberichts (Ghul zittert, Gorm pendelt). `PropWays.Reach` von 6 auf 1: 39 statt 2 Befunde in 3 000 Hallen.
+
+### Jagd um den Teleporter (`hunt`)
+
+```
+dotnet run --project tools/SilverAndAsh.BotRun -c Release -- hunt --seeds 1..200 --parallel 2
+```
+
+- **Ablauf:** In der erzeugten Ebene eines Seeds startet ein Gegner (Ghul, starker Ghul, Gruftwächter, Fledermaus) 2 bis 4,5 m vom Teleporter, der Spieler höchstens 1,6 m davon, mit den Truhen der Ebene. Jeder Start wird zweimal gespielt: Der Spieler steht, oder er läuft erst 4 s (alle 20 Ticks in eine neue Richtung) und steht dann.
+- **Befund:** Der Gegner trifft in 90 s nicht, oder er wendet danach mehr als 4 Mal (Fledermaus zählt nicht) – und derselbe Start ohne Teleporter gelingt. Sonst zählt er als „fails without the teleporter too (skipped)“. Beim laufenden Spieler kann der Teleporter auch den Lauf ablenken; der Vergleich ist dort nur ungefähr.
+- **Plätze:** nie hinter einer Mauer vom Teleporter aus (sonst stünde der Gegner im Nachbarraum). Was übersprungen wird, nennt eine `NOTE`-Zeile mit Seed.
+- **Grenze:** Gorm jagt nicht mit, er passt nicht neben jeden Teleporter.
+
+| Schalter | Bedeutung | ohne Angabe |
+|---|---|---|
+| `--tries 10` | Starts je Ebene und Gegnerart | `3` |
+| `--site Start\|BossGate\|Midway` | welcher Teleporter | `Midway` |
+| `--parallel N` | Ebenen nebeneinander (1 bis 32), Ausgabe gleich | `1` |
+
+**Gegenprobe (#1509):** `ColumnDetour.cs` und `EnemySteering.cs` auf den Stand vor der Teleporter-Korrektur (#1611) gesetzt: 410 statt 13 Befunde in 200 Ebenen (Stand 47e9afb8; mit der Korrektur aus #1655 sind es 9, alle Fledermaus).
 
 ### Kampf-Bot (`fight`)
 

@@ -1,0 +1,213 @@
+using System.Numerics;
+using SilverAndAsh.BotRun;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.World;
+
+namespace SilverAndAsh.Core.Tests.Bot;
+
+// Issue #1509: the bot mode "furnished" - its halls, what it takes for a way, and what it reports.
+public class FurnishedTests
+{
+    // The hall of seed 1963 as pull request #1507 printed it (E: the enemy, P: the player).
+    private const string Hall1963 =
+        "#########\n#...t...#\n#.b.kbE.#\n#....b..#\n#.k.P.up#\n#...p...#\n#.......#\n#...b...#\n#########";
+
+    private const string Hall1706 =
+        "##############\n#......c...p.#\n#.......k....#\n#b......t....#\n#..........u.#\n#...P...c.e..#\n#..........s.#\n"
+        + "#t...........#\n#...b........#\n#....s.......#\n#.......eb...#\n#s...........#\n#Ee.b......k.#\n##############";
+
+    private static FurnishedMode.Kind Kind(string name) => FurnishedMode.Kinds.Single(kind => kind.Name == name);
+
+    [Theory]
+    [InlineData(1963, Hall1963)]
+    [InlineData(1706, Hall1706)]
+    public void ASeedNamedInAPullRequestGivesTheSameHall(int seed, string hall) => Assert.Equal(hall, FurnishedHalls.Hall(seed));
+
+    [Fact]
+    public void ADensityChangesTheProps_NotTheSize()
+    {
+        var bare = FurnishedHalls.Hall(1963, density: 0.0).Split('\n');
+
+        Assert.Equal(9, bare.Length);
+        Assert.All(bare, row => Assert.Equal(9, row.Length));
+        Assert.Equal("#.EP".Order(), bare.SelectMany(row => row).Distinct().Order());
+    }
+
+    // A corridor one cell (2 m) wide with a barrel against its wall leaves 1.26 m: room for a ghoul, not for Gorm.
+    [Theory]
+    [InlineData("ghoul", true)]
+    [InlineData("Gorm", false)]
+    public void AWayIsAGapTheBodyFitsThrough(string name, bool expected)
+    {
+        var level = LevelParser.Parse("#########\n#P..b...#\n#########");
+
+        Assert.Equal(expected, WayAlong(level, Kind(name)));
+    }
+
+    [Fact]
+    public void APropAcrossTheWholeCorridorIsNoWay()
+    {
+        var level = LevelParser.Parse("#########\n#P......#\n#########");
+        level = level.WithProps([new Prop(PropLibrary.Table with { Body = PropBody.Box(1f, 2f, 2f) }, 9f, 3f)]);
+
+        Assert.False(WayAlong(level, Kind("ghoul")));
+    }
+
+    // From the far end of the corridor to the player in its first cell.
+    private static bool WayAlong(Level level, FurnishedMode.Kind kind) => FurnishedWay.Exists(
+        level, level.CellCenter(7, 1), kind.Radius, kind.Height, level.CellCenter(1, 1), kind.Radius + 0.65f);
+
+    [Fact]
+    public void AHallWithoutAWayIsCounted_NotReported()
+    {
+        var report = new Report();
+
+        var had = new FurnishedMode().Check(1, "#########\n#P..b..E#\n#########", Kind("Gorm"), report, out var finding);
+
+        Assert.False(had);
+        Assert.Null(finding);
+        Assert.Equal(0, report.Findings);
+    }
+
+    [Fact]
+    public void AnEnemyThatComesThroughIsNoFinding()
+    {
+        var had = new FurnishedMode().Check(1, "#########\n#P..b..E#\n#########", Kind("ghoul"), new Report(), out var finding);
+
+        Assert.True(had);
+        Assert.Null(finding);
+    }
+
+    [Fact]
+    public void AnEnemyThatNeverArrives_IsReportedWithSeedHallAndReplay()
+    {
+        var never = Kind("ghoul") with { HasArrived = (_, _) => false };
+
+        new FurnishedMode { Density = 0.2 }.Check(7, "######\n#P..E#\n######", never, new Report(), out var finding);
+
+        Assert.NotNull(finding);
+        Assert.Contains("seed 7: the ghoul never reaches the player", finding);
+        Assert.Contains("hall ######/#P..E#/######", finding);
+        Assert.EndsWith("replay: furnished --seeds 7 --density 0.2", finding);
+    }
+
+    // Issue #1509: what a run finds must reach the report - through PlayAndPrint, as the bot plays it.
+    private static Report Played(FurnishedMode furnished, int seeds)
+    {
+        for (var seed = 1; seed <= seeds; seed++)
+        {
+            furnished.Run(null!, seed, new Report());
+        }
+
+        var report = new Report(holdLines: true);
+        report.Section("furnished");
+        furnished.PlayAndPrint(report);
+        return report;
+    }
+
+    [Fact]
+    public void AnEnemyThatNeverArrivesReachesTheReport_InTheOrderOfTheSeeds()
+    {
+        var never = Kind("ghoul") with { HasArrived = (_, _) => false };
+
+        var report = Played(new FurnishedMode { Played = [never], Parallel = 4 }, seeds: 4);
+
+        Assert.Equal(4, report.Findings);
+        Assert.Equal(4, report.Held.Count);
+        Assert.All(report.Held.Select((line, i) => (line, i)), found =>
+            Assert.StartsWith($"FINDING [furnished] seed {found.i + 1}: the ghoul never reaches", found.line));
+    }
+
+    // Allowing fewer than no turn at all makes every arrival one that turned too often.
+    [Fact]
+    public void TurningTooOftenOnTheWayIsAFinding_ButNotForABat()
+    {
+        var furnished = new FurnishedMode { Played = [Kind("ghoul"), Kind("bat")], AllowedTurns = -1 };
+
+        var report = Played(furnished, seeds: 1);
+
+        Assert.Equal(1, report.Findings);
+        Assert.Contains("the ghoul turned back and forth", Assert.Single(report.Held));
+    }
+
+    [Theory]
+    [InlineData(5, 0)]
+    [InlineData(6, 1)]
+    public void AKindThatNeverHasAWayMakesTheRunAFinding(int halls, int findings)
+    {
+        var walledOff = Kind("Gorm") with { Reach = _ => -1f };
+
+        var report = Played(new FurnishedMode { Played = [walledOff] }, halls);
+
+        Assert.Equal(findings, report.Findings);
+        Assert.Equal(halls, report.Held.Count(line => line.Contains("no way for the Gorm (skipped)")));
+    }
+
+    [Theory]
+    [InlineData("NaN")]
+    [InlineData("1.5")]
+    public void ADensityThatIsNoShareIsRefused(string value)
+    {
+        var at = 0;
+
+        Assert.NotNull(FurnishedOptions.Read(new FurnishedMode(), "furnished", ["--density", value], ref at));
+    }
+
+    [Fact]
+    public void APropBetweenTheTwoIsNoArrival()
+    {
+        var level = LevelParser.Parse("#########\n#P......#\n#########");
+        level = level.WithProps([new Prop(PropLibrary.Table with { Body = PropBody.Box(1f, 2f, 2f) }, 9f, 3f)]);
+        var ghoul = Kind("ghoul");
+
+        Assert.False(FurnishedWay.Exists(
+            level, level.CellCenter(7, 1), ghoul.Radius, ghoul.Height, level.CellCenter(1, 1), reach: 20f));
+    }
+
+    // Every enemy of the game is played: one that comes new makes this red until it has its line.
+    [Fact]
+    public void EveryKindOfEnemyIsPlayed()
+    {
+        var enemies = typeof(GameWorld).Assembly.GetTypes()
+            .Where(type => type is { IsClass: true, IsAbstract: false } && typeof(IEnemy).IsAssignableFrom(type))
+            .Select(type => type.Name).Order().ToList();
+
+        var played = FurnishedMode.Kinds
+            .Select(kind => FurnishedMode.World("######\n#P..E#\n######", kind).Targets.Single().GetType().Name).Order().ToList();
+
+        Assert.Equal(enemies, played);
+    }
+
+    [Fact]
+    public void ToAndFroCountsAsTurns_StraightOnAndATrembleUnderAMillimetreDoNot()
+    {
+        var walker = new TurnCounter(Vector3.Zero);
+        foreach (var x in (float[])[0.1f, 0.2f, 0.3f, 0.3005f, 0.3f])
+        {
+            walker.Step(new Vector3(x, 0f, 0f));
+        }
+
+        Assert.Equal(0, walker.Turns);
+
+        walker.Step(new Vector3(0.2f, 0f, 0f));
+        walker.Step(new Vector3(0.3f, 0f, 0f));
+
+        Assert.Equal(2, walker.Turns);
+    }
+
+    [Fact]
+    public void OptionsOfFurnishedAreRefusedWithAnotherMode()
+    {
+        var at = 0;
+
+        var error = FurnishedOptions.Read(new FurnishedMode(), "stuck", ["--density", "0.1"], ref at);
+
+        Assert.Equal("--density goes with mode furnished only, not with 'stuck'.", error);
+    }
+
+    [Theory]
+    [InlineData("furnished", true)]
+    [InlineData("fight", false)]
+    public void ParallelBelongsToTheModeGiven(string mode, bool claimed) =>
+        Assert.Equal(claimed, FurnishedOptions.Claims(mode, "--parallel"));
+}

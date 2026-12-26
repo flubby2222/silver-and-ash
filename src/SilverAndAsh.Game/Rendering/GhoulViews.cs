@@ -16,6 +16,12 @@ internal interface IGhoulView
     /// <summary>Reacts to something that happened in the simulation (hit, died).</summary>
     void OnEvent(GameEvent gameEvent);
 
+    /// <summary>
+    /// A hit by a player standing at <paramref name="attacker"/>, after the event of the hit (issue #1022): the reaction of the body.
+    /// <paramref name="leadSeconds"/> is how long until a melee swing reaches the target.
+    /// </summary>
+    void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds, bool beforeWarning);
+
     /// <summary>Advances the animations by the real time of the last frame (<see cref="HitStop.SecondsFor"/>); the ghouls <paramref name="hold"/> holds (issue #1019) get none of it.</summary>
     void Update(HitStop hold);
 
@@ -50,6 +56,9 @@ internal sealed class GhoulAnimations(bool tableGait = true)
     public static readonly Color CriticalFlashColor = new(230, 40, 50, 255);
 
     private readonly Dictionary<int, GhoulAnimation> _states = [];
+
+    /// <summary>Whether this view has heard of a hit or blow of the ghoul <paramref name="id"/> - a hit on anything else is not its own.</summary>
+    public bool Knows(int id) => _states.ContainsKey(id);
 
     public void OnEvent(GameEvent gameEvent)
     {
@@ -168,7 +177,8 @@ internal sealed class GhoulAnimation
 /// parts turned by code (<see cref="GhoulPose"/>). Crawling, the arms reach forward in turn and the legs push; winding
 /// up, it rears up around the hip, lifts its arms and opens its jaw wide (the warning to step away); the blow slams the
 /// claws to the floor, it lies open and pants, then pushes back up (<see cref="GhoulStrikes"/>, issue #1481). It flashes
-/// when hit (blood red for a headshot) and flinches back. It dies one of three deaths
+/// when hit (blood red for a headshot); crawling or lurking, its head is thrown back and it turns to the attacker
+/// (<see cref="GhoulRecoilPose"/>, issue #1022), otherwise it flinches back. It dies one of three deaths
 /// (<see cref="GhoulDeaths"/>, issue #1480); without their table it sinks and rolls onto its side as the placeholder does.
 /// When it can be countered a star flashes in its eyes (<see cref="CounterStarView"/>, issue #1087); it moves with the head.
 /// </summary>
@@ -190,6 +200,8 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
 
     private readonly GhoulAnimations _animations = new();
     private readonly GhoulStrikes _strikes = new();
+    private readonly HitRecoils _recoils = new(HitRecoilProfile.Ghoul);
+    private readonly Dictionary<int, GhoulRecoilBody> _reacting = [];
     private readonly int _head = IndexOfHead(ordinaryModel);
     private readonly int _strongHead = strongModel is null ? -1 : IndexOfHead(strongModel);
     private readonly Matrix4x4[] _turns = new Matrix4x4[GhoulPose.Parts.Count];
@@ -202,10 +214,20 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
         deaths.OnEvent(gameEvent);
     }
 
+    public void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds, bool beforeWarning)
+    {
+        if (_animations.Knows(hit.TargetId))
+        {
+            _recoils.Hit(hit.TargetId, hit.Weapon, attacker, leadSeconds, beforeWarning);
+        }
+    }
+
     public void Update(HitStop hold) => _animations.Update(hold);
 
     public GhoulMotion? GaitOf(int ghoulId) =>
-        _animations.GaitOf(ghoulId) is { } gait ? gait with { Shown = _strikes.ShownOf(ghoulId) } : null;
+        _animations.GaitOf(ghoulId) is { } gait
+            ? gait with { Shown = _strikes.ShownOf(ghoulId), Recoil = _reacting.GetValueOrDefault(ghoulId) }
+            : null;
 
     public void Draw(Ghoul ghoul, Vector3 shownPosition, Level level, float healFlash)
     {
@@ -214,6 +236,8 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
         {
             deaths.Forget(ghoul.Id);
             _strikes.Forget(ghoul.Id);
+            _recoils.Forget(ghoul.Id);
+            _reacting.Remove(ghoul.Id);
             return;
         }
 
@@ -227,13 +251,34 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
         var posture = _strikes.Show(ghoul, motion, state.Seconds);
         posture.Turns(_turns);
 
+        // A hit throws the body and turns it to the attacker (issue #1022); it then has no jerk of its own on top.
+        var worldYaw = MathF.Atan2(ghoul.Facing.X, ghoul.Facing.Z);
+        var recoil = _recoils.Show(
+            ghoul.Id, ghoul.Position, worldYaw, state.Seconds,
+            GhoulRecoilPose.Reacts(ghoul), canTurn: GhoulRecoilPose.MayTurn(ghoul), ghoul.IsDead, GhoulRecoilPose.WarningOf(ghoul));
+        if (recoil.Took)
+        {
+            state.Reaction = state.Reaction with { Flinch = 0f };
+        }
+
         // The whole figure: the pose carries it forward, a hit jerks it back and up a little; dead without a fall of its
         // own it sinks and rolls onto its side. Then turned to where it faces and put where it is.
         var place =
             Matrix4x4.CreateScale(ghoul.SizeScale) *
-            Matrix4x4.CreateRotationY(MathF.Atan2(ghoul.Facing.X, ghoul.Facing.Z)) *
+            Matrix4x4.CreateRotationY(recoil.Yaw) *
             Matrix4x4.CreateTranslation(shownPosition);
-        var figure = posture.Figure(state.EasedFlinch, state.EasedCollapse) * place;
+        Matrix4x4 figure;
+        if (recoil.Active)
+        {
+            var own = GhoulRecoilPose.Pose(posture, recoil, model.Rig.Pivots, _turns);
+            _reacting[ghoul.Id] = new GhoulRecoilBody([.. _turns], own * Matrix4x4.CreateRotationY(recoil.Yaw - worldYaw));
+            figure = own * place;
+        }
+        else
+        {
+            _reacting.Remove(ghoul.Id);
+            figure = posture.Figure(state.EasedFlinch, state.EasedCollapse) * place;
+        }
 
         if (!ghoul.IsDead)
         {
@@ -316,6 +361,11 @@ internal sealed class PlaceholderGhoulView : IGhoulView
     private readonly GhoulAnimations _animations = new(tableGait: false);
 
     public void OnEvent(GameEvent gameEvent) => _animations.OnEvent(gameEvent);
+
+    // The boxes have no parts to throw: they flinch as ever.
+    public void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds, bool beforeWarning)
+    {
+    }
 
     public void Update(HitStop hold) => _animations.Update(hold);
 
