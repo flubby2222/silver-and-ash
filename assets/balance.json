@@ -219,7 +219,7 @@
 
   // The crossbow skeleton (#334): backs away from a player who comes near, spans for a fixed time, shoots a slow bolt. From the middle rooms on. All provisional.
   "crossbowSkeleton": {
-    "maxHealth": 70,
+    "maxHealth": 200,                   // an elite (#334, verdict of 2026-12-25; before: 70)
     "corpseTime": 2.5,                  // s the bones lie there
     "sightRange": 16,                   // m
     "walkSpeed": 2,                     // m/s when it walks up to a player who is far away or out of sight
@@ -330,7 +330,7 @@
     "ghoul": 30,                        // experience for killing a ghoul (the killing hit counts)
     "bat": 20,                          // for a bat
     "cryptWarden": 60,                  // for a crypt warden
-    "crossbowSkeleton": 35,             // for a crossbow skeleton (provisional, #334)
+    "crossbowSkeleton": 45,             // for a crossbow skeleton, an elite: between ghoul and crypt warden (provisional, #334)
     // One attack (a swing, a whip crack, a shot with all pellets) that kills several enemies (issue #1015): experience on top for all of them.
     "doubleKillBonus": 0.25,            // two: +25 %
     "tripleKillBonus": 0.5,             // three or four: +50 %
@@ -357,7 +357,7 @@
   "drops": {
     "ghoulChance": 0.12,                // a killed ghoul drops something in 12 % of cases (0 = never, 1 = always)
     "batChance": 0.08,                  // a killed bat in 8 %
-    "crossbowSkeletonChance": 0.25,     // a killed crossbow skeleton in 25 % - and nothing else, neither silver nor keys (provisional, #334)
+    "crossbowSkeletonChance": 0.25,     // a killed crossbow skeleton in 25 %; no silver, its key: keys.crossbowSkeletonChance (provisional, #334)
     "cryptWardenVialsMin": 1,           // a killed crypt warden always drops 1 to 3 blood vials (provisional, #1304) ...
     "cryptWardenVialsMax": 3,           // ... chests and ordinary enemies give no more vials than their chance above
     "consecratedAmmoShare": 0.3         // of all drops, 30 % are consecrated ammunition, the rest blood vials
@@ -381,7 +381,8 @@
   "keys": {
     "roomChance": 0.05,                 // a cleared combat room leaves a key in its middle in 5 % of cases (provisional, #1304)
     "enemyChance": 0,                   // an ordinary enemy (plain ghoul, bat) drops none (#1304); the elite ghoul has variants.ghoul.keyChance
-    "cryptWardenChance": 0.6            // a killed crypt warden drops one in 60 % of cases (provisional, #1304)
+    "cryptWardenChance": 0.6,           // a killed crypt warden drops one in 60 % of cases (provisional, #1304)
+    "crossbowSkeletonChance": 0.2       // a killed crossbow skeleton in 20 %, as the elite ghoul (provisional, #334)
   },
 
   // Stronger variants (issue #336): at most one per kind, same behaviour. PROVISIONAL starting values, still to be balanced.
@@ -534,8 +535,8 @@
     "cryptWardenRoomsBeforeBoss": 2,    // ... at most this many steps of distance short of it (0 = none); at most one per room
     "crossbowSkeletonCost": 4,          // crossbow skeletons (#334, provisional) come from the middle rooms on ...
     "crossbowSkeletonFromShare": 0.4,   // ... 0 = from the combat room nearest to the start, 1 = only in the farthest ...
-    "crossbowSkeletonWeight": 0.25,     // ... with this weight beside ghouls and bats (0 = none) ...
-    "maxCrossbowSkeletonsPerRoom": 2,   // ... and never more than this in one room
+    "crossbowSkeletonWeight": 0.18,     // ... with this weight beside ghouls and bats (0 = none): about as many as elite ghouls ...
+    "maxCrossbowSkeletonsPerRoom": 1,   // ... and never more than this in one room
     "ghoulWeightNear": 0.85,            // near the start mostly ghouls ...
     "ghoulWeightFar": 0.6,
     "batWeightNear": 0.15,              // ... far away more bats

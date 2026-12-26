@@ -335,6 +335,7 @@ public sealed class DamageNumbers
         GhoulHit hit => new(hit.GhoulId, hit.Damage, hit.Critical, hit.Kind == DamageKind.Burn),
         BatHit hit => new(hit.BatId, hit.Damage, false, hit.Kind == DamageKind.Burn),
         CryptWardenHit hit => new(hit.WardenId, hit.Damage, hit.Critical, hit.Kind == DamageKind.Burn),
+        CrossbowSkeletonHit hit => new(hit.SkeletonId, hit.Damage, hit.Critical, hit.Kind == DamageKind.Burn),
         GormHit hit => new(hit.GormId, hit.Damage, hit.Critical, hit.Kind == DamageKind.Burn),
         DummyHit hit => new(hit.DummyId, hit.Damage, hit.Critical, false),
         _ => null,

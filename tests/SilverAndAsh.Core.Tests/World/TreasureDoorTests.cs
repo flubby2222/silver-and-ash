@@ -91,7 +91,7 @@ public class TreasureDoorTests
         var variants = Balance.Default.Variants;
         var sureOnly = Balance.Default with
         {
-            Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 0f, CryptWardenChance = 0f },
+            Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 0f, CryptWardenChance = 0f, CrossbowSkeletonChance = 0f },
             Variants = variants with { Ghoul = variants.Ghoul with { KeyChance = 0f } },   // the strong ghoul has its own
         };
         var opened = new List<DoorKind>();

@@ -156,8 +156,8 @@ public sealed class CrossbowSkeleton : IEnemy
         return given;
     }
 
-    /// <summary>An ordinary enemy.</summary>
-    public EnemyClass Class => EnemyClass.Normal;
+    /// <summary>An elite (verdict of 2026-12-25 on issue #334): the golden bar with the blue gem, as the variant ghoul.</summary>
+    public EnemyClass Class => EnemyClass.Elite;
 
     /// <summary>True when the bones have disappeared - it is no longer drawn.</summary>
     public bool IsGone => IsDead && _corpseTicksLeft == 0;
@@ -517,7 +517,7 @@ public sealed class CrossbowSkeleton : IEnemy
             .OrderBy(position => EnemySteering.FlatDistance(Position, position))
             .ToList();
 
-    // One of THE players, a living one: the nearest it sees; one it only knows of (it was hit, or saw him before) if it sees none.
+    // One of THE players, a living one: the nearest it sees; one it only knows of (it was hit, or saw them before) if it sees none.
     private void ChooseTarget(Level level, IReadOnlyList<Player> players)
     {
         _target = EnemySteering.ChooseTarget(players, Position, player => CanSee(level, player, _values.SightRange), _alerted);

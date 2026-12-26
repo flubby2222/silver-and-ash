@@ -195,7 +195,7 @@ internal sealed partial class FightBot
     }
 
     // What an enemy shows before it strikes: the ghoul and the crypt warden draw back, the bat hovers and screeches.
-    // The rest of what is coming (the warden's ring, Gorm) only FightThreats reads: the bot does not step back for it.
+    // The rest of what is coming (the warden's ring, bolts, Gorm) only FightThreats reads: the bot does not step back for it.
     private static bool IsAnnouncingBlow(ITarget enemy) =>
         enemy is Ghoul { State: GhoulState.WindingUp } or Bat { State: BatState.Screeching }
             or CryptWarden { State: CryptWardenState.WindingUp };

@@ -70,7 +70,7 @@ internal static class CrossbowSkeletonScenes
         var (shotFor, fledFor) = (-1, -1);
         return new PhotoSetup(world)
         {
-            Ticks = 616, // until the bones have lain there for a while
+            Ticks = 840, // an elite takes six shots of the pistol; then until the bones have lain there for a while
             Input = tick =>
             {
                 var skeleton = world.CrossbowSkeletons.FirstOrDefault();
@@ -85,7 +85,7 @@ internal static class CrossbowSkeletonScenes
                     : fledFor < 0 && shotFor > 60 && skeleton is { State: CrossbowSkeletonState.Announcing, WindUpProgress: > 0.3f } or { State: CrossbowSkeletonState.BreakingOff } ? Vector2.UnitY
                     : fledFor is >= 0 and < 45 ? Vector2.UnitY * 0.6f
                     : Vector2.Zero;
-                return Looking(world) with { Move = move, Shoot = fledFor >= 45 && fledFor % 24 == 0 };
+                return Looking(world) with { Move = move, Shoot = fledFor >= 45 && fledFor % 44 == 1 };
             },
         };
     }

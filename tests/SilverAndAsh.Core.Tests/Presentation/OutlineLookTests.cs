@@ -16,7 +16,7 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 /// </summary>
 public class OutlineLookTests
 {
-    public static TheoryData<string> Kinds => ["ghoul", "bat", "gorm"];
+    public static TheoryData<string> Kinds => ["ghoul", "bat", "gorm", "skeleton"];
 
     private static (GameWorld World, IEnemy Enemy) Enemy(string kind)
     {
@@ -28,6 +28,9 @@ public class OutlineLookTests
             case "bat":
                 var bats = new GameWorld(LevelParser.Parse("P\n.\n.\nB"));
                 return (bats, bats.Bats[0]);
+            case "skeleton":
+                var skeletons = new GameWorld(LevelParser.Parse("P\n.\n.\n.\n.").WithEnemies([], [], skeletonCells: [(0, 4)]));
+                return (skeletons, skeletons.CrossbowSkeletons[0]);
             default:
                 var hall = GormHallWorld();
                 return (hall, hall.Gorm!);
@@ -51,6 +54,7 @@ public class OutlineLookTests
         Ghoul ghoul => StatusLooks.OutlineOf(ghoul),
         Bat bat => StatusLooks.OutlineOf(bat),
         Gorm gorm => StatusLooks.OutlineOf(gorm),
+        CrossbowSkeleton skeleton => StatusLooks.OutlineOf(skeleton),
         _ => throw new ArgumentException("Unknown enemy."),
     };
 

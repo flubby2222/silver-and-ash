@@ -71,7 +71,9 @@ public class CrossbowSkeletonMotionsTests
     public void Killed_by_the_axe_it_stands_as_it_was_until_the_edge_arrives_and_then_falls_apart()
     {
         var rows = LevelParser.Parse(string.Join('\n', Enumerable.Range(0, 12).Select(z => z == 0 ? "..P.." : ".....")));
-        var world = new GameWorld(rows.WithEnemies([], [], null, [], [(2, 1)]), 1);
+        // As an elite (verdict of 2026-12-25 on issue #334) it takes three blows and runs in between; here the first one kills.
+        var weak = Balance.Default with { CrossbowSkeleton = Balance.Default.CrossbowSkeleton with { MaxHealth = Balance.Default.HuntersAxe.Damage } };
+        var world = new GameWorld(rows.WithEnemies([], [], null, [], [(2, 1)]), 1, weak);
         var skeleton = world.CrossbowSkeletons[0];
         world.Player.EquipMelee(WeaponKind.HuntersAxe);
         var blows = new HeldBlows(world.Player.Id);

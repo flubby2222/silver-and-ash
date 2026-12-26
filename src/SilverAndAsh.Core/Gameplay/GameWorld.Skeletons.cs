@@ -32,12 +32,13 @@ public sealed partial class GameWorld
         }
     }
 
-    // Only consumables (issue #334): no silver, no key.
+    // Consumables and, as from the other elites, sometimes a key - no silver (issue #334).
     private void DropFromTheSkeletons()
     {
         foreach (var skeleton in _skeletons.Where(skeleton => skeleton.IsDead && _dropsRolled.Add(skeleton.Id)))
         {
             MaybeDrop(Balance.Drops.CrossbowSkeletonChance, skeleton.Position);
+            MaybeDropKey(Balance.Keys.CrossbowSkeletonChance, skeleton.Position);
         }
     }
 }

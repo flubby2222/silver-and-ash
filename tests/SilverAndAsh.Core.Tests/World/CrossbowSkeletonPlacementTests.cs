@@ -71,5 +71,6 @@ public class CrossbowSkeletonPlacementTests
         Assert.Equal(generated.SkeletonPositions, generated.WithColumns([]).SkeletonPositions);
         Assert.Equal(generated.SkeletonPositions, generated.WithWallCutouts([]).SkeletonPositions);
         Assert.Equal(generated.SkeletonPositions, generated.WithCells([]).SkeletonPositions);
+        Assert.Equal(generated.SkeletonPositions, generated.WithLights([]).SkeletonPositions);
     }
 }

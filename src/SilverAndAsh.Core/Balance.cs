@@ -503,8 +503,8 @@ public sealed record ExperienceBalance
     /// <summary>Experience for killing a crypt warden.</summary>
     public int CryptWarden { get; init; } = 60;
 
-    /// <summary>Experience for killing a crossbow skeleton (issue #334; provisional).</summary>
-    public int CrossbowSkeleton { get; init; } = 35;
+    /// <summary>Experience for killing a crossbow skeleton, an elite: between ghoul and crypt warden (issue #334; provisional).</summary>
+    public int CrossbowSkeleton { get; init; } = 45;
 
     /// <summary>
     /// Experience on top when one attack kills two enemies (issue #1015; 0.25 = +25 % on both). See
@@ -597,7 +597,7 @@ public sealed record DropsBalance
     /// <summary>Chance that a killed bat drops something: 0 = never, 1 = always.</summary>
     public float BatChance { get; init; } = 0.08f;
 
-    /// <summary>Chance that a killed crossbow skeleton drops something: 0 = never, 1 = always (issue #334; provisional). Only consumables, never silver or keys.</summary>
+    /// <summary>Chance that a killed crossbow skeleton drops something: 0 = never, 1 = always (issue #334; provisional). Consumables only: its key has a chance of its own (<see cref="KeysBalance.CrossbowSkeletonChance"/>), silver it never has.</summary>
     public float CrossbowSkeletonChance { get; init; } = 0.25f;
 
     /// <summary>Least blood vials a killed crypt warden always drops (issue #1304; provisional).</summary>
@@ -658,6 +658,9 @@ public sealed record KeysBalance
 
     /// <summary>Chance that a killed crypt warden drops a key (issue #1304; provisional).</summary>
     public float CryptWardenChance { get; init; } = 0.6f;
+
+    /// <summary>Chance that a killed crossbow skeleton drops a key: an elite, so as the variant ghoul (issue #334; provisional).</summary>
+    public float CrossbowSkeletonChance { get; init; } = 0.2f;
 }
 
 /// <summary>
@@ -948,10 +951,10 @@ public sealed record DifficultyBalance
     public float CrossbowSkeletonFromShare { get; init; } = 0.4f;
 
     /// <summary>Weight of crossbow skeletons in the rooms where they appear (0 = none; provisional).</summary>
-    public float CrossbowSkeletonWeight { get; init; } = 0.25f;
+    public float CrossbowSkeletonWeight { get; init; } = 0.18f;
 
     /// <summary>Most crossbow skeletons in one room: bolts from more sides than this are hard to read (provisional).</summary>
-    public int MaxCrossbowSkeletonsPerRoom { get; init; } = 2;
+    public int MaxCrossbowSkeletonsPerRoom { get; init; } = 1;
 
     /// <summary>Weight of ghouls near the start (the weights of all kinds count in proportion).</summary>
     public float GhoulWeightNear { get; init; } = 0.85f;
@@ -1785,8 +1788,8 @@ public sealed record CryptWardenBalance
 /// </summary>
 public sealed record CrossbowSkeletonBalance
 {
-    /// <summary>Health - brittle: whoever reaches it is through with it soon.</summary>
-    public int MaxHealth { get; init; } = 70;
+    /// <summary>Health: an elite's, twice a ghoul's (issue #334, verdict of 2026-12-25; before: 70).</summary>
+    public int MaxHealth { get; init; } = 200;
 
     /// <summary>Seconds the bones lie on the ground before they disappear.</summary>
     public float CorpseTime { get; init; } = 2.5f;

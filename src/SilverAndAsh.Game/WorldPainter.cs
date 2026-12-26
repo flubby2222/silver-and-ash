@@ -143,7 +143,7 @@ internal sealed class WorldPainter : IDisposable
         wellView.Draw(session.GameWorld.Well, session.Seconds, viewCone);
         teleporterView.Draw(session.GameWorld, viewCone, levelShader, eye);
         crossbowSkeletonView.Draw(session.GameWorld.Showroom?.CrossbowSkeletons ?? [], viewCone);
-        session.Skeletons.Draw(crossbowSkeletonView, session.GameWorld, viewCone, alpha);
+        session.Skeletons.Draw(crossbowSkeletonView, session.GameWorld, session.HealSigns, viewCone, alpha);
         cryptWardenView.Draw(session.GameWorld.Showroom?.CryptWardens ?? [], viewCone);
         cryptWardenView.DrawEnemies(session.GameWorld.CryptWardens, session.WardenReactions, session.HealSigns, viewCone);
         cryptWardenView.DrawDead(session.GameWorld.CryptWardens, session.WardenReactions, session.GameWorld.Level, viewCone);
@@ -187,7 +187,7 @@ internal sealed class WorldPainter : IDisposable
         }
 
         // The status effects on the enemies (issue #506): the shimmer here, the timers over the picture below.
-        var statuses = EnemyStatusReadout.Of(session.GameWorld, session.GhoulView.GaitOf);
+        var statuses = EnemyStatusReadout.Of(session.GameWorld, session.GhoulView.GaitOf, session.Skeletons.Motions.BonesOf);
         StatusView.DrawShimmer(statuses, session.GameWorld.Ticks, eye, levelShader);
 
         session.ProjectileView.Draw(session.GameWorld.Projectiles, alpha);

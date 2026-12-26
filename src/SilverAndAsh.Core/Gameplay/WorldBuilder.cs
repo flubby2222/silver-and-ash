@@ -119,8 +119,9 @@ internal static class WorldBuilder
         // Crossbow skeletons (issue #334) come last, so no other figure's number moves (no random numbers of their own).
         var skeletonsFrom = dummies.Count + ghouls.Count + bats.Count + wardens.Count + (gorm is null ? 0 : 1);
         var skeletons = level.SkeletonPositions
-            .Select((position, index) => new CrossbowSkeleton(
-                skeletonsFrom + index, position, GameWorld.FacingTowards(position, level.PlayerStartPosition), balance))
+            .Select(position => ClearOfMirrors(level, position, BodySizes.CrossbowSkeleton.Radius))
+            .Select((place, index) => new CrossbowSkeleton(
+                skeletonsFrom + index, place, GameWorld.FacingTowards(place, level.PlayerStartPosition), balance))
             .ToList();
 
         return new Cast(dummies, ghouls, bats, wardens, gorm, skeletons);

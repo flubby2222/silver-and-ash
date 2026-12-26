@@ -9,7 +9,7 @@ public enum EnemyClass
     /// <summary>An ordinary enemy (ghoul, bat): a plain bar, switchable in the settings.</summary>
     Normal,
 
-    /// <summary>An elite (the variant ghoul): a golden frame with a blue gem, always shown.</summary>
+    /// <summary>An elite (the variant ghoul, the crossbow skeleton): a golden frame with a blue gem, always shown.</summary>
     Elite,
 
     /// <summary>A stronger elite (the crypt warden): a golden frame with an orange gem, always shown.</summary>

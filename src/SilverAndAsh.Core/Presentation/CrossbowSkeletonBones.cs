@@ -1,4 +1,5 @@
 using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
 
 namespace SilverAndAsh.Core.Presentation;
 
@@ -31,6 +32,14 @@ public static class CrossbowSkeletonBones
         new(-0.072f, 0.955f, 0f), new(-0.11f, 0.51f, 0.02f), new(-0.11f, 0.09f, -0.06f),
         new(0.072f, 0.955f, 0f), new(0.11f, 0.51f, 0.1f), new(0.11f, 0.09f, 0.1f),
     ];
+
+    /// <summary>
+    /// Where <paramref name="point"/> of the model at rest is in the world on <paramref name="skeleton"/>, carried by its part
+    /// <paramref name="part"/> as <paramref name="bones"/> have it - or, without them, on the model at rest where it stands.
+    /// </summary>
+    internal static Vector3 OnFigure(CrossbowSkeleton skeleton, Vector3 point, int part, IReadOnlyList<BonePlacement>? bones) => bones is null
+        ? skeleton.ShownPosition + Vector3.Transform(point, Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(skeleton.Facing.X, skeleton.Facing.Z)))
+        : bones[part].Of(point - Pivots[part]);
 
     /// <summary>The butt of the crossbow at rest: the origin of its own space.</summary>
     internal static readonly Vector3 Butt = new(0.055f, 1.4f, 0.03f);

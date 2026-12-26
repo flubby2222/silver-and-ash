@@ -21,8 +21,12 @@ public class EnemyPlacementTests
     private static List<(int X, int Z)> Bats(GeneratedLevel generated, PlacedRoom room) =>
         generated.Level.BatPositions.Select(position => Level.ToGrid(position.X, position.Z)).Where(room.FloorCells.Contains).ToList();
 
+    private static List<(int X, int Z)> Skeletons(GeneratedLevel generated, PlacedRoom room) =>
+        generated.Level.SkeletonPositions.Select(position => Level.ToGrid(position.X, position.Z)).Where(room.FloorCells.Contains).ToList();
+
     private static int Spent(GeneratedLevel generated, PlacedRoom room, DifficultyBalance difficulty) =>
-        (Ghouls(generated, room).Count * difficulty.GhoulCost) + (Bats(generated, room).Count * difficulty.BatCost);
+        (Ghouls(generated, room).Count * difficulty.GhoulCost) + (Bats(generated, room).Count * difficulty.BatCost)
+        + (Skeletons(generated, room).Count * difficulty.CrossbowSkeletonCost);
 
     private static float Metres((int X, int Z) a, (int X, int Z) b) =>
         Vector2.Distance(new Vector2(a.X, a.Z), new Vector2(b.X, b.Z)) * Level.CellSize;
@@ -96,7 +100,7 @@ public class EnemyPlacementTests
         Assert.All(ManyLevels.Value, generated => Assert.All(Arenas(generated), room =>
         {
             var doors = generated.Doors.Where(door => door.RoomA == room.Index || door.RoomB == room.Index).Select(door => (door.X, door.Z)).ToList();
-            var enemies = Ghouls(generated, room).Concat(Bats(generated, room)).ToList();
+            var enemies = Ghouls(generated, room).Concat(Bats(generated, room)).Concat(Skeletons(generated, room)).ToList();
 
             Assert.All(enemies, enemy => Assert.All(doors, door => Assert.True(
                 Metres(enemy, door) >= Difficulty.DoorDistance, $"Seed {generated.Seed}: an enemy {Metres(enemy, door)} m from a door.")));
@@ -408,7 +412,7 @@ public class EnemyPlacementTests
     [Fact]
     public void A_limit_of_zero_keeps_every_room_free_of_bats()
     {
-        var noBats = Difficulty with { GhoulWeightNear = 0f, GhoulWeightFar = 0f, MaxBatsPerRoom = 0 };
+        var noBats = Difficulty with { GhoulWeightNear = 0f, GhoulWeightFar = 0f, MaxBatsPerRoom = 0, CrossbowSkeletonWeight = 0f };
 
         var generated = EnemyPlacement.Populate(LevelGenerator.Generate(Templates, 5, Balance.Default.Layout), noBats);
 
