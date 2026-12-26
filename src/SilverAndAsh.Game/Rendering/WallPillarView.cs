@@ -28,7 +28,7 @@ internal sealed class WallPillarView : IDisposable
     /// </summary>
     public static WallPillarView Load(string directory, FileLog? log) =>
         new(WallVariantModels<WallPillarSize>.Load(
-            directory, Enum.GetValues<WallPillarSize>(), WallPillarLook.FileName, _ => WallPillarLook.Parts, log));
+            directory, Enum.GetValues<WallPillarSize>(), WallPillarLook.FileName, _ => WallPillarLook.Parts, log, stone: true));
 
     /// <summary>
     /// Draws every pillar of <paramref name="pillars"/> that <paramref name="view"/> may see. <paramref name="textures"/>:
