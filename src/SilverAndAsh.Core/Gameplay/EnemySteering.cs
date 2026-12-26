@@ -49,6 +49,10 @@ internal sealed class EnemySteering
     private int _repathTicksLeft;
     private (int X, int Z) _pathGoal;
 
+    // How long it still heads straight by the mirrors without asking again, and for the target in which cell (issue #1655).
+    private int _mirrorTicksLeft;
+    private (int X, int Z) _mirrorGoal;
+
     /// <summary>
     /// Steering for a body of <paramref name="radius"/> and <paramref name="height"/> that falls with
     /// <paramref name="gravity"/>, searches its way anew every <paramref name="repathTicks"/> and gets over steps of
@@ -130,13 +134,31 @@ internal sealed class EnemySteering
     /// </summary>
     public Vector3? NextPoint(Level ways, Level level, Vector3 position, Vector3 target)
     {
-        if (CanGoStraight(ways, position, target) || CanGoStraightByTheMirrors(ways, level, position, target))
+        if (CanGoStraight(ways, position, target) || HeadsStraightByTheMirrors(ways, level, position, target))
         {
             ForgetWay();
             return target;
         }
 
         return NextWaypoint(ways, level, position, target);
+    }
+
+    // Straight by the mirrors, once chosen, holds as long as a searched way does: until the next search would be due or the
+    // target changes its cell. Asked anew in every tick, the answer could change with each step - the straight way led past
+    // the mirrors to where it touches the cell of a chest, the searched way led back round that chest - and the walker
+    // stepped to and fro between the two for good (issue #1655).
+    private bool HeadsStraightByTheMirrors(Level ways, Level level, Vector3 position, Vector3 target)
+    {
+        var goal = Level.ToGrid(target.X, target.Z);
+        if (--_mirrorTicksLeft > 0 && goal == _mirrorGoal)
+        {
+            return true;
+        }
+
+        var straight = CanGoStraightByTheMirrors(ways, level, position, target);
+        _mirrorTicksLeft = straight ? _repathTicks : 0;
+        _mirrorGoal = goal;
+        return straight;
     }
 
     // By the mirrors only the teleporter's cell, a wall in the map of the ways, is passed over - never a chest or a prop

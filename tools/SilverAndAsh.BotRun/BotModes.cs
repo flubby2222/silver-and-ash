@@ -15,6 +15,6 @@ internal static class BotModes
         new("knives", "the throwing knives from the start and from the middle of every room, all round, level, up and down: stuck limit, range, no knife in the stone", KnifeThrows.Run),
         new("seeds", "build every level twice: failures, generator tries, same level for the same seed", SeedProbe.Run, SeedProbe.PrintAttemptNote),
         new("prints", "one fingerprint line per seed for the level and for its loot (the loot report's play): diff main against a branch", Prints.Run),
-        new("fight", "a mortal player fights from the start to Gorm with a real weapon (--weapon blade|pistol|axe|whip|crossbow|all); not in all", fight.Run, fight.PrintWinRates, InAll: false),
+        new("fight", "a mortal player fights from the start to Gorm with a real weapon (--weapon blade|pistol|axe|whip|crossbow|all), or with --room single rooms three ways; not in all", fight.Run, fight.PrintWinRates, InAll: false),
     ];
 }

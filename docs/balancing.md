@@ -118,6 +118,12 @@ Vor jedem Release gibt es eine Balancing-Runde (Regel in `CLAUDE.md`):
 3. Einen ganzen Durchlauf spielen und `runs.log` ansehen.
 4. Nachjustieren.
 
+**Kampfräume mit dem Bot vergleichen (#1404):** Ein Befehl kämpft jeden Kampfraum nur mit der Klinge, nur mit der Pistole und mit beiden (Combo) und gibt Überlebensrate, Zeit, Schaden, Combo-Stufen und „angesagt / getroffen“ als Tabelle aus. Schalter und Lesart stehen in [bot-und-gegenprobe.md](bot-und-gegenprobe.md#räume-vergleichen-fight---room).
+
+```
+dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --room all --seeds 1..20 --reaction 0,0.25 --parallel 2
+```
+
 Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreiben keine Zeile in `runs.log`. Ältere Vorschau-Läufe lassen sich dort nicht sicher erkennen, weil eine Zeile weder Raum noch Startart nennt; einen Hinweis gibt höchstens die Raumzahl (`rooms 0/0`, `0/1` oder `1/1` statt der Kampfräume einer ganzen Ebene 0, wie sie aber auch ein Lauf mit `--level` zeigt).
 
 Ergebnis hier eintragen, neueste Runde oben.
