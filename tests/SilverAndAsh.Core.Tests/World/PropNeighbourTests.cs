@@ -83,9 +83,10 @@ public class PropNeighbourTests
 
     private static RoomTemplate WithoutProps(RoomTemplate template)
     {
-        var text = File.ReadAllText(RepositoryFiles.Find($"assets/rooms/{template.Name}"));
-        return RoomTemplateParser.Parse(
-            PropLibrary.Sets.Aggregate(text, (rows, set) => rows.Replace(set.Symbol, '.')), template.Kind, template.Name);
+        // Only the rows: a setting above them ("ceiling: 4.5") is no place for props.
+        var lines = File.ReadAllLines(RepositoryFiles.Find($"assets/rooms/{template.Name}"))
+            .Select(line => line.Contains(':') ? line : PropLibrary.Sets.Aggregate(line, (row, set) => row.Replace(set.Symbol, '.')));
+        return RoomTemplateParser.Parse(string.Join('\n', lines), template.Kind, template.Name);
     }
 
     private static TeleporterPlan Midway(GeneratedLevel level) => level.Teleporters!.Single(plan => plan.Site == TeleporterSite.Midway);

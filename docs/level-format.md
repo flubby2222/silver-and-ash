@@ -39,7 +39,7 @@ Großbuchstaben sind Figuren, **Kleinbuchstaben sind Props** (Issue #1007). Die 
 - **Gegner** gehen um Props herum. Damit das geht, muss neben einem Prop ein Weg von mindestens 1,2 m Breite bleiben (im Bossraum 2 m, Gorm ist breiter). Eine Reihe von Props quer durch einen Gang schließt ihn, und die Gegner bleiben davor stehen. Zwei Plätze sind deshalb auch für einen einzelnen Prop heikel, und dort gehört keiner hin: die Mitte einer **T-Kreuzung** aus Gängen von einer Zelle Breite (dort gelten keine zwei gegenüberliegenden Wände, ein freier Prop bleibt also in der Mitte stehen) und die **Zelle direkt vor einem Durchgang**. Ein Gegner, der geradeaus vorbei will, kann davor stehen bleiben. Bei Gorm kommt ein dritter dazu: ein Prop in der **letzten freien Zelle zwischen anderen Props und einer Wand**, selbst wenn er daneben noch durchpasst.
 - **Neuer Prop:** eine Zeile in [`PropLibrary.Kinds`](../src/SilverAndAsh.Core/World/PropLibrary.cs) (Modell, Trefferkörper, Ausrichtung, Material, was er aufhält) und eine in `PropLibrary.Sets` (Zeichen). Mehr Code braucht er nicht.
 - **Genauer gesetzt** (jeder Ort, Vierteldrehungen, jede Höhe) wird ein Prop im Code: `Level.WithProps([new Prop(kind, x, z, foot, turns)])`.
-- **Raum-Vorlagen** kennen diese Zeichen noch nicht, und die erzeugte Ebene stellt noch keine Props auf. Das Spiel zeichnet sie auch noch nicht: Bis die Modelle eingebaut sind (Issue #1443), ist ein Prop in einem Level unsichtbar.
+- **Raum-Vorlagen** nehmen dieselben Zeichen (Issue #1443), nur der Bossraum lehnt sie ab. Große Props stehen in jedem Lauf, kleine (`p`, `e`, `u`) mit der Häufigkeit `props.smallChance` aus `balance.json`. Kein Prop gehört an eine Tür, neben eine Truhe oder auf den Platz eines Teleporters: Im Startraum und in `treasure/vault.txt` steht deshalb keiner bzw. kein großes Stück mitten an der Wand (Tests `PropRoomPlacementTests`, `PropNeighbourTests`).
 
 ## Regeln
 
@@ -137,12 +137,28 @@ Die beiden `--` trennen die Optionen für `dotnet` von denen für das Spiel. Erl
 
 Ab v0.8 werden Ebenen aus **Raum-Vorlagen** zusammengesetzt (siehe [Entscheidung 0005](entscheidungen/0005-ebenen-raeume-durchlauf.md)). Eine Vorlage ist eine Textdatei im selben Format wie oben, abgelegt in `assets/rooms/<raumart>/`, z. B. `assets/rooms/combat/pillars.txt`. **Der Ordner bestimmt die Raumart:**
 
-| Ordner | Raumart | Decke | Besonderheit |
+| Ordner | Raumart | Decke ohne Angabe | Besonderheit |
 |---|---|---|---|
 | `start` | Startraum | 6 m | genau ein `P` |
 | `combat` | Kampfraum | 6 m | groß und verwinkelt (10–18 Zellen je Richtung), mind. 30 freie Felder abseits der Türen |
 | `corridor` | Gang | 3,5 m | schmal, gern mit Knick |
 | `boss` | Bossraum | 6 m | **genau ein** Türplatz (gilt später für alle Räume mit nur einem Eingang) |
+
+**Eigene Deckenhöhe (Issue #1405):** Jede Vorlage kann ihre Höhe selbst nennen, mit einer Zeile **über** der ersten Rasterzeile:
+
+```
+ceiling: 4.5
+#+#
+#.#
+#+#
+```
+
+- Der Wert steht in **Metern mit Punkt** (`4.5`, nicht `4,5`) und gilt für alle Bodenfelder der Vorlage, auch gedreht und gespiegelt. Ohne die Zeile gilt der Wert der Tabelle.
+- Erlaubt sind **3,5 bis 8 m**, im Bossraum **6 bis 8 m** (Gorms erhobene Keule reicht fast an 6 m).
+- Türen behalten ihre Höhe (3,5 m, das Boss-Portal 6 m); darüber steht in der höheren Halle Wand. Fallgitter hängen in der Tür und ändern sich nicht.
+- Säulen im Bossraum, die Wendeltreppe und die Fledermäuse richten sich nach der Decke. Die Säulen- und Treppenmodelle sind für 6 m gebaut und werden darüber in die Höhe gestreckt.
+- Falsche Angaben nennen Datei und Zeile, z. B. `combat/hall.txt, line 1: A ceiling of 9 m is not allowed in a combat room: between 3.5 m and 8 m.` Abgelehnt werden auch ein unlesbarer Wert, eine zweite `ceiling`-Zeile, eine unbekannte Einstellung und eine Einstellung unterhalb der ersten Rasterzeile.
+- Zum Ansehen gibt es Testräume unter `tests/rooms/` (nicht Teil des Spiels), etwa `--room tests/rooms/combat/height-80.txt`, und die Fotos `height-35`, `height-45`, `height-60`, `height-80` und `height-stairs-80` ([foto-skript.md](foto-skript.md)).
 
 Den **Vorraum** (`RoomKind.Antechamber`, Issue #565) gibt es nicht als Ordner: Seine Form ist fest eingebaut ([`Antechamber.cs`](../src/SilverAndAsh.Core/World/Antechamber.cs)), ein Ordner `antechamber` wird abgelehnt.
 
@@ -212,7 +228,7 @@ Regeln, die immer gelten (und über viele Seeds getestet werden):
   - **Mitte** (Issue #979): in dem Kampf- oder Schatzraum, dessen **kürzerer Weg** zu einem der beiden anderen Teleporter am längsten ist (Weg in gegangenen Feldern, ohne Diagonalen, bis zur Raummitte; verschlossene Türen und rissige Wände zählen als Wand). Gleichstand: die größere Summe beider Wege, dann die kleinere Raumnummer. Im Raum steht er auf dem freien Feld nahe der Mitte, nie auf oder neben einer Truhe oder dem Brunnen. Seine Schauseite zeigt zum Eingang des Raums: zu der Tür, durch die der kürzeste Weg vom Spielerstart hereinführt (Issue #1575).
   - **Bosstor** (nächster Punkt).
 - Der **Boss-Tor-Teleporter** steht im Vorraum in der Ecke gegenüber der Bosstür (das erlaubte Feld, das am weitesten von ihr weg ist) und ist zur Raummitte gedreht. Das ist eine **vorläufige Entscheidung der Leitung** (Issue #565).
-- Ungenutzte Türplätze bleiben Wand. Türen sind 3,5 m hoch, auch in hohen Räumen.
+- Ungenutzte Türplätze bleiben Wand. Türen sind 3,5 m hoch, auch in hohen Räumen (das Boss-Portal 6 m).
 - Bleibt der Generator stecken (kein Raum passt mehr), versucht er es mit den nächsten Zufallszahlen **desselben** Seeds noch einmal – das Ergebnis bleibt also gleich.
 
 Zu jeder erzeugten Ebene gibt es neben den Zellen eine Liste der **Räume** (Art, Fläche, Abstand zum Start in Räumen) und der **Türen** (Lage, welche zwei Räume). Die Gegner setzt danach [`EnemyPlacement`](../src/SilverAndAsh.Core/World/EnemyPlacement.cs) mit dem Spawn-Budget (siehe „Arenen und Schwierigkeit“).
