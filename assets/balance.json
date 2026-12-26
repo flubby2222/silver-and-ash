@@ -217,6 +217,28 @@
     "ringIntervalHurtAllies": 5         // the same, as long as another enemy in the ring is hurt
   },
 
+  // The crossbow skeleton (#334): backs away from a player who comes near, spans for a fixed time, shoots a slow bolt. From the middle rooms on. All provisional.
+  "crossbowSkeleton": {
+    "maxHealth": 200,                   // an elite (#334, verdict of 2026-12-25; before: 70)
+    "corpseTime": 2.5,                  // s the bones lie there
+    "sightRange": 16,                   // m
+    "walkSpeed": 2,                     // m/s when it walks up to a player who is far away or out of sight
+    "evadeSpeed": 3.6,                  // m/s while it backs away (a player: 6)
+    "evadeRange": 5,                    // m: a player it sees who is closer makes it back away ...
+    "evadeEndRange": 7,                 // ... until everybody it sees is this far off; meanwhile it neither spans nor shoots
+    "approachRange": 12,                // m: farther away than this it walks up to the player ...
+    "standRange": 9,                    // ... until it is this close
+    "windUpTime": 1,                    // s of spanning and aiming before the shot - always the same length
+    "recoverTime": 0.83,                // s of recoil and settling after the shot
+    "pauseTime": 1.15,                  // s of waiting before it spans again: one shot about every 3 s
+    "boltSpeed": 12,                    // m/s
+    "boltDamage": 20,
+    "boltRadius": 0.1,                  // m
+    "boltLifeTime": 4,                  // s until a bolt that hit nothing disappears
+    "repathTime": 0.5,                  // s between path searches
+    "knockbackFactor": 1.2              // light: flies a little further than a ghoul from the same blow
+  },
+
   // Gorm, the Chained - the troll, boss of level 0 (decision record 0007).
   "gorm": {
     "maxHealth": 3600,
@@ -308,6 +330,7 @@
     "ghoul": 30,                        // experience for killing a ghoul (the killing hit counts)
     "bat": 20,                          // for a bat
     "cryptWarden": 60,                  // for a crypt warden
+    "crossbowSkeleton": 45,             // for a crossbow skeleton, an elite: between ghoul and crypt warden (provisional, #334)
     // One attack (a swing, a whip crack, a shot with all pellets) that kills several enemies (issue #1015): experience on top for all of them.
     "doubleKillBonus": 0.25,            // two: +25 %
     "tripleKillBonus": 0.5,             // three or four: +50 %
@@ -334,6 +357,7 @@
   "drops": {
     "ghoulChance": 0.12,                // a killed ghoul drops something in 12 % of cases (0 = never, 1 = always)
     "batChance": 0.08,                  // a killed bat in 8 %
+    "crossbowSkeletonChance": 0.25,     // a killed crossbow skeleton in 25 %; no silver, its key: keys.crossbowSkeletonChance (provisional, #334)
     "cryptWardenVialsMin": 1,           // a killed crypt warden always drops 1 to 3 blood vials (provisional, #1304) ...
     "cryptWardenVialsMax": 3,           // ... chests and ordinary enemies give no more vials than their chance above
     "consecratedAmmoShare": 0.3         // of all drops, 30 % are consecrated ammunition, the rest blood vials
@@ -357,7 +381,8 @@
   "keys": {
     "roomChance": 0.05,                 // a cleared combat room leaves a key in its middle in 5 % of cases (provisional, #1304)
     "enemyChance": 0,                   // an ordinary enemy (plain ghoul, bat) drops none (#1304); the elite ghoul has variants.ghoul.keyChance
-    "cryptWardenChance": 0.6            // a killed crypt warden drops one in 60 % of cases (provisional, #1304)
+    "cryptWardenChance": 0.6,           // a killed crypt warden drops one in 60 % of cases (provisional, #1304)
+    "crossbowSkeletonChance": 0.2       // a killed crossbow skeleton in 20 %, as the elite ghoul (provisional, #334)
   },
 
   // Stronger variants (issue #336): at most one per kind, same behaviour. PROVISIONAL starting values, still to be balanced.
@@ -508,6 +533,10 @@
     "batCost": 3,
     "cryptWardenCost": 8,               // crypt wardens come only in the combat rooms just before the boss room ...
     "cryptWardenRoomsBeforeBoss": 2,    // ... at most this many steps of distance short of it (0 = none); at most one per room
+    "crossbowSkeletonCost": 4,          // crossbow skeletons (#334, provisional) come from the middle rooms on ...
+    "crossbowSkeletonFromShare": 0.4,   // ... 0 = from the combat room nearest to the start, 1 = only in the farthest ...
+    "crossbowSkeletonWeight": 0.18,     // ... with this weight beside ghouls and bats (0 = none): about as many as elite ghouls ...
+    "maxCrossbowSkeletonsPerRoom": 1,   // ... and never more than this in one room
     "ghoulWeightNear": 0.85,            // near the start mostly ghouls ...
     "ghoulWeightFar": 0.6,
     "batWeightNear": 0.15,              // ... far away more bats
@@ -595,9 +624,9 @@
     "heavyDamage": 40                   // a hit that takes at least this much health counts as heavy
   },
 
-  "tremble": {                          // shake of Gorm and the stronger ghoul by a weapon hit, picture only (issue #1529; provisional); 0 = none
-    "light": { "ticks": 14, "ghoul": 0.07, "gorm": 0.09 },   // ticks of 1/60 s; metres to a side
-    "heavy": { "ticks": 22, "ghoul": 0.13, "gorm": 0.17 }    // club, axe, fully charged swing, rifle
+  "tremble": {                          // shake of Gorm and the elites (stronger ghoul, crossbow skeleton) by a weapon hit, picture only (issue #1529, #334; provisional); 0 = none
+    "light": { "ticks": 14, "ghoul": 0.07, "crossbowSkeleton": 0.07, "gorm": 0.09 },   // ticks of 1/60 s; metres to a side
+    "heavy": { "ticks": 22, "ghoul": 0.13, "crossbowSkeleton": 0.13, "gorm": 0.17 }    // club, axe, fully charged swing, rifle
   },
 
   "coat": {                             // the hunter's coat swinging with walking and turning, picture only (issue #1135; values of the probe #1074)

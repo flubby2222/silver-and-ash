@@ -12,6 +12,7 @@ Ein toter Gegner würfelt genau einmal (`_dropsRolled`): Beim Gruftwächter wird
 | --- | --- | --- | --- |
 | Ghul | `balance:drops.ghoulChance` | `balance:silver.ghoulChance`, Menge `balance:silver.ghoulMin` bis `.ghoulMax` | normaler Ghul `balance:keys.enemyChance` (0, also nie); Ghul-Variante (Elite) `balance:variants.ghoul.keyChance` |
 | Fledermaus | `balance:drops.batChance` | `balance:silver.batChance`, `balance:silver.batMin` bis `.batMax` | `balance:keys.enemyChance` (0) |
+| Armbrust-Skelett (Elite) | `balance:drops.crossbowSkeletonChance` | nie | `balance:keys.crossbowSkeletonChance` |
 | Gruftwächter (Elite+) | immer `balance:drops.cryptWardenVialsMin` bis `.cryptWardenVialsMax` Blutfläschchen | immer `balance:silver.cryptWardenMin` bis `.cryptWardenMax` | `balance:keys.cryptWardenChance` |
 
 - Verbrauchsgegenstand: Fläschchen oder geweihte Munition; der Anteil geweihter Munition an allen Drops ist `balance:drops.consecratedAmmoShare`, der Rest Blutfläschchen (`MaybeDrop`).
@@ -24,7 +25,7 @@ Beute liegt als Modell am Boden, schwebt, dreht sich und leuchtet; Waffen zeigen
 
 ## Erfahrung, Stufen, Boni (ist so)
 
-- Ein Kill gibt dem Töter Erfahrung (`balance:experience.ghoul`, `.bat`, `.cryptWarden`), vervielfacht mit `1 + Anzahl * balance:boons.experience` (Anzahl = gewählte Erfahrungs-Boni, nicht verzinst) ([Player.ExperienceMultiplier](../../src/SilverAndAsh.Core/Gameplay/Player.cs)), gerundet.
+- Ein Kill gibt dem Töter Erfahrung (`balance:experience.ghoul`, `.bat`, `.crossbowSkeleton`, `.cryptWarden`), vervielfacht mit `1 + Anzahl * balance:boons.experience` (Anzahl = gewählte Erfahrungs-Boni, nicht verzinst) ([Player.ExperienceMultiplier](../../src/SilverAndAsh.Core/Gameplay/Player.cs)), gerundet.
 - Mehrfach-Kill (#1015): Tötet ein Angriff (ein Hieb, ein Peitschenschlag oder ein Schuss mit allen Kugeln und Messern) mehrere Gegner, gibt es für alle zusammen mehr Erfahrung: zwei `balance:experience.doubleKillBonus`, drei oder vier `balance:experience.tripleKillBonus`, ab fünf `balance:experience.multiKillBonus` ([AttackKills.cs](../../src/SilverAndAsh.Core/Gameplay/AttackKills.cs)). Jeder Tod zahlt sofort, was der gewachsenen Gruppe noch zusteht. Die Reinigende Flamme zählt nicht mit; wer beim Tod seiner Opfer selbst tot ist, bekommt nichts.
 - Combo (#1593): Treffer mit beiden Händen im Wechsel geben je Kill mehr Erfahrung, in drei Stufen ([Waffen](waffen.md#kombo-beider-hände-ist-so)). Combo und Mehrfach-Kill werden nicht addiert, der höhere Bonus gilt; sind beide gleich, meldet das Spiel den Mehrfach-Kill.
 - Stufenaufstieg: Der Überschuss bleibt erhalten; mehrere Stufen auf einmal sind möglich. Die Kosten je Stufe stehen in `balance:experience.levelCosts` (je Eintrag gilt ab seiner Stufe, bis der nächste beginnt).

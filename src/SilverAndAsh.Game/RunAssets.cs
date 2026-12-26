@@ -86,8 +86,8 @@ internal sealed class RunAssets : IDisposable
             // The teleporters, dormant, active or in use (issues #480, #1575); without their models placeholder boxes.
             Teleporters = Own(TeleporterView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
 
-            // The crossbow skeleton (issue #497) - for now only as the showroom's figure; without its models placeholder boxes.
-            CrossbowSkeleton = Own(CrossbowSkeletonViews.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
+            // The crossbow skeleton (issues #497, #334): the showroom's figures and the enemies of the level; without its models placeholder boxes.
+            CrossbowSkeleton = Own(CrossbowSkeletonViews.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log, levelShader));
 
             // The crypt warden (issues #530, #335): the showroom's figures and the enemies of the level.
             CryptWarden = Own(CryptWardenViews.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log, levelShader));

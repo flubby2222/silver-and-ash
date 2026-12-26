@@ -24,6 +24,9 @@ public sealed class Projectile
     /// <summary>Number within its world (events name the projectile by it).</summary>
     public int Id { get; }
 
+    /// <summary>What it is - for drawing (issue #334: a crossbow bolt is no blood bolt).</summary>
+    public ProjectileKind Kind { get; internal set; }
+
     /// <summary>Centre of the ball.</summary>
     public Vector3 Position { get; internal set; }
 

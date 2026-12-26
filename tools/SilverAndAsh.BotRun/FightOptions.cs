@@ -11,7 +11,7 @@ internal static class FightOptions
     public const int MostParallel = 32;
 
     public const string Usage =
-        "       fight also: [--reaction SECONDS[,SECONDS with --room]] [--room all|combat/NAME,...] [--melee NAME] [--ranged NAME] [--depth 0..1] [--parallel N (with --room; default 1)]";
+        "       fight also: [--reaction SECONDS[,SECONDS with --room]] [--room all|combat/NAME,...] [--melee NAME] [--ranged NAME] [--depth 0..1 (0 = nearest room, without crossbow skeletons; they start about 0.4)] [--parallel N (with --room; default 1)]";
 
     // A new option is a new line here: its name, and what takes its value (null, or the message why it cannot).
     public static IReadOnlyDictionary<string, Func<FightMode, string, string?>> ByName { get; } =

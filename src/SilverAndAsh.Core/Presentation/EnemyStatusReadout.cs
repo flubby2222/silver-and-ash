@@ -83,10 +83,20 @@ public sealed record EnemyStatusReadout(int EnemyId, Vector3 Feet, float Height,
     /// </summary>
     public static IReadOnlyList<EnemyStatusReadout> Of(GameWorld world, Func<int, GhoulMotion?> gaitOf) => Of(world, StatusLooks.All, gaitOf);
 
+    /// <summary>
+    /// The same with the bones of the crossbow skeletons as the drawing has them, too (<paramref name="bonesOf"/>, issue #334):
+    /// the rime and the flames sit on the bones as they are shown.
+    /// </summary>
+    public static IReadOnlyList<EnemyStatusReadout> Of(
+        GameWorld world, Func<int, GhoulMotion?> gaitOf, Func<CrossbowSkeleton, IReadOnlyList<BonePlacement>> bonesOf) =>
+        Of(world, StatusLooks.All, gaitOf, bonesOf);
+
     /// <summary>The same with another table of looks (for tests with more kinds than the game has yet).</summary>
     internal static IReadOnlyList<EnemyStatusReadout> Of(GameWorld world, IReadOnlyList<StatusLook> looks) => Of(world, looks, null);
 
-    private static IReadOnlyList<EnemyStatusReadout> Of(GameWorld world, IReadOnlyList<StatusLook> looks, Func<int, GhoulMotion?>? gaitOf)
+    private static IReadOnlyList<EnemyStatusReadout> Of(
+        GameWorld world, IReadOnlyList<StatusLook> looks, Func<int, GhoulMotion?>? gaitOf,
+        Func<CrossbowSkeleton, IReadOnlyList<BonePlacement>>? bonesOf = null)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(looks);
@@ -111,13 +121,14 @@ public sealed record EnemyStatusReadout(int EnemyId, Vector3 Feet, float Height,
             var floor = FrostDisc.FloorBelow(world.Level, body);
             var frost = lines.Any(line => line.Form == StatusForm.Frost);
             var flame = lines.Any(line => line.Form == StatusForm.Flame);
+            var bones = enemy is CrossbowSkeleton skeleton ? bonesOf?.Invoke(skeleton) : null;
             readouts.Add(new EnemyStatusReadout(enemy.Id, enemy.ShownPosition, top, body.Radius, lines)
             {
                 Floor = floor,
                 HeadOffset = (head.Position - body.Position) with { Y = 0f },
                 TimerLift = LiftOf(lines, body.Radius),
-                FlameSpots = flame ? FlamePlacement.Of(enemy, gaitOf?.Invoke(enemy.Id)) : [],
-                Cores = FrostCore.Of(enemy, gaitOf?.Invoke(enemy.Id)),
+                FlameSpots = flame ? FlamePlacement.Of(enemy, gaitOf?.Invoke(enemy.Id), bones) : [],
+                Cores = FrostCore.Of(enemy, gaitOf?.Invoke(enemy.Id), bones),
                 Disc = frost ? FrostDisc.Of(world.Level, enemy.ShownPosition, FrostLook.DiscRadiusFor(body.Radius), floor) : null,
             });
         }

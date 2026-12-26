@@ -63,6 +63,7 @@ internal sealed class HuntMode
         new("ghoul", BodySizes.Ghoul.Radius, (level, at) => level.WithEnemies([at], []), balance => Ghouls(balance, strong: false)),
         new("strong ghoul", BodySizes.Ghoul.Radius, (level, at) => level.WithEnemies([at], []), balance => Ghouls(balance, strong: true)),
         new("warden", BodySizes.CryptWarden.Radius, (level, at) => level.WithEnemies([], [], null, [at]), balance => balance),
+        new("skeleton", BodySizes.CrossbowSkeleton.Radius, (level, at) => level.WithEnemies([], [], null, null, [at]), balance => balance),
         new("bat", BodySizes.Bat.Radius, (level, at) => level.WithEnemies([], [at]), balance => balance),
     ];
 
@@ -74,8 +75,11 @@ internal sealed class HuntMode
     /// <summary>One start: where the player and the enemy stand, and whether the player walks off first.</summary>
     internal readonly record struct Start(Vector3 Player, Vector3 Enemy, bool Walking, int WalkSeed);
 
-    /// <summary>How one run ended: the tick of the hit (or null), the turns after the walk, where the enemy stood.</summary>
-    internal readonly record struct Outcome(int? HitAt, int Turns, Vector3 Enemy);
+    /// <summary>
+    /// How one run ended: the tick of the hit (or null), the turns after the walk, where the enemy stood, and whether it
+    /// stood there with its back to the wall (<see cref="FurnishedMode.StandsAtBay"/>).
+    /// </summary>
+    internal readonly record struct Outcome(int? HitAt, int Turns, Vector3 Enemy, bool AtBay = false);
 
     public void Run(LevelZero zero, int seed, Report report) => _seeds.Add(seed);
 
@@ -148,7 +152,8 @@ internal sealed class HuntMode
             () => Chaser(World(level, plan, hunter, seed, teleporter: false), start, report, $"{context} without teleporter"));
         if (what is null)
         {
-            report.Count($"{hunter.Name} {how}: {(skipped ? "fails without the teleporter too (skipped)" : "hit the player")}");
+            var end = skipped ? "fails without the teleporter too (skipped)" : outcome.AtBay ? "stands at bay" : "hit the player";
+            report.Count($"{hunter.Name} {how}: {end}");
             if (skipped)
             {
                 report.Note($"{context}: fails without the teleporter too (skipped)");
@@ -165,12 +170,13 @@ internal sealed class HuntMode
 
     /// <summary>
     /// What a run comes to: the finding, or null. <paramref name="control"/> plays the same start without the teleporter
-    /// and is only asked when something looks wrong: what fails without it too is not its doing (skipped).
+    /// and is only asked when something looks wrong: what fails without it too is not its doing (skipped). A crossbow
+    /// skeleton at bay does not shoot and is no finding, unless it turned back and forth before.
     /// </summary>
     internal static (bool Skipped, string? Finding) Verdict(Outcome outcome, bool countsTurns, Func<Outcome> control)
     {
         var turning = countsTurns && outcome.Turns > FurnishedMode.MostTurns;
-        if (outcome.HitAt is not null && !turning)
+        if ((outcome.HitAt is not null || outcome.AtBay) && !turning)
         {
             return (false, null);
         }
@@ -222,7 +228,7 @@ internal sealed class HuntMode
             }
         }
 
-        return new Outcome(null, turns.Turns, enemy.Body.Position);
+        return new Outcome(null, turns.Turns, enemy.Body.Position, FurnishedMode.StandsAtBay(world));
     }
 
     // A spot at floor height of the teleporter, from least to most metres from its middle, free of walls and chests and

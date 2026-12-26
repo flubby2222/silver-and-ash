@@ -188,10 +188,13 @@ public class MapTravelTests
         AssertTravels(seen, 0);
     }
 
-    // The ghoul's place in SeenHall, taken by a bat or a crypt warden.
-    private static GameWorld WithInTheGhoulsPlace(string kind) => PastTheStart(kind == "bat"
-        ? LevelParser.Parse(SeenHall.Replace('G', 'B'))
-        : LevelParser.Parse(SeenHall.Replace('G', '.')).WithEnemies([], [], null, [(2, 5)]));
+    // The ghoul's place in SeenHall, taken by another enemy.
+    private static GameWorld WithInTheGhoulsPlace(string kind) => PastTheStart(kind switch
+    {
+        "bat" => LevelParser.Parse(SeenHall.Replace('G', 'B')),
+        "crossbow skeleton" => LevelParser.Parse(SeenHall.Replace('G', '.')).WithEnemies([], [], null, null, [(2, 5)]),
+        _ => LevelParser.Parse(SeenHall.Replace('G', '.')).WithEnemies([], [], null, [(2, 5)]),
+    });
 
     [Theory]
     [InlineData("bat")]
@@ -210,6 +213,22 @@ public class MapTravelTests
         AssertTravels(seen, 0);
     }
 
+    // Issue #334: whether it takes aim or runs away - it knows of the player.
+    [Fact]
+    public void A_crossbow_skeleton_that_has_seen_the_player_holds_them_until_it_is_dead()
+    {
+        var seen = WithInTheGhoulsPlace("crossbow skeleton");
+        var skeleton = Assert.IsType<CrossbowSkeleton>(Assert.Single(seen.Enemies));
+        Assert.NotEqual(CrossbowSkeletonState.Lurking, skeleton.State);
+        Assert.Equal(MapTravelBlock.Hunted, seen.MapTravelBlockOf(seen.Player));
+        AssertRefused(() => WithInTheGhoulsPlace("crossbow skeleton"), 0);
+
+        skeleton.TakeDamage(10_000, []);
+
+        Assert.Equal(MapTravelBlock.None, seen.MapTravelBlockOf(seen.Player));
+        AssertTravels(seen, 0);
+    }
+
     // Two rooms with a wall between them: one player in the upper one with the enemy, another in the lower one.
     private const string TwoRooms = "#####\n#.P.#\n#...#\n#...#\n#####\n#...#\n#####";
 
@@ -219,6 +238,7 @@ public class MapTravelTests
     [InlineData("ghoul")]
     [InlineData("bat")]
     [InlineData("crypt warden")]
+    [InlineData("crossbow skeleton")]
     public void An_enemy_after_another_player_is_not_after_this_one(string kind)
     {
         var level = LevelParser.Parse(TwoRooms);
@@ -239,6 +259,11 @@ public class MapTravelTests
                 var bat = new Bat(1, at, new Random(1));
                 bat.Act(level, players, []);
                 enemy = bat;
+                break;
+            case "crossbow skeleton":
+                var skeleton = new CrossbowSkeleton(1, at, -Vector3.UnitZ);
+                skeleton.Act(level, players, [], []);
+                enemy = skeleton;
                 break;
             default:
                 var warden = new CryptWarden(1, at, -Vector3.UnitZ);

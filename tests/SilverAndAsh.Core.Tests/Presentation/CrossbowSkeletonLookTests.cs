@@ -7,16 +7,27 @@ using SilverAndAsh.Core.Presentation;
 namespace SilverAndAsh.Core.Tests.Presentation;
 
 /// <summary>
-/// The crossbow skeleton (issue #497, model reworked in issue #1377) as tools/models/crossbow_skeleton.py builds it: one
-/// model per pose, five parts each, closed all round; red only in the eyes and only while it announces a shot.
+/// The crossbow skeleton (issue #497, model reworked in issue #1377, one node per bone since issue #1537) as
+/// tools/models/crossbow_skeleton.py builds it: one model, closed all round, standing at rest in the file; the announce
+/// pose is the same mesh, turned by <see cref="CrossbowSkeletonLook.Pose"/>. Red only in the eyes and only while it
+/// announces a shot. Everything that held for the two files of before is checked on the model as the game poses it.
 /// </summary>
 public class CrossbowSkeletonLookTests
 {
-    private static readonly string[] PartNames = ["skelett", "armbrust", "ausruestung", "stoff", "sehne"];
+    // The table of issue #1537: design/proben/grafik/skelett-knoten-1537/knoten.md. Every part hangs on the one after the slash.
+    private static readonly string[] PartsAndParents =
+    [
+        "becken/", "brust/becken", "hals/brust", "schaedel/hals", "kiefer/schaedel",
+        "oberarm_r/brust", "unterarm_r/oberarm_r", "hand_r/unterarm_r", "oberarm_l/brust", "unterarm_l/oberarm_l", "hand_l/unterarm_l",
+        "armbrust/hand_l", "sehne_r/armbrust", "sehne_l/armbrust", "bolzen/armbrust", "bolzenspitze/armbrust",
+        "koecher/brust", "schulterstueck/brust", "schurz/becken", "lappen_r/becken", "lappen_l/becken",
+        "oberschenkel_r/becken", "schienbein_r/oberschenkel_r", "fuss_r/schienbein_r",
+        "oberschenkel_l/becken", "schienbein_l/oberschenkel_l", "fuss_l/schienbein_l",
+    ];
 
-    // tools/models/crossbow_skeleton.py: MAX_TRIANGLES (what the model approved in issue #1377 has, "Ja, übernehmen";
-    // the model of issue #497 before it had 1650).
-    private const int Triangles = 1286;
+    // tools/models/crossbow_skeleton.py: MAX_TRIANGLES. The model approved in issue #1377 ("Ja, übernehmen") has 1286; since
+    // issue #1537 the string is two halves that swing at the tips of the bow, and each half closes with one triangle in the middle.
+    private const int Triangles = 1286 + 2;
 
     // tools/models/crossbow_skeleton.py: RECTS_PX["skull"] = (0, 80, 64, 128) in the 128 x 128 picture, y counted from
     // the bottom (psx.rects_from_pixels). Rows of the PNG count from the top: rows 0 to 47.
@@ -27,44 +38,71 @@ public class CrossbowSkeletonLookTests
 
     public static TheoryData<CrossbowSkeletonStance> BothStances() => new(Enum.GetValues<CrossbowSkeletonStance>());
 
-    [Theory]
-    [MemberData(nameof(BothStances))]
-    public void Every_file_has_the_five_parts_of_the_look_and_none_moves(CrossbowSkeletonStance stance)
+    [Fact]
+    public void The_file_has_one_part_per_bone_and_the_look_hangs_them_on_each_other()
     {
-        var parts = GlbScene.Read(File.ReadAllBytes(Model(CrossbowSkeletonLook.FileName(stance))));
+        var parts = GlbScene.Read(File.ReadAllBytes(Model(CrossbowSkeletonLook.FileName)));
 
         // The file keeps the parts sorted by name; the game finds them by name (TexturedModel.TryLoad).
-        Assert.Equal(PartNames.Order(), parts.Select(part => part.Name).Order());
-        Assert.Equal(PartNames, CrossbowSkeletonLook.Parts.Select(part => part.Name));
-        Assert.All(CrossbowSkeletonLook.Parts, part => Assert.Null(part.Parent));
-        Assert.All(parts, part => Assert.Equal(Vector3.Zero, part.Pivot));
+        Assert.Equal(PartsAndParents, CrossbowSkeletonLook.Parts.Select(part => $"{part.Name}/{part.Parent}"));
+        Assert.Equal(CrossbowSkeletonLook.Parts.Select(part => part.Name).Order(), parts.Select(part => part.Name).Order());
+    }
+
+    // The joints of the limbs, the neck and the jaw: the pivot lies at the end of the bone and at the end of the one it hangs on.
+    [Theory]
+    [InlineData("hals")]
+    [InlineData("schaedel")]
+    [InlineData("kiefer")]
+    [InlineData("oberarm_r")]
+    [InlineData("unterarm_r")]
+    [InlineData("hand_r")]
+    [InlineData("oberarm_l")]
+    [InlineData("unterarm_l")]
+    [InlineData("hand_l")]
+    [InlineData("armbrust")]
+    [InlineData("sehne_r")]
+    [InlineData("sehne_l")]
+    [InlineData("oberschenkel_r")]
+    [InlineData("schienbein_r")]
+    [InlineData("fuss_r")]
+    [InlineData("oberschenkel_l")]
+    [InlineData("schienbein_l")]
+    [InlineData("fuss_l")]
+    public void Every_joint_lies_where_the_two_bones_meet(string name)
+    {
+        var pivot = GlbScene.Read(File.ReadAllBytes(Model(CrossbowSkeletonLook.FileName))).Single(part => part.Name == name).Pivot;
+        var corners = Posed(CrossbowSkeletonStance.Rest);
+        var parent = CrossbowSkeletonLook.Parts.Single(part => part.Name == name).Parent!;
+
+        Assert.InRange(corners[name].Min(corner => Vector3.Distance(corner, pivot)), 0f, 0.06f);
+        Assert.InRange(corners[parent].Min(corner => Vector3.Distance(corner, pivot)), 0f, 0.06f);
     }
 
     [Fact]
-    public void Each_pose_has_its_own_file()
+    public void Each_pose_has_its_own_picture_and_the_model_is_there()
     {
-        var files = Enum.GetValues<CrossbowSkeletonStance>().Select(CrossbowSkeletonLook.FileName).ToList();
+        var files = Enum.GetValues<CrossbowSkeletonStance>().Select(CrossbowSkeletonLook.PictureFile).ToList();
 
         Assert.Equal(files.Count, files.Distinct().Count());
         Assert.All(files, file => Assert.True(File.Exists(Model(file))));
+        Assert.True(File.Exists(Model(CrossbowSkeletonLook.FileName)));
     }
 
     [Theory]
     [MemberData(nameof(BothStances))]
     public void The_figure_stands_on_the_floor_about_as_high_as_the_look_says(CrossbowSkeletonStance stance)
     {
-        var corners = GlbVertices.Read(File.ReadAllBytes(Model(CrossbowSkeletonLook.FileName(stance)))).Values.SelectMany(part => part).ToList();
+        var corners = Posed(stance).Values.SelectMany(part => part).ToList();
 
         // The feet: never below the floor, at most 3 cm above it (the approved model's lowest corner lies 0.6 cm up).
         Assert.InRange(corners.Min(corner => corner.Y), 0f, 0.03f);
         Assert.Equal(CrossbowSkeletonLook.Height, corners.Max(corner => corner.Y), 0.05f);
     }
 
-    [Theory]
-    [MemberData(nameof(BothStances))]
-    public void Every_file_has_the_approved_triangle_count_and_every_part_is_closed_all_round(CrossbowSkeletonStance stance)
+    [Fact]
+    public void The_file_has_the_approved_triangle_count_and_every_part_is_closed_all_round()
     {
-        var bytes = File.ReadAllBytes(Model(CrossbowSkeletonLook.FileName(stance)));
+        var bytes = File.ReadAllBytes(Model(CrossbowSkeletonLook.FileName));
         var triangles = TrianglesOf(bytes);
         var corners = GlbVertices.Read(bytes);
 
@@ -85,20 +123,58 @@ public class CrossbowSkeletonLookTests
                 }
             }
 
-            Assert.All(edges, edge => Assert.True(edge.Value == 2, $"{stance} {name}: edge {edge.Key} has {edge.Value} faces."));
+            Assert.All(edges, edge => Assert.True(edge.Value == 2, $"{name}: edge {edge.Key} has {edge.Value} faces."));
         }
     }
 
     [Fact]
     public void The_pose_changes_where_the_crossbow_is()
     {
-        var rest = GlbVertices.Read(File.ReadAllBytes(Model(CrossbowSkeletonLook.FileName(CrossbowSkeletonStance.Rest))));
-        var announce = GlbVertices.Read(File.ReadAllBytes(Model(CrossbowSkeletonLook.FileName(CrossbowSkeletonStance.Announce))));
+        var rest = Posed(CrossbowSkeletonStance.Rest);
+        var announce = Posed(CrossbowSkeletonStance.Announce);
 
         // Raised to the shoulder when it announces a shot: the crossbow's middle is higher than at rest.
         static float Middle(IEnumerable<Vector3> corners) => corners.Average(corner => corner.Y);
         Assert.True(Middle(announce["armbrust"]) > Middle(rest["armbrust"]) + 0.2f);
     }
+
+    // The front hand is not a child of the crossbow: only the numbers of the pose keep it on the shaft. It may slide along it, nothing else.
+    [Fact]
+    public void The_front_hand_stays_on_the_shaft_when_the_crossbow_is_raised()
+    {
+        static Vector3 HandInTheBow(CrossbowSkeletonStance stance)
+        {
+            Matrix4x4.Invert(Frames(stance)[IndexOf(CrossbowSkeletonLook.Crossbow)], out var toBow);
+            return Vector3.Transform(Posed(stance)["hand_r"].Aggregate(Vector3.Add) / Posed(stance)["hand_r"].Length, toBow);
+        }
+
+        var moved = HandInTheBow(CrossbowSkeletonStance.Announce) - HandInTheBow(CrossbowSkeletonStance.Rest);
+
+        Assert.InRange(new Vector2(moved.X, moved.Y).Length(), 0f, 0.005f);
+        Assert.InRange(moved.Z, -0.05f, 0.05f);
+    }
+
+    // The string is drawn: both halves end at the same place, and that place is nearer to the shoulder than at rest.
+    [Fact]
+    public void The_two_halves_of_the_string_meet_in_both_poses_and_are_drawn_while_it_announces()
+    {
+        static float NockInTheBow(CrossbowSkeletonStance stance)
+        {
+            var corners = Posed(stance);
+            Matrix4x4.Invert(Frames(stance)[IndexOf(CrossbowSkeletonLook.Crossbow)], out var toBow);
+            var right = corners["sehne_r"].Select(corner => Vector3.Transform(corner, toBow)).OrderByDescending(corner => corner.X).Take(3).ToList();
+            var left = corners["sehne_l"].Select(corner => Vector3.Transform(corner, toBow)).OrderBy(corner => corner.X).Take(3).ToList();
+            var (a, b) = (right.Aggregate(Vector3.Add) / 3f, left.Aggregate(Vector3.Add) / 3f);
+            Assert.InRange(Vector3.Distance(a, b), 0f, 0.012f);
+            return (a.Z + b.Z) / 2f;
+        }
+
+        Assert.True(NockInTheBow(CrossbowSkeletonStance.Announce) < NockInTheBow(CrossbowSkeletonStance.Rest) - 0.1f);
+    }
+
+    [Fact]
+    public void Posing_refuses_a_list_of_the_wrong_length() =>
+        Assert.Throws<ArgumentException>(() => CrossbowSkeletonLook.Pose(CrossbowSkeletonStance.Rest, new Matrix4x4[3]));
 
     [Theory]
     [InlineData(CrossbowSkeletonStance.Rest, false)]
@@ -106,7 +182,7 @@ public class CrossbowSkeletonLookTests
     public void Blood_red_is_only_in_the_skull_and_only_while_it_announces(CrossbowSkeletonStance stance, bool red)
     {
         var blood = BloodRed();
-        var (width, height, rgba) = TestPng.Read(Model(Path.ChangeExtension(CrossbowSkeletonLook.FileName(stance), ".png")));
+        var (width, height, rgba) = TestPng.Read(Model(CrossbowSkeletonLook.PictureFile(stance)));
         var found = new List<(int X, int Y)>();
         for (var y = 0; y < height; y++)
         {
@@ -130,8 +206,8 @@ public class CrossbowSkeletonLookTests
     [Fact]
     public void Rest_and_announce_pictures_differ_only_in_the_skull()
     {
-        var rest = TestPng.Read(Model(Path.ChangeExtension(CrossbowSkeletonLook.FileName(CrossbowSkeletonStance.Rest), ".png")));
-        var announce = TestPng.Read(Model(Path.ChangeExtension(CrossbowSkeletonLook.FileName(CrossbowSkeletonStance.Announce), ".png")));
+        var rest = TestPng.Read(Model(CrossbowSkeletonLook.PictureFile(CrossbowSkeletonStance.Rest)));
+        var announce = TestPng.Read(Model(CrossbowSkeletonLook.PictureFile(CrossbowSkeletonStance.Announce)));
 
         Assert.Equal((rest.Width, rest.Height), (announce.Width, announce.Height));
         var differ = 0;
@@ -148,6 +224,29 @@ public class CrossbowSkeletonLookTests
         }
 
         Assert.True(differ > 0);
+    }
+
+    private static int IndexOf(string name) => CrossbowSkeletonLook.Parts.ToList().FindIndex(part => part.Name == name);
+
+    // Per part: corner relative to the pivot -> the figure's own space, as the game draws the stance.
+    private static Matrix4x4[] Frames(CrossbowSkeletonStance stance)
+    {
+        var pivots = GlbScene.Read(File.ReadAllBytes(Model(CrossbowSkeletonLook.FileName))).ToDictionary(part => part.Name, part => part.Pivot);
+        var rig = new Rig(CrossbowSkeletonLook.Parts, [.. CrossbowSkeletonLook.Parts.Select(part => pivots[part.Name])]);
+        var turns = new Matrix4x4[rig.Count];
+        var frames = new Matrix4x4[rig.Count];
+        CrossbowSkeletonLook.Pose(stance, turns);
+        rig.Pose(turns, Matrix4x4.Identity, frames);
+        return frames;
+    }
+
+    // The corners of every part where they stand in the stance.
+    private static Dictionary<string, Vector3[]> Posed(CrossbowSkeletonStance stance)
+    {
+        var corners = GlbVertices.Read(File.ReadAllBytes(Model(CrossbowSkeletonLook.FileName)));
+        var frames = Frames(stance);
+        return CrossbowSkeletonLook.Parts.Select((part, i) => (part.Name, Corners: corners[part.Name].Select(corner => Vector3.Transform(corner, frames[i])).ToArray()))
+            .ToDictionary(part => part.Name, part => part.Corners);
     }
 
     // The colours of "Blutrot" in the main palette (assets/palette/hauptpalette.json).

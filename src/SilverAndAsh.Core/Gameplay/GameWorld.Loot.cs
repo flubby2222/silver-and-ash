@@ -49,7 +49,7 @@ public sealed partial class GameWorld
     /// rolls everything with the loot's generator, see <c>HoldWardensLoot</c>) and may drop silver
     /// (<see cref="SilverBalance"/>) and a key (<see cref="KeysBalance"/>), both rolled with the loot's own random
     /// generator. Everything appears where it died - the crypt warden's a little later and beside it. Keys and silver come from the dead and from cleared rooms, never from
-    /// chests (issue #1304): an ordinary enemy drops no key, an elite ghoul its own chance, the crypt warden its sure share.
+    /// chests (issue #1304): an ordinary enemy drops no key, an elite ghoul and the crossbow skeleton their own chance, the crypt warden its sure share.
     /// </summary>
     private void DropFromTheDead()
     {
@@ -73,6 +73,8 @@ public sealed partial class GameWorld
             MaybeDropSilver(Balance.Silver.BatChance, Balance.Silver.BatMin, Balance.Silver.BatMax, bat.Position);
             MaybeDropKey(Balance.Keys.EnemyChance, bat.Position);
         }
+
+        DropFromTheSkeletons();
     }
 
     /// <summary>

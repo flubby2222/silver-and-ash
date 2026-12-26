@@ -27,7 +27,7 @@ public sealed partial class GameWorld
 
     // Every enemy of every kind, once (issue #572): a new kind of enemy goes here, and with it into the rooms and out of
     // doorways that shut.
-    internal IEnumerable<IEnemy> Enemies => _ghouls.Cast<IEnemy>().Concat(_bats).Concat(_wardens).Concat(_gorm is null ? [] : [_gorm]);
+    internal IEnumerable<IEnemy> Enemies => _ghouls.Cast<IEnemy>().Concat(_bats).Concat(_wardens).Concat(_gorm is null ? [] : [_gorm]).Concat(_skeletons);
 
     /// <summary>
     /// A swing of <paramref name="attacker"/> hits every target in the weapon's cone (see <see cref="MeleeStrike"/>).

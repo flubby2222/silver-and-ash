@@ -429,6 +429,15 @@ rest-sleeve-blade | ticks 30 menu None ---I- | The sleeve of the silver blade at
 rest-sleeve-club | ticks 30 menu None ---I- | The sleeve of the club at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
 rest-sleeve-axe | ticks 30 menu None ---I- | The sleeve of the hunter's axe at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
 rest-sleeve-whip | ticks 30 menu None ---I- | The sleeve of the whip at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
+crossbow-skeleton-flee-3m | ticks 400 menu None ---IS | A crossbow skeleton of the level running away, 3 m off: bent low, the crossbow torn across the belly, the skull looking back (issue #334).
+crossbow-skeleton-burning-3m | ticks 400 menu None ---IS | A crossbow skeleton of the level running away, 3 m off, set alight by a Cleansing Flame: the flames sit on the moving bones (issue #334).
+crossbow-skeleton-chilled-3m | ticks 400 menu None ---IS | A crossbow skeleton of the level running away, 3 m off, chilled by a Grave Chill: the rime flecks lie on the moving bones (issue #334).
+crossbow-skeleton-flee-6m | ticks 400 menu None ---IS | A crossbow skeleton of the level running away, 6 m off - can one tell that it flees? (issue #334)
+crossbow-skeleton-flee-9m | ticks 400 menu None ---IS | A crossbow skeleton of the level running away, 9 m off - with values of its own that let it run so far (issue #334).
+crossbow-skeleton-span-8m | ticks 900 menu None ----S | A crossbow skeleton of the level spanning its crossbow 8 m away, the foot in the stirrup: the announcement of its shot (issue #334).
+crossbow-skeleton-aim-8m | ticks 900 menu None ----S | A crossbow skeleton of the level taking aim 8 m away, just before the shot - no red eyes (issue #334).
+crossbow-skeleton-bolt-8m | ticks 900 menu None ----S | The bolt of a crossbow skeleton 8 m away on its way to the player, 20 ticks after the shot: is it seen coming? (issue #334)
+crossbow-skeleton-hit-6m | ticks 60 menu None ---IS | A crossbow skeleton of the level 6 m away, five ticks after a shot has hit it: it flashes, chest and skull thrown back (issue #334).
 height-35 | ticks 600 menu None ----S | An open wooden door between a room of 3.5 m before it and a room of 8 m behind it (issue #1405).
 height-45 | ticks 600 menu None ----S | An open wooden door between a room of 4.5 m before it and a room of 6 m behind it (issue #1405).
 height-60 | ticks 600 menu None ----S | An open wooden door between a room of 6 m before it and a room of 4.5 m behind it (issue #1405).

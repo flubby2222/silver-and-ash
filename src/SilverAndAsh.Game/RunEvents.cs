@@ -67,7 +67,7 @@ internal sealed class RunEvents
         drawnTiles.Clear();
         foreach (var gameEvent in session.GameWorld.Events)
         {
-            session.ProjectileView.OnEvent(gameEvent);
+            session.Skeletons.OnEvent(gameEvent, session.ProjectileView);
             session.ThrownKnifeView.OnEvent(gameEvent);
             if (gameEvent is not AttackDeflected)   // its sparks may wait for the weapon to arrive (issue #1618): see ReadHits
             {
@@ -100,6 +100,7 @@ internal sealed class RunEvents
         if (worldWentOn)
         {
             session.BatView.Tick(session.GameWorld.Bats);
+            session.Skeletons.Tick(session.GameWorld);
             var gorm = session.GameWorld.Gorm;
             session.GormView.Tick(gorm, gorm is not null && session.HeldBlows.ShowsDead(gorm));
 
@@ -163,6 +164,7 @@ internal sealed class RunEvents
         {
             session.HitStop.Stand(enemyId, secondsToImpact);
             session.BatView.Doom(enemyId);
+            session.Skeletons.Motions.Doom(enemyId);
         }
 
         foreach (var gameEvent in session.HeldBlows.Shown)
@@ -172,6 +174,7 @@ internal sealed class RunEvents
             session.WardenReactions.OnEvent(gameEvent);
             session.GormView.OnEvent(gameEvent);
             session.BatView.OnEvent(gameEvent);
+            session.Skeletons.Motions.OnEvent(gameEvent);
             ShowRecoil(gameEvent);
             session.ScreenEffects.OnEvent(gameEvent);
             session.Notices.OnEvent(gameEvent);
@@ -193,6 +196,7 @@ internal sealed class RunEvents
         session.GhoulView.Update(session.HitStop);
         session.WardenReactions.Update(session.HitStop);
         session.BatView.Update(frameSeconds);
+        session.Skeletons.Motions.Update(session.HitStop, frameSeconds);
         session.ProjectileView.Update(frameSeconds);
         session.PickupView.Update(frameSeconds);
         session.ImpactMarks.Update(frameSeconds);

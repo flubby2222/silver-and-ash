@@ -8,13 +8,23 @@ namespace SilverAndAsh.Game.Rendering;
 
 /// <summary>
 /// How a crossbow skeleton is drawn (issue #497, see <see cref="CrossbowSkeletonLook"/>) - swappable like the other
-/// figures: the model of its pose, or boxes without the files. Pure presentation; where it stands and in which pose
+/// figures: the model, or boxes without its files. Pure presentation; where it stands and in which pose
 /// decides Core.
 /// </summary>
 internal interface ICrossbowSkeletonView : IDisposable
 {
     /// <summary>Draws a skeleton in <paramref name="stance"/> standing at <paramref name="position"/>, looking along <paramref name="facing"/>.</summary>
     void Draw(CrossbowSkeletonStance stance, Vector3 position, Vector3 facing);
+
+    /// <summary>
+    /// Draws <paramref name="skeleton"/> of the level (issue #334) with every part where <paramref name="bones"/> says, moved by
+    /// <paramref name="shake"/> while it trembles (issue #1529), flashing by <paramref name="reaction"/> after a hit and by <paramref name="healFlash"/> (0..1) when a crypt warden heals it, with the tint and
+    /// the outline of its status effects.
+    /// </summary>
+    void Draw(CrossbowSkeleton skeleton, IReadOnlyList<BonePlacement> bones, HitReaction reaction, float healFlash, Vector3 shake);
+
+    /// <summary>Draws one of its bolts with its middle at <paramref name="centre"/>, in flight or stuck, along <paramref name="direction"/>.</summary>
+    void DrawBolt(Vector3 centre, Vector3 direction);
 }
 
 /// <summary>Loading the crossbow skeleton's view and drawing the showroom's skeletons.</summary>
@@ -24,21 +34,15 @@ internal static class CrossbowSkeletonViews
     private const float BoundingRadius = 1.3f;
 
     /// <summary>
-    /// Both models from <paramref name="directory"/>, or the placeholder if one of them is missing or broken (a warning
-    /// in the log). Needs the window.
+    /// The model from <paramref name="directory"/> with the picture of the red eyes, or the placeholder if one of the
+    /// files is missing or broken (a warning in the log). Needs the window.
     /// </summary>
-    public static ICrossbowSkeletonView Load(string directory, FileLog? log)
+    public static ICrossbowSkeletonView Load(string directory, FileLog? log, LevelShader shader)
     {
-        var rest = TexturedModel.TryLoad(Path.Combine(directory, CrossbowSkeletonLook.FileName(CrossbowSkeletonStance.Rest)), CrossbowSkeletonLook.Parts, log);
-        var announce = TexturedModel.TryLoad(Path.Combine(directory, CrossbowSkeletonLook.FileName(CrossbowSkeletonStance.Announce)), CrossbowSkeletonLook.Parts, log);
-        if (rest is not null && announce is not null)
-        {
-            return new ModelCrossbowSkeletonView(rest, announce);
-        }
-
-        rest?.Dispose();
-        announce?.Dispose();
-        return new PlaceholderCrossbowSkeletonView();
+        var model = TexturedModel.TryLoad(
+            Path.Combine(directory, CrossbowSkeletonLook.FileName), CrossbowSkeletonLook.Parts, log,
+            [CrossbowSkeletonLook.PictureFile(CrossbowSkeletonStance.Announce)]);
+        return model is null ? new PlaceholderCrossbowSkeletonView() : new ModelCrossbowSkeletonView(model, shader);
     }
 
     /// <summary>Draws every skeleton of <paramref name="skeletons"/> that <paramref name="view"/> may see. Call between BeginFigures and EndFigures.</summary>
@@ -54,28 +58,78 @@ internal static class CrossbowSkeletonViews
     }
 }
 
-/// <summary>The models: one per pose, nothing moves in the files. The red eyes are in the announce model's picture.</summary>
-internal sealed class ModelCrossbowSkeletonView(TexturedModel rest, TexturedModel announce) : ICrossbowSkeletonView
+/// <summary>The model in the pose of <see cref="CrossbowSkeletonLook.Pose"/>; while it announces, the skull wears the picture with the red eyes.</summary>
+internal sealed class ModelCrossbowSkeletonView(TexturedModel model, LevelShader shader) : ICrossbowSkeletonView
 {
+    private static readonly int SkullIndex = CrossbowSkeletonLook.Parts.ToList().FindIndex(part => part.Name == CrossbowSkeletonLook.Skull);
+
     private readonly Matrix4x4[] _turns = new Matrix4x4[CrossbowSkeletonLook.Parts.Count];
     private readonly Matrix4x4[] _frames = new Matrix4x4[CrossbowSkeletonLook.Parts.Count];
+    private readonly Matrix4x4[] _shifted = new Matrix4x4[CrossbowSkeletonLook.Parts.Count];
 
     public void Draw(CrossbowSkeletonStance stance, Vector3 position, Vector3 facing)
     {
-        var model = stance == CrossbowSkeletonStance.Announce ? announce : rest;
-        _turns.AsSpan().Fill(Matrix4x4.Identity);
+        CrossbowSkeletonLook.Pose(stance, _turns);
         model.Rig.Pose(_turns, ModelPlacement.Place(position, facing), _frames);
-        model.Draw(_frames);
+        for (var part = 0; part < _frames.Length; part++)
+        {
+            model.DrawPart(part, _frames[part], alternate: part == SkullIndex && stance == CrossbowSkeletonStance.Announce ? 0 : null);
+        }
     }
 
-    public void Dispose()
+    // The skull keeps its ordinary picture while it spans: the announcement is the movement, not red eyes (issue #334).
+    public void Draw(CrossbowSkeleton skeleton, IReadOnlyList<BonePlacement> bones, HitReaction reaction, float healFlash, Vector3 shake)
     {
-        rest.Dispose();
-        announce.Dispose();
+        for (var part = 0; part < bones.Count; part++)
+        {
+            _frames[part] = bones[part].Frame * Matrix4x4.CreateTranslation(shake);
+        }
+
+        // As the ghoul's: a hit flashes (white, blood red for a critical one) over the brightening of a heal, both over the tint of a status.
+        var (colour, amount) = reaction.Flash > 0f
+            ? (reaction.Critical ? GhoulAnimations.CriticalFlashColor : GhoulAnimations.FlashColor, reaction.Flash)
+            : healFlash > 0f ? (CryptWardenHealSignView.Tint, healFlash)
+            : StatusView.Tint(StatusLooks.TintOf(skeleton));
+
+        // The ring of Marked and Leech first, round the figure that is then drawn over it (issue #890).
+        StatusOutlineView.Draw(
+            shader, StatusLooks.OutlineOf(skeleton), skeleton.ShownPosition + shake + new Vector3(0f, CrossbowSkeletonLook.Height / 2f, 0f),
+            _frames, _shifted, shifted => DrawParts(bones, shifted));
+        if (amount > 0f)
+        {
+            shader.SetFlash(colour, amount);
+        }
+
+        DrawParts(bones, _frames);
+        if (amount > 0f)
+        {
+            shader.SetFlash(colour, 0f);
+        }
     }
+
+    private void DrawParts(IReadOnlyList<BonePlacement> bones, Matrix4x4[] frames)
+    {
+        for (var part = 0; part < bones.Count; part++)
+        {
+            if (bones[part].IsThere)
+            {
+                model.DrawPart(part, frames[part]);
+            }
+        }
+    }
+
+    public void DrawBolt(Vector3 centre, Vector3 direction)
+    {
+        foreach (var part in CrossbowBolts.Parts)
+        {
+            model.DrawPart(part, CrossbowBolts.Place(model.Rig.Pivots[part], centre, direction).Frame);
+        }
+    }
+
+    public void Dispose() => model.Dispose();
 }
 
-/// <summary>Boxes in place of the models: bones, a crossbow lowered or raised, red eyes only while announcing.</summary>
+/// <summary>Boxes in place of the model: bones, a crossbow lowered or raised, red eyes only while announcing.</summary>
 internal sealed class PlaceholderCrossbowSkeletonView : ICrossbowSkeletonView
 {
     private static readonly Color Bone = new(196, 186, 160, 255);
@@ -111,6 +165,22 @@ internal sealed class PlaceholderCrossbowSkeletonView : ICrossbowSkeletonView
             }
         }
     }
+
+    // A small box at every joint: enough to see where it stands and how it moves.
+    public void Draw(CrossbowSkeleton skeleton, IReadOnlyList<BonePlacement> bones, HitReaction reaction, float healFlash, Vector3 shake)
+    {
+        var flash = reaction.Critical ? GhoulAnimations.CriticalFlashColor : GhoulAnimations.FlashColor;
+        var colour = reaction.Flash > 0f ? GormFloorEffects.Blend(Bone, flash, reaction.Flash)
+            : healFlash > 0f ? GormFloorEffects.Blend(Bone, CryptWardenHealSignView.Tint, healFlash)
+            : Bone;
+        foreach (var bone in bones.Where(bone => bone.IsThere))
+        {
+            ShadedBox.Draw(bone.Frame * Matrix4x4.CreateTranslation(shake), new Vector3(0.14f), colour);
+        }
+    }
+
+    public void DrawBolt(Vector3 centre, Vector3 direction) =>
+        ShadedBox.Draw(CrossbowBolts.Place(CrossbowBolts.Middle, centre, direction).Frame, new Vector3(0.025f, 0.025f, 0.35f), Wood);
 
     public void Dispose()
     {

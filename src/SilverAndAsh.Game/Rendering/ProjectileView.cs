@@ -23,7 +23,10 @@ internal sealed class ProjectileView
     private float _time;
 
     /// <summary>Once per tick, after its events: the bolts in flight now.</summary>
-    public void Tick(IReadOnlyList<Projectile> projectiles) => _trails.Step(projectiles);
+    public void Tick(IReadOnlyList<Projectile> projectiles) => _trails.Step([.. projectiles.Where(IsBlood)]);
+
+    // The bolts of the crossbow skeletons are wood and draw themselves (issue #334).
+    private static bool IsBlood(Projectile projectile) => projectile.Kind == ProjectileKind.BloodBolt;
 
     /// <summary>Draws the trails of the bolts. Call between BeginFigures and EndFigures, after everything solid.</summary>
     public void DrawTrails(LevelShader shader, float alpha) => FlightTrailView.Draw(shader, _trails, alpha);
@@ -65,7 +68,7 @@ internal sealed class ProjectileView
     /// <summary>Draws all bolts and splashes. <paramref name="alpha"/> blends between the last two ticks.</summary>
     public void Draw(IReadOnlyList<Projectile> projectiles, float alpha)
     {
-        foreach (var projectile in projectiles)
+        foreach (var projectile in projectiles.Where(IsBlood))
         {
             var centre = Vector3.Lerp(projectile.PreviousPosition, projectile.Position, alpha);
             var pulse = 1f + 0.15f * MathF.Sin(_time * 30f + projectile.Id);

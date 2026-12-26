@@ -691,6 +691,8 @@ public class BalanceFileTests
     [InlineData("""{ "keys": { "cryptWardenChance": 1.5 } }""", "keys.cryptWardenChance")]
     [InlineData("""{ "keys": { "cryptWardenChance": -0.1 } }""", "keys.cryptWardenChance")]
     [InlineData("""{ "keys": { "roomChance": 2 } }""", "keys.roomChance")]
+    [InlineData("""{ "keys": { "crossbowSkeletonChance": 1.5 } }""", "keys.crossbowSkeletonChance")]
+    [InlineData("""{ "keys": { "crossbowSkeletonChance": -0.1 } }""", "keys.crossbowSkeletonChance")]
     public void Wrong_key_chances_fall_back_to_the_standard(string json, string name)
     {
         var result = BalanceFile.Parse(json);
@@ -989,6 +991,15 @@ public class BalanceFileTests
 
         Assert.Equal(Balance.Default.Chests, result.Balance.Chests);
         Assert.Contains(result.Warnings, w => w.Contains("chests.treasureChestsMin") && w.Contains("chests.treasureChestsMax"));
+    }
+
+    [Fact]
+    public void A_crossbow_skeleton_may_never_drop_a_key()
+    {
+        var result = BalanceFile.Parse("""{ "keys": { "crossbowSkeletonChance": 0 } }""");
+
+        Assert.Equal(Balance.Default.Keys with { CrossbowSkeletonChance = 0f }, result.Balance.Keys);
+        Assert.Empty(result.Warnings);
     }
 
     [Fact]

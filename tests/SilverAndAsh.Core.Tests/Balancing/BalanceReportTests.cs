@@ -42,9 +42,10 @@ public class BalanceReportTests
     {
         var always = Balance.Default with
         {
-            Keys = new KeysBalance { RoomChance = 1f, EnemyChance = 1f },
+            // The crossbow skeletons (issue #334) have chances of their own and a test of their own below.
+            Keys = new KeysBalance { RoomChance = 1f, EnemyChance = 1f, CrossbowSkeletonChance = 0f },
             Silver = new SilverBalance { GhoulChance = 1f, GhoulMin = 2, GhoulMax = 2, BatChance = 0.5f, BatMin = 4, BatMax = 6 },
-            Drops = new DropsBalance { GhoulChance = 1f, BatChance = 0f, ConsecratedAmmoShare = 0.25f },
+            Drops = new DropsBalance { GhoulChance = 1f, BatChance = 0f, CrossbowSkeletonChance = 0f, ConsecratedAmmoShare = 0.25f },
             // Variants (far from the start) have a key chance of their own; this test is about the plain chances.
             Variants = new VariantsBalance { Ghoul = Balance.Default.Variants.Ghoul with { Chance = 0f, MaxChance = 0f } },
         };
@@ -70,7 +71,7 @@ public class BalanceReportTests
         var balance = Balance.Default with
         {
             Variants = variants,
-            Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 0f },
+            Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 0f, CrossbowSkeletonChance = 0f },
         };
         var level = Catacombs.Build(4, balance);
         var ghouls = level.Level.GhoulPositions.Count;
@@ -93,7 +94,7 @@ public class BalanceReportTests
         // so the keys are bats * 0.5 + ghouls * (0.5 * 0.5 + 0.5 * 1) = bats * 0.5 + ghouls * 0.75.
         var balance = Balance.Default with
         {
-            Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 0.5f },
+            Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 0.5f, CrossbowSkeletonChance = 0f },
             Variants = new VariantsBalance
             {
                 Ghoul = Balance.Default.Variants.Ghoul with { MinDistance = 0, Chance = 0.5f, MaxChance = 0.5f, ChancePerStep = 0f, KeyChance = 1f },
@@ -106,6 +107,37 @@ public class BalanceReportTests
         var figures = BalanceReport.Measure(level, balance);
 
         Assert.Equal((bats * 0.5) + (ghouls * 0.75), Value(figures, BalanceReport.Keys, "Keys (expected)"), 6);
+    }
+
+    [Fact]
+    public void Crossbow_skeletons_count_in_every_figure_about_enemies()
+    {
+        // The same level (issue #334), once with skeletons worth nothing: what is left over is what they bring.
+        var balance = Balance.Default with { Difficulty = Balance.Default.Difficulty with { CrossbowSkeletonWeight = 5f } };
+        var worthless = balance with
+        {
+            CrossbowSkeleton = balance.CrossbowSkeleton with { MaxHealth = 0 },
+            Experience = balance.Experience with { CrossbowSkeleton = 0 },
+            Keys = balance.Keys with { CrossbowSkeletonChance = 0f },
+            Drops = balance.Drops with { CrossbowSkeletonChance = 0f },
+        };
+        var level = Catacombs.Build(4, balance);
+        var skeletons = level.Level.SkeletonPositions.Count;
+        Assert.True(skeletons > 3, $"Only {skeletons} skeletons - the test would prove little.");
+
+        var figures = BalanceReport.Measure(level, balance);
+        var without = BalanceReport.Measure(level, worthless);
+        double Brought(string group, string name) => Value(figures, group, name) - Value(without, group, name);
+
+        Assert.Equal(skeletons, Value(figures, BalanceReport.Enemies, "Crossbow skeletons"));
+        Assert.Equal(
+            level.Level.GhoulPositions.Count + level.Level.BatPositions.Count + skeletons, Value(figures, BalanceReport.Enemies, "Enemies"));
+        Assert.Equal(skeletons * Balance.Default.CrossbowSkeleton.MaxHealth, Brought(BalanceReport.Enemies, "Enemy health (with Gorm)"), 3);
+        Assert.Equal(skeletons * Balance.Default.Experience.CrossbowSkeleton, Brought(BalanceReport.Enemies, "Experience"), 3);
+        Assert.Equal(skeletons * (double)Balance.Default.Keys.CrossbowSkeletonChance, Brought(BalanceReport.Keys, "Keys (expected)"), 3);
+        Assert.Equal(
+            skeletons * (double)Balance.Default.Drops.CrossbowSkeletonChance * (1 - (double)Balance.Default.Drops.ConsecratedAmmoShare),
+            Brought(BalanceReport.Healing, "Blood vials from enemies (expected)"), 3);
     }
 
     [Fact]

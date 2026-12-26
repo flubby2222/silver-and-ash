@@ -16,7 +16,7 @@ namespace SilverAndAsh.Core.Gameplay;
 internal static class WorldBuilder
 {
     /// <summary>The figures of a fresh world, numbered one after the other: dummies, ghouls, bats, Gorm.</summary>
-    internal sealed record Cast(List<TrainingDummy> Dummies, List<Ghoul> Ghouls, List<Bat> Bats, List<CryptWarden> Wardens, Gorm? Gorm);
+    internal sealed record Cast(List<TrainingDummy> Dummies, List<Ghoul> Ghouls, List<Bat> Bats, List<CryptWarden> Wardens, Gorm? Gorm, List<CrossbowSkeleton> Skeletons);
 
     // Issue #598: the stone portal of every boss door it fits (BossPortalShape.StandsIn - the rule the picture reads to
     // decide whether the portal is drawn, so stone that blocks is always stone that is seen). Its middle is the middle of the
@@ -116,7 +116,15 @@ internal static class WorldBuilder
                 rooms.FirstOrDefault(room => room.Kind == RoomKind.Boss)?.FloorCells.ToHashSet()))
             .FirstOrDefault();
 
-        return new Cast(dummies, ghouls, bats, wardens, gorm);
+        // Crossbow skeletons (issue #334) come last, so no other figure's number moves (no random numbers of their own).
+        var skeletonsFrom = dummies.Count + ghouls.Count + bats.Count + wardens.Count + (gorm is null ? 0 : 1);
+        var skeletons = level.SkeletonPositions
+            .Select(position => ClearOfMirrors(level, position, BodySizes.CrossbowSkeleton.Radius))
+            .Select((place, index) => new CrossbowSkeleton(
+                skeletonsFrom + index, place, GameWorld.FacingTowards(place, level.PlayerStartPosition), balance))
+            .ToList();
+
+        return new Cast(dummies, ghouls, bats, wardens, gorm, skeletons);
     }
 
     /// <summary>Treasure and secret rooms are safe: their floor and doorways are wall for enemies (see <see cref="GameWorld.EnemyLevel"/>).</summary>

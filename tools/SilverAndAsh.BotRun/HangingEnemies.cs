@@ -130,6 +130,26 @@ internal sealed class HangingEnemies
                 GormRoared r => r.GormId,
                 _ => null,
             }),
+        new(
+            "crossbow skeleton",
+            false,
+            BodySizes.CrossbowSkeleton.Radius,
+            // the announcement, recoil, waiting before the next one, the way searched again
+            b => b.CrossbowSkeleton.WindUpTime + b.CrossbowSkeleton.RecoverTime + b.CrossbowSkeleton.PauseTime + b.CrossbowSkeleton.RepathTime,
+            world => world.CrossbowSkeletons,
+            // With its back to the wall it stands still by design until a player is gone or a way opens: counted in Stand.
+            e => e is CrossbowSkeleton skeleton
+                && skeleton.State is not (CrossbowSkeletonState.Lurking or CrossbowSkeletonState.Cornered) && !skeleton.Knockback.IsActive,
+            (world, e, player) => e is CrossbowSkeleton skeleton
+                && Play.Distance(skeleton.Position, player.Position) <= world.Balance.CrossbowSkeleton.SightRange
+                && LineOfSight.IsClear(world.EnemyLevel, skeleton.Position + new Vector3(0f, BodySizes.CrossbowSkeleton.EyeHeight, 0f), player.EyePosition),
+            e => ((CrossbowSkeleton)e).State.ToString(),
+            ev => ev switch
+            {
+                CrossbowSkeletonWindUp w => w.SkeletonId,
+                CrossbowSkeletonShot s => s.SkeletonId,
+                _ => null,
+            }),
     ];
 
     public void Run(LevelZero zero, int seed, Report report)
@@ -167,6 +187,7 @@ internal sealed class HangingEnemies
     public void PrintLongest(Report report)
     {
         report.Check(_watched.GetValueOrDefault("bat") == 0, "stuck: no bat watched in any seed - the mode checks (almost) nothing for bats");
+        report.Check(_watched.GetValueOrDefault("crossbow skeleton") == 0, "stuck: no crossbow skeleton watched in any seed - the mode checks (almost) nothing for them");
         foreach (var kind in Kinds)
         {
             Console.WriteLine(_longest.Line(kind.Name, _watched.GetValueOrDefault(kind.Name), kind.Ticks(Play.Balance)));
@@ -309,6 +330,11 @@ internal sealed class HangingEnemies
             }
         }
 
+        foreach (var _ in watches.Where(watch => watch.Enemy is CrossbowSkeleton { State: CrossbowSkeletonState.Cornered }))
+        {
+            report.Count("crossbow skeleton: with its back to the wall at the end of the stay (by design it does not shoot then)");
+        }
+
         foreach (var watch in watches.Where(watch => watch.WasWatched))
         {
             seen.Watched[watch.Kind.Name] = seen.Watched.GetValueOrDefault(watch.Kind.Name) + 1;
@@ -368,6 +394,7 @@ internal sealed class HangingEnemies
         Ghoul ghoul => ghoul.IsDead,
         Bat bat => bat.IsDead,
         CryptWarden warden => warden.IsDead,
+        CrossbowSkeleton skeleton => skeleton.IsDead,
         Gorm gorm => gorm.IsDead,
         _ => !enemy.IsHittable,
     };

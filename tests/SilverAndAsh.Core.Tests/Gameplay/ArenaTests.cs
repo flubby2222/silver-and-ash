@@ -115,6 +115,37 @@ public class ArenaTests
         Assert.DoesNotContain(events, e => e is PlayerHit);
     }
 
+    // Issue #334: the crossbow skeleton as well - it neither spans at a player it could see through the open door nor turns to him.
+    // In a combat room it is not out of the floor before that, in a boss room it stands there and only sleeps.
+    [Theory]
+    [InlineData(RoomKind.Combat)]
+    [InlineData(RoomKind.Boss)]
+    public void A_crossbow_skeleton_sleeps_until_the_fight_in_its_room_begins(RoomKind kind)
+    {
+        PlacedRoom[] rooms =
+        [
+            new(0, RoomKind.Start, "start", 0, 0, 5, 1, 0, Rows(0, 0), [], []),
+            new(1, kind, "arena", 0, 2, 5, 4, 1, Rows(2, 5), [], []),
+        ];
+        var level = LevelParser.Parse(Map.Replace('G', '.')).WithEnemies([], [], skeletonCells: [(2, 4)]);
+        var world = new GameWorld(level, 1, WithoutPlayerDistance, [new(2, 1, 0, 1, RoomSide.South)], rooms) { PlayersCannotDie = true };
+        var skeleton = world.CrossbowSkeletons[0];
+        var (start, facing) = (skeleton.Position, skeleton.Facing);
+
+        var events = Run(world, PressF, 1);
+        events.AddRange(Run(world, PlayerInput.None, 300));
+
+        Assert.True(world.IsAsleep(skeleton));
+        Assert.Equal(CrossbowSkeletonState.Lurking, skeleton.State);
+        Assert.Equal(start, skeleton.Position);
+        Assert.Equal(facing, skeleton.Facing);
+        Assert.DoesNotContain(events, e => e is CrossbowSkeletonWindUp or CrossbowSkeletonShot);
+
+        Run(world, Forward, 180, () => world.Rooms[1].IsEntered);
+        Assert.False(world.IsAsleep(skeleton));
+        Assert.Contains(Run(world, PlayerInput.None, 300), e => e is CrossbowSkeletonWindUp or CrossbowSkeletonStepped);
+    }
+
     [Fact]
     public void Entering_a_combat_room_seals_all_its_doors_and_wakes_its_enemies()
     {

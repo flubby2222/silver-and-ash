@@ -29,6 +29,9 @@ public sealed class RunStatistics
 
     public int BatsKilled { get; private set; }
 
+    /// <summary>Crossbow skeletons killed (issue #334).</summary>
+    public int SkeletonsKilled { get; private set; }
+
     /// <summary>Damage done to enemies (training dummies do not count).</summary>
     public int DamageDealt { get; private set; }
 
@@ -76,6 +79,9 @@ public sealed class RunStatistics
                 case BatDied:
                     BatsKilled++;
                     break;
+                case CrossbowSkeletonDied:
+                    SkeletonsKilled++;
+                    break;
                 case GhoulHit hit:
                     DamageDealt += hit.Damage;
                     break;
@@ -83,6 +89,9 @@ public sealed class RunStatistics
                     DamageDealt += hit.Damage;
                     break;
                 case GormHit hit:
+                    DamageDealt += hit.Damage;
+                    break;
+                case CrossbowSkeletonHit hit:
                     DamageDealt += hit.Damage;
                     break;
                 case CryptWardenHit hit:
@@ -125,7 +134,8 @@ public sealed record RunSummary(
     bool GormSlain = false,
     float GormFightSeconds = 0f,
     int Ticks = 0,
-    string? Room = null)
+    string? Room = null,
+    int SkeletonsKilled = 0)
 {
     /// <summary>The run time as minutes:seconds, e.g. "12:34".</summary>
     public string Time
@@ -139,13 +149,16 @@ public sealed record RunSummary(
 
     /// <summary>
     /// One line for the run log, e.g. "2026-11-15 18:40:12 | won | seed 123 | 12:34 | ghouls 31 | ... | ticks 45264 |
-    /// room boss/great-hall.txt". New fields go to the end, so older lines stay readable (tools/spielzeit.ps1).
+    /// room boss/great-hall.txt". New fields go to the end, so older lines stay readable (tools/spielzeit.ps1); a run with
+    /// killed crossbow skeletons (issue #334) ends with " | skeletons 2".
     /// <see cref="Room"/> is where the run ended; "-" in a level without rooms.
     /// </summary>
     public string ToLogLine(DateTimeOffset when) => string.Create(
         CultureInfo.InvariantCulture,
         $"{when:yyyy-MM-dd HH:mm:ss} | {Outcome.ToString().ToLowerInvariant()} | seed {Seed} | {Time} | ghouls {GhoulsKilled} | "
-        + $"bats {BatsKilled} | dealt {DamageDealt} | taken {DamageTaken} | level {Level} | rooms {RoomsCleared}/{ArenaRooms} | silver {Silver} | gorm {(GormSlain ? "slain" : "alive")} {MinutesAndSeconds(GormFightSeconds)} | ticks {Ticks} | room {Room ?? "-"}");
+        + $"bats {BatsKilled} | dealt {DamageDealt} | taken {DamageTaken} | level {Level} | rooms {RoomsCleared}/{ArenaRooms} | silver {Silver} | gorm {(GormSlain ? "slain" : "alive")} {MinutesAndSeconds(GormFightSeconds)} | ticks {Ticks} | room {Room ?? "-"}{Skeletons}");
+
+    private string Skeletons => SkeletonsKilled == 0 ? string.Empty : string.Create(CultureInfo.InvariantCulture, $" | skeletons {SkeletonsKilled}");
 
     /// <summary>The fight against Gorm as minutes:seconds, e.g. "1:23" (0:00 if it never began).</summary>
     public string GormFightTime => MinutesAndSeconds(GormFightSeconds);

@@ -56,7 +56,7 @@ public sealed partial class GameWorld
                 if (victim is not null)
                 {
                     victim.TakeDamage(projectile.Damage, _events);
-                    _events.Add(new ProjectileHitPlayer(projectile.Id, victim.Id, point));
+                    _events.Add(new ProjectileHitPlayer(projectile.Id, victim.Id, point) { Kind = projectile.Kind });
                     projectile.Position = point;
                     projectile.IsGone = true;
                 }

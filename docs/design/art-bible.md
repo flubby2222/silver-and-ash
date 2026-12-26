@@ -296,7 +296,7 @@ Maßstab laut Art-Bible: der Ghul aus Probestück 3; seither angenommen sind sta
 
 | Nr. | Punkt | Grenze | Quelle | Messung | Bestand (nachgemessen) |
 |---|---|---|---|---|---|
-| G1 | Dreiecke, normaler Gegner | Richtwert: 800 bis 1 200 | „Regeln für Modelle“ | `blender --background --python tools/models/dreiecke_zaehlen.py -- <glb>` | Ghul 1 024, starker Ghul 1 096, **Fledermaus 680**, **Armbrust-Skelett 1 286** (beide außerhalb, siehe PR-Text) |
+| G1 | Dreiecke, normaler Gegner | Richtwert: 800 bis 1 200 | „Regeln für Modelle“ | `blender --background --python tools/models/dreiecke_zaehlen.py -- <glb>` | Ghul 1 024, starker Ghul 1 096, **Fledermaus 680**, **Armbrust-Skelett 1 288** (beide außerhalb, siehe PR-Text) |
 | G2 | Dreiecke, großer Gegner und Boss | Richtwert: 2 000 bis 4 000 | „Regeln für Modelle“ | wie G1 | Gorm 2 400, Gruftwächter 2 992 |
 | G3 | Etwa ein Viertel der Dreiecke in Kopf und Hände | „etwa ein Viertel“ | „Regeln für Modelle“ | `dreiecke_zaehlen.py` mit Gruppen nach Namensanfang (`… -- figur.glb head hand`) | nicht nachgemessen |
 | G4 | Textur: eine je Figur, 128 × 128, höchstens 32 Farben | Richtwert: ja | „Regeln für Modelle“ | `textur_pruefen.py <png> --groesse 128 --max-farben 32` | alle Gegner 128 × 128; **Gorm hat drei Texturen** (`gorm_body`, `gorm_body_phase2`, `gorm_limbs`); **Armbrust-Skelett und Gruftwächter haben je zwei** (`*_rest`, `*_announce`) |
