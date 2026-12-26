@@ -428,6 +428,65 @@ public class MapTravelTests
     }
 
     [Fact]
+    public void The_teleporter_under_the_feet_is_refused_although_another_one_is_free()
+    {
+        static GameWorld OnTeleporterOne()
+        {
+            var world = HallWorld();
+            Run(world, Forward, 240, () => world.Teleporters[1].IsUnlocked);
+            world.Tick(OpenMap);
+            return world;
+        }
+
+        var there = OnTeleporterOne();
+        Assert.Equal(MapTravelBlock.None, there.MapTravelBlockOf(there.Player));
+        Assert.Equal(TravelState.Here, there.MapTravelChoices(there.Player).Single(choice => choice.Teleporter.Id == 1).State);
+        AssertRefused(OnTeleporterOne, 1);
+
+        AssertTravels(there, 0);
+    }
+
+    // OpenArena with a wall in the combat room: its ghoul never sees anybody, and the room stays sealed behind a player
+    // who walks out again. So neither the player's own room nor a hunt refuses anything, only the destination does -
+    // the way another player's fight seals it in co-op.
+    private const string HiddenArena = "#####\n#.P.#\n#...#\n#...#\n#...#\n#####\n#.G.#\n#####";
+
+    private static GameWorld OutOfTheSealedRoomAgain()
+    {
+        PlacedRoom[] rooms =
+        [
+            new(0, RoomKind.Start, "start", 0, 1, 5, 2, 0, Rows(1, 2, 3), [], []),
+            new(1, RoomKind.Combat, "middle", 0, 3, 5, 4, 1, [.. Rows(3, 4, 3), .. Rows(6, 6, 3)], [(2, 6)], []),
+        ];
+        TeleporterPlan[] teleporters = [new(2, 1, 0, TeleporterSite.Start), new(2, 3, 1, TeleporterSite.BossGate) { Facing = new Vector2(0f, -1f) }];
+        var level = LevelParser.Parse(HiddenArena);
+        var world = new GameWorld(level, 1, Balance.Default, [], rooms, teleporters: teleporters);
+        Run(world, Forward, 240, () => world.Teleporters[1].IsUnlocked);
+        Run(world, Forward with { Move = new Vector2(0f, -1f) }, 240, () => world.Player.Position.Z < level.CellCenter(2, 2).Z);
+        Run(world, PlayerInput.None, 30);   // coming to a halt
+        Assert.True(world.Rooms[1].IsSealed);
+        Assert.Null(world.TeleporterUnder(world.Player));
+        world.Tick(OpenMap);
+        return world;
+    }
+
+    [Fact]
+    public void A_destination_in_a_sealed_room_is_refused_to_a_player_outside_of_it()
+    {
+        var outside = OutOfTheSealedRoomAgain();
+        Assert.Equal(MapTravelBlock.None, outside.MapTravelBlockOf(outside.Player));
+        Assert.Equal(TravelState.Sealed, outside.MapTravelChoices(outside.Player).Single(choice => choice.Teleporter.Id == 1).State);
+        AssertRefused(OutOfTheSealedRoomAgain, 1);
+
+        // Counter-check: the free destination works, and the sealed one does once its room is cleared.
+        var cleared = OutOfTheSealedRoomAgain();
+        cleared.Ghouls[0].TakeDamage(10_000, []);
+        Run(cleared, PlayerInput.None, 60, () => !cleared.Rooms[1].IsSealed);
+        AssertTravels(cleared, 1);
+        AssertTravels(outside, 0);
+    }
+
+    [Fact]
     public void An_attack_in_the_travel_tick_happens_here_and_the_journey_is_refused()
     {
         var asked = PastTheTeleporters();
