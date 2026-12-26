@@ -134,6 +134,69 @@ Seit #1514 umkreist der Bot `fight` sein Ziel, weicht angesagten Angriffen und G
 
 **Beim Deuten:** Der Bot reagiert ohne Verzögerung und kennt Reichweiten und Zeiten genau. Seine Siegquote ist damit keine untere Schranke mehr für das, was ein Mensch schafft; sie zeigt, was mit sauberem Ausweichen möglich ist. Er hält Ghule auch dadurch auf Abstand, dass er schneller ist als sie (6 gegen 5 m/s).
 
+### Zwischenschritt – 26.12.2026 (#1087, Konter, vorläufig)
+
+**Anlass:** Ein aufgeladener Nahkampfschlag im letzten Augenblick vor einem angekündigten Angriff bricht ihn ab und schleudert den Gegner zurück. Nach dem Urteil des Menschen vom selben Tag ist der Zeitraum eng, dafür gibt es keinen Zufall und keine Wartezeit; ein Stern in den Augen zeigt ihn an.
+
+| Wert (neu) | Stand | Bedeutung |
+|---|---|---|
+| `counter.window` | 0,3 s | so lang vor dem Angriff gelingt der Konter; der Stern blitzt auf, wenn es beginnt |
+| `counter.minCharge` | 0,5 | ab dieser Aufladung gelingt er im Fenster immer, darunter nie |
+| `counter.knockback` | 3 m | Flug des Ghuls beim Konter, mit jeder Nahkampfwaffe; andere Gegner mal ihrem Faktor (Fledermaus 4,5 m) |
+| `counter.knockbackTime` | 0,25 s | Dauer des Flugs, wie bei der Keule |
+| `weight.heavyKnockbackMax` | 0,25 | schwere Gegner nehmen von jedem Schub höchstens ein Viertel (0,75 m beim Konter) |
+| `cryptWarden.knockbackFactor` | 1 | der Gruftwächter bekommt erstmals einen Rückstoß, aber nur beim Konter; der Höchstwert für schwere Gegner macht daraus ein Viertel |
+
+Alle Werte sind **vorläufig**, kein vorhandener Wert ist geändert. Bei der voll aufgeladenen Keule bleibt ihr eigener Schub (6 m), weil er der größere ist.
+
+**Messung im Zweikampf** (`dotnet run tools/counter-duel.cs`): Ein stehender Spieler ohne Ausweichen kämpft gegen einen Gegner.
+
+*Wie oft gelingt der Konter?* Anteil Konter je Treffer, 10 Kämpfe zu 60 s je Zelle gegen unsterbliche Gegner, jeder Schlag um 0,04 s gestreut. „Blind“ lädt immer nur halb und schlägt sofort, ohne auf den Stern zu achten, einmal in gleichmäßigem, einmal in ungleichmäßigem Takt (Pausen bis 0,5 s). „Stern +0,20“ hält den Schlag geladen und lässt 0,20 s nach dem Stern los. Die drei rechten Spalten rechnen 0,05 s für Bildschirm und Maus dazu (`--lag 0.05`).
+
+| Gegner, Waffe | blind, gleichmäßig | blind, ungleichmäßig | Stern +0,20 | +0,25 | +0,30 | +0,20 mit Aufschlag | +0,25 mit Aufschlag | +0,30 mit Aufschlag |
+|---|---|---|---|---|---|---|---|---|
+| Ghul, Silberklinge | 25 % | 10 % | 99 % | 89 % | 55 % | 89 % | 55 % | 14 % |
+| Ghul, Keule | 0 % | 1 % | 99 % | 88 % | 55 % | 88 % | 55 % | 13 % |
+| Ghul, Jagdaxt | 19 % | 42 % | 100 % | 89 % | 55 % | 89 % | 55 % | 13 % |
+| Ghul, Peitsche | 24 % | 32 % | 100 % | 90 % | 55 % | 90 % | 55 % | 13 % |
+| Ghul-Variante, Silberklinge | 17 % | 27 % | 99 % | 89 % | 55 % | 89 % | 55 % | 13 % |
+| Ghul-Variante, Keule | 93 % | 46 % | 99 % | 89 % | 54 % | 89 % | 54 % | 12 % |
+| Ghul-Variante, Jagdaxt | 25 % | 28 % | 99 % | 89 % | 55 % | 89 % | 55 % | 14 % |
+| Ghul-Variante, Peitsche | 35 % | 30 % | 100 % | 90 % | 55 % | 90 % | 55 % | 13 % |
+| Gruftwächter, Silberklinge | 14 % | 8 % | 99 % | 90 % | 56 % | 90 % | 56 % | 14 % |
+| Gruftwächter, Keule | 12 % | 16 % | 100 % | 91 % | 58 % | 91 % | 58 % | 14 % |
+| Gruftwächter, Jagdaxt | 11 % | 13 % | 100 % | 91 % | 56 % | 91 % | 56 % | 14 % |
+| Gruftwächter, Peitsche | 20 % | 13 % | 100 % | 90 % | 56 % | 90 % | 56 % | 14 % |
+
+- **Warum 0,3 s:** Wer 0,25 s nach dem Stern loslässt, trifft mit Bildschirm und Maus in gut der Hälfte der Fälle, mit 0,20 s in neun von zehn. Mit einem Fenster von 0,25 s waren es ohne den Aufschlag schon nur 54 bis 58 %, mit ihm wären es 12 bis 14 %.
+- **Ungeladenes Schnellschlagen kontert nie.** Blind mit halber Aufladung gelingt in ungleichmäßigem Takt zwischen 1 und 46 % der Schläge, gegen den Gruftwächter 8 bis 16 %.
+- **Für die Balancing-Runde (#1088):** Ein völlig gleichmäßiger Takt fällt in einzelnen Paarungen mit dem des Gegners zusammen und kontert dann bis zu 93 % der Schläge (Ghul-Variante mit Keule). Welche Paarung das trifft, hängt an wenigen Ticks: Seit der Gegner erst beim Ankommen der Waffe losfliegt, sind es andere als vorher. Das gilt für lange Kämpfe; ein echter Ghul stirbt nach ein bis zwei Treffern.
+
+*Was bringt er im Kampf?* Sekunden bis zum Tod / erlittene Treffer / Konter je Kampf, 10 Zweikämpfe je Zelle. „Schnell“ schlägt ohne Aufladung, „halb“ mit halber, „voll“ mit voller Aufladung, sobald der Gegner in Reichweite ist; „Stern“ hält den Schlag und lässt 0,20 s nach dem Stern los. Auch ein Konter, der tötet, zählt mit.
+
+| Gegner, Waffe | schnell | halb | voll | Stern |
+|---|---|---|---|---|
+| Ghul, Silberklinge | 1,9 s / 1 / 0 | 2,0 s / 0 / 1 | 2,5 s / 1 / 0 | 3,4 s / 0 / 2 |
+| Ghul, Keule | 1,8 s / 0 / 0 | 1,2 s / 0 / 0 | 1,2 s / 0 / 0 | 1,7 s / 0 / 1 |
+| Ghul, Jagdaxt | 1,9 s / 1 / 0 | 1,1 s / 0 / 0 | 1,2 s / 0 / 0 | 1,7 s / 0 / 1 |
+| Ghul, Peitsche | 1,8 s / 1 / 0 | 1,8 s / 1 / 0 | 2,8 s / 1 / 0 | 4,3 s / 1 / 2 |
+| Ghul-Variante, Silberklinge | 3,6 s / 2 / 0 | 3,8 s / 1 / 1 | 5,3 s / 4 / 0 | 8,7 s / 3 / 4 |
+| Ghul-Variante, Keule | 3,8 s / 1 / 0 | 3,5 s / 1 / 0 | 4,3 s / 2 / 0 | 6,5 s / 2 / 3 |
+| Ghul-Variante, Jagdaxt | 3,5 s / 2 / 0 | 2,5 s / 1 / 0 | 3,3 s / 2 / 0 | 4,0 s / 1 / 2 |
+| Ghul-Variante, Peitsche | 4,0 s / 3 / 0 | 4,2 s / 3 / 0 | 4,5 s / 2 / 1 | 6,8 s / 2 / 3 |
+| Gruftwächter, Silberklinge | 35,2 s / 12 / 0 | 48,9 s / 14,9 / 3,1 | 57,6 s / 21 / 0 | 109,3 s / 7 / 38 |
+| Gruftwächter, Keule | 37,9 s / 13 / 0 | 48,6 s / 10 / 8 | 64,1 s / 17 / 6 | 106,3 s / 9 / 30 |
+| Gruftwächter, Jagdaxt | 34,0 s / 12 / 0 | 37,6 s / 13 / 0 | 39,8 s / 10 / 5 | 53,9 s / 3 / 19 |
+| Gruftwächter, Peitsche | 44,3 s / 16 / 0 | 52,8 s / 11 / 6,5 | 58,2 s / 15 / 7 | 99,2 s / 0 / 34 |
+
+- **Der Konter spart Treffer, nicht Zeit.** Wer beim Gruftwächter nur auf den Stern schlägt, braucht rund anderthalb- bis dreimal so lang wie mit schnellen Schlägen; er nimmt dafür mit Klinge und Keule 5 und 4 Treffer weniger, mit der Jagdaxt 3 statt 12 und mit der Peitsche keinen.
+- **Beim Ghul lohnt er sich nur mit der Klinge** (kein Treffer statt einem); mit Keule und Jagdaxt tötet ihn schon der erste volle Schlag, auch außerhalb des Fensters.
+- **Ohne Konter bleibt beim Gruftwächter alles wie vorher** (Entscheidung der Leitung vom 26.12.2026, vorläufig): Kein Schlag schiebt ihn, auch nicht die voll aufgeladene Keule.
+
+**Taumelzeit** (`tools/stagger-uptime.cs`), gegenüber der Messung zu #1086: Beim Ghul ändert sich nur die Peitsche, bei halber Aufladung 16 % → 67,1 %, bei drei Vierteln 16,7 % → 17,3 %, bei voller 16,8 % → 27,2 %. Halb aufgeladen fällt der völlig gleichmäßige Takt dieser Messung fast immer ins Fenster (48,4 Taumeln auf 48,7 Schläge je Minute), und ein Konter hält sich nicht an die Schonzeit. Bevor der Gegner erst beim Ankommen der Waffe losflog, waren es bei halber Aufladung 23,5 %. Mit 0,04 s Streuung kontert dieselbe Paarung im Zweikampf nur 24 % der Schläge; für #1088 bleibt das zu prüfen. Gorm und die anderen Waffen: gleiche Zahlen.
+
+**Report und Bot-Läufe** (Stand der ersten Fassung, nicht wiederholt): Der Balance-Report war vorher und nachher gleich (200 Seeds); er rechnet keine Trefferzustände ein. Der Bot lädt nicht gezielt auf, seine Läufe sagen also nichts über den Konter; dafür ist der Zweikampf da.
+
 ### Zwischenschritt – 26.12.2026 (#1086, Taumeln durch aufgeladene Schläge, vorläufig)
 
 **Anlass:** Aufladen soll sich lohnen. Ein aufgeladener Nahkampfschlag bringt den Getroffenen kurz ins Taumeln, mit der Aufladung als Chance (Mensch: „Die chance auf Taumeln steigt linear mit aufladen des schlags“). Eine Schonzeit danach verhindert, dass ein Gegner dauerhaft festgehalten wird.

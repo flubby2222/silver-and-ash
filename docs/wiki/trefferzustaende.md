@@ -2,7 +2,7 @@
 
 Was mit einem Gegner (oder dem Spieler) passiert, wenn ein Schlag trifft, abgesehen vom Schaden: betäubt, zurückgeschleudert, herangezogen, ins Taumeln gebracht. Der Entwurf dazu steht in [docs/design/trefferzustaende.md](../design/trefferzustaende.md); diese Seite beschreibt, wie es **heute im Spiel** ist, und trennt davon streng, was nur **geplant** ist.
 
-Stand der Prüfung: 2026-12-14, `main` bei `fe75387f`; Hit-Stop und Kamerawackeln 2026-12-24; Taumeln 2026-12-26. Schreibweise: Werte stehen mit ihrem Schlüssel in [assets/balance.json](../../assets/balance.json) (`balance:…`), nicht mit Zahl; die Zahl ändert sich beim Balancing. Wo eine Zahl steht, ist sie der Stand vom genannten Tag.
+Stand der Prüfung: 2026-12-14, `main` bei `fe75387f`; Hit-Stop und Kamerawackeln 2026-12-24; Taumeln und Konter 2026-12-26. Schreibweise: Werte stehen mit ihrem Schlüssel in [assets/balance.json](../../assets/balance.json) (`balance:…`), nicht mit Zahl; die Zahl ändert sich beim Balancing. Wo eine Zahl steht, ist sie der Stand vom genannten Tag.
 
 ## Überblick
 
@@ -10,10 +10,10 @@ Stand der Prüfung: 2026-12-14, `main` bei `fe75387f`; Hit-Stop und Kamerawackel
 | --- | --- | --- | --- |
 | Stun (Betäubung) | ja | zufälliger Waffeneffekt | Ghul, Fledermaus, Armbrust-Skelett, Gruftwächter; Gorm wird nur langsamer |
 | Taumeln | ja (noch ohne Bild und Ton) | aufgeladener Nahkampfschlag, Chance = Aufladung | alle Gegner, Gorm kürzer |
-| Zurückschleudern | ja | Keule (Aufladung zählt) | Ghul, Fledermaus, Armbrust-Skelett, Ghul-Variante; nicht Gorm, nicht Gruftwächter |
-| Heranziehen | ja | Peitsche | wie Zurückschleudern (gleiche Klasse `Knockback`) |
+| Zurückschleudern | ja | Keule (Aufladung zählt), Konter | alle Gegner außer Gorm; schwere höchstens ein Viertel, Gruftwächter und Armbrust-Skelett nur beim Konter |
+| Heranziehen | ja | Peitsche | Ghul, Fledermaus, Ghul-Variante, Armbrust-Skelett; nicht Gorm, nicht Gruftwächter (gleiche Klasse `Knockback`) |
 | Spieler wird herangezogen | ja | Gorms Haken | Spieler |
-| Konter | **nein, geplant** | Taumeln beim Ausholen | alle Gegner außer Gorm (Plan) |
+| Konter | ja (Stern in den Augen; der Treffer selbst noch ohne eigenes Bild und Ton) | aufgeladener Nahkampfschlag im kurzen Fenster vor dem Angriff | alle Gegner außer Gorm |
 | Wandschaden beim Schleudern | **nein, geplant** | Aufprall | zurückgeschleuderte Gegner (Plan) |
 
 ## Heute im Spiel
@@ -44,11 +44,11 @@ Kurz anhalten kann ihn nur das Taumeln.
 
 ### Taumeln (aufgeladene Schläge)
 
-Issue #1086, alle Werte vorläufig. Regel in [Stagger.cs](../../src/SilverAndAsh.Core/Gameplay/Stagger.cs), ausgelöst in `StaggerStruck` von [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs).
+Issue #1086, alle Werte vorläufig. Regel in [Stagger.cs](../../src/SilverAndAsh.Core/Gameplay/Stagger.cs), gewürfelt in `Staggers`, begonnen in `StartStaggers` von [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs).
 
 - **Auslöser:** ein Nahkampfschlag mit Klinge, Keule, Jagdaxt oder Peitsche. Die Chance ist die Aufladung des Schlags: 0 % ohne, 100 % voll, dazwischen linear. Gewürfelt wird mit einem eigenen Zufallsstrom (`SeedStream.Stagger`), genau einmal je getroffenem, noch lebendem Gegner. Fernwaffen, Waffeneffekte und die Combo lösen kein Taumeln aus.
-- **Wirkung:** Der Gegner steht und beginnt nichts Neues, weder einen Angriff noch den Lichtring. Was er schon begonnen hat (Ausholen, Lichtring, Spucken, Kreischen und Sturzflug, Gorms Angriffe und Pausen), läuft weiter; ob ein Taumeln beim Ausholen den Angriff abbricht, regelt Issue #1087. Die Fledermaus hängt still in der Luft, auch beim Steigen nach einem Sturzflug. Das Armbrust-Skelett geht und flieht nicht und fängt nicht an zu spannen; ein begonnenes Spannen läuft bis zum Schuss weiter. Kommt ihm ein Spieler zu nahe, nimmt es die Armbrust wie sonst herunter, rennt aber erst nach dem Taumeln los ([CrossbowSkeleton.cs](../../src/SilverAndAsh.Core/Gameplay/CrossbowSkeleton.cs)).
-- **Dauer und Schonzeit** je Gewichtsklasse. In der Schonzeit und während des Taumelns löst nichts ein neues aus; sie beginnt, wenn das Taumeln endet.
+- **Wirkung:** Der Gegner steht und beginnt nichts Neues, weder einen Angriff noch den Lichtring. Was er schon begonnen hat (Ausholen, Lichtring, Spucken, Kreischen und Sturzflug, Gorms Angriffe und Pausen), hält das Taumeln selbst nicht auf; einen angekündigten Angriff bricht der *Konter* ab (nächster Abschnitt). Die Fledermaus hängt still in der Luft, auch beim Steigen nach einem Sturzflug. Das Armbrust-Skelett geht und flieht nicht und fängt nicht an zu spannen; ein begonnenes Spannen läuft bis zum Schuss weiter. Kommt ihm ein Spieler zu nahe, nimmt es die Armbrust wie sonst herunter, rennt aber erst nach dem Taumeln los ([CrossbowSkeleton.cs](../../src/SilverAndAsh.Core/Gameplay/CrossbowSkeleton.cs)).
+- **Dauer und Schonzeit** je Gewichtsklasse. In der Schonzeit und während des Taumelns löst nichts ein neues aus, außer einem *Konter*; sie beginnt, wenn das Taumeln endet.
 
 | Klasse | Gegner | Dauer | Schonzeit |
 | --- | --- | --- | --- |
@@ -61,17 +61,43 @@ Issue #1086, alle Werte vorläufig. Regel in [Stagger.cs](../../src/SilverAndAsh
 - **Neben dem Stun:** Beide sind unabhängig. Ein Stun hält weiter seine volle Zeit und bricht ein Ausholen ab, auch bei einem taumelnden Gegner.
 - **Ereignis:** `EnemyStaggered` (Gegner, Spieler, Waffe, Ort), einmal je Taumeln. Bild (Issue #1089) und Ton hängen noch nicht daran.
 
+### Konter (Schlag im letzten Augenblick)
+
+Issue #1087, alle Werte vorläufig. Was einen Schlag zum Konter macht, steht in genau einer Methode: `Counters` in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs). Abgebrochen wird über `BreakOffAttack` in [IEnemy.cs](../../src/SilverAndAsh.Core/Gameplay/IEnemy.cs); was danach geschieht, steht in [GameWorld.Counter.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Counter.cs).
+
+- **Fenster:** die letzten `balance:counter.window` Sekunden (Stand: 0.3 s) vor dem angekündigten Angriff ([CounterWindow.cs](../../src/SilverAndAsh.Core/Gameplay/CounterWindow.cs)). Der letzte Schlag, der zählt, kommt im selben Tick wie der Angriff. Davor und danach ist ein Treffer ein gewöhnlicher Treffer und bricht nichts ab.
+- **Aufladung:** ab `balance:counter.minCharge` (Stand: die Hälfte) gelingt der Konter im Fenster immer, darunter nie. Gewürfelt wird nicht. Nur Nahkampf; Fernwaffen und die Combo kontern nicht.
+- **Keine Wartezeit:** Ein Konter gelingt auch in der Schonzeit eines früheren Taumelns und mehrmals hintereinander, sobald der Gegner neu ankündigt.
+- **Stern:** Genau wenn das Fenster öffnet, blitzt in den Augen des Gegners ein Stern auf ([CounterStar.cs](../../src/SilverAndAsh.Core/Presentation/CounterStar.cs), gezeichnet von [CounterStarView.cs](../../src/SilverAndAsh.Game/Rendering/CounterStarView.cs)). Er springt auf volle Größe und schrumpft in harten Stufen, bis das Fenster schließt. Bild und Regel fragen dasselbe `CounterWindow` ab. Das rote Leuchten davor gibt es nicht mehr ([Archiv](../../design/archiv/code/konter-augen-1087/LIESMICH.md)).
+- **Wirkung:** Das Loslassen entscheidet: In diesem Tick bricht der Angriff ab und kommt nicht mehr. Der Gegner steht, bis die Waffe im Bild ankommt (`SwingTiming`, dieselbe Quelle wie im Bild; Stand: Keule 4, Jagdaxt 8, Silberklinge 9, Peitsche 15 Ticks). Bis dahin verletzen ihn andere Treffer, verschieben ihn aber nicht; stirbt er vorher an etwas anderem, fliegt er nicht, und `CounterLanded` entfällt. Dann fliegt er vom Angreifer weg und taumelt nach der Landung seine volle Zeit. Danach kündigt er neu an, mit voller Vorwarnzeit.
+
+| Gegner | Was abbricht | Flug (Stand) |
+| --- | --- | --- |
+| Ghul | Ausholen | 3 m |
+| Ghul-Variante | Ausholen | 0.75 m |
+| Fledermaus | die Ankündigung des Spuckens; Kreischen und Sturzflug laufen weiter und zeigen keinen Stern (vorläufig) | 4.5 m |
+| Armbrust-Skelett | Spannen und Zielen (`CrossbowSkeletonBrokeOff`) | 0.75 m, mit der voll aufgeladenen Keule 1.5 m |
+| Gruftwächter | Ausholen und Lichtring (`CryptWardenRingBroken`) | 0.75 m, mit der voll aufgeladenen Keule 1.5 m |
+| Gorm | nichts: Er taumelt nur, sein Angriff läuft weiter, kein Stern | keiner |
+
+- **Weite:** `balance:counter.knockback` (Stand: 3 m) in `balance:counter.knockbackTime` (Stand: 0.25 s), für alle Nahkampfwaffen gleich, mal Faktor des Gegners. Stößt die Waffe selbst weiter (die voll aufgeladene Keule: 6 m), gilt ihr Wert mit ihrer Dauer; beides addiert sich nicht. Wände halten den Flug auf.
+- **Peitsche:** Beim Konter schleudert sie den Gegner erst weg und zieht ihn heran, sobald der Flug vorbei ist (`PullTheHurled`); `MeleePulled` kommt dann erst in diesem Tick. Wen sie sonst nicht zieht (Gruftwächter), den schleudert sie nur.
+- **Tödlicher Konter:** Ob das Fenster offen ist und die Aufladung reicht, zählt vor dem Schaden. Stirbt der Gegner an diesem Schlag, kommen beide Ereignisse trotzdem: `EnemyCountered` nach Treffer und Tod, ohne `EnemyStaggered`, und `CounterLanded`, wenn die Waffe ankommt. Es gibt dann keinen Flug, kein Taumeln und kein Heranziehen.
+- **Ereignisse:** `EnemyCountered` (Gegner, Spieler, Waffe, Ort) beim Loslassen, einmal je Konter, direkt nach `EnemyStaggered`. `CounterLanded` (dazu Treffpunkt und Flugrichtung) in dem Tick, in dem die Waffe ankommt und der Flug beginnt.
+
 ### Zurückschleudern
 
-- Klasse `Knockback` ([Knockback.cs](../../src/SilverAndAsh.Core/Gameplay/Knockback.cs)): Der Gegner gleitet vom Angreifer weg (Richtung vom Angreifer zum Gegner, `KnockBack` in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs)) und tut währenddessen nichts anderes. Ein Ausholen des Ghuls wartet währenddessen nur und wird nicht abgebrochen ([Ghoul.cs](../../src/SilverAndAsh.Core/Gameplay/Ghoul.cs)).
-- Die Strecke ist die der Waffe mal ein Faktor je Gegner. Nur die Keule schleudert: `balance:club.knockback` (ohne Aufladung) und `balance:club.chargedKnockback` (voll aufgeladen), Dauer `balance:club.knockbackTime`; dazwischen wird nach Aufladung linear gemischt (`KnockbackAt` in [Balance.cs](../../src/SilverAndAsh.Core/Balance.cs)). Stand: 1.5 m, 6 m, 0.25 s. Klinge und Jagdaxt haben 0 (`balance:blade.knockback`, `balance:huntersAxe.knockback`), die Peitsche schleudert nicht, sondern zieht heran.
-- Faktor je Gegner: `balance:ghoul.knockbackFactor` (Stand: 1), `balance:bat.knockbackFactor` (Stand: 1.5, die Fledermaus fliegt weiter), `balance:crossbowSkeleton.knockbackFactor` (Stand: 1.2, leichte Knochen), `balance:variants.ghoul.knockbackFactor` (Stand: 0.25, die schwere Ghul-Variante). Der Faktor der Variante wird mit dem des Ghuls malgenommen (1 mal 0.25; [Ghoul.cs](../../src/SilverAndAsh.Core/Gameplay/Ghoul.cs)); ändert sich der Ghul-Faktor, ändert sich auch der der Variante.
-- Ohne Zurückschleudern (`Knockback => null`): Gorm ([Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs)) und Gruftwächter ([CryptWarden.cs](../../src/SilverAndAsh.Core/Gameplay/CryptWarden.cs)).
+- Klasse `Knockback` ([Knockback.cs](../../src/SilverAndAsh.Core/Gameplay/Knockback.cs)): Der Gegner gleitet vom Angreifer weg (Richtung vom Angreifer zum Gegner, `KnockBack` in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs)) und tut währenddessen nichts anderes. Ein Schub allein bricht keinen Angriff ab: Das Ausholen des Ghuls wartet währenddessen ([Ghoul.cs](../../src/SilverAndAsh.Core/Gameplay/Ghoul.cs)).
+- Die Strecke ist die der Waffe mal ein Faktor je Gegner. Von selbst schleudert nur die Keule (jede Nahkampfwaffe beim Konter, siehe oben): `balance:club.knockback` (ohne Aufladung) und `balance:club.chargedKnockback` (voll aufgeladen), Dauer `balance:club.knockbackTime`; dazwischen wird nach Aufladung linear gemischt (`KnockbackAt` in [Balance.cs](../../src/SilverAndAsh.Core/Balance.cs)). Stand: 1.5 m, 6 m, 0.25 s. Klinge und Jagdaxt haben 0 (`balance:blade.knockback`, `balance:huntersAxe.knockback`), die Peitsche schleudert nicht, sondern zieht heran.
+- Faktor je Gegner: `balance:ghoul.knockbackFactor` (Stand: 1), `balance:bat.knockbackFactor` (Stand: 1.5, die Fledermaus fliegt weiter), `balance:variants.ghoul.knockbackFactor` (Stand: 0.25, die schwere Ghul-Variante), `balance:crossbowSkeleton.knockbackFactor` (Stand: 1). Der Faktor der Variante wird mit dem des Ghuls malgenommen (1 mal 0.25; [Ghoul.cs](../../src/SilverAndAsh.Core/Gameplay/Ghoul.cs)); ändert sich der Ghul-Faktor, ändert sich auch der der Variante. Gruftwächter: `balance:cryptWarden.knockbackFactor` (Stand: 1); er und das Skelett sind begrenzt durch die nächste Regel.
+- **Schwere Gegner** (`Heavy` in [WeightClass.cs](../../src/SilverAndAsh.Core/Gameplay/WeightClass.cs)) nehmen von jedem Schub höchstens den Anteil `balance:weight.heavyKnockbackMax` (Stand: 0.25), egal welchen Faktor sie selbst haben (`WeightBalance.KnockbackMax` in [Balance.cs](../../src/SilverAndAsh.Core/Balance.cs)). Ein neuer schwerer Gegner fliegt damit von selbst kurz.
+- **Gruftwächter und Armbrust-Skelett:** Nur ein Konter schiebt sie (vorläufig; `OnlyCountersMoveIt` in [IEnemy.cs](../../src/SilverAndAsh.Core/Gameplay/IEnemy.cs)). Ohne Konter stehen sie fest, auch gegen die voll aufgeladene Keule. Das Skelett zieht die Peitsche trotzdem immer heran (`CanBePulled` ebenda): Es flieht und schießt aus der Ferne, das Heranziehen ist die Antwort darauf.
+- Ohne Zurückschleudern (`Knockback => null`): Gorm ([Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs)).
 - Die Spielwelt ruft es aus `StrikeWithMelee` heraus auf (`KnockBack` in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs)).
 
 ### Heranziehen (Peitsche)
 
-Die Peitsche zieht Gegner (ohne den Faktor je Gegner: die schwere Variante wird voll herangezogen, `PullIn` nutzt `Knockback.Start`, nicht `Blow`) bis `balance:whip.pullTo` vor den Schwinger (Stand: 1.5 m; wer näher steht, bleibt), in `balance:whip.knockbackTime` (Stand: 0.3 s). Dieselbe Klasse `Knockback` trägt die Bewegung; der Weg wird in `PullIn` und `PullPath` berechnet ([GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs)), das Ereignis heißt `MeleePulled` (Klang: [SoundCues.cs](../../src/SilverAndAsh.Core/Audio/SoundCues.cs)).
+Die Peitsche zieht Gegner (ohne den Faktor je Gegner: die schwere Variante wird voll herangezogen, `PullIn` nutzt `Knockback.Start`, nicht `Blow`) bis `balance:whip.pullTo` vor den Schwinger (Stand: 1.5 m; wer näher steht, bleibt), in `balance:whip.knockbackTime` (Stand: 0.3 s). Dieselbe Klasse `Knockback` trägt die Bewegung; der Weg wird in `PullIn` und `PullPath` berechnet ([GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs)), der Gruftwächter bleibt stehen (`OnlyCountersMoveIt` in [IEnemy.cs](../../src/SilverAndAsh.Core/Gameplay/IEnemy.cs)); das Ereignis heißt `MeleePulled` (Klang: [SoundCues.cs](../../src/SilverAndAsh.Core/Audio/SoundCues.cs)).
 
 ### Spieler wird gezogen und Gorms Zustände
 
@@ -83,7 +109,7 @@ Die Peitsche zieht Gegner (ohne den Faktor je Gegner: die schwere Variante wird 
 
 ### Klingen-Parade ist etwas anderes
 
-Das Ausrüstungsstück Parry Shield (im Code `BladeParry`, Issue #196) löst keinen Trefferzustand aus: Ein Schwung mit ihm zerschlägt Blutbolzen im Kegel der Waffe ([ItemEffects.cs](../../src/SilverAndAsh.Core/Gameplay/ItemEffects.cs)). Es hat mit der geplanten Parade/dem Konter nichts zu tun.
+Das Ausrüstungsstück Parry Shield (im Code `BladeParry`, Issue #196) löst keinen Trefferzustand aus: Ein Schwung mit ihm zerschlägt Blutbolzen im Kegel der Waffe ([ItemEffects.cs](../../src/SilverAndAsh.Core/Gameplay/ItemEffects.cs)). Es hat mit dem Konter nichts zu tun.
 
 ### Nur Darstellung: Hit-Stop
 
@@ -118,15 +144,10 @@ Gorm, der starke Ghul und das Armbrust-Skelett (#334) beben bei jedem Waffentref
 
 ## Geplant, nicht im Spiel
 
-Quelle: Ergebnis-Kommentar des Grillings "Cluster A (Trefferzustände)", 2026-12-14, an [Issue #1086](https://github.com/flubby2222/silver-and-ash/issues/1086). Alles vorläufig bis zum Spieltest; alle Zeiten und Strecken sollen in `balance.json` stehen und später verstellbar sein. Es ist **nichts davon im Code nachweisbar** (kein Konter, kein Wandschaden in `src/`). Das Taumeln aus demselben Plan ist seit Issue #1086 im Spiel, siehe oben.
+Quelle: Ergebnis-Kommentar des Grillings "Cluster A (Trefferzustände)", 2026-12-14, an [Issue #1086](https://github.com/flubby2222/silver-and-ash/issues/1086). Alles vorläufig bis zum Spieltest; alle Zeiten und Strecken sollen in `balance.json` stehen und später verstellbar sein. Es ist **nichts davon im Code nachweisbar** (kein Wandschaden in `src/`). Das Taumeln (#1086) und der Konter (#1087, ersetzt die Parade aus #1085) aus demselben Plan sind im Spiel, siehe oben.
 
-- **Konter** (Issue #1087, ersetzt die Parade aus Issue #1085): Wer einen Gegner beim Ausholen (rote Augen) ins Taumeln bringt, bricht den Angriff ab und schleudert ihn zurück. Strecke: ein eigener Wert für alle Nahkampfwaffen, vorläufig 3 m beim Ghul; die Gegner-Faktoren gelten; bei der voll aufgeladenen Keule gilt der größere der beiden Werte. Schwere Gegner fliegen verkürzt (vorläufig ein Viertel; Deutung der Leitung, vom Menschen mit "Stimmt so" bestätigt). Gorm taumelt nur, sein Angriff läuft weiter. Zurückschleudern allein bricht keinen Angriff ab. In der Schonzeit des Taumelns gibt es keinen Konter.
 - **Gegnerklassen laut Plan**: leicht (Ghul, Fledermaus): Taumeln, Stun, Zurückschleudern, Konter. Schwer (Gruftwächter, großer Ghul, Armbrust-Skelett): Taumeln, Stun, Konter, verkürztes Zurückschleudern. Boss (Gorm): Taumeln; der Stun verlangsamt ihn nur (seit #1594 im Spiel).
 - **Wandschaden und Mitreißen** (Issue #1035): fester kleiner Schaden beim Aufprall auf Wand oder Säule; trifft der Gegner einen anderen, nehmen beide Schaden, ohne Kettenreaktion.
 - **Stun bleibt** als Statuseffekt mit dem zufälligen Waffeneffekt; seit Issue #1594 dauert er 1,5 s und verlangsamt Gorm nur, statt ihn anzuhalten.
 - **Nicht aus der Combo:** Abwechselnde Treffer lösen kein Taumeln aus. Ein Boon soll die Chance erhöhen (Issue #1595).
 - **Reihenfolge laut Plan**: #1086, #1087, #1089 (Bild für das Taumeln), #1035, #1088 (Werte prüfen), danach ein Video.
-
-Ungeprüft:
-
-- Das **Armbrust-Skelett** ist "schwer" (Mensch, 2026-12-14), fliegt beim Zurückschleudern aber weiter als ein Ghul (`balance:crossbowSkeleton.knockbackFactor`). Das verkürzte Zurückschleudern der schweren Gegner aus dem Plan gibt es für das Skelett nicht; ob es dazukommt, ist offen (Issue #1087).

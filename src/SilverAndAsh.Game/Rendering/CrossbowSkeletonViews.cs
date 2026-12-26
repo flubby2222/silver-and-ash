@@ -13,15 +13,15 @@ namespace SilverAndAsh.Game.Rendering;
 /// </summary>
 internal interface ICrossbowSkeletonView : IDisposable
 {
-    /// <summary>Draws a skeleton in <paramref name="stance"/> standing at <paramref name="position"/>, looking along <paramref name="facing"/>.</summary>
+    /// <summary>Draws a skeleton in <paramref name="stance"/> (announcing: with the star in its eyes) standing at <paramref name="position"/>, looking along <paramref name="facing"/>.</summary>
     void Draw(CrossbowSkeletonStance stance, Vector3 position, Vector3 facing);
 
     /// <summary>
     /// Draws <paramref name="skeleton"/> of the level (issue #334) with every part where <paramref name="bones"/> says, moved by
     /// <paramref name="shake"/> while it trembles (issue #1529), flashing by <paramref name="reaction"/> after a hit and by <paramref name="healFlash"/> (0..1) when a crypt warden heals it, with the tint and
-    /// the outline of its status effects.
+    /// the outline of its status effects, a star of the size <paramref name="star"/> in its eye sockets (<see cref="CounterStar"/>, 0 for none).
     /// </summary>
-    void Draw(CrossbowSkeleton skeleton, IReadOnlyList<BonePlacement> bones, HitReaction reaction, float healFlash, Vector3 shake);
+    void Draw(CrossbowSkeleton skeleton, IReadOnlyList<BonePlacement> bones, HitReaction reaction, float healFlash, Vector3 shake, float star);
 
     /// <summary>Draws one of its bolts with its middle at <paramref name="centre"/>, in flight or stuck, along <paramref name="direction"/>.</summary>
     void DrawBolt(Vector3 centre, Vector3 direction);
@@ -33,15 +33,16 @@ internal static class CrossbowSkeletonViews
     // The figure is 1.86 m high and about 1 m across with the crossbow; from the middle at half height a little more than 1.2 m.
     private const float BoundingRadius = 1.3f;
 
+    // So far in front of the face the star is drawn (metres): clear of the hands and the crossbow it aims with. Nobody comes nearer than this while it aims.
+    internal const float StarClear = 0.6f;
+
     /// <summary>
-    /// The model from <paramref name="directory"/> with the picture of the red eyes, or the placeholder if one of the
-    /// files is missing or broken (a warning in the log). Needs the window.
+    /// The model from <paramref name="directory"/>, or the placeholder if it is missing or broken (a warning in the log). Needs the window.
     /// </summary>
     public static ICrossbowSkeletonView Load(string directory, FileLog? log, LevelShader shader)
     {
         var model = TexturedModel.TryLoad(
-            Path.Combine(directory, CrossbowSkeletonLook.FileName), CrossbowSkeletonLook.Parts, log,
-            [CrossbowSkeletonLook.PictureFile(CrossbowSkeletonStance.Announce)]);
+            Path.Combine(directory, CrossbowSkeletonLook.FileName), CrossbowSkeletonLook.Parts, log);
         return model is null ? new PlaceholderCrossbowSkeletonView() : new ModelCrossbowSkeletonView(model, shader);
     }
 
@@ -58,7 +59,7 @@ internal static class CrossbowSkeletonViews
     }
 }
 
-/// <summary>The model in the pose of <see cref="CrossbowSkeletonLook.Pose"/>; while it announces, the skull wears the picture with the red eyes.</summary>
+/// <summary>The model in the pose of <see cref="CrossbowSkeletonLook.Pose"/>; the star of the counter stands before the eye sockets of the skull.</summary>
 internal sealed class ModelCrossbowSkeletonView(TexturedModel model, LevelShader shader) : ICrossbowSkeletonView
 {
     private static readonly int SkullIndex = CrossbowSkeletonLook.Parts.ToList().FindIndex(part => part.Name == CrossbowSkeletonLook.Skull);
@@ -73,12 +74,13 @@ internal sealed class ModelCrossbowSkeletonView(TexturedModel model, LevelShader
         model.Rig.Pose(_turns, ModelPlacement.Place(position, facing), _frames);
         for (var part = 0; part < _frames.Length; part++)
         {
-            model.DrawPart(part, _frames[part], alternate: part == SkullIndex && stance == CrossbowSkeletonStance.Announce ? 0 : null);
+            model.DrawPart(part, _frames[part]);
         }
+
+        CounterStarView.Draw(shader, EnemyEyes.CrossbowSkeleton, _frames[SkullIndex], stance == CrossbowSkeletonStance.Announce ? 1f : 0f, CrossbowSkeletonViews.StarClear);
     }
 
-    // The skull keeps its ordinary picture while it spans: the announcement is the movement, not red eyes (issue #334).
-    public void Draw(CrossbowSkeleton skeleton, IReadOnlyList<BonePlacement> bones, HitReaction reaction, float healFlash, Vector3 shake)
+    public void Draw(CrossbowSkeleton skeleton, IReadOnlyList<BonePlacement> bones, HitReaction reaction, float healFlash, Vector3 shake, float star)
     {
         for (var part = 0; part < bones.Count; part++)
         {
@@ -105,6 +107,12 @@ internal sealed class ModelCrossbowSkeletonView(TexturedModel model, LevelShader
         {
             shader.SetFlash(colour, 0f);
         }
+
+        // After the flash, so a hit never covers it.
+        if (bones[SkullIndex].IsThere)
+        {
+            CounterStarView.Draw(shader, EnemyEyes.CrossbowSkeleton, _frames[SkullIndex], star, CrossbowSkeletonViews.StarClear);
+        }
     }
 
     private void DrawParts(IReadOnlyList<BonePlacement> bones, Matrix4x4[] frames)
@@ -129,14 +137,15 @@ internal sealed class ModelCrossbowSkeletonView(TexturedModel model, LevelShader
     public void Dispose() => model.Dispose();
 }
 
-/// <summary>Boxes in place of the model: bones, a crossbow lowered or raised, red eyes only while announcing.</summary>
+/// <summary>Boxes in place of the model: bones, a crossbow lowered or raised, a star in the eyes while it can be countered.</summary>
 internal sealed class PlaceholderCrossbowSkeletonView : ICrossbowSkeletonView
 {
     private static readonly Color Bone = new(196, 186, 160, 255);
     private static readonly Color Wood = new(92, 64, 44, 255);
     private static readonly Color Socket = new(24, 20, 20, 255);
-    private static readonly Color Eye = new(170, 24, 24, 255);
     private static readonly Vector3 EyeSize = new(0.04f, 0.03f, 0.02f);
+    private static readonly EnemyEyes BoxEyes = new([new(-0.045f, 1.76f, 0.125f), new(0.045f, 1.76f, 0.125f)], EnemyEyes.CrossbowSkeleton.Scale);
+    private static readonly int SkullIndex = CrossbowSkeletonLook.Parts.ToList().FindIndex(part => part.Name == CrossbowSkeletonLook.Skull);
 
     public void Draw(CrossbowSkeletonStance stance, Vector3 position, Vector3 facing)
     {
@@ -152,22 +161,16 @@ internal sealed class PlaceholderCrossbowSkeletonView : ICrossbowSkeletonView
         ShadedBox.Draw(bow * body, new Vector3(0.08f, 0.08f, 0.7f), Wood);
         ShadedBox.Draw(Matrix4x4.CreateTranslation(0f, 0f, 0.3f) * bow * body, new Vector3(0.6f, 0.04f, 0.05f), Wood);
 
-        foreach (var side in new[] { -1f, 1f })
+        foreach (var eye in BoxEyes.Points)
         {
-            var eye = Matrix4x4.CreateTranslation(0.045f * side, 1.76f, 0.125f) * body;
-            if (announce)
-            {
-                ShadedBox.DrawGlowing(eye, EyeSize, Eye);
-            }
-            else
-            {
-                ShadedBox.Draw(eye, EyeSize, Socket);
-            }
+            ShadedBox.Draw(Matrix4x4.CreateTranslation(eye) * body, EyeSize, Socket);
         }
+
+        CounterStarView.Draw(null, BoxEyes, body, announce ? 1f : 0f, CrossbowSkeletonViews.StarClear);
     }
 
     // A small box at every joint: enough to see where it stands and how it moves.
-    public void Draw(CrossbowSkeleton skeleton, IReadOnlyList<BonePlacement> bones, HitReaction reaction, float healFlash, Vector3 shake)
+    public void Draw(CrossbowSkeleton skeleton, IReadOnlyList<BonePlacement> bones, HitReaction reaction, float healFlash, Vector3 shake, float star)
     {
         var flash = reaction.Critical ? GhoulAnimations.CriticalFlashColor : GhoulAnimations.FlashColor;
         var colour = reaction.Flash > 0f ? GormFloorEffects.Blend(Bone, flash, reaction.Flash)
@@ -176,6 +179,11 @@ internal sealed class PlaceholderCrossbowSkeletonView : ICrossbowSkeletonView
         foreach (var bone in bones.Where(bone => bone.IsThere))
         {
             ShadedBox.Draw(bone.Frame * Matrix4x4.CreateTranslation(shake), new Vector3(0.14f), colour);
+        }
+
+        if (bones[SkullIndex].IsThere)
+        {
+            CounterStarView.Draw(null, EnemyEyes.CrossbowSkeleton, bones[SkullIndex].Frame * Matrix4x4.CreateTranslation(shake), star, CrossbowSkeletonViews.StarClear);
         }
     }
 

@@ -9,7 +9,7 @@ public enum CrossbowSkeletonStance
     /// <summary>Crossbow lowered, eyes dark.</summary>
     Rest,
 
-    /// <summary>Crossbow raised to the shoulder, eyes glowing red - the warning before a shot.</summary>
+    /// <summary>Crossbow raised to the shoulder, a star in each eye socket (<see cref="CounterStar"/>) - the warning before a shot.</summary>
     Announce,
 }
 
@@ -17,8 +17,9 @@ public enum CrossbowSkeletonStance
 /// The crossbow skeleton (issue #497, model reworked in issue #1377, one node per bone since issue #1537): one model,
 /// assets/models/crossbow_skeleton_rest.glb from tools/models/crossbow_skeleton.py. Every bone is a part with its joint as
 /// pivot in the file; the file stands at rest, with its origin on the floor, looking along +Z. The announce pose is the
-/// same mesh, turned by <see cref="Pose"/>. Red is only in the eyes while it announces: <see cref="Skull"/> then gets the
-/// other picture (<see cref="PictureFile"/>; the generator checks it, and so do the tests).
+/// same mesh, turned by <see cref="Pose"/>. While it can be countered a star flashes before the eye sockets of
+/// <see cref="Skull"/> (<see cref="CounterStar"/>, issue #1087). The other picture the generator makes, with red eyes, lies
+/// next to the model still, but the game no longer loads it (<see cref="PictureFile"/>).
 /// <para>
 /// Names as in the table design/proben/grafik/skelett-knoten-1537/knoten.md: <c>_r</c> is the figure's right, -X;
 /// <c>_l</c> is +X, the hand at the trigger, which carries the crossbow.
@@ -77,7 +78,7 @@ public static class CrossbowSkeletonLook
     /// <summary>The parts of the model, in the order of the rig.</summary>
     public static IReadOnlyList<RigPart> Parts => All;
 
-    /// <summary>The picture next to the model that <see cref="Skull"/> wears in <paramref name="stance"/>; every other part keeps the one of the rest pose.</summary>
+    /// <summary>The picture the generator makes for <paramref name="stance"/>. The game wears that of the rest pose always.</summary>
     public static string PictureFile(CrossbowSkeletonStance stance) => stance switch
     {
         CrossbowSkeletonStance.Rest => "crossbow_skeleton_rest.png",

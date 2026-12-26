@@ -38,7 +38,8 @@ public enum CrossbowSkeletonState
 /// sees comes nearer than <see cref="CrossbowSkeletonBalance.EvadeRange"/>, it drops everything and runs, until everybody
 /// is <see cref="CrossbowSkeletonBalance.EvadeEndRange"/> away; meanwhile it does not attack, and spanning starts afresh
 /// afterwards. It only begins to span if its bolt would get to the player (<see cref="CrossbowBoltLine"/>); if something is in
-/// the way of the bolt, it goes to a place where nothing is (<see cref="ShootingPlace"/>). A hit does not disturb its spanning (provisional). It leaves only consumables behind.
+/// the way of the bolt, it goes to a place where nothing is (<see cref="ShootingPlace"/>). A hit does not disturb its spanning
+/// (provisional); only a counter in the last moment before the shot (<see cref="CounterWindow"/>, issue #1087) and a stun break it off. It leaves only consumables behind.
 /// </summary>
 public sealed class CrossbowSkeleton : IEnemy
 {
@@ -64,6 +65,7 @@ public sealed class CrossbowSkeleton : IEnemy
     private readonly GraveChillBalance _chill;
     private readonly int _corpseTicks;
     private readonly int _windUpTicks;
+    private readonly int _counterTicks;
     private readonly int _recoverTicks;
     private readonly int _pauseTicks;
     private readonly EnemySteering _steering;
@@ -101,6 +103,7 @@ public sealed class CrossbowSkeleton : IEnemy
         _experience = balance.Experience.CrossbowSkeleton;
         _corpseTicks = SimulationClock.SecondsToTicks(_values.CorpseTime);
         _windUpTicks = Math.Max(1, SimulationClock.SecondsToTicks(_values.WindUpTime));
+        _counterTicks = SimulationClock.SecondsToTicks(balance.Counter.Window);
         _recoverTicks = Math.Max(1, SimulationClock.SecondsToTicks(_values.RecoverTime));
         _pauseTicks = SimulationClock.SecondsToTicks(_values.PauseTime);
         _steering = new EnemySteering(
@@ -136,6 +139,10 @@ public sealed class CrossbowSkeleton : IEnemy
 
     /// <summary>How far the announcement has come: 0 at its start, 1 at the shot. 0 in every other state. For drawing.</summary>
     public float WindUpProgress => State == CrossbowSkeletonState.Announcing ? (float)StateTicks / _windUpTicks : 0f;
+
+    /// <summary>The end of its announcement, in which a charged blow counters it (issue #1087). Dead, it stands as it did at the death.</summary>
+    public CounterWindow CounterWindow =>
+        CounterWindow.Of(State == CrossbowSkeletonState.Announcing ? _windUpTicks - StateTicks : 0, _windUpTicks, _counterTicks);
 
     /// <summary>How far the settling after the shot has come, 0 to 1. 0 in every other state. For drawing.</summary>
     public float RecoverProgress => State == CrossbowSkeletonState.Settling ? (float)StateTicks / _recoverTicks : 0f;
@@ -181,10 +188,17 @@ public sealed class CrossbowSkeleton : IEnemy
     /// <summary>Where it is drawn: its position, sunk into the floor while it is hidden or rising.</summary>
     public Vector3 ShownPosition => Position + Emergence.Offset;
 
-    /// <summary>The push of a heavy blow: light bones, it slides away.</summary>
+    /// <summary>
+    /// The push of a counter (issue #1087): it is heavy and only slides a little. Without a counter no push moves it, but the
+    /// whip always pulls it in (<see cref="IEnemy.CanBePulled"/>): it runs away and shoots from afar.
+    /// </summary>
     public Knockback Knockback { get; }
 
     Knockback? IEnemy.Knockback => Knockback;
+
+    bool IEnemy.OnlyCountersMoveIt => true;
+
+    bool IEnemy.CanBePulled => true;
 
     public bool IsHittable => !IsDead && Emergence.IsPresent;
 
@@ -278,9 +292,11 @@ public sealed class CrossbowSkeleton : IEnemy
             return;
         }
 
-        // Knocked back by a heavy blow: it slides away and does nothing else meanwhile (its wind-up waits, as with the ghoul).
+        // Hurled back by a counter or pulled in by the whip: it slides and does nothing else meanwhile (its wind-up waits, as
+        // with the ghoul). Only the crossbow it has let go of comes down on the way.
         if (Knockback.IsActive)
         {
+            StateTicks += State == CrossbowSkeletonState.BreakingOff ? 1 : 0;
             Halt();
             Move(level, Knockback.Velocity, obstacles);
             Knockback.Tick();
@@ -363,6 +379,8 @@ public sealed class CrossbowSkeleton : IEnemy
             BeginToEvade();
         }
     }
+
+    bool IEnemy.BreakOffAttack(ICollection<GameEvent> events) => BreakOffAnnouncement(events);
 
     private bool BreakOffAnnouncement(ICollection<GameEvent> events)
     {

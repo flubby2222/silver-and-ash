@@ -12,10 +12,16 @@ namespace SilverAndAsh.Core.Presentation;
 /// </summary>
 public sealed class HitShake(int playerId, HitShakeBalance balance)
 {
+    // The shake of a counter (issue #1087): provisional, one of three candidates; it moves to the balancing if it is chosen.
+    private static readonly HitShakeStep Countered = new() { Radians = 0.05f, Seconds = 0.34f };
+
     private float _radians;
     private float _seconds;
     private float _lead;
     private float _age;
+
+    /// <summary>True: a counter of this player shakes the camera when it lands (<see cref="CounterCamera.Shake"/>).</summary>
+    public bool ShakesOnCounters { get; init; }
 
     /// <summary>True while a shake runs or waits for the impact of the swing.</summary>
     public bool IsActive => _radians > 0f && _seconds > 0f && _age < _seconds;
@@ -32,6 +38,9 @@ public sealed class HitShake(int playerId, HitShakeBalance balance)
             case TargetHitBy hit when hit.PlayerId == playerId:
                 var classes = balance.Dealt;
                 Start(HitStopSettings.IsHeavy(hit.Weapon, hit.Charge) ? classes.Heavy : classes.Light, HitStopSettings.IsMelee(hit.Weapon) ? secondsToImpact : 0f);
+                break;
+            case CounterLanded landed when ShakesOnCounters && landed.PlayerId == playerId:
+                Start(Countered, 0f);
                 break;
             case PlayerHit hurt when hurt.PlayerId == playerId && hurt.Damage > 0:
                 Start(hurt.Damage >= balance.HeavyDamage ? balance.Taken.Heavy : balance.Taken.Light, 0f);

@@ -33,7 +33,6 @@ internal readonly record struct ShootingPlace(Vector3 Point, bool IsStraight)
     /// <param name="Players">Every player: it keeps away from the living ones.</param>
     /// <param name="Target">The one it wants to shoot at.</param>
     /// <param name="Bodies">The bodies it cannot walk through.</param>
-    /// <param name="Nearest">A player nearer than this makes it run away, in metres.</param>
     /// <param name="Values">Its balancing: how near is too near, how far too far, how thick the bolt is.</param>
     internal sealed record Search(
         Level Level, Level Ways, IReadOnlyList<Player> Players, Player Target, IReadOnlyList<CylinderBody> Bodies, CrossbowSkeletonBalance Values);

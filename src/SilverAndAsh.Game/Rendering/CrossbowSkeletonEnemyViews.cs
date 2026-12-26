@@ -46,7 +46,7 @@ internal sealed class CrossbowSkeletonEnemyViews(Balance balance, FileLog? log)
         {
             if (cone.MaySee(skeleton.ShownPosition + new Vector3(0f, CrossbowSkeletonLook.Height / 2f, 0f), BoundingRadius))
             {
-                figure.Draw(skeleton, Motions.BonesOf(skeleton), Motions.ReactionOf(skeleton.Id), healSigns.FlashOf(skeleton.Id), tremble.Show(skeleton));
+                figure.Draw(skeleton, Motions.BonesOf(skeleton), Motions.ReactionOf(skeleton.Id), healSigns.FlashOf(skeleton.Id), tremble.Show(skeleton), Motions.StarOf(skeleton));
             }
         }
 
