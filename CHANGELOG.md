@@ -59,6 +59,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ### Behoben
 - **Gegner schlagen nicht mehr endlos gegen eine Mauerecke (#1681):** Standest du dicht hinter einer Ecke, schlugen Ghule und Gruftwächter in seltenen Fällen immer wieder gegen die Wand. Jetzt gehen sie um die Ecke und greifen dich dort an.
 - **Gorms Kopf zählt auch im Gehen dort, wo man ihn sieht (#1683):** Schüsse auf den sichtbaren Kopf fliegen aus der Nähe nicht mehr vorbei. Messer im Kopf bleiben stecken, wenn er weitergeht.
+- **Treppen hochdashen (#1420):** Der Dash kommt Treppen hoch, ohne an den Stufen hängen zu bleiben, auch schräg und mit Blick leicht nach unten. Im Spiel zu sehen ist das erst, sobald es Treppen gibt (#1406).
 - **Gegner bleiben am Teleporter nicht mehr hängen (#1655):** Stand eine Truhe schräg neben dem Teleporter, trat ein Gegner in seltenen Fällen auf der Stelle, statt dich anzugreifen. Jetzt geht er an den Spiegeln vorbei.
 - **Ortsnamen überdecken sich nicht mehr (#1606):** Im Reisefenster liegt kein Name eines Teleporters mehr auf einem anderen, auf einer Marke oder auf der Legende. Ein Name steht rechts neben seiner Marke oder, wo dort kein Platz ist, links, darunter oder darüber.
 - **Kopftreffer beim Ansturm (#1562):** Stürmt Gorm auf dich zu oder steht er danach außer Atem, zählen Schüsse auf seinen Kopf jetzt als Kopftreffer. Vorher gingen sie meist vorbei oder zählten als Körpertreffer.
