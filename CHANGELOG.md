@@ -7,6 +7,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Raumvorlagen nennen ihre Höhe selbst (#1405):** Eine Zeile `ceiling: 4.5` in der Vorlage legt die Decke fest (3,5 bis 8 m, Bossraum ab 6 m); die Wendeltreppe wächst mit. Noch nutzt keine Vorlage des Spiels das, im Spiel ändert sich nichts.
 - **Einstellungen:** neuer Regler „Hit-stop“ (0–100 %, ab Werk 100 %) – wie lange das Bild bei einem Nahkampftreffer anhält; 0 % schaltet es ab. Die Liste blättert jetzt mit Mausrad und Pfeiltasten, „Back“ steht fest darunter (#1030).
 - **Taumeln durch aufgeladene Schläge (#1086, vorläufig):** Je weiter ein Nahkampfschlag aufgeladen ist, desto eher bringt er den Gegner ins Taumeln, voll aufgeladen immer. Er bleibt dann kurz stehen (0,3 s, Gorm 0,2 s) und beginnt keinen Angriff; ein begonnener läuft weiter. Danach ist er 1,5 s lang sicher davor, Gorm 5 s. Ein eigenes Bild und einen Ton gibt es noch nicht.
 - Das Log nennt beim Start und nach jeder Änderung die eingestellten Lautstärken; bei Gesamtlautstärke 0 % steht eine Warnung darin (#1560).
