@@ -51,6 +51,7 @@ public static class PhotoScenes
         .. WeaponPictureScenes.All(),
         .. TextureScenes.All(),
         .. WeaponRestScenes.All(),
+        .. HeightScenes.All(),
         .. RoomLightScenes.All(),
         .. WallTileScenes.All(),
         .. WallMarkScenes.All(),
@@ -150,7 +151,35 @@ public static class PhotoScenes
             studio => new PhotoSetup(studio.AtStartTeleporter(sealBossGate: false)) { Menu = PhotoMenu.Travel }),
         new("menu-travel-sealed", "The destination choice with the boss-gate room sealed: its mark grey, no Travel (issue #480).",
             studio => new PhotoSetup(studio.AtStartTeleporter(sealBossGate: true)) { Menu = PhotoMenu.Travel }),
+        new("menu-travel-seed14", "The destination choice on the level of seed 14, where \"Midway Hall\" lay over the legend (issue #1606).",
+            studio => new PhotoSetup(studio.AtStartTeleporterOfSeed(14)) { Menu = PhotoMenu.Travel }),
+        new("menu-travel-seed23", "The destination choice on the level of seed 23, where one name lay over \"Boss Gate\" (issue #1606).",
+            studio => new PhotoSetup(studio.AtStartTeleporterOfSeed(23)) { Menu = PhotoMenu.Travel }),
     ];
+
+    // The player in the middle of a combat room: the first tick seals it (issue #980).
+    private static GameWorld InCombatRoom(GameWorld world)
+    {
+        var (x, z) = PlacementMath.MiddleCell([.. world.Rooms.First(room => room.Kind == RoomKind.Combat).Cells]);
+        world.Player.PlaceAt(world.Level.CellCenter(x, z));
+        return world;
+    }
+
+    // Every room on the map and every teleporter found (issue #980).
+    private static GameWorld TeleportersFound(GameWorld world)
+    {
+        foreach (var room in world.Rooms)
+        {
+            room.Discover();
+        }
+
+        foreach (var teleporter in world.Teleporters)
+        {
+            teleporter.Unlock();
+        }
+
+        return world;
+    }
 
     // The doors in a bare hall and in the level, the cracked walls and the boss portal.
     private static PhotoScene[] DoorAndWallScenes() =>
@@ -787,17 +816,39 @@ public static class PhotoScenes
             {
                 Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Map : null },
             }),
+        new("map-travel", "The map page with every teleporter found: their marks, names and the Travel button (issue #980).",
+            studio => new PhotoSetup(TeleportersFound(studio.MappedRun()))
+            {
+                Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Map : null },
+            }),
+        new("map-travel-sealed", "The map page in a sealed combat room: the teleporters greyed, the line says why not (issue #980).",
+            studio => new PhotoSetup(InCombatRoom(TeleportersFound(studio.MappedRun())))
+            {
+                Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Map : null },
+            }),
         new("menu-title", "The title screen: Start, Settings, Quit (issue #349).",
             studio => new PhotoSetup(studio.StartRun()) { Menu = PhotoMenu.Title }),
         new("menu-pause", "The pause menu (Esc) over a run: Resume, Settings, Back to title, Quit (issue #349).",
             studio => new PhotoSetup(studio.StartRun()) { Menu = PhotoMenu.Pause }),
-        new("menu-settings", "The settings opened from the pause menu: sensitivity, three volumes, window or full screen (issue #349).",
+        new("menu-settings", "The settings opened from the pause menu, the list at its top (issues #349, #1030).",
             studio => new PhotoSetup(studio.StartRun()) { Menu = PhotoMenu.Settings }),
         new("menu-settings-gif", "The settings with the notice after F9 (issue #1436).",
             studio => new PhotoSetup(studio.StartRun())
             {
                 Menu = PhotoMenu.Settings,
                 ClipNotice = ("GIF saved", @"%LOCALAPPDATA%\SilverAndAsh\recordings\clip-20261223-120000.gif"),
+            }),
+        new("menu-settings-middle", "The settings with a row in the middle selected: Hit-stop (issue #1030).",
+            studio => new PhotoSetup(studio.StartRun())
+            {
+                Menu = PhotoMenu.Settings,
+                SettingsSelected = SettingsRows.All.ToList().FindIndex(row => row.Label == "Hit-stop"),
+            }),
+        new("menu-settings-end", "The settings turned to their end, the last one above \"Back\" selected (issue #1030).",
+            studio => new PhotoSetup(studio.StartRun())
+            {
+                Menu = PhotoMenu.Settings,
+                SettingsSelected = SettingsRows.All.Count - 2,
             }),
         new("menu-quit", "The question before quitting, asked from the pause menu: Cancel, Quit (issues #349, #371).",
             studio => new PhotoSetup(studio.StartRun()) { Menu = PhotoMenu.Quit }),

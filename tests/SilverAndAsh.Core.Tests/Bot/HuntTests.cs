@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using SilverAndAsh.BotRun;
 using SilverAndAsh.Core.Gameplay;
@@ -67,6 +68,107 @@ public class HuntTests
             Assert.Equal(1, report.Counted($"{hunter.Name} standing: hit the player"));
             Assert.Equal(1, report.Counted($"{hunter.Name} walking: hit the player"));
         }
+    }
+
+    // Issue #1509: what a hunt finds must reach the report. The chaser answers for itself: never with a teleporter,
+    // always without. The first seeds take longest, so lines written as they come would be out of order.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(4)]
+    public void AFindingReachesTheReport_InTheOrderOfTheSeeds(int parallel)
+    {
+        var hunt = new HuntMode
+        {
+            Tries = 1,
+            Parallel = parallel,
+            Levels = _ => Hall(),
+            Chaser = (world, start, _, context) =>
+            {
+                if (context.StartsWith("seed 1 ", StringComparison.Ordinal))
+                {
+                    Thread.Sleep(20);
+                }
+
+                return world.Teleporters.Count > 0 ? Never : Hit;
+            },
+        };
+        for (var seed = 1; seed <= 3; seed++)
+        {
+            hunt.Run(null!, seed, new Report());
+        }
+
+        var report = new Report(holdLines: true);
+        report.Section("hunt");
+        hunt.PlayAndPrint(report);
+
+        var each = HuntMode.Hunters.Length * 2;
+        Assert.Equal(3 * each, report.Findings);
+        Assert.Equal(
+            Enumerable.Range(1, 3).SelectMany(seed => Enumerable.Repeat(seed, each)),
+            report.Held.Select(line => int.Parse(line.Split(' ')[3], CultureInfo.InvariantCulture)));
+    }
+
+    // No teleporter in any level: from six levels on the mode says that it checks nothing.
+    [Theory]
+    [InlineData(5, 0)]
+    [InlineData(6, 4)]
+    public void AHunterThatIsNeverCheckedMakesTheRunAFinding(int levels, int findings)
+    {
+        var hunt = new HuntMode { Levels = _ => Hall() with { Teleporters = [] } };
+        for (var seed = 1; seed <= levels; seed++)
+        {
+            hunt.Run(null!, seed, new Report());
+        }
+
+        var report = new Report(holdLines: true);
+        report.Section("hunt");
+        hunt.PlayAndPrint(report);
+
+        Assert.Equal(findings, report.Findings);
+    }
+
+    [Fact]
+    public void WhatFailsWithoutTheTeleporterTooIsNamedWithItsSeed()
+    {
+        var report = new Report(holdLines: true);
+        report.Section("hunt");
+
+        new HuntMode { Tries = 1, Chaser = (_, _, _, _) => Never }.InLevel(Hall(), 7, report);
+
+        Assert.Equal(0, report.Findings);
+        Assert.Contains("NOTE [hunt] seed 7 hunt ghoul standing try 0: fails without the teleporter too (skipped)", report.Held);
+    }
+
+    [Fact]
+    public void ASpotBehindAWallIsInTheRoomNextDoor()
+    {
+        var level = LevelParser.Parse("#########\n#P..#...#\n#.......#\n#########");
+
+        Assert.True(HuntMode.BehindAWall(level, level.CellCenter(2, 1), level.CellCenter(6, 1)));
+        Assert.False(HuntMode.BehindAWall(level, level.CellCenter(2, 2), level.CellCenter(6, 2)));
+    }
+
+    // Every enemy of the game hunts, but Gorm (he does not fit beside every teleporter).
+    [Fact]
+    public void EveryKindOfEnemyButGormHunts()
+    {
+        var enemies = typeof(GameWorld).Assembly.GetTypes()
+            .Where(type => type is { IsClass: true, IsAbstract: false } && typeof(IEnemy).IsAssignableFrom(type))
+            .Select(type => type.Name).Where(name => name != nameof(Gorm)).Order().ToList();
+        var level = LevelParser.Parse("######\n#P...#\n######");
+
+        var hunting = HuntMode.Hunters
+            .Select(hunter => new GameWorld(hunter.Enter(level, (4, 1)), balance: Play.Balance).Targets.Single().GetType().Name)
+            .Distinct().Order().ToList();
+
+        Assert.Equal(enemies, hunting);
+    }
+
+    private static GeneratedLevel Hall()
+    {
+        var level = LevelParser.Parse(
+            "###########\n#P........#\n#.........#\n#.........#\n#.........#\n#.........#\n#.........#\n###########");
+        return new GeneratedLevel(1, level, [], [], Teleporters: [new TeleporterPlan(5, 4, 0, TeleporterSite.Midway) { Facing = Vector2.UnitY }]);
     }
 
     [Fact]

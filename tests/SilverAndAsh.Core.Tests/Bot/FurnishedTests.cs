@@ -1,5 +1,6 @@
 using System.Numerics;
 using SilverAndAsh.BotRun;
+using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Tests.Bot;
@@ -88,6 +89,93 @@ public class FurnishedTests
         Assert.Contains("seed 7: the ghoul never reaches the player", finding);
         Assert.Contains("hall ######/#P..E#/######", finding);
         Assert.EndsWith("replay: furnished --seeds 7 --density 0.2", finding);
+    }
+
+    // Issue #1509: what a run finds must reach the report - through PlayAndPrint, as the bot plays it.
+    private static Report Played(FurnishedMode furnished, int seeds)
+    {
+        for (var seed = 1; seed <= seeds; seed++)
+        {
+            furnished.Run(null!, seed, new Report());
+        }
+
+        var report = new Report(holdLines: true);
+        report.Section("furnished");
+        furnished.PlayAndPrint(report);
+        return report;
+    }
+
+    [Fact]
+    public void AnEnemyThatNeverArrivesReachesTheReport_InTheOrderOfTheSeeds()
+    {
+        var never = Kind("ghoul") with { HasArrived = (_, _) => false };
+
+        var report = Played(new FurnishedMode { Played = [never], Parallel = 4 }, seeds: 4);
+
+        Assert.Equal(4, report.Findings);
+        Assert.Equal(4, report.Held.Count);
+        Assert.All(report.Held.Select((line, i) => (line, i)), found =>
+            Assert.StartsWith($"FINDING [furnished] seed {found.i + 1}: the ghoul never reaches", found.line));
+    }
+
+    // Allowing fewer than no turn at all makes every arrival one that turned too often.
+    [Fact]
+    public void TurningTooOftenOnTheWayIsAFinding_ButNotForABat()
+    {
+        var furnished = new FurnishedMode { Played = [Kind("ghoul"), Kind("bat")], AllowedTurns = -1 };
+
+        var report = Played(furnished, seeds: 1);
+
+        Assert.Equal(1, report.Findings);
+        Assert.Contains("the ghoul turned back and forth", Assert.Single(report.Held));
+    }
+
+    [Theory]
+    [InlineData(5, 0)]
+    [InlineData(6, 1)]
+    public void AKindThatNeverHasAWayMakesTheRunAFinding(int halls, int findings)
+    {
+        var walledOff = Kind("Gorm") with { Reach = _ => -1f };
+
+        var report = Played(new FurnishedMode { Played = [walledOff] }, halls);
+
+        Assert.Equal(findings, report.Findings);
+        Assert.Equal(halls, report.Held.Count(line => line.Contains("no way for the Gorm (skipped)")));
+    }
+
+    [Theory]
+    [InlineData("NaN")]
+    [InlineData("1.5")]
+    public void ADensityThatIsNoShareIsRefused(string value)
+    {
+        var at = 0;
+
+        Assert.NotNull(FurnishedOptions.Read(new FurnishedMode(), "furnished", ["--density", value], ref at));
+    }
+
+    [Fact]
+    public void APropBetweenTheTwoIsNoArrival()
+    {
+        var level = LevelParser.Parse("#########\n#P......#\n#########");
+        level = level.WithProps([new Prop(PropLibrary.Table with { Body = PropBody.Box(1f, 2f, 2f) }, 9f, 3f)]);
+        var ghoul = Kind("ghoul");
+
+        Assert.False(FurnishedWay.Exists(
+            level, level.CellCenter(7, 1), ghoul.Radius, ghoul.Height, level.CellCenter(1, 1), reach: 20f));
+    }
+
+    // Every enemy of the game is played: one that comes new makes this red until it has its line.
+    [Fact]
+    public void EveryKindOfEnemyIsPlayed()
+    {
+        var enemies = typeof(GameWorld).Assembly.GetTypes()
+            .Where(type => type is { IsClass: true, IsAbstract: false } && typeof(IEnemy).IsAssignableFrom(type))
+            .Select(type => type.Name).Order().ToList();
+
+        var played = FurnishedMode.Kinds
+            .Select(kind => FurnishedMode.World("######\n#P..E#\n######", kind).Targets.Single().GetType().Name).Order().ToList();
+
+        Assert.Equal(enemies, played);
     }
 
     [Fact]

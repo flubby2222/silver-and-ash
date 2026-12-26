@@ -84,7 +84,8 @@
           {
             "type": "command",
             "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-edit.ps1\"",
-            "timeout": 20
+            "timeout": 20,
+            "onFailure": "block"
           },
           {
             "type": "command",
@@ -126,7 +127,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"$CLAUDE_PROJECT_DIR/.claude/hooks/design-abnahme.ps1\"",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"$CLAUDE_PROJECT_DIR/.claude/hooks/design-abnahme.ps1\" -Tor",
             "timeout": 20,
             "onFailure": "block"
           }
@@ -181,7 +182,7 @@
           {
             "type": "command",
             "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"$CLAUDE_PROJECT_DIR/.claude/hooks/design-abnahme.ps1\"",
-            "timeout": 60
+            "timeout": 180
           },
           {
             "type": "command",
