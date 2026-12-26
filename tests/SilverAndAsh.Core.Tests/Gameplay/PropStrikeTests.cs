@@ -128,17 +128,27 @@ public class PropStrikeTests
         Assert.Equal(breaks ? 0 : 1, world.Level.Props.Count);
     }
 
-    // The line of sight enters the upper crate near its foot: seen by angle the middle of the lower one is closer.
+    // Aimed at the edge of a table, right below the urn at its end: by angle the middle of the urn is closer than the
+    // middle of the table, but the line of sight meets the table.
     [Fact]
-    public void Of_a_stack_it_takes_the_one_the_line_of_sight_enters_first()
+    public void Of_a_stack_it_takes_the_one_it_is_aimed_at()
     {
-        var (world, large, small) = Stack(Vector2.Zero);
+        var table = new Prop(PropLibrary.Table, 9.4f, 10.4f);
+        var urn = new Prop(PropLibrary.Urn, table.Ground.Min.X + 0.2f, table.Ground.Min.Y + 0.2f, table.Top);
+        var world = new GameWorld(LevelWith(table, urn));
+        var eye = world.Player.EyePosition;
+        var aim = new Vector3(urn.Centre.X, table.Top - 0.05f, table.Ground.Min.Y);
+        var way = Vector3.Normalize(aim - eye);
+        Assert.Null(PropStrike.AimedAt(eye, way, urn));
+        Assert.True(PropStrike.Reaches(world.Level, eye, way, urn, Balance.Default.Blade, out _), "The urn is out of reach.");
+        Assert.True(
+            Vector3.Dot(way, Vector3.Normalize(Middle(urn) - eye)) > Vector3.Dot(way, Vector3.Normalize(Middle(table) - eye)),
+            "The table is closer by angle, too - the test would prove nothing.");
 
-        var events = Swing(world, new Vector3(small.Centre.X, small.Foot + 0.03f, small.Ground.Min.Y));
+        var events = Swing(world, aim);
 
-        Assert.True(events.OfType<PropBroken>().Any(), "Nothing broke.");
-        Assert.Equal([small], events.OfType<PropBroken>().Select(broken => broken.Prop));
-        Assert.Equal([large], world.Level.Props);
+        Assert.Equal(table, Assert.Single(events.OfType<PropDamaged>()).Prop);
+        Assert.Empty(events.OfType<PropBroken>());
     }
 
     // Aimed past the stack, at the height of one of the two: it takes that one.
