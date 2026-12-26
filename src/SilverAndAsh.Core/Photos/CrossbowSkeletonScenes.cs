@@ -61,7 +61,6 @@ internal static class CrossbowSkeletonScenes
         return new PhotoSetup(world)
         {
             Ticks = 400,
-            ShowsEnemyBars = status is not null,
             Input = _ => Looking(world),
             StopWhen = now => now.CrossbowSkeletons[0].State == CrossbowSkeletonState.Evading && Distance(now) >= metres,
         };
@@ -81,7 +80,6 @@ internal static class CrossbowSkeletonScenes
         return new PhotoSetup(world)
         {
             Ticks = 700, // an elite takes six shots of the pistol; then until the bones have lain there for a while
-            ShowsEnemyBars = true,
             ShowsDamageNumbers = true,
             Input = tick =>
             {
