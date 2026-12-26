@@ -737,6 +737,53 @@ EOF
     $json = @{ tool_name = 'Edit'; tool_input = @{ file_path = 'D:\Game\.claude\hooks\design-abnahme.ps1'; old_string = 'a'; new_string = 'b' } } | ConvertTo-Json -Compress
     Check 'Edit of the hook file itself is an ordinary guardrail change' ((Run-Script (Join-Path $main '.claude/hooks/guard-edit.ps1') $json).Code -eq 0)
 
+    # --- Unreadable input or an error inside a hook keeps it shut (#1691) ------------------------------------------------
+    $hooks = Join-Path $main '.claude/hooks'
+    $unreadable = @(@('empty', ''), @('no JSON', 'oops'), @('cut off', '{"tool_name":"Bash","tool_input":{"command":"git st'),
+                    @('a list', '[1,2]'), @('no tool_input', '{"tool_name":"Bash"}'), @('tool_input null', '{"tool_name":"Bash","tool_input":null}'))
+    foreach ($hook in @(@('guard-shell', @(), '{"tool_input":{"cmd":"x"}}'), @('guard-edit', @(), '{"tool_input":{"path":"x"}}'),
+                        @('design-abnahme', @('-Tor'), '{"tool_input":null}'))) {
+        foreach ($case in $unreadable + , @('the field is missing', $hook[2])) {
+            $r = Run-Script (Join-Path $hooks "$($hook[0]).ps1") $case[1] $hook[1]
+            Check "$($hook[0]), input $($case[0]): blocked, says why" ($r.Code -eq 2 -and $r.Text -match 'Blocked: .+ could not check this call \(') $r
+        }
+    }
+    # What does occur and has nothing to check goes through as before.
+    $r = Run-Script (Join-Path $hooks 'guard-shell.ps1') '{"tool_name":"Bash","tool_input":{"command":""}}'
+    Check 'guard-shell, empty command: goes through' ($r.Code -eq 0) $r
+    $r = Run-Script (Join-Path $hooks 'guard-edit.ps1') '{"tool_name":"Edit","tool_input":{"file_path":""}}'
+    Check 'guard-edit, empty path: goes through' ($r.Code -eq 0) $r
+    $r = Run-Script (Join-Path $hooks 'design-abnahme.ps1') '{"hook_event_name":"PreToolUse","tool_name":"mcp__terminal__list_terminal_tabs","tool_input":{}}' @('-Tor')
+    Check 'design-abnahme, a tool without arguments: goes through' ($r.Code -eq 0) $r
+
+    # The message of the human is never blocked: a warning, and nothing is recorded.
+    Reset-Approvals
+    foreach ($case in $unreadable + , @('no prompt', "{`"hook_event_name`":`"UserPromptSubmit`",`"session_id`":`"$session`"}")) {
+        $r = Run-Script (Join-Path $hooks 'design-abnahme.ps1') $case[1]
+        Check "message, input $($case[0]): goes through with a warning, nothing recorded" ($r.Code -eq 0 -and $r.Text -match '"systemMessage"' -and $r.Text -match 'Nothing was recorded' -and -not (Test-Path -LiteralPath $approvals)) $r
+    }
+
+    # An error after the input was read.
+    $shell = [IO.File]::ReadAllText((Join-Path $hooks 'guard-shell.ps1'))
+    Put '.claude/hooks/guard-shell.ps1' ($shell.Replace('$tagsRelease = $effects', "throw 'probe'`n`$tagsRelease = `$effects"))
+    $r = Run-Shell 'git status'
+    Check 'guard-shell, an error inside: blocked, names it' ($r.Code -eq 2 -and $r.Text -match 'could not check this call \(probe\)') $r
+    Put '.claude/hooks/guard-shell.ps1' $shell
+    $held = Join-Path $main 'tests/x/HeldTests.cs'
+    Put 'tests/x/HeldTests.cs' "[Fact] void A() { }`n"
+    $lock = [IO.File]::Open($held, 'Open', 'Read', 'None')
+    try { $r = Run-Script (Join-Path $hooks 'guard-edit.ps1') (Get-ToolInput 'Write' @{ file_path = $held; content = 'x' }) } finally { $lock.Dispose() }
+    Check 'guard-edit, the test file cannot be read: blocked' ($r.Code -eq 2 -and $r.Text -match 'could not check this call') $r
+    Remove-Item -LiteralPath (Join-Path $main 'tests') -Recurse -Force
+
+    # The settings: a crash of a guard blocks, and the gate before tools knows that it is one without reading the input.
+    foreach ($name in 'guard-edit', 'guard-shell') {
+        $own = @($settings.hooks.PreToolUse.hooks | Where-Object { $_.command -match "hooks/$name\.ps1" })
+        Check "registered: $name blocks on failure" ($own.Count -eq 1 -and $own[0].onFailure -eq 'block')
+    }
+    Check 'registered: design-abnahme has -Tor before tools only' ($entry[0].hooks[0].command -match '\s-Tor$' -and
+        @($settings.hooks.UserPromptSubmit.hooks | Where-Object { $_.command -match 'design-abnahme\.ps1.*-Tor' }).Count -eq 0)
+
     # --- Looking back at a merged pull request ---------------------------------------------------------------------------
     Reset-Approvals
     G checkout -q main; G merge -q --no-ff --no-edit -X ours blade
