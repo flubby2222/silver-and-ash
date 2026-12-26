@@ -33,20 +33,20 @@ Die Liste ersetzt nicht die Stil-Dokumente. Bei Bild und Ton gelten [art-bible.m
 
 ## Bei Effekten, Schaden über Zeit und Gegnern (Regeln vom 2026-12-24)
 
-**Beschlossen, zum Teil noch nicht im Spiel.** Die Regeln der Combo gelten seit #1593, die Effektwerte und Gorms Verlangsamung durch den Stun seit #1594. Noch nicht im Spiel ist das Taumeln (#1086) samt Schonzeit; heute hält deshalb nichts Gorm an ([Wiki](../wiki/README.md)). Neue Stücke werden schon nach den Regeln hier entworfen.
+**Beschlossen, zum Teil noch nicht im Spiel.** Die Regeln der Combo gelten seit #1593, die Effektwerte und Gorms Verlangsamung durch den Stun seit #1594. Das Taumeln samt Schonzeit gilt seit #1086 ([Wiki](../wiki/trefferzustaende.md)); noch nicht im Spiel ist der Konter (#1087). Neue Stücke werden schon nach den Regeln hier entworfen.
 
 - **Schaden, der ohne eigenen Treffer weiterläuft**, zählt nicht für die Combo und bricht sie nicht ab; sein Kill bekommt den Bonus der laufenden Stufe (#1593). Neue Stücke dieser Art gehen denselben Weg wie die Reinigende Flamme.
 - **Kein Stück gibt der Combo Extraschaden.** Kritische Treffer kommen nur über Kopftreffer und Boons (#1551).
 - **Ein Effekt muss spürbar sein:** Als Anhalt gelten die Werte aus #1594 (Stun 1,5 s; Flamme, Grabeskälte und Markierung 4 bis 6 s; Lebensraub hat keine Dauer). Zeiten und Stärken stehen in `balance.json`.
-- **Gorm wird nie angehalten**, außer durch das kurze Taumeln mit 5 s Schonzeit (geplant, #1086). Ein Effekt, der andere festhält, verlangsamt ihn nur; mehrere Verlangsamungen addieren sich nicht.
-- **Ein neuer Gegner** bekommt seine Klasse (leicht, schwer, Boss) in der Tabelle aus #1086.
+- **Gorm wird nie angehalten**, außer durch das kurze Taumeln mit 5 s Schonzeit (#1086). Ein Effekt, der andere festhält, verlangsamt ihn nur; mehrere Verlangsamungen addieren sich nicht.
+- **Ein neuer Gegner** bekommt seine Klasse (leicht, schwer, Boss) als Zeile in der Tabelle von [`WeightClass.cs`](../../src/SilverAndAsh.Core/Gameplay/WeightClass.cs) (#1086).
 
 ## Zusätzlich für Waffen
 
 | # | Was | Wo / Werkzeug |
 | --- | --- | --- |
 | W1 | **Werte:** Schaden, Tempo, Magazin, Nachladen, Abklingzeit (ab #1593 bestimmen Abklingzeit und Nachladen auch, wie lange die Combo wartet: gegen die langsamste Waffe der anderen Hand prüfen); bei Nahkampf der Trefferkegel. Gegen Gruppen messen (keine Waffe trifft viele Gegner auf einmal, außer sie soll es) | `Weapons.cs`, `Damage.cs`, `GameWorld.Combat.cs`, `MeleeStrike.cs`, `tools/gruppen-treffer.py`, `tools/peitschen-raster.py` |
-| W2 | **Haltung in der Ich-Sicht:** Die Armhaltung orientiert sich am Original. Bei sichtbarer Hand läuft der Unterarm gerade in die Manschette (0°, kein Knick, kein zweites Handgelenk); es zählt das Bild, nicht der Messwert (Urteile U5, U6) | `WeaponPose.cs`, `HandsMotion.cs` |
+| W2 | **Haltung in der Ich-Sicht:** Die Armhaltung orientiert sich am Original. Bei sichtbarer Hand läuft der Unterarm gerade in die Manschette (0° zwischen Unterarm und Manschette, kein Knick, kein zweites Handgelenk); es zählt das Bild, nicht der Messwert (Urteile U5, U6). **Wer Hand oder Waffe ändert, dreht die Hand, nicht den Arm** (art-bible Regel 41): Der Arm folgt der Armnorm `docs/design/armnorm.json`; eine neue Armhaltung braucht erst die Abnahme des Menschen, dann einen Eintrag dort | `WeaponPose.cs`, `HandsMotion.cs`; Prüfung: `ArmNormTests`, `tools/waffenhaltung_pruefen.py` |
 | W3 | **Bewegungen:** Ziehen, Angriff bzw. Schuss, die Folge zwischen zwei Schüssen, Nachladen, Wegstecken. Jede Bewegung als mp4 vorlegen | Animationsdesigner, `tools/animation/` |
 | W4 | **Modell der Waffe:** kein Mündungsfeuer am Modell (das ist ein Effekt, Urteil U7); die Hand greift sauber, nichts dringt durch | `WeaponModels.cs`, `WeaponViews.cs` |
 | W5 | **Waffen-Bild im HUD:** drehendes 3D-Modell (art-bible Regel 32); Wurfwaffen im Fächer | `WeaponPicture.cs`, `WeaponPictureScenes.cs` |
