@@ -108,11 +108,12 @@ internal static class EscapeRoute
         return DistanceToWay(body.Position, from, to) < MathF.Min(room, EnemySteering.FlatDistance(from, body.Position) - 0.01f);
     }
 
-    private static float DistanceToWay(Vector3 point, Vector3 from, Vector3 to)
+    /// <summary>How near the straight way between the two passes by <paramref name="point"/>, flat, in metres.</summary>
+    internal static float DistanceToWay(Vector3 point, Vector3 from, Vector3 to)
     {
         var way = new Vector2(to.X - from.X, to.Z - from.Z);
         var toPoint = new Vector2(point.X - from.X, point.Z - from.Z);
-        var share = Math.Clamp(Vector2.Dot(toPoint, way) / way.LengthSquared(), 0f, 1f);
+        var share = Math.Clamp(Vector2.Dot(toPoint, way) / MathF.Max(way.LengthSquared(), 0.000001f), 0f, 1f);
         return (toPoint - (way * share)).Length();
     }
 
