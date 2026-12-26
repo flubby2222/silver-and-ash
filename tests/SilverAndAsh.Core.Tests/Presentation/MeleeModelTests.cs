@@ -28,9 +28,12 @@ public class MeleeModelTests
         Assert.Equal("fist_sleeve.glb", files.Hand);
         Assert.Equal(-30f, files.FistTurnDegrees);
         Assert.False(files.BendsAtGrip);
+        Assert.Null(WeaponPose.MeleeModel(WeaponKind.SilverBlade)!.FistTurnDegrees);
+
+        // Issue #1379: the club and the whip sit in the same fist, turned no further about their handle.
         Assert.All(
-            new[] { WeaponKind.SilverBlade, WeaponKind.Club, WeaponKind.Whip },
-            other => Assert.Null(WeaponPose.MeleeModel(other)!.FistTurnDegrees));
+            new[] { WeaponKind.Club, WeaponKind.Whip },
+            other => Assert.Equal(0f, WeaponPose.MeleeModel(other)!.FistTurnDegrees));
         Assert.False(WeaponPose.MeleeModel(WeaponKind.SilverBlade)!.BendsAtGrip);
     }
 

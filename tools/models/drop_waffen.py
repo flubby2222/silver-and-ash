@@ -16,6 +16,7 @@ bleibt aber als Variante waehlbar (whip_drop_a).
     faellt auf den Boden. Das Geflecht ist je Texel gemalt; dafuer braucht sie 128 x 128.
   - Jagdaxt: Aufbau und Masse der angenommenen Jagdaxt A (Issue #1448), fuer 5 m kraeftiger. 64 x 64.
   - Keule: 64 x 64.
+  - Farben: Keule und Peitsche nur aus der Waffenpalette (Issue #1379), die Axt noch aus der Hauptpalette.
 
 Achsen der Datei wie alle Waffendateien: Laenge +z, y oben, Breitseite nach +-x. Das Spiel legt sie mit der Spitze nach
 rechts und hebt sie um 35 Grad an (WeaponLoot.Frames); die Peitsche ist so gebaut, dass ihre Schnur dann waagerecht liegt.
@@ -44,6 +45,10 @@ from psx import V, G, Part, rects_from_pixels, save_image, export_material, expo
 TILT = math.radians(35.0)                                # WeaponPicture.TiltDegrees
 PAL = TB.palette_laden(os.path.join(ROOT, "assets", "palette", "hauptpalette.json"))
 EISEN, HOLZ = np.array(PAL["Eisen"], float), np.array(PAL["Holz"], float)
+# Waffenpalette (Art Bible, Farben, Regel 10). Keule und Peitsche tragen seit #1379 nur sie; die Axt folgt mit ihrem Handmodell.
+WAF = {name: np.array(farben, float) for name, farben in TB.palette_laden(os.path.join(ROOT, "assets", "palette", "waffenpalette.json")).items()}
+# Fuer die Peitsche so gereiht, dass jede Stufe die Rolle ihrer Vorgaengerin aus der Hauptpalette (Holz, Eisen) behaelt.
+LEDER, SILBER = WAF["Waffe Holz"][[0, 1, 3, 4, 5, 6]], WAF["Waffe Silber"][[0, 0, 1, 2, 3, 4, 5, 6]]
 
 
 # --- Schnur fallen lassen -------------------------------------------------------------------------------------------
@@ -343,7 +348,7 @@ def male_peitsche(feld, strf, flach):
         for x, y0, y1, phase in st.merk:
             m = belegt & (xx >= x) & (xx < x + st.breite) & (yy >= y0) & (yy < y1)
             v = geflecht(yy - y0 + phase, xx - x, breit, reihe)
-            setzen(m, schatt(v, 1.6, 0.5), HOLZ, (0, 1, 2, 3, 4, 5))
+            setzen(m, schatt(v, 1.6, 0.5), LEDER, (0, 1, 2, 3, 4, 5))
 
     def maske(name):
         x0, y0, x1, y1 = RECHTS[name]
@@ -351,13 +356,13 @@ def male_peitsche(feld, strf, flach):
     m, u, v = maske("griff")                              # straffe schraege Lederwicklung, dunkler als die Schnur
     t = np.mod(v * 5 - u * 1.0, 30)
     w = np.where(t < 5, 0.3, np.where(t > 23, 3.2, np.where(t > 14, 2.4, 1.8)))
-    setzen(m, schatt(w, 1.6, 0.7), HOLZ, (0, 1, 2, 3))
+    setzen(m, schatt(w, 1.6, 0.7), LEDER, (0, 1, 2, 3))
     for name in ("knauf", "kopf", "bund"):                 # genaehtes Leder: ruhig, ein dunkler Saum
         m, u, v = maske(name)
         h = RECHTS[name][3] - RECHTS[name][1]
         w = np.where((v < 2) | (v >= h - 2), 1.0, 2.4)
-        setzen(m, schatt(w, 1.6, 1.2), HOLZ, (0, 1, 2, 3, 4))
-    for name in ("zwinge", "spitze"):                      # Silber: helle Eisenstufen
+        setzen(m, schatt(w, 1.6, 1.2), LEDER, (0, 1, 2, 3, 4))
+    for name in ("zwinge", "spitze"):                      # Silber: helle Stufen
         m, u, v = maske(name)
         h = RECHTS[name][3] - RECHTS[name][1]
         w = np.full(ao.shape, 6.0)
@@ -366,9 +371,9 @@ def male_peitsche(feld, strf, flach):
             w = np.where((v == 5) | (v == 8), 4.6, w)
         else:
             w = np.where(v < 5, 5.0, w)
-        setzen(m, schatt(w, 1.8, 1.0) - 0.4 * unten, EISEN, (2, 3, 4, 5, 6, 7))
+        setzen(m, schatt(w, 1.8, 1.0) - 0.4 * unten, SILBER, (2, 3, 4, 5, 6, 7))
     rgb = TB.ausbluten(rgb, belegt, 4)
-    rgb[rgb.sum(-1) == 0] = HOLZ[1]
+    rgb[rgb.sum(-1) == 0] = LEDER[1]
     return rgb
 
 
@@ -570,15 +575,10 @@ def male_axt(feld, _, flach):
 TEX_K = 64
 
 
-def ramp(row, idx):
-    return np.array([PAL[row][i] for i in idx], float)
-
-
-# Holz 3, Eisen 4, Messing 5 und Blutrot gehoeren den Kistenstufen: ausgelassen (wie bei den Beute-Stuecken).
-LEATHER = ramp("Holz", [0, 1, 2, 4])
-WOOD = ramp("Holz", [1, 2, 4, 5, 6])
-IRON = ramp("Eisen", [1, 2, 3, 5])
-BRASS = ramp("Messing/Gold", [1, 2, 3, 4, 6])
+LEATHER = WAF["Waffe Holz"][[0, 1, 3, 5]]
+WOOD = WAF["Waffe Holz"][[1, 3, 4, 5, 6]]
+IRON = WAF["Waffe Stahl"][[1, 2, 3, 5]]
+BRASS = WAF["Waffe Messing"][[1, 2, 3, 4, 6]]
 
 
 def stufen_maler(colors, fn, frame=None):
@@ -601,7 +601,7 @@ def grid_rects(names):
 
 def make_atlas(rects, painters):
     arr = np.zeros((TEX_K, TEX_K, 3))
-    arr[:] = PAL["Stein"][0]
+    arr[:] = WAF["Waffe Schwarz"][0]
     for nm, (x0, y0, x1, y1) in rects.items():
         h, w = y1 - y0, x1 - x0
         U, V_ = np.meshgrid((np.arange(w) + .5) / w, (np.arange(h) + .5) / h)

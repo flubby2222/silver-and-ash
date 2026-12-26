@@ -128,20 +128,23 @@ public static class WeaponPose
     public static IReadOnlyList<RigPart> AxeParts { get; } = [new(Axe, null)];
 
     /// <summary>
-    /// The model files of a melee weapon held like the blade - its pose, swing and sleeve (issue #403): one entry per
-    /// weapon. The club is held in its sleeve and bent at the grip (<see cref="ClubBend"/>). The whip as well, with a second
-    /// file for the strike (<see cref="WhipPose"/>, issue #786). The hunter's axe is held in a fist of its own
-    /// (<see cref="FistGrip"/>, issue #1064) and strikes by its own table (<see cref="AxeStrike"/>, issue #1103).
+    /// The model files of a melee weapon and how it is held (issue #403): one entry per weapon. The hunter's axe, the club and
+    /// the whip are held in the closed fist (<see cref="FistGrip"/>, issues #1064 and #1379) and each strikes in its own way
+    /// (<see cref="AxeStrike"/>, <see cref="ClubStrike"/>, <see cref="WhipStrike"/>). The whip has a second file for the strike
+    /// (<see cref="WhipPose"/>, issue #786); its bend and turn at the grip are those of the handle its lash is posed on
+    /// (<see cref="WhipPose.LashReference"/>).
     /// </summary>
     private static readonly ImmutableDictionary<WeaponKind, MeleeModelFiles> MeleeModels =
         new Dictionary<WeaponKind, MeleeModelFiles>
         {
             [WeaponKind.SilverBlade] = new("blade_fist.glb", "blade_fist_hand.glb", BladeParts) { Thrusts = true, SwingSecondsFixed = BladeThrust.Seconds, ImpactShare = BladeThrust.ImpactProgress },
-            [WeaponKind.Club] = new("club.glb", "club_hand.glb", ClubParts) { BendsAtGrip = true, GripLiftDegrees = MeleeGripLiftDegrees, GripYawDegrees = MeleeGripYawDegrees },
+            [WeaponKind.Club] = new("club.glb", "club_hand.glb", ClubParts) { FistTurnDegrees = 0f, FistScale = 1f / FistGrip.Size, FistShift = FistGrip.ShiftOnHandle },
             [WeaponKind.HuntersAxe] = new("hunters_axe.glb", FistGrip.SleeveFile, AxeParts) { FistTurnDegrees = -30f, SwingShareOfCooldown = 0.7f },
             [WeaponKind.Whip] = new("whip_rest.glb", "club_hand.glb", WhipPose.Parts)
             {
-                BendsAtGrip = true, GripLiftDegrees = MeleeGripLiftDegrees, GripYawDegrees = MeleeGripYawDegrees, Scale = WhipPose.Scale, SwingShareOfCooldown = WhipPose.SwingShareOfCooldown, ImpactShare = HoldEnd, StrikeWeapon = "whip_strike.glb",
+                FistTurnDegrees = 0f, FistScale = WhipPose.Scale / FistGrip.Size, FistShift = FistGrip.ShiftOnHandle, Scale = WhipPose.Scale,
+                SwingShareOfCooldown = WhipPose.SwingShareOfCooldown, ImpactShare = HoldEnd, StrikeWeapon = "whip_strike.glb",
+                BendsAtGrip = true, GripLiftDegrees = MeleeGripLiftDegrees, GripYawDegrees = MeleeGripYawDegrees,
             },
         }.ToImmutableDictionary();
 
@@ -346,7 +349,7 @@ public static class WeaponPose
     public static Matrix4x4 MeleeForearm(WeaponKind kind, float swing, float windUp, float tremble, Vector3 pivot) =>
         ForearmTurn(MeleeGrip(kind, swing, windUp, tremble), MeleeGrip(kind, 0f, 0f, 0f), pivot, BladeShoulder);
 
-    private static Matrix4x4 Blade(float swing, float windUp, float tremble, float liftDegrees, float yawDegrees) =>
+    internal static Matrix4x4 Blade(float swing, float windUp, float tremble, float liftDegrees, float yawDegrees) =>
         FileToCamera *
         Matrix4x4.CreateRotationZ(Radians(-(BladeRestRollDegrees + (SwingRollDegrees * swing)))) *
         Matrix4x4.CreateRotationX(Radians((-WindUpLiftDegrees * windUp) + (SwingDipDegrees * swing) - liftDegrees)) *
@@ -521,9 +524,15 @@ public sealed record MeleeModelFiles(string Weapon, string Hand, IReadOnlyList<R
     /// </summary>
     public float? FistTurnDegrees { get; init; }
 
+    /// <summary>In the fist: how large the weapon is against the fist (1: as the axe, whose file the fist is measured in).</summary>
+    public float FistScale { get; init; } = 1f;
+
+    /// <summary>In the fist: how far the weapon is pushed forward along its haft (<see cref="FistGrip.ShiftOnHandle"/>).</summary>
+    public float FistShift { get; init; }
+
     /// <summary>
     /// How much the weapon is scaled around its grip as drawn (1: as in the file). A weapon in the fist is
-    /// scaled with it (<see cref="FistGrip.FistInSleeve"/>).
+    /// scaled with it (<see cref="FistGrip.FistInSleeve"/>, <see cref="FistScale"/>).
     /// </summary>
     public float Scale { get; init; } = 1f;
 
