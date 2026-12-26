@@ -739,6 +739,29 @@ public sealed class PhotoStudio
             ? Enumerable.Range(Seed, SeedsToTry).Select(WithBossGateInCombatRoom).FirstOrDefault(world => world is not null && BossGateInCombatRoom(world))
                 ?? throw new InvalidOperationException("No seed has a combat room with enemies in front of the antechamber.")
             : StartRun();
+        OnStartTeleporterWithAllFound(world);
+        if (sealBossGate)
+        {
+            BossGateRoom(world)!.Seal();
+        }
+
+        return world;
+    }
+
+    /// <summary>
+    /// As <see cref="AtStartTeleporter"/> with nothing sealed, on the level of <paramref name="seed"/>: seeds whose
+    /// teleporters stand so that their names once covered each other or the legend (issue #1606).
+    /// </summary>
+    public GameWorld AtStartTeleporterOfSeed(int seed)
+    {
+        var world = _levelZero.NewRun(seed, Balance);
+        OnStartTeleporterWithAllFound(world);
+        return world;
+    }
+
+    // Every room on the map, every teleporter found, the player on the one in the start hall.
+    private static void OnStartTeleporterWithAllFound(GameWorld world)
+    {
         foreach (var room in world.Rooms)
         {
             room.Discover();
@@ -749,14 +772,7 @@ public sealed class PhotoStudio
             teleporter.Unlock();
         }
 
-        var start = world.Teleporters.First(teleporter => teleporter.Plan.Site == TeleporterSite.Start);
-        world.Player.PlaceAt(start.Position);
-        if (sealBossGate)
-        {
-            BossGateRoom(world)!.Seal();
-        }
-
-        return world;
+        world.Player.PlaceAt(world.Teleporters.First(teleporter => teleporter.Plan.Site == TeleporterSite.Start).Position);
     }
 
     private static bool BossGateInCombatRoom(GameWorld world) => BossGateRoom(world) is { Kind: RoomKind.Combat, WaveCount: > 0 };

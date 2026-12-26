@@ -605,10 +605,11 @@ public sealed record TeleporterUnlocked(int TeleporterId, int PlayerId, System.N
 /// Player <paramref name="PlayerId"/> travelled from teleporter <paramref name="FromId"/> (at <paramref name="From"/>) to
 /// teleporter <paramref name="ToId"/> (at <paramref name="To"/>). <see cref="GameEvent.Place"/> is the place left
 /// (<paramref name="From"/>); the traveller hears the departure in the middle, everyone else from there (issue #854).
-/// The arrival follows in the same tick as <see cref="PlayerArrived"/>.
+/// Travelling from the map (issue #980) a player need not stand on a teleporter: then <paramref name="FromId"/> is null
+/// and <paramref name="From"/> is where they stood. The arrival follows in the same tick as <see cref="PlayerArrived"/>.
 /// </summary>
 public sealed record PlayerTeleported(
-    int PlayerId, int FromId, int ToId, System.Numerics.Vector3 From, System.Numerics.Vector3 To) : GameEvent, IPlayerSound;
+    int PlayerId, int? FromId, int ToId, System.Numerics.Vector3 From, System.Numerics.Vector3 To) : GameEvent, IPlayerSound;
 
 /// <summary>
 /// Player <paramref name="PlayerId"/> arrived at teleporter <paramref name="TeleporterId"/> (issue #854): the second half

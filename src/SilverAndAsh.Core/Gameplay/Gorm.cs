@@ -180,6 +180,9 @@ public sealed partial class Gorm : IEnemy
     /// <summary>Moves him out of a doorway that shuts (issue #558), like every other enemy.</summary>
     void IEnemy.PlaceAt(Vector3 position) => Position = position;
 
+    // He always knows where the players are: once awake he is after every one of them.
+    bool IEnemy.HasNoticed(Player player) => true;
+
     // Gorm never waits inside the floor or the ceiling: he stands in his room from the start.
     bool IEnemy.IsHidden => false;
 
