@@ -374,6 +374,18 @@ public enum SoundKind
 
     /// <summary>A player fires the Blunderbuss (issue #1565): "Donnerbuechse A" of the listening test, a thunderclap with shot rattling on stone.</summary>
     BlunderbussShot,
+
+    /// <summary>A weapon strikes a prop of stone or a chain (issue #1535, "Stein A" of the listening test of #1523, 0.32 to 0.38 s).</summary>
+    PropHitStone,
+
+    /// <summary>A weapon strikes a prop of iron: cage, brazier, candle stand (issue #1535, "Eisen A", 0.37 to 0.42 s).</summary>
+    PropHitIron,
+
+    /// <summary>A pile of coffins or barrels breaks (issue #1535, "Sargstapel A", 0.86 to 0.89 s).</summary>
+    PropBreakWoodPile,
+
+    /// <summary>A bed of straw breaks down (issue #1535, "Stroh B", 0.77 to 0.79 s).</summary>
+    PropBreakStraw,
 }
 
 /// <summary>
@@ -693,9 +705,11 @@ public static class SoundBoard
         Sound<AttackDeflected>(table, DeflectKind);
 
         // Issue #1443: a prop breaks, by what it is made of and how big it is. A hit that only damages it (the table) has
-        // no sound of its own: a melee weapon's hit (StrikeKindFor), a shot's own sounds.
-        Sound<PropBroken>(table, broken => Lookup(PropBreakKinds, broken.Prop.Kind));
+        // no sound of its own: a melee weapon's hit (StrikeKindFor), a shot's own sounds. Issue #1535: what never breaks
+        // rings by its material.
+        Sound<PropBroken>(table, broken => PropBreakKind(broken.Prop.Kind));
         Sound<PropDamaged>(table, damaged => StrikeKindFor(damaged));
+        Sound<PropStruck>(table, struck => Lookup(MaterialHitKinds, struck.Prop.Kind.Material));
 
         // Issue #854: a teleporter wakes, and a journey is heard at both ends - the leaving where the traveller stood,
         // the arrival where they land (each event has its own place).
@@ -727,6 +741,30 @@ public static class SoundBoard
             [PropLibrary.Pumpkin] = SoundKind.PropBreakSoft,
         }.ToImmutableDictionary();
 
+    /// <summary>The sound of a break by material (issue #1535), for the pieces without an entry in <see cref="PropBreakKinds"/>.</summary>
+    private static readonly ImmutableDictionary<PropMaterial, SoundKind> MaterialBreakKinds =
+        new Dictionary<PropMaterial, SoundKind>
+        {
+            [PropMaterial.WoodPile] = SoundKind.PropBreakWoodPile,
+            [PropMaterial.Straw] = SoundKind.PropBreakStraw,
+        }.ToImmutableDictionary();
+
+    /// <summary>
+    /// The sound of a hit on a prop that never breaks, by material (issue #1535). Chains take the stone's: their own sound
+    /// was dropped in the listening test.
+    /// </summary>
+    private static readonly ImmutableDictionary<PropMaterial, SoundKind> MaterialHitKinds =
+        new Dictionary<PropMaterial, SoundKind>
+        {
+            [PropMaterial.Stone] = SoundKind.PropHitStone,
+            [PropMaterial.Chain] = SoundKind.PropHitStone,
+            [PropMaterial.Iron] = SoundKind.PropHitIron,
+        }.ToImmutableDictionary();
+
+    // A piece's own entry first (wood has a large and a small sound), else what it is made of.
+    private static SoundKind? PropBreakKind(PropKind prop) =>
+        Lookup(PropBreakKinds, prop) ?? Lookup(MaterialBreakKinds, prop.Material);
+
     /// <summary>
     /// The hit sound of the weapon that struck a prop (issue #1443), played with it - or null. Only a weapon that swings
     /// has one here: the listening test played every break together with the blade's or the axe's hit; a shot is heard by
@@ -738,6 +776,7 @@ public static class SoundBoard
         {
             PropDamaged damaged => damaged.Weapon,
             PropBroken broken => broken.Weapon,
+            PropStruck struck => struck.Weapon,
             _ => null,
         };
         return weapon is { } swung && PropImpact.Swings(swung) && HitKinds.TryGetValue((Weapons.ForDamage(swung), true), out var kind)
@@ -753,6 +792,7 @@ public static class SoundBoard
     {
         PropDamaged damaged => PropImpact.DelayTicks(damaged.Weapon, balance),
         PropBroken broken => PropImpact.DelayTicks(broken.Weapon, balance),
+        PropStruck struck => PropImpact.DelayTicks(struck.Weapon, balance),
         _ => 0,
     };
 

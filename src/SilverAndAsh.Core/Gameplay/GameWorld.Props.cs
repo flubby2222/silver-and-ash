@@ -6,7 +6,8 @@ namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
 /// The props of this world (issue #1443): the hits they take from the players' weapons - never from an enemy -, how they
-/// break, what silver they held and how what stood on them falls. All of it happens within a tick.
+/// break, what silver they held and how what stood on them falls. All of it happens within a tick. A prop that never
+/// breaks only reports the hit, to be heard (issue #1535).
 /// </summary>
 public sealed partial class GameWorld
 {
@@ -45,20 +46,38 @@ public sealed partial class GameWorld
         return prop is null ? null : BreakableAt(prop);
     }
 
+    // The prop that never breaks in whose body a shot or a knife ended, coming along `direction` (issue #1535).
+    private PropPiece? LastingPropAt(Vector3 point, Vector3 direction)
+    {
+        var inside = point + (direction * IntoSurface);
+        return _props.FirstOrDefault(piece => piece.IsStanding && !piece.Prop.Kind.Breaks && piece.Prop.Contains(inside));
+    }
+
     /// <summary>
-    /// A swing of <paramref name="attacker"/> hits every prop it reaches once - of those that stand on one another only
-    /// one, the one aimed at: otherwise a wide blow would take a whole stack at once and nothing would ever fall.
+    /// A swing of <paramref name="attacker"/> hits every prop it reaches once - of the breakable ones that stand on one
+    /// another only one, the one aimed at: otherwise a wide blow would take a whole stack at once and nothing would ever
+    /// fall.
     /// </summary>
     private void StrikePropsWithMelee(MeleeSwung swing, Player attacker)
     {
         var values = Balance.Melee(swing.Weapon);
         var forward = Vector3.Normalize(swing.Direction);
         var reached = new List<(PropPiece Piece, Vector3 Spot)>();
-        foreach (var piece in _props.Where(piece => piece.IsStanding && piece.Prop.Kind.Breaks))
+        foreach (var piece in _props.Where(piece => piece.IsStanding))
         {
-            if (PropStrike.Reaches(Level, swing.Origin, forward, piece.Prop, values, out var spot))
+            if (!PropStrike.Reaches(Level, swing.Origin, forward, piece.Prop, values, out var spot))
+            {
+                continue;
+            }
+
+            if (piece.Prop.Kind.Breaks)
             {
                 reached.Add((piece, spot));
+            }
+            else
+            {
+                // At once, while everything still stands: what is broken by this blow guards it to the end.
+                StrikeProp(piece, spot, forward, swing.Weapon, attacker);
             }
         }
 
@@ -113,6 +132,12 @@ public sealed partial class GameWorld
         // Already gone in this tick (two knives at once, say).
         if (!piece.IsStanding)
         {
+            return;
+        }
+
+        if (!piece.Prop.Kind.Breaks)
+        {
+            _events.Add(new PropStruck(piece.Id, attacker.Id, piece.Prop, spot, direction, weapon) { Place = spot });
             return;
         }
 
