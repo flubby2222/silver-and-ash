@@ -1621,6 +1621,30 @@ public class HudLayoutTests
     }
 
     [Fact]
+    public void Before_the_front_moves_the_veil_reaches_the_very_first_column_of_the_ground()
+    {
+        // Where the middle of a window column lies exactly on the left edge of the ground, the graphics card may show
+        // either side. Twelve places next to each other put the ground on every such spot.
+        Assert.All(NicheAtlases, atlas => Assert.All(HudWindows(), size =>
+        {
+            var (windowWidth, windowHeight) = ((int, int))(size[0], size[1]);
+            var window = new HudWindow(windowWidth, windowHeight);
+            Assert.All(Enumerable.Range(700, 12), x =>
+            {
+                var place = window.Place(atlas, new HudPlacedPart("frame_weapon_1", x, 440, Parts["frame_weapon_1"].Width));
+                var layers = HudLayout.ReloadVeil(atlas.Niches["frame_weapon_1"], 0f, place);
+                Assert.All(new[] { -0.002f, 0.002f }, lean =>
+                {
+                    var shown = ShownGround(atlas, "frame_weapon_1", place, lean);
+                    Assert.True(
+                        Painted(layers, shown.Keys).Keys.ToHashSet().SetEquals(shown.Keys),
+                        $"x{atlas.Scale} {windowWidth}x{windowHeight} at {x}: a column of the ground stays uncovered");
+                });
+            });
+        }));
+    }
+
+    [Fact]
     public void The_reload_veil_width_is_rounded_not_cut_off()
     {
         // The ground of the plain atlas is 32 wide; 32 * 0.3 = 9.6: rounded 10, cut off 9. The example must tell them apart.
@@ -1728,6 +1752,11 @@ public class HudLayoutTests
                 Parts[niche.Name].Width * zoom, Parts[niche.Name].Height * zoom),
             large.Place(NicheAtlases[1], niche).Area);
         Assert.Equal(zoom / 2f, large.Place(NicheAtlases[1], niche).Texel);
+
+        // Bars beside and above the picture move it, and the veil with it.
+        var boxed = new HudAtlas(Parts, NicheAtlases[1].Parts, 2)
+            .InWindow(niche, new ScreenRect(40f, 12f, large.Screen.Width, large.Screen.Height), large.Canvas.Width);
+        Assert.Equal((40f + (niche.X * zoom), 12f + (niche.Y * zoom)), (boxed.Area.X, boxed.Area.Y));
     }
 
     [Fact]
