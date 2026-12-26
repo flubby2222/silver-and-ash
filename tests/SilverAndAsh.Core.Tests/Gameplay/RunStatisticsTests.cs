@@ -41,6 +41,62 @@ public sealed class RunStatisticsTests : IDisposable
         Assert.Equal(65, statistics.DamageDealt);
     }
 
+    // Every event with a damage value is a hit. A new one counts as damage dealt unless this test names it otherwise, so
+    // a new enemy whose hit RunStatistics forgets turns it red (issue #1560: CryptWardenHit was missing).
+    [Fact]
+    public void Every_event_with_damage_is_counted_where_it_belongs()
+    {
+        var hits = typeof(GameEvent).Assembly.GetTypes()
+            .Where(type => type.IsSubclassOf(typeof(GameEvent)) && !type.IsAbstract
+                && type.GetProperty("Damage")?.PropertyType == typeof(int))
+            .ToList();
+        Assert.Contains(typeof(CryptWardenHit), hits);
+        Assert.Contains(typeof(PlayerHit), hits);
+
+        Assert.All(hits, type =>
+        {
+            var statistics = new RunStatistics();
+
+            statistics.Count([WithDamage(type, 7)]);
+
+            var dealt = type == typeof(PlayerHit) || type == typeof(DummyHit) ? 0 : 7;
+            var taken = type == typeof(PlayerHit) ? 7 : 0;
+            Assert.True(
+                (dealt, taken) == (statistics.DamageDealt, statistics.DamageTaken),
+                $"{type.Name}: expected dealt {dealt} and taken {taken}, counted dealt {statistics.DamageDealt} and taken {statistics.DamageTaken}.");
+        });
+    }
+
+    private static GameEvent WithDamage(Type type, int damage)
+    {
+        var constructor = type.GetConstructors().OrderByDescending(candidate => candidate.GetParameters().Length).First();
+        var values = constructor.GetParameters()
+            .Select(parameter => parameter.Name == "Damage" ? damage
+                : parameter.ParameterType.IsValueType ? Activator.CreateInstance(parameter.ParameterType)
+                : null)
+            .ToArray();
+        return (GameEvent)constructor.Invoke(values);
+    }
+
+    [Fact]
+    public void The_world_counts_a_blade_swing_at_a_crypt_warden()
+    {
+        // The warden one cell ahead of the player, who looks along +Z at its front.
+        var level = LevelParser.Parse("...\n.P.\n...\n...").WithEnemies([], [], null, [(1, 2)]);
+        var world = new GameWorld(level);
+        var events = new List<GameEvent>();
+
+        for (var i = 0; i < 2; i++)
+        {
+            world.Tick(PlayerInput.None with { Melee = i == 0 });
+            events.AddRange(world.Events);
+        }
+
+        var dealt = events.OfType<CryptWardenHit>().Sum(hit => hit.Damage);
+        Assert.True(dealt > 0);
+        Assert.Equal(dealt, world.Statistics.DamageDealt);
+    }
+
     [Fact]
     public void Damage_taken_counts_every_hit_on_a_player()
     {
