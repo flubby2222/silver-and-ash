@@ -1,4 +1,4 @@
-# Runde 4 (#1585): ein wenig Einzelheiten im Boden, jede mit Grund. Alles hoechstens 3 cm hoch, ohne Kollision, Erzeuger boden_bauen.py
+# Runde 4 und 5 (#1585): ein wenig Einzelheiten im Boden, jede mit Grund. Alles hoechstens 3 cm hoch, ohne Kollision, Erzeuger boden_bauen.py
 # Die Flicken tragen das Halbmeter-Raster von Boden D und liegen darum nur auf Boden D (drei kleine Felder im Osten und Westen)
 look D D D  13 8 14 12           # vor dem Einsturz und bis zum Abfluss
 look D D D  14 2 14 2            # unter dem Wasserlauf bei z 5
@@ -15,7 +15,13 @@ model ../modelle/boden_bruch.glb 27 0 20 0
 model ../modelle/boden_bruch_b.glb 28 0 17 0
 prop ../modelle/boden_splitter.glb 25.3 0 18.4 20
 prop ../modelle/boden_splitter.glb 21.4 0 28.7 200
-# Die nasse Seite: was die Wand herunterlaeuft, sammelt sich am Abfluss
+# Wasser (Runde 5). Von zwei Schlusssteinen im Mittelgang tropft es: feuchte Haut am Stein, darunter die Pfuetze auf dem Weg
+model ../modelle/schlussstein_nass.glb 16 4.25 12 0
+model ../modelle/schlussstein_nass.glb 16 4.25 20 0
+model ../modelle/pfuetze_mitte.glb 16 0 12 0
+model ../modelle/pfuetze_vorn.glb 16 0 20 0
+# Die nasse Seite: was die Wand herunterlaeuft, sammelt sich am Abfluss und vor dem Einsturz
+model ../modelle/pfuetze_einsturz.glb 27 0 22 0
 model ../modelle/boden_nass.glb 29 0 23 0
 model ../modelle/boden_nass_b.glb 29 0 5 0
 # Graeber im Boden vor der gepflegten Wand, dazu Splitter vor den aufgebrochenen
