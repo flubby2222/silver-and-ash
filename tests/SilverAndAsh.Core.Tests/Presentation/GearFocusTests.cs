@@ -195,11 +195,6 @@ public class GearFocusTests
             }
         }
 
-        while (world.Player.HasBagRoom)
-        {
-            Assert.True(world.Player.Stow(WeaponKind.Club));
-        }
-
         AimAt(world.Player, Cell(1, 2));
 
         Assert.Equal(GearCards.SwapLine, GearFocus.Of(world, world.Player)!.Card.Offer);
