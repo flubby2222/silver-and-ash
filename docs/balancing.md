@@ -169,7 +169,7 @@ Alle Werte sind **vorläufig**, kein vorhandener Wert ist geändert. Bei der vol
 
 **Taumelzeit** (`tools/stagger-uptime.cs`): nur die Peitsche ändert sich beim Ghul (16 % → 11,6 % bei halber, 16,8 % → 12,5 % bei voller Aufladung), weil sie ihn beim Konter nicht mehr heranzieht und der Flug in dieser Messung abgeschaltet ist. Gorm und die anderen Waffen: gleiche Zahlen.
 
-**Bot-Läufe:** `fight --room all --depth 1 --seeds 1..20 --reaction 0,0.25` mit Klinge, Jagdaxt und Peitsche und ganze Läufe mit den Seeds 1–6 geben vorher und nachher fast dieselben Zahlen (Siege in ganzen Läufen 18 von 18; Unterschiede nur in zwei Räumen mit beiden Waffen und 0,25 s Reaktion, höchstens 0,2 Punkte mittlerer Schaden). Der Bot lädt nicht gezielt auf, seine Läufe sagen also nichts über den Konter; dafür ist der Zweikampf da.
+**Report und Bot-Läufe:** Der Balance-Report ist vorher und nachher gleich (200 Seeds); er rechnet keine Trefferzustände ein. `fight --room all --depth 1 --seeds 1..20 --reaction 0,0.25` mit Klinge, Jagdaxt und Peitsche und ganze Läufe mit den Seeds 1–6 geben vorher und nachher fast dieselben Zahlen (Siege in ganzen Läufen 18 von 18; Unterschiede nur in zwei Räumen mit beiden Waffen und 0,25 s Reaktion, höchstens 0,2 Punkte mittlerer Schaden). Der Bot lädt nicht gezielt auf, seine Läufe sagen also nichts über den Konter; dafür ist der Zweikampf da.
 
 ### Zwischenschritt – 26.12.2026 (#1086, Taumeln durch aufgeladene Schläge, vorläufig)
 
