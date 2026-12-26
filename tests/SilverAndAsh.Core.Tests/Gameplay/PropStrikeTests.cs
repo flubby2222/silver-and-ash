@@ -109,6 +109,77 @@ public class PropStrikeTests
         Assert.True(Through("#####\n#P..#\n#####"));
     }
 
+    // A board of 6 cm (a little more than a step of LineOfSight), 1 cm in front of the crate, takes the blow: the line of
+    // sight ends right at the crate, not well before it.
+    [Theory]
+    [MemberData(nameof(MeleeWeapons))]
+    public void Not_even_a_thin_board_right_in_front_lets_the_swing_through(WeaponKind weapon)
+    {
+        var front = Eye.Z + Balance.Default.Melee(weapon).Range - 0.02f;
+        var crate = new Prop(PropLibrary.LargeCrate, Eye.X, front + PropLibrary.LargeCrate.Body.HalfSize.Y);
+        var board = new Prop(
+            new PropKind("board", "board", PropBody.Box(1f, 0.06f, 1f), PropAlignment.Free, PropMaterial.Wood), Eye.X, front - 0.04f);
+        bool Hit(Level level) => PropStrike.Reaches(level, Eye, Vector3.UnitZ, crate, Balance.Default.Melee(weapon), out _);
+
+        Assert.True(Hit(LevelWith(crate)));
+        Assert.False(Hit(LevelWith(crate, board)));
+    }
+
+    // Round is round: the line of sight meets the curve of the side, and passes where only a square would have a corner.
+    [Theory]
+    [InlineData("barrel")]
+    [InlineData("pumpkin")]
+    public void A_round_prop_is_aimed_at_as_a_cylinder(string name)
+    {
+        var kind = PropLibrary.Kinds.Single(kind => kind.Name == name);
+        var (radius, prop) = (kind.Body.HalfSize.X, new Prop(kind, Eye.X, Eye.Z + 1.5f));
+        var height = kind.Body.Height / 2f;
+
+        // Four fifths of the radius off the middle the side lies three fifths of it in front of the middle.
+        var beside = new Vector3(Eye.X + (0.8f * radius), height, Eye.Z);
+        Assert.Equal(1.5f - (0.6f * radius), PropStrike.AimedAt(beside, Vector3.UnitZ, prop)!.Value, 0.001f);
+        Assert.True(PropStrike.Reaches(LevelWith(prop), beside, Vector3.UnitZ, prop, Balance.Default.Blade, out var spot));
+        AssertNear(new Vector3(beside.X, height, prop.Centre.Y - (0.6f * radius)), spot);
+
+        // Along the diagonal, 1.2 radii past the middle: within the corner of the square (1.41), outside the circle.
+        var along = Vector3.Normalize(new Vector3(1f, 0f, 1f));
+        var past = Middle(prop) + (Vector3.Normalize(new Vector3(1f, 0f, -1f)) * 1.2f * radius) - along;
+        Assert.Null(PropStrike.AimedAt(past, along, prop));
+        Assert.NotNull(PropStrike.AimedAt(Middle(prop) - along, along, prop));
+    }
+
+    // From the side the closest point lies on the curve; from right above it is straight below, on the top.
+    [Theory]
+    [InlineData("barrel")]
+    [InlineData("pumpkin")]
+    public void The_closest_point_of_a_round_prop_lies_on_its_side_or_right_below(string name)
+    {
+        var kind = PropLibrary.Kinds.Single(kind => kind.Name == name);
+        var (radius, prop) = (kind.Body.HalfSize.X, new Prop(kind, 9f, 11f));
+
+        AssertNear(new Vector3(9f + (0.6f * radius), 0.2f, 11f - (0.8f * radius)), PropStrike.Nearest(prop, new Vector3(9.6f, 0.2f, 10.2f)));
+        AssertNear(
+            new Vector3(9f + (radius / 2f), kind.Body.Height, 11f - (radius / 4f)),
+            PropStrike.Nearest(prop, new Vector3(9f + (radius / 2f), 1.6f, 11f - (radius / 4f))));
+    }
+
+    // The sound of a hit comes from the place it landed.
+    [Theory]
+    [InlineData("table")]           // holds: damaged
+    [InlineData("large crate")]     // breaks
+    public void The_event_of_a_hit_is_placed_where_the_blow_landed(string name)
+    {
+        var kind = PropLibrary.Kinds.Single(kind => kind.Name == name);
+        var world = new GameWorld(LevelWith(new Prop(kind, 9f, 10f + kind.Body.HalfSize.Y)));
+        var aim = new Vector3(9.1f, 0.4f, 10f);
+
+        var events = Swing(world, aim);
+
+        var hit = Assert.Single(events, happened => happened is PropDamaged or PropBroken);
+        Assert.Equal(name == "table", hit is PropDamaged);
+        AssertNear(aim, Assert.NotNull(hit.Place));
+    }
+
     // The same in play, with the blade: one swing, the crate at the end of its range measured from the eyes.
     [Theory]
     [InlineData(-0.05f, 0f, true)]
