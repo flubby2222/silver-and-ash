@@ -115,11 +115,18 @@ dotnet run --project src/SilverAndAsh.Game -- --bench ghoul-4m --hidden
 | `map` | die Menüseite „Map“ (Tab) früh im Durchlauf: rechts Werte und fünf gewählte Boons, links davon die Karte (Issues #347, #348, #1261) |
 | `map-skillpoint` | die Menüseite „Map“ (Tab), während ein Bonus wartet: oben links der gelbe Hinweis „[X] to level up“, die Werte-Tafel rechts deckt ihn nicht (Issues #387, #1261) |
 | `map-doors` | die Menüseite „Map“ mit der ganzen Ebene entdeckt: Holztür, Eisentür (Nieten) und verschlossene Eisentür (Schloss) in einem Bild (Issue #1488) |
+| `map-travel` | die Menüseite „Map“ mit allen gefundenen Teleportern: Zeichen, Namen und der Knopf „Travel to … [Enter]“ (Issue #980) |
+| `map-travel-sealed` | dieselbe Seite in einem versiegelten Kampfraum: Teleporter ausgegraut, darunter die Zeile, warum (Issue #980) |
 | `chests-4m` | fünf Kisten nebeneinander aus 4 m, abwechselnd verschlossen und unverschlossen, eine davon offen (Issues #249, #1306) |
 | `door-normal`, `door-locked`, `door-iron`, `door-boss` | die Tür dieser Art geschlossen in einer leeren Halle aus 6 m (Issue #245); `door-iron` ist die Eisentür ohne Schloss (Issue #1009) |
 | `door-normal-half`, `door-locked-half`, `door-iron-half`, `door-boss-half` | dieselbe Tür halb aufgeschwungen (Fortschritt 0,5, im Bild geglättet) |
 | `door-normal-open`, `door-locked-open`, `door-iron-open`, `door-boss-open` | dieselbe Tür ganz offen |
 | `door-normal-10m`, `door-locked-10m`, `door-iron-10m`, `door-boss-10m` | dieselbe Tür geschlossen aus 10 m: Ist die Türart noch zu erkennen? |
+| `door-iron-behind`, `door-iron-behind-open` | die Eisentür von der Seite des Schatzraums aus 4 m, zu und offen: die gerade Nische, in die ihr Flügel aufgeht (Issue #1574) |
+| `door-iron-grate-behind` | die geschlossene Eisentür von derselben Seite mit gesenktem Fallgitter: Steht das Gitter neben dem Blattkopf hervor (Issue #1574)? |
+| `door-level-iron`, `door-level-iron-open`, `door-level-iron-treasure`, `door-level-iron-treasure-open` | eine Eisentür, wie der Generator sie gesetzt hat, aus dem Gang und aus dem Schatzraum, zu und offen (Issue #1574) |
+| `exhibit-door-merchant-closed`, `-half`, `-open`, ebenso `exhibit-door-loot-…` und `exhibit-door-gate-…` | Händler-, Beuteraum- und Gittertür aus Abschnitt A des Musterraums, aus 4 m: zu, halb und ganz offen (Issue #1574) |
+| `exhibit-door-gate-open-closet` | die offene Gittertür aus ihrer Kammer: die gerade Nische ihres Rahmens (Issue #1574) |
 | `door-cracked` | die rissige Wand zum Geheimraum, ungebrochen |
 | `cracked-wall-2m`, `cracked-wall-4m`, `cracked-wall-10m` | die erste rissige Wand der Ebene 0 (ab Seed 1), wie der Generator sie gesetzt hat, aus 2, 4 und 10 m von außen: sitzt die Platte ohne Naht in der Wand (Issue #246)? |
 | `cracked-wall-flat` | dieselbe Art Wand von 1 m vor der Fläche und 6 m daneben, also sehr flach (etwa 9°): flimmert die Platte? |
@@ -147,6 +154,7 @@ dotnet run --project src/SilverAndAsh.Game -- --bench ghoul-4m --hidden
 | `menu-levelup-late` | dasselbe spät im Lauf: Level 5 → 6 bringt einen Skillpunkt, frühere Boons verändern die Werte |
 | `menu-travel` | wie `teleporter-hint`, dazu die offene Zielwahl (T): Karte, gewähltes Ziel und Knopf „Travel“ |
 | `menu-travel-sealed` | die Zielwahl mit einem Boss-Tor-Teleporter in einem versiegelten Kampfraum, dessen Gegner leben (wie im Koop, wenn ein anderer Spieler dort kämpft): das Ziel steht als „Room sealed“ da. Seit dem Vorraum (Issue #565) steht dieser Teleporter in echten Ebenen nie in einem Kampfraum; die Szene setzt ihn dafür in den Kampfraum vor dem Vorraum (erster Seed ohne Gang davor) |
+| `menu-travel-seed14`, `menu-travel-seed23` | die Zielwahl auf den Ebenen mit Seed 14 und 23: dort lagen Ortsnamen auf der Legende bzw. aufeinander (Issue #1606) |
 | `model-probe-4m`, `model-probe-10m` | ein einzelnes Ziel auf leerem Boden aus 4 m / 10 m – für Modelle unter Spielbedingungen |
 | `stairs-4m`, `stairs-10m` | die Wendeltreppe im Bossraum der Ebene 0 nach Gorms Tod (Issue #300): Gorm stirbt vor dem ersten Tick, die Treppe steigt wie im Spiel auf; das Bild entsteht, sobald sie steht und ihre Lampe leuchtet, aus 4 m bzw. 10 m vom Fuß, mit Blick auf ihre halbe Höhe |
 | `gorm-loot-4m`, `gorm-loot-8m` | Gorms Beute neben seinem Körper (Issue #833): Gorm stirbt vor dem ersten Tick und liegt nach 1,5 s auf dem Rücken; Ausrüstungsstück, Blutfläschchen und Silber liegen in einer Reihe vor seinen Füßen. Blick aus 4 m von vorn rechts bzw. aus 8 m von vorn links, ohne HUD |

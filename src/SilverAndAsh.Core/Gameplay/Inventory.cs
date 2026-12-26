@@ -23,6 +23,9 @@ public sealed partial class Player
     /// <summary>True while the menu shows the equipment page (G) - the inventory of decision record 0008.</summary>
     public bool IsInventoryOpen => Menu.Page == PlayerMenuPage.Equipment;
 
+    /// <summary>Closes the menu for the player: a journey from the map takes them away from it (issue #980).</summary>
+    internal void CloseMenu() => Menu = PlayerMenu.Closed;
+
     /// <summary>
     /// True if this player has a free place for weapon <paramref name="kind"/> from the floor: a free ranged place for a
     /// ranged one, never for a melee one (the melee hand is never empty). Without a free place, F swaps it with the one in
