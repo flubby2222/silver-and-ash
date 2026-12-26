@@ -14,6 +14,9 @@ public sealed record PhotoSetup(GameWorld World)
     /// <summary>Ticks that run before the picture (at most, see <see cref="StopWhen"/>). At least 1.</summary>
     public int Ticks { get; init; } = 1;
 
+    /// <summary>How the camera answers a counter in this scene (issue #1087): for comparing the candidates.</summary>
+    public CounterCamera CounterCamera { get; init; }
+
     /// <summary>The input for tick 0, 1, 2 ... - null: no input at all (the player stands still).</summary>
     public Func<int, PlayerInput>? Input { get; init; }
 

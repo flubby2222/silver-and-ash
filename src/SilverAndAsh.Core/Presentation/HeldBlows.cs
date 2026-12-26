@@ -15,7 +15,8 @@ public readonly record struct LastStand(Vector3 Place, int Health, float TimerLi
 /// with the killing blow (issue #1558, <c>HeldBlows.Rewards.cs</c>). The hit-stop, the shake
 /// and the hands have a clock of their own for the impact and take the events of the tick itself.
 /// <para>
-/// Only this player's own hits with these two wait. Every other hit is shown at once, also on a target that a blow is still on
+/// Only this player's own hits with these two wait, and with every other weapon the ones that counter (issue #1087): their flash comes
+/// with the flight (<see cref="CounterLanded"/>). Every other hit is shown at once, also on a target that a blow is still on
 /// its way to. The world is never changed. Call <see cref="Read"/> once per tick, then ask for the rest.
 /// </para>
 /// </summary>
@@ -44,6 +45,7 @@ public sealed partial class HeldBlows(int playerId)
     private readonly List<int> _doomed = [];
     private readonly Dictionary<int, LastStand> _lastStands = [];
     private readonly HashSet<int> _announcing = [];   // the enemies that announced something at the end of the last tick read
+    private readonly HashSet<GameEvent> _countering = new(ReferenceEqualityComparer.Instance);   // the hits that counter, from the swing until they have arrived
     private readonly HashSet<GameEvent> _early = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>The events of the last tick for the views of the enemies and the sparks: without what still waits, with what has just arrived.</summary>
@@ -127,6 +129,7 @@ public sealed partial class HeldBlows(int playerId)
         _heard.Clear();
         _doomed.Clear();
         _early.Clear();
+        FindCounters(events);
         SilentSwing = events.Any(IsHeld) ? events.OfType<MeleeSwung>().FirstOrDefault(swung => swung.PlayerId == playerId) : null;
         foreach (var blow in _blows.Where(blow => blow.Tick <= now).ToList())
         {
@@ -246,7 +249,18 @@ public sealed partial class HeldBlows(int playerId)
     };
 
     private bool IsHeld(GameEvent gameEvent) =>
-        gameEvent is TargetHitBy hit && hit.PlayerId == playerId && HitStopSettings.ShowsWithTheImpact(hit.Weapon);
+        gameEvent is TargetHitBy hit && hit.PlayerId == playerId && (HitStopSettings.ShowsWithTheImpact(hit.Weapon) || _countering.Contains(hit));
+
+    // The rules say what counters right after the hits of the swing (EnemyCountered). What arrives in this tick still counts as held.
+    private void FindCounters(IReadOnlyList<GameEvent> events)
+    {
+        _countering.RemoveWhere(hit => !_blows.Exists(blow => blow.Events.Contains(hit)));
+        foreach (var countered in events.OfType<EnemyCountered>().Where(countered => countered.PlayerId == playerId))
+        {
+            _countering.UnionWith(events.OfType<TargetHitBy>().Where(
+                hit => hit.PlayerId == playerId && hit.TargetId == countered.TargetId && hit.Weapon == Weapons.ForDamage(countered.Weapon)));
+        }
+    }
 
     // Such a blow bounces off its target (issue #1618): sparks and clang come with the weapon as well. The swing is heard at
     // once, because no hit sound takes its place.

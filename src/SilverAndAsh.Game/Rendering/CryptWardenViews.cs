@@ -81,9 +81,6 @@ internal sealed partial class ModelCryptWardenView(TexturedModel model, LevelSha
 {
     private static readonly int EyesIndex = IndexOf(CryptWardenLook.Eyes);
 
-    // The middle of the part "eyes" of the model, from its pivot.
-    private static readonly Vector3 Eye = new(-0.049f, 0.127f, 0.15f);
-
     private readonly Vector3[] _pivots = model.Rig.Pivots.ToArray();
     private readonly Matrix4x4[] _posed = new Matrix4x4[CryptWardenLook.Parts.Count];
     private readonly Matrix4x4[] _frames = new Matrix4x4[CryptWardenLook.Parts.Count];
@@ -117,7 +114,7 @@ internal sealed partial class ModelCryptWardenView(TexturedModel model, LevelSha
         }
 
         // After the flash, so a hit never covers it; clear of the hood and the raised arms.
-        CounterStarView.Draw(shader, Vector3.Transform(Eye, _frames[EyesIndex]), star, 0.45f);
+        CounterStarView.Draw(shader, EnemyEyes.CryptWarden, _frames[EyesIndex], star, 0.45f);
     }
 
     public void Dispose() => model.Dispose();
@@ -143,6 +140,7 @@ internal sealed partial class PlaceholderCryptWardenView : ICryptWardenView
     private static readonly Color Wood = new(92, 64, 44, 255);
     private static readonly Color Socket = new(24, 20, 20, 255);
     private static readonly Vector3 EyeSize = new(0.07f, 0.05f, 0.03f);
+    private static readonly EnemyEyes BoxEye = new([Vector3.Zero], EnemyEyes.CryptWarden.Scale);
 
     public void Draw(float swingTick, float star, Vector3 position, Vector3 facing, HitReaction reaction, float healFlash)
     {
@@ -162,7 +160,7 @@ internal sealed partial class PlaceholderCryptWardenView : ICryptWardenView
 
         var eye = Matrix4x4.CreateTranslation(-0.05f, 2.28f, 0.21f) * body;
         ShadedBox.Draw(eye, EyeSize, Shown(Socket));
-        CounterStarView.Draw(null, eye.Translation, star, 0.45f);
+        CounterStarView.Draw(null, BoxEye, eye, star, 0.45f);
     }
 
     public void Dispose()

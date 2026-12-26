@@ -1,12 +1,13 @@
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Photos;
 
 /// <summary>
-/// The counter (issue #1087) as a player sees it: the star in the enemy's eyes, a blow that comes too early and one that
+/// The counter (issue #1087) as a player sees it: the flash in the enemy's eyes, a blow that comes too early and one that
 /// counters. The enemies come on and strike by the rules; only their health is changed (and once the reach of a ghoul, so
 /// that it shows its star from far away).
 /// </summary>
@@ -32,9 +33,29 @@ internal static class CounterScenes
             studio => Far(studio, lit: true)),
         new("counter-star-far-dark", "The same without candles, by the lantern alone.",
             studio => Far(studio, lit: false)),
+        new("counter-camera-1-shake", "One counter with the blade against a ghoul 2 m away, every tick a picture: the camera shakes.",
+            studio => Answer(studio, CounterCamera.Shake), FrameEvery: 1),
+        new("counter-camera-2-zoom-in", "The same blow: the camera zooms in.",
+            studio => Answer(studio, CounterCamera.ZoomIn), FrameEvery: 1),
+        new("counter-camera-3-zoom-out", "The same blow: the camera zooms out.",
+            studio => Answer(studio, CounterCamera.ZoomOut), FrameEvery: 1),
+        new("counter-camera-0-none", "The same blow without an answer of the camera, for comparing.",
+            studio => Answer(studio, CounterCamera.None), FrameEvery: 1),
+        new("counter-eyes-2m", "A ghoul 2 m away draws back and its eyes flash, every tick a picture; nobody strikes.",
+            studio => Eyes(studio, 'G', 1, 34), FrameEvery: 1),
+        new("counter-eyes-4m", "The same from 4 m.",
+            studio => Eyes(studio, 'G', 2, 34), FrameEvery: 1),
+        new("counter-eyes-8m", "The same from 8 m.",
+            studio => Eyes(studio, 'G', 4, 34), FrameEvery: 1),
+        new("counter-eyes-strong-ghoul", "The eyes of the strong ghoul from 4 m.",
+            studio => Eyes(studio, 'V', 2, 34), FrameEvery: 1),
+        new("counter-eyes-warden", "The one eye of the crypt warden from 4 m.",
+            studio => Eyes(studio, 'W', 2, 64), FrameEvery: 1),
+        new("counter-eyes-bat", "The eyes of a bat from 4 m before it spits.",
+            studio => Eyes(studio, 'B', 2, 160), FrameEvery: 1),
     ];
 
-    private static PhotoSetup Fight(PhotoStudio studio, WeaponKind weapon, char kind, int cells, int ticks, int blows, int depth = 12)
+    private static PhotoSetup Fight(PhotoStudio studio, WeaponKind weapon, char kind, int cells, int ticks, int blows, int depth = 12, bool looksOn = false)
     {
         var world = Hall(studio.Balance, kind, [(4, 2 + cells)], depth, lit: true);
         world.Player.EquipMelee(weapon);
@@ -46,7 +67,11 @@ internal static class CounterScenes
             Ticks = ticks,
             Input = _ =>
             {
-                Aim(world, enemy);
+                if (!looksOn || struck == 0)
+                {
+                    Aim(world, enemy);
+                }
+
                 openFor = enemy.CounterWindow.IsOpen ? openFor + 1 : 0;
                 var now = struck < blows - 1 ? Announces(enemy) && openFor == 0 : openFor >= Reaction;
                 var letsGo = held >= full && now;
@@ -54,6 +79,31 @@ internal static class CounterScenes
                 var press = world.Player.MeleeCharge.IsCharging ? !letsGo : struck < blows && world.Player.MeleeCooldown.IsReady;
                 held = press ? held + 1 : 0;
                 return PlayerInput.None with { Melee = press };
+            },
+        };
+    }
+
+    // After the blow the player looks on without following the enemy: what moves then is the camera's answer alone.
+    private static PhotoSetup Answer(PhotoStudio studio, CounterCamera camera) =>
+        Fight(studio, WeaponKind.SilverBlade, 'G', 5, 185, 1, looksOn: true) with { CounterCamera = camera };
+
+    // One enemy so many cells away that stands where it is and announces its attack from there at once; the ticks reach just past the window.
+    private static PhotoSetup Eyes(PhotoStudio studio, char kind, int cells, int ticks)
+    {
+        var balance = studio.Balance with
+        {
+            Ghoul = studio.Balance.Ghoul with { AttackReach = 9f },
+            CryptWarden = studio.Balance.CryptWarden with { AttackReach = 9f },
+        };
+        var world = Hall(balance, kind, [(4, 2 + cells)], 12, lit: true);
+        var enemy = world.Enemies.Single();
+        return new PhotoSetup(world)
+        {
+            Ticks = ticks,
+            Input = _ =>
+            {
+                Aim(world, enemy);
+                return PlayerInput.None;
             },
         };
     }

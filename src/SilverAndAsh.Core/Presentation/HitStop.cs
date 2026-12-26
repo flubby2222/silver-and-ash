@@ -91,6 +91,17 @@ public sealed class HitStop(int playerId, HitStopSettings settings)
     /// </summary>
     public void OnEvent(GameEvent gameEvent, float secondsToImpact = 0f)
     {
+        if (gameEvent is EnemyCountered countered && countered.PlayerId == playerId)
+        {
+            // Its hit came right before it: with every weapon it shows when the weapon arrives (HeldBlows, issue #1087).
+            if (_held.TryGetValue(countered.TargetId, out var struck))
+            {
+                struck.LateFlash = true;
+            }
+
+            return;
+        }
+
         if (gameEvent is not TargetHitBy hit || hit.PlayerId != playerId || !HitStopSettings.IsMelee(hit.Weapon))
         {
             return;

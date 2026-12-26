@@ -54,8 +54,6 @@ internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IB
 
     private static readonly Color FlashColor = new(255, 250, 235, 255);
 
-    // The middle between the eyes, from the pivot of the head (tools/models/bat.py).
-    private static readonly Vector3 Eyes = new(0f, 0.03f, 0.14f);
     private static readonly int Head = BatPose.Parts.ToList().FindIndex(part => part.Name == BatPose.Head);
 
     private readonly Dictionary<int, State> _states = [];
@@ -170,7 +168,7 @@ internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IB
         }
 
         // Clear of the head and of the wings it wraps round itself.
-        CounterStarView.Draw(shader, Vector3.Transform(Eyes, _frames[Head]), state.IsDead ? 0f : look.Star, 0.3f);
+        CounterStarView.Draw(shader, EnemyEyes.Bat, _frames[Head], state.IsDead ? 0f : look.Star, 0.3f);
     }
 
     private State StateOf(int id)
@@ -210,6 +208,7 @@ internal sealed class PlaceholderBatView : IBatView
     private static readonly Color Fur = new(52, 40, 46, 255);
     private static readonly Color Wing = new(88, 52, 62, 255);
     private static readonly Color Eye = new(220, 40, 40, 255);
+    private static readonly EnemyEyes BoxEyes = new([new(-0.05f, 0.03f, 0.13f), new(0.05f, 0.03f, 0.13f)], 1f);
     private static readonly Color FlashColor = new(255, 250, 235, 255);
 
     private readonly Dictionary<int, State> _states = [];
@@ -302,7 +301,7 @@ internal sealed class PlaceholderBatView : IBatView
             ShadedBox.Draw(wing, new Vector3(0.4f, 0.02f, 0.22f), Shown(Wing));
         }
 
-        CounterStarView.Draw(null, Vector3.Transform(new Vector3(0f, 0.03f, 0.13f), body), state.IsDead ? 0f : look.Star, 0.3f);
+        CounterStarView.Draw(null, BoxEyes, body, state.IsDead ? 0f : look.Star, 0.3f);
     }
 
     private State StateOf(int id)

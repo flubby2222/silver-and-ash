@@ -81,6 +81,8 @@ internal sealed class RunEvents
             session.HitShake.OnEvent(gameEvent, secondsToImpact);
             session.DamageFeedback.OnEvent(gameEvent);
             session.GroundQuake.OnEvent(gameEvent);
+            session.CounterZoom.OnEvent(gameEvent);
+            session.CounterSparks.OnEvent(gameEvent, session.GameWorld);
             session.StartRoar(gameEvent);
             session.HealSigns.OnEvent(gameEvent);
             session.ComboCrosshair.OnEvent(gameEvent);
@@ -201,6 +203,8 @@ internal sealed class RunEvents
         session.WeaponView.Update(blowSeconds, session.Player, session.HitStop.WeaponSeconds);
         session.DamageFeedback.Update(frameSeconds);
         session.GroundQuake.Step(frameSeconds);
+        session.CounterZoom.Step(frameSeconds);
+        session.CounterSparks.Step(frameSeconds);
         session.UpdateRoar(frameSeconds);
         session.EquipmentCard.Update(frameSeconds);
         hud?.Update(frameSeconds);

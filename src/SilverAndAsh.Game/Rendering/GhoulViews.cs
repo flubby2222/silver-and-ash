@@ -162,7 +162,7 @@ internal sealed class GhoulAnimation
     /// <summary>The flash colour of the last hit.</summary>
     public Color FlashColor => Reaction.Critical ? GhoulAnimations.CriticalFlashColor : GhoulAnimations.FlashColor;
 
-    /// <summary>The size of the star in the eyes of <paramref name="ghoul"/>, 0 for none (<see cref="CounterStar"/>, issue #1087).</summary>
+    /// <summary>The size of the flash in the eyes of <paramref name="ghoul"/>, 0 for none (<see cref="CounterStar"/>, issue #1087).</summary>
     public float Star(Ghoul ghoul) => CounterStar.Size(ghoul.CounterWindow, ghoul.IsDead, StillStands);
 
     /// <summary>The flinch eased: a fast jerk, a soft return.</summary>
@@ -180,22 +180,11 @@ internal sealed class GhoulAnimation
 /// when hit (blood red for a headshot); crawling or lurking, its head is thrown back and it turns to the attacker
 /// (<see cref="GhoulRecoilPose"/>, issue #1022), otherwise it flinches back. It dies one of three deaths
 /// (<see cref="GhoulDeaths"/>, issue #1480); without their table it sinks and rolls onto its side as the placeholder does.
-/// When it can be countered a star flashes in its eyes (<see cref="CounterStarView"/>, issue #1087); it moves with the head.
+/// When it can be countered its eyes flash (<see cref="CounterStarView"/>, issue #1087); the flash moves with the head.
 /// </summary>
 internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader shader, TexturedModel? strongModel, GhoulDeaths deaths) : IGhoulView
 {
-    // The eye sockets, as tools/models/ghul_bau.py builds the head: centre (0, 0.81, 0.34), tilted up 14 degrees and
-    // rolled 10 degrees to the side; the sockets are the dents of the ring 0.005 below the centre, 0.032 to each side.
-    private static readonly Vector3 HeadCentre = new(0f, 0.81f, 0.34f);
-    private static readonly Vector3 Eyes = EyesInFigure(HeadCentre, 1f);
-
-    // The head of the stronger ghoul (tools/models/ghul_bau.py, issue #851) sits on the raised shoulders and is 0.92 times
-    // the size: its centre is the ordinary head centre moved by the same rule (neck point (0, 0.687, 0.24), offset times 0.92).
-    private const float StrongHeadScale = 0.92f;
-    private static readonly Vector3 StrongHeadCentre = new Vector3(0f, 0.687f, 0.24f) + ((HeadCentre - new Vector3(0f, 0.68f, 0.24f)) * StrongHeadScale);
-    private static readonly Vector3 StrongEyes = EyesInFigure(StrongHeadCentre, StrongHeadScale);
-
-    // Metres the star stands before the eyes, towards the viewer: clear of the head and the raised arms.
+    // Metres the flash stands before the eyes, towards the viewer: clear of the head and the raised arms.
     private const float StarClear = 0.35f;
 
     private readonly GhoulAnimations _animations = new();
@@ -319,8 +308,9 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
         }
 
         // From the figure's own space to "relative to the head pivot", then with the head into the world.
-        var eyes = Vector3.Transform((strong ? StrongEyes : Eyes) - model.Rig.Pivots[head], _frames[head]);
-        CounterStarView.Draw(shader, eyes, state.Star(ghoul), StarClear);
+        CounterStarView.Draw(
+            shader, strong ? EnemyEyes.StrongGhoul : EnemyEyes.Ghoul,
+            Matrix4x4.CreateTranslation(-model.Rig.Pivots[head]) * _frames[head], state.Star(ghoul), StarClear);
     }
 
     private static int IndexOfHead(TexturedModel model)
@@ -329,18 +319,6 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
         return index >= 0 ? index : throw new InvalidOperationException("The ghoul model has no head.");
     }
 
-    // The middle between the two eyes in the figure's own space, turned like the head (same axes as the model script).
-    private static Vector3 EyesInFigure(Vector3 headCentre, float scale)
-    {
-        var tilt = Deg(14f);
-        var roll = Deg(10f);
-        var up = Vector3.Normalize(new Vector3(MathF.Sin(roll), MathF.Cos(roll) * MathF.Cos(tilt), -MathF.Sin(tilt) * MathF.Cos(roll)));
-        var forward = new Vector3(0f, MathF.Sin(tilt), MathF.Cos(tilt));
-        forward = Vector3.Normalize(forward - up * Vector3.Dot(forward, up));
-        return headCentre + (up * (-0.005f * scale)) + (forward * (0.052f * scale));
-    }
-
-    private static float Deg(float degrees) => degrees * MathF.PI / 180f;
 }
 
 /// <summary>
@@ -362,6 +340,9 @@ internal sealed class PlaceholderGhoulView : IGhoulView
         (new(0.50f, 0.34f, 0.66f), new(0f, 0.62f, 0.02f), 18f, Rags),       // hunched torso
         (new(0.26f, 0.24f, 0.30f), new(0f, 0.82f, 0.36f), 0f, Skin),        // head, pushed forward (= its hit zone, BodySizes.Ghoul)
     ];
+
+    // On the front face of the head box: z = 0.36 + 0.30 / 2 = 0.51.
+    private static readonly EnemyEyes BoxEyes = new([new(-0.06f, 0.86f, 0.51f), new(0.06f, 0.86f, 0.51f)], 1f);
 
     // Arms hang from the shoulders (pivot) and are turned around it: x of the shoulder, arm size.
     private static readonly Vector3 ArmSize = new(0.10f, 0.62f, 0.10f);
@@ -435,8 +416,7 @@ internal sealed class PlaceholderGhoulView : IGhoulView
             ShadedBox.Draw(arm, ArmSize, Shown(Skin));
         }
 
-        // The front face of the head box: z = 0.36 + 0.30 / 2 = 0.51.
-        CounterStarView.Draw(null, Vector3.Transform(new Vector3(0f, 0.86f, 0.51f), body), state.Star(ghoul), 0.35f);
+        CounterStarView.Draw(null, BoxEyes, body, state.Star(ghoul), 0.35f);
     }
 
     private static float Deg(float degrees) => degrees * MathF.PI / 180f;
