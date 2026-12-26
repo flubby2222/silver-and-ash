@@ -27,7 +27,7 @@ public static class WallTilePlacement
     public static IReadOnlyList<WallTile> Place(GeneratedLevel generated)
     {
         ArgumentNullException.ThrowIfNull(generated);
-        var level = generated.Fittings.LevelBefore ?? generated.Level;
+        var level = generated.Fittings.LeftOutOf(generated.Level);
         var random = SeedStreams.Start(SeedStream.WallTiles, generated.Seed);
         var blocked = BlockedCells(generated);
         var tiles = new List<WallTile>();

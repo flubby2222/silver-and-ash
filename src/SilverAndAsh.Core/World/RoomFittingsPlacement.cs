@@ -17,11 +17,19 @@ public sealed record PlacedFittings(
     /// <summary>A level without fixed fittings.</summary>
     public static PlacedFittings None { get; } = new([], [], [], []);
 
+    /// <summary>The holes the fittings put into the level.</summary>
+    internal IReadOnlyCollection<WallCutout> Holes { get; init; } = [];
+
+    /// <summary>The lights the fittings put into the level.</summary>
+    internal IReadOnlyCollection<RoomLight> Lights { get; init; } = [];
+
     /// <summary>
-    /// The level as it was before the fittings, or null without any: the wall pieces of all rooms are rolled on it
+    /// <paramref name="level"/> without the holes and lights of the fittings: the wall pieces of all rooms are rolled on it
     /// (<see cref="WallTilePlacement"/>), so a room with fittings moves no piece of another one.
     /// </summary>
-    internal Level? LevelBefore { get; init; }
+    internal Level LeftOutOf(Level level) => Holes.Count + Lights.Count == 0
+        ? level
+        : level.WithWallCutouts(level.WallCutouts.Except(Holes)).WithLights(level.Lights().Except(Lights));
 }
 
 /// <summary>
@@ -63,7 +71,8 @@ public static class RoomFittingsPlacement
             return generated;
         }
 
-        var lights = placed.Lights.Select((light, index) => new RoomLight(light.Position, light.Kind, (level.Lights().Count + index) * PhaseStep));
+        var lights = placed.Lights
+            .Select((light, index) => new RoomLight(light.Position, light.Kind, (level.Lights().Count + index) * PhaseStep)).ToList();
         return generated with
         {
             Level = level
@@ -71,7 +80,7 @@ public static class RoomFittingsPlacement
                 .WithSolids([.. level.Solids, .. placed.Models.Select(FittingSolid.Of).OfType<FittingSolid>()])
                 .WithLights([.. level.Lights(), .. lights])
                 .WithLayers([.. level.Layers(), .. placed.Layers]),
-            Fittings = new PlacedFittings(placed.Tiles, placed.Niches, placed.Pillars, placed.Models) { LevelBefore = level },
+            Fittings = new PlacedFittings(placed.Tiles, placed.Niches, placed.Pillars, placed.Models) { Holes = placed.Holes, Lights = lights },
         };
     }
 

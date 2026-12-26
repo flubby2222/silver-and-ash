@@ -193,6 +193,47 @@ public class RoomFittingsWaysTests
         Assert.True(byFittings.Player.Health < health, $"The ghoul is stuck at {Feet(byFittings)}.");
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void Wherever_gorm_falls_in_the_hall_his_loot_lies_in_no_solid_piece(int hall)
+    {
+        const int Facings = 8;
+        var generated = Halls.Value[hall];
+        var level = generated.Level;
+        var cells = generated.Rooms.Single(room => room.Kind == RoomKind.Boss).FloorCells.ToHashSet();
+        var solids = level.Solids.OfType<FittingSolid>().Select(solid => solid.Shape).ToList();
+        var atAPiece = 0;
+        for (var x = 1f; x < level.Width * Level.CellSize; x++)
+        {
+            for (var z = 1f; z < level.Depth * Level.CellSize; z++)
+            {
+                var gorm = new Vector3(x, 0f, z);
+                if (!cells.Contains(Level.ToGrid(x, z)) || CharacterCollision.Overlaps(level, gorm, BodySizes.Gorm.Radius))
+                {
+                    continue;
+                }
+
+                atAPiece += solids.Any(solid => Gap(solid.Ground, gorm) < BossLootPlacement.ToHisSide) ? Facings : 0;
+                for (var step = 0; step < Facings; step++)
+                {
+                    var turn = step * MathF.Tau / Facings;
+                    var facing = new Vector3(MathF.Sin(turn), 0f, MathF.Cos(turn));
+                    var places = BossLootPlacement.Places(level, cells, gorm, facing, Balance.Default.Gorm.VialDistance);
+                    foreach (var (place, halfWidth) in ((Vector3, float)[])
+                        [(places.Equipment, EquipmentDrop.BoxRadius), (places.SecondEquipment, EquipmentDrop.BoxRadius),
+                            (places.Vial, BodySizes.Pickup.Radius), (places.Silver, BodySizes.Pickup.Radius)])
+                    {
+                        Assert.All(solids, solid => Assert.False(
+                            LiesIn(solid, place, halfWidth - 0.001f), $"Gorm at {gorm} facing {facing}: a piece at {place} lies in the {solid.Kind.Name} at {solid.Ground}."));
+                    }
+                }
+            }
+        }
+
+        Assert.True(atAPiece > 500, $"Only {atAPiece} cases at a solid piece - the test would prove nothing.");
+    }
+
     // ---- Helpers ------------------------------------------------------------------------------------------------------
 
     /// <summary>Where a player can stand right at a solid piece: at the middle of its sides and at its corners.</summary>
@@ -234,6 +275,24 @@ public class RoomFittingsWaysTests
 
         return world;
     }
+
+    // Whether the square of a piece reaches into a solid: a box, or the circle within its ground.
+    private static bool LiesIn(Prop solid, Vector3 place, float halfWidth)
+    {
+        if (!solid.Kind.Body.IsRound)
+        {
+            return Gap(solid.Ground, place) < halfWidth;
+        }
+
+        var middle = (solid.Ground.Min + solid.Ground.Max) / 2f;
+        var piece = new Vector2(place.X, place.Z);
+        var nearest = Vector2.Clamp(middle, piece - new Vector2(halfWidth), piece + new Vector2(halfWidth));
+        return Vector2.Distance(nearest, middle) < (solid.Ground.Max.X - solid.Ground.Min.X) / 2f;
+    }
+
+    // How far a point lies outside a rectangle, along the axis it lies farther outside on.
+    private static float Gap(GroundBox ground, Vector3 at) => MathF.Max(
+        MathF.Max(ground.Min.X - at.X, at.X - ground.Max.X), MathF.Max(ground.Min.Y - at.Z, at.Z - ground.Max.Y));
 
     private static Vector3 Feet(GameWorld world) => Assert.Single(world.Enemies).ShownPosition;
 

@@ -20,7 +20,7 @@ internal sealed class RoomFittingsView : IDisposable
     private readonly string _directory;
     private readonly FileLog? _log;
     private readonly Shader _shader;
-    private readonly Dictionary<string, TexturedModel?> _models = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string Name, bool IsStone), TexturedModel?> _models = [];
     private readonly List<Batch> _batches = [];
     private readonly List<Flames> _flames = [];
 
@@ -40,7 +40,7 @@ internal sealed class RoomFittingsView : IDisposable
         Unload();
         foreach (var (model, number) in fittings.Models.Select((model, number) => (model, number)).Where(each => each.model.Kind == FittedModelKind.Flame))
         {
-            if (Model(model.Model) is { } flames)
+            if (Model(model) is { } flames)
             {
                 _flames.Add(new Flames(flames, model, number));
             }
@@ -49,7 +49,7 @@ internal sealed class RoomFittingsView : IDisposable
         // Stone apart from things: the layers on the stone (moss, earth, soot, water) leave things alone.
         var pieces = fittings.Models
             .Where(model => model.Kind != FittedModelKind.Flame)
-            .Select(piece => (Piece: piece, Model: Model(piece.Model)))
+            .Select(piece => (Piece: piece, Model: Model(piece)))
             .Where(each => each.Model is not null)
             .SelectMany(each => each.Model!.Rig.Names.Select((_, part) => new Piece(each.Piece, each.Model!, part)));
         foreach (var group in pieces.GroupBy(piece => (piece.Model.TextureOf(piece.Part).Id, IsStone: piece.Placed.Kind == FittedModelKind.Stone)))
@@ -90,13 +90,15 @@ internal sealed class RoomFittingsView : IDisposable
         }
     }
 
-    // Each model once, all parts of its file.
-    private TexturedModel? Model(string name)
+    // Each model once, all parts of its file - of stone (FittedModelKind.Stone) and as a thing apart: the layers on the
+    // stone will need to know which it is (issue #1585, part 2).
+    private TexturedModel? Model(FittedModel placed)
     {
-        if (!_models.TryGetValue(name, out var model))
+        var key = (placed.Model, IsStone: placed.Kind == FittedModelKind.Stone);
+        if (!_models.TryGetValue(key, out var model))
         {
-            var path = Path.Combine(_directory, $"{name}.glb");
-            _models[name] = model = PartsOf(path) is { } parts ? TexturedModel.TryLoad(path, parts, _log) : null;
+            var path = Path.Combine(_directory, $"{placed.Model}.glb");
+            _models[key] = model = PartsOf(path) is { } parts ? TexturedModel.TryLoad(path, parts, _log) : null;
         }
 
         return model;

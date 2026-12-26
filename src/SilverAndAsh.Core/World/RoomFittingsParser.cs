@@ -72,7 +72,7 @@ public static class RoomFittingsParser
         ArgumentNullException.ThrowIfNull(modelExists);
 
         var reading = new Reading(name, template, modelExists);
-        var lines = text.ReplaceLineEndings("\n").Split('\n');
+        var lines = text.Split('\n');   // A '\r' before it is a space like any other to the words.
         for (var index = 0; index < lines.Length; index++)
         {
             var words = lines[index].Split('#')[0].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
