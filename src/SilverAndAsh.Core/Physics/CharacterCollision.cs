@@ -58,13 +58,19 @@ public static class CharacterCollision
 
     /// <summary>
     /// Moves <paramref name="position"/> by <paramref name="velocity"/> for <paramref name="seconds"/> and resolves
-    /// collisions with blocking cells (see <see cref="BlocksMovement"/>). Height (Y) is not touched. The velocity
-    /// that comes back has its "into the wall" part removed, which makes the character slide along walls.
+    /// collisions with blocking cells (see <see cref="BlocksMovement"/>). The velocity that comes back has its "into the
+    /// wall" part removed, which makes the character slide along walls.
+    /// <para>
+    /// Height (Y) is not touched, unless <paramref name="climbs"/> is true: then the feet go up every step the body
+    /// reaches before the next part of a move that is split into several (issue #1420). A dash passes two edges of a
+    /// staircase in one tick, and seen from the floor below the second one is too high. The step reached last is left to
+    /// <see cref="MoveVertically"/>, so a move in one piece is the same either way.
+    /// </para>
     /// </summary>
     public static (Vector3 Position, Vector3 Velocity) Move(
         Level level, Vector3 position, Vector3 velocity, float radius, float seconds,
         float height = BodySizes.Player.Height, float stepHeight = BodySizes.Player.StepHeight,
-        IReadOnlyList<CylinderBody>? bodies = null, IReadOnlyList<BoxBody>? boxes = null)
+        IReadOnlyList<CylinderBody>? bodies = null, IReadOnlyList<BoxBody>? boxes = null, bool climbs = false)
     {
         ArgumentNullException.ThrowIfNull(level);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(radius);
@@ -80,6 +86,11 @@ public static class CharacterCollision
 
         for (var step = 0; step < steps; step++)
         {
+            if (climbs && step > 0)
+            {
+                position = StepUp(level, position, radius, height, stepHeight, boxes);
+            }
+
             var before = position;
             position += new Vector3(velocity.X, 0f, velocity.Z) * stepSeconds;
 
@@ -95,6 +106,19 @@ public static class CharacterCollision
         }
 
         return (position, velocity);
+    }
+
+    /// <summary>
+    /// Puts the feet on the highest floor under the body that is above them by no more than
+    /// <paramref name="stepHeight"/>. Without such a floor, or where the head would hit a ceiling on it, the position stays.
+    /// </summary>
+    public static Vector3 StepUp(
+        Level level, Vector3 position, float radius, float height, float stepHeight, IReadOnlyList<BoxBody>? boxes = null)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        var (floor, ceiling) = StandingRoom(level, position, radius, height, stepHeight, boxes);
+        var isStep = floor > position.Y && floor <= position.Y + stepHeight;
+        return isStep && floor + height <= ceiling ? position with { Y = floor } : position;
     }
 
     // Walls win, so a wall can press a body into a solid with open sides that stands close to it - and out through the
@@ -128,6 +152,38 @@ public static class CharacterCollision
     {
         ArgumentNullException.ThrowIfNull(level);
 
+        var (floor, ceiling) = StandingRoom(level, position, radius, height, stepHeight, boxes);
+
+        // Move with the AVERAGE speed of this tick (start speed and end speed, halved).
+        // Moving with only the start or only the end speed would make every jump slightly too high or too low;
+        // with constant gravity the average is exact.
+        var startSpeed = velocity.Y;
+        var endSpeed = startSpeed - gravity * seconds;
+        position.Y += (startSpeed + endSpeed) / 2f * seconds;
+        velocity.Y = endSpeed;
+
+        // Head hits the ceiling: stop rising.
+        if (position.Y + height > ceiling)
+        {
+            position.Y = ceiling - height;
+            velocity.Y = MathF.Min(velocity.Y, 0f);
+        }
+
+        // Feet reach the floor: stand on it.
+        if (position.Y <= floor)
+        {
+            position.Y = floor;
+            velocity.Y = MathF.Max(velocity.Y, 0f);
+            return (position, velocity, true);
+        }
+
+        return (position, velocity, false);
+    }
+
+    // Highest floor and lowest ceiling for a body there: of the cells, the boxes and the solids of the level.
+    private static (float Floor, float Ceiling) StandingRoom(
+        Level level, Vector3 position, float radius, float height, float stepHeight, IReadOnlyList<BoxBody>? boxes)
+    {
         var (floor, ceiling) = FloorAndCeiling(level, position, radius, height);
 
         // A box the circle stands over, whose top is not above the feet (by more than a step), is floor too - so a
@@ -154,30 +210,7 @@ public static class CharacterCollision
             }
         }
 
-        // Move with the AVERAGE speed of this tick (start speed and end speed, halved).
-        // Moving with only the start or only the end speed would make every jump slightly too high or too low;
-        // with constant gravity the average is exact.
-        var startSpeed = velocity.Y;
-        var endSpeed = startSpeed - gravity * seconds;
-        position.Y += (startSpeed + endSpeed) / 2f * seconds;
-        velocity.Y = endSpeed;
-
-        // Head hits the ceiling: stop rising.
-        if (position.Y + height > ceiling)
-        {
-            position.Y = ceiling - height;
-            velocity.Y = MathF.Min(velocity.Y, 0f);
-        }
-
-        // Feet reach the floor: stand on it.
-        if (position.Y <= floor)
-        {
-            position.Y = floor;
-            velocity.Y = MathF.Max(velocity.Y, 0f);
-            return (position, velocity, true);
-        }
-
-        return (position, velocity, false);
+        return (floor, ceiling);
     }
 
     /// <summary>Highest floor and lowest ceiling of all walkable (non-blocking) cells that the circle touches.</summary>
