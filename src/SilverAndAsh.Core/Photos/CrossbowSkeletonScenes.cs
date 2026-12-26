@@ -19,6 +19,10 @@ internal static class CrossbowSkeletonScenes
     [
         new("crossbow-skeleton-flee-3m", "A crossbow skeleton of the level running away, 3 m off: bent low, the crossbow torn across the belly, the skull looking back (issue #334).",
             studio => Fleeing(studio, 2f, 3f)),
+        new("crossbow-skeleton-burning-3m", "A crossbow skeleton of the level running away, 3 m off, set alight by a Cleansing Flame: the flames sit on the moving bones (issue #334).",
+            studio => Fleeing(studio, 2f, 3f, StatusKind.CleansingFlame)),
+        new("crossbow-skeleton-chilled-3m", "A crossbow skeleton of the level running away, 3 m off, chilled by a Grave Chill: the rime flecks lie on the moving bones (issue #334).",
+            studio => Fleeing(studio, 2f, 3f, StatusKind.GraveChill)),
         new("crossbow-skeleton-flee-6m", "A crossbow skeleton of the level running away, 6 m off - can one tell that it flees? (issue #334)",
             studio => Fleeing(studio, 4f, 6f)),
         new("crossbow-skeleton-flee-9m", "A crossbow skeleton of the level running away, 9 m off - with values of its own that let it run so far (issue #334).",
@@ -42,16 +46,22 @@ internal static class CrossbowSkeletonScenes
             studio => Fight(studio)),
     ];
 
-    private static PhotoSetup Fleeing(PhotoStudio studio, float from, float metres)
+    private static PhotoSetup Fleeing(PhotoStudio studio, float from, float metres, StatusKind? status = null)
     {
         var values = studio.Balance.CrossbowSkeleton;
         var world = Hall(studio, from, studio.Balance with
         {
             CrossbowSkeleton = values with { EvadeRange = MathF.Max(values.EvadeRange, from + 0.5f), EvadeEndRange = MathF.Max(values.EvadeEndRange, metres + 1f) },
         });
+        if (status is { } kind)
+        {
+            world.ApplyStatus(world.CrossbowSkeletons[0], kind, world.Player);
+        }
+
         return new PhotoSetup(world)
         {
             Ticks = 400,
+            ShowsEnemyBars = status is not null,
             Input = _ => Looking(world),
             StopWhen = now => now.CrossbowSkeletons[0].State == CrossbowSkeletonState.Evading && Distance(now) >= metres,
         };
@@ -70,7 +80,9 @@ internal static class CrossbowSkeletonScenes
         var (shotFor, fledFor) = (-1, -1);
         return new PhotoSetup(world)
         {
-            Ticks = 840, // an elite takes six shots of the pistol; then until the bones have lain there for a while
+            Ticks = 700, // an elite takes six shots of the pistol; then until the bones have lain there for a while
+            ShowsEnemyBars = true,
+            ShowsDamageNumbers = true,
             Input = tick =>
             {
                 var skeleton = world.CrossbowSkeletons.FirstOrDefault();
