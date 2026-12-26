@@ -425,7 +425,8 @@ public class HitReactionTests
         }
     }
 
-    // What the ghoul announces reads as ever: no pose, no turn - only the old jerk and the flash.
+    // What the ghoul announces reads as ever: no pose, no turn - only the flash and the old jerk, which the stronger ghoul
+    // trades for its tremble.
     [Theory]
     [InlineData(GhoulState.WindingUp, false)]
     [InlineData(GhoulState.WindingUp, true)]
@@ -440,7 +441,19 @@ public class HitReactionTests
         Assert.Equal(state, play.Ghoul.State);
         Assert.False(play.Recoil.Active);
         Assert.Equal(0f, play.Farthest(play.Unhit, play.Shown), 0.0001f);
-        Assert.True(play.Flinch > 0f);
+        if (!strong)
+        {
+            Assert.True(play.Flinch > 0f);
+            return;
+        }
+
+        // The stronger ghoul does not jerk, it trembles instead - also while it winds up (issue #1529).
+        for (var tick = 0; tick < 5; tick++)
+        {
+            Assert.Equal(0f, play.Flinch);
+            Assert.True(play.Shake.Length() > 0f, $"Stands still {tick} ticks after the hit.");
+            play.Tick();
+        }
     }
 
     // The probe's weakness: a reaction cut off the moment the wind-up begins. Here it gives way over a few ticks.

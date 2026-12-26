@@ -951,7 +951,8 @@ public sealed partial class Player
         const float Dt = SimulationClock.SecondsPerTick;
         var boxes = _boxes().ToList();
         (Position, Velocity) = CharacterCollision.Move(
-            _level, Position, Velocity, BodySizes.Player.Radius, Dt, CollisionHeight, bodies: _bodies().ToList(), boxes: boxes);
+            _level, Position, Velocity, BodySizes.Player.Radius, Dt, CollisionHeight, bodies: _bodies().ToList(), boxes: boxes,
+            climbs: true);
 
         // Falling speed at the end of this tick - needed for the landing dip, because landing sets it to 0.
         var fallSpeed = -(Velocity.Y - _player.Gravity * Dt);
@@ -963,14 +964,32 @@ public sealed partial class Player
         IsGrounded = grounded;
         _ticksInAir = grounded ? 0 : _ticksInAir + 1;
 
-        // A dash up or down ends where ceiling or floor stop it.
+        // A dash up or down ends where ceiling or floor stop it - but not at the foot of a step or on stairs (issue #1420).
         if (IsDashing && _dashDirection.Y != 0f && Velocity.Y == 0f)
         {
-            _dashTicksLeft = 1;
+            if (_dashDirection.Y < 0f && StepLiesAhead(boxes))
+            {
+                _dashDirection.Y = 0f;   // flat from here on, at the same speed over the ground
+            }
+            else
+            {
+                _dashTicksLeft = 1;
+            }
         }
+
         _ticksOnGround = grounded ? _ticksOnGround + 1 : 0;
 
         return (grounded, fallSpeed, airTicksBeforeLanding);
+    }
+
+    // Whether the dash, going on over the ground, soon meets a step it can go up. Looking two ticks ahead finds the next
+    // edge of stairs also where the dash crosses them at a slant and reaches no edge in some ticks.
+    private bool StepLiesAhead(IReadOnlyList<BoxBody> boxes)
+    {
+        const float LookAhead = 2f * SimulationClock.SecondsPerTick;
+        var ahead = Position + (Velocity * LookAhead);
+        return CharacterCollision.StepUp(
+            _level, ahead, BodySizes.Player.Radius, CollisionHeight, BodySizes.Player.StepHeight, boxes).Y > ahead.Y;
     }
 
     /// <summary>

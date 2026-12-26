@@ -229,10 +229,10 @@ public class PhotoSceneTests
     public void The_whip_swing_photos_show_the_lash_rolling_out_straight_and_sagging()
     {
         // Issue #786: pressed on tick 0, released on tick 1; each later tick is one frame of the swing. Each photo must
-        // show the strike file, in the part of the swing its name says.
+        // show the lash thrown out of its coil (issue #1379: WhipLash), in the part of the swing its name says.
         var swingFrames = WeaponPose.SwingSeconds(WeaponKind.Whip, Balance.Default.Whip.Cooldown) * SimulationClock.TicksPerSecond;
         float ProgressOf(string name) => (Built(name).Ticks - 1) / swingFrames;
-        bool ShowsLash(float progress) => WhipPose.ShowsStrike(progress, WeaponPose.SwingCurve(progress));
+        bool ShowsLash(float progress) => progress is >= WhipLash.LeavesCoil and < WhipLash.BackInCoil;
 
         Assert.InRange(ProgressOf("whip-swing-out"), 0f, WeaponPose.StrikeEnd);
         Assert.InRange(ProgressOf("whip-swing-hit"), WeaponPose.StrikeEnd, WeaponPose.HoldEnd);

@@ -75,6 +75,7 @@ internal sealed class RunSession
         HealSigns = new CryptWardenHealSigns();
         DamageNumbers = new DamageNumbers();
         HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake);
+        Tremble = new EnemyTremble(GameWorld.Balance.Tremble);
         NewThrownKnifeView = () => new ThrownKnifeView(null);
         ThrownKnifeView = NewThrownKnifeView();
         DamageFeedback = new DamageFeedback();
@@ -158,6 +159,9 @@ internal sealed class RunSession
 
     /// <summary>The shake of this player's camera by hits landed and taken (issue #1021); picture only.</summary>
     public HitShake HitShake { get; private set; }
+
+    /// <summary>The shaking of the big enemies when a weapon hit lands (issue #1529); picture only.</summary>
+    public EnemyTremble Tremble { get; private set; }
 
     /// <summary>
     /// The setting "camera shake", 0 to 1 (1 = full, 0 = the camera stands still; issues #1021, #1329): scales every shake of
@@ -313,6 +317,7 @@ internal sealed class RunSession
         HealSigns = new CryptWardenHealSigns();
         DamageNumbers = new DamageNumbers();
         HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake);
+        Tremble = new EnemyTremble(GameWorld.Balance.Tremble);
         DamageFeedback = new DamageFeedback();
         GroundQuake = new GroundQuake();
         Roar = new RoarEffect();
