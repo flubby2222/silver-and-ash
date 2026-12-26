@@ -57,6 +57,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Gruftwächter: neuer Tod (#1546, vorläufig):** Er verschwindet nicht mehr schlagartig, sondern sinkt an seinem Stab auf die Knie, die Laterne flackert und erlischt, und am Ende zerfällt er in Rasterpunkte. Seine Beute fällt kurz nach dem Tod vom Gürtel und liegt neben ihm. Stirbt er während der Ansage des Lichtrings, flackert der Ring aus.
 
 ### Behoben
+- **Fledermaus findet am Teleporter zum Spieler (#1694):** Sie bleibt nicht mehr zwischen Spiegel und Mauerecke hängen. Steht ein Spieler zwischen den Spiegeln, kreist sie nicht mehr endlos außer Sicht, sondern fliegt nach kurzer Zeit an einen Platz, von dem ihr Sturzflug ihn erreicht. Sturzflüge, die im Spiegel enden würden, beginnt sie nicht mehr.
 - **Gegner schlagen nicht mehr endlos gegen eine Mauerecke (#1681):** Standest du dicht hinter einer Ecke, schlugen Ghule und Gruftwächter in seltenen Fällen immer wieder gegen die Wand. Jetzt gehen sie um die Ecke und greifen dich dort an.
 - **Gorms Kopf zählt auch im Gehen dort, wo man ihn sieht (#1683):** Schüsse auf den sichtbaren Kopf fliegen aus der Nähe nicht mehr vorbei. Messer im Kopf bleiben stecken, wenn er weitergeht.
 - **Treppen hochdashen (#1420):** Der Dash kommt Treppen hoch, ohne an den Stufen hängen zu bleiben, auch schräg und mit Blick leicht nach unten. Im Spiel zu sehen ist das erst, sobald es Treppen gibt (#1406).

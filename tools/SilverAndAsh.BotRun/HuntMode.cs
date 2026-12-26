@@ -12,7 +12,8 @@ namespace SilverAndAsh.BotRun;
 /// Mode "hunt" (issue #1509): a hunt round a solid body - the teleporter of a generated level, with its chests. One
 /// enemy starts a few metres from it, the player close to it, once standing and once walking off first. It is a finding
 /// if the enemy does not hit him although it does in the same level without the teleporter, or if it keeps turning back
-/// and forth once he stands. The seeds are only collected while the run goes; <see cref="PlayAndPrint"/> plays them.
+/// and forth once he stands. A bat plays on after its first hit (issue #1694): it must also bite, not only spit, and must not
+/// hang still in the air. The seeds are only collected while the run goes; <see cref="PlayAndPrint"/> plays them.
 /// </summary>
 internal sealed class HuntMode
 {
@@ -23,6 +24,9 @@ internal sealed class HuntMode
     public const int Stroll = 240;
 
     private const int TurnEvery = 20;
+
+    /// <summary>A bat that hangs still for longer than this is a finding (seconds), if it does not bite either: more than three times what lies between two dives.</summary>
+    public const int StillSeconds = 20;
 
     /// <summary>From this many levels on, a hunter that was never checked makes the run a finding.</summary>
     private const int EnoughLevels = 6;
@@ -74,8 +78,11 @@ internal sealed class HuntMode
     /// <summary>One start: where the player and the enemy stand, and whether the player walks off first.</summary>
     internal readonly record struct Start(Vector3 Player, Vector3 Enemy, bool Walking, int WalkSeed);
 
-    /// <summary>How one run ended: the tick of the hit (or null), the turns after the walk, where the enemy stood.</summary>
-    internal readonly record struct Outcome(int? HitAt, int Turns, Vector3 Enemy);
+    /// <summary>
+    /// How one run ended: the tick of the hit (or null), the turns after the walk, where the enemy stood. For a bat also the
+    /// ticks it hung still without a bite at a stretch at most, and whether it never bit (its spit alone is a hit, too).
+    /// </summary>
+    internal readonly record struct Outcome(int? HitAt, int Turns, Vector3 Enemy, int Still = 0, bool NeverBit = false);
 
     public void Run(LevelZero zero, int seed, Report report) => _seeds.Add(seed);
 
@@ -169,29 +176,48 @@ internal sealed class HuntMode
     /// </summary>
     internal static (bool Skipped, string? Finding) Verdict(Outcome outcome, bool countsTurns, Func<Outcome> control)
     {
-        var turning = countsTurns && outcome.Turns > FurnishedMode.MostTurns;
-        if (outcome.HitAt is not null && !turning)
+        if (Flaw(outcome, countsTurns) is not { } flaw)
         {
             return (false, null);
         }
 
         var without = control();
-        if (without.HitAt is null || (outcome.HitAt is not null && without.Turns > FurnishedMode.MostTurns))
+        if (without.HitAt is null || flaw.Is(without))
         {
             return (true, null);
         }
 
-        return (false, outcome.HitAt is null
-            ? $"never hits the player in {Seconds} s, without the teleporter after {without.HitAt} ticks"
-            : $"turned back and forth {outcome.Turns} times");
+        return (false, flaw.Says(outcome, without));
     }
+
+    /// <summary>One thing that can be wrong with a run: whether it is, and how it reads next to the run without the teleporter.</summary>
+    private sealed record FlawKind(Func<Outcome, bool> Is, Func<Outcome, Outcome, string> Says);
+
+    private static readonly FlawKind NeverHits = new(
+        outcome => outcome.HitAt is null,
+        (_, without) => $"never hits the player in {Seconds} s, without the teleporter after {without.HitAt} ticks");
+
+    private static readonly FlawKind Turning = new(
+        outcome => outcome.Turns > FurnishedMode.MostTurns,
+        (outcome, _) => $"turned back and forth {outcome.Turns} times");
+
+    private static readonly FlawKind HangsStill = new(
+        outcome => outcome.Still > StillSeconds * SimulationClock.TicksPerSecond,
+        (outcome, without) => $"hangs still for {outcome.Still} ticks, without the teleporter for {without.Still} at most");
+
+    private static readonly FlawKind NeverBites = new(
+        outcome => outcome.NeverBit,
+        (_, _) => $"never bites the player in {Seconds} s, without the teleporter it does");
+
+    private static FlawKind? Flaw(Outcome outcome, bool countsTurns) =>
+        new[] { NeverHits, Turning, HangsStill, NeverBites }.FirstOrDefault(flaw => flaw.Is(outcome) && (countsTurns || flaw != Turning));
 
     // Level with one hunter at the teleporter's cell, to be put where it starts.
     private static GameWorld World(GeneratedLevel level, TeleporterPlan plan, Hunter hunter, int seed, bool teleporter) => new(
         hunter.Enter(level.Level, (plan.X, plan.Z)), seed, hunter.Balanced(Play.Balance), chests: level.Chests,
         teleporters: teleporter ? [plan] : []);
 
-    /// <summary>Plays one run until the enemy hits the player after his walk, or the time is up.</summary>
+    /// <summary>Plays one run until the enemy hits the player after his walk, or the time is up. A bat plays until the time is up.</summary>
     internal static Outcome Chase(GameWorld world, Start start, Report report, string context)
     {
         var walk = new Random(start.WalkSeed);
@@ -202,6 +228,9 @@ internal sealed class HuntMode
         Play.PlaceEnemyAt(enemy, start.Enemy);
         enemy.TakeDamage(1, []);
         var turns = new TurnCounter(enemy.Body.Position);
+        var still = new StillCounter(enemy.Body.Position);
+        int? hitAt = null;
+        var bitten = false;
         for (var tick = 0; tick < Seconds * SimulationClock.TicksPerSecond; tick++)
         {
             var input = tick >= stroll ? PlayerInput.None
@@ -212,17 +241,22 @@ internal sealed class HuntMode
             {
                 // Turns count once the player stands: before that the enemy turns after him.
                 turns = new TurnCounter(enemy.Body.Position);
+                still = new StillCounter(enemy.Body.Position);
                 continue;
             }
 
             turns.Step(enemy.Body.Position);
-            if (world.Player.Health < health)
+            var bit = world.Events.OfType<BatBit>().Any();
+            still.Step(enemy.Body.Position, bit);
+            bitten |= bit;
+            hitAt ??= world.Player.Health < health ? tick : null;
+            if (hitAt is not null && enemy is not Bat)
             {
-                return new Outcome(tick, turns.Turns, enemy.Body.Position);
+                break;
             }
         }
 
-        return new Outcome(null, turns.Turns, enemy.Body.Position);
+        return new Outcome(hitAt, turns.Turns, enemy.Body.Position, enemy is Bat ? still.Longest : 0, NeverBit: enemy is Bat && !bitten);
     }
 
     // A spot at floor height of the teleporter, from least to most metres from its middle, free of walls and chests and
