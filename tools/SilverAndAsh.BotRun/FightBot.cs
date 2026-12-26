@@ -56,6 +56,7 @@ internal sealed partial class FightBot
     private readonly WeaponKind _weapon;
     private readonly bool _isRanged;
     private readonly bool _bothHands;
+    private readonly WeaponKind? _otherWeapon;
     private readonly float _reach;
     private bool _pressed;
     private Vector3 _lastWalk;
@@ -68,19 +69,24 @@ internal sealed partial class FightBot
     private RoomState _room;
 
     /// <param name="bothHands">With a melee weapon: shoot whenever the combo wants the ranged hand next (issue #1593).</param>
-    public FightBot(Play play, WeaponKind weapon, Balance balance, bool bothHands = false)
+    /// <param name="reaction">Seconds a threat must show before the bot gets out of its way (issue #1404).</param>
+    /// <param name="ranged">The ranged weapon of the other hand with <paramref name="bothHands"/>; null: the one in hand.</param>
+    public FightBot(Play play, WeaponKind weapon, Balance balance, bool bothHands = false, float reaction = 0f, WeaponKind? ranged = null)
     {
         _play = play;
         _world = play.World;
         _memory = new FightMemory(_world);
-        _threats = new FightThreats(_world, balance);
+        _threats = new FightThreats(_world, balance, reaction);
         _mover = FightMover.From(balance.Player);
         _weapon = weapon;
         _balance = balance;
         _isRanged = Weapons.Info(weapon).Hand == WeaponHand.Ranged;
         _bothHands = bothHands && !_isRanged;
+        _otherWeapon = _bothHands ? ranged : null;
         _reach = _isRanged ? balance.Ranged(weapon).Range : balance.Melee(weapon).Range;
-        _room = _world.Rooms.First(room => room.Kind == RoomKind.Start);
+
+        // A room on its own (--room) has no start room: the player stands in its doorway, before the one room there is.
+        _room = _world.Rooms.FirstOrDefault(room => room.Kind == RoomKind.Start) ?? _world.Rooms[0];
     }
 
     /// <summary>The input of the next tick.</summary>
@@ -89,25 +95,23 @@ internal sealed partial class FightBot
         var player = _world.Player;
         UpdateRoom();
         _memory.Look(player, _room);
+        _threats.Watch(player, _memory.Seen);
         var input = Evade(player, Choose(player));
         return player.PendingBoons > 0 ? input with { ChooseBoon = player.CurrentOffer[0] } : input;
     }
 
     private PlayerInput Choose(Player player)
     {
-        if (_isRanged && player.Ranged.Kind != _weapon)
+        if ((_isRanged ? _weapon : _otherWeapon) is { } wanted && player.Ranged.Kind != wanted)
         {
-            var slot = player.RangedSlots.ToList().FindIndex(each => each?.Kind == _weapon);
-            return slot < 0
-                ? throw new InvalidOperationException($"{_weapon} is not in a ranged slot of the player")
-                : PlayerInput.None with { SelectSlot = slot };
+            return Draw(player, wanted);
         }
 
         var seen = _memory.Seen;
         var target = seen.FirstOrDefault();
         var remembered = target is null ? _memory.LastSeenSpot(player) : null;
         var search = target is null && remembered is null ? _memory.SearchPoint(player, _room) : null;
-        var threat = seen.FirstOrDefault(IsAnnouncingBlow);
+        var threat = seen.FirstOrDefault(each => IsAnnouncingBlow(each) && _threats.Notices(each));
         var vial = Nearest(player, _world.KnownBloodVials.Where(each => !each.IsTaken && !_givenUp.Contains(each.Position)).Select(each => each.Position));
         var key = Nearest(player, _world.Loot.Where(each => each.Kind == LootKind.Key && !each.IsTaken && _memory.KnowsKey(each)).Select(each => each.Position));
         var rounds = _isRanged ? player.Ranged.Magazine.Rounds : 0;
@@ -136,6 +140,15 @@ internal sealed partial class FightBot
             FightGoal.Search => WalkTo(search!.Value),
             _ => Route(player),
         };
+    }
+
+    // Takes the ranged weapon into the hand.
+    private static PlayerInput Draw(Player player, WeaponKind wanted)
+    {
+        var slot = player.RangedSlots.ToList().FindIndex(each => each?.Kind == wanted);
+        return slot < 0
+            ? throw new InvalidOperationException($"{wanted} is not in a ranged slot of the player")
+            : PlayerInput.None with { SelectSlot = slot };
     }
 
     // Walks to a vial. A vial the bot does not come nearer to for VialPatience ticks (behind something the way finder
@@ -406,7 +419,12 @@ internal sealed partial class FightBot
     // only with a key in the pocket; a cracked wall is no door for this bot.
     private (Door Door, RoomState Next)? NextHop()
     {
-        var goal = _world.Rooms.Single(room => room.Kind == RoomKind.Boss).Index;
+        // A combat room on its own has no boss room to walk to.
+        if (_world.Rooms.SingleOrDefault(room => room.Kind == RoomKind.Boss) is not { Index: var goal })
+        {
+            return null;
+        }
+
         var first = new Dictionary<int, Door>();
         var queue = new Queue<int>([_room.Index]);
         var seen = new HashSet<int> { _room.Index };
