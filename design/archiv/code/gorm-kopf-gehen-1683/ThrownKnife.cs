@@ -1,0 +1,413 @@
+using System.Numerics;
+using SilverAndAsh.Core.Physics;
+using SilverAndAsh.Core.World;
+
+namespace SilverAndAsh.Core.Gameplay;
+
+/// <summary>
+/// A knife in flight (issue #204): thrown by a player, it flies in a straight line at its speed until it meets a target
+/// or a wall, a column, the floor or the ceiling - or until it has flown its weapon's range. It has no width: it hits
+/// what its line crosses. Off stone it glances a few times before it sticks (issue #822): <see cref="Ricochets"/>.
+/// </summary>
+public sealed class ThrownKnife
+{
+    internal ThrownKnife(
+        int id, Player thrower, WeaponKind weapon, Vector3 position, Vector3 direction, ThrownBalance flight, float range, AttackKills kills)
+    {
+        Kills = kills;
+        Id = id;
+        Thrower = thrower;
+        Weapon = weapon;
+        Position = position;
+        PreviousPosition = position;
+        Direction = direction;
+        Flight = flight;
+        RangeLeft = range;
+        Range = range;
+    }
+
+    /// <summary>Number within its world (events and the stuck knife carry the same one).</summary>
+    public int Id { get; }
+
+    /// <summary>The weapon it was thrown from.</summary>
+    public WeaponKind Weapon { get; }
+
+    /// <summary>The player who threw it.</summary>
+    public int ThrowerId => Thrower.Id;
+
+    /// <summary>Where its point is.</summary>
+    public Vector3 Position { get; internal set; }
+
+    /// <summary>Where it was one tick earlier, for smooth drawing between ticks.</summary>
+    public Vector3 PreviousPosition { get; internal set; }
+
+    /// <summary>Where it flies, length 1. It changes when the knife glances off stone (issue #822).</summary>
+    public Vector3 Direction { get; internal set; }
+
+    /// <summary>
+    /// How often it has glanced off stone so far (issue #822). At <see cref="ThrownBalance.Ricochets"/> the next stone
+    /// keeps it.
+    /// </summary>
+    public int Ricochets { get; internal set; }
+
+    /// <summary>Metres per second.</summary>
+    public float Speed => Flight.Speed;
+
+    /// <summary>Metres it may still fly.</summary>
+    public float RangeLeft { get; internal set; }
+
+    // The metres it may fly from the hand.
+    internal float Range { get; }
+
+    internal Player Thrower { get; }
+
+    internal ThrownBalance Flight { get; }
+
+    /// <summary>What the throw it came from has killed so far - shared by all knives of that throw (issue #1015).</summary>
+    internal AttackKills Kills { get; }
+}
+
+/// <summary>
+/// A knife that sticks where it hit (issue #204): in a wall (then it stays where it is) or in a target (then it moves
+/// along with it, and is gone when the target can no longer be hit). One that sticks in a shot body besides the round
+/// one (Gorm's head, issues #1249, #1683) moves along with that body; should a target lose it, the knife is gone with it:
+/// it does not hang in the air.
+/// </summary>
+public sealed class StuckKnife
+{
+    private readonly Vector3 _offset;
+    private readonly int _shotBody;
+
+    internal StuckKnife(int id, WeaponKind weapon, ITarget? target, Vector3 point, Vector3 direction)
+    {
+        Id = id;
+        Weapon = weapon;
+        Target = target;
+        Direction = direction;
+        _shotBody = target is null ? 0 : ShotBodyOf(target, point);
+        _offset = target is null ? point : point - Anchor(target, _shotBody);
+    }
+
+    /// <summary>The number it had in flight (<see cref="ThrownKnife.Id"/>).</summary>
+    public int Id { get; }
+
+    /// <summary>The weapon it was thrown from.</summary>
+    public WeaponKind Weapon { get; }
+
+    /// <summary>The target it sticks in, or null in a wall, a column, the floor or the ceiling.</summary>
+    public int? TargetId => Target?.Id;
+
+    /// <summary>Where its point is now: fixed in a wall, carried along in a target.</summary>
+    public Vector3 Point => Target is null ? _offset : Anchor(Target, _shotBody) + _offset;
+
+    /// <summary>The way it flew in, length 1 - the handle points back along it.</summary>
+    public Vector3 Direction { get; }
+
+    internal ITarget? Target { get; }
+
+    /// <summary>
+    /// Whether the shot body it sticks in is gone (issue #1249): Gorm stands up and the head that hung in front of his
+    /// round body goes. The knife has no skin to hold on to then. One in the round body is never lost this way.
+    /// </summary>
+    internal bool LostItsBody => Target is not null && _shotBody >= Target.ShotBodies.Count;
+
+    // What the knife is carried by: the round body, or the shot body it sticks in (Gorm's bent head moves from where his
+    // hammer came down to where his club sticks, issue #1249). One that is gone is not asked for.
+    private static Vector3 Anchor(ITarget target, int shotBody) =>
+        shotBody == 0 || shotBody >= target.ShotBodies.Count ? target.Body.Position : target.ShotBodies[shotBody].Position;
+
+    // Which of the target's shot bodies holds the point: 0 for the round body, else the first one that does.
+    private static int ShotBodyOf(ITarget target, Vector3 point)
+    {
+        if (target.Body.Contains(point, SkinTolerance))
+        {
+            return 0;
+        }
+
+        var bodies = target.ShotBodies;
+        for (var index = 0; index < bodies.Count; index++)
+        {
+            if (bodies[index].Contains(point, SkinTolerance))
+            {
+                return index;
+            }
+        }
+
+        return 0;
+    }
+
+    private const float SkinTolerance = 0.01f;
+}
+
+/// <summary>
+/// The knives of one world (issue #204): those in flight and those that stick. The world throws them, moves them once
+/// a tick and says what a hit on a target does; everything about the flight is here.
+/// </summary>
+internal sealed class ThrownKnives
+{
+    // How far behind the point a knife meets a target the zone may lie (metres): more than through the widest body.
+    private const float ZoneDepth = 3f;
+
+    private readonly List<ThrownKnife> _flying = [];
+    private readonly List<StuckKnife> _stuck = [];
+    private int _nextId;
+
+    /// <summary>The knives in flight, oldest first.</summary>
+    public IReadOnlyList<ThrownKnife> Flying => _flying;
+
+    /// <summary>The knives that stick, oldest first.</summary>
+    public IReadOnlyList<StuckKnife> Stuck => _stuck;
+
+    /// <summary>
+    /// <paramref name="thrower"/> throws a knife of <paramref name="weapon"/> from <paramref name="origin"/> in
+    /// <paramref name="direction"/>; it flies as <paramref name="flight"/> says, <paramref name="range"/> metres at most.
+    /// Its deaths count in <paramref name="kills"/>, the tally its throw shares (issue #1015); without one it has its own.
+    /// </summary>
+    public ThrownKnife Throw(
+        Player thrower, WeaponKind weapon, Vector3 origin, Vector3 direction, ThrownBalance flight, float range, AttackKills? kills = null)
+    {
+        var knife = new ThrownKnife(_nextId++, thrower, weapon, origin, Vector3.Normalize(direction), flight, range, kills ?? new AttackKills());
+        _flying.Add(knife);
+        return knife;
+    }
+
+    /// <summary>
+    /// One tick of flight for every knife. Each flies its stretch of this tick as a line: the nearest thing on it stops
+    /// the knife - a target of <paramref name="targets"/> that can be hit (then <paramref name="strike"/> deals the
+    /// damage; if it says the hit did not count, the knife flies on through) or the stone of <paramref name="level"/>.
+    /// A knife that may still glance off (<see cref="ThrownBalance.Ricochets"/>, issue #822) does not stick in stone: it
+    /// flies the rest of its stretch mirrored, reported as <see cref="KnifeRicocheted"/>.
+    /// What sticks is reported as <see cref="KnifeStuck"/>, in stone also as <see cref="BulletImpact"/>. Afterwards the
+    /// knives in targets that can no longer be hit - or have lost the shot body they stick in - are gone.
+    /// </summary>
+    public void Move(Level level, IReadOnlyList<ITarget> targets, Func<ThrownKnife, ITarget, HitZone, bool> strike, ICollection<GameEvent> events)
+    {
+        foreach (var knife in _flying)
+        {
+            if (Fly(knife, level, targets, strike, events) is not var (stuck, stone))
+            {
+                continue;
+            }
+
+            var flown = knife.Range - knife.RangeLeft + (stone?.Distance ?? 0f);
+            knife.RangeLeft = 0f;
+            Stick(stuck, knife.Flight.StuckMax);
+            events.Add(new KnifeStuck(stuck.Id, knife.ThrowerId, stuck.Weapon, stuck.Point, stuck.Direction, stuck.TargetId) { Place = stuck.Point });
+            if (stone is { } wall)
+            {
+                events.Add(new BulletImpact(wall.Point, wall.Normal, stuck.Weapon) { Direction = stuck.Direction, Flown = flown });
+            }
+        }
+
+        _flying.RemoveAll(knife => knife.RangeLeft <= 0f);
+        _stuck.RemoveAll(knife => knife.Target is { IsHittable: false } || knife.LostItsBody);
+    }
+
+    /// <summary>
+    /// How far along the line from <paramref name="origin"/> in <paramref name="direction"/> a knife meets
+    /// <paramref name="target"/>, or null if it misses. 0 if it starts inside one of its bodies: a target that moved
+    /// onto the knife between two ticks is hit, not flown through.
+    /// </summary>
+    internal static float? DistanceTo(ITarget target, Vector3 origin, Vector3 direction)
+    {
+        float? nearest = null;
+        foreach (var body in target.ShotBodies)
+        {
+            if (IsInside(origin, body))
+            {
+                return 0f;
+            }
+
+            if (Raycast.AgainstCylinder(origin, direction, body) is { } distance && (nearest is null || distance < nearest))
+            {
+                nearest = distance;
+            }
+        }
+
+        return nearest;
+    }
+
+    /// <summary>
+    /// How many metres a knife that is at <paramref name="origin"/> now and flies in <paramref name="direction"/>
+    /// (length 1), <paramref name="perTick"/> metres each tick, has free before the first thing on its line stops it -
+    /// the stone of <paramref name="level"/> or one of <paramref name="targets"/> that can be hit -, or
+    /// <paramref name="most"/> if nothing does before that. A target is taken to go on as
+    /// <paramref name="movedPerTick"/> says (metres per tick): one that walks into the line is met where it will be,
+    /// not where it is now (issue #842). Changes nothing: for drawing the knife (issue #831), not for the flight itself.
+    /// </summary>
+    internal static float FreeAhead(
+        Level level, IEnumerable<ITarget> targets, Vector3 origin, Vector3 direction, float most, float perTick, Func<ITarget, Vector3> movedPerTick)
+    {
+        var free = Raycast.AgainstLevel(level, origin, direction, most)?.Distance ?? most;
+        foreach (var target in targets.Where(candidate => candidate.IsHittable))
+        {
+            if (DistanceToMoving(target, movedPerTick(target), origin, direction, free, perTick) is { } distance && distance < free)
+            {
+                free = distance;
+            }
+        }
+
+        return free;
+    }
+
+    // Where on the next `most` metres of its line a knife meets `target` if that goes on `moved` metres every tick -
+    // tick by tick as Move does it: first the target moves, then the knife flies its stretch as a line. Null if it
+    // does not. A knife that does not move meets only what is on its line now.
+    private static float? DistanceToMoving(ITarget target, Vector3 moved, Vector3 origin, Vector3 direction, float most, float perTick)
+    {
+        if (perTick <= 0f || moved == Vector3.Zero)
+        {
+            return DistanceTo(target, origin, direction);
+        }
+
+        var ticks = perTick > 0f ? (int)MathF.Ceiling(most / perTick) : 0;
+        for (var tick = 1; tick <= ticks; tick++)
+        {
+            // The target `tick` ticks further on, seen from the knife: the same as the knife that much further back.
+            var flown = (tick - 1) * perTick;
+            if (DistanceTo(target, origin + (direction * flown) - (moved * tick), direction) is { } distance && distance <= perTick)
+            {
+                return flown + distance;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsInside(Vector3 point, CylinderBody body)
+    {
+        var flat = new Vector2(point.X - body.Position.X, point.Z - body.Position.Z);
+        return flat.LengthSquared() <= body.Radius * body.Radius
+            && point.Y >= body.Position.Y
+            && point.Y <= body.Position.Y + body.Height;
+    }
+
+    // Moves the knife its stretch of this tick: one line, or several if it glances off stone on the way (each of them
+    // reported in `events`). Returns the knife as it sticks - with the stone it sticks in, if it is no target - or null
+    // if it still flies (or its range is used up).
+    private static (StuckKnife Knife, RayHit? Stone)? Fly(
+        ThrownKnife knife, Level level, IReadOnlyList<ITarget> targets, Func<ThrownKnife, ITarget, HitZone, bool> strike, ICollection<GameEvent> events)
+    {
+        knife.PreviousPosition = knife.Position;
+        var stretch = MathF.Min(knife.Speed * SimulationClock.SecondsPerTick, knife.RangeLeft);
+
+        // Ends at the latest with the stone after the last ricochet: every round but the last uses one of them up, apart
+        // from the one bounce off a target that deflects (at most one a tick).
+        var bounced = false;
+        while (true)
+        {
+            var origin = knife.Position;
+            var stone = Raycast.AgainstLevel(level, origin, knife.Direction, stretch);
+            var free = stone?.Distance ?? stretch;
+            var deflector = bounced ? null : FirstDeflector(knife, free, targets);
+            if (StrikeFirst(knife, level, deflector?.Hit.Distance ?? free, targets, strike) is { } inTarget)
+            {
+                return (inTarget, null);
+            }
+
+            if (deflector is { } off)
+            {
+                bounced = true;
+                events.Add(new AttackDeflected(off.Target.Id, knife.ThrowerId, knife.Weapon, off.Hit.Point, off.Hit.Normal) { Place = off.Hit.Point });
+                knife.Position = off.Hit.Point;
+                events.Add(Ricochet(knife, off.Hit));
+                stretch -= off.Hit.Distance;
+                knife.RangeLeft -= off.Hit.Distance;
+                continue;
+            }
+
+            if (stone is not { } wall)
+            {
+                knife.Position = origin + knife.Direction * stretch;
+                knife.RangeLeft -= stretch;
+                return null;
+            }
+
+            knife.Position = wall.Point;
+            if (!GlancesOff(knife, wall))
+            {
+                return (new StuckKnife(knife.Id, knife.Weapon, null, wall.Point, knife.Direction), wall);
+            }
+
+            stretch -= wall.Distance;
+            knife.RangeLeft -= wall.Distance;
+            events.Add(Ricochet(knife, wall));
+        }
+    }
+
+    // Every target on the next `free` metres of the knife's line, nearest first: the first whose hit counts keeps the
+    // knife - it is returned as it sticks there. Null if none does.
+    private static StuckKnife? StrikeFirst(
+        ThrownKnife knife, Level level, float free, IReadOnlyList<ITarget> targets, Func<ThrownKnife, ITarget, HitZone, bool> strike)
+    {
+        var origin = knife.Position;
+        foreach (var (target, distance) in targets.Where(candidate => candidate.IsHittable && !candidate.Deflects)
+            .Select(candidate => (Target: candidate, Distance: DistanceTo(candidate, origin, knife.Direction)))
+            .Where(hit => hit.Distance <= free)
+            .OrderBy(hit => hit.Distance)
+            .Select(hit => (hit.Target, hit.Distance!.Value))
+            .ToList())
+        {
+            var point = origin + knife.Direction * distance;
+            var clear = Raycast.AgainstLevel(level, point, knife.Direction, ZoneDepth)?.Distance ?? ZoneDepth;
+            if (strike(knife, target, target.ZoneAlong(point, knife.Direction, clear)))
+            {
+                knife.Position = point;
+                return new StuckKnife(knife.Id, knife.Weapon, target, point, knife.Direction);
+            }
+        }
+
+        return null;
+    }
+
+    // The nearest target on the next `free` metres that the knife bounces off (issue #1584), and where. Only one it flies
+    // towards: a knife that has just bounced off and is still inside one of its bodies flies on.
+    private static (ITarget Target, RayHit Hit)? FirstDeflector(ThrownKnife knife, float free, IReadOnlyList<ITarget> targets)
+    {
+        (ITarget Target, RayHit Hit)? nearest = null;
+        foreach (var target in targets.Where(candidate => candidate.IsHittable && candidate.Deflects))
+        {
+            if (DistanceTo(target, knife.Position, knife.Direction) is not { } distance
+                || distance > free || (nearest is { } best && best.Hit.Distance <= distance))
+            {
+                continue;
+            }
+
+            var point = knife.Position + (knife.Direction * distance);
+            var normal = Deflection.Normal(target, point, knife.Direction);
+            if (Vector3.Dot(knife.Direction, normal) < 0f)
+            {
+                nearest = (target, new RayHit(distance, point, normal));
+            }
+        }
+
+        return nearest;
+    }
+
+    /// <summary>
+    /// Whether the knife glances off the stone it met (issue #822): as long as it has ricochets left. A knife that
+    /// starts inside the stone (distance 0) has no surface to glance off - it sticks where it is.
+    /// </summary>
+    private static bool GlancesOff(ThrownKnife knife, RayHit stone) =>
+        knife.Ricochets < knife.Flight.Ricochets && stone.Distance > 0f;
+
+    /// <summary>
+    /// The knife glances off <paramref name="stone"/> (issue #822): its direction is mirrored at the surface, it keeps
+    /// its speed, and the ricochet is counted. Returns the event that reports it.
+    /// </summary>
+    private static KnifeRicocheted Ricochet(ThrownKnife knife, RayHit stone)
+    {
+        knife.Direction = Vector3.Normalize(Vector3.Reflect(knife.Direction, stone.Normal));
+        knife.Ricochets++;
+        return new KnifeRicocheted(knife.Id, knife.ThrowerId, knife.Weapon, stone.Point, stone.Normal, knife.Direction, knife.Ricochets) { Place = stone.Point };
+    }
+
+    private void Stick(StuckKnife knife, int most)
+    {
+        _stuck.Add(knife);
+        if (_stuck.Count > most)
+        {
+            _stuck.RemoveRange(0, _stuck.Count - most);
+        }
+    }
+}

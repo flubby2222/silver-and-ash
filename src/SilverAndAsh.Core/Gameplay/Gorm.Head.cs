@@ -3,9 +3,9 @@ using SilverAndAsh.Core.Physics;
 
 namespace SilverAndAsh.Core.Gameplay;
 
-// Where his head is for hits: on top of his round body while he stands, and where it is drawn while he attacks with
-// hammer, chain or hook (issues #1249, #1534), while he roars (issue #1548) and through his whole charge, from the warning
-// to the end of the rest after it (issue #1562).
+// Where his head is for hits: always where it is drawn, as a shot body of its own - while he walks or stands (issue
+// #1683), while he attacks with hammer, chain or hook (issues #1249, #1534), while he roars (issue #1548) and through his
+// whole charge, from the warning to the end of the rest after it (issue #1562).
 public sealed partial class Gorm
 {
     // Where the head of a blow was, from the middle of his feet, when his latest turn began - what the picture still
@@ -13,20 +13,16 @@ public sealed partial class Gorm
     private Vector3? _struckHead;
     private Vector3? _brokenOffHead;
 
-    /// <summary>What a shot hits: his round body, and while he attacks, charges or roars the head, which leaves it (issue #1534).</summary>
-    public IReadOnlyList<CylinderBody> ShotBodies => PosedHead is { } head ? [Body, head] : [Body];
+    /// <summary>What a shot hits: his round body, and the head, which leaves it (issues #1534, #1683).</summary>
+    public IReadOnlyList<CylinderBody> ShotBodies => [Body, HeadBody];
 
-    // Round the drawn head while he attacks, charges or roars - null while it sits on top of his round body. The places come
-    // from GormHeadTrack and, for the charge, from the poses the picture draws (GormChargePose); here only what this moment is.
-    private CylinderBody? PosedHead
+    // Round the drawn head. The places come from the poses the picture draws (his walk; the charge: GormChargePose) and
+    // from GormHeadTrack for the blows and the roar; here only what this moment is.
+    private CylinderBody HeadBody
     {
         get
         {
-            if (DrawnHeadOffset is not { } head)
-            {
-                return null;
-            }
-
+            var head = DrawnHeadOffset;
             var left = -Right;
             var middle = Position + (left * head.X) + new Vector3(0f, head.Y, 0f) + (Facing * head.Z);
             return new CylinderBody(
@@ -34,11 +30,15 @@ public sealed partial class Gorm
         }
     }
 
-    // The middle of his head from the middle of his feet (X towards his club side, Z in front) - null while it sits on top.
-    private Vector3? DrawnHeadOffset =>
+    // The middle of his head from the middle of his feet (X towards his club side, Z in front).
+    private Vector3 DrawnHeadOffset =>
         GormChargePose.Handles(Attack, State, ChargeEnding)
             ? GormChargePose.HeadAt(new(State, StateProgress, IsInPhase2, ChargeTicks, ChargeWarned, ChargeEnding))
-            : GormHeadTrack.Handles(Attack, State) ? TrackedHead : null;
+            : GormHeadTrack.Handles(Attack, State) ? TrackedHead : WalkingHead;
+
+    // ... walking, standing and staggered: his rest, the pose the picture draws then. The stride turns arms and legs only,
+    // neither torso nor head, and the figure does not move up or down; a stagger has no picture of its own.
+    private Vector3 WalkingHead => GormSkeleton.Standard.HeadIn(IsInPhase2 ? GormBody.Phase2Rest : GormBody.Rest);
 
     // ... in a moment the track handles.
     private Vector3 TrackedHead =>
@@ -68,35 +68,23 @@ public sealed partial class Gorm
     }
 
     /// <summary>
-    /// Which zone a hit at <paramref name="point"/> belongs to. Standing, his head is the top of his body, at the front,
-    /// as wide as it is drawn; while he attacks, charges or roars it is the head where it is drawn, and nothing else. The rest is body.
+    /// Which zone a hit at <paramref name="point"/> belongs to: his head is the head where it is drawn, the rest is body.
     /// </summary>
-    public HitZone ZoneAt(Vector3 point)
-    {
-        if (PosedHead is { } head)
-        {
-            return head.Contains(point, 0.01f) ? HitZone.BossHead : HitZone.Body;
-        }
-
-        var top = Position.Y + BodySizes.Gorm.Height;
-        var onHeadHeight = point.Y >= top - BodySizes.Gorm.HeadHeight && point.Y <= top;
-        var flatOffset = (point - Position) with { Y = 0f };
-        var forward = Vector3.Dot(flatOffset, Facing);
-        var side = MathF.Abs(Vector3.Dot(flatOffset, Right));
-        return onHeadHeight && forward > 0f && side <= BodySizes.Gorm.HeadWidth / 2f ? HitZone.BossHead : HitZone.Body;
-    }
+    public HitZone ZoneAt(Vector3 point) => HeadBody.Contains(point, 0.01f) ? HitZone.BossHead : HitZone.Body;
 
     /// <summary>
-    /// While he attacks, charges or roars, the drawn head often lies within his round body: a shot or knife from in front or from the side
-    /// that meets the body and flies on through the head has hit the head. From behind his back covers it.
+    /// The drawn head often lies within his round body: a shot or knife flying against his facing that meets the body
+    /// and flies on through the head has hit the head. From behind - and from exactly beside him, where the way leads a
+    /// little forward - only what meets the head itself counts.
     /// </summary>
     public HitZone ZoneAlong(Vector3 point, Vector3 direction, float clear)
     {
-        if (PosedHead is not { } head || Vector3.Dot(direction, Facing) > 0f)
+        if (Vector3.Dot(direction, Facing) > 0f)
         {
             return ZoneAt(point);
         }
 
+        var head = HeadBody;
         return head.Contains(point, 0.01f) || Raycast.AgainstCylinder(point, direction, head) <= clear ? HitZone.BossHead : HitZone.Body;
     }
 }
