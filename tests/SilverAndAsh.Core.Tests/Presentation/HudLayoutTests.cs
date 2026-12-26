@@ -1512,6 +1512,10 @@ public class HudLayoutTests
                 Assert.All(Covered(runs, HudVeilLayer.RailMid), pixel => Assert.Equal(front + 1, pixel.X));
                 Assert.All(Covered(runs, HudVeilLayer.RailShadow), pixel => Assert.Equal(front - 1, pixel.X));
                 Assert.Equal(front > left, Covered(runs, HudVeilLayer.RailShadow).Count > 0);
+
+                // Each step of the rail fills its column of the ground from top to bottom.
+                Assert.True(light.SetEquals(ground.Where(pixel => pixel.X == front)));
+                Assert.True(Covered(runs, HudVeilLayer.RailMid).SetEquals(ground.Where(pixel => pixel.X == front + 1)));
             }
 
             Assert.Equal(left, fronts[0]);
