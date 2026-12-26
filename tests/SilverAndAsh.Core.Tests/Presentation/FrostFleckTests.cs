@@ -232,6 +232,8 @@ public class FrostFleckTests
 
         public Vector3 ShownPosition => body.Position;
 
+        public bool HasNoticed(Player player) => false;
+
         public HitZone ZoneAt(Vector3 point) => default;
 
         public int TakeDamage(int damage, ICollection<GameEvent> events, bool critical = false, DamageKind kind = DamageKind.Strike) => 0;
