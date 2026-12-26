@@ -480,10 +480,18 @@ public sealed partial class GameWorld
     // The level the bats find their way in (issue #1694): EnemyLevel with the cells of the teleporters as walls - the
     // mirrors reach up to where a bat flies. Chests, props and the well are no obstacle for it. A bat whose way begins or
     // ends in such a cell searches it in EnemyLevel instead. Without a teleporter it is EnemyLevel itself.
-    private Level FlierPaths() =>
-        _flierPaths ??= _teleporters.Count == 0
-            ? _enemyLevel
-            : _enemyLevel.WithEnemies([], []).WithCells(_teleporters.Select(teleporter => (teleporter.Plan.X, teleporter.Plan.Z, Cell.Wall)));
+    private Level FlierPaths() => _flierPaths ??= WithTeleportersWalled(_enemyLevel);
+
+    // The player's start and the cells of the dummies stay open, as in EnemyPaths: a level without them cannot be built.
+    private Level WithTeleportersWalled(Level level)
+    {
+        var open = level.DummyPositions.Select(position => Level.ToGrid(position.X, position.Z)).Append((level.PlayerStartX, level.PlayerStartZ)).ToHashSet();
+        var walls = _teleporters
+            .Select(teleporter => (teleporter.Plan.X, teleporter.Plan.Z))
+            .Where(cell => !open.Contains(cell))
+            .ToList();
+        return walls.Count == 0 ? level : level.WithEnemies([], []).WithCells(walls.Select(cell => (cell.X, cell.Z, Cell.Wall)));
+    }
 
     /// <summary>All balancing values of this world. They never change while it runs.</summary>
     public Balance Balance { get; }

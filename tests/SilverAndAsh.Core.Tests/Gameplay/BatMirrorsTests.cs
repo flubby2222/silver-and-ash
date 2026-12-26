@@ -1,4 +1,5 @@
 using System.Numerics;
+using SilverAndAsh.BotRun;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.Physics;
@@ -75,6 +76,51 @@ public class BatMirrorsTests
         "...........",
         "...........",
         "P..........");
+
+    // Seed 40005: halls on two sides, the wall runs right along the mirrors.
+    private static readonly Place TwoHalls = new(
+        5, 5, new Vector2(0.7071068f, 0.7071068f),
+        "#P....#####",
+        "#.....#####",
+        "#.....#####",
+        "#.....#####",
+        "#.....#####",
+        "#..........",
+        "#..........",
+        "#..........",
+        "#....#####.",
+        "#....#####.",
+        "#....#####.");
+
+    // Seeds 30096 and 40071: a wide hall, the teleporter at its edge beside the way into the next one.
+    private static readonly Place EdgeOfTheHall = new(
+        5, 5, new Vector2(0.7071068f, 0.7071068f),
+        "###########",
+        "P..........",
+        "...........",
+        "...........",
+        "...........",
+        "........###",
+        "#####...###",
+        "#####...###",
+        "#####...###",
+        "#####...###",
+        "#####......");
+
+    // Seed 41026: a small chamber with a way round it, the front looks at the way out.
+    private static readonly Place Chamber = new(
+        5, 5, new Vector2(0f, 1f),
+        "###########",
+        "###########",
+        "###########",
+        "###########",
+        "#P........#",
+        "#.##...##.#",
+        "#.#.....#.#",
+        "#.##...##.#",
+        "#.........#",
+        "#####.#####",
+        "#####.#####");
 
     [Theory]
     [InlineData(1)]
@@ -172,6 +218,42 @@ public class BatMirrorsTests
         Assert.All(waits, wait => Assert.True(wait >= LongestTurn, $"It set off again after {wait} ticks."));
     }
 
+    // Four ways in which it waited for good for a dive that never came. It must go on biting to the end of the minute:
+    // the first bites came in time even where it hung still afterwards.
+    [Theory]
+    [InlineData(40005)]
+    [InlineData(400050)]
+    public void Wedged_between_a_mirror_and_a_wall_on_its_way_in_it_tries_another_place(int seed) =>
+        AssertKeepsBiting(TwoHalls, seed, new Vector3(0.287f, 0f, -0.944f), new Vector3(-2.296f, 2.2f, 1.548f));
+
+    [Theory]
+    [InlineData(30096)]
+    [InlineData(300960)]
+    public void Right_over_the_player_but_behind_a_mirror_it_tries_another_place(int seed) =>
+        AssertKeepsBiting(EdgeOfTheHall, seed, new Vector3(-0.944f, 0f, 0.416f), new Vector3(1.372f, 2.2f, -0.882f));
+
+    [Theory]
+    [InlineData(40071)]
+    [InlineData(400710)]
+    public void Among_the_mirrors_itself_it_flies_out_to_dive(int seed) =>
+        AssertKeepsBiting(EdgeOfTheHall, seed, new Vector3(-1f, 0f, 0.477f), new Vector3(-4.306f, 2.2f, -0.626f));
+
+    [Theory]
+    [InlineData(41026)]
+    [InlineData(410260)]
+    public void Seeing_the_player_from_outside_it_does_not_only_spit(int seed) =>
+        AssertKeepsBiting(Chamber, seed, new Vector3(-0.03f, 0f, 0.38f), new Vector3(3.12f, 2.2f, -2.05f));
+
+    // Its walls are only for the search of a way. The player's start cannot be one, a level like that cannot be built.
+    [Fact]
+    public void A_teleporter_on_the_players_start_does_not_break_the_tick()
+    {
+        var onTheStart = new Place(1, 1, new Vector2(0f, 1f), "#######", "#P....#", "#.....#", "#.....#", "#.....#", "#######");
+        var world = onTheStart.World(1, new Vector3(6f, 0f, 6f), new Vector3(0f, 2.2f, 3f));
+
+        Assert.True(BitesWithin(world, 30 * Second), "Never bit the player.");
+    }
+
     // The player stands still, so every dive it begins must get through between the mirrors.
     [Theory]
     [InlineData(1)]
@@ -267,6 +349,25 @@ public class BatMirrorsTests
         var (bat, player) = (world.Bats[0], world.Player);
         return EnemySteering.FlatDistance(bat.Position, player.Position) < 0.6f
             && LineOfSight.IsClear(world.Level, bat.Centre, player.EyePosition);
+    }
+
+    // For a minute: no two bites more than half of it apart, and it never hangs still for long.
+    private static void AssertKeepsBiting(Place place, int seed, Vector3 player, Vector3 bat)
+    {
+        var world = place.World(seed, player, bat);
+        var still = new StillCounter(world.Bats[0].Position);
+        var (last, longest) = (0, 0);
+        for (var tick = 1; tick <= 60 * Second; tick++)
+        {
+            world.Tick(PlayerInput.None);
+            still.Step(world.Bats[0].Position);
+            last = world.Events.OfType<BatBit>().Any() ? tick : last;
+            longest = Math.Max(longest, tick - last);
+        }
+
+        var end = $"ends at {place.From(world.Bats[0].Position)}";
+        Assert.True(longest <= 30 * Second, $"No bite for {longest} ticks, {end}.");
+        Assert.True(still.Longest <= 10 * Second, $"Hangs still for {still.Longest} ticks, {end}.");
     }
 
     private static bool BitesWithin(GameWorld world, int ticks)
