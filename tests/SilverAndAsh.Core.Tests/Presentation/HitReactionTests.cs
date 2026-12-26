@@ -191,7 +191,8 @@ public class HitReactionTests
         Assert.Equal(shows, frames[0].Active);
         Assert.Equal(shows, frames[0].Took);
         Assert.All(frames, frame => Assert.Equal(0f, frame.Yaw));
-        Assert.False(frames[^1].Active);
+        // Nothing of it stays behind the pose: no turn that would still be on its way back.
+        Assert.InRange(frames.Count(frame => frame.Active), shows ? 1 : 0, shows ? 5 : 0);
     }
 
     [Theory]

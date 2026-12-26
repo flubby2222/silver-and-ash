@@ -114,11 +114,18 @@ public class BatRecoilPoseTests
     // The same for the bat: it begins to glow for a spit (or to screech) while the blade or the axe is still on its way. The blow was
     // first, so it throws the bat when it arrives, without a turn, and is gone before the second half of the warning.
     [Theory]
-    [InlineData(WeaponKind.SilverBlade)]
-    [InlineData(WeaponKind.HuntersAxe)]
-    public void A_blow_struck_before_a_bat_warns_still_throws_it(WeaponKind weapon)
+    [InlineData(WeaponKind.SilverBlade, false)]
+    [InlineData(WeaponKind.HuntersAxe, false)]
+    [InlineData(WeaponKind.SilverBlade, true)]
+    [InlineData(WeaponKind.HuntersAxe, true)]
+    public void A_blow_struck_before_a_bat_warns_still_throws_it(WeaponKind weapon, bool screech)
     {
-        var balance = Balance.Default with { Bat = Balance.Default.Bat with { MaxHealth = 100_000 } };
+        // For the screech it does not spit, so the screech is its first warning.
+        var balance = Balance.Default with
+        {
+            Player = Balance.Default.Player with { MaxHealth = 100_000 },
+            Bat = Balance.Default.Bat with { MaxHealth = 100_000, SpitInterval = screech ? 1000f : Balance.Default.Bat.SpitInterval },
+        };
         var ahead = new GameWorld(Hall, 1, balance);
         for (var tick = 0; tick < 1800 && BatRecoilPose.WarningOf(ahead.Bats[0]) is null; tick++)
         {
@@ -126,6 +133,7 @@ public class BatRecoilPoseTests
         }
 
         Assert.NotNull(BatRecoilPose.WarningOf(ahead.Bats[0]));
+        Assert.Equal(screech, ahead.Bats[0].State == BatState.Screeching);
         var world = new GameWorld(Hall, 1, balance);
         world.Player.EquipMelee(weapon);
         var bat = world.Bats[0];
@@ -161,6 +169,7 @@ public class BatRecoilPoseTests
                 -(MathF.Atan2(toBat.X, toBat.Z) - world.Player.View.YawRadians) / ControlSettings.MouseSensitivity,
                 -(MathF.Asin(toBat.Y) - world.Player.View.PitchRadians) / ControlSettings.MouseSensitivity),
         });
+        Assert.Null(BatRecoilPose.WarningOf(bat));
         var shown = new List<(float Body, float Yaw, float Warning)>();
         Frame(PlayerInput.None with { Melee = true });
         for (var tick = 0; tick < 30; tick++)
