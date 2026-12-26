@@ -132,7 +132,7 @@ dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --room all --
 | `damage taken` | mittlerer erlittener Schaden je Kampf, alle Kämpfe (ein Tod zählt das ganze Leben) |
 | `longest combo` | längste Combo in einem der Kämpfe |
 | `fights with tier 1/2/3` | Kämpfe, die die Combo-Stufe 1, 2, 3 erreichten |
-| `kills at tier 0/1/2/3` | getötete Gegner nach der Stufe im Augenblick des Todes, über alle Kämpfe |
+| `kills at tier 0/1/2/3` | getötete Gegner nach der Stufe im Augenblick des Todes, über alle Kämpfe (Gorm zählt hier nicht mit, im Boss-Raum steht also 0/0/0/0) |
 | `attacks announced/hit` (zweite Tabelle) | je Angriffsart: wie oft angesagt und wie oft Schaden |
 
 **Beim Lesen:** Zeit und Schaden verschiedener Arten nur vergleichen, wenn alle drei den Raum gleich oft geräumt haben. Wenige Seeds streuen stark; für eine Werte-Entscheidung mehr Seeds nehmen. Die Zahlen sagen, was *dieser* Bot schafft (siehe unten). **Nicht dabei:** Der Gruftwächter kommt nur in Ebenen mit Boss-Raum vor, in einem einzelnen Kampfraum also nie; Gaben und Stufenaufstiege aus früheren Räumen fehlen.

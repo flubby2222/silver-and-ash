@@ -208,9 +208,11 @@ internal sealed class RoomFights
     {
         var results = FightAll(balance, reactions, report);
         Console.WriteLine();
-        foreach (var reaction in reactions)
+        Console.WriteLine(FightMode.NoteFor(reactions.Min()));
+        foreach (var later in reactions.Where(each => each > reactions.Min()))
         {
-            Console.WriteLine(FightMode.NoteFor(reaction));
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"NOTE in the rows with reaction {later:0.00} s it gets out of the way of a threat only that long after it shows."));
         }
 
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
