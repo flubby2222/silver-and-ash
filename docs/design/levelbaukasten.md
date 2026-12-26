@@ -69,7 +69,7 @@ Für jeden Kampfraum werden vier Fragen beantwortet:
 | Props | keine | Proben (#1399), Trefferkörper (#1007), Zonen (#1012) |
 | Kisten | nur in Schatz- und Geheimräumen (#1568) | Licht dafür (#1409) |
 | Licht | Laterne, Mündungsfeuer, Einschlag | feste Lichtquellen (#1409) |
-| Feste Ausstattung | je Vorlage eine Datei `.fittings` mit Bodenmuster, Nischen, Pfeilern, Modellen, Flammen und Lichtern; bisher nur Gorms Halle (#1585) | Moos, Erde, Ruß und Wasser im Bild (#1585, Teil 2) |
+| Feste Ausstattung | je Vorlage eine Datei `.fittings` mit Bodenmuster, Nischen, Pfeilern, Modellen, Flammen, Lichtern und Schichten auf dem Stein (Moos, Erde, Ruß, Wasser); bisher nur Gorms Halle (#1585) | |
 
 ## Die vier Layout-Arten
 
