@@ -229,8 +229,8 @@ menu-end | ticks 1 menu End ----- | The end screen of a lost run with every line
 ghoul-shotbody-front | ticks 1 menu None -W--- | The showroom's ghoul from 1.8 m in front, with what a shot can hit drawn over it as wires (issue #433).
 ghoul-shotbody-side | ticks 1 menu None -W--- | The showroom's ghoul from 1.8 m to its side, with what a shot can hit drawn over it as wires (issue #433).
 crossbow-skeleton-rest-4m | ticks 1 menu None ----- | The showroom's crossbow skeleton at rest, 4 m in front of it: crossbow lowered, eyes dark (issue #497).
-crossbow-skeleton-announce-4m | ticks 1 menu None ----- | The showroom's crossbow skeleton announcing a shot, 4 m in front of it: crossbow raised, eyes red (issue #497).
-crossbow-skeleton-announce-2m | ticks 1 menu None ----- | The showroom's crossbow skeleton announcing a shot, 2 m in front of it - the red eyes up close (issue #497).
+crossbow-skeleton-announce-4m | ticks 1 menu None ----- | The showroom's crossbow skeleton announcing a shot, 4 m in front of it: crossbow raised, a star in each eye socket (issues #497, #1087).
+crossbow-skeleton-announce-2m | ticks 1 menu None ----- | The showroom's crossbow skeleton announcing a shot, 2 m in front of it - the stars in its eye sockets up close (issues #497, #1087).
 crypt-warden-rest-4m | ticks 1 menu None ----- | The showroom's crypt warden at rest, 4 m in front of it: pole propped up, eye dull (issue #530).
 crypt-warden-announce-4m | ticks 1 menu None ----- | The showroom's crypt warden announcing its blow, 4 m in front of it: pole raised, eye red (issue #530).
 crypt-warden-announce-2m | ticks 1 menu None ----- | The showroom's crypt warden announcing its blow, 2 m in front of it - the red eye up close (issue #530).
