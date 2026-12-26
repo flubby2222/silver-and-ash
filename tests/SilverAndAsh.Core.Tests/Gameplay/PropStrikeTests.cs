@@ -87,7 +87,10 @@ public class PropStrikeTests
     {
         var spot = Eye + new Vector3(1f, 0f, ahead);
 
-        Assert.Equal(reached, Reaches(WeaponKind.HuntersAxe, BarrelBehind(spot), out _));
+        var barrel = BarrelBehind(spot);
+        var halfCircle = Balance.Default.HuntersAxe with { Range = 2f, Angle = 180f };
+
+        Assert.Equal(reached, PropStrike.Reaches(LevelWith(barrel), Eye, Vector3.UnitZ, barrel, halfCircle, out _));
     }
 
     [Theory]
@@ -95,11 +98,12 @@ public class PropStrikeTests
     [InlineData(WeaponKind.Whip)]
     public void No_swing_goes_through_a_wall(WeaponKind weapon)
     {
-        // The wall is one cell (4 to 6), the barrel right behind it, 2.15 m from the eyes.
+        // The wall is one cell (4 to 6), the barrel right behind it, 2.15 m from the eyes: within reach by itself.
+        var blade = Balance.Default.Melee(weapon) with { Range = 3f };
         var barrel = new Prop(PropLibrary.Barrel, 6.05f + PropLibrary.Barrel.Body.HalfSize.X, 3f);
         var eye = new Vector3(3.9f, 0.6f, 3f);
         bool Through(string map) => PropStrike.Reaches(
-            LevelParser.Parse(map).WithProps([barrel]), eye, Vector3.UnitX, barrel, Balance.Default.Melee(weapon), out _);
+            LevelParser.Parse(map).WithProps([barrel]), eye, Vector3.UnitX, barrel, blade, out _);
 
         Assert.False(Through("#####\n#P#.#\n#####"));
         Assert.True(Through("#####\n#P..#\n#####"));

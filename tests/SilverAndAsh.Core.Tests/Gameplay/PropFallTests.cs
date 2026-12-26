@@ -30,7 +30,11 @@ public class PropFallTests
     private const string DeadEnd = "###\n#P#\n#.#\n###";
 
     private const int Second = SimulationClock.TicksPerSecond;
-    private const float Distance = 0.8f;
+
+    private static readonly float Distance = Balance.Default.Props.FallDistance;
+
+    // For the dead end: 1 m to any side is into a wall or onto the player, however far a crate flies in the game.
+    private static readonly Balance FarFall = Balance.Default with { Props = Balance.Default.Props with { FallDistance = 1f } };
 
     private static readonly HashSet<(int X, int Z)> NoDoors = [];
 
@@ -47,7 +51,7 @@ public class PropFallTests
             ? [PropLibrary.LargeCrate, PropLibrary.MediumCrate, PropLibrary.SmallCrate]
             : [PropLibrary.LargeCrate, PropLibrary.LargeCrate, PropLibrary.SmallCrate, PropLibrary.SmallCrate];
         var stack = Stack(new Vector2(3f, 5.3f), kinds);
-        var world = new GameWorld(LevelParser.Parse(DeadEnd).WithProps(stack));
+        var world = new GameWorld(LevelParser.Parse(DeadEnd).WithProps(stack), balance: FarFall);
         world.Player.PlaceAt(new Vector3(3f, 0f, 4f));
         var (target, shot, upper) = (stack[below - 1], stack[below], stack[below + 1]);
 
@@ -55,7 +59,7 @@ public class PropFallTests
         Assert.Equal(upper, fall.From);
         Assert.Equal(upper.Centre, fall.To.Centre);
         Assert.Equal(target.Top, fall.To.Foot, 0.001f);
-        var times = Balance.Default.Props;
+        var times = FarFall.Props;
         Assert.Equal(SimulationClock.SecondsToTicks(times.FallDelay) + SimulationClock.SecondsToTicks(times.FallTime), fall.LandTick - fall.StartTick);
 
         PhotoStudio.Face(world.Player, Middle(target));
