@@ -18,14 +18,18 @@ internal sealed class DrawnHands
     private readonly Dictionary<string, Model> _models = [];
     private readonly Matrix4x4[] _whipFrames = new Matrix4x4[WhipPose.Parts.Count];
 
+    // The models of the last Melee in a fist, still posed as drawn; their corners are only worked out when a test asks.
+    private Model? _fist;
+    private Model? _held;
+
     /// <summary>The sleeve of the last <see cref="Ranged"/> or <see cref="Melee"/> as drawn (issue #1661: the norm of the arms).</summary>
     public DrawnArm Arm { get; private set; } = new(Vector3.UnitZ, Vector3.UnitY, [], []);
 
     /// <summary>The triangles of the fist of the last <see cref="Melee"/>, three corners each (empty for the blade, whose file has its hand).</summary>
-    public IReadOnlyList<Vector3> Fist { get; private set; } = [];
+    public IReadOnlyList<Vector3> Fist => _fist?.Placed(0) ?? [];
 
     /// <summary>The triangles of the weapon in that fist, part by part; of the whip every part (<see cref="WhipParts"/>).</summary>
-    public IReadOnlyList<Vector3[]> Held { get; private set; } = [];
+    public IReadOnlyList<Vector3[]> Held => _held is { } held ? [.. Enumerable.Range(0, held.Rig.Count).Select(held.Placed)] : [];
 
     /// <summary>The farthest points of one picture, in metres from the eyes.</summary>
     public readonly record struct Reach(float Weapon, float Sleeve)
@@ -147,10 +151,9 @@ internal sealed class DrawnHands
         var unit = arm.Unit * models;
         var held = Load(files.Weapon, files.Parts);
         var weapon = files.StrikeWeapon is null ? held.OnePart(FistGrip.WeaponInFist(files) * unit) : Whip(hands, out held);
-        Held = [.. Enumerable.Range(0, held.Rig.Count).Select(held.Placed)];
-        var fist = Load(FistGrip.HandFile, FistGrip.FistParts);
-        weapon = MathF.Max(weapon, fist.OnePart(FistGrip.FistInSleeve * unit));
-        Fist = fist.Placed(0);
+        _held = held;
+        _fist = Load(FistGrip.HandFile, FistGrip.FistParts);
+        weapon = MathF.Max(weapon, _fist.OnePart(FistGrip.FistInSleeve * unit));
         return new(weapon, Sleeve(sleeve, arm.Sleeve * models, arm.Forearm));
     }
 
