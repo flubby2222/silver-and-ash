@@ -1,6 +1,7 @@
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Physics;
 using SilverAndAsh.Core.World;
 using static SilverAndAsh.Core.Tests.Gameplay.JumpTestKit;
 using static SilverAndAsh.Core.Tests.TestKit;
@@ -92,6 +93,25 @@ public class PlayerStairsEvadeTests
             Assert.False(player.IsDodging);
             return Shortfall(player.Position - start, DodgeDistance, degreesAside) ?? InTheStairs(player);
         });
+
+    [Theory]
+    [InlineData(0f, 2)]
+    [InlineData(-10f, 8)]
+    public void Steps_made_of_boxes_carry_the_dash_like_steps_of_the_level(float degreesUp, int ticksInAir)
+    {
+        // Boxes (chests) are no part of the level: the player gets them from the world every tick.
+        var steps = Stairs.Props.Select(step => new BoxBody(
+            new Vector3(step.Ground.Min.X, 0f, step.Ground.Min.Y), new Vector3(step.Ground.Max.X, step.Top, step.Ground.Max.Y))).ToList();
+        AssertFromEveryDistance(distance =>
+        {
+            var player = InTheAir(Flat, distance, degreesAside: 0f, degreesUp, ticksInAir, boxes: steps);
+
+            var way = Dash(player);
+
+            var length = Balance.Default.Player.DashDistance * MathF.Cos(degreesUp * MathF.PI / 180f);
+            return Shortfall(way, length, degreesAside: 0f) ?? InTheStairs(player);
+        });
+    }
 
     [Fact]
     public void Along_a_wall_a_slanted_dash_slides_up_the_stairs()
@@ -214,6 +234,33 @@ public class PlayerStairsEvadeTests
         });
     }
 
+    [Fact]
+    public void A_dash_upwards_still_ends_at_the_ceiling_though_stairs_lie_ahead()
+    {
+        // A low ceiling up to the foot of the stairs, a high one over them.
+        const float Feet = 0.4f;
+        var level = HighHall(lowUntil: StairsStart, ceiling: Feet + BodySizes.Player.Height).WithProps(Stairs.Props);
+        var bumped = 0;
+        AssertFromEveryDistance(distance =>
+        {
+            var player = InTheAir(level, distance, degreesAside: 0f, degreesUp: 20f, ticksInAir: 2);
+            player.Tick(ForwardDash);
+            while (player.IsDashing && player.Velocity.Y != 0f)
+            {
+                player.Tick(Forward);
+            }
+
+            if (MathF.Abs(player.Position.Y - Feet) > Tolerance || player.IsGrounded)
+            {
+                return null;   // got out from under the low ceiling first
+            }
+
+            bumped++;
+            return player.IsDashing ? "the dash goes on under the ceiling" : null;
+        });
+        Assert.True(bumped > Distances / 4, $"only {bumped} dashes reached the ceiling - the test would prove nothing");
+    }
+
     /// <summary>Runs from every distance; <paramref name="run"/> returns what went wrong, or null.</summary>
     private static void AssertFromEveryDistance(Func<float, string?> run)
     {
@@ -246,18 +293,22 @@ public class PlayerStairsEvadeTests
     }
 
     /// <summary>A player who jumped on the spot <paramref name="ticksInAir"/> ticks ago, that far in front of the first step.</summary>
-    private static Player InTheAir(Level level, float distance, float degreesAside, float degreesUp, int ticksInAir, float x = Middle)
+    private static Player InTheAir(
+        Level level, float distance, float degreesAside, float degreesUp, int ticksInAir, float x = Middle,
+        IReadOnlyList<BoxBody>? boxes = null)
     {
-        var player = OnTheFloor(level, distance, degreesAside, degreesUp, x);
+        var player = OnTheFloor(level, distance, degreesAside, degreesUp, x, boxes);
         player.Tick(PlayerInput.None with { Jump = true });
         RunTicks(player, PlayerInput.None, ticksInAir - 1);
         Assert.False(player.IsGrounded);
         return player;
     }
 
-    private static Player OnTheFloor(Level level, float distance, float degreesAside, float degreesUp = 0f, float x = Middle)
+    private static Player OnTheFloor(
+        Level level, float distance, float degreesAside, float degreesUp = 0f, float x = Middle,
+        IReadOnlyList<BoxBody>? boxes = null)
     {
-        var player = new Player(level, new Random(0));
+        var player = new Player(level, new Random(0), boxes: () => boxes ?? []);
         player.PlaceAt(new Vector3(x, 0f, StairsStart - BodySizes.Player.Radius - distance));
         player.Look(PlayerInput.None with
         {
@@ -279,9 +330,10 @@ public class PlayerStairsEvadeTests
         new PropKind("step", "none", PropBody.Box(26f, Tread, top), PropAlignment.Free, PropMaterial.Stone),
         Middle, StairsStart + ((index + 0.5f) * Tread));
 
-    /// <summary>Open floor; from <paramref name="lowFrom"/> on under a lower ceiling, from <paramref name="ledgeFrom"/> on other cells.</summary>
+    /// <summary>Open floor; from <paramref name="lowFrom"/> on or until <paramref name="lowUntil"/> under a lower ceiling, from <paramref name="ledgeFrom"/> on other cells.</summary>
     private static Level HighHall(
-        float lowFrom = float.PositiveInfinity, float ceiling = 0f, float ledgeFrom = float.PositiveInfinity, Cell ledge = default)
+        float lowFrom = float.PositiveInfinity, float lowUntil = 0f, float ceiling = 0f,
+        float ledgeFrom = float.PositiveInfinity, Cell ledge = default)
     {
         var cells = new Cell[15, 14];
         for (var x = 0; x < 15; x++)
@@ -292,7 +344,7 @@ public class PlayerStairsEvadeTests
                 var from = z * Level.CellSize;
                 cells[x, z] = edge ? Cell.Wall
                     : from >= ledgeFrom ? ledge
-                    : new Cell(false, 0f, from >= lowFrom ? ceiling : 20f);
+                    : new Cell(false, 0f, from >= lowFrom || from < lowUntil ? ceiling : 20f);
             }
         }
 
