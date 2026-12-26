@@ -196,10 +196,12 @@ internal sealed class WorldPainter : IDisposable
 
         session.ProjectileView.Draw(session.GameWorld.Projectiles, alpha);
         session.ThrownKnifeView.Draw(session.GameWorld.FlyingKnives, session.GameWorld.StuckKnives, alpha);
-        session.PickupView.Draw(session.GameWorld.Pickups, alpha, levelShader, pickupModels, session.WardenReactions);
-        session.PickupView.DrawLoot(session.GameWorld.Loot, alpha, levelShader, pickupModels, session.WardenReactions);
-        session.PickupView.DrawEquipment(session.GameWorld.EquipmentDrops, alpha, session.GameWorld.Level, session.GameWorld.Ticks, levelShader, lootModels);
-        ChestRevealView.Draw(session.PickupView, session.GameWorld.EquipmentDrops, session.GameWorld.Chests, alpha, session.GameWorld.Ticks * (double)SimulationClock.SecondsPerTick, levelShader, lootModels, session.Discovery, session.ShardView);
+        // What a kill by the axe or the blade drops is seen when the blow arrives (issue #1558).
+        var equipment = session.HeldBlows.InPicture(session.GameWorld.EquipmentDrops);
+        session.PickupView.Draw(session.HeldBlows.InPicture(session.GameWorld.Pickups), alpha, levelShader, pickupModels, session.WardenReactions);
+        session.PickupView.DrawLoot(session.HeldBlows.InPicture(session.GameWorld.Loot), alpha, levelShader, pickupModels, session.WardenReactions);
+        session.PickupView.DrawEquipment(equipment, alpha, session.GameWorld.Level, session.GameWorld.Ticks, levelShader, lootModels);
+        ChestRevealView.Draw(session.PickupView, equipment, session.GameWorld.Chests, alpha, session.GameWorld.Ticks * (double)SimulationClock.SecondsPerTick, levelShader, lootModels, session.Discovery, session.ShardView);
         session.ShardView.Draw(session.GameWorld.Ticks, alpha, levelShader, lootModels);
 
         session.ImpactMarks.Draw();

@@ -17,9 +17,10 @@ internal interface IGormView
 
     /// <summary>
     /// One tick of the world has passed (not while it stands still): the poses of hammer, swing and throw and his death
-    /// count in ticks.
+    /// count in ticks. <paramref name="dead"/>: he is shown dead (<see cref="HeldBlows.ShowsDead"/>); he may be dead in
+    /// the rules and still stand, while the blow that has killed him is on its way (issue #1558).
     /// </summary>
-    void Tick(Gorm? gorm);
+    void Tick(Gorm? gorm, bool dead);
 
     /// <summary>
     /// Lets <paramref name="frameSeconds"/> pass for what counts in seconds (the boxes' fall). With the other views'
@@ -89,6 +90,7 @@ internal sealed class PlaceholderGormView : IGormView
     private float _flash;
     private bool _flashIsCritical;
     private bool _dead;
+    private bool _shownDead;
     private float _fall;
     private float _walkPhase;
     private float _glowPhase;
@@ -108,13 +110,11 @@ internal sealed class PlaceholderGormView : IGormView
     }
 
     // The placeholder has no blows that count in ticks.
-    public void Tick(Gorm? gorm)
-    {
-    }
+    public void Tick(Gorm? gorm, bool dead) => _shownDead = dead;
 
     public void Update(Gorm? gorm, float frameSeconds)
     {
-        if (_dead || gorm is { IsDead: true })
+        if (_dead || _shownDead)
         {
             _fall = MathF.Min(1f, _fall + frameSeconds / GormCorpse.FallSeconds);
         }

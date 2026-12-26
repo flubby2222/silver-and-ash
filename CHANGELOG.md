@@ -8,6 +8,8 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ### Hinzugefügt
 - **Taumeln durch aufgeladene Schläge (#1086, vorläufig):** Je weiter ein Nahkampfschlag aufgeladen ist, desto eher bringt er den Gegner ins Taumeln, voll aufgeladen immer. Er bleibt dann kurz stehen (0,3 s, Gorm 0,2 s) und beginnt keinen Angriff; ein begonnener läuft weiter. Danach ist er 1,5 s lang sicher davor, Gorm 5 s. Ein eigenes Bild und einen Ton gibt es noch nicht.
+- Das Log nennt beim Start und nach jeder Änderung die eingestellten Lautstärken; bei Gesamtlautstärke 0 % steht eine Warnung darin (#1560).
+- **Teleporter von der Karte aus nutzen (#980, vorläufig):** Die Karte (Tab) zeigt jeden freigeschalteten Teleporter mit Zeichen und Namen. Wählen mit Pfeiltasten, D-Pad oder Klick; reisen mit Enter, A, Doppelklick oder dem Knopf unter der Karte. Das geht von überall, aber nicht, solange ein lebender Gegner dich entdeckt hat oder dein Raum versiegelt ist; dann sagt eine Zeile unter der Karte, warum. Ohne freigeschaltetes Ziel steht unter der Karte nichts.
 - **Waffeneffekte farbig im Namen und auf dem Waffenbild (#1580, vorläufig):** Jeder Effekt hat eine Farbe (Marked Koralle, Flame Zitronengelb, Chill Eisblau, Stun Gelbgrün, Leech Rosa). In ihr steht sein Name, und in ihr läuft sein Effekt auf dem Waffenbild: Visier, Flammen, Reif, Funken, Tropfen – auf der Karte, im Inventar und im Waffenfeld. Die Karte nennt die Auslöse-Chance und was der Effekt tut.
 - **Schadenszahlen (#343):** Im Einstellungsmenü unter *Damage numbers* einschaltbar (zu Beginn aus): Über getroffenen Gegnern steht der Schaden, weiß bei Rumpftreffern, größer und golden bei Kopftreffern, orange und gebündelt beim Brennen.
 - **Kampf-Bot weicht aus (#1514, Werkzeug):** Der Bot `fight` umkreist sein Ziel, meidet Ecken, geht angesagten Angriffen und Geschossen aller Gegner aus dem Weg (auch Gruftwächter und Gorm), springt über Schockwellen und gibt Ausdauer nur aus, wenn Gehen nicht reicht. Er gewinnt damit fast alle Läufe (vor #1573 gemessen: 198 von 200, Seeds 1..40, alle fünf Waffen). Das ist keine untere Schranke für Menschen, denn er reagiert ohne Verzögerung; seine Messreihen sind mit den früheren nicht vergleichbar.
@@ -51,7 +53,10 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ### Behoben
 - **Gegner bleiben am Teleporter nicht mehr hängen (#1655):** Stand eine Truhe schräg neben dem Teleporter, trat ein Gegner in seltenen Fällen auf der Stelle, statt dich anzugreifen. Jetzt geht er an den Spiegeln vorbei.
+- **Ortsnamen überdecken sich nicht mehr (#1606):** Im Reisefenster liegt kein Name eines Teleporters mehr auf einem anderen, auf einer Marke oder auf der Legende. Ein Name steht rechts neben seiner Marke oder, wo dort kein Platz ist, links, darunter oder darüber.
 - **Arm an der Silberklinge (#1661):** Der Arm steht wieder so wie in 0.14.0 und dreht sich nicht mehr mit der Hand mit; Hand und Klinge bleiben an ihrer Stelle.
+- „damage dealt“ am Ende eines Laufs und in `runs.log` zählt auch den Schaden an Gruftwächtern (#1560).
+- **Der Kill kommt mit dem Aufprall (#1558):** Beim tödlichen Hieb mit Jagdaxt oder Silberklinge fällt Gorm erst, wenn die Klinge ankommt, und erst dann erscheinen Beute, Erfahrung, Stufenaufstieg und Kill-Meldung.
 - **Stufenzahl mittig (#1662):** Die Zahl in der goldenen Raute am Erfahrungsbalken sitzt jetzt in der Mitte, bei ein- und zweistelligen Stufen.
 - **Kein Ruckler beim Tod des Gruftwächters (#1633):** Der Platz für seinen Sturz wird viel schneller berechnet; er fällt an dieselben Stellen wie bisher.
 - **Wendeltreppe: Geländer bis unten, ohne Pfosten oben (#1586):** Der Handlauf beginnt jetzt an der untersten Stufe und läuft oben ins Kapitell, statt an einem Pfosten zu enden.
