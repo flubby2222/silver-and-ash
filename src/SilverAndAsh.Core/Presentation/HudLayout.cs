@@ -78,13 +78,13 @@ public readonly record struct HudPlacedText(string Text, int X, int Top, int Sca
 
 /// <summary>
 /// Everything the HUD draws in one frame, in drawing order: parts first, then the reload veils, then texts. A reload
-/// veil (issue #370) lies over the picture of a weapon being reloaded, only inside the frame's rim and on the part still
-/// to go at the right (issue #389); its leftmost column is its light front edge, travelling from left to right.
+/// veil (issue #370) lies over the picture of a weapon being reloaded: what it covers, <see cref="HudLayout.ReloadVeil"/>
+/// says - only the niche's dark ground, on the part still to go at the right (issues #389, #1712).
 /// </summary>
 public sealed record HudPicture(IReadOnlyList<HudPlacedPart> Parts, IReadOnlyList<HudPlacedText> Texts)
 {
     /// <summary>The reload veils, one per weapon being reloaded.</summary>
-    public IReadOnlyList<HudRect> ReloadVeils { get; init; } = [];
+    public IReadOnlyList<HudReloadVeil> ReloadVeils { get; init; } = [];
 
     /// <summary>The weapons shown as their turning model (issue #838), drawn after the parts and under the reload veils.</summary>
     public IReadOnlyList<HudPlacedModel> Models { get; init; } = [];
@@ -107,6 +107,28 @@ public sealed record HudPicture(IReadOnlyList<HudPlacedPart> Parts, IReadOnlyLis
 /// the pulse, <see cref="WeaponPicture.PhaseId"/>).
 /// </summary>
 public readonly record struct HudPlacedModel(WeaponKind Kind, HudRect Area, int Place);
+
+/// <summary>A weapon being reloaded (issue #370): its placed niche and how far the reload has come (0 to 1).</summary>
+public readonly record struct HudReloadVeil(HudPlacedPart Niche, float Progress);
+
+/// <summary>What a run of the reload veil is: the dark veil itself, or a column of the silver rail along its front.</summary>
+public enum HudVeilLayer
+{
+    /// <summary>The dark veil over what is still to go.</summary>
+    Veil,
+
+    /// <summary>The dark line left of the rail.</summary>
+    RailShadow,
+
+    /// <summary>The bright silver of the rail: the front itself.</summary>
+    RailLight,
+
+    /// <summary>The dimmer silver behind it.</summary>
+    RailMid,
+}
+
+/// <summary>A run of the reload veil, in pixels of the niche's part from its top left corner.</summary>
+public readonly record struct HudVeilRun(HudVeilLayer Layer, HudRect Area);
 
 /// <summary>
 /// The effect of a weapon on the ground of its field (issue #1580, <see cref="WeaponEffectPicture"/>). A weapon without a
@@ -324,14 +346,40 @@ public sealed class HudLayout
     }
 
     /// <summary>
-    /// The reload veil over the dark ground <paramref name="ground"/> of a weapon frame (issue #389): only inside the
-    /// silver rim, covering the share still to go (1 - <paramref name="progress"/>) at the right, so its front edge
-    /// travels from left to right as the reload comes on. Null once nothing is left to cover.
+    /// The reload veil over the dark ground of a weapon niche (issues #389, #1712): cut to the pointed shape of the
+    /// ground, covering the share still to go (1 - <paramref name="progress"/>) at the right, so its front travels from
+    /// left to right as the reload comes on. Along the front runs a silver rail with its shadow. Every run lies on the
+    /// ground, none on the frame; they are drawn in the order given. Empty once nothing is left to cover.
     /// </summary>
-    public static HudRect? ReloadVeil(HudRect ground, float progress)
+    public static IReadOnlyList<HudVeilRun> ReloadVeil(HudNiche niche, float progress)
     {
-        var width = (int)MathF.Round(ground.Width * (1f - Math.Clamp(progress, 0f, 1f)));
-        return width > 0 ? ground with { X = ground.Right - width, Width = width } : null;
+        ArgumentNullException.ThrowIfNull(niche);
+        var runs = new List<HudVeilRun>();
+        var front = niche.Left + (int)MathF.Round((niche.Right - niche.Left) * Math.Clamp(progress, 0f, 1f));
+        if (front >= niche.Right)
+        {
+            return runs;
+        }
+
+        AddColumns(HudVeilLayer.Veil, front, niche.Right);
+        AddColumns(HudVeilLayer.RailShadow, front - 1, front);
+        AddColumns(HudVeilLayer.RailLight, front, front + 1);
+        AddColumns(HudVeilLayer.RailMid, front + 1, front + 2);
+        return runs;
+
+        // The ground between the columns `from` and `to`.
+        void AddColumns(HudVeilLayer layer, int from, int to)
+        {
+            foreach (var run in niche.Ground)
+            {
+                var left = Math.Max(run.X, from);
+                var right = Math.Min(run.Right, to);
+                if (right > left)
+                {
+                    runs.Add(new HudVeilRun(layer, run with { X = left, Width = right - left }));
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -452,15 +500,16 @@ public sealed class HudLayout
         var rowWidth = ArcadeWidth(count);
         var rowX = canvas.Width - Spacing - rowWidth;
         var bodies = ArrangeArcade(picture, rowX, BottomBodyTop(canvas), count,
-            i => readout.Weapons[i].IsSelected ? $"frame_weapon_{i}_active" : $"frame_weapon_{i}",
+            i => NicheName(i, readout.Weapons[i].IsSelected),
             i => readout.Weapons[i].IsSelected);
         for (var i = 0; i < count; i++)
         {
             var weapon = readout.Weapons[i];
             var ground = bodies[i].Inset(Rim);
-            if (weapon.IsReloading && ReloadVeil(ground, weapon.ReloadProgress) is { } veil)
+            if (weapon.IsReloading && weapon.ReloadProgress < 1f)
             {
-                picture.Veils.Add(veil);
+                var niche = picture.Parts.Single(part => part.Name == NicheName(i, weapon.IsSelected));
+                picture.Veils.Add(new HudReloadVeil(niche, weapon.ReloadProgress));
             }
 
             if (weapon.Kind is not { } kind)
@@ -497,6 +546,10 @@ public sealed class HudLayout
     }
 
     // The width of `count` weapon fields standing as an arcade.
+    // The part of the niche of the weapon place `place`, lit when it holds the chosen weapon.
+    private static string NicheName(int place, bool selected) =>
+        selected ? $"frame_weapon_{place}_active" : $"frame_weapon_{place}";
+
     private int ArcadeWidth(int count) => (count * _parts["frame_weapon_0"].Body.Width) - ((count - 1) * ArcadeOverlap);
 
     // A row of pointed niches sharing their posts (issue #1632), from `x` on, their bodies' tops at `y`: the plain ones
@@ -854,7 +907,7 @@ public sealed class HudLayout
 
         public List<HudPlacedText> Texts { get; } = [];
 
-        public List<HudRect> Veils { get; } = [];
+        public List<HudReloadVeil> Veils { get; } = [];
 
         public List<HudPlacedModel> Models { get; } = [];
 

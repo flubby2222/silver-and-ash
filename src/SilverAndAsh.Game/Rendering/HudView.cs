@@ -32,13 +32,22 @@ internal sealed class HudView : IDisposable
     private readonly HudAtlas _atlas;
     private readonly Texture2D _texture;
     private readonly CardPictures _cardPictures;
+    private readonly IReadOnlyDictionary<string, HudNiche> _niches;   // the ground of each weapon niche (issue #1712)
     private string? _toast;
     private StatusKind? _toastEffect;
     private float _toastLeft;
     private bool _disposed;
 
-    private HudView(HudParts parts, HudAtlas atlas, PixelFont font, Texture2D texture, string hudDirectory)
+    // The silver rail along the front of the reload veil (issue #1712).
+    private static readonly Color RailShadow = new(10, 8, 12, 230);
+    private static readonly Color RailLight = new(228, 228, 228, 255);
+    private static readonly Color RailMid = new(141, 145, 149, 255);
+
+    private HudView(
+        HudParts parts, HudAtlas atlas, PixelFont font, Texture2D texture,
+        IReadOnlyDictionary<string, HudNiche> niches, string hudDirectory)
     {
+        _niches = niches;
         _cardPictures = new CardPictures(hudDirectory);
         _parts = parts;
         _atlas = atlas;
@@ -156,7 +165,8 @@ internal sealed class HudView : IDisposable
             }
 
             Raylib.SetTextureFilter(texture, TextureFilter.Point);
-            return new HudView(parts, new HudAtlas(parts, picture, file.Scale), font, texture, hudDirectory);
+            var niches = LoadNiches(imagePath, picture);
+            return new HudView(parts, new HudAtlas(parts, picture, file.Scale), font, texture, niches, hudDirectory);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
                                               or System.Text.Json.JsonException or FormatException
@@ -164,6 +174,20 @@ internal sealed class HudView : IDisposable
         {
             log?.Warning("HUD parts not loaded, the game runs without a HUD.", exception);
             return null;
+        }
+    }
+
+    // The shape of the weapon niches, read from the pixels of the parts picture itself (issue #1712).
+    private static IReadOnlyDictionary<string, HudNiche> LoadNiches(string imagePath, HudParts picture)
+    {
+        var image = Raylib.LoadImage(imagePath);
+        try
+        {
+            return HudNiche.ReadAll(ImagePixels.Rgba(image), image.Width, picture);
+        }
+        finally
+        {
+            Raylib.UnloadImage(image);
         }
     }
 
@@ -245,14 +269,10 @@ internal sealed class HudView : IDisposable
             DrawPieceTile(piece.Piece, piece.Area);
         }
 
-        // The reload veil over the weapon picture (issue #370), inside the frame and shrinking towards the right as the
-        // reload comes on (issue #389); its left column is the light front edge.
-        var veilColor = ColorOf(_parts.ReloadVeil, _parts.ReloadVeilAlpha);
-        var veilEdge = ColorOf(_parts.ReloadVeilEdge, _parts.ReloadVeilEdgeAlpha);
+        // The reload veil over the weapon picture (issue #370), in the shape of the niche's ground (issue #1712).
         foreach (var veil in picture.ReloadVeils)
         {
-            Raylib.DrawRectangle(veil.X, veil.Y, 1, veil.Height, veilEdge);
-            Raylib.DrawRectangle(veil.X + 1, veil.Y, veil.Width - 1, veil.Height, veilColor);
+            DrawReloadVeil(veil);
         }
 
         var shadow = ColorOf(_parts.TextShadow);
@@ -379,6 +399,23 @@ internal sealed class HudView : IDisposable
     {
         var piece = _atlas.Piece(part);
         Raylib.DrawTexturePro(_texture, ToRectangle(piece.Source), ToRectangle(piece.Target), Vector2.Zero, 0f, Color.White);
+    }
+
+    // What the veil covers is Core's to say (HudLayout.ReloadVeil); here it only gets its colours.
+    private void DrawReloadVeil(HudReloadVeil veil)
+    {
+        var veilColor = ColorOf(_parts.ReloadVeil, _parts.ReloadVeilAlpha);
+        foreach (var run in HudLayout.ReloadVeil(_niches[veil.Niche.Name], veil.Progress))
+        {
+            var color = run.Layer switch
+            {
+                HudVeilLayer.RailShadow => RailShadow,
+                HudVeilLayer.RailLight => RailLight,
+                HudVeilLayer.RailMid => RailMid,
+                _ => veilColor,
+            };
+            Raylib.DrawRectangleRec(ToRectangle(_atlas.Within(veil.Niche, run.Area)), color);
+        }
     }
 
     private static Rectangle ToRectangle(MenuRect rect) => new(rect.X, rect.Y, rect.Width, rect.Height);
