@@ -56,6 +56,8 @@ public readonly record struct RoomLook(TextureVariant Wall, TextureVariant Floor
 /// <item>Floor C (cobbles) is the busiest picture: it only lies in start, treasure and secret rooms - never in combat
 /// and boss rooms, where the floor is the background of the enemies, and never in corridors. Where the roll says C
 /// but C is not allowed, a second roll from the same number picks A or B.</item>
+/// <item>A room whose template brings fixed fittings (<see cref="RoomFittings.Looks"/>, issue #1585) has their looks
+/// instead of rolled ones, for all of it or for single cells.</item>
 /// <item>A door cell looks like the room on its inner side (<see cref="LevelDoor.RoomA"/>). Cells of no room, and every
 /// cell of a hand-made level, show A.</item>
 /// </list>
@@ -76,7 +78,10 @@ public sealed class SurfaceVariants
     /// <summary>Variant A on every surface: for hand-made levels.</summary>
     public static SurfaceVariants Plain { get; } = new([], new());
 
-    /// <summary>The look of each room, by room number (<see cref="PlacedRoom.Index"/>).</summary>
+    /// <summary>
+    /// The look of each room, by room number (<see cref="PlacedRoom.Index"/>); behind them the looks of single parts of
+    /// rooms with fixed fittings.
+    /// </summary>
     public IReadOnlyList<RoomLook> Rooms => _rooms;
 
     /// <summary>The variants of <paramref name="generated"/>, by the rule above.</summary>
@@ -101,12 +106,15 @@ public sealed class SurfaceVariants
         }
 
         var roomOfCell = new Dictionary<(int X, int Z), int>();
+        var all = new List<RoomLook>(looks);
         foreach (var room in rooms)
         {
             foreach (var cell in room.FloorCells)
             {
                 roomOfCell[cell] = room.Index;
             }
+
+            AddFixedLooks(room, all, roomOfCell);
         }
 
         foreach (var door in generated.Doors)
@@ -117,7 +125,27 @@ public sealed class SurfaceVariants
             }
         }
 
-        return new SurfaceVariants(looks, roomOfCell);
+        return new SurfaceVariants(all, roomOfCell);
+    }
+
+    // A room with fixed fittings says itself what it looks like (issue #1585): its first look takes the place of the rolled
+    // one, each further one is a look of its own behind those of the rooms, for its cells.
+    private static void AddFixedLooks(PlacedRoom room, List<RoomLook> looks, Dictionary<(int X, int Z), int> lookOfCell)
+    {
+        foreach (var fixedLook in room.Fittings?.Looks ?? [])
+        {
+            if (fixedLook.From is null)
+            {
+                looks[room.Index] = fixedLook.Look;
+                continue;
+            }
+
+            looks.Add(fixedLook.Look);
+            foreach (var cell in room.FloorCells.Where(cell => fixedLook.Covers(cell.X - room.X, cell.Z - room.Z)))
+            {
+                lookOfCell[cell] = looks.Count - 1;
+            }
+        }
     }
 
     /// <summary>

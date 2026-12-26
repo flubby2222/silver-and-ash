@@ -5,7 +5,7 @@ namespace SilverAndAsh.Core.World;
 /// same seed gives the same pieces, and nothing else of the run moves. Sparse: a room gets at most one piece per
 /// <see cref="FieldsPerPiece"/> wall fields, none twice, with at least one plain field between two. Never beside a door,
 /// behind a teleporter, the well, a chest, stairs or a flame, at a corner that sticks out, or back to back with
-/// another hole in the same block of wall.
+/// another hole in the same block of wall. A room with fixed fittings (issue #1585) has those of its plan instead.
 /// </summary>
 public static class WallTilePlacement
 {
@@ -27,7 +27,7 @@ public static class WallTilePlacement
     public static IReadOnlyList<WallTile> Place(GeneratedLevel generated)
     {
         ArgumentNullException.ThrowIfNull(generated);
-        var level = generated.Level;
+        var level = generated.Fittings.LevelBefore ?? generated.Level;
         var random = SeedStreams.Start(SeedStream.WallTiles, generated.Seed);
         var blocked = BlockedCells(generated);
         var tiles = new List<WallTile>();
@@ -72,7 +72,9 @@ public static class WallTilePlacement
             }
         }
 
-        return tiles;
+        // Rolled for every room, or the pieces of the rooms after it would change; shown only where no fixed ones stand.
+        var fitted = generated.Rooms.Where(room => room.Fittings is not null).SelectMany(room => room.FloorCells).ToHashSet();
+        return [.. tiles.Where(tile => !fitted.Contains((tile.X, tile.Z))), .. generated.Fittings.Tiles];
     }
 
     /// <summary>The solid cell behind the <paramref name="side"/> wall of (<paramref name="x"/>, <paramref name="z"/>).</summary>

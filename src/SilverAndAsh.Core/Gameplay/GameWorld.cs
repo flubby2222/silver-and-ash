@@ -201,6 +201,12 @@ public sealed partial class GameWorld
     public IReadOnlyList<WallTile> WallTiles { get; init; } = [];
 
     /// <summary>
+    /// The fixed fittings of the level's rooms (issue #1585) that whoever draws it has to draw: picture only - what of them
+    /// is solid, shines or lies on the stone is part of the level itself.
+    /// </summary>
+    public PlacedFittings Fittings { get; init; } = PlacedFittings.None;
+
+    /// <summary>
     /// The exhibits of the showroom (issue #283, see <see cref="ShowroomExhibits"/>), placed when set - or null in a
     /// normal game, which this never changes.
     /// </summary>
@@ -504,6 +510,7 @@ public sealed partial class GameWorld
     {
         Surfaces = Surfaces,
         WallTiles = WallTiles,
+        Fittings = Fittings,
     };
 
     private void OpenDoor(Door door, Player player)

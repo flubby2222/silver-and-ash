@@ -58,6 +58,18 @@ internal sealed class TexturedModel : IDisposable
     /// <summary>The corners (relative to the pivot) and the triangles (three indices each) of part <paramref name="index"/>, to cut a shell from (issue #1312).</summary>
     public (IReadOnlyList<Vector3> Positions, IReadOnlyList<ushort> Indices) Geometry(int index) => (_parts[index].Positions, _parts[index].Indices);
 
+    /// <summary>The direction each corner of part <paramref name="index"/> faces, in the order of <see cref="Geometry"/>.</summary>
+    public IReadOnlyList<Vector3> Normals(int index) => _parts[index].Normals;
+
+    /// <summary>Where each corner of part <paramref name="index"/> lies on its picture, in the order of <see cref="Geometry"/>.</summary>
+    public IReadOnlyList<Vector2> TexCoords(int index) => _parts[index].TexCoords;
+
+    /// <summary>The picture of part <paramref name="index"/>. It stays the model's.</summary>
+    public Texture2D TextureOf(int index) => _parts[index].Texture;
+
+    /// <summary>The brightness of a corner that faces <paramref name="normal"/> in the world, as every model is shaded.</summary>
+    public static float BrightnessOf(Vector3 normal) => SmoothShading.Brightness(normal, Facing);
+
     /// <summary>Number of triangles of all parts.</summary>
     public int TriangleCount => _parts.Sum(part => part.Indices.Length / 3);
 
@@ -199,6 +211,34 @@ internal sealed class TexturedModel : IDisposable
         }
 
         DrawPart(index, frame, positions, 1f, null, default, false);
+    }
+
+    /// <summary>
+    /// Draws single triangles of part <paramref name="index"/> - <paramref name="triangles"/> names the first index of each -
+    /// at full brightness: one of several flames in one part (issue #1585). <paramref name="mirrored"/>: the frame mirrors,
+    /// so the corners are taken the other way round.
+    /// </summary>
+    public void DrawTriangles(int index, IReadOnlyList<int> triangles, Matrix4x4 frame, bool mirrored)
+    {
+        var part = _parts[index];
+        Rlgl.CheckRenderBatchLimit(triangles.Count * 3);
+        Rlgl.SetTexture(part.Texture.Id);
+        Rlgl.Begin(DrawMode.Triangles);
+        Rlgl.Color4ub(255, 255, 255, 255);
+        foreach (var first in triangles)
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                var corner = part.Indices[first + (mirrored ? 2 - i : i)];
+                var uv = part.TexCoords[corner];
+                var world = Vector3.Transform(part.Positions[corner], frame);
+                Rlgl.TexCoord2f(uv.X, uv.Y);
+                Rlgl.Vertex3f(world.X, world.Y, world.Z);
+            }
+        }
+
+        Rlgl.End();
+        Rlgl.SetTexture(Rlgl.GetTextureIdDefault());
     }
 
     /// <summary>How many corners part <paramref name="index"/> has in the file.</summary>

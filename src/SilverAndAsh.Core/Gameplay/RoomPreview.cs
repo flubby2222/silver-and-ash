@@ -75,7 +75,8 @@ public sealed class RoomPreview
                 Path.GetFileName(file), 0, $"The folder '{folder}' names no kind of room. A template lies in one of: {kinds}.");
         }
 
-        return RoomTemplateParser.Parse(File.ReadAllText(file), kind, $"{folder}/{Path.GetFileName(file)}");
+        var room = RoomTemplateParser.Parse(File.ReadAllText(file), kind, $"{folder}/{Path.GetFileName(file)}");
+        return RoomFittingsParser.WithFittingsBeside(room, file);
     }
 
     /// <summary>
@@ -110,11 +111,14 @@ public sealed class RoomPreview
 
         var room = new PlacedRoom(
             0, Template.Kind, Template.Name, Ring, Ring, Template.Width, Template.Depth, DistanceFromStart: 0, floor,
-            Moved(Template.GhoulSlots), Moved(Template.BatSlots), Moved(Template.ChestSlots), Moved(Template.BossSlots));
+            Moved(Template.GhoulSlots), Moved(Template.BatSlots), Moved(Template.ChestSlots), Moved(Template.BossSlots))
+        {
+            Fittings = Template.Fittings,
+        };
         var level = new Level(cells, Entrance.X, Entrance.Z);
         var generated = BossRoomColumns.Place(new GeneratedLevel(seed, level, [room], []), balance.Columns);
         var populated = WithEnemies ? EnemyPlacement.Populate(generated, balance.Difficulty) : generated;
-        return ChestPlacement.Place(populated, balance.Chests);
+        return RoomFittingsPlacement.Place(ChestPlacement.Place(populated, balance.Chests));
     }
 
     /// <summary>
@@ -129,6 +133,8 @@ public sealed class RoomPreview
         var world = new GameWorld(generated.Level, seed, balance, generated.Doors, generated.Rooms, generated.Chests)
         {
             IsTestWorld = true,
+            Fittings = generated.Fittings,
+            WallTiles = generated.Fittings.Tiles,
 
             // The doorway looks like the room it opens into, as a door cell does.
             Surfaces = SurfaceVariants.For(generated with { Doors = [new LevelDoor(Entrance.X, Entrance.Z, 0, 0, SideOfRoom)] }),

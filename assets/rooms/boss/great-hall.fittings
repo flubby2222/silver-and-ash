@@ -1,0 +1,289 @@
+# The fixed fittings of Gorm's hall (issue #1585): the burial hall that became a dungeon. West and gate are kept and dry;
+# in the east the wall has fallen in, and the south-east is growing over. Words and units: docs/level-format.md.
+# Places are those of great-hall.txt: cells from 0 including the outer wall, metres from its corner.
+
+look D A D
+look D D D  6 1 9 14            # the middle aisle: ashlar slabs from the gate to the end wall
+look D D D  13 8 14 12          # the patches below carry the half metre grid of floor D, so they lie on it only
+look D D D  14 2 14 2
+look D D D  1 5 2 6
+
+# The gate this is laid out round. The second cell of the boss door may lie on the other side: a 'group gate' goes along.
+gate 7 0 8 0
+
+# What stands in the way. Small things and slabs do not.
+body prop_fass        round 0.36                   0 0.96
+body sarg             box -0.94 -0.33 0.94 0.33    0 0.4
+body truemmer_wand    box -0.96 0 0.99 0.68        0 0.41
+body truemmer_ecke    box 0 0 1.51 1.25            0 0.73
+body schalen_konsole  box -0.47 0 0.47 0.97        -0.75 0.1
+
+# ---- Wall pillars at the ends of the bays
+pillar 2 8 west
+pillar 2 16 west
+pillar 2 24 west
+pillar 30 8 east
+pillar 30 16 east
+pillar 30 24 east
+pillar 8 30 south
+pillar 24 30 south
+pillar 8 2 north
+pillar 24 2 north
+
+# ---- Four fire bowls, each with a reason: a pair at the gate, one at the kept graves, one across from the collapse
+group gate
+model schalen_konsole 12 2.45 2 0
+prop feuerschale 12 1.71 2.5 0
+flame flammen_becken 12 1.71 2.5 0
+light brazier 12 2.95 2.5
+soot 12 2.7 2 north 2.8 2.0
+end
+group gate
+model schalen_konsole 20 2.45 2 0
+prop feuerschale 20 1.71 2.5 0
+flame flammen_becken 20 1.71 2.5 0
+light brazier 20 2.95 2.5
+soot 20 2.7 2 north 2.8 2.0
+end
+group
+model schalen_konsole 2 2.45 20 90
+prop feuerschale 2.5 1.71 20 90
+flame flammen_becken 2.5 1.71 20 90
+light brazier 2.5 2.95 20
+soot 2 2.7 20 west 2.8 2.0
+end
+group
+model schalen_konsole 30 2.45 13 270
+prop feuerschale 29.5 1.71 13 270
+flame flammen_becken 29.5 1.71 13 270
+light brazier 29.5 2.95 13
+soot 30 2.7 13 east 2.8 2.0
+end
+
+# ---- West wall: the graves of the brotherhood, kept to this day; cleared out in the south
+niche deepwithshelf bottles 1 2 west
+group
+hole 1 5 west 0 3.0625
+model graeber_zu 2 0 11 90
+model graeber_oben 2 0 11 90
+end
+group
+hole 1 6 west 0 1.9375
+model graeber_unten 2 0 13 90
+end
+group
+prop kerzengruppe 2.42 0 12.1 90
+flame flammen_gruppe 2.42 0 12.1 90
+light candelabrum 2.6 0.55 12.1
+soot 2 0.45 12.1 west 1.1 0.8
+end
+group
+niche deepwithshelf candles 1 7 west lit
+flame flammen_nische 1.7 1 15 90
+soot 2 2.05 15 west 1.5 1.1
+end
+tile tomblow 1 9 west
+prop tonkrug 2.32 0 20.35 60
+niche deep none 1 12 west
+group
+hole 1 13 west 0 1.9375
+model graeber_offen 2 0 27 90
+end
+prop sarg 2.42 0 28.3 86
+prop sarg 4.1 0 29.6 4
+prop sarg 4.25 0.4 29.58 -7
+
+# ---- East wall: fallen in, wet; for a long time only the one bowl has burnt here
+niche deep none 14 3 east
+group
+hole 14 4 east 0 1.9375
+model graeber_unten 30 0 9 270
+end
+niche deepwithshelf skulls 14 7 east
+group
+hole 14 9 east 0 5.25
+model einsturz_fuss 30 0 19 270
+model einsturz_kopf 30 0 19 270
+prop truemmer_wand 30 0 20.6 270
+end
+niche deepwithshelf candles 14 11 east
+group
+hole 14 13 east 0 1.9375
+model graeber_offen_b 30 0 27 270
+end
+prop truemmer_ecke 30 0 30 180
+
+# ---- Gate wall: on the left the corner of the guards, on the right the charnel house
+group
+niche deepwithshelf candles 3 1 north lit
+flame flammen_nische 7 1 1.7 0
+soot 7 2.05 2 north 1.5 1.1
+end
+prop prop_fass 2.45 0 2.45 20
+prop prop_fass 2.42 0 3.25 -50
+prop prop_eimer 3.15 0 2.4 30
+prop prop_stuhl_broken 5.1 0 2.4 25
+group gate
+niche deepwithshelf none 10 1 north
+tile tomblow 11 1 north
+prop prop_urne 22 0 2.3 -20
+end
+niche deepwithshelf skulls 12 1 north
+
+# ---- End wall: the wall of chains. On the left candles still stand, on the right he has torn the wall in
+model wand_ketten_gorm_kurz 16 0 30 180
+group
+niche deepwithshelf candles 6 14 south lit
+flame flammen_nische 13 1 30.3 180
+soot 13 2.05 30 south 1.5 1.1
+end
+group
+prop prop_kerzenstaender 14.3 0 29.55 180
+flame flammen_staender 14.3 0 29.55 180
+light candelabrum 14.4 1.15 29.2
+end
+prop prop_eimer 13.72 0 29.66 200
+niche deepwithshelf skulls 4 14 south
+group
+hole 10 14 south 0 2.25
+model einsturz_niedrig 21 0 30 180
+end
+prop kugelkette 18.7 0 29.45 195
+prop gebein 11.3 0 29.55 170
+prop gebein 29.55 0 24.6 280
+niche deep none 12 14 south
+
+# ---- The floor: nothing higher than 3 cm. The way from the gate to Gorm, trodden smooth
+group gate
+model weg_1 16 0 4 0
+model weg_2 16 0 8 0
+end
+model weg_3 15.5 0 12 0
+model weg_4 15.5 0 16 0
+model weg_5 15 0 20 0
+model weg_6 15 0 24 0
+# The weight of the fallen stones has broken the slabs
+model boden_bruch 27 0 20 0
+model boden_bruch_b 28 0 17 0
+prop boden_splitter 25.3 0 18.4 20
+prop boden_splitter 21.4 0 28.7 200
+# What runs down the wall gathers at the drain
+model boden_nass 29 0 23 0
+model boden_nass_b 29 0 5 0
+# Graves in the floor before the kept wall, splinters before the ones broken open
+model boden_grab 4 0 11 0
+model boden_grab_b 4 0 13 0
+prop boden_splitter 3.4 0 25.9 110
+# Whoever hung at the wall of chains lay on straw
+prop boden_stroh 17.3 0 28.75 0
+
+# ---- Moss and earth grow from the collapse and from the damp south-east corner: x, height, z, reach, strength, weight per metre up
+earth 30 0 19    4.2 1.0 1.4
+moss  30 0.5 19.4  3.9 0.92 0.8
+moss  30 3.8 20.4  1.9 0.75 0.8
+earth 30 0 30    4.4 0.95 1.4
+moss  30 0 29.5  4.6 0.95 0.8
+moss  24 0 24    2.2 0.9 1.1      # the feet of the columns on the wet side
+earth 24 0 24    1.6 0.8 1.5
+moss  24 0 16    1.7 0.75 1.3
+earth 24 0 16    1.5 0.7 1.5
+earth 21 0 30    3.0 0.9 1.4
+moss  21 0.4 30  2.6 0.8 0.8
+moss  30 0 7     3.0 0.7 1.0
+earth 30 0 2     3.0 0.75 1.4
+moss  29.5 0 2   2.4 0.6 1.0
+earth 2 0 30     3.0 0.85 1.4     # dry corners: earth only
+earth 2 0 2      2.4 0.7 1.4
+earth 8 0 24     1.3 0.6 1.5
+earth 2 0 25     1.8 0.55 1.5
+# Water out of the vault: x, height, z, wall, length, width
+water 30 5.0 17.6 east 3.6 0.8
+water 30 5.2 21.6 east 4.6 1.0
+water 30 4.6 24.9 east 2.6 0.6
+water 30 5.0 28.4 east 3.4 0.9
+water 27.6 5.0 30 south 3.8 0.8
+water 22.9 4.6 30 south 2.6 0.6
+water 30 4.8 5.0 east 2.6 0.6
+water 27.2 4.6 2 north 2.4 0.6
+
+# ---- The vault, 4.25 m up: above every fight. Written by tools/models/gorms_halle/decke_plan.py
+model gewoelbe_6_6 2 4.25 2 0
+model gewoelbe_6_6 2 4.25 8 90
+model gewoelbe_6_6 8 4.25 8 180
+model gewoelbe_6_6 8 4.25 2 270
+model schlussstein 5 4.25 5 0
+model gewoelbe_6_8 2 4.25 8 0
+model gewoelbe_6_8_l 2 4.25 16 0
+model gewoelbe_6_8 8 4.25 16 180
+model gewoelbe_6_8_l 8 4.25 8 180
+model schlussstein 5 4.25 12 0
+model gewoelbe_6_8 2 4.25 16 0
+model gewoelbe_6_8_l 2 4.25 24 0
+model gewoelbe_6_8 8 4.25 24 180
+model gewoelbe_6_8_l 8 4.25 16 180
+model schlussstein 5 4.25 20 0
+model gewoelbe_6_6 2 4.25 24 0
+model gewoelbe_6_6 2 4.25 30 90
+model gewoelbe_6_6 8 4.25 30 180
+model gewoelbe_6_6 8 4.25 24 270
+model schlussstein 5 4.25 27 0
+model gewoelbe_16_6 8 4.25 2 0
+model gewoelbe_16_6_l 8 4.25 8 0
+model gewoelbe_16_6 24 4.25 8 180
+model gewoelbe_16_6_l 24 4.25 2 180
+model schlussstein 16 4.25 5 0
+model gewoelbe_16_8 8 4.25 8 0
+model gewoelbe_16_8_l 8 4.25 16 0
+model gewoelbe_16_8 24 4.25 16 180
+model gewoelbe_16_8_l 24 4.25 8 180
+model schlussstein 16 4.25 12 0
+model gewoelbe_16_8 8 4.25 16 0
+model gewoelbe_16_8_l 8 4.25 24 0
+model gewoelbe_16_8 24 4.25 24 180
+model gewoelbe_16_8_l 24 4.25 16 180
+model schlussstein 16 4.25 20 0
+model gewoelbe_16_6 8 4.25 24 0
+model gewoelbe_16_6_l 8 4.25 30 0
+model gewoelbe_16_6 24 4.25 30 180
+model gewoelbe_16_6_l 24 4.25 24 180
+model schlussstein 16 4.25 27 0
+model gewoelbe_6_6 24 4.25 2 0
+model gewoelbe_6_6 24 4.25 8 90
+model gewoelbe_6_6 30 4.25 8 180
+model gewoelbe_6_6 30 4.25 2 270
+model schlussstein 27 4.25 5 0
+model gewoelbe_6_8 24 4.25 8 0
+model gewoelbe_6_8_l 24 4.25 16 0
+model gewoelbe_6_8 30 4.25 16 180
+model gewoelbe_6_8_l 30 4.25 8 180
+model schlussstein 27 4.25 12 0
+model gewoelbe_6_8 24 4.25 16 0
+model gewoelbe_6_8_l 24 4.25 24 0
+model gewoelbe_6_8 30 4.25 24 180
+model gewoelbe_6_8_l 30 4.25 16 180
+model schlussstein 27 4.25 20 0
+model gewoelbe_6_6 24 4.25 24 0
+model gewoelbe_6_6 24 4.25 30 90
+model gewoelbe_6_6 30 4.25 30 180
+model gewoelbe_6_6 30 4.25 24 270
+model schlussstein 27 4.25 27 0
+model kaempfer_wand 2 4.25 2 45
+model kaempfer_wand 2 4.25 8 90
+model kaempfer_wand 2 4.25 16 90
+model kaempfer_wand 2 4.25 24 90
+model kaempfer_wand 2 4.25 30 135
+model kaempfer_wand 8 4.25 2 0
+model kaempfer_saeule 8 4.25 8 0
+model kaempfer_saeule 8 4.25 16 0
+model kaempfer_saeule 8 4.25 24 0
+model kaempfer_wand 8 4.25 30 180
+model kaempfer_wand 24 4.25 2 0
+model kaempfer_saeule 24 4.25 8 0
+model kaempfer_saeule 24 4.25 16 0
+model kaempfer_saeule 24 4.25 24 0
+model kaempfer_wand 24 4.25 30 180
+model kaempfer_wand 30 4.25 2 315
+model kaempfer_wand 30 4.25 8 270
+model kaempfer_wand 30 4.25 16 270
+model kaempfer_wand 30 4.25 24 270
+model kaempfer_wand 30 4.25 30 225

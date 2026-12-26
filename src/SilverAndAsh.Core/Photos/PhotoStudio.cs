@@ -106,6 +106,7 @@ public sealed class PhotoStudio
             LevelName = LevelZero.Name,
             Surfaces = SurfaceVariants.For(generated),
             WallTiles = WallTilePlacement.Place(generated),
+            Fittings = generated.Fittings,
         };
         foreach (var teleporter in world.Teleporters)
         {
@@ -134,6 +135,7 @@ public sealed class PhotoStudio
             LevelName = LevelZero.Name,
             Surfaces = SurfaceVariants.For(generated),
             WallTiles = WallTilePlacement.Place(generated),
+            Fittings = generated.Fittings,
         };
         var door = world.Doors.Single(door => door.Kind == DoorKind.Boss);
         var middle = ((door.BoxMin + door.BoxMax) / 2f) with { Y = door.BoxMin.Y };
@@ -817,6 +819,7 @@ public sealed class PhotoStudio
             LevelName = LevelZero.Name,
             Surfaces = SurfaceVariants.For(generated),
             WallTiles = WallTilePlacement.Place(generated),
+            Fittings = generated.Fittings,
         };
     }
 
@@ -1098,6 +1101,7 @@ public sealed class PhotoStudio
         {
             Surfaces = SurfaceVariants.For(generated),
             WallTiles = WallTilePlacement.Place(generated),
+            Fittings = generated.Fittings,
         };
         world.Player.PlaceAt(generated.Level.CellCenter(cell.X, cell.Z));
         return world;

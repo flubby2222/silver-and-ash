@@ -48,11 +48,26 @@ public static class RoomTemplateParser
 
             foreach (var file in Directory.GetFiles(folder, "*.txt").Order(StringComparer.Ordinal))
             {
-                rooms.Add(Parse(File.ReadAllText(file), kind, $"{folderName}/{Path.GetFileName(file)}"));
+                var room = Parse(File.ReadAllText(file), kind, $"{folderName}/{Path.GetFileName(file)}");
+                rooms.Add(RoomFittingsParser.WithFittingsBeside(room, file));
             }
+
+            CheckFittingsHaveRooms(folder, folderName);
         }
 
         return rooms;
+    }
+
+    // Fittings without their room would be left out without a word.
+    private static void CheckFittingsHaveRooms(string folder, string folderName)
+    {
+        foreach (var fittings in Directory.GetFiles(folder, $"*{RoomFittingsParser.Extension}").Order(StringComparer.Ordinal))
+        {
+            if (!File.Exists(Path.ChangeExtension(fittings, ".txt")))
+            {
+                throw new LevelFormatException($"{folderName}/{Path.GetFileName(fittings)}", 0, "There is no room of this name beside these fittings.");
+            }
+        }
     }
 
     /// <summary>

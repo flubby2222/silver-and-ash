@@ -107,6 +107,9 @@ internal sealed class RunAssets : IDisposable
             // The wall pieces with real depth (issue #1543); without their models the walls stay plain.
             WallTiles = Own(WallTileView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
 
+            // The models and flames of the rooms with fixed fittings (issue #1585): Gorm's hall. Each one is read when a level needs it.
+            RoomFittings = Own(new RoomFittingsView(Path.Combine(AppContext.BaseDirectory, "assets", "models"), levelShader.Shader, log));
+
             // The portcullises (issues #540, #558): in the doors of the arenas, and in the showroom falling and lifting in a loop.
             Portcullises = Own(PortcullisView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
 
@@ -189,6 +192,8 @@ internal sealed class RunAssets : IDisposable
     public WallNicheView WallNiches { get; }
 
     public WallTileView WallTiles { get; }
+
+    public RoomFittingsView RoomFittings { get; }
 
     public ColumnView Columns { get; }
 

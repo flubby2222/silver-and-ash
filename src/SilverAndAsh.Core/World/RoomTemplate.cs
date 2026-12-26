@@ -78,6 +78,20 @@ public sealed class RoomTemplate
     /// <summary>The player start ('P'); only the start room has one.</summary>
     public (int X, int Z)? PlayerStart { get; }
 
+    /// <summary>The fixed fittings of the room (issue #1585), turned and mirrored with it, or null if it has none.</summary>
+    public RoomFittings? Fittings => _fittings?.Value;
+
+    // Worked out when asked for: a level tries every template in eight positions and builds with one.
+    private Lazy<RoomFittings>? _fittings;
+
+    /// <summary>This template with <paramref name="fittings"/>.</summary>
+    internal RoomTemplate WithFittings(RoomFittings fittings)
+    {
+        var fitted = Transformed(Width, Depth, (x, z) => (x, z), side => side);
+        fitted._fittings = new Lazy<RoomFittings>(fittings);
+        return fitted;
+    }
+
     /// <summary>The ceiling height of rooms of <paramref name="kind"/> whose file names none.</summary>
     public static float CeilingFor(RoomKind kind) =>
         kind == RoomKind.Corridor ? Cell.DefaultCeilingHeight : RoomCeilingHeight;
@@ -112,7 +126,7 @@ public sealed class RoomTemplate
     public RoomTemplate Mirrored()
     {
         var width = Width;
-        return Transformed(
+        return WithFittingsOf(FittingMove.Mirror(width), Transformed(
             width,
             Depth,
             (x, z) => (width - 1 - x, z),
@@ -121,14 +135,22 @@ public sealed class RoomTemplate
                 RoomSide.East => RoomSide.West,
                 RoomSide.West => RoomSide.East,
                 _ => side,
-            });
+            }));
+    }
+
+    // The moved room with the fittings of this one moved the same way.
+    private RoomTemplate WithFittingsOf(FittingMove move, RoomTemplate moved)
+    {
+        moved._fittings = _fittings is { } fittings ? new Lazy<RoomFittings>(() => fittings.Value.Moved(move)) : null;
+        return moved;
     }
 
     // One clockwise quarter turn: the top row becomes the right column.
     private RoomTemplate TurnedOnce()
     {
         var depth = Depth;
-        return Transformed(depth, Width, (x, z) => (depth - 1 - z, x), side => (RoomSide)(((int)side + 1) % 4));
+        return WithFittingsOf(
+            FittingMove.Turn(depth), Transformed(depth, Width, (x, z) => (depth - 1 - z, x), side => (RoomSide)(((int)side + 1) % 4)));
     }
 
     private RoomTemplate Transformed(
