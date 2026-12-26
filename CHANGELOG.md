@@ -54,6 +54,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Gegner bleiben am Teleporter nicht mehr hängen (#1655):** Stand eine Truhe schräg neben dem Teleporter, trat ein Gegner in seltenen Fällen auf der Stelle, statt dich anzugreifen. Jetzt geht er an den Spiegeln vorbei.
 - **Arm an der Silberklinge (#1661):** Der Arm steht wieder so wie in 0.14.0 und dreht sich nicht mehr mit der Hand mit; Hand und Klinge bleiben an ihrer Stelle.
 - „damage dealt“ am Ende eines Laufs und in `runs.log` zählt auch den Schaden an Gruftwächtern (#1560).
+- **Der Kill kommt mit dem Aufprall (#1558):** Beim tödlichen Hieb mit Jagdaxt oder Silberklinge fällt Gorm erst, wenn die Klinge ankommt, und erst dann erscheinen Beute, Erfahrung, Stufenaufstieg und Kill-Meldung.
 - **Stufenzahl mittig (#1662):** Die Zahl in der goldenen Raute am Erfahrungsbalken sitzt jetzt in der Mitte, bei ein- und zweistelligen Stufen.
 - **Kein Ruckler beim Tod des Gruftwächters (#1633):** Der Platz für seinen Sturz wird viel schneller berechnet; er fällt an dieselben Stellen wie bisher.
 - **Wendeltreppe: Geländer bis unten, ohne Pfosten oben (#1586):** Der Handlauf beginnt jetzt an der untersten Stufe und läuft oben ins Kapitell, statt an einem Pfosten zu enden.
