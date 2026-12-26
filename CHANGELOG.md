@@ -54,6 +54,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ### Behoben
 - **Gegner bleiben am Teleporter nicht mehr hängen (#1655):** Stand eine Truhe schräg neben dem Teleporter, trat ein Gegner in seltenen Fällen auf der Stelle, statt dich anzugreifen. Jetzt geht er an den Spiegeln vorbei.
 - **Ortsnamen überdecken sich nicht mehr (#1606):** Im Reisefenster liegt kein Name eines Teleporters mehr auf einem anderen, auf einer Marke oder auf der Legende. Ein Name steht rechts neben seiner Marke oder, wo dort kein Platz ist, links, darunter oder darüber.
+- **Kopftreffer beim Ansturm (#1562):** Stürmt Gorm auf dich zu oder steht er danach außer Atem, zählen Schüsse auf seinen Kopf jetzt als Kopftreffer. Vorher gingen sie meist vorbei oder zählten als Körpertreffer.
 - **Arm an der Silberklinge (#1661):** Der Arm steht wieder so wie in 0.14.0 und dreht sich nicht mehr mit der Hand mit; Hand und Klinge bleiben an ihrer Stelle.
 - „damage dealt“ am Ende eines Laufs und in `runs.log` zählt auch den Schaden an Gruftwächtern (#1560).
 - **Der Kill kommt mit dem Aufprall (#1558):** Beim tödlichen Hieb mit Jagdaxt oder Silberklinge fällt Gorm erst, wenn die Klinge ankommt, und erst dann erscheinen Beute, Erfahrung, Stufenaufstieg und Kill-Meldung.

@@ -63,6 +63,9 @@ try {
     if ($NurMelden) { 'Nur gemeldet (Probelauf). Ein echtes Release wuerde hier abbrechen.'; exit 0 }
     'Kein Release, bis sie geloest sind. Ausnahme nur durch den Menschen: Label release-ausnahme am Issue.'
     exit 1
+} catch {
+    # Without this an unexpected error would end the script with exit code 0, which means allowed (#1691).
+    Stop-Unchecked "unerwarteter Fehler: $($_.Exception.Message)"
 } finally {
     try { [Console]::OutputEncoding = $previousEncoding } catch { }
 }

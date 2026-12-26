@@ -99,6 +99,12 @@ jobs:
           -p:Version=${{ steps.version.outputs.version }}
           --output publish
 
+      # v0.11.0 shipped without music (#422): the single-file bundler had packed two files into the .exe.
+      # "powershell" (5.1) on purpose: the same shell the script is tested with on the developer's PC.
+      - name: Prüfen, dass alle Assets im Paket liegen
+        shell: powershell
+        run: ./tools/paket-assets-pruefen.ps1 -Paket publish
+
       - name: Als .zip verpacken
         shell: pwsh
         run: |
