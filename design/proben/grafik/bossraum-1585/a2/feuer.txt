@@ -1,0 +1,25 @@
+# Feuerschalen ohne Staender auf Kragsteinen: Oberkante 2,45 m, Flamme 3,0 m; keine steht in der Kampfflaeche
+model ../modelle/schalen_konsole.glb 2 2.45 12 90
+model ../../../effekte/kohlebecken-1524/runde2/modell/kohlebecken.glb:bowl,coals 2.5 1.71 12 90
+light Brazier 2.5 2.95 12
+model ../modelle/schalen_konsole.glb 2 2.45 20 90
+model ../../../effekte/kohlebecken-1524/runde2/modell/kohlebecken.glb:bowl,coals 2.5 1.71 20 90
+light Brazier 2.5 2.95 20
+model ../modelle/schalen_konsole.glb 30 2.45 12 270
+model ../../../effekte/kohlebecken-1524/runde2/modell/kohlebecken.glb:bowl,coals 29.5 1.71 12 270
+light Brazier 29.5 2.95 12
+model ../modelle/schalen_konsole.glb 30 2.45 20 270
+model ../../../effekte/kohlebecken-1524/runde2/modell/kohlebecken.glb:bowl,coals 29.5 1.71 20 270
+light Brazier 29.5 2.95 20
+model ../modelle/schalen_konsole.glb 14 2.45 30 180
+model ../../../effekte/kohlebecken-1524/runde2/modell/kohlebecken.glb:bowl,coals 14 1.71 29.5 180
+light Brazier 14 2.95 29.5
+model ../modelle/schalen_konsole.glb 18 2.45 30 180
+model ../../../effekte/kohlebecken-1524/runde2/modell/kohlebecken.glb:bowl,coals 18 1.71 29.5 180
+light Brazier 18 2.95 29.5
+model ../modelle/schalen_konsole.glb 11 2.45 2 0
+model ../../../effekte/kohlebecken-1524/runde2/modell/kohlebecken.glb:bowl,coals 11 1.71 2.5 0
+light Brazier 11 2.95 2.5
+model ../modelle/schalen_konsole.glb 21 2.45 2 0
+model ../../../effekte/kohlebecken-1524/runde2/modell/kohlebecken.glb:bowl,coals 21 1.71 2.5 0
+light Brazier 21 2.95 2.5

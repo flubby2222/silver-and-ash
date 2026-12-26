@@ -2,3 +2,6 @@
 1-eingang 15 3.0   15.6 1.9 25
 2-mitte   16 17.5  15.0 2.3 28
 3-wand    26.5 27  21.5 2.0 8
+# Runde 2: zwei Blicke schraeg nach oben
+hoch-eingang 15 3.0  16 5.4 12
+hoch-mitte   16 17.5 16 5.2 25 nogorm

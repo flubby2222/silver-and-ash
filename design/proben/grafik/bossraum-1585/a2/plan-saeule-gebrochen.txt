@@ -1,0 +1,49 @@
+# Fassung A "Grabkirche", Runde 2: ohne Fenster, mit Kreuzrippengewoelbe. 6 m, gleich auf beiden Seiten der Achse Tor - Gorm
+look D A D
+look D D D  6 1 9 14            # Mittelgang: Quaderplatten vom Tor bis zur Stirnwand
+include decke.txt
+# Pfeiler unter jedem Kaempfer an der Wand (Meter ab der Ecke)
+pillarat 2 8 west
+pillarat 2 16 west
+pillarat 2 24 west
+pillarat 30 8 east
+pillarat 30 16 east
+pillarat 30 24 east
+pillarat 8 30 south
+pillarat 24 30 south
+pillarat 8 2 north
+pillarat 24 2 north
+# Laengswaende: je Joch zwei Wandgraeber unter einer Feuerschale, daneben Kerzen (vorn) und Schaedel (bei Gorm)
+niche deepwithshelf skulls 1 2 west
+niche deepwithshelf candles 1 4 west lit
+tile tomblow 1 5 west
+tile tomblow 1 6 west
+niche deepwithshelf candles 1 7 west lit
+niche deepwithshelf skulls 1 8 west
+tile tomblow 1 9 west
+tile tomblow 1 10 west
+niche deepwithshelf skulls 1 11 west
+tile tomblow 1 13 west
+niche deepwithshelf skulls 14 2 east
+niche deepwithshelf candles 14 4 east lit
+tile tomblow 14 5 east
+tile tomblow 14 6 east
+niche deepwithshelf candles 14 7 east lit
+niche deepwithshelf skulls 14 8 east
+tile tomblow 14 9 east
+tile tomblow 14 10 east
+niche deepwithshelf skulls 14 11 east
+tile tomblow 14 13 east
+# Stirnwand hinter Gorm: Kerzenwand, in der Mitte die Kettenwand in seiner Groesse
+niche deepwithshelf candles 4 14 south lit
+niche deepwithshelf candles 5 14 south lit
+niche deepwithshelf candles 6 14 south lit
+niche deepwithshelf candles 9 14 south lit
+niche deepwithshelf candles 10 14 south lit
+niche deepwithshelf candles 11 14 south lit
+model ../modelle/wand_ketten_gorm_kurz.glb 16 0 30 180
+# Torwand
+niche deepwithshelf candles 4 1 north lit
+niche deepwithshelf candles 11 1 north lit
+include feuer.txt
+column broken 24 16

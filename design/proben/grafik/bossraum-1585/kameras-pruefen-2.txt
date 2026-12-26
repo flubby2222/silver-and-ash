@@ -1,0 +1,5 @@
+# Pruefblicke Runde 2: gebrochene Saeule, Ecke, Gorm holt neben einer Saeule aus, Wandpfeiler
+saeule-gebrochen 20 12.5  24 3.0 16.5 world nogorm
+ecke 25.5 25.5  30 3.4 30 world nogorm
+pfeiler 25 14  30 3.6 17 world nogorm
+gorm-frei 16 19.5  15.5 3 26 world

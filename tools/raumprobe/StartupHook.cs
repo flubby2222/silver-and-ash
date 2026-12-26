@@ -51,7 +51,18 @@ internal static class RaumProbe
 
         // In a showroom the enemies stand still as exhibits; niches and pillars are drawn only there. So the world lives a
         // moment as a normal one (Gorm notices the player), then gets its exhibits for the picture.
-        for (var tick = 0; tick < 30; tick++)
+        // Option "gorm=x,z": he stands at rest there instead (metres from the corner), facing the player.
+        var stand = options.FirstOrDefault(option => option.StartsWith("gorm=", StringComparison.Ordinal));
+        if (stand is not null)
+        {
+            var at = stand[5..].Split(',');
+            var gorm = world.Gorm!;
+            var place = corner + new Vector3(F(at[0]), 0f, F(at[1]));
+            typeof(Gorm).GetProperty(nameof(Gorm.Position))!.SetValue(gorm, place);
+            typeof(Gorm).GetProperty(nameof(Gorm.Facing))!.SetValue(gorm, Vector3.Normalize((world.Player.Position - place) with { Y = 0f }));
+        }
+
+        for (var tick = 0; tick < 30 && stand is null; tick++)
         {
             world.Tick(PlayerInput.None);
         }
@@ -120,7 +131,9 @@ internal static class RaumProbe
         var pillars = new List<ExhibitWallPillar>();
         var columns = new List<ExhibitColumn>();
         var lights = new List<RoomLight>();
+        var models = new List<FreeModel>();
         var look = looks[room.Index];
+        var corner = new Vector3(room.X * Level.CellSize, 0f, room.Z * Level.CellSize);
         foreach (var w in plan)
         {
             switch (w[0])
@@ -148,7 +161,18 @@ internal static class RaumProbe
                     var (foot, front) = WallPillarLook.Place(generated.Level, I(w[1]) + room.X, I(w[2]) + room.Z, E<RoomSide>(w[3]));
                     pillars.Add(new ExhibitWallPillar(look.Wall, cellOf.CeilingHeight - cellOf.FloorHeight, foot, front));
                     break;
-                case "column":                                       // column <stage> <x> <z> in metres: an extra one, to check a break
+                case "pillarat":                                     // pillarat <x> <z> <side> in metres: on the border of two cells
+                    pillars.Add(new ExhibitWallPillar(look.Wall, 6f, corner + new Vector3(F(w[1]), 0f, F(w[2])), Inward(E<RoomSide>(w[3]))));
+                    break;
+                case "model":                                        // model <file.glb>[:part,part] <x> <y> <z> <degrees about y> in metres; path from the plan's folder
+                    var name = w[1].Split(':');
+                    var glb = Path.GetFullPath(name[0], Path.GetDirectoryName(Path.GetFullPath(Need("RAUM_PLAN")))!);
+                    models.Add(new FreeModel(glb, name.Length > 1 ? name[1] : "", Matrix4x4.CreateRotationY(F(w[5]) * MathF.PI / 180f) * Matrix4x4.CreateTranslation(corner + new Vector3(F(w[2]), F(w[3]), F(w[4])))));
+                    break;
+                case "light":                                        // light <kind> <x> <y> <z> in metres: the flame of a model that stands there
+                    lights.Add(new RoomLight(corner + new Vector3(F(w[2]), F(w[3]), F(w[4])), E<RoomLightKind>(w[1]), lights.Count * 7));
+                    break;
+                case "column":                                       // column <stage> <x> <z> in metres: an extra one, or instead of the one that stands there
                     columns.Add(new ExhibitColumn(E<ColumnStage>(w[1]), new Vector3(F(w[2]) + (room.X * Level.CellSize), 0f, F(w[3]) + (room.Z * Level.CellSize)), 0f));
                     break;
                 case "niche":                                        // niche <form> <filling> <x> <z> <side> [lit]
@@ -167,7 +191,8 @@ internal static class RaumProbe
 
         var level = generated.Level.WithLights([.. generated.Level.Lights(), .. lights]);
         level = level.WithWallCutouts([.. level.WallCutouts, .. niches.Select(WallNicheLook.HoleOf).OfType<WallCutout>()]);
-        var exhibits = new ShowroomExhibits(null, [], [], [], []) { WallNiches = niches, WallPillars = pillars, Columns = columns };
+        level = level.WithColumns(level.Columns.Where(each => !columns.Any(own => Vector2.Distance(each.Centre, new Vector2(own.Position.X, own.Position.Z)) < 0.5f)));
+        var exhibits = new ShowroomExhibits(null, [], [], [], []) { WallNiches = niches, WallPillars = pillars, Columns = columns, CeilingArches = new FreeModels(models) };
         return (New(generated, level, seed, balance, SurfaceVariants.Of(looks, lookOf), tiles), exhibits);
     }
 
@@ -178,6 +203,14 @@ internal static class RaumProbe
             Surfaces = surfaces,
             WallTiles = tiles,
         };
+
+    private static Vector3 Inward(RoomSide side) => side switch
+    {
+        RoomSide.North => Vector3.UnitZ,
+        RoomSide.South => -Vector3.UnitZ,
+        RoomSide.West => Vector3.UnitX,
+        _ => -Vector3.UnitX,
+    };
 
     // What the room is made of, for the triangle count (zaehlen.py adds the models).
     private static void Count(GameWorld world, ShowroomExhibits? exhibits, PlacedRoom room, int seed)
@@ -213,6 +246,7 @@ internal static class RaumProbe
             }
         }
 
+        lines.AddRange(((exhibits?.CeilingArches as FreeModels)?.Models ?? []).Select(model => $"model {model.File}{(model.Parts.Length > 0 ? ":" + model.Parts : "")}"));
         lines.AddRange((exhibits?.WallPillars ?? []).Select(pillar => $"model {WallPillarLook.FileName(pillar.Variant, pillar.CeilingHeight)}"));
         File.WriteAllLines(file, lines);
     }
@@ -220,8 +254,10 @@ internal static class RaumProbe
     private static string Need(string name) =>
         Environment.GetEnvironmentVariable(name) is { Length: > 0 } value ? value : throw new InvalidOperationException($"{name} is missing.");
 
+    // A line "include <file>" stands for the lines of that file (path from the folder of the including one).
     private static List<string[]> Lines(string file) => File.ReadAllLines(file)
-        .Select(line => line.Split('#')[0].Split(' ', StringSplitOptions.RemoveEmptyEntries)).Where(words => words.Length > 0).ToList();
+        .Select(line => line.Split('#')[0].Split(' ', StringSplitOptions.RemoveEmptyEntries)).Where(words => words.Length > 0)
+        .SelectMany(words => words[0] == "include" ? Lines(Path.GetFullPath(words[1], Path.GetDirectoryName(Path.GetFullPath(file))!)) : [words]).ToList();
 
     private static T E<T>(string word) where T : struct, Enum => Enum.Parse<T>(word, true);
 
@@ -231,4 +267,64 @@ internal static class RaumProbe
 
     private static List<T> Backing<T>(IReadOnlyList<T> wrapper) =>
         wrapper as List<T> ?? (List<T>)wrapper.GetType().GetFields(Hidden).Single(f => typeof(IList<T>).IsAssignableFrom(f.FieldType)).GetValue(wrapper)!;
+}
+
+/// <summary>A model file that is not in the game, which of its parts to show (empty: all), and where it stands.</summary>
+internal sealed record FreeModel(string File, string Parts, Matrix4x4 Place);
+
+/// <summary>
+/// The free models of the plan. They pose as the showroom's ceiling arches: the game asks for that list once a frame, in the
+/// middle of drawing the figures (WorldPainter), and this list then draws its models itself and hands out no arch at all.
+/// </summary>
+internal sealed class FreeModels(IReadOnlyList<FreeModel> models) : IReadOnlyList<ExhibitCeilingArch>
+{
+    // Models stay loaded from scene to scene: the window is the same one.
+    private static readonly Dictionary<string, (object Model, IReadOnlyList<string> Parts)> Loaded = [];
+    private static readonly Type Textured = Assembly.GetEntryAssembly()!.GetType("SilverAndAsh.Game.Rendering.TexturedModel", true)!;
+    private static readonly MethodInfo Draw = Textured.GetMethod("DrawPart", [typeof(int), typeof(Matrix4x4), typeof(float), typeof(int?), typeof(Vector2), typeof(bool)])!;
+
+    public IReadOnlyList<FreeModel> Models => models;
+
+    public int Count => 0;
+
+    public ExhibitCeilingArch this[int index] => throw new ArgumentOutOfRangeException(nameof(index));
+
+    public IEnumerator<ExhibitCeilingArch> GetEnumerator()
+    {
+        foreach (var each in models)
+        {
+            if (!Loaded.TryGetValue(each.File, out var model))
+            {
+                Loaded[each.File] = model = Load(each.File);
+            }
+
+            var pivots = ((Rig)Textured.GetProperty("Rig")!.GetValue(model.Model)!).Pivots;
+            for (var part = 0; part < model.Parts.Count; part++)
+            {
+                if (each.Parts.Length == 0 || each.Parts.Split(',').Contains(model.Parts[part]))
+                {
+                    // Embers shine on their own; everything else takes the light of the room.
+                    Draw.Invoke(model.Model, [part, Matrix4x4.CreateTranslation(pivots[part]) * each.Place, 1f, null, Vector2.Zero, model.Parts[part] == "coals"]);
+                }
+            }
+        }
+
+        return Enumerable.Empty<ExhibitCeilingArch>().GetEnumerator();
+    }
+
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+
+    // The game only loads files that stand in the checksum list beside them: a copy in the temporary folder gets its own list.
+    private static (object Model, IReadOnlyList<string> Parts) Load(string file)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "raumprobe-" + Path.GetFileNameWithoutExtension(file))).FullName;
+        var copy = Path.Combine(folder, Path.GetFileName(file));
+        var bytes = File.ReadAllBytes(file);
+        File.WriteAllBytes(copy, bytes);
+        File.WriteAllText(Path.Combine(folder, ModelChecksums.FileName), ModelChecksums.LineFor(Path.GetFileName(file), bytes) + "\n");
+        var parts = GlbScene.Read(bytes).Select(part => new RigPart(part.Name, null)).ToList();
+        var model = Textured.GetMethod("TryLoad")!.Invoke(null, [copy, parts, null, null])
+            ?? throw new InvalidOperationException($"The game does not take {file}.");
+        return (model, parts.Select(part => part.Name).ToList());
+    }
 }
