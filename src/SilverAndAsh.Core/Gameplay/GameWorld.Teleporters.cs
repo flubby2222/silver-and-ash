@@ -1,8 +1,10 @@
+using System.Numerics;
+
 namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
 /// The teleporters of this world (issues #436 and #480): unlocking one by standing on it, the travel choice and the
-/// travel itself. Moved out of GameWorld.cs unchanged (issue #1164).
+/// travel itself - from a teleporter, or from the map (issue #980). Moved out of GameWorld.cs (issue #1164).
 /// </summary>
 public sealed partial class GameWorld
 {
@@ -55,6 +57,45 @@ public sealed partial class GameWorld
     }
 
     /// <summary>
+    /// The destinations on <paramref name="player"/>'s map (issue #980): every unlocked teleporter in number order, the
+    /// one they stand on marked as such, one in a sealed room as sealed. Locked ones are left out. Listed whether or not
+    /// they may travel now - that says <see cref="MapTravelBlockOf"/>.
+    /// </summary>
+    public IReadOnlyList<TravelChoice> MapTravelChoices(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        return _teleporters
+            .Where(teleporter => teleporter.IsUnlocked)
+            .Select(teleporter => new TravelChoice(teleporter, MapTravelStateOf(teleporter, player)))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Why <paramref name="player"/> cannot travel from the map right now (issue #980), or
+    /// <see cref="MapTravelBlock.None"/>. From the map a player travels from anywhere - but not while dead, not out of a
+    /// sealed room and not while a living enemy is after them.
+    /// </summary>
+    public MapTravelBlock MapTravelBlockOf(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        return player.IsDead ? MapTravelBlock.Dead
+            : !MapTravelChoices(player).Any(choice => choice.CanTravel) ? MapTravelBlock.NoDestination
+            : IsInSealedRoom(player) ? MapTravelBlock.SealedRoom
+            : IsHunted(player) ? MapTravelBlock.Hunted
+            : MapTravelBlock.None;
+    }
+
+    // Issue #980: an enemy that is after them - wherever it is, its room is fighting this player. A sleeping one has not
+    // started (Gorm knows where the players are only once his fight has begun).
+    private bool IsHunted(Player player) =>
+        Enemies.Any(enemy => !enemy.IsDead && !_asleep.Contains(enemy.Id) && enemy.HasNoticed(player));
+
+    private TravelState MapTravelStateOf(Teleporter teleporter, Player player) =>
+        StandsOn(player, teleporter) ? TravelState.Here
+        : IsInSealedRoom(teleporter) ? TravelState.Sealed
+        : TravelState.Ready;
+
+    /// <summary>
     /// What <paramref name="teleporter"/> shows (issue #1575): in use while any player stands on it and could travel from
     /// it (<see cref="TeleporterUnder"/>), else active once unlocked, else dormant. In a sealed room it stays active.
     /// </summary>
@@ -104,8 +145,29 @@ public sealed partial class GameWorld
             return;
         }
 
+        Carry(player, from.Id, from.Position, to);
+    }
+
+    // Issue #980, input TravelFromMapTo: from anywhere to an unlocked teleporter, under the rules of MapTravelBlockOf.
+    // The map closes with the journey. Like at a teleporter, an attack in the same tick wins.
+    private void TravelFromMap(Player player, int? target)
+    {
+        if (target is not { } id || MapTravelBlockOf(player) != MapTravelBlock.None || AttacksThisTick(player)
+            || MapTravelChoices(player).FirstOrDefault(choice => choice.Teleporter.Id == id) is not { CanTravel: true } choice)
+        {
+            return;
+        }
+
+        var left = _teleporters.FirstOrDefault(teleporter => teleporter.IsUnlocked && StandsOn(player, teleporter));
+        Carry(player, left?.Id, left?.Position ?? player.Position, choice.Teleporter);
+        player.CloseMenu();
+    }
+
+    // The journey itself, the same from a teleporter and from the map: its events and with them its sounds.
+    private void Carry(Player player, int? fromId, Vector3 from, Teleporter to)
+    {
         player.TeleportTo(to.Position);
-        _events.Add(new PlayerTeleported(player.Id, from.Id, to.Id, from.Position, to.Position) { Place = from.Position });
+        _events.Add(new PlayerTeleported(player.Id, fromId, to.Id, from, to.Position) { Place = from });
         _events.Add(new PlayerArrived(player.Id, to.Id) { Place = to.Position });
     }
 }
