@@ -9,38 +9,17 @@ namespace SilverAndAsh.Game.Rendering;
 
 /// <summary>
 /// The equipment page of the menu (G, decision record 0008) as a shrine (issue #1632, design A of #1577), Tab or a click
-/// on the map tab turns to the map page: the weapons in hand and the bag at the left, one piece large in the window in the
-/// middle - the one the pointer rests on, else the ranged weapon in hand - and the items with the values at the right.
-/// The game goes on behind it; only G or Esc close it, neither moving nor a hit (issue #346). A left click equips; nothing
-/// is ever dropped (issue #1576). It only reads and shows - the click goes to Core as input
-/// (<see cref="Core.Input.PlayerInput.InventoryClick"/>); where what sits decides <see cref="MenuLayout.Equipment"/>,
-/// what the window says <see cref="ShrineDetail"/>.
+/// on the map tab turns to the map page: the weapons in hand at the left, one piece large in the window in the middle -
+/// the one the pointer rests on, else the ranged weapon in hand - and the items with the values at the right. The game
+/// goes on behind it; only G or Esc close it, neither moving nor a hit (issue #346). There is nothing to click: a weapon
+/// is only swapped at a piece on the floor (issue #1665). It only reads and shows; where what sits decides
+/// <see cref="MenuLayout.Equipment"/>, what the window says <see cref="ShrineDetail"/>.
 /// </summary>
 internal static class InventoryWindow
 {
-    /// <summary>Seconds after opening before a click counts - like the bonus choice, so a click meant for the blade does not land here.</summary>
-    public const float ClickDelaySeconds = BoonWindow.ClickDelaySeconds;
-
     private static readonly Color Shade = new(10, 6, 12, 140);
-    private static readonly Color Better = new(120, 192, 104, 255);
-    private static readonly Color Worse = new(214, 72, 72, 255);
     private static readonly Color BarTrack = new(92, 88, 96, 120);   // the silver of the niches, faint
     private static readonly Color BarThumb = new(201, 162, 74, 255); // their gold
-
-    /// <summary>
-    /// The left click of this frame (equip) on the place under the cursor, once the window has been open for
-    /// <see cref="ClickDelaySeconds"/> - <paramref name="openSeconds"/>; null without a click or off the places.
-    /// </summary>
-    public static InventoryClick? Pick(float openSeconds)
-    {
-        if (openSeconds < ClickDelaySeconds || !Controls.IsMouseButtonPressed(MouseButton.Left))
-        {
-            return null;
-        }
-
-        var canvas = MenuArt.Canvas;
-        return MenuLayout.PlaceAt(MenuArt.Layout.Equipment(canvas, 0), Mouse(canvas));
-    }
 
     /// <summary>Draws the window for <paramref name="player"/>.</summary>
     /// <param name="world">The world whose values the window shows.</param>
@@ -52,7 +31,7 @@ internal static class InventoryWindow
     /// <param name="itemRow">The first row of item niches in view.</param>
     /// <param name="itemsShown">Photos only: the items repeated up to this number.</param>
     public static void Draw(
-        GameWorld world, Player player, float seconds, InventoryClick? pointedPlace = null, int? pointedItem = null,
+        GameWorld world, Player player, float seconds, InventorySpot? pointedPlace = null, int? pointedItem = null,
         int itemRow = 0, int itemsShown = 0)
     {
         ArgumentNullException.ThrowIfNull(world);
@@ -65,7 +44,7 @@ internal static class InventoryWindow
             .ToList();
         var canvas = MenuArt.Canvas;
         var layout = MenuArt.Layout;
-        var page = layout.Equipment(canvas, player.Bag.Count(place => place is not null));
+        var page = layout.Equipment(canvas);
         var items = InventoryItems.Filled(InventoryItems.Rows(player.Items, world.Balance.Items), itemsShown);
         var shownRows = Enumerable.Range(0, page.Items.Count)
             .Select(i => MenuLayout.ItemIn(i, items.Count, itemRow) is { } index ? items[index] : (InventoryItemRow?)null)
@@ -78,7 +57,7 @@ internal static class InventoryWindow
         var hoveredItem = MenuLayout.ItemAt(page, pointer, items.Count, itemRow);
 
         // In the window: what the pointer rests on, else the ranged weapon in the hand.
-        var shown = hoveredPlace ?? new InventoryClick(InventoryPlace.Ranged, player.SelectedSlot);
+        var shown = hoveredPlace ?? new InventorySpot(InventoryPlace.Ranged, player.SelectedSlot);
         var detail = hoveredItem is { } item
             ? ShrineDetail.OfItem(world, items[item].Kind)
             : ShrineDetail.OfPlace(world, player, shown);
@@ -118,14 +97,13 @@ internal static class InventoryWindow
         MenuArt.End();
     }
 
-    // A niche of a hand or of the bag: gold for the weapon in use and under the pointer; the picture over the squares of
+    // A niche of a hand: gold for the weapon in use and under the pointer; the picture over the squares of
     // its effect (issue #1580), the line of its tier and the key that draws it.
-    private static void DrawWeaponNiche(EquipmentPage page, Player player, InventoryClick place, bool hovered, float seconds, GameWorld world)
+    private static void DrawWeaponNiche(EquipmentPage page, Player player, InventorySpot place, bool hovered, float seconds, GameWorld world)
     {
         var niche = MenuLayout.NicheOf(page, place);
         var inUse = place.Place == InventoryPlace.Melee || (place.Place == InventoryPlace.Ranged && place.Index == player.SelectedSlot);
-        var part = place.Place == InventoryPlace.Bag ? "niche_bag" : "niche_hand";
-        MenuArt.DrawSprite(inUse || hovered ? part + "_gold" : part, niche, Color.White);
+        MenuArt.DrawSprite(inUse || hovered ? "niche_hand_gold" : "niche_hand", niche, Color.White);
         if (ShrineDetail.WeaponIn(player, place) is { } kind)
         {
             var picture = MenuLayout.NichePicture(page, place);
@@ -139,10 +117,7 @@ internal static class InventoryWindow
             DrawTierLine(niche, Weapons.Info(kind).Tier, seconds);
         }
 
-        if (MenuLayout.NicheKey(page, place, inUse) is { } key)
-        {
-            MenuArt.DrawText(key);
-        }
+        MenuArt.DrawText(MenuLayout.NicheKey(page, place, inUse));
     }
 
     private static void DrawItemNiche(MenuRect niche, InventoryItemRow? row, bool hovered, float seconds)
@@ -175,7 +150,7 @@ internal static class InventoryWindow
     {
         var canvas = MenuArt.Canvas;
         return MenuLayout.TurnItems(
-            MenuArt.Layout.Equipment(canvas, 0), Mouse(canvas), Controls.GetMouseWheelMove(), row,
+            MenuArt.Layout.Equipment(canvas), Mouse(canvas), Controls.GetMouseWheelMove(), row,
             InventoryItems.Rows(player.Items).Count);
     }
 
@@ -228,10 +203,6 @@ internal static class InventoryWindow
         {
             MenuArt.DrawText(row.Label);
             MenuArt.DrawText(row.Value);
-            if (row.Delta is { } delta)
-            {
-                MenuArt.DrawText(delta, row.Better == true ? Better : Worse);
-            }
         }
     }
 
@@ -268,13 +239,8 @@ internal static class InventoryWindow
         Raylib.DrawRectangleRec(
             new Rectangle(niche.X + 5, niche.Bottom - 5, niche.Width - 10, 1.5f), TierColours.Of(tier, seconds));
 
-    /// <summary>The number of the picture of <paramref name="place"/>: the hands as in the HUD, the bag after them.</summary>
-    private static int TileOf(InventoryClick place) => place.Place switch
-    {
-        InventoryPlace.Melee => 0,
-        InventoryPlace.Ranged => 1 + place.Index,
-        _ => 1 + Player.RangedSlotCount + place.Index,
-    };
+    /// <summary>The number of the picture of <paramref name="place"/>, as in the HUD.</summary>
+    private static int TileOf(InventorySpot place) => place.Place == InventoryPlace.Melee ? 0 : 1 + place.Index;
 
     private static Vector2 Mouse(MenuCanvas canvas) => canvas.ToCanvas(Controls.GetMousePosition());
 

@@ -5,7 +5,7 @@ using SilverAndAsh.Core.Presentation;
 namespace SilverAndAsh.Core.Tests.Presentation;
 
 /// <summary>
-/// The items on the equipment page (issue #1632): niches like the bag's, eight in view, turned row by row. There are only
+/// The items on the equipment page (issue #1632): small square niches, eight in view, turned row by row. There are only
 /// eight kinds today, so the longer lists here repeat them.
 /// </summary>
 public class ShrineItemsTests
@@ -18,23 +18,23 @@ public class ShrineItemsTests
 
     public static TheoryData<int, int> Windows => new() { { 854, 480 }, { 1920, 1080 }, { 1280, 800 }, { 1024, 768 }, { 600, 900 } };
 
-    private static EquipmentPage Page(int width = 854, int height = 480) => Layout.Equipment(MenuCanvas.For(width, height), 0);
+    private static EquipmentPage Page(int width = 854, int height = 480) => Layout.Equipment(MenuCanvas.For(width, height));
 
     private static Vector2 Middle(MenuRect box) => new(box.CentreX, box.CentreY);
 
     [Theory]
     [MemberData(nameof(Windows))]
-    public void The_items_are_built_like_the_bag_eight_niches_of_the_same_size(int width, int height)
+    public void The_items_are_eight_niches_of_the_same_size_in_two_rows_of_four(int width, int height)
     {
         var page = Page(width, height);
 
         Assert.Equal(8, page.Items.Count);
-        Assert.All(page.Items, niche => Assert.Equal((page.Bag[0].Width, page.Bag[0].Height), (niche.Width, niche.Height)));
-        Assert.Equal(page.Bag[1].X - page.Bag[0].X, page.Items[1].X - page.Items[0].X);
-        Assert.Equal(page.Bag[3].Y - page.Bag[0].Y, page.Items[4].Y - page.Items[0].Y);
+        Assert.All(page.Items, niche => Assert.Equal((60f, 70f), (niche.Width, niche.Height)));
+        Assert.Equal(64f, page.Items[1].X - page.Items[0].X);
+        Assert.Equal(74f, page.Items[4].Y - page.Items[0].Y);
         var area = MenuLayout.ItemArea(page);
         Assert.True(page.Frame.Panels.Single().Rect.Encloses(area), $"{area} leaves the board");
-        Assert.All(page.Hands.Concat(page.Bag).Append(page.Window), other => Assert.False(area.Overlaps(other), $"{other} under the items"));
+        Assert.All(page.Hands.Append(page.Window), other => Assert.False(area.Overlaps(other), $"{other} under the items"));
     }
 
     [Theory]
@@ -117,7 +117,8 @@ public class ShrineItemsTests
 
         foreach (var beside in new[]
         {
-            Middle(page.Window), Middle(page.Bag[0]), Middle(page.Hands[0]),
+            Middle(page.Window), Middle(page.Hands[0]),
+            new Vector2(page.Hands[0].CentreX, page.Hands[0].Bottom + 80),   // the free room under the hands (issue #1665)
             new Vector2(area.CentreX, area.Y - 2), new Vector2(area.CentreX, area.Bottom + 2),
             new Vector2(area.X - 2, area.CentreY), new Vector2(area.Right + 2, area.CentreY),
         })

@@ -242,6 +242,15 @@ internal sealed class WorldPainter : IDisposable
             statuses, session.GameWorld.Level, camera, picture.Width, picture.Height,
             lifeBars.ToDictionary(bar => bar.EnemyId, bar => bar.TimerLiftPx));
 
+        // The damage numbers (issue #343), over bars and timers.
+        if (session.ShowDamageNumbers)
+        {
+            DamageNumberView.Draw(
+                session.DamageNumbers,
+                session.DamageNumbers.Visible(session.GameWorld, camera.Position, Vector3.Normalize(camera.Target - camera.Position)), camera, picture.Width, picture.Height,
+                session.EnemyHealthBars);
+        }
+
         // The edge effects in the small picture, so they get its big pixels (issue #370); not over the end screen.
         if (session.EndSummary is null)
         {

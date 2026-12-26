@@ -719,11 +719,12 @@ public sealed partial class ShowroomLayout
     }
 
     /// <summary>
-    /// A new world of this showroom: a player who cannot die (the enemies are exhibits), with every weapon - the blade
-    /// in the hand, the club in the bag, pistol, rifle and blunderbuss on 1, 2, 3 - looking east along section A. No
-    /// rooms, so no arena ever seals and no boss fight starts.
+    /// A new world of this showroom: a player who cannot die (the enemies are exhibits), with the blade in the hand and
+    /// pistol, rifle and blunderbuss on 1, 2, 3 (the other weapons lie on show), looking east along section A. No
+    /// rooms, so no arena ever seals and no boss fight starts. With <paramref name="armed"/> false the player carries what a
+    /// run starts with, so a ranged weapon on show is taken and not swapped for (issue #1665).
     /// </summary>
-    public GameWorld NewWorld(Balance? balance = null)
+    public GameWorld NewWorld(Balance? balance = null, bool armed = true)
     {
         var world = new GameWorld(Level, 0, balance, Doors, null, Chests)
         {
@@ -731,14 +732,18 @@ public sealed partial class ShowroomLayout
             Surfaces = Surfaces,
             Showroom = Exhibits,
         };
-        ArmFully(world.Player);
+        if (armed)
+        {
+            ArmFully(world.Player);
+        }
+
         PhotoStudio.Face(world.Player, world.Player.EyePosition + Vector3.UnitX);
         return world;
     }
 
     /// <summary>
-    /// Gives <paramref name="player"/> every weapon: the blade stays in the hand, the club goes in the bag, pistol, rifle
-    /// and blunderbuss on 1, 2, 3 - as in the showroom and on the test course (issue #718).
+    /// Fills every place of <paramref name="player"/>: the blade stays in the hand, pistol, rifle and blunderbuss go on
+    /// 1, 2, 3 - as in the showroom and on the test course (issue #718).
     /// </summary>
     public static void ArmFully(Player player)
     {
@@ -746,7 +751,6 @@ public sealed partial class ShowroomLayout
         player.Equip(0, WeaponKind.Pistol);
         player.Equip(1, WeaponKind.Rifle);
         player.Equip(2, WeaponKind.Blunderbuss);
-        player.Stow(WeaponKind.Club);
     }
 
     /// <summary>
@@ -765,9 +769,9 @@ public sealed partial class ShowroomLayout
     /// A new world (<see cref="NewWorld"/>) with the player standing in cell (<paramref name="x"/>, <paramref name="z"/>),
     /// looking at <paramref name="lookAt"/> - for photos and tests of single pieces.
     /// </summary>
-    public GameWorld NewWorldAt(int x, int z, Vector3 lookAt, Balance? balance = null)
+    public GameWorld NewWorldAt(int x, int z, Vector3 lookAt, Balance? balance = null, bool armed = true)
     {
-        var world = NewWorld(balance);
+        var world = NewWorld(balance, armed);
         world.Player.PlaceAt(Level.CellCenter(x, z));
         PhotoStudio.Face(world.Player, lookAt);
         return world;

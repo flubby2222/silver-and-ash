@@ -63,7 +63,10 @@ function Run-Script([string]$file, [string]$in, [string[]]$more = @()) {
 function Run-Gate([int]$nr, [switch]$SetStatus, [string]$from = $main) {
     $ErrorActionPreference = 'Continue'
     $out = & (Join-Path $from 'tools/design-sperre.ps1') -Number $nr -StatusSetzen:$SetStatus 2>&1
-    return @{ Code = $LASTEXITCODE; Text = (@($out | ForEach-Object { [string]$_ }) -join "`n") }
+    $code = $LASTEXITCODE; $text = @($out | ForEach-Object { [string]$_ }) -join "`n"
+    # If the script broke off, $LASTEXITCODE is still that of the last program it called.
+    if ($code -eq 0 -and $text -notmatch 'ist frei\.') { $code = 98 }
+    return @{ Code = $code; Text = $text }
 }
 # Several calls of one hook side by side, at most six at a time. Only for calls that leave nothing behind. Results in order.
 function Run-Together([string]$file, [string[]]$inputs) {
@@ -506,6 +509,39 @@ else:
     [void](Send 'Abnahme 10')
     [IO.File]::AppendAllText((Join-Path $transcripts "$session.jsonl"), ($filler * 120), $utf8)
     Check 'found in a long transcript' (($r = Run-Gate 10).Code -eq 0) $r
+    # Longer than 32 bits can count (#1673). The gap is sparse: it takes no space on the disk and nothing is written.
+    Reset-Approvals
+    $transcript = Join-Path $transcripts "$session.jsonl"
+    fsutil sparse setflag $transcript | Out-Null
+    $sparse = $LASTEXITCODE -eq 0 -and ([IO.File]::GetAttributes($transcript) -band [IO.FileAttributes]::SparseFile)
+    Check 'the test can make a sparse file' ([bool]$sparse)
+    if ($sparse) {
+        $stream = [IO.File]::OpenWrite($transcript)
+        try { $stream.SetLength(5GB); [void]$stream.Seek(0, [IO.SeekOrigin]::End); $stream.WriteByte(10) } finally { $stream.Dispose() }
+        $r = Send 'Abnahme 10'
+        Check 'transcript of 5 GB: approval recorded with its position' ([IO.File]::ReadAllText($approvals) -match '"position":5368709121\b') $r
+        $r = Run-Script (Join-Path $main 'tools/design-sperre.ps1') '' @('-Number', '10')
+        Check 'transcript of 5 GB: the message of the human is found, open' ($r.Code -eq 0 -and $r.Text -match 'abgenommen') $r
+        [IO.File]::WriteAllText($transcript, "{`"type`":`"system`"}`n", $utf8)
+        $r = Run-Script (Join-Path $main 'tools/design-sperre.ps1') '' @('-Number', '10')
+        Check 'the same approval without the message: shut' ($r.Code -eq 1 -and $r.Text -match 'keine Nachricht des Menschen') $r
+    }
+
+    # --- An unexpected error keeps the gate shut (#1673) ----------------------------------------------------------------
+    Reset-Approvals
+    [void](Send 'Abnahme 10')
+    $lock = [IO.File]::Open($approvals, 'Open', 'Read', 'None')
+    try { $r = Run-Script (Join-Path $main 'tools/design-sperre.ps1') '' @('-Number', '10') } finally { $lock.Dispose() }
+    Check 'record not readable: shut, says why' ($r.Code -eq 2 -and $r.Text -match 'gescheitert \(unerwarteter Fehler: ') $r
+    $gate = [IO.File]::ReadAllText((Join-Path $main 'tools/design-sperre.ps1'))
+    foreach ($stub in 'exit 0', "'Design-Sperre: PR #10 ist zu.'; exit 0", "'Design-Sperre: PR #1 ist frei.'; exit 0", "'Design-Sperre: PR #10 ist frei.'; exit 2") {
+        Put 'tools/design-sperre.ps1' "param(`$Number, `$Repo, [switch]`$StatusSetzen)`n$stub`n"
+        $r = Run-Shell 'gh pr merge 10 --auto --merge'
+        Check "merge, the gate only does <$stub>: blocked" ($r.Code -eq 2 -and $r.Text -match 'design gate') $r
+    }
+    Put 'tools/design-sperre.ps1' $gate
+    $r = Run-Shell 'gh pr merge 10 --auto --merge'
+    Check 'merge with the real gate again: goes through' ($r.Code -eq 0) $r
 
     # --- The ways around it, shell ---------------------------------------------------------------------------------------
     $sha = Head 'blade'

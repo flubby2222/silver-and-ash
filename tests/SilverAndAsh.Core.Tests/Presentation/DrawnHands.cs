@@ -17,6 +17,9 @@ internal sealed class DrawnHands
 {
     private readonly Dictionary<string, Model> _models = [];
 
+    /// <summary>The sleeve of the last <see cref="Ranged"/> or <see cref="Melee"/> as drawn (issue #1661: the norm of the arms).</summary>
+    public DrawnArm Arm { get; private set; } = new(Vector3.UnitZ, Vector3.UnitY, [], []);
+
     /// <summary>The farthest points of one picture, in metres from the eyes.</summary>
     public readonly record struct Reach(float Weapon, float Sleeve)
     {
@@ -150,7 +153,13 @@ internal sealed class DrawnHands
         }
 
         var sleeve = Load(files.Hand, WeaponPose.HandParts);
-        return new(weapon, Sleeve(sleeve, grip, thrust ? Matrix4x4.Identity : WeaponPose.MeleeForearm(hands.Melee, t, hands.WindUp, tremble, sleeve.Rig.Pivots[1])));
+        if (thrust)
+        {
+            // The thrusting blade's sleeve has a pose of its own (issue #1661).
+            return new(weapon, Sleeve(sleeve, BladeThrust.Placed(hands.ThrustSleeve, models), Matrix4x4.Identity));
+        }
+
+        return new(weapon, Sleeve(sleeve, grip, WeaponPose.MeleeForearm(hands.Melee, t, hands.WindUp, tremble, sleeve.Rig.Pivots[1])));
     }
 
     // A weapon in the closed fist, as WeaponView.DrawInFist draws it; the fist counts as part of the weapon.
@@ -165,12 +174,24 @@ internal sealed class DrawnHands
         return new(weapon, Sleeve(sleeve, arm.Sleeve * models, arm.Forearm));
     }
 
+    /// <summary>The sleeve of a melee weapon set rigidly on <paramref name="grip"/>, as <see cref="Melee"/> would draw it there.</summary>
+    public DrawnArm MeleeArmOn(WeaponKind kind, Matrix4x4 grip)
+    {
+        Sleeve(Load(WeaponPose.MeleeModel(kind)!.Hand, WeaponPose.HandParts), grip, Matrix4x4.Identity);
+        return Arm;
+    }
+
     // A sleeve on the grip: the cuff rigidly, the forearm turned around its pivot towards the shoulder.
-    private static float Sleeve(Model sleeve, Matrix4x4 grip, Matrix4x4 forearmTurn)
+    private float Sleeve(Model sleeve, Matrix4x4 grip, Matrix4x4 forearmTurn)
     {
         sleeve.Turns[0] = Matrix4x4.Identity;
         sleeve.Turns[1] = forearmTurn;
         sleeve.Rig.Pose(sleeve.Turns, grip, sleeve.Frames);
+        Arm = new(
+            Vector3.Normalize(Vector3.TransformNormal(-sleeve.FarEnd(1), sleeve.Frames[1])),
+            Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitX, sleeve.Frames[1])),
+            sleeve.Placed(0),
+            sleeve.Placed(1));
         return MathF.Max(sleeve.Drawn(0), sleeve.Drawn(1));
     }
 
@@ -287,6 +308,17 @@ internal sealed class DrawnHands
 
             return MathF.Sqrt(farthest);
         }
+
+        // The middle of the end of a part that is farthest from its pivot (relative to it).
+        public Vector3 FarEnd(int part)
+        {
+            var farthest = _corners[part].Max(corner => corner.Length());
+            var end = _corners[part].Where(corner => corner.Length() > farthest * 0.85f).ToList();
+            return end.Aggregate(Vector3.Zero, (sum, corner) => sum + corner) / end.Count;
+        }
+
+        // The triangles of a posed part in camera space, three corners each.
+        public Vector3[] Placed(int part) => [.. _triangles[part].Select(index => Vector3.Transform(_corners[part][index], Frames[part]))];
 
         private static bool InPicture(Vector3 point) =>
             point.Z >= WeaponPose.NearPlane

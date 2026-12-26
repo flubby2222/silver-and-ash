@@ -212,7 +212,13 @@ public class ShowroomLayoutTests
         {
             var offer = drop.OfferFor(world.Player);
             Assert.True(offer.IsPossible);
-            Assert.Equal($"Take {drop.Piece.Name} ({drop.Piece.Tier})", offer.Text);
+
+            // Every weapon place is taken here: a weapon is swapped for the one in the hand, and the prompt names that
+            // one (issues #1576, #1665). An item needs no place.
+            var expected = drop.Piece.Weapon is { } weapon
+                ? $"Swap {Weapons.Info(Weapons.Info(weapon).Hand == WeaponHand.Melee ? world.Player.Melee : world.Player.Ranged.Kind).Name} for {drop.Piece.Name} ({drop.Piece.Tier})"
+                : $"Take {drop.Piece.Name} ({drop.Piece.Tier})";
+            Assert.Equal(expected, offer.Text);
             Assert.Equal(drop.Piece.Tier, offer.Tier);
         });
     }
@@ -898,13 +904,15 @@ public class ShowroomLayoutTests
     private sealed record UnknownPiece() : ShowroomPiece("Unknown");
 
     [Fact]
-    public void The_player_has_every_weapon()
+    public void The_player_has_every_weapon_place_filled()
     {
-        var player = Layout.NewWorld().Player;
+        var world = Layout.NewWorld();
+        var player = world.Player;
 
         Assert.Equal(WeaponKind.SilverBlade, player.Melee);
         Assert.Equal([WeaponKind.Pistol, WeaponKind.Rifle, WeaponKind.Blunderbuss], player.RangedSlots.Select(weapon => weapon!.Kind));
-        Assert.Contains(WeaponKind.Club, player.Bag);
+        // The club, not carried (issue #1665: one weapon per place), lies on show and is swapped for with F.
+        Assert.Contains(world.WeaponDrops, drop => drop.Kind == WeaponKind.Club);
     }
 
     [Fact]
