@@ -1,9 +1,15 @@
-# Nur drei Feuerschalen, jede mit Grund: am Tor, bei den gepflegten Graebern, gegenueber vom Einsturz. Keine an der Kettenwand
+# Vier Feuerschalen, jede mit Grund: ein Paar am Tor (x 12 und 20, Tormitte 16), bei den gepflegten Graebern, gegenueber vom Einsturz.
+# Keine an der Kettenwand (Urteil Runde 2), keine weiteren (Urteil Runde 3)
 model ../modelle/schalen_konsole.glb 12 2.45 2 0
 prop ../../../effekte/kohlebecken-1524/runde2/modell/kohlebecken.glb:bowl,coals 12 1.71 2.5 0
 prop ../modelle/flammen_becken.glb 12 1.71 2.5 0
 light Brazier 12 2.95 2.5
 soot 12 2.7 2 north 2.8 2.0
+model ../modelle/schalen_konsole.glb 20 2.45 2 0
+prop ../../../effekte/kohlebecken-1524/runde2/modell/kohlebecken.glb:bowl,coals 20 1.71 2.5 0
+prop ../modelle/flammen_becken.glb 20 1.71 2.5 0
+light Brazier 20 2.95 2.5
+soot 20 2.7 2 north 2.8 2.0
 model ../modelle/schalen_konsole.glb 2 2.45 20 90
 prop ../../../effekte/kohlebecken-1524/runde2/modell/kohlebecken.glb:bowl,coals 2.5 1.71 20 90
 prop ../modelle/flammen_becken.glb 2.5 1.71 20 90

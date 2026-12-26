@@ -1,0 +1,11 @@
+# Runde 4, je mit dem Stand von Runde 3 verglichen: Torwand mit beiden Schalen, Boden am Tor / in der Mitte / am Einsturz, Kampf
+1-torwand   16 13.5  16 2.3 2 world nogorm
+2-boden-tor 16 3.0   16.2 0 9 world nogorm
+3-boden-mitte 13.5 13.5  17.5 0 20 world nogorm
+4-boden-einsturz 25.0 17.0  29.2 0.2 20.6 world nogorm
+5-boden-graeber 8.0 14.5  3.0 0.2 10.8 world nogorm
+6-tor-rechts 20.5 7.5  20.8 1.7 2 world nogorm
+7-kampf     13.5 18.5  15.6 1.2 25 gorm=15.4,24.4
+8-eingang   15 3.0   15.6 1.9 25
+9-nass      25.6 21.5  29 0 23.6 world nogorm
+10-stroh    15.0 25.4  17.0 0.2 28.8 world nogorm

@@ -1,0 +1,26 @@
+# Runde 4 (#1585): ein wenig Einzelheiten im Boden, jede mit Grund. Alles hoechstens 3 cm hoch, ohne Kollision, Erzeuger boden_bauen.py
+# Die Flicken tragen das Halbmeter-Raster von Boden D und liegen darum nur auf Boden D (drei kleine Felder im Osten und Westen)
+look D D D  13 8 14 12           # vor dem Einsturz und bis zum Abfluss
+look D D D  14 2 14 2            # unter dem Wasserlauf bei z 5
+look D D D  1 5 2 6              # vor den gepflegten Graebern
+# Der Weg vom Tor zu Gorm: blank getreten, die Fugen voll Staub
+model ../modelle/weg_1.glb 16 0 4 0
+model ../modelle/weg_2.glb 16 0 8 0
+model ../modelle/weg_3.glb 15.5 0 12 0
+model ../modelle/weg_4.glb 15.5 0 16 0
+model ../modelle/weg_5.glb 15 0 20 0
+model ../modelle/weg_6.glb 15 0 24 0
+# Vor dem Einsturz hat das Gewicht der Steine die Platten zerschlagen
+model ../modelle/boden_bruch.glb 27 0 20 0
+model ../modelle/boden_bruch_b.glb 28 0 17 0
+prop ../modelle/boden_splitter.glb 25.3 0 18.4 20
+prop ../modelle/boden_splitter.glb 21.4 0 28.7 200
+# Die nasse Seite: was die Wand herunterlaeuft, sammelt sich am Abfluss
+model ../modelle/boden_nass.glb 29 0 23 0
+model ../modelle/boden_nass_b.glb 29 0 5 0
+# Graeber im Boden vor der gepflegten Wand, dazu Splitter vor den aufgebrochenen
+model ../modelle/boden_grab.glb 4 0 11 0
+model ../modelle/boden_grab_b.glb 4 0 13 0
+prop ../modelle/boden_splitter.glb 3.4 0 25.9 110
+# Wer an der Kettenwand hing, lag auf Stroh
+prop ../modelle/boden_stroh.glb 17.3 0 28.75 0

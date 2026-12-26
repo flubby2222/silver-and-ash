@@ -1,4 +1,4 @@
-# Runde 3 (#1585): die Grabhalle, die zum Kerker wurde. Westen und Tor sind gepflegt und trocken, im Osten ist die Wand
+# Runde 4 (#1585): die Grabhalle, die zum Kerker wurde. Westen und Tor sind gepflegt und trocken, im Osten ist die Wand
 # eingebrochen, im Suedosten waechst es zu. Zellen der Vorlage; model/prop/light in Metern ab ihrer Ecke
 look D A D
 look D D D  6 1 9 14            # Mittelgang: Quaderplatten vom Tor bis zur Stirnwand
@@ -15,6 +15,7 @@ pillarat 8 2 north
 pillarat 24 2 north
 include feuer.txt
 include schichten.txt
+include boden.txt
 
 # ---- Westwand: die Graeber der Bruderschaft, bis heute gepflegt; im Sueden abgeraeumt
 niche deepwithshelf bottles 1 2 west
@@ -56,9 +57,9 @@ prop ../modelle/bestand/prop_fass.glb 2.45 0 2.45 20
 prop ../modelle/bestand/prop_fass.glb 2.42 0 3.25 -50
 prop ../modelle/bestand/prop_eimer.glb 3.15 0 2.4 30
 prop ../modelle/bestand/prop_stuhl_broken.glb 5.1 0 2.4 25
-niche deepwithshelf none 9 1 north
-tile tomblow 10 1 north
-prop ../modelle/bestand/prop_urne.glb 22.75 0 2.3 -20
+niche deepwithshelf none 10 1 north
+tile tomblow 11 1 north
+prop ../modelle/bestand/prop_urne.glb 22.0 0 2.3 -20
 niche deepwithshelf skulls 12 1 north
 
 # ---- Stirnwand: die Kettenwand. Links stehen noch Kerzen, rechts hat er die Wand eingerissen
