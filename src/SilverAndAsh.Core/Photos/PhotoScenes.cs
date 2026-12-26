@@ -837,6 +837,8 @@ public static class PhotoScenes
             }),
         new("menu-quit", "The question before quitting, asked from the pause menu: Cancel, Quit (issues #349, #371).",
             studio => new PhotoSetup(studio.StartRun()) { Menu = PhotoMenu.Quit }),
+        new("menu-sample", "The sample page of the menu Bausteine (issue #1669): heading, list, niches scrolled by a row, the window for the chosen piece.",
+            studio => new PhotoSetup(studio.StartRun()) { Menu = PhotoMenu.Sample }),
         new("menu-end", "The end screen of a lost run with every line, the fight against Gorm too (issue #1436).",
             studio => new PhotoSetup(studio.StartRun())
             {
