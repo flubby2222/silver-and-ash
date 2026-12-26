@@ -7,6 +7,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Taumeln durch aufgeladene Schläge (#1086, vorläufig):** Je weiter ein Nahkampfschlag aufgeladen ist, desto eher bringt er den Gegner ins Taumeln, voll aufgeladen immer. Er bleibt dann kurz stehen (0,3 s, Gorm 0,2 s) und beginnt keinen Angriff; ein begonnener läuft weiter. Danach ist er 1,5 s lang sicher davor, Gorm 5 s. Ein eigenes Bild und einen Ton gibt es noch nicht.
 - Das Log nennt beim Start und nach jeder Änderung die eingestellten Lautstärken; bei Gesamtlautstärke 0 % steht eine Warnung darin (#1560).
 - **Waffeneffekte farbig im Namen und auf dem Waffenbild (#1580, vorläufig):** Jeder Effekt hat eine Farbe (Marked Koralle, Flame Zitronengelb, Chill Eisblau, Stun Gelbgrün, Leech Rosa). In ihr steht sein Name, und in ihr läuft sein Effekt auf dem Waffenbild: Visier, Flammen, Reif, Funken, Tropfen – auf der Karte, im Inventar und im Waffenfeld. Die Karte nennt die Auslöse-Chance und was der Effekt tut.
 - **Schadenszahlen (#343):** Im Einstellungsmenü unter *Damage numbers* einschaltbar (zu Beginn aus): Über getroffenen Gegnern steht der Schaden, weiß bei Rumpftreffern, größer und golden bei Kopftreffern, orange und gebündelt beim Brennen.

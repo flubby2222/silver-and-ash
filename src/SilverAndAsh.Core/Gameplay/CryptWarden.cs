@@ -96,6 +96,9 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
     /// <summary>The status effects it carries (issue #504).</summary>
     public StatusEffects Status { get; } = new();
 
+    /// <summary>Its stagger from a charged melee blow (issue #1086).</summary>
+    public Stagger Stagger { get; } = new();
+
     /// <summary>What it is doing right now.</summary>
     public CryptWardenState State { get; private set; } = CryptWardenState.Lurking;
 
@@ -289,6 +292,13 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
 
     private void Advance(Level level, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
     {
+        // It staggers (issue #1086): it does not come on and begins neither a blow nor its ring. What it has begun runs on.
+        if (Stagger.IsActive)
+        {
+            Stand(level, obstacles);
+            return;
+        }
+
         var target = _target!;
         if (RingIsDue(level, target))
         {
