@@ -393,6 +393,12 @@ public static class SoundBoard
     public const string CatacombsMusic = "musik-katakomben.ogg";
 
     /// <summary>
+    /// The combat layer of the catacombs (issue #1208, „Nachtwache“): as long as <see cref="CatacombsMusic"/> and on the
+    /// same beat, made to sound with it.
+    /// </summary>
+    public const string CombatMusic = "musik-kampf.ogg";
+
+    /// <summary>
     /// The music of the boss fight, "boss-r43" (issue #907): 68 s at 120 BPM, played in sections (phase 1, riser, drop,
     /// phase 2, outro) that <see cref="MusicPieces"/> marks on bar boundaries of this one file (issue #1226).
     /// </summary>
@@ -521,6 +527,12 @@ public static class SoundBoard
         _ => throw new ArgumentOutOfRangeException(nameof(track), track, "No file for this track."),
     };
 
+    /// <summary>
+    /// The file of the combat layer that runs with <paramref name="track"/> (issue #1208), or null: only the level music
+    /// has one. It is played with the track, at the track's volume, and only its own volume follows the fight.
+    /// </summary>
+    public static string? CombatLayerFile(MusicTrack track) => track == MusicTrack.Catacombs ? CombatMusic : null;
+
     /// <summary>The volume of <paramref name="track"/> (before <see cref="MasterVolume"/>) with the standard balancing, 0 for no music.</summary>
     public static float MusicVolume(MusicTrack track) => MusicVolume(track, Balance.Default.Music);
 
@@ -548,7 +560,8 @@ public static class SoundBoard
     /// things in the world (<see cref="SoundLoops"/>, issue #815), the music and the old ambience (no longer played).
     /// </summary>
     public static ImmutableArray<string> AllFiles =>
-        [.. SoundFiles, .. SoundPack.Pack1WithoutEvent, .. SoundLoops.Files, .. MusicTracks.Select(track => MusicFile(track)!), Ambience];
+        [.. SoundFiles, .. SoundPack.Pack1WithoutEvent, .. SoundLoops.Files, .. MusicTracks.Select(track => MusicFile(track)!),
+            .. MusicTracks.Select(CombatLayerFile).OfType<string>(), Ambience];
 
     /// <summary>
     /// Which music <paramref name="situation"/> asks for (issue #271): the title theme on the title screen; while a run is

@@ -12,8 +12,9 @@ public sealed partial class GameWorld
 {
     /// <summary>
     /// The music clock goes on by this tick (issue #1207): it reads the tick's events and Gorm's health, plans tension,
-    /// drop and outro on the beat - and on the tick of the drop Gorm begins his phase 2. After ClearRooms, so the start
-    /// and end of the boss fight of this tick count; before CountTheRun, so the statistics see the roar.
+    /// drop and outro on the beat - and on the tick of the drop Gorm begins his phase 2. It also learns whether a fight
+    /// goes on (issue #1208), for the combat layer. After ClearRooms, so the start and end of the boss fight of this tick
+    /// count; before CountTheRun, so the statistics see the roar.
     /// </summary>
     private void PaceTheMusic()
     {
@@ -25,8 +26,22 @@ public sealed partial class GameWorld
             antechamber |= inAntechamber;
         }
 
-        Music.Step(Ticks, _gorm, _events, boss, antechamber);
+        Music.Step(Ticks, _gorm, _events, boss, antechamber, !IsShowroom && SomeEnemyIsAfterAPlayer(Players, Enemies, CanComeFor));
     }
+
+    /// <summary>
+    /// What a fight is for the music (issue #1208): any living player with any living enemy that has noticed them (online
+    /// co-op, decision record 0003: one is enough) and that <paramref name="canComeFor"/> lets through to them.
+    /// </summary>
+    internal static bool SomeEnemyIsAfterAPlayer(
+        IReadOnlyList<Player> players, IEnumerable<IEnemy> enemies, Func<IEnemy, Player, bool> canComeFor) =>
+        players.Any(player => !player.IsDead
+            && enemies.Any(enemy => !enemy.IsDead && enemy.HasNoticed(player) && canComeFor(enemy, player)));
+
+    // A sleeping enemy has not started (Gorm "knows" the players only once his fight has begun), and the grates of a
+    // sealed room keep the two apart unless both are inside it: whoever waits behind them is no fight.
+    internal bool CanComeFor(IEnemy enemy, Player player) =>
+        !_asleep.Contains(enemy.Id) && ReferenceEquals(SealedRoomOf(player), SealedRoomAt(enemy.Body.Position));
 
     /// <summary>
     /// Whether a position lies in a boss room or an antechamber, or in the doorway of one (issues #1219 and #1254): the

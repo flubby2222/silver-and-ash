@@ -253,7 +253,9 @@ public sealed partial class GameWorld
     }
 
     // The sealed room a player stands in (by the cell under their feet), or null.
-    private RoomState? SealedRoomOf(Player player) => RoomAt(player.Position) is { IsSealed: true } room ? room : null;
+    private RoomState? SealedRoomOf(Player player) => SealedRoomAt(player.Position);
+
+    private RoomState? SealedRoomAt(Vector3 position) => RoomAt(position) is { IsSealed: true } room ? room : null;
 
     // The room whose floor holds the cell under a position (height does not count), or null in no room (issue #484).
     private RoomState? RoomAt(Vector3 position) => _roomOfCell.GetValueOrDefault(Level.ToGrid(position.X, position.Z));

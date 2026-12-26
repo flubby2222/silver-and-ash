@@ -11,6 +11,10 @@ namespace SilverAndAsh.Core.Audio;
 /// plan the riser and the drop after it on the grid of <see cref="MusicPieces.InRun"/>. The game waits for the music:
 /// on the tick the drop begins (P, the riser's start plus its 16 s) it lets Gorm begin his phase 2, whatever his health.
 /// <para>
+/// While the level music plays, the combat layer follows the fight (issue #1208, music architecture, section 2):
+/// <see cref="CombatWatch"/> says when it begins and ends, the conductor plans the fades on the bar boundaries.
+/// </para>
+/// <para>
 /// Only ticks count, no chance and no static state (decision record 0003): every computer of a co-op game comes to
 /// the same P. After the fight the boss piece plays its outro; then the older boss piece (<see cref="MusicTrack.Antechamber"/>)
 /// takes over for as long as a player stands in the boss room or in the antechamber, and the level music comes back
@@ -28,6 +32,7 @@ public sealed class WorldMusic
 
     private readonly MusicBalance _balance;
     private readonly MusicConductor _conductor;
+    private readonly CombatWatch _combat;
     private MusicTrack _wanted = MusicTrack.Catacombs;
     private bool _tensionDue;
     private bool _tensionReported;
@@ -41,12 +46,16 @@ public sealed class WorldMusic
     {
         ArgumentNullException.ThrowIfNull(balance);
         _balance = balance;
+        _combat = new CombatWatch(balance);
         _conductor = new MusicConductor(balance, MusicTrack.Catacombs, start, MusicPieces.InRun);
         Score = _conductor.Step(start, _wanted, false, []);
     }
 
     /// <summary>The score after the latest step: the piece, its section and the plan still to come.</summary>
     public MusicScore Score { get; private set; }
+
+    /// <summary>True while a fight goes on (issue #1208), whatever piece plays.</summary>
+    public bool Fighting => _combat.Fighting;
 
     /// <summary>
     /// The tick Gorm's phase 2 begins at (P): the drop of the boss music, known as soon as its riser is planned; null
@@ -59,11 +68,14 @@ public sealed class WorldMusic
     /// The step at the end of tick <paramref name="now"/>: the cues of <paramref name="gorm"/> and the events of the tick
     /// go to the conductor; the cues join <paramref name="events"/>, and on P Gorm begins his phase 2 (its events too).
     /// <paramref name="aPlayerIsInTheBossRoom"/> says whether any player stands in the boss room this tick (online co-op:
-    /// one is enough), <paramref name="aPlayerIsInTheAntechamber"/> whether any stands in the antechamber in front of it.
-    /// A caller that does not know leaves both false: the level music then plays outside the fight.
+    /// one is enough), <paramref name="aPlayerIsInTheAntechamber"/> whether any stands in the antechamber in front of it,
+    /// <paramref name="anEnemyIsAfterAPlayer"/> whether an enemy is after any player this tick. A caller that does not
+    /// know leaves them false: the level music then plays outside the fight and only the events show a fight. The start
+    /// and end of a fight stay in the music - they do not join <paramref name="events"/>.
     /// </summary>
     public void Step(
-        long now, Gorm? gorm, List<GameEvent> events, bool aPlayerIsInTheBossRoom = false, bool aPlayerIsInTheAntechamber = false)
+        long now, Gorm? gorm, List<GameEvent> events, bool aPlayerIsInTheBossRoom = false, bool aPlayerIsInTheAntechamber = false,
+        bool anEnemyIsAfterAPlayer = false)
     {
         ArgumentNullException.ThrowIfNull(events);
         foreach (var happened in events)
@@ -82,7 +94,8 @@ public sealed class WorldMusic
         }
 
         var cues = CuesOf(now, gorm, events);
-        Score = _conductor.Step(now, _wanted, false, [.. events, .. cues]);
+        var fight = _combat.Step(now, events, anEnemyIsAfterAPlayer);
+        Score = _conductor.Step(now, _wanted, false, [.. events, .. fight, .. cues]);
         RememberTheOutro();
         if (cues.OfType<BossTensionReached>().Any())
         {

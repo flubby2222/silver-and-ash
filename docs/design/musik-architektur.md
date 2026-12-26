@@ -67,14 +67,14 @@ Tempo und Taktart stammen aus den Bau-Skripten. Die Länge hat `tools/audio/musi
 | `song-r26-4` „Hub“ | abgenommen | 120 BPM | 2,000 s | 96,000 s | 48 | ja |
 | `song-r27-3-c` „Markt“ | abgenommen | 120 BPM | 2,000 s | 96,000 s | 48 | ja |
 | `boss-r43` | im Spiel (Bosskampf, `musik-boss-r43.ogg`, seit #1226) | 120 BPM | 2,000 s | 84,000 s | 42 | ja, 3 704 400 Frames; geschleift wird in Abschnitten (siehe Abschnitt 3) |
-| Kampf-Schicht (#907) | nicht abgenommen | – | – | – | – | offen |
+| Kampf-Schicht „Nachtwache“ (`musik-kampf.ogg`) | im Spiel (Ebene, über den Katakomben, seit #1208) | 120 BPM | 2,000 s | 64,000 s | 32 | ja; Ein- und Ausblenden auf den 4-s-Takten der Katakomben |
 
 Anmerkungen:
 
 - `musik-hauptmenue` und `musik-katakomben` (`tools/audio/musik_erzeugen.py`) zählen „60 Schläge/min“ und setzen Akkorde auf Blöcke von 16 Schlägen. Ob ein Takt 4 Schläge hat, sagt das Skript nicht. Die Länge geht in 4-s-Takten auf, aber auch in 1-s-Schlägen; der Takt ist **nicht belegt**.
 - `musik-haendler` (`tools/audio/musik_boss_haendler.py`) setzt seine Stimmen in Sekunden ohne Tempo. Die 40 s gehen rechnerisch in 4-s-Takten auf, das ist aber Zufall der runden Länge, kein Raster.
 - Die abgenommenen Stücke liegen nur auf dem Branch der Soundtrack-Probe (PR #910, Ordner `design/proben/audio/soundtrack-beat-907/`), noch nicht auf `main`.
-- Die Kampf-Schicht über den Katakomben ist noch nicht abgenommen (zuletzt `codex-r4` am 2026-12-15 abgelehnt). Für sie gilt: gleiches Tempo, gleiche Takte und gleiche Länge wie das Stück, über dem sie liegt (heute `musik-katakomben`: 60 BPM, 64 s). Hat die neue Kampf-Schicht ein anderes Tempo, braucht sie eine eigene Grundschicht im selben Tempo, und beide ersetzen `musik-katakomben`.
+- Die Kampf-Schicht über den Katakomben ist „Nachtwache“ (Fassung C1, angenommen an #1201, eingebaut mit #1208). Sie hat die Länge des Stücks darunter (64 s) und das doppelte Tempo (120 BPM gegen 60 BPM): Jeder 4-s-Takt der Katakomben ist auch eine Taktgrenze der Schicht.
 
 ## 2. Schichten
 
@@ -197,7 +197,7 @@ Zwei Arten von Übergang:
 | Bosskampf → Sieg | Ausklang an der ersten Taktgrenze mindestens V Ticks nach Gorms Tod, danach das ältere Stück `musik-boss` (Überblendung über einen Takt des Ausklangs, #1254); die Ebenen-Musik kehrt erst beim Hinausgehen aus Bossraum und Vorraum über einen Takt des älteren Stücks zurück | Der Schlussakkord von `boss-r43` ist schon gebaut. |
 | Tod / Rückkehr zum Titel | frei überblenden (wie heute) | Schnitt im Bild |
 
-**Stand der Umsetzung (Issue #1209, 2026-12-16):** Der Kern in Core (`MusicConductor`, `WorldMusic`) setzt die Zeilen um, soweit das Spiel ihre Auslöser kennt; die Tests dazu stehen in `MusicPlanTests`, `MusicTransitionsTests`, `MusicDirectorTests` und `MusicInTheWorldTests`. Offen sind nur Zeilen, die an anderen Issues hängen: Katakomben ↔ Kampf wartet auf den Einbau der Kampf-Schicht (#1208, `CombatWatch` hängt noch an keiner Welt), die Händler-Zeilen auf den Händler-Raum (#197, es gibt noch kein Ereignis dafür), die Vorraum-Zeilen auf #1210, und die Rückkehr der Ebenen-Musik nach dem Sieg (#1219, inzwischen umgesetzt: `WorldMusic` wünscht die Katakomben wieder, sobald der Ausklang vorbei ist und kein Spieler mehr im Bossraum steht; Tests in `MusicAfterTheBossTests`). Für Bosskampf → Sieg gilt in Core: Der Ausklang liegt auf einer Taktgrenze; ist er vorbei und steht kein Spieler mehr im Bossraum, kommen die Katakomben zurück, sonst bleibt es still. Im Spiel hört man den Ausklang und die Stille heute nicht, denn `SoundPlayer` spielt mit `MusicPieces.Table`, dort hat der Boss keine Abschnitte, und `MusicPlanAdapter` wirft die Abschnittswechsel weg. Heute läuft die alte Bossmusik nach Gorms Tod im Raum weiter, bis #1226 (schließt #1206) das Boss-Stück bringt; nach dem Hinausgehen kommen die Katakomben über einen Takt überblendet zurück. Die Händler-Wechsel prüft der Test über den Wunsch `MusicTrack.Merchant` direkt am `MusicConductor`.
+**Stand der Umsetzung (Issue #1209, 2026-12-16):** Der Kern in Core (`MusicConductor`, `WorldMusic`) setzt die Zeilen um, soweit das Spiel ihre Auslöser kennt; die Tests dazu stehen in `MusicPlanTests`, `MusicTransitionsTests`, `MusicDirectorTests` und `MusicInTheWorldTests`. Offen sind nur Zeilen, die an anderen Issues hängen: Katakomben ↔ Kampf ist mit #1208 eingebaut (`CombatWatch` hängt an `WorldMusic`, die Welt meldet dazu, ob ein Gegner hinter einem Spieler her ist; Tests in `CombatLayerTests`), die Händler-Zeilen auf den Händler-Raum (#197, es gibt noch kein Ereignis dafür), die Vorraum-Zeilen auf #1210, und die Rückkehr der Ebenen-Musik nach dem Sieg (#1219, inzwischen umgesetzt: `WorldMusic` wünscht die Katakomben wieder, sobald der Ausklang vorbei ist und kein Spieler mehr im Bossraum steht; Tests in `MusicAfterTheBossTests`). Für Bosskampf → Sieg gilt in Core: Der Ausklang liegt auf einer Taktgrenze; ist er vorbei und steht kein Spieler mehr im Bossraum, kommen die Katakomben zurück, sonst bleibt es still. Im Spiel hört man den Ausklang und die Stille heute nicht, denn `SoundPlayer` spielt mit `MusicPieces.Table`, dort hat der Boss keine Abschnitte, und `MusicPlanAdapter` wirft die Abschnittswechsel weg. Heute läuft die alte Bossmusik nach Gorms Tod im Raum weiter, bis #1226 (schließt #1206) das Boss-Stück bringt; nach dem Hinausgehen kommen die Katakomben über einen Takt überblendet zurück. Die Händler-Wechsel prüft der Test über den Wunsch `MusicTrack.Merchant` direkt am `MusicConductor`.
 
 Ein **kurzes Übergangsstück** (eigene Datei zwischen zwei Stücken) braucht nach diesem Plan kein Wechsel. Kommt eines dazu, ist es ein weiterer Abschnitt mit Folge in der Tabelle.
 
@@ -315,7 +315,7 @@ Die Rohausgaben stehen in `design/proben/audio/musik-architektur-1202/messung-au
 
 ## 8. Offene Entscheidungen für den Menschen
 
-1. **Wann ist „Kampf“ für die Kampf-Schicht?** Vorschlag: sobald ein Gegner einen Spieler bemerkt hat, bis eine Nachlaufzeit ohne Gegner-Aufmerksamkeit vergangen ist. Alternative: erst ab dem ersten Treffer.
+1. **Wann ist „Kampf“ für die Kampf-Schicht?** Umgesetzt mit #1208 wie vorgeschlagen, vorläufig bis zum Spieltest: sobald ein Gegner einen Spieler bemerkt hat, bis eine Nachlaufzeit ohne Gegner-Aufmerksamkeit vergangen ist. Alternative: erst ab dem ersten Treffer.
 2. **Boss-Vorraum:** Soll `musik-boss` in einem eigenen Vorraum laufen (wie im Urteil gewünscht)? Dann braucht das Spiel einen Vorraum als Bereich, das ist ein eigenes Issue.
 3. **Tempo der Kampf-Schicht:** Sie muss das Tempo ihrer Grundschicht haben. Bleibt `musik-katakomben` (60 BPM) die Grundschicht, oder wird beides neu gebaut?
 

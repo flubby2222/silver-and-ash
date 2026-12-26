@@ -35,3 +35,4 @@ Das Skript kann nicht prüfen, ob eine Aussage stimmt, sondern nur, ob ihre Bele
 | [Level und Räume](level.md) | da |
 | [Bedienung und Startparameter](bedienung.md) | da |
 | [HUD](hud.md) | da |
+| [Musik](musik.md) | da |

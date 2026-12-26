@@ -4,18 +4,20 @@ using SilverAndAsh.Core.Gameplay;
 namespace SilverAndAsh.Core.Audio;
 
 /// <summary>
-/// Decides from the events of the world when a fight begins and ends (issue #1204, music architecture, section 2):
-/// a fight begins with the first sign of one and is over after <see cref="MusicBalance.CombatAfterTicks"/> without a
-/// sign. Which events are signs is a table - a new sign is a new entry. Core decides, not the presentation.
+/// Decides when a fight begins and ends (issues #1204 and #1208, music architecture, section 2): a fight begins with
+/// the first sign of one and is over after <see cref="MusicBalance.CombatAfterTicks"/> without a sign. A sign is an
+/// enemy that is after a player (the world says so tick by tick, see <see cref="GameWorld"/>) or one of the events of
+/// <see cref="Signs"/> - a table, a new sign is a new entry. A blow alone is no sign: an enemy that dies of the first
+/// one never noticed anybody, and one that survives it is after the player from then on. Core decides, not the
+/// presentation.
 /// </summary>
 public sealed class CombatWatch
 {
-    /// <summary>The events that show a fight: an enemy noticing, winding up or hitting a player, a player hitting one, an arena sealing.</summary>
+    /// <summary>The events that show a fight: an enemy noticing or winding up, an arena sealing, the boss fight beginning.</summary>
     public static FrozenSet<Type> Signs { get; } = new[]
     {
         typeof(GhoulNoticed), typeof(GhoulWindUp), typeof(BatScreeched), typeof(BatSpitWindUp),
         typeof(CryptWardenWindUp), typeof(CryptWardenRingWindUp), typeof(GormWindUp), typeof(RoomSealed), typeof(BossFightStarted),
-        typeof(PlayerHit), typeof(GhoulHit), typeof(BatHit), typeof(CryptWardenHit), typeof(GormHit),
     }.ToFrozenSet();
 
     private readonly int _afterTicks;
@@ -33,13 +35,14 @@ public sealed class CombatWatch
     public bool Fighting => _fighting;
 
     /// <summary>
-    /// The events of tick <paramref name="now"/>: <see cref="CombatStarted"/> on the first sign, <see cref="CombatEnded"/>
+    /// The events of tick <paramref name="now"/> and whether an enemy is after a player in it
+    /// (<paramref name="anEnemyIsAfterAPlayer"/>): <see cref="CombatStarted"/> on the first sign, <see cref="CombatEnded"/>
     /// once the last sign lies <see cref="MusicBalance.CombatAfterTicks"/> back; otherwise none.
     /// </summary>
-    public IReadOnlyList<GameEvent> Step(long now, IEnumerable<GameEvent> events)
+    public IReadOnlyList<GameEvent> Step(long now, IEnumerable<GameEvent> events, bool anEnemyIsAfterAPlayer = false)
     {
         ArgumentNullException.ThrowIfNull(events);
-        if (events.Any(happened => Signs.Contains(happened.GetType())))
+        if (anEnemyIsAfterAPlayer || events.Any(happened => Signs.Contains(happened.GetType())))
         {
             _lastSign = now;
             if (!_fighting)
