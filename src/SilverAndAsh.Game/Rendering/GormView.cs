@@ -16,7 +16,13 @@ internal interface IGormView
     void OnEvent(GameEvent gameEvent);
 
     /// <summary>
-    /// Lets <paramref name="frameSeconds"/> pass for his fall: dead, he sinks onto his back. With the other views'
+    /// One tick of the world has passed (not while it stands still): the poses of hammer, swing and throw and his death
+    /// count in ticks.
+    /// </summary>
+    void Tick(Gorm? gorm);
+
+    /// <summary>
+    /// Lets <paramref name="frameSeconds"/> pass for what counts in seconds (the boxes' fall). With the other views'
     /// updates, once per frame or per tick - so a photo taken after ticks shows him lying, not standing (issue #833).
     /// </summary>
     void Update(Gorm? gorm, float frameSeconds);
@@ -35,9 +41,19 @@ internal interface IGormView
 }
 
 /// <summary>
+/// While nothing gets through to him (<see cref="Gorm.Deflects"/>, issue #1584) a cold pale sheen pulses over him.
+/// </summary>
+internal static class GormWard
+{
+    public static readonly Color Colour = new(170, 210, 255, 255);
+
+    public static float Amount(Gorm gorm) => 0.65f + (0.2f * MathF.Sin(gorm.StateProgress * 25f));
+}
+
+/// <summary>
 /// Placeholder Gorm made of boxes (decision record 0007): a hulking troll, 3.2 m tall, grey-green skin and rags, a
 /// wooden club with iron bands in the right hand and a rusty chain in the left. He sways as he walks, flashes when hit
-/// (red for a shot at his head) and falls onto his back when he dies. His head matches his hit zone. Every attack is
+/// (red for a shot at his head) and falls onto his face when he dies. His head matches his hit zone. Every attack is
 /// announced clearly: hammer = club raised high and a red circle on the floor; chain swing = the chain spun up round
 /// his head, as long as it reaches; chain throw = the hook glows red. Then the stretched chain sweeps at chest height
 /// from his left over the front to his right, the shock wave runs as a pale ring along the floor, the hook flies
@@ -94,6 +110,11 @@ internal sealed class PlaceholderGormView : IGormView
         }
     }
 
+    // The placeholder has no blows that count in ticks.
+    public void Tick(Gorm? gorm)
+    {
+    }
+
     public void Update(Gorm? gorm, float frameSeconds)
     {
         if (_dead || gorm is { IsDead: true })
@@ -133,13 +154,16 @@ internal sealed class PlaceholderGormView : IGormView
             Matrix4x4.CreateTranslation(0f, -0.3f * bend, 0f) *
             Matrix4x4.CreateRotationX(bend) *
             Matrix4x4.CreateRotationZ(0.06f * sway) *
-            Matrix4x4.CreateRotationX(-GormCorpse.FallAngle * fall) *
+            Matrix4x4.CreateRotationX(GormCorpse.FallAngle * fall) *
             Matrix4x4.CreateTranslation(0f, GormCorpse.Lift * fall, 0f) *
             Matrix4x4.CreateRotationY(yaw) *
-            Matrix4x4.CreateTranslation(gorm.Position + tremble.Show(gorm));
+            Matrix4x4.CreateTranslation(gorm.Position + (gorm.CorpseSlide * fall) + tremble.Show(gorm));
 
         var flashColor = _flashIsCritical ? CriticalFlashColor : FlashColor;
-        Color Shown(Color color) => _flash > 0f ? Blend(color, flashColor, _flash) : color;
+        var (tint, amount) = _flash > 0f ? (flashColor, _flash)
+            : gorm.Deflects ? (GormWard.Colour, GormWard.Amount(gorm))
+            : (flashColor, 0f);
+        Color Shown(Color color) => amount > 0f ? Blend(color, tint, amount) : color;
 
         for (var part = 0; part < BodyParts.Length; part++)
         {

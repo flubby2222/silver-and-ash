@@ -60,14 +60,23 @@ public class GameWorldGhoulTests
     }
 
     [Fact]
-    public void A_pistol_headshot_kills_a_ghoul_at_once()
+    public void Two_pistol_headshots_kill_a_ghoul_one_does_not()
     {
+        // Issue #1551: a head hit does 150 % (35 -> 53), no longer triple damage - a ghoul (100) takes two. Wanted so.
         var world = new GameWorld(LevelParser.Parse("P\n.\n.\nG\n."));
         var ghoul = world.Ghouls[0];
-        var head = ghoul.Position + ghoul.Facing * (BodySizes.Ghoul.Radius * 0.8f)
+        Vector3 Head() => ghoul.Position + ghoul.Facing * (BodySizes.Ghoul.Radius * 0.8f)
             + new Vector3(0f, BodySizes.Ghoul.HeadTop - BodySizes.Ghoul.HeadHeight / 2f, 0f);
-        AimAt(world.Player, head);
+        AimAt(world.Player, Head());
 
+        world.Tick(Shoot);
+
+        Assert.False(ghoul.IsDead);
+        Assert.Contains(world.Events, e => e is GhoulHit { Critical: true });
+
+        // The ghoul keeps walking while the pistol cools down, so the second shot is aimed anew.
+        RunTicks(world, PlayerInput.None, SimulationClock.SecondsToTicks(Balance.Default.Pistol.Cooldown));
+        AimAt(world.Player, Head());
         world.Tick(Shoot);
 
         Assert.True(ghoul.IsDead);

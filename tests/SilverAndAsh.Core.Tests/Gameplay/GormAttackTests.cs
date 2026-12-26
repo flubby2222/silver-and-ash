@@ -230,7 +230,12 @@ public class GormAttackTests
         Assert.Equal(new GormHit(9, 80), events[0]);
         var front = gorm.Position + (gorm.Facing * BodySizes.Gorm.Radius);
         var normalHead = front with { Y = gorm.Position.Y + BodySizes.Gorm.Height - 0.1f };
-        var bentHead = front with { Y = gorm.Position.Y + BodySizes.Gorm.Height - Gorm.StuckBend - 0.1f };
+        // Issue #1534: the bent head hangs out in front of his round body, where it is drawn - fully down a moment after
+        // the club stuck.
+        duel.Run(SimulationClock.SecondsToTicks(0.25f));
+        var head = gorm.ShotBodies[1];
+        var bentHead = head.Position + (gorm.Facing * head.Radius) + new Vector3(0f, head.Height / 2f, 0f);
+        Assert.InRange(bentHead.Y, gorm.Position.Y, gorm.Position.Y + BodySizes.Gorm.Height - Gorm.StuckBend);
         Assert.Equal(HitZone.BossHead, gorm.ZoneAt(bentHead));
         Assert.Equal(HitZone.Body, gorm.ZoneAt(normalHead));
     }

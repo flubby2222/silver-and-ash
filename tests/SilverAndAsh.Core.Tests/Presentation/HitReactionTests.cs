@@ -41,6 +41,8 @@ public class HitReactionTests
     public void In_melee_the_pose_is_there_at_once_and_stands_until_the_blow_arrives()
     {
         var play = new HitReactionPlay();
+        // The club shows its hit in the tick of the swing; the axe and the blade wait for the impact (below).
+        play.World.Player.EquipMelee(WeaponKind.Club);
         for (var tick = 0; tick < 900 && Vector3.Distance(play.Ghoul.Position, play.World.Player.Position) > 1.7f; tick++)
         {
             play.Tick();
@@ -60,6 +62,201 @@ public class HitReactionTests
         play.Tick();
         play.Tick();
         Assert.Equal(1f, play.Recoil.Body, 0.001f);
+    }
+
+    // The axe and the blade show their hit when they arrive (issues #1541, #1583): the body is thrown then, not in the tick of the swing,
+    // and does not wait a second time for the swing.
+    [Theory]
+    [InlineData(WeaponKind.SilverBlade)]
+    [InlineData(WeaponKind.HuntersAxe)]
+    public void A_blow_that_shows_with_its_impact_throws_the_body_when_it_arrives_and_no_later(WeaponKind weapon)
+    {
+        var play = new HitReactionPlay();
+        play.World.Player.EquipMelee(weapon);
+        for (var tick = 0; tick < 900 && Vector3.Distance(play.Ghoul.Position, play.World.Player.Position) > 1.7f; tick++)
+        {
+            play.Tick();
+        }
+
+        play.ApplyStun();
+        play.Attack(melee: true);
+        var swung = play.World.Events.OfType<MeleeSwung>().Any();
+        for (var tick = 0; tick < 30 && !swung; tick++)
+        {
+            play.Tick();
+            swung = play.World.Events.OfType<MeleeSwung>().Any();
+        }
+
+        Assert.Contains(play.World.Events, gameEvent => gameEvent is GhoulHit);
+        for (var tick = 0; tick < play.TicksToImpact; tick++)
+        {
+            Assert.False(play.Recoil.Active, $"Thrown {play.TicksToImpact - tick} ticks before the impact.");
+            play.Tick();
+        }
+
+        Assert.True(play.Recoil.Active, "Nothing at the impact.");
+        Assert.Equal(1f, play.Recoil.Body);
+        var full = 0f;
+        for (var tick = 0; tick < 40 && play.Recoil.Body >= 1f; tick++)
+        {
+            play.Tick();
+            full += play.Seconds * SimulationClock.TicksPerSecond;
+        }
+
+        // The hit-stop holds the pose on top; of the ghoul's own time only the hold of the profile passes at full.
+        Assert.InRange(full, 0.5f, HitRecoilProfile.Ghoul.HoldTicks + 1.5f);
+    }
+
+    // Blade and axe show their hit 8 or 9 ticks after the swing, and a ghoul that runs at a player is then often winding up. The blow was
+    // first, so it shows all the same - and is gone before the second half of the warning. No stun here: the ghoul does as it likes.
+    [Theory]
+    [InlineData(WeaponKind.SilverBlade)]
+    [InlineData(WeaponKind.HuntersAxe)]
+    public void A_blow_struck_before_the_wind_up_shows_on_the_running_ghoul(WeaponKind weapon)
+    {
+        var overAWindUp = 0;
+        for (var tenths = 30; tenths >= 17; tenths--)
+        {
+            var play = new HitReactionPlay();
+            play.World.Player.EquipMelee(weapon);
+            for (var tick = 0; tick < 900 && Vector3.Distance(play.Ghoul.Position, play.World.Player.Position) > tenths / 10f; tick++)
+            {
+                play.Tick();
+            }
+
+            Assert.Equal(GhoulState.Chasing, play.Ghoul.State);
+            play.Attack(melee: true);
+            var (hit, shown) = (false, false);
+            for (var tick = 0; tick < 40; tick++)
+            {
+                hit |= play.World.Events.OfType<GhoulHit>().Any();
+                if (play.Recoil.Active)
+                {
+                    if (!shown)
+                    {
+                        Assert.Equal(1f, play.Recoil.Body);
+                        overAWindUp += play.Ghoul.IsAnnouncingBlow ? 1 : 0;
+                        shown = true;
+                    }
+
+                    Assert.True(play.Ghoul.WindUpProgress < 0.5f, $"From {tenths / 10f} m the pose is in the wind-up at {play.Ghoul.WindUpProgress}.");
+                }
+
+                play.Tick();
+            }
+
+            Assert.True(hit, $"From {tenths / 10f} m the blow missed.");
+            Assert.True(shown, $"From {tenths / 10f} m the hit shows nothing.");
+        }
+
+        // From most of these places the wind-up runs by the time the blow arrives: without that the test would say nothing.
+        Assert.InRange(overAWindUp, 8, 14);
+    }
+
+    [Theory]
+    [InlineData(WeaponKind.SilverBlade)]
+    [InlineData(WeaponKind.HuntersAxe)]
+    public void A_blow_struck_into_the_wind_up_stays_without_a_reaction(WeaponKind weapon)
+    {
+        var play = new HitReactionPlay();
+        play.World.Player.EquipMelee(weapon);
+        play.Until(GhoulState.WindingUp);
+
+        play.Attack(melee: true);
+        var hit = false;
+        for (var tick = 0; tick < 24; tick++)
+        {
+            hit |= play.World.Events.OfType<GhoulHit>().Any();
+            Assert.False(play.Recoil.Active);
+            play.Tick();
+        }
+
+        Assert.True(hit, "The blow missed.");
+    }
+
+    // A fully charged blow staggers (issue #1086), and while it does the rules hold the ghoul's facing. The picture must not wheel to the
+    // attacker, back again and round once more: all its turning is what the rules do.
+    [Theory]
+    [InlineData(WeaponKind.Club, 90f)]
+    [InlineData(WeaponKind.Club, 180f)]
+    [InlineData(WeaponKind.Whip, 90f)]
+    [InlineData(WeaponKind.Whip, 180f)]
+    [InlineData(WeaponKind.SilverBlade, 180f)]
+    [InlineData(WeaponKind.HuntersAxe, 180f)]
+    public void A_blow_that_staggers_from_the_side_or_behind_does_not_turn_the_picture_to_and_fro(WeaponKind weapon, float degrees)
+    {
+        var play = new HitReactionPlay(unaware: true);
+        play.World.Player.EquipMelee(weapon);
+        var (shown, world) = (play.Recoil.Yaw, WorldYaw(play));
+        var (shownWay, worldWay) = (0f, 0f);
+        void Add()
+        {
+            shownWay += MathF.Abs(MathF.IEEERemainder(play.Recoil.Yaw - shown, MathF.Tau));
+            worldWay += MathF.Abs(MathF.IEEERemainder(WorldYaw(play) - world, MathF.Tau));
+            (shown, world) = (play.Recoil.Yaw, WorldYaw(play));
+        }
+
+        play.ChargedBlow(degrees);
+        Assert.True(play.Ghoul.Stagger.IsActive, "The blow did not stagger it.");
+        Add();
+        var reacted = play.Recoil.Active;
+        for (var tick = 0; tick < 60; tick++)
+        {
+            play.Tick();
+            reacted |= play.Recoil.Active;
+            Add();
+        }
+
+        Assert.True(reacted, "Nothing showed.");
+        Assert.InRange(worldWay, 0.9f * degrees * MathF.PI / 180f, 1.1f * degrees * MathF.PI / 180f);
+        Assert.InRange(shownWay, 0f, worldWay + 0.02f);
+    }
+
+    // Over a warning the pose comes without a turn, and only for a blow that was first and only in the first half of the warning.
+    [Theory]
+    [InlineData(true, 0.2f, true)]
+    [InlineData(false, 0.2f, false)]
+    [InlineData(true, 0.6f, false)]
+    [InlineData(true, null, false)]
+    public void Over_a_warning_only_an_earlier_blow_shows_and_it_does_not_turn(bool beforeWarning, float? warning, bool shows)
+    {
+        var recoils = new HitRecoils(HitRecoilProfile.Ghoul);
+        recoils.Hit(1, Weapon.Blade, new Vector3(0f, 0f, -3f), 0f, beforeWarning);
+
+        var frames = Enumerable.Range(0, 20).Select(_ => recoils.Show(
+            1, Vector3.Zero, 0f, SimulationClock.SecondsPerTick, free: false, canTurn: true, dead: false, warning)).ToList();
+
+        Assert.Equal(shows, frames[0].Active);
+        Assert.Equal(shows, frames[0].Took);
+        Assert.All(frames, frame => Assert.Equal(0f, frame.Yaw));
+        // Nothing of it stays behind the pose: no turn that would still be on its way back.
+        Assert.InRange(frames.Count(frame => frame.Active), shows ? 1 : 0, shows ? 5 : 0);
+    }
+
+    [Theory]
+    [InlineData(Weapon.Club, false, 0.15f)]
+    [InlineData(Weapon.Whip, false, 0.15f)]
+    [InlineData(Weapon.Blade, false, 0.15f)]
+    [InlineData(Weapon.Blade, true, 0f)]
+    [InlineData(Weapon.HuntersAxe, true, 0f)]
+    [InlineData(Weapon.Pistol, false, 0f)]
+    public void The_pose_waits_only_for_a_swing_that_is_still_on_its_way(Weapon weapon, bool hasArrived, float lead) =>
+        Assert.Equal(lead, HitRecoils.LeadSeconds(weapon, hasArrived, 0.15f));
+
+    // The game has no tests with a window: this holds only WHERE the reaction is wired in.
+    [Fact]
+    public void The_game_throws_the_bodies_with_what_HeldBlows_shows()
+    {
+        var events = File.ReadAllText(Path.Combine(RepositoryFiles.Find("src/SilverAndAsh.Game"), "RunEvents.cs"));
+        var shown = events.IndexOf("foreach (var gameEvent in session.HeldBlows.Shown)", StringComparison.Ordinal);
+        var call = events.IndexOf("ShowRecoil(gameEvent);", StringComparison.Ordinal);
+
+        Assert.True(shown >= 0 && call > shown, "The reaction is not fed from the shown events.");
+        Assert.Equal(call, events.LastIndexOf("ShowRecoil(gameEvent);", StringComparison.Ordinal));
+        Assert.Contains("session.HeldBlows.Waits(hit)", events, StringComparison.Ordinal);
+        Assert.Contains("session.HeldBlows.CameBeforeWarning(hit)", events, StringComparison.Ordinal);
+        var ghouls = File.ReadAllText(Path.Combine(RepositoryFiles.Find("src/SilverAndAsh.Game"), "Rendering", "GhoulViews.cs"));
+        Assert.Contains("canTurn: GhoulRecoilPose.MayTurn(ghoul)", ghouls, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -289,6 +486,8 @@ public class HitReactionTests
         Assert.InRange(Vector3.Distance(carried, drawn), 0f, 0.01f);
         Assert.InRange(Vector3.Distance(without, drawn), 0.06f, 1f);
     }
+
+    private static float WorldYaw(HitReactionPlay play) => MathF.Atan2(play.Ghoul.Facing.X, play.Ghoul.Facing.Z);
 
     private static HitReactionPlay Stunned(bool strong, int wait, float from)
     {

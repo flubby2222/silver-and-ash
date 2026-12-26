@@ -20,17 +20,27 @@ public readonly record struct RecoilFrame(
 /// The hit reactions of one kind of enemy in one picture (issue #1022): a hit throws the figure into its pose in the same tick,
 /// turned to the attacker, with no fading in. Only the picture: hit bodies, damage and behaviour stay those of <c>Core</c>'s rules.
 /// An enemy that announces something (a wind-up, a screech, a spit) does not react, and a reaction that is still running when the
-/// announcement begins gives way to it within <see cref="HitRecoilProfile.ReleaseTicks"/>.
+/// announcement begins gives way to it within <see cref="HitRecoilProfile.ReleaseTicks"/>. A blow that was struck before the
+/// announcement and arrives while it runs was first: its pose shows, without a turn, and gives way like a running one.
 /// </summary>
 public sealed class HitRecoils(HitRecoilProfile profile)
 {
     private readonly Dictionary<int, State> _states = [];
 
     /// <summary>
+    /// How long the pose of a hit holds before it comes back: until the swing of a melee weapon reaches the target
+    /// (<paramref name="secondsToImpact"/>). Not at all for a shot, nor for a blow that <see cref="HeldBlows"/> held back
+    /// (<paramref name="hasArrived"/>): that one is told when it has arrived.
+    /// </summary>
+    public static float LeadSeconds(Weapon weapon, bool hasArrived, float secondsToImpact) =>
+        HitStopSettings.IsMelee(weapon) && !hasArrived ? secondsToImpact : 0f;
+
+    /// <summary>
     /// A hit on enemy <paramref name="enemyId"/> from a player standing at <paramref name="attacker"/>. The reaction starts with
     /// the next <see cref="Show"/>. <paramref name="leadSeconds"/>: how long until the swing reaches the target (melee).
+    /// <paramref name="beforeWarning"/>: it was struck before the target announced anything (<see cref="HeldBlows.CameBeforeWarning"/>).
     /// </summary>
-    public void Hit(int enemyId, Weapon weapon, Vector3 attacker, float leadSeconds)
+    public void Hit(int enemyId, Weapon weapon, Vector3 attacker, float leadSeconds, bool beforeWarning = false)
     {
         // What only burns (Cleansing Flame) pushes nothing.
         if (DamageKinds.Of(weapon) != DamageKind.Strike)
@@ -39,7 +49,7 @@ public sealed class HitRecoils(HitRecoilProfile profile)
         }
 
         var state = StateOf(enemyId);
-        state.Pending = (attacker, leadSeconds);
+        state.Pending = (attacker, leadSeconds, beforeWarning);
     }
 
     /// <summary>Call once per frame and enemy, when drawing it.</summary>
@@ -50,7 +60,9 @@ public sealed class HitRecoils(HitRecoilProfile profile)
     /// <param name="free">False while it announces something: no reaction then.</param>
     /// <param name="canTurn">False while it cannot move of its own (stunned).</param>
     /// <param name="dead">It is dead: no reaction, and it stays turned as it was.</param>
-    public RecoilFrame Show(int enemyId, Vector3 position, float worldYaw, float seconds, bool free, bool canTurn, bool dead)
+    /// <param name="warning">How far the announcement that runs now is (0..1); null: none runs, or one no blow may show over.</param>
+    public RecoilFrame Show(
+        int enemyId, Vector3 position, float worldYaw, float seconds, bool free, bool canTurn, bool dead, float? warning = null)
     {
         var state = StateOf(enemyId);
         var pending = state.Pending;
@@ -70,10 +82,12 @@ public sealed class HitRecoils(HitRecoilProfile profile)
             state.Released += ticks;
         }
 
-        var took = pending is not null && free;
-        if (pending is var (attacker, lead) && free)
+        var late = !free && warning is { } now && now < profile.LateGoneAt && pending is { BeforeWarning: true };
+        var took = pending is not null && (free || late);
+        if (pending is var (attacker, lead, _) && took)
         {
-            Start(state, position, attacker, lead, worldYaw, canTurn);
+            Start(state, position, attacker, lead, worldYaw, canTurn && !late);
+            state.Late = late;
         }
         else if (state.Released > 0f)
         {
@@ -82,12 +96,17 @@ public sealed class HitRecoils(HitRecoilProfile profile)
 
         // Giving way, the pose goes within a few ticks; a turn takes its own, longer way back: half round at once would be a jump.
         var weight = 1f - HitRecoilProfile.Smooth(state.Released / profile.ReleaseTicks);
+        if (state.Late && warning is { } done)
+        {
+            weight *= 1f - HitRecoilProfile.Smooth((done - profile.LateFadeFrom) / (profile.LateGoneAt - profile.LateFadeFrom));
+        }
+
         var yaw = state.Turn.Show(worldYaw, ticks);
-        var givenWay = state.Released > 0f && weight <= 0f;
+        var givenWay = (state.Released > 0f || state.Late) && weight <= 0f;
         if (!state.Turn.Turning && (givenWay || !state.Clock.Active))
         {
             state.Clock.Cancel();
-            state.Released = 0f;
+            (state.Released, state.Late) = (0f, false);
             return Rest(state, worldYaw, worldYaw) with { Took = took };
         }
 
@@ -144,7 +163,10 @@ public sealed class HitRecoils(HitRecoilProfile profile)
 
         public RecoilTurn Turn { get; } = new(profile);
 
-        public (Vector3 Attacker, float LeadSeconds)? Pending { get; set; }
+        public (Vector3 Attacker, float LeadSeconds, bool BeforeWarning)? Pending { get; set; }
+
+        // The pose now shown came over a warning that already ran.
+        public bool Late { get; set; }
 
         public Vector3 Away { get; set; }
 

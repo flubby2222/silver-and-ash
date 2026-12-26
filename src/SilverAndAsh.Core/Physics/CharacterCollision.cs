@@ -29,6 +29,9 @@ public static class CharacterCollision
     /// </summary>
     private const int SinglePass = 1;
 
+    /// <summary>How deep in metres a body may be pressed into a solid with open sides before the step is taken back.</summary>
+    private const float PressTolerance = 0.01f;
+
     /// <summary>Upper limit for steps per move, so absurd inputs cannot freeze the game.</summary>
     private const int MaxSteps = 1000;
 
@@ -77,6 +80,7 @@ public static class CharacterCollision
 
         for (var step = 0; step < steps; step++)
         {
+            var before = position;
             position += new Vector3(velocity.X, 0f, velocity.Z) * stepSeconds;
 
             // Bodies and boxes first, walls last: walls always win, so nobody is ever pushed into a wall.
@@ -84,9 +88,32 @@ public static class CharacterCollision
             (position, velocity) = ResolveSolidOverlaps(boxes, position, velocity, radius, height, stepHeight, SinglePass);
             (position, velocity) = ResolveSolidOverlaps(level.Solids, position, velocity, radius, height, stepHeight, SinglePass);
             (position, velocity) = ResolveOverlaps(level, position, velocity, radius, height, stepHeight);
+            if (PressedIntoOpenSolid(level, before, position, radius, height, stepHeight))
+            {
+                (position, velocity) = (before, new Vector3(0f, velocity.Y, 0f));
+            }
         }
 
         return (position, velocity);
+    }
+
+    // Walls win, so a wall can press a body into a solid with open sides that stands close to it - and out through the
+    // thin edge of a mirror of a teleporter (issue #1611). Such a step is not taken.
+    private static bool PressedIntoOpenSolid(
+        Level level, Vector3 before, Vector3 after, float radius, float height, float stepHeight)
+    {
+        for (var i = 0; i < level.Solids.Count; i++)
+        {
+            var solid = level.Solids[i];
+            if (solid.Openings.Count > 0
+                && solid.Overlaps(after, radius - PressTolerance, height, stepHeight)
+                && !solid.Overlaps(before, radius - PressTolerance, height, stepHeight))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>

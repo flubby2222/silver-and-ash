@@ -65,7 +65,7 @@ public class RifleTests
     {
         var rules = DamageRules.Standard();
 
-        Assert.Equal(new DamageResult((int)MathF.Round(Rifle.Damage * Rifle.HeadshotMultiplier), true), rules.Calculate(new Hit(Weapon.Rifle, HitZone.Head, Rifle.Damage)));
+        Assert.Equal(new DamageResult((int)MathF.Round(Rifle.Damage * Balance.Default.Player.CritDamage), true), rules.Calculate(new Hit(Weapon.Rifle, HitZone.Head, Rifle.Damage)));
         Assert.Equal(Rifle.Damage, rules.Calculate(new Hit(Weapon.Rifle, HitZone.Body, Rifle.Damage)).Amount);
         Assert.True(rules.Calculate(new Hit(Weapon.Rifle, HitZone.BossHead, Rifle.Damage)).Amount > Rifle.Damage);
     }
@@ -142,17 +142,16 @@ public class RifleTests
     }
 
     [Fact]
-    public void A_rifle_headshot_in_the_world_uses_the_rifle_s_multiplier()
+    public void A_rifle_headshot_in_the_world_does_the_crit_damage_on_the_rifle_s_damage()
     {
-        // The pistol gets no head bonus here, so a rifle shot counted as a pistol shot would show.
-        var balance = Sturdy with { Pistol = Sturdy.Pistol with { HeadshotMultiplier = 1f } };
-        var world = new GameWorld(LevelParser.Parse("P\n.\n.\nD\n."), 1, balance);
+        // The rifle does more than the pistol, so a rifle shot counted as a pistol shot would show.
+        var world = new GameWorld(LevelParser.Parse("P\n.\n.\nD\n."), 1, Sturdy);
         world.Player.Equip(0, WeaponKind.Rifle);
         AimAt(world, world.Dummies[0], BodySizes.Dummy.Height - BodySizes.Dummy.HeadHeight / 2f);
 
         world.Tick(PlayerInput.None with { Shoot = true });
 
-        var damage = (int)MathF.Round(Rifle.Damage * Rifle.HeadshotMultiplier, MidpointRounding.AwayFromZero);
+        var damage = (int)MathF.Round(Rifle.Damage * Balance.Default.Player.CritDamage, MidpointRounding.AwayFromZero);
         Assert.Contains(new DummyHit(0, damage, Critical: true), world.Events);
     }
 

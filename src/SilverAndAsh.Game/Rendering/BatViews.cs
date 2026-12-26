@@ -18,7 +18,13 @@ internal interface IBatView
     /// A hit by a player standing at <paramref name="attacker"/>, after the event of the hit (issue #1022): the reaction of the body.
     /// <paramref name="leadSeconds"/> is how long until a melee swing reaches the target.
     /// </summary>
-    void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds);
+    void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds, bool beforeWarning);
+
+    /// <summary>
+    /// The bat <paramref name="batId"/> has been killed by a blow that is still on its way (<see cref="HeldBlows.Doomed"/>): it hangs as it is
+    /// until its death comes with <see cref="OnEvent"/>. Call before <see cref="Tick"/>.
+    /// </summary>
+    void Doom(int batId);
 
     /// <summary>Once per tick of the world, after its events (issue #1482).</summary>
     void Tick(IReadOnlyList<Bat> bats);
@@ -28,9 +34,10 @@ internal interface IBatView
 
     /// <summary>
     /// Draws one bat (nothing once its body is gone), turned towards <paramref name="lookAt"/> (the player's eyes).
-    /// Call between BeginMode3D and EndMode3D.
+    /// <paramref name="healFlash"/> brightens it after a crypt warden's ring healed it (issue #1608); a hit flash and the
+    /// warning glow go first. Call between BeginMode3D and EndMode3D.
     /// </summary>
-    void Draw(Bat bat, Vector3 lookAt);
+    void Draw(Bat bat, Vector3 lookAt, float healFlash);
 }
 
 /// <summary>
@@ -70,14 +77,16 @@ internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IB
         }
     }
 
-    public void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds)
+    public void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds, bool beforeWarning)
     {
         // The hit of the bat itself came first: anything this view has not heard of is not a bat.
         if (_states.ContainsKey(hit.TargetId))
         {
-            _recoils.Hit(hit.TargetId, hit.Weapon, attacker, leadSeconds);
+            _recoils.Hit(hit.TargetId, hit.Weapon, attacker, leadSeconds, beforeWarning);
         }
     }
+
+    public void Doom(int batId) => _motion.Doom(batId, _time);
 
     public void Tick(IReadOnlyList<Bat> bats) => _motion.Tick(bats, _time);
 
@@ -95,7 +104,7 @@ internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IB
         }
     }
 
-    public void Draw(Bat bat, Vector3 lookAt)
+    public void Draw(Bat bat, Vector3 lookAt, float healFlash)
     {
         ArgumentNullException.ThrowIfNull(bat);
         if (bat.IsGone)
@@ -105,24 +114,22 @@ internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IB
         }
 
         var state = StateOf(bat.Id);
-        var toViewer = (lookAt - bat.Position) with { Y = 0f };
+        var look = _motion.Look(bat, _time);
+        var toViewer = (lookAt - look.Place) with { Y = 0f };
         var toViewerYaw = toViewer.LengthSquared() > 0.0001f ? MathF.Atan2(toViewer.X, toViewer.Z) : 0f;
 
-        // A hit flips the wings and turns it to the attacker (issue #1022).
-        var recoil = _recoils.Show(
-            bat.Id, bat.Position, toViewerYaw, _frameSeconds,
-            BatRecoilPose.Reacts(bat), canTurn: !Stun.Holds(bat.Status), bat.IsDead);
+        // A hit flips the wings and turns it to the attacker (issue #1022). Whether its death has been told: the event, not the world.
+        var recoil = BatRecoilPose.Show(_recoils, bat, look, toViewerYaw, _frameSeconds, deathTold: state.IsDead);
 
         // As the placeholder: a slight bob with the wing beat, the shiver while screeching, tumbling when dead.
-        var stance = BatMotion.StanceOf(bat);
-        var posture = _motion.Posture(bat, _time);
+        var posture = look.Posture;
         var tumble = state.IsDead ? MathF.Min(state.Tumble, 160f) : 0f;
-        var shiver = bat.State == BatState.Screeching && !state.IsDead ? MathF.Sin(_time * 90f) * 0.025f : 0f;
+        var shiver = look.Stance == BatStance.Screeching ? MathF.Sin(look.Seconds * 90f) * 0.025f : 0f;
         var angles = posture.Angles;
-        if (stance == BatStance.Screeching)
+        if (look.Stance == BatStance.Screeching)
         {
             // The wings tremble with the shiver.
-            var tremble = MathF.Sin(_time * 70f) * 6f;
+            var tremble = MathF.Sin(look.Seconds * 70f) * 6f;
             angles = angles with { InnerUp = angles.InnerUp + tremble, OuterUp = angles.OuterUp + tremble };
         }
 
@@ -137,18 +144,19 @@ internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IB
             Matrix4x4.CreateRotationX(Deg(tumble)) *
             Matrix4x4.CreateTranslation(new Vector3(shiver + posture.Side, BodySizes.Bat.Height / 2f + posture.Rise, posture.Forward) + thrown.Move) *
             Matrix4x4.CreateRotationY(recoil.Yaw) *
-            Matrix4x4.CreateTranslation(bat.ShownPosition);
+            Matrix4x4.CreateTranslation(look.Place);
         model.Rig.Pose(_turns, figure, _frames);
 
         // Before a spit it glows up red - the warning, a tint in code (the model has no red). A hit flash wins; the
         // tint of a status (the frost of Grave Chill, issue #775) gives way to both.
-        var glow = state.IsDead ? 0f : bat.SpitWindUpProgress;
+        var glow = state.IsDead ? 0f : look.Glow;
         var (tint, amount) = state.Flash > 0f ? (FlashColor, state.Flash)
             : glow > 0f ? (GlowColor, 0.25f + 0.65f * glow)
+            : healFlash > 0f ? (CryptWardenHealSignView.Tint, healFlash)
             : StatusView.Tint(StatusLooks.TintOf(bat));
         // The ring of Marked and Leech first, round the figure that is then drawn over it (issue #890).
         StatusOutlineView.Draw(
-            shader, StatusLooks.OutlineOf(bat), bat.ShownPosition + new Vector3(0f, bat.Body.Height / 2f, 0f), _frames, _shifted, shifted => model.Draw(shifted));
+            shader, StatusLooks.OutlineOf(bat), look.Place + new Vector3(0f, bat.Body.Height / 2f, 0f), _frames, _shifted, shifted => model.Draw(shifted));
         if (amount > 0f)
         {
             shader.SetFlash(tint, amount);
@@ -202,10 +210,12 @@ internal sealed class PlaceholderBatView : IBatView
     private static readonly Color GlowColor = new(255, 60, 50, 255);
 
     private readonly Dictionary<int, State> _states = [];
+    private readonly BatMotion _motion = new();
     private float _time;
 
     public void OnEvent(GameEvent gameEvent)
     {
+        _motion.OnEvent(gameEvent);
         switch (gameEvent)
         {
             case BatHit { Kind: DamageKind.Strike } hit:
@@ -218,14 +228,14 @@ internal sealed class PlaceholderBatView : IBatView
     }
 
     // The boxes have no parts to throw.
-    public void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds)
+    public void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds, bool beforeWarning)
     {
     }
 
-    // The boxes have no parts to wrap a cloak with.
-    public void Tick(IReadOnlyList<Bat> bats)
-    {
-    }
+    public void Doom(int batId) => _motion.Doom(batId, _time);
+
+    // The boxes have no parts to wrap a cloak with; they take the place and the stance.
+    public void Tick(IReadOnlyList<Bat> bats) => _motion.Tick(bats, _time);
 
     public void Update(float frameSeconds)
     {
@@ -240,7 +250,7 @@ internal sealed class PlaceholderBatView : IBatView
         }
     }
 
-    public void Draw(Bat bat, Vector3 lookAt)
+    public void Draw(Bat bat, Vector3 lookAt, float healFlash)
     {
         ArgumentNullException.ThrowIfNull(bat);
         if (bat.IsGone)
@@ -249,26 +259,27 @@ internal sealed class PlaceholderBatView : IBatView
         }
 
         var state = StateOf(bat.Id);
-        var toViewer = (lookAt - bat.Position) with { Y = 0f };
+        var look = _motion.Look(bat, _time);
+        var toViewer = (lookAt - look.Place) with { Y = 0f };
         var yaw = toViewer.LengthSquared() > 0.0001f ? MathF.Atan2(toViewer.X, toViewer.Z) : 0f;
 
         // Alive: a slight bob with the wing beat. Dead: tumbling (until it lies still, the core lets it fall).
         // Screeching: it shivers - the warning before a dive.
-        var beat = MathF.Sin(_time * WingBeatsPerSecond * 2f * MathF.PI + bat.Id);
+        var beat = MathF.Sin(look.Seconds * WingBeatsPerSecond * 2f * MathF.PI + bat.Id);
         var bob = state.IsDead ? 0f : beat * 0.04f;
         var tumble = state.IsDead ? MathF.Min(state.Tumble, 160f) : 0f;
-        var shiver = bat.State == BatState.Screeching ? MathF.Sin(_time * 90f) * 0.025f : 0f;
+        var shiver = look.Stance == BatStance.Screeching ? MathF.Sin(look.Seconds * 90f) * 0.025f : 0f;
         var body =
             Matrix4x4.CreateRotationX(Deg(tumble)) *
             Matrix4x4.CreateTranslation(shiver, 0.2f + bob, 0f) *
             Matrix4x4.CreateRotationY(yaw) *
-            Matrix4x4.CreateTranslation(bat.ShownPosition);
+            Matrix4x4.CreateTranslation(look.Place);
 
         // Before a spit it glows up red - the warning. A hit flash wins over the glow.
-        var glow = state.IsDead ? 0f : bat.SpitWindUpProgress;
+        var glow = state.IsDead ? 0f : look.Glow;
         Color Shown(Color color)
         {
-            var glowing = glow > 0f ? Blend(color, GlowColor, 0.25f + 0.65f * glow) : color;
+            var glowing = glow > 0f ? Blend(color, GlowColor, 0.25f + 0.65f * glow) : Blend(color, CryptWardenHealSignView.Tint, healFlash);
             return state.Flash > 0f ? Blend(glowing, FlashColor, state.Flash) : glowing;
         }
 
@@ -281,8 +292,8 @@ internal sealed class PlaceholderBatView : IBatView
         // Wings: hinged at the body's sides, beating up and down. Screeching: raised high and trembling.
         // Diving: swept back against the body, like dead (which is folded).
         var flap = state.IsDead ? 70f
-            : bat.State == BatState.Screeching ? -65f + MathF.Sin(_time * 70f) * 6f
-            : bat.State == BatState.Diving ? 60f
+            : look.Stance == BatStance.Screeching ? -65f + MathF.Sin(look.Seconds * 70f) * 6f
+            : look.Stance == BatStance.Diving ? 60f
             : beat * 40f;
         foreach (var side in (ReadOnlySpan<float>)[-1f, 1f])
         {

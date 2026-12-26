@@ -20,16 +20,17 @@ internal interface IGhoulView
     /// A hit by a player standing at <paramref name="attacker"/>, after the event of the hit (issue #1022): the reaction of the body.
     /// <paramref name="leadSeconds"/> is how long until a melee swing reaches the target.
     /// </summary>
-    void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds);
+    void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds, bool beforeWarning);
 
     /// <summary>Advances the animations by the real time of the last frame (<see cref="HitStop.SecondsFor"/>); the ghouls <paramref name="hold"/> holds (issue #1019) get none of it.</summary>
     void Update(HitStop hold);
 
     /// <summary>
     /// Draws one ghoul at <paramref name="shownPosition"/> in <paramref name="level"/>, whose walls its falling body keeps out of (nothing
-    /// once its body is gone), shaken by <paramref name="tremble"/> if it trembles (issue #1529). Call between BeginMode3D and EndMode3D.
+    /// once its body is gone), shaken by <paramref name="tremble"/> if it trembles (issue #1529). <paramref name="healFlash"/>
+    /// brightens it after a crypt warden's ring healed it (issue #1608); a hit flash goes first. Call between BeginMode3D and EndMode3D.
     /// </summary>
-    void Draw(Ghoul ghoul, Vector3 shownPosition, Level level, EnemyTremble tremble);
+    void Draw(Ghoul ghoul, Vector3 shownPosition, Level level, float healFlash, EnemyTremble tremble);
 
     /// <summary>
     /// The crawling of the ghoul <paramref name="ghoulId"/> as this view draws it (phase and weight), or null when the view does not
@@ -82,8 +83,9 @@ internal sealed class GhoulAnimations(bool tableGait = true)
             // A ghoul held by a hit (issue #1019) goes on with no time: its pose stands still.
             var seconds = hold.SecondsFor(id);
             state.Seconds = seconds;
+            state.StillStands = hold.Stands(id);
             state.Lunge = MathF.Max(0f, state.Lunge - seconds / LungeSeconds);
-            state.Reaction = state.Reaction.After(seconds);
+            state.Reaction = state.Reaction.After(seconds, hold.FlashSecondsFor(id));
             if (state.IsDead)
             {
                 state.Collapse = MathF.Min(1f, state.Collapse + seconds / CollapseSeconds);
@@ -134,6 +136,9 @@ internal sealed class GhoulAnimation
     /// <summary>The seconds of the last frame that count for this ghoul (0 while a hit holds it, issue #1019).</summary>
     public float Seconds { get; set; }
 
+    /// <summary>True while it is dead but the blow that killed it has not arrived in the picture (<see cref="HitStop.Stands"/>, issue #1541).</summary>
+    public bool StillStands { get; set; }
+
     /// <summary>The flash and jerk of the last hit (<see cref="HitReaction"/>, shared with the crypt warden).</summary>
     public HitReaction Reaction { get; set; }
 
@@ -161,7 +166,7 @@ internal sealed class GhoulAnimation
     /// The colour the eyes of <paramref name="ghoul"/> glow in, or null when they do not glow: while it announces a
     /// blow, the step of the blood red ramp <see cref="GhoulEyes"/> picks (issue #447).
     /// </summary>
-    public static Color? EyeGlow(Ghoul ghoul) => GhoulEyes.GlowStep(ghoul) switch
+    public Color? EyeGlow(Ghoul ghoul) => GhoulEyes.GlowStep(ghoul, StillStands) switch
     {
         // Rows of "Blutrot" in assets/palette/hauptpalette.json.
         3 => new Color(150, 20, 30, 255),
@@ -218,11 +223,11 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
         deaths.OnEvent(gameEvent);
     }
 
-    public void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds)
+    public void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds, bool beforeWarning)
     {
         if (_animations.Knows(hit.TargetId))
         {
-            _recoils.Hit(hit.TargetId, hit.Weapon, attacker, leadSeconds);
+            _recoils.Hit(hit.TargetId, hit.Weapon, attacker, leadSeconds, beforeWarning);
         }
     }
 
@@ -233,7 +238,7 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
             ? gait with { Shown = _strikes.ShownOf(ghoulId), Recoil = _reacting.GetValueOrDefault(ghoulId) }
             : null;
 
-    public void Draw(Ghoul ghoul, Vector3 shownPosition, Level level, EnemyTremble tremble)
+    public void Draw(Ghoul ghoul, Vector3 shownPosition, Level level, float healFlash, EnemyTremble tremble)
     {
         ArgumentNullException.ThrowIfNull(ghoul);
         ArgumentNullException.ThrowIfNull(tremble);
@@ -262,14 +267,14 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
         var worldYaw = MathF.Atan2(ghoul.Facing.X, ghoul.Facing.Z);
         var recoil = _recoils.Show(
             ghoul.Id, ghoul.Position, worldYaw, state.Seconds,
-            GhoulRecoilPose.Reacts(ghoul), canTurn: !Stun.Holds(ghoul.Status), ghoul.IsDead);
+            GhoulRecoilPose.Reacts(ghoul), canTurn: GhoulRecoilPose.MayTurn(ghoul), ghoul.IsDead, GhoulRecoilPose.WarningOf(ghoul));
         if (recoil.Took)
         {
             state.Reaction = state.Reaction with { Flinch = 0f };
         }
 
         // The stronger ghoul trembles instead of jerking back (issue #1529), on top of its reaction if it has one.
-        var shake = tremble.Show(ghoul, recoil.Yaw);
+        var shake = tremble.Show(ghoul, recoil.Yaw, recoil.Took);
         state.Reaction = tremble.Still(ghoul, state.Reaction);
 
         // The whole figure: the pose carries it forward, a hit jerks it back and up a little; dead without a fall of its
@@ -306,9 +311,9 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
             model.Rig.Pose(_turns, figure, _frames);
         }
 
-        // A hit flashes over the tint of a status (the frost of Grave Chill, issue #775).
-        var (colour, amount) = state.Flash > 0f
-            ? (state.FlashColor, state.Flash)
+        // A hit flashes over the brightening of a heal, and both over the tint of a status (the frost of Grave Chill, issue #775).
+        var (colour, amount) = state.Flash > 0f ? (state.FlashColor, state.Flash)
+            : healFlash > 0f ? (CryptWardenHealSignView.Tint, healFlash)
             : StatusView.Tint(StatusLooks.TintOf(ghoul));
         // The ring of Marked and Leech first, round the figure that is then drawn over it (issue #890).
         StatusOutlineView.Draw(
@@ -324,7 +329,7 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
             model.Draw(_frames);
         }
 
-        if (GhoulAnimation.EyeGlow(ghoul) is { } glow)
+        if (state.EyeGlow(ghoul) is { } glow)
         {
             // From the figure's own space to "relative to the head pivot", then with the head into the world.
             var toHead = Matrix4x4.CreateTranslation(-model.Rig.Pivots[head]) * _frames[head];
@@ -398,7 +403,7 @@ internal sealed class PlaceholderGhoulView : IGhoulView
     public void OnEvent(GameEvent gameEvent) => _animations.OnEvent(gameEvent);
 
     // The boxes have no parts to throw: they flinch as ever.
-    public void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds)
+    public void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds, bool beforeWarning)
     {
     }
 
@@ -406,7 +411,7 @@ internal sealed class PlaceholderGhoulView : IGhoulView
 
     public GhoulMotion? GaitOf(int ghoulId) => null;
 
-    public void Draw(Ghoul ghoul, Vector3 shownPosition, Level level, EnemyTremble tremble)
+    public void Draw(Ghoul ghoul, Vector3 shownPosition, Level level, float healFlash, EnemyTremble tremble)
     {
         ArgumentNullException.ThrowIfNull(ghoul);
         ArgumentNullException.ThrowIfNull(tremble);
@@ -438,7 +443,8 @@ internal sealed class PlaceholderGhoulView : IGhoulView
             Matrix4x4.CreateRotationY(yaw) *
             Matrix4x4.CreateTranslation(shownPosition + shake);
 
-        Color Shown(Color color) => state.Flash > 0f ? Blend(color, state.FlashColor, state.Flash) : color;
+        Color Shown(Color color) => state.Flash > 0f ? Blend(color, state.FlashColor, state.Flash)
+            : Blend(color, CryptWardenHealSignView.Tint, healFlash);
 
         foreach (var (size, centre, tilt, color) in BodyParts)
         {
@@ -460,7 +466,7 @@ internal sealed class PlaceholderGhoulView : IGhoulView
         }
 
         // Announcing a blow: two eyes glow blood red on the front of the head (issue #447).
-        if (GhoulAnimation.EyeGlow(ghoul) is { } glow)
+        if (state.EyeGlow(ghoul) is { } glow)
         {
             foreach (var side in (ReadOnlySpan<float>)[-1f, 1f])
             {

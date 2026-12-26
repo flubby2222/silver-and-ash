@@ -31,6 +31,14 @@ Schreibe die Befunde als Kommentar an den PR, die schwersten zuerst, getrennt na
 gh api repos/flubby2222/silver-and-ash/statuses/<sha> -f state=success -f context=review -f description="Review: keine offenen Befunde"
 ```
 
+**Das Wort `unsichtbar:`.** Ändert ein PR Darstellungs- oder Klang-Code (`src/SilverAndAsh.Game/Rendering/`, `src/SilverAndAsh.Game/Audio/`, `ScreenPainter.cs`, `WorldPainter.cs`, `src/SilverAndAsh.Core/Presentation/`), aber keine Assets, entscheidest du, ob der Mensch das Ergebnis vorher sehen muss. Beginnt deine Beschreibung mit `unsichtbar:`, lässt die Design-Sperre den PR ohne seine Abnahme durch:
+
+```
+gh api repos/flubby2222/silver-and-ash/statuses/<sha> -f state=success -f context=review -f description="unsichtbar: nur umbenannt, Bilder gleich"
+```
+
+Das schreibst du nur, wenn ein Spieler keinen Unterschied sehen oder hören kann: Umbenennen, Verschieben, Aufteilen, Kommentare, Fehlerbehandlung, Messcode, schnellere Rechnung mit gleichem Ergebnis. Belege es im Kommentar am PR, im Zweifel mit Bildern vorher und nachher. **Nicht** unsichtbar sind Farben, Größen, Lagen, Haltungen, Zeiten, Licht, Lautstärken, Texte und jede Fehlerbehebung, die man sieht, auch eine kleine und eine erwünschte. Im Zweifel lässt du das Wort weg; dann sieht es der Mensch. Dass der Autor es im PR-Text behauptet, reicht nicht. Den Status `design` setzt du nie.
+
 Nach einem neuen Commit des Autors gilt dein Status nicht mehr; prüfe die Änderung und setze ihn neu.
 
 ## Gelerntes festhalten

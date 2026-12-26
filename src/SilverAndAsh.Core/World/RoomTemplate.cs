@@ -57,7 +57,8 @@ public sealed class RoomTemplate
     /// <summary>Cells above which a bat may hover ('B').</summary>
     public IReadOnlyList<(int X, int Z)> BatSlots { get; }
 
-    /// <summary>Cells where a chest may stand ('C'); only combat rooms have them for now.</summary>
+    /// <summary>Cells where a chest may stand ('C'); Chests are placed only in treasure and secret rooms
+    /// (issue #1568); the places of combat rooms stay free for the other fixtures.</summary>
     public IReadOnlyList<(int X, int Z)> ChestSlots { get; }
 
     /// <summary>The boss's place ('T'); only the boss room has one.</summary>

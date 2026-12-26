@@ -30,6 +30,34 @@ public static class BatRecoilPose
     }
 
     /// <summary>
+    /// The reaction of <paramref name="bat"/> in this frame, drawn as <paramref name="look"/> says and turned to the eyes at
+    /// <paramref name="viewerYaw"/>. A bat that a blow on its way has killed (<see cref="BatMotion.Doom"/>) hangs as it was until its
+    /// death is told (<paramref name="deathTold"/>): a reaction it was in stands with it.
+    /// </summary>
+    public static RecoilFrame Show(HitRecoils recoils, Bat bat, in BatLook look, float viewerYaw, float seconds, bool deathTold)
+    {
+        ArgumentNullException.ThrowIfNull(recoils);
+        ArgumentNullException.ThrowIfNull(bat);
+        var hanging = bat.IsDead && !deathTold;
+        return recoils.Show(
+            bat.Id, look.Place, viewerYaw, hanging ? 0f : seconds, hanging || Reacts(bat), canTurn: !Stun.Holds(bat.Status), deathTold,
+            WarningOf(bat));
+    }
+
+    /// <summary>
+    /// How far the screech or the spit wind-up of <paramref name="bat"/> is, null without one; a blow struck before it may still show
+    /// (<see cref="HitRecoils"/>). A dive has none left to read.
+    /// </summary>
+    public static float? WarningOf(Bat bat)
+    {
+        ArgumentNullException.ThrowIfNull(bat);
+        return bat.IsDead ? null
+            : bat.State == BatState.Screeching ? bat.ScreechProgress
+            : bat.State != BatState.Diving && bat.SpitWindUpProgress > 0f ? bat.SpitWindUpProgress
+            : null;
+    }
+
+    /// <summary>
     /// Writes the turns of the parts for the posture's <paramref name="angles"/> thrown by the hit of <paramref name="frame"/>
     /// and returns how the figure is rolled and moved.
     /// </summary>

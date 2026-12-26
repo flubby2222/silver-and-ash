@@ -20,9 +20,6 @@ public static class GhoulDeathRoom
     // Every so many ticks of the fall are looked at.
     private const int Every = 3;
 
-    // The body stays this far away from the stone, in metres.
-    private const float Margin = 0.01f;
-
     /// <summary>How much of the way out is taken <paramref name="ticks"/> ticks after death, 0..1.</summary>
     public static float Share(float ticks)
     {
@@ -68,7 +65,7 @@ public static class GhoulDeathRoom
 
     /// <summary>
     /// The flat way that brings all <paramref name="points"/> out of the walls and of every solid of the level
-    /// (<see cref="Level.Solids"/>), towards <paramref name="feet"/> - where the ghoul stands, on its floor. A point over a
+    /// (<see cref="Level.Solids"/>), towards <paramref name="feet"/> - where the body stands, on its floor. A point over a
     /// solid or in its opening is free. It is pushed out of walls, columns and stairs; if a point then lies in another solid,
     /// or the feet would be pushed through one, <see cref="GhoulDeathPlace"/> looks for a place.
     /// </summary>
@@ -76,83 +73,10 @@ public static class GhoulDeathRoom
     {
         ArgumentNullException.ThrowIfNull(level);
         ArgumentNullException.ThrowIfNull(points);
-        return GhoulDeathPlace.Clear(level, feet, points, Pushed(level, new(feet.X, feet.Z), points));
+        return GhoulDeathPlace.Clear(level, feet, points, StoneWayOut.Pushed(level, new(feet.X, feet.Z), points));
     }
 
-    // The way the pushes out of walls, columns and stairs leave it, seen from above.
-    private static Vector2 Pushed(Level level, Vector2 feet, IReadOnlyList<Vector3> points)
-    {
-        var way = Vector2.Zero;
-        for (var round = 0; round < 8; round++)
-        {
-            var (deepest, step) = (0.0005f, Vector2.Zero);
-            for (var i = 0; i < points.Count; i++)
-            {
-                var needed = OutOf(level, feet, new Vector2(points[i].X, points[i].Z) + way);
-                if (needed.LengthSquared() > deepest * deepest)
-                {
-                    (deepest, step) = (needed.Length(), needed);
-                }
-            }
-
-            if (step == Vector2.Zero)
-            {
-                break;
-            }
-
-            way += step + (Vector2.Normalize(step) * Margin);
-        }
-
-        return way;
-    }
-
-    // The shortest way out of the stone a point is in, on the side of the feet; zero when it is free.
-    private static Vector2 OutOf(Level level, Vector2 feet, Vector2 point)
-    {
-        for (var i = 0; i < level.Columns.Count; i++)
-        {
-            if (Vector2.DistanceSquared(point, level.Columns[i].Centre) < Column.Radius * Column.Radius)
-            {
-                return OutOfRound(level.Columns[i].Centre, Column.Radius, feet, point);
-            }
-        }
-
-        for (var i = 0; i < level.Stairs.Count; i++)
-        {
-            if (Vector2.DistanceSquared(point, level.Stairs[i].Centre) < StairsBody.Radius * StairsBody.Radius)
-            {
-                return OutOfRound(level.Stairs[i].Centre, StairsBody.Radius, feet, point);
-            }
-        }
-
-        var (x, z) = Level.ToGrid(point.X, point.Y);
-        if (!level[x, z].IsSolid)
-        {
-            return Vector2.Zero;
-        }
-
-        // The sides of the cell that face the feet; behind a side must be no further stone, or it leads nowhere.
-        var (sideX, sideZ) = (Side(feet.X, x), Side(feet.Y, z));
-        var (freeX, freeZ) = (sideX != 0 && !level[x + sideX, z].IsSolid, sideZ != 0 && !level[x, z + sideZ].IsSolid);
-        var (wayX, wayZ) = (Way(point.X, x, sideX), Way(point.Y, z, sideZ));
-        return (freeX, freeZ) switch
-        {
-            (true, true) => MathF.Abs(wayX) < MathF.Abs(wayZ) ? new(wayX, 0f) : new(0f, wayZ),
-            (true, false) => new(wayX, 0f),
-            (false, true) => new(0f, wayZ),
-            _ => new(wayX, wayZ),
-        };
-
-        static int Side(float foot, int cell) => foot <= cell * Level.CellSize ? -1 : foot >= (cell + 1) * Level.CellSize ? 1 : 0;
-
-        static float Way(float at, int cell, int side) => side == 0 ? 0f : ((cell + (side > 0 ? 1 : 0)) * Level.CellSize) - at;
-    }
-
-    // Out of a column or a staircase: straight away from its middle on the side of the feet.
-    private static Vector2 OutOfRound(Vector2 centre, float radius, Vector2 feet, Vector2 point)
-    {
-        var (off, away) = (point - centre, Vector2.Normalize(feet - centre));
-        var along = Vector2.Dot(off, away);
-        return away * (MathF.Sqrt((radius * radius) - off.LengthSquared() + (along * along)) - along);
-    }
+    // The same for points in runs (issue #1633): the crypt warden has too many to work all of them out.
+    internal static Vector2 WayOut(Level level, Vector3 feet, PointRuns runs) =>
+        GhoulDeathPlace.Clear(level, feet, runs, StoneWayOut.Pushed(level, new(feet.X, feet.Z), runs));
 }

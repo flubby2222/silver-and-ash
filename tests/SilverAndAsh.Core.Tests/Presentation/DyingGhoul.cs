@@ -128,7 +128,7 @@ internal sealed class DyingGhoul
         return deepest * 1000f;
     }
 
-    private static float Depth(Level level, Vector3 point) => MathF.Max(DepthInWallOrRound(level, point), DepthInPortal(level, point));
+    internal static float Depth(Level level, Vector3 point) => MathF.Max(DepthInWallOrRound(level, point), DepthInPortal(level, point));
 
     // In the stone of a portal: the shortest flat way - tried in 16 directions, 5 mm by 5 mm - to where is neither its stone
     // nor a wall. A point over its stone or between it is not in it.

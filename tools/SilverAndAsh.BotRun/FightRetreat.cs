@@ -48,8 +48,12 @@ internal static class FightRetreat
 
     private const int Directions = 16;
 
-    /// <summary>The unit direction to step in, or null when no direction is free.</summary>
-    public static Vector2? Choose(Vector2 from, IReadOnlyList<Foe> foes, Func<Vector2, bool> isFree, Vector2? previous = null)
+    /// <summary>
+    /// The unit direction to step in, or null when no direction is free. With <paramref name="openness"/> (how open a spot
+    /// is) the way that does not end in a corner is better (issue #1514).
+    /// </summary>
+    public static Vector2? Choose(
+        Vector2 from, IReadOnlyList<Foe> foes, Func<Vector2, bool> isFree, Vector2? previous = null, Func<Vector2, float>? openness = null)
     {
         var away = AwayFrom(from, foes);
         Vector2? best = null;
@@ -67,6 +71,7 @@ internal static class FightRetreat
             var score = Score(from, end, Vector2.Dot(direction, away), foes);
             score += isFree(from + (direction * FarStep)) ? OpenBonus : 0f;
             score += previous is { } before ? KeepHeading * Vector2.Dot(direction, before) : 0f;
+            score += openness is null ? 0f : FightEvasion.OpennessWeight * openness(end);
             if (score > bestScore)
             {
                 bestScore = score;
@@ -104,6 +109,11 @@ internal static class FightRetreat
     private static float SegmentDistance(Vector2 a, Vector2 b, Vector2 point)
     {
         var line = b - a;
+        if (line.LengthSquared() < 0.0001f)
+        {
+            return Vector2.Distance(point, a); // Standing still.
+        }
+
         var t = Math.Clamp(Vector2.Dot(point - a, line) / line.LengthSquared(), 0f, 1f);
         return Vector2.Distance(point, a + (line * t));
     }

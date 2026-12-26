@@ -40,9 +40,19 @@ public class WorldTickTraceTests
     // longer breaks it off. With the buffer at 0 the trace gives the checksum from before, byte for byte.
     // Changed on purpose in #977: the blade's cone is 60 instead of 90 degrees, so the bot hits less; with seed 495 it no longer
     // took up dropped silver in the run, so the seed is 498 (the bot reaches every phase again) and the checksum is new.
-    private const string HallChecksum = "12170EBE56A34BBFA8D0CEA4B4FA1BA4C85D1A41FB211ED113BE0FEB62B39C7C";
+    // Changed on purpose in #1015: Core tells about a multi-kill (MultiKill), so the event stands in the trace. With this one
+    // event not added the trace gives the checksum from before, byte for byte.
+    // Changed on purpose in #1593: the combo of both hands counts and tells about it (ComboCounted, ComboTierReached,
+    // ComboEnded, ComboKill). With these four events left out of the trace it gives the checksum from before, byte for byte.
+    // Changed on purpose in #1573: ghoul and bat notice a player from 19 m instead of 12 and 15, so nobody in sight stands
+    // idle. With the old sight ranges seed 498 gives the checksum from before (3677A92C...), byte for byte. With the new
+    // ones the bot kills no ghoul with seed 498; the next seed, 499, reaches every phase again.
+    // Changed on purpose in #1086: a charged blow can stagger the enemy it hits, which then stands for a moment
+    // (EnemyStaggered). With a chance of 0 for every blow the trace gives the checksum from before (336CBB54...), byte
+    // for byte.
+    private const string HallChecksum = "2C74EBB5619EC7F2FC10C9CF5631BAB9B4B90290EAE7AB8B2533CD707C160304";
 
-    private const int Seed = 498;
+    private const int Seed = 499;
 
     [Fact]
     public void A_bot_run_in_a_hall_full_of_enemies_gives_the_same_trace_as_before()

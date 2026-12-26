@@ -16,6 +16,7 @@ public static class BoonTexts
         Boon.Health => "VITALITY",
         Boon.Damage => "STRENGTH",
         Boon.Experience => "WISDOM",
+        Boon.CritDamage => "PRECISION",
         _ => throw new ArgumentOutOfRangeException(nameof(boon), boon, "Unknown boon."),
     };
 
@@ -26,6 +27,7 @@ public static class BoonTexts
         Boon.Health => "max health",
         Boon.Damage => "damage",
         Boon.Experience => "experience",
+        Boon.CritDamage => "crit damage",
         _ => throw new ArgumentOutOfRangeException(nameof(boon), boon, "Unknown boon."),
     };
 
@@ -39,6 +41,7 @@ public static class BoonTexts
             Boon.StaminaRegen => Percent(boons.StaminaRegen * count),
             Boon.Damage => Percent(boons.Damage * count),
             Boon.Experience => Percent(boons.Experience * count),
+            Boon.CritDamage => Percent(boons.CritDamage * count),
             _ => throw new ArgumentOutOfRangeException(nameof(boon), boon, "Unknown boon."),
         };
     }

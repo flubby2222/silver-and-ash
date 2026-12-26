@@ -160,13 +160,11 @@ internal sealed class DoorView : IDisposable
             {
                 DrawCrackedWall(door, turn, centre, size.Y, depth, surfaces, textures);
             }
-            else if (_models.TryGetValue(DoorPose.ModelKind(door.Kind), out var model)
-                && DoorFrameLook.Fits(door.Kind, door.Cells.Count)
-                && Frames(door, surfaces, textures) is ({ } front, { } back))
+            else if (Loaded(door, surfaces, textures) is var (model, front, back))
             {
                 // The model stands once on the floor in the middle of the doorway, in its frame - the boss portal
                 // (issue #568) across both cells of the boss door.
-                var place = turn * Matrix4x4.CreateTranslation(centre.X, door.BoxMin.Y, centre.Z);
+                var place = Place(door);
                 DrawModel(model, door, place);
                 DrawFrame(front, back, place);
             }
@@ -181,6 +179,59 @@ internal sealed class DoorView : IDisposable
             }
         }
     }
+
+    /// <summary>
+    /// Puts into <paramref name="drawn"/> the triangles <see cref="Draw"/> shows of the model and the frame of
+    /// <paramref name="door"/>, where they stand now - for the marks of hits (issue #1569). Nothing for a placeholder
+    /// and for a cracked wall.
+    /// </summary>
+    public void AddDrawn(Door door, SurfaceVariants surfaces, LevelTextures textures, DrawnSurface drawn)
+    {
+        if (door.Kind == DoorKind.Cracked || Loaded(door, surfaces, textures) is not var (model, front, back))
+        {
+            return;
+        }
+
+        var place = Place(door);
+        var parts = DoorPose.Parts(door.Kind);
+        var frames = Pose(model, door, place);
+        for (var i = 0; i < parts.Count; i++)
+        {
+            if (parts[i].Name != DoorPose.Lock || DoorPose.ShowsLock(door.Kind, door.IsOpen))
+            {
+                Add(drawn, model, i, frames[i], moves: true);
+            }
+        }
+
+        _turns.AsSpan(0, DoorFrameLook.Parts.Count).Fill(Matrix4x4.Identity);
+        var stone = _frames.AsSpan(0, DoorFrameLook.Parts.Count);
+        front.Rig.Pose(_turns.AsSpan(0, DoorFrameLook.Parts.Count), place, stone);
+        Add(drawn, front, FrameFront, stone[FrameFront], moves: false);
+        back.Rig.Pose(_turns.AsSpan(0, DoorFrameLook.Parts.Count), place, stone);
+        Add(drawn, back, FrameBack, stone[FrameBack], moves: false);
+    }
+
+    /// <summary>Puts part <paramref name="index"/> of <paramref name="model"/> at <paramref name="frame"/> into <paramref name="drawn"/>.</summary>
+    internal static void Add(DrawnSurface drawn, TexturedModel model, int index, Matrix4x4 frame, bool moves)
+    {
+        var (positions, indices) = model.Geometry(index);
+        drawn.Add(positions, indices.Select(corner => (int)corner), frame, moves);
+    }
+
+    // Where a door's model and frame stand: on the floor in the middle of its doorway, turned into its wall.
+    private static Matrix4x4 Place(Door door)
+    {
+        var centre = (door.BoxMin + door.BoxMax) / 2f;
+        return Matrix4x4.CreateRotationY(DoorPose.Yaw(door.Side)) * Matrix4x4.CreateTranslation(centre.X, door.BoxMin.Y, centre.Z);
+    }
+
+    // The model of the door and the frame of each face, or null: then the door is the placeholder.
+    private (TexturedModel Model, TexturedModel Front, TexturedModel Back)? Loaded(Door door, SurfaceVariants surfaces, LevelTextures textures) =>
+        _models.TryGetValue(DoorPose.ModelKind(door.Kind), out var model)
+        && DoorFrameLook.Fits(door.Kind, door.Cells.Count)
+        && Frames(door, surfaces, textures) is ({ } front, { } back)
+            ? (model, front, back)
+            : null;
 
     /// <summary>
     /// Draws the stone frame of a door of <paramref name="kind"/> on its own - without leaves - in the doorway cell
@@ -306,13 +357,21 @@ internal sealed class DoorView : IDisposable
         throw new ArgumentException($"The door frame has no part '{part}'.", nameof(part));
     }
 
+    // The frames of the parts of the door model, its leaves swung as far as the door says.
+    private Span<Matrix4x4> Pose(TexturedModel model, Door door, Matrix4x4 place)
+    {
+        var count = DoorPose.Parts(door.Kind).Count;
+        var turns = _turns.AsSpan(0, count);
+        var frames = _frames.AsSpan(0, count);
+        DoorPose.Turns(door.Kind, door.OpenFraction, door.OpenedFromLowSide, turns);
+        model.Rig.Pose(turns, place, frames);
+        return frames;
+    }
+
     private void DrawModel(TexturedModel model, Door door, Matrix4x4 place)
     {
         var parts = DoorPose.Parts(door.Kind);
-        var turns = _turns.AsSpan(0, parts.Count);
-        var frames = _frames.AsSpan(0, parts.Count);
-        DoorPose.Turns(door.Kind, door.OpenFraction, door.OpenedFromLowSide, turns);
-        model.Rig.Pose(turns, place, frames);
+        var frames = Pose(model, door, place);
         for (var i = 0; i < parts.Count; i++)
         {
             if (parts[i].Name == DoorPose.Lock && !DoorPose.ShowsLock(door.Kind, door.IsOpen))

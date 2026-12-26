@@ -80,12 +80,14 @@ public sealed class EnemyTremble(TrembleBalance balance)
     /// <summary>
     /// How far to move the figure of <paramref name="ghoul"/> in this frame, drawn facing <paramref name="shownYaw"/> (radians
     /// about the up axis); zero for the ordinary ghoul and a dead one. Call once per frame and ghoul, when drawing it.
+    /// <paramref name="reactionTook"/>: the hit reaction took a hit in this frame (<see cref="RecoilFrame.Took"/>) - also over a
+    /// wind-up, when the blow was struck before it.
     /// </summary>
-    public Vector3 Show(Ghoul ghoul, float shownYaw)
+    public Vector3 Show(Ghoul ghoul, float shownYaw, bool reactionTook = false)
     {
         ArgumentNullException.ThrowIfNull(ghoul);
         var offset = Trembles(ghoul)
-            ? Offset(ghoul.Id, new Vector3(MathF.Sin(shownYaw), 0f, MathF.Cos(shownYaw)), Amplitude(ghoul.Id, step => step.Ghoul), GhoulRecoilPose.Reacts(ghoul))
+            ? Offset(ghoul.Id, new Vector3(MathF.Sin(shownYaw), 0f, MathF.Cos(shownYaw)), Amplitude(ghoul.Id, step => step.Ghoul), reactionTook || GhoulRecoilPose.Reacts(ghoul))
             : Vector3.Zero;
         _shown[ghoul.Id] = offset;
         return offset;
