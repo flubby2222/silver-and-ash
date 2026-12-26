@@ -34,6 +34,26 @@ internal sealed class RunEvents
     /// <summary>Which part of the run the music follows (issue #552): the level, the boss fight, the merchant.</summary>
     public RunMusic Music { get; } = new();
 
+    // The body of a hit enemy reacts (issue #1022), turned to the player who hit it - whoever that is. After the event of the
+    // hit itself, which both views hear first (TargetHitBy follows it). It gets the events of HeldBlows: a blow of the axe or the
+    // blade throws the body when it arrives, not in the tick of the swing.
+    private void ShowRecoil(GameEvent gameEvent)
+    {
+        if (gameEvent is not TargetHitBy hit
+            || session.GameWorld.Players.FirstOrDefault(player => player.Id == hit.PlayerId) is not { } attacker)
+        {
+            return;
+        }
+
+        var lead = HitRecoils.LeadSeconds(
+            hit.Weapon,
+            session.HeldBlows.Waits(hit),
+            HitStop.SecondsToImpact(attacker.Melee, attacker.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick));
+        var beforeWarning = session.HeldBlows.CameBeforeWarning(hit);
+        session.GhoulView.OnHit(hit, attacker.Position, lead, beforeWarning);
+        session.BatView.OnHit(hit, attacker.Position, lead, beforeWarning);
+    }
+
     // Events must be read after EVERY tick - the next tick clears them. `worldWentOn` is false for a tick the world
     // stood still in (the Esc menu): then nothing flew, and the ways of what flies stay as they are.
     public void Read(bool worldWentOn = true)
@@ -151,6 +171,7 @@ internal sealed class RunEvents
             session.WardenReactions.OnEvent(gameEvent);
             session.GormView.OnEvent(gameEvent);
             session.BatView.OnEvent(gameEvent);
+            ShowRecoil(gameEvent);
             session.ScreenEffects.OnEvent(gameEvent);
             session.Notices.OnEvent(gameEvent);
             if (gameEvent is AttackDeflected)

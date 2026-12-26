@@ -14,6 +14,8 @@ using SilverAndAsh.Core.World;
 //   dotnet run --project tools/SilverAndAsh.BotRun -c Release -- seeds --seeds 1..1000
 //   dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --seeds 1..6 --weapon whip  -> a mortal fight to Gorm (issue #803)
 //   dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --room all --seeds 1..5     -> each fight room three ways (issue #1404)
+//   dotnet run --project tools/SilverAndAsh.BotRun -c Release -- furnished --seeds 1..1000 --parallel 2 -> halls with props (issue #1509)
+//   dotnet run --project tools/SilverAndAsh.BotRun -c Release -- hunt --seeds 1..50 --parallel 2   -> a hunt round a teleporter (issue #1509)
 //   dotnet run --project tools/SilverAndAsh.BotRun -c Release -- all                                -> everything but "fight"
 // Exit code: 0 = no findings, 1 = findings, 2 = wrong arguments or the tool itself failed, 3 = assets/balance.json gave
 // a warning (nothing was played, issue #688).
@@ -21,8 +23,10 @@ using SilverAndAsh.Core.World;
 // The modes, in the order "all" plays them: see BotModes.cs.
 var stuck = new HangingEnemies();
 var fight = new FightMode();
-var modes = BotModes.Create(stuck, fight);
-var usage = $"Usage: <{string.Join('|', modes.Select(m => m.Name))}|all> [--seeds FROM..TO] [--weapon NAMES (fight only)] [--both-hands (fight only)] [--repo FOLDER]\n" + FightOptions.Usage;
+var furnished = new FurnishedMode();
+var hunt = new HuntMode();
+var modes = BotModes.Create(stuck, fight, furnished, hunt);
+var usage = $"Usage: <{string.Join('|', modes.Select(m => m.Name))}|all> [--seeds FROM..TO] [--weapon NAMES (fight only)] [--both-hands (fight only)] [--repo FOLDER]\n" + FightOptions.Usage + "\n" + FurnishedOptions.Usage + "\n" + HuntOptions.Usage;
 
 if (args.Length == 0 || args[0] is "--help" or "-h")
 {
@@ -71,6 +75,22 @@ for (var i = 1; i < args.Length; i++)
         case "--both-hands":
             fight.BothHands = true;
             break;
+        case var name when HuntOptions.Claims(mode, name):
+            if (HuntOptions.Read(hunt, mode, args, ref i) is { } bad)
+            {
+                Console.Error.WriteLine(bad);
+                return 2;
+            }
+
+            break;
+        case var name when FurnishedOptions.Claims(mode, name):
+            if (FurnishedOptions.Read(furnished, mode, args, ref i) is { } wrong)
+            {
+                Console.Error.WriteLine(wrong);
+                return 2;
+            }
+
+            break;
         case var name when i + 1 < args.Length && FightOptions.ByName.TryGetValue(name, out var apply):
             fightOption ??= name;
             if (apply(fight, args[++i]) is { } error)
@@ -112,7 +132,9 @@ if (fight.Rooms.Load(Path.Combine(repo, "assets", "rooms")) is { } noRoom)
     Console.Error.WriteLine(noRoom);
     return 2;
 }
-var zero = new LevelZero(RoomTemplateParser.LoadAll(Path.Combine(repo, "assets", "rooms")));
+var templates = RoomTemplateParser.LoadAll(Path.Combine(repo, "assets", "rooms"));
+var zero = new LevelZero(templates);
+hunt.Load(templates);
 var report = new Report();
 foreach (var current in chosen)
 {
@@ -137,7 +159,7 @@ foreach (var current in chosen)
     current.After?.Invoke(report);
 }
 
-report.Print(mode, from, to);
+report.Print(mode, furnished.Hall is null ? $"seeds {from}..{to}" : "the one hall of --hall");
 return report.Findings == 0 ? 0 : 1;
 
 // The balancing of assets/balance.json, or null (exit code 3) if reading it gave a warning (issue #688): the loader

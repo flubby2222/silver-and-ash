@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Globalization;
 
 namespace SilverAndAsh.Core.World;
 
@@ -14,12 +15,16 @@ namespace SilverAndAsh.Core.World;
 /// 'T' is the boss's place (only in the boss room, at most one). 'G' and 'B' mark places for enemies (not in treasure
 /// and secret rooms; no longer used for spawning), 'C' places for a chest (only in combat,
 /// treasure and secret rooms; treasure and secret rooms need at least one), 'P' the player start (only in the start room).
-/// Training dummies ('D') are not allowed in rooms. The ceiling height comes from the kind of room.
+/// Training dummies ('D') are not allowed in rooms. The ceiling height comes from the kind of room, unless the file
+/// names its own above the first row: <c>ceiling: 4.5</c> (metres, issue #1405).
 /// Full description: docs/level-format.md.
 /// </summary>
 public static class RoomTemplateParser
 {
     private const string AllowedSymbols = "'#', ' ', '.', '+', 'P', '1', '2', '3', '_', 'G', 'B', 'C', 'T'";
+
+    // A line with this sign above the rows is a setting of the room, never a row: rows have no colon.
+    private const char SettingSign = ':';
 
     /// <summary>
     /// Reads every template below <paramref name="directory"/>. Each sub-folder names the kind of room
@@ -53,8 +58,9 @@ public static class RoomTemplateParser
     /// <summary>
     /// Reads one template of kind <paramref name="kind"/> from <paramref name="text"/>.
     /// <paramref name="name"/> (e.g. "combat/pillars.txt") appears in error messages.
-    /// The steps run in a fixed order, and the first problem found is the one reported: the cells from the top left,
-    /// row by row, then what the whole room needs (chest, player start), the edge, the door slots, the floor.
+    /// The steps run in a fixed order, and the first problem found is the one reported: the settings above the rows,
+    /// then the cells from the top left, row by row, then what the whole room needs (chest, player start), the edge, the
+    /// door slots, the floor.
     /// </summary>
     public static RoomTemplate Parse(string text, RoomKind kind, string name)
     {
@@ -62,22 +68,114 @@ public static class RoomTemplateParser
         ArgumentNullException.ThrowIfNull(name);
 
         var lines = SplitLines(text);
-        if (lines.Count == 0)
+        var settings = ReadSettings(lines, kind, name);
+        var rows = lines.Skip(settings.Lines).ToList();
+        if (rows.Count == 0)
         {
             throw new LevelFormatException(name, 0, "The room is empty.");
         }
 
-        var scan = new RoomScan(name, kind, lines.Max(line => line.Length), lines.Count);
-        ScanCells(scan, lines);
+        var scan = new RoomScan(name, kind, rows.Max(line => line.Length), rows.Count, settings.Lines, settings.Ceiling);
+        CheckNoSettingsAmongRows(scan, rows);
+        ScanCells(scan, rows);
         CheckRequiredPlaces(scan);
-        CheckEdgeIsClosed(scan.Cells, name);
+        CheckEdgeIsClosed(scan);
 
-        var doorSlots = scan.DoorCells.Select(cell => ToDoorSlot(scan.Cells, cell, kind, name)).ToList();
+        var doorSlots = scan.DoorCells.Select(cell => ToDoorSlot(scan, cell)).ToList();
         CheckDoorCount(scan, doorSlots.Count);
-        CheckFloorIsConnected(scan.Cells, name);
+        CheckFloorIsConnected(scan);
 
         return new RoomTemplate(
-            name, kind, scan.Cells, doorSlots, scan.GhoulSlots, scan.BatSlots, scan.ChestSlots, scan.PlayerStart, scan.BossSlots);
+            name, kind, scan.Cells, scan.Ceiling, doorSlots, scan.GhoulSlots, scan.BatSlots, scan.ChestSlots, scan.PlayerStart,
+            scan.BossSlots);
+    }
+
+    // The settings above the first row, one per line; blank lines around them are not rows.
+    private static RoomSettings ReadSettings(List<string> lines, RoomKind kind, string name)
+    {
+        var settings = new RoomSettings { Ceiling = RoomTemplate.CeilingFor(kind) };
+        var named = new HashSet<string>(StringComparer.Ordinal);
+        while (NextWrittenLine(lines, settings.Lines) is { } next && lines[next].Contains(SettingSign))
+        {
+            var line = lines[next];
+            var number = next + 1;
+            var sign = line.IndexOf(SettingSign, StringComparison.Ordinal);
+            var key = line[..sign].Trim();
+            if (!SettingReaders.TryGetValue(key, out var readSetting))
+            {
+                throw new LevelFormatException(
+                    name, number, $"Unknown setting '{key}'. Allowed: {string.Join(", ", SettingReaders.Keys.Select(known => $"'{known}'"))}.");
+            }
+
+            if (!named.Add(key))
+            {
+                throw new LevelFormatException(name, number, $"Second '{key}' line; name it only once.");
+            }
+
+            readSetting(settings, line[(sign + 1)..].Trim(), kind, problem => new LevelFormatException(name, number, problem));
+            settings.Lines = number;
+        }
+
+        if (settings.Lines > 0)
+        {
+            settings.Lines = NextWrittenLine(lines, settings.Lines) ?? lines.Count;
+        }
+
+        return settings;
+    }
+
+    // The index of the first line from start on that is not blank, or null.
+    private static int? NextWrittenLine(List<string> lines, int start)
+    {
+        for (var index = start; index < lines.Count; index++)
+        {
+            if (!string.IsNullOrWhiteSpace(lines[index]))
+            {
+                return index;
+            }
+        }
+
+        return null;
+    }
+
+    // What each setting does when it is read. A new setting is a new entry and a new method.
+    private static readonly ImmutableDictionary<string, Action<RoomSettings, string, RoomKind, Func<string, LevelFormatException>>> SettingReaders =
+        new Dictionary<string, Action<RoomSettings, string, RoomKind, Func<string, LevelFormatException>>>(StringComparer.Ordinal)
+        {
+            ["ceiling"] = ReadCeiling,
+        }.ToImmutableDictionary(StringComparer.Ordinal);
+
+    // The ceiling height in metres, written with a point.
+    private static void ReadCeiling(RoomSettings settings, string value, RoomKind kind, Func<string, LevelFormatException> error)
+    {
+        const NumberStyles Style = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
+        if (!float.TryParse(value, Style, CultureInfo.InvariantCulture, out var metres) || !float.IsFinite(metres))
+        {
+            throw error($"'{value}' is no ceiling height; write metres with a point, e.g. 'ceiling: 4.5'.");
+        }
+
+        var lowest = RoomTemplate.MinCeilingFor(kind);
+        if (metres < lowest || metres > RoomTemplate.MaxCeilingHeight)
+        {
+            throw error(string.Create(
+                CultureInfo.InvariantCulture,
+                $"A ceiling of {metres} m is not allowed in a {kind.ToString().ToLowerInvariant()} room: between {lowest} m and {RoomTemplate.MaxCeilingHeight} m."));
+        }
+
+        settings.Ceiling = metres;
+    }
+
+    // A setting below the first row would be read as a row and fail with a puzzling "unknown symbol".
+    private static void CheckNoSettingsAmongRows(RoomScan scan, List<string> rows)
+    {
+        for (var z = 0; z < rows.Count; z++)
+        {
+            if (rows[z].Contains(SettingSign))
+            {
+                throw new LevelFormatException(
+                    scan.Name, scan.LineOf(z), "A setting like 'ceiling: 4.5' must stand above the first row of the room.");
+            }
+        }
     }
 
     // The lines of the text without the blank ones at the end.
@@ -125,7 +223,7 @@ public static class RoomTemplateParser
 
         return floor is { } height
             ? new Cell(false, height, scan.Ceiling)
-            : throw Error(scan.Name, x, z, $"Unknown symbol '{symbol}' in column {x + 1}. Allowed: {AllowedSymbols}.");
+            : throw Error(scan, x, z, $"Unknown symbol '{symbol}' in column {x + 1}. Allowed: {AllowedSymbols}.");
     }
 
     // What each symbol that marks a place does when it is read. A new kind of place is a new entry and a new method.
@@ -158,7 +256,7 @@ public static class RoomTemplateParser
     {
         if (scan.Kind.IsHoard())
         {
-            throw Error(scan.Name, x, z, $"A {scan.Kind.ToString().ToLowerInvariant()} room has no enemies - no '{symbol}' (column {x + 1}).");
+            throw Error(scan, x, z, $"A {scan.Kind.ToString().ToLowerInvariant()} room has no enemies - no '{symbol}' (column {x + 1}).");
         }
     }
 
@@ -166,7 +264,7 @@ public static class RoomTemplateParser
     {
         if (scan.Kind != RoomKind.Combat && !scan.Kind.IsHoard())
         {
-            throw Error(scan.Name, x, z, $"Only combat, treasure and secret rooms may have a chest place 'C' (column {x + 1}).");
+            throw Error(scan, x, z, $"Only combat, treasure and secret rooms may have a chest place 'C' (column {x + 1}).");
         }
 
         scan.ChestSlots.Add((x, z));
@@ -176,12 +274,12 @@ public static class RoomTemplateParser
     {
         if (scan.Kind != RoomKind.Boss)
         {
-            throw Error(scan.Name, x, z, $"Only the boss room may have a place for the boss 'T' (column {x + 1}).");
+            throw Error(scan, x, z, $"Only the boss room may have a place for the boss 'T' (column {x + 1}).");
         }
 
         if (scan.BossSlots.Count > 0)
         {
-            throw Error(scan.Name, x, z, $"Second boss place 'T' in column {x + 1}.");
+            throw Error(scan, x, z, $"Second boss place 'T' in column {x + 1}.");
         }
 
         scan.BossSlots.Add((x, z));
@@ -191,12 +289,12 @@ public static class RoomTemplateParser
     {
         if (scan.Kind != RoomKind.Start)
         {
-            throw Error(scan.Name, x, z, $"Only the start room may have a player start 'P' (column {x + 1}).");
+            throw Error(scan, x, z, $"Only the start room may have a player start 'P' (column {x + 1}).");
         }
 
         if (scan.PlayerStart is not null)
         {
-            throw Error(scan.Name, x, z, $"Second player start 'P' in column {x + 1}.");
+            throw Error(scan, x, z, $"Second player start 'P' in column {x + 1}.");
         }
 
         scan.PlayerStart = (x, z);
@@ -230,8 +328,9 @@ public static class RoomTemplateParser
         }
     }
 
-    private static DoorSlot ToDoorSlot(Cell[,] cells, (int X, int Z) cell, RoomKind kind, string name)
+    private static DoorSlot ToDoorSlot(RoomScan scan, (int X, int Z) cell)
     {
+        var (cells, kind) = (scan.Cells, scan.Kind);
         var (x, z) = cell;
         var lastX = cells.GetLength(0) - 1;
         var lastZ = cells.GetLength(1) - 1;
@@ -240,12 +339,12 @@ public static class RoomTemplateParser
 
         if (onWestOrEast && onNorthOrSouth)
         {
-            throw Error(name, x, z, $"Door slot '+' in column {x + 1} sits in a corner; a door needs a side.");
+            throw Error(scan, x, z, $"Door slot '+' in column {x + 1} sits in a corner; a door needs a side.");
         }
 
         if (!onWestOrEast && !onNorthOrSouth)
         {
-            throw Error(name, x, z, $"Door slot '+' in column {x + 1} is not on the edge of the room.");
+            throw Error(scan, x, z, $"Door slot '+' in column {x + 1} is not on the edge of the room.");
         }
 
         var (side, behindX, behindZ) =
@@ -256,7 +355,7 @@ public static class RoomTemplateParser
 
         if (cells[behindX, behindZ].IsSolid)
         {
-            throw Error(name, x, z, $"The cell behind door slot '+' in column {x + 1} must be floor.");
+            throw Error(scan, x, z, $"The cell behind door slot '+' in column {x + 1} must be floor.");
         }
 
         // In a room you never walk in right along a side wall: the cells left and right behind the door are floor
@@ -265,15 +364,16 @@ public static class RoomTemplateParser
         if (kind != RoomKind.Corridor
             && (cells[behindX - besideX, behindZ - besideZ].IsSolid || cells[behindX + besideX, behindZ + besideZ].IsSolid))
         {
-            throw Error(name, x, z, $"The cells beside the floor behind door slot '+' in column {x + 1} must be floor, too - a door may not sit flush with a side wall.");
+            throw Error(scan, x, z, $"The cells beside the floor behind door slot '+' in column {x + 1} must be floor, too - a door may not sit flush with a side wall.");
         }
 
         return new DoorSlot(x, z, side);
     }
 
     // The outer ring is wall or door slot: rooms never open onto the outside, and joined rooms meet wall on wall.
-    private static void CheckEdgeIsClosed(Cell[,] cells, string name)
+    private static void CheckEdgeIsClosed(RoomScan scan)
     {
+        var cells = scan.Cells;
         var lastX = cells.GetLength(0) - 1;
         var lastZ = cells.GetLength(1) - 1;
         for (var z = 0; z <= lastZ; z++)
@@ -282,15 +382,16 @@ public static class RoomTemplateParser
             {
                 if ((x == 0 || x == lastX || z == 0 || z == lastZ) && !cells[x, z].IsSolid)
                 {
-                    throw Error(name, x, z, $"Floor on the edge of the room in column {x + 1}; the edge must be wall or a door slot '+'.");
+                    throw Error(scan, x, z, $"Floor on the edge of the room in column {x + 1}; the edge must be wall or a door slot '+'.");
                 }
             }
         }
     }
 
     // Every walkable cell must be reachable from every other one, or enemies and loot could end up out of reach.
-    private static void CheckFloorIsConnected(Cell[,] cells, string name)
+    private static void CheckFloorIsConnected(RoomScan scan)
     {
+        var cells = scan.Cells;
         var width = cells.GetLength(0);
         var depth = cells.GetLength(1);
         var floorCells = new List<(int X, int Z)>();
@@ -330,16 +431,27 @@ public static class RoomTemplateParser
         foreach (var cut in floorCells.Where(cell => !reached.Contains(cell)).Take(1))
         {
             throw Error(
-                name, cut.X, cut.Z, $"The floor is not connected: column {cut.X + 1} can't be reached from the rest.");
+                scan, cut.X, cut.Z, $"The floor is not connected: column {cut.X + 1} can't be reached from the rest.");
         }
     }
 
-    private static LevelFormatException Error(string name, int x, int z, string problem) =>
-        new(name, z + 1, problem);
+    private static LevelFormatException Error(RoomScan scan, int x, int z, string problem) =>
+        new(scan.Name, scan.LineOf(z), problem);
+
+    // What the settings above the rows say, and how many lines of the file they take.
+    private sealed class RoomSettings
+    {
+        public float Ceiling { get; set; }
+
+        public int Lines { get; set; }
+    }
 
     // What Parse has read so far.
-    private sealed class RoomScan(string name, RoomKind kind, int width, int depth)
+    private sealed class RoomScan(string name, RoomKind kind, int width, int depth, int linesAbove, float ceiling)
     {
+        // The line in the file (1-based) of row z, counted below the settings.
+        public int LineOf(int z) => linesAbove + z + 1;
+
         public string Name { get; } = name;
 
         public RoomKind Kind { get; } = kind;
@@ -348,7 +460,7 @@ public static class RoomTemplateParser
 
         public int Depth { get; } = depth;
 
-        public float Ceiling { get; } = RoomTemplate.CeilingFor(kind);
+        public float Ceiling { get; } = ceiling;
 
         public Cell[,] Cells { get; } = new Cell[width, depth];
 
