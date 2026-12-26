@@ -269,7 +269,7 @@ Auch über 10 000 Seeds hat keine Ebene null Wächter (6362 mit einem, 3638 mit 
 
 Kein Tod in diesen Räumen kam zuletzt vom Wächter. Die Räume sind zu schaffen, dauern aber etwa doppelt so lang. Ganze Läufe (Seeds 1..6), vorher → nachher: Klinge 3/6 → 3/6, Pistole 5/6 → 6/6, Axt 5/6 → 6/6, Peitsche 6/6 → 6/6, Armbrust 6/6 → 6/6, Gewehr 5/6 → 5/6; eine der Niederlagen mit der Klinge endet am Lichtring eines Wächters.
 
-**Offen (Vorschlag, nicht geändert):** Die Heilung durch Fläschchen steigt um 25 %, deutlich über 10 %. `drops.cryptWardenVialsMax` 3 → 1 (immer genau ein Fläschchen) ergäbe 8,43 Fläschchen (+7,5 %), 3 → 2 ergäbe 9,11 (+16 %); beides gerechnet, nicht gemessen.
+**Entscheidung des Menschen (26.12.2026): „Immer genau eins“.** Mit 1 bis 3 Fläschchen wäre die Heilung durch Fläschchen um 25 % gestiegen. `drops.cryptWardenVialsMin` und `.cryptWardenVialsMax` stehen jetzt beide auf 1. Neu gemessen (1000 Seeds, gleicher Report): **8,43 Fläschchen / 253 geheilte Leben** statt 9,78 / 293, gegenüber vorher (7,84 / 235) +8 %; alle anderen Zeilen der Tabelle bleiben. Die Bot-Zahlen oben stammen noch aus dem Stand mit 1 bis 3 Fläschchen.
 
 #### `runs.log`
 
