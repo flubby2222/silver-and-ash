@@ -32,7 +32,7 @@ public class RoomFittingsPlacementTests
     private const float OnWick = 0.06f;
 
     // The parts of the floor that carry its joints.
-    private static readonly string[] Patches = ["weg_", "boden_bruch", "boden_nass", "boden_grab", "pfuetze_"];
+    private static readonly string[] Patches = ["weg_", "boden_bruch", "boden_nass", "boden_grab"];
 
     /// <summary>Every way a room can lie: not or once mirrored, then turned.</summary>
     public static TheoryData<bool, int> Ways => new()
@@ -185,7 +185,7 @@ public class RoomFittingsPlacementTests
         var hall = HallLying(mirrored, turns);
         var surfaces = SurfaceVariants.For(hall);
         var patches = hall.Fittings.Models.Where(model => Patches.Any(name => model.Model.StartsWith(name, StringComparison.Ordinal))).ToList();
-        Assert.Equal(15, patches.Count);
+        Assert.Equal(12, patches.Count); // The damp stains in the middle and at the collapse are layers now, no models (issue #1545).
 
         foreach (var patch in patches)
         {
@@ -407,6 +407,69 @@ public class RoomFittingsPlacementTests
                 var foot = Vector3.Transform(single.Foot, flame.Placement);
                 Assert.True(wicks.Min(wick => Vector3.Distance(wick, foot)) < OnWick, $"{foot} is on no candle");
             });
+        });
+    }
+
+    [Theory]
+    [MemberData(nameof(Ways))]
+    public void A_streak_runs_on_a_wall_of_its_side_and_soot_above_its_flame(bool mirrored, int turns)
+    {
+        var hall = HallLying(mirrored, turns);
+        var streaks = hall.Level.Layers().Where(layer => SurfaceLayer.IsStreak(layer.Kind)).ToList();
+        var flames = hall.Fittings.Models.Where(model => model.Kind == FittedModelKind.Flame).ToList();
+
+        Assert.Equal(8, streaks.Count(streak => streak.Kind == SurfaceLayerKind.Water));
+        Assert.Equal(8, streaks.Count(streak => streak.Kind == SurfaceLayerKind.Soot));
+        Assert.All(streaks, streak =>
+        {
+            // The way the picture reckons with, a hand's breadth to both sides of the wall's face.
+            var (front, along) = SurfaceLayerLook.Facing(streak.Side!.Value);
+            var out0 = new Vector3(front.X, 0f, front.Y) * 0.1f;
+            Assert.False(hall.Level.CellAt(streak.Position + out0).IsSolid, $"{streak} looks into the wall.");
+            Assert.True(hall.Level.CellAt(streak.Position - out0).IsSolid, $"{streak} has no wall behind it.");
+
+            // Its flame burns below, in the same line up the wall.
+            Assert.True(streak.Kind == SurfaceLayerKind.Water || flames.Any(flame =>
+                    flame.Position.Y < streak.Position.Y && TestKit.FlatDistance(flame.Position, streak.Position) < 0.6f
+                    && MathF.Abs(Vector2.Dot(new Vector2(flame.Position.X - streak.Position.X, flame.Position.Z - streak.Position.Z), along)) < Near),
+                $"{streak} is above no flame.");
+        });
+    }
+
+    [Theory]
+    [MemberData(nameof(Ways))]
+    public void Moss_earth_and_damp_lie_at_the_same_pieces_whichever_way_the_hall_lies(bool mirrored, int turns)
+    {
+        var straight = Measures(HallLying(false, 0));
+        Assert.Equal(18 + 18, straight.Count); // The 18 places of moss and earth of the plan, and 18 stains.
+        Assert.Equal(straight, Measures(HallLying(mirrored, turns)));
+
+        // What stands nearest and how far off, and how far it is to the three nearest pieces on the floor together.
+        static List<string> Measures(GeneratedLevel hall) =>
+        [
+            .. hall.Level.Layers().Where(layer => !SurfaceLayer.IsStreak(layer.Kind)).Select(layer =>
+            {
+                var near = hall.Fittings.Models.Select(model => (model.Model, Away: TestKit.FlatDistance(model.Position, layer.Position))).OrderBy(each => each.Away).ToList();
+                return $"{layer.Kind} {layer.Position.Y:0.00} {layer.Reach} {layer.Strength} {layer.HeightWeight} {near[0].Away:0.0} {near.Take(12).Sum(each => each.Away):0}";
+            }),
+        ];
+    }
+
+    [Theory]
+    [MemberData(nameof(Ways))]
+    public void Every_layer_of_the_hall_counts_in_the_cell_it_lies_in(bool mirrored, int turns)
+    {
+        // The picture takes only so many layers per cell (SurfaceLayerGrid): one too many, and a stain would be missing.
+        var level = HallLying(mirrored, turns).Level;
+        var grid = SurfaceLayerGrid.Of(level);
+        var gorm = level.BossPositions.Single();
+
+        Assert.All(grid.Layers.Select((layer, number) => (layer, number)), each =>
+        {
+            // A place on a wall face or in a corner lies in the cell before it.
+            var toward = Vector3.Normalize((gorm - each.layer.Position) with { Y = 0f });
+            var (x, z) = Level.ToGrid(each.layer.Position.X + (toward.X * 0.02f), each.layer.Position.Z + (toward.Z * 0.02f));
+            Assert.Contains(each.number, SurfaceLayer.IsStreak(each.layer.Kind) ? grid.StreaksAt(x, z) : grid.PatchesAt(x, z));
         });
     }
 

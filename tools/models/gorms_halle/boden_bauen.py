@@ -2,8 +2,8 @@
 
   weg_1 .. weg_6      abgetretene Platten vom Tor (16, 2) zu Gorm (15, 25): heller, Fugen zugetreten, einzelne Risse
   boden_bruch(_b)     vor dem Einsturz: gesprungene, verkantete Platten ueber dunkler Erde
-  pfuetze_*, boden_nass(_b)   feuchte Flecken (seit Runde 6 kein stehendes Wasser): in der Mitte unter zwei tropfenden Schlusssteinen (liegt auf dem Weg, 7 mm), am Einsturz,
-                      am steinernen Abfluss und unter dem Wasserlauf bei z 5
+  boden_nass(_b)      feuchte Flecken am steinernen Abfluss und unter dem Wasserlauf bei z 5
+  pfuetze_*           feuchte Flecken der Probe in der Mitte und am Einsturz; im Spiel liegen dort Schichten (ALS_SCHICHT)
   schlussstein_nass   feuchte Haut ueber dem Schlussstein, von dem es tropft
   boden_grab(_b)      Grabplatte, Kopf nach -x: ein lesbares Kreuz / glatt getreten und gesprungen
   boden_splitter      Steinsplitter und zwei Knochensplitter
@@ -356,9 +356,13 @@ STUECKE.update({
     "boden_splitter": splitter, "boden_stroh": stroh, "schlussstein_nass": None})
 
 
+# Im Spiel sind diese Flecken Schichten (Zeilen "damp" in great-hall.fittings, #1545). Die Modelle baut nur, wer sie beim Namen nennt.
+ALS_SCHICHT = ("pfuetze_mitte", "pfuetze_vorn", "pfuetze_einsturz")
+
+
 def main():
     global BODEN
-    for name in sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else STUECKE:
+    for name in sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [s for s in STUECKE if s not in ALS_SCHICHT]:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         BODEN = KB.wandkachel(os.path.join(W.TEXTURES, "catacomb_floor_d.png"), PALETTE["Stein"])
         if name == "schlussstein_nass":

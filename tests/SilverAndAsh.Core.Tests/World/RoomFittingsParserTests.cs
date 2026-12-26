@@ -63,6 +63,27 @@ public class RoomFittingsParserTests
         Assert.Equal(pieces, fittings.Groups.Select(group => Assert.Single(group.Pieces)));
     }
 
+    [Theory]
+    [InlineData("moss", SurfaceLayerKind.Moss)]
+    [InlineData("earth", SurfaceLayerKind.Earth)]
+    [InlineData("damp", SurfaceLayerKind.Damp)]
+    public void Every_kind_that_lies_round_a_place_has_its_word(string word, SurfaceLayerKind kind)
+    {
+        var layer = Assert.IsType<FittedLayer>(Assert.Single(Assert.Single(Read($"{word} 3 0 5  1.5 0.5 1.4").Groups).Pieces)).Layer;
+
+        Assert.Equal(SurfaceLayer.Round(kind, new Vector3(3f, 0f, 5f), 1.5f, 0.5f, 1.4f), layer);
+    }
+
+    [Theory]
+    [InlineData("soot", SurfaceLayerKind.Soot)]
+    [InlineData("water", SurfaceLayerKind.Water)]
+    public void Every_kind_that_runs_on_a_wall_has_its_word(string word, SurfaceLayerKind kind)
+    {
+        var layer = Assert.IsType<FittedLayer>(Assert.Single(Assert.Single(Read($"{word} 2 1 5 west 1 0.5").Groups).Pieces)).Layer;
+
+        Assert.Equal(SurfaceLayer.OnWall(kind, new Vector3(2f, 1f, 5f), RoomSide.West, 1f, 0.5f), layer);
+    }
+
     [Fact]
     public void A_group_holds_what_stands_between_its_lines()
     {

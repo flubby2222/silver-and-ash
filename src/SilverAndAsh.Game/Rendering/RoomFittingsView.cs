@@ -95,15 +95,15 @@ internal sealed class RoomFittingsView : IDisposable
         }
     }
 
-    // Each model once, all parts of its file - of stone (FittedModelKind.Stone) and as a thing apart: the layers on the
-    // stone will need to know which it is (issue #1585, part 2).
+    // Each model once, all parts of its file - as stone (FittedModelKind.Stone), which carries moss, earth, soot and water,
+    // and as a thing apart, which stays clean.
     private TexturedModel? Model(FittedModel placed)
     {
         var key = (placed.Model, IsStone: placed.Kind == FittedModelKind.Stone);
         if (!_models.TryGetValue(key, out var model))
         {
             var path = Path.Combine(_directory, $"{placed.Model}.glb");
-            _models[key] = model = PartsOf(path) is { } parts ? TexturedModel.TryLoad(path, parts, _log) : null;
+            _models[key] = model = PartsOf(path) is { } parts ? TexturedModel.TryLoad(path, parts, _log, stone: key.IsStone) : null;
         }
 
         return model;

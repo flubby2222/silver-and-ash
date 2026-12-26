@@ -167,13 +167,29 @@ model boden_bruch 27 0 20 0
 model boden_bruch_b 28 0 17 0
 prop boden_splitter 25.3 0 18.4 20
 prop boden_splitter 21.4 0 28.7 200
-# Damp. Two key stones over the middle aisle drip: a wet skin on the stone, the stain on the worn path below it.
+# Damp. Two key stones over the middle aisle drip: a wet skin on the stone, the stains on the worn path below it
+# (x, height, z, reach, strength; a stain ends at about four fifths of its reach).
 model schlussstein_nass 16 4.25 12 0
 model schlussstein_nass 16 4.25 20 0
-model pfuetze_mitte 16 0 12 0
-model pfuetze_vorn 16 0 20 0
+damp 15.95 0 12.0  0.71 1
+damp 16.3 0 11.5  0.46 1
+damp 15.6 0 12.6  0.35 1
+damp 16.6 0 12.55  0.16 1
+damp 16.35 0 12.95  0.12 1
+damp 15.35 0 11.4  0.12 1
+damp 16.72 0 12.1  0.09 1
+damp 15.75 0 20.0  0.36 1
+damp 16.15 0 19.8  0.37 1
+damp 16.45 0 20.1  0.27 1
+damp 16.1 0 20.4  0.16 1
+damp 15.42 0 19.55  0.14 1
+damp 16.66 0 19.6  0.11 1
+damp 15.6 0 20.6  0.09 1
 # The wet side: what runs down the wall gathers at the drain and in front of the collapse.
-model pfuetze_einsturz 27 0 22 0
+damp 27.1 0 21.9  0.64 1
+damp 26.7 0 22.3  0.38 1
+damp 27.6 0 22.5  0.16 1
+damp 26.45 0 21.6  0.13 1
 model boden_nass 29 0 23 0
 model boden_nass_b 29 0 5 0
 # Graves in the floor before the kept wall, splinters before the ones broken open

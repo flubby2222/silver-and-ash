@@ -33,6 +33,7 @@ public static class RoomFittingsParser
         ["light"] = ReadLight,
         ["moss"] = (reading, words) => ReadRound(reading, words, SurfaceLayerKind.Moss),
         ["earth"] = (reading, words) => ReadRound(reading, words, SurfaceLayerKind.Earth),
+        ["damp"] = (reading, words) => ReadRound(reading, words, SurfaceLayerKind.Damp),
         ["soot"] = (reading, words) => ReadStreak(reading, words, SurfaceLayerKind.Soot),
         ["water"] = (reading, words) => ReadStreak(reading, words, SurfaceLayerKind.Water),
     };

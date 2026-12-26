@@ -73,7 +73,7 @@ public class WeaponPaletteTests
         + "chest|portcullis|shock_wave|"
         // The fittings of Gorm's hall (issue #1585).
         + "feuerschale|gebein|kerzengruppe|kugelkette|prop_(eimer|fass|kerzenstaender|stuhl_broken|urne)|sarg|schalen_konsole|schlussstein|"
-        + "schlussstein_nass|tonkrug|(boden|einsturz|flammen|gewoelbe|graeber|kaempfer|pfuetze|truemmer|wand_ketten|weg)_[a-z0-9_]+|"
+        + "schlussstein_nass|tonkrug|(boden|einsturz|flammen|gewoelbe|graeber|kaempfer|truemmer|wand_ketten|weg)_[a-z0-9_]+|"
         + "(ceiling_arch|column|cracked_wall|crossbow_skeleton|crypt_warden|door|item|munition|phiole|"
         + "portcullis|schluessel|silber|stairs_spiral|teleporter|wall|warden|well_of_sirius)_[a-z0-9_]+)\\.glb$");
 
