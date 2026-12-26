@@ -57,15 +57,15 @@ public static class BodySizes
         /// <summary>Height of his body in metres - almost twice the player.</summary>
         public const float Height = 3.2f;
 
-        /// <summary>The top part of this height (metres) is his head ...</summary>
+        /// <summary>Standing in his rest, the top part of this height (metres) is where his head is drawn ...</summary>
         public const float HeadHeight = 0.6f;
 
-        /// <summary>... this wide (metres, side to side), at the front.</summary>
+        /// <summary>... this wide (metres, side to side), at the front. Hits count by the head body below, not by these two.</summary>
         public const float HeadWidth = 0.7f;
 
         /// <summary>
-        /// While he attacks with hammer, chain or hook or roars his head leaves the top of his round body (issues #1249,
-        /// #1534, #1548): a shot body of this radius and height (metres; the drawn head of assets/models/gorm.glb) goes with it.
+        /// His drawn head reaches out of his round body, walking and in every attack (issues #1249, #1534, #1548, #1562,
+        /// #1683): a shot body of this radius and height (metres; the drawn head of assets/models/gorm.glb) goes with it.
         /// </summary>
         public const float AttackHeadRadius = 0.38f;
 

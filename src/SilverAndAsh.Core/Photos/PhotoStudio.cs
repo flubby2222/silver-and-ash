@@ -204,18 +204,26 @@ public sealed class PhotoStudio
     /// Level 0 with the player in the boss room after the fight (issue #300): Gorm is dead before the first tick, so the
     /// room is cleared on the first tick and the spiral staircase begins to rise in its middle, as in the game. The
     /// player stands on the floor cell nearest to <paramref name="metres"/> from the foot of the staircase that sees its
-    /// middle, looking there (half its height above the floor).
+    /// middle, looking there (half its height above the floor). <paramref name="ceiling"/>: the ceiling of the boss room
+    /// instead of its template's (issue #1405).
     /// </summary>
     public GameWorld AfterGorm(float metres) => AfterGorm(metres, Balance);
 
+    /// <summary>As <see cref="AfterGorm(float)"/>, under a boss room ceiling at <paramref name="ceiling"/>.</summary>
+    public GameWorld AfterGorm(float metres, float ceiling) => AfterGorm(metres, Balance, ceiling);
+
     /// <summary>As <see cref="AfterGorm(float)"/>, in a world with other balancing values.</summary>
-    public GameWorld AfterGorm(float metres, Balance balance)
+    public GameWorld AfterGorm(float metres, Balance balance, float ceiling = RoomTemplate.RoomCeilingHeight)
     {
         var (generated, room) = FirstRoom(RoomKind.Boss);
+        generated = generated with
+        {
+            Level = generated.Level.WithCells(room.FloorCells.Select(cell => (cell.X, cell.Z, generated.Level[cell.X, cell.Z] with { CeilingHeight = ceiling }))),
+        };
         var level = generated.Level;
         var (stairsX, stairsZ) = Stairs.CellIn(room.FloorCells);
         var foot = level.CellCenter(stairsX, stairsZ);
-        var middle = foot + new Vector3(0f, Stairs.Height / 2f, 0f);
+        var middle = foot + new Vector3(0f, ceiling / 2f, 0f);
         var cell = BestPlace(level, room, middle, cell => MathF.Abs(Vector3.Distance(level.CellCenter(cell.X, cell.Z), foot) - metres));
 
         var world = World(generated, cell, balance);
@@ -739,6 +747,29 @@ public sealed class PhotoStudio
             ? Enumerable.Range(Seed, SeedsToTry).Select(WithBossGateInCombatRoom).FirstOrDefault(world => world is not null && BossGateInCombatRoom(world))
                 ?? throw new InvalidOperationException("No seed has a combat room with enemies in front of the antechamber.")
             : StartRun();
+        OnStartTeleporterWithAllFound(world);
+        if (sealBossGate)
+        {
+            BossGateRoom(world)!.Seal();
+        }
+
+        return world;
+    }
+
+    /// <summary>
+    /// As <see cref="AtStartTeleporter"/> with nothing sealed, on the level of <paramref name="seed"/>: seeds whose
+    /// teleporters stand so that their names once covered each other or the legend (issue #1606).
+    /// </summary>
+    public GameWorld AtStartTeleporterOfSeed(int seed)
+    {
+        var world = _levelZero.NewRun(seed, Balance);
+        OnStartTeleporterWithAllFound(world);
+        return world;
+    }
+
+    // Every room on the map, every teleporter found, the player on the one in the start hall.
+    private static void OnStartTeleporterWithAllFound(GameWorld world)
+    {
         foreach (var room in world.Rooms)
         {
             room.Discover();
@@ -749,14 +780,7 @@ public sealed class PhotoStudio
             teleporter.Unlock();
         }
 
-        var start = world.Teleporters.First(teleporter => teleporter.Plan.Site == TeleporterSite.Start);
-        world.Player.PlaceAt(start.Position);
-        if (sealBossGate)
-        {
-            BossGateRoom(world)!.Seal();
-        }
-
-        return world;
+        world.Player.PlaceAt(world.Teleporters.First(teleporter => teleporter.Plan.Site == TeleporterSite.Start).Position);
     }
 
     private static bool BossGateInCombatRoom(GameWorld world) => BossGateRoom(world) is { Kind: RoomKind.Combat, WaveCount: > 0 };
@@ -806,9 +830,13 @@ public sealed class PhotoStudio
     /// (2 m each, so 6 m by default, at most 5 cells) in front of the player, who looks at its middle (issue #245).
     /// <paramref name="sideways"/>: the wall runs North/South and the passage along X (the door model turned a quarter).
     /// <paramref name="open"/>: the door is opened by the player before the first tick - its leaves swing away from them
-    /// while the scene's ticks run.
+    /// while the scene's ticks run. <paramref name="fromBehind"/>: seen from the room behind the door, 4 m from it - for
+    /// an iron door the treasure room (issue #1574); it is still opened from the front.
+    /// <paramref name="ceilings"/>: the ceiling before the door and behind it (issue #1405); the doorway keeps its own.
     /// </summary>
-    public GameWorld DoorHall(DoorKind kind, bool sideways = false, bool open = false, int cells = 3, bool grate = false)
+    public GameWorld DoorHall(
+        DoorKind kind, bool sideways = false, bool open = false, int cells = 3, bool grate = false, bool fromBehind = false,
+        (float Near, float Far)? ceilings = null)
     {
         const int Width = 9;
         const int Depth = 10;
@@ -847,6 +875,16 @@ public sealed class PhotoStudio
             .SelectMany(cx => Enumerable.Range(0, parsed.Depth).Select(cz => (X: cx, Z: cz)))
             .Where(cell => !parsed[cell.X, cell.Z].IsSolid && parsed[cell.X, cell.Z].CeilingHeight < high)
             .Select(cell => (cell.X, cell.Z, parsed[cell.X, cell.Z] with { CeilingHeight = high })));
+        if (ceilings is { } two)
+        {
+            level = level.WithCells(
+                from cx in Enumerable.Range(0, level.Width)
+                from cz in Enumerable.Range(0, level.Depth)
+                let row = sideways ? cx : cz
+                where !level[cx, cz].IsSolid && row != DoorRow
+                select (cx, cz, level[cx, cz] with { CeilingHeight = row < DoorRow ? two.Near : two.Far }));
+        }
+
         var world = new GameWorld(level, Seed, Balance, doors);
         var door = world.Doors[0];
         var doorMiddle = (door.BoxMin + door.BoxMax) / 2f;
@@ -872,6 +910,12 @@ public sealed class PhotoStudio
             world.Player.PlaceAt(start);
         }
 
+        if (fromBehind)
+        {
+            var (behindX, behindZ) = sideways ? (DoorRow + 2, Middle) : (Middle, DoorRow + 2);
+            world.Player.PlaceAt(world.Level.CellCenter(behindX, behindZ));
+        }
+
         Face(world.Player, doorMiddle);
         return world;
     }
@@ -887,19 +931,61 @@ public sealed class PhotoStudio
         var generated = _levelZero.Build(seed, Balance);
         var plan = generated.Doors.FirstOrDefault(door => door.Kind == kind)
             ?? throw new InvalidOperationException($"Level 0 with seed {seed} has no {kind} door.");
+        var place = PlaceBefore(generated, plan, [2, 3, -2, -3])
+            ?? throw new InvalidOperationException($"No place before the first {kind} door of level 0 with seed {seed}.");
+        return LookingAt(generated, plan, place);
+    }
+
+    /// <summary>
+    /// Level 0 with the player before an iron door without a padlock as the generator placed it (issue #1574): the first
+    /// one without a grate, from seed <see cref="Seed"/> on, with a place 4 to 6 m away on both sides. The player stands in the corridor,
+    /// or in the treasure room behind the door with <paramref name="fromTreasureRoom"/>, and has opened it with
+    /// <paramref name="open"/> (its leaf still has to swing).
+    /// </summary>
+    /// <exception cref="InvalidOperationException">If no seed gives such a door.</exception>
+    public GameWorld BeforeIronDoor(bool fromTreasureRoom, bool open)
+    {
+        for (var seed = Seed; seed < Seed + SeedsToTry; seed++)
+        {
+            var generated = _levelZero.Build(seed, Balance);
+            foreach (var plan in generated.Doors.Where(door => door.Kind == DoorKind.Iron && !door.HasGrate))
+            {
+                // Side points to the room behind the door, for an iron door the treasure room.
+                var into = plan.Side is RoomSide.East or RoomSide.South ? 1 : -1;
+                if (PlaceBefore(generated, plan, [-2 * into, -3 * into]) is { } corridor && PlaceBefore(generated, plan, [2 * into, 3 * into]) is { } treasure)
+                {
+                    var world = LookingAt(generated, plan, fromTreasureRoom ? treasure : corridor);
+                    if (open)
+                    {
+                        world.Doors.First(door => door.X == plan.X && door.Z == plan.Z).Open(world.Player.Position);
+                    }
+
+                    return world;
+                }
+            }
+        }
+
+        throw new InvalidOperationException($"No iron door with a place on both sides in {SeedsToTry} seeds.");
+    }
+
+    // The first floor cell, `steps` cells along the passage of the door, that sees it.
+    private static (int X, int Z)? PlaceBefore(GeneratedLevel generated, LevelDoor plan, int[] steps)
+    {
         var level = generated.Level;
         var target = level.CellCenter(plan.X, plan.Z) + new Vector3(0f, LookHeight, 0f);
         var alongX = plan.Side is RoomSide.East or RoomSide.West;
         var eye = new Vector3(0f, BodySizes.Player.EyeHeight, 0f);
-        var place = new[] { 2, 3, -2, -3 }
+        return steps
             .Select(step => alongX ? (X: plan.X + step, Z: plan.Z) : (X: plan.X, Z: plan.Z + step))
             .Where(cell => cell.X >= 0 && cell.Z >= 0 && cell.X < level.Width && cell.Z < level.Depth && !level[cell.X, cell.Z].IsSolid)
             .Where(cell => !generated.Doors.Any(door => door.Cells.Contains((cell.X, cell.Z))))
             .Where(cell => LineOfSight.IsClear(level, level.CellCenter(cell.X, cell.Z) + eye, target))
             .Select(cell => ((int X, int Z)?)cell)
-            .FirstOrDefault()
-            ?? throw new InvalidOperationException($"No place before the first {kind} door of level 0 with seed {seed}.");
+            .FirstOrDefault();
+    }
 
+    private GameWorld LookingAt(GeneratedLevel generated, LevelDoor plan, (int X, int Z) place)
+    {
         var world = World(generated, place);
         var door = world.Doors.First(door => door.X == plan.X && door.Z == plan.Z);
         Face(world.Player, (door.BoxMin + door.BoxMax) / 2f);

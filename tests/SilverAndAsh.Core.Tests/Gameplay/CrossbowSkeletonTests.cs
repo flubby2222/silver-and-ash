@@ -50,6 +50,9 @@ public class CrossbowSkeletonTests
 
         public List<GameEvent> Events { get; } = [];
 
+        /// <summary>What stands in the way besides the players: other enemies.</summary>
+        public List<CylinderBody> Others { get; } = [];
+
         public float Distance => Players.Where(player => !player.IsDead).Min(player => FlatDistance(player.Position, Skeleton.Position));
 
         /// <summary>One tick; the player <paramref name="pursuer"/> walks straight at the skeleton as fast as a player can, up to <paramref name="upTo"/> metres.</summary>
@@ -66,7 +69,7 @@ public class CrossbowSkeletonTests
             }
 
             var now = new List<GameEvent>();
-            Skeleton.Act(Level, Players, Players.Select(player => player.Body).ToList(), now);
+            Skeleton.Act(Level, Players, [.. Players.Select(player => player.Body), .. Others], now);
             Skeleton.Tick(now);
             Events.AddRange(now);
             return now;
@@ -484,6 +487,161 @@ public class CrossbowSkeletonTests
         }
 
         Assert.Equal(WindUpTicks, ticks);
+    }
+
+    // While it takes aim it looks where the player stood; only for the last moment it follows him once more.
+    [Theory]
+    [InlineData(1.2f)]
+    [InlineData(-1.2f)]
+    public void Just_before_the_shot_its_crossbow_follows_a_player_who_stepped_aside(float aside)
+    {
+        var stage = new Stage(Hall(), new Vector3(20f, 0f, 20f), new Vector3(20f, 0f, 12f));
+        stage.Until(CrossbowSkeletonState.Announcing);
+        for (var tick = 0; tick < 10; tick++)
+        {
+            stage.Tick();
+        }
+
+        var aimed = stage.Skeleton.Facing;
+        stage.Players[0].PlaceAt(new Vector3(20f + aside, 0f, 12f));
+        while (stage.Skeleton.StateTicks < WindUpTicks - CrossbowSkeletonGait.AimFollow - 1)
+        {
+            stage.Tick();
+        }
+
+        Assert.True(Degrees(aimed, stage.Skeleton.Facing) < 0.5f, "It followed him too early.");
+        while (!stage.Tick().Any(e => e is CrossbowSkeletonShot))
+        {
+        }
+
+        Assert.True(Degrees(aimed, stage.Players[0].Position - stage.Skeleton.Position) > 5f, "He did not step aside far enough to tell.");
+        Assert.InRange(Degrees(stage.Skeleton.Facing, stage.Players[0].Position - stage.Skeleton.Position), 0f, 1.5f);
+    }
+
+    // The angles jump from 180 to -180 degrees where it looks along -Z: across that it turns the short way too.
+    [Theory]
+    [InlineData(170f, -170f)]
+    [InlineData(-170f, 170f)]
+    public void It_turns_the_short_way_round(float from, float to)
+    {
+        var at = new Vector3(20f, 0f, 20f);
+        var stage = new Stage(Hall(), at, at + (Along(from) * 8f));
+        stage.Tick();
+        stage.Players[0].PlaceAt(at + (Along(to) * 8f));
+        var turned = 0f;
+        for (var tick = 0; tick < 60; tick++)
+        {
+            var before = stage.Skeleton.Facing;
+            stage.Tick();
+            turned += Degrees(before, stage.Skeleton.Facing);
+        }
+
+        Assert.InRange(Degrees(Along(to), stage.Skeleton.Facing), 0f, 6f);
+
+        // It swings a little too far and back; the long way round would be 340 degrees.
+        Assert.InRange(turned, 14f, 60f);
+    }
+
+    private static float Degrees(Vector3 one, Vector3 other) =>
+        MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(one with { Y = 0f }), Vector3.Normalize(other with { Y = 0f })), -1f, 1f)) * 180f / MathF.PI;
+
+    private static Vector3 Along(float degrees) => new(MathF.Sin(degrees * MathF.PI / 180f), 0f, MathF.Cos(degrees * MathF.PI / 180f));
+
+    // It is on its way up to a far player when one comes near. It turns round without coming to a stop; then it runs.
+    [Fact]
+    public void Surprised_while_it_walks_it_changes_to_running_steps()
+    {
+        var stage = new Stage(Hall(), new Vector3(20f, 0f, 30f), new Vector3(20f, 0f, 30f - Values.ApproachRange - 2f));
+        while (stage.Skeleton.GaitTicks < 40)
+        {
+            stage.Tick();
+        }
+
+        Assert.False(stage.Skeleton.IsRunning);
+        stage.Players[0].PlaceAt(stage.Skeleton.Position - new Vector3(0f, 0f, 4f));
+        stage.Until(CrossbowSkeletonState.Evading, 3);
+        while (stage.Skeleton.StateTicks <= CrossbowSkeletonGait.TurnBeforeRun)
+        {
+            stage.Tick();
+            Assert.True(stage.Skeleton.GaitTicks > 0, "It stopped before it ran - the test would prove nothing.");
+        }
+
+        stage.Events.Clear();
+        for (var tick = 0; tick < 2 * CrossbowSkeletonGait.RunPeriod; tick++)
+        {
+            stage.Tick();
+            Assert.True(stage.Skeleton.IsRunning, $"It still walks in tick {tick} of its flight.");
+        }
+
+        var steps = stage.Events.OfType<CrossbowSkeletonStepped>().ToList();
+        Assert.NotEmpty(steps);
+        Assert.All(steps, step => Assert.True(step.Running));
+    }
+
+    [Fact]
+    public void A_heavy_blow_pushes_it_away_and_its_spanning_waits_meanwhile()
+    {
+        var stage = new Stage(Hall(), new Vector3(20f, 0f, 20f), new Vector3(20f, 0f, 12f));
+        stage.Until(CrossbowSkeletonState.Announcing);
+        stage.Tick();
+        var (from, spanned) = (stage.Skeleton.Position, stage.Skeleton.StateTicks);
+        stage.Skeleton.Knockback.Blow(Vector3.UnitZ, 1f, 0.2f);
+        var ticks = stage.Skeleton.Knockback.TicksLeft;
+        for (var tick = 0; tick < ticks; tick++)
+        {
+            stage.Tick();
+        }
+
+        Assert.False(stage.Skeleton.Knockback.IsActive);
+        Assert.Equal(Values.KnockbackFactor, stage.Skeleton.Position.Z - from.Z, 2);
+        Assert.Equal((CrossbowSkeletonState.Announcing, spanned), (stage.Skeleton.State, stage.Skeleton.StateTicks));
+    }
+
+    // Issue #334: a wall between the two, so it never sees who hits it (a knife that bounced, a flame).
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_hit_wakes_it_even_if_it_has_seen_nobody(bool hit)
+    {
+        var level = Hall(8, 12, (x, z) => z == 6 && x < 7 ? '#' : '.');
+        var stage = new Stage(level, level.CellCenter(2, 9), level.CellCenter(2, 2));
+        for (var tick = 0; tick < 60; tick++)
+        {
+            stage.Tick();
+        }
+
+        Assert.Equal(CrossbowSkeletonState.Lurking, stage.Skeleton.State);
+        if (hit)
+        {
+            stage.Skeleton.TakeDamage(1, stage.Events);
+        }
+
+        for (var tick = 0; tick < 900 && !stage.Events.Any(e => e is CrossbowSkeletonShot); tick++)
+        {
+            stage.Tick();
+        }
+
+        Assert.Equal(hit, stage.Events.Any(e => e is CrossbowSkeletonShot));
+        Assert.Equal(!hit, stage.Skeleton.State == CrossbowSkeletonState.Lurking);
+    }
+
+    // A ghoul stands right behind it, where it would run to: it runs past it at once instead of against it.
+    [Fact]
+    public void It_does_not_run_against_another_enemy()
+    {
+        var at = new Vector3(20f, 0f, 14f);
+        var stage = new Stage(Hall(), at, at - new Vector3(0f, 0f, 4f));
+        stage.Others.Add(new CylinderBody(at + new Vector3(0f, 0f, 1.2f), BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height));
+        var touching = BodySizes.Ghoul.Radius + BodySizes.CrossbowSkeleton.Radius;
+        stage.Until(CrossbowSkeletonState.Evading, 3);
+        for (var tick = 0; tick < 200 && stage.Skeleton.State == CrossbowSkeletonState.Evading; tick++)
+        {
+            stage.Tick();
+            var gap = FlatDistance(stage.Skeleton.Position, stage.Others[0].Position) - touching;
+            Assert.True(gap > 0.02f, $"It runs against the ghoul in tick {tick} ({gap} m between them).");
+        }
+
+        Assert.Equal(CrossbowSkeletonState.Regrouping, stage.Skeleton.State);
     }
 
     [Fact]

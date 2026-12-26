@@ -25,6 +25,7 @@ internal sealed class WorldPainter : IDisposable
     private readonly LevelTextures levelTextures;
     private readonly DoorView doorView;
     private readonly PortcullisView portcullisView;
+    private readonly ExhibitDoorView exhibitDoorView;
     private readonly ChestView chestView;
     private readonly StairsView stairsView;
     private readonly WellOfSiriusView wellView;
@@ -58,6 +59,7 @@ internal sealed class WorldPainter : IDisposable
         this.levelTextures = assets.Textures;
         this.doorView = assets.Doors;
         this.portcullisView = assets.Portcullises;
+        this.exhibitDoorView = assets.ExhibitDoors;
         this.chestView = assets.Chests;
         this.stairsView = assets.Stairs;
         this.wellView = assets.Well;
@@ -143,7 +145,7 @@ internal sealed class WorldPainter : IDisposable
         wellView.Draw(session.GameWorld.Well, session.Seconds, viewCone);
         teleporterView.Draw(session.GameWorld, viewCone, levelShader, eye);
         crossbowSkeletonView.Draw(session.GameWorld.Showroom?.CrossbowSkeletons ?? [], viewCone);
-        session.Skeletons.Draw(crossbowSkeletonView, session.GameWorld, session.HealSigns, viewCone, alpha);
+        session.Skeletons.Draw(crossbowSkeletonView, session.GameWorld, session.HealSigns, session.Tremble, viewCone, alpha);
         cryptWardenView.Draw(session.GameWorld.Showroom?.CryptWardens ?? [], viewCone);
         cryptWardenView.DrawEnemies(session.GameWorld.CryptWardens, session.WardenReactions, session.HealSigns, viewCone);
         cryptWardenView.DrawDead(session.GameWorld.CryptWardens, session.WardenReactions, session.GameWorld.Level, viewCone);
@@ -158,6 +160,9 @@ internal sealed class WorldPainter : IDisposable
         portcullisView.Draw(
             session.GameWorld.Showroom?.Portcullises ?? [], ShowroomGrateCycle.Height(session.GameWorld.Ticks, session.GameWorld.Balance.Grates),
             viewCone, session.GameWorld.Surfaces, levelTextures, doorView);
+        exhibitDoorView.Draw(
+            session.GameWorld.Showroom?.Doors ?? [], ShowroomDoorCycle.At(session.GameWorld.Ticks),
+            viewCone, session.GameWorld.Surfaces, levelTextures, doorView);
         columnView.Draw(session.GameWorld.LevelAsBuilt, session.ColumnLooks, session.GameWorld.Showroom?.Columns ?? [], session.GameWorld.Ticks, viewCone);
         foreach (var dummy in session.GameWorld.Dummies)
         {
@@ -167,12 +172,13 @@ internal sealed class WorldPainter : IDisposable
         // Enemies of a combat room wait hidden in the floor or the ceiling until it seals (issue #424).
         foreach (var ghoul in session.GameWorld.Ghouls.Where(ghoul => !ghoul.Emergence.IsHidden))
         {
-            session.GhoulView.Draw(ghoul, session.HitStop.Shown(ghoul.Id, ghoul.ShownPosition), session.GameWorld.Level, session.HealSigns.FlashOf(ghoul.Id));
+            session.GhoulView.Draw(
+                ghoul, session.HitStop.Shown(ghoul.Id, ghoul.ShownPosition), session.GameWorld.Level, session.HealSigns.FlashOf(ghoul.Id), session.Tremble);
         }
 
         if (session.GameWorld.Gorm is { } gorm)
         {
-            session.GormView.Draw(gorm, frameSeconds);
+            session.GormView.Draw(gorm, frameSeconds, session.Tremble);
             session.GormView.DrawEffects(gorm);
             shockwaveView.Draw(gorm);
             if (!gorm.IsDead)
@@ -187,15 +193,18 @@ internal sealed class WorldPainter : IDisposable
         }
 
         // The status effects on the enemies (issue #506): the shimmer here, the timers over the picture below.
-        var statuses = EnemyStatusReadout.Of(session.GameWorld, session.GhoulView.GaitOf, session.Skeletons.Motions.BonesOf);
+        // What sits on a trembling enemy trembles with it (issue #1529).
+        var statuses = TrembleOverlays.Shift(EnemyStatusReadout.Of(session.GameWorld, session.GhoulView.GaitOf, session.Skeletons.Motions.BonesOf), session.Tremble.OffsetOf);
         StatusView.DrawShimmer(statuses, session.GameWorld.Ticks, eye, levelShader);
 
         session.ProjectileView.Draw(session.GameWorld.Projectiles, alpha);
-        session.ThrownKnifeView.Draw(session.GameWorld.FlyingKnives, session.GameWorld.StuckKnives, alpha);
-        session.PickupView.Draw(session.GameWorld.Pickups, alpha, levelShader, pickupModels, session.WardenReactions);
-        session.PickupView.DrawLoot(session.GameWorld.Loot, alpha, levelShader, pickupModels, session.WardenReactions);
-        session.PickupView.DrawEquipment(session.GameWorld.EquipmentDrops, alpha, session.GameWorld.Level, session.GameWorld.Ticks, levelShader, lootModels);
-        ChestRevealView.Draw(session.PickupView, session.GameWorld.EquipmentDrops, session.GameWorld.Chests, alpha, session.GameWorld.Ticks * (double)SimulationClock.SecondsPerTick, levelShader, lootModels, session.Discovery, session.ShardView);
+        session.ThrownKnifeView.Draw(session.GameWorld.FlyingKnives, session.GameWorld.StuckKnives, alpha, session.Tremble.OffsetOf);
+        // What a kill by the axe or the blade drops is seen when the blow arrives (issue #1558).
+        var equipment = session.HeldBlows.InPicture(session.GameWorld.EquipmentDrops);
+        session.PickupView.Draw(session.HeldBlows.InPicture(session.GameWorld.Pickups), alpha, levelShader, pickupModels, session.WardenReactions);
+        session.PickupView.DrawLoot(session.HeldBlows.InPicture(session.GameWorld.Loot), alpha, levelShader, pickupModels, session.WardenReactions);
+        session.PickupView.DrawEquipment(equipment, alpha, session.GameWorld.Level, session.GameWorld.Ticks, levelShader, lootModels);
+        ChestRevealView.Draw(session.PickupView, equipment, session.GameWorld.Chests, alpha, session.GameWorld.Ticks * (double)SimulationClock.SecondsPerTick, levelShader, lootModels, session.Discovery, session.ShardView);
         session.ShardView.Draw(session.GameWorld.Ticks, alpha, levelShader, lootModels);
 
         session.ImpactMarks.Draw();
@@ -231,9 +240,11 @@ internal sealed class WorldPainter : IDisposable
         Raylib.EndMode3D();
 
         // The health bars over the enemies' heads (issues #1279, #1315), the timers above them.
-        var lifeBars = EnemyLifeBarLayout.Of(
-            session.GameWorld, camera.Position, Vector3.Normalize(camera.Target - camera.Position), session.EnemyHealthBars,
-            statuses.ToDictionary(readout => readout.EnemyId, readout => readout.TimerLift), session.HeldBlows.StandOf);
+        var lifeBars = TrembleOverlays.Shift(
+            EnemyLifeBarLayout.Of(
+                session.GameWorld, camera.Position, Vector3.Normalize(camera.Target - camera.Position), session.EnemyHealthBars,
+                statuses.ToDictionary(readout => readout.EnemyId, readout => readout.TimerLift), session.HeldBlows.StandOf),
+            session.Tremble.OffsetOf);
         EnemyLifeBarView.Draw(session.HeldBlows.Bars(lifeBars), camera, picture.Width, picture.Height);
         StatusView.DrawTimers(
             statuses, session.GameWorld.Level, camera, picture.Width, picture.Height,

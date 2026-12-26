@@ -203,6 +203,8 @@ public sealed class CrossbowSkeleton : IEnemy
 
     void IEnemy.PlaceAt(Vector3 position) => PlaceAt(position);
 
+    bool IEnemy.HasNoticed(Player player) => ReferenceEquals(_target, player) || (_alerted && _target is null);
+
     bool IEnemy.IsHidden => Emergence.IsHidden;
 
     bool IEnemy.IsOut => Emergence.IsPresent;
@@ -466,6 +468,8 @@ public sealed class CrossbowSkeleton : IEnemy
 
     private Goal Evade(Level level, IReadOnlyList<Player> players, IReadOnlyList<CylinderBody> obstacles)
     {
+        // Online co-op: whom it runs from is whom it is after - only they are kept from travelling by the map (IEnemy.HasNoticed).
+        ChooseTarget(level, players);
         var threats = Threats(level, players, _values.EvadeEndRange);
         if (threats.Count == 0)
         {
@@ -492,6 +496,7 @@ public sealed class CrossbowSkeleton : IEnemy
 
     private Goal Cower(Level level, IReadOnlyList<Player> players, IReadOnlyList<CylinderBody> obstacles)
     {
+        ChooseTarget(level, players);
         var threats = Threats(level, players, _values.EvadeEndRange);
         if (StateTicks >= CrossbowSkeletonGait.ShortestCorner)
         {

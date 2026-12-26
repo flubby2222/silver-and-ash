@@ -39,14 +39,14 @@ internal sealed class CrossbowSkeletonEnemyViews(Balance balance, FileLog? log)
         Bolts.Tick(world.Projectiles);
     }
 
-    /// <summary>Draws the skeletons <paramref name="cone"/> may see and every bolt. Call between BeginFigures and EndFigures.</summary>
-    public void Draw(ICrossbowSkeletonView figure, GameWorld world, CryptWardenHealSigns healSigns, ViewCone cone, float alpha)
+    /// <summary>Draws the skeletons <paramref name="cone"/> may see, shaken by <paramref name="tremble"/> when hit (issue #1529), and every bolt. Call between BeginFigures and EndFigures.</summary>
+    public void Draw(ICrossbowSkeletonView figure, GameWorld world, CryptWardenHealSigns healSigns, EnemyTremble tremble, ViewCone cone, float alpha)
     {
         foreach (var skeleton in world.CrossbowSkeletons.Where(skeleton => !skeleton.IsGone && !skeleton.Emergence.IsHidden))
         {
             if (cone.MaySee(skeleton.ShownPosition + new Vector3(0f, CrossbowSkeletonLook.Height / 2f, 0f), BoundingRadius))
             {
-                figure.Draw(skeleton, Motions.BonesOf(skeleton), Motions.ReactionOf(skeleton.Id), healSigns.FlashOf(skeleton.Id));
+                figure.Draw(skeleton, Motions.BonesOf(skeleton), Motions.ReactionOf(skeleton.Id), healSigns.FlashOf(skeleton.Id), tremble.Show(skeleton));
             }
         }
 

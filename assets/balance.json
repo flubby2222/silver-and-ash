@@ -624,6 +624,11 @@
     "heavyDamage": 40                   // a hit that takes at least this much health counts as heavy
   },
 
+  "tremble": {                          // shake of Gorm and the elites (stronger ghoul, crossbow skeleton) by a weapon hit, picture only (issue #1529, #334; provisional); 0 = none
+    "light": { "ticks": 14, "ghoul": 0.07, "crossbowSkeleton": 0.07, "gorm": 0.09 },   // ticks of 1/60 s; metres to a side
+    "heavy": { "ticks": 22, "ghoul": 0.13, "crossbowSkeleton": 0.13, "gorm": 0.17 }    // club, axe, fully charged swing, rifle
+  },
+
   "coat": {                             // the hunter's coat swinging with walking and turning, picture only (issue #1135; values of the probe #1074)
     "upper": { "frequency": 9, "coneDegrees": 55 },     // link under the belt: rad/s back to rest, degrees it may lean from rest
     "thigh": { "frequency": 7.5, "coneDegrees": 65 },

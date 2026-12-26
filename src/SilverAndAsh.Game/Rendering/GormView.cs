@@ -17,9 +17,10 @@ internal interface IGormView
 
     /// <summary>
     /// One tick of the world has passed (not while it stands still): the poses of hammer, swing and throw and his death
-    /// count in ticks.
+    /// count in ticks. <paramref name="dead"/>: he is shown dead (<see cref="HeldBlows.ShowsDead"/>); he may be dead in
+    /// the rules and still stand, while the blow that has killed him is on its way (issue #1558).
     /// </summary>
-    void Tick(Gorm? gorm);
+    void Tick(Gorm? gorm, bool dead);
 
     /// <summary>
     /// Lets <paramref name="frameSeconds"/> pass for what counts in seconds (the boxes' fall). With the other views'
@@ -27,8 +28,11 @@ internal interface IGormView
     /// </summary>
     void Update(Gorm? gorm, float frameSeconds);
 
-    /// <summary>Draws Gorm, advancing his animations by <paramref name="frameSeconds"/>. Between BeginFigures and EndFigures.</summary>
-    void Draw(Gorm gorm, float frameSeconds);
+    /// <summary>
+    /// Draws Gorm, advancing his animations by <paramref name="frameSeconds"/>, shaken by <paramref name="tremble"/> when hit
+    /// (issue #1529). Between BeginFigures and EndFigures.
+    /// </summary>
+    void Draw(Gorm gorm, float frameSeconds, EnemyTremble tremble);
 
     /// <summary>
     /// What lies on the floor and in the air around him (warning circle, stones - and with the boxes the sweeping chain
@@ -89,6 +93,7 @@ internal sealed class PlaceholderGormView : IGormView
     private float _flash;
     private bool _flashIsCritical;
     private bool _dead;
+    private bool _shownDead;
     private float _fall;
     private float _walkPhase;
     private float _glowPhase;
@@ -108,21 +113,20 @@ internal sealed class PlaceholderGormView : IGormView
     }
 
     // The placeholder has no blows that count in ticks.
-    public void Tick(Gorm? gorm)
-    {
-    }
+    public void Tick(Gorm? gorm, bool dead) => _shownDead = dead;
 
     public void Update(Gorm? gorm, float frameSeconds)
     {
-        if (_dead || gorm is { IsDead: true })
+        if (_dead || _shownDead)
         {
             _fall = MathF.Min(1f, _fall + frameSeconds / GormCorpse.FallSeconds);
         }
     }
 
-    public void Draw(Gorm gorm, float frameSeconds)
+    public void Draw(Gorm gorm, float frameSeconds, EnemyTremble tremble)
     {
         ArgumentNullException.ThrowIfNull(gorm);
+        ArgumentNullException.ThrowIfNull(tremble);
         _flash = MathF.Max(0f, _flash - frameSeconds / FlashSeconds);
         _glowPhase += frameSeconds;
 
@@ -153,7 +157,7 @@ internal sealed class PlaceholderGormView : IGormView
             Matrix4x4.CreateRotationX(GormCorpse.FallAngle * fall) *
             Matrix4x4.CreateTranslation(0f, GormCorpse.Lift * fall, 0f) *
             Matrix4x4.CreateRotationY(yaw) *
-            Matrix4x4.CreateTranslation(gorm.Position + (gorm.CorpseSlide * fall));
+            Matrix4x4.CreateTranslation(gorm.Position + (gorm.CorpseSlide * fall) + tremble.Show(gorm));
 
         var flashColor = _flashIsCritical ? CriticalFlashColor : FlashColor;
         var (tint, amount) = _flash > 0f ? (flashColor, _flash)

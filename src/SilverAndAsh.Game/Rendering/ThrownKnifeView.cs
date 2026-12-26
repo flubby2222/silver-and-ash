@@ -45,8 +45,9 @@ internal sealed class ThrownKnifeView(TexturedModel? knife)
     /// <summary>Draws the trails of the knives. Call between BeginFigures and EndFigures, after everything solid.</summary>
     public void DrawTrails(LevelShader shader, float alpha) => FlightTrailView.Draw(shader, _trails, alpha);
 
-    /// <summary>Draws every knife. <paramref name="alpha"/> blends between the last two ticks. Call between BeginFigures and EndFigures.</summary>
-    public void Draw(IReadOnlyList<ThrownKnife> flying, IReadOnlyList<StuckKnife> stuck, float alpha)
+    /// <summary>Draws every knife. <paramref name="alpha"/> blends between the last two ticks. Call between BeginFigures and EndFigures,
+    /// after the figures: a knife in a trembling enemy moves with it (<paramref name="offsetOf"/>, issue #1529).</summary>
+    public void Draw(IReadOnlyList<ThrownKnife> flying, IReadOnlyList<StuckKnife> stuck, float alpha, Func<int, Vector3> offsetOf)
     {
         foreach (var thrown in flying)
         {
@@ -61,7 +62,7 @@ internal sealed class ThrownKnifeView(TexturedModel? knife)
             // In stone where its mark is, not where Core has it; not at all once that has moved away (issue #1613).
             if (_places.PointOf(held) is { } point)
             {
-                DrawKnife(ThrowingKnivesPose.Stuck(point, held.Direction, held.Id));
+                DrawKnife(ThrowingKnivesPose.Stuck(TrembleOverlays.Shift(held, point, offsetOf), held.Direction, held.Id));
             }
         }
     }

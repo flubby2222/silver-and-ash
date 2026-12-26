@@ -21,7 +21,7 @@ public enum CrackedWallDrawing
 /// continues the wall around it without a seam.
 /// <para>
 /// In the file the origin is the middle of the cell on its floor, the wall's faces lie across z like a door's leaves, and
-/// <see cref="DoorPose.Yaw"/> turns it like a door. The two faces of the cell look into different rooms - and every wall
+/// <see cref="DoorPose.Yaw(RoomSide)"/> turns it like a door. The two faces of the cell look into different rooms - and every wall
 /// face shows the variant of the room it faces (<see cref="LevelGeometry.CellOf"/>) - so each face is drawn from the
 /// file of its own variant: <see cref="PanelFront"/> and <see cref="DebrisFront"/> for the face on the file's +z side,
 /// <see cref="PanelBack"/> and <see cref="DebrisBack"/> for the -z side. <see cref="Chunk"/> is one stone of about
@@ -54,7 +54,7 @@ public static class CrackedWallLook
 
     /// <summary>
     /// The walkable cells the two faces of the cracked wall in cell (<paramref name="x"/>, <paramref name="z"/>) look
-    /// into: Front on the file's +z side, Back on its -z side. After <see cref="DoorPose.Yaw"/> the file's +z is the
+    /// into: Front on the file's +z side, Back on its -z side. After <see cref="DoorPose.Yaw(RoomSide)"/> the file's +z is the
     /// world's +z for a wall of a North/South door and +x for an East/West one.
     /// </summary>
     public static ((int X, int Z) Front, (int X, int Z) Back) FaceCells(int x, int z, RoomSide side) =>

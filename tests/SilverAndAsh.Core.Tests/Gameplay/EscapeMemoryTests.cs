@@ -1,5 +1,6 @@
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Tests.Gameplay;
 
@@ -21,5 +22,40 @@ public class EscapeMemoryTests
         }
 
         Assert.Equal(givenUp, memory.IsHopeless);
+    }
+
+    // The slowest it ever runs away: chilled. It takes longer than the patience, but it gets farther away all the time.
+    [Fact]
+    public void A_flight_that_gets_farther_away_is_never_given_up()
+    {
+        var step = Balance.Default.CrossbowSkeleton.EvadeSpeed / SimulationClock.TicksPerSecond / 3f;
+        var memory = new EscapeMemory();
+        for (var tick = 0; tick < 3 * EscapeMemory.Patience; tick++)
+        {
+            memory.Run(new Vector3(0f, 0f, 1f + (tick * step)), [Vector3.Zero]);
+            memory.Head(Vector3.UnitZ);
+
+            Assert.False(memory.IsHopeless, $"Given up in tick {tick} although it gets away.");
+        }
+    }
+
+    // A player who walked off and stands still again is one to give up before as well - not only the first one.
+    [Fact]
+    public void Once_a_player_has_moved_it_tries_again_and_gives_up_again_where_he_stands_now()
+    {
+        var player = new Player(LevelParser.Parse("P....\n....."), new Random(0));
+        var memory = new EscapeMemory();
+        for (var place = 0; place < 3; place++)
+        {
+            player.PlaceAt(new Vector3(1f + (place * 1.5f * EscapeMemory.SamePlace), 0f, 1f));
+            for (var tick = 0; tick <= EscapeMemory.Patience; tick++)
+            {
+                memory.Watch([player]);
+                Assert.False(memory.IsHopeless, $"Place {place}: given up in tick {tick} already.");
+                memory.Run(player.Position + new Vector3(tick % 2 * 0.05f, 0f, 3f), [player.Position]);
+            }
+
+            Assert.True(memory.IsHopeless, $"Place {place}: it never gave up.");
+        }
     }
 }

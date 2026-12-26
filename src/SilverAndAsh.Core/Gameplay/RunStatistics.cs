@@ -94,6 +94,9 @@ public sealed class RunStatistics
                 case CrossbowSkeletonHit hit:
                     DamageDealt += hit.Damage;
                     break;
+                case CryptWardenHit hit:
+                    DamageDealt += hit.Damage;
+                    break;
                 case PlayerHit hit:
                     DamageTaken += hit.Damage;
                     break;

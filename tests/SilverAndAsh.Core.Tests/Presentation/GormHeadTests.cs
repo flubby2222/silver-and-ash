@@ -52,7 +52,9 @@ public class GormHeadTests(ITestOutputHelper output)
                 var gorm = run.Gorm;
                 if (!InAttack(gorm, attack))
                 {
-                    Assert.Single(gorm.ShotBodies);
+                    // Issue #1683: walking again, his head is a body of its own, where it is drawn, too.
+                    Assert.Equal(2, gorm.ShotBodies.Count);
+                    Assert.Equal(HitZone.BossHead, gorm.ZoneAt(DrawnHead(run)));
                     return;
                 }
 
@@ -130,7 +132,7 @@ public class GormHeadTests(ITestOutputHelper output)
                     else if (roared > 0 && run.Gorm.State == GormState.Walking)
                     {
                         walked++;
-                        Assert.Single(run.Gorm.ShotBodies);
+                        Assert.Equal(2, run.Gorm.ShotBodies.Count);
                         Assert.Equal(HitZone.BossHead, run.Gorm.ZoneAt(DrawnHead(run)));
                     }
                 });
@@ -152,10 +154,58 @@ public class GormHeadTests(ITestOutputHelper output)
         roar.AssertAllHit(output);
     }
 
-    // The charge is no attack that takes his head off the top of his body - neither while he winds it up and runs, nor in
-    // the rest after it. A real charge of a real Gorm in phase 2 at one player far ahead.
+    // Issue #1562: what he struck before he walked again is over - the roar starts from the head on top of his body.
+    [Theory]
+    [InlineData("Hammer")]
+    [InlineData("Hammer stuck")]
+    [InlineData("Swing")]
+    [InlineData("Throw")]
+    [InlineData("Throw early")]
+    public void In_every_tick_of_a_roar_some_steps_after_an_attack_the_drawn_head_is_where_the_rules_put_it(string name)
+    {
+        // He only walks if there is nothing to attack: the player backs away, and he throws only once and only if asked to.
+        const int StepsBefore = 12;
+        var (_, attack, distance, balance) = Attacks.Single(a => a.Name == name);
+        var values = balance ?? Tough;
+        values = values with
+        {
+            Gorm = attack == GormAttack.Throw ? values.Gorm with { NearRange = 0f } : values.Gorm with { NearRange = 4f, FarRange = 0f },
+        };
+        var struck = false;
+        var steps = 0;
+        var roar = new RoarCheck();
+        GormStrikeRun.Record(
+            attack,
+            false,
+            distance,
+            values,
+            after: StepsBefore + SimulationClock.SecondsToTicks(Tough.Gorm.RoarTime) + 2,
+            afterAct: run =>
+            {
+                struck |= InAttack(run.Gorm, attack);
+                if (struck && run.Gorm.State == GormState.Walking && ++steps == StepsBefore)
+                {
+                    run.Roar();
+                }
+            },
+            during: run =>
+            {
+                if (run.Gorm.State == GormState.Roaring)
+                {
+                    roar.Measure(name, run);
+                }
+            },
+            input: run => PlayerInput.None with { Move = new Vector2(0f, struck && run.Gorm.State is not (GormState.WindingUp or GormState.Slamming) ? -1f : 0f) });
+
+        Assert.True(roar.Ticks >= 119, $"Only {roar.Ticks} ticks of the roar.");
+        roar.AssertAllHit(output);
+    }
+
+    // Issue #1562: the charge takes his head off the top of his body too, from the warning to the rest after it - by its own
+    // poses, not by the track (where exactly: GormChargeHeadTests). A real charge of a real Gorm in phase 2 at one player far
+    // ahead.
     [Fact]
-    public void In_and_after_the_charge_he_has_only_his_round_body()
+    public void In_and_after_the_charge_his_head_is_a_body_of_its_own()
     {
         var values = Tough with { Gorm = Tough.Gorm with { NearRange = 0f, FarRange = 0f } };
         var rows = Enumerable.Range(0, 25).Select(z => new string(Enumerable.Range(0, 15).Select(x => (x, z) == (7, 3) ? 'P' : '.').ToArray()));
@@ -176,7 +226,7 @@ public class GormHeadTests(ITestOutputHelper output)
             {
                 seen.Add(gorm.State);
                 Assert.False(GormHeadTrack.Handles(gorm.Attack, gorm.State), $"{gorm.State} of the charge.");
-                Assert.Single(gorm.ShotBodies);
+                Assert.Equal(2, gorm.ShotBodies.Count);
             }
         }
 
@@ -210,7 +260,7 @@ public class GormHeadTests(ITestOutputHelper output)
         Assert.True(all.EmptyShare <= 0.02f, $"From {degrees} degrees rays past the head count: {all}");
     }
 
-    private static Vector3 DrawnHead(GormStrikeRun run) =>
+    internal static Vector3 DrawnHead(GormStrikeRun run) =>
         InWorld(run.Gorm, run.Samples[^1].At(GormPose.Head, Drawn.HeadMiddle));
 
     // Tick by tick through roars: is the middle of the drawn head in the head zone, and how far from the zone's middle.
@@ -336,7 +386,7 @@ public class GormHeadTests(ITestOutputHelper output)
     private static Vector3 InWorld(Gorm gorm, Vector3 point) =>
         gorm.Position + (new Vector3(gorm.Facing.Z, 0f, -gorm.Facing.X) * point.X) + new Vector3(0f, point.Y, 0f) + (gorm.Facing * point.Z);
 
-    private sealed class Tally
+    internal sealed class Tally
     {
         public int Seen;
         public int Head;
@@ -354,7 +404,7 @@ public class GormHeadTests(ITestOutputHelper output)
 
     // Rays at a grid of points round the drawn head. One "sees" the head if head or jaw is the first of the figure it
     // meets; one is "past" it if it and its neighbours Margin away meet neither.
-    private static void Measure(Gorm gorm, GormStrikeRun.Sample sample, float degrees, float[] distances, params Tally[] tallies)
+    internal static void Measure(Gorm gorm, GormStrikeRun.Sample sample, float degrees, float[] distances, params Tally[] tallies)
     {
         const float Margin = 0.15f;
         var parts = Drawn.Parts(gorm, sample);
@@ -399,7 +449,7 @@ public class GormHeadTests(ITestOutputHelper output)
     }
 
     // The triangles of the model, posed.
-    private static class Drawn
+    internal static class Drawn
     {
         private static readonly IReadOnlyDictionary<string, Vector3[]> Mesh =
             GlbVertices.TrianglesOfParts(File.ReadAllBytes(RepositoryFiles.Find("assets/models/gorm.glb")));
@@ -409,12 +459,15 @@ public class GormHeadTests(ITestOutputHelper output)
 
         public sealed record Part(string Name, Vector3[] Corners, Vector3 Min, Vector3 Max);
 
+        // Every part in pieces of PieceCorners corners (16 triangles), each with its own box: a ray asks only the triangles
+        // of the pieces it comes near, which finds the same first triangle in a fraction of the time (issue #1562).
+        private const int PieceCorners = 48;
+
         public static IReadOnlyList<Part> Parts(Gorm gorm, GormStrikeRun.Sample sample) =>
-            [.. GormPose.Parts.Select(part =>
-            {
-                var corners = Mesh[part.Name].Select(corner => InWorld(gorm, sample.At(part.Name, corner))).ToArray();
-                return new Part(part.Name, corners, corners.Aggregate(Vector3.Min), corners.Aggregate(Vector3.Max));
-            })];
+            [.. GormPose.Parts.SelectMany(part => Mesh[part.Name]
+                .Select(corner => InWorld(gorm, sample.At(part.Name, corner)))
+                .Chunk(PieceCorners)
+                .Select(corners => new Part(part.Name, corners, corners.Aggregate(Vector3.Min), corners.Aggregate(Vector3.Max))))];
 
         // The name of the part the ray meets first, or null.
         public static string? First(IReadOnlyList<Part> parts, Vector3 origin, Vector3 direction)

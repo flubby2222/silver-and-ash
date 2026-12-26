@@ -15,6 +15,12 @@ internal interface IBatView
     void OnEvent(GameEvent gameEvent);
 
     /// <summary>
+    /// A hit by a player standing at <paramref name="attacker"/>, after the event of the hit (issue #1022): the reaction of the body.
+    /// <paramref name="leadSeconds"/> is how long until a melee swing reaches the target.
+    /// </summary>
+    void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds, bool beforeWarning);
+
+    /// <summary>
     /// The bat <paramref name="batId"/> has been killed by a blow that is still on its way (<see cref="HeldBlows.Doomed"/>): it hangs as it is
     /// until its death comes with <see cref="OnEvent"/>. Call before <see cref="Tick"/>.
     /// </summary>
@@ -38,7 +44,7 @@ internal interface IBatView
 /// The bat as the designer's model (assets/models/bat.glb, issue #249), with the movements of the placeholder: the wings
 /// beat, screeching it rears up with the wings high and shivers (the warning before a dive), diving it sweeps the wings
 /// back, before a spit it wraps itself in its wings, glowing red, and rips them open with the shot (issue #1482), it
-/// flashes when hit, and dead it folds its wings and tumbles while it falls.
+/// flashes when hit and, hovering, its wings flip over while it turns to the attacker (issue #1022), and dead it folds its wings and tumbles while it falls.
 /// </summary>
 internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IBatView
 {
@@ -50,6 +56,8 @@ internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IB
 
     private readonly Dictionary<int, State> _states = [];
     private readonly BatMotion _motion = new();
+    private readonly HitRecoils _recoils = new(HitRecoilProfile.Bat);
+    private float _frameSeconds;
     private readonly Matrix4x4[] _turns = new Matrix4x4[BatPose.Parts.Count];
     private readonly Matrix4x4[] _frames = new Matrix4x4[BatPose.Parts.Count];
     private readonly Matrix4x4[] _shifted = new Matrix4x4[BatPose.Parts.Count];
@@ -69,12 +77,22 @@ internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IB
         }
     }
 
+    public void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds, bool beforeWarning)
+    {
+        // The hit of the bat itself came first: anything this view has not heard of is not a bat.
+        if (_states.ContainsKey(hit.TargetId))
+        {
+            _recoils.Hit(hit.TargetId, hit.Weapon, attacker, leadSeconds, beforeWarning);
+        }
+    }
+
     public void Doom(int batId) => _motion.Doom(batId, _time);
 
     public void Tick(IReadOnlyList<Bat> bats) => _motion.Tick(bats, _time);
 
     public void Update(float frameSeconds)
     {
+        _frameSeconds = frameSeconds;
         _time += frameSeconds;
         foreach (var state in _states.Values)
         {
@@ -91,24 +109,22 @@ internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IB
         ArgumentNullException.ThrowIfNull(bat);
         if (bat.IsGone)
         {
+            _recoils.Forget(bat.Id);
             return;
         }
 
         var state = StateOf(bat.Id);
         var look = _motion.Look(bat, _time);
         var toViewer = (lookAt - look.Place) with { Y = 0f };
-        var yaw = toViewer.LengthSquared() > 0.0001f ? MathF.Atan2(toViewer.X, toViewer.Z) : 0f;
+        var toViewerYaw = toViewer.LengthSquared() > 0.0001f ? MathF.Atan2(toViewer.X, toViewer.Z) : 0f;
+
+        // A hit flips the wings and turns it to the attacker (issue #1022). Whether its death has been told: the event, not the world.
+        var recoil = BatRecoilPose.Show(_recoils, bat, look, toViewerYaw, _frameSeconds, deathTold: state.IsDead);
 
         // As the placeholder: a slight bob with the wing beat, the shiver while screeching, tumbling when dead.
         var posture = look.Posture;
         var tumble = state.IsDead ? MathF.Min(state.Tumble, 160f) : 0f;
         var shiver = look.Stance == BatStance.Screeching ? MathF.Sin(look.Seconds * 90f) * 0.025f : 0f;
-        var figure =
-            Matrix4x4.CreateRotationX(Deg(tumble)) *
-            Matrix4x4.CreateTranslation(shiver + posture.Side, BodySizes.Bat.Height / 2f + posture.Rise, posture.Forward) *
-            Matrix4x4.CreateRotationY(yaw) *
-            Matrix4x4.CreateTranslation(look.Place);
-
         var angles = posture.Angles;
         if (look.Stance == BatStance.Screeching)
         {
@@ -117,7 +133,18 @@ internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IB
             angles = angles with { InnerUp = angles.InnerUp + tremble, OuterUp = angles.OuterUp + tremble };
         }
 
-        BatPose.Turns(angles, _turns);
+        var thrown = recoil.Active ? BatRecoilPose.Pose(angles, recoil, _turns) : default;
+        if (!recoil.Active)
+        {
+            BatPose.Turns(angles, _turns);
+        }
+
+        var figure =
+            Matrix4x4.CreateRotationZ(Deg(thrown.RollDegrees)) *
+            Matrix4x4.CreateRotationX(Deg(tumble)) *
+            Matrix4x4.CreateTranslation(new Vector3(shiver + posture.Side, BodySizes.Bat.Height / 2f + posture.Rise, posture.Forward) + thrown.Move) *
+            Matrix4x4.CreateRotationY(recoil.Yaw) *
+            Matrix4x4.CreateTranslation(look.Place);
         model.Rig.Pose(_turns, figure, _frames);
 
         // Before a spit it glows up red - the warning, a tint in code (the model has no red). A hit flash wins; the
@@ -198,6 +225,11 @@ internal sealed class PlaceholderBatView : IBatView
                 StateOf(died.BatId).IsDead = true;
                 break;
         }
+    }
+
+    // The boxes have no parts to throw.
+    public void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds, bool beforeWarning)
+    {
     }
 
     public void Doom(int batId) => _motion.Doom(batId, _time);

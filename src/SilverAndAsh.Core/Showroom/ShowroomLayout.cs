@@ -153,7 +153,7 @@ public sealed partial class ShowroomLayout
         draft.CarveSections();
         draft.CarvePassages();
         draft.PlaceWallPieces();
-        draft.CarvePortcullisClosets();
+        draft.CarveFixtureClosets();
         draft.PlaceFloorPieces();
         foreach (var place in draft.Placed)
         {
@@ -196,7 +196,7 @@ public sealed partial class ShowroomLayout
 
     /// <summary>
     /// The building blocks of the showroom beyond its pieces, in the order they add their exhibits and labels: the labels
-    /// of the parts, wall pillars, ceiling arches, wall niches, portcullises, deep niches, the hall's columns and the
+    /// of the parts, wall pillars, ceiling arches, wall niches, portcullises, exhibit doors, deep niches, the hall's columns and the
     /// breaking column. A new building block is one more entry here.
     /// </summary>
     private static readonly Action<Draft>[] Fixtures =
@@ -206,6 +206,7 @@ public sealed partial class ShowroomLayout
         AddCeilingArches,
         AddWallNiches,
         AddPortcullises,
+        AddExhibitDoors,
         AddDeepWallNiches,
         AddColumns,
         AddBreakingColumns,
@@ -288,6 +289,12 @@ public sealed partial class ShowroomLayout
     {
         draft.Portcullises = Portcullises(draft.Level, draft.Sections);
         draft.Labels.AddRange(PortcullisLabels(draft.Portcullises));
+    }
+
+    private static void AddExhibitDoors(Draft draft)
+    {
+        draft.ExhibitDoors = ExhibitDoors(draft.Level, draft.Sections);
+        draft.Labels.AddRange(draft.ExhibitDoors.Select(door => LintelLabel(ExhibitDoorLabel(door.Kind), door.X, door.Z)));
     }
 
     // The deep niches join the flat ones and cut their holes into the level's walls.
@@ -427,19 +434,55 @@ public sealed partial class ShowroomLayout
     public const string PortcullisLabel = "Portcullis";
 
     // Above the lintel (3.5 m), so the falling grate does not run through the label.
-    private const float PortcullisLabelHeight = 4.1f;
+    private const float LintelLabelHeight = 4.1f;
 
-    // One portcullis per section in the north wall of the room part (issue #540), a closet of corridor height behind
-    // it: from the front the 6 m room, from the back the 3.5 m closet. Each rectangle with the section whose look it takes.
-    private static IEnumerable<(int X0, int Z0, int X1, int Z1, int Section)> PortcullisCarvings(IReadOnlyList<ShowroomSection> sections)
+    // The first exhibit door stands this many wall steps east of the portcullis: past the boss door and its closet.
+    private const int ExhibitDoorSteps = 3;
+
+    /// <summary>
+    /// The door cell of the exhibit door <paramref name="kind"/> of <paramref name="section"/> (issue #1574): in the north
+    /// wall of the room part, east of the boss door, each between two wall pillars.
+    /// </summary>
+    public static (int X, int Z) ExhibitDoorCell(ShowroomSection section, ExhibitDoorKind kind)
+    {
+        var (x, z) = PortcullisCell(section);
+        return (x + (WallStep * (ExhibitDoorSteps + (int)kind)), z);
+    }
+
+    // The exhibit doors that fit in the room part of `section`: with a short list of pieces it ends before them.
+    private static IEnumerable<ExhibitDoorKind> ExhibitDoorsOf(ShowroomSection section) =>
+        Enum.GetValues<ExhibitDoorKind>().Where(kind => ExhibitDoorCell(section, kind).X <= section.RoomX + section.Length - 2);
+
+    /// <summary>The label above the lintel of an exhibit door, on the side of the room.</summary>
+    public static string ExhibitDoorLabel(ExhibitDoorKind kind) => kind switch
+    {
+        ExhibitDoorKind.Merchant => "Merchant door",
+        ExhibitDoorKind.Loot => "Loot door",
+        ExhibitDoorKind.Gate => "Barred door",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+    };
+
+    // The portcullis (issue #540) and the exhibit doors (issue #1574) of every section in the north wall of the room part,
+    // each with a closet of corridor height behind it: from the front the 6 m room, from the back the 3.5 m closet. Each
+    // rectangle with the section whose look it takes.
+    private static IEnumerable<(int X0, int Z0, int X1, int Z1, int Section)> FixtureCarvings(IReadOnlyList<ShowroomSection> sections)
     {
         foreach (var section in sections)
         {
-            var (x, z) = PortcullisCell(section);
-            yield return (x, z, x, z, section.Index);
-            yield return (x - 1, z - DoorRowOffset + ClosetRow, x + 1, z - 1, section.Index);
+            foreach (var (x, z) in ExhibitDoorsOf(section).Select(kind => ExhibitDoorCell(section, kind)).Prepend(PortcullisCell(section)))
+            {
+                yield return (x, z, x, z, section.Index);
+                yield return (x - 1, z - DoorRowOffset + ClosetRow, x + 1, z - 1, section.Index);
+            }
         }
     }
+
+    private static List<ExhibitDoor> ExhibitDoors(Level level, IReadOnlyList<ShowroomSection> sections) =>
+        [.. sections.SelectMany(section => ExhibitDoorsOf(section).Select(kind =>
+        {
+            var (x, z) = ExhibitDoorCell(section, kind);
+            return new ExhibitDoor(kind, section.Variant, x, z, RoomSide.North, level.CellCenter(x, z));
+        }))];
 
     private static List<ExhibitPortcullis> Portcullises(Level level, IReadOnlyList<ShowroomSection> sections) =>
         [.. sections.Select(section =>
@@ -450,8 +493,11 @@ public sealed partial class ShowroomLayout
 
     // Above the lintel, on the side of the room.
     private static IEnumerable<ShowroomLabel> PortcullisLabels(List<ExhibitPortcullis> portcullises) =>
-        portcullises.Select(portcullis => new ShowroomLabel(
-            PortcullisLabel, new Vector3(portcullis.Position.X, PortcullisLabelHeight, ((portcullis.Z + 1) * Level.CellSize) + 0.3f)));
+        portcullises.Select(portcullis => LintelLabel(PortcullisLabel, portcullis.X, portcullis.Z));
+
+    // Above the lintel of the door cell (x, z) in a north wall, on the side of the room.
+    private static ShowroomLabel LintelLabel(string text, int x, int z) =>
+        new(text, new Vector3((x + 0.5f) * Level.CellSize, LintelLabelHeight, ((z + 1) * Level.CellSize) + 0.3f));
 
     /// <summary>The label above the first wall pillar of <paramref name="part"/>.</summary>
     public static string PillarLabel(ShowroomPart part) => part == ShowroomPart.Corridor ? "Pillar 3.5 m" : "Pillar 6 m";

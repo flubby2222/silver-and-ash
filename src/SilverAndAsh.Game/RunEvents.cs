@@ -34,6 +34,27 @@ internal sealed class RunEvents
     /// <summary>Which part of the run the music follows (issue #552): the level, the boss fight, the merchant.</summary>
     public RunMusic Music { get; } = new();
 
+    // The body of a hit enemy reacts (issue #1022), turned to the player who hit it - whoever that is - and the big ones tremble
+    // (issue #1529). After the event of the hit itself, which both views hear first (TargetHitBy follows it). It gets the events
+    // of HeldBlows: a blow of the axe or the blade throws the body when it arrives, not in the tick of the swing.
+    private void ShowRecoil(GameEvent gameEvent)
+    {
+        if (gameEvent is not TargetHitBy hit
+            || session.GameWorld.Players.FirstOrDefault(player => player.Id == hit.PlayerId) is not { } attacker)
+        {
+            return;
+        }
+
+        var lead = HitRecoils.LeadSeconds(
+            hit.Weapon,
+            session.HeldBlows.Waits(hit),
+            HitStop.SecondsToImpact(attacker.Melee, attacker.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick));
+        var beforeWarning = session.HeldBlows.CameBeforeWarning(hit);
+        session.GhoulView.OnHit(hit, attacker.Position, lead, beforeWarning);
+        session.BatView.OnHit(hit, attacker.Position, lead, beforeWarning);
+        session.Tremble.OnEvent(hit, lead);
+    }
+
     // Events must be read after EVERY tick - the next tick clears them. `worldWentOn` is false for a tick the world
     // stood still in (the Esc menu): then nothing flew, and the ways of what flies stay as they are.
     public void Read(bool worldWentOn = true)
@@ -61,9 +82,7 @@ internal sealed class RunEvents
             session.DamageFeedback.OnEvent(gameEvent);
             session.GroundQuake.OnEvent(gameEvent);
             session.StartRoar(gameEvent);
-            session.ScreenEffects.OnEvent(gameEvent);
             session.HealSigns.OnEvent(gameEvent);
-            session.Notices.OnEvent(gameEvent);
             session.ComboCrosshair.OnEvent(gameEvent);
             session.EquipmentCard.OnEvent(gameEvent, session.Player.Id);
             hud?.OnEvent(gameEvent, session.Player.Id);
@@ -82,13 +101,14 @@ internal sealed class RunEvents
         {
             session.BatView.Tick(session.GameWorld.Bats);
             session.Skeletons.Tick(session.GameWorld);
-            session.GormView.Tick(session.GameWorld.Gorm);
+            var gorm = session.GameWorld.Gorm;
+            session.GormView.Tick(gorm, gorm is not null && session.HeldBlows.ShowsDead(gorm));
 
             // The healing signs of the crypt warden's ring count in ticks too (issue #1608).
             session.HealSigns.Tick(session.GameWorld);
 
             // The damage numbers (issue #343): what the views of the enemies see, so the axe's number waits for its edge.
-            session.DamageNumbers.Tick(session.GameWorld, session.HeldBlows.Shown);
+            session.DamageNumbers.Tick(session.GameWorld, session.HeldBlows.Shown, session.HeldBlows);
 
             // The messages over the crosshair and the arc beside it count in ticks too, and wait with the world.
             session.Notices.Tick();
@@ -136,7 +156,7 @@ internal sealed class RunEvents
     }
 
     // The views of the enemies see a blow of the axe or the blade when it arrives, not in the tick of the swing (issues #1541, #1583),
-    // and so come the sparks where it bounces off (issue #1618).
+    // and so come the sparks where it bounces off (issue #1618) and the messages a kill brings (issue #1558).
     private void ReadHits(float secondsToImpact)
     {
         session.HeldBlows.Read(session.GameWorld, secondsToImpact);
@@ -155,6 +175,9 @@ internal sealed class RunEvents
             session.GormView.OnEvent(gameEvent);
             session.BatView.OnEvent(gameEvent);
             session.Skeletons.Motions.OnEvent(gameEvent);
+            ShowRecoil(gameEvent);
+            session.ScreenEffects.OnEvent(gameEvent);
+            session.Notices.OnEvent(gameEvent);
             if (gameEvent is AttackDeflected)
             {
                 MarkHit(gameEvent);
@@ -169,6 +192,7 @@ internal sealed class RunEvents
         session.DummyView.Update(frameSeconds);
         session.HitStop.Step(blowSeconds);
         session.HitShake.Step(blowSeconds);
+        session.Tremble.Step(blowSeconds);
         session.GhoulView.Update(session.HitStop);
         session.WardenReactions.Update(session.HitStop);
         session.BatView.Update(frameSeconds);

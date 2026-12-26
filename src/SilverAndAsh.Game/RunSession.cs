@@ -30,6 +30,7 @@ internal sealed class RunSession
     // per world, not every frame.
     private GameWorld? _signedWorld;
     private IReadOnlyList<ShowroomLabel>? _signs;
+    private float _hitStopStrength = 1f;
 
     /// <summary>
     /// The first world stands in until "Start" on the title screen begins a run; the views are made for it as the
@@ -69,12 +70,13 @@ internal sealed class RunSession
         // Weapons: the designer's models once they are loaded (after the shader), boxes until then.
         NewWeaponView = () => new WeaponView(Player.Id);
         WeaponView = NewWeaponView();
-        HitStop = new HitStop(Player.Id, HitStopSettings.Default);
+        HitStop = new HitStop(Player.Id, HitStopSettings.Default) { Strength = HitStopStrength };
         HeldBlows = new HeldBlows(Player.Id);
         WardenReactions = new CryptWardenReactions();
         HealSigns = new CryptWardenHealSigns();
         DamageNumbers = new DamageNumbers();
         HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake);
+        Tremble = new EnemyTremble(GameWorld.Balance.Tremble);
         NewThrownKnifeView = () => new ThrownKnifeView(null);
         ThrownKnifeView = NewThrownKnifeView();
         DamageFeedback = new DamageFeedback();
@@ -162,11 +164,25 @@ internal sealed class RunSession
     /// <summary>The shake of this player's camera by hits landed and taken (issue #1021); picture only.</summary>
     public HitShake HitShake { get; private set; }
 
+    /// <summary>The shaking of the big enemies when a weapon hit lands (issue #1529); picture only.</summary>
+    public EnemyTremble Tremble { get; private set; }
+
     /// <summary>
     /// The setting "camera shake", 0 to 1 (1 = full, 0 = the camera stands still; issues #1021, #1329): scales every shake of
     /// the camera - hits, Gorm's roar, falling stones, breaking walls - in one place (<see cref="CameraShake"/>). It outlasts a restart.
     /// </summary>
     public float CameraShakeStrength { get; set; } = 1f;
+
+    /// <summary>The setting "hit-stop", 0 to 1 (1 = full, 0 = the picture never holds; issue #1030). It outlasts a restart.</summary>
+    public float HitStopStrength
+    {
+        get => _hitStopStrength;
+        set
+        {
+            _hitStopStrength = value;
+            HitStop.Strength = value;
+        }
+    }
 
     /// <summary>The trembling of the ground by landing stones and breaking walls (issue #1329); picture only.</summary>
     public GroundQuake GroundQuake { get; private set; }
@@ -300,12 +316,13 @@ internal sealed class RunSession
         WallBreakView = new WallBreakView();
         ColumnLooks = new ColumnLooks();
         WeaponView = NewWeaponView();
-        HitStop = new HitStop(Player.Id, HitStopSettings.Default);
+        HitStop = new HitStop(Player.Id, HitStopSettings.Default) { Strength = HitStopStrength };
         HeldBlows = new HeldBlows(Player.Id);
         WardenReactions = new CryptWardenReactions();
         HealSigns = new CryptWardenHealSigns();
         DamageNumbers = new DamageNumbers();
         HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake);
+        Tremble = new EnemyTremble(GameWorld.Balance.Tremble);
         DamageFeedback = new DamageFeedback();
         GroundQuake = new GroundQuake();
         Roar = new RoarEffect();
