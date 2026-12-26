@@ -24,6 +24,9 @@ internal sealed class HuntMode
 
     private const int TurnEvery = 20;
 
+    /// <summary>From this many levels on, a hunter that was never checked makes the run a finding.</summary>
+    private const int EnoughLevels = 6;
+
     /// <summary>The player starts this close to the teleporter's middle at most, the enemy between the two others (m).</summary>
     private const float ByTheBody = 1.6f;
 
@@ -90,6 +93,12 @@ internal sealed class HuntMode
             own[i].Try($"seed {_seeds[i]} hunt", () => InLevel(build(_seeds[i]), _seeds[i], own[i]));
         });
         own.ForEach(report.Absorb);
+        foreach (var hunter in Hunters)
+        {
+            var judged = new[] { "standing", "walking" }.Sum(how =>
+                report.Counted($"{hunter.Name} {how}: hit the player") + report.Counted($"{hunter.Name} {how}: finding"));
+            report.Check(judged == 0 && _seeds.Count >= EnoughLevels, $"hunt: the {hunter.Name} was checked in none of {_seeds.Count} levels - the mode checks nothing for it");
+        }
     }
 
     private static Func<int, GeneratedLevel> FromTemplates(LevelZero zero) => seed => zero.Build(seed, Play.Balance);
@@ -149,6 +158,7 @@ internal sealed class HuntMode
         }
 
         var middle = level.Level.CellCenter(plan.X, plan.Z);
+        report.Count($"{hunter.Name} {how}: finding");
         report.Finding(string.Create(CultureInfo.InvariantCulture,
             $"{context}: the {hunter.Name} {what}; from the teleporter's middle the player started at ({start.Player.X - middle.X:0.000}, {start.Player.Z - middle.Z:0.000}), the enemy at ({start.Enemy.X - middle.X:0.000}, {start.Enemy.Z - middle.Z:0.000}) and ends at ({outcome.Enemy.X - middle.X:0.00}, {outcome.Enemy.Z - middle.Z:0.00}); replay: hunt --seeds {seed} --tries {attempt + 1}{(Site == TeleporterSite.Midway ? "" : $" --site {Site}")}"));
     }

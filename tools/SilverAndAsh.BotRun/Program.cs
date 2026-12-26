@@ -159,7 +159,7 @@ foreach (var current in chosen)
     current.After?.Invoke(report);
 }
 
-report.Print(mode, from, to);
+report.Print(mode, furnished.Hall is null ? $"seeds {from}..{to}" : "the one hall of --hall");
 return report.Findings == 0 ? 0 : 1;
 
 // The balancing of assets/balance.json, or null (exit code 3) if reading it gave a warning (issue #688): the loader

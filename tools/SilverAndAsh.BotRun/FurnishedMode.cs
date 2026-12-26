@@ -105,11 +105,6 @@ internal sealed class FurnishedMode
         var halls = Hall is null
             ? _seeds.Select(seed => (Seed: seed, Text: FurnishedHalls.Hall(seed, Density))).ToList()
             : [(Seed: _seeds[0], Text: Hall)];
-        if (Hall is not null)
-        {
-            report.Count("one hall of --hall played, whatever the seeds");
-        }
-
         var jobs = (from hall in halls from kind in Played select (hall.Seed, hall.Text, kind)).ToList();
         var own = jobs.Select(_ => new Report(holdLines: true)).ToList();
         var lines = new string?[jobs.Count];

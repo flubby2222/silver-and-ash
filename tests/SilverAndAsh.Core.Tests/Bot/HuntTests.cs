@@ -108,6 +108,25 @@ public class HuntTests
             report.Held.Select(line => int.Parse(line.Split(' ')[3], CultureInfo.InvariantCulture)));
     }
 
+    // No teleporter in any level: from six levels on the mode says that it checks nothing.
+    [Theory]
+    [InlineData(5, 0)]
+    [InlineData(6, 4)]
+    public void AHunterThatIsNeverCheckedMakesTheRunAFinding(int levels, int findings)
+    {
+        var hunt = new HuntMode { Levels = _ => Hall() with { Teleporters = [] } };
+        for (var seed = 1; seed <= levels; seed++)
+        {
+            hunt.Run(null!, seed, new Report());
+        }
+
+        var report = new Report(holdLines: true);
+        report.Section("hunt");
+        hunt.PlayAndPrint(report);
+
+        Assert.Equal(findings, report.Findings);
+    }
+
     [Fact]
     public void WhatFailsWithoutTheTeleporterTooIsNamedWithItsSeed()
     {

@@ -163,7 +163,8 @@ internal sealed class Report(bool holdLines = false)
         }
     }
 
-    public void Print(string mode, int from, int to)
+    /// <summary>The counters and the summary line; <paramref name="played"/> names what was played.</summary>
+    public void Print(string mode, string played)
     {
         Console.WriteLine();
         foreach (var (what, count) in _counts)
@@ -171,6 +172,6 @@ internal sealed class Report(bool holdLines = false)
             Console.WriteLine($"  {what}: {count}");
         }
 
-        Console.WriteLine($"SUMMARY mode {mode}, seeds {from}..{to}: {Findings} finding(s)");
+        Console.WriteLine($"SUMMARY mode {mode}, {played}: {Findings} finding(s)");
     }
 }
