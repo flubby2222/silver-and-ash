@@ -109,7 +109,8 @@ public static class EnemyPlacement
     /// <summary>
     /// The rooms of <paramref name="generated"/> that get a crypt warden (issue #1518): the rooms it may appear in whose
     /// budget pays for one - but at most <see cref="DifficultyBalance.CryptWardensPerLevelMax"/>. If more could have one,
-    /// the seed alone says which, from a stream of its own, so the other enemies of the level do not depend on the draw.
+    /// the seed alone says which, from a stream of its own, so the draw takes no number from the enemies' stream. The rooms
+    /// after a warden's still change with it, because that room buys fewer enemies.
     /// </summary>
     public static IReadOnlyList<PlacedRoom> WardenRooms(GeneratedLevel generated, DifficultyBalance difficulty)
     {

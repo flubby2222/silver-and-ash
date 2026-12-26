@@ -58,6 +58,8 @@ public class BalanceReportTests
         Assert.True(wardens > 0, "The level has no crypt warden - the test would prove nothing.");
         Assert.Equal(wardens, Value(figures, BalanceReport.Enemies, "Crypt wardens"));
         Assert.Equal(wardens, Extra(BalanceReport.Enemies, "Enemies"));
+        var combatRooms = level.Rooms.Count(room => room.Kind == RoomKind.Combat);
+        Assert.Equal((double)wardens / combatRooms, Extra(BalanceReport.Enemies, "Enemies per combat room"), 6);
         Assert.Equal(wardens * balance.CryptWarden.MaxHealth, Extra(BalanceReport.Enemies, "Enemy health (with Gorm)"), 6);
         Assert.Equal(wardens * balance.Experience.CryptWarden, Extra(BalanceReport.Enemies, "Experience"));
         Assert.Equal(wardens * (balance.Silver.CryptWardenMin + balance.Silver.CryptWardenMax) / 2.0, Extra(BalanceReport.Silver, "Total"), 6);
@@ -85,7 +87,7 @@ public class BalanceReportTests
         var arenas = level.Rooms.Count(room => room.Kind is RoomKind.Combat or RoomKind.Boss);
 
         var figures = BalanceReport.Measure(level, always);
-        // Crypt wardens (issue #1518: nearly every level has one) bring their own silver, key chance and vials.
+        // Crypt wardens (issue #1518: every level has one) bring their own silver, key chance and vials.
         var wardens = level.Level.WardenPositions.Count;
         var wardenSilver = (always.Silver.CryptWardenMin + always.Silver.CryptWardenMax) / 2.0;
         var wardenVials = (always.Drops.CryptWardenVialsMin + always.Drops.CryptWardenVialsMax) / 2.0;

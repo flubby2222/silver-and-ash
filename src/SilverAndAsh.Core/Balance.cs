@@ -993,7 +993,7 @@ public sealed record DifficultyBalance
 
     /// <summary>
     /// Crypt wardens appear only in the combat rooms at most this many steps of distance short of the boss room (0 = in
-    /// none): the rooms just before Gorm (issue #335). Each such room buys at most one. 3 puts one into nearly every level
+    /// none): the rooms just before Gorm (issue #335). Each such room buys at most one. 3 puts one into every level
     /// (issue #1518; 2 left five levels in six without).
     /// </summary>
     public int CryptWardenRoomsBeforeBoss { get; init; } = 3;

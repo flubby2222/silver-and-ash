@@ -153,6 +153,25 @@ public class CryptWardenPlacementTests
     }
 
     [Fact]
+    public void The_draw_comes_from_the_wardens_own_seed_stream()
+    {
+        var capped = Layouts.Value.Where(layout => EligibleRooms(layout).Count > Difficulty.CryptWardensPerLevelMax).ToList();
+
+        Assert.True(capped.Count >= 20, $"Only {capped.Count} levels had more rooms than the cap - the test would prove too little.");
+        Assert.All(capped, layout =>
+        {
+            var expected = EligibleRooms(layout);
+            var random = SeedStreams.Start(SeedStream.Wardens, layout.Seed);
+            while (expected.Count > Difficulty.CryptWardensPerLevelMax)
+            {
+                expected.RemoveAt(random.Next(expected.Count));
+            }
+
+            Assert.Equal(expected, EnemyPlacement.WardenRooms(layout, Difficulty));
+        });
+    }
+
+    [Fact]
     public void No_warden_stands_in_the_start_room_or_next_to_it_however_far_the_reach_is()
     {
         var everywhere = Difficulty with { CryptWardenRoomsBeforeBoss = 1000, CryptWardensPerLevelMax = 1000 };
