@@ -8,6 +8,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ### Hinzugefügt
 - **Taumeln durch aufgeladene Schläge (#1086, vorläufig):** Je weiter ein Nahkampfschlag aufgeladen ist, desto eher bringt er den Gegner ins Taumeln, voll aufgeladen immer. Er bleibt dann kurz stehen (0,3 s, Gorm 0,2 s) und beginnt keinen Angriff; ein begonnener läuft weiter. Danach ist er 1,5 s lang sicher davor, Gorm 5 s. Ein eigenes Bild und einen Ton gibt es noch nicht.
+- Das Log nennt beim Start und nach jeder Änderung die eingestellten Lautstärken; bei Gesamtlautstärke 0 % steht eine Warnung darin (#1560).
 - **Treffer-Reaktion von Ghul und Fledermaus (#1022):** Ein Treffer ist jetzt am Körper zu sehen, sobald er ankommt: Dem Ghul fliegt der Kopf in den Nacken, der Kiefer klappt auf und der Rumpf hebt sich; der Fledermaus schlagen die Flügel um wie ein Schirm. Kommt der Treffer von der Seite oder von hinten, dreht sich der Gegner kurz zum Angreifer. Solange der Ghul taumelt oder betäubt ist, dreht er sich nicht. Nur Darstellung: Schaden, Trefferkörper und Verhalten bleiben gleich. Ein Hieb mitten ins Ausholen, Kreischen oder Spucken löst keine Reaktion aus. Ein Hieb mit Klinge oder Axt, der vorher geschlagen wurde und erst währenddessen ankommt, zeigt sich kurz und ohne Drehung.
 - **Waffeneffekte farbig im Namen und auf dem Waffenbild (#1580, vorläufig):** Jeder Effekt hat eine Farbe (Marked Koralle, Flame Zitronengelb, Chill Eisblau, Stun Gelbgrün, Leech Rosa). In ihr steht sein Name, und in ihr läuft sein Effekt auf dem Waffenbild: Visier, Flammen, Reif, Funken, Tropfen – auf der Karte, im Inventar und im Waffenfeld. Die Karte nennt die Auslöse-Chance und was der Effekt tut.
 - **Schadenszahlen (#343):** Im Einstellungsmenü unter *Damage numbers* einschaltbar (zu Beginn aus): Über getroffenen Gegnern steht der Schaden, weiß bei Rumpftreffern, größer und golden bei Kopftreffern, orange und gebündelt beim Brennen.
@@ -21,6 +22,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ### Geändert
 - **Kein Beutel mehr (#1665):** Ein Spieler trägt eine Nahkampfwaffe und bis zu drei Fernwaffen. Sind die Plätze voll, tauscht F mit der Waffe in der Hand, und der Hinweis nennt, welche man hergibt. Im Inventar gibt es nichts mehr anzuklicken; der Vergleich zur getragenen Waffe im Fenster entfällt.
+- **Neue Türen (#1574):** Holztür, Eisentür und Bosstor haben neue Flügel und neue Steinrahmen. Die Eisentür geht immer in den Schatzraum hinein auf. Schüsse in den Bogen des Bosstors treffen den sichtbaren Stein. Das Fallgitter ist etwas flacher und schaut nicht mehr durch die geschlossene Tür. Im Musterraum stehen dazu eine Händler-, eine Beuteraum- und eine Gittertür.
 - **Silberklinge in angelaufenem Silber (#1657):** Die Klinge hat eine neue Oberfläche mit dunkler Hohlkehle und passt jetzt zur Pistole; ihr Kartenbild und das kleine Zeichen im Bonus-Fenster zeigen dasselbe Silber.
 - **Bossmusik Phase 1 ohne Pumpe (#1591):** Der Percussion-Abschnitt in Gorms erster Phase spielt das schnelle Arpeggio ohne den pumpenden Ton. Pumpe und Riser-Chor kommen erst mit Phase 2.
 - **Neue Texturen für Gewehr, Donnerbüchse und Armbrust (#1476):** Gewehr und Donnerbüchse haben warmes Nussholz, dunklen Stahl mit Silber (Donnerbüchse: gedämpftes Messing) statt blauem Metall und rotem Holz; die Armbrust hat graues Metall, braunes Holz, ein Rad aus Messing und eine durchgezogene Sehne. Waffen haben jetzt eine eigene, verbindliche Farbpalette. Auch die Kartenbilder der drei Waffen sind neu (ohne die rosa und violetten Töne). Form und Werte sind unverändert.
@@ -52,6 +54,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ### Behoben
 - **Gegner bleiben am Teleporter nicht mehr hängen (#1655):** Stand eine Truhe schräg neben dem Teleporter, trat ein Gegner in seltenen Fällen auf der Stelle, statt dich anzugreifen. Jetzt geht er an den Spiegeln vorbei.
 - **Arm an der Silberklinge (#1661):** Der Arm steht wieder so wie in 0.14.0 und dreht sich nicht mehr mit der Hand mit; Hand und Klinge bleiben an ihrer Stelle.
+- „damage dealt“ am Ende eines Laufs und in `runs.log` zählt auch den Schaden an Gruftwächtern (#1560).
 - **Der Kill kommt mit dem Aufprall (#1558):** Beim tödlichen Hieb mit Jagdaxt oder Silberklinge fällt Gorm erst, wenn die Klinge ankommt, und erst dann erscheinen Beute, Erfahrung, Stufenaufstieg und Kill-Meldung.
 - **Stufenzahl mittig (#1662):** Die Zahl in der goldenen Raute am Erfahrungsbalken sitzt jetzt in der Mitte, bei ein- und zweistelligen Stufen.
 - **Kein Ruckler beim Tod des Gruftwächters (#1633):** Der Platz für seinen Sturz wird viel schneller berechnet; er fällt an dieselben Stellen wie bisher.

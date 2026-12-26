@@ -46,7 +46,8 @@ SPIKE = 0.22                 # Laenge der Spitze unten (vierseitige Pyramide)
 BAR_TOP = 3.46               # Staebe enden im oberen Querband
 BANDS = (0.62, 1.55, 2.48)   # Mitte der Querbaender, je 0,10 hoch
 BAND_H = 0.05                # halbe Hoehe
-BAND_Z = 0.05                # halbe Tiefe (Stab: 0,035) - das Band umfasst die Staebe
+BAND_Z = 0.04                # halbe Tiefe (Stab: 0,035) - das Band umfasst die Staebe; bis #1574 0,05: Die schlanken Fluegel sind
+                             # nur +-0,045 (Holz) und +-0,05 (Eisen) dick, das Band schaute durch die geschlossene Tuer
 RAIL = (3.38, 3.50)          # oberer Abschluss, liegt im Zustand "zu" hinter dem Bogenscheitel (3,32)
 HALF_WIDTH, BARS = 0.85, 9   # Form "breit"
 
@@ -55,7 +56,9 @@ HALF_WIDTH, BARS = 0.85, 9   # Form "breit"
 # zur Tuerebene und ueber sie hinweg bis z = +-0,07 und zurueck. Der Ring lag mit seiner Innenflaeche bei demselben R auf
 # derselben Stelle (zwei gleich ausgerichtete Flaechen = Z-Fighting). Er sitzt jetzt 1/16 weiter aussen (R innen 1,5) im Stein
 # hinter der Leibung: rundum geschlossen, nichts mehr deckungsgleich, im Bild von der Leibung verdeckt.
-RING = (1.0 - 1.5625, 1.5, 1.5625, 2.0, 0.07)
+# Seit #1574 (schlanke Rahmen) steht die Stirn des Steins selbst bei z = +-0,07: Der Ring endet 1 cm davor (z = +-0,06), sonst
+# laegen seine Stirnflaechen auf ihr.
+RING = (1.0 - 1.5625, 1.5, 1.5625, 2.0, 0.06)
 
 # --- Atlas -----------------------------------------------------------------------------------------------------------
 G_SIZE = (64, 64)
