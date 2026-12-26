@@ -108,6 +108,7 @@ public sealed class EnemyTrembleTests
             Assert.Equal(bare.Ghouls[0].Facing, ghoul.Facing);
             Assert.Equal(bare.Gorm!.Position, drawn.Gorm!.Position);
             Assert.Equal(bare.Gorm!.Body, drawn.Gorm!.Body);
+            Assert.Equal(bare.Gorm!.ShotBodies, drawn.Gorm!.ShotBodies);
             Assert.Equal(bare.Gorm!.Facing, drawn.Gorm!.Facing);
         }
 
@@ -397,6 +398,35 @@ public sealed class EnemyTrembleTests
 
         var inStone = Assert.Single(bare.StuckKnives, knife => knife.TargetId is null);
         Assert.Equal(inStone.Point, TrembleOverlays.Shift(inStone, inStone.Point, _ => Vector3.One));
+    }
+
+    // Gorm's head is a shot body of its own (issue #1683): a knife in it trembles with the picture, the head that is hit stays.
+    [Fact]
+    public void A_knife_in_Gorms_head_trembles_and_his_head_stays_where_it_is_hit()
+    {
+        var world = World(still: true);
+        var gorm = world.Gorm!;
+        world.Player.Equip(0, WeaponKind.ThrowingKnives);
+        var tremble = new EnemyTremble(Table);
+        for (var tick = 0; tick < 600 && !world.StuckKnives.Any(knife => knife.TargetId == gorm.Id); tick++)
+        {
+            Aim(world.Player, gorm.ShotBodies[1].Position + new Vector3(0f, gorm.ShotBodies[1].Height / 2f, 0f));
+            world.Tick(tick % 60 == 30 ? PlayerInput.None with { Shoot = true } : PlayerInput.None);
+            foreach (var gameEvent in world.Events)
+            {
+                tremble.OnEvent(gameEvent);
+            }
+        }
+
+        var inHead = Assert.Single(world.StuckKnives, knife => knife.TargetId == gorm.Id);
+        var head = gorm.ShotBodies[1];
+        Assert.True(head.Contains(inHead.Point, 0.01f), "The knife is not in the head.");
+        tremble.Step(Tick);
+        var offset = tremble.Show(gorm);
+
+        Assert.NotEqual(Vector3.Zero, offset);
+        Near(inHead.Point + offset, TrembleOverlays.Shift(inHead, inHead.Point, tremble.OffsetOf));
+        Assert.Equal(head, gorm.ShotBodies[1]);
     }
 
     [Fact]

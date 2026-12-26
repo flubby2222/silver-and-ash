@@ -96,7 +96,7 @@ public class GormChargeHeadTests(ITestOutputHelper output)
             }
             else if (gorm.State == GormState.Walking)
             {
-                Assert.Single(gorm.ShotBodies);
+                Assert.Equal(2, gorm.ShotBodies.Count);   // issue #1683: walking his head is a body of its own too
             }
         });
 

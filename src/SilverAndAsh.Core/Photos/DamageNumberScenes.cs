@@ -110,7 +110,7 @@ public static class DamageNumberScenes
         };
     }
 
-    // The head: near the top of the narrowest shot body (Gorm's is the top of his one body until he swings). The body: the widest one, aimed at beside its middle, for a ghoul's
+    // The head: near the top of the narrowest shot body (Gorm's is his head, where it is drawn). The body: the widest one, aimed at beside its middle, for a ghoul's
     // head hangs before its torso.
     private static Vector3 PointOn(Player player, ITarget target, Aim aim)
     {

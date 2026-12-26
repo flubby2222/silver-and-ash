@@ -56,6 +56,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Gruftwächter: neuer Tod (#1546, vorläufig):** Er verschwindet nicht mehr schlagartig, sondern sinkt an seinem Stab auf die Knie, die Laterne flackert und erlischt, und am Ende zerfällt er in Rasterpunkte. Seine Beute fällt kurz nach dem Tod vom Gürtel und liegt neben ihm. Stirbt er während der Ansage des Lichtrings, flackert der Ring aus.
 
 ### Behoben
+- **Gorms Kopf zählt auch im Gehen dort, wo man ihn sieht (#1683):** Schüsse auf den sichtbaren Kopf fliegen aus der Nähe nicht mehr vorbei. Messer im Kopf bleiben stecken, wenn er weitergeht.
 - **Gegner bleiben am Teleporter nicht mehr hängen (#1655):** Stand eine Truhe schräg neben dem Teleporter, trat ein Gegner in seltenen Fällen auf der Stelle, statt dich anzugreifen. Jetzt geht er an den Spiegeln vorbei.
 - **Ortsnamen überdecken sich nicht mehr (#1606):** Im Reisefenster liegt kein Name eines Teleporters mehr auf einem anderen, auf einer Marke oder auf der Legende. Ein Name steht rechts neben seiner Marke oder, wo dort kein Platz ist, links, darunter oder darüber.
 - **Kopftreffer beim Ansturm (#1562):** Stürmt Gorm auf dich zu oder steht er danach außer Atem, zählen Schüsse auf seinen Kopf jetzt als Kopftreffer. Vorher gingen sie meist vorbei oder zählten als Körpertreffer.

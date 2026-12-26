@@ -52,7 +52,9 @@ public class GormHeadTests(ITestOutputHelper output)
                 var gorm = run.Gorm;
                 if (!InAttack(gorm, attack))
                 {
-                    Assert.Single(gorm.ShotBodies);
+                    // Issue #1683: walking again, his head is a body of its own, where it is drawn, too.
+                    Assert.Equal(2, gorm.ShotBodies.Count);
+                    Assert.Equal(HitZone.BossHead, gorm.ZoneAt(DrawnHead(run)));
                     return;
                 }
 
@@ -130,7 +132,7 @@ public class GormHeadTests(ITestOutputHelper output)
                     else if (roared > 0 && run.Gorm.State == GormState.Walking)
                     {
                         walked++;
-                        Assert.Single(run.Gorm.ShotBodies);
+                        Assert.Equal(2, run.Gorm.ShotBodies.Count);
                         Assert.Equal(HitZone.BossHead, run.Gorm.ZoneAt(DrawnHead(run)));
                     }
                 });
