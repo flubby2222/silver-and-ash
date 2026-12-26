@@ -29,12 +29,13 @@ public class StaggerTests
         Boss = new StaggerStep { Seconds = 1f, GraceSeconds = 3f },
     };
 
-    /// <summary>Every kind of enemy: G ghoul, V variant ghoul, B bat, W crypt warden, T Gorm - and the class it must have.</summary>
+    /// <summary>Every kind of enemy: G ghoul, V variant ghoul, B bat, S crossbow skeleton, W crypt warden, T Gorm - and the class it must have.</summary>
     private static readonly Dictionary<char, WeightClass> Kinds = new()
     {
         ['G'] = WeightClass.Light,
         ['V'] = WeightClass.Heavy,
         ['B'] = WeightClass.Light,
+        ['S'] = WeightClass.Heavy,
         ['W'] = WeightClass.Heavy,
         ['T'] = WeightClass.Boss,
     };
@@ -44,17 +45,20 @@ public class StaggerTests
     {
         Ghoul = Tough.Ghoul with { MaxHealth = 1_000_000 },
         Bat = Tough.Bat with { MaxHealth = 1_000_000 },
+        CrossbowSkeleton = Tough.CrossbowSkeleton with { MaxHealth = 1_000_000 },
         CryptWarden = Tough.CryptWarden with { MaxHealth = 1_000_000 },
         Gorm = Tough.Gorm with { MaxHealth = 1_000_000 },
     };
 
     /// <summary>
     /// The same, but the enemies only come on: Gorm never attacks and walks up closer, the warden never plants its staff,
-    /// the bat hangs still until it is hit (circling it would never come into a blade's reach).
+    /// the bat hangs still until it is hit (circling it would never come into a blade's reach), the crossbow skeleton walks
+    /// up close and is not afraid (what it does when it is: <see cref="CrossbowSkeletonStaggerTests"/>).
     /// </summary>
     private static readonly Balance Calm = Lasting with
     {
         Bat = Lasting.Bat with { SightRange = 0.5f },
+        CrossbowSkeleton = Lasting.CrossbowSkeleton with { EvadeRange = 0f, EvadeEndRange = 0f, ApproachRange = 1f, StandRange = 1f },
         CryptWarden = Lasting.CryptWarden with { RingTriggerRange = 0.01f },
         Gorm = Lasting.Gorm with { NearRange = 0f, FarRange = 0f, ChargeRange = 0f, StopDistance = 1.5f },
     };
@@ -85,6 +89,7 @@ public class StaggerTests
             {
                 'B' => LevelParser.Parse("P\nB\n.\n.\n."),
                 'W' => LevelParser.Parse("P\n.\n.\n.\n.").WithEnemies([], [], null, [(0, 3)]),
+                'S' => LevelParser.Parse("P\n.\n.\n.\n.").WithEnemies([], [], skeletonCells: [(0, 3)]),
                 _ => LevelParser.Parse("P\n.\n.\n.\n.\nG"),
             };
             world = new GameWorld(level, seed, balance);
@@ -335,11 +340,13 @@ public class StaggerTests
     [InlineData('G', false)]
     [InlineData('V', false)]
     [InlineData('B', false)]
+    [InlineData('S', false)]
     [InlineData('W', false)]
     [InlineData('T', false)]
     [InlineData('G', true)]
     [InlineData('V', true)]
     [InlineData('B', true)]
+    [InlineData('S', true)]
     [InlineData('W', true)]
     [InlineData('T', true)]
     public void It_stops_an_enemy_that_comes_on_for_the_time_of_its_class_and_then_lets_it_go_on(char kind, bool ownValues)
@@ -359,6 +366,7 @@ public class StaggerTests
     [InlineData('V')]
     [InlineData('W')]
     [InlineData('T')]
+    [InlineData('S')]
     public void The_blow_stops_it_in_the_very_tick_it_lands(char kind)
     {
         var (world, enemy) = Arena(kind);
@@ -447,6 +455,7 @@ public class StaggerTests
         "warden ring" => (e => e is CryptWardenRingWindUp, w => w.Events.Any(e => e is CryptWardenRingReleased)),
         "bat spit" => (e => e is BatSpitWindUp, w => w.Events.Any(e => e is BatSpat)),
         "bat dive" => (e => e is BatScreeched, w => w.Events.Any(e => e is BatBit or BatDiveMissed)),
+        "skeleton shot" => (e => e is CrossbowSkeletonWindUp, w => w.Events.Any(e => e is CrossbowSkeletonShot)),
         "gorm" => (e => e is GormWindUp, w => w.Gorm!.State != GormState.WindingUp),
         _ => throw new ArgumentOutOfRangeException(nameof(attack)),
     };
@@ -458,6 +467,7 @@ public class StaggerTests
     [InlineData('W', "warden ring")]
     [InlineData('B', "bat spit")]
     [InlineData('B', "bat dive")]
+    [InlineData('S', "skeleton shot")]
     [InlineData('T', "gorm")]
     public void An_attack_it_has_begun_runs_on_unchanged(char kind, string attack)
     {
@@ -603,6 +613,7 @@ public class StaggerTests
     [InlineData('V')]
     [InlineData('W')]
     [InlineData('T')]
+    [InlineData('S')]
     public void Nothing_staggers_it_again_until_its_time_of_grace_is_over(char kind)
     {
         var values = Values.Of(Kinds[kind]);
@@ -734,6 +745,7 @@ public class StaggerTests
     [Theory]
     [InlineData('G')]
     [InlineData('W')]
+    [InlineData('S')]
     public void A_stun_holds_as_long_as_ever_also_on_an_enemy_that_staggers(char kind)
     {
         var (world, enemy) = Arena(kind);

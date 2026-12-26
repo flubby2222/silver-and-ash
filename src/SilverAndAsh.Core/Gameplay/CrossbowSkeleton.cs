@@ -283,8 +283,17 @@ public sealed class CrossbowSkeleton : IEnemy
             return;
         }
 
-        StateTicks++;
         _pauseLeft = Math.Max(0, _pauseLeft - 1);
+
+        // It staggers (issue #1086): it neither walks nor runs and does not begin to span. What it has begun runs on.
+        if (Stagger.IsActive && !IsShooting)
+        {
+            Halt();
+            Move(level, Vector3.Zero, obstacles);
+            return;
+        }
+
+        StateTicks++;
         KeepDistance(level, players, events);
         var goal = State switch
         {
@@ -312,6 +321,10 @@ public sealed class CrossbowSkeleton : IEnemy
         }
     }
 
+    // From the first tick of spanning until it stands again after the shot, or has taken the crossbow down.
+    private bool IsShooting =>
+        State is CrossbowSkeletonState.Announcing or CrossbowSkeletonState.Settling or CrossbowSkeletonState.BreakingOff;
+
     // What a tick of its behaviour asks its legs for: where to look, how quickly to turn, how fast to go that way.
     private readonly record struct Goal(Vector3? LookAlong, float Speed = 0f, bool Runs = false, bool Aims = false);
 
@@ -331,7 +344,8 @@ public sealed class CrossbowSkeleton : IEnemy
             return;
         }
 
-        if (!BreakOffAnnouncement(events))
+        // While it staggers it takes the crossbow down as ever, but it does not run yet.
+        if (!BreakOffAnnouncement(events) && !Stagger.IsActive)
         {
             BeginToEvade();
         }
