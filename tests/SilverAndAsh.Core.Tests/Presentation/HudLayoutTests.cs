@@ -1498,12 +1498,15 @@ public class HudLayoutTests
         var veil = Assert.Single(picture.ReloadVeils);
         Assert.Equal(Single(picture, "frame_weapon_1_active"), veil.Niche);
         Assert.Equal(0f, veil.Progress);
-        Assert.All(NicheAtlases, atlas =>
+        var window = new HudWindow(pictureWidth, CameraFrame.PictureHeight);
+        Assert.All(NicheAtlases, atlas => Assert.All(new[] { -0.002f, 0.002f }, lean =>
         {
-            var ground = atlas.GroundColoured(veil.Niche.Name);
-            var covered = Covered(HudLayout.ReloadVeil(atlas.Niches[veil.Niche.Name], veil.Progress), HudVeilLayer.Veil);
-            Assert.True(ground.SetEquals(covered), $"x{atlas.Scale}: {covered.Count} pixels veiled, the ground has {ground.Count}");
-        });
+            var place = window.Place(atlas, veil.Niche);
+            var shown = ShownGround(atlas, veil.Niche.Name, place, lean);
+            var covered = Painted(HudLayout.ReloadVeil(atlas.Niches[veil.Niche.Name], veil.Progress, place), shown.Keys);
+            Assert.NotEmpty(shown);
+            Assert.True(shown.Keys.ToHashSet().SetEquals(covered.Keys), $"x{atlas.Scale}: {covered.Count} pixels veiled, the ground shows {shown.Count}");
+        }));
     }
 
     [Theory]
@@ -1518,54 +1521,103 @@ public class HudLayoutTests
         {
             // All four places, lit and not.
             Assert.Equal(8, atlas.Niches.Count);
+            Assert.All(atlas.Niches, niche => Assert.All(HudWindows(), size =>
+            {
+                var (windowWidth, windowHeight) = ((int, int))(size[0], size[1]);
+                var place = new HudWindow(windowWidth, windowHeight).Place(
+                    atlas, new HudPlacedPart(niche.Key, 700, 440, Parts[niche.Key].Width));
+                var layers = HudLayout.ReloadVeil(niche.Value, progress, place);
+                Assert.NotEmpty(layers);
+
+                // Veil, rail and its shadow: no layer leaves the columns of the window that show the niche's ground, and
+                // every pixel they paint takes a pixel of the parts picture that has the ground's colour.
+                var shown = ShownGround(atlas, niche.Key, place, -0.002f).Keys
+                    .Union(ShownGround(atlas, niche.Key, place, 0.002f).Keys).ToList();
+                Assert.All(layers, layer => Assert.True(
+                    layer.From >= shown.Min(pixel => pixel.X) && layer.To <= shown.Max(pixel => pixel.X) + 1,
+                    $"x{atlas.Scale} {windowWidth}x{windowHeight}: {layer} leaves the columns {shown.Min(pixel => pixel.X)}..{shown.Max(pixel => pixel.X)}"));
+                Assert.All(new[] { -0.002f, 0.002f }, lean =>
+                {
+                    var ground = ShownGround(atlas, niche.Key, place, lean);
+                    var painted = Painted(layers, ground.Keys);
+                    Assert.NotEmpty(Topmost(painted, HudVeilLayer.RailLight));
+                    Assert.Subset(ground.Keys.ToHashSet(), painted.Keys.ToHashSet());
+                });
+            }));
+
+            // The game draws every layer through this ground: each of its pixels has the colour of the niche's ground
+            // under it, none of it is missing, so no layer can reach the frame.
             Assert.All(atlas.Niches, niche =>
             {
-                var runs = HudLayout.ReloadVeil(niche.Value, progress);
-
-                // Veil, rail and its shadow: every pixel of them has the colour of the niche's ground under it.
-                Assert.NotEmpty(runs);
-                Assert.Subset(atlas.GroundColoured(niche.Key), Pixels(runs.Select(run => run.Area)));
+                var part = atlas.Parts[niche.Key];
+                var through = Pixels(niche.Value.InPicture(part)).Select(pixel => (pixel.X - part.X, pixel.Y - part.Y)).ToHashSet();
+                Assert.Subset(atlas.GroundColoured(niche.Key), through);
+                Assert.Superset(atlas.GroundColoured(niche.Key), through);
             });
         });
     }
 
-    [Fact]
-    public void The_reload_veil_front_travels_from_left_to_right_as_the_reload_comes_on()
+    [Theory]
+    [MemberData(nameof(HudWindows))]
+    public void The_reload_veil_front_travels_from_left_to_right_as_the_reload_comes_on(int windowWidth, int windowHeight)
     {
-        Assert.All(NicheAtlases, atlas =>
+        var window = new HudWindow(windowWidth, windowHeight);
+        Assert.All(NicheAtlases, atlas => Assert.All(new[] { "frame_weapon_1", "frame_weapon_1_active" }, name =>
         {
-            var niche = atlas.Niches["frame_weapon_1"];
-            var ground = atlas.GroundColoured("frame_weapon_1");
+            var niche = atlas.Niches[name];
+            var ground = atlas.GroundColoured(name);
             var (left, width) = (ground.Min(pixel => pixel.X), ground.Max(pixel => pixel.X) + 1 - ground.Min(pixel => pixel.X));
-            var fronts = new List<int>();
-            foreach (var progress in new[] { 0f, 0.5f, 0.9f })
+            var place = window.Place(atlas, new HudPlacedPart(name, 700, 440, Parts[name].Width));
+
+            // One window pixel at least, whole window pixels always, the same wherever the front stands.
+            var step = Math.Max(1, (int)MathF.Round(place.Texel, MidpointRounding.AwayFromZero));
+            Assert.All(new[] { -0.002f, 0.002f }, lean =>
             {
-                var runs = HudLayout.ReloadVeil(niche, progress);
-                var veiled = Covered(runs, HudVeilLayer.Veil);
-                var front = veiled.Min(pixel => pixel.X);
-                fronts.Add(front);
+                var shown = ShownGround(atlas, name, place, lean);
+                var end = shown.Keys.Max(pixel => pixel.X) + 1;
+                var rails = new List<int>();
+                for (var column = 0; column < width; column++)
+                {
+                    var layers = HudLayout.ReloadVeil(niche, column / (float)width, place);
+                    var painted = Painted(layers, shown.Keys);
+                    var light = Topmost(painted, HudVeilLayer.RailLight);
+                    var says = $"x{atlas.Scale} {name} {windowWidth}x{windowHeight}, front {column} of {width}";
 
-                // All of the ground from the front to the right end is veiled, nothing left of it.
-                Assert.True(veiled.SetEquals(ground.Where(pixel => pixel.X >= front)));
+                    // The bright silver is never lost, never narrower or wider, and fills its columns of the ground.
+                    Assert.True(light.Count > 0, says + ": no bright rail");
+                    var rail = light.Min(pixel => pixel.X);
+                    Assert.Equal(step, light.Select(pixel => pixel.X).Distinct().Count());
+                    Assert.True(light.SetEquals(shown.Keys.Where(pixel => pixel.X >= rail && pixel.X < rail + step)), says);
+                    rails.Add(rail);
 
-                // The silver rail runs along the front, its shadow one column left of it.
-                var light = Covered(runs, HudVeilLayer.RailLight);
-                Assert.NotEmpty(light);
-                Assert.All(light, pixel => Assert.Equal(front, pixel.X));
-                Assert.All(Covered(runs, HudVeilLayer.RailMid), pixel => Assert.Equal(front + 1, pixel.X));
-                Assert.All(Covered(runs, HudVeilLayer.RailShadow), pixel => Assert.Equal(front - 1, pixel.X));
-                Assert.Equal(front > left, Covered(runs, HudVeilLayer.RailShadow).Count > 0);
+                    // It stands at the front: the first window pixel past it, unless the ground ends there.
+                    var edge = place.Area.X + ((left + column) * place.Texel);
+                    var past = rail + 0.5f - edge;
+                    Assert.True(past <= 1.02f && (past > 0f || rail + step == end), says + $": rail {rail}, front {edge}");
 
-                // Each step of the rail fills its column of the ground from top to bottom.
-                Assert.True(light.SetEquals(ground.Where(pixel => pixel.X == front)));
-                Assert.True(Covered(runs, HudVeilLayer.RailMid).SetEquals(ground.Where(pixel => pixel.X == front + 1)));
-            }
+                    // All of the ground from the rail to the right end is covered, nothing left of it but the shadow.
+                    var covered = painted.Where(pixel => pixel.Value != HudVeilLayer.RailShadow).Select(pixel => pixel.Key).ToHashSet();
+                    Assert.True(covered.SetEquals(shown.Keys.Where(pixel => column == 0 || pixel.X >= rail)), says + ": veil");
 
-            Assert.Equal(left, fronts[0]);
-            Assert.True(fronts[0] < fronts[1] && fronts[1] < fronts[2], $"front at {fronts[0]}, {fronts[1]}, {fronts[2]}");
-            Assert.InRange(fronts[1], left + (width / 2), left + ((width + 1) / 2));
-            Assert.Empty(HudLayout.ReloadVeil(niche, 1f));
-        });
+                    var mid = Topmost(painted, HudVeilLayer.RailMid);
+                    Assert.True(mid.SetEquals(shown.Keys.Where(pixel => pixel.X >= rail + step && pixel.X < rail + (2 * step))), says + ": mid");
+
+                    var shadow = Topmost(painted, HudVeilLayer.RailShadow);
+                    Assert.True(
+                        shadow.SetEquals(shown.Keys.Where(pixel => column > 0 && pixel.X >= rail - step && pixel.X < rail)),
+                        says + ": shadow");
+                    // A shadow column exists exactly when the front has moved and there is ground left of the rail.
+                    Assert.Equal(
+                        column > 0 && shown.Keys.Any(pixel => pixel.X < rail),
+                        layers.Any(layer => layer.Layer == HudVeilLayer.RailShadow && layer.To == rail));
+                }
+
+                Assert.Equal(shown.Keys.Min(pixel => pixel.X), rails[0]);
+                Assert.Equal(rails.Order(), rails);
+                Assert.InRange(rails[^1], end - (int)MathF.Ceiling(place.Texel) - step, end - step);
+            });
+            Assert.Empty(HudLayout.ReloadVeil(niche, 1f, place));
+        }));
     }
 
     [Fact]
@@ -1578,9 +1630,42 @@ public class HudLayoutTests
         var exact = width * 0.3f;
         Assert.NotEqual((int)exact, (int)MathF.Round(exact));
 
-        var veiled = Covered(HudLayout.ReloadVeil(atlas.Niches["frame_weapon_1"], 0.3f), HudVeilLayer.Veil);
+        // At 1708x960 one pixel of the plain atlas is two window pixels, on the grid.
+        var place = new HudWindow(1708, 960).Place(atlas, new HudPlacedPart("frame_weapon_1", 700, 440, Parts["frame_weapon_1"].Width));
+        var veil = Assert.Single(HudLayout.ReloadVeil(atlas.Niches["frame_weapon_1"], 0.3f, place), layer => layer.Layer == HudVeilLayer.Veil);
 
-        Assert.Equal(left + (int)MathF.Round(exact), veiled.Min(pixel => pixel.X));
+        Assert.Equal(2f, place.Texel);
+        Assert.Equal((int)place.Area.X + (2 * (left + (int)MathF.Round(exact))), veil.From);
+    }
+
+    [Fact]
+    public void At_1708x960_the_veil_lies_on_the_columns_of_the_parts_picture()
+    {
+        // There one pixel of the game's picture is one window pixel: what the human approved stays as it was.
+        var atlas = NicheAtlases[1];
+        var niche = atlas.Niches["frame_weapon_1_active"];
+        var place = new HudWindow(1708, 960).Place(atlas, new HudPlacedPart("frame_weapon_1_active", 700, 440, Parts["frame_weapon_1_active"].Width));
+        Assert.Equal(1f, place.Texel);
+        var at = (int)place.Area.X;
+        var width = niche.Right - niche.Left;
+        for (var column = 0; column < width; column++)
+        {
+            var front = at + niche.Left + column;
+            var expected = new List<HudVeilColumns> { new(HudVeilLayer.Veil, front, at + niche.Right) };
+            if (column > 0)
+            {
+                expected.Add(new HudVeilColumns(HudVeilLayer.RailShadow, front - 1, front));
+            }
+
+            expected.Add(new HudVeilColumns(HudVeilLayer.RailLight, front, front + 1));
+            if (front + 1 < at + niche.Right)
+            {
+                expected.Add(new HudVeilColumns(HudVeilLayer.RailMid, front + 1, front + 2));
+            }
+
+            // The order is the order of painting: the veil below, the rail over it.
+            Assert.Equal(expected, HudLayout.ReloadVeil(niche, column / (float)width, place));
+        }
     }
 
     [Fact]
@@ -1602,25 +1687,25 @@ public class HudLayoutTests
 
         Assert.Equal(["frame_weapon_1_active", "frame_weapon_2", "frame_weapon_3"], picture.ReloadVeils.Select(veil => veil.Niche.Name));
         Assert.Equal([0f, 0.5f, 0.9f], picture.ReloadVeils.Select(veil => veil.Progress));
+        var window = new HudWindow(854, 480);
         Assert.All(NicheAtlases, atlas =>
         {
-            var drawn = new HudAtlas(Parts, atlas.Parts, atlas.Scale);
             var areas = picture.ReloadVeils.Select(veil =>
             {
-                var target = drawn.Piece(veil.Niche).Target;
-                var runs = HudLayout.ReloadVeil(atlas.Niches[veil.Niche.Name], veil.Progress)
-                    .Select(run => drawn.Within(veil.Niche, run.Area)).ToList();
+                var place = window.Place(atlas, veil.Niche);
 
-                // As the game draws it: picture pixels from the niche's corner, halved on the double atlas.
-                Assert.Equal(
-                    new MenuRect(veil.Niche.X + (10f / atlas.Scale), veil.Niche.Y + (20f / atlas.Scale), 4f / atlas.Scale, 2f / atlas.Scale),
-                    drawn.Within(veil.Niche, new HudRect(10, 20, 4, 2)));
-                Assert.NotEmpty(runs);
-                Assert.All(runs, run => Assert.True(
-                    run.X >= target.X && run.Right <= target.Right && run.Y >= target.Y && run.Bottom <= target.Bottom
-                        && run.Right <= canvas.Width && run.Bottom <= canvas.Height,
-                    $"x{atlas.Scale}: {run} leaves {veil.Niche.Name} at {target}"));
-                return runs;
+                // As the game draws it: here the canvas is the window, halved picture pixels on the double atlas.
+                Assert.Equal(new ScreenRect(veil.Niche.X, veil.Niche.Y, Parts[veil.Niche.Name].Width, Parts[veil.Niche.Name].Height), place.Area);
+                Assert.Equal(1f / atlas.Scale, place.Texel);
+
+                var shown = ShownGround(atlas, veil.Niche.Name, place, -0.002f);
+                var painted = Painted(HudLayout.ReloadVeil(atlas.Niches[veil.Niche.Name], veil.Progress, place), shown.Keys);
+                Assert.NotEmpty(Topmost(painted, HudVeilLayer.RailLight));
+                Assert.All(painted.Keys, pixel => Assert.True(
+                    pixel.X >= place.Area.X && pixel.X < place.Area.X + place.Area.Width && pixel.Y >= place.Area.Y
+                        && pixel.Y < place.Area.Y + place.Area.Height && pixel.X < canvas.Width && pixel.Y < canvas.Height,
+                    $"x{atlas.Scale}: {pixel} leaves {veil.Niche.Name} at {place.Area}"));
+                return painted.Keys.ToHashSet();
             }).ToList();
 
             // No veil reaches into a neighbour's.
@@ -1628,12 +1713,21 @@ public class HudLayoutTests
             {
                 for (var second = first + 1; second < areas.Count; second++)
                 {
-                    Assert.All(areas[first], one => Assert.All(areas[second], other => Assert.False(
-                        one.X < other.Right && other.X < one.Right && one.Y < other.Bottom && other.Y < one.Bottom,
-                        $"x{atlas.Scale}: {one} and {other} overlap")));
+                    Assert.False(areas[first].Overlaps(areas[second]), $"x{atlas.Scale}: veils {first} and {second} overlap");
                 }
             }
         });
+
+        // In a larger window the niche lands where the camera puts it: offset by the letterbox, grown by the zoom.
+        var large = new HudWindow(1280, 720);
+        var niche = picture.ReloadVeils[0].Niche;
+        var zoom = large.Screen.Width / large.Canvas.Width;
+        Assert.Equal(
+            new ScreenRect(
+                large.Screen.X + (niche.X * zoom), large.Screen.Y + (niche.Y * zoom),
+                Parts[niche.Name].Width * zoom, Parts[niche.Name].Height * zoom),
+            large.Place(NicheAtlases[1], niche).Area);
+        Assert.Equal(zoom / 2f, large.Place(NicheAtlases[1], niche).Texel);
     }
 
     [Fact]
@@ -1642,35 +1736,112 @@ public class HudLayoutTests
         var world = new GameWorld(LevelParser.Parse("P\n.\n."), 1);
         world.Player.Equip(0, WeaponKind.Pistol);
         Assert.True(world.Player.Ranged.Magazine.TryTake());
-        var niche = NicheAtlases[0].Niches["frame_weapon_1_active"];
+        var atlas = NicheAtlases[1];
+        var niche = atlas.Niches["frame_weapon_1_active"];
         var longest = SimulationClock.SecondsToTicks(world.Balance.Pistol.ReloadTime) + 2;
 
+        // In the window the game starts with.
+        var window = new HudWindow(1280, 720);
+
         world.Tick(PlayerInput.None with { Reload = true });
-        var fronts = new List<int>();
+        var rails = new List<int>();
+        var veiledTicks = 0;
+        var shownColumns = (First: 0, End: 0);
+        var texel = 0f;
         for (var tick = 0; tick <= longest; tick++)
         {
-            var veils = Arrange(HudReadout.Of(world, world.Player)).ReloadVeils;
+            var veils = Arrange(HudReadout.Of(world, world.Player), canvas: window.Canvas).ReloadVeils;
             if (veils.Count == 0)
             {
                 break;
             }
 
-            var runs = HudLayout.ReloadVeil(niche, Assert.Single(veils).Progress);
-            if (runs.Count > 0)
+            var veil = Assert.Single(veils);
+            var place = window.Place(atlas, veil.Niche);
+            var layers = HudLayout.ReloadVeil(niche, veil.Progress, place);
+            if (layers.Count > 0)
             {
-                fronts.Add(Covered(runs, HudVeilLayer.Veil).Min(pixel => pixel.X));
+                var shown = ShownGround(atlas, "frame_weapon_1_active", place, -0.002f);
+                var light = Topmost(Painted(layers, shown.Keys), HudVeilLayer.RailLight);
+
+                // Every tick of the reload shows the bright silver.
+                Assert.NotEmpty(light);
+                rails.Add(light.Min(pixel => pixel.X));
+                (shownColumns, texel) = ((shown.Keys.Min(pixel => pixel.X), shown.Keys.Max(pixel => pixel.X) + 1), place.Texel);
+                veiledTicks++;
             }
 
             world.Tick(PlayerInput.None);
         }
 
         // Tick by tick the front never goes back, it crosses the whole niche, and with the reload done nothing is left.
-        Assert.Equal(fronts.Order(), fronts);
-        Assert.InRange(fronts[0], niche.Left, niche.Left + 1);
-        Assert.InRange(fronts[^1], niche.Right - 2, niche.Right - 1);
+        Assert.InRange(veiledTicks, SimulationClock.SecondsToTicks(world.Balance.Pistol.ReloadTime) - 2, longest);
+        Assert.Equal(rails.Order(), rails);
+        Assert.InRange(rails[0], shownColumns.First, shownColumns.First + (int)MathF.Ceiling(2f * texel));
+        Assert.InRange(rails[^1], shownColumns.End - (int)MathF.Ceiling(2f * texel) - 1, shownColumns.End - 1);
         Assert.False(world.Player.Ranged.Magazine.IsReloading);
         Assert.Empty(Arrange(HudReadout.Of(world, world.Player)).ReloadVeils);
     }
+
+    public static TheoryData<int, int> HudWindows() => new()
+    {
+        { 640, 480 }, { 854, 480 }, { 1280, 720 }, { 1366, 768 }, { 1600, 900 }, { 1708, 960 }, { 1920, 1080 },
+    };
+
+    // A window as the game draws the HUD into it (HudView.Draw).
+    private sealed record HudWindow(int Width, int Height)
+    {
+        private int Picture => PictureWidth.For(Width, Height, CameraFrame.PictureHeight);
+
+        public HudCanvas Canvas => HudCanvas.For(Picture);
+
+        public ScreenRect Screen => Letterbox.Fit(Picture, CameraFrame.PictureHeight, Width, Height);
+
+        public HudWindowPart Place(NicheAtlas atlas, HudPlacedPart niche) =>
+            new HudAtlas(Parts, atlas.Parts, atlas.Scale).InWindow(niche, Screen, Canvas.Width);
+    }
+
+    // The window pixels that show the ground of a niche, each with the column of the parts picture it takes: the graphics
+    // card takes the pixel of the picture under the middle of the window pixel. With the middle right on an edge it may
+    // take either side; `lean` says which. The game draws the veil's layers over the very same quad, through this ground.
+    private static Dictionary<(int X, int Y), int> ShownGround(NicheAtlas atlas, string name, HudWindowPart place, float lean)
+    {
+        var ground = atlas.GroundColoured(name);
+        var shown = new Dictionary<(int X, int Y), int>();
+        for (var y = (int)MathF.Floor(place.Area.Y); y <= (int)MathF.Ceiling(place.Area.Y + place.Area.Height); y++)
+        {
+            for (var x = (int)MathF.Floor(place.Area.X); x <= (int)MathF.Ceiling(place.Area.X + place.Area.Width); x++)
+            {
+                var column = (int)MathF.Floor(((x + 0.5f - place.Area.X) / place.Texel) + lean);
+                var row = (int)MathF.Floor(((y + 0.5f - place.Area.Y) / place.Texel) + lean);
+                if (ground.Contains((column, row)))
+                {
+                    shown.Add((x, y), column);
+                }
+            }
+        }
+
+        return shown;
+    }
+
+    // Paints the layers over the shown ground in the order given, as the game does: what lies on top of each pixel.
+    private static Dictionary<(int X, int Y), HudVeilLayer> Painted(IReadOnlyList<HudVeilColumns> layers, IEnumerable<(int X, int Y)> shown)
+    {
+        var painted = new Dictionary<(int X, int Y), HudVeilLayer>();
+        var pixels = shown.ToList();
+        foreach (var layer in layers)
+        {
+            foreach (var pixel in pixels.Where(pixel => pixel.X >= layer.From && pixel.X < layer.To))
+            {
+                painted[pixel] = layer.Layer;
+            }
+        }
+
+        return painted;
+    }
+
+    private static HashSet<(int X, int Y)> Topmost(Dictionary<(int X, int Y), HudVeilLayer> painted, HudVeilLayer layer) =>
+        painted.Where(pixel => pixel.Value == layer).Select(pixel => pixel.Key).ToHashSet();
 
     // A picture of the parts the game draws from, with the niches read from it.
     private sealed record NicheAtlas(HudParts Parts, int Scale, int ImageWidth, byte[] Rgba)
@@ -1704,9 +1875,6 @@ public class HudLayoutTests
         areas.SelectMany(area => from y in Enumerable.Range(area.Y, area.Height)
                                  from x in Enumerable.Range(area.X, area.Width)
                                  select (x, y)).ToHashSet();
-
-    private static HashSet<(int X, int Y)> Covered(IEnumerable<HudVeilRun> runs, HudVeilLayer layer) =>
-        Pixels(runs.Where(run => run.Layer == layer).Select(run => run.Area));
 
     [Fact]
     public void The_reload_veil_takes_its_look_from_the_table()

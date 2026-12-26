@@ -127,8 +127,8 @@ public enum HudVeilLayer
     RailMid,
 }
 
-/// <summary>A run of the reload veil, in pixels of the niche's part from its top left corner.</summary>
-public readonly record struct HudVeilRun(HudVeilLayer Layer, HudRect Area);
+/// <summary>A layer of the reload veil in whole window pixels: the columns from <see cref="From"/> up to, not including, <see cref="To"/>.</summary>
+public readonly record struct HudVeilColumns(HudVeilLayer Layer, int From, int To);
 
 /// <summary>
 /// The effect of a weapon on the ground of its field (issue #1580, <see cref="WeaponEffectPicture"/>). A weapon without a
@@ -197,6 +197,10 @@ public sealed class HudLayout
     /// arcade, post against post. The gold niche of the chosen weapon is drawn last, so it keeps both its posts.
     /// </summary>
     public const int ArcadeOverlap = 2;
+
+    // In window pixels. A column counts as past or before an edge of the parts picture only with its middle clearly there:
+    // with its middle right on the edge the graphics card may take either side.
+    private const float OnEdge = 0.01f;
 
     private static readonly FrozenDictionary<WeaponKind, string> WeaponIcons = new Dictionary<WeaponKind, string>
     {
@@ -347,40 +351,55 @@ public sealed class HudLayout
     }
 
     /// <summary>
-    /// The reload veil over the dark ground of a weapon niche (issues #389, #1712): cut to the pointed shape of the
-    /// ground, covering the share still to go (1 - <paramref name="progress"/>) at the right, so its front travels from
-    /// left to right as the reload comes on. Along the front runs a silver rail with its shadow. Every run lies on the
-    /// ground, none on the frame; they are drawn in the order given. Empty once nothing is left to cover.
+    /// The reload veil over the niche ground <paramref name="niche"/> (issue #1712), <paramref name="progress"/> (0..1) of
+    /// the way through, in the niche as it lies in the window (<paramref name="place"/>): the columns of whole window
+    /// pixels each layer covers, in the order they are drawn. The dark veil shrinks from left to right as the reload comes
+    /// on; along its front runs a silver rail with its shadow, each step of it equally wide wherever the front stands, at
+    /// least one window pixel, and the bright one always on the ground. The pointed shape is not in the columns: the game
+    /// draws every layer through the ground (<see cref="HudNiche.InPicture"/>), placed exactly like the niche itself, so
+    /// no layer reaches the frame. Empty once nothing is left to cover.
     /// </summary>
-    public static IReadOnlyList<HudVeilRun> ReloadVeil(HudNiche niche, float progress)
+    public static IReadOnlyList<HudVeilColumns> ReloadVeil(HudNiche niche, float progress, HudWindowPart place)
     {
         ArgumentNullException.ThrowIfNull(niche);
-        var runs = new List<HudVeilRun>();
         var front = niche.Left + (int)MathF.Round((niche.Right - niche.Left) * Math.Clamp(progress, 0f, 1f));
         if (front >= niche.Right)
         {
-            return runs;
+            return [];
         }
 
-        AddColumns(HudVeilLayer.Veil, front, niche.Right);
-        AddColumns(HudVeilLayer.RailShadow, front - 1, front);
-        AddColumns(HudVeilLayer.RailLight, front, front + 1);
-        AddColumns(HudVeilLayer.RailMid, front + 1, front + 2);
-        return runs;
+        // Where the left edge of a column of the parts picture lies in the window.
+        float Edge(int column) => place.Area.X + (column * place.Texel);
+        var step = Math.Max(1, (int)MathF.Round(place.Texel, MidpointRounding.AwayFromZero));
 
-        // The ground between the columns `from` and `to`.
-        void AddColumns(HudVeilLayer layer, int from, int to)
+        // The rail starts with the first window column whose middle lies past the front, but never leaves the ground.
+        var pastFront = (int)MathF.Floor(Edge(front) - 0.5f + OnEdge) + 1;
+        var lastOnGround = (int)MathF.Ceiling(Edge(niche.Right) - 0.5f - OnEdge) - 1;
+        var rail = Math.Min(pastFront, lastOnGround - step + 1);
+
+        // No layer leaves the columns of the window that show the ground; which of their pixels do, the ground itself says.
+        var firstColumn = (int)MathF.Ceiling(Edge(niche.Left) - 0.5f - OnEdge);
+        var endColumn = (int)MathF.Floor(Edge(niche.Right) - 0.5f + OnEdge) + 1;
+        var columns = new List<HudVeilColumns>(4);
+        void Add(HudVeilLayer layer, int from, int to)
         {
-            foreach (var run in niche.Ground)
+            (from, to) = (Math.Max(from, firstColumn), Math.Min(to, endColumn));
+            if (to > from)
             {
-                var left = Math.Max(run.X, from);
-                var right = Math.Min(run.Right, to);
-                if (right > left)
-                {
-                    runs.Add(new HudVeilRun(layer, run with { X = left, Width = right - left }));
-                }
+                columns.Add(new HudVeilColumns(layer, from, to));
             }
         }
+
+        // Before the front has moved, all of the ground is veiled, up to its very first column.
+        Add(HudVeilLayer.Veil, front == niche.Left ? firstColumn : rail, endColumn);
+        if (front > niche.Left)
+        {
+            Add(HudVeilLayer.RailShadow, rail - step, rail);
+        }
+
+        Add(HudVeilLayer.RailLight, rail, rail + step);
+        Add(HudVeilLayer.RailMid, rail + step, rail + (2 * step));
+        return columns;
     }
 
     /// <summary>
@@ -546,11 +565,11 @@ public sealed class HudLayout
         }
     }
 
-    // The width of `count` weapon fields standing as an arcade.
     // The part of the niche of the weapon place `place`, lit when it holds the chosen weapon.
     private static string NicheName(int place, bool selected) =>
         selected ? $"frame_weapon_{place}_active" : $"frame_weapon_{place}";
 
+    // The width of `count` weapon fields standing as an arcade.
     private int ArcadeWidth(int count) => (count * _parts["frame_weapon_0"].Body.Width) - ((count - 1) * ArcadeOverlap);
 
     // A row of pointed niches sharing their posts (issue #1632), from `x` on, their bodies' tops at `y`: the plain ones

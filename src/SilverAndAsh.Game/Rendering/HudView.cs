@@ -33,6 +33,7 @@ internal sealed class HudView : IDisposable
     private readonly Texture2D _texture;
     private readonly CardPictures _cardPictures;
     private readonly IReadOnlyDictionary<string, HudNiche> _niches;   // the ground of each weapon niche (issue #1712)
+    private readonly Texture2D _ground;                              // white on those grounds, as large as _texture
     private string? _toast;
     private StatusKind? _toastEffect;
     private float _toastLeft;
@@ -46,9 +47,10 @@ internal sealed class HudView : IDisposable
 
     private HudView(
         HudParts parts, HudAtlas atlas, PixelFont font, Texture2D texture,
-        IReadOnlyDictionary<string, HudNiche> niches, string hudDirectory)
+        IReadOnlyDictionary<string, HudNiche> niches, Texture2D ground, string hudDirectory)
     {
         _niches = niches;
+        _ground = ground;
         _cardPictures = new CardPictures(hudDirectory);
         _parts = parts;
         _atlas = atlas;
@@ -166,8 +168,8 @@ internal sealed class HudView : IDisposable
             }
 
             Raylib.SetTextureFilter(texture, TextureFilter.Point);
-            var niches = LoadNiches(imagePath, picture);
-            return new HudView(parts, new HudAtlas(parts, picture, file.Scale), font, texture, niches, hudDirectory);
+            var (niches, ground) = LoadNiches(imagePath, picture);
+            return new HudView(parts, new HudAtlas(parts, picture, file.Scale), font, texture, niches, ground, hudDirectory);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
                                               or System.Text.Json.JsonException or FormatException
@@ -178,13 +180,27 @@ internal sealed class HudView : IDisposable
         }
     }
 
-    // The shape of the weapon niches, read from the pixels of the parts picture itself (issue #1712).
-    private static IReadOnlyDictionary<string, HudNiche> LoadNiches(string imagePath, HudParts picture)
+    // The shape of the weapon niches, read from the pixels of the parts picture itself (issue #1712), and a picture as
+    // large as that one which is white on their grounds only.
+    private static (IReadOnlyDictionary<string, HudNiche> Niches, Texture2D Ground) LoadNiches(string imagePath, HudParts picture)
     {
         var image = Raylib.LoadImage(imagePath);
         try
         {
-            return HudNiche.ReadAll(ImagePixels.Rgba(image), image.Width, picture);
+            var niches = HudNiche.ReadAll(ImagePixels.Rgba(image), image.Width, picture);
+            var mask = Raylib.GenImageColor(image.Width, image.Height, Color.Blank);
+            foreach (var (name, niche) in niches)
+            {
+                foreach (var run in niche.InPicture(picture[name]))
+                {
+                    Raylib.ImageDrawRectangle(ref mask, run.X, run.Y, run.Width, run.Height, Color.White);
+                }
+            }
+
+            var ground = Raylib.LoadTextureFromImage(mask);
+            Raylib.UnloadImage(mask);
+            Raylib.SetTextureFilter(ground, TextureFilter.Point);
+            return (niches, ground);
         }
         finally
         {
@@ -283,7 +299,7 @@ internal sealed class HudView : IDisposable
         // The reload veil over the weapon picture (issue #370), in the shape of the niche's ground (issue #1712).
         foreach (var veil in picture.ReloadVeils)
         {
-            DrawReloadVeil(veil);
+            DrawReloadVeil(veil, screen, canvas.Width);
         }
 
         var shadow = ColorOf(_parts.TextShadow);
@@ -335,6 +351,7 @@ internal sealed class HudView : IDisposable
         }
 
         Raylib.UnloadTexture(_texture);
+        Raylib.UnloadTexture(_ground);
         _cardPictures.Dispose();
         _disposed = true;
     }
@@ -412,20 +429,28 @@ internal sealed class HudView : IDisposable
         Raylib.DrawTexturePro(_texture, ToRectangle(piece.Source), ToRectangle(piece.Target), Vector2.Zero, 0f, Color.White);
     }
 
-    // What the veil covers is Core's to say (HudLayout.ReloadVeil); here it only gets its colours.
-    private void DrawReloadVeil(HudReloadVeil veil)
+    // Which columns of the window the veil covers is Core's to say (HudLayout.ReloadVeil). Each layer is the ground of the
+    // niche, drawn over the very quad of the niche itself and cut to those columns: the graphics card takes the same pixels
+    // of the picture for both, so nothing can reach the frame or leave a gap.
+    private void DrawReloadVeil(HudReloadVeil veil, ScreenRect screen, int canvasWidth)
     {
+        var place = _atlas.InWindow(veil.Niche, screen, canvasWidth);
+        var piece = _atlas.Piece(veil.Niche);
         var veilColor = ColorOf(_parts.ReloadVeil, _parts.ReloadVeilAlpha);
-        foreach (var run in HudLayout.ReloadVeil(_niches[veil.Niche.Name], veil.Progress))
+        var top = (int)MathF.Floor(place.Area.Y);
+        var height = (int)MathF.Ceiling(place.Area.Y + place.Area.Height) - top;
+        foreach (var layer in HudLayout.ReloadVeil(_niches[veil.Niche.Name], veil.Progress, place))
         {
-            var color = run.Layer switch
+            var color = layer.Layer switch
             {
                 HudVeilLayer.RailShadow => RailShadow,
                 HudVeilLayer.RailLight => RailLight,
                 HudVeilLayer.RailMid => RailMid,
                 _ => veilColor,
             };
-            Raylib.DrawRectangleRec(ToRectangle(_atlas.Within(veil.Niche, run.Area)), color);
+            Raylib.BeginScissorMode(layer.From, top, layer.To - layer.From, height);
+            Raylib.DrawTexturePro(_ground, ToRectangle(piece.Source), ToRectangle(piece.Target), Vector2.Zero, 0f, color);
+            Raylib.EndScissorMode();
         }
     }
 

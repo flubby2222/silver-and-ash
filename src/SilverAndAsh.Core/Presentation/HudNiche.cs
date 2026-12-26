@@ -28,6 +28,10 @@ public sealed class HudNiche
     /// <summary>The first column right of the ground.</summary>
     public int Right { get; }
 
+    /// <summary>The runs of the ground where <paramref name="part"/> lies in the picture: in pixels of the whole picture.</summary>
+    public IEnumerable<HudRect> InPicture(HudPart part) =>
+        Ground.Select(run => run with { X = run.X + part.X, Y = run.Y + part.Y });
+
     /// <summary>
     /// The ground of <paramref name="part"/> in the picture <paramref name="rgba"/> (four bytes a pixel, row by row,
     /// <paramref name="imageWidth"/> pixels wide).
