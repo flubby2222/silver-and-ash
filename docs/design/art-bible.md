@@ -556,7 +556,7 @@ Regel für die Betäubung an einem Gegner, im Spiel seit Issue #778 (abgenommen 
 
 - Alle unteren Fassungen enden auf **einer gemeinsamen Grundlinie, 6 px über dem unteren Rand (y = 474)**; jede ist 30 px hoch, der Silberrahmen 3 px, innen dunkler Grund. (Bis Issue #387: y = 477.)
 - Links die Gegenstände (je 30 px breit), Mitte eine Fassung, 360 px breit, mit Leben (Balken) und fünf Ausdauer-Segmenten, beide ohne Zahl, rechts vier Waffen (je 38 px). Die Abstände folgen der Abstandsregel unten.
-- Oben: Stufe, Erfahrung und Fähigkeit links, darunter der gelbe Hinweis „[X] to level up“, solange ein Segen wartet; Boss mit Namen und dünnem Balken in der Mitte; Silber und Schlüssel rechts. Aufnahme-Meldung über der linken Gruppe (bei offener Menü-Seite rechts unten, Issue #1261).
+- Oben: Stufe, Erfahrung und Fähigkeit links, darunter der gelbe Hinweis „[X] to level up“, solange ein Segen wartet; der Boss-Balken mit Namen in der Mitte (siehe „Gorms Lebensbalken“); Silber und Schlüssel rechts. Aufnahme-Meldung über der linken Gruppe (bei offener Menü-Seite rechts unten, Issue #1261).
 - **Verdeckt: 6,7 bis 8,3 % des Bildes** in den Szenen hud-calm, hud-weapons, hud-items, hud-skillpoint, hud-boss (854 × 480, gemessen am 2026-11-18 als Unterschied zum Foto ohne HUD); bei der Abnahme von A3 mit Verzierung waren es 9,3 %, A3 ohne Verzierung 9,0 %, Runde 3 A 23,2 %.
 
 **Silber (Palettenstufen):** Reihe Eisen `IRON3` bis `IRON7` plus ein helles Silber (226, 228, 230), jeweils zu 80 % zu Grau entsättigt, damit es nicht bläulich wirkt. Fünf feste Stufen je nach Flächenneigung: Lichtkante oben und links hell, Schattenkante unten und rechts dunkel, dazu Punktkörnung. Kein Verlauf, kein Chrom-Glanz, kein weiches Leuchten. Rot nur für Leben. Gold nur für die Aufnahme-Meldung, den Erfahrungsbalken und den Hinweis zum Aufsteigen (Issue #387); alles andere bleibt neutrales Silber.
@@ -600,6 +600,14 @@ Regel für die Betäubung an einem Gegner, im Spiel seit Issue #778 (abgenommen 
 - **Schleier wandert von links nach rechts (Urteil des Menschen):** Die helle Vorderkante ist die linke Spalte des Schleiers und wandert mit dem Nachladen nach rechts; links wird das Waffenbild frei, rechts bleibt der Rest bedeckt. Rechnung: `HudLayout.ReloadVeil` (Core).
 - **Skillpunkt-Schein dezent (Urteil des Menschen: „zu übertrieben“):** Der goldene Schein am Bildrand bleibt Gold (Messing 5), kein Rot. **Vorläufig (Leitung, bis zum nächsten Spieltest):** halbe Stärke (`SkillPointStrength` 0,5) und halbes Band (`SkillPointBand` 6 % der Bildhöhe statt 12 %), in `ScreenEffects` (Core). Regel: Der Schein setzt auch zu Beginn weniger Pixel als der rote Rand bei wenig Leben an seiner schwächsten Stelle.
 - Fotos vorher/nachher bei 854 × 480: `design/proben/grafik/effekte-389/`.
+
+**Gorms Lebensbalken (Issue #1711, Urteil des Menschen vom 26.12.2026: „A“):**
+
+- **Eine Lanze in der Bildmitte:** an beiden Enden spitz, Silberfassung, rotes Bleiglas wie beim Lebensbalken des Spielers. **Der Name steht darunter**, nicht im Rahmen.
+- **Die Breite folgt dem Platz** zwischen Spielerbalken und rechter Anzeige: 252 bis 360 Spalten (338 bei 854 × 480), Oberkante in Zeile 11. Die Mitte geht vor der Breite.
+- **Viertel als Kerben mit Nieten** oben und unten. Das gilt nur für den Boss; der Balken des Spielers bleibt ohne Markierung.
+- **Frisch Verlorenes steht 0,35 s hell und läuft in 0,25 s nach** (vorläufig, wird mit dem Film abgenommen). Beim Tod verschwindet der Balken sofort.
+- **Nicht gewählt:** Fassung B mit Gitterhelm und Ketten (empfohlen war B). Einschätzung des Designers, kein Urteil: Am Kampfbalken zählt die ruhige, breite Form mehr als figürlicher Zierrat.
 
 ### HUD und Menü in höherer Auflösung (entschieden, Issue #393)
 

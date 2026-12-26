@@ -178,11 +178,11 @@ def pack(images, width):
     return place, y + row
 
 
-def append(atlas_name, factor, made):
+def append(atlas_name, factor, made, drop=()):
     table = json.load(open(os.path.join(SRC, atlas_name + ".json"), encoding="utf-8"))
     atlas = png_lesen(os.path.join(SRC, atlas_name + ".png"))
     names = {name for name, *_ in made}
-    keep = [p for p in table["parts"] if p.get("source") != MARK and p["name"] not in names]
+    keep = [p for p in table["parts"] if p.get("source") != MARK and p["name"] not in names and p["name"] not in drop]
     base = max(p["y"] + p["h"] for p in keep)
     images = [(image, name) for name, _, image, _ in made]
     place, height = pack(images, table["width"])
