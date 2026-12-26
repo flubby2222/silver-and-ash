@@ -147,13 +147,34 @@ public sealed class TravelLayout
             texts.Add(new MenuText(KeyLines[i], (int)mapArea.X, (int)mapArea.Bottom + 12 + (i * 13), 1, MenuTextColor.Quiet));
         }
 
-        var map = Fit(rooms.Concat(choices.Select(choice => (choice.Teleporter.Plan.X, choice.Teleporter.Plan.Z))), mapArea);
-        var spots = Spots(choices, choices.Select(choice => map.CellCentre(choice.Teleporter.Plan.X, choice.Teleporter.Plan.Z)).ToList(),
-            mapArea, _width, _capHeight);
+        var (map, spots) = MapWithNames(
+            Fit(rooms.Concat(choices.Select(choice => (choice.Teleporter.Plan.X, choice.Teleporter.Plan.Z))), mapArea), choices, mapArea);
 
         var frame = new MenuPicture([new MenuPanel(panel, Gable: false) { Arched = true }], cursors, [], [], texts, [button]);
         return new TravelPage(frame, mapArea, detail, button, map, spots, legend);
     }
+
+    // The map in the middle of its area - or pushed to one of its edges if only there every name finds a place of its own:
+    // two marks close together in one row near the edge need the free strip beside the map (issue #1443).
+    private (TravelMap Map, List<TravelSpot> Spots) MapWithNames(TravelMap middle, IReadOnlyList<TravelChoice> choices, MenuRect mapArea)
+    {
+        var strip = new Vector2(MathF.Max(middle.Left - mapArea.X, 0f), MathF.Max(middle.Top - mapArea.Y, 0f));
+        foreach (var way in new[] { Vector2.Zero, -Vector2.UnitX, Vector2.UnitX, -Vector2.UnitY, Vector2.UnitY })
+        {
+            var map = middle with { Left = middle.Left + (way.X * strip.X), Top = middle.Top + (way.Y * strip.Y) };
+            var spots = SpotsOn(map, choices, mapArea, out var allClear);
+            if (allClear)
+            {
+                return (map, spots);
+            }
+        }
+
+        return (middle, SpotsOn(middle, choices, mapArea, out _));
+    }
+
+    private List<TravelSpot> SpotsOn(TravelMap map, IReadOnlyList<TravelChoice> choices, MenuRect mapArea, out bool allClear) =>
+        Spots(choices, choices.Select(choice => map.CellCentre(choice.Teleporter.Plan.X, choice.Teleporter.Plan.Z)).ToList(),
+            mapArea, _width, _capHeight, out allClear);
 
     /// <summary>The cells (plus a margin of one) fitted into <paramref name="area"/>, at most <see cref="MaxCellSize"/> per cell, in its middle.</summary>
     public static TravelMap Fit(IEnumerable<(int X, int Z)> cells, MenuRect area)
@@ -215,14 +236,16 @@ public sealed class TravelLayout
     /// <summary>
     /// The destinations with their marks at <paramref name="centres"/> and their names where <see cref="TeleporterNames"/>
     /// finds room inside <paramref name="mapArea"/> (issue #1606): the travel window and the map page alike.
+    /// <paramref name="allClear"/> is false if there is no way to give every name a place of its own.
     /// </summary>
     internal static List<TravelSpot> Spots(
-        IReadOnlyList<TravelChoice> choices, IReadOnlyList<Vector2> centres, MenuRect mapArea, Func<string, int, int> width, int capHeight)
+        IReadOnlyList<TravelChoice> choices, IReadOnlyList<Vector2> centres, MenuRect mapArea, Func<string, int, int> width, int capHeight,
+        out bool allClear)
     {
         var names = choices.Select(Name).ToList();
         var places = TeleporterNames.Place(
             choices.Select((choice, i) => new TeleporterNameRequest(centres[i], width(names[i], 1) + 1, choice.State == TravelState.Here)).ToList(),
-            mapArea, capHeight);
+            mapArea, capHeight, out allClear);
         return choices.Select((choice, i) => new TravelSpot(
                 choice,
                 centres[i],

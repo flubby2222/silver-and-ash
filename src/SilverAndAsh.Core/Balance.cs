@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+
 namespace SilverAndAsh.Core;
 
 /// <summary>
@@ -198,6 +200,9 @@ public sealed record Balance
 
     /// <summary>Free-standing columns (issue #539): how much room they must leave to walls, doors and each other.</summary>
     public ColumnsBalance Columns { get; init; } = new();
+
+    /// <summary>Breaking props (issue #1443): how much they take, what they hold and how a crate falls.</summary>
+    public PropsBalance Props { get; init; } = new();
 
     /// <summary>Teleporters at special places (issue #436): how near a player must come.</summary>
     public TeleportersBalance Teleporters { get; init; } = new();
@@ -1082,6 +1087,91 @@ public sealed record WellBalance
 
     /// <summary>Volume of that water right at the well, 0 to 1 (the file itself is quiet: peak -18 dBFS).</summary>
     public float WaterVolume { get; init; } = 0.631f;
+}
+
+/// <summary>
+/// Breaking props (issue #1443): wood, clay and pumpkins break under the players' weapons, never under an enemy's;
+/// stone and iron not at all.
+/// </summary>
+public sealed record PropsBalance
+{
+    /// <summary>Hits until a prop breaks, kind by kind.</summary>
+    public PropHitsBalance HitsToBreak { get; init; } = new();
+
+    /// <summary>How often a broken prop had silver inside (0 to 1) - rarely. Provisional.</summary>
+    public float SilverChance { get; init; } = 0.1f;
+
+    /// <summary>The least silver a prop with silver holds. Provisional.</summary>
+    public int SilverMin { get; init; } = 1;
+
+    /// <summary>The most silver a prop holds. Provisional.</summary>
+    public int SilverMax { get; init; } = 3;
+
+    /// <summary>Seconds from breaking a supporting prop until what stood on it starts to fall (the accepted motion).</summary>
+    public float FallDelay { get; init; } = 0.07f;
+
+    /// <summary>Seconds a falling prop is in the air (the accepted motion): then it stands again.</summary>
+    public float FallTime { get; init; } = 0.52f;
+
+    /// <summary>Metres a falling prop flies to the side of the blow, as far as there is room. Provisional.</summary>
+    public float FallDistance { get; init; } = 0.8f;
+
+    /// <summary>
+    /// How often a place for a small prop (bucket, urn, pumpkin) is taken in a run (0 to 1); the large ones stand in every
+    /// run. Provisional.
+    /// </summary>
+    public float SmallChance { get; init; } = 0.6f;
+}
+
+/// <summary>Hits until a prop breaks (issue #1443), one value for every kind that breaks.</summary>
+public sealed record PropHitsBalance
+{
+    // One line for every kind of World.PropLibrary that breaks.
+    private static readonly FrozenDictionary<string, Func<PropHitsBalance, int>> ByKind = new Dictionary<string, Func<PropHitsBalance, int>>
+    {
+        [World.PropLibrary.Barrel.Name] = hits => hits.Barrel,
+        [World.PropLibrary.Pumpkin.Name] = hits => hits.Pumpkin,
+        [World.PropLibrary.LargeCrate.Name] = hits => hits.LargeCrate,
+        [World.PropLibrary.MediumCrate.Name] = hits => hits.MediumCrate,
+        [World.PropLibrary.SmallCrate.Name] = hits => hits.SmallCrate,
+        [World.PropLibrary.Table.Name] = hits => hits.Table,
+        [World.PropLibrary.Chair.Name] = hits => hits.Chair,
+        [World.PropLibrary.Bucket.Name] = hits => hits.Bucket,
+        [World.PropLibrary.Urn.Name] = hits => hits.Urn,
+    }.ToFrozenDictionary();
+
+    public int Barrel { get; init; } = 1;
+
+    public int Pumpkin { get; init; } = 1;
+
+    public int LargeCrate { get; init; } = 1;
+
+    public int MediumCrate { get; init; } = 1;
+
+    public int SmallCrate { get; init; } = 1;
+
+    /// <summary>The table shows its damage after the first and the second hit.</summary>
+    public int Table { get; init; } = 3;
+
+    public int Chair { get; init; } = 1;
+
+    public int Bucket { get; init; } = 1;
+
+    public int Urn { get; init; } = 1;
+
+    /// <summary>True if <paramref name="kind"/> has a value of its own.</summary>
+    public bool Has(World.PropKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(kind);
+        return ByKind.ContainsKey(kind.Name);
+    }
+
+    /// <summary>The hits a prop of <paramref name="kind"/> takes; one of a kind without a value of its own takes one.</summary>
+    public int Of(World.PropKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(kind);
+        return ByKind.TryGetValue(kind.Name, out var hits) ? hits(this) : 1;
+    }
 }
 
 /// <summary>

@@ -344,6 +344,21 @@ Keine Differenz liegt über zwei Standardfehlern. Die Zahlen aus Runde 5 (Seeds 
 - **Werkzeug-Lücken:** Report ohne Gruftwächter, sichere Schlüssel und Tempo; `fight` greift den Wächter nicht an und führt fünf Waffen nicht.
 - **Gorm, Items, Combo, Statuseffekte:** weder per Bot noch per Report gemessen.
 
+### Zwischenschritt – 24.12.2026 (#1443, Props zerbrechen, vorläufig)
+
+**Anlass:** Issue #1443. Holz, Ton und Kürbis zerbrechen unter den Waffen der Spieler, Stein und Eisen nie, Gegner zerstören nichts. Neuer Block `props`.
+
+| Wert | neu | Bedeutung |
+|---|---|---|
+| `props.hitsToBreak.*` | 1, Tisch 3 | Treffer bis zum Bruch je Art (ein Hieb, Schuss oder Messer ist ein Treffer) |
+| `props.silverChance` | 0,1 | Anteil der zerbrochenen Props mit Silber darin (selten) |
+| `props.silverMin`, `.silverMax` | 1, 3 | so viel Silber liegt dann darin (wie ein Ghul) |
+| `props.fallDelay`, `.fallTime` | 0,07 s, 0,52 s | wann die obere Kiste fällt und wie lange sie in der Luft ist (die abgenommene Bewegung) |
+| `props.fallDistance` | 0,8 m | so weit fliegt sie zur Seite des Hiebs, wenn dort Platz ist |
+| `props.smallChance` | 0,6 | so oft ist ein Platz für ein kleines Prop (Eimer, Urne, Kürbis) besetzt; die großen stehen in jedem Lauf |
+
+**Vorläufig festgelegt:** Silberfund (Anteil und Menge) und Flugweite. Die fallende Kiste macht keinen Schaden und ist erst nach der Landung wieder zu treffen. Ein Hieb trifft jedes Prop in seinem Kegel, von aufeinander stehenden aber nur das angezielte.
+
 ### Zwischenschritt – 23.12.2026 (#1269, Musik hinter dem Levelaufstieg-Fenster, vorläufig)
 
 **Anlass:** Issue #1269 und das Urteil des Menschen vom 20.12.2026: „Ja, sie soll auch etwas dumpfer werden.“ Nur Ton, keine Kampfwerte. **Vorläufig, Urteil des Menschen offen.**

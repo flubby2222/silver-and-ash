@@ -138,12 +138,18 @@ public sealed record WeaponDropped(
 public sealed record AttackDeflected(int TargetId, int PlayerId, WeaponKind Weapon, Vector3 Point, Vector3 Normal) : GameEvent;
 
 /// <summary>
-/// A shot of the ranged weapon <paramref name="Weapon"/> hit a wall, a column, the floor or the ceiling at
+/// A shot of the ranged weapon <paramref name="Weapon"/> hit a wall, a column, the floor, the ceiling or a prop at
 /// <paramref name="Point"/>; <paramref name="Normal"/> points out of the surface. The weapon is there for its own sound
 /// and mark (issue #203: a stake sticks in the stone where a bullet leaves a hole).
 /// </summary>
 public sealed record BulletImpact(Vector3 Point, Vector3 Normal, WeaponKind Weapon = WeaponKind.Pistol) : GameEvent
 {
+    /// <summary>
+    /// The prop that breaks which the shot hit (issue #1443), null for stone: it may be gone in the same tick, so no
+    /// mark stays there.
+    /// </summary>
+    public int? PropId { get; init; }
+
     /// <summary>
     /// Which way the shot flew when it hit (length 1), so the picture can put the mark on what it draws there
     /// (issue #1569); zero if unknown.
@@ -156,6 +162,28 @@ public sealed record BulletImpact(Vector3 Point, Vector3 Normal, WeaponKind Weap
     /// </summary>
     public float Flown { get; init; }
 }
+
+/// <summary>
+/// A hit of player <paramref name="PlayerId"/> with <paramref name="Weapon"/> damaged prop <paramref name="PropId"/>
+/// without breaking it (issue #1443, the table): its <paramref name="Hits"/> hit, at <paramref name="Spot"/>, along
+/// <paramref name="Direction"/> (flat). <paramref name="Prop"/> is the prop as it stands.
+/// </summary>
+public sealed record PropDamaged(
+    int PropId, int PlayerId, World.Prop Prop, Vector3 Spot, Vector3 Direction, WeaponKind Weapon, int Hits) : GameEvent;
+
+/// <summary>
+/// Player <paramref name="PlayerId"/> broke prop <paramref name="PropId"/> with <paramref name="Weapon"/> (issue #1443):
+/// it no longer stands in the level. <paramref name="Prop"/> is where it stood, <paramref name="Spot"/> where the blow
+/// landed, <paramref name="Direction"/> the way it went (flat).
+/// </summary>
+public sealed record PropBroken(
+    int PropId, int PlayerId, World.Prop Prop, Vector3 Spot, Vector3 Direction, WeaponKind Weapon) : GameEvent;
+
+/// <summary>What carried prop <paramref name="PropId"/> broke: it starts to fall as <paramref name="Fall"/> says (issue #1443).</summary>
+public sealed record PropFalling(int PropId, PropFall Fall) : GameEvent;
+
+/// <summary>Prop <paramref name="PropId"/> came down from its fall and stands as <paramref name="Prop"/> (issue #1443).</summary>
+public sealed record PropLanded(int PropId, World.Prop Prop) : GameEvent;
 
 /// <summary>
 /// Training dummy <paramref name="DummyId"/> took <paramref name="Damage"/>; <paramref name="Critical"/> for a critical

@@ -447,6 +447,28 @@
     "waterVolume": 0.631                // volume of that water right at the well, 0 to 1 (the file peaks at -18 dBFS); 4 dB down with the rest (issue #1582)
   },
 
+  // Breaking props (#1443): wood, clay and pumpkins break under the players' weapons, stone and iron never.
+  "props": {
+    "hitsToBreak": {                    // hits until a prop breaks (one swing, shot or knife is one hit)
+      "barrel": 1,
+      "pumpkin": 1,
+      "largeCrate": 1,                  // the three crates of the stack, each of its own
+      "mediumCrate": 1,
+      "smallCrate": 1,
+      "table": 3,                       // shows its damage after the first and second hit
+      "chair": 1,
+      "bucket": 1,
+      "urn": 1
+    },
+    "silverChance": 0.1,                // a broken prop had silver inside in 10 % of cases (0 = never; provisional)
+    "silverMin": 1,                     // ... 1 to 3 silver (provisional)
+    "silverMax": 3,
+    "smallChance": 0.6,                // a place for a small prop (bucket, urn, pumpkin) is taken in 60 % of runs; large ones stand in every run (provisional)
+    "fallDelay": 0.07,                  // s from breaking the lower crate until the upper one falls
+    "fallTime": 0.52,                   // s it is in the air: then it stands again (and can be broken)
+    "fallDistance": 0.8                 // m it flies to the side of the blow, as far as there is room (provisional)
+  },
+
   // Free-standing columns (#539): the gap to a wall, door or other column is 0 (never: nothing leans on a column) or
   // at least the widest figure's diameter plus this play. Provisional.
   "columns": {

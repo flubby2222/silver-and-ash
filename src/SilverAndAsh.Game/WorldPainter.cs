@@ -38,6 +38,7 @@ internal sealed class WorldPainter : IDisposable
     private readonly WallNicheView wallNicheView;
     private readonly WallTileView wallTileView;
     private readonly ColumnView columnView;
+    private readonly PropView propView;
     private readonly ShockwaveView shockwaveView;
     private readonly LootModels lootModels;
     private readonly PickupModels pickupModels;
@@ -72,6 +73,7 @@ internal sealed class WorldPainter : IDisposable
         this.wallNicheView = assets.WallNiches;
         this.wallTileView = assets.WallTiles;
         this.columnView = assets.Columns;
+        this.propView = assets.Props;
         this.shockwaveView = assets.Shockwave;
         this.lootModels = assets.Loot;
         this.pickupModels = assets.Pickups;
@@ -163,6 +165,7 @@ internal sealed class WorldPainter : IDisposable
             session.GameWorld.Showroom?.Doors ?? [], ShowroomDoorCycle.At(session.GameWorld.Ticks),
             viewCone, session.GameWorld.Surfaces, levelTextures, doorView);
         columnView.Draw(session.GameWorld.LevelAsBuilt, session.ColumnLooks, session.GameWorld.Showroom?.Columns ?? [], session.GameWorld.Ticks, viewCone);
+        propView.Draw(session.GameWorld, viewCone, levelShader, eye);
         foreach (var dummy in session.GameWorld.Dummies)
         {
             session.DummyView.Draw(dummy);

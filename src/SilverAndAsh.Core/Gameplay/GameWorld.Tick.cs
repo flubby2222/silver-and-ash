@@ -238,6 +238,7 @@ public sealed partial class GameWorld
 
         TickDoors();
         _stairs?.Tick();
+        LandFallingProps();
     }
 
     /// <summary>

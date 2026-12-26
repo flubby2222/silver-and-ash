@@ -12,6 +12,9 @@ public readonly record struct PropPart(PropKind Kind, float X = 0f, float Z = 0f
 /// </summary>
 public sealed record PropSet(char Symbol, PropAlignment Alignment, IReadOnlyList<PropPart> Parts)
 {
+    /// <summary>True for a small one that need not be there in every run (issue #1443, <see cref="PropScatter"/>).</summary>
+    public bool ChangesPerRun { get; init; }
+
     /// <summary>A set of one prop, aligned as its kind says.</summary>
     public PropSet(char symbol, PropKind kind)
         : this(symbol, kind.Alignment, [new PropPart(kind)])
@@ -69,13 +72,13 @@ public static class PropLibrary
     public static IReadOnlyList<PropSet> Sets { get; } =
     [
         new('b', Barrel),
-        new('p', Pumpkin),
+        new('p', Pumpkin) { ChangesPerRun = true },
         new('c', PropAlignment.Corner,
             [new(LargeCrate, X: -0.36f), new(MediumCrate, X: 0.34f, Z: 0.03f), new(SmallCrate, X: -0.38f, Z: -0.03f, Up: 0.7f)]),
         new('t', Table),
         new('s', Chair),
-        new('e', Bucket),
-        new('u', Urn),
+        new('e', Bucket) { ChangesPerRun = true },
+        new('u', Urn) { ChangesPerRun = true },
         new('k', CandleStand),
     ];
 

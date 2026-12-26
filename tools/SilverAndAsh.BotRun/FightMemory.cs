@@ -8,7 +8,7 @@ namespace SilverAndAsh.BotRun;
 /// <summary>
 /// What the fight bot has seen so far (issue #809) - the state of one run, kept by its <see cref="FightBot"/>. It holds
 /// only what a player at the screen has: the enemies in plain sight (a clear line from the eyes to the middle of the
-/// body, the same line as <see cref="LineOfSight"/> draws for the shot), the last spot where he saw each enemy, the keys
+/// body, or to the head above a prop, the same line as <see cref="LineOfSight"/> draws for the shot), the last spot where he saw each enemy, the keys
 /// he has seen, and how far he has searched a room. Where an enemy stands out of sight, the bot does not read.
 /// </summary>
 internal sealed class FightMemory(GameWorld world)
@@ -194,9 +194,10 @@ internal sealed class FightMemory(GameWorld world)
     private static float DistanceTo(Player player, ITarget target) =>
         MathF.Max(0f, Play.Distance(player.Position, target.Body.Position) - target.Body.Radius);
 
-    // The enemy's middle can be seen from the eyes: nothing solid in between (a bat may hover over a pedestal).
-    private bool Sees(Player player, ITarget enemy) => LineOfSight.IsClear(
-        world.Level, player.EyePosition, enemy.Body.Position + new Vector3(0f, enemy.Body.Height / 2f, 0f));
+    // The enemy's middle can be seen from the eyes: nothing solid in between (a bat may hover over a pedestal). Behind a
+    // prop its head is enough (issue #1443).
+    private bool Sees(Player player, ITarget enemy) =>
+        FightProps.PointInSight(world.Level, player.EyePosition, enemy) is not null;
 
     private bool Sees(Player player, Vector3 floorPoint) => LineOfSight.IsClear(
         world.Level, player.EyePosition, floorPoint + new Vector3(0f, LookHeight, 0f));
