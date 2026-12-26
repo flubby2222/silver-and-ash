@@ -134,6 +134,43 @@ Seit #1514 umkreist der Bot `fight` sein Ziel, weicht angesagten Angriffen und G
 
 **Beim Deuten:** Der Bot reagiert ohne Verzögerung und kennt Reichweiten und Zeiten genau. Seine Siegquote ist damit keine untere Schranke mehr für das, was ein Mensch schafft; sie zeigt, was mit sauberem Ausweichen möglich ist. Er hält Ghule auch dadurch auf Abstand, dass er schneller ist als sie (6 gegen 5 m/s).
 
+### Zwischenschritt – 26.12.2026 (#1087, Konter, vorläufig)
+
+**Anlass:** Wer einen Gegner ins Taumeln bringt, während er einen Angriff ankündigt, bricht den Angriff ab und schleudert ihn zurück. Das belohnt es, einen aufgeladenen Schlag bis zum Ausholen zurückzuhalten.
+
+| Wert (neu) | Stand | Bedeutung |
+|---|---|---|
+| `counter.knockback` | 3 m | Flug des Ghuls beim Konter, mit jeder Nahkampfwaffe; andere Gegner mal ihrem Faktor (Fledermaus 4,5 m) |
+| `counter.knockbackTime` | 0,25 s | Dauer des Flugs, wie bei der Keule |
+| `weight.heavyKnockbackMax` | 0,25 | schwere Gegner nehmen von jedem Schub höchstens ein Viertel (0,75 m beim Konter) |
+| `cryptWarden.knockbackFactor` | 1 | der Gruftwächter bekommt erstmals einen Rückstoß; der Höchstwert für schwere Gegner macht daraus ein Viertel |
+
+Alle Werte sind **vorläufig**, kein vorhandener Wert ist geändert. Bei der voll aufgeladenen Keule bleibt ihr eigener Schub (6 m), weil er der größere ist.
+
+**Messung im Zweikampf** (`dotnet run tools/counter-duel.cs`, 20 Zweikämpfe je Zelle): Ein stehender Spieler ohne Ausweichen kämpft gegen einen Gegner. „Aufgeladen“ schlägt, sobald der Gegner in Reichweite ist, „abgepasst“ hält den vollen Schlag bis zum Ausholen. Je Zelle Sekunden bis zum Tod und erlittene Treffer, vorher → nachher:
+
+| Gegner, Waffe | aufgeladen | abgepasst | Konter je Kampf (abgepasst) |
+|---|---|---|---|
+| Ghul, Silberklinge | 2,5 s, 1 Treffer → gleich | 2,8 s, 1 → 2,8 s, 0 | 1 |
+| Ghul, Peitsche | 2,8 s, 1 → gleich | 3,1 s, 1 → 3,6 s, 1 | 1 |
+| Ghul, Keule und Jagdaxt | 1,2 s, 0 → gleich | 1,3 s, 0 → gleich | 0 (der volle Schlag tötet) |
+| Ghul-Variante, Silberklinge | 5,3 s, 4 → 5,3 s, 3 | 6,0 s, 4 → 6,3 s, 3 | 2 |
+| Ghul-Variante, Keule | 4,3 s, 2 → gleich | 4,5 s, 0 → 4,9 s, 1 | 1 |
+| Ghul-Variante, Jagdaxt | 3,3 s, 2 → 3,3 s, 1 | 3,4 s, 2 → 3,3 s, 1 | 1 |
+| Ghul-Variante, Peitsche | 4,5 s, 2 → gleich | 5,1 s, 3 → 4,8 s, 2 | 1 |
+| Gruftwächter, Silberklinge | 57,6 s, 21 → 57,6 s, 18,7 | 83,5 s, 31 → 72,1 s, 18 | 19 |
+| Gruftwächter, Keule | 49,4 s, 18 → 81,9 s, 7 | 65,7 s, 24 → 95,8 s, 7 | 15 |
+| Gruftwächter, Jagdaxt | 39,8 s, 14 → 39,8 s, 10 | 49,6 s, 18 → 52,4 s, 13 | 13 |
+| Gruftwächter, Peitsche | 58,2 s, 21 → 58,2 s, 15 | 75,4 s, 28 → 64,9 s, 16 | 17 |
+
+- **Der Konter spart Treffer, nicht Zeit.** Gegen den Ghul reicht einer für einen Kampf ohne Schaden mit der Klinge; mit Keule und Jagdaxt ist der Ghul nach einem vollen Schlag ohnehin tot.
+- **Gegen den Gruftwächter lohnt er sich am meisten:** abgepasst gut ein Viertel (Jagdaxt) bis fast drei Viertel (Keule) weniger Treffer.
+- **Nebenwirkung bei der Keule:** Auch ihre einfachen Schläge schieben den Gruftwächter jetzt (0,375 m). Er muss danach wieder heranlaufen, schlägt seltener zu, und der Kampf dauert auch ohne Aufladung fast doppelt so lang (37,9 s, 13 Treffer → 72,5 s, 6 Treffer). Im Spieltest prüfen; `cryptWarden.knockbackFactor` stellt es ein, solange er unter dem Höchstwert 0,25 liegt.
+
+**Taumelzeit** (`tools/stagger-uptime.cs`): nur die Peitsche ändert sich beim Ghul (16 % → 11,6 % bei halber, 16,8 % → 12,5 % bei voller Aufladung), weil sie ihn beim Konter nicht mehr heranzieht und der Flug in dieser Messung abgeschaltet ist. Gorm und die anderen Waffen: gleiche Zahlen.
+
+**Bot-Läufe:** `fight --room all --depth 1 --seeds 1..20 --reaction 0,0.25` mit Klinge, Jagdaxt und Peitsche und ganze Läufe mit den Seeds 1–6 geben vorher und nachher fast dieselben Zahlen (Siege in ganzen Läufen 18 von 18; Unterschiede nur in zwei Räumen mit beiden Waffen und 0,25 s Reaktion, höchstens 0,2 Punkte mittlerer Schaden). Der Bot lädt nicht gezielt auf, seine Läufe sagen also nichts über den Konter; dafür ist der Zweikampf da.
+
 ### Zwischenschritt – 26.12.2026 (#1086, Taumeln durch aufgeladene Schläge, vorläufig)
 
 **Anlass:** Aufladen soll sich lohnen. Ein aufgeladener Nahkampfschlag bringt den Getroffenen kurz ins Taumeln, mit der Aufladung als Chance (Mensch: „Die chance auf Taumeln steigt linear mit aufladen des schlags“). Eine Schonzeit danach verhindert, dass ein Gegner dauerhaft festgehalten wird.
