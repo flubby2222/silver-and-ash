@@ -91,6 +91,35 @@ public class PropSoundTests
         Assert.DoesNotContain(heard, entry => entry.Kind == SoundKind.PropBreakLargeWood);
     }
 
+    // As the game asks for the sounds: the hit on the creature waits for the edge (HeldBlows, issue #1541), the one on the
+    // prop as well. One swing, one hit sound - and the barrel still breaks audibly.
+    [Theory]
+    [InlineData(WeaponKind.HuntersAxe, SoundKind.AxeHit, SoundKind.AxeSwing)]
+    [InlineData(WeaponKind.SilverBlade, SoundKind.Blade, SoundKind.BladeSwing)]
+    public void A_swing_that_hits_a_creature_and_a_prop_sounds_the_hit_once(WeaponKind weapon, SoundKind hit, SoundKind swing)
+    {
+        var text = string.Join('\n', "#########", "#.......#", "#...P...#", "#...G...#", "#.......#", "#########");
+        var barrel = new Prop(PropLibrary.Barrel, Start.X + 0.75f, 5f + 1.2f);
+        var world = new GameWorld(
+            LevelParser.Parse(text).WithProps([barrel]), 1, Balance.Default with { Ghoul = Balance.Default.Ghoul with { MaxHealth = 10_000 } });
+        world.Player.EquipMelee(weapon);
+        PhotoStudio.Face(world.Player, world.Player.EyePosition + Vector3.UnitZ);
+        var (blows, cues, heard, events) = (new HeldBlows(world.Player.Id), new SoundCues(1), new List<SoundKind>(), new List<GameEvent>());
+        for (var tick = 0; tick < 14; tick++)
+        {
+            world.Tick(PlayerInput.None with { Melee = tick == 0 });
+            events.AddRange(world.Events);
+            blows.Read(world, HitStop.SecondsToImpact(weapon, Balance.Default.Melee(weapon).Cooldown));
+            heard.AddRange(cues.For(world, blows, SoundPack.Pack1, SoundListener.Of(world.Player)).Where(cue => cue.Volume > 0f).Select(cue => cue.Kind));
+        }
+
+        Assert.Single(events.OfType<TargetHitBy>());
+        Assert.Single(events.OfType<PropBroken>());
+        Assert.Single(heard, kind => kind == hit);
+        Assert.Single(heard, kind => kind == SoundKind.PropBreakLargeWood);
+        Assert.DoesNotContain(swing, heard);
+    }
+
     [Fact]
     public void The_same_take_never_comes_twice_in_a_row()
     {

@@ -1413,6 +1413,13 @@ public sealed class SoundCues
                 continue;
             }
 
+            // A swing of the axe or the blade that hits a creature and a prop: the hit on the creature arrives in the same
+            // tick (HeldBlows, issue #1541) and has just sounded - one swing, one hit.
+            if (SoundBoard.SwingOfHit.ContainsKey(sameKind.Key) && cues.Exists(cue => cue.Kind == sameKind.Key && !cue.Stop))
+            {
+                continue;
+            }
+
             var mix = sameKind.MaxBy(pending => pending.Mix.Volume).Mix;
             var cue = new SoundCue(
                 sameKind.Key, files[NextVariant(string.Join('|', files), files.Length)], SoundBoard.VolumeOf(sameKind.Key) * mix.Volume, mix.Pan);
