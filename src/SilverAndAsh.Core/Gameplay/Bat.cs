@@ -571,7 +571,7 @@ public sealed class Bat : IEnemy
         }
     }
 
-    // From nearer a dive bites before the player could get out of its way; the first tick of the last step counts as there.
+    // From nearer a dive would bite before the player could get out of its way.
     private bool IsFarEnough(Player target) => EnemySteering.FlatDistance(Position, target.Position) >= BatDive.LeastFar;
 
     private bool IsAtItsPlace => _divePlace is { } place && EnemySteering.FlatDistance(Position, place) < 0.05f;
