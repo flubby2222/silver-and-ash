@@ -70,7 +70,8 @@ public sealed class ThrownKnife
 /// <summary>
 /// A knife that sticks where it hit (issue #204): in a wall (then it stays where it is) or in a target (then it moves
 /// along with it, and is gone when the target can no longer be hit). One that sticks in a shot body besides the round
-/// one (Gorm's bent head, issue #1249) moves along with that body, and is gone with it: it does not hang in the air.
+/// one (Gorm's head, issues #1249, #1683) moves along with that body; should a target lose it, the knife is gone with it:
+/// it does not hang in the air.
 /// </summary>
 public sealed class StuckKnife
 {

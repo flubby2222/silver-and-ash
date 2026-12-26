@@ -155,14 +155,15 @@ public class GormCrouchHitTests
     }
 
     [Fact]
-    public void Standing_up_he_has_only_his_round_body()
+    public void Walking_his_head_is_a_body_of_its_own()
     {
         var world = GormHallWorld(balance: Tough);
         EnterGormHall(world);
 
-        // Issue #1534: while he attacks, his head is a body of its own; walking he has only the round one.
+        // Issue #1683: walking, too, his head is a body of its own, where it is drawn (GormWalkHeadTests).
         Assert.True(RunUntil(world, PlayerInput.None, 60 * Second, w => w.Gorm!.State == GormState.Walking), "Gorm never walked.");
-        Assert.Single(world.Gorm!.ShotBodies);
+        Assert.Equal(2, world.Gorm!.ShotBodies.Count);
+        Assert.Equal(HitZone.BossHead, world.Gorm.ZoneAt(HeadMiddle(world.Gorm)));
     }
 
     [Theory]
@@ -195,7 +196,8 @@ public class GormCrouchHitTests
         }
 
         Assert.True(stoodUp, "Gorm never stood up again.");
-        Assert.Empty(world.StuckKnives);
+        // Issue #1683: the head keeps a body of its own while he walks, so the knife goes on with it.
+        Assert.True(gorm.ShotBodies[1].Contains(Assert.Single(world.StuckKnives).Point, 0.01f), "The knife left the head.");
     }
 
     // Issue #1562: the roar into phase 2 breaks him off while the knife is in his head (in a world on the drop of the music).
@@ -223,7 +225,8 @@ public class GormCrouchHitTests
 
         Assert.True(roared >= 119, $"Only {roared} ticks of the roar.");
         Assert.Equal(GormState.Walking, gorm.State);
-        Assert.Empty(world.StuckKnives);
+        // Issue #1683: and on into his walk.
+        Assert.True(gorm.ShotBodies[1].Contains(Assert.Single(world.StuckKnives).Point, 0.01f), "The knife left the head.");
     }
 
     [Fact]
@@ -279,6 +282,7 @@ public class GormCrouchHitTests
         }
 
         Assert.True(stuckTicks > Second, $"The test needs the knife in him while the club sticks ({stuckTicks} ticks).");
-        Assert.Empty(world.StuckKnives);
+        // Issue #1683: after he stood up it is still in his head.
+        Assert.True(gorm.ShotBodies[1].Contains(Assert.Single(world.StuckKnives).Point, 0.01f), "The knife left the head.");
     }
 }
