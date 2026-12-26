@@ -76,6 +76,16 @@ public sealed record MenuPicture(
     /// </summary>
     public int FirstRow { get; init; }
 
+    /// <summary>
+    /// Which entry of the menu each of <see cref="Rows"/> is, in their order - the settings, where a list turns above a
+    /// fixed "Back" (issue #1030). Empty: the i-th row is the i-th entry.
+    /// </summary>
+    public IReadOnlyList<int> RowEntries { get; init; } = [];
+
+    /// <summary>The row of entry <paramref name="entry"/> of the menu; it has to be in view.</summary>
+    public MenuRect RowOf(int entry) =>
+        RowEntries.Count == 0 ? Rows[entry] : Rows.Zip(RowEntries).Single(pair => pair.Second == entry).First;
+
     /// <summary>The bar beside a list with more entries than are in view (issue #1030), or null.</summary>
     public ItemScrollBar? ScrollBar { get; init; }
 
@@ -238,13 +248,16 @@ public sealed partial class MenuLayout
     /// <summary>The row of the clip recorder (issue #1038): Off, On or No HUD as text (issue #1040).</summary>
     public static int ClipRecorderRow => SettingsRows.IndexOf(SettingsRows.ClipRecorder);
 
-    /// <summary>Rows of the settings in view; with more of them the list turns (issue #1030), as the items of the inventory do.</summary>
-    public const int SettingsRowsShown = 11;
+    /// <summary>
+    /// Settings in view above the fixed "Back"; with more of them the list turns (issue #1030), as the items of the
+    /// inventory do.
+    /// </summary>
+    public const int SettingsRowsShown = 10;
 
     /// <summary>The distance between two rows of the settings.</summary>
     public const int SettingsRowPitch = 33;
 
-    // Eleven rows in view in the panel as approved with eight: a pitch of 33, so the rows and their cursor are lower than
+    // Eleven rows in view (ten settings and "Back") in the panel as approved with eight: a pitch of 33, so the rows and their cursor are lower than
     // on the other screens (24 instead of CursorHeight) and keep 9 units of air (issues #1038, #1579, #343).
     private const int SettingsRowHeight = 24;
 
@@ -363,11 +376,11 @@ public sealed partial class MenuLayout
     }
 
     /// <summary>
-    /// The settings: one row per entry of <see cref="SettingsRows.All"/> - sliders, switches, window or full screen,
-    /// "Back" - in a wide panel under the heading, the hint below. <see cref="SettingsRowsShown"/> of them are in view,
-    /// with <paramref name="first"/> on top where <paramref name="selected"/> allows it (issue #1030): the selected row is
-    /// always in view. <see cref="MenuPicture.Rows"/> holds the rows in view, <see cref="MenuPicture.FirstRow"/> says which
-    /// the first of them is.
+    /// The settings: one row per entry of <see cref="SettingsRows.All"/> - sliders, switches, window or full screen - in a
+    /// wide panel under the heading, "Back" fixed below them, then the hint. <see cref="SettingsRowsShown"/> settings are in
+    /// view, with <paramref name="first"/> on top where <paramref name="selected"/> allows it (issue #1030): the selected row
+    /// is always in view. <see cref="MenuPicture.Rows"/> holds the rows in view and "Back",
+    /// <see cref="MenuPicture.RowEntries"/> says which entries they are.
     /// </summary>
     public MenuPicture Settings(MenuCanvas canvas, int selected, GameSettings settings, int first = 0)
     {
@@ -380,9 +393,11 @@ public sealed partial class MenuLayout
         picture.Centred("Settings", panel.CentreX, SettingsHeadingTop + dy, 3, MenuTextColor.Main);
 
         first = SettingsFirstInView(first, selected);
-        for (var i = first; i < Math.Min(SettingsRows.All.Count, first + SettingsRowsShown); i++)
+        int[] entries = [.. Enumerable.Range(first, Math.Min(SettingsListRows, SettingsRowsShown)), SettingsListRows];
+        for (var slot = 0; slot < entries.Length; slot++)
         {
-            var row = SettingsSlot(canvas, i - first);
+            var i = entries[slot];
+            var row = SettingsSlot(canvas, slot);
             var centreY = (int)row.CentreY;
             var isSelected = i == selected;
             picture.Rows.Add(row);
@@ -398,18 +413,23 @@ public sealed partial class MenuLayout
         return picture.Build() with
         {
             FirstRow = first,
-            ScrollBar = ScrollBar(SettingsTrack(canvas), SettingsRows.All.Count, SettingsRowsShown, first),
+            RowEntries = entries,
+            ScrollBar = ScrollBar(SettingsTrack(canvas), SettingsListRows, SettingsRowsShown, first),
         };
     }
 
+    // The settings that turn: every row but "Back", which comes last and stands fixed below them. Also its entry.
+    private static int SettingsListRows => SettingsRows.All.Count - 1;
+
     /// <summary>
     /// The first row in view when <paramref name="first"/> is asked for and <paramref name="selected"/> is the selected
-    /// one: turned no further than needed to show it.
+    /// one: turned no further than needed to show it. "Back" is always in view and turns nothing.
     /// </summary>
     public static int SettingsFirstInView(int first, int selected) => InventoryItems.First(
-        Math.Clamp(first, selected - SettingsRowsShown + 1, selected), SettingsRows.All.Count, SettingsRowsShown);
+        selected < SettingsListRows ? Math.Clamp(first, selected - SettingsRowsShown + 1, selected) : first,
+        SettingsListRows, SettingsRowsShown);
 
-    /// <summary>Where the wheel turns the settings: the rows in view and the room of the bar beside them.</summary>
+    /// <summary>Where the wheel turns the settings: the rows in view and the room of the bar beside them, not "Back".</summary>
     public static MenuRect SettingsList(MenuCanvas canvas)
     {
         var (top, bar) = (SettingsSlot(canvas, 0), SettingsTrack(canvas));
@@ -424,7 +444,7 @@ public sealed partial class MenuLayout
     public static (int First, int Selected) TurnSettings(MenuCanvas canvas, Vector2 pointer, float wheel, int first, int selected)
     {
         var steps = SettingsList(canvas).Contains(pointer) ? -Math.Sign(wheel) : 0;
-        var turned = InventoryItems.Scroll(first, steps, SettingsRows.All.Count, SettingsRowsShown);
+        var turned = InventoryItems.Scroll(first, steps, SettingsListRows, SettingsRowsShown);
         if (turned == first)
         {
             return (first, selected);
@@ -438,7 +458,8 @@ public sealed partial class MenuLayout
             }
         }
 
-        return (turned, Math.Clamp(selected, turned, turned + SettingsRowsShown - 1));
+        var stays = selected >= SettingsListRows;   // "Back" does not turn out of view
+        return (turned, stays ? selected : Math.Clamp(selected, turned, turned + SettingsRowsShown - 1));
     }
 
     // The row in place `slot` of the rows in view, counted from 0.

@@ -56,8 +56,8 @@ public sealed record BackRow() : SettingsRow("Back");
 
 /// <summary>
 /// The rows of the settings page from top to bottom: a new setting is one more entry here (and its property in
-/// <see cref="GameSettings"/> and <see cref="SettingsFile"/>). The sliders come first, "Back" comes last. More rows than
-/// <see cref="MenuLayout.SettingsRowsShown"/> turn the list (issue #1030).
+/// <see cref="GameSettings"/> and <see cref="SettingsFile"/>). The sliders come first, "Back" comes last and stands fixed. More rows
+/// above it than <see cref="MenuLayout.SettingsRowsShown"/> turn the list (issue #1030).
 /// </summary>
 public static class SettingsRows
 {

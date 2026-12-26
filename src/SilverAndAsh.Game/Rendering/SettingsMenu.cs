@@ -7,8 +7,8 @@ namespace SilverAndAsh.Game.Rendering;
 
 /// <summary>
 /// The settings (issue #349), from the title screen and from the Esc menu; its rows stand in <see cref="SettingsRows.All"/>.
-/// Left/Right change a value, the mouse drags a slider (issue #426); every change counts at once. With more rows than are
-/// in view the list turns with the mouse wheel and follows the selection (issue #1030).
+/// Left/Right change a value, the mouse drags a slider (issue #426); every change counts at once. With more settings
+/// than are in view the list turns with the mouse wheel and follows the selection, "Back" stays below it (issue #1030).
 /// What a value means and where it may go is decided by <see cref="GameSettings"/>.
 /// </summary>
 internal static class SettingsMenu
@@ -39,7 +39,7 @@ internal static class SettingsMenu
         }
 
         var picture = MenuArt.Layout.Settings(canvas, menu.Selected, settings, menu.FirstRow);
-        var chosen = menu.Update(picture.Rows, canvas, out var step, picture.FirstRow, SettingsRows.All.Count);
+        var chosen = menu.Update(picture.Rows, canvas, out var step, picture.RowEntries, SettingsRows.All.Count);
         // Left/Right nudge the value of the selected row; Enter or a click move a switch on (a slider stays as it is).
         changed = step == 0 && chosen < 0 ? settings : SettingsRows.All[menu.Selected].Changed(settings, step);
 

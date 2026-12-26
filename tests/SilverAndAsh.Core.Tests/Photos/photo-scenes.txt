@@ -211,7 +211,7 @@ menu-pause | ticks 1 menu Pause ----- | The pause menu (Esc) over a run: Resume,
 menu-settings | ticks 1 menu Settings ----- | The settings opened from the pause menu: sensitivity, three volumes, window or full screen (issue #349).
 menu-settings-gif | ticks 1 menu Settings ----- | The settings with the notice after F9 (issue #1436).
 menu-settings-middle | ticks 1 menu Settings ----- | The settings with a row in the middle selected: Hit-stop (issue #1030).
-menu-settings-end | ticks 1 menu Settings ----- | The settings turned to their end, "Back" selected (issue #1030).
+menu-settings-end | ticks 1 menu Settings ----- | The settings turned to their end, the last one above "Back" selected (issue #1030).
 menu-quit | ticks 1 menu Quit ----- | The question before quitting, asked from the pause menu: Cancel, Quit (issues #349, #371).
 menu-end | ticks 1 menu End ----- | The end screen of a lost run with every line, the fight against Gorm too (issue #1436).
 ghoul-shotbody-front | ticks 1 menu None -W--- | The showroom's ghoul from 1.8 m in front, with what a shot can hit drawn over it as wires (issue #433).

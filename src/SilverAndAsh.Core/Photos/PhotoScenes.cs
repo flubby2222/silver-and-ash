@@ -803,11 +803,11 @@ public static class PhotoScenes
                 Menu = PhotoMenu.Settings,
                 SettingsSelected = SettingsRows.All.ToList().FindIndex(row => row.Label == "Hit-stop"),
             }),
-        new("menu-settings-end", "The settings turned to their end, \"Back\" selected (issue #1030).",
+        new("menu-settings-end", "The settings turned to their end, the last one above \"Back\" selected (issue #1030).",
             studio => new PhotoSetup(studio.StartRun())
             {
                 Menu = PhotoMenu.Settings,
-                SettingsSelected = SettingsRows.All.Count - 1,
+                SettingsSelected = SettingsRows.All.Count - 2,
             }),
         new("menu-quit", "The question before quitting, asked from the pause menu: Cancel, Quit (issues #349, #371).",
             studio => new PhotoSetup(studio.StartRun()) { Menu = PhotoMenu.Quit }),

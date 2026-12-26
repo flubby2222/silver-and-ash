@@ -66,19 +66,20 @@ internal sealed class MenuView
 
     /// <summary>
     /// As above, for the entries <paramref name="rows"/> of a menu laid out on <paramref name="canvas"/>
-    /// (<see cref="MenuLayout"/>, issue #371) - the pointer is tested against them where the canvas shows them. On a list
-    /// that has turned they are the rows in view from entry <paramref name="first"/> on, of <paramref name="total"/>
-    /// (issue #1030): the others have no area for the pointer, the keyboard walks through all of them.
+    /// (<see cref="MenuLayout"/>, issue #371) - the pointer is tested against them where the canvas shows them. Where not
+    /// every entry is in view (issue #1030), <paramref name="entries"/> says which entry each row is, of
+    /// <paramref name="total"/>: the others have no area for the pointer, the keyboard walks through all of them.
     /// </summary>
-    public int Update(IReadOnlyList<MenuRect> rows, MenuCanvas canvas, out int step, int first = 0, int total = 0)
+    public int Update(
+        IReadOnlyList<MenuRect> rows, MenuCanvas canvas, out int step, IReadOnlyList<int>? entries = null, int total = 0)
     {
         ArgumentNullException.ThrowIfNull(rows);
-        var targets = new Rectangle[Math.Max(total, first + rows.Count)];
+        var targets = new Rectangle[Math.Max(total, rows.Count)];
         for (var i = 0; i < rows.Count; i++)
         {
             var row = rows[i];
-            targets[first + i] = new Rectangle(canvas.Screen.X + (row.X * canvas.Scale), canvas.ToWindowY(row.Y),
-                row.Width * canvas.Scale, row.Height * canvas.Scale);
+            targets[entries is { Count: > 0 } ? entries[i] : i] = new Rectangle(canvas.Screen.X + (row.X * canvas.Scale),
+                canvas.ToWindowY(row.Y), row.Width * canvas.Scale, row.Height * canvas.Scale);
         }
 
         return Update(targets, out step);
