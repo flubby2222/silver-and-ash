@@ -39,8 +39,14 @@ public class EnemyCornerBlowTests
         var world = new GameWorld(
             With(walker, generated.Level, (plan.X, plan.Z)), seed, BalanceFor(walker), chests: generated.Chests, teleporters: [plan]);
         var middle = generated.Level.CellCenter(plan.X, plan.Z);
+        var playerPlace = middle + new Vector3(playerX, 0f, playerZ);
+        var walkerPlace = middle + new Vector3(walkerX, 0f, walkerZ);
+        Assert.False(
+            LineOfSight.IsClear(
+                generated.Level.WithSolids([]), walkerPlace + new Vector3(0f, 1f, 0f), playerPlace + new Vector3(0f, 1f, 0f)),
+            "No wall hides the player from the walker - the rooms have changed, and the test proves nothing at this place.");
 
-        var blows = BlowsUntilOneLands(world, middle + new Vector3(playerX, 0f, playerZ), middle + new Vector3(walkerX, 0f, walkerZ));
+        var blows = BlowsUntilOneLands(world, playerPlace, walkerPlace);
 
         Assert.Equal([true], blows);
     }
