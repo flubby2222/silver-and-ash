@@ -107,5 +107,5 @@ public sealed record HudReadout(
             player.IsInventoryOpen);
     }
 
-    private static float Fraction(int part, int whole) => whole > 0 ? Math.Clamp((float)part / whole, 0f, 1f) : 0f;
+    internal static float Fraction(int part, int whole) => whole > 0 ? Math.Clamp((float)part / whole, 0f, 1f) : 0f;
 }

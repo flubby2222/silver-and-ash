@@ -22,6 +22,7 @@ public sealed partial class GameWorld
     private int _ticksSinceVictory;
     private readonly List<GameEvent> _events = [];
     private readonly Random _random;
+    private readonly Random _staggerRandom;
     private readonly Random _lootRandom;
 
     /// <summary>Only for the spread of pellets: so shooting does not change what the other random rolls give.</summary>
@@ -121,6 +122,7 @@ public sealed partial class GameWorld
         _lootRandom = SeedStreams.Start(SeedStream.Silver, seed);
         _shotRandom = SeedStreams.Start(SeedStream.Shots, seed);
         _wellRandom = SeedStreams.Start(SeedStream.WellGifts, seed);
+        _staggerRandom = SeedStreams.Start(SeedStream.Stagger, seed);
 
         // The figures at their start cells (bats and Gorm draw from _random here - before the player does).
         _roomPlan = rooms ?? [];

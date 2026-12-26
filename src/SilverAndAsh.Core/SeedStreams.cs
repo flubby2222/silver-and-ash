@@ -70,6 +70,9 @@ public enum SeedStream
 
     /// <summary>Which wall pieces stand where (<c>WallTilePlacement</c>; picture only, no rule of the game).</summary>
     WallTiles,
+
+    /// <summary>Whether a charged melee blow staggers the enemy it hits (<c>GameWorld</c>, issue #1086).</summary>
+    Stagger,
 }
 
 /// <summary>
@@ -105,6 +108,7 @@ public static class SeedStreams
         SeedStream.DoorLocks => (seed * 9173) ^ 0x1D0C_4E7,
         SeedStream.DeathLooks => (seed * 7351) ^ 0x0DEA_D126,
         SeedStream.WallTiles => (seed * 5381) ^ 0x71E5_0001,
+        SeedStream.Stagger => (seed * 6779) ^ 0x57A6_6E12,
         _ => throw new ArgumentOutOfRangeException(nameof(stream), stream, "No such seed stream."),
     });
 

@@ -35,6 +35,8 @@ public class PhotoSceneTests
     [InlineData("menu-quit", PhotoMenu.Quit)]
     [InlineData("menu-travel", PhotoMenu.Travel)]
     [InlineData("menu-travel-sealed", PhotoMenu.Travel)]
+    [InlineData("menu-travel-seed14", PhotoMenu.Travel)]
+    [InlineData("menu-travel-seed23", PhotoMenu.Travel)]
     [InlineData("menu-levelup", PhotoMenu.LevelUp)]
     [InlineData("menu-levelup-late", PhotoMenu.LevelUp)]
     [InlineData("menu-levelup-equipment", PhotoMenu.LevelUp)]
@@ -120,7 +122,7 @@ public class PhotoSceneTests
             "wall-tile-fan-stack-2m", "wall-tile-fan-stack-9m", "wall-tile-tomb-low-2m", "wall-tile-tomb-low-9m", "wall-tile-collapse-low-2m", "wall-tile-collapse-low-9m",
             "wall-tiles-6m", "wall-tiles-8m", "wall-tiles-corridor", "wall-tiles-level",
             "start-room", "room-combat", "room-corridor", "room-treasure", "room-secret", "room-boss",
-            "ghoul-4m", "ghoul-10m", "bat-4m", "bat-10m", "ghoul-windup", "gorm", "hud-weapons", "inventory", "inventory-items", "inventory-items-many", "inventory-items-scrolled","inventory-card-weapon", "inventory-card-item", "map", "map-skillpoint", "map-doors",
+            "ghoul-4m", "ghoul-10m", "bat-4m", "bat-10m", "ghoul-windup", "gorm", "hud-weapons", "inventory", "inventory-items", "inventory-items-many", "inventory-items-scrolled","inventory-card-weapon", "inventory-card-item", "map", "map-skillpoint", "map-doors", "map-travel", "map-travel-sealed",
             "model-probe-4m", "model-probe-10m", "chests-4m", "chests-3m", "chest-unlatching", "chest-reveal-common", "chest-reveal-rare", "chest-reveal-epic", "chest-reveal-vampiric", "chest-reveal-flashing", "chest-first-find-flashing", "chest-first-find-black", "chest-first-find-splinters", "chest-first-find-done", "chest-first-find-weapon-splinters", "chest-first-find-axe-splinters", "showroom-hunter-walk", "showroom-hunter-turn", "pistol-recoil", "pistol-recoil-consecrated", "blade-charged", "blade-swing-half", "blade-swing-full", "club-rest", "club-swing-half", "club-charged", "club-swing-full", "club-charged-release", "showroom-club", "hud-rifle",
             "bat-screech", "bat-dive", "gorm-swing-windup", "gorm-swing", "gorm-throw-windup", "gorm-phase2", "gorm-roar-deflect", "gorm-roar-axe", "hud-reload", "hud-texts",
             "hud-calm", "hud-calm-life-235", "hud-items", "hud-boss", "hud-boss-life-235", "hud-skillpoint", "hud-skillpoints", "hud-pickup",
@@ -131,6 +133,11 @@ public class PhotoSceneTests
             "door-boss", "door-boss-half", "door-boss-open", "door-cracked", "door-sideways-half", "door-level-seed1",
             "door-level-seed2-boss", "door-normal-open-below", "door-barred-open-below", "door-level-barred", "door-level-barred-shut", "door-normal-10m", "door-locked-10m", "door-boss-10m",
             "door-iron", "door-iron-half", "door-iron-open", "door-iron-10m",
+            "door-iron-behind", "door-iron-behind-open", "door-iron-grate-behind", // issue #1574
+            "door-level-iron", "door-level-iron-open", "door-level-iron-treasure", "door-level-iron-treasure-open",
+            "exhibit-door-merchant-closed", "exhibit-door-merchant-half", "exhibit-door-merchant-open",
+            "exhibit-door-loot-closed", "exhibit-door-loot-half", "exhibit-door-loot-open",
+            "exhibit-door-gate-closed", "exhibit-door-gate-half", "exhibit-door-gate-open", "exhibit-door-gate-open-closet",
             "door-marks-normal", "door-marks-normal-front", "door-marks-locked", "door-marks-iron", "door-marks-boss", "door-marks-grate", "door-marks-open", // issue #1569
             "wall-marks-tomb", "wall-marks-collapse", "wall-marks-gargoyle", "door-knives", "door-knives-opened", // issues #1613, #1629
             "cracked-wall-2m", "cracked-wall-4m", "cracked-wall-10m", "cracked-wall-flat", "cracked-wall-a-4m",
@@ -139,7 +146,7 @@ public class PhotoSceneTests
             "showroom-a-corridor", "showroom-a-room", "showroom-b-corridor", "showroom-b-room", "showroom-c-corridor",
             "showroom-c-room", "stairs-4m", "stairs-10m", "well-ready", "well-spent", "well-hint", "well-spent-2m", "well-ready-10m", "well-spent-10m",
             "teleporter-locked-3m", "teleporter-unlocked-3m", "teleporter-locked-10m", "teleporter-unlocked-10m",
-            "teleporter-in-use", "teleporter-hint", "menu-travel", "menu-travel-sealed", "room-antechamber",
+            "teleporter-in-use", "teleporter-hint", "menu-travel", "menu-travel-sealed", "menu-travel-seed14", "menu-travel-seed23", "room-antechamber",
             "equipment-rifle", "equipment-swap", "equipment-common", "equipment-rare", "equipment-epic", "equipment-vampiric", "equipment-axe", "equipment-blade", "equipment-crossbow", "menu-levelup-equipment", "equipment-taken-epic", "equipment-taken-vampiric",
             "effect-card-marked", "effect-card-flame", "effect-card-chill", "effect-card-stun", "effect-card-leech", "effect-inventory", "effect-hud", "effect-hud-2", "effect-taken", "effect-room", // issue #1580
             "menu-title", "menu-pause", "menu-settings", "menu-settings-gif", "menu-quit", "menu-sample", "menu-end", "menu-levelup", "menu-levelup-late",
@@ -202,6 +209,7 @@ public class PhotoSceneTests
             "gorm-stones-early", "gorm-stones-late", // issue #1045
             "height-35", "height-45", "height-60", "height-80", "height-stairs-80", // issue #1405
             "lights-torches", "lights-candles", "lights-chests", "lights-wall-lit", "lights-wall-dark", "lights-crowd", // issue #1409
+            "menu-settings-middle", "menu-settings-end", // issue #1030: the list turns
         ];
 
         Assert.Equal(wanted.Order(), PhotoScenes.All.Select(scene => scene.Name).Order());
@@ -790,13 +798,28 @@ public class PhotoSceneTests
         Assert.Contains(DoorKind.Locked, shown);
     }
 
+    // Issue #980: one scene offers the journey from the map, the other says why not.
+    [Theory]
+    [InlineData("map-travel", MapTravelBlock.None)]
+    [InlineData("map-travel-sealed", MapTravelBlock.SealedRoom)]
+    public void The_map_travel_scenes_offer_the_journey_or_refuse_it(string name, MapTravelBlock block)
+    {
+        var setup = Built(name);
+
+        setup.Run();
+
+        Assert.Equal(PlayerMenuPage.Map, setup.World.Player.Menu.Page);
+        Assert.Equal(block, setup.World.MapTravelBlockOf(setup.World.Player));
+        Assert.All(setup.World.Teleporters, teleporter => Assert.True(teleporter.IsUnlocked));
+    }
+
     [Fact]
     public void Only_the_map_scenes_show_the_map_and_only_the_model_probes_are_probes()
     {
         var studio = Studio();
         var setups = PhotoScenes.All.ToDictionary(scene => scene.Name, scene => scene.Build(studio));
 
-        Assert.Equal(["map", "map-doors", "map-skillpoint"], setups.Where(pair => pair.Value.Input?.Invoke(0).PressMenu == MenuKey.Map).Select(pair => pair.Key).Order());
+        Assert.Equal(["map", "map-doors", "map-skillpoint", "map-travel", "map-travel-sealed"], setups.Where(pair => pair.Value.Input?.Invoke(0).PressMenu == MenuKey.Map).Select(pair => pair.Key).Order());
         Assert.Equal(
             ["model-probe-10m", "model-probe-4m"],
             setups.Where(pair => pair.Value.IsModelProbe).Select(pair => pair.Key).Order());

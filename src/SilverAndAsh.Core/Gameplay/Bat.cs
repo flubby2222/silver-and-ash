@@ -150,6 +150,9 @@ public sealed class Bat : IEnemy
     /// <summary>The status effects it carries (issue #504), e.g. Marked.</summary>
     public StatusEffects Status { get; } = new();
 
+    /// <summary>Its stagger from a charged melee blow (issue #1086).</summary>
+    public Stagger Stagger { get; } = new();
+
     /// <summary>Middle of its body - where it spits from.</summary>
     public Vector3 Centre => Position + new Vector3(0f, HalfHeight, 0f);
 
@@ -195,6 +198,8 @@ public sealed class Bat : IEnemy
     internal void PlaceAt(Vector3 position) => Position = position;
 
     void IEnemy.PlaceAt(Vector3 position) => PlaceAt(position);
+
+    bool IEnemy.HasNoticed(Player player) => ReferenceEquals(_target, player) || (_alerted && _target is null);
 
     bool IEnemy.IsHidden => Emergence.IsHidden;
 
@@ -307,6 +312,15 @@ public sealed class Bat : IEnemy
         var target = _target!;
         switch (State)
         {
+            // It staggers (issue #1086): it hangs still in the air and begins nothing. A spit it already glows for still comes.
+            case BatState.Circling when Stagger.IsActive:
+                if (_spitWarned)
+                {
+                    Spit(level, target, events);
+                }
+
+                break;
+
             case BatState.Circling:
                 Circle(level, target);
                 Spit(level, target, events);
@@ -325,7 +339,7 @@ public sealed class Bat : IEnemy
                 Dive(level, players, events);
                 break;
 
-            case BatState.Rising:
+            case BatState.Rising when !Stagger.IsActive:
                 Rise(level);
                 break;
         }

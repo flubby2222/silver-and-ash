@@ -19,6 +19,7 @@ Tasten und Kommandozeile. Gelesen wurden die Eingabe- und Startdateien in `Silve
 | G | Ausrüstungsseite |
 | Tab | Kartenseite (nicht mit Alt) |
 | T | Reiseziel wählen, auf einem freigeschalteten Teleporter |
+| Pfeiltasten, D-Pad oder Klick; Enter, A, Doppelklick oder der Knopf darunter | auf der Kartenseite: freigeschalteten Teleporter wählen und hinreisen; B schließt die Karte ([Level](level.md)) |
 | Esc | Menü / Pause |
 | Alt + Eingabe | Vollbild |
 | N | Ton stumm |
@@ -32,19 +33,31 @@ Ist die Maus für ein Fenster im laufenden Spiel freigegeben (Bonuswahl, Ausrüs
 
 Das Titelbild hat „Start“, „Settings“ und „Quit“; das Pausenmenü (Esc) „Resume“, „Settings“, „Back to title“ und „Quit“. „Quit“ fragt nach, „Cancel“ steht oben. Im Bogen des Pausenmenüs zeigen vier Spitzbogenfenster aus rotem Glas das Leben: Jedes steht für ein Viertel des Höchstlebens und ist von unten gefüllt ([TafelParts.cs](../../src/SilverAndAsh.Core/Presentation/TafelParts.cs)).
 
-Das Einstellungsmenü ([SettingsMenu.cs](../../src/SilverAndAsh.Game/Rendering/SettingsMenu.cs)) ist von beiden aus erreichbar:
+Das Einstellungsmenü ([SettingsMenu.cs](../../src/SilverAndAsh.Game/Rendering/SettingsMenu.cs)) ist von beiden aus erreichbar. Zehn Einstellungen sind in Sicht, „Back“ steht fest darunter. Die Liste blättert mit dem Mausrad (über der Liste, eine Zeile je Raste) und folgt der Auswahl mit den Pfeiltasten, rechts neben ihr steht die Blätterleiste:
 
 | Eintrag | Bedeutung |
 | --- | --- |
 | Mouse sensitivity | Mausempfindlichkeit |
 | Master volume, Effects volume, Ambience volume | Lautstärke gesamt, Effekte, Umgebung |
 | Camera shake | Stärke jedes Kamerawackelns, 0 bis 100 %, ab Werk 100 % ([Trefferzustände](trefferzustaende.md)) |
+| Hit-stop | wie lange das Bild beim Nahkampftreffer anhält, 0 bis 100 %, ab Werk 100 %, 0 % = aus ([Trefferzustände](trefferzustaende.md)) |
 | Enemy health bars | On oder Off, ab Werk Off; schaltet die Balken über allen Gegnern, der Rahmen des Bosses bleibt ([HUD](hud.md)) |
 | Damage numbers | On oder Off, ab Werk Off; zeigt den Schaden über getroffenen Gegnern ([HUD](hud.md)) |
 | Fast walk out of combat | On oder Off, ab Werk Off; schnelleres Laufen, solange in der Ebene kein Gegner da ist ([Spieler](spieler.md)) |
 | Clip recorder (F9) | Off, On oder No HUD, ab Werk On; mit „No HUD“ fehlt im GIF das HUD. Bildhöhe und Bildrate des GIF stehen als `clipHeight` und `clipFramesPerSecond` in `settings.json` ([SettingsFile.cs](../../src/SilverAndAsh.Core/SettingsFile.cs)) |
 | Display | Fenster oder Vollbild |
 | Back | zurück |
+
+## Kein Ton? (ist so)
+
+Der Reihe nach prüfen:
+
+1. **Regler „Master volume“** in den Einstellungen: Bei 0 % ist alles stumm. Der Wert bleibt auch nach einem Update, weil die Einstellungen außerhalb des Spielordners liegen (`%LOCALAPPDATA%\SilverAndAsh\settings.json`).
+2. **Taste N** schaltet den Ton stumm und wieder an, auch auf dem Titelbild ([GameLoop.cs](../../src/SilverAndAsh.Game/GameLoop.cs)). Nach einem Neustart ist der Ton wieder an.
+3. **Windows:** richtiges Ausgabegerät gewählt, und das Spiel im Lautstärkemixer nicht leise oder stumm? Nach einem Wechsel des Geräts das Spiel neu starten (ob es einem Wechsel im laufenden Betrieb folgt: ungeprüft).
+4. **Fehlende Dateien:** Das ZIP ganz entpacken; der Ordner `assets\audio` gehört neben die `.exe`. Fehlen Klänge, bleibt das Spiel ganz oder teilweise stumm ([SoundPlayer.cs](../../src/SilverAndAsh.Game/Audio/SoundPlayer.cs)). So fehlte in v0.11.0 die Musik (Issue #422, behoben).
+
+Das Log hilft dabei: Die neueste Datei in `%LOCALAPPDATA%\SilverAndAsh\logs` nennt beim Start und nach jeder Änderung die Zeile `Volume settings: …` mit Master, Effekten, Umgebung und der daraus folgenden Gesamtlautstärke; bei Master 0 % ist es eine Warnung ([VolumeLog.cs](../../src/SilverAndAsh.Core/Logging/VolumeLog.cs)). Die Taste N steht als eigene Zeile darin, fehlende Dateien und ein fehlendes Tongerät stehen als Warnungen darin. Das Log bleibt auf dem Rechner.
 
 ## Startparameter (ist so)
 

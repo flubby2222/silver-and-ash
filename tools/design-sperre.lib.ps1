@@ -115,11 +115,14 @@ function Get-ApprovalFile([string]$Repository) {
     return [IO.Path]::Combine((Split-Path -Parent $common), '.claude', 'design-abnahmen.jsonl')
 }
 
-# The numbers of a message that is an approval and nothing else ("Abnahme 12", "Abnahme #12, 13 und 14"), else nothing.
+# The numbers of a message that consists of approvals and nothing else, else nothing: "Abnahme 12",
+# "Abnahme #12, 13 und 14", "Abnahme 12, Abnahme 13". The word stands in front of the first number and may stand in
+# front of every other one; comma, "und", space and line break separate (#1695).
 # The app may put its own <system-reminder> blocks in front of a message of the human.
 function Get-ApprovalNumbers([string]$prompt) {
     $text = [regex]::Replace($prompt, '\A(\s*<system-reminder>(?:(?!</?system-reminder>)[\s\S])*</system-reminder>)+', '').Trim()
-    if ($text -notmatch '\A(?i:abnahme)[ \t]+#?\d{1,6}(([ \t]*,[ \t]*|[ \t]+und[ \t]+|[ \t]+)#?\d{1,6})*[.!]?\z') { return }
+    $between = '([ \t\r\n]*,[ \t\r\n]*|[ \t\r\n]+und[ \t\r\n]+|[ \t\r\n]+)'
+    if ($text -notmatch "\A(?i:abnahme)[ \t]+#?\d{1,6}($between((?i:abnahme)[ \t]+)?#?\d{1,6})*[.!]?\z") { return }
     foreach ($m in [regex]::Matches($text, '\d+')) { [int]$m.Value }
 }
 
