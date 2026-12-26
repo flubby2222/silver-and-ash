@@ -425,6 +425,65 @@ public class TeleporterBodyTests
         Assert.True(hit, $"Stuck at {world.Enemies.First().Body.Position - middle} from the middle.");
     }
 
+    // Issue #1655: with a chest in the cell diagonal to the teleporter's, the walker chose anew in every tick between
+    // straight past the mirrors and the searched way round the chest - and stepped to and fro where the choice flipped.
+    [Theory]
+    [InlineData(3260, false, -0.586f, -1.227f, 2.855f, -0.810f)]
+    [InlineData(4074, false, -0.5037327f, -1.2294846f, 2.885273f, -1.2340088f)]
+    [InlineData(4174, true, 1.1727695f, -0.6175723f, 0.81883144f, 2.9199915f)]
+    [InlineData(5028, false, 1.275f, -0.213f, 0.441f, 2.770f)]
+    public void Between_a_teleporter_and_a_chest_no_walker_steps_to_and_fro(
+        int seed, bool big, float playerX, float playerZ, float fromX, float fromZ)
+    {
+        var generated = Catacombs.Build(seed, Balance.Default);
+        var plan = generated.Teleporters!.Single(teleporter => teleporter.Site == TeleporterSite.Midway);
+        var level = generated.Level.WithEnemies([(plan.X, plan.Z)], []);
+        var world = new GameWorld(level, seed, WithGhouls(big), chests: generated.Chests, teleporters: [plan]);
+        var middle = generated.Level.CellCenter(plan.X, plan.Z);
+
+        var hit = IsHit(world, middle + new Vector3(playerX, 0f, playerZ), middle + new Vector3(fromX, 0f, fromZ), 15);
+
+        Assert.True(hit, $"Stuck at {world.Enemies.First().Body.Position - middle} from the middle.");
+    }
+
+    // The two places seed 5028 stepped to and fro between, in the hall with a chest's cell closed in the map of the ways.
+    [Fact]
+    public void Straight_past_the_mirrors_holds_until_the_next_search_is_due()
+    {
+        var (steering, ways, level) = SteeringBesideAChest();
+        var player = Middle + new Vector3(1.275f, 0f, -0.213f);
+
+        Assert.Equal(player, steering.NextPoint(ways, level, FreePastTheChest, player));
+        for (var tick = 1; tick < Second; tick++)
+        {
+            Assert.Equal(player, steering.NextPoint(ways, level, TouchingTheChestCell, player));
+        }
+
+        Assert.NotEqual(player, steering.NextPoint(ways, level, TouchingTheChestCell, player));
+    }
+
+    [Fact]
+    public void Straight_past_the_mirrors_ends_when_the_player_changes_the_cell()
+    {
+        var (steering, ways, level) = SteeringBesideAChest();
+        var player = Middle + new Vector3(1.275f, 0f, -0.213f);
+        var behindTheChest = Middle + new Vector3(1.5f, 0f, 3.3f);
+
+        Assert.Equal(player, steering.NextPoint(ways, level, FreePastTheChest, player));
+
+        Assert.NotEqual(behindTheChest, steering.NextPoint(ways, level, TouchingTheChestCell, behindTheChest));
+    }
+
+    private static readonly Vector3 FreePastTheChest = Middle + new Vector3(0.891f, 0f, 1.515f);
+    private static readonly Vector3 TouchingTheChestCell = Middle + new Vector3(0.919f, 0f, 1.436f);
+
+    private static (EnemySteering Steering, Level Ways, Level Level) SteeringBesideAChest()
+    {
+        var level = HallWorld(South).Level;
+        var steering = new EnemySteering(BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height, gravity: 20f, repathTicks: Second);
+        return (steering, level.WithCells([(4, 4, Cell.Wall), (5, 5, Cell.Wall)]), level);
+    }
+
     // Issue #1611, review of PR #1626: at a boss gate (and in the start room) a wall stands close behind a mirror and
     // pressed a player who slid along it into the thin edge - and out through it.
     [Theory]
