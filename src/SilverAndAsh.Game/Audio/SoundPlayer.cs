@@ -82,7 +82,8 @@ internal sealed class SoundPlayer : IDisposable
         }
 
         Raylib.SetMasterVolume(SoundBoard.MasterVolume);
-        log?.Info(string.Create(CultureInfo.InvariantCulture, $"Sound device opened, master volume {SoundBoard.MasterVolume:0.00}."));
+        // No volume here: what the player hears follows from the settings, which VolumeLog writes (issue #1560).
+        log?.Info("Sound device opened.");
 
         ModelChecksums? list = null;
         try

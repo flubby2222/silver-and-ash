@@ -13,9 +13,13 @@ namespace SilverAndAsh.Core.Presentation;
 /// </para>
 /// <para>
 /// The frame sits in the door's file space (origin on the floor in the middle of the cell, turned by
-/// <see cref="DoorPose.Yaw"/>) and never moves. Like a cracked wall (<see cref="CrackedWallLook"/>) its two faces look
+/// <see cref="DoorPose.Yaw(DoorKind, RoomSide)"/>) and never moves. Like a cracked wall (<see cref="CrackedWallLook"/>) its two faces look
 /// into different rooms, so each face is drawn from the file of its own variant: <see cref="Front"/> (the stone on the
 /// file's +z side) from the file of the front variant, <see cref="Back"/> from the file of the back variant.
+/// </para>
+/// <para>
+/// The frame of the iron doors (issue #1574) is that of the wooden door in front; its back is a niche with a straight
+/// lintel, open for the single leaf, and always looks at the room behind the door (<see cref="DoorPose.OpensOneWay"/>).
 /// </para>
 /// </summary>
 public static class DoorFrameLook
@@ -72,6 +76,17 @@ public static class DoorFrameLook
     /// </summary>
     public static (TextureVariant Front, TextureVariant Back) Variants(SurfaceVariants surfaces, int x, int z, RoomSide side) =>
         CrackedWallLook.Variants(surfaces, x, z, side);
+
+    /// <summary>
+    /// The wall variant each face of the frame of a door of <paramref name="kind"/> shows. A door that opens one way may
+    /// stand turned by half a turn (<see cref="DoorPose.Yaw(DoorKind, RoomSide)"/>); then its faces look into the other rooms.
+    /// </summary>
+    public static (TextureVariant Front, TextureVariant Back) Variants(SurfaceVariants surfaces, DoorKind kind, int x, int z, RoomSide side)
+    {
+        var (front, back) = Variants(surfaces, x, z, side);
+        var turnedAround = MathF.Cos(DoorPose.Yaw(kind, side) - DoorPose.Yaw(side)) < 0f;
+        return turnedAround ? (back, front) : (front, back);
+    }
 
     /// <summary>
     /// Whether the door model is drawn at all: only with its model and a frame for both faces. Without the frame the

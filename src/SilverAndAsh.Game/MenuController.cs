@@ -24,6 +24,7 @@ internal sealed class MenuController
     private readonly string settingsPath;
     private readonly FileLog? log;
     private readonly SettingsSliderDrag settingsDrag = new();
+    private readonly VolumeLog volumeLog;
 
     // Set by UseSound once the sound device is open (after photo and bench mode, which never open one).
     private SoundPlayer? sounds;
@@ -36,6 +37,7 @@ internal sealed class MenuController
         this.input = input;
         this.settingsPath = settingsPath;
         this.log = log;
+        volumeLog = new VolumeLog(log);
         Settings = settings;
 
         // Title screen first (unless the start skips it); during a run Esc opens the menu (the world stands still - alone).
@@ -80,6 +82,7 @@ internal sealed class MenuController
         sounds = player;
         menuCues = new SoundCues(0);
         sounds.SetVolumes(Settings.MasterVolume, Settings.EffectsVolume, Settings.AmbienceVolume);
+        volumeLog.Write(Settings);
     }
 
     /// <summary>Alt + Enter: window or borderless full screen (issue #350). The settings follow, so the menu shows it and the next start opens the same way (issue #349).</summary>
@@ -239,6 +242,7 @@ internal sealed class MenuController
         }
 
         settingsUnsaved = false;
+        volumeLog.Write(Settings);
         if (!SettingsFile.Save(Settings, settingsPath))
         {
             log?.Warning($"Could not save the settings to '{settingsPath}'.");
