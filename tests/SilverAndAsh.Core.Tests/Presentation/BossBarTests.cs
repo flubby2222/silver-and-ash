@@ -138,6 +138,67 @@ public class BossBarTests
         Assert.DoesNotContain(picture.Parts, part => part.Name.EndsWith("_flash", StringComparison.Ordinal));
     }
 
+    // The columns of the canvas in which red glass shows: pixels of the lit parts that the frame, drawn over them, leaves open.
+    private static int ColumnsOfRedShowing(HudPicture picture)
+    {
+        var (width, _, rgba) = TestPng.Read(RepositoryFiles.Find("assets/hud/" + Parts.Image));
+        int Pixel(HudPart part, int x, int y) => 4 * (((part.Y + y) * width) + part.X + x);
+
+        var frame = Assert.Single(picture.Parts, part => part.Name == "frame_boss");
+        bool Covered(int x, int y) =>
+            x >= frame.X && x < frame.X + frame.Width && y >= frame.Y && y < frame.Y + Parts[frame.Name].Height
+                && rgba[Pixel(Parts[frame.Name], x - frame.X, y - frame.Y) + 3] >= 200;
+
+        return picture.Parts.Where(part => part.Name is "boss_bar_full" or "boss_cap_full")
+            .SelectMany(part =>
+                from x in Enumerable.Range(0, part.Width)
+                from y in Enumerable.Range(0, Parts[part.Name].Height)
+                let at = Pixel(Parts[part.Name], x, y)
+                where rgba[at + 3] >= 200 && rgba[at] > 90 && rgba[at] > 2 * rgba[at + 1] && !Covered(part.X + x, part.Y + y)
+                select part.X + x)
+            .Distinct()
+            .Count();
+    }
+
+    [Theory]
+    [InlineData(768)]
+    [InlineData(854)]
+    [InlineData(1120)]
+    public void While_he_lives_red_shows_right_of_the_left_tip_and_dead_the_glass_is_empty(int canvasWidth)
+    {
+        var canvas = new HudCanvas(canvasWidth, 480);
+        HudPicture At(float health) => Layout.Arrange(Crowded(boss: health), null, canvas);
+
+        // One point of his health, 1, 2 and 3 %: at least three columns of red past the frame's tip.
+        foreach (var health in new[] { 1f / Balance.Default.Gorm.MaxHealth, 0.01f, 0.02f, 0.03f })
+        {
+            var showing = ColumnsOfRedShowing(At(health));
+            Assert.True(showing >= 3, $"{health:0.####} of his health on {canvasWidth}: {showing} columns of red show");
+        }
+
+        Assert.Equal(0, ColumnsOfRedShowing(At(0f)));
+        Assert.DoesNotContain(At(0f).Parts, part => part.Name is "boss_bar_full" or "boss_cap_full");
+    }
+
+    [Fact]
+    public void Sinking_to_nothing_the_lit_glass_never_grows_and_above_the_least_it_shows_the_health_as_it_is()
+    {
+        var canvas = new HudCanvas(854, 480);
+        var before = int.MaxValue;
+        for (var thousandth = 100; thousandth >= 0; thousandth--)
+        {
+            var health = thousandth / 1000f;
+            var picture = Layout.Arrange(Crowded(boss: health), null, canvas);
+            var (left, right) = Lance(picture);
+            var lit = picture.Parts.Where(part => part.Name is "boss_bar_full" or "boss_cap_full").Sum(part => part.Width);
+
+            Assert.True(lit <= before, $"at {health} the lit glass grew from {before} to {lit}");
+            var plain = (int)MathF.Round((right - left) * health);
+            Assert.Equal(health > 0f ? Math.Max(plain, HudLayout.BossLeastLit) : 0, lit);
+            before = lit;
+        }
+    }
+
     [Fact]
     public void The_freshly_lost_glass_lies_between_the_health_and_the_end_of_the_trail()
     {

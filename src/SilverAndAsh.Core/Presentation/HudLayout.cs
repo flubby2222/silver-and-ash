@@ -742,6 +742,12 @@ public sealed class HudLayout
     /// <summary>The most columns of the boss's lance.</summary>
     public const int BossWidest = 360;
 
+    /// <summary>
+    /// The least columns of glass lit while the boss lives: the frame's left tip lies over the first nine, so what is left of
+    /// his last health would be hidden behind it (the player's life bar keeps its left end lit for the same reason).
+    /// </summary>
+    public const int BossLeastLit = 12;
+
     /// <summary>Lines between the boss's lance and his name.</summary>
     public const int BossNameUnder = 3;
 
@@ -755,7 +761,7 @@ public sealed class HudLayout
         var width = Math.Clamp(canvas.Width - (2 * BossClear), BossNarrowest, BossWidest);
         var x = Math.Max((canvas.Width - width) / 2, leftmost);
         var y = frame.LayoutY + frame.Body.Y;
-        var filled = (int)MathF.Round(width * boss.Health);
+        var filled = boss.Health > 0f ? Math.Max((int)MathF.Round(width * boss.Health), BossLeastLit) : 0;
         var trail = (int)MathF.Round(width * boss.Trail);
 
         ArrangeBossGlass(picture, "empty", x, width, width);
