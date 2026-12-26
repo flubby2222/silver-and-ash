@@ -1,0 +1,24 @@
+# Nur drei Feuerschalen, jede mit Grund: am Tor, bei den gepflegten Graebern, gegenueber vom Einsturz. Keine an der Kettenwand
+model ../modelle/schalen_konsole.glb 12 2.45 2 0
+prop ../../../effekte/kohlebecken-1524/runde2/modell/kohlebecken.glb:bowl,coals 12 1.71 2.5 0
+prop ../modelle/flammen_becken.glb 12 1.71 2.5 0
+light Brazier 12 2.95 2.5
+soot 12 2.7 2 north 2.8 2.0
+model ../modelle/schalen_konsole.glb 2 2.45 20 90
+prop ../../../effekte/kohlebecken-1524/runde2/modell/kohlebecken.glb:bowl,coals 2.5 1.71 20 90
+prop ../modelle/flammen_becken.glb 2.5 1.71 20 90
+light Brazier 2.5 2.95 20
+soot 2 2.7 20 west 2.8 2.0
+model ../modelle/schalen_konsole.glb 30 2.45 13 270
+prop ../../../effekte/kohlebecken-1524/runde2/modell/kohlebecken.glb:bowl,coals 29.5 1.71 13 270
+prop ../modelle/flammen_becken.glb 29.5 1.71 13 270
+light Brazier 29.5 2.95 13
+soot 30 2.7 13 east 2.8 2.0
+# Flammen und Russ der brennenden Nischen (die Flamme steht im Fach: 0,3 m hinter der Wand, Brett auf 1 m)
+prop ../modelle/flammen_nische.glb 1.7 1 15 90
+soot 2 2.05 15 west 1.5 1.1
+prop ../modelle/flammen_nische.glb 7 1 1.7 0
+soot 7 2.05 2 north 1.5 1.1
+prop ../modelle/flammen_nische.glb 13 1 30.3 180
+soot 13 2.05 30 south 1.5 1.1
+soot 2 0.45 12.1 west 1.1 0.8

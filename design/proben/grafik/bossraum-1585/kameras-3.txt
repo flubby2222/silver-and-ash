@@ -1,0 +1,9 @@
+# Runde 3, dieselben Blicke wie in Runde 2 (kameras.txt) fuer den Vergleich, dann die Waende von vorn und Nahansichten
+1-eingang 15 3.0   15.6 1.9 25
+2-mitte   16 17.5  15.0 2.3 28
+3-wand    26.5 27  21.5 2.0 8
+4-stirnwand 16 21.5  16 2.6 30 world nogorm
+5-ostwand   23 13  30 2.6 18 world nogorm
+6-westwand  9 13  2 2.6 18 world nogorm
+7-tor       16 12  16 2.2 2 world nogorm
+10-kampf    11.5 21  17.5 1.7 27.5 gorm=16.2,25.4

@@ -1,0 +1,17 @@
+# je Wand vier Blicke genau von vorn, zwischen den Saeulen hindurch: die Wandstreifen der Vorlage
+west-1 8.4 5   2 2.2 5  world nogorm
+west-2 8.4 12   2 2.2 12  world nogorm
+west-3 8.4 20   2 2.2 20  world nogorm
+west-4 8.4 27   2 2.2 27  world nogorm
+ost-1 23.6 5   30 2.2 5  world nogorm
+ost-2 23.6 12  30 2.2 12  world nogorm
+ost-3 23.6 20  30 2.2 20  world nogorm
+ost-4 23.6 27  30 2.2 27  world nogorm
+sued-1 5 23.6  5 2.2 30  world nogorm
+sued-2 12 23.6  12 2.2 30  world nogorm
+sued-3 20 23.6  20 2.2 30  world nogorm
+sued-4 27 23.6  27 2.2 30  world nogorm
+nord-1 5 8.4  5 2.2 2  world nogorm
+nord-2 12 8.4  12 2.2 2  world nogorm
+nord-3 20 8.4  20 2.2 2  world nogorm
+nord-4 27 8.4  27 2.2 2  world nogorm

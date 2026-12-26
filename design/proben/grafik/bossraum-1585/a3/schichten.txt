@@ -1,0 +1,29 @@
+# Moos und Erde (#1528) wachsen vom Einsturz und von der feuchten Suedostecke aus; Westwand und Tor sind trocken und begangen
+# moss|earth x y z  Reichweite  Staerke  Gewicht je Meter Hoehe
+earth 30 0 19    4.2 1.0 1.4
+moss  30 0.5 19.4  3.9 0.92 0.8
+moss  30 3.8 20.4  1.9 0.75 0.8
+earth 30 0 30    4.4 0.95 1.4
+moss  30 0 29.5  4.6 0.95 0.8
+moss  24 0 24    2.2 0.9 1.1      # Saeulenfuesse auf der nassen Seite
+earth 24 0 24    1.6 0.8 1.5
+moss  24 0 16    1.7 0.75 1.3
+earth 24 0 16    1.5 0.7 1.5
+earth 21 0 30    3.0 0.9 1.4
+moss  21 0.4 30  2.6 0.8 0.8
+moss  30 0 7     3.0 0.7 1.0
+earth 30 0 2     3.0 0.75 1.4
+moss  29.5 0 2   2.4 0.6 1.0
+earth 2 0 30     3.0 0.85 1.4     # trockene Ecken: nur Erde
+earth 2 0 2      2.4 0.7 1.4
+earth 8 0 24     1.3 0.6 1.5
+earth 2 0 25     1.8 0.55 1.5
+# Wasser aus dem Gewoelbe (#1414, Schicht B): x y z  Wand  Laenge  Breite
+water 30 5.0 17.6 east 3.6 0.8
+water 30 5.2 21.6 east 4.6 1.0
+water 30 4.6 24.9 east 2.6 0.6
+water 30 5.0 28.4 east 3.4 0.9
+water 27.6 5.0 30 south 3.8 0.8
+water 22.9 4.6 30 south 2.6 0.6
+water 30 4.8 5.0 east 2.6 0.6
+water 27.2 4.6 2 north 2.4 0.6

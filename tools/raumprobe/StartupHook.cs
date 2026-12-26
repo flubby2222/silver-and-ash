@@ -132,6 +132,8 @@ internal static class RaumProbe
         var columns = new List<ExhibitColumn>();
         var lights = new List<RoomLight>();
         var models = new List<FreeModel>();
+        var holes = new List<WallCutout>();
+        var layers = new List<string>();
         var look = looks[room.Index];
         var corner = new Vector3(room.X * Level.CellSize, 0f, room.Z * Level.CellSize);
         foreach (var w in plan)
@@ -164,10 +166,20 @@ internal static class RaumProbe
                 case "pillarat":                                     // pillarat <x> <z> <side> in metres: on the border of two cells
                     pillars.Add(new ExhibitWallPillar(look.Wall, 6f, corner + new Vector3(F(w[1]), 0f, F(w[2])), Inward(E<RoomSide>(w[3]))));
                     break;
-                case "model":                                        // model <file.glb>[:part,part] <x> <y> <z> <degrees about y> in metres; path from the plan's folder
+                case "hole":                                         // hole <x> <z> <side> <bottom> <top> [<from> <to>]: opens the wall for a wall piece set with "model"
+                    holes.Add(new WallCutout(I(w[1]) + room.X, I(w[2]) + room.Z, E<RoomSide>(w[3]), w.Length > 6 ? F(w[6]) : 0f, w.Length > 7 ? F(w[7]) : Level.CellSize, F(w[4]), F(w[5])));
+                    break;
+                case "moss" or "earth":                              // moss|earth <x> <y> <z> <reach> <strength 0..1> [<how much a metre up counts>] (needs a game with layers)
+                    layers.Add(Line("spot", corner + new Vector3(F(w[1]), F(w[2]), F(w[3])), F(w[4]), w[0] == "moss" ? F(w[5]) : 0f, w[0] == "earth" ? F(w[5]) : 0f, w.Length > 6 ? F(w[6]) : 1f));
+                    break;
+                case "soot" or "water":                              // soot|water <x> <y> <z> <side> <length> <width>: up from a flame, down from a leak
+                    var into = Inward(E<RoomSide>(w[4]));
+                    layers.Add(Line("stain", corner + new Vector3(F(w[1]), F(w[2]), F(w[3])), F(w[5]), into.X, into.Z, F(w[6]), w[0] == "soot" ? 1f : 2f));
+                    break;
+                case "model" or "prop":                              // model <file.glb>[:part,part] <x> <y> <z> <degrees about y> in metres; path from the plan's folder; a prop takes no moss
                     var name = w[1].Split(':');
                     var glb = Path.GetFullPath(name[0], Path.GetDirectoryName(Path.GetFullPath(Need("RAUM_PLAN")))!);
-                    models.Add(new FreeModel(glb, name.Length > 1 ? name[1] : "", Matrix4x4.CreateRotationY(F(w[5]) * MathF.PI / 180f) * Matrix4x4.CreateTranslation(corner + new Vector3(F(w[2]), F(w[3]), F(w[4])))));
+                    models.Add(new FreeModel(glb, name.Length > 1 ? name[1] : "", Matrix4x4.CreateRotationY(F(w[5]) * MathF.PI / 180f) * Matrix4x4.CreateTranslation(corner + new Vector3(F(w[2]), F(w[3]), F(w[4]))), w[0] == "model"));
                     break;
                 case "light":                                        // light <kind> <x> <y> <z> in metres: the flame of a model that stands there
                     lights.Add(new RoomLight(corner + new Vector3(F(w[2]), F(w[3]), F(w[4])), E<RoomLightKind>(w[1]), lights.Count * 7));
@@ -189,12 +201,16 @@ internal static class RaumProbe
             }
         }
 
+        Layers.Set(layers);
         var level = generated.Level.WithLights([.. generated.Level.Lights(), .. lights]);
-        level = level.WithWallCutouts([.. level.WallCutouts, .. niches.Select(WallNicheLook.HoleOf).OfType<WallCutout>()]);
+        level = level.WithWallCutouts([.. level.WallCutouts, .. niches.Select(WallNicheLook.HoleOf).OfType<WallCutout>(), .. holes]);
         level = level.WithColumns(level.Columns.Where(each => !columns.Any(own => Vector2.Distance(each.Centre, new Vector2(own.Position.X, own.Position.Z)) < 0.5f)));
         var exhibits = new ShowroomExhibits(null, [], [], [], []) { WallNiches = niches, WallPillars = pillars, Columns = columns, CeilingArches = new FreeModels(models) };
         return (New(generated, level, seed, balance, SurfaceVariants.Of(looks, lookOf), tiles), exhibits);
     }
+
+    private static string Line(string word, Vector3 at, params float[] numbers) =>
+        string.Join(' ', [word, .. new[] { at.X, at.Y, at.Z }.Concat(numbers).Select(number => number.ToString("0.####", CultureInfo.InvariantCulture))]);
 
     private static GameWorld New(
         GeneratedLevel generated, Level level, int seed, Balance balance, SurfaceVariants surfaces, IReadOnlyList<WallTile> tiles) =>
@@ -269,8 +285,26 @@ internal static class RaumProbe
         wrapper as List<T> ?? (List<T>)wrapper.GetType().GetFields(Hidden).Single(f => typeof(IList<T>).IsAssignableFrom(f.FieldType)).GetValue(wrapper)!;
 }
 
-/// <summary>A model file that is not in the game, which of its parts to show (empty: all), and where it stands.</summary>
-internal sealed record FreeModel(string File, string Parts, Matrix4x4 Place);
+/// <summary>A model file that is not in the game, which of its parts to show (empty: all), where it stands, and whether it is stone (takes the layers).</summary>
+internal sealed record FreeModel(string File, string Parts, Matrix4x4 Place, bool Stone);
+
+/// <summary>Moss, earth, soot and water, if the game that runs is a trial copy that draws them (Probe.LayerProbe); see schichten/bauen.sh of #1585.</summary>
+internal static class Layers
+{
+    private static readonly Type? Probe = Assembly.GetEntryAssembly()!.GetType("SilverAndAsh.Game.Probe.LayerProbe");
+
+    public static void Set(IReadOnlyList<string> lines)
+    {
+        if (Probe is null && lines.Count > 0)
+        {
+            throw new InvalidOperationException("The plan has layers, but this game draws none: build one with schichten/bauen.sh and set SPIEL.");
+        }
+
+        Probe?.GetMethod("Set")!.Invoke(null, [lines]);
+    }
+
+    public static void On(bool on) => Probe?.GetMethod("Blocks")!.Invoke(null, [on]);
+}
 
 /// <summary>
 /// The free models of the plan. They pose as the showroom's ceiling arches: the game asks for that list once a frame, in the
@@ -298,6 +332,11 @@ internal sealed class FreeModels(IReadOnlyList<FreeModel> models) : IReadOnlyLis
                 Loaded[each.File] = model = Load(each.File);
             }
 
+            if (!each.Stone)
+            {
+                Layers.On(false);
+            }
+
             var pivots = ((Rig)Textured.GetProperty("Rig")!.GetValue(model.Model)!).Pivots;
             for (var part = 0; part < model.Parts.Count; part++)
             {
@@ -306,6 +345,11 @@ internal sealed class FreeModels(IReadOnlyList<FreeModel> models) : IReadOnlyLis
                     // Embers shine on their own; everything else takes the light of the room.
                     Draw.Invoke(model.Model, [part, Matrix4x4.CreateTranslation(pivots[part]) * each.Place, 1f, null, Vector2.Zero, model.Parts[part] == "coals"]);
                 }
+            }
+
+            if (!each.Stone)
+            {
+                Layers.On(true);
             }
         }
 

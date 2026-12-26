@@ -1,0 +1,77 @@
+# Runde 3 (#1585): die Grabhalle, die zum Kerker wurde. Westen und Tor sind gepflegt und trocken, im Osten ist die Wand
+# eingebrochen, im Suedosten waechst es zu. Zellen der Vorlage; model/prop/light in Metern ab ihrer Ecke
+look D A D
+look D D D  6 1 9 14            # Mittelgang: Quaderplatten vom Tor bis zur Stirnwand
+include ../a2/decke.txt
+pillarat 2 8 west
+pillarat 2 16 west
+pillarat 2 24 west
+pillarat 30 8 east
+pillarat 30 16 east
+pillarat 30 24 east
+pillarat 8 30 south
+pillarat 24 30 south
+pillarat 8 2 north
+pillarat 24 2 north
+include feuer.txt
+include schichten.txt
+
+# ---- Westwand: die Graeber der Bruderschaft, bis heute gepflegt; im Sueden abgeraeumt
+niche deepwithshelf bottles 1 2 west
+hole 1 5 west 0 3.0625
+model ../modelle/graeber_zu.glb 2 0 11 90
+model ../modelle/graeber_oben.glb 2 0 11 90
+hole 1 6 west 0 1.9375
+model ../modelle/graeber_unten.glb 2 0 13 90
+prop ../modelle/bestand/kerzengruppe.glb 2.42 0 12.1 90
+prop ../modelle/flammen_gruppe.glb 2.42 0 12.1 90
+light Candelabrum 2.6 0.55 12.1
+niche deepwithshelf candles 1 7 west lit
+tile tomblow 1 9 west
+prop ../modelle/bestand/tonkrug.glb 2.32 0 20.35 60
+niche deep none 1 12 west
+hole 1 13 west 0 1.9375
+model ../modelle/graeber_offen.glb 2 0 27 90
+prop ../modelle/bestand/sarg.glb 2.42 0 28.3 86
+prop ../modelle/bestand/sarg.glb 4.1 0 29.6 4
+prop ../modelle/bestand/sarg.glb 4.25 0.4 29.58 -7
+
+# ---- Ostwand: eingebrochen, nass, seit langem brennt hier nur die eine Schale
+niche deep none 14 3 east
+hole 14 4 east 0 1.9375
+model ../modelle/graeber_unten.glb 30 0 9 270
+niche deepwithshelf skulls 14 7 east
+hole 14 9 east 0 5.25
+model ../modelle/einsturz_fuss.glb 30 0 19 270
+model ../modelle/einsturz_kopf.glb 30 0 19 270
+prop ../modelle/truemmer_wand.glb 30 0 20.6 270
+niche deepwithshelf candles 14 11 east
+hole 14 13 east 0 1.9375
+model ../modelle/graeber_offen_b.glb 30 0 27 270
+prop ../modelle/truemmer_ecke.glb 30 0 30 180
+
+# ---- Torwand: links die Ecke der Waerter, rechts das Beinhaus
+niche deepwithshelf candles 3 1 north lit
+prop ../modelle/bestand/prop_fass.glb 2.45 0 2.45 20
+prop ../modelle/bestand/prop_fass.glb 2.42 0 3.25 -50
+prop ../modelle/bestand/prop_eimer.glb 3.15 0 2.4 30
+prop ../modelle/bestand/prop_stuhl_broken.glb 5.1 0 2.4 25
+niche deepwithshelf none 9 1 north
+tile tomblow 10 1 north
+prop ../modelle/bestand/prop_urne.glb 22.75 0 2.3 -20
+niche deepwithshelf skulls 12 1 north
+
+# ---- Stirnwand: die Kettenwand. Links stehen noch Kerzen, rechts hat er die Wand eingerissen
+model ../modelle/wand_ketten_gorm_kurz.glb 16 0 30 180
+niche deepwithshelf candles 6 14 south lit
+prop ../modelle/bestand/prop_kerzenstaender.glb 14.3 0 29.55 180
+prop ../modelle/flammen_staender.glb 14.3 0 29.55 180
+light Candelabrum 14.4 1.15 29.2
+prop ../modelle/bestand/prop_eimer.glb 13.72 0 29.66 200
+niche deepwithshelf skulls 4 14 south
+hole 10 14 south 0 2.25
+model ../modelle/einsturz_niedrig.glb 21 0 30 180
+prop ../modelle/kugelkette.glb 18.7 0 29.45 195
+prop ../modelle/gebein.glb 11.3 0 29.55 170
+prop ../modelle/gebein.glb 29.55 0 24.6 280
+niche deep none 12 14 south
