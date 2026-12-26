@@ -208,7 +208,7 @@ map-skillpoint | ticks 1 menu None ---I- | The map page of the menu (Tab) while 
 map-doors | ticks 1 menu None ---I- | The map page with the whole level discovered: wooden doors, the iron door and the locked iron door each with its own sign (issue #1488).
 menu-title | ticks 1 menu Title ----- | The title screen: Start, Settings, Quit (issue #349).
 menu-pause | ticks 1 menu Pause ----- | The pause menu (Esc) over a run: Resume, Settings, Back to title, Quit (issue #349).
-menu-settings | ticks 1 menu Settings ----- | The settings opened from the pause menu: sensitivity, three volumes, window or full screen (issue #349).
+menu-settings | ticks 1 menu Settings ----- | The settings opened from the pause menu, the list at its top (issues #349, #1030).
 menu-settings-gif | ticks 1 menu Settings ----- | The settings with the notice after F9 (issue #1436).
 menu-settings-middle | ticks 1 menu Settings ----- | The settings with a row in the middle selected: Hit-stop (issue #1030).
 menu-settings-end | ticks 1 menu Settings ----- | The settings turned to their end, the last one above "Back" selected (issue #1030).

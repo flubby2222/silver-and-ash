@@ -21,6 +21,7 @@ internal sealed class MenuView
 
     private Vector2 _lastMouse = new(float.NaN, float.NaN);
     private int? _held;
+    private bool _turnedOnto;   // the wheel moved the selection since the last Update
 
     /// <summary>The button the keyboard (or the mouse pointer) is on.</summary>
     public int Selected { get; set; }
@@ -33,6 +34,17 @@ internal sealed class MenuView
     /// sounds then (issue #291).
     /// </summary>
     public bool Clicked { get; private set; }
+
+    /// <summary>
+    /// Turns the list to <paramref name="first"/> with <paramref name="selected"/> selected, as the mouse wheel asks
+    /// (issue #1030). A selection that moves with it clicks in the next <see cref="Update(IReadOnlyList{MenuRect}, MenuCanvas, out int)"/>.
+    /// </summary>
+    public void Turn(int first, int selected)
+    {
+        _turnedOnto = selected != Selected;
+        FirstRow = first;
+        Selected = selected;
+    }
 
     /// <summary>
     /// Keeps the selection on <paramref name="index"/> - on the slider being dragged (issue #426) -, so the pointer does
@@ -66,22 +78,14 @@ internal sealed class MenuView
 
     /// <summary>
     /// As above, for the entries <paramref name="rows"/> of a menu laid out on <paramref name="canvas"/>
-    /// (<see cref="MenuLayout"/>, issue #371) - the pointer is tested against them where the canvas shows them. Where not
-    /// every entry is in view (issue #1030), <paramref name="entries"/> says which entry each row is, of
-    /// <paramref name="total"/>: the others have no area for the pointer, the keyboard walks through all of them.
+    /// (<see cref="MenuLayout"/>, issue #371) - the pointer is tested against them where the canvas shows them. An entry
+    /// with an empty row is not in view (<see cref="MenuPicture.EntryAreas"/>): only the keyboard gets to it.
     /// </summary>
-    public int Update(
-        IReadOnlyList<MenuRect> rows, MenuCanvas canvas, out int step, IReadOnlyList<int>? entries = null, int total = 0)
+    public int Update(IReadOnlyList<MenuRect> rows, MenuCanvas canvas, out int step)
     {
         ArgumentNullException.ThrowIfNull(rows);
-        var targets = new Rectangle[Math.Max(total, rows.Count)];
-        for (var i = 0; i < rows.Count; i++)
-        {
-            var row = rows[i];
-            targets[entries is { Count: > 0 } ? entries[i] : i] = new Rectangle(canvas.Screen.X + (row.X * canvas.Scale),
-                canvas.ToWindowY(row.Y), row.Width * canvas.Scale, row.Height * canvas.Scale);
-        }
-
+        var targets = rows.Select(row => new Rectangle(canvas.Screen.X + (row.X * canvas.Scale), canvas.ToWindowY(row.Y),
+            row.Width * canvas.Scale, row.Height * canvas.Scale)).ToArray();
         return Update(targets, out step);
     }
 
@@ -90,7 +94,8 @@ internal sealed class MenuView
         Selected = Math.Clamp(Selected, 0, buttons.Length - 1);
         var before = Selected;
         var chosen = Read(buttons, out step);
-        Clicked = Selected != before || step != 0 || chosen >= 0;
+        Clicked = Selected != before || _turnedOnto || step != 0 || chosen >= 0;
+        _turnedOnto = false;
         return chosen;
     }
 

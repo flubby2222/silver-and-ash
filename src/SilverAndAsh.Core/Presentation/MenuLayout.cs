@@ -86,6 +86,21 @@ public sealed record MenuPicture(
     public MenuRect RowOf(int entry) =>
         RowEntries.Count == 0 ? Rows[entry] : Rows.Zip(RowEntries).Single(pair => pair.Second == entry).First;
 
+    /// <summary>
+    /// What the pointer is tested against, by entry, for a menu of <paramref name="entries"/>: each entry has the row it
+    /// stands in, one that is not in view (issue #1030) an empty area, so the pointer never meets it.
+    /// </summary>
+    public IReadOnlyList<MenuRect> EntryAreas(int entries)
+    {
+        var areas = new MenuRect[entries];
+        for (var row = 0; row < Rows.Count; row++)
+        {
+            areas[RowEntries.Count == 0 ? row : RowEntries[row]] = Rows[row];
+        }
+
+        return areas;
+    }
+
     /// <summary>The bar beside a list with more entries than are in view (issue #1030), or null.</summary>
     public ItemScrollBar? ScrollBar { get; init; }
 

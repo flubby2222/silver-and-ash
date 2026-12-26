@@ -48,7 +48,7 @@ dotnet run --project src/SilverAndAsh.Game -- --bench ghoul-4m --hidden
 
 - **Kein Fenster:** Es wird schon beim Öffnen versteckt und nie gezeigt. **Kein Ton:** Foto-, Clip- und Bench-Läufe öffnen ohnehin kein Audiogerät.
 - **Der Datenordner `%LOCALAPPDATA%\SilverAndAsh` bleibt unberührt:** `settings.json`, `runs.log` und Aufnahmen werden dort weder gelesen noch geschrieben (stattdessen gilt `%TEMP%\SilverAndAsh-tools\hidden-data`), das Log geht wie bei jedem Foto-Lauf nach `%TEMP%`. Deshalb verlangen `--photo` und `--clip` mit `--hidden` ein `--out`.
-- **Standard-Einstellungen:** Deine `settings.json` zählt nicht. Auf Fotos wirkt davon die Einstellung für die Lebensbalken der Gegner: Sie ist ab Werk aus. Wer sie eingeschaltet hat, bekommt ohne `--hidden` Bilder mit Balken, mit `--hidden` Bilder ohne. Die Szenen `ghouls-lifebars-4m` und `ghouls-lifebars-10m` und der Clip `feedback-kills` zeigen die Balken immer. Die Szenen `menu-settings` und `menu-settings-gif` zeigen außerdem die eingestellten Werte (nur die Zeile „Display“ richtet sich nach dem Fenster).
+- **Standard-Einstellungen:** Deine `settings.json` zählt nicht. Auf Fotos wirkt davon die Einstellung für die Lebensbalken der Gegner: Sie ist ab Werk aus. Wer sie eingeschaltet hat, bekommt ohne `--hidden` Bilder mit Balken, mit `--hidden` Bilder ohne. Die Szenen `ghouls-lifebars-4m` und `ghouls-lifebars-10m` und der Clip `feedback-kills` zeigen die Balken immer. Die Szenen `menu-settings`, `menu-settings-middle`, `menu-settings-end` und `menu-settings-gif` zeigen außerdem die eingestellten Werte (nur die Zeile „Display“ richtet sich nach dem Fenster; sie ist erst in Sicht, wenn die Liste ans Ende geblättert ist, wie in `menu-settings-end`).
 - **Bildzeiten** aus verborgenen und sichtbaren Läufen nicht miteinander vergleichen: Ob sie gleich sind, ist nicht gemessen.
 
 ## Szenen
@@ -133,6 +133,7 @@ dotnet run --project src/SilverAndAsh.Game -- --bench ghoul-4m --hidden
 | `door-level-barred` | eine offene Tür des ersten Kampfraums (wie die, durch die man kam) von innen aus 2–3 Zellen Abstand: Der Raum hat beim Betreten versiegelt, das Bild entsteht, sobald das Fallgitter ganz unten ist. Zeigt das Gitter im Level, ohne Modell den Platzhalter (Issue #558) |
 | `door-level-barred-shut` | dasselbe mit einer geschlossenen Tür des Kampfraums: Ist das Gitter vor den Flügeln zu sehen? (Issue #572) |
 | `menu-title`, `menu-pause`, `menu-settings` | das Titelbild, das Esc-Menü und die Einstellungen (aus dem Esc-Menü) über dem Startraum, gezeichnet wie im Spiel (Issue #349) |
+| `menu-settings-middle`, `menu-settings-end` | die Einstellungen mit „Hit-stop“ in der Mitte gewählt bzw. ans Ende geblättert, „Display“ über „Back“ gewählt (Issue #1030) |
 | `menu-settings-gif` | die Einstellungen mit der GIF-Meldung (F9) darüber bzw. darunter, an derselben Stelle wie im Spiel (Issue #1436) |
 | `menu-sample` | die Musterseite der Menü-Bausteine (Issue #1669, [neue-menues.md](design/neue-menues.md)): Überschrift mit Linie, Liste mit Lanze, um eine Zeile geblätterte Nischen, Schaufenster; kein Fenster des Spiels, nur dieses Foto zeigt sie |
 | `menu-end` | der Endbildschirm eines verlorenen Laufs mit allen Statistikzeilen, auch denen zum Kampf gegen Gorm (Issue #1436); mit `--window 800x600` für 4:3 |

@@ -32,13 +32,13 @@ internal static class SettingsMenu
         // The wheel turns the list (issue #1030) - not while a slider is held, so it cannot turn away under the hand.
         if (!drag.IsDragging)
         {
-            var turned = MenuLayout.TurnSettings(canvas, canvas.ToCanvas(Controls.GetMousePosition()),
+            var (first, selected) = MenuLayout.TurnSettings(canvas, canvas.ToCanvas(Controls.GetMousePosition()),
                 Controls.GetMouseWheelMove(), menu.FirstRow, menu.Selected);
-            (menu.FirstRow, menu.Selected) = turned;
+            menu.Turn(first, selected);
         }
 
         var picture = MenuArt.Layout.Settings(canvas, menu.Selected, settings, menu.FirstRow);
-        var chosen = menu.Update(picture.Rows, canvas, out var step, picture.RowEntries, SettingsRows.All.Count);
+        var chosen = menu.Update(picture.EntryAreas(SettingsRows.All.Count), canvas, out var step);
         // Left/Right nudge the value of the selected row; Enter or a click move a switch on (a slider stays as it is).
         changed = step == 0 && chosen < 0 ? settings : SettingsRows.All[menu.Selected].Changed(settings, step);
 

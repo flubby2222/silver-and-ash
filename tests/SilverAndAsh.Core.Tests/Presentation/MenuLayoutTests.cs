@@ -252,11 +252,20 @@ public class MenuLayoutTests
         "pause" => Layout.Pause(canvas, selected),
         "quit" => Layout.Quit(canvas, selected),
         "settings" => Layout.Settings(canvas, selected, new GameSettings()),
-        "settings-full" => Layout.Settings(canvas, selected,
+        // Turned to its end, so that the display - the last setting - is among what is checked (issue #1030).
+        "settings-full" => Layout.Settings(canvas, MenuLayout.SettingsLabels.ToList().IndexOf("Display"),
             new GameSettings { FullScreen = true, MouseSensitivity = GameSettings.MaxMouseSensitivity, MasterVolume = 1f }),
         "map" => Layout.Map(canvas).Frame,
         _ => Layout.Equipment(canvas).Frame,
     };
+
+    [Fact]
+    public void The_screens_checked_for_overlaps_show_the_display_setting_too()
+    {
+        var picture = Screen("settings-full", MenuCanvas.For(854, 480));
+
+        Assert.Contains(picture.Texts, text => text.Text == "Display");
+    }
 
     [Theory]
     [MemberData(nameof(ScreensAndWindows))]

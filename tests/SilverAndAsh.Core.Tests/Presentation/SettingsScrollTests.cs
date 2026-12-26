@@ -185,6 +185,50 @@ public sealed class SettingsScrollTests
         Assert.Equal((0, Back), MenuLayout.TurnSettings(Canvas, bar, +1f, 1, Back));
     }
 
+    /// <summary>What the window tests the pointer against: an entry is met on its own row only.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void Each_entry_has_the_area_of_its_own_row_for_the_pointer(int first)
+    {
+        var picture = Settings(selected: Back, first);
+        var areas = picture.EntryAreas(Total);
+        var hidden = first == 0 ? LastSetting : 0;
+
+        Assert.Equal(Total, areas.Count);
+        for (var entry = 0; entry < Total; entry++)
+        {
+            Assert.Equal(entry == hidden ? default : picture.RowOf(entry), areas[entry]);
+        }
+
+        // A click on "Back" is one on "Back" wherever the list stands, not on the setting whose place in the list it took.
+        var back = Middle(picture.RowOf(Back));
+        Assert.Equal(Back, Assert.Single(Enumerable.Range(0, Total), entry => areas[entry].Contains(back)));
+    }
+
+    /// <summary>
+    /// The menu click for the wheel (issue #1030, preliminary): it sounds when the selection moves with the list, not when
+    /// the selection stays or the list is at its end.
+    /// </summary>
+    [Fact]
+    public void The_wheel_clicks_only_when_it_moves_the_selection()
+    {
+        var picture = Settings(selected: 3);
+        var third = Middle(picture.Rows[2]);
+        var bar = Middle(Assert.NotNull(picture.ScrollBar).Track);
+
+        Assert.NotEqual(2, MenuLayout.TurnSettings(Canvas, third, -1f, 0, 2).Selected);   // another row comes under the pointer
+        Assert.Equal(3, MenuLayout.TurnSettings(Canvas, third, -1f, 1, 3).Selected);      // the list is at its end
+        Assert.Equal(Back, MenuLayout.TurnSettings(Canvas, bar, -1f, 0, Back).Selected);  // turns, "Back" stays selected
+
+        var menu = File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/Rendering/SettingsMenu.cs"));
+        var view = File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/Rendering/MenuView.cs"));
+        Assert.Contains("menu.Turn(first, selected);", menu);
+        Assert.Contains("_turnedOnto = selected != Selected;", view);
+        Assert.Contains("Clicked = Selected != before || _turnedOnto || step != 0 || chosen >= 0;", view);
+        Assert.Contains("_turnedOnto = false;", view);
+    }
+
     [Fact]
     public void On_a_turned_list_a_slider_is_still_the_one_of_its_row()
     {
@@ -211,7 +255,7 @@ public sealed class SettingsScrollTests
         var menu = File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/Rendering/SettingsMenu.cs"));
 
         Assert.Equal(2, menu.Split("MenuArt.Layout.Settings(canvas, menu.Selected, settings, menu.FirstRow)").Length - 1);
-        Assert.Contains("menu.Update(picture.Rows, canvas, out var step, picture.RowEntries, SettingsRows.All.Count)", menu);
+        Assert.Contains("menu.Update(picture.EntryAreas(SettingsRows.All.Count), canvas, out var step)", menu);
         Assert.Contains("MenuLayout.TurnSettings(canvas,", menu);
         Assert.Contains("Controls.GetMouseWheelMove()", menu);
         Assert.Contains("MenuArt.DrawScrollBar(picture.ScrollBar)", menu);

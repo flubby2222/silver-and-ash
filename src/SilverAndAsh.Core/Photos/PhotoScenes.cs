@@ -789,7 +789,7 @@ public static class PhotoScenes
             studio => new PhotoSetup(studio.StartRun()) { Menu = PhotoMenu.Title }),
         new("menu-pause", "The pause menu (Esc) over a run: Resume, Settings, Back to title, Quit (issue #349).",
             studio => new PhotoSetup(studio.StartRun()) { Menu = PhotoMenu.Pause }),
-        new("menu-settings", "The settings opened from the pause menu: sensitivity, three volumes, window or full screen (issue #349).",
+        new("menu-settings", "The settings opened from the pause menu, the list at its top (issues #349, #1030).",
             studio => new PhotoSetup(studio.StartRun()) { Menu = PhotoMenu.Settings }),
         new("menu-settings-gif", "The settings with the notice after F9 (issue #1436).",
             studio => new PhotoSetup(studio.StartRun())
