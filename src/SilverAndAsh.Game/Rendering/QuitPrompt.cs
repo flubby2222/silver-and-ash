@@ -12,7 +12,6 @@ internal static class QuitPrompt
     public const int Cancel = 0;
     public const int Quit = 1;
 
-    private static readonly Color Shade = new(0, 0, 0, 160);
 
     /// <summary>The chosen button this frame (<see cref="Cancel"/>, <see cref="Quit"/>) or -1.</summary>
     public static int Update(MenuView menu)
@@ -23,7 +22,7 @@ internal static class QuitPrompt
 
     public static void Draw(MenuView menu)
     {
-        MenuArt.Shade(Shade);
+        MenuArt.Shade(MenuArt.Veil);
         var canvas = MenuArt.Canvas;
         MenuArt.Draw(MenuArt.Layout.Quit(canvas, menu.Selected), canvas);
     }
