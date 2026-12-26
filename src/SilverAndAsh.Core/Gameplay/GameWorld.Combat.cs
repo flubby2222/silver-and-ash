@@ -63,8 +63,26 @@ public sealed partial class GameWorld
             }
         }
 
+        StaggerStruck(struck, swing, attacker);
         SetOffWeaponEffect(struck, swing.Weapon, attacker);
         ReportKillBonus(kills, attacker);
+    }
+
+    /// <summary>
+    /// Issue #1086: the more a melee blow is charged, the likelier it staggers each enemy it hit - the chance is the charge
+    /// itself (none uncharged, always at full charge). Every living enemy struck takes exactly one roll, whether or not it
+    /// can stagger right now, so what the next one gets hangs only on the hits. Shots and throws never come here.
+    /// </summary>
+    private void StaggerStruck(StruckTargets struck, MeleeSwung swing, Player attacker)
+    {
+        foreach (var enemy in struck.Targets.OfType<IEnemy>().Where(enemy => !enemy.IsDead))
+        {
+            var staggers = _staggerRandom.NextDouble() < swing.Charge;
+            if (staggers && enemy.Stagger.TryStart(Balance.Stagger.Of(WeightClasses.Of(enemy)), enemy.Knockback?.TicksLeft ?? 0))
+            {
+                _events.Add(new EnemyStaggered(enemy.Id, attacker.Id, swing.Weapon) { Place = enemy.Body.Position });
+            }
+        }
     }
 
     /// <summary>
@@ -414,6 +432,7 @@ public sealed partial class GameWorld
         {
             BurnWithCleansingFlame(enemy);
             enemy.Status.Tick(enemy.Id, _events);
+            enemy.Stagger.Tick();
         }
     }
 
