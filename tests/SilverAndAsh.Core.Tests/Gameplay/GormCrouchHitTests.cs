@@ -1,6 +1,7 @@
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Physics;
 using static SilverAndAsh.Core.Tests.TestKit;
 
 namespace SilverAndAsh.Core.Tests.Gameplay;
@@ -166,6 +167,43 @@ public class GormCrouchHitTests
         Assert.Equal(HitZone.BossHead, world.Gorm.ZoneAt(HeadMiddle(world.Gorm)));
     }
 
+    // Issue #1683: from half the side, a knife at his head meets his round body first. It counts as a head hit, so it
+    // sticks in the head and goes where the head goes - not where the body's skin was, which the next blow leaves behind.
+    [Theory]
+    [InlineData(60f)]
+    [InlineData(-60f)]
+    public void A_knife_from_the_side_that_counts_as_head_sticks_in_the_head(float degrees)
+    {
+        var world = GormHallWorld(balance: Tough);
+        EnterGormHall(world);
+        Assert.True(RunUntil(world, PlayerInput.None, 60 * Second, w => w.Gorm!.State == GormState.Walking), "Gorm never walked.");
+        var gorm = world.Gorm!;
+        var towards = Vector3.Transform(gorm.Facing, Quaternion.CreateFromAxisAngle(Vector3.UnitY, degrees * MathF.PI / 180f));
+        var origin = gorm.Position + (towards * 3f) + new Vector3(0f, BodySizes.Player.EyeHeight, 0f);
+        var direction = Vector3.Normalize(HeadMiddle(gorm) - origin);
+        var round = Raycast.AgainstCylinder(origin, direction, gorm.ShotBodies[0]);
+        var head = Raycast.AgainstCylinder(origin, direction, gorm.ShotBodies[1]);
+        Assert.True(round < head, $"The test needs the knife to meet the round body first ({round} and {head}).");
+
+        var knives = new ThrownKnives();
+        var zone = HitZone.Body;
+        knives.Throw(world.Player, WeaponKind.ThrowingKnives, origin, direction, Tough.Thrown(WeaponKind.ThrowingKnives)!, 20f);
+        for (var tick = 0; tick < Second && knives.Stuck.Count == 0; tick++)
+        {
+            knives.Move(world.Level, [gorm], (_, _, hit) => { zone = hit; return true; }, new List<GameEvent>());
+        }
+
+        var knife = Assert.Single(knives.Stuck);
+        Assert.Equal(HitZone.BossHead, zone);
+        Assert.True(gorm.ShotBodies[1].Contains(knife.Point, 0.01f), $"The knife does not stick in the head but at {knife.Point}.");
+        var offset = knife.Point - gorm.ShotBodies[1].Position;
+
+        gorm.BeginPhase2(new List<GameEvent>());
+        Run(world, PlayerInput.None, Second);
+
+        Assert.True(Vector3.Distance(knife.Point - gorm.ShotBodies[1].Position, offset) < 0.001f, "The knife did not go with the head.");
+    }
+
     [Theory]
     [InlineData(GormState.Slamming)]
     [InlineData(GormState.Stuck)]
@@ -202,7 +240,7 @@ public class GormCrouchHitTests
 
     // Issue #1562: the roar into phase 2 breaks him off while the knife is in his head (in a world on the drop of the music).
     [Fact]
-    public void A_knife_in_the_bent_head_stays_in_it_through_the_roar_and_is_gone_once_he_walks()
+    public void A_knife_in_the_bent_head_stays_in_it_through_the_roar_and_on_into_his_walk()
     {
         var world = WorldWithGormStuck();
         var gorm = world.Gorm!;

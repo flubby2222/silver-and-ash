@@ -11,3 +11,8 @@ Kopf-Körper dort, wo der Kopf gezeichnet ist.
 - `Gorm.Head.cs`: Der Zweig in `ZoneAt` für den Kopf oben vorn und die Fälle „kein eigener Kopf“ entfallen.
 - Die Tests hielten die alte Regel fest: im Gehen nur ein Körper (`Standing_up_he_has_only_his_round_body` und
   `Assert.Single(…ShotBodies)`), und ein Messer im Kopf verschwindet, sobald er wieder geht.
+
+## Messer in einem verschwundenen Trefferkörper (`ThrownKnife.cs`)
+
+Unveränderte Abschrift aus Commit `6e065a27`. `StuckKnife.LostItsBody` und der Schutz in `Anchor` entfernten Messer,
+deren Trefferkörper wegfiel (Gorms Kopf beim Aufstehen, #1249). Seit #1683 verliert kein Ziel mehr einen Körper.

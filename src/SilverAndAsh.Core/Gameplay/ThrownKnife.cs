@@ -70,21 +70,21 @@ public sealed class ThrownKnife
 /// <summary>
 /// A knife that sticks where it hit (issue #204): in a wall (then it stays where it is) or in a target (then it moves
 /// along with it, and is gone when the target can no longer be hit). One that sticks in a shot body besides the round
-/// one (Gorm's head, issues #1249, #1683) moves along with that body; should a target lose it, the knife is gone with it:
-/// it does not hang in the air.
+/// one (Gorm's head, issues #1249, #1683) moves along with that body. A knife that counts as a hit in that head sticks
+/// in it, also where it met the round body first.
 /// </summary>
 public sealed class StuckKnife
 {
     private readonly Vector3 _offset;
     private readonly int _shotBody;
 
-    internal StuckKnife(int id, WeaponKind weapon, ITarget? target, Vector3 point, Vector3 direction)
+    internal StuckKnife(int id, WeaponKind weapon, ITarget? target, Vector3 point, Vector3 direction, int? shotBody = null)
     {
         Id = id;
         Weapon = weapon;
         Target = target;
         Direction = direction;
-        _shotBody = target is null ? 0 : ShotBodyOf(target, point);
+        _shotBody = target is null ? 0 : shotBody ?? ShotBodyOf(target, point);
         _offset = target is null ? point : point - Anchor(target, _shotBody);
     }
 
@@ -105,16 +105,10 @@ public sealed class StuckKnife
 
     internal ITarget? Target { get; }
 
-    /// <summary>
-    /// Whether the shot body it sticks in is gone (issue #1249): Gorm stands up and the head that hung in front of his
-    /// round body goes. The knife has no skin to hold on to then. One in the round body is never lost this way.
-    /// </summary>
-    internal bool LostItsBody => Target is not null && _shotBody >= Target.ShotBodies.Count;
-
     // What the knife is carried by: the round body, or the shot body it sticks in (Gorm's bent head moves from where his
-    // hammer came down to where his club sticks, issue #1249). One that is gone is not asked for.
+    // hammer came down to where his club sticks, issue #1249).
     private static Vector3 Anchor(ITarget target, int shotBody) =>
-        shotBody == 0 || shotBody >= target.ShotBodies.Count ? target.Body.Position : target.ShotBodies[shotBody].Position;
+        shotBody == 0 ? target.Body.Position : target.ShotBodies[shotBody].Position;
 
     // Which of the target's shot bodies holds the point: 0 for the round body, else the first one that does.
     private static int ShotBodyOf(ITarget target, Vector3 point)
@@ -178,7 +172,7 @@ internal sealed class ThrownKnives
     /// A knife that may still glance off (<see cref="ThrownBalance.Ricochets"/>, issue #822) does not stick in stone: it
     /// flies the rest of its stretch mirrored, reported as <see cref="KnifeRicocheted"/>.
     /// What sticks is reported as <see cref="KnifeStuck"/>, in stone also as <see cref="BulletImpact"/>. Afterwards the
-    /// knives in targets that can no longer be hit - or have lost the shot body they stick in - are gone.
+    /// knives in targets that can no longer be hit are gone.
     /// </summary>
     public void Move(Level level, IReadOnlyList<ITarget> targets, Func<ThrownKnife, ITarget, HitZone, bool> strike, ICollection<GameEvent> events)
     {
@@ -200,7 +194,7 @@ internal sealed class ThrownKnives
         }
 
         _flying.RemoveAll(knife => knife.RangeLeft <= 0f);
-        _stuck.RemoveAll(knife => knife.Target is { IsHittable: false } || knife.LostItsBody);
+        _stuck.RemoveAll(knife => knife.Target is { IsHittable: false });
     }
 
     /// <summary>
@@ -350,14 +344,32 @@ internal sealed class ThrownKnives
         {
             var point = origin + knife.Direction * distance;
             var clear = Raycast.AgainstLevel(level, point, knife.Direction, ZoneDepth)?.Distance ?? ZoneDepth;
-            if (strike(knife, target, target.ZoneAlong(point, knife.Direction, clear)))
+            var zone = target.ZoneAlong(point, knife.Direction, clear);
+            if (strike(knife, target, zone))
             {
-                knife.Position = point;
-                return new StuckKnife(knife.Id, knife.Weapon, target, point, knife.Direction);
+                var head = zone == HitZone.BossHead ? InBossHead(target, point, knife.Direction, clear) : null;
+                knife.Position = head ?? point;
+                int? body = head is null ? null : target.ShotBodies.Count - 1;
+                return new StuckKnife(knife.Id, knife.Weapon, target, knife.Position, knife.Direction, body);
             }
         }
 
         return null;
+    }
+
+    // Where a knife that counts as a hit in a boss's head (the last of its shot bodies) goes into that head: at `point`
+    // if it is in it already, else further along its line, through the round body. Null if the line does not reach it.
+    private static Vector3? InBossHead(ITarget target, Vector3 point, Vector3 direction, float clear)
+    {
+        var head = target.ShotBodies[^1];
+        if (head.Contains(point, 0.01f))
+        {
+            return point;
+        }
+
+        return Raycast.AgainstCylinder(point, direction, head) is { } distance && distance <= clear
+            ? point + (direction * distance)
+            : null;
     }
 
     // The nearest target on the next `free` metres that the knife bounces off (issue #1584), and where. Only one it flies

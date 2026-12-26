@@ -36,8 +36,8 @@ public sealed partial class Gorm
             ? GormChargePose.HeadAt(new(State, StateProgress, IsInPhase2, ChargeTicks, ChargeWarned, ChargeEnding))
             : GormHeadTrack.Handles(Attack, State) ? TrackedHead : WalkingHead;
 
-    // ... walking and standing: his rest, the pose the picture draws then. The stride and the sway of a stagger turn arms
-    // and legs only, neither torso nor head, and the figure does not move up or down.
+    // ... walking, standing and staggered: his rest, the pose the picture draws then. The stride turns arms and legs only,
+    // neither torso nor head, and the figure does not move up or down; a stagger has no picture of its own.
     private Vector3 WalkingHead => GormSkeleton.Standard.HeadIn(IsInPhase2 ? GormBody.Phase2Rest : GormBody.Rest);
 
     // ... in a moment the track handles.
@@ -73,8 +73,9 @@ public sealed partial class Gorm
     public HitZone ZoneAt(Vector3 point) => HeadBody.Contains(point, 0.01f) ? HitZone.BossHead : HitZone.Body;
 
     /// <summary>
-    /// The drawn head often lies within his round body: a shot or knife from in front or from the side that meets the
-    /// body and flies on through the head has hit the head. From behind his back covers it.
+    /// The drawn head often lies within his round body: a shot or knife flying against his facing that meets the body
+    /// and flies on through the head has hit the head. From behind - and from exactly beside him, where the way leads a
+    /// little forward - only what meets the head itself counts.
     /// </summary>
     public HitZone ZoneAlong(Vector3 point, Vector3 direction, float clear)
     {
