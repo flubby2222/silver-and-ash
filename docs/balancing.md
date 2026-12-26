@@ -28,7 +28,7 @@ Zum **Ausprobieren** die Kopie neben dem Spiel ändern. Ein Wert, der **bleiben*
   "boons":  { "offered": 3, "staminaRegen": 0.05, "health": 5, "damage": 0.05, "experience": 0.025 },
   "drops":  { "ghoulChance": 0.3, "batChance": 0.15, "consecratedAmmoShare": 0.3 },   // 0 = nie, 1 = immer
   "silver": { "ghoulChance": 0.5, "batChance": 0.5, "ghoulMin": 1, "ghoulMax": 3, "batMin": 1, "batMax": 3, "flySpeed": 12, "collectDelay": 0.5 },   // Chance und Silber pro Kill; Flug zum Spieler im geräumten Raum (#1041)
-  "keys":   { "roomChance": 0.05, "enemyChance": 0, "cryptWardenChance": 0.6 },         // Schlüssel pro geräumtem Raum / Kill / Gruftwächter (Elite-Ghul: variants.ghoul.keyChance)
+  "keys":   { "roomChance": 0.05, "enemyChance": 0, "cryptWardenChance": 0.6, "crossbowSkeletonChance": 0.2 },         // Schlüssel pro geräumtem Raum / Kill / Gruftwächter / Armbrust-Skelett (Elite-Ghul: variants.ghoul.keyChance)
   "chests": { "treasureChestsMin": 1, "treasureChestsMax": 1, "treasure": { ... }, "secret": { ... }, "equipmentChance": { ... } },   // eine Kistenart: Stufe des Inhalts nach Ort und Schloss (#1306); kein Silber, keine Fläschchen (#1304)
   "loot": { "higherTierChance": 0.1, "itemShare": 0.7 },   // Beute-Topf: Chance auf eine Stufe höher, Anteil Gegenstand statt Waffe
   "doors":  { "normalOpenTime": 0.9, "lockedOpenTime": 1.3, "bossOpenTime": 2.2 },  // Sekunden, bis eine Tür ganz aufgeschwungen ist
@@ -1587,11 +1587,11 @@ Nahkampf macht nie kritischen Schaden; seine Abweichung (bis 2,5 %) kommt aus de
 
 ## Armbrust-Skelett (#334, vorläufig)
 
-Neuer Fernkämpfer. Alle Werte stehen unter `crossbowSkeleton` und sind Startwerte bis zum Spieltest; Tests rechnen mit `Balance.Default`.
+Neuer Fernkämpfer, seit dem Urteil vom 2026-12-25 („Hat in dem video sehr wenig hp. es sollte elite sein.“) ein Elite. Alle Werte stehen unter `crossbowSkeleton` und sind Startwerte bis zum Spieltest; Tests rechnen mit `Balance.Default`.
 
 | Wert | Standard | Bedeutung |
 |---|---|---|
-| `maxHealth` | 70 | Leben (Ghul: siehe `ghoul.maxHealth`) |
+| `maxHealth` | 200 | Leben (vorher 70; Ghul 100, Elite-Ghul 250): sechs Pistolenkugeln statt zwei |
 | `evadeRange`, `evadeEndRange` | 5, 7 | näher als 5 m weicht es aus, bis alle Spieler 7 m weit weg sind; dazwischen greift es nicht an |
 | `evadeSpeed` | 3,6 | m/s auf der Flucht (Spieler: 6): Wer ihm nachläuft, holt es ein |
 | `approachRange`, `standRange` | 12, 9 | weiter weg als 12 m geht es heran, bis 9 m |
@@ -1600,6 +1600,23 @@ Neuer Fernkämpfer. Alle Werte stehen unter `crossbowSkeleton` und sind Startwer
 | `boltSpeed`, `boltDamage` | 12, 20 | langsamer Bolzen: aus 8 m bleiben gut 0,6 s zum Ausweichen |
 | `knockbackFactor` | 1,2 | leichter als ein Ghul |
 
-Auftreten (`difficulty`): `crossbowSkeletonFromShare` 0,4 (ab den mittleren Kampfräumen), `crossbowSkeletonWeight` 0,25 neben Ghul und Fledermaus, `crossbowSkeletonCost` 4. Beute: `drops.crossbowSkeletonChance` 0,25, nur Verbrauchsgüter. Erfahrung: `experience.crossbowSkeleton` 35.
+Auftreten (`difficulty`): `crossbowSkeletonFromShare` 0,4 (ab den mittleren Kampfräumen), `crossbowSkeletonWeight` 0,18 neben Ghul und Fledermaus, `maxCrossbowSkeletonsPerRoom` 1, `crossbowSkeletonCost` 4. Beute: `drops.crossbowSkeletonChance` 0,25 (nur Verbrauchsgüter), `keys.crossbowSkeletonChance` 0,2 wie beim Elite-Ghul (`variants.ghoul.keyChance`), kein Silber. Erfahrung: `experience.crossbowSkeleton` 45 (zwischen Ghul 30 und Gruftwächter).
+
+Warum seltener als zuvor: Mit 200 Leben wären zehn Schützen je Level mehr Elite als alles andere. Mit Gewicht 0,18 und höchstens einem je Raum sind es rund sechs, etwa so viele wie Elite-Ghule, und das Leben aller Gegner bleibt wie ohne Skelette. Balance-Bericht über 500 Level (Mittelwerte; „ohne“ = `crossbowSkeletonWeight` 0, „vorher“ = 70 Leben, Gewicht 0,25, höchstens zwei je Raum, 35 Erfahrung, kein Schlüssel):
+
+| Je Level | ohne | vorher | jetzt |
+|---|---|---|---|
+| Armbrust-Skelette | 0 | 9,98 | 5,84 |
+| Elite-Ghule (erwartet) | 8,87 | 6,47 | 7,38 |
+| Gegner zusammen | 96,0 | 88,1 | 91,2 |
+| Leben aller Gegner mit Gorm | 13 125 | 11 914 | 13 125 |
+| Erfahrung | 2 646 | 2 499 | 2 609 |
+| erreichte Stufe | 9,25 | 8,78 | 9,13 |
+| Silber von Gegnern (erwartet) | 96,0 | 78,2 | 85,4 |
+| Schlüssel (erwartet), bei 2,48 Schlössern | 2,47 | 1,99 | 3,34 |
+| Blutfläschchen von Gegnern (erwartet) | 7,41 | 7,77 | 7,59 |
+| Kampfzeit mit der Klinge (min) | 2,19 | 1,99 | 2,19 |
+
+Spürbar mehr werden nur die Schlüssel (+0,9 je Level gegenüber einem Level ohne Skelette). Sind das im Spieltest zu viele, ist `keys.crossbowSkeletonChance` die Stellschraube.
 
 Zu prüfen im Spieltest: In einem kleinen Raum steht es oft mit dem Rücken zur Wand und schießt nicht, solange ein Spieler näher als 7 m ist. Das folgt aus der Regel „in dieser Zeit greift es nicht an“; ist es zu harmlos, sind `evadeRange` und `evadeEndRange` die Stellschrauben.

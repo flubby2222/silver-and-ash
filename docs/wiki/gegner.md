@@ -15,7 +15,7 @@ Gelesen wurden die Zustandsabläufe in [Ghoul.cs](../../src/SilverAndAsh.Core/Ga
 
 ## Klassen (ist so)
 
-Jeder Gegner hat eine Klasse ([EnemyClass.cs](../../src/SilverAndAsh.Core/Gameplay/EnemyClass.cs)): Ghul, Fledermaus und Armbrust-Skelett `Normal`, Ghul-Variante `Elite`, Gruftwächter `ElitePlus`, Gorm `Boss`. Die Klasse bestimmt den **Lebensbalken** ([HUD](hud.md)), nicht den Kampf.
+Jeder Gegner hat eine Klasse ([EnemyClass.cs](../../src/SilverAndAsh.Core/Gameplay/EnemyClass.cs)): Ghul und Fledermaus `Normal`, Ghul-Variante und Armbrust-Skelett `Elite`, Gruftwächter `ElitePlus`, Gorm `Boss`. Die Klasse bestimmt den **Lebensbalken** ([HUD](hud.md)), nicht den Kampf.
 
 Eine **Gewichtsklasse** (leicht, schwer) für Trefferwirkungen gibt es im Code nicht: Sie steht als Vorschlag in [docs/design/trefferzustaende.md](../design/trefferzustaende.md). Wie weit ein Gegner fliegt, entscheidet nur sein Rückstoß-Faktor; "leicht" und "schwer" im Text von [docs/balancing.md](../balancing.md) heißt Faktor über oder unter 1.
 
@@ -57,14 +57,14 @@ Ein Teil der Ghule ist stärker: größer (`balance:variants.ghoul.sizeFactor`, 
 
 ## Armbrust-Skelett (ist so)
 
-Der Schütze unter den Gegnern (#334): Es hält Abstand, schießt langsame Bolzen und läuft weg, wenn ein Spieler näher kommt ([CrossbowSkeleton.cs](../../src/SilverAndAsh.Core/Gameplay/CrossbowSkeleton.cs)). Klasse `Normal`.
+Der Schütze unter den Gegnern (#334): Es hält Abstand, schießt langsame Bolzen und läuft weg, wenn ein Spieler näher kommt ([CrossbowSkeleton.cs](../../src/SilverAndAsh.Core/Gameplay/CrossbowSkeleton.cs)). Klasse `Elite`: goldener Balken mit blauem Stein, wie die Ghul-Variante (Urteil vom 2026-12-25: „es sollte elite sein.“).
 
 - **Abstand:** Sieht es einen lebenden Spieler näher als `balance:crossbowSkeleton.evadeRange`, weicht es aus (`Evading`, `evadeSpeed`), bis alle, die es sieht, mindestens `evadeEndRange` weit weg sind. In dieser Zeit greift es nicht an und spannt nicht weiter; ein begonnener Schuss wird abgebrochen (`BreakingOff`). Mit mehreren Spielern sucht es einen Weg weg von allen ([EscapeRoute.cs](../../src/SilverAndAsh.Core/Gameplay/EscapeRoute.cs)). Gibt es keinen, bleibt es mit dem Rücken zur Wand stehen (`Cornered`) und schießt auch dann nicht: In kleinen Räumen ist es damit leichte Beute.
 - **Schuss:** Es spannt und zielt immer gleich lang (`windUpTime`), schießt, erholt sich (`recoverTime`) und wartet (`pauseTime`). Steht der Spieler weiter weg als `approachRange` oder außer Sicht, geht es bis `standRange` heran (`walkSpeed`). In den letzten 20 Ticks folgt es dem Ziel mit der Waffe.
 - **Bolzen:** `boltSpeed`, `boltDamage`, `boltRadius`, `boltLifeTime`. Er trifft nur Spieler, bleibt in Wänden und geschlossenen Türen stecken und fliegt durch andere Gegner hindurch ([GameWorld.Skeletons.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Skeletons.cs)).
 - **Treffer:** Der Schädel ist die Kopfzone. Ein Treffer unterbricht das Laden nicht (vorläufig); Betäubung bricht es ab, im Rückstoß (`knockbackFactor`) wartet es.
 - **Im Bild:** Es setzt den Fuß in den Bügel, zieht die Sehne, legt den Bolzen ein, hebt die Armbrust und zielt; kein rotes Leuchten. Auf der Flucht läuft es gebückt und blickt über die Schulter zurück. Tot fällt es in seine Knochen auseinander, sie liegen `corpseTime` ([CrossbowSkeletonMotion.cs](../../src/SilverAndAsh.Core/Presentation/CrossbowSkeletonMotion.cs), [CrossbowSkeletonEnemyViews.cs](../../src/SilverAndAsh.Game/Rendering/CrossbowSkeletonEnemyViews.cs)). Klänge fehlen noch (#1553).
-- Leben `balance:crossbowSkeleton.maxHealth`. Es erscheint ab den mittleren Kampfräumen (`balance:difficulty.crossbowSkeletonFromShare`, `.crossbowSkeletonWeight`, `.crossbowSkeletonCost`; [EnemyPlacement.cs](../../src/SilverAndAsh.Core/World/EnemyPlacement.cs)).
+- Leben `balance:crossbowSkeleton.maxHealth`. Es erscheint ab den mittleren Kampfräumen (`balance:difficulty.crossbowSkeletonFromShare`, `.crossbowSkeletonWeight`, `.crossbowSkeletonCost`), höchstens `.maxCrossbowSkeletonsPerRoom` je Raum ([EnemyPlacement.cs](../../src/SilverAndAsh.Core/World/EnemyPlacement.cs)).
 
 ## Trainingspuppe
 

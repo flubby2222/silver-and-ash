@@ -12,7 +12,7 @@ Ein toter Gegner würfelt genau einmal (`_dropsRolled`): Beim Gruftwächter wird
 | --- | --- | --- | --- |
 | Ghul | `balance:drops.ghoulChance` | `balance:silver.ghoulChance`, Menge `balance:silver.ghoulMin` bis `.ghoulMax` | normaler Ghul `balance:keys.enemyChance` (0, also nie); Ghul-Variante (Elite) `balance:variants.ghoul.keyChance` |
 | Fledermaus | `balance:drops.batChance` | `balance:silver.batChance`, `balance:silver.batMin` bis `.batMax` | `balance:keys.enemyChance` (0) |
-| Armbrust-Skelett | `balance:drops.crossbowSkeletonChance` | nie | nie |
+| Armbrust-Skelett (Elite) | `balance:drops.crossbowSkeletonChance` | nie | `balance:keys.crossbowSkeletonChance` |
 | Gruftwächter (Elite+) | immer `balance:drops.cryptWardenVialsMin` bis `.cryptWardenVialsMax` Blutfläschchen | immer `balance:silver.cryptWardenMin` bis `.cryptWardenMax` | `balance:keys.cryptWardenChance` |
 
 - Verbrauchsgegenstand: Fläschchen oder geweihte Munition; der Anteil geweihter Munition an allen Drops ist `balance:drops.consecratedAmmoShare`, der Rest Blutfläschchen (`MaybeDrop`).

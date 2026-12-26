@@ -95,5 +95,5 @@ Quelle: Ergebnis-Kommentar des Grillings "Cluster A (Trefferzustände)", 2026-12
 
 Ungeprüft:
 
-- Ein **Armbrust-Skelett als Gegner** gibt es im Spiel nicht. Im Code kommt es nur als Darstellung und Schaustück vor ([CrossbowSkeletonLook.cs](../../src/SilverAndAsh.Core/Presentation/CrossbowSkeletonLook.cs), [ShowroomExhibits.cs](../../src/SilverAndAsh.Core/Gameplay/ShowroomExhibits.cs)); der Gegner dazu ist Issue #334 (offen). Die Einstufung "schwer" gilt laut Leitung (Nachtrag an #1086) als Tabelleneintrag, sobald #334 gebaut ist.
+- Das **Armbrust-Skelett** ist seit Issue #334 ein Gegner im Spiel ([CrossbowSkeleton.cs](../../src/SilverAndAsh.Core/Gameplay/CrossbowSkeleton.cs)). Die Einstufung "schwer" (Nachtrag an #1086) gibt es dort noch nicht: Es fliegt beim Zurückschleudern weiter als ein Ghul (`balance:crossbowSkeleton.knockbackFactor`).
 - Ein "großer Ghul" als eigener Gegner: im Code ist die Ghul-Variante `variants.ghoul` mit `knockbackFactor` 0.25 belegt; ob sie der "große Ghul" des Plans ist, ist ungeprüft (Deutung der Leitung laut Nachtrag an #1086: ja; die Code-Sitzung prüft es beim Bau).
