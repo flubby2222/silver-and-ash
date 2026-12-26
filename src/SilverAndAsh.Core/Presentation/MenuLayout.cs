@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 
@@ -50,7 +49,11 @@ public readonly record struct MenuPanel(MenuRect Rect, bool Gable)
 public readonly record struct MenuCursor(MenuRect Rect, bool Small);
 
 /// <summary>A slider whose trough starts at <paramref name="Left"/>, filled to <paramref name="Fraction"/> (0 to 1).</summary>
-public readonly record struct MenuSlider(float Left, float CentreY, float Fraction);
+public readonly record struct MenuSlider(float Left, float CentreY, float Fraction)
+{
+    /// <summary>The settings row the slider belongs to - on a turned list not its place among the sliders (issue #1030).</summary>
+    public int Row { get; init; }
+}
 
 /// <summary>Tab <paramref name="Index"/> (0 map, 1 equipment) of a row of tabs starting at <paramref name="Left"/>, <paramref name="Top"/>.</summary>
 public readonly record struct MenuTab(int Index, bool Open, float Left, float Top);
@@ -67,6 +70,40 @@ public sealed record MenuPicture(
     IReadOnlyList<MenuText> Texts,
     IReadOnlyList<MenuRect> Rows)
 {
+    /// <summary>
+    /// Which entry of the menu the first of <see cref="Rows"/> is: above 0 only on a list that has turned - the settings
+    /// (issue #1030).
+    /// </summary>
+    public int FirstRow { get; init; }
+
+    /// <summary>
+    /// Which entry of the menu each of <see cref="Rows"/> is, in their order - the settings, where a list turns above a
+    /// fixed "Back" (issue #1030). Empty: the i-th row is the i-th entry.
+    /// </summary>
+    public IReadOnlyList<int> RowEntries { get; init; } = [];
+
+    /// <summary>The row of entry <paramref name="entry"/> of the menu; it has to be in view.</summary>
+    public MenuRect RowOf(int entry) =>
+        RowEntries.Count == 0 ? Rows[entry] : Rows.Zip(RowEntries).Single(pair => pair.Second == entry).First;
+
+    /// <summary>
+    /// What the pointer is tested against, by entry, for a menu of <paramref name="entries"/>: each entry has the row it
+    /// stands in, one that is not in view (issue #1030) an empty area, so the pointer never meets it.
+    /// </summary>
+    public IReadOnlyList<MenuRect> EntryAreas(int entries)
+    {
+        var areas = new MenuRect[entries];
+        for (var row = 0; row < Rows.Count; row++)
+        {
+            areas[RowEntries.Count == 0 ? row : RowEntries[row]] = Rows[row];
+        }
+
+        return areas;
+    }
+
+    /// <summary>The bar beside a list with more entries than are in view (issue #1030), or null.</summary>
+    public ItemScrollBar? ScrollBar { get; init; }
+
     /// <summary>The silver rules under headings (issue #1631): their ends, their middle line.</summary>
     public IReadOnlyList<MenuRect> Rules { get; init; } = [];
 
@@ -145,9 +182,7 @@ public sealed partial class MenuLayout
     public static readonly IReadOnlyList<string> QuitItems = ["Cancel", "Quit"];
 
     /// <summary>The labels of the settings rows.</summary>
-    public static readonly IReadOnlyList<string> SettingsLabels =
-        ["Mouse sensitivity", "Master volume", "Effects volume", "Ambience volume", "Camera shake", "Enemy health bars",
-            "Damage numbers", "Fast walk out of combat", "Clip recorder (F9)", "Display", "Back"];
+    public static readonly IReadOnlyList<string> SettingsLabels = [.. SettingsRows.All.Select(row => row.Label)];
 
     /// <summary>The labels of the two tabs (map, equipment), with their keys.</summary>
     public static readonly IReadOnlyList<string> TabLabels = ["[Tab] Map", "[G] Equipment"];
@@ -216,30 +251,38 @@ public sealed partial class MenuLayout
     // 8 px further left (the longest label ends at 401).
     private const float SettingsSliderShift = -8f;
 
-    /// <summary>The row of "Enemy health bars" (issue #1279): On or Off as text, no slider. The rows before it are sliders.</summary>
-    public const int HealthBarsRow = 5;
+    /// <summary>The row of "Enemy health bars" (issue #1279): On or Off as text, no slider.</summary>
+    public static int HealthBarsRow => SettingsRows.IndexOf(SettingsRows.HealthBars);
 
     /// <summary>The row of "Damage numbers" (issue #343): On or Off as text.</summary>
-    public const int DamageNumbersRow = 6;
+    public static int DamageNumbersRow => SettingsRows.IndexOf(SettingsRows.DamageNumbers);
 
     /// <summary>The row of "Fast walk out of combat" (issue #1579): On or Off as text.</summary>
-    public const int FastWalkRow = 7;
+    public static int FastWalkRow => SettingsRows.IndexOf(SettingsRows.FastWalk);
 
     /// <summary>The row of the clip recorder (issue #1038): Off, On or No HUD as text (issue #1040).</summary>
-    public const int ClipRecorderRow = 8;
+    public static int ClipRecorderRow => SettingsRows.IndexOf(SettingsRows.ClipRecorder);
 
-    // By ClipRecorderChoice.
-    private static readonly string[] ClipRecorderValues = ["Off", "On", "No HUD"];
+    /// <summary>
+    /// Settings in view above the fixed "Back"; with more of them the list turns (issue #1030), as the items of the
+    /// inventory do.
+    /// </summary>
+    public const int SettingsRowsShown = 10;
 
-    // Eleven rows in the panel as approved with eight: a pitch of 33, so the rows and their cursor are lower than on the
-    // other screens (24 instead of CursorHeight) and keep 9 units of air (issues #1038, #1579, #343).
+    /// <summary>The distance between two rows of the settings.</summary>
+    public const int SettingsRowPitch = 33;
+
+    // Eleven rows in view (ten settings and "Back") in the panel as approved with eight: a pitch of 33, so the rows and their cursor are lower than
+    // on the other screens (24 instead of CursorHeight) and keep 9 units of air (issues #1038, #1579, #343).
     private const int SettingsRowHeight = 24;
 
     // "Settings" hangs free under the arch (issue #1631). The rows below moved down with it, a little further than the
     // heading, so that the notice after F9 still finds room between the two or above (issue #1436). A heading below 23
     // would reach into that notice's usual line in the wide windows.
     private const int SettingsHeadingTop = 23;
-    private static readonly int[] SettingsRowCentres = [94, 127, 160, 193, 226, 259, 292, 325, 358, 391, 424];
+
+    // The middle of the first row in view.
+    private const int SettingsFirstCentre = 94;
 
     private readonly Func<string, int, int> _width;
     private readonly int _capHeight;
@@ -348,10 +391,13 @@ public sealed partial class MenuLayout
     }
 
     /// <summary>
-    /// The settings: one row each for the mouse sensitivity, three volumes and the camera shake (with sliders), the enemy health bars, the damage numbers, the fast walk and the clip recorder (On or Off), window or full screen, and
-    /// "Back" - in a wide panel under the heading, the hint below.
+    /// The settings: one row per entry of <see cref="SettingsRows.All"/> - sliders, switches, window or full screen - in a
+    /// wide panel under the heading, "Back" fixed below them, then the hint. <see cref="SettingsRowsShown"/> settings are in
+    /// view, with <paramref name="first"/> on top where <paramref name="selected"/> allows it (issue #1030): the selected row
+    /// is always in view. <see cref="MenuPicture.Rows"/> holds the rows in view and "Back",
+    /// <see cref="MenuPicture.RowEntries"/> says which entries they are.
     /// </summary>
-    public MenuPicture Settings(MenuCanvas canvas, int selected, GameSettings settings)
+    public MenuPicture Settings(MenuCanvas canvas, int selected, GameSettings settings, int first = 0)
     {
         ArgumentNullException.ThrowIfNull(settings);
         var picture = new Builder(this);
@@ -361,20 +407,13 @@ public sealed partial class MenuLayout
         picture.Panels.Add(Arched(panel));
         picture.Centred("Settings", panel.CentreX, SettingsHeadingTop + dy, 3, MenuTextColor.Main);
 
-        (float Fraction, string Value)[] values =
-        [
-            ((settings.MouseSensitivity - GameSettings.MinMouseSensitivity) / (GameSettings.MaxMouseSensitivity - GameSettings.MinMouseSensitivity),
-                string.Create(CultureInfo.InvariantCulture, $"{settings.MouseSensitivity:0.0}x")),
-            (settings.MasterVolume, Percent(settings.MasterVolume)),
-            (settings.EffectsVolume, Percent(settings.EffectsVolume)),
-            (settings.AmbienceVolume, Percent(settings.AmbienceVolume)),
-            (settings.CameraShake, Percent(settings.CameraShake)),
-        ];
-
-        for (var i = 0; i < SettingsRowCentres.Length; i++)
+        first = SettingsFirstInView(first, selected);
+        int[] entries = [.. Enumerable.Range(first, Math.Min(SettingsListRows, SettingsRowsShown)), SettingsListRows];
+        for (var slot = 0; slot < entries.Length; slot++)
         {
-            var centreY = SettingsRowCentres[i] + dy;
-            var row = new MenuRect(214 + dx, centreY - (SettingsRowHeight / 2), 426, SettingsRowHeight);
+            var i = entries[slot];
+            var row = SettingsSlot(canvas, slot);
+            var centreY = (int)row.CentreY;
             var isSelected = i == selected;
             picture.Rows.Add(row);
             if (isSelected)
@@ -382,53 +421,110 @@ public sealed partial class MenuLayout
                 picture.Cursors.Add(new MenuCursor(row, Small: false));
             }
 
-            if (i == SettingsLabels.Count - 1)
-            {
-                picture.Centred(SettingsLabels[i], row.CentreX, TopFor(centreY, 2), 2, isSelected ? MenuTextColor.Selected : MenuTextColor.Second);
-                continue;
-            }
-
-            picture.Text(SettingsLabels[i], 226 + dx, TopFor(centreY, 2), 2, isSelected ? MenuTextColor.Selected : MenuTextColor.Second);
-            if (i < values.Length)
-            {
-                AddSliderRow(picture, dx, centreY, values[i]);
-            }
-            else if (i == HealthBarsRow)
-            {
-                AddSwitchRow(picture, dx, centreY, settings.EnemyHealthBars);
-            }
-            else if (i == DamageNumbersRow)
-            {
-                AddSwitchRow(picture, dx, centreY, settings.DamageNumbers);
-            }
-            else if (i == FastWalkRow)
-            {
-                AddSwitchRow(picture, dx, centreY, settings.FastWalkOutOfCombat);
-            }
-            else if (i == ClipRecorderRow)
-            {
-                AddValueRow(picture, dx, centreY, ClipRecorderValues[(int)settings.ClipChoice]);
-            }
-            else
-            {
-                AddDisplayRow(picture, dx, centreY, settings.FullScreen);
-            }
+            AddSettingsRow(picture, i, row, centreY, dx, isSelected, settings);
         }
 
         picture.Centred("Left/Right: change    Esc: back", panel.CentreX, 446 + dy, 1, MenuTextColor.Quiet);
-        return picture.Build();
+        return picture.Build() with
+        {
+            FirstRow = first,
+            RowEntries = entries,
+            ScrollBar = ScrollBar(SettingsTrack(canvas), SettingsListRows, SettingsRowsShown, first),
+        };
+    }
+
+    // The settings that turn: every row but "Back", which comes last and stands fixed below them. Also its entry.
+    private static int SettingsListRows => SettingsRows.All.Count - 1;
+
+    /// <summary>
+    /// The first row in view when <paramref name="first"/> is asked for and <paramref name="selected"/> is the selected
+    /// one: turned no further than needed to show it. "Back" is always in view and turns nothing.
+    /// </summary>
+    public static int SettingsFirstInView(int first, int selected) => InventoryItems.First(
+        selected < SettingsListRows ? Math.Clamp(first, selected - SettingsRowsShown + 1, selected) : first,
+        SettingsListRows, SettingsRowsShown);
+
+    /// <summary>Where the wheel turns the settings: the rows in view and the room of the bar beside them, not "Back".</summary>
+    public static MenuRect SettingsList(MenuCanvas canvas)
+    {
+        var (top, bar) = (SettingsSlot(canvas, 0), SettingsTrack(canvas));
+        return MenuRect.FromEdges(top.X, top.Y, bar.Right, bar.Bottom);
+    }
+
+    /// <summary>
+    /// The first row in view and the selected row after a frame's mouse <paramref name="wheel"/> (negative: towards you,
+    /// further down) with the pointer at <paramref name="pointer"/>: it turns only over the list. The selection stays in
+    /// view - it goes to the row that has come under the pointer, else to the nearest row in view.
+    /// </summary>
+    public static (int First, int Selected) TurnSettings(MenuCanvas canvas, Vector2 pointer, float wheel, int first, int selected)
+    {
+        var steps = SettingsList(canvas).Contains(pointer) ? -Math.Sign(wheel) : 0;
+        var turned = InventoryItems.Scroll(first, steps, SettingsListRows, SettingsRowsShown);
+        if (turned == first)
+        {
+            return (first, selected);
+        }
+
+        for (var slot = 0; slot < SettingsRowsShown; slot++)
+        {
+            if (SettingsSlot(canvas, slot).Contains(pointer))
+            {
+                return (turned, turned + slot);
+            }
+        }
+
+        var stays = selected >= SettingsListRows;   // "Back" does not turn out of view
+        return (turned, stays ? selected : Math.Clamp(selected, turned, turned + SettingsRowsShown - 1));
+    }
+
+    // The row in place `slot` of the rows in view, counted from 0.
+    private static MenuRect SettingsSlot(MenuCanvas canvas, int slot)
+    {
+        var centreY = SettingsFirstCentre + (slot * SettingsRowPitch) + canvas.OffsetY;
+        return new MenuRect(214 + canvas.OffsetX, centreY - (SettingsRowHeight / 2), 426, SettingsRowHeight);
+    }
+
+    // The bar beside the rows in view, from the top of the first to the bottom of the last.
+    private static MenuRect SettingsTrack(MenuCanvas canvas)
+    {
+        var (first, last) = (SettingsSlot(canvas, 0), SettingsSlot(canvas, SettingsRowsShown - 1));
+        return new MenuRect(first.Right + ScrollBarGap, first.Y, ScrollBarWidth, last.Bottom - first.Y);
+    }
+
+    // What one row shows: "Back" in the middle; every other one its label at the left and, by its kind, its value.
+    private void AddSettingsRow(
+        Builder picture, int index, MenuRect area, int centreY, int dx, bool selected, GameSettings settings)
+    {
+        var row = SettingsRows.All[index];
+        var color = selected ? MenuTextColor.Selected : MenuTextColor.Second;
+        if (row is BackRow)
+        {
+            picture.Centred(row.Label, area.CentreX, TopFor(centreY, 2), 2, color);
+            return;
+        }
+
+        picture.Text(row.Label, 226 + dx, TopFor(centreY, 2), 2, color);
+        switch (row)
+        {
+            case SliderRow slider:
+                AddSliderRow(picture, index, dx, centreY, (slider.Fraction(settings), slider.Value(settings)));
+                break;
+            case ChoiceRow choice:
+                AddValueRow(picture, dx, centreY, choice.Value(settings));
+                break;
+            default:
+                AddDisplayRow(picture, dx, centreY, settings.FullScreen);
+                break;
+        }
     }
 
     // A row with a slider and its value as text on the right.
-    private void AddSliderRow(Builder picture, int dx, int centreY, (float Fraction, string Value) row)
+    private void AddSliderRow(Builder picture, int index, int dx, int centreY, (float Fraction, string Value) row)
     {
-        picture.Sliders.Add(new MenuSlider(SliderLeft + SettingsSliderShift + dx, centreY, Math.Clamp(row.Fraction, 0f, 1f)));
+        picture.Sliders.Add(
+            new MenuSlider(SliderLeft + SettingsSliderShift + dx, centreY, Math.Clamp(row.Fraction, 0f, 1f)) { Row = index });
         picture.Text(row.Value, SettingsValueRight + dx - _width(row.Value, 2), TopFor(centreY, 2), 2, MenuTextColor.Main);
     }
-
-    // A row that switches something on or off (issue #1279): the state as text on the right, no slider, no small cursor.
-    private void AddSwitchRow(Builder picture, int dx, int centreY, bool on) =>
-        AddValueRow(picture, dx, centreY, on ? "On" : "Off");
 
     private void AddValueRow(Builder picture, int dx, int centreY, string value) =>
         picture.Text(value, SettingsValueRight + dx - _width(value, 2), TopFor(centreY, 2), 2, MenuTextColor.Main);
@@ -612,9 +708,6 @@ public sealed partial class MenuLayout
 
     // The top of capitals whose middle is at centreY, as in the design (whole pixels).
     private int TopFor(float centreY, int scale) => (int)MathF.Round(centreY - (_capHeight * scale / 2f));
-
-    private static string Percent(float volume) =>
-        string.Create(CultureInfo.InvariantCulture, $"{MathF.Round(volume * 100f):0}%");
 
     private sealed class Builder(MenuLayout layout)
     {

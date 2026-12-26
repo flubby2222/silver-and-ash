@@ -198,6 +198,34 @@ public class GormCrouchHitTests
         Assert.Empty(world.StuckKnives);
     }
 
+    // Issue #1562: the roar into phase 2 breaks him off while the knife is in his head (in a world on the drop of the music).
+    [Fact]
+    public void A_knife_in_the_bent_head_stays_in_it_through_the_roar_and_is_gone_once_he_walks()
+    {
+        var world = WorldWithGormStuck();
+        var gorm = world.Gorm!;
+        world.Player.Equip(0, WeaponKind.ThrowingKnives);
+        AimAt(world, HeadMiddle(gorm), "left", 3f);
+        world.Tick(PlayerInput.None with { Shoot = true });
+        Assert.True(RunUntil(world, PlayerInput.None, 2 * Second, w => w.StuckKnives.Count > 0), "The knife never stuck.");
+        Assert.False(gorm.Body.Contains(Assert.Single(world.StuckKnives).Point, 0.01f), "The test needs the knife in the bent head, not in his round body.");
+        Assert.Equal(GormState.Stuck, gorm.State);
+
+        gorm.BeginPhase2(new List<GameEvent>());
+        var roared = 0;
+        for (var tick = 0; tick < 5 * Second && gorm.State == GormState.Roaring; tick++)
+        {
+            var knife = Assert.Single(world.StuckKnives);
+            Assert.True(gorm.ShotBodies[1].Contains(knife.Point, 0.01f), $"The knife hangs outside the head at {knife.Point} (tick {tick}).");
+            roared++;
+            world.Tick(PlayerInput.None);
+        }
+
+        Assert.True(roared >= 119, $"Only {roared} ticks of the roar.");
+        Assert.Equal(GormState.Walking, gorm.State);
+        Assert.Empty(world.StuckKnives);
+    }
+
     [Fact]
     public void A_knife_in_his_round_body_stays_when_he_stands_up()
     {

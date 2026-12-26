@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace SilverAndAsh.Core.Presentation;
 
-/// <summary>The bar beside the item niches: its whole height and the part of it that stands for the rows in view.</summary>
+/// <summary>The bar beside a list (item niches, settings): its whole height and the part that stands for the rows in view.</summary>
 public readonly record struct ItemScrollBar(MenuRect Track, MenuRect Thumb);
 
 /// <summary>
@@ -69,17 +69,25 @@ public sealed partial class MenuLayout
     public static ItemScrollBar? ScrollBar(EquipmentPage page, int count, int row)
     {
         ArgumentNullException.ThrowIfNull(page);
-        var rows = ItemRows(count);
-        if (rows <= ItemRowsShown)
+        var area = ItemArea(page);
+        return ScrollBar(
+            new MenuRect(area.Right - ScrollBarWidth, area.Y, ScrollBarWidth, area.Height), ItemRows(count), ItemRowsShown, row);
+    }
+
+    /// <summary>
+    /// The bar over <paramref name="track"/> for a list of <paramref name="total"/> rows with <paramref name="shown"/> of
+    /// them in view from <paramref name="first"/> on, or null while all are in view - the items and the settings (issue #1030).
+    /// </summary>
+    public static ItemScrollBar? ScrollBar(MenuRect track, int total, int shown, int first)
+    {
+        if (total <= shown)
         {
             return null;
         }
 
-        var area = ItemArea(page);
-        var track = new MenuRect(area.Right - ScrollBarWidth, area.Y, ScrollBarWidth, area.Height);
-        var height = MathF.Floor(track.Height * ItemRowsShown / rows);
-        var top = track.Y + MathF.Floor((track.Height - height) * ItemTopRow(row, count) / (rows - ItemRowsShown));
-        return new ItemScrollBar(track, new MenuRect(track.X, top, ScrollBarWidth, height));
+        var height = MathF.Floor(track.Height * shown / total);
+        var top = track.Y + MathF.Floor((track.Height - height) * InventoryItems.First(first, total, shown) / (total - shown));
+        return new ItemScrollBar(track, new MenuRect(track.X, top, track.Width, height));
     }
 
     private static int ItemRows(int count) => (count + ItemColumns - 1) / ItemColumns;

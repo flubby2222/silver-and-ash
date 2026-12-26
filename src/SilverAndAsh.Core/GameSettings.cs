@@ -56,6 +56,12 @@ public sealed record GameSettings
     public float CameraShake { get; init; } = 1f;
 
     /// <summary>
+    /// How long the picture holds on a melee hit (issue #1030), 0 to 1: 1 = full, 0 = no hit-stop. Only the picture uses it
+    /// (<see cref="Presentation.HitStop"/>); an old file without the entry means full.
+    /// </summary>
+    public float HitStop { get; init; } = 1f;
+
+    /// <summary>
     /// True: the health bars show over the heads of all enemies - ordinary, elite and elite plus (issues #1279, #1315,
     /// #1578). The boss never has one there (his frame stands in the HUD and stays either way). Only the picture uses it.
     /// Off as delivered; an old file without the entry means off, a saved value is kept.
@@ -122,6 +128,10 @@ public sealed record GameSettings
     public GameSettings ChangedCameraShake(int steps) =>
         (this with { CameraShake = CameraShake + steps * VolumeStep }).InRange();
 
+    /// <summary>The settings with the hit-stop changed by <paramref name="steps"/> steps of 10 %, within 0 to 1.</summary>
+    public GameSettings ChangedHitStop(int steps) =>
+        (this with { HitStop = HitStop + steps * VolumeStep }).InRange();
+
     /// <summary>
     /// The settings with the clip recorder one value further: Off, On, No HUD and round again. A negative
     /// <paramref name="step"/> goes the other way; 0 (Enter or a click) goes forward.
@@ -143,6 +153,7 @@ public sealed record GameSettings
         EffectsVolume = Clamped(EffectsVolume, 0f, 1f),
         AmbienceVolume = Clamped(AmbienceVolume, 0f, 1f),
         CameraShake = Clamped(CameraShake, 0f, 1f),
+        HitStop = Clamped(HitStop, 0f, 1f),
         ClipHeight = Math.Clamp(ClipHeight, MinClipHeight, MaxClipHeight),
         ClipFramesPerSecond = Math.Clamp(ClipFramesPerSecond, MinClipFramesPerSecond, MaxClipFramesPerSecond),
     };
