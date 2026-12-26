@@ -27,6 +27,9 @@ internal static class MenuArt
     // The frame of values has no ground, only this edge (issue #390).
     private static readonly Color SheetEdge = new(163, 175, 187, 170);
 
+    /// <summary>The dark veil under a window over the game, which holds the eye (settings, question before quitting).</summary>
+    public static readonly Color Veil = new(0, 0, 0, 160);
+
     private static MenuParts? _parts;
     private static MenuAtlas? _atlas;
     private static Texture2D _texture;
