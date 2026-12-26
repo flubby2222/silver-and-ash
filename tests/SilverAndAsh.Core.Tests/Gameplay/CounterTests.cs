@@ -987,6 +987,7 @@ public class CounterTests
             Assert.DoesNotContain(Wait(world, enemy, OnItsWay(weapon) - 1), e => e is CounterLanded);
             var landed = Assert.Single(Aimed(world, enemy, PlayerInput.None).OfType<CounterLanded>());
             var away = Vector3.Normalize((place - world.Player.Position) with { Y = 0f });
+            Assert.False(enemy.Stagger.IsActive);
             Assert.Equal((enemy.Id, 2, weapon), (landed.TargetId, landed.PlayerId, landed.Weapon));
             Assert.Equal(landed.Point, landed.Place);
             Assert.True(Vector3.Distance(away, landed.Direction) < 0.001f);
