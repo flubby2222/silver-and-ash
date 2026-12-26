@@ -62,13 +62,13 @@ Issue #1086, alle Werte vorläufig. Regel in [Stagger.cs](../../src/SilverAndAsh
 
 ### Konter (Schlag im letzten Augenblick)
 
-Issue #1087, alle Werte vorläufig. Was einen Schlag zum Konter macht, steht in genau einer Methode: `Counters` in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs). Abgebrochen wird über `BreakOffAttack` in [IEnemy.cs](../../src/SilverAndAsh.Core/Gameplay/IEnemy.cs).
+Issue #1087, alle Werte vorläufig. Was einen Schlag zum Konter macht, steht in genau einer Methode: `Counters` in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs). Abgebrochen wird über `BreakOffAttack` in [IEnemy.cs](../../src/SilverAndAsh.Core/Gameplay/IEnemy.cs); was danach geschieht, steht in [GameWorld.Counter.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Counter.cs).
 
 - **Fenster:** die letzten `balance:counter.window` Sekunden (Stand: 0.3 s) vor dem angekündigten Angriff ([CounterWindow.cs](../../src/SilverAndAsh.Core/Gameplay/CounterWindow.cs)). Der letzte Schlag, der zählt, kommt im selben Tick wie der Angriff. Davor und danach ist ein Treffer ein gewöhnlicher Treffer und bricht nichts ab.
 - **Aufladung:** ab `balance:counter.minCharge` (Stand: die Hälfte) gelingt der Konter im Fenster immer, darunter nie. Gewürfelt wird nicht. Nur Nahkampf; Fernwaffen und die Combo kontern nicht.
 - **Keine Wartezeit:** Ein Konter gelingt auch in der Schonzeit eines früheren Taumelns und mehrmals hintereinander, sobald der Gegner neu ankündigt.
 - **Stern:** Genau wenn das Fenster öffnet, blitzt in den Augen des Gegners ein Stern auf ([CounterStar.cs](../../src/SilverAndAsh.Core/Presentation/CounterStar.cs), gezeichnet von [CounterStarView.cs](../../src/SilverAndAsh.Game/Rendering/CounterStarView.cs)). Er springt auf volle Größe und schrumpft in harten Stufen, bis das Fenster schließt. Bild und Regel fragen dasselbe `CounterWindow` ab. Das rote Leuchten davor gibt es nicht mehr ([Archiv](../../design/archiv/code/konter-augen-1087/LIESMICH.md)).
-- **Wirkung:** Der Angriff bricht ab und kommt nicht mehr. Der Gegner fliegt vom Angreifer weg und taumelt nach der Landung seine volle Zeit. Danach kündigt er neu an, mit voller Vorwarnzeit.
+- **Wirkung:** Das Loslassen entscheidet: In diesem Tick bricht der Angriff ab und kommt nicht mehr. Der Gegner steht, bis die Waffe im Bild ankommt (`HeldBlows.TicksToImpact`, dieselbe Quelle wie im Bild; Stand: Keule 4, Jagdaxt 8, Silberklinge 9, Peitsche 15 Ticks). Bis dahin verletzen ihn andere Treffer, verschieben ihn aber nicht; stirbt er vorher, fliegt er nicht. Dann fliegt er vom Angreifer weg und taumelt nach der Landung seine volle Zeit. Danach kündigt er neu an, mit voller Vorwarnzeit.
 
 | Gegner | Was abbricht | Flug (Stand) |
 | --- | --- | --- |
@@ -80,7 +80,7 @@ Issue #1087, alle Werte vorläufig. Was einen Schlag zum Konter macht, steht in 
 
 - **Weite:** `balance:counter.knockback` (Stand: 3 m) in `balance:counter.knockbackTime` (Stand: 0.25 s), für alle Nahkampfwaffen gleich, mal Faktor des Gegners. Stößt die Waffe selbst weiter (die voll aufgeladene Keule: 6 m), gilt ihr Wert mit ihrer Dauer; beides addiert sich nicht. Wände halten den Flug auf.
 - **Peitsche:** Beim Konter schleudert sie den Gegner erst weg und zieht ihn heran, sobald der Flug vorbei ist (`PullTheHurled`); `MeleePulled` kommt dann erst in diesem Tick. Wen sie sonst nicht zieht (Gruftwächter), den schleudert sie nur.
-- **Ereignis:** `EnemyCountered` (Gegner, Spieler, Waffe, Ort), einmal je Konter, direkt nach `EnemyStaggered`. Bild und Ton des Treffers hängen noch nicht daran.
+- **Ereignisse:** `EnemyCountered` (Gegner, Spieler, Waffe, Ort) beim Loslassen, einmal je Konter, direkt nach `EnemyStaggered`. `CounterLanded` (dazu Treffpunkt und Flugrichtung) in dem Tick, in dem die Waffe ankommt und der Flug beginnt.
 
 ### Zurückschleudern
 

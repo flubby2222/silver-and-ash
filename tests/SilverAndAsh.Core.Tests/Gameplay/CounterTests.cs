@@ -679,6 +679,262 @@ public class CounterTests
         Assert.Equal(Values.Knockback * ShareOf(attack), FlatDistance(hitAt, enemy.Body.Position), 0.02f);
     }
 
+    // ---- While the weapon is on its way ------------------------------------------------------------------------------
+
+    [Theory]
+    [MemberData(nameof(AttacksAndWeapons))]
+    public void The_enemy_stands_until_the_weapon_arrives_and_flies_in_that_very_tick(char attack, WeaponKind weapon)
+    {
+        var (world, enemy) = Arena(attack, weapon);
+        world.Player.Id = 2;
+        var blows = new HeldBlows(world.Player.Id);
+        StrikeInWindow(world, enemy, attack, at: 1);
+        ReadAsTheGameDoes();
+        var place = enemy.Body.Position;
+        var struckAt = world.Ticks;
+        var eye = world.Player.EyePosition;
+
+        var shownAt = blows.Shown.Any(e => e is TargetHitBy) ? world.Ticks : 0;
+        while (!Aimed(world, enemy, PlayerInput.None).Any(e => e is CounterLanded))
+        {
+            Assert.Equal(place, enemy.Body.Position);
+            Assert.True(enemy.Stagger.IsActive);
+            Assert.True(world.Ticks - struckAt < Second, "The weapon never arrived.");
+            ReadAsTheGameDoes();
+            shownAt = blows.Shown.Any(e => e is TargetHitBy) ? world.Ticks : shownAt;
+        }
+
+        ReadAsTheGameDoes();
+        shownAt = blows.Shown.Any(e => e is TargetHitBy) ? world.Ticks : shownAt;
+        Assert.Equal(OnItsWay(weapon), world.Ticks - struckAt);
+        Assert.True(OnItsWay(weapon) > 0);
+        Assert.True(FlatDistance(place, enemy.Body.Position) > 0.01f, "It does not fly yet.");
+
+        // The picture shows a hit of axe and blade in the same tick, that of the others with the swing.
+        Assert.Equal(HitStopSettings.ShowsWithTheImpact(Weapons.ForDamage(weapon)) ? world.Ticks : struckAt, shownAt);
+
+        // It met the side of the body that faces the player, at the height of the eyes or the end of the body next to it.
+        var landed = Assert.Single(world.Events.OfType<CounterLanded>());
+        var away = Vector3.Normalize((place - eye) with { Y = 0f });
+        var height = Math.Clamp(eye.Y, place.Y, place.Y + enemy.Body.Height);
+        Assert.Equal((enemy.Id, 2, weapon), (landed.TargetId, landed.PlayerId, landed.Weapon));
+        Assert.Equal(landed.Point, landed.Place);
+        Assert.True(Vector3.Distance(away, landed.Direction) < 0.001f);
+        Assert.True(Vector3.Distance((place with { Y = height }) - (away * enemy.Body.Radius), landed.Point) < 0.001f);
+
+        void ReadAsTheGameDoes() =>
+            blows.Read(world, HitStop.SecondsToImpact(world.Player.Melee, world.Player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick));
+    }
+
+    [Fact]
+    public void The_enemy_flies_away_from_where_the_player_stands_when_the_weapon_arrives()
+    {
+        var (world, ghoul) = Arena('G', WeaponKind.Whip);
+        var place = StrikeInWindow(world, ghoul, 'G', at: 1).OfType<EnemyCountered>().Single().Place!.Value;
+        var before = Vector3.Normalize((place - world.Player.Position) with { Y = 0f });
+
+        var events = new List<GameEvent>();
+        for (var tick = 0; tick < OnItsWay(WeaponKind.Whip); tick++)
+        {
+            events = Aimed(world, ghoul, PlayerInput.None with { Move = new Vector2(1f, 0f) });
+        }
+
+        var now = Vector3.Normalize((place - world.Player.Position) with { Y = 0f });
+        Assert.True(Vector3.Dot(before, now) < 0.98f, "The player has hardly moved.");
+        Assert.True(Vector3.Distance(now, events.OfType<CounterLanded>().Single().Direction) < 0.001f);
+        Wait(world, ghoul, 5);
+        Assert.True(Vector3.Dot(now, Vector3.Normalize((ghoul.Body.Position - place) with { Y = 0f })) > 0.999f);
+    }
+
+    [Theory]
+    [InlineData('G')]
+    [InlineData('V')]
+    [InlineData('B')]
+    [InlineData('W')]
+    [InlineData('R')]
+    public void An_enemy_that_dies_before_the_weapon_arrives_does_not_fly(char attack)
+    {
+        var (world, enemy) = Arena(attack, WeaponKind.Whip);
+        StrikeInWindow(world, enemy, attack, at: 1);
+        Wait(world, enemy, 2);
+        var place = enemy.Body.Position;
+
+        enemy.TakeDamage(enemy.Health, []);
+
+        Assert.True(enemy.IsDead);
+        Assert.DoesNotContain(Wait(world, enemy, Second), e => e is CounterLanded or MeleePulled);
+        Assert.Equal(0f, FlatDistance(place, enemy.Body.Position), 0.001f);
+    }
+
+    [Theory]
+    [InlineData('G')]
+    [InlineData('B')]
+    public void The_weapon_of_a_player_who_dies_arrives_all_the_same_but_pulls_nobody_in(char attack)
+    {
+        var (world, enemy) = Arena(attack, WeaponKind.Whip);
+        var hitAt = StrikeInWindow(world, enemy, attack, at: 1).OfType<EnemyCountered>().Single().Place!.Value;
+        world.Player.TakeDamage(world.Player.Health, []);
+
+        UntilTheWeaponArrives(world, enemy);
+        Assert.DoesNotContain(Wait(world, enemy, Second), e => e is MeleePulled);
+
+        Assert.Equal(Values.Knockback * ShareOf(attack), FlatDistance(hitAt, enemy.Body.Position), 0.02f);
+    }
+
+    [Theory]
+    [InlineData(WeaponKind.Whip, WeaponKind.Club)]
+    [InlineData(WeaponKind.SilverBlade, WeaponKind.Whip)]
+    public void Another_blow_in_between_hurts_but_neither_moves_the_enemy_nor_stops_the_counter(WeaponKind first, WeaponKind second)
+    {
+        // The player takes up another weapon at once and strikes uncharged: the club would push, the whip would pull.
+        var (world, ghoul) = Arena('G', first);
+        StrikeInWindow(world, ghoul, 'G', at: 1);
+        var place = ghoul.Body.Position;
+        world.Player.EquipMelee(second);
+
+        Aimed(world, ghoul, Melee);
+        var blow = Aimed(world, ghoul, PlayerInput.None);
+        Assert.Contains(blow, e => e is TargetHitBy hit && hit.TargetId == ghoul.Id);
+        Assert.DoesNotContain(blow, e => e is MeleePulled or EnemyStaggered);
+        Assert.Equal(place, ghoul.Body.Position);
+        for (var tick = 3; tick < OnItsWay(first); tick++)
+        {
+            Assert.DoesNotContain(Aimed(world, ghoul, PlayerInput.None), e => e is CounterLanded);
+            Assert.Equal(place, ghoul.Body.Position);
+        }
+
+        Assert.Equal(first, Assert.Single(Aimed(world, ghoul, PlayerInput.None).OfType<CounterLanded>()).Weapon);
+        Wait(world, ghoul, Ticks(Values.KnockbackTime) - 1);
+        Assert.Equal(Values.Knockback, FlatDistance(place, ghoul.Body.Position), 0.02f);
+    }
+
+    [Fact]
+    public void One_whip_blow_hurls_all_it_countered_each_its_own_way_and_pulls_them_all_in()
+    {
+        // Two ghouls to the left and right of the middle line: they come on alike and draw back in the same tick.
+        var world = new GameWorld(LevelParser.Parse(Hall).WithEnemies([(7, 11), (9, 11)], [], null, []), 1, Lasting);
+        world.Player.EquipMelee(WeaponKind.Whip);
+        var ahead = world.Player.Position + new Vector3(0f, 1f, 5f);
+        var held = 0;
+        while (held <= Ticks(Balance.Default.Whip.ChargeTime) || !world.Ghouls.All(ghoul => ghoul.CounterWindow.IsOpen))
+        {
+            PhotoStudio.Face(world.Player, ahead);
+            world.Tick(Melee);
+            Assert.True(++held < 60 * Second, "Their windows never opened together.");
+        }
+
+        for (var i = 0; i < 2; i++)
+        {
+            world.Ghouls[i].PlaceAt(world.Player.Position + new Vector3(i == 0 ? -0.5f : 0.5f, 0f, 1.8f));
+        }
+
+        var places = world.Ghouls.Select(ghoul => ghoul.Position).ToList();
+        world.Tick(PlayerInput.None);
+        Assert.Equal(2, world.Events.Count(e => e is EnemyCountered));
+        for (var tick = 1; tick < OnItsWay(WeaponKind.Whip); tick++)
+        {
+            world.Tick(PlayerInput.None);
+            Assert.Equal(places, world.Ghouls.Select(ghoul => ghoul.Position));
+        }
+
+        world.Tick(PlayerInput.None);
+        var landed = world.Events.OfType<CounterLanded>().ToList();
+        Assert.Equal(world.Ghouls.Select(ghoul => ghoul.Id), landed.Select(e => e.TargetId));
+        Assert.All(landed, (e, i) => Assert.True(Vector3.Distance(Vector3.Normalize((places[i] - world.Player.Position) with { Y = 0f }), e.Direction) < 0.001f));
+
+        var pulled = new List<int>();
+        for (var tick = 1; tick < Ticks(Values.KnockbackTime); tick++)
+        {
+            Assert.Empty(pulled);
+            world.Tick(PlayerInput.None);
+            pulled.AddRange(world.Events.OfType<MeleePulled>().Select(e => e.TargetId));
+        }
+
+        Assert.Equal(world.Ghouls.Select(ghoul => ghoul.Id), pulled);
+        Assert.All(world.Ghouls, (ghoul, i) => Assert.Equal(Values.Knockback, FlatDistance(places[i], ghoul.Position), 0.02f));
+    }
+
+    [Theory]
+    [InlineData('G')]
+    [InlineData('B')]
+    public void An_enemy_with_its_back_to_the_wall_stays_there_for_the_flight_and_is_then_pulled_in(char attack)
+    {
+        var (world, enemy) = Arena(attack, WeaponKind.Whip, map: WallBehind, row: 9);
+        var wall = 10 * Level.CellSize;
+        StrikeInWindow(world, enemy, attack, at: 1);
+        var place = new Vector3(world.Player.Position.X, enemy.Body.Position.Y, wall - enemy.Body.Radius);
+        enemy.PlaceAt(place);
+
+        UntilTheWeaponArrives(world, enemy);
+        var events = Wait(world, enemy, Ticks(Values.KnockbackTime) - 1);
+
+        Assert.Equal(0f, FlatDistance(place, enemy.Body.Position), 0.01f);
+        Assert.Contains(events, e => e is MeleePulled);
+        Wait(world, enemy, Ticks(Balance.Default.Whip.KnockbackTime));
+        Assert.Equal(Balance.Default.Whip.PullTo, FlatDistance(world.Player.Position, enemy.Body.Position), 0.02f);
+    }
+
+    [Theory]
+    [InlineData('G')]
+    [InlineData('V')]
+    [InlineData('B')]
+    [InlineData('W')]
+    [InlineData('R')]
+    public void A_stun_while_the_weapon_is_on_its_way_changes_nothing_about_the_flight(char attack)
+    {
+        var (world, enemy) = Arena(attack);
+        var hitAt = StrikeInWindow(world, enemy, attack, at: 1).OfType<EnemyCountered>().Single().Place!.Value;
+        Assert.True(world.ApplyStatus(enemy, StatusKind.Stun, world.Player));
+
+        UntilTheWeaponArrives(world, enemy);
+        Wait(world, enemy, Ticks(Values.KnockbackTime) - 1);
+
+        Assert.True(enemy.Status.Has(StatusKind.Stun));
+        Assert.Equal(Values.Knockback * ShareOf(attack), FlatDistance(hitAt, enemy.Body.Position), 0.02f);
+    }
+
+    [Theory]
+    [InlineData('G')]
+    [InlineData('V')]
+    [InlineData('B')]
+    [InlineData('W')]
+    [InlineData('R')]
+    public void It_stands_until_the_weapon_arrives_however_short_its_stagger_is(char attack)
+    {
+        // A stagger much shorter than the way of the whip: standing does not hang on that value of the balance.
+        var step = new StaggerStep { Seconds = 0.02f, GraceSeconds = 0f };
+        var basis = attack switch { 'W' => NoRing, 'R' => OnlyRing, _ => Lasting };
+        var (world, enemy) = Arena(attack, WeaponKind.Whip, basis with { Stagger = new StaggerBalance { Light = step, Heavy = step, Boss = step } });
+
+        StrikeInWindow(world, enemy, attack, at: 1);
+
+        UntilTheWeaponArrives(world, enemy);
+    }
+
+    [Fact]
+    public void While_the_world_is_paused_the_weapon_does_not_arrive()
+    {
+        var (world, ghoul) = Arena('G', WeaponKind.Whip);
+        StrikeInWindow(world, ghoul, 'G', at: 1);
+
+        Assert.DoesNotContain(Enumerable.Range(0, Second).SelectMany(_ => Aimed(world, ghoul, PlayerInput.None with { Paused = true })), e => e is CounterLanded);
+
+        UntilTheWeaponArrives(world, ghoul);
+    }
+
+    [Fact]
+    public void A_world_started_again_knows_nothing_of_a_weapon_on_its_way()
+    {
+        var (old, ghoul) = Arena('G', WeaponKind.Whip);
+        StrikeInWindow(old, ghoul, 'G', at: 1);
+
+        var (world, fresh) = Arena('G', WeaponKind.Whip);
+
+        // Beyond the tick in which it would arrive in the old world.
+        Assert.DoesNotContain(Wait(world, fresh, (int)old.Ticks + Second), e => e is CounterLanded or MeleePulled);
+        UntilTheWeaponArrives(old, ghoul);
+    }
+
     // ---- What is no counter ------------------------------------------------------------------------------------------
 
     [Fact]
