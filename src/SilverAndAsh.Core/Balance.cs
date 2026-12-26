@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+
 namespace SilverAndAsh.Core;
 
 /// <summary>
@@ -1095,7 +1097,7 @@ public sealed record PropsBalance
 public sealed record PropHitsBalance
 {
     // One line for every kind of World.PropLibrary that breaks.
-    private static readonly Dictionary<string, Func<PropHitsBalance, int>> ByKind = new()
+    private static readonly FrozenDictionary<string, Func<PropHitsBalance, int>> ByKind = new Dictionary<string, Func<PropHitsBalance, int>>
     {
         [World.PropLibrary.Barrel.Name] = hits => hits.Barrel,
         [World.PropLibrary.Pumpkin.Name] = hits => hits.Pumpkin,
@@ -1106,7 +1108,7 @@ public sealed record PropHitsBalance
         [World.PropLibrary.Chair.Name] = hits => hits.Chair,
         [World.PropLibrary.Bucket.Name] = hits => hits.Bucket,
         [World.PropLibrary.Urn.Name] = hits => hits.Urn,
-    };
+    }.ToFrozenDictionary();
 
     public int Barrel { get; init; } = 1;
 

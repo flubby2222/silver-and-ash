@@ -266,6 +266,84 @@ public class PropBreakingTests
         AssertNothingFloats(world);
     }
 
+    // The place is chosen when the fall begins; nobody looks again when the crate lands. Who has walked there by then
+    // ('G' ghoul, 'B' bat, '.' the player himself) is pushed aside: he stands free, was not thrown far, and the enemy still
+    // gets at the player. In the open and where the crate lands beside a wall with no room for a body in between.
+    [Theory]
+    [InlineData('.', 4)]
+    [InlineData('.', 7)]
+    [InlineData('G', 4)]
+    [InlineData('G', 7)]
+    [InlineData('B', 4)]
+    [InlineData('B', 7)]
+    public void Who_stands_where_the_crate_lands_is_pushed_aside_and_goes_on(char who, int column)
+    {
+        var landings = 0;
+        foreach (var x in new[] { -0.3f, -0.1f, 0f, 0.1f, 0.3f })
+        {
+            foreach (var z in new[] { -0.3f, -0.1f, 0f, 0.1f, 0.3f })
+            {
+                landings += LandOn(who, column, new Vector2(x, z)) ? 1 : 0;
+            }
+        }
+
+        Assert.True(landings >= 10, $"Only {landings} places under the crate were free to stand on.");
+    }
+
+    // One fall with a body `offset` from the middle of the landing place in the tick before it lands. False if the walls or
+    // the other crates leave no room to stand there.
+    private static bool LandOn(char who, int column, Vector2 offset)
+    {
+        var map = Room.Replace("#...P...#", "#" + new string('.', column - 1) + "P" + new string('.', 7 - column) + "#", StringComparison.Ordinal);
+        map = map[..10] + "#" + who + map[12..];
+        var (world, large, _, _) = BeforeTheStack(map, new Vector2((column * 2f) + 1f, Start.Y), Tough);
+        PhotoStudio.Face(world.Player, Middle(large));
+        var falling = Run(world, PlayerInput.None with { Shoot = true }, Second, () => world.Props.Any(piece => piece.Fall is not null))
+            .OfType<PropFalling>().Single().Fall;
+        RunTicks(world, PlayerInput.None, Second, () => world.Ticks == falling.LandTick - 1);
+
+        var enemy = world.Enemies.SingleOrDefault();
+        CylinderBody Body() => enemy?.Body ?? world.Player.Body;
+        bool Stuck(float slack) =>
+            CharacterCollision.Overlaps(world.Level, Body().Position, Body().Radius - slack, Body().Height);
+
+        var spot = new Vector3(falling.To.Centre.X + offset.X, 0f, falling.To.Centre.Y + offset.Y);
+        if (enemy is null)
+        {
+            world.Player.PlaceAt(spot);
+        }
+        else
+        {
+            enemy.PlaceAt(spot);
+        }
+
+        if (Stuck(0f))
+        {
+            return false;
+        }
+
+        world.Tick(PlayerInput.None);
+        Assert.Single(world.Events.OfType<PropLanded>());
+        Assert.True(Stuck(0f) || enemy is Bat, "The crate did not land on anybody - the test would prove nothing.");
+        RunTicks(world, PlayerInput.None, Second / 4);
+
+        Assert.False(Stuck(0.01f), $"Still in something at {Body().Position}, put at {spot}.");
+        Assert.True(FlatDistance(spot, Body().Position) < 2f, $"Thrown from {spot} to {Body().Position}.");
+        if (enemy is null)
+        {
+            var before = world.Player.Position;
+            RunTicks(world, PlayerInput.None with { Move = new Vector2(0f, -1f) }, Second);
+            Assert.True(FlatDistance(before, world.Player.Position) > 1f, $"The player cannot walk away from {before}.");
+        }
+        else
+        {
+            Assert.NotEmpty(Run(world, PlayerInput.None, 10 * Second, () => world.Player.Health < world.Player.MaxHealth || enemy.IsDead)
+                .OfType<PlayerHit>());
+        }
+
+        return true;
+    }
+
     // The blow goes north (+Z): the left of the one who struck is +X.
     [Theory]
     [InlineData("#########", 1f, 0f)]       // open: to the left
@@ -406,12 +484,15 @@ public class PropBreakingTests
     }
 
     // The stack of the level format (large and medium on the floor, small on the large one) ahead of the player.
-    private static (GameWorld World, Prop Large, Prop Medium, Prop Small) BeforeTheStack()
+    private static (GameWorld World, Prop Large, Prop Medium, Prop Small) BeforeTheStack() =>
+        BeforeTheStack(Room, Start, Balance.Default);
+
+    private static (GameWorld World, Prop Large, Prop Medium, Prop Small) BeforeTheStack(string map, Vector2 start, Balance balance)
     {
-        var large = new Prop(PropLibrary.LargeCrate, Start.X - 0.36f, Start.Y + 1.6f);
-        var medium = new Prop(PropLibrary.MediumCrate, Start.X + 0.34f, Start.Y + 1.63f);
-        var small = new Prop(PropLibrary.SmallCrate, Start.X - 0.38f, Start.Y + 1.57f, 0.7f);
-        return (WorldWith(Balance.Default, large, medium, small), large, medium, small);
+        var large = new Prop(PropLibrary.LargeCrate, start.X - 0.36f, start.Y + 1.6f);
+        var medium = new Prop(PropLibrary.MediumCrate, start.X + 0.34f, start.Y + 1.63f);
+        var small = new Prop(PropLibrary.SmallCrate, start.X - 0.38f, start.Y + 1.57f, 0.7f);
+        return (new GameWorld(LevelParser.Parse(map).WithProps([large, medium, small]), balance: balance), large, medium, small);
     }
 
     private static Vector3 Middle(Prop prop) => new(prop.Centre.X, (prop.Foot + prop.Top) / 2f, prop.Centre.Y);
