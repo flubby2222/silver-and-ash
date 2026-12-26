@@ -160,10 +160,13 @@ public class MapTravelTests
     private const string SeenHall = "#####\n#.P.#\n#...#\n#...#\n#...#\n#.G.#\n#####";
     private const string WalledHall = "#####\n#.P.#\n#...#\n#...#\n#####\n#.G.#\n#####";
 
-    private static GameWorld WithGhoul(string map)
+    private static GameWorld WithGhoul(string map) => PastTheStart(LevelParser.Parse(map));
+
+    // A teleporter on the start; the player walks off it, whoever waits in the hall.
+    private static GameWorld PastTheStart(Level level)
     {
         TeleporterPlan[] teleporters = [new(2, 1, 0, TeleporterSite.Start)];
-        var world = new GameWorld(LevelParser.Parse(map), 1, Balance.Default, teleporters: teleporters);
+        var world = new GameWorld(level, 1, Balance.Default, teleporters: teleporters);
         world.Tick(PlayerInput.None);   // unlocks the teleporter under the start
         Run(world, Forward, 120, () => world.TeleporterUnder(world.Player) is null);
         Assert.True(world.Teleporters[0].IsUnlocked);
@@ -183,6 +186,74 @@ public class MapTravelTests
 
         Assert.Equal(MapTravelBlock.None, seen.MapTravelBlockOf(seen.Player));
         AssertTravels(seen, 0);
+    }
+
+    // The ghoul's place in SeenHall, taken by a bat or a crypt warden.
+    private static GameWorld WithInTheGhoulsPlace(string kind) => PastTheStart(kind == "bat"
+        ? LevelParser.Parse(SeenHall.Replace('G', 'B'))
+        : LevelParser.Parse(SeenHall.Replace('G', '.')).WithEnemies([], [], null, [(2, 5)]));
+
+    [Theory]
+    [InlineData("bat")]
+    [InlineData("crypt warden")]
+    public void A_bat_or_a_crypt_warden_that_has_seen_the_player_holds_them_until_it_is_dead(string kind)
+    {
+        var seen = WithInTheGhoulsPlace(kind);
+        var enemy = Assert.Single(seen.Enemies);
+        Assert.Equal(kind == "bat" ? typeof(Bat) : typeof(CryptWarden), enemy.GetType());
+        Assert.Equal(MapTravelBlock.Hunted, seen.MapTravelBlockOf(seen.Player));
+        AssertRefused(() => WithInTheGhoulsPlace(kind), 0);
+
+        enemy.TakeDamage(10_000, []);
+
+        Assert.Equal(MapTravelBlock.None, seen.MapTravelBlockOf(seen.Player));
+        AssertTravels(seen, 0);
+    }
+
+    // Two rooms with a wall between them: one player in the upper one with the enemy, another in the lower one.
+    private const string TwoRooms = "#####\n#.P.#\n#...#\n#...#\n#####\n#...#\n#####";
+
+    // Co-op: a world holds one player today (GameWorld.Players), so this drives the enemy's own tick with two and asks it
+    // what the travel rule asks it.
+    [Theory]
+    [InlineData("ghoul")]
+    [InlineData("bat")]
+    [InlineData("crypt warden")]
+    public void An_enemy_after_another_player_is_not_after_this_one(string kind)
+    {
+        var level = LevelParser.Parse(TwoRooms);
+        var hunted = new Player(level, new Random(0), balance: Balance.Default);
+        var other = new Player(level, new Random(0), balance: Balance.Default);
+        other.PlaceAt(level.CellCenter(2, 5));
+        Player[] players = [other, hunted];
+        var at = level.CellCenter(2, 3);
+        IEnemy enemy;
+        switch (kind)
+        {
+            case "ghoul":
+                var ghoul = new Ghoul(1, at, -Vector3.UnitZ);
+                ghoul.Act(level, players, [], []);
+                enemy = ghoul;
+                break;
+            case "bat":
+                var bat = new Bat(1, at, new Random(1));
+                bat.Act(level, players, []);
+                enemy = bat;
+                break;
+            default:
+                var warden = new CryptWarden(1, at, -Vector3.UnitZ);
+                warden.Act(level, players, [], []);
+                enemy = warden;
+                break;
+        }
+
+        Assert.True(enemy.HasNoticed(hunted));
+        Assert.False(enemy.HasNoticed(other));
+
+        enemy.TakeDamage(1, []);   // hit by whoever: it keeps after the one it chose
+
+        Assert.True(enemy.HasNoticed(hunted));
+        Assert.False(enemy.HasNoticed(other));
     }
 
     [Fact]
@@ -255,6 +326,43 @@ public class MapTravelTests
         var sealedIn = Woken();
         Assert.Equal(MapTravelBlock.SealedRoom, sealedIn.MapTravelBlockOf(sealedIn.Player));
         AssertRefused(Woken, 1);
+    }
+
+    // From the antechamber a shot through the open boss door wakes Gorm without sealing anything, so only the hunt can
+    // refuse the journey - for a single player in a generated level the case where it matters.
+    [Fact]
+    public void Gorm_woken_by_a_shot_from_outside_holds_the_player_although_no_room_is_sealed()
+    {
+        static GameWorld Shot()
+        {
+            var world = BeforeGorm();
+            Run(world, PressF, 1);
+            Run(world, PlayerInput.None, 60);   // the door swings open
+            var gorm = world.Gorm!;
+            Assert.True(world.IsAsleep(gorm));
+            var aim = Vector3.Normalize(gorm.Body.Position + new Vector3(0f, gorm.Body.Height / 2f, 0f) - world.Player.EyePosition);
+            world.Player.Look(PlayerInput.None with
+            {
+                Look = new Vector2(
+                    -(MathF.Atan2(aim.X, aim.Z) - world.Player.View.YawRadians) / ControlSettings.MouseSensitivity,
+                    -(MathF.Asin(aim.Y) - world.Player.View.PitchRadians) / ControlSettings.MouseSensitivity),
+            });
+            Run(world, PlayerInput.None with { Shoot = true }, 1);
+            Run(world, PlayerInput.None, 1);
+            Assert.False(world.IsAsleep(gorm));
+            Assert.DoesNotContain(world.Rooms, room => room.IsSealed);
+            return world;
+        }
+
+        var shot = Shot();
+        Assert.Equal(TravelState.Ready, shot.MapTravelChoices(shot.Player).Single(choice => choice.Teleporter.Id == 1).State);
+        Assert.Equal(MapTravelBlock.Hunted, shot.MapTravelBlockOf(shot.Player));
+        AssertRefused(Shot, 1);
+
+        shot.Gorm!.TakeDamage(10_000, []);
+
+        Assert.Equal(MapTravelBlock.None, shot.MapTravelBlockOf(shot.Player));
+        AssertTravels(shot, 1);
     }
 
     // As in TeleporterTests: start room, door, a combat room with one ghoul, door, corridor. Teleporter 0 on the start,

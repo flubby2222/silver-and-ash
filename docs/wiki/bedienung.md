@@ -19,6 +19,7 @@ Tasten und Kommandozeile. Gelesen wurden die Eingabe- und Startdateien in `Silve
 | G | Ausrüstungsseite |
 | Tab | Kartenseite (nicht mit Alt) |
 | T | Reiseziel wählen, auf einem freigeschalteten Teleporter |
+| Pfeiltasten, D-Pad oder Klick; Enter, A, Doppelklick oder der Knopf darunter | auf der Kartenseite: freigeschalteten Teleporter wählen und hinreisen; B schließt die Karte ([Level](level.md)) |
 | Esc | Menü / Pause |
 | Alt + Eingabe | Vollbild |
 | N | Ton stumm |
