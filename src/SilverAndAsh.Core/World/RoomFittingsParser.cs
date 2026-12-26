@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Numerics;
-using SilverAndAsh.Core.Presentation;
 
 namespace SilverAndAsh.Core.World;
 
@@ -119,7 +118,7 @@ public static class RoomFittingsParser
     private static TextureVariant Variant(Words words, SurfaceKind kind)
     {
         var variant = words.Name<TextureVariant>($"variant of the {kind.ToString().ToLowerInvariant()}");
-        return SurfaceVariants.VariantsOf(kind).Contains(variant)
+        return TextureVariants.Of(kind).Contains(variant)
             ? variant
             : throw words.Problem($"There is no {kind.ToString().ToLowerInvariant()} {variant}.");
     }
@@ -229,7 +228,7 @@ public static class RoomFittingsParser
             throw words.Problem($"Unknown state '{state}' of a niche. Write 'lit' or nothing.");
         }
 
-        if (!WallNicheFillingLook.Fits(form, filling))
+        if (!WallNicheShape.Fits(form, filling))
         {
             throw words.Problem($"A niche of form {form} takes no {filling}.");
         }

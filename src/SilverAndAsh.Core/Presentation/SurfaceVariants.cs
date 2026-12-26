@@ -3,47 +3,6 @@ using SilverAndAsh.Core.World;
 namespace SilverAndAsh.Core.Presentation;
 
 /// <summary>
-/// One of the textures a kind of surface has (issue #244). A is the first one; B and C were added later, D to F with
-/// issue #891. Not every kind has all six: see <see cref="SurfaceVariants.VariantsOf"/>.
-/// </summary>
-public enum TextureVariant
-{
-    /// <summary>The first texture (e.g. catacomb_wall.png). Also what every surface falls back to.</summary>
-    A,
-
-    /// <summary>The second texture (e.g. catacomb_wall_b.png).</summary>
-    B,
-
-    /// <summary>The third texture (e.g. catacomb_wall_c.png). On the floor these are cobbles - see <see cref="SurfaceVariants"/>.</summary>
-    C,
-
-    /// <summary>The fourth texture (catacomb_wall_d.png: ashlar; catacomb_floor_d.png: square slabs; catacomb_ceiling_d.png: groin vault ribs).</summary>
-    D,
-
-    /// <summary>The fifth texture (catacomb_floor_e.png: polygonal slabs; catacomb_ceiling_e.png: long vault courses).</summary>
-    E,
-
-    /// <summary>The sixth texture (catacomb_ceiling_f.png: coffers). Ceilings only.</summary>
-    F,
-}
-
-/// <summary>The textures chosen for one room: one variant each for its walls, floor and ceiling.</summary>
-public readonly record struct RoomLook(TextureVariant Wall, TextureVariant Floor, TextureVariant Ceiling)
-{
-    /// <summary>Variant A everywhere - the look of hand-made levels and of cells that belong to no room.</summary>
-    public static RoomLook Plain => default;
-
-    /// <summary>The variant of surfaces of kind <paramref name="kind"/>.</summary>
-    public TextureVariant For(SurfaceKind kind) => kind switch
-    {
-        SurfaceKind.Floor => Floor,
-        SurfaceKind.Ceiling => Ceiling,
-        SurfaceKind.Wall => Wall,
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown kind of surface."),
-    };
-}
-
-/// <summary>
 /// Which texture variant each surface of a generated level shows (issue #244). The rule:
 /// <list type="bullet">
 /// <item>Each room picks one variant for its walls, one for its floor and one for its ceiling, independently, from the
@@ -171,19 +130,10 @@ public sealed class SurfaceVariants
     private static readonly TextureVariant[] FloorOrder = [TextureVariant.A, TextureVariant.B, TextureVariant.D, TextureVariant.E, TextureVariant.C];
     private static readonly TextureVariant[] CeilingOrder = [TextureVariant.A, TextureVariant.B, TextureVariant.C, TextureVariant.E, TextureVariant.D, TextureVariant.F];
 
-    private static readonly TextureVariant[] FloorAll = [.. FloorOrder.Order()];
-    private static readonly TextureVariant[] CeilingAll = [.. CeilingOrder.Order()];
-
     private const int OpenVariants = 4;
 
     /// <summary>The variants that exist for surfaces of kind <paramref name="kind"/>: walls A to D, floors A to E, ceilings A to F.</summary>
-    public static IReadOnlyList<TextureVariant> VariantsOf(SurfaceKind kind) => kind switch
-    {
-        SurfaceKind.Wall => WallOrder,
-        SurfaceKind.Floor => FloorAll,
-        SurfaceKind.Ceiling => CeilingAll,
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown kind of surface."),
-    };
+    public static IReadOnlyList<TextureVariant> VariantsOf(SurfaceKind kind) => TextureVariants.Of(kind);
 
     /// <summary>The variant of the surface of kind <paramref name="kind"/> seen from walkable cell (x, z).</summary>
     public TextureVariant At(int x, int z, SurfaceKind kind) =>

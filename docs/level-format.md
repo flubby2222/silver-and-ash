@@ -231,7 +231,7 @@ Neben einer Vorlage kann eine Datei gleichen Namens mit der Endung `.fittings` l
 | `soot`, `water` | x y z Seite Länge Breite | Ruß- und Wasserspur an einer Wand |
 
 - **Drehen und spiegeln** macht der Generator mit der Vorlage zusammen; die Datei beschreibt nur die Lage, in der die Vorlage gezeichnet ist.
-- **Schichten** (`moss`, `earth`, `damp`, `soot`, `water`) liegen nur auf Stein: auf Boden, Wand, Decke, Säulen, Nischen und allem, was mit `model` gesetzt ist, nie auf `prop` und `flame` (`SurfaceLayerLook`, Issue #1545). Je Zelle zählen höchstens 8 runde Flecken und 4 Streifen, die stärksten.
+- **Schichten** (`moss`, `earth`, `damp`, `soot`, `water`) liegen nur auf Stein: auf Boden, Wand, Decke, Säulen, Nischen und allem, was mit `model` gesetzt ist, nie auf `prop` und `flame` (`SurfaceLayerLook`, Issue #1545). **Eine Schicht liegt nur auf Flächen ihres eigenen Raums** und seiner Türen, auch wenn sie weiter reicht: nie im Raum hinter der Wand und nie in dessen Nischen. Je Zelle zählen höchstens 8 runde Flecken und 4 Streifen, die stärksten.
 - **Türen gehen vor:** Was in einer Tür, in ihrer Wand oder fest direkt vor ihr stünde, fällt mit seiner ganzen Gruppe weg. Bodenplatten und was ab 3,5 m Höhe hängt, bleiben.
 - **Fest** ist nur, was eine `body`-Zeile hat. Bis zur Stufenhöhe (0,4 m) steigt man darüber. Feste Ausstattung zerbricht nie.
 - **Zufall:** Es wird nichts gewürfelt, alle anderen Räume bleiben bei gleichem Seed gleich. Im Raum selbst fallen die zufälligen Wandstücke weg.

@@ -1,5 +1,4 @@
 using System.Numerics;
-using SilverAndAsh.Core.Presentation;
 
 namespace SilverAndAsh.Core.World;
 
@@ -134,7 +133,7 @@ public enum FittedModelKind
     /// <summary>A thing somebody brought: the layers leave it alone.</summary>
     Prop,
 
-    /// <summary>Flames: they shine themselves and move (<see cref="CandleFlame"/>).</summary>
+    /// <summary>Flames: they shine themselves and move.</summary>
     Flame,
 }
 

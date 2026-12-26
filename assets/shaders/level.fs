@@ -44,7 +44,7 @@ uniform float roomWrap;          // 0..1: how little the facing of the thing dra
 
 // Moss, earth, soot and water on the stone (issue #1545). Without any in the level (surfaceLayers 0) nothing of them runs.
 uniform int surfaceLayers;       // 1: the level has some
-uniform sampler2D layerCells;    // 4 texels per cell: (floor height, walls + 16 x columns, patches, streaks), 8 patch numbers, 4 streak numbers
+uniform sampler2D layerCells;    // 4 texels per cell: (floor height, walls + 16 x columns + 512 x sides of the room + 8192 x sides of others, patches, streaks), 8 patch numbers, 4 streak numbers
 uniform sampler2D layerSources;  // 2 texels per layer: (x, y, z, reach), (kind, strength, weight of height or width, side)
 
 // Picture variants (issue #234, decision record 0010). Variant 1 - the game as it is - has both switched off.
@@ -574,6 +574,19 @@ vec2 layerNear(vec2 local, int walls, int columns)
     return near;
 }
 
+// Metres to the nearest of the sides of a cell (bits: -x, +x, -z, +z).
+float layerSide(vec2 local, int sides)
+{
+    vec4 away = vec4(local.x, cellSize - local.x, local.y, cellSize - local.y);
+    float near = 9.0;
+    for (int k = 0; k < 4; k++)
+    {
+        near = (sides & (1 << k)) != 0 ? min(near, away[k]) : near;
+    }
+
+    return near;
+}
+
 // The stone of this pixel with what lies on it. The derivatives come from outside: they must be taken for every pixel.
 vec3 layered(vec3 stone, int ownJoint, vec3 dpx, vec3 dpy, vec2 tx, vec2 ty)
 {
@@ -597,6 +610,14 @@ vec3 layered(vec3 stone, int ownJoint, vec3 dpx, vec3 dpy, vec2 tx, vec2 ty)
     int patches = int(head.z);
     int streaks = int(head.w);
     if (patches + streaks == 0)
+    {
+        return stone;
+    }
+
+    // In a wall between two rooms the niche of the other one stays clean (SurfaceLayerGrid.Surroundings.IsOfAnother).
+    int others = int(head.y) >> 13;
+    vec2 local = before.xz - vec2(cell) * cellSize;
+    if (others != 0 && layerSide(local, others) < layerSide(local, (int(head.y) >> 9) & 15))
     {
         return stone;
     }
@@ -673,7 +694,7 @@ vec3 layered(vec3 stone, int ownJoint, vec3 dpx, vec3 dpy, vec2 tx, vec2 ty)
 
     texelAbove = middle.y - head.x;
     texelLedge = texelFloor && texelAbove > 0.08;
-    texelNear = layerNear(before.xz - vec2(cell) * cellSize, int(head.y) & 15, int(head.y) >> 4);
+    texelNear = layerNear(local, int(head.y) & 15, (int(head.y) >> 4) & 31);
     if (strength.y > 0.0)
     {
         colour = earthed(colour, strength.y, uv, rowUp, calm);

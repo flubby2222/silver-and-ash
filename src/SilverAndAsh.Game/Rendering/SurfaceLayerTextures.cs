@@ -8,8 +8,8 @@ namespace SilverAndAsh.Game.Rendering;
 /// <summary>
 /// The moss, earth, soot and water of a level for the level shader (issue #1545), in two textures on texture units of
 /// their own, like the lights (<see cref="RoomLightTextures"/>): what stands round each cell and which layers reach it
-/// (<see cref="SurfaceLayerGrid"/>), and the layers themselves. Nothing of it changes while a level stands, so it is made
-/// once per level.
+/// (<see cref="SurfaceLayerGrid"/>), and the layers themselves. Made anew for each new level - also when a column
+/// breaks in a fight, so it has to be quick.
 /// </summary>
 internal sealed unsafe class SurfaceLayerTextures : IDisposable
 {
@@ -68,9 +68,14 @@ internal sealed unsafe class SurfaceLayerTextures : IDisposable
         {
             for (var x = 0; x < grid.Width; x++)
             {
+                if (!grid.HasLayers(x, z))
+                {
+                    continue;
+                }
+
                 var texels = cells.AsSpan((z * width) + (x * TexelsPerCell), TexelsPerCell);
                 var (around, patches, streaks) = (grid.At(x, z), grid.PatchesAt(x, z), grid.StreaksAt(x, z));
-                texels[0] = new Vector4(around.Floor, around.Walls + (16 * around.Columns), patches.Count, streaks.Count);
+                texels[0] = new Vector4(around.Floor, around.Packed, patches.Count, streaks.Count);
                 Write(patches, texels[1..]);
                 Write(streaks, texels[(TexelsPerCell - 1)..]);
             }

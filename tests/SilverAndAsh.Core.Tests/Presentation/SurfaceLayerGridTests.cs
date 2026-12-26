@@ -118,6 +118,78 @@ public class SurfaceLayerGridTests
         Assert.Equal(default, grid.At(grid.Width, 0));
     }
 
+    // Three rooms round the walls (4, 1) and (4, 2): one on the left, one on the right, one below.
+    private static readonly Level Rooms = LevelParser.Parse("""
+        #########
+        #P..#...#
+        #...#...#
+        ####.####
+        #########
+        """);
+
+    private static readonly CellSet Left = new(from x in Enumerable.Range(1, 3) from z in Enumerable.Range(1, 2) select (x, z));
+    private static readonly CellSet Right = new(from x in Enumerable.Range(5, 3) from z in Enumerable.Range(1, 2) select (x, z));
+
+    [Fact]
+    public void A_layer_lies_only_on_the_stone_of_its_room()
+    {
+        SurfaceLayer[] wide = [Moss(8f, 4f, 9f), SurfaceLayer.OnWall(SurfaceLayerKind.Soot, new Vector3(8f, 1f, 3f), RoomSide.East, 2f, 3f)];
+        var free = SurfaceLayerGrid.Of(Rooms.WithLayers(wide));
+        var bound = SurfaceLayerGrid.Of(Rooms.WithLayers(wide.Select(layer => layer.Within(Left))));
+
+        // Unbound it goes through the wall; bound it stays on its floor and in the walls beside it, the same as before there.
+        Assert.True(free.HasLayers(5, 1) && free.HasLayers(4, 3) && free.StreaksAt(4, 2).Count > 0);
+        foreach (var (x, z) in Cells(bound))
+        {
+            var beside = Left.Contains(x - 1, z) || Left.Contains(x + 1, z) || Left.Contains(x, z - 1) || Left.Contains(x, z + 1);
+            var own = Left.Contains(x, z) || (Rooms[x, z].IsSolid && beside);
+            Assert.Equal(own ? free.PatchesAt(x, z) : [], bound.PatchesAt(x, z));
+            Assert.Equal(own ? free.StreaksAt(x, z) : [], bound.StreaksAt(x, z));
+        }
+    }
+
+    [Fact]
+    public void In_a_wall_between_two_rooms_only_the_near_half_is_of_the_room_of_the_layer()
+    {
+        var grid = SurfaceLayerGrid.Of(Rooms.WithLayers([Moss(8f, 4f, 9f).Within(Left)]));
+
+        var shared = grid.At(4, 1);
+        Assert.Equal((1, 2), (shared.OfRoom, shared.Others));
+        Assert.False(shared.IsOfAnother(new Vector2(0.7f, 1f)));
+        Assert.True(shared.IsOfAnother(new Vector2(1.3f, 1f)));
+
+        // Where a third room lies below, the nearest of all sides counts.
+        var corner = grid.At(4, 2);
+        Assert.Equal((1, 2 | 8), (corner.OfRoom, corner.Others));
+        Assert.False(corner.IsOfAnother(new Vector2(0.3f, 1.6f)));
+        Assert.True(corner.IsOfAnother(new Vector2(0.7f, 1.7f)));
+
+        // A wall that only this room looks at is all its own, and an open cell knows no sides.
+        Assert.Equal((2, 0), (grid.At(0, 1).OfRoom, grid.At(0, 1).Others));
+        Assert.False(grid.At(0, 1).IsOfAnother(new Vector2(0.1f, 1f)));
+        Assert.Equal((0, 0), (grid.At(3, 1).OfRoom, grid.At(3, 1).Others));
+    }
+
+    [Fact]
+    public void A_wall_between_two_rooms_with_layers_takes_none()
+    {
+        var grid = SurfaceLayerGrid.Of(Rooms.WithLayers([Moss(8f, 4f, 4f).Within(Left), Moss(10f, 4f, 4f).Within(Right)]));
+
+        Assert.Equal([0], grid.PatchesAt(3, 1));
+        Assert.Equal([1], grid.PatchesAt(5, 1));
+        Assert.False(grid.HasLayers(4, 1));
+        Assert.Equal([0], grid.PatchesAt(3, 0));
+    }
+
+    [Fact]
+    public void The_shader_gets_all_the_bits_in_one_number()
+    {
+        var packed = new SurfaceLayerGrid.Surroundings(0f, 5, 17, 9, 6).Packed;
+
+        Assert.Equal((5, 17, 9, 6), (packed & 15, (packed >> 4) & 31, (packed >> 9) & 15, packed >> 13));
+        Assert.Equal(packed, (int)(float)packed);
+    }
+
     private static IEnumerable<(int X, int Z)> Cells(SurfaceLayerGrid grid) =>
         from z in Enumerable.Range(0, grid.Depth) from x in Enumerable.Range(0, grid.Width) select (x, z);
 

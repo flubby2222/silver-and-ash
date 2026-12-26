@@ -103,4 +103,18 @@ public class SurfaceLayerTests
         Assert.Equal((Soot.Kind, Soot.Reach, Soot.Width, Soot.Strength), (soot.Kind, soot.Reach, soot.Width, soot.Strength));
         Assert.Null(Moss.MovedTo(Vector3.One, RoomSide.North).Side);
     }
+
+    [Fact]
+    public void A_layer_keeps_its_room_when_it_is_moved_and_the_same_cells_are_the_same_room()
+    {
+        var room = new CellSet([(1, 1), (2, 1)]);
+        var bound = Moss.Within(room);
+
+        Assert.Null(Moss.Room);
+        Assert.Same(room, bound.MovedTo(new Vector3(3f, 0f, 3f), null).Room);
+        Assert.Equal(Moss, bound.Within(null));
+        Assert.Equal(bound, Moss.Within(new CellSet([(2, 1), (1, 1)])));
+        Assert.NotEqual(bound, Moss.Within(new CellSet([(1, 1)])));
+        Assert.True(room.Contains(2, 1) && !room.Contains(1, 2));
+    }
 }

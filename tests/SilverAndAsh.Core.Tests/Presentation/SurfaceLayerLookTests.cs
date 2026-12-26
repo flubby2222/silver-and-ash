@@ -336,6 +336,12 @@ public class SurfaceLayerLookTests
         Has("floatlate=0.5*(1.0-layerReadiness(joint));returnsmoothstep(late-0.1,late+0.7,growth)*0.8;");
         Has("floatlate=0.35*(1.0-layerReadiness(joint));returnsmoothstep(late-0.15,late+0.45,growth)*0.85");
         Has("1.0-smoothstep(0.35,1.0,length((texelAt-place.xyz)*vec3(1.0,what.z,1.0))/place.w)");
+
+        // SurfaceLayerGrid.Surroundings: the bits of a cell, and the niche of another room.
+        Has("texelNear=layerNear(local,int(head.y)&15,(int(head.y)>>4)&31);");
+        Has("intothers=int(head.y)>>13;vec2local=before.xz-vec2(cell)*cellSize;");
+        Has("if(others!=0&&layerSide(local,others)<layerSide(local,(int(head.y)>>9)&15)){returnstone;}");
+        Has("vec4away=vec4(local.x,cellSize-local.x,local.y,cellSize-local.y);floatnear=9.0;for(intk=0;k<4;k++){near=(sides&(1<<k))!=0?min(near,away[k]):near;}returnnear;");
     }
 
     [Fact]

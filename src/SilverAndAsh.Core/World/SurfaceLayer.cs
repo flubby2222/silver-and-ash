@@ -70,6 +70,12 @@ public readonly record struct SurfaceLayer
     /// </summary>
     public float HeightWeight { get; }
 
+    /// <summary>
+    /// The open cells of the room it belongs to, its doors with them: it lies on their stone and on what is set into their
+    /// walls, never on that of a room behind a wall. Null: wherever it reaches.
+    /// </summary>
+    public CellSet? Room { get; private init; }
+
     /// <summary>True for the kinds that lie on a wall as a streak (<see cref="OnWall"/>), false for those round a place (<see cref="Round"/>).</summary>
     public static bool IsStreak(SurfaceLayerKind kind) => kind is SurfaceLayerKind.Soot or SurfaceLayerKind.Water;
 
@@ -102,7 +108,10 @@ public readonly record struct SurfaceLayer
     }
 
     /// <summary>The same patch at another place and, for a streak, on another side.</summary>
-    public SurfaceLayer MovedTo(Vector3 position, RoomSide? side) => new(Kind, position, Side is null ? null : side ?? Side, Reach, Width, Strength, HeightWeight);
+    public SurfaceLayer MovedTo(Vector3 position, RoomSide? side) => new(Kind, position, Side is null ? null : side ?? Side, Reach, Width, Strength, HeightWeight) { Room = Room };
+
+    /// <summary>The same patch, lying only in <paramref name="room"/> (<see cref="Room"/>), or wherever it reaches (null).</summary>
+    public SurfaceLayer Within(CellSet? room) => this with { Room = room };
 
     private static void Check(Vector3 position, float reach, float strength)
     {

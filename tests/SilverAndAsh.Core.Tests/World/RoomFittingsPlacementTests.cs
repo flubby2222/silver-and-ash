@@ -19,10 +19,7 @@ public class RoomFittingsPlacementTests
     private const float InJoint = 0.035f;
 
     private static readonly IReadOnlyList<RoomTemplate> Templates = RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms"));
-    private static readonly IReadOnlyList<RoomTemplate> PlainTemplates =
-        [.. Templates.Select(template => template.Fittings is null
-            ? template
-            : RoomTemplateParser.Parse(File.ReadAllText(RepositoryFiles.Find($"assets/rooms/{template.Name}")), template.Kind, template.Name))];
+    private static readonly IReadOnlyList<RoomTemplate> PlainTemplates = TestKit.WithoutFittings(Templates);
 
     // Whole levels, as the game builds them. Generating is the slow part, so once.
     private static readonly Lazy<GeneratedLevel[]> Levels = new(() =>
@@ -285,6 +282,7 @@ public class RoomFittingsPlacementTests
     [Fact]
     public void Fittings_change_nothing_of_the_other_rooms()
     {
+        var throughWalls = 0;
         for (var seed = 0; seed < 40; seed++)
         {
             var fitted = Levels.Value[seed];
@@ -305,6 +303,7 @@ public class RoomFittingsPlacementTests
             Assert.Equal(
                 WallTilePlacement.Place(plain).Where(tile => !inHall.Contains((tile.X, tile.Z))),
                 WallTilePlacement.Place(fitted).Where(tile => !inHall.Contains((tile.X, tile.Z))));
+            throughWalls += CheckLayersStayInTheHall(fitted, new CellSet([.. inHall, .. fitted.Doors.Where(door => door.Joins(hall.Index)).SelectMany(door => door.Cells)]), seed);
 
             var (before, after) = (SurfaceVariants.For(plain), SurfaceVariants.For(fitted));
             for (var x = 0; x < plain.Level.Width; x++)
@@ -319,6 +318,39 @@ public class RoomFittingsPlacementTests
                 }
             }
         }
+
+        Assert.True(throughWalls > 10, "In hardly any level a layer reaches as far as another room - the test would prove nothing.");
+    }
+
+    // No moss, earth, soot or water on the stone of another room, neither on its floor and faces nor in its niches in a wall
+    // it shares with the hall. Returns 1 if a layer would reach another room without that rule.
+    private static int CheckLayersStayInTheHall(GeneratedLevel generated, CellSet hall, int seed)
+    {
+        var level = generated.Level;
+        var grid = SurfaceLayerGrid.Of(level);
+        var unbound = SurfaceLayerGrid.Of(level.WithLayers(level.Layers().Select(layer => layer.Within(null))));
+        var throughWalls = 0;
+        for (var cell = 0; cell < grid.Width * grid.Depth; cell++)
+        {
+            var (x, z) = (cell % grid.Width, cell / grid.Width);
+            if (!level[x, z].IsSolid)
+            {
+                Assert.True(hall.Contains(x, z) || !grid.HasLayers(x, z), $"Seed {seed}: a layer of the hall lies in cell {x}/{z} of another room.");
+                throughWalls = !hall.Contains(x, z) && unbound.HasLayers(x, z) ? 1 : throughWalls;
+                continue;
+            }
+
+            foreach (var side in Enum.GetValues<RoomSide>().Where(_ => grid.HasLayers(x, z)))
+            {
+                // A hand's breadth behind the face this side shows to the cell before it.
+                var (nextX, nextZ) = WallTilePlacement.Behind(x, z, side);
+                var behind = new Vector2(Level.CellSize / 2f) + (new Vector2(nextX - x, nextZ - z) * ((Level.CellSize / 2f) - 0.1f));
+                Assert.True(level[nextX, nextZ].IsSolid || hall.Contains(nextX, nextZ) != grid.At(x, z).IsOfAnother(behind),
+                    $"Seed {seed}: whose the {side} side of the wall {x}/{z} is, is wrong.");
+            }
+        }
+
+        return throughWalls;
     }
 
     [Fact]
@@ -338,7 +370,8 @@ public class RoomFittingsPlacementTests
         Assert.True(rolledSomewhere, "No seed rolls a piece for the hall - the test would prove nothing.");
     }
 
-    // Six by six cells, the doorway of the preview is the first slot in the north wall.
+    // Six by six cells, the doorway of the preview is the first slot in the north wall: 6 to 8 m along it. The preview lays
+    // the room one cell into the rock, so everything stands 2 m further on in the level than in the lines.
     private const string Small = "###+##\n#....#\n#....#\n#....#\n#.GG.#\n######";
 
     [Fact]
@@ -371,6 +404,52 @@ public class RoomFittingsPlacementTests
         var level = Laid("model slab 7 0 3 0\nmodel slab 7 3 3 0");
 
         Assert.Equal(2, level.Fittings.Models.Count);
+    }
+
+    [Fact]
+    public void A_pillar_whose_foot_would_reach_into_a_doorway_is_left_out()
+    {
+        // A pillar is 0.625 m wide.
+        var level = Laid("pillar 5.6 2 north\npillar 5.8 2 north\npillar 7 2 north\npillar 8.4 2 north");
+
+        Assert.Equal([7.6f, 10.4f], level.Fittings.Pillars.Select(pillar => MathF.Round(pillar.Position.X, 3)));
+    }
+
+    [Fact]
+    public void A_niche_whose_frame_would_reach_into_a_doorway_or_a_corner_is_left_out()
+    {
+        // Before the doorway, beside it, in the corner - and in the middle of the wall opposite.
+        var level = Laid(
+            """
+            niche deep none 3 1 north
+            niche deep none 4 1 north
+            niche deep none 2 1 north
+            niche deep none 1 4 south
+            niche deep none 3 4 south
+            """);
+
+        Assert.Equal(new Vector3(9f, 0f, 12f), Assert.Single(level.Fittings.Niches).Position);
+        Assert.Equal((4, 5), Assert.Single(level.Level.WallCutouts) is var hole ? (hole.X, hole.Z) : default);
+    }
+
+    [Fact]
+    public void Soot_and_water_on_the_wall_of_a_doorway_are_left_out()
+    {
+        var level = Laid("soot 7 1 2 north 1.5 1\nwater 6.5 3 2 north 2 0.6\nsoot 5 1 2 north 1.5 1\nwater 9 3 2 north 2 0.6\nmoss 7 0 2 1.5 0.8");
+
+        // Moss lies round a place and may grow there.
+        Assert.Equal(
+            [(SurfaceLayerKind.Soot, 7f), (SurfaceLayerKind.Water, 11f), (SurfaceLayerKind.Moss, 9f)],
+            level.Level.Layers().Select(layer => (layer.Kind, layer.Position.X)));
+    }
+
+    [Fact]
+    public void A_model_set_into_the_wall_that_is_gone_at_a_door_is_left_out()
+    {
+        // The first two belong to the wall of the doorway and of the field beside it; the third lies on the floor before it.
+        var level = Laid("model slab 7 1 2 0\nmodel slab 5 1 2 0\nmodel slab 7 0 2.25 0");
+
+        Assert.Equal([new Vector3(7f, 1f, 4f), new Vector3(9f, 0f, 4.25f)], level.Fittings.Models.Select(model => model.Position));
     }
 
     [Fact]

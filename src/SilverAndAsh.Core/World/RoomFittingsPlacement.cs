@@ -1,7 +1,6 @@
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Physics;
-using SilverAndAsh.Core.Presentation;
 
 namespace SilverAndAsh.Core.World;
 
@@ -105,6 +104,7 @@ public static class RoomFittingsPlacement
         }
 
         var doors = generated.Doors.Where(door => door.Joins(room.Index)).SelectMany(door => door.Cells).ToHashSet();
+        var cells = new CellSet([.. room.FloorCells, .. doors]);
         var wall = inLevel.Looks.Count > 0 ? inLevel.Looks[0].Look.Wall : TextureVariant.A;
         foreach (var group in inLevel.Groups)
         {
@@ -113,7 +113,7 @@ public static class RoomFittingsPlacement
             {
                 foreach (var piece in here.Pieces)
                 {
-                    placed.Add(level, wall, piece);
+                    placed.Add(level, wall, cells, piece);
                 }
             }
         }
@@ -143,7 +143,7 @@ public static class RoomFittingsPlacement
         FittedTile tile => IsWall(level, tile.X, tile.Z, tile.Side),
         FittedHole hole => IsWall(level, hole.X, hole.Z, hole.Side),
         FittedNiche niche => IsWall(level, niche.X, niche.Z, niche.Side) && NicheFits(level, niche),
-        FittedPillar pillar => doors.All(door => Distance(Ground(door), pillar.Position) >= WallPillarLook.Width / 2f),
+        FittedPillar pillar => doors.All(door => Distance(Ground(door), pillar.Position) >= WallPillarShape.Width / 2f),
         FittedModel model => model.Position.Y >= DoorHeight || doors.All(door => IsClear(level, door, model)),
         FittedLight light => light.Position.Y >= DoorHeight || doors.All(door => !Holds(ground: InFront(level, door), light.Position)),
         FittedLayer { Layer: { Side: not null } layer } => doors.All(door => Distance(Ground(door), layer.Position) > AtWall),
@@ -231,7 +231,7 @@ public static class RoomFittingsPlacement
         public bool HasAny =>
             Tiles.Count + Niches.Count + Pillars.Count + Models.Count + Holes.Count + Lights.Count + Layers.Count > 0;
 
-        public void Add(Level level, TextureVariant wall, Fitting piece)
+        public void Add(Level level, TextureVariant wall, CellSet room, Fitting piece)
         {
             switch (piece)
             {
@@ -254,16 +254,16 @@ public static class RoomFittingsPlacement
                     Lights.Add(light);
                     break;
                 case FittedLayer layer:
-                    Layers.Add(layer.Layer);
+                    Layers.Add(layer.Layer.Within(room));
                     break;
             }
         }
 
         private void AddNiche(Level level, TextureVariant wall, FittedNiche niche)
         {
-            var (position, facing, size) = WallNicheLook.Place(level, niche.X, niche.Z, niche.Side);
+            var (position, facing, size) = WallNicheShape.Place(level, niche.X, niche.Z, niche.Side);
             Niches.Add(new ExhibitWallNiche(wall, size, position, facing) { Form = niche.Form, Filling = niche.Filling });
-            if (WallNicheLook.Cutout(niche.Form, niche.X, niche.Z, niche.Side) is { } hole)
+            if (WallNicheShape.Cutout(niche.Form, niche.X, niche.Z, niche.Side) is { } hole)
             {
                 Holes.Add(hole);
             }
