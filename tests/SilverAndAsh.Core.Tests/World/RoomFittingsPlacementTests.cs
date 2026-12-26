@@ -457,20 +457,35 @@ public class RoomFittingsPlacementTests
 
     [Theory]
     [MemberData(nameof(Ways))]
-    public void Every_layer_of_the_hall_counts_in_the_cell_it_lies_in(bool mirrored, int turns)
+    public void No_cell_of_the_hall_is_too_full_for_a_layer_that_reaches_it(bool mirrored, int turns)
     {
-        // The picture takes only so many layers per cell (SurfaceLayerGrid): one too many, and a stain would be missing.
+        // The picture takes only so many layers per cell (SurfaceLayerGrid) and lets the weakest go: a stain would end at
+        // the edge of a cell. So each layer must reach the same cells among the others as it does alone.
         var level = HallLying(mirrored, turns).Level;
-        var grid = SurfaceLayerGrid.Of(level);
-        var gorm = level.BossPositions.Single();
+        var all = SurfaceLayerGrid.Of(level);
+        var fullest = 0;
 
-        Assert.All(grid.Layers.Select((layer, number) => (layer, number)), each =>
+        for (var number = 0; number < all.Layers.Count; number++)
         {
-            // A place on a wall face or in a corner lies in the cell before it.
-            var toward = Vector3.Normalize((gorm - each.layer.Position) with { Y = 0f });
-            var (x, z) = Level.ToGrid(each.layer.Position.X + (toward.X * 0.02f), each.layer.Position.Z + (toward.Z * 0.02f));
-            Assert.Contains(each.number, SurfaceLayer.IsStreak(each.layer.Kind) ? grid.StreaksAt(x, z) : grid.PatchesAt(x, z));
-        });
+            var layer = all.Layers[number];
+            var alone = SurfaceLayerGrid.Of(level.WithLayers([layer]));
+            var reached = 0;
+            for (var cell = 0; cell < all.Width * all.Depth; cell++)
+            {
+                var (x, z) = (cell % all.Width, cell / all.Width);
+                if (alone.PatchesAt(x, z).Count + alone.StreaksAt(x, z).Count > 0)
+                {
+                    var there = SurfaceLayer.IsStreak(layer.Kind) ? all.StreaksAt(x, z) : all.PatchesAt(x, z);
+                    Assert.True(there.Contains(number), $"{layer} is left out in cell {x}/{z}.");
+                    fullest = Math.Max(fullest, there.Count);
+                    reached++;
+                }
+            }
+
+            Assert.True(reached > 0, $"{layer} reaches no cell.");
+        }
+
+        Assert.True(fullest > 1, "No cell holds two layers - the test would prove nothing.");
     }
 
     // ---- Helpers ------------------------------------------------------------------------------------------------------
