@@ -15,7 +15,7 @@ public static class StoneJoints
     /// <summary>A joint running up and down: darker than the stone left or right.</summary>
     public const int Steep = 2;
 
-    /// <summary>Not a joint, but right beside one.</summary>
+    /// <summary>Right beside a joint (a texel of a joint mostly has it too).</summary>
     public const int Beside = 4;
 
     /// <summary>Within the reach of a thick clump round a joint: one texel above it, two below, two to a side.</summary>

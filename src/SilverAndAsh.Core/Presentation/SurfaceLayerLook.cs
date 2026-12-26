@@ -249,8 +249,34 @@ public static class SurfaceLayerLook
                 && SurfaceNoise.Hash((texel.X + 4096) / 2, (texel.Y + up + 4096) / 2, texel.Plane, 23) < 0.16f * Math.Clamp(growth + 0.5f, 0f, 1f));
     }
 
-    /// <summary>How much of the stone a layer of this growth covers on average: its even patch from afar.</summary>
-    public static float Covered(float growth) => SmoothStep(-0.05f, 1.2f, growth) * 0.85f;
+    /// <summary>
+    /// How readily a texel with the number <paramref name="joint"/> is overgrown, seen from afar: 1 in the band of a joint
+    /// (wide enough not to shimmer), a half beside the joints that run up a wall, 0 on the stones.
+    /// </summary>
+    public static float Readiness(bool isFloor, int joint)
+    {
+        const int Any = StoneJoints.Steep | StoneJoints.Beside;
+        var hang = joint / StoneJoints.HangUnit;
+        var band = (joint & StoneJoints.Level) != 0 || hang is 1 or 2 || (isFloor && (joint & Any) != 0);
+        return band ? 1f : (joint & Any) != 0 ? 0.5f : 0f;
+    }
+
+    /// <summary>
+    /// How much of the stone moss covers on average (0..1), for the calm picture from afar: the joints fill long before the
+    /// stones, so it still reads as moss and not as a green haze.
+    /// </summary>
+    public static float MossCovered(SurfaceTexel texel, float growth, int joint)
+    {
+        var late = 0.5f * (1f - Readiness(texel.IsFloor, joint));
+        return SmoothStep(late - 0.1f, late + 0.7f, growth) * 0.8f;
+    }
+
+    /// <summary>How much of the stone earth covers on average; on a wall only its foot.</summary>
+    public static float EarthCovered(SurfaceTexel texel, float growth, int joint)
+    {
+        var late = 0.35f * (1f - Readiness(texel.IsFloor, joint));
+        return SmoothStep(late - 0.15f, late + 0.45f, growth) * 0.85f * (texel.IsWall ? 1f - SmoothStep(0.1f, 0.5f, texel.AboveFloor) : 1f);
+    }
 
     private static float SmoothStep(float from, float to, float value)
     {

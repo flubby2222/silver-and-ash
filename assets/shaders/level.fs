@@ -398,9 +398,27 @@ bool layerEarth(int up, float growth, int joint, float pile)
             && layerHash(ivec3((texelCell.x + 4096) / 2, (texelCell.y + up + 4096) / 2, texelPlane), 23) < 0.16 * clamp(growth + 0.5, 0.0, 1.0));
 }
 
-float layerCovered(float growth)
+// How readily a texel is overgrown, seen from afar (SurfaceLayerLook.Readiness): 1 in the band of a joint - wide enough
+// not to shimmer -, a half beside the joints that run up a wall, 0 on the stones.
+float layerReadiness(int joint)
 {
-    return smoothstep(-0.05, 1.2, growth) * 0.85;
+    int hang = joint / 16;
+    bool band = (joint & 1) != 0 || (hang > 0 && hang <= 2) || (texelFloor && (joint & 6) != 0);
+    return band ? 1.0 : ((joint & 6) != 0 ? 0.5 : 0.0);
+}
+
+// How much of the stone moss covers there (SurfaceLayerLook.MossCovered): the joints fill long before the stones.
+float layerMossCovered(float growth, int joint)
+{
+    float late = 0.5 * (1.0 - layerReadiness(joint));
+    return smoothstep(late - 0.1, late + 0.7, growth) * 0.8;
+}
+
+// And earth (SurfaceLayerLook.EarthCovered); on a wall only its foot.
+float layerEarthCovered(float growth, int joint)
+{
+    float late = 0.35 * (1.0 - layerReadiness(joint));
+    return smoothstep(late - 0.15, late + 0.45, growth) * 0.85 * (texelWall ? 1.0 - smoothstep(0.1, 0.5, texelAbove) : 1.0);
 }
 
 // The number of the stone "up" rows above in its texture (StoneJoints), turned to the way the texture lies.
@@ -429,7 +447,8 @@ vec3 earthed(vec3 stone, float strength, vec2 uv, vec2 rowUp, float calm)
     }
 
     // The even patch from afar.
-    vec3 patched = mix(stone, earthRow[3] / 255.0, layerCovered(growth) * (texelWall ? 1.0 - smoothstep(0.1, 0.5, texelAbove) : 1.0));
+    int joint = layerJoint(uv, rowUp, 0);
+    vec3 patched = mix(stone, earthRow[3] / 255.0, layerEarthCovered(growth, joint));
     if (calm >= 1.0)
     {
         return patched;
@@ -441,7 +460,7 @@ vec3 earthed(vec3 stone, float strength, vec2 uv, vec2 rowUp, float calm)
         : (max(0.0, growth + 0.55) * 0.17 + max(0.0, growth + 0.1) * 0.2 + corner * corner * 0.3 * clamp(growth + 0.8, 0.0, 1.0))
             * (0.35 + 1.3 * layerNoise(vec3(texelAt.x, 0.0, texelAt.z) / 0.35, 22));
     vec3 colour = stone;
-    if (layerEarth(0, growth, layerJoint(uv, rowUp, 0), pile))
+    if (layerEarth(0, growth, joint, pile))
     {
         float clump = layerHash(ivec3((texelCell + 4096) / 3, texelPlane), 33);
         int shade = clump < 0.22 ? 2 : (clump > 0.83 ? 4 : 3);
@@ -479,17 +498,18 @@ vec3 mossed(vec3 stone, float strength, vec2 uv, vec2 rowUp, float calm)
     growth += texelWall
         ? 0.55 * (1.0 - smoothstep(0.0, 1.0, texelAbove)) + 0.3 * clamp(1.0 - texelNear.y / 0.5, 0.0, 1.0)
         : 0.4 * clamp(1.0 - texelNear.x / 0.6, 0.0, 1.0) + (texelLedge ? 0.35 : 0.0);
-    vec3 patched = mix(stone, mossRow[2] / 255.0, layerCovered(growth) * 0.8);
-    if (calm >= 1.0 || growth < -0.07)
+    int joint = layerJoint(uv, rowUp, 0);
+    vec3 patched = mix(stone, mossRow[2] / 255.0, layerMossCovered(growth, joint));
+    if (calm >= 1.0)
     {
-        return patched;    // nothing grows below this: the push of the dots is smaller
+        return patched;
     }
 
     float foot = texelWall && texelAbove < 1.0 ? (0.02 + 0.2 * growth) * (0.3 + 1.4 * layerNoise(texelAt / 0.11, 5)) : -1.0;
     float tuft = layerNoise(texelAt / 0.13, 6) - 0.5;
     bool above = layerMoss(1, growth, layerJoint(uv, rowUp, 1), foot, tuft);
     vec3 colour = stone;
-    if (layerMoss(0, growth, layerJoint(uv, rowUp, 0), foot, tuft))
+    if (layerMoss(0, growth, joint, foot, tuft))
     {
         float clump = layerHash(ivec3((texelCell + 4096) / 2, texelPlane), 41);
         int shade = clump < 0.28 ? 1 : (clump > 0.74 ? 3 : 2);
