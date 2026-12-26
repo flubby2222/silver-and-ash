@@ -165,6 +165,34 @@ public class RoomFittingsWaysTests
         }
     }
 
+    [Fact]
+    public void An_enemy_goes_round_solid_pieces_in_the_middle_of_a_room_as_round_props()
+    {
+        // Three slabs as high as a man in a U between the ghoul and the player, once of the fittings and once as props.
+        const string Room = "####+####\n#.......#\n#.......#\n#.......#\n#.......#\n#.......#\n#..GG...#\n#.......#\n#########";
+        const string Pieces = "body slab box -1.9 -0.4 1.9 0.4 0 1.9\nmodel slab 9 0 9 0\nmodel slab 7 0 7 90\nmodel slab 11 0 7 90";
+        var template = RoomTemplateParser.Parse(Room, RoomKind.Combat, "combat/test.txt");
+        var bare = new RoomPreview(template).Build(1, Balance.Default);
+        var fitted = new RoomPreview(template.WithFittings(RoomFittingsParser.Parse(Pieces, "combat/test.fittings", template, _ => true)))
+            .Build(1, Balance.Default);
+        var solids = fitted.Level.Solids.OfType<FittingSolid>().Select(solid => solid.Shape).ToList();
+        Assert.Equal(3, solids.Count);
+
+        var player = new Vector3(11f, 0f, 14.5f);
+        var ghoul = new Vector3(11f, 0f, 7f);
+        var byFittings = Fight(fitted, player, "ghoul", ghoul, Tough);
+        var byProps = Fight(bare with { Level = bare.Level.WithProps(solids) }, player, "ghoul", ghoul, Tough);
+        var health = byFittings.Player.Health;
+        for (var tick = 0; tick < 15 * Second; tick++)
+        {
+            byFittings.Tick(PlayerInput.None);
+            byProps.Tick(PlayerInput.None);
+            Assert.True(Vector3.Distance(Feet(byProps), Feet(byFittings)) < 0.001f, $"Tick {tick}: {Feet(byProps)} round props, {Feet(byFittings)} round fittings.");
+        }
+
+        Assert.True(byFittings.Player.Health < health, $"The ghoul is stuck at {Feet(byFittings)}.");
+    }
+
     // ---- Helpers ------------------------------------------------------------------------------------------------------
 
     /// <summary>Where a player can stand right at a solid piece: at the middle of its sides and at its corners.</summary>
