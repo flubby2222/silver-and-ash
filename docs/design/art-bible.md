@@ -610,7 +610,8 @@ Vorlage ist die angenommene Probe zu Gorms Halle (#1585). Der Level-Shader zeich
 **Nachlade-Schleier und Skillpunkt-Schein (Issue #389, nach dem Spieltest vom 18.11.2026):**
 
 - **Schleier nur im Waffenfenster (Urteil des Menschen):** Der dunkle Schleier beim Nachladen liegt nur auf dem dunklen Grund innerhalb des Silberrahmens, nie auf dem Rahmen oder darüber hinaus. Zu Beginn deckt er den ganzen Grund.
-- **Schleier wandert von links nach rechts (Urteil des Menschen):** Die helle Vorderkante ist die linke Spalte des Schleiers und wandert mit dem Nachladen nach rechts; links wird das Waffenbild frei, rechts bleibt der Rest bedeckt. Rechnung: `HudLayout.ReloadVeil` (Core).
+- **Schleier wandert von links nach rechts (Urteil des Menschen):** Die Vorderkante wandert mit dem Nachladen nach rechts; links wird das Waffenbild frei, rechts bleibt der Rest bedeckt. Rechnung: `HudLayout.ReloadVeil` (Core).
+- **Form der Nische mit Silberschiene (Issue #1712, Urteil des Menschen vom 26.12.2026: „A“):** Der Schleier hat die spitze Form des dunklen Nischengrunds, bis in den Bogen und nie über den Rahmen (die Form liest `HudNiche` aus dem Atlasbild). Die Vorderkante ist eine Silberschiene: eine dunkle Linie, davor helles und mittleres Silber, je eine Spalte. Ist die Waffe bereit, ist der Schleier weg; nichts blitzt nach. Nicht gewählt: das Lanzettfenster (B, empfohlen war B).
 - **Skillpunkt-Schein dezent (Urteil des Menschen: „zu übertrieben“):** Der goldene Schein am Bildrand bleibt Gold (Messing 5), kein Rot. **Vorläufig (Leitung, bis zum nächsten Spieltest):** halbe Stärke (`SkillPointStrength` 0,5) und halbes Band (`SkillPointBand` 6 % der Bildhöhe statt 12 %), in `ScreenEffects` (Core). Regel: Der Schein setzt auch zu Beginn weniger Pixel als der rote Rand bei wenig Leben an seiner schwächsten Stelle.
 - Fotos vorher/nachher bei 854 × 480: `design/proben/grafik/effekte-389/`.
 
@@ -618,6 +619,7 @@ Vorlage ist die angenommene Probe zu Gorms Halle (#1585). Der Level-Shader zeich
 
 - **Eine Lanze in der Bildmitte:** an beiden Enden spitz, Silberfassung, rotes Bleiglas wie beim Lebensbalken des Spielers. **Der Name steht darunter**, nicht im Rahmen.
 - **Die Breite folgt dem Platz** zwischen Spielerbalken und rechter Anzeige: 252 bis 360 Spalten (338 bei 854 × 480), Oberkante in Zeile 11. Die Mitte geht vor der Breite.
+- **Solange Gorm lebt, zeigt der Balken mindestens 12 Spalten Rot** (`HudLayout.BossLeastLit`); sonst steckte der Rest hinter der linken Spitze und der Balken sähe leer aus.
 - **Viertel als Kerben mit Nieten** oben und unten. Das gilt nur für den Boss; der Balken des Spielers bleibt ohne Markierung.
 - **Frisch Verlorenes steht 0,35 s hell und läuft in 0,25 s nach** (vorläufig, wird mit dem Film abgenommen). Beim Tod verschwindet der Balken sofort.
 - **Nicht gewählt:** Fassung B mit Gitterhelm und Ketten (empfohlen war B). Einschätzung des Designers, kein Urteil: Am Kampfbalken zählt die ruhige, breite Form mehr als figürlicher Zierrat.
