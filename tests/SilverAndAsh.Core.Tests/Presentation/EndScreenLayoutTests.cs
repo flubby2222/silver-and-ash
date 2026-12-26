@@ -5,7 +5,7 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 /// <summary>
 /// Where the end screen puts its heading, its numbers and its buttons (issues #1436, #1438, #1461): as before wherever
 /// that fits, and closed up in a low window, so "New run" and "Title" are both inside it. In a window at 16:9 and wider
-/// with fewer than 457 rows even that is not enough, and the screen stands as before.
+/// with fewer than 457 rows even that is not enough for all eleven lines: the list turns above the buttons (issue #1690).
 /// </summary>
 public class EndScreenLayoutTests
 {
@@ -17,7 +17,6 @@ public class EndScreenLayoutTests
     private static readonly int HeadingLetters = 7 * PixelFont.ScaleFor(EndScreenLayout.TitleSize);
 
     [Theory]
-    [InlineData(640, 360, 45, 145, 527)]
     [InlineData(1280, 720, 90, 190, 572)]
     [InlineData(1366, 768, 96, 196, 578)]
     [InlineData(1920, 1080, 135, 235, 617)]
@@ -104,14 +103,16 @@ public class EndScreenLayoutTests
     }
 
     // Issue #1461: under 646 rows the gaps alone are not enough in a wide window, so the numbers stand closer together too.
-    // Under 457 rows even that does not fit (as at 640x360), and nothing moves.
+    // Under 457 rows even that does not fit (as at 640x360): the heading stays and the list turns above the buttons, which
+    // are inside the window (issue #1690; before, they stood below it).
     [Theory]
     [InlineData(813, 457, 45, 129, 18, 343)]
     [InlineData(854, 480, 48, 132, 18, 346)]
     [InlineData(960, 540, 54, 138, 23, 407)]
     [InlineData(1280, 600, 60, 144, 28, 468)]
     [InlineData(1147, 645, 64, 148, 31, 505)]
-    [InlineData(811, 456, 57, 157, 32, 539)]
+    [InlineData(811, 456, 57, 141, 18, 319)]
+    [InlineData(640, 360, 45, 129, 18, 217)]
     public void A_low_wide_window_stands_the_numbers_closer_together_down_to_457_rows(
         int width, int height, int heading, int statsTop, int lineHeight, int newRun)
     {

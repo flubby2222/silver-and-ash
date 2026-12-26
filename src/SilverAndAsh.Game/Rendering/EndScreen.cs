@@ -1,6 +1,7 @@
 using Raylib_cs;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Game.Input;
 
 namespace SilverAndAsh.Game.Rendering;
 
@@ -23,8 +24,23 @@ internal static class EndScreen
     private static EndScreenPlacement Place(RunSummary summary) =>
         EndScreenLayout.For(Raylib.GetScreenWidth(), Raylib.GetScreenHeight(), EndScreenRows.For(summary).Count);
 
-    /// <summary>The chosen button this frame (<see cref="NewRun"/>, <see cref="Title"/>) or -1.</summary>
-    public static int Update(MenuView menu, RunSummary summary) => menu.Update(Place(summary).Buttons, out _);
+    /// <summary>
+    /// The chosen button this frame (<see cref="NewRun"/>, <see cref="Title"/>) or -1. Where the numbers do not all fit,
+    /// the wheel over them and Up/Down turn the list, and Left/Right move between the buttons (issue #1690).
+    /// </summary>
+    public static int Update(MenuView menu, RunSummary summary)
+    {
+        var place = Place(summary);
+        var lines = EndScreenRows.For(summary).Count;
+        menu.Sideways = place.RowsShown < lines;
+        var keys = !menu.Sideways ? 0
+            : (Controls.IsKeyPressed(KeyboardKey.Down) ? 1 : 0) - (Controls.IsKeyPressed(KeyboardKey.Up) ? 1 : 0);
+        menu.Turn(
+            EndScreenLayout.Turn(place, Raylib.GetScreenWidth(), lines, menu.FirstRow, Controls.GetMousePosition(),
+                Controls.GetMouseWheelMove(), keys),
+            menu.Selected);
+        return menu.Update(place.Buttons, out _);
+    }
 
     public static void Draw(MenuView menu, RunSummary summary)
     {
@@ -35,7 +51,9 @@ internal static class EndScreen
 
         var centre = Raylib.GetScreenWidth() / 2;
         var y = place.StatsTop;
-        foreach (var row in EndScreenRows.For(summary))
+        var rows = EndScreenRows.For(summary);
+        var first = InventoryItems.First(menu.FirstRow, rows.Count, place.RowsShown);
+        foreach (var row in rows.Skip(first).Take(place.RowsShown))
         {
             foreach (var cell in row)
             {
@@ -47,6 +65,7 @@ internal static class EndScreen
             y += place.LineHeight;
         }
 
+        MenuArt.DrawScrollBar(EndScreenLayout.ScrollBar(place, Raylib.GetScreenWidth(), rows.Count, first));
         menu.Draw(Items, place.Buttons);
     }
 }
