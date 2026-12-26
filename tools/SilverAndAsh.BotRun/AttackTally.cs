@@ -16,20 +16,23 @@ internal readonly record struct AttackCount(int Announced, int Hit)
 /// </summary>
 internal sealed class AttackTally : IEquatable<AttackTally>
 {
-    // One line per kind of attack: a new one is a new line here. The order is the order of the output.
-    private static readonly (string Name, Func<GameEvent, bool> Announces, Func<GameEvent, bool> Hits)[] Kinds =
+    // One line per kind of attack: a new one is a new line here. The order is the order of the output. Hits is null for
+    // Gorm's chain alone: its own event comes only when the swing is over (see Add).
+    private static readonly (string Name, Func<GameEvent, bool> Announces, Func<GameEvent, bool>? Hits)[] Kinds =
     [
         ("ghoul", e => e is GhoulWindUp, e => e is GhoulStruck { Hit: true }),
         ("bat dive", e => e is BatScreeched, e => e is BatBit),
         ("bat spit", e => e is BatSpitWindUp, e => e is ProjectileHitPlayer),
         ("warden swing", e => e is CryptWardenWindUp, e => e is CryptWardenStruck { Hit: true }),
         ("warden ring", e => e is CryptWardenRingWindUp, e => e is CryptWardenRingReleased { PlayersHit: > 0 }),
-        ("Gorm swing", e => e is GormWindUp { Attack: GormAttack.Swing }, e => e is GormSwung { Hit: true }),
+        ("Gorm swing", e => e is GormWindUp { Attack: GormAttack.Swing }, null),
         ("Gorm wave", e => e is GormWindUp { Attack: GormAttack.Hammer } or GormChargeCrashed, e => e is ShockwaveHit),
         ("Gorm charge", e => e is GormChargeStarted, e => e is GormChargeHit),
         ("Gorm hook", e => e is GormWindUp { Attack: GormAttack.Throw }, e => e is HookHit),
         ("Gorm stone", e => e is StoneFalling, e => e is StoneHit),
     ];
+
+    private static readonly int Chain = Array.FindIndex(Kinds, kind => kind.Hits is null);
 
     private readonly AttackCount[] _counts = new AttackCount[Kinds.Length];
 
@@ -39,16 +42,32 @@ internal sealed class AttackTally : IEquatable<AttackTally>
     /// <summary>The counts of one kind by its name.</summary>
     public AttackCount Of(string name) => _counts[Array.FindIndex(Kinds, kind => kind.Name == name)];
 
-    /// <summary>One tick.</summary>
-    public void Add(IReadOnlyList<GameEvent> events)
+    /// <summary>The tick <paramref name="world"/> has just played.</summary>
+    public void Add(GameWorld world) => Add(world.Events, world.Gorm is { State: GormState.Swinging });
+
+    /// <summary>
+    /// One tick. <paramref name="gormSwinging"/>: Gorm's chain is in the air. The game reports its hit
+    /// (<see cref="GormSwung"/>) only when the swing is over, which a fight that ends with that hit never reaches: so a
+    /// <see cref="PlayerHit"/> that no other kind explains is the chain's, counted in the tick it hurts.
+    /// </summary>
+    public void Add(IReadOnlyList<GameEvent> events, bool gormSwinging = false)
     {
+        var unexplained = 0;
         foreach (var gameEvent in events)
         {
+            unexplained += gameEvent is PlayerHit ? 1 : 0;
             for (var i = 0; i < Kinds.Length; i++)
             {
-                _counts[i] = _counts[i].With(new AttackCount(
-                    Kinds[i].Announces(gameEvent) ? 1 : 0, Kinds[i].Hits(gameEvent) ? 1 : 0));
+                var hit = Kinds[i].Hits?.Invoke(gameEvent) == true ? 1 : 0;
+                unexplained -= hit;
+                _counts[i] = _counts[i].With(new AttackCount(Kinds[i].Announces(gameEvent) ? 1 : 0, hit));
             }
+        }
+
+        // The last tick of a swing has left that state already, but brings GormSwung.
+        if (unexplained > 0 && (gormSwinging || events.Any(each => each is GormSwung { Hit: true })))
+        {
+            _counts[Chain] = _counts[Chain].With(new AttackCount(0, unexplained));
         }
     }
 

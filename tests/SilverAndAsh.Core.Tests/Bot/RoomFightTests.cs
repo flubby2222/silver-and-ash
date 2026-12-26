@@ -131,6 +131,40 @@ public class RoomFightTests
         Assert.Equal(difficulty.BatWeightFar, far.BatWeightNear);
     }
 
+    // --depth reaches the fight that is played: a farther room brings more enemies to beat.
+    [Fact]
+    public void AFartherRoom_IsFoughtWithMoreEnemies()
+    {
+        static int Beaten(float depth)
+        {
+            var rooms = Set("combat/pillars");
+            rooms.Depth = depth;
+            var result = rooms.Fight(rooms.Templates.Single(), FightWay.Melee, 0f, 1, Balance.Default, new Report());
+            Assert.Equal(FightEnd.Won, result.End);
+            return result.Kills.KillsAtTier.None;
+        }
+
+        var near = Beaten(0f);
+        var far = Beaten(1f);
+
+        Assert.True(far > near, $"{near} enemies at depth 0, {far} at depth 1");
+    }
+
+    // A fight that fails writes into a report of its own; the finding must reach the report of the run - its exit code
+    // hangs on it.
+    [Fact]
+    public void AFightThatFails_IsAFindingOfTheRun()
+    {
+        var rooms = Set("combat/pillars", 2, 1);
+        rooms.Ranged = WeaponKind.Club; // no ranged weapon (--ranged refuses it): the bot with both hands cannot draw it
+        var report = new Report();
+
+        var results = rooms.FightAll(Balance.Default, [0f], report);
+
+        Assert.Equal(1, report.Findings);
+        Assert.Equal(2, results.Count);
+    }
+
     [Fact]
     public void AllRooms_AreEveryCombatAndBossRoom()
     {

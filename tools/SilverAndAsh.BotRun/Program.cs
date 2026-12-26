@@ -47,6 +47,7 @@ if (chosen.Length == 0)
 var from = 1;
 var to = 6;
 string? repo = null;
+string? fightOption = null;
 for (var i = 1; i < args.Length; i++)
 {
     switch (args[i])
@@ -71,6 +72,7 @@ for (var i = 1; i < args.Length; i++)
             fight.BothHands = true;
             break;
         case var name when i + 1 < args.Length && FightOptions.ByName.TryGetValue(name, out var apply):
+            fightOption ??= name;
             if (apply(fight, args[++i]) is { } error)
             {
                 Console.Error.WriteLine(error);
@@ -84,7 +86,7 @@ for (var i = 1; i < args.Length; i++)
     }
 }
 
-if (FightOptions.Check(fight) is { } misfit)
+if ((FightOptions.Misplaced(mode, fightOption) ?? FightOptions.Check(fight)) is { } misfit)
 {
     Console.Error.WriteLine(misfit);
     return 2;

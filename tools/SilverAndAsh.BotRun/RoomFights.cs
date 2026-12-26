@@ -166,7 +166,7 @@ internal sealed class RoomFights
 
             tier = Math.Max(tier, world.Player.Combo.Tier);
             kills.Add(world.Events, world.Player.Combo.Tier);
-            attacks.Add(world.Events);
+            attacks.Add(world);
             if (progress.TicksUnchanged(world) >= FightMode.StuckTicks)
             {
                 end = FightEnd.Stuck;

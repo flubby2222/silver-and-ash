@@ -46,9 +46,8 @@ public class FightReactionTests
         Assert.False(reaction.Notices(warden, ThreatKind.Blow, QuarterTicks + 3));
     }
 
-    // A real ghoul in a real room: from the tick it draws back, the bot's eyes give the blow only after the reaction time.
-    [Fact]
-    public void ADrawnBackArm_IsADangerOnlyAfterTheReactionTime()
+    // A real room, played until the first ghoul draws back for a blow.
+    private static (GameWorld World, Play Play) AtTheFirstDrawnBackArm()
     {
         var zero = new RoomPreview(RoomPreview.Load("combat/pillars.txt", RepositoryFiles.Find("assets/rooms")));
         var world = zero.NewWorld(1, Balance.Default);
@@ -59,6 +58,14 @@ public class FightReactionTests
             play.Tick(walker.Next());
         }
 
+        return (world, play);
+    }
+
+    // A real ghoul in a real room: from the tick it draws back, the bot's eyes give the blow only after the reaction time.
+    [Fact]
+    public void ADrawnBackArm_IsADangerOnlyAfterTheReactionTime()
+    {
+        var (world, _) = AtTheFirstDrawnBackArm();
         var drawing = world.Ghouls.First(ghoul => ghoul.IsAnnouncingBlow);
         var atOnce = new FightThreats(world, Balance.Default);
         var late = new FightThreats(world, Balance.Default, Quarter);
@@ -76,6 +83,23 @@ public class FightReactionTests
         Assert.True(late.Notices(drawing));
     }
 
+    // The bot's step back waits for the reaction time too: in the tick the arm goes back it still attacks.
+    [Fact]
+    public void ADrawnBackArm_DrivesTheBotBackOnlyAfterTheReactionTime()
+    {
+        static PlayerInput FirstAnswer(float reaction)
+        {
+            var (_, play) = AtTheFirstDrawnBackArm();
+            return new FightBot(play, WeaponKind.SilverBlade, Balance.Default, reaction: reaction).Next();
+        }
+
+        var atOnce = FirstAnswer(0f);
+        var late = FirstAnswer(Quarter);
+
+        Assert.True(!atOnce.Melee && atOnce.Move.Y < -0.5f, $"at once: {atOnce}");
+        Assert.True(late.Melee, $"with a reaction time: {late}");
+    }
+
     [Fact]
     public void TheTally_CountsWhatIsAnnouncedAndWhatHits_ByKind()
     {
@@ -83,7 +107,7 @@ public class FightReactionTests
 
         tally.Add([new GhoulWindUp(1), new GhoulWindUp(2), new BatScreeched(3), new CryptWardenRingWindUp(4)]);
         tally.Add([new GhoulStruck(1, Hit: true), new GhoulStruck(2, Hit: false), new CryptWardenRingReleased(4, 0, 1)]);
-        tally.Add([new GormWindUp(5, GormAttack.Hammer), new GormWindUp(5, GormAttack.Swing), new GormSwung(5, Hit: true)]);
+        tally.Add([new GormWindUp(5, GormAttack.Hammer), new GormWindUp(5, GormAttack.Swing), new PlayerHit(0, 10), new GormSwung(5, Hit: true)]);
 
         Assert.Equal(new AttackCount(2, 1), tally.Of("ghoul"));
         Assert.Equal(new AttackCount(1, 0), tally.Of("bat dive"));
@@ -151,6 +175,18 @@ public class FightReactionTests
     [InlineData("--parallel", "33")]
     public void AWrongValue_IsRefusedByName(string option, string value) =>
         Assert.Contains(option, Apply(new FightMode(), option, value));
+
+    // Only mode fight reads these options: another mode says so instead of playing without them.
+    [Fact]
+    public void AnOptionOfTheFight_IsRefusedByAnotherMode()
+    {
+        Assert.Contains("--room", FightOptions.Misplaced("arena", "--room"));
+        Assert.Null(FightOptions.Misplaced("fight", "--room"));
+        Assert.Null(FightOptions.Misplaced("arena", null));
+
+        var program = typeof(FightOptions).Assembly.EntryPoint!;
+        Assert.Equal(2, program.Invoke(null, [new[] { "arena", "--room", "all", "--seeds", "1..1" }]));
+    }
 
     [Fact]
     public void OptionsThatDoNotFitTogether_AreRefused()

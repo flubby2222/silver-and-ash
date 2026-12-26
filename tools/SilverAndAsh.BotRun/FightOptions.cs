@@ -25,6 +25,13 @@ internal static class FightOptions
             ["--parallel"] = SideBySide,
         };
 
+    /// <summary>
+    /// The message if <paramref name="option"/>, one of <see cref="ByName"/>, is given to another mode than fight, which
+    /// would not read it, else null.
+    /// </summary>
+    public static string? Misplaced(string mode, string? option) =>
+        option is null || mode == "fight" ? null : $"{option} goes with mode fight only, not with '{mode}'.";
+
     /// <summary>The message if the options given do not fit together, else null.</summary>
     public static string? Check(FightMode fight)
     {
