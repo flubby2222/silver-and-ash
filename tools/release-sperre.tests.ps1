@@ -141,6 +141,30 @@ try {
     $r = Run-Gate
     Check 'a pull request with the label does not block' ($r.Code -eq 0 -and $r.Text -match 'frei')
 
+    # --- An error inside the script keeps the gate shut (#1691) --------------------------------------------------
+    # A 'gh' that is no program: calling it throws, which used to end the script with exit code 0.
+    Set-Answer '[]'
+    $broken = Join-Path $work 'broken'
+    New-Item -ItemType Directory -Path $broken | Out-Null
+    [IO.File]::WriteAllText((Join-Path $broken 'gh.exe'), 'no program')
+    $env:PATH = "$broken;$work;$oldPath"
+    $r = Run-Gate
+    Check 'gh cannot be started: shut, says why' ($r.Code -eq 2 -and $r.Text -match 'gescheitert \(unerwarteter Fehler: ')
+    $r = Run-Hook 'git tag v0.15.0'
+    Check 'hook: blocks when the gate throws' ($r.Code -eq 2)
+    $env:PATH = "$work;$oldPath"
+    # A gate that ends with 0 without saying 'frei' has not checked anything.
+    $copy = Join-Path $work 'copy'
+    New-Item -ItemType Directory -Path (Join-Path $copy '.claude/hooks'), (Join-Path $copy 'tools') | Out-Null
+    Copy-Item -LiteralPath $hook -Destination (Join-Path $copy '.claude/hooks')
+    $real = $hook; $hook = Join-Path $copy '.claude/hooks/guard-shell.ps1'
+    foreach ($case in @(@('exit 0', 2), @("'Release-Sperre: 1 Probleme'; exit 0", 2), @("'Release-Sperre: frei.'; exit 2", 2), @("'Release-Sperre: frei.'; exit 0", 0))) {
+        [IO.File]::WriteAllText((Join-Path $copy 'tools/release-sperre.ps1'), "$($case[0])`n")
+        $r = Run-Hook 'git tag v0.15.0'
+        Check "hook, the gate only does <$($case[0])>: $($case[1])" ($r.Code -eq $case[1])
+    }
+    $hook = $real
+
     # --- The console code page is left as it was -----------------------------------------------------------------
     foreach ($case in @(@{ Name = 'free'; Issues = ''; Label = 0; Code = 0 },
                         @{ Name = 'open problems'; Issues = '{"number":11,"title":"x","labels":[]}'; Label = 0; Code = 1 },
