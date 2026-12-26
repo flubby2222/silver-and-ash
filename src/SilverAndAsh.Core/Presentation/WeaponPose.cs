@@ -342,13 +342,6 @@ public static class WeaponPose
     /// </summary>
     public static float GripHold(float swing) => 1f - Math.Clamp(swing, 0f, 1f);
 
-    /// <summary>
-    /// The turn of a melee weapon's forearm (file space) in the pose <see cref="MeleeGrip"/> gives for the same values,
-    /// measured from the resting grip, in which the forearm points at the shoulder as it stands in the file.
-    /// </summary>
-    public static Matrix4x4 MeleeForearm(WeaponKind kind, float swing, float windUp, float tremble, Vector3 pivot) =>
-        ForearmTurn(MeleeGrip(kind, swing, windUp, tremble), MeleeGrip(kind, 0f, 0f, 0f), pivot, BladeShoulder);
-
     internal static Matrix4x4 Blade(float swing, float windUp, float tremble, float liftDegrees, float yawDegrees) =>
         FileToCamera *
         Matrix4x4.CreateRotationZ(Radians(-(BladeRestRollDegrees + (SwingRollDegrees * swing)))) *

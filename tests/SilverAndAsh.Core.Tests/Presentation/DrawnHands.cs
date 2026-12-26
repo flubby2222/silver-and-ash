@@ -122,25 +122,14 @@ internal sealed class DrawnHands
         var soft = hands.Soft;
         var models = HandsMotion.ModelMotion(soft);
         var files = WeaponPose.MeleeModel(hands.Melee) ?? throw new ArgumentException($"{hands.Melee} has no model.", nameof(hands));
-        var t = WeaponPose.SwingCurve(hands.Swing);
-        var tremble = hands.Tremble;
         if (files.FistTurnDegrees is not null)
         {
             return InFist(hands, files, models);
         }
 
-        var thrust = WeaponPose.Thrusts(hands.Melee);
-        var pose = thrust ? hands.Thrust : WeaponPose.MeleeGrip(hands.Melee, t, hands.WindUp, tremble);
-        var grip = thrust ? BladeThrust.Placed(pose, models) : pose * models;
-        var weapon = Load(files.Weapon, files.Parts).OnePart(grip);
-        var sleeve = Load(files.Hand, WeaponPose.HandParts);
-        if (thrust)
-        {
-            // The thrusting blade's sleeve has a pose of its own (issue #1661).
-            return new(weapon, Sleeve(sleeve, BladeThrust.Placed(hands.ThrustSleeve, models), Matrix4x4.Identity));
-        }
-
-        return new(weapon, Sleeve(sleeve, grip, WeaponPose.MeleeForearm(hands.Melee, t, hands.WindUp, tremble, sleeve.Rig.Pivots[1])));
+        // Every other melee weapon thrusts, that is the blade; its sleeve has a pose of its own (issue #1661).
+        var weapon = Load(files.Weapon, files.Parts).OnePart(BladeThrust.Placed(hands.Thrust, models));
+        return new(weapon, Sleeve(Load(files.Hand, WeaponPose.HandParts), BladeThrust.Placed(hands.ThrustSleeve, models), Matrix4x4.Identity));
     }
 
     // A weapon in the closed fist, as WeaponView.DrawInFist draws it; the fist counts as part of the weapon.

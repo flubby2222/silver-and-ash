@@ -54,7 +54,7 @@ public class SleeveNearPlaneTests
                     AssertBeyondTheNearPlane(
                         file,
                         WeaponPose.MeleeGrip(kind, swing, windUp, tremble),
-                        WeaponPose.MeleeForearm(kind, swing, windUp, tremble, pivot),
+                        WeaponPose.BladeForearm(swing, windUp, tremble, pivot),
                         $"swing {swing}, wind-up {windUp}, tremble {tremble}");
                 }
             }
