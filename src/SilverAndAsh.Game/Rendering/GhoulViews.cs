@@ -20,7 +20,7 @@ internal interface IGhoulView
     /// A hit by a player standing at <paramref name="attacker"/>, after the event of the hit (issue #1022): the reaction of the body.
     /// <paramref name="leadSeconds"/> is how long until a melee swing reaches the target.
     /// </summary>
-    void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds);
+    void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds, bool beforeWarning);
 
     /// <summary>Advances the animations by the real time of the last frame (<see cref="HitStop.SecondsFor"/>); the ghouls <paramref name="hold"/> holds (issue #1019) get none of it.</summary>
     void Update(HitStop hold);
@@ -223,11 +223,11 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
         deaths.OnEvent(gameEvent);
     }
 
-    public void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds)
+    public void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds, bool beforeWarning)
     {
         if (_animations.Knows(hit.TargetId))
         {
-            _recoils.Hit(hit.TargetId, hit.Weapon, attacker, leadSeconds);
+            _recoils.Hit(hit.TargetId, hit.Weapon, attacker, leadSeconds, beforeWarning);
         }
     }
 
@@ -266,7 +266,7 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
         var worldYaw = MathF.Atan2(ghoul.Facing.X, ghoul.Facing.Z);
         var recoil = _recoils.Show(
             ghoul.Id, ghoul.Position, worldYaw, state.Seconds,
-            GhoulRecoilPose.Reacts(ghoul), canTurn: !Stun.Holds(ghoul.Status), ghoul.IsDead);
+            GhoulRecoilPose.Reacts(ghoul), canTurn: !Stun.Holds(ghoul.Status), ghoul.IsDead, GhoulRecoilPose.WarningOf(ghoul));
         if (recoil.Took)
         {
             state.Reaction = state.Reaction with { Flinch = 0f };
@@ -393,7 +393,7 @@ internal sealed class PlaceholderGhoulView : IGhoulView
     public void OnEvent(GameEvent gameEvent) => _animations.OnEvent(gameEvent);
 
     // The boxes have no parts to throw: they flinch as ever.
-    public void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds)
+    public void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds, bool beforeWarning)
     {
     }
 

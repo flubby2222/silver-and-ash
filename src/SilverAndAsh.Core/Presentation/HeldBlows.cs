@@ -26,6 +26,9 @@ public sealed class HeldBlows(int playerId)
         public float Share { get; set; }
 
         public bool Kills { get; set; }
+
+        /// <summary>The hit of this blow, if it was struck before its target announced anything (issue #1022).</summary>
+        public TargetHitBy? Early { get; init; }
     }
 
     private readonly List<Blow> _blows = [];
@@ -33,6 +36,8 @@ public sealed class HeldBlows(int playerId)
     private readonly List<GameEvent> _heard = [];
     private readonly List<int> _doomed = [];
     private readonly Dictionary<int, LastStand> _lastStands = [];
+    private readonly HashSet<int> _announcing = [];   // the enemies that announced something at the end of the last tick read
+    private readonly HashSet<GameEvent> _early = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>The events of the last tick for the views of the enemies and the sparks: without what still waits, with what has just arrived.</summary>
     public IReadOnlyList<GameEvent> Shown => _shown;
@@ -76,13 +81,22 @@ public sealed class HeldBlows(int playerId)
     /// <summary>Whether <paramref name="hit"/> is one that waits for its weapon to arrive: when <see cref="Shown"/> has it, it has arrived.</summary>
     public bool Waits(TargetHitBy hit) => IsHeld(hit);
 
+    /// <summary>
+    /// Whether <paramref name="hit"/>, one of <see cref="Shown"/>, was struck before its target announced anything (issue #1022): the rules
+    /// let the player act first, so a wind-up or screech that began in the tick of the swing or later came after the blow. Its hit reaction
+    /// shows even if the announcement runs by the time the blow arrives.
+    /// </summary>
+    public bool CameBeforeWarning(TargetHitBy hit) => _early.Contains(hit);
+
     /// <summary>Reads the events of the last tick of <paramref name="world"/>; the edge of a blow that begins now arrives in <paramref name="secondsToImpact"/>.</summary>
     public void Read(GameWorld world, float secondsToImpact)
     {
         ArgumentNullException.ThrowIfNull(world);
         Read(
             world.Events, world.Ticks, secondsToImpact, id => world.Enemies.FirstOrDefault(enemy => enemy.Id == id)?.MaxHealth ?? 0,
-            id => _lastStands.TryGetValue(id, out var stand) ? stand.Health : null);
+            id => _lastStands.TryGetValue(id, out var stand) ? stand.Health : null, _announcing.Contains);
+        _announcing.Clear();
+        _announcing.UnionWith(world.Enemies.Where(Announces).Select(enemy => enemy.Id));
         foreach (var enemy in world.Enemies.Where(enemy => !enemy.IsDead))
         {
             _lastStands[enemy.Id] = new LastStand(enemy.ShownPosition, enemy.Health, EnemyStatusReadout.TimerLiftOf(enemy));
@@ -91,15 +105,19 @@ public sealed class HeldBlows(int playerId)
 
     /// <summary>
     /// The same for the <paramref name="events"/> of tick <paramref name="now"/>; <paramref name="maxHealth"/> knows the full health of a target
-    /// (0: it shows no bar), <paramref name="healthBefore"/> its health before this tick (null: not known, then the damage counts in full).
+    /// (0: it shows no bar), <paramref name="healthBefore"/> its health before this tick (null: not known, then the damage counts in full),
+    /// <paramref name="announcing"/> whether it announced something before this tick (null: none did).
     /// </summary>
-    public void Read(IReadOnlyList<GameEvent> events, long now, float secondsToImpact, Func<int, int> maxHealth, Func<int, int?>? healthBefore = null)
+    public void Read(
+        IReadOnlyList<GameEvent> events, long now, float secondsToImpact, Func<int, int> maxHealth, Func<int, int?>? healthBefore = null,
+        Func<int, bool>? announcing = null)
     {
         ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(maxHealth);
         _shown.Clear();
         _heard.Clear();
         _doomed.Clear();
+        _early.Clear();
         SilentSwing = events.Any(IsHeld) ? events.OfType<MeleeSwung>().FirstOrDefault(swung => swung.PlayerId == playerId) : null;
         foreach (var blow in _blows.Where(blow => blow.Tick <= now).ToList())
         {
@@ -113,7 +131,8 @@ public sealed class HeldBlows(int playerId)
             if (HitOn(events[i]) is { } hit && i + 1 < events.Count && events[i + 1] is TargetHitBy by && by.TargetId == hit.TargetId && IsHeld(by))
             {
                 var full = maxHealth(hit.TargetId);
-                _blows.Add(new Blow(hit.TargetId, due, [events[i], by]) { Share = full > 0 ? hit.Damage / (float)full : 0f });
+                var early = announcing?.Invoke(hit.TargetId) == true ? null : by;
+                _blows.Add(new Blow(hit.TargetId, due, [events[i], by]) { Share = full > 0 ? hit.Damage / (float)full : 0f, Early = early });
                 i++;
             }
             else if (BouncesOff(events[i]) is { } off)
@@ -133,6 +152,11 @@ public sealed class HeldBlows(int playerId)
             }
             else
             {
+                if (events[i] is TargetHitBy shownNow && announcing?.Invoke(shownNow.TargetId) != true)
+                {
+                    _early.Add(shownNow);
+                }
+
                 _shown.Add(events[i]);
                 _heard.Add(events[i]);
             }
@@ -190,9 +214,22 @@ public sealed class HeldBlows(int playerId)
     private void Arrive(Blow blow)
     {
         _blows.Remove(blow);
+        if (blow.Early is { } early)
+        {
+            _early.Add(early);
+        }
+
         _shown.AddRange(blow.Events.Where(gameEvent => gameEvent is not GhoulDied));
         _heard.AddRange(blow.Events);
     }
+
+    // A wind-up, a screech, a dive or a spit on its way: what a hit reaction leaves alone.
+    private static bool Announces(IEnemy enemy) => enemy switch
+    {
+        Ghoul ghoul => ghoul.IsAnnouncingBlow,
+        Bat bat => !bat.IsDead && (bat.State is BatState.Screeching or BatState.Diving || bat.SpitWindUpProgress > 0f),
+        _ => false,
+    };
 
     private bool IsHeld(GameEvent gameEvent) =>
         gameEvent is TargetHitBy hit && hit.PlayerId == playerId && HitStopSettings.ShowsWithTheImpact(hit.Weapon);

@@ -49,8 +49,9 @@ internal sealed class RunEvents
             hit.Weapon,
             session.HeldBlows.Waits(hit),
             HitStop.SecondsToImpact(attacker.Melee, attacker.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick));
-        session.GhoulView.OnHit(hit, attacker.Position, lead);
-        session.BatView.OnHit(hit, attacker.Position, lead);
+        var beforeWarning = session.HeldBlows.CameBeforeWarning(hit);
+        session.GhoulView.OnHit(hit, attacker.Position, lead, beforeWarning);
+        session.BatView.OnHit(hit, attacker.Position, lead, beforeWarning);
     }
 
     // Events must be read after EVERY tick - the next tick clears them. `worldWentOn` is false for a tick the world

@@ -18,7 +18,7 @@ internal interface IBatView
     /// A hit by a player standing at <paramref name="attacker"/>, after the event of the hit (issue #1022): the reaction of the body.
     /// <paramref name="leadSeconds"/> is how long until a melee swing reaches the target.
     /// </summary>
-    void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds);
+    void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds, bool beforeWarning);
 
     /// <summary>
     /// The bat <paramref name="batId"/> has been killed by a blow that is still on its way (<see cref="HeldBlows.Doomed"/>): it hangs as it is
@@ -77,12 +77,12 @@ internal sealed class ModelBatView(TexturedModel model, LevelShader shader) : IB
         }
     }
 
-    public void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds)
+    public void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds, bool beforeWarning)
     {
         // The hit of the bat itself came first: anything this view has not heard of is not a bat.
         if (_states.ContainsKey(hit.TargetId))
         {
-            _recoils.Hit(hit.TargetId, hit.Weapon, attacker, leadSeconds);
+            _recoils.Hit(hit.TargetId, hit.Weapon, attacker, leadSeconds, beforeWarning);
         }
     }
 
@@ -228,7 +228,7 @@ internal sealed class PlaceholderBatView : IBatView
     }
 
     // The boxes have no parts to throw.
-    public void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds)
+    public void OnHit(TargetHitBy hit, Vector3 attacker, float leadSeconds, bool beforeWarning)
     {
     }
 

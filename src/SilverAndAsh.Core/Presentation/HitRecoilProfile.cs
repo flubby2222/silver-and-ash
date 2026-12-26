@@ -49,6 +49,15 @@ public sealed record HitRecoilProfile(
     /// <summary>A warning of the enemy that begins during the reaction takes over within so many ticks.</summary>
     public float ReleaseTicks { get; init; } = 4f;
 
+    /// <summary>
+    /// A blow struck before a warning that runs by the time it arrives still throws the body. Its pose is gone by
+    /// <see cref="LateGoneAt"/> of the warning at the latest, held or not, and fades from <see cref="LateFadeFrom"/> on: the second half
+    /// of every warning reads as ever.
+    /// </summary>
+    public float LateFadeFrom { get; init; } = 0.35f;
+
+    public float LateGoneAt { get; init; } = 0.5f;
+
     /// <summary>The enemy starts to turn to the attacker so many ticks after the hit.</summary>
     public float TurnStartTicks { get; init; } = 3f;
 

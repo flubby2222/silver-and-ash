@@ -58,6 +58,16 @@ public static class GhoulRecoilPose
     }
 
     /// <summary>
+    /// How far the wind-up of <paramref name="ghoul"/> is, null without one; a blow struck before it may still show
+    /// (<see cref="HitRecoils"/>). The opening after a blow stays as ever.
+    /// </summary>
+    public static float? WarningOf(Ghoul ghoul)
+    {
+        ArgumentNullException.ThrowIfNull(ghoul);
+        return ghoul.IsAnnouncingBlow ? ghoul.WindUpProgress : null;
+    }
+
+    /// <summary>
     /// Writes <paramref name="turns"/> and returns the figure in its own space for the pose <paramref name="posture"/> thrown by the
     /// hit of <paramref name="frame"/>. <paramref name="pivots"/>: those of the model drawn (the stronger ghoul has its own).
     /// </summary>

@@ -111,6 +111,74 @@ public class BatRecoilPoseTests
         Assert.False(BatRecoilPose.Show(recoils, bat, motion.Look(bat, Tick), 0f, Tick, deathTold: true).Active);
     }
 
+    // The same for the bat: it begins to glow for a spit (or to screech) while the blade or the axe is still on its way. The blow was
+    // first, so it throws the bat when it arrives, without a turn, and is gone before the second half of the warning.
+    [Theory]
+    [InlineData(WeaponKind.SilverBlade)]
+    [InlineData(WeaponKind.HuntersAxe)]
+    public void A_blow_struck_before_a_bat_warns_still_throws_it(WeaponKind weapon)
+    {
+        var balance = Balance.Default with { Bat = Balance.Default.Bat with { MaxHealth = 100_000 } };
+        var ahead = new GameWorld(Hall, 1, balance);
+        for (var tick = 0; tick < 1800 && BatRecoilPose.WarningOf(ahead.Bats[0]) is null; tick++)
+        {
+            ahead.Tick(PlayerInput.None);
+        }
+
+        Assert.NotNull(BatRecoilPose.WarningOf(ahead.Bats[0]));
+        var world = new GameWorld(Hall, 1, balance);
+        world.Player.EquipMelee(weapon);
+        var bat = world.Bats[0];
+        var blows = new HeldBlows(world.Player.Id);
+        var motion = new BatMotion();
+        var recoils = new HitRecoils(HitRecoilProfile.Bat);
+        var secondsToImpact = HitStop.SecondsToImpact(weapon, world.Player.MeleeCooldown.DurationTicks * Tick);
+        RecoilFrame Frame(PlayerInput input)
+        {
+            world.Tick(input);
+            blows.Read(world, secondsToImpact);
+            motion.Tick(world.Bats, world.Ticks * Tick);
+            foreach (var hit in blows.Shown.OfType<TargetHitBy>())
+            {
+                var lead = HitRecoils.LeadSeconds(hit.Weapon, blows.Waits(hit), secondsToImpact);
+                recoils.Hit(hit.TargetId, hit.Weapon, world.Player.Position, lead, blows.CameBeforeWarning(hit));
+            }
+
+            return BatRecoilPose.Show(recoils, bat, motion.Look(bat, world.Ticks * Tick), 0f, Tick, deathTold: false);
+        }
+
+        for (var tick = 0; tick < ahead.Ticks - 6; tick++)
+        {
+            Assert.False(Frame(PlayerInput.None).Active);
+        }
+
+        // Right under it, facing it: the blow lands.
+        world.Player.PlaceAt(new Vector3(bat.Position.X, 0f, bat.Position.Z - 0.9f));
+        var toBat = Vector3.Normalize(bat.Centre - world.Player.EyePosition);
+        world.Player.Look(PlayerInput.None with
+        {
+            Look = new Vector2(
+                -(MathF.Atan2(toBat.X, toBat.Z) - world.Player.View.YawRadians) / ControlSettings.MouseSensitivity,
+                -(MathF.Asin(toBat.Y) - world.Player.View.PitchRadians) / ControlSettings.MouseSensitivity),
+        });
+        var shown = new List<(float Body, float Yaw, float Warning)>();
+        Frame(PlayerInput.None with { Melee = true });
+        for (var tick = 0; tick < 30; tick++)
+        {
+            var frame = Frame(PlayerInput.None);
+            if (frame.Active)
+            {
+                shown.Add((frame.Body, frame.Yaw, BatRecoilPose.WarningOf(bat) ?? -1f));
+            }
+        }
+
+        Assert.NotEmpty(shown);
+        Assert.Equal(1f, shown[0].Body);
+        Assert.InRange(shown[0].Warning, 0f, 0.5f);
+        Assert.All(shown, frame => Assert.InRange(frame.Warning, 0f, 0.55f));
+        Assert.All(shown, frame => Assert.Equal(0f, frame.Yaw));
+    }
+
     private static RecoilFrame Show(HitRecoils recoils) =>
         recoils.Show(1, Vector3.Zero, 0f, Tick, free: true, canTurn: true, dead: false);
 

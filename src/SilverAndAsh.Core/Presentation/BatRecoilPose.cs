@@ -40,7 +40,21 @@ public static class BatRecoilPose
         ArgumentNullException.ThrowIfNull(bat);
         var hanging = bat.IsDead && !deathTold;
         return recoils.Show(
-            bat.Id, look.Place, viewerYaw, hanging ? 0f : seconds, hanging || Reacts(bat), canTurn: !Stun.Holds(bat.Status), deathTold);
+            bat.Id, look.Place, viewerYaw, hanging ? 0f : seconds, hanging || Reacts(bat), canTurn: !Stun.Holds(bat.Status), deathTold,
+            WarningOf(bat));
+    }
+
+    /// <summary>
+    /// How far the screech or the spit wind-up of <paramref name="bat"/> is, null without one; a blow struck before it may still show
+    /// (<see cref="HitRecoils"/>). A dive has none left to read.
+    /// </summary>
+    public static float? WarningOf(Bat bat)
+    {
+        ArgumentNullException.ThrowIfNull(bat);
+        return bat.IsDead ? null
+            : bat.State == BatState.Screeching ? bat.ScreechProgress
+            : bat.State != BatState.Diving && bat.SpitWindUpProgress > 0f ? bat.SpitWindUpProgress
+            : null;
     }
 
     /// <summary>

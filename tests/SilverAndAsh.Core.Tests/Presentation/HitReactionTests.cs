@@ -107,6 +107,93 @@ public class HitReactionTests
         Assert.InRange(full, 0.5f, HitRecoilProfile.Ghoul.HoldTicks + 1.5f);
     }
 
+    // Blade and axe show their hit 8 or 9 ticks after the swing, and a ghoul that runs at a player is then often winding up. The blow was
+    // first, so it shows all the same - and is gone before the second half of the warning. No stun here: the ghoul does as it likes.
+    [Theory]
+    [InlineData(WeaponKind.SilverBlade)]
+    [InlineData(WeaponKind.HuntersAxe)]
+    public void A_blow_struck_before_the_wind_up_shows_on_the_running_ghoul(WeaponKind weapon)
+    {
+        var overAWindUp = 0;
+        for (var tenths = 30; tenths >= 17; tenths--)
+        {
+            var play = new HitReactionPlay();
+            play.World.Player.EquipMelee(weapon);
+            for (var tick = 0; tick < 900 && Vector3.Distance(play.Ghoul.Position, play.World.Player.Position) > tenths / 10f; tick++)
+            {
+                play.Tick();
+            }
+
+            Assert.Equal(GhoulState.Chasing, play.Ghoul.State);
+            play.Attack(melee: true);
+            var (hit, shown) = (false, false);
+            for (var tick = 0; tick < 40; tick++)
+            {
+                hit |= play.World.Events.OfType<GhoulHit>().Any();
+                if (play.Recoil.Active)
+                {
+                    if (!shown)
+                    {
+                        Assert.Equal(1f, play.Recoil.Body);
+                        overAWindUp += play.Ghoul.IsAnnouncingBlow ? 1 : 0;
+                        shown = true;
+                    }
+
+                    Assert.True(play.Ghoul.WindUpProgress < 0.5f, $"From {tenths / 10f} m the pose is in the wind-up at {play.Ghoul.WindUpProgress}.");
+                }
+
+                play.Tick();
+            }
+
+            Assert.True(hit, $"From {tenths / 10f} m the blow missed.");
+            Assert.True(shown, $"From {tenths / 10f} m the hit shows nothing.");
+        }
+
+        // From most of these places the wind-up runs by the time the blow arrives: without that the test would say nothing.
+        Assert.InRange(overAWindUp, 8, 14);
+    }
+
+    [Theory]
+    [InlineData(WeaponKind.SilverBlade)]
+    [InlineData(WeaponKind.HuntersAxe)]
+    public void A_blow_struck_into_the_wind_up_stays_without_a_reaction(WeaponKind weapon)
+    {
+        var play = new HitReactionPlay();
+        play.World.Player.EquipMelee(weapon);
+        play.Until(GhoulState.WindingUp);
+
+        play.Attack(melee: true);
+        var hit = false;
+        for (var tick = 0; tick < 24; tick++)
+        {
+            hit |= play.World.Events.OfType<GhoulHit>().Any();
+            Assert.False(play.Recoil.Active);
+            play.Tick();
+        }
+
+        Assert.True(hit, "The blow missed.");
+    }
+
+    // Over a warning the pose comes without a turn, and only for a blow that was first and only in the first half of the warning.
+    [Theory]
+    [InlineData(true, 0.2f, true)]
+    [InlineData(false, 0.2f, false)]
+    [InlineData(true, 0.6f, false)]
+    [InlineData(true, null, false)]
+    public void Over_a_warning_only_an_earlier_blow_shows_and_it_does_not_turn(bool beforeWarning, float? warning, bool shows)
+    {
+        var recoils = new HitRecoils(HitRecoilProfile.Ghoul);
+        recoils.Hit(1, Weapon.Blade, new Vector3(0f, 0f, -3f), 0f, beforeWarning);
+
+        var frames = Enumerable.Range(0, 20).Select(_ => recoils.Show(
+            1, Vector3.Zero, 0f, SimulationClock.SecondsPerTick, free: false, canTurn: true, dead: false, warning)).ToList();
+
+        Assert.Equal(shows, frames[0].Active);
+        Assert.Equal(shows, frames[0].Took);
+        Assert.All(frames, frame => Assert.Equal(0f, frame.Yaw));
+        Assert.False(frames[^1].Active);
+    }
+
     [Theory]
     [InlineData(Weapon.Club, false, 0.15f)]
     [InlineData(Weapon.Whip, false, 0.15f)]
@@ -128,6 +215,7 @@ public class HitReactionTests
         Assert.True(shown >= 0 && call > shown, "The reaction is not fed from the shown events.");
         Assert.Equal(call, events.LastIndexOf("ShowRecoil(gameEvent);", StringComparison.Ordinal));
         Assert.Contains("session.HeldBlows.Waits(hit)", events, StringComparison.Ordinal);
+        Assert.Contains("session.HeldBlows.CameBeforeWarning(hit)", events, StringComparison.Ordinal);
     }
 
     [Theory]

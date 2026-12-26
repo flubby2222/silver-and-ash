@@ -172,7 +172,7 @@ internal sealed class HitReactionPlay
         if (gameEvent is TargetHitBy by && by.TargetId == Ghoul.Id)
         {
             var lead = HitRecoils.LeadSeconds(by.Weapon, _blows.Waits(by), SecondsToImpact);
-            _recoils.Hit(by.TargetId, by.Weapon, World.Player.Position, lead);
+            _recoils.Hit(by.TargetId, by.Weapon, World.Player.Position, lead, _blows.CameBeforeWarning(by));
         }
     }
 
@@ -186,7 +186,8 @@ internal sealed class HitReactionPlay
         _gait = GhoulGait.Advance(_gait.Phase, _gait.Crawl, GhoulGait.SpeedOf(Ghoul.Velocity), seconds);
         var posture = _strikes.Show(Ghoul, new GhoulMotion(Ghoul.WindUpProgress, 0f, _gait.Phase, _gait.Crawl), seconds);
         Recoil = _recoils.Show(
-            Ghoul.Id, Ghoul.Position, WorldYaw, seconds, GhoulRecoilPose.Reacts(Ghoul), !Stun.Holds(Ghoul.Status), Ghoul.IsDead);
+            Ghoul.Id, Ghoul.Position, WorldYaw, seconds, GhoulRecoilPose.Reacts(Ghoul), !Stun.Holds(Ghoul.Status), Ghoul.IsDead,
+            GhoulRecoilPose.WarningOf(Ghoul));
         if (Recoil.Took)
         {
             _reaction = _reaction with { Flinch = 0f };
