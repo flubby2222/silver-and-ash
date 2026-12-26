@@ -33,13 +33,13 @@ Die Liste ersetzt nicht die Stil-Dokumente. Bei Bild und Ton gelten [art-bible.m
 
 ## Bei Effekten, Schaden über Zeit und Gegnern (Regeln vom 2026-12-24)
 
-**Beschlossen, zum Teil noch nicht im Spiel.** Die Regeln der Combo gelten seit #1593, die Effektwerte und Gorms Verlangsamung durch den Stun seit #1594. Noch nicht im Spiel ist das Taumeln (#1086) samt Schonzeit; heute hält deshalb nichts Gorm an ([Wiki](../wiki/README.md)). Neue Stücke werden schon nach den Regeln hier entworfen.
+**Beschlossen, zum Teil noch nicht im Spiel.** Die Regeln der Combo gelten seit #1593, die Effektwerte und Gorms Verlangsamung durch den Stun seit #1594. Das Taumeln samt Schonzeit gilt seit #1086 ([Wiki](../wiki/trefferzustaende.md)); noch nicht im Spiel ist der Konter (#1087). Neue Stücke werden schon nach den Regeln hier entworfen.
 
 - **Schaden, der ohne eigenen Treffer weiterläuft**, zählt nicht für die Combo und bricht sie nicht ab; sein Kill bekommt den Bonus der laufenden Stufe (#1593). Neue Stücke dieser Art gehen denselben Weg wie die Reinigende Flamme.
 - **Kein Stück gibt der Combo Extraschaden.** Kritische Treffer kommen nur über Kopftreffer und Boons (#1551).
 - **Ein Effekt muss spürbar sein:** Als Anhalt gelten die Werte aus #1594 (Stun 1,5 s; Flamme, Grabeskälte und Markierung 4 bis 6 s; Lebensraub hat keine Dauer). Zeiten und Stärken stehen in `balance.json`.
-- **Gorm wird nie angehalten**, außer durch das kurze Taumeln mit 5 s Schonzeit (geplant, #1086). Ein Effekt, der andere festhält, verlangsamt ihn nur; mehrere Verlangsamungen addieren sich nicht.
-- **Ein neuer Gegner** bekommt seine Klasse (leicht, schwer, Boss) in der Tabelle aus #1086.
+- **Gorm wird nie angehalten**, außer durch das kurze Taumeln mit 5 s Schonzeit (#1086). Ein Effekt, der andere festhält, verlangsamt ihn nur; mehrere Verlangsamungen addieren sich nicht.
+- **Ein neuer Gegner** bekommt seine Klasse (leicht, schwer, Boss) als Zeile in der Tabelle von [`WeightClass.cs`](../../src/SilverAndAsh.Core/Gameplay/WeightClass.cs) (#1086).
 
 ## Zusätzlich für Waffen
 
