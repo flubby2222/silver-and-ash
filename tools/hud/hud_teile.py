@@ -15,13 +15,15 @@ Ohne Schrift: Zahlen und Texte zeichnet das Spiel selbst.
 Alle Teile sind bei 854 x 480 gemeint und werden 1:1 (ohne Skalierung) gezeichnet. PNG: RGBA, nicht vormultipliziert, ungerastert
 (die 15-Bit-Rasterung mit Bayer-Muster ist Sache des Spielbilds, ADR 0010). Ohne Zufall; zwei Laeufe liefern bitgleiche Dateien.
 """
-import sys, os, json, zlib, struct, math
+import sys, os, json, math
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 VORL = os.path.join(REPO, "design", "proben", "grafik", "hud-vorlagen")
 sys.path.insert(0, VORL)
+sys.path.insert(0, os.path.join(REPO, "tools", "design"))
 import numpy as np  # noqa: E402
+from glb_bild import png_schreiben as write_png  # noqa: E402
 import hud_runde4 as H  # noqa: E402
 
 OUT_DIR = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv and len(sys.argv) > sys.argv.index("--") + 1 \
@@ -293,19 +295,6 @@ def pack(parts):
         pos[k] = (x, y)
         x += w + 1; rowh = max(rowh, h)
     return pos, y + rowh
-
-
-def write_png(path, rgba):
-    h, w, _ = rgba.shape
-    raw = b"".join(b"\x00" + rgba[r].tobytes() for r in range(h))
-
-    def chunk(t, d):
-        c = struct.pack(">I", len(d)) + t + d
-        return c + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
-    data = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)) \
-        + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b"")
-    with open(path, "wb") as f:
-        f.write(data)
 
 
 def main():

@@ -225,6 +225,9 @@ public sealed class Level
         return _solidsByCell.At(x, z);
     }
 
+    /// <summary><see cref="SolidsAt"/> for the cell itself.</summary>
+    internal IReadOnlyList<ILevelSolid> SolidsInCell(int x, int z) => _solidsByCell.At(x, z);
+
     /// <summary>
     /// A copy of this level with <paramref name="solids"/> as all of its <see cref="Solids"/> (cells, start, figures and
     /// holes stay). To add one, pass the old ones with it; to take one away while the game runs, pass the others - a level

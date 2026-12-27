@@ -81,6 +81,8 @@ internal sealed class RunEvents
             session.HitShake.OnEvent(gameEvent, secondsToImpact);
             session.DamageFeedback.OnEvent(gameEvent);
             session.GroundQuake.OnEvent(gameEvent);
+            session.CounterZoom.OnEvent(gameEvent);
+            session.CounterSparks.OnEvent(gameEvent, session.GameWorld);
             session.StartRoar(gameEvent);
             session.HealSigns.OnEvent(gameEvent);
             session.ComboCrosshair.OnEvent(gameEvent);
@@ -112,6 +114,9 @@ internal sealed class RunEvents
             // The messages over the crosshair and the arc beside it count in ticks too, and wait with the world.
             session.Notices.Tick();
             session.ComboCrosshair.Tick();
+
+            // The lit part of the boss's bar (issue #1711): after the held blows, which say what the bar shows.
+            hud?.Tick(session.GameWorld, session.Player);
         }
 
         // Once per tick, like the events: the edge effects count in ticks (issue #370).
@@ -201,6 +206,8 @@ internal sealed class RunEvents
         session.WeaponView.Update(blowSeconds, session.Player, session.HitStop.WeaponSeconds);
         session.DamageFeedback.Update(frameSeconds);
         session.GroundQuake.Step(frameSeconds);
+        session.CounterZoom.Step(frameSeconds);
+        session.CounterSparks.Step(frameSeconds);
         session.UpdateRoar(frameSeconds);
         session.EquipmentCard.Update(frameSeconds);
         hud?.Update(frameSeconds);

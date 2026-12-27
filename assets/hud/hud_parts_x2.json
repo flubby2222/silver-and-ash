@@ -2,7 +2,7 @@
  "image": "hud_parts_x2.png",
  "scale": 2,
  "width": 1024,
- "height": 985,
+ "height": 1113,
  "designWidth": 1708,
  "designHeight": 960,
  "notes": [
@@ -403,39 +403,6 @@
    "h": 18,
    "layoutX": 1621,
    "layoutY": 31
-  },
-  {
-   "name": "frame_boss",
-   "x": 0,
-   "y": 154,
-   "w": 524,
-   "h": 72,
-   "layoutX": 592,
-   "layoutY": 0,
-   "body": [
-    8,
-    8,
-    508,
-    58
-   ]
-  },
-  {
-   "name": "boss_empty",
-   "x": 0,
-   "y": 334,
-   "w": 452,
-   "h": 22,
-   "layoutX": 628,
-   "layoutY": 38
-  },
-  {
-   "name": "boss_full",
-   "x": 453,
-   "y": 334,
-   "w": 452,
-   "h": 22,
-   "layoutX": 628,
-   "layoutY": 38
   },
   {
    "name": "crosshair",
@@ -998,6 +965,132 @@
     30
    ],
    "source": "tools/hud/hud_arkade.py"
+  },
+  {
+   "name": "frame_boss",
+   "x": 35,
+   "y": 986,
+   "w": 692,
+   "h": 46,
+   "layoutX": 194,
+   "layoutY": 16,
+   "body": [
+    6,
+    6,
+    686,
+    34
+   ],
+   "source": "tools/hud/hud_boss.py"
+  },
+  {
+   "name": "boss_end",
+   "x": 0,
+   "y": 986,
+   "w": 34,
+   "h": 46,
+   "layoutX": 766,
+   "layoutY": 16,
+   "source": "tools/hud/hud_boss.py"
+  },
+  {
+   "name": "boss_bar_empty",
+   "x": 0,
+   "y": 1033,
+   "w": 698,
+   "h": 26,
+   "layoutX": 200,
+   "layoutY": 26,
+   "source": "tools/hud/hud_boss.py"
+  },
+  {
+   "name": "boss_cap_empty",
+   "x": 699,
+   "y": 1087,
+   "w": 22,
+   "h": 26,
+   "layoutX": 778,
+   "layoutY": 26,
+   "source": "tools/hud/hud_boss.py"
+  },
+  {
+   "name": "boss_bar_full",
+   "x": 0,
+   "y": 1087,
+   "w": 698,
+   "h": 26,
+   "layoutX": 200,
+   "layoutY": 26,
+   "source": "tools/hud/hud_boss.py"
+  },
+  {
+   "name": "boss_cap_full",
+   "x": 745,
+   "y": 1087,
+   "w": 22,
+   "h": 26,
+   "layoutX": 778,
+   "layoutY": 26,
+   "source": "tools/hud/hud_boss.py"
+  },
+  {
+   "name": "boss_bar_flash",
+   "x": 0,
+   "y": 1060,
+   "w": 698,
+   "h": 26,
+   "layoutX": 200,
+   "layoutY": 26,
+   "source": "tools/hud/hud_boss.py"
+  },
+  {
+   "name": "boss_cap_flash",
+   "x": 722,
+   "y": 1087,
+   "w": 22,
+   "h": 26,
+   "layoutX": 778,
+   "layoutY": 26,
+   "source": "tools/hud/hud_boss.py"
+  },
+  {
+   "name": "boss_tick_full",
+   "x": 771,
+   "y": 1087,
+   "w": 2,
+   "h": 22,
+   "layoutX": 320,
+   "layoutY": 28,
+   "source": "tools/hud/hud_boss.py"
+  },
+  {
+   "name": "boss_tick_empty",
+   "x": 768,
+   "y": 1087,
+   "w": 2,
+   "h": 22,
+   "layoutX": 320,
+   "layoutY": 28,
+   "source": "tools/hud/hud_boss.py"
+  },
+  {
+   "name": "boss_rivet",
+   "x": 774,
+   "y": 1087,
+   "w": 14,
+   "h": 14,
+   "layoutX": 394,
+   "layoutY": 46,
+   "source": "tools/hud/hud_boss.py"
+  },
+  {
+   "name": "boss_rivet_top",
+   "x": 789,
+   "y": 1087,
+   "w": 14,
+   "h": 14,
+   "layoutX": 394,
+   "layoutY": 20,
+   "source": "tools/hud/hud_boss.py"
   }
  ]
 }

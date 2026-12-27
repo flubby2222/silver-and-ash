@@ -78,13 +78,13 @@ public readonly record struct HudPlacedText(string Text, int X, int Top, int Sca
 
 /// <summary>
 /// Everything the HUD draws in one frame, in drawing order: parts first, then the reload veils, then texts. A reload
-/// veil (issue #370) lies over the picture of a weapon being reloaded, only inside the frame's rim and on the part still
-/// to go at the right (issue #389); its leftmost column is its light front edge, travelling from left to right.
+/// veil (issue #370) lies over the picture of a weapon being reloaded: what it covers, <see cref="HudLayout.ReloadVeil"/>
+/// says - only the niche's dark ground, on the part still to go at the right (issues #389, #1712).
 /// </summary>
 public sealed record HudPicture(IReadOnlyList<HudPlacedPart> Parts, IReadOnlyList<HudPlacedText> Texts)
 {
     /// <summary>The reload veils, one per weapon being reloaded.</summary>
-    public IReadOnlyList<HudRect> ReloadVeils { get; init; } = [];
+    public IReadOnlyList<HudReloadVeil> ReloadVeils { get; init; } = [];
 
     /// <summary>The weapons shown as their turning model (issue #838), drawn after the parts and under the reload veils.</summary>
     public IReadOnlyList<HudPlacedModel> Models { get; init; } = [];
@@ -107,6 +107,28 @@ public sealed record HudPicture(IReadOnlyList<HudPlacedPart> Parts, IReadOnlyLis
 /// the pulse, <see cref="WeaponPicture.PhaseId"/>).
 /// </summary>
 public readonly record struct HudPlacedModel(WeaponKind Kind, HudRect Area, int Place);
+
+/// <summary>A weapon being reloaded (issue #370): its placed niche and how far the reload has come (0 to 1).</summary>
+public readonly record struct HudReloadVeil(HudPlacedPart Niche, float Progress);
+
+/// <summary>What a run of the reload veil is: the dark veil itself, or a column of the silver rail along its front.</summary>
+public enum HudVeilLayer
+{
+    /// <summary>The dark veil over what is still to go.</summary>
+    Veil,
+
+    /// <summary>The dark line left of the rail.</summary>
+    RailShadow,
+
+    /// <summary>The bright silver of the rail: the front itself.</summary>
+    RailLight,
+
+    /// <summary>The dimmer silver behind it.</summary>
+    RailMid,
+}
+
+/// <summary>A layer of the reload veil in whole window pixels: the columns from <see cref="From"/> up to, not including, <see cref="To"/>.</summary>
+public readonly record struct HudVeilColumns(HudVeilLayer Layer, int From, int To);
 
 /// <summary>
 /// The effect of a weapon on the ground of its field (issue #1580, <see cref="WeaponEffectPicture"/>). A weapon without a
@@ -176,6 +198,10 @@ public sealed class HudLayout
     /// </summary>
     public const int ArcadeOverlap = 2;
 
+    // In window pixels. A column counts as past or before an edge of the parts picture only with its middle clearly there:
+    // with its middle right on the edge the graphics card may take either side.
+    private const float OnEdge = 0.01f;
+
     private static readonly FrozenDictionary<WeaponKind, string> WeaponIcons = new Dictionary<WeaponKind, string>
     {
         [WeaponKind.SilverBlade] = "icon_blade",
@@ -240,10 +266,11 @@ public sealed class HudLayout
     public int TopLeftBottom => Spacing - _parts["frame_shield"].Body.Y + _parts["frame_shield"].Height;
 
     /// <summary>
-    /// The line of the canvas the boss frame ends on, ornament and all: the same on every canvas, in a boss fight or not.
-    /// The notice after F9 starts under it (<see cref="ClipNoticeLayout"/>).
+    /// The line of the canvas the letters of the boss's name end on, under his bar: the same on every canvas, in a boss fight
+    /// or not. The notice after F9 starts under it (<see cref="ClipNoticeLayout"/>).
     /// </summary>
-    public int BossBottom => Spacing - _parts["frame_boss"].Body.Y + _parts["frame_boss"].Height;
+    public int BossBottom => _parts["frame_boss"].LayoutY + _parts["frame_boss"].Body.Y + _parts["frame_boss"].Body.Height
+        + BossNameUnder + _font.CapHeight;
 
     /// <summary>The rectangle a placed part covers.</summary>
     public HudRect Bounds(HudPlacedPart part) => new(part.X, part.Y, part.Width, _parts[part.Name].Height);
@@ -324,14 +351,55 @@ public sealed class HudLayout
     }
 
     /// <summary>
-    /// The reload veil over the dark ground <paramref name="ground"/> of a weapon frame (issue #389): only inside the
-    /// silver rim, covering the share still to go (1 - <paramref name="progress"/>) at the right, so its front edge
-    /// travels from left to right as the reload comes on. Null once nothing is left to cover.
+    /// The reload veil over the niche ground <paramref name="niche"/> (issue #1712), <paramref name="progress"/> (0..1) of
+    /// the way through, in the niche as it lies in the window (<paramref name="place"/>): the columns of whole window
+    /// pixels each layer covers, in the order they are drawn. The dark veil shrinks from left to right as the reload comes
+    /// on; along its front runs a silver rail with its shadow, each step of it equally wide wherever the front stands, at
+    /// least one window pixel, and the bright one always on the ground. The pointed shape is not in the columns: the game
+    /// draws every layer through the ground (<see cref="HudNiche.InPicture"/>), placed exactly like the niche itself, so
+    /// no layer reaches the frame. Empty once nothing is left to cover.
     /// </summary>
-    public static HudRect? ReloadVeil(HudRect ground, float progress)
+    public static IReadOnlyList<HudVeilColumns> ReloadVeil(HudNiche niche, float progress, HudWindowPart place)
     {
-        var width = (int)MathF.Round(ground.Width * (1f - Math.Clamp(progress, 0f, 1f)));
-        return width > 0 ? ground with { X = ground.Right - width, Width = width } : null;
+        ArgumentNullException.ThrowIfNull(niche);
+        var front = niche.Left + (int)MathF.Round((niche.Right - niche.Left) * Math.Clamp(progress, 0f, 1f));
+        if (front >= niche.Right)
+        {
+            return [];
+        }
+
+        // Where the left edge of a column of the parts picture lies in the window.
+        float Edge(int column) => place.Area.X + (column * place.Texel);
+        var step = Math.Max(1, (int)MathF.Round(place.Texel, MidpointRounding.AwayFromZero));
+
+        // The rail starts with the first window column whose middle lies past the front, but never leaves the ground.
+        var pastFront = (int)MathF.Floor(Edge(front) - 0.5f + OnEdge) + 1;
+        var lastOnGround = (int)MathF.Ceiling(Edge(niche.Right) - 0.5f - OnEdge) - 1;
+        var rail = Math.Min(pastFront, lastOnGround - step + 1);
+
+        // No layer leaves the columns of the window that show the ground; which of their pixels do, the ground itself says.
+        var firstColumn = (int)MathF.Ceiling(Edge(niche.Left) - 0.5f - OnEdge);
+        var endColumn = (int)MathF.Floor(Edge(niche.Right) - 0.5f + OnEdge) + 1;
+        var columns = new List<HudVeilColumns>(4);
+        void Add(HudVeilLayer layer, int from, int to)
+        {
+            (from, to) = (Math.Max(from, firstColumn), Math.Min(to, endColumn));
+            if (to > from)
+            {
+                columns.Add(new HudVeilColumns(layer, from, to));
+            }
+        }
+
+        // Before the front has moved, all of the ground is veiled, up to its very first column.
+        Add(HudVeilLayer.Veil, front == niche.Left ? firstColumn : rail, endColumn);
+        if (front > niche.Left)
+        {
+            Add(HudVeilLayer.RailShadow, rail - step, rail);
+        }
+
+        Add(HudVeilLayer.RailLight, rail, rail + step);
+        Add(HudVeilLayer.RailMid, rail + step, rail + (2 * step));
+        return columns;
     }
 
     /// <summary>
@@ -452,15 +520,16 @@ public sealed class HudLayout
         var rowWidth = ArcadeWidth(count);
         var rowX = canvas.Width - Spacing - rowWidth;
         var bodies = ArrangeArcade(picture, rowX, BottomBodyTop(canvas), count,
-            i => readout.Weapons[i].IsSelected ? $"frame_weapon_{i}_active" : $"frame_weapon_{i}",
+            i => NicheName(i, readout.Weapons[i].IsSelected),
             i => readout.Weapons[i].IsSelected);
         for (var i = 0; i < count; i++)
         {
             var weapon = readout.Weapons[i];
             var ground = bodies[i].Inset(Rim);
-            if (weapon.IsReloading && ReloadVeil(ground, weapon.ReloadProgress) is { } veil)
+            if (weapon.IsReloading && weapon.ReloadProgress < 1f)
             {
-                picture.Veils.Add(veil);
+                var niche = picture.Parts.Single(part => part.Name == NicheName(i, weapon.IsSelected));
+                picture.Veils.Add(new HudReloadVeil(niche, weapon.ReloadProgress));
             }
 
             if (weapon.Kind is not { } kind)
@@ -495,6 +564,10 @@ public sealed class HudLayout
             picture.Text(text, canvas.Width - Spacing - size.Width, above - size.Height, 1, HudTextColor.Main);
         }
     }
+
+    // The part of the niche of the weapon place `place`, lit when it holds the chosen weapon.
+    private static string NicheName(int place, bool selected) =>
+        selected ? $"frame_weapon_{place}_active" : $"frame_weapon_{place}";
 
     // The width of `count` weapon fields standing as an arcade.
     private int ArcadeWidth(int count) => (count * _parts["frame_weapon_0"].Body.Width) - ((count - 1) * ArcadeOverlap);
@@ -729,23 +802,84 @@ public sealed class HudLayout
         return string.Create(CultureInfo.InvariantCulture, $"{left}/{highest}");
     }
 
-    // Top middle, only in a boss fight: the boss's name above a thin bar of his health. Centred, but never left of
-    // `leftmost` - a long life bar pushes it right on a narrow canvas (issue #435).
+    /// <summary>
+    /// The boss's lance (issue #1711) takes the room between its neighbours: the canvas less this much on either side, which the
+    /// longest life bar stays short of, but never less than <see cref="BossNarrowest"/> and never more than <see cref="BossWidest"/>.
+    /// </summary>
+    public const int BossClear = 258;
+
+    /// <summary>The least columns of the boss's lance.</summary>
+    public const int BossNarrowest = 252;
+
+    /// <summary>The most columns of the boss's lance.</summary>
+    public const int BossWidest = 360;
+
+    /// <summary>
+    /// The least columns of glass lit while the boss lives: the frame's left tip lies over the first nine, so what is left of
+    /// his last health would be hidden behind it (the player's life bar keeps its left end lit for the same reason).
+    /// </summary>
+    public const int BossLeastLit = 12;
+
+    /// <summary>Lines between the boss's lance and his name.</summary>
+    public const int BossNameUnder = 3;
+
+    // Top middle, only in a boss fight (issue #1711): a lance pointed at both ends, put together from pieces that are only
+    // ever cut from the right (tools/hud/hud_boss.py), with his name under it. Its width depends on the canvas alone, so it
+    // never moves mid-fight. A longer life bar than any the game has would push it right instead of overlapping (issue #435).
     private void ArrangeBoss(Builder picture, HudBoss boss, HudCanvas canvas, int leftmost)
     {
-        var body = _parts["frame_boss"].Body;
-        var ground = picture.Frame("frame_boss", Math.Max((canvas.Width - body.Width) / 2, leftmost), Spacing).Inset(Rim);
-        var bar = _parts["boss_empty"];
-        var name = TextSize(boss.Name, 1);
-        var rows = Spread(ground.Y, ground.Height, [name.Height, bar.Height]);
+        var frame = _parts["frame_boss"];
+        var end = _parts["boss_end"];
+        var width = Math.Clamp(canvas.Width - (2 * BossClear), BossNarrowest, BossWidest);
+        var x = Math.Max((canvas.Width - width) / 2, leftmost);
+        var y = frame.LayoutY + frame.Body.Y;
+        var filled = boss.Health > 0f ? Math.Max((int)MathF.Round(width * boss.Health), BossLeastLit) : 0;
+        var trail = (int)MathF.Round(width * boss.Trail);
 
-        picture.Text(boss.Name, Spread(ground.X, ground.Width, [name.Width])[0], rows[0], 1, HudTextColor.Main);
-        var barX = Spread(ground.X, ground.Width, [bar.Width])[0];
-        picture.Part("boss_empty", barX, rows[1]);
-        var filled = (int)MathF.Round(_parts["boss_full"].Width * boss.Health);
-        if (filled > 0)
+        ArrangeBossGlass(picture, "empty", x, width, width);
+        if (trail > filled)
         {
-            picture.Part("boss_full", barX, rows[1], filled);
+            ArrangeBossGlass(picture, "flash", x, width, trail);
+        }
+
+        ArrangeBossGlass(picture, "full", x, width, filled);
+
+        // The frame lies over the glass, so the rivets at both tips stay whole.
+        picture.Part(frame.Name, x - frame.Body.X, frame.LayoutY, width - end.Width + frame.Body.X);
+        picture.Part(end.Name, x + width - end.Width, end.LayoutY);
+
+        // Quarters as tick marks with rivets above and below.
+        for (var quarter = 1; quarter <= 3; quarter++)
+        {
+            var at = width * quarter / 4;
+            var tick = _parts[at < filled ? "boss_tick_full" : "boss_tick_empty"];
+            picture.Part(tick.Name, x + at, tick.LayoutY);
+            foreach (var name in (ReadOnlySpan<string>)["boss_rivet_top", "boss_rivet"])
+            {
+                var rivet = _parts[name];
+                picture.Part(name, x + at - (rivet.Width / 2), rivet.LayoutY);
+            }
+        }
+
+        var text = TextSize(boss.Name, 1);
+        picture.Text(boss.Name, Spread(x, width, [text.Width])[0], y + frame.Body.Height + BossNameUnder, 1, HudTextColor.Main);
+    }
+
+    // One state of the boss's glass over `width` columns, lit from the left over `lit` of them: the shaft cut from the right,
+    // then the pointed cap.
+    private void ArrangeBossGlass(Builder picture, string state, int x, int width, int lit)
+    {
+        var shaft = _parts["boss_bar_" + state];
+        var cap = _parts["boss_cap_" + state];
+        var straight = width - cap.Width;
+        if (lit > 0)
+        {
+            picture.Part(shaft.Name, x, shaft.LayoutY, Math.Min(lit, straight));
+        }
+
+        if (lit > straight)
+        {
+            picture.Part(cap.Name, x + straight, shaft.LayoutY, Math.Min(lit - straight, cap.Width));
         }
     }
 
@@ -854,7 +988,7 @@ public sealed class HudLayout
 
         public List<HudPlacedText> Texts { get; } = [];
 
-        public List<HudRect> Veils { get; } = [];
+        public List<HudReloadVeil> Veils { get; } = [];
 
         public List<HudPlacedModel> Models { get; } = [];
 
