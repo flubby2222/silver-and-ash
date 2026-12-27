@@ -448,7 +448,7 @@
     "waterVolume": 0.631                // volume of that water right at the well, 0 to 1 (the file peaks at -18 dBFS); 4 dB down with the rest (issue #1582)
   },
 
-  // Breaking props (#1443): wood, clay and pumpkins break under the players' weapons, stone and iron never.
+  // Breaking props (#1443): wood, clay and pumpkins break under the players' weapons and dashes, stone and iron never.
   "props": {
     "hitsToBreak": {                    // hits until a prop breaks (one swing, shot or knife is one hit)
       "barrel": 1,
@@ -461,6 +461,7 @@
       "bucket": 1,
       "urn": 1
     },
+    "dashDamage": 1,                    // hits a player's dash into a prop counts as, once per dash (0 = off; #1737)
     "silverChance": 0.1,                // a broken prop had silver inside in 10 % of cases (0 = never; provisional)
     "silverMin": 1,                     // ... 1 to 3 silver (provisional)
     "silverMax": 3,

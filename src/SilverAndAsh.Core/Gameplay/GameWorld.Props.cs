@@ -5,9 +5,9 @@ using SilverAndAsh.Core.World;
 namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
-/// The props of this world (issue #1443): the hits they take from the players' weapons - never from an enemy -, how they
-/// break, what silver they held and how what stood on them falls. All of it happens within a tick. A prop that never
-/// breaks only reports the hit, to be heard (issue #1535).
+/// The props of this world (issue #1443): the hits they take from the players' weapons and dashes (GameWorld.Dash.cs) -
+/// never from an enemy -, how they break, what silver they held and how what stood on them falls. All of it happens within
+/// a tick. A prop that never breaks only reports the hit, to be heard (issue #1535).
 /// </summary>
 public sealed partial class GameWorld
 {
@@ -126,8 +126,11 @@ public sealed partial class GameWorld
         }
     }
 
-    /// <summary>One hit of <paramref name="weapon"/> on a standing prop, at <paramref name="spot"/>, along <paramref name="direction"/>.</summary>
-    private void StrikeProp(PropPiece piece, Vector3 spot, Vector3 direction, WeaponKind weapon, Player attacker)
+    /// <summary>
+    /// One hit of <paramref name="weapon"/> (null: of a dash) on a standing prop, at <paramref name="spot"/>, along
+    /// <paramref name="direction"/>.
+    /// </summary>
+    private void StrikeProp(PropPiece piece, Vector3 spot, Vector3 direction, WeaponKind? weapon, Player attacker)
     {
         // Already gone in this tick (two knives at once, say).
         if (!piece.IsStanding)
@@ -137,7 +140,12 @@ public sealed partial class GameWorld
 
         if (!piece.Prop.Kind.Breaks)
         {
-            _events.Add(new PropStruck(piece.Id, attacker.Id, piece.Prop, spot, direction, weapon) { Place = spot });
+            // A dash only strikes what breaks (GameWorld.Dash.cs).
+            if (weapon is { } blow)
+            {
+                _events.Add(new PropStruck(piece.Id, attacker.Id, piece.Prop, spot, direction, blow) { Place = spot });
+            }
+
             return;
         }
 
@@ -152,7 +160,7 @@ public sealed partial class GameWorld
     }
 
     // It leaves the level for good, gives its silver, and what stood on it starts to fall.
-    private void BreakProp(PropPiece piece, Vector3 spot, WeaponKind weapon, Player attacker)
+    private void BreakProp(PropPiece piece, Vector3 spot, WeaponKind? weapon, Player attacker)
     {
         var prop = piece.Prop;
         RemoveProp(prop);

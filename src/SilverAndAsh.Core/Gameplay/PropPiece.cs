@@ -68,7 +68,7 @@ public sealed class PropPiece
     /// <summary>The way the last hit went, flat and of length 1 (zero before the first).</summary>
     public Vector3 HitDirection { get; private set; }
 
-    /// <summary>The weapon of the last hit (null before the first).</summary>
+    /// <summary>The weapon of the last hit; null before the first, and when a dash dealt it (issue #1737).</summary>
     public WeaponKind? HitBy { get; private set; }
 
     /// <summary>The tick of the last hit (0 before the first): for a broken one the tick it broke.</summary>
@@ -83,7 +83,7 @@ public sealed class PropPiece
     /// <summary>The silver inside, planned from the seed when the world was made (0 = none).</summary>
     internal int Silver { get; }
 
-    internal void Mark(Vector3 spot, Vector3 direction, WeaponKind weapon, long tick)
+    internal void Mark(Vector3 spot, Vector3 direction, WeaponKind? weapon, long tick)
     {
         _marks.Add(spot);
         var flat = direction with { Y = 0f };

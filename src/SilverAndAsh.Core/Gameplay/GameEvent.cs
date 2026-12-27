@@ -184,20 +184,21 @@ public sealed record BulletImpact(Vector3 Point, Vector3 Normal, WeaponKind Weap
 }
 
 /// <summary>
-/// A hit of player <paramref name="PlayerId"/> with <paramref name="Weapon"/> damaged prop <paramref name="PropId"/>
+/// A hit of player <paramref name="PlayerId"/> with <paramref name="Weapon"/> (null: a dash, issue #1737) damaged prop <paramref name="PropId"/>
 /// without breaking it (issue #1443, the table): its <paramref name="Hits"/> hit, at <paramref name="Spot"/>, along
 /// <paramref name="Direction"/> (flat). <paramref name="Prop"/> is the prop as it stands.
 /// </summary>
 public sealed record PropDamaged(
-    int PropId, int PlayerId, World.Prop Prop, Vector3 Spot, Vector3 Direction, WeaponKind Weapon, int Hits) : GameEvent;
+    int PropId, int PlayerId, World.Prop Prop, Vector3 Spot, Vector3 Direction, WeaponKind? Weapon, int Hits) : GameEvent;
 
 /// <summary>
-/// Player <paramref name="PlayerId"/> broke prop <paramref name="PropId"/> with <paramref name="Weapon"/> (issue #1443):
+/// Player <paramref name="PlayerId"/> broke prop <paramref name="PropId"/> with <paramref name="Weapon"/> (issue #1443) or,
+/// if that is null, by dashing into it (issue #1737):
 /// it no longer stands in the level. <paramref name="Prop"/> is where it stood, <paramref name="Spot"/> where the blow
 /// landed, <paramref name="Direction"/> the way it went (flat).
 /// </summary>
 public sealed record PropBroken(
-    int PropId, int PlayerId, World.Prop Prop, Vector3 Spot, Vector3 Direction, WeaponKind Weapon) : GameEvent;
+    int PropId, int PlayerId, World.Prop Prop, Vector3 Spot, Vector3 Direction, WeaponKind? Weapon) : GameEvent;
 
 /// <summary>
 /// A weapon of player <paramref name="PlayerId"/> met prop <paramref name="PropId"/>, which never breaks (stone and iron,

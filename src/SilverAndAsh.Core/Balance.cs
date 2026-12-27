@@ -1140,13 +1140,16 @@ public sealed record WellBalance
 }
 
 /// <summary>
-/// Breaking props (issue #1443): wood, clay and pumpkins break under the players' weapons, never under an enemy's;
+/// Breaking props (issue #1443): wood, clay and pumpkins break under the players' weapons and dashes, never under an enemy's;
 /// stone and iron not at all.
 /// </summary>
 public sealed record PropsBalance
 {
     /// <summary>Hits until a prop breaks, kind by kind.</summary>
     public PropHitsBalance HitsToBreak { get; init; } = new();
+
+    /// <summary>How many hits a player's dash into a prop counts as (issue #1737); 0 = a dash harms nothing.</summary>
+    public int DashDamage { get; init; } = 1;
 
     /// <summary>How often a broken prop had silver inside (0 to 1) - rarely. Provisional.</summary>
     public float SilverChance { get; init; } = 0.1f;

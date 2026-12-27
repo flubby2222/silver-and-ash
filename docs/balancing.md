@@ -407,6 +407,16 @@ Keine Differenz liegt über zwei Standardfehlern. Die Zahlen aus Runde 5 (Seeds 
 - **Werkzeug-Lücken:** Report ohne Gruftwächter, sichere Schlüssel und Tempo; `fight` greift den Wächter nicht an und führt fünf Waffen nicht.
 - **Gorm, Items, Combo, Statuseffekte:** weder per Bot noch per Report gemessen.
 
+### Zwischenschritt – 27.12.2026 (#1737, Dash trifft Props, vorläufig)
+
+**Anlass:** Issue #1737 und der Auftrag des Menschen vom 27.12.2026: „alle Props, die zerstörbar sind, sollten durch Dashen 1 schaden bekommen.“
+
+| Wert | neu | Bedeutung |
+|---|---|---|
+| `props.dashDamage` | 1 | als so viele Treffer zählt ein Dash in ein zerstörbares Prop, je Prop höchstens einmal je Dash; 0 schaltet es ab |
+
+**Vorläufig festgelegt:** Zerbricht das Prop, läuft der Dash ungebremst weiter und trifft auch das nächste; hält es (der Tisch bei den ersten zwei Dashes), endet er daran wie bisher. Ein Prop, das nur gestreift wird, zählt nicht. Silber, Bruch und fallende Kisten wie bei einem Hieb. Das Ausweichen am Boden und Gegner treffen nichts.
+
 ### Zwischenschritt – 24.12.2026 (#1443, Props zerbrechen, vorläufig)
 
 **Anlass:** Issue #1443. Holz, Ton und Kürbis zerbrechen unter den Waffen der Spieler, Stein und Eisen nie, Gegner zerstören nichts. Neuer Block `props`.

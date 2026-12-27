@@ -705,10 +705,11 @@ public static class SoundBoard
         Sound<AttackDeflected>(table, DeflectKind);
 
         // Issue #1443: a prop breaks, by what it is made of and how big it is. A hit that only damages it (the table) has
-        // no sound of its own: a melee weapon's hit (StrikeKindFor), a shot's own sounds. Issue #1535: what never breaks
-        // rings by its material.
+        // no sound of its own: a melee weapon's hit (StrikeKindFor), a shot's own sounds. A dash (issue #1737) has neither, so
+        // the wood cracks - the small wood for the table too, provisional until it is listened to. Issue #1535: what never
+        // breaks rings by its material.
         Sound<PropBroken>(table, broken => PropBreakKind(broken.Prop.Kind));
-        Sound<PropDamaged>(table, damaged => StrikeKindFor(damaged));
+        Sound<PropDamaged>(table, damaged => damaged.Weapon is null ? SoundKind.PropBreakSmallWood : StrikeKindFor(damaged));
         Sound<PropStruck>(table, struck => Lookup(MaterialHitKinds, struck.Prop.Kind.Material));
 
         // Issue #854: a teleporter wakes, and a journey is heard at both ends - the leaving where the traveller stood,

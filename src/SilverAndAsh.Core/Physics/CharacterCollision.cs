@@ -66,11 +66,17 @@ public static class CharacterCollision
     /// staircase in one tick, and seen from the floor below the second one is too high. The step reached last is left to
     /// <see cref="MoveVertically"/>, so a move in one piece is the same either way.
     /// </para>
+    /// <para>
+    /// <paramref name="ram"/> is asked in every part of the move, before the solids of the level stop the body, with where
+    /// it would be then and its velocity over the ground; the move goes on in the level it gives back. So what breaks under
+    /// a dash (issue #1737) costs it no speed. Bodies, boxes and walls have stopped it before: it rams nothing behind them.
+    /// </para>
     /// </summary>
     public static (Vector3 Position, Vector3 Velocity) Move(
         Level level, Vector3 position, Vector3 velocity, float radius, float seconds,
         float height = BodySizes.Player.Height, float stepHeight = BodySizes.Player.StepHeight,
-        IReadOnlyList<CylinderBody>? bodies = null, IReadOnlyList<BoxBody>? boxes = null, bool climbs = false)
+        IReadOnlyList<CylinderBody>? bodies = null, IReadOnlyList<BoxBody>? boxes = null, bool climbs = false,
+        Func<Vector3, Vector3, Level>? ram = null)
     {
         ArgumentNullException.ThrowIfNull(level);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(radius);
@@ -93,6 +99,13 @@ public static class CharacterCollision
 
             var before = position;
             position += new Vector3(velocity.X, 0f, velocity.Z) * stepSeconds;
+            if (ram is not null)
+            {
+                var (reached, _) = ResolveSolidOverlaps(bodies, position, velocity, radius, height, stepHeight, SinglePass);
+                (reached, _) = ResolveSolidOverlaps(boxes, reached, velocity, radius, height, stepHeight, SinglePass);
+                (reached, _) = ResolveOverlaps(level, reached, velocity, radius, height, stepHeight);
+                level = ram(reached, velocity with { Y = 0f });
+            }
 
             // Bodies and boxes first, walls last: walls always win, so nobody is ever pushed into a wall.
             (position, velocity) = ResolveSolidOverlaps(bodies, position, velocity, radius, height, stepHeight, SinglePass);

@@ -1,0 +1,374 @@
+using System.Numerics;
+using SilverAndAsh.Core.Audio;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.World;
+using static SilverAndAsh.Core.Tests.Gameplay.JumpTestKit;
+
+namespace SilverAndAsh.Core.Tests.Gameplay;
+
+/// <summary>
+/// Issue #1737: a dash hits every breakable prop in its way once. One that breaks does not slow it, one that holds stops it
+/// as before. Every dash is a real one, jump and all, tick by tick; "not slowed" and "as before" are checked against a twin:
+/// the same input in a world without the props, or in one whose dashes harm nothing - the same position after every tick.
+/// </summary>
+public class PropDashStrikeTests
+{
+    // An open floor from 2 to 24 both ways, the ceiling at 3.5 m; the player looks along +Z.
+    private static readonly Level Hall = LevelParser.Parse(string.Join('\n',
+        Enumerable.Range(0, 13).Select(z => z is 0 or 12 ? "#############" : z == 4 ? "#.....P.....#" : "#...........#")));
+
+    private const int Second = SimulationClock.TicksPerSecond;
+
+    private static readonly Vector3 Start = new(13f, 0f, 9f);
+
+    private static readonly int DashTicks = SimulationClock.SecondsToTicks(Balance.Default.Player.DashDuration);
+
+    private static readonly Balance Harmless = Balance.Default with { Props = Balance.Default.Props with { DashDamage = 0 } };
+
+    public static TheoryData<string> OneHitKinds => new(PropLibrary.Kinds
+        .Where(kind => kind.Breaks && Balance.Default.Props.HitsToBreak.Of(kind) == 1).Select(kind => kind.Name));
+
+    private sealed record Flight(List<Vector3> Path, List<GameEvent> Events);
+
+    [Theory]
+    [MemberData(nameof(OneHitKinds))]
+    public void A_dash_breaks_what_one_hit_breaks_and_is_not_slowed(string name)
+    {
+        var prop = Ahead(Kind(name), 1f);
+        var world = WorldWith(Balance.Default, prop);
+
+        var flight = Dash(world);
+
+        var broken = Assert.Single(flight.Events.OfType<PropBroken>());
+        Assert.Equal((prop, (WeaponKind?)null, world.Player.Id), (broken.Prop, broken.Weapon, broken.PlayerId));
+        Assert.Equal(Vector3.UnitZ, broken.Direction);
+        Assert.Empty(flight.Events.OfType<PropDamaged>());
+        Assert.Empty(world.Level.Props);
+        Assert.Equal(Dash(WorldWith(Balance.Default)).Path, flight.Path);
+    }
+
+    [Fact]
+    public void From_every_distance_the_dash_goes_through_as_if_nothing_stood_there()
+    {
+        var free = Dash(WorldWith(Balance.Default)).Path;
+        for (var distance = 0f; distance < 2f; distance += 0.0137f)
+        {
+            var flight = Dash(WorldWith(Balance.Default, Ahead(PropLibrary.LargeCrate, BodySizes.Player.Radius + distance)));
+
+            Assert.Single(flight.Events.OfType<PropBroken>());
+            Assert.True(free.SequenceEqual(flight.Path), $"Slowed by a crate {distance} m in front of the body.");
+        }
+    }
+
+    [Fact]
+    public void Three_dashes_break_the_table_and_the_first_two_end_at_it_as_before()
+    {
+        var table = Ahead(PropLibrary.Table, 1f);
+        var world = WorldWith(Balance.Default, table);
+        var before = Dash(WorldWith(Harmless, table)).Path;
+
+        var first = Dash(world);
+        var second = Dash(world);
+
+        // Pressed against it for the rest of the dash, and still one hit.
+        Assert.Equal(1, Assert.Single(first.Events.OfType<PropDamaged>()).Hits);
+        Assert.Equal(2, Assert.Single(second.Events.OfType<PropDamaged>()).Hits);
+        Assert.Empty(first.Events.Concat(second.Events).OfType<PropBroken>());
+        Assert.Equal(before, first.Path);
+        Assert.Equal(before, second.Path);
+        Assert.NotEqual(Dash(WorldWith(Balance.Default)).Path, first.Path);
+        Assert.Equal([table], world.Level.Props);
+
+        var third = Dash(world);
+
+        Assert.Equal(table, Assert.Single(third.Events.OfType<PropBroken>()).Prop);
+        Assert.Empty(third.Events.OfType<PropDamaged>());
+        Assert.Empty(world.Level.Props);
+        Assert.Equal(Dash(WorldWith(Balance.Default)).Path, third.Path);
+    }
+
+    [Fact]
+    public void One_dash_goes_through_several_props_in_a_row()
+    {
+        Prop[] row = [Ahead(PropLibrary.Barrel, 0.8f), Ahead(PropLibrary.Urn, 1.7f), Ahead(PropLibrary.LargeCrate, 2.3f), Ahead(PropLibrary.Chair, 3.2f)];
+
+        var flight = Dash(WorldWith(Balance.Default, row));
+
+        Assert.Equal(row, flight.Events.OfType<PropBroken>().Select(broken => broken.Prop));
+        Assert.Equal(Dash(WorldWith(Balance.Default)).Path, flight.Path);
+    }
+
+    [Fact]
+    public void What_never_breaks_stops_the_dash_as_before_and_guards_what_stands_beside_it()
+    {
+        // The body, held by the candle stand, stays 8 cm away from the crate; 15 cm further on it would touch it.
+        var stand = Ahead(PropLibrary.CandleStand, 1f);
+        var crate = new Prop(PropLibrary.LargeCrate, Start.X + 0.245f + 0.35f, Start.Z + 1.01f + 0.35f);
+        var world = WorldWith(Balance.Default, stand, crate);
+
+        var flight = Dash(world);
+
+        Assert.DoesNotContain(flight.Events, told => told is PropBroken or PropDamaged or PropStruck);
+        Assert.All(world.Props, piece => Assert.Equal(PropCondition.Intact, piece.Condition));
+        Assert.Equal(Dash(WorldWith(Harmless, stand, crate)).Path, flight.Path);
+    }
+
+    [Fact]
+    public void A_wall_guards_the_crate_beside_it()
+    {
+        // Pressed flat against the wall (from 12 to 14 across, 10 m away), 5 cm from the crate at its end.
+        var level = Hall.WithCells([(6, 5, Cell.Wall)]);
+        var crate = new Prop(PropLibrary.LargeCrate, 11.95f - 0.35f, 10.02f + 0.35f);
+        var world = new GameWorld(level.WithProps([crate]));
+
+        var flight = Dash(world, start: new Vector3(12.1f, 0f, 9f));
+
+        Assert.Equal(10f - BodySizes.Player.Radius, flight.Path[DashTicks - 1].Z, 0.001f);
+        Assert.DoesNotContain(flight.Events, told => told is PropBroken or PropDamaged);
+    }
+
+    [Fact]
+    public void Of_a_stack_the_lower_crate_breaks_and_the_upper_one_falls_whole()
+    {
+        var (large, medium) = (new Prop(PropLibrary.LargeCrate, 12.64f, 10.6f), new Prop(PropLibrary.MediumCrate, 13.34f, 10.63f));
+        var small = new Prop(PropLibrary.SmallCrate, 12.62f, 10.57f, 0.7f);
+        var world = WorldWith(Balance.Default, large, medium, small);
+
+        var flight = Dash(world);
+
+        Assert.Equal([large, medium], flight.Events.OfType<PropBroken>().Select(broken => broken.Prop));
+        Assert.Equal(2, Assert.Single(flight.Events.OfType<PropFalling>()).PropId);
+        Assert.Equal(PropCondition.Intact, world.Props[2].Condition);
+        Assert.Equal([Assert.Single(flight.Events.OfType<PropLanded>()).Prop], world.Level.Props);
+    }
+
+    [Fact]
+    public void Dashing_down_breaks_the_crate_below_and_goes_on_to_the_floor()
+    {
+        var crate = Ahead(PropLibrary.LargeCrate, 0.4f);
+        var free = Dash(WorldWith(Balance.Default), degreesUp: -50f, ticksInAir: 18);
+        Assert.Contains(free.Path.Take(DashTicks), feet => feet.Y == 0f);
+
+        var flight = Dash(WorldWith(Balance.Default, crate), degreesUp: -50f, ticksInAir: 18);
+        var harmless = Dash(WorldWith(Harmless, crate), degreesUp: -50f, ticksInAir: 18);
+
+        Assert.Equal(crate, Assert.Single(flight.Events.OfType<PropBroken>()).Prop);
+        Assert.Equal(free.Path, flight.Path);
+        Assert.Contains(harmless.Path, feet => feet.Y == crate.Top);   // from above, not from the side
+    }
+
+    [Fact]
+    public void Dashing_down_on_a_table_is_one_hit_and_ends_on_it_as_before()
+    {
+        var table = new Prop(PropLibrary.Table, Start.X, Start.Z + 0.9f);
+
+        var flight = Dash(WorldWith(Balance.Default, table), degreesUp: -50f, ticksInAir: 18);
+
+        Assert.Equal(1, Assert.Single(flight.Events.OfType<PropDamaged>()).Hits);
+        Assert.Contains(flight.Path, feet => feet.Y == table.Top);
+        Assert.Equal(Dash(WorldWith(Harmless, table), degreesUp: -50f, ticksInAir: 18).Path, flight.Path);
+    }
+
+    [Fact]
+    public void Dashing_up_breaks_the_crate_overhead()
+    {
+        var crate = new Prop(PropLibrary.LargeCrate, Start.X, Start.Z + 0.3f, foot: 2.4f);
+
+        var flight = Dash(WorldWith(Balance.Default, crate), degreesUp: 80f);
+
+        Assert.Equal(crate, Assert.Single(flight.Events.OfType<PropBroken>()).Prop);
+        Assert.Equal(Dash(WorldWith(Balance.Default), degreesUp: 80f).Path, flight.Path);
+    }
+
+    [Theory]
+    [InlineData(0.36f, 0, false)]    // past it, 1 cm of air between
+    [InlineData(0.30f, 1, false)]    // the shoulder runs into its corner
+    [InlineData(0f, 0, true)]        // over it, the feet above its top
+    public void Only_what_is_in_the_way_is_hit(float gapAside, int hits, bool high)
+    {
+        var crate = high
+            ? Ahead(PropLibrary.LargeCrate, 1f)
+            : new Prop(PropLibrary.LargeCrate, Start.X + gapAside + 0.35f, Start.Z + 1.5f);
+
+        var flight = Dash(WorldWith(Balance.Default, crate), ticksInAir: high ? 14 : 2);
+
+        Assert.Equal(hits, flight.Events.OfType<PropBroken>().Count());
+    }
+
+    [Fact]
+    public void Sliding_along_the_side_of_a_table_is_no_hit()
+    {
+        // Lengthways on both sides, touching the shoulders; the dash turns a fifth of a degree towards one of them.
+        const float Beside = 0.35f + 0.385f;
+        var world = WorldWith(
+            Balance.Default,
+            new Prop(PropLibrary.Table, Start.X - Beside, Start.Z + 0.6f, turns: 1),
+            new Prop(PropLibrary.Table, Start.X + Beside, Start.Z + 0.6f, turns: 1));
+
+        var flight = Dash(world, degreesAside: 0.2f);
+
+        Assert.Empty(flight.Events.OfType<PropDamaged>());
+        Assert.InRange(flight.Path[^1].Z, Start.Z + 3.9f, Start.Z + 4.1f);
+    }
+
+    [Fact]
+    public void A_dodge_hits_nothing()
+    {
+        var crate = Ahead(PropLibrary.LargeCrate, 1f);
+        var world = WorldWith(Balance.Default, crate);
+
+        var events = Press(world, ForwardDash).Events;
+
+        Assert.Single(events.OfType<PlayerDodged>());
+        Assert.InRange(world.Player.Position.Z, 9.6f, 10f);   // against the crate
+        Assert.DoesNotContain(events, told => told is PropBroken or PropDamaged);
+        Assert.Equal([crate], world.Level.Props);
+    }
+
+    [Fact]
+    public void Jumping_against_a_crate_without_a_dash_breaks_nothing()
+    {
+        var world = WorldWith(Balance.Default, Ahead(PropLibrary.Chair, 0.6f));
+
+        var events = Press(world, ForwardJump).Events;
+
+        Assert.Single(events.OfType<PlayerJumped>());
+        Assert.DoesNotContain(events, told => told is PropBroken or PropDamaged);
+    }
+
+    [Theory]
+    [InlineData(0f, 0f, 2)]
+    [InlineData(30f, 0f, 2)]
+    [InlineData(-45f, -20f, 8)]
+    [InlineData(60f, -10f, 8)]
+    [InlineData(0f, 10f, 8)]
+    public void Stairs_and_walls_carry_the_dash_as_they_do_a_player_who_strikes_nothing(float degreesAside, float degreesUp, int ticksInAir)
+    {
+        // The steps of #1420, a solid each: 0.25 m up every 0.3125 m. A lone player has no world that strikes for them.
+        var step = new PropKind("step", "step", PropBody.Box(20f, 0.3125f, 0.25f), PropAlignment.Free, PropMaterial.Stone) { Breaks = false };
+        var level = Hall.WithProps(Enumerable.Range(0, 6).Select(i =>
+            new Prop(step with { Body = PropBody.Box(20f, 0.3125f, (i + 1) * 0.25f) }, 13f, 10.5f + (i * 0.3125f))));
+        for (var i = 0; i < 40; i++)
+        {
+            var start = new Vector3(i % 2 == 0 ? 13f : 2f + BodySizes.Player.Radius, 0f, 9f + (i * 0.0271f));
+            var world = new GameWorld(level);
+            var alone = new Player(level, new Random(0));
+
+            var path = Dash(world, degreesUp, ticksInAir, degreesAside, start).Path;
+
+            Assert.Equal(PathOf(alone, () => alone.Position, alone.Tick, degreesUp, ticksInAir, degreesAside, start), path);
+        }
+    }
+
+    [Fact]
+    public void The_break_is_told_after_the_dash_and_gives_the_silver()
+    {
+        var sure = Balance.Default with { Props = Balance.Default.Props with { SilverChance = 1f } };
+        var world = WorldWith(sure, Ahead(PropLibrary.Barrel, BodySizes.Player.Radius + 0.01f));
+
+        var events = Dash(world).Events;
+
+        var dashed = events.FindIndex(told => told is PlayerDashed);
+        Assert.InRange(events.FindIndex(told => told is PropBroken), dashed + 1, dashed + 3);
+        Assert.Single(events.OfType<SilverDropped>());
+    }
+
+    [Theory]
+    [InlineData("table", SoundKind.PropBreakSmallWood)]
+    [InlineData("barrel", SoundKind.PropBreakLargeWood)]
+    [InlineData("urn", SoundKind.PropBreakClay)]
+    public void The_hit_is_heard_in_the_tick_of_the_dash_that_deals_it(string name, SoundKind expected)
+    {
+        var world = WorldWith(Balance.Default, Ahead(Kind(name), 1f));
+        var cues = new SoundCues(1);
+        var (hits, heard) = (new List<long>(), new List<long>());
+
+        PathOf(world.Player, () => world.Player.Position, input =>
+        {
+            world.Tick(input);
+            hits.AddRange(world.Events.Where(told => told is PropBroken or PropDamaged).Select(_ => world.Ticks));
+            heard.AddRange(cues.For(world.Events, SoundPack.Pack1).Where(cue => cue.Kind == expected).Select(_ => world.Ticks));
+        }, degreesUp: 0f, ticksInAir: 2, degreesAside: 0f, Start);
+
+        Assert.Single(hits);
+        Assert.Equal(hits, heard);
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(2, 2)]
+    [InlineData(3, 3)]
+    public void The_balance_says_how_many_hits_a_dash_counts_as(int damage, int hits)
+    {
+        var file = BalanceFile.Parse($$"""{ "props": { "dashDamage": {{damage}} } }""");
+        Assert.Empty(file.Warnings);
+        var world = WorldWith(file.Balance, Ahead(PropLibrary.Table, 1f));
+
+        Dash(world);
+
+        Assert.Equal(hits, world.Props[0].Hits);
+    }
+
+    private static GameWorld WorldWith(Balance balance, params Prop[] props) => new(Hall.WithProps(props), balance: balance);
+
+    private static PropKind Kind(string name) => PropLibrary.Kinds.Single(kind => kind.Name == name);
+
+    // A prop of this kind on the way of the player, its near side `distance` m from the middle of their body.
+    private static Prop Ahead(PropKind kind, float distance) => new(kind, Start.X, Start.Z + distance + kind.Body.HalfSize.Y);
+
+    // From the start: jump on the spot, dash forward after `ticksInAir` ticks, and stand still for a second afterwards.
+    private static Flight Dash(GameWorld world, float degreesUp = 0f, int ticksInAir = 2, float degreesAside = 0f, Vector3? start = null)
+    {
+        var events = new List<GameEvent>();
+        var path = PathOf(world.Player, () => world.Player.Position, input =>
+        {
+            world.Tick(input);
+            events.AddRange(world.Events);
+        }, degreesUp, ticksInAir, degreesAside, start ?? Start);
+        Assert.Single(events.OfType<PlayerDashed>());
+        return new Flight(path, events);
+    }
+
+    // The positions after every tick from the one that starts the dash. A second of rest comes first: a dash before is over.
+    private static List<Vector3> PathOf(
+        Player player, Func<Vector3> position, Action<PlayerInput> tick, float degreesUp, int ticksInAir, float degreesAside, Vector3 start)
+    {
+        player.PlaceAt(start);
+        for (var i = 0; i < Second; i++)
+        {
+            tick(PlayerInput.None);
+        }
+
+        player.PlaceAt(start);
+        player.Look(PlayerInput.None with { Look = new Vector2(degreesAside, -degreesUp) * (MathF.PI / 180f / ControlSettings.MouseSensitivity) });
+
+        for (var i = 0; i < ticksInAir; i++)
+        {
+            tick(PlayerInput.None with { Jump = i == 0 });
+        }
+
+        var path = new List<Vector3>();
+        for (var i = 0; i < DashTicks + Second; i++)
+        {
+            tick(i == 0 ? ForwardDash : i < DashTicks ? Forward : PlayerInput.None);
+            path.Add(position());
+        }
+
+        return path;
+    }
+
+    // One press on the ground, then forward for a second.
+    private static Flight Press(GameWorld world, PlayerInput press)
+    {
+        var (path, events) = (new List<Vector3>(), new List<GameEvent>());
+        for (var i = 0; i < Second; i++)
+        {
+            world.Tick(i == 0 ? press : Forward);
+            events.AddRange(world.Events);
+            path.Add(world.Player.Position);
+        }
+
+        return new Flight(path, events);
+    }
+}

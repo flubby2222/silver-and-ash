@@ -131,9 +131,9 @@ internal sealed class PropView : IDisposable
             shown.FallStart = fall.StartTick + DelayOfTheBlowAt(world, fall.StartTick) + fall.DelayTicks;
         }
 
-        if (piece.Hits > shown.Hits && piece.HitBy is { } weapon)
+        if (piece.Hits > shown.Hits)
         {
-            TakeHits(world, piece, shown, weapon);
+            TakeHits(world, piece, shown, piece.HitBy);
         }
 
         return shown;
@@ -141,11 +141,11 @@ internal sealed class PropView : IDisposable
 
     // The crate under a falling one breaks with the delay of the blow that broke it.
     private static int DelayOfTheBlowAt(GameWorld world, long tick) => world.Props
-        .Where(piece => piece.Condition == PropCondition.Broken && piece.HitTick == tick && piece.HitBy is not null)
-        .Select(piece => PropImpact.DelayTicks(piece.HitBy!.Value, world.Balance))
+        .Where(piece => piece.Condition == PropCondition.Broken && piece.HitTick == tick)
+        .Select(piece => PropImpact.DelayTicks(piece.HitBy, world.Balance))
         .FirstOrDefault();
 
-    private void TakeHits(GameWorld world, PropPiece piece, Shown shown, WeaponKind weapon)
+    private void TakeHits(GameWorld world, PropPiece piece, Shown shown, WeaponKind? weapon)
     {
         var model = piece.Prop.Kind.Model;
         if (shown.Break is null)
@@ -177,7 +177,7 @@ internal sealed class PropView : IDisposable
         }
     }
 
-    // A swing sweeps across to the right of the one who swings, a shot goes straight on.
+    // A swing sweeps across to the right of the one who swings, a shot or a dash goes straight on.
     private static Vector3 Way(Vector3 direction, bool melee) =>
         melee ? (direction * 0.7f) + (new Vector3(-direction.Z, 0f, direction.X) * 0.75f) : direction;
 
