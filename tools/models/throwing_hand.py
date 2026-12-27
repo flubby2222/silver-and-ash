@@ -22,13 +22,14 @@ Aufruf (aus dem Repository-Wurzelverzeichnis, TEMP und TMP auf einen Zwischenord
         [-- --out <Ordner>] [--pruefen [--gegenprobe]]
 
 Ohne --pruefen schreibt es throwing_hand.glb (nach assets/models oder --out) und nennt die Lage der Messer als C#-Zeilen fuer
-KnifeHandPose. --pruefen schreibt nichts, sondern zaehlt Dreieckspaare, die sich schneiden (Messer gegen Hand, Finger gegen Finger,
+KnifeHandPose; geht es nach assets/models, notiert es in throwing_hand_sources.sha256, aus welchen Modellen es gelesen hat. --pruefen schreibt nichts, sondern zaehlt Dreieckspaare, die sich schneiden (Messer gegen Hand, Finger gegen Finger,
 Messer gegen Messer, in fuenf Stufen von "haelt" bis "offen"); Ende mit Fehler, wenn es mehr als 0 sind. --gegenprobe schiebt die Messer
 dafuer 3 mm in den Finger. Danach: python tools/models/checksums.py.
 Herkunft: alles per Skript, nichts heruntergeladen.
 """
 import os as _os, sys as _sys; _sys.path.append(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
 import arbeitsordner  # noqa: E402,F401  temporary files go to tmp/t of this worktree (#1563)
+import hashlib
 import json
 import math
 import os
@@ -48,6 +49,8 @@ import schlauchhand as SH  # noqa: E402
 
 MODELLE = os.path.join(HERE, "..", "..", "assets", "models")
 DATEI = "throwing_hand.glb"
+SOURCES = os.path.join(HERE, "throwing_hand_sources.sha256")
+QUELLEN = ("pistol_hand.glb", "throwing_knife.glb")       # Textur mit den Lederstufen; Messer, um das die Finger liegen
 HOECHSTENS = 1500                                        # Dreiecke, Datei und Bild (Art Bible, W1)
 n_ = SH._n
 
@@ -249,7 +252,7 @@ def blender(p):
 def messer_netz():
     """Ecken im Skriptmass (mm, Spitze +z) und Flaechen des Wurfmessers aus dem Spiel."""
     vorher = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=os.path.join(MODELLE, "throwing_knife.glb"))
+    bpy.ops.import_scene.gltf(filepath=os.path.join(MODELLE, QUELLEN[1]))
     neu = [o for o in bpy.data.objects if o not in vorher]
     m = [o for o in neu if o.type == "MESH"][0]
     V = np.array([(lambda v: (v.x, v.z, -v.y))(m.matrix_world @ v.co) for v in m.data.vertices]) / 1.8 * 1000
@@ -385,9 +388,20 @@ def pruefe_reihenfolge(pfad):
     print("REIHENFOLGE gleich,", len(erste[1]), "Ecken je Haltung")
 
 
+def write_sources():
+    """SHA-256 und Groesse der gelesenen Modelle (wie warden_death_sources.sha256)."""
+    zeilen = ["# sha256 size name - the models tools/models/throwing_hand.py built throwing_hand.glb from"]
+    for name in QUELLEN:
+        with open(os.path.join(MODELLE, name), "rb") as f:
+            data = f.read()
+        zeilen.append(f"{hashlib.sha256(data).hexdigest()} {len(data)} {name}")
+    with open(SOURCES, "w", encoding="ascii", newline="\n") as f:
+        f.write("\n".join(zeilen) + "\n")
+
+
 def ablegen(ordner):
     messer = messer_netz()
-    bpy.ops.import_scene.gltf(filepath=os.path.join(MODELLE, "pistol_hand.glb"))
+    bpy.ops.import_scene.gltf(filepath=os.path.join(MODELLE, QUELLEN[0]))
     bild = [i for i in bpy.data.images if i.size[0] == 128][0]
     with tempfile.TemporaryDirectory() as zwischen:
         quelle = bild.filepath_raw = os.path.join(zwischen, "textur.png")
@@ -409,6 +423,8 @@ def ablegen(ordner):
         pfad = os.path.join(ordner, DATEI)
         psx.export_glb(teile, pfad)
         pruefe_reihenfolge(pfad)
+    if os.path.abspath(ordner) == os.path.abspath(MODELLE):  # ein Probelauf in einen anderen Ordner aendert die Notiz nicht
+        write_sources()
     print("DREHPUNKT Unterarm", np.round(drehpunkt(), 5), "Arm", np.round(ARM, 5))
     for l in fertig(HALTUNGEN[0])[1]:
         print(csharp(l))
