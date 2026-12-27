@@ -151,6 +151,68 @@ public class AttackTurnsTests
         }
     }
 
+    [Theory]
+    [InlineData("BBBGGG")]
+    [InlineData("BBBWGG")]
+    public void Nobody_on_the_floor_starves_while_the_player_walks(string enemies)
+    {
+        // Half a second along each side of a square: those on the floor lose their reach again and again, the bats never do.
+        foreach (var seed in new[] { 1, 2, 3, 4, 5 })
+        {
+            var world = Hall(enemies, seed: seed);
+            var last = world.Enemies.Where(enemy => enemy.WalksOnTheFloor).ToDictionary(enemy => enemy.Id, _ => 0L);
+            Assert.Equal(3, last.Count);
+            var longest = 0L;
+            var begun = When(world, 60 * Second, e => e is GhoulWindUp or CryptWardenWindUp or CryptWardenRingWindUp, w => PlayerInput.None with
+            {
+                Move = (w.Ticks / 30 % 4) switch { 0 => Vector2.UnitY, 1 => Vector2.UnitX, 2 => -Vector2.UnitY, _ => -Vector2.UnitX },
+            });
+            foreach (var (tick, each) in begun)
+            {
+                var id = each switch { GhoulWindUp ghoul => ghoul.GhoulId, CryptWardenWindUp blow => blow.WardenId, CryptWardenRingWindUp ring => ring.WardenId, _ => throw new InvalidOperationException() };
+                longest = Math.Max(longest, tick - last[id]);
+                last[id] = tick;
+            }
+
+            longest = Math.Max(longest, last.Values.Max(tick => world.Ticks - tick));
+            Assert.True(longest <= 12 * Second, $"seed {seed}: one held back {longest} ticks");
+        }
+    }
+
+    [Fact]
+    public void One_that_loses_its_reach_for_a_moment_keeps_its_place()
+    {
+        var world = Hall("GGG");
+        var ghouls = world.Ghouls;
+        var turns = new AttackTurns(Values);
+        IReadOnlyList<Player> targets = [world.Player];
+
+        // The first strikes, the second has to wait - and then asks no more.
+        void SecondWaits(long now)
+        {
+            turns.Begin(now);
+            Assert.True(turns.TryTake(ghouls[0], targets, 10));
+            Assert.False(turns.TryTake(ghouls[1], targets, 10));
+        }
+
+        bool ThirdMay(long now)
+        {
+            turns.Begin(now);
+            return turns.TryTake(ghouls[2], targets, 10);
+        }
+
+        SecondWaits(100);
+        Assert.False(ThirdMay(101));
+        Assert.False(ThirdMay(100 + Second));
+        Assert.True(ThirdMay(101 + Second));
+
+        // A dead one keeps none.
+        SecondWaits(1000);
+        Assert.False(ThirdMay(1001));
+        ghouls[1].TakeDamage(int.MaxValue, new List<GameEvent>());
+        Assert.True(ThirdMay(1002));
+    }
+
     [Fact]
     public void A_bat_among_many_dives_as_well_as_spits()
     {
