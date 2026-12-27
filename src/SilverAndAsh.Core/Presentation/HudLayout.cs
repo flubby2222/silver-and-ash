@@ -78,13 +78,13 @@ public readonly record struct HudPlacedText(string Text, int X, int Top, int Sca
 
 /// <summary>
 /// Everything the HUD draws in one frame, in drawing order: parts first, then the reload veils, then texts. A reload
-/// veil (issue #370) lies over the picture of a weapon being reloaded, only inside the frame's rim and on the part still
-/// to go at the right (issue #389); its leftmost column is its light front edge, travelling from left to right.
+/// veil (issue #370) lies over the picture of a weapon being reloaded: what it covers, <see cref="HudLayout.ReloadVeil"/>
+/// says - only the niche's dark ground, on the part still to go at the right (issues #389, #1712).
 /// </summary>
 public sealed record HudPicture(IReadOnlyList<HudPlacedPart> Parts, IReadOnlyList<HudPlacedText> Texts)
 {
     /// <summary>The reload veils, one per weapon being reloaded.</summary>
-    public IReadOnlyList<HudRect> ReloadVeils { get; init; } = [];
+    public IReadOnlyList<HudReloadVeil> ReloadVeils { get; init; } = [];
 
     /// <summary>The weapons shown as their turning model (issue #838), drawn after the parts and under the reload veils.</summary>
     public IReadOnlyList<HudPlacedModel> Models { get; init; } = [];
@@ -107,6 +107,28 @@ public sealed record HudPicture(IReadOnlyList<HudPlacedPart> Parts, IReadOnlyLis
 /// the pulse, <see cref="WeaponPicture.PhaseId"/>).
 /// </summary>
 public readonly record struct HudPlacedModel(WeaponKind Kind, HudRect Area, int Place);
+
+/// <summary>A weapon being reloaded (issue #370): its placed niche and how far the reload has come (0 to 1).</summary>
+public readonly record struct HudReloadVeil(HudPlacedPart Niche, float Progress);
+
+/// <summary>What a run of the reload veil is: the dark veil itself, or a column of the silver rail along its front.</summary>
+public enum HudVeilLayer
+{
+    /// <summary>The dark veil over what is still to go.</summary>
+    Veil,
+
+    /// <summary>The dark line left of the rail.</summary>
+    RailShadow,
+
+    /// <summary>The bright silver of the rail: the front itself.</summary>
+    RailLight,
+
+    /// <summary>The dimmer silver behind it.</summary>
+    RailMid,
+}
+
+/// <summary>A layer of the reload veil in whole window pixels: the columns from <see cref="From"/> up to, not including, <see cref="To"/>.</summary>
+public readonly record struct HudVeilColumns(HudVeilLayer Layer, int From, int To);
 
 /// <summary>
 /// The effect of a weapon on the ground of its field (issue #1580, <see cref="WeaponEffectPicture"/>). A weapon without a
@@ -167,6 +189,9 @@ public sealed class HudLayout
     /// <summary>Starts the small magazine size beside the large rounds number above the weapons ("/ 7", issue #388).</summary>
     public const string MagazineMark = "/ ";
 
+    /// <summary>The frame behind the rounds above the weapons (issue #1550, tools/hud/hud_munition.py).</summary>
+    private const string RoundsFrame = "frame_rounds";
+
     /// <summary>The hint under the level while a boon waits to be chosen.</summary>
     public const string LevelUpHint = "[X] to level up";
 
@@ -175,6 +200,10 @@ public sealed class HudLayout
     /// arcade, post against post. The gold niche of the chosen weapon is drawn last, so it keeps both its posts.
     /// </summary>
     public const int ArcadeOverlap = 2;
+
+    // In window pixels. A column counts as past or before an edge of the parts picture only with its middle clearly there:
+    // with its middle right on the edge the graphics card may take either side.
+    private const float OnEdge = 0.01f;
 
     private static readonly FrozenDictionary<WeaponKind, string> WeaponIcons = new Dictionary<WeaponKind, string>
     {
@@ -325,14 +354,55 @@ public sealed class HudLayout
     }
 
     /// <summary>
-    /// The reload veil over the dark ground <paramref name="ground"/> of a weapon frame (issue #389): only inside the
-    /// silver rim, covering the share still to go (1 - <paramref name="progress"/>) at the right, so its front edge
-    /// travels from left to right as the reload comes on. Null once nothing is left to cover.
+    /// The reload veil over the niche ground <paramref name="niche"/> (issue #1712), <paramref name="progress"/> (0..1) of
+    /// the way through, in the niche as it lies in the window (<paramref name="place"/>): the columns of whole window
+    /// pixels each layer covers, in the order they are drawn. The dark veil shrinks from left to right as the reload comes
+    /// on; along its front runs a silver rail with its shadow, each step of it equally wide wherever the front stands, at
+    /// least one window pixel, and the bright one always on the ground. The pointed shape is not in the columns: the game
+    /// draws every layer through the ground (<see cref="HudNiche.InPicture"/>), placed exactly like the niche itself, so
+    /// no layer reaches the frame. Empty once nothing is left to cover.
     /// </summary>
-    public static HudRect? ReloadVeil(HudRect ground, float progress)
+    public static IReadOnlyList<HudVeilColumns> ReloadVeil(HudNiche niche, float progress, HudWindowPart place)
     {
-        var width = (int)MathF.Round(ground.Width * (1f - Math.Clamp(progress, 0f, 1f)));
-        return width > 0 ? ground with { X = ground.Right - width, Width = width } : null;
+        ArgumentNullException.ThrowIfNull(niche);
+        var front = niche.Left + (int)MathF.Round((niche.Right - niche.Left) * Math.Clamp(progress, 0f, 1f));
+        if (front >= niche.Right)
+        {
+            return [];
+        }
+
+        // Where the left edge of a column of the parts picture lies in the window.
+        float Edge(int column) => place.Area.X + (column * place.Texel);
+        var step = Math.Max(1, (int)MathF.Round(place.Texel, MidpointRounding.AwayFromZero));
+
+        // The rail starts with the first window column whose middle lies past the front, but never leaves the ground.
+        var pastFront = (int)MathF.Floor(Edge(front) - 0.5f + OnEdge) + 1;
+        var lastOnGround = (int)MathF.Ceiling(Edge(niche.Right) - 0.5f - OnEdge) - 1;
+        var rail = Math.Min(pastFront, lastOnGround - step + 1);
+
+        // No layer leaves the columns of the window that show the ground; which of their pixels do, the ground itself says.
+        var firstColumn = (int)MathF.Ceiling(Edge(niche.Left) - 0.5f - OnEdge);
+        var endColumn = (int)MathF.Floor(Edge(niche.Right) - 0.5f + OnEdge) + 1;
+        var columns = new List<HudVeilColumns>(4);
+        void Add(HudVeilLayer layer, int from, int to)
+        {
+            (from, to) = (Math.Max(from, firstColumn), Math.Min(to, endColumn));
+            if (to > from)
+            {
+                columns.Add(new HudVeilColumns(layer, from, to));
+            }
+        }
+
+        // Before the front has moved, all of the ground is veiled, up to its very first column.
+        Add(HudVeilLayer.Veil, front == niche.Left ? firstColumn : rail, endColumn);
+        if (front > niche.Left)
+        {
+            Add(HudVeilLayer.RailShadow, rail - step, rail);
+        }
+
+        Add(HudVeilLayer.RailLight, rail, rail + step);
+        Add(HudVeilLayer.RailMid, rail + step, rail + (2 * step));
+        return columns;
     }
 
     /// <summary>
@@ -446,22 +516,24 @@ public sealed class HudLayout
     }
 
     // Bottom right: the melee hand and the three ranged places, the chosen one lit, each only with its picture; above
-    // the row the rounds of the chosen ranged weapon (issue #388), above them the consecrated time.
+    // the row the rounds of the chosen ranged weapon (issue #388) on their dark ground (issue #1550), above them the
+    // consecrated time.
     private void ArrangeWeapons(Builder picture, HudReadout readout, HudCanvas canvas, IReadOnlySet<WeaponKind>? turning)
     {
         var count = readout.Weapons.Count;
         var rowWidth = ArcadeWidth(count);
         var rowX = canvas.Width - Spacing - rowWidth;
         var bodies = ArrangeArcade(picture, rowX, BottomBodyTop(canvas), count,
-            i => readout.Weapons[i].IsSelected ? $"frame_weapon_{i}_active" : $"frame_weapon_{i}",
+            i => NicheName(i, readout.Weapons[i].IsSelected),
             i => readout.Weapons[i].IsSelected);
         for (var i = 0; i < count; i++)
         {
             var weapon = readout.Weapons[i];
             var ground = bodies[i].Inset(Rim);
-            if (weapon.IsReloading && ReloadVeil(ground, weapon.ReloadProgress) is { } veil)
+            if (weapon.IsReloading && weapon.ReloadProgress < 1f)
             {
-                picture.Veils.Add(veil);
+                var niche = picture.Parts.Single(part => part.Name == NicheName(i, weapon.IsSelected));
+                picture.Veils.Add(new HudReloadVeil(niche, weapon.ReloadProgress));
             }
 
             if (weapon.Kind is not { } kind)
@@ -483,9 +555,9 @@ public sealed class HudLayout
 
         // What stands above the row ends this line: Spacing above the ornament of the weapon frames.
         var above = BottomBodyTop(canvas) - _parts["frame_weapon_0"].Body.Y - Spacing;
-        if (ArrangeRounds(picture, readout, rowX, rowWidth, above) is { } roundsTop)
+        if (ArrangeRounds(picture, readout, rowX, rowWidth, above) is { } fieldTop)
         {
-            above = roundsTop - Spacing;
+            above = fieldTop - Spacing;
         }
 
         if (readout.ConsecratedSecondsLeft > 0f)
@@ -496,6 +568,10 @@ public sealed class HudLayout
             picture.Text(text, canvas.Width - Spacing - size.Width, above - size.Height, 1, HudTextColor.Main);
         }
     }
+
+    // The part of the niche of the weapon place `place`, lit when it holds the chosen weapon.
+    private static string NicheName(int place, bool selected) =>
+        selected ? $"frame_weapon_{place}_active" : $"frame_weapon_{place}";
 
     // The width of `count` weapon fields standing as an arcade.
     private int ArcadeWidth(int count) => (count * _parts["frame_weapon_0"].Body.Width) - ((count - 1) * ArcadeOverlap);
@@ -533,9 +609,11 @@ public sealed class HudLayout
         }
     }
 
-    // In the middle above the weapon row (issue #388), ending on line `bottom`: the rounds of the chosen ranged weapon
-    // large, the size of its magazine small beside them ("7 / 7" - the supply itself is unlimited). Nothing while the
-    // melee weapon is in use or no weapon with rounds is chosen. Returns the top of the large number, else null.
+    // In the middle above the weapon row (issue #388): the rounds of the chosen ranged weapon large, the size of its
+    // magazine small beside them ("7 / 7" - the supply itself is unlimited), both on the dark ground of a short lance
+    // (issue #1550: bare they were lost in front of a bright weapon), whose body ends on line `bottom`. The lance is as
+    // wide whatever it shows, so its rim never moves while the number changes. Nothing while the melee weapon is in use or
+    // no weapon with rounds is chosen. Returns the top of the lance with its ornament, else null.
     private int? ArrangeRounds(Builder picture, HudReadout readout, int rowX, int rowWidth, int bottom)
     {
         if (readout.IsMeleeInUse || readout.Weapons.FirstOrDefault(weapon => weapon.IsSelected) is not { Rounds: { } rounds } chosen)
@@ -543,20 +621,24 @@ public sealed class HudLayout
             return null;
         }
 
+        var body = _parts[RoundsFrame].Body;
+        var x0 = Spread(rowX, rowWidth, [body.Width])[0];
+        var ground = picture.Frame(RoundsFrame, x0, bottom - body.Height).Inset(Rim);
+
         var large = rounds.ToString(CultureInfo.InvariantCulture);
         var largeSize = TextSize(large, PixelFont.NumberScale);
         var small = chosen.MagazineSize is { } magazine ? string.Create(CultureInfo.InvariantCulture, $"{MagazineMark}{magazine}") : null;
         var smallSize = small is null ? (Width: 0, Height: 0) : TextSize(small, 1);
-        var x = Spread(rowX, rowWidth, [largeSize.Width + (small is null ? 0 : SignGap + smallSize.Width)])[0];
+        var x = Spread(ground.X, ground.Width, [largeSize.Width + (small is null ? 0 : SignGap + smallSize.Width)])[0];
+        var top = Spread(ground.Y, ground.Height, [largeSize.Height])[0];
 
-        var top = bottom - largeSize.Height;
         picture.Text(large, x, top, PixelFont.NumberScale, chosen.IsReloading ? HudTextColor.Second : HudTextColor.Main);
         if (small is not null)
         {
-            picture.Text(small, x + largeSize.Width + SignGap, bottom - smallSize.Height, 1, HudTextColor.Second);
+            picture.Text(small, x + largeSize.Width + SignGap, top + largeSize.Height - smallSize.Height, 1, HudTextColor.Second);
         }
 
-        return top;
+        return bottom - body.Height - body.Y;
     }
 
     // Top left (issue #1630, design A of #1577): the shield with the health left over the highest health, the glass lance
@@ -876,11 +958,14 @@ public sealed class HudLayout
         return (canvas.Width - Spacing - body.Width, WeaponColumnTop(canvas) - Spacing - body.Height);
     }
 
-    // The top of what can stand above the weapon row: the large rounds above its ornament, the consecrated time above
-    // them.
-    private int WeaponColumnTop(HudCanvas canvas) =>
-        BottomBodyTop(canvas) - _parts["frame_weapon_0"].Body.Y - Spacing
-        - TextSize("0", PixelFont.NumberScale).Height - Spacing - TextSize("0", 1).Height;
+    // The top of what can stand above the weapon row: the field of the rounds above its ornament, the consecrated time
+    // above that field's.
+    private int WeaponColumnTop(HudCanvas canvas)
+    {
+        var rounds = _parts[RoundsFrame].Body;
+        return BottomBodyTop(canvas) - _parts["frame_weapon_0"].Body.Y - Spacing
+            - rounds.Height - rounds.Y - Spacing - TextSize("0", 1).Height;
+    }
 
     // The gold toast of what was just picked up.
     private void ArrangeToast(Builder picture, string toast, StatusKind? effect, (int X, int Y) corner)
@@ -916,7 +1001,7 @@ public sealed class HudLayout
 
         public List<HudPlacedText> Texts { get; } = [];
 
-        public List<HudRect> Veils { get; } = [];
+        public List<HudReloadVeil> Veils { get; } = [];
 
         public List<HudPlacedModel> Models { get; } = [];
 
