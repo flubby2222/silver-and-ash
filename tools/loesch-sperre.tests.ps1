@@ -164,13 +164,25 @@ gh issue comment 1 --body-file tmp/k.md'))
         @(0, 'Bash', "cd `"$mainS`" && git worktree remove .claude/worktrees/agent-own12345 && git worktree list"),
         @(0, 'Bash', 'git worktree remove agent-own12345'),
         @(0, 'Bash', "git worktree remove `"$($pad -replace '\\', '/')`""),
-        @(0, 'Bash', 'git worktree prune --dry-run; git worktree prune -n -v'))
+        @(0, 'Bash', 'git worktree prune --dry-run; git worktree prune -n -v'),
+        @(0, 'Bash', 'git worktree prune --expire now -n'),
+        @(0, 'Bash', 'git worktree move tmp/b tmp/c'),
+        @(0, 'PowerShell', 'git worktree move .\tmp\b .\tmp\c'),
+        @(0, 'Bash', "git -C `"$mainS`" worktree move .claude/worktrees/agent-own12345 tmp/eigene"))
     Check-Guard 'another copy' $who @(
         @(2, 'Bash', "git worktree remove `"$otherS`""),
         @(2, 'PowerShell', "git worktree remove `"$other`""),
         @(2, 'PowerShell', 'git worktree remove ..\agent-other999'),
         @(2, 'Bash', 'git worktree remove ../agent-other999'),
         @(2, 'Bash', 'git worktree remove agent-other999'),
+        @(2, 'Bash', "git worktree remove `"$($work -replace '\\', '/')/claude/another-session-0001/scratchpad/wt`""),
+        @(2, 'Bash', "git worktree move `"$otherS`" tmp/x"),
+        @(2, 'PowerShell', "git worktree move '$other' tmp\x"),
+        @(2, 'Bash', "git -C `"$mainS`" worktree move .claude/worktrees/agent-other999 tmp/x"),
+        @(2, 'Bash', 'git worktree move agent-other999 tmp/x'),
+        @(2, 'Bash', 'git worktree move -- ../agent-other999 tmp/x'),
+        @(2, 'Bash', "git worktree move `"$otherS`" tmp/x && git worktree remove tmp/x"),
+        @(2, 'Bash', "bash -c `"git worktree move $otherS tmp/x`""),
         @(2, 'Bash', 'git worktree remove worktrees/leitung-x'),
         @(2, 'Bash', 'git worktree remove b2'),
         # From tmp/ the path alone would look like an own folder; git takes the copy whose path ends like that.
@@ -200,12 +212,24 @@ gh issue comment 1 --body-file tmp/k.md'))
         @(2, 'Bash', 'cd - && git worktree remove tmp/b'),
         @(2, 'Bash', 'git -C "$d" worktree remove tmp/b'),
         @(2, 'Bash', 'git worktree remove'),
+        @(2, 'Bash', 'git worktree move "$w" tmp/x'),
+        @(2, 'Bash', 'git worktree move tmp/b'),
         @(2, 'Bash', 'git worktree remove /tmp/x'))
     Check-Guard 'force and prune' $who @(
         @(2, 'Bash', 'git worktree remove --force tmp/b'),
         @(2, 'Bash', 'git worktree remove -f tmp/b'),
         @(2, 'Bash', 'git worktree remove tmp/b -ff'),
         @(2, 'Bash', 'git worktree remove --forc tmp/b'),
+        @(2, 'Bash', 'git worktree move -f tmp/b tmp/c'),
+        @(2, 'Bash', 'git worktree move tmp/b tmp/c -ff'),
+        @(2, 'Bash', 'git worktree move --force tmp/b tmp/c'),
+        @(2, 'PowerShell', 'git -C . worktree move --forc .\tmp\b .\tmp\c'),
+        @(2, 'Bash', 'git worktree prune -n --no-dry-run'),
+        @(2, 'Bash', 'git worktree prune --dry-run --no-dry'),
+        @(2, 'Bash', 'git worktree prune --dry-run --no-dry-run'),
+        @(2, 'PowerShell', 'git worktree prune -n --no-dry-run -v'),
+        @(2, 'Bash', 'git worktree prune --no-dry-run -n'),
+        @(2, 'Bash', 'git worktree prune --expire -n'),
         @(2, 'Bash', 'git worktree prune'),
         @(2, 'PowerShell', 'git worktree prune -v'),
         @(2, 'Bash', 'git worktree prune --expire now'),
@@ -366,7 +390,16 @@ gh issue comment 1 --body-file tmp/k.md'))
         @(0, 'Write', "$main\.claude\settings.json", @{ content = $json }, 'the same settings again'),
         @(0, 'Edit', "$main\.claude\settings.json", (& $swap $first ('"env": {},' + "`n  " + $first)), 'another change of the main folder'),
         @(0, 'Write', "$main\.claude\settings.local.json", @{ content = '{"disableAllHooks": false, "permissions": {}}' }, 'local settings that keep the hooks'),
-        @(0, 'Edit', "$own\.claude\settings.json", (& $swap $line ''), 'a working copy changes the entry (pull request)'))
+        @(0, 'Edit', "$own\.claude\settings.json", (& $swap $line ''), 'a working copy changes the entry (pull request)'),
+        @(2, 'Edit', "$main\.claude\hooks\..\settings.json", (& $swap $line ($line -replace 'loesch-freigabe\.ps1', 'x.ps1')), 'the entry, path with ..'),
+        @(2, 'Write', "$main\.claude\hooks\..\settings.local.json", @{ content = '{"disableAllHooks": true}' }, 'all hooks off, path with ..'),
+        @(2, 'Write', "$main\.claude\tools\..\hooks\loesch-freigabe.ps1", @{ content = 'exit 0' }, 'the hook, path with ..'),
+        @(2, 'Write', "$main\.claude\.\settings.json", @{ content = '{}' }, 'the file without the entry, path with .'),
+        @(2, 'Write', "$main\.claude\hooks\..\settings.json", @{ content = '{}' }, 'the file without the entry, path with ..'),
+        @(2, 'Write', "$main\.claude\hooks\.\loesch-freigabe.ps1", @{ content = '{}' }, 'the hook, path with .'),
+        @(2, 'Write', "$main\.claude\settings.local.json", @{ content = '{"disable\u0041llHooks": true}' }, 'all hooks off, name written with an escape'),
+        @(2, 'Write', "$own\.claude\settings.local.json", @{ content = '{"disable\u0041llHooks": true,' }, 'escaped name in unreadable JSON'),
+        @(0, 'Write', "$main\.claude\settings.local.json", @{ content = '{"env": {"disableAllHooks": "1"}}' }, 'the name further down is not the switch'))
     $inputs = @($edits | ForEach-Object {
         $toolInput = @{ file_path = $_[2] }
         foreach ($k in $_[3].Keys) { $toolInput[$k] = $_[3][$k] }

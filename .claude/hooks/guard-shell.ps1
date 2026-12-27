@@ -5,7 +5,7 @@
 # 2. Checks a pull request before it is created (changelog, asset provenance).
 #    1d. Blocks faking the approval of design by the human (tools/design-sperre.ps1).
 #    1e. Blocks faking the release for removing working copies (tools/loesch-sperre.ps1).
-#    1f. Blocks removing working copies of other sessions with git.
+#    1f. Blocks removing or moving working copies of other sessions with git.
 #    1g. Lets tools/pruefordner-aufraeumen.ps1 run with -DryRun only.
 # 3. Allows 'gh pr merge' only as auto-merge, only with review and tester status, only when the design gate is free
 #    (it then sets the commit status 'design'), and never for guardrail pull requests.
@@ -477,8 +477,9 @@ if ($command -match '(?i)loesch|entfernen|-Release') {
 }
 
 # --- 1f. Working copies of others stay --------------------------------------------
-# 'git worktree remove' takes the own copy of a session only, named literally and without --force; 'git worktree prune'
-# only as a dry run (issue #1703, order of the human 2026-12-27). What runs inside a script is not seen here.
+# 'git worktree remove' and 'move' take the own copy of a session only, named literally and without --force;
+# 'git worktree prune' only as a dry run (issue #1703, order of the human 2026-12-27). A moved copy would be gone for
+# its session, and could be removed from its new place. What runs inside a script or a git alias is not seen here.
 
 # A word of the command line as a full path, or '' if only the shell knows where it leads.
 function Resolve-ShellPath([string]$path, [string]$base) {
@@ -495,7 +496,7 @@ function Resolve-ShellPath([string]$path, [string]$base) {
     } catch { return '' }
 }
 
-# Every 'git worktree remove|prune' of a command line, also inside another shell, with the folder it runs in.
+# Every 'git worktree remove|move|prune' of a command line, also inside another shell, with the folder it runs in.
 function Get-WorktreeCalls([string]$text, [string]$escape, [string]$dir, [int]$depth = 0) {
     $program = New-Object regex '(^|[\\/])(git|bash|sh|cmd|powershell|pwsh)(\.exe)?$|^(eval)$', 'IgnoreCase'
     foreach ($words in (Split-Commands $text $escape)) {
@@ -518,10 +519,13 @@ function Get-WorktreeCalls([string]$text, [string]$escape, [string]$dir, [int]$d
                     elseif ($rest[$j] -cmatch '^(-c|--git-dir|--work-tree|--namespace|--config-env)$') { $j++ }
                     $j++
                 }
-                if ($j + 1 -lt $rest.Count -and $rest[$j] -eq 'worktree' -and $rest[$j + 1] -match '^(remove|prune)$') {
-                    $options = @(); $paths = @(); $literal = $false
+                if ($j + 1 -lt $rest.Count -and $rest[$j] -eq 'worktree' -and $rest[$j + 1] -match '^(remove|move|prune)$') {
+                    $options = @(); $paths = @(); $literal = $false; $value = $false
                     foreach ($word in @($rest | Select-Object -Skip ($j + 2))) {
-                        if (-not $literal -and $word -eq '--') { $literal = $true }
+                        # 'prune --expire -n': the word behind --expire is its value, not an option.
+                        if ($value) { $value = $false }
+                        elseif (-not $literal -and $word -match '^--ex(p(i(r(e)?)?)?)?$') { $value = $true }
+                        elseif (-not $literal -and $word -eq '--') { $literal = $true }
                         elseif (-not $literal -and $word.StartsWith('-')) { $options += $word }
                         else { $paths += $word }
                     }
@@ -576,15 +580,19 @@ if ($command -match '(?i)worktree') {
     $start = [string]$data.cwd
     foreach ($call in @(Get-WorktreeCalls (Get-LiveText $command) $shellEscape $start)) {
         if ($call.Verb -eq 'prune') {
-            if (-not ($call.Options -match '^(-[a-z]*n[a-z]*|--dry(-(r(un?)?)?)?)$')) {
+            # git goes by the last word, so a dry run taken back ('-n --no-dry-run') removes. Any such word blocks.
+            if (-not ($call.Options -match '^(-[a-z]*n[a-z]*|--dry(-(r(un?)?)?)?)$') -or ($call.Options -match '^--no-d')) {
                 Block "Blocked: 'git worktree prune' forgets working copies of other sessions, too. Only the dry run is allowed: git worktree prune --dry-run."
             }
             continue
         }
-        $help = "To remove your own copy: name it literally (no variable, no wildcard) and leave out --force; delete your own leftover files in it first. Other copies belong to other sessions: list them with 'python tools/arbeitskopien.py'; removing them needs the human's release 'Entfernen <Nummer>'."
-        if ($call.Options -match '^(-f+|--f(o(r(c(e)?)?)?)?)$') { Block "Blocked: 'git worktree remove --force' throws away what is in the copy. $help" }
-        $resolved = if ($call.Paths.Count -eq 1) { Resolve-ShellPath $call.Paths[0] $call.Dir } else { '' }
-        if (-not $resolved) { Block "Blocked: it cannot be told which working copy 'git worktree remove' would take here. $help" }
+        $verb = $call.Verb
+        $help = "To $verb your own copy: name it literally (no variable, no wildcard) and leave out --force; delete your own leftover files in it first. Other copies belong to other sessions: list them with 'python tools/arbeitskopien.py'; removing them needs the human's release 'Entfernen <Nummer>'."
+        if ($call.Options -match '^(-f+|--f(o(r(c(e)?)?)?)?)$') { Block "Blocked: 'git worktree $verb --force' overrides what protects the copy. $help" }
+        # The first path names the copy; 'move' has the new place behind it.
+        $count = if ($verb -eq 'move') { 2 } else { 1 }
+        $resolved = if ($call.Paths.Count -eq $count) { Resolve-ShellPath $call.Paths[0] $call.Dir } else { '' }
+        if (-not $resolved) { Block "Blocked: it cannot be told which working copy 'git worktree $verb' would take here. $help" }
 
         # git also takes the end of a path as the name of a copy, if only one ends that way. So ask it for its copies,
         # from the folder of the call and from here ('cd' may fail), and judge every one the call could mean.

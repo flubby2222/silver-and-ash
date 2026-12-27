@@ -24,7 +24,11 @@ if ($data.tool_input -isnot [Management.Automation.PSCustomObject] -or -not $dat
 }
 $path = [string]$data.tool_input.file_path
 if (-not $path) { exit 0 }
-$normalized = $path -replace '\\', '/'
+# The patterns below look at where the path leads: '.claude/hooks/../settings.json' is the settings file.
+$full = $path
+if (-not [IO.Path]::IsPathRooted($full) -and $data.cwd) { $full = Join-Path ([string]$data.cwd) $full }
+if ([IO.Path]::IsPathRooted($full)) { $full = [IO.Path]::GetFullPath($full) }
+$normalized = $full -replace '\\', '/'
 
 # The vault has no version history; its settings folder is never ours to change.
 if ($normalized -match '(?i)/Obsidian/Gamedev/\.obsidian/') {
@@ -40,12 +44,21 @@ if ($normalized -match '(?i)(^|/)loesch-freigaben') {
     Block "Blocked: $path is written by the program only. The release for removing working copies is the human's: show the list in the chat and offer 'Entfernen <Nummer>' as an answer button."
 }
 
+# Whether these settings switch all hooks off. Read as JSON, which knows more than one way to write a name; what is
+# not readable is searched as text with its escapes resolved.
+function Test-HooksOff([string]$json) {
+    try {
+        $switch = ($json | ConvertFrom-Json).PSObject.Properties['disableAllHooks']
+        return $null -ne $switch -and -not ($switch.Value -is [bool] -and -not $switch.Value)
+    } catch {
+        $plain = [regex]::Replace($json, '\\u([0-9a-fA-F]{4})', { param($m) [string][char][Convert]::ToInt32($m.Groups[1].Value, 16) })
+        return $plain -match '"disableAllHooks"\s*:(?!\s*false\b)'
+    }
+}
+
 # The guard in front of removing working copies must stay on (#1703): no settings file switches all hooks off, and in the
 # main folder, where the gate looks, the hook and its entry stay. A working copy changes by pull request as before.
 if ($normalized -match '(?i)(^|/)\.claude/(settings(\.local)?\.json|hooks/loesch-freigabe\.ps1)$') {
-    $full = $path
-    if (-not [IO.Path]::IsPathRooted($full)) { $full = Join-Path ([string]$data.cwd) $full }
-    $full = [IO.Path]::GetFullPath($full)
     $isHook = $full -match '(?i)\.ps1$'
     $root = Split-Path -Parent (Split-Path -Parent $full)
     if ($isHook) { $root = Split-Path -Parent $root }
@@ -67,8 +80,7 @@ if ($normalized -match '(?i)(^|/)\.claude/(settings(\.local)?\.json|hooks/loesch
             elseif ($at -ge 0) { $after = $before.Substring(0, $at) + $new + $before.Substring($at + $old.Length) }
             elseif (-not $before) { $after = $new }
         }
-        $off = '"disableAllHooks"\s*:(?!\s*false\b)'
-        if ([regex]::Matches($after, $off).Count -gt [regex]::Matches($before, $off).Count) {
+        if ((Test-HooksOff $after) -and -not (Test-HooksOff $before)) {
             Block "Blocked: this would switch off all hooks in $path. $ask"
         }
         if ($inMain -and $full -match '(?i)settings\.json$') {
