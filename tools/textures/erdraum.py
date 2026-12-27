@@ -5,7 +5,10 @@ jede Wurzel dreimal auf derselben Wand vor. Die Waende liegen im Probestueck vor
 breiter Streifen samt Wurzel (mit 8 m: 2 m); entschieden wird am Spielbild in #1416.
 
 Aufruf (aus dem Repository-Wurzelverzeichnis):
-    blender -b -t 2 --python tools/textures/erdraum.py -- <Ausgabeordner>
+    blender -b -t 2 --python tools/textures/erdraum.py -- <Ausgabeordner> [--fassung r1|r2]
+
+--fassung: r1 (Vorgabe) ist die gemalte Fassung, die im Spiel liegt; der Mensch fand sie nicht passend zum uebrigen Stil
+(2026-12-27). r2 (erdraum_r2.py) malt Schollen und Spatenstiche in der Sprache der Mauer und schreibt nur Variante a.
 
 Schreibt erde_wall_a..d.png, erde_floor_a..d.png, erde_ceiling_a..d.png. Alles per Skript mit festem Seed, nichts
 heruntergeladen. Jede Variante ist eine ganze Kachel fuer sich (das Spiel nimmt je Raum und Flaeche eine).
@@ -420,11 +423,20 @@ def main():
     from psx import save_image
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     if not args:
-        print("Aufruf: blender -b -t 2 --python tools/textures/erdraum.py -- <Ausgabeordner>")
+        print("Aufruf: blender -b -t 2 --python tools/textures/erdraum.py -- <Ausgabeordner> [--fassung r1|r2]")
         sys.exit(1)
+    fassung = args[args.index("--fassung") + 1] if "--fassung" in args else "r1"
+    if fassung not in ("r1", "r2"):
+        sys.exit("Unbekannte Fassung: " + fassung)
+    if fassung == "r2":
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import erdraum_r2 as quelle
+        bilder = quelle.alle()
+    else:
+        bilder = alle()
     ziel = os.path.abspath(args[0])
     os.makedirs(ziel, exist_ok=True)
-    for name, bild in alle().items():
+    for name, bild in bilder.items():
         save_image(name, bild[::-1], os.path.join(ziel, name + ".png"))
         print("Textur:", name, "Farben:", len(np.unique(bild.reshape(-1, 3), axis=0)),
               "Mittel:", np.round(bild.reshape(-1, 3).mean(0), 1))
