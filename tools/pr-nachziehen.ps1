@@ -1,11 +1,11 @@
 # Brings open pull requests up to date with main and carries the commit statuses
 # "review" and "tester" over to the new commit - but only if the pull request's own
-# added and removed lines are the same before and after, in the same files and at the
-# same place (Test-SameOwnChanges in pr-nachziehen.lib.ps1). Lines main changed next to
-# them do not count. In doubt the statuses are NOT copied and a fresh review and test
-# are needed.
+# changes are identical before and after. In *.md files only the own added and removed
+# lines and their headings count; everywhere else the lines next to them count as well.
+# If anything differs, the statuses are NOT copied and a fresh review and test are needed.
 # "design" (tools/design-sperre.ps1) is carried over too, but only if the design files are the same
-# byte for byte, apart from what came in from main. A review that says "unsichtbar:" keeps this word, because the design gate reads it.
+# byte for byte, apart from what came in from main. A review that says "unsichtbar:" keeps this word, because the design gate reads it;
+# it (and then "design") goes along only if no line next to a change differs, in any file.
 # In the list files ($ListFiles in pr-nachziehen.lib.ps1: CHANGELOG.md, assets/HERKUNFT.md
 # and three lists in docs/) only the pull request's own added and removed lines count,
 # not the neighbouring entries from main.
@@ -70,7 +70,8 @@ foreach ($pr in $list) {
 
     $oldHead = $pr.headRefOid
     if ($oldHead -notmatch '^[0-9a-f]{40}$') { "#$($pr.number): unexpected head '$oldHead' - skipped."; continue }
-    $oldId = Get-PullRequestPatchId -Base $MainRef -Head $oldHead
+    $oldId = Get-PullRequestPatchId -Base $MainRef -Head $oldHead -DocsByOwnLines
+    $oldStrict = Get-PullRequestPatchId -Base $MainRef -Head $oldHead
     $oldStatus = (gh api "repos/$repo/commits/$oldHead/status" | ConvertFrom-Json).statuses
 
     if ($state -eq 'DIRTY') {
@@ -86,7 +87,8 @@ foreach ($pr in $list) {
             "#$($pr.number) $($pr.headRefName): merge conflict outside the list files - resolve by hand, then review and test again."
             continue
         }
-        if (-not (Test-SameOwnChanges -OldHead $oldHead -NewHead $merge -Main $mainHead)) {
+        $mergeId = Get-PullRequestPatchId -Base $mainHead -Head $merge -DocsByOwnLines
+        if (-not $oldId -or $oldId -ne $mergeId) {
             "#$($pr.number) $($pr.headRefName): merge conflict; merging the lists would change the pull request's own changes (e.g. both sides edited the same entry) - not pushed, resolve by hand."
             continue
         }
@@ -100,6 +102,7 @@ foreach ($pr in $list) {
             continue
         }
         $newHead = $merge
+        $newId = $mergeId
     }
     else {
         if ($DryRun) {
@@ -126,24 +129,30 @@ foreach ($pr in $list) {
             "#$($pr.number) $($pr.headRefName): new head $newHead is not GitHub's merge on top of $($oldHead.Substring(0,7)) (pushed meanwhile?). Statuses NOT carried over."
             continue
         }
+        $newId = Get-PullRequestPatchId -Base $MainRef -Head $newHead -DocsByOwnLines
     }
 
-    if (-not (Test-SameOwnChanges -OldHead $oldHead -NewHead $newHead)) {
+    if (-not $oldId -or $oldId -ne $newId) {
         "#$($pr.number) $($pr.headRefName): updated to $($newHead.Substring(0,7)). The pull request's own changes differ after the update - statuses NOT carried over, review and test again."
         continue
     }
+
+    # "unsichtbar:" is a statement about the change in its surroundings. It goes along only if the
+    # strict fingerprint (lines next to the changes included, in every file) is still the same.
+    $sameAround = $oldStrict -and $oldStrict -eq (Get-PullRequestPatchId -Base $MainRef -Head $newHead)
+    $blind = -not $sameAround -and @($oldStatus | Where-Object { $_.context -eq 'review' -and ([string]$_.description) -cmatch '^unsichtbar:' }).Count -gt 0
 
     $done = @()
     foreach ($context in $carried) {
         $entry = $oldStatus | Where-Object { $_.context -eq $context } | Select-Object -First 1
         if (-not $entry) { continue }
+        if ($blind -and $context -ne 'tester') { $done += "$context NOT carried over (unsichtbar: and lines next to the changes differ)"; continue }
         if ($context -eq 'design' -and -not (Test-SameDesign -OldHead $oldHead -NewHead $newHead)) { $done += 'design NOT carried over (design differs)'; continue }
         $description = Get-CarriedDescription -Context $context -Old ([string]$entry.description) -From $oldHead
         gh api "repos/$repo/statuses/$newHead" -f state=$($entry.state) -f context=$context -f "description=$description" | Out-Null
         $done += "$context=$($entry.state)"
     }
     $what = if ($done.Count -gt 0) { $done -join ', ' } else { 'none were set' }
-    # The strict fingerprint (three lines of context) only says here which of the two cases it was.
-    $near = if ($oldId -and $oldId -eq (Get-PullRequestPatchId -Base $MainRef -Head $newHead)) { '' } else { ' (lines next to them changed on main)' }
+    $near = if ($sameAround) { '' } else { ' (lines next to them changed on main, in *.md only)' }
     "#$($pr.number) $($pr.headRefName): updated to $($newHead.Substring(0,7)). Own changes identical$near - statuses carried over: $what."
 }

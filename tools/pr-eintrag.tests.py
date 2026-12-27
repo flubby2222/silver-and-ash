@@ -6,6 +6,7 @@ PE_SKRIPT=<Datei> prueft eine andere Fassung des Werkzeugs (Gegenprobe: eine Pru
 ein Fall muss rot werden).
 """
 import os
+import stat
 import subprocess
 import sys
 import unittest
@@ -136,6 +137,15 @@ class Eintrag(unittest.TestCase):
         self.schreiben(CHANGELOG + "<<<<<<< HEAD\n", LISTE)
         vorher = self.stand()
         self.abgelehnt(self.aufruf(["- x (#5)", "| 12 | x | offen |"]), vorher, "Konfliktmarken")
+
+    def test_eine_datei_nicht_beschreibbar(self):
+        for name in ("docs/spieltest-liste.md", "CHANGELOG.md"):
+            vorher = self.stand()
+            os.chmod(self.ordner / name, stat.S_IREAD)
+            try:
+                self.abgelehnt(self.aufruf(["- x (#5)", "| 12 | x | offen |"]), vorher, "Schreiben fehlgeschlagen")
+            finally:
+                os.chmod(self.ordner / name, stat.S_IREAD | stat.S_IWRITE)
 
     def test_unbekannter_schalter(self):
         vorher = self.stand()

@@ -407,7 +407,7 @@ else:
         G checkout -q main; Put 'src/SilverAndAsh.Core/Combat.cs' "core $moved`n"; Commit 'main moves on'
         G checkout -q "carry$moved"; G merge -q --no-edit main
         if ($moved) {
-            # A merge that also moves the line: the lines around it are the same, only the place differs. Since #1724 review and tester stay behind too.
+            # A merge that also moves the line: the lines around it are the same, so the comparison of review and tester passes.
             $lines = [Collections.Generic.List[string]]$places[1].Base; $lines.Insert(9, '        Blood();')
             Put $places[1].File (($lines -join "`n") + "`n"); G add -A; G commit -q --amend --no-edit
         }
@@ -417,7 +417,7 @@ else:
         Load-GitHub
         $carried = @($github.statuses[(Head "carry$moved")])
         $words = ($carried | ForEach-Object { "$($_.context)=$($_.description)" }) -join '; '
-        if ($moved) { Check 'pr-nachziehen: line moved in the merge, design stays behind' ($r.Text -match 'statuses NOT carried over' -and $words -notmatch 'review=|tester=|design=') $r }
+        if ($moved) { Check 'pr-nachziehen: line moved in the merge, design stays behind' ($r.Text -match 'design NOT carried over' -and $words -match 'tester=' -and $words -notmatch 'design=') $r }
         else { Check 'pr-nachziehen: main merged in, design goes along, unsichtbar stays' ($words -match 'design=Uebernommen' -and $words -match 'review=unsichtbar: Uebernommen') $r }
         $github.prs.Remove('15'); Save-GitHub
     }

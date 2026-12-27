@@ -497,26 +497,22 @@ finally {
     Remove-Item -LiteralPath $repo -Recurse -Force -ErrorAction SilentlyContinue
 }
 
-# --- The pull request's own changes after main came in (issue #1724) ------------------
-# Test-SameOwnChanges decides what the script carries over: lines next to the pull
-# request's lines may change on main; its own lines must stay the same, in the same file,
-# order and place. Every case starts again from the same base.
+# --- Own lines in *.md, three lines of context everywhere else (issue #1724) ----------
+# What the script compares is Get-PullRequestPatchId -DocsByOwnLines. Every case starts
+# from the same base; New-Case merges main into the pull request's branch.
 
 $own = Join-Path ([IO.Path]::GetTempPath()) ("pr-nachziehen-" + [Guid]::NewGuid().ToString('N'))
-foreach ($dir in 'src', 'docs', 'tools') { New-Item -ItemType Directory -Path (Join-Path $own $dir) -Force | Out-Null }
 $latin1 = [Text.Encoding]::GetEncoding(28591)
-$shy = [string][char]0xAD   # a soft hyphen: compared by culture it is not there at all
 
 function OG { git -C $own @args 2>$null | Out-Null }
 function OHead([string]$ref) { (git -C $own rev-parse $ref).Trim() }
-function OText([string]$file) { $latin1.GetString([IO.File]::ReadAllBytes((Join-Path $own $file))) }
-function OSave([string]$file, [string]$text) { [IO.File]::WriteAllBytes((Join-Path $own $file), $latin1.GetBytes($text)) }
+function OSave([string]$file, [string[]]$lines) { [IO.File]::WriteAllBytes((Join-Path $own $file), $latin1.GetBytes(($lines -join "`n") + "`n")) }
 # Changes the lines of a file: $change gets them as a list.
 function OEdit([string]$file, [scriptblock]$change) {
     $lines = New-Object 'System.Collections.Generic.List[string]'
-    foreach ($line in (OText $file).TrimEnd("`n") -split "`n") { $lines.Add($line) }
+    foreach ($line in $latin1.GetString([IO.File]::ReadAllBytes((Join-Path $own $file))).TrimEnd("`n") -split "`n") { $lines.Add($line) }
     & $change $lines
-    OSave $file (($lines -join "`n") + "`n")
+    OSave $file $lines.ToArray()
 }
 function OCommit([string]$message) { OG add -A; OG commit --quiet --allow-empty -m $message }
 # The line number (from 0) of the first line that reads $text apart from the spaces around it.
@@ -524,9 +520,16 @@ function At($lines, [string]$text) {
     for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i].Trim() -ceq $text) { return $i } }
     throw "no line '$text'"
 }
+# Replaces the first line that reads $old, keeping its indentation.
+function Swap([string]$file, [string]$old, [string]$new) {
+    OEdit $file { param($l) $i = At $l $old; $l[$i] = ($l[$i] -replace '^(\s*).*$', '$1') + $new }
+}
+function Add-After([string]$file, [string]$anchor, [string[]]$more) {
+    OEdit $file { param($l) $l.InsertRange((At $l $anchor) + 1, $more) }
+}
 
 # Branch "pr" with the change $pr, main with $main, then main merged into the branch.
-# $after changes the merge commit by hand. Returns the old and new head and the clean state of the merge.
+# $after changes the merge commit by hand.
 function New-Case([scriptblock]$pr, [scriptblock]$main, [scriptblock]$after = $null) {
     OG checkout --quiet -f -B main base
     OG checkout --quiet -B pr base
@@ -541,149 +544,70 @@ function New-Case([scriptblock]$pr, [scriptblock]$main, [scriptblock]$after = $n
     if ($after) { & $after; OG add -A; OG commit --quiet --amend --no-edit }
     return @{ Old = $old; New = (OHead 'pr'); Clean = $clean }
 }
-function OSame($case, [string]$where = $own) { Test-SameOwnChanges -OldHead $case.Old -NewHead $case.New -Main main -Repository $where }
-function OOldRule($case) {
-    return (Get-PullRequestPatchId -Base main -Head $case.Old -Repository $own) -eq (Get-PullRequestPatchId -Base main -Head $case.New -Repository $own)
+function OSame($case, [switch]$Strict) {
+    $old = Get-PullRequestPatchId -Base main -Head $case.Old -Repository $own -DocsByOwnLines:(-not $Strict)
+    return $old -and $old -eq (Get-PullRequestPatchId -Base main -Head $case.New -Repository $own -DocsByOwnLines:(-not $Strict))
 }
-# The approvals stay: the merge went through and the own changes count as the same.
 function Keeps([string]$name, $case) { Check "$name -> approvals stay" ($case.Clean -and (OSame $case)) }
 function Drops([string]$name, $case) { Check "$name -> approvals go" ($case.Clean -and -not (OSame $case)) }
 
 try {
+    foreach ($dir in 'src', 'docs') { New-Item -ItemType Directory -Path (Join-Path $own $dir) -Force | Out-Null }
     OG init --quiet --initial-branch=main
     OG config user.email test@example.invalid
     OG config user.name Test
     OG config core.autocrlf false
-    OSave 'src/Fight.cs' ((@(
-                'namespace Game;', '', 'public class Fight', '{',
-                '    void A()', '    {',
-                '        var a = 1;', '        var b = 2;', '        var c = 3;', '        var d = 4;',
-                '        var e = 5;', '        var f = 6;', '        var g = 7;', '        var h = 8;',
-                '    }', '',
-                '    void B()', '    {', '        var x = 1;', '        var y = 2;', '    }', '}') -join "`n") + "`n")
-    $twin = @('        if (on)', '        {', '            Start();', '            Stop();', '        }')
-    OSave 'src/Twin.cs' ((@('class Twin', '{', '    void Go()', '    {') + $twin + $twin + @('    }', '', '    int far = 1;', '}') -join "`n") + "`n")
-    OSave 'docs/liste.md' ((@('# Liste', '', '## Kampf', '', '| Nr | Was |', '|---|---|', '| 1 | a |', '| 2 | b |', '| 3 | c |', '| 4 | d |', '| 5 | e |') -join "`n") + "`n")
-    OSave 'src/pic.bin' "P$([char]0)1`n"
-    OSave 'src/other.cs' "class Other { }`n"
-    OSave 'src/Cond.cs' ((@(
-                'class Cond', '{', '    void Go()', '    {',
-                '        var first = 0;',
-                '        if (ready', '            && armed', '            && near)', '        {',
-                '            var a = 1;', '            Fire();', '        }',
-                '        if (calm)', '        {', '            Rest();', '            Sit();', '            Eat();', '        }',
-                '        else', '        {', '            Run();', '            Hide();', '        }',
-                '    }', '}') -join "`n") + "`n")
-    OSave 'CHANGELOG.md' ((@('# Changelog', '', '## [Unreleased]', '', '### Added', '- Older entry', '', '## [0.1.0]', '', '- First') -join "`n") + "`n")
+    OSave 'docs/liste.md' @('# Liste', '', '## Kampf', '', '| Nr | Was |', '|---|---|', '| 1 | a |', '| 2 | b |', '| 3 | c |', '| 4 | d |', '| 5 | e |', '', '## Beute', '', 'Text one.', 'Text two.', 'Text three.')
+    OSave 'src/code.cs' @('var a = 1;', 'var b = 2;', 'var c = 3;', 'var d = 4;', 'var e = 5;', 'var f = 6;', 'var g = 7;', 'var h = 8;', 'var i = 9;', 'var j = 10;')
+    OSave 'src/go.py' @('def go():', '    if ready:', '        prep()', '        fire()', '    done()')
+    OSave 'src/each.cs' @('void A()', '{', '    foreach (var foe in foes)', '        if (foe.Alive)', '            Hit(foe);', '    Done();', '}')
+    OSave 'src/brace.cs' @('void A()', '{', '    if (ready)', '    {', '        prep();', '        fire();', '    }', '    done();', '}')
+    OSave 'src/load.ps1' @('if ($ready) {', '    Load', '    Fire', '} else {', '    Wait', '}')
+    OSave 'src/ci.yml' @('jobs:', '  build:', '    runs-on: a', '    timeout: 5')
+    OSave 'src/guard.cs' @('void A()', '{', '    if (dead)', '        return;', '    var c = 3;', '}')
+    OSave 'src/else.cs' @('void A()', '{', '    if (calm)', '        Rest();', '}')
     OCommit 'base'
     OG tag base
 
-    # The pull request of most cases: one more call near the end of A(), one changed line.
-    $call = { OEdit 'src/Fight.cs' { param($l) $l.Insert((At $l 'var f = 6;') + 1, '        Hit();') } }
-    $change = { OEdit 'src/Fight.cs' { param($l) $l[(At $l 'var e = 5;')] = '        var e = 50;' } }
-    $elsewhere = { OEdit 'src/Fight.cs' { param($l) $l[(At $l 'var y = 2;')] = '        var y = 20;' } }
+    $elsewhere = { Swap 'src/code.cs' 'var j = 10;' 'var j = 100;' }
 
-    # What stays.
-    $case = New-Case $change { OEdit 'src/Fight.cs' { param($l) $l[(At $l 'var c = 3;')] = '        var c = 30;' } }
-    Keeps 'O1 main changed a neighbouring line' $case
-    Check 'O1b ... which the three-line fingerprint would have lost' (-not (OOldRule $case))
-    Keeps 'O2 main inserted lines above and changed the line two below' (New-Case $change {
-            OEdit 'src/Fight.cs' { param($l) $l[(At $l 'var g = 7;')] = '        var g = 70;'; $l.Insert(1, ''); $l.Insert(2, 'using System;') } })
-    Keeps 'O3 main added a method with a return next to the changed one' (New-Case $call {
-            OEdit 'src/Fight.cs' { param($l) $at = At $l 'void A()'
-                $l.InsertRange($at, [string[]]@('    int Z()', '    {', '        return 1;', '    }', '')) } })
-    Keeps 'O4 main added a row two above the own row of a Markdown table' (New-Case { OEdit 'docs/liste.md' { param($l) $l.Add('| 6 | f |') } } {
-            OEdit 'docs/liste.md' { param($l) $l.Insert((At $l '| 3 | c |') + 1, '| 7 | g |') } })
-    Keeps 'O5 a binary file of the pull request that main did not touch' (New-Case { OSave 'src/pic.bin' "P$([char]0)2`n" } $elsewhere)
-    Keeps 'O6 a new file of the pull request' (New-Case { OSave 'src/new.cs' "new`n" } $elsewhere)
+    # Markdown: only the own lines and where they stand count.
+    $row = { Add-After 'docs/liste.md' '| 5 | e |' @('| 6 | f |') }
+    $near = { Add-After 'docs/liste.md' '| 4 | d |' @('| 7 | g |') }
+    $case = New-Case $row { Swap 'docs/liste.md' '| 4 | d |' '| 4 | dd |' }
+    Keeps 'K1 main changed a neighbouring line in a .md file' $case
+    Check 'K1b ... which the fingerprint with three lines of context would have lost' (-not (OSame $case -Strict))
+    Keeps 'K2 main added a row right above the own one' (New-Case $row $near)
+    Drops 'E1 own line changed' (New-Case $row $near { Swap 'docs/liste.md' '| 6 | f |' '| 6 | x |' })
+    Drops 'E2 own line removed' (New-Case { & $row; Swap 'docs/liste.md' 'Text two.' 'Text 2.' } $near { OEdit 'docs/liste.md' { param($l) $l.RemoveAt((At $l '| 6 | f |')) } })
+    Drops 'E3 own line doubled' (New-Case $row $near { Add-After 'docs/liste.md' '| 6 | f |' @('| 6 | f |') })
+    Drops 'E4 own line moved under another heading' (New-Case $row $near { OEdit 'docs/liste.md' { param($l) $l.RemoveAt((At $l '| 6 | f |')); $l.Add('| 6 | f |') } })
+    Drops 'E5 two own lines in another order' (New-Case { Add-After 'docs/liste.md' '| 5 | e |' @('| 8 | x |', '| 9 | y |') } $near {
+            OEdit 'docs/liste.md' { param($l) $i = At $l '| 8 | x |'; $l[$i] = '| 9 | y |'; $l[$i + 1] = '| 8 | x |' } })
+    Drops 'E6 main put a new heading above the own line' (New-Case $row { Add-After 'docs/liste.md' '| 2 | b |' @('', '## Neu', '') })
+    Drops 'E7 main put the own line into a code block' (New-Case { Swap 'docs/liste.md' 'Text two.' 'Text 2.' } {
+            Add-After 'docs/liste.md' '## Beute' @('```'); OEdit 'docs/liste.md' { param($l) $l.Add('```') } })
 
-    # The own lines themselves differ after the update.
-    Drops 'D1 own line changed' (New-Case $call $elsewhere { OEdit 'src/Fight.cs' { param($l) $l[(At $l 'Hit();')] = '        Hit(2);' } })
-    Drops 'D2 own line removed' (New-Case { & $call; & $change } $elsewhere { OEdit 'src/Fight.cs' { param($l) $l.RemoveAt((At $l 'Hit();')) } })
-    Drops 'D3 own line doubled' (New-Case $call $elsewhere { OEdit 'src/Fight.cs' { param($l) $l.Insert((At $l 'Hit();'), '        Hit();') } })
-    Drops 'D4 own line moved within the method, main did not touch the file' (New-Case $call { OSave 'src/other.cs' "class Other2 { }`n" } {
-            OEdit 'src/Fight.cs' { param($l) $l.RemoveAt((At $l 'Hit();')); $l.Insert((At $l 'var b = 2;') + 1, '        Hit();') } })
-    Drops 'D5 own line moved within the method, main touched the file' (New-Case $call $elsewhere {
-            OEdit 'src/Fight.cs' { param($l) $l.RemoveAt((At $l 'Hit();')); $l.Insert((At $l 'var b = 2;') + 1, '        Hit();') } })
-    # Twin blocks: the same words around both places, so only the place itself tells them apart.
-    $log = { OEdit 'src/Twin.cs' { param($l) $l.Insert((At $l 'Start();') + 1, '            Log();') } }
-    $farAway = { OEdit 'src/Twin.cs' { param($l) $l[(At $l 'int far = 1;')] = '    int far = 2;' } }
-    Keeps 'O7 main changed the same file far away (twin blocks)' (New-Case $log $farAway)
-    Drops 'D6 own line moved to the twin block' (New-Case $log $farAway {
-            OEdit 'src/Twin.cs' { param($l) $l.RemoveAt((At $l 'Log();')); $l.Insert($l.LastIndexOf('            Start();') + 1, '            Log();') } })
-    Drops 'D7 two own lines in another order' (New-Case { OEdit 'src/Fight.cs' { param($l) $l.InsertRange((At $l 'var f = 6;') + 1, [string[]]@('        One();', '        Two();')) } } $elsewhere {
-            OEdit 'src/Fight.cs' { param($l) $i = At $l 'One();'; $l[$i] = '        Two();'; $l[$i + 1] = '        One();' } })
-    Drops 'D8 main made one of the own changes itself' (New-Case { & $call; & $elsewhere } $elsewhere)
-    Drops 'D9 a file the pull request did not have' (New-Case $call $elsewhere { OSave 'src/extra.cs' "x`n" })
-    Drops 'D10 a binary file of the pull request, other bytes' (New-Case { OSave 'src/pic.bin' "P$([char]0)2`n" } $elsewhere { OSave 'src/pic.bin' "P$([char]0)3`n" })
-    Drops 'D11 the mode of a file changed' (New-Case $call $elsewhere { OG update-index --chmod=+x src/Fight.cs; OG commit --quiet --amend --no-edit })
-    Drops 'D12 main renamed the file the pull request changed' (New-Case $change { OG mv src/Fight.cs src/Brawl.cs })
-    Drops 'D13 own line now with CRLF' (New-Case $call $elsewhere { OEdit 'src/Fight.cs' { param($l) $l[(At $l 'Hit();')] += "`r" } })
-    Drops 'D14 own line lost a soft hyphen (ordinal, not by culture)' (New-Case { OEdit 'src/Fight.cs' { param($l) $l.Insert((At $l 'var f = 6;') + 1, "        Say(`"a$($shy)b`");") } } $elsewhere {
-            OEdit 'src/Fight.cs' { param($l) $i = (At $l 'var f = 6;') + 1; $l[$i] = '        Say("ab");' } })
-    Drops 'D15 the newline at the end of the file came in after the update' (New-Case { OSave 'src/Fight.cs' ((OText 'src/Fight.cs') + 'class Tail { }') } $elsewhere { OSave 'src/Fight.cs' ((OText 'src/Fight.cs') + "`n") })
+    # Every other file: as before, the lines next to the own ones count.
+    $five = { Swap 'src/code.cs' 'var e = 5;' 'var e = 50;' }
+    Drops 'C1 main changed a neighbouring line in a code file' (New-Case $five { Swap 'src/code.cs' 'var c = 3;' 'var c = 30;' })
+    Keeps 'C2 main changed the same code file far away' (New-Case $five $elsewhere)
 
-    # A list file: both add an entry at the same spot, merged by the list merge of the script.
-    OG checkout --quiet -f -B main base
-    OG checkout --quiet -B pr base
-    OEdit 'CHANGELOG.md' { param($l) $l.Insert((At $l '### Added') + 1, '- entry of the pr') }; OCommit 'pr'
-    $old = OHead 'pr'
-    OG checkout --quiet main
-    OEdit 'CHANGELOG.md' { param($l) $l.Insert((At $l '### Added') + 1, '- entry of main') }; OCommit 'main'
-    $union = New-ListUnionMergeCommit -Base main -Head $old -Message m -Repository $own
-    Check 'L1 changelog entries at the same spot -> approvals stay' ($union -and (Test-SameOwnChanges -OldHead $old -NewHead $union -Main main -Repository $own))
-    OG checkout --quiet -B pr $union
-    OEdit 'CHANGELOG.md' { param($l) $l[(At $l '- entry of the pr')] = '- entry of the pr, reworded' }; OCommit 'reworded'
-    Check 'L2 own changelog entry reworded -> approvals go' (-not (Test-SameOwnChanges -OldHead $old -NewHead (OHead 'pr') -Main main -Repository $own))
-    OG checkout --quiet -B pr $union
-    OEdit 'CHANGELOG.md' { param($l) $l.RemoveAt((At $l '- entry of the pr')); $l.Add('- entry of the pr') }; OCommit 'moved'
-    Check 'L3 own changelog entry now in the released version -> approvals go' (-not (Test-SameOwnChanges -OldHead $old -NewHead (OHead 'pr') -Main main -Repository $own))
-
-    # The same lines, but they mean something else.
-    $case = New-Case $call { OEdit 'src/Fight.cs' { param($l) $l.InsertRange((At $l 'var c = 3;') + 1, [string[]]@('    }', '', '    void C()', '    {')) } }
-    Drops 'M1 the own line is now in another method' $case
-    Check 'M1b ... although the three lines around it are the same as before' (OOldRule $case)
-    Drops 'M2 main renamed the method around the own line' (New-Case $call { OEdit 'src/Fight.cs' { param($l) $l[(At $l 'void A()')] = '    void Never()' } })
-    Drops 'M3 main commented the own line out from a distance' (New-Case $call { OEdit 'src/Fight.cs' { param($l)
-                $l.Insert((At $l 'var a = 1;'), '        /*'); $l.Insert((At $l 'var h = 8;') + 1, '        */') } })
-    Drops 'M4 main put a preprocessor condition around it' (New-Case $call { OEdit 'src/Fight.cs' { param($l)
-                $l.Insert((At $l 'var a = 1;'), '#if NEVER'); $l.Insert((At $l 'var h = 8;') + 1, '#endif') } })
-    Drops 'M5 main returns before the own line' (New-Case $call { OEdit 'src/Fight.cs' { param($l) $l.Insert((At $l 'var b = 2;') + 1, '        if (done) return;') } })
-    Drops 'M6 main put a new heading above the own table row' (New-Case { OEdit 'docs/liste.md' { param($l) $l.Add('| 6 | f |') } } {
-            OEdit 'docs/liste.md' { param($l) $l.InsertRange((At $l '| 2 | b |') + 1, [string[]]@('', '## Beute', '', '| Nr | Was |', '|---|---|')) } })
-    Drops 'M7 main opened a brace above without indenting' (New-Case $call { OEdit 'src/Fight.cs' { param($l) $l.Insert((At $l 'var b = 2;') + 1, '        if (on) {'); $l.Add('}') } })
-
-    $fired = { OEdit 'src/Cond.cs' { param($l) $l.Insert((At $l 'Fire();') + 1, '            Log();') } }
-    Keeps 'O11 main changed a line next to the own one inside a condition over several lines' (New-Case $fired {
-            OEdit 'src/Cond.cs' { param($l) $l[(At $l 'var a = 1;')] = '            var a = 2;' } })
-    Drops 'M8 main changed a later line of the condition around the own line' (New-Case $fired {
-            OEdit 'src/Cond.cs' { param($l) $l[(At $l '&& armed')] = '            && !armed' } })
-    Drops 'M9 main changed the "if" of the "else" around the own line' (New-Case { OEdit 'src/Cond.cs' { param($l) $l.Insert((At $l 'Hide();') + 1, '            Log();') } } {
-            OEdit 'src/Cond.cs' { param($l) $l[(At $l 'if (calm)')] = '        if (!calm)' } })
-    Drops 'M10 main returns before the block around the own line' (New-Case $fired {
-            OEdit 'src/Cond.cs' { param($l) $l.Insert((At $l 'var first = 0;') + 1, '        return;') } })
-
-    Keeps 'O12 the own line is a member of a type and main added a method with a return above it' (New-Case {
-            OEdit 'src/Twin.cs' { param($l) $l[(At $l 'int far = 1;')] = '    int far = 2;' } } {
-            OEdit 'src/Twin.cs' { param($l) $l.InsertRange((At $l 'class Twin') + 2, [string[]]@('    void Extra()', '    {', '        return;', '    }', '')) } })
-
-    # However it is called (as R1-R18 above for the fingerprint).
-    $near = New-Case $change { OEdit 'src/Fight.cs' { param($l) $l[(At $l 'var c = 3;')] = '        var c = 30;' } }
-    $bad = @{ Old = $near.Old; New = $near.New; Clean = $near.Clean }
-    OSave 'src/Fight.cs' ((OText 'src/Fight.cs') -replace 'var e = 50;', 'var e = 51;'); OCommit 'one more own change'
-    $bad.New = OHead 'pr'
-    $env:GIT_DIFF_OPTS = '--unified=0'; $env:GIT_ICASE_PATHSPECS = '1'; $env:GIT_DIR = Join-Path $own 'no-such-repository'
-    OG config diff.noprefix true
-    try {
-        $sub = Join-Path $own 'tools'
-        Check 'O8 from a sub folder with GIT_* variables and own git config -> the same answers' ((OSame $near $sub) -and -not (OSame $bad $sub))
-    }
-    finally {
-        foreach ($n in 'GIT_DIFF_OPTS', 'GIT_ICASE_PATHSPECS', 'GIT_DIR') { Remove-Item -LiteralPath "Env:$n" -ErrorAction SilentlyContinue }
-        OG config --unset diff.noprefix
-    }
-    Check 'O9 an unknown commit -> approvals go' (-not (Test-SameOwnChanges -OldHead ('0' * 40) -NewHead $near.New -Main main -Repository $own))
-    Check 'O10 outside a repository -> approvals go' (-not (Test-SameOwnChanges -OldHead $near.Old -NewHead $near.New -Main main -Repository ([IO.Path]::GetTempPath())))
+    # The cases from the review of PR 1725: the same own lines, but they mean something else.
+    Drops 'R2 Python: the "if" above a block that reaches out of it' (New-Case {
+            Swap 'src/go.py' 'fire()' 'fire(2)'; Swap 'src/go.py' 'done()' 'done(2)' } { Swap 'src/go.py' 'if ready:' 'if not ready:' })
+    Drops 'R3 C# without braces: the loop above the own lines' (New-Case {
+            Swap 'src/each.cs' 'Hit(foe);' 'Hit(foe, 2);'; Swap 'src/each.cs' 'Done();' 'Done(2);' } { Swap 'src/each.cs' 'foreach (var foe in foes)' 'foreach (var foe in others)' })
+    Drops 'R4 C#: the block replaces the closing brace' (New-Case {
+            OEdit 'src/brace.cs' { param($l) $i = At $l 'fire();'; $l.RemoveRange($i, 3); $l.InsertRange($i, [string[]]@('        fire(2);', '        done(2);', '    }')) } } {
+            Swap 'src/brace.cs' 'if (ready)' 'if (!ready)' })
+    Drops 'R5 PowerShell: else becomes elseif under a changed "if"' (New-Case {
+            Swap 'src/load.ps1' 'Fire' 'Fire 2'; Swap 'src/load.ps1' '} else {' '} elseif ($late) {' } { Swap 'src/load.ps1' 'if ($ready) {' 'if (-not $ready) {' })
+    Drops 'R6 YAML: main renamed the key' (New-Case { Swap 'src/ci.yml' 'timeout: 5' 'timeout: 10' } { Swap 'src/ci.yml' 'build:' 'release:' })
+    Drops 'R7 guard on two lines: main turned the condition round' (New-Case { Add-After 'src/guard.cs' 'var c = 3;' @('    Hit();') } {
+            Swap 'src/guard.cs' 'if (dead)' 'if (!dead)' })
+    Drops 'R8 own "else": main turned the condition of its "if" round' (New-Case { Add-After 'src/else.cs' 'Rest();' @('    else', '        Hide();') } {
+            Swap 'src/else.cs' 'if (calm)' 'if (!calm)' })
 }
 catch { "FAIL  unexpected error: $_ $($_.InvocationInfo.PositionMessage)"; $script:failed++ }
 finally { Remove-Item -LiteralPath $own -Recurse -Force -ErrorAction SilentlyContinue }
@@ -693,13 +617,15 @@ finally { Remove-Item -LiteralPath $own -Recurse -Force -ErrorAction SilentlyCon
 
 $work = Join-Path ([IO.Path]::GetTempPath()) ("pr-nachziehen-" + [Guid]::NewGuid().ToString('N'))
 $clone = Join-Path $work 'clone'; $bare = Join-Path $work 'origin.git'
-New-Item -ItemType Directory -Path (Join-Path $clone 'tools') -Force | Out-Null
+$view = 'src/SilverAndAsh.Game/Rendering/View.cs'
 $oldPath = $env:PATH
 
 function SG { git -C $clone @args 2>$null | Out-Null }
 function SHead([string]$ref) { (git -C $clone rev-parse $ref).Trim() }
 function SWrite([string]$file, [string[]]$lines) { [IO.File]::WriteAllText((Join-Path $clone $file), (($lines -join "`n") + "`n")) }
-function SCommit([string]$message) { SG add -A; SG commit --quiet -m $message }
+function SSwap([string]$file, [string]$old, [string]$new) {
+    SWrite $file @([IO.File]::ReadAllText((Join-Path $clone $file)).TrimEnd("`n") -split "`n" | ForEach-Object { if ($_ -ceq $old) { $new } else { $_ } })
+}
 function Run-Tool([string[]]$more) {
     $ErrorActionPreference = 'Continue'
     Remove-Item -LiteralPath (Join-Path $work 'calls.txt') -Force -ErrorAction SilentlyContinue
@@ -708,29 +634,30 @@ function Run-Tool([string[]]$more) {
     $calls = if (Test-Path -LiteralPath (Join-Path $work 'calls.txt')) { @(Get-Content -LiteralPath (Join-Path $work 'calls.txt')) } else { @() }
     return @{ Code = $code; Text = (@($out | ForEach-Object { [string]$_ }) -join "`n"); Calls = $calls; Posts = @($calls | Where-Object { $_ -match 'statuses/' }) }
 }
-# A pull request that is BEHIND: the branch as it was approved, and what "Update branch" will turn it into.
-function New-Behind([string]$name, [string[]]$statuses, [scriptblock]$after = $null) {
+# A pull request that is BEHIND: the branch as it was approved ($pr), and what "Update branch"
+# will turn it into after $main. $statuses: "context=state" or "context=state=description".
+function New-Behind([string]$name, [string[]]$statuses, [scriptblock]$pr, [scriptblock]$main) {
     SG checkout --quiet -f -B main base
     SG push --quiet -f origin main
     SG checkout --quiet -B $name base
-    SWrite 'code.txt' @('one', 'two', 'three', 'four', 'five by the pr', 'six', 'seven')
-    SCommit $name
+    & $pr; SG add -A; SG commit --quiet -m $name
     $old = SHead $name
     SG push --quiet -f origin $name
     SG checkout --quiet main
-    SWrite 'code.txt' @('one', 'two', 'three by main', 'four', 'five', 'six', 'seven')
-    SCommit 'main'
+    & $main; SG add -A; SG commit --quiet -m main
     SG push --quiet origin main
     SG checkout --quiet $name
     SG merge --quiet --no-edit main
-    if ($after) { & $after; SG add -A; SG commit --quiet --amend --no-edit }
-    $new = SHead $name
-    SG push --quiet origin "$($new):refs/heads/next-$name"
-    $state = @{ head = $old; next = $new; name = $name; statuses = @($statuses | ForEach-Object { $p = $_ -split '=', 2; @{ context = $p[0]; state = $p[1]; description = 'ok' } }) }
+    SG push --quiet origin "$(SHead $name):refs/heads/next-$name"
+    $list = @($statuses | ForEach-Object { $p = $_ -split '=', 3; @{ context = $p[0]; state = $p[1]; description = $(if ($p.Count -gt 2) { $p[2] } else { 'ok' }) } })
+    $state = @{ head = $old; next = (SHead $name); name = $name; statuses = $list }
     [IO.File]::WriteAllText((Join-Path $work 'state.json'), ($state | ConvertTo-Json -Depth 5))
 }
+# Which of review, tester and design the run set, in that order.
+function Get-Set($run) { return (@($run.Posts | ForEach-Object { if ($_ -match 'context=(\w+)') { $Matches[1] } }) -join ',') }
 
 try {
+    foreach ($dir in 'tools', 'docs', (Split-Path $view)) { New-Item -ItemType Directory -Path (Join-Path $clone $dir) -Force | Out-Null }
     [IO.File]::WriteAllText((Join-Path $work 'gh.cmd'), "@echo off`r`npython -X utf8 `"%~dp0gh.py`" %*`r`nexit /b %errorlevel%`r`n")
     [IO.File]::WriteAllText((Join-Path $work 'gh.py'), @'
 import json, os, sys
@@ -762,28 +689,46 @@ elif a[0] == "api" and a[1].endswith("/status"):
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination (Join-Path $clone "tools/$file")
     }
     SWrite '.gitignore' @('tmp/')
-    SWrite 'code.txt' @('one', 'two', 'three', 'four', 'five', 'six', 'seven')
-    SCommit 'base'
+    SWrite 'docs/notes.md' @('# Notes', '', 'one', 'two', 'three', 'four')
+    SWrite 'code.txt' @('one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight')
+    SWrite $view @('var glow = 1f;', 'var size = 2f;', 'Sprite(x, size * glow);', 'var a = 1;', 'var b = 2;', 'var c = 3;', 'var d = 4;', 'var e = 5;')
+    SG add -A; SG commit --quiet -m base
     SG tag base
     $env:PATH = "$work;$oldPath"
 
-    New-Behind 'near' @('review=success', 'tester=success')
+    $all = 'review=success', 'tester=success', 'design=success'
+    $blind = 'review=success=unsichtbar: nothing to see', 'tester=success', 'design=success'
+    $note = { SSwap 'docs/notes.md' 'three' 'three by the pr' }
+    $noteNear = { SSwap 'docs/notes.md' 'one' 'one by main' }
+    $faint = { SSwap $view 'Sprite(x, size * glow);' 'Sprite(x, size);' }
+    $far = { SSwap 'code.txt' 'eight' 'eight by main' }
+
+    New-Behind 'md' $all $note $noteNear
     $r = Run-Tool @()
-    Check 'S1 main changed a neighbouring line -> the script carries review and tester' ($r.Code -eq 0 -and $r.Posts.Count -eq 2 -and $r.Text -match 'lines next to them changed')
-    New-Behind 'moved' @('review=success', 'tester=success') { SWrite 'code.txt' @('one', 'five by the pr', 'two', 'three by main', 'four', 'six', 'seven') }
+    Check 'S1 main changed a neighbouring line in a .md file -> the script carries all three' ($r.Code -eq 0 -and (Get-Set $r) -ceq 'review,tester,design' -and $r.Text -match 'lines next to them changed')
+    New-Behind 'code' $all { SSwap 'code.txt' 'five' 'five by the pr' } { SSwap 'code.txt' 'three' 'three by main' }
     $r = Run-Tool @()
-    Check 'S2 own line moved in the update -> no status is set' ($r.Code -eq 0 -and $r.Posts.Count -eq 0 -and $r.Text -match 'NOT carried over')
-    New-Behind 'half' @('review=failure')
+    Check 'S2 main changed a neighbouring line in another file -> no status is set' ($r.Code -eq 0 -and $r.Posts.Count -eq 0 -and $r.Text -match 'NOT carried over')
+    New-Behind 'glow' $blind $faint { SSwap $view 'var glow = 1f;' 'var glow = 0.5f;' }
     $r = Run-Tool @()
-    Check 'S3 only what the old commit had is set, with its state' ($r.Posts.Count -eq 1 -and $r.Posts[0] -match 'state=failure' -and $r.Posts[0] -match 'context=review')
-    New-Behind 'switch' @('review=success', 'tester=success')
+    Check 'S3 review case: the invisible change became visible -> no status is set' ($r.Code -eq 0 -and $r.Posts.Count -eq 0 -and $r.Text -match 'NOT carried over')
+    New-Behind 'blind' $blind { & $faint; & $note } $noteNear
+    $r = Run-Tool @()
+    Check 'S4 "unsichtbar:" and a neighbour changed in a .md file -> only tester goes along' ($r.Code -eq 0 -and (Get-Set $r) -ceq 'tester' -and $r.Text -match 'review NOT carried over' -and $r.Text -match 'design NOT carried over')
+    New-Behind 'still' $blind { & $faint; & $note } $far
+    $r = Run-Tool @()
+    Check 'S5 "unsichtbar:" and nothing changed next to the own lines -> it goes along' ($r.Code -eq 0 -and (Get-Set $r) -ceq 'review,tester,design' -and @($r.Posts | Where-Object { $_ -match 'description=unsichtbar: ' }).Count -eq 1)
+    New-Behind 'half' @('review=failure') $note $far
+    $r = Run-Tool @()
+    Check 'S6 only what the old commit had is set, with its state' ($r.Posts.Count -eq 1 -and $r.Posts[0] -match 'state=failure' -and $r.Posts[0] -match 'context=review')
+    New-Behind 'switch' $all $note $far
     $remote = @(git -C $bare for-each-ref) -join ';'
     foreach ($bad in @(, @('-WhatIf')) + @(, @('-Number', '1', '-Confirm')) + @(, @('1', 'DryRun')) + @(, @('-DryRun', '-Verbose'))) {
         $r = Run-Tool $bad
-        Check "S4 unknown argument ($bad) -> stops before anything" ($r.Code -eq 1 -and $r.Calls.Count -eq 0 -and $r.Text -match 'Unknown argument' -and (@(git -C $bare for-each-ref) -join ';') -eq $remote)
+        Check "S7 unknown argument ($bad) -> stops before anything" ($r.Code -eq 1 -and $r.Calls.Count -eq 0 -and $r.Text -match 'Unknown argument' -and (@(git -C $bare for-each-ref) -join ';') -eq $remote)
     }
     $r = Run-Tool @('-Number', '1', '-DryRun')
-    Check 'S5 the known switches still work, a dry run changes nothing' ($r.Code -eq 0 -and $r.Text -match 'would update' -and @($r.Calls | Where-Object { $_ -match 'update-branch|statuses/' }).Count -eq 0)
+    Check 'S8 the known switches still work, a dry run changes nothing' ($r.Code -eq 0 -and $r.Text -match 'would update' -and @($r.Calls | Where-Object { $_ -match 'update-branch|statuses/' }).Count -eq 0)
 }
 catch { "FAIL  unexpected error: $_ $($_.InvocationInfo.PositionMessage)"; $script:failed++ }
 finally {
@@ -792,7 +737,7 @@ finally {
 }
 
 # A test block that stops early must not look like a pass.
-$expected = 110
+$expected = 90
 if ($script:checks -ne $expected) { "FAIL  $($script:checks) checks ran, $expected expected"; $script:failed++ }
 
 ""

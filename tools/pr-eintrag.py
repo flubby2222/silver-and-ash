@@ -10,7 +10,8 @@ Aufruf (im Arbeitsplatz oder mit --ordner):
 --ordner  Wurzel der Arbeitskopie (Vorgabe: der aktuelle Ordner).
 
 Die Changelog-Zeile kommt ganz oben in den Abschnitt (docs/changelog-und-listen.md). Geschrieben wird
-erst, wenn alles geprueft ist: entweder beide Dateien oder keine. Exit 0 = eingetragen, 1 = abgebrochen,
+erst, wenn alles geprueft ist: entweder beide Dateien oder keine (laesst sich eine nicht schreiben, kommt
+die andere auf ihren alten Stand zurueck). Exit 0 = eingetragen, 1 = abgebrochen,
 2 = falscher Aufruf.
 """
 import argparse
@@ -92,6 +93,22 @@ def mit_listen_zeilen(zeilen, nach, neu):
     return zeilen[: anker[0] + 1] + neu + zeilen[anker[0] + 1 :]
 
 
+def schreiben(neu):
+    """Alle Dateien oder keine. neu = [(pfad, neuer Inhalt)]."""
+    alt = [(pfad, pfad.read_bytes()) for pfad, _ in neu]
+    try:
+        for pfad, inhalt in neu:
+            pfad.write_bytes(inhalt)
+    except OSError as fehler:
+        for pfad, inhalt in alt:
+            try:
+                if pfad.read_bytes() != inhalt:
+                    pfad.write_bytes(inhalt)
+            except OSError:
+                raise Abbruch(f"{fehler}. ACHTUNG: {pfad} liess sich nicht zuruecksetzen, bitte pruefen.")
+        raise Abbruch(f"Schreiben fehlgeschlagen: {fehler}")
+
+
 def eintragen(ordner, abschnitt, datei, nach):
     ordner = Path(ordner)
     zeile, reihen = neue_zeilen(datei)
@@ -99,8 +116,8 @@ def eintragen(ordner, abschnitt, datei, nach):
     liste, ende_l = lesen(ordner / LISTE)
     changelog = mit_changelog_zeile(changelog, abschnitt, zeile)
     liste = mit_listen_zeilen(liste, nach, reihen)
-    (ordner / CHANGELOG).write_bytes(ende_c.join(changelog).encode("utf-8"))
-    (ordner / LISTE).write_bytes(ende_l.join(liste).encode("utf-8"))
+    schreiben([(ordner / CHANGELOG, ende_c.join(changelog).encode("utf-8")),
+               (ordner / LISTE, ende_l.join(liste).encode("utf-8"))])
     return len(reihen)
 
 
