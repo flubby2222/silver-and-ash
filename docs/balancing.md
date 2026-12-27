@@ -1738,3 +1738,18 @@ Nahkampf macht nie kritischen Schaden; seine Abweichung (bis 2,5 %) kommt aus de
 | Axt | 1,12 / 112 | 4,47 / 447 |
 
 Gegen eine verteilte Gruppe liegt die Peitsche damit wieder deutlich vorn (155 gegen 112 der Axt, im 60°-Sektor 233 gegen 112), unter dem Stand mit 50° (191). Die Rechnung kennt den Zug nicht: Herangezogene Gegner bekommen nur noch 37 je Hieb, nahe Gruppen räumen die anderen Waffen weiter viel schneller.
+
+**Gemessen im echten Ablauf** (Ticks, Zug, Abklingzeit, kurze Schläge, 8 s, 400 Aufstellungen; Ghule ohne Schaden und mit unbegrenztem Leben; der Spieler steht und blickt geradeaus). Schaden je Sekunde:
+
+| Waffe | 1 Ghul, stürmt an | 5 Ghule, stürmen an (90°) | 1 Ghul, steht | 5 Ghule, stehen bis 6 m verteilt |
+|---|---|---|---|---|
+| Peitsche vorher (26°) | 63 | 113 | 63 | 92 |
+| Peitsche nachher (30°) | 53 | 124 | 52 | 104 |
+| Peitsche 28° (nicht gewählt) | 53 | 109 | 52 | 90 |
+| Axt | 89 | 433 | 23 | 102 |
+| Keule | 43 | 206 | 1 | 4 |
+| Klinge | 83 | 276 | 22 | 74 |
+
+„Steht“ heißt: Die Ghule laufen nicht (die Peitsche zieht sie trotzdem); kurze Waffen erreichen ferne Ghule dort nicht. Im Ansturm liegt die Peitsche klar hinter Axt, Klinge und Keule, nur bei verteilten, stehenden Gegnern gleichauf mit der Axt. Die 155 Schaden/s der Rechnung oben (ohne Zug) kommen im Spielablauf nicht vor.
+
+**Kampf-Bot, vorher → nachher** (ganzer Weg bis Gorm, `fight --seeds 1..20 --weapon whip`): gewonnen 20/20 → 19/20 (ein Tod an Ghulen, Seed 11); Ghul-Treffer auf den Bot 1 → 7, Fledermaus-Spucke 8 → 5. Im ganzen Weg also etwas schlechter. In der T-Kreuzung (`--room combat/t-crossing --depth 1 --seeds 1..100`, Peitsche allein) überlebt: ohne Reaktionszeit 95 → 94, mit 0,25 s 84 → 90 von 100, also besser. Der Balance-Report (Level-Erzeugung) ist unverändert.
