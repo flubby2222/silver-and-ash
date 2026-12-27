@@ -32,6 +32,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ### Geändert
 - **Gruftwächter gibt Treffern nach (#1686):** Ein Waffentreffer drückt ihn, auf den Stab gestützt, in Schlagrichtung weg; schwere Treffer werfen ihn weiter, von vorn auf die Panzerung nur halb so weit. Ansage, Trefferzonen und Schaden bleiben.
+- **Munitionszahl auf dunklem Grund (#1550):** Die Patronenzahl über den Waffenfeldern steht jetzt in einer kurzen Silberlanze mit dunklem Grund und bleibt so auch vor hellen Waffen und Ärmeln lesbar. „Consecrated“ und die Aufhebe-Meldung bei offener Menüseite rücken entsprechend höher.
 - **Gruftwächter in jeder Ebene:** Vor Gorm stehen jetzt immer ein oder zwei Gruftwächter; bisher hatte nur etwa jede sechste Ebene einen. Jeder lässt jetzt genau ein Blutfläschchen fallen statt eines bis drei (#1518).
 - **Nachlade-Anzeige (#1712):** Der Schleier über dem Waffenfeld unten rechts folgt jetzt der spitzen Form des Feldes und weicht von links nach rechts; seine Kante ist eine schmale Silberschiene.
 - **Gorms Lebensbalken (#1711):** Er gehört jetzt zum neuen HUD: eine spitze Leiste aus Silber und rotem Glas in der Bildmitte, sein Name darunter. Verlorenes Leben leuchtet kurz hell nach.
@@ -67,6 +68,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Gruftwächter: neuer Tod (#1546, vorläufig):** Er verschwindet nicht mehr schlagartig, sondern sinkt an seinem Stab auf die Knie, die Laterne flackert und erlischt, und am Ende zerfällt er in Rasterpunkte. Seine Beute fällt kurz nach dem Tod vom Gürtel und liegt neben ihm. Stirbt er während der Ansage des Lichtrings, flackert der Ring aus.
 
 ### Behoben
+- **Musik beim neuen Lauf (#1717):** Die Musik springt nicht mehr an eine andere Stelle, wenn nach einem Stückwechsel eine neue Welt beginnt.
 - **Fledermaus findet am Teleporter zum Spieler (#1694):** Sie bleibt nicht mehr zwischen Spiegel und Mauerecke hängen. Steht ein Spieler zwischen den Spiegeln, kreist sie nicht mehr endlos außer Sicht, sondern fliegt nach kurzer Zeit an einen Platz, von dem ihr Sturzflug ihn erreicht. Sturzflüge, die im Spiegel enden würden, beginnt sie nicht mehr.
 - **Gegner schlagen nicht mehr endlos gegen eine Mauerecke (#1681):** Standest du dicht hinter einer Ecke, schlugen Ghule und Gruftwächter in seltenen Fällen immer wieder gegen die Wand. Jetzt gehen sie um die Ecke und greifen dich dort an.
 - **Gorms Kopf zählt auch im Gehen dort, wo man ihn sieht (#1683):** Schüsse auf den sichtbaren Kopf fliegen aus der Nähe nicht mehr vorbei. Messer im Kopf bleiben stecken, wenn er weitergeht.

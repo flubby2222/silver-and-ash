@@ -56,8 +56,24 @@ internal sealed class MusicPlanAdapter
         new(piece, false, MusicClock.Of(MusicPieces.InRun.GetValueOrDefault(piece), start), null, 0f, null, []);
 
     /// <summary>The piece playing at tick <paramref name="now"/>: the one the plan began with, or the latest change to a piece before it.</summary>
-    public MusicTrack TrackAt(long now) =>
-        known.LastOrDefault(entry => entry.Kind == MusicChangeKind.Track && entry.Tick <= now)?.Track ?? track;
+    public MusicTrack TrackAt(long now) => ChangeOfPieceBefore(now)?.Track ?? track;
+
+    /// <summary>
+    /// A new world began under the piece the stream plays (issue #1717): the piece goes on where it is, Core's ticks
+    /// begin again. The world before may have changed pieces on the running stream, so the position counts from where
+    /// the piece being mixed now began, not from where the plan did. <paramref name="score"/> is the new world's (null:
+    /// no plan, <paramref name="playing"/> runs free), <paramref name="queuedFrames"/> the frames still waiting in the
+    /// stream's buffer (see <see cref="MusicEngine.Rebase"/>).
+    /// </summary>
+    public void Rebase(MusicEngine engine, MusicScore? score, MusicTrack playing, CoreReading clock, int queuedFrames)
+    {
+        var pieceStart = ChangeOfPieceBefore(engine.ContentTick)?.Tick ?? startTick;
+        engine.Rebase(start => Begin(score ?? Idle(playing, start), start, score is not null), clock, pieceStart, queuedFrames);
+    }
+
+    /// <summary>The latest change to a piece at or before tick <paramref name="now"/>, or null: still the one the plan began with.</summary>
+    private MusicEntry? ChangeOfPieceBefore(long now) =>
+        known.LastOrDefault(entry => entry.Kind == MusicChangeKind.Track && entry.Tick <= now);
 
     /// <summary>
     /// Starts the plan of <paramref name="score"/> at tick <paramref name="start"/> and returns it. <paramref name="planned"/>:
