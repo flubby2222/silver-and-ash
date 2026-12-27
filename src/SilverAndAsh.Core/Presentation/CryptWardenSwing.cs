@@ -61,7 +61,7 @@ public static class CryptWardenSwing
 
     /// <summary>
     /// The film tick to draw <paramref name="warden"/> at: while it draws back 0 to 60 by its progress, in the recovery 60 to 144,
-    /// otherwise 0 (guard). The time of the blow is Core's - the film follows it, also if the balance changes the two durations.
+    /// otherwise 0 (guard) - except while it calls ghouls (<see cref="CallTick"/>). The time of the blow is Core's - the film follows it, also if the balance changes the two durations.
     /// </summary>
     public static float TickOf(CryptWarden warden)
     {
@@ -69,10 +69,24 @@ public static class CryptWardenSwing
         return warden.State switch
         {
             CryptWardenState.WindingUp => WindUpTicks * warden.WindUpProgress,
+            CryptWardenState.WindingUpSummon => CallTick(warden.SummonProgress),
             CryptWardenState.Recovering => HitTick + (RecoverTicks * warden.RecoverProgress),
             _ => 0f,
         };
     }
+
+    /// <summary>
+    /// The call of the ghouls (issue #1567) borrows the pose of the blow until it has one of its own: the lantern goes up
+    /// slowly, stays at <see cref="WidestTick"/> and sweeps down with the call, where the recovery takes over.
+    /// <paramref name="progress"/> is <see cref="CryptWarden.SummonProgress"/>.
+    /// </summary>
+    public static float CallTick(float progress) => progress < CallSweep
+        ? WidestTick * Math.Min(1f, progress / CallRaised)
+        : WidestTick + ((HitTick - WidestTick) * (progress - CallSweep) / (1f - CallSweep));
+
+    // Shares of the announcement: the lantern is up; the sweep begins.
+    private const float CallRaised = 0.6f;
+    private const float CallSweep = 0.9f;
 
     /// <summary>
     /// Works out where every part stands at <paramref name="tick"/> (clamped to the film, -24 to 168).

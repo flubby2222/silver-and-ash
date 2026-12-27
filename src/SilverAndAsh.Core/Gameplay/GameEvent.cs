@@ -449,6 +449,26 @@ public sealed record CryptWardenRingReleased(int WardenId, int PlayersHit, int A
 /// <summary>The ring of crypt warden <paramref name="WardenId"/> gave enemy <paramref name="AllyId"/> <paramref name="Amount"/> health back (issue #1332); <see cref="GameEvent.Place"/> is where the ally stands.</summary>
 public sealed record CryptWardenRingHealed(int WardenId, int AllyId, int Amount) : GameEvent;
 
+/// <summary>
+/// Crypt warden <paramref name="WardenId"/> starts to call ghouls (issue #1567). They rise exactly
+/// <see cref="CryptWardenBalance.SummonWindUpTime"/> later (<see cref="CryptWardenSummoned"/>) unless it dies
+/// (<see cref="CryptWardenDied"/>) or the call is broken off first (<see cref="CryptWardenSummonBroken"/>). It has no sound yet.
+/// </summary>
+public sealed record CryptWardenSummonWindUp(int WardenId) : GameEvent
+{
+    /// <summary>Ticks from the tick of this event to the tick the ghouls rise, unless they never do.</summary>
+    public int TicksToCall { get; init; }
+}
+
+/// <summary>
+/// Crypt warden <paramref name="WardenId"/> breaks off its call while it lives (issue #1567): it was stunned or countered, or
+/// the player it went after died. No ghoul comes from that announcement.
+/// </summary>
+public sealed record CryptWardenSummonBroken(int WardenId) : GameEvent;
+
+/// <summary>The ghouls <paramref name="GhoulIds"/> that crypt warden <paramref name="WardenId"/> called start to rise (issue #1567) - none if there was no place left.</summary>
+public sealed record CryptWardenSummoned(int WardenId, IReadOnlyList<int> GhoulIds) : GameEvent;
+
 /// <summary>The cracked wall <paramref name="DoorId"/> was broken open by player <paramref name="PlayerId"/>'s charged blade strike.</summary>
 public sealed record WallBroken(int DoorId, int PlayerId) : GameEvent;
 

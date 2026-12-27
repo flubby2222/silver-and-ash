@@ -21,6 +21,9 @@ public enum CryptWardenState
 
     /// <summary>Its staff planted, the light ring (issue #1332) swelling - always the same number of ticks, then it goes out.</summary>
     WindingUpRing,
+
+    /// <summary>Its lantern raised, calling ghouls out of the floor (issue #1567) - always the same number of ticks, then they rise.</summary>
+    WindingUpSummon,
 }
 
 /// <summary>
@@ -114,11 +117,12 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
     /// <summary>True while it draws back for the blow and is alive: the pose with the raised pole and the red eye (<see cref="Presentation.CryptWardenStance.Announce"/>).</summary>
     public bool IsAnnouncingBlow => !IsDead && State == CryptWardenState.WindingUp;
 
-    /// <summary>The end of the warning of its blow or its ring, in which a charged blow counters it (issue #1087). Dead, it stands as it did at the death.</summary>
+    /// <summary>The end of the warning of its blow, its ring or its call, in which a charged blow counters it (issue #1087). Dead, it stands as it did at the death.</summary>
     public CounterWindow CounterWindow => State switch
     {
         CryptWardenState.WindingUp => CounterWindow.Of(_stateTicksLeft, _windUpTicks, _counterTicks),
         CryptWardenState.WindingUpRing => CounterWindow.Of(_stateTicksLeft, RingWindUpTicks, _counterTicks),
+        CryptWardenState.WindingUpSummon => CounterWindow.Of(_stateTicksLeft, SummonWindUpTicks, _counterTicks),
         _ => default,
     };
 
@@ -240,10 +244,10 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
         Level? paths = null) =>
         Act(level, players, obstacles, events, paths, []);
 
-    /// <summary>As the public one; <paramref name="others"/> are the enemies of the world (itself among them): the ones its ring heals.</summary>
+    /// <summary>As the public one; <paramref name="others"/> are the enemies of the world (itself among them): the ones its ring heals; <paramref name="caller"/> brings the ghouls it calls (none: it never calls).</summary>
     internal void Act(
         Level level, IReadOnlyList<Player> players, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events,
-        Level? paths, IEnumerable<IEnemy> others)
+        Level? paths, IEnumerable<IEnemy> others, IGhoulCaller? caller = null)
     {
         ArgumentNullException.ThrowIfNull(level);
         ArgumentNullException.ThrowIfNull(players);
@@ -251,6 +255,7 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
         ArgumentNullException.ThrowIfNull(events);
         _paths = paths;
         _others = others;
+        _caller = caller;
         if (IsDead)
         {
             Velocity = Vector3.Zero;
@@ -267,6 +272,7 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
         if (_target is { IsDead: true } && State != CryptWardenState.Recovering)
         {
             SayRingBroken(events);
+            SaySummonBroken(events);
             State = CryptWardenState.Lurking;
             _target = null;
             _alerted = false;
@@ -278,6 +284,7 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
         }
 
         _ticksSinceRing++;
+        _ticksSinceSummon++;
 
         switch (State)
         {
@@ -292,6 +299,9 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
                 break;
             case CryptWardenState.WindingUpRing:
                 WindUpRing(level, players, obstacles, events);
+                break;
+            case CryptWardenState.WindingUpSummon:
+                WindUpSummon(level, obstacles, events);
                 break;
         }
     }
@@ -312,10 +322,17 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
 
     private void Advance(Level level, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
     {
-        // It staggers (issue #1086) or slides (issue #1087): it does not come on and begins neither a blow nor its ring.
+        // It staggers (issue #1086) or slides (issue #1087): it does not come on and begins neither a blow nor its ring nor a call.
         if (Stagger.IsActive || Knockback.IsActive)
         {
             Stand(level, obstacles);
+            return;
+        }
+
+        // The rarest attack first: after the others it would hardly get its turn next to a player.
+        if (SummonIsDue())
+        {
+            BeginSummon(level, obstacles, events);
             return;
         }
 
@@ -380,15 +397,16 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
 
     bool IEnemy.BreakOffAttack(ICollection<GameEvent> events) => BreakOffAttack(events);
 
-    // Drops the blow it draws back for or the ring it announces; it advances again. False if it announces neither.
+    // Drops the blow it draws back for, the ring or the call it announces; it advances again. False if it announces none.
     private bool BreakOffAttack(ICollection<GameEvent> events)
     {
-        if (State is not (CryptWardenState.WindingUp or CryptWardenState.WindingUpRing))
+        if (State is not (CryptWardenState.WindingUp or CryptWardenState.WindingUpRing or CryptWardenState.WindingUpSummon))
         {
             return false;
         }
 
         SayRingBroken(events);
+        SaySummonBroken(events);
         State = CryptWardenState.Advancing;
         _stateTicksLeft = 0;
         return true;

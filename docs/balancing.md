@@ -1585,6 +1585,29 @@ Zweiter Angriff des Gruftwächters: Er stößt den Stab auf den Boden und lässt
 
 Die Pause läuft ab dem ersten Verfolgen (erster Ring also nach 9 s) und ab jedem Ring neu; Tests rechnen mit `Balance.Default`.
 
+## Gruftwächter: Ghule rufen und mehr Leben (#1567, vorläufig)
+
+Dritter Angriff: Er ruft Ghule aus dem Boden seines Raums. Alle Werte stehen unter `cryptWarden` und sind Startwerte der Leitung bis zum Spieltest.
+
+| Wert | Standard | Bedeutung |
+|---|---|---|
+| `maxHealth` | 400 (vorher 300) | Leben |
+| `summonWindUpTime` | 2 | Ankündigung in Sekunden, immer gleich lang (Ring: 1,8, Schlag: 1) |
+| `summonMax` | 3 | so viele von ihm gerufene Ghule leben höchstens zugleich; ein Ruf füllt nur auf; 0 = er ruft nie |
+| `summonInterval` | 20 | Sekunden von Ruf zu Ruf; der erste kommt so lange nach dem ersten Verfolgen |
+
+Wo sie auftauchen, regeln die Werte der Wellen: `difficulty.playerDistance` (dazu der Weg, den ein Spieler während des Auftauchens schaffen kann, zusammen rund 15 m), `difficulty.spacing` und `difficulty.emergeTime`. Sie geben weder Erfahrung noch Beute.
+
+**Wie viel schwerer der Raum wird** (Kampf-Bot, `fight --seeds 1..20 --weapon blade,pistol,axe --reaction 0.25`, je Waffe 20 Läufe; Zeit und Schaden je betretenem Wächterraum, neue Zeile `WARDEN ROOMS` des Bots). „Vorher“ und „nur Leben“ sind derselbe Stand mit `summonMax` 0 und 300 bzw. 400 Leben:
+
+| Waffe | Sekunden vorher / nur Leben / beides | Schaden vorher / nur Leben / beides | im Raum gestorben vorher / beides | Rufe, Ghule |
+|---|---|---|---|---|
+| Klinge | 39,2 / 46,9 / 48,6 | 23,0 / 24,7 / 22,0 | 1 / 0 von 15 | 15, 45 |
+| Pistole | 51,7 / 62,0 / 76,4 | 10,0 / 10,0 / 12,9 | 0 / 0 von 14 | 33, 99 |
+| Axt | 30,0 / 35,2 / 35,1 | 19,7 / 19,7 / 24,1 | 2 / 3 von 16 | 12, 36 |
+
+Der Raum dauert 17 bis 48 % länger; Schaden und Tode ändern sich kaum (bei 14 bis 16 Räumen je Waffe Rauschen). Gewonnen: 47 von 60 Läufen vorher und nachher. Jeder Ruf brachte drei Ghule, nie fehlte ein Platz. Von 73 Ankündigungen führten 60 zum Ruf, in den übrigen starb der Wächter vorher. Mit der Axt ist er meist tot, bevor der erste Ruf nach 20 s kommt. Grenze der Messung: Der Bot weicht Schlägen fast fehlerlos aus, ein Mensch nicht; für ihn zählen drei Ghule mehr.
+
 ## Gruftwächter: Reichweite des Hiebs (#1331, vorläufig)
 
 Der Trefferbereich folgt dem Bild: Der Hieb trifft, wenn die Laterne den Körper des Spielers berührt. `InReach` misst flach von Mitte zu Mitte; die Laterne reicht (Eckpunkte, Film-Tick 59) höchstens 2,15 m nach vorn, der Spielerradius ist 0,35 m. Der Kegel (`swingHalfAngle` 100) bleibt. Alle Zahlen vorläufig bis zum Spieltest.

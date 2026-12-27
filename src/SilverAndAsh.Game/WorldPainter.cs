@@ -149,6 +149,7 @@ internal sealed class WorldPainter : IDisposable
         cryptWardenView.DrawEnemies(session.GameWorld.CryptWardens, session.WardenReactions, session.HealSigns, viewCone);
         cryptWardenView.DrawDead(session.GameWorld.CryptWardens, session.WardenReactions, session.GameWorld.Level, viewCone);
         CryptWardenRingMarker.Draw(session.GameWorld.CryptWardens, session.WardenReactions);
+        CryptWardenSummonMarker.Draw(session.GameWorld.CryptWardens, session.GameWorld.Ghouls);
         CryptWardenRingWaveView.Draw(levelShader, session.GameWorld.CryptWardens);
         CryptWardenHealSignView.Draw(levelShader, session.HealSigns, forward);
         hunterView.Draw(session.GameWorld.Showroom?.Hunters ?? [], viewCone, session.GameWorld.Ticks, session.GameWorld.Balance);

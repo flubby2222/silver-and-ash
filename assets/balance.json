@@ -194,7 +194,7 @@
 
   // The crypt warden (#335): slow, nearly proof against blows from the front, one wide blow with a fixed wind-up. Only in the rooms just before Gorm.
   "cryptWarden": {
-    "maxHealth": 300,
+    "maxHealth": 400,                   // 300 until #1567 (provisional)
     "corpseTime": 2.5,                  // s the body lies there
     "sightRange": 19,                   // m: farther than a player sees, as for the ghoul (#1573)
     "speed": 1.6,                       // m/s walking - it only advances
@@ -215,7 +215,10 @@
     "ringHeal": 60,                     // health every other living enemy in the ring gets back (never above its maximum)
     "ringHeight": 0.6,                  // m above its floor: a player higher up (jumping) is above the ring and not hit
     "ringInterval": 9,                  // s from one ring to the next (counted from the ring)
-    "ringIntervalHurtAllies": 5         // the same, as long as another enemy in the ring is hurt
+    "ringIntervalHurtAllies": 5,        // the same, as long as another enemy in the ring is hurt
+    "summonWindUpTime": 2,              // s of warning before the ghouls it calls (#1567) rise out of the floor (provisional)
+    "summonMax": 3,                     // at most this many called ghouls per warden alive at once; a call fills up to that; 0 = it never calls
+    "summonInterval": 20                // s from one call to the next (counted from the call); the first one this long after it went for a player
   },
 
   // Gorm, the Chained - the troll, boss of level 0 (decision record 0007).

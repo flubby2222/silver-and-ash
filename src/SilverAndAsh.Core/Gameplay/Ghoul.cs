@@ -83,7 +83,19 @@ public sealed class Ghoul : IEnemy
         Health = MaxHealth;
     }
 
+    /// <summary>
+    /// A ghoul crypt warden <paramref name="wardenId"/> calls (issue #1567): an ordinary one that knows from the start that
+    /// somebody is there - it comes on, also from behind a corner.
+    /// </summary>
+    internal static Ghoul Called(int id, Vector3 position, Vector3 facing, Balance balance, int wardenId) =>
+        new(id, position, facing, balance) { SummonedBy = wardenId, _alerted = true };
+
     public int Id { get; }
+
+    /// <summary>The crypt warden that called it during the fight (issue #1567), or null for a ghoul of the level.</summary>
+    public int? SummonedBy { get; private init; }
+
+    bool IEnemy.IsSummoned => SummonedBy is not null;
 
     /// <summary>Centre of its feet in world coordinates.</summary>
     public Vector3 Position { get; private set; }
@@ -207,7 +219,7 @@ public sealed class Ghoul : IEnemy
 
     bool IEnemy.WalksOnTheFloor => true;
 
-    int IEnemy.Experience => _experience;
+    int IEnemy.Experience => SummonedBy is null ? _experience : 0;
 
     public bool IsHittable => !IsDead && Emergence.IsPresent;
 

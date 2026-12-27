@@ -32,6 +32,9 @@ internal sealed record FightResult(
     /// <summary>Attacks announced and attacks that hit, by kind (issue #1404); printed in a line of its own.</summary>
     public AttackTally Attacks { get; init; } = new();
 
+    /// <summary>What the rooms of the crypt warden cost (issue #1567); printed in a line of its own at the end.</summary>
+    public WardenRooms Wardens { get; init; } = new();
+
     public bool Won => End == FightEnd.Won;
 
     public string Line() => string.Create(CultureInfo.InvariantCulture,
@@ -130,6 +133,7 @@ internal sealed class FightMode
     private readonly Dictionary<WeaponKind, (int Won, int Played)> _tally = [];
     private readonly Dictionary<WeaponKind, KillExperience> _experience = [];
     private readonly Dictionary<WeaponKind, AttackTally> _attacks = [];
+    private readonly Dictionary<WeaponKind, WardenRooms> _wardens = [];
     private bool _noted;
 
     /// <summary>The balancing the player and the enemies have - mortal, unlike <see cref="Play.Balance"/>.</summary>
@@ -185,6 +189,7 @@ internal sealed class FightMode
                 Console.WriteLine($"seed {seed} {weapon}: {result.Circle.Text()}");
                 Console.WriteLine($"seed {seed} {weapon}: attacks announced/hit: {result.Attacks.Text()}");
                 Tally(weapon).Add(result.Attacks);
+                Wardens(weapon).Add(result.Wardens);
                 var (won, played) = _tally.GetValueOrDefault(weapon);
                 _tally[weapon] = (won + (result.Won ? 1 : 0), played + 1);
                 report.Count($"{weapon}: {Outcome(result)}");
@@ -212,6 +217,7 @@ internal sealed class FightMode
             var (won, played) = _tally.GetValueOrDefault(weapon);
             Console.WriteLine(WinRateLine(weapon, won, played));
             Console.WriteLine($"ATTACKS {weapon} (announced/hit): {Tally(weapon).Text()}");
+            Console.WriteLine($"WARDEN ROOMS {weapon}: {Wardens(weapon).Text()}");
             if (_experience.TryGetValue(weapon, out var gained))
             {
                 Console.WriteLine($"EXPERIENCE {weapon}: {gained.Text()}");
@@ -221,6 +227,9 @@ internal sealed class FightMode
 
     private AttackTally Tally(WeaponKind weapon) =>
         _attacks.TryGetValue(weapon, out var tally) ? tally : _attacks[weapon] = new();
+
+    private WardenRooms Wardens(WeaponKind weapon) =>
+        _wardens.TryGetValue(weapon, out var rooms) ? rooms : _wardens[weapon] = new();
 
     public static string WinRateLine(WeaponKind weapon, int won, int played) => string.Create(CultureInfo.InvariantCulture,
         $"WIN RATE {weapon}: {won}/{played} ({(played == 0 ? 0 : 100.0 * won / played):0}%)");
@@ -242,6 +251,7 @@ internal sealed class FightMode
         var bot = new FightBot(play, weapon, Balance, BothHands, Reaction);
         var kills = new KillLog(Balance);
         var attacks = new AttackTally();
+        var wardens = new WardenRooms();
         var lastDamage = "none";
         var progress = new Progress(world);
         var end = FightEnd.TickLimit;
@@ -268,6 +278,7 @@ internal sealed class FightMode
             lastDamage = DamageSource.Of(world) ?? lastDamage;
             kills.Add(world.Events, world.Player.Combo.Tier);
             attacks.Add(world);
+            wardens.Add(world);
             if (progress.TicksUnchanged(world) >= StuckTicks)
             {
                 end = FightEnd.Stuck;
@@ -284,6 +295,7 @@ internal sealed class FightMode
             Experience = BothHands ? kills.Result : null,
             Circle = bot.CircleTurns,
             Attacks = attacks,
+            Wardens = wardens,
         };
     }
 

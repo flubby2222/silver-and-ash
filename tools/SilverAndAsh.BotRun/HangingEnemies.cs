@@ -382,6 +382,8 @@ internal sealed class HangingEnemies
         CryptWardenStruck s => s.WardenId,
         CryptWardenRingWindUp w => w.WardenId,
         CryptWardenRingReleased r => r.WardenId,
+        CryptWardenSummonWindUp w => w.WardenId,
+        CryptWardenSummoned s => s.WardenId,
         _ => Kinds.Select(kind => kind.Attacked(ev)).FirstOrDefault(id => id is not null),
     };
 

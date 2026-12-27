@@ -125,6 +125,7 @@ public sealed partial class GameWorld
         _shotRandom = SeedStreams.Start(SeedStream.Shots, seed);
         _wellRandom = SeedStreams.Start(SeedStream.WellGifts, seed);
         _staggerRandom = SeedStreams.Start(SeedStream.Stagger, seed);
+        _summonRandom = SeedStreams.Start(SeedStream.Summons, seed);
 
         // The figures at their start cells (bats and Gorm draw from _random here - before the player does).
         _roomPlan = rooms ?? [];

@@ -1806,7 +1806,7 @@ public sealed record GhoulBalance
 public sealed record CryptWardenBalance
 {
     /// <summary>Health.</summary>
-    public int MaxHealth { get; init; } = 300;
+    public int MaxHealth { get; init; } = 400;
 
     /// <summary>Seconds the dead body lies on the ground before it disappears.</summary>
     public float CorpseTime { get; init; } = 2.5f;
@@ -1877,6 +1877,15 @@ public sealed record CryptWardenBalance
 
     /// <summary>Seconds from one ring to the next while another enemy in the ring is hurt - it comes more often then.</summary>
     public float RingIntervalHurtAllies { get; init; } = 5f;
+
+    /// <summary>Seconds of warning before the ghouls it calls (issue #1567) rise.</summary>
+    public float SummonWindUpTime { get; init; } = 2f;
+
+    /// <summary>So many ghouls it called live at most at the same time; a call fills up to that. 0 = it never calls.</summary>
+    public int SummonMax { get; init; } = 3;
+
+    /// <summary>Seconds from one call to the next; the first one comes that long after it went for a player.</summary>
+    public float SummonInterval { get; init; } = 20f;
 }
 
 /// <summary>Balancing values of the vampire bat.</summary>

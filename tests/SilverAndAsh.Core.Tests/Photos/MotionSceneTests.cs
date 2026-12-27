@@ -115,6 +115,7 @@ public class MotionSceneTests
             "bat-spit-5m", "bat-spit-8m", // issue #1482
             "crypt-warden-death", "crypt-warden-death-side", "crypt-warden-death-far", "crypt-warden-death-wall",
             "crypt-warden-death-column", "crypt-warden-death-blow", "crypt-warden-death-ring", // issue #1546
+            "crypt-warden-summon", "crypt-warden-summon-stunned", "crypt-warden-summon-rising", // issue #1567
             "counter-ghoul", "counter-strong-ghoul", "counter-warden", "counter-bat", "counter-whip-wall",
             "counter-star-far", "counter-star-far-dark",
             "counter-blade", "counter-axe", "counter-club", "counter-whip", "counter-blade-strong-ghoul", "counter-kill-axe", "counter-kill-blade", "counter-kill-whip", "counter-kill-bat",

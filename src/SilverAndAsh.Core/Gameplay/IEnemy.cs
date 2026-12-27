@@ -125,6 +125,12 @@ internal interface IEnemy : ITarget
     /// <summary>How high above <see cref="ShownPosition"/> the middle of its body is (metres): where a line of sight to it aims.</summary>
     float BodyMiddleHeight => 0.8f;
 
+    /// <summary>
+    /// True for an enemy another one called during the fight (issue #1567: the ghouls of the crypt warden). It fights and
+    /// holds its room like any other, but its death gives no experience, counts for no multi-kill and leaves nothing behind.
+    /// </summary>
+    bool IsSummoned => false;
+
     /// <summary>The experience its death gives the one who beat it (from balance.json); 0 if it gives none (Gorm).</summary>
     int Experience { get; }
 }

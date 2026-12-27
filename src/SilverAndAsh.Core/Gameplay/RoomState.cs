@@ -46,7 +46,7 @@ public sealed class RoomState
     /// <summary>Combat and boss rooms become arenas.</summary>
     public bool IsArena => Kind is RoomKind.Combat or RoomKind.Boss;
 
-    /// <summary>The enemies that started in this room.</summary>
+    /// <summary>The enemies that started in this room, and the ghouls a crypt warden called in it (issue #1567).</summary>
     internal List<IEnemy> Enemies { get; } = [];
 
     /// <summary>
