@@ -44,7 +44,7 @@ public sealed record Balance
 
     /// <summary>
     /// The whip (Epic, decision record 0008, issue #202): reaches more than twice as far as the blade in a narrow cone,
-    /// medium damage, and every hit pulls a ghoul or bat in until it stands <see cref="MeleeBalance.PullTo"/> in front
+    /// medium damage - less up close, more at the end of its reach (issue #1044) - and every hit pulls a ghoul or bat in until it stands <see cref="MeleeBalance.PullTo"/> in front
     /// of the one who swung it. Provisional values for the next balancing round.
     /// </summary>
     public MeleeBalance Whip { get; init; } = new()
@@ -53,7 +53,9 @@ public sealed record Balance
         Damage = 45,
         ChargeTime = 1f,
         Range = 6f,
-        Angle = 26f,
+        Angle = 30f,
+        NearDamage = 0.7f,
+        FarDamage = 1.25f,
         ConeStartBehind = 2f,
         KnockbackTime = 0.3f,
         PullTo = 1.5f,
@@ -1580,6 +1582,17 @@ public sealed record MeleeBalance
 
     /// <summary>Damage per hit.</summary>
     public int Damage { get; init; } = 40;
+
+    /// <summary>
+    /// What a hit on a target right in front does of <see cref="Damage"/> (issue #1044) ...
+    /// </summary>
+    public float NearDamage { get; init; } = 1f;
+
+    /// <summary>
+    /// ... and one on a target at the end of <see cref="Range"/> (in between: linear, see
+    /// <see cref="Gameplay.MeleeStrike.DistanceFactor"/>). Both 1 = the distance makes no difference.
+    /// </summary>
+    public float FarDamage { get; init; } = 1f;
 
     /// <summary>Seconds of holding the button until the blade is fully charged.</summary>
     public float ChargeTime { get; init; } = 1f;

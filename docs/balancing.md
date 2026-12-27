@@ -128,6 +128,49 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Zwischenschritt – 27.12.2026 (#1044, Peitsche nach Abstand, vorläufig)
+
+Die Aussagen zur Peitsche in Runde 7 darunter beschreiben den Stand **vor** diesem Schritt.
+
+**Anlass:** Spieltest zu 0.14.0: „Peitsche sollte im fernkampf mehr schaden als im nahkampf verursachen“, zur Trefferzahl „ein paar mehr wären nicht schlecht“; am 27.12. beides vorläufig angenommen.
+
+| Wert | vorher | nachher |
+|---|---|---|
+| `whip.angle` | 26 | 30 |
+| `whip.nearDamage` (neu) | – (1) | 0,7 |
+| `whip.farDamage` (neu) | – (1) | 1,25 |
+
+`nearDamage` und `farDamage` stehen in jedem Nahkampf-Block, bei Klinge, Keule und Axt auf 1. **Gemessen wird wie die Reichweite:** von den Augen des Spielers, der schlägt, zum nächsten Punkt der Körpermitte-Linie, weniger Körperradius (auch nach oben und unten). Anteil = dieser Abstand durch `range`, begrenzt auf 0 bis 1; Faktor = `nearDamage` + (`farDamage` − `nearDamage`) × Anteil. Aufladung und Boons rechnen darauf, gerundet wird einmal. Props zählen weiter in Hieben. Karte und Menüs zeigen weiter den Grundwert 45.
+
+**Was der Zug bedeutet:** Nach dem ersten Hieb steht der Gegner 1,5 m vor dem Spieler, das sind beim Ghul 1,22 m bis zur Oberfläche: 37 statt 45 Schaden. Der Ghul (100) braucht weiter 3 Hiebe, der Starke Ghul (250) 7 statt 6 (erster Hieb bei 1,2 bis 6 m). Steht er beim ersten Hieb direkt am Körper (33 je Hieb), sind es 8.
+
+**Gruppen** (5 Ghule im 90°-Sektor vor dem Spieler, Regel wie in `tools/gruppen-treffer.py`, mit Abstandsfaktor):
+
+| Waffe | bis 6 m: Treffer je Schlag / Schaden/s | bis 3 m: Treffer je Schlag / Schaden/s |
+|---|---|---|
+| Peitsche vorher (26°) | 1,92 / 124 | 2,01 / 129 |
+| Peitsche nachher (30°) | 2,36 / 155 | 2,73 / 150 |
+| Klinge | 0,83 / 83 | 3,31 / 331 |
+| Keule | 0,75 / 68 | 3,00 / 273 |
+| Axt | 1,12 / 112 | 4,47 / 447 |
+
+Gegen eine verteilte Gruppe liegt die Peitsche damit wieder deutlich vorn (155 gegen 112 der Axt, im 60°-Sektor 233 gegen 112), unter dem Stand mit 50° (191). Die Rechnung steht still, hängt an der angenommenen Verteilung und kennt den Zug nicht: Herangezogene Gegner bekommen nur noch 37 je Hieb, nahe Gruppen räumen die anderen Waffen weiter viel schneller.
+
+**Gemessen im echten Ablauf** (Ticks, Zug, Abklingzeit, kurze Schläge, 8 s, 400 Aufstellungen; Ghule ohne Schaden und mit unbegrenztem Leben; der Spieler steht und blickt geradeaus). Schaden je Sekunde, Stand `main` 80ab43e0 (mit den versetzten Angriffen, #1403), am 27.12. nachgemessen. **Aufstellung:** Der Spieler steht vorn in der Mitte einer Halle und blickt geradeaus; außer den gezählten Ghulen ist keiner im Raum. Ein Ghul steht gerade vor ihm, fünf sind zufällig in einem 90°-Sektor davor verteilt; „stürmt an“: Start 6 bis 9 m entfernt, „steht“: 1 bis 6 m.
+
+| Waffe | 1 Ghul, stürmt an | 5 Ghule, stürmen an (90°) | 1 Ghul, steht | 5 Ghule, stehen bis 6 m verteilt |
+|---|---|---|---|---|
+| Peitsche vorher (26°) | 63 | 78 | 63 | 92 |
+| Peitsche nachher (30°) | 53 | 84 | 52 | 104 |
+| Peitsche 28° (nicht gewählt) | 53 | 75 | 52 | 90 |
+| Axt | 89 | 319 | 23 | 102 |
+| Keule | 43 | 253 | 1 | 4 |
+| Klinge | 83 | 177 | 22 | 74 |
+
+„Steht“ heißt: Die Ghule laufen nicht (die Peitsche zieht sie trotzdem); kurze Waffen erreichen ferne Ghule dort nicht. Gegen **einen** anstürmenden Ghul ist die neue Peitsche etwas schwächer als vorher (63 → 53) und liegt vor der Keule (43), hinter Klinge (83) und Axt (89). Gegen **fünf** ist sie etwas stärker als vorher (78 → 84) und liegt klar hinter Klinge (177), Keule (253) und Axt (319). **Die Werte „steht“ für Axt, Keule und Klinge sind nicht belastbar:** Sie hängen an der angenommenen Verteilung (Axt gegen fünf je nach Aufstellung 46, 102 oder 161, Tester); ein Vergleich mit der Peitsche (98 bis 104) folgt daraus nicht. Die 155 Schaden/s der Rechnung oben (ohne Zug) kommen im Spielablauf nicht vor.
+
+**Kampf-Bot, vorher → nachher**, gemessen vor #1403 (ganzer Weg bis Gorm, `fight --weapon whip`): Seeds 1..20 gewonnen 20/20 → 19/20 (ein Tod an Ghulen, Seed 11), Ghul-Treffer auf den Bot 1 → 7, Fledermaus-Spucke 4 → 5. Auf Seeds 1..60 (Tester) 60 → 59 Siege, Ghul-Treffer 4 → 7, Spucke 16 → 14: Die Verschlechterung in 1..20 war Zufall. In der T-Kreuzung (`--room combat/t-crossing --depth 1 --seeds 1..100`, Peitsche allein) überlebt: ohne Reaktionszeit 95 → 94, mit 0,25 s 84 → 90 von 100, also besser. Der Balance-Report (Level-Erzeugung) ist unverändert.
+
 ### Runde 7 – 26. und 27.12.2026 (vor dem Release nach 0.14.0, Issue #1713, kein Wert geändert)
 
 **Anlass:** Balancing-Runde vor dem nächsten Release, verglichen mit dem Tag `v0.14.0`. Alle Zahlen sind am 27.12. auf `main` ed864c9c neu gemessen; darin sind Props (#1707), Konter (#1705), Fledermaus am Teleporter (#1706) und die Gruftwächter (#1518, PR 1720). Was danach bis 0282be6a dazukam (#1730, #661, #1686, #1703, #1717, #1550, #1535), ändert keinen Balancing-Wert. **In dieser Runde ist kein Wert geändert;** die Vorschläge unten entscheiden Leitung und Mensch.
