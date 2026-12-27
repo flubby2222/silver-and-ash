@@ -305,7 +305,8 @@ public sealed partial class GameWorld
 
     /// <summary>
     /// The level as it was built, all doors open - for drawing - except unbroken cracked walls, which are drawn as
-    /// wall. A new object once a wall breaks (so the picture is rebuilt). <see cref="Level"/> is what blocks.
+    /// wall. A new object for every change: a wall or column that breaks, a prop that breaks, falls or lands. Whether the
+    /// picture needs new meshes for it says <c>DrawnLevel</c>. <see cref="Level"/> is what blocks.
     /// </summary>
     public Level LevelAsBuilt { get; private set; }
 
