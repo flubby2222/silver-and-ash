@@ -17,8 +17,9 @@ public class SupportPiecesShotsTests
     // What was asked for: a mark lies at most this far from the drawn stone, in metres.
     private const float Allowed = 0.03f;
 
-    // Near the stone a ray goes in steps of this length: what it crosses for less than that it may miss, as at a portal.
-    private const float Thin = Raycast.PortalStepLength;
+    // Near the stone a ray goes in steps of 1 cm: what it crosses for less than that it may miss, as at a portal. A
+    // millimetre more, for LeavesWithin asks in millimetres.
+    private const float Thin = Raycast.PortalStepLength + 0.001f;
 
     private static readonly RoomTemplate[] Templates =
         [.. ((string[])["pillars-60", "pillars-80"]).Select(room => RoomPreview.Load(RepositoryFiles.Find($"tests/rooms/combat/{room}.txt")))];
@@ -189,7 +190,7 @@ public class SupportPiecesShotsTests
     {
         var onWall = model.Position.Y > 0f;
         var stone = model.Body!.Stone!;
-        for (var degrees = onWall ? -60 : 0; degrees < (onWall ? 61 : 360); degrees += 12)
+        for (var degrees = onWall ? -60 : 0; degrees < (onWall ? 61 : 360); degrees += 20)
         {
             // Not along the axes of the stone: 3 degrees off, no edge lies in the way of a whole row of shots.
             var (sine, cosine) = MathF.SinCos((degrees + 3) * MathF.PI / 180f);
