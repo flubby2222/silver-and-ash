@@ -40,9 +40,9 @@ Quelle der Tabelle: `Weapons.Info` (Name, Hand, Güte) und die Abschnitte der Wa
 - Silver Blade: `balance:blade.damage`, `balance:blade.cooldown`, `balance:blade.range`, `balance:blade.angle`. Im Bild sticht sie nach vorn, statt zu schwingen ([BladeThrust.cs](../../src/SilverAndAsh.Core/Presentation/BladeThrust.cs)); beim Aufladen geht die Hand bis an die Hüfte zurück, und der Stich beginnt von dort. Der Treffer wird wie bei der Hunting Axe erst gezeigt, wenn die Spitze im Bild ankommt (`BladeThrust.ImpactProgress` des Stichs, 9 Ticks nach dem Loslassen).
 - Club: `balance:club.damage`; Rückstoß siehe [Trefferzustände](trefferzustaende.md).
 - Hunting Axe: `balance:huntersAxe.damage`, `balance:huntersAxe.angle`. Im Bild spaltet sie von oben nach vorn ([AxeStrike.cs](../../src/SilverAndAsh.Core/Presentation/AxeStrike.cs)): Trifft sie, bleibt sie kurz stecken und wird losgehebelt; geht sie ins Leere oder gegen eine Wand, läuft sie durch, ohne abzuprallen. Der Schaden fällt wie bei jeder Nahkampfwaffe im Tick des Schlags; gezeigt wird er erst, wenn die Axt im Bild ankommt, `AxeStrike.ImpactTick` Ticks später: Aufleuchten, Zucken, Trefferton, Lebensbalken und Umfallen warten so lange ([HeldBlows.cs](../../src/SilverAndAsh.Core/Presentation/HeldBlows.cs)). Ein Gegner, den der Hieb tötet, ist in den Regeln sofort tot, steht im Bild aber bis dahin mit seinem Balken auf dem Stand vor dem Treffer; eine Fledermaus hängt in ihrer Lage und fällt dann erst ([BatMotion.cs](../../src/SilverAndAsh.Core/Presentation/BatMotion.cs)). Nur Gorm fällt sofort (#1558). In einem Menü steht der Hieb still. Prallt sie am brüllenden Gorm ab, kommen Funken und Klang ebenso erst mit der Schneide (#1618). Treffer anderer Waffen in dieser Zeit erscheinen sofort.
-- Whip: `balance:whip.range`, `balance:whip.angle`, `balance:whip.pullTo`; zieht Ghule und Fledermäuse bis `pullTo` Meter vor den Spieler heran, ein schon näherer Gegner bleibt stehen (`PullIn`).
+- Whip: `balance:whip.range`, `balance:whip.angle`, `balance:whip.pullTo`; zieht Ghule und Fledermäuse bis `pullTo` Meter vor den Spieler heran, ein schon näherer Gegner bleibt stehen (`PullIn`). Beim Konter schleudert sie ihn erst weg und zieht ihn heran, sobald der Flug vorbei ist (`PullTheHurled`, siehe [Trefferzustände](trefferzustaende.md)).
 
-Das Item Parry Shield zerschlägt Blutgeschosse im Kegel der Waffe (`GameWorld.ShatterBolts`; es hat keinen eigenen Wert, Kommentar in [balance.json](../../assets/balance.json)). Sie hat nichts mit dem geplanten Parade-Zustand zu tun (siehe [Trefferzustände](trefferzustaende.md)).
+Das Item Parry Shield zerschlägt Blutgeschosse im Kegel der Waffe (`GameWorld.ShatterBolts`; es hat keinen eigenen Wert, Kommentar in [balance.json](../../assets/balance.json)). Sie hat nichts mit dem Konter zu tun (siehe [Trefferzustände](trefferzustaende.md)).
 
 ## Fernkampf (ist so)
 
@@ -87,7 +87,7 @@ Je weiter ein Nahkampfschlag aufgeladen ist, desto wahrscheinlicher bringt er de
 
 ## Geplant (nicht im Spiel)
 
-Aus [docs/design/trefferzustaende.md](../design/trefferzustaende.md): Konter, Wandschaden beim Schleudern; Einzelheiten und Issue-Nummern in [Trefferzustände](trefferzustaende.md).
+Aus [docs/design/trefferzustaende.md](../design/trefferzustaende.md): Wandschaden beim Schleudern; Einzelheiten und Issue-Nummern in [Trefferzustände](trefferzustaende.md).
 
 ## Ungeprüft
 

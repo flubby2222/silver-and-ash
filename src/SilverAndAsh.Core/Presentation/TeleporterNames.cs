@@ -43,7 +43,14 @@ public static class TeleporterNames
     /// place of its own (more marks than the area has room for), the names are placed one after the other: each takes its
     /// first place clear of the earlier ones, else its first place, else its first candidate pushed into the area.
     /// </summary>
-    public static IReadOnlyList<Vector2> Place(IReadOnlyList<TeleporterNameRequest> marks, MenuRect area, int capHeight)
+    public static IReadOnlyList<Vector2> Place(IReadOnlyList<TeleporterNameRequest> marks, MenuRect area, int capHeight) =>
+        Place(marks, area, capHeight, out _);
+
+    /// <summary>
+    /// The same; <paramref name="allClear"/> tells whether every name got a place of its own.
+    /// </summary>
+    public static IReadOnlyList<Vector2> Place(
+        IReadOnlyList<TeleporterNameRequest> marks, MenuRect area, int capHeight, out bool allClear)
     {
         ArgumentNullException.ThrowIfNull(marks);
         // The room a name takes: the capitals, two rows of descenders and the shadow.
@@ -51,7 +58,8 @@ public static class TeleporterNames
         var places = marks.Select((_, i) => Free(marks, i, area, height)).ToList();
         var chosen = new MenuRect[marks.Count];
         var budget = Budget;
-        if (!Search(places, chosen, 0, ref budget))
+        allClear = Search(places, chosen, 0, ref budget);
+        if (!allClear)
         {
             for (var i = 0; i < marks.Count; i++)
             {
@@ -65,8 +73,10 @@ public static class TeleporterNames
     }
 
     // The places of mark `index` that stay in the area, cover no mark and are clearly its own.
+    // Those cut off by the edge come last, slid along it into the area (issue #1443).
     private static List<MenuRect> Free(IReadOnlyList<TeleporterNameRequest> marks, int index, MenuRect area, int height) =>
         Candidates(marks[index], height)
+            .Concat(Candidates(marks[index], height).Select(box => Inside(box, area)))
             .Where(box => box.X >= area.X && box.Y >= area.Y && box.Right <= area.Right && box.Bottom <= area.Bottom)
             .Where(box => !marks.Any(mark => CoversMark(box, mark)))
             .Where(box => marks.Where((_, other) => other != index)
