@@ -216,6 +216,16 @@ class Pruefungen(Basis):
         alt_machen(aussen / "bin")
         self.assertEqual("enthält eine andere Arbeitskopie", self.gruende()["agent-aussen"])
 
+    def test_ein_eigenes_repository_im_bauordner_bleibt(self):
+        mit_git = self.kopie("agent-klon")
+        self.git("init", "-q", str(mit_git / "src" / "obj" / "klon"))
+        self.git("commit", "-q", "--allow-empty", "-m", "nur hier", cwd=mit_git / "src" / "obj" / "klon")
+        bloss = self.kopie("agent-bloss")
+        self.git("init", "-q", "--bare", str(bloss / "tools" / "bin" / "ablage.git"))
+        alt_machen(mit_git / "src")
+        alt_machen(bloss / "tools")
+        self.assertEqual({"eigenes Git-Repository in einem Bauordner"}, set(self.gruende().values()))
+
     def test_eine_fremde_git_datei_bleibt(self):
         eins, zwei = self.kopie("agent-eins"), self.kopie("agent-zwei")
         (eins / ".git").unlink()  # git hides this file; Windows does not open a hidden file for writing
@@ -236,6 +246,19 @@ class MitVerlauf(Basis):
         self.freigaben = self.repo / ".claude" / "loesch-freigaben.jsonl"
         # A release file inside the repository must not make copies or the main folder dirty.
         self.datei(self.repo / ".git" / "info" / "exclude", ".claude/loesch-freigaben.jsonl\n")
+        self.hook = self.repo / ".claude" / "hooks" / "loesch-freigabe.ps1"
+        self.einstellungen = self.repo / ".claude" / "settings.json"
+        self.hook_einbauen()
+
+    def hook_einbauen(self, datei=True, ereignis="UserPromptSubmit"):
+        """The hook of the main folder as the gate wants to find it: its file, and its entry in the settings."""
+        if datei:
+            self.datei(self.hook, "# hook\n")
+        elif self.hook.exists():
+            self.hook.unlink()
+        befehl = 'powershell -File "$CLAUDE_PROJECT_DIR/.claude/hooks/loesch-freigabe.ps1"'
+        hooks = {ereignis: [{"hooks": [{"type": "command", "command": befehl}]}]} if ereignis else {}
+        self.datei(self.einstellungen, json.dumps({"hooks": hooks}))
 
     def liste_schreiben(self, *argumente):
         code, text = self.lauf(*argumente)
@@ -316,7 +339,7 @@ class Freigabe(MitVerlauf):
         self.abgelehnt("12345678", "Es gibt keine Liste 12345678", fertig)
         zahl = self.liste_schreiben()
         self.abgelehnt(zahl, "Es gibt keine Freigabe", fertig)
-        # The human wrote it, but no hook recorded it (the state of main today).
+        # The human wrote it, but nothing recorded it.
         self.nachricht(f"Entfernen {zahl}")
         self.abgelehnt(zahl, "Es gibt keine Freigabe", fertig)
 
@@ -339,6 +362,28 @@ class Freigabe(MitVerlauf):
         self.assertEqual(0, code, text)
         self.assertIn("Entfernt: 1 von 1", text)
         self.assertFalse(fertig.exists())
+
+    def test_ohne_eingebauten_hook_gibt_auch_eintrag_und_nachricht_nicht_frei(self):
+        # The way around of the review to #1703: record written by hand, invented user folder, no hook anywhere.
+        fertig = self.kopie("agent-fertig")
+        zahl = self.liste_schreiben()
+        self.von_hand(zahl)
+        self.nachricht(f"Entfernen {zahl}")
+        faelle = [("ohne beides", False, None), ("Hook ohne Eintrag", True, None),
+                  ("Eintrag ohne Hook", False, "UserPromptSubmit"), ("nur die Sperre vor Werkzeugen", True, "PreToolUse")]
+        for name, datei, ereignis in faelle:
+            with self.subTest(name):
+                self.hook_einbauen(datei, ereignis)
+                self.abgelehnt(zahl, "Freigabe-Hook", fertig)
+        with self.subTest("Einstellungen nicht lesbar"):
+            self.hook_einbauen()
+            self.datei(self.einstellungen, '{"hooks": {"UserPromptSubmit": [ loesch-freigabe.ps1')
+            self.abgelehnt(zahl, "Freigabe-Hook", fertig)
+        with self.subTest("beides da"):
+            self.hook_einbauen()
+            code, text = self.lauf("--entfernen", zahl)
+            self.assertEqual(0, code, text)
+            self.assertFalse(fertig.exists())
 
     def test_eine_freigabe_gilt_einmal(self):
         fertig = self.kopie("agent-fertig")
@@ -501,6 +546,56 @@ class Entfernen(MitVerlauf):
         protokoll = self.protokoll()
         self.assertEqual(5, protokoll.count("\tbleibt\t"))
         self.assertNotIn("beginnt", protokoll)
+
+    def test_was_sich_waehrend_der_pruefung_aendert_bleibt(self):
+        datei, commit = self.kopie("agent-datei"), self.kopie("agent-commit", branch=False)
+        zahl = self.liste_schreiben()
+        self.freigeben(zahl)
+        echt = ak.vor_dem_entfernen
+
+        def danach(pfad, umfeld):
+            ergebnis = echt(pfad, umfeld)
+            if pfad.endswith("agent-datei"):
+                self.datei(datei / "tmp" / "bild.png")
+            else:
+                self.eigener_commit(commit)
+            return ergebnis
+
+        ak.vor_dem_entfernen = danach
+        self.addCleanup(setattr, ak, "vor_dem_entfernen", echt)
+
+        code, text = self.lauf("--entfernen", zahl)
+
+        self.assertEqual(0, code, text)
+        self.assertIn("Entfernt: 0 von 2", text)
+        self.assertIn("während der Prüfung geändert (Dateien)", text)
+        self.assertIn("während der Prüfung geändert (Branch oder Commit)", text)
+        self.assertTrue((datei / "tmp" / "bild.png").is_file())
+        self.assertTrue((commit / "neu-agent-commit.txt").is_file())
+        self.assertNotIn("beginnt", self.protokoll())
+
+    def test_nach_einem_abgebrochenen_entfernen_ist_schluss(self):
+        # A program holds a file open: git deletes what it can and gives up.
+        kopien = [self.kopie(name) for name in ("agent-1", "agent-2")]
+        for kopie in kopien:
+            self.datei(kopie / "bin" / "x.dll")
+            alt_machen(kopie / "bin")
+        zahl = self.liste_schreiben()
+        self.freigeben(zahl)
+        with open(kopien[0] / "bin" / "x.dll", "rb"):
+            code, text = self.lauf("--entfernen", zahl)
+
+        self.assertEqual(1, code, text)
+        self.assertIn("Entfernt: 0 von 2, Fehler: 1", text)
+        self.assertIn("Fehler    .claude/worktrees/agent-1", text)
+        self.assertRegex(text, r"Entfernen abgebrochen, noch da: \d+ Dateien, oben im Ordner: [^\n]*bin")
+        self.assertIn("Die übrigen 1 Kopien der Liste wurden nicht angefasst", text)
+        self.assertNotIn("agent-2", text)
+        self.assertTrue((kopien[0] / "bin" / "x.dll").is_file())
+        self.assertTrue((kopien[1] / "a.txt").is_file())
+        protokoll = [z.split("\t") for z in self.protokoll().splitlines()]
+        self.assertEqual(["freigabe", "beginnt", "FEHLER", "abgebrochen"], [z[1] for z in protokoll])
+        self.assertIn("noch da", protokoll[2][4])
 
     def test_das_alter_der_liste_gilt_auch_beim_entfernen(self):
         frisch = self.kopie("agent-zwei-stunden", alt=False)

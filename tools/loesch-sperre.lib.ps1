@@ -2,8 +2,8 @@
 # tools/arbeitskopien.py asks) and the hook .claude/hooks/loesch-freigabe.ps1 (records the releases).
 # Listing writes <main>/tmp/loesch-listen/<nr>.txt; the number follows from the content of that file. Only the message
 # 'Entfernen <nr>' of the human releases exactly this list, once, for 24 hours. Releases and their use lie in
-# <main>/.claude/loesch-freigaben.jsonl, not in version control. Without the hook nothing is ever recorded, so nothing
-# can be removed. Test: python tools/arbeitskopien.tests.py. Keep this file ASCII-only.
+# <main>/.claude/loesch-freigaben.jsonl, not in version control. A release counts only if the hook is installed in the
+# main folder. Test: python tools/arbeitskopien.tests.py. Keep this file ASCII-only.
 . (Join-Path $PSScriptRoot 'design-sperre.lib.ps1')   # Find-HumanMessage, Get-Transcript, Get-MainFolder
 
 $ReleaseHours = 24
@@ -45,6 +45,21 @@ function Add-Release([string]$Number, [string]$Session, [string]$Repository) {
     return "recorded: list $Number is released once, for $ReleaseHours hours."
 }
 
+# Whether the hook that records releases is installed: its file lies in the main folder and the settings there run it
+# for every message. Without it the file of releases has no guard, so nothing in it counts. Unreadable means no.
+function Test-ReleaseHook([string]$Main) {
+    try {
+        if (-not (Test-Path -LiteralPath ([IO.Path]::Combine($Main, '.claude', 'hooks', 'loesch-freigabe.ps1')) -PathType Leaf)) { return $false }
+        $settings = [IO.File]::ReadAllText([IO.Path]::Combine($Main, '.claude', 'settings.json')) | ConvertFrom-Json
+        foreach ($entry in @($settings.hooks.UserPromptSubmit)) {
+            foreach ($hook in @($entry.hooks)) {
+                if ([string]$hook.command -match 'loesch-freigabe\.ps1') { return $true }
+            }
+        }
+    } catch { return $false }
+    return $false
+}
+
 # Uses up the release of a list: 'frei' if the human released exactly this list, at most 24 hours ago and not yet used,
 # else the reason why not. The file is held while it is read and written, so one release serves one run only.
 # Success is a word of its own: a function that breaks off returns nothing, and nothing must not mean yes.
@@ -56,6 +71,7 @@ function Use-Release([string]$Number, [string]$Repository) {
     if (-not (Test-Path -LiteralPath $list)) { return "Es gibt keine Liste $Number." }
     $hash = Get-ListHash $list
     if ((Get-ListNumber $hash) -ne $Number) { return "Die Liste $Number wurde nach dem Schreiben geaendert." }
+    if (-not (Test-ReleaseHook $main)) { return 'Der Freigabe-Hook ist im Hauptordner nicht eingebaut; ohne ihn wird nichts entfernt.' }
     $file = Get-ReleaseFile $main
     if (-not (Test-Path -LiteralPath $file)) { return "Es gibt keine Freigabe fuer die Liste $Number." }
 

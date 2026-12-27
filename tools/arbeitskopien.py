@@ -14,10 +14,10 @@ The list is written to tmp/loesch-listen/N.txt of the main folder; N follows fro
     --protokoll DATEI    Protokoll des Entfernens (Vorgabe: tmp/arbeitskopien.log im Hauptordner)
     --repo ORDNER        anderes Repository (Vorgabe: das dieses Skripts)
 
-A copy is finished only if every check in check() passes; in doubt it stays. Right before removing, each copy is
-checked again, and one whose branch or commit differs from the list stays. Removal is 'git worktree remove' without
---force, so all branches stay.
-Exit 0 = done, 1 = at least one copy could not be removed, 2 = bad call, no repository or no release.
+A copy is finished only if every check in check() passes; in doubt it stays. Before removing, each copy is checked
+again, and one whose branch or commit differs from the list stays. Removal is 'git worktree remove' without --force,
+so all branches stay. A removal that breaks off can leave half a folder: the run says what is left and stops there.
+Exit 0 = done, 1 = a removal broke off, 2 = bad call, no repository or no release.
 Test: python tools/arbeitskopien.tests.py
 """
 
@@ -209,6 +209,16 @@ def baum(pfad):
                 yield eintrag, angaben, verknuepft, ordner
 
 
+def eigenes_repository(ordner):
+    """A git repository of its own, with '.git' or bare, somewhere below ordner. Raises OSError."""
+    for eintrag, _, _, ist_ordner in baum(ordner):
+        if eintrag.name.lower() == ".git":
+            return True
+        if ist_ordner and eintrag.name == "objects" and os.path.isfile(os.path.join(os.path.dirname(eintrag.path), "HEAD")):
+            return True
+    return False
+
+
 def check(kopie, umfeld):
     """Why this copy stays, or None if it is finished. The cheap checks come first."""
     pfad = normal(kopie["worktree"])
@@ -250,6 +260,10 @@ def check(kopie, umfeld):
         ordner = eintrag.rstrip("/")
         if ordner.split("/")[-1] in BAUORDNER and benutzt_seit(os.path.join(kopie["worktree"], ordner), umfeld.grenze):
             return "frisch benutzt"
+    # Its commits exist nowhere else, and git does not look into ignored folders.
+    for eintrag in ignoriert:
+        if eintrag.endswith("/") and eigenes_repository(os.path.join(kopie["worktree"], eintrag.rstrip("/"))):
+            return "eigenes Git-Repository in einem Bauordner"
     return None
 
 
@@ -287,22 +301,58 @@ def groesse(pfad):
 
 
 def vor_dem_entfernen(pfad, umfeld_neu):
-    """Checks a copy again with a fresh look at everything. Returns (copy, None) or (None, reason)."""
+    """Checks a copy again with a fresh look at everything. Returns (copy, None) or (None, reason).
+    The walk through the whole tree comes first, so that the other checks are as close to removing as they can."""
     treffer = [k for k in umfeld_neu.alle if normal(k["worktree"]) == normal(pfad)]
     if len(treffer) != 1:
         return None, "nicht mehr angemeldet"
+    # Removing must never leave the copy through a link. A missing folder is for the checks to report.
+    if os.path.isdir(pfad):
+        if ist_verknuepfung(pfad):
+            return None, "ist eine Verknüpfung"
+        try:
+            if any(verknuepft for _, _, verknuepft, _ in baum(pfad)):
+                return None, "enthält eine Verknüpfung"
+        except OSError:
+            return None, "nicht prüfbar (Dateifehler)"
     grund = pruefe(treffer[0], umfeld_neu)
-    if grund:
-        return None, grund
-    # Removing must never leave the copy through a link.
-    if ist_verknuepfung(pfad):
-        return None, "ist eine Verknüpfung"
+    return (None, grund) if grund else (treffer[0], None)
+
+
+def letzter_blick(pfad, branch, head):
+    """The last question right before removing: has the copy changed since its check? The reason, or None.
+    git worktree remove sees neither ignored files nor a commit that is on no branch."""
     try:
-        if any(verknuepft for _, _, verknuepft, _ in baum(pfad)):
-            return None, "enthält eine Verknüpfung"
-    except OSError:
-        return None, "nicht prüfbar (Dateifehler)"
-    return treffer[0], None
+        eigene, ignoriert = status(pfad)
+        stand = git(pfad, "rev-parse", "HEAD", "--symbolic-full-name", "HEAD")[0].split()
+    except GitFehler as ausnahme:
+        return f"nicht prüfbar ({ausnahme})"
+    if eigene or not all(erlaubt(eintrag) for eintrag in ignoriert):
+        return "während der Prüfung geändert (Dateien)"
+    # The second word is 'HEAD' for a copy without a branch.
+    if stand != [head, "HEAD" if branch == "-" else branch]:
+        return "während der Prüfung geändert (Branch oder Commit)"
+    return None
+
+
+def reste(pfad, haupt):
+    """What a removal that broke off has left of a copy, in words."""
+    if not os.path.lexists(pfad):
+        da = "der Ordner ist weg"
+    else:
+        try:
+            namen = sorted(os.listdir(pfad))
+            dateien = sum(1 for _, _, _, ordner in baum(pfad) if not ordner)
+            oben = ", ".join(namen[:8]) + (" …" if len(namen) > 8 else "")
+            da = f"noch da: {dateien} Dateien, oben im Ordner: {oben}" if namen else "der Ordner ist noch da und leer"
+        except OSError:
+            da = "der Ordner ist noch da, aber nicht lesbar"
+    try:
+        angemeldet = any(normal(kopie["worktree"]) == normal(pfad) for kopie in worktrees(haupt))
+        bei_git = "bei git noch angemeldet" if angemeldet else "bei git nicht mehr angemeldet"
+    except GitFehler:
+        bei_git = "Anmeldung bei git unbekannt"
+    return f"{da} ({bei_git})"
 
 
 def nummer(text):
@@ -368,8 +418,9 @@ def verbrauche_freigabe(haupt, zahl):
 
 
 def entferne(repo, zahl, schuetzen, protokoll, melde=print):
-    """Removes the copies of list zahl one by one, after the gate accepted the release of the human for it.
-    Returns (removed paths, failed count, entries of the list). This is the only place that removes."""
+    """Removes the copies of list zahl one by one, after the gate accepted the release of the human for it, and stops
+    at the first removal that breaks off. Returns (removed paths, failed count, entries of the list).
+    This is the only place that removes."""
     haupt = worktrees(repo)[0]["worktree"]
     alter_stunden, gelistet, eintraege = lies_liste(haupt, zahl)
     os.makedirs(os.path.dirname(os.path.abspath(protokoll)), exist_ok=True)
@@ -382,7 +433,7 @@ def entferne(repo, zahl, schuetzen, protokoll, melde=print):
 
         verbrauche_freigabe(haupt, zahl)
         notiere("freigabe", zahl, f"{len(eintraege)} Kopien")
-        for ordner, branch, head in eintraege:
+        for stelle, (ordner, branch, head) in enumerate(eintraege):
             pfad = os.path.join(haupt, *ordner.split("/"))
             try:
                 umfeld = Umfeld(repo, alter_stunden, [*gelistet, *schuetzen])
@@ -391,6 +442,8 @@ def entferne(repo, zahl, schuetzen, protokoll, melde=print):
                 kopie, grund = None, f"nicht prüfbar ({ausnahme})"
             if not grund and (kopie.get("branch", "-"), kopie["HEAD"]) != (branch, head):
                 grund = "seit der Liste geändert (Branch oder Commit)"
+            # Nothing that takes time may come between this look and the removal.
+            grund = grund or letzter_blick(kopie["worktree"], branch, head)
             if grund:
                 notiere("bleibt", ordner, grund)
                 melde(f"bleibt    {ordner}  {grund}")
@@ -400,9 +453,15 @@ def entferne(repo, zahl, schuetzen, protokoll, melde=print):
                 git(umfeld.haupt, "worktree", "remove", kopie["worktree"], timeout=900)
             except GitFehler as ausnahme:
                 fehler += 1
-                notiere("FEHLER", ordner, " ".join(str(ausnahme).split()))
+                geblieben = reste(pfad, haupt)
+                offen = len(eintraege) - stelle - 1
+                notiere("FEHLER", ordner, " ".join(str(ausnahme).split()), geblieben)
+                notiere("abgebrochen", zahl, f"{offen} Kopien nicht angefasst")
                 melde(f"Fehler    {ordner}  {ausnahme}")
-                continue
+                melde(f"          Entfernen abgebrochen, {geblieben}. Der Ordner kann halb gelöscht sein: "
+                      "bitte von Hand ansehen.")
+                melde(f"          Die übrigen {offen} Kopien der Liste wurden nicht angefasst.")
+                break
             notiere("weg", ordner)
             melde(f"entfernt  {ordner}")
             weg.append(ordner)
@@ -478,6 +537,8 @@ def main(argumente=None):
         print(f"Abbruch, nichts entfernt: {ausnahme}")
         return 2
     print(f"Entfernt: {len(weg)} von {gelistet}, Fehler: {fehler}. Alle Branches sind erhalten.")
+    if fehler:
+        print("Nach dem Fehler wurde abgebrochen; Einzelheiten stehen im Protokoll.")
     if not args.nur_zahlen:
         print(f"Protokoll: {protokoll}")
     return 1 if fehler else 0
