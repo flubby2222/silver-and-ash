@@ -244,7 +244,7 @@ public class StepHeadroomTests
         // It does not step up, so no floor can be too high for its head - also not one with less room than the bat below
         // the ceiling of the cells before it.
         var level = Hall(Low.CellsBeforeAStepOfCells, Underside, wall: false, rise: Underside - (BodySizes.Bat.Height / 2f));
-        var bat = new Vector3(Middle, 1f, StepStart - 1f);
+        var bat = new Vector3(Middle, 1.4f, StepStart - 1f);
         for (var tick = 0; tick < 60; tick++)
         {
             (bat, _) = CharacterCollision.Move(
