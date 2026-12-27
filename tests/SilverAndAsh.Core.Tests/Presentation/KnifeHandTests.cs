@@ -240,6 +240,22 @@ public class KnifeHandTests
         Assert.True(broken > 100, $"The test needs the dodge to break the reload off: {broken}");
     }
 
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(2, false)]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    public void In_the_wait_the_next_knife_is_taken_while_every_place_for_a_knife_is_below_the_picture(int thrown, bool consecrated)
+    {
+        // Also with the two ticks a step has in the shorter wait of consecrated ammunition.
+        var (frames, last) = AfterThrows(thrown, consecrated, false, (tick, world) => PlayerInput.None, WaitTicks + 5);
+        var taken = frames.Zip(frames.Skip(1)).Skip(last).Single(pair => pair.First.Picture.Stock != pair.Second.Picture.Stock);
+
+        Assert.All(new[] { taken.First, taken.Second }, frame => Assert.All(
+            Enumerable.Range(0, ThrowingKnivesPose.Count),
+            index => Assert.True(PixelsAboveTheEdge(frame.Picture.Knife(index)) < 0f, $"{frame}: place {index} is {PixelsAboveTheEdge(frame.Picture.Knife(index)):0} px above the picture's edge")));
+    }
+
     // The knives thrown one after the other as soon as they are ready; ticks counted from the last throw go to `then`.
     private static (List<Frame> Frames, int Last) AfterThrows(int thrown, bool consecrated, bool holster, Func<int, GameWorld, PlayerInput> then, int ticks)
     {
