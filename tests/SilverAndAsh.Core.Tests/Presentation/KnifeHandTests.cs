@@ -218,7 +218,7 @@ public class KnifeHandTests
     {
         // Coming up it catches up with the wait: at most as fast as with consecrated ammunition.
         var fastest = FastestStep(consecrated: true);
-        var before = ReloadTicks * KnifeHandMotion.RefilledAt * (holster ? 1f - Balance.Default.QuickdrawHolsterReload : 1f);
+        var before = ReloadTicks * KnifeHandMotion.RefilledAt * (holster ? 1f - Balance.Default.Items.QuickdrawHolsterReload : 1f);
         var broken = 0;
         for (var wait = 1; wait <= WaitTicks; wait += 3)
         {
