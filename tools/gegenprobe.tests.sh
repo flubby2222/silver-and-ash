@@ -9,7 +9,9 @@ set -u
 replace="$(cd "$(dirname "$0")" && pwd)/gegenprobe-replace.pl"
 # The work folder of these tests goes to tmp/t of this working folder, not to C: (issue #1563).
 . "$(dirname "$0")/temp-umlenken.sh" && temp_umlenken "$(cd "$(dirname "$0")/.." && pwd)" || exit 2
-work="$(mktemp -d)"
+# pwd -P: started from a Windows program, bash keeps a path like D:/... - in PATH, where the stand-in for dotnet goes,
+# the colon would split it and the real dotnet would answer (issue #749).
+work="$(cd "$(mktemp -d)" && pwd -P)" || exit 2
 trap 'rm -rf -- "$work"' EXIT
 passed=0
 failed=0
