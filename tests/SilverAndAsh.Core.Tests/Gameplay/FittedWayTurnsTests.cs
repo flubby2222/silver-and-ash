@@ -66,7 +66,9 @@ public class FittedWayTurnsTests
         var searches = SearchesPerTick(WorldWith("ghoul", 4));
 
         Assert.Equal(1, searches.Max());
-        Assert.Equal(Enumerable.Repeat(1, 4), searches.SkipWhile(count => count == 0).Take(4));
+
+        // One after the other, and then each has its way: the count begins anew in every tick.
+        Assert.Equal([1, 1, 1, 1, 0], searches.SkipWhile(count => count == 0).Take(5));
     }
 
     [Theory]
