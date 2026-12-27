@@ -514,6 +514,99 @@ public class WardenRecoilTests
         Assert.Contains("recoil.Under(reactions.Of(warden.Id))", dying, StringComparison.Ordinal);
     }
 
+    // Issue #1087 beside #1686: the star flashes, the charged blade counters, the star goes out with the swing and he gives
+    // way only when the blade arrives - once, without a second jump. With a second player's shot in between, the blade
+    // throws a pose that is already running.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_countered_warden_gives_way_once_when_the_weapon_arrives(bool shotInBetween)
+    {
+        var play = new WardenRecoilPlay(blows: true);
+        play.Until(CryptWardenState.WindingUp);
+        for (var tick = 0; tick < 100 && !play.Warden.CounterWindow.IsOpen; tick++)
+        {
+            play.Attack(melee: true);
+        }
+
+        Assert.True(play.Reactions.StarOf(play.Warden) > 0f);
+        var health = play.Warden.Health;
+
+        play.Tick();   // the key let go: the swing
+
+        Assert.Contains(play.World.Events, e => e is EnemyCountered);
+        Assert.True(play.Warden.Health < health);
+        Assert.Equal(CryptWardenState.Advancing, play.Warden.State);
+        Assert.Equal(0f, play.Reactions.StarOf(play.Warden));
+        Assert.False(play.Recoil.Frame.Active, "He gave way before the blade was there.");
+
+        if (shotInBetween)
+        {
+            play.Struck(90f);
+            Assert.True(play.Recoil.Frame.Active);
+        }
+
+        var took = new List<int>();
+        for (var tick = 1; tick <= 60; tick++)
+        {
+            var before = play.Shown;
+            play.Tick();
+            var moved = WardenRecoilPlay.Farthest(before, play.Shown);
+            if (play.Recoil.Frame.Took)
+            {
+                took.Add(tick);
+                Assert.True(play.Flash > 0f);
+            }
+            else
+            {
+                var most = shotInBetween ? 0.3f : 0.09f;
+                Assert.True(moved < most, $"Tick {tick} after the swing moves {moved} m.");
+            }
+
+            AssertEyesStayInTheHead(play);
+        }
+
+        var arrival = Assert.Single(took);
+        Assert.InRange(arrival, 1, 30);
+    }
+
+    // A hit that does not counter, while the star flashes: he twitches as a whole, the star stays in his eyes and what he
+    // announces keeps its pose.
+    [Theory]
+    [InlineData(CryptWardenState.WindingUp)]
+    [InlineData(CryptWardenState.WindingUpRing)]
+    public void A_hit_while_the_star_flashes_leaves_it_in_his_eyes(CryptWardenState state)
+    {
+        var play = new WardenRecoilPlay(blows: true);
+        play.Until(state);
+        for (var tick = 0; tick < 200 && !play.Warden.CounterWindow.IsOpen; tick++)
+        {
+            play.Tick();
+        }
+
+        play.Struck(0f);
+
+        Assert.True(play.Reactions.StarOf(play.Warden) > 0f);
+        Assert.True(play.Flinch > 0f);
+        var jerk = play.Reactions.Of(play.Warden.Id).Jerk;
+        Assert.True(WardenRecoilPlay.Farthest(play.Shown, [.. play.Unhit.Select(frame => frame * jerk)]) < 0.0001f);
+        AssertEyesStayInTheHead(play);
+    }
+
+    // The star is drawn before the part "eyes": that part keeps its place in the head in every pose.
+    private static void AssertEyesStayInTheHead(WardenRecoilPlay play)
+    {
+        var parts = CryptWardenLook.Parts.Select(part => part.Name).ToList();
+        var (head, eyes) = (parts.IndexOf(CryptWardenLook.Head), parts.IndexOf(CryptWardenLook.Eyes));
+        Assert.True(Vector3.Distance(InHead(play.Shown), InHead(play.Unhit)) < 0.001f, "The eyes left the head.");
+
+        Vector3 InHead(Matrix4x4[] frames)
+        {
+            Assert.True(Matrix4x4.Invert(frames[head], out var back));
+            return (frames[eyes] * back).Translation;
+        }
+    }
+
     // How far a single blow throws him from rest, in its tick.
     private static float Thrown(float from, Weapon weapon)
     {
