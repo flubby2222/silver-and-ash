@@ -132,6 +132,19 @@ public sealed class Level
     public Cell this[int x, int z] => IsInside(x, z) ? _cells[x, z] : Cell.Wall;
 
     /// <summary>
+    /// The cells that are not the same in <paramref name="other"/>, row by row (outside a level is wall). None if only
+    /// something else has changed, a prop or a column that is gone: then whatever is made of the cells alone still holds.
+    /// </summary>
+    public IEnumerable<(int X, int Z)> CellsThatDiffer(Level other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return from z in Enumerable.Range(0, Math.Max(Depth, other.Depth))
+               from x in Enumerable.Range(0, Math.Max(Width, other.Width))
+               where this[x, z] != other[x, z]
+               select (x, z);
+    }
+
+    /// <summary>
     /// A copy of this level with some cells replaced - start and figures stay. Levels never change themselves,
     /// so a world that opens a door gets a new level instead.
     /// </summary>

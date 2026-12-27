@@ -44,7 +44,7 @@ internal sealed class WorldPainter : IDisposable
     private readonly PickupModels pickupModels;
     private readonly LevelRenderer levelRenderer;
     private Level renderedLevel;
-    private SurfaceVariants renderedSurfaces;
+    private DrawnLevel drawnLevel;
 
     public WorldPainter(
         RunSession session,
@@ -77,17 +77,38 @@ internal sealed class WorldPainter : IDisposable
         this.shockwaveView = assets.Shockwave;
         this.lootModels = assets.Loot;
         this.pickupModels = assets.Pickups;
-        levelRenderer = new LevelRenderer(LevelToDraw(), session.GameWorld.Surfaces, levelShader.Shader, levelTextures);
         renderedLevel = session.GameWorld.LevelAsBuilt;
-        renderedSurfaces = session.GameWorld.Surfaces;
+        drawnLevel = LevelToDraw();
+        levelRenderer = new LevelRenderer(drawnLevel.Level, drawnLevel.Surfaces, levelShader.Shader, levelTextures);
     }
 
     public void Dispose() => levelRenderer.Dispose();
 
     // A deep wall niche without its model leaves no hole in the wall face (issue #553).
-    private Level LevelToDraw() => wallTileView.AsDrawn(
-        wallNicheView.AsDrawn(session.GameWorld.LevelAsBuilt, session.GameWorld.Showroom?.WallNiches ?? [], levelTextures),
-        session.GameWorld.WallTiles);
+    private DrawnLevel LevelToDraw() => new(
+        wallTileView.AsDrawn(
+            wallNicheView.AsDrawn(session.GameWorld.LevelAsBuilt, session.GameWorld.Showroom?.WallNiches ?? [], levelTextures),
+            session.GameWorld.WallTiles),
+        session.GameWorld.Surfaces);
+
+    // Every change gives a new level, but new meshes are only made for one that looks different (issue #1730): not when a
+    // prop breaks, falls or lands, in the middle of a fight.
+    private void FollowLevel()
+    {
+        if (ReferenceEquals(renderedLevel, session.GameWorld.LevelAsBuilt) && ReferenceEquals(drawnLevel.Surfaces, session.GameWorld.Surfaces))
+        {
+            return;
+        }
+
+        var next = LevelToDraw();
+        if (!drawnLevel.LooksLike(next))
+        {
+            levelRenderer.Rebuild(next.Level, next.Surfaces);
+        }
+
+        renderedLevel = session.GameWorld.LevelAsBuilt;
+        drawnLevel = next;
+    }
 
     // 3a. The 3D world goes into the small low-resolution picture, blended between the last two ticks by alpha.
     public void Draw(float alpha, float frameSeconds, LookVariant look)
@@ -130,13 +151,7 @@ internal sealed class WorldPainter : IDisposable
         picture.BeginDrawing();
         Raylib.ClearBackground(look.BackgroundColor);
         Raylib.BeginMode3D(camera);
-        if (!ReferenceEquals(renderedLevel, session.GameWorld.LevelAsBuilt) || !ReferenceEquals(renderedSurfaces, session.GameWorld.Surfaces))
-        {
-            levelRenderer.Rebuild(LevelToDraw(), session.GameWorld.Surfaces);
-            renderedLevel = session.GameWorld.LevelAsBuilt;
-            renderedSurfaces = session.GameWorld.Surfaces;
-        }
-
+        FollowLevel();
         levelRenderer.Draw();
         levelShader.BeginFigures();
         var viewCone = new ViewCone(eye, forward, camera.FovY, (float)picture.Width / picture.Height);
