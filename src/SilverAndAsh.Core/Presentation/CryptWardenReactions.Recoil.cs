@@ -8,11 +8,20 @@ namespace SilverAndAsh.Core.Presentation;
 /// <see cref="WardenRecoilPose"/>.
 /// </summary>
 /// <param name="Frame">How far the pose is and which way the blow goes (<see cref="RecoilFrame"/>).</param>
-/// <param name="Shoulder">+1 or -1: the shoulder a blow from the front or behind lands in; between the two while it swings over.</param>
+/// <param name="Shoulder">+1 or -1: the shoulder a blow from the front or behind lands in.</param>
 /// <param name="Strength">How far he gives way: 1 to a light blow from the side or behind.</param>
 /// <param name="TakesTheJerk">The pose has taken the last hit: the jerk of <see cref="HitReaction"/> is not wanted.</param>
 public readonly record struct WardenRecoil(RecoilFrame Frame, float Shoulder, float Strength, bool TakesTheJerk)
 {
+    /// <summary>While he swings over from one blow's pose to the next one's: the amounts in between. Else null.</summary>
+    public WardenStance? Swung { get; init; }
+
+    /// <summary>The ticks that swing still takes; 0: none runs.</summary>
+    public float SwingLeft { get; init; }
+
+    /// <summary>The amounts the pose shown is made of.</summary>
+    public WardenStance Stance => Swung ?? WardenStance.Of(this);
+
     /// <summary><paramref name="reaction"/> without the jerk the pose stands in for; the flash stays.</summary>
     public HitReaction Under(HitReaction reaction) => TakesTheJerk ? reaction with { Flinch = 0f } : reaction;
 }
@@ -40,6 +49,9 @@ public sealed partial class CryptWardenReactions
     /// over to it within so many ticks instead of jumping.
     /// </summary>
     public const float SwingOverTicks = 10f;
+
+    // The most of that way the tick of the hit takes: what a blow much harder than the pose he shows sets in with.
+    private const float FirstStepAtMost = 0.5f;
 
     private readonly HitRecoils _recoils = new(HitRecoilProfile.Warden);
     private readonly Dictionary<int, (Vector3 Attacker, bool Heavy)> _blows = [];
@@ -90,27 +102,52 @@ public sealed partial class CryptWardenReactions
         }
 
         var now = new WardenRecoil(frame, frame.Side, _strengths.GetValueOrDefault(id, 1f), _posed.Contains(id));
-        if (frame.Active && last.Frame.Active && MathF.Max(MathF.Abs(last.Frame.Body), MathF.Abs(last.Frame.Head)) >= NearlyRest)
+        if (frame.Active && last.Frame.Active)
         {
-            now = SwungOver(last, now, seconds * SimulationClock.TicksPerSecond / SwingOverTicks);
+            now = SwungOver(last, now, seconds * SimulationClock.TicksPerSecond, announces);
         }
 
         _lastRecoils[id] = now;
         return now;
     }
 
-    // From the pose shown last towards the one the latest blow asks for, by `share` of the whole way there can be.
-    private static WardenRecoil SwungOver(WardenRecoil last, WardenRecoil next, float share)
+    // From the pose he shows to the one the blow asks for now, every amount the straight way: one swing.
+    private static WardenRecoil SwungOver(in WardenRecoil last, WardenRecoil next, float ticks, bool announces)
     {
-        var shoulder = last.Shoulder + Math.Clamp(next.Shoulder - last.Shoulder, -2f * share, 2f * share);
+        var far = Reach(last) >= NearlyRest;
+        if (far && next.Strength < last.Strength)
+        {
+            next = next with { Strength = MathF.Max(next.Strength, last.Strength - (ticks / SwingOverTicks)) };
+        }
 
-        // Further at once: the new blow is there in its tick. Only weaker comes slowly.
-        var strength = next.Strength >= last.Strength ? next.Strength : MathF.Max(next.Strength, last.Strength - share);
+        var (left, share) = (last.SwingLeft, 0f);
+        if (next.Frame.Took)
+        {
+            // Near rest there is nothing to swing from: all of the new blow at once.
+            if (!far)
+            {
+                return next;
+            }
 
-        var from = MathF.Atan2(last.Frame.Push.X, last.Frame.Push.Z);
-        var round = RecoilTurn.Wrap(MathF.Atan2(next.Frame.Push.X, next.Frame.Push.Z) - from);
-        var angle = from + Math.Clamp(round, -MathF.PI * share, MathF.PI * share);
-        var push = new Vector3(MathF.Sin(angle), 0f, MathF.Cos(angle));
-        return next with { Frame = next.Frame with { Push = push }, Shoulder = shoulder, Strength = strength };
+            // Else it is there in its tick the more, the harder it is than what he shows.
+            var asked = next.Strength * Reach(next);
+            left = SwingOverTicks;
+            share = Math.Clamp(1f - (last.Strength * Reach(last) / asked), 1f / SwingOverTicks, FirstStepAtMost);
+        }
+        else if (left > 0f)
+        {
+            // Giving way for what he announces, the swing is over with the pose.
+            left = announces ? MathF.Min(left, HitRecoilProfile.Warden.ReleaseTicks) : left;
+            share = MathF.Min(1f, ticks / left);
+            left -= ticks;
+        }
+        else
+        {
+            return next;
+        }
+
+        return next with { Swung = last.Stance.Toward(WardenStance.Of(next), share), SwingLeft = MathF.Max(0f, left) };
+
+        static float Reach(in WardenRecoil recoil) => MathF.Max(MathF.Abs(recoil.Frame.Body), MathF.Abs(recoil.Frame.Head));
     }
 }

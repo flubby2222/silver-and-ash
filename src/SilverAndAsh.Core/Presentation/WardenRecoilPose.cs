@@ -42,29 +42,14 @@ public static class WardenRecoilPose
 
         Span<Matrix4x4> old = stackalloc Matrix4x4[frames.Length];
         frames.CopyTo(old);
-        var strength = recoil.Strength;
-        var b = r.Body * strength;
-        var h = r.Head * strength;
-        var trail = MathF.Max(0f, h - b);       // the weight that arrives after the jolt
-        var kick = r.Kick * strength;
-        var (px, pz) = (r.Push.X, r.Push.Z);    // the way of the blow in his own space, z to the front
+        var stance = recoil.Stance;
+        var kick = r.Kick * recoil.Strength;
 
-        // A blow from the front or behind lands in one shoulder: without it the whole jolt would run into the depth of the
-        // picture, where nobody sees it.
-        var shoulderHit = recoil.Shoulder * (1f - MathF.Min(1f, MathF.Abs(px)));
-        var across = px + shoulderHit;
-        // A blow from the side pushes along the player's line of sight: there he also folds forward, which shows in profile.
-        var fold = MathF.Abs(px);
-
-        // The trunk about the hips: back from a blow in front, stumbling forward from one behind, over to the side, twisted.
-        var lean = Rad(((pz < 0f ? 9f : 11f) * pz) + (13f * fold)) * b;
-        var roll = Rad((-10f * px) - (8f * shoulderHit)) * b;
-        var twist = Rad((-13f * px) + (17f * shoulderHit)) * b;
-        var turn = Matrix4x4.CreateRotationY(twist) * Matrix4x4.CreateRotationX(lean + (Rad(4f) * trail))
-            * Matrix4x4.CreateRotationZ(roll);
+        // The trunk about the hips.
+        var turn = Matrix4x4.CreateRotationY(stance.Twist) * Matrix4x4.CreateRotationX(stance.Lean)
+            * Matrix4x4.CreateRotationZ(stance.Roll);
         var hips = (old[ThighL].Translation + old[ThighR].Translation) / 2f;
-        var moved = new Vector3(((px * 0.08f) + (shoulderHit * 0.06f)) * b, (-0.05f * b) - (0.11f * trail), pz * 0.08f * b);
-        var body = About(hips, turn, moved);
+        var body = About(hips, turn, stance.Move);
 
         // A leg that would be too short for the moved hip: give way in the knee instead.
         var lower = 0f;
@@ -93,18 +78,17 @@ public static class WardenRecoilPose
             frames[shin] = Aim(old[shin], ankle - old[shin].Translation, ankle - knee, knee);
         }
 
-        HeadOf(recoil, frames, b, h, kick, shoulderHit, fold);
+        // The kick of a further hit is its own short jolt of the head, outside the swing from pose to pose.
+        var headTurn = Matrix4x4.CreateRotationZ(stance.HeadRoll + (Rad(9f * r.Side) * kick))
+            * Matrix4x4.CreateRotationX(stance.HeadPitch) * Matrix4x4.CreateRotationY(stance.HeadYaw);
+        Spin(frames, frames[Head].Translation, headTurn, [Head, Eyes]);
 
-        // The free arm is dead weight: it trails the trunk and swings wide.
         var shoulder = frames[UpperL].Translation;
-        var spread = Rad(-24f) * h * MathF.Min(1f, MathF.Abs(px) + (0.7f * MathF.Abs(pz)));
-        Spin(frames, shoulder, Matrix4x4.CreateRotationX(Rad((19f * pz) + (26f * fold)) * h) * Matrix4x4.CreateRotationZ(spread), [UpperL, ForeL, HandL]);
-        Spin(frames, frames[ForeL].Translation, Matrix4x4.CreateRotationX(Rad(-24f) * MathF.Max(0f, h)), [ForeL, HandL]);
+        Spin(frames, shoulder, Matrix4x4.CreateRotationX(stance.ArmPitch) * Matrix4x4.CreateRotationZ(stance.ArmSpread), [UpperL, ForeL, HandL]);
+        Spin(frames, frames[ForeL].Translation, Matrix4x4.CreateRotationX(stance.Elbow), [ForeL, HandL]);
+        Spin(frames, frames[Tabard].Translation, Matrix4x4.CreateRotationX(stance.Cloth), [Tabard]);
 
-        // The cloth hangs: it does not lean with him, and swings on.
-        Spin(frames, frames[Tabard].Translation, Matrix4x4.CreateRotationX((-lean * 0.8f) + (Rad(12f * pz) * trail)), [Tabard]);
-
-        Staff(old, frames, body, rest, b, trail, across, pz);
+        Staff(old, frames, body, rest, stance);
     }
 
     /// <summary>
@@ -135,28 +119,10 @@ public static class WardenRecoilPose
         }
     }
 
-    // Chin up with the jolt, lags to the side the blow came from, then turns heavily towards it.
-    private static void HeadOf(in WardenRecoil recoil, Span<Matrix4x4> frames, float b, float h, float kick, float shoulderHit, float fold)
-    {
-        var r = recoil.Frame;
-        var px = r.Push.X;
-        var back = -r.Push;
-        var round = MathF.Atan2(back.X, back.Z);
-        // From straight behind he looks round over the free shoulder; the two ways meet without a cut.
-        var behind = HitRecoilProfile.Smooth((MathF.Abs(round) - Rad(150f)) / Rad(30f));
-        var near = Math.Clamp(round, -Rad(34f), Rad(34f));
-        round = near + (((recoil.Shoulder * Rad(34f)) - near) * behind);
-        var glance = Math.Clamp(1.8f * MathF.Max(0f, h) * (1f - MathF.Max(0f, b)), 0f, 1f);
-        var headTurn = Matrix4x4.CreateRotationZ((Rad((11f * px) + (13f * shoulderHit)) * b) + (Rad(9f * r.Side) * kick))
-            * Matrix4x4.CreateRotationX(Rad(-14f + (30f * fold)) * b)
-            * Matrix4x4.CreateRotationY(round * glance);
-        Spin(frames, frames[Head].Translation, headTurn, [Head, Eyes]);
-    }
-
     // The right arm and the staff: the foot of the staff stays on the floor, the grip follows the body part of the way.
     private static void Staff(
         ReadOnlySpan<Matrix4x4> old, Span<Matrix4x4> frames, Matrix4x4 body, IReadOnlyList<Vector3> rest,
-        float b, float trail, float across, float pz)
+        in WardenStance stance)
     {
         var grip = old[HandR].Translation;
         var foot = Vector3.Transform(StaffFoot, old[Pole]);
@@ -168,8 +134,7 @@ public static class WardenRecoilPose
         var up = grip - foot;
 
         var wanted = grip + ((carried - grip) * 0.6f);
-        var sway = Matrix4x4.CreateRotationX(Rad((3f * pz * b) + (4f * pz * trail)))
-            * Matrix4x4.CreateRotationZ(Rad(-5f * across * b) + Rad(-6f * across * trail));
+        var sway = Matrix4x4.CreateRotationX(stance.StaffPitch) * Matrix4x4.CreateRotationZ(stance.StaffRoll);
         var held = foot + Vector3.Transform(Vector3.Normalize(wanted - foot) * up.Length(), sway);
         for (var i = 0; i < 4; i++)
         {

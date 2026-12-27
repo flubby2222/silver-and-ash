@@ -767,6 +767,93 @@ public class WardenRecoilTests
         Assert.True(play.Flinch > 0f, "Neither pose nor jerk.");
     }
 
+    // Hits in a row from changing directions swing him over in one go (PR 1723: the free hand flicked out and back for a tick).
+    [Theory]
+    [InlineData(2)]
+    [InlineData(4)]
+    [InlineData(9)]
+    [InlineData(14)]
+    public void After_a_blow_from_elsewhere_no_point_of_him_goes_out_and_back(int apart)
+    {
+        float[] ways = [0f, 90f, 180f, -90f];
+        Weapon[] weapons = [Weapon.Pistol, Weapon.Rifle];
+        foreach (var (first, second) in weapons.SelectMany(first => weapons.Select(second => (first, second))))
+        {
+            foreach (var from in ways)
+            {
+                foreach (var then in ways.Where(way => way != from))
+                {
+                    var back = WayBack((1, from, first), (1 + apart, then, second));
+                    Assert.True(back <= 0.05f, $"{first} {from} then {second} {then}: {back} m back.");
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void Through_a_row_of_blows_from_changing_directions_no_point_of_him_goes_out_and_back()
+    {
+        var back = WayBack((1, 0f, Weapon.Pistol), (5, 90f, Weapon.Rifle), (39, -90f, Weapon.Rifle), (51, 90f, Weapon.Rifle), (63, 180f, Weapon.Rifle));
+
+        Assert.True(back <= 0.05f, $"{back} m back.");
+    }
+
+    // The furthest any corner of him takes back, within three ticks, of the way it has just gone. A way back that a new blow
+    // begins is that blow, and so is one out of two blows at once: those are left out. So is the kick of a further hit, a
+    // jolt of his head that goes out and back by its nature.
+    private static float WayBack(params (int Tick, float From, Weapon Weapon)[] blows)
+    {
+        var play = new WardenRecoilPlay();
+        var shown = new List<Matrix4x4[]> { play.Shown };
+        for (var tick = 1; tick < blows[^1].Tick + 36; tick++)
+        {
+            var blow = Array.FindIndex(blows, blow => blow.Tick == tick);
+            if (blow >= 0)
+            {
+                play.Struck(blows[blow].From, blows[blow].Weapon);
+            }
+            else
+            {
+                play.Tick();
+            }
+
+            var frames = new Matrix4x4[CryptWardenLook.Parts.Count];
+            CryptWardenSwing.Pose(CryptWardenSwing.TickOf(play.Warden), WardenRecoilPlay.Pivots, frames);
+            var recoil = play.Recoil;
+            WardenRecoilPose.Apply(recoil with { Frame = recoil.Frame with { Kick = 0f } }, WardenRecoilPlay.Pivots, frames);
+            shown.Add(frames);
+        }
+
+        var worst = 0f;
+        for (var part = 0; part < CryptWardenLook.Parts.Count; part++)
+        {
+            foreach (var corner in WardenRecoilPlay.Corners[part])
+            {
+                var way = shown.Select(frames => Vector3.Transform(corner, frames[part])).ToArray();
+                for (var a = 0; a < way.Length; a++)
+                {
+                    for (var b = a + 1; b <= a + 2; b++)
+                    {
+                        for (var c = b + 1; c <= a + 3 && c < way.Length; c++)
+                        {
+                            var gone = way[b] - way[a];
+                            var far = gone.Length();
+                            if (far <= worst || blows.Any(blow => blow.Tick > b && blow.Tick <= c)
+                                || blows.Count(blow => blow.Tick > a && blow.Tick <= b) > 1)
+                            {
+                                continue;
+                            }
+
+                            worst = MathF.Max(worst, MathF.Min(far, -Vector3.Dot(way[c] - way[b], gone) / far));
+                        }
+                    }
+                }
+            }
+        }
+
+        return worst;
+    }
+
     // How far a single blow throws him from rest, in its tick.
     private static float Thrown(float from, Weapon weapon)
     {
