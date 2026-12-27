@@ -44,6 +44,8 @@
   "blade": {
     "cooldown": 0.4,                    // s between swings
     "damage": 40,
+    "nearDamage": 1,                    // share of the damage up close ...
+    "farDamage": 1,                     // ... and at the end of the range (1 and 1: the distance makes no difference)
     "chargeTime": 1,                    // s of holding until fully charged
     "chargeMaxMultiplier": 2,           // fully charged: 200 % damage
     "chargeStaminaSegments": 1,         // a full charge costs this much stamina
@@ -59,6 +61,8 @@
   "club": {                             // the club (Common): slower and harder than the blade, knocks ghouls and bats back (not Gorm)
     "cooldown": 0.55,
     "damage": 50,
+    "nearDamage": 1,                    // share of the damage up close ...
+    "farDamage": 1,                     // ... and at the end of the range (1 and 1: the distance makes no difference)
     "chargeTime": 1,
     "chargeMaxMultiplier": 2,
     "chargeStaminaSegments": 1,
@@ -74,6 +78,8 @@
   "huntersAxe": {                       // the hunter's axe (Epic, #201): slow, wide, heavy - provisional, balancing round
     "cooldown": 0.8,                    // s between swings (about half the blade's pace)
     "damage": 80,                       // about twice the blade
+    "nearDamage": 1,                    // share of the damage up close ...
+    "farDamage": 1,                     // ... and at the end of the range (1 and 1: the distance makes no difference)
     "chargeTime": 1.2,
     "chargeMaxMultiplier": 2,
     "chargeStaminaSegments": 1,
@@ -89,11 +95,13 @@
   "whip": {                             // the whip (Epic, #202): long reach, medium damage, pulls ghouls and bats in (not Gorm) - provisional, balancing round
     "cooldown": 0.7,
     "damage": 45,                       // between the blade (40) and the club (50)
+    "nearDamage": 0.7,                  // share of the damage on a target right in front (#1044) ...
+    "farDamage": 1.25,                  // ... rising evenly to this share at the end of the range
     "chargeTime": 1,
     "chargeMaxMultiplier": 2,
     "chargeStaminaSegments": 1,
     "range": 6,                         // m from the eyes: more than twice the blade
-    "angle": 26,                        // degrees: a very narrow lash (blade: 60), hits a line, not a crowd (provisional, #1044: was 50) ...
+    "angle": 30,                        // degrees: a narrow lash (blade: 60), hits a line and a little beside it (#1044: 50, then 26) ...
     "coneStartBehind": 2,               // ... with the cone tip far behind the eyes, so it is still wide at your feet (was 0.6)
     "knockback": 0,
     "chargedKnockback": 0,

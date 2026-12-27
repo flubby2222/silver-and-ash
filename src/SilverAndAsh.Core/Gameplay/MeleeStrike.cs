@@ -21,9 +21,7 @@ public static class MeleeStrike
         ArgumentNullException.ThrowIfNull(level);
         blade ??= Balance.Default.Blade;
 
-        // The point of the body's middle line (its axis) that is closest to the eye: at eye height if the body
-        // is that tall, otherwise its top or bottom end.
-        var axisPoint = body.Position with { Y = Math.Clamp(eye.Y, body.Position.Y, body.Position.Y + body.Height) };
+        var axisPoint = AxisPoint(eye, body);
         var toBody = axisPoint - eye;
         var distance = toBody.Length();
 
@@ -60,4 +58,24 @@ public static class MeleeStrike
         var surface = distance > body.Radius ? eye + toBody / distance * (distance - body.Radius) : eye;
         return LineOfSight.IsClearForShots(level, eye, surface);
     }
+
+    /// <summary>
+    /// The share of its damage a blow of <paramref name="values"/> from <paramref name="eye"/> does to
+    /// <paramref name="body"/> at that distance (issue #1044, the whip): <see cref="MeleeBalance.NearDamage"/> up close,
+    /// rising evenly to <see cref="MeleeBalance.FarDamage"/> at the end of the reach. The distance is the one the reach
+    /// counts: from the eyes to the body's surface, in all three directions. A weapon with both at 1 does the same
+    /// damage everywhere.
+    /// </summary>
+    public static float DistanceFactor(Vector3 eye, CylinderBody body, MeleeBalance values)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        var surface = Vector3.Distance(eye, AxisPoint(eye, body)) - body.Radius;
+        var share = Math.Clamp(surface / values.Range, 0f, 1f);
+        return values.NearDamage + ((values.FarDamage - values.NearDamage) * share);
+    }
+
+    // The point of the body's middle line (its axis) that is closest to the eye: at eye height if the body is that
+    // tall, otherwise its top or bottom end.
+    private static Vector3 AxisPoint(Vector3 eye, CylinderBody body) =>
+        body.Position with { Y = Math.Clamp(eye.Y, body.Position.Y, body.Position.Y + body.Height) };
 }
