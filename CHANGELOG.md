@@ -33,6 +33,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ### Geändert
 - **Gegner greifen nacheinander an (#1403, vorläufig):** Mehrere Ghule, Fledermäuse und Gruftwächter treffen dich nicht mehr im selben Augenblick. Zwischen zwei Treffern liegen etwa 0,45 s, genug zum Reagieren und Ausweichen. Wer warten muss, schleicht um dich herum oder bleibt stehen, wo kein Platz ist. Gegner außerhalb deines Blicks greifen seltener an. Werte in `balance.json` unter `attackTurns`.
+- **Peitsche (#1044, vorläufig):** Sie trifft etwas breiter, und ihr Schaden hängt vom Abstand ab: am Ende der Reichweite trifft sie härter als ganz nah.
 - **Wurfmesser in der Hand (#1459):** Die Hand hält jetzt ein Messer an der Klinge, der Vorrat steckt sichtbar zwischen den Fingern und nimmt mit jedem Wurf ab. Wurf und Nachladen haben eigene Bewegungen, das geworfene Messer fliegt aus der Hand los. Beim Nachladen zeigt die Zahl unten rechts schon die vollen drei, sobald die Hand nachgegriffen hat.
 - **Gruftwächter gibt Treffern nach (#1686):** Ein Waffentreffer drückt ihn, auf den Stab gestützt, in Schlagrichtung weg; schwere Treffer werfen ihn weiter, von vorn auf die Panzerung nur halb so weit. Ansage, Trefferzonen und Schaden bleiben.
 - **Munitionszahl auf dunklem Grund (#1550):** Die Patronenzahl über den Waffenfeldern steht jetzt in einer kurzen Silberlanze mit dunklem Grund und bleibt so auch vor hellen Waffen und Ärmeln lesbar. „Consecrated“ und die Aufhebe-Meldung bei offener Menüseite rücken entsprechend höher.
