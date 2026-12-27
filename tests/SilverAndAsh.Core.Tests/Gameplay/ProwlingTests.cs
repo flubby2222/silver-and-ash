@@ -139,6 +139,17 @@ public class ProwlingTests
         Assert.Equal(round.Concat(round), walks.Take(2 * round.Count));
     }
 
+    [Fact]
+    public void For_a_small_step_up_to_where_something_hides_the_target_it_does_not_set_out()
+    {
+        Vector3 First(float before, float behind) => New().Next(
+            Hall, Beside, Vector3.Zero, new ProwlRound(Target, Reach, Speed, SideTicks), [], id: 2,
+            place => place.Z - Beside.Z < before && place.Z - Beside.Z > -behind);
+
+        Assert.Equal(Vector3.Zero, First(0.3f, 0.3f));
+        Assert.NotEqual(Vector3.Zero, First(1f, 1f));
+    }
+
     [Theory]
     [InlineData(10f)]
     [InlineData(0.05f)]
