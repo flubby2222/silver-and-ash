@@ -1262,6 +1262,8 @@ public sealed class SoundCues
             }
         }
 
+        // The weapons whose hit on a target is heard in this tick, by their swing sound - also if the target's own sound replaces it.
+        var struck = SoundBoard.SwingOfHit.Where(pair => kinds.Contains(pair.Key)).Select(pair => pair.Value).ToHashSet();
         foreach (var (hit, swing) in SoundBoard.SwingOfHit.Where(pair => kinds.Contains(pair.Key)))
         {
             kinds.Remove(swing);
@@ -1271,7 +1273,7 @@ public sealed class SoundCues
             }
         }
 
-        PlanImpacts(late, kinds);
+        PlanImpacts(late, kinds, struck);
         var setsPlayed = new HashSet<string>(StringComparer.Ordinal);
         foreach (var kind in kinds)
         {
@@ -1291,7 +1293,7 @@ public sealed class SoundCues
             cues.Add(new SoundCue(kind, files[NextVariant(set, files.Length)], SoundBoard.VolumeOf(kind) * mix.Volume, mix.Pan));
         }
 
-        AddDueFollowUps(pack, cues);
+        AddDueFollowUps(pack, cues, struck);
         AddRevealStops(cues);
         AddChargeCues(tick, pack, mixFor, cues);
         AddReloadStops(tick, cues);
@@ -1300,21 +1302,20 @@ public sealed class SoundCues
 
     /// <summary>
     /// Keeps the sounds of a hit that is seen later (issue #1443) until then, each kind once per tick at the loudest. A
-    /// swing that hits a prop plays only the hit, as with a target (<see cref="SoundBoard.SwingOfHit"/>); a hit sound that
-    /// plays at once already - the same swing hit a creature - is not played a second time.
+    /// swing that hits a prop plays only the hit, as with a target (<see cref="SoundBoard.SwingOfHit"/>). If a weapon's hit on
+    /// a target is heard at once (<paramref name="struck"/>, the whip's), the same swing's blow on the prop adds none of its own.
     /// </summary>
-    private void PlanImpacts(List<(SoundKind Kind, long Due, SoundMix Mix)> late, List<SoundKind> now)
+    private void PlanImpacts(List<(SoundKind Kind, long Due, SoundMix Mix)> late, List<SoundKind> now, HashSet<SoundKind> struck)
     {
         foreach (var (kind, due, mix) in late)
         {
             if (SoundBoard.SwingOfHit.TryGetValue(kind, out var swing))
             {
                 now.Remove(swing);
-            }
-
-            if (now.Contains(kind))
-            {
-                continue;
+                if (struck.Contains(swing))
+                {
+                    continue;
+                }
             }
 
             var at = _followUps.FindIndex(pending => pending.Kind == kind && pending.DueTick == due);
@@ -1401,7 +1402,7 @@ public sealed class SoundCues
     }
 
     /// <summary>The planned sounds (<see cref="PlanFollowUp"/>) whose tick has come: one per kind, the loudest, in the order they were planned.</summary>
-    private void AddDueFollowUps(SoundPack pack, List<SoundCue> cues)
+    private void AddDueFollowUps(SoundPack pack, List<SoundCue> cues, HashSet<SoundKind> struck)
     {
         var due = _followUps.Where(pending => _tick >= pending.DueTick).ToList();
         _followUps.RemoveAll(pending => _tick >= pending.DueTick);
@@ -1414,8 +1415,9 @@ public sealed class SoundCues
             }
 
             // A swing of the axe or the blade that hits a creature and a prop: the hit on the creature arrives in the same
-            // tick (HeldBlows, issue #1541) and has just sounded - one swing, one hit.
-            if (SoundBoard.SwingOfHit.ContainsKey(sameKind.Key) && cues.Exists(cue => cue.Kind == sameKind.Key && !cue.Stop))
+            // tick (HeldBlows, issue #1541) and has just sounded. One swing, one hit: the creature's stands for the harder one
+            // on the prop as well. Another weapon's hit is another swing and stays.
+            if (SoundBoard.SwingOfHit.TryGetValue(sameKind.Key, out var swing) && struck.Contains(swing))
             {
                 continue;
             }
