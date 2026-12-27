@@ -144,6 +144,7 @@ Seit #1514 umkreist der Bot `fight` sein Ziel, weicht angesagten Angriffen und G
 | `attackTurns.viewHalfAngle` | 60° | gilt als gesehen; das Breitbild zeigt 51° zu jeder Seite, ein naher Ghul ragt von 60° noch hinein |
 | `attackTurns.behindDelay` | 0,6 s | so viel länger wartet ein Gegner außerhalb der Sicht vor jedem Angriff: Ein Ghul schlägt dann alle 1,7 s statt alle 1,1 s |
 | `attackTurns.waitPace` | 0,3 | Anteil seiner Geschwindigkeit, mit dem ein wartender Gegner am Boden um den Spieler schleicht, damit er nicht erstarrt wirkt |
+| `attackTurns.waitSideTime` | 2 s | so lange bleibt er dabei mindestens auf seiner Seite, bevor er umkehrt; mit 1,5 s lagen fünf Ghule im offenen Feld und vier an der Wand noch knapp an der Grenze (0,48 Wechsel je s) |
 
 Kein vorhandener Wert ist geändert. Gorm nimmt nicht teil; er kämpft allein. „Aus“ ist unten derselbe Code mit `gap` und `behindDelay` 0.
 
@@ -152,13 +153,25 @@ Kein vorhandener Wert ist geändert. Gorm nimmt nicht teil; er kämpft allein. �
 | Gegner | Abstand aus | Abstand an | Treffer je s, aus → an | s zwischen zwei Angriffen desselben Gegners, an | Wartezeit Ghul, an | Wartezeit Fledermaus, an |
 |---|---|---|---|---|---|---|
 | GG | 0,33 / 0,55 / 50 % | 0,45 / 0,55 / 0 % | 1,8 → 1,8 | 1,10 / 1,10 | 0,00 / 0,13 s | – |
-| GGG | 0,00 / 0,36 / 67 % | 0,45 / 0,52 / 0 % | 2,7 → 1,9 | 1,58 / 2,15 | 0,47 / 1,05 s | – |
+| GGG | 0,00 / 0,36 / 67 % | 0,45 / 0,52 / 0 % | 2,7 → 1,9 | 1,57 / 2,12 | 0,46 / 1,02 s | – |
 | GGGGG | 0,00 / 0,22 / 80 % | 0,45 / 0,45 / 0 % | 4,5 → 2,2 | 2,25 / 2,25 | 1,13 / 1,48 s | – |
-| GGGGGGGG | 0,00 / 0,14 / 88 % | 0,45 / 0,45 / 0 % | 7,2 → 2,2 | 3,60 / 3,60 | 2,40 / 2,80 s | – |
+| GGGGGGGG | 0,00 / 0,14 / 88 % | 0,45 / 0,45 / 0 % | 7,2 → 2,2 | 3,60 / 3,60 | 2,40 / 2,83 s | – |
 | BB | 0,00 / 0,78 / 51 % | 0,38 / 0,92 / 2 % | 1,2 → 1,1 | 1,85 / 3,45 | – | 0,37 / 2,08 s |
 | BBBB | 0,00 / 0,39 / 74 % | 0,40 / 0,52 / 8 % | 2,5 → 1,9 | 2,07 / 3,70 | – | 0,68 / 2,68 s |
-| GGBB | 0,00 / 0,32 / 74 % | 0,43 / 0,51 / 2 % | 3,0 → 1,9 | 2,03 / 3,27 | 0,90 / 1,68 s | 0,62 / 1,68 s |
-| GGGBBW | 0,00 / 0,23 / 84 % | 0,43 / 0,48 / 3 % | 4,3 → 2,1 | 2,89 / 4,13 | 1,66 / 2,28 s | 1,79 / 3,17 s |
+| GGBB | 0,00 / 0,32 / 74 % | 0,42 / 0,51 / 2 % | 3,0 → 1,9 | 2,03 / 2,98 | 0,89 / 1,72 s | 0,62 / 1,58 s |
+| GGGBBW | 0,00 / 0,23 / 84 % | 0,42 / 0,49 / 2 % | 4,3 → 2,0 | 2,92 / 4,08 | 1,69 / 2,02 s | 1,80 / 3,17 s |
+
+**Wie die Ghule warten** (dieselbe Messung, zweite Tabelle; „vorher“ ist der erste Stand der Regel, bei dem ein Ghul umkehrte, sobald ihm etwas im Weg stand). Gezählt wird jeder Wechsel der Seite, auf der ein Ghul um den Spieler geht; vorher mit Seeds 1..10, nachher mit denselben.
+
+| Szene | Wechsel je s und Ghul, vorher → nachher | davon binnen 1 s nach dem letzten | steht, nachher |
+|---|---|---|---|
+| offenes Feld, 3 Ghule | 0,31 → 0,28 | 4 → 0 | 6 % |
+| offenes Feld, 5 Ghule | 0,76 → 0,40 | 282 → 0 | 40 % |
+| offenes Feld, 8 Ghule | 1,73 → 0,21 | 4186 → 0 | 82 % |
+| an der Wand, 4 Ghule | 1,25 → 0,31 | 248 → 0 | 53 % |
+| in der Ecke, 4 Ghule | 2,73 → 0,03 | 1371 → 0 | 98 % |
+
+Ein wartender Gegner geht nur los, wenn Platz für mehr als einen kleinen Schritt (0,6 m) ist. Ist auf keiner Seite Platz, steht er und schaut den Spieler an.
 
 **Kampf-Bot, alle Räume zusammen** (`BotRun fight --room all --reaction 0,0.25 --parallel 2`), je Zelle aus → an. Der Schaden ist der Mittelwert je Kampf, der Abstand wie oben kleinster / mittlerer / Anteil unter 0,45 s.
 
