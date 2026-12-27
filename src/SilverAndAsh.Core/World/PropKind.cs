@@ -19,6 +19,15 @@ public enum PropMaterial
 
     /// <summary>Stone.</summary>
     Stone,
+
+    /// <summary>Coffins or barrels piled up (issue #1535): wood that breaks deeper and longer than a single piece.</summary>
+    WoodPile,
+
+    /// <summary>Straw on a wooden frame: the straw bed (issue #1535).</summary>
+    Straw,
+
+    /// <summary>Iron chains (issue #1535): iron that sounds like stone when struck - the human's call.</summary>
+    Chain,
 }
 
 /// <summary>Where in its zone a prop belongs (docs/design/levelbaukasten.md).</summary>
@@ -77,6 +86,6 @@ public sealed record PropKind(string Name, string Model, PropBody Body, PropAlig
     /// <summary>True if nobody sees through it.</summary>
     public bool BlocksSight { get; init; } = true;
 
-    /// <summary>True if it can be broken (issue #1443): wood, clay and plants; stone and iron never.</summary>
+    /// <summary>True if it can be broken (issue #1443): wood, clay, plants and straw; stone, iron and chains never.</summary>
     public bool Breaks { get; init; } = true;
 }

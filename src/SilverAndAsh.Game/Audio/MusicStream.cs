@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Raylib_cs;
+using SilverAndAsh.Core.Audio;
 using SilverAndAsh.Game.Audio.Mixer;
 
 namespace SilverAndAsh.Game.Audio;
@@ -76,9 +77,9 @@ internal sealed unsafe class MusicStream : IDisposable
         }
     }
 
-    /// <summary>A new world under the same piece: the music goes on, the clock changes (see <see cref="MusicEngine.Rebase"/>).</summary>
-    public void Rebase(Func<long, MixPlan> planFor, CoreReading clock, long oldStartTick) =>
-        Engine.Rebase(planFor, clock, oldStartTick, _queue.Queued(_clock.Elapsed.TotalSeconds));
+    /// <summary>A new world under the same piece: the music goes on, the clock changes (see <see cref="MusicPlanAdapter.Rebase"/>).</summary>
+    public void Rebase(MusicPlanAdapter adapter, MusicScore? score, MusicTrack playing, CoreReading clock) =>
+        adapter.Rebase(Engine, score, playing, clock, _queue.Queued(_clock.Elapsed.TotalSeconds));
 
     /// <summary>Holds the music at the place it is, or lets it go on from there.</summary>
     public void Pause(bool paused)
