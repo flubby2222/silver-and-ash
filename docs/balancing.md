@@ -177,12 +177,12 @@ Kein vorhandener Wert ist geändert. Gorm nimmt nicht teil; er kämpft allein. �
 
 | Waffe, Reaktion | Siege | Zeit in s | Schaden | Abstand aus | Abstand an | Wartezeit Ghul (an) | Wartezeit Fledermaus (an) |
 |---|---|---|---|---|---|---|---|
-| Nahkampf, 0 s | 100 → 100 | 22,2 → 21,5 | 2,4 → 2,0 | 0,00 / 0,76 / 49 % | 0,28 / 1,08 / 10 % | 0,23 / 1,77 s | 0,18 / 1,43 s |
-| Nahkampf, 0,25 s | 100 → 100 | 19,0 → 18,9 | 18,9 → 19,9 | 0,00 / 0,81 / 47 % | 0,23 / 1,13 / 10 % | 0,26 / 1,65 s | 0,18 / 1,62 s |
-| Fernkampf, 0 s | 99 → 100 | 33,1 → 32,8 | 6,5 → 4,0 | 0,00 / 0,64 / 56 % | 0,23 / 0,84 / 10 % | 0,41 / 2,37 s | 0,28 / 2,88 s |
-| Fernkampf, 0,25 s | 98 → 100 | 33,5 → 32,4 | 10,8 → 10,3 | 0,00 / 0,63 / 56 % | 0,17 / 0,83 / 10 % | 0,40 / 2,40 s | 0,30 / 3,60 s |
+| Nahkampf, 0 s | 100 → 100 | 22,2 → 21,4 | 2,4 → 2,2 | 0,00 / 0,76 / 49 % | 0,28 / 1,07 / 10 % | 0,23 / 1,77 s | 0,18 / 1,43 s |
+| Nahkampf, 0,25 s | 100 → 100 | 19,0 → 18,9 | 18,9 → 20,1 | 0,00 / 0,81 / 47 % | 0,23 / 1,12 / 10 % | 0,26 / 1,65 s | 0,18 / 1,62 s |
+| Fernkampf, 0 s | 99 → 100 | 33,1 → 32,8 | 6,5 → 4,2 | 0,00 / 0,64 / 56 % | 0,23 / 0,84 / 10 % | 0,41 / 2,37 s | 0,28 / 2,88 s |
+| Fernkampf, 0,25 s | 98 → 100 | 33,5 → 32,5 | 10,8 → 9,5 | 0,00 / 0,63 / 56 % | 0,17 / 0,84 / 10 % | 0,40 / 2,40 s | 0,30 / 3,60 s |
 | beide, 0 s | 100 → 100 | 18,3 → 17,8 | 1,2 → 0,2 | 0,00 / 0,62 / 54 % | 0,28 / 0,89 / 10 % | 0,26 / 1,77 s | 0,18 / 1,03 s |
-| beide, 0,25 s | 100 → 100 | 16,9 → 16,7 | 23,1 → 20,6 | 0,00 / 0,67 / 57 % | 0,27 / 1,06 / 12 % | 0,28 / 1,88 s | 0,20 / 1,18 s |
+| beide, 0,25 s | 100 → 100 | 16,9 → 16,7 | 23,1 → 21,0 | 0,00 / 0,67 / 57 % | 0,27 / 1,07 / 11 % | 0,28 / 1,88 s | 0,20 / 1,18 s |
 
 - **Warum bleiben einzelne Abstände unter 0,45 s?** Ein begonnener Angriff wird nicht verlängert oder angehalten. Läuft der Spieler, während eine Fledermaus zum Speien leuchtet, kommt die Spucke früher oder später an als beim Beginn berechnet (gemessen in Ebene 1: meist bis 0,1 s, höchstens 0,28 s). Beim stehenden Spieler sind es höchstens 0,05 s.
 - **Schwere Kämpfe:** Auf einen Spieler kommen jetzt höchstens etwa 2,2 Treffer je Sekunde, egal wie viele Gegner da sind. Große Gruppen machen damit weniger Druck als bisher; für den Bot, der fast allem ausweicht, ändert sich kaum etwas.
