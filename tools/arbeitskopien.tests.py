@@ -243,6 +243,17 @@ class MitVerlauf(Basis):
         self.verlauf = heim / ".claude" / "projects" / "D--Game" / (SITZUNG + ".jsonl")
         self.datei(self.verlauf, '{"type":"system"}\n')
         os.environ["USERPROFILE"] = str(heim)
+        # The gate asks Windows for the user folder, not USERPROFILE. So the tool gets a copy of the gate whose library
+        # names the invented folder; no option of the tool or of the gate leads there.
+        ordner = self.basis / "sperre"
+        ordner.mkdir()
+        for name in ("loesch-sperre.ps1", "loesch-sperre.lib.ps1", "design-sperre.lib.ps1", "pr-nachziehen.lib.ps1"):
+            shutil.copy(LIB.parent / name, ordner / name)
+        with open(ordner / "design-sperre.lib.ps1", "a", encoding="ascii") as datei:
+            datei.write(f"\nfunction Get-UserFolder {{ return '{heim}' }}\n")
+        self.lib = ordner / "loesch-sperre.lib.ps1"
+        self.addCleanup(setattr, ak, "SPERRE", ak.SPERRE)
+        ak.SPERRE = str(ordner / "loesch-sperre.ps1")
         self.freigaben = self.repo / ".claude" / "loesch-freigaben.jsonl"
         # A release file inside the repository must not make copies or the main folder dirty.
         self.datei(self.repo / ".git" / "info" / "exclude", ".claude/loesch-freigaben.jsonl\n")
@@ -250,15 +261,17 @@ class MitVerlauf(Basis):
         self.einstellungen = self.repo / ".claude" / "settings.json"
         self.hook_einbauen()
 
-    def hook_einbauen(self, datei=True, ereignis="UserPromptSubmit"):
+    BEFEHL = ('powershell -NoProfile -ExecutionPolicy Bypass -File '
+              '"$CLAUDE_PROJECT_DIR/.claude/hooks/loesch-freigabe.ps1"')
+
+    def hook_einbauen(self, datei=True, ereignis="UserPromptSubmit", befehl=BEFEHL, art="command", mehr=None):
         """The hook of the main folder as the gate wants to find it: its file, and its entry in the settings."""
         if datei:
             self.datei(self.hook, "# hook\n")
         elif self.hook.exists():
             self.hook.unlink()
-        befehl = 'powershell -File "$CLAUDE_PROJECT_DIR/.claude/hooks/loesch-freigabe.ps1"'
-        hooks = {ereignis: [{"hooks": [{"type": "command", "command": befehl}]}]} if ereignis else {}
-        self.datei(self.einstellungen, json.dumps({"hooks": hooks}))
+        hooks = {ereignis: [{"hooks": [{"type": art, "command": befehl}]}]} if ereignis else {}
+        self.datei(self.einstellungen, json.dumps({"hooks": hooks, **(mehr or {})}))
 
     def liste_schreiben(self, *argumente):
         code, text = self.lauf(*argumente)
@@ -274,7 +287,7 @@ class MitVerlauf(Basis):
 
     def eintragen(self, zahl):
         """What the hook does when the message arrives (the real function)."""
-        return self.powershell(f". '{LIB}'; Add-Release '{zahl}' '{SITZUNG}' '{self.repo}'")
+        return self.powershell(f". '{self.lib}'; Add-Release '{zahl}' '{SITZUNG}' '{self.repo}'")
 
     def nachricht(self, text, art="human", vor_stunden=0.0, anhaengen=True):
         """The entry the app writes into the transcript."""
@@ -384,6 +397,57 @@ class Freigabe(MitVerlauf):
             code, text = self.lauf("--entfernen", zahl)
             self.assertEqual(0, code, text)
             self.assertFalse(fertig.exists())
+
+    def test_ein_verlauf_unter_umgebogenem_userprofile_zaehlt_nicht(self):
+        fertig = self.kopie("agent-fertig")
+        zahl = self.liste_schreiben()
+        self.freigeben(zahl)
+        probe = ak.SPERRE
+        # The real gate of this folder: USERPROFILE points to the invented transcript, it does not look there.
+        ak.SPERRE = str(LIB.parent / "loesch-sperre.ps1")
+        self.abgelehnt(zahl, "keine Nachricht des Menschen", fertig)
+        ak.SPERRE = probe
+        code, text = self.lauf("--entfernen", zahl)
+        self.assertEqual(0, code, text)
+        self.assertFalse(fertig.exists())
+
+    def test_nur_der_genaue_befehl_des_hooks_zaehlt(self):
+        fertig = self.kopie("agent-fertig")
+        zahl = self.liste_schreiben()
+        self.freigeben(zahl)
+        befehl = self.BEFEHL
+        falsch = ["# " + befehl, "echo " + befehl, befehl + " -Tor", befehl + " # aus", befehl + "; exit 0",
+                  befehl.replace("loesch-freigabe.ps1", "loesch-freigabe.ps1.bak"),
+                  befehl.replace("hooks/loesch", "hooks/alt-loesch"), "rem loesch-freigabe.ps1"]
+        for text in falsch:
+            with self.subTest(text):
+                self.hook_einbauen(befehl=text)
+                self.abgelehnt(zahl, "Freigabe-Hook", fertig)
+        with self.subTest("kein Befehl, sondern ein Auftrag"):
+            self.hook_einbauen(art="prompt")
+            self.abgelehnt(zahl, "Freigabe-Hook", fertig)
+        self.hook_einbauen()
+        code, text = self.lauf("--entfernen", zahl)
+        self.assertEqual(0, code, text)
+        self.assertFalse(fertig.exists())
+
+    def test_abgeschaltete_hooks_geben_nichts_frei(self):
+        fertig = self.kopie("agent-fertig")
+        zahl = self.liste_schreiben()
+        self.freigeben(zahl)
+        lokal = self.repo / ".claude" / "settings.local.json"
+        with self.subTest("settings.json"):
+            self.hook_einbauen(mehr={"disableAllHooks": True})
+            self.abgelehnt(zahl, "Freigabe-Hook", fertig)
+        self.hook_einbauen()
+        for name, inhalt in (("settings.local.json", '{"disableAllHooks": true}'), ("nicht lesbar", '{"disable')):
+            with self.subTest(name):
+                self.datei(lokal, inhalt)
+                self.abgelehnt(zahl, "Freigabe-Hook", fertig)
+        self.datei(lokal, '{"disableAllHooks": false, "permissions": {"allow": []}}')
+        code, text = self.lauf("--entfernen", zahl)
+        self.assertEqual(0, code, text)
+        self.assertFalse(fertig.exists())
 
     def test_eine_freigabe_gilt_einmal(self):
         fertig = self.kopie("agent-fertig")

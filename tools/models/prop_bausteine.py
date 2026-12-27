@@ -230,6 +230,52 @@ class Netz:
             self.flaeche(k, [p(aa[0], r, y), p(aa[1], r, y), p(aa[1], r - dicke, y), p(aa[0], r - dicke, y)], tag,
                          feld_stirn, [(u[0], dicke), (u[1], dicke), (u[1], 0.0), (u[0], 0.0)], daten)
 
+    # --------------------------------------------------------------------------------- Schlanke Koerper (Issue #1443)
+    # Gleicher Umriss, weniger Dreiecke, trotzdem rundum geschlossen (Art Bible, Regel 21): gespart wird nur innen.
+    def band(self, unten, oben, tag, feld, innen, uv, daten=0, rundum=False):
+        """Blechband aus zwei Punktreihen (Reif): 4 Dreiecke je Feld statt 6 bis 12. Die Innenhaut spannt sich je ueber
+        zwei Felder, so hat das Band Dicke und jede Kante genau zwei Flaechen. uv(j, 0|1): Feld-Koordinaten.
+        innen: Farbe der Innenhaut."""
+        k = self.neu()
+        n = len(unten)
+        U, O = [Vector(p) for p in unten], [Vector(p) for p in oben]
+        felder = n if rundum else n - 1
+        for i in range(felder):
+            j = (i + 1) % n
+            self.flaeche(k, [U[i], U[j], O[j]], tag, feld, [uv(i, 0), uv(i + 1, 0), uv(i + 1, 1)], daten)
+            self.flaeche(k, [U[i], O[j], O[i]], tag, feld, [uv(i, 0), uv(i + 1, 1), uv(i, 1)], daten)
+        for i in range(n if rundum else n - 2):
+            a, b = (i + 1) % n, (i + 2) % n
+            self.flaeche(k, [O[i], U[b], U[a]], tag, innen, None, daten)
+            self.flaeche(k, [O[i], O[a], U[b]], tag, innen, None, daten)
+        if not rundum:
+            self.flaeche(k, [O[0], U[1], U[0]], tag, innen, None, daten)
+            self.flaeche(k, [O[n - 2], O[n - 1], U[n - 1]], tag, innen, None, daten)
+
+    def daube_schlank(self, a0, a1, ringe, dicke, m, tag, feld_aussen, daten=0, r_ref=0.345, stirn=("Altholz", 4),
+                      seite=("Altholz", 1)):
+        """Daube wie daube(), aussen und oben gleich, innen eine einzige gerade Flaeche: 18 statt 28 Dreiecke."""
+        k = self.neu()
+        aa = [math.radians(a0 - 0.25), math.radians(a1 + 0.25)]
+
+        def p(a, r, y):
+            return m @ Vector((r * math.cos(a), y, r * math.sin(a)))
+
+        u = [math.radians(a0 + 90) * r_ref, math.radians(a1 + 90) * r_ref]
+        aussen = [[p(a, r, y) for y, r in ringe] for a in aa]
+        oben = [p(a, ringe[-1][1] - dicke, ringe[-1][0]) for a in aa]
+        fuss = p((aa[0] + aa[1]) / 2, ringe[0][1] - dicke, ringe[0][0])
+        for i in range(len(ringe) - 1):
+            y0, y1 = ringe[i][0], ringe[i + 1][0]
+            self.flaeche(k, [aussen[0][i], aussen[1][i], aussen[1][i + 1], aussen[0][i + 1]], tag, feld_aussen,
+                         [(u[0], y0), (u[1], y0), (u[1], y1), (u[0], y1)], daten)
+        self.flaeche(k, [aussen[0][-1], aussen[1][-1], oben[1], oben[0]], tag, flach(*stirn), None, daten)
+        self.flaeche(k, [oben[0], oben[1], fuss], tag, flach(*seite), None, daten)
+        self.flaeche(k, [aussen[1][0], aussen[0][0], fuss], tag, flach(*seite), None, daten)
+        for q in (0, 1):
+            self.flaeche(k, aussen[q] + [oben[q]], tag, flach(*seite), None, daten)
+            self.flaeche(k, [aussen[q][0], oben[q], fuss], tag, flach(*seite), None, daten)
+
 
 # ================================================================================================================ Blender
 def netz_objekte(netz, sammlung):
@@ -425,6 +471,10 @@ def _raster(netz, felder, info, lage_, W, H, normalen):
                 d["u"][j], d["v"][j] = uvw[:, 0], uvw[:, 1]
                 d["nx"][j], d["ny"][j], d["nz"][j] = nrm
                 d["u0"][j], d["u1"][j], d["v0"][j], d["v1"][j] = min(fu), max(fu), min(fv), max(fv)
+                if "v_teile" in f:                      # gemalte Teilung (Fugen) auf einer ungeteilten Flaeche
+                    g = np.asarray(f["v_teile"], float)
+                    s = np.clip(np.searchsorted(g, uvw[:, 1], "right") - 1, 0, len(g) - 2)
+                    d["v0"][j], d["v1"][j] = g[s], g[s + 1]
                 d["daten"][j] = f["daten"]
                 tag[j] = f["tag"]
                 belegt[j] = True

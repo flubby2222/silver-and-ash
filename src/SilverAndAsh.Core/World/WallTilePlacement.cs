@@ -5,7 +5,8 @@ namespace SilverAndAsh.Core.World;
 /// same seed gives the same pieces, and nothing else of the run moves. Sparse: a room gets at most one piece per
 /// <see cref="FieldsPerPiece"/> wall fields, none twice, with at least one plain field between two. Never beside a door,
 /// behind a teleporter, the well, a chest, stairs or a flame, at a corner that sticks out, or back to back with
-/// another hole in the same block of wall.
+/// another hole in the same block of wall. Behind a prop (issue #1443) only a piece above it: rubble and tombs that reach
+/// the floor stand out into the room, right where the prop leans on the wall.
 /// </summary>
 public static class WallTilePlacement
 {
@@ -20,6 +21,9 @@ public static class WallTilePlacement
 
     /// <summary>A flame closer than this to a wall field keeps it plain, in metres on the ground plane.</summary>
     public const float LightRoom = 1f;
+
+    // From this height above the floor on a piece is clear of the props below it: none is taller than 1.2 m.
+    private const float AboveProps = 2f;
 
     private static readonly RoomSide[] Sides = [RoomSide.North, RoomSide.South, RoomSide.West, RoomSide.East];
 
@@ -58,6 +62,7 @@ public static class WallTilePlacement
                 var fitting = WallTileShape.All
                     .Where(shape => !kinds.Contains(shape.Kind)
                         && shape.FitsHeight(level[x, z].CeilingHeight - level[x, z].FloorHeight)
+                        && (shape.Bottom >= AboveProps || !room.HasPropPlace((x, z)))
                         && (!shape.MiddleOfWall || GoesOn(level, floor, x, z, side)))
                     .ToList();
                 if (fitting.Count == 0)

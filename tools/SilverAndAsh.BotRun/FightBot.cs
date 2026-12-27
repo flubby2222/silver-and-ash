@@ -43,6 +43,11 @@ internal sealed partial class FightBot
 
     private const int SidestepTicks = 40;
 
+    // A prop this near (m, to the edge of the body) in the way is struck when the bot is stuck, for this long at most.
+    private const float BreakReach = 0.3f;
+
+    private const int BreakTicks = 240;
+
     private readonly Dictionary<int, Vector3?> _nearSides = [];
     private readonly Balance _balance;
     private Vector2? _lastStep;
@@ -63,6 +68,8 @@ internal sealed partial class FightBot
     private int _still;
     private int _sidestepLeft;
     private bool _sidestepRight;
+    private Prop? _barrier;
+    private long _breakUntil;
     private int _sinceRepath = RepathEvery;
     private (int X, int Z) _wayGoal;
     private IReadOnlyList<Vector3> _way = [];
@@ -173,8 +180,7 @@ internal sealed partial class FightBot
     // cooldown decides how often it really strikes.
     private PlayerInput Attack(Player player, ITarget target)
     {
-        var body = target.Body;
-        PhotoStudio.Face(player, new Vector3(body.Position.X, body.Position.Y + (body.Height / 2f), body.Position.Z));
+        PhotoStudio.Face(player, FightProps.AimAt(_world.Level, player.EyePosition, target));
         return _isRanged ? PlayerInput.None with { Shoot = _pressed } : PlayerInput.None with { Melee = _pressed };
     }
 
@@ -201,8 +207,7 @@ internal sealed partial class FightBot
             return PlayerInput.None with { Reload = true };
         }
 
-        var body = target.Body;
-        PhotoStudio.Face(player, new Vector3(body.Position.X, body.Position.Y + (body.Height / 2f), body.Position.Z));
+        PhotoStudio.Face(player, FightProps.AimAt(_world.Level, player.EyePosition, target));
         _pressed = !_pressed;
         return PlayerInput.None with { Shoot = _pressed };
     }
@@ -218,7 +223,7 @@ internal sealed partial class FightBot
     private PlayerInput Retreat(Player player, ITarget target, ITarget from, IReadOnlyList<ITarget> seen, bool shoot, bool reload)
     {
         var aimAt = _isRanged ? target : from;
-        PhotoStudio.Face(player, new Vector3(aimAt.Body.Position.X, aimAt.Body.Position.Y + (aimAt.Body.Height / 2f), aimAt.Body.Position.Z));
+        PhotoStudio.Face(player, FightProps.AimAt(_world.Level, player.EyePosition, aimAt));
         var foes = seen.Where(each => DistanceTo(player, each) < PushRange).Select(FoeOf).ToList();
         var here = new Vector2(player.Position.X, player.Position.Z);
         var step = FightRetreat.Choose(here, foes, end => IsFree(player, end), _lastStep, end => Openness(player, end));
@@ -235,9 +240,12 @@ internal sealed partial class FightBot
     private static Foe FoeOf(ITarget enemy) =>
         new(new Vector2(enemy.Body.Position.X, enemy.Body.Position.Z), enemy.Body.Radius, null);
 
-    // Free for the retreat: a straight way to the point, no wall, no step up.
-    private bool IsFree(Player player, Vector2 end) =>
-        IsFreeWay(_world.Level, player.Position, new Vector3(end.X, player.Position.Y, end.Y));
+    // Free for the retreat: a straight way to the point, no wall, no step up, no prop.
+    private bool IsFree(Player player, Vector2 end)
+    {
+        var to = new Vector3(end.X, player.Position.Y, end.Y);
+        return IsFreeWay(_world.Level, player.Position, to) && FightProps.LetPass(_world.Level, player.Position, to);
+    }
 
     // The check looks at the corners of a square round the body, which reach farther than the round body: beside the
     // corner of a wall it would fail where the player stands, and every way with it. Then the square inside the body
@@ -275,12 +283,31 @@ internal sealed partial class FightBot
     // Walks towards a point: the first point of the way to it, with the view turned that way.
     private PlayerInput WalkTo(Vector3 point)
     {
+        if (BreakThrough() is { } strike)
+        {
+            return strike;
+        }
+
         _play.Face(NextPoint(point));
         return Walk();
     }
 
+    // Strikes (a tap each other tick) at the prop the bot got stuck at until it breaks (or for BreakTicks); null without one.
+    private PlayerInput? BreakThrough()
+    {
+        if (_barrier is not { } prop || _world.Ticks >= _breakUntil || !_world.Level.Props.Contains(prop))
+        {
+            _barrier = null;
+            return null;
+        }
+
+        PhotoStudio.Face(_world.Player, new Vector3(prop.Centre.X, (prop.Foot + prop.Top) / 2f, prop.Centre.Y));
+        return PlayerInput.None with { Melee = _world.Ticks % 2 == 0 };
+    }
+
     // Forward - with a sidestep when the bot has stood in one place while walking: the way finder knows walls, not the
-    // things that stand in a room (a pedestal, a chest). The sidestep changes side every time.
+    // things that stand in a room (a pedestal, a chest). The sidestep changes side every time. A prop that can be broken
+    // is struck instead (issue #1443).
     private PlayerInput Walk()
     {
         var at = _world.Player.Position;
@@ -289,6 +316,8 @@ internal sealed partial class FightBot
         if (_still >= StillTicks)
         {
             _still = 0;
+            _barrier = FightProps.BreakableInTheWay(_world.Level, at, at + _world.Player.View.FlatForward, BreakReach);
+            _breakUntil = _world.Ticks + BreakTicks;
             _sidestepLeft = SidestepTicks;
             _sidestepRight = !_sidestepRight;
         }
@@ -317,12 +346,14 @@ internal sealed partial class FightBot
         }
 
         _sinceRepath++;
-        while (_way.Count > 1 && Play.Distance(_world.Player.Position, _way[0]) < WaypointReach)
+        var at = _world.Player.Position;
+        while (_way.Count > 1
+            && (Play.Distance(at, _way[0]) < WaypointReach || FightProps.Fill(level, Flat(_way[0]), at.Y)))
         {
             _way = [.. _way.Skip(1)];
         }
 
-        return _way[0];
+        return FightProps.Around(level, at, _way[0]);
     }
 
     // The way on: the stairs once Gorm is down, otherwise the next door on the way to the boss room.

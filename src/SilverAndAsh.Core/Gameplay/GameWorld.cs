@@ -165,6 +165,7 @@ public sealed partial class GameWorld
         _safeCells = WorldBuilder.SafeCells(_roomPlan, _doorPlan);
         _enemyLevel = WithSafeRoomsWalled();
         _rooms = WorldBuilder.Rooms(_roomPlan, _doorPlan);
+        PlanProps(seed);
         _roomOfCell = WorldBuilder.RoomOfCell(_rooms);
         _asleep = WorldBuilder.Settle(Enemies, _roomOfCell, _rooms, Level);
         Music = new WorldMusic(Balance.Music, Ticks);
@@ -304,7 +305,8 @@ public sealed partial class GameWorld
 
     /// <summary>
     /// The level as it was built, all doors open - for drawing - except unbroken cracked walls, which are drawn as
-    /// wall. A new object once a wall breaks (so the picture is rebuilt). <see cref="Level"/> is what blocks.
+    /// wall. A new object for every change: a wall or column that breaks, a prop that breaks, falls or lands. Whether the
+    /// picture needs new meshes for it says <c>DrawnLevel</c>. <see cref="Level"/> is what blocks.
     /// </summary>
     public Level LevelAsBuilt { get; private set; }
 
@@ -601,6 +603,9 @@ public sealed partial class GameWorld
         ChangeStandingLevel(_standingLevel.WithProps(_standingLevel.Props.Where(other => other != prop)));
         return true;
     }
+
+    // Puts a fallen prop back into the level everybody plays in (issue #1443).
+    private void PlaceProp(Prop prop) => ChangeStandingLevel(_standingLevel.WithProps([.. _standingLevel.Props, prop]));
 
     // Always made from the present one, never from the level as it began: what is gone stays gone.
     private void ChangeStandingLevel(Level level)
