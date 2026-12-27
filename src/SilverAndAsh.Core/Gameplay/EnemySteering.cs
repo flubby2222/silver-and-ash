@@ -69,6 +69,8 @@ internal sealed class EnemySteering
     private int _unfittedTicksLeft;
     private bool _waitsForFittedWay;
 
+    private readonly Prowling _prowling;
+
     /// <summary>
     /// Steering for a body of <paramref name="radius"/> and <paramref name="height"/> that falls with
     /// <paramref name="gravity"/>, searches its way anew every <paramref name="repathTicks"/> and gets over steps of
@@ -84,6 +86,7 @@ internal sealed class EnemySteering
         _repathTicks = repathTicks;
         _stepHeight = stepHeight;
         _near = near ?? radius + BodySizes.Player.Radius + 0.1f;
+        _prowling = new Prowling(radius, height, stepHeight);
     }
 
     /// <summary>Its searches for ways that fit its body. A world lets all its enemies share theirs and take turns.</summary>
@@ -463,6 +466,15 @@ internal sealed class EnemySteering
         _followsFittedWay = false;
         _waitsForFittedWay = false;
     }
+
+    /// <summary>
+    /// The flat velocity of an enemy on the floor that waits for its turn to attack <paramref name="player"/>
+    /// (<see cref="Prowling"/>). It stays where it needs not go round anything (<see cref="MustGoRoundTo"/>, in
+    /// <paramref name="level"/>, <paramref name="eye"/> as in there): it could strike from there once it may.
+    /// </summary>
+    public Vector3 Prowl(
+        Level ways, Level level, Vector3 position, Vector3 eye, Vector3 velocity, Player player, ProwlRound round, IReadOnlyList<CylinderBody> obstacles, int id) =>
+        _prowling.Next(ways, position, velocity, round, obstacles, id, place => !MustGoRoundTo(level, place, eye + (place - position), player));
 
     /// <summary>
     /// One tick of walking on the floor with <paramref name="flatVelocity"/> (zero: standing), with the same collision

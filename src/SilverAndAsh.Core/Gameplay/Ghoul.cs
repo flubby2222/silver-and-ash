@@ -47,6 +47,7 @@ public sealed class Ghoul : IEnemy
     private bool _alerted;
     private Player? _target;
     private Level? _paths;
+    private AttackTurns? _turns;
 
     /// <summary>
     /// Creates a ghoul at <paramref name="position"/> (centre of its feet), looking along <paramref name="facing"/>,
@@ -188,6 +189,11 @@ public sealed class Ghoul : IEnemy
     void IEnemy.PlaceAt(Vector3 position) => PlaceAt(position);
 
     bool IEnemy.HasNoticed(Player player) => ReferenceEquals(_target, player) || (_alerted && _target is null);
+
+    void IEnemy.TakeTurns(AttackTurns turns) => _turns = turns;
+
+    // A push holds its wind-up up for as long as it lasts.
+    int? IEnemy.TicksToImpact => IsAnnouncingBlow ? _stateTicksLeft + Knockback.TicksLeft : null;
 
     bool IEnemy.IsHidden => Emergence.IsHidden;
 
@@ -344,7 +350,15 @@ public sealed class Ghoul : IEnemy
                     break;
                 }
 
-                if (InReach(target) && !_steering.MustGoRoundTo(level, Position, Eye, target))
+                if (!InReach(target) || _steering.MustGoRoundTo(level, Position, Eye, target))
+                {
+                    Crawl(level, target, obstacles);
+                }
+                else if (_turns?.TryTake(this, [target], _windUpTicks) == false)
+                {
+                    AwaitTurn(level, target, obstacles);
+                }
+                else
                 {
                     // Commit to a direction: the blow goes where it faces now. Stepping aside or away helps.
                     FaceTowards(target.Position);
@@ -352,10 +366,6 @@ public sealed class Ghoul : IEnemy
                     _stateTicksLeft = _windUpTicks;
                     events.Add(new GhoulWindUp(Id) { Place = Position });
                     Stand(level, obstacles);
-                }
-                else
-                {
-                    Crawl(level, target, obstacles);
                 }
 
                 break;
@@ -466,6 +476,15 @@ public sealed class Ghoul : IEnemy
 
         FaceTowards(_steering.PastSolids(level, Position, point));
         Move(level, Facing * (_ghoul.Speed * GraveChill.Pace(Status, _chill)), obstacles);
+    }
+
+    /// <summary>Another attack is on its way to the target (issue #1403): it stays in reach, looks at the target and prowls round it.</summary>
+    private void AwaitTurn(Level level, Player target, IReadOnlyList<CylinderBody> obstacles)
+    {
+        FaceTowards(target.Position);
+        var speed = _ghoul.Speed * _turns!.WaitPace * GraveChill.Pace(Status, _chill);
+        var round = new ProwlRound(target.Position, _attackReach, speed, _turns.WaitSideTicks);
+        Move(level, _steering.Prowl(WaysIn(level), level, Position, Eye, Velocity, target, round, obstacles, Id), obstacles);
     }
 
     private void Stand(Level level, IReadOnlyList<CylinderBody> obstacles) => Move(level, Vector3.Zero, obstacles);

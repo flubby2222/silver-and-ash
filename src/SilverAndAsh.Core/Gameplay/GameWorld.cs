@@ -36,6 +36,7 @@ public sealed partial class GameWorld
     private readonly List<Bat> _bats;
     private readonly List<CryptWarden> _wardens;
     private readonly Gorm? _gorm;
+    private readonly AttackTurns _turns;
     private bool _gormLootDropped;
     private Stairs? _stairs;
     private readonly List<Projectile> _projectiles = [];
@@ -169,6 +170,14 @@ public sealed partial class GameWorld
         PlanProps(seed);
         _roomOfCell = WorldBuilder.RoomOfCell(_rooms);
         _asleep = WorldBuilder.Settle(Enemies, _roomOfCell, _rooms, Level);
+
+        // Issue #1403: whoever attacks a player asks here first.
+        _turns = new AttackTurns(Balance.AttackTurns);
+        foreach (var enemy in Enemies)
+        {
+            enemy.TakeTurns(_turns);
+        }
+
         Music = new WorldMusic(Balance.Music, Ticks);
     }
 
@@ -671,6 +680,7 @@ public sealed partial class GameWorld
         UseTheWorld(Player, input);
         StrikeAndShoot(Player);
         LandCounters();
+        _turns.Begin(Ticks);
         TickDummies();
         FittedWays.BeginTick();
         TickGhouls();
