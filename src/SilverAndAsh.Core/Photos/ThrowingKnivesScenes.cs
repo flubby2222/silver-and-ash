@@ -152,6 +152,20 @@ internal static class ThrowingKnivesScenes
                 };
             });
 
+    // The clip of the early reload: R in the worst tick - the hand on its way down for the next knife - and right after the throw.
+    private static readonly int[] EarlyThrows = [40, 230];
+    private static readonly int[] EarlyReloads = [60, 236];
+    private const int EarlyEnd = 390;
+
+    /// <summary>The clip of a reload pressed right after a throw (issue #1459): the new knives come only when the hand is out of sight.</summary>
+    public static MotionScene EarlyReload() =>
+        new("knives-early-reload", "The hand with the throwing knives: a throw and R a third of a second later, then a throw and R at once: no knife appears in the picture (issue #1459).",
+            studio => new PhotoSetup(KnivesInHand(studio.Arena('D', DummyMetres)))
+            {
+                Ticks = EarlyEnd,
+                Input = tick => PlayerInput.None with { Shoot = EarlyThrows.Contains(tick), Reload = EarlyReloads.Contains(tick) },
+            });
+
     private static PhotoSetup StraightAt(PhotoStudio studio, int metres)
     {
         var world = KnivesInHand(studio.Arena('D', metres));

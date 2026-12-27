@@ -17,8 +17,14 @@ public static class KnifeHandMotion
     /// <summary>The ticks of the throw's table; the wait of balance.json is stretched over them.</summary>
     public const float WaitTicks = 60f;
 
-    /// <summary>From this tick of the wait on the next knife is held between thumb and forefinger: the hand is down.</summary>
-    public const float NextKnifeAt = 25f;
+    /// <summary>
+    /// From this tick of the wait on the next knife is held between thumb and forefinger. From here to tick 25 all three knives
+    /// are below the picture; the span is wide enough for the two ticks a step has with consecrated ammunition.
+    /// </summary>
+    public const float NextKnifeAt = 23.5f;
+
+    /// <summary>In this tick no knife is in the picture: here the hand waits for a reload pressed early (<see cref="KnifeHandClock"/>).</summary>
+    internal const float HiddenAt = 24f;
 
     /// <summary>
     /// The share of a reload at which the hand is down out of the picture and takes the new knives. From here on hand and
@@ -168,7 +174,7 @@ public static class KnifeHandMotion
         return before * after <= 0f ? 0f : 2f * before * after / (before + after);
     }
 
-    private static float Smooth(float u)
+    internal static float Smooth(float u)
     {
         u = Math.Clamp(u, 0f, 1f);
         return u * u * (3f - (2f * u));

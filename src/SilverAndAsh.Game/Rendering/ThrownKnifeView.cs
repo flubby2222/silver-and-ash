@@ -48,7 +48,8 @@ internal sealed class ThrownKnifeView(TexturedModel? knife)
     public void DrawTrails(LevelShader shader, float alpha) => FlightTrailView.Draw(shader, _trails, alpha);
 
     /// <summary>Draws every knife. <paramref name="alpha"/> blends between the last two ticks. Call between BeginFigures and EndFigures,
-    /// after the figures: a knife in a trembling enemy moves with it (<paramref name="offsetOf"/>, issue #1529). A knife just thrown begins in the hand: <paramref name="inHand"/> gives the knife there for a player
+    /// after the figures: a knife in a trembling enemy moves with it (<paramref name="offsetOf"/>, issue #1529). A knife just
+    /// thrown begins in the hand: <paramref name="inHand"/> gives the knife there for a player
     /// (<see cref="IWeaponView.KnifeInHand"/>), <paramref name="eye"/> is the camera's position.</summary>
     public void Draw(IReadOnlyList<ThrownKnife> flying, IReadOnlyList<StuckKnife> stuck, float alpha, Func<int, Vector3> offsetOf, Func<int, Matrix4x4?> inHand, Vector3 eye)
     {

@@ -8,7 +8,7 @@ namespace SilverAndAsh.Core.Presentation;
 /// weapon view): the soft movements of both hands - a slow, gentle bob while walking, hands that trail behind when looking
 /// around or walking sideways ("weapon sway"), a dip with the landing nod - and the clocks of the weapons' own movements
 /// (the swing and wind-up of the melee weapon, the kick of the pistol and the crossbow, the kick of the long weapons, the
-/// reload, the knife throw). The game calls <see cref="OnEvent"/> for every event of a tick and <see cref="Step"/> once a
+/// reload and the throw of the knives). The game calls <see cref="OnEvent"/> for every event of a tick and <see cref="Step"/> once a
 /// frame with the frame's real time, and draws the weapons with these values; the tests drive it the same way, tick by tick.
 /// The flash, the muzzle blast and the smoke are effects of the picture and stay in the game.
 /// </summary>
@@ -47,6 +47,7 @@ public sealed class HandsMotion
     private readonly WhipStrike _whip = new();
     private readonly WhipCharge _whipCharge = new();      // the whip's loop while charging (issue #983)
     private readonly WhipLash _whipLash = new();
+    private readonly KnifeHandClock _knives = new();      // the throw and the reload of the knives (issue #1459)
     private bool _knifeThrown;      // the wait of the knives in the hand comes from a throw of this hand (issue #1459)
     private float _recoil = 1f;     // 0 = shot fired, 1 = settled
     private float _bobPhase;
@@ -100,10 +101,13 @@ public sealed class HandsMotion
     public float ReloadWeight => _reload.Weight;
 
     /// <summary>
-    /// The tick of the knife hand's table (issue #1459, see <see cref="KnifeHandMotion.TickOf"/>): the wait after the last
-    /// throw, <see cref="KnifeHandMotion.WaitTicks"/> when the hand is at rest.
+    /// The tick of the knife hand's table (issue #1459, see <see cref="KnifeHandClock.Tick"/>), as of the last <see cref="Step"/>:
+    /// the wait after the last throw, <see cref="KnifeHandMotion.WaitTicks"/> when the hand is at rest.
     /// </summary>
-    public float KnifeTick => KnifeHandMotion.TickOf(WaitProgress, _knifeThrown);
+    public float KnifeTick => _knives.Tick;
+
+    /// <summary>The posture of the hand with the throwing knives: the throw and the reload, as of the last <see cref="Step"/>.</summary>
+    public KnifeHandRow KnifeRow => KnifeHandMotion.Posture(Magazine.Rounds, KnifeTick, ReloadProgress, _knives.ReloadWeight);
 
     /// <summary>The kick of the pistol and the crossbow: 1 at the shot, easing back to 0.</summary>
     public float Kick => 1f - EaseOut(_recoil);
@@ -184,7 +188,7 @@ public sealed class HandsMotion
     /// </summary>
     public KnifeHandPicture Knives(Rig hand) => KnifeHandPose.Place(
         hand,
-        KnifeHandMotion.Posture(Magazine.Rounds, KnifeTick, ReloadProgress, ReloadWeight),
+        KnifeRow,
         KnifeHandMotion.Stock(Magazine, KnifeTick));
 
     /// <summary>
@@ -215,11 +219,13 @@ public sealed class HandsMotion
             case ReloadFinished finished when finished.PlayerId == PlayerId:
                 // The reload ran to its end: the click was the last of it, nothing to fade out.
                 _reload.Reset();
+                _knives.Reset();
                 break;
             case ShotFired shot when shot.PlayerId == PlayerId:
                 _recoil = 0f;
                 _longRecoil.Fire(shot.Weapon);
                 _knifeThrown = shot.Weapon == WeaponKind.ThrowingKnives;
+                _knives.Throw();
                 break;
         }
     }
@@ -245,6 +251,14 @@ public sealed class HandsMotion
         _reload.Step(Ranged, magazine is { IsReloading: true }, magazine.ReloadProgress, frameSeconds);
         _knifeThrown &= Ranged == WeaponKind.ThrowingKnives;   // put away: the wait after it starts anew, without a throw
         WaitProgress = player.Ranged.Cooldown.IsReady ? 1f : 1f - player.Ranged.Cooldown.RemainingFraction;
+        if (Ranged == WeaponKind.ThrowingKnives)
+        {
+            _knives.Step(KnifeHandMotion.TickOf(WaitProgress, _knifeThrown), magazine, ReloadWeight, frameSeconds);
+        }
+        else
+        {
+            _knives.Reset();
+        }
 
         // Bob only while walking on the ground; fades in and out instead of switching on and off.
         var walking = player.IsGrounded ? Math.Clamp(player.HorizontalSpeed / player.CurrentWalkSpeed, 0f, 1f) : 0f;

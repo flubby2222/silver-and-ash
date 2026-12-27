@@ -129,6 +129,183 @@ public class KnifeHandTests
         Assert.Equal(3, changes);
     }
 
+    // ---- R, another weapon, a blow or a dash in any tick after a throw (review of PR 1739) -----------------------------
+
+    /// <summary>The usual wait and reload, with consecrated ammunition (a shorter wait) and with the Quickdraw Holster (a shorter reload).</summary>
+    public static TheoryData<int, bool, bool> Throws
+    {
+        get
+        {
+            var data = new TheoryData<int, bool, bool>();
+            for (var thrown = 1; thrown <= ThrowingKnivesPose.Count; thrown++)
+            {
+                data.Add(thrown, false, false);
+                data.Add(thrown, true, false);
+                data.Add(thrown, false, true);
+                data.Add(thrown, true, true);
+            }
+
+            return data;
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Throws))]
+    public void R_in_any_tick_after_a_throw_lets_no_knife_appear_vanish_or_jump_in_the_picture(int thrown, bool consecrated, bool holster)
+    {
+        var fastest = FastestStep(consecrated);
+        for (var wait = 1; wait <= WaitTicks + 1; wait++)
+        {
+            var (frames, last) = AfterThrows(thrown, consecrated, holster, (tick, world) => PlayerInput.None with { Reload = tick == wait }, wait + ReloadTicks + 5);
+            var when = $"R {wait} ticks after throw {thrown}";
+
+            AssertKnivesChangeOutOfSight(frames, fastest, when);
+            Assert.All(frames, frame => Assert.True(frame.Picture.Stock.Count == frame.Hud, $"{when}, {frame}: the hand shows {frame.Picture.Stock}"));
+            Assert.Contains(frames.Skip(last), frame => frame.Reloading);
+            Assert.Equal(new KnifeStock(true, 2), frames[^1].Picture.Stock);
+            Assert.Equal(KnifeHandMotion.Rest, frames[^1].Row);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Throws))]
+    public void Another_weapon_in_any_tick_after_a_throw_lets_no_knife_appear_vanish_or_jump_in_the_picture(int thrown, bool consecrated, bool holster)
+    {
+        var fastest = FastestStep(consecrated);
+
+        // Away in every tick of the wait and back, at once or later, with and without R as soon as the knives are drawn.
+        for (var away = 1; away <= WaitTicks + 1; away++)
+        {
+            foreach (var (back, reload) in new[] { (1, false), (1, true), (17, false), (17, true) })
+            {
+                var (frames, _) = AfterThrows(thrown, consecrated, holster, (tick, world) => PlayerInput.None with
+                {
+                    SelectSlot = tick == away ? 1 : tick == away + back ? 0 : null,
+                    Reload = reload && tick == away + back + 1,
+                }, away + back + WaitTicks + 5);
+
+                AssertKnivesChangeOutOfSight(frames, fastest, $"away {away} ticks after throw {thrown}, back {back} later{(reload ? ", R" : "")}");
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Throws))]
+    public void A_blow_of_the_other_hand_in_any_tick_after_a_throw_changes_nothing_of_the_knives(int thrown, bool consecrated, bool holster)
+    {
+        var (without, _) = AfterThrows(thrown, consecrated, holster, (tick, world) => PlayerInput.None, WaitTicks + 30);
+        AssertKnivesChangeOutOfSight(without, FastestStep(consecrated), $"after throw {thrown}");
+        for (var blow = 1; blow <= WaitTicks + 1; blow++)
+        {
+            var swung = false;
+            var (frames, _) = AfterThrows(thrown, consecrated, holster, (tick, world) =>
+            {
+                swung |= world.Events.OfType<MeleeSwung>().Any();
+                return PlayerInput.None with { Melee = tick == blow };
+            }, WaitTicks + 30);
+
+            Assert.True(swung, $"The test needs a blow at tick {blow}.");
+            Assert.Equal(without.Select(frame => (frame.Row, frame.Picture)), frames.Select(frame => (frame.Row, frame.Picture)));
+        }
+    }
+
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(2, false)]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    public void A_dodge_that_breaks_off_an_early_reload_before_the_new_knives_come_lets_the_hand_come_up_without_a_jump(int thrown, bool holster)
+    {
+        // Coming up it catches up with the wait: at most as fast as with consecrated ammunition.
+        var fastest = FastestStep(consecrated: true);
+        var before = ReloadTicks * KnifeHandMotion.RefilledAt * (holster ? 1f - Balance.Default.QuickdrawHolsterReload : 1f);
+        var broken = 0;
+        for (var wait = 1; wait <= WaitTicks; wait += 3)
+        {
+            for (var dodge = 1; dodge < before; dodge += 3)
+            {
+                var (frames, last) = AfterThrows(thrown, false, holster, (tick, world) => PlayerInput.None with
+                {
+                    Reload = tick == wait,
+                    Dash = tick == wait + dodge,
+                }, wait + dodge + WaitTicks + 10);
+
+                broken += frames[last + wait].Reloading && !frames[last + wait + dodge].Reloading ? 1 : 0;
+                AssertKnivesChangeOutOfSight(frames, fastest, $"R {wait} ticks after throw {thrown}, dodge {dodge} later");
+                Assert.Equal(KnifeHandMotion.Rest, frames[^1].Row);
+                Assert.Equal(ThrowingKnivesPose.Count - thrown, frames[^1].Picture.Stock.Count);
+            }
+        }
+
+        Assert.True(broken > 100, $"The test needs the dodge to break the reload off: {broken}");
+    }
+
+    // The knives thrown one after the other as soon as they are ready; ticks counted from the last throw go to `then`.
+    private static (List<Frame> Frames, int Last) AfterThrows(int thrown, bool consecrated, bool holster, Func<int, GameWorld, PlayerInput> then, int ticks)
+    {
+        var world = World(consecrated: consecrated);
+        if (holster)
+        {
+            world.Player.Take(ItemKind.QuickdrawHolster);
+        }
+
+        var wait = consecrated ? (int)MathF.Round(WaitTicks / Balance.Default.ConsecratedAmmo.FireRateMultiplier) : WaitTicks;
+        var last = 1 + ((thrown - 1) * (wait + 1));
+        var frames = Play(world, tick => tick > last ? then(tick - last, world) : PlayerInput.None with { Shoot = (tick - 1) % (wait + 1) == 0 && tick > 0 }, last + ticks).ToList();
+        Assert.Equal(thrown, frames.Take(last + 1).Count(frame => frame.Fired));
+        return (frames, last);
+    }
+
+    // The farthest a corner of a knife in the picture goes from one tick to the next in a throw and the wait after it, in
+    // pixels of a 480 pixel high picture: as the hand comes up with the next knife. Nothing else may be faster.
+    private static float FastestStep(bool consecrated)
+    {
+        var (frames, _) = AfterThrows(1, consecrated, false, (tick, world) => PlayerInput.None, WaitTicks + 5);
+        return frames.Zip(frames.Skip(1)).Where(pair => !pair.Second.Fired).Max(pair => Enumerable.Range(0, ThrowingKnivesPose.Count).Max(index => Step(pair.First, pair.Second, index)));
+    }
+
+    // 0 for a knife that is not in the picture in both ticks.
+    private static float Step(Frame before, Frame now, int index) =>
+        before.Picture.Stock.Shows(index) && now.Picture.Stock.Shows(index)
+            && MathF.Max(PixelsAboveTheEdge(before.Picture.Knife(index)), PixelsAboveTheEdge(now.Picture.Knife(index))) > 0f
+            ? Knife.Corners.Max(corner => (Pixel(corner, now.Picture.Knife(index)) - Pixel(corner, before.Picture.Knife(index))).Length())
+            : 0f;
+
+    // A knife that appears lies under the picture's edge in its first tick, one that vanishes in its last, and none jumps.
+    private static void AssertKnivesChangeOutOfSight(IReadOnlyList<Frame> frames, float fastest, string when)
+    {
+        foreach (var (before, now) in frames.Zip(frames.Skip(1)))
+        {
+            // Out of the hand a knife goes in sight: that is the throw. Another weapon takes all of them away.
+            if (now.Fired || !now.Drawn || !before.Drawn)
+            {
+                continue;
+            }
+
+            for (var index = 0; index < ThrowingKnivesPose.Count; index++)
+            {
+                var (was, stands) = (before.Picture.Stock.Shows(index), now.Picture.Stock.Shows(index));
+                if (was != stands)
+                {
+                    var above = PixelsAboveTheEdge((stands ? now : before).Picture.Knife(index));
+                    Assert.True(above < 0f, $"{when}, {now}: knife {index} {(stands ? "appears" : "vanishes")} {above:0} px above the picture's edge");
+                }
+
+                var step = Step(before, now, index);
+                Assert.True(step <= fastest + 0.5f, $"{when}, {now}: knife {index} jumps {step:0} px, the throw itself {fastest:0}");
+            }
+        }
+    }
+
+    private static float PixelsAboveTheEdge(Matrix4x4 knife) => Knife.Corners.Max(corner => Pixel(corner, knife).Y) + 240f;
+
+    // From the middle of the picture, y up.
+    private static Vector2 Pixel(Vector3 corner, Matrix4x4 pose)
+    {
+        var seen = Vector3.Transform(corner, pose);
+        return new Vector2(seen.X, seen.Y) / seen.Z * (240f / WeaponPoseTests.HalfHeight);
+    }
+
     // ---- the throw follows the wait --------------------------------------------------------------------------------
 
     [Fact]
@@ -144,6 +321,19 @@ public class KnifeHandTests
         // Out of the wrist: forward and open in the follow-through, then down.
         Assert.True(frames[7].Row.ForwardDegrees > 35f && frames[7].Row.Open > 1.9f, $"{frames[7].Row}");
         Assert.True(frames[27].Row.Shift.Y < -0.09f, $"{frames[27].Row}");
+    }
+
+    [Fact]
+    public void After_the_last_knife_the_hand_sinks_and_stays_open_and_empty()
+    {
+        var (frames, last) = AfterThrows(ThrowingKnivesPose.Count, false, false, (tick, world) => PlayerInput.None, WaitTicks + 10);
+        var empty = frames[^1];
+
+        Assert.Equal(new KnifeStock(false, 0), empty.Picture.Stock);
+        Assert.True(empty.Row.Shift.Y < KnifeHandMotion.Rest.Shift.Y, $"{empty.Row}");
+        Assert.True(empty.Row.Open > 0.9f, $"{empty.Row}");
+        Assert.All(frames.Skip(last + (WaitTicks / 2) + 2), frame => Assert.Equal(empty.Row.Open, frame.Row.Open, 2));
+        Assert.Equal(KnifeHandMotion.Empty, empty.Row);
     }
 
     [Fact]
@@ -443,7 +633,7 @@ public class KnifeHandTests
             }
 
             hands.Step(SimulationClock.SecondsPerTick, world.Player);
-            var row = KnifeHandMotion.Posture(hands.Magazine.Rounds, hands.KnifeTick, hands.ReloadProgress, hands.ReloadWeight);
+            var row = hands.KnifeRow;
             var hud = HudReadout.Of(world, world.Player).Weapons.Single(weapon => weapon.Kind == WeaponKind.ThrowingKnives);
             yield return new Frame(
                 tick, hands.Ranged == WeaponKind.ThrowingKnives, world.Events.OfType<ShotFired>().Any(), world.Player.Ranged.Cooldown.IsReady,

@@ -6,8 +6,9 @@ namespace SilverAndAsh.Core.Presentation;
 /// <summary>
 /// A thrown knife begins where the hand held it (issue #1459): in the picture it leaves the fingers at the same place, the
 /// same size and in the same turn, and goes over into its own flight (<see cref="ThrowingKnivesPose.Flying"/>): onto its
-/// line before the trail behind it can be seen, into its turn on the first metres - always before the run out of the hand ends (<see cref="TrailHead.Beside"/>), so it arrives where it
-/// really hits, without a step to the side. Kept by a view; no game state.
+/// line before the trail behind it can be seen, into its turn on the first metres - always before the run out of the hand
+/// ends (<see cref="TrailHead.Beside"/>), so it arrives where it really hits, without a step to the side. Kept by a view;
+/// no game state.
 /// </summary>
 public sealed class KnivesFromHand
 {
@@ -23,7 +24,8 @@ public sealed class KnivesFromHand
     /// <summary>
     /// The knife as it is drawn, from its file into the world. <paramref name="head"/> is where it is on its way,
     /// <paramref name="held"/> the knife as the hand of its thrower holds it at rest (from its file into the world, as it
-    /// is drawn) and <paramref name="eye"/> the eyes that see it - read when the knife is first drawn; null if that hand is not in the picture.
+    /// is drawn) and <paramref name="eye"/> the eyes that see it - read when the knife is first drawn; null if that hand is
+    /// not in the picture.
     /// </summary>
     public Matrix4x4 Place(ThrownKnife knife, TrailHead head, Matrix4x4? held, Vector3 eye)
     {
