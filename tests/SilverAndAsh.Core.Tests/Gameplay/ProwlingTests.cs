@@ -126,6 +126,32 @@ public class ProwlingTests
         Assert.InRange(walked, 1, 2 * Second);
     }
 
+    [Fact]
+    public void One_that_gets_nowhere_gives_up_after_a_quarter_second_and_tries_again_after_its_time_on_a_side()
+    {
+        // The other way round is taken, and something it does not know holds it up on its own.
+        var prowling = New();
+        var taken = Neighbour(-Side(Beside, Next(New(), Beside, Vector3.Zero)), 0.05f);
+        var walks = Enumerable.Range(0, 6 * Second).Select(_ => Next(prowling, Beside, Vector3.Zero, taken) != Vector3.Zero).ToList();
+
+        var heldUp = SimulationClock.SecondsToTicks(0.25f);
+        var round = Enumerable.Repeat(true, heldUp).Concat(Enumerable.Repeat(false, SideTicks)).ToList();
+        Assert.Equal(round.Concat(round), walks.Take(2 * round.Count));
+    }
+
+    [Theory]
+    [InlineData(-1f, true)]
+    [InlineData(-0.9f, false)]
+    [InlineData(0.9f, false)]
+    [InlineData(1f, true)]
+    public void One_on_a_ledge_a_whole_body_higher_or_lower_is_not_in_the_way(float bodiesUp, bool walks)
+    {
+        var up = new Vector3(0f, bodiesUp * BodySizes.Ghoul.Height, 0f);
+        CylinderBody[] others = [.. new[] { 1f, -1f }.Select(side => Neighbour(side, 0.05f)).Select(each => each with { Position = each.Position + up })];
+
+        Assert.Equal(walks, Next(New(), Beside, Vector3.Zero, others) != Vector3.Zero);
+    }
+
     // ----- The value -----
 
     [Fact]
