@@ -264,6 +264,77 @@ public class BatMirrorsTests
         Assert.InRange(longest, LongestTurn, 4 * LongestTurn);
     }
 
+    // The places are for a player where they stood. After a few steps it looks for new ones, but not before a search of a way
+    // is due again: looking anew with every step, it would change its goal all the time. It hangs where it is, so that
+    // every place it tries takes its whole time and the ticks show how many it tried from when on.
+    [Fact]
+    public void Once_the_player_has_walked_on_it_looks_for_new_places()
+    {
+        const int Steps = 14;
+        var world = NarrowHall.World(1, AmongTheMirrors, new Vector3(-1.6f, 2.2f, 3.2f), HangingStill);
+        var bat = world.Bats[0];
+        for (var tick = 0; tick < 2 * LongestTurn && !bat.SeeksWayIn; tick++)
+        {
+            world.Tick(PlayerInput.None);
+        }
+
+        Assert.True(bat.SeeksWayIn, "It never set off - the test proves nothing.");
+        var stood = world.Player.Position;
+        var sought = 0;
+        while (bat.SeeksWayIn && sought < 10 * LongestTurn)
+        {
+            world.Tick(sought < Steps ? new PlayerInput(new Vector2(0f, 1f), Vector2.Zero, false) : PlayerInput.None);
+            sought++;
+        }
+
+        var walked = EnemySteering.FlatDistance(world.Player.Position, stood);
+        Assert.InRange(walked, 0.6f, 1.2f);
+        var places = BatDive.PlacesFor(
+            world.Level, bat.Position, world.Player, Lasting.Bat.DiveSpeed * SimulationClock.SecondsPerTick, Lasting.Bat.SightRange, Lasting.Bat.CircleHeightMin);
+        Assert.Equal(SimulationClock.SecondsToTicks(Lasting.Bat.RepathTime) + (places.Count * LongestTurn), sought);
+    }
+
+    // The mirrors stand in the doorway between two halves of a room, and every place to dive from is on the other side:
+    // the map with the closed teleporter knows no way there, so it flies through between the mirrors.
+    [Theory]
+    [InlineData(24, -1f, 0f, -1.76f, 0.62f, 3.77f, 1.84f)]
+    [InlineData(37, 0.7071068f, 0.7071068f, -1.41f, 0.24f, 2.15f, -0.37f)]
+    public void Through_the_mirrors_in_a_doorway_it_gets_to_a_place_behind_them(
+        int seed, float frontX, float frontZ, float playerX, float playerZ, float batX, float batZ)
+    {
+        var doorway = new Place(
+            5, 3, new Vector2(frontX, frontZ),
+            "###########",
+            "#...###...#",
+            "#...###...#",
+            "P.........#",
+            "#...###...#",
+            "#...###...#",
+            "###########");
+
+        var world = doorway.World(seed, new Vector3(playerX, 0f, playerZ), new Vector3(batX, 2.2f, batZ));
+
+        Assert.True(BitesWithin(world, 12 * Second), $"Never bit the player, ends at {doorway.From(world.Bats[0].Position)}.");
+    }
+
+    // It rises straight up after a bite and may fly to a place above the player: from there every way out is as good.
+    [Fact]
+    public void Right_above_the_player_it_flies_out_onto_its_circle()
+    {
+        var level = LevelParser.Parse("#########\n#.......#\n#.......#\n#...P...#\n#.......#\n#.......#\n#########");
+        var world = new GameWorld(level.WithEnemies([], [(4, 5)]), 1, Lasting);
+        var bat = world.Bats[0];
+        bat.PlaceAt(world.Player.Position + new Vector3(0f, 2.2f, 0f));
+        bat.TakeDamage(1, []);
+
+        for (var tick = 0; tick < 2 * Second; tick++)
+        {
+            world.Tick(PlayerInput.None);
+        }
+
+        Assert.InRange(EnemySteering.FlatDistance(bat.Position, world.Player.Position), 3f, bat.CircleRadius + 0.5f);
+    }
+
     // Its walls are only for the search of a way. The player's start cannot be one, a level like that cannot be built.
     [Fact]
     public void A_teleporter_on_the_players_start_does_not_break_the_tick()
