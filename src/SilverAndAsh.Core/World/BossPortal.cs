@@ -69,8 +69,9 @@ public static class BossPortalShape
 
     // The four runs (Läufe) of the stepped jambs, from the wall face inwards: each from this depth (metres from the door
     // plane) out to the one before it, with the radius of its arch. The opening of a run is its radius plus ArchCentre:
-    // 1.6, 1.4, 1.2 and 1.0 m to either side.
-    private static ReadOnlySpan<float> RunFrom => [0.85f, 0.6f, 0.35f, 0f];
+    // 1.6, 1.4, 1.2 and 1.0 m to either side. An array, like RunRadius: every step of a ray in the doorway reads both, and a
+    // span of numbers would make a new object each time in the debug build (issue #661).
+    private static readonly float[] RunFrom = [0.85f, 0.6f, 0.35f, 0f];
 
     /// <summary>
     /// Above the springing the front arch (radius 3.1 m) reaches from the wall face to this depth (metres from the door
@@ -88,7 +89,7 @@ public static class BossPortalShape
     // and stone are never more than 10 cm apart (across; 6 cm along the passage).
     private static ReadOnlySpan<float> ArchFrom => [SplayDepth * 5f / 6f, SplayDepth / 2f, SplayDepth / 6f, 0f];
 
-    private static ReadOnlySpan<float> RunRadius => [3.1f, 2.9f, 2.7f, 2.5f];
+    private static readonly float[] RunRadius = [3.1f, 2.9f, 2.7f, 2.5f];
 
     /// <summary>
     /// The runs of a jamb, the outermost first: from the floor to the springing, from their opening out to the side of

@@ -187,9 +187,11 @@ public static class CharacterCollision
         var (floor, ceiling) = FloorAndCeiling(level, position, radius, height);
 
         // A box the circle stands over, whose top is not above the feet (by more than a step), is floor too - so a
-        // character lands on a chest, and a chest rising under someone lifts them up.
-        foreach (var box in boxes ?? [])
+        // character lands on a chest, and a chest rising under someone lifts them up. By index: foreach over the interface
+        // would make a new enumerator each time (issue #661).
+        for (var i = 0; i < (boxes?.Count ?? 0); i++)
         {
+            var box = boxes![i];
             if (box.Max.Y <= position.Y + stepHeight && BoxPenetration(position, radius, box, out _) > 0f)
             {
                 floor = MathF.Max(floor, box.Max.Y);
