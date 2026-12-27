@@ -1,5 +1,3 @@
-using SilverAndAsh.Core.World;
-
 namespace SilverAndAsh.BotRun;
 
 /// <summary>
@@ -15,6 +13,9 @@ internal static class FurnishedHalls
 
     public const double MostShare = 0.12;
 
+    // The props of paket 1 (issue #1443), in this order: one more would turn the hall of every seed named so far into another one.
+    private const string Symbols = "bpctseuk";
+
     /// <summary>The hall of <paramref name="seed"/> as a level text; <paramref name="density"/> replaces the drawn share.</summary>
     public static string Hall(int seed, double? density = null)
     {
@@ -24,11 +25,10 @@ internal static class FurnishedHalls
         // Drawn even when a density is given, so the size of the hall of a seed stays as it is without one.
         var drawn = LeastShare + (random.NextDouble() * (MostShare - LeastShare));
         var share = density ?? drawn;
-        var symbols = PropLibrary.Sets.Select(set => set.Symbol).ToArray();
         var rows = Enumerable.Range(0, size + 2)
             .Select(z => Enumerable.Range(0, size + 2)
                 .Select(x => x == 0 || z == 0 || x > size || z > size ? '#'
-                    : random.NextDouble() < share ? symbols[random.Next(symbols.Length)] : '.')
+                    : random.NextDouble() < share ? Symbols[random.Next(Symbols.Length)] : '.')
                 .ToArray())
             .ToArray();
         (int X, int Z) Cell() => (1 + random.Next(size), 1 + random.Next(size));

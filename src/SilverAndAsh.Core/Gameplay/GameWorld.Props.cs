@@ -154,6 +154,11 @@ public sealed partial class GameWorld
 
     private bool IsSupported(Prop prop)
     {
+        if (prop.Kind.Hangs)
+        {
+            return true;
+        }
+
         var (x, z) = Level.ToGrid(prop.Centre.X, prop.Centre.Y);
         return prop.Foot <= Level.CellCenter(x, z).Y + IntoSurface || Level.Props.Any(other => PropStrike.RestsOn(prop, other));
     }

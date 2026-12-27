@@ -19,13 +19,20 @@ public static class PropStrike
 
     /// <summary>
     /// True if a swing of <paramref name="blade"/> from <paramref name="eye"/> in <paramref name="direction"/> reaches
-    /// <paramref name="prop"/> in <paramref name="level"/>; <paramref name="spot"/> is where it lands.
+    /// <paramref name="prop"/> in <paramref name="level"/>; <paramref name="spot"/> is where it lands. Never one that lets
+    /// bodies and blows past, such as a hanging chain (issue #1475).
     /// </summary>
     public static bool Reaches(Level level, Vector3 eye, Vector3 direction, Prop prop, MeleeBalance blade, out Vector3 spot)
     {
         ArgumentNullException.ThrowIfNull(level);
         ArgumentNullException.ThrowIfNull(prop);
         ArgumentNullException.ThrowIfNull(blade);
+        spot = default;
+        if (!prop.Kind.BlocksWay)
+        {
+            return false;
+        }
+
         var forward = Vector3.Normalize(direction);
         if (AimedAt(eye, forward, prop) is { } aimed && aimed <= blade.Range)
         {
@@ -42,7 +49,7 @@ public static class PropStrike
 
         var way = spot - eye;
         var length = way.Length();
-        return length <= SurfaceGap || LineOfSight.IsClearForShots(level, eye, spot - (way / length * SurfaceGap));
+        return length <= SurfaceGap || LineOfSight.IsClearForBlows(level, eye, spot - (way / length * SurfaceGap));
     }
 
     /// <summary>How far along the line of sight (length 1) it enters the prop's body, or null if it misses.</summary>

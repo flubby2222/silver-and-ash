@@ -296,3 +296,91 @@ def eisenring(n, m, R, s, tag, feld, seg=8, daten=0):
     """Ring in der oertlichen xy-Ebene (Radius R bis Drahtmitte, quadratischer Draht s)."""
     q = [(R - s / 2, -s / 2), (R + s / 2, -s / 2), (R + s / 2, s / 2), (R - s / 2, s / 2)]
     n.ring(q, seg, m @ Matrix.Rotation(math.radians(90), 4, "X"), tag, neu(feld), daten=daten)
+
+
+# ====================================================================================================== Schlankes Eisen
+# Ab dem Einbau der Kerkerzelle (#1475): dreikantiger statt vierkantiger Querschnitt, rundum geschlossen (Art Bible,
+# Regel 21). Umriss und Breite bleiben, gespart wird an der Flaeche, die nach hinten oder nach innen zeigt.
+
+def dreikant(n, m, innen, aussen, s, tag, feld, daten=0):
+    """Geschlossener Rahmen aus zwei Umrissen [(x, y)] gleicher Eckenzahl in der oertlichen xy-Ebene: Grat vorn (+z) in
+    der Mitte des Drahts, hinten flach. 6 Dreiecke je Ecke."""
+    k = n.neu()
+    N, h = len(innen), s / 2
+    grat = [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in zip(innen, aussen)]
+    for i in range(N):
+        j = (i + 1) % N
+        L = math.dist(aussen[i], aussen[j])
+        for name, (A, za), (B, zb) in (("a", (aussen, -h), (grat, h)), ("i", (grat, h), (innen, -h)),
+                                       ("h", (innen, -h), (aussen, -h))):
+            pts = [m @ Vector((*A[i], za)), m @ Vector((*A[j], za)), m @ Vector((*B[j], zb)), m @ Vector((*B[i], zb))]
+            n.flaeche(k, pts, tag, "%s_%d%s" % (feld, i, name), [(0, 0), (L, 0), (L, s), (0, s)], daten)
+
+
+def glied_schlank(n, m, L, W, s, tag, feld, ecken=6, daten=0):
+    """Kettenglied wie glied(), dreikantig: 36 statt 48 Dreiecke (6 Ecken), 24 statt 32 (4 Ecken). Liegt es flach, zeigt
+    seine breite Seite nach oben: sie faengt das Licht."""
+    if (m.to_3x3() @ Vector((0, 0, 1))).y > 0.7:
+        m = m @ Matrix.Rotation(math.pi, 4, "Y")
+    dreikant(n, m, _umriss(L - 2 * s, W - 2 * s, ecken), _umriss(L, W, ecken), s, tag, "%s_g%d" % (feld, ecken), daten)
+
+
+def eisenring_schlank(n, m, R, s, tag, feld, seg=6, daten=0):
+    """Ring wie eisenring(), dreikantig: 6 statt 8 Dreiecke je Ecke. Eine Ecke liegt oben."""
+    def kreis(r):
+        return [(r * math.cos(math.radians(90 + 360 * i / seg)), r * math.sin(math.radians(90 + 360 * i / seg)))
+                for i in range(seg)]
+    dreikant(n, m, kreis(R - s / 2), kreis(R + s / 2), s, tag, neu(feld), daten)
+
+
+def manschette_schlank(n, m, r, hoehe, dicke, oeffnung, tag, feld, seg=5, daten=0):
+    """Offene Fessel wie manschette(), Querschnitt nach -z verjuengt; die Enden weiten sich zu den Laschen des Schlosses.
+    6 Dreiecke je Feld und 2 fuer die Enden statt 8 und 28. Liegt sie flach, zeigt ihre breite Seite nach oben."""
+    if (m.to_3x3() @ Vector((0, 0, 1))).y < -0.7:
+        m = m @ Matrix.Rotation(math.pi, 4, "Y")
+    k = n.neu()
+    a0, a1 = math.radians(-90 + oeffnung / 2), math.radians(270 - oeffnung / 2)
+    w = [a0 + (a1 - a0) * i / seg for i in range(seg + 1)]
+    R = [r + dicke * (1.9 if i in (0, seg) else 1.0) for i in range(seg + 1)]
+    h = hoehe / 2
+
+    def p(i, rad, z):
+        return m @ Vector((rad * math.cos(w[i]), rad * math.sin(w[i]), z))
+    for i in range(seg):
+        L, j = (w[i + 1] - w[i]) * (r + dicke), i + 1
+        for name, pts, v in (("v", [p(i, R[i], h), p(j, R[j], h), p(j, r, h), p(i, r, h)], dicke),
+                             ("a", [p(i, R[i], -h), p(j, R[j], -h), p(j, R[j], h), p(i, R[i], h)], hoehe),
+                             ("i", [p(i, r, h), p(j, r, h), p(j, R[j], -h), p(i, R[i], -h)], hoehe)):
+            n.flaeche(k, pts, tag, "%s_%d%s" % (feld, i, name), [(0, 0), (L, 0), (L, v), (0, v)], daten)
+    for i, dreh in ((0, 1), (seg, -1)):
+        pts = [p(i, r, h), p(i, R[i], -h), p(i, R[i], h)][::dreh]
+        n.flaeche(k, pts, tag, "%s_e%d" % (feld, i), [(0, hoehe), (dicke * 1.9, 0), (dicke * 1.9, hoehe)][::dreh], daten)
+
+
+def dreikantzug(n, punkte, breite, tiefe, aussen, tag, feld, spitz=False, daten=0):
+    """Dreikantiger Stab entlang der Punkte, Grat nach `aussen` (Richtung). spitz: laeuft im letzten Punkt aus.
+    Dreiecke: 6 je Feld (3 im letzten, wenn spitz) und 1 je Ende."""
+    k = n.neu()
+    P, a = [Vector(p) for p in punkte], Vector(aussen)
+    ringe, s = [], [0.0]
+    for i, p in enumerate(P):
+        t = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized()
+        q = t.cross(a).normalized()
+        g = q.cross(t).normalized()
+        ringe.append([p + q * breite / 2 - g * tiefe / 2, p + g * tiefe / 2, p - q * breite / 2 - g * tiefe / 2])
+        if i:
+            s.append(s[-1] + (p - P[i - 1]).length)
+    f = neu(feld)
+    seite = math.hypot(breite / 2, tiefe)
+    kanten = ((1, 0, seite), (1, 2, seite), (2, 0, breite))
+    for i in range(len(P) - 1):
+        for nr, (x, y, w) in enumerate(kanten):
+            if spitz and i == len(P) - 2:
+                n.flaeche(k, [ringe[i][x], ringe[i][y], P[-1]], tag, "%s_%d" % (f, nr),
+                          [(0, s[i]), (w, s[i]), (w / 2, s[i + 1])], daten)
+            else:
+                n.flaeche(k, [ringe[i][x], ringe[i][y], ringe[i + 1][y], ringe[i + 1][x]], tag, "%s_%d" % (f, nr),
+                          [(0, s[i]), (w, s[i]), (w, s[i + 1]), (0, s[i + 1])], daten)
+    n.flaeche(k, ringe[0], tag, f + "u", [(0, 0), (breite / 2, tiefe), (breite, 0)], daten)
+    if not spitz:
+        n.flaeche(k, ringe[-1][::-1], tag, f + "o", [(breite, 0), (breite / 2, tiefe), (0, 0)], daten)

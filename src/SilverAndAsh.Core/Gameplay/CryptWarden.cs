@@ -377,7 +377,8 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
 
     /// <summary>The blow lands on <paramref name="player"/>: within its hit reach, inside the wide arc - and nothing in between.</summary>
     private bool Strikes(Level level, Player player) =>
-        InReach(player, _values.HitReach) && IsInFront(player.Position, _swingCosine) && CanSee(level, player);
+        InReach(player, _values.HitReach) && IsInFront(player.Position, _swingCosine)
+        && EnemySteering.BlowReaches(level, Eye, player);
 
     private bool IsInFront(Vector3 point, float cosine)
     {

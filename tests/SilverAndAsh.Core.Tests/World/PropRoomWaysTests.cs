@@ -58,7 +58,7 @@ public class PropRoomWaysTests
             var data = new TheoryData<string, char, string>();
             foreach (var (room, (_, fitsGorm)) in Rooms)
             {
-                foreach (var set in PropLibrary.Sets)
+                foreach (var set in PropLibrary.Sets.Where(set => fitsGorm || !TooDeepForABend.Contains(set.Symbol)))
                 {
                     foreach (var enemy in (string[])["ghoul", "bat", "warden", .. fitsGorm ? ["Gorm"] : (string[])[]])
                     {
@@ -68,6 +68,22 @@ public class PropRoomWaysTests
             }
 
             return data;
+        }
+    }
+
+    // Issue #1475: the straw bed, the iron cage and the shut grille door leave a warden (1 m wide) no way past them where a room
+    // is one cell wide. They stand in all other rooms above.
+    private const string TooDeepForABend = "rig";
+
+    [Fact]
+    public void Only_pieces_a_warden_does_not_fit_past_are_left_out_of_the_narrow_rooms()
+    {
+        foreach (var set in PropLibrary.Sets)
+        {
+            var depth = set.Parts.Where(part => part.Kind.BlocksWay).Sum(part => 2f * part.Kind.Body.HalfSize.Y);
+            var leavesTooLittle = set.Parts.Count == 1
+                && (set.Alignment == PropAlignment.Passage || Level.CellSize - depth < 2f * BodySizes.CryptWarden.Radius);
+            Assert.Equal(TooDeepForABend.Contains(set.Symbol), leavesTooLittle);
         }
     }
 
@@ -202,7 +218,10 @@ public class PropRoomWaysTests
         var random = new Random(seed);
         var size = 6 + random.Next(7);
         var share = 0.03 + (random.NextDouble() * 0.09);
-        var symbols = PropLibrary.Sets.Select(set => set.Symbol).ToArray();
+
+        // The props of paket 1 in this order, as in FurnishedHalls of the bot run: one more in the draw would turn the hall
+        // of every seed into another one (issue #1475). The pieces of the dungeon cell are in the rooms above.
+        const string symbols = "bpctseuk";
         var rows = Enumerable.Range(0, size + 2)
             .Select(z => Enumerable.Range(0, size + 2)
                 .Select(x => x == 0 || z == 0 || x > size || z > size ? '#'

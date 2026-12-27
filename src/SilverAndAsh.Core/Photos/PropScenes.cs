@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Text;
 using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Core.World;
 
@@ -9,7 +10,7 @@ namespace SilverAndAsh.Core.Photos;
 /// <summary>
 /// The props of paket 1 (issue #1443): each whole and in pieces, all side by side from 10 m and in pairs from 2 m, and the
 /// table with the harm of one and two hits. The hits are those of the blade, through the normal rules; the scenes run long
-/// enough for every piece to have come to rest.
+/// enough for every piece to have come to rest. Then the pieces of the dungeon cell (issue #1475), each from 2 m and from 9 m.
 /// </summary>
 internal static class PropScenes
 {
@@ -29,6 +30,17 @@ internal static class PropScenes
         ("pumpkin-candle", "pk", "the pumpkin and the iron candle stand, which nothing breaks"),
     ];
 
+    // The pieces of the dungeon cell (issue #1475) and the height at which one looks at them from 2 m.
+    private static readonly (string Name, char Symbol, float Aim, string What)[] Dungeon =
+    [
+        ("chained-wall", 'w', 1.4f, "the wall with the shackles"),
+        ("ball-and-chain", 'f', 0.2f, "the ball and its chain"),
+        ("straw-bed", 'r', 0.3f, "the straw bed"),
+        ("iron-cage", 'i', 1.2f, "the iron cage"),
+        ("hanging-chain", 'h', 2.2f, "the chain from the ceiling"),
+        ("grille-door", 'g', 1.6f, "the grille door in its passage"),
+    ];
+
     public static PhotoScene[] All() =>
     [
         new("props-10m", "Every prop of paket 1, whole, from 10 m (issue #1443).", studio => Row(studio, All10m, 10, hits: 0)),
@@ -44,7 +56,59 @@ internal static class PropScenes
             studio => Row(studio, "t", 2, hits: 1)),
         new("props-2m-table-hit-2", "The table from 2 m after two blows of the blade: more damaged, still standing (issue #1443).",
             studio => Row(studio, "t", 2, hits: 2)),
+        .. new[] { 2, 9 }.SelectMany(metres => Dungeon.Select(piece => new PhotoScene(
+            $"dungeon-{metres}m-{piece.Name}", $"From {metres} m: {piece.What} (issue #1475).", studio => Piece(studio, piece.Symbol, metres, piece.Aim)))),
     ];
+
+    public static MotionScene[] Clips() =>
+    [
+        new("dungeon-ball-and-chain-past", "One steps over the iron ball, strikes at the chain from the ceiling and walks through it (issue #1475).", Past),
+    ];
+
+    // Straight on, first over the ball, then through the chain, with one blow of the blade right before it.
+    private static PhotoSetup Past(PhotoStudio studio)
+    {
+        const int Length = 150;
+        const int BlowAt = 84;
+        string[] rows = ["#######", "#.....#", "#.....#", "#..h..#", "#.....#", "#.....#", "#..f..#", "#.....#", "#..P..#", "#######"];
+        var level = LevelParser.Parse(string.Join('\n', rows));
+        var world = new GameWorld(level, PhotoStudio.Seed, studio.Balance) { Surfaces = SurfaceVariants.Plain };
+        var chain = level.Props.Single(prop => prop.Kind == PropLibrary.HangingChain).Centre;
+        PhotoStudio.Face(world.Player, new Vector3(chain.X, 0f, chain.Y));
+        return new PhotoSetup(world)
+        {
+            Ticks = Length,
+            Input = tick => PlayerInput.None with { Move = Vector2.UnitY, PlainPace = true, Melee = tick == BlowAt },
+        };
+    }
+
+    // A bare hall with one piece at its north end - at the wall, before it or in a passage through it -, facing the player
+    // `metres` before its front.
+    private static PhotoSetup Piece(PhotoStudio studio, char symbol, int metres, float aim)
+    {
+        const int Depth = 9;
+        const int Middle = 3;
+        var atTheWall = PropLibrary.SetFor(symbol)!.Alignment == PropAlignment.Wall;
+        var inPassage = PropLibrary.SetFor(symbol)!.Alignment == PropAlignment.Passage;
+        var row = atTheWall ? 1 : 2;
+        var text = new StringBuilder();
+        for (var z = 0; z < Depth; z++)
+        {
+            for (var x = 0; x <= Middle * 2; x++)
+            {
+                var wall = x is 0 or Middle * 2 || z is 0 or Depth - 1 || (inPassage && z == row);
+                text.Append(x == Middle && z == row ? symbol : x == Middle && z == Depth - 2 ? 'P' : wall ? '#' : '.');
+            }
+
+            text.Append('\n');
+        }
+
+        var world = new GameWorld(LevelParser.Parse(text.ToString()), PhotoStudio.Seed, studio.Balance) { Surfaces = SurfaceVariants.Plain };
+        var middle = world.Level.CellCenter(Middle, row);
+        world.Player.TeleportTo(new Vector3(middle.X, 0f, world.Level.Props.Max(prop => prop.Ground.Max.Y) + metres));
+        PhotoStudio.Face(world.Player, new Vector3(middle.X, metres > 4 ? 1f : aim, middle.Z));
+        return new PhotoSetup(world) { Ticks = 1, ShowsOnlyTheWorld = true };
+    }
 
     // A bare hall with the props side by side `metres` in front of the player, each of them hit `hits` times.
     private static PhotoSetup Row(PhotoStudio studio, string symbols, int metres, int hits)

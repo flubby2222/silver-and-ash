@@ -33,9 +33,18 @@ Großbuchstaben sind Figuren, **Kleinbuchstaben sind Props** (Issue #1007). Die 
 | `e` | Eimer | rund, Ø 0,36 m, 0,45 m | frei | ja |
 | `u` | Urne | rund, Ø 0,4 m, 0,65 m | Ecke | ja |
 | `k` | Kerzenständer | rund, Ø 0,48 m, 1,06 m | Ecke | nein |
+| `w` | Wand mit Ketten | 2 × 0,2 m, 2,87 m | Wand | nein |
+| `f` | Kerkerkette mit Kugel (Trefferkörper nur die Kugel) | rund, Ø 0,31 m, 0,29 m | frei | nein |
+| `r` | Strohbett (Trefferkörper ohne Saum der Decke) | 1,96 × 1,02 m, 0,54 m | Wand | noch nicht (#1533) |
+| `i` | Eisenkäfig | rund, Ø 1,08 m, 2,48 m | frei | nein |
+| `h` | Hängekette mit Haken | rund, Ø 0,17 m, 2,15 m | hängt von der Decke | nein |
+| `g` | Gittertür, fest verschlossen | 1,84 × 0,3 m, 3,2 m | quer im Durchgang | nein |
 
-- **Wand:** Der Prop dreht den Rücken zur ersten Wand neben seiner Zelle (Reihenfolge Norden, Westen, Süden, Osten; Norden ist die Zeile darüber) und steht direkt davor. **Ecke:** Er rückt zusätzlich an die zweite Wand. **Frei:** Er steht in der Mitte. Ohne Wand steht jeder Prop in der Mitte; in einem Gang von einer Zelle Breite rückt auch ein freier an die Wand, damit man vorbeikommt.
+- **Wand:** Der Prop dreht den Rücken zur ersten Wand neben seiner Zelle (Reihenfolge Norden, Westen, Süden, Osten; Norden ist die Zeile darüber) und steht direkt davor. **Ecke:** Er rückt zusätzlich an die zweite Wand. **Frei:** Er steht in der Mitte. Ohne Wand steht jeder Prop in der Mitte; in einem Gang von einer Zelle Breite rückt auch ein freier an die Wand, damit man vorbeikommt. **Quer im Durchgang:** Er steht in der Mitte und hat die Wände des Durchgangs links und rechts. **Hängend:** Er hängt in der Mitte der Zelle von der Decke und fällt nie.
 - **Trefferkörper:** ein stehender Zylinder oder Quader je Prop, etwas gröber als das Modell. Er hält Körper, Schüsse und Sicht auf; beim Tisch bleibt frei, was auf der Platte liegt. Über niedrige Props schießt man hinweg und springt darauf.
+- **Gitter** (`i`, `g`) sind ein einziger Trefferkörper, Stäbe und Lücken zusammen: Man sieht hindurch, aber kein Schuss und kein Hieb kommt durch, auch keiner eines Gegners. Durch die **Hängekette** läuft und schlägt man hindurch, nur ein Schuss endet an ihr.
+- **Die Gittertür lässt sich nicht öffnen.** Sie darf nie der einzige Weg sein; ein Gegner dahinter bleibt am Gitter stehen.
+- **Nicht in Gänge oder Knicke von einer Zelle Breite** gehören Strohbett, Eisenkäfig und Gittertür: Ein Gruftwächter (1 m breit) kommt dort nicht an ihnen vorbei. Über die Kugel der Kerkerkette (`f`) steigt man hinweg.
 - **Gegner** gehen um Props herum. Damit das geht, muss neben einem Prop ein Weg von mindestens 1,2 m Breite bleiben (im Bossraum 2 m, Gorm ist breiter). Eine Reihe von Props quer durch einen Gang schließt ihn, und die Gegner bleiben davor stehen. Zwei Plätze sind deshalb auch für einen einzelnen Prop heikel, und dort gehört keiner hin: die Mitte einer **T-Kreuzung** aus Gängen von einer Zelle Breite (dort gelten keine zwei gegenüberliegenden Wände, ein freier Prop bleibt also in der Mitte stehen) und die **Zelle direkt vor einem Durchgang**. Ein Gegner, der geradeaus vorbei will, kann davor stehen bleiben. Bei Gorm kommt ein dritter dazu: ein Prop in der **letzten freien Zelle zwischen anderen Props und einer Wand**, selbst wenn er daneben noch durchpasst.
 - **Neuer Prop:** eine Zeile in [`PropLibrary.Kinds`](../src/SilverAndAsh.Core/World/PropLibrary.cs) (Modell, Trefferkörper, Ausrichtung, Material, was er aufhält) und eine in `PropLibrary.Sets` (Zeichen). Mehr Code braucht er nicht.
 - **Genauer gesetzt** (jeder Ort, Vierteldrehungen, jede Höhe) wird ein Prop im Code: `Level.WithProps([new Prop(kind, x, z, foot, turns)])`.

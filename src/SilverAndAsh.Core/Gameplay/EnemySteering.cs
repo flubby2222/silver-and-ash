@@ -272,9 +272,10 @@ internal sealed class EnemySteering
     /// <summary>
     /// True if a wall (issue #1681), a prop it can go round (<see cref="ILevelSolid.WayRoundBox"/>,
     /// issue #1007) or a solid it can go into (<see cref="ILevelSolid.Openings"/>: the mirrors of a teleporter, issue #1611)
-    /// hides <paramref name="player"/> from its <paramref name="eye"/>: a blow from here would only hit that, so it walks on
-    /// instead of drawing back for one - else nobody behind the corner of a wall, a chair or a mirror could ever be hit.
-    /// It looks at the same points as the blow itself (<see cref="CanSee"/>), so the two never disagree about a corner the
+    /// stops a blow from its <paramref name="eye"/> at <paramref name="player"/> (issue #1475: also a grille it sees
+    /// through): a blow from here would only hit that, so it walks on instead of drawing back for one - else nobody behind
+    /// the corner of a wall, a chair or a mirror could ever be hit.
+    /// It looks at the same points as the blow itself (<see cref="BlowReaches"/>), so the two never disagree about a corner the
     /// line only grazes. Columns and the staircase do not count.
     /// </summary>
     public bool MustGoRoundTo(Level level, Vector3 position, Vector3 eye, Player player)
@@ -293,7 +294,7 @@ internal sealed class EnemySteering
             var solids = level.SolidsAt(point.X, point.Z);
             for (var i = 0; i < solids.Count; i++)
             {
-                if (solids[i].HidesAt(point) && CanBeGoneRound(solids[i], position.Y))
+                if (solids[i].StopsBlowAt(point) && CanBeGoneRound(solids[i], position.Y))
                 {
                     return true;
                 }
@@ -301,6 +302,18 @@ internal sealed class EnemySteering
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// True if nothing between its <paramref name="eye"/> and the eyes of <paramref name="player"/> stops its blow
+    /// (<see cref="LineOfSight.IsClearForBlows"/>). Not a question of sight (issue #1475): a ghoul sees through a grille and
+    /// does not strike through it.
+    /// </summary>
+    public static bool BlowReaches(Level level, Vector3 eye, Player player)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        ArgumentNullException.ThrowIfNull(player);
+        return LineOfSight.IsClearForBlows(level, eye, player.EyePosition);
     }
 
     private bool CanBeGoneRound(ILevelSolid solid, float feet) =>

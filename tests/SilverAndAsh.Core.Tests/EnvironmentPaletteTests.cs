@@ -152,8 +152,14 @@ public class EnvironmentPaletteTests
     [MemberData(nameof(Props))]
     public void A_prop_has_only_colours_of_the_prop_palette(string name)
     {
+        // Issue #1475: the human accepted the pieces of the dungeon cell (issue #1473, "Wir übernehmen die bauteile.") with a
+        // palette of their own - stone of the walls, the iron of the railings, no clay and no pumpkin. Only these six are
+        // checked against that one, and only against it; every other prop as before.
+        string[] ofTheDungeonCell = ["prop_wand_ketten", "prop_kerkerkette", "prop_strohbett", "prop_eisenkaefig", "prop_haengekette", "prop_gittertuer"];
+        var palette = ofTheDungeonCell.Contains(name) ? "design/proben/grafik/props-paket3-1473/palette.json" : PropPalettePath;
+
         // The same two groups of rows as the main palette.
-        var allowed = MainPaletteColors(RepositoryFiles.Find(PropPalettePath));
+        var allowed = MainPaletteColors(RepositoryFiles.Find(palette));
         var foreign = ForeignColors(RepositoryFiles.Find($"assets/models/{name}.png"), allowed);
 
         Assert.True(foreign.Count == 0, $"{name}.png has {foreign.Count} colours outside the prop palette, e.g. {Show(foreign.FirstOrDefault())}.");

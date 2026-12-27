@@ -40,8 +40,57 @@ public class PropTests
         }
     }
 
+    // Rule of issue #1475, section "Stand": one steps over the ball of the dungeon chain (0.29 m, a step is 0.4 m), and the
+    // hanging chain lets bodies and blows through, only shots end at it. These two by name, every other prop stops a player.
+    private static readonly string[] OneGetsPast = ["ball and chain", "hanging chain"];
+
+    public static TheoryData<string, int> WhatStandsInTheWay
+    {
+        get
+        {
+            var data = new TheoryData<string, int>();
+            foreach (var kind in PropLibrary.Kinds.Where(kind => !OneGetsPast.Contains(kind.Name)))
+            {
+                data.Add(kind.Name, 0);
+                data.Add(kind.Name, 1);
+            }
+
+            return data;
+        }
+    }
+
+    [Fact]
+    public void Only_the_iron_ball_and_the_hanging_chain_let_a_player_past()
+    {
+        var past = PropLibrary.Kinds.Where(kind =>
+        {
+            var world = new GameWorld(Empty.WithProps([new Prop(kind, 5f, 5f)]));
+            RunTicks(world, Forward, 2 * Second);
+            return world.Player.Position.Z > 6f;
+        });
+
+        Assert.Equal(OneGetsPast, past.Select(kind => kind.Name));
+    }
+
     [Theory]
-    [MemberData(nameof(KindsAndTurns))]
+    [InlineData("ball and chain", 0.29f)]
+    [InlineData("hanging chain", 0f)]
+    public void A_player_steps_over_the_iron_ball_and_walks_through_the_hanging_chain(string name, float highest)
+    {
+        var world = new GameWorld(Empty.WithProps([new Prop(PropLibraryTests.Kind(name), 5f, 5f)]));
+
+        var top = 0f;
+        Assert.True(RunUntil(world, Forward, 2 * Second, w =>
+        {
+            top = MathF.Max(top, w.Player.Position.Y);
+            return w.Player.Position.Z > 6f;
+        }), $"stopped at {world.Player.Position}");
+
+        Assert.Equal(highest, top, 0.001f);
+    }
+
+    [Theory]
+    [MemberData(nameof(WhatStandsInTheWay))]
     public void A_player_walking_at_it_stops_at_its_side_and_walks_on_once_it_is_gone(string name, int turns)
     {
         var prop = new Prop(PropLibraryTests.Kind(name), 5f, 5f, turns: turns);
@@ -70,7 +119,7 @@ public class PropTests
             (new Vector3(5f, middle, 8f), Vector3.UnitZ, 3f - half.Y),
             (new Vector3(2f, middle, 5f), -Vector3.UnitX, 3f - half.X),
             (new Vector3(8f, middle, 5f), Vector3.UnitX, 3f - half.X),
-            (new Vector3(5.05f, 3f, 5.05f), Vector3.UnitY, 3f - prop.Top),
+            (new Vector3(5.05f, 3.4f, 5.05f), Vector3.UnitY, 3.4f - prop.Top), // the grille door is 3.2 m high
         })
         {
             var hit = Raycast.AgainstLevel(level, from, -normal, 6f);
@@ -79,7 +128,9 @@ public class PropTests
             Assert.True(Vector3.Distance(normal, hit.Value.Normal) < 0.001f, $"from {from}: the normal is {hit.Value.Normal}");
         }
 
-        Assert.False(LineOfSight.IsClear(level, new Vector3(5f, middle, 2f), new Vector3(5f, middle, 8f)));
+        // Issue #1475: one sees through the bars of these three and past the chain, but no shot goes through them either.
+        var isSeenThrough = name is "iron cage" or "grille door" or "hanging chain";
+        Assert.Equal(isSeenThrough, LineOfSight.IsClear(level, new Vector3(5f, middle, 2f), new Vector3(5f, middle, 8f)));
         Assert.False(LineOfSight.IsClearForShots(level, new Vector3(5f, middle, 2f), new Vector3(5f, middle, 8f)));
         Assert.True(LineOfSight.IsClear(level, new Vector3(5f, prop.Top + 0.01f, 2f), new Vector3(5f, prop.Top + 0.01f, 8f)));
         Assert.True(LineOfSight.IsClear(level, new Vector3(ground.Max.X + 0.01f, middle, 2f), new Vector3(ground.Max.X + 0.01f, middle, 8f)));

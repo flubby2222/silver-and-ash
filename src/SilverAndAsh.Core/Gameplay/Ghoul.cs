@@ -417,7 +417,7 @@ public sealed class Ghoul : IEnemy
     /// between (issue #574: no blow round a corner the player stepped behind during the wind-up).
     /// </summary>
     private bool Strikes(Level level, Player player) =>
-        InHitReach(player) && InFront(player) && CanSee(level, player);
+        InHitReach(player) && InFront(player) && EnemySteering.BlowReaches(level, Eye, player);
 
     private bool IsWithin(Player player, float reach) =>
         EnemySteering.FlatDistance(Position, player.Position) <= reach

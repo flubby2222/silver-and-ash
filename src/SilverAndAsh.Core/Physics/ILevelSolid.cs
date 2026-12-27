@@ -28,6 +28,12 @@ public interface ILevelSolid : ISolid
     bool HidesAt(Vector3 point) => Contains(point);
 
     /// <summary>
+    /// True if a blow - of a player or of an enemy - ends in it at <paramref name="point"/> (issue #1475). The same as
+    /// <see cref="Contains"/> for everything that stands in the way of a body.
+    /// </summary>
+    bool StopsBlowAt(Vector3 point) => Contains(point);
+
+    /// <summary>
     /// The outward direction of its surface between the free point <paramref name="free"/> and the point
     /// <paramref name="blocked"/> right next to it. Null if <paramref name="blocked"/> does not lie in it, or there is no
     /// such direction.

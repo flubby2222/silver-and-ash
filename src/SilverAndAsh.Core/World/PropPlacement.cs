@@ -8,7 +8,8 @@ namespace SilverAndAsh.Core.World;
 /// middle and faces +Z. One that belongs to a wall turns its back to the first wall beside its cell - north, west, south,
 /// east - and stands right at it, so no gap is left that a body could get stuck in; one for a corner also moves beside a
 /// second wall that meets the first. Without a wall it stands like a free one - and in a corridor one cell wide a free one
-/// stands at the wall, because in the middle it would leave no way past it on either side.
+/// stands at the wall, because in the middle it would leave no way past it on either side. One for a passage stands across it
+/// in the middle, with the walls at its sides, and a hanging one hangs from the cell's ceiling (issue #1475).
 /// </summary>
 public static class PropPlacement
 {
@@ -21,8 +22,16 @@ public static class PropPlacement
         ArgumentNullException.ThrowIfNull(level);
         ArgumentNullException.ThrowIfNull(set);
         var middle = level.CellCenter(x, z);
-        var turns = set.Alignment == PropAlignment.Free && !IsCorridor(level, x, z) ? null : TurnsFromWall(level, x, z);
-        var props = PropsAt(set, new Vector2(middle.X, middle.Z), middle.Y, turns ?? 0);
+        var ceiling = level[x, z].CeilingHeight;
+        if (set.Alignment == PropAlignment.Passage)
+        {
+            return PropsAt(set, new Vector2(middle.X, middle.Z), middle.Y, ceiling, TurnsAcross(level, x, z));
+        }
+
+        var staysInTheMiddle = set.Alignment == PropAlignment.Free
+            && (!IsCorridor(level, x, z) || !set.Parts.Any(part => part.Kind.BlocksWay));
+        var turns = staysInTheMiddle ? null : TurnsFromWall(level, x, z);
+        var props = PropsAt(set, new Vector2(middle.X, middle.Z), middle.Y, ceiling, turns ?? 0);
         if (turns is null)
         {
             return props;
@@ -39,13 +48,20 @@ public static class PropPlacement
             shift += ToWall(outline, middle, side);
         }
 
-        return PropsAt(set, new Vector2(middle.X, middle.Z) + shift, middle.Y, turns.Value);
+        return PropsAt(set, new Vector2(middle.X, middle.Z) + shift, middle.Y, ceiling, turns.Value);
     }
 
-    private static List<Prop> PropsAt(PropSet set, Vector2 middle, float floor, int turns) => set.Parts
+    private static List<Prop> PropsAt(PropSet set, Vector2 middle, float floor, float ceiling, int turns) => set.Parts
         .Select(part => (part, at: middle + Prop.Turn(new Vector2(part.X, part.Z), turns)))
-        .Select(place => new Prop(place.part.Kind, place.at.X, place.at.Y, floor + place.part.Up, turns))
+        .Select(place => new Prop(place.part.Kind, place.at.X, place.at.Y, FootOf(place.part, floor, ceiling), turns))
         .ToList();
+
+    private static float FootOf(PropPart part, float floor, float ceiling) =>
+        part.Kind.Hangs ? ceiling - part.Kind.Body.Height : floor + part.Up;
+
+    // The quarter turns at which the walls of a passage are at the sides of a prop that faces along it.
+    private static int TurnsAcross(Level level, int x, int z) =>
+        IsWall(level, x, z, Vector2.UnitY) && IsWall(level, x, z, -Vector2.UnitY) ? 1 : 0;
 
     // The quarter turns at which a wall is behind a prop in this cell, or null without a wall beside it.
     private static int? TurnsFromWall(Level level, int x, int z)

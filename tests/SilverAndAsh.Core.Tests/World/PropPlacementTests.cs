@@ -16,7 +16,9 @@ public class PropPlacementTests
             var level = LevelParser.Parse($"#####\n#P..#\n#.{set.Symbol}.#\n#...#\n#####");
 
             Assert.Equal(set.Parts.Select(part => part.Kind), level.Props.Select(prop => prop.Kind));
-            Assert.Equal(set.Parts.Select(part => part.Up), level.Props.Select(prop => prop.Foot));
+            Assert.Equal(
+                set.Parts.Select(part => part.Kind.Hangs ? Cell.Floor.CeilingHeight - part.Kind.Body.Height : part.Up),
+                level.Props.Select(prop => prop.Foot));
             Assert.All(level.Props, prop => Assert.Equal([(2, 2)], PropWays.CellsUnder(prop)));
             Assert.Equal(Cell.Floor, level[2, 2]);
         });
@@ -83,6 +85,30 @@ public class PropPlacementTests
 
         Assert.Equal(new Vector2(5f, 2f + Gap + PropLibrary.Pumpkin.Body.HalfSize.Y), along.Centre);
         Assert.Equal(new Vector2(2f + Gap + PropLibrary.Pumpkin.Body.HalfSize.X, 5f), down.Centre);
+    }
+
+    // Issue #1475: a grille stands across the passage it shuts, whichever way that leads.
+    [Theory]
+    [InlineData("#####\n#.P.#\n##g##\n#...#\n#####", 0)]
+    [InlineData("#####\n#.#.#\n#Pg.#\n#.#.#\n#####", 1)]
+    [InlineData("#####\n#P..#\n#.g.#\n#...#\n#####", 0)]   // no passage: like a free one
+    public void A_grille_door_stands_across_its_passage(string text, int turns)
+    {
+        var door = Assert.Single(LevelParser.Parse(text).Props);
+
+        Assert.Equal(new Vector2(5f, 5f), door.Centre);
+        Assert.Equal(turns, door.Turns);
+        Assert.Equal(turns == 0, door.Ground.Max.X - door.Ground.Min.X > door.Ground.Max.Y - door.Ground.Min.Y);
+    }
+
+    [Fact]
+    public void A_hanging_chain_hangs_from_the_ceiling_of_its_cell_also_in_the_middle_of_a_corridor()
+    {
+        var chain = Assert.Single(LevelParser.Parse("####\n#Ph.\n####").Props);
+
+        Assert.Equal(new Vector2(5f, 3f), chain.Centre);   // nobody needs a way past it
+        Assert.Equal(Cell.Floor.CeilingHeight, chain.Top, 0.0001f);
+        Assert.True(chain.Foot > 1f, $"its hook hangs {chain.Foot} m above the floor");
     }
 
     [Fact]

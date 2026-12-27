@@ -16,7 +16,8 @@ public class PropDashTests
 {
     private static readonly PropKind[][] Groups =
     [
-        .. PropLibrary.Kinds.Select(kind => new[] { kind }),
+        // The hanging chain lets a body through, so a dash may well end in it (rule in the "Stand" of issue #1475).
+        .. PropLibrary.Kinds.Where(kind => kind.Name != "hanging chain").Select(kind => new[] { kind }),
         [PropLibrary.Table, PropLibrary.Chair],
         [PropLibrary.Bucket, PropLibrary.Barrel],
     ];
@@ -60,8 +61,17 @@ public class PropDashTests
         }
 
         Assert.True(wrong.Count == 0, $"{wrong.Count} times: {string.Join("; ", wrong.Take(4))}");
+        if (TooHighToGetOnto.Contains(layout))
+        {
+            // Issue #1475: three pieces of the dungeon cell are 2.5 to 3.2 m high. Here every dash has to end before them.
+            Assert.Equal(0, climbed);
+            return;
+        }
+
         Assert.True(climbed > 0, "No dash came onto a prop - the test would prove nothing.");
     }
+
+    private static readonly string[] TooHighToGetOnto = ["chained wall", "iron cage", "grille door"];
 
     // Jumps, dashes at the props (on the floor: dodges) and then stands for a second. What went wrong, or null.
     private static string? Run(Level level, Vector3 start, float degreesUp, int ticksInAir, out bool onTop)

@@ -34,7 +34,11 @@ public class PropWaysTests
             var data = new TheoryData<char, string>();
             foreach (var set in PropLibrary.Sets)
             {
-                foreach (var room in rooms)
+                // A door that is shut for good and stands across its passage leaves no way there, that is what it is for
+                // (issue #1475; the counterpart is DungeonPropTests.An_enemy_behind_the_grille_...). In every room with a way
+                // round it, it is checked like the others.
+                var shutsThePassage = set.Alignment == PropAlignment.Passage;
+                foreach (var room in rooms.Where(room => !shutsThePassage || !room.StartsWith("########\n", StringComparison.Ordinal)))
                 {
                     data.Add(set.Symbol, room);
                 }

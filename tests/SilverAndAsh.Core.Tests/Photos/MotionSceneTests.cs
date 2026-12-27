@@ -121,9 +121,35 @@ public class MotionSceneTests
             "effect-inventory-moves", "effect-hud-moves", "effect-hud-2-moves", // issue #1580
             "damage-numbers-body", "damage-numbers-head", "damage-numbers-crit", "damage-numbers-blunderbuss",
             "damage-numbers-burn", "damage-numbers-gorm", // issue #343
+            "dungeon-ball-and-chain-past", // issue #1475
         ];
 
         Assert.Equal(wanted.Order(), MotionScenes.All.Select(scene => scene.Name).Order());
+    }
+
+    [Fact]
+    public void The_dungeon_clip_goes_over_the_ball_and_swings_and_walks_through_the_chain()
+    {
+        // Issue #1475: the clip shows both pieces that let a player past, and a blow at the chain that hits nothing.
+        var setup = Scene("dungeon-ball-and-chain-past").Build(Studio());
+        var world = setup.World;
+        var chain = world.Level.Props.Single(prop => prop.Kind == PropLibrary.HangingChain);
+        var ball = world.Level.Props.Single(prop => prop.Kind == PropLibrary.BallAndChain);
+        var (highest, blowFrom) = (0f, (float?)null);
+
+        setup.Film(2, _ => { }, afterTick: () =>
+        {
+            highest = MathF.Max(highest, world.Player.Position.Y);
+            if (world.Events.OfType<MeleeSwung>().Any())
+            {
+                blowFrom = world.Player.Position.Z - chain.Centre.Y;
+            }
+        });
+
+        Assert.Equal(ball.Top, highest, 0.001f);
+        Assert.NotNull(blowFrom);
+        Assert.InRange(blowFrom.Value, 0.3f, world.Balance.Blade.Range);
+        Assert.True(world.Player.Position.Z < chain.Centre.Y - 1f, $"The player ends at {world.Player.Position}.");
     }
 
     [Theory]

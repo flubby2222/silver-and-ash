@@ -479,3 +479,15 @@ props-2m-pumpkin-candle | ticks 1 menu None --O-- | From 2 m: the pumpkin and th
 props-2m-pumpkin-candle-broken | ticks 120 menu None --O-- | From 2 m: the pumpkin and the iron candle stand, which nothing breaks, after the blows (issue #1443).
 props-2m-table-hit-1 | ticks 120 menu None --O-- | The table from 2 m after one blow of the blade: damaged where it was hit (issue #1443).
 props-2m-table-hit-2 | ticks 120 menu None --O-- | The table from 2 m after two blows of the blade: more damaged, still standing (issue #1443).
+dungeon-2m-chained-wall | ticks 1 menu None --O-- | From 2 m: the wall with the shackles (issue #1475).
+dungeon-2m-ball-and-chain | ticks 1 menu None --O-- | From 2 m: the ball and its chain (issue #1475).
+dungeon-2m-straw-bed | ticks 1 menu None --O-- | From 2 m: the straw bed (issue #1475).
+dungeon-2m-iron-cage | ticks 1 menu None --O-- | From 2 m: the iron cage (issue #1475).
+dungeon-2m-hanging-chain | ticks 1 menu None --O-- | From 2 m: the chain from the ceiling (issue #1475).
+dungeon-2m-grille-door | ticks 1 menu None --O-- | From 2 m: the grille door in its passage (issue #1475).
+dungeon-9m-chained-wall | ticks 1 menu None --O-- | From 9 m: the wall with the shackles (issue #1475).
+dungeon-9m-ball-and-chain | ticks 1 menu None --O-- | From 9 m: the ball and its chain (issue #1475).
+dungeon-9m-straw-bed | ticks 1 menu None --O-- | From 9 m: the straw bed (issue #1475).
+dungeon-9m-iron-cage | ticks 1 menu None --O-- | From 9 m: the iron cage (issue #1475).
+dungeon-9m-hanging-chain | ticks 1 menu None --O-- | From 9 m: the chain from the ceiling (issue #1475).
+dungeon-9m-grille-door | ticks 1 menu None --O-- | From 9 m: the grille door in its passage (issue #1475).

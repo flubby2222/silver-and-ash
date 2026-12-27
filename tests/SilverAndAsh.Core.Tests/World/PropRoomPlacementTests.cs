@@ -47,7 +47,24 @@ public class PropRoomPlacementTests
     {
         var used = Templates.SelectMany(template => template.PropSlots).Select(slot => slot.Symbol).ToHashSet();
 
-        Assert.Equal(PropLibrary.Sets.Select(set => set.Symbol).Order(), used.Order());
+        // Issue #1475, "Stand" of 2026-12-27: only the six new pieces from #1473 wait for a room of their own. The list holds
+        // in both directions - each of them stands in the test room, and as soon as one stands in a room template this is red
+        // until it is off the list. For every other prop the check is the same as before.
+        (char Symbol, string Name)[] waitForTheirOwnRoom =
+        [
+            ('w', "chained wall"),
+            ('f', "ball and chain"),
+            ('r', "straw bed"),
+            ('i', "iron cage"),
+            ('h', "hanging chain"),
+            ('g', "grille door"),
+        ];
+        var testRoom = File.ReadAllText(RepositoryFiles.Find("assets/levels/props.txt"));
+        Assert.All(waitForTheirOwnRoom, waits => Assert.Contains(waits.Symbol, testRoom));
+        Assert.All(waitForTheirOwnRoom, waits => Assert.DoesNotContain(waits.Symbol, used));
+        Assert.All(waitForTheirOwnRoom, waits => Assert.Equal(waits.Name, Assert.Single(PropLibrary.SetFor(waits.Symbol)!.Parts).Kind.Name));
+
+        Assert.Equal(PropLibrary.Sets.Select(set => set.Symbol).Except(waitForTheirOwnRoom.Select(waits => waits.Symbol)).Order(), used.Order());
     }
 
     [Theory]

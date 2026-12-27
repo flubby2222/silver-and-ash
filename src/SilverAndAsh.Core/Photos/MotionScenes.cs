@@ -271,6 +271,7 @@ public static class MotionScenes
         .. CombatFeedbackScenes.Clips(),
         .. WeaponEffectScenes.Clips(),
         .. DamageNumberScenes.Clips(),
+        .. PropScenes.Clips(),
     ];
 
     /// <summary>The clip called <paramref name="name"/>, or null.</summary>
