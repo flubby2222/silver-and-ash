@@ -5,7 +5,10 @@ Palette. Gespeichert wird mit zlib 9 und Filter je Zeile nach kleinster Summe. V
 Pixel verglichen (als RGBA); weicht ein Pixel ab, bricht das Werkzeug ab und laesst die Datei unveraendert.
 Nur Bilder mit 8 Bit, ohne Verschachtelung (Adam7), Farbtyp 0, 2, 3, 4 oder 6; andere werden uebersprungen.
 
-Aufruf: python tools/png_schlank.py <datei-oder-ordner> [...]   (Ordner rekursiv)
+Aufruf: python tools/png_schlank.py [--rgb] <datei-oder-ordner> [...]   (Ordner rekursiv)
+
+--rgb schreibt nie eine Palette, sondern immer RGB (oder RGBA) und ueberschreibt auch, wenn die Datei dabei waechst: fuer
+Texturen unter assets/, die wie alle anderen dort ohne Palette liegen (der PNG-Leser der Tests kennt keine).
 """
 import os
 import struct
@@ -106,11 +109,11 @@ def filtern(zeilen, k):
     return bytes(out)
 
 
-def kodieren(b, h, px):
-    """Kleinste Darstellung als PNG-Bytes (Palette, RGB oder RGBA)."""
+def kodieren(b, h, px, palette=True):
+    """Kleinste Darstellung als PNG-Bytes (Palette, wenn erlaubt, RGB oder RGBA)."""
     farben = sorted(set(px))
     deckend = all(p[3] == 255 for p in px)
-    if len(farben) <= 256:
+    if palette and len(farben) <= 256:
         idx = {c: i for i, c in enumerate(farben)}
         zeilen = [bytes(idx[px[y * b + x]] for x in range(b)) for y in range(h)]
         plte = b"".join(bytes(c[:3]) for c in farben)
@@ -127,8 +130,8 @@ def kodieren(b, h, px):
     return SIG + b"".join(teile)
 
 
-def schlank(pfad):
-    """Verkleinert eine Datei, wenn es sich lohnt. Gibt (vorher, nachher) zurueck oder None."""
+def schlank(pfad, palette=True):
+    """Verkleinert eine Datei, wenn es sich lohnt (ohne Palette immer). Gibt (vorher, nachher) zurueck oder None."""
     with open(pfad, "rb") as f:
         alt = f.read()
     r = lesen(alt)
@@ -136,11 +139,11 @@ def schlank(pfad):
         return None
     b, h, ft, roh, pal = r
     px = als_rgba(b, h, ft, roh, pal)
-    neu = kodieren(b, h, px)
+    neu = kodieren(b, h, px, palette)
     r2 = lesen(neu)
     if r2 is None or (r2[0], r2[1]) != (b, h) or als_rgba(*r2) != px:
         raise SystemExit(f"ABBRUCH: Pixelvergleich weicht ab bei {pfad}")
-    if len(neu) >= len(alt):
+    if palette and len(neu) >= len(alt):
         return len(alt), len(alt)
     with open(pfad, "wb") as f:
         f.write(neu)
@@ -148,6 +151,8 @@ def schlank(pfad):
 
 
 def main(args):
+    palette = "--rgb" not in args
+    args = [a for a in args if a != "--rgb"]
     dateien = []
     for a in args:
         if os.path.isdir(a):
@@ -157,7 +162,7 @@ def main(args):
             dateien.append(a)
     vor = nach = 0
     for d in dateien:
-        e = schlank(d)
+        e = schlank(d, palette)
         if e is None:
             print(f"uebersprungen: {d}")
             continue

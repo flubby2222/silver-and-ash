@@ -166,6 +166,33 @@ class Bau:
         return sum(len(f["idx"]) - 2 for t in self.teile for f in t["flaechen"])
 
 
+def schlank(bau, kantig=("nagel", "lasche"), ringe_weg=None):
+    """Dasselbe Stueck mit weniger Dreiecken (Issue #1416, Richtwert 400), alle Koerper bleiben geschlossen: Teile, deren Name
+    mit 'kantig' beginnt, verlieren ihre Fase von wenigen Millimetern (28 -> 12 Dreiecke); ringe_weg nimmt aus einem langen
+    Balken die genannten Zwischenringe ({Name: (Nummern)}). Lage, Masse, Maserung und alle Zufallswerte bleiben."""
+    def ringe_von(t):
+        n = t["flaechen"][0]["n_ecken"]
+        return [t["ecken"][i:i + n] for i in range(0, len(t["ecken"]), n)]
+
+    alt, bau.teile = bau.teile, []
+    for t in alt:
+        weg = (ringe_weg or {}).get(t["name"], ())
+        ringe, erste = ringe_von(t), t["flaechen"][0]
+        if t["name"].startswith(kantig) and erste["n_ecken"] == 8:
+            neu = []
+            for r in ringe:                                 # Reihenfolge der Ecken wie in balken()
+                seite, hoch = norm(r[0] - r[5]), norm(r[2] - r[7])
+                w, h, c = np.dot(r[0] - r[5], seite) / 2, np.dot(r[2] - r[7], hoch) / 2, sum(r) / 8
+                neu.append([c + seite * a * w + hoch * b * h for a, b in ((1, -1), (1, 1), (-1, 1), (-1, -1))])
+            ringe = neu
+        elif not weg:
+            bau.teile.append(t)
+            continue
+        ringe = [r for i, r in enumerate(ringe) if i not in weg]
+        bau.prisma(t["name"], [sum(r) / len(r) for r in ringe], ringe, erste["art"], saat=erste["saat"])
+    return bau
+
+
 # =================================================================================================================================
 # Atlas
 # =================================================================================================================================

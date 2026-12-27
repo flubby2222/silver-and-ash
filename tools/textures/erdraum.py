@@ -10,7 +10,7 @@ Aufruf (aus dem Repository-Wurzelverzeichnis):
 Schreibt erde_wall_a..d.png, erde_floor_a..d.png, erde_ceiling_a..d.png. Alles per Skript mit festem Seed, nichts
 heruntergeladen. Jede Variante ist eine ganze Kachel fuer sich (das Spiel nimmt je Raum und Flaeche eine).
 
-Farbreihe ERDE (Vorschlag, noch nicht in hauptpalette.json): matte Braun-Grau-Stufen, wenig Saettigung, unten kuehl wie der
+Farbreihe ERDE (in hauptpalette.json unter "raeume" als Erdraum, Issue #1416): matte Braun-Grau-Stufen, wenig Saettigung, unten kuehl wie der
 Nebel, oben lehmig-grau; 10 und 11 sind die fahlen Toene fuer Wurzeln und helle Steine. Kein Rot, keine Beutestufen-Farbe.
 Gemalt wird ein Stufenwert (0..11) im Raum der Kachel (periodisch, damit sie nahtlos aneinanderliegt), dann hart auf die
 Stufe gerundet - kein Dithering in der Textur, keine Einzeltexel (Regel 33).
