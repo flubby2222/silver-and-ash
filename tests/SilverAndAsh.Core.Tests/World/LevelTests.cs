@@ -53,6 +53,11 @@ public class LevelTests
         Assert.Equal([(1, 4)], level.CellsThatDiffer(LevelParser.Parse("#####\n#P..#\n#...#\n#####\n#.###")));
         Assert.Equal([(1, 4)], LevelParser.Parse("#####\n#P..#\n#...#\n#####\n#.###").CellsThatDiffer(level));
         Assert.Empty(level.CellsThatDiffer(LevelParser.Parse("#####\n#P..#\n#...#\n#####\n#####")));
+
+        // The same for a further column.
+        Assert.Equal([(5, 2)], level.CellsThatDiffer(LevelParser.Parse("######\n#P..##\n#...#.\n######")));
+        Assert.Equal([(5, 2)], LevelParser.Parse("######\n#P..##\n#...#.\n######").CellsThatDiffer(level));
+        Assert.Empty(level.CellsThatDiffer(LevelParser.Parse("######\n#P..##\n#...##\n######")));
     }
 
     [Fact]
