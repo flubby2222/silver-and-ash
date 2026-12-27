@@ -52,6 +52,15 @@ public readonly record struct PropBody(Vector2 HalfSize, float Height, bool IsRo
 }
 
 /// <summary>
+/// What shines on a prop (issue #1446). The light belongs to the piece: it stands where the piece stands and goes when the
+/// piece goes (<see cref="Level.WithProps"/>), so there is never a light without something to see that gives it.
+/// </summary>
+/// <param name="Kind">What shines; colour, strength, reach and flicker come from it.</param>
+/// <param name="Flame">Where the light comes from in the space of the piece's model: the middle of its flames.</param>
+/// <param name="FlameModel">The model of the flames that are drawn on it: the name of the .glb file without the ending.</param>
+public sealed record PropLight(RoomLightKind Kind, Vector3 Flame, string FlameModel);
+
+/// <summary>
 /// One kind of prop: a line in the table <see cref="PropLibrary.Kinds"/> (issue #1007). Everything the game asks about a
 /// prop is said here, so a new one is a new line and no new branch.
 /// </summary>
@@ -64,6 +73,9 @@ public sealed record PropKind(string Name, string Model, PropBody Body, PropAlig
 {
     /// <summary>The node of <see cref="Model"/> that is this prop, or null for the whole file (a crate of the stack is one).</summary>
     public string? Node { get; init; }
+
+    /// <summary>The light on it, or null for a piece that does not shine.</summary>
+    public PropLight? Light { get; init; }
 
     /// <summary>The zone it needs, in metres: width along the wall times depth into the room.</summary>
     public Vector2 Zone { get; init; } = new(Level.CellSize);

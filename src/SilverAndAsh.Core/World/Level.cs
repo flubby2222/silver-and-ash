@@ -390,10 +390,21 @@ public sealed class Level
     /// <summary>
     /// A copy of this level with <paramref name="props"/> as its props (cells, start, figures, holes and all other solids
     /// stay). Only checks that each stands in the open; the gaps it leaves are for whoever places it: closed or wide enough
-    /// for every figure.
+    /// for every figure. The lights of props (<see cref="Prop.Light"/>) come and go with them: those of a prop no longer
+    /// there are taken out of <see cref="Lights"/>, those of a new one put in; all other lights stay.
     /// </summary>
     /// <exception cref="ArgumentException">If a prop reaches into a wall, below the floor or out of the level.</exception>
-    public Level WithProps(IEnumerable<Prop> props) => WithKind(props, nameof(props));
+    public Level WithProps(IEnumerable<Prop> props)
+    {
+        ArgumentNullException.ThrowIfNull(props);
+        var list = props.ToList();
+        var level = WithKind(list, nameof(props));
+        var gone = Props.Except(list).Select(prop => prop.Light).OfType<RoomLight>().ToHashSet();
+        var added = list.Except(Props).Select(prop => prop.Light).OfType<RoomLight>().ToList();
+        return gone.Count == 0 && added.Count == 0
+            ? level
+            : level.WithLights([.. level.Lights().Where(light => !gone.Contains(light)), .. added]);
+    }
 
     /// <summary>
     /// Where a way through cell (<paramref name="x"/>, <paramref name="z"/>) goes: its middle, but in a doorway framed by

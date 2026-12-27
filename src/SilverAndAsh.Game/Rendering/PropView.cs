@@ -12,7 +12,8 @@ namespace SilverAndAsh.Game.Rendering;
 /// Draws the props of a world (issue #1443): the whole model while one stands, the harm a hit has left on it, the way it
 /// goes to pieces (<see cref="PropBreak"/>), a crate falling off the one that broke, and the rubble that stays. All of it
 /// is read from the state of the world (<see cref="GameWorld.Props"/>) and its tick; this view only remembers when it saw
-/// each hit. A missing model: a plain box while the prop stands. The candle stand has no flame here (issue #1446).
+/// each hit. A missing model: a plain box while the prop stands. What shines on a prop (issue #1446) burns as long as one
+/// sees it stand (<see cref="PropLights"/>).
 /// </summary>
 internal sealed class PropView : IDisposable
 {
@@ -33,9 +34,13 @@ internal sealed class PropView : IDisposable
     private readonly Dictionary<(string Model, bool Broken), TexturedModel> _models;
     private readonly Dictionary<(string Model, bool Broken), Dictionary<string, Shape>> _shapes = [];
     private readonly Dictionary<int, Shown> _shown = [];
+    private readonly Dictionary<string, (TexturedModel Model, ModelFlames Flames)> _flames;
+    private readonly PropLights _lights = new();
     private GameWorld? _world;
 
-    private PropView(Dictionary<(string Model, bool Broken), TexturedModel> models) => _models = models;
+    private PropView(
+        Dictionary<(string Model, bool Broken), TexturedModel> models,
+        Dictionary<string, (TexturedModel Model, ModelFlames Flames)> flames) => (_models, _flames) = (models, flames);
 
     // What this view remembers of one piece.
     private sealed class Shown
@@ -68,8 +73,20 @@ internal sealed class PropView : IDisposable
             }
         }
 
-        return new PropView(models);
+        var flames = new Dictionary<string, (TexturedModel Model, ModelFlames Flames)>();
+        foreach (var name in PropLibrary.Kinds.Select(kind => kind.Light?.FlameModel).OfType<string>().Distinct())
+        {
+            if (TexturedModel.TryLoad(Path.Combine(directory, $"{name}.glb"), [new RigPart(ModelFlames.Part, null)], log) is { } model)
+            {
+                flames[name] = (model, new ModelFlames(model));
+            }
+        }
+
+        return new PropView(models, flames);
     }
+
+    /// <summary>The level by whose lights <paramref name="world"/> is drawn (<see cref="PropLights.Seen"/>).</summary>
+    public Level LitLevel(GameWorld world) => _lights.Seen(world);
 
     /// <summary>
     /// Draws every prop of <paramref name="world"/> as it is now. Call between BeginFigures and EndFigures.
@@ -92,6 +109,13 @@ internal sealed class PropView : IDisposable
                 continue;
             }
 
+            // A piece that burns takes less of the room's light: it stands right under its own flames.
+            var burns = PropLights.Burns(piece, world.Ticks, world.Balance);
+            if (burns)
+            {
+                shader.SetRoomLightShare(PropLights.OwnShare, PropLights.OwnWrap);
+            }
+
             if (shown.Break is { } broken)
             {
                 DrawHit(world, piece, shown, broken, shader, RightSeenFrom(eye, centre));
@@ -100,12 +124,33 @@ internal sealed class PropView : IDisposable
             {
                 DrawStanding(world, piece, shown);
             }
+
+            if (burns)
+            {
+                shader.SetRoomLightShare(1f);
+                DrawFlames(prop, world.Ticks, shader);
+            }
         }
+    }
+
+    // The flames of a prop, moving with its light.
+    private void DrawFlames(Prop prop, long tick, LevelShader shader)
+    {
+        if (prop.Light is not { } light || !_flames.TryGetValue(prop.Kind.Light!.FlameModel, out var flames))
+        {
+            return;
+        }
+
+        var placement = Matrix4x4.CreateRotationY(prop.Turns * MathF.PI / 2f)
+            * Matrix4x4.CreateTranslation(prop.Centre.X, prop.Foot, prop.Centre.Y);
+        shader.SetGlow(1f);
+        flames.Flames.Draw(placement, mirrored: false, RoomLighting.FlameTick(light, tick), seed: 0);
+        shader.SetGlow(0f);
     }
 
     public void Dispose()
     {
-        foreach (var model in _models.Values)
+        foreach (var model in _models.Values.Concat(_flames.Values.Select(flames => flames.Model)))
         {
             model.Dispose();
         }

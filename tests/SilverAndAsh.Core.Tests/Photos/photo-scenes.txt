@@ -479,3 +479,9 @@ props-2m-pumpkin-candle | ticks 1 menu None --O-- | From 2 m: the pumpkin and th
 props-2m-pumpkin-candle-broken | ticks 120 menu None --O-- | From 2 m: the pumpkin and the iron candle stand, which nothing breaks, after the blows (issue #1443).
 props-2m-table-hit-1 | ticks 120 menu None --O-- | The table from 2 m after one blow of the blade: damaged where it was hit (issue #1443).
 props-2m-table-hit-2 | ticks 120 menu None --O-- | The table from 2 m after two blows of the blade: more damaged, still standing (issue #1443).
+candles-3m | ticks 1 menu None ----- | The candle stand of the T-crossing from 3 m (issue #1446).
+candles-1m | ticks 1 menu None ----- | The candle stand of the T-crossing from 1.2 m, the weapon in hand beside the flames (issue #1446).
+candles-wall-lit | ticks 1 menu None ----- | A candle stand right at a wall, seen from its side (issue #1446).
+candles-wall-dark | ticks 1 menu None ----- | The other side of that wall: no light comes through (issue #1446).
+candles-wall-empty | ticks 1 menu None ----- | The same without the stand, to compare the dark side with (issue #1446).
+candles-crowd | ticks 1 menu None ----- | Twelve candle stands in one room (issue #1446).

@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace SilverAndAsh.Core.World;
 
 /// <summary>
@@ -60,9 +62,13 @@ public static class PropLibrary
     /// <summary>The urn, with its lid.</summary>
     public static PropKind Urn { get; } = new("urn", "urne", PropBody.Round(0.2f, 0.65f), PropAlignment.Corner, PropMaterial.Clay);
 
-    /// <summary>The candle stand, with its candles.</summary>
+    /// <summary>The candle stand, with its candles; they burn (issue #1446).</summary>
     public static PropKind CandleStand { get; } =
-        new("candle stand", "kerzenstaender", PropBody.Round(0.24f, 1.06f), PropAlignment.Corner, PropMaterial.Iron) { Breaks = false };
+        new("candle stand", "kerzenstaender", PropBody.Round(0.24f, 1.06f), PropAlignment.Corner, PropMaterial.Iron)
+        {
+            Breaks = false,
+            Light = new PropLight(RoomLightKind.Candelabrum, new Vector3(0f, 1.05f, 0f), "flammen_staender"),
+        };
 
     /// <summary>The table of all kinds of props.</summary>
     public static IReadOnlyList<PropKind> Kinds { get; } =
