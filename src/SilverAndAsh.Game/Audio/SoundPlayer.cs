@@ -35,6 +35,9 @@ internal sealed class SoundPlayer : IDisposable
     // The sounds held while the world stands still (Hold); which ones, Core decides.
     private readonly HeldSounds _held = new();
 
+    // The sounds that fade out before they stop (issue #1559); how, Core decides.
+    private readonly SoundFades _fades = new();
+
     // The further voices of the files that have several (issue #831; how many, Core decides: SoundVoices): aliases of
     // the loaded sound - the same samples, each with its own place in them, volume and side -, made when first needed.
     // With each file the voice (0 is the loaded sound itself) its last sound played on.
@@ -216,7 +219,8 @@ internal sealed class SoundPlayer : IDisposable
     /// Plays <paramref name="cues"/> (the sounds of one tick), each at its volume and to its side (issue #491). raylib's
     /// pan runs from -1 (only the left speaker) to 1 (only the right), like <see cref="SoundCue.Pan"/> - measured with
     /// raylib 6 under Raylib-cs 8.1.0. A cue whose file is not loaded is left out; a cue with <see cref="SoundCue.Stop"/>
-    /// stops its file (issue #776).
+    /// stops its file (issue #776), or only its <see cref="SoundCue.Voice"/>; with <see cref="SoundCue.FadeSeconds"/> it
+    /// fades out first (<see cref="Fade"/>).
     /// <para>
     /// One sound per file: a sound that starts again while it still plays begins anew at the new place - unless its
     /// kind has several voices (<see cref="SoundVoices"/>, issue #831): then it takes the next voice and the ones
@@ -228,27 +232,70 @@ internal sealed class SoundPlayer : IDisposable
         ArgumentNullException.ThrowIfNull(cues);
         foreach (var cue in cues)
         {
-            if (_sounds.TryGetValue(cue.File, out var sound) && cue.Stop)
+            if (!_sounds.TryGetValue(cue.File, out var sound))
             {
-                // Stop on a paused sound does nothing (raylib, checked with Raylib-cs): a held sound is first taken out
-                // of its pause - and out of the held ones, so the end of the stillness does not resume it.
-                var wasHeld = _held.Stop(cue.File);
-                foreach (var voice in Voices(cue.File))
-                {
-                    if (wasHeld)
-                    {
-                        Raylib.ResumeSound(voice);
-                    }
-
-                    Raylib.StopSound(voice);
-                }
+                continue;
             }
-            else if (_sounds.TryGetValue(cue.File, out sound))
+
+            if (cue.Stop)
             {
-                sound = NextVoice(cue.File, sound, SoundVoices.Of(cue.Kind));
-                Raylib.SetSoundVolume(sound, cue.Volume * _effects);
-                Raylib.SetSoundPan(sound, cue.Pan);
-                Raylib.PlaySound(sound);
+                Stop(cue);
+                continue;
+            }
+
+            var voice = cue.Voice == SoundCue.AnyVoice ? NextVoice(cue.File, SoundVoices.Of(cue.Kind)) : cue.Voice;
+            _fades.Forget(cue.File, voice);
+            sound = VoiceOf(cue.File, sound, voice);
+            Raylib.SetSoundVolume(sound, cue.Volume * _effects);
+            Raylib.SetSoundPan(sound, cue.Pan);
+            Raylib.PlaySound(sound);
+        }
+    }
+
+    // Stop on a paused sound does nothing (raylib, checked with Raylib-cs): a held sound is first taken out of its pause -
+    // and, stopped as a whole, out of the held ones, so the end of the stillness does not resume it.
+    private void Stop(SoundCue cue)
+    {
+        var whole = cue.Voice == SoundCue.AnyVoice;
+        var wasHeld = whole ? _held.Stop(cue.File) : _held.Held.Contains(cue.File);
+        foreach (var (sound, voice) in Voices(cue.File).Select((sound, voice) => (sound, voice)))
+        {
+            if (!whole && voice != cue.Voice)
+            {
+                continue;
+            }
+
+            if (wasHeld)
+            {
+                Raylib.ResumeSound(sound);
+            }
+
+            if (cue.FadeSeconds > 0f && Raylib.IsSoundPlaying(sound))
+            {
+                _fades.Start(cue.File, voice, cue.Volume * _effects, cue.FadeSeconds);
+            }
+            else
+            {
+                _fades.Forget(cue.File, voice);
+                Raylib.StopSound(sound);
+            }
+        }
+    }
+
+    /// <summary>Once per drawn frame: takes the fading sounds (issue #1559) a step further.</summary>
+    public void Fade(float frameSeconds)
+    {
+        foreach (var step in _fades.Step(frameSeconds))
+        {
+            var sound = Voices(step.File).ElementAt(step.Voice);
+            if (step.Done)
+            {
+                Raylib.ResumeSound(sound);   // a fade the menu has held meanwhile ends all the same
+                Raylib.StopSound(sound);
+            }
+            else
+            {
+                Raylib.SetSoundVolume(sound, step.Volume);
             }
         }
     }
@@ -288,15 +335,21 @@ internal sealed class SoundPlayer : IDisposable
     }
 
     // The voice the next sound of `file` plays on, of `voices` in all: the next in turn (SoundVoices.Next).
-    private Sound NextVoice(string file, Sound sound, int voices)
+    private int NextVoice(string file, int voices)
     {
         if (voices <= 1)
         {
-            return sound;
+            return 0;
         }
 
         var voice = SoundVoices.Next(_lastVoice.GetValueOrDefault(file, -1), voices);
         _lastVoice[file] = voice;
+        return voice;
+    }
+
+    // Voice `voice` of `file`: the loaded sound itself (0) or an alias of it, made when first needed.
+    private Sound VoiceOf(string file, Sound sound, int voice)
+    {
         if (voice == 0)
         {
             return sound;

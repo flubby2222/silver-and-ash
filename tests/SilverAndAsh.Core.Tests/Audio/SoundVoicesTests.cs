@@ -18,7 +18,10 @@ public class SoundVoicesTests
     [Fact]
     public void Every_other_sound_keeps_its_one_voice()
     {
-        foreach (var kind in Enum.GetValues<SoundKind>().Where(kind => kind != SoundKind.KnifeStoneHit))
+        // Issue #1559 gives the spanning of the crossbow skeleton voices of its own (two skeletons at once).
+        SoundKind[] several = [SoundKind.KnifeStoneHit, SoundKind.CrossbowSkeletonWindUp];
+
+        foreach (var kind in Enum.GetValues<SoundKind>().Where(kind => !several.Contains(kind)))
         {
             Assert.Equal(1, SoundVoices.Of(kind));
         }

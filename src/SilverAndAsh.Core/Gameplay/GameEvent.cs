@@ -453,6 +453,9 @@ public sealed record CrossbowSkeletonShot(int SkeletonId, Vector3 Origin, Vector
 /// <summary>Crossbow skeleton <paramref name="SkeletonId"/> puts a foot down; <paramref name="Running"/> while it backs away.</summary>
 public sealed record CrossbowSkeletonStepped(int SkeletonId, bool Running) : GameEvent;
 
+/// <summary>Crossbow skeleton <paramref name="SkeletonId"/> turns round to run from players who are too near (issue #1559). For its sound.</summary>
+public sealed record CrossbowSkeletonTurnedToFlee(int SkeletonId) : GameEvent;
+
 /// <summary>Crypt warden <paramref name="WardenId"/> took <paramref name="Damage"/> (issue #335); <paramref name="Critical"/> only through a damage rule that makes body hits critical (boons, issue #1551) - it has no weak spot.</summary>
 public sealed record CryptWardenHit(int WardenId, int Damage, bool Critical = false) : GameEvent
 {

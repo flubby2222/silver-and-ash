@@ -188,6 +188,16 @@ public sealed class SoundPack
         [SoundKind.CryptWardenRingWindUp] = ["lichtring-ankuendigung.wav"],
         [SoundKind.CryptWardenRingRelease] = ["lichtring-ausloesung.wav"],
         [SoundKind.CryptWardenRingHeal] = ["lichtring-heilung.wav"],
+
+        // Issue #1559: the crossbow skeleton and the death of the crypt warden, variant A of the listening test of #1553
+        // (tools/audio/klaenge_uebernehmen.py).
+        [SoundKind.CrossbowSkeletonWindUp] = ["skelett-ansage.wav"],
+        [SoundKind.CrossbowSkeletonShot] = ["skelett-schuss.wav"],
+        [SoundKind.CrossbowSkeletonHurt] = ["skelett-treffer-1.wav", "skelett-treffer-2.wav", "skelett-treffer-3.wav"],
+        [SoundKind.CrossbowSkeletonStep] = ["skelett-schritt-1.wav", "skelett-schritt-2.wav", "skelett-schritt-3.wav"],
+        [SoundKind.CrossbowSkeletonFlee] = ["skelett-flucht.wav"],
+        [SoundKind.CrossbowSkeletonDied] = ["skelett-tod.wav"],
+        [SoundKind.CryptWardenDied] = ["waechter-tod.wav"],
     }.ToImmutableDictionary());
 
     /// <summary>The pack the game plays: the new one.</summary>
