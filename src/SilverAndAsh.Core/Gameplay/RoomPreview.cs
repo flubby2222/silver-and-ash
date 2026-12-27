@@ -75,7 +75,8 @@ public sealed class RoomPreview
                 Path.GetFileName(file), 0, $"The folder '{folder}' names no kind of room. A template lies in one of: {kinds}.");
         }
 
-        return RoomTemplateParser.Parse(File.ReadAllText(file), kind, $"{folder}/{Path.GetFileName(file)}");
+        var room = RoomTemplateParser.Parse(File.ReadAllText(file), kind, $"{folder}/{Path.GetFileName(file)}");
+        return RoomFittingsParser.WithFittingsBeside(room, file);
     }
 
     /// <summary>
@@ -111,11 +112,17 @@ public sealed class RoomPreview
         var room = new PlacedRoom(
             0, Template.Kind, Template.Name, Ring, Ring, Template.Width, Template.Depth, DistanceFromStart: 0, floor,
             Moved(Template.GhoulSlots), Moved(Template.BatSlots), Moved(Template.ChestSlots), Moved(Template.BossSlots),
-            Template.PropSlots.Select(slot => slot with { X = slot.X + Ring, Z = slot.Z + Ring }).ToList());
+            Template.PropSlots.Select(slot => slot with { X = slot.X + Ring, Z = slot.Z + Ring }).ToList())
+        {
+            Fittings = Template.Fittings,
+        };
         var level = new Level(cells, Entrance.X, Entrance.Z);
         var generated = BossRoomColumns.Place(new GeneratedLevel(seed, level, [room], []), balance.Columns);
         var populated = WithEnemies ? EnemyPlacement.Populate(generated, balance.Difficulty) : generated;
-        return PropScatter.Place(ChestPlacement.Place(populated, balance.Chests), balance.Props);
+        var filled = PropScatter.Place(ChestPlacement.Place(populated, balance.Chests), balance.Props);
+
+        // The doorway is no door of the preview, but the fittings make way for it as for one.
+        return RoomFittingsPlacement.Place(filled with { Doors = [Doorway] }) with { Doors = filled.Doors };
     }
 
     /// <summary>
@@ -130,9 +137,11 @@ public sealed class RoomPreview
         var world = new GameWorld(generated.Level, seed, balance, generated.Doors, generated.Rooms, generated.Chests)
         {
             IsTestWorld = true,
+            Fittings = generated.Fittings,
+            WallTiles = generated.Fittings.Tiles,
 
             // The doorway looks like the room it opens into, as a door cell does.
-            Surfaces = SurfaceVariants.For(generated with { Doors = [new LevelDoor(Entrance.X, Entrance.Z, 0, 0, SideOfRoom)] }),
+            Surfaces = SurfaceVariants.For(generated with { Doors = [Doorway] }),
         };
         var eyes = world.Player.EyePosition;
         PhotoStudio.Face(world.Player, eyes + (new Vector3(Inwards.X, 0f, Inwards.Z) * LookAhead));
@@ -156,5 +165,5 @@ public sealed class RoomPreview
         $"The entrance of the room template {Template.Name}, seen from its first door slot.",
         studio => new PhotoSetup(NewWorld(seed, studio.Balance)));
 
-    private RoomSide SideOfRoom => Template.DoorSlots[0].Side;
+    private LevelDoor Doorway => new(Entrance.X, Entrance.Z, 0, 0, Template.DoorSlots[0].Side);
 }
