@@ -322,6 +322,35 @@ public class RoomFittingsPlacementTests
         Assert.True(throughWalls > 10, "In hardly any level a layer reaches as far as another room - the test would prove nothing.");
     }
 
+    [Fact]
+    public void No_prop_that_goes_makes_the_grid_of_the_layers_anew_but_a_column_of_the_hall_does()
+    {
+        var (props, columns) = (0, 0);
+        for (var seed = 0; seed < 5; seed++)
+        {
+            var built = Levels.Value[seed];
+            var world = new GameWorld(built.Level, seed, Balance.Default, built.Doors, built.Rooms, built.Chests, built.Well, built.Teleporters);
+            var grid = SurfaceLayerGrid.Of(world.LevelAsBuilt);
+            foreach (var prop in world.LevelAsBuilt.Props)
+            {
+                var before = world.LevelAsBuilt;
+                Assert.True(world.RemoveProp(prop));
+                Assert.NotSame(before, world.LevelAsBuilt);
+                Assert.True(grid.Fits(world.LevelAsBuilt), $"Seed {seed}: {prop} goes, and the grid is made anew.");
+                props++;
+            }
+
+            var inHall = built.Rooms.Single(room => room.TemplateName == Hall).FloorCells.ToHashSet();
+            var level = world.LevelAsBuilt;
+            foreach (var column in level.Columns.Where(column => inHall.Contains(Level.ToGrid(column.X, column.Z))))
+            {
+                columns += grid.Fits(level.WithColumns(level.Columns.Where(other => other != column))) ? 0 : 1;
+            }
+        }
+
+        Assert.True(props > 50 && columns > 0, $"{props} props and {columns} columns - the test would prove little.");
+    }
+
     // No moss, earth, soot or water on the stone of another room, neither on its floor and faces nor in its niches in a wall
     // it shares with the hall. Returns 1 if a layer would reach another room without that rule.
     private static int CheckLayersStayInTheHall(GeneratedLevel generated, CellSet hall, int seed)

@@ -194,6 +194,46 @@ public class SurfaceLayerGridTests
     }
 
     [Fact]
+    public void A_grid_fits_as_long_as_nothing_changes_where_layers_lie()
+    {
+        // One layer in the left room only, one column there and one in the right room.
+        var level = Rooms.WithColumns([new Column(4f, 4f), new Column(14f, 4f)]).WithLayers([Moss(3f, 3f).Within(Left)]);
+        var grid = SurfaceLayerGrid.Of(level);
+
+        Assert.True(grid.Fits(level));
+        Assert.True(grid.Fits(level.WithColumns([new Column(4f, 4f)])));
+        Assert.True(grid.Fits(level.WithCells([(6, 1, Cell.Wall)])));
+        Assert.False(grid.Fits(level.WithColumns([new Column(14f, 4f)])));
+        Assert.False(grid.Fits(level.WithCells([(2, 2, Cell.Wall)])));
+        Assert.False(grid.Fits(level.WithLayers([Moss(3f, 3f, strength: 0.5f).Within(Left)])));
+        Assert.False(grid.Fits(level.WithLayers([])));
+    }
+
+    [Fact]
+    public void Where_a_grid_fits_a_new_one_would_be_the_same()
+    {
+        // The patch ends just at the edge of its last cells, where what is beside them counts as well.
+        var level = Room.WithLayers([Moss(6.5f, 6.5f, 1f), SurfaceLayer.OnWall(SurfaceLayerKind.Water, new Vector3(2f, 3f, 5f), RoomSide.West, 2f, 1f)]);
+        var grid = SurfaceLayerGrid.Of(level);
+        var changes = Cells(grid).Where(cell => cell != (level.PlayerStartX, level.PlayerStartZ)).Select(cell => level.WithCells([(cell.X, cell.Z, level[cell.X, cell.Z].IsSolid ? Cell.Floor : Cell.Wall)]))
+            .Concat(from x in Enumerable.Range(2, 9) from z in Enumerable.Range(2, 9) where !level[x / 2, z / 2].IsSolid select level.WithColumns([new Column(x, z)]))
+            .ToList();
+        var different = 0;
+        foreach (var changed in changes)
+        {
+            var anew = SurfaceLayerGrid.Of(changed);
+            var same = Cells(grid).All(cell => grid.PatchesAt(cell.X, cell.Z).SequenceEqual(anew.PatchesAt(cell.X, cell.Z))
+                && grid.StreaksAt(cell.X, cell.Z).SequenceEqual(anew.StreaksAt(cell.X, cell.Z))
+                && (!grid.HasLayers(cell.X, cell.Z) || grid.At(cell.X, cell.Z) == anew.At(cell.X, cell.Z)));
+            Assert.True(same || !grid.Fits(changed));
+            different += same ? 0 : 1;
+        }
+
+        // Counter-check: some changes do count, and some are far enough away.
+        Assert.True(different > 0 && changes.Exists(grid.Fits));
+    }
+
+    [Fact]
     public void The_shader_gets_all_the_bits_in_one_number()
     {
         var packed = new SurfaceLayerGrid.Surroundings(0f, 5, 17, 9, 6).Packed;

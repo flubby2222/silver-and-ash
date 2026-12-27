@@ -27,6 +27,7 @@ public sealed class SurfaceLayerGrid
     private readonly Level _level;
     private readonly int[][] _patches;
     private readonly int[][] _streaks;
+    private readonly bool[] _asked;
 
     private SurfaceLayerGrid(Level level)
     {
@@ -36,6 +37,7 @@ public sealed class SurfaceLayerGrid
         Layers = level.Layers();
         _patches = new int[Width * Depth][];
         _streaks = new int[Width * Depth][];
+        _asked = new bool[Width * Depth];
         Array.Fill(_patches, []);
         Array.Fill(_streaks, []);
         foreach (var (cell, here) in Reaching(level))
@@ -59,6 +61,30 @@ public sealed class SurfaceLayerGrid
     {
         ArgumentNullException.ThrowIfNull(level);
         return new SurfaceLayerGrid(level);
+    }
+
+    /// <summary>
+    /// True if <see cref="Of"/> would give the same for every cell with layers in <paramref name="level"/>: it has the same
+    /// layers, and round them the same cells and columns. What breaks or falls elsewhere changes nothing here, and a prop
+    /// never does, so in the middle of a fight the grid need not be made again.
+    /// </summary>
+    public bool Fits(Level level)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        if (!ReferenceEquals(level.Layers(), Layers) || level.Width != Width || level.Depth != Depth)
+        {
+            return false;
+        }
+
+        for (var cell = 0; cell < _asked.Length; cell++)
+        {
+            if (_asked[cell] && level[cell % Width, cell / Width] != _level[cell % Width, cell / Width])
+            {
+                return false;
+            }
+        }
+
+        return level.Columns.Where(IsAsked).SequenceEqual(_level.Columns.Where(IsAsked));
     }
 
     /// <summary>True if (x, z) is a cell of the level.</summary>
@@ -87,6 +113,7 @@ public sealed class SurfaceLayerGrid
             var aside = layer.Side is null ? 0f : SurfaceLayerLook.HalfWidth(layer);
             var far = layer.Side is null ? layer.Reach : MathF.Max(aside, SurfaceLayerLook.StreakBefore);
             var (first, last) = (Level.ToGrid(layer.Position.X - far, layer.Position.Z - far), Level.ToGrid(layer.Position.X + far, layer.Position.Z + far));
+            Ask(first, last);
             for (var z = Math.Max(first.Z, 0); z <= Math.Min(last.Z, Depth - 1); z++)
             {
                 for (var x = Math.Max(first.X, 0); x <= Math.Min(last.X, Width - 1); x++)
@@ -101,6 +128,22 @@ public sealed class SurfaceLayerGrid
         }
 
         return reaching;
+    }
+
+    // Marks the cells a layer looks at, with those round them: they tell what stands beside (SurroundingsOf).
+    private void Ask((int X, int Z) first, (int X, int Z) last)
+    {
+        var (left, right) = (Math.Max(first.X - 1, 0), Math.Min(last.X + 1, Width - 1));
+        for (var z = Math.Max(first.Z - 1, 0); z <= Math.Min(last.Z + 1, Depth - 1); z++)
+        {
+            Array.Fill(_asked, true, (z * Width) + left, right - left + 1);
+        }
+    }
+
+    private bool IsAsked(Column column)
+    {
+        var (x, z) = Level.ToGrid(column.X, column.Z);
+        return IsInside(x, z) && _asked[(z * Width) + x];
     }
 
     // Whether stone of the room can be in the cell: it is one of its open cells or a wall beside one, with what is set into it.

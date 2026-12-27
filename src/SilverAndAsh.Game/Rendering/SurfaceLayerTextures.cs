@@ -8,8 +8,9 @@ namespace SilverAndAsh.Game.Rendering;
 /// <summary>
 /// The moss, earth, soot and water of a level for the level shader (issue #1545), in two textures on texture units of
 /// their own, like the lights (<see cref="RoomLightTextures"/>): what stands round each cell and which layers reach it
-/// (<see cref="SurfaceLayerGrid"/>), and the layers themselves. Made anew for each new level - also when a column
-/// breaks in a fight, so it has to be quick.
+/// (<see cref="SurfaceLayerGrid"/>), and the layers themselves. Made anew when something changes where layers lie -
+/// also when a column of Gorm's hall breaks in a fight, so it has to be quick - and not for a prop that breaks anywhere
+/// (<see cref="SurfaceLayerGrid.Fits"/>).
 /// </summary>
 internal sealed unsafe class SurfaceLayerTextures : IDisposable
 {
@@ -20,6 +21,7 @@ internal sealed unsafe class SurfaceLayerTextures : IDisposable
     private const int TexelsPerLayer = 2;
 
     private Level? _level;
+    private SurfaceLayerGrid? _grid;
     private uint _cells;
     private uint _sources;
 
@@ -33,7 +35,12 @@ internal sealed unsafe class SurfaceLayerTextures : IDisposable
 
         if (!ReferenceEquals(level, _level))
         {
-            Build(level);
+            if (_grid?.Fits(level) != true)
+            {
+                Build(level);
+            }
+
+            _level = level;
         }
 
         Put(CellsUnit, _cells);
@@ -44,11 +51,11 @@ internal sealed unsafe class SurfaceLayerTextures : IDisposable
 
     public void Dispose()
     {
-        if (_level is not null)
+        if (_grid is not null)
         {
             Rlgl.UnloadTexture(_cells);
             Rlgl.UnloadTexture(_sources);
-            _level = null;
+            (_grid, _level) = (null, null);
         }
     }
 
@@ -88,7 +95,7 @@ internal sealed unsafe class SurfaceLayerTextures : IDisposable
         }).ToArray();
         _cells = Load(cells, width, grid.Depth);
         _sources = Load(sources, TexelsPerLayer, grid.Layers.Count);
-        _level = level;
+        _grid = grid;
     }
 
     private static void Write(IReadOnlyList<int> numbers, Span<Vector4> texels)
