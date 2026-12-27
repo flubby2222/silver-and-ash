@@ -8,10 +8,10 @@ using SilverAndAsh.Core.World;
 namespace SilverAndAsh.Core.Photos;
 
 /// <summary>
-/// The throwing knives (issue #821): the fan in the hand with three, two and one knife, the throw, a knife in flight,
+/// The throwing knives (issues #821, #1459): the hand with three, two, one and no knife, the throw, a knife in flight,
 /// a knife in a dummy and in Gorm and knives in the stone from 3 m, the reload and the HUD. A knife is thrown on tick 0;
 /// the next ones follow as soon as the weapon lets them (<see cref="ThrowEvery"/>). The pictures "at rest" wait until the
-/// throw's movement is over (<see cref="ThrowingKnivesPose.ThrowTicks"/>).
+/// throw's movement is over (<see cref="KnifeHandMotion.WaitTicks"/>).
 /// </summary>
 internal static class ThrowingKnivesScenes
 {
@@ -20,18 +20,20 @@ internal static class ThrowingKnivesScenes
     // The hall's wall behind the player is this far from them (the player's cell is the third of the hall).
     private const float WallMetres = 3f;
 
-    // Ticks after the last throw at which a picture "at rest" is taken: the throw's 40 ticks and a few more.
-    private const int Settled = ThrowingKnivesPose.ThrowTicks + 10;
+    // Ticks after the last throw at which a picture "at rest" is taken: the wait of the game's balance and a few more.
+    private const int Settled = (int)KnifeHandMotion.WaitTicks + 10;
 
     public static PhotoScene[] All() =>
     [
-        new("knives-rest-3", "The throwing knives in hand, all three: a fan out of the cuff, the left one foremost (issue #821).",
+        new("knives-rest-3", "The throwing knives in hand, all three: one held by its blade between thumb and forefinger, two between the other fingers (issue #1459).",
             studio => new PhotoSetup(KnivesInHand(studio.Arena('D', DummyMetres)))),
-        new("knives-rest-2", "The throwing knives after the first throw, at rest: the left knife is gone, two stand in the cuff (issue #821).",
+        new("knives-rest-2", "The throwing knives after the first throw, at rest: the next knife is held, one stands between the other fingers (issue #1459).",
             studio => Thrown(KnivesInHand(studio.Arena('D', DummyMetres)), 1, Settled)),
-        new("knives-rest-1", "The throwing knives after the second throw, at rest: only the middle knife stands in the cuff (issue #821).",
+        new("knives-rest-1", "The throwing knives after the second throw, at rest: the last knife is held, the other fingers are empty (issue #1459).",
             studio => Thrown(KnivesInHand(studio.Arena('D', DummyMetres)), 2, Settled)),
-        new("knives-throw", "The throwing knives six ticks into a throw: the hand pulled across, the thrown knife already out of it (issue #821).",
+        new("knives-rest-0", "The throwing knives after the third throw: nothing left, the hand open and lower (issue #1459).",
+            studio => Thrown(KnivesInHand(studio.Arena('D', DummyMetres)), ThrowingKnivesPose.Count, Settled)),
+        new("knives-throw", "The throwing knives six ticks into a throw: the hand turned forward out of the wrist, the thrown knife already out of it (issue #1459).",
             studio => Thrown(KnivesInHand(studio.Arena('D', DummyMetres)), 1, 6)),
         new("knives-flight", "A thrown knife in flight, the tick after it left the hand, tumbling towards a dummy 8 m away (issue #821).",
             studio => Thrown(KnivesInHand(studio.Arena('D', DummyMetres)), 1, 1)),
@@ -43,9 +45,9 @@ internal static class ThrowingKnivesScenes
             studio => Thrown(BeforeWall(studio), ThrowingKnivesPose.Count, Settled)),
         new("knives-stone-8m", "Three throwing knives in the wall, seen from 8 m: still to be found at that distance (issue #831). As in knives-stone-3m they do not glance off first.",
             studio => Thrown(BeforeWall(studio, FarWallMetres), ThrowingKnivesPose.Count, Settled)),
-        new("knives-reload-down", "The throwing knives in the reload, a fifth of the way: the empty hand goes down out of the picture (issue #821).",
+        new("knives-reload-down", "The throwing knives in the reload, a fifth of the way: the empty hand is down out of the picture (issue #1459).",
             studio => Reloading(studio, 0.2f)),
-        new("knives-reload-up", "The throwing knives in the reload, four fifths of the way: the hand comes back with three knives, the fan opening (issue #821).",
+        new("knives-reload-up", "The throwing knives in the reload, four fifths of the way: the hand is back with three knives (issue #1459).",
             studio => Reloading(studio, 0.8f)),
         new("hud-knives", "Like hud-weapons, but the throwing knives in hand: their icon, a small picture of the knife (issue #821).",
             studio => new PhotoSetup(KnivesInHand(PhotoScenes.AllWeapons(studio.StartRun())))),
@@ -120,6 +122,35 @@ internal static class ThrowingKnivesScenes
         new("knives-throw-2m", "A throwing knife thrown straight at a dummy 2 m away: out of the hand and into the dummy within a few ticks, without a step to the side (issue #831).",
             studio => StraightAt(studio, NearDummyMetres),
             FrameEvery: 1);
+
+    // The clip of the hand: ticks of its throws, of R, of the throw broken off by the pistol, of the way back to the knives.
+    private static readonly int[] HandThrows = [40, 110, 180, 400];
+    private const int HandReload = 250;
+    private const int HandToPistol = 408;
+    private const int HandToKnives = 450;
+    private const int HandEnd = 560;
+
+    /// <summary>
+    /// The clip of the hand (issue #1459): rest, three throws, the empty hand, the reload, a throw broken off by drawing the
+    /// pistol, and the knives drawn again while they are not ready yet.
+    /// </summary>
+    public static MotionScene Hand() =>
+        new("knives-hand", "The hand with the throwing knives: rest, three throws until it is empty, the reload, then a throw broken off by drawing the pistol and the knives drawn again (issue #1459).",
+            studio =>
+            {
+                var world = KnivesInHand(studio.Arena('D', DummyMetres));
+                world.Player.Equip(1, WeaponKind.Pistol);
+                return new PhotoSetup(world)
+                {
+                    Ticks = HandEnd,
+                    Input = tick => PlayerInput.None with
+                    {
+                        Shoot = HandThrows.Contains(tick),
+                        Reload = tick == HandReload,
+                        SelectSlot = tick == HandToPistol ? 1 : tick == HandToKnives ? 0 : null,
+                    },
+                };
+            });
 
     private static PhotoSetup StraightAt(PhotoStudio studio, int metres)
     {

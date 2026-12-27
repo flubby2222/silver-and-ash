@@ -8,7 +8,7 @@ namespace SilverAndAsh.Core.Presentation;
 /// weapon view): the soft movements of both hands - a slow, gentle bob while walking, hands that trail behind when looking
 /// around or walking sideways ("weapon sway"), a dip with the landing nod - and the clocks of the weapons' own movements
 /// (the swing and wind-up of the melee weapon, the kick of the pistol and the crossbow, the kick of the long weapons, the
-/// reload and the knife throw). The game calls <see cref="OnEvent"/> for every event of a tick and <see cref="Step"/> once a
+/// reload, the knife throw). The game calls <see cref="OnEvent"/> for every event of a tick and <see cref="Step"/> once a
 /// frame with the frame's real time, and draws the weapons with these values; the tests drive it the same way, tick by tick.
 /// The flash, the muzzle blast and the smoke are effects of the picture and stay in the game.
 /// </summary>
@@ -40,7 +40,6 @@ public sealed class HandsMotion
     private const float DipTiltDegreesPerMetre = 60f;
 
     private readonly ReloadMotion _reload = new();
-    private readonly KnifeThrowClock _knifeThrow = new();
     private readonly LongWeaponRecoilClock _longRecoil = new();   // the kick of the rifle and the blunderbuss (issue #878)
     private readonly AxeStrike _axe = new();              // the strike of the hunter's axe (issue #1103)
     private readonly BladeThrust _blade = new();          // the thrust of the silver blade (issue #1583)
@@ -48,6 +47,7 @@ public sealed class HandsMotion
     private readonly WhipStrike _whip = new();
     private readonly WhipCharge _whipCharge = new();      // the whip's loop while charging (issue #983)
     private readonly WhipLash _whipLash = new();
+    private bool _knifeThrown;      // the wait of the knives in the hand comes from a throw of this hand (issue #1459)
     private float _recoil = 1f;     // 0 = shot fired, 1 = settled
     private float _bobPhase;
     private float _bobStrength;
@@ -99,8 +99,11 @@ public sealed class HandsMotion
     /// <summary>How strongly the reload motion is shown (see <see cref="ReloadMotion.Weight"/>).</summary>
     public float ReloadWeight => _reload.Weight;
 
-    /// <summary>The ticks since the last knife left the hand (see <see cref="KnifeThrowClock.Tick"/>).</summary>
-    public float KnifeThrowTick => _knifeThrow.Tick;
+    /// <summary>
+    /// The tick of the knife hand's table (issue #1459, see <see cref="KnifeHandMotion.TickOf"/>): the wait after the last
+    /// throw, <see cref="KnifeHandMotion.WaitTicks"/> when the hand is at rest.
+    /// </summary>
+    public float KnifeTick => KnifeHandMotion.TickOf(WaitProgress, _knifeThrown);
 
     /// <summary>The kick of the pistol and the crossbow: 1 at the shot, easing back to 0.</summary>
     public float Kick => 1f - EaseOut(_recoil);
@@ -176,6 +179,15 @@ public sealed class HandsMotion
     public Matrix4x4 ThrustSleeve => _blade.Sleeve * Matrix4x4.CreateTranslation(Tremble, 0f, 0f);
 
     /// <summary>
+    /// The hand with the throwing knives, as of the last <see cref="Step"/>, without the soft movements (issue #1459): the
+    /// throw, the reload and the knives left in it. <paramref name="hand"/> is the rig of <see cref="KnifeHandPose.HandFile"/>.
+    /// </summary>
+    public KnifeHandPicture Knives(Rig hand) => KnifeHandPose.Place(
+        hand,
+        KnifeHandMotion.Posture(Magazine.Rounds, KnifeTick, ReloadProgress, ReloadWeight),
+        KnifeHandMotion.Stock(Magazine, KnifeTick));
+
+    /// <summary>
     /// The movements of the models: <paramref name="soft"/> (<see cref="Soft"/>), then shrunk towards the eye
     /// (<see cref="WeaponPose.ShrinkTowardsEye"/>: out of the walls, the picture unchanged). Still in camera space.
     /// </summary>
@@ -207,7 +219,7 @@ public sealed class HandsMotion
             case ShotFired shot when shot.PlayerId == PlayerId:
                 _recoil = 0f;
                 _longRecoil.Fire(shot.Weapon);
-                _knifeThrow.Released(shot.Weapon);
+                _knifeThrown = shot.Weapon == WeaponKind.ThrowingKnives;
                 break;
         }
     }
@@ -231,7 +243,7 @@ public sealed class HandsMotion
         var magazine = player.Ranged.Magazine;
         Magazine = magazine;
         _reload.Step(Ranged, magazine is { IsReloading: true }, magazine.ReloadProgress, frameSeconds);
-        _knifeThrow.Step(Ranged, frameSeconds);
+        _knifeThrown &= Ranged == WeaponKind.ThrowingKnives;   // put away: the wait after it starts anew, without a throw
         WaitProgress = player.Ranged.Cooldown.IsReady ? 1f : 1f - player.Ranged.Cooldown.RemainingFraction;
 
         // Bob only while walking on the ground; fades in and out instead of switching on and off.

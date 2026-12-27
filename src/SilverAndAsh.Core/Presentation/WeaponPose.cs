@@ -34,7 +34,7 @@ public static class WeaponPose
     /// <summary>The forearm of a sleeve: a long straight tube, its pivot at the back end of the cuff (issue #265).</summary>
     public const string Forearm = "arm_forearm";
 
-    /// <summary>The sleeve of the throwing knives, the crossbow, the rifle and the blunderbuss: the pistol's old hand, kept for them when the pistol got a new one (#1358). Its forearm points at <see cref="PistolShoulder"/> at rest.</summary>
+    /// <summary>The sleeve of the crossbow, the rifle and the blunderbuss: the pistol's old hand, kept for them when the pistol got a new one (#1358). Its forearm points at <see cref="PistolShoulder"/> at rest.</summary>
     public const string OldHandFile = "old_pistol_hand.glb";
 
     /// <summary>The pistol is rolled this far around its barrel, its top towards the middle of the picture (degrees).</summary>
@@ -490,7 +490,7 @@ public static class WeaponPose
     // The shortest turn that brings the unit vector `from` onto the unit vector `to` (row vectors: from * turn = to).
     // Half-way quaternion: axis from x to, its length the sine; 1 + cosine as the real part, normalized, is the turn
     // by the angle between them. Straight opposite there is no shortest turn - half round about any axis across.
-    private static Matrix4x4 ShortestTurn(Vector3 from, Vector3 to)
+    internal static Matrix4x4 ShortestTurn(Vector3 from, Vector3 to)
     {
         var cosine = Vector3.Dot(from, to);
         if (cosine < -0.9999f)

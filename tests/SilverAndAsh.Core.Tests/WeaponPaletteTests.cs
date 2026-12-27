@@ -39,8 +39,7 @@ public class WeaponPaletteTests
         ["pistol_drop.glb"] = 11.5,
         ["hunters_axe.glb"] = 100.0,
         ["axe_drop.glb"] = 100.0,
-        ["throwing_knife.glb"] = 100.0,
-        ["throwing_knife_hand.glb"] = 100.0,
+        ["throwing_knife_hand.glb"] = 100.0, // not drawn any more, waits for the decision in issue #1459
     };
 
     // The same for the card pictures (assets/hud/karten), as a share of all opaque points.
@@ -48,7 +47,6 @@ public class WeaponPaletteTests
     {
         ["Pistol"] = 76.4,
         ["HuntersAxe"] = 82.1,
-        ["ThrowingKnives"] = 62.0,
     };
 
     // The colours of assets/palette/waffenpalette.json as the human fixed them on 2026-12-25 ("Alle 3 Ja", issue #1476).
@@ -69,7 +67,7 @@ public class WeaponPaletteTests
 
     // Every model that is no weapon, by name. A new file in assets/models must go either here or into Weapons.
     private static readonly Regex NoWeapon = new(
-        "^(bat|blade_hand|blade_fist_hand|club_hand|pistol_hand|old_pistol_hand|melee_fist|fist_sleeve|ghoul|ghoul_strong|gorm|hunter|"
+        "^(bat|blade_hand|blade_fist_hand|club_hand|pistol_hand|old_pistol_hand|melee_fist|fist_sleeve|throwing_hand|ghoul|ghoul_strong|gorm|hunter|"
         + "chest|portcullis|shock_wave|(ceiling_arch|column|cracked_wall|crossbow_skeleton|crypt_warden|door|item|munition|phiole|"
         + "portcullis|schluessel|silber|stairs_spiral|teleporter|wall|warden|well_of_sirius)_[a-z0-9_]+)\\.glb$");
 
