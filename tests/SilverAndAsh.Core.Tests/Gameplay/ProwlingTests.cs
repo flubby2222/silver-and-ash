@@ -140,6 +140,38 @@ public class ProwlingTests
     }
 
     [Theory]
+    [InlineData(10f)]
+    [InlineData(0.05f)]
+    public void It_goes_only_where_nothing_hides_the_target(float wide)
+    {
+        // On its way something hides the target from 0.7 m on - a wall, or a thin post - and the other way round is taken.
+        var prowling = New();
+        var side = Side(Beside, Next(New(), Beside, Vector3.Zero));
+        var taken = Neighbour(-side, 0.05f);
+        bool Hidden(Vector3 place) => (place.Z - Beside.Z) * side is >= 0.7f && (place.Z - Beside.Z) * side < 0.7f + wide;
+
+        var (place, velocity, farthest) = (Beside, Vector3.Zero, 0f);
+        var turned = new List<int>();
+        for (var tick = 0; tick < 10 * Second; tick++)
+        {
+            var was = velocity.Z;
+            velocity = prowling.Next(Hall, place, velocity, new ProwlRound(Target, Reach, Speed, SideTicks), [taken], id: 2, each => !Hidden(each));
+            place += velocity * SimulationClock.SecondsPerTick;
+            Assert.False(Hidden(place), $"hidden in tick {tick}");
+            farthest = MathF.Max(farthest, (place.Z - Beside.Z) * side);
+            if (velocity.Z * side < 0f && was * side >= 0f)
+            {
+                turned.Add(tick);
+            }
+        }
+
+        // It goes up to there and stands; back it goes only once its time on this side is over.
+        Assert.InRange(farthest, 0.5f, 0.7f);
+        Assert.All(turned, tick => Assert.True(tick >= SideTicks - 1, $"turned back in tick {tick}"));
+        Assert.All(turned.Zip(turned.Skip(1)), pair => Assert.True(pair.Second - pair.First >= 2 * SideTicks));
+    }
+
+    [Theory]
     [InlineData(-1f, true)]
     [InlineData(-0.9f, false)]
     [InlineData(0.9f, false)]

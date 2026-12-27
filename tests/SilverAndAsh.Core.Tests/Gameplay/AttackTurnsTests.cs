@@ -1,4 +1,5 @@
 using System.Numerics;
+using SilverAndAsh.BotRun;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.Photos;
@@ -236,6 +237,48 @@ public class AttackTurnsTests
             .ToDictionary(each => each.Id, each => (each.Position, each.Facing));
     }
 
+    [Theory]
+    [InlineData('G')]
+    [InlineData('W')]
+    public void One_that_waits_by_a_corner_does_not_step_to_and_fro(char kind)
+    {
+        // A pillar of 2 x 2 m; the player stands at its west side and looks away, the enemy comes from all around.
+        var level = LevelParser.Parse(string.Join('\n', Enumerable.Range(0, 9).Select(z => z == 4 ? "....#...." : z == 8 ? "P........" : ".........")));
+        var middle = level.CellCenter(4, 4);
+        var reach = kind == 'G' ? Balance.Default.Ghoul.AttackReach : Balance.Default.CryptWarden.AttackReach;
+        var waitedAtAll = 0;
+        for (var run = 0; run < 48; run++)
+        {
+            var world = new GameWorld(kind == 'G' ? level.WithEnemies([(7, 4)], []) : level.WithEnemies([], [], null, [(7, 4)]), 1, Lasting);
+            CoreInternals.PlaceAt(world.Player, middle + new Vector3(-1.45f, 0f, -0.9f + (run / 12 * 0.3f)));
+            PhotoStudio.Face(world.Player, world.Player.EyePosition - Vector3.UnitX);
+            var enemy = world.Enemies.Single();
+            var (sin, cos) = MathF.SinCos(run % 12 * MathF.Tau / 12f);
+            Play.PlaceEnemyAt(enemy, middle + new Vector3(sin * 3.5f, 0f, cos * 3.5f));
+            enemy.TakeDamage(1, []); // it knows of the player, even from behind the pillar
+
+            var (turns, hit, last) = (new TurnCounter(enemy.Body.Position), false, 0L);
+            for (var tick = 0; tick < 10 * Second && !hit; tick++)
+            {
+                var before = turns.Turns;
+                world.Tick(PlayerInput.None);
+                turns.Step(enemy.Body.Position);
+                hit = world.Events.Any(each => each is PlayerHit);
+                waitedAtAll += enemy is Ghoul { State: GhoulState.Chasing } or CryptWarden { State: CryptWardenState.Advancing }
+                    && FlatDistance(enemy.Body.Position, world.Player.Position) <= reach ? 1 : 0;
+                if (turns.Turns > before)
+                {
+                    Assert.True(last == 0 || world.Ticks - last > Second, $"run {run}: turned round in tick {last} and again in {world.Ticks}");
+                    last = world.Ticks;
+                }
+            }
+
+            Assert.True(hit, $"run {run}: never hit the player");
+        }
+
+        Assert.True(waitedAtAll > 5 * Second, $"only {waitedAtAll} ticks of waiting");
+    }
+
     [Fact]
     public void Prowling_turns_round_at_a_wall_and_when_it_gets_nowhere()
     {
@@ -243,12 +286,12 @@ public class AttackTurnsTests
         var level = LevelParser.Parse("#####\n#.P.#\n#####");
         var target = new Vector3(5f, 0f, 3f);
         var position = target + new Vector3(1.4f, 0f, 0f);
-        var steering = new EnemySteering(BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height, 0f, Second);
+        var prowling = new Prowling(BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height, 0f);
         var velocity = Vector3.Zero;
         var sides = new HashSet<int>();
         for (var tick = 0; tick < 5 * Second; tick++)
         {
-            var wanted = steering.Prowl(level, position, velocity, new ProwlRound(target, 1.6f, 1.5f, Ticks(Values.WaitSideTime)), [], 1);
+            var wanted = prowling.Next(level, position, velocity, new ProwlRound(target, 1.6f, 1.5f, Ticks(Values.WaitSideTime)), [], 1);
             Assert.True(wanted.Length() <= 1.501f);
             var (next, _) = CharacterCollision.Move(level, position, wanted, BodySizes.Ghoul.Radius, SimulationClock.SecondsPerTick);
             velocity = (next - position) / SimulationClock.SecondsPerTick;
