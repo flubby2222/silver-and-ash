@@ -61,7 +61,8 @@ public class WorldTickTraceTests
     // Changed on purpose in #1403: attacks on one player land attackTurns.gap apart, an enemy out of sight holds back for
     // attackTurns.behindDelay. With both at 0 seed 499 gives the checksum from before (ED259226...), byte for byte. With the
     // rule the bot survives the second run with seed 499 (no RunLost); 502 is the next seed that reaches every phase again.
-    private const string HallChecksum = "3453F2362B75F6169A603164D01503DB2049EF8211255967D28269311F4A9A1D";
+    // Before the merge the way they wait changed once more (Prowling, attackTurns.waitSideTime); the proof above still holds.
+    private const string HallChecksum = "CA97332608D035B90D411C26D77258BC003CB34CC6746072E55B1906C3B0C177";
 
     private const int Seed = 502;
 
