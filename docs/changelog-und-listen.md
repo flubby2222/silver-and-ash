@@ -12,16 +12,42 @@ Am Format des Changelogs ändert sich nichts. Der Release-Workflow liest den Cha
 
 ## Was `tools/pr-nachziehen.ps1` damit macht
 
-Nach jedem Merge bringt das Skript die übrigen offenen PRs auf den neuesten `main` und überträgt die Freigaben `review` und `tester`, wenn die **eigenen Änderungen** des PRs gleich geblieben sind. Verglichen wird ein Fingerabdruck dieser Änderungen. Die Freigabe `design` ([design-sperre.ps1](../tools/design-sperre.ps1)) überträgt es nur, wenn zusätzlich jede Design-Datei bis aufs Byte dem alten Stand mit eingemischtem `main` gleicht; ein `unsichtbar:` in der Beschreibung von `review` bleibt stehen.
+Nach jedem Merge bringt das Skript die übrigen offenen PRs auf den neuesten `main` und überträgt die Freigaben `review` und `tester`, wenn die **eigenen Plus- und Minuszeilen** des PRs gleich geblieben sind: dieselben Dateien mit denselben Dateirechten, dieselben Zeilen in derselben Reihenfolge und an derselben Stelle. Was `main` an Zeilen daneben geändert hat, zählt nicht (#1724). Die Freigabe `design` ([design-sperre.ps1](../tools/design-sperre.ps1)) überträgt es nur, wenn zusätzlich jede Design-Datei bis aufs Byte dem alten Stand mit eingemischtem `main` gleicht; ein `unsichtbar:` in der Beschreibung von `review` bleibt stehen. Es überträgt nur, was der alte Commit hatte, mit demselben Ergebnis. Jeder unbekannte Schalter (etwa `-WhatIf`) bricht ab, bevor irgendetwas geschieht; zum Ansehen gibt es `-DryRun`.
 
-- **Code und alle anderen Dateien:** wie bisher mit drei Zeilen Kontext. Ändert `main` etwas direkt neben einer Code-Änderung des PRs, gilt der PR als verändert und wird neu geprüft.
+- **Dateien, die `main` nicht angefasst hat:** der Inhalt muss bis aufs Byte derselbe sein.
+- **Dateien, die auch `main` geändert hat:** Die hinzugefügten und entfernten Zeilen müssen Block für Block gleich sein und dort stehen, wo sie nach den Änderungen von `main` weiter oben stehen müssen. Zusätzlich verfällt die Freigabe, wenn dieselben Zeilen etwas anderes bedeuten können:
+  - Sie stehen in einer anderen oder umbenannten Methode, Klasse, Bedingung, unter einem anderen YAML-Schlüssel oder einer anderen Überschrift (verglichen werden die weniger eingerückten Zeilen darüber – eine Bedingung über mehrere Zeilen ganz, zu `else` und `catch` auch ihr `if` oder `try` –, die Zahl der offenen Klammern und bei Markdown die Überschriften und Codeblöcke).
+  - `main` hat in dieser Datei einen Blockkommentar, einen mehrzeiligen Text oder eine Präprozessor-Bedingung geöffnet oder geschlossen.
+  - `main` hat zwischen dem Beginn der Methode oder Funktion und der eigenen Zeile (oder uneingerückt irgendwo darüber) ein `return`, `throw`, `break`, `continue`, `goto` oder `exit` hinzugefügt oder entfernt.
+  - Binärdatei, neue, gelöschte oder umbenannte Datei, die `main` ebenfalls berührt: nicht vergleichbar.
+
+  **Nicht erkannt** wird, was `main` sonst an der Umgebung ändert, etwa einen Wert zwei Zeilen darüber oder eine Funktion an anderer Stelle. Dafür läuft die CI auf dem neuen Commit.
 - **Listen-Dateien** – genau diese fünf, mit genau dieser Schreibweise und als normale Datei: `CHANGELOG.md`, `assets/HERKUNFT.md`, `docs/foto-skript.md`, `docs/modelle.md`, `docs/musterraum.md` (`$ListFiles` in `tools/pr-nachziehen.lib.ps1`). Jede andere Datei, auch `src/CHANGELOG.md` oder `docs/release.md`, zählt wie Code.
-- In den Listen-Dateien: Nur die Zeilen, die der PR hinzufügt oder entfernt, zählen, jede zusammen mit den Überschriften, unter denen sie steht (z. B. *Changelog › [Unveröffentlicht] › Hinzugefügt*). Neue oder geänderte Nachbarzeilen aus `main` ändern den Fingerabdruck nicht. Ein geändertes Wort im eigenen Eintrag, ein Eintrag unter einer anderen Überschrift oder eine doppelt hineingeratene fremde Zeile ändern ihn schon.
-- **Merge-Konflikt** (GitHub zeigt *This branch has conflicts*): Liegen die Konflikte nur in Listen-Dateien, führt das Skript `main` selbst ein und behält dabei die neuen Zeilen beider Seiten (Git-Merge-Treiber `union`, nur für diesen einen Merge). Den Merge schiebt es nur hoch, wenn der Fingerabdruck danach gleich ist; dann überträgt es die Freigaben. Sonst bleibt der PR unverändert und das Skript meldet *resolve by hand*.
+- In den Listen-Dateien: Nur die Zeilen, die der PR hinzufügt oder entfernt, zählen, jede zusammen mit den Überschriften, unter denen sie steht (z. B. *Changelog › [Unveröffentlicht] › Hinzugefügt*). Neue oder geänderte Nachbarzeilen aus `main` zählen nicht. Ein geändertes Wort im eigenen Eintrag, ein Eintrag unter einer anderen Überschrift oder eine doppelt hineingeratene fremde Zeile zählen schon.
+- **Merge-Konflikt** (GitHub zeigt *This branch has conflicts*): Liegen die Konflikte nur in Listen-Dateien, führt das Skript `main` selbst ein und behält dabei die neuen Zeilen beider Seiten (Git-Merge-Treiber `union`, nur für diesen einen Merge). Den Merge schiebt es nur hoch, wenn die eigenen Zeilen danach gleich sind; dann überträgt es die Freigaben. Sonst bleibt der PR unverändert und das Skript meldet *resolve by hand*.
 
-Nicht verglichen wird in den Listen-Dateien die **Reihenfolge innerhalb eines Abschnitts**: Ob der eigene Eintrag über oder unter dem Nachbarn steht, ändert den Fingerabdruck nicht. Im Code zählt sie.
+Nicht verglichen wird in den Listen-Dateien die **Reihenfolge innerhalb eines Abschnitts**: Ob der eigene Eintrag über oder unter dem Nachbarn steht, ist gleich. Im Code zählt die Stelle.
 
-**Worauf sich das Skript nicht verlässt.** Es arbeitet immer an der Wurzel des Repositorys, in dem es liegt (`git rev-parse --show-toplevel`), egal aus welchem Ordner es gestartet wird. Git läuft ohne die `GIT_*`-Umgebungsvariablen des Aufrufers und mit festen Einstellungen für den Vergleich (Kontext, Präfixe, Umbenennungen, Groß/Klein), sodass weder eine Konfiguration noch eine `.gitattributes`-Datei im Arbeitsbaum, Textumwandler (`textconv`) oder das Merkmal `-diff` den Fingerabdruck verändern. Binärdateien werden wie Text verglichen, Zeilenenden (CRLF) zählen mit. Nach „Update branch“ überträgt es Freigaben nur, wenn der neue Kopf GitHubs Merge-Commit direkt auf dem alten Kopf ist (nicht, wenn jemand dazwischen gepusht hat). Kann es etwas nicht prüfen, setzt es keinen Status.
+**Worauf sich das Skript nicht verlässt.** Es arbeitet immer an der Wurzel des Repositorys, in dem es liegt (`git rev-parse --show-toplevel`), egal aus welchem Ordner es gestartet wird. Git läuft ohne die `GIT_*`-Umgebungsvariablen des Aufrufers und mit festen Einstellungen für den Vergleich (Kontext, Präfixe, Umbenennungen, Groß/Klein), sodass weder eine Konfiguration noch eine `.gitattributes`-Datei im Arbeitsbaum, Textumwandler (`textconv`) oder das Merkmal `-diff` den Vergleich verändern. Binärdateien werden wie Text verglichen, Zeilenenden (CRLF) zählen mit. Nach „Update branch“ überträgt es Freigaben nur, wenn der neue Kopf GitHubs Merge-Commit direkt auf dem alten Kopf ist (nicht, wenn jemand dazwischen gepusht hat). Kann es etwas nicht prüfen, setzt es keinen Status.
+
+## Einmischen: `tools/pr-einmischen.ps1`
+
+Für einen PR mit Konflikt in `CHANGELOG.md` oder `docs/spieltest-liste.md` (letztere gehört nicht zu den Listen-Dateien des Nachzieh-Skripts):
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/pr-einmischen.ps1 -Branch feat/x -Worktree <arbeitsplatz> -DryRun
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/pr-einmischen.ps1 -Branch feat/x -Worktree <arbeitsplatz>
+```
+
+`-Worktree` ist eine eigene Arbeitskopie (`git worktree add --detach <ordner>`) ohne ungesicherte Änderungen, nie der Hauptordner; danach steht sie wieder auf ihrem alten Stand. Das Werkzeug mischt `origin/main` in den Branch und pusht ohne Force. In den beiden Dateien löst es nur Konflikte, bei denen beide Seiten neue Zeilen hinzugefügt haben (erst die von `main`). Es bricht ohne Push ab (Exit 2, *merge by hand*) bei jedem anderen Konflikt, bei geänderten oder entfernten Bestandszeilen, bei derselben Zeile von beiden Seiten, bei einer doppelten Zeilennummer in der Spieltest-Liste und wenn die eigenen Plus- und Minuszeilen des PRs danach nicht mehr dieselben wären. **Freigaben überträgt es nicht**: Das darf nur `pr-nachziehen.ps1`, und das fasst einen schon nachgezogenen PR nicht mehr an.
+
+## Eintragen: `tools/pr-eintrag.py`
+
+```
+python tools/pr-eintrag.py --abschnitt Behoben --zeilen tmp/zeilen.md --nach 150 --ordner <arbeitsplatz>
+```
+
+Die Datei hinter `--zeilen` enthält zuerst die Changelog-Zeile (`- …`), dann die Zeile oder Zeilen der Spieltest-Liste (`| 151 | … |`). Die Changelog-Zeile kommt ganz oben in den genannten Abschnitt von *Unveröffentlicht*, die Tabellenzeilen hinter die Zeile mit der Nummer `--nach`. Fehlt diese Nummer, ist eine neue Nummer schon vergeben oder passt die Spaltenzahl nicht, wird nichts geschrieben.
 
 ## Wenn doch von Hand zusammengeführt werden muss
 
@@ -40,9 +66,11 @@ Der letzte Befehl zeigt die eigenen Änderungen des PRs. Steht dort mehr als der
 
 ```
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/pr-nachziehen.tests.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/pr-einmischen.tests.ps1
+python tools/pr-eintrag.tests.py
 ```
 
-Die Tests bauen ein Wegwerf-Repository im Temp-Ordner und prüfen beide Richtungen: verschobene Nachbarzeilen und gelöste Listen-Konflikte → gleicher Fingerabdruck; geänderter eigener Eintrag, Eintrag unter anderer Überschrift, doppelte fremde Zeile, Konflikt im Code → nicht übertragen. Ein eigener Abschnitt prüft, dass eine echte Code-Änderung nie übertragen wird, egal von wo und wie das Skript gestartet wird (Unterordner, Pfade mit `..`, fremde `GIT_*`-Variablen, Repo-Einstellungen, ungesicherte Änderungen, Binärdateien, Groß/Klein, Zeilenenden). Am Ende vergleicht der Test die Zahl der gelaufenen Prüfungen mit der erwarteten, damit ein abgebrochener Block nicht als grün durchgeht.
+Die Tests bauen ein Wegwerf-Repository im Temp-Ordner und prüfen beide Richtungen: verschobene Nachbarzeilen und gelöste Listen-Konflikte → gleicher Fingerabdruck; geänderter eigener Eintrag, Eintrag unter anderer Überschrift, doppelte fremde Zeile, Konflikt im Code → nicht übertragen. Ein eigener Abschnitt prüft, dass eine echte Code-Änderung nie übertragen wird, egal von wo und wie das Skript gestartet wird (Unterordner, Pfade mit `..`, fremde `GIT_*`-Variablen, Repo-Einstellungen, ungesicherte Änderungen, Binärdateien, Groß/Klein, Zeilenenden). Am Ende vergleicht der Test die Zahl der gelaufenen Prüfungen mit der erwarteten, damit ein abgebrochener Block nicht als grün durchgeht. Dazu kommen die Fälle zu den eigenen Plus- und Minuszeilen (Nachbarzeile geändert → bleibt; Zeile geändert, entfernt, verdoppelt, verschoben oder in anderer Bedeutung → verfällt) und das Skript selbst gegen ein erfundenes GitHub (`gh`-Attrappe).
 
 ## Überschneidungen offener PRs prüfen
 
