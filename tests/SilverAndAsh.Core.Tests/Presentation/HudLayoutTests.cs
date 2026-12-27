@@ -36,6 +36,7 @@ public class HudLayoutTests
         ["level"] = ["frame_shield", "frame_shield_low", "frame_badge", "frame_life", "life_frame_end", "frame_xp", "frame_skill_0"],
         ["boss"] = ["frame_boss"],
         ["currency"] = ["frame_currency"],
+        ["rounds"] = ["frame_rounds"],
         ["toast"] = ["frame_toast"],
     };
 
@@ -497,12 +498,12 @@ public class HudLayoutTests
         var itemsTop = picture.Parts.Where(part => part.Name.StartsWith("frame_item", StringComparison.Ordinal)).Min(part => part.Y);
         Assert.Equal((gap, itemsTop - gap), (toast.X, toast.Bottom));
 
-        // The rounds above the weapon frames' gables; the consecrated time above the rounds, ending with the weapon row
-        // (issue #388; before, the consecrated time stood right above the gables).
+        // The field of the rounds above the weapon frames' gables (issues #388, #1550); the consecrated time above that
+        // field's ornament, ending with the weapon row.
         var consecrated = Layout.Bounds(Assert.Single(picture.Texts, text => text.Text.StartsWith("Consecrated", StringComparison.Ordinal)));
         var weaponsTop = picture.Parts.Where(part => part.Name.StartsWith("frame_weapon", StringComparison.Ordinal)).Min(part => part.Y);
-        var rounds = Layout.Bounds(Assert.Single(LargeOverWeapons(picture)));
-        Assert.Equal(weaponsTop - gap, rounds.Bottom);
+        var rounds = Single(picture, "frame_rounds");
+        Assert.Equal(weaponsTop - gap, Layout.BodyOf(rounds).Bottom);
         Assert.Equal((canvas.Width - gap, rounds.Y - gap), (consecrated.Right, consecrated.Bottom));
         var withoutRounds = Arrange(Busy() with { IsMeleeInUse = true }, LongestToast(), canvas);
         var alone = Layout.Bounds(Assert.Single(withoutRounds.Texts, text => text.Text.StartsWith("Consecrated", StringComparison.Ordinal)));
@@ -1233,7 +1234,76 @@ public class HudLayoutTests
         var (rowLeft, rowRight) = (bodies.Min(body => body.X), bodies.Max(body => body.Right));
         var both = Union([largeRect, smallRect])!.Value;
         Assert.InRange((2 * both.X) + both.Width - (rowLeft + rowRight), -1, 1);
-        Assert.Equal(frames.Min(part => part.Y) - HudLayout.Spacing, both.Bottom);
+
+        // Issue #1550: they stand on a dark ground, the field's body ending the spacing above the weapon row.
+        var field = Layout.BodyOf(Single(picture, "frame_rounds"));
+        var ground = field.Inset(HudLayout.Rim);
+        Assert.Equal(frames.Min(part => part.Y) - HudLayout.Spacing, field.Bottom);
+        Assert.InRange((2 * field.X) + field.Width - (rowLeft + rowRight), -1, 1);
+        Assert.True(Contains(ground, (2 * both.X) + both.Width, (2 * both.Y) + both.Height));
+        Assert.True(ground.X <= both.X && both.Right <= ground.Right && ground.Y <= both.Y && both.Bottom <= ground.Bottom,
+            $"{both} leaves the ground {ground}");
+    }
+
+    [Theory]
+    [MemberData(nameof(PictureWidths))]
+    public void The_field_of_the_rounds_keeps_its_place_and_size_whatever_it_shows_issue_1550(int pictureWidth)
+    {
+        // Its rim must not move while the player shoots or reloads: the same part on the same pixel for every number.
+        var canvas = HudCanvas.For(pictureWidth);
+        HudPlacedPart Field(int rounds, int magazine, bool reloading) => Single(Arrange(Calm() with
+        {
+            Weapons = [new(WeaponKind.SilverBlade, null, false, false),
+                new(WeaponKind.Pistol, rounds, reloading, true, 0f, magazine),
+                new(null, null, false, false), new(null, null, false, false)],
+        }, canvas: canvas), "frame_rounds");
+
+        var full = Field(7, 7, false);
+        Assert.Equal(Parts["frame_rounds"].Width, full.Width);
+        Assert.All(new[] { Field(1, 1, false), Field(0, 7, true), Field(11, 99, false), Field(99, 99, false) },
+            field => Assert.Equal(full, field));
+
+        // The widest numbers still lie on its ground, clear of the pointed ends.
+        var widest = Arrange(Calm() with { Weapons = [new(WeaponKind.Pistol, 99, false, true, 0f, 99)] }, canvas: canvas);
+        var ground = Layout.BodyOf(Single(widest, "frame_rounds")).Inset(HudLayout.Rim);
+        var texts = Union(widest.Texts.Where(text => text.Text is "99" or "/ 99").Select(Layout.Bounds))!.Value;
+        var tip = Parts["frame_rounds"].Body.Height / 2 - HudLayout.Rim;
+        Assert.InRange(texts.X - ground.X, tip / 2, ground.Width);
+        Assert.InRange(ground.Right - texts.Right, tip / 2, ground.Width);
+        Assert.InRange(texts.Y - ground.Y, 2, ground.Height);
+        Assert.InRange(ground.Bottom - texts.Bottom, 2, ground.Height);
+    }
+
+    [Fact]
+    public void No_field_of_the_rounds_stands_without_a_number_on_it_issue_1550()
+    {
+        Assert.Single(Arrange(Calm()).Parts, part => part.Name == "frame_rounds"); // the cases below would prove nothing otherwise
+
+        foreach (var readout in new[]
+                 {
+                     Calm() with { IsMeleeInUse = true },
+                     Calm() with { IsDead = true },
+                     Calm() with { IsInventoryOpen = true },
+                     Calm() with { Weapons = [new(WeaponKind.SilverBlade, null, false, true), new(WeaponKind.Pistol, 6, false, false, 0f, 7)] },
+                 })
+        {
+            Assert.DoesNotContain(Arrange(readout).Parts, part => part.Name == "frame_rounds");
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(PictureWidths))]
+    public void With_a_menu_page_open_the_toast_stands_over_everything_above_the_weapons_issue_1550(int pictureWidth)
+    {
+        var canvas = HudCanvas.For(pictureWidth);
+        var picture = Arrange(Busy() with { IsMenuPageOpen = true }, LongestToast(), canvas);
+
+        var consecrated = Layout.Bounds(Assert.Single(picture.Texts, text => text.Text.StartsWith("Consecrated", StringComparison.Ordinal)));
+        var toast = Layout.BodyOf(Single(picture, "frame_toast"));
+
+        Assert.InRange(consecrated.Y - toast.Bottom, HudLayout.Spacing, HudLayout.Spacing + 1);
+        Assert.All(picture.Parts.Where(part => part.Name == "frame_rounds"),
+            part => Assert.True(toast.Bottom < Layout.Bounds(part).Y));
     }
 
     [Theory]
