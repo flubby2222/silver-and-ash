@@ -759,6 +759,7 @@ public static class SoundBoard
             [PropMaterial.Stone] = SoundKind.PropHitStone,
             [PropMaterial.Chain] = SoundKind.PropHitStone,
             [PropMaterial.Iron] = SoundKind.PropHitIron,
+            [PropMaterial.Straw] = SoundKind.PropBreakStraw,   // provisional (issue #1475): the straw bed does not break yet
         }.ToImmutableDictionary();
 
     // A piece's own entry first (wood has a large and a small sound), else what it is made of.

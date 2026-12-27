@@ -20,7 +20,7 @@ public static class PropStrike
     /// <summary>
     /// True if a swing of <paramref name="blade"/> from <paramref name="eye"/> in <paramref name="direction"/> reaches
     /// <paramref name="prop"/> in <paramref name="level"/>; <paramref name="spot"/> is where it lands. Never one that lets
-    /// bodies and blows past, such as a hanging chain (issue #1475).
+    /// bodies and blows past: a hanging chain and an iron ball (issue #1475).
     /// </summary>
     public static bool Reaches(Level level, Vector3 eye, Vector3 direction, Prop prop, MeleeBalance blade, out Vector3 spot)
     {

@@ -72,19 +72,21 @@ public static class PropLibrary
         new("chained wall", "wand_ketten", PropBody.Box(2f, 0.2f, 2.87f), PropAlignment.Wall, PropMaterial.Stone) { Breaks = false };
 
     /// <summary>
-    /// The iron ball of a shackle; one steps over it and the chain that lies beside it. 2 cm lower than one sees: on 0.31 m
-    /// Gorm (3.2 m) would stand 1 cm too high for a room of 3.5 m and be stuck on it for good.
+    /// The iron ball of a shackle, without the chain that lies beside it. It cannot be broken, so nobody has to go round it
+    /// or climb it: players, enemies and blows pass through (call of the human, issue #1475); a shot ends at it.
     /// </summary>
     public static PropKind BallAndChain { get; } =
-        new("ball and chain", "kerkerkette", PropBody.Round(0.155f, 0.29f), PropAlignment.Free, PropMaterial.Iron) { Breaks = false };
+        new("ball and chain", "kerkerkette", PropBody.Round(0.155f, 0.31f), PropAlignment.Free, PropMaterial.Chain)
+        {
+            BlocksWay = false, Breaks = false,
+        };
 
     /// <summary>
     /// The frame of the straw bed up to its posts; the hem of the blanket hangs over it, else a ghoul would find no way past
-    /// it in a corridor. It does not break yet (issue #1533) and whatever is of wood does, so it counts as stone until issue
-    /// #1535 brings straw.
+    /// it in a corridor. The one piece of straw that does not break yet: its broken model is still to come (issue #1533).
     /// </summary>
     public static PropKind StrawBed { get; } =
-        new("straw bed", "strohbett", PropBody.Box(1.96f, 1.02f, 0.54f), PropAlignment.Wall, PropMaterial.Stone) { Breaks = false };
+        new("straw bed", "strohbett", PropBody.Box(1.96f, 1.02f, 0.54f), PropAlignment.Wall, PropMaterial.Straw) { Breaks = false };
 
     /// <summary>The iron cage: one body, bars and gaps alike. One sees through it, but no shot and no blow goes through.</summary>
     public static PropKind IronCage { get; } =
@@ -94,7 +96,7 @@ public static class PropLibrary
     /// A chain with a hook from the ceiling. One walks and strikes past it; a shot that meets it ends there.
     /// </summary>
     public static PropKind HangingChain { get; } =
-        new("hanging chain", "haengekette", PropBody.Round(0.085f, 2.15f), PropAlignment.Free, PropMaterial.Iron)
+        new("hanging chain", "haengekette", PropBody.Round(0.085f, 2.15f), PropAlignment.Free, PropMaterial.Chain)
         {
             Hangs = true, BlocksWay = false, BlocksSight = false, Breaks = false,
         };

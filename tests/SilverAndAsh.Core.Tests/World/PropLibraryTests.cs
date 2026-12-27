@@ -73,6 +73,7 @@ public class PropLibraryTests
     [InlineData("iron cage", true, true, false)]
     [InlineData("grille door", true, true, false)]
     [InlineData("hanging chain", false, true, false)]
+    [InlineData("ball and chain", false, true, true)]
     [InlineData("chained wall", true, true, true)]
     [InlineData("straw bed", true, true, true)]
     public void What_the_pieces_of_the_dungeon_cell_stop(string name, bool way, bool shots, bool sight)

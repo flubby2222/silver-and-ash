@@ -41,6 +41,23 @@ public class PropMaterialSoundTests
         Assert.Equal(expected, SoundBoard.KindFor(new PropBroken(0, 0, prop, Vector3.Zero, Vector3.UnitZ, WeaponKind.Pistol)));
     }
 
+    // Issue #1475: until the straw bed breaks, a hit on it sounds like straw that breaks (provisional). A piece of straw that
+    // does break gives that sound once, for the break alone - never a second time for the blow.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void One_blow_on_straw_sounds_once_whether_it_breaks_or_stays(bool breaks)
+    {
+        var (world, prop) = Before(Lasting(PropMaterial.Straw) with { Breaks = breaks });
+
+        var (events, heard) = Play(world, prop, PlayerInput.None with { Melee = true });
+
+        Assert.Equal(breaks ? 0 : 1, events.Count(entry => entry.Event is PropStruck));
+        Assert.Equal(breaks ? 1 : 0, events.Count(entry => entry.Event is PropBroken));
+        Assert.Single(heard, entry => entry.Kind == SoundKind.PropBreakStraw);
+        Assert.Single(heard, entry => entry.Kind == SoundKind.Blade);
+    }
+
     [Fact]
     public void Every_prop_that_stays_has_a_sound_when_struck()
     {

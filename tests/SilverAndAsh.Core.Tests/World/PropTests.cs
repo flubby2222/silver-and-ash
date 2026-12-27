@@ -1,6 +1,7 @@
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Photos;
 using SilverAndAsh.Core.Physics;
 using SilverAndAsh.Core.World;
 using static SilverAndAsh.Core.Tests.TestKit;
@@ -40,8 +41,8 @@ public class PropTests
         }
     }
 
-    // Rule of issue #1475, section "Stand": one steps over the ball of the dungeon chain (0.29 m, a step is 0.4 m), and the
-    // hanging chain lets bodies and blows through, only shots end at it. These two by name, every other prop stops a player.
+    // Rule of issue #1475 (call of the human, 2026-12-27): the ball of the dungeon chain and the hanging chain cannot be
+    // broken and let bodies and blows through, only shots end at them. These two by name, every other prop stops a player.
     private static readonly string[] OneGetsPast = ["ball and chain", "hanging chain"];
 
     public static TheoryData<string, int> WhatStandsInTheWay
@@ -73,20 +74,35 @@ public class PropTests
     }
 
     [Theory]
-    [InlineData("ball and chain", 0.29f)]
-    [InlineData("hanging chain", 0f)]
-    public void A_player_steps_over_the_iron_ball_and_walks_through_the_hanging_chain(string name, float highest)
+    [InlineData("ball and chain")]
+    [InlineData("hanging chain")]
+    public void A_player_walks_through_it_as_if_it_was_not_there_and_a_shot_ends_at_it(string name)
     {
-        var world = new GameWorld(Empty.WithProps([new Prop(PropLibraryTests.Kind(name), 5f, 5f)]));
-
-        var top = 0f;
-        Assert.True(RunUntil(world, Forward, 2 * Second, w =>
+        // Rule of issue #1475: through the middle, without a stop, a step aside or a step up, tick by tick as in the empty hall.
+        static List<Vector3> WayThrough(GameWorld world)
         {
-            top = MathF.Max(top, w.Player.Position.Y);
-            return w.Player.Position.Z > 6f;
-        }), $"stopped at {world.Player.Position}");
+            var way = new List<Vector3>();
+            Assert.True(RunUntil(world, Forward, 2 * Second, w =>
+            {
+                way.Add(w.Player.Position);
+                return w.Player.Position.Z > 6f;
+            }), $"stopped at {world.Player.Position}");
+            return way;
+        }
 
-        Assert.Equal(highest, top, 0.001f);
+        var world = new GameWorld(Empty.WithProps([new Prop(PropLibraryTests.Kind(name), 5f, 5f)]));
+        var way = WayThrough(world);
+
+        Assert.Equal(WayThrough(new GameWorld(Empty)), way);
+        Assert.All(way, feet => Assert.Equal(0f, feet.Y, 0.001f));
+        Assert.Contains(way, feet => Vector2.Distance(new Vector2(feet.X, feet.Z), new Vector2(5f, 5f)) < 0.05f);
+
+        // From where the way ended, back at its middle: the same prop that let the body through stops the shot.
+        var prop = world.Level.Props[0];
+        PhotoStudio.Face(world.Player, new Vector3(5f, (prop.Foot + prop.Top) / 2f, 5f));
+        var impact = Assert.Single(Run(world, PlayerInput.None with { Shoot = true }, 1).OfType<BulletImpact>());
+        Assert.Equal(prop.Kind.Body.HalfSize.X, Vector2.Distance(new Vector2(impact.Point.X, impact.Point.Z), prop.Centre), 0.02f);
+        Assert.InRange(impact.Point.Y, prop.Foot, prop.Top);
     }
 
     [Theory]

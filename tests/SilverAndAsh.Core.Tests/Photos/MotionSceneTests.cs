@@ -125,35 +125,76 @@ public class MotionSceneTests
             "effect-inventory-moves", "effect-hud-moves", "effect-hud-2-moves", // issue #1580
             "damage-numbers-body", "damage-numbers-head", "damage-numbers-crit", "damage-numbers-blunderbuss",
             "damage-numbers-burn", "damage-numbers-gorm", // issue #343
-            "dungeon-ball-and-chain-past", // issue #1475
+            "dungeon-ball-and-chain-past", "dungeon-ball-through-and-shot", "dungeon-straw-bed-struck", // issue #1475
         ];
 
         Assert.Equal(wanted.Order(), MotionScenes.All.Select(scene => scene.Name).Order());
     }
 
     [Fact]
-    public void The_dungeon_clip_goes_over_the_ball_and_swings_and_walks_through_the_chain()
+    public void The_dungeon_clip_goes_through_the_ball_and_swings_and_walks_through_the_chain()
     {
         // Issue #1475: the clip shows both pieces that let a player past, and a blow at the chain that hits nothing.
         var setup = Scene("dungeon-ball-and-chain-past").Build(Studio());
         var world = setup.World;
         var chain = world.Level.Props.Single(prop => prop.Kind == PropLibrary.HangingChain);
         var ball = world.Level.Props.Single(prop => prop.Kind == PropLibrary.BallAndChain);
-        var (highest, blowFrom) = (0f, (float?)null);
+        var (way, blowFrom) = (new List<Vector3>(), (float?)null);
 
         setup.Film(2, _ => { }, afterTick: () =>
         {
-            highest = MathF.Max(highest, world.Player.Position.Y);
+            way.Add(world.Player.Position);
             if (world.Events.OfType<MeleeSwung>().Any())
             {
                 blowFrom = world.Player.Position.Z - chain.Centre.Y;
             }
         });
 
-        Assert.Equal(ball.Top, highest, 0.001f);
+        // Through the middle of the ball, on the floor all the way: nobody steps onto it (rule of issue #1475).
+        Assert.All(way, feet => Assert.Equal(0f, feet.Y, 0.001f));
+        Assert.Contains(way, feet => Vector2.Distance(new Vector2(feet.X, feet.Z), ball.Centre) < 0.05f);
         Assert.NotNull(blowFrom);
         Assert.InRange(blowFrom.Value, 0.3f, world.Balance.Blade.Range);
         Assert.True(world.Player.Position.Z < chain.Centre.Y - 1f, $"The player ends at {world.Player.Position}.");
+    }
+
+    [Fact]
+    public void The_clip_of_the_straw_bed_strikes_it_three_times_and_leaves_it_whole()
+    {
+        // Issue #1475: every blow meets the bed, else the film would let one hear less than it promises.
+        var setup = Scene("dungeon-straw-bed-struck").Build(Studio());
+        var struck = new List<PropStruck>();
+
+        setup.Film(2, _ => { }, afterTick: () => struck.AddRange(setup.World.Events.OfType<PropStruck>()));
+
+        Assert.Equal(3, struck.Count);
+        Assert.All(struck, blow => Assert.Equal(PropLibrary.StrawBed, blow.Prop.Kind));
+        Assert.Equal(PropLibrary.StrawBed, setup.World.Level.Props.Single().Kind);
+    }
+
+    [Fact]
+    public void The_clip_of_the_ball_walks_through_its_middle_and_ends_the_shot_at_it()
+    {
+        // Issue #1475: one passes the middle of the ball on the floor, turns round and hits it from the other side.
+        var setup = Scene("dungeon-ball-through-and-shot").Build(Studio());
+        var world = setup.World;
+        var ball = world.Level.Props.Single();
+        var (way, impacts, shotAt) = (new List<Vector3>(), new List<BulletImpact>(), 0L);
+
+        setup.Film(2, _ => { }, afterTick: () =>
+        {
+            way.Add(world.Player.Position);
+            impacts.AddRange(world.Events.OfType<BulletImpact>());
+            shotAt = impacts.Count == 0 ? world.Ticks : shotAt;
+        });
+
+        Assert.All(way, feet => Assert.Equal(new Vector2(ball.Centre.X, 0f), new Vector2(feet.X, feet.Y)));
+        Assert.True(way[0].Z > ball.Centre.Y + 2f && way[^1].Z < ball.Centre.Y - 2f, $"From {way[0]} to {way[^1]}.");
+        var impact = Assert.Single(impacts);
+        Assert.Equal(ball.Kind.Body.HalfSize.X, Vector2.Distance(new Vector2(impact.Point.X, impact.Point.Z), ball.Centre), 0.02f);
+        Assert.InRange(impact.Point.Y, 0.01f, ball.Top);
+        Assert.True(impact.Point.Z < ball.Centre.Y, $"The shot ends at {impact.Point}, not at the side of the player.");
+        Assert.True(world.Ticks - shotAt >= SimulationClock.TicksPerSecond / 2, "The clip ends before one sees the impact.");
     }
 
     [Theory]

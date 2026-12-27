@@ -16,8 +16,8 @@ public class PropDashTests
 {
     private static readonly PropKind[][] Groups =
     [
-        // The hanging chain lets a body through, so a dash may well end in it (rule in the "Stand" of issue #1475).
-        .. PropLibrary.Kinds.Where(kind => kind.Name != "hanging chain").Select(kind => new[] { kind }),
+        // The hanging chain and the iron ball let a body through, so a dash may well end in them (issue #1475).
+        .. PropLibrary.Kinds.Where(kind => kind.Name is not ("hanging chain" or "ball and chain")).Select(kind => new[] { kind }),
         [PropLibrary.Table, PropLibrary.Chair],
         [PropLibrary.Bucket, PropLibrary.Barrel],
     ];

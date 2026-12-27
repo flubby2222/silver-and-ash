@@ -1,6 +1,7 @@
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Photos;
 using SilverAndAsh.Core.Physics;
 using SilverAndAsh.Core.World;
 using static SilverAndAsh.Core.Tests.TestKit;
@@ -9,7 +10,8 @@ namespace SilverAndAsh.Core.Tests.World;
 
 /// <summary>
 /// Issue #1475: the pieces of the dungeon cell in play. A cage and a grille door stop bodies, shots and blows - of players
-/// and of enemies -, but nobody's sight; a chain from the ceiling stops shots only and never falls.
+/// and of enemies -, but nobody's sight; a chain from the ceiling stops shots only and never falls, and so does the iron ball
+/// of a shackle, which one walks through.
 /// </summary>
 public class DungeonPropTests
 {
@@ -126,6 +128,52 @@ public class DungeonPropTests
         Assert.False(PropStrike.Reaches(level, blade.Player.EyePosition, Vector3.UnitZ, level.Props[0], Balance.Default.Melee(WeaponKind.SilverBlade), out _));
         Assert.Empty(shot.OfType<DummyHit>());
         Assert.Single(shot.OfType<BulletImpact>());
+    }
+
+    // The player first walks through the ball, turns round and shoots or throws at it: what lets a body through still stops
+    // the shot - on its near side, not on the floor behind it.
+    [Theory]
+    [InlineData(WeaponKind.Pistol)]
+    [InlineData(WeaponKind.ThrowingKnives)]
+    public void After_walking_through_the_iron_ball_a_shot_and_a_throw_end_at_it(WeaponKind weapon)
+    {
+        var ball = new Prop(PropLibrary.BallAndChain, 5f, 5f);
+        var flight = Balance.Default.KnifeFlight with { Ricochets = 0 };
+        var world = new GameWorld(LevelParser.Parse("#####\n#.P.#\n#...#\n#...#\n#...#\n#####").WithProps([ball]), balance: Balance.Default with { KnifeFlight = flight });
+        world.Player.Equip(0, weapon);
+        var highest = 0f;
+        Assert.True(RunUntil(world, PlayerInput.None with { Move = Vector2.UnitY }, 3 * Second, w =>
+        {
+            highest = MathF.Max(highest, w.Player.Position.Y);
+            return w.Player.Position.Z > 7f;
+        }), $"stopped at {world.Player.Position}");
+        Assert.Equal(0f, highest, 0.001f);
+        Assert.Equal(5f, world.Player.Position.X, 0.01f);
+        RunTicks(world, PlayerInput.None, Second);
+
+        PhotoStudio.Face(world.Player, new Vector3(5f, ball.Top / 2f, 5f));
+        var events = Run(world, PlayerInput.None with { Shoot = true }, 1).Concat(Run(world, PlayerInput.None, Second)).ToList();
+
+        var impact = Assert.Single(events.OfType<BulletImpact>());
+        Assert.Equal(ball.Kind.Body.HalfSize.X, FlatDistance(impact.Point, new Vector3(5f, 0f, 5f)), 0.02f);
+        Assert.InRange(impact.Point.Y, 0.01f, ball.Top);
+        Assert.True(impact.Point.Z > 5f, $"It ends at {impact.Point}, the far side.");
+    }
+
+    // A blow aimed at the ball on the floor goes past it as past the hanging chain: nothing is struck. A bucket there is.
+    [Theory]
+    [InlineData("ball and chain", 0)]
+    [InlineData("bucket", 1)]
+    public void A_blow_at_the_iron_ball_strikes_nothing(string name, int struck)
+    {
+        var prop = new Prop(PropLibraryTests.Kind(name), 3f, 2.2f);
+        var world = new GameWorld(LevelParser.Parse(".P.\n...\n...").WithProps([prop]));
+        PhotoStudio.Face(world.Player, new Vector3(3f, 0.2f, 2.2f));
+
+        var events = Run(world, PlayerInput.None with { Melee = true }, 1).Concat(Run(world, PlayerInput.None, Second)).ToList();
+
+        Assert.Single(events.OfType<MeleeSwung>());
+        Assert.Equal(struck, events.Count(e => e is PropStruck or PropBroken or PropDamaged));
     }
 
     // The way of a blow past it is not its hit: nothing is struck, so nothing sounds. The candle stand in the same place is.

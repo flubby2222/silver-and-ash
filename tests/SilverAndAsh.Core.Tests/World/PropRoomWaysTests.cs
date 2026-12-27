@@ -121,6 +121,24 @@ public class PropRoomWaysTests
         Assert.True(TicksToTheHit(world, "warden") is not null, $"the warden is stuck at {Feet(world)}");
     }
 
+    // Issue #1475: nobody goes round the ball, steps onto it or stops before it. Straight on its way, in the middle of a hall.
+    [Theory]
+    [InlineData("ghoul")]
+    [InlineData("warden")]
+    [InlineData("Gorm")]
+    public void An_enemy_walks_through_the_iron_ball_as_if_it_was_not_there(string enemy)
+    {
+        const string Hall = "#######\n#..E..#\n#.....#\n#.....#\n#.....#\n#.....#\n#..P..#\n#######";
+        var ball = new Prop(PropLibrary.BallAndChain, 7f, 8f);
+        var (without, with) = (new List<Vector3>(), new List<Vector3>());
+
+        Assert.NotNull(TicksToTheHit(WorldWith(Hall, enemy), enemy, world => without.Add(Feet(world))));
+        Assert.NotNull(TicksToTheHit(WorldWith(Hall, enemy, ball), enemy, world => with.Add(Feet(world))));
+
+        Assert.Equal(without, with);
+        Assert.Contains(with, feet => FlatDistance(feet, new Vector3(7f, 0f, 8f)) < ball.Kind.Body.HalfSize.X);
+    }
+
     [Fact]
     public void A_bat_flies_over_a_low_prop_at_a_bend_as_if_it_was_not_there()
     {

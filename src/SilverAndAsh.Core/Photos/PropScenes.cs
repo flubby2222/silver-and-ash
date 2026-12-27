@@ -62,10 +62,12 @@ internal static class PropScenes
 
     public static MotionScene[] Clips() =>
     [
-        new("dungeon-ball-and-chain-past", "One steps over the iron ball, strikes at the chain from the ceiling and walks through it (issue #1475).", Past),
+        new("dungeon-ball-and-chain-past", "One walks through the iron ball, strikes at the chain from the ceiling and walks through it too (issue #1475).", Past),
+        new("dungeon-ball-through-and-shot", "One walks through the iron ball, turns round and shoots at it: the shot ends at the ball (issue #1475).", ThroughTheBall),
+        new("dungeon-straw-bed-struck", "Three blows of the blade at the straw bed, which stays whole: for its sound (issue #1475).", StruckBed),
     ];
 
-    // Straight on, first over the ball, then through the chain, with one blow of the blade right before it.
+    // Straight on, first through the ball, then through the chain, with one blow of the blade right before it.
     private static PhotoSetup Past(PhotoStudio studio)
     {
         const int Length = 130;
@@ -84,6 +86,82 @@ internal static class PropScenes
             Ticks = Length,
             Input = tick => PlayerInput.None with { Move = Vector2.UnitY, PlainPace = true, Melee = tick == BlowAt },
         };
+    }
+
+    // The eyes on the ball up to its near side, straight through and on, a half turn back to it and one shot of the pistol.
+    private static PhotoSetup ThroughTheBall(PhotoStudio studio)
+    {
+        const int WalkFrom = 30;
+        const int TurnTicks = 45;
+        const int ShotAfterTurn = 25;
+        const float LooksUntil = 1f;
+        const float WalksOn = 2.4f;
+        string[] rows = ["#######", "#.....#", "#.....#", "#.....#", "#.....#", "#.....#", "#..P..#", "#.....#", "#######"];
+        var level = LevelParser.Parse(string.Join('\n', rows));
+        var ball = level.CellCenter(3, 4);
+        level = level.WithProps([new Prop(PropLibrary.BallAndChain, ball.X, ball.Z)]);
+        var world = new GameWorld(level, PhotoStudio.Seed, studio.Balance) { Surfaces = SurfaceVariants.Plain };
+        var player = world.Player;
+        var middle = new Vector3(ball.X, PropLibrary.BallAndChain.Body.Height / 2f, ball.Z);
+        PhotoStudio.Face(player, middle);
+        var (stoodAt, lookedDown) = (int.MaxValue, 0f);
+        return new PhotoSetup(world)
+        {
+            Ticks = 250,
+            Input = tick =>
+            {
+                var past = ball.Z - player.Position.Z;
+                if (past < -LooksUntil)
+                {
+                    PhotoStudio.Face(player, middle);
+                }
+                else if (past >= WalksOn && stoodAt == int.MaxValue)
+                {
+                    (stoodAt, lookedDown) = (tick, player.View.PitchRadians);
+                }
+
+                if (tick >= stoodAt && tick <= stoodAt + TurnTicks)
+                {
+                    TurnBackTo(player, middle, lookedDown, (tick - stoodAt) / (float)TurnTicks);
+                }
+
+                return PlayerInput.None with
+                {
+                    Move = tick >= WalkFrom && tick < stoodAt ? Vector2.UnitY : Vector2.Zero,
+                    PlainPace = true,
+                    Shoot = stoodAt != int.MaxValue && tick == stoodAt + TurnTicks + ShotAfterTurn,
+                };
+            },
+        };
+    }
+
+    // Close before the bed at its wall, three blows with a pause between them.
+    private static PhotoSetup StruckBed(PhotoStudio studio)
+    {
+        const float Before = 1.2f;
+        int[] blows = [45, 135, 225];
+        string[] rows = ["#######", "#..r..#", "#.....#", "#..P..#", "#.....#", "#######"];
+        var world = new GameWorld(LevelParser.Parse(string.Join('\n', rows)), PhotoStudio.Seed, studio.Balance) { Surfaces = SurfaceVariants.Plain };
+        var bed = world.Level.Props.Single();
+        world.Player.TeleportTo(new Vector3(bed.Centre.X, 0f, bed.Ground.Max.Y + Before));
+        PhotoStudio.Face(world.Player, new Vector3(bed.Centre.X, bed.Top, bed.Centre.Y));
+        return new PhotoSetup(world)
+        {
+            Ticks = 320,
+            Input = tick => PlayerInput.None with { Melee = blows.Contains(tick) },
+        };
+    }
+
+    // Turns from north to `target` in the south, starting and ending softly, and from the pitch `from` to the one at which
+    // the eyes are on it.
+    private static void TurnBackTo(Player player, Vector3 target, float from, float done)
+    {
+        var soft = done * done * (3f - (2f * done));
+        var to = target - player.EyePosition;
+        var yaw = MathF.PI * (1f - soft);
+        var pitch = float.Lerp(from, MathF.Atan2(to.Y, new Vector2(to.X, to.Z).Length()), soft);
+        PhotoStudio.Face(player, player.EyePosition
+            + new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch)));
     }
 
     // A bare hall with one piece at its north end - at the wall, before it or in a passage through it -, facing the player
