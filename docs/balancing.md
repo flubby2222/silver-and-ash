@@ -187,6 +187,7 @@ Kein vorhandener Wert ist geändert. Gorm nimmt nicht teil; er kämpft allein. �
 - **Warum bleiben einzelne Abstände unter 0,45 s?** Ein begonnener Angriff wird nicht verlängert oder angehalten. Läuft der Spieler, während eine Fledermaus zum Speien leuchtet, kommt die Spucke früher oder später an als beim Beginn berechnet (gemessen in Ebene 1: meist bis 0,1 s, höchstens 0,28 s). Beim stehenden Spieler sind es höchstens 0,07 s.
 - **Schwere Kämpfe:** Auf einen Spieler kommen jetzt höchstens etwa 2,2 Treffer je Sekunde, egal wie viele Gegner da sind. Große Gruppen machen damit weniger Druck als bisher; für den Bot, der fast allem ausweicht, ändert sich kaum etwas.
 - **Folge für den Konter:** Der Abstand (0,45 s) ist länger als das Konterfenster (0,3 s). Zwei Gegner stehen damit in der Regel nie zugleich im Fenster, und ein Peitschenschlag kontert nicht mehr zwei auf einmal.
+- **Fledermaus an den Spiegeln eines Teleporters (#1694):** Dort ist der Weg zum Spieler oft nur einen Augenblick frei. Die 0,6 s im Rücken zählen deshalb schon, sobald der Sturzflug fällig ist. Gemessen an acht Stellen mit je 20 Seeds zu 60 s: Eine einzelne Fledermaus beißt 5,1- bis 6,9-mal je Minute statt 6,0- bis 7,2-mal und nie später als 24 s nach dem letzten Biss. Bei dreien in einer engen Nische sind es bis zu 42 s (ohne die Regel bis zu 40 s).
 - **Nicht gemessen:** Der Gruftwächter kommt in den Kampfräumen des Bots nicht vor, nur in der Messung mit stehendem Spieler.
 - **Offen für den Spieltest:** ob 0,45 s sich fair anfühlen und ob die wartenden Gegner lebendig wirken.
 

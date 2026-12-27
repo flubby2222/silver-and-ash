@@ -88,6 +88,21 @@ internal sealed class AttackTurns
         return true;
     }
 
+    /// <summary>
+    /// The attack of <paramref name="enemy"/> is due, but there is no way to the target yet (a bat by the mirrors of a
+    /// teleporter, issue #1694): what it holds back out of sight counts from now on, not only from the moment it asks - the
+    /// way may be free for no longer than that. It takes no turn and keeps nobody else from one.
+    /// </summary>
+    public void IsDue(IEnemy enemy)
+    {
+        ArgumentNullException.ThrowIfNull(enemy);
+        var since = SinceOf(enemy.Id, out var before);
+        if (before?.AskedAt != _now)
+        {
+            _waits[enemy.Id] = new Wait([], since, _now, 0, IsReady: false);
+        }
+    }
+
     /// <summary>The attack of <paramref name="enemy"/> has left it (a bolt flies) and lands in <paramref name="ticks"/> ticks, whatever becomes of the enemy.</summary>
     public void LetGo(IEnemy enemy, int ticks)
     {
@@ -100,13 +115,19 @@ internal sealed class AttackTurns
 
     private Wait WaitOf(IEnemy enemy, IReadOnlyList<Player> targets, int ticksToImpact)
     {
-        var goesOn = _waits.TryGetValue(enemy.Id, out var before) && _now - before.AskedAt <= SameWaitTicks;
-        var since = goesOn ? before.Since : _now;
+        var since = SinceOf(enemy.Id, out var before);
 
         // Two attacks in one tick (a bat's spit and dive): the quicker one is the one to keep room for.
-        var ticks = goesOn && before.AskedAt == _now ? Math.Min(before.TicksToImpact, ticksToImpact) : ticksToImpact;
+        var ticks = before?.AskedAt == _now ? Math.Min(before.Value.TicksToImpact, ticksToImpact) : ticksToImpact;
         var ready = _now - since >= _behindTicks || targets.Any(target => Sees(target, enemy.ShownPosition));
         return new Wait(targets, since, _now, ticks, ready);
+    }
+
+    // Since when it waits; the wait it goes on with, if it does.
+    private long SinceOf(int id, out Wait? goesOn)
+    {
+        goesOn = _waits.TryGetValue(id, out var before) && _now - before.AskedAt <= SameWaitTicks ? before : null;
+        return goesOn?.Since ?? _now;
     }
 
     private bool IsTooClose(long landsAt, IReadOnlyList<Player> targets) =>

@@ -10,7 +10,7 @@ internal static class BatAttackTimes
 {
     /// <summary>The ticks a dive from <paramref name="centre"/> at <paramref name="target"/>, as it stands now, takes to the bite; at least 1.</summary>
     public static int TicksOfDive(Vector3 centre, Player target, BatBalance bat) =>
-        TicksOfDive(centre, target.Position + new Vector3(0f, target.Body.Height / 2f, 0f), bat);
+        TicksOfDive(centre, BatDive.GoalAt(target), bat);
 
     /// <summary>The ticks a dive from <paramref name="centre"/> (the middle of the bat) at <paramref name="goal"/>, the middle of the player, takes to the bite; at least 1.</summary>
     public static int TicksOfDive(Vector3 centre, Vector3 goal, BatBalance bat)
