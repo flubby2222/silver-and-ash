@@ -104,9 +104,12 @@ public class FittedWayTests
         // A player right behind a long table: across it the body would be near enough, but no blow gets there.
         var level = LevelParser.Parse(Hall).WithProps([Block(6f, 4f, 0.3f, 4f)]);
         var player = new Vector3(6.6f, 0f, 3.2f);
-        const float Near = 1.6f;
+        const float Near = 1.75f;
+        var start = new Vector3(4.8f, 0f, 3.2f);
+        var against = start with { X = 4.9f };
+        Assert.True(Vector3.Distance(against, player) < Near && GroundOf(level).HasRoomAt(against));
 
-        var way = FittedWay.Find(GroundOf(level), new Vector3(4.8f, 0f, 3.2f), player, Near);
+        var way = FittedWay.Find(GroundOf(level), start, player, Near);
 
         Assert.NotNull(way);
         var last = way[^2];

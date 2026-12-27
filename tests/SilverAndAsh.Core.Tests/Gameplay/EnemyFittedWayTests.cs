@@ -75,12 +75,15 @@ public class EnemyFittedWayTests
         var position = WalkUntilFitted();
         var way = _gorm.Waypoints.ToList();
 
-        for (var tick = 0; tick < 3 * RepathTicks; tick++)
+        // Walking on: from any other place a new search would find other points.
+        for (var tick = 0; tick <= RepathTicks; tick++)
         {
-            Next(position, Player);
+            var next = Assert.NotNull(Next(position, Player));
+            (position, _) = _gorm.Walk(_level, position, Vector3.Zero, Vector3.Normalize((next - position) with { Y = 0f }) * 0.5f, []);
         }
 
-        Assert.Equal(way, _gorm.Waypoints);
+        Assert.NotEmpty(_gorm.Waypoints);
+        Assert.Equal(way.TakeLast(_gorm.Waypoints.Count), _gorm.Waypoints);
     }
 
     [Fact]
