@@ -231,6 +231,12 @@ public sealed record Balance
     /// <summary>How long a charged melee blow staggers an enemy, by its weight class (issue #1086).</summary>
     public StaggerBalance Stagger { get; init; } = new();
 
+    /// <summary>The counter: a stagger into an announced attack breaks it off and hurls the enemy back (issue #1087).</summary>
+    public CounterBalance Counter { get; init; } = new();
+
+    /// <summary>What the weight class of an enemy does to a push (issue #1087).</summary>
+    public WeightBalance Weight { get; init; } = new();
+
     /// <summary>The combo of both hands: how long it waits and what its kills give (issue #1593).</summary>
     public ComboBalance Combo { get; init; } = new();
 
@@ -352,6 +358,43 @@ public sealed record StaggerStep
 
     /// <summary>Seconds after the stagger in which nothing staggers it again.</summary>
     public float GraceSeconds { get; init; }
+}
+
+/// <summary>
+/// The counter (issue #1087), the same for every melee weapon, provisional until the playtest: a charged
+/// blow in the last moment before the attack an enemy announces breaks the attack off and hurls the enemy back.
+/// </summary>
+public sealed record CounterBalance
+{
+    /// <summary>So many seconds before the announced attack the window opens (<see cref="Gameplay.CounterWindow"/>); it closes with the attack.</summary>
+    public float Window { get; init; } = 0.3f;
+
+    /// <summary>How far a melee blow must be charged to counter: 0.5 is half. At this charge and above it always does, below it never.</summary>
+    public float MinCharge { get; init; } = 0.5f;
+
+    /// <summary>
+    /// How far a ghoul is hurled back, in metres; other enemies times their own knockback factor, heavy ones at most
+    /// <see cref="WeightBalance.HeavyKnockbackMax"/> of it. A blow that pushes further by itself (the charged club) keeps
+    /// its own push.
+    /// </summary>
+    public float Knockback { get; init; } = 3f;
+
+    /// <summary>Seconds the flight takes.</summary>
+    public float KnockbackTime { get; init; } = 0.25f;
+}
+
+/// <summary>What the weight class of an enemy (<see cref="Gameplay.WeightClass"/>) does to a push (issue #1087), provisional until the playtest.</summary>
+public sealed record WeightBalance
+{
+    /// <summary>
+    /// A heavy enemy takes at most this share of a push, whatever its own knockback factor says: a quarter. So a new heavy
+    /// enemy flies short without a value of its own. A smaller factor of its own still counts. 0 = nothing pushes it.
+    /// </summary>
+    public float HeavyKnockbackMax { get; init; } = 0.25f;
+
+    /// <summary>The largest share of a push that an enemy of <paramref name="weight"/> takes.</summary>
+    public float KnockbackMax(Gameplay.WeightClass weight) =>
+        weight == Gameplay.WeightClass.Heavy ? HeavyKnockbackMax : float.PositiveInfinity;
 }
 
 /// <summary>
@@ -664,11 +707,11 @@ public sealed record DropsBalance
     /// <summary>Chance that a killed bat drops something: 0 = never, 1 = always.</summary>
     public float BatChance { get; init; } = 0.08f;
 
-    /// <summary>Least blood vials a killed crypt warden always drops (issue #1304; provisional).</summary>
+    /// <summary>Least blood vials a killed crypt warden always drops (issues #1304 and #1518).</summary>
     public int CryptWardenVialsMin { get; init; } = 1;
 
-    /// <summary>Most blood vials a killed crypt warden always drops (issue #1304; provisional).</summary>
-    public int CryptWardenVialsMax { get; init; } = 3;
+    /// <summary>Most blood vials a killed crypt warden always drops (issues #1304 and #1518: exactly one).</summary>
+    public int CryptWardenVialsMax { get; init; } = 1;
 
     /// <summary>Of all drops, this share is consecrated ammunition (0.3 = 30 %); the rest are blood vials.</summary>
     public float ConsecratedAmmoShare { get; init; } = 0.3f;
@@ -998,9 +1041,16 @@ public sealed record DifficultyBalance
 
     /// <summary>
     /// Crypt wardens appear only in the combat rooms at most this many steps of distance short of the boss room (0 = in
-    /// none): the rooms just before Gorm (issue #335). Each such room buys at most one.
+    /// none): the rooms just before Gorm (issue #335). Each such room buys at most one. 3 puts one into every level
+    /// (issue #1518; 2 left five levels in six without).
     /// </summary>
-    public int CryptWardenRoomsBeforeBoss { get; init; } = 2;
+    public int CryptWardenRoomsBeforeBoss { get; init; } = 3;
+
+    /// <summary>
+    /// The most crypt wardens a level holds (0 = none). Where more rooms could have one, the seed draws which; the others
+    /// spend their budget on other enemies (issue #1518).
+    /// </summary>
+    public int CryptWardensPerLevelMax { get; init; } = 2;
 
     /// <summary>Weight of ghouls near the start (the weights of all kinds count in proportion).</summary>
     public float GhoulWeightNear { get; init; } = 0.85f;
@@ -1884,6 +1934,12 @@ public sealed record CryptWardenBalance
 
     /// <summary>What a hit from the front still does (0.1 = a tenth of the damage, at least 1 point); from the side and from behind it does all.</summary>
     public float FrontDamageFactor { get; init; } = 0.1f;
+
+    /// <summary>
+    /// How much of the push of a counter it takes (issue #1087): the push times this, but as a heavy enemy never more than
+    /// <see cref="WeightBalance.HeavyKnockbackMax"/>. 0 = it stands firm. Without a counter no blow moves it.
+    /// </summary>
+    public float KnockbackFactor { get; init; } = 1f;
 
     /// <summary>The way to the target is searched again at most this often, in seconds.</summary>
     public float RepathTime { get; init; } = 0.5f;

@@ -266,4 +266,19 @@ public class LifeBarTests
             Assert.Equal(shape.Rivets.Count, shape.Rivets.Distinct().Count());
         }
     }
+
+    [Fact]
+    public void Every_rivet_stands_under_a_tick_at_every_maximum_the_health_boon_reaches_issue_489()
+    {
+        // The step is the one of the balance file: a balancing round that changes it must not move rivets off their ticks.
+        var rivets = 0;
+        for (var max = Balance.Default.Player.MaxHealth; max <= Balance.Default.Boons.HealthCap; max += Step)
+        {
+            var shape = LifeBar.Shape(max, 1f, Tick, Cap, LifeBar.LongestLength);
+            Assert.All(shape.Rivets, column => Assert.Contains(shape.Ticks, tick => tick.X == column && !tick.IsLong));
+            rivets += shape.Rivets.Count;
+        }
+
+        Assert.True(rivets > 0, "No rivet at any reachable maximum - the case would prove nothing.");
+    }
 }

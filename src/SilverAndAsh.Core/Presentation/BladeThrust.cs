@@ -1,4 +1,5 @@
 using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
 
 namespace SilverAndAsh.Core.Presentation;
 
@@ -14,13 +15,13 @@ namespace SilverAndAsh.Core.Presentation;
 public sealed class BladeThrust
 {
     /// <summary>How long the thrust takes on screen (seconds; the human's verdict of 2026-12-21, "Langsamer (0,36 s)"; before 0.28 s).</summary>
-    public const float Seconds = 0.364f;
+    public const float Seconds = SwingTiming.BladeSeconds;
 
     /// <summary>
-    /// Which share of the thrust is gone when the point arrives (<see cref="MeleeModelFiles.ImpactShare"/>): the hit-stop begins here, and
+    /// Which share of the thrust is gone when the point arrives (<see cref="SwingTiming.ImpactShare"/>): the hit-stop begins here, and
     /// flash, sound, life bar and death wait for it (<see cref="HeldBlows"/>).
     /// </summary>
-    public const float ImpactProgress = 0.42f;
+    public const float ImpactProgress = SwingTiming.BladeImpact;
 
     /// <summary>
     /// The thrust is drawn smaller about the eyes by this factor on top of <see cref="WeaponPose.ShrinkTowardsEye"/> (position and

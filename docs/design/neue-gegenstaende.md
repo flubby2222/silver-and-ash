@@ -24,7 +24,7 @@ Die Liste ersetzt nicht die Stil-Dokumente. Bei Bild und Ton gelten [art-bible.m
 | 7 | **Kartenbild:** immer eine Vorder- oder Seitenansicht, in der das Stück gut erkennbar ist (Urteil U1) | `tools/models/kartenbild.py`, `CardPictureChoice.cs`, `GearCards.cs` |
 | 8 | **Am Boden:** schwebt frei, ohne Platte, mit Seltenheitsschimmer (Aufleuchten, Bodenschein, Funken, art-bible Regel 31); dazu ein Foto in der Szene mit allen Stücken am Boden | `LootModels.cs`, `LootShimmerScenes.cs` |
 | 9 | **Aus der Truhe:** Das Stück braucht ein liegendes Modell, sonst zeigt die Truhe beim Zerbrechen nur den Ersatzbalken (#1312) | `ShellSplit`, `Discovery/PieceDiscovery.cs` (ab PR zu #1312) |
-| 10 | **HUD-Zeichen** (einfach und doppelt groß), danach den Atlas prüfen; Platz im HUD | `tools/hud/hud_teile.py`, `hud_atlas_doppelt.py`, `hud_atlas_pruefen.py`, `assets/hud/hud_parts*.json`, `HudLayout.cs` |
+| 10 | **HUD-Zeichen** (einfach und doppelt groß), danach den Atlas prüfen; Platz im HUD | `tools/hud/hud_teile.py`, `hud_atlas_doppelt.py`, `hud_atlas_pruefen.py` (Reihenfolge und neue Skripte: `KETTE`), `assets/hud/hud_parts*.json`, `HudLayout.cs` |
 | 11 | **Klang:** Aufnehmen und Benutzen als Eintrag in der Klang-Tabelle (`KindFor`). Eine neue Geräusch-Kategorie bekommt zuerst eine Hörprobe beim Menschen | `GameEvent.cs` (Ereignis aus `Core`), `SoundCues.cs`, `SoundPack.cs`, `KindForTableTests.cs` |
 | 12 | **Fotos:** Szenen für Kartenbild, Boden und Wirkung; die Liste der Szenen im Test nachziehen | `PhotoScenes.cs`, `CourseScenes.cs`, bei Waffen `WeaponRestScenes.cs`; `tests/…/Photos/photo-scenes.txt`, [foto-skript.md](../foto-skript.md) |
 | 13 | **Ausstellungsraum,** falls das Stück dort gezeigt wird | `Showroom/ShowroomPiece.cs`, `tests/…/Showroom/showroom-layout.txt` |
@@ -33,7 +33,7 @@ Die Liste ersetzt nicht die Stil-Dokumente. Bei Bild und Ton gelten [art-bible.m
 
 ## Bei Effekten, Schaden über Zeit und Gegnern (Regeln vom 2026-12-24)
 
-**Beschlossen, zum Teil noch nicht im Spiel.** Die Regeln der Combo gelten seit #1593, die Effektwerte und Gorms Verlangsamung durch den Stun seit #1594. Das Taumeln samt Schonzeit gilt seit #1086 ([Wiki](../wiki/trefferzustaende.md)); noch nicht im Spiel ist der Konter (#1087). Neue Stücke werden schon nach den Regeln hier entworfen.
+**Beschlossen, zum Teil noch nicht im Spiel.** Die Regeln der Combo gelten seit #1593, die Effektwerte und Gorms Verlangsamung durch den Stun seit #1594. Das Taumeln samt Schonzeit gilt seit #1086, der Konter seit #1087 ([Wiki](../wiki/trefferzustaende.md)); noch nicht im Spiel ist der Wandschaden (#1035). Neue Stücke werden schon nach den Regeln hier entworfen.
 
 - **Schaden, der ohne eigenen Treffer weiterläuft**, zählt nicht für die Combo und bricht sie nicht ab; sein Kill bekommt den Bonus der laufenden Stufe (#1593). Neue Stücke dieser Art gehen denselben Weg wie die Reinigende Flamme.
 - **Kein Stück gibt der Combo Extraschaden.** Kritische Treffer kommen nur über Kopftreffer und Boons (#1551).
