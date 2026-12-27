@@ -351,6 +351,16 @@ public class RoomFittingsPlacementTests
         Assert.True(props > 50 && columns > 0, $"{props} props and {columns} columns - the test would prove little.");
     }
 
+    [Fact]
+    public void A_run_carries_the_fittings_of_its_level_and_keeps_them_when_it_starts_again()
+    {
+        var world = new LevelZero(Templates).NewRun(0, Balance.Default);
+
+        Assert.NotEmpty(world.Fittings.Models);
+        Assert.Equal(Levels.Value[0].Fittings.Models.Count, world.Fittings.Models.Count);
+        Assert.Same(world.Fittings, world.Restarted().Fittings);
+    }
+
     // No moss, earth, soot or water on the stone of another room, neither on its floor and faces nor in its niches in a wall
     // it shares with the hall. Returns 1 if a layer would reach another room without that rule.
     private static int CheckLayersStayInTheHall(GeneratedLevel generated, CellSet hall, int seed)
