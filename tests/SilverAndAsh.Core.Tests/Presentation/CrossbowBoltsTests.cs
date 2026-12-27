@@ -67,17 +67,20 @@ public class CrossbowBoltsTests
         Assert.Empty(bolts.Stuck);
     }
 
-    // Issue #1443: a bolt really flies into a barrel.
+    // Issue #1443: a bolt really flies into a barrel. Issue #334, rule "Bolzen in einem Prop": it goes in the tick in which
+    // the barrel is seen to break or to start falling, not in the one of the blow. To fall it stands on a crate that breaks.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void A_bolt_in_a_prop_goes_with_it_when_it_breaks_or_falls(bool falls)
     {
         var level = LevelParser.Parse("##########\n#P.......#\n##########");
-        var barrel = new Prop(PropLibrary.Barrel, 11f, 3f, 0f);
-        var other = new Prop(PropLibrary.Barrel, 15f, 3f, 0f);
-        var world = new GameWorld(level.WithProps([barrel, other]), 1, Balance.Default);
-        var origin = new Vector3(7f, 0.5f, 3f);
+        var foot = falls ? PropLibrary.LargeCrate.Body.Height : 0f;
+        var barrel = new Prop(PropLibrary.Barrel, 11f, 3f, foot);
+        var other = new Prop(PropLibrary.Barrel, 15f, 3f, foot);
+        Prop[] crates = falls ? [new Prop(PropLibrary.LargeCrate, 11f, 3f), new Prop(PropLibrary.LargeCrate, 15f, 3f)] : [];
+        var world = new GameWorld(level.WithProps([barrel, other, .. crates]), 1, Balance.Default);
+        var origin = new Vector3(7f, foot + 0.5f, 3f);
         var bolts = new CrossbowBolts();
         bolts.OnEvent(new CrossbowSkeletonShot(7, origin, Vector3.UnitX));
         var bolt = world.Fire(origin, Vector3.UnitX, Balance.Default.CrossbowSkeleton.BoltSpeed, 1, Balance.Default.CrossbowSkeleton.BoltRadius, 4f);
@@ -94,12 +97,37 @@ public class CrossbowBoltsTests
         Assert.Single(bolts.Stuck);
         Assert.False(bolts.OnEvent(Gone(other)));
         Assert.Single(bolts.Stuck);
+        TickUntil(SeenToGo());
+        Assert.Single(bolts.Stuck);
+
         Assert.False(bolts.OnEvent(Gone(barrel)));
+        Assert.Single(bolts.Stuck);
+        var seen = SeenToGo();
+        TickUntil(seen - 1);
+        Assert.Single(bolts.Stuck);     // the last tick in which the barrel still stands in the picture
+        TickUntil(seen);
         Assert.Empty(bolts.Stuck);
 
-        GameEvent Gone(Prop prop) => falls
-            ? new PropFalling(0, new PropFall(prop, prop, 0, 1, 2))
-            : new PropBroken(0, 0, prop, origin, Vector3.UnitX, WeaponKind.Club);
+        // One blow of the blade on the prop, or on the crate it stands on.
+        GameEvent Gone(Prop prop)
+        {
+            world.HitAtOnce(world.Props.Single(piece => piece.Prop == (falls ? crates.Single(crate => crate.Centre == prop.Centre) : prop)), 1, Vector3.UnitX);
+            return falls
+                ? world.Events.OfType<PropFalling>().Single(falling => falling.Fall.From == prop)
+                : world.Events.OfType<PropBroken>().Single(broken => broken.Prop == prop);
+        }
+
+        long SeenToGo() => world.Ticks + PropImpact.DelayTicks(WeaponKind.SilverBlade, world.Balance)
+            + (falls ? SimulationClock.SecondsToTicks(world.Balance.Props.FallDelay) : 0);
+
+        void TickUntil(long end)
+        {
+            while (world.Ticks < end)
+            {
+                world.Tick(PlayerInput.None);
+                bolts.Tick(world);
+            }
+        }
     }
 
     // Issue #1443: bolts really fly into a barrel, and the player breaks it. It stands in the picture until the weapon
