@@ -11,6 +11,9 @@ namespace SilverAndAsh.Core.Physics;
 /// <param name="Radius">Its radius in metres.</param>
 public readonly record struct GroundCircle(Vector2 Centre, float Radius)
 {
+    /// <summary>The square around it (<see cref="ILevelSolid.Extent"/>).</summary>
+    public GroundBox Extent => new(Centre - new Vector2(Radius), Centre + new Vector2(Radius));
+
     /// <summary>True if <paramref name="point"/> lies inside the circle (any height).</summary>
     public bool Contains(Vector3 point) =>
         Vector2.DistanceSquared(new Vector2(point.X, point.Z), Centre) < Radius * Radius;
@@ -25,6 +28,31 @@ public readonly record struct GroundCircle(Vector2 Centre, float Radius)
         return Contains(blocked) && outward.LengthSquared() > 1e-12f
             ? Vector3.Normalize(new Vector3(outward.X, 0f, outward.Y))
             : null;
+    }
+
+    // A way that only touches the circle passes it: a body pressed against a column stands exactly its radius from it.
+    private const float Touch = 0.001f;
+
+    /// <summary>
+    /// True if a round body of <paramref name="radius"/> going straight from <paramref name="from"/> to
+    /// <paramref name="to"/> (X, Z) runs into the circle (<see cref="ILevelSolid.StraightWayCircle"/>). Where one end is
+    /// nearer to the circle than the body is wide, only that near counts: a player leaning against a column is reached from
+    /// the side they stand on, and from there a body sliding along the column gets away. An end inside the circle: always.
+    /// </summary>
+    public bool Bars(Vector2 from, Vector2 to, float radius)
+    {
+        var way = to - from;
+        var along = way.LengthSquared();
+        var share = along > 0f ? Math.Clamp(Vector2.Dot(Centre - from, way) / along, 0f, 1f) : 0f;
+        var nearest = Vector2.DistanceSquared(from + (way * share), Centre);
+        var most = Radius + radius;
+        if (nearest >= most * most)
+        {
+            return false;
+        }
+
+        var ends = MathF.Sqrt(MathF.Min(Vector2.DistanceSquared(from, Centre), Vector2.DistanceSquared(to, Centre)));
+        return ends < Radius || MathF.Sqrt(nearest) < MathF.Min(most, ends) - Touch;
     }
 
     /// <summary>True if the circle of <paramref name="radius"/> around <paramref name="position"/> reaches into this one.</summary>

@@ -526,7 +526,7 @@ public sealed class Bat : IEnemy
         }
 
         Vector3 velocity;
-        if (_steering.CanGoStraight(level, Position, target.Position))
+        if (_steering.CanCircle(level, Position, target.Position))
         {
             _steering.ForgetWay();
             var offset = (Position - target.Position) with { Y = 0f };

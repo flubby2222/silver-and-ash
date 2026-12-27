@@ -48,8 +48,8 @@ public interface ILevelSolid : ISolid
 
     /// <summary>
     /// The circle an enemy walks round where the solid stands in its straight way (<see cref="ColumnDetour"/>), or null if
-    /// way-finding keeps clear of the solid by other means - then <see cref="BlocksStraightWay"/> says where, or
-    /// <see cref="WayRoundBox"/> what to go round instead.
+    /// way-finding keeps clear of the solid by other means - then <see cref="BlocksStraightWay"/> or
+    /// <see cref="StraightWayCircle"/> says where, or <see cref="WayRoundBox"/> what to go round instead.
     /// </summary>
     GroundCircle? WayRound { get; }
 
@@ -69,9 +69,18 @@ public interface ILevelSolid : ISolid
     /// <summary>
     /// True if no straight way of the grid search (<see cref="Pathfinder.CanWalkStraight"/>) leads over
     /// <paramref name="point"/> (X, Z). False everywhere for a solid with a <see cref="WayRound"/> or a
-    /// <see cref="WayRoundBox"/>: the ways lead through it, and the walker goes round it.
+    /// <see cref="WayRoundBox"/>: the ways lead through it, and the walker goes round it - unless it also has a
+    /// <see cref="StraightWayCircle"/>, which says so better.
     /// </summary>
     bool BlocksStraightWay(Vector2 point);
+
+    /// <summary>
+    /// The circle through which no straight way of the grid search leads (issue #1495), or null. Unlike
+    /// <see cref="BlocksStraightWay"/> it is asked for the way as a whole and as wide as the round body
+    /// (<see cref="GroundCircle.Bars"/>), not point by point for the square around it: that square reaches into a column on
+    /// the corner of a cell from the middle of the cell already, and Gorm would never go straight beside one.
+    /// </summary>
+    GroundCircle? StraightWayCircle => null;
 
     /// <summary>
     /// True if it stops a body at every height alike. Then a flier pressed against it may still climb or sink beside it

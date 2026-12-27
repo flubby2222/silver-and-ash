@@ -144,6 +144,13 @@ internal sealed class EnemySteering
         Pathfinder.CanWalkStraight(ways, position, target, _radius, _stepHeight);
 
     /// <summary>
+    /// <see cref="CanGoStraight"/> for one that circles round <paramref name="target"/> (a bat): a column between the two
+    /// does not count. Else it would turn from its circle to the way round the column and back with every step (issue #1495).
+    /// </summary>
+    public bool CanCircle(Level ways, Vector3 position, Vector3 target) =>
+        Pathfinder.HasNoWallBetween(ways, position, target, _radius, _stepHeight);
+
+    /// <summary>
     /// The point to head for on the way from <paramref name="position"/> to <paramref name="target"/>: the target
     /// itself if nothing is in the way or it is right by it at a teleporter (<see cref="IsByTheMirrors"/>), otherwise the
     /// next waypoint (<see cref="NextWaypoint"/>).

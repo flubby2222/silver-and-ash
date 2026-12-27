@@ -208,8 +208,15 @@ public sealed class Level
             Stairs = [.. _solids.OfType<StairsBody>()];
             Props = [.. _solids.OfType<Prop>()];
             _solidsByCell = new SolidIndex(_solids);
+            StraightWayCircles = [.. _solids.Select(solid => solid.StraightWayCircle).OfType<GroundCircle>()];
         }
     }
+
+    /// <summary>
+    /// Every <see cref="ILevelSolid.StraightWayCircle"/> of the <see cref="Solids"/> (issue #1495): the few round solids way-finding
+    /// keeps clear of, so that it need not ask hundreds of props for theirs.
+    /// </summary>
+    internal IReadOnlyList<GroundCircle> StraightWayCircles { get; private init; } = [];
 
     private readonly List<ILevelSolid> _solids = [];
     private readonly SolidIndex _solidsByCell = new([]);
@@ -313,7 +320,8 @@ public sealed class Level
     /// <summary>
     /// The free-standing columns (issue #539), those of <see cref="Solids"/>. Unlike <see cref="WallCutouts"/> they are solid: walking
     /// (<see cref="Physics.CharacterCollision"/>), sight and shots (<see cref="Physics.LineOfSight.IsInsideGeometry"/>)
-    /// stop at them. The cells they stand on stay open - way-finding goes round them (<see cref="Physics.ColumnDetour"/>).
+    /// stop at them. The cells they stand on stay open - way-finding plans round them (<see cref="Pathfinder"/>), and
+    /// <see cref="Physics.ColumnDetour"/> leads past their edge.
     /// </summary>
     public IReadOnlyList<Column> Columns { get; private init; } = [];
 

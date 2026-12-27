@@ -21,7 +21,7 @@ public readonly record struct Column(float X, float Z) : ILevelSolid
 
     private GroundCircle Circle => new(Centre, Radius);
 
-    /// <summary>An enemy walks round it; its cell stays open for the grid search.</summary>
+    /// <summary>An enemy walks round it; its cell stays open for the grid search, which only avoids it (issue #1495).</summary>
     GroundCircle? ILevelSolid.WayRound => Circle;
 
     /// <summary>A column in the middle of cell (<paramref name="x"/>, <paramref name="z"/>).</summary>
@@ -39,8 +39,14 @@ public readonly record struct Column(float X, float Z) : ILevelSolid
     /// <summary>True if the square around <paramref name="point"/> lies less than <paramref name="gap"/> from it.</summary>
     public bool Covers(Vector2 point, float halfWidth, float gap) => Circle.Covers(point, halfWidth, gap);
 
-    /// <summary>Never: the walker goes round it (<see cref="ILevelSolid.WayRound"/>).</summary>
+    /// <summary>Never point by point: <see cref="ILevelSolid.StraightWayCircle"/> answers for the whole way.</summary>
     public bool BlocksStraightWay(Vector2 point) => false;
+
+    /// <summary>No straight way leads through it (issue #1495): enemies plan their way round it.</summary>
+    GroundCircle? ILevelSolid.StraightWayCircle => Circle;
+
+    /// <summary>The square around its circle.</summary>
+    GroundBox? ILevelSolid.Extent => Circle.Extent;
 
     /// <summary>
     /// Pushes a body out of the column and lets it slide round it. A column reaches from floor to ceiling, so it stops
