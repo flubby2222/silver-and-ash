@@ -171,7 +171,7 @@ public class BalanceReportTests
 
         Assert.Equal(skeletons, Value(figures, BalanceReport.Enemies, "Crossbow skeletons"));
         Assert.Equal(
-            level.Level.GhoulPositions.Count + level.Level.BatPositions.Count + skeletons, Value(figures, BalanceReport.Enemies, "Enemies"));
+            level.Level.GhoulPositions.Count + level.Level.BatPositions.Count + level.Level.WardenPositions.Count + skeletons, Value(figures, BalanceReport.Enemies, "Enemies"));
         Assert.Equal(skeletons * Balance.Default.CrossbowSkeleton.MaxHealth, Brought(BalanceReport.Enemies, "Enemy health (with Gorm)"), 3);
         Assert.Equal(skeletons * Balance.Default.Experience.CrossbowSkeleton, Brought(BalanceReport.Enemies, "Experience"), 3);
         Assert.Equal(skeletons * (double)Balance.Default.Keys.CrossbowSkeletonChance, Brought(BalanceReport.Keys, "Keys (expected)"), 3);
