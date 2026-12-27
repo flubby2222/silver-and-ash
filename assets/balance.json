@@ -218,7 +218,11 @@
     "ringIntervalHurtAllies": 5,        // the same, as long as another enemy in the ring is hurt
     "summonWindUpTime": 2,              // s of warning before the ghouls it calls (#1567) rise out of the floor (provisional)
     "summonMax": 3,                     // at most this many called ghouls per warden alive at once; a call fills up to that; 0 = it never calls
-    "summonInterval": 20                // s from one call to the next (counted from the call); the first one this long after it went for a player
+    "summonInterval": 20,               // s from one call to the next (counted from the call); the first one this long after it went for a player
+    "summonRingMin": 2,                 // m: the called ghouls rise in a ring round the warden, evenly spread, no nearer to it than this ... (provisional)
+    "summonRingMax": 4,                 // m: ... and no farther
+    "summonPlayerDistance": 1.5,        // m: and never closer than this to any player
+    "summonFirstHitDelay": 1            // s after it is out of the floor in which no blow of a called ghoul lands yet
   },
 
   // Gorm, the Chained - the troll, boss of level 0 (decision record 0007).

@@ -13,7 +13,7 @@ namespace SilverAndAsh.Core.Tests.Gameplay;
 /// The third attack of the crypt warden (issue #1567): it calls ghouls out of the floor of its sealed room. Everything runs
 /// through real ticks of a world; only the pause between two calls is shortened where a test is not about it.
 /// </summary>
-public class CryptWardenSummonTests
+public partial class CryptWardenSummonTests
 {
     private const int Second = SimulationClock.TicksPerSecond;
     private const int Width = 11;
@@ -33,15 +33,30 @@ public class CryptWardenSummonTests
 
     private static int Ticks(float seconds) => SimulationClock.SecondsToTicks(seconds);
 
-    /// <summary>A bare combat room without doors: the player at one end, the wardens two cells before it. It seals in the first tick.</summary>
-    private static GameWorld Hall(Balance balance, int seed = 1, int depth = 16, int wardens = 1, bool isRoom = true)
+    /// <summary>
+    /// A bare combat room without doors: the player at one end, the wardens two cells before it. It seals in the first tick.
+    /// With <paramref name="blindAlley"/> its far half is an alley one cell wide.
+    /// </summary>
+    private static GameWorld Hall(
+        Balance balance, int seed = 1, int depth = 16, int wardens = 1, bool isRoom = true, bool blindAlley = false, Func<Level, Level>? furnish = null)
     {
         var map = string.Join('\n', Enumerable.Range(0, depth).Select(z => string.Concat(Enumerable.Range(0, Width).Select(x =>
-            x == 0 || z == 0 || x == Width - 1 || z == depth - 1 ? '#' : x == Width / 2 && z == 1 ? 'P' : '.'))));
+            !IsFloor(x, z) ? '#' : x == Width / 2 && z == 1 ? 'P' : '.'))));
         var level = LevelParser.Parse(map).WithEnemies([], [], null, Enumerable.Range(0, wardens).Select(i => ((Width / 2) + (2 * i), 3)).ToList());
-        var floor = (from x in Enumerable.Range(1, Width - 2) from z in Enumerable.Range(1, depth - 2) select (x, z)).ToList();
+        level = furnish?.Invoke(level) ?? level;
+        var floor = (from x in Enumerable.Range(0, Width) from z in Enumerable.Range(0, depth) where IsFloor(x, z) select (x, z)).ToList();
         PlacedRoom[] rooms = isRoom ? [new(0, RoomKind.Combat, "test", 0, 0, Width, depth, 0, floor, [], [])] : [];
         return new GameWorld(level, seed, balance, rooms: rooms);
+
+        bool IsFloor(int x, int z) =>
+            x > 0 && z > 0 && x < Width - 1 && z < depth - 1 && (!blindAlley || z < depth / 2 || x == Width / 2);
+    }
+
+    /// <summary>The warden at the end of the blind alley, the player in it, so many metres before the warden.</summary>
+    private static void PutAtTheEndOfTheAlley(GameWorld world, float toPlayer)
+    {
+        world.CryptWardens[0].PlaceAt(world.Level.CellCenter(Width / 2, 14));
+        world.Player.PlaceAt(world.CryptWardens[0].Position - new Vector3(0f, 0f, toPlayer));
     }
 
     private static bool Announces(GameWorld world) => world.CryptWardens.Any(warden => warden.IsAnnouncingSummon);
@@ -232,8 +247,9 @@ public class CryptWardenSummonTests
     [Fact]
     public void Without_a_place_it_does_not_announce_and_fights_on()
     {
-        // 18 m long with its walls: from the near end no cell is far enough away.
-        var world = Hall(Tough with { CryptWarden = Tough.CryptWarden with { MaxHealth = 1_000_000, SummonInterval = 1f } }, depth: 9);
+        // No place in the whole hall is as far from the player as they must stay.
+        var values = Tough.CryptWarden with { MaxHealth = 1_000_000, SummonInterval = 1f, SummonPlayerDistance = 100f };
+        var world = Hall(Tough with { CryptWarden = values }, depth: 9);
         var events = Run(world, PlayerInput.None, 30 * Second);
 
         Assert.DoesNotContain(events, e => e is CryptWardenSummonWindUp);
@@ -243,31 +259,30 @@ public class CryptWardenSummonTests
     [Fact]
     public void If_the_places_vanish_during_the_announcement_nobody_comes_and_it_goes_on()
     {
-        var world = Hall(OnlyCalls, depth: 14);
+        var world = Hall(OnlyCalls, blindAlley: true);
         var warden = world.CryptWardens[0];
         UntilAnnounced(world);
-        world.Player.PlaceAt(world.Level.CellCenter(Width / 2, 7));
+        PutAtTheEndOfTheAlley(world, toPlayer: Values.SummonRingMin + Values.SummonPlayerDistance - 0.3f);
 
         Assert.Empty(UntilCalled(world, Ticks(Values.SummonWindUpTime)));
 
         Assert.True(RunUntil(world, PlayerInput.None, 5 * Second, _ => warden.State == CryptWardenState.Advancing), "It hangs.");
-        world.Player.PlaceAt(world.Level.CellCenter(Width / 2, 1));
+        Assert.DoesNotContain(Run(world, PlayerInput.None, 5 * Second), e => e is CryptWardenSummonWindUp);
+        warden.PlaceAt(world.Level.CellCenter(Width / 2, 5));
         Assert.Equal(3, UntilCalled(world).Count);
     }
 
     [Fact]
     public void With_room_for_one_only_one_comes()
     {
-        // The player just so far from one corner that it is the only cell out of reach.
-        var world = Hall(OnlyCalls, depth: 11);
+        // At the end of an alley the player leaves a strip of the ring free: too little for two bodies.
+        var world = Hall(OnlyCalls, blindAlley: true);
+        var warden = world.CryptWardens[0];
         UntilAnnounced(world);
-        var corner = world.Level.CellCenter(1, 9);
-        var away = Vector3.Normalize(world.Level.CellCenter(9, 1) - corner);
-        var least = Balance.Default.Difficulty.PlayerDistance + EmergenceTests.ReachWhileEmerging(world.Player);
-        world.Player.PlaceAt(corner + (away * (least + 0.05f)));
+        PutAtTheEndOfTheAlley(world, toPlayer: Values.SummonRingMin + Values.SummonPlayerDistance + 0.3f);
 
         var ghoul = Assert.Single(UntilCalled(world, Ticks(Values.SummonWindUpTime)));
-        Assert.Equal((1, 9), Cell(ghoul.Position));
+        Assert.InRange(FlatDistance(ghoul.Position, warden.Position), Values.SummonRingMin - 0.001f, Values.SummonRingMin + 0.3f);
     }
 
     [Theory]
@@ -372,6 +387,7 @@ public class CryptWardenSummonTests
 
         Assert.Equal(6, places.Count);
         Assert.Equal(6, places.Distinct().Count());
+        AssertClearOfEachOther(world);
     }
 
     [Fact]
@@ -394,10 +410,9 @@ public class CryptWardenSummonTests
     }
 
     [Fact]
-    public void In_real_rooms_they_rise_on_free_floor_of_the_room_and_never_too_near_a_player_who_runs_at_them()
+    public void In_real_rooms_they_rise_on_free_floor_of_the_room_in_the_ring_and_not_beside_the_player()
     {
         var balance = OnlyCalls;
-        var least = balance.Difficulty.PlayerDistance;
         var calls = 0;
         var came = 0;
         var without = new List<string>();
@@ -414,16 +429,16 @@ public class CryptWardenSummonTests
                 Assert.True(RunUntil(world, PlayerInput.None, 5 * Second, _ => room.IsSealed), "The room never sealed.");
                 RunTicks(world, PlayerInput.None, Ticks(balance.Difficulty.EmergeTime) + 1);
 
-                // The warden must see the player, or it goes for nobody and never calls: the farthest free cell in its sight.
+                // The warden must see the player, or it goes for nobody and never calls: as near as a fight is, in its sight.
                 var eyes = new Vector3(0f, 1.5f, 0f);
                 var seen = room.Cells.Select(cell => world.Level.CellCenter(cell.X, cell.Z))
                     .Where(cell => !CharacterCollision.Overlaps(world.Level, cell, 0.6f, 1.8f) && LineOfSight.IsClear(world.Level, warden.Position + eyes, cell + eyes))
-                    .MaxBy(cell => FlatDistance(cell, warden.Position));
+                    .MinBy(cell => MathF.Abs(FlatDistance(cell, warden.Position) - 3f));
                 world.Player.PlaceAt(seen);
                 if (!RunUntil(world, PlayerInput.None, 10 * Second, Called))
                 {
                     without.Add($"seed {seed} {room.TemplateName}");
-                    break; // no place in reach of the rule: allowed, but rare
+                    break; // no place in the ring: allowed, but rare
                 }
 
                 var ids = world.Events.OfType<CryptWardenSummoned>().Single().GhoulIds;
@@ -433,22 +448,15 @@ public class CryptWardenSummonTests
                 Assert.All(ghouls, ghoul =>
                 {
                     Assert.Contains(Cell(ghoul.Position), room.Cells);
-                    Assert.DoesNotContain(others, enemy => Cell(enemy.Body.Position) == Cell(ghoul.Position));
-                    Assert.False(CharacterCollision.Overlaps(
-                        world.Level, world.Level.CellCenter(Cell(ghoul.Position).X, Cell(ghoul.Position).Z), BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height));
+                    Assert.DoesNotContain(others, enemy => FlatDistance(enemy.Body.Position, ghoul.Position) < enemy.Body.Radius + BodySizes.Ghoul.Radius);
+                    Assert.False(CharacterCollision.Overlaps(world.Level, ghoul.Position, BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height));
+                    Assert.InRange(FlatDistance(ghoul.Position, warden.Position), Values.SummonRingMin - 0.001f, Values.SummonRingMax + 0.001f);
+                    Assert.True(
+                        FlatDistance(ghoul.Position, world.Player.Position) >= Values.SummonPlayerDistance - 0.001f, $"seed {seed}: a called ghoul rises beside the player.");
                 });
 
-                // Run and dash at the nearest until it is out.
-                for (var tick = 0; ghouls.Any(ghoul => ghoul.Emergence.IsEmerging); tick++)
-                {
-                    Assert.True(tick < 5 * Second, "They never came out.");
-                    var nearest = ghouls.MinBy(ghoul => FlatDistance(ghoul.Position, world.Player.Position))!;
-                    PhotoStudio.Face(world.Player, nearest.Position + new Vector3(0f, 1.6f, 0f));
-                    world.Tick(PlayerInput.None with { Move = Vector2.UnitY, Dash = tick % 2 == 1 });
-                }
-
-                Assert.All(ghouls, ghoul => Assert.True(
-                    FlatDistance(ghoul.Position, world.Player.Position) >= least - 0.001f, $"seed {seed}: a called ghoul came out next to the player."));
+                // They come out and get at the player: nobody is shut in.
+                Assert.True(RunUntil(world, PlayerInput.None, 20 * Second, w => w.Events.OfType<GhoulStruck>().Any(blow => ids.Contains(blow.GhoulId))), $"seed {seed}: no called ghoul came through.");
                 break; // one room per run: the player now stands in it
             }
         }

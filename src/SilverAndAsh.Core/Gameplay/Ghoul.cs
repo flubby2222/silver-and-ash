@@ -44,6 +44,8 @@ public sealed class Ghoul : IEnemy
 
     private int _corpseTicksLeft;
     private int _stateTicksLeft;
+    private int _ticksOut;        // since it is out of the floor
+    private int _firstBlowTicks;  // no blow of it lands sooner after that (0: whenever it likes)
     private bool _alerted;
     private Player? _target;
     private Level? _paths;
@@ -85,10 +87,16 @@ public sealed class Ghoul : IEnemy
 
     /// <summary>
     /// A ghoul crypt warden <paramref name="wardenId"/> calls (issue #1567): an ordinary one that knows from the start that
-    /// somebody is there - it comes on, also from behind a corner.
+    /// somebody is there - it comes on, also from behind a corner. It may rise right beside a player, so its first blow lands
+    /// no sooner than <see cref="CryptWardenBalance.SummonFirstHitDelay"/> after it is out.
     /// </summary>
     internal static Ghoul Called(int id, Vector3 position, Vector3 facing, Balance balance, int wardenId) =>
-        new(id, position, facing, balance) { SummonedBy = wardenId, _alerted = true };
+        new(id, position, facing, balance)
+        {
+            SummonedBy = wardenId,
+            _alerted = true,
+            _firstBlowTicks = SimulationClock.SecondsToTicks(balance.CryptWarden.SummonFirstHitDelay),
+        };
 
     public int Id { get; }
 
@@ -353,6 +361,13 @@ public sealed class Ghoul : IEnemy
                     break;
                 }
 
+                if (InReach(target) && HoldsBack)
+                {
+                    FaceTowards(target.Position);
+                    Stand(level, obstacles);
+                    break;
+                }
+
                 if (InReach(target) && !_steering.MustGoRoundTo(level, Position, Eye, target))
                 {
                     // Commit to a direction: the blow goes where it faces now. Stepping aside or away helps.
@@ -398,6 +413,9 @@ public sealed class Ghoul : IEnemy
                 goto case GhoulState.Chasing;
         }
     }
+
+    // A blow it began in this tick would land too soon after it rose (issue #1567): it waits, looking at its target.
+    private bool HoldsBack => _ticksOut + 1 + _windUpTicks < _firstBlowTicks;
 
     /// <summary>
     /// One tick stunned (issue #509): it stands still and does nothing else. A blow it is drawing back for breaks off -
@@ -489,6 +507,7 @@ public sealed class Ghoul : IEnemy
     public void Tick(ICollection<GameEvent> events)
     {
         ArgumentNullException.ThrowIfNull(events);
+        _ticksOut += Emergence.IsPresent ? 1 : 0;
         Emergence.Tick();
         if (_corpseTicksLeft > 0)
         {

@@ -30,8 +30,9 @@ internal sealed class WardenRecoilPlay
     private readonly HeldBlows _blows;
 
     /// <param name="blows">It comes on and strikes, and swells its ring; else it only stands where it was put.</param>
+    /// <param name="calls">It stands in a sealed room and calls its ghouls after a second (issue #1567).</param>
     /// <param name="front">The share of a hit from the front that gets through (1: no armour).</param>
-    public WardenRecoilPlay(bool blows = false, bool picture = true, float? front = null)
+    public WardenRecoilPlay(bool blows = false, bool picture = true, float? front = null, bool calls = false)
     {
         var values = Balance.Default.CryptWarden;
         values = values with { MaxHealth = 100_000, FrontDamageFactor = front ?? values.FrontDamageFactor };
@@ -40,9 +41,12 @@ internal sealed class WardenRecoilPlay
             values = values with { Speed = 0.001f, AttackReach = 0.1f, HitReach = 0.1f, RingTriggerRange = 0f };
         }
 
+        values = calls ? values with { SummonInterval = 1f } : values;
         var balance = Balance.Default with { Player = Balance.Default.Player with { MaxHealth = 100_000 }, CryptWarden = values };
         var level = LevelParser.Parse(Hall).WithEnemies([], [], null, [(4, 5)]);
-        World = new GameWorld(level, 7, balance);
+        var floor = (from x in Enumerable.Range(0, level.Width) from z in Enumerable.Range(0, level.Depth) select (x, z)).ToList();
+        PlacedRoom[] rooms = calls ? [new(0, RoomKind.Combat, "test", 0, 0, level.Width, level.Depth, 0, floor, [], [])] : [];
+        World = new GameWorld(level, 7, balance, rooms: rooms);
         Picture = picture;
         _hold = new HitStop(World.Player.Id, HitStopSettings.Default);
         _blows = new HeldBlows(World.Player.Id);

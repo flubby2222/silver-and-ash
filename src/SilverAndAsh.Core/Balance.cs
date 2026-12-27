@@ -1976,6 +1976,18 @@ public sealed record CryptWardenBalance
 
     /// <summary>Seconds from one call to the next; the first one comes that long after it went for a player.</summary>
     public float SummonInterval { get; init; } = 20f;
+
+    /// <summary>Metres from the warden to the nearest place where a ghoul it calls rises (issue #1567: they rise in a ring round it).</summary>
+    public float SummonRingMin { get; init; } = 2f;
+
+    /// <summary>Metres from the warden to the farthest place where a ghoul it calls rises.</summary>
+    public float SummonRingMax { get; init; } = 4f;
+
+    /// <summary>Metres: no called ghoul rises closer than this to any player.</summary>
+    public float SummonPlayerDistance { get; init; } = 1.5f;
+
+    /// <summary>Seconds: the first blow of a called ghoul lands this long after it is out of the floor at the earliest.</summary>
+    public float SummonFirstHitDelay { get; init; } = 1f;
 }
 
 /// <summary>Balancing values of the vampire bat.</summary>

@@ -11,38 +11,31 @@ namespace SilverAndAsh.Core.Gameplay;
 /// </summary>
 public sealed partial class GameWorld : IGhoulCaller
 {
+    // The ring is searched in so many directions, and in each of them at so many distances.
+    private const int SummonDirections = 36;
+    private const int SummonRings = 5;
+
+    // Metres between two bodies where a ghoul rises: they do not come out shoulder to shoulder.
+    private const float SummonGap = 0.5f;
+
     // A stream of its own: a call moves no other roll of the run.
     private readonly Random _summonRandom;
 
     bool IGhoulCaller.CanCall(CryptWarden warden) =>
-        MissingGhoulsOf(warden) > 0 && ArenaOf(warden) is { } room && PlacesToRise(room).Any();
+        MissingGhoulsOf(warden) > 0 && ArenaOf(warden) is { } room && PlacesRound(warden, room, 0f, 1).Any();
 
-    // Fewer than are missing if the room has no more places. Two wardens in one room count their own ghouls each; the second
-    // one finds the cells of the first one's taken.
+    // Evenly round the warden, turned by chance. Fewer than are missing if the ring has no more places. Two wardens in one
+    // room count their own ghouls each; the second one finds the places of the first one's taken.
     IReadOnlyList<int> IGhoulCaller.Call(CryptWarden warden)
     {
-        if (ArenaOf(warden) is not { } room)
+        var missing = MissingGhoulsOf(warden);
+        if (missing <= 0 || ArenaOf(warden) is not { } room)
         {
             return [];
         }
 
-        // In a fixed order, so the same roll gives the same cell.
-        var places = PlacesToRise(room).OrderBy(cell => cell.Z).ThenBy(cell => cell.X).ToList();
-        var taken = TakenCells();
-        var called = new List<int>();
-        for (var missing = MissingGhoulsOf(warden); missing > 0 && places.Count > 0; missing--)
-        {
-            var spaced = places
-                .Where(cell => taken.All(other => Vector2.Distance(Middle(cell), Middle(other)) >= Balance.Difficulty.Spacing))
-                .ToList();
-            var pool = spaced.Count > 0 ? spaced : places;
-            var cell = pool[_summonRandom.Next(pool.Count)];
-            places.Remove(cell);
-            taken.Add(cell);
-            called.Add(RaiseGhoul(warden, room, Level.CellCenter(cell.X, cell.Z)));
-        }
-
-        return called;
+        var places = PlacesRound(warden, room, _summonRandom.NextSingle() * MathF.Tau, missing).ToList();
+        return (EvenPlaces(places, missing) ?? SpreadPlaces(places, missing)).Select(place => RaiseGhoul(warden, room, place)).ToList();
     }
 
     private int RaiseGhoul(CryptWarden warden, RoomState room, Vector3 place)
@@ -64,25 +57,102 @@ public sealed partial class GameWorld : IGhoulCaller
     private RoomState? ArenaOf(CryptWarden warden) =>
         _rooms.FirstOrDefault(room => room.IsSealed && room.Enemies.Contains(warden));
 
-    // The free floor of the room, so far from every player that none can be nearer than difficulty.playerDistance when a ghoul
-    // is out (ReachWhileEmerging, as for a wave). Unlike a wave there is no second best: a warden without a place calls fewer.
-    // The doors do not count: they are shut, nobody comes in. Lazy: CanCall asks for one, every tick while a call is due.
-    private IEnumerable<(int X, int Z)> PlacesToRise(RoomState room)
+    // The rule: all of them exactly as far apart in direction, each as near to the middle of the ring as it can be - in the
+    // first turn of the ring in which every direction has a place. Null if there is none (a corner, a wall behind the warden).
+    private static List<Vector3>? EvenPlaces(IReadOnlyList<RingPlace> places, int count)
     {
-        var distance = Balance.Difficulty.PlayerDistance + ReachWhileEmerging();
-        var players = Players.Select(player => new Vector2(player.Position.X, player.Position.Z)).ToList();
-        var taken = TakenCells();
-        return room.Cells
-            .Where(cell => !taken.Contains(cell) && players.All(player => Vector2.Distance(Middle(cell), player) >= distance))
-            .Where(cell => !CharacterCollision.Overlaps(
-                Level, Level.CellCenter(cell.X, cell.Z), BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height));
+        foreach (var turn in places.GroupBy(place => place.Turn).OrderBy(turn => turn.Key))
+        {
+            var even = turn.GroupBy(place => place.Share).OrderBy(share => share.Key).Select(share => share.First().Position).ToList();
+            if (even.Count == count && even.All(place => even.All(other => other == place || AreApart(place, other))))
+            {
+                return even;
+            }
+        }
+
+        return null;
     }
 
-    // Where a living enemy or something solid of the world stands (columns and props belong to the level: PlacesToRise asks it).
-    private HashSet<(int X, int Z)> TakenCells() =>
-        Enemies.Where(enemy => !enemy.IsDead).Select(CellOf)
-            .Concat(_teleporters.Select(teleporter => (teleporter.Plan.X, teleporter.Plan.Z)))
-            .Concat(_chests.Select(chest => Level.ToGrid(chest.Position.X, chest.Position.Z)))
-            .Concat(Well is null ? [] : [(Well.Plan.X, Well.Plan.Z)])
-            .ToHashSet();
+    // The exception: on the floor the ring has left, every next one as far as it can be from those before it. None comes
+    // out against another one: rather fewer.
+    private static List<Vector3> SpreadPlaces(IReadOnlyList<RingPlace> places, int count)
+    {
+        var spread = places.Take(1).Select(place => place.Position).ToList();
+        while (spread.Count < count)
+        {
+            var left = places.Select(place => place.Position).Where(place => spread.All(other => AreApart(place, other))).ToList();
+            if (left.Count == 0)
+            {
+                break;
+            }
+
+            spread.Add(left.MaxBy(place => spread.Min(other => EnemySteering.FlatDistance(place, other))));
+        }
+
+        return spread;
+    }
+
+    private static bool AreApart(Vector3 one, Vector3 other) =>
+        EnemySteering.FlatDistance(one, other) >= (2f * BodySizes.Ghoul.Radius) + SummonGap;
+
+    // Every place of the ring round the warden where a ghoul can rise, always in the same order: turn by turn of the ring,
+    // in each of them share by share of the count, from the middle of the ring outwards and inwards. Lazy: CanCall asks for
+    // one, every tick while a call is due.
+    private IEnumerable<RingPlace> PlacesRound(CryptWarden warden, RoomState room, float start, int count)
+    {
+        var values = Balance.CryptWarden;
+        var middle = (values.SummonRingMin + values.SummonRingMax) / 2f;
+        var step = (values.SummonRingMax - values.SummonRingMin) / (SummonRings - 1);
+        var taken = SolidCells();
+        var bodies = BodiesOnTheFloor();
+        var turns = Math.Max(1, SummonDirections / count);
+        for (var turn = 0; turn < turns; turn++)
+        {
+            for (var share = 0; share < count; share++)
+            {
+                var angle = start + (MathF.Tau * (share + ((float)turn / turns)) / count);
+                var direction = new Vector3(MathF.Sin(angle), 0f, MathF.Cos(angle));
+                for (var ring = 0; ring < SummonRings; ring++)
+                {
+                    // 0, 1, -1, 2, -2: the middle first.
+                    var off = ring % 2 == 1 ? (ring + 1) / 2 : -ring / 2;
+                    var place = warden.Position + (direction * (middle + (off * step)));
+                    place.Y = Level.CellAt(place).FloorHeight;
+                    if (IsFreeForACalledGhoul(warden, room, place, taken, bodies))
+                    {
+                        yield return new RingPlace(turn, share, place);
+                    }
+                }
+            }
+        }
+    }
+
+    // Free floor of the warden's own room, in its sight (not behind a wall or a column), clear of every body and not right in
+    // front of a player. Doors do not count: they are shut, nobody comes in.
+    private bool IsFreeForACalledGhoul(
+        CryptWarden warden, RoomState room, Vector3 place, HashSet<(int X, int Z)> taken, IReadOnlyList<CylinderBody> bodies)
+    {
+        var cell = Level.ToGrid(place.X, place.Z);
+        var half = new Vector3(0f, BodySizes.Ghoul.Height / 2f, 0f);
+        return room.Cells.Contains(cell)
+            && !taken.Contains(cell)
+            && Players.All(player => EnemySteering.FlatDistance(player.Position, place) >= Balance.CryptWarden.SummonPlayerDistance)
+            && bodies.All(body => EnemySteering.FlatDistance(body.Position, place) >= body.Radius + BodySizes.Ghoul.Radius + SummonGap)
+            && !CharacterCollision.Overlaps(Level, place, BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height)
+            && LineOfSight.IsClear(Level, warden.Position + half, place + half);
+    }
+
+    // The living enemies on the floor, also those still rising, the standing chests and the well. Columns and props belong to the level.
+    private List<CylinderBody> BodiesOnTheFloor() =>
+        Enemies.Where(enemy => !enemy.IsDead && enemy.WalksOnTheFloor).Select(enemy => enemy.Body)
+            .Concat(StandingChests.Select(chest => chest.RoundBody))
+            .Concat(WellBodies)
+            .ToList();
+
+    // Nor among the mirrors of a teleporter: a body could be shut in there (issue #1611).
+    private HashSet<(int X, int Z)> SolidCells() =>
+        _teleporters.Select(teleporter => (teleporter.Plan.X, teleporter.Plan.Z)).ToHashSet();
+
+    // One place of the ring: in which turn of it, for which of the ghouls.
+    private readonly record struct RingPlace(int Turn, int Share, Vector3 Position);
 }

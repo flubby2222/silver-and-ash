@@ -1,4 +1,5 @@
 using System.Globalization;
+using SilverAndAsh.Core;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.World;
 
@@ -24,6 +25,13 @@ internal sealed class WardenRooms
     private int _short;
     private int _damageBefore;
 
+    // Blows of called ghouls that landed: all, and those within Soon ticks after their ghoul was out of the floor; the soonest.
+    private const int Soon = 2 * SimulationClock.TicksPerSecond;
+    private readonly Dictionary<int, long> _outSince = [];
+    private int _hits;
+    private int _soonHits;
+    private long _soonest = long.MaxValue;
+
     /// <summary>The tick <paramref name="world"/> has just played.</summary>
     public void Add(GameWorld world)
     {
@@ -38,6 +46,11 @@ internal sealed class WardenRooms
             _deaths += world.Player.IsDead ? 1 : 0;
         }
 
+        foreach (var ghoul in world.Ghouls.Where(ghoul => ghoul.SummonedBy is not null && ghoul.Emergence.IsPresent))
+        {
+            _outSince.TryAdd(ghoul.Id, world.Ticks);
+        }
+
         foreach (var gameEvent in world.Events)
         {
             switch (gameEvent)
@@ -50,6 +63,11 @@ internal sealed class WardenRooms
                     break;
                 case CryptWardenSummonBroken:
                     _broken++;
+                    break;
+                case GhoulStruck { Hit: true } blow when _outSince.TryGetValue(blow.GhoulId, out var since):
+                    _hits++;
+                    _soonHits += world.Ticks - since <= Soon ? 1 : 0;
+                    _soonest = Math.Min(_soonest, world.Ticks - since);
                     break;
                 case CryptWardenSummoned call:
                     _calls++;
@@ -73,6 +91,9 @@ internal sealed class WardenRooms
         _calls += other._calls;
         _ghouls += other._ghouls;
         _short += other._short;
+        _hits += other._hits;
+        _soonHits += other._soonHits;
+        _soonest = Math.Min(_soonest, other._soonest);
     }
 
     /// <summary>One line; seconds and damage are averages per room entered. "Fewer" are calls that brought fewer than the most possible, also because some still lived.</summary>
@@ -80,7 +101,7 @@ internal sealed class WardenRooms
     {
         var rooms = Math.Max(1, _entered);
         return string.Create(CultureInfo.InvariantCulture,
-            $"{_entered} entered, {_cleared} cleared, {_deaths} deaths | {_ticks / 60.0 / rooms:0.0} s and {(double)_damage / rooms:0.0} damage per room | calls: {_announced} announced, {_broken} broken off, {_calls} done with {_ghouls} ghouls ({_short} with fewer)");
+            $"{_entered} entered, {_cleared} cleared, {_deaths} deaths | {_ticks / 60.0 / rooms:0.0} s and {(double)_damage / rooms:0.0} damage per room | calls: {_announced} announced, {_broken} broken off, {_calls} done with {_ghouls} ghouls ({_short} with fewer) | blows of called ghouls landed: {_hits}, {_soonHits} within {Soon / 60} s after they were out, the soonest after {(_hits == 0 ? 0 : _soonest / 60.0):0.00} s");
     }
 
     // A warden never leaves its sealed room, dead or alive.

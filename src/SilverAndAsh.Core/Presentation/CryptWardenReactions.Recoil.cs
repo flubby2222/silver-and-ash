@@ -28,7 +28,7 @@ public readonly record struct WardenRecoil(RecoilFrame Frame, float Shoulder, fl
 
 /// <summary>
 /// The hit reactions of the crypt wardens: braced on his staff he gives way to a blow (issue #1686). Only the picture - hit
-/// body, damage and behaviour stay those of <c>Core</c>'s rules. While he draws back for his blow or swells his ring he takes
+/// body, damage and behaviour stay those of <c>Core</c>'s rules. While he draws back for his blow, swells his ring or calls his ghouls he takes
 /// no new pose and a running one gives way, so what he announces reads as ever; he never turns for it. A stun or a stagger
 /// (issues #509, #1086) has no pose of its own: the reaction shows over it. A dead warden takes none either; the pose he
 /// died in stays and his fall blends out of it.
@@ -92,7 +92,7 @@ public sealed partial class CryptWardenReactions
         }
 
         var seconds = _hold?.SecondsFor(id) ?? 0f;
-        var announces = warden.State is CryptWardenState.WindingUp or CryptWardenState.WindingUpRing;
+        var announces = warden.State is CryptWardenState.WindingUp or CryptWardenState.WindingUpRing or CryptWardenState.WindingUpSummon;
         var frame = _recoils.Show(
             id, warden.ShownPosition, MathF.Atan2(warden.Facing.X, warden.Facing.Z), seconds, free: !announces, canTurn: false, dead: false);
         if (frame.Took && _blows.TryGetValue(id, out var blow))

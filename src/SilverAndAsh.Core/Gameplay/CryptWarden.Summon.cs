@@ -17,9 +17,9 @@ internal interface IGhoulCaller
 }
 
 // Issue #1567: the third attack of the crypt warden - it calls ghouls out of the floor of its room. Announced for
-// SummonWindUpTime, always the same, then up to SummonMax of them rise far from every player. It fills up: only as many
-// come as are missing from SummonMax living ones it called before. At most every SummonInterval, and only where the world
-// has a place for one. What breaks the ring off breaks this off, too: a stun, a counter, the death of the player it goes
+// SummonWindUpTime, always the same, then up to SummonMax of them rise in a ring round it, evenly spread. It fills up: only
+// as many come as are missing from SummonMax living ones it called before. At most every SummonInterval, and only where the
+// world has a place for one. What breaks the ring off breaks this off, too: a stun, a counter, the death of the player it goes
 // after, its own death. A stagger only keeps it from beginning. Broken off, it did not call - so it tries again.
 public sealed partial class CryptWarden
 {
@@ -65,7 +65,7 @@ public sealed partial class CryptWarden
             return;
         }
 
-        // Players may have taken every place since it began: then nobody comes, and it goes on all the same.
+        // The last place may be gone since it began: then nobody comes, and it goes on all the same.
         events.Add(new CryptWardenSummoned(Id, _caller?.Call(this) ?? []) { Place = Position });
         _ticksSinceSummon = 0;
         State = CryptWardenState.Recovering;
