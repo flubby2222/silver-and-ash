@@ -50,7 +50,7 @@ public static class BalanceFile
         "whip.damage", "whip.chargeStaminaSegments", "whip.coneStartBehind", "whip.knockback", "whip.chargedKnockback",
         "blade.pullTo", "club.pullTo", "huntersAxe.pullTo", "whip.pullTo",
         "pistol.damage", "pistol.pierce", "rifle.damage", "rifle.pierce", "pistol.spread", "rifle.spread", "blunderbuss.damage", "blunderbuss.pierce", "blunderbuss.spread", "stakeCrossbow.damage", "stakeCrossbow.pierce", "stakeCrossbow.spread", "throwingKnives.damage", "throwingKnives.pierce", "throwingKnives.spread", "knifeFlight.ricochets", "ghoul.attackDamage", "bat.biteDamage", "bat.spitAimBelowEyes", "bloodBolt.damage",
-        "drops.ghoulChance", "drops.batChance", "drops.cryptWardenVialsMin", "drops.cryptWardenVialsMax", "silver.cryptWardenMin", "silver.cryptWardenMax", "experience.cryptWarden", "difficulty.cryptWardenRoomsBeforeBoss", "drops.consecratedAmmoShare", "bloodVial.heal",
+        "drops.ghoulChance", "drops.batChance", "drops.cryptWardenVialsMin", "drops.cryptWardenVialsMax", "silver.cryptWardenMin", "silver.cryptWardenMax", "experience.cryptWarden", "difficulty.cryptWardenRoomsBeforeBoss", "difficulty.cryptWardensPerLevelMax", "drops.consecratedAmmoShare", "bloodVial.heal",
         "keys.roomChance", "keys.enemyChance", "keys.cryptWardenChance", "variants.ghoul.minDistance", "variants.ghoul.chance", "variants.ghoul.chancePerStep", "variants.ghoul.maxChance", "variants.ghoul.keyChance", "loot.higherTierChance", "loot.itemShare", "loot.piecesPerLevelMin", "loot.guaranteedWeapons", "loot.guaranteedItems", "chests.treasureChestsMin", "chests.treasureChestsMax", "chests.goodChestsMax",
         "chests.treasure.lockedChance", "chests.treasure.open.common", "chests.treasure.open.rare", "chests.treasure.open.epic", "chests.treasure.open.legendary", "chests.treasure.open.vampiric", "chests.treasure.locked.common", "chests.treasure.locked.rare", "chests.treasure.locked.epic", "chests.treasure.locked.legendary", "chests.treasure.locked.vampiric", "chests.secret.lockedChance", "chests.secret.open.common", "chests.secret.open.rare", "chests.secret.open.epic", "chests.secret.open.legendary", "chests.secret.open.vampiric", "chests.secret.locked.common", "chests.secret.locked.rare", "chests.secret.locked.epic", "chests.secret.locked.legendary", "chests.secret.locked.vampiric", "chests.equipmentChance.common", "chests.equipmentChance.rare", "chests.equipmentChance.epic", "chests.equipmentChance.legendary", "chests.equipmentChance.vampiric", "silver.ghoulChance", "silver.batChance", "silver.ghoulMin", "silver.ghoulMax", "silver.batMin", "silver.batMax", "silver.collectDelay",
         "experience.ghoul", "experience.bat", "experience.doubleKillBonus", "experience.tripleKillBonus", "experience.multiKillBonus", "combo.extraTime", "combo.firstTierBonus", "combo.secondTierBonus", "combo.thirdTierBonus", "well.levelChance", "well.luckChance", "well.waterVolume",
@@ -64,6 +64,7 @@ public static class BalanceFile
         "items.huntersBootsSpeed", "items.ironFlaskHeal", "items.silverRosaryHeal", "items.quickdrawHolsterReload",
         "items.huntersEyeCritDamage", "items.leech.share",
         "ghoul.knockbackFactor", "bat.knockbackFactor", "variants.ghoul.knockbackFactor",   // 0 = stands firm (issue #1023)
+        "cryptWarden.knockbackFactor", "weight.heavyKnockbackMax", "counter.knockback",   // 0 = no push; a counter still breaks the attack off (issue #1087)
         "gorm.chargeTurnRate", "gorm.chargeMinDistance", "gorm.chargeDamage", "gorm.chargeKnockback", "gorm.chargeClubReach", "gorm.chargeCooldown", "gorm.chargeRepeatWindUp",   // 0 = runs straight, at any distance, ... (issue #1231)
         "hitShake.dealt.light.radians", "hitShake.dealt.light.seconds", "hitShake.dealt.heavy.radians", "hitShake.dealt.heavy.seconds",   // 0 = no shake (issue #1021)
         "hitShake.taken.light.radians", "hitShake.taken.light.seconds", "hitShake.taken.heavy.radians", "hitShake.taken.heavy.seconds",
@@ -165,6 +166,9 @@ public static class BalanceFile
         ["stagger.light.graceSeconds"] = 60,
         ["stagger.heavy.graceSeconds"] = 60,
         ["stagger.boss.graceSeconds"] = 60,
+        ["counter.window"] = 5,              // no announcement lasts longer (issue #1087)
+        ["counter.minCharge"] = 1,           // the full charge
+        ["counter.knockbackTime"] = 5,       // an enemy is held no longer than by the longest stagger (issue #1087)
         ["statusEffects.leech.share"] = 1,   // all the damage back as health, no more (issue #510)
         ["items.leech.share"] = 1,           // the same for the item (issue #196)
         ["statusEffects.weaponShare"] = 1,
