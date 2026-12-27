@@ -63,6 +63,22 @@ internal static class BoonWindow
         "...XXXXX...",
         ".....X.....",
     ];
+    // The sign of impact (issue #1595): the jagged silver burst of a blow that lands, gold where it struck ('o', lit 'O').
+    private static readonly string[] BurstRows =
+    [
+        ".....X.....",
+        ".X...X...X.",
+        "..XX.X.XX..",
+        "..XXXXXXX..",
+        "...XoooX...",
+        "XXXXoOoXXXX",
+        "...XoooX...",
+        "..XXXXXXX..",
+        "..XX.X.XX..",
+        ".X...X...X.",
+        ".....X.....",
+    ];
+
     private static readonly string[] ArrowRows = ["....X..", ".....X.", "XXXXXXX", ".....X.", "....X.."];
 
     private static readonly KeyboardKey[] Keys = [KeyboardKey.One, KeyboardKey.Two, KeyboardKey.Three, KeyboardKey.Four];
@@ -232,6 +248,9 @@ internal static class BoonWindow
             case LevelUpIcon.Target:
                 DrawTarget(cx - 5, cy - 5);
                 break;
+            case LevelUpIcon.Burst:
+                DrawBurst(cx - 5, cy - 5);
+                break;
             default:
                 MenuArt.Hud?.DrawIcon("icon_eye", cx, cy);
                 break;
@@ -271,6 +290,28 @@ internal static class BoonWindow
                         break;
                     case 'O':
                         Dot(x + i, y + j, Blood[4]);
+                        break;
+                }
+            }
+        }
+    }
+
+    private static void DrawBurst(int x, int y)
+    {
+        for (var j = 0; j < BurstRows.Length; j++)
+        {
+            for (var i = 0; i < BurstRows[j].Length; i++)
+            {
+                switch (BurstRows[j][i])
+                {
+                    case 'X':
+                        Dot(x + i, y + j, i + j < 10 ? Silver[5] : Silver[3]);
+                        break;
+                    case 'o':
+                        Dot(x + i, y + j, i + j > 10 ? Gold[3] : Gold[5]);
+                        break;
+                    case 'O':
+                        Dot(x + i, y + j, Gold[7]);
                         break;
                 }
             }

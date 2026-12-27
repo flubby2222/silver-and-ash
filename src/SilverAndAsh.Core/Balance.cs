@@ -691,6 +691,12 @@ public sealed record BoonBalance
 
     /// <summary>Critical damage: this much more per choice (0.25 = +25 percentage points, issue #1551; provisional).</summary>
     public float CritDamage { get; init; } = 0.25f;
+
+    /// <summary>
+    /// Stagger: this much more chance per choice that a melee blow staggers, on top of its charge (0.1 = +10 percentage
+    /// points, issue #1595; provisional).
+    /// </summary>
+    public float Stagger { get; init; } = 0.1f;
 }
 
 /// <summary>How often killed enemies drop a consumable.</summary>

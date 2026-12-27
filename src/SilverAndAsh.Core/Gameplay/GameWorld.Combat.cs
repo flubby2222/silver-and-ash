@@ -62,7 +62,7 @@ public sealed partial class GameWorld
                 if (Damage(target, new Hit(Weapons.ForDamage(swing.Weapon), HitZone.Body, values.Damage, swing.Charge), attacker, kills, out var dealt))
                 {
                     struck.Add(target, dealt);
-                    staggers = Staggers(target, swing.Charge);
+                    staggers = Staggers(target, attacker.StaggerChance(swing.Charge));
                     counters = inTime;
                 }
 
@@ -90,11 +90,12 @@ public sealed partial class GameWorld
 
     /// <summary>
     /// Issue #1086: the more a melee blow is charged, the likelier it staggers each enemy it hit - the chance is the charge
-    /// itself (none uncharged, always at full charge). Every living enemy struck takes exactly one roll, whether or not it
-    /// can stagger right now, so what the next one gets hangs only on the hits. Shots and throws never come here.
+    /// itself (none uncharged, always at full charge), plus the attacker's boons (<see cref="Player.StaggerChance"/>). Every
+    /// living enemy struck takes exactly one roll, whether or not it can stagger right now, so what the next one gets hangs
+    /// only on the hits. Shots and throws never come here.
     /// </summary>
-    private bool Staggers(ITarget target, float charge) =>
-        target is IEnemy { IsDead: false } enemy && _staggerRandom.NextDouble() < charge && !enemy.Stagger.IsImmune;
+    private bool Staggers(ITarget target, float chance) =>
+        target is IEnemy { IsDead: false } enemy && _staggerRandom.NextDouble() < chance && !enemy.Stagger.IsImmune;
 
     /// <summary>
     /// What makes a melee blow a counter (issue #1087), all of it: it lands while the enemy's <see cref="CounterWindow"/> is

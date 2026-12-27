@@ -219,6 +219,9 @@ public sealed partial class MenuLayout
         // Only the fullest column would still reach the frame and its rivets: there the gaps close, the lines stay.
         var end = y + headings + 2 + ((stats.Count + Math.Max(1, boons.Count) - 1) * pitch) + _capHeight + 1;
         var tight = end > board.Bottom - BoardFrameReach ? 1 : 0;
+
+        // Closed gaps win 5 pixels. Where six boons and every effect need more (issue #1595), the lines close up once more.
+        pitch -= end - (5 * tight) > board.Bottom - BoardFrameReach ? 1 : 0;
         y -= 2 * tight;
         var texts = new List<MenuText>();
 

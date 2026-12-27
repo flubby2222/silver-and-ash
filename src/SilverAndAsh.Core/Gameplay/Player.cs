@@ -336,6 +336,13 @@ public sealed partial class Player
     public float CritDamage =>
         _player.CritDamage + (_boons.CritDamage * BoonCount(Boon.CritDamage)) + ItemEffects.CritDamageBonus(_items, _balance.Items);
 
+    /// <summary>
+    /// How likely a melee blow of this player, charged to <paramref name="charge"/> (0 to 1), staggers an enemy it hits: the
+    /// charge itself (issue #1086) plus every chosen <see cref="Boon.Stagger"/>, added up, at most 1 (issue #1595). It has
+    /// no say in a counter. A value of the attacking player (online co-op, decision record 0003).
+    /// </summary>
+    public float StaggerChance(float charge) => MathF.Min(1f, charge + (_boons.Stagger * BoonCount(Boon.Stagger)));
+
     /// <summary>Level ups whose bonus has not been chosen yet. While above 0, the world waits.</summary>
     public int PendingBoons => _offers.Count;
 
@@ -371,7 +378,8 @@ public sealed partial class Player
                 break;
         }
 
-        // Damage, experience and critical damage work through their counts (the damage rule, AddExperience, CritDamage).
+        // Damage, experience, critical damage and stagger work through their counts (the damage rule, AddExperience,
+        // CritDamage, StaggerChance).
         events.Add(new BoonChosen(Id, boon));
         return true;
     }

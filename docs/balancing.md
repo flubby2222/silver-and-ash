@@ -134,6 +134,31 @@ Seit #1514 umkreist der Bot `fight` sein Ziel, weicht angesagten Angriffen und G
 
 **Beim Deuten:** Der Bot reagiert ohne Verzögerung und kennt Reichweiten und Zeiten genau. Seine Siegquote ist damit keine untere Schranke mehr für das, was ein Mensch schafft; sie zeigt, was mit sauberem Ausweichen möglich ist. Er hält Ghule auch dadurch auf Abstand, dass er schneller ist als sie (6 gegen 5 m/s).
 
+### Zwischenschritt – 27.12.2026 (#1595, Boon „Impact“, vorläufig)
+
+**Anlass:** Ein Boon erhöht die Chance, dass ein Nahkampftreffer taumeln lässt. Ohne Boon ist die Chance der Ladestand des Schlags (#1086); jede Wahl legt einen festen Anteil darauf, höchstens 100 %. Konter, Schonzeiten und Schusswaffen bleiben, wie sie sind.
+
+| Wert (neu) | Stand | Bedeutung |
+|---|---|---|
+| `boons.stagger` | 0,1 | je Wahl 10 Punkte mehr Taumel-Chance |
+
+**Warum 0,1:** Mit einer Wahl lässt ein leichter Schlag jeden zehnten Treffer taumeln, mit drei Wahlen knapp jeden dritten. Damit ist der Boon spürbar, ohne den vollen Schlag zu ersetzen: Auch mit drei Wahlen halten leichte Schläge den Gegner kürzer im Taumeln als volle (beim Ghul 6–14 % der Zeit gegen 9–27 %), und sie machen weniger Schaden.
+
+**Messung** (`dotnet run tools/stagger-uptime.cs -- --boons 0,1,3 --charges 0,1`): Anteil der Zeit im Taumeln (Taumler je Minute), 10 Minuten je Zelle, pausenlose Schläge gegen einen stehenden, unsterblichen Gegner ohne Rückstoß.
+
+| Gegner, Waffe | leicht, 0 Boons | leicht, 1 | leicht, 3 | voll, 0 | voll, 1 | voll, 3 |
+|---|---|---|---|---|---|---|
+| Ghul, Silberklinge | 0 % (0) | 4,9 % (10) | 9,0 % (19) | 9,7 % (21) | 9,9 % (21) | 9,9 % (21) |
+| Ghul, Keule | 0 % (0) | 3,9 % (8) | 7,7 % (16) | 9,0 % (19) | 9,0 % (19) | 9,0 % (19) |
+| Ghul, Jagdaxt | 0 % (0) | 2,9 % (6) | 6,1 % (13) | 13,9 % (30) | 13,9 % (30) | 13,9 % (30) |
+| Ghul, Peitsche | 0 % (0) | 6,9 % (7) | 14,3 % (15) | 27,2 % (23) | 27,2 % (23) | 27,2 % (23) |
+| Gorm, Silberklinge | 0 % (0) | 2,1 % (7) | 3,0 % (10) | 3,2 % (10) | 3,2 % (11) | 3,2 % (11) |
+| Gorm, Keule | 0 % (0) | 1,8 % (6) | 2,8 % (9) | 2,9 % (10) | 2,9 % (10) | 2,9 % (10) |
+| Gorm, Jagdaxt | 0 % (0) | 1,3 % (4) | 2,3 % (7) | 3,0 % (10) | 3,0 % (10) | 3,0 % (10) |
+| Gorm, Peitsche | 0 % (0) | 1,5 % (5) | 2,4 % (8) | 3,5 % (12) | 3,5 % (12) | 3,5 % (12) |
+
+**Niemand wird festgehalten:** Zwischen zwei Taumlern liegen beim Ghul mindestens 97 Ticks (Schonzeit 90), bei Gorm mindestens 301 (Schonzeit 300). Am Stück taumelt ein Ghul höchstens 17 Ticks, an der Peitsche bis 50 – so lang schon ohne Boon beim vollen Schlag. Die kleine Abweichung bei der Silberklinge mit vollem Schlag kommt aus der Stärke selbst (mit `--per-boon 0` wieder wie ohne Boon): Einzelne Schläge dieser Spalte sind nicht ganz voll geladen.
+
 ### Zwischenschritt – 26.12.2026 (#1087, Konter, vorläufig)
 
 **Anlass:** Ein aufgeladener Nahkampfschlag im letzten Augenblick vor einem angekündigten Angriff bricht ihn ab und schleudert den Gegner zurück. Nach dem Urteil des Menschen vom selben Tag ist der Zeitraum eng, dafür gibt es keinen Zufall und keine Wartezeit; ein Stern in den Augen zeigt ihn an.

@@ -45,7 +45,8 @@ Kurz anhalten kann ihn nur das Taumeln.
 
 Issue #1086, alle Werte vorläufig. Regel in [Stagger.cs](../../src/SilverAndAsh.Core/Gameplay/Stagger.cs), gewürfelt in `Staggers`, begonnen in `StartStaggers` von [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs).
 
-- **Auslöser:** ein Nahkampfschlag mit Klinge, Keule, Jagdaxt oder Peitsche. Die Chance ist die Aufladung des Schlags: 0 % ohne, 100 % voll, dazwischen linear. Gewürfelt wird mit einem eigenen Zufallsstrom (`SeedStream.Stagger`), genau einmal je getroffenem, noch lebendem Gegner. Fernwaffen, Waffeneffekte und die Combo lösen kein Taumeln aus.
+- **Auslöser:** ein Nahkampfschlag mit Klinge, Keule, Jagdaxt oder Peitsche. Die Chance ist die Aufladung des Schlags: 0 % ohne, 100 % voll, dazwischen linear, plus der Boon „Impact“ (nächster Punkt). Gewürfelt wird mit einem eigenen Zufallsstrom (`SeedStream.Stagger`), genau einmal je getroffenem, noch lebendem Gegner. Fernwaffen, Waffeneffekte und die Combo lösen kein Taumeln aus.
+- **Boon „Impact“** (#1595, Wert vorläufig): Jede Wahl legt `balance:boons.stagger` (Stand: 10 Prozentpunkte) auf die Chance, additiv, höchstens 100 % (`StaggerChance` in [Player.cs](../../src/SilverAndAsh.Core/Gameplay/Player.cs), ein Wert des angreifenden Spielers). Damit können auch leichte Schläge taumeln lassen; voll aufgeladene taten es schon immer. Schonzeit und Konter bleiben, wie sie sind: Die Schwelle des Konters kennt den Boon nicht.
 - **Wirkung:** Der Gegner steht und beginnt nichts Neues, weder einen Angriff noch den Lichtring. Was er schon begonnen hat (Ausholen, Lichtring, Spucken, Kreischen und Sturzflug, Gorms Angriffe und Pausen), hält das Taumeln selbst nicht auf; einen angekündigten Angriff bricht der *Konter* ab (nächster Abschnitt). Die Fledermaus hängt still in der Luft, auch beim Steigen nach einem Sturzflug.
 - **Dauer und Schonzeit** je Gewichtsklasse. In der Schonzeit und während des Taumelns löst nichts ein neues aus, außer einem *Konter*; sie beginnt, wenn das Taumeln endet.
 
@@ -148,7 +149,7 @@ Quelle: Ergebnis-Kommentar des Grillings "Cluster A (Trefferzustände)", 2026-12
 - **Gegnerklassen laut Plan**: leicht (Ghul, Fledermaus): Taumeln, Stun, Zurückschleudern, Konter. Schwer (Gruftwächter, großer Ghul, Armbrust-Skelett): Taumeln, Stun, Konter, verkürztes Zurückschleudern. Boss (Gorm): Taumeln; der Stun verlangsamt ihn nur (seit #1594 im Spiel).
 - **Wandschaden und Mitreißen** (Issue #1035): fester kleiner Schaden beim Aufprall auf Wand oder Säule; trifft der Gegner einen anderen, nehmen beide Schaden, ohne Kettenreaktion.
 - **Stun bleibt** als Statuseffekt mit dem zufälligen Waffeneffekt; seit Issue #1594 dauert er 1,5 s und verlangsamt Gorm nur, statt ihn anzuhalten.
-- **Nicht aus der Combo:** Abwechselnde Treffer lösen kein Taumeln aus. Ein Boon soll die Chance erhöhen (Issue #1595).
+- **Nicht aus der Combo:** Abwechselnde Treffer lösen kein Taumeln aus. Die Chance erhöht der Boon „Impact“ (siehe Taumeln, Issue #1595).
 - **Reihenfolge laut Plan**: #1086, #1087, #1089 (Bild für das Taumeln), #1035, #1088 (Werte prüfen), danach ein Video.
 
 Ungeprüft:
