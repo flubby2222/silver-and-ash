@@ -36,7 +36,7 @@ internal sealed class CrossbowSkeletonEnemyViews(Balance balance, FileLog? log)
     public void Tick(GameWorld world)
     {
         Motions.Tick(world.CrossbowSkeletons);
-        Bolts.Tick(world.Projectiles);
+        Bolts.Tick(world);
     }
 
     /// <summary>Draws the skeletons <paramref name="cone"/> may see, shaken by <paramref name="tremble"/> when hit (issue #1529), and every bolt. Call between BeginFigures and EndFigures.</summary>

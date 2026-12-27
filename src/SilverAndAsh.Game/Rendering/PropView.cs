@@ -128,7 +128,7 @@ internal sealed class PropView : IDisposable
         if (piece.Fall is { } fall && shown.Fall != fall)
         {
             shown.Fall = fall;
-            shown.FallStart = fall.StartTick + DelayOfTheBlowAt(world, fall.StartTick) + fall.DelayTicks;
+            shown.FallStart = PropImpact.GoneFromTick(world, piece) ?? fall.StartTick;
         }
 
         if (piece.Hits > shown.Hits && piece.HitBy is { } weapon)
@@ -138,12 +138,6 @@ internal sealed class PropView : IDisposable
 
         return shown;
     }
-
-    // The crate under a falling one breaks with the delay of the blow that broke it.
-    private static int DelayOfTheBlowAt(GameWorld world, long tick) => world.Props
-        .Where(piece => piece.Condition == PropCondition.Broken && piece.HitTick == tick && piece.HitBy is not null)
-        .Select(piece => PropImpact.DelayTicks(piece.HitBy!.Value, world.Balance))
-        .FirstOrDefault();
 
     private void TakeHits(GameWorld world, PropPiece piece, Shown shown, WeaponKind weapon)
     {
@@ -172,7 +166,7 @@ internal sealed class PropView : IDisposable
         if (piece.Condition == PropCondition.Broken)
         {
             shown.BreakYaw = BreakYaw(piece);
-            shown.BreakTick = visual;
+            shown.BreakTick = PropImpact.GoneFromTick(world, piece) ?? visual;
             shown.Break.Strike(IntoModel(Way(piece.HitDirection, melee), shown.BreakYaw), melee);
         }
     }

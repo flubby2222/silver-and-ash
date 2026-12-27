@@ -1,6 +1,8 @@
 using System.Numerics;
+using SilverAndAsh.BotRun;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Photos;
 using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Core.World;
 
@@ -98,6 +100,132 @@ public class CrossbowBoltsTests
         GameEvent Gone(Prop prop) => falls
             ? new PropFalling(0, new PropFall(prop, prop, 0, 1, 2))
             : new PropBroken(0, 0, prop, origin, Vector3.UnitX, WeaponKind.Club);
+    }
+
+    // Issue #1443: bolts really fly into a barrel, and the player breaks it. It stands in the picture until the weapon
+    // arrives, and so long the bolts are in it. The one in the barrel beside it stays.
+    [Theory]
+    [InlineData(WeaponKind.SilverBlade)]
+    [InlineData(WeaponKind.Club)]
+    [InlineData(WeaponKind.Whip)]
+    [InlineData(WeaponKind.Pistol)]
+    public void All_bolts_in_a_prop_go_when_it_is_seen_to_break_and_none_of_another(WeaponKind weapon)
+    {
+        var barrel = new Prop(PropLibrary.Barrel, 9f, 10.4f);
+        var other = new Prop(PropLibrary.Barrel, 9f, 14f);
+        var world = WorldWith(barrel, other);
+        FightMode.GiveStartWeapon(world, weapon);
+        var bolts = new CrossbowBolts();
+        ShootInto(world, bolts, barrel, 0.3f, 0.6f);
+        ShootInto(world, bolts, other, 0.5f);
+        Assert.Equal(3, bolts.Stuck.Count());
+
+        var broken = Strike<PropBroken>(world, bolts, barrel, weapon);
+        Assert.Equal(barrel, broken.Prop);
+        var seen = world.Ticks + PropImpact.DelayTicks(weapon, world.Balance);
+        Assert.True(seen > world.Ticks, "The weapon arrives later, else this proves nothing.");
+        while (world.Ticks < seen)
+        {
+            Assert.Equal(3, bolts.Stuck.Count());
+            Step(world, bolts);
+        }
+
+        Assert.InRange(Assert.Single(bolts.Stuck).Point.Z, 13.9f, 14.1f);
+    }
+
+    // The blade breaks the large crate: the small one on it starts to fall a little later, and its bolt goes only then.
+    [Fact]
+    public void A_bolt_in_a_crate_goes_when_that_is_seen_to_fall()
+    {
+        var large = new Prop(PropLibrary.LargeCrate, 9f, 10.6f);
+        var small = new Prop(PropLibrary.SmallCrate, 9f, 10.6f, 0.7f);
+        var world = WorldWith(large, small);
+        var bolts = new CrossbowBolts();
+        ShootInto(world, bolts, large, 0.35f);
+        ShootInto(world, bolts, small, 0.93f);
+        Assert.Equal(2, bolts.Stuck.Count());
+
+        var fall = Strike<PropFalling>(world, bolts, large, WeaponKind.SilverBlade).Fall;
+        Assert.Equal(small, fall.From);
+        var breaks = world.Ticks + PropImpact.DelayTicks(WeaponKind.SilverBlade, world.Balance);
+        var falls = breaks + fall.DelayTicks;
+        Assert.True(falls > breaks && breaks > world.Ticks);
+        while (world.Ticks < falls)
+        {
+            Assert.Equal(world.Ticks < breaks ? 2 : 1, bolts.Stuck.Count());
+            Step(world, bolts);
+        }
+
+        Assert.Empty(bolts.Stuck);
+    }
+
+    [Fact]
+    public void Nothing_is_left_after_a_change_of_the_level_while_the_blow_is_on_its_way()
+    {
+        var barrel = new Prop(PropLibrary.Barrel, 9f, 10.4f);
+        var other = new Prop(PropLibrary.Barrel, 9f, 14f);
+        var world = WorldWith(barrel, other);
+        var bolts = new CrossbowBolts();
+        ShootInto(world, bolts, barrel, 0.3f, 0.6f);
+        ShootInto(world, bolts, other, 0.5f);
+        Strike<PropBroken>(world, bolts, barrel, WeaponKind.SilverBlade);
+        Step(world, bolts);
+        Assert.Equal(3, bolts.Stuck.Count());
+
+        // The next level has no props at all: the numbers of the old ones mean nothing there.
+        Step(WorldWith(), bolts);
+        Assert.Empty(bolts.Stuck);
+    }
+
+    // The player stands at (9, 9) in a room of 7 x 7 cells and looks to +Z, where the props are.
+    private static GameWorld WorldWith(params Prop[] props) => new(
+        LevelParser.Parse("#########\n#.......#\n#.......#\n#.......#\n#...P...#\n#.......#\n#.......#\n#.......#\n#########").WithProps(props), balance: Balance.Default);
+
+    private static void Step(GameWorld world, CrossbowBolts bolts, PlayerInput? input = null)
+    {
+        world.Tick(input ?? PlayerInput.None);
+        foreach (var gameEvent in world.Events)
+        {
+            var isItsOwn = bolts.OnEvent(gameEvent);
+            Assert.False(isItsOwn && gameEvent is PropBroken or PropFalling, "What breaks concerns others too.");
+        }
+
+        bolts.Tick(world);
+    }
+
+    // One bolt at each height, from the side, until all of them stick.
+    private static void ShootInto(GameWorld world, CrossbowBolts bolts, Prop prop, params float[] heights)
+    {
+        var values = Balance.Default.CrossbowSkeleton;
+        foreach (var height in heights)
+        {
+            var origin = new Vector3(prop.Centre.X - 3f, height, prop.Centre.Y);
+            bolts.OnEvent(new CrossbowSkeletonShot(7, origin, Vector3.UnitX));
+            bolts.OnEvent(new ProjectileFired(world.Fire(origin, Vector3.UnitX, values.BoltSpeed, 1, values.BoltRadius, 4f).Id, origin));
+        }
+
+        while (world.Projectiles.Count > 0)
+        {
+            Step(world, bolts);
+        }
+    }
+
+    // One blow or shot at the middle of the prop, up to the tick of the event it leads to.
+    private static T Strike<T>(GameWorld world, CrossbowBolts bolts, Prop prop, WeaponKind weapon)
+        where T : GameEvent
+    {
+        PhotoStudio.Face(world.Player, new Vector3(prop.Centre.X, (prop.Foot + prop.Top) / 2f, prop.Centre.Y));
+        var press = PropImpact.Swings(weapon) ? PlayerInput.None with { Melee = true } : PlayerInput.None with { Shoot = true };
+        for (var tick = 0; tick < SimulationClock.TicksPerSecond; tick++)
+        {
+            Step(world, bolts, tick == 0 ? press : null);
+            if (world.Events.OfType<T>().FirstOrDefault() is { } found)
+            {
+                return found;
+            }
+        }
+
+        throw new InvalidOperationException($"No {typeof(T).Name}.");
     }
 
     [Fact]
