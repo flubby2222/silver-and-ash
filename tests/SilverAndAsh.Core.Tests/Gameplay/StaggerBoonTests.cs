@@ -80,15 +80,27 @@ public class StaggerBoonTests
     [InlineData(0f, 0, 0f, 0)]
     [InlineData(0f, 1, 0f, 1)]
     [InlineData(0f, 3, 0f, 3)]
+    [InlineData(0f, 10, 0f, 10)]
     [InlineData(0.5f, 3, 0.5f, 3)]
     [InlineData(1f, 0, 1f, 0)]
     [InlineData(1f, 1, 1f, 0)]
     [InlineData(1f, 3, 1f, 0)]
+    [InlineData(1f, 10, 1f, 0)]
     public void Every_boon_adds_its_share_to_the_charge(float charge, int boons, float fromCharge, int sharesOnTop)
     {
         var (world, _) = Arena(boons);
 
         Assert.Equal(fromCharge + (sharesOnTop * PerBoon), world.Player.StaggerChance(charge), 0.00001f);
+    }
+
+    [Fact]
+    public void Ten_boons_leave_a_light_blow_far_from_certain()
+    {
+        // The human's judgment on the first strength (issue #1595): after ten pickups not everything may stagger.
+        var (world, _) = Arena(10);
+
+        Assert.InRange(world.Player.StaggerChance(0f), PerBoon, 0.5f);
+        Assert.Equal(1f, world.Player.StaggerChance(1f));
     }
 
     [Theory]
@@ -105,6 +117,7 @@ public class StaggerBoonTests
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(3)]
+    [InlineData(10)]
     public void A_light_blow_staggers_as_often_as_the_boons_say(int boons)
     {
         // The roll of the first blow of a run is the first number of its stagger stream: no luck in the test.
@@ -146,6 +159,7 @@ public class StaggerBoonTests
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(3)]
+    [InlineData(10)]
     public void A_full_blow_staggers_whatever_the_boons(int boons)
     {
         var hold = Ticks(Balance.Default.Blade.ChargeTime) + 1;
@@ -215,7 +229,8 @@ public class StaggerBoonTests
     {
         var (world, ghoul) = Arena(boons, certain ? Strength(1f) : Still);
 
-        AssertGraceHolds(Flurry(world, ghoul, 30 * Second), Balance.Default.Stagger.Light);
+        // Long enough for some staggers even at the small chance of a single boon.
+        AssertGraceHolds(Flurry(world, ghoul, 180 * Second), Balance.Default.Stagger.Light);
     }
 
     [Theory]
