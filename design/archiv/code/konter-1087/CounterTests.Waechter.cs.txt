@@ -1,0 +1,31 @@
+    [Theory]
+    [InlineData('W')]
+    [InlineData('R')]
+    public void A_push_slides_the_warden_but_its_warning_keeps_its_length(char attack)
+    {
+        // The sound of the ring is timed to its warning; so a push must not hold it up (a ghoul's warning waits, #1023).
+        int Warning(bool pushed)
+        {
+            var (world, warden) = Arena(attack);
+            Assert.True(RunUntil(world, PlayerInput.None, 30 * Second, w => w.Events.Any(Begins)));
+            var before = warden.Body.Position;
+            if (pushed)
+            {
+                warden.Knockback!.Blow(Vector3.UnitZ, 1f, 0.2f);
+            }
+
+            for (var tick = 1; tick < 10 * Second; tick++)
+            {
+                world.Tick(PlayerInput.None);
+                if (world.Events.Any(Strikes))
+                {
+                    Assert.Equal(pushed ? 1f : 0f, FlatDistance(before, warden.Body.Position), 0.02f);
+                    return tick;
+                }
+            }
+
+            throw new Xunit.Sdk.XunitException("The attack never came.");
+        }
+
+        Assert.Equal(Warning(pushed: false), Warning(pushed: true));
+    }

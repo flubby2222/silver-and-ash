@@ -251,11 +251,13 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
             return;
         }
 
+        var world = WeaponDepthPass.BeginInWorldDepth();
         for (var part = 1; part < _whipFrames.Length; part++)
         {
             _lash.DrawPart(part, _whipFrames[part] * _camera);
         }
 
+        WeaponDepthPass.End(world);
         _lash = null;
     }
 

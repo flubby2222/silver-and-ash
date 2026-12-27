@@ -37,9 +37,9 @@ internal static class CryptWardenDeathViews
 
 internal sealed partial class ModelCryptWardenView
 {
-    // The pictures after the red eye's (alternate 0), in the order CryptWardenViews.Load gives them.
-    private const int GlimmerPicture = 1;
-    private const int DarkPicture = 2;
+    // The pictures in the order CryptWardenViews.Load gives them.
+    private const int GlimmerPicture = 0;
+    private const int DarkPicture = 1;
 
     private static readonly int LanternIndex = IndexOf("lantern");
     private static readonly int StaffIndex = IndexOf("pole");
