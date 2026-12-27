@@ -16,24 +16,6 @@ public class HudPartsPictureTests
     private static readonly (int Width, int Height, byte[] Rgba) Picture =
         TestPng.Read(Path.Combine(RepositoryFiles.Find(Folder), Parts.Image));
 
-    [Fact]
-    public void The_experience_fill_is_gold_like_the_level_up_hint()
-    {
-        // Issue #387, the verdict after the playtest: experience is golden, in the gold of the hint "[X] to level up".
-        var fill = MeanOfFill("xp");
-
-        Assert.True(IsGold(fill), $"xp_full averages {fill}, not gold");
-        Assert.True(IsGold(Parts.TextHint), $"the hint colour {Parts.TextHint} is not gold");
-    }
-
-    [Fact]
-    public void The_gold_check_tells_gold_from_the_red_life_and_the_silver_frames()
-    {
-        // The other side of the check above: the red life and the silver frames are not gold.
-        Assert.False(IsGold(MeanOfFill("life")), "the red life fill counts as gold");
-        Assert.False(IsGold(MeanOfOpaque("frame_level")), "the silver level frame counts as gold");
-    }
-
     /// <summary>
     /// The game sets the rivets along these two lances itself (issues #1058, #1711), where the tick marks are, and cuts
     /// the lances from the right. So behind the left tip, from <paramref name="straightFrom"/> on (design columns),
@@ -79,6 +61,24 @@ public class HudPartsPictureTests
         }
 
         return null;
+    }
+
+    [Fact]
+    public void The_experience_fill_is_gold_like_the_level_up_hint()
+    {
+        // Issue #387, the verdict after the playtest: experience is golden, in the gold of the hint "[X] to level up".
+        var fill = MeanOfFill("xp");
+
+        Assert.True(IsGold(fill), $"xp_full averages {fill}, not gold");
+        Assert.True(IsGold(Parts.TextHint), $"the hint colour {Parts.TextHint} is not gold");
+    }
+
+    [Fact]
+    public void The_gold_check_tells_gold_from_the_red_life_and_the_silver_frames()
+    {
+        // The other side of the check above: the red life and the silver frames are not gold.
+        Assert.False(IsGold(MeanOfFill("life")), "the red life fill counts as gold");
+        Assert.False(IsGold(MeanOfOpaque("frame_level")), "the silver level frame counts as gold");
     }
 
     /// <summary>Gold: red and green clearly above blue, red at least green (brass, not olive, not grey, not red).</summary>
