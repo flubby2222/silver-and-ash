@@ -153,4 +153,33 @@ public class FittedWayTurnsTests
             return world.Enemies.Select(enemy => enemy.ShownPosition).ToList();
         }
     }
+
+    [Fact]
+    public void One_that_waits_for_its_turn_to_attack_does_not_follow_a_way_to_the_player()
+    {
+        // Issue #1403: four squeeze past the prop to one player. Whoever could strike but for its turn goes round at its pace
+        // for waiting, never at that for coming on.
+        var world = WorldWith("ghoul", 4);
+        var pace = Balance.Default.Ghoul.Speed * Balance.Default.AttackTurns.WaitPace;
+        var eyes = new EnemySteering(BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height, 0f, 30);
+        var waited = 0;
+        for (var tick = 0; tick < 3 * Ticks; tick++)
+        {
+            var ready = world.Ghouls.Where(CouldStrike).Select(ghoul => (Ghoul: ghoul, From: ghoul.Position)).ToList();
+            world.Tick(PlayerInput.None);
+            foreach (var (ghoul, from) in ready.Where(each => each.Ghoul.State == GhoulState.Chasing))
+            {
+                waited++;
+                var went = EnemySteering.FlatDistance(from, ghoul.Position) * SimulationClock.TicksPerSecond;
+                Assert.True(went <= pace * 1.05f, $"ghoul {ghoul.Id} goes {went:0.00} m/s in tick {tick}, waiting it goes {pace:0.00}");
+            }
+        }
+
+        Assert.True(waited > 2 * SimulationClock.TicksPerSecond, $"only {waited} ticks of waiting");
+
+        bool CouldStrike(Ghoul ghoul) =>
+            ghoul.State == GhoulState.Chasing
+            && EnemySteering.FlatDistance(ghoul.Position, world.Player.Position) <= Balance.Default.Ghoul.AttackReach
+            && !eyes.MustGoRoundTo(world.Level, ghoul.Position, ghoul.Position + new Vector3(0f, BodySizes.Ghoul.EyeHeight, 0f), world.Player);
+    }
 }

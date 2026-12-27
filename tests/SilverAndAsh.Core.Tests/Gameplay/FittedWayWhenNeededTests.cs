@@ -131,4 +131,40 @@ public class FittedWayWhenNeededTests
         Assert.InRange(_ghoul.Waypoints[^1].X, 12.3f - Radius - EnemySteering.WaypointReached, 12.3f - Radius);
         Assert.True(GroundOf(level).HasRoomAt(_ghoul.Waypoints[^1]));
     }
+
+    [Fact]
+    public void One_that_waits_for_its_turn_searches_none_and_afterwards_does_not_go_back_to_its_old_way()
+    {
+        // Issue #1403: a ghoul reaches a player over a low table and waits. Its way led round the upper end of the table; going
+        // round the player it gets to where the lower end is nearer. Then the player steps back, less than a move within a cell.
+        const float Reach = 1.6f;
+        var level = LevelParser.Parse("#########\n#P......#\n#.......#\n#.......#\n#.......#\n#########")
+            .WithProps([new Prop(PropLibrary.Table with { Body = PropBody.Box(0.4f, 3f, 0.7f) }, 8f, 4.7f)]);
+        var player = new Player(level, new Random(0));
+        player.PlaceAt(new Vector3(8.7f, 0f, 4.7f));
+        var (position, velocity) = (new Vector3(7.3f, 0f, 4.3f), Vector3.UnitZ);
+        _ghoul.NextWaypoint(level, level, position, player.Position);
+        Assert.True(_ghoul.Waypoints[0].Z < 3.2f);
+        var way = _ghoul.Waypoints.ToList();
+
+        for (var tick = 0; tick < 2 * SimulationClock.TicksPerSecond && position.Z < 5.4f; tick++)
+        {
+            _ghoul.FittedWays.BeginTick();
+            var eye = position + new Vector3(0f, BodySizes.Ghoul.EyeHeight, 0f);
+            Assert.False(_ghoul.MustGoRoundTo(level, position, eye, player));
+            var round = new ProwlRound(player.Position, Reach, 1.5f, SideTicks: 120);
+            var flat = _ghoul.Prowl(level, level, position, eye, velocity, player, round, [], id: 1);
+            (position, velocity) = _ghoul.Walk(level, position, velocity, flat, []);
+
+            Assert.Equal(0, _ghoul.FittedWays.ThisTick);
+            Assert.Equal(way, _ghoul.Waypoints);
+            Assert.InRange(EnemySteering.FlatDistance(position, player.Position), Reach - 0.3f, Reach);
+        }
+
+        Assert.InRange(position.Z, 5.4f, 5.5f);
+        var steppedTo = player.Position + new Vector3(0.4f, 0f, 0f);
+        Assert.Equal(1, SearchesIn(level, position, steppedTo));
+        Assert.True(_ghoul.Waypoints[0].Z > 6.2f, $"from {position} it goes back to {_ghoul.Waypoints[0]}");
+        Assert.Equal(steppedTo, _ghoul.Waypoints[^1]);
+    }
 }
