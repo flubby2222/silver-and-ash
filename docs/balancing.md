@@ -336,7 +336,7 @@ Kein vorhandener Wert ist geändert. Gorm nimmt nicht teil; er kämpft allein. �
 
 **Gehender Spieler** (`dotnet run tools/attack-spacing.cs -- --walk --seeds 10`: Er geht ein Quadrat, eine halbe Sekunde je Seite). Zeit zwischen zwei Angriffen desselben Gegners am Boden, mittlere / längste in s:
 
-| Gegner | aus | an, Vorrang verfällt sofort | an |
+| Gegner | aus | an, Regel wie auf `03acd9f6` | an, jetzt |
 |---|---|---|---|
 | GGG | 1,51 / 2,08 | 1,79 / 2,10 | 1,79 / 2,10 |
 | GGGGG | 1,66 / 4,48 | 3,05 / 6,48 | 3,06 / 6,87 |
@@ -344,7 +344,13 @@ Kein vorhandener Wert ist geändert. Gorm nimmt nicht teil; er kämpft allein. �
 | BBBGGG | 1,50 / 3,35 | 4,50 / 24,65 | 3,75 / 8,60 |
 | BBBWGG | 1,75 / 4,47 | 4,69 / 27,68 | 3,51 / 9,93 |
 
-Ghule und Gruftwächter erreichen einen gehenden Spieler jedes Mal nur für etwa 0,6 s. Verfiel ihr Vorrang, sobald sie die Reichweite verloren, belegten die Fledermäuse, die ihn von überall treffen, jeden freien Platz. Deshalb behält ein wartender Gegner Vorrang und Wartezeit noch 1 s (`attackTurns.keepPlaceTime`). Dafür warten die Fledermäuse länger: bei BBBGGG im Mittel 2,24 s statt 0,86 s. Die Zahlen gelten nur für eine halbe Sekunde je Seite. Bei einer Sekunde je Seite maß die Review (5 Seeds) längste Pausen von 24,8 s (BBBGGG; ohne behaltenen Vorrang 48,0 s) und 45,2 s (acht Ghule; ohne 37,0 s). Reine Ghul-Gruppen greifen dort seltener an als ohne behaltenen Vorrang, acht Ghule 0,63- statt 1,37-mal je Sekunde.
+Auf `03acd9f6` verfiel der Vorrang nach einem Tick und die Wartezeit nach 0,25 s; jetzt bleibt beides 1 s erhalten.
+
+Ghule und Gruftwächter erreichen einen gehenden Spieler jedes Mal nur für etwa 0,6 s. Verfiel ihr Vorrang, sobald sie die Reichweite verloren, belegten die Fledermäuse, die ihn von überall treffen, jeden freien Platz. Deshalb behält ein wartender Gegner Vorrang und Wartezeit noch 1 s (`attackTurns.keepPlaceTime`). Dafür warten die Fledermäuse länger: bei BBBGGG im Mittel 2,24 s statt 0,86 s. Die Zahlen gelten nur für eine halbe Sekunde je Seite. Bei einer Sekunde je Seite sind die längsten Pausen 24,8 s (BBBGGG) und 45,2 s (acht Ghule; Messung der Review, 5 Seeds).
+
+**Reine Ghul-Gruppen:** Acht Ghule greifen bei einer Sekunde je Seite 0,63-mal je Sekunde an, auf `03acd9f6` waren es 0,75; fünf Ghule 0,91-mal statt 0,60-mal (Messung des Testers). Acht verlieren also etwas Druck, fünf greifen öfter an. Die Review hat zusätzlich eine gedachte Variante gemessen, die es im PR nie gab: Der Vorrang verfällt sofort, die Wartezeit bleibt 1 s erhalten (5 Seeds, eine Sekunde je Seite). Gegen sie wären es bei acht Ghulen 1,37 → 0,63 Angriffe je Sekunde und 37,0 → 45,2 s längste Pause, bei BBBGGG 48,0 → 24,8 s längste Pause.
+
+**Kampf-Bot auf `6e8b8339`** (Messung des Testers, `fight --depth 1`, 20 Seeds): 600 von 600 Kämpfen gewonnen, auf `main` 596 von 600. Die Tabellen des Kampf-Bots weiter unten stammen von vor dem behaltenen Vorrang.
 
 **Wie viele zugleich ausholen:** Die Regel begrenzt den Abstand der Treffer, nicht die Zahl der Ansagen. Ghule allein (Ansage 0,5 s) holen höchstens zu zweit aus, mit Gruftwächtern (Schlag 1 s, Lichtring 1,8 s) bis zu vier zugleich. Schläge und Lichtringe landen auch dann mindestens 0,45 s auseinander (15 Gruppen, je 10 Seeds zu 60 s, Spieler stehend und in Bewegung). Enger kommen nur Paare mit Spucke oder Biss einer Fledermaus, weil sich deren Flugzeit nach dem Ausholen noch ändert: beim stehenden Spieler meist wenige Hundertstel (kleinster Abstand 0,30 s), läuft er ihnen entgegen oder davon, vereinzelt bis fast gleichzeitig (0,03 s).
 
