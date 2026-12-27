@@ -330,20 +330,20 @@ Kein vorhandener Wert ist geändert. Gorm nimmt nicht teil; er kämpft allein. �
 | GGGGGGGG | 0,00 / 0,14 / 88 % | 0,45 / 0,45 / 0 % | 7,2 → 2,2 | 3,60 / 3,60 | 2,40 / 2,83 s | – |
 | BB | 0,00 / 0,78 / 51 % | 0,38 / 0,92 / 2 % | 1,2 → 1,1 | 1,85 / 3,45 | – | 0,37 / 2,08 s |
 | BBBB | 0,00 / 0,39 / 74 % | 0,40 / 0,52 / 8 % | 2,5 → 1,9 | 2,07 / 3,70 | – | 0,68 / 2,68 s |
-| GGBB | 0,00 / 0,32 / 74 % | 0,42 / 0,51 / 2 % | 3,0 → 1,9 | 2,03 / 2,98 | 0,89 / 1,72 s | 0,62 / 1,58 s |
-| GGGBBW | 0,00 / 0,23 / 84 % | 0,42 / 0,49 / 2 % | 4,3 → 2,0 | 2,92 / 4,08 | 1,69 / 2,02 s | 1,80 / 3,17 s |
+| GGBB | 0,00 / 0,32 / 74 % | 0,42 / 0,51 / 2 % | 3,0 → 1,9 | 2,03 / 2,98 | 0,90 / 1,63 s | 0,62 / 1,58 s |
+| GGGBBW | 0,00 / 0,23 / 84 % | 0,42 / 0,49 / 2 % | 4,3 → 2,0 | 2,92 / 4,85 | 1,68 / 2,02 s | 1,79 / 3,17 s |
 
 **Gehender Spieler** (`dotnet run tools/attack-spacing.cs -- --walk --seeds 10`: Er geht ein Quadrat, eine halbe Sekunde je Seite). Zeit zwischen zwei Angriffen desselben Gegners am Boden, mittlere / längste in s:
 
-| Gegner | aus | an |
-|---|---|---|
-| GGG | 1,51 / 2,08 | 1,79 / 2,10 |
-| GGGGG | 1,66 / 4,48 | 3,05 / 6,48 |
-| GGGBBW | 1,78 / 5,13 | 4,06 / 19,72 |
-| BBBGGG | 1,50 / 3,35 | 4,50 / 24,65 |
-| BBBWGG | 1,75 / 4,47 | 4,69 / 27,68 |
+| Gegner | aus | an, Vorrang verfällt sofort | an |
+|---|---|---|---|
+| GGG | 1,51 / 2,08 | 1,79 / 2,10 | 1,79 / 2,10 |
+| GGGGG | 1,66 / 4,48 | 3,05 / 6,48 | 3,06 / 6,87 |
+| GGGBBW | 1,78 / 5,13 | 4,06 / 19,72 | 3,64 / 11,28 |
+| BBBGGG | 1,50 / 3,35 | 4,50 / 24,65 | 3,75 / 8,60 |
+| BBBWGG | 1,75 / 4,47 | 4,69 / 27,68 | 3,51 / 9,93 |
 
-Mit Fledermäusen kommen Ghule und Gruftwächter bei einem gehenden Spieler zu kurz. Sie erreichen ihn jedes Mal nur für etwa 0,6 s, und die freien Plätze haben dann schon die Fledermäuse, die ihn von überall treffen. Noch offen (#1403).
+Ghule und Gruftwächter erreichen einen gehenden Spieler jedes Mal nur für etwa 0,6 s. Verfiel ihr Vorrang, sobald sie die Reichweite verloren, belegten die Fledermäuse, die ihn von überall treffen, jeden freien Platz. Deshalb behält ein wartender Gegner Vorrang und Wartezeit noch 1 s (fester Wert in `AttackTurns.cs`). Dafür warten die Fledermäuse länger: bei BBBGGG im Mittel 2,24 s statt 0,86 s.
 
 **Wie viele zugleich ausholen:** Die Regel begrenzt den Abstand der Treffer, nicht die Zahl der Ansagen. Ghule allein (Ansage 0,5 s) holen höchstens zu zweit aus, mit Gruftwächtern (Schlag 1 s, Lichtring 1,8 s) bis zu vier zugleich. Schläge und Lichtringe landen auch dann mindestens 0,45 s auseinander (15 Gruppen, je 10 Seeds zu 60 s, Spieler stehend und in Bewegung). Enger kommen nur Paare mit Spucke oder Biss einer Fledermaus, weil sich deren Flugzeit nach dem Ausholen noch ändert: beim stehenden Spieler meist wenige Hundertstel (kleinster Abstand 0,30 s), läuft er ihnen entgegen oder davon, vereinzelt bis fast gleichzeitig (0,03 s).
 
@@ -352,10 +352,10 @@ Mit Fledermäusen kommen Ghule und Gruftwächter bei einem gehenden Spieler zu k
 | Szene | Wechsel je s und Ghul, vorher → nachher | davon binnen 1 s nach dem letzten | steht, nachher |
 |---|---|---|---|
 | offenes Feld, 3 Ghule | 0,31 → 0,28 | 4 → 0 | 6 % |
-| offenes Feld, 5 Ghule | 0,76 → 0,40 | 282 → 0 | 40 % |
-| offenes Feld, 8 Ghule | 1,73 → 0,21 | 4186 → 0 | 82 % |
+| offenes Feld, 5 Ghule | 0,76 → 0,40 | 282 → 0 | 39 % |
+| offenes Feld, 8 Ghule | 1,73 → 0,21 | 4186 → 0 | 81 % |
 | an der Wand, 4 Ghule | 1,25 → 0,31 | 248 → 0 | 53 % |
-| in der Ecke, 4 Ghule | 2,73 → 0,03 | 1371 → 0 | 98 % |
+| in der Ecke, 4 Ghule | 2,73 → 0,03 | 1371 → 0 | 97 % |
 
 Ein wartender Gegner geht nur los, wenn Platz für mehr als einen kleinen Schritt (0,6 m) ist. Ist auf keiner Seite Platz, steht er und schaut den Spieler an.
 
