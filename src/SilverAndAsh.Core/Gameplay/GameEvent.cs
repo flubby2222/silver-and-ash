@@ -83,7 +83,7 @@ public sealed record MeleeChargeDropped(int PlayerId) : GameEvent, IPlayerSound;
 /// pulls target <paramref name="TargetId"/> (a ghoul or a bat) <paramref name="Distance"/> metres in towards them. Comes
 /// in the same tick after the target's hit events; <see cref="GameEvent.Place"/> is where the target was when it was
 /// caught, so the pull is heard there. A hit that pulls no one (Gorm, an enemy already close, the edge of a pit right
-/// in front of it) sends none.
+/// in front of it) sends none. After a counter (issue #1087) it comes later, in the tick in which the flight ends and the pull begins.
 /// </summary>
 public sealed record MeleePulled(int TargetId, int PlayerId, WeaponKind Weapon, float Distance) : GameEvent;
 
@@ -93,6 +93,26 @@ public sealed record MeleePulled(int TargetId, int PlayerId, WeaponKind Weapon, 
 /// enemy's hit events; <see cref="GameEvent.Place"/> is where the enemy was then. Nothing is heard or drawn from it yet.
 /// </summary>
 public sealed record EnemyStaggered(int TargetId, int PlayerId, WeaponKind Weapon) : GameEvent;
+
+/// <summary>
+/// A counter (issue #1087): a charged blow of player <paramref name="PlayerId"/> with the melee weapon
+/// <paramref name="Weapon"/> hit enemy <paramref name="TargetId"/> in its <see cref="CounterWindow"/>, right before an attack -
+/// the attack is broken off at once. Once per counter, in the tick of the swing, right after its <see cref="EnemyStaggered"/>;
+/// <see cref="GameEvent.Place"/> is where the enemy was then. The enemy stands until the weapon arrives: <see cref="CounterLanded"/>.
+/// A blow that kills in the window counters as well: then this comes after the hit and the death, without an <see cref="EnemyStaggered"/>.
+/// </summary>
+public sealed record EnemyCountered(int TargetId, int PlayerId, WeaponKind Weapon) : GameEvent;
+
+/// <summary>
+/// The weapon <paramref name="Weapon"/> of player <paramref name="PlayerId"/> arrives in the picture at enemy
+/// <paramref name="TargetId"/>, which it has countered (issue #1087): in this tick the enemy's flight begins. It met the
+/// body at <paramref name="Point"/> (also the <see cref="GameEvent.Place"/>); <paramref name="Direction"/> (level, length 1)
+/// is the way it flies, straight away from the player. Once per countered enemy, <see cref="SwingTiming.SecondsToImpact"/>
+/// after its <see cref="EnemyCountered"/> - in the very tick in which <see cref="Presentation.HeldBlows"/> shows a blow of axe or
+/// blade. If the counter itself killed the enemy it comes all the same, but nothing flies, staggers or is pulled in:
+/// <paramref name="Point"/> then lies on the body as it was struck, <paramref name="Direction"/> is only the way of the blow. None for an enemy that died of something else in between.
+/// </summary>
+public sealed record CounterLanded(int TargetId, int PlayerId, WeaponKind Weapon, Vector3 Point, Vector3 Direction) : GameEvent;
 
 /// <summary>
 /// Player <paramref name="PlayerId"/> fired the ranged weapon <paramref name="Weapon"/> (the pistol unless said
@@ -177,6 +197,14 @@ public sealed record PropDamaged(
 /// landed, <paramref name="Direction"/> the way it went (flat).
 /// </summary>
 public sealed record PropBroken(
+    int PropId, int PlayerId, World.Prop Prop, Vector3 Spot, Vector3 Direction, WeaponKind Weapon) : GameEvent;
+
+/// <summary>
+/// A weapon of player <paramref name="PlayerId"/> met prop <paramref name="PropId"/>, which never breaks (stone and iron,
+/// issue #1535), at <paramref name="Spot"/>, along <paramref name="Direction"/>. Nothing about the prop changes: the
+/// event is there to be heard. A shot or a knife reports its usual impact as well.
+/// </summary>
+public sealed record PropStruck(
     int PropId, int PlayerId, World.Prop Prop, Vector3 Spot, Vector3 Direction, WeaponKind Weapon) : GameEvent;
 
 /// <summary>What carried prop <paramref name="PropId"/> broke: it starts to fall as <paramref name="Fall"/> says (issue #1443).</summary>
