@@ -16,11 +16,13 @@ internal static class CandleScenes
 
     private const float FlameHeight = 0.9f;
 
-    // The walk past the stand: forward at half speed until WalkEnd, and from TurnStart on turning right to the stand.
-    private const float HalfSpeed = 0.5f;
-    private const int TurnStart = 60;
-    private const int WalkEnd = 108;
-    private const float Turned = 0.9f * MathF.PI / 2f / ControlSettings.MouseSensitivity; // in mouse pixels
+    // The walk past the stand: straight on at a third of the speed, the head turning right to the stand on the way.
+    private const float Stroll = 0.33f;
+    private const int WalkStart = 12;
+    private const int WalkEnd = 194;
+    private const int TurnStart = 108;
+    private const int TurnEnd = 180;
+    private const float Turned = 40f * MathF.PI / 180f;
 
     // Two rooms with a wall between them and no way through.
     private static readonly string[] TwoRooms =
@@ -50,18 +52,7 @@ internal static class CandleScenes
 
     public static MotionScene[] Clips() =>
     [
-        new("candles-walk", "Walking up the T-crossing to its candle stand and turning to it in passing (issue #1446).",
-            studio => new PhotoSetup(Passing(studio))
-            {
-                Ticks = 150,
-                Input = tick => PlayerInput.None with
-                {
-                    Move = tick >= 12 && tick < WalkEnd ? Vector2.UnitY * HalfSpeed : Vector2.Zero,
-                    Look = tick >= TurnStart && tick < WalkEnd
-                        ? new Vector2(Turned / (WalkEnd - TurnStart), 0f)
-                        : Vector2.Zero,
-                },
-            }),
+        new("candles-walk", "Walking past the candle stand of the T-crossing, looking at it on the way (issue #1446).", PassingTheStand),
         new("candles-strike", "Two blows of the blade at the candle stand: iron does not break, it burns on (issue #1446).",
             studio => new PhotoSetup(Before(studio, 1.3f))
             {
@@ -76,6 +67,30 @@ internal static class CandleScenes
             }),
     ];
 
+    // Up the arm of the crossing past the stand on the right, without changing the way walked while looking at it.
+    private static PhotoSetup PassingTheStand(PhotoStudio studio)
+    {
+        var world = Passing(studio);
+        var turnedBefore = 0f;
+        return new PhotoSetup(world)
+        {
+            Ticks = 210,
+            Input = tick =>
+            {
+                var turned = Turned * Math.Clamp((tick - TurnStart) / (float)(TurnEnd - TurnStart), 0f, 1f);
+                var mousePixels = (turned - turnedBefore) / ControlSettings.MouseSensitivity;
+                turnedBefore = turned;
+                world.Player.Look(PlayerInput.None with { Look = new Vector2(mousePixels, 0f) });
+
+                // Strafing to the left by as much as the view is turned to the right.
+                var move = tick >= WalkStart && tick < WalkEnd
+                    ? new Vector2(-MathF.Sin(turned), MathF.Cos(turned)) * Stroll
+                    : Vector2.Zero;
+                return PlayerInput.None with { Move = move };
+            },
+        };
+    }
+
     // In front of the stand of the crossing, which has a wall to its east.
     private static GameWorld Before(PhotoStudio studio, float metres)
     {
@@ -87,14 +102,15 @@ internal static class CandleScenes
         return world;
     }
 
-    // South of the stand and beside it, looking up the arm past it.
+    // South of the stand and beside it, looking up the arm.
     private static GameWorld Passing(PhotoStudio studio)
     {
         var world = studio.Preview(Crossing);
         var stand = StandOf(world);
         var floor = stand.Foot;
-        world.Player.PlaceAt(new Vector3(stand.Centre.X - 2.4f, floor, stand.Centre.Y + 8f));
-        PhotoStudio.Face(world.Player, new Vector3(stand.Centre.X - 2f, floor + 1f, stand.Centre.Y - 2f));
+        var start = new Vector3(stand.Centre.X - 1.8f, floor, stand.Centre.Y + 7.5f);
+        world.Player.PlaceAt(start);
+        PhotoStudio.Face(world.Player, start with { Y = floor + 1f, Z = start.Z - 10f });
         return world;
     }
 
