@@ -355,12 +355,12 @@ public class CrossbowSkeletonSoundTests
     public void Another_skeleton_hit_in_the_tick_of_a_fall_is_still_heard_and_fire_is_not()
     {
         var cues = new SoundCues(1).For(
-            [new CrossbowSkeletonHit(1, DamageKind.Strike), new CrossbowSkeletonDied(1), new CrossbowSkeletonHit(2, DamageKind.Strike)],
+            [new CrossbowSkeletonHit(1, 5), new CrossbowSkeletonDied(1), new CrossbowSkeletonHit(2, 5)],
             SoundPack.Default);
 
         Assert.Single(cues, cue => cue.Kind == SoundKind.CrossbowSkeletonHurt);
         Assert.Single(cues, cue => cue.Kind == SoundKind.CrossbowSkeletonDied);
-        Assert.Null(SoundBoard.KindFor(new CrossbowSkeletonHit(1, DamageKind.Burn)));
+        Assert.Null(SoundBoard.KindFor(new CrossbowSkeletonHit(1, 5) { Kind = DamageKind.Burn }));
     }
 
     [Fact]
