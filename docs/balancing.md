@@ -1712,3 +1712,29 @@ Gorm bleibt ohne Boons genau gleich (vorher ×1,5 auf seinem Kopf, jetzt ×1,5 �
 | Armbrust | 1278 s → 1276 s (−0,2 %) | 150 → 150 | 22 → 22 |
 
 Nahkampf macht nie kritischen Schaden; seine Abweichung (bis 2,5 %) kommt aus der anderen Boon-Auswahl (fünf statt vier im Vorrat, der Bot nimmt das erste Angebot). Darüber liegt nur die Pistole (+4,2 %), bei 6 Läufen ein schwacher Hinweis. Raumzahl und Siegquote unterscheiden die Stände nicht. Das Gewehr hat der Tester dafür in Wegwerf-Kopien ergänzt; seither wählt man es mit `--weapon rifle` (nicht in `all`).
+
+## Peitsche nach Abstand (#1044, 27.12.2026, vorläufig)
+
+**Anlass:** Spieltest zu 0.14.0: „Peitsche sollte im fernkampf mehr schaden als im nahkampf verursachen“, zur Trefferzahl „ein paar mehr wären nicht schlecht“; am 27.12. beides vorläufig angenommen.
+
+| Wert | vorher | nachher |
+|---|---|---|
+| `whip.angle` | 26 | 30 |
+| `whip.nearDamage` (neu) | – (1) | 0,7 |
+| `whip.farDamage` (neu) | – (1) | 1,25 |
+
+`nearDamage` und `farDamage` stehen in jedem Nahkampf-Block, bei Klinge, Keule und Axt auf 1. **Gemessen wird wie die Reichweite:** von den Augen des Spielers, der schlägt, zum nächsten Punkt der Körpermitte-Linie, weniger Körperradius (auch nach oben und unten). Anteil = dieser Abstand durch `range`, begrenzt auf 0 bis 1; Faktor = `nearDamage` + (`farDamage` − `nearDamage`) × Anteil. Aufladung und Boons rechnen darauf, gerundet wird einmal. Props zählen weiter in Hieben. Karte und Menüs zeigen weiter den Grundwert 45.
+
+**Was der Zug bedeutet:** Nach dem ersten Hieb steht der Gegner 1,5 m vor dem Spieler, das sind beim Ghul 1,22 m bis zur Oberfläche: 37 statt 45 Schaden. Der Ghul (100) braucht weiter 3 Hiebe, der Starke Ghul (250) 7 statt 6 (erster Hieb bei 1,2 bis 6 m).
+
+**Gruppen** (5 Ghule im 90°-Sektor vor dem Spieler, Regel wie in `tools/gruppen-treffer.py`, mit Abstandsfaktor):
+
+| Waffe | bis 6 m: Treffer je Schlag / Schaden/s | bis 3 m: Treffer je Schlag / Schaden/s |
+|---|---|---|
+| Peitsche vorher (26°) | 1,92 / 124 | 2,01 / 129 |
+| Peitsche nachher (30°) | 2,36 / 155 | 2,73 / 150 |
+| Klinge | 0,83 / 83 | 3,31 / 331 |
+| Keule | 0,75 / 68 | 3,00 / 273 |
+| Axt | 1,12 / 112 | 4,47 / 447 |
+
+Gegen eine verteilte Gruppe liegt die Peitsche damit wieder deutlich vorn (155 gegen 112 der Axt, im 60°-Sektor 233 gegen 112), unter dem Stand mit 50° (191). Die Rechnung kennt den Zug nicht: Herangezogene Gegner bekommen nur noch 37 je Hieb, nahe Gruppen räumen die anderen Waffen weiter viel schneller.
