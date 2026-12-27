@@ -35,6 +35,23 @@ public class PropRoomWaysTests
     private const string LongWayRound =
         "#########\n#.....c.#\n#.p...P.#\n#.....k.#\n#....uEe#\n#.......#\n#.......#\n#.......#\n#########";
 
+    // Issue #1510: the middle of the last free cell between the props lies in one of them, but Gorm fits past beside it.
+    // The halls of seeds 1706 and 1963 of the bot's mode "furnished".
+    private const string LastFreeCell1706 =
+        "##############\n#......c...p.#\n#.......k....#\n#b......t....#\n#....P.....u.#\n#.......c.e..#\n#..........s.#\n#t...........#\n"
+        + "#...b........#\n#....s.......#\n#.......eb...#\n#s...........#\n#Ee.b......k.#\n##############";
+
+    private const string LastFreeCell1963 =
+        "#########\n#...t...#\n#.b.kbE.#\n#....b..#\n#.k.P.up#\n#...p...#\n#.......#\n#...b...#\n#########";
+
+    // Halls four times as full, where he walks between props that nearly touch him: from inside such a gap the way of the
+    // grid or the one round the props leads back out, so he must not leave the way that fits him there.
+    private const string GapBesideTheWay =
+        "###########\n#..P..ps..#\n#.....c.E.#\n#...c.pp..#\n#.pt.c..b.#\n#u..k...k.#\n#c.k......#\n#.........#\n#..s..p...#\n#..c.p.tb.#\n###########";
+
+    private const string GapInSightOfThePlayer =
+        "##########\n#...Ek.k.#\n#b.ku..u.#\n#eu.b.Pt.#\n#uu.k..b.#\n#......c.#\n#.....tpk#\n#...kk.kk#\n#..bb...s#\n##########";
+
     // E: the enemy, P: the player, X: a prop. A bend one cell wide is too narrow for Gorm.
     private static readonly Dictionary<string, (string Map, bool FitsGorm)> Rooms = new()
     {
@@ -159,6 +176,14 @@ public class PropRoomWaysTests
     [InlineData(PumpkinInTheRow, "Gorm")]
     [InlineData(PlayerInANook, "Gorm")]
     [InlineData(LongWayRound, "Gorm")]
+    [InlineData(LastFreeCell1706, "ghoul")]
+    [InlineData(LastFreeCell1706, "warden")]
+    [InlineData(LastFreeCell1706, "Gorm")]
+    [InlineData(LastFreeCell1963, "ghoul")]
+    [InlineData(LastFreeCell1963, "warden")]
+    [InlineData(LastFreeCell1963, "Gorm")]
+    [InlineData(GapBesideTheWay, "Gorm")]
+    [InlineData(GapInSightOfThePlayer, "Gorm")]
     public void In_a_furnished_hall_it_comes_straight_through_without_turning_back_and_forth(string map, string enemy) =>
         AssertComesThrough(map, enemy);
 

@@ -149,7 +149,7 @@ public sealed partial class Gorm : IEnemy
         _effects = balance.StatusEffects;
         _steering = new EnemySteering(
             BodySizes.Gorm.Radius, BodySizes.Gorm.Height, balance.Player.Gravity,
-            SimulationClock.SecondsToTicks(_gorm.RepathTime));
+            SimulationClock.SecondsToTicks(_gorm.RepathTime), near: _gorm.StopDistance);
         _stoneTicks = Math.Max(1, SimulationClock.SecondsToTicks(_gorm.StoneWarning));
         _lockTicks = SimulationClock.SecondsToTicks(_gorm.HookLockTime);
         _chaseThrowTicks = SimulationClock.SecondsToTicks(_gorm.ChaseThrowTime);
@@ -951,7 +951,7 @@ public sealed partial class Gorm : IEnemy
         // With chests and props as walls - unless he stands in such a cell himself (a prop may leave him room there), where
         // a search could not even start.
         var ways = _paths is { } paths && !paths.CellAt(Position).IsSolid ? paths : level;
-        return _steering.NextPoint(ways, ways, Position, target.Position);
+        return _steering.NextPoint(ways, level, Position, target.Position);
     }
 
     private void Stand(Level level, IReadOnlyList<CylinderBody> obstacles)
