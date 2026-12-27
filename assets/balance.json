@@ -574,6 +574,12 @@
     "knockbackTime": 0.25               // s the flight takes, at most 5
   },
 
+  "attackTurns": {                      // several enemies on one player: their attacks land one after the other (issue #1403; provisional); not Gorm, who fights alone
+    "gap": 0.45,                        // s at least between two attacks landing: 0.25 s to react, about 0.1 s for screen and mouse, the rest for the step out of the way; 0 = they may land together
+    "viewHalfAngle": 60,                // degrees to either side of where the player looks that count as seen (the picture shows 51 on a wide screen, a ghoul up close still reaches into it from 60)
+    "behindDelay": 0.6,                 // s an enemy out of that view holds back longer before each attack: a ghoul then strikes every 1.7 s instead of every 1.1 s; 0 = no longer than the others
+    "waitPace": 0.3                     // share of its speed at which an enemy on the floor goes round the player while it waits; 0 = it stands
+  },
   "weight": {                           // what the weight class of an enemy does to every push (issue #1087; provisional)
     "heavyKnockbackMax": 0.25           // a heavy enemy (variant ghoul, crypt warden) takes at most this share of a push, whatever its knockbackFactor; 0 = stands firm
   },

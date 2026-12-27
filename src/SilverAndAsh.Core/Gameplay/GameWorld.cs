@@ -36,6 +36,7 @@ public sealed partial class GameWorld
     private readonly List<Bat> _bats;
     private readonly List<CryptWarden> _wardens;
     private readonly Gorm? _gorm;
+    private readonly AttackTurns _turns;
     private bool _gormLootDropped;
     private Stairs? _stairs;
     private readonly List<Projectile> _projectiles = [];
@@ -134,6 +135,11 @@ public sealed partial class GameWorld
         _bats = cast.Bats;
         _wardens = cast.Wardens;
         _gorm = cast.Gorm;
+        _turns = new AttackTurns(Balance.AttackTurns);
+        foreach (var enemy in Enemies)
+        {
+            enemy.TakeTurns(_turns);
+        }
 
         // The player cannot walk through standing dummies or living ghouls; lying or dead ones are stepped over.
         // ... nor through chests that stand (or are rising) - but they can jump onto them - nor through the well.
@@ -633,6 +639,7 @@ public sealed partial class GameWorld
         UseTheWorld(Player, input);
         StrikeAndShoot(Player);
         LandCounters();
+        _turns.Begin(Ticks);
         TickDummies();
         TickGhouls();
         TickGorm();
