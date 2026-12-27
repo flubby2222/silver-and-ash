@@ -18,9 +18,9 @@ internal static class FittedWay
     /// <summary>How far from the start a way is looked for, in metres. Beyond, the grid search leads on.</summary>
     public const float Reach = 10f;
 
-    // So many points of the raster are looked at before the search gives up: a third of all in reach, about 4 ms. A way that
-    // is there takes a few thousand; without a limit, a player walled in by props would cost most of a tick.
-    private const int MostPoints = 15_000;
+    // So many points of the raster are looked at before the search gives up, about 2 ms. A way that is there took 5,100 at
+    // most in some 2,600 searches, half of them under 160; a target walled in by props would otherwise take three times that.
+    private const int MostPoints = 6_000;
 
     // Metres between the places looked at along a straight piece of the way.
     private const float SampleStep = 0.05f;
