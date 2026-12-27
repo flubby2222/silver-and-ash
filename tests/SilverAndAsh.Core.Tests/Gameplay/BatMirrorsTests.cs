@@ -317,6 +317,36 @@ public class BatMirrorsTests
         Assert.True(BitesWithin(world, 12 * Second), $"Never bit the player, ends at {doorway.From(world.Bats[0].Position)}.");
     }
 
+    // A place may be a gap hardly wider than the bat: it slows down for the last step. Flying past the place and back
+    // again and again it would never be there, and bite once or twice in the whole minute.
+    [Theory]
+    [InlineData(25, 0.7071068f, 0.7071068f, 0.05f, 0.13f, 2.72f, -1.5f)]
+    [InlineData(39, 0f, -1f, 0.44f, 0.21f, 3.98f, -2.8f)]
+    public void It_stops_right_at_its_place_and_goes_on_biting(
+        int seed, float frontX, float frontZ, float playerX, float playerZ, float batX, float batZ)
+    {
+        var niche = new Place(
+            5, 5, new Vector2(frontX, frontZ),
+            "###########",
+            "###########",
+            "###########",
+            "#P.......##",
+            "#........##",
+            "###.#.#####",
+            "###...#####",
+            "###########");
+        var world = niche.World(seed, new Vector3(playerX, 0f, playerZ), new Vector3(batX, 2.2f, batZ));
+        var bites = 0;
+
+        for (var tick = 0; tick < 60 * Second; tick++)
+        {
+            world.Tick(PlayerInput.None);
+            bites += world.Events.OfType<BatBit>().Count();
+        }
+
+        Assert.True(bites >= 4, $"It bit only {bites} times, ends at {niche.From(world.Bats[0].Position)}.");
+    }
+
     // It rises straight up after a bite and may fly to a place above the player: from there every way out is as good.
     [Fact]
     public void Right_above_the_player_it_flies_out_onto_its_circle()
