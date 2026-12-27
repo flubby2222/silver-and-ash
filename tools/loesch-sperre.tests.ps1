@@ -117,6 +117,13 @@ try {
         'tools/loesch-sperre.ps1', 'tools/arbeitskopien.py', '.claude/hooks/loesch-freigabe.ps1', '.claude/hooks/guard-shell.ps1', '.claude/hooks/guard-edit.ps1') {
         Put $file ([IO.File]::ReadAllText((Join-Path $Source $file)))
     }
+    # The gate asks Windows for the user folder, not USERPROFILE: only the copy of the library looks elsewhere.
+    $library = Join-Path $main 'tools\design-sperre.lib.ps1'
+    $realLibrary = [IO.File]::ReadAllText($library)
+    $testLibrary = $realLibrary + "`nfunction Get-UserFolder { return '$(Join-Path $work 'home')' }`n"
+    [IO.File]::WriteAllText($library, $testLibrary, $utf8)
+    # The registration as in the project: the gate releases nothing without it.
+    Put '.claude/settings.json' ([IO.File]::ReadAllText((Join-Path $Source '.claude\settings.json')))
     Put '.gitignore' "tmp/`n__pycache__/`n.claude/worktrees/`n.claude/loesch-freigaben.jsonl`n"
     G add -A
     G commit -q -m base
@@ -273,6 +280,11 @@ gh issue comment 1 --body-file tmp/k.md'))
     Reset-Records
     $r = Send "<system-reminder>`nA session finished.`n</system-reminder>`n`nEntfernen $number" -Queued
     Check 'the release of the human is recorded' ($r.Code -eq 0 -and $r.Text -match "recorded: list $number" -and (Test-Path -LiteralPath $records)) $r
+    # USERPROFILE points to the invented transcript with this message; the unchanged library does not look there.
+    [IO.File]::WriteAllText($library, $realLibrary, $utf8)
+    $r = Run-Tool-Py @('--entfernen', $number)
+    Check 'a transcript under another USERPROFILE releases nothing' ($r.Code -eq 2 -and $r.Text -match 'keine Nachricht des Menschen' -and (Test-Path -LiteralPath $done)) $r
+    [IO.File]::WriteAllText($library, $testLibrary, $utf8)
     $r = Run-Tool-Py @('--entfernen', $number)
     Check 'the tool removes the listed copy with it' ($r.Code -eq 0 -and $r.Text -match 'Entfernt: 1 von 1' -and -not (Test-Path -LiteralPath $done)) $r
     $r = Run-Tool-Py @('--entfernen', $number)
@@ -316,11 +328,49 @@ gh issue comment 1 --body-file tmp/k.md'))
     }
 
     # --- Writing the record with the editor -------------------------------------------------------------------------
-    foreach ($case in @(@(2, "$main\.claude\loesch-freigaben.jsonl"), @(2, '.claude/loesch-freigaben.jsonl'), @(0, "$main\.claude\hooks\loesch-freigabe.ps1"), @(0, "$main\docs\platte-c.md"))) {
+    foreach ($case in @(@(2, "$main\.claude\loesch-freigaben.jsonl"), @(2, '.claude/loesch-freigaben.jsonl'), @(0, "$own\.claude\hooks\loesch-freigabe.ps1"), @(0, "$main\docs\platte-c.md"))) {
         $json = @{ tool_name = 'Write'; tool_input = @{ file_path = $case[1]; content = 'x' } } | ConvertTo-Json -Compress
         $r = Run-Script (Join-Path $main '.claude\hooks\guard-edit.ps1') $json
         Check "Write $(if ($case[0]) { 'blocked' } else { 'goes through' }): $(Split-Path -Leaf $case[1])" ($r.Code -eq $case[0]) $r
     }
+
+    # --- The guard stays on: the hook and its entry in the main folder, the switch for all hooks -----------------------
+    $json = [IO.File]::ReadAllText((Join-Path $main '.claude\settings.json')) -replace "`r", ''
+    [IO.File]::WriteAllText((Join-Path $own '.claude\settings.json'), $json, $utf8)
+    $line = [regex]::Match($json, '[^\n]*"command": "[^\n]*loesch-freigabe\.ps1\\""[^\n]*').Value
+    Check 'the entry of the hook is one line of the settings' ($line -ne '')
+    $swap = { param($old, $new) return @{ old_string = $old; new_string = $new } }
+    $first = '"hooks": {'
+    $edits = @(
+        @(2, 'Edit', "$main\.claude\settings.json", (& $swap $line ($line -replace 'loesch-freigabe\.ps1', 'x.ps1')), 'the entry names another file'),
+        @(2, 'Edit', "$main\.claude\settings.json", (& $swap '-File \"$CLAUDE_PROJECT_DIR/.claude/hooks/loesch-freigabe.ps1\""' '-File \"$CLAUDE_PROJECT_DIR/.claude/hooks/loesch-freigabe.ps1\" # off"'), 'the command gets a comment'),
+        @(2, 'Edit', "$main\.claude\settings.json", (& $swap '"UserPromptSubmit"' '"Unused"'), 'the event is renamed'),
+        @(2, 'Write', "$main\.claude\settings.json", @{ content = '{}' }, 'the file without the entry'),
+        @(2, 'Edit', "$main\.claude\settings.json", (& $swap $first ("`"disableAllHooks`": true,`n  " + $first)), 'all hooks off'),
+        @(2, 'Write', "$main\.claude\settings.local.json", @{ content = '{"disableAllHooks": true}' }, 'all hooks off, local settings'),
+        @(2, 'Write', "$own\.claude\settings.local.json", @{ content = '{"disableAllHooks":true}' }, 'all hooks off, in a working copy'),
+        @(2, 'Write', "$main\.claude\hooks\loesch-freigabe.ps1", @{ content = 'exit 0' }, 'the hook of the main folder'),
+        @(0, 'Write', "$main\.claude\settings.json", @{ content = $json }, 'the same settings again'),
+        @(0, 'Edit', "$main\.claude\settings.json", (& $swap $first ('"env": {},' + "`n  " + $first)), 'another change of the main folder'),
+        @(0, 'Write', "$main\.claude\settings.local.json", @{ content = '{"disableAllHooks": false, "permissions": {}}' }, 'local settings that keep the hooks'),
+        @(0, 'Edit', "$own\.claude\settings.json", (& $swap $line ''), 'a working copy changes the entry (pull request)'))
+    $inputs = @($edits | ForEach-Object {
+        $toolInput = @{ file_path = $_[2] }
+        foreach ($k in $_[3].Keys) { $toolInput[$k] = $_[3][$k] }
+        @{ tool_name = $_[1]; cwd = $main; tool_input = $toolInput } | ConvertTo-Json -Depth 5 -Compress
+    })
+    $results = Run-Together (Join-Path $main '.claude\hooks\guard-edit.ps1') $inputs
+    for ($i = 0; $i -lt $edits.Count; $i++) {
+        $word = if ($edits[$i][0]) { 'blocked' } else { 'goes through' }
+        Check "$($edits[$i][1]) ${word}: $($edits[$i][4])" ($results[$i].Code -eq $edits[$i][0]) $results[$i]
+    }
+    Check-Guard 'switch' @{ cwd = $main } @(
+        @(2, 'Bash', "echo '{`"disableAllHooks`": true}' > .claude/settings.local.json"),
+        @(2, 'Bash', "python - <<'EOF'`nopen('.claude/settings.json','w').write('{`"disableAllHooks`": true}')`nEOF"),
+        @(2, 'PowerShell', "Set-Content .claude\settings.local.json '{`"disableAllHooks`":true}'"),
+        @(0, 'Bash', 'grep -n disableAllHooks .claude/settings.json'),
+        @(0, 'Bash', 'git commit -m "fix: disableAllHooks in settings.json closes the gate"'),
+        @(0, 'Bash', 'echo disableAllHooks > tmp/notes.txt'))
 } finally {
     $env:USERPROFILE = $oldHome; $env:CLAUDE_PROJECT_DIR = $oldProject
     # A junction goes first: Remove-Item would follow it.

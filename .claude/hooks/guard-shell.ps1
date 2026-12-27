@@ -451,6 +451,14 @@ if ($command -match '(?i)statuses|merge|enqueuePullRequest|abnahme') {
     }
 }
 
+# The guard in front of removing working copies must stay on (#1703): no command writes the switch that ends all hooks.
+if ($command -match '(?i)disableAllHooks') {
+    $live = Get-GuardText $command
+    if (Test-RecordTouched $live @(Get-Programs $live) 'settings(\.local)?\.json') {
+        Block "Blocked: 'disableAllHooks' switches off every hook, also the guard in front of removing working copies. No session writes it."
+    }
+}
+
 # --- 1e. The release for removing working copies belongs to the human -------------
 # The same for 'Entfernen <nr>' (issue #1703): the hook loesch-freigabe.ps1 records it and tools/loesch-sperre.ps1 uses it
 # up, only when tools/arbeitskopien.py asks. A faked record would not pass either (the transcript decides); removing the

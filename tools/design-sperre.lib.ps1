@@ -138,11 +138,15 @@ function Get-ApprovalNumbers([string]$prompt) {
     foreach ($m in [regex]::Matches($text, '\d+')) { [int]$m.Value }
 }
 
+# The user folder as Windows knows it, not $env:USERPROFILE: a command can point that variable anywhere, for instance at
+# invented transcripts. The tests replace this function in their copy of this file; no call of a gate or hook can.
+function Get-UserFolder { return [Environment]::GetFolderPath('UserProfile') }
+
 # The transcript of a session. The path is built here and never read from an approval, so an invented approval cannot
 # bring its own transcript.
 function Get-Transcript([string]$session) {
     if ($session -notmatch '^[0-9a-fA-F-]{8,64}$') { return }
-    $projects = [IO.Path]::Combine($env:USERPROFILE, '.claude', 'projects')
+    $projects = [IO.Path]::Combine((Get-UserFolder), '.claude', 'projects')
     return Get-ChildItem -Path (Join-Path $projects "*\$session.jsonl") -File -ErrorAction SilentlyContinue | Select-Object -First 1
 }
 
