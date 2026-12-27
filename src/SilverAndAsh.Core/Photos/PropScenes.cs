@@ -68,12 +68,16 @@ internal static class PropScenes
     // Straight on, first over the ball, then through the chain, with one blow of the blade right before it.
     private static PhotoSetup Past(PhotoStudio studio)
     {
-        const int Length = 150;
+        const int Length = 130;
+        const float BallBeforeChain = 6f;
         const int BlowAt = 84;
-        string[] rows = ["#######", "#.....#", "#.....#", "#..h..#", "#.....#", "#.....#", "#..f..#", "#.....#", "#..P..#", "#######"];
+        string[] rows = ["#######", "#.....#", "#.....#", "#..h..#", "#.....#", "#.....#", "#.....#", "#.....#", "#..P..#", "#######"];
         var level = LevelParser.Parse(string.Join('\n', rows));
-        var world = new GameWorld(level, PhotoStudio.Seed, studio.Balance) { Surfaces = SurfaceVariants.Plain };
         var chain = level.Props.Single(prop => prop.Kind == PropLibrary.HangingChain).Centre;
+
+        // Right in the player's way: the level symbol puts the ball beside the middle of its cell.
+        level = level.WithProps([.. level.Props, new Prop(PropLibrary.BallAndChain, chain.X, chain.Y + BallBeforeChain)]);
+        var world = new GameWorld(level, PhotoStudio.Seed, studio.Balance) { Surfaces = SurfaceVariants.Plain };
         PhotoStudio.Face(world.Player, new Vector3(chain.X, 0f, chain.Y));
         return new PhotoSetup(world)
         {
