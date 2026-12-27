@@ -13,7 +13,7 @@ public enum RecoilFall
 /// <summary>
 /// The hit reaction of one kind of enemy as far as time goes (issue #1022), in ticks of 1/60 s: the pose is there at once, holds,
 /// comes back and swings a little past rest. Every kind of enemy that reacts is one entry here; its pose is in a class of its own
-/// (<see cref="GhoulRecoilPose"/>, <see cref="BatRecoilPose"/>). Picture only: <c>Core</c>'s rules know nothing of it.
+/// (<see cref="GhoulRecoilPose"/>, <see cref="BatRecoilPose"/>, <see cref="WardenRecoilPose"/>). Picture only: <c>Core</c>'s rules know nothing of it.
 /// </summary>
 /// <param name="HoldTicks">So long the pose stays at full.</param>
 /// <param name="FallEndTicks">Then it is back at rest by this tick.</param>
@@ -36,6 +36,12 @@ public sealed record HitRecoilProfile(
 
     /// <summary>The bat: its wings flip over like an umbrella in a gust (variant A of the probe, judged on 2026-12-24).</summary>
     public static HitRecoilProfile Bat { get; } = new(3f, 14f, RecoilFall.Eased, 10f, 16f, 0.12f, 0f);
+
+    /// <summary>
+    /// The crypt warden: heavy, he braces himself on his staff and comes back slowly (issue #1686, variant B of the probe, judged on
+    /// 2026-12-26). A further hit throws him anew only once the first blow has worn off a little.
+    /// </summary>
+    public static HitRecoilProfile Warden { get; } = new(4f, 26f, RecoilFall.Eased, 22f, 36f, 0.16f, 9f) { RestartAfterTicks = 12f, KickTicks = 10f };
 
     /// <summary>A further hit throws the body anew only after so many ticks, so quick hits do not freeze the figure.</summary>
     public float RestartAfterTicks { get; init; } = 6f;

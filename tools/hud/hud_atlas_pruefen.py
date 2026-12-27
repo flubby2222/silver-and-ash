@@ -45,6 +45,7 @@ KETTE = (
     "tools/hud/hud_lanze.py",
     "tools/hud/hud_arkade.py",
     "tools/hud/hud_boss.py",            # -- assets --variante A
+    "tools/hud/hud_munition.py",        # frame_rounds, nach hud_boss.py
     "tools/menu/menue_tafel.py",        # Fenstertafel; im Menue-Atlas nur cursor und cursor_small
 )
 

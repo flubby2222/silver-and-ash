@@ -7,6 +7,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Props in den Räumen (#1443):** In acht Raumarten stehen jetzt Fässer, Tische, Stühle, Kisten, Eimer, Urnen, Kürbisse und Kerzenständer. Alles außer dem Kerzenständer zerbricht unter den Waffen der Spieler, manchmal liegt Silber darin (vorläufig).
 - **Konter (#1087, vorläufig):** Kurz bevor ein Gegner zuschlägt, blitzt es in jedem seiner Augen kurz auf. Triffst du ihn dann mit einem mindestens halb aufgeladenen Nahkampfschlag, bricht sein Angriff immer ab, und sobald die Waffe ihn erreicht, fliegt er zurück: der Ghul 3 m, die Fledermaus weiter, schwere Gegner wie der Gruftwächter nur ein Stück. Die Peitsche schleudert ihn erst weg, auch gegen eine Wand, und zieht ihn dann heran (den Gruftwächter nicht). Kommt die Waffe an, leuchtet der Gegner auf, am Treffpunkt sprühen ein paar Funken in Silber und Gold, und das Bild zoomt kurz hinein, auch wenn der Schlag ihn tötet; „Camera shake“ auf 0 schaltet den Zoom ab. Der Blitz ersetzt das rote Glühen beim Ausholen. Gorm lässt sich nicht kontern. Einen eigenen Ton gibt es noch nicht.
 - **Große Gegner beben beim Treffer (#1529, vorläufig):** Gorm und der starke Ghul zittern bei jedem Waffentreffer kurz zur Seite, bei schweren Treffern (Keule, Jagdaxt, voll aufgeladen, Gewehr) länger und weiter. Bei Axt und Klinge beginnt es mit dem Aufprall. Nur Bild; Lebensbalken, Statuszeichen, Flammen und steckende Wurfmesser wandern mit. Auch ein Schlag kurz nach einem Schuss ist beim Aufprall zu sehen. Werte in `balance.json` unter `tremble`.
 - **Raumvorlagen nennen ihre Höhe selbst (#1405):** Eine Zeile `ceiling: 4.5` in der Vorlage legt die Decke fest (3,5 bis 8 m, Bossraum ab 6 m); die Wendeltreppe wächst mit. Noch nutzt keine Vorlage des Spiels das, im Spiel ändert sich nichts.
@@ -30,6 +31,8 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ### Geändert
 - **Gegner greifen nacheinander an (#1403, vorläufig):** Mehrere Ghule, Fledermäuse und Gruftwächter treffen dich nicht mehr im selben Augenblick. Zwischen zwei Treffern liegen etwa 0,45 s, genug zum Reagieren und Ausweichen. Wer warten muss, schleicht um dich herum oder bleibt stehen, wo kein Platz ist. Gegner außerhalb deines Blicks greifen seltener an. Werte in `balance.json` unter `attackTurns`.
+- **Gruftwächter gibt Treffern nach (#1686):** Ein Waffentreffer drückt ihn, auf den Stab gestützt, in Schlagrichtung weg; schwere Treffer werfen ihn weiter, von vorn auf die Panzerung nur halb so weit. Ansage, Trefferzonen und Schaden bleiben.
+- **Munitionszahl auf dunklem Grund (#1550):** Die Patronenzahl über den Waffenfeldern steht jetzt in einer kurzen Silberlanze mit dunklem Grund und bleibt so auch vor hellen Waffen und Ärmeln lesbar. „Consecrated“ und die Aufhebe-Meldung bei offener Menüseite rücken entsprechend höher.
 - **Gruftwächter in jeder Ebene:** Vor Gorm stehen jetzt immer ein oder zwei Gruftwächter; bisher hatte nur etwa jede sechste Ebene einen. Jeder lässt jetzt genau ein Blutfläschchen fallen statt eines bis drei (#1518).
 - **Nachlade-Anzeige (#1712):** Der Schleier über dem Waffenfeld unten rechts folgt jetzt der spitzen Form des Feldes und weicht von links nach rechts; seine Kante ist eine schmale Silberschiene.
 - **Gorms Lebensbalken (#1711):** Er gehört jetzt zum neuen HUD: eine spitze Leiste aus Silber und rotem Glas in der Bildmitte, sein Name darunter. Verlorenes Leben leuchtet kurz hell nach.
@@ -65,6 +68,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Gruftwächter: neuer Tod (#1546, vorläufig):** Er verschwindet nicht mehr schlagartig, sondern sinkt an seinem Stab auf die Knie, die Laterne flackert und erlischt, und am Ende zerfällt er in Rasterpunkte. Seine Beute fällt kurz nach dem Tod vom Gürtel und liegt neben ihm. Stirbt er während der Ansage des Lichtrings, flackert der Ring aus.
 
 ### Behoben
+- **Musik beim neuen Lauf (#1717):** Die Musik springt nicht mehr an eine andere Stelle, wenn nach einem Stückwechsel eine neue Welt beginnt.
 - **Fledermaus findet am Teleporter zum Spieler (#1694):** Sie bleibt nicht mehr zwischen Spiegel und Mauerecke hängen. Steht ein Spieler zwischen den Spiegeln, kreist sie nicht mehr endlos außer Sicht, sondern fliegt nach kurzer Zeit an einen Platz, von dem ihr Sturzflug ihn erreicht. Sturzflüge, die im Spiegel enden würden, beginnt sie nicht mehr.
 - **Gegner schlagen nicht mehr endlos gegen eine Mauerecke (#1681):** Standest du dicht hinter einer Ecke, schlugen Ghule und Gruftwächter in seltenen Fällen immer wieder gegen die Wand. Jetzt gehen sie um die Ecke und greifen dich dort an.
 - **Gorms Kopf zählt auch im Gehen dort, wo man ihn sieht (#1683):** Schüsse auf den sichtbaren Kopf fliegen aus der Nähe nicht mehr vorbei. Messer im Kopf bleiben stecken, wenn er weitergeht.
