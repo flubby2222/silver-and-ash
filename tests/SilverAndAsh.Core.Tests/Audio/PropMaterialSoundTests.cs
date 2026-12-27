@@ -61,6 +61,7 @@ public class PropMaterialSoundTests
     [Theory]
     [InlineData(WeaponKind.SilverBlade, SoundKind.Blade, SoundKind.BladeSwing)]
     [InlineData(WeaponKind.HuntersAxe, SoundKind.AxeHardHit, SoundKind.AxeSwing)]
+    [InlineData(WeaponKind.Whip, SoundKind.WhipHardHit, SoundKind.WhipSwing)]
     public void A_blow_on_stone_rings_with_the_weapons_hit_when_the_blade_arrives(WeaponKind weapon, SoundKind hit, SoundKind swing)
     {
         var (world, prop) = Before(Lasting(PropMaterial.Stone));
@@ -129,6 +130,64 @@ public class PropMaterialSoundTests
 
         Assert.Equal(guarded ? 1 : 0, events.Count(entry => entry.Event is PropBroken));
         Assert.Equal(expected, events.Count(entry => entry.Event is PropStruck));
+    }
+
+    // Issue #1443, one swing, one hit: with a creature in the same blow only the creature is heard, not the weapon on the stone
+    // and not the stone. The club has no hit sound of its own, so nothing stands in for the stone's.
+    [Theory]
+    [InlineData(WeaponKind.SilverBlade, SoundKind.Blade, false)]
+    [InlineData(WeaponKind.HuntersAxe, SoundKind.AxeHit, false)]
+    [InlineData(WeaponKind.Whip, SoundKind.WhipHit, false)]
+    [InlineData(WeaponKind.Club, null, true)]
+    public void A_swing_that_hits_a_creature_too_leaves_the_stone_silent(WeaponKind weapon, SoundKind? onCreature, bool stoneRings)
+    {
+        var (heard, events) = SwingAtStoneAndGhoul(weapon);
+
+        Assert.Single(events.OfType<TargetHitBy>());
+        Assert.Single(events.OfType<PropStruck>());
+        SoundKind[] expected = onCreature is { } hit ? [hit] : [];
+        Assert.Equal(expected, heard.Where(kind => SoundBoard.SwingOfHit.ContainsKey(kind)));
+        Assert.Equal(stoneRings ? 1 : 0, heard.Count(kind => kind == SoundKind.PropHitStone));
+    }
+
+    // Only the swing is one: the pellet of the same tick has its own sound on the stone, whatever the axe has just hit.
+    [Fact]
+    public void A_shot_on_stone_rings_although_a_swing_of_the_same_tick_hits_a_creature()
+    {
+        var cues = new SoundCues(1);
+        var prop = new Prop(Lasting(PropMaterial.Stone), Start.X, Start.Y);
+        var shot = new PropStruck(0, 0, prop, Vector3.Zero, Vector3.UnitZ, WeaponKind.Pistol);
+
+        Assert.Empty(cues.For([shot], SoundPack.Pack1));
+        // The shot is heard one tick later (PropImpact.ShotTicks), in the tick the axe hits the creature.
+        var heard = cues.For([new TargetHitBy(1, 0, Weapon.HuntersAxe)], SoundPack.Pack1).Select(cue => cue.Kind);
+
+        Assert.Equal(new[] { SoundKind.AxeHit, SoundKind.PropHitStone }.Order(), heard.Order());
+    }
+
+    // One swing at a low stone and, right beside it, a ghoul that survives it; the sounds as the game asks for them.
+    private static (List<SoundKind> Heard, List<GameEvent> Events) SwingAtStoneAndGhoul(WeaponKind weapon)
+    {
+        var text = string.Join('\n', "#########", "#.......#", "#...P...#", "#...G...#", "#.......#", "#########");
+
+        // The whip's lash is narrow and long: its stone stands farther off, nearly in line with the ghoul.
+        var (x, y) = weapon == WeaponKind.Whip ? (9.7f, 8.2f) : (9.75f, 6.2f);
+        var stone = new Prop(Lasting(PropMaterial.Stone), x, y);
+        var world = new GameWorld(
+            LevelParser.Parse(text).WithProps([stone]), 1,
+            Balance.Default with { Ghoul = Balance.Default.Ghoul with { MaxHealth = 10_000 } });
+        world.Player.EquipMelee(weapon);
+        PhotoStudio.Face(world.Player, world.Player.EyePosition + Vector3.UnitZ);
+        var (blows, cues, heard, events) = (new HeldBlows(world.Player.Id), new SoundCues(1), new List<SoundKind>(), new List<GameEvent>());
+        for (var tick = 0; tick < SimulationClock.TicksPerSecond; tick++)
+        {
+            world.Tick(PlayerInput.None with { Melee = tick == 0 });
+            events.AddRange(world.Events);
+            blows.Read(world, HitStop.SecondsToImpact(weapon, Balance.Default.Melee(weapon).Cooldown));
+            heard.AddRange(cues.For(world, blows, SoundPack.Pack1, SoundListener.Of(world.Player)).Where(cue => cue.Volume > 0f).Select(cue => cue.Kind));
+        }
+
+        return (heard, events);
     }
 
     private static PropKind Lasting(PropMaterial material) =>

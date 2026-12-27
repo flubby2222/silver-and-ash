@@ -785,6 +785,17 @@ public static class SoundBoard
     }
 
     /// <summary>
+    /// The swing whose hit <paramref name="kind"/> is, heard with <paramref name="gameEvent"/>: a swing that hits a creature too
+    /// leaves that sound out, one swing, one hit (issue #1443). A weapon's hit, and what a prop that stays answers to a blow
+    /// (issue #1535). Null: heard in any case, as a prop that breaks, or anything a shot or a thrown knife does.
+    /// </summary>
+    public static SoundKind? SwingBehind(GameEvent gameEvent, SoundKind kind)
+    {
+        var hit = gameEvent is PropStruck ? StrikeKindFor(gameEvent) : kind;
+        return hit is { } struck && SwingOfHit.TryGetValue(struck, out var swing) ? swing : null;
+    }
+
+    /// <summary>
     /// How many ticks the sounds of <paramref name="gameEvent"/> wait: a hit on a prop is heard when it is seen
     /// (<see cref="PropImpact.DelayTicks"/>, issue #1443). Everything else plays in the tick of its event.
     /// </summary>
@@ -1256,7 +1267,7 @@ public sealed class SoundCues
         var mixes = new Dictionary<SoundKind, SoundMix>();
         var kinds = new List<SoundKind>();
         var tick = events.ToList();
-        var late = new List<(SoundKind Kind, long Due, SoundMix Mix)>();
+        var late = new List<(SoundKind Kind, long Due, SoundMix Mix, SoundKind? Swing)>();
         var cues = new List<SoundCue>();
         foreach (var gameEvent in tick)
         {
@@ -1276,10 +1287,10 @@ public sealed class SoundCues
 
             if (SoundBoard.ImpactDelayTicks(gameEvent, balance) is var delay and > 0)
             {
-                late.Add((kind, now + delay, mix));
+                late.Add((kind, now + delay, mix, SoundBoard.SwingBehind(gameEvent, kind)));
                 if (SoundBoard.StrikeKindFor(gameEvent) is { } strike && strike != kind)
                 {
-                    late.Add((strike, now + delay, mix));
+                    late.Add((strike, now + delay, mix, SoundBoard.SwingBehind(gameEvent, strike)));
                 }
 
                 continue;
@@ -1343,25 +1354,26 @@ public sealed class SoundCues
     /// <summary>
     /// Keeps the sounds of a hit that is seen later (issue #1443) until then, each kind once per tick at the loudest. A
     /// swing that hits a prop plays only the hit, as with a target (<see cref="SoundBoard.SwingOfHit"/>). If a weapon's hit on
-    /// a target is heard at once (<paramref name="struck"/>, the whip's), the same swing's blow on the prop adds none of its own.
+    /// a target is heard at once (<paramref name="struck"/>, the whip's), the same swing's blow on the prop adds no hit of its own
+    /// (<see cref="SoundBoard.SwingBehind"/>).
     /// </summary>
-    private void PlanImpacts(List<(SoundKind Kind, long Due, SoundMix Mix)> late, List<SoundKind> now, HashSet<SoundKind> struck)
+    private void PlanImpacts(List<(SoundKind Kind, long Due, SoundMix Mix, SoundKind? Swing)> late, List<SoundKind> now, HashSet<SoundKind> struck)
     {
-        foreach (var (kind, due, mix) in late)
+        foreach (var (kind, due, mix, swing) in late)
         {
-            if (SoundBoard.SwingOfHit.TryGetValue(kind, out var swing))
+            if (swing is { } swung)
             {
-                now.Remove(swing);
-                if (struck.Contains(swing))
+                now.Remove(swung);
+                if (struck.Contains(swung))
                 {
                     continue;
                 }
             }
 
-            var at = _followUps.FindIndex(pending => pending.Kind == kind && pending.DueTick == due);
+            var at = _followUps.FindIndex(pending => pending.Kind == kind && pending.DueTick == due && pending.Swing == swing);
             if (at < 0)
             {
-                _followUps.Add(new PendingFollowUp(kind, due, mix, null));
+                _followUps.Add(new PendingFollowUp(kind, due, mix, null, swing));
             }
             else if (mix.Volume > _followUps[at].Mix.Volume)
             {
@@ -1416,7 +1428,7 @@ public sealed class SoundCues
             _followUps.RemoveAll(pending => pending.Kind == kind);
         }
 
-        _followUps.Add(new PendingFollowUp(kind, now + delay, mix, ring?.WardenId));
+        _followUps.Add(new PendingFollowUp(kind, now + delay, mix, ring?.WardenId, null));
         return true;
     }
 
@@ -1444,20 +1456,15 @@ public sealed class SoundCues
     /// <summary>The planned sounds (<see cref="PlanFollowUp"/>) whose tick has come: one per kind, the loudest, in the order they were planned.</summary>
     private void AddDueFollowUps(SoundPack pack, List<SoundCue> cues, HashSet<SoundKind> struck)
     {
-        var due = _followUps.Where(pending => _tick >= pending.DueTick).ToList();
+        // A swing of the axe or the blade that hits a creature and a prop: the hit on the creature arrives in the same
+        // tick (HeldBlows, issue #1541) and has just sounded. One swing, one hit: the creature's stands for the one on the
+        // prop as well. Another weapon's hit is another swing and stays.
+        var due = _followUps.Where(pending => _tick >= pending.DueTick && !(pending.Swing is { } swing && struck.Contains(swing))).ToList();
         _followUps.RemoveAll(pending => _tick >= pending.DueTick);
         foreach (var sameKind in due.GroupBy(pending => pending.Kind))
         {
             var files = pack.Variants(sameKind.Key);
             if (files.IsEmpty)
-            {
-                continue;
-            }
-
-            // A swing of the axe or the blade that hits a creature and a prop: the hit on the creature arrives in the same
-            // tick (HeldBlows, issue #1541) and has just sounded. One swing, one hit: the creature's stands for the harder one
-            // on the prop as well. Another weapon's hit is another swing and stays.
-            if (SoundBoard.SwingOfHit.TryGetValue(sameKind.Key, out var swing) && struck.Contains(swing))
             {
                 continue;
             }
@@ -1512,8 +1519,8 @@ public sealed class SoundCues
         }
     }
 
-    /// <summary>A sound that waits (issue #1333): <paramref name="DueTick"/> is the tick it plays; <paramref name="WardenId"/> the crypt warden whose ring announcement it is (issue #1608), if it is one.</summary>
-    private readonly record struct PendingFollowUp(SoundKind Kind, long DueTick, SoundMix Mix, int? WardenId);
+    /// <summary>A sound that waits (issue #1333): <paramref name="DueTick"/> is the tick it plays; <paramref name="WardenId"/> the crypt warden whose ring announcement it is (issue #1608), if it is one; <paramref name="Swing"/> the swing whose hit it is (<see cref="SoundBoard.SwingBehind"/>).</summary>
+    private readonly record struct PendingFollowUp(SoundKind Kind, long DueTick, SoundMix Mix, int? WardenId, SoundKind? Swing);
 
     /// <summary>
     /// The charge sounds (<see cref="SoundBoard.ChargeKinds"/>, issue #776): a <see cref="MeleeChargeStarted"/> plans

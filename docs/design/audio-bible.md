@@ -73,6 +73,8 @@ Welcher Klang zu welchem Material gehört, steht als Tabelle in `SoundBoard` (`s
 
 Urteile wörtlich: „Steintreffer A, Sargstapel A, Strohbett B, Eisentreffer A, […] Stein mit Klingentreffer A“; später zur Kette: „Ich glaube das kettenklirren nehmen wir raus und fügen einfach steintreffer ein. Ist simpler und besser zu verstehen.“ und zum Fasshaufen: „Sound für den Fasshaufen wird der selbe, wie für die Särge.“ Daraus: Einfach und verständlich geht vor eigenem Material-Klang.
 
+Trifft derselbe Hieb auch eine Kreatur, klingt nur der Treffer an ihr (wie seit #1443): Stein und Eisen schweigen dann wie der Waffentreffer am Stück; was zerbricht, ist weiter zu hören.
+
 ## Technischer Rahmen
 
 Vorläufig, bis die erste Hörprobe und die Einbindung zeigen, was trägt:
