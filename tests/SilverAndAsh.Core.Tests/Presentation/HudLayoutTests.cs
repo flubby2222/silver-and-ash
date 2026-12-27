@@ -29,7 +29,6 @@ public class HudLayoutTests
     /// <summary>The groups of the HUD, each by the frames that make it.</summary>
     private static readonly Dictionary<string, string[]> Groups = new()
     {
-        ["items"] = ["frame_item_0", "frame_item_1"],
         ["stamina"] = ["frame_stamina"],
         ["weapons"] = ["frame_weapon_0", "frame_weapon_1", "frame_weapon_2", "frame_weapon_3",
             "frame_weapon_0_active", "frame_weapon_1_active", "frame_weapon_2_active", "frame_weapon_3_active"],
@@ -316,6 +315,7 @@ public class HudLayoutTests
 
         Assert.NotEmpty(bottomFrames);
         Assert.All(bottomFrames, part => Assert.Equal(canvas.Height - HudLayout.Spacing, Layout.BodyOf(part).Bottom));
+        Assert.Equal(canvas.Height - HudLayout.Spacing, MinimapLayout.Bounds(canvas).Bottom);
         Assert.Equal(480 - HudLayout.Spacing, HudLayout.BottomBaseline);
     }
 
@@ -331,7 +331,7 @@ public class HudLayoutTests
         // Left: the spacing from the left edge (and the top edge: the shield at the corner, issue #1630).
         Assert.Equal(gap, Body("frame_shield").X);
         Assert.Equal(gap, Body("frame_shield").Y);
-        Assert.Equal(gap, Body("frame_item_0").X);
+        Assert.Equal(gap, MinimapLayout.Bounds(canvas).X);
 
         // Right: the spacing from the right edge.
         Assert.Equal((canvas.Width - gap, gap), (Body("frame_currency").Right, Body("frame_currency").Y));
@@ -370,7 +370,9 @@ public class HudLayoutTests
 
         var rows = new Dictionary<string, List<HudRect>>
         {
-            ["items"] = Row(name => name.StartsWith("frame_item", StringComparison.Ordinal)),
+            // The item row is no longer part of the HUD (issue #1463); its own spacing waits for a decision (#993).
+            ["items"] = Layout.ItemRow(Busy().Items, canvas).Parts.Where(part => part.Name.StartsWith("frame_item", StringComparison.Ordinal))
+                .Select(Layout.BodyOf).OrderBy(body => body.X).ToList(),
             ["weapons"] = Row(name => name.StartsWith("frame_weapon", StringComparison.Ordinal)),
         };
 
@@ -405,7 +407,8 @@ public class HudLayoutTests
 
         // Between the groups of the bottom row at least the spacing as well.
         var stamina = Body("frame_stamina");
-        Assert.True(stamina.X - rows["items"][^1].Right >= HudLayout.Spacing, $"items run up to the stamina frame on {canvas}");
+        Assert.True(stamina.X - MinimapLayout.Bounds(canvas).Right >= HudLayout.Spacing,
+            $"the minimap runs up to the stamina frame on {canvas}");
         Assert.True(rows["weapons"][0].X - stamina.Right >= HudLayout.Spacing, $"weapons run up to the stamina frame on {canvas}");
     }
 
@@ -493,10 +496,9 @@ public class HudLayoutTests
         var picture = Arrange(Busy(), LongestToast(), canvas);
         var gap = HudLayout.Spacing;
 
-        // The toast above the item frames' gables, at the left edge like them.
+        // The toast above the minimap, at the left edge like it (issue #1463).
         var toast = Layout.BodyOf(Single(picture, "frame_toast"));
-        var itemsTop = picture.Parts.Where(part => part.Name.StartsWith("frame_item", StringComparison.Ordinal)).Min(part => part.Y);
-        Assert.Equal((gap, itemsTop - gap), (toast.X, toast.Bottom));
+        Assert.Equal((gap, MinimapLayout.Bounds(canvas).Y - gap), (toast.X, toast.Bottom));
 
         // The field of the rounds above the weapon frames' gables (issues #388, #1550); the consecrated time above that
         // field's ornament, ending with the weapon row.
@@ -533,12 +535,15 @@ public class HudLayoutTests
         var canvas = HudCanvas.For(pictureWidth);
         var picture = Arrange(Busy(), LongestToast(), canvas);
 
-        var all = picture.Parts.Select(Layout.Bounds).Concat(picture.Texts.Select(Layout.Bounds)).ToList();
+        // The minimap stands where the items stood (issue #1463) and keeps to the same limits.
+        var minimap = MinimapLayout.Bounds(canvas);
+        var all = picture.Parts.Select(Layout.Bounds).Concat(picture.Texts.Select(Layout.Bounds)).Append(minimap).ToList();
         Assert.All(all, rect => Assert.True(rect.X >= 0 && rect.Y >= 0 && rect.Right <= canvas.Width && rect.Bottom <= canvas.Height,
             $"{rect} leaves the canvas {canvas}"));
 
         var groups = Groups.ToDictionary(group => group.Key, group => Union(picture.Parts.Where(part => group.Value.Contains(part.Name))
             .Select(Layout.Bounds)));
+        groups.Add("minimap", minimap);
         Assert.All(groups, group => Assert.True(group.Value is not null, $"{group.Key} is missing"));
         foreach (var (name, rect) in groups)
         {
@@ -1409,23 +1414,30 @@ public class HudLayoutTests
     }
 
     [Fact]
-    public void No_item_is_hidden_without_a_sign_more_than_fit_end_in_a_plus_frame()
+    public void No_item_is_hidden_the_inventory_counts_each_and_turns_to_every_kind()
     {
-        var items = Enumerable.Repeat(ItemKind.IronFlask, 20).ToList();
-        var picture = Arrange(Calm() with { Items = items }, canvas: HudCanvas.For(768));
+        // Issues #993, #1463: the items are listed in the inventory only. Twenty flasks more than one of every kind.
+        var items = Enumerable.Repeat(ItemKind.IronFlask, 20).Concat(Enum.GetValues<ItemKind>()).ToList();
 
-        var frames = picture.Parts.Count(part => part.Name.StartsWith("frame_item", StringComparison.Ordinal));
-        var icons = picture.Parts.Count(part => part.Name == "icon_flask");
-        Assert.Equal(frames - 1, icons);
-        Assert.Single(picture.Texts, text => text.Text == $"+{items.Count - icons}");
+        var rows = InventoryItems.Rows(items);
+
+        Assert.Equal(Enum.GetValues<ItemKind>().Order(), rows.Select(row => row.Kind).Order());
+        Assert.Equal(items.Count, rows.Sum(row => row.Count));
+        Assert.Single(rows, row => row.Label.EndsWith(" x21", StringComparison.Ordinal));
+        var seen = Enumerable.Range(0, rows.Count)
+            .SelectMany(top => Enumerable.Range(0, MenuLayout.ItemColumns * MenuLayout.ItemRowsShown)
+                .Select(niche => MenuLayout.ItemIn(niche, rows.Count, top)))
+            .OfType<int>().Distinct().Order();
+        Assert.Equal(Enumerable.Range(0, rows.Count), seen);
     }
 
     [Fact]
     public void Items_that_fit_show_one_frame_each_and_none_without_items()
     {
-        Assert.DoesNotContain(Arrange(Calm() with { Items = [] }).Parts, part => part.Name.StartsWith("frame_item", StringComparison.Ordinal));
+        // The row the game no longer draws (issue #1463); it waits for a decision (#993).
+        Assert.DoesNotContain(Layout.ItemRow([], Design).Parts, part => part.Name.StartsWith("frame_item", StringComparison.Ordinal));
 
-        var picture = Arrange(Calm() with { Items = [ItemKind.IronFlask, ItemKind.HuntersEye, ItemKind.Leech] });
+        var picture = Layout.ItemRow([ItemKind.IronFlask, ItemKind.HuntersEye, ItemKind.Leech], Design);
         Assert.Equal(["frame_item_0", "frame_item_1", "frame_item_0"],
             picture.Parts.Where(part => part.Name.StartsWith("frame_item", StringComparison.Ordinal)).Select(part => part.Name));
         var frames = picture.Parts.Where(part => part.Name.StartsWith("frame_item", StringComparison.Ordinal)).ToList();
