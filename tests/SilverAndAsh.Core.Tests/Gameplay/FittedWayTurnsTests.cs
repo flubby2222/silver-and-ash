@@ -23,15 +23,17 @@ public class FittedWayTurnsTests
 
     private static readonly (int X, int Z)[] None = [];
 
+    // The hall with a prop that leaves so much of the opening free.
+    private static Level HallWithGap(float gap) => LevelParser.Parse(Hall)
+        .WithProps([new Prop(PropLibrary.Table with { Body = PropBody.Box(1f, 2f - gap, 2.4f) }, 11f, 5f + (gap / 2f))]);
+
     private static GameWorld WorldWith(string enemy, int count)
     {
         var radius = enemy == "warden" ? BodySizes.CryptWarden.Radius : BodySizes.Ghoul.Radius;
-        var gapEnd = 4f + (2f * radius) + 0.12f;
-        var prop = new Prop(PropLibrary.Table with { Body = PropBody.Box(1f, 6f - gapEnd, 2.4f) }, 11f, (gapEnd + 6f) / 2f);
         (int X, int Z)[] row = [.. Enumerable.Range(1, count).Select(place => (5 - place, 2))];
         var level = enemy == "Gorm"
             ? LevelParser.Parse(GormsHall).WithEnemies(None, None, [(6, 2)])
-            : LevelParser.Parse(Hall).WithProps([prop]).WithEnemies(
+            : HallWithGap((2f * radius) + 0.12f).WithEnemies(
                 enemy == "ghoul" ? row : None, None, None, enemy == "warden" ? row : None);
 
         // Gorm only walks: his charge and his throw would hide whether he searches a way.
@@ -48,12 +50,14 @@ public class FittedWayTurnsTests
         return world;
     }
 
-    private static List<int> SearchesPerTick(GameWorld world)
+    private static List<int> SearchesPerTick(GameWorld world, bool playerRuns = false)
     {
         var searches = new List<int>();
         for (var tick = 0; tick < Ticks; tick++)
         {
-            world.Tick(PlayerInput.None);
+            // To and fro, half a second each.
+            var move = tick / 30 % 2 == 0 ? Vector2.UnitX : -Vector2.UnitX;
+            world.Tick(PlayerInput.None with { Move = playerRuns ? move : Vector2.Zero });
             searches.Add(world.FittedWays.ThisTick);
         }
 
@@ -81,14 +85,71 @@ public class FittedWayTurnsTests
     }
 
     [Fact]
-    public void Taking_turns_two_runs_are_still_the_same()
+    public void While_a_player_runs_about_everyone_has_a_new_way_to_them_soon()
+    {
+        // Eight at their places on the left, all within reach of a search; the player runs to and fro over two cells on the
+        // right. Each looks at its way every 30 ticks at the latest and then waits for the others at most.
+        const int RepathTicks = 30;
+        const int Walkers = 8;
+        var level = HallWithGap((2f * BodySizes.Ghoul.Radius) + 0.12f);
+        var turns = new FittedWaySearches(mostPerTick: 1);
+        var walkers = Enumerable.Range(0, Walkers).Select(place => (
+            At: new Vector3(5.2f + (0.5f * place), 0f, 5f),
+            Steering: new EnemySteering(BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height, 0f, RepathTicks) { FittedWays = turns })).ToList();
+        var oldFor = new int[Walkers];
+        var searches = 0;
+
+        for (var tick = 0; tick < 20 * RepathTicks; tick++)
+        {
+            var player = new Vector3(14f + MathF.Sin(tick * 0.1f), 0f, 3f);
+            turns.BeginTick();
+            for (var i = 0; i < Walkers; i++)
+            {
+                walkers[i].Steering.NextPoint(level, level, walkers[i].At, player);
+                var isOld = EnemySteering.FlatDistance(walkers[i].Steering.Waypoints[^1], player) > 0.5f;
+                oldFor[i] = isOld ? oldFor[i] + 1 : 0;
+                Assert.True(oldFor[i] <= RepathTicks + Walkers, $"walker {i} has followed an old way for {oldFor[i]} ticks");
+            }
+
+            Assert.InRange(turns.ThisTick, 0, 1);
+            searches += turns.ThisTick;
+        }
+
+        Assert.True(searches > 10 * Walkers, $"only {searches} searches: nobody had to wait");
+    }
+
+    [Fact]
+    public void After_a_search_in_vain_it_walks_on_and_searches_again_only_after_a_pause()
+    {
+        // The opening is narrower than the body, but the only way there is: the grid search leads through it.
+        const int RepathTicks = 30;
+        const int Pause = 4 * RepathTicks;
+        var level = HallWithGap((2f * BodySizes.Ghoul.Radius) - 0.1f);
+        var ghoul = new EnemySteering(BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height, 0f, RepathTicks);
+        var searchedIn = new List<int>();
+
+        for (var tick = 0; tick <= 2 * Pause; tick++)
+        {
+            ghoul.FittedWays.BeginTick();
+            var next = ghoul.NextPoint(level, level, new Vector3(9f, 0f, 5f), new Vector3(13f, 0f, 3f));
+            searchedIn.AddRange(Enumerable.Repeat(tick, ghoul.FittedWays.ThisTick));
+            Assert.Equal(new Vector3(13f, 0f, 5f), next);
+        }
+
+        Assert.Equal([0, Pause, 2 * Pause], searchedIn);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Taking_turns_two_runs_are_still_the_same(bool playerRuns)
     {
         Assert.Equal(Places(), Places());
 
-        static List<Vector3> Places()
+        List<Vector3> Places()
         {
             var world = WorldWith("ghoul", 4);
-            SearchesPerTick(world);
+            Assert.Equal(1, SearchesPerTick(world, playerRuns).Max());
             return world.Enemies.Select(enemy => enemy.ShownPosition).ToList();
         }
     }
