@@ -11,33 +11,18 @@
 # main folder, not in version control. Test: tools/design-sperre.tests.ps1. Keep this file ASCII-only.
 param([string]$Repo = 'flubby2222/silver-and-ash', [switch]$Tor)
 
-# $toHuman is shown to the human directly, $text goes to Claude.
+# $toHuman is shown to the human directly, $text goes to Claude. Here and not in the library: it has to work when the
+# library cannot be loaded.
 function Send-Context([string]$text, [string]$toHuman) {
     $answer = @{ hookSpecificOutput = @{ hookEventName = 'UserPromptSubmit'; additionalContext = $text } }
     if ($toHuman) { $answer.systemMessage = $toHuman }
     $answer | ConvertTo-Json -Depth 4 -Compress
 }
 
-# Every text in a tool input, however deep it lies.
-function Get-Texts($value) {
-    if ($value -is [string]) { return $value }
-    if ($value -is [array]) { foreach ($v in $value) { Get-Texts $v }; return }
-    if ($value -is [Management.Automation.PSCustomObject]) { foreach ($p in $value.PSObject.Properties) { Get-Texts $p.Value } }
-}
-
 function On-Tool($data) {
-    # A terminal gets a command line, where the message can stand anywhere; everywhere else a mere mention is fine and
-    # only a line of its own counts.
-    $terminal = [string]$data.tool_name -match '^mcp__terminal__'
-    foreach ($text in @(Get-Texts $data.tool_input)) {
-        $hit = $terminal -and $text -match '(?i)\babnahme\s+#?\d'
-        # Line by line, and the text as a whole: a list of approvals may be spread over several lines.
-        $lines = @($text -split '\r?\n|\\n')
-        foreach ($part in $lines + ($lines -join "`n")) { if (@(Get-ApprovalNumbers $part.Trim(" `t`r`n`"'``")).Count -gt 0) { $hit = $true } }
-        if ($hit) {
-            [Console]::Error.WriteLine("Blocked: 'Abnahme <nr>' is the approval of design by the human. No tool sends it. Show the human the finished state in the chat and offer 'Abnahme <nr>' as an answer button (wrap_up). In a message to someone else, write it inside a sentence.")
-            exit 2
-        }
+    if (Test-ToolSends $data '(?i)\babnahme\s+#?\d' { param($text) @(Get-ApprovalNumbers $text).Count -gt 0 }) {
+        [Console]::Error.WriteLine("Blocked: 'Abnahme <nr>' is the approval of design by the human. No tool sends it. Show the human the finished state in the chat and offer 'Abnahme <nr>' as an answer button (wrap_up). In a message to someone else, write it inside a sentence.")
+        exit 2
     }
 }
 

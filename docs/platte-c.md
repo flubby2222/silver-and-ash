@@ -57,6 +57,8 @@ python tools/arbeitskopien.py --entfernen <Nummer>  # die Liste mit dieser Numme
 
 **Freigabe nur durch den Menschen.** Das Auflisten schreibt die Liste nach `tmp/loesch-listen/<Nummer>.txt` im Hauptordner; die achtstellige Nummer ergibt sich aus ihrem Inhalt. Erst die Nachricht `Entfernen <Nummer>` des Menschen, allein und ohne weiteren Text, gibt genau diese Liste frei: einmal, höchstens 24 Stunden. Ein Hook trägt sie nach `.claude/loesch-freigaben.jsonl` ein, `tools/loesch-sperre.ps1` sieht im Gesprächsverlauf nach, dass sie vom Menschen kommt (wie bei `Abnahme <nr>`). Ist der Hook nicht im Hauptordner eingebaut (Datei `.claude/hooks/loesch-freigabe.ps1` und Eintrag unter `UserPromptSubmit` in `.claude/settings.json`), gilt keine Freigabe, auch keine eingetragene: Dann entfernt das Werkzeug nichts. Eine Kopie, deren Branch oder Commit nicht mehr zur Liste passt, bleibt stehen. Einen Schalter an der Freigabe vorbei gibt es nicht.
 
+**Sperre in den Hooks.** `guard-shell.ps1` lässt `git worktree remove` nur an der eigenen Kopie einer Sitzung zu (auch was sie unter ihrem `tmp/` oder im Scratchpad angelegt hat), mit wörtlichem Pfad und ohne `--force`; `git worktree prune` nur als Probelauf (`--dry-run`). Keine Sitzung schreibt die Freigabe von Hand oder schickt die Nachricht. Nicht erfasst: gewöhnliche Löschbefehle (`rm -rf`, `Remove-Item`) und git-Aufrufe in Skripten, etwa in `tools/pruefordner-aufraeumen.ps1`. Prüfskript: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\loesch-sperre.tests.ps1`.
+
 ## Die Prüfung
 
 `tools/platte-pruefen.ps1` gibt `0` zurück, wenn genug frei ist, `1` unter 20 GB (Warnung), `2` unter 10 GB (Sperre) und `3`, wenn sich der Platz nicht messen lässt. Die Grenzen sind vorläufig und als Parameter änderbar (`-WarnungGB`, `-SperreGB`); ihre Vorgabe steht in `tools/platte.lib.ps1`. Ein Aufruf mit `-Laufwerk` oder `-FreiGB` sieht nur dieses eine Laufwerk an (zur Probe), sonst zusätzlich das Laufwerk des Projekts.
@@ -132,7 +134,7 @@ Ein neues Werkzeug, das `dotnet` startet oder Temp-Dateien anlegt, bindet eine d
 
 - **Wegräumen:**
   - Prüfordner gemergter PRs: `tools/pruefordner-aufraeumen.ps1`, erst mit `-DryRun`. `-Root` ist der Ordner, in dem sie liegen, etwa das eigene Scratchpad oder `.claude/worktrees`. Es behält alles mit ungesicherter Arbeit.
-  - Ein Arbeitsordner unseres Repositorys: `git worktree remove <Pfad>`; bei ungesicherter Arbeit weigert sich git.
+  - Die eigene Arbeitskopie dieser Sitzung: `git worktree remove <Pfad>`, der Pfad wörtlich und ohne `--force`; bei ungesicherter Arbeit weigert sich git. Fremde Kopien sperrt ein Hook, siehe [Das Laufwerk des Projekts](#das-laufwerk-des-projekts-d-issue-1703).
   - Ein eigener Klon unter anderem Namen: nur, wenn diese drei Befehle nichts ausgeben, also nichts offen, ungepusht oder beiseitegelegt ist (`HEAD` zählt auch Commits mit, die auf keinem Branch liegen):
 
     ```powershell

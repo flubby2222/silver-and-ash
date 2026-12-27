@@ -34,6 +34,10 @@ if ($normalized -match '(?i)/Obsidian/Gamedev/\.obsidian/') {
 if ($normalized -match '(?i)(^|/)design-abnahmen' -or $normalized -match '(?i)/\.claude/projects/.+\.jsonl') {
     Block "Blocked: $path is written by the program only. The approval of design is the human's: show the finished state in the chat and offer 'Abnahme <nr>' as an answer button."
 }
+# The same for the releases to remove working copies ('Entfernen <nr>', #1703).
+if ($normalized -match '(?i)(^|/)loesch-freigaben') {
+    Block "Blocked: $path is written by the program only. The release for removing working copies is the human's: show the list in the chat and offer 'Entfernen <Nummer>' as an answer button."
+}
 
 # Tests must not be removed or skipped to get a green run.
 if ($normalized -match '(?i)/tests/.+\.cs$') {

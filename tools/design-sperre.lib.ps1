@@ -215,3 +215,25 @@ function Get-ApprovalProblem([string]$File, $Pr, [string]$Repository) {
     }
     return 'Eine Abnahme ist eingetragen, aber im Gespraechsprotokoll steht dazu keine Nachricht des Menschen.'
 }
+
+# For the hooks that guard a message of the human (design-abnahme.ps1, loesch-freigabe.ps1).
+
+# Every text in a tool input, however deep it lies.
+function Get-Texts($value) {
+    if ($value -is [string]) { return $value }
+    if ($value -is [array]) { foreach ($v in $value) { Get-Texts $v }; return }
+    if ($value -is [Management.Automation.PSCustomObject]) { foreach ($p in $value.PSObject.Properties) { Get-Texts $p.Value } }
+}
+
+# True if a tool call would send such a message. A terminal gets a command line, where it can stand anywhere ($Anywhere);
+# everywhere else a mere mention is fine and only a line of its own, or the text as a whole, counts ($Test).
+function Test-ToolSends($data, [string]$Anywhere, [scriptblock]$Test) {
+    $terminal = [string]$data.tool_name -match '^mcp__terminal__'
+    foreach ($text in @(Get-Texts $data.tool_input)) {
+        if ($terminal -and $text -match $Anywhere) { return $true }
+        # Line by line, and the text as a whole: a list may be spread over several lines.
+        $lines = @($text -split '\r?\n|\\n')
+        foreach ($part in $lines + ($lines -join "`n")) { if (& $Test $part.Trim(" `t`r`n`"'``")) { return $true } }
+    }
+    return $false
+}
