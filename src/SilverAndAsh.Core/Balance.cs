@@ -236,6 +236,9 @@ public sealed record Balance
     /// <summary>The counter: a stagger into an announced attack breaks it off and hurls the enemy back (issue #1087).</summary>
     public CounterBalance Counter { get; init; } = new();
 
+    /// <summary>The attacks of several enemies on one player: how far apart they land (issue #1403).</summary>
+    public AttackTurnsBalance AttackTurns { get; init; } = new();
+
     /// <summary>What the weight class of an enemy does to a push (issue #1087).</summary>
     public WeightBalance Weight { get; init; } = new();
 
@@ -383,6 +386,42 @@ public sealed record CounterBalance
 
     /// <summary>Seconds the flight takes.</summary>
     public float KnockbackTime { get; init; } = 0.25f;
+}
+
+/// <summary>
+/// The attacks of several enemies on one player (issue #1403), provisional until the playtest: they never land together,
+/// and an enemy the player cannot see attacks less often (<see cref="Gameplay.AttackTurns"/>). Gorm fights alone and takes
+/// no part.
+/// </summary>
+public sealed record AttackTurnsBalance
+{
+    /// <summary>
+    /// The least time between two attacks landing on one player, in seconds: 0.25 to react, about 0.1 for screen and mouse,
+    /// the rest for the step out of the way. 0 = they may land together.
+    /// </summary>
+    public float Gap { get; init; } = 0.45f;
+
+    /// <summary>
+    /// So many degrees to either side of where a player looks an enemy is seen. The picture shows 51 of them on a wide
+    /// screen; a ghoul up close still reaches into it from 60.
+    /// </summary>
+    public float ViewHalfAngle { get; init; } = 60f;
+
+    /// <summary>So many seconds longer an enemy the player does not see holds back before each attack; 0 = no longer than the others.</summary>
+    public float BehindDelay { get; init; } = 0.6f;
+
+    /// <summary>The share of its speed at which an enemy on the floor goes round the player while it waits; 0 = it stands.</summary>
+    public float WaitPace { get; init; } = 0.3f;
+
+    /// <summary>So many seconds at least it keeps to one side meanwhile before it turns round, so it does not swing to and fro in a crowd.</summary>
+    public float WaitSideTime { get; init; } = 2f;
+
+    /// <summary>
+    /// For so many seconds an enemy that waits keeps its place before the others, and the time it waited, after it lost its
+    /// reach. Without that a walking player is in reach of those on the floor for too short a time each time: the bats, which
+    /// reach the player from anywhere, take nearly every free time. 0 = it loses both at once.
+    /// </summary>
+    public float KeepPlaceTime { get; init; } = 1f;
 }
 
 /// <summary>What the weight class of an enemy (<see cref="Gameplay.WeightClass"/>) does to a push (issue #1087), provisional until the playtest.</summary>

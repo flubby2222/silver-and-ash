@@ -75,6 +75,12 @@ public sealed record GameSettings
     public bool DamageNumbers { get; init; }
 
     /// <summary>
+    /// True: the minimap turns with the player, the view direction up (issue #1463); false: north stays up as on the big
+    /// map. On as delivered; an old file without the entry means on. Only the picture uses it.
+    /// </summary>
+    public bool RotatingMinimap { get; init; } = true;
+
+    /// <summary>
     /// True: the player walks faster while no enemy is around (issues #978, #1579), by the factor of the balance. Off as
     /// delivered. It reaches the world only as <see cref="Input.PlayerInput.PlainPace"/> of each tick (<see cref="Applied"/>).
     /// </summary>

@@ -72,6 +72,10 @@ public sealed record HudReadout(
     bool IsMenuPageOpen = false,
     bool IsInventoryOpen = false)
 {
+    // The number beside a ranged weapon. The knives stand in the hand to be counted: there the number is what the hand shows (issue #1459).
+    private static int ShownRounds(RangedWeapon ranged) =>
+        ranged.Kind == WeaponKind.ThrowingKnives ? KnifeHandMotion.ShownRounds(ranged.Magazine) : ranged.Magazine.Rounds;
+
     /// <summary>The HUD of <paramref name="player"/> in <paramref name="world"/> as it is now.</summary>
     public static HudReadout Of(GameWorld world, Player player)
     {
@@ -82,7 +86,7 @@ public sealed record HudReadout(
         for (var slot = 0; slot < Player.RangedSlotCount; slot++)
         {
             weapons.Add(player.RangedSlots[slot] is { } ranged
-                ? new HudWeapon(ranged.Kind, ranged.Magazine.Rounds, ranged.Magazine.IsReloading, slot == player.SelectedSlot,
+                ? new HudWeapon(ranged.Kind, ShownRounds(ranged), ranged.Magazine.IsReloading, slot == player.SelectedSlot,
                     ranged.Magazine.ReloadProgress, ranged.Magazine.Size)
                 : new HudWeapon(null, null, false, false));
         }

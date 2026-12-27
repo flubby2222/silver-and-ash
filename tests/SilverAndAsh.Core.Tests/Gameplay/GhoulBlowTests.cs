@@ -98,7 +98,9 @@ public class GhoulBlowTests
         // Without the column the ghoul crawls straight along the row and winds up due east of the player. The step back
         // to the south-east would leave its angle anyway, so here the player steps straight back (south): still in
         // reach, still in front - and nothing in between.
-        var world = new GameWorld(LevelParser.Parse(Hall));
+        // It strikes as soon as it is there: out of the player's sight it would hold back first and go round (issue #1403).
+        var atOnce = Balance.Default with { AttackTurns = Balance.Default.AttackTurns with { BehindDelay = 0f } };
+        var world = new GameWorld(LevelParser.Parse(Hall), balance: atOnce);
         world.Ghouls[0].TakeDamage(10, []);
 
         var struck = StepAsideDuringTheWindUp(world, Back, StepTicks);

@@ -52,7 +52,8 @@ TABELLE = [
     dict(name="Whip", modell="whip_rest", ansicht="oben", waffe=True, hell=1.0, spreizen=[36, 205],
          reihen=["Waffe Silber", "Waffe Holz"]),
     dict(name="StakeCrossbow", modell="stake_crossbow_loaded", ansicht="frei", az=60, el=40, ohne=["flash"], rand=5, waffe=True),
-    dict(name="ThrowingKnives", modell="throwing_knife", ansicht="oben", drehung=20),
+    dict(name="ThrowingKnives", modell="throwing_knife", ansicht="oben", drehung=20, waffe=True, hell=.8, spreizen=[40, 225],
+         reihen=["Klingensilber", "Waffe Stahl", "Waffe Holz"]),
     # Gegenstaende (ItemKind), Issue #1345 Teil 2: Modelle assets/models/item_*.glb (Bau: tools/models/gegenstaende_bauen.sh), Sichten = die angenommenen
     dict(name="HuntersBoots", modell="item_hunters_boots", ansicht="frei", az=-18, el=12, hell=.5, spreizen=[30, 150], reihen=["Holz", "Eisen"]),
     dict(name="IronFlask", modell="item_iron_flask", ansicht="seite", drehung=60),
