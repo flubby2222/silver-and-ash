@@ -181,25 +181,25 @@ Ein wartender Gegner geht nur los, wenn Platz für mehr als einen kleinen Schrit
 
 | Waffe, Reaktion | Zeit in s | Schaden | Abstand aus | Abstand an | Wartezeit Ghul (mittel / längste, an) | Wartezeit Fledermaus (an) |
 |---|---|---|---|---|---|---|
-| Nahkampf, 0 s | 16,7 → 16,2 | 0 → 0 | 0,07 / 1,16 / 21 % | 0,45 / 1,24 / 0 % | 0,11 / 0,77 s | 0,10 / 0,62 s |
-| Nahkampf, 0,25 s | 14,3 → 14,2 | 4,0 → 4,8 | 0,02 / 1,19 / 23 % | 0,42 / 1,41 / 2 % | 0,10 / 1,08 s | 0,07 / 0,63 s |
-| Fernkampf, 0 s | 24,1 → 24,0 | 0 → 0 | 0,02 / 1,50 / 31 % | 0,45 / 1,88 / 0 % | 0,11 / 0,90 s | 0,14 / 0,88 s |
-| Fernkampf, 0,25 s | 24,1 → 24,1 | 0 → 0 | 0,02 / 1,40 / 35 % | 0,45 / 1,86 / 0 % | 0,10 / 0,65 s | 0,14 / 0,88 s |
-| beide, 0 s | 12,9 → 12,9 | 0 → 0 | 0,00 / 1,06 / 20 % | 0,45 / 1,20 / 0 % | 0,07 / 0,38 s | 0,08 / 0,68 s |
-| beide, 0,25 s | 12,2 → 12,3 | 10,4 → 10,4 | 0,00 / 1,00 / 30 % | 0,45 / 1,29 / 0 % | 0,07 / 0,50 s | 0,05 / 0,63 s |
+| Nahkampf, 0 s | 16,7 → 16,3 | 0 → 0 | 0,07 / 1,16 / 21 % | 0,45 / 1,26 / 0 % | 0,11 / 0,88 s | 0,10 / 0,62 s |
+| Nahkampf, 0,25 s | 14,3 → 14,2 | 4,0 → 4,8 | 0,02 / 1,19 / 23 % | 0,42 / 1,42 / 2 % | 0,10 / 1,08 s | 0,07 / 0,63 s |
+| Fernkampf, 0 s | 24,1 → 24,0 | 0 → 0 | 0,02 / 1,50 / 31 % | 0,45 / 2,01 / 0 % | 0,11 / 0,63 s | 0,14 / 0,88 s |
+| Fernkampf, 0,25 s | 24,1 → 24,1 | 0 → 0 | 0,02 / 1,40 / 35 % | 0,45 / 1,70 / 0 % | 0,11 / 0,72 s | 0,14 / 0,88 s |
+| beide, 0 s | 12,9 → 12,9 | 0 → 0 | 0,00 / 1,06 / 20 % | 0,45 / 1,15 / 0 % | 0,07 / 0,40 s | 0,08 / 0,68 s |
+| beide, 0,25 s | 12,2 → 12,4 | 10,4 → 10,4 | 0,00 / 1,00 / 30 % | 0,45 / 1,30 / 0 % | 0,07 / 0,50 s | 0,05 / 0,63 s |
 
 *Ebene 1 mit größeren Gruppen, Seeds 1..20 (`--depth 1`, 100 Kämpfe je Zeile):*
 
 | Waffe, Reaktion | Siege | Zeit in s | Schaden | Abstand aus | Abstand an | Wartezeit Ghul (an) | Wartezeit Fledermaus (an) |
 |---|---|---|---|---|---|---|---|
-| Nahkampf, 0 s | 100 → 100 | 22,2 → 21,4 | 2,4 → 2,2 | 0,00 / 0,76 / 49 % | 0,28 / 1,07 / 10 % | 0,23 / 1,77 s | 0,18 / 1,43 s |
-| Nahkampf, 0,25 s | 100 → 100 | 19,0 → 18,9 | 18,9 → 19,9 | 0,00 / 0,81 / 47 % | 0,23 / 1,12 / 10 % | 0,26 / 1,65 s | 0,18 / 1,62 s |
-| Fernkampf, 0 s | 99 → 100 | 33,1 → 32,8 | 6,5 → 4,6 | 0,00 / 0,64 / 56 % | 0,23 / 0,84 / 10 % | 0,41 / 2,37 s | 0,28 / 2,88 s |
-| Fernkampf, 0,25 s | 98 → 100 | 33,5 → 32,4 | 10,8 → 9,7 | 0,00 / 0,63 / 56 % | 0,17 / 0,85 / 10 % | 0,40 / 2,40 s | 0,30 / 3,60 s |
-| beide, 0 s | 100 → 100 | 18,3 → 17,8 | 1,2 → 0,2 | 0,00 / 0,62 / 54 % | 0,28 / 0,89 / 10 % | 0,26 / 1,77 s | 0,18 / 1,03 s |
-| beide, 0,25 s | 100 → 100 | 16,9 → 16,7 | 23,1 → 21,0 | 0,00 / 0,67 / 57 % | 0,27 / 1,07 / 11 % | 0,28 / 1,88 s | 0,20 / 1,18 s |
+| Nahkampf, 0 s | 100 → 100 | 22,2 → 21,3 | 2,4 → 2,6 | 0,00 / 0,76 / 49 % | 0,30 / 1,07 / 10 % | 0,21 / 1,47 s | 0,18 / 1,80 s |
+| Nahkampf, 0,25 s | 100 → 100 | 19,0 → 19,1 | 18,9 → 20,0 | 0,00 / 0,81 / 47 % | 0,23 / 1,09 / 10 % | 0,26 / 1,77 s | 0,17 / 1,62 s |
+| Fernkampf, 0 s | 99 → 100 | 33,1 → 32,5 | 6,5 → 6,7 | 0,00 / 0,64 / 56 % | 0,20 / 0,85 / 10 % | 0,41 / 2,40 s | 0,28 / 2,97 s |
+| Fernkampf, 0,25 s | 98 → 99 | 33,5 → 32,6 | 10,8 → 9,4 | 0,00 / 0,63 / 56 % | 0,20 / 0,83 / 11 % | 0,41 / 2,35 s | 0,28 / 3,60 s |
+| beide, 0 s | 100 → 100 | 18,3 → 17,8 | 1,2 → 0,8 | 0,00 / 0,62 / 54 % | 0,28 / 0,86 / 10 % | 0,27 / 2,05 s | 0,19 / 1,33 s |
+| beide, 0,25 s | 100 → 100 | 16,9 → 16,8 | 23,1 → 21,4 | 0,00 / 0,67 / 57 % | 0,23 / 1,07 / 10 % | 0,28 / 2,00 s | 0,21 / 1,52 s |
 
-- **Warum bleiben einzelne Abstände unter 0,45 s?** Ein begonnener Angriff wird nicht verlängert oder angehalten. Läuft der Spieler, während eine Fledermaus zum Speien leuchtet, kommt die Spucke früher oder später an als beim Beginn berechnet (gemessen in Ebene 1: meist bis 0,1 s, höchstens 0,28 s). Beim stehenden Spieler sind es höchstens 0,07 s.
+- **Warum bleiben einzelne Abstände unter 0,45 s?** Ein begonnener Angriff wird nicht verlängert oder angehalten. Läuft der Spieler, während eine Fledermaus zum Speien leuchtet, kommt die Spucke früher oder später an als beim Beginn berechnet (gemessen in Ebene 1: meist bis 0,1 s, höchstens 0,25 s). Beim stehenden Spieler sind es höchstens 0,07 s.
 - **Schwere Kämpfe:** Auf einen Spieler kommen jetzt höchstens etwa 2,2 Treffer je Sekunde, egal wie viele Gegner da sind. Große Gruppen machen damit weniger Druck als bisher; für den Bot, der fast allem ausweicht, ändert sich kaum etwas.
 - **Folge für den Konter:** Der Abstand (0,45 s) ist länger als das Konterfenster (0,3 s). Zwei Gegner stehen damit in der Regel nie zugleich im Fenster, und ein Peitschenschlag kontert nicht mehr zwei auf einmal.
 - **Fledermaus an den Spiegeln eines Teleporters (#1694):** Dort ist der Weg zum Spieler oft nur einen Augenblick frei. Die 0,6 s im Rücken zählen deshalb schon, sobald der Sturzflug fällig ist. Gemessen an acht Stellen mit je 20 Seeds zu 60 s: Eine einzelne Fledermaus beißt 5,1- bis 6,9-mal je Minute statt 6,0- bis 7,2-mal; die längste Pause an diesen acht Stellen war 24 s. In engen Spiegel-Nischen pausiert sie aber auch allein bis zu 60 s, mit und ohne die Regel: In zwei Nischen aus `BatMirrorsTests` (je 100 Seeds zu 60 s, gemessen von der Review) biss sie 5,61- → 4,85-mal und 4,05- → 3,43-mal je Minute, also rund 15 % seltener, und Pausen über 30 s gab es in 5 → 7 und 36 → 39 von 100 Läufen. Bei dreien in einer engen Nische sind es bis zu 42 s (ohne die Regel bis zu 40 s).
