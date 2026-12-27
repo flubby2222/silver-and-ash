@@ -46,6 +46,64 @@ def schale(n, aussen, innen, tag, feld_a, feld_i, kante, uv_a, uv_i=None, rundum
                 n.flaeche(k, [aussen[j][i], aussen[j][i + 1], innen[j][i + 1], innen[j][i]], tag, kante[seite], None, daten)
 
 
+def schale_schlank(n, aussen, innen, tag, feld_a, kante, uv_a, feld_i, uv_i=None, rundum=False, daten=0, tag_i=None):
+    """Schalenstueck wie schale(), aber innen mit eigenen, wenigeren Reihen (Issue #1443): aussen gleicher Umriss.
+    Die unterste Innenreihe laeuft als Innenflaeche schraeg zum Aussenfuss hinunter (keine Unterkante). feld_i: ein Feld
+    oder flach(...) fuer alles, oder eine Liste von unten nach oben (je Innenflaeche eines)."""
+    k = n.neu()
+    tag_i = tag_i or tag
+    J, I, K = len(aussen), len(aussen[0]), len(innen[0])
+    felder = feld_i if isinstance(feld_i, list) else [feld_i] * K
+    for j in range(J if rundum else J - 1):
+        j1 = (j + 1) % J
+        for i in range(I - 1):
+            n.flaeche(k, [aussen[j][i], aussen[j1][i], aussen[j1][i + 1], aussen[j][i + 1]], tag, feld_a,
+                      [uv_a[j][i], uv_a[j + 1][i], uv_a[j + 1][i + 1], uv_a[j][i + 1]], daten[j] if
+                      isinstance(daten, list) else daten)
+        reihen = [(aussen[j][0], aussen[j1][0], uv_a[j][0], uv_a[j + 1][0])]
+        reihen += [(innen[j][i], innen[j1][i], (uv_i or uv_a)[j][i], (uv_i or uv_a)[j + 1][i]) for i in range(K)]
+        for i in range(K):
+            (a, b, ua, ub), (c, d, uc, ud) = reihen[i], reihen[i + 1]
+            n.flaeche(k, [b, a, c, d], tag_i, felder[i], [ub, ua, uc, ud], 0)
+        n.flaeche(k, [aussen[j][-1], aussen[j1][-1], innen[j1][-1], innen[j][-1]], tag, kante, None, 0)
+    if not rundum:
+        for j in (0, J - 1):
+            n.flaeche(k, aussen[j] + innen[j][::-1], tag, kante, None, 0)
+
+
+def bogen_schlank(n, r_unten, r_oben, y, winkel, hoehe, tag, feld, innen, daten=0):
+    """Gesprungener Reif als Blechband (Netz.band) an den Winkeln (Grad): 4 Dreiecke je Feld."""
+    reihen = [[Vector((r * math.cos(math.radians(g)), h, r * math.sin(math.radians(g)))) for g in winkel]
+              for r, h in ((r_unten, y - hoehe / 2), (r_oben, y + hoehe / 2))]
+    n.band(reihen[0], reihen[1], tag, feld, innen, lambda j, q: (math.radians(winkel[j] - winkel[0]) * r_unten,
+                                                                 q * max(hoehe, 0.032)), daten)
+
+
+def brett_schlank(n, spalten, dicke, m, tag, feld, daten=0, bruch=("Altholz", 6), seite=("Altholz", 3), links=False,
+                  unten=None):
+    """Brett wie brett(), mit genau einer gezackten Seite (links oder rechts): die Form ist dieselbe, das glatte Ende
+    ist aber nicht mitgeteilt. 4 x Spalten + 8 Dreiecke statt 8 x Spalten + 4 (Issue #1443)."""
+    k = n.neu()
+    h = dicke / 2
+    x_min = min(s[1] for s in spalten)
+    z_min = spalten[0][0]
+    zacken = [(s[1] if links else s[2], s[0]) for s in spalten]
+    glatt = [(s[2] if links else s[1], s[0]) for s in (spalten[0], spalten[-1])]
+    rand = [glatt[0]] + zacken + [glatt[1]]                                         # Umlauf in (x, z)
+    uv = [(x - x_min, z - z_min) for x, z in rand]
+    oben = [m @ Vector((x, h, z)) for x, z in rand]
+    unt = [m @ Vector((x, -h, z)) for x, z in rand]
+    n.flaeche(k, oben, tag, feld, uv, daten)
+    n.flaeche(k, unt[::-1], tag, unten if unten else flach("Altholz", 2), uv[::-1], daten)
+    for f in n.flaechen[-2:]:
+        f["v_teile"] = [s[0] - z_min for s in spalten]                              # die Fasern bleiben gemalt
+    letzte = len(rand) - 1
+    for i in range(len(rand)):
+        j = (i + 1) % len(rand)
+        farbe = bruch if 0 < i < letzte - 1 else seite
+        n.flaeche(k, [oben[i], unt[i], unt[j], oben[j]], tag, flach(*farbe), None, daten)
+
+
 def mantel(r_von_y, winkel, unten, oben, dicke, reihen=(0.0, 0.5, 1.0), rippe=None, r_ref=0.2, start=-90.0):
     """Punkte und uv fuer schale() auf einem Drehkoerper. winkel: Grad je Spalte; unten/oben: y je Spalte (Liste oder
     Zahl); r_von_y(y) Aussenradius; rippe(grad) Faktor. uv wie prop_bausteine: u = Winkel ab start x r_ref, v = y."""

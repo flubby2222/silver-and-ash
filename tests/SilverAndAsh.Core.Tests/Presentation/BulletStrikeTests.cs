@@ -57,6 +57,20 @@ public class BulletStrikeTests
         Assert.True(Vector3.Dot(strike.Normal, impact.Normal) > 0.999f, "the strike stands on the surface the bullet hit");
     }
 
+    // Issue #1443: the prop breaks, so a hole would hang in the air; the place is null, so a stake or a knife leaves none either.
+    [Fact]
+    public void A_shot_at_a_prop_makes_no_strike_and_leaves_no_mark()
+    {
+        var impact = ImpactOf(StrikeScenes[0]);
+        var strikes = new BulletStrikes();
+
+        Assert.Null(strikes.OnEvent(impact with { PropId = 3 }, [], static _ => new DrawnSurface()));
+        Assert.Empty(strikes.Strikes);
+
+        Assert.NotNull(strikes.OnEvent(impact, [], static _ => new DrawnSurface()));
+        Assert.Single(strikes.Strikes);
+    }
+
     public static TheoryData<string> Scenes() => [.. StrikeScenes];
 
     [Theory]
