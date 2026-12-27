@@ -30,6 +30,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Wandstücke mit echter Tiefe (#1543, vorläufig):** In den Katakomben sind einzelne Wandfelder jetzt Grabnischen, Wandgräber, Einstürze, Wasserspeier, vermauerte Fenster und Schädelfriese; unter niedrigen Decken gibt es eigene niedrige Fassungen. Wo sie stehen, hängt vom Seed ab. Die Wand hält wie vorher auf.
 
 ### Geändert
+- **Gruftwächter gibt Treffern nach (#1686):** Ein Waffentreffer drückt ihn, auf den Stab gestützt, in Schlagrichtung weg; schwere Treffer werfen ihn weiter, von vorn auf die Panzerung nur halb so weit. Ansage, Trefferzonen und Schaden bleiben.
 - **Gorms Halle hat ein eigenes Gesicht:** Gewölbe, Wandgräber, ein Einsturz, eine Kettenwand, Feuerschalen und Kerzen. In den Fugen wächst Moos, am Einsturz liegt Erde, über den Feuerschalen ist die Wand verrußt, und feuchte Flecken liegen auf dem Boden. Bricht eine Säule, bleibt ihr oberer Ansatz am Gewölbe hängen (#1585, #1545, #1414).
 - **Gruftwächter in jeder Ebene:** Vor Gorm stehen jetzt immer ein oder zwei Gruftwächter; bisher hatte nur etwa jede sechste Ebene einen. Jeder lässt jetzt genau ein Blutfläschchen fallen statt eines bis drei (#1518).
 - **Nachlade-Anzeige (#1712):** Der Schleier über dem Waffenfeld unten rechts folgt jetzt der spitzen Form des Feldes und weicht von links nach rechts; seine Kante ist eine schmale Silberschiene.
