@@ -133,6 +133,44 @@ public class RoomFittingsParserTests
         Assert.Contains(part, problem.Message, StringComparison.Ordinal);
     }
 
+    // Issue #1532: the last two words of a body.
+    [Fact]
+    public void Shots_drawn_gives_a_body_the_stone_of_its_model()
+    {
+        const string Line = "body coffin box -1 -1 1 1 0 1";
+        var stone = new DrawnStone([Vector3.Zero, Vector3.UnitX, Vector3.UnitY], [0, 1, 2]);
+        FittedBody BodyFrom(string text) => Assert.IsType<FittedModel>(Assert.Single(RoomFittingsParser.Parse(
+            $"{text}\nmodel coffin 3 0 5 0", Name, Template(), _ => true, model => model == "coffin" ? stone : throw new InvalidDataException(model)).Groups).Pieces.Single()).Body!;
+
+        Assert.Null(BodyFrom(Line).Stone);
+        Assert.Same(stone, BodyFrom($"{Line} shots drawn").Stone);
+        Assert.Equal(BodyFrom(Line), BodyFrom($"{Line} shots drawn") with { Stone = null });
+    }
+
+    [Theory]
+    [InlineData("shots", "The end of shots of 'body' is missing")]
+    [InlineData("shots body", "nothing or 'shots drawn'")]
+    [InlineData("drawn shots", "nothing or 'shots drawn'")]
+    [InlineData("shots drawn 1", "one value too many")]
+    [InlineData("shots drawn", "no part")]
+    public void Shots_drawn_is_refused_with_its_line_if_it_cannot_be(string words, string part)
+    {
+        var problem = Assert.Throws<LevelFormatException>(() => RoomFittingsParser.Parse(
+            $"\nbody coffin round 1 0 1 {words}", Name, Template(), _ => true,
+            _ => words == "shots drawn" ? throw new InvalidDataException("no part") : new DrawnStone([Vector3.Zero, Vector3.UnitX, Vector3.UnitY], [0, 1, 2])));
+
+        Assert.Equal(2, problem.LineNumber);
+        Assert.Contains(part, problem.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Shots_drawn_needs_somebody_who_reads_the_model()
+    {
+        var problem = Assert.Throws<LevelFormatException>(() => Read("body coffin round 1 0 1 shots drawn"));
+
+        Assert.Contains("Nobody reads the model 'coffin'", problem.Message, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("tile TombLow 1 2 west\nhole 1 2 west 0 1", 2, "already has")]
     [InlineData("gate 2 0 3 0\ngate 2 0 3 0", 2, "Second 'gate'")]

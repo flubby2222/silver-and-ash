@@ -491,3 +491,9 @@ corbel-bell-2m | ticks 1 menu None ----- | The bell corbel, its top 3 m up, from
 corbel-bell-9m | ticks 1 menu None ----- | The bell corbel, its top 3 m up, from 9 m, by the lantern alone (issue #1532).
 corbel-face-2m | ticks 1 menu None ----- | The corbel with the face, its top 3 m up, from 2 m, by the lantern alone (issue #1532).
 corbel-face-9m | ticks 1 menu None ----- | The corbel with the face, its top 3 m up, from 9 m, by the lantern alone (issue #1532).
+pillar-squat-marks | ticks 427 menu None ---I- | The squat pillar after 4 shots of the pistol and 2 throwing knives, near and from the side: every mark and every knife sits on the stone (issue #1532).
+pillar-square-3-marks | ticks 427 menu None ---I- | The square pillar of 3 m after 4 shots of the pistol and 2 throwing knives, near and from the side: every mark and every knife sits on the stone (issue #1532).
+pillar-stump-marks | ticks 427 menu None ---I- | The stump of a bundled pillar after 4 shots of the pistol and 2 throwing knives, near and from the side: every mark and every knife sits on the stone (issue #1532).
+pillar-stump-break | ticks 427 menu None ---I- | The stump of a bundled pillar after 4 shots of the pistol and 2 throwing knives, near and from the side: every mark and every knife sits on the stone (issue #1532).
+corbel-bell-marks | ticks 427 menu None ---I- | The bell corbel, its top 3 m up after 4 shots of the pistol and 2 throwing knives, near and from the side: every mark and every knife sits on the stone (issue #1532).
+corbel-face-marks | ticks 427 menu None ---I- | The corbel with the face, its top 3 m up after 4 shots of the pistol and 2 throwing knives, near and from the side: every mark and every knife sits on the stone (issue #1532).

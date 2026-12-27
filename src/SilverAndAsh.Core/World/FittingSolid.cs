@@ -6,11 +6,21 @@ namespace SilverAndAsh.Core.World;
 /// <summary>
 /// The solid part of a model of the fittings (issue #1585): it stands in the way like a prop (<see cref="Prop"/>, which
 /// answers everything), but is none of <see cref="Level.Props"/> - it never breaks, and whoever draws the props does not
-/// draw it.
+/// draw it. With a <see cref="FittedBody.Stone"/> it answers shots from that, as a teleporter does from its mirrors: a
+/// bullet hole or a knife sits on the stone that is drawn, not on the wider body people walk round (issue #1532).
 /// </summary>
 public sealed record FittingSolid : ILevelSolid
 {
-    private FittingSolid(Prop shape) => Shape = shape;
+    private readonly DrawnStone? _stone;
+    private readonly Matrix4x4 _placement;
+    private readonly Matrix4x4 _toStone;
+
+    private FittingSolid(Prop shape, DrawnStone? stone, Matrix4x4 placement)
+    {
+        (Shape, _stone, _placement) = (shape, stone, placement);
+        Matrix4x4.Invert(placement, out _toStone);
+        Extent = stone is null ? shape.Ground : Around(shape.Ground, stone, placement);
+    }
 
     /// <summary>The prop that stands in the way in its place.</summary>
     public Prop Shape { get; }
@@ -31,19 +41,29 @@ public sealed record FittingSolid : ILevelSolid
         var height = body.Top - body.Bottom;
         var form = body.IsRound ? PropBody.Round(size.X / 2f, height) : PropBody.Box(size.X, size.Y, height);
         var kind = new PropKind(model.Model, model.Model, form, PropAlignment.Free, PropMaterial.Stone) { Breaks = false };
-        return new FittingSolid(new Prop(kind, centre.X, centre.Z, model.Position.Y + body.Bottom, turns));
+        return new FittingSolid(new Prop(kind, centre.X, centre.Z, model.Position.Y + body.Bottom, turns), body.Stone, model.Placement);
     }
 
     private ILevelSolid Solid => Shape;
 
-    /// <inheritdoc/>
-    public bool Contains(Vector3 point) => Shape.Contains(point);
+    /// <summary>True if a shot ends at <paramref name="point"/>: in the drawn stone, or in the body if there is none.</summary>
+    public bool Contains(Vector3 point) => _stone?.Contains(Vector3.Transform(point, _toStone)) ?? Shape.Contains(point);
 
-    /// <inheritdoc/>
+    /// <summary>True if <paramref name="point"/> lies in the body: who sees whom does not hang on a groove between two shafts.</summary>
     public bool HidesAt(Vector3 point) => Shape.HidesAt(point);
 
     /// <inheritdoc/>
-    public Vector3? SideNormal(Vector3 free, Vector3 blocked) => Shape.SideNormal(free, blocked);
+    public Vector3? SideNormal(Vector3 free, Vector3 blocked)
+    {
+        if (_stone is null)
+        {
+            return Shape.SideNormal(free, blocked);
+        }
+
+        return Contains(blocked)
+            ? Vector3.Normalize(Vector3.TransformNormal(_stone.NormalAt(Vector3.Transform(blocked, _toStone)), _placement))
+            : null;
+    }
 
     /// <inheritdoc/>
     public bool PushOut(ref Vector3 position, ref Vector3 velocity, float radius, float height, float stepHeight) =>
@@ -74,9 +94,23 @@ public sealed record FittingSolid : ILevelSolid
     /// <inheritdoc/>
     public float BottomOver(Vector3 position, float radius, float height) => Shape.BottomOver(position, radius, height);
 
-    /// <inheritdoc/>
-    public GroundBox? Extent => Shape.Extent;
+    /// <summary>Around the body and all of the drawn stone: rubble and cornices reach farther out.</summary>
+    public GroundBox? Extent { get; }
 
     /// <inheritdoc/>
     public bool HasThinEdgesNear(Vector3 point, float distance) => Solid.HasThinEdgesNear(point, distance);
+
+    // The box on the ground that holds the body and the four corners of the stone's own box, wherever the model is turned.
+    private static GroundBox Around(GroundBox body, DrawnStone stone, Matrix4x4 placement)
+    {
+        var (min, max) = (body.Min, body.Max);
+        foreach (var (x, z) in ((float, float)[])[(stone.Min.X, stone.Min.Z), (stone.Min.X, stone.Max.Z), (stone.Max.X, stone.Min.Z), (stone.Max.X, stone.Max.Z)])
+        {
+            var corner = Vector3.Transform(new Vector3(x, 0f, z), placement);
+            min = Vector2.Min(min, new Vector2(corner.X, corner.Z));
+            max = Vector2.Max(max, new Vector2(corner.X, corner.Z));
+        }
+
+        return new GroundBox(min, max);
+    }
 }

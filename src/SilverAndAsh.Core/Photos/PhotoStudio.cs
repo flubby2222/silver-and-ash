@@ -37,6 +37,12 @@ public sealed class PhotoStudio
     /// <summary>The balancing values of every world built here.</summary>
     public Balance Balance { get; }
 
+    /// <summary>
+    /// Gives the drawn stone of a model by its name, for the marks of shots on it (issue #1532). Null: the scenes are built
+    /// without a file, and shots end at the body of a piece.
+    /// </summary>
+    public Func<string, DrawnStone>? StoneOf { get; init; }
+
     /// <summary>A run of level 0 as it begins: start room, level name, standard weapons.</summary>
     public GameWorld StartRun() => _levelZero.NewRun(Seed, Balance);
 

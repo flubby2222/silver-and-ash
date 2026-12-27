@@ -6,6 +6,7 @@ using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Logging;
 using SilverAndAsh.Core.Photos;
 using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Core.World;
 using SilverAndAsh.Game.Recording;
 using SilverAndAsh.Game.Rendering;
 
@@ -86,7 +87,10 @@ internal sealed class PhotoRunner
     // With --photo compare every scene is taken in every picture variant, then put together 2 x 2 (issue #234).
     public void Run()
     {
-        var studio = new PhotoStudio(photos.Templates, balance);
+        var studio = new PhotoStudio(photos.Templates, balance)
+        {
+            StoneOf = model => DrawnStone.Read(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "assets", "models", $"{model}.glb"))),
+        };
         if (!photos.Bench && !photos.Smoke)
         {
             Directory.CreateDirectory(photos.Folder);

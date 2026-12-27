@@ -166,11 +166,17 @@ public class SupportPiecesTests
             Vector3 Place(float x, float y, float z) => Vector3.Transform(new Vector3(x, y, z), corbel.Placement);
             var inwards = Vector3.Normalize(Place(0f, 0f, 0f) - Place(0f, 0f, 1f));
 
-            AssertHit(level, Place(0f, body.Bottom / 2f, 2f), inwards, 2f - body.Max.Y);
-            AssertHit(level, Place(0f, body.Bottom + Edge, 2f), inwards, 2f - body.Max.Y);
-            AssertHit(level, Place(0f, body.Bottom - Edge, 2f), inwards, 2f);
-            AssertHit(level, Place(body.Max.X - Edge, body.Bottom / 2f, 2f), inwards, 2f - body.Max.Y);
-            AssertHit(level, Place(body.Max.X + Edge, body.Bottom / 2f, 2f), inwards, 2f);
+            var (min, max) = Drawn(corbel.Model);
+
+            // On its cornice, which stands half a metre out of the wall, and somewhere on what it hangs down to.
+            AssertHit(level, Place(0.02f, -0.06f, 2f), inwards, 2f - max.Z);
+            var low = Raycast.AgainstLevel(level, Place(0.02f, min.Y + 0.08f, 2f), inwards, 10f);
+            Assert.InRange(low!.Value.Distance, 2f - max.Z, 1.95f);
+
+            // Below, beside and over the drawn stone there is only the wall.
+            AssertHit(level, Place(0f, min.Y - Edge, 2f), inwards, 2f);
+            AssertHit(level, Place(max.X + Edge, body.Bottom / 2f, 2f), inwards, 2f);
+            AssertHit(level, Place(min.X - Edge, body.Bottom / 2f, 2f), inwards, 2f);
             AssertHit(level, Place(0f, Edge, 2f), inwards, 2f);
         }
     }

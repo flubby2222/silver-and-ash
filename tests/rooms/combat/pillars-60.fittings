@@ -4,15 +4,15 @@
 # Pillars stand on corners of bays, corbels on the wall where a rib ends. The stump bears nothing: inside a bay, never on
 # a corner. The face (konsole_neidkopf) once in a room, no more.
 
-# As wide as plinth and cover slab.
-body saeule_gedrungen_3 box -0.625 -0.625 0.625 0.625  0 3
-body pfeiler_eckig_3    box -0.5 -0.5 0.5 0.5          0 3
+# As wide as plinth and cover slab: that is what people walk round. 'shots drawn': bullets and knives end at the shaft.
+body saeule_gedrungen_3 box -0.625 -0.625 0.625 0.625  0 3  shots drawn
+body pfeiler_eckig_3    box -0.5 -0.5 0.5 0.5          0 3  shots drawn
 # The rubble round it is lower than a step and stops nobody.
-body stumpf_buendel     round 0.56                     0 1.9
+body stumpf_buendel     round 0.56                     0 1.9  shots drawn
 # The upper part: whoever jumps beside the wall would have their eyes in the stone. 2.25 m up, so a ghoul, a player and a
 # Crypt Warden walk through below it.
-body konsole_kelch      box -0.4 0 0.4 0.45            -0.75 0
-body konsole_neidkopf   box -0.35 0 0.35 0.45          -0.75 0
+body konsole_kelch      box -0.4 0 0.4 0.45            -0.75 0  shots drawn
+body konsole_neidkopf   box -0.35 0 0.35 0.45          -0.75 0  shots drawn
 
 model saeule_gedrungen_3  6 0  6 0
 model saeule_gedrungen_3 14 0  6 90

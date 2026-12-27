@@ -55,25 +55,27 @@ public static class RoomFittingsParser
 
         var folder = Path.GetDirectoryName(Path.GetFullPath(file))!;
         string[] models = [Path.Combine(folder, "..", "..", "models"), Path.Combine(folder, "..", "..", "..", "assets", "models")];
+        string? FileOf(string model) => models.Select(place => Path.Combine(place, $"{model}.glb")).FirstOrDefault(File.Exists);
         return template.WithFittings(Parse(
             File.ReadAllText(fittings), Path.ChangeExtension(template.Name, Extension), template,
-            model => models.Any(place => File.Exists(Path.Combine(place, $"{model}.glb")))));
+            model => FileOf(model) is not null, model => DrawnStone.Read(File.ReadAllBytes(FileOf(model)!))));
     }
 
     /// <summary>
     /// Reads fittings for <paramref name="template"/> from <paramref name="text"/>. <paramref name="name"/> (e.g.
     /// "boss/great-hall.fittings") appears in error messages; <paramref name="modelExists"/> says whether there is a model
-    /// of a name.
+    /// of a name, <paramref name="stoneOf"/> gives the drawn stone of one, for a body with 'shots drawn'.
     /// </summary>
     /// <exception cref="LevelFormatException">With the line, if something in it cannot be right.</exception>
-    public static RoomFittings Parse(string text, string name, RoomTemplate template, Func<string, bool> modelExists)
+    public static RoomFittings Parse(
+        string text, string name, RoomTemplate template, Func<string, bool> modelExists, Func<string, DrawnStone>? stoneOf = null)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(template);
         ArgumentNullException.ThrowIfNull(modelExists);
 
-        var reading = new Reading(name, template, modelExists);
+        var reading = new Reading(name, template, modelExists, stoneOf);
         var lines = text.Split('\n');   // A '\r' before it is a space like any other to the words.
         for (var index = 0; index < lines.Length; index++)
         {
@@ -196,12 +198,35 @@ public static class RoomFittingsParser
             throw words.Problem("A body needs its smaller numbers first: x0 < x1, z0 < z1, bottom < top.");
         }
 
+        if (words.HasMore)
+        {
+            body = body with { Stone = StoneOf(reading, words, model) };
+        }
+
         if (!reading.Bodies.TryAdd(model, body))
         {
             throw words.Problem($"Second body of '{model}'; name it only once.");
         }
 
         static FittedBody Round(float radius) => new(new Vector2(-radius), new Vector2(radius), 0f, 0f, IsRound: true);
+    }
+
+    // The last two words of a body, 'shots drawn' (issue #1532): shots end at the drawn stone of the model.
+    private static DrawnStone StoneOf(Reading reading, Words words, string model)
+    {
+        if (words.Text("word") != "shots" || words.Text("end of shots") != "drawn")
+        {
+            throw words.Problem("After the top of a body comes nothing or 'shots drawn'.");
+        }
+
+        try
+        {
+            return reading.StoneOf?.Invoke(model) ?? throw words.Problem($"Nobody reads the model '{model}' here, 'shots drawn' needs it.");
+        }
+        catch (Exception problem) when (problem is InvalidDataException or ArgumentException)
+        {
+            throw words.Problem($"The model '{model}' has no stone for 'shots drawn': {problem.Message}");
+        }
     }
 
     private static void ReadTile(Reading reading, Words words)
@@ -305,11 +330,14 @@ public static class RoomFittingsParser
     }
 
     // What has been read so far, and what the lines are checked against.
-    private sealed class Reading(string name, RoomTemplate template, Func<string, bool> modelExists)
+    private sealed class Reading(
+        string name, RoomTemplate template, Func<string, bool> modelExists, Func<string, DrawnStone>? stoneOf)
     {
         private readonly HashSet<(int X, int Z, RoomSide Side)> _usedWalls = [];
 
         public RoomTemplate Template => template;
+
+        public Func<string, DrawnStone>? StoneOf => stoneOf;
 
         public List<FittedLook> Looks { get; } = [];
 

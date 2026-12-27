@@ -171,7 +171,14 @@ public sealed record FittedModel(string Model, Vector3 Position, float Degrees, 
 /// <param name="Bottom">How high above the model's origin it begins.</param>
 /// <param name="Top">How high it reaches.</param>
 /// <param name="IsRound">True for a cylinder.</param>
-public sealed record FittedBody(Vector2 Min, Vector2 Max, float Bottom, float Top, bool IsRound);
+public sealed record FittedBody(Vector2 Min, Vector2 Max, float Bottom, float Top, bool IsRound)
+{
+    /// <summary>
+    /// What shots, blows and everything thrown end at instead of the body (issue #1532), or null: they end at the body too.
+    /// It stands turned and mirrored as the model does.
+    /// </summary>
+    public DrawnStone? Stone { get; init; }
+}
 
 /// <summary>A light (issue #1409).</summary>
 public sealed record FittedLight(RoomLightKind Kind, Vector3 Position) : Fitting

@@ -1,9 +1,10 @@
 # The high pillar of issue #1532 in a room of 8 m: as pillars-60.fittings, but the springing line lies 5 m up.
+# 'shots drawn': bullets and knives end at the shaft, not at the body.
 
-body pfeiler_eckig_5    box -0.5 -0.5 0.5 0.5  0 5
+body pfeiler_eckig_5    box -0.5 -0.5 0.5 0.5  0 5  shots drawn
 # High over every head; a shot stops at it all the same.
-body konsole_kelch      box -0.4 0 0.4 0.45    -0.75 0
-body konsole_neidkopf   box -0.35 0 0.35 0.45  -0.75 0
+body konsole_kelch      box -0.4 0 0.4 0.45    -0.75 0  shots drawn
+body konsole_neidkopf   box -0.35 0 0.35 0.45  -0.75 0  shots drawn
 
 model pfeiler_eckig_5  6 0  6 0
 model pfeiler_eckig_5 14 0  6 90
