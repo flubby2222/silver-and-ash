@@ -7,11 +7,11 @@ Kanten mit mehr als zwei Flaechen (Teile, die sich Kanten teilen) werden getrenn
 Aufruf (normales Python 3, aus dem Repository-Wurzelverzeichnis):
     python tools/models/check_closed.py                      alle Modelle in assets/models/
     python tools/models/check_closed.py assets/models/club.glb [...]
-Rueckgabewert 1, wenn ein geprueftes Modell offene Kanten hat.
+    python tools/models/check_closed.py design/proben/grafik/x/runde-2 [...]   alle .glb im Ordner (ohne Unterordner)
+Rueckgabewert 1, wenn ein geprueftes Modell offene Kanten hat; 2, wenn ein genannter Ordner keine .glb enthaelt.
 """
 
 import collections
-import glob
 import json
 import os
 import struct
@@ -69,8 +69,21 @@ def check(path):
     return result
 
 
+def models_in(path):
+    """A folder stands for its .glb files, sorted by name; anything else is taken as a file."""
+    if not os.path.isdir(path):
+        return [path]
+    return [os.path.join(path, name) for name in sorted(os.listdir(path)) if name.lower().endswith(".glb")]
+
+
 def main():
-    paths = sys.argv[1:] or sorted(glob.glob(os.path.join(MODELS, "*.glb")))
+    paths = []
+    for argument in sys.argv[1:] or [MODELS]:
+        found = models_in(argument)
+        if not found:
+            print(f"{argument}: keine .glb-Datei, nichts geprueft")
+            return 2
+        paths += found
     bad = 0
     for path in paths:
         parts = check(path)
@@ -81,6 +94,7 @@ def main():
         for name, tris, o, m in parts:
             if o or m:
                 print(f"    {name}: {tris} Dreiecke, {o} offene Kanten, {m} Kanten mit mehr als zwei Flaechen")
+    print(f"{len(paths)} Modell(e) geprueft, {bad} offen")
     return 1 if bad else 0
 
 
