@@ -45,7 +45,7 @@ CATEGORIES = [
     (r"^shock_wave$", "keine Pruefliste (Effekt)"),
     (r"^(blade_whole|throwing_knife|club_drop|axe_drop|whip_drop|pistol_drop|crossbow_drop)$", "Drop"),
     (r"^chest(_.*)?$", "Drop (Kiste)"),
-    (r"^(blade|blade_hand|blade_fist|blade_fist_hand|club|club_hand|hunters_axe|melee_fist|fist_sleeve|pistol|pistol_hand|old_pistol_hand|rifle|blunderbuss|throwing_knife_hand|"
+    (r"^(blade|blade_hand|blade_fist|blade_fist_hand|club|club_hand|hunters_axe|melee_fist|fist_sleeve|pistol|pistol_hand|old_pistol_hand|rifle|blunderbuss|throwing_hand|"
      r"whip_.*|stake_crossbow_.*)$", "Waffe"),
     (r"^(ceiling_arch_.*|column_.*|cracked_wall_.*|door_.*|portcullis.*|stairs_spiral_.*|teleporter_.*|wall_niche_.*|"
      r"wall_pillar_.*|well_of_sirius_.*)$", "Prop"),
@@ -90,7 +90,7 @@ PALETTE_EXCEPTIONS = [
 ]
 # Weapons and their loot are measured against the weapon palette (rule 10), not against the main palette; no exception.
 WEAPONS = (r"^(blade_fist|blade_whole|club|club_drop|hunters_axe|axe_drop|pistol|pistol_drop|rifle|blunderbuss|"
-           r"throwing_knife|throwing_knife_hand|whip_.*|stake_crossbow_.*|crossbow_drop)$")
+           r"throwing_knife|whip_.*|stake_crossbow_.*|crossbow_drop)$")
 # Models that are expected to have more than one texture (checklist G4 notes them as findings, not as rule).
 SHORT = {"Gegner": "Gegner", "Boss": "Boss"}
 

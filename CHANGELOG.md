@@ -32,6 +32,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Wandstücke mit echter Tiefe (#1543, vorläufig):** In den Katakomben sind einzelne Wandfelder jetzt Grabnischen, Wandgräber, Einstürze, Wasserspeier, vermauerte Fenster und Schädelfriese; unter niedrigen Decken gibt es eigene niedrige Fassungen. Wo sie stehen, hängt vom Seed ab. Die Wand hält wie vorher auf.
 
 ### Geändert
+- **Wurfmesser in der Hand (#1459):** Die Hand hält jetzt ein Messer an der Klinge, der Vorrat steckt sichtbar zwischen den Fingern und nimmt mit jedem Wurf ab. Wurf und Nachladen haben eigene Bewegungen, das geworfene Messer fliegt aus der Hand los. Beim Nachladen zeigt die Zahl unten rechts schon die vollen drei, sobald die Hand nachgegriffen hat.
 - **Gruftwächter gibt Treffern nach (#1686):** Ein Waffentreffer drückt ihn, auf den Stab gestützt, in Schlagrichtung weg; schwere Treffer werfen ihn weiter, von vorn auf die Panzerung nur halb so weit. Ansage, Trefferzonen und Schaden bleiben.
 - **Munitionszahl auf dunklem Grund (#1550):** Die Patronenzahl über den Waffenfeldern steht jetzt in einer kurzen Silberlanze mit dunklem Grund und bleibt so auch vor hellen Waffen und Ärmeln lesbar. „Consecrated“ und die Aufhebe-Meldung bei offener Menüseite rücken entsprechend höher.
 - **Gruftwächter in jeder Ebene:** Vor Gorm stehen jetzt immer ein oder zwei Gruftwächter; bisher hatte nur etwa jede sechste Ebene einen. Jeder lässt jetzt genau ein Blutfläschchen fallen statt eines bis drei (#1518).
