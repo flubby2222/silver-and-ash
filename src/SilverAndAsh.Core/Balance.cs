@@ -413,6 +413,13 @@ public sealed record AttackTurnsBalance
 
     /// <summary>So many seconds at least it keeps to one side meanwhile before it turns round, so it does not swing to and fro in a crowd.</summary>
     public float WaitSideTime { get; init; } = 2f;
+
+    /// <summary>
+    /// For so many seconds an enemy that waits keeps its place before the others, and the time it waited, after it lost its
+    /// reach. Without that a walking player is in reach of those on the floor for too short a time each time: the bats, which
+    /// reach the player from anywhere, take nearly every free time. 0 = it loses both at once.
+    /// </summary>
+    public float KeepPlaceTime { get; init; } = 1f;
 }
 
 /// <summary>What the weight class of an enemy (<see cref="Gameplay.WeightClass"/>) does to a push (issue #1087), provisional until the playtest.</summary>

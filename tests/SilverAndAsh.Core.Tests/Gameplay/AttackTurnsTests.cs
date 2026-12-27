@@ -201,10 +201,11 @@ public class AttackTurnsTests
             return turns.TryTake(ghouls[2], targets, 10);
         }
 
+        var keeps = Ticks(Values.KeepPlaceTime);
         SecondWaits(100);
         Assert.False(ThirdMay(101));
-        Assert.False(ThirdMay(100 + Second));
-        Assert.True(ThirdMay(101 + Second));
+        Assert.False(ThirdMay(100 + keeps));
+        Assert.True(ThirdMay(101 + keeps));
 
         // A dead one keeps none.
         SecondWaits(1000);
@@ -665,6 +666,40 @@ public class AttackTurnsTests
 
         var wrong = BalanceFile.Parse("""{ "attackTurns": { "gap": -1, "viewHalfAngle": 181, "behindDelay": 6, "waitPace": 1.5 } }""");
         Assert.Equal(4, wrong.Warnings.Count);
+        Assert.Equal(Values, wrong.Balance.AttackTurns);
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(0.5f)]
+    public void The_file_sets_how_long_one_keeps_its_place(float seconds)
+    {
+        var set = BalanceFile.Parse(FormattableString.Invariant($"{{ \"attackTurns\": {{ \"keepPlaceTime\": {seconds} }} }}"));
+        Assert.Empty(set.Warnings);
+        Assert.Equal(Values with { KeepPlaceTime = seconds }, set.Balance.AttackTurns);
+
+        // The first strikes, the second has to wait and asks no more; the third may once the place of the second is given up.
+        // One that asks in every tick keeps it even at 0.
+        var world = Hall("GGG");
+        var turns = new AttackTurns(set.Balance.AttackTurns);
+        turns.Begin(100);
+        Assert.True(turns.TryTake(world.Ghouls[0], [world.Player], 10));
+        Assert.False(turns.TryTake(world.Ghouls[1], [world.Player], 10));
+        var keeps = Math.Max(1, Ticks(seconds));
+        turns.Begin(100 + keeps);
+        Assert.False(turns.TryTake(world.Ghouls[2], [world.Player], 10));
+        turns.Begin(101 + keeps);
+        Assert.True(turns.TryTake(world.Ghouls[2], [world.Player], 10));
+    }
+
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("5.1")]
+    public void The_file_refuses_an_impossible_time_to_keep_a_place(string seconds)
+    {
+        var wrong = BalanceFile.Parse($"{{ \"attackTurns\": {{ \"keepPlaceTime\": {seconds} }} }}");
+
+        Assert.Single(wrong.Warnings);
         Assert.Equal(Values, wrong.Balance.AttackTurns);
     }
 }
