@@ -19,6 +19,7 @@ Eine Endung wie `-beta` (z. B. `v0.3.0-beta`) markiert das Release auf GitHub al
 ## Ablauf
 
 1. **Alles für den Meilenstein ist gemergt**, die CI auf `main` ist grün.
+   - **Umfang:** Jeder Punkt aus der Wunschliste des Menschen zum letzten Spieltest ist gemergt oder von ihm verschoben. Maßstab ist die Tabelle am Release-Issue (siehe `CLAUDE.md`, Abschnitt „Nach dem Merge“); die Release-Sperre allein genügt nicht, sie übergeht Issues mit `release-ausnahme`.
    - Dazu gehört eine **Balancing-Runde**: Balance-Report laufen lassen, einen ganzen Durchlauf spielen, `runs.log` ansehen und Werte anpassen (siehe [balancing.md](balancing.md#balancing-runden)). Ihr Ergebnis steht im Protokoll dort.
    - Für den **Spieltest** stehen die offenen Urteile des Releases als Stationen in der **Prüfstrecke** (`dotnet run --project src/SilverAndAsh.Game -- --course`, nur in der Debug-Version). Kommt ein neues Urteil dazu, wird es ein Eintrag in ihrer Liste (siehe [pruefstrecke.md](pruefstrecke.md)).
    - Vor dem Spieltest legt die Leitung die **Spieltest-Liste** vor ([spieltest-liste.md](spieltest-liste.md)): eine Zeile je sichtbarer Änderung seit dem letzten Spieltest. Nach dem Spieltest fragt sie jede offene Zeile ab; aus einem Problem wird sofort ein Issue.
