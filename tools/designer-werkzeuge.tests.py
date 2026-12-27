@@ -31,11 +31,11 @@ _spec.loader.exec_module(blender_start)
 BLENDER = blender_start.blender_finden(None)
 
 
-def starten(skript, *teile):
+def starten(skript, *teile, umgebung=None):
     # The tool starts with normal priority, whatever runs these tests: a low one would be inherited by Blender and hide
     # a launcher that no longer lowers it.
     lauf = subprocess.run([sys.executable, "-X", "utf8", skript, *map(str, teile)], capture_output=True,
-                          encoding="utf-8", errors="replace", timeout=300,
+                          encoding="utf-8", errors="replace", timeout=300, env=dict(os.environ, **(umgebung or {})),
                           creationflags=getattr(subprocess, "NORMAL_PRIORITY_CLASS", 0))
     return lauf.returncode, lauf.stdout + lauf.stderr
 
@@ -108,6 +108,34 @@ class ZweiLauf(Basis):
         self.assertEqual(2, code, text)
         self.assertIn("{aus}", text)
 
+    def direkt(self, *teile):
+        # No Blender needed: the named exe does not exist, so anything that gets past the refusal cannot start.
+        return starten(ZWEI_LAUF, "--arbeit", self.ordner / "arbeit", "--", self.ordner / "Blender.EXE", *teile, "{aus}")
+
+    def test_blender_direkt_ohne_fehlercode_wird_abgelehnt(self):
+        for teile in (("--background", "--python", "teil.py", "--"),
+                      ("-b", "-P", "teil.py", "--python-exit-code", "1", "--"),
+                      ("-b", "--python", "teil.py", "--", "--python-exit-code", "1")):
+            code, text = self.direkt(*teile)
+            self.assertEqual(2, code, text)
+            self.assertIn("blender-start.py", text)
+            self.assertNotIn("Lauf 1", text)
+            self.assertNotIn("BITGLEICH", text)
+
+    def test_blender_direkt_mit_fehlercode_darf_starten(self):
+        code, text = self.direkt("-b", "--python-exit-code", "1", "--python", "teil.py", "--")
+        self.assertEqual(2, code, text)
+        self.assertIn("Lauf 1 startet nicht", text)
+
+    def test_gesetzter_musik_zwischenspeicher_warnt(self):
+        erzeuger = self.skript("erzeuger.py", ERZEUGER.format(klang='b"ton"'))
+        teile = ("--arbeit", self.ordner / "arbeit", "--", sys.executable, erzeuger, "{aus}")
+        code, text = starten(ZWEI_LAUF, *teile, umgebung={"SILVERASH_MUSIK_CACHE": str(self.ordner)})
+        self.assertEqual(0, code, text)
+        self.assertIn("WARNUNG: SILVERASH_MUSIK_CACHE", text)
+        code, text = starten(ZWEI_LAUF, *teile, umgebung={"SILVERASH_MUSIK_CACHE": ""})
+        self.assertNotIn("WARNUNG", text)
+
     def fest(self, inhalt):
         ziel = self.ordner / "festes ziel"
         ziel.mkdir()
@@ -119,6 +147,18 @@ class ZweiLauf(Basis):
         code, text = self.fest('open(os.path.join(ziel, "modell.glb"), "wb").write(b"netz")\n')
         self.assertEqual(0, code, text)
         self.assertIn("BITGLEICH: 1 Datei(en)", text)
+        self.assertIn("1 Datei(en) lagen schon da und wurden nicht geschrieben: nicht verglichen", text)
+        self.assertIn("  liegt schon da.txt", text)
+
+    def test_festes_ziel_mit_zurueckgesetzter_zeit_wird_als_nicht_verglichen_genannt(self):
+        code, text = self.fest('open(os.path.join(ziel, "fest.txt"), "w").write("x")\n'
+                               'alt = os.path.join(ziel, "liegt schon da.txt")\n'
+                               'zeit = os.stat(alt).st_mtime_ns\n'
+                               'open(alt, "wb").write(os.urandom(3))\n'
+                               'os.utime(alt, ns=(zeit, zeit))\n')
+        self.assertEqual(0, code, text)
+        self.assertIn("1 Datei(en) lagen schon da", text)
+        self.assertIn("  liegt schon da.txt", text)
 
     def test_festes_ziel_unterschied(self):
         code, text = self.fest('open(os.path.join(ziel, "modell.glb"), "wb").write(os.urandom(16))\n')
@@ -182,6 +222,47 @@ class Ordnerpruefung(Basis):
         code, text = starten(CHECK_CLOSED, self.ordner, einzeln / "loch.glb")
         self.assertEqual(1, code, text)
         self.assertIn("2 Modell(e) geprueft, 1 offen", text)
+
+    def test_modell_ohne_netz_gilt_nicht_als_geschlossen(self):
+        self.lege("a.glb", 4)
+        self.lege("leer.glb", 0)
+        code, text = starten(CHECK_CLOSED, self.ordner)
+        self.assertEqual(2, code, text)
+        self.assertIn("leer.glb: KEIN NETZ", text)
+        self.assertNotIn("leer.glb: geschlossen", text)
+        self.assertIn("1 Modell(e) geprueft, 0 offen, 1 ohne Netz", text)
+
+    def test_offen_geht_vor_ohne_netz(self):
+        self.lege("leer.glb", 0)
+        self.lege("loch.glb", 3)
+        code, text = starten(CHECK_CLOSED, self.ordner)
+        self.assertEqual(1, code, text)
+
+    def test_leerer_ordner_haelt_die_uebrigen_nicht_auf(self):
+        leer = Path(arbeitsordner.neu("designer leer "))
+        self.lege("a.glb", 4)
+        code, text = starten(CHECK_CLOSED, leer, self.ordner)
+        self.assertEqual(2, code, text)
+        self.assertIn("a.glb: geschlossen", text)
+        self.assertIn("1 Modell(e) geprueft, 0 offen, 1 Angabe(n) ohne Modell", text)
+
+    def test_vertippter_ordner_meldet_sich_ohne_traceback(self):
+        self.lege("a.glb", 4)
+        code, text = starten(CHECK_CLOSED, self.ordner / "vertippt", self.ordner)
+        self.assertEqual(2, code, text)
+        self.assertIn("vertippt: gibt es nicht", text)
+        self.assertNotIn("Traceback", text)
+        self.assertIn("a.glb: geschlossen", text)
+
+    def test_unterordner_werden_genannt(self):
+        self.lege("a.glb", 4)
+        (self.ordner / "modelle" / "alt").mkdir(parents=True)
+        self.lege("modelle/b.glb", 4)
+        self.lege("modelle/alt/c.glb", 3)
+        code, text = starten(CHECK_CLOSED, self.ordner)
+        self.assertEqual(0, code, text)
+        self.assertIn("nicht geprueft: 2 .glb in Unterordnern (modelle, modelle/alt)", text)
+        self.assertIn("1 Modell(e) geprueft, 0 offen", text)
 
     def test_ordner_ohne_modelle_gilt_nicht_als_bestanden(self):
         code, text = starten(CHECK_CLOSED, self.ordner)

@@ -9,11 +9,20 @@ Zwei Arten, je nachdem, ob der Erzeuger einen Ausgabeordner annimmt (normales Py
 
     python tools/zwei-lauf-vergleich.py --ausgabe design/proben/x/runde-2 -- python design/proben/x/bauen.py
         Fuer Erzeuger mit festem Ziel: verglichen wird, was ein Lauf in diesem Ordner neu schreibt. Dateien, die schon
-        vorher da lagen und nicht angefasst werden, zaehlen nicht; schreibt nur einer der Laeufe eine Datei, ist das ein
-        Unterschied. Ueberschrieben wird nur, was der Erzeuger selbst ueberschreibt.
+        vorher da lagen und nicht angefasst werden, werden nicht verglichen und am Ende genannt; schreibt nur einer der
+        Laeufe eine Datei, ist das ein Unterschied. Ueberschrieben wird nur, was der Erzeuger selbst ueberschreibt.
+        "Geschrieben" heisst: Aenderungszeit oder Groesse ist neu. Wer die alte Zeit wiederherstellt, faellt unter
+        die nicht verglichenen Dateien.
 
     --ohne "*.blend"   Dateien, die nicht verglichen werden (Muster auf den Pfad im Ausgabeordner, mehrfach moeglich).
                        Blender schreibt Datum und Renderzeit in gerenderte PNGs, solche Bilder sind nie bitgleich.
+
+Blender nie direkt aufrufen, sondern ueber tools/blender-start.py: ohne --python-exit-code endet Blender auch nach
+einem Abbruch mit 0. Ein direkter Aufruf ohne diese Angabe vor dem Skript wird abgelehnt; Huellen um Blender
+(tools/models/gegenstaende_bauen.sh) erkennt das Werkzeug nicht, ihr Rueckgabewert belegt nichts.
+
+Ein Zwischenspeicher macht den zweiten Lauf wertlos: Ist SILVERASH_MUSIK_CACHE gesetzt, lesen die Musik-Erzeuger im
+zweiten Lauf die Rohspuren des ersten (es kommt eine Warnung).
 
 Rueckgabewert 0: bitgleich. 1: Unterschied. 2: nichts verglichen (falscher Aufruf, ein Lauf endet mit Fehler oder
 schreibt keine Datei) -- dann ist nichts belegt.
@@ -28,6 +37,8 @@ import sys
 import tempfile
 
 PLATZHALTER = "{aus}"
+CACHES = ("SILVERASH_MUSIK_CACHE",)
+NENNEN = 20
 
 
 class Abbruch(Exception):
@@ -54,6 +65,24 @@ def summe(pfad):
     return h.hexdigest()
 
 
+def ausgenommen(rel, ohne):
+    return any(fnmatch.fnmatch(rel, muster) for muster in ohne)
+
+
+def blender_ohne_fehlercode(befehl):
+    """Startet der Befehl Blender selbst, ohne --python-exit-code vor dem ersten Skript?"""
+    name, endung = os.path.splitext(os.path.basename(befehl[0]).lower())
+    if not name.startswith("blender") or endung not in ("", ".exe"):
+        return False
+    for teil in befehl[1:]:
+        if teil == "--python-exit-code":
+            return False
+        # Blender reads its arguments in order: a flag behind the script, or among the script's own, does not count.
+        if teil in ("--", "-P", "--python", "--python-expr", "--python-text"):
+            break
+    return True
+
+
 def lauf(nummer, befehl, ordner, ohne):
     """Ein Lauf; liefert ({relativer Pfad: SHA-256} der geschriebenen Dateien, Anzahl ausgenommener Dateien)."""
     vorher = stand(ordner)
@@ -65,7 +94,7 @@ def lauf(nummer, befehl, ordner, ohne):
     if code != 0:
         raise Abbruch(f"Lauf {nummer} endet mit Fehler (Rueckgabewert {code}). Nichts verglichen.")
     geschrieben = [rel for rel, info in stand(ordner).items() if vorher.get(rel) != info]
-    behalten = [rel for rel in geschrieben if not any(fnmatch.fnmatch(rel, muster) for muster in ohne)]
+    behalten = [rel for rel in geschrieben if not ausgenommen(rel, ohne)]
     if not behalten:
         raise Abbruch(f"Lauf {nummer} hat in {ordner} keine Datei geschrieben, die verglichen wird. Nichts verglichen.")
     return {rel: summe(os.path.join(ordner, rel)) for rel in behalten}, len(geschrieben) - len(behalten)
@@ -88,9 +117,23 @@ def getrennte_ordner(befehl, arbeit, ohne):
 
 
 def fester_ordner(befehl, ausgabe, ohne):
+    """Die beiden Laeufe und dazu die Dateien im Ordner, die keiner von ihnen geschrieben hat."""
     ordner = os.path.abspath(ausgabe)
     os.makedirs(ordner, exist_ok=True)
-    return [lauf(nummer, befehl, ordner, ohne) for nummer in (1, 2)]
+    ergebnisse = [lauf(nummer, befehl, ordner, ohne) for nummer in (1, 2)]
+    geschrieben = set(ergebnisse[0][0]) | set(ergebnisse[1][0])
+    return ergebnisse, sorted(rel for rel in stand(ordner) if rel not in geschrieben and not ausgenommen(rel, ohne))
+
+
+def nennen(unberuehrt):
+    """Zeilen zu den Dateien, die da liegen, aber nicht verglichen wurden."""
+    if not unberuehrt:
+        return []
+    zeilen = [f"{len(unberuehrt)} Datei(en) lagen schon da und wurden nicht geschrieben: nicht verglichen"]
+    zeilen += [f"  {rel}" for rel in unberuehrt[:NENNEN]]
+    if len(unberuehrt) > NENNEN:
+        zeilen.append(f"  ... und {len(unberuehrt) - NENNEN} weitere")
+    return zeilen
 
 
 def vergleichen(erster, zweiter):
@@ -122,16 +165,25 @@ def main(argv):
     args = parser.parse_args(eigene)
     if not befehl:
         parser.error("nach -- fehlt der Befehl")
+    if blender_ohne_fehlercode(befehl):
+        parser.error("Blender direkt ohne --python-exit-code endet auch nach einem Abbruch mit 0. Starte es ueber "
+                     "tools/blender-start.py.")
+    for name in CACHES:
+        if os.environ.get(name):
+            print(f"WARNUNG: {name} ist gesetzt: Lauf 2 kann lesen, was Lauf 1 gerechnet hat. Fuer den Beleg leeren.")
+    unberuehrt = []
     try:
         if args.arbeit:
             (erster, weg1), (zweiter, weg2) = getrennte_ordner(befehl, args.arbeit, args.ohne)
         else:
-            (erster, weg1), (zweiter, weg2) = fester_ordner(befehl, args.ausgabe, args.ohne)
+            ((erster, weg1), (zweiter, weg2)), unberuehrt = fester_ordner(befehl, args.ausgabe, args.ohne)
     except (Abbruch, OSError) as fehler:
         print(f"FEHLER: {fehler}")
         return 2
     if weg1 or weg2:
         print(f"Ausgenommen durch --ohne: {max(weg1, weg2)} Datei(en)")
+    for zeile in nennen(unberuehrt):
+        print(zeile)
     zeilen = vergleichen(erster, zweiter)
     if zeilen:
         print(f"NICHT BITGLEICH: {len(zeilen)} von {len(set(erster) | set(zweiter))} Datei(en)")
