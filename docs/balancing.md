@@ -216,16 +216,16 @@ Ein wartender Gegner geht nur los, wenn Platz für mehr als einen kleinen Schrit
 
 **Kampf-Bot mit Armbrust-Skeletten** (`BotRun fight --room all --depth 1 --seeds 1..20 --reaction 0,0.25 --parallel 2`, 100 Kämpfe je Zeile). „Aus“ heißt hier: Ghul, Fledermaus und Gruftwächter halten sich an die Regel, das Skelett noch nicht.
 
-| Waffe, Reaktion | Siege | Zeit in s | Schaden | Abstand aus | Abstand an | Wartezeit Ghul (an) | Wartezeit Fledermaus (an) | Skelett nach der Pause bis zum Spannen (an) | Bolzen angesagt/getroffen |
-|---|---|---|---|---|---|---|---|---|---|
-| Nahkampf, 0 s | 100 → 100 | 21,9 → 21,8 | 1,8 → 1,6 | 0,32 / 1,19 / 8 % | 0,28 / 1,14 / 9 % | 0,24 / 1,90 s | 0,22 / 1,50 s | 0,79 / 3,42 s | 118/1 → 114/0 |
-| Nahkampf, 0,25 s | 100 → 100 | 19,3 → 19,5 | 20,3 → 19,9 | 0,23 / 1,24 / 7 % | 0,27 / 1,19 / 9 % | 0,27 / 2,35 s | 0,23 / 1,62 s | 0,98 / 3,08 s | 109/2 → 101/4 |
-| Fernkampf, 0 s | 100 → 100 | 33,1 → 33,3 | 5,3 → 4,1 | 0,15 / 0,99 / 8 % | 0,15 / 1,06 / 9 % | 0,35 / 2,18 s | 0,28 / 2,62 s | 0,67 / 6,08 s | 214/8 → 181/3 |
-| Fernkampf, 0,25 s | 100 → 100 | 33,3 → 33,2 | 9,7 → 9,1 | 0,25 / 0,95 / 9 % | 0,25 / 1,03 / 9 % | 0,35 / 2,08 s | 0,31 / 2,48 s | 0,79 / 5,27 s | 240/4 → 198/9 |
-| beide, 0 s | 100 → 100 | 18,7 → 18,4 | 1,0 → 0,6 | 0,28 / 0,98 / 12 % | 0,20 / 0,97 / 12 % | 0,25 / 1,53 s | 0,25 / 2,37 s | 0,97 / 2,95 s | 115/1 → 103/1 |
-| beide, 0,25 s | 100 → 100 | 17,5 → 17,6 | 23,8 → 22,2 | 0,27 / 1,17 / 9 % | 0,27 / 1,10 / 11 % | 0,26 / 1,63 s | 0,24 / 2,07 s | 0,97 / 3,78 s | 116/2 → 106/2 |
+| Waffe, Reaktion | Siege | Zeit in s | Schaden | Abstand an | Wartezeit Ghul (an) | Wartezeit Fledermaus (an) | Skelett nach der Pause bis zum Spannen (an) | Bolzen angesagt/getroffen |
+|---|---|---|---|---|---|---|---|---|
+| Nahkampf, 0 s | 100 → 100 | 21,9 → 21,8 | 1,8 → 1,6 | 0,28 / 1,14 / 9 % | 0,24 / 1,90 s | 0,22 / 1,50 s | 0,79 / 3,42 s | 118/1 → 114/0 |
+| Nahkampf, 0,25 s | 100 → 100 | 19,3 → 19,5 | 20,3 → 19,9 | 0,27 / 1,19 / 9 % | 0,27 / 2,35 s | 0,23 / 1,62 s | 0,98 / 3,08 s | 109/2 → 101/4 |
+| Fernkampf, 0 s | 100 → 100 | 33,1 → 33,3 | 5,3 → 4,1 | 0,15 / 1,06 / 9 % | 0,35 / 2,18 s | 0,28 / 2,62 s | 0,67 / 6,08 s | 214/8 → 181/3 |
+| Fernkampf, 0,25 s | 100 → 100 | 33,3 → 33,2 | 9,7 → 9,1 | 0,25 / 1,03 / 9 % | 0,35 / 2,08 s | 0,31 / 2,48 s | 0,79 / 5,27 s | 240/4 → 198/9 |
+| beide, 0 s | 100 → 100 | 18,7 → 18,4 | 1,0 → 0,6 | 0,20 / 0,97 / 12 % | 0,25 / 1,53 s | 0,25 / 2,37 s | 0,97 / 2,95 s | 115/1 → 103/1 |
+| beide, 0,25 s | 100 → 100 | 17,5 → 17,6 | 23,8 → 22,2 | 0,27 / 1,10 / 11 % | 0,26 / 1,63 s | 0,24 / 2,07 s | 0,97 / 3,78 s | 116/2 → 106/2 |
 
-In der Spalte des Skeletts steckt auch, was es ohne Sicht oder auf dem Weg zu einem freien Platz verbringt; das eigentliche Warten steht in der Tabelle davor.
+Den Abstand „aus“ nennt die Tabelle nicht: Die Messung zählte die Bolzen dort noch nicht mit. In der Spalte des Skeletts steckt auch, was es ohne Sicht oder auf dem Weg zu einem freien Platz verbringt; das eigentliche Warten steht in der Tabelle davor.
 
 **Geht der Spieler umher** (alle 0,5 s um eine Ecke, 90 s, Seeds 1..5), warten manche Ghule sehr lange: Sie kommen immer nur kurz in Schlagweite, und die Zeit ist dann schon für Angriffe mit langer Ansage vergeben. Das ist auch ohne Skelett so. Längste Zeit zwischen zwei Angriffen desselben Ghuls: GGGBB 21,8 s, mit einem Skelett dazu 21,0 s; BBBGGGGG 13,9 s, mit Skelett 18,7 s; BBBWGG 28,5 s. Das Skelett selbst kommt in allen gemessenen Gruppen spätestens nach 5,9 s wieder dran, bei stehendem Spieler nach 4,5 s; auch jeder andere Gegner kommt bei stehendem Spieler nach höchstens 4,8 s dran. **Offen (#1403):** ob das im Spiel auffällt.
 
