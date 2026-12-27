@@ -134,7 +134,7 @@
         ]
       },
       {
-        "matcher": "^(CronCreate|ScheduleWakeup|SendMessage|RemoteTrigger|mcp__scheduled-tasks__.*|mcp__ccd_session__(start_session|hand_off_to_session)|mcp__ccd_session_mgmt__send_message|mcp__claude-code-remote__.*|mcp__terminal__.*|mcp__computer-use__.*|mcp__remote-devices__.*|mcp__(claude-in-chrome|Claude_Browser)__(computer|form_input|browser_batch|javascript_tool))$",
+        "matcher": "^(CronCreate|ScheduleWakeup|SendMessage|RemoteTrigger|mcp__scheduled-tasks__.*|mcp__ccd_session__(start_session|hand_off_to_session)|mcp__ccd_session_mgmt__(send_message|delete_session)|mcp__ccd_host__(clean_up_worktrees|discard_kept_worktree)|mcp__claude-code-remote__.*|mcp__terminal__.*|mcp__computer-use__.*|mcp__remote-devices__.*|mcp__(claude-in-chrome|Claude_Browser)__(computer|form_input|browser_batch|javascript_tool))$",
         "hooks": [
           {
             "type": "command",

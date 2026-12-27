@@ -6,6 +6,7 @@
 #    1d. Blocks faking the approval of design by the human (tools/design-sperre.ps1).
 #    1e. Blocks faking the release for removing working copies (tools/loesch-sperre.ps1).
 #    1f. Blocks removing working copies of other sessions with git.
+#    1g. Lets tools/pruefordner-aufraeumen.ps1 run with -DryRun only.
 # 3. Allows 'gh pr merge' only as auto-merge, only with review and tester status, only when the design gate is free
 #    (it then sets the commit status 'design'), and never for guardrail pull requests.
 # Exit code 2 blocks the command and shows the message to Claude. Input that cannot be read and any error in this
@@ -601,6 +602,51 @@ if ($command -match '(?i)worktree') {
             if (-not (Test-OwnCopy $path)) { Block "Blocked: $path is not a working copy of this session. $help" }
         }
     }
+}
+
+# --- 1g. The older cleanup script only lists (#1703) ----------------------------
+# tools/pruefordner-aufraeumen.ps1 removes folders without the human's release. Its test needs that, so the script stays
+# as it is and a session may run it with -DryRun only. Reading, searching and committing it stay free.
+
+# True if a command of this text runs that script without a plain -DryRun behind it ('-DryRun:$false' is not plain).
+function Test-CleanupRun([string]$text, [int]$depth = 0) {
+    $script = 'pruefordner-aufraeumen(\.ps1)?$'
+    foreach ($call in @(Get-Programs $text)) {
+        if ($call.Line -notmatch 'pruefordner-aufraeumen') { continue }
+        $words = @($call.Words)
+        if ($call.Program -match '^(start|saps|Start-Process)$' -and $call.Line -notmatch '(?<![\w-])-DryRun(?![\w:-])') { return $true }
+
+        # Where another shell starts, which script it gets with -File and where the text of a command begins.
+        $shell = -1; $file = -1; $inner = $words.Count
+        for ($i = 0; $i -lt $words.Count; $i++) {
+            if ($shell -lt 0) {
+                if ($words[$i] -match '(^|[\\/])(powershell|pwsh|cmd|bash|sh)(\.exe)?$') { $shell = $i }
+                elseif ($words[$i] -match '^(eval|iex|Invoke-Expression)$') { $shell = $i; $inner = $i + 1; break }
+            }
+            elseif ($words[$i] -match '^-f(i(l(e)?)?)?$') { $file = $i; break }
+            elseif ($words[$i] -match '^(-[a-z]*c|-command|//?c)$') { $inner = $i + 1; break }
+        }
+        if ($inner -lt $words.Count -and $depth -lt 3 -and (Test-CleanupRun (@($words | Select-Object -Skip $inner) -join ' ') ($depth + 1))) { return $true }
+
+        for ($i = 0; $i -lt $inner -and $i -lt $words.Count; $i++) {
+            $behindShell = $shell -ge 0 -and $i -gt $shell
+            # 'powershell "<command>"': a text with blanks is a command of its own.
+            if ($behindShell -and $file -lt 0 -and $words[$i] -match '\s' -and $depth -lt 3 -and (Test-CleanupRun $words[$i] ($depth + 1))) { return $true }
+            if ($words[$i] -notmatch $script) { continue }
+            $before = if ($i -gt 0) { $words[$i - 1] } else { '' }
+            $runs = $words[$i] -eq $call.Program -or $before -match '^(-File|=)$' -or
+                ($before -eq $call.Program -and $before -match '^(\.|source)$') -or
+                ($behindShell -and ($file -lt 0 -or $i -eq $file + 1))
+            if ($runs -and -not (@($words | Select-Object -Skip ($i + 1)) -match '^-DryRun$')) { return $true }
+        }
+    }
+    return $false
+}
+
+if ($command -match '(?i)pruefordner-aufraeumen' -and (Test-CleanupRun (Get-LiveText $command))) {
+    Block ("Blocked: tools/pruefordner-aufraeumen.ps1 removes folders without the human's release. A session only lists with it: " +
+           "call it directly and write -DryRun out. Working copies are removed through tools/arbeitskopien.py only: show its list " +
+           "in the chat and offer 'Entfernen <Nummer>' as an answer button.")
 }
 
 # --- 2. Before a pull request is created --------------------------------------

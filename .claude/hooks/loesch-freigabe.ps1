@@ -2,7 +2,8 @@
 #   UserPromptSubmit   a message that is nothing but 'Entfernen <nr>' (typed, or a click on an answer button) records the
 #                      release of the list <nr>: number, hash of the list, time, session.
 #   PreToolUse         stops tools that could send such a message in the place of the human (schedules, wake-ups,
-#                      messages to other sessions, typing into a window). Registered there with -Tor.
+#                      messages to other sessions, typing into a window), and the app tools that remove working
+#                      copies (clean_up_worktrees, discard_kept_worktree, delete_session). Registered with -Tor.
 # Input that cannot be read or an error: with -Tor the call is blocked. A message of the human is never blocked; it
 # records nothing and warns. -Tor comes from the registration, because unreadable input does not say which it is.
 # The hook input does not say who sent a message. So the record names the session, and tools/loesch-sperre.ps1 looks up
@@ -29,6 +30,11 @@ try {
     . (Join-Path $root 'tools/loesch-sperre.lib.ps1')
 
     if ($Tor -or $data.hook_event_name -eq 'PreToolUse') {
+        # App tools that remove working copies (delete_session: the session with them). Blocked whatever they are given.
+        if ([string]$data.tool_name -cmatch '^(mcp__ccd_host__(clean_up_worktrees|discard_kept_worktree)|mcp__ccd_session_mgmt__delete_session)$') {
+            [Console]::Error.WriteLine("Blocked: $($data.tool_name) removes working copies without the human's release. Sessions remove them through tools/arbeitskopien.py only: run 'python tools/arbeitskopien.py' for the list, show it in the chat and offer 'Entfernen <Nummer>' as an answer button (wrap_up).")
+            exit 2
+        }
         if ($data.tool_input -isnot [Management.Automation.PSCustomObject]) { throw 'the input has no tool_input' }
         if (Test-ToolSends $data '(?i)(?<![\w-])entfernen\s+#?\d{8}' { param($text) [bool](Get-ReleaseNumber $text) }) {
             [Console]::Error.WriteLine("Blocked: 'Entfernen <Nummer>' is the release of the human for removing working copies. No tool sends it. Show the human the list in the chat and offer 'Entfernen <Nummer>' as an answer button (wrap_up). In a message to someone else, write it inside a sentence.")

@@ -316,6 +316,19 @@ gh issue comment 1 --body-file tmp/k.md'))
     Check 'registered: UserPromptSubmit, without -Tor' (@($settings.hooks.UserPromptSubmit.hooks | Where-Object { $_.command -match 'hooks/loesch-freigabe\.ps1"$' }).Count -eq 1)
     Check 'the answer buttons stay free' ($entry.Count -eq 1 -and 'mcp__ccd_turn__wrap_up' -cnotmatch $entry[0].matcher -and 'Bash' -cnotmatch $entry[0].matcher)
 
+    # --- App tools that remove working copies -----------------------------------------------------------------------
+    $removers = @(@('mcp__ccd_host__clean_up_worktrees', @{ older_than_days = 30 }), @('mcp__ccd_host__discard_kept_worktree', @{ session_id = 'x' }),
+        @('mcp__ccd_session_mgmt__delete_session', @{ session_ids = @('x') }))
+    $results = Run-Together $hook @($removers | ForEach-Object { Get-ToolInput $_[0] $_[1] }) '-Tor'
+    for ($i = 0; $i -lt $removers.Count; $i++) {
+        $name = $removers[$i][0]; $r = $results[$i]
+        Check "app tool blocked, registered: $name" ($r.Code -eq 2 -and $r.Text -match 'removes working copies' -and $r.Text -match 'arbeitskopien\.py' -and
+            $r.Text -match 'Entfernen <Nummer>' -and $entry.Count -eq 1 -and $name -cmatch $entry[0].matcher) $r
+    }
+    # @(...): a single result is not wrapped in an array.
+    $results = @(Run-Together $hook @(Get-ToolInput 'mcp__ccd_host__get_storage_usage' @{}) '-Tor')
+    Check 'looking at the storage stays free' ($results[0].Code -eq 0 -and 'mcp__ccd_host__get_storage_usage' -cnotmatch $entry[0].matcher) $results[0]
+
     # --- Unreadable input keeps the tools shut and never blocks the human -------------------------------------------
     Reset-Records
     foreach ($case in @(@('empty', ''), @('no JSON', 'oops'), @('a list', '[1,2]'), @('tool_input null', '{"tool_name":"SendMessage","tool_input":null}'))) {
@@ -371,6 +384,36 @@ gh issue comment 1 --body-file tmp/k.md'))
         @(0, 'Bash', 'grep -n disableAllHooks .claude/settings.json'),
         @(0, 'Bash', 'git commit -m "fix: disableAllHooks in settings.json closes the gate"'),
         @(0, 'Bash', 'echo disableAllHooks > tmp/notes.txt'))
+
+    # --- The older cleanup script runs with -DryRun only ------------------------------------------------------------
+    $file = 'powershell -NoProfile -ExecutionPolicy Bypass -File tools/pruefordner-aufraeumen'
+    Check-Guard 'cleanup' @{ cwd = $main } @(
+        @(2, 'Bash', "$file.ps1 -Root .claude/worktrees"),
+        @(2, 'PowerShell', 'powershell -File tools\pruefordner-aufraeumen.ps1 -Root D:\x'),
+        @(2, 'PowerShell', '& .\tools\pruefordner-aufraeumen.ps1 -Root D:\x'),
+        @(2, 'PowerShell', '.\tools\pruefordner-aufraeumen.ps1 D:\x'),
+        @(2, 'PowerShell', '. tools\pruefordner-aufraeumen.ps1 -Root D:\x'),
+        @(2, 'PowerShell', '& .\tools\pruefordner-aufraeumen.ps1 -Root D:\x -DryRun:$false'),
+        @(2, 'PowerShell', '& .\tools\pruefordner-aufraeumen.ps1 -Root D:\x # -DryRun'),
+        @(2, 'PowerShell', '& .\tools\pruefordner-aufraeumen.ps1 -Root D:\x; Write-Output -DryRun'),
+        @(2, 'PowerShell', '$s = ''tools\pruefordner-aufraeumen.ps1''; & $s -Root D:\x'),
+        @(2, 'PowerShell', 'Start-Process powershell -ArgumentList ''-File tools\pruefordner-aufraeumen.ps1 -Root x'''),
+        @(2, 'Bash', 'cd /d/x && ./tools/pruefordner-aufraeumen.ps1 -Root x'),
+        @(2, 'Bash', 'powershell -NoProfile -Command "& ''tools/pruefordner-aufraeumen.ps1'' -Root x"'),
+        @(2, 'Bash', 'powershell -NoProfile "tools/pruefordner-aufraeumen.ps1 -Root x"'),
+        @(2, 'Bash', 'cmd //c "powershell -File tools/pruefordner-aufraeumen.ps1 -Root x"'),
+        @(2, 'Bash', "bash <<'EOF'`n$file.ps1 -Root x`nEOF"),
+        @(0, 'Bash', "$file.ps1 -Root .claude/worktrees -DryRun"),
+        @(0, 'PowerShell', '& .\tools\pruefordner-aufraeumen.ps1 -DryRun -Root D:\x'),
+        @(0, 'Bash', 'powershell -Command "& ''tools/pruefordner-aufraeumen.ps1'' -Root x -DryRun"'),
+        @(0, 'Bash', "$file.tests.ps1"),
+        @(0, 'Bash', "$file.tests.ps1 -Skript tools/pruefordner-aufraeumen.ps1"),
+        @(0, 'Bash', 'cat tools/pruefordner-aufraeumen.ps1'),
+        @(0, 'Bash', 'grep -n DryRun tools/pruefordner-aufraeumen.ps1'),
+        @(0, 'Bash', 'git add tools/pruefordner-aufraeumen.ps1 && git commit -m "docs: pruefordner-aufraeumen.ps1"'),
+        @(0, 'Bash', "gh issue comment 1 --body `"`$(cat <<'EOF'`n$file.ps1 -Root x`nEOF`n)`""),
+        @(0, 'PowerShell', 'Get-Content tools\pruefordner-aufraeumen.ps1 | Select-String DryRun'),
+        @(0, 'Bash', 'powershell -Command "Get-Content tools/pruefordner-aufraeumen.ps1"'))
 } finally {
     $env:USERPROFILE = $oldHome; $env:CLAUDE_PROJECT_DIR = $oldProject
     # A junction goes first: Remove-Item would follow it.
