@@ -42,14 +42,16 @@ Prüfordner gemergter PRs liegen meist im Worktree-Ordner auf D: und machen C: n
 Jede Sitzung bekommt eine eigene Arbeitskopie (Git: *Worktree*), die danach liegen bleibt. `tools/platte-pruefen.ps1` warnt deshalb auch unter 50 GB freiem Platz auf dem Laufwerk des Projekts (`$PlatteProjektWarnungGB` in `tools/platte.lib.ps1`, vorläufig; nur Warnung, keine Sperre).
 
 ```powershell
-python tools/arbeitskopien.py              # fertige Kopien auflisten, ändert nichts (etwa eine Minute)
-python tools/arbeitskopien.py --groessen   # dazu der Platz je Kopie (einige Minuten)
-python tools/arbeitskopien.py --entfernen  # entfernen: Entscheidung des Menschen
+python tools/arbeitskopien.py                       # fertige Kopien auflisten, entfernt nichts (etwa eine Minute)
+python tools/arbeitskopien.py --groessen            # dazu der Platz je Kopie (einige Minuten)
+python tools/arbeitskopien.py --entfernen <Nummer>  # die Liste mit dieser Nummer entfernen, nur mit Freigabe
 ```
 
 **Fertig** ist eine Kopie unter `.claude/` nur, wenn alles zutrifft: ihr Stand liegt in einem Branch, Tag oder auf GitHub; keine geänderten oder unversionierten Dateien; ignoriert sind nur `bin`, `obj`, `__pycache__` und `.claude/settings.local.json`; nicht gesperrt; kein offener Merge oder Rebase; seit 48 Stunden unbenutzt (`--alter`; gezählt ab dem letzten Eintrag in `logs/HEAD` und den Bauordnern). Im Zweifel bleibt sie stehen, etwa bei `tmp/` mit eigenen Bildern.
 
 **Geschützt** sind `codex-*`, `leitung-*` und `spielbar-*`; weitere Namen mit `--schuetzen <Muster>`. `--entfernen` prüft jede Kopie direkt davor noch einmal (auch auf Verknüpfungen), nutzt `git worktree remove` ohne `--force`, behält alle Branches und schreibt Beginn und Ende je Ordner nach `tmp/arbeitskopien.log` im Hauptordner. Prüfskript: `python tools/arbeitskopien.tests.py`.
+
+**Freigabe nur durch den Menschen.** Das Auflisten schreibt die Liste nach `tmp/loesch-listen/<Nummer>.txt` im Hauptordner; die achtstellige Nummer ergibt sich aus ihrem Inhalt. Erst die Nachricht `Entfernen <Nummer>` des Menschen, allein und ohne weiteren Text, gibt genau diese Liste frei: einmal, höchstens 24 Stunden. Ein Hook trägt sie nach `.claude/loesch-freigaben.jsonl` ein, `tools/loesch-sperre.ps1` sieht im Gesprächsverlauf nach, dass sie vom Menschen kommt (wie bei `Abnahme <nr>`). Ohne den Hook gibt es keine Freigabe, dann entfernt das Werkzeug nichts. Eine Kopie, deren Branch oder Commit nicht mehr zur Liste passt, bleibt stehen. Einen Schalter an der Freigabe vorbei gibt es nicht.
 
 ## Die Prüfung
 

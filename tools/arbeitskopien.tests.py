@@ -1,5 +1,6 @@
-"""Pruefung fuer arbeitskopien.py mit einem Wegwerf-Repository unter tmp/t (Issue #1703). Kein Netz, das eigene
-Projekt wird nicht angefasst.
+"""Pruefung fuer arbeitskopien.py und die Freigabe (loesch-sperre.ps1) mit einem Wegwerf-Repository und einem
+erfundenen Benutzerordner mit eigenem Gespraechsverlauf unter tmp/t (Issue #1703). Kein Netz; das eigene Projekt, die
+echten Freigaben und die echten Verlaeufe werden nicht angefasst.
 
 Aufruf: python tools/arbeitskopien.tests.py
 AK_SKRIPT=<Datei> prueft eine andere Fassung des Werkzeugs (Gegenprobe: eine Pruefung in einer Kopie ausbauen,
@@ -7,9 +8,13 @@ ein Fall muss rot werden).
 """
 
 import contextlib
+import datetime
+import hashlib
 import importlib.util
 import io
+import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -27,6 +32,8 @@ ak = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ak)
 
 ALT = "2020-01-01T12:00:00"
+SITZUNG = "11111111-2222-3333-4444-555555555555"
+LIB = Path(_skript).resolve().parent / "loesch-sperre.lib.ps1"
 
 
 def schreibbar_entfernen(pfad):
@@ -88,8 +95,10 @@ class Basis(unittest.TestCase):
         return pfad
 
     def eigener_commit(self, pfad):
-        self.datei(pfad / "neu.txt")
-        self.git("add", "neu.txt", cwd=pfad)
+        # Named after the copy: equal content, message and date would give the same commit in two copies.
+        name = f"neu-{pfad.name}.txt"
+        self.datei(pfad / name)
+        self.git("add", name, cwd=pfad)
         self.git("commit", "-q", "-m", "eigen", cwd=pfad)
 
     def gruende(self, alter=48, schuetzen=()):
@@ -214,7 +223,210 @@ class Pruefungen(Basis):
         self.assertEqual("Verwaltung von git unklar", self.gruende()["agent-eins"])
 
 
-class Entfernen(Basis):
+class MitVerlauf(Basis):
+    """The throwaway repository plus an invented user folder whose transcripts the gate reads."""
+
+    def setUp(self):
+        super().setUp()
+        heim = self.basis / "home"
+        (heim / "AppData" / "Local").mkdir(parents=True)  # else PowerShell puts its cache into the current folder
+        self.verlauf = heim / ".claude" / "projects" / "D--Game" / (SITZUNG + ".jsonl")
+        self.datei(self.verlauf, '{"type":"system"}\n')
+        os.environ["USERPROFILE"] = str(heim)
+        self.freigaben = self.repo / ".claude" / "loesch-freigaben.jsonl"
+        # A release file inside the repository must not make copies or the main folder dirty.
+        self.datei(self.repo / ".git" / "info" / "exclude", ".claude/loesch-freigaben.jsonl\n")
+
+    def liste_schreiben(self, *argumente):
+        code, text = self.lauf(*argumente)
+        self.assertEqual(0, code, text)
+        treffer = re.search(r"Liste ([0-9]{8}) geschrieben", text)
+        self.assertIsNotNone(treffer, text)
+        return treffer.group(1)
+
+    def powershell(self, befehl):
+        lauf = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", befehl],
+                              capture_output=True, timeout=300)
+        return lauf.stdout.decode("utf-8", "replace") + lauf.stderr.decode("utf-8", "replace")
+
+    def eintragen(self, zahl):
+        """What the hook does when the message arrives (the real function)."""
+        return self.powershell(f". '{LIB}'; Add-Release '{zahl}' '{SITZUNG}' '{self.repo}'")
+
+    def nachricht(self, text, art="human", vor_stunden=0.0, anhaengen=True):
+        """The entry the app writes into the transcript."""
+        zeit = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=vor_stunden)
+        zeit = zeit.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+        inhalt = {"role": "user", "content": text}
+        eintrag = {"type": "user", "timestamp": zeit, "origin": {"kind": "human"}, "message": inhalt}
+        if art == "queued":
+            eintrag = {"type": "attachment", "timestamp": zeit,
+                       "attachment": {"type": "queued_command", "prompt": text, "origin": {"kind": "human"}}}
+        elif art in ("agent", "peer", "task-notification"):
+            eintrag["origin"] = {"kind": art}
+        elif art == "ohne Herkunft":
+            del eintrag["origin"]
+        elif art == "Hook-Text":
+            eintrag["isMeta"] = True
+        elif art == "Unterauftrag":
+            eintrag["isSidechain"] = True
+        elif art == "Werkzeug-Antwort":
+            inhalt["content"] = [{"type": "tool_result", "content": text}]
+        alt = self.verlauf.read_text(encoding="utf-8") if anhaengen else '{"type":"system"}\n'
+        self.datei(self.verlauf, alt + json.dumps(eintrag) + "\n")
+
+    def freigeben(self, zahl):
+        """The human sends the message: the hook records it, then the transcript has it."""
+        antwort = self.eintragen(zahl)
+        self.assertIn("recorded: list", antwort)
+        self.nachricht(f"Entfernen {zahl}")
+
+    def von_hand(self, zahl, vor_stunden=0.0):
+        """A record written without the hook."""
+        liste = (self.repo / "tmp" / "loesch-listen" / (zahl + ".txt")).read_bytes()
+        zeit = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=vor_stunden)
+        eintrag = {"nummer": zahl, "sha256": hashlib.sha256(liste).hexdigest(),
+                   "time": zeit.strftime("%Y-%m-%dT%H:%M:%SZ"), "session": SITZUNG, "position": 0}
+        self.datei(self.freigaben, json.dumps(eintrag) + "\n")
+
+    def abgelehnt(self, zahl, grund, *bleiben):
+        code, text = self.lauf("--entfernen", zahl)
+        self.assertEqual(2, code, text)
+        self.assertIn("Abbruch, nichts entfernt", text)
+        self.assertIn(grund, text)
+        for pfad in bleiben:
+            self.assertTrue((pfad / "a.txt").is_file(), pfad)
+
+
+class Freigabe(MitVerlauf):
+    def test_auflisten_schreibt_die_liste_mit_ihrer_nummer(self):
+        fertig = self.kopie("agent-fertig")
+        zahl = self.liste_schreiben()
+        liste = (self.repo / "tmp" / "loesch-listen" / (zahl + ".txt")).read_text(encoding="utf-8")
+        self.assertIn(".claude/worktrees/agent-fertig\trefs/heads/zweig/agent-fertig\t", liste)
+        self.assertEqual(zahl, ak.nummer(liste))
+        self.assertEqual(zahl, self.liste_schreiben())
+        self.kopie("agent-zweite")
+        self.assertNotEqual(zahl, self.liste_schreiben())
+        self.assertTrue(fertig.is_dir())
+        self.assertFalse(self.freigaben.exists())
+
+    def test_ohne_freigabe_wird_nichts_entfernt(self):
+        fertig = self.kopie("agent-fertig")
+        self.abgelehnt("12345678", "Es gibt keine Liste 12345678", fertig)
+        zahl = self.liste_schreiben()
+        self.abgelehnt(zahl, "Es gibt keine Freigabe", fertig)
+        # The human wrote it, but no hook recorded it (the state of main today).
+        self.nachricht(f"Entfernen {zahl}")
+        self.abgelehnt(zahl, "Es gibt keine Freigabe", fertig)
+
+    def test_nur_die_nachricht_des_menschen_allein_gibt_frei(self):
+        fertig = self.kopie("agent-fertig")
+        zahl = self.liste_schreiben()
+        self.eintragen(zahl)
+        satz = f"Entfernen {zahl}"
+        faelle = [("> " + satz, "human"), (satz + " bitte", "human"), ("Bitte " + satz, "human"),
+                  (f"Soll ich `{satz}` schicken?", "human"), (satz + "\nund noch etwas", "human"),
+                  ("Entfernen 87654321", "human"), (f"Abnahme {zahl}", "human"), (satz, "agent"), (satz, "peer"),
+                  (satz, "task-notification"), (satz, "ohne Herkunft"), (satz, "Hook-Text"), (satz, "Unterauftrag"),
+                  (satz, "Werkzeug-Antwort")]
+        for text, art in faelle:
+            with self.subTest(text=text, art=art):
+                self.nachricht(text, art, anhaengen=False)
+                self.abgelehnt(zahl, "keine Nachricht des Menschen", fertig)
+        self.nachricht(f"<system-reminder>x</system-reminder>\n {satz}. ", "queued", anhaengen=False)
+        code, text = self.lauf("--entfernen", zahl)
+        self.assertEqual(0, code, text)
+        self.assertIn("Entfernt: 1 von 1", text)
+        self.assertFalse(fertig.exists())
+
+    def test_eine_freigabe_gilt_einmal(self):
+        fertig = self.kopie("agent-fertig")
+        zahl = self.liste_schreiben()
+        self.freigeben(zahl)
+        self.git("worktree", "lock", str(fertig))
+        code, text = self.lauf("--entfernen", zahl)
+        self.assertEqual(0, code, text)
+        self.assertIn("Entfernt: 0 von 1", text)
+        self.git("worktree", "unlock", str(fertig))
+        self.abgelehnt(zahl, "schon verbraucht", fertig)
+        # A new message of the human releases the same list again.
+        time.sleep(1.1)
+        self.freigeben(zahl)
+        code, text = self.lauf("--entfernen", zahl)
+        self.assertEqual(0, code, text)
+        self.assertFalse(fertig.exists())
+
+    def test_eine_freigabe_gilt_24_stunden(self):
+        fertig = self.kopie("agent-fertig")
+        zahl = self.liste_schreiben()
+        self.von_hand(zahl, vor_stunden=25)
+        self.nachricht(f"Entfernen {zahl}", vor_stunden=25)
+        self.abgelehnt(zahl, "abgelaufen", fertig)
+        # A young record does not make an old message young.
+        self.von_hand(zahl)
+        self.abgelehnt(zahl, "keine Nachricht des Menschen", fertig)
+        self.von_hand(zahl, vor_stunden=23)
+        self.nachricht(f"Entfernen {zahl}", vor_stunden=23, anhaengen=False)
+        code, text = self.lauf("--entfernen", zahl)
+        self.assertEqual(0, code, text)
+        self.assertFalse(fertig.exists())
+
+    def test_eine_geaenderte_liste_ist_nicht_freigegeben(self):
+        fertig, andere = self.kopie("agent-fertig"), self.kopie("agent-andere")
+        self.git("worktree", "lock", str(andere))
+        zahl = self.liste_schreiben()
+        self.freigeben(zahl)
+        liste = self.repo / "tmp" / "loesch-listen" / (zahl + ".txt")
+        vorher = liste.read_bytes()
+        head = self.git("rev-parse", "main")
+        liste.write_bytes(vorher + f".claude/worktrees/agent-andere\trefs/heads/zweig/agent-andere\t{head}\n".encode())
+        self.git("worktree", "unlock", str(andere))
+        self.abgelehnt(zahl, "nach dem Schreiben geändert", fertig, andere)
+        self.assertIn("changed", self.eintragen(zahl))
+        # The state changed: the new list has another number, and the release does not carry over.
+        liste.write_bytes(vorher)
+        neu = self.liste_schreiben()
+        self.assertNotEqual(zahl, neu)
+        self.abgelehnt(neu, "Es gibt keine Freigabe", fertig, andere)
+
+    def test_was_nicht_lesbar_ist_entfernt_nichts(self):
+        fertig = self.kopie("agent-fertig")
+        zahl = self.liste_schreiben()
+        self.freigeben(zahl)
+        verlauf = self.verlauf.read_bytes()
+        self.verlauf.unlink()
+        self.abgelehnt(zahl, "keine Nachricht des Menschen", fertig)
+        self.assertIn("no transcript", self.eintragen(zahl))
+        self.verlauf.write_bytes(verlauf)
+        record = self.freigaben.read_bytes()
+        self.freigaben.write_bytes(record + b'{"verbraucht":\n')
+        self.abgelehnt(zahl, "nicht lesbar", fertig)
+        self.freigaben.write_bytes(record)
+        # A gate that fails, or that does not say yes in so many words, is a no.
+        echt = ak.SPERRE
+        self.addCleanup(setattr, ak, "SPERRE", echt)
+        for name, inhalt in (("fehlt.ps1", None), ("stumm.ps1", "exit 0"),
+                             ("nein.ps1", f"'Loesch-Sperre: {zahl} ist frei.'; exit 1")):
+            with self.subTest(sperre=name):
+                ak.SPERRE = str(self.basis / name)
+                if inhalt:
+                    self.datei(self.basis / name, inhalt)
+                self.abgelehnt(zahl, "Abbruch", fertig)
+
+    def test_auch_der_aufruf_der_funktion_braucht_die_freigabe(self):
+        fertig = self.kopie("agent-fertig")
+        zahl = self.liste_schreiben()
+        with self.assertRaises(ak.Abbruch):
+            ak.entferne(str(self.repo), zahl, (), str(self.repo / "tmp" / "arbeitskopien.log"))
+        self.assertTrue(fertig.is_dir())
+
+    def test_ohne_eintrag_fuer_eine_liste_die_es_nicht_gibt(self):
+        self.assertIn("there is no list", self.eintragen("12345678"))
+        self.assertFalse(self.freigaben.exists())
+
+
+class Entfernen(MitVerlauf):
     def stehen_lassen(self):
         """The four cases of the issue plus a protected one; returns their folders."""
         unversioniert = self.kopie("agent-neu")
@@ -224,6 +436,11 @@ class Entfernen(Basis):
         gesperrt = self.kopie("agent-zu")
         self.git("worktree", "lock", str(gesperrt))
         return [unversioniert, los, gesperrt, self.kopie("agent-frisch", alt=False), self.kopie("leitung-1")]
+
+    def entfernen(self, *mehr):
+        zahl = self.liste_schreiben()
+        self.freigeben(zahl)
+        return self.lauf("--entfernen", zahl, *mehr)
 
     def test_ohne_schalter_wird_nur_gelistet(self):
         fertig = self.kopie("agent-fertig")
@@ -246,10 +463,10 @@ class Entfernen(Basis):
         ak.git = lambda ordner, *args, **rest: befehle.append(args) or echt(ordner, *args, **rest)
         self.addCleanup(setattr, ak, "git", echt)
 
-        code, text = self.lauf("--entfernen")
+        code, text = self.entfernen()
 
         self.assertEqual(0, code, text)
-        self.assertIn("Entfernt: 1, Fehler: 0", text)
+        self.assertIn("Entfernt: 1 von 1, Fehler: 0", text)
         self.assertFalse(fertig.exists())
         for pfad in bleiben:
             self.assertTrue((pfad / "a.txt").is_file(), pfad)
@@ -258,28 +475,44 @@ class Entfernen(Basis):
         self.assertEqual(1, len(entfernen))
         self.assertFalse(any(a in ("--force", "-f") for a in entfernen[0]))
         zeilen = [z.split("\t") for z in self.protokoll().splitlines()]
-        self.assertEqual(["beginnt", "weg"], [z[1] for z in zeilen])
-        self.assertEqual("refs/heads/zweig/agent-fertig", zeilen[0][3])
+        self.assertEqual(["freigabe", "beginnt", "weg"], [z[1] for z in zeilen])
+        self.assertEqual("refs/heads/zweig/agent-fertig", zeilen[1][3])
 
     def test_prueft_direkt_vor_dem_entfernen_noch_einmal(self):
-        spaeter_datei, spaeter_zu, spaeter_los = (self.kopie(n) for n in ("agent-datei", "agent-zu", "agent-los"))
-        umfeld = ak.Umfeld(str(self.repo))
-        fertig, _ = ak.liste(umfeld)
-        self.assertEqual(3, len(fertig))
-        self.datei(spaeter_datei / "tmp" / "bild.png")
-        self.git("worktree", "lock", str(spaeter_zu))
-        self.git("checkout", "-q", "--detach", cwd=spaeter_los)
-        self.eigener_commit(spaeter_los)
+        namen = ("agent-datei", "agent-zu", "agent-los", "agent-commit", "agent-branch")
+        datei, zu, los, commit, zweig = (self.kopie(n) for n in namen)
+        zahl = self.liste_schreiben()
+        self.freigeben(zahl)
+        self.datei(datei / "tmp" / "bild.png")
+        self.git("worktree", "lock", str(zu))
+        self.git("checkout", "-q", "--detach", cwd=los)
+        self.eigener_commit(los)
+        # Still finished, but no longer what was listed.
+        self.eigener_commit(commit)
+        self.git("checkout", "-q", "-b", "anderer", cwd=zweig)
 
-        weg, fehler = ak.entferne(fertig, str(self.repo), 48, (), str(self.repo / "tmp" / "arbeitskopien.log"),
-                                  melde=lambda zeile: None)
+        code, text = self.lauf("--entfernen", zahl)
 
-        self.assertEqual(([], 0), (weg, fehler))
-        for pfad in (spaeter_datei, spaeter_zu, spaeter_los):
+        self.assertEqual(0, code, text)
+        self.assertIn("Entfernt: 0 von 5", text)
+        self.assertEqual(2, text.count("seit der Liste geändert"), text)
+        for pfad in (datei, zu, los, commit, zweig):
             self.assertTrue(pfad.is_dir(), pfad)
         protokoll = self.protokoll()
-        self.assertEqual(3, protokoll.count("\tbleibt\t"))
+        self.assertEqual(5, protokoll.count("\tbleibt\t"))
         self.assertNotIn("beginnt", protokoll)
+
+    def test_das_alter_der_liste_gilt_auch_beim_entfernen(self):
+        frisch = self.kopie("agent-zwei-stunden", alt=False)
+        head = self.git("rev-parse", "main")
+        zeit = int(time.time()) - 2 * 3600
+        (self.repo / ".git" / "worktrees" / "agent-zwei-stunden" / "logs" / "HEAD").write_text(
+            f"{'0' * 40} {head} test <test@test.invalid> {zeit} +0000\tstart\n", encoding="ascii")
+        zahl = self.liste_schreiben("--alter", "1")
+        self.freigeben(zahl)
+        code, text = self.lauf("--entfernen", zahl)
+        self.assertEqual(0, code, text)
+        self.assertFalse(frisch.exists())
 
     def test_eine_verknuepfung_bleibt_und_ihr_ziel_auch(self):
         ziel = self.basis / "wichtig"
@@ -298,19 +531,12 @@ class Entfernen(Basis):
         ak.benutzt_seit = lambda *args: False
         self.addCleanup(setattr, ak, "benutzt_seit", echt)
 
-        code, text = self.lauf("--entfernen")
+        code, text = self.entfernen()
 
         self.assertEqual(0, code, text)
         self.assertIn("enthält eine Verknüpfung", text)
         self.assertTrue(pfad.is_dir())
         self.assertTrue((ziel / "bleibt.txt").is_file())
-
-    def test_hoechstens_begrenzt(self):
-        self.kopie("agent-1"), self.kopie("agent-2")
-        code, text = self.lauf("--entfernen", "--hoechstens", "1")
-        self.assertEqual(0, code, text)
-        self.assertIn("Entfernt: 1,", text)
-        self.assertEqual(1, len(list((self.repo / ".claude" / "worktrees").iterdir())))
 
     def test_ein_fehler_beim_entfernen_wird_gemeldet(self):
         self.kopie("agent-1")
@@ -323,20 +549,21 @@ class Entfernen(Basis):
 
         ak.git = git
         self.addCleanup(setattr, ak, "git", echt)
-        code, text = self.lauf("--entfernen")
+        code, text = self.entfernen()
         self.assertEqual(1, code)
-        self.assertIn("Entfernt: 0, Fehler: 1", text)
+        self.assertIn("Entfernt: 0 von 1, Fehler: 1", text)
         self.assertIn("FEHLER", self.protokoll())
 
-    def test_nur_zahlen_nennt_keine_namen_und_pfade(self):
+    def test_nur_zahlen_nennt_keine_namen_und_pfade_und_schreibt_keine_liste(self):
         self.kopie("agent-geheim")
         self.datei(self.kopie("agent-offen") / "notiz.txt")
         code, text = self.lauf("--nur-zahlen", "--groessen")
         self.assertEqual(0, code)
         self.assertIn("Fertige Arbeitskopien: 1 ", text)
         self.assertIn("Platz der fertigen Arbeitskopien: 0,0 GB", text)
-        for wort in ("geheim", "offen", "zweig", "repo", str(self.basis)):
+        for wort in ("geheim", "offen", "zweig", "repo", "Liste", str(self.basis)):
             self.assertNotIn(wort, text)
+        self.assertFalse((self.repo / "tmp" / "loesch-listen").exists())
 
     def test_groesse_zaehlt_die_bytes(self):
         pfad = self.kopie("agent-dick")
@@ -346,7 +573,8 @@ class Entfernen(Basis):
         self.assertEqual(vorher + 5000, ak.groesse(str(pfad)))
 
     def test_falsche_aufrufe(self):
-        for argumente in (["--alter", "0"], ["--alter", "nan"], ["--hoechstens", "0"]):
+        for argumente in (["--alter", "0"], ["--alter", "nan"], ["--entfernen"], ["--entfernen", "123"],
+                          ["--entfernen", "1234567a"], ["--schuetzen", "a\tb"]):
             with self.assertRaises(SystemExit, msg=argumente), contextlib.redirect_stderr(io.StringIO()):
                 ak.aufruf(argumente)
         aus = io.StringIO()

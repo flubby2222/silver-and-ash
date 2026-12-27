@@ -1,27 +1,32 @@
-"""Lists finished working copies (git worktrees) that hold nothing of their own, and removes them only when told
-(issue #1703). Without --entfernen nothing on disk is changed.
+"""Lists finished working copies (git worktrees) that hold nothing of their own, and removes them only when the human
+released that list (issue #1703).
 
     python tools/arbeitskopien.py                 nur auflisten (etwa eine Minute bei 400 Kopien)
     python tools/arbeitskopien.py --groessen      dazu den Platz je fertiger Kopie messen
     python tools/arbeitskopien.py --nur-zahlen    nur Zahlen, ohne Namen und Pfade (fuer das QC-Protokoll)
-    python tools/arbeitskopien.py --entfernen     fertige Kopien entfernen: Entscheidung des Menschen
+    python tools/arbeitskopien.py --entfernen N   die Kopien der Liste N entfernen, nur mit Freigabe des Menschen
+
+The list is written to tmp/loesch-listen/N.txt of the main folder; N follows from its content. Only the message
+'Entfernen N' of the human releases it (tools/loesch-sperre.ps1: once, 24 hours). There is no switch around that.
 
     --alter STUNDEN      so lange muss eine Kopie unbenutzt sein (Vorgabe 48, mindestens 1)
     --schuetzen MUSTER   weiterer geschuetzter Ordnername (mehrfach), etwa --schuetzen "grafik-*"
-    --hoechstens N       hoechstens N Kopien entfernen
     --protokoll DATEI    Protokoll des Entfernens (Vorgabe: tmp/arbeitskopien.log im Hauptordner)
     --repo ORDNER        anderes Repository (Vorgabe: das dieses Skripts)
 
 A copy is finished only if every check in check() passes; in doubt it stays. Right before removing, each copy is
-checked again. Removal is 'git worktree remove' without --force, so all branches stay.
-Exit 0 = done, 1 = at least one copy could not be removed, 2 = bad call or no repository.
+checked again, and one whose branch or commit differs from the list stays. Removal is 'git worktree remove' without
+--force, so all branches stay.
+Exit 0 = done, 1 = at least one copy could not be removed, 2 = bad call, no repository or no release.
 Test: python tools/arbeitskopien.tests.py
 """
 
 import argparse
 import datetime
 import fnmatch
+import hashlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -41,6 +46,10 @@ BAU_TIEFE = 3
 # A merge, rebase or the like that has not ended: its state lies in the git folder of the copy only.
 VORGAENGE = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG", "rebase-merge", "rebase-apply", "sequencer")
 FAEDEN = 8
+# Where the lists lie, below the main folder.
+LISTEN = ("tmp", "loesch-listen")
+# The gate that knows whether the human released a list; it lies next to this script and cannot be chosen.
+SPERRE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "loesch-sperre.ps1")
 
 
 class GitFehler(Exception):
@@ -296,8 +305,73 @@ def vor_dem_entfernen(pfad, umfeld_neu):
     return treffer[0], None
 
 
-def entferne(fertig, repo, alter_stunden, schuetzen, protokoll, melde=print):
-    """Removes the copies one by one. Returns (removed paths, failed count)."""
+def nummer(text):
+    """The number of a list, from its content; the same as Get-ListNumber in tools/loesch-sperre.lib.ps1."""
+    return str(int(hashlib.sha256(text.encode("utf-8")).hexdigest()[:12], 16) % 90_000_000 + 10_000_000)
+
+
+def listenpfad(haupt, zahl):
+    return os.path.join(haupt, *LISTEN, zahl + ".txt")
+
+
+def relativ(pfad, haupt):
+    return os.path.relpath(pfad, haupt).replace(os.sep, "/")
+
+
+def schreibe_liste(umfeld, fertig, alter_stunden, schuetzen):
+    """Writes the list of the finished copies with what it was made with; returns its number."""
+    zeilen = sorted("\t".join((relativ(k["worktree"], umfeld.haupt), k.get("branch", "-"), k["HEAD"])) for k in fertig)
+    text = "\n".join([f"alter\t{alter_stunden:g}", *(f"schuetzen\t{m}" for m in schuetzen), *zeilen]) + "\n"
+    zahl = nummer(text)
+    pfad = listenpfad(umfeld.haupt, zahl)
+    os.makedirs(os.path.dirname(pfad), exist_ok=True)
+    with open(pfad, "wb") as datei:
+        datei.write(text.encode("utf-8"))
+    return zahl
+
+
+class Abbruch(Exception):
+    """Nothing is removed."""
+
+
+def lies_liste(haupt, zahl):
+    """(age in hours, extra protected patterns, entries) of list zahl; only if its content still gives that number."""
+    try:
+        with open(listenpfad(haupt, zahl), "rb") as datei:
+            text = datei.read().decode("utf-8")
+    except (OSError, UnicodeError) as fehler:
+        raise Abbruch(f"Es gibt keine Liste {zahl}. Erst auflisten.") from fehler
+    if nummer(text) != zahl:
+        raise Abbruch(f"Die Liste {zahl} wurde nach dem Schreiben geändert.")
+    felder = [zeile.split("\t") for zeile in text.split("\n") if zeile]
+    alter = float(felder[0][1])
+    if not alter >= 1:
+        raise Abbruch("Die Liste nennt ein Alter unter einer Stunde.")
+    schuetzen = [f[1] for f in felder[1:] if f[0] == "schuetzen"]
+    return alter, schuetzen, [tuple(f) for f in felder[1:] if len(f) == 3]
+
+
+def verbrauche_freigabe(haupt, zahl):
+    """Asks the gate; it accepts a release of the human once. Raises Abbruch unless the answer is clearly yes."""
+    powershell = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0",
+                              "powershell.exe")
+    befehl = [powershell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", SPERRE, "-Nummer", zahl,
+              "-Repository", haupt]
+    try:
+        lauf = subprocess.run(befehl, capture_output=True, timeout=600)
+    except (OSError, subprocess.TimeoutExpired) as fehler:
+        raise Abbruch(f"Die Freigabe ist nicht prüfbar ({type(fehler).__name__}).") from fehler
+    antwort = lauf.stdout.decode("utf-8", "replace").strip()
+    # Exit code 0 alone is not enough: a script that broke off can have it too.
+    if lauf.returncode != 0 or f"Loesch-Sperre: {zahl} ist frei." not in antwort.splitlines():
+        raise Abbruch(antwort[:400] or "Die Freigabe ist nicht prüfbar (keine Antwort).")
+
+
+def entferne(repo, zahl, schuetzen, protokoll, melde=print):
+    """Removes the copies of list zahl one by one, after the gate accepted the release of the human for it.
+    Returns (removed paths, failed count, entries of the list). This is the only place that removes."""
+    haupt = worktrees(repo)[0]["worktree"]
+    alter_stunden, gelistet, eintraege = lies_liste(haupt, zahl)
     os.makedirs(os.path.dirname(os.path.abspath(protokoll)), exist_ok=True)
     weg, fehler = [], 0
     with open(protokoll, "a", encoding="utf-8", newline="\n") as datei:
@@ -306,29 +380,33 @@ def entferne(fertig, repo, alter_stunden, schuetzen, protokoll, melde=print):
             datei.write("\t".join((datetime.datetime.now().isoformat(timespec="seconds"), *felder)) + "\n")
             datei.flush()
 
-        for kandidat in fertig:
-            pfad = kandidat["worktree"]
+        verbrauche_freigabe(haupt, zahl)
+        notiere("freigabe", zahl, f"{len(eintraege)} Kopien")
+        for ordner, branch, head in eintraege:
+            pfad = os.path.join(haupt, *ordner.split("/"))
             try:
-                umfeld = Umfeld(repo, alter_stunden, schuetzen)
+                umfeld = Umfeld(repo, alter_stunden, [*gelistet, *schuetzen])
                 kopie, grund = vor_dem_entfernen(pfad, umfeld)
             except GitFehler as ausnahme:
                 kopie, grund = None, f"nicht prüfbar ({ausnahme})"
+            if not grund and (kopie.get("branch", "-"), kopie["HEAD"]) != (branch, head):
+                grund = "seit der Liste geändert (Branch oder Commit)"
             if grund:
-                notiere("bleibt", pfad, grund)
-                melde(f"bleibt    {pfad}  {grund}")
+                notiere("bleibt", ordner, grund)
+                melde(f"bleibt    {ordner}  {grund}")
                 continue
-            notiere("beginnt", pfad, kopie.get("branch", "ohne Branch"), kopie["HEAD"])
+            notiere("beginnt", ordner, branch, head)
             try:
-                git(umfeld.haupt, "worktree", "remove", pfad, timeout=900)
+                git(umfeld.haupt, "worktree", "remove", kopie["worktree"], timeout=900)
             except GitFehler as ausnahme:
                 fehler += 1
-                notiere("FEHLER", pfad, " ".join(str(ausnahme).split()))
-                melde(f"Fehler    {pfad}  {ausnahme}")
+                notiere("FEHLER", ordner, " ".join(str(ausnahme).split()))
+                melde(f"Fehler    {ordner}  {ausnahme}")
                 continue
-            notiere("weg", pfad)
-            melde(f"entfernt  {pfad}")
-            weg.append(pfad)
-    return weg, fehler
+            notiere("weg", ordner)
+            melde(f"entfernt  {ordner}")
+            weg.append(ordner)
+    return weg, fehler, len(eintraege)
 
 
 def gb(bytes_):
@@ -351,7 +429,7 @@ def bericht(umfeld, fertig, bleiben, alter_stunden, groessen, nur_zahlen):
             zuletzt = verwaltung and letzter_eintrag(verwaltung)
             tag = datetime.datetime.fromtimestamp(zuletzt).strftime("%Y-%m-%d %H:%M") if zuletzt else "?"
             platz = f"{gb(bytes_):>9}  " if bytes_ is not None else ""
-            ordner = os.path.relpath(kopie["worktree"], umfeld.haupt).replace(os.sep, "/")
+            ordner = relativ(kopie["worktree"], umfeld.haupt)
             branch = kopie.get("branch", "").replace("refs/heads/", "") or "ohne Branch"
             zeilen.append(f"  {tag}  {platz}{ordner}  {branch}")
     zeilen.append(f"Bleiben stehen: {sum(bleiben.values())}")
@@ -366,20 +444,21 @@ def bericht(umfeld, fertig, bleiben, alter_stunden, groessen, nur_zahlen):
 
 def aufruf(argumente):
     parser = argparse.ArgumentParser(description="Fertige Arbeitskopien auflisten und auf Wunsch entfernen (#1703).")
-    parser.add_argument("--entfernen", action="store_true", help="fertige Kopien entfernen (sonst nur auflisten)")
+    parser.add_argument("--entfernen", metavar="NUMMER", help="Liste NUMMER entfernen, nur mit Freigabe des Menschen")
     parser.add_argument("--alter", type=float, default=ALTER_STUNDEN, help="Stunden unbenutzt (Vorgabe 48)")
     parser.add_argument("--schuetzen", action="append", default=[], help="weiterer geschuetzter Ordnername (Muster)")
     parser.add_argument("--groessen", action="store_true", help="Platz je fertiger Kopie messen")
     parser.add_argument("--nur-zahlen", action="store_true", help="keine Namen und Pfade ausgeben")
-    parser.add_argument("--hoechstens", type=int, help="hoechstens so viele entfernen")
     parser.add_argument("--protokoll", help="Protokoll des Entfernens")
     parser.add_argument("--repo", default=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     args = parser.parse_args(argumente)
     # 'not >=' also refuses 'nan', which would make every copy look unused.
     if not args.alter >= 1:
         parser.error("--alter muss mindestens 1 sein")
-    if args.hoechstens is not None and args.hoechstens < 1:
-        parser.error("--hoechstens muss mindestens 1 sein")
+    if args.entfernen is not None and not re.fullmatch("[0-9]{8}", args.entfernen):
+        parser.error("--entfernen braucht die achtstellige Nummer einer Liste")
+    if any(c in muster for muster in args.schuetzen for c in "\t\r\n"):
+        parser.error("--schuetzen: keine Tabulatoren oder Zeilenumbrueche")
     return args
 
 
@@ -390,22 +469,34 @@ def main(argumente=None):
     except AttributeError:
         pass
     try:
-        umfeld = Umfeld(args.repo, args.alter, args.schuetzen)
-        fertig, bleiben = liste(umfeld)
-    except GitFehler as fehler:
-        print(f"Abbruch: {fehler}")
+        if args.entfernen is None:
+            return auflisten(args)
+        protokoll = args.protokoll or os.path.join(worktrees(args.repo)[0]["worktree"], "tmp", "arbeitskopien.log")
+        melde = (lambda zeile: None) if args.nur_zahlen else (lambda zeile: print(zeile, flush=True))
+        weg, fehler, gelistet = entferne(args.repo, args.entfernen, args.schuetzen, protokoll, melde)
+    except (GitFehler, Abbruch) as ausnahme:
+        print(f"Abbruch, nichts entfernt: {ausnahme}")
         return 2
-    print("\n".join(bericht(umfeld, fertig, bleiben, args.alter, args.groessen, args.nur_zahlen)))
-    if not args.entfernen:
-        print("Nichts entfernt. Entfernen ist eine Entscheidung des Menschen: --entfernen")
-        return 0
-    protokoll = args.protokoll or os.path.join(umfeld.haupt, "tmp", "arbeitskopien.log")
-    melde = (lambda zeile: None) if args.nur_zahlen else (lambda zeile: print(zeile, flush=True))
-    weg, fehler = entferne(fertig[:args.hoechstens], args.repo, args.alter, args.schuetzen, protokoll, melde)
-    print(f"Entfernt: {len(weg)}, Fehler: {fehler}. Alle Branches sind erhalten.")
+    print(f"Entfernt: {len(weg)} von {gelistet}, Fehler: {fehler}. Alle Branches sind erhalten.")
     if not args.nur_zahlen:
         print(f"Protokoll: {protokoll}")
     return 1 if fehler else 0
+
+
+def auflisten(args):
+    umfeld = Umfeld(args.repo, args.alter, args.schuetzen)
+    fertig, bleiben = liste(umfeld)
+    print("\n".join(bericht(umfeld, fertig, bleiben, args.alter, args.groessen, args.nur_zahlen)))
+    print("Nichts entfernt.")
+    if fertig and not args.nur_zahlen:
+        try:
+            zahl = schreibe_liste(umfeld, fertig, args.alter, args.schuetzen)
+        except OSError as fehler:
+            print(f"Keine Liste geschrieben ({type(fehler).__name__}).")
+            return 2
+        print(f"Liste {zahl} geschrieben. Entfernen gibt nur der Mensch frei, mit einer Nachricht im Chat, "
+              f"die nur aus dem Wort Entfernen und der Nummer {zahl} besteht.")
+    return 0
 
 
 if __name__ == "__main__":
