@@ -2,7 +2,7 @@
 
 Zu Issue [#1055](https://github.com/flubby2222/silver-and-ash/issues/1055), Entscheidung des Menschen vom 2026-12-08 in [#968](https://github.com/flubby2222/silver-and-ash/issues/968) („Direkt umstellen“). Die Umstellung, den Tarif und alle Einstellungen macht nur der Mensch. Diese Seite ist die Schritt-Liste dafür und die Entscheidungsvorlage zum Merge-Ablauf.
 
-**Termin:** Umstellung am **04.01.2027**, Vorbereitung bis 03.01.2027 (verlegt am 21.12. auf den 27.12.2026, Kommentare in #968 und #1055, und am 27.12.2026 durch den Menschen auf den 04.01.2027).
+**Termin:** Umstellung am **04.01.2027**, Vorbereitung bis 03.01.2027 (verlegt am 21.12. auf den 27.12.2026, Kommentare in #968 und #1055, und am 27.12.2026 durch den Menschen auf den 04.01.2027). Am selben Tag ist die Steamworks-Anmeldung geplant ([#1053](https://github.com/flubby2222/silver-and-ash/issues/1053)); **die Umstellung kommt davor**.
 
 **Stand der Recherche: 2026-12-19**, Verfügbarkeit von Rulesets, geschützten Branches und Auto-Merge nachgelesen am 2026-12-22. Das Repository gehört einem persönlichen Konto (Typ *User*), keiner Organisation. Zu jeder Aussage steht die Quelle; **„nicht belegt“** heißt: auf keiner gelesenen GitHub-Seite zu finden, vor dem 04.01.2027 selbst prüfen oder bei GitHub nachsehen.
 

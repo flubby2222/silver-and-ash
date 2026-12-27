@@ -3,13 +3,24 @@
     python tools/fight-table.py full.txt [...]        runs up to Gorm (fight --seeds): per weapon wins, mean time, mean damage
     python tools/fight-table.py rooms.txt [...]       room comparison (fight --room all): combat rooms together, Gorm alone
 
+The files may be UTF-8 or UTF-16 (what ">" of Windows PowerShell 5.1 writes). A file without a single run or room
+line ends the tool with an error.
+
 A developer tool, not part of the game: it only reads the files and prints.
 """
+import codecs
 import collections
 import re
 import sys
 
 RUN = re.compile(r"^seed \d+ (\w+): (\w+) after (\d+):([\d.]+) .*last damage ([^|]+?) \| damage taken (\d+)")
+
+
+def read_lines(path):
+    with open(path, "rb") as file:
+        raw = file.read()
+    utf16 = raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE))
+    return raw.decode("utf-16" if utf16 else "utf-8-sig", errors="replace").splitlines()
 
 
 def full_runs(lines):
@@ -20,7 +31,7 @@ def full_runs(lines):
             weapon, end, minutes, seconds, last, damage = match.groups()
             runs[weapon].append((end == "WON", int(minutes) * 60 + float(seconds), int(damage), last))
     if not runs:
-        return
+        return False
     print("| weapon | wins | time s | damage taken | lost to |")
     print("|---|---|---|---|---|")
     for weapon, results in runs.items():
@@ -30,6 +41,7 @@ def full_runs(lines):
         damage = sum(taken for _, _, taken, _ in results) / count
         lost = ", ".join(last for won, _, _, last in results if not won) or "-"
         print(f"| {weapon} | {wins}/{count} | {time:.0f} | {damage:.0f} | {lost} |")
+    return True
 
 
 def rooms(lines):
@@ -49,20 +61,25 @@ def rooms(lines):
         total[3] += 0.0 if cells[5] == "-" else float(cells[5]) * cleared
         total[4] += float(cells[6]) * fought
     if not totals:
-        return
+        return False
     print("| rooms | way | reaction s | fights | cleared | deaths | time s | damage taken |")
     print("|---|---|---|---|---|---|---|---|")
     for (kind, way, reaction), (survived, fought, cleared, seconds, damage) in sorted(totals.items()):
         time = f"{seconds / cleared:.1f}" if cleared else "-"
         print(f"| {kind} | {way} | {reaction} | {fought} | {cleared} | {fought - survived} | {time} | {damage / fought:.0f} |")
+    return True
 
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         sys.exit(__doc__)
+    empty = []
     for path in sys.argv[1:]:
-        with open(path, encoding="utf-8", errors="replace") as file:
-            text = file.read().splitlines()
+        text = read_lines(path)
         print(f"## {path}")
-        full_runs(text)
-        rooms(text)
+        found_runs = full_runs(text)
+        found_rooms = rooms(text)
+        if not (found_runs or found_rooms):
+            empty.append(path)
+    if empty:
+        sys.exit(f"no run or room line in: {', '.join(empty)}")
