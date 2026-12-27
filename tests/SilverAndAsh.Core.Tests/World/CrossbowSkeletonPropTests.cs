@@ -72,9 +72,9 @@ public class CrossbowSkeletonPropTests
             $"Seed {skeleton.Generated.Seed}: props shut in the skeleton at {skeleton.Position}."));
     }
 
-    // From the two floor cells farthest from the doorway, where the player stands: a crate stops a bolt, so it has to go
-    // to where one gets past. Where it never hits without the props either, they are not to blame - in no combat room, the
-    // only rooms it stands in.
+    // From the two floor cells farthest from the doorway, where the player stands. Its bolt flies above nearly every prop,
+    // so this is about the way there. Where it never hits without the props either, they are not to blame - in no combat
+    // room, the only rooms it stands in.
     [Theory]
     [MemberData(nameof(Furnished))]
     public void It_hits_the_player_in_the_doorway_past_the_props(string name)
