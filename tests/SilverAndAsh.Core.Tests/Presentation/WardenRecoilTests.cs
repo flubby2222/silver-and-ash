@@ -598,12 +598,14 @@ public class WardenRecoilTests
     {
         var parts = CryptWardenLook.Parts.Select(part => part.Name).ToList();
         var (head, eyes) = (parts.IndexOf(CryptWardenLook.Head), parts.IndexOf(CryptWardenLook.Eyes));
-        Assert.True(Vector3.Distance(InHead(play.Shown), InHead(play.Unhit)) < 0.001f, "The eyes left the head.");
+        var (shown, unhit) = (InHead(play.Shown), InHead(play.Unhit));
+        var apart = WardenRecoilPlay.Corners[eyes].Max(corner => Vector3.Distance(Vector3.Transform(corner, shown), Vector3.Transform(corner, unhit)));
+        Assert.True(apart < 0.001f, $"The eyes left the head by {apart} m.");
 
-        Vector3 InHead(Matrix4x4[] frames)
+        Matrix4x4 InHead(Matrix4x4[] frames)
         {
             Assert.True(Matrix4x4.Invert(frames[head], out var back));
-            return (frames[eyes] * back).Translation;
+            return frames[eyes] * back;
         }
     }
 
