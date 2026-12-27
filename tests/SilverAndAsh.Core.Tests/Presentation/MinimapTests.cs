@@ -406,7 +406,7 @@ public class MinimapTests
     {
         var place = PlaceIn(width, height);
         MapDoorMark[] marks = [MapDoorMark.Padlock, MapDoorMark.Skull, MapDoorMark.None]; // None: a teleporter
-        MinimapData With(float yaw, Vector2 at, MapDoorMark? mark)
+        static MinimapData With(float yaw, Vector2 at, MapDoorMark? mark)
         {
             // The door's cell lies far off: only its sign shows, not the square under it.
             MinimapDoor[] doors = mark is MapDoorMark.Padlock or MapDoorMark.Skull
