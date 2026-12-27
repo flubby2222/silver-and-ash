@@ -83,6 +83,9 @@ public sealed class Ghoul : IEnemy
 
     public int Id { get; }
 
+    /// <summary>The world's searches for ways that fit a body, which its enemies share and take turns at (issue #1510).</summary>
+    internal FittedWaySearches FittedWays { set => _steering.FittedWays = value; }
+
     /// <summary>Centre of its feet in world coordinates.</summary>
     public Vector3 Position { get; private set; }
 

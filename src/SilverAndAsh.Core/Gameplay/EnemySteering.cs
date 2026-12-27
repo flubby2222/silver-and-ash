@@ -67,6 +67,7 @@ internal sealed class EnemySteering
     private bool _followsFittedWay;
     private Vector3 _fittedFor;
     private int _unfittedTicksLeft;
+    private bool _waitsForFittedWay;
 
     /// <summary>
     /// Steering for a body of <paramref name="radius"/> and <paramref name="height"/> that falls with
@@ -84,6 +85,9 @@ internal sealed class EnemySteering
         _stepHeight = stepHeight;
         _near = near ?? radius + BodySizes.Player.Radius + 0.1f;
     }
+
+    /// <summary>Its searches for ways that fit its body. A world lets all its enemies share theirs and take turns.</summary>
+    public FittedWaySearches FittedWays { get; set; } = new();
 
     /// <summary>The waypoints still ahead on the way last searched (empty while it goes straight or knows no way).</summary>
     public IReadOnlyList<Vector3> Waypoints => _waypoints;
@@ -275,7 +279,7 @@ internal sealed class EnemySteering
         var goal = Level.ToGrid(target.X, target.Z);
         var followedFittedWay = _followsFittedWay;
         var isNew = (--_repathTicksLeft <= 0 || goal != _pathGoal || _waypoints.Count == 0)
-            && !HoldsFittedWay(ways, level, position, target, goal);
+            && !KeepsFittedWay(ways, level, position, target, goal);
         if (isNew)
         {
             var path = Pathfinder.FindPath(ways, Level.ToGrid(position.X, position.Z), goal, _stepHeight);
@@ -294,9 +298,9 @@ internal sealed class EnemySteering
         if (!_followsFittedWay)
         {
             ColumnDetour.SkipUnreachable(_waypoints, level, _radius);
-            if (isNew)
+            if (isNew || _waitsForFittedWay)
             {
-                FitWay(ways, level, position, target, followedFittedWay);
+                FitWay(ways, level, position, target, followedFittedWay || _waitsForFittedWay);
             }
         }
 
@@ -320,13 +324,18 @@ internal sealed class EnemySteering
 
     // A fitted way holds until its end, for the same target place, as long as it is free from here (pushed aside, or a prop
     // gone, it is searched anew). Searched as often as the one over the cells, the two would take turns: inside a gap the
-    // grid search sees the next cell again, and the way round the props leads back out.
-    private bool HoldsFittedWay(Level ways, Level level, Vector3 position, Vector3 target, (int X, int Z) goal)
+    // grid search sees the next cell again, and the way round the props leads back out. And if no search is left in this tick
+    // for a target that has moved on, it follows the old way until one is.
+    private bool KeepsFittedWay(Level ways, Level level, Vector3 position, Vector3 target, (int X, int Z) goal)
     {
-        if (!_followsFittedWay || _waypoints.Count == 0 || goal != _pathGoal || FlatDistance(target, _fittedFor) > FittedTargetMoved
-            || !FittedWay.IsFree(GroundOf(ways, level), position, _waypoints[0]))
+        if (!_followsFittedWay || _waypoints.Count == 0 || !FittedWay.IsFree(GroundOf(ways, level), position, _waypoints[0]))
         {
             return false;
+        }
+
+        if (goal != _pathGoal || FlatDistance(target, _fittedFor) > FittedTargetMoved)
+        {
+            return !FittedWays.IsOneLeft;
         }
 
         _repathTicksLeft = _repathTicks;
@@ -334,19 +343,27 @@ internal sealed class EnemySteering
     }
 
     // Puts a way that fits the body in the place of the one just searched, if that leads into a prop or through one next -
-    // or if it was on such a way before: it leaves that only where the straight way is free (NextPoint) or at its end. To
-    // the target, or if that is too far, to the farthest place on the way just searched where it can stand.
-    private void FitWay(Level ways, Level level, Vector3 position, Vector3 target, bool followedOne)
+    // or if it was on such a way before, or waits for one (needsOne): it leaves that only where the straight way is free
+    // (NextPoint) or at its end. To the target, or if that is too far, to the farthest place on the way just searched where
+    // it can stand. If no search is left in this tick, it follows the one just searched and asks again in the next.
+    private void FitWay(Level ways, Level level, Vector3 position, Vector3 target, bool needsOne)
     {
+        _waitsForFittedWay = false;
         if (_unfittedTicksLeft > 0 || _waypoints.Count == 0 || level.Props.Count == 0 || float.IsPositiveInfinity(_stepHeight))
         {
             return;
         }
 
         var ground = GroundOf(ways, level);
-        if (!followedOne && !ground.IsKeptFrom(_waypoints[0], WaypointReached)
+        if (!needsOne && !ground.IsKeptFrom(_waypoints[0], WaypointReached)
             && !ground.IsLedThroughProp(position, _waypoints[0], WaypointReached))
         {
+            return;
+        }
+
+        if (!FittedWays.IsOneLeft)
+        {
+            _waitsForFittedWay = true;
             return;
         }
 
@@ -361,7 +378,7 @@ internal sealed class EnemySteering
             (to, near) = (place, WaypointReached);
         }
 
-        if (FittedWay.Find(ground, position, to, near) is not { } way)
+        if (FittedWays.Find(ground, position, to, near) is not { } way)
         {
             _unfittedTicksLeft = SearchesWithoutFittedWay * _repathTicks;
             return;
@@ -451,6 +468,7 @@ internal sealed class EnemySteering
     {
         _waypoints.Clear();
         _followsFittedWay = false;
+        _waitsForFittedWay = false;
     }
 
     /// <summary>
