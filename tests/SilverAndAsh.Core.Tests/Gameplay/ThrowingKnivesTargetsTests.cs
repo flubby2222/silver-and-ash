@@ -150,8 +150,11 @@ public class ThrowingKnivesTargetsTests
     public void A_throw_is_over_before_the_knives_are_ready_again()
     {
         Assert.True(
-            ThrowingKnivesPose.ThrowTicks <= CooldownTicks,
-            $"The throw takes {ThrowingKnivesPose.ThrowTicks} ticks, the cooldown is {CooldownTicks}: the next throw would start in the middle of it.");
+            KnifeHandMotion.WaitTicks <= CooldownTicks,
+            $"The throw takes {KnifeHandMotion.WaitTicks} ticks, the cooldown is {CooldownTicks}: the throw would be shown faster than it was made.");
+
+        // The throw is read at the wait (issue #1459): ready again, the hand is at rest with the next knife.
+        Assert.Equal(KnifeHandMotion.Rest, KnifeHandMotion.Posture(2, KnifeHandMotion.TickOf(1f, thrown: true), 0f, 0f));
     }
 
     [Fact]

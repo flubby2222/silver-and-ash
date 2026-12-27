@@ -39,9 +39,10 @@ public readonly record struct TrailPiece(Vector3 From, Vector3 To, byte Opacity)
 /// <summary>
 /// Where a flying thing is drawn between two ticks: its <paramref name="Point"/> on its way, the
 /// <paramref name="Direction"/> it flies there (length 1) and the metres of this tick's way it has
-/// <paramref name="StillToFly"/> from there.
+/// <paramref name="StillToFly"/> from there. <paramref name="Beside"/> is how much of the run out of the hand is still
+/// ahead of it (<see cref="TrailLook.Hand"/>): 1 at its start, 0 where the run has reached the real line.
 /// </summary>
-public readonly record struct TrailHead(Vector3 Point, Vector3 Direction, float StillToFly);
+public readonly record struct TrailHead(Vector3 Point, Vector3 Direction, float StillToFly, float Beside = 0f);
 
 /// <summary>A point the way of the flying thing <paramref name="Id"/> ran over in this tick: where it glanced off or where it ended.</summary>
 public readonly record struct TrailTurn(int Id, Vector3 Point);
@@ -57,9 +58,9 @@ public readonly record struct TrailTurn(int Id, Vector3 Point);
 /// </summary>
 public static class FlightTrail
 {
-    /// <summary>The throwing knife: a pale, narrow band, 4 m long (issue #844: it was 2 m; the one place the length stands), out of the right hand.</summary>
+    /// <summary>The throwing knife: a pale, narrow band, 4 m long (issue #844: it was 2 m; the one place the length stands). It begins in the picture where the hand holds the knife (issue #1459, <see cref="KnifeHandPose.HeldAtRest"/>, tested).</summary>
     public static readonly TrailLook Knife = new(
-        Length: 4f, Width: 0.04f, Behind: 0.12f, Clear: 0.8f, Hand: new Vector2(0.16f, 0.14f), Converge: 6f,
+        Length: 4f, Width: 0.04f, Behind: 0.12f, Clear: 0.8f, Hand: new Vector2(0.206f, 0.054f), Converge: 6f,
         Red: 232, Green: 236, Blue: 244, Opacity: [150, 95, 50]);
 
     /// <summary>The blood bolt of a bat: the same band in dark red, shorter, since the bolt is slower.</summary>
@@ -401,7 +402,7 @@ public sealed class FlightTrails(TrailLook look, Func<GameEvent, TrailTurn?> tur
 
         var head = way.LeadAt(alpha);
         return FlightTrail.DirectionAt(way.Points, head) is { } direction
-            ? new TrailHead(FlightTrail.PointAt(way.Points, head) + way.BesideAt(head), way.Drawn(direction, head), way.Length - head)
+            ? new TrailHead(FlightTrail.PointAt(way.Points, head) + way.BesideAt(head), way.Drawn(direction, head), way.Length - head, way.ShareAt(head))
             : null;
     }
 
@@ -520,7 +521,8 @@ public sealed class FlightTrails(TrailLook look, Func<GameEvent, TrailTurn?> tur
             return ofWay;
         }
 
-        private float ShareAt(float lead)
+        /// <summary>The share of the offset at the hand that is left at <paramref name="lead"/> metres: 1 at 0, 0 behind the run.</summary>
+        public float ShareAt(float lead)
         {
             lead = MathF.Max(lead, 0f);
             for (var i = 1; i < _run.Count; i++)
