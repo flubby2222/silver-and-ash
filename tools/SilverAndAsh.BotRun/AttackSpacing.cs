@@ -9,9 +9,9 @@ namespace SilverAndAsh.BotRun;
 /// How far apart the attacks on a player land (issue #1403), and how long an enemy waits for its own: measured from the
 /// events and the places of one fight, not from the rule that keeps them apart. An attack lands in the tick in which it
 /// hits a player who stood still since it left the enemy; one that was dodged counts as well, one that was broken off
-/// before does not. Gorm fights alone and is left out.
+/// before does not. Gorm fights alone and is left out. Public for <c>tools/attack-spacing.cs</c>.
 /// </summary>
-internal sealed class AttackSpacing : IEquatable<AttackSpacing>
+public sealed class AttackSpacing : IEquatable<AttackSpacing>
 {
     private static readonly float SecondsPerTick = 1f / SimulationClock.TicksPerSecond;
 
@@ -33,6 +33,7 @@ internal sealed class AttackSpacing : IEquatable<AttackSpacing>
         _bat = balance.Bat;
         _bolt = balance.BloodBolt;
         _ghoulReach = balance.Ghoul.AttackReach;
+        // A spit is due when the pause since the last one is over but for the glow.
         _batPause = SimulationClock.SecondsToTicks(_bat.SpitInterval) - SimulationClock.SecondsToTicks(_bat.SpitWindUpTime);
     }
 
@@ -69,6 +70,7 @@ internal sealed class AttackSpacing : IEquatable<AttackSpacing>
                     // It flies on in the tick it is spat.
                     var aim = player.EyePosition - new Vector3(0f, _bat.SpitAimBelowEyes, 0f);
                     _landings.Add(world.Ticks - 1 + TicksToTouch(spat.Origin, aim, _bolt.Speed, _bolt.Radius, float.PositiveInfinity));
+                    _waiting.Remove(-spat.BatId); // its pause begins now
                     break;
                 case BatScreeched screeched:
                     _diveGoals[screeched.BatId] = player.Position + new Vector3(0f, player.Body.Height / 2f, 0f);

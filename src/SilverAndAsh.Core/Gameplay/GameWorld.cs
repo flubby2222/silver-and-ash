@@ -135,11 +135,6 @@ public sealed partial class GameWorld
         _bats = cast.Bats;
         _wardens = cast.Wardens;
         _gorm = cast.Gorm;
-        _turns = new AttackTurns(Balance.AttackTurns);
-        foreach (var enemy in Enemies)
-        {
-            enemy.TakeTurns(_turns);
-        }
 
         // The player cannot walk through standing dummies or living ghouls; lying or dead ones are stepped over.
         // ... nor through chests that stand (or are rising) - but they can jump onto them - nor through the well.
@@ -172,6 +167,14 @@ public sealed partial class GameWorld
         _rooms = WorldBuilder.Rooms(_roomPlan, _doorPlan);
         _roomOfCell = WorldBuilder.RoomOfCell(_rooms);
         _asleep = WorldBuilder.Settle(Enemies, _roomOfCell, _rooms, Level);
+
+        // Issue #1403: whoever attacks a player asks here first.
+        _turns = new AttackTurns(Balance.AttackTurns);
+        foreach (var enemy in Enemies)
+        {
+            enemy.TakeTurns(_turns);
+        }
+
         Music = new WorldMusic(Balance.Music, Ticks);
     }
 

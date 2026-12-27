@@ -152,6 +152,18 @@ public class AttackTurnsTests
     }
 
     [Fact]
+    public void A_bat_among_many_dives_as_well_as_spits()
+    {
+        // Its spit is due again before its turn comes round: the dive goes first once it is due.
+        var world = Hall("GGGGGGB");
+        var bat = world.Bats.Single();
+        var attacks = When(world, 60 * Second, e => e is BatSpitWindUp or BatScreeched);
+
+        Assert.True(attacks.Count(each => each.Event is BatSpitWindUp) >= 3, $"{attacks.Count} attacks of bat {bat.Id}");
+        Assert.True(attacks.Count(each => each.Event is BatScreeched) >= 3, $"{attacks.Count(each => each.Event is BatScreeched)} dives of bat {bat.Id}");
+    }
+
+    [Fact]
     public void One_that_waits_prowls_round_the_player_and_stays_in_reach()
     {
         var world = Hall("GGGGG");
