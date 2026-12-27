@@ -371,9 +371,11 @@ public class EnemyPlacementTests
             {
                 var doors = DoorCells(generated, room);
                 var enemy = Assert.Single(Ghouls(generated, room).Concat(Bats(generated, room)));
-                var best = room.FloorCells.Max(cell => doors.Min(door => Metres(cell, door)));
+                // Issue #1443: the place of a prop is no place for an enemy, not even in the fallback.
+                var best = room.FloorCells.Where(cell => !room.HasPropPlace(cell)).Max(cell => doors.Min(door => Metres(cell, door)));
 
                 Assert.Equal(best, doors.Min(door => Metres(enemy, door)), 0.001f);
+                Assert.False(room.HasPropPlace(enemy));
             });
         }
     }
@@ -393,7 +395,9 @@ public class EnemyPlacementTests
                 var door = DoorCells(generated, room)[0];
                 var floor = room.FloorCells.ToHashSet();
                 var enemy = Assert.Single(Ghouls(generated, room).Concat(Bats(generated, room)));
-                var ahead = room.FloorCells.Where(cell => DoorSides.From(door, cell, floor).Degrees <= tooFar.DoorConeAngle + 0.01f).ToList();
+                var ahead = room.FloorCells
+                    .Where(cell => !room.HasPropPlace(cell) && DoorSides.From(door, cell, floor).Degrees <= tooFar.DoorConeAngle + 0.01f)
+                    .ToList();
                 var (metres, degrees) = DoorSides.From(door, enemy, floor);
 
                 Assert.True(degrees <= tooFar.DoorConeAngle + 0.01f, $"Seed {seed}, room {room.Index}: the enemy stands {degrees} degrees off the way in.");

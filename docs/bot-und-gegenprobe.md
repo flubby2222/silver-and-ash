@@ -199,6 +199,8 @@ Sekunden, die eine Drohung auf dem Bildschirm stehen muss, bevor der Bot ihr aus
 
 **Umkreisen (#1514):** Kämpft oder lädt er mit einem Ziel in Sicht, geht er um das Ziel herum (`FightCircle`): mit der Nahwaffe knapp innerhalb der Angriffsweite, mit der Schusswaffe 6 m vom Körper des Ziels. Die Seite wechselt er, wo der Boden endet oder die andere Seite deutlich offener ist (Ecken), beim Gruftwächter in Richtung seines Rückens (von vorn nimmt er kaum Schaden). Führt die Seite schon weit hinter ihn, behält er sie, und offeneres Gelände dreht ihn dort nie zurück nach vorn. Nach jedem Wechsel hält er die neue Seite 30 Ticks (0,5 s), egal welche Regel gedreht hat (`CircleCourse`): Die Regeln beurteilen den Boden 2 m voraus und können ihn einen Schritt weiter schon anders sehen, an einer Wand wechselten sie sich sonst Tick für Tick ab. Endet der Boden der gehaltenen Seite in dieser Zeit, bleibt er stehen, statt zurückzudrehen.
 
+**Props (#1443):** Der Bot kennt die Props im Raum (`FightProps`). Ein Weg in ein Prop hinein gilt nicht als frei, weder beim Zurückweichen noch beim Umkreisen und Ausweichen; auf dem Weg zu einem Ziel geht er außen herum, mit derselben Rechnung wie die Gegner (`BoxDetour`). Verdeckt ein Prop die Mitte eines Gegners, genügt ihm der Kopf darüber, und er zielt dorthin. Hängt er trotzdem fest, zerschlägt er mit der Nahkampfwaffe, was vor ihm steht und zerbrechen kann. In einem Level ohne Props rechnet er wie vorher.
+
 **Ausweichen (#1514):** `FightThreats` liest, was auf dem Bildschirm kommt, und macht daraus Gefahren (`FightDangers`); `FightEvasion` prüft für jede Art zu gehen, wann sie getroffen würde. Die Reihenfolge:
 
 1. Wird das, was er ohnehin tun will, nicht getroffen, ändert er nichts.
@@ -232,7 +234,7 @@ Seit #1514 sieht der Bot auch den **Gruftwächter** als Gegner (vorher griff er 
 
 | Größe | Quelle im Bot | Sieht der Mensch sie? |
 |---|---|---|
-| Lage, Größe, Zustand der Gegner (Haltung und wie weit sie ist, Blickrichtung) | `FightMemory.Look` → `Seen`, `FightThreats` | Ja, aber nur für Gegner mit freier Sichtlinie von den Augen zur Körpermitte (`LineOfSight`). Das gilt für jeden Gegner, auch im selben Raum; außerhalb des Raums bis 12 m. |
+| Lage, Größe, Zustand der Gegner (Haltung und wie weit sie ist, Blickrichtung) | `FightMemory.Look` → `Seen`, `FightThreats` | Ja, aber nur für Gegner mit freier Sichtlinie von den Augen zur Körpermitte, über einem Prop auch zum Kopf (`LineOfSight`, `FightProps`). Das gilt für jeden Gegner, auch im selben Raum; außerhalb des Raums bis 12 m. |
 | Blutbolzen, Haken, Schatten fallender Steine (#1514) | `GameWorld.Projectiles`, `Gorm.Hook`, `Gorm.Stones` | Ja, mit freier Sichtlinie. |
 | Restlebenszeit eines Bolzens (#1514) | `Projectile.TicksLeft` | Nein, keine Anzeige: Ein Mensch schätzt, wie weit ein Bolzen fliegt. **Grenze:** macht den Bot eher stärker. |
 | Dauer von Gorms Warnung (#1514) | `Gorm.StateSeconds` | Nicht als Zahl: Der Mensch sieht die Haltung und lernt ihre Dauer. **Grenze:** der Bot kennt sie genau. |
