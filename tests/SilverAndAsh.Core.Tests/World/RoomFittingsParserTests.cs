@@ -85,6 +85,14 @@ public class RoomFittingsParserTests
     }
 
     [Fact]
+    public void A_round_body_is_a_cylinder_of_its_radius()
+    {
+        var piece = Assert.IsType<FittedModel>(Assert.Single(Assert.Single(Read("body coffin round 0.4 0.1 1.2\nprop coffin 3 0 5 0").Groups).Pieces));
+
+        Assert.Equal(new FittedBody(new Vector2(-0.4f), new Vector2(0.4f), 0.1f, 1.2f, IsRound: true), piece.Body);
+    }
+
+    [Fact]
     public void A_group_holds_what_stands_between_its_lines()
     {
         var fittings = Read("gate 2 0 3 0\ngroup gate\nmodel coffin 3 0 5 0\nlight brazier 3 2 5\nend\ngroup\nprop coffin 3 0 7 0\nend");
