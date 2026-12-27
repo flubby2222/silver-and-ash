@@ -259,8 +259,8 @@ internal sealed class EnemySteering
     /// The next point of the smoothed way of the grid search from <paramref name="position"/> to
     /// <paramref name="target"/> - searched again every few ticks, when the target changed its cell or the way ran out.
     /// Waypoints it has reached (<see cref="WaypointReached"/>) and ones under a column are passed over. Null if there
-    /// is no way. Where the next one lies in a prop, so that this body never gets there, it follows a way that fits it
-    /// instead (<see cref="FittedWay"/>, issue #1510).
+    /// is no way. Where the next one lies in a prop or behind one, so that this body may never get there, it follows a
+    /// way that fits it instead (<see cref="FittedWay"/>, issue #1510).
     /// </summary>
     public Vector3? NextWaypoint(Level ways, Level level, Vector3 position, Vector3 target)
     {
@@ -326,9 +326,9 @@ internal sealed class EnemySteering
         return true;
     }
 
-    // Puts a way that fits the body in the place of the one just searched, if that leads into a prop next - or if it was
-    // on such a way before: it leaves that only where the straight way is free (NextPoint) or at its end. To the target,
-    // or if that is too far, to the farthest place on the way just searched where it can stand.
+    // Puts a way that fits the body in the place of the one just searched, if that leads into a prop or through one next -
+    // or if it was on such a way before: it leaves that only where the straight way is free (NextPoint) or at its end. To
+    // the target, or if that is too far, to the farthest place on the way just searched where it can stand.
     private void FitWay(Level ways, Level level, Vector3 position, Vector3 target, bool followedOne)
     {
         if (_unfittedTicksLeft > 0 || _waypoints.Count == 0 || level.Props.Count == 0 || float.IsPositiveInfinity(_stepHeight))
@@ -337,7 +337,7 @@ internal sealed class EnemySteering
         }
 
         var ground = GroundOf(ways, level);
-        if (!followedOne && !ground.IsKeptFrom(_waypoints[0], WaypointReached))
+        if (!followedOne && !ground.IsKeptFrom(_waypoints[0], WaypointReached) && !ground.IsLedThroughProp(position, _waypoints[0]))
         {
             return;
         }

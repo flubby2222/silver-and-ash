@@ -52,6 +52,14 @@ public class PropRoomWaysTests
     private const string GapInSightOfThePlayer =
         "##########\n#...Ek.k.#\n#b.ku..u.#\n#eu.b.Pt.#\n#uu.k..b.#\n#......c.#\n#.....tpk#\n#...kk.kk#\n#..bb...s#\n##########";
 
+    // The way of the grid search runs through the middle of a cell with a prop that was left open (furnished, seed 23635, and
+    // seed 617 of halls four times as full): every waypoint is free, the way between two of them is not.
+    private const string ThroughAnOpenCell =
+        "#########\n#..p..e.#\n#.....eE#\n#.....p.#\n#....t..#\n#b...Pu.#\n#.....cs#\n#.......#\n#########";
+
+    private const string TwoWaysInTurns =
+        "########\n#c.....#\n#P.u...#\n#s.uc.c#\n#......#\n#..sucp#\n#bp.tEu#\n########";
+
     // E: the enemy, P: the player, X: a prop. A bend one cell wide is too narrow for Gorm.
     private static readonly Dictionary<string, (string Map, bool FitsGorm)> Rooms = new()
     {
@@ -184,6 +192,8 @@ public class PropRoomWaysTests
     [InlineData(LastFreeCell1963, "Gorm")]
     [InlineData(GapBesideTheWay, "Gorm")]
     [InlineData(GapInSightOfThePlayer, "Gorm")]
+    [InlineData(ThroughAnOpenCell, "Gorm")]
+    [InlineData(TwoWaysInTurns, "warden")]
     public void In_a_furnished_hall_it_comes_straight_through_without_turning_back_and_forth(string map, string enemy) =>
         AssertComesThrough(map, enemy);
 

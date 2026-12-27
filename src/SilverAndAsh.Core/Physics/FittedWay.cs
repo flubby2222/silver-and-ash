@@ -6,7 +6,7 @@ namespace SilverAndAsh.Core.Physics;
 
 /// <summary>
 /// The way of a walking body through a place where the grid search (<see cref="Pathfinder"/>) is too coarse (issue #1510):
-/// the middle of a cell it leads to lies in a prop, although the body fits past beside it. Searched on a fine raster, and
+/// the middle of a cell it leads to or through lies in a prop, although the body fits past beside it. Searched on a fine raster, and
 /// every point of it is one where the body, as wide as it is, stands free of walls and solids. So one walks along it straight
 /// from point to point, without <see cref="BoxDetour"/> - which would lead round the props the way runs between.
 /// </summary>
@@ -254,6 +254,30 @@ internal static class FittedWay
             foreach (var prop in Level.Props)
             {
                 if (prop.Overlaps(point, Radius - gap, Height, StepHeight))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// True if the straight line between the two points runs through a prop whose cell the grid search left open: it takes
+        /// the way for free there, and what leads round one prop (<see cref="BoxDetour"/>) need not find the gap beside it.
+        /// </summary>
+        public bool IsLedThroughProp(Vector3 from, Vector3 to)
+        {
+            var (start, end) = (new Vector2(from.X, from.Z), new Vector2(to.X, to.Z));
+            foreach (var prop in Level.Props)
+            {
+                if (prop.WayRoundBox(from.Y, Height, StepHeight) is not { } box || box.Outside(end) <= 0f)
+                {
+                    continue;
+                }
+
+                var middle = (box.Min + box.Max) / 2f;
+                if (!Ways.CellAt(new Vector3(middle.X, 0f, middle.Y)).IsSolid && box.Entry(start, end, 0f) is not null)
                 {
                     return true;
                 }
