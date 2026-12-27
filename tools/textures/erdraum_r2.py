@@ -2,14 +2,14 @@
 
 Anlass (Mensch, 2026-12-27): "Die erdtextur könnte noch etwas überarbeitung vertragen. pass nicht richtig zum restlichen
 stil." Gemessen war die alte Wand doppelt so kontrastreich wie die Mauer (Helligkeit L* Streuung 11,7 gegen 3,9 bis 6,0), hatte dreimal so
-viele harte Kanten und grosse glatte Farbflaechen; die Decke war heller als die Wand der Katakombe. Deshalb hier:
-  - kantige Erdschollen (gerade Zellgrenzen) mit weichen Fugen, wie Mauersteine nur unregelmaessig: jede Scholle ein Ton,
-    Licht auf der Oberkante, Unterkante dunkler, innen Sprenkel aus 2 x 2 Texeln um eine Stufe
-  - Schichten nur als leiser Ton der ganzen Scholle, keine Baender, keine dunklen Umrisse
-  - wenige Steine (eigene kleine Schollen) und wenige duenne Wurzeln
+viele harte Kanten und grosse glatte Farbflaechen; die Decke war weit heller als die der Katakombe (42 gegen 17). Deshalb hier:
+  - leise Schichten in versetzten Stufen, keine Baender mit dunklem Umriss
+  - kantige Erdbrocken mit drei Flaechen (Licht, Mitte, Schatten), Kies in Baendern, verstreute Hackspuren, wenige Wurzeln
+  - Sprenkel aus 2 x 2 Texeln um eine Stufe, wie auf der Mauer
   - eigene Farbreihe ERDE_R2: feinere Stufen (rund 3 L* wie die Reihe Stein), matter und kuehler als ERDE
 
-Aufruf ueber erdraum.py -- <Ausgabeordner> --fassung r2; Hilfen (Rauschen, Abstand, Linie, Strang) kommen aus erdraum.py.
+Aufruf ueber erdraum.py -- <Ausgabeordner> --fassung r2 (schreibt erde_wall_a.png usw.; im Spiel und fuer
+erdraum_durchbruch.py heissen sie earth_wall.png usw.); Hilfen (Rauschen, Abstand, Linie, Strang) kommen aus erdraum.py.
 Eine Kachel = 512 x 512 Texel = 8 x 8 m, nahtlos (alles rechnet mit Umbruch).
 """
 import math
@@ -32,7 +32,7 @@ def _rgb(L, a, b):
 
 # 15 Stufen: unten das kuehle Dunkel des Steins, oben matter Lehm. Warm genug, dass sie neben dem kuehlen
 # Stein als Erde zu lesen ist, aber ohne das Gelb von ERDE.
-ERDE_R2 = [_rgb(L, 5.6 - 2.2 * i / 14, -1.5 + 14.0 * min(1.0, i / 8)) for i, L in
+ERDE_R2 = [_rgb(L, 5.8 - 1.2 * i / 14, -1.5 + 15.0 * min(1.0, i / 8)) for i, L in
            enumerate((6, 13, 17, 20, 23, 26, 29, 32, 35, 38, 41, 44, 48, 53, 59))]
 
 
@@ -104,13 +104,15 @@ def wurzel(v, rng, start, winkel, laenge, breite, hub, zug=None):
     return pts
 
 
-def kiesel(v, rng, zahl, rmin, rmax, hub, haufen=None):
+def kiesel(v, rng, zahl, rmin, rmax, hub, haufen=None, ort=None):
     """Eingetretene Steinchen ohne Umriss: heller Fleck, Oberkante eine Stufe heller, darunter zwei Stufen Schatten.
     haufen: Zahl der Stellen, um die sie sich sammeln (sonst frei verteilt)."""
     orte = rng.uniform(0, N, (haufen, 2)) if haufen else None
     for i in range(zahl):
         cx, cy = rng.uniform(0, N, 2)
-        if orte is not None and rng.random() < 0.75:
+        if ort is not None:
+            cx, cy = np.array(ort) % N
+        elif orte is not None and rng.random() < 0.75:
             cx, cy = (orte[i % haufen] + rng.normal(0, 15, 2)) % N
         r = rng.uniform(rmin, rmax)
         dx, dy = E.abstand(round(cx), round(cy))
@@ -142,6 +144,39 @@ def spatenstiche(v, rng, cx, cy, zahl, reihen=1):
             x += w
 
 
+def hackspuren(v, rng, cx, cy, zahl, winkel):
+    """Spuren einer Hacke: verstreute kurze Kerben mit Lichtkante, jede in eine andere Richtung und verschieden lang. In
+    gleichlaufenden Gruppen lasen sie sich im Spiel wie Krallenspuren, also wie eine Faehrte."""
+    for i in range(zahl):
+        w = winkel + rng.uniform(-0.75, 0.75)
+        l, d = rng.uniform(7, 20), rng.uniform(1.6, 3.0)
+        x, y = cx + (i - zahl / 2) * rng.uniform(14, 34), cy + rng.uniform(-34, 34)
+        dx, dy = E.abstand(x, y)
+        laengs, quer = dx * math.cos(w) + dy * math.sin(w), -dx * math.sin(w) + dy * math.cos(w)
+        keil = d * (1.0 - 0.75 * np.clip(laengs / l + 0.5, 0, 1))    # oben breit eingeschlagen, laeuft unten aus
+        m = (np.abs(laengs) < l / 2) & (np.abs(quer) < keil + 0.4)
+        licht = (np.roll(np.roll(m, 1, 0), 1, 1) | np.roll(m, 2, 1)) & ~m
+        v[m] -= 2.0
+        v[licht] += 1.3
+
+
+def brocken(v, rng, zahl, rmin, rmax, hub):
+    """Erdbrocken, die aus der Wand stehen: kantige Klumpen im Ton der Erde mit drei Flaechen
+    (oben Licht, Mitte, unten dunkel) und Schatten darunter, ohne Fuge ringsum."""
+    for _ in range(zahl):
+        r = rng.uniform(rmin, rmax)
+        dx, dy = E.abstand(*rng.uniform(0, N, 2))
+        m = np.ones((N, N), bool)                            # Vieleck aus fuenf bis sechs Halbebenen
+        ecken = int(rng.integers(5, 7))
+        for k in range(ecken):
+            w = (k + rng.uniform(-0.3, 0.3)) * 2 * math.pi / ecken
+            m &= dx / 1.3 * math.cos(w) + dy * math.sin(w) < r * rng.uniform(0.75, 1.0)
+        knick = 0.35 * dx * rng.uniform(-1, 1)               # die Flaechen stossen schraeg aneinander
+        v[(E.schieben(m, 1, max(2, round(r * 0.3)))) & ~m] -= 2.0
+        h = (dy + knick)[m]
+        v[m] += hub * np.where(h < -0.2 * r, 1.0, np.where(h > 0.4 * r, -1.0, 0.2))
+
+
 def lagen(folge, seed, y_zittern=5.0):
     """Leise Schichten: Ton je Zeile aus (Hoehe in Texeln, Ton), Grenze in 4-Texel-Stufen versetzt, hoechstens eine Stufe je
     Sprung. Folge deckt 256 Zeilen = 4 m Raumhoehe und steht zweimal in der Kachel."""
@@ -153,7 +188,37 @@ def lagen(folge, seed, y_zittern=5.0):
     return v
 
 
-def wand(variante="a"):
+def wand(variante="a", spaten=False):
+    """spaten=True ist der erste Versuch dieser Fassung (Stichreihen und deutliche Schollenfugen); er las sich im Spiel wie
+    Bruchsteinmauerwerk. Die Vorgabe hat deshalb kaum Fugen, dafuer Hackspuren, Brocken und Kiesbaender."""
+    if spaten:
+        return _wand_spaten(variante)
+    nr_ = "abcd".index(variante)
+    rng = np.random.default_rng(2610 + 37 * nr_)
+    v = lagen(((0, 6.6), (30, 7.6), (46, 9.6), (100, 8.8), (112, 7.8), (138, 9.0), (150, 10.0), (204, 9.0), (228, 7.8)), 2640 + nr_, 7.0)
+    nr, rand, mitte = zellen(rng, 330, gestreckt=1.9)
+    schollen(v, rng, nr, rand, rng.choice((-0.8, -0.4, 0.0, 0.4, 0.8), len(mitte)), 1.6, 2650 + nr_, offen=0.80)
+    brocken(v, rng, 74, 6.0, 15.0, 1.5)
+    brocken(v, rng, 130, 3.0, 5.5, 1.6)
+    for i in range(16):
+        if i not in (2, 5, 7, 8, 13):
+            hackspuren(v, rng, 128 * (i % 4) + 64 * (i // 4 % 2) + rng.uniform(-26, 26), 70 + 128 * (i // 4) + rng.uniform(-34, 34),
+                       int(rng.integers(3, 6)), rng.choice((0.8, 1.2, 2.1)))
+    sprenkel(v, 2670 + nr_, 0.19)
+    # Kies liegt in der Erde in Baendern: an den Schichtgrenzen dicht, sonst einzeln
+    kiesel(v, rng, 110, 1.6, 3.6, 2.6, haufen=14)
+    for y in (108, 364):
+        for _ in range(34):
+            kiesel(v, rng, 1, 1.8, 5.0, 2.3, ort=(rng.uniform(0, N), y + rng.normal(0, 6)))
+    kiesel(v, rng, 16, 5.0, 9.0, 2.2)
+    for x, y, a, l in ((70, 262, 1.2, 130), (330, 258, 1.9, 160), (205, 4, 1.4, 150), (440, 2, 1.8, 120), (150, 258, 1.7, 80), (395, 6, 1.2, 70)):
+        q = wurzel(v, rng, (x + rng.uniform(-20, 20), y), a, l, 2.2, 2.4, zug=math.pi / 2)
+        for t in rng.uniform(0.2, 0.8, 2):
+            wurzel(v, rng, q[int(len(q) * t)], a + rng.choice((-0.9, 0.9)), l * 0.4, 1.4, 1.8, zug=math.pi / 2)
+    return v
+
+
+def _wand_spaten(variante):
     nr_ = "abcd".index(variante)
     rng = np.random.default_rng(2610 + 37 * nr_)
     # Zeile 0 der Haelfte = 4 m Hoehe: oben dunkler Mutterboden, dann Lehm, unten wieder dunkler (Feuchte vom Boden)
@@ -182,7 +247,7 @@ def boden(variante="a"):
     nr, rand, mitte = zellen(rng, 300, gestreckt=1.3, luft=0.74)
     n = len(mitte)
     v = np.full((N, N), 6.8)
-    schollen(v, rng, nr, rand, rng.choice((-1.0, -0.5, 0.0, 0.0, 0.5), n), 1.5, 2750 + nr_, offen=0.70)
+    schollen(v, rng, nr, rand, rng.choice((-1.0, -0.5, 0.0, 0.0, 0.5), n), 1.5, 2750 + nr_, offen=0.84)
     v += np.where(np.kron(E.rauschen(6, 2760 + nr_)[::4, ::4], np.ones((4, 4))) > 0.6, -0.8, 0.2)       # festgetreten, feucht
     sprenkel(v, 2770 + nr_, 0.21)
     kiesel(v, rng, 260, 1.6, 3.2, 2.4, haufen=16)
@@ -196,7 +261,8 @@ def decke(variante="a"):
     nr, rand, mitte = zellen(rng, 380, gestreckt=1.15)
     n = len(mitte)
     v = np.full((N, N), 4.6)
-    schollen(v, rng, nr, rand, rng.choice((-1.0, 0.0, 0.0, 1.0), n), 1.4, 2850 + nr_, offen=0.58)
+    schollen(v, rng, nr, rand, rng.choice((-1.0, 0.0, 0.0, 1.0), n), 1.4, 2850 + nr_, offen=0.80)
+    brocken(v, rng, 90, 3.0, 11.0, 1.3)
     sprenkel(v, 2870 + nr_, 0.13)
     kiesel(v, rng, 90, 1.8, 3.8, 2.2, haufen=9)
     kiesel(v, rng, 14, 5.0, 9.0, 1.8)
