@@ -233,7 +233,7 @@ Alle Waffen in der Ruhehaltung (Messwert je Regel; „ok“ = Messwert innerhalb
 | Pistol | seitlich | 72,7 n.b. | 278 n.b. | 0 n.b. | 56,5 n.b. | −30,9 n.b. |
 | Rifle | seitlich | 68,8 n.b. | 257 n.b. | 0 n.b. | 63,5 n.b. | −47,9 n.b. |
 | Blunderbuss | seitlich | 48,7 n.b. | 241 n.b. | 0 n.b. | 40,5 n.b. | −40,2 n.b. |
-| Throwing Knives | seitlich | 33,8 n.b. | 238 n.b. | 0 n.b. | 11,5 n.b. | −5,1 n.b. |
+| Throwing Knives (Hand B, #1459) | seitlich | 33,4 n.b. | 143 n.b. | 0 n.b. | 7,5 n.b. | −35,8 n.b. |
 | Stake Crossbow | mittig | 100,3 n.b. | 281 n.b. | 0 n.b. | 0,5 gilt nicht | +33,2 n.b. |
 
 **Ausnahmen für Keule und Peitsche (#1379), vorläufig von der Leitung.** Beide gehören zur Klasse „aufrecht“, überschreiten aber je eine allgemeine Grenze, wie die Axt vor ihnen: Die Oberkante der Keule liegt bei y = 84 (Regel 2: höchstens 80, für sie gilt 90), und beide neigen sich mit der Faust nach rechts, die Keule um 6,1 und die Peitsche um 6,8 Grad (Regel 5: höchstens 0 Grad, für beide gilt 10 wie bei der Axt). Beleg: Der Mensch hat genau diese Haltung am 2026-12-23 abgenommen („Ja, beide passen“). Die Ausnahmen gelten nur für die beiden genannten Waffen (`ABGENOMMEN` in `tools/waffenhaltung_pruefen.py`).
@@ -242,7 +242,7 @@ Alle Waffen in der Ruhehaltung (Messwert je Regel; „ok“ = Messwert innerhalb
 
 Für diese Fälle misst der Check, hat aber keine Grenze, die ein Urteil des Menschen trägt (Messwerte der Ruhehaltung im aktuellen Stand):
 
-- **Regel 1 (Fadenkreuz), 3 (Oberkante) und 4 (Mittelspalte) für schraeg, seitlich und mittig.** Kritisch sind Regel 4 bei Silver Blade (47,5 px), Blunderbuss (40,5), Throwing Knives (11,5) und Stake Crossbow (0,5 px, kreuzt die Mittelspalte; Urteil 2026-12-09 zur Armbrust: „Passt so“; Regel 4 gilt für die Klasse nach Festlegung der Leitung nicht); ob die Mitte bei den übrigen Klassen frei bleiben muss, ist offen, nur die Wurfmesser nannte der Mensch „zu weit in der mitte“.
+- **Regel 1 (Fadenkreuz), 3 (Oberkante) und 4 (Mittelspalte) für schraeg, seitlich und mittig.** Kritisch sind Regel 4 bei Silver Blade (47,5 px), Blunderbuss (40,5), Throwing Knives (7,5; der Griff eines Vorratsmessers) und Stake Crossbow (0,5 px, kreuzt die Mittelspalte; Urteil 2026-12-09 zur Armbrust: „Passt so“; Regel 4 gilt für die Klasse nach Festlegung der Leitung nicht); ob die Mitte bei den übrigen Klassen frei bleiben muss, ist offen, nur die Wurfmesser nannte der Mensch „zu weit in der mitte“.
 - **Regel 2 und 5 für schraeg, seitlich, mittig:** Ob es für diese Klassen eine eigene Regel zur Neigung gibt (Achse Silver Blade +9,8 Grad, Pistol −30,9, Rifle −47,9, Blunderbuss −40,2, Stake Crossbow +33,2, Throwing Knives −5,1), ist offen.
 - Die Klassen selbst sind eine Einteilung des Codes nach den Fotos, kein Urteil des Menschen.
 
