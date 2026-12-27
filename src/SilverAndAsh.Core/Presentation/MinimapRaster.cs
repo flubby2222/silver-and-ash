@@ -141,8 +141,9 @@ public static class MinimapRaster
     // Floor beside something unknown: the line of a wall, also at an inner corner.
     private static bool IsWall(MinimapData data, int column, int row, float u, float v, float cell)
     {
-        var dx = u < WallWidth ? -1 : u >= cell - WallWidth ? 1 : 0;
-        var dz = v < WallWidth ? -1 : v >= cell - WallWidth ? 1 : 0;
+        // Strict on both sides: a middle exactly a wall width from an edge is outside the line on either side of a cell.
+        var dx = u < WallWidth ? -1 : u > cell - WallWidth ? 1 : 0;
+        var dz = v < WallWidth ? -1 : v > cell - WallWidth ? 1 : 0;
         return (dx != 0 && data.CodeAt(column + dx, row) == 0)
             || (dz != 0 && data.CodeAt(column, row + dz) == 0)
             || (dx != 0 && dz != 0 && data.CodeAt(column + dx, row + dz) == 0);

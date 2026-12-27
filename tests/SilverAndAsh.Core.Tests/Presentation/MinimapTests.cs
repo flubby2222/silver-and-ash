@@ -329,6 +329,40 @@ public class MinimapTests
         Assert.True(slid.Length() > 4f, $"the map slid only {slid} pixels");
     }
 
+    // Where a cell is a whole number of pixels (1920 x 1200, 1440 x 900), the walls on all four sides of a room are
+    // equally thick, wherever the player stands.
+    [Theory]
+    [MemberData(nameof(WalkedWindows))]
+    public void Where_a_cell_is_whole_pixels_all_four_walls_of_a_room_are_equally_wide(int width, int height)
+    {
+        var place = PlaceIn(width, height);
+        if (MathF.Abs(place.PixelsPerCell - MathF.Round(place.PixelsPerCell)) > 0.001f)
+        {
+            return;
+        }
+
+        foreach (var (x, z) in new[] { (0.5f, 0.5f), (0.53f, 0.77f), (0.04f, 0.96f) })
+        {
+            var data = MinimapData.From([(Block(-2, -2, 5, 5), MinimapFloor.Floor)], [], [], new Vector2(x, z), 0f);
+            var pixels = Painted(data, place, rotating: false);
+            var projection = MinimapProjection.Of(data, place, rotating: false);
+
+            // A row and a column through the room, a cell and a half beside its middle, clear of the arrow.
+            var beside = projection.ToRaster(new Vector2(-1.5f, -1.5f));
+            var row = Enumerable.Range(0, place.Raster).Select(i => ColourAt(pixels, place, new Vector2(i, beside.Y))).ToList();
+            var column = Enumerable.Range(0, place.Raster).Select(i => ColourAt(pixels, place, new Vector2(beside.X, i))).ToList();
+            var widths = new List<int>();
+            foreach (var line in new[] { row, column })
+            {
+                var room = line.Where((_, i) => line[i] != line[0]).ToList();
+                widths.Add(room.TakeWhile(colour => colour == room[0]).Count());
+                widths.Add(Enumerable.Reverse(room).TakeWhile(colour => colour == room[^1]).Count());
+            }
+
+            Assert.True(widths.Distinct().Count() == 1, $"{width} x {height} at {x}/{z}: {string.Join(' ', widths)}");
+        }
+    }
+
     // ---------------------------------------------------------------- Signs under the frame
 
     // What the game draws over the map, as window pixels: the frame and the north mark from the finer picture of the parts,
