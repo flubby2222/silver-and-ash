@@ -3,7 +3,7 @@
 Aufruf (Blender dient nur als Python mit numpy; nichts wird heruntergeladen):
   "D:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe" --background --python tools/hud/hud_lebensbalken.py [-- <Ausgabeordner>]
 
-Reihenfolge: erst tools/hud/hud_teile.py, dann tools/hud/hud_atlas_doppelt.py, dann dieses Skript. Es liest die fertigen Atlanten
+Reihenfolge: KETTE in tools/hud/hud_atlas_pruefen.py (nach hud_teile.py und hud_atlas_doppelt.py). Es liest die fertigen Atlanten
 assets/hud/hud_parts_x2.(png|json) und assets/hud/hud_parts.(png|json), nimmt seine eigenen Teile (Feld "source") heraus und haengt
 sie neu unten an beide Atlanten an. Zwei Laeufe hintereinander liefern bitgleiche Dateien. Ohne Ausgabeordner schreibt es nach
 assets/hud/, sonst nach <Ordner>/hud/.
@@ -14,17 +14,19 @@ Der einfache Atlas bekommt dasselbe Teil mit jedem zweiten Pixel (genau halbe La
 Den Lebensbalken selbst zeichnet seit Issue #1630 tools/hud/hud_lanze.py. read_png, write_png und pack werden von den anderen
 HUD-Skripten mitbenutzt.
 """
-import sys, os, re, json, zlib, struct
+import sys, os, json, zlib, struct
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
+sys.path.insert(0, os.path.join(REPO, "tools", "design"))
+from glb_bild import png_schreiben as write_png  # noqa: E402  (auch LB.write_png der anderen HUD-Skripte)
 SRC = os.path.join(REPO, "assets", "hud")
 OUT = os.path.join(sys.argv[sys.argv.index("--") + 1], "hud") if "--" in sys.argv and len(sys.argv) > sys.argv.index("--") + 1 else SRC
 MARK = "tools/hud/hud_lebensbalken.py"
 
 
-# ---------------------------------------------------------------- PNG lesen und schreiben (RGBA, 8 Bit)
+# ---------------------------------------------------------------- PNG lesen (RGBA, 8 Bit); geschrieben wird mit tools/design/glb_bild.py
 def read_png(path):
     d = open(path, "rb").read()
     p, idat = 8, b""
@@ -65,19 +67,6 @@ def read_png(path):
         out[r] = cur
         prev = cur
     return out.reshape(h, w, 4)
-
-
-def write_png(path, rgba):
-    h, w, _ = rgba.shape
-    raw = b"".join(b"\x00" + rgba[r].tobytes() for r in range(h))
-
-    def chunk(t, d):
-        c = struct.pack(">I", len(d)) + t + d
-        return c + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
-    data = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)) \
-        + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b"")
-    with open(path, "wb") as f:
-        f.write(data)
 
 
 # ---------------------------------------------------------------- Teile im doppelten Raster: (Name, Bild, layoutX, layoutY, body)

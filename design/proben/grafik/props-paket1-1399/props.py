@@ -1,7 +1,10 @@
 """Props Paket 1 (Issue #1399): Fass, Kuerbis, Kistenstapel, Tisch mit Kram, Stuhl, Eimer, Urne, kleiner Kerzenstaender.
 
-Aufruf: blender --background --python props.py [-- --ordner ZIEL --flach --nur fass,urne]
+Aufruf: blender --background --python props.py [-- --runde 3 --ordner ZIEL --flach --nur fass,urne]
 Schreibt je Stueck <name>.glb und <name>.png nach modell/ und kennzahlen.json. Koordinaten wie im Spiel (x, y oben, z vorn).
+Runde 3 (Issue #1443, Urteil des Menschen vom 26.12.2026: "Kuerzen") baut Fass, Tisch und Kistenstapel mit weniger
+Dreiecken neu (Funktionen *_3), Umriss, Farben und Knoten wie zuvor; Ziel ist assets/models/ (prop_<name>). Ohne --runde
+entsteht der abgenommene Stand davor unveraendert.
 """
 import math
 import os
@@ -11,6 +14,7 @@ import bpy
 import numpy as np
 
 HIER = os.path.dirname(os.path.abspath(__file__))
+SPIEL = os.path.abspath(os.path.join(HIER, "..", "..", "..", "..", "assets", "models"))
 sys.path.insert(0, os.path.abspath(os.path.join(HIER, "..", "..", "..", "..", "tools", "models")))
 sys.dont_write_bytecode = True
 import prop_bausteine as PB  # noqa: E402
@@ -307,14 +311,14 @@ def kiste(n, s, m, name, ton_, daten, ohne_strebe=None):
                  verdeckt={"+x", "-x", "+y", "-y", "-z"}, ersatz=("Altholz", 3), teilfeld=False)
 
 
-def kistenstapel():
+def kistenstapel(seil_seg=8):
     n = Netz()
     A, B, C = 0.70, 0.56, 0.46
     n.gruppe("crate_1", (-0.36, 0.0, 0.0))
     kiste(n, A, lage(-0.36, 0, 0), "a", "A", 10, ohne_strebe=90)
     n.gruppe("crate_2", (0.34, 0.0, 0.03))
     kiste(n, B, lage(0.34, 0, 0.03, gier=-7), "b", "B", 40, ohne_strebe=270)
-    seg = 8
+    seg = seil_seg
     n.ring([(0.092, B - 0.019), (0.122, B + 0.022), (0.152, B - 0.019)], seg, lage(0.34, 0, 0.03), "seil", "seil")
     n.ring([(0.074, B + 0.008), (0.102, B + 0.046), (0.130, B + 0.008)], seg, lage(0.352, 0, 0.022, gier=9), "seil",
            "seil")
@@ -518,29 +522,259 @@ def kerzenstaender():
     return n, maler
 
 
+# =============================================================================================================== Runde 3
+# Issue #1443: heil hoechstens 400 Dreiecke (Kisten: je Kiste). Alle Koerper bleiben geschlossen (Art Bible, Regel 21).
+# Die Bruchbewegung im Spiel (Rendering/Breaking/PropBreak.*.cs) erkennt manche Teile an ihrer Dreieckszahl: Spund 20,
+# Krug 112; auf dem Tisch hat jedes Ding eine eigene Zahl, damit es seinen Zwilling im zerbrochenen Tisch findet.
+def reif_3(n, ringe, yc, seg, start, hoehe=0.032, r_ref=0.345):
+    """Reif als Blechband: der untere Rand steht weiter vor als der obere, von oben gesehen liegt er am Holz an."""
+    reihen = []
+    for y, ueber in ((yc - hoehe / 2, 0.014), (yc + hoehe / 2, 0.006)):
+        r = r_bei(ringe, y) + ueber
+        reihen.append([(r * math.cos(math.radians(start + i * 360 / seg)), y,
+                        r * math.sin(math.radians(start + i * 360 / seg))) for i in range(seg)])
+    n.band(reihen[0], reihen[1], "eisen", "reif", flach("Rusteisen", 1),
+           lambda i, q: ((math.pi - abs(i * 2 * math.pi / seg - math.pi)) * r_ref, q * hoehe),
+           daten=int(round(yc * 1000)), rundum=True)
+
+
+def fass_3():
+    """Fass: Dauben innen glatt (18 statt 28), Reifen als Blechband (40 statt 60)."""
+    n = Netz()
+    _, maler = fass()
+    ringe = [(0.0, 0.278), (0.29, 0.345), (0.67, 0.345), (0.96, 0.278)]
+    start, seg, rref = -108.0, 10, 0.345
+    n.gruppe("staves")
+    for i in range(seg):
+        n.daube_schlank(start + i * 36, start + (i + 1) * 36, ringe, 0.036, lage(), "daube", "aussen", daten=i, r_ref=rref,
+                        stirn=("Altholz", 5 if i % 3 else 4))
+    n.gruppe("lid")
+    n.scheibe(0.264, 0.895, 0.918, seg, lage(), "deckel", "deckel", start=start, unten=("Altholz", 1),
+              rand=("Altholz", 1))
+    n.gruppe("hoops")
+    for yc in (0.075, 0.285, 0.675, 0.885):
+        reif_3(n, ringe, yc, seg, start)
+    n.gruppe("staves")
+    r = r_bei(ringe, 0.45) * math.cos(math.radians(18))
+    n.rohr([(0, 0.45, r - 0.012), (0, 0.45, r + 0.014)], 0.027, 6, "spund", "spund")
+    return n, maler
+
+
+def kistenstapel_3():
+    """Nur die mittlere Kiste lag ueber 400 (412): Seilbund mit 7 statt 8 Seiten."""
+    return kistenstapel(seil_seg=7)
+
+
+# ---- Kram auf dem Tisch: je Ding ein Koerper. m setzt es an seinen Platz, der Ursprung liegt unten in der Mitte.
+def krug_3(n, m):
+    """Krug mit Henkel als ein zusammenhaengendes Teil (112): der Henkel haengt mit einer Ecke an der Lippe."""
+    v = len(n.flaechen)
+    profil = [(0.0, 0.0), (0.058, 0.0), (0.088, 0.065), (0.076, 0.135), (0.036, 0.19), (0.048, 0.238), (0.0, 0.186)]
+    n.drehkoerper(profil, 8, m, "krug", "krug", start=-90, r_ref=0.088, innen_ab=5, innen_feld=flach("Ton", 0))
+    lippe = m @ PB.Vector((0.048, 0.238, 0.0))
+    ecke = min((p for f in n.flaechen[v:] for p in f["pts"]), key=lambda p: (p - lippe).length).copy()
+    v = len(n.flaechen)
+    n.rohr([(0.036, 0.222, 0), (0.084, 0.220, 0), (0.107, 0.196, 0), (0.109, 0.155, 0), (0.094, 0.115, 0),
+            (0.070, 0.090, 0)], 0.013, 3, "krug", "griff", m=m)
+    nah = min((p for f in n.flaechen[v:] for p in f["pts"]), key=lambda p: (p - ecke).length).copy()
+    for f in n.flaechen[v:]:
+        f["pts"] = [ecke.copy() if (p - nah).length < 1e-6 else p for p in f["pts"]]
+
+
+def schale_3(n, m):
+    """Schale: acht Ecken am Rand, vier am Fuss, innen eine Mulde (22)."""
+    k = n.neu()
+    kreis = lambda r, y, w: m @ PB.Vector((r * math.cos(math.radians(w)), y, r * math.sin(math.radians(w))))
+    rand = [kreis(0.098, 0.060, 45 * i) for i in range(8)]
+    fuss = [kreis(0.052, 0.0, 90 * i) for i in range(4)]
+    grund = m @ PB.Vector((0, 0.018, 0))
+    u = lambda i: math.radians(45 * i) * 0.098
+    for i in range(4):
+        a, b, c = 2 * i, 2 * i + 1, 2 * i + 2
+        d = (i + 1) % 4
+        n.flaeche(k, [rand[a], rand[b], fuss[i]], "schale", "schale", [(u(a), 0.075), (u(b), 0.075), (u(a), 0)])
+        n.flaeche(k, [rand[b], rand[c % 8], fuss[d]], "schale", "schale", [(u(b), 0.075), (u(c), 0.075), (u(c), 0)])
+        n.flaeche(k, [fuss[i], rand[b], fuss[d]], "schale", "schale", [(u(a), 0), (u(b), 0.075), (u(c), 0)])
+    n.flaeche(k, fuss, "schale", flach("Ton", 1))
+    for i in range(8):
+        w0, w1 = math.radians(45 * i), math.radians(45 * i + 45)
+        n.flaeche(k, [rand[(i + 1) % 8], rand[i], grund], "schalei", "mulde",
+                  [(0.1 + 0.1 * math.cos(w1), 0.1 + 0.1 * math.sin(w1)), (0.1 + 0.1 * math.cos(w0), 0.1 + 0.1 * math.sin(w0)),
+                   (0.1, 0.1)])
+
+
+def teller_3(n, m):
+    """Teller: ebene Oberseite, darunter ein flacher Kegel (14)."""
+    k = n.neu()
+    r = 0.075
+    ring = [(r * math.cos(math.radians(45 * i - 90)), r * math.sin(math.radians(45 * i - 90))) for i in range(8)]
+    oben = [m @ PB.Vector((x, 0.014, z)) for x, z in ring]
+    n.flaeche(k, oben, "teller", "teller", [(x + r, z + r) for x, z in ring])
+    for i in range(8):
+        n.flaeche(k, [oben[i], oben[(i + 1) % 8], m @ PB.Vector((0, 0, 0))], "teller", flach("Rusteisen", 3))
+
+
+def kerze_3(n, m):
+    """Vierkantige Kerze, der Docht ist gemalt (12)."""
+    k = n.neu()
+    ecken = lambda r, y: [m @ PB.Vector((r * math.cos(math.radians(90 * i + 45)), y, r * math.sin(math.radians(90 * i + 45))))
+                          for i in range(4)]
+    a, b = ecken(0.031, 0.0), ecken(0.025, 0.09)
+    for i in range(4):
+        j = (i + 1) % 4
+        n.flaeche(k, [a[i], a[j], b[j], b[i]], "wachs", "kerze",
+                  [(0.04 * i, 0), (0.04 * (i + 1), 0), (0.04 * (i + 1), 0.09), (0.04 * i, 0.09)])
+    n.flaeche(k, b, "kerzenkopf", "kerzenkopf", [(0, 0), (0.047, 0), (0.047, 0.047), (0, 0.047)])
+    n.flaeche(k, a, "wachs", flach("Wachsleinen", 1))
+
+
+def buch_3(n, m, breit=0.33, aussen=0.047, falz=0.029):
+    """Aufgeschlagenes Buch als ein Prisma (16): Einband und Seiten sind gemalt."""
+    k = n.neu()
+    t, b = 0.1175, breit / 2
+    form = [(-b, 0.0), (b, 0.0), (b - 0.004, aussen), (0.0, falz), (-b + 0.004, aussen)]
+    vorn = [m @ PB.Vector((x, y, t)) for x, y in form]
+    hint = [m @ PB.Vector((x, y, -t)) for x, y in form]
+    uv = [(x + b, y) for x, y in form]
+    n.flaeche(k, vorn, "buchrand", "buch_v", uv)
+    n.flaeche(k, hint[::-1], "buchrand", "buch_h", uv[::-1])
+    n.flaeche(k, [vorn[1], vorn[0], hint[0], hint[1]], "buchrand", flach("Rost", 0))
+    for i in (1, 4):
+        j = (i + 1) % 5
+        n.flaeche(k, [vorn[j], vorn[i], hint[i], hint[j]], "buchrand", "buch_s%d" % i,
+                  [(0, form[j][1]), (0, form[i][1]), (2 * t, form[i][1]), (2 * t, form[j][1])])
+    for i in (2, 3):
+        j = i + 1
+        n.flaeche(k, [vorn[j], vorn[i], hint[i], hint[j]], "seite", "seite%d" % i,
+                  [(form[j][0] + b, 0), (form[i][0] + b, 0), (form[i][0] + b, 2 * t), (form[j][0] + b, 2 * t)])
+
+
+def rolle_3(n, m, lang=0.23):
+    """Schriftrolle entlang x: fuenfkantig, ein Ende hohl, das Band ist gemalt (18)."""
+    k = n.neu()
+    r = 0.0265
+    ring = lambda x: [m @ PB.Vector((x, 0.0214 + r * math.sin(math.radians(72 * i - 54)), r * math.cos(math.radians(72 * i - 54))))
+                      for i in range(5)]
+    a, b = ring(-lang / 2), ring(lang / 2)
+    umf = 2 * math.pi * r
+    for i in range(5):
+        j = (i + 1) % 5
+        v0, v1 = umf * i / 5, umf * (i + 1) / 5
+        n.flaeche(k, [a[i], a[j], b[j], b[i]], "rolle", "rolle", [(0, v0), (0, v1), (lang, v1), (lang, v0)])
+        n.flaeche(k, [b[i], b[j], m @ PB.Vector((lang / 2 - 0.03, 0.0214, 0))], "rolle", flach("Altholz", 1))
+    n.flaeche(k, a, "rolle", flach("Wachsleinen", 2))
+
+
+def messer_3(n, m):
+    """Messer als flacher Keil (10): Heft und Klinge sind gemalt."""
+    k = n.neu()
+    form = [(-0.099, -0.017), (0.0, -0.022), (0.125, -0.022), (0.19, 0.0), (0.0, 0.017), (-0.099, 0.017)]
+    rand = [m @ PB.Vector((x, 0.0, z)) for x, z in form]
+    grat = m @ PB.Vector((0.0, 0.02, 0.0))
+    uv = [(x + 0.1, z + 0.03) for x, z in form]
+    n.flaeche(k, rand, "messer", flach("Rusteisen", 1))
+    for i in range(6):
+        j = (i + 1) % 6
+        n.flaeche(k, [rand[j], rand[i], grat], "messer", "messer", [uv[j], uv[i], (0.1, 0.03)])
+
+
+def keil_3(n, m, daten=2):
+    """Holzkeil des Tischbocks: dreikantig (8)."""
+    k = n.neu()
+    h = 0.065
+    form = [(-0.013, -0.013), (0.013, -0.013), (0.0, 0.013)]
+    a = [m @ PB.Vector((x, -h, z)) for x, z in form]
+    b = [m @ PB.Vector((x, h, z)) for x, z in form]
+    for i in range(3):
+        j = (i + 1) % 3
+        n.flaeche(k, [a[i], a[j], b[j], b[i]], "keil", "keil", [(0, 0), (0.026, 0), (0.026, 2 * h), (0, 2 * h)], daten)
+    n.flaeche(k, a, "keil", flach("Altholz", 2))
+    n.flaeche(k, b, "keil", flach("Altholz", 5))
+
+
+def tisch_maler_3():
+    _, maler = tisch()
+
+    def kerzenkopf(t):
+        wachs(t)
+        t.dazu(None, 0.6)
+        mitte = np.maximum(np.abs(t.u - (t.u0 + t.u1) / 2), np.abs(t.v - (t.v0 + t.v1) / 2)) < 0.6 * PX
+        t.setzen(mitte, "Tiefe", 0.0)
+
+    def mulde(t):                                                           # innen dunkler, heller Rand
+        maler["schale"](t)
+        weit = np.hypot(t.u - 0.1, t.v - 0.1)
+        t.dazu(weit < 0.082, -1.6)
+        t.dazu(weit < 0.045, -0.8)
+
+    def buchrand(t):
+        t.setzen(None, "Wachsleinen", 2.6)
+        t.setzen(t.v < 0.016, "Rost", 0.6 + 1.0 * (t.rauschen(18.0, 2) > 0.2))
+
+    def rolle(t):
+        papier(3.3, False)(t)
+        t.setzen(np.abs(t.u - (t.u0 + t.u1) / 2) < 0.0125, "Rost", 1.6)
+
+    def messer(t):
+        t.setzen(None, "Rusteisen", 4.6 + 1.0 * (t.v > 0.033))
+        t.setzen(t.u < 0.1 + 2 * PX, "Rusteisen", 2.6)
+        t.setzen(t.u < 0.1, "Altholz", 1.4)                                 # dunkles Heft, hebt sich vom Tisch ab
+
+    maler.update({"kerzenkopf": kerzenkopf, "schalei": mulde, "buchrand": buchrand, "rolle": rolle, "messer": messer})
+    return maler
+
+
+def tisch_3():
+    """Tisch: Platte und Bock wie zuvor, die beiden Keile dreikantig, der Kram je Ding ein schlanker Koerper."""
+    alt, _ = tisch()
+    n = Netz()
+    n.drehpunkte, n.koerper = alt.drehpunkte, alt.koerper
+    n.flaechen = [f for f in alt.flaechen if f["node"] != "clutter" and f["tag"] != "keil"]
+    n.knoten = "frame"
+    for sx in (-1, 1):
+        keil_3(n, lage(sx * 0.618, 0.245, 0, roll=sx * -6))
+    top = 0.779
+    n.gruppe("clutter", (0.4, 0.78, 0.0))
+    krug_3(n, lage(0.50, top, -0.17, gier=20))
+    schale_3(n, lage(0.29, top, -0.2))
+    teller_3(n, lage(0.60, top, 0.19))
+    kerze_3(n, lage(0.60, top + 0.0135, 0.19))
+    buch_3(n, lage(0.24, top, 0.11, gier=13))
+    rolle_3(n, lage(0.02, top, 0.3025, gier=-16.5))
+    messer_3(n, lage(-0.07, top, -0.09, gier=-28))
+    return n, tisch_maler_3()
+
+
 STUECKE = {"fass": fass, "kuerbis": kuerbis, "kistenstapel": kistenstapel, "tisch": tisch, "stuhl": stuhl,
            "eimer": eimer, "urne": urne, "kerzenstaender": kerzenstaender}
+RUNDE_3 = {"fass": fass_3, "kistenstapel": kistenstapel_3, "tisch": tisch_3}
 
 
-def bauen(name, ordner, schattiert=True, exportieren=True):
-    netz, maler = STUECKE[name]()
-    return PB.bauen(netz, name, PALETTE, maler, ordner, schattiert=schattiert, exportieren=exportieren)
+def stuecke(runde):
+    return dict(STUECKE, **RUNDE_3) if runde == 3 else STUECKE
+
+
+def bauen(name, ordner, schattiert=True, exportieren=True, runde=1):
+    netz, maler = stuecke(runde)[name]()
+    return PB.bauen(netz, "prop_" + name if runde == 3 else name, PALETTE, maler, ordner, schattiert=schattiert,
+                    exportieren=exportieren)
 
 
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    ordner = argv[argv.index("--ordner") + 1] if "--ordner" in argv else os.path.join(HIER, "modell")
-    nur = argv[argv.index("--nur") + 1].split(",") if "--nur" in argv else list(STUECKE)
+    runde = int(argv[argv.index("--runde") + 1]) if "--runde" in argv else 1
+    ordner = argv[argv.index("--ordner") + 1] if "--ordner" in argv else SPIEL if runde == 3 else os.path.join(HIER, "modell")
+    nur = argv[argv.index("--nur") + 1].split(",") if "--nur" in argv else list(RUNDE_3 if runde == 3 else STUECKE)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     liste = []
     for name in nur:
-        z = bauen(name, ordner, schattiert="--flach" not in argv)
+        z = bauen(name, ordner, schattiert="--flach" not in argv, runde=runde)
         print("MODELL %s masse=%s unten=%s dreiecke=%d atlas=%s ppm=%.1f farben=%d knoten=%s" % (
             name, z["masse"], z["unten"], z["dreiecke"], z["atlas"], z["ppm"], z["farben"], z["knoten"]))
         liste.append(z)
         for o in z["objekte"]:
             bpy.data.objects.remove(o)
-    if "--nur" not in argv:
+    if "--nur" not in argv and ordner != SPIEL:
         PB.kennzahlen_schreiben(liste, os.path.join(ordner, "kennzahlen.json"))
 
 

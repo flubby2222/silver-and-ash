@@ -95,7 +95,7 @@ public sealed class MapTravelLayout
         ArgumentNullException.ThrowIfNull(choices);
         var shown = Selection(choices, block, selected);
         var centres = choices.Select(choice => canvas.ToCanvas(map.CellCentre(choice.Teleporter.Plan.X, choice.Teleporter.Plan.Z))).ToList();
-        var spots = TravelLayout.Spots(choices, centres, mapArea, _width, _capHeight);
+        var spots = TravelLayout.Spots(choices, centres, mapArea, _width, _capHeight, out _);
 
         var texts = new List<MenuText>();
         var cursors = new List<MenuCursor>();

@@ -125,6 +125,13 @@ public sealed class SoundPack
         [SoundKind.ColumnHit2] = ["saeule-treffer-stufe2.wav"],
         [SoundKind.ColumnBroke] = ["saeule-bruch.wav"],
 
+        // Issue #1443: the breaking props, "passen so" of the listening test of issue #1458 (commit 3cd30d7f, streuen.py
+        // and astra_bruch.py there), unchanged: the level against blade and pistol is in the files.
+        [SoundKind.PropBreakLargeWood] = ["bruch-holz-gross-1.wav", "bruch-holz-gross-2.wav", "bruch-holz-gross-3.wav", "bruch-holz-gross-4.wav"],
+        [SoundKind.PropBreakSmallWood] = ["bruch-holz-klein-1.wav", "bruch-holz-klein-2.wav", "bruch-holz-klein-3.wav", "bruch-holz-klein-4.wav"],
+        [SoundKind.PropBreakClay] = ["bruch-ton-1.wav", "bruch-ton-2.wav", "bruch-ton-3.wav", "bruch-ton-4.wav"],
+        [SoundKind.PropBreakSoft] = ["bruch-weich-1.wav", "bruch-weich-2.wav", "bruch-weich-3.wav", "bruch-weich-4.wav"],
+
         // Issue #569: the boss door, from round 2 of its listening test in issue #549 (tools/audio/bosstuer_klang.py).
         // Closing is take 2 (strong rumble, long echo) with the slam 78 ticks in, opening take 1 (fine rubble).
         [SoundKind.BossDoorClosing] = ["bosstuer-schliessen.wav"],

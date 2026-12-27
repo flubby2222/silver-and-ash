@@ -1,5 +1,6 @@
 # Shared by tools/design-sperre.ps1 (the gate), .claude/hooks/design-abnahme.ps1 (writes the approvals) and
 # tools/pr-nachziehen.ps1 (carries the status 'design' over). Issue #1658.
+# The release of a removal list (tools/loesch-sperre.lib.ps1, issue #1703) shares the look into the transcript.
 # What counts as design, whether it is still the same after main was merged in, and the approvals of the human.
 # Order of the human, 2026-12-25: everything that is design comes to him before it reaches main.
 # Test: tools/design-sperre.tests.ps1. Keep this file ASCII-only.
@@ -107,20 +108,31 @@ function Get-PullRequestDesign {
 
 # --- The approvals of the human ---------------------------------------------------------------------------------
 
-# The one file for all worktrees: it lies in the main folder, not in version control. '' if there is no main folder.
-function Get-ApprovalFile([string]$Repository) {
+# The main folder of the repository, shared by all worktrees; '' if there is none.
+function Get-MainFolder([string]$Repository) {
     Push-Location -LiteralPath $Repository
     try { $common = ([string](Invoke-CleanGit @('rev-parse', '--path-format=absolute', '--git-common-dir'))).Trim() } finally { Pop-Location }
     if (-not $common -or (Split-Path -Leaf $common) -ne '.git') { return '' }
-    return [IO.Path]::Combine((Split-Path -Parent $common), '.claude', 'design-abnahmen.jsonl')
+    return [IO.Path]::GetFullPath((Split-Path -Parent $common))
+}
+
+# The one file for all worktrees: it lies in the main folder, not in version control. '' if there is no main folder.
+function Get-ApprovalFile([string]$Repository) {
+    $main = Get-MainFolder $Repository
+    if (-not $main) { return '' }
+    return [IO.Path]::Combine($main, '.claude', 'design-abnahmen.jsonl')
+}
+
+# A message of the human without the <system-reminder> blocks the app may put in front of it.
+function Remove-LeadingReminders([string]$prompt) {
+    return [regex]::Replace($prompt, '\A(\s*<system-reminder>(?:(?!</?system-reminder>)[\s\S])*</system-reminder>)+', '').Trim()
 }
 
 # The numbers of a message that consists of approvals and nothing else, else nothing: "Abnahme 12",
 # "Abnahme #12, 13 und 14", "Abnahme 12, Abnahme 13". The word stands in front of the first number and may stand in
 # front of every other one; comma, "und", space and line break separate (#1695).
-# The app may put its own <system-reminder> blocks in front of a message of the human.
 function Get-ApprovalNumbers([string]$prompt) {
-    $text = [regex]::Replace($prompt, '\A(\s*<system-reminder>(?:(?!</?system-reminder>)[\s\S])*</system-reminder>)+', '').Trim()
+    $text = Remove-LeadingReminders $prompt
     $between = '([ \t\r\n]*,[ \t\r\n]*|[ \t\r\n]+und[ \t\r\n]+|[ \t\r\n]+)'
     if ($text -notmatch "\A(?i:abnahme)[ \t]+#?\d{1,6}($between((?i:abnahme)[ \t]+)?#?\d{1,6})*[.!]?\z") { return }
     foreach ($m in [regex]::Matches($text, '\d+')) { [int]$m.Value }
@@ -134,18 +146,19 @@ function Get-Transcript([string]$session) {
     return Get-ChildItem -Path (Join-Path $projects "*\$session.jsonl") -File -ErrorAction SilentlyContinue | Select-Object -First 1
 }
 
-function Test-HumanMessage {
+function Find-HumanMessage {
     <#
-    Did the human really send this approval? The hook gets only the text of a message, not who sent it. The transcript
-    of the session does say it: 'origin.kind' is 'human' for typed messages and clicks on an answer button, and
-    something else or missing for agents, other sessions, task notifications, schedules and 'claude -p'. So the entry
-    nearest in time with this number decides. No transcript or no such entry means no.
+    When did the human send a message that $Test accepts (called with its text)? The time (UTC), or $null. A hook gets
+    only the text of a message, not who sent it. The transcript of the session does say it: 'origin.kind' is 'human' for
+    typed messages and clicks on an answer button, and something else or missing for agents, other sessions, task
+    notifications, schedules and 'claude -p'. So the accepted entry nearest in time to $Time (at most one hour away)
+    decides. No transcript or no such entry means $null. $Word occurs in every accepted line; others are skipped.
     Transcripts grow to gigabytes, so only the part around $Position is read, its length when the hook ran.
     #>
-    param([string]$Session, [int]$Number, [datetime]$Time, [long]$Position)
+    param([string]$Session, [datetime]$Time, [long]$Position, [string]$Word, [scriptblock]$Test)
     $file = Get-Transcript $Session
-    if (-not $file) { return $false }
-    $best = [double]::MaxValue; $human = $false
+    if (-not $file) { return $null }
+    $best = [double]::MaxValue; $found = $null
     # The session is still writing: share the file.
     $stream = New-Object IO.FileStream($file.FullName, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]'ReadWrite, Delete')
     $reader = New-Object IO.StreamReader($stream, (New-Object Text.UTF8Encoding $false))
@@ -157,7 +170,7 @@ function Test-HumanMessage {
         if ($start -gt 0) { [void]$reader.ReadLine() }   # the rest of a line
         while ($left -gt 0 -and $null -ne ($line = $reader.ReadLine())) {
             $left -= $line.Length + 1
-            if ($line.IndexOf('abnahme', [StringComparison]::OrdinalIgnoreCase) -lt 0 -or $line.Contains('"tool_result"')) { continue }
+            if ($line.IndexOf($Word, [StringComparison]::OrdinalIgnoreCase) -lt 0 -or $line.Contains('"tool_result"')) { continue }
             try { $entry = $line | ConvertFrom-Json } catch { continue }
             if ($entry.isSidechain) { continue }
             # A message at the start of a turn, or one that arrived while the session was working.
@@ -165,15 +178,22 @@ function Test-HumanMessage {
             elseif ($entry.type -eq 'attachment' -and $entry.attachment.type -eq 'queued_command') { $source = $entry.attachment; $content = $source.prompt }
             else { continue }
             $text = if ($content -is [string]) { $content } else { (@($content) | ForEach-Object { [string]$_.text }) -join "`n" }
-            if (@(Get-ApprovalNumbers $text) -notcontains $Number) { continue }
+            if (-not (& $Test $text)) { continue }
             try { $sent = ([datetime]$entry.timestamp).ToUniversalTime() } catch { continue }
             $distance = [Math]::Abs(($Time.ToUniversalTime() - $sent).TotalSeconds)
             if ($distance -gt 3600 -or $distance -gt $best) { continue }
             $best = $distance
-            $human = ($source.origin.kind -ceq 'human') -and -not $source.isMeta -and -not $entry.isMeta
+            $found = if (($source.origin.kind -ceq 'human') -and -not $source.isMeta -and -not $entry.isMeta) { $sent } else { $null }
         }
     } finally { $reader.Dispose() }
-    return $human
+    return $found
+}
+
+# Did the human really send this approval? See Find-HumanMessage.
+function Test-HumanMessage {
+    param([string]$Session, [int]$Number, [datetime]$Time, [long]$Position)
+    $sent = Find-HumanMessage -Session $Session -Time $Time -Position $Position -Word 'abnahme' -Test { param($text) @(Get-ApprovalNumbers $text) -contains $Number }
+    return $null -ne $sent
 }
 
 # '' if the human approved exactly this state of a pull request (from Get-PullRequestDesign), else the reason why not.
