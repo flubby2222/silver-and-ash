@@ -128,8 +128,8 @@ Seen Look(int seed)
     var wardenOnWay = wardens.Any(room => onWay.Contains(room.Index));
     int Nearest(IEnumerable<int> distances) => distances.DefaultIfEmpty(-1).Min();
     var line = $"wardens {wardens.Count} (nearest {warden?.DistanceFromStart ?? -1} rooms, {(wardenOnWay ? "one on the way" : "none on the way")}), "
-        + $"Gorm {boss.DistanceFromStart} rooms / {metres} m, chests {chests.Count} ({chests.Count(chest => chest.IsLocked)} locked, nearest {Nearest(chests.Select(chest => rooms[chest.Room].DistanceFromStart))}), "
-        + $"locked doors {lockedDoors.Count} (nearest {Nearest(lockedDoors.Select(door => Math.Min(rooms[door.RoomA].DistanceFromStart, rooms[door.RoomB].DistanceFromStart)))}), "
+        + $"Gorm {boss.DistanceFromStart} rooms / {metres} m, chests {chests.Count} (nearest any {Nearest(chests.Select(chest => rooms[chest.Room].DistanceFromStart))} rooms), locked chests {chests.Count(chest => chest.IsLocked)} (nearest locked {Nearest(chests.Where(chest => chest.IsLocked).Select(chest => rooms[chest.Room].DistanceFromStart))} rooms), "
+        + $"locked doors {lockedDoors.Count} (nearest {Nearest(lockedDoors.Select(door => Math.Min(rooms[door.RoomA].DistanceFromStart, rooms[door.RoomB].DistanceFromStart)))} rooms), "
         + $"teleporters {teleporters}, well {(built.Well is null ? "none" : $"{rooms[built.Well.Room].DistanceFromStart} rooms")}, "
         + $"secret {Nearest(secrets.Select(room => room.DistanceFromStart))}, barrel/crate/table/chair by room {propRooms}";
     return new Seen(line, missing, boss.DistanceFromStart, warden?.DistanceFromStart ?? 99, wardenOnWay, propRooms, metres, propKinds);
