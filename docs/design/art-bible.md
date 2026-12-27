@@ -638,7 +638,7 @@ Regel für die Betäubung an einem Gegner, im Spiel seit Issue #778 (abgenommen 
 **Doppelter Atlas (Issue #402, Teil 1 von #397):** `assets/hud/hud_parts_x2.*` und `assets/menu/menu_parts_x2.*`, Raster 1708 × 960, Maßstab 2. Er liegt neben dem heutigen Atlas, der unverändert bleibt.
 
 - **Jedes alte Teil hat ein Gegenstück gleichen Namens** an doppelter Lage und in doppelter Größe (`layoutX/Y`, `w`, `h`, `body`, `shapes`, `slice`). Ausnahme nur Zeichen (`icon_*`): gleiche Mitte, mindestens doppelte Größe (Waffen und Gegenstände etwa 15 % größer und heller), mit 3 px Rand gegen Abschneiden.
-- **Neues Teil hinzufügen:** zuerst im heutigen Atlas-Skript, dann das Gegenstück in `tools/hud/hud_atlas_doppelt.py` zeichnen; `python tools/hud/hud_atlas_pruefen.py <Lauf 1> <Lauf 2>` muss ohne Fehler laufen (zwei Läufe bitgleich).
+- **Neues Teil hinzufügen:** Ein eigenes Skript hängt es an beide Atlanten an und nennt sich im Feld `source` (Vorbild `tools/hud/hud_lanze.py`); ein neues Skript wird an einer Stelle eingetragen, in `KETTE` in `tools/hud/hud_atlas_pruefen.py`, dort steht auch die Reihenfolge. `python tools/hud/hud_atlas_pruefen.py` muss ohne Fehler laufen (läuft in den Tests mit). Wer `hud_atlas_doppelt.py` ändert, prüft dazu zwei Läufe: `python tools/hud/hud_atlas_pruefen.py <Lauf 1> <Lauf 2>`.
 - **Schrift ist nicht im Atlas;** das Spiel zeichnet sie. Zeichen bleiben harte Pixel (Regel 20).
 
 **Abgelehnt: B „geglättet“** (Urteil des Menschen, 18.11.2026): Schrift und Zeichen werden weich. Blatt `blatt-b.png` bleibt als abgelehntes Probestück im Ordner.
