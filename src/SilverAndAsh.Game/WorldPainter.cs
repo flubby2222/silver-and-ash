@@ -104,7 +104,7 @@ internal sealed class WorldPainter : IDisposable
             Position = eye,
             Target = eye + forward,
             Up = Vector3.UnitY,
-            FovY = LookSettings.FieldOfViewDegrees,
+            FovY = CameraShake.Zoom(session.CameraShakeStrength, LookSettings.FieldOfViewDegrees, session.CounterZoom.Magnification),
             Projection = CameraProjection.Perspective,
         };
         session.LastCamera = camera;
@@ -137,7 +137,7 @@ internal sealed class WorldPainter : IDisposable
 
         levelRenderer.Draw();
         levelShader.BeginFigures();
-        var viewCone = new ViewCone(eye, forward, LookSettings.FieldOfViewDegrees, (float)picture.Width / picture.Height);
+        var viewCone = new ViewCone(eye, forward, camera.FovY, (float)picture.Width / picture.Height);
         doorView.Draw(session.GameWorld.Doors, session.Seconds, viewCone, session.GameWorld.Surfaces, levelTextures, portcullisView.HasGrate);
         portcullisView.Draw(session.GameWorld.Doors, viewCone, session.GameWorld.Surfaces, levelTextures);
         chestView.Draw(session.GameWorld.Chests, session.Seconds);
@@ -217,6 +217,7 @@ internal sealed class WorldPainter : IDisposable
         // drawn before the weapons, whose pass has a depth of its own. The strikes come first: their holes write depth, the
         // smoke does not, so smoke standing in front of a hole covers it.
         session.StrikeView.Draw(levelShader, camera.Position, camera.Target - camera.Position);
+        CounterSparksView.Draw(session.CounterSparks, levelShader, camera.Position, camera.Target - camera.Position);
         session.WeaponView.DrawSmoke(levelShader, camera.Position, camera.Target - camera.Position);
 
         // Last: the weapons in the hands, in front of everything else - not in the test display, where they would

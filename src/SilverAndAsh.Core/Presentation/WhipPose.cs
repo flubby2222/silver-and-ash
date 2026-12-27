@@ -13,7 +13,7 @@ namespace SilverAndAsh.Core.Presentation;
 /// (<see cref="WhipCharge"/>, <see cref="RestTurns"/>). A swing shows the strike file, rolled up as the loop was at the release
 /// (<see cref="LashTurns"/>): the lash rolls out from the hand to the tip, is out at the hit and rolls up again on the way
 /// back. Where its links lie: <see cref="WhipLash"/>. The arm: <see cref="WhipStrike"/>. The swing's time follows the whip's
-/// cooldown (<see cref="SwingShareOfCooldown"/>).
+/// cooldown (<see cref="SwingTiming"/>).
 /// </para>
 /// </summary>
 public static class WhipPose
@@ -23,13 +23,6 @@ public static class WhipPose
 
     /// <summary>How many links the lash has (seg01 ... seg14).</summary>
     public const int SegmentCount = 14;
-
-    /// <summary>
-    /// Which share of the cooldown a swing takes on screen (<see cref="MeleeModelFiles.SwingShareOfCooldown"/>):
-    /// most of it - a whip is slower to roll out than a blade is to cut, and is ready again soon after it lies still.
-    /// Provisional (issue #786).
-    /// </summary>
-    public const float SwingShareOfCooldown = 0.9f;
 
     /// <summary>
     /// The whole whip is drawn this much smaller than its files, around the grip (<see cref="MeleeModelFiles.Scale"/>).
