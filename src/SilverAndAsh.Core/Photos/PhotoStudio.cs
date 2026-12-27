@@ -1080,11 +1080,14 @@ public sealed class PhotoStudio
     /// player's feet at <paramref name="feet"/>, their eyes on <paramref name="target"/>. Both in the metres of the room's
     /// plan (<see cref="RoomPlan"/>), so every scene shows the same however the room lies; z below 0 is outside the wall.
     /// <paramref name="earth"/>: how the earth lies on the walls. <paramref name="broken"/> false: the wall still stands.
+    /// <paramref name="masonry"/>: only a room behind walls of that variant. <paramref name="mirrored"/>: a room that lies mirrored;
+    /// by default one that does not, so that the pictures lie side by side with those of the sample.
     /// </summary>
-    /// <exception cref="InvalidOperationException">If no seed gives such a room, not mirrored, with 6 m of free floor before its wall.</exception>
-    public GameWorld AtEarthRoom(Vector3 feet, Vector3 target, EarthLayout earth = EarthLayout.Mirrored, bool broken = true)
+    /// <exception cref="InvalidOperationException">If no seed gives such a room with 6 m of free floor before its wall.</exception>
+    public GameWorld AtEarthRoom(
+        Vector3 feet, Vector3 target, EarthLayout earth = EarthLayout.Mirrored, bool broken = true, TextureVariant? masonry = null, bool mirrored = false)
     {
-        var (generated, plan, wall) = FirstEarthRoom();
+        var (generated, plan, wall) = FirstEarthRoom(masonry, mirrored);
         // Without the rooms' state no fight can begin; the pictures are about the walls.
         var world = new GameWorld(
             generated.Level.WithEnemies([], []), generated.Seed, Balance, generated.Doors, rooms: null, generated.Chests)
@@ -1131,7 +1134,7 @@ public sealed class PhotoStudio
         }
     }
 
-    private (GeneratedLevel Level, RoomPlan Plan, LevelDoor Wall) FirstEarthRoom()
+    private (GeneratedLevel Level, RoomPlan Plan, LevelDoor Wall) FirstEarthRoom(TextureVariant? masonry, bool mirrored)
     {
         for (var seed = Seed; seed < Seed + SeedsToTry; seed++)
         {
@@ -1144,8 +1147,8 @@ public sealed class PhotoStudio
                 var free = new[] { 1, 2, 3 }.All(cells => IsBareFloor(
                     generated, plan.PointInLevel(before - new Vector3(0f, 0f, cells * Level.CellSize))));
 
-                // Not mirrored, so that the pictures lie side by side with those of the sample.
-                if (free && Vector3.Cross(plan.East - plan.Corner, plan.South - plan.Corner).Y < 0f)
+                if (free && plan.IsMirrored == mirrored
+                    && (masonry is null || CrackedWallLook.Variants(SurfaceVariants.For(generated), wall.X, wall.Z, wall.Side).Front == masonry))
                 {
                     return (generated, plan, wall);
                 }

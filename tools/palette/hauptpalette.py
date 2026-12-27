@@ -135,11 +135,11 @@ VIOLETT = [(22, 12, 34), (38, 20, 58), (58, 30, 88), (82, 44, 120), (112, 62, 15
 MOOS = [(30, 34, 18), (41, 47, 22), (55, 62, 28), (71, 80, 35), (90, 99, 43), (112, 118, 55)]
 ERDE = [(34, 26, 25), (47, 36, 33), (60, 48, 40), (73, 59, 47), (87, 72, 56), (118, 101, 78)]
 
-# Die Erde des Geheimraums, 12 Stufen (Issue #1416, angenommen mit der Probe #1402): dieselbe Reihe wie ERDE, nur feiner, denn
-# hier füllt sie ganze Wände. Sie steht in der Datei unter "raeume" und nicht unter "grund", weil sie nur diesem einen Raum
-# gehört und sechs ihrer Farben schon in der Akzent-Reihe Erde stehen. Dieselben Zahlen hat tools/textures/erdraum.py.
-ERDRAUM = [(22, 15, 20), (34, 26, 25), (47, 36, 33), (60, 48, 40), (73, 59, 47), (87, 72, 56),
-           (102, 86, 67), (118, 101, 78), (135, 117, 92), (154, 137, 109), (176, 159, 126), (199, 184, 151)]
+# Die Erde des Geheimraums, 15 Stufen (Issue #1416, angenommen am 2026-12-27 mit "43 passt"): so feine Schritte wie die Reihe
+# Stein, matter und kühler als ERDE. Sie steht in der Datei unter "raeume" und nicht unter "grund", weil sie nur diesem einen
+# Raum gehört. Dieselben Zahlen rechnet ERDE_R2 in tools/textures/erdraum_r2.py aus; die 12 Stufen davor hat erdraum.py (ERDE).
+ERDRAUM = [(27, 16, 22), (42, 31, 33), (51, 39, 39), (59, 45, 43), (66, 52, 46), (74, 58, 50), (82, 65, 54), (90, 72, 57),
+           (98, 79, 61), (105, 86, 68), (113, 93, 75), (120, 101, 82), (130, 110, 91), (143, 123, 104), (159, 138, 119)]
 
 # Wofür eine Akzent-Reihe da ist (kommt in die Datei, damit niemand sie als Flächenfarbe nimmt)
 ZWECK = {
@@ -349,7 +349,7 @@ def main():
         "raeume": [{
             "name": "Erdraum",
             "farben": [list(c) for c in ERDRAUM],
-            "verwendung": "Wände, Boden und Decke des Geheimraums aus Erde (earth_*.png, Issue #1416); nie an anderen Räumen",
+            "verwendung": "Wände, Boden und Decke des Geheimraums aus Erde (earth_*.png), dazu Gang, Erdhaufen und Wurzeln darin (Issue #1416); nie an anderen Räumen",
         }],
         "katakomben": [[n, i] for n, i in KATAKOMBEN],
         "stufenfarben": [

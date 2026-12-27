@@ -27,6 +27,9 @@ public sealed record RoomPlan(Vector3 Corner, Vector3 East, Vector3 South)
     /// <summary>Metres of the inside from north to south, as it was drawn.</summary>
     public float Depth => Vector3.Distance(Corner, South);
 
+    /// <summary>True if the room lies mirrored: from above, its south is on the other side of its east than as it was drawn.</summary>
+    public bool IsMirrored => Vector3.Cross(East - Corner, South - Corner).Y > 0f;
+
     /// <summary>A place of the level in the metres of the plan: from the corner of the inside, height unchanged.</summary>
     public Vector3 PointInPlan(Vector3 point) => DirectionInPlan(point - Corner) with { Y = point.Y };
 

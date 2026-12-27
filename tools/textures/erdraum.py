@@ -7,8 +7,9 @@ breiter Streifen samt Wurzel (mit 8 m: 2 m); entschieden wird am Spielbild in #1
 Aufruf (aus dem Repository-Wurzelverzeichnis):
     blender -b -t 2 --python tools/textures/erdraum.py -- <Ausgabeordner> [--fassung r1|r2]
 
---fassung: r1 (Vorgabe) ist die gemalte Fassung, die im Spiel liegt; der Mensch fand sie nicht passend zum uebrigen Stil
-(2026-12-27). r2 (erdraum_r2.py) malt Schollen und Spatenstiche in der Sprache der Mauer und schreibt nur Variante a.
+--fassung: r2 (Vorgabe, erdraum_r2.py) liegt im Spiel ("43 passt", 2026-12-27); sie malt Schollen in der Sprache der Mauer und
+schreibt nur Variante a. r1 ist die erste, gemalte Fassung; der Mensch fand sie nicht passend zum uebrigen Stil. Ihre Bilder
+liegen in design/archiv/modelle/erdraum-vor-r2-1416.
 
 Schreibt erde_wall_a..d.png, erde_floor_a..d.png, erde_ceiling_a..d.png. Alles per Skript mit festem Seed, nichts
 heruntergeladen. Jede Variante ist eine ganze Kachel fuer sich (das Spiel nimmt je Raum und Flaeche eine).
@@ -425,7 +426,7 @@ def main():
     if not args:
         print("Aufruf: blender -b -t 2 --python tools/textures/erdraum.py -- <Ausgabeordner> [--fassung r1|r2]")
         sys.exit(1)
-    fassung = args[args.index("--fassung") + 1] if "--fassung" in args else "r1"
+    fassung = args[args.index("--fassung") + 1] if "--fassung" in args else "r2"
     if fassung not in ("r1", "r2"):
         sys.exit("Unbekannte Fassung: " + fassung)
     if fassung == "r2":

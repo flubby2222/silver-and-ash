@@ -28,6 +28,7 @@ public static class RoomFittingsParser
         ["hole"] = ReadHole,
         ["model"] = (reading, words) => ReadModel(reading, words, FittedModelKind.Stone),
         ["prop"] = (reading, words) => ReadModel(reading, words, FittedModelKind.Prop),
+        ["masonry"] = ReadMasonry,
         ["flame"] = (reading, words) => ReadModel(reading, words, FittedModelKind.Flame),
         ["light"] = ReadLight,
         ["moss"] = (reading, words) => ReadRound(reading, words, SurfaceLayerKind.Moss),
@@ -272,6 +273,20 @@ public static class RoomFittingsParser
         reading.Add(new FittedModel(model, position, words.Number("degrees"), kind));
     }
 
+    // The edge of a broken wall: one model for each variant of the wall it carries on.
+    private static void ReadMasonry(Reading reading, Words words)
+    {
+        var name = words.Text("model");
+        var piece = new FittedModel(name, Vector3.Zero, 0f, FittedModelKind.Stone) { FollowsMasonry = true };
+        foreach (var wall in TextureVariants.Of(SurfaceKind.Wall))
+        {
+            reading.CheckModel(words, piece.FileFor(wall));
+        }
+
+        var position = reading.Place(words);
+        reading.Add(piece with { Position = position, Degrees = words.Number("degrees") });
+    }
+
     private static void ReadLight(Reading reading, Words words)
     {
         var kind = words.Name<RoomLightKind>("light");
@@ -393,7 +408,16 @@ public static class RoomFittingsParser
         public string Model(Words words)
         {
             var model = words.Text("model");
-            return modelExists(model) ? model : throw words.Problem($"There is no model assets/models/{model}.glb.");
+            CheckModel(words, model);
+            return model;
+        }
+
+        public void CheckModel(Words words, string model)
+        {
+            if (!modelExists(model))
+            {
+                throw words.Problem($"There is no model assets/models/{model}.glb.");
+            }
         }
 
         // An open cell and the side its wall is on.

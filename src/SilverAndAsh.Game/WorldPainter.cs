@@ -126,6 +126,7 @@ internal sealed class WorldPainter : IDisposable
             renderedFittings = session.GameWorld.Fittings;
             roomFittingsView.Rebuild(
                 renderedFittings,
+                model => MasonryLook.FileOf(model, session.GameWorld.Surfaces, wall => levelTextures.Resolve(SurfaceKind.Wall, wall)),
                 [.. wallPillarView.Pieces(renderedFittings.Pillars, levelTextures), .. wallNicheView.Pieces(renderedFittings.Niches, levelTextures)]);
         }
     }

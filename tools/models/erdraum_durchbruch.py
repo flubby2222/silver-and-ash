@@ -1,26 +1,32 @@
 """Durchbruch in den Erdraum, Runde 2 (Issue #1416): aufgebrochene Mauer statt gerader Tueroeffnung mit Tuerstock.
 
-Zwei Modelle, sichtbar ganz innerhalb der Tuerzelle (2 m breit, 3,5 m hoch, 2 m tief). Steht die rissige Wand noch, stecken sie
-in ihr und sind nicht zu sehen; faellt sie, stehen sie da, ohne eine Zeile Code:
-  erde_bruchkante   Rest der Mauer, 0,45 m dick: Vorderflaeche ist die Wandkachel in Weltphase, der Rand folgt den Lager- und
+Fuenf Modelle: die Bruchkante je Muster der Mauer (a bis d) und der Gang. Sie stehen ganz innerhalb der Tuerzelle (2 m breit,
+3,5 m hoch, 2 m tief). Steht die rissige Wand noch, stecken sie in ihr und sind nicht zu sehen; faellt sie, stehen sie da:
+  erde_bruchkante_a..d
+                    Rest der Mauer, 0,45 m dick: Vorderflaeche ist die Wandkachel in Weltphase, der Rand folgt den Lager- und
                     Stossfugen (an den Bruchstellen quer durch den Stein), oben kragen die Steine vor; vier Steine sitzen
                     locker, neun liegen am Boden (hoechstens 0,3 m hoch, die Mitte bleibt frei)
   erde_stollen      dahinter der gegrabene Gang: Erde an Seiten, Decke und Boden, zwei Schuettkegel am Fuss
 
 Aufruf (aus dem Repository-Wurzelverzeichnis):
-  blender -b -t 2 --factory-startup --python-exit-code 1 --python tools/models/erdraum_durchbruch.py -- <Ordner>
-          [--erde <Ordner mit earth_*.png>] [--wand catacomb_wall_b.png] [--ohne-schatten]
+  python tools/blender-start.py --temp tmp/t --threads 2 tools/models/erdraum_durchbruch.py [-- <Ausgabeordner>
+          [--erde <Ordner mit earth_*.png>] [--ohne-schatten]]
+danach python tools/models/checksums.py. Ohne Ordner nach assets/models. Liest die Mauer- und Erdkacheln aus assets/textures:
+Aendert sich eine davon, muessen die Modelle neu gebaut werden. Welche Bruchkante steht, sagt MasonryLook (Core) nach der Mauer
+davor.
 
 Koordinaten: x seitlich, y oben, Aussenseite der Mauer bei z = 0, in die Wand hinein negativ. In der Datei liegt der Ursprung aber 2,16 m
 dahinter im Raum (VERSATZ), wo auch der alte Tuerstock seinen hatte: Ein Modell, dessen Ursprung naeher als 5 cm am Tuerfeld
 liegt, laesst RoomFittingsPlacement als Teil der weggebrochenen Wand weg. In nook.fittings steht also
-"model erde_bruchkante 7 0 2.16 180" und "model erde_stollen 7 0 2.16 180". Die Vorderflaeche liegt damit 2 mm hinter der
+"masonry erde_bruchkante 7 0 2.16 180" und "model erde_stollen 7 0 2.16 180". Die Vorderflaeche liegt damit 2 mm hinter der
 Wandflucht, damit die noch stehende Wand nicht flimmert; bei 6 mm zeigte sich die Laibung als heller Strich.
 """
 import itertools
 import math
 import os
+import shutil
 import sys
+import tempfile
 
 import numpy as np
 
@@ -42,6 +48,7 @@ import wall_tile_shapes as R1  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(HIER))
 HOCH, HALB, DICK = 3.5, 1.0, 0.45
 VERSATZ = (0.0, 0.0, 2.158)
+RICHTWERT = 400                                                 # Dreiecke je Requisite (Art Bible)
 
 # Halbe lichte Weite je Mauerschicht von unten nach oben; b = quer durch den Stein gebrochen (schraeg), sonst Stossfuge.
 # Zwischen 2,5 und 3 m bleibt die Oeffnung mindestens 0,71 m weit: ein Spieler steht hoechstens 0,65 m neben der Mitte, und
@@ -149,6 +156,7 @@ def bruchkante(kachel, rng):
 # Halber Querschnitt des Gangs je Seite, vom Boden zur Mitte der Decke: (x, y)
 PROFIL = [(0.90, 0.0), (0.93, 0.75), (0.89, 1.6), (0.83, 2.45), (0.71, 2.98), (0.30, 3.22)]
 SCHNITTE = [-0.40, -0.92, -1.45, -1.996]
+RAMPE = 0.10                                                     # so weit reicht der Gangboden unter den Raumboden
 
 
 def stollen(erde, rng):
@@ -189,12 +197,16 @@ def stollen(erde, rng):
     flaeche = vorn + [(0.985, SCHNITTE[-1]), (-0.985, SCHNITTE[-1])]
     k = n.neu()
     oben = [Vector((x, 0.014, z)) for x, z in flaeche]
-    unten = [Vector((x, -0.02, z)) for x, z in flaeche]
+    # Zum Raum hin laeuft der Boden flach unter dessen Boden aus: eine senkrechte Kante stand dort als dunkler Strich
+    unten = [Vector((x, -0.02, z - (RAMPE if i >= len(vorn) else 0.0))) for i, (x, z) in enumerate(flaeche)]
     deckel(n, k, flaeche, oben, "erdboden", "boden")
     deckel(n, k, flaeche, unten, "erdboden", PB.flach("Erde", 2))
     for i in range(len(flaeche)):
         j = (i + 1) % len(flaeche)
-        n.flaeche(k, [oben[i], oben[j], unten[j], unten[i]], "erdboden", PB.flach("Erde", 5))
+        if i == len(vorn):
+            n.flaeche(k, [oben[i], oben[j], unten[j], unten[i]], "erdboden", "rampe", [(p.x, p.z) for p in (oben[i], oben[j], unten[j], unten[i])])
+        else:
+            n.flaeche(k, [oben[i], oben[j], unten[j], unten[i]], "erdboden", PB.flach("Erde", 5))
     # Schuettkegel am Fuss: herabgerieselte Erde lehnt an der Wand
     for cx, cz, rx, rz, hh, q in ((0.86, -0.62, 0.40, 0.44, 0.34, 7), (-0.88, -1.42, 0.34, 0.46, 0.30, 7), (-0.80, -0.62, 0.26, 0.30, 0.17, 6)):
         k = n.neu()
@@ -218,7 +230,7 @@ def stollen(erde, rng):
 
     def erdwand(t):
         s = aus(erde["wall"], -t.z + np.where(t.x > 0, 3.6, 0.2), t.y)
-        t.setzen(None, "Erde", s - 1.0 - 1.0 * (t.y > 2.7))           # im engen Gang eine Stufe dunkler als im Raum
+        t.setzen(None, "Erde", s - 2.0 - 1.0 * (t.y > 2.7))           # zwei Stufen dunkler, damit auch kuehler: sonst gelber als der Raum
     # Stirn und Boden laufen in derselben Phase weiter wie Tuerwand und Boden des Raums nook (EarthTexturing: gemessen ab
     # der Innenecke; die Tuermitte liegt dort bei x = 5 m, die Wandflucht bei z = 0), sonst zieht sich dort eine Naht
     maler = {
@@ -227,7 +239,7 @@ def stollen(erde, rng):
         "erddecke": lambda t: t.setzen(None, "Erde", aus(erde["ceiling"], t.x + 3.0, t.z)),
         "erdboden": lambda t: t.setzen(None, "Erde", erde["floor"][np.floor((t.z + 2.0) * 64 + 1e-6).astype(int) % 512,
                                                                          np.floor((5.0 - t.x) * 64 + 1e-6).astype(int) % 512].astype(float)),
-        "haufen": lambda t: t.setzen(None, "Erde", aus(erde["floor"], t.x + 1.0, t.z) + 0.8 + 1.2 * (t.rauschen(9.0, 4) > 0.3)),
+        "haufen": lambda t: t.setzen(None, "Erde", aus(erde["floor"], t.x + 1.0, t.z) + 1.2 * (t.rauschen(9.0, 4) > 0.3)),
     }
     return n, maler
 
@@ -244,25 +256,29 @@ def erdstufen(datei, reihe):
 
 def main():
     from erdraum_r2 import ERDE_R2
-    args = sys.argv[sys.argv.index("--") + 1:]
-    wert = lambda name, sonst: args[args.index(name) + 1] if name in args else sonst
-    ziel = os.path.abspath(args[0])
+    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     texturen = os.path.join(ROOT, "assets", "textures")
-    erd = os.path.abspath(wert("--erde", texturen))
+    erd = os.path.abspath(args.pop(args.index("--erde") + 1)) if "--erde" in args else texturen
+    ordner = [a for a in args if not a.startswith("--")]
+    ziel = os.path.abspath(ordner[0]) if ordner else os.path.join(ROOT, "assets", "models")
     pal = TB.palette_laden(os.path.join(ROOT, "assets", "palette", "hauptpalette.json"))
     pal["Erde"] = [list(c) for c in ERDE_R2]
     pal.setdefault("Tiefe", [[16, 11, 20]])
     os.makedirs(ziel, exist_ok=True)
-    for name in ("erde_bruchkante", "erde_stollen"):
-        bpy.ops.wm.read_factory_settings(use_empty=True)
-        PF._nummer = itertools.count()
-        rng = np.random.default_rng(1416)
-        if name == "erde_bruchkante":
-            n, maler = bruchkante(KB.wandkachel(os.path.join(texturen, wert("--wand", "catacomb_wall.png")), pal["Stein"]), rng)
-        else:
-            n, maler = stollen({f: erdstufen(os.path.join(erd, "earth_%s.png" % f), ERDE_R2) for f in ("wall", "floor", "ceiling")}, rng)
-        z = KB.bauen(n, name, pal, maler, ziel, schatten="--ohne-schatten" not in args, versatz=VERSATZ)
-        print("DURCHBRUCH", name, "Dreiecke", z["dreiecke"], "Atlas", z["atlas"], "Farben", z["farben"], z["min"], z["max"])
+    with tempfile.TemporaryDirectory(prefix="durchbruch_") as bau:      # das Bild steckt in der .glb
+        for name in ["erde_bruchkante_" + m for m in "abcd"] + ["erde_stollen"]:
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            PF._nummer = itertools.count()
+            rng = np.random.default_rng(1416)                           # je Stueck neu: alle vier Kanten haben denselben Umriss
+            if name == "erde_stollen":
+                n, maler = stollen({f: erdstufen(os.path.join(erd, "earth_%s.png" % f), ERDE_R2) for f in ("wall", "floor", "ceiling")}, rng)
+            else:
+                wand = "catacomb_wall%s.png" % ("" if name[-1] == "a" else name[-2:])
+                n, maler = bruchkante(KB.wandkachel(os.path.join(texturen, wand), pal["Stein"]), rng)
+            z = KB.bauen(n, name, pal, maler, bau, schatten="--ohne-schatten" not in args, versatz=VERSATZ)
+            assert z["dreiecke"] <= RICHTWERT, "%s: %d Dreiecke, Richtwert %d" % (name, z["dreiecke"], RICHTWERT)
+            shutil.copyfile(os.path.join(bau, name + ".glb"), os.path.join(ziel, name + ".glb"))
+            print("DURCHBRUCH", name, "Dreiecke", z["dreiecke"], "Atlas", z["atlas"], "Farben", z["farben"], z["min"], z["max"])
 
 
 if __name__ == "__main__":

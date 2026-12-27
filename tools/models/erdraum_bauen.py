@@ -1,11 +1,15 @@
 """Erdraum (Issue #1416): die Holzteile des Geheimraums "nook" als Modelle fuers Spiel, nach dem angenommenen Probestueck
-design/proben/grafik/erdraum-paket4-1402. Formen, Masse und Seeds sind dieselben; weniger Dreiecke haben nur Joch und
-Tuerstock (holzverbau.schlank), der Tuerstock ist hoeher (Durchgang im Spiel 3,5 m).
+design/proben/grafik/erdraum-paket4-1402. Formen, Masse und Seeds sind dieselben; weniger Dreiecke hat nur das Joch
+(holzverbau.schlank). Haufen, Wurzeln und der Erdstaub auf dem Holz haben die Farben der Fassung r2 (holzverbau.ERDFASSUNG).
+Den Durchbruch in der Mauer baut erdraum_durchbruch.py.
 
 Aufruf (aus dem Repository-Wurzelverzeichnis), danach python tools/models/checksums.py:
-    blender -b -t 2 --factory-startup --python-exit-code 1 --python tools/models/erdraum_bauen.py [-- <Ausgabeordner>]
+    blender -b -t 2 --factory-startup --python-exit-code 1 --python tools/models/erdraum_bauen.py [-- [<Ausgabeordner>] [--erde r1]
+        [--mit-tuerstock]]
 
-Schreibt erde_joch, erde_tuerstock, erde_haufen, erde_wurzeln, erde_decke_1..5 und erde_wand_1..5 (.glb mit eigenem Atlas)
+--mit-tuerstock baut auch den Tuerstock, der mit Runde 2 entfiel; mit --erde r1 entstehen die Farben der ersten Fassung.
+
+Schreibt erde_joch, erde_haufen, erde_wurzeln, erde_decke_1..5 und erde_wand_1..5 (.glb mit eigenem Atlas)
 nach assets/models. Kein Zufall ohne Seed: zwei Laeufe liefern gleiche Dateien. Wo was steht: assets/rooms/secret/nook.fittings.
 """
 import os
@@ -43,7 +47,7 @@ def vier(x0, x1, y0, y1, z0, z1):
     return [np.array(q, float) for q in p]
 
 
-def teile():
+def teile(mit_tuerstock=False):
     """Name -> (Bau, Texeldichte, Verdecker, Strahlweite)."""
     out = {
         "joch": (HV.schlank(HV.joch(S, H, seed=1), ringe_weg={"kappe": (1, 4)}), 64.0,
@@ -58,15 +62,23 @@ def teile():
                   vier(-1, 4, H, H, 0, S)]
         out[f"decke_{n + 1}"] = (HV.deckenverzug(b - a, H, S, seed=5 + 2 * n), 48.0, balken, 0.2)
         out[f"wand_{n + 1}"] = (HV.wandverzug(b - a, WANDBRETTER[n], seed=7 + n), 48.0, [vier(-1, 4, 0, H, 0, 0)], 0.2)
+    if not mit_tuerstock:
+        del out["tuerstock"]
     return out
 
 
 def main():
-    ziel = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else os.path.join(ROOT, "assets", "models")
+    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    mit_tuerstock = "--mit-tuerstock" in args
+    if "--erde" in args:
+        HV.ERDFASSUNG = args.pop(args.index("--erde") + 1)
+        assert HV.ERDFASSUNG in ("r1", "r2"), HV.ERDFASSUNG
+    ordner = [a for a in args if not a.startswith("--")]
+    ziel = os.path.abspath(ordner[0]) if ordner else os.path.join(ROOT, "assets", "models")
     os.makedirs(ziel, exist_ok=True)
     bilder = tempfile.mkdtemp(prefix="erdraum_")               # der Atlas steckt in der .glb
     try:
-        for name, (bau, dichte, verdecker, weite) in teile().items():
+        for name, (bau, dichte, verdecker, weite) in teile(mit_tuerstock).items():
             bpy.ops.wm.read_factory_settings(use_empty=True)
             voll = "erde_" + name
             bild, infos = HV.malen(bau, dichte, verdecker, bvh_weite=weite)

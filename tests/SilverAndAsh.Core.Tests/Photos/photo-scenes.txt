@@ -441,8 +441,13 @@ earth-room-corner-around | ticks 1 menu None ----- | The secret room of earth fr
 earth-room-yoke | ticks 1 menu None ----- | The secret room of earth a yoke of its timber close by, the boards behind it (issue #1416).
 earth-room-gap | ticks 1 menu None ----- | The secret room of earth from outside: where the stone ends and the earth begins (issue #1416).
 earth-room-10m | ticks 1 menu None ----- | The secret room of earth from 10 m before its back wall, through the opening (issue #1416).
-earth-room-frame | ticks 1 menu None ----- | The secret room of earth from inside back to the opening and its timber frame (issue #1416).
-earth-room-wall | ticks 1 menu None ----- | The secret room of earth from inside, the cracked wall in its frame still standing (issue #1416).
+earth-room-back | ticks 1 menu None ----- | The secret room of earth from inside back to the opening (issue #1416).
+earth-room-wall | ticks 1 menu None ----- | The secret room of earth from inside, the cracked wall still standing (issue #1416).
+earth-room-breach-a | ticks 1 menu None ----- | The hole broken into the secret room of earth from outside, in a wall of the variant A (issue #1416).
+earth-room-breach-b | ticks 1 menu None ----- | The hole broken into the secret room of earth from outside, in a wall of the variant B (issue #1416).
+earth-room-breach-c | ticks 1 menu None ----- | The hole broken into the secret room of earth from outside, in a wall of the variant C (issue #1416).
+earth-room-breach-d | ticks 1 menu None ----- | The hole broken into the secret room of earth from outside, in a wall of the variant D (issue #1416).
+earth-room-breach-mirrored | ticks 1 menu None ----- | The hole broken into the secret room of earth from outside, before a room that lies mirrored (issue #1416).
 lights-torches | ticks 1 menu None ----- | A room of 10 x 14 m with two pillars and six torches on its walls: warm pools, the pillars' shadows (issue #1409).
 lights-candles | ticks 1 menu None ----- | The same room with six candle stands on the floor along its walls instead of torches (issue #1409).
 lights-chests | ticks 1 menu None ----- | The chest place: three chests between two candle stands, a torch on the wall behind them (issue #1409).

@@ -30,8 +30,9 @@ public class EarthRoomTests
     private static readonly Lazy<GeneratedLevel[]> Levels = new(() =>
         [.. Enumerable.Range(0, 40).Select(seed => new LevelZero(Templates).Build(seed, Balance.Default))]);
 
+    // By file: the broken edge has one for each variant of the wall it belongs to.
     private static readonly Lazy<Dictionary<string, List<Vector3[]>>> Meshes = new(() => Template().Fittings!.Groups
-        .SelectMany(group => group.Pieces).OfType<FittedModel>().Select(model => model.Model).Distinct()
+        .SelectMany(group => group.Pieces).OfType<FittedModel>().SelectMany(FilesOf).Distinct()
         .ToDictionary(name => name, TrianglesOf));
 
     /// <summary>Every way a room can lie: not or once mirrored, then turned.</summary>
@@ -111,6 +112,16 @@ public class EarthRoomTests
         foreach (var model in level.Fittings.Models)
         {
             var corners = InPlan(model, plan).SelectMany(triangle => triangle).ToList();
+            if (IsPassage(model))
+            {
+                // The hole in the wall: within the cell of the door (4 to 6 m, 2 m deep, 3.5 m high) - the wall that still
+                // stands hides it - and a hand's breadth into the room, where the earth of the passage meets that of the wall.
+                Assert.True(
+                    corners.All(at => at.X >= 4f - Near && at.X <= 6f + Near && at.Z >= -2f && at.Z <= 0.1f && at.Y >= -Near && at.Y <= 3.5f + Near),
+                    $"{model.Model} reaches from {Least(corners)} to {Most(corners)}.");
+                continue;
+            }
+
             var deep = model.Model is "erde_haufen" or "erde_wurzeln" ? GrownIn : SetIn;
             Assert.True(
                 corners.All(at => at.X >= -deep && at.X <= plan.Width + deep && at.Z >= -deep && at.Z <= plan.Depth + deep
@@ -129,10 +140,11 @@ public class EarthRoomTests
             var corners = InPlan(model, plan).SelectMany(triangle => triangle).ToList();
             var (least, most) = (Least(corners), Most(corners));
 
-            // Posts, frame and heaps stand on the floor, boards lie at a wall or - with the roots - under the ceiling.
+            // Posts, heaps and what is left of the wall stand on the floor, boards lie at a wall or - with the roots - under
+            // the ceiling.
             var held = model.Model switch
             {
-                "erde_joch" or "erde_tuerstock" or "erde_haufen" => least.Y <= Near,
+                "erde_joch" or "erde_haufen" or "erde_bruchkante" or "erde_stollen" => least.Y <= Near,
                 "erde_wurzeln" => most.Y >= 4f - Near,
                 _ when model.Model.StartsWith("erde_decke", StringComparison.Ordinal) => most.Y >= 4f - 0.03f,
                 _ => least.Z <= 0.03f || most.Z >= plan.Depth - 0.03f,
@@ -145,18 +157,141 @@ public class EarthRoomTests
     [MemberData(nameof(Ways))]
     public void The_way_in_is_free_of_timber_as_wide_as_a_body_and_as_high_as_a_jump(bool mirrored, int turns)
     {
-        // Two bodies wide, from a step above the floor (the sill) to the head of a player who jumps in the opening.
-        const float half = 2f * BodySizes.Player.Radius;
-        const float head = BodySizes.Player.Height + 1f;
         var (level, plan) = Lying(mirrored, turns);
 
         foreach (var model in level.Fittings.Models)
         {
             foreach (var at in InPlan(model, plan).SelectMany(Points))
             {
-                Assert.False(
-                    MathF.Abs(at.X - 5f) < half && at.Z > -2f && at.Z < 2f && at.Y > 0.15f && at.Y < head,
-                    $"{model.Model} is in the way at {at}.");
+                Assert.False(IsInTheWay(model.Model, at), $"{model.Model} is in the way at {at}.");
+            }
+        }
+    }
+
+    // Issue #1416, rule "Lose Steine am Durchbruch": the loose stones of the broken edge, and nothing else, may lie up to
+    // 0.4 m high from 0.45 m beside the middle of the way on.
+    [Theory]
+    [InlineData("erde_bruchkante", 0.40f, 0.30f, true)] // a stone too near the middle
+    [InlineData("erde_bruchkante", 0.50f, 0.45f, true)] // a stone too high
+    [InlineData("erde_bruchkante", 0.50f, 0.30f, false)]
+    [InlineData("erde_bruchkante", 0.40f, 0.10f, false)]
+    [InlineData("erde_stollen", 0.50f, 0.30f, true)] // no stone of the edge
+    [InlineData("erde_haufen", 0.50f, 0.30f, true)]
+    [InlineData("erde_haufen", 0.69f, 0.16f, true)]
+    [InlineData("erde_haufen", 0.71f, 0.30f, false)]
+    public void Only_the_loose_stones_may_lie_beside_the_middle_of_the_way_in(string model, float beside, float high, bool inTheWay)
+    {
+        Assert.Equal(inTheWay, IsInTheWay(model, new(5f + beside, high, -1f)));
+        Assert.Equal(inTheWay, IsInTheWay(model, new(5f - beside, high, -1f)));
+    }
+
+    [Fact]
+    public void The_loose_stones_hold_nobody_up()
+    {
+        foreach (var (level, plan) in Opened())
+        {
+            Assert.All(level.Fittings.Models.Where(IsPassage), model => Assert.Null(model.Body));
+
+            // Along both sides of the hole, right through the stones, as near to the wall as a body gets (it is 0.35 m wide).
+            foreach (var x in new[] { 4.4f, 4.55f, 5.45f, 5.6f })
+            {
+                var world = Entered(level, plan, new Vector3(x, 0f, -3f), []);
+                PhotoStudio.Face(world.Player, plan.PointInLevel(new(x, world.Player.EyePosition.Y, 1f)));
+                for (var tick = 0; tick < 2 * SimulationClock.TicksPerSecond && plan.PointInPlan(world.Player.Position).Z < 0.5f; tick++)
+                {
+                    world.Tick(PlayerInput.None with { Move = Vector2.UnitY });
+                    var at = plan.PointInPlan(world.Player.Position);
+                    Assert.True(MathF.Abs(at.X - x) < 0.01f && MathF.Abs(at.Y) < 0.01f, $"Seed {level.Seed}: pushed from {x} to {at}.");
+                }
+
+                Assert.True(plan.PointInPlan(world.Player.Position).Z >= 0.5f, $"Seed {level.Seed}: stuck at {plan.PointInPlan(world.Player.Position)}.");
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Ways))]
+    public void The_broken_edge_is_never_mirrored_and_the_passage_lies_as_the_room_does(bool mirrored, int turns)
+    {
+        // The stones of a level are never mirrored; the earth of this room is, with it (issue #1416).
+        var (level, _) = Lying(mirrored, turns);
+        var edge = level.Fittings.Models.Single(model => model.FollowsMasonry);
+        var passage = level.Fittings.Models.Single(model => model.Model == "erde_stollen");
+
+        Assert.Equal("erde_bruchkante", edge.Model);
+        Assert.False(edge.IsMirrored);
+        Assert.Equal(mirrored, passage.IsMirrored);
+    }
+
+    [Fact]
+    public void The_broken_edge_shows_the_stones_of_the_wall_it_was_broken_out_of()
+    {
+        var seen = new HashSet<TextureVariant>();
+        foreach (var (level, plan) in Opened())
+        {
+            var surfaces = SurfaceVariants.For(level);
+            var edge = level.Fittings.Models.Single(model => model.FollowsMasonry);
+
+            // The faces of the wall outside that meet the hole on its left and right, as the level draws them.
+            var beside = LevelGeometry.Build(level.Level).Where(face => face.Kind == SurfaceKind.Wall && MeetsTheHole(face, plan)).ToList();
+            Assert.NotEmpty(beside);
+            foreach (var face in beside)
+            {
+                var (x, z) = LevelGeometry.CellOf(face);
+                Assert.Equal(surfaces.At(x, z, SurfaceKind.Wall), MasonryLook.WallOf(edge, surfaces));
+            }
+
+            seen.Add(MasonryLook.WallOf(edge, surfaces));
+        }
+
+        Assert.True(seen.Count >= 3, $"Only the variants {string.Join(", ", seen)} - too few to prove a choice.");
+    }
+
+    [Theory]
+    [InlineData(TextureVariant.A)]
+    [InlineData(TextureVariant.B)]
+    [InlineData(TextureVariant.C)]
+    [InlineData(TextureVariant.D)]
+    public void The_broken_edge_is_drawn_from_the_file_of_its_wall_and_of_the_one_a_missing_texture_falls_back_to(TextureVariant wall)
+    {
+        var (level, _) = Lying(mirrored: false, turns: 0);
+        var surfaces = SurfaceVariants.For(level);
+        var edge = level.Fittings.Models.Single(model => model.FollowsMasonry);
+        var passage = level.Fittings.Models.Single(model => model.Model == "erde_stollen");
+        var asked = new List<TextureVariant>();
+
+        var file = MasonryLook.FileOf(edge, surfaces, variant =>
+        {
+            asked.Add(variant);
+            return wall;
+        });
+
+        Assert.Equal($"erde_bruchkante_{wall.ToString().ToLowerInvariant()}", file);
+        Assert.Equal(MasonryLook.WallOf(edge, surfaces), Assert.Single(asked));
+        Assert.Equal("erde_stollen", MasonryLook.FileOf(passage, surfaces, _ => wall));
+    }
+
+    [Fact]
+    public void A_player_dashes_through_the_hole_and_nothing_holds_them_up()
+    {
+        foreach (var (level, plan) in Opened())
+        {
+            foreach (var (from, to) in new[] { (-3f, 1f), (1f, -3f) })
+            {
+                var world = Entered(level, plan, new Vector3(5f, 0f, from), []);
+                PhotoStudio.Face(world.Player, plan.PointInLevel(new(5f, world.Player.EyePosition.Y, to)));
+                var way = 0f;
+                for (var tick = 0; tick < SimulationClock.TicksPerSecond; tick++)
+                {
+                    var before = world.Player.Position;
+                    world.Tick(PlayerInput.None with { Move = Vector2.UnitY, Dash = tick == 5 });
+                    way = MathF.Max(way, Vector3.Distance(before, world.Player.Position));
+                }
+
+                var end = plan.PointInPlan(world.Player.Position);
+                Assert.True(from < to ? end.Z > 0.5f : end.Z < -2.5f, $"Seed {level.Seed}: from {from} the player only came to {end}.");
+                Assert.InRange(end.X, 4.9f, 5.1f);
+                Assert.True(way > 0.15f, "They never dashed."); // 9 m/s, no walk is as fast
             }
         }
     }
@@ -265,7 +400,7 @@ public class EarthRoomTests
     public void Every_piece_keeps_to_the_triangles_of_a_prop()
     {
         // Art bible: 100 to 400 for a prop.
-        Assert.Equal(14, Meshes.Value.Count);
+        Assert.Equal(13 + 4 + 1, Meshes.Value.Count); // timber, heap and roots; the broken edge for each wall; the passage
         Assert.All(Meshes.Value, mesh => Assert.InRange(mesh.Value.Count, 1, 400));
     }
 
@@ -308,7 +443,31 @@ public class EarthRoomTests
     {
         var found = Levels.Value.Where(level => level.Rooms.Any(room => room.TemplateName == Nook)).Select(level => (level, PlanOf(level))).ToList();
         Assert.True(found.Count >= 5, $"Only {found.Count} levels with a room of earth.");
+        Assert.Equal([false, true], found.Select(each => each.Item2.IsMirrored).Distinct().Order());
         return found;
+    }
+
+    // Two bodies wide, from a step above the floor (the sill) to the head of a player who jumps in the opening.
+    private static bool IsInTheWay(string model, Vector3 at)
+    {
+        const float half = 2f * BodySizes.Player.Radius;
+        const float head = BodySizes.Player.Height + 1f;
+        var beside = MathF.Abs(at.X - 5f);
+        var step = model == "erde_bruchkante" && beside >= 0.45f ? 0.4f : 0.15f;
+        return beside < half && at.Z > -2f && at.Z < 2f && at.Y > step && at.Y < head;
+    }
+
+    private static bool IsPassage(FittedModel model) => model.Model is "erde_bruchkante" or "erde_stollen";
+
+    private static IEnumerable<string> FilesOf(FittedModel model) => TextureVariants.Of(SurfaceKind.Wall).Select(model.FileFor).Distinct();
+
+    // Lies in the wall outside (z = -2) and ends at the left or the right edge of the hole (x = 4 or 6).
+    private static bool MeetsTheHole(Face face, RoomPlan plan)
+    {
+        var corners = new[] { face.A, face.B, face.C, face.D }.Select(plan.PointInPlan).ToList();
+        return corners.All(at => MathF.Abs(at.Z + 2f) < Near)
+            && corners.Any(at => MathF.Abs(at.X - 4f) < Near || MathF.Abs(at.X - 6f) < Near)
+            && corners.Any(at => at.X < 4f - Near || at.X > 6f + Near);
     }
 
     // The level with the wall broken (no door stands in it), the player at a place of the plan.
@@ -349,8 +508,9 @@ public class EarthRoomTests
         return [.. mesh.Triangles.Chunk(3).Select(three => three.Select(corner => mesh.Corners[corner]).ToArray())];
     }
 
+    // Of all its files at once: what holds for the broken edge holds for that of every wall.
     private static List<Vector3[]> InPlan(FittedModel model, RoomPlan plan) =>
-        [.. Meshes.Value[model.Model].Select(triangle => triangle.Select(at => plan.PointInPlan(Vector3.Transform(at, model.Placement))).ToArray())];
+        [.. FilesOf(model).SelectMany(file => Meshes.Value[file]).Select(triangle => triangle.Select(at => plan.PointInPlan(Vector3.Transform(at, model.Placement))).ToArray())];
 
     // Points on a triangle, at most 5 cm apart.
     private static IEnumerable<Vector3> Points(Vector3[] triangle)

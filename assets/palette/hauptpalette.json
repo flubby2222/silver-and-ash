@@ -518,67 +518,82 @@
    "name": "Erdraum",
    "farben": [
     [
-     22,
-     15,
-     20
+     27,
+     16,
+     22
     ],
     [
-     34,
-     26,
-     25
-    ],
-    [
-     47,
-     36,
+     42,
+     31,
      33
     ],
     [
-     60,
-     48,
-     40
+     51,
+     39,
+     39
     ],
     [
-     73,
      59,
-     47
+     45,
+     43
     ],
     [
-     87,
+     66,
+     52,
+     46
+    ],
+    [
+     74,
+     58,
+     50
+    ],
+    [
+     82,
+     65,
+     54
+    ],
+    [
+     90,
      72,
-     56
+     57
     ],
     [
-     102,
+     98,
+     79,
+     61
+    ],
+    [
+     105,
      86,
-     67
+     68
     ],
     [
-     118,
+     113,
+     93,
+     75
+    ],
+    [
+     120,
      101,
-     78
+     82
     ],
     [
-     135,
-     117,
-     92
+     130,
+     110,
+     91
     ],
     [
-     154,
-     137,
-     109
+     143,
+     123,
+     104
     ],
     [
-     176,
      159,
-     126
-    ],
-    [
-     199,
-     184,
-     151
+     138,
+     119
     ]
    ],
-   "verwendung": "Wände, Boden und Decke des Geheimraums aus Erde (earth_*.png, Issue #1416); nie an anderen Räumen"
+   "verwendung": "Wände, Boden und Decke des Geheimraums aus Erde (earth_*.png), dazu Gang, Erdhaufen und Wurzeln darin (Issue #1416); nie an anderen Räumen"
   }
  ],
  "katakomben": [

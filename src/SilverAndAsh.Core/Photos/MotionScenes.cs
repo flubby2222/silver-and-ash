@@ -273,6 +273,7 @@ public static class MotionScenes
         .. DamageNumberScenes.Clips(),
         .. CounterScenes.Clips(),
         EarthRoomScenes.WalkIn(),
+        EarthRoomScenes.BreakAndWalkIn(),
     ];
 
     /// <summary>The clip called <paramref name="name"/>, or null.</summary>

@@ -152,6 +152,15 @@ public sealed record FittedModel(string Model, Vector3 Position, float Degrees, 
     /// <summary>True in a mirrored room: the model is mirrored across its own X before it is turned.</summary>
     public bool IsMirrored { get; init; }
 
+    /// <summary>
+    /// True for the broken edge of a wall (issue #1416): it carries the picture of that wall on, so there is one file for each
+    /// variant (<see cref="FileFor"/>), and it is never mirrored - the stones of a level are not, however a room lies.
+    /// </summary>
+    public bool FollowsMasonry { get; init; }
+
+    /// <summary>The file of the model, without the ending, beside walls of variant <paramref name="wall"/>.</summary>
+    public string FileFor(TextureVariant wall) => FollowsMasonry ? $"{Model}_{wall.ToString().ToLowerInvariant()}" : Model;
+
     /// <summary>From the space of the model to that of the room.</summary>
     public Matrix4x4 Placement =>
         (IsMirrored ? Matrix4x4.CreateScale(-1f, 1f, 1f) : Matrix4x4.Identity)
@@ -162,7 +171,7 @@ public sealed record FittedModel(string Model, Vector3 Position, float Degrees, 
     {
         Position = move.Point(Position),
         Degrees = move.Degrees(Degrees),
-        IsMirrored = IsMirrored != move.Mirrors,
+        IsMirrored = !FollowsMasonry && IsMirrored != move.Mirrors,
     };
 }
 
