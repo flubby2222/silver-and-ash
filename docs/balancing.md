@@ -341,7 +341,7 @@ dotnet run -c Release --project tools/SilverAndAsh.WardenFight -- 12 0.25 all
 dotnet run -c Release --project tools/SilverAndAsh.WardenFight -- 12 0.25 rifle
 ```
 
-`--parallel` gibt es nur mit `--room`; der ganze Lauf läuft einzeln (rund 20 s je Lauf auf ausgelastetem Rechner, ein Räume-Vergleich rund 2 min). „all“ sind bei den Bot-Waffen alle außer dem Gewehr. `dotnet run tools/seed-survey.cs -- --seed 850` zeigt, was ein Seed für den Spieltest früh bietet.
+`--parallel` gibt es nur mit `--room`; der ganze Lauf läuft einzeln (rund 20 s je Lauf auf ausgelastetem Rechner, ein Räume-Vergleich rund 2 min). „all“ sind bei den Bot-Waffen alle außer dem Gewehr. `dotnet run tools/seed-survey.cs -- --seed 625` zeigt, was ein Seed für den Spieltest früh bietet.
 
 ### Hinweis – 24.12.2026 (#1514): Reihen des Kampf-Bots sind ab hier nicht mehr vergleichbar
 
