@@ -48,7 +48,7 @@ def check(path):
     """Liste (Netzname, Dreiecke, offene Kanten, Kanten mit mehr als zwei Flaechen)."""
     js, blob = read_glb(path)
     result = []
-    for node in js["nodes"]:
+    for node in js.get("nodes", []):  # an export of nothing has no key at all
         if "mesh" not in node:
             continue
         mesh = js["meshes"][node["mesh"]]

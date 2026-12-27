@@ -122,6 +122,22 @@ class ZweiLauf(Basis):
             self.assertNotIn("Lauf 1", text)
             self.assertNotIn("BITGLEICH", text)
 
+    def test_blender_hinter_einem_vorsatz_wird_abgelehnt(self):
+        blender = self.ordner / "blender.exe"
+        for skript in (("--background", "--python", "teil.py"), ("-b", "-P", "teil.py"), ("-P", "teil.py")):
+            code, text = starten(ZWEI_LAUF, "--arbeit", self.ordner / "arbeit", "--", "nice", "-n", "10", blender,
+                                 *skript, "--", "{aus}")
+            self.assertEqual(2, code, text)
+            self.assertIn("blender-start.py", text)
+            self.assertNotIn("Lauf 1", text)
+
+    def test_blender_pfad_als_angabe_fuer_ein_anderes_programm_ist_erlaubt(self):
+        erzeuger = self.skript("erzeuger.py", ERZEUGER.format(klang='b"ton"'))
+        code, text = starten(ZWEI_LAUF, "--arbeit", self.ordner / "arbeit", "--", sys.executable, erzeuger, "{aus}",
+                             "--blender", self.ordner / "blender.exe", "--threads", "2")
+        self.assertEqual(0, code, text)
+        self.assertIn("BITGLEICH", text)
+
     def test_blender_direkt_mit_fehlercode_darf_starten(self):
         code, text = self.direkt("-b", "--python-exit-code", "1", "--python", "teil.py", "--")
         self.assertEqual(2, code, text)
@@ -231,6 +247,18 @@ class Ordnerpruefung(Basis):
         self.assertIn("leer.glb: KEIN NETZ", text)
         self.assertNotIn("leer.glb: geschlossen", text)
         self.assertIn("1 Modell(e) geprueft, 0 offen, 1 ohne Netz", text)
+
+    def test_export_ohne_knoten_haelt_die_uebrigen_nicht_auf(self):
+        # What Blender writes for an empty scene or an empty selection: no 'nodes' key and no binary chunk.
+        kopf = b'{"asset":{"version":"2.0"},"scene":0,"scenes":[{}]}'
+        kopf += b" " * (-len(kopf) % 4)
+        (self.ordner / "a leer.glb").write_bytes(struct.pack("<4sIIII", b"glTF", 2, 20 + len(kopf), len(kopf), 0x4E4F534A) + kopf)
+        self.lege("z.glb", 4)
+        code, text = starten(CHECK_CLOSED, self.ordner)
+        self.assertEqual(2, code, text)
+        self.assertIn("a leer.glb: KEIN NETZ", text)
+        self.assertIn("z.glb: geschlossen", text)
+        self.assertNotIn("Traceback", text)
 
     def test_offen_geht_vor_ohne_netz(self):
         self.lege("leer.glb", 0)

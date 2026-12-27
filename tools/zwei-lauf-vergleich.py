@@ -18,8 +18,9 @@ Zwei Arten, je nachdem, ob der Erzeuger einen Ausgabeordner annimmt (normales Py
                        Blender schreibt Datum und Renderzeit in gerenderte PNGs, solche Bilder sind nie bitgleich.
 
 Blender nie direkt aufrufen, sondern ueber tools/blender-start.py: ohne --python-exit-code endet Blender auch nach
-einem Abbruch mit 0. Ein direkter Aufruf ohne diese Angabe vor dem Skript wird abgelehnt; Huellen um Blender
-(tools/models/gegenstaende_bauen.sh) erkennt das Werkzeug nicht, ihr Rueckgabewert belegt nichts.
+einem Abbruch mit 0. Ein direkter Aufruf ohne diese Angabe vor dem Skript wird abgelehnt, auch mit etwas davor
+(nice -n 10 blender.exe ...); Huellen, in denen Blender nicht als eigenes Wort steht (tools/models/gegenstaende_bauen.sh,
+bash -c "..."), erkennt das Werkzeug nicht, ihr Rueckgabewert belegt nichts.
 
 Ein Zwischenspeicher macht den zweiten Lauf wertlos: Ist SILVERASH_MUSIK_CACHE gesetzt, lesen die Musik-Erzeuger im
 zweiten Lauf die Rohspuren des ersten (es kommt eine Warnung).
@@ -39,6 +40,7 @@ import tempfile
 PLATZHALTER = "{aus}"
 CACHES = ("SILVERASH_MUSIK_CACHE",)
 NENNEN = 20
+BLENDER_SKRIPT = ("-P", "--python", "--python-expr", "--python-text")
 
 
 class Abbruch(Exception):
@@ -70,17 +72,22 @@ def ausgenommen(rel, ohne):
 
 
 def blender_ohne_fehlercode(befehl):
-    """Startet der Befehl Blender selbst, ohne --python-exit-code vor dem ersten Skript?"""
-    name, endung = os.path.splitext(os.path.basename(befehl[0]).lower())
-    if not name.startswith("blender") or endung not in ("", ".exe"):
-        return False
-    for teil in befehl[1:]:
-        if teil == "--python-exit-code":
-            return False
+    """Startet der Befehl Blender selbst (auch hinter nice o. ae.), ohne --python-exit-code vor dem ersten Skript?"""
+    for stelle, teil in enumerate(befehl):
+        name, endung = os.path.splitext(os.path.basename(teil).lower())
+        if not name.startswith("blender") or endung not in ("", ".exe"):
+            continue
+        rest = befehl[stelle + 1:]
+        if "--" in rest:
+            rest = rest[:rest.index("--")]
+        # Further back, only Blender's own options tell a start from a path handed on (blender-start.py --blender ...).
+        if stelle and not any(wort in ("-b", "--background", *BLENDER_SKRIPT) for wort in rest):
+            continue
         # Blender reads its arguments in order: a flag behind the script, or among the script's own, does not count.
-        if teil in ("--", "-P", "--python", "--python-expr", "--python-text"):
-            break
-    return True
+        erstes = next((wort for wort in rest if wort == "--python-exit-code" or wort in BLENDER_SKRIPT), None)
+        if erstes != "--python-exit-code":
+            return True
+    return False
 
 
 def lauf(nummer, befehl, ordner, ohne):
