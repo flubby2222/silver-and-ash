@@ -149,6 +149,18 @@ public class SurfaceLayerGridTests
     }
 
     [Fact]
+    public void A_layer_ends_at_the_open_floor_behind_a_door_of_its_room()
+    {
+        // The room ends at x = 2; the floor goes on, as it does behind a doorway.
+        var room = new CellSet([(1, 1), (2, 1), (1, 2), (2, 2)]);
+        var grid = SurfaceLayerGrid.Of(Rooms.WithLayers([Moss(5f, 4f, 9f).Within(room)]));
+
+        Assert.False(Rooms[3, 1].IsSolid);
+        Assert.True(grid.HasLayers(2, 1) && grid.HasLayers(2, 2));
+        Assert.False(grid.HasLayers(3, 1) || grid.HasLayers(3, 2));
+    }
+
+    [Fact]
     public void In_a_wall_between_two_rooms_only_the_near_half_is_of_the_room_of_the_layer()
     {
         var grid = SurfaceLayerGrid.Of(Rooms.WithLayers([Moss(8f, 4f, 9f).Within(Left)]));
