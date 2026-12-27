@@ -80,7 +80,10 @@ public class AttackTallyTests
 
         Assert.True(result.Attacks.Of("Gorm swing").Hit > 0, result.Attacks.Text());
         Assert.True(result.Attacks.Of("bat spit").Hit > 0, result.Attacks.Text());
-        Assert.Equal(play.Events.OfType<ProjectileHitPlayer>().Count(), result.Attacks.Of("bat spit").Hit);
+        // Issue #334: the bolt of a crossbow skeleton is a projectile too, and counts for the skeleton (see the test above).
+        Assert.Equal(play.Events.OfType<ProjectileHitPlayer>().Count(hit => hit.Kind == ProjectileKind.BloodBolt), result.Attacks.Of("bat spit").Hit);
+        Assert.Equal(play.Events.OfType<ProjectileHitPlayer>().Count(hit => hit.Kind == ProjectileKind.CrossbowBolt), result.Attacks.Of("skeleton shot").Hit);
+        Assert.Equal(play.Events.OfType<ProjectileHitPlayer>().Count(), result.Attacks.Of("bat spit").Hit + result.Attacks.Of("skeleton shot").Hit);
         Assert.Equal(play.Events.OfType<PlayerHit>().Count(), Hits(result.Attacks));
     }
 }

@@ -1,6 +1,8 @@
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Tests.Presentation;
 
@@ -61,6 +63,41 @@ public class CrossbowBoltsTests
         Assert.Single(bolts.Stuck);
         bolts.Tick([]);
         Assert.Empty(bolts.Stuck);
+    }
+
+    // Issue #1443: a bolt really flies into a barrel.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_bolt_in_a_prop_goes_with_it_when_it_breaks_or_falls(bool falls)
+    {
+        var level = LevelParser.Parse("##########\n#P.......#\n##########");
+        var barrel = new Prop(PropLibrary.Barrel, 11f, 3f, 0f);
+        var other = new Prop(PropLibrary.Barrel, 15f, 3f, 0f);
+        var world = new GameWorld(level.WithProps([barrel, other]), 1, Balance.Default);
+        var origin = new Vector3(7f, 0.5f, 3f);
+        var bolts = new CrossbowBolts();
+        bolts.OnEvent(new CrossbowSkeletonShot(7, origin, Vector3.UnitX));
+        var bolt = world.Fire(origin, Vector3.UnitX, Balance.Default.CrossbowSkeleton.BoltSpeed, 1, Balance.Default.CrossbowSkeleton.BoltRadius, 4f);
+        bolts.OnEvent(new ProjectileFired(bolt.Id, origin));
+        for (var tick = 0; tick < 60; tick++)
+        {
+            world.Tick(PlayerInput.None);
+            foreach (var gameEvent in world.Events)
+            {
+                bolts.OnEvent(gameEvent);
+            }
+        }
+
+        Assert.Single(bolts.Stuck);
+        Assert.False(bolts.OnEvent(Gone(other)));
+        Assert.Single(bolts.Stuck);
+        Assert.False(bolts.OnEvent(Gone(barrel)));
+        Assert.Empty(bolts.Stuck);
+
+        GameEvent Gone(Prop prop) => falls
+            ? new PropFalling(0, new PropFall(prop, prop, 0, 1, 2))
+            : new PropBroken(0, 0, prop, origin, Vector3.UnitX, WeaponKind.Club);
     }
 
     [Fact]

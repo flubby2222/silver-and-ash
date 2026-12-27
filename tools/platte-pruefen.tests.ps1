@@ -94,6 +94,29 @@ try {
     Check 'sessions: nothing removed' ((Test-Path "$fakeTemp\claude\projekt\alt-sitzung\scratchpad\bild.png") -and
         (Test-Path "$fakeTemp\claude\projekt\neu-sitzung\tasks\b1.output"))
 
+    # The drive of the project (issue #1703). X: and Y: need not exist: the free space is pretended.
+    $r = Invoke-Tool @('-FreiGB', '50', '-ProjektLaufwerk', 'X', '-ProjektFreiGB', '49.9')
+    Check 'project drive: below 50 GB warns (exit 1) and names the list of working copies' ($r.Code -eq 1 -and
+        $r.Out -match 'Platte X: \(Laufwerk des Projekts\): 49[.,]9 GB frei' -and $r.Out -match 'arbeitskopien\.py' -and
+        $r.Out -notmatch 'docs/platte-c\.md')
+    $r = Invoke-Tool @('-FreiGB', '50', '-ProjektLaufwerk', 'X', '-ProjektFreiGB', '50')
+    Check 'project drive: exactly 50 GB is enough' ($r.Code -eq 0 -and $r.Out -match 'Platte X:' -and
+        $r.Out -notmatch 'arbeitskopien')
+    Check 'project drive: never locks on its own' ((Invoke-Tool @('-FreiGB', '50', '-ProjektLaufwerk', 'X',
+                '-ProjektFreiGB', '1')).Code -eq 1)
+    Check 'project drive: the lock of C: stays' ((Invoke-Tool @('-FreiGB', '5', '-ProjektLaufwerk', 'X',
+                '-ProjektFreiGB', '1')).Code -eq 2)
+    $r = Invoke-Tool @('-FreiGB', '50', '-ProjektLaufwerk', 'c', '-ProjektFreiGB', '1')
+    Check 'project drive: no second line when the project lies on the checked drive' ($r.Code -eq 0 -and
+        $r.Out -notmatch 'Laufwerk des Projekts')
+    Check 'project drive: a pretended call looks at one drive only' ((Invoke-Tool @('-FreiGB', '50')).Out -notmatch
+        'Laufwerk des Projekts')
+    $projectDrive = $PSScriptRoot.Substring(0, 1).ToUpperInvariant()
+    if ($projectDrive -ne 'C') {
+        Check 'project drive: a plain call measures the drive of the project too' ((Invoke-Tool @()).Out -match
+            "Platte ${projectDrive}: \(Laufwerk des Projekts\): [\d.,]+ GB frei")
+    }
+
     # --- the hook: what counts as heavy ------------------------------------------
     $heavy = @(
         @('Bash', 'dotnet build'),

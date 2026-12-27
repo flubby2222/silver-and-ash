@@ -69,6 +69,7 @@ public sealed partial class GameWorld
     private List<(int X, int Z)> _enemyPathWalls = [];
     private IReadOnlyList<(int X, int Z)> _propCells = [];
     private List<(int X, int Z)> _openPropCells = [];
+    private Level? _flierPaths;
     private Level _enemyLevel;
     private readonly List<Chest> _chests;
 
@@ -165,6 +166,7 @@ public sealed partial class GameWorld
         _safeCells = WorldBuilder.SafeCells(_roomPlan, _doorPlan);
         _enemyLevel = WithSafeRoomsWalled();
         _rooms = WorldBuilder.Rooms(_roomPlan, _doorPlan);
+        PlanProps(seed);
         _roomOfCell = WorldBuilder.RoomOfCell(_rooms);
         _asleep = WorldBuilder.Settle(Enemies, _roomOfCell, _rooms, Level);
         Music = new WorldMusic(Balance.Music, Ticks);
@@ -480,6 +482,22 @@ public sealed partial class GameWorld
         return _enemyPaths;
     }
 
+    // The level the bats find their way in (issue #1694): EnemyLevel with the cells of the teleporters as walls - the
+    // mirrors reach up to where a bat flies. Chests, props and the well are no obstacle for it. A bat whose way begins or
+    // ends in such a cell searches it in EnemyLevel instead. Without a teleporter it is EnemyLevel itself.
+    private Level FlierPaths() => _flierPaths ??= WithTeleportersWalled(_enemyLevel);
+
+    // The player's start and the cells of the dummies stay open, as in EnemyPaths: a level without them cannot be built.
+    private Level WithTeleportersWalled(Level level)
+    {
+        var open = level.DummyPositions.Select(position => Level.ToGrid(position.X, position.Z)).Append((level.PlayerStartX, level.PlayerStartZ)).ToHashSet();
+        var walls = _teleporters
+            .Select(teleporter => (teleporter.Plan.X, teleporter.Plan.Z))
+            .Where(cell => !open.Contains(cell))
+            .ToList();
+        return walls.Count == 0 ? level : level.WithEnemies([], []).WithCells(walls.Select(cell => (cell.X, cell.Z, Cell.Wall)));
+    }
+
     /// <summary>All balancing values of this world. They never change while it runs.</summary>
     public Balance Balance { get; }
 
@@ -524,6 +542,7 @@ public sealed partial class GameWorld
         Level = WithClosedDoors();
         _enemyLevel = WithSafeRoomsWalled();
         _enemyPaths = null;
+        _flierPaths = null;
         foreach (var player in Players)
         {
             player.ChangeLevel(Level);
@@ -585,6 +604,9 @@ public sealed partial class GameWorld
         ChangeStandingLevel(_standingLevel.WithProps(_standingLevel.Props.Where(other => other != prop)));
         return true;
     }
+
+    // Puts a fallen prop back into the level everybody plays in (issue #1443).
+    private void PlaceProp(Prop prop) => ChangeStandingLevel(_standingLevel.WithProps([.. _standingLevel.Props, prop]));
 
     // Always made from the present one, never from the level as it began: what is gone stays gone.
     private void ChangeStandingLevel(Level level)

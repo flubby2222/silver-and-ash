@@ -85,6 +85,9 @@ public sealed partial class GameWorld
         StartStaggers(staggering, swing, attacker);
         SetOffWeaponEffect(struck, swing.Weapon, attacker);
         ReportKillBonus(kills, attacker);
+
+        // After the targets: a prop still guards what stands behind it from the very blow that breaks it.
+        StrikePropsWithMelee(swing, attacker);
     }
 
     /// <summary>

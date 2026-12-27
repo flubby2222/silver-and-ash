@@ -1,8 +1,10 @@
 """Zerbrochene Zustaende zu Props Paket 1 (Issue #1418): Fass, Kuerbis, Kistenstapel, Tisch, Stuhl, Eimer, Urne.
 
-Aufruf: blender --background --python zerbrochen.py [-- --runde 2 --ordner ZIEL --flach --nur fass,urne]
+Aufruf: blender --background --python zerbrochen.py [-- --runde 3 --ordner ZIEL --flach --nur fass,urne]
 Runde 2 baut Kuerbis, Kistenstapel, Stuhl und Urne neu (Funktionen *_2) nach modell_r2/; Fass, Tisch und Eimer
 gelten aus Runde 1. Ohne --runde entsteht Runde 1 unveraendert.
+Runde 3 (Issue #1443, Urteil des Menschen vom 26.12.2026: "Kuerzen") baut alle sieben mit hoechstens 600 Dreiecken nach
+assets/models/ (prop_<name>_broken), Funktionen *_3; Bruchbild, Farben, Knoten und Drehpunkte wie zuvor.
 Schreibt je Stueck <name>_zerbrochen.glb/.png nach modell/ und kennzahlen.json. Gleiche Knotennamen und Drehpunkte wie
 beim heilen Stueck (props-paket1-1399/props.py), gleiche Palette, gleiche Maler. Koordinaten wie im Spiel.
 
@@ -30,14 +32,14 @@ BRUCH_HOLZ = flach("Altholz", 6)                      # frische Bruchkante: hell
 INNEN_HOLZ = flach("Altholz", 3)
 
 
-def heil(name):
+def heil(name, runde=1):
     """(netz, maler) des heilen Stuecks."""
-    return P.STUECKE[name]()
+    return P.stuecke(runde)[name]()
 
 
-def neu(name):
+def neu(name, runde=1):
     """(leeres Netz mit der Zone des heilen Stuecks, Maler des heilen Stuecks)."""
-    netz, maler = heil(name)
+    netz, maler = heil(name, runde)
     n = Netz()
     n.zone = BB.zone_von(netz)
     return n, maler
@@ -179,6 +181,10 @@ def scherbe_k(n, grad0, spalten, y0, y1, feld, seed, schritt=18.0, hub=0.03, sch
     BB.schale(n, a, i, "haut", feld, feld + "i", schnitt, uv, tag_i="fleisch", glatt=False)
 
 
+K_BASIS = [0.19, 0.20, 0.17, 0.12, 0.13, 0.08, 0.065, 0.055, 0.045, 0.055, 0.045, 0.06, 0.07, 0.085, 0.11, 0.09, 0.13, 0.15,
+           0.16, 0.18]
+
+
 def kuerbis(schnitt=K_SCHNITT):
     n, maler = neu("kuerbis")
     maler.update({"fleisch": fleisch, "mus": mus})
@@ -186,9 +192,7 @@ def kuerbis(schnitt=K_SCHNITT):
     # Schale unten: kleiner als der heile Bauch (Faktor 0.78), hinten hoch, vorn aufgerissen
     eng = lambda y: P.r_bei(K_RINGE, y) * 0.8
     winkel = [-90 + 18 * j for j in range(20)]
-    basis = [0.19, 0.20, 0.17, 0.12, 0.13, 0.08, 0.065, 0.055, 0.045, 0.055, 0.045, 0.06, 0.07, 0.085, 0.11, 0.09,
-             0.13, 0.15, 0.16, 0.18]
-    oben = jitter(9, basis, 0.028)
+    oben = jitter(9, K_BASIS, 0.028)
     v = teil(n)
     a, i, uv = BB.mantel(eng, winkel, 0.0, oben, 0.036, (0.0, 0.3, 0.65, 1.0), rippe, 0.27)
     BB.schale(n, a, i, "haut", "haut", "innen", schnitt, uv, rundum=True, tag_i="fleisch")
@@ -236,14 +240,15 @@ def riegel(n, x, y, z, lang, gier, tag, feld, daten, hoch=0.07, dick=0.035):
              verdeckt={"-y"}, ersatz=("Altholz", 3))
 
 
-def tafel(n, s, hoehen, tag, feld, daten, seed, pfosten_h=None, strebe=True, zacke=0.035):
+def tafel(n, s, hoehen, tag, feld, daten, seed, pfosten_h=None, strebe=True, zacke=0.035, schlank=False):
     """Eine Kistenwand in der xy-Ebene, Fuss bei y = 0, Aussenseite +z: vier Bretter, Riegel unten, Pfosten, Strebe."""
     v = teil(n)
     w = (s - 0.14) / len(hoehen)
     for i, h in enumerate(hoehen):
         x = -(s - 0.14) / 2 + w * (i + 0.5)
-        BB.brett(n, BB.enden(h, w - 0.004, seed + i, 2, 0.0, zacke), 0.02, stehend(x, 0.0, h), "brett" + tag,
-                 "%s_w%d" % (feld, i), daten + i, unten="%s_r%d" % (feld, i))
+        (BB.brett_schlank if schlank else BB.brett)(
+            n, BB.enden(h, w - 0.004, seed + i, 3 if schlank else 2, 0.0, zacke), 0.02, stehend(x, 0.0, h), "brett" + tag,
+            "%s_w%d" % (feld, i), daten + i, unten="%s_r%d" % (feld, i))
     riegel(n, 0, 0.035, 0.022, s - 0.14, 0, "latte" + tag, feld + "_u", daten + 7, dick=0.028)
     if pfosten_h:
         for k, (sx, h) in enumerate(zip((-1, 1), pfosten_h)):
@@ -645,7 +650,7 @@ def kuerbis_2():
     return netz, maler
 
 
-def stuhl_2():
+def stuhl_2(schlank=False):
     """Vorn eingesackt: Hinterbeine und linkes Vorderbein kurz abgebrochen, rechtes Vorderbein mit halbem Brett weg.
     Lehne und Sitz bleiben ganz zusammen und kippen als ein Stueck nach vorn."""
     n, maler = neu("stuhl")
@@ -657,9 +662,13 @@ def stuhl_2():
     def stumpf(x, z, unten, breit, feld, daten, seed, zacke=0.05):
         """Beinrest unter dem Sitz: oben glatt, unten gesplittert."""
         lang = 0.43 - unten
-        BB.brett(n, BB.enden(lang, breit, seed, 2, zacke, 0.0), breit,
-                 Matrix(((0, 1, 0, x), (1, 0, 0, unten + lang / 2), (0, 0, -1, z), (0, 0, 0, 1))),
-                 "pfosten", feld, daten, links=True, rechts=False, unten=feld + "_r")
+        m = Matrix(((0, 1, 0, x), (1, 0, 0, unten + lang / 2), (0, 0, -1, z), (0, 0, 0, 1)))
+        if schlank:
+            BB.brett_schlank(n, BB.enden(lang, breit, seed, 2, zacke, 0.0), breit, m, "pfosten", feld, daten, links=True,
+                             unten=feld + "_r")
+        else:
+            BB.brett(n, BB.enden(lang, breit, seed, 2, zacke, 0.0), breit, m, "pfosten", feld, daten, links=True,
+                     rechts=False, unten=feld + "_r")
 
     v0 = teil(n)
     n.gruppe("legs")
@@ -679,14 +688,20 @@ def stuhl_2():
     n.gruppe("back", (0, 0.45, -0.18))
     knauf = [(0.0, 0.64), (0.02, 0.645), (0.038, 0.675), (0.0, 0.735)]
     for sx in (-1, 1):
+        if schlank and sx > 0:                                              # rechter Holm: auf halber Hoehe abgebrochen
+            BB.brett_schlank(n, BB.enden(0.31, 0.054, 741, 3, 0.0, 0.10), 0.055,
+                             rueck @ Matrix(((0, 1, 0, 0.2), (1, 0, 0, 0.155), (0, 0, -1, 0), (0, 0, 0, 1))), "pfosten",
+                             "rpb", 12, unten="rpb_r")
+            continue
         n.quader((0.055, 0.645, 0.054), rueck @ lage(sx * 0.2, 0.3225, 0), "rahmen", "rp", maser="y", daten=12,
                  teilfeld=False)
     n.drehkoerper(knauf, 4, rueck @ lage(-0.2, 0, 0), "knauf", "knauf", start=45.0, r_ref=0.04)
-    ecke = lage(-0.175, 0.54, 0) @ lage(roll=-13) @ lage(0.175, -0.54, 0)     # Giebel: rechts aus dem Holm gesprungen
+    ecke = lage(-0.175, 0.54, 0) @ lage(roll=-48 if schlank else -13) @ lage(0.175, -0.54, 0)     # Giebel: rechts aus dem Holm gesprungen
     n.prisma([(-0.175, 0.505), (0.175, 0.505), (0.175, 0.575), (0.0, 0.675), (-0.175, 0.575)], 0.036, rueck @ ecke,
              "giebel", "giebel", seiten=("Altholz", 5), rueck=None)
     n.quader((0.346, 0.055, 0.03), rueck @ lage(0, 0.17, 0), "rahmen", "rr", daten=13)
-    BB.brett(n, BB.enden(0.17, 0.096, 735, 3, 0.0, 0.09), 0.022,               # Latz: nur der Fuss steht noch
+    (BB.brett_schlank if schlank else BB.brett)(
+        n, BB.enden(0.17, 0.096, 735, 3, 0.0, 0.09), 0.022,               # Latz: nur der Fuss steht noch
              rueck @ Matrix(((0, 1, 0, 0), (1, 0, 0, 0.275), (0, 0, -1, 0), (0, 0, 0, 1))), "brettv", "latz", 14,
              unten="latz_r")
 
@@ -762,7 +777,7 @@ def urne_2():
     return n, maler
 
 
-def kistenstapel_2():
+def kistenstapel_2(schlank=False):
     """Die grosse Kiste steht eingedrueckt, mit Loch in der Vorderwand; von den beiden anderen liegen wenige grosse
     Bretter, zwei Eckleisten und das Seil."""
     n, maler = neu("kistenstapel")
@@ -784,12 +799,19 @@ def kistenstapel_2():
         strebe = f["feld"][1].startswith("latteAs") and m.z > h - 0.05
         if vorderwand or deckel or strebe:
             weg.append(f)
+    if schlank:
+        for k in sorted({f["k"] for f in n.flaechen[v:]}):
+            latte = [f for f in n.flaechen[v:] if f["k"] == k]
+            if vorn_rechts_oben([p for f in latte for p in f["pts"]], xa, h, A):
+                weg.extend(latte)
     n.flaechen[v:] = [f for f in n.flaechen[v:] if f not in weg]
-    for i, (hh, x) in enumerate(((0.43, -0.195), (0.20, 0.0), (0.33, 0.195))):      # Vorderwand: aufgebrochen
-        BB.brett(n, BB.enden(hh, 0.19, 800 + i, 3, 0.0, 0.10), 0.02, stehend(xa + x, h - 0.028, hh), "wandA",
+    brett = BB.brett_schlank if schlank else BB.brett                               # gleiche Form, weniger Dreiecke
+    vorn = ((0.43, -0.195), (0.20, 0.0), (0.33 if not schlank else 0.15, 0.195))
+    for i, (hh, x) in enumerate(vorn):                                              # Vorderwand: aufgebrochen
+        brett(n, BB.enden(hh, 0.19, 800 + i, 3, 0.0, 0.10), 0.02, stehend(xa + x, h - 0.028, hh), "wandA",
                  "vor%d" % i, 20 + i)
     for i, (lang, z, roll) in enumerate(((0.44, -0.20, -8), (0.33, -0.02, -27))):   # Deckel: eingebrochen
-        BB.brett(n, BB.enden(lang, 0.17, 810 + i, 3, 0.0, 0.09), 0.02,
+        brett(n, BB.enden(lang, 0.17, 810 + i, 3, 0.0, 0.09), 0.02,
                  lage(xa - h + lang / 2 + 0.04, A - 0.06 - 0.09 * i, z, roll=roll), "wandAd", "dk%d" % i, 30 + i)
     maler["vor"] = maler["wandA"]
 
@@ -804,18 +826,22 @@ def kistenstapel_2():
     n.gruppe("crate_2", (0.34, 0.0, 0.03))
     xb = 0.34
 
-    def brett_lose(lang, breit, feld, tag, daten, seed, links=0.0, dicke=0.022, **lege):
+    def brett_lose(lang, breit, feld, tag, daten, seed, links=0.0, dicke=0.022, spalten=5, **lege):
         v = teil(n)
-        BB.brett(n, BB.enden(lang, breit, seed, 3, links, 0.09), dicke, lage(0, 1.0, 0), tag, feld, daten,
-                 links=links > 0)
+        if schlank:                                                         # 28 Dreiecke: das Spiel sucht sie danach
+            BB.brett_schlank(n, BB.enden(lang, breit, seed, spalten, 0.0, 0.09), dicke, lage(0, 1.0, 0), tag, feld, daten)
+        else:
+            BB.brett(n, BB.enden(lang, breit, seed, 3, links, 0.09), dicke, lage(0, 1.0, 0), tag, feld, daten,
+                     links=links > 0)
         BB.legen(n, v, **lege)
 
     def leiste(lang, feld, tag, daten, seed, **lege):
         v = teil(n)
-        BB.brett(n, BB.enden(lang, 0.07, seed, 2, 0.0, 0.06), 0.07, lage(0, 1.0, 0), tag, feld, daten)
+        brett(n, BB.enden(lang, 0.07, seed, 3 if schlank else 2, 0.0, 0.06), 0.07, lage(0, 1.0, 0), tag, feld, daten)
         BB.legen(n, v, **lege)
 
-    v = tafel(n, B, [0.42, 0.33, 0.24], "b", "bh", 41, 300, pfosten_h=(0.48, 0.0), strebe=False)    # eine Wand
+    v = tafel(n, B, [0.42, 0.33, 0.24], "b", "bh", 41, 300, pfosten_h=(0.48, 0.0), strebe=False,
+              schlank=schlank)                                              # eine Wand
     BB.bewegen(n, v, lage(0.29, 0.02, -0.13, gier=30) @ lage(nick=-9))                                 # steht schief
     BB.aufsetzen(n, v)
     brett_lose(0.50, 0.17, "b2", "brettb", 42, 822, x=0.36, z=-0.04, gier=-16)
@@ -826,23 +852,277 @@ def kistenstapel_2():
     BB.legen(n, v, x=0.42, z=0.19, roll=-6)
 
     n.gruppe("crate_3", (-0.38, A, -0.03))
-    brett_lose(0.45, 0.19, "c1", "brettc", 30, 830, x=0.07, z=0.20, gier=-58)
+    brett_lose(0.45, 0.19, "c1", "brettc", 30, 830, spalten=3, x=0.07, z=0.20, gier=-58)
     leiste(0.44, "lc1", "lattec", 34, 832, x=-0.40, z=0.04, gier=24, hoch=1.5)
     return n, maler
 
 
+# =============================================================================================================== Runde 3
+# Issue #1443: zerbrochen hoechstens 600 Dreiecke. Gekuerzt wird innen und an glatten Enden, nicht am Umriss; alle
+# Koerper bleiben geschlossen (Art Bible, Regel 21). Die Bruchbewegung im Spiel (Rendering/Breaking/PropBreak.*.cs) sucht
+# manche Teile nach ihrer Dreieckszahl; diese Zahlen bleiben: lose Dauben 76, Boeden 36, Spund 20, Seil 66, Knoten 10,
+# Urnenfuss 60, Henkel 36, Scherben 44/32, Kuerbis 120/44/40/32, Krugscherben 44, Kistenbretter 28 und 20, Seilbund 48.
+# Der stehende Rest ist jeweils das groesste Teil seines Knotens.
+def reste(ringe, start, hoehen, teile, hub, seed, dicke, unten=0.0, knick=None):
+    """Stehender Daubenrest als eine durchgehende Schale. hoehen [(Daube, Hoehe)] nebeneinander, teile Felder je Daube.
+    Liefert (aussen, uv, daten je Feld, Fassung) mit fassung(j, y, dicke) fuer Innenpunkte."""
+    r = random.Random(seed)
+    n = len(hoehen) * teile
+    i0 = hoehen[0][0]
+    winkel = [start + 36.0 * i0 + 36.0 / teile * j for j in range(n + 1)]
+    oben = []
+    for j in range(n + 1):
+        i = min(j // teile, len(hoehen) - 1)
+        h = hoehen[i][1] if j % teile or j in (0, n) else (hoehen[i][1] + hoehen[i - 1][1]) / 2
+        w = (hub if h > 0.12 else hub * 0.4) * r.uniform(0.45, 1.0)
+        oben.append(max(unten + 0.02, h + (w if j % 2 else -w)))
+
+    def punkt(j, y, tief=0.0):
+        g = winkel[j]
+        sehne = math.cos(math.radians(18)) / math.cos(math.radians((g - start) % 36.0 - 18.0))
+        rr = P.r_bei(ringe, y) * sehne - tief
+        return Vector((rr * math.cos(math.radians(g)), y, rr * math.sin(math.radians(g))))
+
+    return winkel, oben, punkt, [hoehen[j // teile][0] % 10 for j in range(n)]
+
+
+REIF_LAGE = (0.04, 0.02, 20)
+
+
+def fass_3():
+    """Wie Runde 1; der stehende Rest ist eine Schale statt sieben einzelner Dauben, die Reifen sind Blechbaender."""
+    voll, maler = fass()
+    n = Netz()
+    n.zone, n.drehpunkte = voll.zone, voll.drehpunkte
+    ringe = [(0.0, 0.278), (0.29, 0.345), (0.67, 0.345), (0.96, 0.278)]
+    start, rref = -108.0, 0.345
+    n.gruppe("staves")
+    winkel, oben, punkt, daten = reste(ringe, start, [(7, 0.10), (8, 0.31), (9, 0.45), (10, 0.54), (11, 0.40), (12, 0.19),
+                                                      (13, 0.055)], 3, 0.07, 100, 0.036)
+    mitten = [min(0.29, o * 0.5) for o in oben]
+    aussen = [[punkt(j, y) for y in (0.0, m, o)] for j, (m, o) in enumerate(zip(mitten, oben))]
+    innen = [[punkt(j, o * 0.84, 0.036), punkt(j, o, 0.036)] for j, o in enumerate(oben)]
+    uv = [[(math.radians(g - start) * rref, y) for y in (0.0, m, o)] for g, m, o in zip(winkel, mitten, oben)]
+    BB.schale_schlank(n, aussen, innen, "daube", "aussen", BRUCH_HOLZ, uv, [INNEN_HOLZ, flach("Altholz", 5)], daten=daten)
+    n.scheibe(0.252, 0.022, 0.045, 10, lage(), "boden", "boden", start=start, unten=("Altholz", 1), rand=("Altholz", 1))
+
+    n.gruppe("hoops")                                   # unterer Reif haelt nur noch die Rueckwand
+    r0 = P.r_bei(ringe, 0.075)
+    BB.bogen_schlank(n, r0 + 0.012, r0 + 0.008, 0.075, [144.0 + 36 * k for k in range(8)], 0.045, "eisen", "reif_u",
+                     flach("Rusteisen", 2))
+    v = teil(n)                                         # zweiter Reif: gesprungen, liegt flach unter den Truemmern
+    BB.bogen_schlank(n, 0.30, 0.297, 0.0, [-30.0 + 28 * k for k in range(10)], 0.045, "eisen", "reif_o",
+                     flach("Rusteisen", 2), daten=1)
+    BB.legen(n, v, x=REIF_LAGE[0], z=REIF_LAGE[1], gier=REIF_LAGE[2])
+    uebernehmen(n, voll, "lid", ("deckel0", "deckel1"))
+    uebernehmen(n, voll, "staves", ("stueck_b", "stueck_a", "spund"))
+    return n, maler
+
+
+def uebernehmen(n, voll, knoten, felder):
+    """Fertig abgelegte Koerper aus der frueheren Runde unveraendert uebernehmen (an ihren Feldnamen erkannt)."""
+    k = {f["k"] for f in voll.flaechen if f["node"] == knoten and f["feld"][0] == "feld" and f["feld"][1] in felder}
+    n.flaechen.extend(dict(f, k="%s_%s" % (knoten, f["k"])) for f in voll.flaechen if f["node"] == knoten and f["k"] in k)
+
+
+def eimer_3():
+    """Wie Runde 1; der stehende Rest ist eine Schale, die Reifen sind Blechbaender."""
+    voll, maler = eimer()
+    n = Netz()
+    n.zone, n.drehpunkte = voll.zone, voll.drehpunkte
+    start, rref = -18.0, 0.18
+    ringe = [(0.0, 0.150), (0.36, 0.180)]
+    n.gruppe("staves")
+    winkel, oben, punkt, daten = reste(ringe, start, [(5, 0.27), (6, 0.22), (7, 0.15), (8, 0.20), (9, 0.12), (10, 0.09)],
+                                       3, 0.035, 706, 0.026)
+    aussen = [[punkt(j, 0.0), punkt(j, o)] for j, o in enumerate(oben)]
+    innen = [[punkt(j, o, 0.026)] for j, o in enumerate(oben)]
+    uv = [[(math.radians(g - start) * rref, y) for y in (0.0, o)] for g, o in zip(winkel, oben)]
+    BB.schale_schlank(n, aussen, innen, "daube", "aussen", BRUCH_HOLZ, uv, flach("Altholz", 4), daten=daten)
+    vorhanden = teil(n)
+    uebernehmen(n, voll, "staves", ("boden", "los0", "los1", "los2"))
+    zahn = {f["k"] for f in voll.flaechen if f["node"] == "staves" and f["daten"] == 3 and f["feld"] == ("feld", "aussen")}
+    n.flaechen.extend(dict(f, k="zahn%s" % f["k"]) for f in voll.flaechen if f["k"] in zahn)
+    assert teil(n) > vorhanden
+    n.gruppe("hoops")
+    v = teil(n)
+    r0 = P.r_bei(ringe, 0.055)
+    BB.bogen_schlank(n, r0 + 0.009, r0 + 0.006, 0.055, [162.0 + 27 * k for k in range(9)], 0.03, "eisen", "reif_u",
+                     flach("Rusteisen", 2))
+    v = teil(n)
+    BB.bogen_schlank(n, 0.18, 0.178, 0.0, [-38.0 + 31.5 * k for k in range(9)], 0.03, "eisen", "reif_o",
+                     flach("Rusteisen", 2), daten=1)
+    BB.bewegen(n, v, Matrix.Translation((0.0, 0.0, 0.03)) @ lage(gier=12))
+    BB.aufsetzen(n, v)
+    uebernehmen(n, voll, "handle", ("seil", "knoten", "knoten2"))
+    return n, maler
+
+
+def urne_3():
+    """Wie Runde 2; das stehende Bauchstueck hat innen zwei statt fuenf Reihen."""
+    voll, maler = urne_2()
+    n = Netz()
+    n.zone, n.drehpunkte = voll.zone, voll.drehpunkte
+    n.gruppe("body")
+    halb = math.radians(18)
+    facette = lambda g: math.cos(halb) / math.cos(math.radians((g + 108.0) % 36.0) - halb)
+    r_y = lambda y: P.r_bei(U_RINGE, y)
+    a, _, uv = BB.mantel(r_y, U2_WINKEL, 0.062, U2_OBEN, 0.018, (0.0, 0.3, 0.6, 0.82, 1.0), facette, 0.19, -108.0)
+    _, i, uv_i = BB.mantel(r_y, U2_WINKEL, 0.062, U2_OBEN, 0.018, (0.55, 1.0), facette, 0.19, -108.0)
+    BB.schale_schlank(n, a, i, "bauch", "bauch", flach("Ton", 4), uv, "bauchi", uv_i, rundum=True, tag_i="innen")
+    uebernehmen(n, voll, "body", ("fuss", "henkel", "gross", "klein", "links"))
+    uebernehmen(n, voll, "lid", ("deckel",))
+    return n, maler
+
+
+def kuerbis_3():
+    """Wie Runde 2; die stehende Schale hat innen nur noch eine schraege Flaeche."""
+    voll, maler = kuerbis_2()
+    n = Netz()
+    n.zone, n.drehpunkte = voll.zone, voll.drehpunkte
+    n.gruppe("body")
+    eng = lambda y: P.r_bei(K_RINGE, y) * 0.8
+    winkel = [-90 + 18 * j for j in range(20)]
+    oben = jitter(9, K_BASIS, 0.028)
+    v = teil(n)
+    a, i, uv = BB.mantel(eng, winkel, 0.0, oben, 0.036, (0.0, 0.3, 0.65, 1.0), rippe, 0.27)
+    BB.schale_schlank(n, a, [s[-1:] for s in i], "haut", "haut", K_SCHNITT_2, uv, "innen",
+                      [[q[-1]] for q in uv], rundum=True, tag_i="fleisch")
+    BB.bewegen(n, v, Matrix.Translation((-0.02, 0, -0.045)))
+    uebernehmen(n, voll, "body", ("grund", "mus", "s1", "s2", "s3", "kappe"))
+    uebernehmen(n, voll, "stem", ("stiel", "blattv"))
+    return n, maler
+
+
+def vorn_rechts_oben(pts, xa, h, A):
+    """Latten an der oberen vorderen Kante und der vordere rechte Pfosten: sie sind weggebrochen (Runde 3)."""
+    q = lambda i: (min(p[i] for p in pts), max(p[i] for p in pts))
+    (x0, x1), (y0, _), (z0, _) = q(0), q(1), q(2)
+    oben_vorn = y0 > A - 0.075 and z0 > h - 0.075
+    pfosten_vr = x0 > xa + h - 0.075 and z0 > h - 0.075
+    return oben_vorn or pfosten_vr
+
+
+def kistenstapel_3():
+    """Wie Runde 2; der grossen Kiste fehlt jetzt die ganze Vorderecke rechts, damit sie auch aus 10 m kaputt aussieht."""
+    return kistenstapel_2(schlank=True)
+
+
+def tisch_3():
+    """Wie Runde 1: gleiche Lage, Bretter ohne Teilung am glatten Ende, Kram aus den schlanken Koerpern des heilen Tischs."""
+    voll, maler = tisch()
+    n = Netz()
+    n.zone, n.drehpunkte = voll.zone, voll.drehpunkte
+    maler = dict(P.tisch_maler_3(), stumpf=maler["stumpf"])
+    n.flaechen = schlanke_bretter(voll, ("platte_l", "platte_r", "stumpfl"))
+    n.flaechen = [f for f in n.flaechen if f["node"] != "clutter" and f["tag"] != "keil"]
+    n.koerper = voll.koerper
+    top = 0.779
+    n.gruppe("frame")
+    platten = [f for f in n.flaechen if f["node"] == "top"]                  # der Keil liegt unter den Platten am Boden
+    n.flaechen = [f for f in n.flaechen if f["node"] != "top"]
+    v = teil(n)
+    P.keil_3(n, lage(0.618, 0.245, 0))
+    BB.legen(n, v, x=-0.40, z=0.30, roll=90, gier=33)
+    n.flaechen.extend(platten)
+
+    n.gruppe("clutter", (0.4, 0.78, 0.0))
+    v = teil(n)                                                             # Krug: Unterteil (64) und zwei Scherben (44)
+    profil = [(0.0, 0.0), (0.058, 0.0), (0.0765, 0.045), (0.082, 0.095), (0.070, 0.095), (0.0, 0.012)]
+    n.drehkoerper(profil, 8, lage(0.50, top, -0.17), "krug", "krug", start=-90, r_ref=0.088, innen_ab=4,
+                  innen_feld=flach("Ton", 1))
+    zacken = jitter(71, [0.0] * 8, 0.035)
+    for f in n.flaechen[v:]:
+        for p in f["pts"]:
+            if abs(p.y - top - 0.095) < 1e-4:
+                p.y += zacken[int(round((math.degrees(math.atan2(p.z + 0.17, p.x - 0.50)) + 90) / 45)) % 8]
+    BB.legen(n, v, x=0.57, z=0.27, gier=20)
+    krug_ringe = [(top, 0.058), (top + 0.065, 0.088), (top + 0.135, 0.076), (top + 0.19, 0.036)]
+    for k, (g0, x, z, nick, gier) in enumerate(((0, 0.40, 0.31, -84, 40), (140, 0.66, 0.12, 80, -60))):
+        v = teil(n)
+        wk = [g0 + 40 * j for j in range(4)]
+        a, i, uv = BB.mantel(lambda y: P.r_bei(krug_ringe, y), wk, jitter(80 + k, [top + 0.07] * 4, 0.025),
+                             jitter(90 + k, [top + 0.17] * 4, 0.02), 0.012, (0.0, 0.5, 1.0), None, 0.088)
+        BB.schale(n, a, i, "krug", "scherbe%d" % k, "scherbe%di" % k, flach("Ton", 5), uv)
+        BB.legen(n, v, x=x, z=z, nick=nick, gier=gier)
+    for bauplan, lege in ((lambda m: P.schale_3(n, m), dict(x=0.19, z=0.29, roll=118, gier=25)),
+                          (lambda m: P.teller_3(n, m), dict(x=0.04, z=0.29, roll=4)),
+                          (lambda m: P.kerze_3(n, m), dict(x=0.50, z=0.11, roll=90, gier=-35)),
+                          (lambda m: P.buch_3(n, m, breit=0.17, aussen=0.038, falz=0.034),
+                           dict(x=-0.17, z=0.24, gier=38, roll=-8)),
+                          (lambda m: P.rolle_3(n, m), dict(x=0.27, z=0.14, gier=64)),
+                          (lambda m: P.messer_3(n, m), dict(x=-0.02, z=0.33, gier=-14))):
+        v = teil(n)
+        bauplan(lage(0, top, 0))
+        BB.legen(n, v, **lege)
+    return n, maler
+
+
+def schlanke_bretter(netz, felder):
+    """Flaechen des Netzes; an den Brettern der Felder (Anfang des Namens) fallen die Teilungen des glatten Endes weg."""
+    koerper = {}
+    for f in netz.flaechen:
+        koerper.setdefault(f["k"], []).append(f)
+    aus = []
+    for teile in koerper.values():
+        name = next((f["feld"][1] for f in teile if f["feld"][0] == "feld"), "")
+        if name.startswith(tuple(felder)):
+            teile = _brett_verschmelzen(teile)
+        aus.extend(teile)
+    return aus
+
+
+def _brett_verschmelzen(teile):
+    """Ein Koerper aus BB.brett mit einem glatten Ende: Ober- und Unterseite werden je ein Vieleck, das Ende ein Viereck."""
+    spalten = (len(teile) - 2) // 4
+    oben, unten = [teile[4 * i] for i in range(spalten)], [teile[4 * i + 1] for i in range(spalten)]
+    enden_ = {2: [teile[4 * i + 2] for i in range(spalten)], 3: [teile[4 * i + 3] for i in range(spalten)]}
+    glatt = next(e for e, fl in enden_.items() if fl[0]["feld"] != BRUCH_HOLZ)
+    zackig = 5 - glatt
+
+    def umlauf(flaechen, a0, a1, b1, b0, schluessel):
+        """a/b: Ecknummern der Anfangs- und Endspalte (0 = links, 1 = rechts) in diesen Vierecken."""
+        links = [flaechen[0][schluessel][a0]] + [f[schluessel][b0] for f in flaechen]
+        rechts = [flaechen[0][schluessel][a1]] + [f[schluessel][b1] for f in flaechen]
+        jag, eben = (links, rechts) if glatt == 3 else (rechts, links)
+        return [eben[0]] + jag + [eben[-1]]
+
+    o, u = dict(oben[0]), dict(unten[0])
+    for schluessel in ("pts", "mal", "uv"):
+        if schluessel in o:
+            o[schluessel] = umlauf(oben, 0, 1, 2, 3, schluessel)
+            u[schluessel] = umlauf(unten, 3, 2, 1, 0, schluessel)[::-1]
+    for eins, viele in ((o, oben), (u, unten)):         # die gemalte Teilung bleibt
+        if "uv" in eins and eins["uv"]:
+            eins["v_teile"] = sorted({round(q[1], 6) for f in viele for q in f["uv"]})
+    ende = dict(enden_[glatt][0])
+    erste, letzte = enden_[glatt][0], enden_[glatt][-1]
+    for schluessel in ("pts", "mal"):
+        if schluessel in ende:                          # links (2): a unten, a oben, b oben, b unten; rechts (3): a oben, a unten, ..
+            ende[schluessel] = [erste[schluessel][0], erste[schluessel][1], letzte[schluessel][2], letzte[schluessel][3]]
+    return [o, u, ende] + enden_[zackig] + teile[-2:]
+
+
+def stuhl_3():
+    """Wie Runde 2, aber der rechte Holm ist auf halber Hoehe abgebrochen und der Giebel haengt schraeg am linken: so
+    steht die Lehne nicht mehr als heiler Rahmen da (aus 10 m sah der Stuhl fast ganz aus)."""
+    return stuhl_2(schlank=True)
+
+
 STUECKE = {"fass": fass, "kuerbis": kuerbis, "kistenstapel": kistenstapel, "tisch": tisch, "stuhl": stuhl,
            "eimer": eimer, "urne": urne}
+RUNDE_3 = {"fass": fass_3, "kuerbis": kuerbis_3, "kistenstapel": kistenstapel_3, "tisch": tisch_3, "stuhl": stuhl_3,
+           "eimer": eimer_3, "urne": urne_3}
 RUNDE_2 = {"kuerbis": kuerbis_2, "kistenstapel": kistenstapel_2, "stuhl": stuhl_2, "urne": urne_2}
 
 
 def stuecke(runde):
     """Name -> Bauplan der Runde. Runde 2 enthaelt alle sieben; was sich nicht aendert, kommt aus Runde 1."""
-    return dict(STUECKE, **RUNDE_2) if runde == 2 else STUECKE
+    return {2: dict(STUECKE, **RUNDE_2), 3: RUNDE_3}.get(runde, STUECKE)
 
 
 def ordner_von(runde):
-    return os.path.join(HIER, "modell" if runde == 1 else "modell_r%d" % runde)
+    return P.SPIEL if runde == 3 else os.path.join(HIER, "modell" if runde == 1 else "modell_r%d" % runde)
 
 
 def bauen(name, ordner, schattiert=True, exportieren=True, runde=1):
@@ -851,7 +1131,7 @@ def bauen(name, ordner, schattiert=True, exportieren=True, runde=1):
     ueber = BB.ausserhalb(netz)
     if ueber > 0.0005:
         print("WARNUNG %s ragt %.3f m aus der Zone" % (name, ueber))
-    return PB.bauen(netz, name + "_zerbrochen", P.PALETTE, maler, ordner, schattiert=schattiert,
+    return PB.bauen(netz, "prop_%s_broken" % name if runde == 3 else name + "_zerbrochen", P.PALETTE, maler, ordner, schattiert=schattiert,
                     exportieren=exportieren)
 
 
@@ -859,7 +1139,7 @@ def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     runde = int(argv[argv.index("--runde") + 1]) if "--runde" in argv else 1
     ordner = argv[argv.index("--ordner") + 1] if "--ordner" in argv else ordner_von(runde)
-    geaendert = list(STUECKE) if runde == 1 else [name for name in STUECKE if name in RUNDE_2]
+    geaendert = list(STUECKE) if runde != 2 else [name for name in STUECKE if name in RUNDE_2]
     nur = argv[argv.index("--nur") + 1].split(",") if "--nur" in argv else geaendert
     bpy.ops.wm.read_factory_settings(use_empty=True)
     liste = []
@@ -870,7 +1150,7 @@ def main():
         liste.append(z)
         for o in z["objekte"]:
             bpy.data.objects.remove(o)
-    if "--nur" not in argv:
+    if "--nur" not in argv and ordner != P.SPIEL:
         PB.kennzahlen_schreiben(liste, os.path.join(ordner, "kennzahlen.json"))
 
 

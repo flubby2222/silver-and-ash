@@ -26,13 +26,16 @@ public sealed class CrossbowBolts
     /// <summary>The parts of the model that are the bolt (order of <see cref="CrossbowSkeletonLook.Parts"/>).</summary>
     public static IReadOnlyList<int> Parts { get; } = [CrossbowSkeletonBones.Bolt, CrossbowSkeletonBones.BoltTip];
 
+    // A bolt stops at most this far before what it met (metres): the steps it flies in.
+    private const float ToTheSurface = 0.05f;
+
     // How deep its point is in the stone.
     private const float Deep = 0.1f;
     private const float Tip = 1.05f - 0.78f;
 
     private readonly Dictionary<int, Vector3> _flying = [];
     private readonly List<(Vector3 Origin, Vector3 Direction)> _shots = [];
-    private readonly List<(Vector3 Point, Vector3 Direction, int Ticks)> _stuck = [];
+    private readonly List<(Vector3 Point, Vector3 Direction, Vector3 Met, int Ticks)> _stuck = [];
 
     /// <summary>The trails of the bolts in flight.</summary>
     public FlightTrails Trails { get; } = new(Trail, FlightTrail.OfBloodBolt);
@@ -40,7 +43,10 @@ public sealed class CrossbowBolts
     /// <summary>The bolts that stick in the stone: where the middle of each is and along what it flew.</summary>
     public IEnumerable<(Vector3 Point, Vector3 Direction)> Stuck => _stuck.Select(bolt => (bolt.Point, bolt.Direction));
 
-    /// <summary>Reads one event of the tick. True if it is about one of these bolts - then no blood splashes there.</summary>
+    /// <summary>
+    /// Reads one event of the tick. True if it is about one of these bolts - then no blood splashes there. A bolt that
+    /// sticks in a prop goes with it when that breaks or falls (issue #1443): it would hang in the air.
+    /// </summary>
     public bool OnEvent(GameEvent gameEvent)
     {
         switch (gameEvent)
@@ -54,12 +60,18 @@ public sealed class CrossbowBolts
                 return true;
             case ProjectileImpact impact when _flying.Remove(impact.ProjectileId, out var direction):
                 Trails.OnEvent(gameEvent);
-                _stuck.Add((impact.Point + (direction * (Deep - (Tip * InFlight.Z))), direction, 0));
+                _stuck.Add((impact.Point + (direction * (Deep - (Tip * InFlight.Z))), direction, impact.Point + (direction * ToTheSurface), 0));
                 return true;
             case ProjectileHitPlayer hit when _flying.Remove(hit.ProjectileId):
             case ProjectileParried parried when _flying.Remove(parried.ProjectileId):
                 Trails.OnEvent(gameEvent);
                 return true;
+            case PropBroken broken:
+                _stuck.RemoveAll(bolt => broken.Prop.Contains(bolt.Met));
+                return false;
+            case PropFalling falling:
+                _stuck.RemoveAll(bolt => falling.Fall.From.Contains(bolt.Met));
+                return false;
             default:
                 return false;
         }
