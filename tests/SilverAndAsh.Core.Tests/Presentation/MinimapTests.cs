@@ -330,7 +330,7 @@ public class MinimapTests
     }
 
     // Where a cell is a whole number of pixels (1920 x 1200, 1440 x 900), the walls on all four sides of a room are
-    // equally thick, wherever the player stands.
+    // equally thick, wherever the player stands - also turning, looking along any of the four axes.
     [Theory]
     [MemberData(nameof(WalkedWindows))]
     public void Where_a_cell_is_whole_pixels_all_four_walls_of_a_room_are_equally_wide(int width, int height)
@@ -341,11 +341,15 @@ public class MinimapTests
             return;
         }
 
-        foreach (var (x, z) in new[] { (0.5f, 0.5f), (0.53f, 0.77f), (0.04f, 0.96f) })
+        foreach (var (x, z, quarters) in
+            from spot in new[] { (X: 0.5f, Z: 0.5f), (X: 0.53f, Z: 0.77f), (X: 0.04f, Z: 0.96f) }
+            from turned in new[] { 0, 1, 2, -1 }
+            select (spot.X, spot.Z, turned))
         {
-            var data = MinimapData.From([(Block(-2, -2, 5, 5), MinimapFloor.Floor)], [], [], new Vector2(x, z), 0f);
-            var pixels = Painted(data, place, rotating: false);
-            var projection = MinimapProjection.Of(data, place, rotating: false);
+            var data = MinimapData.From(
+                [(Block(-2, -2, 5, 5), MinimapFloor.Floor)], [], [], new Vector2(x, z), quarters * MathF.PI / 2f);
+            var pixels = Painted(data, place, rotating: true);
+            var projection = MinimapProjection.Of(data, place, rotating: true);
 
             // A row and a column through the room, a cell and a half beside its middle, clear of the arrow.
             var beside = projection.ToRaster(new Vector2(-1.5f, -1.5f));
@@ -359,7 +363,8 @@ public class MinimapTests
                 widths.Add(Enumerable.Reverse(room).TakeWhile(colour => colour == room[^1]).Count());
             }
 
-            Assert.True(widths.Distinct().Count() == 1, $"{width} x {height} at {x}/{z}: {string.Join(' ', widths)}");
+            var at = $"{width} x {height} at {x}/{z}, {quarters} quarters";
+            Assert.True(widths.Distinct().Count() == 1, $"{at}: {string.Join(' ', widths)}");
         }
     }
 
