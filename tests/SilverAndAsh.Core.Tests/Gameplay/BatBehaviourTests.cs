@@ -24,6 +24,10 @@ public class BatBehaviourTests
         ".......",
         "......."));
 
+    // The bat's own rhythm: here it holds back no longer while it circles behind the player, who never turns round (issue
+    // #1403; AttackTurnsTests tests that).
+    private static readonly Balance OwnRhythm = Balance.Default with { AttackTurns = Balance.Default.AttackTurns with { BehindDelay = 0f } };
+
     [Fact]
     public void It_lurks_while_a_wall_hides_the_player()
     {
@@ -193,7 +197,7 @@ public class BatBehaviourTests
     [Fact]
     public void It_spits_at_its_interval_after_a_warning()
     {
-        var world = new GameWorld(BigRoom);
+        var world = new GameWorld(BigRoom, balance: OwnRhythm);
 
         var seen = Run(world, PlayerInput.None, 5 * Second);
 
@@ -239,7 +243,7 @@ public class BatBehaviourTests
     [Fact]
     public void It_screeches_then_dives_and_bites_a_player_who_stands_still()
     {
-        var world = new GameWorld(BigRoom);
+        var world = new GameWorld(BigRoom, balance: OwnRhythm);
         var bat = world.Bats[0];
 
         var beforeScreech = RunUntil(world, PlayerInput.None, e => e is BatScreeched, 7 * Second);
@@ -258,7 +262,7 @@ public class BatBehaviourTests
     [Fact]
     public void It_is_low_while_diving()
     {
-        var world = new GameWorld(BigRoom);
+        var world = new GameWorld(BigRoom, balance: OwnRhythm);
         var bat = world.Bats[0];
         RunUntil(world, PlayerInput.None, e => e is BatScreeched, 7 * Second);
 
@@ -271,7 +275,7 @@ public class BatBehaviourTests
     [Fact]
     public void Stepping_aside_during_the_screech_makes_it_miss()
     {
-        var world = new GameWorld(BigRoom);
+        var world = new GameWorld(BigRoom, balance: OwnRhythm);
         var bat = world.Bats[0];
         RunUntil(world, PlayerInput.None, e => e is BatScreeched, 7 * Second);
 
@@ -288,7 +292,7 @@ public class BatBehaviourTests
     public void After_the_dive_it_rises_and_circles_again()
     {
         // A tough player: this is about the flight, and a dead player would leave the bat lurking.
-        var world = new GameWorld(BigRoom, balance: Tough);
+        var world = new GameWorld(BigRoom, balance: Tough with { AttackTurns = OwnRhythm.AttackTurns });
         var bat = world.Bats[0];
         RunUntil(world, PlayerInput.None, e => e is BatScreeched, 7 * Second);
         RunUntil(world, PlayerInput.None, e => e is BatBit, 2 * Second);

@@ -23,10 +23,12 @@ public class CryptWardenRingSoundTests
     private static readonly int PeakTicks = SimulationClock.SecondsToTicks(SoundBoard.RingWarningPeakSeconds);
     private static readonly int HealTicks = SoundBoard.FollowUpDelayTicks(SoundKind.CryptWardenRingHeal);
 
-    // Only the ring: the blow never starts (tiny reach), the warden hardly moves.
+    // Only the ring: the blow never starts (tiny reach), the warden hardly moves. Two rings may overlap here, as they still do
+    // when they go for different players; on one player they come one after the other (issue #1403).
     private static readonly Balance RingOnly = Balance.Default with
     {
         CryptWarden = Values with { AttackReach = 0.1f, HitReach = 0.1f, Speed = 0.01f },
+        AttackTurns = Balance.Default.AttackTurns with { Gap = 0f },
     };
 
     // A world with a player and hurt wardens in reach of each other; the cues of every tick, numbered from 1.

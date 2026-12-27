@@ -59,7 +59,7 @@ public sealed partial class GameWorld
                 var inTime = Counters(target, swing.Charge);
                 var staggers = false;
                 var counters = false;
-                if (Damage(target, new Hit(Weapons.ForDamage(swing.Weapon), HitZone.Body, values.Damage, swing.Charge), attacker, kills, out var dealt))
+                if (Damage(target, BlowOn(target, swing, values), attacker, kills, out var dealt))
                 {
                     struck.Add(target, dealt);
                     staggers = Staggers(target, attacker.StaggerChance(swing.Charge));
@@ -90,6 +90,14 @@ public sealed partial class GameWorld
         // After the targets: a prop still guards what stands behind it from the very blow that breaks it.
         StrikePropsWithMelee(swing, attacker);
     }
+
+    // What a melee blow is worth on this target: the whip's damage also hangs on how far away it stands (issue #1044),
+    // measured from where this swing came from, so for every player and every target on its own.
+    private static Hit BlowOn(ITarget target, MeleeSwung swing, MeleeBalance values) =>
+        new(Weapons.ForDamage(swing.Weapon), HitZone.Body, values.Damage, swing.Charge)
+        {
+            DistanceFactor = MeleeStrike.DistanceFactor(swing.Origin, target.Body, values),
+        };
 
     /// <summary>
     /// Issue #1086: the more a melee blow is charged, the likelier it staggers each enemy it hit - the chance is the charge

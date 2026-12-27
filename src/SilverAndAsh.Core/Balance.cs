@@ -44,7 +44,7 @@ public sealed record Balance
 
     /// <summary>
     /// The whip (Epic, decision record 0008, issue #202): reaches more than twice as far as the blade in a narrow cone,
-    /// medium damage, and every hit pulls a ghoul or bat in until it stands <see cref="MeleeBalance.PullTo"/> in front
+    /// medium damage - less up close, more at the end of its reach (issue #1044) - and every hit pulls a ghoul or bat in until it stands <see cref="MeleeBalance.PullTo"/> in front
     /// of the one who swung it. Provisional values for the next balancing round.
     /// </summary>
     public MeleeBalance Whip { get; init; } = new()
@@ -53,7 +53,9 @@ public sealed record Balance
         Damage = 45,
         ChargeTime = 1f,
         Range = 6f,
-        Angle = 26f,
+        Angle = 30f,
+        NearDamage = 0.7f,
+        FarDamage = 1.25f,
         ConeStartBehind = 2f,
         KnockbackTime = 0.3f,
         PullTo = 1.5f,
@@ -234,6 +236,9 @@ public sealed record Balance
     /// <summary>The counter: a stagger into an announced attack breaks it off and hurls the enemy back (issue #1087).</summary>
     public CounterBalance Counter { get; init; } = new();
 
+    /// <summary>The attacks of several enemies on one player: how far apart they land (issue #1403).</summary>
+    public AttackTurnsBalance AttackTurns { get; init; } = new();
+
     /// <summary>What the weight class of an enemy does to a push (issue #1087).</summary>
     public WeightBalance Weight { get; init; } = new();
 
@@ -381,6 +386,42 @@ public sealed record CounterBalance
 
     /// <summary>Seconds the flight takes.</summary>
     public float KnockbackTime { get; init; } = 0.25f;
+}
+
+/// <summary>
+/// The attacks of several enemies on one player (issue #1403), provisional until the playtest: they never land together,
+/// and an enemy the player cannot see attacks less often (<see cref="Gameplay.AttackTurns"/>). Gorm fights alone and takes
+/// no part.
+/// </summary>
+public sealed record AttackTurnsBalance
+{
+    /// <summary>
+    /// The least time between two attacks landing on one player, in seconds: 0.25 to react, about 0.1 for screen and mouse,
+    /// the rest for the step out of the way. 0 = they may land together.
+    /// </summary>
+    public float Gap { get; init; } = 0.45f;
+
+    /// <summary>
+    /// So many degrees to either side of where a player looks an enemy is seen. The picture shows 51 of them on a wide
+    /// screen; a ghoul up close still reaches into it from 60.
+    /// </summary>
+    public float ViewHalfAngle { get; init; } = 60f;
+
+    /// <summary>So many seconds longer an enemy the player does not see holds back before each attack; 0 = no longer than the others.</summary>
+    public float BehindDelay { get; init; } = 0.6f;
+
+    /// <summary>The share of its speed at which an enemy on the floor goes round the player while it waits; 0 = it stands.</summary>
+    public float WaitPace { get; init; } = 0.3f;
+
+    /// <summary>So many seconds at least it keeps to one side meanwhile before it turns round, so it does not swing to and fro in a crowd.</summary>
+    public float WaitSideTime { get; init; } = 2f;
+
+    /// <summary>
+    /// For so many seconds an enemy that waits keeps its place before the others, and the time it waited, after it lost its
+    /// reach. Without that a walking player is in reach of those on the floor for too short a time each time: the bats, which
+    /// reach the player from anywhere, take nearly every free time. 0 = it loses both at once.
+    /// </summary>
+    public float KeepPlaceTime { get; init; } = 1f;
 }
 
 /// <summary>What the weight class of an enemy (<see cref="Gameplay.WeightClass"/>) does to a push (issue #1087), provisional until the playtest.</summary>
@@ -1547,6 +1588,17 @@ public sealed record MeleeBalance
 
     /// <summary>Damage per hit.</summary>
     public int Damage { get; init; } = 40;
+
+    /// <summary>
+    /// What a hit on a target right in front does of <see cref="Damage"/> (issue #1044) ...
+    /// </summary>
+    public float NearDamage { get; init; } = 1f;
+
+    /// <summary>
+    /// ... and one on a target at the end of <see cref="Range"/> (in between: linear, see
+    /// <see cref="Gameplay.MeleeStrike.DistanceFactor"/>). Both 1 = the distance makes no difference.
+    /// </summary>
+    public float FarDamage { get; init; } = 1f;
 
     /// <summary>Seconds of holding the button until the blade is fully charged.</summary>
     public float ChargeTime { get; init; } = 1f;

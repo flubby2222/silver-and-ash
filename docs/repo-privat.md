@@ -1,10 +1,10 @@
-# Repository auf privat stellen – Vorbereitung für den 27.12.2026
+# Repository auf privat stellen – Vorbereitung für den 04.01.2027
 
 Zu Issue [#1055](https://github.com/flubby2222/silver-and-ash/issues/1055), Entscheidung des Menschen vom 2026-12-08 in [#968](https://github.com/flubby2222/silver-and-ash/issues/968) („Direkt umstellen“). Die Umstellung, den Tarif und alle Einstellungen macht nur der Mensch. Diese Seite ist die Schritt-Liste dafür und die Entscheidungsvorlage zum Merge-Ablauf.
 
-**Termin:** Umstellung am **27.12.2026**, Vorbereitung bis 26.12. (verlegt am 21.12., Kommentare in #968 und #1055).
+**Termin:** Umstellung am **04.01.2027**, Vorbereitung bis 03.01.2027 (verlegt am 21.12. auf den 27.12.2026, Kommentare in #968 und #1055, und am 27.12.2026 durch den Menschen auf den 04.01.2027). Am selben Tag ist die Steamworks-Anmeldung geplant ([#1053](https://github.com/flubby2222/silver-and-ash/issues/1053)); **die Umstellung kommt davor**.
 
-**Stand der Recherche: 2026-12-19**, Verfügbarkeit von Rulesets, geschützten Branches und Auto-Merge nachgelesen am 2026-12-22. Das Repository gehört einem persönlichen Konto (Typ *User*), keiner Organisation. Zu jeder Aussage steht die Quelle; **„nicht belegt“** heißt: auf keiner gelesenen GitHub-Seite zu finden, vor dem 27.12. selbst prüfen oder bei GitHub nachsehen.
+**Stand der Recherche: 2026-12-19**, Verfügbarkeit von Rulesets, geschützten Branches und Auto-Merge nachgelesen am 2026-12-22. Das Repository gehört einem persönlichen Konto (Typ *User*), keiner Organisation. Zu jeder Aussage steht die Quelle; **„nicht belegt“** heißt: auf keiner gelesenen GitHub-Seite zu finden, vor dem 04.01.2027 selbst prüfen oder bei GitHub nachsehen.
 
 ## Kurzfassung
 
@@ -57,7 +57,7 @@ Heute: Das Ruleset verlangt `Build und Tests` (CI), `review`, `tester`, mit aktu
 | **A. GitHub Pro behalten, Ruleset weiter nutzen** | alles wie heute (Ruleset, Pflicht-Status, Auto-Merge) laut GitHubs Verfügbarkeits-Notizen; Beweis erst mit Schritt 7 | Pro: Monatspreis steht auf keiner gelesenen Seite (nicht belegt; unter github.com/settings/billing/plans nachsehen) plus Actions über dem Freibetrag (≈ 26 USD, siehe oben) | Secret-Scanning weg; Admin-Ausnahme im Ruleset evtl. wirkungslos (dann kann der Mensch Leitplanken-PRs nicht an den Status vorbei mergen, braucht sie aber auch nicht, wenn die Status grün sind) |
 | **B. Pro, aber klassischer Branch-Schutz statt Ruleset** | Falls das Ruleset auf Pro nicht greift: „Protected branches“ sind für Pro belegt. Pflicht-Status und Auto-Merge dann dort einstellen | wie A | Einstellungen selbst neu anlegen (nur der Mensch); Feinheiten des klassischen Schutzes nicht geprüft |
 | **C. Free, kein Schutz, Merge per Skript** | Pflicht-Status nicht erzwingbar, Auto-Merge fehlt. Ersatz: ein Skript, das nur mergt (`gh pr merge --merge`), wenn `statuses` `Build und Tests`, `review`, `tester` auf Erfolg stehen. Das Skript ist Arbeitsregel, keine technische Sperre; ADR 0009 sagt schon, dass „Autor gibt nicht frei“ keine technische Sperre ist | nur Actions (≈ 32 USD, weniger mit weniger CI) | Ein Fehler der Leitung oder ein Handgriff kann an `main` vorbei pushen; `main`-Löschen und Force-Push wären technisch möglich. Wiki weg. Als einzige Variante ohne Monatsgebühr, mit eigenem Runner sogar ≈ 0 |
-| **D. Organisation mit Team-Tarif** | Rulesets, Admin-Ausnahmen, Secret Protection (Zusatz) belegt für Team | Team 4 USD je Nutzer und Monat (Preisseite), dazu Actions (Freibetrag 18 USD) und ggf. Secret Protection (Preis nicht gelesen) | Repository muss in die Organisation verschoben werden: neue Adresse, `gh`-Aufrufe, Board (Projekt gehört dem Konto), Hooks und Skripte mit `flubby2222/silver-and-ash` müssen angepasst werden. Größter Aufwand, am 27.12. kaum zu schaffen |
+| **D. Organisation mit Team-Tarif** | Rulesets, Admin-Ausnahmen, Secret Protection (Zusatz) belegt für Team | Team 4 USD je Nutzer und Monat (Preisseite), dazu Actions (Freibetrag 18 USD) und ggf. Secret Protection (Preis nicht gelesen) | Repository muss in die Organisation verschoben werden: neue Adresse, `gh`-Aufrufe, Board (Projekt gehört dem Konto), Hooks und Skripte mit `flubby2222/silver-and-ash` müssen angepasst werden. Größter Aufwand, am 04.01.2027 kaum zu schaffen |
 | **E. Erst später privat** | Nichts ändert sich | 0 | Entscheidung vom 2026-12-08 verschiebt sich; die Frist zur Steamworks-Anmeldung am 2027-01-04 ist laut Mensch der Anlass |
 
 **Empfehlung der Leitung:** Greift das Ruleset auf Pro privat, ist **A** der geringste Eingriff. Wenn nicht, **B**. **C** nur, wenn der Mensch bewusst auf technischen Schutz verzichten will. Das ist eine Empfehlung, keine Entscheidung.
@@ -68,7 +68,7 @@ Befehle in Windows PowerShell 5.1, im Ordner `D:\Game`. `gh` ist angemeldet; all
 
 Die Schritte sind für die Wege A und B (Pro) geschrieben. Bei **C** entfallen die Schritte 1, 4 und 5, das Merge-Skript (gibt es noch nicht) müsste vor dem Wechsel gebaut und geprüft sein, und Schritt 7 prüft das Skript statt Auto-Merge. **D** braucht eine eigene Schritt-Liste, bei **E** entfällt alles.
 
-### Vorher (bis 26.12.)
+### Vorher (bis 03.01.2027)
 
 **V1. Entscheiden:** Weg A–E von oben. Den Empfang dieser Liste im Chat bestätigen (Abnahmekriterium 1 von #1055). Dazu klären: Was kostet Pro heute (github.com/settings/billing/plans)? Zahlungsdaten nur dort eingeben, nie im Chat.
 
@@ -98,7 +98,7 @@ Prüfung: Die Datei enthält `"Build und Tests"`, `"review"`, `"tester"`. (Die S
 | `README.md` Zeile 55, `LICENSE` Zeile 3 | „Der Code ist öffentlich einsehbar …“, „publicly visible“ | normaler PR (rechtlicher Text: der Mensch entscheidet die Fassung) |
 | Vault `D:\Obsidian\Gamedev` und Issues | Links auf `github.com/flubby2222/…` | gehen nur noch angemeldet; nichts zu ändern |
 
-### Am 27.12.2026
+### Am 04.01.2027
 
 **1. Tarif:** github.com/settings/billing/plans → **Pro** wählen und bezahlen (nur der Mensch). Prüfung: in den Kontoeinstellungen steht der neue Tarif.
 Rückweg: im selben Menü zurück auf Free; geschützte Branches/Rulesets privat hören dann auf zu greifen (nicht belegt, wie sich das Ruleset verhält).
@@ -106,7 +106,7 @@ Rückweg: im selben Menü zurück auf Free; geschützte Branches/Rulesets privat
 **2. Budget für Actions:** github.com/settings/billing → *Budgets and alerts* → *New budget* → *Product-level budget* → **Actions** → Betrag eintragen (Vorschlag: 40 USD) → **„Stop usage when budget limit is reached“** → *Receive budget threshold alerts* → *Create budget* (Quelle: [Budgets einrichten](https://docs.github.com/en/billing/how-tos/set-up-budgets); Menüpfad laut Seite, nicht selbst durchgeklickt). Ohne den Haken gibt es nur eine E-Mail, kein Stopp. Ein Budget zählt erst ab Anlage. Folge von „Stop usage“: Ist das Budget erreicht, läuft keine CI mehr, und weil `Build und Tests` Pflicht ist, merged dann nichts, bis das Budget erhöht wird oder der neue Abrechnungsmonat beginnt.
 Prüfung: Das Budget steht in der Liste. Rückweg: Budget löschen oder ändern.
 
-**3. Auf privat stellen:** Direkt davor V4 noch einmal prüfen (seit dem 26.12. kann ein PR dazugekommen sein). Dann: Repository → *Settings* → *General* → ganz unten *Danger Zone* → *Change repository visibility* → *Make private* → Name des Repositories eintippen. Die genaue Beschriftung hat sich nicht prüfen lassen.
+**3. Auf privat stellen:** Direkt davor V4 noch einmal prüfen (seit dem 03.01.2027 kann ein PR dazugekommen sein). Dann: Repository → *Settings* → *General* → ganz unten *Danger Zone* → *Change repository visibility* → *Make private* → Name des Repositories eintippen. Die genaue Beschriftung hat sich nicht prüfen lassen.
 Prüfung:
 ```powershell
 gh api repos/flubby2222/silver-and-ash --jq '{private,visibility,allow_auto_merge}'
@@ -151,7 +151,7 @@ Rückweg bei Fehlschlag: Weg B oder C aus der Vorlage; dem Menschen melden (Abwe
 
 ## Protokoll der Umstellung
 
-Vom Menschen oder der Leitung am 27.12. auszufüllen.
+Vom Menschen oder der Leitung am 04.01.2027 auszufüllen.
 
 | Datum | Schritt | Ergebnis |
 |---|---|---|

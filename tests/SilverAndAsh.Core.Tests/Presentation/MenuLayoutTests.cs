@@ -476,14 +476,17 @@ public class MenuLayoutTests
     public void The_clip_recorder_row_shows_on_or_off(bool on, string shown)
     {
         var picture = Layout.Settings(MenuCanvas.For(854, 480), MenuLayout.ClipRecorderRow, new GameSettings { RecordClips = on });
-        var row = picture.Rows[MenuLayout.ClipRecorderRow];
+        var row = picture.RowOf(MenuLayout.ClipRecorderRow);
         var texts = picture.Texts.Where(t => row.Encloses(Layout.Bounds(t))).ToArray();
 
         // The label names the key (issue #1038).
         Assert.Equal(["Clip recorder (F9)", shown], texts.Select(t => t.Text));
         Assert.Equal(texts[0].Top, texts[1].Top);
         Assert.Equal(MenuTextColor.Selected, texts[0].Color);
-        Assert.Equal(6, picture.Sliders.Count);
+        // The rotating minimap above it (issue #1463) makes it the eleventh row: the list has turned by one, and the
+        // sensitivity's slider is out of view.
+        Assert.Equal(1, picture.FirstRow);
+        Assert.Equal(5, picture.Sliders.Count);
     }
 
     // Issue #1040: the third value of the same row. The row is lit and not, on the windows 640 x 360 and 854 x 480 and on the
@@ -497,10 +500,11 @@ public class MenuLayoutTests
     {
         var canvas = MenuCanvas.For(windowWidth, windowHeight);
         var settings = new GameSettings { ClipWithoutHud = true };
-        foreach (var selected in new[] { MenuLayout.ClipRecorderRow, 0 })
+        foreach (var selected in new[] { MenuLayout.ClipRecorderRow, MenuLayout.RotatingMinimapRow })
         {
-            var picture = Layout.Settings(canvas, selected, settings);
-            var row = picture.Rows[MenuLayout.ClipRecorderRow];
+            // The list turned by one, so the row is in view while another one is lit too (issue #1463).
+            var picture = Layout.Settings(canvas, selected, settings, first: 1);
+            var row = picture.RowOf(MenuLayout.ClipRecorderRow);
             var texts = picture.Texts.Where(t => row.Encloses(Layout.Bounds(t))).ToArray();
 
             Assert.Equal(["Clip recorder (F9)", "No HUD"], texts.Select(t => t.Text));

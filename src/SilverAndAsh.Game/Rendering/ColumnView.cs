@@ -55,7 +55,7 @@ internal sealed class ColumnView : IDisposable
         foreach (var stage in Enum.GetValues<ColumnStage>())
         {
             var path = Path.Combine(directory, ColumnBreakLook.FileName(stage));
-            if (TexturedModel.TryLoad(path, ColumnBreakLook.Parts(stage), log) is { } model)
+            if (TexturedModel.TryLoad(path, ColumnBreakLook.Parts(stage), log, stone: true) is { } model)
             {
                 models[stage] = model;
             }
