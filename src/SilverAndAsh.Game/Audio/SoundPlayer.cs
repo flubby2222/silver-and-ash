@@ -270,7 +270,8 @@ internal sealed class SoundPlayer : IDisposable
                 Raylib.ResumeSound(sound);
             }
 
-            if (cue.FadeSeconds > 0f && Raylib.IsSoundPlaying(sound))
+            // A held sound is silent: it stops as it is, a fade would let it be heard once more.
+            if (cue.FadeSeconds > 0f && !wasHeld && Raylib.IsSoundPlaying(sound))
             {
                 _fades.Start(cue.File, voice, cue.Volume * _effects, cue.FadeSeconds);
             }
