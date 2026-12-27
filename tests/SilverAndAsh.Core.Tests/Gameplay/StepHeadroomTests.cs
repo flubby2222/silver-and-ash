@@ -208,9 +208,10 @@ public class StepHeadroomTests
     [Fact]
     public void Ducked_under_a_ceiling_lower_than_the_standing_body_the_floor_still_carries_it()
     {
-        // 1.5 m: high enough for the ducked body of a dodge only. The step is a wall, the floor it is on is not.
-        var level = Hall(Low.SolidFromBeforeTheStep, 1.5f, wall: false);
-        var reached = new Vector3(Middle, 0f, StepStart - Radius + 0.05f);
+        // 1.5 m: high enough for the ducked body of a dodge only. The step beside it is a wall, the floor it is on is not.
+        var level = Hall(Low.SolidFromBeforeTheStep, 1.5f, wall: false, rise: 0f);
+        level = level.WithProps([.. level.Props, new Prop(Stone(1f, 1f, Rise), Middle + Radius + 0.45f, StepStart + 1f)]);
+        var reached = new Vector3(Middle, 0f, StepStart + 1f);
 
         var (beside, _) = CharacterCollision.Move(
             level, reached, Vector3.Zero, Radius, SimulationClock.SecondsPerTick, BodySizes.Player.DodgeHeight, standingHeight: Height);
@@ -218,7 +219,7 @@ public class StepHeadroomTests
             level, beside, Vector3.Zero, Radius, BodySizes.Player.DodgeHeight, Balance.Default.Player.Gravity, SimulationClock.SecondsPerTick,
             standingHeight: Height);
 
-        Assert.True(Vector3.Distance(reached with { Z = StepStart - Radius }, stands) < Tolerance, $"{stands}");
+        Assert.True(Vector3.Distance(reached with { X = Middle - 0.05f }, stands) < Tolerance, $"{stands}");
         Assert.True(grounded);
     }
 
@@ -237,14 +238,13 @@ public class StepHeadroomTests
         Assert.Equal(feet, Settle(level, reached, boxes).Position.Y);
     }
 
-    [Theory]
-    [InlineData(Low.CellsBeforeAStepOfCells)]
-    [InlineData(Low.SolidOverTheStep)]   // its top, high above the flier, is no step for it
-    public void A_flier_passes_over_the_step_below_the_ceiling(Low low)
+    [Fact]
+    public void A_flier_still_passes_any_floor_whatever_the_ceiling()
     {
-        // A flier does not step up, so no step can be too high for its head.
-        var level = Hall(low, Underside, wall: false);
-        var bat = new Vector3(Middle, Underside - BodySizes.Bat.Height - 0.05f, StepStart - 1f);
+        // It does not step up, so no floor can be too high for its head - also not one with less room than the bat below
+        // the ceiling of the cells before it.
+        var level = Hall(Low.CellsBeforeAStepOfCells, Underside, wall: false, rise: Underside - (BodySizes.Bat.Height / 2f));
+        var bat = new Vector3(Middle, 1f, StepStart - 1f);
         for (var tick = 0; tick < 60; tick++)
         {
             (bat, _) = CharacterCollision.Move(
