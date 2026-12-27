@@ -244,6 +244,7 @@ Diese Änderungen stehen im Changelog, haben aber kein Spielgefühl, das ein Spi
 | `--give` bricht in der Release-Version mit Meldung ab | #1177 | Startoption für Entwickler; im Spiel ändert sich nichts |
 | Datensicherung: Abbruch bei Ziel in der Quelle, strengere Bereinigung | #1184 | Werkzeug außerhalb des Spiels |
 | Startoption `--hidden`: Fotos, Clips und Bildzeit ohne sichtbares Fenster, ohne Zugriff auf den Datenordner des Spielers | #1434 | Werkzeug; im Spiel ändert sich nichts |
+| Werkzeuge für Designer: Zwei-Lauf-Vergleich, Blender-Start, Ordner-Prüfung auf offene Modelle | #500 | Werkzeug; im Spiel ändert sich nichts |
 | Werkzeuge räumen ihre Temp-Ordner selbst weg; `tools/leere-temp-ordner.ps1` zählt die leeren | #1442 | Werkzeug; im Spiel ändert sich nichts |
 | Leiche eines Ghuls am Bosstor liegt neben dem Stein statt darin | #1501 | Im heutigen Spiel nicht erreichbar: Am Bosstor stehen keine Ghule. Vorsorge für die Props (#1007) |
 | Feste Lichtquellen für Fackeln, Kerzen und Kamin (Grundlage) | #1409 | Im Spiel ist noch keine eingetragen; zu sehen ist es erst mit #855, #1446 und #1542 |
