@@ -53,6 +53,8 @@ internal sealed class EnemySteering
     private int _mirrorTicksLeft;
     private (int X, int Z) _mirrorGoal;
 
+    private readonly Prowling _prowling;
+
     /// <summary>
     /// Steering for a body of <paramref name="radius"/> and <paramref name="height"/> that falls with
     /// <paramref name="gravity"/>, searches its way anew every <paramref name="repathTicks"/> and gets over steps of
@@ -65,6 +67,7 @@ internal sealed class EnemySteering
         _gravity = gravity;
         _repathTicks = repathTicks;
         _stepHeight = stepHeight;
+        _prowling = new Prowling(radius, height, stepHeight);
     }
 
     /// <summary>The waypoints still ahead on the way last searched (empty while it goes straight or knows no way).</summary>
@@ -308,6 +311,15 @@ internal sealed class EnemySteering
 
     /// <summary>Drops the way it followed: it goes straight now. The count to the next search runs on.</summary>
     public void ForgetWay() => _waypoints.Clear();
+
+    /// <summary>
+    /// The flat velocity of an enemy on the floor that waits for its turn to attack <paramref name="player"/>
+    /// (<see cref="Prowling"/>). It stays where it needs not go round anything (<see cref="MustGoRoundTo"/>, in
+    /// <paramref name="level"/>, <paramref name="eye"/> as in there): it could strike from there once it may.
+    /// </summary>
+    public Vector3 Prowl(
+        Level ways, Level level, Vector3 position, Vector3 eye, Vector3 velocity, Player player, ProwlRound round, IReadOnlyList<CylinderBody> obstacles, int id) =>
+        _prowling.Next(ways, position, velocity, round, obstacles, id, place => !MustGoRoundTo(level, place, eye + (place - position), player));
 
     /// <summary>
     /// One tick of walking on the floor with <paramref name="flatVelocity"/> (zero: standing), with the same collision

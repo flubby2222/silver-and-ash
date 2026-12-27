@@ -59,6 +59,7 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
     private bool _alerted;
     private Player? _target;
     private Level? _paths;
+    private AttackTurns? _turns;
 
     /// <summary>Creates a crypt warden at <paramref name="position"/> (centre of its feet), looking along <paramref name="facing"/>.</summary>
     public CryptWarden(int id, Vector3 position, Vector3? facing = null, Balance? balance = null)
@@ -180,6 +181,11 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
 
     bool IEnemy.HasNoticed(Player player) => ReferenceEquals(_target, player) || (_alerted && _target is null);
 
+    void IEnemy.TakeTurns(AttackTurns turns) => _turns = turns;
+
+    // A push (only a counter's) breaks the attack off, it never holds it up.
+    int? IEnemy.TicksToImpact => IsAnnouncingBlow || IsAnnouncingRing ? _stateTicksLeft : null;
+
     bool IEnemy.IsHidden => Emergence.IsHidden;
 
     bool IEnemy.IsOut => Emergence.IsPresent;
@@ -282,7 +288,7 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
         switch (State)
         {
             case CryptWardenState.Advancing:
-                Advance(level, obstacles, events);
+                Advance(level, players, obstacles, events);
                 break;
             case CryptWardenState.WindingUp:
                 WindUp(level, obstacles, events);
@@ -310,7 +316,7 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
         return true;
     }
 
-    private void Advance(Level level, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
+    private void Advance(Level level, IReadOnlyList<Player> players, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
     {
         // It staggers (issue #1086) or slides (issue #1087): it does not come on and begins neither a blow nor its ring.
         if (Stagger.IsActive || Knockback.IsActive)
@@ -320,7 +326,7 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
         }
 
         var target = _target!;
-        if (RingIsDue(level, target))
+        if (RingIsDue(level, target) && MayBegin(PlayersNearTheRing(players), RingWindUpTicks))
         {
             BeginRing(level, obstacles, events);
             return;
@@ -332,12 +338,29 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
             return;
         }
 
+        if (!MayBegin([target], _windUpTicks))
+        {
+            AwaitTurn(level, target, obstacles);
+            return;
+        }
+
         // Commit to a direction: the blow sweeps round where it faces now. Going round it helps.
         FaceTowards(target.Position);
         State = CryptWardenState.WindingUp;
         _stateTicksLeft = _windUpTicks;
         events.Add(new CryptWardenWindUp(Id) { Place = Position });
         Stand(level, obstacles);
+    }
+
+    private bool MayBegin(IReadOnlyList<Player> targets, int ticksToImpact) => _turns?.TryTake(this, targets, ticksToImpact) != false;
+
+    // Another attack is on its way to the target (issue #1403): it stays in reach, looks at the target and goes round it.
+    private void AwaitTurn(Level level, Player target, IReadOnlyList<CylinderBody> obstacles)
+    {
+        FaceTowards(target.Position);
+        var speed = _values.Speed * _turns!.WaitPace * GraveChill.Pace(Status, _chill);
+        var round = new ProwlRound(target.Position, _values.AttackReach, speed, _turns.WaitSideTicks);
+        Move(level, _steering.Prowl(WaysIn(level), level, Position, Eye, Velocity, target, round, obstacles, Id), obstacles);
     }
 
     private void WindUp(Level level, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)

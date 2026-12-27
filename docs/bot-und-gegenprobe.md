@@ -182,6 +182,10 @@ dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --room all --
 | `fights with tier 1/2/3` | Kämpfe, die die Combo-Stufe 1, 2, 3 erreichten |
 | `kills at tier 0/1/2/3` | getötete Gegner nach der Stufe im Augenblick des Todes, über alle Kämpfe (Gorm zählt hier nicht mit, im Boss-Raum steht also 0/0/0/0) |
 | `attacks announced/hit` (zweite Tabelle) | je Angriffsart: wie oft angesagt und wie oft Schaden |
+| `between attacks landing` (dritte Tabelle, #1403) | Sekunden zwischen zwei Angriffen, die beim Spieler aufkommen, getroffen oder ausgewichen: kleinster / mittlerer Abstand / Anteil unter `attackTurns.gap` von der Zahl der Abstände. Bei Geschoss und Sturzflug zählt der Augenblick, in dem sie einen stehenden Spieler träfen; Gorm ist nicht dabei |
+| `between hits taken` | dasselbe nur für Treffer, die Leben kosten |
+| `ghoul in reach until its blow` | wie lange ein Ghul in Schlagweite stand, bevor er ausholte: im Mittel / am längsten |
+| `bat past due until its spit` | wie lange eine Fledermaus nach Ablauf ihrer Pause noch kreiste, bevor sie glühte (auch ohne Sicht): im Mittel / am längsten |
 
 **Beim Lesen:** Zeit und Schaden verschiedener Arten nur vergleichen, wenn alle drei den Raum gleich oft geräumt haben. Wenige Seeds streuen stark; für eine Werte-Entscheidung mehr Seeds nehmen. Die Zahlen sagen, was *dieser* Bot schafft (siehe unten). **Nicht dabei:** Der Gruftwächter kommt nur in Ebenen mit Boss-Raum vor, in einem einzelnen Kampfraum also nie; Gaben und Stufenaufstiege aus früheren Räumen fehlen.
 
