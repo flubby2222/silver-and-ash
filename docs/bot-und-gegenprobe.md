@@ -384,11 +384,12 @@ Aufbau: `tools/gegenprobe.sh [optionen] <datei> <suchen> <ersetzen> <testfilter>
 
   Aus PowerShell 5.1 `<ersetzen>` in einfache Anführungszeichen setzen, sonst ersetzt PowerShell `$1` selbst. Klassen wie `[(]` und `[.]` statt `\(` und `\.` sind dort sicherer, weil Backslashes beim Weiterreichen an `bash.exe` verloren gehen können.
 
-  Den Ersetzungsschritt erledigt `tools/gegenprobe-replace.pl`. Der Selbsttest `tools/gegenprobe.tests.sh` (Git Bash, ohne dotnet, etwa drei Minuten: gemessen 172 s, 178 s und 195 s, Issue #733) prüft ihn an kleinen Dateien: wörtlicher Modus, `$1`, `${1}`, `$0`, `\n`, `\$`, `\\`, nicht getroffene und fehlende Gruppe, `--all`, CRLF, und dass `--regex` Treffer zählt, nicht Gruppen (ein Treffer mit zwei Gruppen ist einer, Issue #676). Dazu spielt er die Sperre und mit einem Ersatz-`dotnet` jeden Ausgang des ganzen Laufs durch, auch mit `--bot` und `--message` (Meldung entschlüsselt, erster roter Test der Liste, 30-Zeilen-Grenze, keine Meldung, Abbruch zusammen mit `--bot`) und `--timeout` (Vorgabe 120 s und eigener Wert an beiden Läufen, Vorgabe in der Hilfe, `0` ohne Grenze, hängender Test mit englischer und deutscher Meldung, ohne Ablaufdatei, ohne Ergebnisdatei, mit roten Tests davor, hängender Kontrolllauf, falsche Werte, Abbruch zusammen mit `--bot`) und Optionen ohne Wert. Nach jeder Änderung an einem der Skripte laufen lassen; Exit-Code `0` heißt alles bestanden. **Jede neue Option und jeder neue Ausgang von `gegenprobe.sh` bekommt einen Fall im Selbsttest** (Issue #660), mit Gegenprobe im PR: Der Fall wird rot, wenn man die Stelle im Skript ausbaut. Solche Gegenproben macht man an einer Kopie der Werkzeuge in einem Scratch-Ordner (`perl -0pi -e 's/…/…/'`). Vorsicht: `s///` ohne `/g` ändert nur die erste Fundstelle, und das kann ein gleichlautender Kommentar sein statt des Codes – den Unterschied zum Original mit `diff` ansehen, bevor man das Ergebnis liest. Fällt im Selbsttest ein Warte-Haken der Sperre aus, wartet ein Fall höchstens 10 s statt 60 s (`GEGENPROBE_TEST_WAIT_SECONDS`).
+  Den Ersetzungsschritt erledigt `tools/gegenprobe-replace.pl`. Der Selbsttest `tools/gegenprobe.tests.sh` (Git Bash, ohne dotnet, etwa drei Minuten: gemessen 172 s, 178 s und 195 s, Issue #733) prüft ihn an kleinen Dateien: wörtlicher Modus, `$1`, `${1}`, `$0`, `\n`, `\$`, `\\`, nicht getroffene und fehlende Gruppe, `--all`, CRLF, und dass `--regex` Treffer zählt, nicht Gruppen (ein Treffer mit zwei Gruppen ist einer, Issue #676). Dazu spielt er die Sperre und mit einem Ersatz-`dotnet` jeden Ausgang des ganzen Laufs durch, auch mit `--bot` und `--message` (Meldung entschlüsselt, erster roter Test der Liste, 30-Zeilen-Grenze, keine Meldung, Abbruch zusammen mit `--bot`) und `--timeout` (Vorgabe 120 s und eigener Wert an beiden Läufen, Vorgabe in der Hilfe, `0` ohne Grenze, hängender Test mit englischer und deutscher Meldung, ohne Ablaufdatei, ohne Ergebnisdatei, mit roten Tests davor, hängender Kontrolllauf, falsche Werte, Abbruch zusammen mit `--bot`), Optionen ohne Wert, `kill -TERM` nur an das Skript und `--list` (Zählung und Exit-Code, Kommentare, CRLF und BOM, leeres `<ersetzen>`, Optionen je Zeile und für alle, Abbruch, falsche Listen). Nach jeder Änderung an einem der Skripte laufen lassen; Exit-Code `0` heißt alles bestanden. **Jede neue Option und jeder neue Ausgang von `gegenprobe.sh` bekommt einen Fall im Selbsttest** (Issue #660), mit Gegenprobe im PR: Der Fall wird rot, wenn man die Stelle im Skript ausbaut. Solche Gegenproben macht man an einer Kopie der Werkzeuge in einem Scratch-Ordner (`perl -0pi -e 's/…/…/'`). Vorsicht: `s///` ohne `/g` ändert nur die erste Fundstelle, und das kann ein gleichlautender Kommentar sein statt des Codes – den Unterschied zum Original mit `diff` ansehen, bevor man das Ergebnis liest. Fällt im Selbsttest ein Warte-Haken der Sperre aus, wartet ein Fall höchstens 10 s statt 60 s (`GEGENPROBE_TEST_WAIT_SECONDS`).
 - `<testfilter>` ist ein Klassen- oder Testnamen-Teil (wird zu `FullyQualifiedName~<filter>`) oder ein vollständiger Filter für `dotnet test`, wenn er `=`, `~`, `|`, `&` oder `!` enthält.
 - `--project <pfad>` wählt ein anderes Testprojekt (Standard `tests/SilverAndAsh.Core.Tests`), `--name <text>` den Namen in der Ausgabe, `--help` zeigt die Hilfe. Fehlt der Wert einer Option (`--timeout`, `--project` oder `--name` als letztes Argument, bei `--project` und `--name` auch ein leerer Wert), endet das Skript mit Exit-Code `2` und „… needs … after it“, bevor etwas läuft (Issue #733). Früher kam hier Exit-Code `1`, der in einer Liste wie „überlebt“ aussah.
 - `--bot` prüft mit einem Bot-Lauf statt mit Tests (#647); das vierte Feld sind dann die Argumente des Bots, siehe [Den Bot gegenprüfen](#den-bot-gegenprüfen).
 - `--message` zeigt bei CAUGHT zusätzlich die Fehlermeldung des ersten roten Tests der Liste (Issue #682), so wie sie in der Ergebnisdatei steht: höchstens 30 Zeilen, danach „... and N more line(s)“, Pfade gekürzt wie bei den Baufehlern. Damit sieht man, ob die Meldung eines neuen Tests im Fehlerfall verständlich ist, ohne den Fehler von Hand einzubauen. Mit `--bot` bricht das Skript mit Exit-Code `2` ab; der Bot zeigt seine Befunde ohnehin.
+- `--list <datei>` arbeitet viele Proben nacheinander ab, siehe [Mehrere Gegenproben aus einer Liste](#mehrere-gegenproben-aus-einer-liste).
 - `--timeout <sekunden>` begrenzt, wie lange ein einzelner Test laufen darf (Issue #712, Vorgabe `120`, bis #733 `60`). Das Skript reicht den Wert als `--blame-hang-timeout <n>s --blame-hang-dump-type none` an beide Testläufe weiter; `dotnet test` beendet dann einen hängenden Test samt Testlauf, statt ewig zu warten. `--timeout 0` schaltet die Grenze ab, wie vor #712. Ein Abbild des Testprozesses (Dump) entsteht nicht. Nur ganze Sekunden; mit `--bot` bricht das Skript mit Exit-Code `2` ab, denn der Bot-Lauf kennt keine solche Grenze (warum, steht unter [Den Bot gegenprüfen](#den-bot-gegenprüfen)). Siehe Punkt 9 unten.
 
 Was man kaputt macht: nicht nur eine Bedingung entfernen (`&& player.IsDead` anhängen, einen Aufruf streichen), sondern auch einen Schwellwert abschwächen, etwa `>= x` zu `>= 0` oder eine Grenze auf einen offensichtlich falschen Wert. Ein Test, der nur „die Regel gibt es“ prüft, bleibt dabei grün; erst wenn er auch beim abgeschwächten Schwellwert rot wird, prüft er die Grenze selbst. Prüft ein Test eine Eigenschaft nur an Nachbarzellen (etwa die Decke vor und hinter einer Tür), nimmt die Gegenprobe die Zellen selbst aus (Issue #603: `!doorCells.Contains((cell.X, cell.Z)) &&` in die Auswahl der Zellen). Jede neue Toleranz oder Rundungsgrenze im Code wird mit Wert 0 und einmal mit verschobener Grenze gegengeprüft (etwa der Rand, ab dem ein Strahl kurze Schritte macht: `IsNear(point, StepLength)` zu `IsNear(point, 0f)`, Issue #642). Bei gekürzten Meldungen (die ersten N Einträge vollständig, der Rest gezählt) gehört die Grenze N/N+1 in den Test: genau N Einträge ohne Zusatz, N+1 mit „... and 1 more“ – sonst überlebt `>` zu `>=` (Issue #682). Das gilt auch für die Werkzeuge: Jede Kürzung bekommt im Selbsttest einen Fall genau auf der Grenze N und einen auf N+1 (bei `--message` 30 und 31 Zeilen).
@@ -410,7 +411,7 @@ Ablauf und Schutz:
 
    **Warum 120 s** (Issue #733): Der langsamste Test, `EmergenceTests.After_sealing_every_enemy_of_the_room_comes_out_in_the_room_away_from_its_doors_and_the_room_can_be_cleared`, braucht allein 43 bis 46 s (drei Läufe mit engem Filter), im vollen Lauf laut Review von PR #732 78 s. Mit einem engen Filter läuft er fast allein, und bei belastetem Rechner konnten 60 s reißen – das kostete einen Lauf mit falschem „TIMED OUT“. 120 s sind mehr als das Doppelte seiner Dauer allein und liegen über dem Wert aus dem vollen Lauf. Der Preis: Ein echter Hänger kostet bis zum Ende Zeitlimit plus Bau und Kontrolllauf (mit 60 s waren es gemessen 85 s, mit 120 s also etwa zweieinhalb Minuten). **Für Gegenproben an Schleifen**, bei denen man einen Hänger erwartet, darum `--timeout 20` nehmen, wenn kein Test im Filter so lange braucht.
 
-   **Abbruch von außen:** Strg+C im Terminal trifft die ganze Prozessgruppe, also auch `dotnet test`; das Skript räumt sofort auf. Ein `kill -TERM` nur an das Skript wirkt dagegen erst, wenn der laufende `dotnet test` endet, denn Bash führt den Trap erst nach dem Befehl im Vordergrund aus. Bei einem hängenden Test ist das nach dem Zeitlimit; mit `--timeout 0` endet er nie, und solange bleiben Datei geändert und Sperre liegen. Darum zum Abbrechen Strg+C im Terminal nehmen; sobald `dotnet test` endet, räumt das Skript wie gewohnt auf.
+   **Abbruch von außen:** Strg+C im Terminal trifft die ganze Prozessgruppe, also auch `dotnet test`; das Skript räumt auf, sobald `dotnet test` darauf geendet hat, meist nach wenigen Sekunden – nicht sofort, denn auch hier läuft der Trap erst nach dem Befehl im Vordergrund. Ein `kill -TERM` nur an das Skript wirkt dagegen erst, wenn der laufende `dotnet test` endet, denn Bash führt den Trap erst nach dem Befehl im Vordergrund aus. Bei einem hängenden Test ist das nach dem Zeitlimit; mit `--timeout 0` endet er nie, und solange bleiben Datei geändert und Sperre liegen. Darum zum Abbrechen Strg+C im Terminal nehmen; sobald `dotnet test` endet, räumt das Skript wie gewohnt auf.
 
 Ausgabe, gekürzt:
 
@@ -425,27 +426,31 @@ Ausgabe, gekürzt:
 
 ### Mehrere Gegenproben aus einer Liste
 
-Sollen viele Stellen geprüft werden, gehören sie in eine Listendatei statt in einzelne Aufrufe von Hand. Eine Zeile je Probe, die vier Felder durch Tabulatoren getrennt (Datei, Suchen, Ersetzen, Testfilter); Zeilen mit `#` am Anfang sind Kommentare. Die Proben laufen **nacheinander** (die Sperre erlaubt nur einen Lauf je Arbeitsordner), am Ende steht je Probe eine Zeile mit dem Exit-Code.
-
-**Liste und Ergebnis liegen unter `tmp/` im eigenen Arbeitsordner**, hier in `tmp/gegenproben` (Issue #1442). `tmp/` steht in der `.gitignore`, deshalb bleibt der Arbeitsordner sauber. Eine neue Datei an anderer Stelle im Repository macht ihn unsauber, und jede weitere Probe bricht dann mit Exit-Code `2` ab („the working folder is not clean“). In Git Bash, aus dem Repository-Ordner:
+Sollen viele Stellen geprüft werden, gehören sie in eine Listendatei statt in einzelne Aufrufe von Hand oder ein Wegwerf-Skript (Issue #749). Eine Zeile je Probe, die Felder durch **Tabulatoren** getrennt: Datei, Suchen, Ersetzen, Testfilter und, wenn gebraucht, ein fünftes Feld mit Optionen nur für diese Probe (`--regex`, `--all`, `--bot` …; an Leerzeichen getrennt). Leere Zeilen und Zeilen mit `#` am Anfang zählen nicht. Ein leeres `<ersetzen>` (Stelle löschen) sind zwei Tabulatoren hintereinander.
 
 ```
-ordner=tmp/gegenproben
-mkdir -p "$ordner"
+tools/gegenprobe.sh --list tmp/proben.tsv
+```
+
+In Git Bash legt man die Datei etwa so an (oder schreibt sie mit einem Editor, Tabulatoren, keine Leerzeichen):
+
+```
+mkdir -p tmp
 printf '%s\t%s\t%s\t%s\n' \
   src/SilverAndAsh.Core/Gameplay/GameWorld.cs \
   'GameWorld Restarted() => new(_levelWithOpenDoors,' 'GameWorld Restarted() => new(Level,' GrateTests \
-  > "$ordner/proben.tsv"
-rm -f "$ordner/ergebnis.txt"
-while IFS=$'\t' read -r datei suchen ersetzen filter; do
-  case "$datei" in ''|'#'*) continue ;; esac
-  tools/gegenprobe.sh "$datei" "$suchen" "$ersetzen" "$filter" < /dev/null
-  echo "$? $datei | $suchen" >> "$ordner/ergebnis.txt"
-done < "$ordner/proben.tsv"
-cat "$ordner/ergebnis.txt"
+  > tmp/proben.tsv
 ```
 
-Weitere Proben hängt man mit einem weiteren `printf … >> "$ordner/proben.tsv"` an oder schreibt sie mit einem Editor hinein (Tabulatoren, keine Leerzeichen). `< /dev/null` hält die Testläufe davon ab, die restlichen Zeilen der Liste zu lesen. Für `--regex` oder `--all` ein fünftes Feld mit den Optionen anhängen und ungequotet vor `"$datei"` einsetzen. Exit-Code `1` in `ergebnis.txt` heißt überlebt – siehe nächster Abschnitt.
+**Die Liste liegt unter `tmp/` im eigenen Arbeitsordner** (Issue #1442). `tmp/` steht in der `.gitignore`, deshalb bleibt der Arbeitsordner sauber; eine neue Datei an anderer Stelle im Repository macht ihn unsauber, und jede Probe bricht mit Exit-Code `2` ab („the working folder is not clean“). Der Pfad der Liste gilt ab dem Ordner, aus dem man aufruft; `<datei>` in der Liste wie beim einzelnen Aufruf ab der Repository-Wurzel.
+
+- Jede Probe läuft als eigener Lauf des Skripts, mit Kontrolllauf, Sperre und Zurücksetzen; die Proben laufen **nacheinander**.
+- Die ganze Liste wird geprüft, **bevor** die erste Probe startet: falsche Zahl der Felder, leeres Feld (außer `<ersetzen>`) oder keine Probe enden mit Exit-Code `2`, ohne dass etwas läuft.
+- Optionen vor `--list` gelten für jede Probe (`--timeout 20 --list …`); die im fünften Feld kommen danach und gehen vor. `--name` gehört ins fünfte Feld (ohne Leerzeichen).
+- Am Ende steht je Probe eine Zeile mit Urteil und Exit-Code (`caught`, `SURVIVED`, `could not run`, `no result`, `aborted`).
+- **Exit-Code der Liste:** `0` alle gefangen, `1` mindestens eine überlebt, `2` falsche Liste oder mindestens eine Probe ohne Ergebnis (ihr Exit-Code `2`, `3` oder `4`; die übrigen laufen trotzdem), `130` abgebrochen. Nach einem Abbruch startet keine weitere Probe.
+
+Exit-Code `1` einer Probe heißt überlebt – siehe nächster Abschnitt.
 
 Auch Wegwerf-Testdateien (ein Test nur für eine Probe) erst anlegen, **nachdem** alle Gegenproben gelaufen sind – sonst ist der Arbeitsordner unsauber und jede Probe endet mit Exit-Code `2`.
 
@@ -456,6 +461,18 @@ Eine überlebende Gegenprobe ist erst dann eine **Lücke**, wenn sie auch mit ei
 ### Pflichtfall bei Kollisionsregeln
 
 Ändert ein PR eine Kollisionsregel (was einen Körper aufhält, hinauf- oder hinunterlässt), braucht er einen Test **für jede Körperart mit ihrer echten Stufenhöhe**: gehende Körper (Spieler, Ghul, Gorm) mit `BodySizes.Player.StepHeight` (0,4 m; `CharacterCollision` nimmt sie als Vorgabe), fliegende (Fledermaus) mit unendlicher Stufenhöhe. Ein Test nur mit dem Spieler reicht nicht: In PR #623 hing es an `CharacterCollision.StepOntoStone`, ob eine Fledermaus mit ihrer unendlichen Stufenhöhe auf den Stein des Portals steigt; ein Test nur mit der Stufenhöhe des Spielers sieht diesen Zweig nie. Die Stufenhöhe nicht als Zahl in den Test schreiben, sondern aus `BodySizes` holen: `BodySizes.Player.StepHeight` für die Gehenden, `BodySizes.Bat.StepHeight` (unendlich) für die Fledermaus (#647).
+
+### Testlisten zweier Stände vergleichen
+
+Verschiebt oder benennt ein PR Tests um, sagt die gleiche Anzahl allein nicht, dass keiner verloren ging. `tools/diff-umbenennung.py` (Issue #749) nimmt zwei Listen und zeigt nur neue (`new`), entfallene (`gone`) und umbenannte (`renamed`) Namen:
+
+```
+dotnet test tests/SilverAndAsh.Core.Tests -c Release --list-tests > tmp/alt.txt     # auf dem alten Stand
+dotnet test tests/SilverAndAsh.Core.Tests -c Release --list-tests > tmp/neu.txt     # auf dem neuen Stand
+python tools/diff-umbenennung.py tmp/alt.txt tmp/neu.txt
+```
+
+Eine Liste ist die Ausgabe von `dotnet test --list-tests`, wie sie ist (es zählen die um vier Leerzeichen eingerückten Zeilen), oder eine Datei mit einem Namen je Zeile; UTF-8 und UTF-16 (`>` in PowerShell 5.1) gehen. Als umbenannt gilt ein Paar, wenn Methode und Argumente gleich sind und nur Klasse oder Namensraum wechseln, oder wenn Klasse und Argumente gleich sind und die meisten Wörter des Methodennamens. Das ist aus den Namen geschlossen, darum stehen beide da. Eine geänderte Datenzeile einer `Theory` erscheint als entfallen und neu. **Exit-Code:** `0` dieselben Tests, `1` Unterschiede, `2` kein Vergleich (Datei fehlt oder enthält keine Testnamen). Den alten Stand holt man wie oben unter [PR gegen `main` vergleichen](#pr-gegen-main-vergleichen).
 
 ### Den Bot gegenprüfen
 
@@ -468,7 +485,7 @@ tools/gegenprobe.sh --bot tools/SilverAndAsh.BotRun/BossPortalRuns.cs \
 
 Das Skript baut `tools/SilverAndAsh.BotRun` (mit dem Core) in Release und startet den Bot. Der Kontrolllauf muss ohne Befund enden, sonst Exit-Code `2`. Mit der Änderung heißt ein Befund „CAUGHT“ (Exit-Code `0`, die ersten zehn `FINDING`-Zeilen), keiner „SURVIVED“ (Exit-Code `1`). Den Exit-Code des Bots selbst nennt die Ausgabe dazu („bot exit code 1“ bei Befunden, Issue #660), weil er sich vom Exit-Code des Skripts unterscheidet. Baut schon der Kontrolllauf des Bots nicht, endet das Skript mit `2`, bevor es etwas ändert. Endet der Bot selbst mit Exit-Code `2` (falscher Aufruf, Werkzeug passt nicht zum Core) oder mit einem anderen Code als 0 oder 1 (etwa `134` nach einem Absturz), endet auch das Skript mit `2` und nennt den echten Code („bot exit code 134“) samt den letzten fünf Zeilen der Bot-Ausgabe; kompiliert die Änderung nicht, mit `3`. Die Argumente werden an Leerzeichen getrennt, Anführungszeichen darin gibt es nicht.
 
-**Kein Zeitlimit für den Bot** (Issue #733): `--timeout` gilt nur für `dotnet test`. Der Bot braucht kein eigenes, denn jede seiner Schleifen über Ticks ist begrenzt (`Play.Ticks(n, …)`, `Play.TicksUntil(max, …)` und die `for`-Schleifen in `BossPortalRuns.cs` und `ArenaDoors.cs` mit fester Obergrenze); eine Änderung, nach der eine Tür nie sperrt oder ein Gegner nie stirbt, wird so ein Befund und kein Hänger. Hängen kann er nur, wenn die Änderung einen einzelnen Tick im Core endlos laufen lässt – eine solche Stelle prüft man mit Tests, deren Zeitlimit sie fängt. Ein festes Limit müsste außerdem je Modus und Seed-Zahl anders sein (`boss` etwa 5 s, `all` etwa 6 min, `stuck` mit 40 Seeds etwa 6 min). Hängt ein Bot-Lauf doch, mit Strg+C abbrechen (wie oben unter Punkt 9: ein `kill -TERM` nur an das Skript wirkt erst, wenn der Bot endet).
+**Kein Zeitlimit für den Bot** (Issue #733): `--timeout` gilt nur für `dotnet test`. Der Bot braucht kein eigenes, denn jede seiner Schleifen über Ticks ist begrenzt (`Play.Ticks(n, …)`, `Play.TicksUntil(max, …)`, die `for`-Schleifen in `BossPortalRuns.cs`, `ArenaDoors.cs`, `BossRun.cs`, `HangingEnemies.cs`, `HuntMode.cs` und `FurnishedMode.cs` mit fester Obergrenze, und die `while (true)` in `FightMode.cs` und `RoomFights.cs` enden spätestens an ihrem `TickLimit`); eine Änderung, nach der eine Tür nie sperrt oder ein Gegner nie stirbt, wird so ein Befund und kein Hänger. Hängen kann er nur, wenn die Änderung einen einzelnen Tick im Core endlos laufen lässt – eine solche Stelle prüft man mit Tests, deren Zeitlimit sie fängt. Ein festes Limit müsste außerdem je Modus und Seed-Zahl anders sein (`boss` etwa 5 s, `all` etwa 6 min, `stuck` mit 40 Seeds etwa 6 min). Hängt ein Bot-Lauf doch, mit Strg+C abbrechen (wie oben unter Punkt 9: ein `kill -TERM` nur an das Skript wirkt erst, wenn der Bot endet).
 
 **Nach jeder Änderung neu bauen**, bevor man mit `--no-build` startet – auch nach dem Zurücksetzen und nach einem fehlgeschlagenen Build (etwa einer Probe, die nicht kompiliert). Sonst läuft die alte DLL und meldet fälschlich Exit-Code `0`.
 

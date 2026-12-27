@@ -5,6 +5,7 @@
 #
 # Usage (Git Bash, from anywhere inside the repository):
 #   tools/gegenprobe.sh [options] <file> <search> <replace> <test filter>
+#   tools/gegenprobe.sh [options] --list <list file>
 #
 #   <file>         file to change, relative to the repository root (e.g. src/SilverAndAsh.Core/Gameplay/GameWorld.cs)
 #   <search>       text to find - taken literally (no regex) unless --regex is given
@@ -24,6 +25,13 @@
 #                    the exit code of the bot (1 with findings) besides the one of this script (issue #660)
 #   --message        when caught, also show the message of the first red test as listed (issue #682), at most
 #                    30 lines, paths shortened; tests only - with --bot it stops with exit code 2
+#   --list FILE      run the probes of FILE one after another (issue #749), each as its own run of this script. One probe
+#                    per line: <file>, <search>, <replace>, <test filter> and, if wanted, its own options, separated by
+#                    tabs; options of one line are split at spaces. Empty lines and lines starting with # are skipped.
+#                    The whole file is checked before the first probe starts. Options before --list hold for every probe
+#                    (not --name). Keep the file under tmp/: a new file elsewhere makes the working folder unclean.
+#                    Exit code: 0 = all caught, 1 = at least one survived, 2 = a wrong list or at least one probe without
+#                    a result (its exit code 2, 3 or 4), 130 = interrupted (no further probe starts).
 #   --timeout SECONDS  end a test that runs longer than this (issue #712, default 120, #733): dotnet test gets
 #                    --blame-hang-timeout, so a change that makes a test loop forever ends the run with "TIMED OUT"
 #                    instead of blocking it; 0 = no limit, as before; tests only - with --bot it stops with exit code 2
@@ -68,6 +76,7 @@ bot=0
 message=0
 project="tests/SilverAndAsh.Core.Tests"
 name=""
+list=""
 timeout=120
 timeout_given=0
 # An option that needs a value but stands last (or, for --project and --name, has an empty one) is a wrong call:
@@ -83,6 +92,7 @@ while [ $# -gt 0 ]; do
         --regex) regex=1; shift ;;
         --bot) bot=1; shift ;;
         --message) message=1; shift ;;
+        --list) [ -n "${2:-}" ] || missing_value "$1" 'a file'; list="$2"; shift 2 ;;
         --project) [ -n "${2:-}" ] || missing_value "$1" 'a path'; project="$2"; shift 2 ;;
         --name) [ -n "${2:-}" ] || missing_value "$1" 'a text'; name="$2"; shift 2 ;;
         -h|--help) sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
@@ -92,8 +102,16 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-if [ $# -ne 4 ]; then
+if [ -z "$list" ] && [ $# -ne 4 ]; then
     echo "gegenprobe: need <file> <search> <replace> <test filter> (see --help)" >&2
+    exit 2
+fi
+if [ -n "$list" ] && [ $# -ne 0 ]; then
+    echo "gegenprobe: --list takes the probes from its file - no <file> <search> <replace> <test filter> beside it" >&2
+    exit 2
+fi
+if [ -n "$list" ] && [ -n "$name" ]; then
+    echo "gegenprobe: --name names one probe - in a list it goes into the options of its line" >&2
     exit 2
 fi
 if [ "$message" = 1 ] && [ "$bot" = 1 ]; then
@@ -110,6 +128,93 @@ if [ "$timeout_given" = 1 ] && [ "$bot" = 1 ]; then
     echo "gegenprobe: --timeout limits a test of dotnet test - the bot run has no such limit" >&2
     exit 2
 fi
+
+# The fields of one line of a list, split at every tab - "read" with IFS=tab would melt two tabs into one and so lose an
+# empty <replace>. Sets "fields".
+split_fields() {
+    local rest="$1" tab=$'\t'
+    fields=()
+    while [[ "$rest" == *"$tab"* ]]; do
+        fields+=("${rest%%"$tab"*}")
+        rest="${rest#*"$tab"}"
+    done
+    fields+=("$rest")
+}
+
+# Reads and checks the whole list; sets "probes" (the lines) or ends with exit code 2 before anything runs.
+read_list() {
+    local line number=0
+    local -a fields
+    probes=()
+    [ -f "$list" ] || { echo "gegenprobe: list file $list not found" >&2; exit 2; }
+    while IFS= read -r line || [ -n "$line" ]; do
+        number=$((number + 1))
+        line="${line%$'\r'}"
+        [ "$number" = 1 ] && line="${line#$'\xef\xbb\xbf'}"
+        case "$line" in '#'*) continue ;; esac
+        [ -n "${line//[[:space:]]/}" ] || continue
+        split_fields "$line"
+        if [ "${#fields[@]}" -lt 4 ] || [ "${#fields[@]}" -gt 5 ]; then
+            echo "gegenprobe: line $number of the list needs 4 or 5 fields separated by tabs (file, search, replace," >&2
+            echo "   test filter, options), it has ${#fields[@]}" >&2
+            exit 2
+        fi
+        if [ -z "${fields[0]}" ] || [ -z "${fields[1]}" ] || [ -z "${fields[3]}" ]; then
+            echo "gegenprobe: line $number of the list has an empty <file>, <search> or <test filter>" >&2
+            exit 2
+        fi
+        probes+=("$line")
+    done < "$list"
+    if [ "${#probes[@]}" = 0 ]; then
+        echo "gegenprobe: the list $list holds no probe" >&2
+        exit 2
+    fi
+}
+
+# With --list (issue #749): the probes one after another, each as its own run of this script, so every one has its
+# control run, its lock and its clean-up. Ends the script.
+run_list() {
+    local -a probes fields common=() options=() summary=()
+    local number=0 status verdict caught=0 survived=0 without=0 interrupted=0 line
+    read_list
+    [ "$all" = 1 ] && common+=(--all)
+    [ "$regex" = 1 ] && common+=(--regex)
+    [ "$bot" = 1 ] && common+=(--bot)
+    [ "$message" = 1 ] && common+=(--message)
+    [ "$timeout_given" = 1 ] && common+=(--timeout "$timeout")
+    common+=(--project "$project")
+    # A signal reaches a run in front of this one only after that run has ended; then no further probe starts.
+    trap 'interrupted=1' INT TERM HUP
+    for line in "${probes[@]}"; do
+        number=$((number + 1))
+        split_fields "$line"
+        options=()
+        [ "${#fields[@]}" = 5 ] && read -r -a options <<< "${fields[4]}"
+        echo "== probe $number of ${#probes[@]}"
+        "$BASH" "$0" "${common[@]}" "${options[@]}" -- "${fields[0]}" "${fields[1]}" "${fields[2]}" "${fields[3]}" < /dev/null
+        status=$?
+        case "$status" in
+            0) verdict='caught'; caught=$((caught + 1)) ;;
+            1) verdict='SURVIVED'; survived=$((survived + 1)) ;;
+            2) verdict='could not run'; without=$((without + 1)) ;;
+            3) verdict='no result'; without=$((without + 1)) ;;
+            4) verdict='aborted'; without=$((without + 1)) ;;
+            *) verdict='interrupted'; interrupted=1; without=$((without + 1)) ;;
+        esac
+        summary+=("$(printf '   %-13s (exit %s)  %s | %s' "$verdict" "$status" "${fields[0]}" "${fields[1]}")")
+        [ "$interrupted" = 0 ] || break
+    done
+    echo "== gegenprobe list: $number of ${#probes[@]} probe(s) run - $caught caught, $survived survived, $without without a result"
+    printf '%s\n' "${summary[@]}"
+    if [ "$interrupted" = 1 ]; then
+        echo "gegenprobe: interrupted - no further probe of the list starts" >&2
+        exit 130
+    fi
+    [ "$without" = 0 ] || exit 2
+    [ "$survived" = 0 ] || exit 1
+    exit 0
+}
+[ -n "$list" ] && run_list
 
 file="$1"
 export GEGENPROBE_SEARCH="$2"
@@ -340,7 +445,8 @@ show_message() {
 
 # With --bot: builds the bot and runs it with the arguments in $filter (word by word); sets total (1: the run),
 # failed (1 if it reported a finding) and red (its FINDING lines). Returns 3 if the bot does not build, 2 if it could
-# not run (its exit code 2: wrong arguments or the tool itself failed).
+# not run: any exit code of the bot but 0 and 1 (2: wrong arguments or the tool itself failed, 3: the bot does not fit
+# the Core, 134: a crash ...).
 run_bot() {
     local label="$1"
     local bot_project="tools/SilverAndAsh.BotRun"

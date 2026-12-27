@@ -23,9 +23,18 @@ Das Skript
 3. lässt ReportGenerator auf dieselbe Datei los und vergleicht dessen Scores mit den eigenen (Zeile „Gegenprobe“ im Kopf),
 4. schreibt `docs/qualitaet/crap-<datum>.md` und vergleicht mit dem neuesten älteren Bericht `crap-*.md` im selben Ordner wie die Ausgabedatei.
 
-Zwischendateien liegen in einem temporären Ordner außerhalb des Repositorys und werden danach gelöscht (`--keep` behält sie, z. B. für den HTML-Bericht von ReportGenerator). Weitere Schalter: `--out <datei>`, `--date <JJJJ-MM-TT>` (nur ISO-Datum), `--coverage <cobertura.xml>` (ohne neuen Testlauf) und `--no-check` (ohne ReportGenerator-Gegenprobe). Ungültige Werte für `--out` und `--date` und fehlende Werkzeuge meldet das Skript mit einem Satz, bevor es die Tests startet. Zwei Läufe auf demselben Stand ergeben dieselbe Datei.
+Zwischendateien liegen in `tmp/t/silverash-crap-*` des eigenen Arbeitsordners (Issue #1563) und werden danach gelöscht, auch nach einem Fehler, Strg+C, Strg+Untbr oder SIGTERM (Issue #749); halten noch endende Testprozesse Dateien fest, versucht das Skript es ein paar Sekunden lang und nennt sonst den Ordner. Nur ein hart beendeter Prozess (Task-Manager, `taskkill /F`) kann nicht aufräumen. `--keep` behält den Ordner, z. B. für den HTML-Bericht von ReportGenerator. Weitere Schalter: `--out <datei>`, `--date <JJJJ-MM-TT>` (nur ISO-Datum), `--coverage <cobertura.xml>` (ohne neuen Testlauf) und `--no-check` (ohne ReportGenerator-Gegenprobe). Ungültige Werte für `--out` und `--date` und fehlende Werkzeuge meldet das Skript mit einem Satz, bevor es die Tests startet. Zwei Läufe auf demselben Stand ergeben dieselbe Datei.
 
-Die Tests in `tests/SilverAndAsh.Core.Tests/CrapReportScriptTests.cs` laufen in der CI mit: Sie schreiben mit `--coverage` und `--no-check` zwei Berichte hintereinander und prüfen den Vergleich, ohne den langen Abdeckungslauf.
+### Eine einzelne Methode
+
+`--method` gibt den Wert einer Methode aus, auch unter der Schwelle 10, ab der der Datenblock des Berichts sie führt, und schreibt keinen Bericht (Issue #749). Der Name ist der der Methode (`Tick`), mit Klasse (`GameWorld.Tick`) oder mit Namensraum; Überladungen, Lambdas und lokale Funktionen der Methode kommen mit. Mit einer vorhandenen Abdeckungsdatei dauert das Sekunden, ohne sie läuft erst der ganze Testlauf:
+
+```bash
+python tools/crap-report.py --keep                  # einmal: Bericht, der Ordner bleibt und wird genannt
+python tools/crap-report.py --coverage <Ordner>/tests/<guid>/coverage.cobertura.xml --method GameWorld.Tick
+```
+
+Die Tests in `tests/SilverAndAsh.Core.Tests/CrapReportScriptTests.cs` laufen in der CI mit: Sie schreiben mit `--coverage` und `--no-check` zwei Berichte hintereinander und prüfen den Vergleich, `--method` und das Aufräumen nach einem Signal, ohne den langen Abdeckungslauf.
 
 Der normale `dotnet test` misst **keine** Abdeckung; Coverlet sammelt nur, wenn das Skript `--collect "XPlat Code Coverage"` übergibt.
 

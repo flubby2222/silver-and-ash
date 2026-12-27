@@ -205,6 +205,7 @@ case "${1:-}" in
             *' crash '*) echo "Unknown mode 'crash'"; exit 2 ;;
         esac
         if grep -q explode probe.txt; then echo "Fatal error. Internal CLR error."; exit 134; fi
+        if grep -q unfit probe.txt; then echo "The bot does not run"; exit 3; fi
         if grep -q crash probe.txt; then echo "the tool failed"; exit 2; fi
         if grep -q broken probe.txt; then echo "FINDING [probe] value is broken"; exit 1; fi
         echo "SUMMARY mode probe: 0 finding(s)"
@@ -215,7 +216,14 @@ esac
 # For the cases of issue #1563, into STANDIN_ENV if set: TEMP, the switch against lingering build servers and the
 # number of work folders in tmp/t during the run. While probe.txt holds "killme", the caller is ended.
 [ -n "${STANDIN_ENV:-}" ] && echo "${TEMP:-}|${MSBUILDDISABLENODEREUSE:-}|$(ls -d tmp/t/gegenprobe.* 2>/dev/null | wc -l | tr -d ' ')" >> "$STANDIN_ENV"
-if grep -q killme probe.txt; then kill -TERM "$PPID"; sleep 1; fi
+if grep -q killme probe.txt; then
+    kill -TERM "$PPID"
+    sleep 1
+    # What the file holds and whether the lock is there while dotnet still runs after the signal (issue #749).
+    [ -n "${STANDIN_AFTER_TERM:-}" ] && echo "$(cat probe.txt)|$([ -d .git/gegenprobe.lock ] && echo locked)" > "$STANDIN_AFTER_TERM"
+fi
+# STANDIN_TERM_PID_FILE: end the run whose number the file holds (the list run of --list) during a run with the change.
+if [ -n "${STANDIN_TERM_PID_FILE:-}" ] && grep -q broken probe.txt; then kill -TERM "$(cat "$STANDIN_TERM_PID_FILE")"; fi
 results=""
 hang_after=""
 while [ $# -gt 0 ]; do
@@ -718,6 +726,133 @@ run_bot_probe broken 'probe --seeds 1' 2>&1 | head -n 4 > /dev/null
 expect 'bot: | head, file back'             probe_back
 expect 'bot: | head, lock gone'             [ ! -e "$lock_of_repo" ]
 expect 'bot: | head, working folder clean'  [ -z "$(git -C "$repo" status --porcelain)" ]
+
+# kill -TERM to the script alone, not to its dotnet (issue #749, task 3): bash runs the trap only after the command in
+# front has ended - until then the file stays changed and the lock held; then all is put back as on any other way out.
+: > "$work/lock-err"
+( export STANDIN_AFTER_TERM="$work/after-term"; run_probe killme ) > /dev/null 2>"$work/lock-err"
+expect 'term: exit 130'                             [ $? = 130 ]
+expect 'term: changed and locked while dotnet runs' [ "$(cat "$work/after-term" 2>/dev/null)" = 'value = killme;|locked' ]
+expect 'term: file back afterwards'                 probe_back
+expect 'term: lock gone afterwards'                 [ ! -e "$lock_of_repo" ]
+
+# The bot ends with 3 (it does not fit the Core): as any other code but 0 and 1.
+: > "$work/lock-err"
+run_bot_probe unfit 'probe --seeds 1' > "$work/bot-out" 2>"$work/lock-err"
+expect 'bot: changed exit 3, exit 2'        [ $? = 2 ]
+expect 'bot: changed exit 3, names it'      grep -q 'could not run with the change (bot exit code 3)' "$work/lock-err"
+expect 'bot: changed exit 3, file back'     probe_back
+
+# --list (issue #749): the probes of a file one after another.
+list="$work/list.tsv"
+probe_line() { printf '%s\t%s\t%s\t%s\n' probe.txt "$1" "$2" Probe; }
+run_list() { ( cd "$repo" && PATH="$work/stand-in:$PATH" bash "$gegenprobe" "$@" ); }
+test_runs() { [ "$(wc -l < "$work/args" | tr -d ' ')" = "$1" ]; }
+out_line() { grep -q -x -F -e "$1" "$work/run-out"; }
+export STANDIN_ARGS="$work/args"
+
+# Comments, empty lines, a line of spaces, CRLF, a BOM and a last line without its end.
+fresh_args
+{ printf '\xef\xbb\xbf# two probes\r\n\r\n   \n'; printf 'probe.txt\tgood\tbroken\tProbe\r\n'; printf 'probe.txt\tvalue = good\tvalue = broken\tProbe'; } > "$list"
+run_list --list "$list" > "$work/run-out" 2>"$work/lock-err"
+expect 'list: all caught, exit 0'           [ $? = 0 ]
+expect 'list: all caught, counts'           run_out '== gegenprobe list: 2 of 2 probe(s) run - 2 caught, 0 survived, 0 without a result'
+expect 'list: all caught, first line'       out_line '   caught        (exit 0)  probe.txt | good'
+expect 'list: all caught, last line'        out_line '   caught        (exit 0)  probe.txt | value = good'
+expect 'list: all caught, numbers them'     run_out '== probe 2 of 2'
+expect 'list: all caught, each its control' test_runs 4
+expect 'list: all caught, file back'        probe_back
+expect 'list: all caught, lock gone'        [ ! -e "$lock_of_repo" ]
+
+fresh_args
+{ probe_line good broken; probe_line good fine; } > "$list"
+run_list --list "$list" > "$work/run-out" 2>"$work/lock-err"
+expect 'list: one survived, exit 1'         [ $? = 1 ]
+expect 'list: one survived, counts'         run_out '1 caught, 1 survived, 0 without a result'
+expect 'list: one survived, names it'       out_line '   SURVIVED      (exit 1)  probe.txt | good'
+
+# A probe without a result does not stop the list and outweighs a survived one.
+fresh_args
+{ probe_line good fine; probe_line absent broken; probe_line good nocompile; probe_line good aborted; probe_line good broken; } > "$list"
+run_list --list "$list" > "$work/run-out" 2>"$work/lock-err"
+expect 'list: without result, exit 2'       [ $? = 2 ]
+expect 'list: without result, all run'      run_out '5 of 5 probe(s) run - 1 caught, 1 survived, 3 without a result'
+expect 'list: could not run'                out_line '   could not run (exit 2)  probe.txt | absent'
+expect 'list: no result'                    out_line '   no result     (exit 3)  probe.txt | good'
+expect 'list: aborted'                      out_line '   aborted       (exit 4)  probe.txt | good'
+expect 'list: without result, in order'     [ "$(grep -E '^   .*\(exit [0-9]+\)' "$work/run-out" | sed -E 's/.*\(exit ([0-9]+)\).*/\1/' | tr -d '\n')" = 12340 ]
+expect 'list: without result, file back'    probe_back
+
+# An empty <replace> stays the third field (two tabs in a row).
+fresh_args
+printf 'probe.txt\tgood\t\tProbe\n' > "$list"
+run_list --list "$list" > "$work/run-out" 2>"$work/lock-err"
+expect 'list: empty replace, exit 1'        [ $? = 1 ]
+expect 'list: empty replace, it ran'        test_runs 2
+
+# Options: of one line in its fifth field, and before --list for every probe.
+fresh_args
+{ printf 'probe.txt\tg..d\tbroken\tProbe\t--regex --timeout 7\n'; probe_line good broken; } > "$list"
+run_list --timeout 5 --list "$list" > "$work/run-out" 2>"$work/lock-err"
+expect 'list: options, exit 0'              [ $? = 0 ]
+expect 'list: options of the line'          runs_with '--blame-hang-timeout 7s' 2
+expect 'list: options before --list'        runs_with '--blame-hang-timeout 5s' 2
+fresh_args
+probe_line good broken > "$list"
+run_list --message --list "$list" > "$work/run-out" 2>"$work/lock-err"
+expect 'list: --message, shown'             run_out 'message of the first red test'
+# A list path relative to the folder of the caller.
+fresh_args
+probe_line good broken > "$repo/tmp/t/list.tsv"
+( cd "$repo/tmp/t" && PATH="$work/stand-in:$PATH" bash "$gegenprobe" --list list.tsv ) > "$work/run-out" 2>"$work/lock-err"
+expect 'list: relative path, exit 0'        [ $? = 0 ]
+rm -f -- "$repo/tmp/t/list.tsv"
+
+# A signal to the list run alone: the probe in front ends as usual, no further one starts.
+fresh_args
+{ probe_line good broken; probe_line good broken; } > "$list"
+( cd "$repo" && PATH="$work/stand-in:$PATH" STANDIN_TERM_PID_FILE="$work/list-pid" \
+    bash -c 'echo $$ > "$1"; exec bash "$2" --list "$3"' start "$work/list-pid" "$gegenprobe" "$list" ) \
+    > "$work/run-out" 2>"$work/lock-err"
+expect 'list: term, exit 130'               [ $? = 130 ]
+expect 'list: term, one of two'             run_out '1 of 2 probe(s) run - 1 caught'
+expect 'list: term, says so'                grep -q 'no further probe of the list starts' "$work/lock-err"
+expect 'list: term, no second probe'        test_runs 2
+expect 'list: term, file back'              probe_back
+# The same when the run of one probe was interrupted.
+fresh_args
+{ probe_line good killme; probe_line good broken; } > "$list"
+run_list --list "$list" > "$work/run-out" 2>"$work/lock-err"
+expect 'list: probe interrupted, exit 130'  [ $? = 130 ]
+expect 'list: probe interrupted, named'     out_line '   interrupted   (exit 130)  probe.txt | good'
+expect 'list: probe interrupted, no second' test_runs 2
+expect 'list: probe interrupted, file back' probe_back
+
+# A wrong list or call: exit code 2, nothing runs - also when only a later line is wrong.
+wrong_list() {
+    local name="$1" says="$2"
+    shift 2
+    fresh_args
+    run_list "$@" > "$work/run-out" 2>"$work/lock-err"
+    expect "list: $name, exit 2"      [ $? = 2 ]
+    expect "list: $name, says so"     grep -q -F -e "$says" "$work/lock-err"
+    expect "list: $name, nothing ran" [ ! -s "$work/args" ]
+}
+{ probe_line good broken; printf 'probe.txt\tgood\tbroken\n'; } > "$list"
+wrong_list 'three fields' 'line 2 of the list needs 4 or 5 fields' --list "$list"
+printf 'probe.txt\tgood\tbroken\tProbe\t--all\tmore\n' > "$list"
+wrong_list 'six fields' 'it has 6' --list "$list"
+{ probe_line good broken; probe_line '' broken; } > "$list"
+wrong_list 'empty search' 'line 2 of the list has an empty' --list "$list"
+printf '# nothing\n\n' > "$list"
+wrong_list 'no probe' 'holds no probe' --list "$list"
+wrong_list 'no such file' 'not found' --list "$work/absent.tsv"
+probe_line good broken > "$list"
+wrong_list 'no value' '--list needs a file after it' --list
+wrong_list 'beside a probe' '--list takes the probes from its file' --list "$list" probe.txt good broken Probe
+wrong_list '--name' '--name names one probe' --name x --list "$list"
+expect 'list: help names it'                help_names '--list FILE'
+unset STANDIN_ARGS
 
 echo "gegenprobe.tests: $passed passed, $failed failed"
 [ "$failed" = 0 ]
