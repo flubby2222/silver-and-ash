@@ -100,7 +100,8 @@ def main(quelle, ziel):
                 for i, v in enumerate(gelesen[datei][:len(puffer) - ab]):
                     puffer[ab + i] += v * klang["pegel"]
                 von = anfang + klang["t"]
-                felder.append((von, von + max(0.35, len(gelesen[datei]) / SR), klang["name"]))
+                if klang.get("name"):      # ohne Namen: nur Ton (etwa ein Stueck Musik unter einem Abschnitt)
+                    felder.append((von, von + max(0.35, len(gelesen[datei]) / SR), klang["name"]))
             ton += puffer
             teile.append((karte(ordner, nr, abschnitt, bilder, plan.get("fuss", "")), bildzahl))
             marken.append((anfang, abschnitt["titel"]))
