@@ -71,20 +71,9 @@ public sealed class SurfaceLayerGrid
     public bool Fits(Level level)
     {
         ArgumentNullException.ThrowIfNull(level);
-        if (!ReferenceEquals(level.Layers(), Layers) || level.Width != Width || level.Depth != Depth)
-        {
-            return false;
-        }
-
-        for (var cell = 0; cell < _asked.Length; cell++)
-        {
-            if (_asked[cell] && level[cell % Width, cell / Width] != _level[cell % Width, cell / Width])
-            {
-                return false;
-            }
-        }
-
-        return level.Columns.Where(IsAsked).SequenceEqual(_level.Columns.Where(IsAsked));
+        return ReferenceEquals(level.Layers(), Layers) && level.Width == Width && level.Depth == Depth
+            && !_level.CellsThatDiffer(level).Any(cell => _asked[(cell.Z * Width) + cell.X])
+            && level.Columns.Where(IsAsked).SequenceEqual(_level.Columns.Where(IsAsked));
     }
 
     /// <summary>True if (x, z) is a cell of the level.</summary>
