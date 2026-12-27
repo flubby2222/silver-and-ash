@@ -58,14 +58,9 @@ internal sealed class TexturedModel : IDisposable
     /// <summary>The corners (relative to the pivot) and the triangles (three indices each) of part <paramref name="index"/>, to cut a shell from (issue #1312).</summary>
     public (IReadOnlyList<Vector3> Positions, IReadOnlyList<ushort> Indices) Geometry(int index) => (_parts[index].Positions, _parts[index].Indices);
 
-    /// <summary>The direction each corner of part <paramref name="index"/> faces, in the order of <see cref="Geometry"/>.</summary>
-    public IReadOnlyList<Vector3> Normals(int index) => _parts[index].Normals;
-
-    /// <summary>Where each corner of part <paramref name="index"/> lies on its picture, in the order of <see cref="Geometry"/>.</summary>
-    public IReadOnlyList<Vector2> TexCoords(int index) => _parts[index].TexCoords;
-
-    /// <summary>The picture of part <paramref name="index"/>. It stays the model's.</summary>
-    public Texture2D TextureOf(int index) => _parts[index].Texture;
+    /// <summary>The normals and texture coordinates of the corners of part <paramref name="index"/>, and its texture (issue #1443: to break it apart).</summary>
+    public (IReadOnlyList<Vector3> Normals, IReadOnlyList<Vector2> TexCoords, Texture2D Texture) Surface(int index) =>
+        (_parts[index].Normals, _parts[index].TexCoords, _parts[index].Texture);
 
     /// <summary>The brightness of a corner that faces <paramref name="normal"/> in the world, as every model is shaded.</summary>
     public static float BrightnessOf(Vector3 normal) => SmoothShading.Brightness(normal, Facing);

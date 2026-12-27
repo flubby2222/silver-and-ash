@@ -119,6 +119,9 @@ internal sealed class RunAssets : IDisposable
             // The free-standing columns and their stages of breaking (issue #601); a stage without its model keeps the stand-in.
             Columns = Own(ColumnView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
 
+            // The props of the rooms, whole and broken (issue #1443); without a model a plain box.
+            Props = Own(PropView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
+
             // Pistol and silver blade with their hands (issue #249); a weapon without its two files keeps the boxes.
             var weaponModels = Own(WeaponModels.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
             Loot = Own(LootModels.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
@@ -196,6 +199,8 @@ internal sealed class RunAssets : IDisposable
     public RoomFittingsView RoomFittings { get; }
 
     public ColumnView Columns { get; }
+
+    public PropView Props { get; }
 
     public ShockwaveView Shockwave { get; }
 

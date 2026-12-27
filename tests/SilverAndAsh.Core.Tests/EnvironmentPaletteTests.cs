@@ -13,6 +13,7 @@ namespace SilverAndAsh.Core.Tests;
 public class EnvironmentPaletteTests
 {
     private const string PalettePath = "assets/palette/hauptpalette.json";
+    private const string PropPalettePath = "design/proben/grafik/props-paket1-1399/palette.json";
 
     // Every PNG in assets/models belongs to exactly one of these groups. A new file that is in none makes
     // Every_model_texture_belongs_to_exactly_one_group fail, so it has to be placed on purpose.
@@ -54,6 +55,17 @@ public class EnvironmentPaletteTests
     /// dust. Only colours of the main palette, ground and accent rows (tools/models/wall_niche_filling.py), no door colour.
     /// </summary>
     private static readonly string[] NicheFillingModels = ["wall_niche_bottles", "wall_niche_candles", "wall_niche_skulls"];
+
+    /// <summary>
+    /// The props of the rooms, whole and broken (issue #1443): old wood, rusty iron, clay, rind and vine, in the palette the
+    /// human accepted with them (issue #1399, <see cref="PropPalettePath"/>) - not in the main palette. Read from the
+    /// table of prop models, so a new prop is checked without a change here.
+    /// </summary>
+    private static readonly string[] PropTextures =
+    [
+        .. PropModels.Models.SelectMany(model => (PropModels.HasBroken(model) ? new[] { false, true } : [false])
+            .Select(broken => Path.GetFileNameWithoutExtension(PropModels.FileName(model, broken)))),
+    ];
 
     /// <summary>
     /// The pictures of the wall pieces (issue #1543), one per module and wall variant: the wall itself in Stein, and what
@@ -133,6 +145,19 @@ public class EnvironmentPaletteTests
     public static TheoryData<string> Stairs() => [.. StairsModels];
 
     public static TheoryData<string> NicheFillings() => [.. NicheFillingModels];
+
+    public static TheoryData<string> Props() => [.. PropTextures];
+
+    [Theory]
+    [MemberData(nameof(Props))]
+    public void A_prop_has_only_colours_of_the_prop_palette(string name)
+    {
+        // The same two groups of rows as the main palette.
+        var allowed = MainPaletteColors(RepositoryFiles.Find(PropPalettePath));
+        var foreign = ForeignColors(RepositoryFiles.Find($"assets/models/{name}.png"), allowed);
+
+        Assert.True(foreign.Count == 0, $"{name}.png has {foreign.Count} colours outside the prop palette, e.g. {Show(foreign.FirstOrDefault())}.");
+    }
 
     [Theory]
     [MemberData(nameof(NicheFillings))]
@@ -419,7 +444,7 @@ public class EnvironmentPaletteTests
 
     private static IEnumerable<string> AllGroups() =>
         StoneModels.Concat(StoneAndWerksteinModels).Concat(DoorLeafModels).Concat(StairsModels).Concat(GrateModels)
-            .Concat(NicheFillingModels).Concat(WallTileModels).Concat(NotEnvironmentModels);
+            .Concat(NicheFillingModels).Concat(PropTextures).Concat(WallTileModels).Concat(NotEnvironmentModels);
 
     private static List<string> Unplaced(IEnumerable<string> names)
     {

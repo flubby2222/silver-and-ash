@@ -140,7 +140,7 @@ internal sealed class RoomFittingsView : IDisposable
 
         public int Part => Still.Part;
 
-        public Texture2D Texture => Model.TextureOf(Part);
+        public Texture2D Texture => Model.Surface(Part).Texture;
 
         public bool Shines => Model.Rig.Names[Part] == Shining;
 
@@ -203,8 +203,7 @@ internal sealed class RoomFittingsView : IDisposable
         {
             var first = corner;
             var frame = piece.Still.Frame;
-            var normals = piece.Model.Normals(piece.Part);
-            var texCoords = piece.Model.TexCoords(piece.Part);
+            var (normals, texCoords, _) = piece.Model.Surface(piece.Part);
             var (positions, indices) = piece.Model.Geometry(piece.Part);
             for (var i = 0; i < positions.Count; i++, corner++)
             {

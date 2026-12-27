@@ -103,7 +103,22 @@ public sealed partial class GameWorld
     }
 
     /// <summary>Moves every knife in flight one tick, after the enemies moved: a knife meets them where they are now.</summary>
-    private void MoveKnives() => _knives.Move(Level, Targets.ToList(), StrikeWithKnife, _events);
+    private void MoveKnives() => _knives.Move(Level, Targets.ToList(), StrikeWithKnife, _events, StrikePropWithKnife);
+
+    /// <summary>
+    /// A knife in flight ended in <paramref name="stone"/>: if that is a prop that breaks, it takes the hit and the knife
+    /// is spent in it (issue #1443). Returns false for anything else: there the knife glances off or sticks as ever.
+    /// </summary>
+    private bool StrikePropWithKnife(ThrownKnife knife, RayHit stone)
+    {
+        if (PropStruckAt(stone.Point, knife.Direction) is not { } piece)
+        {
+            return false;
+        }
+
+        StrikeProp(piece, stone.Point, knife.Direction, knife.Weapon, knife.Thrower);
+        return true;
+    }
 
     /// <summary>
     /// A knife in flight met <paramref name="target"/> in <paramref name="zone"/>: the damage of its weapon, for its
@@ -153,10 +168,18 @@ public sealed partial class GameWorld
 
         // Every target the shot struck with the damage of each pellet that hit it (issue #887: the effect rolls per pellet).
         var struck = new StruckTargets();
+        // Every prop the shot ended in, once however many pellets met it (issue #1443: a shot is one hit).
+        var props = new List<(PropPiece Piece, Vector3 Spot, Vector3 Direction)>();
         var kills = new AttackKills();
         for (var pellet = 0; pellet < values.Pellets; pellet++)
         {
-            FirePellet(shot.Origin, Spread(forward, values.Spread), values, shot.Weapon, attacker, struck, kills);
+            FirePellet(shot.Origin, Spread(forward, values.Spread), values, shot.Weapon, attacker, struck, props, kills);
+        }
+
+        // The upper ones first: a crate the shot met is broken too, not sent falling by the one below it.
+        foreach (var (piece, spot, direction) in props.DistinctBy(hit => hit.Piece.Id).OrderByDescending(hit => hit.Piece.Prop.Foot).ToList())
+        {
+            StrikeProp(piece, spot, direction, shot.Weapon, attacker);
         }
 
         SetOffWeaponEffect(struck, shot.Weapon, attacker);
@@ -194,10 +217,12 @@ public sealed partial class GameWorld
 
     /// <summary>
     /// One bullet (or pellet) along <paramref name="direction"/>: hits up to 1 + pierce targets before the first wall.
-    /// Every target it really struck goes into <paramref name="struck"/>, with the damage it dealt.
+    /// Every target it really struck goes into <paramref name="struck"/>, with the damage it dealt, a breakable prop it
+    /// ends in into <paramref name="props"/>.
     /// </summary>
     private void FirePellet(
-        Vector3 origin, Vector3 direction, RangedBalance values, WeaponKind kind, Player attacker, StruckTargets struck, AttackKills kills)
+        Vector3 origin, Vector3 direction, RangedBalance values, WeaponKind kind, Player attacker, StruckTargets struck,
+        List<(PropPiece Piece, Vector3 Spot, Vector3 Direction)> props, AttackKills kills)
     {
         var weapon = Weapons.ForDamage(kind);
         var wall = Raycast.AgainstLevel(Level, origin, direction, values.Range);
@@ -235,7 +260,14 @@ public sealed partial class GameWorld
         // Not stopped by enough targets: the bullet ends in the wall.
         if (counted < places && wall is { } impact)
         {
-            _events.Add(new BulletImpact(impact.Point, impact.Normal, kind) { Direction = direction, Flown = impact.Distance });
+            // Issue #1443: a prop that breaks answers for itself; the impact says so, so no mark is left hanging in the air.
+            var piece = PropStruckAt(impact.Point, direction);
+            if (piece is not null)
+            {
+                props.Add((piece, impact.Point, direction));
+            }
+
+            _events.Add(new BulletImpact(impact.Point, impact.Normal, kind) { Direction = direction, Flown = impact.Distance, PropId = piece?.Id });
         }
     }
 }

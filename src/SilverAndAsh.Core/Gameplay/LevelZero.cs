@@ -38,9 +38,9 @@ public sealed class LevelZero
     /// The level of a run with <paramref name="seed"/>, exactly as <see cref="NewRun"/> uses it: rooms, then the boss
     /// room's columns (issue #597, nothing rolled), then enemies, then chests, then the teleporters of the start room and
     /// the boss door, then Sirius' Relief (which keeps clear of them), then the midway teleporter (issue #979, which keeps
-    /// clear of the relief), then the grates of the arena doors (issue #558, nothing rolled), last the fixed fittings of
-    /// the rooms that have some (issue #1585, nothing rolled either). The balance report builds
-    /// its levels with this, too.
+    /// clear of the relief), then the grates of the arena doors (issue #558, nothing rolled), then the props (issue #1443;
+    /// enemies, teleporters and Sirius' Relief keep their places free), last the fixed fittings of the rooms that have some
+    /// (issue #1585, nothing rolled either). The balance report builds its levels with this, too.
     /// </summary>
     public GeneratedLevel Build(int seed, Balance balance)
     {
@@ -48,7 +48,8 @@ public sealed class LevelZero
         var built = BossRoomColumns.Place(LevelGenerator.Generate(_templates, seed, balance.Layout), balance.Columns);
         var withChests = ChestPlacement.Place(EnemyPlacement.Populate(built, balance.Difficulty), balance.Chests);
         var withWell = WellPlacement.Place(TeleporterPlacement.Place(withChests), balance.Well);
-        return RoomFittingsPlacement.Place(GratePlacement.Place(TeleporterPlacement.PlaceMidway(withWell)));
+        var grated = GratePlacement.Place(TeleporterPlacement.PlaceMidway(withWell));
+        return RoomFittingsPlacement.Place(PropScatter.Place(grated, balance.Props));
     }
 
     /// <summary>The run after <paramref name="finished"/>: a new seed taken from its seed, the same balancing values.</summary>

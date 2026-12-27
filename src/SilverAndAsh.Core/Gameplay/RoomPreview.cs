@@ -111,14 +111,15 @@ public sealed class RoomPreview
 
         var room = new PlacedRoom(
             0, Template.Kind, Template.Name, Ring, Ring, Template.Width, Template.Depth, DistanceFromStart: 0, floor,
-            Moved(Template.GhoulSlots), Moved(Template.BatSlots), Moved(Template.ChestSlots), Moved(Template.BossSlots))
+            Moved(Template.GhoulSlots), Moved(Template.BatSlots), Moved(Template.ChestSlots), Moved(Template.BossSlots),
+            Template.PropSlots.Select(slot => slot with { X = slot.X + Ring, Z = slot.Z + Ring }).ToList())
         {
             Fittings = Template.Fittings,
         };
         var level = new Level(cells, Entrance.X, Entrance.Z);
         var generated = BossRoomColumns.Place(new GeneratedLevel(seed, level, [room], []), balance.Columns);
         var populated = WithEnemies ? EnemyPlacement.Populate(generated, balance.Difficulty) : generated;
-        var filled = ChestPlacement.Place(populated, balance.Chests);
+        var filled = PropScatter.Place(ChestPlacement.Place(populated, balance.Chests), balance.Props);
 
         // The doorway is no door of the preview, but the fittings make way for it as for one.
         return RoomFittingsPlacement.Place(filled with { Doors = [Doorway] }) with { Doors = filled.Doors };

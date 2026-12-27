@@ -72,10 +72,10 @@ public class WeaponPaletteTests
         "^(bat|blade_hand|blade_fist_hand|club_hand|pistol_hand|old_pistol_hand|melee_fist|fist_sleeve|ghoul|ghoul_strong|gorm|hunter|"
         + "chest|portcullis|shock_wave|"
         // The fittings of Gorm's hall (issue #1585).
-        + "feuerschale|gebein|kerzengruppe|kugelkette|prop_(eimer|fass|kerzenstaender|stuhl_broken|urne)|sarg|schalen_konsole|schlussstein|"
+        + "feuerschale|gebein|kerzengruppe|kugelkette|sarg|schalen_konsole|schlussstein|"
         + "schlussstein_nass|tonkrug|(boden|einsturz|flammen|gewoelbe|graeber|kaempfer|truemmer|wand_ketten|weg)_[a-z0-9_]+|"
         + "(ceiling_arch|column|cracked_wall|crossbow_skeleton|crypt_warden|door|item|munition|phiole|"
-        + "portcullis|schluessel|silber|stairs_spiral|teleporter|wall|warden|well_of_sirius)_[a-z0-9_]+)\\.glb$");
+        + "portcullis|prop|schluessel|silber|stairs_spiral|teleporter|wall|warden|well_of_sirius)_[a-z0-9_]+)\\.glb$");
 
     // The hand of the silver blade is in the same part as the blade: its faces each take one point of this row of the
     // picture (HANDZEILE in design/proben/animation/klinge-ausholen-1583/skripte/hand.py).
