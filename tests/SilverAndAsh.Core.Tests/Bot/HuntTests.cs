@@ -110,6 +110,24 @@ public class HuntTests
         Assert.True(!walking || outcome.HitAt >= HuntMode.Stroll);
     }
 
+    // Issue #1403: one that waited for its turn beside a teleporter went where the frame hid the player, stepped back and
+    // went there again, up to 22 times before its blow. In these levels ghouls and wardens did.
+    [Theory]
+    [InlineData(9)]
+    [InlineData(14)]
+    [InlineData(36)]
+    public void NobodyTurnsBackAndForthByTheTeleporterWhileItWaits(int seed)
+    {
+        var report = new Report(holdLines: true);
+        var zero = new LevelZero(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")));
+
+        new HuntMode().InLevel(zero.Build(seed, Play.Balance), seed, report);
+
+        Assert.Equal(0, report.Findings);
+        Assert.True(report.Counted("ghoul standing: hit the player") > 0);
+        Assert.True(report.Counted("warden standing: hit the player") > 0);
+    }
+
     // A level made by hand with a teleporter in the middle of a hall: every hunter is played standing and walking.
     [Fact]
     public void EveryHunterIsPlayedStandingAndWalking()

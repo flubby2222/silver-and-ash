@@ -23,6 +23,7 @@ internal static class PropWays
     /// can be closed (<see cref="CellsToClose"/>), the one with the most room beside the prop stays open.
     /// </summary>
     public static IReadOnlyList<(int X, int Z)> CellsWithProps(Level level) => level.Props
+        .Concat(level.Solids.OfType<FittingSolid>().Select(solid => solid.Shape))
         .Where(prop => prop.WayRoundBox(FloorUnder(level, prop), BodySizes.Player.Height, BodySizes.Player.StepHeight) is not null)
         .SelectMany(prop => CellsUnder(prop).Select(cell => (Cell: cell, Covered: Covered(cell, prop.Ground))))
         .GroupBy(part => part.Cell, part => part.Covered)

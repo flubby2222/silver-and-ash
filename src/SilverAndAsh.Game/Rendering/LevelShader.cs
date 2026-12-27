@@ -30,6 +30,9 @@ internal sealed class LevelShader : IDisposable
     private readonly int _roomWrapLocation;
     private readonly RoomLightTextures _roomLightTextures = new();
     private float _roomShare = 1f;
+    private readonly int _surfaceLayersLocation;
+    private readonly SurfaceLayerTextures _surfaceLayerTextures = new();
+    private bool _surfaceLayers;
 
     public LevelShader(string shaderDirectory)
     {
@@ -73,6 +76,10 @@ internal sealed class LevelShader : IDisposable
         SetInt("lightSources", RoomLightTextures.SourcesUnit);
         SetInt("roomLights", 0);
         SetRoomLightShare(1f);
+        _surfaceLayersLocation = Raylib.GetShaderLocation(Shader, "surfaceLayers");
+        SetInt("layerCells", SurfaceLayerTextures.CellsUnit);
+        SetInt("layerSources", SurfaceLayerTextures.SourcesUnit);
+        SetInt("surfaceLayers", 0);
 
         // These values do not change while playing - set them once.
         SetFloat("fogStart", LookSettings.FogStart);
@@ -155,6 +162,27 @@ internal sealed class LevelShader : IDisposable
     {
         Rlgl.DrawRenderBatchActive();
         Raylib.SetShaderValue(Shader, _roomLightsLocation, 0, ShaderUniformDataType.Int);
+    }
+
+    /// <summary>
+    /// The moss, earth, soot and water of <paramref name="level"/> (issue #1545) on everything of stone drawn from now on -
+    /// what is stone says its texture (<see cref="StoneTexture"/>), so figures, doors and props stay clean. Set it once per
+    /// frame before the world is drawn and switch it off after (<see cref="ClearSurfaceLayers"/>). In a level without any
+    /// layer it does nothing at all.
+    /// </summary>
+    public void SetSurfaceLayers(Level level) => SwitchSurfaceLayers(_surfaceLayerTextures.Bind(level));
+
+    /// <summary>Switches the layers off again, for pictures that are not the world.</summary>
+    public void ClearSurfaceLayers() => SwitchSurfaceLayers(false);
+
+    private void SwitchSurfaceLayers(bool on)
+    {
+        if (on != _surfaceLayers)
+        {
+            Rlgl.DrawRenderBatchActive();
+            Raylib.SetShaderValue(Shader, _surfaceLayersLocation, on ? 1 : 0, ShaderUniformDataType.Int);
+            _surfaceLayers = on;
+        }
     }
 
     /// <summary>
@@ -321,6 +349,7 @@ internal sealed class LevelShader : IDisposable
     public void Dispose()
     {
         _roomLightTextures.Dispose();
+        _surfaceLayerTextures.Dispose();
         Raylib.UnloadShader(Shader);
     }
 

@@ -1,6 +1,7 @@
 using System.Numerics;
 using Raylib_cs;
 using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Presentation;
 
 namespace SilverAndAsh.Game.Rendering;
 
@@ -64,10 +65,10 @@ internal sealed class DamageFeedback
 
         if (_heal > 0f)
         {
-            // "+50" right of the health bar (bottom left), rising a little and fading out.
+            // "+50" bottom left, clear of the minimap (issue #1463), rising a little and fading out.
             var text = $"+{_healAmount}";
             var rise = (int)(18 * (1f - _heal));
-            PixelText.Draw(text, 250, height - 70 - rise, 24, new Color(235, 205, 120, (int)(255 * MathF.Min(1f, _heal * 2f))));
+            PixelText.Draw(text, MinimapLayout.ClearOfMinimap(250, height), height - 70 - rise, 24, new Color(235, 205, 120, (int)(255 * MathF.Min(1f, _heal * 2f))));
         }
     }
 }

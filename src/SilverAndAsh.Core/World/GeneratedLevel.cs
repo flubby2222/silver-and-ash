@@ -12,7 +12,11 @@ namespace SilverAndAsh.Core.World;
 /// <param name="Well">Sirius' Relief, once <see cref="WellPlacement"/> has placed it - none if the level has none.</param>
 public sealed record GeneratedLevel(
     int Seed, Level Level, IReadOnlyList<PlacedRoom> Rooms, IReadOnlyList<LevelDoor> Doors, IReadOnlyList<ChestPlan>? Chests = null,
-    IReadOnlyList<TeleporterPlan>? Teleporters = null, WellPlan? Well = null);
+    IReadOnlyList<TeleporterPlan>? Teleporters = null, WellPlan? Well = null)
+{
+    /// <summary>The fixed fittings of the rooms, once <see cref="RoomFittingsPlacement"/> has placed them (none before).</summary>
+    public PlacedFittings Fittings { get; init; } = PlacedFittings.None;
+}
 
 /// <summary>Sirius' Relief of a generated level (issue #438): the cell it stands in the middle of.</summary>
 /// <param name="X">Column of its cell.</param>
@@ -53,6 +57,9 @@ public sealed record PlacedRoom(
 {
     /// <summary>True if the cell has a place for a prop, taken or not: nothing else is put there.</summary>
     public bool HasPropPlace((int X, int Z) cell) => PropSlots?.Any(slot => (slot.X, slot.Z) == cell) == true;
+
+    /// <summary>The fixed fittings its template brings (issue #1585), in cells and metres of the template, or null.</summary>
+    public RoomFittings? Fittings { get; init; }
 }
 
 /// <summary>A door between two rooms of a generated level.</summary>
