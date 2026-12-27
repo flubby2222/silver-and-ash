@@ -277,13 +277,7 @@ public static class RoomFittingsPlacement
         // On the border of two cells, unlike the pillars of the showroom: the room says where its bays end.
         private static ExhibitWallPillar PillarOf(Level level, TextureVariant wall, FittedPillar pillar)
         {
-            var facing = pillar.Side switch
-            {
-                RoomSide.North => Vector3.UnitZ,
-                RoomSide.South => -Vector3.UnitZ,
-                RoomSide.West => Vector3.UnitX,
-                _ => -Vector3.UnitX,
-            };
+            var facing = WallDecor.Axes(pillar.Side).Facing;
             var cell = level.CellAt(pillar.Position + (facing * (Level.CellSize / 2f)));
             return new ExhibitWallPillar(wall, cell.CeilingHeight - cell.FloorHeight, pillar.Position with { Y = cell.FloorHeight }, facing);
         }
