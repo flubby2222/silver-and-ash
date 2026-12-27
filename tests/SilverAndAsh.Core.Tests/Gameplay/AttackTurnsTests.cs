@@ -154,7 +154,7 @@ public class AttackTurnsTests
     [Fact]
     public void A_bat_among_many_dives_as_well_as_spits()
     {
-        // Its spit is due again before its turn comes round: the dive goes first once it is due.
+        // A spit is due four times as often as a dive; it must not take every turn away from it.
         var world = Hall("GGGGGGB");
         var bat = world.Bats.Single();
         var attacks = When(world, 60 * Second, e => e is BatSpitWindUp or BatScreeched);

@@ -86,10 +86,6 @@ public sealed class Bat : IEnemy
     private int _bobTick;
     private AttackTurns? _turns;
 
-    // Its dive is due and waits for its turn (issue #1403): then it does not take the turn for one more spit, which comes
-    // due four times as often - with many enemies about it would never dive.
-    private bool _diveWaits;
-
     /// <summary>
     /// Creates a bat whose body starts at <paramref name="position"/> (the bottom of its body, in the air).
     /// <paramref name="random"/> is the world's random generator (online co-op rule 3: no chance of its own); from it
@@ -472,7 +468,7 @@ public sealed class Bat : IEnemy
             }
 
             // The bolt flies on in the tick it is spat, so that one is no tick of its own.
-            if (_spitTicksLeft <= _spitWindUpTicks && !_diveWaits && CanSee(level, target) && MayBegin(target, _spitTicksLeft + TicksOfSpit(target) - 1))
+            if (_spitTicksLeft <= _spitWindUpTicks && CanSee(level, target) && MayBegin(target, _spitTicksLeft + TicksOfSpit(target) - 1))
             {
                 _spitWarned = true;
                 events.Add(new BatSpitWindUp(Id) { Place = Centre });
@@ -506,20 +502,14 @@ public sealed class Bat : IEnemy
     /// </summary>
     private void PrepareDive(Level level, Player target, ICollection<GameEvent> events)
     {
-        _diveWaits = false;
         if (_diveTicksLeft > 0)
         {
             _diveTicksLeft--;
         }
 
-        if (_diveTicksLeft > 0 || _spitWarned || !CanSee(level, target))
+        if (_diveTicksLeft > 0 || _spitWarned || !CanSee(level, target)
+            || !MayBegin(target, _screechTicks + BatAttackTimes.TicksOfDive(Centre, target, _bat)))
         {
-            return;
-        }
-
-        if (!MayBegin(target, _screechTicks + BatAttackTimes.TicksOfDive(Centre, target, _bat)))
-        {
-            _diveWaits = true;
             return;
         }
 
