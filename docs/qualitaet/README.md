@@ -152,6 +152,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/leere-temp-ordner.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/leere-temp-ordner.ps1 -Loeschen
 ```
 
+## Speicherbelegung je Tick
+
+`python -X utf8 tools/belegung.py` zeigt, welche Methoden von `Core` im Kampf wie viele Bytes je Tick anlegen (#661). Was im Tick belegt wird, muss die Speicherbereinigung (*Garbage Collection*) wieder abräumen, und dafür hält sie das Spiel kurz an. Das Skript setzt in einer Kopie von `Core` an den Anfang jeder Methode einen Messpunkt und lässt den Kampf-Bot Räume spielen. Schalter und Vorgehen für Vorher/Nachher stehen im Kopf des Skripts; dort steht auch, warum man als `--stand` einen festen Commit nennt. Die Prüfsumme in der Ausgabe belegt nebenbei, dass ein Umbau den Spielverlauf nicht geändert hat.
+
+Dass Strahlen und Kollision ohne Speicherbelegung auskommen, auch mit Kisten und Gegnern im Weg, hält `CollisionAllocationTests` fest, im Debug- wie im Release-Build.
+
 # Mutation Testing für Core (Stryker.NET)
 
 Die Abdeckung oben zeigt nur, was ein Test **durchläuft**. Mutation Testing prüft, ob die Tests eine Stelle auch **bemerken**, wenn sie kaputt ist (Issue #494). In jeder großen QC-Runde, neben dem CRAP-Bericht; wie dieser ist es eine **Landkarte, keine Schranke**: kein CI-Schritt, kein Commit-Status, keine Pflicht je PR. Einzige Ausnahme sind PRs der Risikoklasse *hoch* ([ADR 0014](../entscheidungen/0014-risikoklassen-und-qc-nach-kalender.md)): Dort fährt der Tester vor dem Merge einen Teillauf über die geänderten Dateien. Die Gegenprobe von Hand in jedem PR bleibt.

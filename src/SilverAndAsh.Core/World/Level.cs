@@ -343,11 +343,12 @@ public sealed class Level
     /// <summary>The column whose circle holds <paramref name="point"/> (any height), or null.</summary>
     public Column? ColumnAt(Vector3 point)
     {
-        foreach (var column in Columns)
+        // By index: foreach over the interface would make a new enumerator each time (issue #661).
+        for (var i = 0; i < Columns.Count; i++)
         {
-            if (column.Contains(point))
+            if (Columns[i].Contains(point))
             {
-                return column;
+                return Columns[i];
             }
         }
 
