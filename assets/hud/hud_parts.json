@@ -1,7 +1,7 @@
 {
  "image": "hud_parts.png",
  "width": 512,
- "height": 546,
+ "height": 673,
  "designWidth": 854,
  "designHeight": 480,
  "notes": [
@@ -1094,6 +1094,32 @@
    "layoutX": 197,
    "layoutY": 10,
    "source": "tools/hud/hud_boss.py"
+  },
+  {
+   "name": "frame_minimap",
+   "x": 0,
+   "y": 547,
+   "w": 126,
+   "h": 126,
+   "layoutX": 5,
+   "layoutY": 349,
+   "body": [
+    1,
+    1,
+    124,
+    124
+   ],
+   "source": "tools/hud/hud_minimap.py"
+  },
+  {
+   "name": "minimap_north",
+   "x": 127,
+   "y": 547,
+   "w": 15,
+   "h": 15,
+   "layoutX": 199,
+   "layoutY": 199,
+   "source": "tools/hud/hud_minimap.py"
   }
  ]
 }

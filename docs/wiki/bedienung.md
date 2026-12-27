@@ -43,6 +43,7 @@ Das Einstellungsmenü ([SettingsMenu.cs](../../src/SilverAndAsh.Game/Rendering/S
 | Hit-stop | wie lange das Bild beim Nahkampftreffer anhält, 0 bis 100 %, ab Werk 100 %, 0 % = aus ([Trefferzustände](trefferzustaende.md)) |
 | Enemy health bars | On oder Off, ab Werk Off; schaltet die Balken über allen Gegnern, der Rahmen des Bosses bleibt ([HUD](hud.md)) |
 | Damage numbers | On oder Off, ab Werk Off; zeigt den Schaden über getroffenen Gegnern ([HUD](hud.md)) |
+| Rotating minimap | On oder Off, ab Werk On; On: Die Minimap dreht mit, die Blickrichtung ist oben. Off: Norden bleibt oben ([HUD](hud.md#minimap-ist-so)) |
 | Fast walk out of combat | On oder Off, ab Werk Off; schnelleres Laufen, solange in der Ebene kein Gegner da ist ([Spieler](spieler.md)) |
 | Clip recorder (F9) | Off, On oder No HUD, ab Werk On; mit „No HUD“ fehlt im GIF das HUD. Bildhöhe und Bildrate des GIF stehen als `clipHeight` und `clipFramesPerSecond` in `settings.json` ([SettingsFile.cs](../../src/SilverAndAsh.Core/SettingsFile.cs)) |
 | Display | Fenster oder Vollbild |
