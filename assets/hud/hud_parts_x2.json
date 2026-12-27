@@ -2,7 +2,7 @@
  "image": "hud_parts_x2.png",
  "scale": 2,
  "width": 1024,
- "height": 1113,
+ "height": 1186,
  "designWidth": 1708,
  "designHeight": 960,
  "notes": [
@@ -1091,6 +1091,22 @@
    "layoutX": 394,
    "layoutY": 20,
    "source": "tools/hud/hud_boss.py"
+  },
+  {
+   "name": "frame_rounds",
+   "x": 0,
+   "y": 1114,
+   "w": 160,
+   "h": 72,
+   "layoutX": 1470,
+   "layoutY": 784,
+   "body": [
+    6,
+    10,
+    148,
+    56
+   ],
+   "source": "tools/hud/hud_munition.py"
   }
  ]
 }

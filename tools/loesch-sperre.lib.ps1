@@ -45,19 +45,32 @@ function Add-Release([string]$Number, [string]$Session, [string]$Repository) {
     return "recorded: list $Number is released once, for $ReleaseHours hours."
 }
 
-# Whether the hook that records releases is installed: its file lies in the main folder and the settings there run it
-# for every message. Without it the file of releases has no guard, so nothing in it counts. Unreadable means no.
+# The command of the hook as .claude/settings.json of the project registers it. Only exactly this one counts: a text that
+# merely names the file ('# ...', 'echo ...', another file) records nothing.
+$ReleaseHookCommand = 'powershell -NoProfile -ExecutionPolicy Bypass -File "$CLAUDE_PROJECT_DIR/.claude/hooks/loesch-freigabe.ps1"'
+
+# Whether these settings (text of a settings file) run the hook for every message. Throws if they are not readable.
+function Test-ReleaseEntry([string]$json) {
+    foreach ($entry in @(($json | ConvertFrom-Json).hooks.UserPromptSubmit)) {
+        foreach ($hook in @($entry.hooks)) {
+            if ([string]$hook.type -ceq 'command' -and [string]$hook.command -ceq $ReleaseHookCommand) { return $true }
+        }
+    }
+    return $false
+}
+
+# Whether the hook that records releases is installed: its file lies in the main folder, the settings there run it, and
+# neither settings.json nor settings.local.json switches all hooks off. Without it the file of releases has no guard, so
+# nothing in it counts. Unreadable means no.
 function Test-ReleaseHook([string]$Main) {
     try {
         if (-not (Test-Path -LiteralPath ([IO.Path]::Combine($Main, '.claude', 'hooks', 'loesch-freigabe.ps1')) -PathType Leaf)) { return $false }
-        $settings = [IO.File]::ReadAllText([IO.Path]::Combine($Main, '.claude', 'settings.json')) | ConvertFrom-Json
-        foreach ($entry in @($settings.hooks.UserPromptSubmit)) {
-            foreach ($hook in @($entry.hooks)) {
-                if ([string]$hook.command -match 'loesch-freigabe\.ps1') { return $true }
-            }
-        }
+        $settings = [IO.File]::ReadAllText([IO.Path]::Combine($Main, '.claude', 'settings.json'))
+        if (($settings | ConvertFrom-Json).disableAllHooks -or -not (Test-ReleaseEntry $settings)) { return $false }
+        $local = [IO.Path]::Combine($Main, '.claude', 'settings.local.json')
+        if ((Test-Path -LiteralPath $local) -and ([IO.File]::ReadAllText($local) | ConvertFrom-Json).disableAllHooks) { return $false }
+        return $true
     } catch { return $false }
-    return $false
 }
 
 # Uses up the release of a list: 'frei' if the human released exactly this list, at most 24 hours ago and not yet used,
@@ -71,7 +84,7 @@ function Use-Release([string]$Number, [string]$Repository) {
     if (-not (Test-Path -LiteralPath $list)) { return "Es gibt keine Liste $Number." }
     $hash = Get-ListHash $list
     if ((Get-ListNumber $hash) -ne $Number) { return "Die Liste $Number wurde nach dem Schreiben geaendert." }
-    if (-not (Test-ReleaseHook $main)) { return 'Der Freigabe-Hook ist im Hauptordner nicht eingebaut; ohne ihn wird nichts entfernt.' }
+    if (-not (Test-ReleaseHook $main)) { return 'Der Freigabe-Hook ist im Hauptordner nicht eingebaut oder abgeschaltet; ohne ihn wird nichts entfernt.' }
     $file = Get-ReleaseFile $main
     if (-not (Test-Path -LiteralPath $file)) { return "Es gibt keine Freigabe fuer die Liste $Number." }
 
