@@ -26,6 +26,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Wandstücke mit echter Tiefe (#1543, vorläufig):** In den Katakomben sind einzelne Wandfelder jetzt Grabnischen, Wandgräber, Einstürze, Wasserspeier, vermauerte Fenster und Schädelfriese; unter niedrigen Decken gibt es eigene niedrige Fassungen. Wo sie stehen, hängt vom Seed ab. Die Wand hält wie vorher auf.
 
 ### Geändert
+- **Gruftwächter in jeder Ebene:** Vor Gorm stehen jetzt immer ein oder zwei Gruftwächter; bisher hatte nur etwa jede sechste Ebene einen. Jeder lässt jetzt genau ein Blutfläschchen fallen statt eines bis drei (#1518).
 - **Nachlade-Anzeige (#1712):** Der Schleier über dem Waffenfeld unten rechts folgt jetzt der spitzen Form des Feldes und weicht von links nach rechts; seine Kante ist eine schmale Silberschiene.
 - **Gorms Lebensbalken (#1711):** Er gehört jetzt zum neuen HUD: eine spitze Leiste aus Silber und rotem Glas in der Bildmitte, sein Name darunter. Verlorenes Leben leuchtet kurz hell nach.
 - **Keule und Peitsche in der Hand:** Beide sitzen jetzt in der geschlossenen Faust wie die Jagdaxt und haben eigene Schläge: Die Keule holt aus und kracht herunter, die Peitsche wirft ihre Schnur im Bogen aus und zieht sie wieder ein. Beim Aufladen pendelt die Schlaufe der Peitsche und rollt sich enger, statt um den Griff zu wirbeln. Die Schnur ist am Griff so dick wie der Griff selbst. Farben, Beute, Karten und Zeichen folgen der Waffenpalette (#1476). Reichweite, Schaden und Treffer-Zeitpunkt bleiben gleich (#1379, #983, #984).

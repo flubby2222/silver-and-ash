@@ -702,11 +702,11 @@ public sealed record DropsBalance
     /// <summary>Chance that a killed bat drops something: 0 = never, 1 = always.</summary>
     public float BatChance { get; init; } = 0.08f;
 
-    /// <summary>Least blood vials a killed crypt warden always drops (issue #1304; provisional).</summary>
+    /// <summary>Least blood vials a killed crypt warden always drops (issues #1304 and #1518).</summary>
     public int CryptWardenVialsMin { get; init; } = 1;
 
-    /// <summary>Most blood vials a killed crypt warden always drops (issue #1304; provisional).</summary>
-    public int CryptWardenVialsMax { get; init; } = 3;
+    /// <summary>Most blood vials a killed crypt warden always drops (issues #1304 and #1518: exactly one).</summary>
+    public int CryptWardenVialsMax { get; init; } = 1;
 
     /// <summary>Of all drops, this share is consecrated ammunition (0.3 = 30 %); the rest are blood vials.</summary>
     public float ConsecratedAmmoShare { get; init; } = 0.3f;
@@ -1036,9 +1036,16 @@ public sealed record DifficultyBalance
 
     /// <summary>
     /// Crypt wardens appear only in the combat rooms at most this many steps of distance short of the boss room (0 = in
-    /// none): the rooms just before Gorm (issue #335). Each such room buys at most one.
+    /// none): the rooms just before Gorm (issue #335). Each such room buys at most one. 3 puts one into every level
+    /// (issue #1518; 2 left five levels in six without).
     /// </summary>
-    public int CryptWardenRoomsBeforeBoss { get; init; } = 2;
+    public int CryptWardenRoomsBeforeBoss { get; init; } = 3;
+
+    /// <summary>
+    /// The most crypt wardens a level holds (0 = none). Where more rooms could have one, the seed draws which; the others
+    /// spend their budget on other enemies (issue #1518).
+    /// </summary>
+    public int CryptWardensPerLevelMax { get; init; } = 2;
 
     /// <summary>Weight of ghouls near the start (the weights of all kinds count in proportion).</summary>
     public float GhoulWeightNear { get; init; } = 0.85f;
