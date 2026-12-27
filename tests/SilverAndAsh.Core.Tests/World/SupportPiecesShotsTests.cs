@@ -75,6 +75,88 @@ public class SupportPiecesShotsTests
         }
     }
 
+    [Fact]
+    public void All_six_pieces_are_shot_at()
+    {
+        Assert.Equal(
+            ["konsole_kelch", "konsole_neidkopf", "pfeiler_eckig_3", "pfeiler_eckig_5", "saeule_gedrungen_3", "stumpf_buendel"],
+            Rooms.Value.SelectMany(room => room.Fittings.Models).Select(model => model.Model).Distinct().Order(StringComparer.Ordinal));
+    }
+
+    // Every single piece, square to the room: near the floor, at the eyes, just under and just over its top, and across
+    // its whole body, from 2 cm beside one edge to 2 cm beside the other. SupportPiecesTests asks the sight there.
+    [Theory]
+    [MemberData(nameof(EveryRoom))]
+    public void A_shot_square_to_the_room_ends_on_the_stone_of_every_piece_or_goes_past_it(int room)
+    {
+        const float Edge = 0.02f;
+        var generated = Rooms.Value[room];
+        var level = generated.Level;
+        foreach (var model in generated.Fittings.Models)
+        {
+            var drawn = Drawn(model);
+            var shape = FittingSolid.Of(model)!.Shape;
+            var onWall = model.Position.Y > 0f;
+            var middle = (shape.Ground.Min + shape.Ground.Max) / 2f;
+            var size = (shape.Ground.Max - shape.Ground.Min) / 2f;
+            var half = MathF.Max(size.X, size.Y);
+            var reach = (2f * half) + 2f;
+            float[] heights = onWall
+                ? [shape.Foot - Edge, shape.Foot + Edge, (shape.Foot + shape.Top) / 2f, shape.Top - Edge, shape.Top + Edge]
+                : [0.1f, 1.6f, shape.Top - Edge, shape.Top + Edge];
+            foreach (var height in heights)
+            {
+                var hits = 0;
+                foreach (var along in (Vector3[])[Vector3.UnitX, -Vector3.UnitX, Vector3.UnitZ, -Vector3.UnitZ])
+                {
+                    var across = new Vector3(along.Z, 0f, -along.X);
+                    foreach (var beside in (float[])[-half - Edge, -half + Edge, -0.7f * half, -0.35f * half, 0.013f, 0.35f * half, 0.7f * half, half - Edge, half + Edge])
+                    {
+                        var from = new Vector3(middle.X, height, middle.Y) + (across * beside) - (along * (half + 1f));
+                        if (LineOfSight.IsInsideGeometry(level, from))
+                        {
+                            continue; // From behind the wall a corbel hangs on.
+                        }
+
+                        var what = $"{model.Model} at {model.Position}: a shot from {from} along {along}";
+                        var first = drawn.Cast(from, along, reach);
+                        var hit = Raycast.AgainstLevel(level, from, along, reach);
+                        if (hit is { } wall && IsAtWall(model, wall.Point) && !(first?.Distance < wall.Distance))
+                        {
+                            continue; // Past the stone of a corbel, to the wall.
+                        }
+
+                        if (first is not { } stone)
+                        {
+                            Assert.True(hit is null, $"{what} ends at {hit?.Point}, where nothing is drawn.");
+                            Assert.True(LineOfSight.IsClearForShots(level, from, from + (along * reach)), $"{what} does not go past.");
+                            continue;
+                        }
+
+                        var entry = from + (along * stone.Distance);
+                        if (LeavesWithin(Thin, model, entry, along))
+                        {
+                            continue;
+                        }
+
+                        hits++;
+                        Assert.True(hit is not null, $"{what} goes through the stone.");
+                        Assert.True(MathF.Abs(hit.Value.Distance - stone.Distance) <= Allowed, $"{what} ends after {hit.Value.Distance} m, the stone is drawn at {stone.Distance} m.");
+                        Assert.True(Vector3.Dot(hit.Value.Normal, along) < 0.01f, $"{what} ends on a face that looks to {hit.Value.Normal}.");
+                        if (!LeavesWithin(LineOfSight.StepLength + 0.001f, model, entry, along))
+                        {
+                            Assert.False(LineOfSight.IsClearForShots(level, from, from + (along * reach)), $"{what} goes through the stone.");
+                        }
+                    }
+                }
+
+                // Not passed because nothing was hit: wherever stone is drawn at this height, shots end on it.
+                var isDrawnHere = height > model.Position.Y + model.Body!.Stone!.Min.Y && height < model.Position.Y + model.Body.Stone.Max.Y;
+                Assert.True(isDrawnHere ? hits > 0 : hits == 0, $"{model.Model} at {model.Position}: {hits} shots end on it at a height of {height} m.");
+            }
+        }
+    }
+
     [Theory]
     [MemberData(nameof(MarkScenes))]
     public void Every_bullet_and_every_knife_of_a_player_ends_on_the_drawn_stone(string scene)

@@ -9,8 +9,8 @@ using static SilverAndAsh.Core.Tests.TestKit;
 namespace SilverAndAsh.Core.Tests.World;
 
 /// <summary>
-/// Issue #1532: the squat pillar, the square pillars, the stump and the corbels stand in the way as they are drawn - for
-/// shots, for sight and for everybody who walks - and hold nobody up. Measured in the test rooms of tests/rooms/.
+/// Issue #1532: the squat pillar, the square pillars, the stump and the corbels stand in the way of sight and of everybody
+/// who walks, and hold nobody up. Measured in the test rooms of tests/rooms/. Shots: <see cref="SupportPiecesShotsTests"/>.
 /// </summary>
 public class SupportPiecesTests
 {
@@ -114,7 +114,7 @@ public class SupportPiecesTests
 
     [Theory]
     [MemberData(nameof(EveryRoom))]
-    public void Shots_and_sight_end_at_the_edge_of_every_pillar_and_stump(int room)
+    public void Sight_ends_at_the_edge_of_every_pillar_and_stump(int room)
     {
         var level = Rooms.Value[room].Level;
         var standing = level.Solids.OfType<FittingSolid>().Select(solid => solid.Shape).Where(shape => shape.Foot == 0f).ToList();
@@ -130,18 +130,21 @@ public class SupportPiecesTests
                 {
                     var centre = new Vector3(middle.X, height, middle.Y);
 
-                    // Straight at it: the shot ends on its face, and nobody sees through.
-                    AssertHit(level, centre - (along * (half + 1f)), along, 1f);
+                    // Straight at it: nobody sees through, and nobody is hidden before it. Shots end on the drawn stone and no
+                    // longer here (changed rule in the acceptance criteria of issue #1532): SupportPiecesShotsTests,
+                    // A_shot_square_to_the_room_ends_on_the_stone_of_every_piece_or_goes_past_it, at the same heights and edges.
+                    var before = centre - (along * (half + 1f));
+                    Assert.False(LineOfSight.IsClear(level, before, before + (along * 1.1f)));
+                    Assert.True(LineOfSight.IsClear(level, before, before + (along * 0.9f)));
 
                     foreach (var side in (float[])[-1f, 1f])
                     {
-                        // A box as wide as it is stops what comes just inside its edge; a cylinder stops it a little later.
+                        // A box as wide as it is hides what comes just inside its edge; a cylinder hides it a little later.
                         var inside = centre + (across * side * (half - Edge)) - (along * (half + 1f));
                         Assert.False(LineOfSight.IsClear(level, inside, inside + (along * ((2f * half) + 2f))), $"{shape.Kind.Name}: seen through at {inside}.");
-                        Assert.False(LineOfSight.IsClearForShots(level, inside, inside + (along * ((2f * half) + 2f))), $"{shape.Kind.Name}: shot through at {inside}.");
 
                         var outside = centre + (across * side * (half + Edge)) - (along * (half + 1f));
-                        AssertFree(level, outside, along, (2f * half) + 2f, shape.Kind.Name);
+                        Assert.True(LineOfSight.IsClear(level, outside, outside + (along * ((2f * half) + 2f))), $"{shape.Kind.Name}: hides what lies beside it, seen from {outside}.");
                     }
                 }
 
