@@ -49,6 +49,10 @@ public sealed partial class CryptWarden
         return _ticksSinceRing >= SimulationClock.SecondsToTicks(interval);
     }
 
+    // The ring hits everybody in it, so it takes the turn of everybody who may be in it by then (issue #1403).
+    private List<Player> PlayersNearTheRing(IReadOnlyList<Player> players) =>
+        players.Where(player => !player.IsDead && EnemySteering.FlatDistance(Position, player.Position) <= _values.RingTriggerRange).ToList();
+
     private void BeginRing(Level level, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
     {
         State = CryptWardenState.WindingUpRing;

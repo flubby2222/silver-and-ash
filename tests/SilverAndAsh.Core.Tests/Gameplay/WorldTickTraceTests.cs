@@ -58,9 +58,13 @@ public class WorldTickTraceTests
     // before (7CB38C47...), byte for byte.
     // Changed on purpose in #1087 once more: a counter that kills tells of itself too (EnemyCountered, CounterLanded). With
     // these two events left out for the enemies it killed the trace gives the checksum from before (2159D4A1...), byte for byte.
-    private const string HallChecksum = "ED25922676BDD1991C0469223D3AD20F5E555568CFCE7946E9685B2033E67286";
+    // Changed on purpose in #1403: attacks on one player land attackTurns.gap apart, an enemy out of sight holds back for
+    // attackTurns.behindDelay. With both at 0 seed 499 gives the checksum from before (ED259226...), byte for byte. With the
+    // rule the bot survives the second run with seed 499 (no RunLost); 502 is the next seed that reaches every phase again.
+    // Before the merge the way they wait changed once more (Prowling, attackTurns.waitSideTime); the proof above still holds.
+    private const string HallChecksum = "CA97332608D035B90D411C26D77258BC003CB34CC6746072E55B1906C3B0C177";
 
-    private const int Seed = 499;
+    private const int Seed = 502;
 
     [Fact]
     public void A_bot_run_in_a_hall_full_of_enemies_gives_the_same_trace_as_before()

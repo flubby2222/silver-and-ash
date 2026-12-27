@@ -53,6 +53,8 @@ internal sealed class EnemySteering
     private int _mirrorTicksLeft;
     private (int X, int Z) _mirrorGoal;
 
+    private readonly Prowling _prowling;
+
     /// <summary>
     /// Steering for a body of <paramref name="radius"/> and <paramref name="height"/> that falls with
     /// <paramref name="gravity"/>, searches its way anew every <paramref name="repathTicks"/> and gets over steps of
@@ -65,6 +67,7 @@ internal sealed class EnemySteering
         _gravity = gravity;
         _repathTicks = repathTicks;
         _stepHeight = stepHeight;
+        _prowling = new Prowling(radius, height, stepHeight);
     }
 
     /// <summary>The waypoints still ahead on the way last searched (empty while it goes straight or knows no way).</summary>
@@ -308,6 +311,10 @@ internal sealed class EnemySteering
 
     /// <summary>Drops the way it followed: it goes straight now. The count to the next search runs on.</summary>
     public void ForgetWay() => _waypoints.Clear();
+
+    /// <summary>The flat velocity of an enemy on the floor that waits for its turn to attack (<see cref="Prowling"/>).</summary>
+    public Vector3 Prowl(Level ways, Vector3 position, Vector3 velocity, ProwlRound round, IReadOnlyList<CylinderBody> obstacles, int id) =>
+        _prowling.Next(ways, position, velocity, round, obstacles, id);
 
     /// <summary>
     /// One tick of walking on the floor with <paramref name="flatVelocity"/> (zero: standing), with the same collision
