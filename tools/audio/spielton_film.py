@@ -73,9 +73,9 @@ def karte(ordner, nr, abschnitt, bilder, fuss):
         (Path(ordner) / f"{name}{nr}.txt").write_text(text, encoding="utf-8")
     kette += (f"color=c=0x2c2733:s={BREITE}x{HOEHE}[g];[g][b]overlay=(W-w)/2:78,"
               f"drawbox=x=0:y=0:w={BREITE}:h=74:color={abschnitt.get('farbe', '0x2f3f5c')}:t=fill,"
-              f"drawtext=fontfile='{FONT}':textfile=t{nr}.txt:fontcolor=white:fontsize=28:x=18:y=10,"
-              f"drawtext=fontfile='{FONT}':textfile=u{nr}.txt:fontcolor=0xe8e0d0:fontsize=18:x=18:y=48,"
-              f"drawtext=fontfile='{FONT}':textfile=f{nr}.txt:fontcolor=0xb8b0c0:fontsize=15:x=18:y=458")
+              f"drawtext=expansion=none:fontfile='{FONT}':textfile=t{nr}.txt:fontcolor=white:fontsize=28:x=18:y=10,"
+              f"drawtext=expansion=none:fontfile='{FONT}':textfile=u{nr}.txt:fontcolor=0xe8e0d0:fontsize=18:x=18:y=48,"
+              f"drawtext=expansion=none:fontfile='{FONT}':textfile=f{nr}.txt:fontcolor=0xb8b0c0:fontsize=15:x=18:y=458")
     ffmpeg(ordner, *ein, "-filter_complex", kette, "-frames:v", "1", f"k{nr}.png")
     return f"k{nr}.png"
 
@@ -122,7 +122,7 @@ def main(quelle, ziel):
             reihe = next((r for r, ende in enumerate(zeilen) if ende <= von), len(zeilen))
             zeilen[reihe:reihe + 1] = [bis]
             (Path(ordner) / f"n{i}.txt").write_text(f"TON  {name}", encoding="utf-8")
-            kette += (f",drawtext=fontfile='{FONT}':textfile=n{i}.txt:fontcolor=black:box=1:boxcolor=0xe0a020:"
+            kette += (f",drawtext=expansion=none:fontfile='{FONT}':textfile=n{i}.txt:fontcolor=black:box=1:boxcolor=0xe0a020:"
                       f"boxborderw=7:fontsize=19:x=w-tw-22:y={404 - 34 * reihe}:enable='between(t,{von:.3f},{bis:.3f})'")
         kette += ",format=yuv420p[v]"
         ein = [a for k, n in teile for a in ("-loop", "1", "-framerate", str(FPS), "-t", f"{n / FPS:.6f}", "-i", k)]
