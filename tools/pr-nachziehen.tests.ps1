@@ -497,9 +497,9 @@ finally {
     Remove-Item -LiteralPath $repo -Recurse -Force -ErrorAction SilentlyContinue
 }
 
-# --- Own lines in *.md, three lines of context everywhere else (issue #1724) ----------
-# What the script compares is Get-PullRequestPatchId -DocsByOwnLines. Every case starts
-# from the same base; New-Case merges main into the pull request's branch.
+# --- Own lines in the pure lists, three lines of context elsewhere (issue #1724) ------
+# What the script compares is Get-PullRequestPatchId -OwnLineFiles $OwnLineFiles. Every
+# case starts from the same base; New-Case merges main into the pull request's branch.
 
 $own = Join-Path ([IO.Path]::GetTempPath()) ("pr-nachziehen-" + [Guid]::NewGuid().ToString('N'))
 $latin1 = [Text.Encoding]::GetEncoding(28591)
@@ -545,19 +545,26 @@ function New-Case([scriptblock]$pr, [scriptblock]$main, [scriptblock]$after = $n
     return @{ Old = $old; New = (OHead 'pr'); Clean = $clean }
 }
 function OSame($case, [switch]$Strict) {
-    $old = Get-PullRequestPatchId -Base main -Head $case.Old -Repository $own -DocsByOwnLines:(-not $Strict)
-    return $old -and $old -eq (Get-PullRequestPatchId -Base main -Head $case.New -Repository $own -DocsByOwnLines:(-not $Strict))
+    $names = if ($Strict) { @() } else { $OwnLineFiles }
+    $old = Get-PullRequestPatchId -Base main -Head $case.Old -Repository $own -OwnLineFiles $names
+    return $old -and $old -eq (Get-PullRequestPatchId -Base main -Head $case.New -Repository $own -OwnLineFiles $names)
 }
 function Keeps([string]$name, $case) { Check "$name -> approvals stay" ($case.Clean -and (OSame $case)) }
 function Drops([string]$name, $case) { Check "$name -> approvals go" ($case.Clean -and -not (OSame $case)) }
 
 try {
-    foreach ($dir in 'src', 'docs') { New-Item -ItemType Directory -Path (Join-Path $own $dir) -Force | Out-Null }
+    foreach ($dir in 'src', 'docs/design', '.claude/agents') { New-Item -ItemType Directory -Path (Join-Path $own $dir) -Force | Out-Null }
     OG init --quiet --initial-branch=main
     OG config user.email test@example.invalid
     OG config user.name Test
     OG config core.autocrlf false
-    OSave 'docs/liste.md' @('# Liste', '', '## Kampf', '', '| Nr | Was |', '|---|---|', '| 1 | a |', '| 2 | b |', '| 3 | c |', '| 4 | d |', '| 5 | e |', '', '## Beute', '', 'Text one.', 'Text two.', 'Text three.')
+    OSave 'CHANGELOG.md' @('# Changelog', '', '## [Unreleased]', '', '- older', '- oldest')
+    OSave 'docs/design/abnahmen.md' @('# Abnahmen', '', '| Datum | Was |', '|---|---|', '| 1 | a |', '| 2 | b |')
+    OSave 'CLAUDE.md' @('# Regeln', '', 'Verboten ist:', '', '- Force-Push')
+    OSave '.claude/agents/tester.md' @('---', 'model: sonnet', 'name: tester', 'effort: high', '---')
+    OSave 'docs/design/art-bible.md' @('# Stil', '', 'Nie:', '', '- glatte Flaechen')
+    OSave 'src/CHANGELOG.md' @('# Changelog', '', '## [Unreleased]', '', '- older', '- oldest')
+    OSave 'docs/spieltest-liste.md' @('# Liste', '', '## Kampf', '', '| Nr | Was |', '|---|---|', '| 1 | a |', '| 2 | b |', '| 3 | c |', '| 4 | d |', '| 5 | e |', '', '## Beute', '', 'Text one.', 'Text two.', 'Text three.')
     OSave 'src/code.cs' @('var a = 1;', 'var b = 2;', 'var c = 3;', 'var d = 4;', 'var e = 5;', 'var f = 6;', 'var g = 7;', 'var h = 8;', 'var i = 9;', 'var j = 10;')
     OSave 'src/go.py' @('def go():', '    if ready:', '        prep()', '        fire()', '    done()')
     OSave 'src/each.cs' @('void A()', '{', '    foreach (var foe in foes)', '        if (foe.Alive)', '            Hit(foe);', '    Done();', '}')
@@ -571,24 +578,36 @@ try {
 
     $elsewhere = { Swap 'src/code.cs' 'var j = 10;' 'var j = 100;' }
 
-    # Markdown: only the own lines and where they stand count.
-    $row = { Add-After 'docs/liste.md' '| 5 | e |' @('| 6 | f |') }
-    $near = { Add-After 'docs/liste.md' '| 4 | d |' @('| 7 | g |') }
-    $case = New-Case $row { Swap 'docs/liste.md' '| 4 | d |' '| 4 | dd |' }
-    Keeps 'K1 main changed a neighbouring line in a .md file' $case
+    # The pure lists: only the own lines and their headings count.
+    $row = { Add-After 'docs/spieltest-liste.md' '| 5 | e |' @('| 6 | f |') }
+    $near = { Add-After 'docs/spieltest-liste.md' '| 4 | d |' @('| 7 | g |') }
+    $case = New-Case $row { Swap 'docs/spieltest-liste.md' '| 4 | d |' '| 4 | dd |' }
+    Keeps 'K1 playtest list: main changed a neighbouring row' $case
     Check 'K1b ... which the fingerprint with three lines of context would have lost' (-not (OSame $case -Strict))
-    Keeps 'K2 main added a row right above the own one' (New-Case $row $near)
-    Drops 'E1 own line changed' (New-Case $row $near { Swap 'docs/liste.md' '| 6 | f |' '| 6 | x |' })
-    Drops 'E2 own line removed' (New-Case { & $row; Swap 'docs/liste.md' 'Text two.' 'Text 2.' } $near { OEdit 'docs/liste.md' { param($l) $l.RemoveAt((At $l '| 6 | f |')) } })
-    Drops 'E3 own line doubled' (New-Case $row $near { Add-After 'docs/liste.md' '| 6 | f |' @('| 6 | f |') })
-    Drops 'E4 own line moved under another heading' (New-Case $row $near { OEdit 'docs/liste.md' { param($l) $l.RemoveAt((At $l '| 6 | f |')); $l.Add('| 6 | f |') } })
-    Drops 'E5 two own lines in another order' (New-Case { Add-After 'docs/liste.md' '| 5 | e |' @('| 8 | x |', '| 9 | y |') } $near {
-            OEdit 'docs/liste.md' { param($l) $i = At $l '| 8 | x |'; $l[$i] = '| 9 | y |'; $l[$i + 1] = '| 8 | x |' } })
-    Drops 'E6 main put a new heading above the own line' (New-Case $row { Add-After 'docs/liste.md' '| 2 | b |' @('', '## Neu', '') })
-    Drops 'E7 main put the own line into a code block' (New-Case { Swap 'docs/liste.md' 'Text two.' 'Text 2.' } {
-            Add-After 'docs/liste.md' '## Beute' @('```'); OEdit 'docs/liste.md' { param($l) $l.Add('```') } })
+    Keeps 'K2 changelog: main added an entry right next to the own one' (New-Case {
+            Add-After 'CHANGELOG.md' '- older' @('- by the pr') } { Add-After 'CHANGELOG.md' '## [Unreleased]' @('', '- by main') })
+    Keeps 'K3 approvals record: main changed a neighbouring row' (New-Case {
+            Add-After 'docs/design/abnahmen.md' '| 2 | b |' @('| 3 | c |') } { Swap 'docs/design/abnahmen.md' '| 1 | a |' '| 1 | aa |' })
 
-    # Every other file: as before, the lines next to the own ones count.
+    # Every other .md file is strict: a neighbouring line can turn the meaning round.
+    Drops 'M1 CLAUDE.md: the line that says "forbidden" now says "allowed"' (New-Case {
+            Add-After 'CLAUDE.md' '- Force-Push' @('- Merge ohne Review') } { Swap 'CLAUDE.md' 'Verboten ist:' 'Erlaubt ist nach Rueckfrage:' })
+    Drops 'M2 agent file: main changed the model above the own effort' (New-Case {
+            Swap '.claude/agents/tester.md' 'effort: high' 'effort: max' } { Swap '.claude/agents/tester.md' 'model: sonnet' 'model: opus' })
+    Drops 'M3 art bible: main turned "never" round' (New-Case {
+            Add-After 'docs/design/art-bible.md' '- glatte Flaechen' @('- Neonfarben') } { Swap 'docs/design/art-bible.md' 'Nie:' 'Gern:' })
+    Drops 'M4 a CHANGELOG.md in a sub folder is not the list' (New-Case {
+            Add-After 'src/CHANGELOG.md' '- older' @('- by the pr') } { Add-After 'src/CHANGELOG.md' '## [Unreleased]' @('', '- by main') })
+    # In the lists the own lines themselves still have to be the same.
+    Drops 'E1 own line changed' (New-Case $row $near { Swap 'docs/spieltest-liste.md' '| 6 | f |' '| 6 | x |' })
+    Drops 'E2 own line removed' (New-Case { & $row; Swap 'docs/spieltest-liste.md' 'Text two.' 'Text 2.' } $near { OEdit 'docs/spieltest-liste.md' { param($l) $l.RemoveAt((At $l '| 6 | f |')) } })
+    Drops 'E3 own line doubled' (New-Case $row $near { Add-After 'docs/spieltest-liste.md' '| 6 | f |' @('| 6 | f |') })
+    Drops 'E4 own line moved under another heading' (New-Case $row $near { OEdit 'docs/spieltest-liste.md' { param($l) $l.RemoveAt((At $l '| 6 | f |')); $l.Add('| 6 | f |') } })
+    Drops 'E5 two own lines in another order' (New-Case { Add-After 'docs/spieltest-liste.md' '| 5 | e |' @('| 8 | x |', '| 9 | y |') } $near {
+            OEdit 'docs/spieltest-liste.md' { param($l) $i = At $l '| 8 | x |'; $l[$i] = '| 9 | y |'; $l[$i + 1] = '| 8 | x |' } })
+    Drops 'E6 main put a new heading above the own line' (New-Case $row { Add-After 'docs/spieltest-liste.md' '| 2 | b |' @('', '## Neu', '') })
+
+    # Code and data: as before, the lines next to the own ones count.
     $five = { Swap 'src/code.cs' 'var e = 5;' 'var e = 50;' }
     Drops 'C1 main changed a neighbouring line in a code file' (New-Case $five { Swap 'src/code.cs' 'var c = 3;' 'var c = 30;' })
     Keeps 'C2 main changed the same code file far away' (New-Case $five $elsewhere)
@@ -689,7 +708,9 @@ elif a[0] == "api" and a[1].endswith("/status"):
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination (Join-Path $clone "tools/$file")
     }
     SWrite '.gitignore' @('tmp/')
-    SWrite 'docs/notes.md' @('# Notes', '', 'one', 'two', 'three', 'four')
+    SWrite 'docs/spieltest-liste.md' @('# Notes', '', 'one', 'two', 'three', 'four')
+    SWrite 'CHANGELOG.md' @('# Changelog', '', '## [Unreleased]', '', '- older', '- oldest')
+    SWrite 'CLAUDE.md' @('# Regeln', '', 'Verboten ist:', '', '- Force-Push')
     SWrite 'code.txt' @('one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight')
     SWrite $view @('var glow = 1f;', 'var size = 2f;', 'Sprite(x, size * glow);', 'var a = 1;', 'var b = 2;', 'var c = 3;', 'var d = 4;', 'var e = 5;')
     SG add -A; SG commit --quiet -m base
@@ -698,29 +719,34 @@ elif a[0] == "api" and a[1].endswith("/status"):
 
     $all = 'review=success', 'tester=success', 'design=success'
     $blind = 'review=success=unsichtbar: nothing to see', 'tester=success', 'design=success'
-    $note = { SSwap 'docs/notes.md' 'three' 'three by the pr' }
-    $noteNear = { SSwap 'docs/notes.md' 'one' 'one by main' }
+    $note = { SSwap 'docs/spieltest-liste.md' 'three' 'three by the pr' }
+    $noteNear = { SSwap 'docs/spieltest-liste.md' 'one' 'one by main' }
+    $entry = { SSwap 'CHANGELOG.md' '- older' "- older`n- by the pr" }
+    $entryNear = { SSwap 'CHANGELOG.md' '## [Unreleased]' "## [Unreleased]`n`n- by main" }
     $faint = { SSwap $view 'Sprite(x, size * glow);' 'Sprite(x, size);' }
     $far = { SSwap 'code.txt' 'eight' 'eight by main' }
 
     New-Behind 'md' $all $note $noteNear
     $r = Run-Tool @()
-    Check 'S1 main changed a neighbouring line in a .md file -> the script carries all three' ($r.Code -eq 0 -and (Get-Set $r) -ceq 'review,tester,design' -and $r.Text -match 'lines next to them changed')
+    Check 'S1 main changed a neighbouring line in a list -> the script carries all three' ($r.Code -eq 0 -and (Get-Set $r) -ceq 'review,tester,design' -and $r.Text -match 'lines next to them changed')
     New-Behind 'code' $all { SSwap 'code.txt' 'five' 'five by the pr' } { SSwap 'code.txt' 'three' 'three by main' }
     $r = Run-Tool @()
     Check 'S2 main changed a neighbouring line in another file -> no status is set' ($r.Code -eq 0 -and $r.Posts.Count -eq 0 -and $r.Text -match 'NOT carried over')
     New-Behind 'glow' $blind $faint { SSwap $view 'var glow = 1f;' 'var glow = 0.5f;' }
     $r = Run-Tool @()
     Check 'S3 review case: the invisible change became visible -> no status is set' ($r.Code -eq 0 -and $r.Posts.Count -eq 0 -and $r.Text -match 'NOT carried over')
-    New-Behind 'blind' $blind { & $faint; & $note } $noteNear
+    New-Behind 'blind' $blind { & $faint; & $entry } $entryNear
     $r = Run-Tool @()
-    Check 'S4 "unsichtbar:" and a neighbour changed in a .md file -> only tester goes along' ($r.Code -eq 0 -and (Get-Set $r) -ceq 'tester' -and $r.Text -match 'review NOT carried over' -and $r.Text -match 'design NOT carried over')
+    Check 'S4 "unsichtbar:" and a neighbour changed in a list, even the changelog -> only tester goes along' ($r.Code -eq 0 -and (Get-Set $r) -ceq 'tester' -and $r.Text -match 'review NOT carried over' -and $r.Text -match 'design NOT carried over')
     New-Behind 'still' $blind { & $faint; & $note } $far
     $r = Run-Tool @()
     Check 'S5 "unsichtbar:" and nothing changed next to the own lines -> it goes along' ($r.Code -eq 0 -and (Get-Set $r) -ceq 'review,tester,design' -and @($r.Posts | Where-Object { $_ -match 'description=unsichtbar: ' }).Count -eq 1)
     New-Behind 'half' @('review=failure') $note $far
     $r = Run-Tool @()
     Check 'S6 only what the old commit had is set, with its state' ($r.Posts.Count -eq 1 -and $r.Posts[0] -match 'state=failure' -and $r.Posts[0] -match 'context=review')
+    New-Behind 'rules' $all { SSwap 'CLAUDE.md' '- Force-Push' "- Force-Push`n- Merge ohne Review" } { SSwap 'CLAUDE.md' 'Verboten ist:' 'Erlaubt ist nach Rueckfrage:' }
+    $r = Run-Tool @()
+    Check 'S9 review case: CLAUDE.md, "forbidden" became "allowed" -> no status is set' ($r.Code -eq 0 -and $r.Posts.Count -eq 0 -and $r.Text -match 'NOT carried over')
     New-Behind 'switch' $all $note $far
     $remote = @(git -C $bare for-each-ref) -join ';'
     foreach ($bad in @(, @('-WhatIf')) + @(, @('-Number', '1', '-Confirm')) + @(, @('1', 'DryRun')) + @(, @('-DryRun', '-Verbose'))) {
@@ -737,7 +763,7 @@ finally {
 }
 
 # A test block that stops early must not look like a pass.
-$expected = 90
+$expected = 95
 if ($script:checks -ne $expected) { "FAIL  $($script:checks) checks ran, $expected expected"; $script:failed++ }
 
 ""

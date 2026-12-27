@@ -1,7 +1,8 @@
 # Brings open pull requests up to date with main and carries the commit statuses
 # "review" and "tester" over to the new commit - but only if the pull request's own
-# changes are identical before and after. In *.md files only the own added and removed
-# lines and their headings count; everywhere else the lines next to them count as well.
+# changes are identical before and after. In a few pure lists ($OwnLineFiles in the lib)
+# only the own added and removed lines and their headings count; everywhere else the lines
+# next to them count as well.
 # If anything differs, the statuses are NOT copied and a fresh review and test are needed.
 # "design" (tools/design-sperre.ps1) is carried over too, but only if the design files are the same
 # byte for byte, apart from what came in from main. A review that says "unsichtbar:" keeps this word, because the design gate reads it;
@@ -70,8 +71,8 @@ foreach ($pr in $list) {
 
     $oldHead = $pr.headRefOid
     if ($oldHead -notmatch '^[0-9a-f]{40}$') { "#$($pr.number): unexpected head '$oldHead' - skipped."; continue }
-    $oldId = Get-PullRequestPatchId -Base $MainRef -Head $oldHead -DocsByOwnLines
-    $oldStrict = Get-PullRequestPatchId -Base $MainRef -Head $oldHead
+    $oldId = Get-PullRequestPatchId -Base $MainRef -Head $oldHead -OwnLineFiles $OwnLineFiles
+    $oldStrict = Get-PullRequestPatchId -Base $MainRef -Head $oldHead -OwnLineFiles @()
     $oldStatus = (gh api "repos/$repo/commits/$oldHead/status" | ConvertFrom-Json).statuses
 
     if ($state -eq 'DIRTY') {
@@ -87,7 +88,7 @@ foreach ($pr in $list) {
             "#$($pr.number) $($pr.headRefName): merge conflict outside the list files - resolve by hand, then review and test again."
             continue
         }
-        $mergeId = Get-PullRequestPatchId -Base $mainHead -Head $merge -DocsByOwnLines
+        $mergeId = Get-PullRequestPatchId -Base $mainHead -Head $merge -OwnLineFiles $OwnLineFiles
         if (-not $oldId -or $oldId -ne $mergeId) {
             "#$($pr.number) $($pr.headRefName): merge conflict; merging the lists would change the pull request's own changes (e.g. both sides edited the same entry) - not pushed, resolve by hand."
             continue
@@ -129,7 +130,7 @@ foreach ($pr in $list) {
             "#$($pr.number) $($pr.headRefName): new head $newHead is not GitHub's merge on top of $($oldHead.Substring(0,7)) (pushed meanwhile?). Statuses NOT carried over."
             continue
         }
-        $newId = Get-PullRequestPatchId -Base $MainRef -Head $newHead -DocsByOwnLines
+        $newId = Get-PullRequestPatchId -Base $MainRef -Head $newHead -OwnLineFiles $OwnLineFiles
     }
 
     if (-not $oldId -or $oldId -ne $newId) {
@@ -139,7 +140,7 @@ foreach ($pr in $list) {
 
     # "unsichtbar:" is a statement about the change in its surroundings. It goes along only if the
     # strict fingerprint (lines next to the changes included, in every file) is still the same.
-    $sameAround = $oldStrict -and $oldStrict -eq (Get-PullRequestPatchId -Base $MainRef -Head $newHead)
+    $sameAround = $oldStrict -and $oldStrict -eq (Get-PullRequestPatchId -Base $MainRef -Head $newHead -OwnLineFiles @())
     $blind = -not $sameAround -and @($oldStatus | Where-Object { $_.context -eq 'review' -and ([string]$_.description) -cmatch '^unsichtbar:' }).Count -gt 0
 
     $done = @()
@@ -153,6 +154,6 @@ foreach ($pr in $list) {
         $done += "$context=$($entry.state)"
     }
     $what = if ($done.Count -gt 0) { $done -join ', ' } else { 'none were set' }
-    $near = if ($sameAround) { '' } else { ' (lines next to them changed on main, in *.md only)' }
+    $near = if ($sameAround) { '' } else { ' (lines next to them changed on main)' }
     "#$($pr.number) $($pr.headRefName): updated to $($newHead.Substring(0,7)). Own changes identical$near - statuses carried over: $what."
 }
