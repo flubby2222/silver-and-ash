@@ -128,9 +128,9 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
-### Runde 7 – 26.12.2026 (vor dem Release nach 0.14.0, Issue #1713, kein Wert geändert)
+### Runde 7 – 26. und 27.12.2026 (vor dem Release nach 0.14.0, Issue #1713, kein Wert geändert)
 
-**Anlass:** Balancing-Runde vor dem nächsten Release, Stand `main` 9e016dc6, verglichen mit dem Tag `v0.14.0`. **In dieser Runde ist kein Wert geändert;** die Vorschläge unten entscheiden Leitung und Mensch. Die offenen PRs #1707 (Props), #1705 (Konter), #1693 (Skelett) und #1706 (Fledermaus am Teleporter) sind nicht enthalten.
+**Anlass:** Balancing-Runde vor dem nächsten Release, verglichen mit dem Tag `v0.14.0`. Alle Zahlen sind am 27.12. auf `main` ed864c9c neu gemessen; darin sind Props (#1707), Konter (#1705), Fledermaus am Teleporter (#1706) und die Gruftwächter (#1518, PR 1720). Was danach bis 5349d099 dazukam (#1730, #661, #1686, #1703, #1717), ändert keinen Balancing-Wert. **In dieser Runde ist kein Wert geändert;** die Vorschläge unten entscheiden Leitung und Mensch.
 
 #### Werte seit 0.14.0 (`assets/balance.json`)
 
@@ -149,23 +149,36 @@ Ergebnis hier eintragen, neueste Runde oben.
 | `stagger.*` | neu: 0,3 s (Gorm 0,2 s), Schonzeit 1,5 s (Gorm 5 s) | #1086 | aufgeladene Schläge lohnen |
 | `chests.combatRoomChance`, `chests.combat` | 0,15 → entfallen | #1568 | Kisten nur in Schatz- und Geheimräumen |
 | `chests.equipmentChance.common` | 0,3 → 1 | #1568 | keine leere Kiste |
+| `difficulty.cryptWardenRoomsBeforeBoss`, neu `.cryptWardensPerLevelMax` | 2 → 3, höchstens 2 | #1518 | jede Ebene hat ein oder zwei Gruftwächter |
+| `drops.cryptWardenVialsMax` | 3 → 1 | #1518 | ein Wächter gibt genau ein Fläschchen |
+| `counter.*`, `weight.heavyKnockbackMax`, `cryptWarden.knockbackFactor` | neu: Fenster 0,3 s ab halber Ladung, Rückstoß 3 m; schwere Gegner höchstens ein Viertel | #1087 | [Konter](#zwischenschritt--26122026-1087-konter-vorläufig) |
+| `props.*` | neu: Tisch 3 Treffer, alles andere 1; in 10 % der Fälle 1 bis 3 Silber | #1443 | zerbrechliche Gegenstände |
 
 Ohne Wirkung auf Kampf und Beute: `tremble.*` (#1529), `well.waterVolume` 1 → 0,631 (#1582). Waffenschaden, Leben, Schaden der Gegner und Budgets sind **unverändert, die Peitsche auch**.
 
 #### Balance-Report (vergleichbar)
 
-1000 Ebenen, je Stand mit seinem eigenen Code, seinen Vorlagen und Werten. Alle nicht genannten Zeilen sind gleich (Gegner 96,0, Gegner-Leben mit Gorm 13 131, Erfahrung 2646, Stufe 9,23, Silber 96, Schlüssel 2,48, Heilung 222, Zeit 11,0 min).
+1000 Ebenen, je Stand mit seinen Vorlagen und Werten. In beiden Spalten rechnet der Report-Code von heute (er zählt die Gruftwächter mit). Räume und Fläche sind gleich.
 
 | Kennzahl je Ebene | 0.14.0 | heute |
 |---|---|---|
+| Gegner (Ghule / davon Varianten / Fledermäuse / Wächter) | 96,2 (72,6 / 8,9 / 23,4 / 0,22) | 93,3 (69,2 / 8,1 / 22,8 / 1,35) |
+| Gegner-Leben mit Gorm | 13 196 | 13 046 (−1 %) |
+| Erfahrung / erreichte Stufe | 2659 / 9,27 | 2612 / 9,14 (−2 %) |
+| Silber von Gegnern | 97 | 100 |
+| Silber aus Props (nicht im Report) | 0 | etwa 21 |
 | Kisten (min bis max) | 4,95 (3 bis 9) | 3,0 (immer 3) |
 | davon verschlossen | 1,84 | 1,50 |
-| Schlösser / Schlüssel je Schloss | 2,81 / 1,03 | 2,48 / 1,13 |
+| Schlüssel / Schlösser / Schlüssel je Schloss | 2,61 / 2,81 / 1,09 | 3,13 / 2,48 / 1,43 |
 | Kisten mit Common-Inhalt | 2,3 | 0,56 |
 | Kisten mit Rare / Epic / Vampiric-Inhalt | 1,17 / 1,19 / 0,29 | 1,01 / 1,13 / 0,31 |
 | Ausrüstung aus Kisten / gesamt mit Gorm | 3,34 / 4,34 (2,6 bis 5,8) | 3,0 / 4,0 (immer 4) |
+| Fläschchen von Gegnern / geheilte Leben | 7,84 / 235 | 8,43 / 253 (+8 %) |
+| Zeit (Schätzung) | 11,0 min | 11,0 min |
 
-Der Report rechnet ohne Gruftwächter, sichere Schlüssel, Combo, Mehrfach-Kill, Kopftreffer und Statuseffekte.
+Der Report rechnet ohne sichere Schlüssel, Combo, Mehrfach-Kill, Kopftreffer, Statuseffekte und Props.
+
+**Props** (`dotnet run tools/prop-count.cs -- --seeds 1000`): je Ebene 119 Props (100 bis 141), davon 105 zerbrechlich (86 bis 126); zu erwarten sind 20,9 Silber (17 bis 25). Zusammen mit den Gegnern also rund 121 Silber statt 97 (+24 %). Silber kann man noch nicht ausgeben, deshalb wirkt das auf keinen Kampf; **vor dem Händler** sind `props.silverChance` und die Gegner-Beute zusammen neu zu rechnen.
 
 #### Was die Zahlen des Reports nicht zeigen: Kopftreffer (#1551)
 
@@ -174,35 +187,39 @@ Das merkt man im Spieltest am ehesten. Ghul mit der Pistole: **2 statt 1** Kopft
 #### Kampf-Bot: was vergleichbar ist und was nicht
 
 - **Nicht vergleichbar mit 0.14.0 und Runde 6:** Seit #1514 ist es ein anderer Bot (er umkreist und weicht aus; damals 0 Siege von 200). Jeder Unterschied wäre der Bot, nicht das Spiel.
-- **Vergleichbar** ab jetzt mit dieser Runde, und rückwärts mit der Messung zu PR #1645 (25.12., nach #1551): Die mittleren Zeiten je Waffe ohne Verzögerung weichen davon um höchstens 1 s ab.
-- **Grenzen:** Er zielt auf die Körpermitte (Krit-Schaden sieht er kaum), lädt nicht gezielt auf (kein Taumeln), kennt Keule, Donnerbüchse und Wurfmesser nicht. Ohne Verzögerung ist er keine untere Schranke für einen Menschen.
+- **Vergleichbar** ab jetzt mit dieser Runde. Gegenüber der ersten Messung der Runde (9e016dc6, vor Props, Konter und Wächtern) sind die ganzen Läufe ohne Verzögerung 10 bis 27 s länger; das passt zu den zusätzlichen Gruftwächtern (ein Wächter-Raum dauert rund 20 s länger). Die Räume-Vergleiche (ohne Wächter) sind fast gleich geblieben, eine Ausnahme steht unter der Tabelle.
+- **Grenzen:** Er zielt auf die Körpermitte (Krit-Schaden sieht er kaum), lädt nicht gezielt auf (kein Taumeln, kein Konter), kennt Keule, Donnerbüchse und Wurfmesser nicht. Ohne Verzögerung ist er keine untere Schranke für einen Menschen.
 
 **Ganzer Lauf bis Gorm** (`fight --seeds 1..6`, je Waffe 6 Läufe, 0 Befunde). Zeit und Schaden sind Mittel aller Läufe, auch der verlorenen.
 
 | Waffe | Siege 0 s | Zeit | erlittener Schaden | Siege 0,25 s | Zeit | erlittener Schaden |
 |---|---|---|---|---|---|---|
-| Klinge | 6/6 | 145 s | 16 | **3/6** | 101 s | 119 |
-| Jagdaxt | 6/6 | 141 s | 10 | 5/6 | 127 s | 70 |
-| Peitsche | 6/6 | 177 s | 10 | 6/6 | 175 s | 60 |
-| Pistole | 6/6 | 206 s | 10 | 5/6 | 192 s | 65 |
-| Gewehr | 6/6 | 196 s | 23 | 5/6 | 176 s | 63 |
-| Armbrust | 6/6 | 213 s | 25 | 6/6 | 203 s | 33 |
+| Klinge | 6/6 | 168 s | 20 | 5/6 | 134 s | 76 |
+| Jagdaxt | 6/6 | 155 s | 18 | 5/6 | 135 s | 69 |
+| Peitsche | 6/6 | 204 s | 3 | 6/6 | 199 s | 51 |
+| Pistole | 6/6 | 232 s | 17 | 5/6 | 198 s | 56 |
+| Gewehr | 6/6 | 220 s | 8 | **4/6** | 168 s | 68 |
+| Armbrust | 6/6 | 227 s | 17 | 6/6 | 229 s | 53 |
 
-Sechs Läufe streuen stark. Fünf der sechs verlorenen Läufe endeten durch ein Geschoss, einer durch einen Ghul.
+Sechs Läufe streuen stark. Die fünf verlorenen endeten alle schon in Ebene 1 oder 2 in einem Kampfraum, drei durch einen Ghul, zwei durch ein Geschoss.
 
 **Einzelne Räume** (`fight --room all --depth 1 --seeds 1..20`, 0 Befunde). Kampfräume: vier Vorlagen, 80 Kämpfe je Zelle; Gorm: 20 Kämpfe. Zeit nur gewonnener Kämpfe, je Zelle Reaktion 0 s / 0,25 s.
 
 | Waffe | Räume: Zeit | Räume: Schaden | Räume: Tode | Gorm: Zeit |
 |---|---|---|---|---|
-| Klinge | 16,2 / 14,1 s | 3 / 24 | 0 / 0 | 46 / 39 s |
-| Jagdaxt | 17,3 / 15,2 s | 6 / 25 | 0 / 0 | 43 / 39 s |
-| Peitsche | 16,4 / 16,1 s | 4 / **13** | 1 / 1 | **73 / 68 s** |
-| Pistole | 23,4 / 23,8 s | 8 / 14 | 1 / 2 | 71 / 71 s |
-| Armbrust | 26,9 / 27,1 s | 11 / 19 | 0 / 1 | 64 / 61 s |
-| Gewehr | 23,0 / 24,0 s | 9 / 18 | 1 / 3 | 69 / 64 s |
-| beide Hände: Klinge + Pistole | 13,9 / 12,9 s | 2 / 23 | 0 / 0 | 36 / 32 s |
-| beide Hände: Axt + Armbrust | 13,0 / 12,6 s | 3 / 19 | 0 / 0 | 25 / 21 s |
-| beide Hände: Peitsche + Gewehr | 13,5 / 13,9 s | 0 / **3** | 0 / 0 | 39 / 39 s |
+| Klinge | 15,9 / 14,7 s | 3 / 21 | 1 / 0 | 46 / 39 s |
+| Jagdaxt | 16,9 / 15,4 s | 2 / 20 | 0 / 1 | 43 / 39 s |
+| Peitsche | 17,0 / 16,7 s | 4 / **14** | 0 / **5** | **73 / 68 s** |
+| Pistole | 23,4 / 23,7 s | 9 / 14 | 1 / 2 | 71 / 71 s |
+| Armbrust | 27,3 / 27,8 s | 8 / 14 | 1 / 1 | 64 / 61 s |
+| Gewehr | 23,8 / 24,2 s | 6 / 13 | 0 / 1 | 69 / 64 s |
+| beide Hände: Klinge + Pistole | 13,8 / 13,2 s | 1 / 20 | 0 / 0 | 36 / 32 s |
+| beide Hände: Axt + Armbrust | 12,9 / 13,2 s | 3 / 18 | 0 / 0 | 25 / 21 s |
+| beide Hände: Peitsche + Gewehr | 14,2 / 13,7 s | 0 / **3** | 0 / 0 | 39 / 39 s |
+
+**Auffällig:** Alle fünf Tode mit der Peitsche (0,25 s) liegen in der T-Kreuzung (15 von 20 geräumt, sonst 20 von 20); in der ersten Messung war es ein Tod über alle Räume. Die Ursache ist nicht geprüft (Props im schmalen Raum oder der begrenzte Rückstoß schwerer Gegner aus #1087). Im Spieltest darauf achten.
+
+**Weitere Bot-Läufe:** `furnished --seeds 1..3000`: 2 Befunde, Seeds 1706 und 1963 (Gorm bleibt an einem Prop stehen, bekannt als #1510), 1 Seed ohne Weg für Gorm übersprungen (2024). `hunt --seeds 1..200`: **0 Befunde**; die Fledermaus-Befunde der ersten Messung sind mit #1706 weg.
 
 #### Peitsche (#1044)
 
@@ -228,73 +245,59 @@ Schaden je Sekunde samt Nachladen, ohne Aufladen. Gruppen: `python tools/gruppen
 
 #### Gruftwächter (#1518)
 
-`dotnet run tools/warden-count.cs -- --seeds 1000`, Seeds 1..1000. 0.14.0 ergibt dieselben 169.
+**Entscheidungen des Menschen (26.12.2026):** mindestens einer je Ebene, „nicht mehr als 2“, dazu „Immer genau eins“ Fläschchen. Umgesetzt und auf `main`. Vorher hatten nur 169 von 1000 Ebenen einen Wächter.
 
-| `cryptWardenRoomsBeforeBoss` | Ebenen mit Wächter | Wächter im Mittel | Ebenen mit 0 / 1 / 2 / 3 / 4+ | nächster, Räume ab Start |
+`dotnet run tools/warden-count.cs -- --seeds 1000`, Seeds 1..1000, mit der Obergrenze 2:
+
+| `cryptWardenRoomsBeforeBoss` | Ebenen mit Wächter | Wächter im Mittel | Ebenen mit 0 / 1 / 2 | nächster, Räume ab Start |
 |---|---|---|---|---|
-| **2 (heute)** | **169 (16,9 %)** | 0,22 | 831 / 128 / 34 / 7 / 0 | 6 |
-| 3 | 1000 (100 %) | 1,51 | 0 / 655 / 237 / 68 / 40 | 5 |
-| 4 | 1000 (100 %) | 2,70 | 0 / 216 / 309 / 222 / 253 | 4 |
-| 5 | 1000 (100 %) | 4,50 | 0 / 0 / 158 / 197 / 645 | 3 |
-
-**Empfehlung: 3.** Jede Ebene hat mindestens einen, zwei Drittel genau einen; 4 und 5 machen aus der Elite einen Alltagsgegner. Zwischen 17 % und 100 % liegt kein Wert: Wer „oft, aber nicht immer“ will, braucht Code (etwa eine Chance je Ebene). Folgen von 3 je Ebene, gerechnet aus Report (`--compare`) plus Wächterwerte: Gegner-Leben etwa −1 %, Erfahrung −2 %, Schlüssel 2,6 → 3,2, Fläschchen 7,8 → 10,1. Die Fläschchen (Heilung +25 bis 30 %) sind vor allem zu beachten. #1567 (Beschwörung, mehr Leben) ist noch nicht gebaut und würde dazukommen.
-
-**Entscheidung des Menschen (26.12.2026, #1518):** „Ja“ zu mindestens einem Gruftwächter je Ebene, dazu „nicht mehr als 2“.
-
-**Umsetzung** (Branch `feat/gruftwaechter-haeufiger-1518`, noch nicht auf `main`): `difficulty.cryptWardenRoomsBeforeBoss` 2 → 3, neu `difficulty.cryptWardensPerLevelMax` = 2. Kommen mehr Räume in Frage, zieht der Seed zwei; die anderen kaufen Ghule und Fledermäuse. Der Balance-Report zählt die Wächter jetzt mit; beide Spalten stammen aus demselben Report, je 1000 Seeds.
-
-| Kennzahl je Ebene | vorher | nachher |
-|---|---|---|
-| Ebenen mit 0 / 1 / 2 / 3+ Wächtern (von 1000) | 831 / 128 / 34 / 7 | 0 / 655 / 345 / 0 |
-| Wächter | 0,22 | 1,35 |
-| Ghule / Fledermäuse | 72,6 / 23,39 | 69,17 / 22,78 |
-| Gegner-Leben (mit Gorm) | 13196 | 13046 (−1,1 %) |
-| Erfahrung / erreichte Stufe | 2659 / 9,27 | 2612 / 9,14 (−1,8 %) |
-| Silber | 97,3 | 100 |
-| Schlüssel / je Schloss | 2,61 / 1,19 | 3,13 / 1,43 (+0,52 Schlüssel) |
-| Fläschchen / geheilte Leben | 7,84 / 235 | 9,78 / 293 (**+25 %**) |
+| 2 (Wert von 0.14.0) | 169 (16,9 %) | 0,21 | 831 / 128 / 41 | 6 |
+| **3 (heute)** | **1000 (100 %)** | **1,35** | **0 / 655 / 345** | 5 |
+| 4 | 1000 (100 %) | 1,78 | 0 / 216 / 784 | 4 |
+| 5 | 1000 (100 %) | 2,0 | 0 / 0 / 1000 | 3 |
 
 Auch über 10 000 Seeds hat keine Ebene null Wächter (6362 mit einem, 3638 mit zwei), keiner steht näher als 4 Räume am Start.
 
-**Kampf-Bot, 0,25 s Reaktion, 0 Befunde.** Räume mit Wächter einzeln (Seeds 1..12, 17 Räume je Waffe, Eintritt durch die Tür mit vollem Leben, Stufe 0), dieselben Räume ohne Wächter daneben:
+**Räume mit Wächter** (`dotnet run -c Release --project tools/SilverAndAsh.WardenFight`, 0,25 s Reaktion, Seeds 1..12, 17 Räume je Waffe, Eintritt durch die Tür mit vollem Leben, Stufe 0), dieselben Räume ohne Wächter daneben:
 
 | Waffe | mit Wächter geräumt | ohne | Schaden mit / ohne | Sekunden mit / ohne |
 |---|---|---|---|---|
-| Klinge | 17/17 | 16/17 | 31 / 33 | 33 / 14 |
-| Pistole | 16/17 | 16/17 | 19 / 27 | 52 / 27 |
-| Axt | 16/17 | 16/17 | 33 / 34 | 27 / 15 |
-| Peitsche | 17/17 | 17/17 | 12 / 15 | 42 / 16 |
-| Armbrust | 16/17 | 17/17 | 12 / 20 | 50 / 28 |
-| Gewehr | 17/17 | 15/17 | 8 / 29 | 51 / 26 |
+| Klinge | 17/17 | 16/17 | 19 / 26 | 35 / 14 |
+| Pistole | **14/17** | 16/17 | 27 / 29 | 50 / 28 |
+| Axt | 17/17 | 16/17 | 18 / 30 | 31 / 15 |
+| Peitsche | 17/17 | 17/17 | 11 / 9 | 42 / 16 |
+| Armbrust | 16/17 | 16/17 | 18 / 22 | 47 / 28 |
+| Gewehr | 16/17 | 16/17 | 14 / 24 | 47 / 26 |
 
-Kein Tod in diesen Räumen kam zuletzt vom Wächter. Die Räume sind zu schaffen, dauern aber etwa doppelt so lang. Ganze Läufe (Seeds 1..6), vorher → nachher: Klinge 3/6 → 3/6, Pistole 5/6 → 6/6, Axt 5/6 → 6/6, Peitsche 6/6 → 6/6, Armbrust 6/6 → 6/6, Gewehr 5/6 → 5/6; eine der Niederlagen mit der Klinge endet am Lichtring eines Wächters.
-
-**Entscheidung des Menschen (26.12.2026): „Immer genau eins“.** Mit 1 bis 3 Fläschchen wäre die Heilung durch Fläschchen um 25 % gestiegen. `drops.cryptWardenVialsMin` und `.cryptWardenVialsMax` stehen jetzt beide auf 1. Neu gemessen (1000 Seeds, gleicher Report): **8,43 Fläschchen / 253 geheilte Leben** statt 9,78 / 293, gegenüber vorher (7,84 / 235) +8 %; alle anderen Zeilen der Tabelle bleiben. Die Bot-Zahlen oben stammen noch aus dem Stand mit 1 bis 3 Fläschchen.
+Kein Tod in diesen Räumen kam zuletzt vom Wächter. Die Räume sind zu schaffen, dauern aber rund doppelt so lang.
 
 #### `runs.log`
 
 Keine Zahlen: Der Bot schreibt keine Zeile, eigene Spielläufe mit Fenster gab es nicht, die Datei des Menschen ist weder gelesen noch verändert.
 
-#### Nach dem Merge der offenen PRs wiederholen
+#### Wiederholen, wenn offene PRs gemergt sind
 
 | PR | ändert | wiederholen |
 |---|---|---|
-| #1707 Props | Raum-Vorlagen, Silber aus Props | Report, Wächter-Zählung, Räume-Vergleich |
-| #1705 Konter | `counter`, `weight.heavyKnockbackMax` (weniger Rückstoß bei schweren Gegnern) | ganzer Lauf, Räume-Vergleich |
-| #1693 Skelett | neuer Gegner, Budget, Beute, Erfahrung | alle vier |
-| #1706 Fledermaus | Verhalten der Fledermaus, Teile des Bots | ganzer Lauf |
+| #1693 Armbrust-Skelett | neuer Gegner, Budget, Beute, Erfahrung | alles |
+| #1727 versetzte Angriffe | wann mehrere Gegner treffen | ganzer Lauf, Räume-Vergleich |
+| #1719 Gorms Halle | feste Ausstattung der Boss-Halle | Gorm-Zeilen, `furnished` |
 
 ```
 dotnet run --project tools/SilverAndAsh.BalanceReport -c Release -- --seeds 1000
 dotnet run tools/warden-count.cs -- --seeds 1000
-dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --seeds 1..6 --weapon blade,pistol,axe,whip,crossbow,rifle --reaction 0
-dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --seeds 1..6 --weapon blade,pistol,axe,whip,crossbow,rifle --reaction 0.25
-dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --room all --depth 1 --seeds 1..20 --reaction 0,0.25 --melee blade --ranged pistol --parallel 2
-dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --room all --depth 1 --seeds 1..20 --reaction 0,0.25 --melee axe --ranged crossbow --parallel 2
-dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --room all --depth 1 --seeds 1..20 --reaction 0,0.25 --melee whip --ranged rifle --parallel 2
+dotnet run tools/prop-count.cs -- --seeds 1000
+dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --seeds 1..6 --weapon blade,pistol,axe,whip,crossbow,rifle --reaction 0 > full-0.txt
+dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --seeds 1..6 --weapon blade,pistol,axe,whip,crossbow,rifle --reaction 0.25 > full-025.txt
+dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --room all --depth 1 --seeds 1..20 --reaction 0,0.25 --melee blade --ranged pistol --parallel 2 > rooms-blade.txt
+dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --room all --depth 1 --seeds 1..20 --reaction 0,0.25 --melee axe --ranged crossbow --parallel 2 > rooms-axe.txt
+dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --room all --depth 1 --seeds 1..20 --reaction 0,0.25 --melee whip --ranged rifle --parallel 2 > rooms-whip.txt
+python tools/fight-table.py full-0.txt full-025.txt rooms-blade.txt rooms-axe.txt rooms-whip.txt
+dotnet run -c Release --project tools/SilverAndAsh.WardenFight -- 12 0.25 all
+dotnet run -c Release --project tools/SilverAndAsh.WardenFight -- 12 0.25 rifle
 ```
 
-`--parallel` gibt es nur mit `--room`; der ganze Lauf läuft einzeln (rund 20 s je Lauf auf ausgelastetem Rechner, ein Räume-Vergleich rund 2 min).
+`--parallel` gibt es nur mit `--room`; der ganze Lauf läuft einzeln (rund 20 s je Lauf auf ausgelastetem Rechner, ein Räume-Vergleich rund 2 min). „all“ sind bei den Bot-Waffen alle außer dem Gewehr. `dotnet run tools/seed-survey.cs -- --seed 850` zeigt, was ein Seed für den Spieltest früh bietet.
 
 ### Hinweis – 24.12.2026 (#1514): Reihen des Kampf-Bots sind ab hier nicht mehr vergleichbar
 

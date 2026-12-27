@@ -2,8 +2,8 @@
 // tool, not part of the game: it builds the levels as the game does (LevelZero of SilverAndAsh.Core) and counts;
 // nothing is played and no file is changed.
 //
-//   dotnet run tools/seed-probe.cs -- --seed 850                 -> the seed's first two levels, in detail
-//   dotnet run tools/seed-probe.cs -- --search 3000 [--top 10]   -> the best seeds of 1..3000 by the same figures
+//   dotnet run tools/seed-survey.cs -- --seed 850                 -> the seed's first two levels, in detail
+//   dotnet run tools/seed-survey.cs -- --search 3000 [--top 10]   -> the best seeds of 1..3000 by the same figures
 //
 // Run it from the repository folder. "rooms" is the distance from the start room; "m" is the walk over the floor cells
 // of rooms and doors (locked doors counted as open).
