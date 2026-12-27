@@ -479,3 +479,15 @@ props-2m-pumpkin-candle | ticks 1 menu None --O-- | From 2 m: the pumpkin and th
 props-2m-pumpkin-candle-broken | ticks 120 menu None --O-- | From 2 m: the pumpkin and the iron candle stand, which nothing breaks, after the blows (issue #1443).
 props-2m-table-hit-1 | ticks 120 menu None --O-- | The table from 2 m after one blow of the blade: damaged where it was hit (issue #1443).
 props-2m-table-hit-2 | ticks 120 menu None --O-- | The table from 2 m after two blows of the blade: more damaged, still standing (issue #1443).
+pillar-squat-2m | ticks 1 menu None ----- | The squat pillar, from 2 m, by the lantern alone (issue #1532).
+pillar-squat-9m | ticks 1 menu None ----- | The squat pillar, from 9 m, by the lantern alone (issue #1532).
+pillar-square-3-2m | ticks 1 menu None ----- | The square pillar of 3 m, from 2 m, by the lantern alone (issue #1532).
+pillar-square-3-9m | ticks 1 menu None ----- | The square pillar of 3 m, from 9 m, by the lantern alone (issue #1532).
+pillar-square-5-2m | ticks 1 menu None ----- | The square pillar of 5 m in a room of 8 m, from 2 m, by the lantern alone (issue #1532).
+pillar-square-5-9m | ticks 1 menu None ----- | The square pillar of 5 m in a room of 8 m, from 9 m, by the lantern alone (issue #1532).
+pillar-stump-2m | ticks 1 menu None ----- | The stump of a bundled pillar, from 2 m, by the lantern alone (issue #1532).
+pillar-stump-9m | ticks 1 menu None ----- | The stump of a bundled pillar, from 9 m, by the lantern alone (issue #1532).
+corbel-bell-2m | ticks 1 menu None ----- | The bell corbel, its top 3 m up, from 2 m, by the lantern alone (issue #1532).
+corbel-bell-9m | ticks 1 menu None ----- | The bell corbel, its top 3 m up, from 9 m, by the lantern alone (issue #1532).
+corbel-face-2m | ticks 1 menu None ----- | The corbel with the face, its top 3 m up, from 2 m, by the lantern alone (issue #1532).
+corbel-face-9m | ticks 1 menu None ----- | The corbel with the face, its top 3 m up, from 9 m, by the lantern alone (issue #1532).

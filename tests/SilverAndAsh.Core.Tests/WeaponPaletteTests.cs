@@ -74,6 +74,8 @@ public class WeaponPaletteTests
         // The fittings of Gorm's hall (issue #1585).
         + "feuerschale|gebein|kerzengruppe|kugelkette|sarg|schalen_konsole|schlussstein|"
         + "schlussstein_nass|tonkrug|(boden|einsturz|flammen|gewoelbe|graeber|kaempfer|truemmer|wand_ketten|weg)_[a-z0-9_]+|"
+        // The pillars, the stump and the corbels (issue #1532).
+        + "(konsole|pfeiler|saeule|stumpf)_[a-z0-9_]+|"
         + "(ceiling_arch|column|cracked_wall|crossbow_skeleton|crypt_warden|door|item|munition|phiole|"
         + "portcullis|prop|schluessel|silber|stairs_spiral|teleporter|wall|warden|well_of_sirius)_[a-z0-9_]+)\\.glb$");
 

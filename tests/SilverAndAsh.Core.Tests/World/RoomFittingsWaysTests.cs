@@ -237,7 +237,7 @@ public class RoomFittingsWaysTests
     // ---- Helpers ------------------------------------------------------------------------------------------------------
 
     /// <summary>Where a player can stand right at a solid piece: at the middle of its sides and at its corners.</summary>
-    private static List<Vector3> Spots(Level level)
+    internal static List<Vector3> Spots(Level level)
     {
         var reach = BodySizes.Player.Radius + Beside;
         var spots = new List<Vector3>();
@@ -260,12 +260,13 @@ public class RoomFittingsWaysTests
         return spots;
     }
 
-    private static GameWorld Fight(GeneratedLevel generated, Vector3 player, string? enemy, Vector3 at, Balance balance)
+    /// <summary>A player and, if one is named, one enemy who has noticed them: "ghoul", "bat", "Gorm" or "warden".</summary>
+    internal static GameWorld Fight(GeneratedLevel generated, Vector3 player, string? enemy, Vector3 at, Balance balance)
     {
         (int X, int Z)[] start = [Level.ToGrid(at.X, at.Z)];
         (int X, int Z)[] none = [];
         var level = generated.Level.WithEnemies(
-            enemy == "ghoul" ? start : none, none, enemy == "Gorm" ? start : none, none);
+            enemy == "ghoul" ? start : none, enemy == "bat" ? start : none, enemy == "Gorm" ? start : none, enemy == "warden" ? start : none);
         var world = new GameWorld(level, balance: balance);
         world.Player.PlaceAt(player);
         if (enemy is not null)

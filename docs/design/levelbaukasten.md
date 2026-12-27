@@ -70,6 +70,7 @@ Für jeden Kampfraum werden vier Fragen beantwortet:
 | Kisten | nur in Schatz- und Geheimräumen (#1568) | Licht dafür (#1409) |
 | Licht | Laterne, Mündungsfeuer, Einschlag | feste Lichtquellen (#1409) |
 | Feste Ausstattung | je Vorlage eine Datei `.fittings` mit Bodenmuster, Nischen, Pfeilern, Modellen, Flammen, Lichtern und Schichten auf dem Stein (Moos, Erde, Ruß, Wasser); bisher nur Gorms Halle (#1585) | |
+| Säulen und Wandstützen | gedrungene Säule, eckiger Pfeiler (3 m, 5 m), Säulenstumpf, Kelch- und Neidkopf-Konsole mit Trefferkörpern als Stücke einer `.fittings`-Datei; bisher nur in Testräumen (#1532) | in erzeugten Räumen unter dem Gewölbe (#1454) |
 
 ## Die vier Layout-Arten
 

@@ -62,6 +62,7 @@ dotnet run --project src/SilverAndAsh.Game -- --bench ghoul-4m --hidden
 | `room-antechamber` | den Vorraum vom Eingang aus: seitlich die Bosstür, in der fernen Ecke der Boss-Tor-Teleporter (Issue #565) |
 | `room-boss` | den Bossraum aus 12 m, Gorm im Blick |
 | `height-35`, `height-45`, `height-60`, `height-80`, `height-stairs-80` | eine offene Holztür zwischen zwei Deckenhöhen (vor / hinter der Tür: 3,5/8, 4,5/6, 6/4,5, 8/3,5 m) und die Wendeltreppe in einem Bossraum von 8 m (Issue #1405) |
+| `pillar-squat-2m`, `pillar-square-3-2m`, `pillar-square-5-2m`, `pillar-stump-2m`, `corbel-bell-2m`, `corbel-face-2m`, dazu jede mit `-9m` | gedrungene Säule, eckiger Pfeiler (3 m; 5 m im 8-m-Raum), Säulenstumpf, Kelch- und Neidkopf-Konsole aus 2 m und 9 m, nur im Licht der Laterne und ohne Gewölbe darüber (Issue #1532) |
 | `ghoul-4m`, `ghoul-10m`, `bat-4m`, `bat-10m` | einen Ghul bzw. eine Fledermaus in einer leeren Halle aus 4 m bzw. 10 m |
 | `ghoul-windup` | einen Ghul beim Ausholen (Hälfte der Ausholzeit) |
 | `ghoul-marked-4m`, `ghoul-marked-late` | einen markierten Ghul aus 4 m: gleich nach dem Markieren (Ring aus Schrägstreifen und „6.0s“ über dem Kopf) bzw. mit noch 0,4 s Markierung, während er näher kommt (Issue #506) |

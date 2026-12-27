@@ -29,6 +29,7 @@ Nur ein voll aufgeladener Nahkampfschlag mit freier Schlaglinie bricht eine riss
 
 - Die ausgefahrene Wendeltreppe ist massiv: Sie hält jede Figur, Sicht und Schüsse in jeder Höhe auf ([StairsBody.cs](../../src/SilverAndAsh.Core/World/StairsBody.cs)).
 - Auch der Stein des Bosstors ist fest ([BossPortal.cs](../../src/SilverAndAsh.Core/World/BossPortal.cs)).
+- Gedrungene Säule, eckiger Pfeiler (3 m und 5 m) und Säulenstumpf halten Figuren, Sicht und Schüsse nur so hoch auf, wie sie gezeichnet sind; darüber ist frei. Der Schutt am Stumpf hält niemanden auf. Die Konsolen (Kelch, Neidkopf) sind im oberen Teil fest: Gorm geht um sie herum, alle anderen gehen darunter durch. Nichts davon zerbricht. Bisher stehen sie nur in den Testräumen `tests/rooms/combat/pillars-60.txt` und `pillars-80.txt`; in erzeugte Räume kommen sie erst mit den Gewölben, die sie tragen sollen (Issues #1532, #1454; [FittingSolid.cs](../../src/SilverAndAsh.Core/World/FittingSolid.cs)).
 
 ## Wandstücke mit Tiefe (ist so)
 

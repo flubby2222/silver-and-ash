@@ -210,6 +210,8 @@ public class PhotoSceneTests
             "props-10m", "props-10m-broken", "props-2m-table-stack", "props-2m-table-stack-broken", "props-2m-barrel-chair",
             "props-2m-barrel-chair-broken", "props-2m-bucket-urn", "props-2m-bucket-urn-broken", "props-2m-pumpkin-candle",
             "props-2m-pumpkin-candle-broken", "props-2m-table-hit-1", "props-2m-table-hit-2", // issue #1443
+            "pillar-squat-2m", "pillar-squat-9m", "pillar-square-3-2m", "pillar-square-3-9m", "pillar-square-5-2m", "pillar-square-5-9m",
+            "pillar-stump-2m", "pillar-stump-9m", "corbel-bell-2m", "corbel-bell-9m", "corbel-face-2m", "corbel-face-9m", // issue #1532
             "height-35", "height-45", "height-60", "height-80", "height-stairs-80", // issue #1405
             "lights-torches", "lights-candles", "lights-chests", "lights-wall-lit", "lights-wall-dark", "lights-crowd", // issue #1409
             "menu-settings-middle", "menu-settings-end", // issue #1030: the list turns

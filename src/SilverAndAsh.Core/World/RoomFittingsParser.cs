@@ -39,7 +39,8 @@ public static class RoomFittingsParser
 
     /// <summary>
     /// <paramref name="template"/>, read from <paramref name="file"/>, with the fittings from the file beside it - or as it
-    /// is if there is none. The models are looked for in assets/models/, beside the folder of the rooms.
+    /// is if there is none. The models are looked for in assets/models/: beside the folder of the rooms, or for a test room
+    /// (tests/rooms/, issue #1532) in the assets/ of the same repository.
     /// </summary>
     /// <exception cref="LevelFormatException">If the fittings cannot be read.</exception>
     public static RoomTemplate WithFittingsBeside(RoomTemplate template, string file)
@@ -52,10 +53,11 @@ public static class RoomFittingsParser
             return template;
         }
 
-        var models = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(file))!, "..", "..", "models");
+        var folder = Path.GetDirectoryName(Path.GetFullPath(file))!;
+        string[] models = [Path.Combine(folder, "..", "..", "models"), Path.Combine(folder, "..", "..", "..", "assets", "models")];
         return template.WithFittings(Parse(
             File.ReadAllText(fittings), Path.ChangeExtension(template.Name, Extension), template,
-            model => File.Exists(Path.Combine(models, $"{model}.glb"))));
+            model => models.Any(place => File.Exists(Path.Combine(place, $"{model}.glb")))));
     }
 
     /// <summary>
