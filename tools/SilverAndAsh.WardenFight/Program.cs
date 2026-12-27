@@ -9,10 +9,20 @@ using SilverAndAsh.Core.World;
 // buys other enemies). Run from the repository folder:
 //
 //   dotnet run -c Release --project tools/SilverAndAsh.WardenFight -- [seeds 12] [reaction in s 0.25] [weapons all]
+//
+// It plays with the balancing of assets/balance.json, as the bot does.
 var seeds = int.Parse(args.Length > 0 ? args[0] : "12", CultureInfo.InvariantCulture);
 var reaction = float.Parse(args.Length > 1 ? args[1] : "0.25", CultureInfo.InvariantCulture);
 var zero = new LevelZero(RoomTemplateParser.LoadAll(Path.Combine("assets", "rooms")));
-var with = Balance.Default;
+var loaded = BalanceFile.Load(Path.Combine("assets", "balance.json"));
+if (loaded.Warnings.Count > 0)
+{
+    Console.Error.WriteLine(string.Join(Environment.NewLine, loaded.Warnings));
+    return 3;
+}
+
+var with = loaded.Balance;
+Play.Use(with);
 var without = with with { Difficulty = with.Difficulty with { CryptWardensPerLevelMax = 0 } };
 if (!FightWeapons.TryParse(args.Length > 2 ? args[2] : "all", out var weapons))
 {
