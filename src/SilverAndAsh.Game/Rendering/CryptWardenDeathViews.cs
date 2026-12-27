@@ -60,6 +60,7 @@ internal sealed partial class ModelCryptWardenView
         CryptWardenSwing.Pose(CryptWardenSwing.TickOf(warden), _pivots, _posed);
         WardenRecoilPose.Apply(recoil, _pivots, _posed);
         CryptWardenDeathLook.Pose(death, ticks, _posed, _frames);
+        WardenRecoilPose.KeepStaffUp(recoil, death, ticks, _frames);
         var stood = ModelPlacement.Place(warden.ShownPosition, warden.Facing);
         var way = reactions.WayOf(warden.Id, () => _body.WayOut(level, stood));
         var reaction = recoil.Under(reactions.Of(warden.Id));

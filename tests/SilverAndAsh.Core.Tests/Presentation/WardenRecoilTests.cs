@@ -274,6 +274,38 @@ public class WardenRecoilTests
         }
     }
 
+    // A heavy blow from elsewhere on a running reaction is the widest swing over: measured 46 cm in a tick at most.
+    [Theory]
+    [InlineData(4)]
+    [InlineData(13)]
+    [InlineData(30)]
+    public void A_heavy_blow_in_a_row_keeps_to_the_measured_way_between_the_blows(int after)
+    {
+        float[] ways = [0f, 90f, 180f, -90f];
+        foreach (var (first, weapon) in from first in ways from weapon in new[] { Weapon.Pistol, Weapon.Rifle } select (first, weapon))
+        {
+            foreach (var second in ways)
+            {
+                var furthest = MathF.Max(Thrown(first, weapon), Thrown(second, Weapon.Rifle));
+                var play = new WardenRecoilPlay();
+                play.Struck(first, weapon);
+                play.Wait(after - 1);
+                var before = play.Shown;
+                play.Struck(second, Weapon.Rifle);
+                var what = $"{weapon} from {first}, after {after} the rifle from {second}";
+                Assert.True(WardenRecoilPlay.Farthest(before, play.Shown) <= furthest + 0.001f, $"{what}: thrown further than from rest.");
+
+                for (var tick = 1; tick < 60; tick++)
+                {
+                    before = play.Shown;
+                    play.Tick();
+                    var moved = WardenRecoilPlay.Farthest(before, play.Shown);
+                    Assert.True(moved < 0.48f, $"{what}: {tick} ticks later he moves {moved} m.");
+                }
+            }
+        }
+    }
+
     [Theory]
     [InlineData(CryptWardenState.WindingUp)]
     [InlineData(CryptWardenState.WindingUpRing)]
@@ -607,6 +639,132 @@ public class WardenRecoilTests
             Assert.True(Matrix4x4.Invert(frames[head], out var back));
             return frames[eyes] * back;
         }
+    }
+
+    // From straight behind he looks round over the free shoulder, from a little aside over that side: the two meet softly.
+    [Fact]
+    public void Round_the_back_of_him_his_head_follows_the_blow_without_a_cut()
+    {
+        var head = CryptWardenLook.Parts.Select(part => part.Name).ToList().IndexOf(CryptWardenLook.Head);
+        var takes = Enumerable.Range(0, 41).Select(step => Heads(140f + (2f * step))).ToList();
+
+        for (var i = 1; i < takes.Count; i++)
+        {
+            var apart = takes[i].Zip(takes[i - 1], (now, before) => WardenRecoilPlay.Farthest(before, now, head)).Max();
+            Assert.True(apart < 0.05f, $"Two degrees more at {140 + (2 * i)} turn the head {apart} m away.");
+        }
+
+        var across = takes[0].Zip(takes[^1], (left, right) => WardenRecoilPlay.Farthest(left, right, head)).Max();
+        Assert.True(across > 0.1f, $"His head does not turn to the blow: {across} m.");
+
+        static List<Matrix4x4[]> Heads(float from)
+        {
+            var play = new WardenRecoilPlay();
+            play.Struck(from);
+            var frames = new List<Matrix4x4[]> { play.Shown };
+            for (var tick = 0; tick < 40; tick++)
+            {
+                play.Tick();
+                frames.Add(play.Shown);
+            }
+
+            return frames;
+        }
+    }
+
+    [Fact]
+    public void After_a_heavy_blow_a_light_one_lets_the_pose_sink_instead_of_dropping()
+    {
+        var play = new WardenRecoilPlay();
+        play.Struck(90f, Weapon.Club);
+        play.Wait(6);
+        var last = play.Recoil.Strength;
+        Assert.Equal(CryptWardenReactions.HeavyStrength, last);
+
+        play.Struck(90f);
+
+        var most = 1f / CryptWardenReactions.SwingOverTicks;
+        for (var tick = 0; tick < 12; tick++)
+        {
+            Assert.True(play.Recoil.Frame.Active);
+            Assert.True(last - play.Recoil.Strength <= most + 0.001f, $"Drops from {last} to {play.Recoil.Strength} at {tick}.");
+            last = play.Recoil.Strength;
+            play.Tick();
+        }
+
+        Assert.Equal(1f, last);
+    }
+
+    // The pose took his jerk; the blow that kills him adds no pose, so it has today's jerk again.
+    [Fact]
+    public void The_killing_blow_still_jerks_him_while_he_is_giving_way()
+    {
+        var play = new WardenRecoilPlay();
+        play.Struck(90f);
+        play.Wait(2);
+        Assert.True(play.Recoil.Frame.Active);
+        Assert.Equal(0f, play.Flinch);
+
+        play.Struck(-90f, damage: int.MaxValue / 2);
+
+        Assert.True(play.Warden.IsDead);
+        Assert.True(play.Flinch > 0f, "No jerk at his death.");
+    }
+
+    [Theory]
+    [InlineData(-90f)]
+    [InlineData(90f)]
+    [InlineData(0f)]
+    [InlineData(180f)]
+    public void Falling_out_of_a_reaction_his_staff_goes_no_deeper_into_the_floor_than_without_one(float from)
+    {
+        var table = CryptWardenDeathTable.TryLoad(RepositoryFiles.Find("assets/models/" + CryptWardenDeathTable.FileName), null)!;
+        var staff = CryptWardenLook.Parts.Select(part => part.Name).ToList();
+        int[] parts = [staff.IndexOf("pole"), staff.IndexOf("lantern")];
+        foreach (var into in new[] { 0, 3, 8, 14, 22 })
+        {
+            var play = new WardenRecoilPlay();
+            play.Struck(from, Weapon.Rifle);
+            play.Wait(into);
+            play.Struck(180f, damage: int.MaxValue / 2);
+            Assert.True(play.Warden.IsDead);
+
+            var without = new Matrix4x4[CryptWardenLook.Parts.Count];
+            CryptWardenSwing.Pose(CryptWardenSwing.TickOf(play.Warden), WardenRecoilPlay.Pivots, without);
+            var with = (Matrix4x4[])without.Clone();
+            WardenRecoilPose.Apply(play.Recoil, WardenRecoilPlay.Pivots, with);
+
+            var frames = new Matrix4x4[without.Length];
+            for (var ticks = 0f; ticks <= CryptWardenDeathLook.BlendTicks + 4f; ticks += 0.5f)
+            {
+                CryptWardenDeathLook.Pose(table, ticks, without, frames);
+                var free = Math.Min(0f, Low(frames));
+                CryptWardenDeathLook.Pose(table, ticks, with, frames);
+                WardenRecoilPose.KeepStaffUp(play.Recoil, table, ticks, frames);
+                Assert.True(Low(frames) > free - 0.01f, $"Shot {into} ticks ago, {ticks} ticks dead: {Low(frames)} m.");
+            }
+        }
+
+        Assert.Contains("WardenRecoilPose.KeepStaffUp(recoil, death, ticks, _frames);", Source("Rendering/CryptWardenDeathViews.cs"));
+
+        float Low(Matrix4x4[] frames) =>
+            parts.Min(part => WardenRecoilPlay.Corners[part].Min(corner => Vector3.Transform(corner, frames[part]).Y));
+    }
+
+    // The pose takes no blow while he draws back, also not for a warden that has given way before.
+    [Fact]
+    public void A_blow_while_he_draws_back_jerks_him_also_after_an_earlier_pose()
+    {
+        var play = new WardenRecoilPlay(blows: true);
+        play.Struck(90f);
+        Assert.Equal(0f, play.Flinch);
+        play.Until(CryptWardenState.WindingUp);
+
+        play.Struck(90f, Weapon.Blade);
+
+        Assert.Equal(CryptWardenState.WindingUp, play.Warden.State);
+        Assert.False(play.Recoil.Frame.Active);
+        Assert.True(play.Flinch > 0f, "Neither pose nor jerk.");
     }
 
     // How far a single blow throws him from rest, in its tick.

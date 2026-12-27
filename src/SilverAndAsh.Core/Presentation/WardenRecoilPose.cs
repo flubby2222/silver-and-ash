@@ -107,6 +107,34 @@ public static class WardenRecoilPose
         Staff(old, frames, body, rest, b, trail, across, pz);
     }
 
+    /// <summary>
+    /// His fall blends out of the pose he died in. Out of a reaction that way can swing an end of the staff through the
+    /// floor: hand, staff and lantern are lifted by as much. Call after <see cref="CryptWardenDeathLook.Pose"/>.
+    /// </summary>
+    public static void KeepStaffUp(in WardenRecoil recoil, CryptWardenDeathTable table, float ticks, Span<Matrix4x4> frames)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        if (!recoil.Frame.Active)
+        {
+            return;
+        }
+
+        Span<Matrix4x4> fall = stackalloc Matrix4x4[frames.Length];
+        table.Frames(ticks, fall);
+        var lift = 0f;
+        foreach (var end in (ReadOnlySpan<Vector3>)[StaffFoot, StaffTop])
+        {
+            // Where the fall itself lays the staff a little into the floor, it may.
+            var floor = MathF.Min(0f, Vector3.Transform(end, fall[Pole]).Y);
+            lift = MathF.Max(lift, floor - Vector3.Transform(end, frames[Pole]).Y);
+        }
+
+        foreach (var part in (ReadOnlySpan<int>)[HandR, Pole, Lantern])
+        {
+            frames[part] *= Matrix4x4.CreateTranslation(0f, lift, 0f);
+        }
+    }
+
     // Chin up with the jolt, lags to the side the blow came from, then turns heavily towards it.
     private static void HeadOf(in WardenRecoil recoil, Span<Matrix4x4> frames, float b, float h, float kick, float shoulderHit, float fold)
     {
