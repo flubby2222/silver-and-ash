@@ -117,6 +117,78 @@ public class EnemyFittedWayTests
     }
 
     [Fact]
+    public void It_follows_the_old_way_as_long_as_no_search_is_left_for_a_target_that_moved()
+    {
+        var position = WalkUntilFitted();
+        var way = _gorm.Waypoints.ToList();
+        var moved = Player + new Vector3(-0.6f, 0f, 0f);
+        _gorm.FittedWays = UsedUp();
+
+        for (var tick = 0; tick <= 2 * RepathTicks; tick++)
+        {
+            Assert.Equal(way[0], Next(position, moved));
+        }
+
+        Assert.Equal(way, _gorm.Waypoints);
+        _gorm.FittedWays.BeginTick();
+        Next(position, moved);
+        Assert.Equal(moved, _gorm.Waypoints[^1]);
+    }
+
+    [Fact]
+    public void It_walks_the_way_of_the_grid_search_until_a_search_is_left_and_then_has_the_first()
+    {
+        // The way of the grid search ends in the middle of the player's cell, the one that fits where they stand.
+        var position = WalkUntilFitted();
+        var target = Player + new Vector3(-0.6f, 0f, 0f);
+        _gorm.ForgetWay();
+        _gorm.FittedWays = UsedUp();
+
+        // Only a few ticks: the next search over the cells is not due yet, so it asks again by itself.
+        for (var tick = 0; tick < 5; tick++)
+        {
+            Assert.NotNull(Next(position, target));
+            Assert.Equal(Player, _gorm.Waypoints[^1]);
+        }
+
+        _gorm.FittedWays.BeginTick();
+        Next(position, target);
+        Assert.Equal(target, _gorm.Waypoints[^1]);
+        Assert.Equal(1, _gorm.FittedWays.ThisTick);
+    }
+
+    [Fact]
+    public void Pushed_off_its_way_it_still_gets_a_new_one_after_waiting()
+    {
+        WalkUntilFitted();
+        var pushedTo = new Vector3(3f, 0f, 3f);
+        var target = Player + new Vector3(-0.6f, 0f, 0f);
+        _gorm.FittedWays = UsedUp();
+        for (var tick = 0; tick <= RepathTicks; tick++)
+        {
+            Next(pushedTo, target);
+        }
+
+        // The grid search leads it past the props here: it needs a way that fits only because it was on one.
+        Assert.False(Ground.IsKeptFrom(_gorm.Waypoints[0], EnemySteering.WaypointReached));
+        Assert.False(Ground.IsLedThroughProp(pushedTo, _gorm.Waypoints[0], EnemySteering.WaypointReached));
+        Assert.Equal(Player, _gorm.Waypoints[^1]);
+
+        _gorm.FittedWays.BeginTick();
+        Next(pushedTo, target);
+        Assert.Equal(target, _gorm.Waypoints[^1]);
+    }
+
+    // The searches of a world in which another enemy had the one of this tick.
+    private FittedWaySearches UsedUp()
+    {
+        var searches = new FittedWaySearches(mostPerTick: 1);
+        searches.Find(Ground, Start, Start, near: 1f);
+        Assert.False(searches.IsOneLeft);
+        return searches;
+    }
+
+    [Fact]
     public void It_goes_straight_as_soon_as_nothing_is_in_between()
     {
         WalkUntilFitted();

@@ -132,6 +132,7 @@ public sealed partial class GameWorld
         _bats = cast.Bats;
         _wardens = cast.Wardens;
         _gorm = cast.Gorm;
+        ShareTheSearches();
 
         // The player cannot walk through standing dummies or living ghouls; lying or dead ones are stepped over.
         // ... nor through chests that stand (or are rising) - but they can jump onto them - nor through the well.
@@ -422,6 +423,20 @@ public sealed partial class GameWorld
     // The chests that block the way: standing or rising, not those still waiting under the floor (decision record 0008).
     private IEnumerable<Chest> StandingChests => _chests.Where(chest => chest.RiseFraction > 0f);
 
+    /// <summary>The searches for a way between props (issue #1510): one in a tick, for all enemies together.</summary>
+    internal FittedWaySearches FittedWays { get; } = new(mostPerTick: 1);
+
+    // Every enemy that walks on the floor searches with these.
+    private void ShareTheSearches()
+    {
+        _ghouls.ForEach(ghoul => ghoul.FittedWays = FittedWays);
+        _wardens.ForEach(warden => warden.FittedWays = FittedWays);
+        if (_gorm is not null)
+        {
+            _gorm.FittedWays = FittedWays;
+        }
+    }
+
     /// <summary>
     /// The bodies an enemy on the floor cannot walk through (issue #482: one list for the ghoul and for Gorm): the
     /// players, every other target that can be hit (living enemies that are out, standing dummies), the standing chests
@@ -631,6 +646,7 @@ public sealed partial class GameWorld
         UseTheWorld(Player, input);
         StrikeAndShoot(Player);
         TickDummies();
+        FittedWays.BeginTick();
         TickGhouls();
         TickGorm();
         TickBats();

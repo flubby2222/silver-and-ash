@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.Numerics;
 using SilverAndAsh.Core.World;
 
@@ -41,33 +40,26 @@ internal static class FittedWay
     /// <summary>
     /// The points to walk to from <paramref name="from"/> (not included), the last one <paramref name="to"/>, or null if
     /// the body does not get there within <see cref="Reach"/>. "There" is at most <paramref name="near"/> metres away, with
-    /// no prop in between.
+    /// no prop in between. <paramref name="memory"/> is what the search writes in, to be used again by the next one.
     /// </summary>
-    public static List<Vector3>? Find(in Ground ground, Vector3 from, Vector3 to, float near)
+    public static List<Vector3>? Find(in Ground ground, Vector3 from, Vector3 to, float near, Memory? memory = null)
     {
         if (!IsInReach(from, to))
         {
             return null;
         }
 
-        var nodes = ArrayPool<Node>.Shared.Rent(Width * Width);
-        nodes.AsSpan(0, Width * Width).Fill(new Node(0f, float.PositiveInfinity, -1, false, float.NaN));
-        try
-        {
-            return Search(ground, from, to, near, nodes);
-        }
-        finally
-        {
-            ArrayPool<Node>.Shared.Return(nodes);
-        }
+        memory ??= new Memory();
+        memory.Clear();
+        return Search(ground, from, to, near, memory);
     }
 
     // A*, as over the cells (Pathfinder), only finer.
-    private static List<Vector3>? Search(in Ground ground, Vector3 from, Vector3 to, float near, Node[] nodes)
+    private static List<Vector3>? Search(in Ground ground, Vector3 from, Vector3 to, float near, Memory memory)
     {
+        var (nodes, ahead) = (memory.Nodes, memory.Ahead);
         var start = (Half * Width) + Half;
         nodes[start] = new Node(from.Y, 0f, -1, false, float.NaN);
-        var ahead = new PriorityQueue<int, float>();
         ahead.Enqueue(start, 0f);
         for (var looked = 0; looked < MostPoints && ahead.TryDequeue(out var index, out _);)
         {
@@ -82,7 +74,7 @@ internal static class FittedWay
             var at = PointAt(from, index, node.Feet);
             if (Flat(at, to) <= near && ground.IsOpenBetween(at, to))
             {
-                return Straightened(ground, from, to, nodes, index);
+                return Straightened(ground, from, to, memory, index);
             }
 
             foreach (var (x, z, length) in Around)
@@ -137,9 +129,9 @@ internal static class FittedWay
     // From the end back to the start, then only the points where the way bends: always the farthest corner of the raster
     // way that can be walked to straight.
     private static List<Vector3> Straightened(
-        in Ground ground, Vector3 from, Vector3 to, Node[] nodes, int end)
+        in Ground ground, Vector3 from, Vector3 to, Memory memory, int end)
     {
-        var corners = new List<Vector3>();
+        var (nodes, corners) = (memory.Nodes, memory.Corners);
         for (var (index, last) = (end, 0); index >= 0; index = nodes[index].CameFrom)
         {
             var step = nodes[index].CameFrom - index;
@@ -175,7 +167,27 @@ internal static class FittedWay
 
     // A point of the raster: the height of the feet there, the metres from the start, the point before it (-1: none), and
     // the height from which it was last found blocked (NaN: from none).
-    private readonly record struct Node(float Feet, float Cost, int CameFrom, bool IsDone, float BlockedFrom);
+    internal readonly record struct Node(float Feet, float Cost, int CameFrom, bool IsDone, float BlockedFrom);
+
+    /// <summary>
+    /// What a search writes in: 800 KB for the raster alone, too much to make anew for each. A world keeps one for all its
+    /// searches (<see cref="FittedWaySearches"/>).
+    /// </summary>
+    internal sealed class Memory
+    {
+        internal Node[] Nodes { get; } = new Node[Width * Width];
+
+        internal PriorityQueue<int, float> Ahead { get; } = new();
+
+        internal List<Vector3> Corners { get; } = [];
+
+        internal void Clear()
+        {
+            Array.Fill(Nodes, new Node(0f, float.PositiveInfinity, -1, false, float.NaN));
+            Ahead.Clear();
+            Corners.Clear();
+        }
+    }
 
     /// <summary>
     /// What the body walks on: the real <paramref name="Level"/>, and <paramref name="Ways"/>, the map of the grid search, in
