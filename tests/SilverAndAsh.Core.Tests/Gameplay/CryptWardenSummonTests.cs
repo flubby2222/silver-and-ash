@@ -114,6 +114,8 @@ public class CryptWardenSummonTests
         RunTicks(world, PlayerInput.None, Ticks(Values.SummonWindUpTime) / 2);
 
         Assert.True(world.ApplyStatus(world.CryptWardens[0], StatusKind.Stun, world.Player));
+        world.Tick(PlayerInput.None);
+        Assert.False(Announces(world), "The stun only held the call up.");
         var events = Run(world, PlayerInput.None, Ticks(Values.SummonWindUpTime), () => Announces(world));
 
         Assert.False(events.OfType<CryptWardenSummoned>().Any());

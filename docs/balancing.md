@@ -1606,7 +1606,9 @@ Wo sie auftauchen, regeln die Werte der Wellen: `difficulty.playerDistance` (daz
 | Pistole | 51,7 / 62,0 / 76,4 | 10,0 / 10,0 / 12,9 | 0 / 0 von 14 | 33, 99 |
 | Axt | 30,0 / 35,2 / 35,1 | 19,7 / 19,7 / 24,1 | 2 / 3 von 16 | 12, 36 |
 
-Der Raum dauert 17 bis 48 % länger; Schaden und Tode ändern sich kaum (bei 14 bis 16 Räumen je Waffe Rauschen). Gewonnen: 47 von 60 Läufen vorher und nachher. Jeder Ruf brachte drei Ghule, nie fehlte ein Platz. Von 73 Ankündigungen führten 60 zum Ruf, in den übrigen starb der Wächter vorher. Mit der Axt ist er meist tot, bevor der erste Ruf nach 20 s kommt. Grenze der Messung: Der Bot weicht Schlägen fast fehlerlos aus, ein Mensch nicht; für ihn zählen drei Ghule mehr.
+Der Raum dauert 17 bis 48 % länger; Schaden und Tode ändern sich kaum (bei 14 bis 16 Räumen je Waffe Rauschen). Gewonnen: 47 von 60 Läufen vorher und nachher. Jeder Ruf brachte drei Ghule, nie fehlte ein Platz. Von 73 Ankündigungen führten 60 zum Ruf, in den übrigen starb der Wächter vorher. Am seltensten ruft er gegen die Axt (12-mal in 16 Räumen), weil der Raum dort am schnellsten vorbei ist.
+
+Mit einem langsameren Bot (`--reaction 0.4`, Seeds 1..30, nur 8 Wächterräume je Waffe, also schwache Zahlen): Pistole 50,8 → 70,1 s und 20,4 → 34,1 Schaden je Raum, 0 → 1 Tod; Klinge 21,3 → 27,8 s und 25,8 → 29,5 Schaden, 4 → 4 Tode; 2 von 24 Rufen brachten weniger als drei (auch das Auffüllen zählt so). Grenze der Messung: Der Bot weicht Schlägen von Ghulen fast fehlerlos aus. Für einen Menschen ist der Raum vermutlich stärker schwerer geworden; das zeigt erst der Spieltest.
 
 ## Gruftwächter: Reichweite des Hiebs (#1331, vorläufig)
 
