@@ -469,18 +469,44 @@ public static class CharacterCollision
         return nearest + radius;
     }
 
-    /// <summary>All grid cells that a circle at <paramref name="position"/> could touch.</summary>
-    private static IEnumerable<(int X, int Z)> CellsAround(Vector3 position, float radius)
-    {
-        var (minX, minZ) = Level.ToGrid(position.X - radius, position.Z - radius);
-        var (maxX, maxZ) = Level.ToGrid(position.X + radius, position.Z + radius);
+    /// <summary>All grid cells that a circle at <paramref name="position"/> could touch, row by row.</summary>
+    private static CellWalk CellsAround(Vector3 position, float radius) =>
+        new(Level.ToGrid(position.X - radius, position.Z - radius), Level.ToGrid(position.X + radius, position.Z + radius));
 
-        for (var z = minZ; z <= maxZ; z++)
+    /// <summary>
+    /// The cells from one corner to the other, along X first. A struct that is its own enumerator: every body asks for it
+    /// several times a tick, and an iterator would make a new object each time (issue #661). Only for <c>foreach</c>.
+    /// </summary>
+    private struct CellWalk
+    {
+        private readonly int _minX;
+        private readonly int _maxX;
+        private readonly int _maxZ;
+        private int _x;
+        private int _z;
+
+        public CellWalk((int X, int Z) min, (int X, int Z) max)
         {
-            for (var x = minX; x <= maxX; x++)
+            (_minX, _maxX, _maxZ) = (min.X, max.X, max.Z);
+            (_x, _z) = (min.X - 1, min.Z);
+        }
+
+        public readonly (int X, int Z) Current => (_x, _z);
+
+        public readonly CellWalk GetEnumerator() => this;
+
+        public bool MoveNext()
+        {
+            if (_x < _maxX)
             {
-                yield return (x, z);
+                _x++;
             }
+            else
+            {
+                (_x, _z) = (_minX, _z + 1);
+            }
+
+            return _x <= _maxX && _z <= _maxZ;
         }
     }
 }

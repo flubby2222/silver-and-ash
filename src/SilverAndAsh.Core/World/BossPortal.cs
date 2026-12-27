@@ -276,7 +276,7 @@ public readonly record struct BossPortal(float X, float Z, float Floor, bool Pas
     /// The blocks (each mirrored, as <see cref="PortalStone"/>) that stand in the way of a body from <paramref name="from"/>
     /// to <paramref name="to"/> (world heights).
     /// </summary>
-    public Stones Footprint(float from, float to) => new(this, Pick.InTheWay, from, to);
+    internal Stones Footprint(float from, float to) => new(this, Pick.InTheWay, from, to);
 
     /// <summary>
     /// Pushes a body out of its stone - the jambs beside the opening, the buttresses in front of the walls -
@@ -402,13 +402,13 @@ public readonly record struct BossPortal(float X, float Z, float Floor, bool Pas
     /// The blocks (as in <see cref="Footprint"/>) whose top lies at most at <paramref name="height"/>: what a falling body
     /// can come to lie on (issue #627).
     /// </summary>
-    public Stones Tops(float height) => new(this, Pick.TopUpTo, height, height);
+    internal Stones Tops(float height) => new(this, Pick.TopUpTo, height, height);
 
     /// <summary>
     /// The blocks (as in <see cref="Footprint"/>) whose bottom lies at least at <paramref name="height"/>: what a rising
     /// body can bump its head against, as the cover plate of a buttress (issue #635).
     /// </summary>
-    public Stones Bottoms(float height) => new(this, Pick.BottomFrom, height, height);
+    internal Stones Bottoms(float height) => new(this, Pick.BottomFrom, height, height);
 
     /// <summary>
     /// True if the square of half-width <paramref name="halfWidth"/> around <paramref name="point"/> (on the ground plane),
@@ -537,9 +537,9 @@ public readonly record struct BossPortal(float X, float Z, float Floor, bool Pas
     /// The blocks a <see cref="Footprint"/>, <see cref="Tops"/> or <see cref="Bottoms"/> picks, each mirrored four times
     /// (left and right of the passage, in front of and behind the door), block by block. A struct that is its own
     /// enumerator: walking and every falling body ask for it every tick, and an iterator would make a new object each
-    /// time (issue #653). Only for <c>foreach</c>.
+    /// time (issue #653). Only for <c>foreach</c>, and only from those three: a <c>default</c> one walks wrong blocks.
     /// </summary>
-    public struct Stones
+    internal struct Stones
     {
         private readonly BossPortal _portal;
         private readonly Pick _pick;
