@@ -170,6 +170,8 @@ public class PhotoSceneTests
             "wall-niche-shelf-c-corridor", "wall-niche-shelf-c-room",
             "wall-niche-bottles", "wall-niche-bottles-askew", "wall-niche-bottles-shelf", "wall-niche-bottles-shelf-askew",
             "wall-niche-candles", "wall-niche-candles-askew", "wall-niche-skulls", "wall-niche-skulls-askew",
+            "wall-niche-bottles-bare", "wall-niche-bottles-shelf-bare", "wall-niche-candles-bare", "wall-niche-skulls-bare",
+            "wall-niche-shelf-empty",
             "boss-portal-front-6m", "boss-portal-front-6m-open", "boss-portal-back-6m", "boss-portal-back-6m-open",
             "boss-portal-barred", "boss-portal-gorm",
             "bullet-impact-wall",
@@ -1055,6 +1057,10 @@ public class PhotoSceneTests
     [InlineData("wall-niche-candles-askew", WallNicheForm.DeepWithShelf, WallNicheFilling.Candles, 0.9f, 1.4f)]
     [InlineData("wall-niche-skulls", WallNicheForm.DeepWithShelf, WallNicheFilling.Skulls, 2f, 0.3f)]
     [InlineData("wall-niche-skulls-askew", WallNicheForm.DeepWithShelf, WallNicheFilling.Skulls, 0.9f, 1.4f)]
+    [InlineData("wall-niche-bottles-bare", WallNicheForm.Deep, WallNicheFilling.Bottles, 2f, 0.3f)]
+    [InlineData("wall-niche-bottles-shelf-bare", WallNicheForm.DeepWithShelf, WallNicheFilling.Bottles, 2f, 0.3f)]
+    [InlineData("wall-niche-candles-bare", WallNicheForm.DeepWithShelf, WallNicheFilling.Candles, 2f, 0.3f)]
+    [InlineData("wall-niche-skulls-bare", WallNicheForm.DeepWithShelf, WallNicheFilling.Skulls, 2f, 0.3f)]
     public void The_filled_niche_scenes_look_into_the_pocket_of_a_niche_with_that_filling(
         string name, WallNicheForm form, WallNicheFilling filling, float away, float aside)
     {
@@ -1080,6 +1086,41 @@ public class PhotoSceneTests
             // Askew: the view meets the wall at less than 45 degrees.
             Assert.True(MathF.Abs(Vector3.Dot(looking, niche.Facing)) < MathF.Sqrt(0.5f));
         }
+    }
+
+    [Theory]
+    [InlineData("wall-niche-bottles-bare")]
+    [InlineData("wall-niche-bottles-shelf-bare")]
+    [InlineData("wall-niche-candles-bare")]
+    [InlineData("wall-niche-skulls-bare")]
+    [InlineData("wall-niche-shelf-empty")]
+    public void The_bare_niche_scenes_show_nothing_in_front_of_the_model(string name)
+    {
+        // Issue #554: a picture of a model shows it free - no hands, no weapon, no showroom label.
+        Assert.True(Built(name).ShowsOnlyTheWorld);
+    }
+
+    [Fact]
+    public void The_empty_shelf_scene_looks_at_an_empty_deep_niche_with_a_shelf_from_2_m()
+    {
+        // Issue #554: the only scene with an empty shelf, seen from the front at the height just above the board.
+        var setup = Built("wall-niche-shelf-empty");
+        setup.Run();
+        var world = setup.World;
+        var niche = world.Showroom!.WallNiches.MinBy(exhibit => Vector3.Distance(exhibit.Position, world.Player.Position))!;
+
+        Assert.Equal(WallNicheForm.DeepWithShelf, niche.Form);
+        Assert.Equal(WallNicheFilling.None, niche.Filling);
+        Assert.Equal(WallNicheSize.Room, niche.Size);
+        Assert.Equal(TextureVariant.A, niche.Variant);
+        Assert.False(world.Level.CellAt(world.Player.Position).IsSolid);
+        var offset = world.Player.Position - niche.Position;
+        Assert.Equal(2f, Vector3.Dot(offset, niche.Facing), 0.01f);
+        Assert.Equal(0.3f, offset.X, 0.01f);
+        var target = (niche.Position - (niche.Facing * (WallNicheLook.PocketDepth / 2f)))
+            with { Y = niche.Position.Y + WallNicheFillingLook.ShelfTop + 0.15f };
+        var aimed = Vector3.Normalize(target - world.Player.EyePosition);
+        Assert.True(Vector3.Dot(world.Player.View.Forward, aimed) > 0.999f);
     }
 
     [Theory]

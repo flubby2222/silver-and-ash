@@ -1123,6 +1123,23 @@ public static class PhotoScenes
                 $"A deep wall niche of the showroom filled with {filling.ToString().ToLowerInvariant()}, askew from 1.4 m to the side (issue #553).",
                 studio => new PhotoSetup(BeforeFilledNiche(studio, part, form, filling, away: 0.9f, aside: 1.4f)));
         }
+
+        // The same from the front with the model free (issue #554): no weapon and no showroom label in the way.
+        foreach (var (name, part, form, filling) in FilledNiches())
+        {
+            yield return new(
+                $"wall-niche-{name}-bare",
+                $"A deep wall niche of the showroom filled with {filling.ToString().ToLowerInvariant()}, from the front 2 m away, without hands and labels (issue #554).",
+                studio => new PhotoSetup(BeforeFilledNiche(studio, part, form, filling, away: 2f, aside: 0.3f)) { ShowsOnlyTheWorld = true });
+        }
+
+        yield return new(
+            "wall-niche-shelf-empty",
+            "An empty deep wall niche with a shelf of the showroom, from the front 2 m away, without hands and labels (issue #554).",
+            studio => new PhotoSetup(BeforeFilledNiche(
+                studio, ShowroomPart.Room, WallNicheForm.DeepWithShelf, WallNicheFilling.None, away: 2f, aside: 0.3f,
+                lookHeight: WallNicheFillingLook.ShelfTop + 0.15f))
+            { ShowsOnlyTheWorld = true });
     }
 
     private static (string Name, ShowroomPart Part, WallNicheForm Form, WallNicheFilling Filling)[] FilledNiches() =>
@@ -1134,8 +1151,10 @@ public static class PhotoScenes
     ];
 
     // The first niche of section A's part with that form and filling, from away metres in front and aside metres east of
-    // it, looking at the middle of its pocket at the height of what it holds.
-    private static GameWorld BeforeFilledNiche(PhotoStudio studio, ShowroomPart part, WallNicheForm form, WallNicheFilling filling, float away, float aside)
+    // it, looking at the middle of its pocket at the height of what it holds - or lookHeight metres above its floor.
+    private static GameWorld BeforeFilledNiche(
+        PhotoStudio studio, ShowroomPart part, WallNicheForm form, WallNicheFilling filling, float away, float aside,
+        float? lookHeight = null)
     {
         var layout = ShowroomLayout.Build();
         var section = layout.Sections[0];
@@ -1148,7 +1167,8 @@ public static class PhotoScenes
         var world = layout.NewWorldAt(x, section.NorthRow, niche.Position, studio.Balance);
         world.Player.PlaceAt(niche.Position + (niche.Facing * away) + new Vector3(aside, 0f, 0f));
         var (inside, _) = WallNicheFillingLook.Place(form, filling, niche.Position, niche.Facing);
-        PhotoStudio.Face(world.Player, inside + new Vector3(0f, 0.15f, 0f) + (niche.Facing * (WallNicheLook.PocketDepth / 2f)));
+        var height = lookHeight is { } above ? niche.Position.Y + above : inside.Y + 0.15f;
+        PhotoStudio.Face(world.Player, (inside with { Y = height }) + (niche.Facing * (WallNicheLook.PocketDepth / 2f)));
         return world;
     }
 
