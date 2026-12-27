@@ -12,6 +12,9 @@
 //   hits/s     hits the player takes in a second
 //   turns      seconds from one attack of an enemy to its next: mean / longest - nobody may starve
 //   ghoul, bat seconds one was ready before it could begin: mean / longest
+//
+// A second table shows how ghouls pass that time in the open, at a wall and in a corner: how often one changes the way round
+// the player, how many of these changes come within a second after its last one, and how much of the time they stand.
 #:project ../src/SilverAndAsh.Core/SilverAndAsh.Core.csproj
 #:project SilverAndAsh.BotRun/SilverAndAsh.BotRun.csproj
 #:property PublishAot=false
@@ -47,6 +50,15 @@ foreach (var enemies in new[] { "GG", "GGG", "GGGGG", "GGGGGGGG", "BB", "BBBB", 
     {
         Console.WriteLine($"| {enemies} | {name} | {Stand(enemies, balance)} |");
     }
+}
+
+Console.WriteLine();
+Console.WriteLine("| ghouls wait | changes of side per s and ghoul | within 1 s after the last | stand |");
+Console.WriteLine("|---|---|---|---|");
+foreach (var (scene, _, _) in WaitingSides.Scenes)
+{
+    var sides = WaitingSides.Watch(scene, on, seeds, seconds);
+    Console.WriteLine($"| {scene} | {sides.PerSecond:0.00} ({sides.Changes}) | {sides.WithinASecond} | {100 * sides.Stood:0} % |");
 }
 
 string Stand(string enemies, Balance balance)

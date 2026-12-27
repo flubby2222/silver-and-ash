@@ -166,7 +166,8 @@ public class AttackTurnsTests
     [Fact]
     public void One_that_waits_prowls_round_the_player_and_stays_in_reach()
     {
-        var world = Hall("GGGGG");
+        // Three have room all round the player; more of them stand whenever there is none (ProwlingTests).
+        var world = Hall("GGG");
         RunTicks(world, PlayerInput.None, 4 * Second);
 
         var waited = 0;
@@ -198,7 +199,7 @@ public class AttackTurnsTests
         var sides = new HashSet<int>();
         for (var tick = 0; tick < 5 * Second; tick++)
         {
-            var wanted = steering.Prowl(level, position, velocity, target, 1.6f, 1.5f, 1);
+            var wanted = steering.Prowl(level, position, velocity, new ProwlRound(target, 1.6f, 1.5f, Ticks(Values.WaitSideTime)), [], 1);
             Assert.True(wanted.Length() <= 1.501f);
             var (next, _) = CharacterCollision.Move(level, position, wanted, BodySizes.Ghoul.Radius, SimulationClock.SecondsPerTick);
             velocity = (next - position) / SimulationClock.SecondsPerTick;

@@ -480,7 +480,8 @@ public sealed class Ghoul : IEnemy
     {
         FaceTowards(target.Position);
         var speed = _ghoul.Speed * _turns!.WaitPace * GraveChill.Pace(Status, _chill);
-        Move(level, _steering.Prowl(WaysIn(level), Position, Velocity, target.Position, _attackReach, speed, Id), obstacles);
+        var round = new ProwlRound(target.Position, _attackReach, speed, _turns.WaitSideTicks);
+        Move(level, _steering.Prowl(WaysIn(level), Position, Velocity, round, obstacles, Id), obstacles);
     }
 
     private void Stand(Level level, IReadOnlyList<CylinderBody> obstacles) => Move(level, Vector3.Zero, obstacles);

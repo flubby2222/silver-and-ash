@@ -174,6 +174,7 @@ public static class BalanceFile
         ["attackTurns.viewHalfAngle"] = 180,   // everything is seen
         ["attackTurns.behindDelay"] = 5,
         ["attackTurns.waitPace"] = 1,
+        ["attackTurns.waitSideTime"] = 30,
         ["statusEffects.leech.share"] = 1,   // all the damage back as health, no more (issue #510)
         ["items.leech.share"] = 1,           // the same for the item (issue #196)
         ["statusEffects.weaponShare"] = 1,

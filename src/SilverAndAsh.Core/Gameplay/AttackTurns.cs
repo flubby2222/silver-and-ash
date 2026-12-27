@@ -36,10 +36,14 @@ internal sealed class AttackTurns
         _behindTicks = SimulationClock.SecondsToTicks(values.BehindDelay);
         _viewCosine = MathF.Cos(values.ViewHalfAngle * Rad);
         WaitPace = values.WaitPace;
+        WaitSideTicks = SimulationClock.SecondsToTicks(values.WaitSideTime);
     }
 
     /// <summary>How fast an enemy on the floor goes round its target while it waits: this share of its speed.</summary>
     public float WaitPace { get; }
+
+    /// <summary>For so many ticks at least it keeps to one side meanwhile, before it turns round.</summary>
+    public int WaitSideTicks { get; }
 
     /// <summary>
     /// A new tick, before the enemies act: every turn is put to where its attack stands now. One that was broken off (a

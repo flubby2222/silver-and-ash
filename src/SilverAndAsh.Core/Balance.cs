@@ -405,6 +405,9 @@ public sealed record AttackTurnsBalance
 
     /// <summary>The share of its speed at which an enemy on the floor goes round the player while it waits; 0 = it stands.</summary>
     public float WaitPace { get; init; } = 0.3f;
+
+    /// <summary>So many seconds at least it keeps to one side meanwhile before it turns round, so it does not swing to and fro in a crowd.</summary>
+    public float WaitSideTime { get; init; } = 2f;
 }
 
 /// <summary>What the weight class of an enemy (<see cref="Gameplay.WeightClass"/>) does to a push (issue #1087), provisional until the playtest.</summary>

@@ -359,7 +359,8 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
     {
         FaceTowards(target.Position);
         var speed = _values.Speed * _turns!.WaitPace * GraveChill.Pace(Status, _chill);
-        Move(level, _steering.Prowl(WaysIn(level), Position, Velocity, target.Position, _values.AttackReach, speed, Id), obstacles);
+        var round = new ProwlRound(target.Position, _values.AttackReach, speed, _turns.WaitSideTicks);
+        Move(level, _steering.Prowl(WaysIn(level), Position, Velocity, round, obstacles, Id), obstacles);
     }
 
     private void WindUp(Level level, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)

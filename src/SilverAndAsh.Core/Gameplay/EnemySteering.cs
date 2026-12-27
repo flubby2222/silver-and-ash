@@ -53,10 +53,7 @@ internal sealed class EnemySteering
     private int _mirrorTicksLeft;
     private (int X, int Z) _mirrorGoal;
 
-    // Which way round it prowls while it waits to attack (0: not yet), and for how long it has got nowhere (issue #1403).
-    private static readonly int ProwlTurnTicks = SimulationClock.SecondsToTicks(0.25f);
-    private float _prowlDirection;
-    private int _prowlHeldUpTicks;
+    private readonly Prowling _prowling;
 
     /// <summary>
     /// Steering for a body of <paramref name="radius"/> and <paramref name="height"/> that falls with
@@ -70,6 +67,7 @@ internal sealed class EnemySteering
         _gravity = gravity;
         _repathTicks = repathTicks;
         _stepHeight = stepHeight;
+        _prowling = new Prowling(radius, height, stepHeight);
     }
 
     /// <summary>The waypoints still ahead on the way last searched (empty while it goes straight or knows no way).</summary>
@@ -314,48 +312,9 @@ internal sealed class EnemySteering
     /// <summary>Drops the way it followed: it goes straight now. The count to the next search runs on.</summary>
     public void ForgetWay() => _waypoints.Clear();
 
-    /// <summary>
-    /// The flat velocity of an enemy on the floor that waits for its turn to attack (issue #1403): round
-    /// <paramref name="target"/>, a little inside <paramref name="reach"/>, at most at <paramref name="speed"/>. It turns
-    /// round where the way in <paramref name="ways"/> ends (a wall, an edge) and when others stand in its way for a while
-    /// (<paramref name="velocity"/>: how fast it really went in the last tick). Which way round it begins comes from its
-    /// number <paramref name="id"/>, so several spread out.
-    /// </summary>
-    public Vector3 Prowl(Level ways, Vector3 position, Vector3 velocity, Vector3 target, float reach, float speed, int id)
-    {
-        const float InsideReach = 0.2f;   // m, so that a small step of the target does not take it out of reach
-        const float LookAhead = 0.3f;     // m
-        if (_prowlDirection == 0f)
-        {
-            _prowlDirection = id % 2 == 0 ? 1f : -1f;
-        }
-
-        var heldUp = (velocity with { Y = 0f }).Length() < speed / 4f;
-        _prowlHeldUpTicks = heldUp ? _prowlHeldUpTicks + 1 : 0;
-        if (_prowlHeldUpTicks >= ProwlTurnTicks)
-        {
-            TurnRound();
-        }
-
-        var offset = (position - target) with { Y = 0f };
-        var distance = offset.Length();
-        var outward = distance > 0.01f ? offset / distance : Vector3.UnitX;
-        var along = new Vector3(-outward.Z, 0f, outward.X) * _prowlDirection;
-        var way = Vector3.Normalize(along + (outward * Math.Clamp((reach - InsideReach - distance) * 4f, -2f, 2f)));
-        if (CanGoStraight(ways, position, position + (way * LookAhead)))
-        {
-            return way * speed;
-        }
-
-        TurnRound();
-        return Vector3.Zero;
-    }
-
-    private void TurnRound()
-    {
-        _prowlDirection = -_prowlDirection;
-        _prowlHeldUpTicks = 0;
-    }
+    /// <summary>The flat velocity of an enemy on the floor that waits for its turn to attack (<see cref="Prowling"/>).</summary>
+    public Vector3 Prowl(Level ways, Vector3 position, Vector3 velocity, ProwlRound round, IReadOnlyList<CylinderBody> obstacles, int id) =>
+        _prowling.Next(ways, position, velocity, round, obstacles, id);
 
     /// <summary>
     /// One tick of walking on the floor with <paramref name="flatVelocity"/> (zero: standing), with the same collision
