@@ -1,7 +1,8 @@
 namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
-/// How heavy an enemy is for the blows it takes (issue #1086): it decides how long a charged blow staggers it. Not to be
+/// How heavy an enemy is for the blows it takes: it decides how long a charged blow staggers it (issue #1086) and how much
+/// of a push it takes at most (issue #1087, <see cref="WeightBalance"/>). Not to be
 /// confused with <see cref="EnemyClass"/>, which only says what its health bar looks like.
 /// </summary>
 public enum WeightClass
