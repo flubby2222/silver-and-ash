@@ -79,4 +79,120 @@ public class CryptWardenPlacementTests
         Assert.All(near, room => Assert.True(EnemyPlacement.WardenMayAppearIn(room, generated.Rooms, Difficulty)));
         Assert.All(withoutBoss, room => Assert.False(EnemyPlacement.WardenMayAppearIn(room, withoutBoss, Difficulty)));
     }
+
+    // Issue #1518: every level has at least one warden and never more than the cap.
+    private static readonly Lazy<GeneratedLevel[]> Layouts = new(() => Enumerable.Range(0, 400)
+        .Select(seed => LevelGenerator.Generate(Templates, seed, Balance.Default.Layout))
+        .ToArray());
+
+    private static readonly Lazy<GeneratedLevel[]> Populated = new(() => Layouts.Value
+        .Select(layout => EnemyPlacement.Populate(layout, Difficulty))
+        .ToArray());
+
+    // The rooms that could have a warden, cap or not.
+    private static List<PlacedRoom> EligibleRooms(GeneratedLevel generated) => generated.Rooms
+        .Where(room => EnemyPlacement.WardenMayAppearIn(room, generated.Rooms, Difficulty)
+            && EnemyPlacement.BudgetOf(room, generated.Rooms, Difficulty) >= Difficulty.CryptWardenCost)
+        .ToList();
+
+    [Fact]
+    public void Every_level_has_at_least_one_warden_and_at_most_the_cap()
+    {
+        Assert.All(Populated.Value, generated => Assert.True(
+            generated.Level.WardenPositions.Count >= 1 && generated.Level.WardenPositions.Count <= Difficulty.CryptWardensPerLevelMax,
+            $"Seed {generated.Seed}: {generated.Level.WardenPositions.Count} wardens, 1 to {Difficulty.CryptWardensPerLevelMax} wanted."));
+    }
+
+    [Fact]
+    public void A_level_with_more_possible_rooms_than_the_cap_holds_exactly_the_cap()
+    {
+        var capped = Populated.Value.Where(generated => EligibleRooms(generated).Count > Difficulty.CryptWardensPerLevelMax).ToList();
+
+        Assert.True(capped.Count >= 20, $"Only {capped.Count} levels had more rooms than the cap - the test would prove too little.");
+        Assert.All(capped, generated => Assert.Equal(Difficulty.CryptWardensPerLevelMax, generated.Level.WardenPositions.Count));
+    }
+
+    [Fact]
+    public void A_room_the_cap_leaves_out_spends_its_budget_on_other_enemies()
+    {
+        var leftOut = 0;
+        Assert.All(Populated.Value, generated =>
+        {
+            foreach (var room in EligibleRooms(generated).Except(EnemyPlacement.WardenRooms(generated, Difficulty)))
+            {
+                var ghouls = generated.Level.GhoulPositions.Count(position => RoomOf(generated, position) == room);
+                var bats = generated.Level.BatPositions.Count(position => RoomOf(generated, position) == room);
+                var skeletons = generated.Level.SkeletonPositions.Count(position => RoomOf(generated, position) == room);
+                var spent = (ghouls * Difficulty.GhoulCost) + (bats * Difficulty.BatCost) + (skeletons * Difficulty.CrossbowSkeletonCost);
+                var budget = EnemyPlacement.BudgetOf(room, generated.Rooms, Difficulty);
+
+                Assert.DoesNotContain(generated.Level.WardenPositions, position => RoomOf(generated, position) == room);
+                Assert.True(spent > budget - Difficulty.GhoulCost, $"Seed {generated.Seed}, room {room.Index}: {spent} of {budget} spent.");
+                leftOut++;
+            }
+        });
+
+        Assert.True(leftOut >= 20, $"Only {leftOut} rooms left out - the test would prove too little.");
+    }
+
+    [Fact]
+    public void The_seed_alone_draws_the_rooms_and_not_only_the_first_ones()
+    {
+        var notTheFirst = 0;
+        Assert.All(Layouts.Value, layout =>
+        {
+            var drawn = EnemyPlacement.WardenRooms(layout, Difficulty);
+
+            Assert.Equal(drawn, EnemyPlacement.WardenRooms(layout, Difficulty));
+            if (!drawn.SequenceEqual(EligibleRooms(layout).Take(Difficulty.CryptWardensPerLevelMax)))
+            {
+                notTheFirst++;
+            }
+        });
+
+        Assert.True(notTheFirst >= 10, $"Only {notTheFirst} draws differ from the first rooms in the list.");
+    }
+
+    [Fact]
+    public void The_draw_comes_from_the_wardens_own_seed_stream()
+    {
+        var capped = Layouts.Value.Where(layout => EligibleRooms(layout).Count > Difficulty.CryptWardensPerLevelMax).ToList();
+
+        Assert.True(capped.Count >= 20, $"Only {capped.Count} levels had more rooms than the cap - the test would prove too little.");
+        Assert.All(capped, layout =>
+        {
+            var expected = EligibleRooms(layout);
+            var random = SeedStreams.Start(SeedStream.Wardens, layout.Seed);
+            while (expected.Count > Difficulty.CryptWardensPerLevelMax)
+            {
+                expected.RemoveAt(random.Next(expected.Count));
+            }
+
+            Assert.Equal(expected, EnemyPlacement.WardenRooms(layout, Difficulty));
+        });
+    }
+
+    [Fact]
+    public void No_warden_stands_in_the_start_room_or_next_to_it_however_far_the_reach_is()
+    {
+        var everywhere = Difficulty with { CryptWardenRoomsBeforeBoss = 1000, CryptWardensPerLevelMax = 1000 };
+        var nextToStart = 0;
+        Assert.All(Layouts.Value.Take(60), layout =>
+        {
+            var generated = EnemyPlacement.Populate(layout, everywhere);
+            nextToStart += generated.Rooms.Count(room => room.Kind == RoomKind.Combat && room.DistanceFromStart <= 1);
+
+            Assert.All(generated.Level.WardenPositions, position => Assert.True(RoomOf(generated, position).DistanceFromStart > 1));
+        });
+
+        Assert.True(nextToStart >= 10, $"Only {nextToStart} combat rooms next to a start room - the test would prove too little.");
+    }
+
+    [Fact]
+    public void A_cap_of_nothing_means_no_warden()
+    {
+        var none = Difficulty with { CryptWardensPerLevelMax = 0 };
+
+        Assert.Empty(EnemyPlacement.Populate(Layouts.Value[7], none).Level.WardenPositions);
+    }
 }

@@ -1709,7 +1709,7 @@ Neuer Fernkämpfer, seit dem Urteil vom 2026-12-25 („Hat in dem video sehr wen
 | `windUpTime` | 1 | Ansage in Sekunden, immer gleich lang |
 | `recoverTime`, `pauseTime` | 0,83, 1,15 | nach dem Schuss: etwa alle 3 s ein Bolzen |
 | `boltSpeed`, `boltDamage` | 12, 20 | langsamer Bolzen: aus 8 m bleiben gut 0,6 s zum Ausweichen |
-| `knockbackFactor` | 1,2 | leichter als ein Ghul |
+| `knockbackFactor` | 1 | schwer: höchstens ein Viertel (`weight.heavyKnockbackMax`), und nur beim Konter; die Peitsche zieht es immer heran |
 
 Auftreten (`difficulty`): `crossbowSkeletonFromShare` 0,4 (ab den mittleren Kampfräumen), `crossbowSkeletonWeight` 0,18 neben Ghul und Fledermaus, `maxCrossbowSkeletonsPerRoom` 1, `crossbowSkeletonCost` 4. Beute: `drops.crossbowSkeletonChance` 0,25 (nur Verbrauchsgüter), `keys.crossbowSkeletonChance` 0,2 wie beim Elite-Ghul (`variants.ghoul.keyChance`), kein Silber. Erfahrung: `experience.crossbowSkeleton` 45 (zwischen Ghul 30 und Gruftwächter).
 
@@ -1727,6 +1727,10 @@ Warum seltener als zuvor: Mit 200 Leben wären zehn Schützen je Level mehr Elit
 | Schlüssel (erwartet), bei 2,48 Schlössern | 2,47 | 1,99 | 3,34 |
 | Blutfläschchen von Gegnern (erwartet) | 7,41 | 7,77 | 7,59 |
 | Kampfzeit mit der Klinge (min) | 2,19 | 1,99 | 2,19 |
+
+Diese Tabelle ist vor der neuen Verteilung der Gruftwächter (#1518) gemessen und zählt sie nicht mit.
+
+**Zusammen mit dem Gruftwächter (#1518), 3 000 Seeds:** Er bekommt Platz und Punkte vor allen anderen. Jede Ebene behält ein bis zwei Gruftwächter (4 067 insgesamt, mit und ohne Skelette gleich viele). In allen 4 067 Räumen mit Gruftwächter dürfte auch ein Skelett stehen; in 2 498 davon stehen beide. In 893 Räumen (828 Ebenen) steht seinetwegen kein Skelett, das ohne ihn dort stünde. Je Ebene sind es 5,70 statt 5,97 Skelette.
 
 Spürbar mehr werden nur die Schlüssel (+0,9 je Level gegenüber einem Level ohne Skelette). Sind das im Spieltest zu viele, ist `keys.crossbowSkeletonChance` die Stellschraube.
 

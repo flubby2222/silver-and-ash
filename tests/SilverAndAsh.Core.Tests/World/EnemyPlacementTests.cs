@@ -412,7 +412,8 @@ public class EnemyPlacementTests
     [Fact]
     public void A_limit_of_zero_keeps_every_room_free_of_bats()
     {
-        var noBats = Difficulty with { GhoulWeightNear = 0f, GhoulWeightFar = 0f, MaxBatsPerRoom = 0, CrossbowSkeletonWeight = 0f };
+        // Without wardens: a room with one (issue #1518: every level has one) is not empty and needs no ghoul. Without crossbow skeletons (#334) as well.
+        var noBats = Difficulty with { GhoulWeightNear = 0f, GhoulWeightFar = 0f, MaxBatsPerRoom = 0, CryptWardenRoomsBeforeBoss = 0, CrossbowSkeletonWeight = 0f };
 
         var generated = EnemyPlacement.Populate(LevelGenerator.Generate(Templates, 5, Balance.Default.Layout), noBats);
 

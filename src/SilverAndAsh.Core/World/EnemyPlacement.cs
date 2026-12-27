@@ -43,6 +43,7 @@ public static class EnemyPlacement
         var wardens = new List<(int X, int Z)>();
         var skeletons = new List<(int X, int Z)>();
         var bosses = new List<(int X, int Z)>();
+        var wardenRooms = WardenRooms(generated, difficulty);
         foreach (var room in generated.Rooms.Where(room => room.Kind is RoomKind.Combat or RoomKind.Boss))
         {
             var far = PlacementMath.FarShare(room, generated.Rooms);
@@ -65,8 +66,9 @@ public static class EnemyPlacement
                 .ToList();
             var placed = new List<((int X, int Z) Cell, Kind Kind)>();
 
-            // The crypt warden (issue #335) first, so it gets its place: one per room just before the boss room, if the budget pays for it.
-            if (WardenMayAppearIn(room, generated.Rooms, difficulty) && budget >= difficulty.CryptWardenCost && free.Count > 0)
+            // The crypt warden (issue #335) first, so it gets its place. A room that could have one but is not drawn
+            // (issue #1518) spends its whole budget on the others below.
+            if (wardenRooms.Contains(room) && free.Count > 0)
             {
                 placed.Add((free[0], Kind.Warden));
                 free.RemoveAt(0);
@@ -113,9 +115,34 @@ public static class EnemyPlacement
     }
 
     /// <summary>
+    /// The rooms of <paramref name="generated"/> that get a crypt warden (issue #1518): the rooms it may appear in whose
+    /// budget pays for one - but at most <see cref="DifficultyBalance.CryptWardensPerLevelMax"/>. If more could have one,
+    /// the seed alone says which, from a stream of its own, so the draw takes no number from the enemies' stream. The rooms
+    /// after a warden's still change with it, because that room buys fewer enemies.
+    /// </summary>
+    public static IReadOnlyList<PlacedRoom> WardenRooms(GeneratedLevel generated, DifficultyBalance difficulty)
+    {
+        ArgumentNullException.ThrowIfNull(generated);
+        ArgumentNullException.ThrowIfNull(difficulty);
+
+        var rooms = generated.Rooms
+            .Where(room => WardenMayAppearIn(room, generated.Rooms, difficulty)
+                && BudgetOf(room, generated.Rooms, difficulty) >= difficulty.CryptWardenCost)
+            .ToList();
+        var random = SeedStreams.Start(SeedStream.Wardens, generated.Seed);
+        while (rooms.Count > Math.Max(0, difficulty.CryptWardensPerLevelMax))
+        {
+            rooms.RemoveAt(random.Next(rooms.Count));
+        }
+
+        return rooms;
+    }
+
+    /// <summary>
     /// True if a crypt warden may stand in <paramref name="room"/> (issue #335): a combat room at most
     /// <see cref="DifficultyBalance.CryptWardenRoomsBeforeBoss"/> rooms of distance from the start short of the boss room
-    /// (or as far as it) - the rooms just before Gorm. Never without a boss room.
+    /// (or as far as it) - the rooms just before Gorm. Never without a boss room, and never in the start room or a room
+    /// directly next to it, however wide that reach is set.
     /// </summary>
     public static bool WardenMayAppearIn(PlacedRoom room, IReadOnlyList<PlacedRoom> rooms, DifficultyBalance difficulty)
     {
@@ -124,7 +151,8 @@ public static class EnemyPlacement
         ArgumentNullException.ThrowIfNull(difficulty);
 
         var boss = rooms.FirstOrDefault(other => other.Kind == RoomKind.Boss);
-        return room.Kind == RoomKind.Combat && boss is not null && difficulty.CryptWardenRoomsBeforeBoss > 0
+        return room.Kind == RoomKind.Combat && room.DistanceFromStart > 1
+            && boss is not null && difficulty.CryptWardenRoomsBeforeBoss > 0
             && boss.DistanceFromStart - room.DistanceFromStart <= difficulty.CryptWardenRoomsBeforeBoss;
     }
 
