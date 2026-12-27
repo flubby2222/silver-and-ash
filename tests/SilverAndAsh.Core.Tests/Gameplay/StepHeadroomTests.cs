@@ -195,6 +195,34 @@ public class StepHeadroomTests
     }
 
     [Theory]
+    [InlineData(Low.SolidOverTheStep)]
+    [InlineData(Low.CellsBeforeAStepOfCells)]
+    public void What_only_falls_is_not_lifted_onto_it_either(Low low)
+    {
+        // Loot and the dead fall without a move sideways, so nothing has pushed them out of the step before.
+        var over = new Vector3(Middle, 0f, StepStart - Radius + 0.05f);
+
+        Assert.Equal((over, true), (Settle(Hall(low, Underside, wall: false), over).Position, Settle(Hall(low, Underside, wall: false), over).Grounded));
+    }
+
+    [Fact]
+    public void Ducked_under_a_ceiling_lower_than_the_standing_body_the_floor_still_carries_it()
+    {
+        // 1.5 m: high enough for the ducked body of a dodge only. The step is a wall, the floor it is on is not.
+        var level = Hall(Low.SolidFromBeforeTheStep, 1.5f, wall: false);
+        var reached = new Vector3(Middle, 0f, StepStart - Radius + 0.05f);
+
+        var (beside, _) = CharacterCollision.Move(
+            level, reached, Vector3.Zero, Radius, SimulationClock.SecondsPerTick, BodySizes.Player.DodgeHeight, standingHeight: Height);
+        var (stands, _, grounded) = CharacterCollision.MoveVertically(
+            level, beside, Vector3.Zero, Radius, BodySizes.Player.DodgeHeight, Balance.Default.Player.Gravity, SimulationClock.SecondsPerTick,
+            standingHeight: Height);
+
+        Assert.True(Vector3.Distance(reached with { Z = StepStart - Radius }, stands) < Tolerance, $"{stands}");
+        Assert.True(grounded);
+    }
+
+    [Theory]
     [InlineData(Underside, 0f)]
     [InlineData(Underside + 0.2f, Rise)]
     public void A_box_is_such_a_step_too(float underside, float feet)
@@ -209,11 +237,13 @@ public class StepHeadroomTests
         Assert.Equal(feet, Settle(level, reached, boxes).Position.Y);
     }
 
-    [Fact]
-    public void A_flier_passes_over_the_step_below_the_ceiling()
+    [Theory]
+    [InlineData(Low.CellsBeforeAStepOfCells)]
+    [InlineData(Low.SolidOverTheStep)]   // its top, high above the flier, is no step for it
+    public void A_flier_passes_over_the_step_below_the_ceiling(Low low)
     {
         // A flier does not step up, so no step can be too high for its head.
-        var level = Hall(Low.CellsBeforeAStepOfCells, Underside, wall: false);
+        var level = Hall(low, Underside, wall: false);
         var bat = new Vector3(Middle, Underside - BodySizes.Bat.Height - 0.05f, StepStart - 1f);
         for (var tick = 0; tick < 60; tick++)
         {
