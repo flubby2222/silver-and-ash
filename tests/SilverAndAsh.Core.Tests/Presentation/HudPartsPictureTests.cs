@@ -34,6 +34,35 @@ public class HudPartsPictureTests
         Assert.False(IsGold(MeanOfOpaque("frame_level")), "the silver level frame counts as gold");
     }
 
+    [Theory]
+    [InlineData("hud_parts")]
+    [InlineData("hud_parts_x2")]
+    public void The_ground_behind_the_rounds_is_dark_and_covers_the_picture_issue_1550(string atlas)
+    {
+        // The number must read in front of the brightest weapon: its ground lets at most a quarter of the picture
+        // through and is dark enough that even over white it stays far below the numbers.
+        var table = HudParts.Parse(File.ReadAllText(Path.Combine(RepositoryFiles.Find(Folder), atlas + ".json")));
+        var picture = TestPng.Read(Path.Combine(RepositoryFiles.Find(Folder), table.Image));
+        var part = table["frame_rounds"];
+        var scale = part.Width / Parts["frame_rounds"].Width;
+        var ground = part.Body.Inset(HudLayout.Rim * scale);
+
+        // The corners of the ground belong to the pointed ends of the lance, and near them the silver reaches two pixels
+        // into its top and bottom; between lies what the numbers stand on (that they stay there: HudLayoutTests).
+        var tip = ground.Height / 2;
+        var silver = 2 * scale;
+        for (var y = ground.Y + silver; y < ground.Bottom - silver; y++)
+        {
+            for (var x = ground.X + tip; x < ground.Right - tip; x++)
+            {
+                var at = (((part.Y + y) * picture.Width) + part.X + x) * 4;
+                var alpha = picture.Rgba[at + 3] / 255f;
+                var overWhite = Enumerable.Range(0, 3).Select(c => (picture.Rgba[at + c] * alpha) + (255f * (1f - alpha))).Max();
+                Assert.True(alpha >= 0.75f && overWhite <= 80f, $"{atlas} at {x},{y}: alpha {alpha}, {overWhite} over white");
+            }
+        }
+    }
+
     /// <summary>Gold: red and green clearly above blue, red at least green (brass, not olive, not grey, not red).</summary>
     private static bool IsGold(HudColor color) =>
         color.R >= color.G && color.G - color.B >= 40 && color.R - color.B >= 60;

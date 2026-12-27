@@ -586,8 +586,8 @@ Regel für die Betäubung an einem Gegner, im Spiel seit Issue #778 (abgenommen 
 
 **Munitionszahl (Issue #388, vorläufig – Urteil des Menschen steht aus):**
 
-- **Eine große Zahl statt Ziffern neben den Feldern:** In den Waffenfeldern steht nur noch das Waffenbild. Die Patronen der gewählten Fernwaffe stehen groß (Zahlengröße 2-fach, Versalhöhe 14 px) mittig über der Waffenreihe, daneben klein (1-fach) die Magazingröße: `6 / 7`. Groß und klein stehen auf einer Grundlinie, 3 px auseinander, 6 px über der Verzierung der Waffenfelder.
-- **Ohne eigene Fassung**, mit dem dunklen Textschatten wie „Consecrated“; der Atlas bleibt unverändert. „Consecrated“ steht darüber, wieder 6 px Abstand.
+- **Eine große Zahl statt Ziffern neben den Feldern:** In den Waffenfeldern steht nur noch das Waffenbild. Die Patronen der gewählten Fernwaffe stehen groß (Zahlengröße 2-fach, Versalhöhe 14 px) mittig über der Waffenreihe, daneben klein (1-fach) die Magazingröße: `6 / 7`. Groß und klein stehen auf einer Grundlinie, 3 px auseinander, mittig auf ihrem Grund (nächster Punkt).
+- **Dunkler Grund (Issue #1550, vorläufig – Abnahme des Menschen steht aus):** Ohne Grund ging die Zahl vor hellen Waffen und Ärmeln unter. Sie steht in einer kurzen Lanze (`frame_rounds`, `tools/hud/hud_munition.py`): Zeichnung, Silber, Nieten und Grund des Geldfelds, 74 × 28 statt 126 × 28, mittig über den beiden mittleren Nischen, Unterkante 6 px über den Nischenspitzen. Die Lanze hat für jede Zahl dieselbe Lage und Größe und kommt und geht mit der Zahl. „Consecrated“ steht darüber, 6 px über ihrer Verzierung.
 - **Neutrales Silber, kein Rot.** Die große Zahl in der Hauptfarbe, die Magazingröße in der leiseren Farbe; beim Nachladen wird auch die große Zahl leise. Die Null bleibt durchgestrichen (Schrift „Kapitell“).
 - **Nahkampf:** Solange die Nahkampfwaffe in Gebrauch ist (Aufladen, Schlag, bis sie wieder bereit ist), verschwindet die Zahl.
 - **Vorrat:** Munition ist unbegrenzt (ADR 0008); hinter dem Schrägstrich steht deshalb die Magazingröße, nicht ein Vorrat.

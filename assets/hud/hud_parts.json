@@ -1,7 +1,7 @@
 {
  "image": "hud_parts.png",
  "width": 512,
- "height": 546,
+ "height": 583,
  "designWidth": 854,
  "designHeight": 480,
  "notes": [
@@ -1094,6 +1094,22 @@
    "layoutX": 197,
    "layoutY": 10,
    "source": "tools/hud/hud_boss.py"
+  },
+  {
+   "name": "frame_rounds",
+   "x": 0,
+   "y": 547,
+   "w": 80,
+   "h": 36,
+   "layoutX": 735,
+   "layoutY": 392,
+   "body": [
+    3,
+    5,
+    74,
+    28
+   ],
+   "source": "tools/hud/hud_munition.py"
   }
  ]
 }
