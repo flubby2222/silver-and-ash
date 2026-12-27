@@ -41,6 +41,26 @@ public class LevelTests
     }
 
     [Fact]
+    public void Cells_that_differ_are_found_and_nothing_else_counts()
+    {
+        var level = LevelParser.Parse("#####\n#P..#\n#...#\n#####");
+        var step = Cell.Floor with { FloorHeight = 0.5f };
+
+        Assert.Empty(level.CellsThatDiffer(level.WithProps([new Prop(PropLibrary.Barrel, 5f, 5f)]).WithColumns([new Column(4f, 4f)])));
+        Assert.Equal([(3, 1), (2, 2)], level.CellsThatDiffer(level.WithCells([(2, 2, step), (3, 1, Cell.Wall)])));
+
+        // Outside a level is wall: a further row of floor differs, one of wall does not.
+        Assert.Equal([(1, 4)], level.CellsThatDiffer(LevelParser.Parse("#####\n#P..#\n#...#\n#####\n#.###")));
+        Assert.Equal([(1, 4)], LevelParser.Parse("#####\n#P..#\n#...#\n#####\n#.###").CellsThatDiffer(level));
+        Assert.Empty(level.CellsThatDiffer(LevelParser.Parse("#####\n#P..#\n#...#\n#####\n#####")));
+
+        // The same for a further column.
+        Assert.Equal([(5, 2)], level.CellsThatDiffer(LevelParser.Parse("######\n#P..##\n#...#.\n######")));
+        Assert.Equal([(5, 2)], LevelParser.Parse("######\n#P..##\n#...#.\n######").CellsThatDiffer(level));
+        Assert.Empty(level.CellsThatDiffer(LevelParser.Parse("######\n#P..##\n#...##\n######")));
+    }
+
+    [Fact]
     public void Changing_the_original_array_does_not_change_the_level()
     {
         var cells = new Cell[2, 1];

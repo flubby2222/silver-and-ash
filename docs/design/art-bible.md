@@ -606,8 +606,8 @@ Vorlage ist die angenommene Probe zu Gorms Halle (#1585). Der Level-Shader zeich
 
 **Munitionszahl (Issue #388, vorläufig – Urteil des Menschen steht aus):**
 
-- **Eine große Zahl statt Ziffern neben den Feldern:** In den Waffenfeldern steht nur noch das Waffenbild. Die Patronen der gewählten Fernwaffe stehen groß (Zahlengröße 2-fach, Versalhöhe 14 px) mittig über der Waffenreihe, daneben klein (1-fach) die Magazingröße: `6 / 7`. Groß und klein stehen auf einer Grundlinie, 3 px auseinander, 6 px über der Verzierung der Waffenfelder.
-- **Ohne eigene Fassung**, mit dem dunklen Textschatten wie „Consecrated“; der Atlas bleibt unverändert. „Consecrated“ steht darüber, wieder 6 px Abstand.
+- **Eine große Zahl statt Ziffern neben den Feldern:** In den Waffenfeldern steht nur noch das Waffenbild. Die Patronen der gewählten Fernwaffe stehen groß (Zahlengröße 2-fach, Versalhöhe 14 px) mittig über der Waffenreihe, daneben klein (1-fach) die Magazingröße: `6 / 7`. Groß und klein stehen auf einer Grundlinie, 3 px auseinander, mittig auf ihrem Grund (nächster Punkt).
+- **Dunkler Grund (Issue #1550, vorläufig – Abnahme des Menschen steht aus):** Ohne Grund ging die Zahl vor hellen Waffen und Ärmeln unter. Sie steht in einer kurzen Lanze (`frame_rounds`, `tools/hud/hud_munition.py`): Zeichnung, Silber, Nieten und Grund des Geldfelds, 74 × 28 statt 126 × 28, mittig über den beiden mittleren Nischen, Unterkante 6 px über den Nischenspitzen. Die Lanze hat für jede Zahl dieselbe Lage und Größe und kommt und geht mit der Zahl. „Consecrated“ steht darüber, 6 px über ihrer Verzierung.
 - **Neutrales Silber, kein Rot.** Die große Zahl in der Hauptfarbe, die Magazingröße in der leiseren Farbe; beim Nachladen wird auch die große Zahl leise. Die Null bleibt durchgestrichen (Schrift „Kapitell“).
 - **Nahkampf:** Solange die Nahkampfwaffe in Gebrauch ist (Aufladen, Schlag, bis sie wieder bereit ist), verschwindet die Zahl.
 - **Vorrat:** Munition ist unbegrenzt (ADR 0008); hinter dem Schrägstrich steht deshalb die Magazingröße, nicht ein Vorrat.
@@ -653,7 +653,7 @@ Vorlage ist die angenommene Probe zu Gorms Halle (#1585). Der Level-Shader zeich
 **Doppelter Atlas (Issue #402, Teil 1 von #397):** `assets/hud/hud_parts_x2.*` und `assets/menu/menu_parts_x2.*`, Raster 1708 × 960, Maßstab 2. Er liegt neben dem heutigen Atlas, der unverändert bleibt.
 
 - **Jedes alte Teil hat ein Gegenstück gleichen Namens** an doppelter Lage und in doppelter Größe (`layoutX/Y`, `w`, `h`, `body`, `shapes`, `slice`). Ausnahme nur Zeichen (`icon_*`): gleiche Mitte, mindestens doppelte Größe (Waffen und Gegenstände etwa 15 % größer und heller), mit 3 px Rand gegen Abschneiden.
-- **Neues Teil hinzufügen:** zuerst im heutigen Atlas-Skript, dann das Gegenstück in `tools/hud/hud_atlas_doppelt.py` zeichnen; `python tools/hud/hud_atlas_pruefen.py <Lauf 1> <Lauf 2>` muss ohne Fehler laufen (zwei Läufe bitgleich).
+- **Neues Teil hinzufügen:** Ein eigenes Skript hängt es an beide Atlanten an und nennt sich im Feld `source` (Vorbild `tools/hud/hud_lanze.py`); ein neues Skript wird an einer Stelle eingetragen, in `KETTE` in `tools/hud/hud_atlas_pruefen.py`, dort steht auch die Reihenfolge. `python tools/hud/hud_atlas_pruefen.py` muss ohne Fehler laufen (läuft in den Tests mit). Wer `hud_atlas_doppelt.py` ändert, prüft dazu zwei Läufe: `python tools/hud/hud_atlas_pruefen.py <Lauf 1> <Lauf 2>`.
 - **Schrift ist nicht im Atlas;** das Spiel zeichnet sie. Zeichen bleiben harte Pixel (Regel 20).
 
 **Abgelehnt: B „geglättet“** (Urteil des Menschen, 18.11.2026): Schrift und Zeichen werden weich. Blatt `blatt-b.png` bleibt als abgelehntes Probestück im Ordner.

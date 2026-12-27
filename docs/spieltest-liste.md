@@ -114,6 +114,10 @@ Die Liste ersetzt nichts: Stil-Urteile zu Probestücken stehen weiter in [design
 | 169 | Keule und Peitsche in der geschlossenen Faust, mit eigenen Schlägen, neuer Aufladung der Peitsche und dunkleren Farben (Waffenpalette). *Erst ab der Version nach 0.14.0.* | #1379, #983, #984 | **[Zip nach Fund]** Spiel, Keule oder Peitsche nehmen, schnell und aufgeladen schlagen, auch dicht vor einer Wand | Wirkt die Schnur beim Abwurf zu eckig? Ist der Keulenkopf im Treffer groß genug? | offen | |
 | 170 | Gorms Lebensbalken: Ist er im Kampf gut ablesbar, verdeckt er nichts, und hilft das kurze Nachleuchten nach einem Treffer? *Erst ab der Version nach 0.14.0.* | #1711 | **[Zip]** Bis zu Gorm spielen und ihn treffen | Passt der Balken so? | offen | |
 | 175 | Gruftwächter: In jeder Ebene stehen vor Gorm ein oder zwei. *Erst ab der Version nach 0.14.0.* | #1518 | **[Zip]** Zwei bis drei Ebenen bis zu Gorm spielen. | Kommen sie zu oft vor, sind sie zu zäh, geben sie zu viel Beute? | offen | |
+| 176 | Gruftwächter: Er gibt Treffern nach, auf den Stab gestützt; von vorn nur halb so weit. *Erst ab der Version nach 0.14.0.* | #1686 | **[Zip]** Ihn von vorn, von der Seite und mit der Keule treffen, auch während er ausholt. | Liest sich der Treffer? Ist die Ansage beim Ausholen noch klar? | offen | |
+| 178 | Die Musik springt nicht mehr, wenn nach einem Stückwechsel eine neue Welt beginnt. *Erst ab der Version nach 0.14.0.* | #1717 | **[Entwickler]** `dotnet run --project src/SilverAndAsh.Game`: in den Vorraum vor dem Boss, wieder hinaus, warten, bis die Katakomben-Musik läuft, dann F5 | Läuft die Musik ohne Sprung weiter? | offen | |
+| 179 | Die Munitionszahl steht auf dunklem Grund in einer kurzen Lanze über den Waffenfeldern. *Erst ab der Version nach 0.14.0.* | #1550 | **[Zip nach Fund]** Spiel, Gewehr wählen, schießen, nachladen, einmal zuschlagen | Ist die Zahl gut lesbar? Stört es, dass die Lanze beim Schlag kurz verschwindet? | offen | |
+| 181 | Klang: Der Kerzenständer klingt nach Eisen, wenn Klinge, Kugel oder Wurfmesser ihn treffen. *Erst ab der Version nach 0.14.0.* | #1535 | **[Zip]** ein normaler Lauf; **[Entwickler]** `--level props` | Passt der Eisen-Klang zum Kerzenständer, und ist er neben Waffe und Zerbrechen gleich laut? | offen | |
 | 172 | Nachlade-Anzeige unten rechts: Der Schleier hat die Form des Waffenfelds und eine Silberkante. Siehst du auf einen Blick, wie weit das Nachladen ist und wann die Waffe wieder bereit ist? *Erst ab der Version nach 0.14.0.* | #1712 | **[Zip]** Schießen, R drücken, unten rechts schauen | Erkennst du den Fortschritt im Kampf? | offen | |
 | 173 | Gorms Halle: neue Ausstattung mit Gewölbe, Wandgräbern, Einsturz, Kettenwand, Feuerschalen und Kerzen. Särge, Fässer, große Trümmer und die Konsolen der Schalen sind fest. *Erst ab der Version nach 0.14.0.* | #1585 | **[Zip]** Bis zu Gorm spielen, im Kampf auch an den Wänden entlang; eine Säule zerstören. | Passt die Ausstattung zu den Katakomben? Stört im Kampf etwas (Särge, Fässer, Konsolen)? Wie wirken die hängenden Reste über einer zerstörten Säule? | offen | |
 | 174 | Gorms Halle: Moos, Erde, Ruß und feuchte Flecken auf dem Stein. *Erst ab der Version nach 0.14.0.* | #1545, #1585 | **[Zip]** In Gorms Halle Boden und Wände ansehen, aus der Nähe und beim Gehen. | Passen Menge und Aussehen? Flimmert beim Gehen etwas? | offen | |
@@ -246,11 +250,13 @@ Diese Änderungen stehen im Changelog, haben aber kein Spielgefühl, das ein Spi
 | `--give` bricht in der Release-Version mit Meldung ab | #1177 | Startoption für Entwickler; im Spiel ändert sich nichts |
 | Datensicherung: Abbruch bei Ziel in der Quelle, strengere Bereinigung | #1184 | Werkzeug außerhalb des Spiels |
 | Startoption `--hidden`: Fotos, Clips und Bildzeit ohne sichtbares Fenster, ohne Zugriff auf den Datenordner des Spielers | #1434 | Werkzeug; im Spiel ändert sich nichts |
+| Werkzeuge für Designer: Zwei-Lauf-Vergleich, Blender-Start, Ordner-Prüfung auf offene Modelle | #500 | Werkzeug; im Spiel ändert sich nichts |
 | Werkzeuge räumen ihre Temp-Ordner selbst weg; `tools/leere-temp-ordner.ps1` zählt die leeren | #1442 | Werkzeug; im Spiel ändert sich nichts |
 | Leiche eines Ghuls am Bosstor liegt neben dem Stein statt darin | #1501 | Im heutigen Spiel nicht erreichbar: Am Bosstor stehen keine Ghule. Vorsorge für die Props (#1007) |
 | Feste Lichtquellen für Fackeln, Kerzen und Kamin (Grundlage) | #1409 | Im Spiel ist noch keine eingetragen; zu sehen ist es erst mit #855, #1446 und #1542 |
 | Prüfung der Platte C: mit Sperre unter 10 GB; Temp-Dateien liegen im Arbeitsordner | #1596, #1563 | Werkzeug; im Spiel ändert sich nichts |
 | Alte Arbeitskopien finden; entfernen nur mit Freigabe des Menschen; Warnung unter 50 GB auf D: | #1703 | Werkzeug; im Spiel ändert sich nichts |
+| PR-Werkzeuge: Nachziehen, Einmischen, Eintragen | #1724 | Werkzeug; im Spiel ändert sich nichts |
 
 ## Erledigt
 

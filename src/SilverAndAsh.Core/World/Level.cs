@@ -132,6 +132,32 @@ public sealed class Level
     public Cell this[int x, int z] => IsInside(x, z) ? _cells[x, z] : Cell.Wall;
 
     /// <summary>
+    /// The cells that are not the same in <paramref name="other"/>, row by row (outside a level is wall). None if only
+    /// something else has changed, a prop or a column that is gone: then whatever is made of the cells alone still holds.
+    /// </summary>
+    public IEnumerable<(int X, int Z)> CellsThatDiffer(Level other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return Differing();
+
+        // Plain loops: a fight asks this for every prop that breaks, and a level has thousands of cells.
+        IEnumerable<(int X, int Z)> Differing()
+        {
+            var (width, depth) = (Math.Max(Width, other.Width), Math.Max(Depth, other.Depth));
+            for (var z = 0; z < depth; z++)
+            {
+                for (var x = 0; x < width; x++)
+                {
+                    if (this[x, z] != other[x, z])
+                    {
+                        yield return (x, z);
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>
     /// A copy of this level with some cells replaced - start and figures stay. Levels never change themselves,
     /// so a world that opens a door gets a new level instead.
     /// </summary>
@@ -334,11 +360,12 @@ public sealed class Level
     /// <summary>The column whose circle holds <paramref name="point"/> (any height), or null.</summary>
     public Column? ColumnAt(Vector3 point)
     {
-        foreach (var column in Columns)
+        // By index: foreach over the interface would make a new enumerator each time (issue #661).
+        for (var i = 0; i < Columns.Count; i++)
         {
-            if (column.Contains(point))
+            if (Columns[i].Contains(point))
             {
-                return column;
+                return Columns[i];
             }
         }
 

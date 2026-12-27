@@ -199,6 +199,14 @@ public sealed record PropDamaged(
 public sealed record PropBroken(
     int PropId, int PlayerId, World.Prop Prop, Vector3 Spot, Vector3 Direction, WeaponKind Weapon) : GameEvent;
 
+/// <summary>
+/// A weapon of player <paramref name="PlayerId"/> met prop <paramref name="PropId"/>, which never breaks (stone and iron,
+/// issue #1535), at <paramref name="Spot"/>, along <paramref name="Direction"/>. Nothing about the prop changes: the
+/// event is there to be heard. A shot or a knife reports its usual impact as well.
+/// </summary>
+public sealed record PropStruck(
+    int PropId, int PlayerId, World.Prop Prop, Vector3 Spot, Vector3 Direction, WeaponKind Weapon) : GameEvent;
+
 /// <summary>What carried prop <paramref name="PropId"/> broke: it starts to fall as <paramref name="Fall"/> says (issue #1443).</summary>
 public sealed record PropFalling(int PropId, PropFall Fall) : GameEvent;
 

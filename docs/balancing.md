@@ -1583,6 +1583,8 @@ Das Spiel startet **immer**. Was nicht passt, landet als Warnung im Log (`%LOCAL
 
 Die Standardwerte stehen an **zwei** Stellen: in `Balance.cs` (gilt, wenn ein Wert in der Datei fehlt, und für die Tests) und in `assets/balance.json`. Ein Test prüft, dass beide gleich sind – ändert man nur eine, wird er rot. Also immer beide zusammen ändern.
 
+**`boons.health` und der Lebensbalken:** Kein HUD-Bild muss dafür neu erzeugt werden. Ein Strich steht für 25 Leben (`LifeBar.HealthPerTick`, keine Balancing-Zahl), die Nieten setzt das Spiel selbst unter die Striche; ein anderer Schritt ändert nur, wie weit der Balken je Segen wächst (#489).
+
 ## Gruftwächter: Lichtring (#1332, vorläufig)
 
 Zweiter Angriff des Gruftwächters: Er stößt den Stab auf den Boden und lässt einen Ring ausgehen, der Spielern schadet und andere Gegner heilt. Alle Werte stehen unter `cryptWarden` und sind Startwerte bis zum Spieltest.
