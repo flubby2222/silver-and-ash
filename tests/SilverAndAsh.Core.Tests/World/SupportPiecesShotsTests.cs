@@ -17,8 +17,8 @@ public class SupportPiecesShotsTests
     // What was asked for: a mark lies at most this far from the drawn stone, in metres.
     private const float Allowed = 0.03f;
 
-    // A ray goes in steps of this length: what it crosses for less than that it may miss, as with every other solid.
-    private const float Thin = Raycast.StepLength;
+    // Near the stone a ray goes in steps of this length: what it crosses for less than that it may miss, as at a portal.
+    private const float Thin = Raycast.PortalStepLength;
 
     private static readonly RoomTemplate[] Templates =
         [.. ((string[])["pillars-60", "pillars-80"]).Select(room => RoomPreview.Load(RepositoryFiles.Find($"tests/rooms/combat/{room}.txt")))];
@@ -51,15 +51,15 @@ public class SupportPiecesShotsTests
                     continue;
                 }
 
-                if (drawn.Cast(from + (along * (first.Distance + 0.001f)), along, Thin) is not null)
-                {
-                    thin++;
-                    continue;
-                }
-
                 if (hit is { } wall && wall.Distance < first.Distance && IsAtWall(model, wall.Point))
                 {
                     continue; // Slanting along the wall a corbel hangs on: the wall comes first, right beside the stone.
+                }
+
+                if (LeavesWithin(Thin, model, from + (along * first.Distance), along))
+                {
+                    thin++;
+                    continue;
                 }
 
                 hits++;
@@ -70,7 +70,7 @@ public class SupportPiecesShotsTests
                 Assert.True(Vector3.Dot(hit.Value.Normal, along) < 0.01f, $"{model.Model}: the stone at {hit.Value.Point} looks to {hit.Value.Normal}, away from the shot.");
             }
 
-            Assert.True(hits > 400 && thin < hits / 5, $"{model.Model}: {hits} shots on the stone, {thin} through a thin edge.");
+            Assert.True(hits > 400 && thin < hits / 20, $"{model.Model}: {hits} shots on the stone, {thin} through a thin edge.");
         }
     }
 
@@ -213,6 +213,21 @@ public class SupportPiecesShotsTests
 
     private static bool IsOn(FittedModel model, Vector3 point) =>
         Matrix4x4.Invert(model.Placement, out var toModel) && model.Body!.Stone!.DistanceTo(Vector3.Transform(point, toModel)) <= Allowed;
+
+    // True if the ray is out of the stone again so soon after it came in: it only grazes an edge.
+    private static bool LeavesWithin(float metres, FittedModel model, Vector3 entry, Vector3 along)
+    {
+        Assert.True(Matrix4x4.Invert(model.Placement, out var toModel));
+        for (var further = 0.001f; further <= metres; further += 0.001f)
+        {
+            if (!model.Body!.Stone!.Contains(Vector3.Transform(entry + (along * further), toModel)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     // On the wall behind a corbel, whose model begins at that wall.
     private static bool IsAtWall(FittedModel model, Vector3 point) =>

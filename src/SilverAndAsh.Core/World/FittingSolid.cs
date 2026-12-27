@@ -94,17 +94,29 @@ public sealed record FittingSolid : ILevelSolid
     /// <inheritdoc/>
     public float BottomOver(Vector3 position, float radius, float height) => Shape.BottomOver(position, radius, height);
 
-    /// <summary>Around the body and all of the drawn stone: rubble and cornices reach farther out.</summary>
+    /// <summary>Around the body and all of the drawn stone, whose rubble and cornices reach farther out, with the last step of a ray before it.</summary>
     public GroundBox? Extent { get; }
 
-    /// <inheritdoc/>
-    public bool HasThinEdgesNear(Vector3 point, float distance) => Solid.HasThinEdgesNear(point, distance);
+    /// <summary>True near the drawn stone: the splinters of a broken pillar are thinner than a ray's step.</summary>
+    public bool HasThinEdgesNear(Vector3 point, float distance)
+    {
+        if (_stone is null)
+        {
+            return Solid.HasThinEdgesNear(point, distance);
+        }
 
-    // The box on the ground that holds the body and the four corners of the stone's own box, wherever the model is turned.
+        // Not outside of Extent, as ILevelSolid.Extent asks for.
+        var near = Vector3.Transform(point, _toStone);
+        var reach = MathF.Min(distance, Raycast.StepLength);
+        return Vector3.Clamp(near, _stone.Min - new Vector3(reach), _stone.Max + new Vector3(reach)) == near;
+    }
+
+    // The box on the ground that holds the body and the four corners of the box HasThinEdgesNear asks, wherever the model is turned.
     private static GroundBox Around(GroundBox body, DrawnStone stone, Matrix4x4 placement)
     {
         var (min, max) = (body.Min, body.Max);
-        foreach (var (x, z) in ((float, float)[])[(stone.Min.X, stone.Min.Z), (stone.Min.X, stone.Max.Z), (stone.Max.X, stone.Min.Z), (stone.Max.X, stone.Max.Z)])
+        var (low, high) = (stone.Min - new Vector3(Raycast.StepLength), stone.Max + new Vector3(Raycast.StepLength));
+        foreach (var (x, z) in ((float, float)[])[(low.X, low.Z), (low.X, high.Z), (high.X, low.Z), (high.X, high.Z)])
         {
             var corner = Vector3.Transform(new Vector3(x, 0f, z), placement);
             min = Vector2.Min(min, new Vector2(corner.X, corner.Z));

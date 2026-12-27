@@ -99,6 +99,30 @@ public class DrawnStoneTests
     }
 
     [Fact]
+    public void A_ray_goes_in_short_steps_near_the_stone_and_nowhere_outside_the_extent()
+    {
+        var stone = Stone((new Vector3(0f, 0f, -0.01f), new Vector3(1f, 1f, 0.01f)));
+        var body = new FittedBody(new Vector2(-0.2f), new Vector2(0.2f), 0f, 1f, IsRound: false);
+        var splinter = new FittedModel("splinter", new Vector3(5f, 0f, 5f), 40f, FittedModelKind.Stone, body with { Stone = stone });
+        var solid = FittingSolid.Of(splinter)!;
+        bool IsNear(float x, float y, float z) => solid.HasThinEdgesNear(Vector3.Transform(new Vector3(x, y, z), splinter.Placement), 0.1f);
+
+        Assert.True(IsNear(0.5f, 0.5f, 0.1f) && IsNear(1.09f, 1.09f, -0.1f));
+        Assert.False(IsNear(0.5f, 0.5f, 0.12f) || IsNear(1.11f, 0.5f, 0f) || IsNear(0.5f, 1.11f, 0f));
+        Assert.False(FittingSolid.Of(splinter with { Body = body })!.HasThinEdgesNear(splinter.Position, 0.1f));
+
+        var extent = solid.Extent!.Value;
+        for (var x = 3f; x < 7f; x += 0.05f)
+        {
+            for (var z = 3f; z < 7f; z += 0.05f)
+            {
+                var isInside = x >= extent.Min.X && x <= extent.Max.X && z >= extent.Min.Y && z <= extent.Max.Y;
+                Assert.True(isInside || !solid.HasThinEdgesNear(new Vector3(x, 0.5f, z), 0.1f), $"Near at {x}, {z}, outside of its extent.");
+            }
+        }
+    }
+
+    [Fact]
     public void A_stone_without_a_triangle_is_refused()
     {
         Assert.Throws<ArgumentException>(() => new DrawnStone([Vector3.Zero], []));
