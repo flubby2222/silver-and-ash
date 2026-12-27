@@ -495,3 +495,6 @@ tmp/
 
 # Abnahmen des Menschen fuer Design (.claude/hooks/design-abnahme.ps1, Issue #1658)
 .claude/design-abnahmen.jsonl
+
+# Freigaben des Menschen zum Entfernen von Arbeitskopien (tools/loesch-sperre.ps1, Issue #1703)
+.claude/loesch-freigaben.jsonl

@@ -16,6 +16,53 @@ public class HudPartsPictureTests
     private static readonly (int Width, int Height, byte[] Rgba) Picture =
         TestPng.Read(Path.Combine(RepositoryFiles.Find(Folder), Parts.Image));
 
+    /// <summary>
+    /// The game sets the rivets along these two lances itself (issues #1058, #1711), where the tick marks are, and cuts
+    /// the lances from the right. So behind the left tip, from <paramref name="straightFrom"/> on (design columns),
+    /// every column has to look the same: a rivet baked into the frame would stand at a spacing that nothing keeps in step
+    /// with the tick marks (issue #489).
+    /// </summary>
+    [Theory]
+    [InlineData("frame_life", 16)]
+    [InlineData("frame_boss", 24)]
+    public void The_lances_the_game_rivets_itself_carry_no_baked_rivet(string name, int straightFrom)
+    {
+        foreach (var (table, factor) in new[] { ("hud_parts.json", 1), ("hud_parts_x2.json", 2) })
+        {
+            var parts = HudParts.Parse(File.ReadAllText(Path.Combine(RepositoryFiles.Find(Folder), table)));
+            var (width, _, rgba) = TestPng.Read(Path.Combine(RepositoryFiles.Find(Folder), parts.Image));
+            var part = parts[name];
+            var from = straightFrom * factor;
+
+            Assert.Contains(Enumerable.Range(part.Y, part.Height), y => rgba[(((y * width) + part.X + from) * 4) + 3] > 0);
+            Assert.Null(FirstUnevenColumn(rgba, width, part, from));
+
+            // The other side of the check: one dot baked into the middle of the lance is found.
+            var baked = (byte[])rgba.Clone();
+            var column = part.Width / 2;
+            baked[((((part.Y + (part.Height / 2)) * width) + part.X + column) * 4) + 3] ^= 0xFF;
+            Assert.Equal(column, FirstUnevenColumn(baked, width, part, from));
+        }
+    }
+
+    /// <summary>The first column of <paramref name="part"/> right of <paramref name="from"/> that differs from it.</summary>
+    private static int? FirstUnevenColumn(byte[] rgba, int width, HudPart part, int from)
+    {
+        for (var x = from + 1; x < part.Width; x++)
+        {
+            for (var y = part.Y; y < part.Y + part.Height; y++)
+            {
+                var row = y * width;
+                if (rgba.AsSpan((row + part.X + x) * 4, 4).SequenceEqual(rgba.AsSpan((row + part.X + from) * 4, 4)) is false)
+                {
+                    return x;
+                }
+            }
+        }
+
+        return null;
+    }
+
     [Fact]
     public void The_experience_fill_is_gold_like_the_level_up_hint()
     {
