@@ -175,6 +175,10 @@ else:
         '.claude/hooks/design-abnahme.ps1', '.claude/hooks/guard-shell.ps1', '.claude/hooks/guard-edit.ps1') {
         Put $file ([IO.File]::ReadAllText((Join-Path $repo $file)))
     }
+    # The gate asks Windows for the user folder, not USERPROFILE (#1703): only the copy of the library looks elsewhere.
+    $library = Join-Path $main 'tools/design-sperre.lib.ps1'
+    $realLibrary = [IO.File]::ReadAllText($library)
+    [IO.File]::AppendAllText($library, "`nfunction Get-UserFolder { return '$(Join-Path $work 'home')' }`n", $utf8)
     Put '.gitignore' "tmp/`n.claude/design-abnahmen.jsonl`n"
     $view = 1..30 | ForEach-Object { "view line $_" }
     Put 'src/SilverAndAsh.Game/Rendering/View.cs' (($view -join "`n") + "`n")
@@ -207,6 +211,12 @@ else:
     $r = Run-Gate 10
     Check 'asset with approval: open' ($r.Code -eq 0 -and $r.Text -match 'abgenommen') $r
     Check 'asking alone sets no status' ((Get-DesignStatus 'blade') -eq 0)
+    # USERPROFILE points to the invented transcript with this approval; the unchanged library does not look there.
+    $testLibrary = [IO.File]::ReadAllText($library)
+    [IO.File]::WriteAllText($library, $realLibrary, $utf8)
+    $r = Run-Gate 10
+    Check 'a transcript under another USERPROFILE approves nothing' ($r.Code -eq 1 -and $env:USERPROFILE -eq (Join-Path $work 'home')) $r
+    [IO.File]::WriteAllText($library, $testLibrary, $utf8)
     G worktree add -q --detach $tree main
     $r = Run-Gate 10 -from $tree
     Check 'a worktree reads the same approval' ($r.Code -eq 0) $r
