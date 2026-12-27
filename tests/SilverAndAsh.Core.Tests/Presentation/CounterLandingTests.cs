@@ -108,11 +108,59 @@ public class CounterLandingTests
     }
 
     [Theory]
-    [InlineData(CounterCamera.ZoomIn, CounterZoom.In)]
-    [InlineData(CounterCamera.ZoomOut, CounterZoom.Out)]
-    public void The_zoom_jumps_with_the_landing_and_eases_back_to_nothing(CounterCamera camera, float peak)
+    [InlineData(WeaponKind.Club)]
+    [InlineData(WeaponKind.Whip)]
+    public void Only_the_countered_one_of_two_struck_in_one_swing_waits_for_the_weapon(WeaponKind weapon)
     {
-        var zoom = new CounterZoom(0, camera);
+        var balance = Balance.Default with { Ghoul = Balance.Default.Ghoul with { MaxHealth = 100_000 } };
+        var world = new GameWorld(LevelParser.Parse("P.....\nG.....\n......\n.....G"), 1, balance);
+        world.Player.EquipMelee(weapon);
+        var (countered, other) = (world.Ghouls[0], world.Ghouls[1]);
+        var (corner, ahead) = (other.Position, world.Player.Position + new Vector3(0f, 1f, 5f));
+
+        // The other one is kept in its corner, where it announces nothing, until the first draws back before the player.
+        var held = 0;
+        while (world.Player.MeleeCharge.Fraction < 1f || countered.CounterWindow is not { IsOpen: true, Progress: > 0.3f })
+        {
+            other.PlaceAt(corner);
+            PhotoStudio.Face(world.Player, ahead);
+            world.Tick(PlayerInput.None with { Melee = true });
+            Assert.True(++held < 3600, "The window never opened with a full charge.");
+        }
+
+        countered.PlaceAt(world.Player.Position + new Vector3(-0.5f, 0f, 1.8f));
+        other.PlaceAt(world.Player.Position + new Vector3(0.5f, 0f, 1.8f));
+        Assert.False(other.CounterWindow.IsOpen);
+
+        // The swing: both take the hit in this tick, one of them is countered. The picture reads along as the game's does.
+        var blows = new HeldBlows(world.Player.Id);
+        var toImpact = HitStop.SecondsToImpact(weapon, world.Player.MeleeCooldown.DurationTicks * Frame);
+        var (hits, shown, heard, landed) = (new List<(int, int)>(), new List<(int, int)>(), new List<(int, int)>(), new List<(int, int)>());
+        for (var tick = 0; tick < 30; tick++)
+        {
+            world.Tick(PlayerInput.None);
+            blows.Read(world, toImpact);
+            hits.AddRange(world.Events.OfType<GhoulHit>().Select(hit => (tick, hit.GhoulId)));
+            landed.AddRange(world.Events.OfType<CounterLanded>().Select(landing => (tick, landing.TargetId)));
+            shown.AddRange(blows.Shown.OfType<GhoulHit>().Select(hit => (tick, hit.GhoulId)));
+            heard.AddRange(blows.Heard.OfType<GhoulHit>().Select(hit => (tick, hit.GhoulId)));
+            Assert.All(world.Events.OfType<TargetHitBy>(), hit => Assert.Equal(hit.TargetId == countered.Id, blows.Waits(hit)));
+            Assert.All(world.Events.OfType<EnemyCountered>(), counter => Assert.Equal(countered.Id, counter.TargetId));
+        }
+
+        Assert.Equal([(0, countered.Id), (0, other.Id)], hits.Order());
+        var arrives = Assert.Single(landed);
+        Assert.Equal((SwingTiming.TicksToImpact(toImpact), countered.Id), arrives);
+        Assert.Equal([(0, other.Id), arrives], shown);
+        Assert.Equal(shown, heard);
+    }
+
+    [Fact]
+    public void The_zoom_jumps_with_the_landing_and_eases_back_to_nothing()
+    {
+        // The player chose "2 Zoom hinein", 12 % (issue #1087); the shake and the zoom out are in design/archiv/code/konter-kamera-1087.
+        const float peak = 1.12f;
+        var zoom = new CounterZoom(0);
         zoom.Step(Frame);
         Assert.Equal(1f, zoom.Magnification);
 
@@ -140,32 +188,20 @@ public class CounterLandingTests
     [Fact]
     public void The_setting_camera_shake_scales_the_zoom_and_0_leaves_the_picture_as_it_is()
     {
-        Assert.Equal(70f, CameraShake.Zoom(0f, 70f, CounterZoom.In));
+        Assert.Equal(70f, CameraShake.Zoom(0f, 70f, CounterZoom.Peak));
         Assert.Equal(70f, CameraShake.Zoom(1f, 70f, 1f));
-        var (full, half) = (CameraShake.Zoom(1f, 70f, CounterZoom.In), CameraShake.Zoom(0.5f, 70f, CounterZoom.In));
+        var (full, half) = (CameraShake.Zoom(1f, 70f, CounterZoom.Peak), CameraShake.Zoom(0.5f, 70f, CounterZoom.Peak));
         Assert.True(full < half && half < 70f);
-        Assert.Equal(CounterZoom.In, MathF.Tan(35f * MathF.PI / 180f) / MathF.Tan(full * MathF.PI / 360f), 0.0001f);
-        Assert.True(CameraShake.Zoom(1f, 70f, CounterZoom.Out) > 70f);
+        Assert.Equal(CounterZoom.Peak, MathF.Tan(35f * MathF.PI / 180f) / MathF.Tan(full * MathF.PI / 360f), 0.0001f);
     }
 
     [Fact]
-    public void Only_the_chosen_shake_answers_a_counter_and_it_is_stronger_than_that_of_a_heavy_hit()
+    public void A_counter_adds_no_shake_of_its_own_to_that_of_the_hit()
     {
-        float Peak(bool counters, GameEvent gameEvent)
-        {
-            var shake = new HitShake(0, Balance.Default.HitShake) { ShakesOnCounters = counters };
-            shake.OnEvent(gameEvent);
-            return Enumerable.Range(0, 40).Max(_ =>
-            {
-                shake.Step(Frame);
-                return shake.Offset(1f).Length();
-            });
-        }
+        var shake = new HitShake(0, Balance.Default.HitShake);
+        shake.OnEvent(new CounterLanded(5, 0, WeaponKind.Club, Vector3.Zero, Vector3.UnitX));
 
-        var landed = new CounterLanded(5, 0, WeaponKind.Club, Vector3.Zero, Vector3.UnitX);
-        Assert.Equal(0f, Peak(false, landed));
-        Assert.Equal(0f, Peak(true, landed with { PlayerId = 1 }));
-        Assert.True(Peak(true, landed) > 1.6f * Peak(false, new TargetHitBy(5, 0, Weapon.Club)));
+        Assert.False(shake.IsActive);
     }
 
     [Fact]

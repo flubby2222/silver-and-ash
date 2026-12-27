@@ -17,6 +17,9 @@ internal static class CounterScenes
     // attack, so that the blade also arrives in the picture before the star flashes.
     private const int Reaction = 8;
 
+    // So much health that no blow of a scene kills.
+    private const int Tough = 100_000;
+
     public static IEnumerable<MotionScene> Clips() =>
     [
         new("counter-ghoul", "The silver blade against a ghoul: a charged blow too early, then one on the star - it breaks the blow off and hurls the ghoul back (issue #1087).",
@@ -33,14 +36,24 @@ internal static class CounterScenes
             studio => Far(studio, lit: true)),
         new("counter-star-far-dark", "The same without candles, by the lantern alone.",
             studio => Far(studio, lit: false)),
-        new("counter-camera-1-shake", "One counter with the blade against a ghoul 2 m away, every tick a picture: the camera shakes.",
-            studio => Answer(studio, CounterCamera.Shake), FrameEvery: 1),
-        new("counter-camera-2-zoom-in", "The same blow: the camera zooms in.",
-            studio => Answer(studio, CounterCamera.ZoomIn), FrameEvery: 1),
-        new("counter-camera-3-zoom-out", "The same blow: the camera zooms out.",
-            studio => Answer(studio, CounterCamera.ZoomOut), FrameEvery: 1),
-        new("counter-camera-0-none", "The same blow without an answer of the camera, for comparing.",
-            studio => Answer(studio, CounterCamera.None), FrameEvery: 1),
+        new("counter-blade", "One counter with the blade against a ghoul, every tick a picture; the player looks on: flash, impact, zoom, flight.",
+            studio => Blow(studio, WeaponKind.SilverBlade), FrameEvery: 1),
+        new("counter-axe", "The same with the hunter's axe.",
+            studio => Blow(studio, WeaponKind.HuntersAxe), FrameEvery: 1),
+        new("counter-club", "The same with the club.",
+            studio => Blow(studio, WeaponKind.Club), FrameEvery: 1),
+        new("counter-whip", "The same with the whip, which then pulls the ghoul in.",
+            studio => Blow(studio, WeaponKind.Whip), FrameEvery: 1),
+        new("counter-blade-strong-ghoul", "The same with the blade against the strong ghoul.",
+            studio => Blow(studio, WeaponKind.SilverBlade, 'V'), FrameEvery: 1),
+        new("counter-kill-axe", "The axe counters a ghoul and kills it with the same blow; the ghoul has the health of the game.",
+            studio => Blow(studio, WeaponKind.HuntersAxe, kills: true), FrameEvery: 1),
+        new("counter-kill-blade", "The same with the blade, against a ghoul that is nearly dead.",
+            studio => Blow(studio, WeaponKind.SilverBlade, kills: true), FrameEvery: 1),
+        new("counter-kill-whip", "The same with the whip.",
+            studio => Blow(studio, WeaponKind.Whip, kills: true), FrameEvery: 1),
+        new("counter-kill-bat", "The same against a nearly dead bat about to spit: it is hit in the air and only falls once the whip arrives.",
+            studio => Fight(studio, WeaponKind.Whip, 'B', 3, 170, 1, looksOn: true, health: 1), FrameEvery: 1),
         new("counter-eyes-2m", "A ghoul 2 m away draws back and its eyes flash, every tick a picture; nobody strikes.",
             studio => Eyes(studio, 'G', 1, 34), FrameEvery: 1),
         new("counter-eyes-4m", "The same from 4 m.",
@@ -53,11 +66,15 @@ internal static class CounterScenes
             studio => Eyes(studio, 'W', 2, 64), FrameEvery: 1),
         new("counter-eyes-bat", "The eyes of a bat from 4 m before it spits.",
             studio => Eyes(studio, 'B', 2, 160), FrameEvery: 1),
+        new("counter-eyes-crossbow-skeleton", "The sockets of the crossbow skeleton from 6 m, just before it shoots (issue #334).",
+            studio => Eyes(studio, 'S', 3, 110), FrameEvery: 1),
+        new("counter-whip-crossbow-skeleton", "The whip counters the crossbow skeleton from 6 m: it breaks the shot off, is hurled a little and then pulled in.",
+            studio => Fight(studio, WeaponKind.Whip, 'S', 3, 260, 1), FrameEvery: 1),
     ];
 
-    private static PhotoSetup Fight(PhotoStudio studio, WeaponKind weapon, char kind, int cells, int ticks, int blows, int depth = 12, bool looksOn = false)
+    private static PhotoSetup Fight(PhotoStudio studio, WeaponKind weapon, char kind, int cells, int ticks, int blows, int depth = 12, bool looksOn = false, int health = Tough)
     {
-        var world = Hall(studio.Balance, kind, [(4, 2 + cells)], depth, lit: true);
+        var world = Hall(studio.Balance, kind, [(4, 2 + cells)], depth, lit: true, health);
         world.Player.EquipMelee(weapon);
         var enemy = world.Enemies.Single();
         var full = SimulationClock.SecondsToTicks(world.Balance.Melee(weapon).ChargeTime) + 1;
@@ -84,8 +101,11 @@ internal static class CounterScenes
     }
 
     // After the blow the player looks on without following the enemy: what moves then is the camera's answer alone.
-    private static PhotoSetup Answer(PhotoStudio studio, CounterCamera camera) =>
-        Fight(studio, WeaponKind.SilverBlade, 'G', 5, 185, 1, looksOn: true) with { CounterCamera = camera };
+    private static PhotoSetup Blow(PhotoStudio studio, WeaponKind weapon, char kind = 'G', bool kills = false)
+    {
+        var health = !kills ? Tough : weapon == WeaponKind.HuntersAxe ? studio.Balance.Ghoul.MaxHealth : 1;
+        return Fight(studio, weapon, kind, 5, 215, 1, looksOn: true, health: health);
+    }
 
     // One enemy so many cells away that stands where it is and announces its attack from there at once; the ticks reach just past the window.
     private static PhotoSetup Eyes(PhotoStudio studio, char kind, int cells, int ticks)
@@ -129,6 +149,7 @@ internal static class CounterScenes
         Ghoul ghoul => ghoul.IsAnnouncingBlow,
         Bat bat => bat.SpitWindUpProgress > 0f,
         CryptWarden warden => warden.IsAnnouncingBlow || warden.IsAnnouncingRing,
+        CrossbowSkeleton skeleton => skeleton.State == CrossbowSkeletonState.Announcing,
         _ => false,
     };
 
@@ -136,19 +157,20 @@ internal static class CounterScenes
         PhotoStudio.Face(world.Player, enemy.Body.Position + new Vector3(0f, enemy.Body.Height * 0.55f, 0f));
 
     // A hall 7 cells wide and depth cells long inside its walls, the player at one end, with or without candle stands along it.
-    private static GameWorld Hall(Balance balance, char kind, (int X, int Z)[] at, int depth, bool lit)
+    private static GameWorld Hall(Balance balance, char kind, (int X, int Z)[] at, int depth, bool lit, int health = Tough)
     {
         var chance = kind == 'V' ? 1f : 0f;
         balance = balance with
         {
-            Ghoul = balance.Ghoul with { MaxHealth = 100_000 },
-            Bat = balance.Bat with { MaxHealth = 100_000 },
-            CryptWarden = balance.CryptWarden with { MaxHealth = 100_000, RingTriggerRange = 0.01f },
+            Ghoul = balance.Ghoul with { MaxHealth = health },
+            Bat = balance.Bat with { MaxHealth = health },
+            CryptWarden = balance.CryptWarden with { MaxHealth = health, RingTriggerRange = 0.01f },
+            CrossbowSkeleton = balance.CrossbowSkeleton with { MaxHealth = health },
             Variants = balance.Variants with { Ghoul = balance.Variants.Ghoul with { MinDistance = 0, Chance = chance, ChancePerStep = 0f, MaxChance = chance } },
         };
         var map = string.Join('\n', Enumerable.Range(0, depth).Select(z => string.Concat(Enumerable.Range(0, 9).Select(
             x => x is 0 or 8 || z == 0 || z == depth - 1 ? '#' : x == 4 && z == 2 ? 'P' : '.'))));
-        var level = LevelParser.Parse(map).WithEnemies(kind is 'G' or 'V' ? at : [], kind == 'B' ? at : [], null, kind == 'W' ? at : []);
+        var level = LevelParser.Parse(map).WithEnemies(kind is 'G' or 'V' ? at : [], kind == 'B' ? at : [], null, kind == 'W' ? at : [], kind == 'S' ? at : []);
         if (lit)
         {
             level = level.WithLights(

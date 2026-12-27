@@ -186,7 +186,11 @@ public sealed class CounterSparks
         var away = new Vector2(landed.Point.X - eye.X, landed.Point.Z - eye.Z).Length();
         var flat = MathF.Max(0.1f, new Vector2(forward.X, forward.Z).Length());
         var height = eye.Y + (forward.Y / flat * away);
-        return landed.Point with { Y = Math.Clamp(height, body.Position.Y + (body.Height * 0.25f), body.Position.Y + (body.Height * 0.9f)) };
+
+        // A bat the counter killed falls by the rules already, while the picture still shows it where it was struck. The point tells how
+        // high its body was: Core puts it at the height of the eyes, or at the nearer end of the body.
+        var feet = eye.Y < landed.Point.Y ? landed.Point.Y : MathF.Max(body.Position.Y, landed.Point.Y - body.Height);
+        return landed.Point with { Y = Math.Clamp(height, feet + (body.Height * 0.25f), feet + (body.Height * 0.9f)) };
     }
 
     private static int TickOf(Impact impact) => (int)((impact.Age * SimulationClock.TicksPerSecond) + 0.001f);
