@@ -134,6 +134,62 @@ Seit #1514 umkreist der Bot `fight` sein Ziel, weicht angesagten Angriffen und G
 
 **Beim Deuten:** Der Bot reagiert ohne Verzögerung und kennt Reichweiten und Zeiten genau. Seine Siegquote ist damit keine untere Schranke mehr für das, was ein Mensch schafft; sie zeigt, was mit sauberem Ausweichen möglich ist. Er hält Ghule auch dadurch auf Abstand, dass er schneller ist als sie (6 gegen 5 m/s).
 
+### Zwischenschritt – 27.12.2026 (#1403, Angriffe versetzt, vorläufig)
+
+**Anlass:** Urteil des Menschen: „Goule sollten nicht gleichzeitig zuschlagen, Fledermäuse nicht gleichzeitig spukken können. Es sollte grade so genug zeit zum ausweichen zwischen angriffen geben (gemessen an durchschnittlicher reaktionszeit und input lag)“. Gemessen wird deshalb zwischen den *Treffern* beim Spieler, nicht zwischen den Ansagen: Die Ansagen sind verschieden lang, und die Spucke fliegt.
+
+| Wert (neu) | Stand | Begründung |
+|---|---|---|
+| `attackTurns.gap` | 0,45 s | mindestens so viel Zeit zwischen zwei Treffern: 0,25 s Reaktion, etwa 0,1 s Bildschirm und Maus, der Rest für den Schritt zur Seite |
+| `attackTurns.viewHalfAngle` | 60° | gilt als gesehen; das Breitbild zeigt 51° zu jeder Seite, ein naher Ghul ragt von 60° noch hinein |
+| `attackTurns.behindDelay` | 0,6 s | so viel länger wartet ein Gegner außerhalb der Sicht vor jedem Angriff: Ein Ghul schlägt dann alle 1,7 s statt alle 1,1 s |
+| `attackTurns.waitPace` | 0,3 | Anteil seiner Geschwindigkeit, mit dem ein wartender Gegner am Boden um den Spieler schleicht, damit er nicht erstarrt wirkt |
+
+Kein vorhandener Wert ist geändert. Gorm nimmt nicht teil; er kämpft allein. „Aus“ ist unten derselbe Code mit `gap` und `behindDelay` 0.
+
+**Stehender Spieler** (`dotnet run tools/attack-spacing.cs`, 5 Seeds zu 60 s, der Spieler weicht nicht aus und stirbt nicht; G Ghul, B Fledermaus, W Gruftwächter). Abstand zwischen zwei Treffern: kleinster / mittlerer / Anteil unter 0,45 s. Übrige Spalten: mittlerer / längster Wert.
+
+| Gegner | Abstand aus | Abstand an | Treffer je s, aus → an | s zwischen zwei Angriffen desselben Gegners, an | Wartezeit Ghul, an | Wartezeit Fledermaus, an |
+|---|---|---|---|---|---|---|
+| GG | 0,33 / 0,55 / 50 % | 0,45 / 0,55 / 0 % | 1,8 → 1,8 | 1,10 / 1,10 | 0,00 / 0,13 s | – |
+| GGG | 0,00 / 0,36 / 67 % | 0,45 / 0,52 / 0 % | 2,7 → 1,9 | 1,58 / 2,15 | 0,47 / 1,05 s | – |
+| GGGGG | 0,00 / 0,22 / 80 % | 0,45 / 0,45 / 0 % | 4,5 → 2,2 | 2,25 / 2,25 | 1,13 / 1,48 s | – |
+| GGGGGGGG | 0,00 / 0,14 / 88 % | 0,45 / 0,45 / 0 % | 7,2 → 2,2 | 3,60 / 3,60 | 2,40 / 2,80 s | – |
+| BB | 0,00 / 0,78 / 51 % | 0,42 / 0,93 / 3 % | 1,2 → 1,0 | 1,87 / 3,58 | – | 0,39 / 2,08 s |
+| BBBB | 0,00 / 0,39 / 74 % | 0,40 / 0,52 / 8 % | 2,5 → 1,9 | 2,07 / 3,70 | – | 0,68 / 2,68 s |
+| GGBB | 0,00 / 0,32 / 74 % | 0,43 / 0,51 / 2 % | 3,0 → 1,9 | 2,03 / 3,45 | 0,87 / 1,65 s | 0,63 / 1,98 s |
+| GGGBBW | 0,00 / 0,23 / 84 % | 0,43 / 0,48 / 3 % | 4,3 → 2,1 | 2,89 / 4,13 | 1,66 / 2,28 s | 1,79 / 3,17 s |
+
+**Kampf-Bot, alle Räume zusammen** (`BotRun fight --room all --reaction 0,0.25 --parallel 2`), je Zelle aus → an. Der Schaden ist der Mittelwert je Kampf, der Abstand wie oben kleinster / mittlerer / Anteil unter 0,45 s.
+
+*Ebene 0, Seeds 1..5 (25 Kämpfe je Zeile):* Siege überall 25 von 25, vorher wie nachher.
+
+| Waffe, Reaktion | Zeit in s | Schaden | Abstand aus | Abstand an | Wartezeit Ghul (mittel / längste, an) | Wartezeit Fledermaus (an) |
+|---|---|---|---|---|---|---|
+| Nahkampf, 0 s | 16,7 → 16,2 | 0 → 0 | 0,07 / 1,16 / 21 % | 0,45 / 1,24 / 0 % | 0,11 / 0,77 s | 0,10 / 0,62 s |
+| Nahkampf, 0,25 s | 14,3 → 14,2 | 4,0 → 4,8 | 0,02 / 1,19 / 23 % | 0,42 / 1,41 / 2 % | 0,10 / 1,08 s | 0,07 / 0,63 s |
+| Fernkampf, 0 s | 24,1 → 24,0 | 0 → 0 | 0,02 / 1,50 / 31 % | 0,45 / 1,88 / 0 % | 0,11 / 0,90 s | 0,14 / 0,88 s |
+| Fernkampf, 0,25 s | 24,1 → 24,1 | 0 → 0 | 0,02 / 1,40 / 35 % | 0,45 / 1,86 / 0 % | 0,10 / 0,65 s | 0,14 / 0,88 s |
+| beide, 0 s | 12,9 → 12,9 | 0 → 0 | 0,00 / 1,06 / 20 % | 0,45 / 1,20 / 0 % | 0,07 / 0,38 s | 0,08 / 0,68 s |
+| beide, 0,25 s | 12,2 → 12,3 | 10,4 → 10,4 | 0,00 / 1,00 / 30 % | 0,45 / 1,29 / 0 % | 0,07 / 0,50 s | 0,05 / 0,63 s |
+
+*Ebene 1 mit größeren Gruppen, Seeds 1..20 (`--depth 1`, 100 Kämpfe je Zeile):*
+
+| Waffe, Reaktion | Siege | Zeit in s | Schaden | Abstand aus | Abstand an | Wartezeit Ghul (an) | Wartezeit Fledermaus (an) |
+|---|---|---|---|---|---|---|---|
+| Nahkampf, 0 s | 100 → 100 | 22,2 → 21,5 | 2,4 → 2,0 | 0,00 / 0,76 / 49 % | 0,28 / 1,08 / 10 % | 0,23 / 1,77 s | 0,18 / 1,43 s |
+| Nahkampf, 0,25 s | 100 → 100 | 19,0 → 18,9 | 18,9 → 19,9 | 0,00 / 0,81 / 47 % | 0,23 / 1,13 / 10 % | 0,26 / 1,65 s | 0,18 / 1,62 s |
+| Fernkampf, 0 s | 99 → 100 | 33,1 → 32,8 | 6,5 → 4,0 | 0,00 / 0,64 / 56 % | 0,23 / 0,84 / 10 % | 0,41 / 2,37 s | 0,28 / 2,88 s |
+| Fernkampf, 0,25 s | 98 → 100 | 33,5 → 32,4 | 10,8 → 10,3 | 0,00 / 0,63 / 56 % | 0,17 / 0,83 / 10 % | 0,40 / 2,40 s | 0,30 / 3,60 s |
+| beide, 0 s | 100 → 100 | 18,3 → 17,8 | 1,2 → 0,2 | 0,00 / 0,62 / 54 % | 0,28 / 0,89 / 10 % | 0,26 / 1,77 s | 0,18 / 1,03 s |
+| beide, 0,25 s | 100 → 100 | 16,9 → 16,7 | 23,1 → 20,6 | 0,00 / 0,67 / 57 % | 0,27 / 1,06 / 12 % | 0,28 / 1,88 s | 0,20 / 1,18 s |
+
+- **Warum bleiben einzelne Abstände unter 0,45 s?** Ein begonnener Angriff wird nicht verlängert oder angehalten. Läuft der Spieler, während eine Fledermaus zum Speien leuchtet, kommt die Spucke früher oder später an als beim Beginn berechnet (gemessen in Ebene 1: meist bis 0,1 s, höchstens 0,28 s). Beim stehenden Spieler sind es höchstens 0,05 s.
+- **Schwere Kämpfe:** Auf einen Spieler kommen jetzt höchstens etwa 2,2 Treffer je Sekunde, egal wie viele Gegner da sind. Große Gruppen machen damit weniger Druck als bisher; für den Bot, der fast allem ausweicht, ändert sich kaum etwas.
+- **Folge für den Konter:** Der Abstand (0,45 s) ist länger als das Konterfenster (0,3 s). Zwei Gegner stehen damit in der Regel nie zugleich im Fenster, und ein Peitschenschlag kontert nicht mehr zwei auf einmal.
+- **Nicht gemessen:** Der Gruftwächter kommt in den Kampfräumen des Bots nicht vor, nur in der Messung mit stehendem Spieler.
+- **Offen für den Spieltest:** ob 0,45 s sich fair anfühlen und ob die wartenden Gegner lebendig wirken.
+
 ### Zwischenschritt – 26.12.2026 (#1087, Konter, vorläufig)
 
 **Anlass:** Ein aufgeladener Nahkampfschlag im letzten Augenblick vor einem angekündigten Angriff bricht ihn ab und schleudert den Gegner zurück. Nach dem Urteil des Menschen vom selben Tag ist der Zeitraum eng, dafür gibt es keinen Zufall und keine Wartezeit; ein Stern in den Augen zeigt ihn an.
