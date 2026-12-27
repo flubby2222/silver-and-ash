@@ -31,6 +31,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ### Geändert
 - **Wurfmesser in der Hand (#1459):** Die Hand hält jetzt ein Messer an der Klinge, der Vorrat steckt sichtbar zwischen den Fingern und nimmt mit jedem Wurf ab. Wurf und Nachladen haben eigene Bewegungen, das geworfene Messer fliegt aus der Hand los. Beim Nachladen zeigt die Zahl unten rechts schon die vollen drei, sobald die Hand nachgegriffen hat.
+- **Gruftwächter gibt Treffern nach (#1686):** Ein Waffentreffer drückt ihn, auf den Stab gestützt, in Schlagrichtung weg; schwere Treffer werfen ihn weiter, von vorn auf die Panzerung nur halb so weit. Ansage, Trefferzonen und Schaden bleiben.
 - **Gruftwächter in jeder Ebene:** Vor Gorm stehen jetzt immer ein oder zwei Gruftwächter; bisher hatte nur etwa jede sechste Ebene einen. Jeder lässt jetzt genau ein Blutfläschchen fallen statt eines bis drei (#1518).
 - **Nachlade-Anzeige (#1712):** Der Schleier über dem Waffenfeld unten rechts folgt jetzt der spitzen Form des Feldes und weicht von links nach rechts; seine Kante ist eine schmale Silberschiene.
 - **Gorms Lebensbalken (#1711):** Er gehört jetzt zum neuen HUD: eine spitze Leiste aus Silber und rotem Glas in der Bildmitte, sein Name darunter. Verlorenes Leben leuchtet kurz hell nach.
