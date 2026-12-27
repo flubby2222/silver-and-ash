@@ -138,10 +138,23 @@ public sealed class Level
     public IEnumerable<(int X, int Z)> CellsThatDiffer(Level other)
     {
         ArgumentNullException.ThrowIfNull(other);
-        return from z in Enumerable.Range(0, Math.Max(Depth, other.Depth))
-               from x in Enumerable.Range(0, Math.Max(Width, other.Width))
-               where this[x, z] != other[x, z]
-               select (x, z);
+        return Differing();
+
+        // Plain loops: a fight asks this for every prop that breaks, and a level has thousands of cells.
+        IEnumerable<(int X, int Z)> Differing()
+        {
+            var (width, depth) = (Math.Max(Width, other.Width), Math.Max(Depth, other.Depth));
+            for (var z = 0; z < depth; z++)
+            {
+                for (var x = 0; x < width; x++)
+                {
+                    if (this[x, z] != other[x, z])
+                    {
+                        yield return (x, z);
+                    }
+                }
+            }
+        }
     }
 
     /// <summary>
