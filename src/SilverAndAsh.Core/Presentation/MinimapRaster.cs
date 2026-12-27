@@ -95,14 +95,14 @@ public static class MinimapRaster
     private static void PaintCells(MinimapData data, MinimapProjection projection, Canvas canvas)
     {
         var size = canvas.Size;
-        var wall = WallWidth / projection.PixelsPerCell;
         for (var y = 0; y < size; y++)
         {
             for (var x = 0; x < size; x++)
             {
                 if (canvas.IsInHole(x, y))
                 {
-                    PaintCell(data, projection.ToCells(new Vector2(x + 0.5f, y + 0.5f)), wall, canvas, x, y);
+                    var point = projection.ToLevelPixels(new Vector2(x + 0.5f, y + 0.5f));
+                    PaintCell(data, point, projection.PixelsPerCell, canvas, x, y);
                 }
                 else
                 {
@@ -112,15 +112,17 @@ public static class MinimapRaster
         }
     }
 
-    private static void PaintCell(MinimapData data, Vector2 cells, float wall, Canvas canvas, int x, int y)
+    // What lies at `point`, in raster pixels of the level; `cell` is the width of one cell in them. All edges are compared
+    // in pixels, not in cells: the numbers of a pixel of the level do not change while the map moves (MinimapProjection).
+    private static void PaintCell(MinimapData data, Vector2 point, float cell, Canvas canvas, int x, int y)
     {
-        var (column, row) = ((int)MathF.Floor(cells.X), (int)MathF.Floor(cells.Y));
+        var (column, row) = ((int)MathF.Floor(point.X / cell), (int)MathF.Floor(point.Y / cell));
         var code = data.CodeAt(column, row);
-        var (u, v) = (cells.X - column, cells.Y - row);
+        var (u, v) = (point.X - (column * cell), point.Y - (row * cell));
         if (code >= MinimapData.FirstDoorCode)
         {
-            const float Inset = MapDoorSigns.SquareInset;
-            if (u >= Inset && u < 1f - Inset && v >= Inset && v < 1f - Inset)
+            var inset = MapDoorSigns.SquareInset * cell;
+            if (u >= inset && u < cell - inset && v >= inset && v < cell - inset)
             {
                 canvas.Set(x, y, data.Doors[code - MinimapData.FirstDoorCode].Colour, 255);
                 return;
@@ -129,7 +131,7 @@ public static class MinimapRaster
         else if (code > 0)
         {
             var (fill, edge) = Floors[(MinimapFloor)code];
-            canvas.Set(x, y, IsWall(data, column, row, u, v, wall) ? edge : fill, 255);
+            canvas.Set(x, y, IsWall(data, column, row, u, v, cell) ? edge : fill, 255);
             return;
         }
 
@@ -137,10 +139,10 @@ public static class MinimapRaster
     }
 
     // Floor beside something unknown: the line of a wall, also at an inner corner.
-    private static bool IsWall(MinimapData data, int column, int row, float u, float v, float wall)
+    private static bool IsWall(MinimapData data, int column, int row, float u, float v, float cell)
     {
-        var dx = u < wall ? -1 : u >= 1f - wall ? 1 : 0;
-        var dz = v < wall ? -1 : v >= 1f - wall ? 1 : 0;
+        var dx = u < WallWidth ? -1 : u >= cell - WallWidth ? 1 : 0;
+        var dz = v < WallWidth ? -1 : v >= cell - WallWidth ? 1 : 0;
         return (dx != 0 && data.CodeAt(column + dx, row) == 0)
             || (dz != 0 && data.CodeAt(column, row + dz) == 0)
             || (dx != 0 && dz != 0 && data.CodeAt(column + dx, row + dz) == 0);

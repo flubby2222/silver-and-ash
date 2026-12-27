@@ -13,6 +13,7 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 public class MinimapTests
 {
     private const float Quarter = MathF.PI / 2f;
+    private const float QuarterTurnPixels = MathF.PI / 2f / ControlSettings.MouseSensitivity;
 
     // The window sizes of the pictures: 4:3 and narrower canvases are covered by the HUD layout tests.
     private static readonly (int Width, int Height)[] Windows = [(854, 480), (1280, 720), (1920, 1080), (2560, 1440), (1024, 768)];
@@ -248,6 +249,214 @@ public class MinimapTests
         }
     }
 
+    // The common window sizes, 16:10 among them, the smallest and a crooked one.
+    public static TheoryData<int, int> WalkedWindows => new()
+    {
+        { 640, 480 }, { 800, 600 }, { 854, 480 }, { 1024, 768 }, { 1237, 713 }, { 1280, 720 }, { 1280, 800 }, { 1366, 768 },
+        { 1440, 900 }, { 1600, 900 }, { 1680, 1050 }, { 1920, 1080 }, { 1920, 1200 }, { 2560, 1440 }, { 2560, 1600 },
+    };
+
+    // Review of PR 1741: a pixel whose middle lies on the edge of a cell or of a wall line must not change sides from one
+    // tick to the next. So a player walks, ahead and sideways, and every picture is the first one slid by whole pixels -
+    // far from the corner of the level, north up and turning, looking along the axes and between them.
+    [Theory]
+    [MemberData(nameof(WalkedWindows))]
+    public void Walking_tick_by_tick_only_slides_the_map_and_no_line_changes_its_width(int width, int height)
+    {
+        var place = PlaceIn(width, height);
+        foreach (var cell in new[] { 30, 77 })
+        {
+            foreach (var (rotating, quarters) in new[] { (false, 0f), (true, 0f), (true, 1f), (true, 2f), (true, -1f), (true, 0.45f) })
+            {
+                WalkAndCompare(place, cell, rotating, quarters);
+            }
+        }
+    }
+
+    private static void WalkAndCompare(MinimapPlace place, int cell, bool rotating, float quarters)
+    {
+        // An open field of 90 x 90 cells; the map knows a room with an inner corner, an iron door and a chest around the start.
+        var rows = Enumerable.Range(0, 90).Select(z => new string(Enumerable.Range(0, 90)
+            .Select(x => x == 0 || z == 0 || x == 89 || z == 89 ? '#' : x == cell && z == cell ? 'P' : '.').ToArray()));
+        var world = new GameWorld(LevelParser.Parse(string.Join('\n', rows)), 1);
+        world.Tick(PlayerInput.None);
+        world.Player.Look(PlayerInput.None with { Look = new Vector2(quarters * QuarterTurnPixels, 0f) });
+        (IReadOnlyCollection<(int X, int Z)>, MinimapFloor)[] rooms =
+            [([.. Block(cell - 4, cell - 3, 8, 6), .. Block(cell + 4, cell - 1, 3, 2)], MinimapFloor.Floor)];
+        MinimapDoor[] doors =
+            [new([(cell - 5, cell)], new Vector2(cell - 4.5f, cell + 0.5f), new HudColor(1, 2, 3), MapDoorMark.IronPlate)];
+        MinimapSpot[] spots = [new(MinimapSpotKind.Chest, new Vector2(cell + 2.5f, cell + 1.5f))];
+        MinimapData Now() => MinimapData.From(
+            rooms, doors, spots, new Vector2(world.Player.Position.X, world.Player.Position.Z) / Level.CellSize,
+            world.Player.View.YawRadians);
+
+        var data = Now();
+        var first = Painted(data, place, rotating);
+        var start = MinimapProjection.Of(data, place, rotating).Origin;
+        var arrow = (10f * place.PixelsPerCanvas) + 2f;
+        bool Shows(byte[] pixels, int x, int y) =>
+            x >= 0 && y >= 0 && x < place.Raster && y < place.Raster
+            && pixels[(((y * place.Raster) + x) * 4) + 3] != 0
+            && MathF.Max(MathF.Abs(x + 0.5f - (place.Raster / 2f)), MathF.Abs(y + 0.5f - (place.Raster / 2f))) > arrow;
+        var slid = Vector2.Zero;
+        for (var tick = 0; tick < 30; tick++)
+        {
+            world.Tick(PlayerInput.None with { Move = tick < 15 ? new Vector2(0f, 1f) : new Vector2(1f, 0f) });
+            data = Now();
+            var pixels = Painted(data, place, rotating);
+            slid = MinimapProjection.Of(data, place, rotating).Origin - start;
+            var (dx, dy) = ((int)slid.X, (int)slid.Y);
+            var (compared, changed) = (0, 0);
+            for (var y = 0; y < place.Raster; y++)
+            {
+                for (var x = 0; x < place.Raster; x++)
+                {
+                    if (Shows(pixels, x, y) && Shows(first, x + dx, y + dy))
+                    {
+                        compared++;
+                        var now = pixels.AsSpan(((y * place.Raster) + x) * 4, 4);
+                        var before = first.AsSpan((((y + dy) * place.Raster) + x + dx) * 4, 4);
+                        changed += now.SequenceEqual(before) ? 0 : 1;
+                    }
+                }
+            }
+
+            var at = $"{place.Raster} pixels, cell {cell}, rotating {rotating}, {quarters} quarters, tick {tick}";
+            Assert.True(changed == 0, $"{at}: {changed} pixels are not where the slid map has them");
+            Assert.True(compared > place.Raster * place.Raster / 4, $"{at}: only {compared} pixels compared");
+        }
+
+        Assert.True(slid.Length() > 4f, $"the map slid only {slid} pixels");
+    }
+
+    // ---------------------------------------------------------------- Signs under the frame
+
+    // What the game draws over the map, as window pixels: the frame and the north mark from the finer picture of the parts,
+    // placed and scaled as HudView.DrawPartInWindow and DrawPartAround do, one texel per window pixel.
+    private sealed class Cover
+    {
+        private static readonly HudParts Layout = HudParts.Parse(File.ReadAllText(RepositoryFiles.Find("assets/hud/hud_parts.json")));
+        private static readonly HudParts Fine = HudParts.Parse(File.ReadAllText(RepositoryFiles.Find("assets/hud/hud_parts_x2.json")));
+        private static readonly (int Width, int Height, byte[] Rgba) Picture = TestPng.Read(RepositoryFiles.Find("assets/hud/hud_parts_x2.png"));
+        private readonly List<(int Left, int Top, int Width, int Height, HudPart Part)> _drawn = [];
+
+        public Cover(MinimapPlace place, MinimapAxes axes)
+        {
+            var body = Layout["frame_minimap"].Body;
+            Add("frame_minimap", place.Left - Whole(body.X * place.Scale), place.Top - Whole(body.Y * place.Scale), place.Scale);
+            var (x, y) = MinimapLayout.North(place, axes);
+            var north = Layout["minimap_north"];
+            Add("minimap_north", x - Whole(north.Width * place.Scale / 2f), y - Whole(north.Height * place.Scale / 2f), place.Scale);
+        }
+
+        public bool Hides(int x, int y)
+        {
+            foreach (var (left, top, width, height, part) in _drawn)
+            {
+                if (x < left || y < top || x >= left + width || y >= top + height)
+                {
+                    continue;
+                }
+
+                var u = part.X + (int)((x + 0.5f - left) * part.Width / width);
+                var v = part.Y + (int)((y + 0.5f - top) * part.Height / height);
+                if (Picture.Rgba[(((v * Picture.Width) + u) * 4) + 3] != 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static int Whole(float value) => (int)MathF.Round(value, MidpointRounding.AwayFromZero);
+
+        private void Add(string name, int left, int top, float scale)
+        {
+            var plain = Layout[name];
+            _drawn.Add((left, top, Whole(plain.Width * scale), Whole(plain.Height * scale), Fine[name]));
+        }
+    }
+
+    // The raster pixels in which two paintings differ.
+    private static List<(int X, int Y)> Changed(byte[] with, byte[] without, int raster)
+    {
+        var changed = new List<(int X, int Y)>();
+        for (var y = 0; y < raster; y++)
+        {
+            for (var x = 0; x < raster; x++)
+            {
+                var at = ((y * raster) + x) * 4;
+                if (!with.AsSpan(at, 4).SequenceEqual(without.AsSpan(at, 4)))
+                {
+                    changed.Add((x, y));
+                }
+            }
+        }
+
+        return changed;
+    }
+
+    // Review of PR 1741: a padlock at the top edge lost its shackle under the frame, a skull in a corner all but its jaw.
+    // Every sign that points from the rim is painted far off in every direction, and each of its pixels must be there and
+    // free of the frame and of the north mark - north up, and turning with the mark right over the sign and beside it.
+    [Theory]
+    [MemberData(nameof(WalkedWindows))]
+    public void A_sign_on_the_rim_is_whole_all_around_the_frame(int width, int height)
+    {
+        var place = PlaceIn(width, height);
+        MapDoorMark[] marks = [MapDoorMark.Padlock, MapDoorMark.Skull, MapDoorMark.None]; // None: a teleporter
+        MinimapData With(float yaw, Vector2 at, MapDoorMark? mark)
+        {
+            // The door's cell lies far off: only its sign shows, not the square under it.
+            MinimapDoor[] doors = mark is MapDoorMark.Padlock or MapDoorMark.Skull
+                ? [new([(90, 90)], at, new HudColor(1, 2, 3), mark.Value)]
+                : [];
+            MinimapSpot[] spots = mark is MapDoorMark.None ? [new(MinimapSpotKind.Teleporter, at)] : [];
+            return Hall(yaw, doors, spots);
+        }
+
+        // The pixels of each sign where nothing is in its way: a few cells south of the player, north up.
+        var south = new Vector2(0.5f, 3.5f);
+        var bare = Painted(With(0f, south, null), place, rotating: false);
+        var whole = marks.ToDictionary(mark => mark, mark =>
+        {
+            var data = With(0f, south, mark);
+            var sign = Assert.Single(MinimapSigns.Of(data, place, MinimapProjection.Of(data, place, rotating: false)));
+            Assert.False(sign.AtRim);
+            return Changed(Painted(data, place, rotating: false), bare, place.Raster).Count;
+        });
+        Assert.All(whole.Values, count => Assert.True(count > 30, $"{count} pixels of a sign"));
+
+        for (var angle = 0; angle < 360; angle += 6)
+        {
+            foreach (var (rotating, beside) in new[] { (false, 0), (true, 0), (true, 10) })
+            {
+                // The sign at `angle` of the picture (0 = up); turning, the yaw that puts north at `angle + beside`.
+                var (sin, cos) = MathF.SinCos(angle * MathF.PI / 180f);
+                var yaw = rotating ? MathF.PI + ((angle + beside) * MathF.PI / 180f) : 0f;
+                var axes = MinimapAxes.For(yaw, rotating);
+                var at = new Vector2(0.5f, 0.5f) + (axes.ToWorld(new Vector2(sin, -cos)) * 40f);
+                var blank = Painted(With(yaw, at, null), place, rotating);
+                var cover = new Cover(place, axes);
+                foreach (var mark in marks)
+                {
+                    var data = With(yaw, at, mark);
+                    var sign = Assert.Single(MinimapSigns.Of(data, place, MinimapProjection.Of(data, place, rotating)));
+                    var changed = Changed(Painted(data, place, rotating), blank, place.Raster);
+                    var hidden = changed.Sum(point => Enumerable.Range(0, place.Block * place.Block).Count(i => cover.Hides(
+                        place.RasterLeft + (point.X * place.Block) + (i % place.Block),
+                        place.RasterTop + (point.Y * place.Block) + (i / place.Block))));
+
+                    var where = $"{mark} at {angle} degrees, rotating {rotating}, north {beside} beside, {width} x {height}";
+                    Assert.True(sign.AtRim, where);
+                    Assert.True(changed.Count == whole[mark], $"{where}: {changed.Count} of {whole[mark]} pixels");
+                    Assert.True(hidden == 0, $"{where}: {hidden} window pixels under the frame or the north mark");
+                }
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- Place in the window
 
     [Fact]
@@ -325,6 +534,36 @@ public class MinimapTests
         Assert.Equal(new MinimapSpot(MinimapSpotKind.Teleporter, new Vector2(2.5f, 0.5f)), spot);
         Assert.Equal(world.Player.Position.X / Level.CellSize, data.Player.X);
         Assert.Equal(world.Player.View.YawRadians, data.YawRadians);
+    }
+
+    // The start room, an arena behind a door and a secret room behind a cracked wall, with a chest in the start room and one
+    // in the secret room (issue #1463): the minimap must not tell what the player has not found.
+    [Fact]
+    public void A_cracked_wall_and_what_lies_in_an_undiscovered_room_are_not_on_it()
+    {
+        const string map = "#.P.#\n##.##\n#...#\n#...#\n#...#\n#...#\n##.##\n#...#\n#...#";
+        List<(int X, int Z)> Rows(int from, int to) =>
+            Enumerable.Range(from, to - from + 1).SelectMany(z => Enumerable.Range(1, 3).Select(x => (x, z))).ToList();
+        PlacedRoom[] rooms =
+        [
+            new(0, RoomKind.Start, "start", 0, 0, 5, 1, 0, Rows(0, 0), [], []),
+            new(1, RoomKind.Combat, "arena", 0, 2, 5, 4, 1, Rows(2, 5), [], []),
+            new(2, RoomKind.Secret, "nook", 0, 7, 5, 2, 2, Rows(7, 8), [], []),
+        ];
+        LevelDoor[] doors = [new(2, 1, 0, 1, RoomSide.South), new(2, 6, 1, 2, RoomSide.South, DoorKind.Cracked)];
+        ChestPlan[] chests = [new(1, 0, 0, ItemTier.Common, false, false), new(2, 8, 2, ItemTier.Common, false, false)];
+        var world = new GameWorld(LevelParser.Parse(map), 1, Balance.Default, doors, rooms, chests);
+        world.Tick(PlayerInput.None);
+        world.Rooms[1].Discover(); // the cracked wall borders a discovered room
+
+        var data = MinimapData.Of(world, world.Player);
+
+        Assert.NotNull(data);
+        Assert.Equal((int)MinimapFloor.Floor, data.CodeAt(2, 5));
+        Assert.Equal(0, data.CodeAt(2, 6)); // the wall
+        Assert.Equal(0, data.CodeAt(2, 8)); // the secret room
+        Assert.Equal((2, 1), Assert.Single(Assert.Single(data.Doors).Cells));
+        Assert.Equal(new MinimapSpot(MinimapSpotKind.Chest, new Vector2(1.5f, 0.5f)), Assert.Single(data.Spots));
     }
 
     [Theory]

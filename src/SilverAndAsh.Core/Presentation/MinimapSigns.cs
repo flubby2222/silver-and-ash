@@ -24,8 +24,8 @@ public readonly record struct MinimapSignPlace(MinimapSign Sign, Vector2 Middle,
 /// <summary>Where the signs of the minimap stand (issue #1463).</summary>
 public static class MinimapSigns
 {
-    // How far a sign stays inside the edge of the map, in pixels of the sign: half its width and its outline.
-    private const float Margin = 5f;
+    // Half the width of a sign that points somewhere with its outline, in pixels of the sign (all of them are 7 wide).
+    private const float HalfSign = 4.5f;
 
     /// <summary>How many raster pixels wide one pixel of a sign is.</summary>
     public static int PixelSize(MinimapPlace place) =>
@@ -33,30 +33,53 @@ public static class MinimapSigns
 
     /// <summary>
     /// The signs in the order they are drawn: door marks, chests, blood vials, teleporters. Locked doors, the boss's door
-    /// and teleporters outside the map stand on its rim in their direction, the other things do not show there.
+    /// and teleporters outside the map stand on its rim in their direction, the other things do not show there. Those
+    /// three are always seen whole: neither the frame nor the north mark lies on them (review of PR 1741).
     /// </summary>
     public static IReadOnlyList<MinimapSignPlace> Of(MinimapData data, MinimapPlace place, MinimapProjection projection)
     {
         ArgumentNullException.ThrowIfNull(data);
         var signs = new List<MinimapSignPlace>();
         var onRim = new List<MinimapSignPlace>();
-        var (half, diagonal) = MinimapLayout.Hole(place);
-        var margin = Margin * PixelSize(place);
-        half -= margin;
-        diagonal -= margin * MathF.Sqrt(2f);
+
+        // Where the middle of a sign may lie so that all of it is inside the opening of the frame; one raster pixel to spare
+        // for the rounding of sign and frame onto whole pixels.
+        var frame = (place.Centre - new Vector2(place.RasterLeft, place.RasterTop)) / place.Block;
+        var reach = (HalfSign * PixelSize(place)) + 1f;
+        var (half, diagonal) = MinimapLayout.Opening(place);
+        half -= reach;
+        diagonal -= 2f * reach;
+        var north = MinimapLayout.NorthDisc(place, projection.Axes);
 
         // A sign that points somewhere: in its place inside the map, else on the rim over everything inside.
         void Target(MinimapSign sign, Vector2 cells, HudColor tint)
         {
-            var offset = projection.ToRaster(cells) - projection.Middle;
+            var offset = projection.ToRaster(cells) - frame;
             if (MinimapLayout.Inside(offset, half, diagonal))
             {
-                signs.Add(new MinimapSignPlace(sign, projection.Middle + offset, tint, false));
+                signs.Add(new MinimapSignPlace(sign, frame + ClearOfNorth(offset), tint, false));
             }
             else
             {
-                onRim.Add(new MinimapSignPlace(sign, projection.Middle + MinimapLayout.OnRim(offset, half, diagonal), tint, true));
+                onRim.Add(new MinimapSignPlace(sign, frame + ClearOfNorth(MinimapLayout.OnRim(offset, half, diagonal)), tint, true));
             }
+        }
+
+        // Towards the middle, a raster pixel at a time, until the north mark no longer lies on the sign.
+        Vector2 ClearOfNorth(Vector2 offset)
+        {
+            while (offset.Length() > 1f)
+            {
+                var gap = Vector2.Abs(north.Middle - (frame + offset)) - new Vector2(reach);
+                if (Vector2.Max(gap, Vector2.Zero).Length() >= north.Radius)
+                {
+                    break;
+                }
+
+                offset -= Vector2.Normalize(offset);
+            }
+
+            return offset;
         }
 
         foreach (var door in data.Doors)

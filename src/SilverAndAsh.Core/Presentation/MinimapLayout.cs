@@ -38,8 +38,23 @@ public readonly record struct MinimapAxes(Vector2 Right, Vector2 Down)
         }
 
         var (sin, cos) = MathF.SinCos(yawRadians);
+
+        // Looking along an axis of the level is looking exactly along it: the cosine of a quarter turn in floats is not
+        // quite 0, and that rest would decide differently from row to row about a pixel on the edge of a line.
+        if (MathF.Abs(sin) < Straight)
+        {
+            (sin, cos) = (0f, MathF.Sign(cos));
+        }
+        else if (MathF.Abs(cos) < Straight)
+        {
+            (sin, cos) = (MathF.Sign(sin), 0f);
+        }
+
         return new MinimapAxes(new Vector2(-cos, sin), new Vector2(-sin, -cos));
     }
+
+    // Sine or cosine below this is no turn at all.
+    private const float Straight = 1e-5f;
 
     /// <summary>A direction of the level (x, z) as it lies in the picture (right, down).</summary>
     public Vector2 ToMap(Vector2 world) => new(Vector2.Dot(world, Right), Vector2.Dot(world, Down));
@@ -68,6 +83,14 @@ public static class MinimapLayout
 
     // The middle of the rim, where the north mark runs.
     private const float RimMiddle = 2.5f;
+
+    // What the frame's own pixels leave open (tools/hud/hud_minimap.py): the rim reaches 5 canvas pixels in, its eight
+    // rivets 7; the cut sides as they are drawn. Canvas pixels from the middle.
+    private const float OpenHalf = 55f;
+    private const float OpenDiagonal = 82f;
+
+    // How far the disc of the north mark reaches from its middle.
+    private const float NorthReach = 8f;
 
     /// <summary>The top of the frame on <paramref name="canvas"/>.</summary>
     public static int Top(HudCanvas canvas)
@@ -128,6 +151,23 @@ public static class MinimapLayout
     /// |x| + |y| = <c>Diagonal</c>.
     /// </summary>
     public static (float Half, float Diagonal) Hole(MinimapPlace place) => Octagon(Inset, place.PixelsPerCanvas);
+
+    /// <summary>
+    /// The octagon in raster pixels around the middle of the frame that no pixel of the frame lies on (see
+    /// <see cref="Inside"/>): a sign that is to be seen whole stays in it.
+    /// </summary>
+    public static (float Half, float Diagonal) Opening(MinimapPlace place) =>
+        (OpenHalf * place.PixelsPerCanvas, OpenDiagonal * place.PixelsPerCanvas);
+
+    /// <summary>
+    /// The disc of the north mark in raster pixels of the map: where its middle lies and how far it reaches.
+    /// </summary>
+    public static (Vector2 Middle, float Radius) NorthDisc(MinimapPlace place, MinimapAxes axes)
+    {
+        var (x, y) = North(place, axes);
+        var middle = new Vector2(x - place.RasterLeft, y - place.RasterTop) / place.Block;
+        return (middle, NorthReach * place.PixelsPerCanvas);
+    }
 
     /// <summary>
     /// Where the middle of the north mark stands in the window: on the rim, towards north (-Z) as it lies in the picture.

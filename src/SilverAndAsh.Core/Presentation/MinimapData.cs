@@ -64,17 +64,33 @@ public sealed class MinimapData
         Player = player;
         YawRadians = yawRadians;
 
-        var cells = rooms.SelectMany(room => room.Cells).Concat(doors.SelectMany(door => door.Cells)).ToList();
-        if (cells.Count == 0)
+        // The box around everything known. Without a list of the cells: this runs for every picture.
+        var (minX, minZ, maxX, maxZ) = (int.MaxValue, int.MaxValue, int.MinValue, int.MinValue);
+        void Take(IEnumerable<(int X, int Z)> cells)
+        {
+            foreach (var (x, z) in cells)
+            {
+                (minX, minZ, maxX, maxZ) = (Math.Min(minX, x), Math.Min(minZ, z), Math.Max(maxX, x), Math.Max(maxZ, z));
+            }
+        }
+
+        foreach (var (roomCells, _) in rooms)
+        {
+            Take(roomCells);
+        }
+
+        foreach (var door in doors)
+        {
+            Take(door.Cells);
+        }
+
+        if (minX > maxX)
         {
             _codes = [];
             return;
         }
 
-        _minX = cells.Min(cell => cell.X);
-        _minZ = cells.Min(cell => cell.Z);
-        _width = cells.Max(cell => cell.X) - _minX + 1;
-        _height = cells.Max(cell => cell.Z) - _minZ + 1;
+        (_minX, _minZ, _width, _height) = (minX, minZ, maxX - minX + 1, maxZ - minZ + 1);
         _codes = new byte[_width * _height];
         foreach (var (roomCells, floor) in rooms)
         {
@@ -134,7 +150,7 @@ public sealed class MinimapData
 
         var rooms = world.Rooms
             .Where(room => room.IsDiscovered)
-            .Select(room => ((IReadOnlyCollection<(int X, int Z)>)room.Cells.ToList(), FloorOf(room)))
+            .Select(room => ((IReadOnlyCollection<(int X, int Z)>)room.Cells, FloorOf(room)))
             .ToList();
         if (rooms.Count == 0)
         {
