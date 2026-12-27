@@ -155,9 +155,9 @@ Kein vorhandener Wert ist geändert. Gorm nimmt nicht teil; er kämpft allein. �
 | GGG | 0,00 / 0,36 / 67 % | 0,45 / 0,52 / 0 % | 2,7 → 1,9 | 1,58 / 2,15 | 0,47 / 1,05 s | – |
 | GGGGG | 0,00 / 0,22 / 80 % | 0,45 / 0,45 / 0 % | 4,5 → 2,2 | 2,25 / 2,25 | 1,13 / 1,48 s | – |
 | GGGGGGGG | 0,00 / 0,14 / 88 % | 0,45 / 0,45 / 0 % | 7,2 → 2,2 | 3,60 / 3,60 | 2,40 / 2,80 s | – |
-| BB | 0,00 / 0,78 / 51 % | 0,42 / 0,93 / 3 % | 1,2 → 1,0 | 1,87 / 3,58 | – | 0,39 / 2,08 s |
-| BBBB | 0,00 / 0,39 / 74 % | 0,40 / 0,52 / 8 % | 2,5 → 1,9 | 2,07 / 3,70 | – | 0,68 / 2,68 s |
-| GGBB | 0,00 / 0,32 / 74 % | 0,43 / 0,51 / 2 % | 3,0 → 1,9 | 2,03 / 3,45 | 0,87 / 1,65 s | 0,63 / 1,98 s |
+| BB | 0,00 / 0,78 / 51 % | 0,42 / 0,92 / 2 % | 1,2 → 1,1 | 1,85 / 3,58 | – | 0,37 / 2,08 s |
+| BBBB | 0,00 / 0,39 / 74 % | 0,38 / 0,52 / 9 % | 2,5 → 1,9 | 2,07 / 3,70 | – | 0,68 / 2,68 s |
+| GGBB | 0,00 / 0,32 / 74 % | 0,43 / 0,51 / 2 % | 3,0 → 1,9 | 2,03 / 3,27 | 0,90 / 1,68 s | 0,62 / 1,68 s |
 | GGGBBW | 0,00 / 0,23 / 84 % | 0,43 / 0,48 / 3 % | 4,3 → 2,1 | 2,89 / 4,13 | 1,66 / 2,28 s | 1,79 / 3,17 s |
 
 **Kampf-Bot, alle Räume zusammen** (`BotRun fight --room all --reaction 0,0.25 --parallel 2`), je Zelle aus → an. Der Schaden ist der Mittelwert je Kampf, der Abstand wie oben kleinster / mittlerer / Anteil unter 0,45 s.
@@ -184,7 +184,7 @@ Kein vorhandener Wert ist geändert. Gorm nimmt nicht teil; er kämpft allein. �
 | beide, 0 s | 100 → 100 | 18,3 → 17,8 | 1,2 → 0,2 | 0,00 / 0,62 / 54 % | 0,28 / 0,89 / 10 % | 0,26 / 1,77 s | 0,18 / 1,03 s |
 | beide, 0,25 s | 100 → 100 | 16,9 → 16,7 | 23,1 → 21,0 | 0,00 / 0,67 / 57 % | 0,27 / 1,07 / 11 % | 0,28 / 1,88 s | 0,20 / 1,18 s |
 
-- **Warum bleiben einzelne Abstände unter 0,45 s?** Ein begonnener Angriff wird nicht verlängert oder angehalten. Läuft der Spieler, während eine Fledermaus zum Speien leuchtet, kommt die Spucke früher oder später an als beim Beginn berechnet (gemessen in Ebene 1: meist bis 0,1 s, höchstens 0,28 s). Beim stehenden Spieler sind es höchstens 0,05 s.
+- **Warum bleiben einzelne Abstände unter 0,45 s?** Ein begonnener Angriff wird nicht verlängert oder angehalten. Läuft der Spieler, während eine Fledermaus zum Speien leuchtet, kommt die Spucke früher oder später an als beim Beginn berechnet (gemessen in Ebene 1: meist bis 0,1 s, höchstens 0,28 s). Beim stehenden Spieler sind es höchstens 0,07 s.
 - **Schwere Kämpfe:** Auf einen Spieler kommen jetzt höchstens etwa 2,2 Treffer je Sekunde, egal wie viele Gegner da sind. Große Gruppen machen damit weniger Druck als bisher; für den Bot, der fast allem ausweicht, ändert sich kaum etwas.
 - **Folge für den Konter:** Der Abstand (0,45 s) ist länger als das Konterfenster (0,3 s). Zwei Gegner stehen damit in der Regel nie zugleich im Fenster, und ein Peitschenschlag kontert nicht mehr zwei auf einmal.
 - **Nicht gemessen:** Der Gruftwächter kommt in den Kampfräumen des Bots nicht vor, nur in der Messung mit stehendem Spieler.
