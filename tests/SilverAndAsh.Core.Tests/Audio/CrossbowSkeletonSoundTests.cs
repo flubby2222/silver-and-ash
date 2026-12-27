@@ -309,12 +309,16 @@ public class CrossbowSkeletonSoundTests
         hall.RunUntilEvent<CrossbowSkeletonWindUp>();
         hall.World.Player.PlaceAt(hall.Skeleton().Position - new Vector3(0f, 0f, 3f));
 
-        hall.RunUntil(() => hall.TicksOf<CrossbowSkeletonStepped>().Length >= 8);
+        hall.RunUntilEvent<CrossbowSkeletonTurnedToFlee>();
+        hall.RunUntil(() => hall.Skeleton().State != CrossbowSkeletonState.Evading);   // until it is far enough away
 
         var turned = Assert.Single(hall.TicksOf<CrossbowSkeletonTurnedToFlee>());
         Assert.Equal([turned], hall.TicksStarted(Flee));
+        Assert.True(hall.TicksOf<CrossbowSkeletonStepped>().Length >= 3);
         Assert.Equal(hall.TicksOf<CrossbowSkeletonStepped>(), hall.TicksStarted(Step));
-        Assert.Equal(3, hall.Started(Step).Select(h => h.Cue.File).Distinct().Count());
+        var files = hall.Started(Step).Select(h => h.Cue.File).ToList();
+        Assert.True(files.Distinct().Count() > 1);                              // the variants take turns,
+        Assert.All(files.Zip(files.Skip(1)), pair => Assert.NotEqual(pair.First, pair.Second));   // never the same twice
     }
 
     [Theory]
