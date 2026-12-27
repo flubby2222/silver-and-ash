@@ -19,4 +19,15 @@ public static class CameraShake
         strength = Math.Clamp(strength, 0f, 1f);
         return strength <= 0f ? Vector2.Zero : (hit + roar + groundQuake) * strength;
     }
+
+    /// <summary>
+    /// The vertical field of view in degrees at <paramref name="strength"/>, the same setting: <paramref name="fieldOfView"/> made
+    /// narrower or wider so that the middle of the picture is <paramref name="magnification"/> times as big (issue #1087). At
+    /// strength 0 or without a zoom exactly <paramref name="fieldOfView"/>.
+    /// </summary>
+    public static float Zoom(float strength, float fieldOfView, float magnification)
+    {
+        var zoom = 1f + ((magnification - 1f) * Math.Clamp(strength, 0f, 1f));
+        return zoom == 1f ? fieldOfView : 2f * MathF.Atan(MathF.Tan(fieldOfView * MathF.PI / 360f) / zoom) * 180f / MathF.PI;
+    }
 }
