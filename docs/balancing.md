@@ -161,6 +161,18 @@ Kein vorhandener Wert ist geändert. Gorm nimmt nicht teil; er kämpft allein. �
 | GGBB | 0,00 / 0,32 / 74 % | 0,42 / 0,51 / 2 % | 3,0 → 1,9 | 2,03 / 2,98 | 0,89 / 1,72 s | 0,62 / 1,58 s |
 | GGGBBW | 0,00 / 0,23 / 84 % | 0,42 / 0,49 / 2 % | 4,3 → 2,0 | 2,92 / 4,08 | 1,69 / 2,02 s | 1,80 / 3,17 s |
 
+**Gehender Spieler** (`dotnet run tools/attack-spacing.cs -- --walk --seeds 10`: Er geht ein Quadrat, eine halbe Sekunde je Seite). Zeit zwischen zwei Angriffen desselben Gegners am Boden, mittlere / längste in s:
+
+| Gegner | aus | an |
+|---|---|---|
+| GGG | 1,51 / 2,08 | 1,79 / 2,10 |
+| GGGGG | 1,66 / 4,48 | 3,05 / 6,48 |
+| GGGBBW | 1,78 / 5,13 | 4,06 / 19,72 |
+| BBBGGG | 1,50 / 3,35 | 4,50 / 24,65 |
+| BBBWGG | 1,75 / 4,47 | 4,69 / 27,68 |
+
+Mit Fledermäusen kommen Ghule und Gruftwächter bei einem gehenden Spieler zu kurz. Sie erreichen ihn jedes Mal nur für etwa 0,6 s, und die freien Plätze haben dann schon die Fledermäuse, die ihn von überall treffen. Noch offen (#1403).
+
 **Wie viele zugleich ausholen:** Die Regel begrenzt den Abstand der Treffer, nicht die Zahl der Ansagen. Ghule allein (Ansage 0,5 s) holen höchstens zu zweit aus, mit Gruftwächtern (Schlag 1 s, Lichtring 1,8 s) bis zu vier zugleich. Schläge und Lichtringe landen auch dann mindestens 0,45 s auseinander (15 Gruppen, je 10 Seeds zu 60 s, Spieler stehend und in Bewegung). Enger kommen nur Paare mit Spucke oder Biss einer Fledermaus, weil sich deren Flugzeit nach dem Ausholen noch ändert: beim stehenden Spieler meist wenige Hundertstel (kleinster Abstand 0,30 s), läuft er ihnen entgegen oder davon, vereinzelt bis fast gleichzeitig (0,03 s).
 
 **Wie die Ghule warten** (dieselbe Messung, zweite Tabelle; „vorher“ ist der erste Stand der Regel, bei dem ein Ghul umkehrte, sobald ihm etwas im Weg stand). Gezählt wird jeder Wechsel der Seite, auf der ein Ghul um den Spieler geht; vorher mit Seeds 1..10, nachher mit denselben.

@@ -150,6 +150,20 @@ public class ProwlingTests
         Assert.NotEqual(Vector3.Zero, First(1f, 1f));
     }
 
+    [Fact]
+    public void It_stops_before_a_thin_post_right_beside_it()
+    {
+        // Thinner than the steps it looks ahead: none of them ends behind the post, but the way of a few ticks does.
+        var (prowling, place, velocity) = (New(), Beside, Vector3.Zero);
+        static bool Hidden(Vector3 place) => MathF.Abs(place.Z - Beside.Z) is > 0.04f and < 0.09f;
+        for (var tick = 0; tick < 10 * Second; tick++)
+        {
+            velocity = prowling.Next(Hall, place, velocity, new ProwlRound(Target, Reach, Speed, SideTicks), [], id: 2, each => !Hidden(each));
+            place += velocity * SimulationClock.SecondsPerTick;
+            Assert.False(Hidden(place), $"hidden in tick {tick}");
+        }
+    }
+
     [Theory]
     [InlineData(10f)]
     [InlineData(0.05f)]
