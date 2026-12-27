@@ -38,6 +38,7 @@ internal sealed class WorldPainter : IDisposable
     private readonly WallNicheView wallNicheView;
     private readonly WallTileView wallTileView;
     private readonly ColumnView columnView;
+    private readonly PropView propView;
     private readonly ShockwaveView shockwaveView;
     private readonly LootModels lootModels;
     private readonly PickupModels pickupModels;
@@ -72,6 +73,7 @@ internal sealed class WorldPainter : IDisposable
         this.wallNicheView = assets.WallNiches;
         this.wallTileView = assets.WallTiles;
         this.columnView = assets.Columns;
+        this.propView = assets.Props;
         this.shockwaveView = assets.Shockwave;
         this.lootModels = assets.Loot;
         this.pickupModels = assets.Pickups;
@@ -104,7 +106,7 @@ internal sealed class WorldPainter : IDisposable
             Position = eye,
             Target = eye + forward,
             Up = Vector3.UnitY,
-            FovY = LookSettings.FieldOfViewDegrees,
+            FovY = CameraShake.Zoom(session.CameraShakeStrength, LookSettings.FieldOfViewDegrees, session.CounterZoom.Magnification),
             Projection = CameraProjection.Perspective,
         };
         session.LastCamera = camera;
@@ -137,7 +139,7 @@ internal sealed class WorldPainter : IDisposable
 
         levelRenderer.Draw();
         levelShader.BeginFigures();
-        var viewCone = new ViewCone(eye, forward, LookSettings.FieldOfViewDegrees, (float)picture.Width / picture.Height);
+        var viewCone = new ViewCone(eye, forward, camera.FovY, (float)picture.Width / picture.Height);
         doorView.Draw(session.GameWorld.Doors, session.Seconds, viewCone, session.GameWorld.Surfaces, levelTextures, portcullisView.HasGrate);
         portcullisView.Draw(session.GameWorld.Doors, viewCone, session.GameWorld.Surfaces, levelTextures);
         chestView.Draw(session.GameWorld.Chests, session.Seconds);
@@ -163,6 +165,7 @@ internal sealed class WorldPainter : IDisposable
             session.GameWorld.Showroom?.Doors ?? [], ShowroomDoorCycle.At(session.GameWorld.Ticks),
             viewCone, session.GameWorld.Surfaces, levelTextures, doorView);
         columnView.Draw(session.GameWorld.LevelAsBuilt, session.ColumnLooks, session.GameWorld.Showroom?.Columns ?? [], session.GameWorld.Ticks, viewCone);
+        propView.Draw(session.GameWorld, viewCone, levelShader, eye);
         foreach (var dummy in session.GameWorld.Dummies)
         {
             session.DummyView.Draw(dummy);
@@ -217,6 +220,7 @@ internal sealed class WorldPainter : IDisposable
         // drawn before the weapons, whose pass has a depth of its own. The strikes come first: their holes write depth, the
         // smoke does not, so smoke standing in front of a hole covers it.
         session.StrikeView.Draw(levelShader, camera.Position, camera.Target - camera.Position);
+        CounterSparksView.Draw(session.CounterSparks, levelShader, camera.Position, camera.Target - camera.Position);
         session.WeaponView.DrawSmoke(levelShader, camera.Position, camera.Target - camera.Position);
 
         // Last: the weapons in the hands, in front of everything else - not in the test display, where they would

@@ -39,7 +39,7 @@ Das Einstellungsmenü ([SettingsMenu.cs](../../src/SilverAndAsh.Game/Rendering/S
 | --- | --- |
 | Mouse sensitivity | Mausempfindlichkeit |
 | Master volume, Effects volume, Ambience volume | Lautstärke gesamt, Effekte, Umgebung |
-| Camera shake | Stärke jedes Kamerawackelns, 0 bis 100 %, ab Werk 100 % ([Trefferzustände](trefferzustaende.md)) |
+| Camera shake | Stärke jedes Kamerawackelns und des kurzen Zooms beim Konter, 0 bis 100 %, ab Werk 100 %; bei 0 gibt es beides nicht ([Trefferzustände](trefferzustaende.md)) |
 | Hit-stop | wie lange das Bild beim Nahkampftreffer anhält, 0 bis 100 %, ab Werk 100 %, 0 % = aus ([Trefferzustände](trefferzustaende.md)) |
 | Enemy health bars | On oder Off, ab Werk Off; schaltet die Balken über allen Gegnern, der Rahmen des Bosses bleibt ([HUD](hud.md)) |
 | Damage numbers | On oder Off, ab Werk Off; zeigt den Schaden über getroffenen Gegnern ([HUD](hud.md)) |

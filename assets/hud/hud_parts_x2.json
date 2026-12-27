@@ -2,7 +2,7 @@
  "image": "hud_parts_x2.png",
  "scale": 2,
  "width": 1024,
- "height": 1366,
+ "height": 1439,
  "designWidth": 1708,
  "designHeight": 960,
  "notes": [
@@ -1093,9 +1093,25 @@
    "source": "tools/hud/hud_boss.py"
   },
   {
-   "name": "frame_minimap",
+   "name": "frame_rounds",
    "x": 0,
    "y": 1114,
+   "w": 160,
+   "h": 72,
+   "layoutX": 1470,
+   "layoutY": 784,
+   "body": [
+    6,
+    10,
+    148,
+    56
+   ],
+   "source": "tools/hud/hud_munition.py"
+  },
+  {
+   "name": "frame_minimap",
+   "x": 0,
+   "y": 1187,
    "w": 252,
    "h": 252,
    "layoutX": 10,
@@ -1111,7 +1127,7 @@
   {
    "name": "minimap_north",
    "x": 253,
-   "y": 1114,
+   "y": 1187,
    "w": 30,
    "h": 30,
    "layoutX": 398,
