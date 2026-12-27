@@ -27,6 +27,12 @@ public sealed record LevelTextureSet(string Wall, string Floor, string Ceiling, 
     /// <summary>The catacombs: rubble walls, worn slabs, sooty vault - one tile is 1 m (tools/textures/catacomb.py).</summary>
     public static readonly LevelTextureSet Catacombs = new("catacomb_wall.png", "catacomb_floor.png", "catacomb_ceiling.png", 1f);
 
+    /// <summary>
+    /// The bare earth of a secret room (issue #1416, tools/textures/erdraum.py): one tile is 8 m - a root that came back
+    /// every metre would show the grid. How it lies on the room says <see cref="EarthTexturing"/>.
+    /// </summary>
+    public static readonly LevelTextureSet Earth = new("earth_wall.png", "earth_floor.png", "earth_ceiling.png", 8f);
+
     /// <summary>The set of <paramref name="layer"/>.</summary>
     public static LevelTextureSet For(LevelLayer layer) => layer switch
     {
@@ -45,7 +51,8 @@ public sealed record LevelTextureSet(string Wall, string Floor, string Ceiling, 
 
     /// <summary>
     /// The file of variant <paramref name="variant"/> for surfaces of kind <paramref name="kind"/> (issue #244): A is
-    /// <see cref="FileFor(SurfaceKind)"/> itself, B to F carry "_b" to "_f" before the ending (catacomb_wall_b.png).
+    /// <see cref="FileFor(SurfaceKind)"/> itself, B to F carry "_b" to "_f" before the ending (catacomb_wall_b.png). The
+    /// earth is the same in every layer: the file of <see cref="Earth"/>.
     /// </summary>
     public string FileFor(SurfaceKind kind, TextureVariant variant)
     {
@@ -55,6 +62,7 @@ public sealed record LevelTextureSet(string Wall, string Floor, string Ceiling, 
             TextureVariant.A => file,
             TextureVariant.B or TextureVariant.C or TextureVariant.D or TextureVariant.E or TextureVariant.F =>
                 Path.GetFileNameWithoutExtension(file) + "_" + variant.ToString().ToLowerInvariant() + Path.GetExtension(file),
+            TextureVariant.Earth => Earth.FileFor(kind),
             _ => throw new ArgumentOutOfRangeException(nameof(variant), variant, "Unknown variant."),
         };
     }

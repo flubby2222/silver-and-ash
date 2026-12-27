@@ -11,7 +11,7 @@ namespace SilverAndAsh.Game.Rendering;
 /// (issues #233 and #244; which room shows which variant decides <see cref="SurfaceVariants"/>). Each face
 /// gets a brightness depending on the direction it faces (flat shading), stored as the colour of its corners - that is
 /// what makes corners and edges visible. The texture coordinates come from the world position
-/// (<see cref="SurfaceTexturing"/>), so the stones run on across cell borders without a seam.
+/// (<see cref="SurfaceVariants.TexCoord"/>), so the stones run on across cell borders without a seam.
 /// <para>
 /// A kind whose texture is missing is drawn plain as before: its base colour times the brightness.
 /// </para>
@@ -53,7 +53,8 @@ internal sealed class LevelRenderer : IDisposable
         foreach (var group in groups)
         {
             var texture = textures.For(group.Key.Kind, group.Key.Variant);
-            var mesh = BuildMesh([.. group], texture is not null, textures.Set.TileSize);
+            var mesh = BuildMesh(
+                [.. group], texture is not null, (face, corner) => surfaces.TexCoord(face, corner, group.Key.Variant, textures.Set.TileSize));
 
             // Copies the data to the graphics card. From then on drawing costs almost nothing.
             Raylib.UploadMesh(ref mesh, false);
@@ -94,7 +95,7 @@ internal sealed class LevelRenderer : IDisposable
         _models.Clear();
     }
 
-    private static Mesh BuildMesh(IReadOnlyList<Face> faces, bool textured, float tileSize)
+    private static Mesh BuildMesh(IReadOnlyList<Face> faces, bool textured, Func<Face, Vector3, Vector2> texCoord)
     {
         // Each face = 4 corners (vertices) and 2 triangles. Indices say which corners form a triangle,
         // so corners shared by both triangles are stored only once.
@@ -133,7 +134,7 @@ internal sealed class LevelRenderer : IDisposable
             {
                 normals[v + corner] = face.Normal;
                 colors[v + corner] = color;
-                texCoords[v + corner] = SurfaceTexturing.TexCoord(vertices[v + corner], face.Normal, face.Kind, tileSize);
+                texCoords[v + corner] = texCoord(face, vertices[v + corner]);
             }
 
             // Two triangles: A-B-C and A-C-D (both counter-clockwise, like the face itself).

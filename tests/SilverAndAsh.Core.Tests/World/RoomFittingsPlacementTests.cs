@@ -300,9 +300,11 @@ public class RoomFittingsPlacementTests
             Assert.Equal(plain.Level.Lights(), fitted.Level.Lights().Take(plain.Level.Lights().Count));
             Assert.Equal(plain.Level.WallCutouts, fitted.Level.WallCutouts.Where(hole => !inHall.Contains((hole.X, hole.Z))));
 
+            // The rooms with fittings of their own: the hall, and in some levels the secret room of earth (issue #1416).
+            var inFitted = fitted.Rooms.Where(room => room.Fittings is not null).SelectMany(room => room.FloorCells).ToHashSet();
             Assert.Equal(
-                WallTilePlacement.Place(plain).Where(tile => !inHall.Contains((tile.X, tile.Z))),
-                WallTilePlacement.Place(fitted).Where(tile => !inHall.Contains((tile.X, tile.Z))));
+                WallTilePlacement.Place(plain).Where(tile => !inFitted.Contains((tile.X, tile.Z))),
+                WallTilePlacement.Place(fitted).Where(tile => !inFitted.Contains((tile.X, tile.Z))));
             throughWalls += CheckLayersStayInTheHall(fitted, new CellSet([.. inHall, .. fitted.Doors.Where(door => door.Joins(hall.Index)).SelectMany(door => door.Cells)]), seed);
 
             var (before, after) = (SurfaceVariants.For(plain), SurfaceVariants.For(fitted));
@@ -311,7 +313,7 @@ public class RoomFittingsPlacementTests
                 for (var z = 0; z < plain.Level.Depth; z++)
                 {
                     Assert.Equal(plain.Level[x, z], fitted.Level[x, z]);
-                    if (!inHall.Contains((x, z)) && !fitted.Doors.Any(door => door.Cells.Contains((x, z))))
+                    if (!inFitted.Contains((x, z)) && !fitted.Doors.Any(door => door.Cells.Contains((x, z))))
                     {
                         Assert.All(Enum.GetValues<SurfaceKind>(), kind => Assert.Equal(before.At(x, z, kind), after.At(x, z, kind)));
                     }

@@ -1076,6 +1076,95 @@ public sealed class PhotoStudio
     }
 
     /// <summary>
+    /// Level 0 with a secret room of earth (issue #1416), the wall before it broken long ago and nobody left alive: the
+    /// player's feet at <paramref name="feet"/>, their eyes on <paramref name="target"/>. Both in the metres of the room's
+    /// plan (<see cref="RoomPlan"/>), so every scene shows the same however the room lies; z below 0 is outside the wall.
+    /// <paramref name="earth"/>: how the earth lies on the walls. <paramref name="broken"/> false: the wall still stands.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">If no seed gives such a room, not mirrored, with 6 m of free floor before its wall.</exception>
+    public GameWorld AtEarthRoom(Vector3 feet, Vector3 target, EarthLayout earth = EarthLayout.Mirrored, bool broken = true)
+    {
+        var (generated, plan, wall) = FirstEarthRoom();
+        // Without the rooms' state no fight can begin; the pictures are about the walls.
+        var world = new GameWorld(
+            generated.Level.WithEnemies([], []), generated.Seed, Balance, generated.Doors, rooms: null, generated.Chests)
+        {
+            Surfaces = SurfaceVariants.For(generated).WithEarth(earth),
+            WallTiles = WallTilePlacement.Place(generated),
+            Fittings = generated.Fittings,
+        };
+        if (broken)
+        {
+            BreakFromInside(world, plan, wall);
+        }
+
+        world.Player.PlaceAt(plan.PointInLevel(feet));
+        Face(world.Player, plan.PointInLevel(target));
+        return world;
+    }
+
+    // The regular way, as in the game: a fully charged blow from 2 m inside the room, then two seconds for the dust.
+    private static void BreakFromInside(GameWorld world, RoomPlan plan, LevelDoor wall)
+    {
+        const int DustTicks = 2 * SimulationClock.TicksPerSecond;
+        const int MostTicks = 10 * SimulationClock.TicksPerSecond;
+        var middle = world.Level.CellCenter(wall.X, wall.Z);
+        var inPlan = plan.PointInPlan(middle);
+        world.Player.PlaceAt(plan.PointInLevel(inPlan with { Y = 0f, Z = 1.2f }));
+        Face(world.Player, middle + new Vector3(0f, LookHeight, 0f));
+        var door = world.Doors.Single(each => each.Kind == DoorKind.Cracked && each.Cells.Contains((wall.X, wall.Z)));
+        var released = false;
+        for (var tick = 0; tick < MostTicks && !door.IsOpen; tick++)
+        {
+            released |= world.Player.MeleeCharge is { IsCharging: true, Fraction: >= 1f };
+            world.Tick(PlayerInput.None with { Melee = !released });
+        }
+
+        if (!door.IsOpen)
+        {
+            throw new InvalidOperationException("The wall of the earth room did not break.");
+        }
+
+        for (var tick = 0; tick < DustTicks; tick++)
+        {
+            world.Tick(PlayerInput.None);
+        }
+    }
+
+    private (GeneratedLevel Level, RoomPlan Plan, LevelDoor Wall) FirstEarthRoom()
+    {
+        for (var seed = Seed; seed < Seed + SeedsToTry; seed++)
+        {
+            var generated = _levelZero.Build(seed, Balance);
+            foreach (var room in generated.Rooms.Where(room => room.Kind == RoomKind.Secret && room.Fittings?.Plan is not null))
+            {
+                var plan = room.Fittings!.Plan!.Moved(FittingMove.By(room.X, room.Z));
+                var wall = generated.Doors.Single(door => door.Joins(room.Index));
+                var before = plan.PointInPlan(generated.Level.CellCenter(wall.X, wall.Z));
+                var free = new[] { 1, 2, 3 }.All(cells => IsBareFloor(
+                    generated, plan.PointInLevel(before - new Vector3(0f, 0f, cells * Level.CellSize))));
+
+                // Not mirrored, so that the pictures lie side by side with those of the sample.
+                if (free && Vector3.Cross(plan.East - plan.Corner, plan.South - plan.Corner).Y < 0f)
+                {
+                    return (generated, plan, wall);
+                }
+            }
+        }
+
+        throw new InvalidOperationException(string.Create(
+            CultureInfo.InvariantCulture, $"No level 0 with seeds {Seed} to {Seed + SeedsToTry - 1} has a secret room of earth with free floor before it."));
+    }
+
+    // Floor with nothing on it: no door, no prop.
+    private static bool IsBareFloor(GeneratedLevel generated, Vector3 place)
+    {
+        var (x, z) = Level.ToGrid(place.X, place.Z);
+        return !generated.Level[x, z].IsSolid && !generated.Doors.Any(door => door.Cells.Contains((x, z)))
+            && !generated.Rooms.Any(room => room.HasPropPlace((x, z)));
+    }
+
+    /// <summary>
     /// Turns <paramref name="player"/> to look at <paramref name="point"/> - through the normal look input (as if the
     /// mouse had moved exactly so far).
     /// </summary>

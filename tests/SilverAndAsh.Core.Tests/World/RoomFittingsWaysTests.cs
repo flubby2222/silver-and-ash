@@ -23,7 +23,7 @@ public class RoomFittingsWaysTests
     };
 
     private static readonly RoomTemplate Hall =
-        RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")).Single(template => template.Fittings is not null);
+        RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")).Single(template => template.Kind == RoomKind.Boss && template.Fittings is not null);
 
     // As it is drawn, and mirrored and turned: no way may depend on the direction the ticks are reckoned in.
     private static readonly Lazy<GeneratedLevel[]> Halls = new(() =>

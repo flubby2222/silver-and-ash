@@ -214,7 +214,7 @@ Neben einer Vorlage kann eine Datei gleichen Namens mit der Endung `.fittings` l
 
 | Wort | Werte | Bedeutung |
 |---|---|---|
-| `look` | Wand Boden Decke `[Zelle Zelle]` | Texturen des Raums (Buchstaben wie im Musterraum). Mit zwei Zellen, Nordwest und Südost, gilt die Zeile nur für dieses Rechteck und geht dort dem Look des Raums vor; die letzte passende Zeile zählt. Ohne `look`-Zeile würfelt der Raum seine Texturen wie jeder andere. |
+| `look` | Wand Boden Decke `[Zelle Zelle]` | Texturen des Raums (Buchstaben wie im Musterraum). Mit zwei Zellen, Nordwest und Südost, gilt die Zeile nur für dieses Rechteck und geht dort dem Look des Raums vor; die letzte passende Zeile zählt. Ohne `look`-Zeile würfelt der Raum seine Texturen wie jeder andere. Statt eines Buchstabens geht in einem Geheimraum auch `earth` (Issue #1416, Absatz „Erde“ unten). |
 | `gate` | Zelle Zelle | die Türfelder, um die herum der Plan gezeichnet ist |
 | `group`, `group gate` … `end` | | Stücke, die zusammengehören: Fällt eines weg, fallen alle weg. `group gate` rückt mit der wirklichen Tür mit. |
 | `body` | Modell `round` Radius unten oben, oder Modell `box` x0 z0 x1 z1 unten oben | macht jedes Modell dieses Namens fest, in Metern um seinen Ursprung |
@@ -236,6 +236,7 @@ Neben einer Vorlage kann eine Datei gleichen Namens mit der Endung `.fittings` l
 - **Fest** ist nur, was eine `body`-Zeile hat. Bis zur Stufenhöhe (0,4 m) steigt man darüber. Feste Ausstattung zerbricht nie.
 - **Zufall:** Es wird nichts gewürfelt, alle anderen Räume bleiben bei gleichem Seed gleich. Im Raum selbst fallen die zufälligen Wandstücke weg.
 - **Bodenplatten** enden in den Fugen des Halbmeter-Rasters von Boden D und liegen nur auf Boden D; sonst passen die Fugen nicht. Liegt eine auf der anderen, trennen sie mindestens 3 mm, sonst flimmert es.
+- **Erde** (`look earth earth earth`, Issue #1416) gibt es nur in Geheimräumen; jede andere Raumart lehnt der Parser ab, gewürfelt wird sie nie. Ihre Kachel ist 8 m breit (512 × 512) und liegt im Raum statt im Raster der Ebene: Der Raum zeigt dasselbe Bild, egal wie er gedreht oder gespiegelt ist (`RoomPlan`, `EarthTexturing`). Gegenüberliegende Wände sind Spiegelbilder, so wie angenommen; die Vergleichsfassung läuft einmal rund um den Raum (`EarthLayout.Around`, Kacheln 6,4 m breit, nur in Fotoszenen). Die Türzelle bleibt Stein. Schichten liegen nicht auf Erde. Beispiel: `assets/rooms/secret/nook.fittings`, mit `ceiling: 4`, weil der Holzverbau für 4 m gebaut ist.
 - **Fehler** nennen Datei und Zeile, z. B. `boss/great-hall.fittings, line 12: There is no model assets/models/barrel.glb.` Abgelehnt werden unbekannte Wörter, fehlende Modelle, Plätze außerhalb des Raums, ein Wandfeld mit zwei Stücken, eine Gruppe ohne `end` und eine Datei ohne Vorlage.
 
 Im Code: [`RoomFittingsParser.cs`](../src/SilverAndAsh.Core/World/RoomFittingsParser.cs) (lesen), [`RoomFittings.cs`](../src/SilverAndAsh.Core/World/RoomFittings.cs) (Daten), [`RoomFittingsPlacement.cs`](../src/SilverAndAsh.Core/World/RoomFittingsPlacement.cs) (ins Level setzen), [`RoomFittingsView.cs`](../src/SilverAndAsh.Game/Rendering/RoomFittingsView.cs) (zeichnen).

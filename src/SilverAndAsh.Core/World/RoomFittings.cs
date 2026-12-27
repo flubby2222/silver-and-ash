@@ -20,11 +20,15 @@ public sealed record RoomFittings
     /// <summary>The door the pieces at the gate are laid out round, or null if there are none.</summary>
     public FittedGate? Gate { get; init; }
 
+    /// <summary>Where the inside of the room as it was drawn lies now; null if nobody said (no file).</summary>
+    public RoomPlan? Plan { get; init; }
+
     internal RoomFittings Moved(FittingMove move) => new()
     {
         Looks = [.. Looks.Select(look => look.Moved(move))],
         Groups = [.. Groups.Select(group => group.Moved(move))],
         Gate = Gate?.Moved(move),
+        Plan = Plan?.Moved(move),
     };
 }
 

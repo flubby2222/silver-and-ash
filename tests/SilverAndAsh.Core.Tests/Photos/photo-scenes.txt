@@ -434,6 +434,15 @@ height-45 | ticks 600 menu None ----S | An open wooden door between a room of 4.
 height-60 | ticks 600 menu None ----S | An open wooden door between a room of 6 m before it and a room of 4.5 m behind it (issue #1405).
 height-80 | ticks 600 menu None ----S | An open wooden door between a room of 8 m before it and a room of 3.5 m behind it (issue #1405).
 height-stairs-80 | ticks 600 menu None ----S | The spiral staircase after Gorm's death in a boss room of 8 m: it reaches the ceiling (issue #1405).
+earth-room | ticks 1 menu None ----- | The secret room of earth from the opening in its wall (issue #1416).
+earth-room-around | ticks 1 menu None ----- | The secret room of earth from the opening in its wall, the earth laid once round the room in tiles of 6.4 m for comparison (issue #1416).
+earth-room-corner | ticks 1 menu None ----- | The secret room of earth from the corner beside the opening, along the long wall (issue #1416).
+earth-room-corner-around | ticks 1 menu None ----- | The secret room of earth from the same corner, the earth laid once round the room in tiles of 6.4 m for comparison (issue #1416).
+earth-room-yoke | ticks 1 menu None ----- | The secret room of earth a yoke of its timber close by, the boards behind it (issue #1416).
+earth-room-gap | ticks 1 menu None ----- | The secret room of earth from outside: where the stone ends and the earth begins (issue #1416).
+earth-room-10m | ticks 1 menu None ----- | The secret room of earth from 10 m before its back wall, through the opening (issue #1416).
+earth-room-frame | ticks 1 menu None ----- | The secret room of earth from inside back to the opening and its timber frame (issue #1416).
+earth-room-wall | ticks 1 menu None ----- | The secret room of earth from inside, the cracked wall in its frame still standing (issue #1416).
 lights-torches | ticks 1 menu None ----- | A room of 10 x 14 m with two pillars and six torches on its walls: warm pools, the pillars' shadows (issue #1409).
 lights-candles | ticks 1 menu None ----- | The same room with six candle stands on the floor along its walls instead of torches (issue #1409).
 lights-chests | ticks 1 menu None ----- | The chest place: three chests between two candle stands, a torch on the wall behind them (issue #1409).

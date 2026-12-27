@@ -62,6 +62,9 @@ dotnet run --project src/SilverAndAsh.Game -- --bench ghoul-4m --hidden
 | `room-antechamber` | den Vorraum vom Eingang aus: seitlich die Bosstür, in der fernen Ecke der Boss-Tor-Teleporter (Issue #565) |
 | `room-boss` | den Bossraum aus 12 m, Gorm im Blick |
 | `height-35`, `height-45`, `height-60`, `height-80`, `height-stairs-80` | eine offene Holztür zwischen zwei Deckenhöhen (vor / hinter der Tür: 3,5/8, 4,5/6, 6/4,5, 8/3,5 m) und die Wendeltreppe in einem Bossraum von 8 m (Issue #1405) |
+| `earth-room`, `earth-room-corner`, `earth-room-yoke`, `earth-room-gap`, `earth-room-10m`, `earth-room-frame` | den Geheimraum aus Erde mit aufgebrochener Wand, aus den Blicken der angenommenen Probe #1402: aus dem Durchbruch, aus der Ecke daneben, ein Joch von nahem, der Übergang von Stein zu Erde von außen, aus 10 m und zurück zum Türstock (Issue #1416) |
+| `earth-room-wall` | die rissige Wand von der Erdseite, noch ganz: Steinplatten im Türstock (Issue #1416) |
+| `earth-room-around`, `earth-room-corner-around` | dieselben zwei Blicke mit der Vergleichsfassung der Erde: einmal rund um den Raum, Kacheln 6,4 m breit; im Spiel gilt die Fassung mit 8 m |
 | `ghoul-4m`, `ghoul-10m`, `bat-4m`, `bat-10m` | einen Ghul bzw. eine Fledermaus in einer leeren Halle aus 4 m bzw. 10 m |
 | `ghoul-windup` | einen Ghul beim Ausholen (Hälfte der Ausholzeit) |
 | `ghoul-marked-4m`, `ghoul-marked-late` | einen markierten Ghul aus 4 m: gleich nach dem Markieren (Ring aus Schrägstreifen und „6.0s“ über dem Kopf) bzw. mit noch 0,4 s Markierung, während er näher kommt (Issue #506) |
@@ -263,6 +266,7 @@ powershell -ExecutionPolicy Bypass -File tools\clip.ps1 tmp\clips\lauf-2\blade-q
 | Bewegungs-Szene | Zeigt |
 |---|---|
 | `blade-charge` | die Silberklinge gedrückt gehalten, bis sie voll aufgeladen ist, eine Weile zitternd, dann losgelassen: der volle Schwung und zurück in Ruhe |
+| `earth-room-enter` | von außen durch die aufgebrochene Wand in den Geheimraum aus Erde gehen und sich umsehen (Issue #1416) |
 | `blade-quick` | ein schneller Klingenhieb (ein Tick gedrückt), der Schwung und zurück in Ruhe |
 | `pistol-shot` | ein Pistolenschuss: Hochreißen, Hahn, Mündungsfeuer, die Pistole kommt zur Ruhe |
 | `pistol-reload` | Nachladen (R) mit einem verbrauchten Schuss, von der Taste bis zum vollen Magazin |

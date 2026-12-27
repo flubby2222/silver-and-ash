@@ -98,6 +98,11 @@ public static class RoomFittingsParser
     {
         var look = new RoomLook(
             Variant(words, SurfaceKind.Wall), Variant(words, SurfaceKind.Floor), Variant(words, SurfaceKind.Ceiling));
+        if (!reading.AllowsEarth && Enum.GetValues<SurfaceKind>().Any(kind => look.For(kind) == TextureVariant.Earth))
+        {
+            throw words.Problem("Earth lies only behind the walls of the castle: in a secret room.");
+        }
+
         if (!words.HasMore)
         {
             reading.Looks.Add(new FittedLook(look));
@@ -118,7 +123,7 @@ public static class RoomFittingsParser
     private static TextureVariant Variant(Words words, SurfaceKind kind)
     {
         var variant = words.Name<TextureVariant>($"variant of the {kind.ToString().ToLowerInvariant()}");
-        return TextureVariants.Of(kind).Contains(variant)
+        return TextureVariants.WithEarth(kind).Contains(variant)
             ? variant
             : throw words.Problem($"There is no {kind.ToString().ToLowerInvariant()} {variant}.");
     }
@@ -309,6 +314,9 @@ public static class RoomFittingsParser
 
         public RoomTemplate Template => template;
 
+        // Only what lies behind the walls was dug out of the earth.
+        public bool AllowsEarth => template.Kind == RoomKind.Secret;
+
         public List<FittedLook> Looks { get; } = [];
 
         public List<FittingGroup> Groups { get; } = [];
@@ -351,6 +359,7 @@ public static class RoomFittingsParser
                 Looks = Looks,
                 Groups = [.. Groups.Select(group => group with { Pieces = [.. group.Pieces.Select(WithBody)] })],
                 Gate = Gate,
+                Plan = RoomPlan.Of(template.Width, template.Depth),
             };
         }
 
