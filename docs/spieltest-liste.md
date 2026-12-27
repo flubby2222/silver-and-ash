@@ -245,6 +245,7 @@ Diese Änderungen stehen im Changelog, haben aber kein Spielgefühl, das ein Spi
 | Leiche eines Ghuls am Bosstor liegt neben dem Stein statt darin | #1501 | Im heutigen Spiel nicht erreichbar: Am Bosstor stehen keine Ghule. Vorsorge für die Props (#1007) |
 | Feste Lichtquellen für Fackeln, Kerzen und Kamin (Grundlage) | #1409 | Im Spiel ist noch keine eingetragen; zu sehen ist es erst mit #855, #1446 und #1542 |
 | Prüfung der Platte C: mit Sperre unter 10 GB; Temp-Dateien liegen im Arbeitsordner | #1596, #1563 | Werkzeug; im Spiel ändert sich nichts |
+| Alte Arbeitskopien finden; entfernen nur mit Freigabe des Menschen; Warnung unter 50 GB auf D: | #1703 | Werkzeug; im Spiel ändert sich nichts |
 
 ## Erledigt
 
