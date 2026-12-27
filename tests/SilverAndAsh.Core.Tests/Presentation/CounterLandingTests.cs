@@ -107,6 +107,54 @@ public class CounterLandingTests
         Assert.Empty(seen.Waits);
     }
 
+    [Theory]
+    [InlineData(WeaponKind.Club)]
+    [InlineData(WeaponKind.Whip)]
+    public void Only_the_countered_one_of_two_struck_in_one_swing_waits_for_the_weapon(WeaponKind weapon)
+    {
+        var balance = Balance.Default with { Ghoul = Balance.Default.Ghoul with { MaxHealth = 100_000 } };
+        var world = new GameWorld(LevelParser.Parse("P.....\nG.....\n......\n.....G"), 1, balance);
+        world.Player.EquipMelee(weapon);
+        var (countered, other) = (world.Ghouls[0], world.Ghouls[1]);
+        var (corner, ahead) = (other.Position, world.Player.Position + new Vector3(0f, 1f, 5f));
+
+        // The other one is kept in its corner, where it announces nothing, until the first draws back before the player.
+        var held = 0;
+        while (world.Player.MeleeCharge.Fraction < 1f || countered.CounterWindow is not { IsOpen: true, Progress: > 0.3f })
+        {
+            other.PlaceAt(corner);
+            PhotoStudio.Face(world.Player, ahead);
+            world.Tick(PlayerInput.None with { Melee = true });
+            Assert.True(++held < 3600, "The window never opened with a full charge.");
+        }
+
+        countered.PlaceAt(world.Player.Position + new Vector3(-0.5f, 0f, 1.8f));
+        other.PlaceAt(world.Player.Position + new Vector3(0.5f, 0f, 1.8f));
+        Assert.False(other.CounterWindow.IsOpen);
+
+        // The swing: both take the hit in this tick, one of them is countered. The picture reads along as the game's does.
+        var blows = new HeldBlows(world.Player.Id);
+        var toImpact = HitStop.SecondsToImpact(weapon, world.Player.MeleeCooldown.DurationTicks * Frame);
+        var (hits, shown, heard, landed) = (new List<(int, int)>(), new List<(int, int)>(), new List<(int, int)>(), new List<(int, int)>());
+        for (var tick = 0; tick < 30; tick++)
+        {
+            world.Tick(PlayerInput.None);
+            blows.Read(world, toImpact);
+            hits.AddRange(world.Events.OfType<GhoulHit>().Select(hit => (tick, hit.GhoulId)));
+            landed.AddRange(world.Events.OfType<CounterLanded>().Select(landing => (tick, landing.TargetId)));
+            shown.AddRange(blows.Shown.OfType<GhoulHit>().Select(hit => (tick, hit.GhoulId)));
+            heard.AddRange(blows.Heard.OfType<GhoulHit>().Select(hit => (tick, hit.GhoulId)));
+            Assert.All(world.Events.OfType<TargetHitBy>(), hit => Assert.Equal(hit.TargetId == countered.Id, blows.Waits(hit)));
+            Assert.All(world.Events.OfType<EnemyCountered>(), counter => Assert.Equal(countered.Id, counter.TargetId));
+        }
+
+        Assert.Equal([(0, countered.Id), (0, other.Id)], hits.Order());
+        var arrives = Assert.Single(landed);
+        Assert.Equal((SwingTiming.TicksToImpact(toImpact), countered.Id), arrives);
+        Assert.Equal([(0, other.Id), arrives], shown);
+        Assert.Equal(shown, heard);
+    }
+
     [Fact]
     public void The_zoom_jumps_with_the_landing_and_eases_back_to_nothing()
     {

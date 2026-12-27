@@ -335,8 +335,8 @@
   "drops": {
     "ghoulChance": 0.12,                // a killed ghoul drops something in 12 % of cases (0 = never, 1 = always)
     "batChance": 0.08,                  // a killed bat in 8 %
-    "cryptWardenVialsMin": 1,           // a killed crypt warden always drops 1 to 3 blood vials (provisional, #1304) ...
-    "cryptWardenVialsMax": 3,           // ... chests and ordinary enemies give no more vials than their chance above
+    "cryptWardenVialsMin": 1,           // a killed crypt warden always drops exactly one blood vial (between min and max; #1304, #1518) ...
+    "cryptWardenVialsMax": 1,           // ... chests and ordinary enemies give no more vials than their chance above
     "consecratedAmmoShare": 0.3         // of all drops, 30 % are consecrated ammunition, the rest blood vials
   },
 
@@ -508,7 +508,8 @@
     "ghoulCost": 2,
     "batCost": 3,
     "cryptWardenCost": 8,               // crypt wardens come only in the combat rooms just before the boss room ...
-    "cryptWardenRoomsBeforeBoss": 2,    // ... at most this many steps of distance short of it (0 = none); at most one per room
+    "cryptWardenRoomsBeforeBoss": 3,    // ... at most this many steps of distance short of it (0 = none); at most one per room
+    "cryptWardensPerLevelMax": 2,       // at most this many wardens per level; the seed draws the rooms, the others buy other enemies
     "ghoulWeightNear": 0.85,            // near the start mostly ghouls ...
     "ghoulWeightFar": 0.6,
     "batWeightNear": 0.15,              // ... far away more bats

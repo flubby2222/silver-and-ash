@@ -41,7 +41,7 @@ jobs:
     name: Windows-Paket bauen
     needs: spieltest
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     outputs:
       version: ${{ steps.version.outputs.version }}
 
