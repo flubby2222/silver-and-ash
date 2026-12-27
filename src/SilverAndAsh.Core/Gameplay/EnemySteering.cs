@@ -35,6 +35,15 @@ internal sealed class EnemySteering
     /// <summary>A waypoint this near (metres, on the ground plane) counts as reached: on to the next one.</summary>
     public const float WaypointReached = 0.25f;
 
+    // The same on a way that fits the body (issue #1510), which bends close round the props; and how far the target may
+    // move within its cell before that way is searched anew.
+    private const float FittedPointReached = 0.1f;
+    private const float FittedTargetMoved = 0.5f;
+
+    // Where there is no such way, it is looked for again only after so many searches of the grid: looking in vain is what
+    // costs most.
+    private const int SearchesWithoutFittedWay = 4;
+
     // By the mirrors (issue #1611): the last metres to the target that the straight check leaves out. Less than the closest
     // a walker ever comes to a player (0.75 m, the two bodies), so it need not fit where the player stands, only get there.
     private const float TargetStretch = 0.6f;
@@ -44,6 +53,7 @@ internal sealed class EnemySteering
     private readonly float _gravity;
     private readonly float _stepHeight;
     private readonly int _repathTicks;
+    private readonly float _near;
 
     private List<Vector3> _waypoints = [];
     private int _repathTicksLeft;
@@ -53,22 +63,35 @@ internal sealed class EnemySteering
     private int _mirrorTicksLeft;
     private (int X, int Z) _mirrorGoal;
 
+    // Issue #1510: whether it follows a way that fits its body (FittedWay), and where the target stood when that was searched
+    // (null: it left the place it was searched from, see Prowl).
+    private bool _followsFittedWay;
+    private Vector3? _fittedFor;
+    private int _unfittedTicksLeft;
+    private bool _waitsForFittedWay;
+
     private readonly Prowling _prowling;
 
     /// <summary>
     /// Steering for a body of <paramref name="radius"/> and <paramref name="height"/> that falls with
     /// <paramref name="gravity"/>, searches its way anew every <paramref name="repathTicks"/> and gets over steps of
-    /// <paramref name="stepHeight"/> on its way (a flier: over every floor).
+    /// <paramref name="stepHeight"/> on its way (a flier: over every floor). It need not get closer to its target than
+    /// <paramref name="near"/> (middle to middle; by default until the two bodies almost touch).
     /// </summary>
-    public EnemySteering(float radius, float height, float gravity, int repathTicks, float stepHeight = BodySizes.Player.StepHeight)
+    public EnemySteering(
+        float radius, float height, float gravity, int repathTicks, float stepHeight = BodySizes.Player.StepHeight, float? near = null)
     {
         _radius = radius;
         _height = height;
         _gravity = gravity;
         _repathTicks = repathTicks;
         _stepHeight = stepHeight;
+        _near = near ?? radius + BodySizes.Player.Radius + 0.1f;
         _prowling = new Prowling(radius, height, stepHeight);
     }
+
+    /// <summary>Its searches for ways that fit its body. A world lets all its enemies share theirs and take turns.</summary>
+    public FittedWaySearches FittedWays { get; set; } = new();
 
     /// <summary>The waypoints still ahead on the way last searched (empty while it goes straight or knows no way).</summary>
     public IReadOnlyList<Vector3> Waypoints => _waypoints;
@@ -137,7 +160,9 @@ internal sealed class EnemySteering
     /// </summary>
     public Vector3? NextPoint(Level ways, Level level, Vector3 position, Vector3 target)
     {
-        if (CanGoStraight(ways, position, target) || HeadsStraightByTheMirrors(ways, level, position, target))
+        if (_followsFittedWay
+            ? CanGoStraight(ways, position, target) && FitsStraight(ways, level, position, target)
+            : CanGoStraight(ways, position, target) || HeadsStraightByTheMirrors(ways, level, position, target))
         {
             ForgetWay();
             return target;
@@ -242,34 +267,160 @@ internal sealed class EnemySteering
     /// The next point of the smoothed way of the grid search from <paramref name="position"/> to
     /// <paramref name="target"/> - searched again every few ticks, when the target changed its cell or the way ran out.
     /// Waypoints it has reached (<see cref="WaypointReached"/>) and ones under a column are passed over. Null if there
-    /// is no way.
+    /// is no way. Where the next one lies in a prop or behind one, so that this body may never get there, it follows a
+    /// way that fits it instead (<see cref="FittedWay"/>, issue #1510).
     /// </summary>
     public Vector3? NextWaypoint(Level ways, Level level, Vector3 position, Vector3 target)
     {
+        _unfittedTicksLeft--;
         var goal = Level.ToGrid(target.X, target.Z);
-        if (--_repathTicksLeft <= 0 || goal != _pathGoal || _waypoints.Count == 0)
+        var followedFittedWay = _followsFittedWay;
+        var isNew = (--_repathTicksLeft <= 0 || goal != _pathGoal || _waypoints.Count == 0)
+            && !KeepsFittedWay(ways, level, position, target, goal);
+        if (isNew)
         {
             var path = Pathfinder.FindPath(ways, Level.ToGrid(position.X, position.Z), goal, _stepHeight);
             _waypoints = path is null ? [] : Pathfinder.Smooth(ways, path, _radius, _stepHeight).ToList();
             _repathTicksLeft = _repathTicks;
             _pathGoal = goal;
+            _followsFittedWay = false;
         }
 
-        while (_waypoints.Count > 0 && FlatDistance(position, _waypoints[0]) < WaypointReached)
+        while (_waypoints.Count > 0 && FlatDistance(position, _waypoints[0]) < (_followsFittedWay ? FittedPointReached : WaypointReached))
         {
             _waypoints.RemoveAt(0);
+            isNew = true;
         }
 
-        ColumnDetour.SkipUnreachable(_waypoints, level, _radius);
+        if (!_followsFittedWay)
+        {
+            ColumnDetour.SkipUnreachable(_waypoints, level, _radius);
+            if (isNew || _waitsForFittedWay)
+            {
+                FitWay(ways, level, position, target, followedFittedWay || _waitsForFittedWay);
+            }
+        }
+
         return _waypoints.Count > 0 ? _waypoints[0] : null;
     }
+
+    // Whether nothing at all is in the straight way to the target, for a body as wide as this one. The grid's straight way
+    // does not ask for the props: inside a gap between them the fitted way would end, and the way round them lead back out.
+    private bool FitsStraight(Level ways, Level level, Vector3 position, Vector3 target)
+    {
+        if (RoundSolids(level, position, target) != target)
+        {
+            return false;
+        }
+
+        // The way round the solids is the straight one too where there is no room to pass them.
+        var length = FlatDistance(position, target);
+        return length <= _near
+            || FittedWay.IsFree(GroundOf(ways, level), position, Vector3.Lerp(position, target, 1f - (_near / length)));
+    }
+
+    // A fitted way holds until its end, for the same target place, as long as it is free from here (pushed aside, or a prop
+    // gone, it is searched anew). Searched as often as the one over the cells, the two would take turns: inside a gap the
+    // grid search sees the next cell again, and the way round the props leads back out. And if no search is left in this tick
+    // for a target that has moved on, it follows the old way until one is.
+    private bool KeepsFittedWay(Level ways, Level level, Vector3 position, Vector3 target, (int X, int Z) goal)
+    {
+        if (!_followsFittedWay || _waypoints.Count == 0 || !FittedWay.IsFree(GroundOf(ways, level), position, _waypoints[0]))
+        {
+            return false;
+        }
+
+        if (goal != _pathGoal || _fittedFor is not { } place || FlatDistance(target, place) > FittedTargetMoved)
+        {
+            return !FittedWays.IsOneLeft;
+        }
+
+        _repathTicksLeft = _repathTicks;
+        return true;
+    }
+
+    // Puts a way that fits the body in the place of the one just searched, if that leads into a prop or through one next -
+    // or if it was on such a way before, or waits for one (needsOne): it leaves that only where the straight way is free
+    // (NextPoint) or at its end. To the target, or if that is too far, to the farthest place on the way just searched where
+    // it can stand. If no search is left in this tick, it follows the one just searched and asks again in the next.
+    private void FitWay(Level ways, Level level, Vector3 position, Vector3 target, bool needsOne)
+    {
+        _waitsForFittedWay = false;
+        if (_unfittedTicksLeft > 0 || _waypoints.Count == 0 || level.Props.Count == 0 || float.IsPositiveInfinity(_stepHeight))
+        {
+            return;
+        }
+
+        var ground = GroundOf(ways, level);
+        if (!needsOne && !ground.IsKeptFrom(_waypoints[0], WaypointReached)
+            && !ground.IsLedThroughProp(position, _waypoints[0], WaypointReached))
+        {
+            return;
+        }
+
+        if (!FittedWays.IsOneLeft)
+        {
+            _waitsForFittedWay = true;
+            return;
+        }
+
+        var (to, near) = (target, _near);
+        if (!FittedWay.IsInReach(position, target))
+        {
+            if (FarthestInReach(ground, position) is not { } place)
+            {
+                return;
+            }
+
+            (to, near) = (place, WaypointReached);
+        }
+
+        if (FittedWays.Find(ground, position, to, near) is not { } way)
+        {
+            _unfittedTicksLeft = SearchesWithoutFittedWay * _repathTicks;
+            return;
+        }
+
+        _waypoints = way;
+        _followsFittedWay = true;
+        _fittedFor = target;
+    }
+
+    private Vector3? FarthestInReach(in FittedWay.Ground ground, Vector3 position)
+    {
+        Vector3? farthest = null;
+        var from = position;
+        foreach (var waypoint in _waypoints)
+        {
+            var pieces = Math.Max(1, (int)MathF.Ceiling(FlatDistance(from, waypoint) / WaypointReached));
+            for (var i = 1; i <= pieces; i++)
+            {
+                var point = Vector3.Lerp(from, waypoint, (float)i / pieces);
+                if (!FittedWay.IsInReach(position, point))
+                {
+                    return farthest;
+                }
+
+                farthest = ground.HasRoomAt(point) ? point : farthest;
+            }
+
+            from = waypoint;
+        }
+
+        return farthest;
+    }
+
+    private FittedWay.Ground GroundOf(Level ways, Level level) => new(ways, level, _radius, _height, _stepHeight);
 
     /// <summary>
     /// Where to head from <paramref name="position"/> to get to <paramref name="point"/> past the solids of
     /// <paramref name="level"/> that stand in the straight way: round props (<see cref="BoxDetour"/>), then round columns
-    /// (<see cref="ColumnDetour"/>).
+    /// (<see cref="ColumnDetour"/>). On a way that fits the body the point itself: that way is free.
     /// </summary>
     public Vector3 PastSolids(Level level, Vector3 position, Vector3 point) =>
+        _followsFittedWay ? point : RoundSolids(level, position, point);
+
+    private Vector3 RoundSolids(Level level, Vector3 position, Vector3 point) =>
         ColumnDetour.Around(level, position, BoxDetour.Around(level, position, point, _radius, _height, _stepHeight), _radius);
 
     /// <summary>
@@ -310,16 +461,31 @@ internal sealed class EnemySteering
         solid.Openings.Count > 0 || solid.WayRoundBox(feet, _height, _stepHeight) is not null;
 
     /// <summary>Drops the way it followed: it goes straight now. The count to the next search runs on.</summary>
-    public void ForgetWay() => _waypoints.Clear();
+    public void ForgetWay()
+    {
+        _waypoints.Clear();
+        _followsFittedWay = false;
+        _waitsForFittedWay = false;
+    }
 
     /// <summary>
     /// The flat velocity of an enemy on the floor that waits for its turn to attack <paramref name="player"/>
     /// (<see cref="Prowling"/>). It stays where it needs not go round anything (<see cref="MustGoRoundTo"/>, in
     /// <paramref name="level"/>, <paramref name="eye"/> as in there): it could strike from there once it may.
+    /// It follows no way meanwhile and searches none. One that fits its body it searches anew when it goes on: the old one
+    /// begins where it was before and could lead it back there.
     /// </summary>
     public Vector3 Prowl(
-        Level ways, Level level, Vector3 position, Vector3 eye, Vector3 velocity, Player player, ProwlRound round, IReadOnlyList<CylinderBody> obstacles, int id) =>
-        _prowling.Next(ways, position, velocity, round, obstacles, id, place => !MustGoRoundTo(level, place, eye + (place - position), player));
+        Level ways, Level level, Vector3 position, Vector3 eye, Vector3 velocity, Player player, ProwlRound round, IReadOnlyList<CylinderBody> obstacles, int id)
+    {
+        if (_followsFittedWay)
+        {
+            _fittedFor = null;
+            _repathTicksLeft = 0;
+        }
+
+        return _prowling.Next(ways, position, velocity, round, obstacles, id, place => !MustGoRoundTo(level, place, eye + (place - position), player));
+    }
 
     /// <summary>
     /// One tick of walking on the floor with <paramref name="flatVelocity"/> (zero: standing), with the same collision
