@@ -397,7 +397,7 @@ internal sealed class ThrownKnives
             }
 
             var point = knife.Position + (knife.Direction * distance);
-            var normal = Deflection.Normal(target, point, knife.Direction);
+            var normal = Deflection.Normal(target.Body, point, knife.Direction);
             if (Vector3.Dot(knife.Direction, normal) < 0f)
             {
                 nearest = (target, new RayHit(distance, point, normal));

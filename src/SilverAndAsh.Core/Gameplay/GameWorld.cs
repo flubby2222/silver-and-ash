@@ -36,9 +36,12 @@ public sealed partial class GameWorld
     private readonly List<Bat> _bats;
     private readonly List<CryptWarden> _wardens;
     private readonly Gorm? _gorm;
+    private readonly AttackTurns _turns;
     private bool _gormLootDropped;
     private Stairs? _stairs;
     private readonly List<Projectile> _projectiles = [];
+    private readonly List<CounterOnItsWay> _counters = [];   // countered, but the weapon has not arrived in the picture yet (issue #1087)
+    private readonly List<(IEnemy Enemy, Player Attacker, WeaponKind Weapon)> _hurled = [];   // countered with the whip, still flying (issue #1087)
     private readonly ThrownKnives _knives = new();
     private readonly List<Pickup> _pickups = [];
     private readonly HashSet<int> _dropsRolled = [];
@@ -67,6 +70,7 @@ public sealed partial class GameWorld
     private List<(int X, int Z)> _enemyPathWalls = [];
     private IReadOnlyList<(int X, int Z)> _propCells = [];
     private List<(int X, int Z)> _openPropCells = [];
+    private Level? _flierPaths;
     private Level _enemyLevel;
     private readonly List<Chest> _chests;
 
@@ -132,6 +136,7 @@ public sealed partial class GameWorld
         _bats = cast.Bats;
         _wardens = cast.Wardens;
         _gorm = cast.Gorm;
+        ShareTheSearches();
 
         // The player cannot walk through standing dummies or living ghouls; lying or dead ones are stepped over.
         // ... nor through chests that stand (or are rising) - but they can jump onto them - nor through the well.
@@ -165,6 +170,14 @@ public sealed partial class GameWorld
         PlanProps(seed);
         _roomOfCell = WorldBuilder.RoomOfCell(_rooms);
         _asleep = WorldBuilder.Settle(Enemies, _roomOfCell, _rooms, Level);
+
+        // Issue #1403: whoever attacks a player asks here first.
+        _turns = new AttackTurns(Balance.AttackTurns);
+        foreach (var enemy in Enemies)
+        {
+            enemy.TakeTurns(_turns);
+        }
+
         Music = new WorldMusic(Balance.Music, Ticks);
     }
 
@@ -200,6 +213,12 @@ public sealed partial class GameWorld
     /// level cuts its holes (<see cref="Presentation.WallTileLook.WithHoles"/>).
     /// </summary>
     public IReadOnlyList<WallTile> WallTiles { get; init; } = [];
+
+    /// <summary>
+    /// The fixed fittings of the level's rooms (issue #1585) that whoever draws it has to draw: picture only - what of them
+    /// is solid, shines or lies on the stone is part of the level itself.
+    /// </summary>
+    public PlacedFittings Fittings { get; init; } = PlacedFittings.None;
 
     /// <summary>
     /// The exhibits of the showroom (issue #283, see <see cref="ShowroomExhibits"/>), placed when set - or null in a
@@ -302,7 +321,8 @@ public sealed partial class GameWorld
 
     /// <summary>
     /// The level as it was built, all doors open - for drawing - except unbroken cracked walls, which are drawn as
-    /// wall. A new object once a wall breaks (so the picture is rebuilt). <see cref="Level"/> is what blocks.
+    /// wall. A new object for every change: a wall or column that breaks, a prop that breaks, falls or lands. Whether the
+    /// picture needs new meshes for it says <c>DrawnLevel</c>. <see cref="Level"/> is what blocks.
     /// </summary>
     public Level LevelAsBuilt { get; private set; }
 
@@ -423,6 +443,20 @@ public sealed partial class GameWorld
     // The chests that block the way: standing or rising, not those still waiting under the floor (decision record 0008).
     private IEnumerable<Chest> StandingChests => _chests.Where(chest => chest.RiseFraction > 0f);
 
+    /// <summary>The searches for a way between props (issue #1510): one in a tick, for all enemies together.</summary>
+    internal FittedWaySearches FittedWays { get; } = new(mostPerTick: 1);
+
+    // Every enemy that walks on the floor searches with these.
+    private void ShareTheSearches()
+    {
+        _ghouls.ForEach(ghoul => ghoul.FittedWays = FittedWays);
+        _wardens.ForEach(warden => warden.FittedWays = FittedWays);
+        if (_gorm is not null)
+        {
+            _gorm.FittedWays = FittedWays;
+        }
+    }
+
     /// <summary>
     /// The bodies an enemy on the floor cannot walk through (issue #482: one list for the ghoul and for Gorm): the
     /// players, every other target that can be hit (living enemies that are out, standing dummies), the standing chests
@@ -477,6 +511,22 @@ public sealed partial class GameWorld
         return _enemyPaths;
     }
 
+    // The level the bats find their way in (issue #1694): EnemyLevel with the cells of the teleporters as walls - the
+    // mirrors reach up to where a bat flies. Chests, props and the well are no obstacle for it. A bat whose way begins or
+    // ends in such a cell searches it in EnemyLevel instead. Without a teleporter it is EnemyLevel itself.
+    private Level FlierPaths() => _flierPaths ??= WithTeleportersWalled(_enemyLevel);
+
+    // The player's start and the cells of the dummies stay open, as in EnemyPaths: a level without them cannot be built.
+    private Level WithTeleportersWalled(Level level)
+    {
+        var open = level.DummyPositions.Select(position => Level.ToGrid(position.X, position.Z)).Append((level.PlayerStartX, level.PlayerStartZ)).ToHashSet();
+        var walls = _teleporters
+            .Select(teleporter => (teleporter.Plan.X, teleporter.Plan.Z))
+            .Where(cell => !open.Contains(cell))
+            .ToList();
+        return walls.Count == 0 ? level : level.WithEnemies([], []).WithCells(walls.Select(cell => (cell.X, cell.Z, Cell.Wall)));
+    }
+
     /// <summary>All balancing values of this world. They never change while it runs.</summary>
     public Balance Balance { get; }
 
@@ -505,6 +555,7 @@ public sealed partial class GameWorld
     {
         Surfaces = Surfaces,
         WallTiles = WallTiles,
+        Fittings = Fittings,
     };
 
     private void OpenDoor(Door door, Player player)
@@ -521,6 +572,7 @@ public sealed partial class GameWorld
         Level = WithClosedDoors();
         _enemyLevel = WithSafeRoomsWalled();
         _enemyPaths = null;
+        _flierPaths = null;
         foreach (var player in Players)
         {
             player.ChangeLevel(Level);
@@ -634,11 +686,15 @@ public sealed partial class GameWorld
         MovePlayer(Player, input);
         UseTheWorld(Player, input);
         StrikeAndShoot(Player);
+        LandCounters();
+        _turns.Begin(Ticks);
         TickDummies();
+        FittedWays.BeginTick();
         TickGhouls();
         TickGorm();
         TickBats();
         TickCryptWardens();
+        PullTheHurled();
         MoveMissiles();
         DropLoot();
         MoveFinds();

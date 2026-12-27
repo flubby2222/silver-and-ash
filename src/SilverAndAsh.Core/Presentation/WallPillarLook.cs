@@ -33,7 +33,7 @@ public static class WallPillarLook
     public const float Depth = 0.3125f;
 
     /// <summary>The width of the base and the capital, in metres.</summary>
-    public const float Width = 0.625f;
+    public const float Width = WallPillarShape.Width;
 
     // Ceiling height -> size. A new size is one more line here.
     private static readonly (float Ceiling, WallPillarSize Size)[] Sizes =

@@ -132,8 +132,16 @@ public class WallTileTests
                 Assert.True(Math.Max(Math.Abs(other.X - tile.X), Math.Abs(other.Z - tile.Z)) >= WallTilePlacement.Spacing, $"{tile} beside {other}")));
             Assert.All(entry.Level.Rooms, room =>
             {
+                // A room with fixed fittings rolls none (issue #1585): what hangs there are the pieces of its plan, and no more.
                 var floor = room.FloorCells.ToHashSet();
                 var here = tiles.Where(tile => floor.Contains((tile.X, tile.Z))).ToList();
+                if (room.Fittings is { } plan)
+                {
+                    var planned = plan.Groups.SelectMany(group => group.Pieces).OfType<FittedTile>().Select(tile => tile.Kind).ToList();
+                    Assert.All(here.GroupBy(tile => tile.Kind), kind => Assert.True(kind.Count() <= planned.Count(each => each == kind.Key), $"{kind.Key} is not in the plan."));
+                    return;
+                }
+
                 Assert.True(here.Count <= WallTilePlacement.MostPerRoom);
                 Assert.Equal(here.Count, here.Select(tile => tile.Kind).Distinct().Count());
             });

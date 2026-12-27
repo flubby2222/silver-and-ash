@@ -79,6 +79,9 @@ public enum SeedStream
 
     /// <summary>Whether a charged melee blow staggers the enemy it hits (<c>GameWorld</c>, issue #1086).</summary>
     Stagger,
+
+    /// <summary>Which rooms get a crypt warden when more could than a level may hold (<c>EnemyPlacement</c>, issue #1518).</summary>
+    Wardens,
 }
 
 /// <summary>
@@ -117,6 +120,7 @@ public static class SeedStreams
         SeedStream.Stagger => (seed * 6779) ^ 0x57A6_6E12,
         SeedStream.PropSilver => (seed * 4177) ^ 0x5A1C_0443,
         SeedStream.PropPlace => (seed * 5209) ^ 0x3B0C_1443,
+        SeedStream.Wardens => (seed * 4691) ^ 0x3A4D_1518,
         _ => throw new ArgumentOutOfRangeException(nameof(stream), stream, "No such seed stream."),
     });
 

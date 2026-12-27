@@ -32,14 +32,26 @@ internal sealed class HudView : IDisposable
     private readonly HudAtlas _atlas;
     private readonly Texture2D _texture;
     private readonly CardPictures _cardPictures;
+    private readonly IReadOnlyDictionary<string, HudNiche> _niches;   // the ground of each weapon niche (issue #1712)
+    private readonly Texture2D _ground;                              // white on those grounds, as large as _texture
     private string? _toast;
     private StatusKind? _toastEffect;
     private float _toastLeft;
     private bool _disposed;
+    private readonly MinimapView _minimap = new();
     private readonly BossTrail _bossTrail = new();   // the freshly lost part of the boss's health (issue #1711)
 
-    private HudView(HudParts parts, HudAtlas atlas, PixelFont font, Texture2D texture, string hudDirectory)
+    // The silver rail along the front of the reload veil (issue #1712).
+    private static readonly Color RailShadow = new(10, 8, 12, 230);
+    private static readonly Color RailLight = new(228, 228, 228, 255);
+    private static readonly Color RailMid = new(141, 145, 149, 255);
+
+    private HudView(
+        HudParts parts, HudAtlas atlas, PixelFont font, Texture2D texture,
+        IReadOnlyDictionary<string, HudNiche> niches, Texture2D ground, string hudDirectory)
     {
+        _niches = niches;
+        _ground = ground;
         _cardPictures = new CardPictures(hudDirectory);
         _parts = parts;
         _atlas = atlas;
@@ -157,7 +169,8 @@ internal sealed class HudView : IDisposable
             }
 
             Raylib.SetTextureFilter(texture, TextureFilter.Point);
-            return new HudView(parts, new HudAtlas(parts, picture, file.Scale), font, texture, hudDirectory);
+            var (niches, ground) = LoadNiches(imagePath, picture);
+            return new HudView(parts, new HudAtlas(parts, picture, file.Scale), font, texture, niches, ground, hudDirectory);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
                                               or System.Text.Json.JsonException or FormatException
@@ -165,6 +178,34 @@ internal sealed class HudView : IDisposable
         {
             log?.Warning("HUD parts not loaded, the game runs without a HUD.", exception);
             return null;
+        }
+    }
+
+    // The shape of the weapon niches, read from the pixels of the parts picture itself (issue #1712), and a picture as
+    // large as that one which is white on their grounds only.
+    private static (IReadOnlyDictionary<string, HudNiche> Niches, Texture2D Ground) LoadNiches(string imagePath, HudParts picture)
+    {
+        var image = Raylib.LoadImage(imagePath);
+        try
+        {
+            var niches = HudNiche.ReadAll(ImagePixels.Rgba(image), image.Width, picture);
+            var mask = Raylib.GenImageColor(image.Width, image.Height, Color.Blank);
+            foreach (var (name, niche) in niches)
+            {
+                foreach (var run in niche.InPicture(picture[name]))
+                {
+                    Raylib.ImageDrawRectangle(ref mask, run.X, run.Y, run.Width, run.Height, Color.White);
+                }
+            }
+
+            var ground = Raylib.LoadTextureFromImage(mask);
+            Raylib.UnloadImage(mask);
+            Raylib.SetTextureFilter(ground, TextureFilter.Point);
+            return (niches, ground);
+        }
+        finally
+        {
+            Raylib.UnloadImage(image);
         }
     }
 
@@ -256,14 +297,10 @@ internal sealed class HudView : IDisposable
             DrawPieceTile(piece.Piece, piece.Area);
         }
 
-        // The reload veil over the weapon picture (issue #370), inside the frame and shrinking towards the right as the
-        // reload comes on (issue #389); its left column is the light front edge.
-        var veilColor = ColorOf(_parts.ReloadVeil, _parts.ReloadVeilAlpha);
-        var veilEdge = ColorOf(_parts.ReloadVeilEdge, _parts.ReloadVeilEdgeAlpha);
+        // The reload veil over the weapon picture (issue #370), in the shape of the niche's ground (issue #1712).
         foreach (var veil in picture.ReloadVeils)
         {
-            Raylib.DrawRectangle(veil.X, veil.Y, 1, veil.Height, veilEdge);
-            Raylib.DrawRectangle(veil.X + 1, veil.Y, veil.Width - 1, veil.Height, veilColor);
+            DrawReloadVeil(veil, screen, canvas.Width);
         }
 
         var shadow = ColorOf(_parts.TextShadow);
@@ -315,7 +352,9 @@ internal sealed class HudView : IDisposable
         }
 
         Raylib.UnloadTexture(_texture);
+        Raylib.UnloadTexture(_ground);
         _cardPictures.Dispose();
+        _minimap.Dispose();
         _disposed = true;
     }
 
@@ -386,10 +425,80 @@ internal sealed class HudView : IDisposable
         Raylib.DrawTexturePro(_texture, ToRectangle(piece.Source), target, Vector2.Zero, 0f, tint);
     }
 
+    /// <summary>
+    /// The minimap of <paramref name="player"/> (issue #1463), bottom left of the HUD over the same picture as
+    /// <see cref="Draw"/>; nothing while <see cref="MinimapData.Of"/> has nothing to show.
+    /// </summary>
+    public void DrawMinimap(GameWorld world, Player player, bool rotating, int pictureWidth, int pictureHeight)
+    {
+        if (MinimapData.Of(world, player) is not { } data)
+        {
+            return;
+        }
+
+        var screen = Letterbox.Fit(pictureWidth, pictureHeight, Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
+        _minimap.Draw(this, data, MinimapLayout.Place(screen, HudCanvas.For(pictureWidth)), rotating);
+    }
+
+    /// <summary>
+    /// Draws the part <paramref name="name"/> in window pixels, <paramref name="scale"/> of them to a canvas pixel: the
+    /// top left of its body at (<paramref name="x"/>, <paramref name="y"/>), on whole pixels.
+    /// </summary>
+    public void DrawPartInWindow(string name, int x, int y, float scale)
+    {
+        var body = _parts[name].Body;
+        DrawWholePart(
+            name, x - (int)MathF.Round(body.X * scale, MidpointRounding.AwayFromZero),
+            y - (int)MathF.Round(body.Y * scale, MidpointRounding.AwayFromZero), scale);
+    }
+
+    /// <summary>As <see cref="DrawPartInWindow"/>, with the middle of the whole part at (<paramref name="x"/>, <paramref name="y"/>).</summary>
+    public void DrawPartAround(string name, int x, int y, float scale)
+    {
+        var part = _parts[name];
+        DrawWholePart(
+            name, x - (int)MathF.Round(part.Width * scale / 2f, MidpointRounding.AwayFromZero),
+            y - (int)MathF.Round(part.Height * scale / 2f, MidpointRounding.AwayFromZero), scale);
+    }
+
+    // The whole part with its top left corner at (left, top) of the window.
+    private void DrawWholePart(string name, int left, int top, float scale)
+    {
+        var piece = _atlas.Piece(new HudPlacedPart(name, 0, 0, _parts[name].Width));
+        var target = new Rectangle(
+            left, top, MathF.Round(piece.Target.Width * scale), MathF.Round(piece.Target.Height * scale));
+        Raylib.DrawTexturePro(_texture, ToRectangle(piece.Source), target, Vector2.Zero, 0f, Color.White);
+    }
+
     private void DrawPart(HudPlacedPart part)
     {
         var piece = _atlas.Piece(part);
         Raylib.DrawTexturePro(_texture, ToRectangle(piece.Source), ToRectangle(piece.Target), Vector2.Zero, 0f, Color.White);
+    }
+
+    // Which columns of the window the veil covers is Core's to say (HudLayout.ReloadVeil). Each layer is the ground of the
+    // niche, drawn over the very quad of the niche itself and cut to those columns: the graphics card takes the same pixels
+    // of the picture for both, so nothing can reach the frame or leave a gap.
+    private void DrawReloadVeil(HudReloadVeil veil, ScreenRect screen, int canvasWidth)
+    {
+        var place = _atlas.InWindow(veil.Niche, screen, canvasWidth);
+        var piece = _atlas.Piece(veil.Niche);
+        var veilColor = ColorOf(_parts.ReloadVeil, _parts.ReloadVeilAlpha);
+        var top = (int)MathF.Floor(place.Area.Y);
+        var height = (int)MathF.Ceiling(place.Area.Y + place.Area.Height) - top;
+        foreach (var layer in HudLayout.ReloadVeil(_niches[veil.Niche.Name], veil.Progress, place))
+        {
+            var color = layer.Layer switch
+            {
+                HudVeilLayer.RailShadow => RailShadow,
+                HudVeilLayer.RailLight => RailLight,
+                HudVeilLayer.RailMid => RailMid,
+                _ => veilColor,
+            };
+            Raylib.BeginScissorMode(layer.From, top, layer.To - layer.From, height);
+            Raylib.DrawTexturePro(_ground, ToRectangle(piece.Source), ToRectangle(piece.Target), Vector2.Zero, 0f, color);
+            Raylib.EndScissorMode();
+        }
     }
 
     private static Rectangle ToRectangle(MenuRect rect) => new(rect.X, rect.Y, rect.Width, rect.Height);

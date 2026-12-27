@@ -149,7 +149,7 @@ public sealed partial class Gorm : IEnemy
         _effects = balance.StatusEffects;
         _steering = new EnemySteering(
             BodySizes.Gorm.Radius, BodySizes.Gorm.Height, balance.Player.Gravity,
-            SimulationClock.SecondsToTicks(_gorm.RepathTime));
+            SimulationClock.SecondsToTicks(_gorm.RepathTime), near: _gorm.StopDistance);
         _stoneTicks = Math.Max(1, SimulationClock.SecondsToTicks(_gorm.StoneWarning));
         _lockTicks = SimulationClock.SecondsToTicks(_gorm.HookLockTime);
         _chaseThrowTicks = SimulationClock.SecondsToTicks(_gorm.ChaseThrowTime);
@@ -173,6 +173,9 @@ public sealed partial class Gorm : IEnemy
         _stones.Select(stone => new FallingStone(stone.At, 1f - ((float)stone.TicksLeft / _stoneTicks)));
 
     public int Id { get; }
+
+    /// <summary>The world's searches for ways that fit a body, which its enemies share and take turns at (issue #1510).</summary>
+    internal FittedWaySearches FittedWays { set => _steering.FittedWays = value; }
 
     /// <summary>Centre of his feet in world coordinates.</summary>
     public Vector3 Position { get; private set; }
@@ -216,6 +219,9 @@ public sealed partial class Gorm : IEnemy
 
     /// <summary>His stagger from a charged melee blow (issue #1086).</summary>
     public Stagger Stagger { get; } = new();
+
+    // No counter against him (issue #1087): he only staggers, his attack runs on.
+    bool IEnemy.BreakOffAttack(ICollection<GameEvent> events) => false;
 
     /// <summary>His movement in metres per second.</summary>
     public Vector3 Velocity { get; private set; }
@@ -951,7 +957,7 @@ public sealed partial class Gorm : IEnemy
         // With chests and props as walls - unless he stands in such a cell himself (a prop may leave him room there), where
         // a search could not even start.
         var ways = _paths is { } paths && !paths.CellAt(Position).IsSolid ? paths : level;
-        return _steering.NextPoint(ways, ways, Position, target.Position);
+        return _steering.NextPoint(ways, level, Position, target.Position);
     }
 
     private void Stand(Level level, IReadOnlyList<CylinderBody> obstacles)

@@ -31,6 +31,7 @@ public sealed class Ghoul : IEnemy
     private readonly GraveChillBalance _chill;
     private readonly int _corpseTicks;
     private readonly int _windUpTicks;
+    private readonly int _counterTicks;
     private readonly int _recoverTicks;
     private readonly float _attackCosine;
     private readonly EnemySteering _steering;
@@ -46,6 +47,7 @@ public sealed class Ghoul : IEnemy
     private bool _alerted;
     private Player? _target;
     private Level? _paths;
+    private AttackTurns? _turns;
 
     /// <summary>
     /// Creates a ghoul at <paramref name="position"/> (centre of its feet), looking along <paramref name="facing"/>,
@@ -65,6 +67,7 @@ public sealed class Ghoul : IEnemy
         _experience = balance.Experience.Ghoul;
         _corpseTicks = SimulationClock.SecondsToTicks(_ghoul.CorpseTime);
         _windUpTicks = SimulationClock.SecondsToTicks(_ghoul.WindUpTime);
+        _counterTicks = SimulationClock.SecondsToTicks(balance.Counter.Window);
         _recoverTicks = SimulationClock.SecondsToTicks(_ghoul.RecoverTime);
         _attackCosine = MathF.Cos(_ghoul.AttackHalfAngle * MathF.PI / 180f);
         _variant = isVariant ? balance.Variants.Ghoul : null;
@@ -82,6 +85,9 @@ public sealed class Ghoul : IEnemy
     }
 
     public int Id { get; }
+
+    /// <summary>The world's searches for ways that fit a body, which its enemies share and take turns at (issue #1510).</summary>
+    internal FittedWaySearches FittedWays { set => _steering.FittedWays = value; }
 
     /// <summary>Centre of its feet in world coordinates.</summary>
     public Vector3 Position { get; private set; }
@@ -121,6 +127,10 @@ public sealed class Ghoul : IEnemy
     /// the wind-up itself (<see cref="GhoulBalance.WindUpTime"/>), no timing of its own.
     /// </summary>
     public bool IsAnnouncingBlow => !IsDead && State == GhoulState.WindingUp;
+
+    /// <summary>The end of its wind-up, in which a charged blow counters it (issue #1087). Dead, it stands as it did at the death.</summary>
+    public CounterWindow CounterWindow =>
+        CounterWindow.Of(State == GhoulState.WindingUp ? _stateTicksLeft : 0, _windUpTicks, _counterTicks);
 
     /// <summary>True for the stronger variant (issue #336).</summary>
     public bool IsVariant => _variant is not null;
@@ -179,6 +189,11 @@ public sealed class Ghoul : IEnemy
     void IEnemy.PlaceAt(Vector3 position) => PlaceAt(position);
 
     bool IEnemy.HasNoticed(Player player) => ReferenceEquals(_target, player) || (_alerted && _target is null);
+
+    void IEnemy.TakeTurns(AttackTurns turns) => _turns = turns;
+
+    // A push holds its wind-up up for as long as it lasts.
+    int? IEnemy.TicksToImpact => IsAnnouncingBlow ? _stateTicksLeft + Knockback.TicksLeft : null;
 
     bool IEnemy.IsHidden => Emergence.IsHidden;
 
@@ -328,15 +343,22 @@ public sealed class Ghoul : IEnemy
         switch (State)
         {
             case GhoulState.Chasing:
-                // It staggers (issue #1086): it does not come on and begins no blow. One it has begun is another state and
-                // runs on. Asked in here and not as a case of its own, so a rest that ends in a stagger comes past it too.
+                // It staggers (issue #1086): it does not come on and begins no blow. Asked in here and not as a case of its own, so a rest that ends in a stagger comes past it too.
                 if (Stagger.IsActive)
                 {
                     Stand(level, obstacles);
                     break;
                 }
 
-                if (InReach(target) && !_steering.MustGoRoundTo(level, Position, Eye, target))
+                if (!InReach(target) || _steering.MustGoRoundTo(level, Position, Eye, target))
+                {
+                    Crawl(level, target, obstacles);
+                }
+                else if (_turns?.TryTake(this, [target], _windUpTicks) == false)
+                {
+                    AwaitTurn(level, target, obstacles);
+                }
+                else
                 {
                     // Commit to a direction: the blow goes where it faces now. Stepping aside or away helps.
                     FaceTowards(target.Position);
@@ -344,10 +366,6 @@ public sealed class Ghoul : IEnemy
                     _stateTicksLeft = _windUpTicks;
                     events.Add(new GhoulWindUp(Id) { Place = Position });
                     Stand(level, obstacles);
-                }
-                else
-                {
-                    Crawl(level, target, obstacles);
                 }
 
                 break;
@@ -388,13 +406,23 @@ public sealed class Ghoul : IEnemy
     /// </summary>
     private void BeStunned(Level level, IReadOnlyList<CylinderBody> obstacles)
     {
-        if (State == GhoulState.WindingUp)
+        BreakOffBlow();
+        Stand(level, obstacles);
+    }
+
+    bool IEnemy.BreakOffAttack(ICollection<GameEvent> events) => BreakOffBlow();
+
+    // Drops the blow it is drawing back for; it chases again. False if it is not drawing back.
+    private bool BreakOffBlow()
+    {
+        if (State != GhoulState.WindingUp)
         {
-            State = GhoulState.Chasing;
-            _stateTicksLeft = 0;
+            return false;
         }
 
-        Stand(level, obstacles);
+        State = GhoulState.Chasing;
+        _stateTicksLeft = 0;
+        return true;
     }
 
     /// <summary>
@@ -448,6 +476,15 @@ public sealed class Ghoul : IEnemy
 
         FaceTowards(_steering.PastSolids(level, Position, point));
         Move(level, Facing * (_ghoul.Speed * GraveChill.Pace(Status, _chill)), obstacles);
+    }
+
+    /// <summary>Another attack is on its way to the target (issue #1403): it stays in reach, looks at the target and prowls round it.</summary>
+    private void AwaitTurn(Level level, Player target, IReadOnlyList<CylinderBody> obstacles)
+    {
+        FaceTowards(target.Position);
+        var speed = _ghoul.Speed * _turns!.WaitPace * GraveChill.Pace(Status, _chill);
+        var round = new ProwlRound(target.Position, _attackReach, speed, _turns.WaitSideTicks);
+        Move(level, _steering.Prowl(WaysIn(level), level, Position, Eye, Velocity, target, round, obstacles, Id), obstacles);
     }
 
     private void Stand(Level level, IReadOnlyList<CylinderBody> obstacles) => Move(level, Vector3.Zero, obstacles);

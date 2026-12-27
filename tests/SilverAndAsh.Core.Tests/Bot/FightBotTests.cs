@@ -160,23 +160,24 @@ public class FightBotTests
         var frail = Balance with { Player = Balance.Player with { MaxHealth = 1 } };
         var mode = new FightMode { Balance = frail };
 
-        var first = mode.Fight(zero, 3, WeaponKind.Pistol, new Report());
+        var first = mode.Fight(zero, 2, WeaponKind.Pistol, new Report());
 
-        Assert.Equal(first, mode.Fight(zero, 3, WeaponKind.Pistol, new Report()));
+        Assert.Equal(first, mode.Fight(zero, 2, WeaponKind.Pistol, new Report()));
         Assert.Equal(FightEnd.Died, first.End);
     }
 
-    // The other way a run ends (issue #1514): with full health seed 3 with the pistol is won, the player takes damage on
-    // the way, and it repeats as well.
+    // The other way a run ends (issue #1514): with full health seed 2 with the pistol is won, the player takes damage on
+    // the way, and it repeats as well. Seed 2 since enemies attack one after the other (issue #1403): shots of the bats
+    // land there, while in seed 6, used before, nothing does any more.
     [Fact]
     public void AWonRun_EndsAndRepeatsExactly()
     {
         var zero = new LevelZero(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")));
         var mode = new FightMode { Balance = Balance };
 
-        var first = mode.Fight(zero, 3, WeaponKind.Pistol, new Report());
+        var first = mode.Fight(zero, 2, WeaponKind.Pistol, new Report());
 
-        Assert.Equal(first, mode.Fight(zero, 3, WeaponKind.Pistol, new Report()));
+        Assert.Equal(first, mode.Fight(zero, 2, WeaponKind.Pistol, new Report()));
         Assert.Equal(FightEnd.Won, first.End);
         Assert.True(first.DamageTaken > 0);
     }

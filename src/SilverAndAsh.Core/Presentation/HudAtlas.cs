@@ -1,5 +1,8 @@
 namespace SilverAndAsh.Core.Presentation;
 
+/// <summary>A placed part in the window: its rectangle there, and how many window pixels one pixel of the parts picture is wide.</summary>
+public readonly record struct HudWindowPart(ScreenRect Area, float Texel);
+
 /// <summary>
 /// Where a placed HUD part comes from in the parts picture and where it lands on the canvas (issue #409).
 /// <see cref="HudLayout"/> always arranges with the parts table of today (854 x 480); the picture may be the atlas in
@@ -45,5 +48,19 @@ public sealed class HudAtlas
         return new MenuPiece(
             new MenuRect(fine.X, fine.Y, sourceWidth, fine.Height),
             new MenuRect(placed.X + dx, placed.Y + dy, (float)sourceWidth / Scale, (float)fine.Height / Scale));
+    }
+
+    /// <summary>
+    /// <paramref name="placed"/> as it lands in the window when the canvas, <paramref name="canvasWidth"/> wide, is drawn
+    /// at <paramref name="screen"/> (the reload veil, issue #1712).
+    /// </summary>
+    public HudWindowPart InWindow(HudPlacedPart placed, ScreenRect screen, int canvasWidth)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(canvasWidth, 1);
+        var zoom = screen.Width / canvasWidth;
+        var part = Piece(placed).Target;
+        return new HudWindowPart(
+            new ScreenRect(screen.X + (part.X * zoom), screen.Y + (part.Y * zoom), part.Width * zoom, part.Height * zoom),
+            zoom / Scale);
     }
 }

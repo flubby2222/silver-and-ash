@@ -63,11 +63,12 @@ public enum HitZone
 /// <see cref="Boon.Damage"/>. <paramref name="TargetStatus"/>: the status effects the target carries (issue #504; none
 /// for a target that cannot carry any, like a training dummy). <paramref name="CritDamage"/>: the critical damage of the
 /// attacking player as a factor (<see cref="Player.CritDamage"/>, issue #1551; 1.5 = 150 %) - without it the base value
-/// of the balancing file.
+/// of the balancing file. <paramref name="DistanceFactor"/>: what the distance to the target makes of a melee blow
+/// (<see cref="MeleeStrike.DistanceFactor"/>, issue #1044; 1 = nothing).
 /// </summary>
 public sealed record Hit(
     Weapon Weapon, HitZone Zone, int BaseDamage, float Charge = 0f, int DamageBoons = 0, StatusEffects? TargetStatus = null,
-    float? CritDamage = null, float TargetGuard = 1f);
+    float? CritDamage = null, float TargetGuard = 1f, float DistanceFactor = 1f);
 
 /// <summary>The damage a hit really does, and whether it counts as a critical hit (shown differently).</summary>
 public readonly record struct DamageResult(int Amount, bool IsCritical);
@@ -119,6 +120,17 @@ public sealed record GuardBonus : IDamageRule
 }
 
 /// <summary>
+/// Damage by distance (issue #1044): the whip does less up close and more at the end of its reach. The world puts the
+/// share for the distance in <see cref="Hit.DistanceFactor"/>; this rule applies it. Not critical.
+/// </summary>
+public sealed record DistanceBonus : IDamageRule
+{
+    public bool IsCritical => false;
+
+    public float Multiplier(Hit hit) => hit.DistanceFactor;
+}
+
+/// <summary>
 /// Critical damage (issue #1551): a hit on a head - a boss's head too - does the critical damage of the attacking player
 /// (<see cref="Hit.CritDamage"/>; <paramref name="BaseValue"/> if the hit names none), whatever the weapon. Only a head
 /// hit is critical; boons and items do not make a hit critical by themselves, they raise the value it multiplies with.
@@ -139,6 +151,7 @@ public sealed record CritBonus(float BaseValue) : IDamageRule
 /// <list type="number">
 /// <item>Base damage of the weapon (of a flame pulse).</item>
 /// <item>Times the charge of a melee blow.</item>
+/// <item>Times what its distance makes of a melee blow.</item>
 /// <item>Times 1 + all chosen Damage boons (added up first, not compounded).</item>
 /// <item>Times 1 + the Marked bonus on a marked target.</item>
 /// <item>Times the critical damage of the attacker on a head hit: base value + all Crit boons + Hunter's Eye, added up
@@ -165,6 +178,7 @@ public sealed class DamageRules
         rules.Add(new ChargeBonus(balance.Club.ChargeMaxMultiplier, Weapon.Club));
         rules.Add(new ChargeBonus(balance.HuntersAxe.ChargeMaxMultiplier, Weapon.HuntersAxe));
         rules.Add(new ChargeBonus(balance.Whip.ChargeMaxMultiplier, Weapon.Whip));
+        rules.Add(new DistanceBonus());
         rules.Add(new DamageBoonBonus(balance.Boons.Damage));
         rules.Add(new MarkedBonus(balance.StatusEffects.Marked.Bonus));
         rules.Add(new CritBonus(balance.Player.CritDamage));

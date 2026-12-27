@@ -50,9 +50,23 @@ public class WorldTickTraceTests
     // Changed on purpose in #1086: a charged blow can stagger the enemy it hits, which then stands for a moment
     // (EnemyStaggered). With a chance of 0 for every blow the trace gives the checksum from before (336CBB54...), byte
     // for byte.
-    private const string HallChecksum = "2C74EBB5619EC7F2FC10C9CF5631BAB9B4B90290EAE7AB8B2533CD707C160304";
+    // Changed on purpose in #1087: a charged blow in the last moment before an attack counters it (EnemyCountered). With
+    // a CounterBalance.MinCharge of 2, which no blow reaches, the trace gives the checksum from before (2C74EBB5...),
+    // byte for byte.
+    // Changed on purpose in round 3 of #1087: a countered enemy stands until the weapon arrives in the picture and flies
+    // only then (CounterLanded). With no ticks in between and this event not added the trace gives the checksum from
+    // before (7CB38C47...), byte for byte.
+    // Changed on purpose in #1087 once more: a counter that kills tells of itself too (EnemyCountered, CounterLanded). With
+    // these two events left out for the enemies it killed the trace gives the checksum from before (2159D4A1...), byte for byte.
+    // Changed on purpose in #1403: attacks on one player land attackTurns.gap apart, an enemy out of sight holds back for
+    // attackTurns.behindDelay. With both at 0 seed 499 gives the checksum from before (ED259226...), byte for byte. With the
+    // rule the bot survives the second run with seed 499 (no RunLost); 502 is the next seed that reaches every phase again.
+    // Before the merge the way they wait changed twice more, both named in the issue: Prowling with attackTurns.waitSideTime,
+    // and one that loses its reach for a moment keeps its place for a second (AttackTurns). The proof above still holds, see
+    // Without_the_turns_of_attacks_the_trace_is_the_one_from_before_them.
+    private const string HallChecksum = "6F7D77DD736AD4FC88410A9969A1C957B38E197B4D5B194806DBACA662B05AB0";
 
-    private const int Seed = 499;
+    private const int Seed = 502;
 
     [Fact]
     public void A_bot_run_in_a_hall_full_of_enemies_gives_the_same_trace_as_before()
@@ -60,6 +74,16 @@ public class WorldTickTraceTests
         var trace = BothRuns(Seed);
 
         Assert.True(HallChecksum == Checksum(trace), $"The world trace changed - new checksum {Checksum(trace)}.");
+    }
+
+    [Fact]
+    public void Without_the_turns_of_attacks_the_trace_is_the_one_from_before_them()
+    {
+        // The proof named above (#1403): only the rule itself changed the trace, nothing beside it.
+        var noTurns = Balance.Default with { AttackTurns = Balance.Default.AttackTurns with { Gap = 0f, BehindDelay = 0f } };
+        var trace = HallTrace(499, 3000, cannotDie: true, noTurns) + HallTrace(499, 600, cannotDie: false, noTurns);
+
+        Assert.True(Checksum(trace) == "ED25922676BDD1991C0469223D3AD20F5E555568CFCE7946E9685B2033E67286", $"checksum {Checksum(trace)}");
     }
 
     [Fact]
@@ -97,7 +121,7 @@ public class WorldTickTraceTests
     /// A hall without rooms (every enemy awake from the start): the player in the middle, dummies, ghouls and bats
     /// around, Gorm at the far end. The bot holds a random input for a random number of ticks.
     /// </summary>
-    private static string HallTrace(int seed, int ticks, bool cannotDie)
+    private static string HallTrace(int seed, int ticks, bool cannotDie, Balance? balance = null)
     {
         string[] rows =
         [
@@ -115,7 +139,7 @@ public class WorldTickTraceTests
             "#..................#",
             "####################",
         ];
-        var world = new GameWorld(LevelParser.Parse(string.Join('\n', rows)), seed, Balance.Default) { PlayersCannotDie = cannotDie };
+        var world = new GameWorld(LevelParser.Parse(string.Join('\n', rows)), seed, balance ?? Balance.Default) { PlayersCannotDie = cannotDie };
 
         // Two level ups wait from the start, so the bot has boons to choose (the kills alone come too late for that).
         for (var levelUp = 0; levelUp < 2; levelUp++)

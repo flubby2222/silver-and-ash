@@ -35,6 +35,65 @@ public class HuntTests
         Assert.Null(Verdict(pendulum, Hit, countsTurns: false).Finding);
     }
 
+    // Issue #1694: a bat that hangs still in the air, or only spits, hits the player all the same - and is a finding.
+    [Theory]
+    [InlineData(1200, false, null)]
+    [InlineData(1201, false, "hangs still for 1201 ticks, without the teleporter for 0 at most")]
+    [InlineData(0, true, "never bites the player in 90 s, without the teleporter it does")]
+    public void HangingStillAndNeverBitingAreFindings(int still, bool neverBit, string? finding)
+    {
+        var outcome = Hit with { Still = still, NeverBit = neverBit };
+
+        Assert.Equal((false, finding), Verdict(outcome, Hit, countsTurns: false));
+        Assert.Equal((finding is not null, (string?)null), Verdict(outcome, outcome, countsTurns: false));
+    }
+
+    [Fact]
+    public void ABatPlaysOnAfterItsFirstHit_AndItsStandstillIsMeasured()
+    {
+        var level = LevelParser.Parse("##########\n#P.......#\n#........#\n#........#\n#........#\n#........#\n#........#\n##########");
+        var start = new HuntMode.Start(level.CellCenter(4, 3), level.CellCenter(7, 3) + new Vector3(0f, 2f, 0f), false, 5);
+        HuntMode.Outcome Played(Balance balance) =>
+            HuntMode.Chase(new GameWorld(level.WithEnemies([], [(7, 3)]), balance: balance), start, new Report(), "test");
+
+        var flying = Played(Play.Balance);
+        var hanging = Played(Play.Balance with { Bat = Play.Balance.Bat with { FlySpeed = 0f, DiveInterval = 1000f } });
+
+        Assert.NotNull(flying.HitAt);
+        Assert.False(flying.NeverBit);
+        Assert.True(flying.Still < 60, $"{flying.Still}");
+        Assert.NotNull(hanging.HitAt);
+        Assert.True(hanging.NeverBit);
+        Assert.Equal(HuntMode.Seconds * SimulationClock.TicksPerSecond, hanging.Still);
+    }
+
+    [Fact]
+    public void TheStillCounterTakesTheLongestStretch_AndTremblingIsNoMoving()
+    {
+        var counter = new StillCounter(Vector3.Zero);
+        for (var tick = 0; tick < 5; tick++)
+        {
+            counter.Step(new Vector3(tick % 2 * 0.09f, tick, 0f));
+        }
+
+        counter.Step(Vector3.UnitX);
+        counter.Step(Vector3.UnitX);
+
+        Assert.Equal(5, counter.Longest);
+    }
+
+    [Fact]
+    public void ABiteEndsTheStretchOfHangingStill()
+    {
+        var counter = new StillCounter(Vector3.Zero);
+        for (var tick = 1; tick <= 9; tick++)
+        {
+            counter.Step(Vector3.Zero, bit: tick % 4 == 0);
+        }
+
+        Assert.Equal(3, counter.Longest);
+    }
+
     // An open hall with the player at (3, 3) and the enemy east of him.
     [Theory]
     [InlineData(false)]
@@ -49,6 +108,24 @@ public class HuntTests
 
         Assert.NotNull(outcome.HitAt);
         Assert.True(!walking || outcome.HitAt >= HuntMode.Stroll);
+    }
+
+    // Issue #1403: one that waited for its turn beside a teleporter went where the frame hid the player, stepped back and
+    // went there again, up to 22 times before its blow. In these levels ghouls and wardens did.
+    [Theory]
+    [InlineData(9)]
+    [InlineData(14)]
+    [InlineData(36)]
+    public void NobodyTurnsBackAndForthByTheTeleporterWhileItWaits(int seed)
+    {
+        var report = new Report(holdLines: true);
+        var zero = new LevelZero(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")));
+
+        new HuntMode().InLevel(zero.Build(seed, Play.Balance), seed, report);
+
+        Assert.Equal(0, report.Findings);
+        Assert.True(report.Counted("ghoul standing: hit the player") > 0);
+        Assert.True(report.Counted("warden standing: hit the player") > 0);
     }
 
     // A level made by hand with a teleporter in the middle of a hall: every hunter is played standing and walking.

@@ -129,7 +129,9 @@ public class GhoulBehaviourTests
     [Fact]
     public void After_a_blow_it_rests_before_the_next_one()
     {
-        var world = new GameWorld(LevelParser.Parse("P..G"));
+        // Its own rhythm: out of the player's sight it would hold back longer (issue #1403).
+        var ownRhythm = Balance.Default with { AttackTurns = Balance.Default.AttackTurns with { BehindDelay = 0f } };
+        var world = new GameWorld(LevelParser.Parse("P..G"), balance: ownRhythm);
         Assert.True(RunUntil(world, PlayerInput.None, 3 * Second, w => w.Events.Any(e => e is PlayerHit)));
 
         // Rest, then a fresh wind-up: no second blow before that.

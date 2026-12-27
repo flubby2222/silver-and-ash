@@ -41,7 +41,7 @@ jobs:
     name: Windows-Paket bauen
     needs: spieltest
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     outputs:
       version: ${{ steps.version.outputs.version }}
 
@@ -87,12 +87,15 @@ jobs:
       - name: Testen (auch unter Windows)
         run: dotnet test SilverAndAsh.slnx --configuration Release
 
+      # ReadyToRun: the code is compiled here instead of on first use while playing. Without it the first
+      # shot, hit and kill took 30-70 ms on one frame (#1713). Costs about 14 MB of .zip size.
       - name: Spiel veröffentlichen (eine .exe, läuft ohne installiertes .NET)
         run: >
           dotnet publish src/SilverAndAsh.Game
           --configuration Release
           --runtime win-x64
           --self-contained true
+          -p:PublishReadyToRun=true
           -p:PublishSingleFile=true
           -p:IncludeNativeLibrariesForSelfExtract=true
           -p:DebugType=embedded
