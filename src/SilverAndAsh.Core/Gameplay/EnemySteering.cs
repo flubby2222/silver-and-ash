@@ -337,7 +337,8 @@ internal sealed class EnemySteering
         }
 
         var ground = GroundOf(ways, level);
-        if (!followedOne && !ground.IsKeptFrom(_waypoints[0], WaypointReached) && !ground.IsLedThroughProp(position, _waypoints[0]))
+        if (!followedOne && !ground.IsKeptFrom(_waypoints[0], WaypointReached)
+            && !ground.IsLedThroughProp(position, _waypoints[0], WaypointReached))
         {
             return;
         }

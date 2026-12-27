@@ -263,10 +263,11 @@ internal static class FittedWay
         }
 
         /// <summary>
-        /// True if the straight line between the two points runs through a prop whose cell the grid search left open: it takes
-        /// the way for free there, and what leads round one prop (<see cref="BoxDetour"/>) need not find the gap beside it.
+        /// True if the body, going straight between the two points, runs more than <paramref name="gap"/> deep into a prop whose
+        /// cell the grid search left open: it takes the way for free there, and what leads round one prop
+        /// (<see cref="BoxDetour"/>) need not find the gap beside it.
         /// </summary>
-        public bool IsLedThroughProp(Vector3 from, Vector3 to)
+        public bool IsLedThroughProp(Vector3 from, Vector3 to, float gap)
         {
             var (start, end) = (new Vector2(from.X, from.Z), new Vector2(to.X, to.Z));
             foreach (var prop in Level.Props)
@@ -277,7 +278,7 @@ internal static class FittedWay
                 }
 
                 var middle = (box.Min + box.Max) / 2f;
-                if (!Ways.CellAt(new Vector3(middle.X, 0f, middle.Y)).IsSolid && box.Entry(start, end, 0f) is not null)
+                if (!Ways.CellAt(new Vector3(middle.X, 0f, middle.Y)).IsSolid && box.Entry(start, end, Radius - gap) is not null)
                 {
                     return true;
                 }

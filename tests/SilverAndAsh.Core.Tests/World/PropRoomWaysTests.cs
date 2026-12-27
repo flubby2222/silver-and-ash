@@ -57,6 +57,10 @@ public class PropRoomWaysTests
     private const string ThroughAnOpenCell =
         "#########\n#..p..e.#\n#.....eE#\n#.....p.#\n#....t..#\n#b...Pu.#\n#.....cs#\n#.......#\n#########";
 
+    // Seed 33887: the line passes the bucket by, the body does not.
+    private const string BesideTheLine =
+        "#########\n#.....c.#\n#.......#\n#.s..c.u#\n#.....sP#\n#E...t..#\n#ct..t..#\n#....e..#\n#########";
+
     private const string TwoWaysInTurns =
         "########\n#c.....#\n#P.u...#\n#s.uc.c#\n#......#\n#..sucp#\n#bp.tEu#\n########";
 
@@ -194,6 +198,7 @@ public class PropRoomWaysTests
     [InlineData(GapInSightOfThePlayer, "Gorm")]
     [InlineData(ThroughAnOpenCell, "Gorm")]
     [InlineData(TwoWaysInTurns, "warden")]
+    [InlineData(BesideTheLine, "Gorm")]
     public void In_a_furnished_hall_it_comes_straight_through_without_turning_back_and_forth(string map, string enemy) =>
         AssertComesThrough(map, enemy);
 
