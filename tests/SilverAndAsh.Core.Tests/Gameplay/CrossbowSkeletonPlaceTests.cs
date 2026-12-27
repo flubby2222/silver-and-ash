@@ -26,10 +26,13 @@ public class CrossbowSkeletonPlaceTests
     private static string Rows(string row, params (int Z, string Row)[] others) =>
         string.Join('\n', Enumerable.Range(0, 12).Select(z => z == 0 ? "P" + row[1..] : others.FirstOrDefault(o => o.Z == z).Row ?? row));
 
+    // The player looks at nobody here, and some tests drive the skeleton alone, without the ticks of the world. So it does not
+    // hold back behind him (issue #1403); CrossbowSkeletonTurnsTests has that.
     private static GameWorld World(string map, Vector3 skeleton, Vector3 player, bool teleporter, CrossbowSkeletonBalance? values = null)
     {
+        var atOnce = Balance.Default with { CrossbowSkeleton = values ?? Values, AttackTurns = Balance.Default.AttackTurns with { BehindDelay = 0f } };
         var world = new GameWorld(
-            LevelParser.Parse(map).WithEnemies([], [], skeletonCells: [Level.ToGrid(skeleton.X, skeleton.Z)]), 0, Balance.Default with { CrossbowSkeleton = values ?? Values },
+            LevelParser.Parse(map).WithEnemies([], [], skeletonCells: [Level.ToGrid(skeleton.X, skeleton.Z)]), 0, atOnce,
             teleporters: teleporter ? [new TeleporterPlan(5, 5, 0, TeleporterSite.Midway) { Facing = Vector2.UnitY }] : null)
         {
             PlayersCannotDie = true,

@@ -161,24 +161,24 @@ public class FightBotTests
         var frail = Balance with { Player = Balance.Player with { MaxHealth = 1 } };
         var mode = new FightMode { Balance = frail, Reactions = [0.25f] };
 
-        var first = mode.Fight(zero, 6, WeaponKind.Pistol, new Report());
+        var first = mode.Fight(zero, 1, WeaponKind.Pistol, new Report());
 
-        Assert.Equal(first, mode.Fight(zero, 6, WeaponKind.Pistol, new Report()));
+        Assert.Equal(first, mode.Fight(zero, 1, WeaponKind.Pistol, new Report()));
         Assert.Equal(FightEnd.Died, first.End);
     }
 
-    // The other way a run ends (issue #1514): with full health seed 6 with the pistol is won, the player takes damage on
-    // the way (it reacts after a quarter of a second, as above), and it repeats as well. Seed 6 since the props and the
-    // drawn wardens (issues #1443 and #1518): in seed 3, used before, no shot of the bats lands any more.
+    // The other way a run ends (issue #1514): with full health seed 1 with the pistol is won, the player takes damage on
+    // the way (it reacts after a quarter of a second, as above), and it repeats as well. Seed 1 since the skeletons shoot in
+    // turn with the others (issue #1403): in seed 6, used before, nothing lands any more; in seed 1 four hits do.
     [Fact]
     public void AWonRun_EndsAndRepeatsExactly()
     {
         var zero = new LevelZero(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")));
         var mode = new FightMode { Balance = Balance, Reactions = [0.25f] };
 
-        var first = mode.Fight(zero, 6, WeaponKind.Pistol, new Report());
+        var first = mode.Fight(zero, 1, WeaponKind.Pistol, new Report());
 
-        Assert.Equal(first, mode.Fight(zero, 6, WeaponKind.Pistol, new Report()));
+        Assert.Equal(first, mode.Fight(zero, 1, WeaponKind.Pistol, new Report()));
         Assert.Equal(FightEnd.Won, first.End);
         Assert.True(first.DamageTaken > 0);
     }

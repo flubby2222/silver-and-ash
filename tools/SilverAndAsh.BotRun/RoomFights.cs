@@ -277,13 +277,13 @@ internal sealed class RoomFights
         yield return "";
         yield return string.Create(CultureInfo.InvariantCulture,
             $"Gaps in s: least / mean / share under {(float)limit / SimulationClock.TicksPerSecond:0.00} s. Waits in s: mean / longest.");
-        yield return "| room | way | reaction s | between attacks landing | between hits taken | ghoul in reach until its blow | bat past due until its spit |";
-        yield return "|---|---|---|---|---|---|---|";
+        yield return "| room | way | reaction s | between attacks landing | between hits taken | ghoul in reach until its blow | bat past due until its spit | skeleton past its pause until it spans |";
+        yield return "|---|---|---|---|---|---|---|---|";
         foreach (var (room, way, reaction, group) in Groups(results))
         {
             var all = group.Select(each => each.Spacing).OfType<AttackSpacing>().ToList();
             yield return string.Create(CultureInfo.InvariantCulture,
-                $"| {room} | {Name(way)} | {reaction:0.00} | {AttackSpacing.Text(all.SelectMany(each => each.BetweenLandings), limit)} | {AttackSpacing.Text(all.SelectMany(each => each.BetweenHurts), limit)} | {AttackSpacing.Text(all.SelectMany(each => each.GhoulWaits))} | {AttackSpacing.Text(all.SelectMany(each => each.BatWaits))} |");
+                $"| {room} | {Name(way)} | {reaction:0.00} | {AttackSpacing.Text(all.SelectMany(each => each.BetweenLandings), limit)} | {AttackSpacing.Text(all.SelectMany(each => each.BetweenHurts), limit)} | {AttackSpacing.Text(all.SelectMany(each => each.GhoulWaits))} | {AttackSpacing.Text(all.SelectMany(each => each.BatWaits))} | {AttackSpacing.Text(all.SelectMany(each => each.SkeletonWaits))} |");
         }
     }
 

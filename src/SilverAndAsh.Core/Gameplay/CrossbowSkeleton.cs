@@ -38,8 +38,9 @@ public enum CrossbowSkeletonState
 /// sees comes nearer than <see cref="CrossbowSkeletonBalance.EvadeRange"/>, it drops everything and runs, until everybody
 /// is <see cref="CrossbowSkeletonBalance.EvadeEndRange"/> away; meanwhile it does not attack, and spanning starts afresh
 /// afterwards. It only begins to span if its bolt would get to the player (<see cref="CrossbowBoltLine"/>); if something is in
-/// the way of the bolt, it goes to a place where nothing is (<see cref="ShootingPlace"/>). A hit does not disturb its spanning
-/// (provisional); only a counter in the last moment before the shot (<see cref="CounterWindow"/>, issue #1087) and a stun break it off. It leaves only consumables behind.
+/// the way of the bolt, it goes to a place where nothing is (<see cref="ShootingPlace"/>). It also waits until its bolt would
+/// not arrive together with the attack of another enemy (<see cref="AttackTurns"/>, issue #1403). A hit does not disturb its
+/// spanning (provisional); only a counter in the last moment before the shot (<see cref="CounterWindow"/>, issue #1087) and a stun break it off. It leaves only consumables behind.
 /// </summary>
 public sealed class CrossbowSkeleton : IEnemy
 {
@@ -89,6 +90,8 @@ public sealed class CrossbowSkeleton : IEnemy
     private bool _pullsUp;
     private Player? _target;
     private Level? _paths;
+    private Level? _level;
+    private AttackTurns? _turns;
 
     /// <summary>Creates a crossbow skeleton at <paramref name="position"/> (centre of its feet), looking along <paramref name="facing"/>.</summary>
     public CrossbowSkeleton(int id, Vector3 position, Vector3? facing = null, Balance? balance = null)
@@ -229,6 +232,14 @@ public sealed class CrossbowSkeleton : IEnemy
 
     bool IEnemy.HasNoticed(Player player) => ReferenceEquals(_target, player) || (_alerted && _target is null);
 
+    void IEnemy.TakeTurns(AttackTurns turns) => _turns = turns;
+
+    // Until its bolt arrives, not until it is shot. A pull of the whip holds the spanning up for as long as it lasts.
+    int? IEnemy.TicksToImpact =>
+        !IsDead && State == CrossbowSkeletonState.Announcing && _target is { IsDead: false } target && _level is { } level
+            ? TicksToImpact(level, target, _windUpTicks - StateTicks) + Knockback.TicksLeft
+            : null;
+
     bool IEnemy.IsHidden => Emergence.IsHidden;
 
     bool IEnemy.IsOut => Emergence.IsPresent;
@@ -287,6 +298,7 @@ public sealed class CrossbowSkeleton : IEnemy
         ArgumentNullException.ThrowIfNull(obstacles);
         ArgumentNullException.ThrowIfNull(events);
         _paths = paths;
+        _level = level;
         if (IsDead)
         {
             Velocity = Vector3.Zero;
@@ -457,7 +469,7 @@ public sealed class CrossbowSkeleton : IEnemy
         {
             LookForAPlace(level, players, target, obstacles);
         }
-        else if (spans)
+        else if (spans && MayBegin(level, target))
         {
             _escape.Forget();
             _aimsAlong = look;
@@ -466,6 +478,19 @@ public sealed class CrossbowSkeleton : IEnemy
         }
 
         return new Goal(look);
+    }
+
+    // Whether nothing else lands on the target at the same time as its bolt would (issue #1403). If not, it stands there with
+    // the crossbow lowered, keeps its eyes on the target and asks again.
+    private bool MayBegin(Level level, Player target) =>
+        _turns?.TryTake(this, [target], TicksToImpact(level, target, _windUpTicks)) != false;
+
+    // The bolt flies on in the tick it is shot, so that one is no tick of its own.
+    private int TicksToImpact(Level level, Player target, int ticksToShot)
+    {
+        var look = (target.Position - Position) with { Y = 0f };
+        var origin = CrossbowBoltLine.Origin(level, Position, look.LengthSquared() < 0.0001f ? Facing : Vector3.Normalize(look));
+        return ticksToShot + BoltFlight.Ticks(origin, CrossbowBoltLine.Goal(target), _values.BoltRadius, _values.BoltSpeed) - 1;
     }
 
     // It sees the player, but its bolt would not get to him. It searches only every so often: he may be walking about.
@@ -553,6 +578,7 @@ public sealed class CrossbowSkeleton : IEnemy
         var flat = MathF.Max(0.1f, new Vector2(aim.X, aim.Z).Length());
         var direction = Vector3.Normalize((DirectionOf(_yaw + beside) * flat) + new Vector3(0f, aim.Y, 0f));
         events.Add(new CrossbowSkeletonShot(Id, origin, direction) { Place = Position });
+        _turns?.LetGo(this, TicksToImpact(level, target, 0));
     }
 
     private Goal Wait(int ticks, CrossbowSkeletonState next)

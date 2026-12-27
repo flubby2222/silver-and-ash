@@ -17,21 +17,27 @@ public sealed class AttackSpacing : IEquatable<AttackSpacing>
 
     private readonly BatBalance _bat;
     private readonly BloodBoltBalance _bolt;
+    private readonly CrossbowSkeletonBalance _skeleton;
     private readonly float _ghoulReach;
     private readonly int _batPause;
+    private readonly int _skeletonPause;
 
     private readonly List<long> _landings = [];
     private readonly List<long> _hurts = [];
     private readonly List<int> _ghoulWaits = [];
     private readonly List<int> _batWaits = [];
+    private readonly List<int> _skeletonWaits = [];
     private readonly Dictionary<int, int> _waiting = [];
     private readonly Dictionary<int, Vector3> _diveGoals = [];
     private readonly Dictionary<int, long> _dives = [];
+    private readonly Dictionary<int, long> _shots = [];
 
     public AttackSpacing(Balance balance)
     {
         _bat = balance.Bat;
         _bolt = balance.BloodBolt;
+        _skeleton = balance.CrossbowSkeleton;
+        _skeletonPause = SimulationClock.SecondsToTicks(_skeleton.RecoverTime) + SimulationClock.SecondsToTicks(_skeleton.PauseTime);
         _ghoulReach = balance.Ghoul.AttackReach;
         // A spit is due when the pause since the last one is over but for the glow.
         _batPause = SimulationClock.SecondsToTicks(_bat.SpitInterval) - SimulationClock.SecondsToTicks(_bat.SpitWindUpTime);
@@ -48,6 +54,9 @@ public sealed class AttackSpacing : IEquatable<AttackSpacing>
 
     /// <summary>For every spit of a bat the ticks it circled on although it was due (or did not see the player).</summary>
     public IReadOnlyList<int> BatWaits => _batWaits;
+
+    /// <summary>For every announcement of a crossbow skeleton that follows a shot the ticks past its pause; what it walked or could not see in between counts too. None after it ran away.</summary>
+    public IReadOnlyList<int> SkeletonWaits => _skeletonWaits;
 
     /// <summary>The tick <paramref name="world"/> has just played.</summary>
     public void Add(GameWorld world)
@@ -72,6 +81,15 @@ public sealed class AttackSpacing : IEquatable<AttackSpacing>
                     _landings.Add(world.Ticks - 1 + TicksToTouch(spat.Origin, aim, _bolt.Speed, _bolt.Radius, float.PositiveInfinity));
                     _waiting.Remove(-spat.BatId); // its pause begins now
                     break;
+                case CrossbowSkeletonShot shot:
+                    // Straight at him; it also flies on in the tick it is shot.
+                    var way = Flat(shot.Origin, player.Position) / MathF.Max(0.01f, Flat(shot.Direction, Vector3.Zero));
+                    _landings.Add(world.Ticks - 1 + TicksToTouch(shot.Origin, shot.Origin + (shot.Direction * way), _skeleton.BoltSpeed, _skeleton.BoltRadius, float.PositiveInfinity));
+                    _shots[shot.SkeletonId] = world.Ticks;
+                    break;
+                case CrossbowSkeletonWindUp spans when _shots.Remove(spans.SkeletonId, out var shotAt):
+                    _skeletonWaits.Add((int)(world.Ticks - shotAt) - _skeletonPause);
+                    break;
                 case BatScreeched screeched:
                     _diveGoals[screeched.BatId] = player.Position + new Vector3(0f, player.Body.Height / 2f, 0f);
                     break;
@@ -90,6 +108,11 @@ public sealed class AttackSpacing : IEquatable<AttackSpacing>
             {
                 _waiting[ghoul.Id] = _waiting.GetValueOrDefault(ghoul.Id) + 1;
             }
+        }
+
+        foreach (var skeleton in world.CrossbowSkeletons.Where(each => each.State is CrossbowSkeletonState.Evading or CrossbowSkeletonState.Cornered))
+        {
+            _shots.Remove(skeleton.Id);
         }
 
         foreach (var bat in world.Bats.Where(bat => !bat.IsDead))
@@ -132,7 +155,8 @@ public sealed class AttackSpacing : IEquatable<AttackSpacing>
 
     public bool Equals(AttackSpacing? other) =>
         other is not null && _landings.SequenceEqual(other._landings) && _hurts.SequenceEqual(other._hurts)
-        && GhoulWaits.SequenceEqual(other.GhoulWaits) && _batWaits.SequenceEqual(other._batWaits);
+        && GhoulWaits.SequenceEqual(other.GhoulWaits) && _batWaits.SequenceEqual(other._batWaits)
+        && _skeletonWaits.SequenceEqual(other._skeletonWaits);
 
     public override bool Equals(object? obj) => Equals(obj as AttackSpacing);
 

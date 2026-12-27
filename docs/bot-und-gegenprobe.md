@@ -187,6 +187,7 @@ dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --room all --
 | `between hits taken` | dasselbe nur für Treffer, die Leben kosten |
 | `ghoul in reach until its blow` | wie lange ein Ghul in Schlagweite stand, bevor er ausholte: im Mittel / am längsten |
 | `bat past due until its spit` | wie lange eine Fledermaus nach Ablauf ihrer Pause noch kreiste, bevor sie glühte (auch ohne Sicht): im Mittel / am längsten |
+| `skeleton past its pause until it spans` | wie lange ein Armbrust-Skelett nach Ablauf der Pause seit seinem letzten Schuss noch brauchte, bis es wieder spannte (auch ohne Sicht oder auf dem Weg zu einem Platz; nach einer Flucht zählt es nicht): im Mittel / am längsten |
 
 **Beim Lesen:** Zeit und Schaden verschiedener Arten nur vergleichen, wenn alle drei den Raum gleich oft geräumt haben. Wenige Seeds streuen stark; für eine Werte-Entscheidung mehr Seeds nehmen. Die Zahlen sagen, was *dieser* Bot schafft (siehe unten). **Nicht dabei:** Der Gruftwächter kommt nur in Ebenen mit Boss-Raum vor, in einem einzelnen Kampfraum also nie; Gaben und Stufenaufstiege aus früheren Räumen fehlen.
 

@@ -161,6 +161,21 @@ Kein vorhandener Wert ist geändert. Gorm nimmt nicht teil; er kämpft allein. �
 | GGBB | 0,00 / 0,32 / 74 % | 0,42 / 0,51 / 2 % | 3,0 → 1,9 | 2,03 / 2,98 | 0,89 / 1,72 s | 0,62 / 1,58 s |
 | GGGBBW | 0,00 / 0,23 / 84 % | 0,42 / 0,49 / 2 % | 4,3 → 2,0 | 2,92 / 4,08 | 1,69 / 2,02 s | 1,80 / 3,17 s |
 
+**Mit Armbrust-Skeletten** (#334; S steht 8 m entfernt, dieselbe Messung mit 5 Seeds). Es wartet, bevor es spannt, nicht danach; gerechnet wird bis zum Einschlag des Bolzens.
+
+| Gegner | Abstand aus | Abstand an | Treffer je s, aus → an | s zwischen zwei Angriffen desselben Gegners, an | Wartezeit Ghul, an | Wartezeit Fledermaus, an | Wartezeit Skelett, an |
+|---|---|---|---|---|---|---|---|
+| S | 2,98 / 2,98 / 0 % | 2,98 / 2,98 / 0 % | 0,3 → 0,3 | 2,98 / 2,98 | – | – | 0,00 / 0,00 s |
+| SS | 0,00 / 1,45 / 51 % | 0,45 / 1,46 / 0 % | 0,7 → 0,7 | 2,98 / 2,98 | – | – | 0,00 / 0,00 s |
+| SSS | 0,00 / 0,96 / 68 % | 0,45 / 0,98 / 0 % | 1,0 → 1,0 | 2,98 / 2,98 | – | – | 0,00 / 0,00 s |
+| GS | 0,03 / 0,80 / 23 % | 0,45 / 1,03 / 0 % | 1,2 → 1,0 | 2,08 / 2,98 | 0,48 / 1,47 s | – | 0,00 / 0,00 s |
+| GGGS | 0,00 / 0,32 / 72 % | 0,45 / 0,53 / 0 % | 3,0 → 1,9 | 2,12 / 2,98 | 0,82 / 1,43 s | – | 0,00 / 0,00 s |
+| GGBBS | 0,00 / 0,29 / 79 % | 0,43 / 0,51 / 3 % | 3,4 → 1,9 | 2,54 / 4,18 | 1,33 / 1,98 s | 1,17 / 2,85 s | 0,00 / 0,00 s |
+| GWS | 0,00 / 0,61 / 39 % | 0,45 / 0,86 / 0 % | 1,6 → 1,2 | 2,57 / 4,68 | 0,85 / 2,12 s | – | 0,00 / 0,02 s |
+| GGGBBWS | 0,00 / 0,21 / 87 % | 0,43 / 0,51 / 2 % | 4,6 → 2,0 | 3,54 / 4,98 | 2,32 / 3,23 s | 2,85 / 4,90 s | 0,50 / 0,92 s |
+
+Das Skelett selbst wartet kaum: Bis zu seinem Einschlag vergehen mindestens 1,6 s, und so weit voraus ist fast immer Platz. Dafür warten Ghule und Fledermäuse in seiner Nähe länger. Mehrere Skelette versetzen sich beim ersten Schuss und bleiben danach versetzt.
+
 **Wie viele zugleich ausholen:** Die Regel begrenzt den Abstand der Treffer, nicht die Zahl der Ansagen. Ghule allein (Ansage 0,5 s) holen höchstens zu zweit aus, mit Gruftwächtern (Schlag 1 s, Lichtring 1,8 s) bis zu vier zugleich. Schläge und Lichtringe landen auch dann mindestens 0,45 s auseinander (15 Gruppen, je 10 Seeds zu 60 s, Spieler stehend und in Bewegung). Enger kommen nur Paare mit Spucke oder Biss einer Fledermaus, weil sich deren Flugzeit nach dem Ausholen noch ändert: beim stehenden Spieler meist wenige Hundertstel (kleinster Abstand 0,30 s), läuft er ihnen entgegen oder davon, vereinzelt bis fast gleichzeitig (0,03 s).
 
 **Wie die Ghule warten** (dieselbe Messung, zweite Tabelle; „vorher“ ist der erste Stand der Regel, bei dem ein Ghul umkehrte, sobald ihm etwas im Weg stand). Gezählt wird jeder Wechsel der Seite, auf der ein Ghul um den Spieler geht; vorher mit Seeds 1..10, nachher mit denselben.
@@ -198,6 +213,21 @@ Ein wartender Gegner geht nur los, wenn Platz für mehr als einen kleinen Schrit
 | Fernkampf, 0,25 s | 98 → 99 | 33,5 → 32,6 | 10,8 → 9,4 | 0,00 / 0,63 / 56 % | 0,20 / 0,83 / 11 % | 0,41 / 2,35 s | 0,28 / 3,60 s |
 | beide, 0 s | 100 → 100 | 18,3 → 17,8 | 1,2 → 0,8 | 0,00 / 0,62 / 54 % | 0,28 / 0,86 / 10 % | 0,27 / 2,05 s | 0,19 / 1,33 s |
 | beide, 0,25 s | 100 → 100 | 16,9 → 16,8 | 23,1 → 21,4 | 0,00 / 0,67 / 57 % | 0,23 / 1,07 / 10 % | 0,28 / 2,00 s | 0,21 / 1,52 s |
+
+**Kampf-Bot mit Armbrust-Skeletten** (`BotRun fight --room all --depth 1 --seeds 1..20 --reaction 0,0.25 --parallel 2`, 100 Kämpfe je Zeile). „Aus“ heißt hier: Ghul, Fledermaus und Gruftwächter halten sich an die Regel, das Skelett noch nicht.
+
+| Waffe, Reaktion | Siege | Zeit in s | Schaden | Abstand aus | Abstand an | Wartezeit Ghul (an) | Wartezeit Fledermaus (an) | Skelett nach der Pause bis zum Spannen (an) | Bolzen angesagt/getroffen |
+|---|---|---|---|---|---|---|---|---|---|
+| Nahkampf, 0 s | 100 → 100 | 21,9 → 21,8 | 1,8 → 1,6 | 0,32 / 1,19 / 8 % | 0,28 / 1,14 / 9 % | 0,24 / 1,90 s | 0,22 / 1,50 s | 0,79 / 3,42 s | 118/1 → 114/0 |
+| Nahkampf, 0,25 s | 100 → 100 | 19,3 → 19,5 | 20,3 → 19,9 | 0,23 / 1,24 / 7 % | 0,27 / 1,19 / 9 % | 0,27 / 2,35 s | 0,23 / 1,62 s | 0,98 / 3,08 s | 109/2 → 101/4 |
+| Fernkampf, 0 s | 100 → 100 | 33,1 → 33,3 | 5,3 → 4,1 | 0,15 / 0,99 / 8 % | 0,15 / 1,06 / 9 % | 0,35 / 2,18 s | 0,28 / 2,62 s | 0,67 / 6,08 s | 214/8 → 181/3 |
+| Fernkampf, 0,25 s | 100 → 100 | 33,3 → 33,2 | 9,7 → 9,1 | 0,25 / 0,95 / 9 % | 0,25 / 1,03 / 9 % | 0,35 / 2,08 s | 0,31 / 2,48 s | 0,79 / 5,27 s | 240/4 → 198/9 |
+| beide, 0 s | 100 → 100 | 18,7 → 18,4 | 1,0 → 0,6 | 0,28 / 0,98 / 12 % | 0,20 / 0,97 / 12 % | 0,25 / 1,53 s | 0,25 / 2,37 s | 0,97 / 2,95 s | 115/1 → 103/1 |
+| beide, 0,25 s | 100 → 100 | 17,5 → 17,6 | 23,8 → 22,2 | 0,27 / 1,17 / 9 % | 0,27 / 1,10 / 11 % | 0,26 / 1,63 s | 0,24 / 2,07 s | 0,97 / 3,78 s | 116/2 → 106/2 |
+
+In der Spalte des Skeletts steckt auch, was es ohne Sicht oder auf dem Weg zu einem freien Platz verbringt; das eigentliche Warten steht in der Tabelle davor.
+
+**Geht der Spieler umher** (alle 0,5 s um eine Ecke, 90 s, Seeds 1..5), warten manche Ghule sehr lange: Sie kommen immer nur kurz in Schlagweite, und die Zeit ist dann schon für Angriffe mit langer Ansage vergeben. Das ist auch ohne Skelett so. Längste Zeit zwischen zwei Angriffen desselben Ghuls: GGGBB 21,8 s, mit einem Skelett dazu 21,0 s; BBBGGGGG 13,9 s, mit Skelett 18,7 s; BBBWGG 28,5 s. Das Skelett selbst kommt in allen gemessenen Gruppen spätestens nach 5,9 s wieder dran, bei stehendem Spieler nach 4,5 s; auch jeder andere Gegner kommt bei stehendem Spieler nach höchstens 4,8 s dran. **Offen (#1403):** ob das im Spiel auffällt.
 
 - **Warum bleiben einzelne Abstände unter 0,45 s?** Ein begonnener Angriff wird nicht verlängert oder angehalten. Läuft der Spieler, während eine Fledermaus zum Speien leuchtet, kommt die Spucke früher oder später an als beim Beginn berechnet (gemessen in Ebene 1: meist bis 0,1 s, höchstens 0,25 s). Beim stehenden Spieler sind es höchstens 0,07 s.
 - **Schwere Kämpfe:** Auf einen Spieler kommen jetzt höchstens etwa 2,2 Treffer je Sekunde, egal wie viele Gegner da sind. Große Gruppen machen damit weniger Druck als bisher; für den Bot, der fast allem ausweicht, ändert sich kaum etwas.

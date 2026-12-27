@@ -13,10 +13,10 @@ public class AttackSpacingTests
     private static readonly int Second = SimulationClock.TicksPerSecond;
     private static readonly Balance Together = Tough with { AttackTurns = new AttackTurnsBalance { Gap = 0f, BehindDelay = 0f } };
 
-    private static (AttackSpacing Spacing, List<long> Hits) Stand(Balance balance, (int, int)[] ghouls, (int, int)[] bats)
+    private static (AttackSpacing Spacing, List<long> Hits) Stand(Balance balance, (int, int)[] ghouls, (int, int)[] bats, params (int, int)[] skeletons)
     {
         var hall = string.Join('\n', Enumerable.Range(0, 13).Select(z => new string('.', 6) + (z == 6 ? 'P' : '.') + new string('.', 6)));
-        var world = new GameWorld(LevelParser.Parse(hall).WithEnemies(ghouls, bats, null, []), 1, balance);
+        var world = new GameWorld(LevelParser.Parse(hall).WithEnemies(ghouls, bats, null, [], skeletons), 1, balance);
         var spacing = new AttackSpacing(balance);
         var hits = new List<long>();
         for (var i = 0; i < 40 * Second; i++)
@@ -40,6 +40,22 @@ public class AttackSpacingTests
         Assert.Equal(Gaps(hits), spacing.BetweenHurts);
         Assert.InRange(spacing.BetweenLandings.Count, hits.Count - 1, hits.Count + 1); // one may still be in the air at the end
         Assert.All(spacing.BetweenLandings.Zip(spacing.BetweenHurts), pair => Assert.InRange(pair.First - pair.Second, -3, 3));
+    }
+
+    [Fact]
+    public void The_bolts_of_crossbow_skeletons_count_as_well()
+    {
+        // Two shoot at the same time. Where nobody holds them back they span as soon as their pause is over.
+        var (spacing, hits) = Stand(Together, [], [], (5, 10), (7, 10));
+
+        Assert.True(hits.Count >= 10);
+        Assert.InRange(spacing.BetweenLandings.Count, hits.Count - 1, hits.Count + 1);
+        Assert.All(spacing.BetweenLandings.Zip(spacing.BetweenHurts), pair => Assert.InRange(pair.First - pair.Second, -3, 3));
+        Assert.True(spacing.SkeletonWaits.Count >= 8);
+        Assert.InRange(spacing.SkeletonWaits.Max(), 0, 2);
+
+        // With the rule one of the two begins later.
+        Assert.True(Stand(Tough, [], [], (5, 10), (7, 10)).Spacing.BetweenLandings.Min() >= SimulationClock.SecondsToTicks(Balance.Default.AttackTurns.Gap));
     }
 
     [Fact]
