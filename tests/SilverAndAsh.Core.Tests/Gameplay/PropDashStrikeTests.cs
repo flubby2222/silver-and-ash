@@ -384,7 +384,8 @@ public class PropDashStrikeTests
 
     private static GameWorld WorldWith(Balance balance, params Prop[] props) => new(Hall.WithProps(props), balance: balance);
 
-    // The step of #1709: under a ceiling at 1.95 m the body fits on the floor, but not on the step across the hall.
+    // The step of #1709 across the hall: under a ceiling at 1.95 m the body fits on the floor, but not on the step. One of
+    // cells has the open sky above it - such a cell stops nobody by itself, only the ceiling before it keeps the body off.
     private const float StepEdge = 10f;
     private const float StepRise = 0.25f;
 
@@ -394,7 +395,8 @@ public class PropDashStrikeTests
         var level = Hall.WithCells(
             from x in Enumerable.Range(1, 11)
             from z in Enumerable.Range(1, 11)
-            select (x, z, new Cell(false, !stepIsSolid && z * Level.CellSize >= StepEdge ? StepRise : 0f, Underside)));
+            let isStep = !stepIsSolid && z * Level.CellSize >= StepEdge
+            select (x, z, isStep ? new Cell(false, StepRise, Cell.DefaultCeilingHeight) : new Cell(false, 0f, Underside)));
         var step = new PropKind("step", "step", PropBody.Box(22f, 14f, StepRise), PropAlignment.Free, PropMaterial.Stone) { Breaks = false };
         return stepIsSolid ? level.WithProps([new Prop(step, 13f, StepEdge + 7f)]) : level;
     }
