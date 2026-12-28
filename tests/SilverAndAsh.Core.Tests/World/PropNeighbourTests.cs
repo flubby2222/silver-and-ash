@@ -66,7 +66,10 @@ public class PropNeighbourTests
     [Fact]
     public void Behind_a_prop_the_wall_has_only_pieces_that_hang_above_it()
     {
-        var tallest = PropLibrary.Sets.Max(set => set.Parts.Max(part => part.Up + part.Kind.Body.Height));
+        // Of the props that stand in a room: the pieces of the dungeon cell (issue #1475), up to 3.2 m high, are in the test
+        // room only. As soon as a template has a place for one of them, it counts here by itself.
+        var inRooms = Templates.SelectMany(template => template.PropSlots).Select(slot => slot.Symbol).ToHashSet();
+        var tallest = PropLibrary.Sets.Where(set => inRooms.Contains(set.Symbol)).Max(set => set.Parts.Max(part => part.Up + part.Kind.Body.Height));
         var above = 0;
         foreach (var level in Levels.Value)
         {

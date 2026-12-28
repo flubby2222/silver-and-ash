@@ -57,10 +57,15 @@ public class RoomHeightTests
     [Fact]
     public void Without_a_line_of_its_own_every_room_of_the_game_keeps_the_height_of_its_kind()
     {
-        // Issue #1405 gives no shipped room a height of its own: they stand as before.
-        Assert.All(Shipped, room => Assert.Equal(RoomTemplate.CeilingFor(room.Kind), room.CeilingHeight));
+        // Issue #1405 gives no shipped room a height of its own: they stand as before. Only the room dug into the earth has
+        // one (issue #1416, rule "Raumhöhe"): its timber is built for a ceiling of 4 m.
+        const string Dug = "secret/nook.txt";
+        Assert.Equal(4f, Shipped.Single(room => room.Name == Dug).CeilingHeight);
+        Assert.All(Shipped.Where(room => room.Name != Dug), room => Assert.Equal(RoomTemplate.CeilingFor(room.Kind), room.CeilingHeight));
         var files = Directory.GetFiles(RepositoryFiles.Find("assets/rooms"), "*.txt", SearchOption.AllDirectories);
-        Assert.All(files, file => Assert.DoesNotContain("ceiling", File.ReadAllText(file), StringComparison.Ordinal));
+        var dug = Assert.Single(files, file => file.Replace('\\', '/').EndsWith(Dug, StringComparison.Ordinal));
+        Assert.StartsWith("ceiling: 4\n", File.ReadAllText(dug).ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.All(files.Where(file => file != dug), file => Assert.DoesNotContain("ceiling", File.ReadAllText(file), StringComparison.Ordinal));
     }
 
     [Theory]
@@ -354,7 +359,8 @@ public class RoomHeightTests
         from z in Enumerable.Range(0, room.Depth)
         select room.CellAt(x, z);
 
-    // The rooms of the game, each with a height line of its own above it (the boss room never lower than it may be).
+    // The rooms of the game, each with this height line above it instead of any it brings (the boss room never lower than it
+    // may be).
     private static List<RoomTemplate> WithHeights(Func<int, float> height) =>
         Directory.GetFiles(RepositoryFiles.Find("assets/rooms"), "*.txt", SearchOption.AllDirectories)
             .Order(StringComparer.Ordinal)
@@ -362,8 +368,11 @@ public class RoomHeightTests
             {
                 var kind = Enum.Parse<RoomKind>(Path.GetFileName(Path.GetDirectoryName(file))!, ignoreCase: true);
                 var metres = MathF.Max(height(index), RoomTemplate.MinCeilingFor(kind));
-                var text = string.Create(CultureInfo.InvariantCulture, $"ceiling: {metres}\n{File.ReadAllText(file)}");
+                var text = string.Create(CultureInfo.InvariantCulture, $"ceiling: {metres}\n{WithoutHeight(File.ReadAllText(file))}");
                 return RoomTemplateParser.Parse(text, kind, $"{Path.GetFileName(Path.GetDirectoryName(file))}/{Path.GetFileName(file)}");
             })
             .ToList();
+
+    private static string WithoutHeight(string room) =>
+        string.Join('\n', room.Split('\n').Where(line => !line.StartsWith("ceiling:", StringComparison.Ordinal)));
 }

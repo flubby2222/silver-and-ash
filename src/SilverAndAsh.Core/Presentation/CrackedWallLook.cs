@@ -62,14 +62,19 @@ public static class CrackedWallLook
 
     /// <summary>
     /// The wall variant each face of the cracked wall in cell (<paramref name="x"/>, <paramref name="z"/>) shows: the
-    /// variant of the walls of the room it faces, as the level's own wall faces there.
+    /// variant of the walls of the room it faces, as the level's own wall faces there. Behind a wall in front of bare earth
+    /// (issue #1416) one sees the back of the same masonry: there it shows the variant of its other face.
     /// </summary>
     public static (TextureVariant Front, TextureVariant Back) Variants(SurfaceVariants surfaces, int x, int z, RoomSide side)
     {
         ArgumentNullException.ThrowIfNull(surfaces);
         var (front, back) = FaceCells(x, z, side);
-        return (surfaces.At(front.X, front.Z, SurfaceKind.Wall), surfaces.At(back.X, back.Z, SurfaceKind.Wall));
+        var (atFront, atBack) = (surfaces.At(front.X, front.Z, SurfaceKind.Wall), surfaces.At(back.X, back.Z, SurfaceKind.Wall));
+        return (Masonry(atFront, atBack), Masonry(atBack, atFront));
     }
+
+    private static TextureVariant Masonry(TextureVariant own, TextureVariant other) =>
+        own != TextureVariant.Earth ? own : other != TextureVariant.Earth ? other : TextureVariant.A;
 
     /// <summary>
     /// How to draw a standing cracked wall. The plates only if both faces have theirs - the model of the variant the level

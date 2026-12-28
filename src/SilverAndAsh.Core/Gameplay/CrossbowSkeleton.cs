@@ -504,7 +504,8 @@ public sealed class CrossbowSkeleton : IEnemy
             return;
         }
 
-        var others = obstacles.Where(body => players.All(player => player.Position != body.Position)).ToList();
+        // The search keeps away from the living players itself. A dead player's body is in the way as any other (online co-op).
+        var others = obstacles.Where(body => players.All(player => player.IsDead || player.Position != body.Position)).ToList();
         _place = ShootingPlace.Find(
             new ShootingPlace.Search(level, WaysIn(level), players, target, others, _values), Position);
         _searchLeft = SimulationClock.SecondsToTicks(_values.RepathTime);
@@ -611,7 +612,7 @@ public sealed class CrossbowSkeleton : IEnemy
         }
 
         _escape.Run(Position, threats);
-        _way = _escape.IsHopeless ? null : FindWayOut(level, players, threats, obstacles);
+        _way = _escape.IsHopeless ? null : FindWayOut(level, threats, obstacles);
         if (_way is null)
         {
             Enter(CrossbowSkeletonState.Cornered);
@@ -635,7 +636,7 @@ public sealed class CrossbowSkeleton : IEnemy
                 return new Goal(null);
             }
 
-            if (!_escape.IsHopeless && FindWayOut(level, players, threats, obstacles) is not null)
+            if (!_escape.IsHopeless && FindWayOut(level, threats, obstacles) is not null)
             {
                 BeginToEvade();
                 return new Goal(null);
@@ -657,11 +658,10 @@ public sealed class CrossbowSkeleton : IEnemy
         return new Goal(StateTicks <= CrossbowSkeletonGait.PullUp ? _way : _target is { } target ? target.Position - Position : null);
     }
 
-    private Vector3? FindWayOut(
-        Level level, IReadOnlyList<Player> players, IReadOnlyList<Vector3> threats, IReadOnlyList<CylinderBody> obstacles)
+    private Vector3? FindWayOut(Level level, IReadOnlyList<Vector3> threats, IReadOnlyList<CylinderBody> obstacles)
     {
-        // The players themselves are threats, not obstacles: the way keeps away from them anyway.
-        var others = obstacles.Where(body => players.All(player => player.Position != body.Position)).ToList();
+        // Whoever it runs from is no obstacle: the way keeps away from them anyway. A dead player's body is one (online co-op).
+        var others = obstacles.Where(body => !threats.Contains(body.Position)).ToList();
         return EscapeRoute.Find(
             WaysIn(level), Position, BodySizes.CrossbowSkeleton.Radius, BodySizes.Player.StepHeight, threats, others, _way);
     }
