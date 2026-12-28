@@ -218,6 +218,46 @@ public class PropLightsTests
         Assert.False(PropLights.Burns(piece, world.Ticks, world.Balance));
     }
 
+    [Fact]
+    public void A_piece_that_does_not_shine_leaves_the_picture_of_the_lights_as_it_is()
+    {
+        var barrel = new Prop(PropLibrary.Barrel, 5f, 5f);
+        var stand = new Prop(PropLibrary.CandleStand, 7f, 7f);
+        var level = LevelParser.Parse(Room).WithProps([barrel, stand]);
+
+        Assert.True(RoomLightGrid.HoldsFor(level, level.WithProps([stand])));
+
+        Assert.False(RoomLightGrid.HoldsFor(level, level.WithProps([barrel])));
+        Assert.False(RoomLightGrid.HoldsFor(level, level.WithLights([stand.Light!.Value with { Kind = RoomLightKind.Torch }])));
+        Assert.False(RoomLightGrid.HoldsFor(level, level.WithCells([(2, 2, Cell.Wall)])));
+    }
+
+    [Fact]
+    public void No_stand_of_a_built_level_pushes_a_light_of_the_fittings_out_of_a_cell()
+    {
+        var crowded = new List<string>();
+        foreach (var (generated, seed) in Levels.Value.Select((generated, seed) => (generated, seed)))
+        {
+            var level = generated.Level;
+            var ofProps = level.Props.Select(prop => prop.Light).OfType<RoomLight>().ToHashSet();
+            var bare = level.WithLights(level.Lights().Where(light => !ofProps.Contains(light)));
+            var (with, without) = (RoomLightGrid.Of(level), RoomLightGrid.Of(bare));
+            for (var x = 0; x < level.Width; x++)
+            {
+                for (var z = 0; z < level.Depth; z++)
+                {
+                    var kept = with.LightsAt(x, z).Select(i => level.Lights()[i]).ToHashSet();
+                    if (without.LightsAt(x, z).Any(i => !kept.Contains(bare.Lights()[i])))
+                    {
+                        crowded.Add($"seed {seed}: cell ({x}, {z})");
+                    }
+                }
+            }
+        }
+
+        Assert.True(crowded.Count == 0, $"{crowded.Count} cells lose a light: {string.Join("; ", crowded.Take(5))}");
+    }
+
     private static float Step(Level level, RoomLightGrid grid, Vector3 one, Vector3 other) =>
         Vector3.Distance(
             RoomLighting.At(level, grid, one, Vector3.UnitY, 0),
