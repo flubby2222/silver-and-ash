@@ -6,6 +6,9 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+- **Neuer Boon „Impact“ (#1595, vorläufig):** Jede Wahl beim Levelaufstieg erhöht die Chance, dass ein Nahkampftreffer den Gegner taumeln lässt, um 3 Prozentpunkte.
+
 ## [0.15.0] – 2026-12-28 – Konter & Katakomben
 
 ### Hinzugefügt
