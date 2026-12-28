@@ -209,7 +209,7 @@ public class PropDashStrikeTests
         var flight = Dash(world, degreesAside: 0.2f);
 
         Assert.Empty(flight.Events.OfType<PropDamaged>());
-        Assert.InRange(flight.Path[^1].Z, Start.Z + 3.9f, Start.Z + 4.1f);
+        Assert.Equal(Start.Z + Balance.Default.Player.DashDistance, flight.Path[DashTicks - 1].Z, 0.01f);
     }
 
     [Fact]
