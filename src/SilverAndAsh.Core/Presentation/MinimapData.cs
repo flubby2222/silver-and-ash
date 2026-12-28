@@ -127,6 +127,42 @@ public sealed class MinimapData
     public int CodeAt(int x, int z) =>
         x >= _minX && z >= _minZ && x < _minX + _width && z < _minZ + _height ? _codes[IndexOf(x, z)] : 0;
 
+    /// <summary>
+    /// Whether <paramref name="other"/> knows the same map: floors, doors and spots. Where the player stands and looks
+    /// does not count. Whatever else <see cref="MinimapRaster"/> comes to paint has to be compared here, or
+    /// <see cref="MinimapPicture"/> keeps the old picture.
+    /// </summary>
+    public bool ShowsTheSameMapAs(MinimapData other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        if ((_minX, _minZ, _width) != (other._minX, other._minZ, other._width)
+            || !_codes.AsSpan().SequenceEqual(other._codes)
+            || Doors.Count != other.Doors.Count || Spots.Count != other.Spots.Count)
+        {
+            return false;
+        }
+
+        // A door's cells are in the codes already.
+        for (var i = 0; i < Doors.Count; i++)
+        {
+            var (door, theirs) = (Doors[i], other.Doors[i]);
+            if (door.Middle != theirs.Middle || door.Colour != theirs.Colour || door.Mark != theirs.Mark)
+            {
+                return false;
+            }
+        }
+
+        for (var i = 0; i < Spots.Count; i++)
+        {
+            if (Spots[i] != other.Spots[i])
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /// <summary>A minimap of the given things - <see cref="Of"/> takes them from the world.</summary>
     public static MinimapData From(
         IReadOnlyList<(IReadOnlyCollection<(int X, int Z)> Cells, MinimapFloor Floor)> rooms,
