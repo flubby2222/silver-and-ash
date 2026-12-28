@@ -274,7 +274,8 @@ public class CrossbowSkeletonSoundTests
     [Fact]
     public void Two_skeletons_of_one_tick_share_a_voice_that_ends_with_the_last_of_them()
     {
-        var hall = new Hall([(7, 12), (9, 12)]);
+        // Near and far: their bolts have to land apart (issue #1403), else the second would wait with its spanning.
+        var hall = new Hall([(7, 11), (8, 14)]);
         hall.RunUntilEvent<CrossbowSkeletonWindUp>();
         Assert.Equal(2, hall.TicksOf<CrossbowSkeletonWindUp>().Length);
         Assert.Single(hall.Started(Spanning));
