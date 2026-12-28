@@ -58,6 +58,11 @@ public sealed partial class GameWorld
         // counts as taken, so difficulty.spacing is kept from a teleporter too, not only from the other enemies.
         taken.UnionWith(_teleporters.Select(teleporter => (teleporter.Plan.X, teleporter.Plan.Z)));
 
+        // Nor in a prop that still stands (issue #1443). Its cell is not free, but difficulty.spacing is not kept from it:
+        // a room is full of props.
+        var props = Level.Props.SelectMany(PropWays.CellsUnder).ToHashSet();
+        cells.RemoveAll(props.Contains);
+
         foreach (var enemy in movers)
         {
             var start = Middle(CellOf(enemy));
@@ -358,9 +363,16 @@ public sealed partial class GameWorld
         }
 
         var (cellX, cellZ) = Stairs.CellIn(room.Cells);
-        _stairs = new Stairs(Level.CellCenter(cellX, cellZ), Balance.Gorm.StairsRiseTime);
+        _stairs = StairsAt(Level.CellCenter(cellX, cellZ), Balance.Gorm.StairsRiseTime);
         UpdateLevel();
         _events.Add(new StairsRose());
+    }
+
+    // A staircase at position that reaches the ceiling of the cell it stands in (issue #1405).
+    private Stairs StairsAt(Vector3 position, float riseSeconds)
+    {
+        var cell = Level.CellAt(position);
+        return new Stairs(position, riseSeconds, cell.CeilingHeight - cell.FloorHeight);
     }
 
     // Wakes the enemies of a room that are there - not those still hidden in the floor or the ceiling (they wake when

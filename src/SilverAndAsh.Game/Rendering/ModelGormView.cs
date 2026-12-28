@@ -54,6 +54,7 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
     private readonly Matrix4x4[] _figure = new Matrix4x4[GormPose.Parts.Count];   // the parts in his own space
     private readonly Matrix4x4[] _alive = new Matrix4x4[GormPose.BodyPartCount];   // as he was last drawn alive
     private bool _drawnAlive;
+    private bool _standsDead;   // dead in the rules, the killing blow still on its way
 
     // His death (issue #1530): the fall, its ticks and how far he slides out of the stone.
     private GormDeathPlay? _death;
@@ -89,8 +90,14 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
         }
     }
 
-    public void Tick(Gorm? gorm)
+    public void Tick(Gorm? gorm, bool dead)
     {
+        _standsDead = gorm is { IsDead: true } && !dead;
+        if (_standsDead)
+        {
+            return;   // he stands as he was drawn last until the blow arrives (issue #1558)
+        }
+
         if (gorm is null)
         {
             return;
@@ -112,13 +119,14 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
     {
     }
 
-    public void Draw(Gorm gorm, float frameSeconds)
+    public void Draw(Gorm gorm, float frameSeconds, EnemyTremble tremble)
     {
         ArgumentNullException.ThrowIfNull(gorm);
+        ArgumentNullException.ThrowIfNull(tremble);
         _flash = MathF.Max(0f, _flash - frameSeconds / FlashSeconds);
         _time += frameSeconds;
         _hookFall = MathF.Min(1f, _hookFall + frameSeconds / HookFallSeconds);
-        var dead = gorm.IsDead;
+        var dead = gorm.IsDead && !_standsDead;
         var place = Matrix4x4.CreateRotationY(MathF.Atan2(gorm.Facing.X, gorm.Facing.Z))
             * Matrix4x4.CreateTranslation(gorm.Position + (_death is null ? Vector3.Zero : _wayOut * GormDeath.SlideShare(_deathTicks)));
         var motion = Pose(gorm, frameSeconds);
@@ -127,10 +135,17 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
             _frames[part] = _figure[part] * place;
         }
 
+        // A weapon hit makes the whole figure tremble (issue #1529); chain and hook hang from his fist and follow.
+        var shake = tremble.Show(gorm);
+        for (var part = 0; part < _frames.Length; part++)
+        {
+            _frames[part] *= Matrix4x4.CreateTranslation(shake);
+        }
+
         // The ring of Marked and Leech first, round the body that is then drawn over it (issue #890); the chain and the hook
         // are not part of the silhouette's ring.
         StatusOutlineView.Draw(
-            shader, StatusLooks.OutlineOf(gorm), gorm.Position + new Vector3(0f, gorm.Body.Height / 2f, 0f), _frames, _shifted, shifted =>
+            shader, StatusLooks.OutlineOf(gorm), gorm.Position + shake + new Vector3(0f, gorm.Body.Height / 2f, 0f), _frames, _shifted, shifted =>
         {
             for (var part = 0; part < GormPose.BodyPartCount; part++)
             {
@@ -140,17 +155,6 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
 
         // A hit flash tints everything and wins over the glow of the club and the hook. Without one the tint of a status
         // (the frost of Grave Chill, issue #775) lies on him - but the glows of club and hook still show through it.
-        // The ring of Marked and Leech first, round the body that is then drawn over it (issue #890); the chain and the hook
-        // are not part of the silhouette's ring.
-        StatusOutlineView.Draw(
-            shader, StatusLooks.OutlineOf(gorm), gorm.Position + new Vector3(0f, gorm.Body.Height / 2f, 0f), _frames, _shifted, shifted =>
-        {
-            for (var part = 0; part < GormPose.BodyPartCount; part++)
-            {
-                model.DrawPart(part, shifted[part]);
-            }
-        });
-
         var flashing = _flash > 0f;
         _body = flashing ? (_flashIsCritical ? CriticalFlashColor : FlashColor, _flash)
             : gorm.Deflects ? (GormWard.Colour, GormWard.Amount(gorm))   // nothing gets through (issue #1584)
@@ -177,8 +181,9 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
             model.DrawPart(part, _frames[part], alternate: Phase2Parts.Contains(part) ? skin : null);
         }
 
-        var hookGlows = !flashing && !dead && gorm is { State: GormState.WindingUp, Attack: GormAttack.Throw };
-        if (dead)
+        // Once he is dead in the rules, hook and sweep are gone there: the chain is drawn where it was last.
+        var hookGlows = !flashing && !gorm.IsDead && gorm is { State: GormState.WindingUp, Attack: GormAttack.Throw };
+        if (gorm.IsDead)
         {
             DrawFallingChain(gorm);
         }
@@ -206,6 +211,12 @@ internal sealed class ModelGormView(TexturedModel model, LevelShader shader) : I
         if (_death is { } death)
         {
             death.FramesAt(_deathTicks, _figure.AsSpan(0, GormPose.BodyPartCount));
+            return motion;
+        }
+
+        if (_standsDead && _drawnAlive)
+        {
+            _alive.CopyTo(_figure.AsSpan());
             return motion;
         }
 

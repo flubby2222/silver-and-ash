@@ -43,11 +43,12 @@ public readonly record struct FistArm(Matrix4x4 Unit, Matrix4x4 Sleeve, Matrix4x
 
 /// <summary>
 /// The closed fist round a haft (issue #1064, "variant 1"): its files, how a weapon sits in it and how the arm follows. The
-/// hunter's axe uses it first; the club and the whip are to follow (issue #1379) with an entry of their own
-/// (<see cref="MeleeModelFiles.FistTurnDegrees"/>) and their own poses.
+/// hunter's axe, the club and the whip are held in it (issue #1379), each with an entry of its own
+/// (<see cref="MeleeModelFiles.FistTurnDegrees"/>) and its own poses.
 /// <para>
-/// The wrist bends in the cuff between the fist and the sleeve, the long part of the sleeve turns to the shoulder. Both follow
-/// freely up to an angle and then ease against a stop, so no pose breaks the wrist or folds the sleeve.
+/// With the axe the wrist bends in the cuff between the fist and the sleeve, the long part of the sleeve turns to the shoulder.
+/// Both follow freely up to an angle and then ease against a stop, so no pose breaks the wrist or folds the sleeve. The arm of
+/// the club and the whip is one rigid piece with the fist (<see cref="ArmSwing"/>).
 /// </para>
 /// </summary>
 public static class FistGrip
@@ -57,6 +58,15 @@ public static class FistGrip
 
     /// <summary>The straight sleeve behind it (tools/models/fist_sleeve.py), with the parts of every sleeve (<see cref="WeaponPose.HandParts"/>).</summary>
     public const string SleeveFile = "fist_sleeve.glb";
+
+    /// <summary>The size of the fist against its file. It is part of <see cref="FistInSleeve"/>, so a weapon in the fist has it as well unless its entry undoes it (<see cref="MeleeModelFiles.FistScale"/>).</summary>
+    public const float Size = 0.835f;
+
+    /// <summary>
+    /// How far a weapon whose handle ends at its grip (the club, the whip) is pushed forward along the haft, so the fingers
+    /// close where they close on the axe's haft (<see cref="MeleeModelFiles.FistShift"/>, file units of the fist).
+    /// </summary>
+    public const float ShiftOnHandle = 0.008f + (0.025f / Size);
 
     /// <summary>The one part of <see cref="HandFile"/>.</summary>
     public const string Fist = "fist";
@@ -98,6 +108,25 @@ public static class FistGrip
 
     /// <summary>A weapon whose file has its haft along z, turned <paramref name="turnDegrees"/> about the haft and put into the fist (then through <see cref="FistArm.Unit"/>).</summary>
     public static Matrix4x4 WeaponInFist(float turnDegrees) => Matrix4x4.CreateRotationZ(Radians(turnDegrees)) * FistInSleeve;
+
+    /// <summary>The same for the weapon of the entry <paramref name="files"/>, with its size and its place along the haft.</summary>
+    public static Matrix4x4 WeaponInFist(MeleeModelFiles files)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        return Matrix4x4.CreateScale(files.FistScale) *
+            Matrix4x4.CreateTranslation(0f, 0f, files.FistShift) *
+            WeaponInFist(files.FistTurnDegrees ?? 0f);
+    }
+
+    /// <summary>
+    /// The arm swung by <paramref name="swing"/> from its rest: fist, weapon, cuff and forearm as one rigid piece.
+    /// <paramref name="tremble"/>: the shaking to the side when fully charged (metres).
+    /// </summary>
+    public static FistArm Hold(in ArmSwing swing, float tremble)
+    {
+        var arm = RestSleeve * Matrix4x4.CreateTranslation(tremble, 0f, 0f) * swing.Motion;
+        return new FistArm(arm, arm, Matrix4x4.Identity);
+    }
 
     /// <summary>
     /// The arm in <paramref name="pose"/>, moved from <paramref name="rest"/>, the pose in which <see cref="FistInSleeve"/> was

@@ -8,7 +8,7 @@ namespace SilverAndAsh.Core.Presentation;
 /// weapon view): the soft movements of both hands - a slow, gentle bob while walking, hands that trail behind when looking
 /// around or walking sideways ("weapon sway"), a dip with the landing nod - and the clocks of the weapons' own movements
 /// (the swing and wind-up of the melee weapon, the kick of the pistol and the crossbow, the kick of the long weapons, the
-/// reload and the knife throw). The game calls <see cref="OnEvent"/> for every event of a tick and <see cref="Step"/> once a
+/// reload and the throw of the knives). The game calls <see cref="OnEvent"/> for every event of a tick and <see cref="Step"/> once a
 /// frame with the frame's real time, and draws the weapons with these values; the tests drive it the same way, tick by tick.
 /// The flash, the muzzle blast and the smoke are effects of the picture and stay in the game.
 /// </summary>
@@ -40,10 +40,15 @@ public sealed class HandsMotion
     private const float DipTiltDegreesPerMetre = 60f;
 
     private readonly ReloadMotion _reload = new();
-    private readonly KnifeThrowClock _knifeThrow = new();
     private readonly LongWeaponRecoilClock _longRecoil = new();   // the kick of the rifle and the blunderbuss (issue #878)
     private readonly AxeStrike _axe = new();              // the strike of the hunter's axe (issue #1103)
     private readonly BladeThrust _blade = new();          // the thrust of the silver blade (issue #1583)
+    private readonly ClubStrike _club = new();            // the strikes of the club and the whip (issue #1379)
+    private readonly WhipStrike _whip = new();
+    private readonly WhipCharge _whipCharge = new();      // the whip's loop while charging (issue #983)
+    private readonly WhipLash _whipLash = new();
+    private readonly KnifeHandClock _knives = new();      // the throw and the reload of the knives (issue #1459)
+    private bool _knifeThrown;      // the wait of the knives in the hand comes from a throw of this hand (issue #1459)
     private float _recoil = 1f;     // 0 = shot fired, 1 = settled
     private float _bobPhase;
     private float _bobStrength;
@@ -71,8 +76,8 @@ public sealed class HandsMotion
     /// <summary>The real time passed since the start, in seconds (for trembling and shimmering).</summary>
     public float Time { get; private set; }
 
-    /// <summary>The whip's loop whirling while charging (turns, 0..1).</summary>
-    public float Whirl { get; private set; }
+    /// <summary>How the whip's loop hangs: swinging and curled tighter while charging (<see cref="WhipCharge"/>).</summary>
+    public WhipLoop WhipLoop => _whipCharge.Loop;
 
     /// <summary>Consecrated ammunition is loaded (the barrel shimmers).</summary>
     public bool Consecrated { get; private set; }
@@ -95,8 +100,14 @@ public sealed class HandsMotion
     /// <summary>How strongly the reload motion is shown (see <see cref="ReloadMotion.Weight"/>).</summary>
     public float ReloadWeight => _reload.Weight;
 
-    /// <summary>The ticks since the last knife left the hand (see <see cref="KnifeThrowClock.Tick"/>).</summary>
-    public float KnifeThrowTick => _knifeThrow.Tick;
+    /// <summary>
+    /// The tick of the knife hand's table (issue #1459, see <see cref="KnifeHandClock.Tick"/>), as of the last <see cref="Step"/>:
+    /// the wait after the last throw, <see cref="KnifeHandMotion.WaitTicks"/> when the hand is at rest.
+    /// </summary>
+    public float KnifeTick => _knives.Tick;
+
+    /// <summary>The posture of the hand with the throwing knives: the throw and the reload, as of the last <see cref="Step"/>.</summary>
+    public KnifeHandRow KnifeRow => KnifeHandMotion.Posture(Magazine.Rounds, KnifeTick, ReloadProgress, _knives.ReloadWeight);
 
     /// <summary>The kick of the pistol and the crossbow: 1 at the shot, easing back to 0.</summary>
     public float Kick => 1f - EaseOut(_recoil);
@@ -134,10 +145,30 @@ public sealed class HandsMotion
     }
 
     /// <summary>
-    /// The arm that holds the melee weapon in its fist (<see cref="MeleeModelFiles.FistTurnDegrees"/>: the hunter's axe), as of
-    /// the last <see cref="Step"/>, without the soft movements. <paramref name="forearmPivot"/>: from the sleeve's file.
+    /// The arm that holds the melee weapon in its fist (<see cref="MeleeModelFiles.FistTurnDegrees"/>: the hunter's axe, the club
+    /// and the whip), as of the last <see cref="Step"/>, without the soft movements. <paramref name="forearmPivot"/>: from the
+    /// sleeve's file.
     /// </summary>
-    public FistArm Fist(Vector3 forearmPivot) => FistGrip.Hold(_axe.Pose, AxeStrike.Rest, Tremble, forearmPivot);
+    public FistArm Fist(Vector3 forearmPivot) => Melee switch
+    {
+        WeaponKind.Club => FistGrip.Hold(_club.Pose, Tremble),
+        WeaponKind.Whip => FistGrip.Hold(_whip.Pose, Tremble),
+        _ => FistGrip.Hold(_axe.Pose, AxeStrike.Rest, Tremble, forearmPivot),
+    };
+
+    /// <summary>
+    /// Every part of the whip in the fist, as of the last <see cref="Step"/>: corner relative to its pivot to camera space, soft
+    /// movements and shrinking (<see cref="ModelMotion"/>) included. The handle and a coiled lash are drawn with the weapons, a
+    /// thrown lash in the world (<see cref="WhipPicture.InWorld"/>).
+    /// </summary>
+    /// <param name="rest">The rig of the rest file.</param>
+    /// <param name="strike">The rig of the strike file.</param>
+    /// <param name="frames">Gets the frames, in the order of <see cref="WhipPose.Parts"/>.</param>
+    public WhipPicture Whip(Rig rest, Rig strike, Span<Matrix4x4> frames)
+    {
+        var handle = FistGrip.WeaponInFist(WeaponPose.MeleeModel(WeaponKind.Whip)!) * FistGrip.Hold(_whip.Pose, Tremble).Unit;
+        return _whipLash.Place(rest, strike, handle, Soft, Swing, WindUp, _whipCharge, frames);
+    }
 
     /// <summary>
     /// The grip of the weapon that thrusts (<see cref="MeleeModelFiles.Thrusts"/>: the silver blade), as of the last <see cref="Step"/>, trembling
@@ -150,6 +181,15 @@ public sealed class HandsMotion
     /// the arm keeps the way it runs, the hand bends in the cuff. Placed like <see cref="Thrust"/>.
     /// </summary>
     public Matrix4x4 ThrustSleeve => _blade.Sleeve * Matrix4x4.CreateTranslation(Tremble, 0f, 0f);
+
+    /// <summary>
+    /// The hand with the throwing knives, as of the last <see cref="Step"/>, without the soft movements (issue #1459): the
+    /// throw, the reload and the knives left in it. <paramref name="hand"/> is the rig of <see cref="KnifeHandPose.HandFile"/>.
+    /// </summary>
+    public KnifeHandPicture Knives(Rig hand) => KnifeHandPose.Place(
+        hand,
+        KnifeRow,
+        KnifeHandMotion.Stock(Magazine, KnifeTick));
 
     /// <summary>
     /// The movements of the models: <paramref name="soft"/> (<see cref="Soft"/>), then shrunk towards the eye
@@ -167,9 +207,11 @@ public sealed class HandsMotion
         {
             case MeleeSwung swung when swung.PlayerId == PlayerId:
                 Swing = 0f;
-                Whirl = 0f;
                 _axe.Begin(WindUp);
                 _blade.Begin(WindUp);
+                _club.Begin(WindUp);
+                _whip.Begin(WindUp);
+                _whipCharge.Release();
                 break;
             case TargetHitBy { Weapon: Weapon.HuntersAxe } hit when hit.PlayerId == PlayerId:
                 _axe.Land();
@@ -177,11 +219,13 @@ public sealed class HandsMotion
             case ReloadFinished finished when finished.PlayerId == PlayerId:
                 // The reload ran to its end: the click was the last of it, nothing to fade out.
                 _reload.Reset();
+                _knives.Reset();
                 break;
             case ShotFired shot when shot.PlayerId == PlayerId:
                 _recoil = 0f;
                 _longRecoil.Fire(shot.Weapon);
-                _knifeThrow.Released(shot.Weapon);
+                _knifeThrown = shot.Weapon == WeaponKind.ThrowingKnives;
+                _knives.Throw();
                 break;
         }
     }
@@ -205,8 +249,16 @@ public sealed class HandsMotion
         var magazine = player.Ranged.Magazine;
         Magazine = magazine;
         _reload.Step(Ranged, magazine is { IsReloading: true }, magazine.ReloadProgress, frameSeconds);
-        _knifeThrow.Step(Ranged, frameSeconds);
+        _knifeThrown &= Ranged == WeaponKind.ThrowingKnives;   // put away: the wait after it starts anew, without a throw
         WaitProgress = player.Ranged.Cooldown.IsReady ? 1f : 1f - player.Ranged.Cooldown.RemainingFraction;
+        if (Ranged == WeaponKind.ThrowingKnives)
+        {
+            _knives.Step(KnifeHandMotion.TickOf(WaitProgress, _knifeThrown), magazine, ReloadWeight, frameSeconds);
+        }
+        else
+        {
+            _knives.Reset();
+        }
 
         // Bob only while walking on the ground; fades in and out instead of switching on and off.
         var walking = player.IsGrounded ? Math.Clamp(player.HorizontalSpeed / player.CurrentWalkSpeed, 0f, 1f) : 0f;
@@ -224,7 +276,9 @@ public sealed class HandsMotion
         FullyCharged = charge.IsCharging && charge.Fraction >= 1f;
         _axe.Step(Swing, WindUp);
         _blade.Step(Swing, WindUp);
-        Whirl = WhipPose.WhirlStep(Whirl, WindUp, charge.IsCharging, frameSeconds);
+        _club.Step(Swing, WindUp);
+        _whip.Step(Swing, WindUp);
+        _whipCharge.Step(frameSeconds, WindUp, charge.IsCharging, charge.Fraction);
 
         // Turning: the hands lag behind the view and then glide back to their place. First they catch up a part of the way,
         // then they fall behind by this frame's turning, and the cap comes last: what is drawn never trails further than

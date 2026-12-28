@@ -107,6 +107,16 @@ public sealed class CrossbowSkeletonMotions(CrossbowSkeletonBalance values, Skel
         return shown.Held ?? shown.Motion.Bones;
     }
 
+    /// <summary>
+    /// The size of the star in the eye sockets of <paramref name="skeleton"/> (<see cref="CounterStar"/>, issue #1087), 0 for
+    /// none - also dead, as long as the blow that killed it is still on its way (<see cref="Doom"/>).
+    /// </summary>
+    public float StarOf(CrossbowSkeleton skeleton)
+    {
+        ArgumentNullException.ThrowIfNull(skeleton);
+        return CounterStar.Size(skeleton.CounterWindow, skeleton.IsDead, _shown.TryGetValue(skeleton.Id, out var shown) && shown.Doomed);
+    }
+
     /// <summary>The flash of the skeleton <paramref name="skeletonId"/> now; none (all 0) if it was never hit.</summary>
     public HitReaction ReactionOf(int skeletonId) => _shown.TryGetValue(skeletonId, out var shown) ? shown.Reaction : default;
 

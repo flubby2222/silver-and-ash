@@ -43,6 +43,11 @@ internal sealed partial class FightBot
 
     private const int SidestepTicks = 40;
 
+    // A prop this near (m, to the edge of the body) in the way is struck when the bot is stuck, for this long at most.
+    private const float BreakReach = 0.3f;
+
+    private const int BreakTicks = 240;
+
     private readonly Dictionary<int, Vector3?> _nearSides = [];
     private readonly Balance _balance;
     private Vector2? _lastStep;
@@ -56,31 +61,39 @@ internal sealed partial class FightBot
     private readonly WeaponKind _weapon;
     private readonly bool _isRanged;
     private readonly bool _bothHands;
+    private readonly WeaponKind? _otherWeapon;
     private readonly float _reach;
     private bool _pressed;
     private Vector3 _lastWalk;
     private int _still;
     private int _sidestepLeft;
     private bool _sidestepRight;
+    private Prop? _barrier;
+    private long _breakUntil;
     private int _sinceRepath = RepathEvery;
     private (int X, int Z) _wayGoal;
     private IReadOnlyList<Vector3> _way = [];
     private RoomState _room;
 
     /// <param name="bothHands">With a melee weapon: shoot whenever the combo wants the ranged hand next (issue #1593).</param>
-    public FightBot(Play play, WeaponKind weapon, Balance balance, bool bothHands = false)
+    /// <param name="reaction">Seconds a threat must show before the bot gets out of its way (issue #1404).</param>
+    /// <param name="ranged">The ranged weapon of the other hand with <paramref name="bothHands"/>; null: the one in hand.</param>
+    public FightBot(Play play, WeaponKind weapon, Balance balance, bool bothHands = false, float reaction = 0f, WeaponKind? ranged = null)
     {
         _play = play;
         _world = play.World;
         _memory = new FightMemory(_world);
-        _threats = new FightThreats(_world, balance);
+        _threats = new FightThreats(_world, balance, reaction);
         _mover = FightMover.From(balance.Player);
         _weapon = weapon;
         _balance = balance;
         _isRanged = Weapons.Info(weapon).Hand == WeaponHand.Ranged;
         _bothHands = bothHands && !_isRanged;
+        _otherWeapon = _bothHands ? ranged : null;
         _reach = _isRanged ? balance.Ranged(weapon).Range : balance.Melee(weapon).Range;
-        _room = _world.Rooms.First(room => room.Kind == RoomKind.Start);
+
+        // A room on its own (--room) has no start room: the player stands in its doorway, before the one room there is.
+        _room = _world.Rooms.FirstOrDefault(room => room.Kind == RoomKind.Start) ?? _world.Rooms[0];
     }
 
     /// <summary>The input of the next tick.</summary>
@@ -89,25 +102,23 @@ internal sealed partial class FightBot
         var player = _world.Player;
         UpdateRoom();
         _memory.Look(player, _room);
+        _threats.Watch(player, _memory.Seen);
         var input = Evade(player, Choose(player));
         return player.PendingBoons > 0 ? input with { ChooseBoon = player.CurrentOffer[0] } : input;
     }
 
     private PlayerInput Choose(Player player)
     {
-        if (_isRanged && player.Ranged.Kind != _weapon)
+        if ((_isRanged ? _weapon : _otherWeapon) is { } wanted && player.Ranged.Kind != wanted)
         {
-            var slot = player.RangedSlots.ToList().FindIndex(each => each?.Kind == _weapon);
-            return slot < 0
-                ? throw new InvalidOperationException($"{_weapon} is not in a ranged slot of the player")
-                : PlayerInput.None with { SelectSlot = slot };
+            return Draw(player, wanted);
         }
 
         var seen = _memory.Seen;
         var target = seen.FirstOrDefault();
         var remembered = target is null ? _memory.LastSeenSpot(player) : null;
         var search = target is null && remembered is null ? _memory.SearchPoint(player, _room) : null;
-        var threat = seen.FirstOrDefault(IsAnnouncingBlow);
+        var threat = seen.FirstOrDefault(each => IsAnnouncingBlow(each) && _threats.Notices(each));
         var vial = Nearest(player, _world.KnownBloodVials.Where(each => !each.IsTaken && !_givenUp.Contains(each.Position)).Select(each => each.Position));
         var key = Nearest(player, _world.Loot.Where(each => each.Kind == LootKind.Key && !each.IsTaken && _memory.KnowsKey(each)).Select(each => each.Position));
         var rounds = _isRanged ? player.Ranged.Magazine.Rounds : 0;
@@ -138,6 +149,15 @@ internal sealed partial class FightBot
         };
     }
 
+    // Takes the ranged weapon into the hand.
+    private static PlayerInput Draw(Player player, WeaponKind wanted)
+    {
+        var slot = player.RangedSlots.ToList().FindIndex(each => each?.Kind == wanted);
+        return slot < 0
+            ? throw new InvalidOperationException($"{wanted} is not in a ranged slot of the player")
+            : PlayerInput.None with { SelectSlot = slot };
+    }
+
     // Walks to a vial. A vial the bot does not come nearer to for VialPatience ticks (behind something the way finder
     // does not know) is given up for good.
     private PlayerInput WalkToVial((Vector3 Point, float Distance) vial)
@@ -160,8 +180,7 @@ internal sealed partial class FightBot
     // cooldown decides how often it really strikes.
     private PlayerInput Attack(Player player, ITarget target)
     {
-        var body = target.Body;
-        PhotoStudio.Face(player, new Vector3(body.Position.X, body.Position.Y + (body.Height / 2f), body.Position.Z));
+        PhotoStudio.Face(player, FightProps.AimAt(_world.Level, player.EyePosition, target));
         return _isRanged ? PlayerInput.None with { Shoot = _pressed } : PlayerInput.None with { Melee = _pressed };
     }
 
@@ -188,8 +207,7 @@ internal sealed partial class FightBot
             return PlayerInput.None with { Reload = true };
         }
 
-        var body = target.Body;
-        PhotoStudio.Face(player, new Vector3(body.Position.X, body.Position.Y + (body.Height / 2f), body.Position.Z));
+        PhotoStudio.Face(player, FightProps.AimAt(_world.Level, player.EyePosition, target));
         _pressed = !_pressed;
         return PlayerInput.None with { Shoot = _pressed };
     }
@@ -205,7 +223,7 @@ internal sealed partial class FightBot
     private PlayerInput Retreat(Player player, ITarget target, ITarget from, IReadOnlyList<ITarget> seen, bool shoot, bool reload)
     {
         var aimAt = _isRanged ? target : from;
-        PhotoStudio.Face(player, new Vector3(aimAt.Body.Position.X, aimAt.Body.Position.Y + (aimAt.Body.Height / 2f), aimAt.Body.Position.Z));
+        PhotoStudio.Face(player, FightProps.AimAt(_world.Level, player.EyePosition, aimAt));
         var foes = seen.Where(each => DistanceTo(player, each) < PushRange).Select(FoeOf).ToList();
         var here = new Vector2(player.Position.X, player.Position.Z);
         var step = FightRetreat.Choose(here, foes, end => IsFree(player, end), _lastStep, end => Openness(player, end));
@@ -222,9 +240,12 @@ internal sealed partial class FightBot
     private static Foe FoeOf(ITarget enemy) =>
         new(new Vector2(enemy.Body.Position.X, enemy.Body.Position.Z), enemy.Body.Radius, null);
 
-    // Free for the retreat: a straight way to the point, no wall, no step up.
-    private bool IsFree(Player player, Vector2 end) =>
-        IsFreeWay(_world.Level, player.Position, new Vector3(end.X, player.Position.Y, end.Y));
+    // Free for the retreat: a straight way to the point, no wall, no step up, no prop.
+    private bool IsFree(Player player, Vector2 end)
+    {
+        var to = new Vector3(end.X, player.Position.Y, end.Y);
+        return IsFreeWay(_world.Level, player.Position, to) && FightProps.LetPass(_world.Level, player.Position, to);
+    }
 
     // The check looks at the corners of a square round the body, which reach farther than the round body: beside the
     // corner of a wall it would fail where the player stands, and every way with it. Then the square inside the body
@@ -262,12 +283,31 @@ internal sealed partial class FightBot
     // Walks towards a point: the first point of the way to it, with the view turned that way.
     private PlayerInput WalkTo(Vector3 point)
     {
+        if (BreakThrough() is { } strike)
+        {
+            return strike;
+        }
+
         _play.Face(NextPoint(point));
         return Walk();
     }
 
+    // Strikes (a tap each other tick) at the prop the bot got stuck at until it breaks (or for BreakTicks); null without one.
+    private PlayerInput? BreakThrough()
+    {
+        if (_barrier is not { } prop || _world.Ticks >= _breakUntil || !_world.Level.Props.Contains(prop))
+        {
+            _barrier = null;
+            return null;
+        }
+
+        PhotoStudio.Face(_world.Player, new Vector3(prop.Centre.X, (prop.Foot + prop.Top) / 2f, prop.Centre.Y));
+        return PlayerInput.None with { Melee = _world.Ticks % 2 == 0 };
+    }
+
     // Forward - with a sidestep when the bot has stood in one place while walking: the way finder knows walls, not the
-    // things that stand in a room (a pedestal, a chest). The sidestep changes side every time.
+    // things that stand in a room (a pedestal, a chest). The sidestep changes side every time. A prop that can be broken
+    // is struck instead (issue #1443).
     private PlayerInput Walk()
     {
         var at = _world.Player.Position;
@@ -276,6 +316,8 @@ internal sealed partial class FightBot
         if (_still >= StillTicks)
         {
             _still = 0;
+            _barrier = FightProps.BreakableInTheWay(_world.Level, at, at + _world.Player.View.FlatForward, BreakReach);
+            _breakUntil = _world.Ticks + BreakTicks;
             _sidestepLeft = SidestepTicks;
             _sidestepRight = !_sidestepRight;
         }
@@ -304,12 +346,14 @@ internal sealed partial class FightBot
         }
 
         _sinceRepath++;
-        while (_way.Count > 1 && Play.Distance(_world.Player.Position, _way[0]) < WaypointReach)
+        var at = _world.Player.Position;
+        while (_way.Count > 1
+            && (Play.Distance(at, _way[0]) < WaypointReach || FightProps.Fill(level, Flat(_way[0]), at.Y)))
         {
             _way = [.. _way.Skip(1)];
         }
 
-        return _way[0];
+        return FightProps.Around(level, at, _way[0]);
     }
 
     // The way on: the stairs once Gorm is down, otherwise the next door on the way to the boss room.
@@ -406,7 +450,12 @@ internal sealed partial class FightBot
     // only with a key in the pocket; a cracked wall is no door for this bot.
     private (Door Door, RoomState Next)? NextHop()
     {
-        var goal = _world.Rooms.Single(room => room.Kind == RoomKind.Boss).Index;
+        // A combat room on its own has no boss room to walk to.
+        if (_world.Rooms.SingleOrDefault(room => room.Kind == RoomKind.Boss) is not { Index: var goal })
+        {
+            return null;
+        }
+
         var first = new Dictionary<int, Door>();
         var queue = new Queue<int>([_room.Index]);
         var seen = new HashSet<int> { _room.Index };

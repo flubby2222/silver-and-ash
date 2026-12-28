@@ -82,7 +82,8 @@ internal sealed class SoundPlayer : IDisposable
         }
 
         Raylib.SetMasterVolume(SoundBoard.MasterVolume);
-        log?.Info(string.Create(CultureInfo.InvariantCulture, $"Sound device opened, master volume {SoundBoard.MasterVolume:0.00}."));
+        // No volume here: what the player hears follows from the settings, which VolumeLog writes (issue #1560).
+        log?.Info("Sound device opened.");
 
         ModelChecksums? list = null;
         try
@@ -375,7 +376,7 @@ internal sealed class SoundPlayer : IDisposable
 
         if (direction.Rebase)
         {
-            _musicStream.Rebase(start => _adapter.Begin(score ?? MusicPlanAdapter.Idle(_director.Playing, start), start, score is not null), clock!.Value, _adapter.StartTick);
+            _musicStream.Rebase(_adapter, score, _director.Playing, clock!.Value);
         }
 
         var following = direction.Follow ? clock : null;

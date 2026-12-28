@@ -1,0 +1,13 @@
+    [Fact]
+    public void A_charged_blow_into_a_ghoul_s_wind_up_does_not_break_it_off()
+    {
+        var (world, ghoul) = Arena('G');
+        while (!Aimed(world, ghoul, Melee).Any(e => e is GhoulWindUp))
+        {
+        }
+
+        Assert.Single(Aimed(world, ghoul, PlayerInput.None), e => e is EnemyStaggered);
+        var events = Wait(world, ghoul, Ticks(Balance.Default.Ghoul.WindUpTime) - 2);
+        Assert.DoesNotContain(events, e => e is GhoulStruck);
+        Assert.Contains(Aimed(world, ghoul, PlayerInput.None), e => e is GhoulStruck);
+    }

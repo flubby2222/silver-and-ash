@@ -45,11 +45,9 @@ internal sealed class GhoulBody
     private readonly Matrix4x4 _figure;
     private readonly Matrix4x4[] _frames = new Matrix4x4[GhoulPose.Parts.Count];
 
-    private GhoulBody(GhoulPosture posture, float size)
+    private GhoulBody(ReadOnlySpan<Matrix4x4> turns, Matrix4x4 figure, float size)
     {
-        Span<Matrix4x4> turns = stackalloc Matrix4x4[GhoulPose.Parts.Count];
-        posture.Turns(turns);
-        _figure = posture.Figure(0f, 0f) * Matrix4x4.CreateScale(size);
+        _figure = figure * Matrix4x4.CreateScale(size);
         Model.Pose(turns, _figure, _frames);
         Size = size;
     }
@@ -61,8 +59,19 @@ internal sealed class GhoulBody
     internal static IReadOnlyList<Vector3> RestPivots => Pivots;
 
     /// <summary>The body of <paramref name="ghoul"/> with the pose of the drawing (<paramref name="gait"/>), or the one of its state when it was not drawn.</summary>
-    internal static GhoulBody Of(Ghoul ghoul, GhoulMotion? gait) =>
-        new(gait?.Shown ?? GhoulStrike.Posture(ghoul, new GhoulMotion(0f, 0f, gait?.CrawlPhase ?? 0f, gait?.Crawl ?? 0f)), ghoul.SizeScale);
+    internal static GhoulBody Of(Ghoul ghoul, GhoulMotion? gait)
+    {
+        // A hit reaction (issue #1022) has turns and a figure of its own.
+        if (gait?.Recoil is { } recoil)
+        {
+            return new GhoulBody(recoil.Turns, recoil.Figure, ghoul.SizeScale);
+        }
+
+        var posture = gait?.Shown ?? GhoulStrike.Posture(ghoul, new GhoulMotion(0f, 0f, gait?.CrawlPhase ?? 0f, gait?.Crawl ?? 0f));
+        Span<Matrix4x4> turns = stackalloc Matrix4x4[GhoulPose.Parts.Count];
+        posture.Turns(turns);
+        return new GhoulBody(turns, posture.Figure(0f, 0f), ghoul.SizeScale);
+    }
 
     /// <summary>Where a point of the figure's own space at rest is now, carried by <paramref name="part"/> (<see cref="NoPart"/>: only by the figure).</summary>
     internal Vector3 Carry(Vector3 own, int part) =>

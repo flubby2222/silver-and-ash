@@ -30,7 +30,7 @@ internal sealed class CeilingArchView : IDisposable
     /// A missing or broken one: a warning in the log and the fallback for it. Needs the window.
     /// </summary>
     public static CeilingArchView Load(string directory, FileLog? log) =>
-        new(WallVariantModels.Load(directory, CeilingArchLook.FileName, CeilingArchLook.Parts, log));
+        new(WallVariantModels.Load(directory, CeilingArchLook.FileName, CeilingArchLook.Parts, log, stone: true));
 
     /// <summary>
     /// Draws every arch of <paramref name="arches"/> that <paramref name="view"/> may see. <paramref name="textures"/>:

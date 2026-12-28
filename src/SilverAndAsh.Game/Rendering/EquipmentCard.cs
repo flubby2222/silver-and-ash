@@ -58,9 +58,10 @@ internal sealed class EquipmentCard
     /// Draws what a piece of equipment shows: while <paramref name="player"/> looks at one, its card on the left and
     /// their stats on the right (issue #1311); otherwise the card of the piece they took last, for a few seconds, without
     /// the panel. The Vampiric flash comes on top in both cases. With <paramref name="shown"/> false (a window lies over
-    /// the picture, see <see cref="WorldHintRules"/>) only the flash is drawn.
+    /// the picture, see <see cref="WorldHintRules"/>) only the flash is drawn. A piece a blow on its way has dropped
+    /// (<paramref name="blows"/>, issue #1558) is not seen yet and has no card.
     /// </summary>
-    public void Draw(HudView? hud, GameWorld world, Player player, int pictureWidth, int pictureHeight, bool shown)
+    public void Draw(HudView? hud, GameWorld world, Player player, HeldBlows blows, int pictureWidth, int pictureHeight, bool shown)
     {
         DrawFlash();
         if (hud is null || !shown)
@@ -68,7 +69,7 @@ internal sealed class EquipmentCard
             return;
         }
 
-        if (GearFocus.Of(world, player) is { } focus)
+        if (!blows.Hides(world.InteractionTarget(player)) && GearFocus.Of(world, player) is { } focus)
         {
             GearView.Draw(hud, focus.Card, focus, pictureWidth, pictureHeight, 1f, world.Ticks);
             return;

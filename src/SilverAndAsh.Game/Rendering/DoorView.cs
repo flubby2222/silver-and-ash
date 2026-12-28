@@ -12,7 +12,7 @@ namespace SilverAndAsh.Game.Rendering;
 /// door, a locked door with one iron-bound leaf and a padlock, a boss door with two heavy leaves, and the fine cracks of a
 /// cracked wall. Only the stone frame stands (issue #303, see <see cref="DoorFrameLook"/>: each face of the frame from the
 /// file of the wall variant of the room it faces); the leaves - with their share of the head panel, issue #429 - swing open away from the player
-/// who opened the door, as far as <see cref="Door.OpenFraction"/> says, starting and stopping slowly. The padlock is
+/// who opened the door - an iron one always into the room behind it (<see cref="DoorPose.OpensOneWay"/>) -, as far as <see cref="Door.OpenFraction"/> says, starting and stopping slowly. The padlock is
 /// gone once the door is unlocked. A cracked wall is drawn as wall by the level itself; here it gets its plates (issue
 /// #246, see <see cref="CrackedWallLook"/>): on each face the wall texture of that face's variant with the cracks painted
 /// in, and a little debris at its foot - and once broken nothing. If a plate cannot be loaded, the fine lines of
@@ -154,7 +154,7 @@ internal sealed class DoorView : IDisposable
                 continue;
             }
 
-            var turn = Matrix4x4.CreateRotationY(DoorPose.Yaw(door.Side));
+            var turn = Matrix4x4.CreateRotationY(DoorPose.Yaw(door.Kind, door.Side));
 
             if (door.Kind == DoorKind.Cracked)
             {
@@ -222,7 +222,7 @@ internal sealed class DoorView : IDisposable
     private static Matrix4x4 Place(Door door)
     {
         var centre = (door.BoxMin + door.BoxMax) / 2f;
-        return Matrix4x4.CreateRotationY(DoorPose.Yaw(door.Side)) * Matrix4x4.CreateTranslation(centre.X, door.BoxMin.Y, centre.Z);
+        return Matrix4x4.CreateRotationY(DoorPose.Yaw(door.Kind, door.Side)) * Matrix4x4.CreateTranslation(centre.X, door.BoxMin.Y, centre.Z);
     }
 
     // The model of the door and the frame of each face, or null: then the door is the placeholder.
@@ -241,14 +241,14 @@ internal sealed class DoorView : IDisposable
     /// </summary>
     public bool DrawFrame(DoorKind kind, int x, int z, RoomSide side, Vector3 feet, SurfaceVariants surfaces, LevelTextures textures)
     {
-        var (frontWanted, backWanted) = DoorFrameLook.Variants(surfaces, x, z, side);
+        var (frontWanted, backWanted) = DoorFrameLook.Variants(surfaces, kind, x, z, side);
         if (Frame(kind, textures.Resolve(SurfaceKind.Wall, frontWanted)) is not { } front
             || Frame(kind, textures.Resolve(SurfaceKind.Wall, backWanted)) is not { } back)
         {
             return false;
         }
 
-        DrawFrame(front, back, Matrix4x4.CreateRotationY(DoorPose.Yaw(side)) * Matrix4x4.CreateTranslation(feet));
+        DrawFrame(front, back, Matrix4x4.CreateRotationY(DoorPose.Yaw(kind, side)) * Matrix4x4.CreateTranslation(feet));
         return true;
     }
 
@@ -268,7 +268,7 @@ internal sealed class DoorView : IDisposable
     // rooms, and the variants follow the room (issue #603, DoorFrameLookTests: every cell shows those of the first).
     private (TexturedModel? Front, TexturedModel? Back) Frames(Door door, SurfaceVariants surfaces, LevelTextures textures)
     {
-        var (front, back) = DoorFrameLook.Variants(surfaces, door.X, door.Z, door.Side);
+        var (front, back) = DoorFrameLook.Variants(surfaces, door.Kind, door.X, door.Z, door.Side);
         return (Frame(door.Kind, textures.Resolve(SurfaceKind.Wall, front)), Frame(door.Kind, textures.Resolve(SurfaceKind.Wall, back)));
     }
 
@@ -363,7 +363,7 @@ internal sealed class DoorView : IDisposable
         var count = DoorPose.Parts(door.Kind).Count;
         var turns = _turns.AsSpan(0, count);
         var frames = _frames.AsSpan(0, count);
-        DoorPose.Turns(door.Kind, door.OpenFraction, door.OpenedFromLowSide, turns);
+        DoorPose.Turns(door.Kind, door.OpenFraction, DoorPose.SwingsTowardsPlusZ(door.Kind, door.OpenedFromLowSide), turns);
         model.Rig.Pose(turns, place, frames);
         return frames;
     }

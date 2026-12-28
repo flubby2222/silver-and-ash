@@ -50,12 +50,14 @@ internal sealed class StairsView : IDisposable
     public void Draw(Stairs? stairs, float seconds, ViewCone view, SurfaceVariants surfaces, LevelTextures textures)
     {
         if (stairs is null || stairs.RiseFraction <= 0f
-            || !view.MaySee(stairs.Position + new Vector3(0f, Stairs.Height / 2f, 0f), StairsLook.BoundingRadius))
+            || !view.MaySee(
+                stairs.Position + new Vector3(0f, stairs.ClearHeight / 2f, 0f),
+                StairsLook.BoundingRadius * MathF.Max(1, StairsLook.Stretch(stairs.ClearHeight))))
         {
             return;
         }
 
-        var place = Matrix4x4.CreateTranslation(stairs.Position - new Vector3(0f, StairsLook.Sink(stairs.RiseFraction), 0f));
+        var place = StairsLook.Figure(stairs.Position, stairs.ClearHeight, stairs.RiseFraction);
         var lit = StairsLook.ShowsGlow(stairs.CanInteract);
         var glow = StairsLook.GlowTint(seconds);
         if (Model(stairs, surfaces, textures) is { } model)

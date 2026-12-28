@@ -1,22 +1,7 @@
 using System.Numerics;
+using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Presentation;
-
-/// <summary>What stands in the pocket of a deep wall niche (issue #553): nothing, or one of the fillings the human took.</summary>
-public enum WallNicheFilling
-{
-    /// <summary>An empty pocket.</summary>
-    None,
-
-    /// <summary>Seven green bottles lying in a stack of 3-2-2, necks with corks to the front, pushed into the left corner.</summary>
-    Bottles,
-
-    /// <summary>Five burnt-down candles with lumps of wax, not lit (the light comes later).</summary>
-    Candles,
-
-    /// <summary>Three skulls, one on top of the other two.</summary>
-    Skulls,
-}
 
 /// <summary>
 /// The fillings of a deep wall niche (issue #553, <see cref="WallNicheLook"/>). Pure decoration - no body, no collision.
@@ -41,17 +26,14 @@ public static class WallNicheFillingLook
     /// <summary>How far the frame of a deep niche stands out from the wall, in metres: no filling may reach further.</summary>
     public const float FrameFront = 0.0625f;
 
-    private static readonly WallNicheForm[] DeepForms = [WallNicheForm.Deep, WallNicheForm.DeepWithShelf];
-    private static readonly WallNicheForm[] ShelfForms = [WallNicheForm.DeepWithShelf];
-
-    // Filling -> its part and file (null: nothing to draw), the height it stands on and the forms that take it. Bottles lie
-    // on the sill - under the shelf, if there is one; candles and skulls stand on the shelf. A new filling is one more line here.
-    private static readonly (WallNicheFilling Filling, string? Name, float Stand, WallNicheForm[] Forms)[] Fillings =
+    // Filling -> its part and file (null: nothing to draw) and the height it stands on. Bottles lie on the sill - under the
+    // shelf, if there is one; candles and skulls stand on the shelf. A new filling is one more line here and in WallNicheShape.
+    private static readonly (WallNicheFilling Filling, string? Name, float Stand)[] Fillings =
     [
-        (WallNicheFilling.None, null, 0f, [WallNicheForm.Flat, .. DeepForms]),
-        (WallNicheFilling.Bottles, "bottles", SillTop, DeepForms),
-        (WallNicheFilling.Candles, "candles", ShelfTop, ShelfForms),
-        (WallNicheFilling.Skulls, "skulls", ShelfTop, ShelfForms),
+        (WallNicheFilling.None, null, 0f),
+        (WallNicheFilling.Bottles, "bottles", SillTop),
+        (WallNicheFilling.Candles, "candles", ShelfTop),
+        (WallNicheFilling.Skulls, "skulls", ShelfTop),
     ];
 
     /// <summary>The file of <paramref name="filling"/>, e.g. wall_niche_bottles.glb, or null for an empty pocket.</summary>
@@ -69,7 +51,7 @@ public static class WallNicheFillingLook
     /// True if a niche of <paramref name="form"/> takes <paramref name="filling"/>: a flat niche has no pocket, and only
     /// one with a shelf has something for candles and skulls to stand on.
     /// </summary>
-    public static bool Fits(WallNicheForm form, WallNicheFilling filling) => FillingOf(filling).Forms.Contains(form);
+    public static bool Fits(WallNicheForm form, WallNicheFilling filling) => WallNicheShape.Fits(form, filling);
 
     /// <summary>
     /// Where <paramref name="filling"/> stands in a niche of <paramref name="form"/> at <paramref name="nichePosition"/>
@@ -89,7 +71,7 @@ public static class WallNicheFillingLook
         return (position, facing);
     }
 
-    private static (WallNicheFilling Filling, string? Name, float Stand, WallNicheForm[] Forms) FillingOf(WallNicheFilling filling)
+    private static (WallNicheFilling Filling, string? Name, float Stand) FillingOf(WallNicheFilling filling)
     {
         foreach (var entry in Fillings)
         {

@@ -34,7 +34,7 @@ public static class WeaponPose
     /// <summary>The forearm of a sleeve: a long straight tube, its pivot at the back end of the cuff (issue #265).</summary>
     public const string Forearm = "arm_forearm";
 
-    /// <summary>The sleeve of the throwing knives, the crossbow, the rifle and the blunderbuss: the pistol's old hand, kept for them when the pistol got a new one (#1358). Its forearm points at <see cref="PistolShoulder"/> at rest.</summary>
+    /// <summary>The sleeve of the crossbow, the rifle and the blunderbuss: the pistol's old hand, kept for them when the pistol got a new one (#1358). Its forearm points at <see cref="PistolShoulder"/> at rest.</summary>
     public const string OldHandFile = "old_pistol_hand.glb";
 
     /// <summary>The pistol is rolled this far around its barrel, its top towards the middle of the picture (degrees).</summary>
@@ -128,20 +128,23 @@ public static class WeaponPose
     public static IReadOnlyList<RigPart> AxeParts { get; } = [new(Axe, null)];
 
     /// <summary>
-    /// The model files of a melee weapon held like the blade - its pose, swing and sleeve (issue #403): one entry per
-    /// weapon. The club is held in its sleeve and bent at the grip (<see cref="ClubBend"/>). The whip as well, with a second
-    /// file for the strike (<see cref="WhipPose"/>, issue #786). The hunter's axe is held in a fist of its own
-    /// (<see cref="FistGrip"/>, issue #1064) and strikes by its own table (<see cref="AxeStrike"/>, issue #1103).
+    /// The model files of a melee weapon and how it is held (issue #403): one entry per weapon. The hunter's axe, the club and
+    /// the whip are held in the closed fist (<see cref="FistGrip"/>, issues #1064 and #1379) and each strikes in its own way
+    /// (<see cref="AxeStrike"/>, <see cref="ClubStrike"/>, <see cref="WhipStrike"/>). The whip has a second file for the strike
+    /// (<see cref="WhipPose"/>, issue #786); its bend and turn at the grip are those of the handle its lash is posed on
+    /// (<see cref="WhipPose.LashReference"/>).
     /// </summary>
     private static readonly ImmutableDictionary<WeaponKind, MeleeModelFiles> MeleeModels =
         new Dictionary<WeaponKind, MeleeModelFiles>
         {
-            [WeaponKind.SilverBlade] = new("blade_fist.glb", "blade_fist_hand.glb", BladeParts) { Thrusts = true, SwingSecondsFixed = BladeThrust.Seconds, ImpactShare = BladeThrust.ImpactProgress },
-            [WeaponKind.Club] = new("club.glb", "club_hand.glb", ClubParts) { BendsAtGrip = true, GripLiftDegrees = MeleeGripLiftDegrees, GripYawDegrees = MeleeGripYawDegrees },
-            [WeaponKind.HuntersAxe] = new("hunters_axe.glb", FistGrip.SleeveFile, AxeParts) { FistTurnDegrees = -30f, SwingShareOfCooldown = 0.7f },
+            [WeaponKind.SilverBlade] = new("blade_fist.glb", "blade_fist_hand.glb", BladeParts) { Thrusts = true },
+            [WeaponKind.Club] = new("club.glb", "club_hand.glb", ClubParts) { FistTurnDegrees = 0f, FistScale = 1f / FistGrip.Size, FistShift = FistGrip.ShiftOnHandle },
+            [WeaponKind.HuntersAxe] = new("hunters_axe.glb", FistGrip.SleeveFile, AxeParts) { FistTurnDegrees = -30f },
             [WeaponKind.Whip] = new("whip_rest.glb", "club_hand.glb", WhipPose.Parts)
             {
-                BendsAtGrip = true, GripLiftDegrees = MeleeGripLiftDegrees, GripYawDegrees = MeleeGripYawDegrees, Scale = WhipPose.Scale, SwingShareOfCooldown = WhipPose.SwingShareOfCooldown, ImpactShare = HoldEnd, StrikeWeapon = "whip_strike.glb",
+                FistTurnDegrees = 0f, FistScale = WhipPose.Scale / FistGrip.Size, FistShift = FistGrip.ShiftOnHandle, Scale = WhipPose.Scale,
+                StrikeWeapon = "whip_strike.glb",
+                BendsAtGrip = true, GripLiftDegrees = MeleeGripLiftDegrees, GripYawDegrees = MeleeGripYawDegrees,
             },
         }.ToImmutableDictionary();
 
@@ -213,10 +216,10 @@ public static class WeaponPose
     }
 
     /// <summary>The strike takes this part of a swing (a quarter: 4 of 17 ticks) ...</summary>
-    public const float StrikeEnd = 0.25f;
+    public const float StrikeEnd = SwingTiming.StrikeEnd;
 
     /// <summary>... the hold at the height until here ...</summary>
-    public const float HoldEnd = 0.40f;
+    public const float HoldEnd = SwingTiming.HoldEnd;
 
     /// <summary>... overshooting by this much of the swing.</summary>
     public const float SwingOvershoot = 0.06f;
@@ -339,14 +342,7 @@ public static class WeaponPose
     /// </summary>
     public static float GripHold(float swing) => 1f - Math.Clamp(swing, 0f, 1f);
 
-    /// <summary>
-    /// The turn of a melee weapon's forearm (file space) in the pose <see cref="MeleeGrip"/> gives for the same values,
-    /// measured from the resting grip, in which the forearm points at the shoulder as it stands in the file.
-    /// </summary>
-    public static Matrix4x4 MeleeForearm(WeaponKind kind, float swing, float windUp, float tremble, Vector3 pivot) =>
-        ForearmTurn(MeleeGrip(kind, swing, windUp, tremble), MeleeGrip(kind, 0f, 0f, 0f), pivot, BladeShoulder);
-
-    private static Matrix4x4 Blade(float swing, float windUp, float tremble, float liftDegrees, float yawDegrees) =>
+    internal static Matrix4x4 Blade(float swing, float windUp, float tremble, float liftDegrees, float yawDegrees) =>
         FileToCamera *
         Matrix4x4.CreateRotationZ(Radians(-(BladeRestRollDegrees + (SwingRollDegrees * swing)))) *
         Matrix4x4.CreateRotationX(Radians((-WindUpLiftDegrees * windUp) + (SwingDipDegrees * swing) - liftDegrees)) *
@@ -393,21 +389,16 @@ public static class WeaponPose
     }
 
     /// <summary>How long a melee swing takes (seconds) unless its entry follows the cooldown or names a time of its own: the club's.</summary>
-    public const float FixedSwingSeconds = 0.28f;
+    public const float FixedSwingSeconds = SwingTiming.FixedSwingSeconds;
 
     /// <summary>
     /// How long a melee swing of <paramref name="kind"/> takes (seconds), from its start until <c>swing</c> reaches 1:
-    /// a share (<see cref="MeleeModelFiles.SwingShareOfCooldown"/>, issue #776: the axe) of
+    /// a share (<see cref="SwingTiming"/>, issue #776: the axe) of
     /// <paramref name="cooldownSeconds"/>, the weapon's cooldown from balance.json - or <see cref="FixedSwingSeconds"/>
     /// for a weapon whose entry has no share.
     /// </summary>
     public static float SwingSeconds(WeaponKind kind, float cooldownSeconds) =>
-        MeleeModel(kind) switch
-        {
-            { SwingShareOfCooldown: { } share } => share * cooldownSeconds,
-            { SwingSecondsFixed: { } seconds } => seconds,
-            _ => FixedSwingSeconds,
-        };
+        SwingTiming.SwingSeconds(kind, cooldownSeconds);
 
     /// <summary>True if the weapon thrusts (<see cref="BladeThrust"/>) instead of swinging: its pose comes from the thrust's table.</summary>
     public static bool Thrusts(WeaponKind kind) => MeleeModel(kind)?.Thrusts == true;
@@ -494,7 +485,7 @@ public static class WeaponPose
     // The shortest turn that brings the unit vector `from` onto the unit vector `to` (row vectors: from * turn = to).
     // Half-way quaternion: axis from x to, its length the sine; 1 + cosine as the real part, normalized, is the turn
     // by the angle between them. Straight opposite there is no shortest turn - half round about any axis across.
-    private static Matrix4x4 ShortestTurn(Vector3 from, Vector3 to)
+    internal static Matrix4x4 ShortestTurn(Vector3 from, Vector3 to)
     {
         var cosine = Vector3.Dot(from, to);
         if (cosine < -0.9999f)
@@ -521,9 +512,15 @@ public sealed record MeleeModelFiles(string Weapon, string Hand, IReadOnlyList<R
     /// </summary>
     public float? FistTurnDegrees { get; init; }
 
+    /// <summary>In the fist: how large the weapon is against the fist (1: as the axe, whose file the fist is measured in).</summary>
+    public float FistScale { get; init; } = 1f;
+
+    /// <summary>In the fist: how far the weapon is pushed forward along its haft (<see cref="FistGrip.ShiftOnHandle"/>).</summary>
+    public float FistShift { get; init; }
+
     /// <summary>
     /// How much the weapon is scaled around its grip as drawn (1: as in the file). A weapon in the fist is
-    /// scaled with it (<see cref="FistGrip.FistInSleeve"/>).
+    /// scaled with it (<see cref="FistGrip.FistInSleeve"/>, <see cref="FistScale"/>).
     /// </summary>
     public float Scale { get; init; } = 1f;
 
@@ -533,24 +530,8 @@ public sealed record MeleeModelFiles(string Weapon, string Hand, IReadOnlyList<R
     /// <summary>... and turned this much about the camera's up axis (degrees).</summary>
     public float GripYawDegrees { get; init; }
 
-    /// <summary>
-    /// Which share of the weapon's cooldown its swing takes on screen (<see cref="WeaponPose.SwingSeconds"/>); null: the
-    /// fixed <see cref="WeaponPose.FixedSwingSeconds"/>. The axe's 0.7 makes the heavy weapon swing slower (issue #776).
-    /// </summary>
-    public float? SwingShareOfCooldown { get; init; }
-
-    /// <summary>A time of its own for the swing (seconds, issue #977: the blade's thrust, <see cref="BladeThrust.Seconds"/>) when there is no <see cref="SwingShareOfCooldown"/>; null: <see cref="WeaponPose.FixedSwingSeconds"/>.</summary>
-    public float? SwingSecondsFixed { get; init; }
-
     /// <summary>True if the weapon thrusts (<see cref="BladeThrust"/>, issues #977 and #1583): the picture follows the poses of the thrust, not the swing curve, and the sleeve stays on the grip.</summary>
     public bool Thrusts { get; init; }
-
-    /// <summary>
-    /// Which share of the swing is gone when the weapon meets its target (the hit-stop of issue #1019 begins then); null:
-    /// <see cref="WeaponPose.StrikeEnd"/>, where the swing curve reaches the target. The whip's lash only lies straight
-    /// at <see cref="WeaponPose.HoldEnd"/> (<see cref="WhipPose.LashTurns"/>).
-    /// </summary>
-    public float? ImpactShare { get; init; }
 
     /// <summary>
     /// A second file of the weapon with the same <see cref="Parts"/>, drawn while it strikes (<see cref="WhipPose"/>: the

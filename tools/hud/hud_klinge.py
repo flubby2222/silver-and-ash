@@ -34,14 +34,14 @@ def _load(name, file):
 LB = _load("hud_lebensbalken", "hud_lebensbalken.py")  # PNG lesen und schreiben
 
 
-def rendern(w, h, ordner):
+def rendern(w, h, ordner, stueck, spreizen):
     """Beide Zeichen auf w x h Pixeln, harte Kante, Farben der Waffenpalette: Name -> RGBA."""
     tabelle = os.path.join(ordner, "zeichen.json")
     with open(tabelle, "w", encoding="utf-8") as f:
-        json.dump([dict(STUECK, name=n, spreizen=s, umriss=UMRISS) for n, s in SPREIZEN.items()], f)
+        json.dump([dict(stueck, name=n, spreizen=s, umriss=UMRISS) for n, s in spreizen.items()], f)
     subprocess.run([bpy.app.binary_path, "--background", "--python-exit-code", "1", "--python", os.path.join(REPO, "tools", "models", "kartenbild.py"),
                     "--", "--out", ordner, "--groesse", f"{w}x{h}", "--tabelle", tabelle], check=True, stdout=subprocess.DEVNULL)
-    bilder = {n: LB.read_png(os.path.join(ordner, n + ".png")).copy() for n in SPREIZEN}
+    bilder = {n: LB.read_png(os.path.join(ordner, n + ".png")).copy() for n in spreizen}
     for b in bilder.values():
         b[(b[..., :3] == UMRISS).all(-1)] = 0
     return bilder
@@ -64,22 +64,23 @@ def mit_schatten(bild, sh):
     return aus
 
 
-def main():
+def ersetzen(stueck, spreizen):
+    """Zeichnet die Zeichen aus <spreizen> (Name -> Helligkeit von, bis) als Rendering von <stueck> auf ihre Plaetze in beiden Atlanten."""
     os.makedirs(OUT, exist_ok=True)
     for name, sh in (("hud_parts_x2", 2), ("hud_parts", 1)):
         table = json.load(open(os.path.join(SRC, name + ".json"), encoding="utf-8"))
         atlas = LB.read_png(os.path.join(SRC, name + ".png")).copy()
-        teile = [p for p in table["parts"] if p["name"] in SPREIZEN]
+        teile = [p for p in table["parts"] if p["name"] in spreizen]
         with tempfile.TemporaryDirectory(prefix="hudklinge") as ordner:
             w, h = teile[0]["w"] - sh, teile[0]["h"] - sh
-            bilder = rendern(w, h, ordner) if sh == 2 else {n: halbieren(b) for n, b in rendern(2 * w, 2 * h, ordner).items()}
+            bilder = rendern(w, h, ordner, stueck, spreizen) if sh == 2 else {n: halbieren(b) for n, b in rendern(2 * w, 2 * h, ordner, stueck, spreizen).items()}
         for p in teile:
             atlas[p["y"]:p["y"] + p["h"], p["x"]:p["x"] + p["w"]] = mit_schatten(bilder[p["name"]], sh)
         LB.write_png(os.path.join(OUT, name + ".png"), atlas)
         if OUT != SRC:
             shutil.copyfile(os.path.join(SRC, name + ".json"), os.path.join(OUT, name + ".json"))
-        print(name, "Klinge an Ort und Stelle ersetzt", flush=True)
+        print(name, stueck["modell"], "an Ort und Stelle ersetzt", flush=True)
 
 
 if __name__ == "__main__":
-    main()
+    ersetzen(STUECK, SPREIZEN)

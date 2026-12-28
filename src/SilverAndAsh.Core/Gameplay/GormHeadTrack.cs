@@ -7,7 +7,7 @@ namespace SilverAndAsh.Core.Gameplay;
 /// Where the middle of Gorm's drawn head is while he attacks with hammer, chain or hook (issue #1534) and while he roars
 /// (issue #1548): support points measured from the poses of the picture, so that the rules need not know the picture
 /// (issue #704). A test plays every attack and roar and holds this table and the drawn head together - change a pose, and
-/// it says where to measure again.
+/// it says where to measure again. The charge needs no table: its poses lie in the rule part (<see cref="GormChargePose"/>, issue #1562).
 /// Places are metres from the middle of his feet: X towards his club side (his left), Y up, Z in front.
 /// Where a state has a length the support points lie over its progress (so phase 2 runs through them faster), slamming
 /// and throwing count ticks since their start; the first ticks of a roar count them too.

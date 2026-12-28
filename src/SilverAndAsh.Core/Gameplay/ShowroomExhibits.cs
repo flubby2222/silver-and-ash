@@ -77,6 +77,13 @@ public sealed record ExhibitWallNiche(TextureVariant Variant, WallNicheSize Size
 public sealed record ExhibitPortcullis(TextureVariant Variant, int X, int Z, RoomSide Side, Vector3 Position);
 
 /// <summary>
+/// A door that is not in the game yet (issue #1574, <see cref="ExhibitDoorLook"/>), placed like an
+/// <see cref="ExhibitPortcullis"/>. It opens and closes in a loop (<see cref="SilverAndAsh.Core.Showroom.ShowroomDoorCycle"/>).
+/// Only a picture: no lock, no F, the cell stays open.
+/// </summary>
+public sealed record ExhibitDoor(ExhibitDoorKind Kind, TextureVariant Variant, int X, int Z, RoomSide Side, Vector3 Position);
+
+/// <summary>
 /// A breaking column standing in the showroom's hall in <paramref name="Stage"/>, on the floor at
 /// <paramref name="Position"/>, turned by <paramref name="Yaw"/> (issue #601, <see cref="ColumnBreakLook"/>). With
 /// <see cref="ColumnStage.Falling"/> it breaks and stands again in a loop (<see cref="SilverAndAsh.Core.Showroom.ShowroomColumnCycle"/>).
@@ -117,6 +124,9 @@ public sealed record ShowroomExhibits(
 
     /// <summary>Portcullises in the north walls of the room parts, one per section (issue #540).</summary>
     public IReadOnlyList<ExhibitPortcullis> Portcullises { get; init; } = [];
+
+    /// <summary>Doors without a place in the game yet, in the north walls of the room parts, one of each kind per section (issue #1574).</summary>
+    public IReadOnlyList<ExhibitDoor> Doors { get; init; } = [];
 
     /// <summary>The stages of the breaking column in the hall's room half, and one breaking in a loop (issue #601).</summary>
     public IReadOnlyList<ExhibitColumn> Columns { get; init; } = [];

@@ -8,7 +8,7 @@ namespace SilverAndAsh.Core.Presentation;
 /// weapon hit and then fading with the time of each frame; and how long each dead warden has been dying (issue #1546),
 /// with the loot that fell from his belt. A warden the picture holds on a melee hit (issue #1019) gets none of that time.
 /// </summary>
-public sealed class CryptWardenReactions
+public sealed partial class CryptWardenReactions
 {
     private readonly Dictionary<int, HitReaction> _reactions = [];
     private readonly Dictionary<int, float> _sinceDeath = [];
@@ -24,6 +24,7 @@ public sealed class CryptWardenReactions
         {
             case CryptWardenHit { Kind: DamageKind.Strike } hit:
                 _reactions[hit.WardenId] = HitReaction.Struck(hit.Critical);
+                _posed.Remove(hit.WardenId);   // a new jerk, until the pose takes the blow
                 break;
             case CryptWardenDied dead:
                 _sinceDeath[dead.WardenId] = 0f;
@@ -122,11 +123,11 @@ public sealed class CryptWardenReactions
     /// <summary>True while warden <paramref name="wardenId"/> is dead but the blow that killed it has not arrived in the picture (<see cref="HitStop.Stand"/>).</summary>
     public bool StillStands(int wardenId) => _hold?.Stands(wardenId) == true;
 
-    /// <summary>True while the eye of <paramref name="warden"/> is red: it draws back for its blow - also dead, as long as it <see cref="StillStands"/>.</summary>
-    public bool HasRedEye(CryptWarden warden)
+    /// <summary>The size of the star in the eye of <paramref name="warden"/> (<see cref="CounterStar"/>), 0 for none - also dead, as long as it <see cref="StillStands"/>.</summary>
+    public float StarOf(CryptWarden warden)
     {
         ArgumentNullException.ThrowIfNull(warden);
-        return warden.IsAnnouncingBlow || (warden.State == CryptWardenState.WindingUp && StillStands(warden.Id));
+        return CounterStar.Size(warden.CounterWindow, warden.IsDead, StillStands(warden.Id));
     }
 
     /// <summary>The reaction of the warden <paramref name="wardenId"/> now; none (all 0) if it was never hit.</summary>

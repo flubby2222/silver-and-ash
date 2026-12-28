@@ -236,7 +236,8 @@ public class TafelPartsTests
         "pause" => Layout.Pause(canvas, 0),
         "quit" => Layout.Quit(canvas, 0),
         "settings" => Layout.Settings(canvas, 0, new GameSettings()),
-        "settings-full" => Layout.Settings(canvas, 0,
+        // Turned to its end, so that the display - the last setting - is among what is checked (issue #1030).
+        "settings-full" => Layout.Settings(canvas, MenuLayout.SettingsLabels.ToList().IndexOf("Display"),
             new GameSettings { FullScreen = true, MouseSensitivity = GameSettings.MaxMouseSensitivity, MasterVolume = 1f }),
         _ => Travel.Page(canvas,
             [new TravelChoice(Teleporters[0], TravelState.Here), new TravelChoice(Teleporters[1], TravelState.Ready)],

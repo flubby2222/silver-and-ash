@@ -1,5 +1,8 @@
 namespace SilverAndAsh.Core.World;
 
+/// <summary>A place for a prop in a room (issue #1443): the cell and the symbol of what stands there (<see cref="PropLibrary.Sets"/>).</summary>
+public readonly record struct PropSlot(int X, int Z, char Symbol);
+
 /// <summary>
 /// A hand-built room read from a file in assets/rooms/. The level generator picks templates with the
 /// world's seed, turns or mirrors them and joins them at their door slots. Immutable: turning or
@@ -10,27 +13,37 @@ public sealed class RoomTemplate
     /// <summary>Ceiling height of rooms (high enough for the air dash), in metres. Corridors use the standard height.</summary>
     public const float RoomCeilingHeight = 6f;
 
+    /// <summary>The lowest ceiling a template may name (issue #1405), in metres: as high as a doorway.</summary>
+    public const float MinCeilingHeight = Cell.DefaultCeilingHeight;
+
+    /// <summary>The highest ceiling a template may name (issue #1405), in metres: a room with two floors.</summary>
+    public const float MaxCeilingHeight = 8f;
+
     private readonly Cell[,] _cells;
 
     internal RoomTemplate(
         string name,
         RoomKind kind,
         Cell[,] cells,
+        float ceilingHeight,
         IReadOnlyList<DoorSlot> doorSlots,
         IReadOnlyList<(int X, int Z)> ghoulSlots,
         IReadOnlyList<(int X, int Z)> batSlots,
         IReadOnlyList<(int X, int Z)> chestSlots,
         (int X, int Z)? playerStart,
-        IReadOnlyList<(int X, int Z)>? bossSlots = null)
+        IReadOnlyList<(int X, int Z)>? bossSlots = null,
+        IReadOnlyList<PropSlot>? propSlots = null)
     {
         Name = name;
         Kind = kind;
         _cells = cells;
+        CeilingHeight = ceilingHeight;
         DoorSlots = doorSlots;
         GhoulSlots = ghoulSlots;
         BatSlots = batSlots;
         ChestSlots = chestSlots;
         BossSlots = bossSlots ?? [];
+        PropSlots = propSlots ?? [];
         PlayerStart = playerStart;
     }
 
@@ -45,8 +58,11 @@ public sealed class RoomTemplate
     /// <summary>Number of cells from north to south.</summary>
     public int Depth => _cells.GetLength(1);
 
-    /// <summary>The ceiling height of every walkable cell, fixed by the kind of room.</summary>
-    public float CeilingHeight => CeilingFor(Kind);
+    /// <summary>
+    /// The ceiling height of every walkable cell in metres: the one the file names (<c>ceiling: 4.5</c>, issue #1405),
+    /// without a name the one of the kind of room (<see cref="CeilingFor"/>).
+    /// </summary>
+    public float CeilingHeight { get; }
 
     /// <summary>Places on the outer wall where a door may go.</summary>
     public IReadOnlyList<DoorSlot> DoorSlots { get; }
@@ -64,12 +80,36 @@ public sealed class RoomTemplate
     /// <summary>The boss's place ('T'); only the boss room has one.</summary>
     public IReadOnlyList<(int X, int Z)> BossSlots { get; }
 
+    /// <summary>The places for props, set by hand (issue #1443); none in the boss room.</summary>
+    public IReadOnlyList<PropSlot> PropSlots { get; }
+
     /// <summary>The player start ('P'); only the start room has one.</summary>
     public (int X, int Z)? PlayerStart { get; }
 
-    /// <summary>The ceiling height used for walkable cells of rooms of <paramref name="kind"/>.</summary>
+    /// <summary>The fixed fittings of the room (issue #1585), turned and mirrored with it, or null if it has none.</summary>
+    public RoomFittings? Fittings => _fittings?.Value;
+
+    // Worked out when asked for: a level tries every template in eight positions and builds with one.
+    private Lazy<RoomFittings>? _fittings;
+
+    /// <summary>This template with <paramref name="fittings"/>.</summary>
+    internal RoomTemplate WithFittings(RoomFittings fittings)
+    {
+        var fitted = Transformed(Width, Depth, (x, z) => (x, z), side => side);
+        fitted._fittings = new Lazy<RoomFittings>(fittings);
+        return fitted;
+    }
+
+    /// <summary>The ceiling height of rooms of <paramref name="kind"/> whose file names none.</summary>
     public static float CeilingFor(RoomKind kind) =>
         kind == RoomKind.Corridor ? Cell.DefaultCeilingHeight : RoomCeilingHeight;
+
+    /// <summary>
+    /// The lowest ceiling a template of <paramref name="kind"/> may name. The boss room needs the full room height: Gorm's
+    /// raised club nearly reaches it.
+    /// </summary>
+    public static float MinCeilingFor(RoomKind kind) =>
+        kind == RoomKind.Boss ? RoomCeilingHeight : MinCeilingHeight;
 
     /// <summary>The cell at column <paramref name="x"/>, row <paramref name="z"/> (both 0-based).</summary>
     public Cell CellAt(int x, int z) => _cells[x, z];
@@ -94,7 +134,7 @@ public sealed class RoomTemplate
     public RoomTemplate Mirrored()
     {
         var width = Width;
-        return Transformed(
+        return WithFittingsOf(FittingMove.Mirror(width), Transformed(
             width,
             Depth,
             (x, z) => (width - 1 - x, z),
@@ -103,14 +143,22 @@ public sealed class RoomTemplate
                 RoomSide.East => RoomSide.West,
                 RoomSide.West => RoomSide.East,
                 _ => side,
-            });
+            }));
+    }
+
+    // The moved room with the fittings of this one moved the same way.
+    private RoomTemplate WithFittingsOf(FittingMove move, RoomTemplate moved)
+    {
+        moved._fittings = _fittings is { } fittings ? new Lazy<RoomFittings>(() => fittings.Value.Moved(move)) : null;
+        return moved;
     }
 
     // One clockwise quarter turn: the top row becomes the right column.
     private RoomTemplate TurnedOnce()
     {
         var depth = Depth;
-        return Transformed(depth, Width, (x, z) => (depth - 1 - z, x), side => (RoomSide)(((int)side + 1) % 4));
+        return WithFittingsOf(
+            FittingMove.Turn(depth), Transformed(depth, Width, (x, z) => (depth - 1 - z, x), side => (RoomSide)(((int)side + 1) % 4)));
     }
 
     private RoomTemplate Transformed(
@@ -132,6 +180,7 @@ public sealed class RoomTemplate
             Name,
             Kind,
             cells,
+            CeilingHeight,
             DoorSlots.Select(slot =>
             {
                 var (newX, newZ) = move(slot.X, slot.Z);
@@ -141,6 +190,11 @@ public sealed class RoomTemplate
             BatSlots.Select(Move).ToList(),
             ChestSlots.Select(Move).ToList(),
             PlayerStart is { } start ? Move(start) : null,
-            BossSlots.Select(Move).ToList());
+            BossSlots.Select(Move).ToList(),
+            PropSlots.Select(slot =>
+            {
+                var (newX, newZ) = move(slot.X, slot.Z);
+                return slot with { X = newX, Z = newZ };
+            }).ToList());
     }
 }

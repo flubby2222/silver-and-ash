@@ -4,6 +4,10 @@ Gorm, der Gekettete, ist der Boss von Ebene 0 ([ADR 0007](../entscheidungen/0007
 
 Gelesen wurden [Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs), [Gorm.Charge.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.Charge.cs) und [Gorm.CrashWave.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.CrashWave.cs). Stand der Prüfung 2026-12-14 (Grundkampf), 2026-12-24 (Phase 2, Sturmangriff, Trefferzonen), 2026-12-25 (Unverwundbarkeit beim Brüllen).
 
+## Seine Halle (ist so, Issue #1585)
+
+Die Halle ist fest ausgestattet ([Level](level.md)). Im Weg stehen nur Särge, Fässer, große Trümmer und die Konsolen der Feuerschalen (`body`-Zeilen in [great-hall.fittings](../../assets/rooms/boss/great-hall.fittings)), alle an den Wänden; sie zerbrechen nicht, auch nicht im Sturmangriff. Kleines Zeug und Bodenplatten halten niemanden auf. Säulen, Wege und Kampfregeln sind dieselben wie vorher.
+
 ## Verhalten im Überblick (ist so)
 
 Gorm weiß immer, wo die Spieler sind; er hat keine Sichtweite und zielt auf den nächsten lebenden Spieler (`EnemySteering.NearestLiving`). Zustände: `Walking`, `WindingUp`, `Slamming`, `Throwing`, `Swinging`, `Charging`, `Stuck`, `Recovering`, `Roaring`.
@@ -42,7 +46,7 @@ Danach steht er in jedem Fall `balance:gorm.chargeRecoverTime` lang still (in Ph
 
 ### Trefferzonen und Schaden an Gorm
 
-Vorn oben sitzt sein Kopf. Während Hammer, Kettenschwung und Hakenwurf bewegt sich der Kopf mit der Haltung; dann zählt ein eigener Kopf-Körper dort, wo der Kopf gezeichnet ist, den auch Schüsse und Messer treffen (beim Brüllen: an dem sie abprallen) ([Gorm.Head.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.Head.cs), `AttackHead`; Stützwerte in [GormHeadTrack.cs](../../src/SilverAndAsh.Core/Gameplay/GormHeadTrack.cs)). Kopftreffer mit Fernkampfwaffen machen den Krit-Schaden des Schützen, Grundwert `balance:player.critDamage` (siehe [Waffen](waffen.md)). Rückstoß gibt es nicht ([Trefferzustände](trefferzustaende.md)). Sein Leben: `balance:gorm.maxHealth`.
+Sein Kopf hat immer einen eigenen Kopf-Körper dort, wo er gezeichnet ist, den auch Schüsse und Messer treffen (beim Brüllen: an dem sie abprallen) – im Gehen und Stehen, bei Hammer, Kettenschwung, Hakenwurf, Sturmangriff und Brüllen ([Gorm.Head.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.Head.cs), `HeadBody`; Haltungen in [GormBody.cs](../../src/SilverAndAsh.Core/Gameplay/GormBody.cs) und [GormChargePose.cs](../../src/SilverAndAsh.Core/Gameplay/GormChargePose.cs), Stützwerte in [GormHeadTrack.cs](../../src/SilverAndAsh.Core/Gameplay/GormHeadTrack.cs)). Von vorn und schräg zählt ein Treffer auf den sichtbaren Kopf als Kopftreffer. Genau von der Seite und von hinten verdeckt ihn für die Regel oft der runde Körper: Dann zählt der Treffer als Rumpftreffer, auch wenn man den Kopf sieht (`ZoneAlong`). Ein Messer, das als Kopftreffer zählt, steckt im Kopf, bewegt sich mit ihm und bleibt auch, wenn er wieder geht. Kopftreffer mit Fernkampfwaffen machen den Krit-Schaden des Schützen, Grundwert `balance:player.critDamage` (siehe [Waffen](waffen.md)). Rückstoß gibt es nicht ([Trefferzustände](trefferzustaende.md)). Sein Leben: `balance:gorm.maxHealth`.
 
 ## Beute (ist so)
 

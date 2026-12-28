@@ -37,8 +37,8 @@ public class TeleporterBodyTests
 
     private static TeleporterPlan Plan(int x, int z, Vector2 front) => new(x, z, 0, TeleporterSite.Midway) { Facing = front };
 
-    private static GameWorld World(Level level, Vector2 front, int x = 4, int z = 4) =>
-        new(level, 1, Balance.Default, teleporters: [Plan(x, z, front)]);
+    private static GameWorld World(Level level, Vector2 front, int x = 4, int z = 4, Balance? balance = null) =>
+        new(level, 1, balance ?? Balance.Default, teleporters: [Plan(x, z, front)]);
 
     private static GameWorld HallWorld(Vector2 front) => World(LevelParser.Parse(Hall), front);
 
@@ -176,6 +176,8 @@ public class TeleporterBodyTests
                 Assert.True(after.ContainsKey(cell), $"seed {seed}: cell {cell} is only reached over a teleporter"));
             Assert.All(open.GhoulPositions, ghoul => Assert.False(
                 InAMirror(mirrored, ghoul, BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height), $"seed {seed}: a ghoul starts in a mirror"));
+            Assert.All(open.SkeletonPositions, skeleton => Assert.False(
+                InAMirror(mirrored, skeleton, BodySizes.CrossbowSkeleton.Radius, BodySizes.CrossbowSkeleton.Height), $"seed {seed}: a skeleton starts in a mirror"));
         }
     }
 
@@ -258,6 +260,25 @@ public class TeleporterBodyTests
             : Middle;
         Assert.Equal(expected, enemy.Body.Position);
         Assert.False(InAMirror(world.Level, enemy.Body.Position, enemy.Body.Radius, enemy.Body.Height));
+    }
+
+    // Issue #334: the crossbow skeleton is as wide as a ghoul and fits through the open sides. On the plate it stands in no
+    // mirror, and when a player goes behind one it steps aside until its bolt gets past.
+    [Fact]
+    public void A_crossbow_skeleton_that_starts_on_the_plate_is_not_shut_in()
+    {
+        var level = LevelParser.Parse(Hall.Replace('D', '.')).WithEnemies([], [], skeletonCells: [(4, 4)]);
+
+        var world = World(level, South);
+        var skeleton = world.CrossbowSkeletons.Single();
+        Assert.False(InAMirror(world.Level, skeleton.Position, skeleton.Body.Radius, skeleton.Body.Height));
+
+        world.Player.PlaceAt(Middle + new Vector3(0f, 0f, 7f));
+        Run(world, PlayerInput.None, 5);
+        Assert.NotEqual(CrossbowSkeletonState.Lurking, skeleton.State);     // it has seen him
+        world.Player.PlaceAt(Middle - new Vector3(0f, 0f, 7f));
+
+        Assert.Contains(Run(world, PlayerInput.None, 5 * Second), e => e is ProjectileHitPlayer);
     }
 
     // Issue #1611, review of PR #1626: nobody is safe by a teleporter. On the plate, beside it, in front of a mirror and
@@ -425,6 +446,65 @@ public class TeleporterBodyTests
         Assert.True(hit, $"Stuck at {world.Enemies.First().Body.Position - middle} from the middle.");
     }
 
+    // Issue #1655: with a chest in the cell diagonal to the teleporter's, the walker chose anew in every tick between
+    // straight past the mirrors and the searched way round the chest - and stepped to and fro where the choice flipped.
+    [Theory]
+    [InlineData(3260, false, -0.586f, -1.227f, 2.855f, -0.810f)]
+    [InlineData(4074, false, -0.5037327f, -1.2294846f, 2.885273f, -1.2340088f)]
+    [InlineData(4174, true, 1.1727695f, -0.6175723f, 0.81883144f, 2.9199915f)]
+    [InlineData(5028, false, 1.275f, -0.213f, 0.441f, 2.770f)]
+    public void Between_a_teleporter_and_a_chest_no_walker_steps_to_and_fro(
+        int seed, bool big, float playerX, float playerZ, float fromX, float fromZ)
+    {
+        var generated = Catacombs.Build(seed, Balance.Default);
+        var plan = generated.Teleporters!.Single(teleporter => teleporter.Site == TeleporterSite.Midway);
+        var level = generated.Level.WithEnemies([(plan.X, plan.Z)], []);
+        var world = new GameWorld(level, seed, WithGhouls(big), chests: generated.Chests, teleporters: [plan]);
+        var middle = generated.Level.CellCenter(plan.X, plan.Z);
+
+        var hit = IsHit(world, middle + new Vector3(playerX, 0f, playerZ), middle + new Vector3(fromX, 0f, fromZ), 15);
+
+        Assert.True(hit, $"Stuck at {world.Enemies.First().Body.Position - middle} from the middle.");
+    }
+
+    // The two places seed 5028 stepped to and fro between, in the hall with a chest's cell closed in the map of the ways.
+    [Fact]
+    public void Straight_past_the_mirrors_holds_until_the_next_search_is_due()
+    {
+        var (steering, ways, level) = SteeringBesideAChest();
+        var player = Middle + new Vector3(1.275f, 0f, -0.213f);
+
+        Assert.Equal(player, steering.NextPoint(ways, level, FreePastTheChest, player));
+        for (var tick = 1; tick < Second; tick++)
+        {
+            Assert.Equal(player, steering.NextPoint(ways, level, TouchingTheChestCell, player));
+        }
+
+        Assert.NotEqual(player, steering.NextPoint(ways, level, TouchingTheChestCell, player));
+    }
+
+    [Fact]
+    public void Straight_past_the_mirrors_ends_when_the_player_changes_the_cell()
+    {
+        var (steering, ways, level) = SteeringBesideAChest();
+        var player = Middle + new Vector3(1.275f, 0f, -0.213f);
+        var behindTheChest = Middle + new Vector3(1.5f, 0f, 3.3f);
+
+        Assert.Equal(player, steering.NextPoint(ways, level, FreePastTheChest, player));
+
+        Assert.NotEqual(behindTheChest, steering.NextPoint(ways, level, TouchingTheChestCell, behindTheChest));
+    }
+
+    private static readonly Vector3 FreePastTheChest = Middle + new Vector3(0.891f, 0f, 1.515f);
+    private static readonly Vector3 TouchingTheChestCell = Middle + new Vector3(0.919f, 0f, 1.436f);
+
+    private static (EnemySteering Steering, Level Ways, Level Level) SteeringBesideAChest()
+    {
+        var level = HallWorld(South).Level;
+        var steering = new EnemySteering(BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height, gravity: 20f, repathTicks: Second);
+        return (steering, level.WithCells([(4, 4, Cell.Wall), (5, 5, Cell.Wall)]), level);
+    }
+
     // Issue #1611, review of PR #1626: at a boss gate (and in the start room) a wall stands close behind a mirror and
     // pressed a player who slid along it into the thin edge - and out through it.
     [Theory]
@@ -540,7 +620,9 @@ public class TeleporterBodyTests
     // The player stands (in cells) at playerX/playerZ; the first enemy is woken and has to land a blow within 12 s.
     private static void AssertReaches(Level level, Vector2 front, int x, int z, float playerX, float playerZ)
     {
-        var world = World(level, front, x, z);
+        // The way counts here, not how long it holds back out of the player's sight (issue #1403).
+        var atOnce = Balance.Default with { AttackTurns = Balance.Default.AttackTurns with { BehindDelay = 0f } };
+        var world = World(level, front, x, z, atOnce);
         world.Player.TeleportTo(new Vector3((playerX + 0.5f) * Level.CellSize, 0f, (playerZ + 0.5f) * Level.CellSize));
         var enemy = world.Enemies.First();
         enemy.TakeDamage(1, []);

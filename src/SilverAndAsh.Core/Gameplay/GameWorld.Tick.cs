@@ -115,6 +115,7 @@ public sealed partial class GameWorld
         }
 
         Teleport(player, input.TeleportTo);
+        TravelFromMap(player, input.TeleportTo is null ? input.TravelFromMapTo : null);
         EnterRooms(player);
         UnlockTeleporters(player);
     }
@@ -187,7 +188,7 @@ public sealed partial class GameWorld
         {
             if (!_asleep.Contains(bat.Id) && ((IEnemy)bat).IsOut && !IsShowroom)
             {
-                bat.Act(_enemyLevel, Players, _events);
+                bat.Act(_enemyLevel, Players, _events, FlierPaths());
             }
 
             bat.Tick(_enemyLevel, _events);
@@ -237,6 +238,7 @@ public sealed partial class GameWorld
 
         TickDoors();
         _stairs?.Tick();
+        LandFallingProps();
     }
 
     /// <summary>

@@ -55,6 +55,20 @@ public static class StairsLook
         return left * left * Stairs.Height;
     }
 
+    /// <summary>
+    /// How much the staircase is stretched in height under a ceiling <paramref name="clearHeight"/> above its floor
+    /// (issue #1405): the model and the placeholder are built for <see cref="Stairs.Height"/>.
+    /// </summary>
+    public static float Stretch(float clearHeight) => clearHeight / Stairs.Height;
+
+    /// <summary>
+    /// File space -> world: the staircase of <paramref name="clearHeight"/> with its foot at <paramref name="position"/>,
+    /// as far out of the floor as <paramref name="riseFraction"/> says.
+    /// </summary>
+    public static Matrix4x4 Figure(Vector3 position, float clearHeight, float riseFraction) =>
+        Matrix4x4.CreateScale(1f, Stretch(clearHeight), 1f)
+        * Matrix4x4.CreateTranslation(position - new Vector3(0f, Sink(riseFraction) * Stretch(clearHeight), 0f));
+
     /// <summary>Whether the lamp on top is lit: only once the staircase stands and can be climbed.</summary>
     public static bool ShowsGlow(bool canInteract) => canInteract;
 

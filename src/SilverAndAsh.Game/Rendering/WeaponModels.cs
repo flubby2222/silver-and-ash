@@ -41,13 +41,13 @@ internal sealed class WeaponModels : IDisposable
 
     public TexturedModel? PistolHand { get; }
 
-    /// <summary>The old pistol hand (<see cref="WeaponPose.OldHandFile"/>) for the crossbow, the long weapons and the knives; null if the file is missing.</summary>
+    /// <summary>The old pistol hand (<see cref="WeaponPose.OldHandFile"/>) for the crossbow and the long weapons; null if the file is missing.</summary>
     public TexturedModel? OldHand { get; private set; }
 
     /// <summary>The models of the rifle and the blunderbuss (issue #859), by weapon; a weapon whose file is missing has none (the boxes then).</summary>
     public IReadOnlyDictionary<WeaponKind, TexturedModel> LongWeapons => _long;
 
-    /// <summary>The throwing knife in the hand, cut off behind the cuff (issue #821); null together with <see cref="Knife"/> if either is missing.</summary>
+    /// <summary>The hand that throws the knives, with its sleeve (issue #1459); null together with <see cref="Knife"/> if either is missing.</summary>
     public TexturedModel? KnifeHand { get; private set; }
 
     /// <summary>The whole throwing knife, for the flight and for what it sticks in (issue #821).</summary>
@@ -87,13 +87,16 @@ internal sealed class WeaponModels : IDisposable
 
     /// <summary>
     /// The closed fist (<see cref="FistGrip.HandFile"/>, issue #1064) if melee weapon <paramref name="kind"/> is held in it,
-    /// and how far the weapon is turned in it; false for a weapon on the blade's grip.
+    /// and the entry of the weapon, which says how it sits in it; false for a weapon on the blade's grip.
     /// </summary>
-    public bool TryGetFist(WeaponKind kind, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out TexturedModel? fist, out float turnDegrees)
+    public bool TryGetFist(
+        WeaponKind kind,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out TexturedModel? fist,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out MeleeModelFiles? files)
     {
-        turnDegrees = WeaponPose.MeleeModel(kind)?.FistTurnDegrees ?? 0f;
-        fist = WeaponPose.MeleeModel(kind)?.FistTurnDegrees is null ? null : _fist;
-        return fist is not null;
+        files = WeaponPose.MeleeModel(kind) is { FistTurnDegrees: not null } inFist ? inFist : null;
+        fist = files is null ? null : _fist;
+        return files is not null && fist is not null;
     }
 
     /// <summary>
@@ -177,7 +180,7 @@ internal sealed class WeaponModels : IDisposable
     // The throwing knives' two files: both or neither, so the knife that leaves the hand is the one that flies.
     private void LoadKnives(string directory, FileLog? log)
     {
-        var hand = TexturedModel.TryLoad(Path.Combine(directory, ThrowingKnivesPose.HandFile), ThrowingKnivesPose.Parts, log);
+        var hand = TexturedModel.TryLoad(Path.Combine(directory, KnifeHandPose.HandFile), KnifeHandPose.Parts, log);
         var whole = TexturedModel.TryLoad(Path.Combine(directory, ThrowingKnivesPose.KnifeFile), ThrowingKnivesPose.Parts, log);
         if (hand is not null && whole is not null)
         {

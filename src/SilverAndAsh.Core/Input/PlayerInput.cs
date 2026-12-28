@@ -39,11 +39,15 @@ namespace SilverAndAsh.Core.Input;
 /// combat" is off, as delivered. Then the plain walking speed applies with no enemy around, too. The neutral value keeps
 /// the rule of issue #978; the game sends the player's choice with every tick.
 /// </param>
+/// <param name="TravelFromMapTo">
+/// The teleporter chosen on the map to travel to, in the one tick after the choice was made; null for none. Works from
+/// anywhere, but under its own rules (<c>GameWorld.MapTravelBlockOf</c>, issue #980).
+/// </param>
 public readonly record struct PlayerInput(
     Vector2 Move, Vector2 Look, bool Jump, bool Dash = false, bool Melee = false, bool Shoot = false,
     Gameplay.Boon? ChooseBoon = null, bool Interact = false, bool Paused = false, bool Reload = false,
     int? SelectSlot = null, int CycleSlot = 0, Gameplay.MenuKey? PressMenu = null,
-    int? TeleportTo = null, bool PlainPace = false)
+    int? TeleportTo = null, bool PlainPace = false, int? TravelFromMapTo = null)
 {
     /// <summary>No input at all.</summary>
     public static PlayerInput None { get; } = new(Vector2.Zero, Vector2.Zero, false);

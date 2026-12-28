@@ -126,6 +126,42 @@ public class CrossbowSkeletonMotionsTests
     }
 
     [Fact]
+    public void The_star_of_one_killed_in_its_window_stands_until_the_blow_is_seen_to_land()
+    {
+        for (var tick = 0; tick < 600 && !_skeleton.CounterWindow.IsOpen; tick++)
+        {
+            Assert.Equal(0f, _motions.StarOf(_skeleton));
+            Act();
+        }
+
+        var star = _motions.StarOf(_skeleton);
+        Assert.True(star > 0f);
+        _skeleton.TakeDamage(_skeleton.Health, []);
+        Assert.True(_skeleton.IsDead);
+        Assert.Equal(0f, _motions.StarOf(_skeleton));
+        _motions.Doom(_skeleton.Id);
+        Assert.Equal(star, _motions.StarOf(_skeleton));
+        _motions.OnEvent(new CrossbowSkeletonDied(_skeleton.Id));
+        Assert.Equal(0f, _motions.StarOf(_skeleton));
+
+        void Act()
+        {
+            _player ??= At(new Vector3(20f, 0f, 12f));
+            _skeleton.Act(_level, [_player], [_player.Body], []);
+            _motions.Tick([_skeleton]);
+        }
+    }
+
+    private Player? _player;
+
+    private Player At(Vector3 place)
+    {
+        var player = new Player(_level, new Random(1));
+        player.PlaceAt(place);
+        return player;
+    }
+
+    [Fact]
     public void Without_the_table_of_its_death_it_is_simply_gone()
     {
         var motions = new CrossbowSkeletonMotions(Balance.Default.CrossbowSkeleton, null);

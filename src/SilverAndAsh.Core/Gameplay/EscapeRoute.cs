@@ -100,7 +100,8 @@ internal static class EscapeRoute
     private static bool PassesTooNear(Vector3 from, Vector3 to, IReadOnlyList<Vector3> threats) =>
         threats.Any(threat => DistanceToWay(threat, from, to) < MathF.Min(PassingDistance, EnemySteering.FlatDistance(from, threat) - 0.01f));
 
-    private static bool Blocks(CylinderBody body, Vector3 from, Vector3 to, float radius)
+    /// <summary>True if <paramref name="body"/> is in the straight way of a body as wide as <paramref name="radius"/>.</summary>
+    internal static bool Blocks(CylinderBody body, Vector3 from, Vector3 to, float radius)
     {
         var room = body.Radius + radius;
 
@@ -108,15 +109,17 @@ internal static class EscapeRoute
         return DistanceToWay(body.Position, from, to) < MathF.Min(room, EnemySteering.FlatDistance(from, body.Position) - 0.01f);
     }
 
-    private static float DistanceToWay(Vector3 point, Vector3 from, Vector3 to)
+    /// <summary>How near the straight way between the two passes by <paramref name="point"/>, flat, in metres.</summary>
+    internal static float DistanceToWay(Vector3 point, Vector3 from, Vector3 to)
     {
         var way = new Vector2(to.X - from.X, to.Z - from.Z);
         var toPoint = new Vector2(point.X - from.X, point.Z - from.Z);
-        var share = Math.Clamp(Vector2.Dot(toPoint, way) / way.LengthSquared(), 0f, 1f);
+        var share = Math.Clamp(Vector2.Dot(toPoint, way) / MathF.Max(way.LengthSquared(), 0.000001f), 0f, 1f);
         return (toPoint - (way * share)).Length();
     }
 
-    // No wall, column or high step in the way - and no edge either: it does not jump into a pit to get away.
+    // No wall or high step in the way - and no edge either: it does not jump into a pit to get away. Columns are not looked
+    // at: it slides past one.
     private static bool IsFree(Level level, Vector3 from, Vector3 to, float radius, float stepHeight)
     {
         if (!Pathfinder.CanWalkStraight(level, from, to, radius, stepHeight))

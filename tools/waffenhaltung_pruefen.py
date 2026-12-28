@@ -44,8 +44,8 @@ TOLERANZ = 6  # größter Kanalunterschied, bis zu dem zwei Pixel als gleich gel
 BILD_BREITE, BILD_HOEHE = 854, 480  # Größe der Fotos (--photo ohne -screen); darauf beziehen sich die Pixel-Grenzen
 
 # Halteklassen (vorläufig bis zum Urteil des Menschen im Spieltest), benannt nach den Fotos der Ruhehaltung:
-#   aufrecht: Nahkampfwaffe links, Stiel steht aufrecht in der Faust (Jägeraxt); nur hier liegen Urteile des Menschen vor
-#   schraeg:  Nahkampfwaffe links, schräg nach oben zur Bildmitte geführt (Silberklinge, Keule, Peitsche)
+#   aufrecht: Nahkampfwaffe links, Stiel steht aufrecht in der Faust (Jägeraxt, Keule, Peitsche); nur hier liegen Urteile des Menschen vor
+#   schraeg:  Nahkampfwaffe links, schräg nach oben zur Bildmitte geführt (Silberklinge)
 #   seitlich: Fernwaffe rechts, waagerecht an der rechten Seite geführt (Pistole, Gewehr, Donnerbüchse, Wurfmesser)
 #   mittig:   Fernwaffe rechts, quer vor dem Körper angelegt und über die Bildmitte reichend (Pflockarmbrust)
 KLASSEN = ("aufrecht", "schraeg", "seitlich", "mittig")
@@ -65,9 +65,9 @@ GILT_NICHT = {4: ("mittig",)}
 # einem Foto, das sich mit jener Waffe ändern kann.
 ALLE = [
     ("SilverBlade", "rest-blade-pistol", "rest-sleeve-blade", "schraeg"),
-    ("Club", "rest-club", "rest-sleeve-club", "schraeg"),
+    ("Club", "rest-club", "rest-sleeve-club", "aufrecht"),
     ("HuntersAxe", "rest-axe", "rest-sleeve-axe", "aufrecht"),
-    ("Whip", "rest-whip", "rest-sleeve-whip", "schraeg"),
+    ("Whip", "rest-whip", "rest-sleeve-whip", "aufrecht"),
     ("Pistol", "rest-blade-pistol", "rest-rifle", "seitlich"),
     ("Rifle", "rest-rifle", "rest-blade-pistol", "seitlich"),
     ("Blunderbuss", "rest-blunderbuss", "rest-blade-pistol", "seitlich"),
@@ -80,8 +80,12 @@ ALLE = [
 # nur für den genannten Namen (--ordner oder --name), alle anderen Waffen messen sich weiter an den allgemeinen Grenzen.
 #   Jagdaxt mit Faust (#1064, abgenommen; ins Spiel mit #1541): Oberkante gemessen bei y=115, Achse +6,4 Grad. Die Grenzen
 #   liegen knapp dahinter, damit eine spätere Änderung weiter auffällt.
+#   Keule und Peitsche in derselben Faust (#1379): Haltung am 2026-12-23 abgenommen ("Ja, beide passen"). Oberkante der Keule
+#   gemessen bei y=84, Achse +6,1 und +6,8 Grad wie bei der Axt. Die Ausnahmen sind vorläufig von der Leitung.
 ABGENOMMEN = {
     "HuntersAxe": {"max_oben": 125.0, "achse_bis": 10.0},
+    "Club": {"max_oben": 90.0, "achse_bis": 10.0},
+    "Whip": {"achse_bis": 10.0},
 }
 
 

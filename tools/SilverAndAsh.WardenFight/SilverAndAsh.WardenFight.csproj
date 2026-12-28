@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Not in the solution: a measuring tool that borrows the fight bot's sources (all of BotRun but its two entry files). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../SilverAndAsh.BotRun/*.cs" Exclude="../SilverAndAsh.BotRun/Program.cs;../SilverAndAsh.BotRun/BotModes.cs" />
+    <ProjectReference Include="../../src/SilverAndAsh.Core/SilverAndAsh.Core.csproj" />
+  </ItemGroup>
+</Project>

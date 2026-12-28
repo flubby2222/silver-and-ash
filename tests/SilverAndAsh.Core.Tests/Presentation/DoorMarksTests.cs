@@ -58,9 +58,9 @@ public class DoorMarksTests
         }
 
         var centre = (door.BoxMin + door.BoxMax) / 2f;
-        var place = Matrix4x4.CreateRotationY(DoorPose.Yaw(door.Side)) * Matrix4x4.CreateTranslation(centre.X, door.BoxMin.Y, centre.Z);
+        var place = Matrix4x4.CreateRotationY(DoorPose.Yaw(door.Kind, door.Side)) * Matrix4x4.CreateTranslation(centre.X, door.BoxMin.Y, centre.Z);
         var turns = new Matrix4x4[DoorPose.Parts(door.Kind).Count];
-        DoorPose.Turns(door.Kind, door.OpenFraction, door.OpenedFromLowSide, turns);
+        DoorPose.Turns(door.Kind, door.OpenFraction, DoorPose.SwingsTowardsPlusZ(door.Kind, door.OpenedFromLowSide), turns);
         Add(drawn, DoorPose.FileName(door.Kind), DoorPose.Parts(door.Kind), turns, place, true,
             name => name != DoorPose.Lock || DoorPose.ShowsLock(door.Kind, door.IsOpen));
         Add(drawn, DoorFrameLook.FileName(door.Kind, TextureVariant.A), DoorFrameLook.Parts, Still(2), place, false, _ => true);

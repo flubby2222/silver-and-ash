@@ -33,8 +33,10 @@ Aufbau: `<modus> [--seeds VON..BIS] [--repo ORDNER]`. Ohne `--seeds` laufen die 
 | `seeds` | Baut jede Ebene zweimal und vergleicht sie (gleicher Seed muss gleiche Ebene geben) und zählt, wie viele Versuche der Generator brauchte. | etwa 3 s; 1 000 Seeds etwa 100 s |
 | `knives` | Ein Spieler mit den Wurfmessern steht am Start und in der Mitte jedes Raums, dreht sich einmal im Kreis und wirft Hand um Hand, waagrecht, nach unten und nach oben, und lädt dazwischen nach (#816, #821, #822). Nach jedem Tick gilt: nie stecken mehr Messer, als `stuckMax` aus der Balance erlaubt; kein Messer fliegt im Stein oder länger, als seine Reichweite trägt; ein Messer in einem Gegner steckt in einem, der getroffen werden kann; kein Messer prallt öfter ab, als `knifeFlight.ricochets` erlaubt, jeder Abpraller zählt um eins weiter, und der Zähler am Messer stimmt mit den gemeldeten Abprallern überein (#822); die Hand hält nie mehr Messer, als sie fasst. Am Ende ist jedes geworfene Messer gelandet oder ausgeflogen. | wenige Sekunden |
 | `prints` | Je Seed eine Zeile mit einem Fingerabdruck der Räume, wie der Generator sie legt (`rooms`: ohne Gegner, Kisten und Brunnen), eine mit dem der fertigen Ebene (`level`) und einer mit dem ihrer Beute (`loot`: das Spiel des Beute-Berichts, alle Kisten geöffnet, alle Räume geräumt, danach jedes liegende Stück mit Nummer, Art, Menge und Ort). Gedacht für Umbauten ohne Verhaltensänderung (#484): auf `main` und auf dem Branch mit denselben Seeds laufen lassen und die Ausgaben vergleichen (`fc`); jede abweichende Zeile nennt den Seed. Prüft selbst nichts, findet also keinen Fehler. | wenige Sekunden; 1 000 Seeds etwa 85 s |
-| `fight` | Ein **sterblicher** Spieler mit einer echten Waffe kämpft sich vom Start bis zu Gorm (#803, siehe [Kampf-Bot](#kampf-bot-fight)). Nicht in `all`. Mit `--weapon blade\|pistol\|axe\|whip\|crossbow\|all` (Standard `all`). | etwa 4 min für Seeds 1..6 und alle fünf Waffen (30 Läufe), auf einem ausgelasteten Rechner mehr |
-| `all` | alle neun nacheinander, in der Reihenfolge der Tabelle (auch `stuck`, aber nicht `fight`) | etwa 8 min |
+| `furnished` | Je Seed eine Halle mit zufälligen Props, darin jeder Gegner (Ghul, Fledermaus, Gruftwächter, Armbrust-Skelett, Gorm) für sich, ein stehender Spieler: Keiner darf trotz vorhandenem Weg ausbleiben oder dauernd wenden (#1509, siehe [Hallen mit Props](#hallen-mit-props-furnished)). | wenige Sekunden; 3 000 Seeds mit `--parallel 2` etwa 100 s |
+| `hunt` | Jagd um einen festen Körper: der Teleporter einer erzeugten Ebene, der Spieler stehend und erst weglaufend; kein Gegner darf ausbleiben, der ohne Teleporter ankommt (#1509, siehe [Jagd um den Teleporter](#jagd-um-den-teleporter-hunt)). | etwa 5 s; 200 Seeds mit `--parallel 2` etwa 25 s |
+| `fight` | Ein **sterblicher** Spieler mit einer echten Waffe kämpft sich vom Start bis zu Gorm (#803, siehe [Kampf-Bot](#kampf-bot-fight)). Nicht in `all`. Mit `--weapon blade\|pistol\|axe\|whip\|crossbow\|all` (Standard `all`). Mit `--room` kämpft er stattdessen [einzelne Räume in drei Arten](#räume-vergleichen-fight---room). | etwa 4 min für Seeds 1..6 und alle fünf Waffen (30 Läufe), auf einem ausgelasteten Rechner mehr |
+| `all` | alle elf nacheinander, in der Reihenfolge der Tabelle (auch `stuck`, aber nicht `fight`) | etwa 8 min |
 
 Nebenbei prüft der Bot nach **jedem Tick**, dass weder ein Spieler noch ein Gegner (Ghul, Fledermaus, Gorm) in einer geschlossenen Tür oder im Stein eines Bossportals steckt und kein Spieler in einer festen Zelle. Für den Stein prüft er bei jedem Körper die Achse und 24 Punkte 5 mm innerhalb seines Rands (für jeden Körper gleich, auch für Gorm), in Höhen von den Füßen bis zum Kopf (`BossPortal.Contains`); ein Körper, der den Stein nur berührt, ist kein Befund. Der Abstand der Höhen folgt aus `BossPortalShape.Blocks`: vier Fünftel des dünnsten Blocks (heute die Deckplatte, 0,15 m, also 0,12 m). `slam` und `bat` prüfen zu Beginn selbst, dass für keine ihrer Körperhöhen ein Block zwischen zwei Messhöhen durchrutscht („the stone check misses the block …“, #647) – bekommt das Portal einen dünneren Block, rücken die Höhen von selbst enger. Auch eine tote Fledermaus zählt, solange sie noch fällt oder liegt.
 
@@ -88,6 +90,51 @@ Der zweite Arbeitsordner und die beiden Ausgaben liegen unter `tmp/` im eigenen 
 
 Ein Agent, der selbst schon in einem Worktree arbeitet, legt keinen zweiten an. Er holt den Stand von `main` für einzelne Dateien mit `git checkout origin/main -- <pfad>`, lässt den Modus laufen und holt seinen eigenen Stand mit `git checkout HEAD -- <pfad>` zurück.
 
+### Hallen mit Props (`furnished`)
+
+Für die QC-Runde und vor Aufstellungen mit Props (#1479):
+
+```
+dotnet run --project tools/SilverAndAsh.BotRun -c Release -- furnished --seeds 1..3000 --parallel 2
+```
+
+Gemessen auf `main` (e3520334): 3 000 Hallen in etwa 45 s (stark belasteter Rechner: 100 s), 2 Befunde (Seeds 1706 und 1963, Gorm, #1510).
+
+- **Halle:** ummauertes Quadrat mit 6 bis 12 Zellen Seite, 3 bis 12 % der Zellen mit einem Prop, ein Spieler und die Startzelle des Gegners. Gleicher Seed gibt die gleiche Halle, dieselbe wie im Test `In_random_halls_every_enemy_comes_through`.
+- **Ablauf:** Ein Treffer weckt den Gegner, dann hat er 40 s. Ghul, Fledermaus und Wächter müssen den Spieler treffen, Gorm muss in seiner Halte-Entfernung stehen. Gorm läuft nur, ohne Ansturm und Wurf. Das Armbrust-Skelett (#334) muss mit einem Bolzen treffen oder 3 s lang mit dem Rücken zur Wand stehen, weil der Spieler zu nah ist; als Weg genügt ihm eine Stelle mit Sicht in seiner Schussweite (`standRange`).
+- **Weg:** Gemeldet wird nur, wenn der Körper (mit 5 cm Luft je Seite) zu Fuß zum Spieler käme. Das rechnet der Modus selbst, ohne die Wegsuche des Spiels. Hallen ohne Weg stehen als „no way (skipped)“ im Zähler. Bei der Fledermaus zählt nur der Weg am Boden.
+- **Wenden:** mehr als 4 Kehrtwenden (über 120 Grad) auf dem Weg. Die Fledermaus kreist und zählt nicht.
+- **Übersprungen:** Hallen ohne Weg nennt eine `NOTE`-Zeile mit Seed.
+- **Befund:** nennt Seed, Gegner, Halle (Zeilen durch `/` getrennt, `E` = Gegner) und den Aufruf zum Nachstellen.
+
+| Schalter | Bedeutung | ohne Angabe |
+|---|---|---|
+| `--density 0.25` | Anteil der Zellen mit Prop, für alle Hallen. Gleicher Seed, andere Dichte: andere Halle gleicher Größe. | je Halle 0,03 bis 0,12 |
+| `--hall datei.txt` | statt der Zufallshallen eine eigene im Level-Format: genau ein `P` und ein Gegner `E`, `G` oder `T`; alle fünf Arten werden nacheinander dort eingesetzt. | |
+| `--parallel N` | Hallen nebeneinander (1 bis 32), Ausgabe gleich | `1` |
+
+**Gegenprobe (#1509):** `PropWays.cs`, `BoxDetour.cs` und `EnemySteering.cs` auf den Stand 85979659 (vor der Korrektur aus #1507) gesetzt: `--hall` meldet beide Räume des Testberichts (Ghul zittert, Gorm pendelt). `PropWays.Reach` von 6 auf 1: 39 statt 2 Befunde in 3 000 Hallen.
+
+### Jagd um den Teleporter (`hunt`)
+
+```
+dotnet run --project tools/SilverAndAsh.BotRun -c Release -- hunt --seeds 1..200 --parallel 2
+```
+
+- **Ablauf:** In der erzeugten Ebene eines Seeds startet ein Gegner (Ghul, starker Ghul, Gruftwächter, Armbrust-Skelett, Fledermaus) 2 bis 4,5 m vom Teleporter, der Spieler höchstens 1,6 m davon, mit den Truhen der Ebene. Jeder Start wird zweimal gespielt: Der Spieler steht, oder er läuft erst 4 s (alle 20 Ticks in eine neue Richtung) und steht dann.
+- **Befund:** Der Gegner trifft in 90 s nicht, oder er wendet danach mehr als 4 Mal (Fledermaus zählt nicht) – und derselbe Start ohne Teleporter gelingt. Sonst zählt er als „fails without the teleporter too (skipped)“. Beim laufenden Spieler kann der Teleporter auch den Lauf ablenken; der Vergleich ist dort nur ungefähr.
+- **Armbrust-Skelett (#334):** Steht es am Ende mit dem Rücken zur Wand, weil der Spieler zu nah ist, zählt es als „stands at bay“ und ist kein Befund. Seeds 1..200: 1017 Treffer, 182-mal gestellt, 1 übersprungen, kein Befund. Bis Commit 56cb0c3c waren es 23 Befunde: Es sah den Spieler, aber seine Armbrust sitzt tiefer und seitlich vom Auge, und jeder Bolzen blieb im Teleporter (16) oder an einer Mauerecke (7) stecken. Seitdem spannt es nur bei freier Bolzenbahn und sucht sonst einen Platz (`CrossbowBoltLine`, `ShootingPlace`).
+- **Plätze:** nie hinter einer Mauer vom Teleporter aus (sonst stünde der Gegner im Nachbarraum). Was übersprungen wird, nennt eine `NOTE`-Zeile mit Seed.
+- **Grenze:** Gorm jagt nicht mit, er passt nicht neben jeden Teleporter.
+
+| Schalter | Bedeutung | ohne Angabe |
+|---|---|---|
+| `--tries 10` | Starts je Ebene und Gegnerart | `3` |
+| `--site Start\|BossGate\|Midway` | welcher Teleporter | `Midway` |
+| `--parallel N` | Ebenen nebeneinander (1 bis 32), Ausgabe gleich | `1` |
+
+**Gegenprobe (#1509):** `ColumnDetour.cs` und `EnemySteering.cs` auf den Stand vor der Teleporter-Korrektur (#1611) gesetzt: 410 statt 13 Befunde in 200 Ebenen (Stand 47e9afb8; mit der Korrektur aus #1655 sind es 9, alle Fledermaus).
+
 ### Kampf-Bot (`fight`)
 
 Der Modus `fight` (Issue #803) misst, wie weit ein sehr einfacher Spieler kommt, wenn er **sterblich** ist: Er spielt mit den Werten aus `assets/balance.json` (nicht mit dem unsterblichen `Play.Balance` der anderen Modi), mit echten Waffen und echten Gegnern, vom Start durch die Räume in der Reihenfolge der Route bis zu Gorm.
@@ -100,11 +147,65 @@ dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --seeds 1..6 
 
 **Mit beiden Händen (`--both-hands`, #1593):** Ein Bot mit Nahkampfwaffe eröffnet jeden Kampf mit der Pistole und schießt immer, wenn die Combo als Nächstes die Fernkampf-Hand will; während die Pistole nachlädt, schlägt er weiter. Jede Zeile und das Ende (`EXPERIENCE`) nennen dazu die Erfahrung der Kills, was Mehrfach-Kill und Combo dazugeben (ohne Erfahrungs-Gabe), die Kills je Stufe und die längste Combo. Ohne den Schalter spielt und schreibt `fight` wie vorher.
 
-**Kein Maß für das Spiel und keine untere Schranke:** Der Bot spielt einfach und immer gleich (`FightPolicy`, seit #805 mit `FightRetreat`): gehen oder zielen, angreifen, nachladen, umkreisen und ausweichen (seit #1514), heilen (unter der Hälfte des Lebens und mit einer Flasche in 25 m, solange kein Gegner in Schlagweite steht), den nächsten Gegner in Sicht bekämpfen (seit #809 nur, was er sieht), sonst zur zuletzt gesehenen Stelle gehen oder den Raum absuchen, sonst durch den nächsten Raum der Route zu Gorm. Er wechselt die Waffe nicht, besucht keine Nebenräume und wählt bei einem Stufenaufstieg immer die erste Gabe. Was er gewinnt oder verliert, sagt, was *dieser* Bot schafft. Er reagiert ohne Verzögerung und kennt Reichweiten und Zeiten genau: Seine Siegquote ist damit keine untere Schranke mehr für das, was ein Mensch schafft; sie zeigt, was mit sauberem Ausweichen möglich ist. Die Ausgabe nennt das selbst („NOTE … no lower bound“).
+#### Räume vergleichen (`fight --room`)
+
+Für die Balancing-Runde und den Nachweis der Combo (#1404): Jeder Kampfraum wird für sich gekämpft, in drei Arten über dieselben Seeds.
+
+```
+dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --room all --seeds 1..5 --reaction 0,0.25 --parallel 2
+```
+
+| Schalter | Bedeutung | ohne Angabe |
+|---|---|---|
+| `--room all` oder `--room combat/pillars,boss/great-hall` | `all` = jede Vorlage unter `assets/rooms/combat/` und `boss/` | (ohne `--room`: der Lauf zu Gorm) |
+| `--seeds 1..5` | je Seed ein Kampf pro Raum, Art und Reaktionszeit | `1..6` |
+| `--melee blade\|axe\|whip` | Nahkampfwaffe für `melee` und `both` | `blade` |
+| `--ranged pistol\|crossbow\|rifle` | Fernkampfwaffe für `ranged` und `both` | `pistol` |
+| `--reaction 0,0.25` | Reaktionszeiten in Sekunden, jede wird gespielt | `0` |
+| `--depth 0..1` | Budget und Gegnermischung eines Kampfraums: 0 wie der nächste Kampfraum von Ebene 0, 1 wie der fernste, Armbrust-Skelette wie im Spiel ab `crossbowSkeletonFromShare`; Boss-Räume haben ihr eigenes Budget | `0` |
+| `--parallel N` | höchstens so viele Kämpfe nebeneinander (1 bis 32); Tabellen und Zähler sind dieselben. Nur die `FINDING`-Zeilen schreibt jeder Kampf sofort, ihre Reihenfolge ist dann nicht fest | `1` |
+
+**Laufzeit:** `--room all --depth 1 --seeds 1..20 --reaction 0,0.25 --parallel 2` (600 Kämpfe) braucht gebaut rund 75 s. Für Werte-Entscheidungen `--depth 1` nehmen: Bei 0 überlebt der Bot alles, und die Arten unterscheiden sich kaum im Schaden. Diese Schalter und `--room` gelten nur für `fight`; ein anderer Modus lehnt sie ab.
+
+**Die drei Arten:** `melee` kämpft nur mit der Nahkampfwaffe, `ranged` nur mit der Fernkampfwaffe, `both` wechselt für die Combo (wie `--both-hands`). Gleicher Seed heißt in allen drei Arten dieselben Gegner mit derselben Aufstellung (beim Verriegeln kann das Spiel einen zu nahen noch umsetzen, je nachdem, wo der Bot dann steht).
+
+**Der Raum** wird gebaut wie mit `--room` im Spiel (`RoomPreview`): Der Bot steht in der ersten Tür, die Gegner kommen nach dem Budget von Ebene 0, Truhen stehen wie im Spiel. Ein Kampf endet, wenn der Raum geräumt ist, der Bot stirbt, 30 Sekunden nichts geschieht oder nach 5 Minuten.
+
+**Die Tabellen** sind Markdown und lassen sich in ein Issue kopieren. Eine Zeile je Raum, Art und Reaktionszeit, darunter `all rooms` über alle Räume zusammen:
+
+| Spalte | Bedeutung |
+|---|---|
+| `survived` | Kämpfe ohne Tod, Anteil in Prozent (hängende Kämpfe zählen als überlebt) |
+| `cleared` | Kämpfe, in denen der Raum geräumt wurde; die Differenz zu `survived` hing |
+| `time s` | mittlere Sekunden vom Verriegeln bis zum geräumten Raum, **nur geräumte Kämpfe**; `-` ohne einen |
+| `damage taken` | mittlerer erlittener Schaden je Kampf, alle Kämpfe (ein Tod zählt das ganze Leben) |
+| `longest combo` | längste Combo in einem der Kämpfe |
+| `fights with tier 1/2/3` | Kämpfe, die die Combo-Stufe 1, 2, 3 erreichten |
+| `kills at tier 0/1/2/3` | getötete Gegner nach der Stufe im Augenblick des Todes, über alle Kämpfe (Gorm zählt hier nicht mit, im Boss-Raum steht also 0/0/0/0) |
+| `attacks announced/hit` (zweite Tabelle) | je Angriffsart: wie oft angesagt und wie oft Schaden |
+| `between attacks landing` (dritte Tabelle, #1403) | Sekunden zwischen zwei Angriffen, die beim Spieler aufkommen, getroffen oder ausgewichen: kleinster / mittlerer Abstand / Anteil unter `attackTurns.gap` von der Zahl der Abstände. Bei Geschoss und Sturzflug zählt der Augenblick, in dem sie einen stehenden Spieler träfen; Gorm ist nicht dabei |
+| `between hits taken` | dasselbe nur für Treffer, die Leben kosten |
+| `ghoul in reach until its blow` | wie lange ein Ghul in Schlagweite stand, bevor er ausholte: im Mittel / am längsten |
+| `bat past due until its spit` | wie lange eine Fledermaus nach Ablauf ihrer Pause noch kreiste, bevor sie glühte (auch ohne Sicht): im Mittel / am längsten |
+| `skeleton past its pause until it spans` | wie lange ein Armbrust-Skelett nach Ablauf der Pause seit seinem letzten Schuss noch brauchte, bis es wieder spannte (auch ohne Sicht oder auf dem Weg zu einem Platz; nach einer Flucht zählt es nicht): im Mittel / am längsten |
+
+**Beim Lesen:** Zeit und Schaden verschiedener Arten nur vergleichen, wenn alle drei den Raum gleich oft geräumt haben. Wenige Seeds streuen stark; für eine Werte-Entscheidung mehr Seeds nehmen. Die Zahlen sagen, was *dieser* Bot schafft (siehe unten). **Nicht dabei:** Der Gruftwächter kommt nur in Ebenen mit Boss-Raum vor, in einem einzelnen Kampfraum also nie; Gaben und Stufenaufstiege aus früheren Räumen fehlen.
+
+#### Reaktionszeit (`--reaction`)
+
+Sekunden, die eine Drohung auf dem Bildschirm stehen muss, bevor der Bot ihr ausweicht oder vor ihr zurücktritt: Ausholen, Kreischen, Geschoss, Gorms Kette, Sturm, Wellen, Haken und Steine. Gehen, Zielen und Angreifen verzögern sich nicht. Bei Geschoss und Haken läuft die Zeit erst, wenn sie fliegen, nicht schon ab dem sichtbaren Ausholen (Spucken der Fledermaus, Wurfarm von Gorm): Ein Mensch sieht diese Ansage früher. Ohne Angabe 0 – der Bot spielt wie bisher, alte Zahlen bleiben vergleichbar. Im Lauf zu Gorm nimmt `--reaction` einen Wert, mit `--room` auch mehrere. `0.25` entspricht etwa einem aufmerksamen Menschen.
+
+#### Angriffe angesagt und getroffen
+
+`fight` schreibt je Seed und Waffe eine Zeile `attacks announced/hit` und am Ende je Waffe eine Zeile `ATTACKS`: `ghoul 12/3` heißt zwölfmal ausgeholt, dreimal Schaden. Arten: `ghoul`, `bat dive`, `bat spit`, `skeleton shot`, `warden swing`, `warden ring`, `Gorm swing`, `Gorm wave` (Hammer und Aufprall nach dem Sturm), `Gorm charge`, `Gorm hook`, `Gorm stone`. Angesagt ist, was der Gegner zeigt – auch wenn er vorher betäubt wird oder stirbt; der Rest ist also ausgewichen, außer Reichweite oder abgebrochen. Ausnahme `Gorm charge`: Gezählt wird der Start jedes Sturms, nicht seine Warnung – ein Folgesturm hat keine (#1239).
+
+**Kein Maß für das Spiel und keine untere Schranke:** Der Bot spielt einfach und immer gleich (`FightPolicy`, seit #805 mit `FightRetreat`): gehen oder zielen, angreifen, nachladen, umkreisen und ausweichen (seit #1514), heilen (unter der Hälfte des Lebens und mit einer Flasche in 25 m, solange kein Gegner in Schlagweite steht), den nächsten Gegner in Sicht bekämpfen (seit #809 nur, was er sieht), sonst zur zuletzt gesehenen Stelle gehen oder den Raum absuchen, sonst durch den nächsten Raum der Route zu Gorm. Er wechselt die Waffe nicht, besucht keine Nebenräume und wählt bei einem Stufenaufstieg immer die erste Gabe. Was er gewinnt oder verliert, sagt, was *dieser* Bot schafft. Ohne `--reaction` reagiert er ohne Verzögerung, und er kennt Reichweiten und Zeiten genau: Seine Siegquote ist damit keine untere Schranke mehr für das, was ein Mensch schafft; sie zeigt, was mit sauberem Ausweichen möglich ist. Die Ausgabe nennt das selbst („NOTE … no lower bound“).
 
 **Abstand halten (#805):** Eine Nahkampfwaffe tritt aus der Reichweite zurück, sobald ein Gegner einen Schlag ansagt (Ghul oder Gruftwächter im Ausholen, Fledermaus im Kreischen) und näher als 3 m steht. Eine Schusswaffe hält mindestens 4,5 m Abstand zum Ziel und schießt im Rückwärtsgehen; Nachladen läuft beim Zurückweichen weiter. Wohin er tritt, entscheidet `FightRetreat` aus 16 Richtungen: größerer Abstand zu den Körpern, weg vom nächsten Gegner und seit #1514 auch offenes Gelände statt Ecke. Wege gegen eine Wand zählen nicht; ist keiner frei, kämpft er stehend. Ob der Rückzug reicht oder mehr nötig ist, entscheidet danach das Ausweichen.
 
 **Umkreisen (#1514):** Kämpft oder lädt er mit einem Ziel in Sicht, geht er um das Ziel herum (`FightCircle`): mit der Nahwaffe knapp innerhalb der Angriffsweite, mit der Schusswaffe 6 m vom Körper des Ziels. Die Seite wechselt er, wo der Boden endet oder die andere Seite deutlich offener ist (Ecken), beim Gruftwächter in Richtung seines Rückens (von vorn nimmt er kaum Schaden). Führt die Seite schon weit hinter ihn, behält er sie, und offeneres Gelände dreht ihn dort nie zurück nach vorn. Nach jedem Wechsel hält er die neue Seite 30 Ticks (0,5 s), egal welche Regel gedreht hat (`CircleCourse`): Die Regeln beurteilen den Boden 2 m voraus und können ihn einen Schritt weiter schon anders sehen, an einer Wand wechselten sie sich sonst Tick für Tick ab. Endet der Boden der gehaltenen Seite in dieser Zeit, bleibt er stehen, statt zurückzudrehen.
+
+**Props (#1443):** Der Bot kennt die Props im Raum (`FightProps`). Ein Weg in ein Prop hinein gilt nicht als frei, weder beim Zurückweichen noch beim Umkreisen und Ausweichen; auf dem Weg zu einem Ziel geht er außen herum, mit derselben Rechnung wie die Gegner (`BoxDetour`). Verdeckt ein Prop die Mitte eines Gegners, genügt ihm der Kopf darüber, und er zielt dorthin. Hängt er trotzdem fest, zerschlägt er mit der Nahkampfwaffe, was vor ihm steht und zerbrechen kann. In einem Level ohne Props rechnet er wie vorher.
 
 **Ausweichen (#1514):** `FightThreats` liest, was auf dem Bildschirm kommt, und macht daraus Gefahren (`FightDangers`); `FightEvasion` prüft für jede Art zu gehen, wann sie getroffen würde. Die Reihenfolge:
 
@@ -139,7 +240,7 @@ Seit #1514 sieht der Bot auch den **Gruftwächter** als Gegner (vorher griff er 
 
 | Größe | Quelle im Bot | Sieht der Mensch sie? |
 |---|---|---|
-| Lage, Größe, Zustand der Gegner (Haltung und wie weit sie ist, Blickrichtung) | `FightMemory.Look` → `Seen`, `FightThreats` | Ja, aber nur für Gegner mit freier Sichtlinie von den Augen zur Körpermitte (`LineOfSight`). Das gilt für jeden Gegner, auch im selben Raum; außerhalb des Raums bis 12 m. |
+| Lage, Größe, Zustand der Gegner (Haltung und wie weit sie ist, Blickrichtung) | `FightMemory.Look` → `Seen`, `FightThreats` | Ja, aber nur für Gegner mit freier Sichtlinie von den Augen zur Körpermitte, über einem Prop auch zum Kopf (`LineOfSight`, `FightProps`). Das gilt für jeden Gegner, auch im selben Raum; außerhalb des Raums bis 12 m. |
 | Blutbolzen, Haken, Schatten fallender Steine (#1514) | `GameWorld.Projectiles`, `Gorm.Hook`, `Gorm.Stones` | Ja, mit freier Sichtlinie. |
 | Restlebenszeit eines Bolzens (#1514) | `Projectile.TicksLeft` | Nein, keine Anzeige: Ein Mensch schätzt, wie weit ein Bolzen fliegt. **Grenze:** macht den Bot eher stärker. |
 | Dauer von Gorms Warnung (#1514) | `Gorm.StateSeconds` | Nicht als Zahl: Der Mensch sieht die Haltung und lernt ihre Dauer. **Grenze:** der Bot kennt sie genau. |

@@ -52,23 +52,36 @@ public sealed class SettingsSliderDrag
             Row = null;
         }
 
-        return Row is { } row && row < sliders.Count && !float.IsNaN(point.X)
-            ? WithFraction(settings, row, Fraction(sliders[row], point.X))
-            : settings;
+        if (Row is not { } row || float.IsNaN(point.X))
+        {
+            return settings;
+        }
+
+        foreach (var slider in sliders)
+        {
+            if (slider.Row == row)
+            {
+                return WithFraction(settings, row, Fraction(slider, point.X));
+            }
+        }
+
+        return settings;
     }
 
-    /// <summary>The index of the slider under the canvas point <paramref name="point"/>, or null.</summary>
+    /// <summary>The settings row of the slider under the canvas point <paramref name="point"/>, or null.</summary>
     public static int? SliderAt(IReadOnlyList<MenuSlider> sliders, Vector2 point)
     {
         ArgumentNullException.ThrowIfNull(sliders);
+        // As high as a cursor, but never into the row above or below.
+        var reach = Math.Min(MenuLayout.CursorHeight, MenuLayout.SettingsRowPitch) / 2f;
         for (var i = 0; i < sliders.Count; i++)
         {
             var slider = sliders[i];
-            var area = MenuRect.FromEdges(slider.Left - Grab, slider.CentreY - (MenuLayout.CursorHeight / 2f),
-                slider.Left + TroughLength + Grab, slider.CentreY + (MenuLayout.CursorHeight / 2f));
+            var area = MenuRect.FromEdges(slider.Left - Grab, slider.CentreY - reach,
+                slider.Left + TroughLength + Grab, slider.CentreY + reach);
             if (area.Contains(point))
             {
-                return i;
+                return slider.Row;
             }
         }
 
@@ -83,29 +96,19 @@ public sealed class SettingsSliderDrag
         Math.Clamp((canvasX - slider.Left) / TroughLength, 0f, 1f);
 
     /// <summary>
-    /// <paramref name="settings"/> with the value of settings row <paramref name="row"/> (0 sensitivity, 1 master,
-    /// 2 effects, 3 ambience, 4 camera shake) at <paramref name="fraction"/> of its range. The sensitivity lands on whole steps of
-    /// <see cref="GameSettings.MouseSensitivityStep"/>, as the menu shows it; volumes on whole percent.
+    /// <paramref name="settings"/> with the value of the slider row <paramref name="row"/> of <see cref="SettingsRows.All"/> at
+    /// <paramref name="fraction"/> of its range. The sensitivity lands on whole steps of
+    /// <see cref="GameSettings.MouseSensitivityStep"/>, as the menu shows it; the others on whole percent.
     /// </summary>
     public static GameSettings WithFraction(GameSettings settings, int row, float fraction)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        fraction = Math.Clamp(fraction, 0f, 1f);
-        var changed = row switch
+        if (row < 0 || row >= SettingsRows.All.Count || SettingsRows.All[row] is not SliderRow slider)
         {
-            0 => settings with
-            {
-                MouseSensitivity = MathF.Round((GameSettings.MinMouseSensitivity
-                    + (fraction * (GameSettings.MaxMouseSensitivity - GameSettings.MinMouseSensitivity))) / GameSettings.MouseSensitivityStep)
-                    * GameSettings.MouseSensitivityStep,
-            },
-            1 => settings with { MasterVolume = fraction },
-            2 => settings with { EffectsVolume = fraction },
-            3 => settings with { AmbienceVolume = fraction },
-            4 => settings with { CameraShake = fraction },
-            _ => throw new ArgumentOutOfRangeException(nameof(row), row, "Only the first five settings rows have a slider."),
-        };
-        return changed.InRange();
+            throw new ArgumentOutOfRangeException(nameof(row), row, "This settings row has no slider.");
+        }
+
+        return slider.At(settings, Math.Clamp(fraction, 0f, 1f)).InRange();
     }
 
     private static float TroughLength => MenuLayout.SliderRight - MenuLayout.SliderLeft;

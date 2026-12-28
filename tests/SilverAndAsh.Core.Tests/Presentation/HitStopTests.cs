@@ -435,8 +435,8 @@ public class HitStopTests
         // At the whip's impact the lash is straight (no joint turned), a little before it is still rolled up.
         var turns = new Matrix4x4[WhipPose.Parts.Count];
         var before = new Matrix4x4[turns.Length];
-        WhipPose.LashTurns(WeaponPose.HoldEnd, turns);
-        WhipPose.LashTurns(WeaponPose.StrikeEnd, before);
+        WhipPose.LashTurns(WeaponPose.HoldEnd, default, turns);
+        WhipPose.LashTurns(WeaponPose.StrikeEnd, default, before);
         Assert.NotEqual(turns, before);
         for (var link = 2; link < turns.Length; link++)
         {

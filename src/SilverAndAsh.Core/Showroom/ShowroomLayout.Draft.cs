@@ -95,6 +95,8 @@ public sealed partial class ShowroomLayout
 
         public List<ExhibitPortcullis> Portcullises { get; set; } = [];
 
+        public List<ExhibitDoor> ExhibitDoors { get; set; } = [];
+
         public List<ExhibitColumn> Columns { get; set; } = [];
 
         /// <summary>Makes the rectangle (x0, z0)-(x1, z1) floor under <paramref name="ceiling"/>, in the look of section <paramref name="look"/>.</summary>
@@ -193,10 +195,10 @@ public sealed partial class ShowroomLayout
             }
         }
 
-        /// <summary>The door cell and closet of every portcullis.</summary>
-        public void CarvePortcullisClosets()
+        /// <summary>The door cell and closet of every portcullis and every exhibit door.</summary>
+        public void CarveFixtureClosets()
         {
-            foreach (var (x0, z0, x1, z1, section) in PortcullisCarvings(Sections))
+            foreach (var (x0, z0, x1, z1, section) in FixtureCarvings(Sections))
             {
                 Carve(x0, z0, x1, z1, Cell.DefaultCeilingHeight, section);
             }
@@ -257,6 +259,7 @@ public sealed partial class ShowroomLayout
                     CeilingArches = Arches,
                     WallNiches = Niches,
                     Portcullises = Portcullises,
+                    Doors = ExhibitDoors,
                     Columns = Columns,
                 },
                 Labels, Sections, Placed);

@@ -211,14 +211,16 @@ public sealed class DamageNumbers
 
     /// <summary>
     /// Ages the numbers by one tick and adds those of <paramref name="events"/> - the events of this tick of
-    /// <paramref name="world"/>, or what the picture shows of them (<see cref="HeldBlows.Shown"/>).
+    /// <paramref name="world"/>, or what the picture shows of them (<see cref="HeldBlows.Shown"/>). With
+    /// <paramref name="blows"/> an enemy that a blow on its way has killed counts as still up: what had been gathered of its
+    /// burning shows when that blow arrives (issue #1558).
     /// </summary>
-    public void Tick(GameWorld world, IReadOnlyList<GameEvent> events)
+    public void Tick(GameWorld world, IReadOnlyList<GameEvent> events, HeldBlows? blows = null)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(events);
         Age();
-        Look(world);
+        Look(world, blows);
         AddStrikes(events);
         AddBurns(events);
         FlushBurns();
@@ -241,7 +243,7 @@ public sealed class DamageNumbers
     }
 
     // Where every target stands now. A dead one keeps the place it was last seen at: the kill's number comes from there.
-    private void Look(GameWorld world)
+    private void Look(GameWorld world, HeldBlows? blows)
     {
         foreach (var enemy in world.Enemies)
         {
@@ -251,7 +253,8 @@ public sealed class DamageNumbers
             }
             else
             {
-                _spots[enemy.Id] = _spots.TryGetValue(enemy.Id, out var last) ? last with { IsUp = false } : SpotOf(enemy) with { IsUp = false };
+                var last = _spots.TryGetValue(enemy.Id, out var seen) ? seen : SpotOf(enemy);
+                _spots[enemy.Id] = last with { IsUp = blows?.KillIsOnItsWay(enemy.Id) == true };
             }
         }
 

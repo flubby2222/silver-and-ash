@@ -2,6 +2,8 @@ using System.Numerics;
 using SilverAndAsh.BotRun;
 using SilverAndAsh.Core;
 using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Photos;
 using SilverAndAsh.Core.World;
 using static SilverAndAsh.Core.Tests.TestKit;
 
@@ -107,6 +109,33 @@ public class FightMovesTests
         Assert.True(Count<GhoulStruck>(play) >= 3, $"the ghoul struck {Count<GhoulStruck>(play)} times");
         Assert.DoesNotContain(play.Events.OfType<GhoulStruck>(), each => each.Hit);
         Assert.Equal(0, dodges);
+    }
+
+    // Issue #1404: in a dodge the bot asks for no dangers, the reaction time runs on all the same. The ring of light
+    // shows, the player dodges late in its warning - afterwards the bot still knows it and gets over it.
+    [Fact]
+    public void ARingThatShowedThroughADodge_IsStillKnownAfterIt()
+    {
+        var (world, play) = Hall(Kind.Warden, Sturdy, 2);
+        var warden = world.CryptWardens.Single();
+        var bot = new FightBot(play, WeaponKind.SilverBlade, Sturdy, reaction: 0.25f);
+        Fight(play, bot, 60, () => warden.IsAnnouncingRing && (1f - warden.RingProgress) * Sturdy.CryptWarden.RingWindUpTime <= 0.65f);
+        PhotoStudio.Face(world.Player, warden.Position + new Vector3(0f, 1.6f, 0f));
+        var ahead = PlayerInput.None with { Move = new Vector2(0f, 1f) };
+
+        bot.Next();
+        play.Tick(ahead with { Dash = true });
+        Assert.True(world.Player.IsDodging);
+        while (world.Player.IsDodging)
+        {
+            bot.Next();
+            play.Tick(ahead);
+        }
+
+        Assert.Empty(play.Events.OfType<CryptWardenRingReleased>());
+        Fight(play, bot, 2, () => Count<CryptWardenRingReleased>(play) >= 1);
+
+        Assert.Equal(0, play.Events.OfType<CryptWardenRingReleased>().First().PlayersHit);
     }
 
     [Theory]

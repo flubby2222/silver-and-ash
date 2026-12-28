@@ -14,7 +14,7 @@ Diese Maße sind keine Setzung dieser Seite, sie stehen im Code oder in den Vorl
 | Gang, Breite | 2 m (genau eine Bodenzelle) | `assets/rooms/corridor/straight.txt`, `bend.txt`, `zigzag.txt` |
 | Gang, Höhe | 3,5 m | `Cell.DefaultCeilingHeight` in `src/SilverAndAsh.Core/World/Cell.cs` |
 | Raum, Höhe | 6 m (die Breite steht je Vorlage in `assets/rooms/` und ist nicht fest) | `RoomTemplate.RoomCeilingHeight` in `src/SilverAndAsh.Core/World/RoomTemplate.cs` |
-| Türöffnung | 1,75 m breit, Kämpfer 2,0 m | Breite: `frame_normal` in `tools/models/door.py` (halbe Weite 1,0 minus Lauf 0,125, je Seite); Kämpfer: `SPRING_N` ebenda |
+| Türöffnung | 1,75 m breit, Kämpfer 2,0 m | Breite: `FUSS` in `tools/models/tuer_rahmen.py` (halbe Weite 1,0 minus Lauf 0,125, je Seite); Kämpfer: `ANSATZ` ebenda |
 | Spieler | 1,8 m hoch, Radius 0,35 m | `BodySizes.Player` in `src/SilverAndAsh.Core/BodySizes.cs` |
 | Gruftwächter | Kopf 2,28 m hoch (Stab 2,52 m) | `CryptWardenLook` in `src/SilverAndAsh.Core/Presentation/CryptWardenLook.cs` |
 

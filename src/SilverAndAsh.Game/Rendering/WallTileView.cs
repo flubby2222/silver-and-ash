@@ -29,7 +29,7 @@ internal sealed class WallTileView : IDisposable
         foreach (var module in WallTileLook.Modules)
         {
             var path = Path.Combine(directory, WallTileLook.FileName(module));
-            if (TexturedModel.TryLoad(path, WallTileLook.Parts, log, WallTileLook.Pictures(module)) is { } model)
+            if (TexturedModel.TryLoad(path, WallTileLook.Parts, log, WallTileLook.Pictures(module), stone: true) is { } model)
             {
                 models[module] = model;
             }
