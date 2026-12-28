@@ -124,6 +124,9 @@ public static class StatusLooks
     /// <inheritdoc cref="TintOf(Ghoul)"/>
     public static StatusTint? TintOf(Gorm gorm) => TintOf(gorm, All);
 
+    /// <inheritdoc cref="TintOf(Ghoul)"/>
+    public static StatusTint? TintOf(CrossbowSkeleton skeleton) => TintOf(skeleton, All);
+
     /// <summary>
     /// The outline round the figure of <paramref name="enemy"/> (issue #890): that of its first effect, in the order of the
     /// kinds, whose look has one - null without such an effect, and once it is dead or still hidden. It ends on the tick its
@@ -136,6 +139,9 @@ public static class StatusLooks
 
     /// <inheritdoc cref="OutlineOf(Ghoul)"/>
     public static StatusOutline? OutlineOf(Gorm gorm) => OutlineOf(gorm, All);
+
+    /// <inheritdoc cref="OutlineOf(Ghoul)"/>
+    public static StatusOutline? OutlineOf(CrossbowSkeleton skeleton) => OutlineOf(skeleton, All);
 
     /// <summary>The same with another table of looks (for tests).</summary>
     internal static StatusOutline? OutlineOf(IEnemy enemy, IReadOnlyList<StatusLook> looks)

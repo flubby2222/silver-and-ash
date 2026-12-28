@@ -35,6 +35,28 @@ public class HuntTests
         Assert.Null(Verdict(pendulum, Hit, countsTurns: false).Finding);
     }
 
+    [Fact]
+    public void AtBayItIsNoFinding_UnlessItTurnedBackAndForthBefore()
+    {
+        var atBay = Never with { AtBay = true };
+
+        Assert.Equal((false, (string?)null), HuntMode.Verdict(atBay, true, () => throw new InvalidOperationException("control asked")));
+        Assert.NotNull(Verdict(atBay with { Turns = 9 }, Hit).Finding);
+    }
+
+    // Issue #334: in a dead end a crossbow skeleton does not shoot as long as the player stands before it.
+    [Fact]
+    public void ACrossbowSkeletonInADeadEndIsAtBay()
+    {
+        var level = LevelParser.Parse("######\n#P...#\n######");
+        var world = new GameWorld(level.WithEnemies([], [], null, null, [(4, 1)]), balance: Play.Balance);
+
+        var outcome = HuntMode.Chase(world, new HuntMode.Start(level.CellCenter(1, 1), level.CellCenter(3, 1), false, 5), new Report(), "test");
+
+        Assert.Null(outcome.HitAt);
+        Assert.True(outcome.AtBay);
+    }
+
     // Issue #1694: a bat that hangs still in the air, or only spits, hits the player all the same - and is a finding.
     [Theory]
     [InlineData(1200, false, null)]
@@ -185,10 +207,11 @@ public class HuntTests
             report.Held.Select(line => int.Parse(line.Split(' ')[3], CultureInfo.InvariantCulture)));
     }
 
-    // No teleporter in any level: from six levels on the mode says that it checks nothing.
+    // No teleporter in any level: from six levels on the mode says that it checks nothing - once for each of its five
+    // hunters (ghoul, strong ghoul, warden, crossbow skeleton (issue #334), bat).
     [Theory]
     [InlineData(5, 0)]
-    [InlineData(6, 4)]
+    [InlineData(6, 5)]
     public void AHunterThatIsNeverCheckedMakesTheRunAFinding(int levels, int findings)
     {
         var hunt = new HuntMode { Levels = _ => Hall() with { Teleporters = [] } };

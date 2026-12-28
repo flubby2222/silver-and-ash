@@ -136,6 +136,7 @@ public sealed partial class GameWorld
         _bats = cast.Bats;
         _wardens = cast.Wardens;
         _gorm = cast.Gorm;
+        _skeletons = cast.Skeletons;
         ShareTheSearches();
 
         // The player cannot walk through standing dummies or living ghouls; lying or dead ones are stepped over.
@@ -392,7 +393,8 @@ public sealed partial class GameWorld
         Statistics.GormSlain,
         Statistics.BossFightSeconds,
         Statistics.Ticks,
-        Player.LastRoom?.TemplateName);
+        Player.LastRoom?.TemplateName,
+        Statistics.SkeletonsKilled);
 
     /// <summary>The rooms of a generated level and what happened in them (empty for hand-made levels).</summary>
     public IReadOnlyList<RoomState> Rooms => _rooms;
@@ -454,6 +456,7 @@ public sealed partial class GameWorld
     {
         _ghouls.ForEach(ghoul => ghoul.FittedWays = FittedWays);
         _wardens.ForEach(warden => warden.FittedWays = FittedWays);
+        _skeletons.ForEach(skeleton => skeleton.FittedWays = FittedWays);
         if (_gorm is not null)
         {
             _gorm.FittedWays = FittedWays;
@@ -697,6 +700,7 @@ public sealed partial class GameWorld
         TickGorm();
         TickBats();
         TickCryptWardens();
+        TickCrossbowSkeletons();
         PullTheHurled();
         MoveMissiles();
         DropLoot();

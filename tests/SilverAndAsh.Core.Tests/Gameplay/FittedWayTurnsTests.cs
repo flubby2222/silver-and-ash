@@ -29,12 +29,20 @@ public class FittedWayTurnsTests
 
     private static GameWorld WorldWith(string enemy, int count)
     {
-        var radius = enemy == "warden" ? BodySizes.CryptWarden.Radius : BodySizes.Ghoul.Radius;
-        (int X, int Z)[] row = [.. Enumerable.Range(1, count).Select(place => (5 - place, 2))];
+        var radius = enemy switch
+        {
+            "warden" => BodySizes.CryptWarden.Radius,
+            "skeleton" => BodySizes.CrossbowSkeleton.Radius,
+            _ => BodySizes.Ghoul.Radius,
+        };
+
+        // A skeleton that sees the player shoots from where it is: it starts behind the wall.
+        var line = enemy == "skeleton" ? 1 : 2;
+        (int X, int Z)[] row = [.. Enumerable.Range(1, count).Select(place => (5 - place, line))];
         var level = enemy == "Gorm"
             ? LevelParser.Parse(GormsHall).WithEnemies(None, None, [(6, 2)])
             : HallWithGap((2f * radius) + 0.12f).WithEnemies(
-                enemy == "ghoul" ? row : None, None, None, enemy == "warden" ? row : None);
+                enemy == "ghoul" ? row : None, None, None, enemy == "warden" ? row : None, enemy == "skeleton" ? row : None);
 
         // Gorm only walks: his charge and his throw would hide whether he searches a way.
         var world = new GameWorld(level, balance: Balance.Default with
@@ -78,6 +86,7 @@ public class FittedWayTurnsTests
     [Theory]
     [InlineData("ghoul")]
     [InlineData("warden")]
+    [InlineData("skeleton")]
     [InlineData("Gorm")]
     public void Every_kind_that_walks_searches_with_the_ones_of_its_world(string enemy)
     {

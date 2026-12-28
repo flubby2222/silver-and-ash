@@ -122,7 +122,8 @@ public class CryptWardenPlacementTests
             {
                 var ghouls = generated.Level.GhoulPositions.Count(position => RoomOf(generated, position) == room);
                 var bats = generated.Level.BatPositions.Count(position => RoomOf(generated, position) == room);
-                var spent = (ghouls * Difficulty.GhoulCost) + (bats * Difficulty.BatCost);
+                var skeletons = generated.Level.SkeletonPositions.Count(position => RoomOf(generated, position) == room);
+                var spent = (ghouls * Difficulty.GhoulCost) + (bats * Difficulty.BatCost) + (skeletons * Difficulty.CrossbowSkeletonCost);
                 var budget = EnemyPlacement.BudgetOf(room, generated.Rooms, Difficulty);
 
                 Assert.DoesNotContain(generated.Level.WardenPositions, position => RoomOf(generated, position) == room);
