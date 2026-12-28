@@ -138,10 +138,23 @@ public sealed class Level
     public IEnumerable<(int X, int Z)> CellsThatDiffer(Level other)
     {
         ArgumentNullException.ThrowIfNull(other);
-        return from z in Enumerable.Range(0, Math.Max(Depth, other.Depth))
-               from x in Enumerable.Range(0, Math.Max(Width, other.Width))
-               where this[x, z] != other[x, z]
-               select (x, z);
+        return Differing();
+
+        // Plain loops: a fight asks this for every prop that breaks, and a level has thousands of cells.
+        IEnumerable<(int X, int Z)> Differing()
+        {
+            var (width, depth) = (Math.Max(Width, other.Width), Math.Max(Depth, other.Depth));
+            for (var z = 0; z < depth; z++)
+            {
+                for (var x = 0; x < width; x++)
+                {
+                    if (this[x, z] != other[x, z])
+                    {
+                        yield return (x, z);
+                    }
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -167,6 +180,7 @@ public sealed class Level
             WallCutouts = WallCutouts,
             Solids = Solids,
             PlacedLights = PlacedLights,
+            PlacedLayers = PlacedLayers,
         };
     }
 
@@ -201,6 +215,7 @@ public sealed class Level
             WallCutouts = list,
             Solids = Solids,
             PlacedLights = PlacedLights,
+            PlacedLayers = PlacedLayers,
         };
     }
 
@@ -261,6 +276,7 @@ public sealed class Level
             WallCutouts = WallCutouts,
             Solids = list,
             PlacedLights = PlacedLights,
+            PlacedLayers = PlacedLayers,
         };
     }
 
@@ -288,6 +304,7 @@ public sealed class Level
             WallCutouts = WallCutouts,
             Solids = [.. Solids.Where(solid => solid is not TSolid), .. list],
             PlacedLights = PlacedLights,
+            PlacedLayers = PlacedLayers,
         };
     }
 
@@ -455,6 +472,7 @@ public sealed class Level
             WallCutouts = WallCutouts,
             Solids = Solids,
             PlacedLights = list,
+            PlacedLayers = PlacedLayers,
         };
     }
 
@@ -469,6 +487,38 @@ public sealed class Level
         {
             throw new ArgumentException($"The light at {at.X}/{at.Y}/{at.Z} m does not stand in an open cell, clear of the walls.", nameof(light));
         }
+    }
+
+    // Not a property either, for the same reason as the lights.
+    private IReadOnlyList<SurfaceLayer> PlacedLayers { get; init; } = [];
+
+    /// <summary>The moss, earth, soot and water on the stone of the level (issue #1585), in the order they were put in. None in a level without them.</summary>
+    public IReadOnlyList<SurfaceLayer> Layers() => PlacedLayers;
+
+    /// <summary>
+    /// A copy of this level with <paramref name="layers"/> as all of its layers (cells, start, figures, holes, solids and
+    /// lights stay). To add one, pass the old ones with it. Layers are only for the picture: they block and hurt nothing.
+    /// </summary>
+    /// <exception cref="ArgumentException">If the place of a layer lies outside the level.</exception>
+    public Level WithLayers(IEnumerable<SurfaceLayer> layers)
+    {
+        ArgumentNullException.ThrowIfNull(layers);
+        var list = layers.ToList();
+        foreach (var layer in list)
+        {
+            if (!IsInside(layer.Position.X, layer.Position.Z) || layer.Reach <= 0f)
+            {
+                throw new ArgumentException($"The {layer.Kind} at {layer.Position.X}/{layer.Position.Z} m does not lie inside the level.", nameof(layers));
+            }
+        }
+
+        return new Level(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells)
+        {
+            WallCutouts = WallCutouts,
+            Solids = Solids,
+            PlacedLights = PlacedLights,
+            PlacedLayers = list,
+        };
     }
 
     private void CheckCutout(WallCutout cutout)
@@ -500,6 +550,7 @@ public sealed class Level
             WallCutouts = WallCutouts,
             Solids = Solids,
             PlacedLights = PlacedLights,
+            PlacedLayers = PlacedLayers,
         };
 
     /// <summary>True if (x, z) is a grid position inside the level.</summary>

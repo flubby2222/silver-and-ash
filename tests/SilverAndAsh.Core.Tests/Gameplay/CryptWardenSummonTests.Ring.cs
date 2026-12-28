@@ -119,9 +119,11 @@ public partial class CryptWardenSummonTests
     [Fact]
     public void The_first_blow_lands_no_sooner_than_the_delay_after_they_are_out_and_then_at_once()
     {
-        static int First(float delay, int seed)
+        // Whoever the player cannot see holds back longer still (issue #1403): without that rule the delay stands alone.
+        static int First(float delay, int seed, bool alone = true)
         {
             var balance = OnlyCalls with { CryptWarden = OnlyCalls.CryptWarden with { SummonFirstHitDelay = delay } };
+            balance = alone ? balance with { AttackTurns = new AttackTurnsBalance { Gap = 0f, BehindDelay = 0f } } : balance;
             var (world, ghouls) = CallAt(Open, Open + new Vector3(0f, 0f, -1.5f), seed, balance);
             Assert.True(RunUntil(world, PlayerInput.None, 5 * Second, _ => ghouls.All(ghoul => ghoul.Emergence.IsPresent)));
             var ids = ghouls.Select(ghoul => ghoul.Id).ToHashSet();
@@ -142,7 +144,64 @@ public partial class CryptWardenSummonTests
             // It is the delay that holds them back, not the way: without it they strike long before.
             Assert.Equal(Ticks(Values.SummonFirstHitDelay), First(Values.SummonFirstHitDelay, seed));
             Assert.True(First(0f, seed) < Ticks(Values.SummonFirstHitDelay) - 5);
+
+            // With the shipped values it may be later, never sooner - and not much later.
+            Assert.InRange(
+                First(Values.SummonFirstHitDelay, seed, alone: false),
+                Ticks(Values.SummonFirstHitDelay),
+                Ticks(Values.SummonFirstHitDelay) + Ticks(Balance.Default.AttackTurns.BehindDelay) + 5);
         }
+    }
+
+    [Fact]
+    public void Their_blows_on_one_player_land_one_after_the_other_as_those_of_the_enemies_of_the_level()
+    {
+        // Issue #1403: all three come out in the same tick and go for the player at once.
+        for (var seed = 1; seed <= 6; seed++)
+        {
+            var (world, ghouls) = CallAt(Open, Open + new Vector3(0f, 0f, -1.5f), seed);
+            var ids = ghouls.Select(ghoul => ghoul.Id).ToHashSet();
+            var blows = new List<(long Tick, int Ghoul)>();
+            for (var tick = 0; tick < 8 * Second; tick++)
+            {
+                world.Tick(PlayerInput.None);
+                blows.AddRange(world.Events.OfType<GhoulStruck>().Where(blow => ids.Contains(blow.GhoulId)).Select(blow => (world.Ticks, blow.GhoulId)));
+            }
+
+            Assert.Equal(3, blows.Select(blow => blow.Ghoul).Distinct().Count());
+            var least = blows.Zip(blows.Skip(1), (one, next) => next.Tick - one.Tick).Min();
+            Assert.True(least >= Ticks(Balance.Default.AttackTurns.Gap), $"seed {seed}: two blows {least} ticks apart.");
+        }
+    }
+
+    [Fact]
+    public void They_search_their_ways_with_the_enemies_of_the_level()
+    {
+        // Issue #1510: one search in a tick for all of them. Between the ring and the player is a wall, and in its only opening
+        // a prop that leaves just room for a ghoul. The warden falls first: every search counted here is one of theirs.
+        const float gap = (2f * 0.4f) + 0.12f;
+        Assert.Equal(0.4f, BodySizes.Ghoul.Radius);
+        var map = string.Join('\n', Enumerable.Range(0, 16).Select(z => string.Concat(Enumerable.Range(0, Width).Select(x =>
+            x is 0 or Width - 1 || z is 0 or 15 || (z == 5 && x != Width / 2) ? '#' : x == Width / 2 && z == 1 ? 'P' : '.'))));
+        var opening = new Prop(PropLibrary.Table with { Body = PropBody.Box(2f - gap, 1f, 2.4f) }, 11f + (gap / 2f), 11f);
+        var world = Hall(OnlyCalls, furnish: _ => LevelParser.Parse(map).WithEnemies([], [], null, [(Width / 2, 3)]).WithProps([opening]));
+
+        // It came out behind the wall, far from the player: it announces in their sight and calls on the other side.
+        RunTicks(world, PlayerInput.None, Ticks(Balance.Default.Difficulty.EmergeTime) + 5);
+        world.CryptWardens[0].PlaceAt(new Vector3(11f, 0f, 8f));
+        UntilAnnounced(world);
+        world.CryptWardens[0].PlaceAt(Open);
+        var ghouls = UntilCalled(world, Ticks(Values.SummonWindUpTime));
+        Kill(world.CryptWardens[0]);
+        var searches = new List<int>();
+        for (var tick = 0; tick < 5 * Second; tick++)
+        {
+            world.Tick(PlayerInput.None);
+            searches.Add(world.FittedWays.ThisTick);
+        }
+
+        Assert.Equal(3, ghouls.Count);
+        Assert.Equal(1, searches.Max());
     }
 
     [Fact]

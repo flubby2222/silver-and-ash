@@ -89,7 +89,7 @@ public sealed record HudPicture(IReadOnlyList<HudPlacedPart> Parts, IReadOnlyLis
     /// <summary>The weapons shown as their turning model (issue #838), drawn after the parts and under the reload veils.</summary>
     public IReadOnlyList<HudPlacedModel> Models { get; init; } = [];
 
-    /// <summary>The items, the coin and the key shown as their turning models (issue #1632).</summary>
+    /// <summary>The coin and the key shown as their turning models (issue #1632).</summary>
     public IReadOnlyList<HudPlacedPiece> Pieces { get; init; } = [];
 
     /// <summary>
@@ -251,7 +251,7 @@ public sealed class HudLayout
     /// <summary>The weapons that have a picture of their own (all, tested); any other would show its initial.</summary>
     public static IReadOnlyCollection<WeaponKind> WeaponsWithIcon => WeaponIcons.Keys;
 
-    /// <summary>The items that have a picture of their own (all, tested); any other would show its initial.</summary>
+    /// <summary>The items that have a flat sign of their own (all, tested).</summary>
     public static IReadOnlyCollection<ItemKind> ItemsWithIcon => ItemIcons.Keys;
 
     /// <summary>The name of the part for weapon <paramref name="kind"/>, or null if it has none yet.</summary>
@@ -427,11 +427,22 @@ public sealed class HudLayout
         return places;
     }
 
+    /// <summary>
+    /// The row of item frames that stood bottom left until the minimap took its place (issue #1463). It waits for a
+    /// decision (wartet auf Entscheidung #993): the game does not call it, only the tests of the row itself.
+    /// </summary>
+    public HudPicture ItemRow(IReadOnlyList<ItemKind> items, HudCanvas canvas)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        var picture = new Builder(this);
+        ArrangeItems(picture, items, canvas, System.Collections.Frozen.FrozenSet<PicturePiece>.Empty);
+        return new HudPicture(picture.Parts, picture.Texts) { Pieces = picture.Pieces };
+    }
+
     // What the bottom of the HUD shows; nothing of it while the equipment page is open (issue #1632).
     private void ArrangeBottom(
         Builder picture, HudReadout readout, HudCanvas canvas, IReadOnlySet<WeaponKind>? turning, IReadOnlySet<PicturePiece> pieces)
     {
-        ArrangeItems(picture, readout.Items, canvas, pieces);
         ArrangeStamina(picture, readout, canvas);
         if (readout.IsDead)
         {
@@ -943,16 +954,15 @@ public sealed class HudLayout
         return new HudRect(ground.X + ((ground.Width - width) / 2), ground.Y + ((ground.Height - height) / 2), width, height);
     }
 
-    // Where the toast's frame has its top left corner: above the bottom left, clear of the item frames' ornament. An
-    // open menu page lies over that corner (issue #1261); the toast then stands at the right, beside the page, above the
-    // highest line the weapon column reaches - so it does not move when the rounds or the consecrated time come and go.
+    // Where the toast's frame has its top left corner: above the minimap (issue #1463). An open menu page lies over that
+    // corner (issue #1261); the toast then stands at the right, beside the page, above the highest line the weapon column
+    // reaches - so it does not move when the rounds or the consecrated time come and go.
     private (int X, int Y) ToastCorner(bool isMenuPageOpen, HudCanvas canvas)
     {
         var body = _parts["frame_toast"].Body;
         if (!isMenuPageOpen)
         {
-            var itemOrnamentTop = BottomBodyTop(canvas) - _parts["frame_item_0"].Body.Y;
-            return (Spacing, itemOrnamentTop - Spacing - body.Height);
+            return (Spacing, MinimapLayout.Top(canvas) - Spacing - body.Height);
         }
 
         return (canvas.Width - Spacing - body.Width, WeaponColumnTop(canvas) - Spacing - body.Height);

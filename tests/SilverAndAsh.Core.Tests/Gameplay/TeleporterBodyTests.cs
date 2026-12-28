@@ -37,8 +37,8 @@ public class TeleporterBodyTests
 
     private static TeleporterPlan Plan(int x, int z, Vector2 front) => new(x, z, 0, TeleporterSite.Midway) { Facing = front };
 
-    private static GameWorld World(Level level, Vector2 front, int x = 4, int z = 4) =>
-        new(level, 1, Balance.Default, teleporters: [Plan(x, z, front)]);
+    private static GameWorld World(Level level, Vector2 front, int x = 4, int z = 4, Balance? balance = null) =>
+        new(level, 1, balance ?? Balance.Default, teleporters: [Plan(x, z, front)]);
 
     private static GameWorld HallWorld(Vector2 front) => World(LevelParser.Parse(Hall), front);
 
@@ -599,7 +599,9 @@ public class TeleporterBodyTests
     // The player stands (in cells) at playerX/playerZ; the first enemy is woken and has to land a blow within 12 s.
     private static void AssertReaches(Level level, Vector2 front, int x, int z, float playerX, float playerZ)
     {
-        var world = World(level, front, x, z);
+        // The way counts here, not how long it holds back out of the player's sight (issue #1403).
+        var atOnce = Balance.Default with { AttackTurns = Balance.Default.AttackTurns with { BehindDelay = 0f } };
+        var world = World(level, front, x, z, atOnce);
         world.Player.TeleportTo(new Vector3((playerX + 0.5f) * Level.CellSize, 0f, (playerZ + 0.5f) * Level.CellSize));
         var enemy = world.Enemies.First();
         enemy.TakeDamage(1, []);

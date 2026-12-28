@@ -6,7 +6,8 @@ namespace SilverAndAsh.Core.World;
 /// <see cref="FieldsPerPiece"/> wall fields, none twice, with at least one plain field between two. Never beside a door,
 /// behind a teleporter, the well, a chest, stairs or a flame, at a corner that sticks out, or back to back with
 /// another hole in the same block of wall. Behind a prop (issue #1443) only a piece above it: rubble and tombs that reach
-/// the floor stand out into the room, right where the prop leans on the wall.
+/// the floor stand out into the room, right where the prop leans on the wall. A room with
+/// fixed fittings (issue #1585) has the pieces of its plan instead.
 /// </summary>
 public static class WallTilePlacement
 {
@@ -31,7 +32,7 @@ public static class WallTilePlacement
     public static IReadOnlyList<WallTile> Place(GeneratedLevel generated)
     {
         ArgumentNullException.ThrowIfNull(generated);
-        var level = generated.Level;
+        var level = generated.Fittings.LeftOutOf(generated.Level);
         var random = SeedStreams.Start(SeedStream.WallTiles, generated.Seed);
         var blocked = BlockedCells(generated);
         var tiles = new List<WallTile>();
@@ -77,7 +78,9 @@ public static class WallTilePlacement
             }
         }
 
-        return tiles;
+        // Rolled for every room, or the pieces of the rooms after it would change; shown only where no fixed ones stand.
+        var fitted = generated.Rooms.Where(room => room.Fittings is not null).SelectMany(room => room.FloorCells).ToHashSet();
+        return [.. tiles.Where(tile => !fitted.Contains((tile.X, tile.Z))), .. generated.Fittings.Tiles];
     }
 
     /// <summary>The solid cell behind the <paramref name="side"/> wall of (<paramref name="x"/>, <paramref name="z"/>).</summary>

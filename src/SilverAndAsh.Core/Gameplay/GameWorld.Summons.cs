@@ -35,7 +35,7 @@ public sealed partial class GameWorld : IGhoulCaller
         }
 
         var places = PlacesRound(warden, room, _summonRandom.NextSingle() * MathF.Tau, missing).ToList();
-        return (EvenPlaces(places, missing) ?? SpreadPlaces(places, missing)).Select(place => RaiseGhoul(warden, room, place)).ToList();
+        return (EvenPlaces(places, missing) ?? SpreadPlaces(places, missing, warden.Position)).Select(place => RaiseGhoul(warden, room, place)).ToList();
     }
 
     private int RaiseGhoul(CryptWarden warden, RoomState room, Vector3 place)
@@ -43,6 +43,8 @@ public sealed partial class GameWorld : IGhoulCaller
         var id = Targets.Max(target => target.Id) + 1;
         var nearest = Players.MinBy(player => Vector3.DistanceSquared(player.Position, place))!;
         var ghoul = Ghoul.Called(id, place, EnemySteering.FacingTowards(place, nearest.Position, Vector3.UnitZ), Balance, warden.Id);
+        ghoul.FittedWays = FittedWays;
+        ((IEnemy)ghoul).TakeTurns(_turns); // as the enemies of the level (issue #1403): the three do not strike in one tick
         ((IEnemy)ghoul).HideAt(Level, place);
         ((IEnemy)ghoul).Emerge(SimulationClock.SecondsToTicks(Balance.Difficulty.EmergeTime));
         _ghouls.Add(ghoul);
@@ -73,9 +75,9 @@ public sealed partial class GameWorld : IGhoulCaller
         return null;
     }
 
-    // The exception: on the floor the ring has left, every next one as far as it can be from those before it. None comes
-    // out against another one: rather fewer.
-    private static List<Vector3> SpreadPlaces(IReadOnlyList<RingPlace> places, int count)
+    // The exception: on the floor the ring has left, every next one in the direction from the warden that is furthest from
+    // those before it. None comes out against another one: rather fewer.
+    private static List<Vector3> SpreadPlaces(IReadOnlyList<RingPlace> places, int count, Vector3 warden)
     {
         var spread = places.Take(1).Select(place => place.Position).ToList();
         while (spread.Count < count)
@@ -86,11 +88,15 @@ public sealed partial class GameWorld : IGhoulCaller
                 break;
             }
 
-            spread.Add(left.MaxBy(place => spread.Min(other => EnemySteering.FlatDistance(place, other))));
+            spread.Add(left.MaxBy(place => spread.Min(other => AngleBetween(place - warden, other - warden))));
         }
 
         return spread;
     }
+
+    // Radians, on the ground plane.
+    private static float AngleBetween(Vector3 one, Vector3 other) =>
+        MathF.Abs(MathF.Atan2((one.X * other.Z) - (one.Z * other.X), (one.X * other.X) + (one.Z * other.Z)));
 
     private static bool AreApart(Vector3 one, Vector3 other) =>
         EnemySteering.FlatDistance(one, other) >= (2f * BodySizes.Ghoul.Radius) + SummonGap;
@@ -104,7 +110,7 @@ public sealed partial class GameWorld : IGhoulCaller
         var middle = (values.SummonRingMin + values.SummonRingMax) / 2f;
         var step = (values.SummonRingMax - values.SummonRingMin) / (SummonRings - 1);
         var taken = SolidCells();
-        var bodies = BodiesOnTheFloor();
+        var bodies = BodiesInTheWay();
         var turns = Math.Max(1, SummonDirections / count);
         for (var turn = 0; turn < turns; turn++)
         {
@@ -142,9 +148,10 @@ public sealed partial class GameWorld : IGhoulCaller
             && LineOfSight.IsClear(Level, warden.Position + half, place + half);
     }
 
-    // The living enemies on the floor, also those still rising, the standing chests and the well. Columns and props belong to the level.
-    private List<CylinderBody> BodiesOnTheFloor() =>
-        Enemies.Where(enemy => !enemy.IsDead && enemy.WalksOnTheFloor).Select(enemy => enemy.Body)
+    // The living enemies, also those still rising and a bat overhead, the standing chests and the well. Columns and props
+    // belong to the level.
+    private List<CylinderBody> BodiesInTheWay() =>
+        Enemies.Where(enemy => !enemy.IsDead).Select(enemy => enemy.Body)
             .Concat(StandingChests.Select(chest => chest.RoundBody))
             .Concat(WellBodies)
             .ToList();
