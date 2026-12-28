@@ -162,11 +162,16 @@ public sealed partial class GameWorld
     // It leaves the level for good, gives its silver, and what stood on it starts to fall.
     private void BreakProp(PropPiece piece, Vector3 spot, WeaponKind? weapon, Player attacker)
     {
-        var prop = piece.Prop;
-        RemoveProp(prop);
-        _events.Add(new PropBroken(piece.Id, attacker.Id, prop, spot, piece.HitDirection, weapon) { Place = spot });
-        Drop(LootKind.Silver, piece.Silver, new Vector3(prop.Centre.X, prop.Foot, prop.Centre.Y));
+        RemoveProp(piece.Prop);
+        GoToPieces(piece, spot, weapon, attacker);
         StartFalls(piece.HitDirection);
+    }
+
+    private void GoToPieces(PropPiece piece, Vector3 spot, WeaponKind? weapon, Player? attacker)
+    {
+        var prop = piece.Prop;
+        _events.Add(new PropBroken(piece.Id, attacker?.Id, prop, spot, piece.HitDirection, weapon) { Place = spot });
+        Drop(LootKind.Silver, piece.Silver, new Vector3(prop.Centre.X, prop.Foot, prop.Centre.Y));
     }
 
     // Everything that stands on nothing now - and then what stood on that - leaves the level and falls.
@@ -201,12 +206,28 @@ public sealed partial class GameWorld
 
     private HashSet<(int X, int Z)> DoorCells() => _doors.SelectMany(door => door.Cells).Select(cell => (cell.X, cell.Z)).ToHashSet();
 
-    // The falls that are over: the prop stands again, where it came down.
+    // The falls that are over, the lower ones first: the prop stands again, where it came down - or breaks on the body it
+    // comes down on (issue #1737), which feels nothing of it.
     private void LandFallingProps()
     {
-        foreach (var piece in _props.Where(piece => piece.Fall is { } fall && Ticks >= fall.LandTick).ToList())
+        var landing = _props
+            .Where(piece => piece.Fall is { } fall && Ticks >= fall.LandTick)
+            .OrderBy(piece => piece.Fall!.Value.To.Foot).ThenBy(piece => piece.Id)
+            .ToList();
+        var shattered = new List<PropPiece>();
+        foreach (var piece in landing)
         {
             var to = piece.Fall!.Value.To;
+
+            // What it was to come down on has just broken on a body: it falls on from there and takes its time, or it
+            // would be in that body within the same tick.
+            if (shattered.Find(other => PropStrike.RestsOn(to, other.Prop)) is { } gone)
+            {
+                Stand(piece, to);
+                StartFalls(gone.HitDirection);
+                continue;
+            }
+
             var (x, z) = Level.ToGrid(to.Centre.X, to.Centre.Y);
             var floor = Level.CellCenter(x, z).Y;
 
@@ -216,10 +237,25 @@ public sealed partial class GameWorld
                 to = PropLanding.StraightDown(Level, to, []);
             }
 
-            piece.Prop = to;
-            piece.Fall = null;
-            PlaceProp(to);
+            if (to.Kind.Breaks && PropLanding.BodyUnder(to, Players, Enemies) is { } body)
+            {
+                piece.Prop = to;
+                var middle = new Vector3(to.Centre.X, 0f, to.Centre.Y);
+                piece.Shatter(WhereTheBodyMeets(to, body.Position, body.Height), middle - body.Position, Ticks);
+                GoToPieces(piece, piece.Marks[^1], weapon: null, attacker: null);
+                shattered.Add(piece);
+                continue;
+            }
+
+            Stand(piece, to);
             _events.Add(new PropLanded(piece.Id, to) { Place = new Vector3(to.Centre.X, to.Foot, to.Centre.Y) });
         }
+    }
+
+    private void Stand(PropPiece piece, Prop at)
+    {
+        piece.Prop = at;
+        piece.Fall = null;
+        PlaceProp(at);
     }
 }

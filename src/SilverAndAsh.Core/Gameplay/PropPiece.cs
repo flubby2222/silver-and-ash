@@ -35,6 +35,7 @@ public readonly record struct PropFall(Prop From, Prop To, long StartTick, int D
 public sealed class PropPiece
 {
     private readonly List<Vector3> _marks = [];
+    private bool _isShattered;
 
     internal PropPiece(int id, Prop prop, int hitsToBreak, int silver)
     {
@@ -63,12 +64,12 @@ public sealed class PropPiece
     public IReadOnlyList<Vector3> Marks => _marks;
 
     public PropCondition Condition =>
-        Hits >= HitsToBreak ? PropCondition.Broken : Hits > 0 ? PropCondition.Damaged : PropCondition.Intact;
+        _isShattered || Hits >= HitsToBreak ? PropCondition.Broken : Hits > 0 ? PropCondition.Damaged : PropCondition.Intact;
 
     /// <summary>The way the last hit went, flat and of length 1 (zero before the first).</summary>
     public Vector3 HitDirection { get; private set; }
 
-    /// <summary>The weapon of the last hit; null before the first, and when a dash dealt it (issue #1737).</summary>
+    /// <summary>The weapon of the last hit; null before the first, and when a dash or a fall onto a body dealt it (issue #1737).</summary>
     public WeaponKind? HitBy { get; private set; }
 
     /// <summary>The tick of the last hit (0 before the first): for a broken one the tick it broke.</summary>
@@ -90,5 +91,13 @@ public sealed class PropPiece
         HitDirection = flat.LengthSquared() > 1e-8f ? Vector3.Normalize(flat) : Vector3.UnitZ;
         HitBy = weapon;
         HitTick = tick;
+    }
+
+    /// <summary>It fell onto a body and broke there, however many hits it would have taken (issue #1737).</summary>
+    internal void Shatter(Vector3 spot, Vector3 direction, long tick)
+    {
+        Mark(spot, direction, weapon: null, tick);
+        _isShattered = true;
+        Fall = null;
     }
 }

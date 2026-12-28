@@ -18,7 +18,14 @@ public sealed partial class GameWorld : IDashStrikes
 
     Level IDashStrikes.Aside(Player player, Vector3 feet, Vector3 velocity)
     {
-        DashInto(player, feet, prop => WouldSlow(prop, feet, velocity, player.CollisionHeight));
+        // One after the other: one that holds keeps the body off what stands behind it, as a column does.
+        var held = HeldBack(player, feet);
+        while (NextInTheWay(player, held, velocity) is { } piece)
+        {
+            StrikeWithDash(player, piece, held);
+            held = HeldBack(player, feet);
+        }
+
         return Level;
     }
 
@@ -38,13 +45,45 @@ public sealed partial class GameWorld : IDashStrikes
             .ToList();
         foreach (var piece in pieces.Where(piece => piece.IsStanding))
         {
-            player.PropsDashedInto.Add(piece.Id);
-            var spot = WhereTheBodyMeets(piece.Prop, feet, player.CollisionHeight);
-            for (var hit = 0; hit < Balance.Props.DashDamage && piece.IsStanding; hit++)
-            {
-                StrikeProp(piece, spot, player.DashHeading, weapon: null, player);
-            }
+            StrikeWithDash(player, piece, feet);
         }
+    }
+
+    private void StrikeWithDash(Player player, PropPiece piece, Vector3 feet)
+    {
+        player.PropsDashedInto.Add(piece.Id);
+        var spot = WhereTheBodyMeets(piece.Prop, feet, player.CollisionHeight);
+        for (var hit = 0; hit < Balance.Props.DashDamage && piece.IsStanding; hit++)
+        {
+            StrikeProp(piece, spot, player.DashHeading, weapon: null, player);
+        }
+    }
+
+    // The prop a body at `feet` met first of those this dash has not hit yet: the lowest, then the one it is deepest in.
+    private PropPiece? NextInTheWay(Player player, Vector3 feet, Vector3 velocity) => _props
+        .Where(piece => piece.IsStanding && piece.Prop.Kind.Breaks && !player.PropsDashedInto.Contains(piece.Id)
+            && WouldSlow(piece.Prop, feet, velocity, player.CollisionHeight))
+        .OrderBy(piece => piece.Prop.Foot).ThenByDescending(piece => DepthIn(piece.Prop, feet, player.CollisionHeight))
+        .ThenBy(piece => piece.Id)
+        .FirstOrDefault();
+
+    // Where the props that held against this dash keep the body.
+    private Vector3 HeldBack(Player player, Vector3 feet)
+    {
+        var velocity = Vector3.Zero;
+        foreach (var piece in _props.Where(piece => piece.IsStanding && player.PropsDashedInto.Contains(piece.Id)))
+        {
+            piece.Prop.PushOut(ref feet, ref velocity, BodySizes.Player.Radius, player.CollisionHeight, BodySizes.Player.StepHeight);
+        }
+
+        return feet;
+    }
+
+    private static float DepthIn(Prop prop, Vector3 feet, float height)
+    {
+        var (outside, velocity) = (feet, Vector3.Zero);
+        prop.PushOut(ref outside, ref velocity, BodySizes.Player.Radius, height, stepHeight: 0f);
+        return Vector3.Distance(outside, feet);
     }
 
     // Whether the prop takes speed from a body there. A low one counts too, although the dash could step onto it (#1420):

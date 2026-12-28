@@ -333,6 +333,30 @@ public class PropDashStrikeTests
         }
     }
 
+    // A crate whose near side lies behind that of a table: the table holds and keeps the dash off it, as a column does.
+    [Theory]
+    [InlineData(0.02f)]
+    [InlineData(0.05f)]
+    [InlineData(0.1f)]
+    [InlineData(0.14f)]
+    [InlineData(0.2f)]
+    public void What_stands_behind_one_that_holds_is_not_hit(float behind)
+    {
+        for (var distance = 0.5f; distance < 1.5f; distance += 0.05f)
+        {
+            var table = Ahead(PropLibrary.Table, distance);
+            var crate = new Prop(
+                PropLibrary.SmallCrate, table.Ground.Max.X + PropLibrary.SmallCrate.Body.HalfSize.X + 0.01f,
+                table.Ground.Min.Y + behind + PropLibrary.SmallCrate.Body.HalfSize.Y);
+            var start = Start with { X = table.Ground.Max.X - 0.1f };
+
+            var flight = Dash(WorldWith(Balance.Default, crate, table), start: start);
+
+            Assert.Equal(table, Assert.Single(flight.Events.OfType<PropDamaged>()).Prop);
+            Assert.Empty(flight.Events.OfType<PropBroken>());
+        }
+    }
+
     [Fact]
     public void The_break_is_told_after_the_dash_and_gives_the_silver()
     {

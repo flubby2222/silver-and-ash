@@ -194,11 +194,12 @@ public sealed record PropDamaged(
 /// <summary>
 /// Player <paramref name="PlayerId"/> broke prop <paramref name="PropId"/> with <paramref name="Weapon"/> (issue #1443) or,
 /// if that is null, by dashing into it (issue #1737):
-/// it no longer stands in the level. <paramref name="Prop"/> is where it stood, <paramref name="Spot"/> where the blow
-/// landed, <paramref name="Direction"/> the way it went (flat).
+/// it no longer stands in the level. Without a player it fell and broke on the body it came down on; that is nobody's hit.
+/// <paramref name="Prop"/> is where it stood or came down, <paramref name="Spot"/> where the blow landed or the body was
+/// met, <paramref name="Direction"/> the way it went (flat).
 /// </summary>
 public sealed record PropBroken(
-    int PropId, int PlayerId, World.Prop Prop, Vector3 Spot, Vector3 Direction, WeaponKind? Weapon) : GameEvent;
+    int PropId, int? PlayerId, World.Prop Prop, Vector3 Spot, Vector3 Direction, WeaponKind? Weapon) : GameEvent;
 
 /// <summary>
 /// A weapon of player <paramref name="PlayerId"/> met prop <paramref name="PropId"/>, which never breaks (stone and iron,
