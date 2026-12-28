@@ -17,6 +17,10 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Ein Geheimraum aus Erde (#1416):** Einer der beiden Geheimräume ist jetzt in die Erde gegraben: Erdwände, Holzverbau und Wurzeln statt Stein, und er ist niedriger als die übrigen Räume. Wer seine rissige Wand aufbricht, steigt durch ein gezacktes Loch in der Mauer.
 - **Armbrust-Skelett: jeder Knochen beweglich (#1537):** Das Modell hat statt fünf starrer Teile 27 Knoten mit Drehpunkt (Schädel, Kiefer, Arme, Beine, Armbrust, Sehne und mehr), damit es laufen, spannen und zerfallen kann. Ruhe und Ankündigung sind jetzt zwei Haltungen desselben Modells; `crossbow_skeleton_announce.glb` entfällt. Im Musterraum sieht es aus wie vorher.
 
+### Behoben
+- **Wurfmesser beim abgebrochenen Nachladen (#1751):** Weicht man mitten im Nachladen aus, verschwinden keine Messer mehr im Bild. Die Hand taucht kurz ab und kommt mit den Messern zurück, die noch da sind.
+- **Minimap-Pfeil steht ruhig (#1756):** Dreht sich die Karte mit, zittert der Pfeil in der Mitte nicht mehr. Außerdem wird die Karte nur noch neu gezeichnet, wenn sich etwas ändert, das spart Rechenzeit.
+
 ## [0.15.0] – 2026-12-28 – Konter & Katakomben
 
 ### Hinzugefügt

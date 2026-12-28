@@ -48,6 +48,7 @@ public sealed class HandsMotion
     private readonly WhipCharge _whipCharge = new();      // the whip's loop while charging (issue #983)
     private readonly WhipLash _whipLash = new();
     private readonly KnifeHandClock _knives = new();      // the throw and the reload of the knives (issue #1459)
+    private readonly KnifeHandDive _knifeHand = new();    // the hand with them as it is drawn (issue #1751)
     private bool _knifeThrown;      // the wait of the knives in the hand comes from a throw of this hand (issue #1459)
     private float _recoil = 1f;     // 0 = shot fired, 1 = settled
     private float _bobPhase;
@@ -107,7 +108,7 @@ public sealed class HandsMotion
     public float KnifeTick => _knives.Tick;
 
     /// <summary>The posture of the hand with the throwing knives: the throw and the reload, as of the last <see cref="Step"/>.</summary>
-    public KnifeHandRow KnifeRow => KnifeHandMotion.Posture(Magazine.Rounds, KnifeTick, ReloadProgress, _knives.ReloadWeight);
+    public KnifeHandRow KnifeRow => _knifeHand.Row;
 
     /// <summary>The kick of the pistol and the crossbow: 1 at the shot, easing back to 0.</summary>
     public float Kick => 1f - EaseOut(_recoil);
@@ -189,7 +190,7 @@ public sealed class HandsMotion
     public KnifeHandPicture Knives(Rig hand) => KnifeHandPose.Place(
         hand,
         KnifeRow,
-        KnifeHandMotion.Stock(Magazine, KnifeTick));
+        _knifeHand.Stock);
 
     /// <summary>
     /// The movements of the models: <paramref name="soft"/> (<see cref="Soft"/>), then shrunk towards the eye
@@ -220,12 +221,14 @@ public sealed class HandsMotion
                 // The reload ran to its end: the click was the last of it, nothing to fade out.
                 _reload.Reset();
                 _knives.Reset();
+                _knifeHand.Reset();
                 break;
             case ShotFired shot when shot.PlayerId == PlayerId:
                 _recoil = 0f;
                 _longRecoil.Fire(shot.Weapon);
                 _knifeThrown = shot.Weapon == WeaponKind.ThrowingKnives;
                 _knives.Throw();
+                _knifeHand.Throw();
                 break;
         }
     }
@@ -254,10 +257,12 @@ public sealed class HandsMotion
         if (Ranged == WeaponKind.ThrowingKnives)
         {
             _knives.Step(KnifeHandMotion.TickOf(WaitProgress, _knifeThrown), magazine, ReloadWeight, frameSeconds);
+            _knifeHand.Step(magazine, KnifeTick, ReloadProgress, _knives.ReloadWeight, frameSeconds);
         }
         else
         {
             _knives.Reset();
+            _knifeHand.Reset();
         }
 
         // Bob only while walking on the ground; fades in and out instead of switching on and off.
