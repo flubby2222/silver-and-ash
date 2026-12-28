@@ -28,11 +28,14 @@ public class CrossbowSkeletonPlaceTests
 
     // The player looks at nobody here, and some tests drive the skeleton alone, without the ticks of the world. So it does not
     // hold back behind him (issue #1403); CrossbowSkeletonTurnsTests has that.
-    private static GameWorld World(string map, Vector3 skeleton, Vector3 player, bool teleporter, CrossbowSkeletonBalance? values = null, params Prop[] props)
+    private static GameWorld World(string map, Vector3 skeleton, Vector3 player, bool teleporter, CrossbowSkeletonBalance? values = null, params Prop[] props) =>
+        World(LevelParser.Parse(map).WithProps(props), skeleton, player, teleporter, values);
+
+    private static GameWorld World(Level level, Vector3 skeleton, Vector3 player, bool teleporter = false, CrossbowSkeletonBalance? values = null)
     {
         var atOnce = Balance.Default with { CrossbowSkeleton = values ?? Values, AttackTurns = Balance.Default.AttackTurns with { BehindDelay = 0f } };
         var world = new GameWorld(
-            LevelParser.Parse(map).WithEnemies([], [], skeletonCells: [Level.ToGrid(skeleton.X, skeleton.Z)]).WithProps(props), 0, atOnce,
+            level.WithEnemies([], [], skeletonCells: [Level.ToGrid(skeleton.X, skeleton.Z)]), 0, atOnce,
             teleporters: teleporter ? [new TeleporterPlan(5, 5, 0, TeleporterSite.Midway) { Facing = Vector2.UnitY }] : null)
         {
             PlayersCannotDie = true,
@@ -395,6 +398,109 @@ public class CrossbowSkeletonPlaceTests
 
         Assert.True(FlatDistance(skeleton.Position, place.Point) < 0.1f, $"It stands at {skeleton.Position}, not at {place.Point}.");
         Assert.Equal(FlatDistance(from, place.Point), walked, 0.1f);
+    }
+
+    // A few steps to the side there would be a place, but one of the pillars stands in between: it does not walk against it.
+    [Theory]
+    [InlineData(16.5f, 6.5f, 12f, 2f, 13f, 9f)]
+    [InlineData(16.5f, 3.5f, 12f, 8f, 13f, 1f)]
+    [InlineData(13.5f, 6.5f, 18f, 2f, 17f, 9f)]
+    public void It_does_not_step_aside_through_a_pillar(float x, float z, float playerX, float playerZ, float placeX, float placeZ)
+    {
+        var (from, place) = (new Vector3(x, 0f, z), new Vector3(placeX, 0f, placeZ));
+        var world = World(Pillars, from, new Vector3(playerX, 0f, playerZ), teleporter: false);
+        Assert.Equal(new ShootingPlace(place, false), Find(world, from));
+
+        GoesThereAndHits(world, place);
+    }
+
+    // A column fills only a part of its cell, so for the search for ways that cell is free.
+    [Fact]
+    public void It_does_not_step_aside_through_a_column()
+    {
+        var (from, player, column) = (new Vector3(6.25f, 0f, 8.25f), new Vector3(13.5f, 0f, 13f), new Column(5.6f, 9.25f));
+        var alone = Assert.NotNull(Find(World(Open, from, player, teleporter: true), from));
+        Assert.True(EscapeRoute.DistanceToWay(new Vector3(column.X, 0f, column.Z), from, alone.Point) < 0.1f, $"It would not go there anyway, but to {alone.Point}.");
+        var world = World(LevelParser.Parse(Open).WithColumns([column]), from, player, teleporter: true);
+        var place = Assert.NotNull(Find(world, from));
+        Assert.True(FlatDistance(place.Point, alone.Point) > 2f);
+
+        GoesThereAndHits(world, place.Point);
+    }
+
+    // The nearest place is over the edge of a pit: it takes one on the floor.
+    [Fact]
+    public void It_does_not_step_aside_into_a_pit()
+    {
+        var pit = LevelParser.Parse("P_")[1, 0];
+        var (from, player) = (new Vector3(10.25f, 0f, 8.75f), new Vector3(9f, 0f, 15f));
+        var level = LevelParser.Parse(Block).WithCells([(4, 3, pit), (4, 4, pit)]);
+        var alone = Assert.NotNull(Find(World(Block, from, player, teleporter: false), from));
+        Assert.Equal(pit, level.CellAt(alone.Point));
+        var world = World(level, from, player);
+        var place = Assert.NotNull(Find(world, from));
+        Assert.Equal((true, 0f), (place.IsStraight, place.Point.Y));
+
+        GoesThereAndHits(world, place.Point);
+        Assert.Equal(0f, world.CrossbowSkeletons[0].Position.Y, 0.001f);
+    }
+
+    // Nothing in the way: a step to the side is enough, on every floor.
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(1f)]
+    [InlineData(-1f)]
+    public void It_steps_aside_on_a_floor_of_any_height(float floor)
+    {
+        var level = LevelParser.Parse(Block);
+        level = level.WithCells(from x in Enumerable.Range(0, 12) from z in Enumerable.Range(0, 12)
+                                where !level[x, z].IsSolid
+                                select (x, z, new Cell(false, floor, floor + Cell.DefaultCeilingHeight)));
+        var from = new Vector3(10.25f, floor, 8.75f);
+        var world = World(level, from, new Vector3(9f, floor, 15f));
+        var place = Assert.NotNull(Find(world, from));
+        Assert.True(place.IsStraight, $"It goes a long way round to {place.Point}.");
+        Assert.InRange(FlatDistance(from, place.Point), 0.7f, 0.9f);
+
+        GoesThereAndHits(world, place.Point);
+    }
+
+    // The only place, past the pillar, is on a podium it cannot climb now: it stays where it is and does not walk against it.
+    [Theory]
+    [MemberData(nameof(AcrossTheGap))]
+    public void It_does_not_choose_a_place_it_cannot_get_to(float x, float z)
+    {
+        var from = new Vector3(x, 0f, z);
+        var level = LevelParser.Parse(Pillars).WithCells([(6, 0, new Cell(false, 0.7f, Cell.DefaultCeilingHeight))]);
+        var world = World(level, from, BehindThePillars);
+        Assert.True(ShootingPlace.IsGood(level, level.CellCenter(6, 0), world.Player, Values.BoltRadius, ShootingPlace.Spare), "It would not hit from up there anyway.");
+        Assert.Null(Find(world, from));
+
+        for (var tick = 0; tick < LongEnough; tick++)
+        {
+            world.Tick(PlayerInput.None);
+            Assert.Equal(from, world.CrossbowSkeletons[0].Position);
+        }
+    }
+
+    // On its way it never stands still, as it would against something solid.
+    private static void GoesThereAndHits(GameWorld world, Vector3 place)
+    {
+        var skeleton = world.CrossbowSkeletons[0];
+        var (hits, fast) = (0, false);
+        for (var tick = 0; tick < LongEnough; tick++)
+        {
+            var before = skeleton.Position;
+            world.Tick(PlayerInput.None);
+            hits += world.Events.Count(e => e is ProjectileHitPlayer);
+            Assert.DoesNotContain(world.Events, e => e is ProjectileImpact);
+            var speed = FlatDistance(before, skeleton.Position) * SimulationClock.TicksPerSecond;
+            fast |= speed > Values.WalkSpeed * 0.9f;
+            Assert.True(!fast || speed > 0.1f || FlatDistance(skeleton.Position, place) < 0.2f, $"It is held up at {skeleton.Position}.");
+        }
+
+        Assert.True(FlatDistance(skeleton.Position, place) < 0.2f, $"It stands at {skeleton.Position}, not at {place}.");
+        Assert.True(hits >= 2, $"It hit him {hits} times.");
     }
 
     [Theory]
