@@ -13,6 +13,8 @@ namespace SilverAndAsh.BotRun;
 /// to the player although there is a way for its body (<see cref="FurnishedWay"/>), or if it keeps turning back and
 /// forth on the way. A hall where its body has no way is counted, not reported. The seeds are only collected while the
 /// run goes; <see cref="PlayAndPrint"/> plays them, side by side if asked. One instance is one run (no static state).
+/// With <see cref="WalkSeconds"/> the player walks about first and stops wherever that leads him - mostly against a prop or
+/// a wall, where he never stands otherwise (issue #1728) - and everything is judged from there on.
 /// </summary>
 internal sealed class FurnishedMode
 {
@@ -22,6 +24,9 @@ internal sealed class FurnishedMode
     /// <summary>More turns (a step against the last one) than this on the way is a finding. Bats circle and do not count.</summary>
     public const int MostTurns = 4;
 
+    /// <summary>The walking player turns to a new side every so many ticks: in between he crosses a cell or two.</summary>
+    private const int TurnEvery = 40;
+
     /// <summary>From this many halls on, a kind that never had a way makes the run a finding: it would check nothing.</summary>
     private const int EnoughHalls = 6;
 
@@ -30,6 +35,9 @@ internal sealed class FurnishedMode
     public double? Density { get; set; }
 
     public int Parallel { get; set; } = 1;
+
+    /// <summary>--walk: how long the player walks about before he stands still, in seconds. 0: he stands from the start.</summary>
+    public int WalkSeconds { get; set; }
 
     /// <summary>--hall: the one hall to play instead of the random ones, or null.</summary>
     public string? Hall { get; private set; }
@@ -141,6 +149,9 @@ internal sealed class FurnishedMode
         finding = null;
         var world = World(text, kind);
         var enemy = world.Targets.Single();
+        var play = new Play(world, report, $"seed {seed} furnished {kind.Name}");
+        enemy.TakeDamage(1, []);
+        WalkAbout(play, seed);
         var player = world.Player.Position;
         if (!FurnishedWay.Exists(world.Level, enemy.Body.Position, kind.Radius, kind.Height, player, kind.Reach(world.Balance)))
         {
@@ -150,8 +161,6 @@ internal sealed class FurnishedMode
         }
 
         report.Count($"{kind.Name}: had a way");
-        enemy.TakeDamage(1, []);
-        var play = new Play(world, report, $"seed {seed} furnished {kind.Name}");
         var health = world.Player.Health;
         var turns = new TurnCounter(enemy.Body.Position);
         var arrived = false;
@@ -172,11 +181,22 @@ internal sealed class FurnishedMode
             var replay = Hall is null
                 ? string.Create(CultureInfo.InvariantCulture, $"--seeds {seed}{(Density is { } share ? " --density " + share.ToString(CultureInfo.InvariantCulture) : "")}")
                 : "--hall <the file>";
+            replay += WalkSeconds > 0 ? $" --walk {WalkSeconds}" : "";
             finding = string.Create(CultureInfo.InvariantCulture,
                 $"seed {seed}: the {kind.Name} {what}; it stands at ({at.X:0.00}, {at.Z:0.00}), the player at ({player.X:0.00}, {player.Z:0.00}); hall {text.Replace('\n', '/')}; replay: furnished {replay}");
         }
 
         return true;
+    }
+
+    // The same seed walks the same way, whatever hunts him - as long as nobody stands in it.
+    private void WalkAbout(Play play, int seed)
+    {
+        var random = new Random(seed);
+        for (var tick = 0; tick < WalkSeconds * SimulationClock.TicksPerSecond; tick++)
+        {
+            play.Tick(Play.Forward with { Look = tick % TurnEvery == 0 ? new Vector2((float)random.NextDouble() * 3000f, 0f) : Vector2.Zero });
+        }
     }
 
     // The world of one kind in the hall, where the enemy stands at its mark.

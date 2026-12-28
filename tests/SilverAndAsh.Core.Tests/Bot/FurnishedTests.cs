@@ -91,6 +91,37 @@ public class FurnishedTests
         Assert.EndsWith("replay: furnished --seeds 7 --density 0.2", finding);
     }
 
+    // Issue #1728: with --walk the player first walks about; where he ends, and how to play it again, is in the finding.
+    [Fact]
+    public void WithAWalkThePlayerStandsElsewhere_AndTheReplayNamesIt()
+    {
+        const string Hall = "########\n#......#\n#..P...#\n#......#\n#.....E#\n########";
+        var never = Kind("ghoul") with { HasArrived = (_, _) => false };
+
+        new FurnishedMode().Check(7, Hall, never, new Report(), out var standing);
+        new FurnishedMode { WalkSeconds = 2 }.Check(7, Hall, never, new Report(), out var walked);
+        new FurnishedMode { WalkSeconds = 2 }.Check(7, Hall, never, new Report(), out var again);
+
+        Assert.Contains("the player at (7.00, 5.00)", standing);
+        Assert.EndsWith("replay: furnished --seeds 7", standing);
+        Assert.DoesNotContain("the player at (7.00, 5.00)", walked);
+        Assert.EndsWith("replay: furnished --seeds 7 --walk 2", walked);
+        Assert.Equal(walked, again);
+    }
+
+    // A hit during the walk is not the one that counts: the enemy must get to the player who stands.
+    [Fact]
+    public void WithAWalkOnlyAHitAfterItIsAnArrival()
+    {
+        var healths = new List<int>();
+        var watched = Kind("ghoul") with { HasArrived = (world, before) => { healths.Add(before); return world.Player.Health < before; } };
+
+        new FurnishedMode { WalkSeconds = 20 }.Check(7, "#####\n#P.E#\n#####", watched, new Report(), out var finding);
+
+        Assert.Null(finding);
+        Assert.True(healths[0] < Play.Balance.Player.MaxHealth, "the ghoul did not hit during the walk: this test shows nothing");
+    }
+
     // Issue #1509: what a run finds must reach the report - through PlayAndPrint, as the bot plays it.
     private static Report Played(FurnishedMode furnished, int seeds)
     {
@@ -151,6 +182,22 @@ public class FurnishedTests
         var at = 0;
 
         Assert.NotNull(FurnishedOptions.Read(new FurnishedMode(), "furnished", ["--density", value], ref at));
+    }
+
+    [Theory]
+    [InlineData("12", 12)]
+    [InlineData("0", null)]
+    [InlineData("601", null)]
+    [InlineData("1.5", null)]
+    public void AWalkTakesWholeSeconds(string value, int? expected)
+    {
+        var at = 0;
+        var furnished = new FurnishedMode();
+
+        var error = FurnishedOptions.Read(furnished, "furnished", ["--walk", value], ref at);
+
+        Assert.Equal(expected is null, error is not null);
+        Assert.Equal(expected ?? 0, furnished.WalkSeconds);
     }
 
     [Fact]

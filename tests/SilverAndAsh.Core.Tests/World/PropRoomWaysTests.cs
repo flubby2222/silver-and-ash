@@ -1,6 +1,7 @@
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Photos;
 using SilverAndAsh.Core.Physics;
 using SilverAndAsh.Core.World;
 using static SilverAndAsh.Core.Tests.TestKit;
@@ -216,9 +217,10 @@ public class PropRoomWaysTests
         }
     }
 
-    private static void AssertComesThrough(string map, string enemy)
+    private static void AssertComesThrough(string map, string enemy) => AssertComesThrough(WorldWith(map, enemy), enemy, map);
+
+    private static void AssertComesThrough(GameWorld world, string enemy, string map)
     {
-        var world = WorldWith(map, enemy);
         var (at, heading, turns) = (Feet(world), Vector3.Zero, 0);
         var ticks = TicksToTheHit(world, enemy, w =>
         {
@@ -235,6 +237,38 @@ public class PropRoomWaysTests
 
         // A bat circles before it dives, and turns at the walls while it does - in an empty hall too.
         Assert.True(enemy == "bat" || turns <= 4, $"the {enemy} turned round {turns} times in\n{map}");
+    }
+
+    // Issue #1728: the player walks up to a stack of crates and leans on its smaller one. A ghoul that came from beyond the
+    // other end of the stack stepped to and fro at the stack's corner, just out of reach, as long as he stood there. So did
+    // Gorm, where a barrel stood so near the stack that he had to go round both.
+    [Theory]
+    [InlineData("ghoul", '.', -1f)]
+    [InlineData("ghoul", '.', 1f)]
+    [InlineData("Gorm", 'b', -1f)]
+    public void An_enemy_from_any_side_comes_to_a_player_who_walked_up_to_a_stack_of_crates_and_leans_on_it(string enemy, char beside, float side)
+    {
+        var hall = string.Join('\n', Enumerable.Range(0, 17).Select(z => string.Concat(Enumerable.Range(0, 17).Select(x =>
+            x is 0 or 16 || z is 0 or 16 ? '#' : (x, z) switch { (8, 8) => 'c', (7, 9) => beside, (8, 6) => 'P', (2, 2) => 'E', _ => '.' }))));
+        for (var degrees = 0; degrees < 360; degrees += 15)
+        {
+            var world = WorldWith(hall, enemy);
+            var (sin, cos) = MathF.SinCos(degrees * MathF.PI / 180f);
+            Assert.Single(world.Enemies).PlaceAt(new Vector3(17.5f + (6f * cos), 0f, 17f + (0.64f * side) + (6f * sin)));
+
+            LeanOnTheSmallCrate(world, new Vector2(17f, 17f), side);
+            AssertComesThrough(world, enemy, $"the hall with the stack, from {degrees} degrees");
+        }
+    }
+
+    // The player walks at the smaller crate of the stack in the middle of a cell, from one side of it, until it stops them.
+    private static void LeanOnTheSmallCrate(GameWorld world, Vector2 stack, float side)
+    {
+        var (player, x) = (world.Player, stack.X + 0.5f);
+        player.PlaceAt(new Vector3(x, 0f, stack.Y + (1.5f * side)));
+        PhotoStudio.Face(player, new Vector3(x, BodySizes.Player.EyeHeight, stack.Y));
+        RunTicks(world, new PlayerInput(new Vector2(0f, 1f), Vector2.Zero, false), Second / 2);
+        Assert.InRange(MathF.Abs(player.Position.Z - stack.Y), 0.6f, 0.7f);
     }
 
     private static string RandomHall(int seed)

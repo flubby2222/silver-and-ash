@@ -111,9 +111,10 @@ Gemessen auf `main` (e3520334): 3 000 Hallen in etwa 45 s (stark belasteter Rech
 |---|---|---|
 | `--density 0.25` | Anteil der Zellen mit Prop, für alle Hallen. Gleicher Seed, andere Dichte: andere Halle gleicher Größe. | je Halle 0,03 bis 0,12 |
 | `--hall datei.txt` | statt der Zufallshallen eine eigene im Level-Format: genau ein `P` und ein Gegner `E`, `G` oder `T`; alle vier Arten werden nacheinander dort eingesetzt. | |
+| `--walk 12` | Der Spieler läuft erst so viele Sekunden (alle 40 Ticks in eine neue Richtung) und bleibt dann stehen, meist an einem Prop oder an der Wand. Treffer, Weg und Wenden zählen erst ab da (#1728). | er steht von Anfang an |
 | `--parallel N` | Hallen nebeneinander (1 bis 32), Ausgabe gleich | `1` |
 
-**Gegenprobe (#1509):** `PropWays.cs`, `BoxDetour.cs` und `EnemySteering.cs` auf den Stand 85979659 (vor der Korrektur aus #1507) gesetzt: `--hall` meldet beide Räume des Testberichts (Ghul zittert, Gorm pendelt). `PropWays.Reach` von 6 auf 1: 39 statt 2 Befunde in 3 000 Hallen.
+**Gegenprobe (#1509):** `PropWays.cs`, `BoxDetour.cs` und `EnemySteering.cs` auf den Stand 85979659 (vor der Korrektur aus #1507) gesetzt: `--hall` meldet beide Räume des Testberichts (Ghul zittert, Gorm pendelt). `PropWays.Reach` von 6 auf 1: 39 statt 2 Befunde in 3 000 Hallen. Für `--walk` (#1728): `BoxDetour.cs` auf den Stand davor gesetzt, meldet `--seeds 3001..15000 --walk 12` fünf Hallen, in denen Gorm vor einem Kistenstapel hin und her geht (etwa 4576), mit der Korrektur keine; ohne `--walk` findet der Bot den Fehler nicht.
 
 ### Jagd um den Teleporter (`hunt`)
 
