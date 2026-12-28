@@ -28,11 +28,11 @@ public class CrossbowSkeletonPlaceTests
 
     // The player looks at nobody here, and some tests drive the skeleton alone, without the ticks of the world. So it does not
     // hold back behind him (issue #1403); CrossbowSkeletonTurnsTests has that.
-    private static GameWorld World(string map, Vector3 skeleton, Vector3 player, bool teleporter, CrossbowSkeletonBalance? values = null)
+    private static GameWorld World(string map, Vector3 skeleton, Vector3 player, bool teleporter, CrossbowSkeletonBalance? values = null, params Prop[] props)
     {
         var atOnce = Balance.Default with { CrossbowSkeleton = values ?? Values, AttackTurns = Balance.Default.AttackTurns with { BehindDelay = 0f } };
         var world = new GameWorld(
-            LevelParser.Parse(map).WithEnemies([], [], skeletonCells: [Level.ToGrid(skeleton.X, skeleton.Z)]), 0, atOnce,
+            LevelParser.Parse(map).WithEnemies([], [], skeletonCells: [Level.ToGrid(skeleton.X, skeleton.Z)]).WithProps(props), 0, atOnce,
             teleporters: teleporter ? [new TeleporterPlan(5, 5, 0, TeleporterSite.Midway) { Facing = Vector2.UnitY }] : null)
         {
             PlayersCannotDie = true,
@@ -314,6 +314,89 @@ public class CrossbowSkeletonPlaceTests
         Assert.DoesNotContain(events, e => e is ProjectileImpact);
     }
 
+    // Straight ahead to that place it would run into a nook and stay there.
+    [Fact]
+    public void The_way_round_leads_out_of_a_nook()
+    {
+        var map = string.Join('\n',
+            "P..#...#.#..",
+            "...#........",
+            ".#..........",
+            "............",
+            ".#..#.#.....",
+            ".#.....#.#..",
+            ".#.#........",
+            "#..#......#.",
+            "........#.##",
+            ".....#...##.",
+            "........#...",
+            "#...#.......");
+        var from = new Vector3(14.5f, 0f, 12.5f);
+        var world = World(map, from, new Vector3(8.5f, 0f, 6.5f), teleporter: false);
+        Assert.Equal(new ShootingPlace(new Vector3(15f, 0f, 7f), false), Find(world, from));
+
+        Assert.Contains(Run(world, PlayerInput.None, LongEnough), e => e is ProjectileHitPlayer);
+    }
+
+    // A crate stands right in that way.
+    [Fact]
+    public void The_way_round_leads_past_a_crate()
+    {
+        var map = string.Join('\n',
+            "P#.....#....",
+            ".....#.#....",
+            "............",
+            "...........#",
+            "............",
+            "...#..#..#..",
+            "........#...",
+            "............",
+            "#...........",
+            "............",
+            "...........#",
+            ".......#....");
+        var from = new Vector3(15f, 0f, 8.5f);
+        var world = World(map, from, new Vector3(7f, 0f, 12.5f), teleporter: false, props: new Prop(PropLibrary.LargeCrate, 15f, 10.25f));
+        Assert.Equal(new ShootingPlace(new Vector3(15f, 0f, 13f), false), Find(world, from));
+
+        Assert.Contains(Run(world, PlayerInput.None, LongEnough), e => e is ProjectileHitPlayer);
+    }
+
+    // A few steps to the side along a wall: it goes straight there, although the search for ways keeps farther away from walls.
+    [Fact]
+    public void To_a_place_beside_it_it_goes_straight()
+    {
+        var map = string.Join('\n',
+            "P........##.",
+            "..#...#.#..#",
+            "....#.#.#...",
+            "..........#.",
+            ".#.#...#....",
+            ".#..#...#...",
+            "..#..#......",
+            "#......#....",
+            "............",
+            "....#......#",
+            ".....###....",
+            "#...#.##....");
+        var from = new Vector3(19f, 0f, 6f);
+        var world = World(map, from, new Vector3(22f, 0f, 12f), teleporter: false);
+        var place = Assert.NotNull(Find(world, from));
+        Assert.True(place.IsStraight);
+        var skeleton = world.CrossbowSkeletons[0];
+        var (walked, last) = (0f, from);
+
+        Assert.True(RunUntil(world, PlayerInput.None, LongEnough, w =>
+        {
+            walked += FlatDistance(skeleton.Position, last);
+            last = skeleton.Position;
+            return w.Events.Any(e => e is CrossbowSkeletonShot);
+        }));
+
+        Assert.True(FlatDistance(skeleton.Position, place.Point) < 0.1f, $"It stands at {skeleton.Position}, not at {place.Point}.");
+        Assert.Equal(FlatDistance(from, place.Point), walked, 0.1f);
+    }
+
     [Theory]
     [MemberData(nameof(AcrossTheGap))]
     public void The_way_round_does_not_lead_through_somebody_nor_past_another_player(float x, float z)
@@ -328,6 +411,36 @@ public class CrossbowSkeletonPlaceTests
         other.PlaceAt(between);
         var search = new ShootingPlace.Search(world.Level, world.EnemyLevel, [world.Player, other], world.Player, [], Values);
         Assert.NotEqual(PastThePillar, ShootingPlace.Find(search, from)?.Point);
+    }
+
+    // It gets slower in time and stands at the place, not past it - and it looks where it goes until it stands.
+    [Fact]
+    public void It_comes_to_a_stand_at_the_place()
+    {
+        Assert.All(Walks(), walk =>
+        {
+            var skeleton = walk.World.CrossbowSkeletons[0];
+            var (fastest, speed, braked) = (0f, 0f, 0);
+            for (var tick = 0; fastest < Values.WalkSpeed - 0.01f || speed > 0f; tick++)
+            {
+                Assert.True(tick < CrossbowSkeletonGait.LongestStepAside, $"From {walk.From} it never stands.");
+                var (before, facing) = (speed, skeleton.Facing);
+                Spans(walk.World);
+                speed = skeleton.Velocity.Length();
+                fastest = MathF.Max(fastest, speed);
+                if (speed < before && speed > 0.2f)
+                {
+                    braked++;
+                    Assert.True(Vector3.Distance(facing, skeleton.Facing) < 0.001f, $"From {walk.From} it turns before it stands.");
+                }
+            }
+
+            var rest = (walk.To - skeleton.Position) with { Y = 0f };
+            var way = Vector3.Normalize(walk.To - walk.From);
+            Assert.InRange(Vector3.Dot(rest, way), 0f, 0.1f);
+            Assert.True(rest.Length() < 0.1f, $"From {walk.From} it stands {rest} beside the place.");
+            Assert.True(braked > CrossbowSkeletonGait.WalkUp / 2, $"From {walk.From} it stops within {braked} ticks.");
+        });
     }
 
     [Fact]

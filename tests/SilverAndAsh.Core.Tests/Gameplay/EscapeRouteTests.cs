@@ -115,4 +115,52 @@ public class EscapeRouteTests
             return new Vector3(MathF.Sin(angle), 0f, MathF.Cos(angle)) * (from + ((to - from) * random.NextSingle()));
         }
     }
+
+    // ---- Online co-op: from two at once ------------------------------------------------------------------------------
+
+    [Fact]
+    public void Somebody_ahead_makes_it_go_aslant()
+    {
+        var position = new Vector3(10f, 0f, 8f);
+
+        var way = Assert.NotNull(Find(Hall, position, [position - Vector3.UnitZ, position + (Vector3.UnitZ * 4f)]));
+
+        Assert.Equal(MathF.Cos(40f * MathF.PI / 180f), way.Z, 0.001f);
+    }
+
+    [Fact]
+    public void It_goes_away_from_the_nearer_one_above_all()
+    {
+        var position = new Vector3(10f, 0f, 10f);
+
+        var way = Assert.NotNull(Find(Hall, position, [position - (Vector3.UnitZ * 1.5f), position - (Vector3.UnitX * 4f)]));
+
+        Assert.True(way.Z > 0.9f && way.X > 0.1f, $"It goes {way}.");
+    }
+
+    [Fact]
+    public void Exactly_between_two_it_goes_off_to_the_side()
+    {
+        var position = new Vector3(6f, 0f, 14f);
+        var aside = new Vector3(2f, 0f, 2f);
+
+        var way = Assert.NotNull(Find(Hall, position, [position + aside, position - aside]));
+
+        Assert.Equal(0f, Vector3.Dot(way, Vector3.Normalize(aside)), 0.001f);
+        Assert.Equal(1f, way.Length(), 0.001f);
+    }
+
+    // Two steps down within its look ahead: each one it can take, so together they are no edge.
+    [Fact]
+    public void It_runs_down_a_staircase()
+    {
+        var stairs = Hall.WithCells(from x in Enumerable.Range(0, 3) from z in Enumerable.Range(0, 3) select (x, z, new Cell(false, (x + z) * -0.3f, 3.5f)));
+        var position = new Vector3(1.7f, 0f, 1.2f);
+        var straight = Vector3.Normalize(new Vector3(1f, 0f, 1f));
+        Assert.True(-stairs.CellAt(position + (straight * EscapeRoute.LookAhead)).FloorHeight > StepHeight, "It is one step - the test would prove nothing.");
+
+        var way = Assert.NotNull(Find(stairs, position, [position - straight]));
+
+        Assert.True(Vector3.Distance(straight, way) < 0.001f, $"It goes {way}.");
+    }
 }
