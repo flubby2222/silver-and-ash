@@ -504,7 +504,8 @@ public sealed class CrossbowSkeleton : IEnemy
             return;
         }
 
-        var others = obstacles.Where(body => players.All(player => player.Position != body.Position)).ToList();
+        // The search keeps away from the living players itself. A dead player's body is in the way as any other (online co-op).
+        var others = obstacles.Where(body => players.All(player => player.IsDead || player.Position != body.Position)).ToList();
         _place = ShootingPlace.Find(
             new ShootingPlace.Search(level, WaysIn(level), players, target, others, _values), Position);
         _searchLeft = SimulationClock.SecondsToTicks(_values.RepathTime);

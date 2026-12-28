@@ -216,6 +216,33 @@ public partial class CrossbowSkeletonTests
         stage.Until(CrossbowSkeletonState.Announcing, 60);
     }
 
+    // Online co-op: past the corner of a block its bolt does not get to the player, and where it would step aside a dead one lies.
+    [Fact]
+    public void It_steps_aside_past_the_body_of_a_dead_player_and_not_against_it()
+    {
+        var level = Hall(12, 12, (x, z) => x is 5 or 6 && z is 5 or 6 ? '#' : '.');
+        var (at, player, dead) = (new Vector3(10.25f, 0f, 8.75f), new Vector3(9f, 0f, 15f), new Vector3(9.1f, 0f, 8.5f));
+        Assert.True(NearestToTheBody(new Stage(level, at, player)) < 0f, "It would not go there anyway - the test would prove nothing.");
+
+        var stage = new Stage(level, at, player, dead);
+        stage.Players[1].TakeDamage(100_000, []);
+        Assert.InRange(NearestToTheBody(stage), 0.01f, 1f);
+
+        // Until it shoots; less than 0 would be inside of it.
+        float NearestToTheBody(Stage stage)
+        {
+            var nearest = float.MaxValue;
+            for (var tick = 0; tick < 300 && !stage.Events.Any(e => e is CrossbowSkeletonShot); tick++)
+            {
+                stage.Tick();
+                nearest = MathF.Min(nearest, FlatDistance(stage.Skeleton.Position, dead) - BodySizes.Player.Radius - BodySizes.CrossbowSkeleton.Radius);
+            }
+
+            Assert.Contains(stage.Events, e => e is CrossbowSkeletonShot);
+            return nearest;
+        }
+    }
+
     // The map for its ways has a wall where chests stand: it goes round, although the floor itself is free.
     [Fact]
     public void It_goes_round_what_only_the_map_of_its_ways_closes()
