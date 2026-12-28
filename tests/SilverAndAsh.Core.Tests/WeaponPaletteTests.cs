@@ -72,6 +72,8 @@ public class WeaponPaletteTests
         // The fittings of Gorm's hall (issue #1585).
         + "feuerschale|gebein|kerzengruppe|kugelkette|sarg|schalen_konsole|schlussstein|"
         + "schlussstein_nass|tonkrug|(boden|einsturz|flammen|gewoelbe|graeber|kaempfer|truemmer|wand_ketten|weg)_[a-z0-9_]+|"
+        // The room of earth: timber, heaps, roots, the broken edge of its wall and the passage (issue #1416).
+        + "erde_(joch|haufen|wurzeln|stollen|(decke|wand)_[1-5]|bruchkante_[a-d])|"
         + "(ceiling_arch|column|cracked_wall|crossbow_skeleton|crypt_warden|door|item|munition|phiole|"
         + "portcullis|prop|schluessel|silber|stairs_spiral|teleporter|wall|warden|well_of_sirius)_[a-z0-9_]+)\\.glb$");
 

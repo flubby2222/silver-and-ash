@@ -19,7 +19,8 @@ Koordinaten: x seitlich, y oben, Aussenseite der Mauer bei z = 0, in die Wand hi
 dahinter im Raum (VERSATZ), wo auch der alte Tuerstock seinen hatte: Ein Modell, dessen Ursprung naeher als 5 cm am Tuerfeld
 liegt, laesst RoomFittingsPlacement als Teil der weggebrochenen Wand weg. In nook.fittings steht also
 "masonry erde_bruchkante 7 0 2.16 180" und "model erde_stollen 7 0 2.16 180". Die Vorderflaeche liegt damit 2 mm hinter der
-Wandflucht, damit die noch stehende Wand nicht flimmert; bei 6 mm zeigte sich die Laibung als heller Strich.
+Wandflucht, damit die noch stehende Wand nicht flimmert; bei 6 mm zeigte sich die Laibung als heller Strich;
+nur ihre Oberkante reicht bis in die Flucht (siehe bruchkante).
 """
 import itertools
 import math
@@ -71,6 +72,16 @@ def rand_(rng):
     return seite(RECHTS, 1) + KRONE + seite(LINKS, -1)[::-1]
 
 
+def einpassen(n):
+    """Haelt alles in der Tuerzelle: was seitlich in die Mauer oder unter den Boden reichte, war nie zu sehen."""
+    for f in n.flaechen:
+        f["pts"] = [Vector((min(HALB, max(-HALB, p.x)), max(0.0, p.y), p.z)) for p in f["pts"]]
+
+    def leer(pts):                                                   # ganz in Mauer oder Boden: zu einem Strich gedrueckt
+        return all((b - pts[0]).cross(c - pts[0]).length < 1e-6 for b, c in zip(pts[1:], pts[2:]))
+    n.flaechen[:] = [f for f in n.flaechen if not leer(f["pts"])]
+
+
 def deckel(n, k, punkte, lage3, tag, feld):
     for t in tessellate_polygon([[Vector((x, y, 0.0)) for x, y in punkte]]):
         ecken = [punkte[i] for i in t]
@@ -85,7 +96,9 @@ def bruchkante(kachel, rng):
     vorn2 = [(HALB, 0.0), (HALB, 3.0), (HALB, HOCH), (-HALB, HOCH), (-HALB, 3.0), (-HALB, 0.0)]
     umriss = innen[::-1] + vorn2                                  # links unten hoch, Krone, rechts runter, aussen herum
     m = len(innen)
-    vorn = [Vector((x, y, 0.0)) for x, y in umriss]
+    # Die Oberkante liegt fast in der Mauerflaeche und knapp 1 mm ueber dem Sturz: 2 mm dahinter, wie der Rest, blitzte vorn
+    # die dunkle Unterseite des Sturzes durch, als Reihe schwarzer Bildpunkte
+    vorn = [Vector((x, y + 0.0009, 0.00195)) if y == HOCH else Vector((x, y, 0.0)) for x, y in umriss]
     hinten = []
     for i, (x, y) in enumerate(umriss):
         if i >= m:
@@ -207,13 +220,16 @@ def stollen(erde, rng):
             n.flaeche(k, [oben[i], oben[j], unten[j], unten[i]], "erdboden", "rampe", [(p.x, p.z) for p in (oben[i], oben[j], unten[j], unten[i])])
         else:
             n.flaeche(k, [oben[i], oben[j], unten[j], unten[i]], "erdboden", PB.flach("Erde", 5))
-    # Schuettkegel am Fuss: herabgerieselte Erde lehnt an der Wand
+    # Schuettkegel am Fuss: herabgerieselte Erde lehnt an der Wand. Bis 0,70 m neben der Mitte bleibt sie unter 0,15 m (Regel in
+    # Issue #1416, EarthRoomTests): Der Fuss beginnt fruehestens bei 0,56 m, der steile Teil bei 0,80 m.
+    def ab_mitte(cx, x, grenze):
+        return math.copysign(min(0.985, max(abs(x) if x * cx > 0 else 0.0, grenze)), cx)
     for cx, cz, rx, rz, hh, q in ((0.86, -0.62, 0.40, 0.44, 0.34, 7), (-0.88, -1.42, 0.34, 0.46, 0.30, 7), (-0.80, -0.62, 0.26, 0.30, 0.17, 6)):
         k = n.neu()
         w = [2 * math.pi * (i + rng.uniform(-0.2, 0.2)) / q for i in range(q)]
         r0 = [rng.uniform(0.82, 1.12) for _ in w]
-        unt = [Vector((np.clip(cx + math.cos(a) * rx * r, -0.985, 0.985), -0.012, cz + math.sin(a) * rz * r)) for a, r in zip(w, r0)]
-        mit = [Vector((np.clip(cx + math.cos(a) * rx * r * 0.55, -0.985, 0.985), hh * rng.uniform(0.5, 0.68), cz + math.sin(a) * rz * r * 0.55))
+        unt = [Vector((ab_mitte(cx, cx + math.cos(a) * rx * r, 0.56), 0.0, cz + math.sin(a) * rz * r)) for a, r in zip(w, r0)]
+        mit = [Vector((ab_mitte(cx, cx + math.cos(a) * rx * r * 0.55, 0.80), hh * rng.uniform(0.5, 0.68), cz + math.sin(a) * rz * r * 0.55))
                for a, r in zip(w, r0)]
         spitze = Vector((cx, hh, cz))
         name = "kegel%d" % k
@@ -275,6 +291,7 @@ def main():
             else:
                 wand = "catacomb_wall%s.png" % ("" if name[-1] == "a" else name[-2:])
                 n, maler = bruchkante(KB.wandkachel(os.path.join(texturen, wand), pal["Stein"]), rng)
+            einpassen(n)
             z = KB.bauen(n, name, pal, maler, bau, schatten="--ohne-schatten" not in args, versatz=VERSATZ)
             assert z["dreiecke"] <= RICHTWERT, "%s: %d Dreiecke, Richtwert %d" % (name, z["dreiecke"], RICHTWERT)
             shutil.copyfile(os.path.join(bau, name + ".glb"), os.path.join(ziel, name + ".glb"))
