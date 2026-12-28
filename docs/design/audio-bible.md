@@ -70,6 +70,7 @@ Welcher Klang zu welchem Material gehört, steht als Tabelle in `SoundBoard` (`s
 | Käfig, Kohlebecken, Kerzenständer | `Iron` | Treffer | Eisen A (`treffer-eisen-1` bis `-4`) |
 | Sargstapel, Fassstapel | `WoodPile` | zerbricht | Sargstapel A (`bruch-sargstapel-1` bis `-4`) |
 | Strohbett | `Straw` | zerfällt | Stroh B (`bruch-stroh-1` bis `-4`) |
+| Strohbett, solange es unzerstörbar ist (#1475) | `Straw` | Treffer | **vorläufig** derselbe Bruch-Klang Stroh B; angenommen ist er nur für das Zerfallen, als Treffer muss ihn der Mensch noch hören |
 
 Urteile wörtlich: „Steintreffer A, Sargstapel A, Strohbett B, Eisentreffer A, […] Stein mit Klingentreffer A“; später zur Kette: „Ich glaube das kettenklirren nehmen wir raus und fügen einfach steintreffer ein. Ist simpler und besser zu verstehen.“ und zum Fasshaufen: „Sound für den Fasshaufen wird der selbe, wie für die Särge.“ Daraus: Einfach und verständlich geht vor eigenem Material-Klang.
 

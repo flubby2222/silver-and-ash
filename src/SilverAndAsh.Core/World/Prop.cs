@@ -77,6 +77,9 @@ public sealed record Prop : ILevelSolid
     /// <summary>True if <paramref name="point"/> lies in its body and it stops shots.</summary>
     public bool Contains(Vector3 point) => Kind.BlocksShots && Holds(point);
 
+    /// <summary>The same, unless one walks through it: a blow swings past what nobody has to go round, such as a hanging chain (issue #1475).</summary>
+    public bool StopsBlowAt(Vector3 point) => Kind.BlocksWay && Contains(point);
+
     /// <summary>True if <paramref name="point"/> lies in its body and it blocks sight.</summary>
     public bool HidesAt(Vector3 point) => Kind.BlocksSight && Holds(point);
 
