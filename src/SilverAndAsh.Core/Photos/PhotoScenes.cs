@@ -56,6 +56,7 @@ public static class PhotoScenes
         .. WallTileScenes.All(),
         .. WallMarkScenes.All(),
         .. PropScenes.All(),
+        .. CandleScenes.Photos(),
     ];
 
     /// <summary>
