@@ -7,9 +7,16 @@ using SilverAndAsh.Core.World;
 namespace SilverAndAsh.Core.Tests.Presentation;
 
 /// <summary>
-/// The throwing knives in the hand, in flight and stuck (issue #821): which knives the hand shows, the throw and the
-/// reload tick by tick as the game runs them, and rule 30 of the art bible on the checked-in files - no knife runs
-/// through the sleeve anywhere but its lid, none through another knife, and nothing of a knife behind the lid is seen.
+/// The throwing knives in the hand, in flight and stuck (issue #821; the hand of issue #1459, <see cref="KnifeHandPose"/>):
+/// which knives the hand shows, the throw and the reload tick by tick as the game runs them, and rule 30 of the art bible on
+/// the checked-in files - no knife runs through the hand, the sleeve or another knife. What the hand does beyond that is in
+/// <see cref="KnifeHandTests"/>.
+/// <para>
+/// Four tests still check the fan of cut-off knives in the sleeve that the hand replaced; the game does not draw it any more.
+/// They have no counterpart and wait for the decision in issue #1459: The_knife_in_the_hand_is_cut_off_and_the_whole_one_has_its_grip,
+/// The_sleeve_has_a_lid_at_its_hold_point, Behind_the_lid_the_cut_stumps_stand_in_each_other_as_the_art_bible_counts_them,
+/// A_fan_one_degree_narrower_than_the_reload_closes_it_lets_the_grips_cut_each_other_in_front_of_the_lid.
+/// </para>
 /// </summary>
 public class ThrowingKnivesPoseTests
 {
@@ -20,14 +27,10 @@ public class ThrowingKnivesPoseTests
     private static readonly Vector3[][] HandKnife = Mesh(ThrowingKnivesPose.HandFile, ThrowingKnivesPose.Knife);
     private static readonly Vector3[][] WholeKnife = Mesh(ThrowingKnivesPose.KnifeFile, ThrowingKnivesPose.Knife);
     private static readonly Vector3[][] Cuff = Mesh(ThrowingKnivesPose.SleeveFile, WeaponPose.Cuff);
-    private static readonly Vector3[][] ForearmMesh = Mesh(ThrowingKnivesPose.SleeveFile, WeaponPose.Forearm);
-    private static readonly Vector3 ForearmPivot = WeaponPoseTests.Triangles(ThrowingKnivesPose.SleeveFile)
-        .Single(part => part.Name == WeaponPose.Forearm).Pivot;
 
     // The cuff's lid: the triangles that face along the sleeve and lie in the plane of the hold point (the file's
     // origin). Only through these a knife may go - that is where the grips end out of sight.
     private static readonly Vector3[][] Lid = [.. Cuff.Where(IsLid)];
-    private static readonly Vector3[][] CuffWall = [.. Cuff.Where(triangle => !IsLid(triangle))];
 
     // ---- the files -------------------------------------------------------------------------------------------------
 
@@ -61,16 +64,26 @@ public class ThrowingKnivesPoseTests
 
     // ---- which knives the hand shows -------------------------------------------------------------------------------
 
+    // Issue #1459: one knife is held between thumb and forefinger as long as there is one, the others stand between the
+    // other fingers and move up one after the other.
     [Theory]
     [InlineData(3, true, true, true)]
     [InlineData(2, true, true, false)]
-    [InlineData(1, false, true, false)]
+    [InlineData(1, true, false, false)]
     [InlineData(0, false, false, false)]
-    public void The_left_knife_is_thrown_first_then_the_right_one_and_the_middle_one_last(int rounds, bool right, bool middle, bool left)
+    public void The_held_knife_is_there_to_the_last_and_the_ones_between_the_fingers_go_one_after_the_other(int rounds, bool held, bool first, bool second)
     {
-        Assert.Equal(right, ThrowingKnivesPose.Shows(0, rounds));
-        Assert.Equal(middle, ThrowingKnivesPose.Shows(1, rounds));
-        Assert.Equal(left, ThrowingKnivesPose.Shows(2, rounds));
+        var magazine = new Magazine(ThrowingKnivesPose.Count, 1f);
+        while (magazine.Rounds > rounds)
+        {
+            Assert.True(magazine.TryTake());
+        }
+
+        var stock = KnifeHandMotion.Stock(magazine, KnifeHandMotion.WaitTicks);
+
+        Assert.Equal(held, stock.Shows(0));
+        Assert.Equal(first, stock.Shows(1));
+        Assert.Equal(second, stock.Shows(2));
     }
 
     [Fact]
@@ -80,7 +93,7 @@ public class ThrowingKnivesPoseTests
         var shown = new List<int>();
         foreach (var frame in Play(world, throws: 3, reload: false))
         {
-            shown.Add(Enumerable.Range(0, ThrowingKnivesPose.Count).Count(index => ThrowingKnivesPose.Shows(index, frame.Rounds)));
+            shown.Add(Enumerable.Range(0, ThrowingKnivesPose.Count).Count(frame.Picture.Stock.Shows));
             Assert.Equal(world.Player.Ranged.Magazine.Rounds, shown[^1]);
         }
 
@@ -94,15 +107,15 @@ public class ThrowingKnivesPoseTests
         var frames = Play(world, throws: 1, reload: true).Where(frame => frame.Reloading).ToList();
 
         Assert.Equal(ReloadTicks, frames.Count);
-        Assert.All(frames, frame => Assert.Equal(frame.Progress >= ThrowingKnivesPose.RefilledAt ? Knives.MagazineSize : 2, frame.Rounds));
-        Assert.Contains(frames, frame => frame.Rounds == 2);
-        Assert.Contains(frames, frame => frame.Rounds == Knives.MagazineSize);
+        Assert.All(frames, frame => Assert.Equal(frame.Progress >= KnifeHandMotion.RefilledAt ? Knives.MagazineSize : 2, frame.Picture.Stock.Count));
+        Assert.Contains(frames, frame => frame.Picture.Stock.Count == 2);
+        Assert.Contains(frames, frame => frame.Picture.Stock.Count == Knives.MagazineSize);
 
         // The knives change while the hand is down out of the picture: every corner of the three lies under its edge.
-        var change = frames.First(frame => frame.Rounds == Knives.MagazineSize);
+        var change = frames.First(frame => frame.Picture.Stock.Count == Knives.MagazineSize);
         for (var index = 0; index < ThrowingKnivesPose.Count; index++)
         {
-            foreach (var corner in Placed(HandKnife, ThrowingKnivesPose.InHand(index, change.Motion)).SelectMany(triangle => triangle))
+            foreach (var corner in Placed(WholeKnife, change.Picture.Knife(index)).SelectMany(triangle => triangle))
             {
                 Assert.True(corner.Y < -corner.Z * WeaponPoseTests.HalfHeight, $"knife {index}: {corner} is in the picture when the knives change");
             }
@@ -114,43 +127,68 @@ public class ThrowingKnivesPoseTests
     [Fact]
     public void A_throw_starts_on_its_way_snaps_to_its_height_and_is_over_after_its_ticks()
     {
-        Assert.Equal(0.30f, ThrowingKnivesPose.ThrowAmount(0f), 3);
-        Assert.Equal(1f, ThrowingKnivesPose.ThrowAmount(6f), 3);
-        Assert.Equal(1.08f, ThrowingKnivesPose.ThrowAmount(10f), 3);
-        Assert.Equal(0f, ThrowingKnivesPose.ThrowAmount(34f), 3);
-        Assert.Equal(ThrowingKnivesPose.Rest, ThrowingKnivesPose.Throw(ThrowingKnivesPose.ThrowTicks));
-        Assert.Equal(ThrowingKnivesPose.Rest, ThrowingKnivesPose.Throw(-1f));
+        // The rows of probe B (issue #1459): the hand turns forward out of the wrist, 18 degrees by tick 2, 40 by tick 7,
+        // follows through to 41 at tick 12, and is up again with the next knife at tick 38, a little past its rest (1 degree,
+        // not the probe's 9: tipped back that far the spare knife came within 24 pixels of the crosshair).
+        Assert.Equal(18f, Throw(2f).ForwardDegrees, 3);
+        Assert.Equal(40f, Throw(7f).ForwardDegrees, 3);
+        Assert.Equal(41f, Throw(12f).ForwardDegrees, 3);
+        Assert.Equal(-1f, Throw(38f).ForwardDegrees, 3);
+        Assert.Equal(KnifeHandMotion.Rest, Throw(KnifeHandMotion.WaitTicks));
+        Assert.Equal(KnifeHandMotion.Rest, Throw(-1f));
 
-        // At its height the hand is in front of rest, lower and nearer to the middle of the picture, the tips forward.
-        var height = ThrowingKnivesPose.Throw(6f);
-        Assert.True(height.Shift is { X: < -0.05f, Y: < -0.03f, Z: > 0.03f }, $"{height.Shift}");
-        Assert.True(height.PitchDegrees < -30f);
+        // Already on its way in the first tick, and the fingers have let go of the knife by the second.
+        Assert.True(Throw(1f).ForwardDegrees > 5f, $"{Throw(1f)}");
+        Assert.Equal(1f, Throw(2f).Open, 3);
+
+        // At its height the hand is in front of rest, lower and nearer to the middle of the picture, turned forward.
+        var height = Throw(7f);
+        Assert.Equal(-0.032f, height.Shift.X, 4);
+        Assert.Equal(-0.006f, height.Shift.Y, 4);
+        Assert.Equal(0.032f, height.Shift.Z, 4);
+        Assert.True(height.ForwardDegrees > 30f);
     }
+
+    // The hand at a tick of the wait after a throw, with knives left and no reload.
+    private static KnifeHandRow Throw(float tick) => KnifeHandMotion.Posture(2, tick, 0f, 0f);
 
     [Fact]
     public void After_the_release_the_hand_never_jumps_from_one_tick_to_the_next()
     {
-        for (var tick = 1; tick <= ThrowingKnivesPose.ThrowTicks; tick++)
+        for (var tick = 1; tick <= KnifeHandMotion.WaitTicks; tick++)
         {
-            var (before, now) = (ThrowingKnivesPose.Throw(tick - 1), ThrowingKnivesPose.Throw(tick));
+            var (before, now) = (Throw(tick - 1), Throw(tick));
 
             Assert.True((now.Shift - before.Shift).Length() < 0.04f, $"tick {tick}: the hand moves {(now.Shift - before.Shift).Length()} m");
-            Assert.True(MathF.Abs(now.PitchDegrees - before.PitchDegrees) < 12f, $"tick {tick}: pitch {before.PitchDegrees} -> {now.PitchDegrees}");
+            Assert.True(MathF.Abs(now.ForwardDegrees - before.ForwardDegrees) < 12f, $"tick {tick}: forward {before.ForwardDegrees} -> {now.ForwardDegrees}");
+            Assert.True(MathF.Abs(now.LeftDegrees - before.LeftDegrees) < 8f, $"tick {tick}: left {before.LeftDegrees} -> {now.LeftDegrees}");
             Assert.True(MathF.Abs(now.RollDegrees - before.RollDegrees) < 8f, $"tick {tick}: roll {before.RollDegrees} -> {now.RollDegrees}");
         }
     }
 
     [Fact]
-    public void A_reload_starts_and_ends_at_rest_and_opens_the_fan_at_its_end()
+    public void A_reload_starts_and_ends_at_rest_and_the_fingers_hold_the_new_knife_when_the_hand_comes_up()
     {
-        Assert.Equal(ThrowingKnivesPose.Rest, ThrowingKnivesPose.Reload(0f));
-        var end = ThrowingKnivesPose.Reload(1f);
-        Assert.True(end.Shift.Length() < 1e-5f && MathF.Abs(end.PitchDegrees) < 1e-3f && MathF.Abs(end.RollDegrees) < 1e-3f, $"{end}");
-        Assert.Equal(ThrowingKnivesPose.FanRestDegrees, end.FanDegrees, 3);
+        // Not yet shown at its start (the weight of ReloadMotion is 0), at rest at its end, the fingers closed.
+        static KnifeHandRow Reload(float progress) => KnifeHandMotion.Posture(3, KnifeHandMotion.WaitTicks, progress, 1f);
+        Assert.Equal(KnifeHandMotion.Rest, KnifeHandMotion.Posture(3, KnifeHandMotion.WaitTicks, 0f, 0f));
+        var end = Reload(1f);
+        Assert.True(end.Shift.Length() < 1e-5f && MathF.Abs(end.ForwardDegrees) < 1e-3f && MathF.Abs(end.LeftDegrees) < 1e-3f && MathF.Abs(end.RollDegrees) < 1e-3f, $"{end}");
+        Assert.Equal(0f, end.Open, 3);
 
-        Assert.True(ThrowingKnivesPose.Reload(ThrowingKnivesPose.RefilledAt).Shift.Y < -0.2f);
-        Assert.Equal(ThrowingKnivesPose.FanClosedDegrees, ThrowingKnivesPose.Reload(0.72f).FanDegrees, 3);
-        Assert.Equal(ThrowingKnivesPose.FanRestDegrees, ThrowingKnivesPose.Reload(0.88f).FanDegrees, 3);
+        // Down, all three knives are wholly under the picture's edge (the new hand rests lower than the fan and need not go as far).
+        var down = KnifeHandPose.Place(KnifeHandTests.HandRig, Reload(KnifeHandMotion.RefilledAt), new KnifeStock(true, 2));
+        for (var index = 0; index < ThrowingKnivesPose.Count; index++)
+        {
+            Assert.All(
+                Placed(WholeKnife, down.Knife(index)).SelectMany(triangle => triangle),
+                corner => Assert.True(corner.Y < -corner.Z * WeaponPoseTests.HalfHeight, $"knife {index}: {corner} is in the picture"));
+        }
+
+        // From the way up on the fingers hold the knife.
+        Assert.Equal(0f, Reload(0.34f).Open, 3);
+        Assert.Equal(0f, Reload(0.72f).Open, 3);
+        Assert.Equal(0f, Reload(0.88f).Open, 3);
     }
 
     [Fact]
@@ -161,12 +199,11 @@ public class ThrowingKnivesPoseTests
         Assert.Equal(ReloadTicks, frames.Count);
         foreach (var (before, now) in frames.Zip(frames.Skip(1)))
         {
-            var moved = (now.Motion.Shift - before.Motion.Shift).Length();
+            var moved = (now.Row.Shift - before.Row.Shift).Length();
             Assert.True(moved < 0.06f, $"progress {now.Progress}: the hand moves {moved} m in a tick");
 
-            // The fan closes only while the hand is out of the picture (when the knives change) and opens in sight.
-            var changes = before.Rounds != now.Rounds;
-            Assert.True(changes || MathF.Abs(now.Motion.FanDegrees - before.Motion.FanDegrees) < 0.5f, $"progress {now.Progress}: the fan jumps");
+            // The fingers (0 hold, 2 open) close softly around the new knife, also when the knives change.
+            Assert.True(MathF.Abs(now.Row.Open - before.Row.Open) < 0.1f, $"progress {now.Progress}: the fingers jump");
         }
     }
 
@@ -179,49 +216,46 @@ public class ThrowingKnivesPoseTests
     // ---- rule 30: nothing runs through the sleeve ------------------------------------------------------------------
 
     [Fact]
-    public void At_rest_the_three_knives_stand_as_pose_s12_of_the_probe()
+    public void At_rest_the_three_knives_stand_as_in_probe_B()
     {
-        // The base of the middle blade: 12 mm in front of the hold point along the knife, 8 mm to the left of it, the
-        // knife 6 mm further along its thickness than the right one - all at the files' scale, turned into the picture.
-        var middle = Vector3.Transform(Vector3.Zero, ThrowingKnivesPose.InHand(1, ThrowingKnivesPose.Rest));
-        var tip = Vector3.Transform(new Vector3(0f, 0f, ThrowingKnivesPose.BladeLength * ThrowingKnivesPose.FileScale), ThrowingKnivesPose.InHand(1, ThrowingKnivesPose.Rest));
-        var along = Vector3.Normalize(tip - middle);
-
-        // The tip points 44 degrees up from the line of sight (a little less in the picture, the fan leans over by 6).
-        Assert.InRange(MathF.Asin(along.Y) * 180f / MathF.PI, ThrowingKnivesPose.PitchDegrees - 0.5f, ThrowingKnivesPose.PitchDegrees);
-        Assert.InRange(along.X, -0.1f, -0.05f);
-
-        // The outer knives lean away from it by the fan's angle, the right one to the right of the picture.
-        for (var index = 0; index < ThrowingKnivesPose.Count; index += 2)
+        // The seats of probe B (issue #1452, ergebnis/messer_b.txt): the base of each blade seen from the wrist, and where
+        // its tip points, both in the hand's file (+x left, y up, z forward).
+        Vector3[] bases = [new(0.10090f, 0.09210f, -0.01407f), new(0.09983f, 0.05434f, 0.11813f), new(0.08685f, 0.00124f, 0.12281f)];
+        Vector3[] tips = [new(-0.15720f, -0.22511f, 0.30598f), new(-0.23401f, -0.10708f, -0.32060f), new(-0.17323f, 0.08519f, -0.36297f)];
+        var rest = KnifeHandPose.Place(KnifeHandTests.HandRig, KnifeHandMotion.Rest, new KnifeStock(true, 2));
+        var wrist = Vector3.Transform(KnifeHandTests.HandRig.Pivots[KnifeHandPose.CuffIndex], WeaponPose.FileToCamera);
+        for (var index = 0; index < ThrowingKnivesPose.Count; index++)
         {
-            var pose = ThrowingKnivesPose.InHand(index, ThrowingKnivesPose.Rest);
-            var outer = Vector3.Normalize(
-                Vector3.Transform(new Vector3(0f, 0f, 1f), pose) - Vector3.Transform(Vector3.Zero, pose));
-            Assert.Equal(ThrowingKnivesPose.FanRestDegrees, MathF.Acos(Vector3.Dot(outer, along)) * 180f / MathF.PI, 1);
-            Assert.True(index == 0 ? outer.X > along.X + 0.1f : outer.X < along.X - 0.1f, $"knife {index} leans to {outer}");
+            var at = Vector3.Transform(Vector3.Zero, rest.Knife(index));
+            var tip = Vector3.TransformNormal(Vector3.UnitZ, rest.Knife(index));
+
+            Assert.True((at - (wrist + Vector3.Transform(bases[index], WeaponPose.FileToCamera))).Length() < 1e-4f, $"knife {index} at {at}");
+            Assert.True((tip - Vector3.Transform(tips[index], WeaponPose.FileToCamera)).Length() < 1e-4f, $"knife {index} points to {tip}");
         }
 
-        // The broad side of the blades faces the eyes: the blade's width (the file's y) lies across the picture.
-        var across = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitY, ThrowingKnivesPose.InHand(1, ThrowingKnivesPose.Rest)));
-        Assert.True(MathF.Abs(across.X) > 0.95f, $"the blade's width points to {across}");
+        // The hand itself stands unturned and unmoved, as its file has it.
+        Assert.True((rest.Hand.Translation - wrist).Length() < 1e-5f, $"{rest.Hand.Translation}");
+        Assert.True((Vector3.TransformNormal(Vector3.UnitZ, rest.Hand) - Vector3.UnitZ).Length() < 1e-5f);
     }
 
     [Theory]
-    [InlineData(ThrowingKnivesPose.FanRestDegrees)]
-    [InlineData(16.5f)]
-    [InlineData(ThrowingKnivesPose.FanClosedDegrees)]
-    public void At_rest_no_knife_runs_through_the_sleeve_or_another_knife(float fan)
+    [InlineData(3)]
+    [InlineData(2)]
+    [InlineData(1)]
+    public void At_rest_no_knife_runs_through_the_hand_the_sleeve_or_another_knife(int rounds)
     {
-        AssertRule30(ThrowingKnivesPose.Rest with { FanDegrees = fan }, rounds: ThrowingKnivesPose.Count, $"fan {fan}");
+        var picture = KnifeHandPose.Place(KnifeHandTests.HandRig, KnifeHandMotion.Rest, new KnifeStock(true, rounds - 1));
+
+        KnifeHandTests.AssertNoKnifeRunsThroughAnything(picture, $"{rounds} knives");
     }
 
     [Fact]
-    public void Through_three_throws_and_the_reload_no_knife_runs_through_the_sleeve_or_another_knife()
+    public void Through_three_throws_and_the_reload_no_knife_runs_through_the_hand_the_sleeve_or_another_knife()
     {
         var checkedFrames = 0;
         foreach (var frame in Play(World(), throws: 3, reload: true))
         {
-            AssertRule30(frame.Motion, frame.Rounds, $"tick {frame.Tick} (throw tick {frame.ThrowTick}, reload {frame.Progress:0.00})");
+            KnifeHandTests.AssertNoKnifeRunsThroughAnything(frame.Picture, frame.ToString());
             checkedFrames++;
         }
 
@@ -252,14 +286,15 @@ public class ThrowingKnivesPoseTests
     }
 
     [Fact]
-    public void The_check_of_rule_30_finds_knives_that_stand_too_deep_in_the_cuff()
+    public void The_check_of_rule_30_finds_knives_that_stand_too_deep_in_the_hand()
     {
-        // The proof that the check can fail: pulled 5 cm back into the sleeve, the fan's outer blades cut its wall.
-        var deeper = Matrix4x4.CreateTranslation(0f, 0f, -0.05f * ThrowingKnivesPose.FileScale);
-        var pairs = Enumerable.Range(0, ThrowingKnivesPose.Count).Sum(index => Pairs(
-            Placed(HandKnife, ThrowingKnivesPose.InSleeve(index, ThrowingKnivesPose.FanRestDegrees) * deeper), CuffWall));
+        // The proof that the check can fail: pushed 3 cm down into the hand, the spare knives cut the palm.
+        var rest = KnifeHandPose.Place(KnifeHandTests.HandRig, KnifeHandMotion.Rest, new KnifeStock(true, 2));
+        var palm = KnifeHandTests.Drawn(rest).Single(part => part.Name == "hand").Triangles;
+        var pairs = Enumerable.Range(1, ThrowingKnivesPose.Count - 1).Sum(index => KnifeHandTests.Cutting(
+            KnifeHandTests.Triangles(KnifeHandTests.Knife, KnifeHandPose.Seat(index) * Matrix4x4.CreateTranslation(0f, -0.03f, 0f) * rest.Hand), palm));
 
-        Assert.True(pairs > 0, "Knives pulled into the cuff should run through its wall.");
+        Assert.True(pairs > 0, "Knives pushed into the hand should run through its palm.");
     }
 
     // ---- within reach, beyond the near plane -----------------------------------------------------------------------
@@ -270,37 +305,52 @@ public class ThrowingKnivesPoseTests
         var shrink = Matrix4x4.CreateScale(WeaponPose.ShrinkTowardsEye);
         foreach (var frame in Play(World(), throws: 3, reload: true))
         {
-            var forearm = ThrowingKnivesPose.Forearm(frame.Motion, ForearmPivot);
-            WeaponPoseTests.AssertWithinReach(
-                ThrowingKnivesPose.SleeveFile, ThrowingKnivesPose.Sleeve(frame.Motion),
-                name => name == WeaponPose.Forearm ? forearm : Matrix4x4.Identity);
+            // Every part of the hand's file that is drawn, set by its own frame: the palm and the two postures of thumb and
+            // forefinger the drawn one lies between, the cuff, the forearm.
+            var (from, _, _) = frame.Picture.Grip;
+            string[] ofHand = ["hand", $"grip{from}", $"grip{from + 1}"];
+            Reaches(KnifeHandPose.CuffIndex, frame.Picture.Hand, ofHand.Contains);
+            Reaches(KnifeHandPose.CuffIndex, frame.Picture.Cuff, name => name == WeaponPose.Cuff);
+            Reaches(KnifeHandPose.ForearmIndex, frame.Picture.Forearm, name => name == WeaponPose.Forearm);
             for (var index = 0; index < ThrowingKnivesPose.Count; index++)
             {
-                if (!ThrowingKnivesPose.Shows(index, frame.Rounds))
+                if (!frame.Picture.Stock.Shows(index))
                 {
                     continue;
                 }
 
-                var pose = ThrowingKnivesPose.InHand(index, frame.Motion);
-                WeaponPoseTests.AssertWithinReach(ThrowingKnivesPose.HandFile, pose, _ => Matrix4x4.Identity);
-                var nearest = Placed(HandKnife, pose * shrink).SelectMany(triangle => triangle).Min(corner => corner.Z);
-                Assert.True(nearest > 5f * WeaponPose.NearPlane, $"tick {frame.Tick}: knife {index} comes as near as {nearest} m to the eye's plane");
+                var pose = frame.Picture.Knife(index);
+                WeaponPoseTests.AssertWithinReach(ThrowingKnivesPose.KnifeFile, pose, _ => Matrix4x4.Identity);
+                var nearest = Placed(WholeKnife, pose * shrink).SelectMany(triangle => triangle).Min(corner => corner.Z);
+                Assert.True(nearest > 5f * WeaponPose.NearPlane, $"{frame}: knife {index} comes as near as {nearest} m to the eye's plane");
             }
         }
+
+        // The frames of a picture take corners seen from their part's pivot; the file has them seen from its origin.
+        static void Reaches(int pivot, Matrix4x4 frame, Func<string, bool> parts) => WeaponPoseTests.AssertWithinReach(
+            KnifeHandPose.HandFile, Matrix4x4.CreateTranslation(-KnifeHandTests.HandRig.Pivots[pivot]) * frame, _ => Matrix4x4.Identity, parts);
     }
 
     [Fact]
-    public void At_rest_all_three_blades_are_in_the_picture()
+    public void At_rest_all_three_knives_are_in_the_picture()
     {
+        // The held knife is covered by the fingers at its tip and shows its grip, the spare ones show their blades: of each
+        // knife the base of the blade and the end that stands out of the hand are in the picture.
+        var rest = KnifeHandPose.Place(KnifeHandTests.HandRig, KnifeHandMotion.Rest, new KnifeStock(true, 2));
         for (var index = 0; index < ThrowingKnivesPose.Count; index++)
         {
-            var tip = Vector3.Transform(
-                new Vector3(0f, 0f, ThrowingKnivesPose.BladeLength * ThrowingKnivesPose.FileScale),
-                ThrowingKnivesPose.InHand(index, ThrowingKnivesPose.Rest));
-
-            Assert.True(
-                MathF.Abs(tip.X) < tip.Z * WeaponPoseTests.HalfWidth && MathF.Abs(tip.Y) < tip.Z * WeaponPoseTests.HalfHeight,
-                $"the tip of knife {index} at {tip} is outside the picture");
+            var pose = rest.Knife(index);
+            foreach (var (name, end) in new[]
+            {
+                ("the tip", new Vector3(0f, 0f, ThrowingKnivesPose.BladeLength * ThrowingKnivesPose.FileScale)),
+                ("the base of the blade", Vector3.Zero),
+            })
+            {
+                var seen = Vector3.Transform(end, pose);
+                Assert.True(
+                    MathF.Abs(seen.X) < seen.Z * WeaponPoseTests.HalfWidth && MathF.Abs(seen.Y) < seen.Z * WeaponPoseTests.HalfHeight,
+                    $"{name} of knife {index} at {seen} is outside the picture");
+            }
         }
     }
 
@@ -309,17 +359,33 @@ public class ThrowingKnivesPoseTests
     {
         // The game's frame reads the tick's events before the views are updated: the release comes before the first Step.
         var world = World();
-        var clock = new KnifeThrowClock();
-        world.Tick(PlayerInput.None with { Shoot = true });
-        clock.Released(Assert.Single(world.Events.OfType<ShotFired>()).Weapon);
-        clock.Step(world.Player.Ranged.Kind, SimulationClock.SecondsPerTick);
+        world.Player.Equip(1, WeaponKind.Pistol);
+        var hands = new HandsMotion(world.Player.Id);
+        Advance(PlayerInput.None with { Shoot = true });
+        Assert.Equal(WeaponKind.ThrowingKnives, Assert.Single(world.Events.OfType<ShotFired>()).Weapon);
+        Assert.Equal(0f, hands.KnifeTick, 3);
 
-        Assert.Equal(1f, clock.Tick, 3);
-        Assert.True(ThrowingKnivesPose.ThrowAmount(clock.Tick) > 0.3f);
+        Advance(PlayerInput.None);
+        Assert.Equal(1f, hands.KnifeTick, 3);
+        Assert.True(Throw(hands.KnifeTick).ForwardDegrees > 5f);
 
-        // Another weapon in the hand ends it at once.
-        clock.Step(WeaponKind.Pistol, SimulationClock.SecondsPerTick);
-        Assert.Equal(ThrowingKnivesPose.ThrowTicks, clock.Tick);
+        // Another weapon in the hand ends it at once: drawn again, the hand comes up with the next knife and throws nothing.
+        Advance(PlayerInput.None with { SelectSlot = 1 });
+        Assert.Equal(WeaponKind.Pistol, hands.Ranged);
+        Advance(PlayerInput.None with { SelectSlot = 0 });
+        Assert.Equal(WeaponKind.ThrowingKnives, hands.Ranged);
+        Assert.True(hands.KnifeTick >= 27f, $"the throw is shown again at {hands.KnifeTick}");
+
+        void Advance(PlayerInput input)
+        {
+            world.Tick(input);
+            foreach (var gameEvent in world.Events)
+            {
+                hands.OnEvent(gameEvent);
+            }
+
+            hands.Step(SimulationClock.SecondsPerTick, world.Player);
+        }
     }
 
     // ---- the crosshair stays free (issue #849) ---------------------------------------------------------------------
@@ -328,23 +394,24 @@ public class ThrowingKnivesPoseTests
     private const float CrosshairClearPixels = 24f;
 
     [Fact]
-    public void At_rest_and_in_the_throw_no_part_of_a_knife_in_the_hand_comes_near_the_middle_of_the_picture()
+    public void At_rest_and_in_the_throw_no_part_of_hand_or_knife_comes_near_the_middle_of_the_picture()
     {
-        var postures = new List<(string Name, KnifeMotion Motion, int Rounds)> { ("rest", ThrowingKnivesPose.Rest, ThrowingKnivesPose.Count) };
-        postures.AddRange(Enumerable.Range(0, ThrowingKnivesPose.ThrowTicks).Select(tick => ($"throw tick {tick}", ThrowingKnivesPose.Throw(tick), ThrowingKnivesPose.Count)));
-        postures.AddRange(Play(World(), throws: 3, reload: false).Select(frame => ($"game tick {frame.Tick}", frame.Motion, frame.Rounds)));
-
-        foreach (var (name, motion, rounds) in postures)
+        var pictures = new List<(string Name, KnifeHandPicture Picture)>();
+        for (var tick = 0; tick <= KnifeHandMotion.WaitTicks; tick++)
         {
-            for (var index = 0; index < ThrowingKnivesPose.Count; index++)
-            {
-                if (!ThrowingKnivesPose.Shows(index, rounds))
-                {
-                    continue;
-                }
+            // The last tick is rest, with all three knives. The held one is the one thrown: it is out of the hand from the
+            // tick of the throw until the hand has taken the next; both spare ones are always taken along.
+            pictures.Add(($"throw tick {tick}", KnifeHandPose.Place(KnifeHandTests.HandRig, Throw(tick), new KnifeStock(tick >= KnifeHandMotion.NextKnifeAt, 2))));
+        }
 
-                var near = NearestToMiddle(Placed(HandKnife, ThrowingKnivesPose.InHand(index, motion)));
-                Assert.True(near >= CrosshairClearPixels, $"{name}: knife {index} comes to {near:0.0} px of the middle (at least {CrosshairClearPixels} wanted)");
+        pictures.AddRange(Play(World(), throws: 3, reload: false).Select(frame => (frame.ToString(), frame.Picture)));
+
+        foreach (var (name, picture) in pictures)
+        {
+            foreach (var (part, triangles) in KnifeHandTests.Drawn(picture))
+            {
+                var near = KnifeHandTests.NearestToMiddle(triangles);
+                Assert.True(near >= CrosshairClearPixels, $"{name}: {part} comes to {near:0.0} px of the middle (at least {CrosshairClearPixels} wanted)");
             }
         }
     }
@@ -352,56 +419,21 @@ public class ThrowingKnivesPoseTests
     [Fact]
     public void Every_knife_in_the_hand_is_drawn_smaller_by_the_same_factor_and_the_whole_knife_keeps_its_size()
     {
-        Assert.InRange(ThrowingKnivesPose.HandScale, 0.4f, 0.9f);
+        // The factor of probe B, the same for the held and the spare knives.
+        const float HandScale = 0.4111f;
+        Assert.InRange(HandScale, 0.4f, 0.9f);
         var bladeLength = ThrowingKnivesPose.BladeLength * ThrowingKnivesPose.FileScale;
-        foreach (var fan in (float[])[ThrowingKnivesPose.FanClosedDegrees, ThrowingKnivesPose.FanRestDegrees])
+        for (var index = 0; index < ThrowingKnivesPose.Count; index++)
         {
-            for (var index = 0; index < ThrowingKnivesPose.Count; index++)
-            {
-                var pose = ThrowingKnivesPose.InSleeve(index, fan);
-                var along = Vector3.Transform(new Vector3(0f, 0f, bladeLength), pose) - Vector3.Transform(Vector3.Zero, pose);
-                Assert.Equal(bladeLength * ThrowingKnivesPose.HandScale, along.Length(), 4);
-            }
+            var pose = KnifeHandPose.Seat(index);
+            var along = Vector3.Transform(new Vector3(0f, 0f, bladeLength), pose) - Vector3.Transform(Vector3.Zero, pose);
+            Assert.Equal(bladeLength * HandScale, along.Length(), 4);
         }
 
         // The whole knife (in flight, stuck) is drawn by its own scale, not by the one of the hand.
         var flying = ThrowingKnivesPose.Flying(Vector3.Zero, Vector3.UnitZ, 0f);
         Assert.Equal(ThrowingKnivesPose.ThrownBladeLength, (Vector3.Transform(new Vector3(0f, 0f, bladeLength), flying) - Vector3.Transform(Vector3.Zero, flying)).Length(), 4);
     }
-
-    // The nearest the triangles come to the middle of the picture, in pixels of a 480 pixel high picture (the
-    // projection keeps triangles triangles): 0 if the middle lies inside one.
-    private static float NearestToMiddle(Vector3[][] triangles)
-    {
-        var pixelsPerSlope = 240f / WeaponPoseTests.HalfHeight;
-        var best = float.MaxValue;
-        foreach (var triangle in triangles)
-        {
-            if (triangle.Any(corner => corner.Z <= 0f))
-            {
-                return 0f;
-            }
-
-            var p = triangle.Select(corner => new Vector2(corner.X / corner.Z, corner.Y / corner.Z) * pixelsPerSlope).ToArray();
-            var inside = Enumerable.Range(0, 3).Select(i => Cross2(p[(i + 1) % 3] - p[i], -p[i])).ToArray();
-            if (inside.All(side => side >= 0f) || inside.All(side => side <= 0f))
-            {
-                return 0f;
-            }
-
-            for (var i = 0; i < 3; i++)
-            {
-                var (from, to) = (p[i], p[(i + 1) % 3]);
-                var along = to - from;
-                var u = along.LengthSquared() < 1e-9f ? 0f : Math.Clamp(Vector2.Dot(-from, along) / along.LengthSquared(), 0f, 1f);
-                best = MathF.Min(best, (from + (along * u)).Length());
-            }
-        }
-
-        return best;
-    }
-
-    private static float Cross2(Vector2 a, Vector2 b) => (a.X * b.Y) - (a.Y * b.X);
 
     // ---- in flight and stuck ---------------------------------------------------------------------------------------
 
@@ -511,9 +543,6 @@ public class ThrowingKnivesPoseTests
 
     // ---- helpers ---------------------------------------------------------------------------------------------------
 
-    /// <summary>One frame of the hand as the game draws it: what the view reads from the world in that tick.</summary>
-    private readonly record struct Frame(int Tick, int Rounds, float ThrowTick, bool Reloading, float Progress, KnifeMotion Motion);
-
     private static GameWorld World(string map = "P\n.\n.\n.\n.\n.\n.\n.\n.")
     {
         var world = new GameWorld(LevelParser.Parse(map), 1, Balance.Default);
@@ -523,96 +552,19 @@ public class ThrowingKnivesPoseTests
 
     /// <summary>
     /// Plays the game tick by tick as the view follows it: <paramref name="throws"/> throws one cooldown apart, then -
-    /// if asked - R and the whole reload. The throw's clock starts at <see cref="ShotFired"/>, the knives shown and the
-    /// reload's share come from the magazine, the reload's weight from <see cref="ReloadMotion"/>.
+    /// if asked - R and the whole reload.
     /// </summary>
-    private static IEnumerable<Frame> Play(GameWorld world, int throws, bool reload)
-    {
-        var motion = new ReloadMotion();
-        var clock = new KnifeThrowClock();
-        var total = (throws * CooldownTicks) + (reload ? ReloadTicks : 0);
-        for (var tick = 0; tick < total; tick++)
+    private static IEnumerable<KnifeHandTests.Frame> Play(GameWorld world, int throws, bool reload) => KnifeHandTests.Play(
+        world,
+        tick => PlayerInput.None with
         {
-            var input = PlayerInput.None with
-            {
-                Shoot = tick < throws * CooldownTicks && tick % CooldownTicks == 0,
-                Reload = reload && tick == throws * CooldownTicks,
-            };
-            world.Tick(input);
-            // The order of the game's frame: first the tick's events (WeaponViews.OnEvent), then the views' update.
-            foreach (var gameEvent in world.Events)
-            {
-                if (gameEvent is ShotFired shot)
-                {
-                    clock.Released(shot.Weapon);
-                }
-                else if (gameEvent is ReloadFinished)
-                {
-                    motion.Reset();
-                }
-            }
+            Shoot = tick < throws * CooldownTicks && tick % CooldownTicks == 0,
+            Reload = reload && tick == throws * CooldownTicks,
+        },
+        (throws * CooldownTicks) + (reload ? ReloadTicks : 0));
 
-            var ranged = world.Player.Ranged;
-            clock.Step(ranged.Kind, SimulationClock.SecondsPerTick);
-            var magazine = ranged.Magazine;
-            motion.Step(ranged.Kind, magazine.IsReloading, magazine.ReloadProgress, SimulationClock.SecondsPerTick);
-            yield return new Frame(
-                tick,
-                ThrowingKnivesPose.ShownRounds(magazine.Rounds, magazine.Size, magazine.IsReloading, magazine.ReloadProgress),
-                clock.Tick,
-                magazine.IsReloading,
-                magazine.ReloadProgress,
-                ThrowingKnivesPose.Motion(clock.Tick, motion.Progress, motion.Weight));
-        }
-    }
-
-    // Rule 30 for one frame: the shown knives against the sleeve's wall and forearm, against each other, and what of
-    // them lies behind the lid against the eye.
-    private static void AssertRule30(KnifeMotion motion, int rounds, string when)
-    {
-        var sleeve = ThrowingKnivesPose.Sleeve(motion);
-        var wall = Placed(CuffWall, sleeve)
-            .Concat(Placed(ForearmMesh, ThrowingKnivesPose.Forearm(motion, ForearmPivot) * Matrix4x4.CreateTranslation(ForearmPivot) * sleeve))
-            .ToArray();
-        var cover = wall.Concat(Placed(Lid, sleeve)).ToArray();
-        var knives = Enumerable.Range(0, ThrowingKnivesPose.Count)
-            .Where(index => ThrowingKnivesPose.Shows(index, rounds))
-            .Select(index => (Index: index, Mesh: Placed(HandKnife, ThrowingKnivesPose.InHand(index, motion))))
-            .ToList();
-
-        foreach (var (index, mesh) in knives)
-        {
-            var pairs = Pairs(mesh, wall);
-            Assert.True(pairs == 0, $"{when}: knife {index} runs through the sleeve in {pairs} pairs of triangles.");
-
-            // Behind the lid nothing of the knife is seen: each such corner in the picture has sleeve in front of it.
-            var inSleeve = ThrowingKnivesPose.InSleeve(index, motion.FanDegrees);
-            foreach (var corner in HandKnife.SelectMany(triangle => triangle).Distinct())
-            {
-                if (!BehindLid(Vector3.Transform(corner, inSleeve)))
-                {
-                    continue;
-                }
-
-                var seen = Vector3.Transform(corner, inSleeve * sleeve);
-                var inPicture = seen.Z > 0f && MathF.Abs(seen.X) <= seen.Z * WeaponPoseTests.HalfWidth && MathF.Abs(seen.Y) <= seen.Z * WeaponPoseTests.HalfHeight;
-                Assert.True(
-                    !inPicture || cover.Any(triangle => ClubBendTests.Hit(Vector3.Zero, seen, triangle) is > 0f and < 1f),
-                    $"{when}: a corner of knife {index} behind the lid is seen at {seen}.");
-            }
-        }
-
-        // Knife against knife depends on the fan alone. In front of the lid none cuts another; behind it the cut
-        // stumps may (rule 30: they are seen from nowhere).
-        foreach (var index in knives.Select(knife => knife.Index))
-        {
-            foreach (var other in knives.Select(knife => knife.Index).Where(other => other > index))
-            {
-                var (inFront, _) = KnifeAgainstKnife(index, other, motion.FanDegrees, ThrowingKnivesPose.HandScale);
-                Assert.True(inFront == 0, $"{when}: knives {index} and {other} run through each other in front of the lid in {inFront} pairs of triangles.");
-            }
-        }
-    }
+    // Rule 30 for one frame - no knife through the hand, the sleeve or another knife, over the whole length of the knives,
+    // which have no hidden stumps any more - is KnifeHandTests.AssertNoKnifeRunsThroughAnything.
 
     // The pose of the accepted probe (issue #204): the knives at their full size. Rule 30 counts its pairs of triangles.
     private const float FullSize = 1f;
@@ -682,12 +634,6 @@ public class ThrowingKnivesPoseTests
 
     private static Vector3[][] Placed(Vector3[][] mesh, Matrix4x4 pose) =>
         [.. mesh.Select(triangle => triangle.Select(corner => Vector3.Transform(corner, pose)).ToArray())];
-
-    // How many pairs of triangles cut each other: an edge of the one goes through the other.
-    private static int Pairs(Vector3[][] first, Vector3[][] second) =>
-        first.Sum(a => second.Count(b => Cuts(a, b) || Cuts(b, a)));
-
-    private static bool Cuts(Vector3[] edges, Vector3[] triangle) => CutPoints(edges, triangle).Any();
 
     // Where the edges of the one triangle go through the other.
     private static IEnumerable<Vector3> CutPoints(Vector3[] edges, Vector3[] triangle)

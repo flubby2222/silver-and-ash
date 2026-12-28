@@ -107,17 +107,23 @@ public sealed partial class GameWorld
 
     /// <summary>
     /// A knife in flight ended in <paramref name="stone"/>: if that is a prop that breaks, it takes the hit and the knife
-    /// is spent in it (issue #1443). Returns false for anything else: there the knife glances off or sticks as ever.
+    /// is spent in it (issue #1443). Returns false for anything else: there the knife glances off or sticks as ever - a prop
+    /// that never breaks only reports the hit (issue #1535).
     /// </summary>
     private bool StrikePropWithKnife(ThrownKnife knife, RayHit stone)
     {
-        if (PropStruckAt(stone.Point, knife.Direction) is not { } piece)
+        if (PropStruckAt(stone.Point, knife.Direction) is { } piece)
         {
-            return false;
+            StrikeProp(piece, stone.Point, knife.Direction, knife.Weapon, knife.Thrower);
+            return true;
         }
 
-        StrikeProp(piece, stone.Point, knife.Direction, knife.Weapon, knife.Thrower);
-        return true;
+        if (LastingPropAt(stone.Point, knife.Direction) is { } lasting)
+        {
+            StrikeProp(lasting, stone.Point, knife.Direction, knife.Weapon, knife.Thrower);
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -217,8 +223,8 @@ public sealed partial class GameWorld
 
     /// <summary>
     /// One bullet (or pellet) along <paramref name="direction"/>: hits up to 1 + pierce targets before the first wall.
-    /// Every target it really struck goes into <paramref name="struck"/>, with the damage it dealt, a breakable prop it
-    /// ends in into <paramref name="props"/>.
+    /// Every target it really struck goes into <paramref name="struck"/>, with the damage it dealt, a prop it ends in into
+    /// <paramref name="props"/>.
     /// </summary>
     private void FirePellet(
         Vector3 origin, Vector3 direction, RangedBalance values, WeaponKind kind, Player attacker, StruckTargets struck,
@@ -262,9 +268,9 @@ public sealed partial class GameWorld
         {
             // Issue #1443: a prop that breaks answers for itself; the impact says so, so no mark is left hanging in the air.
             var piece = PropStruckAt(impact.Point, direction);
-            if (piece is not null)
+            if ((piece ?? LastingPropAt(impact.Point, direction)) is { } struckProp)
             {
-                props.Add((piece, impact.Point, direction));
+                props.Add((struckProp, impact.Point, direction));
             }
 
             _events.Add(new BulletImpact(impact.Point, impact.Normal, kind) { Direction = direction, Flown = impact.Distance, PropId = piece?.Id });

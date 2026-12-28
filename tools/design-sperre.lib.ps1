@@ -138,11 +138,15 @@ function Get-ApprovalNumbers([string]$prompt) {
     foreach ($m in [regex]::Matches($text, '\d+')) { [int]$m.Value }
 }
 
+# The user folder as Windows knows it, not $env:USERPROFILE: a command can point that variable anywhere, for instance at
+# invented transcripts. The tests replace this function in their copy of this file; no call of a gate or hook can.
+function Get-UserFolder { return [Environment]::GetFolderPath('UserProfile') }
+
 # The transcript of a session. The path is built here and never read from an approval, so an invented approval cannot
 # bring its own transcript.
 function Get-Transcript([string]$session) {
     if ($session -notmatch '^[0-9a-fA-F-]{8,64}$') { return }
-    $projects = [IO.Path]::Combine($env:USERPROFILE, '.claude', 'projects')
+    $projects = [IO.Path]::Combine((Get-UserFolder), '.claude', 'projects')
     return Get-ChildItem -Path (Join-Path $projects "*\$session.jsonl") -File -ErrorAction SilentlyContinue | Select-Object -First 1
 }
 
@@ -214,4 +218,26 @@ function Get-ApprovalProblem([string]$File, $Pr, [string]$Repository) {
         if (Test-HumanMessage -Session ([string]$entry.session) -Number $Number -Time $time -Position ([long]$entry.position)) { return '' }
     }
     return 'Eine Abnahme ist eingetragen, aber im Gespraechsprotokoll steht dazu keine Nachricht des Menschen.'
+}
+
+# For the hooks that guard a message of the human (design-abnahme.ps1, loesch-freigabe.ps1).
+
+# Every text in a tool input, however deep it lies.
+function Get-Texts($value) {
+    if ($value -is [string]) { return $value }
+    if ($value -is [array]) { foreach ($v in $value) { Get-Texts $v }; return }
+    if ($value -is [Management.Automation.PSCustomObject]) { foreach ($p in $value.PSObject.Properties) { Get-Texts $p.Value } }
+}
+
+# True if a tool call would send such a message. A terminal gets a command line, where it can stand anywhere ($Anywhere);
+# everywhere else a mere mention is fine and only a line of its own, or the text as a whole, counts ($Test).
+function Test-ToolSends($data, [string]$Anywhere, [scriptblock]$Test) {
+    $terminal = [string]$data.tool_name -match '^mcp__terminal__'
+    foreach ($text in @(Get-Texts $data.tool_input)) {
+        if ($terminal -and $text -match $Anywhere) { return $true }
+        # Line by line, and the text as a whole: a list may be spread over several lines.
+        $lines = @($text -split '\r?\n|\\n')
+        foreach ($part in $lines + ($lines -join "`n")) { if (& $Test $part.Trim(" `t`r`n`"'``")) { return $true } }
+    }
+    return $false
 }

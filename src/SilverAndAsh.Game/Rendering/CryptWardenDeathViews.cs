@@ -55,12 +55,15 @@ internal sealed partial class ModelCryptWardenView
             return;
         }
 
-        // The pose he died in: what he did then stands still since.
+        // The pose he died in: what he did then stands still since, the pose of a blow he was still giving way to as well.
+        var recoil = reactions.RecoilOf(warden);
         CryptWardenSwing.Pose(CryptWardenSwing.TickOf(warden), _pivots, _posed);
+        WardenRecoilPose.Apply(recoil, _pivots, _posed);
         CryptWardenDeathLook.Pose(death, ticks, _posed, _frames);
+        WardenRecoilPose.KeepStaffUp(recoil, death, ticks, _frames);
         var stood = ModelPlacement.Place(warden.ShownPosition, warden.Facing);
         var way = reactions.WayOf(warden.Id, () => _body.WayOut(level, stood));
-        var reaction = reactions.Of(warden.Id);
+        var reaction = recoil.Under(reactions.Of(warden.Id));
         var place = reaction.Jerk * stood * Matrix4x4.CreateTranslation(way * GhoulDeathRoom.Share(ticks));
 
         var colour = reaction.Critical ? GhoulAnimations.CriticalFlashColor : GhoulAnimations.FlashColor;

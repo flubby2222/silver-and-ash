@@ -19,6 +19,7 @@ public static class SettingsFile
     private const string FullScreenName = "fullScreen";
     private const string EnemyHealthBarsName = "enemyHealthBars";
     private const string DamageNumbersName = "damageNumbers";
+    private const string RotatingMinimapName = "rotatingMinimap";
     private const string FastWalkName = "fastWalkOutOfCombat";
     private const string RecordClipsName = "recordClips";
     private const string ClipWithoutHudName = "clipWithoutHud";
@@ -107,6 +108,7 @@ public static class SettingsFile
         return Is(FullScreenName) ? settings with { FullScreen = value.GetBoolean() }
             : Is(EnemyHealthBarsName) ? settings with { EnemyHealthBars = value.GetBoolean() }
             : Is(DamageNumbersName) ? settings with { DamageNumbers = value.GetBoolean() }
+            : Is(RotatingMinimapName) ? settings with { RotatingMinimap = value.GetBoolean() }
             : Is(FastWalkName) ? settings with { FastWalkOutOfCombat = value.GetBoolean() }
             : Is(RecordClipsName) ? settings with { RecordClips = value.GetBoolean() }
             : Is(ClipWithoutHudName) ? settings with { ClipWithoutHud = value.GetBoolean() }
@@ -127,6 +129,7 @@ public static class SettingsFile
             writer.WriteNumber(HitStopName, Math.Round((decimal)settings.HitStop, 2));
             writer.WriteBoolean(EnemyHealthBarsName, settings.EnemyHealthBars);
             writer.WriteBoolean(DamageNumbersName, settings.DamageNumbers);
+            writer.WriteBoolean(RotatingMinimapName, settings.RotatingMinimap);
             writer.WriteBoolean(FastWalkName, settings.FastWalkOutOfCombat);
             writer.WriteBoolean(RecordClipsName, settings.RecordClips);
             writer.WriteBoolean(ClipWithoutHudName, settings.ClipWithoutHud);

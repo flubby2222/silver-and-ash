@@ -132,14 +132,14 @@
       "foto": "rest-knives",
       "szene": "rest-knives",
       "hand": "rechts",
-      "gier": -18.3,
-      "nick": 63.9,
-      "rolle": -106.6,
-      "manschette": [494, 364, 726, 480],
+      "gier": -31.0,
+      "nick": 32.5,
+      "rolle": -107.9,
+      "manschette": [641, 333, 854, 480],
       "rand_links": null,
-      "rand_rechts": null,
-      "rand_unten": [494, 726],
-      "abnahme": "Kein Urteil zum Arm; Bestand von v0.14.0, vorläufig. 2026-12-09, #1067: „Die wurfmesser sind zu weit in der mitte“, Änderung mit der Überarbeitung der Waffenmodelle (#998)"
+      "rand_rechts": [368, 480],
+      "rand_unten": [641, 854],
+      "abnahme": "2026-12-27, #1459, Hand B im Spiel (Film und Vergleichsblatt zum Stand edcb1a72): „abnahme 1459“ auf die Frage „Die Haltung weicht von der Arm-Norm ab. Soll sie als Norm fürs Wurfmesser gelten?“ (Kommentar „Urteil des Menschen“ am Issue)"
     }
   }
 }
