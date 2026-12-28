@@ -23,6 +23,12 @@ public enum TextureVariant
 
     /// <summary>The sixth texture (catacomb_ceiling_f.png: coffers). Ceilings only.</summary>
     F,
+
+    /// <summary>
+    /// Bare earth instead of stone (earth_wall.png, issue #1416): the walls of a hole dug behind the masonry. Never rolled -
+    /// only the fittings of a secret room ask for it - and no piece of masonry has a model in it.
+    /// </summary>
+    Earth,
 }
 
 /// <summary>The textures chosen for one room: one variant each for its walls, floor and ceiling.</summary>
@@ -48,7 +54,7 @@ public static class TextureVariants
     private static readonly TextureVariant[] Floors = [.. Walls, TextureVariant.E];
     private static readonly TextureVariant[] Ceilings = [.. Floors, TextureVariant.F];
 
-    /// <summary>The variants that exist for surfaces of kind <paramref name="kind"/>: walls A to D, floors A to E, ceilings A to F.</summary>
+    /// <summary>The variants of stone for surfaces of kind <paramref name="kind"/>: walls A to D, floors A to E, ceilings A to F.</summary>
     public static IReadOnlyList<TextureVariant> Of(SurfaceKind kind) => kind switch
     {
         SurfaceKind.Wall => Walls,
@@ -56,4 +62,7 @@ public static class TextureVariants
         SurfaceKind.Ceiling => Ceilings,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown kind of surface."),
     };
+
+    /// <summary>All variants with a texture for surfaces of kind <paramref name="kind"/>: those of stone and the earth.</summary>
+    public static IReadOnlyList<TextureVariant> WithEarth(SurfaceKind kind) => [.. Of(kind), TextureVariant.Earth];
 }

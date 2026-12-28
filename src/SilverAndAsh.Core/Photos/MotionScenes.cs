@@ -274,7 +274,10 @@ public static class MotionScenes
         .. WeaponEffectScenes.Clips(),
         .. DamageNumberScenes.Clips(),
         .. CounterScenes.Clips(),
+        EarthRoomScenes.WalkIn(),
+        EarthRoomScenes.BreakAndWalkIn(),
         .. GhoulCrowdScenes.Clips(),
+        .. CandleScenes.Clips(),
     ];
 
     /// <summary>The clip called <paramref name="name"/>, or null.</summary>
