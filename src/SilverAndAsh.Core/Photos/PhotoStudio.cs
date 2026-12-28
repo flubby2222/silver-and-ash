@@ -26,16 +26,25 @@ public sealed class PhotoStudio
     private const float LookHeight = 1f;
 
     private readonly LevelZero _levelZero;
+    private readonly IReadOnlyList<RoomTemplate> _templates;
 
     /// <summary>A studio for level 0 from <paramref name="templates"/>, with <paramref name="balance"/> (standard values if null).</summary>
     public PhotoStudio(IReadOnlyList<RoomTemplate> templates, Balance? balance = null)
     {
         _levelZero = new LevelZero(templates);
+        _templates = templates;
         Balance = balance ?? Balance.Default;
     }
 
     /// <summary>The balancing values of every world built here.</summary>
     public Balance Balance { get; }
+
+    /// <summary>
+    /// The preview of the room template called <paramref name="template"/> (e.g. "combat/t-crossing.txt"), without
+    /// enemies (<see cref="RoomPreview"/>): the room as the game builds it, the player in its doorway.
+    /// </summary>
+    public GameWorld Preview(string template) =>
+        new RoomPreview(_templates.Single(room => room.Name == template), withEnemies: false).NewWorld(Seed, Balance);
 
     /// <summary>A run of level 0 as it begins: start room, level name, standard weapons.</summary>
     public GameWorld StartRun() => _levelZero.NewRun(Seed, Balance);

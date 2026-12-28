@@ -16,7 +16,7 @@ namespace SilverAndAsh.Game.Rendering;
 internal sealed class RoomFittingsView : IDisposable
 {
     // Parts of this name shine themselves: embers and flames.
-    private const string Shining = "coals";
+    private const string Shining = ModelFlames.Part;
 
     private readonly string _directory;
     private readonly FileLog? _log;
@@ -235,19 +235,10 @@ internal sealed class RoomFittingsView : IDisposable
 
         private const int PhaseStep = 37;
 
-        private readonly IReadOnlyList<(Vector3 Foot, IReadOnlyList<int> Triangles)> _single =
-            FlameMotion.Split(model.Geometry(0).Positions, model.Geometry(0).Indices);
+        private readonly ModelFlames _flames = new(model);
 
         public FittedModel Placed => placed;
 
-        public void Draw(long tick)
-        {
-            var frame = Matrix4x4.CreateTranslation(model.Rig.Pivots[0]) * placed.Placement;
-            for (var flame = 0; flame < _single.Count; flame++)
-            {
-                var (foot, triangles) = _single[flame];
-                model.DrawTriangles(0, triangles, FlameMotion.At(flame, foot, tick, number * PhaseStep) * frame, placed.IsMirrored);
-            }
-        }
+        public void Draw(long tick) => _flames.Draw(placed.Placement, placed.IsMirrored, tick, number * PhaseStep);
     }
 }

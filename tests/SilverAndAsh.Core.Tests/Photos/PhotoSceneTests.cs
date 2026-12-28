@@ -215,6 +215,7 @@ public class PhotoSceneTests
             "dungeon-9m-hanging-chain", "dungeon-9m-grille-door", // issue #1475
             "height-35", "height-45", "height-60", "height-80", "height-stairs-80", // issue #1405
             "lights-torches", "lights-candles", "lights-chests", "lights-wall-lit", "lights-wall-dark", "lights-crowd", // issue #1409
+            "candles-3m", "candles-1m", "candles-wall-lit", "candles-wall-dark", "candles-wall-empty", "candles-crowd", // issue #1446
             "menu-settings-middle", "menu-settings-end", // issue #1030: the list turns
         ];
 

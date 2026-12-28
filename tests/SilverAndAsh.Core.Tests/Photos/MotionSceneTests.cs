@@ -127,6 +127,7 @@ public class MotionSceneTests
             "effect-inventory-moves", "effect-hud-moves", "effect-hud-2-moves", // issue #1580
             "damage-numbers-body", "damage-numbers-head", "damage-numbers-crit", "damage-numbers-blunderbuss",
             "damage-numbers-burn", "damage-numbers-gorm", // issue #343
+            "candles-walk", "candles-strike", "candles-crowd-walk", // issue #1446
             "dungeon-ball-and-chain-past", "dungeon-ball-through-and-shot", "dungeon-straw-bed-struck", // issue #1475
         ];
 

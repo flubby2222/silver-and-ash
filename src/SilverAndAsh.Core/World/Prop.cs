@@ -62,6 +62,18 @@ public sealed record Prop : ILevelSolid
         return offset;
     }
 
+    /// <summary>The light on it where it stands, or null if it does not shine.</summary>
+    public RoomLight? Light => Kind.Light is { } light
+        ? new RoomLight(At(light.Flame), light.Kind)
+        : null;
+
+    // A point of the piece's model in the level: turned with it and moved to where it stands.
+    private Vector3 At(Vector3 inModel)
+    {
+        var ground = Centre + Turn(new Vector2(inModel.X, inModel.Z), Turns);
+        return new Vector3(ground.X, Foot + inModel.Y, ground.Y);
+    }
+
     /// <summary>True if <paramref name="point"/> lies in its body and it stops shots.</summary>
     public bool Contains(Vector3 point) => Kind.BlocksShots && Holds(point);
 

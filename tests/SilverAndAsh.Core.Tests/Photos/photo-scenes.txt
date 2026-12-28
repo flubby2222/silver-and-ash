@@ -492,3 +492,9 @@ dungeon-9m-straw-bed | ticks 1 menu None --O-- | From 9 m: the straw bed (issue 
 dungeon-9m-iron-cage | ticks 1 menu None --O-- | From 9 m: the iron cage (issue #1475).
 dungeon-9m-hanging-chain | ticks 1 menu None --O-- | From 9 m: the chain from the ceiling (issue #1475).
 dungeon-9m-grille-door | ticks 1 menu None --O-- | From 9 m: the grille door in its passage (issue #1475).
+candles-3m | ticks 1 menu None ----- | The candle stand of the T-crossing from 3 m (issue #1446).
+candles-1m | ticks 1 menu None ----- | The candle stand of the T-crossing from 1.2 m, the weapon in hand beside the flames (issue #1446).
+candles-wall-lit | ticks 1 menu None ----- | A candle stand right at a wall, seen from its side (issue #1446).
+candles-wall-dark | ticks 1 menu None ----- | The other side of that wall: no light comes through (issue #1446).
+candles-wall-empty | ticks 1 menu None ----- | The same without the stand, to compare the dark side with (issue #1446).
+candles-crowd | ticks 1 menu None ----- | Twelve candle stands in one room (issue #1446).
