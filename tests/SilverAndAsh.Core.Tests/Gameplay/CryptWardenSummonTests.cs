@@ -466,14 +466,12 @@ public partial class CryptWardenSummonTests
     }
 
     [Fact]
-    public void The_borrowed_pose_goes_up_stays_and_ends_where_the_recovery_begins()
+    // Issue #1567, verdict of 2026-12-28 ("for the call it raises both arms"): the call no longer borrows the pose of the
+    // blow. The film of the call is as long as the announcement and the recovery of the balance, and it reaches the recovery
+    // exactly when the ghouls rise.
+    public void The_film_of_the_call_is_as_long_as_the_announcement_and_the_recovery_of_the_balance()
     {
-        Assert.Equal(0f, CryptWardenSwing.CallTick(0f));
-        Assert.Equal(CryptWardenSwing.WidestTick, CryptWardenSwing.CallTick(0.75f), 3);
-        Assert.Equal(CryptWardenSwing.HitTick, CryptWardenSwing.CallTick(1f), 3);
-        for (var progress = 0.01f; progress <= 1f; progress += 0.01f)
-        {
-            Assert.True(CryptWardenSwing.CallTick(progress) >= CryptWardenSwing.CallTick(progress - 0.01f) - 0.001f);
-        }
+        Assert.Equal((int)CryptWardenSwing.CallTicks, Ticks(Values.SummonWindUpTime));
+        Assert.Equal((int)CryptWardenSwing.CallEndTick, Ticks(Values.SummonWindUpTime) + Ticks(Values.RecoverTime));
     }
 }

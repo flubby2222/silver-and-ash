@@ -57,7 +57,7 @@ internal sealed partial class ModelCryptWardenView
 
         // The pose he died in: what he did then stands still since, the pose of a blow he was still giving way to as well.
         var recoil = reactions.RecoilOf(warden);
-        CryptWardenSwing.Pose(CryptWardenSwing.TickOf(warden), _pivots, _posed);
+        CryptWardenSwing.Pose(reactions.FilmOf(warden), _pivots, _posed);
         WardenRecoilPose.Apply(recoil, _pivots, _posed);
         CryptWardenDeathLook.Pose(death, ticks, _posed, _frames);
         WardenRecoilPose.KeepStaffUp(recoil, death, ticks, _frames);

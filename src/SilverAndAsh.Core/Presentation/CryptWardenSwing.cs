@@ -11,7 +11,7 @@ namespace SilverAndAsh.Core.Presentation;
 /// where they are (two-bone leg IK as in the sample). Pure computation - when the blow lands is decided by
 /// <see cref="CryptWarden"/>; <see cref="TickOf"/> turns its state into the film tick.
 /// </summary>
-public static class CryptWardenSwing
+public static partial class CryptWardenSwing
 {
     /// <summary>Length of the wind-up in film ticks (1 s): the eye is red from 0 up to here.</summary>
     public const float WindUpTicks = 60f;
@@ -33,8 +33,6 @@ public static class CryptWardenSwing
 
     // The columns of Keys after the tick: pelvis x, y, z (m), hip turn, chest turn, lean, side lean, nod, right upper arm
     // forward and out, elbow, right hand in space (Y, X, Z), left upper arm forward, out, elbow (all degrees).
-    private const int Columns = 17;
-
     private static readonly double[][] Keys =
     [
         [-24, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -60,8 +58,9 @@ public static class CryptWardenSwing
     private static readonly double[][] Tangents = TangentsOf(Keys);
 
     /// <summary>
-    /// The film tick to draw <paramref name="warden"/> at: while it draws back 0 to 60 by its progress, in the recovery 60 to 144,
-    /// otherwise 0 (guard) - except while it calls ghouls (<see cref="CallTick"/>). The time of the blow is Core's - the film follows it, also if the balance changes the two durations.
+    /// The tick of the blow's film to draw <paramref name="warden"/> at: while it draws back 0 to 60 by its progress, in the
+    /// recovery 60 to 144, otherwise 0 (guard). The time of the blow is Core's - the film follows it, also if the balance
+    /// changes the two durations. While it calls ghouls it has a film of its own over this one (<see cref="WardenFilm"/>).
     /// </summary>
     public static float TickOf(CryptWarden warden)
     {
@@ -69,24 +68,10 @@ public static class CryptWardenSwing
         return warden.State switch
         {
             CryptWardenState.WindingUp => WindUpTicks * warden.WindUpProgress,
-            CryptWardenState.WindingUpSummon => CallTick(warden.SummonProgress),
             CryptWardenState.Recovering => HitTick + (RecoverTicks * warden.RecoverProgress),
             _ => 0f,
         };
     }
-
-    /// <summary>
-    /// The call of the ghouls (issue #1567) borrows the pose of the blow until it has one of its own: the lantern goes up
-    /// slowly, stays at <see cref="WidestTick"/> and sweeps down with the call, where the recovery takes over.
-    /// <paramref name="progress"/> is <see cref="CryptWarden.SummonProgress"/>.
-    /// </summary>
-    public static float CallTick(float progress) => progress < CallSweep
-        ? WidestTick * Math.Min(1f, progress / CallRaised)
-        : WidestTick + ((HitTick - WidestTick) * (progress - CallSweep) / (1f - CallSweep));
-
-    // Shares of the announcement: the lantern is up; the sweep begins.
-    private const float CallRaised = 0.6f;
-    private const float CallSweep = 0.9f;
 
     /// <summary>
     /// Works out where every part stands at <paramref name="tick"/> (clamped to the film, -24 to 168).
@@ -102,9 +87,15 @@ public static class CryptWardenSwing
             throw new ArgumentException($"The warden has {CryptWardenLook.Parts.Count} parts.");
         }
 
-        var curve = Sample(tick);
-        var places = new Place[pivots.Count];
-        var pivot = pivots.Select(p => new V3(p.X, p.Y, p.Z)).ToArray();
+        Write(SwingPlaces(tick, PointsOf(pivots)), frames);
+    }
+
+    private static V3[] PointsOf(IReadOnlyList<Vector3> pivots) => [.. pivots.Select(p => new V3(p.X, p.Y, p.Z))];
+
+    private static Place[] SwingPlaces(float tick, V3[] pivot)
+    {
+        var curve = Sample(Keys, Tangents, tick);
+        var places = new Place[pivot.Length];
         Body(curve, pivot, places);
         foreach (var side in new[] { Side.Left, Side.Right })
         {
@@ -113,30 +104,35 @@ public static class CryptWardenSwing
         }
 
         Staff(pivot, places);
+        return places;
+    }
+
+    private static void Write(Place[] places, Span<Matrix4x4> frames)
+    {
         for (var i = 0; i < places.Length; i++)
         {
             frames[i] = places[i].AsFrame(FootLift);
         }
     }
 
-    // The curves at a tick: the 17 values of Keys, blended with a smoothstep and the slopes as a correction.
-    private static double[] Sample(float tick)
+    // The curves at a tick: the values of the keys, blended with a smoothstep and the slopes as a correction.
+    private static double[] Sample(double[][] keys, double[][] tangents, float tick)
     {
-        var t = Math.Clamp((double)tick, Keys[0][0], Keys[^1][0]);
+        var t = Math.Clamp((double)tick, keys[0][0], keys[^1][0]);
         var i = 0;
-        while (i < Keys.Length - 2 && Keys[i + 1][0] < t)
+        while (i < keys.Length - 2 && keys[i + 1][0] < t)
         {
             i++;
         }
 
-        var h = Keys[i + 1][0] - Keys[i][0];
-        var u = (t - Keys[i][0]) / h;
+        var h = keys[i + 1][0] - keys[i][0];
+        var u = (t - keys[i][0]) / h;
         var k = u * u * (3 - (2 * u));
-        var values = new double[Columns];
-        for (var c = 0; c < Columns; c++)
+        var values = new double[keys[i].Length - 1];
+        for (var c = 0; c < values.Length; c++)
         {
-            values[c] = ((1 - k) * Keys[i][c + 1]) + (k * Keys[i + 1][c + 1])
-                + (h * u * (1 - u) * (((1 - u) * Tangents[i][c]) - (u * Tangents[i + 1][c])));
+            values[c] = ((1 - k) * keys[i][c + 1]) + (k * keys[i + 1][c + 1])
+                + (h * u * (1 - u) * (((1 - u) * tangents[i][c]) - (u * tangents[i + 1][c])));
         }
 
         return values;
@@ -144,15 +140,16 @@ public static class CryptWardenSwing
 
     private static double[][] TangentsOf(double[][] keys)
     {
+        var columns = keys[0].Length - 1;
         var tangents = new double[keys.Length][];
         for (var i = 0; i < keys.Length; i++)
         {
-            tangents[i] = new double[Columns];
+            tangents[i] = new double[columns];
         }
 
         for (var i = 1; i < keys.Length - 1; i++)
         {
-            for (var c = 0; c < Columns; c++)
+            for (var c = 0; c < columns; c++)
             {
                 var before = (keys[i][c + 1] - keys[i - 1][c + 1]) / (keys[i][0] - keys[i - 1][0]);
                 var after = (keys[i + 1][c + 1] - keys[i][c + 1]) / (keys[i + 1][0] - keys[i][0]);
@@ -289,6 +286,8 @@ public static class CryptWardenSwing
         public static V3 operator *(V3 a, double s) => new(a.X * s, a.Y * s, a.Z * s);
 
         public static V3 operator /(V3 a, double s) => new(a.X / s, a.Y / s, a.Z / s);
+
+        public static V3 operator *(double s, V3 a) => a * s;
     }
 
     // A turn (3 x 3, a column holds where an axis goes), angles in degrees, right-handed as in Blender.
@@ -346,6 +345,36 @@ public static class CryptWardenSwing
                 (k * cross.X * cross.Y) + cross.Z, 1 - (k * ((cross.X * cross.X) + (cross.Z * cross.Z))), (k * cross.Y * cross.Z) - cross.X,
                 (k * cross.X * cross.Z) - cross.Y, (k * cross.Y * cross.Z) + cross.X, 1 - (k * ((cross.X * cross.X) + (cross.Y * cross.Y))));
         }
+
+        /// <summary>The turn that takes the direction <paramref name="from"/> to <paramref name="to"/>, and with it the
+        /// plane it spans with <paramref name="side"/> to that of <paramref name="toSide"/>.</summary>
+        public static M3 Turning(V3 from, V3 side, V3 to, V3 toSide)
+        {
+            var (a, b) = (Basis(from, side), Basis(to, toSide));
+            return b * a.Transposed;
+
+            static M3 Basis(V3 along, V3 side)
+            {
+                var x = along.Unit;
+                var y = (side - (x * x.Dot(side))).Unit;
+                var z = x.Cross(y);
+                return new M3(x.X, y.X, z.X, x.Y, y.Y, z.Y, x.Z, y.Z, z.Z);
+            }
+        }
+
+        /// <summary>The turn <paramref name="share"/> of the shortest way from <paramref name="a"/> to <paramref name="b"/>.</summary>
+        public static M3 Slerp(M3 a, M3 b, double share)
+        {
+            var q = Quaternion.Slerp(a.ToQuaternion(), b.ToQuaternion(), (float)share);
+            var m = Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(q));
+            return new(m.M11, m.M21, m.M31, m.M12, m.M22, m.M32, m.M13, m.M23, m.M33);
+        }
+
+        private Quaternion ToQuaternion() => Quaternion.CreateFromRotationMatrix(new Matrix4x4(
+            (float)M00, (float)M10, (float)M20, 0f,
+            (float)M01, (float)M11, (float)M21, 0f,
+            (float)M02, (float)M12, (float)M22, 0f,
+            0f, 0f, 0f, 1f));
 
         public V3 Column(int index) => index switch
         {
