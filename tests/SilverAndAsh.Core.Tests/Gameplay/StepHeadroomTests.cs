@@ -27,6 +27,9 @@ public class StepHeadroomTests
     private const float Middle = 15f;
     private const float Tolerance = 0.001f;
 
+    /// <summary>Where the two steps of <see cref="TwoSteps"/> meet: a little beside the middle of a player who walks straight on.</summary>
+    private const float Seam = Middle + 0.1f;
+
     /// <summary>Starting distances between the front of the body and the step: every centimetre.</summary>
     private const int Distances = 130;
 
@@ -68,6 +71,18 @@ public class StepHeadroomTests
                 data.Add(low, way, 0f);
                 data.Add(low, way, 40f);
             }
+        }
+
+        return data;
+    }
+
+    public static TheoryData<Low, Way> BothCeilings()
+    {
+        var data = new TheoryData<Low, Way>();
+        foreach (var way in Enum.GetValues<Way>())
+        {
+            data.Add(Low.SolidFromBeforeTheStep, way);
+            data.Add(Low.Cells, way);
         }
 
         return data;
@@ -213,6 +228,96 @@ public class StepHeadroomTests
 
         Assert.Equal(StepStart - Radius, beside.Z, Tolerance);
         Assert.Equal((0.15f, true), (stands.Y, grounded));
+    }
+
+    [Theory]
+    [MemberData(nameof(BothCeilings))]
+    public void Between_two_steps_without_headroom_a_player_is_stopped_by_both(Low low, Way way)
+    {
+        // Most of the body meets the lower step, only its side the corner of the higher one. Pushed out of the higher one
+        // alone it would still be over the lower one, where the head has no room either.
+        var (atTheSteps, atAWall) = (TwoSteps(low, Underside), Hall(low, Underside, wall: true));
+        var stopped = 0;
+        for (var i = 0; i < Distances; i++)
+        {
+            var distance = 0.003f + (i * 0.01f);
+            var (player, twin) = (Start(atTheSteps, distance, 0f), Start(atAWall, distance, 0f));
+            for (var tick = 0; tick < 60; tick++)
+            {
+                player.Tick(InputOf(way, tick));
+                twin.Tick(InputOf(way, tick));
+
+                var where = FormattableString.Invariant($"from {distance:0.000} m, tick {tick}: at {player.Position}, at a wall {twin.Position}");
+                Assert.True(Vector3.Distance(player.Position, twin.Position) < Tolerance, where);
+                Assert.False(HeadIsInACeiling(atTheSteps, player.Position, player.CollisionHeight), where);
+            }
+
+            stopped += player.Position.Z + Radius > StepStart - Tolerance ? 1 : 0;
+        }
+
+        Assert.True(stopped > Distances / 4, $"only {stopped} ways reached the steps - the test would prove nothing");
+    }
+
+    [Theory]
+    [InlineData(BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height, Low.SolidFromBeforeTheStep)]
+    [InlineData(BodySizes.CryptWarden.Radius, BodySizes.CryptWarden.Height, Low.SolidFromBeforeTheStep)]
+    [InlineData(BodySizes.Gorm.Radius, BodySizes.Gorm.Height, Low.SolidFromBeforeTheStep)]
+    [InlineData(BodySizes.Gorm.Radius, BodySizes.Gorm.Height, Low.Cells)]
+    public void Between_two_steps_without_headroom_an_enemy_is_stopped_by_both(float radius, float height, Low low)
+    {
+        var level = TwoSteps(low, height + 0.15f);
+        var steering = new EnemySteering(radius, height, Balance.Default.Player.Gravity, repathTicks: 30);
+        var (position, velocity) = (new Vector3(Middle - 0.5f, 0f, StepStart - radius - 0.5f), Vector3.Zero);
+        for (var tick = 0; tick < 60; tick++)
+        {
+            (position, velocity) = steering.Walk(level, position, velocity, new Vector3(1f, 0f, 3f), []);
+
+            Assert.Equal(0f, position.Y);
+            Assert.True(position.Z + radius < StepStart + Tolerance, $"tick {tick}: {position}");
+        }
+
+        Assert.Equal(StepStart - radius, position.Z, Tolerance);
+        Assert.True(position.X > Seam, $"{position} - it slides along both steps");
+    }
+
+    [Theory]
+    [InlineData(Underside, 0f)]
+    [InlineData(Underside + 0.2f, Rise)]
+    public void Stepping_up_ducked_counts_the_room_to_stand_up_again(float underside, float feet)
+    {
+        var reached = new Vector3(Middle, 0f, StepStart - Radius + 0.05f);
+
+        var stepped = CharacterCollision.StepUp(
+            Hall(Low.SolidFromBeforeTheStep, underside, wall: false), reached, Radius, BodySizes.Player.DodgeHeight, StepHeight, standingHeight: Height);
+
+        Assert.Equal(reached with { Y = feet }, stepped);
+    }
+
+    [Theory]
+    [InlineData(Height, 15f)]
+    [InlineData(BodySizes.Player.DodgeHeight, 1.5f)]   // ducked where nobody can stand: the floor it is on is no step either
+    public void Where_no_step_lacks_headroom_it_is_pushed_out_only_once(float height, float underside)
+    {
+        // Between two pillars closer together than the body is wide, each pushes it towards the other: a second round of
+        // pushing would leave it somewhere else. A flier never looks for steps, so among pillars it moves the same way.
+        var pillar = new PropKind("pillar", "none", PropBody.Round(0.5f, 1.4f), PropAlignment.Free, PropMaterial.Stone);
+        var level = Hall(Low.SolidFromBeforeTheStep, underside, wall: false, rise: 0f);
+        level = level.WithProps([.. level.Props, new Prop(pillar, Middle - 0.6f, StepStart + 1f), new Prop(pillar, Middle + 0.6f, StepStart + 1f)]);
+        var (walker, flier) = (new Vector3(Middle + 0.05f, 0f, StepStart), new Vector3(Middle + 0.05f, 0f, StepStart));
+        var wedged = 0;
+        for (var tick = 0; tick < 60; tick++)
+        {
+            (walker, _) = Move(walker, StepHeight);
+            (flier, _) = Move(flier, float.PositiveInfinity);
+
+            Assert.Equal(flier, walker);
+            wedged += CharacterCollision.Overlaps(level, walker, Radius - Tolerance, height) ? 1 : 0;
+        }
+
+        Assert.True(wedged > 10, $"wedged between the pillars in {wedged} ticks only - the test would prove nothing");
+
+        (Vector3 Position, Vector3 Velocity) Move(Vector3 position, float stepHeight) => CharacterCollision.Move(
+            level, position, new Vector3(0f, 0f, 5f), Radius, SimulationClock.SecondsPerTick, height, stepHeight, standingHeight: Height);
     }
 
     [Theory]
@@ -449,6 +554,15 @@ public class StepHeadroomTests
         }
 
         return new Level(cells, 7, 5).WithProps(solids);
+    }
+
+    /// <summary>The hall with two steps side by side instead of one, 0.2 m and 0.35 m high; they meet at the <see cref="Seam"/>.</summary>
+    private static Level TwoSteps(Low low, float underside)
+    {
+        var level = Hall(low, underside, wall: false, rise: 0f);
+        return level.WithProps([.. level.Props,
+            new Prop(Stone(Seam - 2f, 14f, 0.2f), (2f + Seam) / 2f, StepStart + 7f),
+            new Prop(Stone(28f - Seam, 14f, 0.35f), (Seam + 28f) / 2f, StepStart + 7f)]);
     }
 
     /// <summary>A block across the whole hall, from one Z to the other.</summary>
