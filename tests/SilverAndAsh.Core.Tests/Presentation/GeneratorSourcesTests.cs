@@ -38,7 +38,7 @@ public class GeneratorSourcesTests
         ["gegenstandsblatt.py"] = "sheet of pictures for judging",
         ["gehalten_nah.py"] = "close-up pictures for judging",
         ["herz_blatt.py"] = "sheet of pictures for judging",
-        ["holzverbau.py"] = "kit for design samples",
+        ["holzverbau.py"] = "library; only its sample of a broken wall shows the picture, no part erdraum_bauen.py builds for the game",
         ["kachel_bausteine.py"] = "library of wall_tiles.py, which notes the sources",
         ["kartenbild.py"] = "reads its own renders",
         ["kartenbild_blatt.py"] = "sheet of pictures for judging",

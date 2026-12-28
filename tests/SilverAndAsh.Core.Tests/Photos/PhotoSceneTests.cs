@@ -211,6 +211,9 @@ public class PhotoSceneTests
             "props-2m-barrel-chair-broken", "props-2m-bucket-urn", "props-2m-bucket-urn-broken", "props-2m-pumpkin-candle",
             "props-2m-pumpkin-candle-broken", "props-2m-table-hit-1", "props-2m-table-hit-2", // issue #1443
             "height-35", "height-45", "height-60", "height-80", "height-stairs-80", // issue #1405
+            "earth-room", "earth-room-around", "earth-room-corner", "earth-room-corner-around", "earth-room-yoke", "earth-room-gap",
+            "earth-room-10m", "earth-room-back", "earth-room-wall", "earth-room-breach-a", "earth-room-breach-b", "earth-room-breach-c",
+            "earth-room-breach-d", "earth-room-breach-mirrored", // issue #1416
             "lights-torches", "lights-candles", "lights-chests", "lights-wall-lit", "lights-wall-dark", "lights-crowd", // issue #1409
             "candles-3m", "candles-1m", "candles-wall-lit", "candles-wall-dark", "candles-wall-empty", "candles-crowd", // issue #1446
             "menu-settings-middle", "menu-settings-end", // issue #1030: the list turns
