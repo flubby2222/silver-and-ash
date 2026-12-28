@@ -22,8 +22,6 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ### Behoben
 - **Wurfmesser beim abgebrochenen Nachladen (#1751):** Weicht man mitten im Nachladen aus, verschwinden keine Messer mehr im Bild. Die Hand taucht kurz ab und kommt mit den Messern zurück, die noch da sind.
 - **Minimap-Pfeil steht ruhig (#1756):** Dreht sich die Karte mit, zittert der Pfeil in der Mitte nicht mehr. Außerdem wird die Karte nur noch neu gezeichnet, wenn sich etwas ändert, das spart Rechenzeit.
-
-### Behoben
 - **Gegner laufen um Säulen und Wendeltreppen herum (#1495):** Sie planen ihren Weg jetzt außen herum, statt mitten hindurch.
 
 ## [0.15.0] – 2026-12-28 – Konter & Katakomben
