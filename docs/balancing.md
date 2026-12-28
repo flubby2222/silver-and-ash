@@ -1918,20 +1918,23 @@ Dritter Angriff: Er ruft Ghule aus dem Boden seines Raums. Alle Werte stehen unt
 | `summonWindUpTime` | 2 | Ankündigung in Sekunden, immer gleich lang (Ring: 1,8, Schlag: 1) |
 | `summonMax` | 3 | so viele von ihm gerufene Ghule leben höchstens zugleich; ein Ruf füllt nur auf; 0 = er ruft nie |
 | `summonInterval` | 20 | Sekunden von Ruf zu Ruf; der erste kommt so lange nach dem ersten Verfolgen |
+| `summonRingMin`, `summonRingMax` | 2 und 4 | Ring um den Wächter, in dem sie aufsteigen (Meter, Mitte zu Mitte) |
+| `summonPlayerDistance` | 1,5 | so viele Meter bleibt jeder Spieler frei |
+| `summonFirstHitDelay` | 1 | Sekunden nach dem Auftauchen, vor denen kein Schlag von ihnen trifft |
 
-Wo sie auftauchen, regeln die Werte der Wellen: `difficulty.playerDistance` (dazu der Weg, den ein Spieler während des Auftauchens schaffen kann, zusammen rund 15 m), `difficulty.spacing` und `difficulty.emergeTime`. Sie geben weder Erfahrung noch Beute.
+**Wo sie auftauchen** (Urteil vom 27.12.2026: „Sie sollten um ihn herum spawnen.“): gleichmäßig verteilt im Ring, wo es geht in seiner Mitte. Steht etwas im Weg, dreht sich der Ring weiter; geht es gleichmäßig nicht (Ecke, Wand im Rücken), nimmt jeder nächste die Richtung, die am weitesten von den anderen weg ist. Reicht der Platz nicht, kommen weniger. `difficulty.playerDistance` gilt für sie nicht mehr, `difficulty.emergeTime` schon. Sie greifen wie alle anderen nacheinander an (`attackTurns`, #1403) und geben weder Erfahrung noch Beute.
 
-**Wie viel schwerer der Raum wird** (Kampf-Bot, `fight --seeds 1..20 --weapon blade,pistol,axe --reaction 0.25`, je Waffe 20 Läufe; Zeit und Schaden je betretenem Wächterraum, neue Zeile `WARDEN ROOMS` des Bots). „Vorher“ und „nur Leben“ sind derselbe Stand mit `summonMax` 0 und 300 bzw. 400 Leben:
+**Wie viel schwerer der Raum wird** (Kampf-Bot, `fight --seeds 1..20 --weapon blade,pistol,axe --reaction 0.25`, je Waffe 20 Läufe; Zeit und Schaden je betretenem Wächterraum, Zeile `WARDEN ROOMS` des Bots). „Vorher“ ist derselbe Stand mit `summonMax` 0 und 300 Leben; Zeile für Zeile gleich mit `main` (08a1a117):
 
-| Waffe | Sekunden vorher / nur Leben / beides | Schaden vorher / nur Leben / beides | im Raum gestorben vorher / beides | Rufe, Ghule |
-|---|---|---|---|---|
-| Klinge | 39,2 / 46,9 / 48,6 | 23,0 / 24,7 / 22,0 | 1 / 0 von 15 | 15, 45 |
-| Pistole | 51,7 / 62,0 / 76,4 | 10,0 / 10,0 / 12,9 | 0 / 0 von 14 | 33, 99 |
-| Axt | 30,0 / 35,2 / 35,1 | 19,7 / 19,7 / 24,1 | 2 / 3 von 16 | 12, 36 |
+| Waffe | Sekunden vorher → jetzt | Schaden vorher → jetzt | im Raum gestorben vorher / jetzt | Rufe, Ghule | Treffer gerufener Ghule |
+|---|---|---|---|---|---|
+| Klinge | 26,2 → 31,0 | 17,7 → 19,3 | 1 / 1 von 15 | 5, 15 | 0 |
+| Pistole | 52,7 → 72,2 | 6,9 → 10,0 | 0 / 0 von 18 | 41, 123 | 2 |
+| Axt | 27,1 → 31,3 | 11,3 → 11,3 | 1 / 1 von 15 | 7, 21 | 0 |
 
-Der Raum dauert 17 bis 48 % länger; Schaden und Tode ändern sich kaum (bei 14 bis 16 Räumen je Waffe Rauschen). Gewonnen: 47 von 60 Läufen vorher und nachher. Jeder Ruf brachte drei Ghule, nie fehlte ein Platz. Von 73 Ankündigungen führten 60 zum Ruf, in den übrigen starb der Wächter vorher. Am seltensten ruft er gegen die Axt (12-mal in 16 Räumen), weil der Raum dort am schnellsten vorbei ist.
+Der Raum dauert 15 bis 37 % länger. Gewonnen: 51 von 60 Läufen vorher und nachher. Mit Klinge und Axt ist der Raum oft vorbei, bevor er ruft (12 Rufe in 30 Räumen), mit der Pistole ruft er gut zweimal je Raum. Jeder Ruf brachte drei Ghule.
 
-Mit einem langsameren Bot (`--reaction 0.4`, Seeds 1..30, nur 8 Wächterräume je Waffe, also schwache Zahlen): Pistole 50,8 → 70,1 s und 20,4 → 34,1 Schaden je Raum, 0 → 1 Tod; Klinge 21,3 → 27,8 s und 25,8 → 29,5 Schaden, 4 → 4 Tode; 2 von 24 Rufen brachten weniger als drei (auch das Auffüllen zählt so). Grenze der Messung: Der Bot weicht Schlägen von Ghulen fast fehlerlos aus. Für einen Menschen ist der Raum vermutlich stärker schwerer geworden; das zeigt erst der Spieltest.
+Mit einem langsameren Bot (`--reaction 0.4`, Seeds 1..30, je Waffe 15 Wächterräume): Pistole 45,1 → 59,0 s und 22,1 → 27,5 Schaden je Raum, 2 → 4 Tode, 13 → 11 gewonnene Läufe; Klinge 23,4 → 24,8 s und 27,3 → 35,1 Schaden, 7 → 9 Tode, gewonnen keiner. Mit der Klinge trafen gerufene Ghule 6-mal, alle in den ersten 2 s nach dem Auftauchen, frühestens nach 1,00 s: Wer nahe am Wächter steht und langsam reagiert, bekommt den Ring zu spüren. Grenze der Messung: Der schnelle Bot weicht Schlägen von Ghulen fast fehlerlos aus. Für einen Menschen ist der Raum vermutlich stärker schwerer geworden; das zeigt erst der Spieltest.
 
 ## Gruftwächter: Reichweite des Hiebs (#1331, vorläufig)
 
