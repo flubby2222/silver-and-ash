@@ -168,16 +168,16 @@ internal static class ThrowingKnivesScenes
 
     // The clip of the reloads broken off: the throws, then R and the dodge after it, by turns to the left and to the right.
     private static readonly int[] BrokenOffThrows = [30, 100];
-    private static readonly int[] BrokenOffReloads = [190, 330, 480, 523];
-    private static readonly int[] BrokenOffDodges = [230, 400, 520];
+    private static readonly int[] BrokenOffReloads = [190, 330, 480, 531];
+    private static readonly int[] BrokenOffDodges = [238, 400, 528];
     private const int BrokenOffEnd = 660;
 
     /// <summary>
-    /// The clip of a reload broken off by a dodge (issue #1751): 40 ticks after R, 70 ticks after R, and 40 ticks after R with R
+    /// The clip of a reload broken off by a dodge (issue #1751): 48 ticks after R, 70 ticks after R, and 48 ticks after R with R
     /// again 3 ticks later. The hand goes below the picture with the new knives and comes up with the ones that are left.
     /// </summary>
     public static MotionScene BrokenOffReload() =>
-        new("knives-broken-off-reload", "The hand with one throwing knife left: a reload broken off by a dodge after 40 ticks, one after 70 ticks, and one after 40 ticks with R again 3 ticks later: no knife vanishes in the picture (issue #1751).",
+        new("knives-broken-off-reload", "The hand with one throwing knife left: a reload broken off by a dodge after 48 ticks, one after 70 ticks, and one after 48 ticks with R again 3 ticks later: no knife vanishes in the picture (issue #1751).",
             studio => new PhotoSetup(KnivesInHand(studio.Arena('D', DummyMetres)))
             {
                 Ticks = BrokenOffEnd,

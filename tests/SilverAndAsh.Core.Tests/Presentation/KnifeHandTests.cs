@@ -301,6 +301,11 @@ public class KnifeHandTests
                 again++;
                 var when = $"dodge {dodge} ticks after R, R again {pause} later, {thrown} thrown";
                 AssertKnivesChangeOutOfSight(frames, fastest, when);
+
+                // It turns round where it is: no more coming up before it goes down for the new knives.
+                var down = frames.Skip(last + second - 1).TakeWhile((frame, index) => index == 0 || frame.Progress < KnifeHandMotion.RefilledAt).ToList();
+                Assert.All(down.Zip(down.Skip(1)), pair => Assert.True(
+                    pair.Second.Row.Shift.Y < pair.First.Row.Shift.Y + 0.005f, $"{when}, {pair.Second}: the hand comes up from {pair.First.Row} to {pair.Second.Row}"));
                 Assert.Equal(new KnifeStock(true, 2), frames[^1].Picture.Stock);
                 Assert.Equal(KnifeHandMotion.Rest, frames[^1].Row);
             }
