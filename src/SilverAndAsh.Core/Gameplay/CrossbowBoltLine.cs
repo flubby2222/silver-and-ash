@@ -16,14 +16,15 @@ internal static class CrossbowBoltLine
 
     /// <summary>
     /// Where the bolt starts if the skeleton stands at <paramref name="position"/> and looks along <paramref name="facing"/>
-    /// (length 1). Close to a wall the crossbow would reach into the stone: then the bolt starts at its chest.
+    /// (length 1). Close to a wall the crossbow would reach into the stone, and close to a grille
+    /// through it, although it sees what is behind (issue #1475): then the bolt starts at its chest.
     /// </summary>
     public static Vector3 Origin(Level level, Vector3 position, Vector3 facing)
     {
         var chest = position + new Vector3(0f, BodySizes.CrossbowSkeleton.MuzzleHeight, 0f);
         var muzzle = chest + (facing * BodySizes.CrossbowSkeleton.MuzzleForward)
             + (new Vector3(facing.Z, 0f, -facing.X) * BodySizes.CrossbowSkeleton.MuzzleSide);
-        return LineOfSight.IsClear(level, chest, muzzle) ? muzzle : chest;
+        return LineOfSight.IsClearForShots(level, chest, muzzle) ? muzzle : chest;
     }
 
     /// <summary>The point of <paramref name="target"/> it aims at.</summary>
