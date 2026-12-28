@@ -336,6 +336,13 @@ public sealed partial class Player
     public float CritDamage =>
         _player.CritDamage + (_boons.CritDamage * BoonCount(Boon.CritDamage)) + ItemEffects.CritDamageBonus(_items, _balance.Items);
 
+    /// <summary>
+    /// How likely a melee blow of this player, charged to <paramref name="charge"/> (0 to 1), staggers an enemy it hits: the
+    /// charge itself (issue #1086) plus every chosen <see cref="Boon.Stagger"/>, added up, at most 1 (issue #1595). It has
+    /// no say in a counter. A value of the attacking player (online co-op, decision record 0003).
+    /// </summary>
+    public float StaggerChance(float charge) => MathF.Min(1f, charge + (_boons.Stagger * BoonCount(Boon.Stagger)));
+
     /// <summary>Level ups whose bonus has not been chosen yet. While above 0, the world waits.</summary>
     public int PendingBoons => _offers.Count;
 
@@ -371,7 +378,8 @@ public sealed partial class Player
                 break;
         }
 
-        // Damage, experience and critical damage work through their counts (the damage rule, AddExperience, CritDamage).
+        // Damage, experience, critical damage and stagger work through their counts (the damage rule, AddExperience,
+        // CritDamage, StaggerChance).
         events.Add(new BoonChosen(Id, boon));
         return true;
     }
@@ -952,7 +960,7 @@ public sealed partial class Player
         var boxes = _boxes().ToList();
         (Position, Velocity) = CharacterCollision.Move(
             _level, Position, Velocity, BodySizes.Player.Radius, Dt, CollisionHeight, bodies: _bodies().ToList(), boxes: boxes,
-            climbs: true);
+            climbs: true, standingHeight: BodySizes.Player.Height);
 
         // Falling speed at the end of this tick - needed for the landing dip, because landing sets it to 0.
         var fallSpeed = -(Velocity.Y - _player.Gravity * Dt);
@@ -960,7 +968,8 @@ public sealed partial class Player
         var airTicksBeforeLanding = _ticksInAir;
         var gravity = IsDashing ? 0f : _player.Gravity;
         (Position, Velocity, var grounded) = CharacterCollision.MoveVertically(
-            _level, Position, Velocity, BodySizes.Player.Radius, CollisionHeight, gravity, Dt, boxes);
+            _level, Position, Velocity, BodySizes.Player.Radius, CollisionHeight, gravity, Dt, boxes,
+            standingHeight: BodySizes.Player.Height);
         IsGrounded = grounded;
         _ticksInAir = grounded ? 0 : _ticksInAir + 1;
 
@@ -989,7 +998,8 @@ public sealed partial class Player
         const float LookAhead = 2f * SimulationClock.SecondsPerTick;
         var ahead = Position + (Velocity * LookAhead);
         return CharacterCollision.StepUp(
-            _level, ahead, BodySizes.Player.Radius, CollisionHeight, BodySizes.Player.StepHeight, boxes).Y > ahead.Y;
+            _level, ahead, BodySizes.Player.Radius, CollisionHeight, BodySizes.Player.StepHeight, boxes,
+            BodySizes.Player.Height).Y > ahead.Y;
     }
 
     /// <summary>

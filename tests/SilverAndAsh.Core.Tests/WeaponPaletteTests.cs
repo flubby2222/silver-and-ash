@@ -37,8 +37,6 @@ public class WeaponPaletteTests
     {
         ["pistol.glb"] = 11.5,
         ["pistol_drop.glb"] = 11.5,
-        ["hunters_axe.glb"] = 100.0,
-        ["axe_drop.glb"] = 100.0,
         ["throwing_knife_hand.glb"] = 100.0, // not drawn any more, waits for the decision in issue #1459
     };
 
@@ -46,7 +44,6 @@ public class WeaponPaletteTests
     private static readonly Dictionary<string, double> CardsNotYet = new()
     {
         ["Pistol"] = 76.4,
-        ["HuntersAxe"] = 82.1,
     };
 
     // The colours of assets/palette/waffenpalette.json as the human fixed them on 2026-12-25 ("Alle 3 Ja", issue #1476).

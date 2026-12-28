@@ -64,9 +64,12 @@ public class WorldTickTraceTests
     // Before the merge the way they wait changed twice more, both named in the issue: Prowling with attackTurns.waitSideTime,
     // and one that loses its reach for a moment keeps its place for a second (AttackTurns). The proof above still holds, see
     // Without_the_turns_of_attacks_the_trace_is_the_one_from_before_them.
-    private const string HallChecksum = "6F7D77DD736AD4FC88410A9969A1C957B38E197B4D5B194806DBACA662B05AB0";
+    // Changed on purpose in #1595: a sixth boon (Boon.Stagger) is in the pool, so a level up offers other boons and the bot
+    // picks among six. With that boon left out of the offers and of the bot's picks seed 502 gives the checksum from before
+    // (6F7D77DD...), byte for byte. With it no bat dies with seed 502; 505 is the next seed that reaches every phase again.
+    private const string HallChecksum = "9EAB31A78439F010AAD4DE19D94AFE79CFCDB55A3E259BC6D70BF4CA98A923BC";
 
-    private const int Seed = 502;
+    private const int Seed = 505;
 
     [Fact]
     public void A_bot_run_in_a_hall_full_of_enemies_gives_the_same_trace_as_before()
