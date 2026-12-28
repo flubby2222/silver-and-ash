@@ -10,3 +10,4 @@
 **Beim Wiederverwenden zu beachten:** Form und UVs passen zum Stand im Spiel, die Texturen lassen sich also einfach tauschen.
 Neu bauen: in `tools/models/hunters_axe.py` die beiden Zeilen weglassen, die `jagdaxt.EISEN` und `jagdaxt.HOLZ` setzen, in
 `tools/models/drop_waffen.py` `EISEN` und `HOLZ` aus den Reihen „Eisen“ und „Holz“ der Hauptpalette laden.
+Die flachen HUD-Zeichen `icon_axe` und `icon_axe_active` sind danach mit `tools/hud/hud_axt.py` aus dem Modell neu zu rendern.
