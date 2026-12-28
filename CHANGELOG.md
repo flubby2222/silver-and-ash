@@ -6,6 +6,9 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ## [Unveröffentlicht]
 
+### Behoben
+- **Wurfmesser beim abgebrochenen Nachladen (#1751):** Weicht man mitten im Nachladen aus, verschwinden keine Messer mehr im Bild. Die Hand taucht kurz ab und kommt mit den Messern zurück, die noch da sind.
+
 ## [0.15.0] – 2026-12-28 – Konter & Katakomben
 
 ### Hinzugefügt
