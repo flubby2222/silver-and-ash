@@ -1,29 +1,27 @@
 """Wurfmesser des Jaegers (Throwing Knives), Entwurf e "Schwarzruecken" aus dem Probestueck zu Issue #204
 
-Erzeuger fuer das Spiel (Issue #821). Ein Messer, zwei Dateien:
+Erzeuger fuer das Spiel (Issue #821), Textur in der Waffenpalette (Issue #1459):
 
-  throwing_knife.glb        das ganze Messer (196 Dreiecke): im Flug und im Ziel. Das Spiel zeichnet es mit 1/1,8.
-  throwing_knife_hand.glb   Handmodell (100 Dreiecke): dasselbe Messer, 47 mm hinter dem Klingenansatz abgeschnitten
-                            (35 mm hinter dem Haltepunkt bei Tiefe 12 mm), der Schnitt verschlossen. Nur fuer die Hand:
-                            der Schnitt liegt hinter dem Deckel der Manschette. Das Handmodell wird nie aus der
-                            Manschette gezogen; beim Loslassen ersetzt das ganze Messer es.
+  throwing_knife.glb        das ganze Messer (196 Dreiecke): in der Hand, im Flug und im Ziel, als Beute und auf der Karte.
+                            Die Hand dazu ist throwing_hand.glb (tools/models/throwing_hand.py).
 
 Aufbau: ein Knoten "knife", Ursprung am Klingenansatz, im Skript Spitze +z, Klinge breit in y, duenn in x (in der Datei
 nach dem Export: Spitze -Y in Blender-Achsen). Massstab 1,8 eingebacken wie bei allen Waffen in der Hand, Textur
-128 x 128 ohne Filterung (13 Farben der Hauptpalette), flach schattiert, rundum geschlossen. Kein Aermel: das Spiel
-nimmt den Aermel der alten Pistolenhand (old_pistol_hand.glb, #1358).
+128 x 128 ohne Filterung, nur Farben der Waffenpalette (Art Bible, Farben, Regel 10), flach schattiert, rundum geschlossen.
 
-Das Skript fasst die drei Skripte der abgenommenen Probe zusammen (Zweig chore/throwing-knives-grafikprobe-204, Commit
-af3eb20c: runde-2/messer3.py mit messer_gemeinsam.py, die kurzen Bandenden aus runde-4/messer3b.py, der Schnitt aus
-runde-5/handmodell.py). Es prueft vor dem Ablegen, dass beide Dateien Byte fuer Byte den abgenommenen Dateien
-runde-5/messer-e-geschoss.glb und runde-5/messer-e-hand-s12.glb entsprechen (SHA-256 unten); weicht eine ab, bricht
-es ab und schreibt nichts nach assets/. Bild und Material heissen deshalb wie in der Probe "messer_e".
+Die Form ist die abgenommene der Probe (Zweig chore/throwing-knives-grafikprobe-204, Commit af3eb20c: runde-2/messer3.py mit
+messer_gemeinsam.py, die kurzen Bandenden aus runde-4/messer3b.py). Das Skript prueft vor dem Ablegen, dass Ecken, Normalen,
+Texturlagen und Dreiecke Byte fuer Byte die von runde-5/messer-e-geschoss.glb sind (SHA-256 unten); weicht etwas ab, bricht es
+ab und schreibt nichts nach assets/. Bild und Material heissen deshalb wie in der Probe "messer_e". Der Stand bis #1459
+(Hauptpalette, dazu das abgeschnittene Handmodell) liegt unter design/archiv/code/wurfmesser-1459/.
+
+Das Band war in der Probe blutrot. Die Waffenpalette hat kein Rot; es ist jetzt aus hellem Leder (Waffe Holz).
 
 Aufruf (aus dem Repository-Wurzelverzeichnis, TEMP und TMP auf einen Zwischenordner setzen):
     "D:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe" --background --python tools/models/throwing_knives.py
 
-Schreibt assets/models/throwing_knife.glb, assets/models/throwing_knife_hand.glb und assets/models/throwing_knife.png
-(das gemeinsame Bild; in den glb steckt es eingebettet). Danach: python tools/models/checksums.py.
+Schreibt assets/models/throwing_knife.glb und assets/models/throwing_knife.png (in der glb steckt es eingebettet).
+Danach: python tools/models/checksums.py.
 Herkunft: alles per Skript, nichts heruntergeladen.
 """
 
@@ -34,6 +32,7 @@ import json
 import math
 import os
 import shutil
+import struct
 import sys
 import tempfile
 
@@ -52,25 +51,18 @@ from psx import (V, G, Part, frames, rects_from_pixels, vnoise, save_image, expo
 
 TEX = 128
 SCALE = 1.8
-WHOLE, HAND, IMAGE = "throwing_knife.glb", "throwing_knife_hand.glb", "throwing_knife.png"
+KNIFE, IMAGE = "throwing_knife.glb", "throwing_knife.png"
 
-# Die abgenommenen Dateien der Probe (runde-5/messer-e-geschoss.glb, runde-5/messer-e-hand-s12.glb).
-ACCEPTED = {
-    WHOLE: "0befdbc59302f5629cdffd27f8ddf2ae5f4f67c11e107c7b5de9e03f4f95bcc0",
-    HAND: "dff918ce0b8a704658ea11547fe83ea0658853b87e42a18e55eae06548ad1513",
-}
+# Ecken, Normalen, Texturlagen und Dreiecke der abgenommenen Datei (runde-5/messer-e-geschoss.glb), ohne das Bild.
+ACCEPTED = "251ee45ebbf469e0b11c58060a24d5ce246f8d72fd59951434dbc1bbed8bef69"
 
 KNOT = -0.084                       # hier beginnen die Bandenden
 LONG, SHORT = -0.097, -0.092        # kurze Bandenden (Runde 4b; Runde 2: -0.110 und -0.098)
-DEPTH = 0.012                       # Tiefe der Haltung s12
-BEHIND = 0.035                      # Schnitt so weit hinter dem Haltepunkt
-CUT = DEPTH + BEHIND                # = 47 mm hinter dem Klingenansatz (Skriptmass)
-
-_PAL = json.load(open(os.path.join(ROOT, "assets", "palette", "hauptpalette.json"), encoding="utf-8"))
-_ROWS = {r["name"]: np.array(r["farben"], float) for r in _PAL["akzent"] + _PAL["grund"]}
-EIS = _ROWS["Eisen"]
-HOLZ = _ROWS["Holz"]
-BLUT = _ROWS["Blutrot"]
+_PAL = json.load(open(os.path.join(ROOT, "assets", "palette", "waffenpalette.json"), encoding="utf-8"))
+_ROWS = {r["name"]: np.array(r["farben"], float) for r in _PAL["reihen"]}
+STAHL = _ROWS["Waffe Stahl"]
+HOLZ = _ROWS["Waffe Holz"]
+KLINGE = _ROWS["Klingensilber"]
 
 RECTS = {
     "blade": (0, 0, 64, 72),
@@ -97,22 +89,22 @@ def blade_painter(U, V_):
     t = np.minimum(a, 1 - a) * 2                                         # 0 Ruecken ... 1 Schneide
     line = 0.40 + 0.10 * (vnoise(h, w, 2, 7, 601) - 0.5) + 0.05 * (V_ - 0.5)   # Schleifkante, leicht wellig
     # Schmiedehaut: fast schwarz, Hammerdellen eine Stufe heller, am Ruecken abgegriffen
-    skin = step(EIS[1:4], 0.10 + 0.75 * vnoise(h, w, 5, 9, 602))
-    skin = np.where((vnoise(h, w, 9, 14, 603) > 0.84)[..., None], EIS[4], skin)
+    skin = step(STAHL[0:3], 0.10 + 0.75 * vnoise(h, w, 5, 9, 602))
+    skin = np.where((vnoise(h, w, 9, 14, 603) > 0.84)[..., None], STAHL[3], skin)
     # Schliff: Riefen quer zur Klinge (vom Stein), zur Schneide hin heller
     grind = 0.15 + 0.55 * (t - line) / (1 - line) + 0.35 * (vnoise(h, w, 1, 30, 604) - 0.5)
-    ground = step(EIS[4:8], np.clip(grind, 0, 0.99))
+    ground = step(KLINGE[0:7], np.clip(grind, 0, 0.99))
     col = np.where((t < line)[..., None], skin, ground)
-    col = np.where((np.abs(t - line) < 0.035)[..., None], EIS[3], col)   # Uebergang: eine dunkle Stufe, kein Lichtsaum
+    col = np.where((np.abs(t - line) < 0.035)[..., None], STAHL[2], col)  # Uebergang: eine dunkle Stufe, kein Lichtsaum
     edge = (t > 0.88) & (vnoise(h, w, 16, 16, 605) > 0.18)               # blanke Schneide mit Scharten
-    return np.where(edge[..., None], EIS[7], col)
+    return np.where(edge[..., None], KLINGE[7], col)
 
 
 def scale_painter(U, V_):
     h, w = U.shape
     f = 0.10 + 0.70 * vnoise(h, w, 4, 6, 611)
     f = np.where(vnoise(h, w, 8, 8, 612) > 0.86, 0.99, f)                # blank gescheuerte Stellen
-    return step(EIS[1:5], f)
+    return step(STAHL[0:5], f)
 
 
 def cord_painter(U, V_):
@@ -120,16 +112,16 @@ def cord_painter(U, V_):
     h, w = U.shape
     turn = (V_ * 9 + U) % 1.0
     f = np.where(turn < 0.20, 0.0, 0.30 + 0.55 * np.sin((turn - 0.20) / 0.80 * np.pi) + 0.2 * (vnoise(h, w, 6, 6, 621) - 0.5))
-    return step(np.stack([HOLZ[0], HOLZ[1], HOLZ[1], HOLZ[2]]), np.clip(f, 0, 0.99))
+    return step(np.stack([HOLZ[0], HOLZ[1], HOLZ[2], HOLZ[4]]), np.clip(f, 0, 0.99))
 
 
 def band_painter(U, V_):
-    """Blutrotes Band: Blutrot 3 (Anker der Stufe), Falten Blutrot 2, ein Licht in Blutrot 5 laengs der Mitte."""
+    """Helles Lederband: Falten eine Stufe dunkler, ein Licht laengs der Mitte."""
     h, w = U.shape
     f = 0.45 + 0.5 * (vnoise(h, w, 3, 5, 631) - 0.5)
-    col = step(np.stack([BLUT[2], BLUT[3], BLUT[3]]), np.clip(f, 0, 0.99))
+    col = step(np.stack([HOLZ[4], HOLZ[5], HOLZ[5]]), np.clip(f, 0, 0.99))
     light = (np.abs((U * 2) % 1.0 - 0.5) < 0.10) & (vnoise(h, w, 2, 9, 632) > 0.45)
-    return np.where(light[..., None], BLUT[5], col)
+    return np.where(light[..., None], HOLZ[6], col)
 
 
 PAINTERS = {"blade": blade_painter, "scale": scale_painter, "cord": cord_painter, "band": band_painter,
@@ -137,7 +129,7 @@ PAINTERS = {"blade": blade_painter, "scale": scale_painter, "cord": cord_painter
 
 
 def make_atlas():
-    atlas = np.zeros((TEX, TEX, 3)) + EIS[0]
+    atlas = np.zeros((TEX, TEX, 3)) + STAHL[0]
     for name, (x0, y0, x1, y1) in RECTS.items():
         pw, ph = x1 - x0, y1 - y0
         U, V_ = np.meshgrid((np.arange(pw) + 0.5) / pw, (np.arange(ph) + 0.5) / ph)
@@ -243,34 +235,23 @@ def build_knife():
     return k
 
 
-def cut(obj):
-    """Alles hinter dem Schnitt entfernen (Spitze liegt in -Y, die Datei ist 1,8-fach), Schnitt verschliessen."""
-    bm = bmesh.new()
-    bm.from_mesh(obj.data)
-    geom = list(bm.verts) + list(bm.edges) + list(bm.faces)
-    res = bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-6, plane_co=Vector((0, CUT * SCALE, 0)),
-                                 plane_no=Vector((0, 1, 0)), clear_outer=True)
-    y = CUT * SCALE
-    verts = [v for v in res["geom_cut"] if isinstance(v, bmesh.types.BMVert)]
-    bmesh.ops.remove_doubles(bm, verts=verts, dist=1e-5)       # doppelte Ecken der Texturnaehte am Schnitt verbinden
-    edges = [e for e in bm.edges if all(abs(v.co.y - y) < 1e-5 for v in e.verts)]
-    assert edges, "Schnitt trifft das Messer nicht"
-    bmesh.ops.holes_fill(bm, edges=[e for e in edges if len(e.link_faces) == 1], sides=0)
-    bmesh.ops.triangulate(bm, faces=bm.faces[:])
-    count = {}                      # Kanten nach Lage zaehlen: das Netz hat an Texturnaehten doppelte Ecken
-    for f in bm.faces:
-        p = [tuple(round(c, 5) for c in v.co) for v in f.verts]
-        for a, b in zip(p, p[1:] + p[:1]):
-            count[tuple(sorted((a, b)))] = count.get(tuple(sorted((a, b))), 0) + 1
-    odd = sum(1 for n in count.values() if n % 2)
-    assert odd == 0, "Handmodell nicht geschlossen"
-    bm.to_mesh(obj.data)
-    bm.free()
-    return len(obj.data.polygons)
+def geometrie_sha(path):
+    """SHA-256 ueber alles in der glb ausser dem Bild: Ecken, Normalen, Texturlagen, Dreiecke."""
+    with open(path, "rb") as f:
+        data = f.read()
+    laenge = struct.unpack("<I", data[12:16])[0]
+    kopf, roh = json.loads(data[20:20 + laenge]), data[20 + laenge + 8:]
+    bilder = {i["bufferView"] for i in kopf.get("images", ())}
+    summe = hashlib.sha256()
+    for nr, v in enumerate(kopf["bufferViews"]):
+        if nr not in bilder:
+            start = v.get("byteOffset", 0)
+            summe.update(roh[start:start + v["byteLength"]])
+    return summe.hexdigest()
 
 
-def export(glb_path, image_path, hand):
-    """Ein Messer bauen und schreiben; hand: hinter dem Deckel der Manschette abgeschnitten."""
+def export(glb_path, image_path):
+    """Das Messer bauen und schreiben."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     knife = build_knife()
     open_e, multi, loose, _edges = closed_report([knife])
@@ -284,32 +265,22 @@ def export(glb_path, image_path, hand):
     bpy.context.scene.collection.children.link(coll)
     obj = knife.build(coll, export_material("messer_e", image), smooth=False)
     tris = len(obj.data.polygons)
-    assert tris <= 500, tris                                     # drei Messer zusammen bleiben unter 1500
+    assert tris <= 200, tris                                     # drei Messer und die Hand zusammen bleiben unter 1500
     pose([obj], {}, root=Matrix.Scale(SCALE, 4))
     bake_scale([obj])
-    if hand:
-        tris = cut(obj)
     export_glb([obj], glb_path)
     print(f"MODELL {os.path.basename(glb_path)}: {tris} Dreiecke, {len(colors)} Farben, Textur {TEX}x{TEX}, geschlossen")
 
 
-def sha256(path):
-    with open(path, "rb") as f:
-        return hashlib.sha256(f.read()).hexdigest()
-
-
 def main():
     with tempfile.TemporaryDirectory() as folder:
-        # Der Dateiname des Bildes steht in der glb: beim Bauen heisst es wie in der Probe, erst die Kopie heisst IMAGE.
-        image = os.path.join(folder, "textur3.png")
-        for name, hand in ((WHOLE, False), (HAND, True)):
-            export(os.path.join(folder, name), image, hand)
-            if sha256(os.path.join(folder, name)) != ACCEPTED[name]:
-                raise SystemExit(f"FEHLER: {name} weicht von der abgenommenen Probe ab ({sha256(os.path.join(folder, name))})")
-            print(f"{name} Byte-gleich zur abgenommenen Probe:", ACCEPTED[name])
+        image, glb = os.path.join(folder, "textur3.png"), os.path.join(folder, KNIFE)
+        export(glb, image)
+        if geometrie_sha(glb) != ACCEPTED:
+            raise SystemExit(f"FEHLER: Die Form weicht von der abgenommenen Probe ab ({geometrie_sha(glb)})")
+        print("Form Byte-gleich zur abgenommenen Probe")
         os.makedirs(OUT_DIR, exist_ok=True)
-        for name in (WHOLE, HAND):
-            shutil.copyfile(os.path.join(folder, name), os.path.join(OUT_DIR, name))
+        shutil.copyfile(glb, os.path.join(OUT_DIR, KNIFE))
         shutil.copyfile(image, os.path.join(OUT_DIR, IMAGE))
 
 

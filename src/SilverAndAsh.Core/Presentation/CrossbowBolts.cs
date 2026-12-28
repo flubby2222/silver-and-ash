@@ -1,5 +1,6 @@
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Presentation;
 
@@ -35,7 +36,8 @@ public sealed class CrossbowBolts
 
     private readonly Dictionary<int, Vector3> _flying = [];
     private readonly List<(Vector3 Origin, Vector3 Direction)> _shots = [];
-    private readonly List<(Vector3 Point, Vector3 Direction, Vector3 Met, int Ticks)> _stuck = [];
+    private readonly List<(Vector3 Point, Vector3 Direction, Vector3 Met, int Ticks, int? LostProp)> _stuck = [];
+    private GameWorld? _world;
 
     /// <summary>The trails of the bolts in flight.</summary>
     public FlightTrails Trails { get; } = new(Trail, FlightTrail.OfBloodBolt);
@@ -45,7 +47,7 @@ public sealed class CrossbowBolts
 
     /// <summary>
     /// Reads one event of the tick. True if it is about one of these bolts - then no blood splashes there. A bolt that
-    /// sticks in a prop goes with it when that breaks or falls (issue #1443): it would hang in the air.
+    /// sticks in a prop that breaks or falls (issue #1443) goes with it: <see cref="Tick(GameWorld)"/> says when.
     /// </summary>
     public bool OnEvent(GameEvent gameEvent)
     {
@@ -60,25 +62,55 @@ public sealed class CrossbowBolts
                 return true;
             case ProjectileImpact impact when _flying.Remove(impact.ProjectileId, out var direction):
                 Trails.OnEvent(gameEvent);
-                _stuck.Add((impact.Point + (direction * (Deep - (Tip * InFlight.Z))), direction, impact.Point + (direction * ToTheSurface), 0));
+                _stuck.Add((impact.Point + (direction * (Deep - (Tip * InFlight.Z))), direction, impact.Point + (direction * ToTheSurface), 0, null));
                 return true;
             case ProjectileHitPlayer hit when _flying.Remove(hit.ProjectileId):
             case ProjectileParried parried when _flying.Remove(parried.ProjectileId):
                 Trails.OnEvent(gameEvent);
                 return true;
             case PropBroken broken:
-                _stuck.RemoveAll(bolt => broken.Prop.Contains(bolt.Met));
+                Lose(broken.PropId, broken.Prop);
                 return false;
             case PropFalling falling:
-                _stuck.RemoveAll(bolt => falling.Fall.From.Contains(bolt.Met));
+                Lose(falling.PropId, falling.Fall.From);
                 return false;
             default:
                 return false;
         }
     }
 
-    /// <summary>One tick of the world on, after its events.</summary>
-    public void Tick(IReadOnlyList<Projectile> projectiles)
+    /// <summary>
+    /// One tick of <paramref name="world"/> on, after its events. A bolt in a prop that broke or falls is gone in the tick
+    /// in which that is seen, not when the rules say so (<see cref="PropImpact.GoneFromTick"/>): until then the prop still
+    /// stands in the picture. In another world nothing is left of the last one.
+    /// </summary>
+    public void Tick(GameWorld world)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        if (_world is not null && !ReferenceEquals(world, _world))
+        {
+            _stuck.Clear();
+            _flying.Clear();
+        }
+
+        _world = world;
+        Tick(world.Projectiles);
+        _stuck.RemoveAll(bolt => bolt.LostProp is { } id && !(PropImpact.GoneFromTick(world, world.Props[id]) > world.Ticks));
+    }
+
+    // The bolts in this prop go with it.
+    private void Lose(int id, Prop prop)
+    {
+        for (var i = 0; i < _stuck.Count; i++)
+        {
+            if (prop.Contains(_stuck[i].Met))
+            {
+                _stuck[i] = _stuck[i] with { LostProp = id };
+            }
+        }
+    }
+
+    internal void Tick(IReadOnlyList<Projectile> projectiles)
     {
         ArgumentNullException.ThrowIfNull(projectiles);
         _shots.Clear();

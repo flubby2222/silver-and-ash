@@ -125,6 +125,7 @@ public class CrackedWallLookTests
         var checkedWalls = 0;
         var differentFaces = 0;
         var sideways = 0;
+        var besideEarth = 0;
         foreach (var generated in ManyLevels.Value)
         {
             var walls = generated.Doors.Where(door => door.Kind == DoorKind.Cracked).ToList();
@@ -141,13 +142,22 @@ public class CrackedWallLookTests
             {
                 var (frontCell, backCell) = CrackedWallLook.FaceCells(wall.X, wall.Z, wall.Side);
                 var (front, back) = CrackedWallLook.Variants(surfaces, wall.X, wall.Z, wall.Side);
-                Assert.Equal(VariantOfLevelWall(faces, surfaces, wall, frontCell), front);
-                Assert.Equal(VariantOfLevelWall(faces, surfaces, wall, backCell), back);
+                var (atFront, atBack) = (VariantOfLevelWall(faces, surfaces, wall, frontCell), VariantOfLevelWall(faces, surfaces, wall, backCell));
+
+                // Issue #1416, rule "Rissige Wand am Erdraum": there are no cracked plates of earth. The side of the room of
+                // earth shows the stone of the other side; every other side still shows the wall beside it.
+                Assert.Equal(atFront == TextureVariant.Earth ? atBack : atFront, front);
+                Assert.Equal(atBack == TextureVariant.Earth ? atFront : atBack, back);
+                Assert.Contains(front, TextureVariants.Of(SurfaceKind.Wall));
+                Assert.Contains(back, TextureVariants.Of(SurfaceKind.Wall));
+                besideEarth += atFront == TextureVariant.Earth || atBack == TextureVariant.Earth ? 1 : 0;
                 checkedWalls++;
                 differentFaces += front != back ? 1 : 0;
                 sideways += wall.Side is RoomSide.East or RoomSide.West ? 1 : 0;
             }
         }
+
+        Assert.True(besideEarth > 10, $"Only {besideEarth} cracked walls beside a room of earth.");
 
         // The seeds really cover what the test is about.
         Assert.True(checkedWalls > 50, $"Only {checkedWalls} cracked walls.");

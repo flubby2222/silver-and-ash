@@ -46,7 +46,7 @@ internal sealed class LevelTextures : IDisposable
         {
             foreach (var kind in Enum.GetValues<SurfaceKind>())
             {
-                foreach (var variant in SurfaceVariants.VariantsOf(kind))
+                foreach (var variant in TextureVariants.WithEarth(kind))
                 {
                     var texture = TryLoad(Path.Combine(directory, set.FileFor(kind, variant)), list, variant, log);
                     if (texture is { } loaded)
@@ -98,6 +98,12 @@ internal sealed class LevelTextures : IDisposable
         {
             log?.Warning($"Level texture '{path}' could not be loaded - {fallback}.");
             return null;
+        }
+
+        // With the map of its joints, for the moss and earth on it (issue #1545). The earth of a dug room has none.
+        if (variant != TextureVariant.Earth)
+        {
+            texture = StoneTexture.From(texture);
         }
 
         // Hard pixels as in the PlayStation era (decision record 0010): LoadTexture makes no mipmaps, point filtering

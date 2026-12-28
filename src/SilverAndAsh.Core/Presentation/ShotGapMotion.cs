@@ -4,40 +4,35 @@ using SilverAndAsh.Core.Gameplay;
 namespace SilverAndAsh.Core.Presentation;
 
 /// <summary>
-/// The motion of the hand between two shots (issue #1146, the approved probes "Schussfolge" for the rifle, the throwing
-/// knives and the pistol, variant A "Daumenspann"): the wait after a shot is no standing still - the rifle's hand takes a new
-/// grip, jerks back and cocks the hammer, the knife hand reaches for the next knife, the pistol hand turns the pistol towards
+/// The motion of the hand between two shots (issue #1146, the approved probes "Schussfolge" for the rifle and
+/// the pistol, variant A "Daumenspann"): the wait after a shot is no standing still - the rifle's hand takes a new
+/// grip, jerks back and cocks the hammer, the pistol hand turns the pistol towards
 /// the thumb, the hammer goes back in two notches and the hand turns back. The motion is a table, one row per tick of the
-/// probe's wait (rifle 84 ticks, knives 60, pistol 42), read at the progress of the wait (<c>1 - Cooldown.RemainingFraction</c>, 1 = ready, see
+/// probe's wait (rifle 84 ticks, pistol 42), read at the progress of the wait (<c>1 - Cooldown.RemainingFraction</c>, 1 = ready, see
 /// <see cref="HandsMotion.WaitProgress"/>); the length of the wait itself comes from <c>cooldown</c> in balance.json, the
-/// motion only follows it. The rows are added on top of the rest and the shot's kick (or the knife's throw), shown to the
+/// motion only follows it. The rows are added on top of the rest and the shot's kick, shown to the
 /// degree <c>1 - ReloadWeight</c>: the first and the last row are all zero, so nothing jumps at the shot, at the end (the
 /// rest posture) or where the reload takes over. Put away and drawn again is the cooldown's business
 /// (<see cref="Cooldown.PutAway"/>): a broken-off wait starts at 0 again, one put away in the buffer stays at 1 - at rest.
 /// The pistol's hammer follows its table and no longer the recoil: it stays fallen for the start of the wait and is cocked in
 /// the two notches (<see cref="Pistol(float)"/>). The blunderbuss and the crossbow have no such motion: they load one round
-/// and reload after every shot.
+/// and reload after every shot. The throwing knives follow the wait too, with a throw of their own (<see cref="KnifeHandMotion"/>).
 /// </summary>
 public static class ShotGapMotion
 {
     /// <summary>The ticks of the rifle's table (the wait of the probe, 1.4 s at 60 ticks per second).</summary>
     public const int RifleTicks = 84;
 
-    /// <summary>The ticks of the knives' table (1.0 s).</summary>
-    public const int KnifeTicks = 60;
-
     /// <summary>The ticks of the pistol's table (0.7 s).</summary>
     public const int PistolTicks = 42;
 
-    // Rifle rows: x, y, z (metres), lift, roll, hammer (degrees). Knife rows: x, y, z (metres), pitch, yaw, roll, fan (degrees).
+    // Rifle rows: x, y, z (metres), lift, roll, hammer (degrees).
     private static readonly float[][] RifleRows = Build(RifleTicks, RifleRow);
-
-    private static readonly float[][] KnifeRows = Build(KnifeTicks, KnifeRow);
 
     // Pistol rows: twist, pitch (degrees), pull, rise, side (metres), hammer (share fallen).
     private static readonly float[][] PistolRows = Build(PistolTicks, PistolRow);
 
-    /// <summary>Whether <paramref name="kind"/> has a motion between two shots.</summary>
+    /// <summary>Whether <paramref name="kind"/> has a motion between two shots (that of the knives is <see cref="KnifeHandMotion"/>).</summary>
     public static bool Has(WeaponKind kind) => kind is WeaponKind.Pistol or WeaponKind.Rifle or WeaponKind.ThrowingKnives;
 
     /// <summary>The row of the pistol's table at <paramref name="progress"/> of the wait (0..1).</summary>
@@ -106,22 +101,6 @@ public static class ShotGapMotion
         return new LongReloadPose(reload.Shift + between.Shift, reload.LiftDegrees + between.LiftDegrees, reload.RollDegrees + between.RollDegrees, reload.HammerDegrees + between.HammerDegrees);
     }
 
-    /// <summary>
-    /// <paramref name="move"/> (the throw and the reload) with the knife hand's reach for the next knife added, at
-    /// <paramref name="progress"/> of the wait (0..1) and shown to the degree <paramref name="weight"/> (0..1, <c>1 - ReloadWeight</c>).
-    /// </summary>
-    public static KnifeMotion OnTop(KnifeMotion move, float progress, float weight)
-    {
-        var row = Sample(KnifeRows, progress);
-        var w = Math.Clamp(weight, 0f, 1f);
-        return new KnifeMotion(
-            move.Shift + (new Vector3(row[0], row[1], row[2]) * w),
-            move.PitchDegrees + (row[3] * w),
-            move.YawDegrees + (row[4] * w),
-            move.RollDegrees + (row[5] * w),
-            move.FanDegrees + (row[6] * w));
-    }
-
     // The table read at a progress, the rows next to it blended in a straight line (a progress between two ticks).
     private static float[] Sample(float[][] rows, float progress)
     {
@@ -163,24 +142,6 @@ public static class ShotGapMotion
             (float)((-4.0 * regrip) + (2.5 * pull)),
             (float)((5.0 * regrip) - (3.0 * pull)),
             (float)hammer,
-        ];
-    }
-
-    // The knives (the probe's numbers): the hand reaches for the next knife at 14..52 (30 mm lower, 12 mm right, 10 mm back,
-    // pitch 10, yaw -6, roll -14 degrees), a small tug at 40..58 (8 mm up, fan +3, roll +5 degrees, pitch -6).
-    private static float[] KnifeRow(int tick)
-    {
-        var grab = Pulse(tick, 14, 30, 38, 52);
-        var tug = Pulse(tick, 40, 46, 48, 58);
-        return
-        [
-            (float)(0.012 * grab),
-            (float)((-0.030 * grab) + (0.008 * tug)),
-            (float)(-0.010 * grab),
-            (float)((10.0 * grab) - (6.0 * tug)),
-            (float)(-6.0 * grab),
-            (float)((-14.0 * grab) + (5.0 * tug)),
-            (float)(3.0 * tug),
         ];
     }
 

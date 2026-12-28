@@ -35,7 +35,12 @@ internal sealed unsafe class RoomLightTextures : IDisposable
 
         if (!ReferenceEquals(level, _level))
         {
-            Build(level);
+            if (_level is null || !RoomLightGrid.HoldsFor(_level, level))
+            {
+                Build(level);
+            }
+
+            _level = level;
         }
 
         var sources = RoomLighting.Sources(lights, tick);

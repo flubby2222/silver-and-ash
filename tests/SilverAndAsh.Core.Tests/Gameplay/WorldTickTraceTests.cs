@@ -58,9 +58,18 @@ public class WorldTickTraceTests
     // before (7CB38C47...), byte for byte.
     // Changed on purpose in #1087 once more: a counter that kills tells of itself too (EnemyCountered, CounterLanded). With
     // these two events left out for the enemies it killed the trace gives the checksum from before (2159D4A1...), byte for byte.
-    private const string HallChecksum = "ED25922676BDD1991C0469223D3AD20F5E555568CFCE7946E9685B2033E67286";
+    // Changed on purpose in #1403: attacks on one player land attackTurns.gap apart, an enemy out of sight holds back for
+    // attackTurns.behindDelay. With both at 0 seed 499 gives the checksum from before (ED259226...), byte for byte. With the
+    // rule the bot survives the second run with seed 499 (no RunLost); 502 is the next seed that reaches every phase again.
+    // Before the merge the way they wait changed twice more, both named in the issue: Prowling with attackTurns.waitSideTime,
+    // and one that loses its reach for a moment keeps its place for a second (AttackTurns). The proof above still holds, see
+    // Without_the_turns_of_attacks_the_trace_is_the_one_from_before_them.
+    // Changed on purpose in #1595: a sixth boon (Boon.Stagger) is in the pool, so a level up offers other boons and the bot
+    // picks among six. With that boon left out of the offers and of the bot's picks seed 502 gives the checksum from before
+    // (6F7D77DD...), byte for byte. With it no bat dies with seed 502; 505 is the next seed that reaches every phase again.
+    private const string HallChecksum = "9EAB31A78439F010AAD4DE19D94AFE79CFCDB55A3E259BC6D70BF4CA98A923BC";
 
-    private const int Seed = 499;
+    private const int Seed = 505;
 
     [Fact]
     public void A_bot_run_in_a_hall_full_of_enemies_gives_the_same_trace_as_before()
@@ -68,6 +77,16 @@ public class WorldTickTraceTests
         var trace = BothRuns(Seed);
 
         Assert.True(HallChecksum == Checksum(trace), $"The world trace changed - new checksum {Checksum(trace)}.");
+    }
+
+    [Fact]
+    public void Without_the_turns_of_attacks_the_trace_is_the_one_from_before_them()
+    {
+        // The proof named above (#1403): only the rule itself changed the trace, nothing beside it.
+        var noTurns = Balance.Default with { AttackTurns = Balance.Default.AttackTurns with { Gap = 0f, BehindDelay = 0f } };
+        var trace = HallTrace(499, 3000, cannotDie: true, noTurns) + HallTrace(499, 600, cannotDie: false, noTurns);
+
+        Assert.True(Checksum(trace) == "ED25922676BDD1991C0469223D3AD20F5E555568CFCE7946E9685B2033E67286", $"checksum {Checksum(trace)}");
     }
 
     [Fact]
@@ -105,7 +124,7 @@ public class WorldTickTraceTests
     /// A hall without rooms (every enemy awake from the start): the player in the middle, dummies, ghouls and bats
     /// around, Gorm at the far end. The bot holds a random input for a random number of ticks.
     /// </summary>
-    private static string HallTrace(int seed, int ticks, bool cannotDie)
+    private static string HallTrace(int seed, int ticks, bool cannotDie, Balance? balance = null)
     {
         string[] rows =
         [
@@ -123,7 +142,7 @@ public class WorldTickTraceTests
             "#..................#",
             "####################",
         ];
-        var world = new GameWorld(LevelParser.Parse(string.Join('\n', rows)), seed, Balance.Default) { PlayersCannotDie = cannotDie };
+        var world = new GameWorld(LevelParser.Parse(string.Join('\n', rows)), seed, balance ?? Balance.Default) { PlayersCannotDie = cannotDie };
 
         // Two level ups wait from the start, so the bot has boons to choose (the kills alone come too late for that).
         for (var levelUp = 0; levelUp < 2; levelUp++)

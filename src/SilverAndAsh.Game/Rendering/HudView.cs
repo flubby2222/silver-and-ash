@@ -38,6 +38,7 @@ internal sealed class HudView : IDisposable
     private StatusKind? _toastEffect;
     private float _toastLeft;
     private bool _disposed;
+    private readonly MinimapView _minimap = new();
     private readonly BossTrail _bossTrail = new();   // the freshly lost part of the boss's health (issue #1711)
 
     // The silver rail along the front of the reload veil (issue #1712).
@@ -353,6 +354,7 @@ internal sealed class HudView : IDisposable
         Raylib.UnloadTexture(_texture);
         Raylib.UnloadTexture(_ground);
         _cardPictures.Dispose();
+        _minimap.Dispose();
         _disposed = true;
     }
 
@@ -421,6 +423,51 @@ internal sealed class HudView : IDisposable
         var height = piece.Target.Height * scale;
         var target = new Rectangle(MathF.Round(centreX - (width / 2f)), MathF.Round(centreY - (height / 2f)), width, height);
         Raylib.DrawTexturePro(_texture, ToRectangle(piece.Source), target, Vector2.Zero, 0f, tint);
+    }
+
+    /// <summary>
+    /// The minimap of <paramref name="player"/> (issue #1463), bottom left of the HUD over the same picture as
+    /// <see cref="Draw"/>; nothing while <see cref="MinimapData.Of"/> has nothing to show.
+    /// </summary>
+    public void DrawMinimap(GameWorld world, Player player, bool rotating, int pictureWidth, int pictureHeight)
+    {
+        if (MinimapData.Of(world, player) is not { } data)
+        {
+            return;
+        }
+
+        var screen = Letterbox.Fit(pictureWidth, pictureHeight, Raylib.GetScreenWidth(), Raylib.GetScreenHeight());
+        _minimap.Draw(this, data, MinimapLayout.Place(screen, HudCanvas.For(pictureWidth)), rotating);
+    }
+
+    /// <summary>
+    /// Draws the part <paramref name="name"/> in window pixels, <paramref name="scale"/> of them to a canvas pixel: the
+    /// top left of its body at (<paramref name="x"/>, <paramref name="y"/>), on whole pixels.
+    /// </summary>
+    public void DrawPartInWindow(string name, int x, int y, float scale)
+    {
+        var body = _parts[name].Body;
+        DrawWholePart(
+            name, x - (int)MathF.Round(body.X * scale, MidpointRounding.AwayFromZero),
+            y - (int)MathF.Round(body.Y * scale, MidpointRounding.AwayFromZero), scale);
+    }
+
+    /// <summary>As <see cref="DrawPartInWindow"/>, with the middle of the whole part at (<paramref name="x"/>, <paramref name="y"/>).</summary>
+    public void DrawPartAround(string name, int x, int y, float scale)
+    {
+        var part = _parts[name];
+        DrawWholePart(
+            name, x - (int)MathF.Round(part.Width * scale / 2f, MidpointRounding.AwayFromZero),
+            y - (int)MathF.Round(part.Height * scale / 2f, MidpointRounding.AwayFromZero), scale);
+    }
+
+    // The whole part with its top left corner at (left, top) of the window.
+    private void DrawWholePart(string name, int left, int top, float scale)
+    {
+        var piece = _atlas.Piece(new HudPlacedPart(name, 0, 0, _parts[name].Width));
+        var target = new Rectangle(
+            left, top, MathF.Round(piece.Target.Width * scale), MathF.Round(piece.Target.Height * scale));
+        Raylib.DrawTexturePro(_texture, ToRectangle(piece.Source), target, Vector2.Zero, 0f, Color.White);
     }
 
     private void DrawPart(HudPlacedPart part)

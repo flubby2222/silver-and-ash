@@ -15,7 +15,7 @@ namespace SilverAndAsh.Core.Tests.Gameplay;
 /// comes near and does nothing else meanwhile, and its slow bolt stops at stone and doors and never hurts another enemy.
 /// Everything runs tick by tick.
 /// </summary>
-public class CrossbowSkeletonTests
+public partial class CrossbowSkeletonTests
 {
     private static readonly CrossbowSkeletonBalance Values = Balance.Default.CrossbowSkeleton;
     private static readonly int WindUpTicks = SimulationClock.SecondsToTicks(Values.WindUpTime);
@@ -53,6 +53,9 @@ public class CrossbowSkeletonTests
         /// <summary>What stands in the way besides the players: other enemies.</summary>
         public List<CylinderBody> Others { get; } = [];
 
+        /// <summary>The map it finds its way in, if that differs from the level: chests are wall there.</summary>
+        public Level? Paths { get; init; }
+
         public float Distance => Players.Where(player => !player.IsDead).Min(player => FlatDistance(player.Position, Skeleton.Position));
 
         /// <summary>One tick; the player <paramref name="pursuer"/> walks straight at the skeleton as fast as a player can, up to <paramref name="upTo"/> metres.</summary>
@@ -69,7 +72,7 @@ public class CrossbowSkeletonTests
             }
 
             var now = new List<GameEvent>();
-            Skeleton.Act(Level, Players, [.. Players.Select(player => player.Body), .. Others], now);
+            Skeleton.Act(Level, Players, [.. Players.Select(player => player.Body), .. Others], now, Paths);
             Skeleton.Tick(now);
             Events.AddRange(now);
             return now;

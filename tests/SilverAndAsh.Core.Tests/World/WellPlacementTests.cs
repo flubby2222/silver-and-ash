@@ -153,6 +153,30 @@ public class WellPlacementTests
     }
 
     [Fact]
+    public void The_well_keeps_its_block_of_three_by_three_cells_clear_of_every_place_of_a_prop()
+    {
+        // The well's block counts, not only its own cell - and every place of a prop, taken in this run or not (issue #1443).
+        var kept = 0;
+        foreach (var level in Levels.Value)
+        {
+            Assert.DoesNotContain(WellPlacement.Candidates(level), cell => ReachesAPropPlace(level, cell.X, cell.Z, cell.Room));
+            if (level.Well is { } well)
+            {
+                Assert.False(ReachesAPropPlace(level, well.X, well.Z, well.Room), $"Seed {level.Seed}: a prop's place beside the well at ({well.X}, {well.Z}).");
+            }
+
+            // Not empty: without the places of the props, the same rooms would offer cells beside them.
+            var bare = level with { Rooms = [.. level.Rooms.Select(room => room with { PropSlots = null })] };
+            kept += WellPlacement.Candidates(bare).Count(cell => ReachesAPropPlace(level, cell.X, cell.Z, cell.Room)) > 0 ? 1 : 0;
+        }
+
+        Assert.True(kept >= 20, $"Only {kept} of {Levels.Value.Length} levels have a cell beside a prop's place - the test would prove too little.");
+    }
+
+    private static bool ReachesAPropPlace(GeneratedLevel level, int x, int z, int room) =>
+        (level.Rooms[room].PropSlots ?? []).Any(slot => Math.Max(Math.Abs(slot.X - x), Math.Abs(slot.Z - z)) < 2);
+
+    [Fact]
     public void Placing_the_well_shifts_no_teleporter()
     {
         foreach (var level in Levels.Value.Take(30))

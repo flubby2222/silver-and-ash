@@ -59,10 +59,10 @@ public sealed partial class GameWorld
                 var inTime = Counters(target, swing.Charge);
                 var staggers = false;
                 var counters = false;
-                if (Damage(target, new Hit(Weapons.ForDamage(swing.Weapon), HitZone.Body, values.Damage, swing.Charge), attacker, kills, out var dealt))
+                if (Damage(target, BlowOn(target, swing, values), attacker, kills, out var dealt))
                 {
                     struck.Add(target, dealt);
-                    staggers = Staggers(target, swing.Charge);
+                    staggers = Staggers(target, attacker.StaggerChance(swing.Charge));
                     counters = inTime;
                 }
 
@@ -90,13 +90,22 @@ public sealed partial class GameWorld
         StrikePropsWithMelee(swing, attacker);
     }
 
+    // What a melee blow is worth on this target: the whip's damage also hangs on how far away it stands (issue #1044),
+    // measured from where this swing came from, so for every player and every target on its own.
+    private static Hit BlowOn(ITarget target, MeleeSwung swing, MeleeBalance values) =>
+        new(Weapons.ForDamage(swing.Weapon), HitZone.Body, values.Damage, swing.Charge)
+        {
+            DistanceFactor = MeleeStrike.DistanceFactor(swing.Origin, target.Body, values),
+        };
+
     /// <summary>
     /// Issue #1086: the more a melee blow is charged, the likelier it staggers each enemy it hit - the chance is the charge
-    /// itself (none uncharged, always at full charge). Every living enemy struck takes exactly one roll, whether or not it
-    /// can stagger right now, so what the next one gets hangs only on the hits. Shots and throws never come here.
+    /// itself (none uncharged, always at full charge), plus the attacker's boons (<see cref="Player.StaggerChance"/>). Every
+    /// living enemy struck takes exactly one roll, whether or not it can stagger right now, so what the next one gets hangs
+    /// only on the hits. Shots and throws never come here.
     /// </summary>
-    private bool Staggers(ITarget target, float charge) =>
-        target is IEnemy { IsDead: false } enemy && _staggerRandom.NextDouble() < charge && !enemy.Stagger.IsImmune;
+    private bool Staggers(ITarget target, float chance) =>
+        target is IEnemy { IsDead: false } enemy && _staggerRandom.NextDouble() < chance && !enemy.Stagger.IsImmune;
 
     /// <summary>
     /// What makes a melee blow a counter (issue #1087), all of it: it lands while the enemy's <see cref="CounterWindow"/> is
@@ -345,7 +354,7 @@ public sealed partial class GameWorld
     {
         const float margin = 0.03f; // m in front of the face; less than LineOfSight.StepLength
         var reach = Math.Max(0f, distanceToWall - margin);
-        return LineOfSight.IsClearForShots(Level, swing.Origin, swing.Origin + swing.Direction * reach);
+        return LineOfSight.IsClearForBlows(Level, swing.Origin, swing.Origin + swing.Direction * reach);
     }
 
     // Issue #985: a wall of a room that is still fighting crumbles but stays (it falls when the room is cleared, see

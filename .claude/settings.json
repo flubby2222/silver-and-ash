@@ -134,6 +134,17 @@
         ]
       },
       {
+        "matcher": "^(CronCreate|ScheduleWakeup|SendMessage|RemoteTrigger|mcp__scheduled-tasks__.*|mcp__ccd_session__(start_session|hand_off_to_session)|mcp__ccd_session_mgmt__(send_message|delete_session)|mcp__ccd_host__(clean_up_worktrees|discard_kept_worktree)|mcp__claude-code-remote__.*|mcp__terminal__.*|mcp__computer-use__.*|mcp__remote-devices__.*|mcp__(claude-in-chrome|Claude_Browser)__(computer|form_input|browser_batch|javascript_tool))$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"$CLAUDE_PROJECT_DIR/.claude/hooks/loesch-freigabe.ps1\" -Tor",
+            "timeout": 20,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
         "matcher": "Agent|Task",
         "hooks": [
           {
@@ -183,6 +194,11 @@
             "type": "command",
             "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"$CLAUDE_PROJECT_DIR/.claude/hooks/design-abnahme.ps1\"",
             "timeout": 180
+          },
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"$CLAUDE_PROJECT_DIR/.claude/hooks/loesch-freigabe.ps1\"",
+            "timeout": 60
           },
           {
             "type": "command",

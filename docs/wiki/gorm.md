@@ -4,6 +4,10 @@ Gorm, der Gekettete, ist der Boss von Ebene 0 ([ADR 0007](../entscheidungen/0007
 
 Gelesen wurden [Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs), [Gorm.Charge.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.Charge.cs) und [Gorm.CrashWave.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.CrashWave.cs). Stand der Prüfung 2026-12-14 (Grundkampf), 2026-12-24 (Phase 2, Sturmangriff, Trefferzonen), 2026-12-25 (Unverwundbarkeit beim Brüllen).
 
+## Seine Halle (ist so, Issue #1585)
+
+Die Halle ist fest ausgestattet ([Level](level.md)). Im Weg stehen nur Särge, Fässer, große Trümmer und die Konsolen der Feuerschalen (`body`-Zeilen in [great-hall.fittings](../../assets/rooms/boss/great-hall.fittings)), alle an den Wänden; sie zerbrechen nicht, auch nicht im Sturmangriff. Kleines Zeug und Bodenplatten halten niemanden auf. Säulen, Wege und Kampfregeln sind dieselben wie vorher.
+
 ## Verhalten im Überblick (ist so)
 
 Gorm weiß immer, wo die Spieler sind; er hat keine Sichtweite und zielt auf den nächsten lebenden Spieler (`EnemySteering.NearestLiving`). Zustände: `Walking`, `WindingUp`, `Slamming`, `Throwing`, `Swinging`, `Charging`, `Stuck`, `Recovering`, `Roaring`.

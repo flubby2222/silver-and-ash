@@ -53,10 +53,12 @@ public static class PhotoScenes
         .. WeaponRestScenes.All(),
         .. CrossbowSkeletonScenes.All(),
         .. HeightScenes.All(),
+        .. EarthRoomScenes.All(),
         .. RoomLightScenes.All(),
         .. WallTileScenes.All(),
         .. WallMarkScenes.All(),
         .. PropScenes.All(),
+        .. CandleScenes.Photos(),
     ];
 
     /// <summary>
