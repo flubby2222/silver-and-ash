@@ -568,6 +568,46 @@ public class PropDashStrikeTests
         return new Flight(path, events);
     }
 
+    // Issue #334: a crossbow skeleton right beside the crate or behind it feels nothing of the dash that breaks it, and is
+    // in the way of the dash no more and no less than without the crate.
+    [Theory]
+    [InlineData(1.2f, 1.4f)]
+    [InlineData(0f, 2.4f)]
+    public void A_crossbow_skeleton_beside_the_crate_is_left_alone(float aside, float ahead)
+    {
+        var crate = Ahead(PropLibrary.LargeCrate, 1f);
+        var hall = Hall.WithEnemies([], [], null, null, [(8, 8)]);
+        var world = new GameWorld(hall.WithProps([crate]), balance: Balance.Default);
+        var twin = new GameWorld(hall, balance: Balance.Default);
+        var broken = new List<PropBroken>();
+        foreach (var each in new[] { world, twin })
+        {
+            each.Player.PlaceAt(Start);
+            each.CrossbowSkeletons[0].PlaceAt(Start + new Vector3(aside, 0f, ahead));
+        }
+
+        for (var tick = 0; tick < DashTicks + 2; tick++)
+        {
+            var press = tick switch { 0 => PlayerInput.None with { Jump = true }, 1 => PlayerInput.None, 2 => ForwardDash, _ => Forward };
+            var skeleton = world.CrossbowSkeletons[0];
+            var (before, health) = (skeleton.Position, skeleton.Health);
+            world.Tick(press);
+            twin.Tick(press);
+            broken.AddRange(world.Events.OfType<PropBroken>());
+            Assert.Equal(twin.Player.Position, world.Player.Position);
+            Assert.Equal(health, skeleton.Health);
+            Assert.False(skeleton.Stagger.IsActive);
+
+            // It walks around a crate that stands, so the twin says nothing about its place - but no push is this slow.
+            var ownStep = Balance.Default.CrossbowSkeleton.EvadeSpeed / Second;
+            Assert.InRange(Vector3.Distance(before, skeleton.Position), 0f, ownStep + 0.001f);
+            Assert.DoesNotContain(world.Events, told => told is CrossbowSkeletonHit);
+        }
+
+        Assert.Equal((crate, (WeaponKind?)null), (Assert.Single(broken).Prop, broken[0].Weapon));
+        Assert.Equal(aside > 0f, world.Player.Position.Z > Start.Z + ahead);     // past the one beside, not through the one behind
+    }
+
     [Fact]
     public void The_break_is_told_after_the_dash_and_gives_the_silver()
     {

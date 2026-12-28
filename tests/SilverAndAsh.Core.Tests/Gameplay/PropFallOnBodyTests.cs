@@ -150,6 +150,46 @@ public class PropFallOnBodyTests
         Assert.False(((IEnemy)world.Ghouls[0]).Stagger.IsActive);
     }
 
+    // Issue #334: the crossbow skeleton is a body like any other. It is awake, aims and shoots all the while:
+    // the player is at the other end of a long corridor, too far off for it to run.
+    [Fact]
+    public void It_does_nothing_to_a_crossbow_skeleton_under_it()
+    {
+        var map = DeadEnd.Replace("#P#", "#P#\n#.#\n#.#\n#.#\n#.#", StringComparison.Ordinal);
+        var stack = Stack(new Vector2(3f, 13.3f), PropLibrary.LargeCrate, PropLibrary.SmallCrate);
+        GameWorld With(params Prop[] props) =>
+            new(LevelParser.Parse(map).WithProps(props).WithEnemies([], [], null, null, [(1, 5)]), balance: Sure);
+        var (world, twin) = (With(stack), With(stack[0]));
+        Break(world, 0);
+        Break(twin, 0);
+        var fall = world.Props[1].Fall!.Value;
+        var events = new List<GameEvent>();
+        for (var i = 0; i < 2 * Second; i++)
+        {
+            foreach (var each in new[] { world, twin })
+            {
+                // Under the crate in the tick before it comes down.
+                if (each.Ticks == fall.LandTick - 1)
+                {
+                    each.CrossbowSkeletons[0].PlaceAt(Foot(fall.To));
+                }
+
+                each.Tick(PlayerInput.None);
+            }
+
+            events.AddRange(world.Events);
+            var (skeleton, untouched) = (world.CrossbowSkeletons[0], twin.CrossbowSkeletons[0]);
+            Assert.Equal((untouched.Position, untouched.Health), (skeleton.Position, skeleton.Health));
+            Assert.False(skeleton.Stagger.IsActive);
+            Assert.Equal(twin.Events.OfType<CrossbowSkeletonShot>(), world.Events.OfType<CrossbowSkeletonShot>());
+        }
+
+        var broken = Assert.Single(events.OfType<PropBroken>());
+        Assert.Equal((1, (int?)null), (broken.PropId, broken.PlayerId));
+        Assert.Contains(events, told => told is CrossbowSkeletonWindUp);
+        Assert.DoesNotContain(events, told => told is CrossbowSkeletonHit or CrossbowSkeletonDied or CrossbowSkeletonBrokeOff or PropLanded);
+    }
+
     // Beside it, on top of where it lies, dead, or still inside the floor: it comes down as ever.
     [Theory]
     [InlineData("beside")]
