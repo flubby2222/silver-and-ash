@@ -89,10 +89,15 @@ public class HuntersAxeTests
     private const float EdgeMetres = 0.1f;
 
     /// <summary>
-    /// Ghouls that neither see nor walk (sight range 0), so they stand where they were put until the swing, and survive
-    /// even a charged axe, so every hit can be read off their health.
+    /// Ghouls that neither see nor walk (sight range 0, and no going round the player while they wait for their turn, issue
+    /// #1403), so they stand where they were put until the swing, and survive even a charged axe, so every hit can be read
+    /// off their health.
     /// </summary>
-    private static readonly Balance StillGhouls = ToughGhouls with { Ghoul = ToughGhouls.Ghoul with { SightRange = 0f } };
+    private static readonly Balance StillGhouls = ToughGhouls with
+    {
+        Ghoul = ToughGhouls.Ghoul with { SightRange = 0f },
+        AttackTurns = ToughGhouls.AttackTurns with { WaitPace = 0f },
+    };
 
     /// <summary>
     /// Puts <paramref name="ghoul"/> on the floor so that the point of it a swing aims at (the top of its axis: a ghoul

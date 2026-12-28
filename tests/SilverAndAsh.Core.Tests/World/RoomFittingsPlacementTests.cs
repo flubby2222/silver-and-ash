@@ -25,6 +25,9 @@ public class RoomFittingsPlacementTests
     private static readonly Lazy<GeneratedLevel[]> Levels = new(() =>
         [.. Enumerable.Range(0, 40).Select(seed => new LevelZero(Templates).Build(seed, Balance.Default))]);
 
+    // This close to where the plan says something lies there, in metres.
+    private const float InPlace = 0.005f;
+
     // This close to a wick a flame burns on it, in metres.
     private const float OnWick = 0.06f;
 
@@ -353,6 +356,16 @@ public class RoomFittingsPlacementTests
         Assert.True(props > 50 && columns > 0, $"{props} props and {columns} columns - the test would prove little.");
     }
 
+    [Fact]
+    public void A_run_carries_the_fittings_of_its_level_and_keeps_them_when_it_starts_again()
+    {
+        var world = new LevelZero(Templates).NewRun(0, Balance.Default);
+
+        Assert.NotEmpty(world.Fittings.Models);
+        Assert.Equal(Levels.Value[0].Fittings.Models.Count, world.Fittings.Models.Count);
+        Assert.Same(world.Fittings, world.Restarted().Fittings);
+    }
+
     // No moss, earth, soot or water on the stone of another room, neither on its floor and faces nor in its niches in a wall
     // it shares with the hall. Returns 1 if a layer would reach another room without that rule.
     private static int CheckLayersStayInTheHall(GeneratedLevel generated, CellSet hall, int seed)
@@ -399,6 +412,164 @@ public class RoomFittingsPlacementTests
         }
 
         Assert.True(rolledSomewhere, "No seed rolls a piece for the hall - the test would prove nothing.");
+    }
+
+    [Theory]
+    [MemberData(nameof(Ways))]
+    public void Every_model_and_the_corner_of_rubble_with_its_body_lie_mirrored_and_turned_as_the_hall_does(bool mirrored, int turns)
+    {
+        var hall = HallLying(mirrored, turns);
+
+        CheckModels(hall, Template(Hall).Fittings!.Groups, mirrored, turns);
+    }
+
+    [Fact]
+    public void In_every_level_the_models_lie_mirrored_and_turned_as_its_hall_does()
+    {
+        // The door may lie a cell further on, and the pieces at the gate go with it; all others keep their place.
+        var plan = Template(Hall).Fittings!.Groups.Where(group => !group.AtGate).ToList();
+        var models = plan.SelectMany(group => group.Pieces).OfType<FittedModel>().ToList();
+        var seen = new HashSet<(bool Mirrored, int Turns)>();
+        foreach (var level in Levels.Value)
+        {
+            var room = level.Rooms.Single(each => each.TemplateName == Hall);
+
+            // The places alone tell which way the hall lies: only one way fits.
+            var (mirrored, turns) = Assert.Single(
+                ((bool Mirrored, int Turns)[])[(false, 0), (false, 1), (false, 2), (false, 3), (true, 0), (true, 1), (true, 2), (true, 3)],
+                way => models.All(model => level.Fittings.Models.Any(placed =>
+                    placed.Model == model.Model && Vector3.Distance(placed.Position, Lying(model.Position, room, way.Mirrored, way.Turns)) < InPlace)));
+            CheckModels(level, plan, mirrored, turns);
+            seen.Add((mirrored, turns));
+        }
+
+        Assert.True(seen.Count(way => way.Mirrored) > 1 && seen.Count(way => !way.Mirrored) > 1, "The hall hardly turns - the test would prove little.");
+    }
+
+    // Every model of the plan lies where its place, its right hand and its front come to when the hall is mirrored and
+    // turned - reckoned from the plan, not from how the model says it lies. So does the solid part of the corner of rubble,
+    // which fills only one side of its place.
+    private static void CheckModels(GeneratedLevel level, IEnumerable<FittingGroup> plan, bool mirrored, int turns)
+    {
+        const string Rubble = "truemmer_ecke";
+        var room = level.Rooms.Single(each => each.TemplateName == Hall);
+        var models = plan.SelectMany(group => group.Pieces).OfType<FittedModel>().ToList();
+        Assert.Contains(models, model => model.Model == Rubble);
+        foreach (var model in models)
+        {
+            // Flames in a niche look the same in a mirrored room, as the niche does: The_flames_in_a_niche_stand_on_its_candles.
+            var points = (Vector3[])(model.Model == "flammen_nische" ? [Vector3.Zero, Vector3.UnitZ] : [Vector3.Zero, Vector3.UnitZ, Vector3.UnitX]);
+            Assert.True(
+                level.Fittings.Models.Any(placed => placed.Model == model.Model && points.All(point =>
+                    Vector3.Distance(Vector3.Transform(point, placed.Placement), Lying(OnPlan(model, point), room, mirrored, turns)) < InPlace)),
+                $"{model.Model} at {model.Position} of the plan does not lie as the hall does.");
+        }
+
+        var rubble = models.Single(model => model.Model == Rubble);
+        var body = rubble.Body!;
+        Assert.NotEqual(-body.Min.X, body.Max.X, 0.5f); // Else a mirrored one would lie as the other does.
+        var (a, b) = (Lying(OnPlan(rubble, new(body.Min.X, 0f, body.Min.Y)), room, mirrored, turns), Lying(OnPlan(rubble, new(body.Max.X, 0f, body.Max.Y)), room, mirrored, turns));
+        var ground = level.Level.Solids.OfType<FittingSolid>().Single(solid => solid.Shape.Kind.Name == Rubble).Shape.Ground;
+        Assert.Equal(MathF.Min(a.X, b.X), ground.Min.X, InPlace);
+        Assert.Equal(MathF.Max(a.X, b.X), ground.Max.X, InPlace);
+        Assert.Equal(MathF.Min(a.Z, b.Z), ground.Min.Y, InPlace);
+        Assert.Equal(MathF.Max(a.Z, b.Z), ground.Max.Y, InPlace);
+    }
+
+    [Theory]
+    [MemberData(nameof(Ways))]
+    public void The_niches_and_pillars_of_the_hall_are_of_the_stone_of_its_walls(bool mirrored, int turns)
+    {
+        var hall = HallLying(mirrored, turns);
+        var room = Assert.Single(hall.Rooms);
+        var wall = SurfaceVariants.For(hall).At(room.FloorCells[0].X, room.FloorCells[0].Z, SurfaceKind.Wall);
+
+        Assert.Equal(TextureVariant.D, wall);
+        Assert.NotEmpty(hall.Fittings.Niches);
+        Assert.NotEmpty(hall.Fittings.Pillars);
+        Assert.All(hall.Fittings.Niches, niche => Assert.Equal(wall, niche.Variant));
+        Assert.All(hall.Fittings.Pillars, pillar => Assert.Equal(wall, pillar.Variant));
+    }
+
+    [Fact]
+    public void A_barrel_of_the_hall_is_round_to_whoever_walks_against_it()
+    {
+        const float Gap = 0.02f;
+        var barrels = HallLying(false, 0).Level.Solids.OfType<FittingSolid>().Where(solid => solid.Shape.Kind.Name == "prop_fass").ToList();
+
+        Assert.Equal(2, barrels.Count);
+        Assert.All(barrels, barrel =>
+        {
+            var radius = (barrel.Shape.Ground.Max.X - barrel.Shape.Ground.Min.X) / 2f;
+            foreach (var way in (Vector3[])[Vector3.UnitX, Vector3.UnitZ, Vector3.Normalize(new(1f, 0f, 1f)), Vector3.Normalize(new(-1f, 0f, 1f))])
+            {
+                // As near from its corners as from its sides: a box would be in the way further out there.
+                Assert.True(IsInTheWay(way, radius + BodySizes.Player.Radius - Gap), $"Not in the way from {way}.");
+                Assert.False(IsInTheWay(way, radius + BodySizes.Player.Radius + Gap), $"In the way too early from {way}.");
+            }
+
+            bool IsInTheWay(Vector3 way, float distance) => barrel.Overlaps(
+                new Vector3(barrel.Shape.Centre.X, 0f, barrel.Shape.Centre.Y) + (way * distance), BodySizes.Player.Radius, BodySizes.Player.Height, 0f);
+        });
+    }
+
+    [Theory]
+    [MemberData(nameof(Ways))]
+    public void No_piece_stands_at_any_of_several_doors_or_with_its_frame_in_one(bool mirrored, int turns)
+    {
+        // A door of two cells in the north wall, 6 to 10 m along it, one of one cell in the south wall, 4 to 6 m along it.
+        // What must go is at one of the doors only, never at both. Marks: the name of a model, the kind of a light, the
+        // filling of a niche, and the height of a streak (1 m goes, 2 m stays).
+        var level = LaidWithTwoDoors(
+            """
+            body goes_block  box -0.5 -0.3 0.5 0.3  0 0.8
+            body stays_block box -0.5 -0.3 0.5 0.3  0 0.8
+
+            prop goes_block 8 0 3 0
+            prop goes_block 5 0 13 0
+            prop goes_small 7 0 3 0
+            prop goes_small 5 0 13 0
+            model goes_wall 9 1 2 0
+            model goes_wall 5 1 14 180
+            light candelabrum 8 1 3
+            light candelabrum 5 1 13
+            soot 7 1 2 north 1.5 1
+            soot 9 1 2 north 1.5 1
+            water 5 1 14 south 1 0.6
+            pillar 9.9 2 north
+            pillar 4 14 south
+            niche deepwithshelf bottles 2 1 north
+            niche deepwithshelf bottles 5 1 north
+            niche deepwithshelf bottles 1 6 south
+            niche deepwithshelf bottles 3 6 south
+            niche deepwithshelf bottles 1 1 west
+            niche deepwithshelf bottles 6 6 east
+
+            prop stays_block 12 0 3 0
+            prop stays_block 9 0 13 0
+            prop stays_small 3 0 7 0
+            prop stays_small 11 0 13 0
+            model stays_wall 12 1 2 0
+            model stays_wall 9 1 14 180
+            light brazier 12 1 3
+            light brazier 9 1 13
+            soot 12 2 2 north 1.5 1
+            water 9 2 14 south 1 0.6
+            pillar 12 2 north
+            pillar 9 14 south
+            niche deepwithshelf skulls 5 6 south
+            niche deepwithshelf skulls 1 3 west
+            niche deepwithshelf skulls 6 4 east
+            """,
+            mirrored,
+            turns);
+
+        Assert.Equal(["stays_block", "stays_block", "stays_small", "stays_small", "stays_wall", "stays_wall"], level.Fittings.Models.Select(model => model.Model));
+        Assert.Equal([RoomLightKind.Brazier, RoomLightKind.Brazier], level.Level.Lights().Select(light => light.Kind));
+        Assert.Equal([2f, 2f], level.Level.Layers().Select(layer => layer.Position.Y));
+        Assert.Equal([WallNicheFilling.Skulls, WallNicheFilling.Skulls, WallNicheFilling.Skulls], level.Fittings.Niches.Select(niche => niche.Filling));
+        var pillars = ((Vector3[])[new(12f, 0f, 2f), new(9f, 0f, 14f)]).Select(place => Lying(place, level.Rooms[0], mirrored, turns)).ToList();
+        Assert.Equal(pillars, level.Fittings.Pillars.Select(pillar => pillar.Position));
     }
 
     // Six by six cells, the doorway of the preview is the first slot in the north wall: 6 to 8 m along it. The preview lays
@@ -613,6 +784,76 @@ public class RoomFittingsPlacementTests
         var template = RoomTemplateParser.Parse(Small, RoomKind.Combat, "combat/small.txt");
         fittings = "body coffin box -0.9 -0.3 0.9 0.3 0 0.8\n" + fittings;
         return new RoomPreview(template.WithFittings(RoomFittingsParser.Parse(fittings, "combat/small.fittings", template, _ => true))).Build(seed, Balance.Default);
+    }
+
+    // Where a point of the plan lies in the level when its room - as wide as deep - is mirrored and then turned clockwise.
+    private static Vector3 Lying(Vector3 point, PlacedRoom room, bool mirrored, int turns)
+    {
+        Assert.Equal(room.Width, room.Depth);
+        var size = room.Width * Level.CellSize;
+        point = mirrored ? point with { X = size - point.X } : point;
+        for (var turn = 0; turn < turns; turn++)
+        {
+            point = new Vector3(size - point.Z, point.Y, point.X);
+        }
+
+        return point + (new Vector3(room.X, 0f, room.Z) * Level.CellSize);
+    }
+
+    // Where a point of a model lies on the plan: at 0 degrees its front looks along +Z, at 90 along +X.
+    private static Vector3 OnPlan(FittedModel model, Vector3 point)
+    {
+        var (sin, cos) = MathF.SinCos(model.Degrees * MathF.PI / 180f);
+        return model.Position + (point.X * new Vector3(cos, 0f, -sin)) + (point.Y * Vector3.UnitY) + (point.Z * new Vector3(sin, 0f, cos));
+    }
+
+    // A room of eight by eight cells with two doors, a corridor behind each, laid as the generator does. The preview of a
+    // room opens one door cell only.
+    private static GeneratedLevel LaidWithTwoDoors(string fittings, bool mirrored, int turns)
+    {
+        const int Size = 8;
+        const int Ring = 2;
+        const string Plan = "###++###\n#......#\n#......#\n#..GG..#\n#......#\n#......#\n#......#\n##+#####";
+        var plain = RoomTemplateParser.Parse(Plan, RoomKind.Combat, "combat/doors.txt");
+        var template = plain.WithFittings(RoomFittingsParser.Parse(fittings, "combat/doors.fittings", plain, _ => true));
+        template = (mirrored ? template.Mirrored() : template).Rotated(turns);
+
+        var cells = new Cell[Size + (2 * Ring), Size + (2 * Ring)];
+        var floor = new List<(int X, int Z)>();
+        for (var x = 0; x < cells.GetLength(0); x++)
+        {
+            for (var z = 0; z < cells.GetLength(1); z++)
+            {
+                var inside = x >= Ring && x < Size + Ring && z >= Ring && z < Size + Ring;
+                cells[x, z] = inside ? template.CellAt(x - Ring, z - Ring) : Cell.Wall;
+                if (!cells[x, z].IsSolid)
+                {
+                    floor.Add((x, z));
+                }
+            }
+        }
+
+        var room = new PlacedRoom(0, RoomKind.Combat, template.Name, Ring, Ring, Size, Size, 0, floor, [], []) { Fittings = template.Fittings };
+        var (left, right, beyondLeft, beyondRight) = (Open(3, 0), Open(4, 0), Open(3, -1), Open(4, -1));
+        var (south, beyondSouth) = (Open(2, 7), Open(2, 8));
+        Assert.Equal(6, new HashSet<(int X, int Z)> { left, right, beyondLeft, beyondRight, south, beyondSouth }.Count);
+        LevelDoor[] doors =
+        [
+            new(left.X, left.Z, 0, 1, SideOf(RoomSide.North)) { MoreCells = [right] },
+            new(south.X, south.Z, 0, 2, SideOf(RoomSide.South)),
+        ];
+        return RoomFittingsPlacement.Place(new GeneratedLevel(0, new Level(cells, south.X, south.Z), [room], doors));
+
+        (int X, int Z) Open(int x, int z)
+        {
+            var middle = Lying(new Vector3(x + 0.5f, 0f, z + 0.5f) * Level.CellSize, room, mirrored, turns);
+            var cell = Level.ToGrid(middle.X, middle.Z);
+            cells[cell.X, cell.Z] = new Cell(false, 0f, Cell.DefaultCeilingHeight);
+            return cell;
+        }
+
+        // North and south stay when mirrored; a quarter turn takes each side to the next.
+        RoomSide SideOf(RoomSide side) => (RoomSide)(((int)side + turns) % 4);
     }
 
     private static bool HasWall(Level level, int x, int z, RoomSide side)
