@@ -9,11 +9,16 @@ namespace SilverAndAsh.Core.World;
 /// </summary>
 public static class Pathfinder
 {
+    // So many cells longer a step through a column counts (issue #1495): the way round one in the middle of a cell costs
+    // less than one cell more. Not forbidden: a figure may stand in such a cell, or a way have no other.
+    private const float ThroughSolidCost = 4f;
+
     /// <summary>
     /// The cells from <paramref name="start"/> to <paramref name="goal"/> (both included), or null if there is no way.
     /// A step to a neighbour (also diagonal) is allowed if the neighbour is not a wall and its floor is at most
     /// <paramref name="stepHeight"/> higher; going down is always allowed (into a pit, yes - out of it only by steps).
-    /// Diagonal steps never cut across a wall's corner.
+    /// Diagonal steps never cut across a wall's corner. A step from middle to middle through a column
+    /// (<see cref="Physics.ILevelSolid.StraightWayCircle"/>) is only taken where the way round is far.
     /// </summary>
     public static IReadOnlyList<(int X, int Z)>? FindPath(
         Level level, (int X, int Z) start, (int X, int Z) goal, float stepHeight = BodySizes.Player.StepHeight)
@@ -40,7 +45,7 @@ public static class Pathfinder
 
             foreach (var (next, stepCost) in Neighbours(level, current, stepHeight))
             {
-                var cost = costSoFar[current] + stepCost;
+                var cost = costSoFar[current] + stepCost + (IsThroughSolid(level, current, next) ? ThroughSolidCost : 0f);
                 if (!costSoFar.TryGetValue(next, out var known) || cost < known)
                 {
                     costSoFar[next] = cost;
@@ -100,13 +105,23 @@ public static class Pathfinder
     /// <summary>
     /// True if a body of <paramref name="radius"/> can walk in a straight line from <paramref name="from"/> to
     /// <paramref name="to"/>: no wall and no solid that blocks it (<see cref="Physics.ILevelSolid.BlocksStraightWay"/>, the stone of a
-    /// boss portal) in the way and never a floor rising more than
-    /// <paramref name="stepHeight"/>.
+    /// boss portal, and <see cref="Physics.ILevelSolid.StraightWayCircle"/>, a column) in the way and never a floor rising
+    /// more than <paramref name="stepHeight"/>.
     /// </summary>
     public static bool CanWalkStraight(
         Level level, Vector3 from, Vector3 to, float radius, float stepHeight = BodySizes.Player.StepHeight)
     {
         ArgumentNullException.ThrowIfNull(level);
+        return !IsBarred(level, new Vector2(from.X, from.Z), new Vector2(to.X, to.Z), radius)
+            && HasNoWallBetween(level, from, to, radius, stepHeight);
+    }
+
+    /// <summary>
+    /// <see cref="CanWalkStraight"/> without the columns and the staircase (<see cref="Physics.ILevelSolid.StraightWayCircle"/>):
+    /// for a bat, which circles round its target and not straight at it, a column between them is no reason to stop.
+    /// </summary>
+    internal static bool HasNoWallBetween(Level level, Vector3 from, Vector3 to, float radius, float stepHeight)
+    {
         const float SampleStep = 0.1f;
         var flat = new Vector2(to.X - from.X, to.Z - from.Z);
         var samples = Math.Max(1, (int)MathF.Ceiling(flat.Length() / SampleStep));
@@ -144,6 +159,11 @@ public static class Pathfinder
         Level level, Vector3 from, Vector3 to, float radius, float stepHeight = BodySizes.Player.StepHeight)
     {
         ArgumentNullException.ThrowIfNull(level);
+        if (IsBarred(level, new Vector2(from.X, from.Z), new Vector2(to.X, to.Z), radius))
+        {
+            return false;
+        }
+
         const float SampleStep = 0.1f;
         var flat = new Vector2(to.X - from.X, to.Z - from.Z);
         var samples = Math.Max(1, (int)MathF.Ceiling(flat.Length() / SampleStep));
@@ -191,6 +211,26 @@ public static class Pathfinder
             || IsBlockedBySolid(level, point + new Vector3(0f, 0f, radius))
             || IsBlockedBySolid(level, point - new Vector3(0f, 0f, radius));
     }
+
+    // Whether a column or the staircase stands in the straight way of a body that wide (issue #1495).
+    private static bool IsBarred(Level level, Vector2 from, Vector2 to, float radius)
+    {
+        var circles = level.StraightWayCircles;
+        for (var i = 0; i < circles.Count; i++)
+        {
+            if (circles[i].Bars(from, to, radius))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsThroughSolid(Level level, (int X, int Z) from, (int X, int Z) to) =>
+        level.StraightWayCircles.Count > 0 && IsBarred(level, Middle(from), Middle(to), 0f);
+
+    private static Vector2 Middle((int X, int Z) cell) => new((cell.X + 0.5f) * Level.CellSize, (cell.Z + 0.5f) * Level.CellSize);
 
     // Where a solid lets no straight way pass, like the jambs and buttresses of a boss portal (issue #598).
     private static bool IsBlockedBySolid(Level level, Vector3 point)
