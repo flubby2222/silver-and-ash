@@ -6,6 +6,9 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ## [Unveröffentlicht]
 
+### Geändert
+- **Ein Geheimraum aus Erde (#1416):** Einer der beiden Geheimräume ist jetzt in die Erde gegraben: Erdwände, Holzverbau und Wurzeln statt Stein, und er ist niedriger als die übrigen Räume. Wer seine rissige Wand aufbricht, steigt durch ein gezacktes Loch in der Mauer.
+
 ## [0.15.0] – 2026-12-28 – Konter & Katakomben
 
 ### Hinzugefügt
