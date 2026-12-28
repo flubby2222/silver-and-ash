@@ -292,6 +292,34 @@ public class PropDashStrikeTests
         Assert.Equal([crate], world.Level.Props);
     }
 
+    // The jump above only brushes the crate on its way up; here the fall ends on it and the player stays there.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Falling_onto_a_crate_and_standing_on_it_without_a_dash_breaks_nothing(bool dashedBefore)
+    {
+        var crate = Ahead(PropLibrary.LargeCrate, 0.5f);
+        var world = WorldWith(Balance.Default, crate);
+        if (dashedBefore)
+        {
+            Dash(world, degreesUp: -50f, ticksInAir: 18, start: new Vector3(5f, 0f, 9f));
+        }
+
+        world.Player.PlaceAt(new Vector3(crate.Centre.X, crate.Top + 0.5f, crate.Centre.Y));
+        var (path, events) = (new List<Vector3>(), new List<GameEvent>());
+        for (var i = 0; i < Second; i++)
+        {
+            world.Tick(PlayerInput.None);
+            path.Add(world.Player.Position);
+            events.AddRange(world.Events);
+        }
+
+        Assert.True(path[0].Y > crate.Top);
+        Assert.All(path.Skip(Second / 2), feet => Assert.Equal(crate.Top, feet.Y));
+        Assert.DoesNotContain(events, told => told is PlayerDashed or PropBroken or PropDamaged);
+        Assert.Equal([crate], world.Level.Props);
+    }
+
     // On the near side of the prop, halfway up the part of it the body runs into: from the feet to its top, or from its
     // foot to the head. Trace, splinters and sound start there.
     [Theory]
