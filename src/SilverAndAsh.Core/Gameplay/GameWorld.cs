@@ -144,7 +144,10 @@ public sealed partial class GameWorld
         Well = well is null ? null : new WellOfSirius(well, level, Balance.Well);
         Player = new Player(
             Level, _random, () => Targets.Where(target => target.IsHittable).Select(target => target.Body).Concat(WellBodies), Balance,
-            () => StandingChests.Select(chest => chest.Body), () => PlayersCannotDie);
+            () => StandingChests.Select(chest => chest.Body), () => PlayersCannotDie)
+        {
+            DashStrikes = this,
+        };
 
         // The equipment still to be found, shared by all players. What they start with is not in it (no doubles).
         // It rolls with its own generator, so having it changes no other roll of the world.
@@ -391,7 +394,8 @@ public sealed partial class GameWorld
         Statistics.BossFightSeconds,
         Statistics.Ticks,
         Player.LastRoom?.TemplateName,
-        Statistics.SkeletonsKilled);
+        Statistics.SkeletonsKilled,
+        Statistics.WardensKilled);
 
     /// <summary>The rooms of a generated level and what happened in them (empty for hand-made levels).</summary>
     public IReadOnlyList<RoomState> Rooms => _rooms;

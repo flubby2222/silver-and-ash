@@ -36,11 +36,17 @@ public readonly record struct StairsBody(float X, float Z) : ILevelSolid
     /// <summary>True if the square around <paramref name="point"/> lies less than <paramref name="gap"/> from it.</summary>
     public bool Covers(Vector2 point, float halfWidth, float gap) => Circle.Covers(point, halfWidth, gap);
 
-    /// <summary>
-    /// Never: the straight ways do not know it, only the wall in its cell does (<see cref="ILevelSolid.WayRound"/>). Its
-    /// steps reach a little beyond that cell.
-    /// </summary>
+    /// <summary>Never point by point: <see cref="ILevelSolid.StraightWayCircle"/> answers for the whole way.</summary>
     public bool BlocksStraightWay(Vector2 point) => false;
+
+    /// <summary>
+    /// No straight way leads through it (issue #1495). The wall in its cell is not enough: its steps reach 0.2 m beyond
+    /// that cell.
+    /// </summary>
+    GroundCircle? ILevelSolid.StraightWayCircle => Circle;
+
+    /// <summary>The square around its circle.</summary>
+    GroundBox? ILevelSolid.Extent => Circle.Extent;
 
     /// <summary>Pushes a body out of the staircase and lets it slide round it, at every height.</summary>
     public bool PushOut(ref Vector3 position, ref Vector3 velocity, float radius, float height, float stepHeight) =>

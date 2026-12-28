@@ -5,6 +5,7 @@ using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.Photos;
 using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Core.World;
+using static SilverAndAsh.Core.Tests.Gameplay.JumpTestKit;
 
 namespace SilverAndAsh.Core.Tests.Presentation;
 
@@ -185,6 +186,44 @@ public class CrossbowBoltsTests
         }
 
         Assert.Empty(bolts.Stuck);
+    }
+
+    // Issue #1737: a dash is at the prop when it breaks it, so what stuck in it goes in that very tick - and what stuck in
+    // the crate on top when that starts to fall. The bolt in the barrel beside them stays.
+    [Fact]
+    public void Bolts_go_at_once_with_what_a_dash_breaks_and_with_what_falls_from_it()
+    {
+        var large = new Prop(PropLibrary.LargeCrate, 9f, 10.6f);
+        var small = new Prop(PropLibrary.SmallCrate, 9f, 10.6f, 0.7f);
+        var other = new Prop(PropLibrary.Barrel, 9f, 14f);
+        var world = WorldWith(large, small, other);
+        var bolts = new CrossbowBolts();
+        ShootInto(world, bolts, large, 0.35f);
+        ShootInto(world, bolts, small, 0.93f);
+        ShootInto(world, bolts, other, 0.5f);
+        Assert.Equal(3, bolts.Stuck.Count());
+
+        Step(world, bolts, PlayerInput.None with { Jump = true });
+        Step(world, bolts);
+        for (var press = ForwardDash; !world.Events.OfType<PropBroken>().Any(); press = Forward)
+        {
+            Assert.Equal(3, bolts.Stuck.Count());
+            Assert.True(world.Ticks < 10 * SimulationClock.TicksPerSecond, "The dash broke nothing.");
+            Step(world, bolts, press);
+        }
+
+        var broken = Assert.Single(world.Events.OfType<PropBroken>());
+        Assert.Equal((large, (WeaponKind?)null), (broken.Prop, broken.Weapon));
+        Assert.Equal(2, bolts.Stuck.Count());
+        var falls = world.Ticks + world.Props[1].Fall!.Value.DelayTicks;
+        Assert.True(falls > world.Ticks);
+        while (world.Ticks < falls)
+        {
+            Assert.Equal(2, bolts.Stuck.Count());
+            Step(world, bolts);
+        }
+
+        Assert.InRange(Assert.Single(bolts.Stuck).Point.Z, 13.9f, 14.1f);
     }
 
     [Fact]

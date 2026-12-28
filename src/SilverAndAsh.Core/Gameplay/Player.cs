@@ -607,6 +607,17 @@ public sealed partial class Player
     /// <summary>True during a dash: fast, no gravity, no jumping - flat, or in the looking direction with W.</summary>
     public bool IsDashing => _dashTicksLeft > 0;
 
+    /// <summary>What a dash does to the props in its way (issue #1737): the world's part of it. Null: they only stop it.</summary>
+    internal IDashStrikes? DashStrikes { get; init; }
+
+    /// <summary>The props the present (or latest) dash has hit, by <see cref="PropPiece.Id"/>: one dash hits each only once.</summary>
+    internal HashSet<int> PropsDashedInto { get; } = [];
+
+    /// <summary>The way of the present (or latest) dash over the ground, length 1; straight up or down it is where they look.</summary>
+    internal Vector3 DashHeading => _dashDirection with { Y = 0f } is var flat && flat.LengthSquared() > 1e-6f
+        ? Vector3.Normalize(flat)
+        : View.FlatForward;
+
     // Dash and dodge timing, from the balance (see the constructor).
     private readonly int _dashTicks;
     private readonly float _dashSpeed;
@@ -960,16 +971,15 @@ public sealed partial class Player
         var boxes = _boxes().ToList();
         (Position, Velocity) = CharacterCollision.Move(
             _level, Position, Velocity, BodySizes.Player.Radius, Dt, CollisionHeight, bodies: _bodies().ToList(), boxes: boxes,
-            climbs: true, standingHeight: BodySizes.Player.Height);
+            climbs: true, standingHeight: BodySizes.Player.Height,
+            ram: IsDashing && DashStrikes is { } strikes ? (feet, velocity) => strikes.Aside(this, feet, velocity) : null);
 
         // Falling speed at the end of this tick - needed for the landing dip, because landing sets it to 0.
         var fallSpeed = -(Velocity.Y - _player.Gravity * Dt);
 
         var airTicksBeforeLanding = _ticksInAir;
         var gravity = IsDashing ? 0f : _player.Gravity;
-        (Position, Velocity, var grounded) = CharacterCollision.MoveVertically(
-            _level, Position, Velocity, BodySizes.Player.Radius, CollisionHeight, gravity, Dt, boxes,
-            standingHeight: BodySizes.Player.Height);
+        (Position, Velocity, var grounded) = MoveUpOrDown(gravity, boxes);
         IsGrounded = grounded;
         _ticksInAir = grounded ? 0 : _ticksInAir + 1;
 
@@ -989,6 +999,23 @@ public sealed partial class Player
         _ticksOnGround = grounded ? _ticksOnGround + 1 : 0;
 
         return (grounded, fallSpeed, airTicksBeforeLanding);
+    }
+
+    // Up or down as far as floor and ceiling allow. A dash that ends on a prop (or under one) hits it, and goes on as if it
+    // had never been there if that breaks it (issue #1737). Each time round one prop fewer stands, so it comes to an end.
+    private (Vector3 Position, Vector3 Velocity, bool IsGrounded) MoveUpOrDown(float gravity, IReadOnlyList<BoxBody> boxes)
+    {
+        while (true)
+        {
+            var moved = CharacterCollision.MoveVertically(
+                _level, Position, Velocity, BodySizes.Player.Radius, CollisionHeight, gravity, SimulationClock.SecondsPerTick, boxes,
+                standingHeight: BodySizes.Player.Height);
+            var stopped = IsDashing && _dashDirection.Y != 0f && moved.Velocity.Y == 0f;
+            if (!stopped || DashStrikes?.UpOrDown(this, moved.Position) != true)
+            {
+                return moved;
+            }
+        }
     }
 
     // Whether the dash, going on over the ground, soon meets a step it can go up. Looking two ticks ahead finds the next
@@ -1280,6 +1307,7 @@ public sealed partial class Player
         }
 
         _dashDirection = AirDashDirection(input);
+        PropsDashedInto.Clear();
         _dashTicksLeft = _dashTicks;
         _perfectJumpQueued = false;
         _ticksSinceJumpPressedInAir = Never;

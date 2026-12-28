@@ -1,7 +1,7 @@
-using System.Globalization;
 using Raylib_cs;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Game.Input;
 
 namespace SilverAndAsh.Game.Rendering;
 
@@ -22,10 +22,24 @@ internal static class EndScreen
     private static readonly Color Value = new(225, 222, 230, 255);
 
     private static EndScreenPlacement Place(RunSummary summary) =>
-        EndScreenLayout.For(Raylib.GetScreenWidth(), Raylib.GetScreenHeight(), Lines(summary).Count);
+        EndScreenLayout.For(Raylib.GetScreenWidth(), Raylib.GetScreenHeight(), EndScreenRows.For(summary).Count);
 
-    /// <summary>The chosen button this frame (<see cref="NewRun"/>, <see cref="Title"/>) or -1.</summary>
-    public static int Update(MenuView menu, RunSummary summary) => menu.Update(Place(summary).Buttons, out _);
+    /// <summary>
+    /// The chosen button this frame (<see cref="NewRun"/>, <see cref="Title"/>) or -1. Where the numbers do not all fit,
+    /// the wheel over them and Up/Down turn the list, and Left/Right move between the buttons (issue #1690).
+    /// </summary>
+    public static int Update(MenuView menu, RunSummary summary)
+    {
+        var place = Place(summary);
+        var lines = EndScreenRows.For(summary).Count;
+        var frame = EndScreenFrame.For(
+            place, Raylib.GetScreenWidth(), lines, menu.FirstRow, Controls.GetMousePosition(), Controls.GetMouseWheelMove(),
+            up: Controls.IsKeyPressed(KeyboardKey.Up), down: Controls.IsKeyPressed(KeyboardKey.Down),
+            left: Controls.IsKeyPressed(KeyboardKey.Left), right: Controls.IsKeyPressed(KeyboardKey.Right));
+        menu.Move = frame.Move;
+        menu.Turn(frame.FirstRow, menu.Selected);
+        return menu.Update(place.Buttons, out _);
+    }
 
     public static void Draw(MenuView menu, RunSummary summary)
     {
@@ -36,39 +50,21 @@ internal static class EndScreen
 
         var centre = Raylib.GetScreenWidth() / 2;
         var y = place.StatsTop;
-        foreach (var (label, value) in Lines(summary))
+        var rows = EndScreenRows.For(summary);
+        var first = InventoryItems.First(menu.FirstRow, rows.Count, place.RowsShown);
+        foreach (var row in rows.Skip(first).Take(place.RowsShown))
         {
-            PixelText.Draw(label, centre - EndScreenLayout.HalfColumns, y, EndScreenLayout.FontSize, Label);
-            var right = centre + EndScreenLayout.HalfColumns;
-            PixelText.Draw(value, right - PixelText.Measure(value, EndScreenLayout.FontSize), y, EndScreenLayout.FontSize, Value);
+            foreach (var cell in row)
+            {
+                PixelText.Draw(cell.Label, centre + cell.Left, y, EndScreenLayout.FontSize, Label);
+                var right = centre + cell.Right;
+                PixelText.Draw(cell.Value, right - PixelText.Measure(cell.Value, EndScreenLayout.FontSize), y, EndScreenLayout.FontSize, Value);
+            }
+
             y += place.LineHeight;
         }
 
+        MenuArt.DrawScrollBar(EndScreenLayout.ScrollBar(place, Raylib.GetScreenWidth(), rows.Count, first));
         menu.Draw(Items, place.Buttons);
-    }
-
-    private static List<(string Label, string Value)> Lines(RunSummary summary)
-    {
-        static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
-
-        var lines = new List<(string, string)>
-        {
-            ("Time", summary.Time),
-            ("Ghouls slain", Number(summary.GhoulsKilled)),
-            ("Bats slain", Number(summary.BatsKilled)),
-            ("Damage dealt", Number(summary.DamageDealt)),
-            ("Damage taken", Number(summary.DamageTaken)),
-            ("Level reached", Number(summary.Level)),
-            ("Silver collected", Number(summary.Silver)),
-        };
-        if (summary.ArenaRooms > 0)
-        {
-            lines.Add(("Rooms cleared", $"{Number(summary.RoomsCleared)}/{Number(summary.ArenaRooms)}"));
-            lines.Add(("Gorm slain", summary.GormSlain ? "yes" : "no"));
-            lines.Add(("Fight against Gorm", summary.GormFightTime));
-        }
-
-        lines.Add(("Seed", Number(summary.Seed)));
-        return lines;
     }
 }
