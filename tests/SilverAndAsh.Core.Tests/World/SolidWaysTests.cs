@@ -86,6 +86,26 @@ public class SolidWaysTests
         Assert.False(Pathfinder.CanWalkStraight(level, player, At(3f, 9f), Ghoul));
     }
 
+    [Theory]
+    [InlineData(Ghoul)]
+    [InlineData(Gorm)]
+    public void Pressed_against_a_column_a_body_gets_away_along_it_wherever_it_stands(float radius)
+    {
+        // Where the collision puts it, rounding makes the way along the column touch it a hair deeper than the body already does.
+        var level = Open.WithColumns([InCell]);
+        for (var halfDegrees = 0; halfDegrees < 720; halfDegrees++)
+        {
+            var (sin, cos) = MathF.SinCos(halfDegrees * MathF.PI / 360f);
+            var outward = At(cos, sin);
+            var before = At(InCell.X, InCell.Z) + (outward * (Column.Radius + radius + 0.05f));
+            var (pressed, _) = CharacterCollision.Move(level, before, outward * -6f, radius, SimulationClock.SecondsPerTick);
+            var along = At(-sin, cos) * 4f;
+
+            Assert.True(Pathfinder.CanWalkStraight(level, pressed, pressed + along, radius), $"barred at {halfDegrees / 2f} degrees");
+            Assert.True(Pathfinder.CanWalkStraight(level, pressed, pressed - along, radius), $"barred at {halfDegrees / 2f} degrees, the other way");
+        }
+    }
+
     [Fact]
     public void The_grid_search_does_not_step_diagonally_through_a_column_on_the_corner()
     {
