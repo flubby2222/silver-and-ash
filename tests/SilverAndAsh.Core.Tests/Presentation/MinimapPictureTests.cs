@@ -170,6 +170,12 @@ public class MinimapPictureTests
         var next = (Block(3, -1, 3, 3), MinimapFloor.Floor);
         var door = new MinimapDoor([(3, 0)], new Vector2(3.5f, 0.5f), new HudColor(1, 2, 3), MapDoorMark.IronPlate);
         var chest = new MinimapSpot(MinimapSpotKind.LockedChest, new Vector2(1.5f, 1.5f));
+
+        // Each step below changes one thing only, so no comparison can hide behind another.
+        var open = door with { Colour = new HudColor(9, 9, 9) };
+        var unmarked = open with { Mark = MapDoorMark.None };
+        var moved = unmarked with { Middle = new Vector2(2.5f, 0.5f) };
+        var unlocked = chest with { Kind = MinimapSpotKind.Chest };
         static MinimapData Of(
             (IReadOnlyCollection<(int X, int Z)>, MinimapFloor)[] rooms, MinimapDoor[] doors, MinimapSpot[] spots) =>
             MinimapData.From(rooms, doors, spots, new Vector2(0.5f, 0.5f), 0f);
@@ -179,13 +185,13 @@ public class MinimapPictureTests
             ("another room", Of([home, next], [], [])),
             ("the room cleared", Of([home, (next.Item1, MinimapFloor.Cleared)], [], [])),
             ("a door", Of([home, next], [door], [])),
-            ("the door open", Of([home, next], [door with { Colour = new HudColor(9, 9, 9) }], [])),
-            ("its mark gone", Of([home, next], [door with { Mark = MapDoorMark.None }], [])),
-            ("its mark elsewhere", Of([home, next], [door with { Middle = new Vector2(2.5f, 0.5f) }], [])),
-            ("a chest", Of([home, next], [door], [chest])),
-            ("the chest unlocked", Of([home, next], [door], [chest with { Kind = MinimapSpotKind.Chest }])),
-            ("the chest elsewhere", Of([home, next], [door], [chest with { Place = new Vector2(-0.5f, 1.5f) }])),
-            ("the chest gone", Of([home, next], [door], [])),
+            ("the door open", Of([home, next], [open], [])),
+            ("its mark gone", Of([home, next], [unmarked], [])),
+            ("its mark elsewhere", Of([home, next], [moved], [])),
+            ("a chest", Of([home, next], [moved], [chest])),
+            ("the chest unlocked", Of([home, next], [moved], [unlocked])),
+            ("the chest elsewhere", Of([home, next], [moved], [unlocked with { Place = new Vector2(-0.5f, 1.5f) }])),
+            ("the chest gone", Of([home, next], [moved], [])),
             ("a new world with its room a cell further", Of([(Block(-1, -2, 5, 5), MinimapFloor.Floor)], [], [])),
             ("the old world again", Of([home], [], [])),
         ];
