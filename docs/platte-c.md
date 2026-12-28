@@ -37,9 +37,31 @@ Prüfordner gemergter PRs liegen meist im Worktree-Ordner auf D: und machen C: n
 - Ordner laufender Sitzungen, auch ihr Scratchpad und ihre Ausgabedateien.
 - `%USERPROFILE%\.claude`: Einstellungen, Verläufe und Zugangsdaten. Nicht öffnen, nicht auflisten, nichts löschen.
 
+## Das Laufwerk des Projekts (D:, Issue #1703)
+
+Jede Sitzung bekommt eine eigene Arbeitskopie (Git: *Worktree*), die danach liegen bleibt. `tools/platte-pruefen.ps1` warnt deshalb auch unter 50 GB freiem Platz auf dem Laufwerk des Projekts (`$PlatteProjektWarnungGB` in `tools/platte.lib.ps1`, vorläufig; nur Warnung, keine Sperre).
+
+```powershell
+python tools/arbeitskopien.py                       # fertige Kopien auflisten, entfernt nichts (etwa eine Minute)
+python tools/arbeitskopien.py --groessen            # dazu der Platz je Kopie (einige Minuten)
+python tools/arbeitskopien.py --entfernen <Nummer>  # die Liste mit dieser Nummer entfernen, nur mit Freigabe
+```
+
+**Fertig** ist eine Kopie unter `.claude/` nur, wenn alles zutrifft: ihr Stand liegt in einem Branch, Tag oder auf GitHub; keine geänderten oder unversionierten Dateien; ignoriert sind nur `bin`, `obj`, `__pycache__` und `.claude/settings.local.json`; in diesen Ordnern liegt kein eigenes Git-Repository; nicht gesperrt; kein offener Merge oder Rebase; seit 48 Stunden unbenutzt (`--alter`; gezählt ab dem letzten Eintrag in `logs/HEAD` und den Bauordnern). Im Zweifel bleibt sie stehen, etwa bei `tmp/` mit eigenen Bildern.
+
+**Geschützt** sind `codex-*`, `leitung-*` und `spielbar-*`; weitere Namen mit `--schuetzen <Muster>`. `--entfernen` prüft jede Kopie vorher noch einmal (auch auf Verknüpfungen), sieht unmittelbar vor dem Entfernen erneut nach Dateien, Branch und Commit, nutzt `git worktree remove` ohne `--force`, behält alle Branches und schreibt Beginn und Ende je Ordner nach `tmp/arbeitskopien.log` im Hauptordner. Prüfskript: `python tools/arbeitskopien.tests.py`.
+
+**Was offen bleibt.** Zwischen dem letzten Blick und dem Löschen durch git liegt ein kurzes Fenster: Eine Datei in einem ignorierten Ordner oder ein Commit ohne Branch, die genau dann entstehen, gehen verloren. Deshalb nichts entfernen, während Sitzungen in den gelisteten Kopien arbeiten.
+
+**Bricht das Entfernen ab** (etwa weil ein Programm eine Datei offen hält), kann die Kopie halb gelöscht sein. Das Werkzeug nennt den Ordner und was noch da ist, schreibt es ins Protokoll und hört auf; die übrigen Kopien der Liste bleiben unberührt. Den Rest sieht sich jemand von Hand an: Er taucht in keiner Liste mehr auf, wenn git die Kopie schon abgemeldet hat. Die Freigabe ist dann verbraucht.
+
+**Freigabe nur durch den Menschen.** Das Auflisten schreibt die Liste nach `tmp/loesch-listen/<Nummer>.txt` im Hauptordner; die achtstellige Nummer ergibt sich aus ihrem Inhalt. Erst die Nachricht `Entfernen <Nummer>` des Menschen, allein und ohne weiteren Text, gibt genau diese Liste frei: einmal, höchstens 24 Stunden. Ein Hook trägt sie nach `.claude/loesch-freigaben.jsonl` ein, `tools/loesch-sperre.ps1` sieht im Gesprächsverlauf nach, dass sie vom Menschen kommt (wie bei `Abnahme <nr>`). Ist der Hook nicht im Hauptordner eingebaut (Datei `.claude/hooks/loesch-freigabe.ps1` und unter `UserPromptSubmit` in `.claude/settings.json` genau dieser Befehl, ein bloßes Nennen der Datei zählt nicht) oder schaltet `disableAllHooks` in `settings.json` oder `settings.local.json` des Hauptordners alle Hooks ab, gilt keine Freigabe, auch keine eingetragene: Dann entfernt das Werkzeug nichts. Eine Kopie, deren Branch oder Commit nicht mehr zur Liste passt, bleibt stehen. Den Verlauf sucht die Prüfung im Benutzerordner, wie Windows ihn kennt, nicht über die Variable `USERPROFILE` (auch bei der Design-Abnahme). Einen Schalter an der Freigabe vorbei gibt es nicht.
+
+**Sperre in den Hooks.** `guard-shell.ps1` lässt `git worktree remove` und `git worktree move` nur an der eigenen Kopie einer Sitzung zu (auch was sie unter ihrem `tmp/` oder im Scratchpad angelegt hat), mit wörtlichem Pfad und ohne `--force`; `git worktree prune` nur als Probelauf (`--dry-run`). Keine Sitzung schreibt die Freigabe von Hand oder schickt die Nachricht. `guard-edit.ps1` hält im Hauptordner den Hook und seinen Eintrag fest und lässt in keiner Einstellungsdatei `disableAllHooks` setzen; `guard-shell.ps1` sperrt Befehle, die diesen Schalter in eine Einstellungsdatei schreiben. Offen bleibt: Wer die Einstellungen des Hauptordners anders ändert (ein Skript, ein Befehl ohne dieses Wort oder mit einer anderen Schreibweise davon), Hooks in den Einstellungen des Benutzers abschaltet oder `guard-shell.ps1` oder `tools/loesch-sperre.lib.ps1` im Hauptordner ändert, kann die Sperre verändern. Die App-Werkzeuge, die Arbeitskopien entfernen (`clean_up_worktrees`, `discard_kept_worktree`, `delete_session`), sperrt `loesch-freigabe.ps1`. `tools/pruefordner-aufraeumen.ps1` lässt `guard-shell.ps1` nur mit ausgeschriebenem `-DryRun` laufen. Nicht erfasst: gewöhnliche Lösch- und Verschiebebefehle (`rm -rf`, `Remove-Item`, `mv`), git-Aufrufe in Skripten, über einen git-Alias oder eine Variable anstelle von `git`, das Archivieren einer Sitzung (`archive_session` räumt ihre Kopie mit auf) und ein Aufruf des Aufräum-Skripts, dessen Name nicht im Befehl steht (Variable, Platzhalter). Prüfskript: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\loesch-sperre.tests.ps1`.
+
 ## Die Prüfung
 
-`tools/platte-pruefen.ps1` gibt `0` zurück, wenn genug frei ist, `1` unter 20 GB (Warnung), `2` unter 10 GB (Sperre) und `3`, wenn sich der Platz nicht messen lässt. Die Grenzen sind vorläufig und als Parameter änderbar (`-WarnungGB`, `-SperreGB`); ihre Vorgabe steht in `tools/platte.lib.ps1`.
+`tools/platte-pruefen.ps1` gibt `0` zurück, wenn genug frei ist, `1` unter 20 GB (Warnung), `2` unter 10 GB (Sperre) und `3`, wenn sich der Platz nicht messen lässt. Die Grenzen sind vorläufig und als Parameter änderbar (`-WarnungGB`, `-SperreGB`); ihre Vorgabe steht in `tools/platte.lib.ps1`. Ein Aufruf mit `-Laufwerk` oder `-FreiGB` sieht nur dieses eine Laufwerk an (zur Probe), sonst zusätzlich das Laufwerk des Projekts.
 
 Der Hook `.claude/hooks/platte-check.ps1` sieht jeden Befehl und jeden Agentenstart an:
 
@@ -111,8 +133,8 @@ Ein neues Werkzeug, das `dotnet` startet oder Temp-Dateien anlegt, bindet eine d
   ```
 
 - **Wegräumen:**
-  - Prüfordner gemergter PRs: `tools/pruefordner-aufraeumen.ps1`, erst mit `-DryRun`. `-Root` ist der Ordner, in dem sie liegen, etwa das eigene Scratchpad oder `.claude/worktrees`. Es behält alles mit ungesicherter Arbeit.
-  - Ein Arbeitsordner unseres Repositorys: `git worktree remove <Pfad>`; bei ungesicherter Arbeit weigert sich git.
+  - Prüfordner gemergter PRs: `tools/pruefordner-aufraeumen.ps1 -DryRun` listet sie. `-Root` ist der Ordner, in dem sie liegen, etwa das eigene Scratchpad oder `.claude/worktrees`. Ohne `-DryRun` löscht es, ohne nach einer Freigabe zu fragen; das sperrt ein Hook für Sitzungen (Issue #1703). Arbeitskopien unter `.claude/` entfernt eine Sitzung nur über `tools/arbeitskopien.py` mit Freigabe.
+  - Die eigene Arbeitskopie dieser Sitzung: `git worktree remove <Pfad>`, der Pfad wörtlich und ohne `--force`; bei ungesicherter Arbeit weigert sich git. Fremde Kopien sperrt ein Hook, siehe [Das Laufwerk des Projekts](#das-laufwerk-des-projekts-d-issue-1703).
   - Ein eigener Klon unter anderem Namen: nur, wenn diese drei Befehle nichts ausgeben, also nichts offen, ungepusht oder beiseitegelegt ist (`HEAD` zählt auch Commits mit, die auf keinem Branch liegen):
 
     ```powershell

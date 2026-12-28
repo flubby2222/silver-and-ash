@@ -159,7 +159,7 @@ public class DoomedEnemiesTests
             {
                 var look = picture.Bat();
                 Assert.Equal(BatStance.Diving, look.Stance);
-                Assert.Equal(0f, look.Glow);
+                Assert.Equal(0f, look.Star);
                 Assert.Equal(fallen[tick], look.Place);
                 Assert.True(tick > 0 || Vector3.Distance(before, look.Place) < 0.02f, $"At the impact the bat jumps {Vector3.Distance(before, look.Place):0.000} m.");
                 before = look.Place;
@@ -216,33 +216,37 @@ public class DoomedEnemiesTests
     }
 
     [Fact]
-    public void The_eyes_of_a_ghoul_killed_while_it_draws_back_glow_on_until_the_impact()
+    public void The_star_of_a_ghoul_killed_in_its_window_stands_until_the_impact()
     {
+        // Issue #1087: the star of the counter in place of the red glow, by the same rule as before.
         var balance = Balance.Default with { Ghoul = Balance.Default.Ghoul with { MaxHealth = 1 } };
         var picture = new Picture(new GameWorld(LevelParser.Parse("P\nG"), 1, balance), WeaponKind.HuntersAxe);
         var ghoul = picture.World.Ghouls[0];
-        var step = KillWhileDrawingBack(picture, () => ghoul.IsAnnouncingBlow, () => ghoul.IsDead, () => GhoulEyes.GlowStep(ghoul, picture.Hold.Stands(ghoul.Id)));
+        float Star() => CounterStar.Size(ghoul.CounterWindow, ghoul.IsDead, picture.Hold.Stands(ghoul.Id));
+        var star = KillWhileDrawingBack(picture, () => ghoul.CounterWindow.IsOpen, () => ghoul.IsDead, Star);
 
+        Assert.True(star > 0f);
         for (var tick = 0; tick < 20; tick++)
         {
-            Assert.Equal(tick < TicksToImpact ? step : null, GhoulEyes.GlowStep(ghoul, picture.Hold.Stands(ghoul.Id)));
+            Assert.Equal(tick < TicksToImpact ? star : 0f, Star());
             picture.Step(PlayerInput.None);
         }
     }
 
     [Fact]
-    public void The_eye_of_a_warden_killed_while_it_draws_back_stays_red_until_the_impact()
+    public void The_star_of_a_warden_killed_in_its_window_stands_until_the_impact()
     {
         var level = LevelParser.Parse(string.Join('\n', Enumerable.Range(0, 14).Select(row => row == 4 ? "...P..." : "......."))).WithEnemies([], [], null, [(3, 5)]);
         var picture = new Picture(new GameWorld(level, 0, Balance.Default), WeaponKind.HuntersAxe);
         var warden = picture.World.CryptWardens[0];
         AimAt(picture.World.Player, warden.Position + new Vector3(0f, 1f, 0f));
         warden.TakeDamage(warden.Health - 1, []);
-        Assert.True(KillWhileDrawingBack(picture, () => warden.IsAnnouncingBlow, () => warden.IsDead, () => picture.Wardens.HasRedEye(warden)));
+        var star = KillWhileDrawingBack(picture, () => warden.CounterWindow.IsOpen, () => warden.IsDead, () => picture.Wardens.StarOf(warden));
 
+        Assert.True(star > 0f);
         for (var tick = 0; tick < 20; tick++)
         {
-            Assert.Equal(tick < TicksToImpact, picture.Wardens.HasRedEye(warden));
+            Assert.Equal(tick < TicksToImpact ? star : 0f, picture.Wardens.StarOf(warden));
             picture.Step(PlayerInput.None);
         }
     }

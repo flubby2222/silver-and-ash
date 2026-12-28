@@ -19,7 +19,9 @@ public class ShotGapMotionTests
 
     private static LongReloadPose Rifle(int tick) => ShotGapMotion.OnTop(default, WeaponKind.Rifle, tick / (float)ShotGapMotion.RifleTicks, 1f);
 
-    private static KnifeMotion Knives(int tick) => ShotGapMotion.OnTop(default, tick / (float)ShotGapMotion.KnifeTicks, 1f);
+    private static KnifeHandRow Knives(int tick) => Knives(tick / KnifeHandMotion.WaitTicks);
+
+    private static KnifeHandRow Knives(float progress) => KnifeHandMotion.Posture(2, KnifeHandMotion.TickOf(progress, thrown: true), 0f, 0f);
 
     // The probe's rows (x, y, z, lift, roll, hammer) at some ticks of the 84.
     [Theory]
@@ -45,26 +47,30 @@ public class ShotGapMotionTests
         Assert.Equal(hammer, pose.HammerDegrees, 0.001);
     }
 
-    // The probe's rows (x, y, z, pitch, yaw, roll, fan) at some ticks of the 60.
+    // The rows of probe B (issue #1452, KnifeThrowProbe.cs in commit 3e2f823d; x, y, z, forward, left, roll, fingers) at some
+    // ticks of the 60: the throw and the way to the next knife are one table since issue #1459. Three of them differ from the
+    // probe: 19 and 27 go lower and less far back, so no knife changes in sight or comes near the eye's plane (probe: y, z
+    // -0.056, -0.018 and -0.096, -0.088), and 38 comes up without tipping back, so the spare knife keeps the 24 pixels to
+    // the crosshair (probe: y 0.007, forward -9).
     [Theory]
-    [InlineData(14, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)]
-    [InlineData(22, 0.006, -0.015, -0.005, 5.0, -3.0, -7.0, 0.0)]
-    [InlineData(30, 0.012, -0.03, -0.01, 10.0, -6.0, -14.0, 0.0)]
-    [InlineData(40, 0.01134, -0.02834, -0.00945, 9.44606, -5.66764, -13.22449, 0.0)]
-    [InlineData(46, 0.00472, -0.00381, -0.00394, -2.06414, -2.36152, -0.5102, 3.0)]
-    [InlineData(52, 0.0, 0.00518, 0.0, -3.888, 0.0, 3.24, 1.944)]
+    [InlineData(0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)]
+    [InlineData(2, -0.010, 0.008, 0.014, 18.0, 8.0, -4.0, 1.0)]
+    [InlineData(7, -0.032, -0.006, 0.032, 40.0, 26.0, -16.0, 2.0)]
+    [InlineData(19, -0.014, -0.066, -0.012, 32.0, 18.0, -12.0, 1.2)]
+    [InlineData(27, 0.008, -0.137, -0.054, 8.0, 0.0, 4.0, 0.0)]
+    [InlineData(38, 0.004, -0.003, 0.0, -1.0, 0.0, 3.0, 0.0)]
     [InlineData(60, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)]
-    public void The_knife_table_has_the_probes_numbers(int tick, double x, double y, double z, double pitch, double yaw, double roll, double fan)
+    public void The_knife_table_has_the_probes_numbers(int tick, double x, double y, double z, double forward, double left, double roll, double open)
     {
         var move = Knives(tick);
 
         Assert.Equal(x, move.Shift.X, 0.0001);
         Assert.Equal(y, move.Shift.Y, 0.0001);
         Assert.Equal(z, move.Shift.Z, 0.0001);
-        Assert.Equal(pitch, move.PitchDegrees, 0.001);
-        Assert.Equal(yaw, move.YawDegrees, 0.001);
+        Assert.Equal(forward, move.ForwardDegrees, 0.001);
+        Assert.Equal(left, move.LeftDegrees, 0.001);
         Assert.Equal(roll, move.RollDegrees, 0.001);
-        Assert.Equal(fan, move.FanDegrees, 0.001);
+        Assert.Equal(open, move.Open, 0.001);
     }
 
     [Fact]
@@ -144,9 +150,10 @@ public class ShotGapMotionTests
         Assert.Equal(seen.OrderBy(p => p), seen);
         Assert.Equal(1f, hands.WaitProgress);
         // The motion is really there in the middle (a hand that is moved) and gone at the end.
-        var moved = seen.Max(p => kind == WeaponKind.Rifle ? Math.Abs(ShotGapMotion.OnTop(default, kind, p, 1f).Shift.Z) : Math.Abs(ShotGapMotion.OnTop(default, p, 1f).Shift.Y));
+        var moved = seen.Max(p => kind == WeaponKind.Rifle ? Math.Abs(ShotGapMotion.OnTop(default, kind, p, 1f).Shift.Z) : Math.Abs(Knives(p).Shift.Y));
         Assert.True(moved > 0.01f, $"largest shift {moved}");
         Assert.Equal(default, ShotGapMotion.OnTop(default, kind, hands.WaitProgress, 1f - hands.ReloadWeight));
+        Assert.Equal(KnifeHandMotion.Rest, Knives(hands.WaitProgress));
     }
 
     [Fact]

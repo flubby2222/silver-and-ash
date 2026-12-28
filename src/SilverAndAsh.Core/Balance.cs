@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+
 namespace SilverAndAsh.Core;
 
 /// <summary>
@@ -42,7 +44,7 @@ public sealed record Balance
 
     /// <summary>
     /// The whip (Epic, decision record 0008, issue #202): reaches more than twice as far as the blade in a narrow cone,
-    /// medium damage, and every hit pulls a ghoul or bat in until it stands <see cref="MeleeBalance.PullTo"/> in front
+    /// medium damage - less up close, more at the end of its reach (issue #1044) - and every hit pulls a ghoul or bat in until it stands <see cref="MeleeBalance.PullTo"/> in front
     /// of the one who swung it. Provisional values for the next balancing round.
     /// </summary>
     public MeleeBalance Whip { get; init; } = new()
@@ -51,7 +53,9 @@ public sealed record Balance
         Damage = 45,
         ChargeTime = 1f,
         Range = 6f,
-        Angle = 26f,
+        Angle = 30f,
+        NearDamage = 0.7f,
+        FarDamage = 1.25f,
         ConeStartBehind = 2f,
         KnockbackTime = 0.3f,
         PullTo = 1.5f,
@@ -199,6 +203,9 @@ public sealed record Balance
     /// <summary>Free-standing columns (issue #539): how much room they must leave to walls, doors and each other.</summary>
     public ColumnsBalance Columns { get; init; } = new();
 
+    /// <summary>Breaking props (issue #1443): how much they take, what they hold and how a crate falls.</summary>
+    public PropsBalance Props { get; init; } = new();
+
     /// <summary>Teleporters at special places (issue #436): how near a player must come.</summary>
     public TeleportersBalance Teleporters { get; init; } = new();
 
@@ -225,6 +232,15 @@ public sealed record Balance
 
     /// <summary>How long a charged melee blow staggers an enemy, by its weight class (issue #1086).</summary>
     public StaggerBalance Stagger { get; init; } = new();
+
+    /// <summary>The counter: a stagger into an announced attack breaks it off and hurls the enemy back (issue #1087).</summary>
+    public CounterBalance Counter { get; init; } = new();
+
+    /// <summary>The attacks of several enemies on one player: how far apart they land (issue #1403).</summary>
+    public AttackTurnsBalance AttackTurns { get; init; } = new();
+
+    /// <summary>What the weight class of an enemy does to a push (issue #1087).</summary>
+    public WeightBalance Weight { get; init; } = new();
 
     /// <summary>The combo of both hands: how long it waits and what its kills give (issue #1593).</summary>
     public ComboBalance Combo { get; init; } = new();
@@ -347,6 +363,79 @@ public sealed record StaggerStep
 
     /// <summary>Seconds after the stagger in which nothing staggers it again.</summary>
     public float GraceSeconds { get; init; }
+}
+
+/// <summary>
+/// The counter (issue #1087), the same for every melee weapon, provisional until the playtest: a charged
+/// blow in the last moment before the attack an enemy announces breaks the attack off and hurls the enemy back.
+/// </summary>
+public sealed record CounterBalance
+{
+    /// <summary>So many seconds before the announced attack the window opens (<see cref="Gameplay.CounterWindow"/>); it closes with the attack.</summary>
+    public float Window { get; init; } = 0.3f;
+
+    /// <summary>How far a melee blow must be charged to counter: 0.5 is half. At this charge and above it always does, below it never.</summary>
+    public float MinCharge { get; init; } = 0.5f;
+
+    /// <summary>
+    /// How far a ghoul is hurled back, in metres; other enemies times their own knockback factor, heavy ones at most
+    /// <see cref="WeightBalance.HeavyKnockbackMax"/> of it. A blow that pushes further by itself (the charged club) keeps
+    /// its own push.
+    /// </summary>
+    public float Knockback { get; init; } = 3f;
+
+    /// <summary>Seconds the flight takes.</summary>
+    public float KnockbackTime { get; init; } = 0.25f;
+}
+
+/// <summary>
+/// The attacks of several enemies on one player (issue #1403), provisional until the playtest: they never land together,
+/// and an enemy the player cannot see attacks less often (<see cref="Gameplay.AttackTurns"/>). Gorm fights alone and takes
+/// no part.
+/// </summary>
+public sealed record AttackTurnsBalance
+{
+    /// <summary>
+    /// The least time between two attacks landing on one player, in seconds: 0.25 to react, about 0.1 for screen and mouse,
+    /// the rest for the step out of the way. 0 = they may land together.
+    /// </summary>
+    public float Gap { get; init; } = 0.45f;
+
+    /// <summary>
+    /// So many degrees to either side of where a player looks an enemy is seen. The picture shows 51 of them on a wide
+    /// screen; a ghoul up close still reaches into it from 60.
+    /// </summary>
+    public float ViewHalfAngle { get; init; } = 60f;
+
+    /// <summary>So many seconds longer an enemy the player does not see holds back before each attack; 0 = no longer than the others.</summary>
+    public float BehindDelay { get; init; } = 0.6f;
+
+    /// <summary>The share of its speed at which an enemy on the floor goes round the player while it waits; 0 = it stands.</summary>
+    public float WaitPace { get; init; } = 0.3f;
+
+    /// <summary>So many seconds at least it keeps to one side meanwhile before it turns round, so it does not swing to and fro in a crowd.</summary>
+    public float WaitSideTime { get; init; } = 2f;
+
+    /// <summary>
+    /// For so many seconds an enemy that waits keeps its place before the others, and the time it waited, after it lost its
+    /// reach. Without that a walking player is in reach of those on the floor for too short a time each time: the bats, which
+    /// reach the player from anywhere, take nearly every free time. 0 = it loses both at once.
+    /// </summary>
+    public float KeepPlaceTime { get; init; } = 1f;
+}
+
+/// <summary>What the weight class of an enemy (<see cref="Gameplay.WeightClass"/>) does to a push (issue #1087), provisional until the playtest.</summary>
+public sealed record WeightBalance
+{
+    /// <summary>
+    /// A heavy enemy takes at most this share of a push, whatever its own knockback factor says: a quarter. So a new heavy
+    /// enemy flies short without a value of its own. A smaller factor of its own still counts. 0 = nothing pushes it.
+    /// </summary>
+    public float HeavyKnockbackMax { get; init; } = 0.25f;
+
+    /// <summary>The largest share of a push that an enemy of <paramref name="weight"/> takes.</summary>
+    public float KnockbackMax(Gameplay.WeightClass weight) =>
+        weight == Gameplay.WeightClass.Heavy ? HeavyKnockbackMax : float.PositiveInfinity;
 }
 
 /// <summary>
@@ -659,11 +748,11 @@ public sealed record DropsBalance
     /// <summary>Chance that a killed bat drops something: 0 = never, 1 = always.</summary>
     public float BatChance { get; init; } = 0.08f;
 
-    /// <summary>Least blood vials a killed crypt warden always drops (issue #1304; provisional).</summary>
+    /// <summary>Least blood vials a killed crypt warden always drops (issues #1304 and #1518).</summary>
     public int CryptWardenVialsMin { get; init; } = 1;
 
-    /// <summary>Most blood vials a killed crypt warden always drops (issue #1304; provisional).</summary>
-    public int CryptWardenVialsMax { get; init; } = 3;
+    /// <summary>Most blood vials a killed crypt warden always drops (issues #1304 and #1518: exactly one).</summary>
+    public int CryptWardenVialsMax { get; init; } = 1;
 
     /// <summary>Of all drops, this share is consecrated ammunition (0.3 = 30 %); the rest are blood vials.</summary>
     public float ConsecratedAmmoShare { get; init; } = 0.3f;
@@ -993,9 +1082,16 @@ public sealed record DifficultyBalance
 
     /// <summary>
     /// Crypt wardens appear only in the combat rooms at most this many steps of distance short of the boss room (0 = in
-    /// none): the rooms just before Gorm (issue #335). Each such room buys at most one.
+    /// none): the rooms just before Gorm (issue #335). Each such room buys at most one. 3 puts one into every level
+    /// (issue #1518; 2 left five levels in six without).
     /// </summary>
-    public int CryptWardenRoomsBeforeBoss { get; init; } = 2;
+    public int CryptWardenRoomsBeforeBoss { get; init; } = 3;
+
+    /// <summary>
+    /// The most crypt wardens a level holds (0 = none). Where more rooms could have one, the seed draws which; the others
+    /// spend their budget on other enemies (issue #1518).
+    /// </summary>
+    public int CryptWardensPerLevelMax { get; init; } = 2;
 
     /// <summary>Weight of ghouls near the start (the weights of all kinds count in proportion).</summary>
     public float GhoulWeightNear { get; init; } = 0.85f;
@@ -1082,6 +1178,91 @@ public sealed record WellBalance
 
     /// <summary>Volume of that water right at the well, 0 to 1 (the file itself is quiet: peak -18 dBFS).</summary>
     public float WaterVolume { get; init; } = 0.631f;
+}
+
+/// <summary>
+/// Breaking props (issue #1443): wood, clay and pumpkins break under the players' weapons, never under an enemy's;
+/// stone and iron not at all.
+/// </summary>
+public sealed record PropsBalance
+{
+    /// <summary>Hits until a prop breaks, kind by kind.</summary>
+    public PropHitsBalance HitsToBreak { get; init; } = new();
+
+    /// <summary>How often a broken prop had silver inside (0 to 1) - rarely. Provisional.</summary>
+    public float SilverChance { get; init; } = 0.1f;
+
+    /// <summary>The least silver a prop with silver holds. Provisional.</summary>
+    public int SilverMin { get; init; } = 1;
+
+    /// <summary>The most silver a prop holds. Provisional.</summary>
+    public int SilverMax { get; init; } = 3;
+
+    /// <summary>Seconds from breaking a supporting prop until what stood on it starts to fall (the accepted motion).</summary>
+    public float FallDelay { get; init; } = 0.07f;
+
+    /// <summary>Seconds a falling prop is in the air (the accepted motion): then it stands again.</summary>
+    public float FallTime { get; init; } = 0.52f;
+
+    /// <summary>Metres a falling prop flies to the side of the blow, as far as there is room. Provisional.</summary>
+    public float FallDistance { get; init; } = 0.8f;
+
+    /// <summary>
+    /// How often a place for a small prop (bucket, urn, pumpkin) is taken in a run (0 to 1); the large ones stand in every
+    /// run. Provisional.
+    /// </summary>
+    public float SmallChance { get; init; } = 0.6f;
+}
+
+/// <summary>Hits until a prop breaks (issue #1443), one value for every kind that breaks.</summary>
+public sealed record PropHitsBalance
+{
+    // One line for every kind of World.PropLibrary that breaks.
+    private static readonly FrozenDictionary<string, Func<PropHitsBalance, int>> ByKind = new Dictionary<string, Func<PropHitsBalance, int>>
+    {
+        [World.PropLibrary.Barrel.Name] = hits => hits.Barrel,
+        [World.PropLibrary.Pumpkin.Name] = hits => hits.Pumpkin,
+        [World.PropLibrary.LargeCrate.Name] = hits => hits.LargeCrate,
+        [World.PropLibrary.MediumCrate.Name] = hits => hits.MediumCrate,
+        [World.PropLibrary.SmallCrate.Name] = hits => hits.SmallCrate,
+        [World.PropLibrary.Table.Name] = hits => hits.Table,
+        [World.PropLibrary.Chair.Name] = hits => hits.Chair,
+        [World.PropLibrary.Bucket.Name] = hits => hits.Bucket,
+        [World.PropLibrary.Urn.Name] = hits => hits.Urn,
+    }.ToFrozenDictionary();
+
+    public int Barrel { get; init; } = 1;
+
+    public int Pumpkin { get; init; } = 1;
+
+    public int LargeCrate { get; init; } = 1;
+
+    public int MediumCrate { get; init; } = 1;
+
+    public int SmallCrate { get; init; } = 1;
+
+    /// <summary>The table shows its damage after the first and the second hit.</summary>
+    public int Table { get; init; } = 3;
+
+    public int Chair { get; init; } = 1;
+
+    public int Bucket { get; init; } = 1;
+
+    public int Urn { get; init; } = 1;
+
+    /// <summary>True if <paramref name="kind"/> has a value of its own.</summary>
+    public bool Has(World.PropKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(kind);
+        return ByKind.ContainsKey(kind.Name);
+    }
+
+    /// <summary>The hits a prop of <paramref name="kind"/> takes; one of a kind without a value of its own takes one.</summary>
+    public int Of(World.PropKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(kind);
+        return ByKind.TryGetValue(kind.Name, out var hits) ? hits(this) : 1;
+    }
 }
 
 /// <summary>
@@ -1401,6 +1582,17 @@ public sealed record MeleeBalance
 
     /// <summary>Damage per hit.</summary>
     public int Damage { get; init; } = 40;
+
+    /// <summary>
+    /// What a hit on a target right in front does of <see cref="Damage"/> (issue #1044) ...
+    /// </summary>
+    public float NearDamage { get; init; } = 1f;
+
+    /// <summary>
+    /// ... and one on a target at the end of <see cref="Range"/> (in between: linear, see
+    /// <see cref="Gameplay.MeleeStrike.DistanceFactor"/>). Both 1 = the distance makes no difference.
+    /// </summary>
+    public float FarDamage { get; init; } = 1f;
 
     /// <summary>Seconds of holding the button until the blade is fully charged.</summary>
     public float ChargeTime { get; init; } = 1f;
@@ -1794,6 +1986,12 @@ public sealed record CryptWardenBalance
 
     /// <summary>What a hit from the front still does (0.1 = a tenth of the damage, at least 1 point); from the side and from behind it does all.</summary>
     public float FrontDamageFactor { get; init; } = 0.1f;
+
+    /// <summary>
+    /// How much of the push of a counter it takes (issue #1087): the push times this, but as a heavy enemy never more than
+    /// <see cref="WeightBalance.HeavyKnockbackMax"/>. 0 = it stands firm. Without a counter no blow moves it.
+    /// </summary>
+    public float KnockbackFactor { get; init; } = 1f;
 
     /// <summary>The way to the target is searched again at most this often, in seconds.</summary>
     public float RepathTime { get; init; } = 0.5f;

@@ -125,6 +125,47 @@ public class TeleporterNamesTests
         Assert.InRange(place.Y, 0f, 10f);
     }
 
+    // Two marks 36 apart in one row, the right one 32 from the edge (seed 700 with the props of issue #1443): its name fits
+    // neither beside the mark nor centred under it, only slid along the edge.
+    [Fact]
+    public void A_name_cut_off_by_the_edge_is_slid_along_it()
+    {
+        TeleporterNameRequest[] marks = [Mark(132f, 50f, 53), Mark(168f, 50f, 60)];
+
+        var places = TeleporterNames.Place(marks, new MenuRect(0f, 0f, 200f, 100f), 7, out var allClear);
+
+        Assert.True(allClear);
+        Assert.Equal(140f, places[1].X);
+    }
+
+    // The travel map of that level: in the middle of its area there is no place for both names, at its left edge there is.
+    [Fact]
+    public void The_travel_map_moves_aside_where_only_then_every_name_finds_a_place()
+    {
+        var canvas = MenuCanvas.For(854, 480);
+        var layout = new TravelLayout(Font.Width, Font.CapHeight);
+        List<(int X, int Z)> rooms = [(0, 0), (85, 11)];
+
+        var close = layout.Page(canvas, At((74, 6), (83, 6)), null, rooms);
+        var apart = layout.Page(canvas, At((20, 6), (60, 6)), null, rooms);
+
+        Assert.Equal(close.MapArea.X, close.Map.Left);
+        Assert.Equal(TravelLayout.Fit(rooms, apart.MapArea), apart.Map);
+        var faults = new List<string>();
+        Check(faults, "close, both ready", close.Spots, close.MapArea, []);
+        AssertNone(faults);
+    }
+
+    private static List<TravelChoice> At((int X, int Z) start, (int X, int Z) midway)
+    {
+        var hall = LevelParser.Parse("P" + new string('.', 85) + string.Concat(Enumerable.Repeat("\n" + new string('.', 86), 11)));
+        return
+        [
+            new(new Teleporter(0, new TeleporterPlan(start.X, start.Z, 0, TeleporterSite.Start), hall), TravelState.Ready),
+            new(new Teleporter(1, new TeleporterPlan(midway.X, midway.Z, 0, TeleporterSite.Midway), hall), TravelState.Ready),
+        ];
+    }
+
     private static TeleporterNameRequest Mark(float x, float y, int width) => new(new Vector2(x, y), width, Arrow: false);
 
     private static GameWorld Course()

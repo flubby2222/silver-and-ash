@@ -182,6 +182,10 @@ dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --room all --
 | `fights with tier 1/2/3` | Kämpfe, die die Combo-Stufe 1, 2, 3 erreichten |
 | `kills at tier 0/1/2/3` | getötete Gegner nach der Stufe im Augenblick des Todes, über alle Kämpfe (Gorm zählt hier nicht mit, im Boss-Raum steht also 0/0/0/0) |
 | `attacks announced/hit` (zweite Tabelle) | je Angriffsart: wie oft angesagt und wie oft Schaden |
+| `between attacks landing` (dritte Tabelle, #1403) | Sekunden zwischen zwei Angriffen, die beim Spieler aufkommen, getroffen oder ausgewichen: kleinster / mittlerer Abstand / Anteil unter `attackTurns.gap` von der Zahl der Abstände. Bei Geschoss und Sturzflug zählt der Augenblick, in dem sie einen stehenden Spieler träfen; Gorm ist nicht dabei |
+| `between hits taken` | dasselbe nur für Treffer, die Leben kosten |
+| `ghoul in reach until its blow` | wie lange ein Ghul in Schlagweite stand, bevor er ausholte: im Mittel / am längsten |
+| `bat past due until its spit` | wie lange eine Fledermaus nach Ablauf ihrer Pause noch kreiste, bevor sie glühte (auch ohne Sicht): im Mittel / am längsten |
 
 **Beim Lesen:** Zeit und Schaden verschiedener Arten nur vergleichen, wenn alle drei den Raum gleich oft geräumt haben. Wenige Seeds streuen stark; für eine Werte-Entscheidung mehr Seeds nehmen. Die Zahlen sagen, was *dieser* Bot schafft (siehe unten). **Nicht dabei:** Der Gruftwächter kommt nur in Ebenen mit Boss-Raum vor, in einem einzelnen Kampfraum also nie; Gaben und Stufenaufstiege aus früheren Räumen fehlen.
 
@@ -198,6 +202,8 @@ Sekunden, die eine Drohung auf dem Bildschirm stehen muss, bevor der Bot ihr aus
 **Abstand halten (#805):** Eine Nahkampfwaffe tritt aus der Reichweite zurück, sobald ein Gegner einen Schlag ansagt (Ghul oder Gruftwächter im Ausholen, Fledermaus im Kreischen) und näher als 3 m steht. Eine Schusswaffe hält mindestens 4,5 m Abstand zum Ziel und schießt im Rückwärtsgehen; Nachladen läuft beim Zurückweichen weiter. Wohin er tritt, entscheidet `FightRetreat` aus 16 Richtungen: größerer Abstand zu den Körpern, weg vom nächsten Gegner und seit #1514 auch offenes Gelände statt Ecke. Wege gegen eine Wand zählen nicht; ist keiner frei, kämpft er stehend. Ob der Rückzug reicht oder mehr nötig ist, entscheidet danach das Ausweichen.
 
 **Umkreisen (#1514):** Kämpft oder lädt er mit einem Ziel in Sicht, geht er um das Ziel herum (`FightCircle`): mit der Nahwaffe knapp innerhalb der Angriffsweite, mit der Schusswaffe 6 m vom Körper des Ziels. Die Seite wechselt er, wo der Boden endet oder die andere Seite deutlich offener ist (Ecken), beim Gruftwächter in Richtung seines Rückens (von vorn nimmt er kaum Schaden). Führt die Seite schon weit hinter ihn, behält er sie, und offeneres Gelände dreht ihn dort nie zurück nach vorn. Nach jedem Wechsel hält er die neue Seite 30 Ticks (0,5 s), egal welche Regel gedreht hat (`CircleCourse`): Die Regeln beurteilen den Boden 2 m voraus und können ihn einen Schritt weiter schon anders sehen, an einer Wand wechselten sie sich sonst Tick für Tick ab. Endet der Boden der gehaltenen Seite in dieser Zeit, bleibt er stehen, statt zurückzudrehen.
+
+**Props (#1443):** Der Bot kennt die Props im Raum (`FightProps`). Ein Weg in ein Prop hinein gilt nicht als frei, weder beim Zurückweichen noch beim Umkreisen und Ausweichen; auf dem Weg zu einem Ziel geht er außen herum, mit derselben Rechnung wie die Gegner (`BoxDetour`). Verdeckt ein Prop die Mitte eines Gegners, genügt ihm der Kopf darüber, und er zielt dorthin. Hängt er trotzdem fest, zerschlägt er mit der Nahkampfwaffe, was vor ihm steht und zerbrechen kann. In einem Level ohne Props rechnet er wie vorher.
 
 **Ausweichen (#1514):** `FightThreats` liest, was auf dem Bildschirm kommt, und macht daraus Gefahren (`FightDangers`); `FightEvasion` prüft für jede Art zu gehen, wann sie getroffen würde. Die Reihenfolge:
 
@@ -232,7 +238,7 @@ Seit #1514 sieht der Bot auch den **Gruftwächter** als Gegner (vorher griff er 
 
 | Größe | Quelle im Bot | Sieht der Mensch sie? |
 |---|---|---|
-| Lage, Größe, Zustand der Gegner (Haltung und wie weit sie ist, Blickrichtung) | `FightMemory.Look` → `Seen`, `FightThreats` | Ja, aber nur für Gegner mit freier Sichtlinie von den Augen zur Körpermitte (`LineOfSight`). Das gilt für jeden Gegner, auch im selben Raum; außerhalb des Raums bis 12 m. |
+| Lage, Größe, Zustand der Gegner (Haltung und wie weit sie ist, Blickrichtung) | `FightMemory.Look` → `Seen`, `FightThreats` | Ja, aber nur für Gegner mit freier Sichtlinie von den Augen zur Körpermitte, über einem Prop auch zum Kopf (`LineOfSight`, `FightProps`). Das gilt für jeden Gegner, auch im selben Raum; außerhalb des Raums bis 12 m. |
 | Blutbolzen, Haken, Schatten fallender Steine (#1514) | `GameWorld.Projectiles`, `Gorm.Hook`, `Gorm.Stones` | Ja, mit freier Sichtlinie. |
 | Restlebenszeit eines Bolzens (#1514) | `Projectile.TicksLeft` | Nein, keine Anzeige: Ein Mensch schätzt, wie weit ein Bolzen fliegt. **Grenze:** macht den Bot eher stärker. |
 | Dauer von Gorms Warnung (#1514) | `Gorm.StateSeconds` | Nicht als Zahl: Der Mensch sieht die Haltung und lernt ihre Dauer. **Grenze:** der Bot kennt sie genau. |

@@ -376,7 +376,7 @@ internal sealed class SoundPlayer : IDisposable
 
         if (direction.Rebase)
         {
-            _musicStream.Rebase(start => _adapter.Begin(score ?? MusicPlanAdapter.Idle(_director.Playing, start), start, score is not null), clock!.Value, _adapter.StartTick);
+            _musicStream.Rebase(_adapter, score, _director.Playing, clock!.Value);
         }
 
         var following = direction.Follow ? clock : null;

@@ -63,11 +63,14 @@ internal sealed class EnemySteering
     private int _mirrorTicksLeft;
     private (int X, int Z) _mirrorGoal;
 
-    // Issue #1510: whether it follows a way that fits its body (FittedWay), and where the target stood when that was searched.
+    // Issue #1510: whether it follows a way that fits its body (FittedWay), and where the target stood when that was searched
+    // (null: it left the place it was searched from, see Prowl).
     private bool _followsFittedWay;
-    private Vector3 _fittedFor;
+    private Vector3? _fittedFor;
     private int _unfittedTicksLeft;
     private bool _waitsForFittedWay;
+
+    private readonly Prowling _prowling;
 
     /// <summary>
     /// Steering for a body of <paramref name="radius"/> and <paramref name="height"/> that falls with
@@ -84,6 +87,7 @@ internal sealed class EnemySteering
         _repathTicks = repathTicks;
         _stepHeight = stepHeight;
         _near = near ?? radius + BodySizes.Player.Radius + 0.1f;
+        _prowling = new Prowling(radius, height, stepHeight);
     }
 
     /// <summary>Its searches for ways that fit its body. A world lets all its enemies share theirs and take turns.</summary>
@@ -333,7 +337,7 @@ internal sealed class EnemySteering
             return false;
         }
 
-        if (goal != _pathGoal || FlatDistance(target, _fittedFor) > FittedTargetMoved)
+        if (goal != _pathGoal || _fittedFor is not { } place || FlatDistance(target, place) > FittedTargetMoved)
         {
             return !FittedWays.IsOneLeft;
         }
@@ -469,6 +473,25 @@ internal sealed class EnemySteering
         _waypoints.Clear();
         _followsFittedWay = false;
         _waitsForFittedWay = false;
+    }
+
+    /// <summary>
+    /// The flat velocity of an enemy on the floor that waits for its turn to attack <paramref name="player"/>
+    /// (<see cref="Prowling"/>). It stays where it needs not go round anything (<see cref="MustGoRoundTo"/>, in
+    /// <paramref name="level"/>, <paramref name="eye"/> as in there): it could strike from there once it may.
+    /// It follows no way meanwhile and searches none. One that fits its body it searches anew when it goes on: the old one
+    /// begins where it was before and could lead it back there.
+    /// </summary>
+    public Vector3 Prowl(
+        Level ways, Level level, Vector3 position, Vector3 eye, Vector3 velocity, Player player, ProwlRound round, IReadOnlyList<CylinderBody> obstacles, int id)
+    {
+        if (_followsFittedWay)
+        {
+            _fittedFor = null;
+            _repathTicksLeft = 0;
+        }
+
+        return _prowling.Next(ways, position, velocity, round, obstacles, id, place => !MustGoRoundTo(level, place, eye + (place - position), player));
     }
 
     /// <summary>

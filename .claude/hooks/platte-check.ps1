@@ -5,11 +5,13 @@
 #   below the lock limit    : blocks (exit 2) and says what takes space and how to clean up
 #   below the warning limit : lets through and reports it
 #   space not measurable    : lets through and reports it
+# The drive of the project (issue #1703) only warns, at the same actions; it never blocks on its own.
 # A failure of the hook itself never blocks. Limits and causes: tools/platte.lib.ps1. Background: docs/platte-c.md.
 # Commands in scripts, aliases or variables that do not name the program are not seen.
-# -FreiGB, -Laufwerk and -TempPfad exist for the test only; the app starts this hook without parameters.
+# -FreiGB, -Laufwerk, -TempPfad and -Projekt* exist for the test only; the app starts this hook without parameters.
 # Test: tools/platte-pruefen.tests.ps1. Keep this file ASCII-only.
-param([double]$FreiGB = -1, [string]$Laufwerk = 'C', [string]$TempPfad = '')
+param([double]$FreiGB = -1, [string]$Laufwerk = 'C', [string]$TempPfad = '',
+    [string]$ProjektLaufwerk = '', [double]$ProjektFreiGB = -1)
 
 $ErrorActionPreference = 'Stop'
 
@@ -316,13 +318,22 @@ try {
     if (-not $what) { exit 0 }
 
     . (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tools\platte.lib.ps1')
+    # A trial with -FreiGB or -Laufwerk looks at that one drive only, unless the drive of the project is given too.
+    $project = ''
+    if (($FreiGB -lt 0 -and -not $PSBoundParameters.ContainsKey('Laufwerk')) -or $ProjektLaufwerk -or $ProjektFreiGB -ge 0) {
+        $found = Get-ProjektPlatte $Laufwerk $ProjektLaufwerk $ProjektFreiGB
+        if ($found -and $found.Knapp) { $project = "`n" + $found.Text }
+    }
     $free = if ($FreiGB -ge 0) { $FreiGB } else { Get-FreierPlatzGB $Laufwerk }
     if ($null -eq $free) {
-        Send-Note "Platte ${Laufwerk}: freier Platz nicht messbar (Hook platte-check). '$what' l$([char]0xE4)uft ungepr$([char]0xFC)ft."
+        Send-Note "Platte ${Laufwerk}: freier Platz nicht messbar (Hook platte-check). '$what' l$([char]0xE4)uft ungepr$([char]0xFC)ft.$project"
         exit 0
     }
     $level = Get-PlatteStufe $free $PlatteWarnungGB $PlatteSperreGB
-    if ($level -eq 0) { exit 0 }
+    if ($level -eq 0) {
+        if ($project) { Send-Note ($project.TrimStart() + "`n'$what' l$([char]0xE4)uft.") }
+        exit 0
+    }
 
     $name = '-TempPfad'
     if (-not $TempPfad) { $TempPfad = Get-BenutzerTemp; $name = '%LOCALAPPDATA%\Temp' }
@@ -333,7 +344,7 @@ try {
     if ($level -eq 1) {
         Send-Note (('Platte {0}: wird knapp - {1:N1} GB frei (Warnung unter {2} GB, Sperre unter {3} GB). ' -f
                 $Laufwerk, $free, $PlatteWarnungGB, $PlatteSperreGB) +
-            "'$what' l${ae}uft. Bitte jetzt aufr${ae}umen, Anleitung: docs/platte-c.md.`n$causes")
+            "'$what' l${ae}uft. Bitte jetzt aufr${ae}umen, Anleitung: docs/platte-c.md.`n$causes$project")
         exit 0
     }
 
@@ -350,6 +361,7 @@ try {
         "Weiter m${oe}glich: Lesen, git status, Commits, Aufr${ae}um-Werkzeuge. Nichts l${oe}schen, was andere angelegt haben;"
         "reicht das nicht, der Leitung bzw. dem Menschen melden, statt die Sperre zu umgehen."
     ) -join "`n"
+    $text += $project
     [Console]::Error.WriteLine($text)
     exit 2
 } catch {

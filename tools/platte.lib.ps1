@@ -1,10 +1,13 @@
-# Shared parts of the disk check (issue #1596): tools/platte-pruefen.ps1, .claude/hooks/platte-check.ps1 and
+# Shared parts of the disk check (issues #1596, #1703): tools/platte-pruefen.ps1, .claude/hooks/platte-check.ps1 and
 # tools/leere-temp-ordner.ps1. Dot-source it. It only reads: nothing here removes or writes a file.
 # Keep this file ASCII-only (Windows PowerShell 5.1); umlauts come from [char] codes.
 
 # Limits in GB free. Preliminary (issue #1596); this is the one place to change them.
 $PlatteWarnungGB = 20
 $PlatteSperreGB = 10
+
+# The drive the project lies on (issue #1703): warning only, no lock. Preliminary.
+$PlatteProjektWarnungGB = 50
 
 # Our own causes in the temp folder of the user, one row each: label, pattern for the name of a direct entry and,
 # with NurOrdner, folders only. An entry belongs to the first row that matches. Entries that match no row are not
@@ -30,6 +33,24 @@ function Get-PlatteStufe([double]$FreiGB, [double]$WarnungGB, [double]$SperreGB)
     if ($FreiGB -lt $SperreGB) { return 2 }
     if ($FreiGB -lt $WarnungGB) { return 1 }
     return 0
+}
+
+# The line about the drive the project lies on: an object with Knapp (below $PlatteProjektWarnungGB) and Text, or
+# $null if there is nothing to say: the project lies on the checked drive $Laufwerk, whose own limits then count.
+# $ProjektLaufwerk and $ProjektFreiGB are for trials and tests; empty and -1 mean: the drive of this file, measured.
+function Get-ProjektPlatte([string]$Laufwerk, [string]$ProjektLaufwerk, [double]$ProjektFreiGB) {
+    if (-not $ProjektLaufwerk) { $ProjektLaufwerk = $PSScriptRoot }
+    $drive = $ProjektLaufwerk.Substring(0, 1).ToUpperInvariant()
+    if ($drive -eq $Laufwerk.Substring(0, 1).ToUpperInvariant()) { return $null }
+    $free = if ($ProjektFreiGB -ge 0) { $ProjektFreiGB } else { Get-FreierPlatzGB $drive }
+    if ($null -eq $free) {
+        return [pscustomobject]@{ Knapp = $false; Text = "Platte ${drive}: (Laufwerk des Projekts): freier Platz nicht messbar." }
+    }
+    $low = $free -lt $PlatteProjektWarnungGB
+    $text = 'Platte {0}: (Laufwerk des Projekts): {1:N1} GB frei (Warnung unter {2} GB): {3}' -f `
+        $drive, $free, $PlatteProjektWarnungGB, $(if ($low) { 'knapp (Warnung)' } else { 'genug' })
+    if ($low) { $text += "`nFertige Arbeitskopien: python tools/arbeitskopien.py (listet nur; entfernen entscheidet der Mensch)." }
+    return [pscustomobject]@{ Knapp = $low; Text = $text }
 }
 
 # The temp folder of the user on the system drive. A process whose TEMP was redirected to <worktree>\tmp\t

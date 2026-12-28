@@ -90,3 +90,21 @@ Der erste Befehl legt in `modell/` auch die vier abgelösten Modelle der Runde 1
 
 - Nichts davon lief im Spiel: weder Licht und Nebel dort noch Kollision oder der Wechsel der Modelle.
 - Durchdringungen zwischen den Trümmern sind nicht gemessen (in einem Haufen liegen Teile bewusst ineinander).
+
+## Runde 3: gekürzt (2026-12-26, Issue #1443)
+
+Urteil des Menschen auf die Tabelle der Dreieckszahlen: „Kürzen“. Aufruf mit `--runde 3`, Ziel ist `assets/models/`. 
+
+| Stück | vorher | jetzt | gespart an |
+|---|---:|---:|---|
+| Eimer | 1090 | 600 | stehender Rest als eine Schale, Reifen als Blechband |
+| Fass | 1060 | 576 | wie Eimer |
+| Tisch | 916 | 592 | glatte Bretter-Enden ungeteilt, Geschirr wie beim heilen Tisch |
+| Urne | 704 | 584 | Bauch innen zwei statt fünf Reihen |
+| Kürbis | 696 | 576 | Schale innen eine schräge Fläche |
+| Kistenstapel | 680 | 596 | glatte Bretter-Enden ungeteilt, drei Latten der großen Kiste fehlen |
+| Stuhl | 320 | 308 | nicht zu groß, nur deutlicher kaputt |
+
+- **Form geändert:** Beim Stuhl ist der rechte Holm auf halber Höhe abgebrochen und der Giebel hängt schräg; der großen Kiste fehlt die obere Vorderkante mit dem rechten Pfosten.
+- **Falle:** Das Spiel sucht Trümmer nach Dreieckszahl und Lage (`Rendering/Breaking/PropBreak.*.cs`). Lag der Keil des Tischs auf einem Brett statt am Boden, brach das Spiel mit einer Ausnahme ab. Nach jeder Änderung die Szenen `props-…-broken` fotografieren.
+- **Falle:** `holz()` malt Fugen je Teilfläche. Wird eine Fläche nicht mehr geteilt, verschwindet die Maserung; `v_teile` an der Fläche hält sie fest.

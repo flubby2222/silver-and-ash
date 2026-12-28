@@ -548,12 +548,14 @@ public sealed class BulletStrikes
     /// <summary>
     /// The one way a game event becomes a strike. A bullet impact of a weapon that makes one puts it where
     /// <see cref="ShotMarks.Place"/> says (issues #1569, #1629: at a door or a wall piece on what is drawn there, or
-    /// nowhere); an attack bouncing off a body (issue #1584) throws flash and sparks where it bounced; everything else is ignored. Returns where the mark of
-    /// a bullet impact goes - of a stake or a knife too, which have marks of their own -, null when the event leaves none.
+    /// nowhere); an attack bouncing off a body (issue #1584) throws flash and sparks where it bounced; everything else is
+    /// ignored - also a hit on a prop that breaks (issue #1443): a hole would hang in the air where it stood. Returns where
+    /// the mark of a bullet impact goes - of a stake or a knife too, which have marks of their own -, null when the event
+    /// leaves none.
     /// </summary>
     public MarkPlace? OnEvent(GameEvent gameEvent, DrawnWorld world)
     {
-        if (gameEvent is BulletImpact impact)
+        if (gameEvent is BulletImpact { PropId: null } impact)
         {
             var place = ShotMarks.Place(impact, world);
             if (place is not null)
