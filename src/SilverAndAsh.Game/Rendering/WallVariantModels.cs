@@ -24,14 +24,15 @@ internal sealed class WallVariantModels<TKey> : IDisposable
     /// Loads the file of every key of <paramref name="keys"/> and every wall variant from <paramref name="directory"/>,
     /// named by <paramref name="fileName"/>, with the rig <paramref name="parts"/> gives. Keys that name the same file
     /// share one model, loaded once. A missing or broken file: a warning in the log, and <see cref="Pick"/> falls back.
-    /// Needs the window.
+    /// Needs the window. <paramref name="stone"/>: the piece is part of the room's stone (<see cref="TexturedModel.TryLoad"/>).
     /// </summary>
     public static WallVariantModels<TKey> Load(
         string directory,
         IEnumerable<TKey> keys,
         Func<TKey, TextureVariant, string> fileName,
         Func<TKey, IReadOnlyList<RigPart>> parts,
-        FileLog? log)
+        FileLog? log,
+        bool stone = false)
     {
         var byFile = new Dictionary<string, TexturedModel>();
         var models = new Dictionary<(TKey Key, TextureVariant Variant), TexturedModel>();
@@ -44,7 +45,7 @@ internal sealed class WallVariantModels<TKey> : IDisposable
                 {
                     models[(key, variant)] = loaded;
                 }
-                else if (TexturedModel.TryLoad(Path.Combine(directory, file), parts(key), log) is { } model)
+                else if (TexturedModel.TryLoad(Path.Combine(directory, file), parts(key), log, stone: stone) is { } model)
                 {
                     byFile[file] = model;
                     models[(key, variant)] = model;
@@ -80,10 +81,10 @@ internal sealed class WallVariantModels<TKey> : IDisposable
 /// </summary>
 internal static class WallVariantModels
 {
-    /// <summary>Loads the file of every wall variant, named by <paramref name="fileName"/>. Needs the window.</summary>
+    /// <summary>Loads the file of every wall variant, named by <paramref name="fileName"/>; <paramref name="stone"/>: it is part of the room's stone. Needs the window.</summary>
     public static WallVariantModels<ValueTuple> Load(
-        string directory, Func<TextureVariant, string> fileName, IReadOnlyList<RigPart> parts, FileLog? log) =>
-        WallVariantModels<ValueTuple>.Load(directory, [default], (_, variant) => fileName(variant), _ => parts, log);
+        string directory, Func<TextureVariant, string> fileName, IReadOnlyList<RigPart> parts, FileLog? log, bool stone = false) =>
+        WallVariantModels<ValueTuple>.Load(directory, [default], (_, variant) => fileName(variant), _ => parts, log, stone);
 
     /// <summary>The model to draw where the level draws its walls in <paramref name="wanted"/>.</summary>
     public static TexturedModel? Pick(this WallVariantModels<ValueTuple> models, TextureVariant wanted) =>

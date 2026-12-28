@@ -87,6 +87,20 @@ public class WhipTests
         ghoul.PlaceAt((tip + forward * along + right * aside) with { Y = player.Position.Y });
     }
 
+    /// <summary>
+    /// What the whip does to <paramref name="ghoul"/> where it stands now (issue #1044, a changed rule: the damage hangs on
+    /// the distance): its damage times the charge, times the share for the distance from the eyes to the body's surface -
+    /// nearDamage at the eyes, rising evenly to farDamage at the end of the range.
+    /// </summary>
+    private static int Dealt(GameWorld world, Ghoul ghoul, float charge = 1f)
+    {
+        var eye = world.Player.EyePosition;
+        var nearest = ghoul.Position with { Y = Math.Clamp(eye.Y, ghoul.Position.Y, ghoul.Position.Y + ghoul.Body.Height) };
+        var way = Math.Clamp((Vector3.Distance(eye, nearest) - ghoul.Body.Radius) / Whip.Range, 0f, 1f);
+        var share = Whip.NearDamage + ((Whip.FarDamage - Whip.NearDamage) * way);
+        return (int)MathF.Round(Whip.Damage * charge * share, MidpointRounding.AwayFromZero);
+    }
+
     // ---- The weapon ------------------------------------------------------------------------------------------------
 
     [Fact]
@@ -119,11 +133,12 @@ public class WhipTests
         PutAhead(near, near.Ghouls[0], Whip.Range - EdgeMetres);
         PutAhead(far, far.Ghouls[0], Whip.Range + EdgeMetres);
         var full = StillGhouls.Ghoul.MaxHealth;
+        var expected = Dealt(near, near.Ghouls[0]);
 
         Swing(near);
         var events = Swing(far);
 
-        Assert.Equal(full - Whip.Damage, near.Ghouls[0].Health);
+        Assert.Equal(full - expected, near.Ghouls[0].Health);
         Assert.Equal(full, far.Ghouls[0].Health);
         Assert.DoesNotContain(events, e => e is MeleePulled);
     }
@@ -136,11 +151,12 @@ public class WhipTests
         PutAtAngle(inside, inside.Ghouls[0], Whip.Angle / 2f - EdgeDegrees, 3f);
         PutAtAngle(outside, outside.Ghouls[0], Whip.Angle / 2f + EdgeDegrees, 3f);
         var full = StillGhouls.Ghoul.MaxHealth;
+        var expected = Dealt(inside, inside.Ghouls[0]);
 
         Swing(inside);
         Swing(outside);
 
-        Assert.Equal(full - Whip.Damage, inside.Ghouls[0].Health);
+        Assert.Equal(full - expected, inside.Ghouls[0].Health);
         Assert.Equal(full, outside.Ghouls[0].Health);
     }
 
@@ -149,21 +165,24 @@ public class WhipTests
     [Fact]
     public void The_whip_does_its_own_damage()
     {
-        var world = With(WeaponKind.Whip, "P\nG", ToughGhouls);
+        // Still ghouls: the expected damage is read off where the ghoul stands (issue #1044), so it must not walk.
+        var world = With(WeaponKind.Whip, "P\nG", StillGhouls);
+        var expected = Dealt(world, world.Ghouls[0]);
 
         Swing(world);
 
-        Assert.Equal(ToughGhouls.Ghoul.MaxHealth - Whip.Damage, world.Ghouls[0].Health);
+        Assert.Equal(StillGhouls.Ghoul.MaxHealth - expected, world.Ghouls[0].Health);
     }
 
     [Fact]
     public void A_fully_charged_whip_hits_harder()
     {
         var world = With(WeaponKind.Whip, "P\nG", StillGhouls);
+        var expected = Dealt(world, world.Ghouls[0], Whip.ChargeMaxMultiplier);
 
         Swing(world, FullCharge + 2);
 
-        Assert.Equal(StillGhouls.Ghoul.MaxHealth - (int)MathF.Round(Whip.Damage * Whip.ChargeMaxMultiplier), world.Ghouls[0].Health);
+        Assert.Equal(StillGhouls.Ghoul.MaxHealth - expected, world.Ghouls[0].Health);
     }
 
     [Fact]
@@ -304,10 +323,11 @@ public class WhipTests
         var ghoul = world.Ghouls[0];
         var touching = BodySizes.Player.Radius + BodySizes.Ghoul.Radius + 0.01f;
         ghoul.PlaceAt(world.Player.Position + new Vector3(0f, 0f, touching));
+        var expected = Dealt(world, ghoul);
 
         Swing(world);
 
-        Assert.Equal(StillGhouls.Ghoul.MaxHealth - Whip.Damage, ghoul.Health);
+        Assert.Equal(StillGhouls.Ghoul.MaxHealth - expected, ghoul.Health);
     }
 
     [Fact]

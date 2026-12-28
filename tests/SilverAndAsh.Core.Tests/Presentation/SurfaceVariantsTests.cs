@@ -71,8 +71,10 @@ public class SurfaceVariantsTests
     {
         // The rooms that may show every variant of the surface: treasure rooms for ceilings (D and F are for special
         // rooms), treasure, secret and start rooms for floors (C is cobbles). Walls: every room.
+        // Only rolled looks can be spread evenly: a room whose fittings file names its look (issue #1585, Gorm's hall: always
+        // ceiling D) rolls none. Treasure rooms roll all six ceilings still.
         var counts = ManyLevels.Value
-            .SelectMany(level => level.Rooms.Where(room => MayShowEveryVariant(room.Kind, kind))
+            .SelectMany(level => level.Rooms.Where(room => MayShowEveryVariant(room.Kind, kind) && room.Fittings is not { Looks.Count: > 0 })
                 .Select(room => SurfaceVariants.For(level).Rooms[room.Index].For(kind)))
             .GroupBy(variant => variant)
             .ToDictionary(group => group.Key, group => group.Count());
@@ -157,11 +159,30 @@ public class SurfaceVariantsTests
         foreach (var room in level.Rooms)
         {
             Assert.All(room.FloorCells, cell => Assert.All(Enum.GetValues<SurfaceKind>(), kind =>
-                Assert.Equal(looks.Rooms[room.Index].For(kind), looks.At(cell.X, cell.Z, kind))));
+                Assert.Equal((LookOfPart(room, cell) ?? looks.Rooms[room.Index]).For(kind), looks.At(cell.X, cell.Z, kind))));
         }
 
         Assert.All(level.Doors, door => Assert.All(Enum.GetValues<SurfaceKind>(), kind =>
             Assert.Equal(looks.Rooms[door.RoomA].For(kind), looks.At(door.X, door.Z, kind))));
+    }
+
+    // Rule of issue #1585, section "Neue Regel: eigener Look für Teile eines Raums": the fittings file of a template may name
+    // a look of its own for a rectangle of cells; every other cell, and every room without such a line, shows the look of
+    // its room. Taken from the data of the template, not from the looks of the level; that the rectangle turns and mirrors
+    // with the room is measured against cells written down by hand in RoomFittingsPlacementTests.
+    private static RoomLook? LookOfPart(PlacedRoom room, (int X, int Z) cell)
+    {
+        var (column, row) = (cell.X - room.X, cell.Z - room.Z);
+        RoomLook? look = null;
+        foreach (var line in room.Fittings?.Looks ?? [])
+        {
+            if (line is { From: { } first, To: { } last } && column >= first.X && column <= last.X && row >= first.Z && row <= last.Z)
+            {
+                look = line.Look;
+            }
+        }
+
+        return look;
     }
 
     [Fact]
@@ -179,7 +200,10 @@ public class SurfaceVariantsTests
         {
             var cell = LevelGeometry.CellOf(face);
             Assert.True(roomOf.ContainsKey(cell), $"Face {face} belongs to cell {cell}, which is in no room.");
-            Assert.Equal(looks.Rooms[roomOf[cell]].For(face.Kind), looks.At(cell.X, cell.Z, face.Kind));
+            // For parts of a room with a look of their own see LookOfPart (rule of issue #1585); a door cell has none.
+            var room = level.Rooms[roomOf[cell]];
+            var part = room.FloorCells.Contains(cell) ? LookOfPart(room, cell) : null;
+            Assert.Equal((part ?? looks.Rooms[room.Index]).For(face.Kind), looks.At(cell.X, cell.Z, face.Kind));
         });
     }
 

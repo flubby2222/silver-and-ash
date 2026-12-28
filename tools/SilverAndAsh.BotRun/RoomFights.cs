@@ -21,7 +21,11 @@ internal enum FightWay
 /// <summary>One fight in one room: what it came to.</summary>
 internal sealed record RoomResult(
     string Room, FightWay Way, float Reaction, int Seed, FightEnd End, long Ticks, int DamageTaken, int HighestTier,
-    KillExperience Kills, AttackTally Attacks);
+    KillExperience Kills, AttackTally Attacks)
+{
+    /// <summary>How far apart the attacks landed (issue #1403); null if it was not measured.</summary>
+    public AttackSpacing? Spacing { get; init; }
+}
 
 /// <summary>
 /// <c>fight --room</c> (issue #1404): room templates fought one by one, each with the melee weapon alone, the ranged
@@ -33,6 +37,9 @@ internal sealed class RoomFights
 {
     /// <summary>A fight ends as unfinished after this many ticks (5 minutes).</summary>
     public const int TickLimit = 60 * 60 * 5;
+
+    // The table of gaps compares with the shipped value, also for a balance without the rule (issue #1403).
+    private static readonly float DefaultGap = Balance.Default.AttackTurns.Gap;
 
     /// <summary>The value of --room; null: no room comparison.</summary>
     public string? Choice { get; set; }
@@ -135,6 +142,7 @@ internal sealed class RoomFights
         var room = world.Rooms[0];
         var kills = new KillLog(values);
         var attacks = new AttackTally();
+        var spacing = new AttackSpacing(values);
         var progress = new FightMode.Progress(world);
         long enteredAt = 0;
         var tier = 0;
@@ -167,6 +175,7 @@ internal sealed class RoomFights
             tier = Math.Max(tier, world.Player.Combo.Tier);
             kills.Add(world.Events, world.Player.Combo.Tier);
             attacks.Add(world);
+            spacing.Add(world);
             if (progress.TicksUnchanged(world) >= FightMode.StuckTicks)
             {
                 end = FightEnd.Stuck;
@@ -176,7 +185,7 @@ internal sealed class RoomFights
 
         return new RoomResult(
             Path.ChangeExtension(template.Name, null), way, reaction, seed, end, world.Ticks - enteredAt, world.Statistics.DamageTaken, tier,
-            kills.Result, attacks);
+            kills.Result, attacks) { Spacing = spacing };
     }
 
     /// <summary>
@@ -217,7 +226,7 @@ internal sealed class RoomFights
 
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"ROOMS melee {Melee}, ranged {Ranged}, seeds {Seeds.Count}, depth {Depth:0.##} (budget {Deepened(balance).Difficulty.BudgetNear}), player health {balance.Player.MaxHealth}"));
-        foreach (var line in Table(results).Concat(AttackTable(results)))
+        foreach (var line in Table(results).Concat(AttackTable(results)).Concat(SpacingTable(results, SimulationClock.SecondsToTicks(DefaultGap))))
         {
             Console.WriteLine(line);
         }
@@ -253,6 +262,25 @@ internal sealed class RoomFights
             }
 
             yield return string.Create(CultureInfo.InvariantCulture, $"| {room} | {Name(way)} | {reaction:0.00} | {sum.Text()} |");
+        }
+    }
+
+    /// <summary>
+    /// How far apart the attacks landed and how long the enemies waited (issue #1403), for the same rows as
+    /// <see cref="Table"/>. <paramref name="limit"/>: gaps of fewer ticks are counted as too close.
+    /// </summary>
+    public static IEnumerable<string> SpacingTable(IReadOnlyList<RoomResult> results, int limit)
+    {
+        yield return "";
+        yield return string.Create(CultureInfo.InvariantCulture,
+            $"Gaps in s: least / mean / share under {(float)limit / SimulationClock.TicksPerSecond:0.00} s. Waits in s: mean / longest.");
+        yield return "| room | way | reaction s | between attacks landing | between hits taken | ghoul in reach until its blow | bat past due until its spit |";
+        yield return "|---|---|---|---|---|---|---|";
+        foreach (var (room, way, reaction, group) in Groups(results))
+        {
+            var all = group.Select(each => each.Spacing).OfType<AttackSpacing>().ToList();
+            yield return string.Create(CultureInfo.InvariantCulture,
+                $"| {room} | {Name(way)} | {reaction:0.00} | {AttackSpacing.Text(all.SelectMany(each => each.BetweenLandings), limit)} | {AttackSpacing.Text(all.SelectMany(each => each.BetweenHurts), limit)} | {AttackSpacing.Text(all.SelectMany(each => each.GhoulWaits))} | {AttackSpacing.Text(all.SelectMany(each => each.BatWaits))} |");
         }
     }
 

@@ -36,6 +36,7 @@ public sealed partial class GameWorld
     private readonly List<Bat> _bats;
     private readonly List<CryptWarden> _wardens;
     private readonly Gorm? _gorm;
+    private readonly AttackTurns _turns;
     private bool _gormLootDropped;
     private Stairs? _stairs;
     private readonly List<Projectile> _projectiles = [];
@@ -135,6 +136,7 @@ public sealed partial class GameWorld
         _bats = cast.Bats;
         _wardens = cast.Wardens;
         _gorm = cast.Gorm;
+        ShareTheSearches();
 
         // The player cannot walk through standing dummies or living ghouls; lying or dead ones are stepped over.
         // ... nor through chests that stand (or are rising) - but they can jump onto them - nor through the well.
@@ -168,6 +170,14 @@ public sealed partial class GameWorld
         PlanProps(seed);
         _roomOfCell = WorldBuilder.RoomOfCell(_rooms);
         _asleep = WorldBuilder.Settle(Enemies, _roomOfCell, _rooms, Level);
+
+        // Issue #1403: whoever attacks a player asks here first.
+        _turns = new AttackTurns(Balance.AttackTurns);
+        foreach (var enemy in Enemies)
+        {
+            enemy.TakeTurns(_turns);
+        }
+
         Music = new WorldMusic(Balance.Music, Ticks);
     }
 
@@ -203,6 +213,12 @@ public sealed partial class GameWorld
     /// level cuts its holes (<see cref="Presentation.WallTileLook.WithHoles"/>).
     /// </summary>
     public IReadOnlyList<WallTile> WallTiles { get; init; } = [];
+
+    /// <summary>
+    /// The fixed fittings of the level's rooms (issue #1585) that whoever draws it has to draw: picture only - what of them
+    /// is solid, shines or lies on the stone is part of the level itself.
+    /// </summary>
+    public PlacedFittings Fittings { get; init; } = PlacedFittings.None;
 
     /// <summary>
     /// The exhibits of the showroom (issue #283, see <see cref="ShowroomExhibits"/>), placed when set - or null in a
@@ -427,6 +443,20 @@ public sealed partial class GameWorld
     // The chests that block the way: standing or rising, not those still waiting under the floor (decision record 0008).
     private IEnumerable<Chest> StandingChests => _chests.Where(chest => chest.RiseFraction > 0f);
 
+    /// <summary>The searches for a way between props (issue #1510): one in a tick, for all enemies together.</summary>
+    internal FittedWaySearches FittedWays { get; } = new(mostPerTick: 1);
+
+    // Every enemy that walks on the floor searches with these.
+    private void ShareTheSearches()
+    {
+        _ghouls.ForEach(ghoul => ghoul.FittedWays = FittedWays);
+        _wardens.ForEach(warden => warden.FittedWays = FittedWays);
+        if (_gorm is not null)
+        {
+            _gorm.FittedWays = FittedWays;
+        }
+    }
+
     /// <summary>
     /// The bodies an enemy on the floor cannot walk through (issue #482: one list for the ghoul and for Gorm): the
     /// players, every other target that can be hit (living enemies that are out, standing dummies), the standing chests
@@ -525,6 +555,7 @@ public sealed partial class GameWorld
     {
         Surfaces = Surfaces,
         WallTiles = WallTiles,
+        Fittings = Fittings,
     };
 
     private void OpenDoor(Door door, Player player)
@@ -656,7 +687,9 @@ public sealed partial class GameWorld
         UseTheWorld(Player, input);
         StrikeAndShoot(Player);
         LandCounters();
+        _turns.Begin(Ticks);
         TickDummies();
+        FittedWays.BeginTick();
         TickGhouls();
         TickGorm();
         TickBats();
