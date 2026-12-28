@@ -141,6 +141,39 @@ try {
 }
 finally { Remove-Item -LiteralPath $fake -Force }
 
+# --- Mutants that only ran into the time limit (issue #1765): listed one by one, not counted as killed.
+$quelle = "class P`r`n{`r`n    Strike(a, b);`r`n    return x != y;`r`n    Go(`r`n        fast);`r`n}`r`n"
+$mt = { param($st, $mutator, $neu, $z1, $s1, $z2, $s2)
+    [pscustomobject]@{ status = $st; mutatorName = $mutator; replacement = $neu
+        location = [pscustomobject]@{ start = [pscustomobject]@{ line = $z1; column = $s1 }; end = [pscustomobject]@{ line = $z2; column = $s2 } } } }
+$rep = [pscustomobject]@{ files = [pscustomobject]@{
+    'D:\x\src\SilverAndAsh.Core\Gameplay\Player.cs' = [pscustomobject]@{ source = $quelle; mutants = @(
+        (& $mt 'Timeout' 'Statement mutation' ';' 5 5 6 15),
+        (& $mt 'Timeout' 'Equality mutation' 'x == y' 4 12 4 18),
+        (& $mt 'Killed' 'Statement mutation' 'KILLEDONE' 3 5 3 18),
+        (& $mt 'Survived' 'Statement mutation' 'SURVIVEDONE' 3 5 3 18),
+        (& $mt 'NoCoverage' 'Statement mutation' 'UNCOVERED' 3 5 3 18),
+        (& $mt 'CompileError' 'Statement mutation' 'BROKEN' 3 5 3 18),
+        (& $mt 'Ignored' 'Statement mutation' 'SKIPPED' 3 5 3 18)) }
+} }
+try {
+    $rep | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $fake -Encoding UTF8
+    $lines = @(Format-StrykerZeitueberschreitungen $fake)
+    $text = $lines -join "`n"
+    $liste = @($lines | Where-Object { $_ -like 'src/SilverAndAsh.Core/*' })
+    Check 'timeouts: one line per timeout, none for the other states' ($liste.Count -eq 2 -and $text -notmatch 'KILLEDONE|SURVIVEDONE|UNCOVERED|BROKEN|SKIPPED')
+    Check 'timeouts: file, line, mutator and the code before and after, sorted by line' ($liste[0] -ceq 'src/SilverAndAsh.Core/Gameplay/Player.cs:4 | Equality mutation | x != y -> x == y')
+    Check 'timeouts: a span over two lines is put on one' ($liste[1] -ceq 'src/SilverAndAsh.Core/Gameplay/Player.cs:5 | Statement mutation | Go( fast); -> ;')
+    Check 'timeouts: killed counted without them, score with and without' ($text -match 'Wirklich getoetet: 1 von 5, Score ohne Zeitueberschreitungen 20[,.]0 % \(mit: 60[,.]0 %\)')
+    Check 'timeouts: says to run them again with gegenprobe.sh' ($text -match 'tools/gegenprobe\.sh ')
+
+    $rep.files.'D:\x\src\SilverAndAsh.Core\Gameplay\Player.cs'.mutants = @((& $mt 'Killed' 'Statement mutation' ';' 3 5 3 18))
+    $rep | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $fake -Encoding UTF8
+    $lines = @(Format-StrykerZeitueberschreitungen $fake)
+    Check 'timeouts: without any, one line says so' ($lines.Count -eq 1 -and $lines[0] -ceq 'Zeitueberschreitungen: keine.')
+}
+finally { Remove-Item -LiteralPath $fake -Force }
+
 # --- The script against a throwaway repository: -Geaendert with uncommitted changes, and the
 # --- table after a failed run. A fake "dotnet" stands in for Stryker.
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('stryker-repo-' + [guid]::NewGuid().ToString('N'))
@@ -224,6 +257,7 @@ exit 0
     Write-Lf $stale $staleJson; $env:FAKE_MODE = 'ok'
     $t = Invoke-TmpScript @('-Mutate', 'Thing.cs')
     Check 'tmp repo: good run prints the table of this run only' ($t.Code -eq 0 -and $t.Text -match 'Fresh\.cs' -and $t.Text -notmatch 'Stale\.cs')
+    Check 'tmp repo: good run reports the time limit mutants after the table' ($t.Text -match 'Zeitueberschreitungen: keine\.')
 
     # --- The temp folder of a run (issue #1442): below tmp/, gone afterwards, whatever the end was.
     $tempBase = Join-Path $tmp 'tmp'

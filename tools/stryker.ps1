@@ -156,6 +156,7 @@ try {
         # Zahlen je Datei dieses Laufs. Die Zeile "mutants got status CompileError" im Protokoll
         # zaehlt ganz Core, nicht die Datei (Issue #1140).
         Format-StrykerBericht $json | ForEach-Object { Write-Host $_ }
+        Format-StrykerZeitueberschreitungen $json | ForEach-Object { Write-Host $_ }
     }
 }
 finally {
