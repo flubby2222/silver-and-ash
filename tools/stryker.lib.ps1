@@ -148,3 +148,65 @@ function Format-StrykerBericht([string]$JsonPfad) {
     }
     return $lines
 }
+
+# The source text of a mutant (location: line and column from 1, end column exclusive) on one line;
+# '' if the report has no source or the span does not fit into it.
+function Get-StrykerStelle([string[]]$Zeilen, $Ort) {
+    $a = [int]$Ort.start.line; $b = [int]$Ort.end.line
+    if ($a -lt 1 -or $b -lt $a -or $b -gt $Zeilen.Count) { return '' }
+    $teile = @($Zeilen[($a - 1)..($b - 1)] | ForEach-Object { $_.TrimEnd("`r") })
+    $von = [int]$Ort.start.column - 1; $bis = [int]$Ort.end.column - 1
+    if ($von -lt 0 -or $von -gt $teile[0].Length -or $bis -lt 0 -or $bis -gt $teile[-1].Length) { return '' }
+    # The end first: with a single line it is measured in the line that the start cut shortens.
+    $teile[-1] = $teile[-1].Substring(0, $bis)
+    if ($von -gt $teile[0].Length) { return '' }
+    $teile[0] = $teile[0].Substring($von)
+    return ($teile -join ' ')
+}
+
+function Format-StrykerKurz([string]$Text) {
+    $t = ($Text -replace '\s+', ' ').Trim()
+    if ($t.Length -gt 120) { return $t.Substring(0, 117) + '...' }
+    return $t
+}
+
+# A mutant with status "Timeout" only ran into the time limit: no test failed because of it. The score of
+# Stryker (and of the table above) counts it as killed, and under load many of them survive (issues #661,
+# #1709, #1746). Lists each one with file, line and mutator, and the score without them. Returns text lines.
+function Format-StrykerZeitueberschreitungen([string]$JsonPfad) {
+    $report = Get-Content -LiteralPath $JsonPfad -Raw -Encoding UTF8 | ConvertFrom-Json
+    $killed = 0; $den = 0; $timeouts = @()
+    foreach ($prop in $report.files.PSObject.Properties) {
+        $name = ($prop.Name.Replace([string][char]92, '/')) -replace '^.*/src/SilverAndAsh\.Core/', ''
+        $zeilen = $null
+        if ($prop.Value.source) { $zeilen = [string[]]($prop.Value.source -split "`n") }
+        foreach ($m in $prop.Value.mutants) {
+            if (@('Killed', 'Timeout', 'Survived', 'NoCoverage') -notcontains $m.status) { continue }
+            $den++
+            if ($m.status -eq 'Killed') { $killed++ }
+            if ($m.status -ne 'Timeout') { continue }
+            $original = ''
+            if ($zeilen -and $m.location) { $original = Get-StrykerStelle $zeilen $m.location }
+            $timeouts += [pscustomobject]@{
+                Datei = $name; Zeile = [int]$m.location.start.line; Spalte = [int]$m.location.start.column
+                Mutator = [string]$m.mutatorName; Vorher = (Format-StrykerKurz $original); Nachher = (Format-StrykerKurz ([string]$m.replacement))
+            }
+        }
+    }
+    if ($den -eq 0) { return @() }
+    if ($timeouts.Count -eq 0) { return @('Zeitueberschreitungen: keine.') }
+    $lines = @(
+        ''
+        "Zeitueberschreitungen: $($timeouts.Count). Diese Mutanten sind NICHT als getoetet belegt (kein Test wurde rot)."
+        ('Wirklich getoetet: {0} von {1}, Score ohne Zeitueberschreitungen {2:N1} % (mit: {3:N1} %).' -f $killed, $den, (100.0 * $killed / $den), (100.0 * ($killed + $timeouts.Count) / $den))
+        'Datei:Zeile | Mutator | vorher -> nachher'
+    )
+    foreach ($t in ($timeouts | Sort-Object Datei, Zeile, Spalte)) {
+        $lines += "src/SilverAndAsh.Core/$($t.Datei):$($t.Zeile) | $($t.Mutator) | $($t.Vorher) -> $($t.Nachher)"
+    }
+    $lines += 'Jeden ohne offensichtliche Endlosschleife einzeln nachfahren (Git Bash):'
+    $lines += "  tools/gegenprobe.sh <Datei> '<vorher>' '<nachher>' <Testklasse>"
+    $lines += 'Exit 0 = ein Test wird rot, Exit 1 = er ueberlebt, Exit 4 mit TIMED OUT = ein Test haengt (bei einer Endlosschleife).'
+    $lines += 'Kommt der Text mehrfach vor oder ging er ueber mehrere Zeilen: --regex mit mehr Umgebung und \s+ statt Umbruch.'
+    return $lines
+}
