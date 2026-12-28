@@ -274,6 +274,7 @@ public static class MotionScenes
         .. CombatFeedbackScenes.Clips(),
         .. WeaponEffectScenes.Clips(),
         .. DamageNumberScenes.Clips(),
+        .. PropScenes.Clips(),
         .. CounterScenes.Clips(),
         EarthRoomScenes.WalkIn(),
         EarthRoomScenes.BreakAndWalkIn(),
