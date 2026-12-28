@@ -66,6 +66,17 @@ public static class PropLanding
         return new Prop(from.Kind, from.Centre.X, from.Centre.Y, height, from.Turns);
     }
 
+    /// <summary>
+    /// The first living body - players, then enemies - in which <paramref name="landed"/> would stand (issue #1737), or
+    /// null. An enemy that still waits inside the floor or the ceiling has none there.
+    /// </summary>
+    internal static CylinderBody? BodyUnder(Prop landed, IEnumerable<Player> players, IEnumerable<IEnemy> enemies) =>
+        players.Where(player => !player.IsDead).Select(player => player.Body)
+            .Concat(enemies.Where(enemy => !enemy.IsDead && !enemy.IsHidden).Select(enemy => enemy.Body))
+            .Where(body => landed.Overlaps(body.Position, body.Radius, body.Height, stepHeight: 0f))
+            .Select(body => (CylinderBody?)body)
+            .FirstOrDefault();
+
     private static bool IsFree(
         Level level, Prop from, Prop landed, IReadOnlyList<CylinderBody> bodies, IReadOnlyList<Prop> taken,
         IReadOnlySet<(int X, int Z)> closed)

@@ -66,6 +66,20 @@ public class PropStrikeSoundTests
         Assert.Single(heard, SoundKind.PropBreakLargeWood);
     }
 
+    // Issue #1737: only a dash at the table that holds sounds like small wood breaking.
+    [Theory]
+    [InlineData(WeaponKind.HuntersAxe, SoundKind.AxeHardHit)]
+    [InlineData(WeaponKind.Whip, SoundKind.WhipHardHit)]
+    [InlineData(WeaponKind.SilverBlade, SoundKind.Blade)]
+    public void A_swing_at_a_table_that_holds_plays_the_hard_hit_and_no_break(WeaponKind weapon, SoundKind hit)
+    {
+        var (heard, events) = Swing(weapon, withGhoul: false, reversed: false, PropLibrary.Table);
+
+        Assert.Equal(weapon, Assert.Single(events.OfType<PropDamaged>()).Weapon);
+        Assert.Equal([hit], heard.Where(WeaponSounds.Contains));
+        Assert.DoesNotContain(SoundKind.PropBreakSmallWood, heard);
+    }
+
     // The creature's own sound stands for the weapon's hit on it (SoundBoard.OwnHitKinds), so for the one on the prop as well.
     [Fact]
     public void A_creature_with_a_hit_sound_of_its_own_silences_the_hit_on_the_prop_too()
@@ -169,19 +183,23 @@ public class PropStrikeSoundTests
             Place = new Vector3(0f, 0f, distance),
         };
 
-    // One swing at a barrel and, right beside it, a ghoul that survives it; the sounds as the game asks for them. `reversed`
-    // hands the events of every tick over in the opposite order: which of the two the rules report first must not matter.
-    private static (List<SoundKind> Heard, List<GameEvent> Events) Swing(WeaponKind weapon, bool withGhoul, bool reversed)
+    // One swing at a barrel (or at the middle of a prop of `kind`) and, right beside it, a ghoul that survives it;
+    // the sounds as the game asks for them. `reversed` hands the events of every tick over in the opposite order: which of
+    // the two the rules report first must not matter.
+    private static (List<SoundKind> Heard, List<GameEvent> Events) Swing(
+        WeaponKind weapon, bool withGhoul, bool reversed, PropKind? kind = null)
     {
         var text = string.Join('\n', "#########", "#.......#", "#...P...#", withGhoul ? "#...G...#" : "#.......#", "#.......#", "#########");
 
         // The whip's lash is narrow and long: its barrel stands farther off, nearly in line with the ghoul.
-        var barrel = weapon == WeaponKind.Whip ? new Prop(PropLibrary.Barrel, 9.7f, 8.2f) : new Prop(PropLibrary.Barrel, 9.75f, 6.2f);
+        var struck = kind ?? PropLibrary.Barrel;
+        var barrel = weapon == WeaponKind.Whip ? new Prop(struck, 9.7f, 8.2f) : new Prop(struck, 9.75f, 6.2f);
         var world = new GameWorld(
             LevelParser.Parse(text).WithProps([barrel]), 1,
             Balance.Default with { Ghoul = Balance.Default.Ghoul with { MaxHealth = 10_000 } });
         world.Player.EquipMelee(weapon);
-        PhotoStudio.Face(world.Player, world.Player.EyePosition + Vector3.UnitZ);
+        var straightAhead = world.Player.EyePosition + Vector3.UnitZ;
+        PhotoStudio.Face(world.Player, kind is null ? straightAhead : new Vector3(barrel.Centre.X, barrel.Top / 2f, barrel.Centre.Y));
         var (blows, cues, heard, events) = (new HeldBlows(world.Player.Id), new SoundCues(1), new List<SoundKind>(), new List<GameEvent>());
         for (var tick = 0; tick < Ticks; tick++)
         {
