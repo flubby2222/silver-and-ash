@@ -214,6 +214,7 @@ Ein Aufruf baut Core und die Core-Tests (Debug), lässt die Tests einmal ungemut
 Der Bericht liegt in `StrykerOutput/reports/` (jeder Lauf überschreibt den vorigen; per `.gitignore` aus dem Repository ausgenommen): `mutation-report.html` (im Browser öffnen; Dateibaum mit Score je Datei, ein Klick auf eine Datei zeigt den Quelltext mit Markierungen) und `mutation-report.json` (maschinenlesbar). Die Konsole zeigt dieselben Zahlen als Tabelle.
 
 - **Survived** zuerst lesen: Jeder überlebende Mutant nennt Datei, Zeile, den Originalausdruck und die Änderung. Frage: Würde ein Spieler den Unterschied bemerken? Dann fehlt ein Test oder er prüft zu schwach. Ändert sich nichts Beobachtbares (*gleichwertiger* Mutant, etwa `<` zu `<=` bei einem Wert, der nie genau die Grenze trifft), ist es kein Fehler.
+- **Timeout** (Spalte „Zeitgrenze“) heißt nicht „getötet“: Kein Test wurde rot, der Lauf hat nur zu lange gedauert. Stryker rechnet ihn trotzdem zum Score, und unter Last überleben viele davon (#661, #1709, #1746). Das Skript listet deshalb nach der Tabelle jede Zeitüberschreitung mit Datei, Zeile, Mutator und dem Text vorher/nachher und nennt den Score ohne sie. Jede ohne offensichtliche Endlosschleife mit `tools/gegenprobe.sh` nachfahren (#1765).
 - **NoCoverage** deckt sich mit der Abdeckung aus dem CRAP-Bericht: nie durchlaufen.
 - Ein niedriger Score in einer Datei mit hoher Abdeckung ist der eigentliche Fund: durchlaufen, aber nicht geprüft.
 
