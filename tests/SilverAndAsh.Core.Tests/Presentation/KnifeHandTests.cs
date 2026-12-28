@@ -21,6 +21,9 @@ public class KnifeHandTests
     // Ticks after a dodge in which the hand is back at rest.
     private const int AfterDodge = 40;
 
+    // The farthest the hand goes in one tick (metres), going over into a throw pressed on its way.
+    private const float FarthestHandStep = 0.065f;
+
     internal static readonly (string Name, Vector3 Pivot, Vector3[] Corners, int[] Triangles)[] HandFile =
         [.. KnifeHandPose.Parts.Select(part => WeaponPoseTests.Triangles(KnifeHandPose.HandFile).Single(read => read.Name == part.Name))];
 
@@ -340,7 +343,11 @@ public class KnifeHandTests
 
                 Assert.True(frames[last + shot].Fired, when);
                 Assert.False(frames[last + shot].Picture.Stock.Holds, when);
-                Assert.True(frames[last + shot].Picture.Stock.Spare >= frames[last + shot - 1].Picture.Stock.Spare, when);
+
+                // The knives between the other fingers stay in this tick, unless they are below the picture already.
+                var before = frames[last + shot - 1].Picture;
+                Assert.True(frames[last + shot].Picture.Stock.Spare >= before.Stock.Spare
+                    || Enumerable.Range(1, before.Stock.Spare).All(index => PixelsAboveTheEdge(before.Knife(index)) < 0f), when);
 
                 // The hand goes over into the throw faster than any other way: only what comes after it is measured here.
                 AssertKnivesChangeOutOfSight(frames.Skip(last + shot).ToList(), float.MaxValue, when);
@@ -349,6 +356,80 @@ public class KnifeHandTests
                 Assert.Equal(reload == 0 && left == 0 ? KnifeHandMotion.Empty : KnifeHandMotion.Rest, frames[^1].Row);
             }
         }
+    }
+
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(2, false)]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    public void A_throw_in_any_tick_after_the_dodge_never_brings_the_hand_back_with_more_knives_than_there_are(int thrown, bool consecrated)
+    {
+        // Every tick in which a dodge breaks the reload off with the new knives in the hand, and every tick of the way down and up after it.
+        var wait = WaitTicks + 2;
+        var (carrying, alreadyBelow, highest) = (0, 0, 0f);
+        for (var dodge = (int)(ReloadTicks * KnifeHandMotion.RefilledAt) + 1; dodge < ReloadTicks; dodge++)
+        {
+            for (var pause = 1; pause <= 26; pause++)
+            {
+                var shot = wait + dodge + pause;
+                var (frames, last) = AfterThrows(thrown, consecrated, false, (tick, world) => PlayerInput.None with
+                {
+                    Reload = tick == wait,
+                    Dash = tick == wait + dodge,
+                    Shoot = tick == shot,
+                }, shot + AfterDodge);
+                if (frames[last + wait + dodge].Reloading)
+                {
+                    continue;   // so late in the reload the dodge waits for its end
+                }
+
+                Assert.True(frames[last + shot].Fired, $"dodge {dodge}, throw {pause} later");
+                var after = frames.Skip(last + shot - 1).Select(frame => (Frame: frame, Above: Above(frame))).ToList();
+                carrying += after[0].Frame.Picture.Stock.Count > after[0].Frame.Hud ? 1 : 0;
+                alreadyBelow += after[0].Frame.Picture.Stock.Count > after[0].Frame.Hud && after[0].Above.All(above => above < 0f) ? 1 : 0;
+
+                // Also from below the picture the hand comes up into the throw, before it goes down for the next knife.
+                Assert.True(consecrated || after.Skip(1).Take(20).Max(frame => frame.Frame.Row.Shift.Y) > -0.04f, $"dodge {dodge}, throw {pause} later: the throw is not to be seen");
+                var gone = false;
+                foreach (var (before, now) in after.Zip(after.Skip(1)))
+                {
+                    string When() => $"dodge {dodge} ticks after R, throw {pause} later, {thrown} thrown, {now.Frame}";
+                    var tooMany = now.Frame.Picture.Stock.Count > now.Frame.Hud && Enumerable.Range(0, ThrowingKnivesPose.Count).Any(index => now.Frame.Picture.Stock.Shows(index) && now.Above[index] > 0f);
+                    gone |= before.Above.All(above => above < 0f);
+                    if (tooMany && gone)
+                    {
+                        Assert.Fail($"{When()}: the hand was below the picture and comes back with {now.Frame.Picture.Stock}");
+                    }
+
+                    if (tooMany && before.Frame.Row.Shift.Y < KnifeHandMotion.Down.Shift.Y / 2f && now.Frame.Row.Shift.Y > before.Frame.Row.Shift.Y)
+                    {
+                        Assert.Fail($"{When()}: the hand comes up again with {now.Frame.Picture.Stock}");
+                    }
+
+                    // The knife it held is thrown; the others change below the picture.
+                    for (var index = now.Frame.Fired ? 1 : 0; index < ThrowingKnivesPose.Count; index++)
+                    {
+                        var stood = before.Frame.Picture.Stock.Shows(index);
+                        if (stood != now.Frame.Picture.Stock.Shows(index) && (stood ? before : now).Above[index] >= 0f)
+                        {
+                            Assert.Fail($"{When()}: knife {index} changes in the picture");
+                        }
+                    }
+
+                    var step = (now.Frame.Row.Shift - before.Frame.Row.Shift).Length();
+                    highest = MathF.Max(highest, step);
+                    if (step > FarthestHandStep)
+                    {
+                        Assert.Fail($"{When()}: the hand jumps {step * 100f:0.0} cm");
+                    }
+                }
+            }
+        }
+
+        Assert.True(carrying > 200 && alreadyBelow > 40, $"The test needs throws with knives left over: {carrying}, below the picture {alreadyBelow}, farthest step {highest * 100f:0.0} cm");
+
+        static float[] Above(Frame frame) => [.. Enumerable.Range(0, ThrowingKnivesPose.Count).Select(index => PixelsAboveTheEdge(frame.Picture.Knife(index)))];
     }
 
     [Theory]
@@ -391,6 +472,37 @@ public class KnifeHandTests
         Assert.NotEmpty(changes);
         Assert.All(changes, pair => Assert.True(pair.Second.Below, $"{pair}"));
         Assert.Equal(reload ? 3 : 1, after[^1].Stock.Count);
+    }
+
+    [Fact]
+    public void Dodge_and_throw_within_the_same_frame_leave_the_knives_below_the_picture_there()
+    {
+        // Thirty pictures a second, the new knives just taken and the hand still down: dodge and throw fall into one picture.
+        var world = World();
+        var hands = new HandsMotion(world.Player.Id);
+        var (first, dodge) = (WaitTicks + 4, WaitTicks + 4 + 34);
+        var frames = new List<(int Tick, KnifeHandPicture Picture, float Height)>();
+        for (var tick = 0; tick < dodge + 40; tick++)
+        {
+            world.Tick(PlayerInput.None with { Shoot = tick == 1 || tick == dodge + 1, Reload = tick == first, Dash = tick == dodge });
+            foreach (var gameEvent in world.Events)
+            {
+                hands.OnEvent(gameEvent);
+            }
+
+            if (tick % 2 == 1)
+            {
+                hands.Step(2 * SimulationClock.SecondsPerTick, world.Player);
+                frames.Add((tick, hands.Knives(HandRig), hands.KnifeRow.Shift.Y));
+            }
+        }
+
+        Assert.Equal(1, world.Player.Ranged.Magazine.Rounds);
+        Assert.Equal(new KnifeStock(true, 2), frames.Single(frame => frame.Tick == dodge - 1).Picture.Stock);
+        Assert.All(frames.Where(frame => frame.Tick > dodge && frame.Picture.Stock.Count > 1), frame => Assert.All(
+            Enumerable.Range(0, ThrowingKnivesPose.Count).Where(frame.Picture.Stock.Shows),
+            index => Assert.True(PixelsAboveTheEdge(frame.Picture.Knife(index)) < 0f, $"tick {frame.Tick}: knife {index} is back in the picture")));
+        Assert.Contains(frames, frame => frame.Tick > dodge && frame.Height > -0.04f);
     }
 
     [Theory]

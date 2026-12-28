@@ -29,7 +29,7 @@ public sealed class KnifeHandDive
     private KnifeHandRow _from;         // where the way began
     private float _left;                // the share of the way still to go, 1..0
     private float _ticks = 1f;          // the length of the way
-    private KnifeStock? _carried;       // the knives still in the hand that the magazine no longer has
+    private KnifeStock? _carried;       // the knives the hand keeps until it is down, whatever the magazine has
     private bool _reloading;
     private float _progress;
     private float _weight;
@@ -43,23 +43,26 @@ public sealed class KnifeHandDive
     /// <summary>The reload ran to its end, or another weapon is in the hand: nothing to bring down.</summary>
     public void Reset() => (_way, _carried, _reloading, _weight) = (Way.None, null, false, 0f);
 
-    /// <summary>A knife leaves the hand: the one it held is gone, the others it carries go down with it after the throw.</summary>
+    /// <summary>
+    /// A knife leaves the hand: the one it held is gone. Still up with knives the magazine no longer has, the hand throws and
+    /// takes them down after the throw. Already more than half way down it goes on down, leaves them there and comes up into the
+    /// throw: it never brings back more knives than there are.
+    /// </summary>
     public void Throw()
     {
         // Dodge and throw between two frames: no step saw the reload break off.
-        var brokenOff = _reloading && _progress >= KnifeHandMotion.RefilledAt;
-        if (brokenOff)
+        if (_reloading && _progress >= KnifeHandMotion.RefilledAt)
         {
             _carried = Stock;
-        }
-
-        if (brokenOff || _way != Way.None)
-        {
-            Begin(Way.Up, ThrowTicks);
+            BeginDive();
         }
 
         _reloading = false;
         _carried = _carried is { } carried ? carried with { Holds = false } : null;
+        if (_way != Way.None && (_carried is null || Row.Shift.Y > KnifeHandMotion.Down.Shift.Y / 2f))
+        {
+            Begin(Way.Up, ThrowTicks);
+        }
     }
 
     /// <summary>Lets the time of one frame pass.</summary>
@@ -110,10 +113,12 @@ public sealed class KnifeHandDive
         if (brokenOff && _way != Way.Down && _progress >= KnifeHandMotion.RefilledAt)
         {
             _carried = Stock;
-            Begin(Way.Down, DownTicks * MathF.Min(1f, (Row.Shift.Y - KnifeHandMotion.Down.Shift.Y) / -KnifeHandMotion.Down.Shift.Y));
+            BeginDive();
         }
         else if (starts && _way != Way.Down && (_way == Way.Up || _weight > 0f || _carried is not null))
         {
+            // On this way too the hand keeps what it shows: the next knife after a throw is taken below the picture.
+            _carried ??= Stock;
             Begin(Way.Down, DownTicks);
         }
 
@@ -126,10 +131,11 @@ public sealed class KnifeHandDive
     {
         if (_way == Way.Down)
         {
+            var thrown = _carried is { Holds: false };
             _carried = null;
             if (!magazine.IsReloading)
             {
-                Begin(Way.Up, UpTicks);
+                Begin(Way.Up, thrown ? ThrowTicks : UpTicks);
             }
             else if (magazine.ReloadProgress >= KnifeHandMotion.RefilledAt)
             {
@@ -141,6 +147,10 @@ public sealed class KnifeHandDive
             _way = Way.None;
         }
     }
+
+    // Down from where the hand is: the lower it is already, the shorter.
+    private void BeginDive() =>
+        Begin(Way.Down, DownTicks * MathF.Min(1f, (Row.Shift.Y - KnifeHandMotion.Down.Shift.Y) / -KnifeHandMotion.Down.Shift.Y));
 
     private void Begin(Way way, float ticks)
     {
