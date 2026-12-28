@@ -13,6 +13,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ### Geändert
 - **Jagdaxt in den Farben der übrigen Waffen (#1742):** Grauer Stahl, silberne Schneide, braunes Holz und Leder, in der Hand, als Beute, auf der Karte und im HUD. Vorher war der Kopf bläulich.
 - **Ein Geheimraum aus Erde (#1416):** Einer der beiden Geheimräume ist jetzt in die Erde gegraben: Erdwände, Holzverbau und Wurzeln statt Stein, und er ist niedriger als die übrigen Räume. Wer seine rissige Wand aufbricht, steigt durch ein gezacktes Loch in der Mauer.
+
 ### Behoben
 - **Minimap-Pfeil steht ruhig (#1756):** Dreht sich die Karte mit, zittert der Pfeil in der Mitte nicht mehr. Außerdem wird die Karte nur noch neu gezeichnet, wenn sich etwas ändert, das spart Rechenzeit.
 
