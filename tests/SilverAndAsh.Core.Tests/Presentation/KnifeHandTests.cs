@@ -18,6 +18,9 @@ public class KnifeHandTests
     private static readonly int WaitTicks = SimulationClock.SecondsToTicks(Knives.Cooldown);
     private static readonly int ReloadTicks = SimulationClock.SecondsToTicks(Knives.ReloadTime);
 
+    // Ticks after a dodge in which the hand is back at rest.
+    private const int AfterDodge = 40;
+
     internal static readonly (string Name, Vector3 Pivot, Vector3[] Corners, int[] Triangles)[] HandFile =
         [.. KnifeHandPose.Parts.Select(part => WeaponPoseTests.Triangles(KnifeHandPose.HandFile).Single(read => read.Name == part.Name))];
 
@@ -238,6 +241,151 @@ public class KnifeHandTests
         }
 
         Assert.True(broken > 100, $"The test needs the dodge to break the reload off: {broken}");
+    }
+
+    // ---- a reload broken off by a dodge after the new knives came (issue #1751) -------------------------------------------
+
+    [Theory]
+    [MemberData(nameof(Throws))]
+    public void A_dodge_in_any_tick_of_a_reload_lets_no_knife_appear_vanish_or_jump_in_the_picture(int thrown, bool consecrated, bool holster)
+    {
+        // The hand goes down and comes up at most as fast as with consecrated ammunition.
+        var fastest = FastestStep(consecrated: true);
+        var (late, left) = (0, ThrowingKnivesPose.Count - thrown);
+        var length = (int)(ReloadTicks * (holster ? 1f - Balance.Default.Items.QuickdrawHolsterReload : 1f));
+        for (var dodge = 1; dodge < length; dodge++)
+        {
+            var (frames, last) = AfterThrows(thrown, consecrated, holster, (tick, world) => PlayerInput.None with
+            {
+                Reload = tick == WaitTicks + 2,
+                Dash = tick == WaitTicks + 2 + dodge,
+            }, WaitTicks + 2 + dodge + AfterDodge);
+            var broken = last + WaitTicks + 2 + dodge;
+            if (!frames[broken - 1].Reloading || frames[broken].Reloading)
+            {
+                continue;   // so late in the reload the dodge waits for its end
+            }
+
+            var when = $"dodge {dodge} ticks after R, {thrown} thrown";
+            AssertKnivesChangeOutOfSight(frames, fastest, when);
+            Assert.All(frames.Skip(broken), frame => Assert.True(frame.Hud == left, $"{when}, {frame}: the magazine has {left}"));
+            Assert.Equal(left, frames[^1].Picture.Stock.Count);
+            Assert.Equal(left == 0 ? KnifeHandMotion.Empty : KnifeHandMotion.Rest, frames[^1].Row);
+            late += frames[broken - 1].Hud > left ? 1 : 0;
+        }
+
+        Assert.True(late > 15, $"The test needs dodges after the new knives came: {late}");
+    }
+
+    [Theory]
+    [MemberData(nameof(Throws))]
+    public void R_soon_after_the_dodge_that_broke_a_reload_off_moves_the_hand_without_a_jump(int thrown, bool consecrated, bool holster)
+    {
+        var fastest = FastestStep(consecrated: true);
+        var again = 0;
+        for (var dodge = 1; dodge < ReloadTicks; dodge += 3)
+        {
+            foreach (var pause in new[] { 1, 2, 3, 6, 10, 15, 21 })
+            {
+                var second = WaitTicks + 2 + dodge + pause;
+                var (frames, last) = AfterThrows(thrown, consecrated, holster, (tick, world) => PlayerInput.None with
+                {
+                    Reload = tick == WaitTicks + 2 || tick == second,
+                    Dash = tick == second - pause,
+                }, second + ReloadTicks + 5);
+                if (frames[last + second - pause].Reloading || !frames[last + second].Reloading)
+                {
+                    continue;
+                }
+
+                again++;
+                var when = $"dodge {dodge} ticks after R, R again {pause} later, {thrown} thrown";
+                AssertKnivesChangeOutOfSight(frames, fastest, when);
+                Assert.Equal(new KnifeStock(true, 2), frames[^1].Picture.Stock);
+                Assert.Equal(KnifeHandMotion.Rest, frames[^1].Row);
+            }
+        }
+
+        // With the holster only the first 39 ticks of a reload can be broken off: 13 dodges, 7 pauses each.
+        Assert.True(again > 80, $"The test needs a second reload: {again}");
+    }
+
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(2, false)]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    public void A_throw_soon_after_the_dodge_lets_only_the_thrown_knife_go_in_the_picture(int thrown, bool consecrated)
+    {
+        // The hand still carries knives the magazine does not have: after the throw they go below the picture, not in it.
+        var fastest = FastestStep(consecrated: true);
+        var (wait, left) = (WaitTicks + 2, ThrowingKnivesPose.Count - thrown - 1);
+        for (var pause = 1; pause <= 30; pause++)
+        {
+            foreach (var (dodge, reload) in new[] { (40, 0), (60, 0), (60, 1), (60, 10), (60, 22), (60, 30) })
+            {
+                var shot = wait + dodge + pause;
+                var (frames, last) = AfterThrows(thrown, consecrated, false, (tick, world) => PlayerInput.None with
+                {
+                    Reload = tick == wait || (reload > 0 && tick == shot + reload),
+                    Dash = tick == wait + dodge,
+                    Shoot = tick == shot,
+                }, shot + reload + ReloadTicks + 5);
+                var when = $"dodge {dodge} ticks after R, throw {pause} later{(reload > 0 ? $", R {reload} later" : "")}, {thrown} thrown";
+
+                Assert.True(frames[last + shot].Fired, when);
+                Assert.False(frames[last + shot].Picture.Stock.Holds, when);
+                Assert.True(frames[last + shot].Picture.Stock.Spare >= frames[last + shot - 1].Picture.Stock.Spare, when);
+
+                // The hand goes over into the throw faster than any other way: only what comes after it is measured here.
+                AssertKnivesChangeOutOfSight(frames.Skip(last + shot).ToList(), float.MaxValue, when);
+                AssertKnivesChangeOutOfSight(frames.Skip(last + shot + 6).ToList(), fastest, when);
+                Assert.Equal(reload > 0 ? 3 : left, frames[^1].Picture.Stock.Count);
+                Assert.Equal(reload == 0 && left == 0 ? KnifeHandMotion.Empty : KnifeHandMotion.Rest, frames[^1].Row);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void What_follows_the_dodge_within_the_same_frame_is_seen_all_the_same(bool reload)
+    {
+        // Thirty pictures a second: two ticks for each, and the dodge and the next key fall into the same one.
+        var world = World();
+        var hands = new HandsMotion(world.Player.Id);
+        var (first, dodge) = (WaitTicks + 4, WaitTicks + 4 + 60);
+        var stocks = new List<(int Tick, KnifeStock Stock, bool Below)>();
+        for (var tick = 0; tick < dodge + 60; tick++)
+        {
+            world.Tick(PlayerInput.None with
+            {
+                Shoot = tick == 1 || (!reload && tick == dodge + 1),
+                Reload = tick == first || (reload && tick == dodge + 1),
+                Dash = tick == dodge,
+            });
+            foreach (var gameEvent in world.Events)
+            {
+                hands.OnEvent(gameEvent);
+            }
+
+            if (tick % 2 == 1)
+            {
+                hands.Step(2 * SimulationClock.SecondsPerTick, world.Player);
+                var picture = hands.Knives(HandRig);
+                stocks.Add((tick, picture.Stock, Enumerable.Range(0, ThrowingKnivesPose.Count).All(index => PixelsAboveTheEdge(picture.Knife(index)) < 0f)));
+            }
+        }
+
+        Assert.Equal(new KnifeStock(true, 2), stocks.Single(frame => frame.Tick == dodge - 1).Stock);
+        Assert.Equal(new KnifeStock(reload, 2), stocks.Single(frame => frame.Tick == dodge + 1).Stock);
+
+        // From there on the knives change only below the picture.
+        var after = stocks.Where(frame => frame.Tick > dodge).ToList();
+        var changes = after.Zip(after.Skip(1)).Where(pair => pair.First.Stock != pair.Second.Stock).ToList();
+        Assert.NotEmpty(changes);
+        Assert.All(changes, pair => Assert.True(pair.Second.Below, $"{pair}"));
+        Assert.Equal(reload ? 3 : 1, after[^1].Stock.Count);
     }
 
     [Theory]

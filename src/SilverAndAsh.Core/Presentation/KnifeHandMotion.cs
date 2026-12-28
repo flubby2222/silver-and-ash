@@ -79,6 +79,9 @@ public static class KnifeHandMotion
     /// <summary>The hand with nothing left to throw: lower and open. The reload begins in it.</summary>
     public static KnifeHandRow Empty { get; } = At(Load, 0f);
 
+    /// <summary>The hand at the lowest of the reload: nothing of it is in the picture (<see cref="KnifeHandDive"/>).</summary>
+    internal static KnifeHandRow Down { get; } = At(Load, 24f);
+
     /// <summary>
     /// The tick of <see cref="Throw"/> at <paramref name="wait"/> (0..1) of the wait. If the wait does not come from a throw
     /// of the hand as it is now (<paramref name="thrown"/> false: put away in the wait and drawn again, issue #1146), the
@@ -92,7 +95,8 @@ public static class KnifeHandMotion
 
     /// <summary>
     /// How many knives <paramref name="magazine"/> shows, in the hand and in the HUD alike: its rounds, in a reload from
-    /// <see cref="RefilledAt"/> on all of them.
+    /// <see cref="RefilledAt"/> on all of them. If that reload is broken off, the hand is behind until it is out of the picture
+    /// (<see cref="KnifeHandDive"/>).
     /// </summary>
     public static int ShownRounds(Magazine magazine)
     {
