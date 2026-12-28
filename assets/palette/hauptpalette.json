@@ -439,6 +439,78 @@
     ]
    ],
    "zweck": "Effekte: der Blutegel (Leech) am Gegner; nie als Fläche, nie an Gegnern als Warnfarbe"
+  },
+  {
+   "name": "Moos",
+   "farben": [
+    [
+     30,
+     34,
+     18
+    ],
+    [
+     41,
+     47,
+     22
+    ],
+    [
+     55,
+     62,
+     28
+    ],
+    [
+     71,
+     80,
+     35
+    ],
+    [
+     90,
+     99,
+     43
+    ],
+    [
+     112,
+     118,
+     55
+    ]
+   ],
+   "zweck": "Schicht auf dem Stein der Ebene: in Fugen, am Wandfuß, an feuchten Stellen; nie an Figuren, Waffen, Beute"
+  },
+  {
+   "name": "Erde",
+   "farben": [
+    [
+     34,
+     26,
+     25
+    ],
+    [
+     47,
+     36,
+     33
+    ],
+    [
+     60,
+     48,
+     40
+    ],
+    [
+     73,
+     59,
+     47
+    ],
+    [
+     87,
+     72,
+     56
+    ],
+    [
+     118,
+     101,
+     78
+    ]
+   ],
+   "zweck": "Schicht auf dem Stein der Ebene: Verwehungen an Wand und Säule, in Fugen; nie an Figuren, Waffen, Beute"
   }
  ],
  "katakomben": [

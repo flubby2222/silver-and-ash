@@ -37,6 +37,7 @@ public sealed class Bat : IEnemy
     private const float HalfHeight = BodySizes.Bat.Height / 2f;
 
     private readonly BatBalance _bat;
+    private readonly BloodBoltBalance _bolt;
     private readonly GraveChillBalance _chill;
     private readonly float _gravity;
     private readonly int _corpseTicks;
@@ -87,6 +88,7 @@ public sealed class Bat : IEnemy
     private float _circleDirection = 1f;
     private int _blockedTicks;
     private int _bobTick;
+    private AttackTurns? _turns;
 
     // Issue #1694: for how long of its circling no dive would have reached its target, and the places it tries for one: where
     // it flies now, for how long at most, the ones left after it, and where the target stood when it looked for them.
@@ -115,6 +117,7 @@ public sealed class Bat : IEnemy
         _chill = balance.StatusEffects.GraveChill;
         _gravity = balance.Player.Gravity;
         _experience = balance.Experience.Bat;
+        _bolt = balance.BloodBolt;
         _corpseTicks = SimulationClock.SecondsToTicks(_bat.CorpseTime);
         _spitTicks = SimulationClock.SecondsToTicks(_bat.SpitInterval);
         _spitWindUpTicks = SimulationClock.SecondsToTicks(_bat.SpitWindUpTime);
@@ -221,6 +224,18 @@ public sealed class Bat : IEnemy
     void IEnemy.PlaceAt(Vector3 position) => PlaceAt(position);
 
     bool IEnemy.HasNoticed(Player player) => ReferenceEquals(_target, player) || (_alerted && _target is null);
+
+    void IEnemy.TakeTurns(AttackTurns turns) => _turns = turns;
+
+    // The spit it glows for, the dive it screeches for, or the rest of the dive. A push holds each up for as long as it lasts.
+    int? IEnemy.TicksToImpact => this switch
+    {
+        { IsDead: true } => null,
+        { State: BatState.Screeching } => _stateTicksLeft + BatAttackTimes.TicksOfDive(Centre, _diveGoal, _bat) + Knockback.TicksLeft,
+        { State: BatState.Diving } => BatAttackTimes.TicksOfDive(Centre, _diveGoal, _bat) + Knockback.TicksLeft,
+        { _spitWarned: true, _target: { } target } => _spitTicksLeft + TicksOfSpit(target) - 1 + Knockback.TicksLeft,
+        _ => null,
+    };
 
     bool IEnemy.IsHidden => Emergence.IsHidden;
 
@@ -471,7 +486,8 @@ public sealed class Bat : IEnemy
                 _spitTicksLeft--;
             }
 
-            if (_spitTicksLeft <= _spitWindUpTicks && CanSee(level, target))
+            // The bolt flies on in the tick it is spat, so that one is no tick of its own.
+            if (_spitTicksLeft <= _spitWindUpTicks && CanSee(level, target) && MayBegin(target, _spitTicksLeft + TicksOfSpit(target) - 1))
             {
                 _spitWarned = true;
                 events.Add(new BatSpitWindUp(Id) { Place = Centre });
@@ -485,11 +501,18 @@ public sealed class Bat : IEnemy
             return;
         }
 
-        var aim = target.EyePosition - new Vector3(0f, _bat.SpitAimBelowEyes, 0f);
-        events.Add(new BatSpat(Id, Centre, Vector3.Normalize(aim - Centre)) { Place = Centre });
+        events.Add(new BatSpat(Id, Centre, Vector3.Normalize(SpitAim(target) - Centre)) { Place = Centre });
+        _turns?.LetGo(this, TicksOfSpit(target) - 1);
         _spitWarned = false;
         _spitTicksLeft = _spitTicks;
     }
+
+    private Vector3 SpitAim(Player target) => target.EyePosition - new Vector3(0f, _bat.SpitAimBelowEyes, 0f);
+
+    private int TicksOfSpit(Player target) => BatAttackTimes.TicksOfSpit(Centre, SpitAim(target), _bolt);
+
+    // Whether nothing else lands on the target at the same time (issue #1403). If not, it flies on and asks again.
+    private bool MayBegin(Player target, int ticksToImpact) => _turns?.TryTake(this, [target], ticksToImpact) != false;
 
     /// <summary>
     /// Counts down to the next dive. When it is due and the target is in sight, the bat stops and screeches - and
@@ -505,7 +528,18 @@ public sealed class Bat : IEnemy
             _diveTicksLeft--;
         }
 
-        if (_diveTicksLeft > 0 || _spitWarned || !CanSee(level, target) || DiveFromHere(level, target) == BatDiveEnd.AtAMirror)
+        if (_diveTicksLeft > 0)
+        {
+            return;
+        }
+
+        if (_spitWarned || !CanSee(level, target) || DiveFromHere(level, target) == BatDiveEnd.AtAMirror)
+        {
+            _turns?.IsDue(this);
+            return;
+        }
+
+        if (!MayBegin(target, _screechTicks + BatAttackTimes.TicksOfDive(Centre, target, _bat)))
         {
             return;
         }

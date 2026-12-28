@@ -41,13 +41,13 @@ internal sealed class WeaponModels : IDisposable
 
     public TexturedModel? PistolHand { get; }
 
-    /// <summary>The old pistol hand (<see cref="WeaponPose.OldHandFile"/>) for the crossbow, the long weapons and the knives; null if the file is missing.</summary>
+    /// <summary>The old pistol hand (<see cref="WeaponPose.OldHandFile"/>) for the crossbow and the long weapons; null if the file is missing.</summary>
     public TexturedModel? OldHand { get; private set; }
 
     /// <summary>The models of the rifle and the blunderbuss (issue #859), by weapon; a weapon whose file is missing has none (the boxes then).</summary>
     public IReadOnlyDictionary<WeaponKind, TexturedModel> LongWeapons => _long;
 
-    /// <summary>The throwing knife in the hand, cut off behind the cuff (issue #821); null together with <see cref="Knife"/> if either is missing.</summary>
+    /// <summary>The hand that throws the knives, with its sleeve (issue #1459); null together with <see cref="Knife"/> if either is missing.</summary>
     public TexturedModel? KnifeHand { get; private set; }
 
     /// <summary>The whole throwing knife, for the flight and for what it sticks in (issue #821).</summary>
@@ -180,7 +180,7 @@ internal sealed class WeaponModels : IDisposable
     // The throwing knives' two files: both or neither, so the knife that leaves the hand is the one that flies.
     private void LoadKnives(string directory, FileLog? log)
     {
-        var hand = TexturedModel.TryLoad(Path.Combine(directory, ThrowingKnivesPose.HandFile), ThrowingKnivesPose.Parts, log);
+        var hand = TexturedModel.TryLoad(Path.Combine(directory, KnifeHandPose.HandFile), KnifeHandPose.Parts, log);
         var whole = TexturedModel.TryLoad(Path.Combine(directory, ThrowingKnivesPose.KnifeFile), ThrowingKnivesPose.Parts, log);
         if (hand is not null && whole is not null)
         {

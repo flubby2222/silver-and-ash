@@ -76,6 +76,12 @@ public static class SettingsRows
         settings => OnOff(settings.DamageNumbers),
         (settings, _) => settings with { DamageNumbers = !settings.DamageNumbers });
 
+    /// <summary>"Rotating minimap" (issue #1463): off keeps north up.</summary>
+    public static readonly ChoiceRow RotatingMinimap = new(
+        "Rotating minimap",
+        settings => OnOff(settings.RotatingMinimap),
+        (settings, _) => settings with { RotatingMinimap = !settings.RotatingMinimap });
+
     /// <summary>"Fast walk out of combat" (issue #1579).</summary>
     public static readonly ChoiceRow FastWalk = new(
         "Fast walk out of combat",
@@ -109,6 +115,7 @@ public static class SettingsRows
             (settings, steps) => settings.ChangedHitStop(steps), (settings, value) => settings with { HitStop = value }),
         HealthBars,
         DamageNumbers,
+        RotatingMinimap,
         FastWalk,
         ClipRecorder,
         new DisplayRow(),

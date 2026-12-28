@@ -20,6 +20,13 @@ public class StairsLookTests
         .Select(seed => LevelGenerator.Generate(Rooms, seed, Balance.Default.Layout))
         .ToArray());
 
+    // The same levels from boss rooms that bring no look of their own: those roll one (SurfaceVariants).
+    private static readonly Lazy<GeneratedLevel[]> LevelsThatRoll = new(() =>
+    {
+        var plain = WithoutFittings(Rooms);
+        return [.. Enumerable.Range(0, 150).Select(seed => LevelGenerator.Generate(plain, seed, Balance.Default.Layout))];
+    });
+
     public static TheoryData<TextureVariant> EveryVariant() => new(TextureVariant.A, TextureVariant.B, TextureVariant.C);
 
     [Theory]
@@ -128,7 +135,7 @@ public class StairsLookTests
     public void The_stairs_show_the_wall_variant_of_the_boss_room()
     {
         var seen = new HashSet<TextureVariant>();
-        foreach (var generated in ManyLevels.Value)
+        foreach (var generated in LevelsThatRoll.Value.Concat(ManyLevels.Value))
         {
             var surfaces = SurfaceVariants.For(generated);
             var boss = Assert.Single(generated.Rooms, room => room.Kind == RoomKind.Boss);
