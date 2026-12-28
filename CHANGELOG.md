@@ -6,13 +6,12 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ## [Unveröffentlicht]
 
-### Geändert
-- **Jagdaxt in den Farben der übrigen Waffen (#1742):** Grauer Stahl, silberne Schneide, braunes Holz und Leder, in der Hand, als Beute, auf der Karte und im HUD. Vorher war der Kopf bläulich.
-
 ### Hinzugefügt
 - **Neuer Boon „Impact“ (#1595, vorläufig):** Jede Wahl beim Levelaufstieg erhöht die Chance, dass ein Nahkampftreffer den Gegner taumeln lässt, um 3 Prozentpunkte.
-### Hinzugefügt
 - **Kerzenflammen und Kerzenlicht (#1446):** Die Kerzenständer in den Räumen brennen: drei kleine, züngelnde Flammen werfen warmes Licht auf Boden und Wände im Umkreis von 3,2 m. Wände halten es auf.
+
+### Geändert
+- **Jagdaxt in den Farben der übrigen Waffen (#1742):** Grauer Stahl, silberne Schneide, braunes Holz und Leder, in der Hand, als Beute, auf der Karte und im HUD. Vorher war der Kopf bläulich.
 
 ## [0.15.0] – 2026-12-28 – Konter & Katakomben
 
