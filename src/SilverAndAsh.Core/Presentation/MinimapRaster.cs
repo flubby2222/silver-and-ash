@@ -2,6 +2,9 @@ using System.Numerics;
 
 namespace SilverAndAsh.Core.Presentation;
 
+/// <summary>One raster pixel of the player's arrow: gold, or of the dark outline around it.</summary>
+public readonly record struct MinimapArrowPixel(int X, int Y, bool Gold);
+
 /// <summary>
 /// Paints the map of the minimap (issue #1463) into raster pixels, RGBA row by row: every pixel asks which cell lies
 /// under its middle. Walls are drawn one and a half raster pixels wide, so they stay unbroken at every angle. Outside
@@ -58,6 +61,15 @@ public static class MinimapRaster
     public static void Paint(MinimapData data, MinimapPlace place, bool rotating, Span<byte> rgba)
     {
         ArgumentNullException.ThrowIfNull(data);
+        var arrow = new List<MinimapArrowPixel>();
+        ArrowPixels(Arrow(data, place, MinimapProjection.Of(data, place, rotating)), arrow);
+        Paint(data, place, rotating, rgba, arrow);
+    }
+
+    // The same with the pixels of the arrow already at hand (MinimapPicture).
+    internal static void Paint(
+        MinimapData data, MinimapPlace place, bool rotating, Span<byte> rgba, List<MinimapArrowPixel> arrow)
+    {
         var size = place.Raster;
         if (rgba.Length != size * size * 4)
         {
@@ -72,20 +84,24 @@ public static class MinimapRaster
             Stamp(canvas, sign, MinimapSigns.PixelSize(place));
         }
 
-        PaintArrow(canvas, Arrow(data, place, projection));
+        foreach (var pixel in arrow)
+        {
+            canvas.Fill(pixel.X, pixel.Y, 1, pixel.Gold ? PlayerColour : Outline);
+        }
     }
 
     /// <summary>
     /// The player's arrow in raster pixels: tip, left corner, notch and right corner - notched at the back, so the tip is
-    /// clear even at an angle.
+    /// clear even at an angle. On a turning map it stands in the very middle and points straight up, whatever the player
+    /// does (issue #1756): else the whole pixels the map moves by would shake it on every turn.
     /// </summary>
     public static (Vector2 Tip, Vector2 Left, Vector2 Notch, Vector2 Right) Arrow(
         MinimapData data, MinimapPlace place, MinimapProjection projection)
     {
         ArgumentNullException.ThrowIfNull(data);
-        var centre = projection.ToRaster(data.Player);
+        var centre = projection.PlayerOnMap(data.Player);
         var (sin, cos) = MathF.SinCos(data.YawRadians);
-        var forward = projection.Axes.ToMap(new Vector2(sin, cos));
+        var forward = projection.Rotating ? -Vector2.UnitY : projection.Axes.ToMap(new Vector2(sin, cos));
         var side = new Vector2(-forward.Y, forward.X);
         var length = ArrowLength * place.PixelsPerCanvas;
         var back = centre - (forward * length * 0.65f);
@@ -198,7 +214,9 @@ public static class MinimapRaster
         _ => throw new ArgumentOutOfRangeException(nameof(letter), letter, "Unknown pixel of a sign."),
     };
 
-    private static void PaintArrow(Canvas canvas, (Vector2 Tip, Vector2 Left, Vector2 Notch, Vector2 Right) arrow)
+    // The pixels of the arrow row by row, into `pixels` (emptied first): the gold ones and the outline around them.
+    internal static void ArrowPixels(
+        (Vector2 Tip, Vector2 Left, Vector2 Notch, Vector2 Right) arrow, List<MinimapArrowPixel> pixels)
     {
         var (tip, left, notch, right) = arrow;
         bool Within(int x, int y)
@@ -207,22 +225,20 @@ public static class MinimapRaster
             return InTriangle(point, tip, left, notch) || InTriangle(point, tip, notch, right);
         }
 
-        var corners = new[] { tip, left, notch, right };
-        var fromX = (int)corners.Min(corner => corner.X) - 1;
-        var toX = (int)corners.Max(corner => corner.X) + 1;
-        var fromY = (int)corners.Min(corner => corner.Y) - 1;
-        var toY = (int)corners.Max(corner => corner.Y) + 1;
-        for (var y = fromY; y <= toY; y++)
+        var from = Vector2.Min(Vector2.Min(tip, left), Vector2.Min(notch, right));
+        var to = Vector2.Max(Vector2.Max(tip, left), Vector2.Max(notch, right));
+        pixels.Clear();
+        for (var y = (int)from.Y - 1; y <= (int)to.Y + 1; y++)
         {
-            for (var x = fromX; x <= toX; x++)
+            for (var x = (int)from.X - 1; x <= (int)to.X + 1; x++)
             {
                 if (Within(x, y))
                 {
-                    canvas.Fill(x, y, 1, PlayerColour);
+                    pixels.Add(new MinimapArrowPixel(x, y, true));
                 }
                 else if (Within(x - 1, y) || Within(x + 1, y) || Within(x, y - 1) || Within(x, y + 1))
                 {
-                    canvas.Fill(x, y, 1, Outline);
+                    pixels.Add(new MinimapArrowPixel(x, y, false));
                 }
             }
         }

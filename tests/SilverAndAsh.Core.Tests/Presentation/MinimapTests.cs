@@ -179,7 +179,8 @@ public class MinimapTests
 
         var view = new FirstPersonView(yaw);
         var looks = rotating ? -Vector2.UnitY : new Vector2(view.FlatForward.X, view.FlatForward.Z);
-        var tip = Vector2.Normalize(arrow.Tip - projection.ToRaster(data.Player));
+        var centre = rotating ? projection.Middle : projection.ToRaster(data.Player);   // turning: fixed (issue #1756)
+        var tip = Vector2.Normalize(arrow.Tip - centre);
         Assert.True(Vector2.Distance(tip, looks) < 1e-4f, $"tip {tip}, looks {looks}");
         Assert.Equal(MinimapRaster.PlayerColour, ColourAt(Painted(data, place, rotating), place, projection.Middle));
     }
