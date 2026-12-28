@@ -694,7 +694,7 @@ public sealed class Bat : IEnemy
         {
             velocity = ToThePlace(level, place, paths);
         }
-        else if (_steering.CanGoStraight(level, Position, target.Position))
+        else if (_steering.CanCircle(level, Position, target.Position))
         {
             _steering.ForgetWay();
             velocity = RoundTheTarget(target);

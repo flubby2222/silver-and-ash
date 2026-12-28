@@ -10,6 +10,7 @@ public class PropsBalanceTests
     [InlineData("""{ "props": { "smallChance": 1.01 } }""", "props.smallChance")]
     [InlineData("""{ "props": { "silverMin": -1 } }""", "props.silverMin")]
     [InlineData("""{ "props": { "silverMax": -1 } }""", "props.silverMax")]
+    [InlineData("""{ "props": { "dashDamage": -1 } }""", "props.dashDamage")]
     public void A_value_just_beyond_its_limit_falls_back_to_its_standard(string json, string name)
     {
         var result = BalanceFile.Parse(json);
