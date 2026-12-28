@@ -171,6 +171,7 @@ Ein Raum mit eigener Geschichte bekommt sie als Datei neben seiner Vorlage; das 
 - **Zuerst die Wege:** Festes steht an der Wand. Ein Test lässt Gorm (auch im Ansturm) und Ghule zu jedem festen Stück laufen.
 - **Die Tür kann woanders liegen:** Was zum Tor gehört, kommt in eine `group gate`, was zusammengehört, in eine `group`.
 - **Decke:** Gewölbeteile verdecken im Kampf nichts.
+- **Erde nur im Geheimraum** (Issue #1416): `secret/nook` ist in die Erde gegraben und mit Jochen und Brettern abgestützt, `secret/shrine` und alle anderen Räume bleiben aus Stein. Eine Kiste oder ein Prop steht dort nie an einem Ständer: Zwischen den Jochen sind rund 1,8 m frei, vor der Tür 2,5 m. Der Raum ist 4 m hoch (als einziger mit eigener `ceiling`-Zeile). Seine rissige Wand zeigt auch auf der Erdseite Stein, die Variante der Gegenseite: Rissige Platten aus Erde gibt es nicht (beides vorläufige Entscheidungen der Leitung).
 
 ## Offene Punkte
 

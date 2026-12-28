@@ -12,6 +12,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ### Geändert
 - **Jagdaxt in den Farben der übrigen Waffen (#1742):** Grauer Stahl, silberne Schneide, braunes Holz und Leder, in der Hand, als Beute, auf der Karte und im HUD. Vorher war der Kopf bläulich.
+- **Ein Geheimraum aus Erde (#1416):** Einer der beiden Geheimräume ist jetzt in die Erde gegraben: Erdwände, Holzverbau und Wurzeln statt Stein, und er ist niedriger als die übrigen Räume. Wer seine rissige Wand aufbricht, steigt durch ein gezacktes Loch in der Mauer.
 
 ### Behoben
 - **Wurfmesser beim abgebrochenen Nachladen (#1751):** Weicht man mitten im Nachladen aus, verschwinden keine Messer mehr im Bild. Die Hand taucht kurz ab und kommt mit den Messern zurück, die noch da sind.
