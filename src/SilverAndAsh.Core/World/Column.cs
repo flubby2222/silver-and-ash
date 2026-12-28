@@ -45,9 +45,6 @@ public readonly record struct Column(float X, float Z) : ILevelSolid
     /// <summary>No straight way leads through it (issue #1495): enemies plan their way round it.</summary>
     GroundCircle? ILevelSolid.StraightWayCircle => Circle;
 
-    /// <summary>The square around its circle.</summary>
-    GroundBox? ILevelSolid.Extent => Circle.Extent;
-
     /// <summary>
     /// Pushes a body out of the column and lets it slide round it. A column reaches from floor to ceiling, so it stops
     /// every body at every height.

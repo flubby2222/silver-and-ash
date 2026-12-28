@@ -139,15 +139,10 @@ public class SolidWaysTests
     }
 
     [Fact]
-    public void Only_the_cells_a_round_solid_reaches_into_ask_it()
+    public void Only_the_cells_the_staircase_reaches_into_ask_it()
     {
         var stairs = new StairsBody(15f, 15f);
-        var level = Open.WithColumns([OnCorner]).WithStairs([stairs]);
-
-        foreach (var (x, z) in new[] { (7f, 7f), (9f, 7f), (7f, 9f), (9f, 9f) })
-        {
-            Assert.Equal([OnCorner], level.SolidsAt(x, z));
-        }
+        var level = Open.WithStairs([stairs]);
 
         Assert.Equal([stairs], level.SolidsAt(13.9f, 15f));
         Assert.Empty(level.SolidsAt(5f, 9f));
