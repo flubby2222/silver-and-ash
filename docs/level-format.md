@@ -38,7 +38,7 @@ Großbuchstaben sind Figuren, **Kleinbuchstaben sind Props** (Issue #1007). Die 
 | `r` | Strohbett (Trefferkörper ohne Saum der Decke) | 1,96 × 1,02 m, 0,54 m | Wand | noch nicht (#1533) |
 | `i` | Eisenkäfig | rund, Ø 1,08 m, 2,48 m | frei | nein |
 | `h` | Hängekette mit Haken | rund, Ø 0,17 m, 2,15 m | hängt von der Decke | nein |
-| `g` | Gittertür, fest verschlossen | 1,84 × 0,3 m, 3,2 m | quer im Durchgang | nein |
+| `g` | Gittertür, fest verschlossen (Trefferkörper von Wand zu Wand, das Türblatt ist 1,84 m breit) | 2 × 0,3 m, 3,2 m | quer im Durchgang | nein |
 
 - **Wand:** Der Prop dreht den Rücken zur ersten Wand neben seiner Zelle (Reihenfolge Norden, Westen, Süden, Osten; Norden ist die Zeile darüber) und steht direkt davor. **Ecke:** Er rückt zusätzlich an die zweite Wand. **Frei:** Er steht in der Mitte. Ohne Wand steht jeder Prop in der Mitte; in einem Gang von einer Zelle Breite rückt auch ein freier an die Wand, damit man vorbeikommt. **Quer im Durchgang:** Er steht in der Mitte und hat die Wände des Durchgangs links und rechts. **Hängend:** Er hängt in der Mitte der Zelle von der Decke und fällt nie.
 - **Trefferkörper:** ein stehender Zylinder oder Quader je Prop, etwas gröber als das Modell. Er hält Körper, Schüsse und Sicht auf; beim Tisch bleibt frei, was auf der Platte liegt. Über niedrige Props schießt man hinweg und springt darauf.

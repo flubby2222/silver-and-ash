@@ -43,6 +43,15 @@ public class PropLibraryTests
             half = Vector3.Max(Vector3.Abs(links.Min), Vector3.Abs(links.Max));
         }
 
+        if (kind.Alignment == PropAlignment.Passage)
+        {
+            // Issue #1475: it shuts the passage from wall to wall, exactly - a shot went through the slit beside the leaf. The
+            // leaf itself fills all of it but a hand's breadth on either side.
+            Assert.Equal(Level.CellSize / 2f, kind.Body.HalfSize.X);
+            Assert.InRange(kind.Body.HalfSize.X - half.X, 0f, 0.085f);
+            half.X = Level.CellSize / 2f;
+        }
+
         Assert.Equal(half.X, kind.Body.HalfSize.X, 0.03f);
         Assert.Equal(half.Z, kind.Body.HalfSize.Y, 0.03f);
         Assert.Equal(max.Y, kind.Body.Height, 0.03f);
@@ -104,6 +113,21 @@ public class PropLibraryTests
             Assert.True(Vector3.Distance(node.Place, new Vector3(part.X, part.Up, part.Z)) < 0.001f, $"{part.Kind.Name}: {node.Place}");
         });
         Assert.Equal(parts[0].Kind.Body.Height, parts[2].Up); // the small crate stands on the large one
+    }
+
+    // Issue #1475: the origin of the model is the middle of the ball, the chain lies beside it. Both together lie in the
+    // middle of the cell, not the ball alone.
+    [Fact]
+    public void The_ball_and_its_chain_lie_in_the_middle_of_their_cell()
+    {
+        var ball = Assert.Single(LevelParser.Parse("#####\n#P..#\n#.f.#\n#...#\n#####").Props);
+
+        var nodes = Nodes(ball.Kind.Model);
+        var middle = (nodes.Select(node => node.Min).Aggregate(Vector3.Min) + nodes.Select(node => node.Max).Aggregate(Vector3.Max)) / 2f;
+
+        Assert.Equal(["body", "chain"], nodes.Select(node => node.Name).Order());
+        Assert.Equal(5f, ball.Centre.X + middle.X, 0.06f);
+        Assert.Equal(5f, ball.Centre.Y + middle.Z, 0.06f);
     }
 
     internal static PropKind Kind(string name) => PropLibrary.Kinds.Single(kind => kind.Name == name);

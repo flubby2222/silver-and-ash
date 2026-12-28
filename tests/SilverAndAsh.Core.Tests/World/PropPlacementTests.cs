@@ -92,6 +92,8 @@ public class PropPlacementTests
     [InlineData("#####\n#.P.#\n##g##\n#...#\n#####", 0)]
     [InlineData("#####\n#.#.#\n#Pg.#\n#.#.#\n#####", 1)]
     [InlineData("#####\n#P..#\n#.g.#\n#...#\n#####", 0)]   // no passage: like a free one
+    [InlineData("#####\n#.#.#\n#.gP#\n#...#\n#####", 0)]   // a wall on one side alone is none either
+    [InlineData("#####\n#...#\n#.gP#\n#.#.#\n#####", 0)]
     public void A_grille_door_stands_across_its_passage(string text, int turns)
     {
         var door = Assert.Single(LevelParser.Parse(text).Props);
@@ -109,6 +111,21 @@ public class PropPlacementTests
         Assert.Equal(new Vector2(5f, 3f), chain.Centre);   // nobody needs a way past it
         Assert.Equal(Cell.Floor.CeilingHeight, chain.Top, 0.0001f);
         Assert.True(chain.Foot > 1f, $"its hook hangs {chain.Foot} m above the floor");
+    }
+
+    // Issue #1475: one part that stops bodies is enough for the whole set to make way in a corridor.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_set_makes_way_in_a_corridor_as_soon_as_one_of_its_parts_stops_a_body(bool withBarrel)
+    {
+        var ball = new PropPart(PropLibrary.BallAndChain, X: 0.5f);
+        var set = new PropSet('x', PropAlignment.Free, withBarrel ? [new(PropLibrary.Barrel), ball] : [ball]);
+
+        var props = PropPlacement.InCell(LevelParser.Parse("####\n#P..\n####"), set, 2, 1).ToList();
+
+        var (middle, atTheWall) = (3f, 2f + Gap + PropLibrary.Barrel.Body.HalfSize.Y);
+        Assert.All(props, prop => Assert.Equal(withBarrel ? atTheWall : middle, prop.Centre.Y, 0.0001f));
     }
 
     [Fact]

@@ -56,6 +56,64 @@ public class DungeonPropTests
         Assert.False(LineOfSight.IsClearForBlows(level, from, to));
     }
 
+    // The leaf is 1.84 m wide in a passage of 2 m. What flies or strikes at the 8 cm beside it ends at the door as in its
+    // middle: all rays end at its near face, whichever way the passage leads and from whichever side one comes.
+    [Theory]
+    [MemberData(nameof(AimsAtTheDoor))]
+    public void Nothing_goes_through_beside_the_leaf_of_the_grille_door(WeaponKind weapon, float beside, int turns)
+    {
+        // Across and along the passage, seen from the door; turned by quarter turns.
+        var (from, ghoul) = weapon switch
+        {
+            WeaponKind.Whip => (new Vector2(MathF.CopySign(1.15f, beside), -4.9f), new Vector2(MathF.CopySign(0.9f, beside), 1.46f)),
+            WeaponKind.ThrowingKnives => (new Vector2(beside * 0.7f, -6.5f), new Vector2(beside * 1.07f, 1.6f)),
+            _ => (new Vector2(beside, -4f), new Vector2(beside * 0.62f, 1.6f)),
+        };
+        if (beside == 0f)
+        {
+            (from, ghoul) = (new Vector2(0f, from.Y), new Vector2(0f, ghoul.Y));
+        }
+
+        var (world, door) = BehindAGrille(turns, from, ghoul);
+        if (weapon == WeaponKind.Whip)
+        {
+            world.Player.EquipMelee(weapon);
+        }
+        else
+        {
+            world.Player.Equip(0, weapon);
+        }
+
+        PhotoStudio.Face(world.Player, At(door, turns, new Vector2(beside, 0f), weapon == WeaponKind.Whip ? 1.2f : 1.4f));
+        var health = world.Enemies.Single().Health;
+
+        var press = PlayerInput.None with { Melee = weapon == WeaponKind.Whip, Shoot = weapon != WeaponKind.Whip };
+        var events = Run(world, press, 1).Concat(Run(world, PlayerInput.None, Second)).ToList();
+
+        Assert.Equal(health, world.Enemies.Single().Health);
+        Assert.Single(events, e => e is MeleeSwung or ShotFired);
+        var ends = events.OfType<BulletImpact>().Select(impact => Prop.Turn(new Vector2(impact.Point.X, impact.Point.Z) - door.Centre, (4 - turns) % 4)).ToList();
+        Assert.Equal(weapon == WeaponKind.Whip, ends.Count == 0);
+        Assert.All(ends, end => Assert.True(end.Y <= -door.Kind.Body.HalfSize.Y + 0.01f, $"It ends at {end}, behind the near face of the door."));
+    }
+
+    public static TheoryData<WeaponKind, float, int> AimsAtTheDoor()
+    {
+        var aims = new TheoryData<WeaponKind, float, int>();
+        foreach (var weapon in (WeaponKind[])[WeaponKind.Whip, WeaponKind.ThrowingKnives, WeaponKind.Blunderbuss, WeaponKind.Pistol])
+        {
+            foreach (var beside in (float[])[0f, 0.96f, -0.96f])
+            {
+                for (var turns = 0; turns < 4; turns++)
+                {
+                    aims.Add(weapon, beside, turns);
+                }
+            }
+        }
+
+        return aims;
+    }
+
     [Fact]
     public void Nobody_gets_through_the_grille_door()
     {
@@ -176,6 +234,23 @@ public class DungeonPropTests
         Assert.Equal(struck, events.Count(e => e is PropStruck or PropBroken or PropDamaged));
     }
 
+    // What stands behind the hanging chain is struck through it: the line of a blow asks what stops a blow, not a shot.
+    [Fact]
+    public void A_blow_past_a_hanging_chain_breaks_the_barrel_behind_it()
+    {
+        var chain = new Prop(PropLibrary.HangingChain, 3f, 1.2f, foot: Cell.DefaultCeilingHeight - PropLibrary.HangingChain.Body.Height);
+        var barrel = new Prop(PropLibrary.Barrel, 3f, 2.2f);
+        var world = new GameWorld(LevelParser.Parse(".P.\n...\n...").WithProps([chain, barrel]));
+        var rim = new Vector3(3f, barrel.Top - 0.02f, barrel.Ground.Min.Y - 0.05f);
+        PhotoStudio.Face(world.Player, rim with { Z = barrel.Ground.Min.Y });
+        Assert.False(LineOfSight.IsClearForShots(world.Level, world.Player.EyePosition, rim), "The chain has to hang in the line - else the test proves nothing.");
+
+        var events = Run(world, PlayerInput.None with { Melee = true }, 1).Concat(Run(world, PlayerInput.None, Second)).ToList();
+
+        Assert.Equal(barrel, Assert.Single(events.OfType<PropBroken>()).Prop);
+        Assert.Equal([chain], world.Level.Props);
+    }
+
     // The way of a blow past it is not its hit: nothing is struck, so nothing sounds. The candle stand in the same place is.
     [Theory]
     [InlineData("hanging chain", false)]
@@ -205,6 +280,27 @@ public class DungeonPropTests
         Assert.True(chain.IsStanding);
         Assert.Equal(foot, chain.Prop.Foot);
         Assert.Contains(chain.Prop, world.Level.Props);
+    }
+
+    // A place in the passage of `door`, `place` metres across and along it, after `turns` quarter turns.
+    private static Vector3 At(Prop door, int turns, Vector2 place, float height)
+    {
+        var flat = door.Centre + Prop.Turn(place, turns);
+        return new Vector3(flat.X, height, flat.Y);
+    }
+
+    // Two rooms with the grille in the passage between them, a ghoul that stands still behind it.
+    private static (GameWorld World, Prop Door) BehindAGrille(int turns, Vector2 player, Vector2 ghoul)
+    {
+        var level = LevelParser.Parse(turns % 2 == 0
+            ? "#####\n#P..#\n#...#\n#...#\n##g##\n#...#\n#...#\n#...#\n#####"
+            : "#########\n#P..#...#\n#...g...#\n#...#...#\n#########");
+        var still = Tough with { Ghoul = Balance.Default.Ghoul with { Speed = 0f, MaxHealth = 100_000 } };
+        var world = new GameWorld(level.WithEnemies([(1, 1)], []), seed: 1, still);
+        var door = Assert.Single(world.Level.Props);
+        world.Enemies.Single().PlaceAt(At(door, turns, ghoul, 0f));
+        world.Player.TeleportTo(At(door, turns, player, 0f));
+        return (world, door);
     }
 
     // The player before the passage, the enemy behind it, awake.

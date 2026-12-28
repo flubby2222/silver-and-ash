@@ -101,9 +101,12 @@ public static class PropLibrary
             Hangs = true, BlocksWay = false, BlocksSight = false, Breaks = false,
         };
 
-    /// <summary>The door of iron bars, shut for good: it stops everyone and every shot and blow, but nobody's sight.</summary>
+    /// <summary>
+    /// The door of iron bars, shut for good: it stops everyone and every shot and blow, but nobody's sight. Its body reaches
+    /// from wall to wall, 8 cm past the leaf on either side: nothing goes through beside it either.
+    /// </summary>
     public static PropKind GrilleDoor { get; } =
-        new("grille door", "gittertuer", PropBody.Box(1.84f, 0.3f, 3.2f), PropAlignment.Passage, PropMaterial.Iron) { BlocksSight = false, Breaks = false };
+        new("grille door", "gittertuer", PropBody.Box(Level.CellSize, 0.3f, 3.2f), PropAlignment.Passage, PropMaterial.Iron) { BlocksSight = false, Breaks = false };
 
     /// <summary>The table of all kinds of props.</summary>
     public static IReadOnlyList<PropKind> Kinds { get; } =
