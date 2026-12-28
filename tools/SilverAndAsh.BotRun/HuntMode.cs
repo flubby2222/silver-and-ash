@@ -67,6 +67,7 @@ internal sealed class HuntMode
         new("ghoul", BodySizes.Ghoul.Radius, (level, at) => level.WithEnemies([at], []), balance => Ghouls(balance, strong: false)),
         new("strong ghoul", BodySizes.Ghoul.Radius, (level, at) => level.WithEnemies([at], []), balance => Ghouls(balance, strong: true)),
         new("warden", BodySizes.CryptWarden.Radius, (level, at) => level.WithEnemies([], [], null, [at]), balance => balance),
+        new("skeleton", BodySizes.CrossbowSkeleton.Radius, (level, at) => level.WithEnemies([], [], null, null, [at]), balance => balance),
         new("bat", BodySizes.Bat.Radius, (level, at) => level.WithEnemies([], [at]), balance => balance),
     ];
 
@@ -80,9 +81,10 @@ internal sealed class HuntMode
 
     /// <summary>
     /// How one run ended: the tick of the hit (or null), the turns after the walk, where the enemy stood. For a bat also the
-    /// ticks it hung still without a bite at a stretch at most, and whether it never bit (its spit alone is a hit, too).
+    /// ticks it hung still without a bite at a stretch at most, and whether it never bit (its spit alone is a hit, too); for a
+    /// crossbow skeleton whether it stood there with its back to the wall (<see cref="FurnishedMode.StandsAtBay"/>).
     /// </summary>
-    internal readonly record struct Outcome(int? HitAt, int Turns, Vector3 Enemy, int Still = 0, bool NeverBit = false);
+    internal readonly record struct Outcome(int? HitAt, int Turns, Vector3 Enemy, int Still = 0, bool NeverBit = false, bool AtBay = false);
 
     public void Run(LevelZero zero, int seed, Report report) => _seeds.Add(seed);
 
@@ -155,7 +157,8 @@ internal sealed class HuntMode
             () => Chaser(World(level, plan, hunter, seed, teleporter: false), start, report, $"{context} without teleporter"));
         if (what is null)
         {
-            report.Count($"{hunter.Name} {how}: {(skipped ? "fails without the teleporter too (skipped)" : "hit the player")}");
+            var end = skipped ? "fails without the teleporter too (skipped)" : outcome.AtBay ? "stands at bay" : "hit the player";
+            report.Count($"{hunter.Name} {how}: {end}");
             if (skipped)
             {
                 report.Note($"{context}: fails without the teleporter too (skipped)");
@@ -172,7 +175,8 @@ internal sealed class HuntMode
 
     /// <summary>
     /// What a run comes to: the finding, or null. <paramref name="control"/> plays the same start without the teleporter
-    /// and is only asked when something looks wrong: what fails without it too is not its doing (skipped).
+    /// and is only asked when something looks wrong: what fails without it too is not its doing (skipped). A crossbow
+    /// skeleton at bay does not shoot and is no finding, unless it turned back and forth before.
     /// </summary>
     internal static (bool Skipped, string? Finding) Verdict(Outcome outcome, bool countsTurns, Func<Outcome> control)
     {
@@ -194,7 +198,7 @@ internal sealed class HuntMode
     private sealed record FlawKind(Func<Outcome, bool> Is, Func<Outcome, Outcome, string> Says);
 
     private static readonly FlawKind NeverHits = new(
-        outcome => outcome.HitAt is null,
+        outcome => outcome.HitAt is null && !outcome.AtBay,
         (_, without) => $"never hits the player in {Seconds} s, without the teleporter after {without.HitAt} ticks");
 
     private static readonly FlawKind Turning = new(
@@ -256,7 +260,9 @@ internal sealed class HuntMode
             }
         }
 
-        return new Outcome(hitAt, turns.Turns, enemy.Body.Position, enemy is Bat ? still.Longest : 0, NeverBit: enemy is Bat && !bitten);
+        return new Outcome(
+            hitAt, turns.Turns, enemy.Body.Position, enemy is Bat ? still.Longest : 0, NeverBit: enemy is Bat && !bitten,
+            AtBay: FurnishedMode.StandsAtBay(world));
     }
 
     // A spot at floor height of the teleporter, from least to most metres from its middle, free of walls and chests and

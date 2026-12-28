@@ -28,7 +28,7 @@ Zum **Ausprobieren** die Kopie neben dem Spiel ändern. Ein Wert, der **bleiben*
   "boons":  { "offered": 3, "staminaRegen": 0.05, "health": 5, "damage": 0.05, "experience": 0.025 },
   "drops":  { "ghoulChance": 0.3, "batChance": 0.15, "consecratedAmmoShare": 0.3 },   // 0 = nie, 1 = immer
   "silver": { "ghoulChance": 0.5, "batChance": 0.5, "ghoulMin": 1, "ghoulMax": 3, "batMin": 1, "batMax": 3, "flySpeed": 12, "collectDelay": 0.5 },   // Chance und Silber pro Kill; Flug zum Spieler im geräumten Raum (#1041)
-  "keys":   { "roomChance": 0.05, "enemyChance": 0, "cryptWardenChance": 0.6 },         // Schlüssel pro geräumtem Raum / Kill / Gruftwächter (Elite-Ghul: variants.ghoul.keyChance)
+  "keys":   { "roomChance": 0.05, "enemyChance": 0, "cryptWardenChance": 0.6, "crossbowSkeletonChance": 0.2 },         // Schlüssel pro geräumtem Raum / Kill / Gruftwächter / Armbrust-Skelett (Elite-Ghul: variants.ghoul.keyChance)
   "chests": { "treasureChestsMin": 1, "treasureChestsMax": 1, "treasure": { ... }, "secret": { ... }, "equipmentChance": { ... } },   // eine Kistenart: Stufe des Inhalts nach Ort und Schloss (#1306); kein Silber, keine Fläschchen (#1304)
   "loot": { "higherTierChance": 0.1, "itemShare": 0.7 },   // Beute-Topf: Chance auf eine Stufe höher, Anteil Gegenstand statt Waffe
   "doors":  { "normalOpenTime": 0.9, "lockedOpenTime": 1.3, "bossOpenTime": 2.2 },  // Sekunden, bis eine Tür ganz aufgeschwungen ist
@@ -349,6 +349,42 @@ Seit #1514 umkreist der Bot `fight` sein Ziel, weicht angesagten Angriffen und G
 
 **Beim Deuten:** Der Bot reagiert ohne Verzögerung und kennt Reichweiten und Zeiten genau. Seine Siegquote ist damit keine untere Schranke mehr für das, was ein Mensch schafft; sie zeigt, was mit sauberem Ausweichen möglich ist. Er hält Ghule auch dadurch auf Abstand, dass er schneller ist als sie (6 gegen 5 m/s).
 
+### Zwischenschritt – 28.12.2026 (#1595, Boon „Impact“, vorläufig)
+
+**Anlass:** Ein Boon erhöht die Chance, dass ein Nahkampftreffer taumeln lässt. Ohne Boon ist die Chance der Ladestand des Schlags (#1086); jede Wahl legt einen festen Anteil darauf, höchstens 100 %. Konter, Schonzeiten und Schusswaffen bleiben, wie sie sind. Urteil des Menschen zur ersten Fassung mit 10 Punkten je Wahl: „Stagger als boon ist cool, aber 10 % ist viel zu viel. - 10 Pickups und man staggert alles.“
+
+| Wert (neu) | Stand | Bedeutung |
+|---|---|---|
+| `boons.stagger` | 0,03 | je Wahl 3 Punkte mehr Taumel-Chance, nach zehn Wahlen **30 %** |
+
+**Messung** (`dotnet run tools/stagger-uptime.cs -- --boons 0,1,3,5,10 --charges 0,1 --minutes 30`): pausenlose Schläge gegen einen stehenden, unsterblichen Gegner ohne Rückstoß, 30 Minuten je Zelle. Je Zelle **Anteil der Treffer, die taumeln lassen / Anteil der Zeit im Taumeln**, als Spanne über Silberklinge, Keule, Jagdaxt und Peitsche. Spalten: Wahlen (Aufschlag auf die Chance).
+
+| Gegner, Schlag | 0 (+0 %) | 1 (+3 %) | 3 (+9 %) | 5 (+15 %) | 10 (+30 %) |
+|---|---|---|---|---|---|
+| Ghul, leicht | 0 % / 0 % | 2,4–2,7 % / 0,9–2,1 % | 6,7–7,5 % / 2,6–5,8 % | 9,3–12 % / 3,9–9 % | 14–19 % / 6,4–15 % |
+| Ghul, voll | 49–100 % / 9–27 % | 50–100 % / 9–27 % | 50–100 % / 9–27 % | 50–100 % / 9–27 % | 50–100 % / 9–27 % |
+| Schwerer Gegner (dicker Ghul), leicht | 0 % / 0 % | 2,4–2,7 % / 0,9–2,1 % | 6,7–7,5 % / 2,6–5,8 % | 9,3–12 % / 3,9–9 % | 14–19 % / 6,4–15 % |
+| Schwerer Gegner (dicker Ghul), voll | 50–100 % / 10–27 % | 50–100 % / 10–27 % | 50–100 % / 10–27 % | 50–100 % / 10–27 % | 50–100 % / 10–27 % |
+| Gorm, leicht | 0 % / 0 % | 2,1–2,2 % / 0,5–0,9 % | 4,6–5,6 % / 1,2–1,9 % | 5,7–7,6 % / 1,7–2,4 % | 7,1–11 % / 2,4–3 % |
+| Gorm, voll | 25–33 % / 2,9–3,5 % | 25–33 % / 2,9–3,5 % | 25–33 % / 2,9–3,5 % | 25–33 % / 2,9–3,5 % | 25–33 % / 2,9–3,5 % |
+
+- **Eine Wahl ist kaum zu merken:** Von 100 leichten Treffern lassen 2–3 taumeln.
+- **Zehn Wahlen:** 30 % Chance, gemessen aber nur 14–19 % der leichten Treffer beim Ghul und 7–11 % bei Gorm, weil Treffer in der Schonzeit nicht würfeln können.
+- **Volle Schläge** ändern sich nicht: Sie lassen schon ohne Boon sicher taumeln, sobald die Schonzeit vorbei ist.
+- **Schwerer Gegner:** Der dicke Ghul (`heavy`, wie der Gruftwächter 0,3 s Taumeln und 1,5 s Schonzeit) hat bei leichten Schlägen dieselben Zahlen wie der Ghul.
+- **Niemand wird festgehalten:** Bei leichten Schlägen liegen zwischen zwei Taumlern beim Ghul mindestens 97 Ticks (Schonzeit 90), bei Gorm mindestens 301 (Schonzeit 300). Kürzer wird es nur beim vollen Schlag durch den Konter, mit und ohne Boon.
+
+**Zum Vergleich, nur gemessen und nicht eingebaut:** erste Wahl stärker, jede weitere schwächer, nie mehr als 20 Punkte – Aufschlag `20 × (1 − 0,7^Wahlen)`, also 6 / 10,2 / 13,1 / 15,2 / 16,6 … und nach zehn Wahlen **19,4 %** (`--curve 0.06,0.2`).
+
+| Gegner, Schlag | 0 (+0 %) | 1 (+6 %) | 3 (+13,1 %) | 5 (+16,6 %) | 10 (+19,4 %) |
+|---|---|---|---|---|---|
+| Ghul, leicht | 0 % / 0 % | 4,6–5,5 % / 1,9–4,2 % | 8,6–11 % / 3,6–8,3 % | 10–12 % / 4,2–9,8 % | 11–14 % / 4,7–11 % |
+| Ghul, voll | 49–100 % / 9–27 % | 50–100 % / 9–27 % | 50–100 % / 9–27 % | 50–100 % / 9–27 % | 50–100 % / 9–27 % |
+| Schwerer Gegner (dicker Ghul), leicht | 0 % / 0 % | 4,6–5,5 % / 1,9–4,2 % | 8,6–11 % / 3,6–8,3 % | 10–12 % / 4,2–9,8 % | 11–14 % / 4,7–11 % |
+| Schwerer Gegner (dicker Ghul), voll | 50–100 % / 10–27 % | 50–100 % / 10–27 % | 50–100 % / 10–27 % | 50–100 % / 10–27 % | 50–100 % / 10–27 % |
+| Gorm, leicht | 0 % / 0 % | 3,7–4,1 % / 0,9–1,6 % | 5,4–7,2 % / 1,6–2,3 % | 5,9–8,1 % / 1,8–2,5 % | 6,3–9 % / 2–2,7 % |
+| Gorm, voll | 25–33 % / 2,9–3,5 % | 25–33 % / 2,9–3,5 % | 25–33 % / 2,9–3,5 % | 25–33 % / 2,9–3,5 % | 25–33 % / 2,9–3,5 % |
+
 ### Zwischenschritt – 27.12.2026 (#1403, Angriffe versetzt, vorläufig)
 
 **Anlass:** Urteil des Menschen: „Goule sollten nicht gleichzeitig zuschlagen, Fledermäuse nicht gleichzeitig spukken können. Es sollte grade so genug zeit zum ausweichen zwischen angriffen geben (gemessen an durchschnittlicher reaktionszeit und input lag)“. Gemessen wird deshalb zwischen den *Treffern* beim Spieler, nicht zwischen den Ansagen: Die Ansagen sind verschieden lang, und die Spucke fliegt.
@@ -395,6 +431,21 @@ Ghule und Gruftwächter erreichen einen gehenden Spieler jedes Mal nur für etwa
 
 **Kampf-Bot auf `6e8b8339`** (Messung des Testers, `fight --depth 1`, 20 Seeds): 600 von 600 Kämpfen gewonnen, auf `main` 596 von 600. Die Tabellen des Kampf-Bots weiter unten stammen von vor dem behaltenen Vorrang.
 
+**Mit Armbrust-Skeletten** (#334; S steht 8 m entfernt, dieselbe Messung mit 5 Seeds, mit behaltenem Vorrang). Es wartet, bevor es spannt, nicht danach; gerechnet wird bis zum Einschlag des Bolzens.
+
+| Gegner | Abstand aus | Abstand an | Treffer je s, aus → an | s zwischen zwei Angriffen desselben Gegners, an | Wartezeit Ghul, an | Wartezeit Fledermaus, an | Wartezeit Skelett, an |
+|---|---|---|---|---|---|---|---|
+| S | 2,98 / 2,98 / 0 % | 2,98 / 2,98 / 0 % | 0,3 → 0,3 | 2,98 / 2,98 | – | – | 0,00 / 0,00 s |
+| SS | 0,00 / 1,45 / 51 % | 0,45 / 1,46 / 0 % | 0,7 → 0,7 | 2,98 / 2,98 | – | – | 0,00 / 0,00 s |
+| SSS | 0,00 / 0,96 / 68 % | 0,45 / 0,98 / 0 % | 1,0 → 1,0 | 2,98 / 2,98 | – | – | 0,00 / 0,00 s |
+| GS | 0,03 / 0,80 / 23 % | 0,45 / 1,03 / 0 % | 1,2 → 1,0 | 2,08 / 2,98 | 0,48 / 1,47 s | – | 0,00 / 0,00 s |
+| GGGS | 0,00 / 0,32 / 72 % | 0,45 / 0,53 / 0 % | 3,0 → 1,9 | 2,12 / 2,98 | 0,82 / 1,43 s | – | 0,00 / 0,00 s |
+| GGBBS | 0,00 / 0,29 / 79 % | 0,43 / 0,51 / 3 % | 3,4 → 1,9 | 2,54 / 4,18 | 1,33 / 1,98 s | 1,17 / 2,85 s | 0,00 / 0,00 s |
+| GWS | 0,00 / 0,61 / 39 % | 0,45 / 0,86 / 0 % | 1,6 → 1,2 | 2,57 / 4,68 | 0,85 / 2,12 s | – | 0,00 / 0,02 s |
+| GGGBBWS | 0,00 / 0,21 / 87 % | 0,43 / 0,51 / 2 % | 4,6 → 2,0 | 3,54 / 4,68 | 2,31 / 3,23 s | 2,85 / 4,90 s | 0,50 / 0,92 s |
+
+Das Skelett selbst wartet kaum: Bis zu seinem Einschlag vergehen mindestens 1,6 s, und so weit voraus ist fast immer Platz. Dafür warten Ghule und Fledermäuse in seiner Nähe länger. Mehrere Skelette versetzen sich beim ersten Schuss und bleiben danach versetzt.
+
 **Wie viele zugleich ausholen:** Die Regel begrenzt den Abstand der Treffer, nicht die Zahl der Ansagen. Ghule allein (Ansage 0,5 s) holen höchstens zu zweit aus, mit Gruftwächtern (Schlag 1 s, Lichtring 1,8 s) bis zu vier zugleich. Schläge und Lichtringe landen auch dann mindestens 0,45 s auseinander (15 Gruppen, je 10 Seeds zu 60 s, Spieler stehend und in Bewegung). Enger kommen nur Paare mit Spucke oder Biss einer Fledermaus, weil sich deren Flugzeit nach dem Ausholen noch ändert: beim stehenden Spieler meist wenige Hundertstel (kleinster Abstand 0,30 s), läuft er ihnen entgegen oder davon, vereinzelt bis fast gleichzeitig (0,03 s).
 
 **Wie die Ghule warten** (dieselbe Messung, zweite Tabelle; „vorher“ ist der erste Stand der Regel, bei dem ein Ghul umkehrte, sobald ihm etwas im Weg stand). Gezählt wird jeder Wechsel der Seite, auf der ein Ghul um den Spieler geht; vorher mit Seeds 1..10, nachher mit denselben.
@@ -432,6 +483,33 @@ Ein wartender Gegner geht nur los, wenn Platz für mehr als einen kleinen Schrit
 | Fernkampf, 0,25 s | 98 → 99 | 33,5 → 32,6 | 10,8 → 9,4 | 0,00 / 0,63 / 56 % | 0,20 / 0,83 / 11 % | 0,41 / 2,35 s | 0,28 / 3,60 s |
 | beide, 0 s | 100 → 100 | 18,3 → 17,8 | 1,2 → 0,8 | 0,00 / 0,62 / 54 % | 0,28 / 0,86 / 10 % | 0,27 / 2,05 s | 0,19 / 1,33 s |
 | beide, 0,25 s | 100 → 100 | 16,9 → 16,8 | 23,1 → 21,4 | 0,00 / 0,67 / 57 % | 0,23 / 1,07 / 10 % | 0,28 / 2,00 s | 0,21 / 1,52 s |
+
+**Kampf-Bot mit Armbrust-Skeletten** (`BotRun fight --room all --depth 1 --seeds 1..20 --reaction 0,0.25 --parallel 2`, 100 Kämpfe je Zeile). „Aus“ heißt hier: Ghul, Fledermaus und Gruftwächter halten sich an die Regel, das Skelett noch nicht. Die Tabelle stammt wie die beiden davor von vor dem behaltenen Vorrang (`0cc9dc04`).
+
+| Waffe, Reaktion | Siege | Zeit in s | Schaden | Abstand an | Wartezeit Ghul (an) | Wartezeit Fledermaus (an) | Skelett nach der Pause bis zum Spannen (an) | Bolzen angesagt/getroffen |
+|---|---|---|---|---|---|---|---|---|
+| Nahkampf, 0 s | 100 → 100 | 21,9 → 21,8 | 1,8 → 1,6 | 0,28 / 1,14 / 9 % | 0,24 / 1,90 s | 0,22 / 1,50 s | 0,79 / 3,42 s | 118/1 → 114/0 |
+| Nahkampf, 0,25 s | 100 → 100 | 19,3 → 19,5 | 20,3 → 19,9 | 0,27 / 1,19 / 9 % | 0,27 / 2,35 s | 0,23 / 1,62 s | 0,98 / 3,08 s | 109/2 → 101/4 |
+| Fernkampf, 0 s | 100 → 100 | 33,1 → 33,3 | 5,3 → 4,1 | 0,15 / 1,06 / 9 % | 0,35 / 2,18 s | 0,28 / 2,62 s | 0,67 / 6,08 s | 214/8 → 181/3 |
+| Fernkampf, 0,25 s | 100 → 100 | 33,3 → 33,2 | 9,7 → 9,1 | 0,25 / 1,03 / 9 % | 0,35 / 2,08 s | 0,31 / 2,48 s | 0,79 / 5,27 s | 240/4 → 198/9 |
+| beide, 0 s | 100 → 100 | 18,7 → 18,4 | 1,0 → 0,6 | 0,20 / 0,97 / 12 % | 0,25 / 1,53 s | 0,25 / 2,37 s | 0,97 / 2,95 s | 115/1 → 103/1 |
+| beide, 0,25 s | 100 → 100 | 17,5 → 17,6 | 23,8 → 22,2 | 0,27 / 1,10 / 11 % | 0,26 / 1,63 s | 0,24 / 2,07 s | 0,97 / 3,78 s | 116/2 → 106/2 |
+
+Den Abstand „aus“ nennt die Tabelle nicht: Die Messung zählte die Bolzen dort noch nicht mit. In der Spalte des Skeletts steckt auch, was es ohne Sicht oder auf dem Weg zu einem freien Platz verbringt; das eigentliche Warten steht in der Tabelle davor.
+
+**Mit Skelett, der Spieler geht umher** (`tools/attack-spacing.cs -- --walk --seeds 10`, eine halbe Sekunde je Seite, mit behaltenem Vorrang; Mittel / Höchstwert in s, Regel an). Die zweite und dritte Spalte zählen die Gegner am Boden ohne Fledermäuse.
+
+| Gegner | zwischen zwei Angriffen desselben Gegners | dieselbe Gruppe ohne Skelett | Wartezeit Skelett |
+|---|---|---|---|
+| GGGS | 2,32 / 5,38 | 1,79 / 2,10 | 0,01 / 0,18 |
+| GGBBS | 2,75 / 5,52 | 2,22 / 4,70 | 0,02 / 0,53 |
+| GGGBBWS | 4,23 / 12,12 | 3,64 / 11,28 | 0,86 / 2,60 |
+
+Ein Skelett verlängert die Pausen der anderen also etwas, wartet selbst aber höchstens 2,6 s. Sein Bolzen kommt bei einem gehenden Spieler nicht immer zur berechneten Zeit an: Bei GGBBS liegen 16 % der Einschläge enger als 0,45 s (ohne Skelett 9 %), bei GGGBBWS 11 % (ohne 13 %).
+
+**Vorrang zwischen Skelett und Gruftwächter:** Beide fragen dieselbe Regel. Wer länger nicht angegriffen hat, geht vor; bei Gleichstand der Gruftwächter. Beim Verteilen der Plätze im Raum kommt er immer zuerst.
+
+**Bots mit Skeletten und behaltenem Vorrang:** `fight --seeds 1..3` gewinnt 15 von 15 Läufen, `hunt --seeds 1..60` hat 0 Befunde.
 
 - **Warum bleiben einzelne Abstände unter 0,45 s?** Ein begonnener Angriff wird nicht verlängert oder angehalten. Läuft der Spieler, während eine Fledermaus zum Speien leuchtet, kommt die Spucke früher oder später an als beim Beginn berechnet (gemessen in Ebene 1: meist bis 0,1 s, höchstens 0,25 s). Beim stehenden Spieler sind es höchstens 0,07 s.
 - **Schwere Kämpfe:** Auf einen Spieler kommen jetzt höchstens etwa 2,2 Treffer je Sekunde, egal wie viele Gegner da sind. Große Gruppen machen damit weniger Druck als bisher; für den Bot, der fast allem ausweicht, ändert sich kaum etwas.
@@ -2018,3 +2096,43 @@ Gorm bleibt ohne Boons genau gleich (vorher ×1,5 auf seinem Kopf, jetzt ×1,5 �
 | Armbrust | 1278 s → 1276 s (−0,2 %) | 150 → 150 | 22 → 22 |
 
 Nahkampf macht nie kritischen Schaden; seine Abweichung (bis 2,5 %) kommt aus der anderen Boon-Auswahl (fünf statt vier im Vorrat, der Bot nimmt das erste Angebot). Darüber liegt nur die Pistole (+4,2 %), bei 6 Läufen ein schwacher Hinweis. Raumzahl und Siegquote unterscheiden die Stände nicht. Das Gewehr hat der Tester dafür in Wegwerf-Kopien ergänzt; seither wählt man es mit `--weapon rifle` (nicht in `all`).
+
+## Armbrust-Skelett (#334, vorläufig)
+
+Neuer Fernkämpfer, seit dem Urteil vom 2026-12-25 („Hat in dem video sehr wenig hp. es sollte elite sein.“) ein Elite. Alle Werte stehen unter `crossbowSkeleton` und sind Startwerte bis zum Spieltest; Tests rechnen mit `Balance.Default`.
+
+| Wert | Standard | Bedeutung |
+|---|---|---|
+| `maxHealth` | 200 | Leben (vorher 70; Ghul 100, Elite-Ghul 250): sechs Pistolenkugeln statt zwei |
+| `evadeRange`, `evadeEndRange` | 5, 7 | näher als 5 m weicht es aus, bis alle Spieler 7 m weit weg sind; dazwischen greift es nicht an |
+| `evadeSpeed` | 3,6 | m/s auf der Flucht (Spieler: 6): Wer ihm nachläuft, holt es ein |
+| `approachRange`, `standRange` | 12, 9 | weiter weg als 12 m geht es heran, bis 9 m |
+| `windUpTime` | 1 | Ansage in Sekunden, immer gleich lang |
+| `recoverTime`, `pauseTime` | 0,83, 1,15 | nach dem Schuss: etwa alle 3 s ein Bolzen |
+| `boltSpeed`, `boltDamage` | 12, 20 | langsamer Bolzen: aus 8 m bleiben gut 0,6 s zum Ausweichen |
+| `knockbackFactor` | 1 | schwer: höchstens ein Viertel (`weight.heavyKnockbackMax`), und nur beim Konter; die Peitsche zieht es immer heran |
+
+Auftreten (`difficulty`): `crossbowSkeletonFromShare` 0,4 (ab den mittleren Kampfräumen), `crossbowSkeletonWeight` 0,18 neben Ghul und Fledermaus, `maxCrossbowSkeletonsPerRoom` 1, `crossbowSkeletonCost` 4. Beute: `drops.crossbowSkeletonChance` 0,25 (nur Verbrauchsgüter), `keys.crossbowSkeletonChance` 0,2 wie beim Elite-Ghul (`variants.ghoul.keyChance`), kein Silber. Erfahrung: `experience.crossbowSkeleton` 45 (zwischen Ghul 30 und Gruftwächter).
+
+Warum seltener als zuvor: Mit 200 Leben wären zehn Schützen je Level mehr Elite als alles andere. Mit Gewicht 0,18 und höchstens einem je Raum sind es rund sechs, etwa so viele wie Elite-Ghule, und das Leben aller Gegner bleibt wie ohne Skelette. Balance-Bericht über 500 Level (Mittelwerte; „ohne“ = `crossbowSkeletonWeight` 0, „vorher“ = 70 Leben, Gewicht 0,25, höchstens zwei je Raum, 35 Erfahrung, kein Schlüssel):
+
+| Je Level | ohne | vorher | jetzt |
+|---|---|---|---|
+| Armbrust-Skelette | 0 | 9,98 | 5,84 |
+| Elite-Ghule (erwartet) | 8,87 | 6,47 | 7,38 |
+| Gegner zusammen | 96,0 | 88,1 | 91,2 |
+| Leben aller Gegner mit Gorm | 13 125 | 11 914 | 13 125 |
+| Erfahrung | 2 646 | 2 499 | 2 609 |
+| erreichte Stufe | 9,25 | 8,78 | 9,13 |
+| Silber von Gegnern (erwartet) | 96,0 | 78,2 | 85,4 |
+| Schlüssel (erwartet), bei 2,48 Schlössern | 2,47 | 1,99 | 3,34 |
+| Blutfläschchen von Gegnern (erwartet) | 7,41 | 7,77 | 7,59 |
+| Kampfzeit mit der Klinge (min) | 2,19 | 1,99 | 2,19 |
+
+Diese Tabelle ist vor der neuen Verteilung der Gruftwächter (#1518) gemessen und zählt sie nicht mit.
+
+**Zusammen mit dem Gruftwächter (#1518), 3 000 Seeds:** Er bekommt Platz und Punkte vor allen anderen. Jede Ebene behält ein bis zwei Gruftwächter (4 067 insgesamt, mit und ohne Skelette gleich viele). In allen 4 067 Räumen mit Gruftwächter dürfte auch ein Skelett stehen; in 2 498 davon stehen beide. In 893 Räumen (828 Ebenen) steht seinetwegen kein Skelett, das ohne ihn dort stünde. Je Ebene sind es 5,70 statt 5,97 Skelette.
+
+Spürbar mehr werden nur die Schlüssel (+0,9 je Level gegenüber einem Level ohne Skelette). Sind das im Spieltest zu viele, ist `keys.crossbowSkeletonChance` die Stellschraube.
+
+Zu prüfen im Spieltest: In einem kleinen Raum steht es oft mit dem Rücken zur Wand und schießt nicht, solange ein Spieler näher als 7 m ist. Das folgt aus der Regel „in dieser Zeit greift es nicht an“; ist es zu harmlos, sind `evadeRange` und `evadeEndRange` die Stellschrauben.

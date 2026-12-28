@@ -62,6 +62,10 @@ dotnet run --project src/SilverAndAsh.Game -- --bench ghoul-4m --hidden
 | `room-antechamber` | den Vorraum vom Eingang aus: seitlich die Bosstür, in der fernen Ecke der Boss-Tor-Teleporter (Issue #565) |
 | `room-boss` | den Bossraum aus 12 m, Gorm im Blick |
 | `height-35`, `height-45`, `height-60`, `height-80`, `height-stairs-80` | eine offene Holztür zwischen zwei Deckenhöhen (vor / hinter der Tür: 3,5/8, 4,5/6, 6/4,5, 8/3,5 m) und die Wendeltreppe in einem Bossraum von 8 m (Issue #1405) |
+| `earth-room`, `earth-room-corner`, `earth-room-yoke`, `earth-room-gap`, `earth-room-10m`, `earth-room-back` | den Geheimraum aus Erde mit aufgebrochener Wand, aus den Blicken der angenommenen Probe #1402: aus dem Durchbruch, aus der Ecke daneben, ein Joch von nahem, der Übergang von Stein zu Erde von außen, aus 10 m und zurück zum Durchbruch (Issue #1416) |
+| `earth-room-wall` | die rissige Wand von der Erdseite, noch ganz (Issue #1416) |
+| `earth-room-breach-a` bis `earth-room-breach-d`, `earth-room-breach-mirrored` | der Durchbruch von außen in jedem der vier Wandmuster und vor einem gespiegelten Raum: Laufen die Steine der Wand ohne Naht in die Bruchkante? (Issue #1416) |
+| `earth-room-around`, `earth-room-corner-around` | dieselben zwei Blicke mit der Vergleichsfassung der Erde: einmal rund um den Raum, Kacheln 6,4 m breit; im Spiel gilt die Fassung mit 8 m |
 | `ghoul-4m`, `ghoul-10m`, `bat-4m`, `bat-10m` | einen Ghul bzw. eine Fledermaus in einer leeren Halle aus 4 m bzw. 10 m |
 | `ghoul-windup` | einen Ghul beim Ausholen (Hälfte der Ausholzeit) |
 | `ghoul-marked-4m`, `ghoul-marked-late` | einen markierten Ghul aus 4 m: gleich nach dem Markieren (Ring aus Schrägstreifen und „6.0s“ über dem Kopf) bzw. mit noch 0,4 s Markierung, während er näher kommt (Issue #506) |
@@ -263,6 +267,8 @@ powershell -ExecutionPolicy Bypass -File tools\clip.ps1 tmp\clips\lauf-2\blade-q
 | Bewegungs-Szene | Zeigt |
 |---|---|
 | `blade-charge` | die Silberklinge gedrückt gehalten, bis sie voll aufgeladen ist, eine Weile zitternd, dann losgelassen: der volle Schwung und zurück in Ruhe |
+| `earth-room-enter` | von außen durch die aufgebrochene Wand in den Geheimraum aus Erde gehen und sich umsehen (Issue #1416) |
+| `earth-room-break` | die rissige Wand vor dem Geheimraum aus Erde mit einem aufgeladenen Schlag einschlagen, hindurchgehen und sich umsehen (Issue #1416) |
 | `blade-quick` | ein schneller Klingenhieb (ein Tick gedrückt), der Schwung und zurück in Ruhe |
 | `pistol-shot` | ein Pistolenschuss: Hochreißen, Hahn, Mündungsfeuer, die Pistole kommt zur Ruhe |
 | `pistol-reload` | Nachladen (R) mit einem verbrauchten Schuss, von der Taste bis zum vollen Magazin |
@@ -279,6 +285,7 @@ powershell -ExecutionPolicy Bypass -File tools\clip.ps1 tmp\clips\lauf-2\blade-q
 | `rest-world`, `rest-blade-pistol`, `rest-club`, `rest-axe`, `rest-whip`, `rest-rifle`, `rest-blunderbuss`, `rest-crossbow`, `rest-knives` | Messbilder für die Waffenhaltung (Issue #1067): dieselbe leere Halle nach 30 Ticks, `rest-world` ohne Hände und Waffen, die übrigen mit je einer Waffe in Ruhe (Nahkampf links, Fernkampf rechts; `rest-blade-pistol` mit den Standardwaffen). `python tools/waffenhaltung_pruefen.py --ordner <Ordner mit den 13 Fotos>` misst daran die Regeln aus der Art-Bible und vergleicht die Lage jedes Ärmels im Bild mit der Armnorm (`docs/design/armnorm.json`, #1661). Gemessen werden nur die Bilder ohne `-screen` (854 × 480, ohne HUD); der Check weist andere Größen mit Exit-Code 2 ab. Die 13 Fotos (neun Messbilder, vier Referenzbilder) liegen flach in einem Ordner (`<szene>.png`), nicht je Szene in einem Unterordner |
 | `rest-sleeve-blade`, `rest-sleeve-club`, `rest-sleeve-axe`, `rest-sleeve-whip` | Referenzbilder zu den Messbildern (Issue #1077): dieselbe Halle, Hand und Lage wie `rest-blade-pistol`, `rest-club`, `rest-axe`, `rest-whip`, aber ohne die Nahkampfwaffe (nur Ärmel und Pistole; `PhotoSetup.HidesMeleeWeapon`). Der Check schneidet damit jede Nahkampfwaffe aus dem Bild, ohne das Foto einer anderen Waffe zu brauchen. Gehören mit in den Ordner (zusammen 13 Fotos) |
 | `lights-torches`, `lights-candles`, `lights-chests`, `lights-wall-lit`, `lights-wall-dark`, `lights-crowd` | Testräume für feste Lichtquellen (Issue #1409): Fackeln, Kerzenständer und Kistenplatz; dieselbe Fackel neben einer Wand von der hellen und von der dunklen Seite; 60 Lichter in einem Raum (Messszene für `--bench`). Nur das Licht, die Modelle kommen mit #855, #1446 und #1542 |
+| `candles-3m`, `candles-1m`, `candles-wall-lit`, `candles-wall-dark`, `candles-wall-empty`, `candles-crowd` | die brennenden Kerzenständer (Issue #1446): im T-Gang aus 3 m und aus 1,2 m, an einer Wand von der Seite des Ständers und von der anderen (mit und ohne Ständer, zum Vergleich der Pixel) und zwölf Ständer in einem Raum |
 | `rifle-reload` | Gewehr geschossen und nachgeladen (R), vom Schlüssel bis zum vollen Magazin: Mündung senken, Kammer auf, vier Patronen, Kammer zu, spannen (#926) |
 | `blunderbuss-reload` | dasselbe mit der Donnerbüchse: Mündung heben, Ladestock mit zwei Stößen, Hahn spannen (#926) |
 | `rifle-shot` | ein Schuss mit dem Gewehr: Rückstoß (12 Ticks), Mündungsblitz, Rauch und Licht, dann wieder in Ruhe (#878) |
@@ -302,7 +309,11 @@ powershell -ExecutionPolicy Bypass -File tools\clip.ps1 tmp\clips\lauf-2\blade-q
 | `ghoul-marked-3s`, `ghoul-leech-1s` | ein Ghul aus 8 m, markiert (hier nur 3 s, kürzer als im Spiel: die ganze Markierung und drei Ticks danach), bzw. aus 4 m mit Leech (1,5 s und drei Ticks danach): die Streifen des Rings wandern, Perlen und Tropfen laufen; mit dem letzten Tick sind Ring und Tönung weg (Issue #890) |
 | `bat-spit-5m`, `bat-spit-8m` | eine Fledermaus aus 5 m bzw. 8 m, die an ihrem Platz gehalten wird: die Ankündigung des Speiens mit dem Umhang, das Aufreißen beim Schuss und der Weg zurück in den Flügelschlag, jeden Tick ein Bild (Echtzeit mit `tools\clip.ps1 … -Fps 60`); das Geschoss fliegt auf den Spieler zu (Issue #1482) |
 | `ghouls-wait-open`, `ghouls-wait-corner` | fünf Ghule im offenen Feld bzw. vier um einen Spieler in der Ecke, 18 s: Sie schlagen nacheinander zu, und wer wartet, schleicht um den Spieler oder steht, wenn kein Platz ist (Issue #1403) |
+| `candles-walk`, `candles-strike`, `candles-crowd-walk` | am Kerzenständer des T-Gangs vorbeigehen und ihn dabei ansehen; zwei Hiebe der Klinge auf ihn (Eisen bricht nicht, er brennt weiter); zwischen zwölf Ständern gehen, ohne dass ein Licht springt (Issue #1446) |
 | `crypt-warden-death`, `-side`, `-far`, `-wall`, `-column`, `-blow`, `-ring` | der Tod des Gruftwächters (ein Lebenspunkt, Schuss nach einer halben Sekunde): vorn, von der Seite, aus 8 m, an der Wand, an der Säule, mitten im Ausholen und während der Ansage des Lichtrings; sein Silber wird hier nicht angezogen, damit die Beute liegen bleibt. Blickwinkel wie die Filme der Probe #1264 (Issue #1546) |
+| `dungeon-ball-and-chain-past` | Der Spieler läuft durch die Kugel der Kerkerkette, schlägt mit der Klinge an der Hängekette vorbei und läuft auch durch sie hindurch (Issue #1475) |
+| `dungeon-ball-through-and-shot` | Der Spieler läuft durch die Kugel der Kerkerkette, dreht sich um und schießt auf sie: Der Schuss endet an der Kugel (Issue #1475) |
+| `dungeon-straw-bed-struck` | Drei Hiebe mit der Klinge auf das Strohbett, das ganz bleibt: für seinen Treffer-Klang (Issue #1475) |
 | `loot-shimmer-melee-turn` | Keule, Jagdaxt und Peitsche als Beute aus 3 m über eine volle Drehung, von allen Seiten zu sehen (Issue #999) |
 | `loot-shimmer-pistol-crossbow-turn` | Pistole, Donnerbüchse und Pfahl-Armbrust als Beute aus 3 m über eine volle Drehung (Issue #999) |
 | `loot-shimmer-all-weapons-turn` | alle neun Waffen als Beute in zwei Reihen über eine volle Drehung, von allen Seiten zu sehen (Issue #999) |

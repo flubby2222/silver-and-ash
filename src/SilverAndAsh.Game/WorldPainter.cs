@@ -126,6 +126,7 @@ internal sealed class WorldPainter : IDisposable
             renderedFittings = session.GameWorld.Fittings;
             roomFittingsView.Rebuild(
                 renderedFittings,
+                model => MasonryLook.FileOf(model, session.GameWorld.Surfaces, wall => levelTextures.Resolve(SurfaceKind.Wall, wall)),
                 [.. wallPillarView.Pieces(renderedFittings.Pillars, levelTextures), .. wallNicheView.Pieces(renderedFittings.Niches, levelTextures)]);
         }
     }
@@ -164,7 +165,7 @@ internal sealed class WorldPainter : IDisposable
         levelShader.SetStrikeLight(strikeAt, strikeStrength);
 
         // The fixed lights of the level (issue #1409). The level as everybody sees it: a closed door stops their light.
-        levelShader.SetRoomLights(session.GameWorld.Level, session.GameWorld.Ticks);
+        levelShader.SetRoomLights(propView.LitLevel(session.GameWorld), session.GameWorld.Ticks);
 
         // The moss, earth, soot and water on its stone (issue #1545). The level as built: a door that opens moves no moss.
         levelShader.SetSurfaceLayers(session.GameWorld.LevelAsBuilt);
@@ -189,6 +190,7 @@ internal sealed class WorldPainter : IDisposable
         wellView.Draw(session.GameWorld.Well, session.Seconds, viewCone);
         teleporterView.Draw(session.GameWorld, viewCone, levelShader, eye);
         crossbowSkeletonView.Draw(session.GameWorld.Showroom?.CrossbowSkeletons ?? [], viewCone);
+        session.Skeletons.Draw(crossbowSkeletonView, session.GameWorld, session.HealSigns, session.Tremble, viewCone, alpha);
         cryptWardenView.Draw(session.GameWorld.Showroom?.CryptWardens ?? [], viewCone);
         cryptWardenView.DrawEnemies(session.GameWorld.CryptWardens, session.WardenReactions, session.HealSigns, viewCone);
         cryptWardenView.DrawDead(session.GameWorld.CryptWardens, session.WardenReactions, session.GameWorld.Level, viewCone);
@@ -238,7 +240,7 @@ internal sealed class WorldPainter : IDisposable
 
         // The status effects on the enemies (issue #506): the shimmer here, the timers over the picture below.
         // What sits on a trembling enemy trembles with it (issue #1529).
-        var statuses = TrembleOverlays.Shift(EnemyStatusReadout.Of(session.GameWorld, session.GhoulView.GaitOf), session.Tremble.OffsetOf);
+        var statuses = TrembleOverlays.Shift(EnemyStatusReadout.Of(session.GameWorld, session.GhoulView.GaitOf, session.Skeletons.Motions.BonesOf), session.Tremble.OffsetOf);
         StatusView.DrawShimmer(statuses, session.GameWorld.Ticks, eye, levelShader);
 
         session.ProjectileView.Draw(session.GameWorld.Projectiles, alpha);
@@ -257,6 +259,7 @@ internal sealed class WorldPainter : IDisposable
         columnView.DrawDust(levelShader);
         RoarPass.Draw(session.Roar, levelShader, eye);
         session.ProjectileView.DrawTrails(levelShader, alpha);
+        FlightTrailView.Draw(levelShader, session.Skeletons.Bolts.Trails, alpha);
         session.ThrownKnifeView.DrawTrails(levelShader, alpha);
 
         // The smoke of shots stands in the world where it was left (issue #853), tested against the walls' depth, so it is

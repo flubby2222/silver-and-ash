@@ -28,6 +28,7 @@ public static class RoomFittingsParser
         ["hole"] = ReadHole,
         ["model"] = (reading, words) => ReadModel(reading, words, FittedModelKind.Stone),
         ["prop"] = (reading, words) => ReadModel(reading, words, FittedModelKind.Prop),
+        ["masonry"] = ReadMasonry,
         ["flame"] = (reading, words) => ReadModel(reading, words, FittedModelKind.Flame),
         ["light"] = ReadLight,
         ["moss"] = (reading, words) => ReadRound(reading, words, SurfaceLayerKind.Moss),
@@ -98,6 +99,11 @@ public static class RoomFittingsParser
     {
         var look = new RoomLook(
             Variant(words, SurfaceKind.Wall), Variant(words, SurfaceKind.Floor), Variant(words, SurfaceKind.Ceiling));
+        if (!reading.AllowsEarth && Enum.GetValues<SurfaceKind>().Any(kind => look.For(kind) == TextureVariant.Earth))
+        {
+            throw words.Problem("Earth lies only behind the walls of the castle: in a secret room.");
+        }
+
         if (!words.HasMore)
         {
             reading.Looks.Add(new FittedLook(look));
@@ -118,7 +124,7 @@ public static class RoomFittingsParser
     private static TextureVariant Variant(Words words, SurfaceKind kind)
     {
         var variant = words.Name<TextureVariant>($"variant of the {kind.ToString().ToLowerInvariant()}");
-        return TextureVariants.Of(kind).Contains(variant)
+        return TextureVariants.WithEarth(kind).Contains(variant)
             ? variant
             : throw words.Problem($"There is no {kind.ToString().ToLowerInvariant()} {variant}.");
     }
@@ -267,6 +273,20 @@ public static class RoomFittingsParser
         reading.Add(new FittedModel(model, position, words.Number("degrees"), kind));
     }
 
+    // The edge of a broken wall: one model for each variant of the wall it carries on.
+    private static void ReadMasonry(Reading reading, Words words)
+    {
+        var name = words.Text("model");
+        var piece = new FittedModel(name, Vector3.Zero, 0f, FittedModelKind.Stone) { FollowsMasonry = true };
+        foreach (var wall in TextureVariants.Of(SurfaceKind.Wall))
+        {
+            reading.CheckModel(words, piece.FileFor(wall));
+        }
+
+        var position = reading.Place(words);
+        reading.Add(piece with { Position = position, Degrees = words.Number("degrees") });
+    }
+
     private static void ReadLight(Reading reading, Words words)
     {
         var kind = words.Name<RoomLightKind>("light");
@@ -308,6 +328,9 @@ public static class RoomFittingsParser
         private readonly HashSet<(int X, int Z, RoomSide Side)> _usedWalls = [];
 
         public RoomTemplate Template => template;
+
+        // Only what lies behind the walls was dug out of the earth.
+        public bool AllowsEarth => template.Kind == RoomKind.Secret;
 
         public List<FittedLook> Looks { get; } = [];
 
@@ -351,6 +374,7 @@ public static class RoomFittingsParser
                 Looks = Looks,
                 Groups = [.. Groups.Select(group => group with { Pieces = [.. group.Pieces.Select(WithBody)] })],
                 Gate = Gate,
+                Plan = RoomPlan.Of(template.Width, template.Depth),
             };
         }
 
@@ -384,7 +408,16 @@ public static class RoomFittingsParser
         public string Model(Words words)
         {
             var model = words.Text("model");
-            return modelExists(model) ? model : throw words.Problem($"There is no model assets/models/{model}.glb.");
+            CheckModel(words, model);
+            return model;
+        }
+
+        public void CheckModel(Words words, string model)
+        {
+            if (!modelExists(model))
+            {
+                throw words.Problem($"There is no model assets/models/{model}.glb.");
+            }
         }
 
         // An open cell and the side its wall is on.

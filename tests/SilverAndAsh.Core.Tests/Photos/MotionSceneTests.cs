@@ -106,11 +106,13 @@ public class MotionSceneTests
             "gorm-death", "gorm-death-front", "gorm-death-hammer", // issue #1530
             "gorm-slam", "gorm-slam-far", "gorm-slam-far-b", "gorm-slam-far-c", "stairs-rising", "column-breaking",
             "knives-ricochet", // issue #822
+            "crossbow-skeleton-fight",
             "loot-shimmer-near", "loot-shimmer-far", "loot-shimmer-melee-turn", "loot-shimmer-pistol-crossbow-turn", "loot-shimmer-all-weapons-turn", "chest-reveal-common-clip", "chest-reveal-vampiric-clip", "chest-first-find-clip", "chest-first-find-weapon-clip",
             "knives-throw-8m", "knives-ricochet-across", "knives-throw-2m", "knives-ricochet-near", // issue #831
             "weapon-pictures-hud-turn", "weapon-pictures-inventory-turn", // issue #838
             "knives-throw-running-ghoul", // issue #842
             "knives-hand", "knives-early-reload", // issue #1459
+            "knives-broken-off-reload", // issue #1751
             "ghoul-burn-2s", "gorm-burn-2s", // issue #889
             "ghoul-marked-3s", "ghoul-leech-1s", // issue #890
             "bat-spit-5m", "bat-spit-8m", // issue #1482
@@ -120,6 +122,7 @@ public class MotionSceneTests
             "counter-star-far", "counter-star-far-dark",
             "counter-blade", "counter-axe", "counter-club", "counter-whip", "counter-blade-strong-ghoul", "counter-kill-axe", "counter-kill-blade", "counter-kill-whip", "counter-kill-bat",
             "counter-eyes-2m", "counter-eyes-4m", "counter-eyes-8m", "counter-eyes-strong-ghoul", "counter-eyes-warden", "counter-eyes-bat", // issue #1087
+            "counter-eyes-crossbow-skeleton", "counter-whip-crossbow-skeleton", // issue #334
             "ghouls-wait-open", "ghouls-wait-corner", // issue #1403
             "feedback-kills", // issue #1015
             "feedback-combo-bright", "feedback-combo-dark", // issue #1017
@@ -127,9 +130,78 @@ public class MotionSceneTests
             "effect-inventory-moves", "effect-hud-moves", "effect-hud-2-moves", // issue #1580
             "damage-numbers-body", "damage-numbers-head", "damage-numbers-crit", "damage-numbers-blunderbuss",
             "damage-numbers-burn", "damage-numbers-gorm", // issue #343
+            "candles-walk", "candles-strike", "candles-crowd-walk", // issue #1446
+            "earth-room-enter", "earth-room-break", // issue #1416
+            "dungeon-ball-and-chain-past", "dungeon-ball-through-and-shot", "dungeon-straw-bed-struck", // issue #1475
         ];
 
         Assert.Equal(wanted.Order(), MotionScenes.All.Select(scene => scene.Name).Order());
+    }
+
+    [Fact]
+    public void The_dungeon_clip_goes_through_the_ball_and_swings_and_walks_through_the_chain()
+    {
+        // Issue #1475: the clip shows both pieces that let a player past, and a blow at the chain that hits nothing.
+        var setup = Scene("dungeon-ball-and-chain-past").Build(Studio());
+        var world = setup.World;
+        var chain = world.Level.Props.Single(prop => prop.Kind == PropLibrary.HangingChain);
+        var ball = world.Level.Props.Single(prop => prop.Kind == PropLibrary.BallAndChain);
+        var (way, blowFrom) = (new List<Vector3>(), (float?)null);
+
+        setup.Film(2, _ => { }, afterTick: () =>
+        {
+            way.Add(world.Player.Position);
+            if (world.Events.OfType<MeleeSwung>().Any())
+            {
+                blowFrom = world.Player.Position.Z - chain.Centre.Y;
+            }
+        });
+
+        // Through the middle of the ball, on the floor all the way: nobody steps onto it (rule of issue #1475).
+        Assert.All(way, feet => Assert.Equal(0f, feet.Y, 0.001f));
+        Assert.Contains(way, feet => Vector2.Distance(new Vector2(feet.X, feet.Z), ball.Centre) < 0.05f);
+        Assert.NotNull(blowFrom);
+        Assert.InRange(blowFrom.Value, 0.3f, world.Balance.Blade.Range);
+        Assert.True(world.Player.Position.Z < chain.Centre.Y - 1f, $"The player ends at {world.Player.Position}.");
+    }
+
+    [Fact]
+    public void The_clip_of_the_straw_bed_strikes_it_three_times_and_leaves_it_whole()
+    {
+        // Issue #1475: every blow meets the bed, else the film would let one hear less than it promises.
+        var setup = Scene("dungeon-straw-bed-struck").Build(Studio());
+        var struck = new List<PropStruck>();
+
+        setup.Film(2, _ => { }, afterTick: () => struck.AddRange(setup.World.Events.OfType<PropStruck>()));
+
+        Assert.Equal(3, struck.Count);
+        Assert.All(struck, blow => Assert.Equal(PropLibrary.StrawBed, blow.Prop.Kind));
+        Assert.Equal(PropLibrary.StrawBed, setup.World.Level.Props.Single().Kind);
+    }
+
+    [Fact]
+    public void The_clip_of_the_ball_walks_through_its_middle_and_ends_the_shot_at_it()
+    {
+        // Issue #1475: one passes the middle of the ball on the floor, turns round and hits it from the other side.
+        var setup = Scene("dungeon-ball-through-and-shot").Build(Studio());
+        var world = setup.World;
+        var ball = world.Level.Props.Single();
+        var (way, impacts, shotAt) = (new List<Vector3>(), new List<BulletImpact>(), 0L);
+
+        setup.Film(2, _ => { }, afterTick: () =>
+        {
+            way.Add(world.Player.Position);
+            impacts.AddRange(world.Events.OfType<BulletImpact>());
+            shotAt = impacts.Count == 0 ? world.Ticks : shotAt;
+        });
+
+        Assert.All(way, feet => Assert.Equal(new Vector2(ball.Centre.X, 0f), new Vector2(feet.X, feet.Y)));
+        Assert.True(way[0].Z > ball.Centre.Y + 2f && way[^1].Z < ball.Centre.Y - 2f, $"From {way[0]} to {way[^1]}.");
+        var impact = Assert.Single(impacts);
+        Assert.Equal(ball.Kind.Body.HalfSize.X, Vector2.Distance(new Vector2(impact.Point.X, impact.Point.Z), ball.Centre), 0.02f);
+        Assert.InRange(impact.Point.Y, 0.01f, ball.Top);
+        Assert.True(impact.Point.Z < ball.Centre.Y, $"The shot ends at {impact.Point}, not at the side of the player.");
+        Assert.True(world.Ticks - shotAt >= SimulationClock.TicksPerSecond / 2, "The clip ends before one sees the impact.");
     }
 
     [Theory]
@@ -390,6 +462,23 @@ public class MotionSceneTests
         Assert.All(ticks.Zip(ticks.Skip(1)), pair => Assert.Equal(scene.FrameEvery, pair.Second - pair.First));
         Assert.Equal(setup.Ticks - (setup.Ticks % scene.FrameEvery), ticks[^1]);
         Assert.False(setup.World.Player.IsDead);
+    }
+
+    // Issue #334: the film to show has to have everything in it, in this order - and the player steps out of the way.
+    [Fact]
+    public void The_fight_with_the_crossbow_skeleton_shows_announcement_shot_flight_hits_and_death()
+    {
+        var setup = Scene("crossbow-skeleton-fight").Build(Studio());
+        var seen = new List<string>();
+
+        setup.Film(2, _ => { }, () => seen.AddRange(setup.World.Events.Select(e => e.GetType().Name)));
+
+        string[] wanted =
+        [
+            nameof(CrossbowSkeletonWindUp), nameof(CrossbowSkeletonShot), nameof(CrossbowSkeletonBrokeOff), nameof(CrossbowSkeletonHit), nameof(CrossbowSkeletonDied),
+        ];
+        Assert.Equal(wanted, seen.Where(wanted.Contains).Distinct());
+        Assert.DoesNotContain(nameof(ProjectileHitPlayer), seen);
     }
 
     [Fact]

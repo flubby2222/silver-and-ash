@@ -176,6 +176,8 @@ public class TeleporterBodyTests
                 Assert.True(after.ContainsKey(cell), $"seed {seed}: cell {cell} is only reached over a teleporter"));
             Assert.All(open.GhoulPositions, ghoul => Assert.False(
                 InAMirror(mirrored, ghoul, BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height), $"seed {seed}: a ghoul starts in a mirror"));
+            Assert.All(open.SkeletonPositions, skeleton => Assert.False(
+                InAMirror(mirrored, skeleton, BodySizes.CrossbowSkeleton.Radius, BodySizes.CrossbowSkeleton.Height), $"seed {seed}: a skeleton starts in a mirror"));
         }
     }
 
@@ -258,6 +260,25 @@ public class TeleporterBodyTests
             : Middle;
         Assert.Equal(expected, enemy.Body.Position);
         Assert.False(InAMirror(world.Level, enemy.Body.Position, enemy.Body.Radius, enemy.Body.Height));
+    }
+
+    // Issue #334: the crossbow skeleton is as wide as a ghoul and fits through the open sides. On the plate it stands in no
+    // mirror, and when a player goes behind one it steps aside until its bolt gets past.
+    [Fact]
+    public void A_crossbow_skeleton_that_starts_on_the_plate_is_not_shut_in()
+    {
+        var level = LevelParser.Parse(Hall.Replace('D', '.')).WithEnemies([], [], skeletonCells: [(4, 4)]);
+
+        var world = World(level, South);
+        var skeleton = world.CrossbowSkeletons.Single();
+        Assert.False(InAMirror(world.Level, skeleton.Position, skeleton.Body.Radius, skeleton.Body.Height));
+
+        world.Player.PlaceAt(Middle + new Vector3(0f, 0f, 7f));
+        Run(world, PlayerInput.None, 5);
+        Assert.NotEqual(CrossbowSkeletonState.Lurking, skeleton.State);     // it has seen him
+        world.Player.PlaceAt(Middle - new Vector3(0f, 0f, 7f));
+
+        Assert.Contains(Run(world, PlayerInput.None, 5 * Second), e => e is ProjectileHitPlayer);
     }
 
     // Issue #1611, review of PR #1626: nobody is safe by a teleporter. On the plate, beside it, in front of a mirror and

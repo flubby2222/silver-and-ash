@@ -8,10 +8,10 @@ Stand der Prüfung: 2026-12-14, `main` bei `fe75387f`; Hit-Stop und Kamerawackel
 
 | Zustand | Im Spiel? | Auslöser | Wirkt auf |
 | --- | --- | --- | --- |
-| Stun (Betäubung) | ja | zufälliger Waffeneffekt | Ghul, Fledermaus, Gruftwächter; Gorm wird nur langsamer |
+| Stun (Betäubung) | ja | zufälliger Waffeneffekt | Ghul, Fledermaus, Armbrust-Skelett, Gruftwächter; Gorm wird nur langsamer |
 | Taumeln | ja (noch ohne Bild und Ton) | aufgeladener Nahkampfschlag, Chance = Aufladung | alle Gegner, Gorm kürzer |
-| Zurückschleudern | ja | Keule (Aufladung zählt), Konter | alle Gegner außer Gorm; schwere höchstens ein Viertel, der Gruftwächter nur beim Konter |
-| Heranziehen | ja | Peitsche | Ghul, Fledermaus, Ghul-Variante; nicht Gorm, nicht Gruftwächter (gleiche Klasse `Knockback`) |
+| Zurückschleudern | ja | Keule (Aufladung zählt), Konter | alle Gegner außer Gorm; schwere höchstens ein Viertel, Gruftwächter und Armbrust-Skelett nur beim Konter |
+| Heranziehen | ja | Peitsche | Ghul, Fledermaus, Ghul-Variante, Armbrust-Skelett; nicht Gorm, nicht Gruftwächter (gleiche Klasse `Knockback`) |
 | Spieler wird herangezogen | ja | Gorms Haken | Spieler |
 | Konter | ja (Blitz in den Augen, Einschlag und Zoom beim Treffer; noch ohne eigenen Ton) | aufgeladener Nahkampfschlag im kurzen Fenster vor dem Angriff | alle Gegner außer Gorm |
 | Wandschaden beim Schleudern | **nein, geplant** | Aufprall | zurückgeschleuderte Gegner (Plan) |
@@ -27,6 +27,7 @@ Stand der Prüfung: 2026-12-14, `main` bei `fe75387f`; Hit-Stop und Kamerawackel
 - Betäubte Gegner stehen still und greifen nicht an:
   - Ghul: ein Ausholen wird abgebrochen (`BeStunned`), der Ghul läuft danach wieder los: [Ghoul.cs](../../src/SilverAndAsh.Core/Gameplay/Ghoul.cs).
   - Fledermaus: Spucken, Kreischen und Sturzflug werden abgebrochen: [Bat.cs](../../src/SilverAndAsh.Core/Gameplay/Bat.cs).
+  - Armbrust-Skelett: Spannen und Zielen werden abgebrochen, danach beginnt es von vorn: [CrossbowSkeleton.cs](../../src/SilverAndAsh.Core/Gameplay/CrossbowSkeleton.cs).
   - Gruftwächter: ein Ausholen wird abgebrochen: [CryptWarden.cs](../../src/SilverAndAsh.Core/Gameplay/CryptWarden.cs).
 - Ob Stun auch tote Gegner, den Egel-Effekt (`Leech`) oder Immune trifft, regelt `ApplyStatus` in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs): tote Gegner und `Leech` bekommen keinen Effekt. Eine Schonzeit nach einem Stun gibt es bei keinem Gegner: Ein neuer Treffer setzt die Zeit neu (Messung je Waffe in [docs/balancing.md](../balancing.md), Schonzeit: Issue #1088).
 - Darstellung: drei Funken in Plus-Form über dem Gegner ([StunLook.cs](../../src/SilverAndAsh.Core/Presentation/StunLook.cs), gezeichnet in [StatusView.cs](../../src/SilverAndAsh.Game/Rendering/StatusView.cs)).
@@ -45,14 +46,15 @@ Kurz anhalten kann ihn nur das Taumeln.
 
 Issue #1086, alle Werte vorläufig. Regel in [Stagger.cs](../../src/SilverAndAsh.Core/Gameplay/Stagger.cs), gewürfelt in `Staggers`, begonnen in `StartStaggers` von [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs).
 
-- **Auslöser:** ein Nahkampfschlag mit Klinge, Keule, Jagdaxt oder Peitsche. Die Chance ist die Aufladung des Schlags: 0 % ohne, 100 % voll, dazwischen linear. Gewürfelt wird mit einem eigenen Zufallsstrom (`SeedStream.Stagger`), genau einmal je getroffenem, noch lebendem Gegner. Fernwaffen, Waffeneffekte und die Combo lösen kein Taumeln aus.
-- **Wirkung:** Der Gegner steht und beginnt nichts Neues, weder einen Angriff noch den Lichtring. Was er schon begonnen hat (Ausholen, Lichtring, Spucken, Kreischen und Sturzflug, Gorms Angriffe und Pausen), hält das Taumeln selbst nicht auf; einen angekündigten Angriff bricht der *Konter* ab (nächster Abschnitt). Die Fledermaus hängt still in der Luft, auch beim Steigen nach einem Sturzflug.
+- **Auslöser:** ein Nahkampfschlag mit Klinge, Keule, Jagdaxt oder Peitsche. Die Chance ist die Aufladung des Schlags: 0 % ohne, 100 % voll, dazwischen linear, plus der Boon „Impact“ (nächster Punkt). Gewürfelt wird mit einem eigenen Zufallsstrom (`SeedStream.Stagger`), genau einmal je getroffenem, noch lebendem Gegner. Fernwaffen, Waffeneffekte und die Combo lösen kein Taumeln aus.
+- **Boon „Impact“** (#1595, Wert vorläufig): Jede Wahl legt `balance:boons.stagger` (Stand: 3 Prozentpunkte, nach zehn Wahlen also 30 %) auf die Chance, additiv, höchstens 100 % (`StaggerChance` in [Player.cs](../../src/SilverAndAsh.Core/Gameplay/Player.cs), ein Wert des angreifenden Spielers). Damit können auch leichte Schläge taumeln lassen; voll aufgeladene taten es schon immer. Schonzeit und Konter bleiben, wie sie sind: Die Schwelle des Konters kennt den Boon nicht.
+- **Wirkung:** Der Gegner steht und beginnt nichts Neues, weder einen Angriff noch den Lichtring. Was er schon begonnen hat (Ausholen, Lichtring, Spucken, Kreischen und Sturzflug, Gorms Angriffe und Pausen), hält das Taumeln selbst nicht auf; einen angekündigten Angriff bricht der *Konter* ab (nächster Abschnitt). Die Fledermaus hängt still in der Luft, auch beim Steigen nach einem Sturzflug. Das Armbrust-Skelett geht und flieht nicht und fängt nicht an zu spannen; ein begonnenes Spannen läuft bis zum Schuss weiter. Kommt ihm ein Spieler zu nahe, nimmt es die Armbrust wie sonst herunter, rennt aber erst nach dem Taumeln los ([CrossbowSkeleton.cs](../../src/SilverAndAsh.Core/Gameplay/CrossbowSkeleton.cs)).
 - **Dauer und Schonzeit** je Gewichtsklasse. In der Schonzeit und während des Taumelns löst nichts ein neues aus, außer einem *Konter*; sie beginnt, wenn das Taumeln endet.
 
 | Klasse | Gegner | Dauer | Schonzeit |
 | --- | --- | --- | --- |
 | leicht (`Light`) | Ghul, Fledermaus | `balance:stagger.light.seconds` (Stand: 0.3 s) | `balance:stagger.light.graceSeconds` (Stand: 1.5 s) |
-| schwer (`Heavy`) | Ghul-Variante (der „große Ghul“), Gruftwächter | `balance:stagger.heavy.seconds` (Stand: 0.3 s) | `balance:stagger.heavy.graceSeconds` (Stand: 1.5 s) |
+| schwer (`Heavy`) | Ghul-Variante (der „große Ghul“), Armbrust-Skelett, Gruftwächter | `balance:stagger.heavy.seconds` (Stand: 0.3 s) | `balance:stagger.heavy.graceSeconds` (Stand: 1.5 s) |
 | Boss (`Boss`) | Gorm | `balance:stagger.boss.seconds` (Stand: 0.2 s) | `balance:stagger.boss.graceSeconds` (Stand: 5 s) |
 
 - **Welcher Gegner welche Klasse hat,** steht in einer Tabelle: [WeightClass.cs](../../src/SilverAndAsh.Core/Gameplay/WeightClass.cs). Ein neuer Gegner ist dort eine Zeile.
@@ -76,6 +78,7 @@ Issue #1087, alle Werte vorläufig. Was einen Schlag zum Konter macht, steht in 
 | Ghul | Ausholen | 3 m |
 | Ghul-Variante | Ausholen | 0.75 m |
 | Fledermaus | die Ankündigung des Spuckens; Kreischen und Sturzflug laufen weiter und zeigen keinen Blitz (vorläufig) | 4.5 m |
+| Armbrust-Skelett | Spannen und Zielen (`CrossbowSkeletonBrokeOff`) | 0.75 m, mit der voll aufgeladenen Keule 1.5 m |
 | Gruftwächter | Ausholen und Lichtring (`CryptWardenRingBroken`) | 0.75 m, mit der voll aufgeladenen Keule 1.5 m |
 | Gorm | nichts: Er taumelt nur, sein Angriff läuft weiter, kein Blitz | keiner |
 
@@ -88,9 +91,9 @@ Issue #1087, alle Werte vorläufig. Was einen Schlag zum Konter macht, steht in 
 
 - Klasse `Knockback` ([Knockback.cs](../../src/SilverAndAsh.Core/Gameplay/Knockback.cs)): Der Gegner gleitet vom Angreifer weg (Richtung vom Angreifer zum Gegner, `KnockBack` in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs)) und tut währenddessen nichts anderes. Ein Schub allein bricht keinen Angriff ab: Das Ausholen des Ghuls wartet währenddessen ([Ghoul.cs](../../src/SilverAndAsh.Core/Gameplay/Ghoul.cs)).
 - Die Strecke ist die der Waffe mal ein Faktor je Gegner. Von selbst schleudert nur die Keule (jede Nahkampfwaffe beim Konter, siehe oben): `balance:club.knockback` (ohne Aufladung) und `balance:club.chargedKnockback` (voll aufgeladen), Dauer `balance:club.knockbackTime`; dazwischen wird nach Aufladung linear gemischt (`KnockbackAt` in [Balance.cs](../../src/SilverAndAsh.Core/Balance.cs)). Stand: 1.5 m, 6 m, 0.25 s. Klinge und Jagdaxt haben 0 (`balance:blade.knockback`, `balance:huntersAxe.knockback`), die Peitsche schleudert nicht, sondern zieht heran.
-- Faktor je Gegner: `balance:ghoul.knockbackFactor` (Stand: 1), `balance:bat.knockbackFactor` (Stand: 1.5, die Fledermaus fliegt weiter), `balance:variants.ghoul.knockbackFactor` (Stand: 0.25, die schwere Ghul-Variante). Der Faktor der Variante wird mit dem des Ghuls malgenommen (1 mal 0.25; [Ghoul.cs](../../src/SilverAndAsh.Core/Gameplay/Ghoul.cs)); ändert sich der Ghul-Faktor, ändert sich auch der der Variante. Gruftwächter: `balance:cryptWarden.knockbackFactor` (Stand: 1), begrenzt durch die nächste Regel.
+- Faktor je Gegner: `balance:ghoul.knockbackFactor` (Stand: 1), `balance:bat.knockbackFactor` (Stand: 1.5, die Fledermaus fliegt weiter), `balance:variants.ghoul.knockbackFactor` (Stand: 0.25, die schwere Ghul-Variante), `balance:crossbowSkeleton.knockbackFactor` (Stand: 1). Der Faktor der Variante wird mit dem des Ghuls malgenommen (1 mal 0.25; [Ghoul.cs](../../src/SilverAndAsh.Core/Gameplay/Ghoul.cs)); ändert sich der Ghul-Faktor, ändert sich auch der der Variante. Gruftwächter: `balance:cryptWarden.knockbackFactor` (Stand: 1); er und das Skelett sind begrenzt durch die nächste Regel.
 - **Schwere Gegner** (`Heavy` in [WeightClass.cs](../../src/SilverAndAsh.Core/Gameplay/WeightClass.cs)) nehmen von jedem Schub höchstens den Anteil `balance:weight.heavyKnockbackMax` (Stand: 0.25), egal welchen Faktor sie selbst haben (`WeightBalance.KnockbackMax` in [Balance.cs](../../src/SilverAndAsh.Core/Balance.cs)). Ein neuer schwerer Gegner fliegt damit von selbst kurz.
-- **Gruftwächter:** Nur ein Konter bewegt ihn (vorläufig; `OnlyCountersMoveIt` in [IEnemy.cs](../../src/SilverAndAsh.Core/Gameplay/IEnemy.cs)). Ohne Konter steht er fest, auch gegen die voll aufgeladene Keule.
+- **Gruftwächter und Armbrust-Skelett:** Nur ein Konter schiebt sie (vorläufig; `OnlyCountersMoveIt` in [IEnemy.cs](../../src/SilverAndAsh.Core/Gameplay/IEnemy.cs)). Ohne Konter stehen sie fest, auch gegen die voll aufgeladene Keule. Das Skelett zieht die Peitsche trotzdem immer heran (`CanBePulled` ebenda): Es flieht und schießt aus der Ferne, das Heranziehen ist die Antwort darauf.
 - Ohne Zurückschleudern (`Knockback => null`): Gorm ([Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs)).
 - Die Spielwelt ruft es aus `StrikeWithMelee` heraus auf (`KnockBack` in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs)).
 
@@ -127,12 +130,12 @@ Erlittene Treffer wackeln viel schwächer als ausgeteilte, weil es dort besonder
 
 ### Nur Darstellung: Zittern der großen Gegner
 
-Gorm und der starke Ghul beben bei jedem Waffentreffer (`TargetHitBy`, die ganze Figur springt kurz zur Seite und klingt ab, am Anfang dazu ein kleiner Ruck nach hinten): [EnemyTremble.cs](../../src/SilverAndAsh.Core/Presentation/EnemyTremble.cs) (Issue #1529, Werte vorläufig). Position und Trefferkörper bleiben, wo sie sind. Lebensbalken, Statuszeichen, Flammen, Reif und steckende Wurfmesser auf dem Gegner wandern mit, die Frostscheibe am Boden nicht ([TrembleOverlays.cs](../../src/SilverAndAsh.Core/Presentation/TrembleOverlays.cs)). Die Werte stehen in `balance.json` unter `tremble` (Dauer in Ticks, Ausschlag zur Seite in Metern; 0 schaltet ab):
+Gorm, der starke Ghul und das Armbrust-Skelett (#334) beben bei jedem Waffentreffer (`TargetHitBy`, die ganze Figur springt kurz zur Seite und klingt ab, am Anfang dazu ein kleiner Ruck nach hinten; beim Skelett ohne den Ruck, weil es Brust und Schädel selbst zurückwirft): [EnemyTremble.cs](../../src/SilverAndAsh.Core/Presentation/EnemyTremble.cs) (Issue #1529, Werte vorläufig). Position und Trefferkörper bleiben, wo sie sind. Lebensbalken, Statuszeichen, Flammen, Reif und steckende Wurfmesser auf dem Gegner wandern mit, die Frostscheibe am Boden nicht ([TrembleOverlays.cs](../../src/SilverAndAsh.Core/Presentation/TrembleOverlays.cs)). Die Werte stehen in `balance.json` unter `tremble` (Dauer in Ticks, Ausschlag zur Seite in Metern; 0 schaltet ab):
 
-| Treffer | Dauer | starker Ghul | Gorm |
-|---|---|---|---|
-| leicht | 14 Ticks | 7 cm | 9 cm |
-| schwer (Keule, Jagdaxt, voll aufgeladen, Gewehr) | 22 Ticks | 13 cm | 17 cm |
+| Treffer | Dauer | starker Ghul | Armbrust-Skelett | Gorm |
+|---|---|---|---|---|
+| leicht | 14 Ticks | 7 cm | 7 cm | 9 cm |
+| schwer (Keule, Jagdaxt, voll aufgeladen, Gewehr) | 22 Ticks | 13 cm | 13 cm | 17 cm |
 
 - Die Pulse der Reinigenden Flamme lösen kein Zittern aus; ein brennender Gegner zittert also nicht dauernd.
 - Schnelle Treffer derselben Waffe flackern nicht: ein leichtes Zittern beginnt frühestens nach 12 Ticks neu, ein schwerer Treffer unterbricht ein leichtes sofort und läuft aus.
@@ -148,9 +151,5 @@ Quelle: Ergebnis-Kommentar des Grillings "Cluster A (Trefferzustände)", 2026-12
 - **Gegnerklassen laut Plan**: leicht (Ghul, Fledermaus): Taumeln, Stun, Zurückschleudern, Konter. Schwer (Gruftwächter, großer Ghul, Armbrust-Skelett): Taumeln, Stun, Konter, verkürztes Zurückschleudern. Boss (Gorm): Taumeln; der Stun verlangsamt ihn nur (seit #1594 im Spiel).
 - **Wandschaden und Mitreißen** (Issue #1035): fester kleiner Schaden beim Aufprall auf Wand oder Säule; trifft der Gegner einen anderen, nehmen beide Schaden, ohne Kettenreaktion.
 - **Stun bleibt** als Statuseffekt mit dem zufälligen Waffeneffekt; seit Issue #1594 dauert er 1,5 s und verlangsamt Gorm nur, statt ihn anzuhalten.
-- **Nicht aus der Combo:** Abwechselnde Treffer lösen kein Taumeln aus. Ein Boon soll die Chance erhöhen (Issue #1595).
+- **Nicht aus der Combo:** Abwechselnde Treffer lösen kein Taumeln aus. Die Chance erhöht der Boon „Impact“ (siehe Taumeln, Issue #1595).
 - **Reihenfolge laut Plan**: #1086, #1087, #1089 (Bild für das Taumeln), #1035, #1088 (Werte prüfen), danach ein Video.
-
-Ungeprüft:
-
-- Ein **Armbrust-Skelett als Gegner** gibt es im Spiel nicht. Im Code kommt es nur als Darstellung und Schaustück vor ([CrossbowSkeletonLook.cs](../../src/SilverAndAsh.Core/Presentation/CrossbowSkeletonLook.cs), [ShowroomExhibits.cs](../../src/SilverAndAsh.Core/Gameplay/ShowroomExhibits.cs)); der Gegner dazu ist Issue #334 (offen). Seine Klasse ist "schwer" (Mensch, 2026-12-14); mit #334 bekommt es seine Zeile in der Tabelle von [WeightClass.cs](../../src/SilverAndAsh.Core/Gameplay/WeightClass.cs).

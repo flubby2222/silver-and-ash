@@ -20,6 +20,7 @@ public sealed class Level
     private readonly List<(int X, int Z)> _batCells;
     private readonly List<(int X, int Z)> _bossCells;
     private readonly List<(int X, int Z)> _wardenCells;
+    private readonly List<(int X, int Z)> _skeletonCells;
 
     /// <summary>
     /// Creates a level. <paramref name="cells"/> is indexed as [x, z]. <paramref name="dummyCells"/> are the grid
@@ -29,7 +30,7 @@ public sealed class Level
         Cell[,] cells, int playerStartX, int playerStartZ,
         IEnumerable<(int X, int Z)>? dummyCells = null, IEnumerable<(int X, int Z)>? ghoulCells = null,
         IEnumerable<(int X, int Z)>? batCells = null, IEnumerable<(int X, int Z)>? bossCells = null,
-        IEnumerable<(int X, int Z)>? wardenCells = null)
+        IEnumerable<(int X, int Z)>? wardenCells = null, IEnumerable<(int X, int Z)>? skeletonCells = null)
     {
         ArgumentNullException.ThrowIfNull(cells);
         _cells = (Cell[,])cells.Clone();
@@ -47,6 +48,7 @@ public sealed class Level
         _ghoulCells = RequireWalkable(ghoulCells, "Ghouls must start on walkable cells inside the level.", nameof(ghoulCells));
         _batCells = RequireWalkable(batCells, "Bats must start above walkable cells inside the level.", nameof(batCells));
         _wardenCells = RequireWalkable(wardenCells, "Crypt wardens must start on walkable cells inside the level.", nameof(wardenCells));
+        _skeletonCells = RequireWalkable(skeletonCells, "Crossbow skeletons must start on walkable cells inside the level.", nameof(skeletonCells));
         _bossCells = RequireWalkable(bossCells, "A boss must start on a walkable cell inside the level.", nameof(bossCells));
     }
 
@@ -97,6 +99,9 @@ public sealed class Level
 
     /// <summary>World positions where the crypt wardens start (issue #335): centres of their cells, on the floor.</summary>
     public IReadOnlyList<System.Numerics.Vector3> WardenPositions => _wardenCells.Select(cell => CellCenter(cell.X, cell.Z)).ToList();
+
+    /// <summary>World positions where the crossbow skeletons start (issue #334): centres of their cells, on the floor.</summary>
+    internal IReadOnlyList<System.Numerics.Vector3> SkeletonPositions => _skeletonCells.Select(cell => CellCenter(cell.X, cell.Z)).ToList();
 
     /// <summary>World positions where bosses start (Gorm, 'T'): centres of their cells, on the floor.</summary>
     public IReadOnlyList<System.Numerics.Vector3> BossPositions => _bossCells.Select(cell => CellCenter(cell.X, cell.Z)).ToList();
@@ -175,7 +180,7 @@ public sealed class Level
             cells[x, z] = cell;
         }
 
-        return new Level(cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells)
+        return new Level(cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells, _skeletonCells)
         {
             WallCutouts = WallCutouts,
             Solids = Solids,
@@ -210,7 +215,7 @@ public sealed class Level
             throw new ArgumentException("A wall side can have at most one hole.", nameof(cutouts));
         }
 
-        return new Level(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells)
+        return new Level(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells, _skeletonCells)
         {
             WallCutouts = list,
             Solids = Solids,
@@ -278,7 +283,7 @@ public sealed class Level
             CheckPlace(solid, nameof(solids));
         }
 
-        return new Level(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells)
+        return new Level(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells, _skeletonCells)
         {
             WallCutouts = WallCutouts,
             Solids = list,
@@ -306,7 +311,7 @@ public sealed class Level
             CheckPlace(solid, parameter);
         }
 
-        return new Level(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells)
+        return new Level(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells, _skeletonCells)
         {
             WallCutouts = WallCutouts,
             Solids = [.. Solids.Where(solid => solid is not TSolid), .. list],
@@ -425,10 +430,21 @@ public sealed class Level
     /// <summary>
     /// A copy of this level with <paramref name="props"/> as its props (cells, start, figures, holes and all other solids
     /// stay). Only checks that each stands in the open; the gaps it leaves are for whoever places it: closed or wide enough
-    /// for every figure.
+    /// for every figure. The lights of props (<see cref="Prop.Light"/>) come and go with them: those of a prop no longer
+    /// there are taken out of <see cref="Lights"/>, those of a new one put in; all other lights stay.
     /// </summary>
     /// <exception cref="ArgumentException">If a prop reaches into a wall, below the floor or out of the level.</exception>
-    public Level WithProps(IEnumerable<Prop> props) => WithKind(props, nameof(props));
+    public Level WithProps(IEnumerable<Prop> props)
+    {
+        ArgumentNullException.ThrowIfNull(props);
+        var list = props.ToList();
+        var level = WithKind(list, nameof(props));
+        var gone = Props.Except(list).Select(prop => prop.Light).OfType<RoomLight>().ToHashSet();
+        var added = list.Except(Props).Select(prop => prop.Light).OfType<RoomLight>().ToList();
+        return gone.Count == 0 && added.Count == 0
+            ? level
+            : level.WithLights([.. level.Lights().Where(light => !gone.Contains(light)), .. added]);
+    }
 
     /// <summary>
     /// Where a way through cell (<paramref name="x"/>, <paramref name="z"/>) goes: its middle, but in a doorway framed by
@@ -475,7 +491,7 @@ public sealed class Level
             CheckLight(light);
         }
 
-        return new Level(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells)
+        return new Level(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells, _skeletonCells)
         {
             WallCutouts = WallCutouts,
             Solids = Solids,
@@ -520,7 +536,7 @@ public sealed class Level
             }
         }
 
-        return new Level(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells)
+        return new Level(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells, _skeletonCells)
         {
             WallCutouts = WallCutouts,
             Solids = Solids,
@@ -552,8 +568,8 @@ public sealed class Level
     /// </summary>
     public Level WithEnemies(
         IEnumerable<(int X, int Z)> ghoulCells, IEnumerable<(int X, int Z)> batCells, IEnumerable<(int X, int Z)>? bossCells = null,
-        IEnumerable<(int X, int Z)>? wardenCells = null) =>
-        new(_cells, PlayerStartX, PlayerStartZ, _dummyCells, ghoulCells, batCells, bossCells, wardenCells)
+        IEnumerable<(int X, int Z)>? wardenCells = null, IEnumerable<(int X, int Z)>? skeletonCells = null) =>
+        new(_cells, PlayerStartX, PlayerStartZ, _dummyCells, ghoulCells, batCells, bossCells, wardenCells, skeletonCells)
         {
             WallCutouts = WallCutouts,
             Solids = Solids,
