@@ -126,6 +126,7 @@ internal sealed class WorldPainter : IDisposable
             renderedFittings = session.GameWorld.Fittings;
             roomFittingsView.Rebuild(
                 renderedFittings,
+                model => MasonryLook.FileOf(model, session.GameWorld.Surfaces, wall => levelTextures.Resolve(SurfaceKind.Wall, wall)),
                 [.. wallPillarView.Pieces(renderedFittings.Pillars, levelTextures), .. wallNicheView.Pieces(renderedFittings.Niches, levelTextures)]);
         }
     }
@@ -164,7 +165,7 @@ internal sealed class WorldPainter : IDisposable
         levelShader.SetStrikeLight(strikeAt, strikeStrength);
 
         // The fixed lights of the level (issue #1409). The level as everybody sees it: a closed door stops their light.
-        levelShader.SetRoomLights(session.GameWorld.Level, session.GameWorld.Ticks);
+        levelShader.SetRoomLights(propView.LitLevel(session.GameWorld), session.GameWorld.Ticks);
 
         // The moss, earth, soot and water on its stone (issue #1545). The level as built: a door that opens moves no moss.
         levelShader.SetSurfaceLayers(session.GameWorld.LevelAsBuilt);

@@ -37,8 +37,6 @@ public class WeaponPaletteTests
     {
         ["pistol.glb"] = 11.5,
         ["pistol_drop.glb"] = 11.5,
-        ["hunters_axe.glb"] = 100.0,
-        ["axe_drop.glb"] = 100.0,
         ["throwing_knife_hand.glb"] = 100.0, // not drawn any more, waits for the decision in issue #1459
     };
 
@@ -46,7 +44,6 @@ public class WeaponPaletteTests
     private static readonly Dictionary<string, double> CardsNotYet = new()
     {
         ["Pistol"] = 76.4,
-        ["HuntersAxe"] = 82.1,
     };
 
     // The colours of assets/palette/waffenpalette.json as the human fixed them on 2026-12-25 ("Alle 3 Ja", issue #1476).
@@ -72,6 +69,8 @@ public class WeaponPaletteTests
         // The fittings of Gorm's hall (issue #1585).
         + "feuerschale|gebein|kerzengruppe|kugelkette|sarg|schalen_konsole|schlussstein|"
         + "schlussstein_nass|tonkrug|(boden|einsturz|flammen|gewoelbe|graeber|kaempfer|truemmer|wand_ketten|weg)_[a-z0-9_]+|"
+        // The room of earth: timber, heaps, roots, the broken edge of its wall and the passage (issue #1416).
+        + "erde_(joch|haufen|wurzeln|stollen|(decke|wand)_[1-5]|bruchkante_[a-d])|"
         + "(ceiling_arch|column|cracked_wall|crossbow_skeleton|crypt_warden|door|item|munition|phiole|"
         + "portcullis|prop|schluessel|silber|stairs_spiral|teleporter|wall|warden|well_of_sirius)_[a-z0-9_]+)\\.glb$");
 

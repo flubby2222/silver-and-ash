@@ -63,6 +63,21 @@ public class RoomFittingsParserTests
         Assert.Equal(pieces, fittings.Groups.Select(group => Assert.Single(group.Pieces)));
     }
 
+    [Fact]
+    public void The_edge_of_a_broken_wall_needs_its_model_for_every_wall()
+    {
+        // Issue #1416: 'masonry' names one model for each variant of the wall, a to d.
+        RoomFittings With(params string[] models) =>
+            RoomFittingsParser.Parse("\nmasonry edge 3 0 5 180", Name, Template(), model => models.Contains(model));
+
+        var piece = Assert.Single(Assert.Single(With("edge_a", "edge_b", "edge_c", "edge_d").Groups).Pieces);
+        Assert.Equal(new FittedModel("edge", new Vector3(3f, 0f, 5f), 180f, FittedModelKind.Stone) { FollowsMasonry = true }, piece);
+
+        var problem = Assert.Throws<LevelFormatException>(() => With("edge", "edge_a", "edge_b", "edge_d"));
+        Assert.Equal(2, problem.LineNumber);
+        Assert.Contains("no model assets/models/edge_c.glb", problem.Message, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("moss", SurfaceLayerKind.Moss)]
     [InlineData("earth", SurfaceLayerKind.Earth)]
@@ -157,12 +172,13 @@ public class RoomFittingsParserTests
     }
 
     [Fact]
-    public void The_hall_of_the_game_brings_its_fittings_and_no_other_room_has_any()
+    public void The_hall_and_the_room_of_earth_bring_their_fittings_and_no_other_room_has_any()
     {
+        // The second one came with issue #1416 (secret/nook.fittings).
         var templates = RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms"));
 
-        Assert.Equal(["boss/great-hall.txt"], templates.Where(template => template.Fittings is not null).Select(template => template.Name));
-        Assert.True(templates.Single(template => template.Fittings is not null).Fittings!.Groups.Count > 50);
+        Assert.Equal(["boss/great-hall.txt", "secret/nook.txt"], templates.Where(template => template.Fittings is not null).Select(template => template.Name).Order());
+        Assert.True(templates.Single(template => template.Name == "boss/great-hall.txt").Fittings!.Groups.Count > 50);
     }
 
     [Fact]
