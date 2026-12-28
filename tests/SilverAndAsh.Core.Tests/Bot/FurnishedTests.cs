@@ -1,6 +1,7 @@
 using System.Numerics;
 using SilverAndAsh.BotRun;
 using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Tests.Bot;
@@ -120,6 +121,69 @@ public class FurnishedTests
 
         Assert.Null(finding);
         Assert.True(healths[0] < Play.Balance.Player.MaxHealth, "the ghoul did not hit during the walk: this test shows nothing");
+    }
+
+    // Every seed walks its own way, and turns on it: straight ahead he would stay on the X he starts from, and with one turn
+    // at the start he would get as far as his legs carry him.
+    [Fact]
+    public void OnAWalkThePlayerTurnsAgainAndAgain_AnotherWayForEverySeed()
+    {
+        const int Walk = 2;
+        var hall = string.Join('\n', Enumerable.Range(0, 19).Select(z => string.Concat(Enumerable.Range(0, 19).Select(x =>
+            x is 0 or 18 || z is 0 or 18 ? '#' : (x, z) switch { (9, 9) => 'P', (1, 1) => 'E', _ => '.' }))));
+        var start = new Vector3(19f, 0f, 19f);
+
+        var ends = Enumerable.Range(1, 4).Select(seed =>
+        {
+            var end = start;
+            var watched = Kind("ghoul") with { HasArrived = (world, _) => { end = world.Player.Position; return true; } };
+            new FurnishedMode { WalkSeconds = Walk }.Check(seed, hall, watched, new Report(), out var finding);
+            Assert.Null(finding);
+            return end;
+        }).ToList();
+
+        Assert.Equal(ends.Count, ends.Distinct().Count());
+        Assert.All(ends, end => Assert.True(MathF.Abs(end.X - start.X) > 0.1f, $"he walked straight ahead to {end}"));
+        Assert.Contains(ends, end => Vector3.Distance(end, start) < 0.7f * Walk * Play.Balance.Player.MaxSpeed);
+    }
+
+    // A bolt that was in the air when the player stopped says nothing about the skeleton's way to him: the hit that counts
+    // comes from one shot afterwards.
+    [Fact]
+    public void WithAWalkABoltShotDuringItIsNoArrival()
+    {
+        const int Walk = 6;
+        var skeleton = Kind("skeleton");
+        var hitsOfTheWalk = 0;
+        for (var seed = 1; seed <= 60; seed++)
+        {
+            var hall = FurnishedHalls.Hall(seed);
+            var world = FurnishedMode.World(hall, skeleton);
+            world.Targets.Single().TakeDamage(1, []);
+            FurnishedMode.WalkAbout(new Play(world, new Report(), "the same walk"), seed, Walk);
+            var early = world.Projectiles.Select(bolt => bolt.Id).ToHashSet();
+            while (world.Projectiles.Any(bolt => early.Contains(bolt.Id)))
+            {
+                world.Tick(PlayerInput.None);
+                hitsOfTheWalk += world.Events.OfType<ProjectileHitPlayer>().Count(hit => early.Contains(hit.ProjectileId));
+            }
+
+            var watched = skeleton with
+            {
+                HasArrived = (now, before) =>
+                {
+                    if (now.Player.Health < before)
+                    {
+                        Assert.DoesNotContain(Assert.Single(now.Events.OfType<ProjectileHitPlayer>()).ProjectileId, early);
+                    }
+
+                    return skeleton.HasArrived(now, before);
+                },
+            };
+            new FurnishedMode { WalkSeconds = Walk }.Check(seed, hall, watched, new Report(), out _);
+        }
+
+        Assert.True(hitsOfTheWalk > 0, "no bolt of the walk hit him after it: this test shows nothing");
     }
 
     // Issue #1509: what a run finds must reach the report - through PlayAndPrint, as the bot plays it.

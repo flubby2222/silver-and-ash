@@ -161,7 +161,7 @@ internal sealed class FurnishedMode
         var enemy = world.Targets.Single();
         var play = new Play(world, report, $"seed {seed} furnished {kind.Name}");
         enemy.TakeDamage(1, []);
-        WalkAbout(play, seed);
+        WalkAbout(play, seed, WalkSeconds);
         var player = world.Player.Position;
         if (!FurnishedWay.Exists(world.Level, enemy.Body.Position, kind.Radius, kind.Height, player, kind.Reach(world.Balance)))
         {
@@ -172,12 +172,21 @@ internal sealed class FurnishedMode
 
         report.Count($"{kind.Name}: had a way");
         var health = world.Player.Health;
+        var early = world.Projectiles.Select(shot => shot.Id).ToHashSet();
         var turns = new TurnCounter(enemy.Body.Position);
         var arrived = false;
         for (var tick = 0; tick < Seconds * SimulationClock.TicksPerSecond && !arrived; tick++)
         {
             play.Tick(PlayerInput.None);
             turns.Step(enemy.Body.Position);
+            if (early.Count > 0)
+            {
+                // A shot from the walk still flies: what it does to the player is not the hit that counts.
+                early.IntersectWith(world.Projectiles.Select(shot => shot.Id));
+                health = world.Player.Health;
+                continue;
+            }
+
             arrived = kind.HasArrived(world, health);
         }
 
@@ -200,12 +209,18 @@ internal sealed class FurnishedMode
     }
 
     // The same seed walks the same way, whatever hunts him - as long as nobody stands in it.
-    private void WalkAbout(Play play, int seed)
+    internal static void WalkAbout(Play play, int seed, int seconds)
     {
         var random = new Random(seed);
-        for (var tick = 0; tick < WalkSeconds * SimulationClock.TicksPerSecond; tick++)
+        for (var tick = 0; tick < seconds * SimulationClock.TicksPerSecond; tick++)
         {
-            play.Tick(Play.Forward with { Look = tick % TurnEvery == 0 ? new Vector2((float)random.NextDouble() * 3000f, 0f) : Vector2.Zero });
+            if (tick % TurnEvery == 0)
+            {
+                // A tick does not read the mouse: as in the game, the view turns before it.
+                play.World.Look(play.World.Player, PlayerInput.None with { Look = new Vector2((float)random.NextDouble() * 3000f, 0f) });
+            }
+
+            play.Tick(Play.Forward);
         }
     }
 
