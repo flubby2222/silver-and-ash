@@ -12,9 +12,10 @@ internal readonly record struct ProwlRound(Vector3 Target, float Reach, float Sp
 
 /// <summary>
 /// How an enemy on the floor goes round its target while it waits for its turn to attack (issue #1403). It walks on one
-/// side as long as it can. Where the way ends (a wall, an edge, another body) it stands and sets out again only with room for
-/// more than a small step - on the other side not before <see cref="ProwlRound.SideTicks"/> are over. In a crowd without
-/// room on either side it just stands, instead of swinging to and fro. No chance is rolled.
+/// side as long as it can. Where the way ends (a wall, an edge, another body, or a place from which something hides the
+/// target) it stands and sets out again only with room for more than a small step - on the other side not before
+/// <see cref="ProwlRound.SideTicks"/> are over. In a crowd without room on either side it just stands, instead of
+/// swinging to and fro. No chance is rolled.
 /// </summary>
 internal sealed class Prowling(float radius, float height, float stepHeight)
 {
@@ -33,9 +34,12 @@ internal sealed class Prowling(float radius, float height, float stepHeight)
     /// <summary>
     /// Its flat velocity for this tick; zero while it stands. <paramref name="velocity"/> is how fast it really went in the
     /// last one, <paramref name="obstacles"/> the bodies in its way. It begins on the side it comes from; coming
-    /// straight, its number <paramref name="id"/> decides, so several spread out.
+    /// straight, its number <paramref name="id"/> decides, so several spread out. It never goes where <paramref name="inSight"/>
+    /// says no: hidden from the target it would have to go round to it again, step back, wait, and so on (null: seen from everywhere).
     /// </summary>
-    public Vector3 Next(Level ways, Vector3 position, Vector3 velocity, ProwlRound round, IReadOnlyList<CylinderBody> obstacles, int id)
+    public Vector3 Next(
+        Level ways, Vector3 position, Vector3 velocity, ProwlRound round, IReadOnlyList<CylinderBody> obstacles, int id,
+        Func<Vector3, bool>? inSight = null)
     {
         if (_side == 0f)
         {
@@ -53,8 +57,8 @@ internal sealed class Prowling(float radius, float height, float stepHeight)
             }
         }
 
-        _walks = _standsAtLeast <= 0 && HasRoom(ways, position, round, obstacles, _side, _walks ? 1 : StepsToSetOut);
-        if (!_walks && _onThisSide >= round.SideTicks && HasRoom(ways, position, round, obstacles, -_side, StepsToSetOut))
+        _walks = _standsAtLeast <= 0 && HasRoom(ways, position, round, obstacles, inSight, _side, _walks ? 1 : StepsToSetOut);
+        if (!_walks && _onThisSide >= round.SideTicks && HasRoom(ways, position, round, obstacles, inSight, -_side, StepsToSetOut))
         {
             _side = -_side;
             _onThisSide = 0;
@@ -88,12 +92,20 @@ internal sealed class Prowling(float radius, float height, float stepHeight)
         return Vector3.Normalize(along + (outward * Math.Clamp((round.Reach - InsideReach - distance) * 4f, -2f, 2f)));
     }
 
-    private bool HasRoom(Level ways, Vector3 position, ProwlRound round, IReadOnlyList<CylinderBody> obstacles, float side, int steps)
+    private bool HasRoom(
+        Level ways, Vector3 position, ProwlRound round, IReadOnlyList<CylinderBody> obstacles, Func<Vector3, bool>? inSight, float side, int steps)
     {
+        // Where this very tick takes it, too: something thin could hide the target between here and the end of the first step.
+        if (inSight?.Invoke(position + (Way(position, round, side) * (round.Speed * SimulationClock.SecondsPerTick))) == false)
+        {
+            return false;
+        }
+
         for (var i = 0; i < steps; i++)
         {
             var next = position + (Way(position, round, side) * Step);
-            if (!Pathfinder.CanWalkStraight(ways, position, next, radius, stepHeight) || RunsInto(obstacles, position, next))
+            if (!Pathfinder.CanWalkStraight(ways, position, next, radius, stepHeight) || RunsInto(obstacles, position, next)
+                || inSight?.Invoke(next) == false)
             {
                 return false;
             }

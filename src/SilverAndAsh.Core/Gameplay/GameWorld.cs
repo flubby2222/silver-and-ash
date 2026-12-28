@@ -137,6 +137,7 @@ public sealed partial class GameWorld
         _wardens = cast.Wardens;
         _gorm = cast.Gorm;
         _skeletons = cast.Skeletons;
+        ShareTheSearches();
 
         // The player cannot walk through standing dummies or living ghouls; lying or dead ones are stepped over.
         // ... nor through chests that stand (or are rising) - but they can jump onto them - nor through the well.
@@ -213,6 +214,12 @@ public sealed partial class GameWorld
     /// level cuts its holes (<see cref="Presentation.WallTileLook.WithHoles"/>).
     /// </summary>
     public IReadOnlyList<WallTile> WallTiles { get; init; } = [];
+
+    /// <summary>
+    /// The fixed fittings of the level's rooms (issue #1585) that whoever draws it has to draw: picture only - what of them
+    /// is solid, shines or lies on the stone is part of the level itself.
+    /// </summary>
+    public PlacedFittings Fittings { get; init; } = PlacedFittings.None;
 
     /// <summary>
     /// The exhibits of the showroom (issue #283, see <see cref="ShowroomExhibits"/>), placed when set - or null in a
@@ -438,6 +445,21 @@ public sealed partial class GameWorld
     // The chests that block the way: standing or rising, not those still waiting under the floor (decision record 0008).
     private IEnumerable<Chest> StandingChests => _chests.Where(chest => chest.RiseFraction > 0f);
 
+    /// <summary>The searches for a way between props (issue #1510): one in a tick, for all enemies together.</summary>
+    internal FittedWaySearches FittedWays { get; } = new(mostPerTick: 1);
+
+    // Every enemy that walks on the floor searches with these.
+    private void ShareTheSearches()
+    {
+        _ghouls.ForEach(ghoul => ghoul.FittedWays = FittedWays);
+        _wardens.ForEach(warden => warden.FittedWays = FittedWays);
+        _skeletons.ForEach(skeleton => skeleton.FittedWays = FittedWays);
+        if (_gorm is not null)
+        {
+            _gorm.FittedWays = FittedWays;
+        }
+    }
+
     /// <summary>
     /// The bodies an enemy on the floor cannot walk through (issue #482: one list for the ghoul and for Gorm): the
     /// players, every other target that can be hit (living enemies that are out, standing dummies), the standing chests
@@ -536,6 +558,7 @@ public sealed partial class GameWorld
     {
         Surfaces = Surfaces,
         WallTiles = WallTiles,
+        Fittings = Fittings,
     };
 
     private void OpenDoor(Door door, Player player)
@@ -669,6 +692,7 @@ public sealed partial class GameWorld
         LandCounters();
         _turns.Begin(Ticks);
         TickDummies();
+        FittedWays.BeginTick();
         TickGhouls();
         TickGorm();
         TickBats();

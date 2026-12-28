@@ -8,7 +8,8 @@ namespace SilverAndAsh.Core.Gameplay;
 /// asks <see cref="TryTake"/> first and says how long its attack takes to land - the warnings are of different lengths, and a
 /// bolt flies. An attack that has begun is never held up or drawn out: the time is kept free before it begins.
 /// <para>
-/// Nobody waits for good: a free time goes to the enemy whose last attack is the longest ago. One a player cannot see waits
+/// Nobody waits for good: a free time goes to the enemy whose last attack is the longest ago, and one that loses its reach
+/// for a moment keeps its place. One a player cannot see waits
 /// <see cref="AttackTurnsBalance.BehindDelay"/> longer before it takes part. No chance is rolled here, so the same seed and
 /// the same inputs give the same turns. One for each world; it knows the players only as they come in (online co-op).
 /// </para>
@@ -17,11 +18,12 @@ internal sealed class AttackTurns
 {
     private const float Rad = MathF.PI / 180f;
 
-    // An enemy that could not ask for so long (it lost its reach for a moment) has not begun to wait anew.
-    private static readonly int SameWaitTicks = SimulationClock.SecondsToTicks(0.25f);
-
     private readonly int _gapTicks;
     private readonly int _behindTicks;
+
+    // An enemy that could not ask for so long (the player walked out of its reach) has not begun to wait anew, and keeps its
+    // place before the others (AttackTurnsBalance.KeepPlaceTime).
+    private readonly int _keepTicks;
     private readonly float _viewCosine;
 
     private readonly List<Turn> _turns = [];
@@ -34,6 +36,7 @@ internal sealed class AttackTurns
         ArgumentNullException.ThrowIfNull(values);
         _gapTicks = SimulationClock.SecondsToTicks(values.Gap);
         _behindTicks = SimulationClock.SecondsToTicks(values.BehindDelay);
+        _keepTicks = Math.Max(1, SimulationClock.SecondsToTicks(values.KeepPlaceTime)); // one that asks in every tick last asked in the one before
         _viewCosine = MathF.Cos(values.ViewHalfAngle * Rad);
         WaitPace = values.WaitPace;
         WaitSideTicks = SimulationClock.SecondsToTicks(values.WaitSideTime);
@@ -103,7 +106,7 @@ internal sealed class AttackTurns
         var since = SinceOf(enemy.Id, out var before);
         if (before?.AskedAt != _now)
         {
-            _waits[enemy.Id] = new Wait([], since, _now, 0, IsReady: false);
+            _waits[enemy.Id] = new Wait(enemy, [], since, _now, 0, IsReady: false);
         }
     }
 
@@ -124,13 +127,13 @@ internal sealed class AttackTurns
         // Two attacks in one tick (a bat's spit and dive): the quicker one is the one to keep room for.
         var ticks = before?.AskedAt == _now ? Math.Min(before.Value.TicksToImpact, ticksToImpact) : ticksToImpact;
         var ready = _now - since >= _behindTicks || targets.Any(target => Sees(target, enemy.ShownPosition));
-        return new Wait(targets, since, _now, ticks, ready);
+        return new Wait(enemy, targets, since, _now, ticks, ready);
     }
 
     // Since when it waits; the wait it goes on with, if it does.
     private long SinceOf(int id, out Wait? goesOn)
     {
-        goesOn = _waits.TryGetValue(id, out var before) && _now - before.AskedAt <= SameWaitTicks ? before : null;
+        goesOn = _waits.TryGetValue(id, out var before) && _now - before.AskedAt <= _keepTicks ? before : null;
         return goesOn?.Since ?? _now;
     }
 
@@ -142,7 +145,7 @@ internal sealed class AttackTurns
     {
         foreach (var (otherId, other) in _waits)
         {
-            if (otherId != id && other.IsReady && _now - other.AskedAt <= 1
+            if (otherId != id && other.IsReady && !other.Enemy.IsDead && _now - other.AskedAt <= _keepTicks
                 && landsAt > _now + other.TicksToImpact - _gapTicks
                 && other.Targets.Any(own.Targets.Contains)
                 && Order(otherId, other).CompareTo(Order(id, own)) < 0)
@@ -178,5 +181,5 @@ internal sealed class AttackTurns
     }
 
     // An enemy that asked and may not yet. IsReady: seen, or unseen for long enough.
-    private readonly record struct Wait(IReadOnlyList<Player> Targets, long Since, long AskedAt, int TicksToImpact, bool IsReady);
+    private readonly record struct Wait(IEnemy Enemy, IReadOnlyList<Player> Targets, long Since, long AskedAt, int TicksToImpact, bool IsReady);
 }

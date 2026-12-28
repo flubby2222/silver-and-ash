@@ -111,6 +111,7 @@ public class MotionSceneTests
             "knives-throw-8m", "knives-ricochet-across", "knives-throw-2m", "knives-ricochet-near", // issue #831
             "weapon-pictures-hud-turn", "weapon-pictures-inventory-turn", // issue #838
             "knives-throw-running-ghoul", // issue #842
+            "knives-hand", "knives-early-reload", // issue #1459
             "ghoul-burn-2s", "gorm-burn-2s", // issue #889
             "ghoul-marked-3s", "ghoul-leech-1s", // issue #890
             "bat-spit-5m", "bat-spit-8m", // issue #1482

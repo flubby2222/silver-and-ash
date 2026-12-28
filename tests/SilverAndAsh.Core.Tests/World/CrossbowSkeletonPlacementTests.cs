@@ -64,6 +64,27 @@ public class CrossbowSkeletonPlacementTests
     }
 
     [Fact]
+    public void Where_there_is_place_for_one_the_crypt_warden_gets_it()
+    {
+        // So far apart that a room holds a single enemy, and the skeletons are drawn nearly every time.
+        var cramped = Difficulty with { Spacing = 1000f, CrossbowSkeletonWeight = 1000f };
+        var contested = 0;
+        for (var seed = 0; seed < 30; seed++)
+        {
+            var generated = Populate(seed, cramped);
+            var without = Populate(seed, cramped with { CryptWardensPerLevelMax = 0 });
+            foreach (var room in EnemyPlacement.WardenRooms(generated, cramped))
+            {
+                Assert.Single(generated.Level.WardenPositions, position => RoomOf(generated, position) == room);
+                Assert.DoesNotContain(generated.Level.SkeletonPositions, position => RoomOf(generated, position) == room);
+                contested += without.Level.SkeletonPositions.Count(position => room.FloorCells.Contains(Level.ToGrid(position.X, position.Z)));
+            }
+        }
+
+        Assert.True(contested >= 30, $"Only {contested} rooms would hold a skeleton without the warden.");
+    }
+
+    [Fact]
     public void A_level_made_for_another_start_keeps_its_skeletons()
     {
         var generated = ManyLevels.Value.First(level => level.Level.SkeletonPositions.Count > 0).Level;
@@ -72,5 +93,6 @@ public class CrossbowSkeletonPlacementTests
         Assert.Equal(generated.SkeletonPositions, generated.WithWallCutouts([]).SkeletonPositions);
         Assert.Equal(generated.SkeletonPositions, generated.WithCells([]).SkeletonPositions);
         Assert.Equal(generated.SkeletonPositions, generated.WithLights([]).SkeletonPositions);
+        Assert.Equal(generated.SkeletonPositions, generated.WithLayers([]).SkeletonPositions);
     }
 }

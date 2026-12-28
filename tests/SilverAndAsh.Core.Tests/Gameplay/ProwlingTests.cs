@@ -126,6 +126,89 @@ public class ProwlingTests
         Assert.InRange(walked, 1, 2 * Second);
     }
 
+    [Fact]
+    public void One_that_gets_nowhere_gives_up_after_a_quarter_second_and_tries_again_after_its_time_on_a_side()
+    {
+        // The other way round is taken, and something it does not know holds it up on its own.
+        var prowling = New();
+        var taken = Neighbour(-Side(Beside, Next(New(), Beside, Vector3.Zero)), 0.05f);
+        var walks = Enumerable.Range(0, 6 * Second).Select(_ => Next(prowling, Beside, Vector3.Zero, taken) != Vector3.Zero).ToList();
+
+        var heldUp = SimulationClock.SecondsToTicks(0.25f);
+        var round = Enumerable.Repeat(true, heldUp).Concat(Enumerable.Repeat(false, SideTicks)).ToList();
+        Assert.Equal(round.Concat(round), walks.Take(2 * round.Count));
+    }
+
+    [Fact]
+    public void For_a_small_step_up_to_where_something_hides_the_target_it_does_not_set_out()
+    {
+        Vector3 First(float before, float behind) => New().Next(
+            Hall, Beside, Vector3.Zero, new ProwlRound(Target, Reach, Speed, SideTicks), [], id: 2,
+            place => place.Z - Beside.Z < before && place.Z - Beside.Z > -behind);
+
+        Assert.Equal(Vector3.Zero, First(0.3f, 0.3f));
+        Assert.NotEqual(Vector3.Zero, First(1f, 1f));
+    }
+
+    [Fact]
+    public void It_stops_before_a_thin_post_right_beside_it()
+    {
+        // Thinner than the steps it looks ahead: none of them ends behind the post, but the way of a few ticks does.
+        var (prowling, place, velocity) = (New(), Beside, Vector3.Zero);
+        static bool Hidden(Vector3 place) => MathF.Abs(place.Z - Beside.Z) is > 0.04f and < 0.09f;
+        for (var tick = 0; tick < 10 * Second; tick++)
+        {
+            velocity = prowling.Next(Hall, place, velocity, new ProwlRound(Target, Reach, Speed, SideTicks), [], id: 2, each => !Hidden(each));
+            place += velocity * SimulationClock.SecondsPerTick;
+            Assert.False(Hidden(place), $"hidden in tick {tick}");
+        }
+    }
+
+    [Theory]
+    [InlineData(10f)]
+    [InlineData(0.05f)]
+    public void It_goes_only_where_nothing_hides_the_target(float wide)
+    {
+        // On its way something hides the target from 0.7 m on - a wall, or a thin post - and the other way round is taken.
+        var prowling = New();
+        var side = Side(Beside, Next(New(), Beside, Vector3.Zero));
+        var taken = Neighbour(-side, 0.05f);
+        bool Hidden(Vector3 place) => (place.Z - Beside.Z) * side is >= 0.7f && (place.Z - Beside.Z) * side < 0.7f + wide;
+
+        var (place, velocity, farthest) = (Beside, Vector3.Zero, 0f);
+        var turned = new List<int>();
+        for (var tick = 0; tick < 10 * Second; tick++)
+        {
+            var was = velocity.Z;
+            velocity = prowling.Next(Hall, place, velocity, new ProwlRound(Target, Reach, Speed, SideTicks), [taken], id: 2, each => !Hidden(each));
+            place += velocity * SimulationClock.SecondsPerTick;
+            Assert.False(Hidden(place), $"hidden in tick {tick}");
+            farthest = MathF.Max(farthest, (place.Z - Beside.Z) * side);
+            if (velocity.Z * side < 0f && was * side >= 0f)
+            {
+                turned.Add(tick);
+            }
+        }
+
+        // It goes up to there and stands; back it goes only once its time on this side is over.
+        Assert.InRange(farthest, 0.5f, 0.7f);
+        Assert.All(turned, tick => Assert.True(tick >= SideTicks - 1, $"turned back in tick {tick}"));
+        Assert.All(turned.Zip(turned.Skip(1)), pair => Assert.True(pair.Second - pair.First >= 2 * SideTicks));
+    }
+
+    [Theory]
+    [InlineData(-1f, true)]
+    [InlineData(-0.9f, false)]
+    [InlineData(0.9f, false)]
+    [InlineData(1f, true)]
+    public void One_on_a_ledge_a_whole_body_higher_or_lower_is_not_in_the_way(float bodiesUp, bool walks)
+    {
+        var up = new Vector3(0f, bodiesUp * BodySizes.Ghoul.Height, 0f);
+        CylinderBody[] others = [.. new[] { 1f, -1f }.Select(side => Neighbour(side, 0.05f)).Select(each => each with { Position = each.Position + up })];
+
+        Assert.Equal(walks, Next(New(), Beside, Vector3.Zero, others) != Vector3.Zero);
+    }
+
     // ----- The value -----
 
     [Fact]

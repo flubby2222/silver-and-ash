@@ -53,6 +53,7 @@ internal sealed class RunEvents
         session.GhoulView.OnHit(hit, attacker.Position, lead, beforeWarning);
         session.BatView.OnHit(hit, attacker.Position, lead, beforeWarning);
         session.Tremble.OnEvent(hit, lead);
+        session.WardenReactions.OnHit(hit, attacker.Position, lead);
     }
 
     // Events must be read after EVERY tick - the next tick clears them. `worldWentOn` is false for a tick the world

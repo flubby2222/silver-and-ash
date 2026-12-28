@@ -88,6 +88,9 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
 
     public int Id { get; }
 
+    /// <summary>The world's searches for ways that fit a body, which its enemies share and take turns at (issue #1510).</summary>
+    internal FittedWaySearches FittedWays { set => _steering.FittedWays = value; }
+
     /// <summary>Centre of its feet in world coordinates.</summary>
     public Vector3 Position { get; private set; }
 
@@ -360,7 +363,7 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
         FaceTowards(target.Position);
         var speed = _values.Speed * _turns!.WaitPace * GraveChill.Pace(Status, _chill);
         var round = new ProwlRound(target.Position, _values.AttackReach, speed, _turns.WaitSideTicks);
-        Move(level, _steering.Prowl(WaysIn(level), Position, Velocity, round, obstacles, Id), obstacles);
+        Move(level, _steering.Prowl(WaysIn(level), level, Position, Eye, Velocity, target, round, obstacles, Id), obstacles);
     }
 
     private void WindUp(Level level, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)

@@ -1,16 +1,19 @@
 // How far apart the attacks of several enemies land on a player who stands still and never dies (issue #1403), with and
 // without the rule that keeps them apart. A developer tool, not part of the game: it ticks real worlds of SilverAndAsh.Core.
 //
-//   dotnet run tools/attack-spacing.cs -- [--balance assets/balance.json] [--seeds 5] [--seconds 60]
+//   dotnet run tools/attack-spacing.cs -- [--balance assets/balance.json] [--seeds 5] [--seconds 60] [--walk]
 //
 // "off" sets attackTurns.gap and attackTurns.behindDelay to 0, "on" takes them from the file. One row for each group of
 // enemies (G ghoul, B bat, W crypt warden, S crossbow skeleton, which stands 8 m away) in a hall without walls nearby; the
 // player looks towards the first of them all the time, so the ones behind are out of its sight. Nobody dies, so the hits show
-// the pressure, not how hard a fight is; for a player who dodges and strikes back run the bot (BotRun fight --room).
+// the pressure, not how hard a fight is; for a player who dodges and strikes back run the bot (BotRun fight --room). With
+// --walk the player walks a square, half a second along each side: those on the floor lose their reach again and again, the
+// bats never do.
 //
 //   landings   seconds between two attacks: least / mean / share under the gap
 //   hits/s     hits the player takes in a second
 //   turns      seconds from one attack of an enemy to its next: mean / longest - nobody may starve
+//   floor      the same for those on the floor alone
 //   ghoul, bat, skeleton   seconds one was ready before it could begin: mean / longest
 //
 // A second table shows how ghouls pass that time in the open, at a wall and in a corner: how often one changes the way round
@@ -20,6 +23,7 @@
 #:property PublishAot=false
 
 using System.Globalization;
+using System.Numerics;
 using SilverAndAsh.BotRun;
 using SilverAndAsh.Core;
 using SilverAndAsh.Core.Gameplay;
@@ -34,17 +38,18 @@ foreach (var warning in loaded.Warnings)
 }
 
 var seeds = int.Parse(Option("--seeds") ?? "5", CultureInfo.InvariantCulture);
+var walks = args.Contains("--walk");
 var seconds = int.Parse(Option("--seconds") ?? "60", CultureInfo.InvariantCulture);
 const int Immortal = 100_000_000;
 var on = loaded.Balance with { Player = loaded.Balance.Player with { MaxHealth = Immortal } };
 var off = on with { AttackTurns = on.AttackTurns with { Gap = 0f, BehindDelay = 0f } };
 var limit = SimulationClock.SecondsToTicks(on.AttackTurns.Gap);
 
-Console.WriteLine($"gap {on.AttackTurns.Gap} s, behindDelay {on.AttackTurns.BehindDelay} s, {seeds} seeds of {seconds} s each");
+Console.WriteLine($"gap {on.AttackTurns.Gap} s, behindDelay {on.AttackTurns.BehindDelay} s, {seeds} seeds of {seconds} s each, the player {(walks ? "walks" : "stands")}");
 Console.WriteLine();
-Console.WriteLine("| enemies | rule | landings | hits/s | turns | ghoul | bat | skeleton |");
-Console.WriteLine("|---|---|---|---|---|---|---|---|");
-foreach (var enemies in new[] { "GG", "GGG", "GGGGG", "GGGGGGGG", "BB", "BBBB", "GGBB", "GGGBBW", "S", "SS", "SSS", "GS", "GGGS", "GGBBS", "GWS", "GGGBBWS" })
+Console.WriteLine("| enemies | rule | landings | hits/s | turns | floor | ghoul | bat | skeleton |");
+Console.WriteLine("|---|---|---|---|---|---|---|---|---|");
+foreach (var enemies in new[] { "GG", "GGG", "GGGGG", "GGGGGGGG", "BB", "BBBB", "GGBB", "GGGBBW", "BBBGGG", "BBBWGG", "S", "SS", "SSS", "GS", "GGGS", "GGBBS", "GWS", "GGGBBWS" })
 {
     foreach (var (name, balance) in new[] { ("off", off), ("on", on) })
     {
@@ -70,6 +75,7 @@ string Stand(string enemies, Balance balance)
     var level = LevelParser.Parse(hall).WithEnemies(Of('G'), Of('B'), null, Of('W'), far[..enemies.Count(each => each == 'S')]);
     var landings = new List<long>();
     var turns = new List<long>();
+    var floor = new List<long>();
     var ghouls = new List<int>();
     var bats = new List<int>();
     var skeletons = new List<int>();
@@ -81,17 +87,26 @@ string Stand(string enemies, Balance balance)
         var last = new Dictionary<int, long>();
         for (var tick = 0; tick < seconds * SimulationClock.TicksPerSecond; tick++)
         {
-            world.Tick(PlayerInput.None);
+            world.Tick(walks ? AlongASquare(tick) : PlayerInput.None);
             spacing.Add(world);
             hits += world.Events.Count(each => each is PlayerHit);
-            foreach (var id in world.Events.Select(Attacker).OfType<int>())
+            foreach (var (id, ofABat) in world.Events.Select(each => (Id: Attacker(each), OfABat: each is BatSpitWindUp or BatScreeched)))
             {
-                if (last.TryGetValue(id, out var before))
+                if (id is not { } attacker)
                 {
-                    turns.Add(world.Ticks - before);
+                    continue;
                 }
 
-                last[id] = world.Ticks;
+                if (last.TryGetValue(attacker, out var before))
+                {
+                    turns.Add(world.Ticks - before);
+                    if (!ofABat)
+                    {
+                        floor.Add(world.Ticks - before);
+                    }
+                }
+
+                last[attacker] = world.Ticks;
             }
         }
 
@@ -101,8 +116,13 @@ string Stand(string enemies, Balance balance)
         skeletons.AddRange(spacing.SkeletonWaits);
     }
 
-    return $"{AttackSpacing.Text(landings, limit)} | {(double)hits / (seeds * seconds):0.0} | {AttackSpacing.Text(turns.Select(each => (int)each))} | {AttackSpacing.Text(ghouls)} | {AttackSpacing.Text(bats)} | {AttackSpacing.Text(skeletons)}";
+    return $"{AttackSpacing.Text(landings, limit)} | {(double)hits / (seeds * seconds):0.0} | {AttackSpacing.Text(turns.Select(each => (int)each))} | {AttackSpacing.Text(floor.Select(each => (int)each))} | {AttackSpacing.Text(ghouls)} | {AttackSpacing.Text(bats)} | {AttackSpacing.Text(skeletons)}";
 }
+
+static PlayerInput AlongASquare(int tick) => PlayerInput.None with
+{
+    Move = (tick / 30 % 4) switch { 0 => Vector2.UnitY, 1 => Vector2.UnitX, 2 => -Vector2.UnitY, _ => -Vector2.UnitX },
+};
 
 static int? Attacker(GameEvent each) => each switch
 {

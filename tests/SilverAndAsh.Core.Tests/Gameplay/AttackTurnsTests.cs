@@ -151,6 +151,69 @@ public class AttackTurnsTests
         }
     }
 
+    [Theory]
+    [InlineData("BBBGGG")]
+    [InlineData("BBBWGG")]
+    public void Nobody_on_the_floor_starves_while_the_player_walks(string enemies)
+    {
+        // Half a second along each side of a square: those on the floor lose their reach again and again, the bats never do.
+        foreach (var seed in new[] { 1, 2, 3, 4, 5 })
+        {
+            var world = Hall(enemies, seed: seed);
+            var last = world.Enemies.Where(enemy => enemy.WalksOnTheFloor).ToDictionary(enemy => enemy.Id, _ => 0L);
+            Assert.Equal(3, last.Count);
+            var longest = 0L;
+            var begun = When(world, 60 * Second, e => e is GhoulWindUp or CryptWardenWindUp or CryptWardenRingWindUp, w => PlayerInput.None with
+            {
+                Move = (w.Ticks / 30 % 4) switch { 0 => Vector2.UnitY, 1 => Vector2.UnitX, 2 => -Vector2.UnitY, _ => -Vector2.UnitX },
+            });
+            foreach (var (tick, each) in begun)
+            {
+                var id = each switch { GhoulWindUp ghoul => ghoul.GhoulId, CryptWardenWindUp blow => blow.WardenId, CryptWardenRingWindUp ring => ring.WardenId, _ => throw new InvalidOperationException() };
+                longest = Math.Max(longest, tick - last[id]);
+                last[id] = tick;
+            }
+
+            longest = Math.Max(longest, last.Values.Max(tick => world.Ticks - tick));
+            Assert.True(longest <= 12 * Second, $"seed {seed}: one held back {longest} ticks");
+        }
+    }
+
+    [Fact]
+    public void One_that_loses_its_reach_for_a_moment_keeps_its_place()
+    {
+        var world = Hall("GGG");
+        var ghouls = world.Ghouls;
+        var turns = new AttackTurns(Values);
+        IReadOnlyList<Player> targets = [world.Player];
+
+        // The first strikes, the second has to wait - and then asks no more.
+        void SecondWaits(long now)
+        {
+            turns.Begin(now);
+            Assert.True(turns.TryTake(ghouls[0], targets, 10));
+            Assert.False(turns.TryTake(ghouls[1], targets, 10));
+        }
+
+        bool ThirdMay(long now)
+        {
+            turns.Begin(now);
+            return turns.TryTake(ghouls[2], targets, 10);
+        }
+
+        var keeps = Ticks(Values.KeepPlaceTime);
+        SecondWaits(100);
+        Assert.False(ThirdMay(101));
+        Assert.False(ThirdMay(100 + keeps));
+        Assert.True(ThirdMay(101 + keeps));
+
+        // A dead one keeps none.
+        SecondWaits(1000);
+        Assert.False(ThirdMay(1001));
+        ghouls[1].TakeDamage(int.MaxValue, new List<GameEvent>());
+        Assert.True(ThirdMay(1002));
+    }
+
     [Fact]
     public void A_bat_among_many_dives_as_well_as_spits()
     {
@@ -187,6 +250,55 @@ public class AttackTurnsTests
         Assert.True(stood < waited / 4, $"stood still in {stood} of {waited} ticks");
     }
 
+    [Theory]
+    [InlineData("GGG", false)]
+    [InlineData("GGG", true)]
+    [InlineData("WWWW", false)]
+    [InlineData("WWWW", true)]
+    public void One_that_waits_goes_round_at_its_own_pace_and_looks_at_the_player(string enemies, bool chilled)
+    {
+        var world = Hall(enemies);
+        RunTicks(world, PlayerInput.None, 8 * Second);
+        var speed = enemies[0] == 'G' ? Balance.Default.Ghoul.Speed : Balance.Default.CryptWarden.Speed;
+        var pace = speed * Values.WaitPace * (chilled ? 1f - Balance.Default.StatusEffects.GraveChill.Slow : 1f);
+
+        var (waited, walked) = (0, 0);
+        for (var i = 0; i < 20 * Second; i++)
+        {
+            if (chilled)
+            {
+                foreach (var enemy in world.Enemies)
+                {
+                    world.ApplyStatus(enemy, StatusKind.GraveChill, world.Player);
+                }
+            }
+
+            var before = Ready(world);
+            world.Tick(PlayerInput.None);
+            foreach (var (id, (place, facing)) in Ready(world).Where(each => before.ContainsKey(each.Key)))
+            {
+                waited++;
+                var towards = Vector3.Normalize((world.Player.Position - place) with { Y = 0f });
+                Assert.True(Vector3.Dot(facing, towards) > 0.999f, $"enemy {id} looks past the player in tick {world.Ticks}");
+                var went = FlatDistance(place, before[id].Place) * Second;
+                Assert.True(went <= pace * 1.05f, $"enemy {id} goes {went:0.00} m/s in tick {world.Ticks}, its pace is {pace:0.00}");
+                walked += went > pace * 0.95f ? 1 : 0;
+            }
+        }
+
+        Assert.True(waited > 5 * Second, $"only {waited} ticks of waiting");
+        Assert.True(walked > waited / 2, $"walked in only {walked} of {waited} ticks");
+
+        // Those that could strike from where they are but for their turn, by their number.
+        static Dictionary<int, (Vector3 Place, Vector3 Facing)> Ready(GameWorld world) => world.Ghouls
+            .Where(each => each.State == GhoulState.Chasing && FlatDistance(each.Position, world.Player.Position) <= Balance.Default.Ghoul.AttackReach)
+            .Select(each => (each.Id, each.Position, each.Facing))
+            .Concat(world.CryptWardens
+                .Where(each => each.State == CryptWardenState.Advancing && FlatDistance(each.Position, world.Player.Position) <= Balance.Default.CryptWarden.AttackReach)
+                .Select(each => (each.Id, each.Position, each.Facing)))
+            .ToDictionary(each => each.Id, each => (each.Position, each.Facing));
+    }
+
     [Fact]
     public void Prowling_turns_round_at_a_wall_and_when_it_gets_nowhere()
     {
@@ -194,12 +306,12 @@ public class AttackTurnsTests
         var level = LevelParser.Parse("#####\n#.P.#\n#####");
         var target = new Vector3(5f, 0f, 3f);
         var position = target + new Vector3(1.4f, 0f, 0f);
-        var steering = new EnemySteering(BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height, 0f, Second);
+        var prowling = new Prowling(BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height, 0f);
         var velocity = Vector3.Zero;
         var sides = new HashSet<int>();
         for (var tick = 0; tick < 5 * Second; tick++)
         {
-            var wanted = steering.Prowl(level, position, velocity, new ProwlRound(target, 1.6f, 1.5f, Ticks(Values.WaitSideTime)), [], 1);
+            var wanted = prowling.Next(level, position, velocity, new ProwlRound(target, 1.6f, 1.5f, Ticks(Values.WaitSideTime)), [], 1);
             Assert.True(wanted.Length() <= 1.501f);
             var (next, _) = CharacterCollision.Move(level, position, wanted, BodySizes.Ghoul.Radius, SimulationClock.SecondsPerTick);
             velocity = (next - position) / SimulationClock.SecondsPerTick;
@@ -428,6 +540,95 @@ public class AttackTurnsTests
     }
 
     [Fact]
+    public void One_that_never_attacked_comes_before_one_that_attacked_in_the_first_tick()
+    {
+        var player = new Player(LevelParser.Parse("P"), new Random(1));
+        var place = player.Position + player.View.FlatForward;
+        var turns = new AttackTurns(Values);
+        Ghoul attacked = new(1, place), fresh = new(2, place);
+        Bat bat = new(3, place, new Random(1));
+        turns.Begin(1);
+        Assert.True(turns.TryTake(attacked, [player], 30));
+
+        // Its attack is broken off, and a bolt in the air holds both up; the fresh one comes a tick later.
+        turns.Begin(2);
+        Assert.True(turns.TryTake(bat, [player], 56));
+        turns.LetGo(bat, 56); // lands in tick 58
+        var free = 58 + Gap - 30;
+        for (var tick = 2; tick < free; tick++)
+        {
+            turns.Begin(tick);
+            Assert.False(turns.TryTake(attacked, [player], 30));
+            Assert.False(tick > 2 && turns.TryTake(fresh, [player], 30));
+        }
+
+        turns.Begin(free);
+        Assert.False(turns.TryTake(attacked, [player], 30));
+        Assert.True(turns.TryTake(fresh, [player], 30));
+    }
+
+    [Fact]
+    public void Who_comes_first_holds_back_only_those_that_would_delay_it()
+    {
+        // A long attack (57 ticks) waits because of a bolt, and it comes before the ghoul with its short one (30 ticks).
+        foreach (var (into, may) in new[] { (57 - Gap, true), (57 - Gap + 1, false) })
+        {
+            var player = new Player(LevelParser.Parse("P"), new Random(1));
+            var place = player.Position + player.View.FlatForward;
+            var turns = new AttackTurns(Values);
+            turns.Begin(1);
+            Assert.True(turns.TryTake(new Bat(3, place, new Random(1)), [player], 57 + Gap - 1));
+            Assert.False(turns.TryTake(new CryptWarden(1, place), [player], 57));
+
+            Assert.Equal(may, turns.TryTake(new Ghoul(2, place), [player], into));
+        }
+    }
+
+    [Fact]
+    public void A_ring_for_two_players_that_waits_comes_first_with_each_of_them()
+    {
+        var level = LevelParser.Parse("P");
+        var one = new Player(level, new Random(1));
+        var two = new Player(level, new Random(2));
+        var place = one.Position + one.View.FlatForward;
+        foreach (var target in new[] { one, two })
+        {
+            // Something on the way to the other player holds the ring up; it would be the ghoul's time but for the ring.
+            var turns = new AttackTurns(Values);
+            turns.Begin(1);
+            Assert.True(turns.TryTake(new Ghoul(3, place), [target == one ? two : one], 60));
+            Assert.False(turns.TryTake(new CryptWarden(1, place), [one, two], 60));
+
+            Assert.False(turns.TryTake(new Ghoul(2, place), [target], 60));
+        }
+    }
+
+    [Theory]
+    [InlineData(0f, true)]
+    [InlineData(3f, false)]
+    public void The_ring_takes_the_time_of_those_who_may_be_in_it_only(float beyond, bool taken)
+    {
+        // The one it goes after stands just as far away as it begins the ring; the other one there as well or 3 m further on.
+        var values = Balance.Default.CryptWarden with { RingInterval = 0f, RingIntervalHurtAllies = 0f };
+        var level = LevelParser.Parse("P......\n.......\n.......\n.......\n.......\n.......\n.......");
+        Player target = new(level, new Random(1)), other = new(level, new Random(2));
+        var place = target.Position + new Vector3(0f, 0f, values.RingTriggerRange);
+        other.PlaceAt(place + new Vector3(values.RingTriggerRange + beyond, 0f, 0f));
+        PhotoStudio.Face(other, place);
+        var turns = new AttackTurns(Values);
+        var warden = new CryptWarden(1, place, -Vector3.UnitZ, Balance.Default with { CryptWarden = values });
+        ((IEnemy)warden).TakeTurns(turns);
+        turns.Begin(1);
+
+        warden.Act(level, [target, other], [], new List<GameEvent>());
+
+        Assert.True(warden.IsAnnouncingRing);
+        var ring = Ticks(values.RingWindUpTime);
+        Assert.False(turns.TryTake(new Ghoul(2, target.Position + target.View.FlatForward), [target], ring));
+        Assert.Equal(!taken, turns.TryTake(new Ghoul(3, other.Position + other.View.FlatForward), [other], ring));
+    }
+
+    [Fact]
     public void A_bolt_in_the_air_keeps_its_turn_when_the_bat_dies()
     {
         var player = new Player(LevelParser.Parse("P"), new Random(1));
@@ -465,6 +666,40 @@ public class AttackTurnsTests
 
         var wrong = BalanceFile.Parse("""{ "attackTurns": { "gap": -1, "viewHalfAngle": 181, "behindDelay": 6, "waitPace": 1.5 } }""");
         Assert.Equal(4, wrong.Warnings.Count);
+        Assert.Equal(Values, wrong.Balance.AttackTurns);
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(0.5f)]
+    public void The_file_sets_how_long_one_keeps_its_place(float seconds)
+    {
+        var set = BalanceFile.Parse(FormattableString.Invariant($"{{ \"attackTurns\": {{ \"keepPlaceTime\": {seconds} }} }}"));
+        Assert.Empty(set.Warnings);
+        Assert.Equal(Values with { KeepPlaceTime = seconds }, set.Balance.AttackTurns);
+
+        // The first strikes, the second has to wait and asks no more; the third may once the place of the second is given up.
+        // One that asks in every tick keeps it even at 0.
+        var world = Hall("GGG");
+        var turns = new AttackTurns(set.Balance.AttackTurns);
+        turns.Begin(100);
+        Assert.True(turns.TryTake(world.Ghouls[0], [world.Player], 10));
+        Assert.False(turns.TryTake(world.Ghouls[1], [world.Player], 10));
+        var keeps = Math.Max(1, Ticks(seconds));
+        turns.Begin(100 + keeps);
+        Assert.False(turns.TryTake(world.Ghouls[2], [world.Player], 10));
+        turns.Begin(101 + keeps);
+        Assert.True(turns.TryTake(world.Ghouls[2], [world.Player], 10));
+    }
+
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("5.1")]
+    public void The_file_refuses_an_impossible_time_to_keep_a_place(string seconds)
+    {
+        var wrong = BalanceFile.Parse($"{{ \"attackTurns\": {{ \"keepPlaceTime\": {seconds} }} }}");
+
+        Assert.Single(wrong.Warnings);
         Assert.Equal(Values, wrong.Balance.AttackTurns);
     }
 }

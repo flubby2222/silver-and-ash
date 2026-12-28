@@ -198,6 +198,50 @@ public class CrossbowSkeletonTurnsTests
         });
     }
 
+    [Theory]
+    [InlineData(1f, true)]
+    [InlineData(0f, false)]
+    public void One_that_cannot_ask_for_a_moment_keeps_its_place(float keepPlaceTime, bool keeps)
+    {
+        // The first spans, the other two wait. The one whose turn is next is stunned until after that turn has come.
+        var balance = Lasting with { AttackTurns = Lasting.AttackTurns with { KeepPlaceTime = keepPlaceTime } };
+        var world = Hall("SSS", balance);
+        Assert.True(RunUntil(world, PlayerInput.None, 10 * Second, w => w.Events.Any(e => e is CrossbowSkeletonWindUp)));
+        RunTicks(world, PlayerInput.None, 3);
+        var waiting = world.CrossbowSkeletons.Where(each => each.State == CrossbowSkeletonState.Ready).ToList();
+        Assert.Equal(2, waiting.Count);
+        waiting[0].Status.Apply(StatusKind.Stun, Gap + 15, 0);
+
+        var next = When(world, 2 * Second, e => e is CrossbowSkeletonWindUp).Select(each => ((CrossbowSkeletonWindUp)each.Event).SkeletonId);
+
+        Assert.Equal(waiting[keeps ? 0 : 1].Id, next.First());
+    }
+
+    [Fact]
+    public void Against_a_crypt_warden_the_warden_goes_first_unless_the_skeleton_has_waited_longer()
+    {
+        // The ghoul strikes; warden and skeleton want to land at the same time after it, and the skeleton asks first.
+        var world = Hall("SGW");
+        IReadOnlyList<Player> targets = [world.Player];
+        IEnemy skeleton = world.CrossbowSkeletons.Single();
+        IEnemy warden = world.CryptWardens.Single();
+        var turns = new AttackTurns(Balance.Default.AttackTurns);
+        turns.Begin(100);
+        Assert.True(turns.TryTake(world.Ghouls.Single(), targets, WindUp));
+        Assert.False(turns.TryTake(skeleton, targets, WindUp));
+        Assert.False(turns.TryTake(warden, targets, WindUp));
+
+        // The ghoul does not really strike, so its turn is free again.
+        turns.Begin(101);
+        Assert.False(turns.TryTake(skeleton, targets, WindUp));
+        Assert.True(turns.TryTake(warden, targets, WindUp));
+
+        // The warden has had its turn: now the skeleton is first.
+        turns.Begin(102);
+        Assert.False(turns.TryTake(warden, targets, WindUp));
+        Assert.True(turns.TryTake(skeleton, targets, WindUp));
+    }
+
     // ----- How it waits -----
 
     [Fact]
