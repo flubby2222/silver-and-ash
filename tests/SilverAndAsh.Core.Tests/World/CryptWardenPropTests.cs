@@ -10,11 +10,6 @@ namespace SilverAndAsh.Core.Tests.World;
 /// </summary>
 public class CryptWardenPropTests
 {
-    // The body is tried at points this far apart: a way of 1.2 m leaves a body 1 m wide only 0.2 m to spare.
-    private const float Step = 0.1f;
-
-    private static readonly int StepsPerCell = (int)MathF.Round(Level.CellSize / Step);
-
     // Every place of a small prop taken: the fullest arrangement.
     private static readonly Balance Full = Balance.Default with { Props = Balance.Default.Props with { SmallChance = 1f } };
 
@@ -64,44 +59,9 @@ public class CryptWardenPropTests
         where x != 0f || z != 0f
         select middle + new Vector3(x, 0f, z);
 
-    private static bool StandsFree(IEnumerable<Prop> props, Vector3 position) => !props.Any(prop =>
-        prop.Overlaps(position, BodySizes.CryptWarden.Radius, BodySizes.CryptWarden.Height, BodySizes.Player.StepHeight));
+    private static bool StandsFree(IEnumerable<Prop> props, Vector3 position) =>
+        RoomWalk.StandsFree(props, position, BodySizes.CryptWarden.Radius, BodySizes.CryptWarden.Height);
 
-    // Fills the room and its doors with the warden's body from its place on, point by point. Next to walls the body
-    // counts as a square, which only makes the ways narrower.
-    private static bool ReachesEveryDoor(GeneratedLevel generated, IReadOnlyList<Prop> props, PlacedRoom room, Vector3 start)
-    {
-        var doors = generated.Doors.Where(door => door.Joins(room.Index)).SelectMany(door => door.Cells).ToList();
-        var open = room.FloorCells.Concat(doors).ToHashSet();
-        var near = props.Where(prop => open.Contains(Level.ToGrid(prop.Centre.X, prop.Centre.Y))).ToList();
-        var seen = new HashSet<(int X, int Z)>();
-        var next = new Queue<(int X, int Z)>();
-        Visit(((int)MathF.Round(start.X / Step), (int)MathF.Round(start.Z / Step)));
-        while (next.TryDequeue(out var point))
-        {
-            Visit((point.X + 1, point.Z));
-            Visit((point.X - 1, point.Z));
-            Visit((point.X, point.Z + 1));
-            Visit((point.X, point.Z - 1));
-        }
-
-        return doors.All(door => seen.Contains(((door.X * StepsPerCell) + (StepsPerCell / 2), (door.Z * StepsPerCell) + (StepsPerCell / 2))));
-
-        void Visit((int X, int Z) point)
-        {
-            if (!seen.Contains(point) && Fits(new Vector3(point.X * Step, start.Y, point.Z * Step)))
-            {
-                seen.Add(point);
-                next.Enqueue(point);
-            }
-        }
-
-        bool Fits(Vector3 at)
-        {
-            const float Radius = BodySizes.CryptWarden.Radius - 0.01f;
-            return open.Contains(Level.ToGrid(at.X - Radius, at.Z - Radius)) && open.Contains(Level.ToGrid(at.X + Radius, at.Z - Radius))
-                && open.Contains(Level.ToGrid(at.X - Radius, at.Z + Radius)) && open.Contains(Level.ToGrid(at.X + Radius, at.Z + Radius))
-                && StandsFree(near, at);
-        }
-    }
+    private static bool ReachesEveryDoor(GeneratedLevel generated, IReadOnlyList<Prop> props, PlacedRoom room, Vector3 start) =>
+        RoomWalk.ReachesEveryDoor(generated, props, room, start, BodySizes.CryptWarden.Radius, BodySizes.CryptWarden.Height);
 }

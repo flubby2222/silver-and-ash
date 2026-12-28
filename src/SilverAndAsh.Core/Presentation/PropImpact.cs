@@ -27,4 +27,26 @@ public static class PropImpact
 
         return weapon == WeaponKind.ThrowingKnives ? 0 : ShotTicks;
     }
+
+    /// <summary>
+    /// The tick of the world from which <paramref name="piece"/> is no longer seen where it stood: it goes to pieces, or
+    /// starts to fall after the blow that broke what carried it. Null while it stands.
+    /// </summary>
+    public static long? GoneFromTick(GameWorld world, PropPiece piece)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(piece);
+        return piece switch
+        {
+            { Condition: PropCondition.Broken, HitBy: { } weapon } => piece.HitTick + DelayTicks(weapon, world.Balance),
+            { Fall: { } fall } => fall.StartTick + DelayOfTheBlowAt(world, fall.StartTick) + fall.DelayTicks,
+            _ => null,
+        };
+    }
+
+    // The crate under a falling one breaks with the delay of the blow that broke it.
+    private static int DelayOfTheBlowAt(GameWorld world, long tick) => world.Props
+        .Where(piece => piece.Condition == PropCondition.Broken && piece.HitTick == tick && piece.HitBy is not null)
+        .Select(piece => DelayTicks(piece.HitBy!.Value, world.Balance))
+        .FirstOrDefault();
 }

@@ -10,7 +10,7 @@ public enum WeightClass
     /// <summary>A small foe: the ghoul, the bat.</summary>
     Light,
 
-    /// <summary>A big foe: the variant ghoul, the crypt warden.</summary>
+    /// <summary>A big foe: the variant ghoul, the crossbow skeleton, the crypt warden.</summary>
     Heavy,
 
     /// <summary>The boss: Gorm.</summary>
@@ -27,6 +27,7 @@ internal static class WeightClasses
             [(typeof(Ghoul), EnemyClass.Normal)] = WeightClass.Light,
             [(typeof(Ghoul), EnemyClass.Elite)] = WeightClass.Heavy,
             [(typeof(Bat), EnemyClass.Normal)] = WeightClass.Light,
+            [(typeof(CrossbowSkeleton), EnemyClass.Elite)] = WeightClass.Heavy,
             [(typeof(CryptWarden), EnemyClass.ElitePlus)] = WeightClass.Heavy,
             [(typeof(Gorm), EnemyClass.Boss)] = WeightClass.Boss,
         };

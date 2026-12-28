@@ -25,6 +25,9 @@ internal sealed class FurnishedMode
     /// <summary>From this many halls on, a kind that never had a way makes the run a finding: it would check nothing.</summary>
     private const int EnoughHalls = 6;
 
+    /// <summary>So long a crossbow skeleton stands with its back to the wall until that counts as its end, in ticks.</summary>
+    private const int AtBay = 3 * SimulationClock.TicksPerSecond;
+
     private readonly List<int> _seeds = [];
 
     public double? Density { get; set; }
@@ -57,6 +60,8 @@ internal sealed class FurnishedMode
             Close(BodySizes.Bat.Radius), Hit),
         new("warden", BodySizes.CryptWarden.Radius, BodySizes.CryptWarden.Height, true, (level, at) => level.WithEnemies([], [], null, at),
             Close(BodySizes.CryptWarden.Radius), Hit),
+        new("skeleton", BodySizes.CrossbowSkeleton.Radius, BodySizes.CrossbowSkeleton.Height, true, (level, at) => level.WithEnemies([], [], null, null, at),
+            balance => balance.CrossbowSkeleton.StandRange, (world, healthBefore) => Hit(world, healthBefore) || StandsAtBay(world)),
         new("Gorm", BodySizes.Gorm.Radius, BodySizes.Gorm.Height, true, (level, at) => level.WithEnemies([], [], at),
             balance => balance.Gorm.StopDistance - 0.1f,
             (world, _) => Play.Distance(world.Gorm!.Position, world.Player.Position) <= world.Balance.Gorm.StopDistance + 0.1f),
@@ -65,6 +70,11 @@ internal sealed class FurnishedMode
     private static Func<Balance, float> Close(float radius) => _ => BodySizes.Player.Radius + radius + 0.3f;
 
     private static bool Hit(GameWorld world, int healthBefore) => world.Player.Health < healthBefore;
+
+    // A crossbow skeleton (issue #334) shoots from afar. With the player too near and no way out it stands with its back to the
+    // wall and does not shoot: that is its end of the way as well.
+    internal static bool StandsAtBay(GameWorld world) =>
+        world.CrossbowSkeletons is [{ State: CrossbowSkeletonState.Cornered } skeleton] && skeleton.StateTicks >= AtBay;
 
     /// <summary>Reads the level text of <paramref name="path"/> for --hall: a 'P', and the enemy at 'E', 'G' or 'T'.</summary>
     public string? LoadHall(string path)

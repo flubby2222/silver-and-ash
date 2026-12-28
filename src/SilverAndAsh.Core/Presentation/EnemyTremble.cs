@@ -4,7 +4,7 @@ using SilverAndAsh.Core.Gameplay;
 namespace SilverAndAsh.Core.Presentation;
 
 /// <summary>
-/// How the big enemies (Gorm and the stronger ghoul) shake when a weapon hit lands (issue #1529, variant A "Beben" of the probe
+/// How the big enemies (Gorm, the stronger ghoul, the crossbow skeleton) shake when a weapon hit lands (issue #1529, variant A "Beben" of the probe
 /// #1027, judged on 2026-12-24): the whole figure jumps sideways in steps of two ticks, dying down, with a small shove back at
 /// first. Picture only - the rules never see it, position and hit bodies stay as they are. How long and how far is
 /// <see cref="TrembleBalance"/>. Time is real time, so it runs on through the hit-stop.
@@ -112,6 +112,18 @@ public sealed class EnemyTremble(TrembleBalance balance)
         ArgumentNullException.ThrowIfNull(gorm);
         var offset = gorm.IsDead ? Vector3.Zero : Offset(gorm.Id, gorm.Facing, step => step.Gorm, reacts: false);
         _shown[gorm.Id] = offset;
+        return offset;
+    }
+
+    /// <summary>
+    /// The same for a crossbow skeleton (issue #334). Its bones throw chest and skull back at every hit
+    /// (<see cref="CrossbowSkeletonMotion"/>), so there is no shove back on top.
+    /// </summary>
+    public Vector3 Show(CrossbowSkeleton skeleton)
+    {
+        ArgumentNullException.ThrowIfNull(skeleton);
+        var offset = skeleton.IsDead ? Vector3.Zero : Offset(skeleton.Id, skeleton.Facing, step => step.CrossbowSkeleton, reacts: true);
+        _shown[skeleton.Id] = offset;
         return offset;
     }
 
