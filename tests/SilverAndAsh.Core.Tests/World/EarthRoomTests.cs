@@ -394,6 +394,7 @@ public class EarthRoomTests
     {
         Assert.All(Levels.Value, level => Assert.Equal(EarthLayout.Mirrored, SurfaceVariants.For(level).Earth));
         Assert.Equal(8f, LevelTextureSet.Earth.TileSize);
+        Assert.Equal("earth_wall.png", LevelTextureSet.Catacombs.FileFor(SurfaceKind.Wall, TextureVariant.Earth));
     }
 
     [Fact]
