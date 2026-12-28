@@ -211,6 +211,9 @@ public class PhotoSceneTests
             "props-10m", "props-10m-broken", "props-2m-table-stack", "props-2m-table-stack-broken", "props-2m-barrel-chair",
             "props-2m-barrel-chair-broken", "props-2m-bucket-urn", "props-2m-bucket-urn-broken", "props-2m-pumpkin-candle",
             "props-2m-pumpkin-candle-broken", "props-2m-table-hit-1", "props-2m-table-hit-2", // issue #1443
+            "dungeon-2m-chained-wall", "dungeon-2m-ball-and-chain", "dungeon-2m-straw-bed", "dungeon-2m-iron-cage", "dungeon-2m-hanging-chain",
+            "dungeon-2m-grille-door", "dungeon-9m-chained-wall", "dungeon-9m-ball-and-chain", "dungeon-9m-straw-bed", "dungeon-9m-iron-cage",
+            "dungeon-9m-hanging-chain", "dungeon-9m-grille-door", // issue #1475
             "height-35", "height-45", "height-60", "height-80", "height-stairs-80", // issue #1405
             "earth-room", "earth-room-around", "earth-room-corner", "earth-room-corner-around", "earth-room-yoke", "earth-room-gap",
             "earth-room-10m", "earth-room-back", "earth-room-wall", "earth-room-breach-a", "earth-room-breach-b", "earth-room-breach-c",
