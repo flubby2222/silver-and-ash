@@ -374,7 +374,7 @@ Seit #1514 umkreist der Bot `fight` sein Ziel, weicht angesagten Angriffen und G
 - **Schwerer Gegner:** Der dicke Ghul (`heavy`, wie der Gruftwächter 0,3 s Taumeln und 1,5 s Schonzeit) hat bei leichten Schlägen dieselben Zahlen wie der Ghul.
 - **Niemand wird festgehalten:** Bei leichten Schlägen liegen zwischen zwei Taumlern beim Ghul mindestens 97 Ticks (Schonzeit 90), bei Gorm mindestens 301 (Schonzeit 300). Kürzer wird es nur beim vollen Schlag durch den Konter, mit und ohne Boon.
 
-**Zum Vergleich, nur gemessen und nicht eingebaut:** erste Wahl stärker, jede weitere schwächer, nie mehr als 20 Punkte – Aufschlag `20 × (1 − 0,7^Wahlen)`, also 6 / 10,2 / 13,1 / 16,6 … und nach zehn Wahlen **19,4 %** (`--curve 0.06,0.2`).
+**Zum Vergleich, nur gemessen und nicht eingebaut:** erste Wahl stärker, jede weitere schwächer, nie mehr als 20 Punkte – Aufschlag `20 × (1 − 0,7^Wahlen)`, also 6 / 10,2 / 13,1 / 15,2 / 16,6 … und nach zehn Wahlen **19,4 %** (`--curve 0.06,0.2`).
 
 | Gegner, Schlag | 0 (+0 %) | 1 (+6 %) | 3 (+13,1 %) | 5 (+16,6 %) | 10 (+19,4 %) |
 |---|---|---|---|---|---|
