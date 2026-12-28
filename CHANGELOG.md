@@ -8,6 +8,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ### Geändert
 - **Jagdaxt in den Farben der übrigen Waffen (#1742):** Grauer Stahl, silberne Schneide, braunes Holz und Leder, in der Hand, als Beute, auf der Karte und im HUD. Vorher war der Kopf bläulich.
+
 ### Hinzugefügt
 - **Neuer Boon „Impact“ (#1595, vorläufig):** Jede Wahl beim Levelaufstieg erhöht die Chance, dass ein Nahkampftreffer den Gegner taumeln lässt, um 3 Prozentpunkte.
 
