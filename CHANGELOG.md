@@ -7,7 +7,8 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
-- **Dash zerbricht Props (#1737, vorläufig):** Wer durch Kisten, Fässer und andere zerbrechliche Stücke dasht, zerbricht sie und wird davon nicht gebremst. Jeder Dash zählt je Stück als ein Treffer; der Tisch zerbricht erst beim dritten und stoppt den Dash, solange er steht. Kerzenständer, Ausweichschritt und Gegner sind nicht betroffen.
+- **Dash zerbricht Props (#1737, vorläufig):** Wer durch Kisten, Fässer und andere zerbrechliche Stücke dasht, zerbricht sie und wird davon nicht gebremst. Jeder Dash zählt je Stück als ein Treffer; der Tisch zerbricht erst beim dritten und steht bis dahin im Weg wie bisher. Kerzenständer, Ausweichschritt und Gegner sind nicht betroffen.
+- **Fallende Kiste zerbricht an dir (#1737, vorläufig):** Fällt die obere Kiste eines Stapels auf dich oder einen Gegner, zerbricht sie dort und schiebt niemanden mehr zur Seite. Sie macht keinen Schaden; Silber gibt es wie bei jedem Bruch.
 
 ## [0.15.0] – 2026-12-28 – Konter & Katakomben
 
