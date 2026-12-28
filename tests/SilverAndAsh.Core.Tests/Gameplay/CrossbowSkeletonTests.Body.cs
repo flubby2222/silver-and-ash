@@ -52,6 +52,22 @@ public partial class CrossbowSkeletonTests
         Assert.Contains(events, e => e is GhoulHit);
     }
 
+    // The bones disappear once and do not come back while the game goes on.
+    [Fact]
+    public void Its_bones_disappear_after_a_while_and_stay_away()
+    {
+        var world = new GameWorld(LevelParser.Parse("P\n.\n.\n.").WithEnemies([], [], skeletonCells: [(0, 2)]), 1, Blind);
+        var skeleton = world.CrossbowSkeletons[0];
+        skeleton.TakeDamage(Values.MaxHealth, []);
+        var lies = SimulationClock.SecondsToTicks(Values.CorpseTime);
+
+        for (var tick = 1; tick <= lies + SimulationClock.TicksPerSecond; tick++)
+        {
+            world.Tick(PlayerInput.None);
+            Assert.True(skeleton.IsGone == (tick >= lies), $"Gone is {skeleton.IsGone} in tick {tick} of {lies}.");
+        }
+    }
+
     // A wave that has not come out yet: all of it is in the floor, and shots fly on over it until it has risen.
     [Fact]
     public void It_waits_in_the_floor_and_cannot_be_hit_until_it_has_risen()
