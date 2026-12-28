@@ -45,8 +45,10 @@ import prop_bausteine as PB  # noqa: E402
 import prop_formen as PF  # noqa: E402
 import textur_bausteine as TB  # noqa: E402
 import wall_tile_shapes as R1  # noqa: E402
+from pillar_kit import WALL_FILES, write_sources  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(HIER))
+SOURCES = os.path.join(HIER, "erdraum_durchbruch_sources.sha256")
 HOCH, HALB, DICK = 3.5, 1.0, 0.45
 VERSATZ = (0.0, 0.0, 2.158)
 RICHTWERT = 400                                                 # Dreiecke je Requisite (Art Bible)
@@ -277,6 +279,7 @@ def main():
     erd = os.path.abspath(args.pop(args.index("--erde") + 1)) if "--erde" in args else texturen
     ordner = [a for a in args if not a.startswith("--")]
     ziel = os.path.abspath(ordner[0]) if ordner else os.path.join(ROOT, "assets", "models")
+    im_spiel = not ordner and erd == texturen                    # nur dann gilt die Liste der gelesenen Bilder
     pal = TB.palette_laden(os.path.join(ROOT, "assets", "palette", "hauptpalette.json"))
     pal["Erde"] = [list(c) for c in ERDE_R2]
     pal.setdefault("Tiefe", [[16, 11, 20]])
@@ -296,6 +299,9 @@ def main():
             assert z["dreiecke"] <= RICHTWERT, "%s: %d Dreiecke, Richtwert %d" % (name, z["dreiecke"], RICHTWERT)
             shutil.copyfile(os.path.join(bau, name + ".glb"), os.path.join(ziel, name + ".glb"))
             print("DURCHBRUCH", name, "Dreiecke", z["dreiecke"], "Atlas", z["atlas"], "Farben", z["farben"], z["min"], z["max"])
+    if im_spiel:
+        write_sources(SOURCES, "tools/models/erdraum_durchbruch.py", "broken edge and the passage of the earth room",
+                      list(WALL_FILES.values()) + ["earth_%s.png" % f for f in ("wall", "floor", "ceiling")])
 
 
 if __name__ == "__main__":
