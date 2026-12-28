@@ -156,6 +156,27 @@ public class StepHeadroomTests
     }
 
     [Theory]
+    [InlineData(Low.SolidFromBeforeTheStep, 4f, 4.3f, 6.1f)]
+    [InlineData(Low.Cells, 4f, 4.3f, 6.1f)]
+    [InlineData(Low.CellsBeforeAStepOfCells, 4f, 4.3f, 6.1f)]
+    [InlineData(Low.Cells, 5.5f, 5.55f, 7.35f)]
+    public void On_an_upper_floor_rounding_does_not_let_it_onto_a_step_without_headroom(Low low, float ground, float step, float underside)
+    {
+        // Higher up floats are coarser: the gap is a hair lower than the body, yet "ceiling minus height" is the step itself.
+        Assert.True(underside - step < Height && underside - Height >= step, "these heights prove nothing");
+        var player = Start(Hall(low, underside, wall: false, rise: step, ground), 0.5f, 0f, ground);
+        for (var tick = 0; tick < 60; tick++)
+        {
+            player.Tick(Forward);
+
+            Assert.Equal(ground, player.Position.Y);
+            Assert.True(player.Position.Z + Radius < StepStart + Tolerance, $"tick {tick}: {player.Position}");
+        }
+
+        Assert.Equal(StepStart - Radius, player.Position.Z, Tolerance);
+    }
+
+    [Theory]
     [InlineData(BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height)]
     [InlineData(BodySizes.CryptWarden.Radius, BodySizes.CryptWarden.Height)]
     [InlineData(BodySizes.Gorm.Radius, BodySizes.Gorm.Height)]
@@ -285,7 +306,7 @@ public class StepHeadroomTests
                     for (var tick = 0; tick < 45; tick++)
                     {
                         player.Tick(InputOf(way, tick));
-                        Assert.False(IsInSomething(level, player), $"seed {seed}, {way} at the step at {place} ({rise} m, room {room} m), tick {tick}: {player.Position}");
+                        Assert.False(HeadIsInACeiling(level, player.Position, player.CollisionHeight), $"seed {seed}, {way} at the step at {place} ({rise} m, room {room} m), tick {tick}: {player.Position}");
                         climbed += player.Position.Y == rise ? 1 : 0;
                         stopped += player.IsGrounded && player.Position.Y == 0f && room < rise && Touches(place, player.Position) ? 1 : 0;
                     }
@@ -294,6 +315,24 @@ public class StepHeadroomTests
         }
 
         Assert.True(stopped > 1000 && climbed > 1000, $"stopped in {stopped} ticks, on a step in {climbed} - the test would prove too little");
+    }
+
+    [Fact]
+    public void A_head_counts_as_in_a_ceiling_below_a_solid_or_a_cell_but_not_beside_something_on_the_floor()
+    {
+        var below = new Vector3(Middle, 0f, StepStart + 2f);
+        foreach (var low in new[] { Low.SolidOverTheStep, Low.Cells })
+        {
+            var level = Hall(low, Underside, wall: false, rise: 0f);
+            Assert.False(HeadIsInACeiling(level, below, Height));
+            Assert.True(HeadIsInACeiling(level, below with { Y = Rise }, Height));
+        }
+
+        // Pressed 2 cm into the side of a barrel, as between a wall and the barrel: no matter of the head.
+        var barrel = Hall(Low.Cells, 15f, wall: false, rise: 0f).WithProps([new Prop(Stone(1f, 1f, 1f), Middle, StepStart)]);
+        var beside = new Vector3(Middle, 0f, StepStart - 0.5f - Radius + 0.02f);
+        Assert.True(CharacterCollision.Overlaps(barrel, beside, Radius));
+        Assert.False(HeadIsInACeiling(barrel, beside, Height));
     }
 
     // Right at the side of the step, 1 m wide and deep.
@@ -327,6 +366,17 @@ public class StepHeadroomTests
     private static bool IsInSomething(Level level, Player player) =>
         CharacterCollision.Overlaps(level, player.Position, Radius - Tolerance, player.CollisionHeight - Tolerance, StepHeight);
 
+    /// <summary>
+    /// True if something that begins above the feet reaches down below the head: a solid that is in the way of the body, but
+    /// not of its lowest millimetre, or a cell with too low a ceiling. What stands on the floor beside the body does not count.
+    /// </summary>
+    private static bool HeadIsInACeiling(Level level, Vector3 feet, float height)
+    {
+        const float Within = Radius - Tolerance;
+        return level.Solids.Any(solid => solid.Overlaps(feet, Within, height - Tolerance, StepHeight) && !solid.Overlaps(feet, Within, Tolerance, StepHeight))
+            || CharacterCollision.FloorAndCeiling(level, feet, Within, height: 0f, float.PositiveInfinity).Ceiling < feet.Y + height - Tolerance;
+    }
+
     private static PlayerInput InputOf(Way way, int tick) => way switch
     {
         Way.Jump => Forward with { Jump = tick % 40 == 0 },
@@ -343,9 +393,9 @@ public class StepHeadroomTests
         CharacterCollision.MoveVertically(
             level, position, Vector3.Zero, Radius, Height, Balance.Default.Player.Gravity, SimulationClock.SecondsPerTick, boxes);
 
-    private static Player Start(Level level, float distance, float degreesAside)
+    private static Player Start(Level level, float distance, float degreesAside, float ground = 0f)
     {
-        var from = new Vector3(Middle, 0f, StepStart - Radius - distance);
+        var from = new Vector3(Middle, ground, StepStart - Radius - distance);
         var (sin, cos) = MathF.SinCos(degreesAside * MathF.PI / 180f);
         return Facing(level, from, from + new Vector3(sin, 0f, cos), 0f);
     }
@@ -367,9 +417,10 @@ public class StepHeadroomTests
 
     /// <summary>
     /// 30 x 28 m, 20 m high, with a step (or a wall) from <see cref="StepStart"/> on and a ceiling of that
-    /// <paramref name="underside"/> as <paramref name="low"/> says. The player looks along +Z.
+    /// <paramref name="underside"/> as <paramref name="low"/> says. The player looks along +Z. All heights count from 0, also
+    /// that of the step (<paramref name="rise"/>) where the floor before it is at <paramref name="ground"/>.
     /// </summary>
-    private static Level Hall(Low low, float underside, bool wall, float rise = Rise)
+    private static Level Hall(Low low, float underside, bool wall, float rise = Rise, float ground = 0f)
     {
         const float Sky = 20f;
         var ofCells = low is Low.CellsBeforeAStepOfCells;
@@ -380,15 +431,15 @@ public class StepHeadroomTests
             {
                 var isStep = z * Level.CellSize >= StepStart;
                 cells[x, z] = x is 0 or 14 || z is 0 or 13 || (ofCells && isStep && wall) ? Cell.Wall
-                    : ofCells ? (isStep ? new Cell(false, rise, Sky) : new Cell(false, 0f, underside))
-                    : new Cell(false, 0f, low is Low.Cells && z * Level.CellSize >= StepStart - 4f ? underside : Sky);
+                    : ofCells ? (isStep ? new Cell(false, rise, Sky) : new Cell(false, ground, underside))
+                    : new Cell(false, ground, low is Low.Cells && z * Level.CellSize >= StepStart - 4f ? underside : Sky);
             }
         }
 
         var solids = new List<Prop>();
-        if (!ofCells && (wall || rise > 0f))
+        if (!ofCells && (wall || rise > ground))
         {
-            solids.Add(Block(wall ? underside : rise, 0f, StepStart, 26f));
+            solids.Add(Block((wall ? underside : rise) - ground, ground, StepStart, 26f));
         }
 
         if (low is Low.SolidOverTheStep or Low.SolidFromBeforeTheStep)
