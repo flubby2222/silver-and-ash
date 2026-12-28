@@ -32,14 +32,12 @@ internal static class EndScreen
     {
         var place = Place(summary);
         var lines = EndScreenRows.For(summary).Count;
-        var keys = EndScreenKeys.For(
-            place.RowsShown < lines, Controls.IsKeyPressed(KeyboardKey.Up), Controls.IsKeyPressed(KeyboardKey.Down),
-            Controls.IsKeyPressed(KeyboardKey.Left), Controls.IsKeyPressed(KeyboardKey.Right));
-        menu.Move = keys.Move;
-        menu.Turn(
-            EndScreenLayout.Turn(place, Raylib.GetScreenWidth(), lines, menu.FirstRow, Controls.GetMousePosition(),
-                Controls.GetMouseWheelMove(), keys.Turn),
-            menu.Selected);
+        var frame = EndScreenFrame.For(
+            place, Raylib.GetScreenWidth(), lines, menu.FirstRow, Controls.GetMousePosition(), Controls.GetMouseWheelMove(),
+            up: Controls.IsKeyPressed(KeyboardKey.Up), down: Controls.IsKeyPressed(KeyboardKey.Down),
+            left: Controls.IsKeyPressed(KeyboardKey.Left), right: Controls.IsKeyPressed(KeyboardKey.Right));
+        menu.Move = frame.Move;
+        menu.Turn(frame.FirstRow, menu.Selected);
         return menu.Update(place.Buttons, out _);
     }
 

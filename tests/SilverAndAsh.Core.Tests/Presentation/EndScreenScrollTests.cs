@@ -39,6 +39,8 @@ public class EndScreenScrollTests
     [Theory]
     [InlineData(854, 480)]
     [InlineData(1920, 1080)]
+    [InlineData(640, 360)]
+    [InlineData(811, 456)]
     public void With_more_than_the_usual_lines_both_buttons_end_above_the_bar_at_the_foot_of_the_HUD(int width, int height)
     {
         var parts = HudParts.Parse(File.ReadAllText(RepositoryFiles.Find("assets/hud/hud_parts.json")));
@@ -66,6 +68,81 @@ public class EndScreenScrollTests
     public void Up_and_down_choose_a_button_until_the_list_turns(
         bool turns, bool up, bool down, bool left, bool right, int turn, int move) =>
         Assert.Equal(new EndScreenKeys(turn, move), EndScreenKeys.For(turns, up, down, left, right));
+
+    // Frame after frame as EndScreen.Update asks: each frame starts where the one before left the list.
+    [Fact]
+    public void Frames_turn_the_list_to_its_end_and_back_while_left_and_right_choose_the_button()
+    {
+        const int width = 854;
+        const int lines = 14;
+        var place = EndScreenLayout.For(width, 480, lines);
+        var list = EndScreenLayout.List(place, width);
+        var over = new Vector2(list.CentreX, list.CentreY);
+        var last = lines - place.RowsShown;
+        var first = 0;
+
+        EndScreenFrame Frame(bool up = false, bool down = false, bool left = false, bool right = false, float wheel = 0f)
+        {
+            var frame = EndScreenFrame.For(place, width, lines, first, over, wheel, up, down, left, right);
+            first = frame.FirstRow;
+            return frame;
+        }
+
+        for (var row = 1; row <= last; row++)
+        {
+            Assert.Equal(new EndScreenFrame(row, 0), Frame(down: true));
+        }
+
+        Assert.Equal(new EndScreenFrame(last, 0), Frame(down: true));
+        var bar = Assert.NotNull(EndScreenLayout.ScrollBar(place, width, lines, first));
+        Assert.Equal(bar.Track.Bottom, bar.Thumb.Bottom, 2);
+
+        Assert.Equal(new EndScreenFrame(last, 1), Frame(right: true));
+        Assert.Equal(new EndScreenFrame(last, -1), Frame(left: true));
+        Assert.Equal(new EndScreenFrame(last, 0), Frame());
+        Assert.Equal(new EndScreenFrame(last - 1, 0), Frame(up: true));
+        Assert.Equal(new EndScreenFrame(last - 2, 0), Frame(wheel: 1f));
+    }
+
+    [Fact]
+    public void Frames_of_a_list_that_does_not_turn_leave_it_at_the_top_and_move_with_up_and_down()
+    {
+        var place = EndScreenLayout.For(854, 480, 11);
+        var list = EndScreenLayout.List(place, 854);
+        var over = new Vector2(list.CentreX, list.CentreY);
+
+        Assert.Equal(new EndScreenFrame(0, 1), EndScreenFrame.For(place, 854, 11, 0, over, -1f, false, true, false, false));
+        Assert.Equal(new EndScreenFrame(0, -1), EndScreenFrame.For(place, 854, 11, 0, over, 0f, true, false, false, false));
+        Assert.Equal(new EndScreenFrame(0, 0), EndScreenFrame.For(place, 854, 11, 0, over, 0f, false, false, false, true));
+    }
+
+    // Game draws with Raylib and no test can call it: the lines that join it to the rule above are held here by their words.
+    [Fact]
+    public void The_end_screen_hands_its_frame_to_the_menu_and_draws_the_bar_where_the_menu_stands()
+    {
+        var screen = Code("EndScreen.cs");
+        var menu = Code("MenuView.cs");
+
+        Assert.Contains("EndScreenFrame.For( place, Raylib.GetScreenWidth(), lines, menu.FirstRow,", screen, StringComparison.Ordinal);
+        Assert.Contains(
+            "up: Controls.IsKeyPressed(KeyboardKey.Up), down: Controls.IsKeyPressed(KeyboardKey.Down), "
+                + "left: Controls.IsKeyPressed(KeyboardKey.Left), right: Controls.IsKeyPressed(KeyboardKey.Right));",
+            screen, StringComparison.Ordinal);
+        Assert.Contains(
+            "menu.Move = frame.Move; menu.Turn(frame.FirstRow, menu.Selected); return menu.Update(place.Buttons, out _);",
+            screen, StringComparison.Ordinal);
+        Assert.Contains("InventoryItems.First(menu.FirstRow, rows.Count, place.RowsShown)", screen, StringComparison.Ordinal);
+        Assert.Contains(
+            "MenuArt.DrawScrollBar(EndScreenLayout.ScrollBar(place, Raylib.GetScreenWidth(), rows.Count, first));",
+            screen, StringComparison.Ordinal);
+        Assert.Contains("if (Move is null ? Controls.IsKeyPressed(KeyboardKey.Down) : Move > 0)", menu, StringComparison.Ordinal);
+        Assert.Contains("if (Move is null ? Controls.IsKeyPressed(KeyboardKey.Up) : Move < 0)", menu, StringComparison.Ordinal);
+    }
+
+    // A Game source file with every run of blanks and line breaks as one blank.
+    private static string Code(string file) => string.Join(' ', File
+        .ReadAllText(Path.Combine(RepositoryFiles.Find("src/SilverAndAsh.Game"), "Rendering", file))
+        .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     [Fact]
     public void The_wheel_stops_at_both_ends()
