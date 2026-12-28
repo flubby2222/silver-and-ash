@@ -6,7 +6,12 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+- **Neuer Boon „Impact“ (#1595, vorläufig):** Jede Wahl beim Levelaufstieg erhöht die Chance, dass ein Nahkampftreffer den Gegner taumeln lässt, um 3 Prozentpunkte.
+- **Kerzenflammen und Kerzenlicht (#1446):** Die Kerzenständer in den Räumen brennen: drei kleine, züngelnde Flammen werfen warmes Licht auf Boden und Wände im Umkreis von 3,2 m. Wände halten es auf.
+
 ### Geändert
+- **Jagdaxt in den Farben der übrigen Waffen (#1742):** Grauer Stahl, silberne Schneide, braunes Holz und Leder, in der Hand, als Beute, auf der Karte und im HUD. Vorher war der Kopf bläulich.
 - **Ein Geheimraum aus Erde (#1416):** Einer der beiden Geheimräume ist jetzt in die Erde gegraben: Erdwände, Holzverbau und Wurzeln statt Stein, und er ist niedriger als die übrigen Räume. Wer seine rissige Wand aufbricht, steigt durch ein gezacktes Loch in der Mauer.
 
 ## [0.15.0] – 2026-12-28 – Konter & Katakomben

@@ -277,6 +277,7 @@ public static class MotionScenes
         EarthRoomScenes.WalkIn(),
         EarthRoomScenes.BreakAndWalkIn(),
         .. GhoulCrowdScenes.Clips(),
+        .. CandleScenes.Clips(),
     ];
 
     /// <summary>The clip called <paramref name="name"/>, or null.</summary>
