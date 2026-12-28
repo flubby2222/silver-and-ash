@@ -963,7 +963,8 @@ public sealed partial class Player
         var boxes = _boxes().ToList();
         (Position, Velocity) = CharacterCollision.Move(
             _level, Position, Velocity, BodySizes.Player.Radius, Dt, CollisionHeight, bodies: _bodies().ToList(), boxes: boxes,
-            climbs: true, ram: IsDashing && DashStrikes is { } strikes ? (feet, velocity) => strikes.Aside(this, feet, velocity) : null);
+            climbs: true, standingHeight: BodySizes.Player.Height,
+            ram: IsDashing && DashStrikes is { } strikes ? (feet, velocity) => strikes.Aside(this, feet, velocity) : null);
 
         // Falling speed at the end of this tick - needed for the landing dip, because landing sets it to 0.
         var fallSpeed = -(Velocity.Y - _player.Gravity * Dt);
@@ -999,7 +1000,8 @@ public sealed partial class Player
         while (true)
         {
             var moved = CharacterCollision.MoveVertically(
-                _level, Position, Velocity, BodySizes.Player.Radius, CollisionHeight, gravity, SimulationClock.SecondsPerTick, boxes);
+                _level, Position, Velocity, BodySizes.Player.Radius, CollisionHeight, gravity, SimulationClock.SecondsPerTick, boxes,
+                standingHeight: BodySizes.Player.Height);
             var stopped = IsDashing && _dashDirection.Y != 0f && moved.Velocity.Y == 0f;
             if (!stopped || DashStrikes?.UpOrDown(this, moved.Position) != true)
             {
@@ -1015,7 +1017,8 @@ public sealed partial class Player
         const float LookAhead = 2f * SimulationClock.SecondsPerTick;
         var ahead = Position + (Velocity * LookAhead);
         return CharacterCollision.StepUp(
-            _level, ahead, BodySizes.Player.Radius, CollisionHeight, BodySizes.Player.StepHeight, boxes).Y > ahead.Y;
+            _level, ahead, BodySizes.Player.Radius, CollisionHeight, BodySizes.Player.StepHeight, boxes,
+            BodySizes.Player.Height).Y > ahead.Y;
     }
 
     /// <summary>

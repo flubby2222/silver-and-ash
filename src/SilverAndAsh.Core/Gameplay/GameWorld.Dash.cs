@@ -18,9 +18,7 @@ public sealed partial class GameWorld : IDashStrikes
 
     Level IDashStrikes.Aside(Player player, Vector3 feet, Vector3 velocity)
     {
-        // What never breaks keeps the body from what stands behind it.
-        var (reached, _) = PushedOutOfLastingProps(feet, velocity, player.CollisionHeight);
-        DashInto(player, reached, prop => WouldSlow(prop, reached, velocity, player.CollisionHeight));
+        DashInto(player, feet, prop => WouldSlow(prop, feet, velocity, player.CollisionHeight));
         return Level;
     }
 
@@ -47,16 +45,6 @@ public sealed partial class GameWorld : IDashStrikes
                 StrikeProp(piece, spot, player.DashHeading, weapon: null, player);
             }
         }
-    }
-
-    private (Vector3 Position, Vector3 Velocity) PushedOutOfLastingProps(Vector3 feet, Vector3 velocity, float height)
-    {
-        foreach (var piece in _props.Where(piece => piece.IsStanding && !piece.Prop.Kind.Breaks))
-        {
-            piece.Prop.PushOut(ref feet, ref velocity, BodySizes.Player.Radius, height, BodySizes.Player.StepHeight);
-        }
-
-        return (feet, velocity);
     }
 
     // Whether the prop takes speed from a body there. A low one counts too, although the dash could step onto it (#1420):

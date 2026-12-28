@@ -261,6 +261,78 @@ public class PropDashStrikeTests
         }
     }
 
+    [Theory]
+    [InlineData("bucket", false)]        // low enough to step onto it from the air, but for the ceiling
+    [InlineData("bucket", true)]
+    [InlineData("large crate", false)]
+    [InlineData("large crate", true)]
+    public void After_a_break_the_dash_goes_on_to_a_step_without_headroom_as_if_nothing_had_stood_there(string name, bool stepIsSolid)
+    {
+        var kind = Kind(name);
+        var level = BeforeALowStep(stepIsSolid);
+        var prop = new Prop(kind, Start.X, StepEdge - 0.01f - kind.Body.HalfSize.Y);
+        for (var from = 7.9f; from < StepEdge - 0.01f - (2f * kind.Body.HalfSize.Y) - BodySizes.Player.Radius; from += 0.0137f)
+        {
+            var start = Start with { Z = from };
+
+            var flight = Dash(new GameWorld(level.WithProps([.. level.Props, prop])), start: start);
+
+            Assert.Equal(prop, Assert.Single(flight.Events.OfType<PropBroken>()).Prop);
+            Assert.True(Dash(new GameWorld(level), start: start).Path.SequenceEqual(flight.Path), $"Another way from {from}.");
+            Assert.Equal(StepEdge - BodySizes.Player.Radius, flight.Path[DashTicks - 1].Z, 0.001f);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_step_without_headroom_guards_the_crate_on_it_as_a_wall_does(bool stepIsSolid)
+    {
+        var level = BeforeALowStep(stepIsSolid);
+        var crate = new Prop(PropLibrary.LargeCrate, Start.X, StepEdge + 0.01f + 0.35f, foot: StepRise);
+        for (var from = 7.9f; from < StepEdge - BodySizes.Player.Radius; from += 0.0137f)
+        {
+            var start = Start with { Z = from };
+
+            var flight = Dash(new GameWorld(level.WithProps([.. level.Props, crate])), start: start);
+
+            Assert.False(flight.Events.Exists(told => told is PropBroken or PropDamaged), $"Hit through the step from {from}.");
+            Assert.Equal(StepEdge - BodySizes.Player.Radius, flight.Path[DashTicks - 1].Z, 0.001f);
+        }
+    }
+
+    [Theory]
+    [InlineData("table", false)]
+    [InlineData("table", true)]
+    [InlineData("large crate", false)]
+    [InlineData("large crate", true)]
+    public void Sliding_along_a_step_without_headroom_into_a_prop_is_one_hit(string name, bool stepIsSolid)
+    {
+        // In the corner between step and prop the body is pushed out of both, tick after tick.
+        const float Side = 13.9f;
+        var kind = Kind(name);
+        var level = BeforeALowStep(stepIsSolid);
+        var prop = new Prop(kind, Side + kind.Body.HalfSize.X, StepEdge - 0.01f - kind.Body.HalfSize.Y);
+        var world = new GameWorld(level.WithProps([.. level.Props, prop]));
+        var harmless = new GameWorld(level.WithProps([.. level.Props, prop]), balance: Harmless);
+
+        var flight = Dash(world, degreesAside: -45f);
+        var before = Dash(harmless, degreesAside: -45f);
+
+        var corner = before.Path[DashTicks - 1];
+        Assert.Equal((Side - BodySizes.Player.Radius, StepEdge - BodySizes.Player.Radius), (corner.X, corner.Z));
+        if (kind == PropLibrary.Table)
+        {
+            Assert.Equal(1, Assert.Single(flight.Events.OfType<PropDamaged>()).Hits);
+            Assert.Equal(before.Path, flight.Path);
+        }
+        else
+        {
+            Assert.Single(flight.Events.OfType<PropBroken>());
+            Assert.Equal(Dash(new GameWorld(level), degreesAside: -45f).Path, flight.Path);
+        }
+    }
+
     [Fact]
     public void The_break_is_told_after_the_dash_and_gives_the_silver()
     {
@@ -311,6 +383,21 @@ public class PropDashStrikeTests
     }
 
     private static GameWorld WorldWith(Balance balance, params Prop[] props) => new(Hall.WithProps(props), balance: balance);
+
+    // The step of #1709: under a ceiling at 1.95 m the body fits on the floor, but not on the step across the hall.
+    private const float StepEdge = 10f;
+    private const float StepRise = 0.25f;
+
+    private static Level BeforeALowStep(bool stepIsSolid)
+    {
+        const float Underside = 1.95f;
+        var level = Hall.WithCells(
+            from x in Enumerable.Range(1, 11)
+            from z in Enumerable.Range(1, 11)
+            select (x, z, new Cell(false, !stepIsSolid && z * Level.CellSize >= StepEdge ? StepRise : 0f, Underside)));
+        var step = new PropKind("step", "step", PropBody.Box(22f, 14f, StepRise), PropAlignment.Free, PropMaterial.Stone) { Breaks = false };
+        return stepIsSolid ? level.WithProps([new Prop(step, 13f, StepEdge + 7f)]) : level;
+    }
 
     private static PropKind Kind(string name) => PropLibrary.Kinds.Single(kind => kind.Name == name);
 
