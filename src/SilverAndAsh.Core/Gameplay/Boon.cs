@@ -21,6 +21,9 @@ public enum Boon
 
     /// <summary>A bit more critical damage - what a head hit does (issue #1551, <see cref="Player.CritDamage"/>).</summary>
     CritDamage,
+
+    /// <summary>A bit more likely that a melee blow staggers (issue #1595, <see cref="Player.StaggerChance"/>).</summary>
+    Stagger,
 }
 
 /// <summary>

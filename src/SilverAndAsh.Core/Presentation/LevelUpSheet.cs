@@ -93,6 +93,7 @@ public static class LevelUpSheet
             new("Melee", CharacterSheet.Text($"{meleeDamage}")),
             new("Ranged", perShot),
             new("Crit damage", CharacterSheet.Percent(player.CritDamage + (extra(Boon.CritDamage) * boons.CritDamage))),
+            new("Stagger chance", BoonTexts.Amount(Boon.Stagger, boons, player.BoonCount(Boon.Stagger) + extra(Boon.Stagger))),
             new("Speed", CharacterSheet.Text($"{player.WalkSpeed:0.#} m/s")),
             new("Experience", CharacterSheet.Percent(player.ExperienceMultiplier + (extra(Boon.Experience) * boons.Experience))),
         ];

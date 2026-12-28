@@ -12,6 +12,7 @@ Die Zeilen bis 2026-12-01 stammen aus den Köpfen der CRAP-Berichte und aus der 
 | 2026-11-30 | groß | 98,5 % | 94,5 % | 2257 | 14 | 68,1 % (`LineOfSight.cs`, `ColumnDetour.cs`) | – | – |
 | 2026-12-01 | nur CRAP-Bericht | 98,6 % | 94,8 % | 2387 | 14 | – | – | – |
 | 2026-12-14 | leicht | 98,5 % | 94,8 % | 2635 | 10 | – | 75 | erste Runde nach Kalender, keine Vorrunde; CRAP-Bericht in der Runde gescheitert, nach Behebung (#1157) nachgefahren ([Protokoll](qc-2026-12-14.md)) |
+| 2026-12-28 | leicht | 98,5 % | 94,7 % | 5246 | 22 | – | 195 (von 214; 106 Kategorie unbekannt) | #1155 / PR 1156 (Datensicherung als erster Schritt); erster Anlauf an einem gleichzeitig geöffneten PR gescheitert ([Protokoll](qc-2026-12-28.md)) |
 
 ## Wie die Zeile entsteht
 

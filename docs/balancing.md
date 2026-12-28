@@ -349,6 +349,42 @@ Seit #1514 umkreist der Bot `fight` sein Ziel, weicht angesagten Angriffen und G
 
 **Beim Deuten:** Der Bot reagiert ohne Verzögerung und kennt Reichweiten und Zeiten genau. Seine Siegquote ist damit keine untere Schranke mehr für das, was ein Mensch schafft; sie zeigt, was mit sauberem Ausweichen möglich ist. Er hält Ghule auch dadurch auf Abstand, dass er schneller ist als sie (6 gegen 5 m/s).
 
+### Zwischenschritt – 28.12.2026 (#1595, Boon „Impact“, vorläufig)
+
+**Anlass:** Ein Boon erhöht die Chance, dass ein Nahkampftreffer taumeln lässt. Ohne Boon ist die Chance der Ladestand des Schlags (#1086); jede Wahl legt einen festen Anteil darauf, höchstens 100 %. Konter, Schonzeiten und Schusswaffen bleiben, wie sie sind. Urteil des Menschen zur ersten Fassung mit 10 Punkten je Wahl: „Stagger als boon ist cool, aber 10 % ist viel zu viel. - 10 Pickups und man staggert alles.“
+
+| Wert (neu) | Stand | Bedeutung |
+|---|---|---|
+| `boons.stagger` | 0,03 | je Wahl 3 Punkte mehr Taumel-Chance, nach zehn Wahlen **30 %** |
+
+**Messung** (`dotnet run tools/stagger-uptime.cs -- --boons 0,1,3,5,10 --charges 0,1 --minutes 30`): pausenlose Schläge gegen einen stehenden, unsterblichen Gegner ohne Rückstoß, 30 Minuten je Zelle. Je Zelle **Anteil der Treffer, die taumeln lassen / Anteil der Zeit im Taumeln**, als Spanne über Silberklinge, Keule, Jagdaxt und Peitsche. Spalten: Wahlen (Aufschlag auf die Chance).
+
+| Gegner, Schlag | 0 (+0 %) | 1 (+3 %) | 3 (+9 %) | 5 (+15 %) | 10 (+30 %) |
+|---|---|---|---|---|---|
+| Ghul, leicht | 0 % / 0 % | 2,4–2,7 % / 0,9–2,1 % | 6,7–7,5 % / 2,6–5,8 % | 9,3–12 % / 3,9–9 % | 14–19 % / 6,4–15 % |
+| Ghul, voll | 49–100 % / 9–27 % | 50–100 % / 9–27 % | 50–100 % / 9–27 % | 50–100 % / 9–27 % | 50–100 % / 9–27 % |
+| Schwerer Gegner (dicker Ghul), leicht | 0 % / 0 % | 2,4–2,7 % / 0,9–2,1 % | 6,7–7,5 % / 2,6–5,8 % | 9,3–12 % / 3,9–9 % | 14–19 % / 6,4–15 % |
+| Schwerer Gegner (dicker Ghul), voll | 50–100 % / 10–27 % | 50–100 % / 10–27 % | 50–100 % / 10–27 % | 50–100 % / 10–27 % | 50–100 % / 10–27 % |
+| Gorm, leicht | 0 % / 0 % | 2,1–2,2 % / 0,5–0,9 % | 4,6–5,6 % / 1,2–1,9 % | 5,7–7,6 % / 1,7–2,4 % | 7,1–11 % / 2,4–3 % |
+| Gorm, voll | 25–33 % / 2,9–3,5 % | 25–33 % / 2,9–3,5 % | 25–33 % / 2,9–3,5 % | 25–33 % / 2,9–3,5 % | 25–33 % / 2,9–3,5 % |
+
+- **Eine Wahl ist kaum zu merken:** Von 100 leichten Treffern lassen 2–3 taumeln.
+- **Zehn Wahlen:** 30 % Chance, gemessen aber nur 14–19 % der leichten Treffer beim Ghul und 7–11 % bei Gorm, weil Treffer in der Schonzeit nicht würfeln können.
+- **Volle Schläge** ändern sich nicht: Sie lassen schon ohne Boon sicher taumeln, sobald die Schonzeit vorbei ist.
+- **Schwerer Gegner:** Der dicke Ghul (`heavy`, wie der Gruftwächter 0,3 s Taumeln und 1,5 s Schonzeit) hat bei leichten Schlägen dieselben Zahlen wie der Ghul.
+- **Niemand wird festgehalten:** Bei leichten Schlägen liegen zwischen zwei Taumlern beim Ghul mindestens 97 Ticks (Schonzeit 90), bei Gorm mindestens 301 (Schonzeit 300). Kürzer wird es nur beim vollen Schlag durch den Konter, mit und ohne Boon.
+
+**Zum Vergleich, nur gemessen und nicht eingebaut:** erste Wahl stärker, jede weitere schwächer, nie mehr als 20 Punkte – Aufschlag `20 × (1 − 0,7^Wahlen)`, also 6 / 10,2 / 13,1 / 15,2 / 16,6 … und nach zehn Wahlen **19,4 %** (`--curve 0.06,0.2`).
+
+| Gegner, Schlag | 0 (+0 %) | 1 (+6 %) | 3 (+13,1 %) | 5 (+16,6 %) | 10 (+19,4 %) |
+|---|---|---|---|---|---|
+| Ghul, leicht | 0 % / 0 % | 4,6–5,5 % / 1,9–4,2 % | 8,6–11 % / 3,6–8,3 % | 10–12 % / 4,2–9,8 % | 11–14 % / 4,7–11 % |
+| Ghul, voll | 49–100 % / 9–27 % | 50–100 % / 9–27 % | 50–100 % / 9–27 % | 50–100 % / 9–27 % | 50–100 % / 9–27 % |
+| Schwerer Gegner (dicker Ghul), leicht | 0 % / 0 % | 4,6–5,5 % / 1,9–4,2 % | 8,6–11 % / 3,6–8,3 % | 10–12 % / 4,2–9,8 % | 11–14 % / 4,7–11 % |
+| Schwerer Gegner (dicker Ghul), voll | 50–100 % / 10–27 % | 50–100 % / 10–27 % | 50–100 % / 10–27 % | 50–100 % / 10–27 % | 50–100 % / 10–27 % |
+| Gorm, leicht | 0 % / 0 % | 3,7–4,1 % / 0,9–1,6 % | 5,4–7,2 % / 1,6–2,3 % | 5,9–8,1 % / 1,8–2,5 % | 6,3–9 % / 2–2,7 % |
+| Gorm, voll | 25–33 % / 2,9–3,5 % | 25–33 % / 2,9–3,5 % | 25–33 % / 2,9–3,5 % | 25–33 % / 2,9–3,5 % | 25–33 % / 2,9–3,5 % |
+
 ### Zwischenschritt – 27.12.2026 (#1403, Angriffe versetzt, vorläufig)
 
 **Anlass:** Urteil des Menschen: „Goule sollten nicht gleichzeitig zuschlagen, Fledermäuse nicht gleichzeitig spukken können. Es sollte grade so genug zeit zum ausweichen zwischen angriffen geben (gemessen an durchschnittlicher reaktionszeit und input lag)“. Gemessen wird deshalb zwischen den *Treffern* beim Spieler, nicht zwischen den Ansagen: Die Ansagen sind verschieden lang, und die Spucke fliegt.
