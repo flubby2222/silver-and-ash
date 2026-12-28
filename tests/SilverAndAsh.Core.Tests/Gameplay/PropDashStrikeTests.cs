@@ -2,6 +2,7 @@ using System.Numerics;
 using SilverAndAsh.Core.Audio;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Photos;
 using SilverAndAsh.Core.World;
 using static SilverAndAsh.Core.Tests.Gameplay.JumpTestKit;
 
@@ -480,6 +481,91 @@ public class PropDashStrikeTests
             Assert.Equal(table, Assert.Single(flight.Events.OfType<PropDamaged>()).Prop);
             Assert.Empty(flight.Events.OfType<PropBroken>());
         }
+    }
+
+    // One input after the other from where the player stands: a shot breaks the large crate, the small one falls ahead into
+    // the corridor. The dash passes the spot it has just left and meets it where it comes down, still in the same dash.
+    [Fact]
+    public void A_crate_that_comes_down_ahead_of_the_running_dash_breaks_there()
+    {
+        const int DashAt = 30;
+        var corridor = LevelParser.Parse("###\n#P#\n#.#\n#.#\n#.#\n#.#\n###");
+        var stack = CrateOnCrate(3f, 6f);
+
+        Flight Play(params Prop[] props) => ShotThenDash(
+            new GameWorld(corridor.WithProps(props)), new Vector3(3f, 0f, 3f), stack[0], Vector3.UnitZ, DashAt, Vector3.UnitZ,
+            tick => PlayerInput.None with { Jump = tick == DashAt - 2 });
+
+        IsHitWhereItCameDown(Play(stack), stack[1], Play(stack[0]));
+    }
+
+    // Two stacks side by side: the shot takes the first one apart. From the floor beside them up over the crates and steeply
+    // down: the small crate of the other stack stops the dash at the height of the one that is falling, breaks, and the
+    // dash goes on - to where the falling one comes down.
+    [Fact]
+    public void A_dash_down_beside_the_old_place_of_a_falling_crate_breaks_it_where_it_comes_down()
+    {
+        const int DashAt = 34;
+        var stack = CrateOnCrate(Start.X, 13f);
+        var other = CrateOnCrate(Start.X, 13.72f);
+
+        Flight Play(params Prop[] props) => ShotThenDash(
+            WorldWith(Balance.Default, props), new Vector3(Start.X - 1.2f, 0f, 13.36f), stack[0], Vector3.UnitX, DashAt,
+            new Vector3(0f, -MathF.Sqrt(3f), -1f),
+            tick => (tick >= DashAt - 12 ? Forward : PlayerInput.None) with { Jump = tick == DashAt - 22 });
+
+        var flight = Play([.. stack, .. other]);
+
+        var hits = flight.Events.OfType<PropBroken>().Where(told => told.Weapon is null).Select(told => told.Prop).ToList();
+        Assert.Equal(other[1], hits[0]);
+        IsHitWhereItCameDown(flight, stack[1], Play([stack[0], .. other]));
+    }
+
+    private static Prop[] CrateOnCrate(float x, float z) =>
+        [new(PropLibrary.LargeCrate, x, z), new(PropLibrary.SmallCrate, x, z, PropLibrary.LargeCrate.Body.Height)];
+
+    // The upper crate landed beside its old place during the dash, the same dash broke it there, and nothing slowed it.
+    private static void IsHitWhereItCameDown(Flight flight, Prop upper, Flight without)
+    {
+        var landed = Assert.Single(flight.Events.OfType<PropLanded>());
+        Assert.True(Vector2.Distance(upper.Centre, landed.Prop.Centre) > 0.5f, $"Came down at {landed.Prop.Centre}, where it had stood.");
+        Assert.True(flight.Events.IndexOf(landed) > flight.Events.FindIndex(told => told is PlayerDashed), "Came down before the dash.");
+        var broken = Assert.Single(flight.Events.OfType<PropBroken>(), told => told.PropId == landed.PropId);
+        Assert.Equal((landed.Prop, (WeaponKind?)null), (broken.Prop, broken.Weapon));
+        Assert.Equal(without.Path, flight.Path);
+    }
+
+    // From the start: a shot at `target`, the look `across`, `before` until the dash along `way` with
+    // forward held, and a second of rest. Nobody is put anywhere on the way.
+    private static Flight ShotThenDash(
+        GameWorld world, Vector3 start, Prop target, Vector3 across, int dashAt, Vector3 way, Func<int, PlayerInput> before)
+    {
+        var (player, path, events) = (world.Player, new List<Vector3>(), new List<GameEvent>());
+        player.PlaceAt(start);
+        PhotoStudio.Face(player, new Vector3(target.Centre.X, target.Top / 2f, target.Centre.Y));
+        for (var tick = 0; tick < dashAt + DashTicks + Second; tick++)
+        {
+            if (tick == 1)
+            {
+                PhotoStudio.Face(player, player.EyePosition + across);
+            }
+
+            if (tick == dashAt)
+            {
+                PhotoStudio.Face(player, player.EyePosition + way);
+            }
+
+            world.Tick(tick == 0 ? PlayerInput.None with { Shoot = true }
+                : tick < dashAt ? before(tick)
+                : tick == dashAt ? ForwardDash
+                : tick < dashAt + DashTicks ? Forward
+                : PlayerInput.None);
+            path.Add(player.Position);
+            events.AddRange(world.Events);
+        }
+
+        Assert.Single(events.OfType<PlayerDashed>());
+        return new Flight(path, events);
     }
 
     [Fact]

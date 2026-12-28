@@ -33,7 +33,7 @@ public sealed partial class GameWorld : IDashStrikes
     {
         var before = Level;
         foreach (var piece in _props.Where(piece =>
-            !player.PropsDashedInto.Contains(piece.Id) && HasStopped(piece.Prop, feet, player.CollisionHeight)))
+            piece.IsStanding && !player.PropsDashedInto.Contains(piece.Id) && HasStopped(piece.Prop, feet, player.CollisionHeight)))
         {
             StrikeWithDash(player, piece, feet);
         }
@@ -41,7 +41,8 @@ public sealed partial class GameWorld : IDashStrikes
         return Level != before;
     }
 
-    // Broken, in the air or unbreakable: such a prop feels nothing of it (StrikeProp), so nobody needs to sort it out before.
+    // Callers leave out what is falling: its place is still the old one, where nothing stands any more. Noted as hit there, it
+    // would count as hit already when it comes down in the way of the same dash. What does not break feels nothing (StrikeProp).
     private void StrikeWithDash(Player player, PropPiece piece, Vector3 feet)
     {
         player.PropsDashedInto.Add(piece.Id);
@@ -54,7 +55,7 @@ public sealed partial class GameWorld : IDashStrikes
 
     // The prop a body at `feet` met first of those this dash has not hit yet: the lowest, then the one it is deepest in.
     private PropPiece? NextInTheWay(Player player, Vector3 feet, Vector3 velocity) => _props
-        .Where(piece => !player.PropsDashedInto.Contains(piece.Id) && WouldSlow(piece.Prop, feet, velocity, player.CollisionHeight))
+        .Where(piece => piece.IsStanding && !player.PropsDashedInto.Contains(piece.Id) && WouldSlow(piece.Prop, feet, velocity, player.CollisionHeight))
         .OrderBy(piece => piece.Prop.Foot).ThenByDescending(piece => DepthIn(piece.Prop, feet, player.CollisionHeight))
         .FirstOrDefault();
 
