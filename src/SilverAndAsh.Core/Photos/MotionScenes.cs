@@ -234,6 +234,7 @@ public static class MotionScenes
         ThrowingKnivesScenes.AtRunningGhoul(),
         ThrowingKnivesScenes.Hand(),
         ThrowingKnivesScenes.EarlyReload(),
+        ThrowingKnivesScenes.BrokenOffReload(),
         .. WeaponPictureScenes.Clips(),
         new("ghoul-burn-2s", "A ghoul 8 m away set alight by a Cleansing Flame, the whole fire (4 s) and three ticks after: the flames beat in their five frames, the sparks rise, and with the last tick the flames and the tint are gone (issue #889).",
             studio =>
@@ -273,6 +274,7 @@ public static class MotionScenes
         .. CombatFeedbackScenes.Clips(),
         .. WeaponEffectScenes.Clips(),
         .. DamageNumberScenes.Clips(),
+        .. PropScenes.Clips(),
         .. CounterScenes.Clips(),
         EarthRoomScenes.WalkIn(),
         EarthRoomScenes.BreakAndWalkIn(),

@@ -1,6 +1,7 @@
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Physics;
 using SilverAndAsh.Core.World;
 using static SilverAndAsh.Core.Tests.TestKit;
 
@@ -17,7 +18,7 @@ public class CrackedWallTests
 
     // Room 0 (start) in row 0, the cracked wall in cell (2, 1) - 1 m in front of the player's eyes - and room 1
     // (the secret room) in rows 2-3. With 'far' the wall sits in row 2 instead, 3 m away.
-    private static GameWorld World(bool far = false, Balance? balance = null)
+    private static GameWorld World(bool far = false, Balance? balance = null, Prop? before = null)
     {
         var map = far ? "#.P.#\n#...#\n##.##\n#...#\n#...#" : "#.P.#\n##.##\n#...#\n#...#";
         var wallRow = far ? 2 : 1;
@@ -28,7 +29,8 @@ public class CrackedWallTests
             new(1, RoomKind.Secret, "nook", 0, wallRow + 1, 5, 2, 1, Row(wallRow + 1).Concat(Row(wallRow + 2)).ToList(), [], []),
         ];
         LevelDoor[] doors = [new(2, wallRow, 0, 1, RoomSide.South, DoorKind.Cracked)];
-        return new GameWorld(LevelParser.Parse(map), 1, balance ?? Balance.Default, doors, rooms);
+        var level = LevelParser.Parse(map);
+        return new GameWorld(before is null ? level : level.WithProps([before]), 1, balance ?? Balance.Default, doors, rooms);
     }
 
     /// <summary>Holds the blade for <paramref name="ticks"/> ticks and lets go; returns everything that happened.</summary>
@@ -133,6 +135,28 @@ public class CrackedWallTests
         Swing(world, SimulationClock.SecondsToTicks(longClub.Club.ChargeTime) + 5);
 
         Assert.True(world.Doors[0].IsOpen);
+    }
+
+    // Issue #1475: a blow swings past a chain that hangs before the wall, but not through a cage that stands there.
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void A_charged_strike_goes_past_a_hanging_chain_and_not_through_a_cage(bool cage, bool breaks)
+    {
+        var longClub = Balance.Default with { Club = Balance.Default.Club with { Range = 4f } };
+        var chain = PropLibrary.HangingChain;
+        var before = cage
+            ? new Prop(PropLibrary.IronCage, 5f, 2.5f)
+            : new Prop(chain, 5f, 2.5f, foot: Cell.DefaultCeilingHeight - chain.Body.Height);
+        var world = World(far: true, balance: longClub, before);
+        world.Player.EquipMelee(WeaponKind.Club);
+        var eye = world.Player.EyePosition;
+        Assert.False(LineOfSight.IsClearForShots(world.Level, eye, eye with { Z = 3.9f }), "It has to stand in the line - else the test proves nothing.");
+
+        var events = Swing(world, SimulationClock.SecondsToTicks(longClub.Club.ChargeTime) + 5);
+
+        Assert.Equal(breaks, world.Doors[0].IsOpen);
+        Assert.Equal(breaks, events.Any(e => e is WallBroken));
     }
 
     [Fact]

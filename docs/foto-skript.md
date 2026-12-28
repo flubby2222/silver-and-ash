@@ -311,6 +311,9 @@ powershell -ExecutionPolicy Bypass -File tools\clip.ps1 tmp\clips\lauf-2\blade-q
 | `ghouls-wait-open`, `ghouls-wait-corner` | fünf Ghule im offenen Feld bzw. vier um einen Spieler in der Ecke, 18 s: Sie schlagen nacheinander zu, und wer wartet, schleicht um den Spieler oder steht, wenn kein Platz ist (Issue #1403) |
 | `candles-walk`, `candles-strike`, `candles-crowd-walk` | am Kerzenständer des T-Gangs vorbeigehen und ihn dabei ansehen; zwei Hiebe der Klinge auf ihn (Eisen bricht nicht, er brennt weiter); zwischen zwölf Ständern gehen, ohne dass ein Licht springt (Issue #1446) |
 | `crypt-warden-death`, `-side`, `-far`, `-wall`, `-column`, `-blow`, `-ring` | der Tod des Gruftwächters (ein Lebenspunkt, Schuss nach einer halben Sekunde): vorn, von der Seite, aus 8 m, an der Wand, an der Säule, mitten im Ausholen und während der Ansage des Lichtrings; sein Silber wird hier nicht angezogen, damit die Beute liegen bleibt. Blickwinkel wie die Filme der Probe #1264 (Issue #1546) |
+| `dungeon-ball-and-chain-past` | Der Spieler läuft durch die Kugel der Kerkerkette, schlägt mit der Klinge an der Hängekette vorbei und läuft auch durch sie hindurch (Issue #1475) |
+| `dungeon-ball-through-and-shot` | Der Spieler läuft durch die Kugel der Kerkerkette, dreht sich um und schießt auf sie: Der Schuss endet an der Kugel (Issue #1475) |
+| `dungeon-straw-bed-struck` | Drei Hiebe mit der Klinge auf das Strohbett, das ganz bleibt: für seinen Treffer-Klang (Issue #1475) |
 | `loot-shimmer-melee-turn` | Keule, Jagdaxt und Peitsche als Beute aus 3 m über eine volle Drehung, von allen Seiten zu sehen (Issue #999) |
 | `loot-shimmer-pistol-crossbow-turn` | Pistole, Donnerbüchse und Pfahl-Armbrust als Beute aus 3 m über eine volle Drehung (Issue #999) |
 | `loot-shimmer-all-weapons-turn` | alle neun Waffen als Beute in zwei Reihen über eine volle Drehung, von allen Seiten zu sehen (Issue #999) |
