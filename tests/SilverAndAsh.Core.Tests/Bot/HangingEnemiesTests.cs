@@ -26,13 +26,14 @@ public class HangingEnemiesTests
         public Vector3 At(float east, float south = 0f) => Middle + new Vector3(east, 0f, south);
     }
 
-    private static Hall HallWith(int ghouls, int wardens = 0)
+    private static Hall HallWith(int ghouls, int wardens = 0, int skeletons = 0)
     {
         var rows = Enumerable.Range(0, Size).Select(z => string.Concat(Enumerable.Range(0, Size).Select(x =>
             x == 0 || z == 0 || x == Size - 1 || z == Size - 1 ? "#" : x == 8 && z == 8 ? "P" : ".")));
         var level = LevelParser.Parse(string.Join('\n', rows)).WithEnemies(
             Enumerable.Range(0, ghouls).Select(i => (11 + (2 * i), 8)), [], null,
-            Enumerable.Range(0, wardens).Select(i => (11 + (2 * i), 11)));
+            Enumerable.Range(0, wardens).Select(i => (11 + (2 * i), 11)),
+            Enumerable.Range(0, skeletons).Select(i => (12 + (2 * i), 5)));
         var open = Enumerable.Range(1, Size - 2).SelectMany(x => Enumerable.Range(1, Size - 2).Select(z => (x, z))).ToList();
         var world = new GameWorld(level, 1, Balance, [], [new PlacedRoom(0, RoomKind.Start, "s", 0, 0, Size, Size, 0, open, [], [])]);
         var report = new Report();
@@ -82,6 +83,34 @@ public class HangingEnemiesTests
 
         Assert.Equal(0, hall.Report.Findings);
         Assert.Contains(hall.Play.Events, ev => ev is GhoulStruck struck && struck.GhoulId == front.Id);
+    }
+
+    [Fact]
+    public void ACrossbowSkeletonThatShoots_DoesNotHang()
+    {
+        var hall = HallWith(ghouls: 0, skeletons: 1);
+
+        hall.Stand(_ => PlayerInput.None);
+
+        Assert.Equal(0, hall.Report.Findings);
+        Assert.True(hall.Play.Events.OfType<CrossbowSkeletonShot>().Count() >= 2);
+    }
+
+    [Fact]
+    public void ACrossbowSkeletonThatCannotGetAwayFromItsSpot_Hangs()
+    {
+        var hall = HallWith(ghouls: 0, skeletons: 1);
+        var skeleton = hall.World.CrossbowSkeletons[0];
+
+        // Too near to shoot, with free floor all round, but held: it runs without getting anywhere.
+        hall.Stand(_ =>
+        {
+            Play.PlaceEnemyAt(skeleton, hall.At(4f));
+            return PlayerInput.None;
+        });
+
+        Assert.Equal(1, hall.Report.Findings);
+        Assert.Equal(CrossbowSkeletonState.Evading, skeleton.State);
     }
 
     [Fact]

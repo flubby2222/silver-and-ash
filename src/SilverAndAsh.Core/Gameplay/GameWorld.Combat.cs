@@ -27,13 +27,13 @@ public sealed partial class GameWorld
 
     // Every enemy of every kind, once (issue #572): a new kind of enemy goes here, and with it into the rooms and out of
     // doorways that shut.
-    internal IEnumerable<IEnemy> Enemies => _ghouls.Cast<IEnemy>().Concat(_bats).Concat(_wardens).Concat(_gorm is null ? [] : [_gorm]);
+    internal IEnumerable<IEnemy> Enemies => _ghouls.Cast<IEnemy>().Concat(_bats).Concat(_wardens).Concat(_gorm is null ? [] : [_gorm]).Concat(_skeletons);
 
     /// <summary>
     /// A swing of <paramref name="attacker"/> hits every target in the weapon's cone (see <see cref="MeleeStrike"/>).
     /// A heavy weapon (the club) also knocks living enemies back - further when charged; the whip pulls them in
-    /// (<see cref="PullIn"/>); a counter hurls them back with any weapon (<see cref="Counter"/>), and it alone moves the
-    /// crypt warden (<see cref="IEnemy.OnlyCountersMoveIt"/>); Gorm stands firm.
+    /// (<see cref="PullIn"/>); a counter hurls them back with any weapon (<see cref="Counter"/>), and no other push moves the
+    /// crypt warden and the crossbow skeleton (<see cref="IEnemy.OnlyCountersMoveIt"/>); Gorm stands firm.
     /// </summary>
     private void StrikeWithMelee(MeleeSwung swing, Player attacker)
     {
@@ -70,10 +70,9 @@ public sealed partial class GameWorld
                 {
                     Counter((IEnemy)target, attacker, swing);
                 }
-                else if (target is not IEnemy { OnlyCountersMoveIt: true } && !AwaitsItsCounter(target))
+                else if (!AwaitsItsCounter(target))
                 {
-                    KnockBack(target, attacker, values.KnockbackAt(swing.Charge), values.KnockbackTime);
-                    PullIn(target, attacker, values, swing.Weapon);
+                    PushOrPull(target, attacker, swing);
                 }
 
                 if (staggers || counters)
@@ -276,6 +275,21 @@ public sealed partial class GameWorld
         ApplyStatus(enemy, kind, attacker);
     }
 
+    // A blow that is no counter: what the weapon does by itself.
+    private void PushOrPull(ITarget target, Player attacker, MeleeSwung swing)
+    {
+        var values = Balance.Melee(swing.Weapon);
+        if (target is IEnemy { OnlyCountersMoveIt: false })
+        {
+            KnockBack(target, attacker, values.KnockbackAt(swing.Charge), values.KnockbackTime);
+        }
+
+        if (target is IEnemy { CanBePulled: true })
+        {
+            PullIn(target, attacker, values, swing.Weapon);
+        }
+    }
+
     // How far: the push in metres times the enemy's own factor (issue #1023), at most the share of its weight class (#1087).
     private void KnockBack(ITarget target, Player attacker, float push, float seconds)
     {
@@ -286,9 +300,9 @@ public sealed partial class GameWorld
     }
 
     /// <summary>
-    /// A weapon that pulls (the whip, issue #202: <see cref="MeleeBalance.PullTo"/> above 0) drags a living ghoul or bat
+    /// A weapon that pulls (the whip, issue #202: <see cref="MeleeBalance.PullTo"/> above 0) drags a living ghoul, bat or crossbow skeleton
     /// in towards <paramref name="attacker"/>, over <see cref="MeleeBalance.KnockbackTime"/> - charged or not. Gorm
-    /// and the crypt warden (<see cref="StrikeWithMelee"/>) stand firm. How far: see <see cref="PullPath"/> (a ghoul stops at the edge of a pit, a bat keeps its height).
+    /// and the crypt warden (<see cref="IEnemy.CanBePulled"/>) stand firm. How far: see <see cref="PullPath"/> (a ghoul stops at the edge of a pit, a bat keeps its height).
     /// </summary>
     private void PullIn(ITarget target, Player attacker, MeleeBalance values, WeaponKind weapon)
     {
@@ -340,7 +354,7 @@ public sealed partial class GameWorld
     {
         const float margin = 0.03f; // m in front of the face; less than LineOfSight.StepLength
         var reach = Math.Max(0f, distanceToWall - margin);
-        return LineOfSight.IsClearForShots(Level, swing.Origin, swing.Origin + swing.Direction * reach);
+        return LineOfSight.IsClearForBlows(Level, swing.Origin, swing.Origin + swing.Direction * reach);
     }
 
     // Issue #985: a wall of a room that is still fighting crumbles but stays (it falls when the room is cleared, see
