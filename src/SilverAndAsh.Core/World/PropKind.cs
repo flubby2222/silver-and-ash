@@ -41,6 +41,9 @@ public enum PropAlignment
 
     /// <summary>With its back to a wall and, if a second one meets it, right beside that too.</summary>
     Corner,
+
+    /// <summary>In the middle of a passage, across it: with the walls at its sides (a grille, issue #1475).</summary>
+    Passage,
 }
 
 /// <summary>
@@ -97,6 +100,9 @@ public sealed record PropKind(string Name, string Model, PropBody Body, PropAlig
 
     /// <summary>True if nobody sees through it.</summary>
     public bool BlocksSight { get; init; } = true;
+
+    /// <summary>True if it hangs from the ceiling instead of standing on the floor (issue #1475). Then it never falls.</summary>
+    public bool Hangs { get; init; }
 
     /// <summary>True if it can be broken (issue #1443): wood, clay, plants and straw; stone, iron and chains never.</summary>
     public bool Breaks { get; init; } = true;

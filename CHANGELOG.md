@@ -9,12 +9,16 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ### Hinzugefügt
 - **Neuer Boon „Impact“ (#1595, vorläufig):** Jede Wahl beim Levelaufstieg erhöht die Chance, dass ein Nahkampftreffer den Gegner taumeln lässt, um 3 Prozentpunkte.
 - **Kerzenflammen und Kerzenlicht (#1446):** Die Kerzenständer in den Räumen brennen: drei kleine, züngelnde Flammen werfen warmes Licht auf Boden und Wände im Umkreis von 3,2 m. Wände halten es auf.
+- **Bauteile der Kerkerzelle (#1475, vorläufig):** Wand mit Ketten, Kerkerkette mit Kugel, Strohbett, Eisenkäfig, Hängekette und Gittertür stehen im Testraum (`--level props`), noch in keinem Raum eines Laufs. Durch Käfig und Gittertür sieht man, aber Schüsse und Hiebe enden daran, auch die der Gegner.
 
 ### Geändert
 - **Jagdaxt in den Farben der übrigen Waffen (#1742):** Grauer Stahl, silberne Schneide, braunes Holz und Leder, in der Hand, als Beute, auf der Karte und im HUD. Vorher war der Kopf bläulich.
 - **Ein Geheimraum aus Erde (#1416):** Einer der beiden Geheimräume ist jetzt in die Erde gegraben: Erdwände, Holzverbau und Wurzeln statt Stein, und er ist niedriger als die übrigen Räume. Wer seine rissige Wand aufbricht, steigt durch ein gezacktes Loch in der Mauer.
 - **Dash zerbricht Props (#1737, vorläufig):** Wer durch Kisten, Fässer und andere zerbrechliche Stücke dasht, zerbricht sie und wird davon nicht gebremst. Jeder Dash zählt je Stück als ein Treffer; der Tisch zerbricht erst beim dritten und steht bis dahin im Weg wie bisher. Kerzenständer, Ausweichschritt und Gegner sind nicht betroffen.
 - **Fallende Kiste zerbricht an dir (#1737, vorläufig):** Fällt die obere Kiste eines Stapels auf dich oder einen Gegner, zerbricht sie dort und schiebt niemanden mehr zur Seite. Sie macht keinen Schaden; Silber gibt es wie bei jedem Bruch.
+
+### Behoben
+- **Wurfmesser beim abgebrochenen Nachladen (#1751):** Weicht man mitten im Nachladen aus, verschwinden keine Messer mehr im Bild. Die Hand taucht kurz ab und kommt mit den Messern zurück, die noch da sind.
 
 ## [0.15.0] – 2026-12-28 – Konter & Katakomben
 
