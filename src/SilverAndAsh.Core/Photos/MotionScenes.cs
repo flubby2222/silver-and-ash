@@ -275,6 +275,8 @@ public static class MotionScenes
         .. DamageNumberScenes.Clips(),
         .. PropScenes.Clips(),
         .. CounterScenes.Clips(),
+        EarthRoomScenes.WalkIn(),
+        EarthRoomScenes.BreakAndWalkIn(),
         .. GhoulCrowdScenes.Clips(),
         .. CandleScenes.Clips(),
     ];

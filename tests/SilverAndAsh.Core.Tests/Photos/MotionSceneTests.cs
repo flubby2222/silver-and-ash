@@ -128,6 +128,7 @@ public class MotionSceneTests
             "damage-numbers-body", "damage-numbers-head", "damage-numbers-crit", "damage-numbers-blunderbuss",
             "damage-numbers-burn", "damage-numbers-gorm", // issue #343
             "candles-walk", "candles-strike", "candles-crowd-walk", // issue #1446
+            "earth-room-enter", "earth-room-break", // issue #1416
             "dungeon-ball-and-chain-past", "dungeon-ball-through-and-shot", "dungeon-straw-bed-struck", // issue #1475
         ];
 

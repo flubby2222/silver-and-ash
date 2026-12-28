@@ -214,6 +214,9 @@ public class PhotoSceneTests
             "dungeon-2m-grille-door", "dungeon-9m-chained-wall", "dungeon-9m-ball-and-chain", "dungeon-9m-straw-bed", "dungeon-9m-iron-cage",
             "dungeon-9m-hanging-chain", "dungeon-9m-grille-door", // issue #1475
             "height-35", "height-45", "height-60", "height-80", "height-stairs-80", // issue #1405
+            "earth-room", "earth-room-around", "earth-room-corner", "earth-room-corner-around", "earth-room-yoke", "earth-room-gap",
+            "earth-room-10m", "earth-room-back", "earth-room-wall", "earth-room-breach-a", "earth-room-breach-b", "earth-room-breach-c",
+            "earth-room-breach-d", "earth-room-breach-mirrored", // issue #1416
             "lights-torches", "lights-candles", "lights-chests", "lights-wall-lit", "lights-wall-dark", "lights-crowd", // issue #1409
             "candles-3m", "candles-1m", "candles-wall-lit", "candles-wall-dark", "candles-wall-empty", "candles-crowd", // issue #1446
             "menu-settings-middle", "menu-settings-end", // issue #1030: the list turns
