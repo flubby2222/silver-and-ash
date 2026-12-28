@@ -32,23 +32,16 @@ public sealed partial class GameWorld : IDashStrikes
     bool IDashStrikes.UpOrDown(Player player, Vector3 feet)
     {
         var before = Level;
-        DashInto(player, feet, prop => HasStopped(prop, feet, player.CollisionHeight));
-        return Level != before;
-    }
-
-    // Hits every standing prop that is `met`, the lower ones first: what stands on one that breaks falls and is not hit.
-    private void DashInto(Player player, Vector3 feet, Func<Prop, bool> met)
-    {
-        var pieces = _props
-            .Where(piece => piece.IsStanding && piece.Prop.Kind.Breaks && !player.PropsDashedInto.Contains(piece.Id) && met(piece.Prop))
-            .OrderBy(piece => piece.Prop.Foot).ThenBy(piece => piece.Id)
-            .ToList();
-        foreach (var piece in pieces.Where(piece => piece.IsStanding))
+        foreach (var piece in _props.Where(piece =>
+            !player.PropsDashedInto.Contains(piece.Id) && HasStopped(piece.Prop, feet, player.CollisionHeight)))
         {
             StrikeWithDash(player, piece, feet);
         }
+
+        return Level != before;
     }
 
+    // Broken, in the air or unbreakable: such a prop feels nothing of it (StrikeProp), so nobody needs to sort it out before.
     private void StrikeWithDash(Player player, PropPiece piece, Vector3 feet)
     {
         player.PropsDashedInto.Add(piece.Id);
@@ -61,10 +54,8 @@ public sealed partial class GameWorld : IDashStrikes
 
     // The prop a body at `feet` met first of those this dash has not hit yet: the lowest, then the one it is deepest in.
     private PropPiece? NextInTheWay(Player player, Vector3 feet, Vector3 velocity) => _props
-        .Where(piece => piece.IsStanding && piece.Prop.Kind.Breaks && !player.PropsDashedInto.Contains(piece.Id)
-            && WouldSlow(piece.Prop, feet, velocity, player.CollisionHeight))
+        .Where(piece => !player.PropsDashedInto.Contains(piece.Id) && WouldSlow(piece.Prop, feet, velocity, player.CollisionHeight))
         .OrderBy(piece => piece.Prop.Foot).ThenByDescending(piece => DepthIn(piece.Prop, feet, player.CollisionHeight))
-        .ThenBy(piece => piece.Id)
         .FirstOrDefault();
 
     // Where the props that held against this dash keep the body.

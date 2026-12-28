@@ -140,7 +140,7 @@ public sealed partial class GameWorld
 
         if (!piece.Prop.Kind.Breaks)
         {
-            // A dash only strikes what breaks (GameWorld.Dash.cs).
+            // A dash that runs into it is no blow: nothing to see or to hear.
             if (weapon is { } blow)
             {
                 _events.Add(new PropStruck(piece.Id, attacker.Id, piece.Prop, spot, direction, blow) { Place = spot });

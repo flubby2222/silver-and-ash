@@ -483,6 +483,27 @@ public class PropBreakingTests
         Assert.True(Assert.Single(again.Props).IsStanding);
     }
 
+    // The sound of a blow comes from its place: on what stays, what holds and what breaks.
+    [Theory]
+    [InlineData("candle stand")]
+    [InlineData("table")]
+    [InlineData("barrel")]
+    public void A_blow_is_told_at_the_spot_it_lands_on(string name)
+    {
+        var (world, prop) = Before(name);
+
+        var hit = Assert.Single(Swing(world, Middle(prop)), told => told is PropStruck or PropDamaged or PropBroken);
+
+        var spot = hit switch
+        {
+            PropStruck struck => struck.Spot,
+            PropDamaged damaged => damaged.Spot,
+            _ => ((PropBroken)hit).Spot,
+        };
+        Assert.Equal(spot, hit.Place);
+        Assert.InRange(Vector3.Distance(spot, PropStrike.Nearest(prop, spot)), 0f, 0.001f);
+    }
+
     private static GameWorld WorldWith(Balance balance, params Prop[] props) =>
         new(LevelParser.Parse(Room).WithProps(props), balance: balance);
 

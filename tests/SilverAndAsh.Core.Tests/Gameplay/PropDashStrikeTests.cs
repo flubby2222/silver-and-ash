@@ -171,6 +171,40 @@ public class PropDashStrikeTests
     }
 
     [Fact]
+    public void Dashing_down_on_a_crate_leaves_the_others_in_the_room_whole()
+    {
+        var (below, elsewhere) = (Ahead(PropLibrary.LargeCrate, 0.4f), new Prop(PropLibrary.LargeCrate, Start.X + 4f, Start.Z + 4f));
+        var world = WorldWith(Balance.Default, elsewhere, below);
+
+        var flight = Dash(world, degreesUp: -50f, ticksInAir: 18);
+
+        Assert.Equal(below, Assert.Single(flight.Events.OfType<PropBroken>()).Prop);
+        Assert.Equal([elsewhere], world.Level.Props);
+    }
+
+    [Fact]
+    public void Running_into_the_table_and_ending_on_it_in_the_same_dash_is_one_hit()
+    {
+        var both = 0;
+        for (var ticksInAir = 6; ticksInAir <= 24; ticksInAir += 2)
+        {
+            for (var degreesDown = 5f; degreesDown <= 50f; degreesDown += 5f)
+            {
+                var table = Ahead(PropLibrary.Table, 0.8f);
+
+                var flight = Dash(WorldWith(Balance.Default, table), -degreesDown, ticksInAir);
+
+                var hits = flight.Events.OfType<PropDamaged>().ToList();
+                Assert.True(hits.Count <= 1, $"{hits.Count} hits, dashing {degreesDown} degrees down after {ticksInAir} ticks.");
+                var fromTheSide = hits.Exists(hit => hit.Spot.Y < table.Top);
+                both += fromTheSide && flight.Path.Take(DashTicks).Any(feet => feet.Y == table.Top) ? 1 : 0;
+            }
+        }
+
+        Assert.True(both > 0, "No dash ran into the side of the table and then ended on it.");
+    }
+
+    [Fact]
     public void Dashing_up_breaks_the_crate_overhead()
     {
         var crate = new Prop(PropLibrary.LargeCrate, Start.X, Start.Z + 0.3f, foot: 2.4f);
@@ -235,6 +269,69 @@ public class PropDashStrikeTests
 
         Assert.Single(events.OfType<PlayerJumped>());
         Assert.DoesNotContain(events, told => told is PropBroken or PropDamaged);
+    }
+
+    // Also after a dash down, whose direction the player still remembers.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Landing_on_a_crate_without_a_dash_breaks_nothing(bool dashedBefore)
+    {
+        var crate = Ahead(PropLibrary.LargeCrate, 0.5f);
+        var world = WorldWith(Balance.Default, crate);
+        if (dashedBefore)
+        {
+            Dash(world, degreesUp: -50f, ticksInAir: 18, start: new Vector3(5f, 0f, 9f));
+        }
+
+        world.Player.PlaceAt(Start);
+        var flight = Press(world, ForwardJump);
+
+        Assert.Contains(flight.Path, feet => feet.Y == crate.Top);
+        Assert.DoesNotContain(flight.Events, told => told is PlayerDashed or PropBroken or PropDamaged);
+        Assert.Equal([crate], world.Level.Props);
+    }
+
+    // On the near side of the prop, halfway up the part of it the body runs into: from the feet to its top, or from its
+    // foot to the head. Trace, splinters and sound start there.
+    [Theory]
+    [InlineData("table", 0f)]
+    [InlineData("barrel", 0f)]
+    [InlineData("chair", 1.2f)]
+    public void The_hit_is_told_where_the_body_meets_the_prop(string name, float foot)
+    {
+        var kind = Kind(name);
+        var prop = new Prop(kind, Start.X, Start.Z + 1f + kind.Body.HalfSize.Y, foot: foot);
+
+        var flight = Dash(WorldWith(Balance.Default, prop));
+
+        var feet = flight.Path[0].Y;   // the same all through a flat dash
+        Assert.InRange(feet, 0.05f, 0.3f);
+        var (low, high) = foot > 0f ? (foot, feet + BodySizes.Player.Height) : (feet, prop.Top);
+        var hit = Assert.Single(flight.Events, told => told is PropBroken or PropDamaged);
+        var spot = hit is PropBroken broken ? broken.Spot : ((PropDamaged)hit).Spot;
+        Assert.Equal(Start.X, spot.X, 0.001f);
+        Assert.Equal(low + ((high - low) / 2f), spot.Y, 0.001f);
+        Assert.Equal(Start.Z + 1f, spot.Z, 0.001f);
+        Assert.Equal(spot, hit.Place);
+    }
+
+    // The player looks along +Z, right of them is -X; backwards with the view tilted the dash goes up or down as well.
+    [Theory]
+    [InlineData(1f, 0f, 0f, -1f, 0f)]
+    [InlineData(-1f, 0f, 0f, 1f, 0f)]
+    [InlineData(0f, -1f, 0f, 0f, -1f)]
+    [InlineData(0f, -1f, -10f, 0f, -1f)]
+    public void The_pieces_fly_the_way_of_the_dash_not_of_the_look(float right, float ahead, float degreesUp, float x, float z)
+    {
+        var crate = new Prop(PropLibrary.LargeCrate, Start.X + (1.35f * x), Start.Z + (1.35f * z));
+
+        var flight = Dash(WorldWith(Balance.Default, crate), degreesUp, move: new Vector2(right, ahead));
+
+        var direction = Assert.Single(flight.Events.OfType<PropBroken>()).Direction;
+        Assert.Equal(x, direction.X, 0.001f);
+        Assert.Equal(0f, direction.Y);
+        Assert.Equal(z, direction.Z, 0.001f);
     }
 
     [Theory]
@@ -431,22 +528,25 @@ public class PropDashStrikeTests
     private static Prop Ahead(PropKind kind, float distance) => new(kind, Start.X, Start.Z + distance + kind.Body.HalfSize.Y);
 
     // From the start: jump on the spot, dash forward after `ticksInAir` ticks, and stand still for a second afterwards.
-    private static Flight Dash(GameWorld world, float degreesUp = 0f, int ticksInAir = 2, float degreesAside = 0f, Vector3? start = null)
+    private static Flight Dash(
+        GameWorld world, float degreesUp = 0f, int ticksInAir = 2, float degreesAside = 0f, Vector3? start = null, Vector2? move = null)
     {
         var events = new List<GameEvent>();
         var path = PathOf(world.Player, () => world.Player.Position, input =>
         {
             world.Tick(input);
             events.AddRange(world.Events);
-        }, degreesUp, ticksInAir, degreesAside, start ?? Start);
+        }, degreesUp, ticksInAir, degreesAside, start ?? Start, move);
         Assert.Single(events.OfType<PlayerDashed>());
         return new Flight(path, events);
     }
 
     // The positions after every tick from the one that starts the dash. A second of rest comes first: a dash before is over.
     private static List<Vector3> PathOf(
-        Player player, Func<Vector3> position, Action<PlayerInput> tick, float degreesUp, int ticksInAir, float degreesAside, Vector3 start)
+        Player player, Func<Vector3> position, Action<PlayerInput> tick, float degreesUp, int ticksInAir, float degreesAside, Vector3 start,
+        Vector2? move = null)
     {
+        var going = PlayerInput.None with { Move = move ?? Forward.Move };
         player.PlaceAt(start);
         for (var i = 0; i < Second; i++)
         {
@@ -464,7 +564,7 @@ public class PropDashStrikeTests
         var path = new List<Vector3>();
         for (var i = 0; i < DashTicks + Second; i++)
         {
-            tick(i == 0 ? ForwardDash : i < DashTicks ? Forward : PlayerInput.None);
+            tick(i == 0 ? going with { Dash = true } : i < DashTicks ? going : PlayerInput.None);
             path.Add(position());
         }
 
