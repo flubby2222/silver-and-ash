@@ -6,6 +6,9 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ## [Unveröffentlicht]
 
+### Geändert
+- **Jagdaxt in den Farben der übrigen Waffen (#1742):** Grauer Stahl, silberne Schneide, braunes Holz und Leder, in der Hand, als Beute, auf der Karte und im HUD. Vorher war der Kopf bläulich.
+
 ## [0.15.0] – 2026-12-28 – Konter & Katakomben
 
 ### Hinzugefügt
