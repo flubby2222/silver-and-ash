@@ -5,7 +5,8 @@
 #                           name (.obsidian, .obsidian.bak, obsidian, ...) no *.json* file raw: below plugins\ all left out, elsewhere a name ending exactly in .json is
 #                           cleaned like settings.json, other .json names left out; every other file there passes the name filter and the key patterns too
 #   GitHub\                 issues, pull requests, comments, reviews, labels, milestones, board (project), rulesets as JSON
-#                           (read only via gh, paged; each JSON file is a list of pages; zaehlung.txt compares with GitHub's counts)
+#                           (read only via gh, paged; each JSON file is a list of pages; zaehlung.txt compares with GitHub's counts,
+#                           taken before and after the download: what is created during the run is no error, issue #1769)
 #   Werkzeug-Versionen.txt  .NET SDK, Git, GitHub CLI, Blender, Python, local dotnet tools
 #   Claude-persoenlich\     skills, agents, commands, settings.json, keybindings.json, CLAUDE.md from the Claude folder of the user
 #                           (never: conversations, caches, plugins, anything with credential/token/secret/key/auth/password/.env/.ssh/... in the name;
@@ -255,10 +256,15 @@ function Save-Gh([string]$datei, [string[]]$ghArgs, [switch]$KeinFehler) {
 function Save-GitHub([string]$dir) {
     New-Item -ItemType Directory -Path $dir | Out-Null
     $owner, $name = $GitHubRepo -split '/'
+    # The counts are taken before the first list and again after the last one: an issue or pull request created while
+    # the backup runs lies between the two numbers (issue #1769). The lists are sorted oldest first, so a new entry
+    # comes at the end and does not shift the pages already read.
+    $qCount = 'query($owner:String!,$name:String!){repository(owner:$owner,name:$name){issues{totalCount} pullRequests{totalCount}}}'
+    $vorher = Save-Gh (Join-Path $dir 'zaehlung-github-vorher.json') @('api', 'graphql', '-f', "query=$qCount", '-f', "owner=$owner", '-f', "name=$name")
     $rest = { param([string]$datei, [string]$pfad) Save-Gh (Join-Path $dir $datei) @('api', '--paginate', '--slurp', $pfad) }
-    $issues = & $rest 'issues-und-prs.json' "repos/$GitHubRepo/issues?state=all&per_page=100"
+    $issues = & $rest 'issues-und-prs.json' "repos/$GitHubRepo/issues?state=all&sort=created&direction=asc&per_page=100"
     $null = & $rest 'kommentare-issues-und-prs.json' "repos/$GitHubRepo/issues/comments?per_page=100"
-    $pulls = & $rest 'pull-requests.json' "repos/$GitHubRepo/pulls?state=all&per_page=100"
+    $pulls = & $rest 'pull-requests.json' "repos/$GitHubRepo/pulls?state=all&sort=created&direction=asc&per_page=100"
     $null = & $rest 'kommentare-code.json' "repos/$GitHubRepo/pulls/comments?per_page=100"
     $null = & $rest 'labels.json' "repos/$GitHubRepo/labels?per_page=100"
     $null = & $rest 'meilensteine.json' "repos/$GitHubRepo/milestones?state=all&per_page=100"
@@ -278,33 +284,40 @@ function Save-GitHub([string]$dir) {
     $boardQ = 'query($login:String!,$nr:Int!,$endCursor:String){user(login:$login){projectV2(number:$nr){items(first:50,after:$endCursor){totalCount nodes{id type fieldValues(first:20){totalCount nodes{' + $fv + '}} content{... on Issue{number title} ... on PullRequest{number title} ... on DraftIssue{title body}}} pageInfo{hasNextPage endCursor}}}}}'
     $board = Save-Gh (Join-Path $dir 'board-karten.json') @('api', 'graphql', '--paginate', '--slurp', '-f', "query=$boardQ", '-f', "login=$BoardBesitzer", '-F', "nr=$BoardNummer")
 
-    # Counts: what was saved against what GitHub reports.
-    $qCount = 'query($owner:String!,$name:String!){repository(owner:$owner,name:$name){issues{totalCount} pullRequests{totalCount}}}'
+    # Counts: what was saved against what GitHub reports. Every number counts once.
     $c = Save-Gh (Join-Path $dir 'zaehlung-github.json') @('api', 'graphql', '-f', "query=$qCount", '-f', "owner=$owner", '-f', "name=$name")
-    $sollIssues = [int]$c['data']['repository']['issues']['totalCount']
-    $sollPrs = [int]$c['data']['repository']['pullRequests']['totalCount']
-    $istIssues = 0; $istPrsInIssues = 0
-    foreach ($seite in $issues) { foreach ($i in $seite) { if ($i.ContainsKey('pull_request')) { $istPrsInIssues++ } else { $istIssues++ } } }
-    $istPrs = 0; foreach ($seite in $pulls) { $istPrs += @($seite).Count }
+    $vonIssues = [int]$vorher['data']['repository']['issues']['totalCount']
+    $vonPrs = [int]$vorher['data']['repository']['pullRequests']['totalCount']
+    $bisIssues = [int]$c['data']['repository']['issues']['totalCount']
+    $bisPrs = [int]$c['data']['repository']['pullRequests']['totalCount']
+    $nrIssues = @{}; $nrPrsInIssues = @{}
+    foreach ($seite in $issues) { foreach ($i in $seite) { if ($i.ContainsKey('pull_request')) { $nrPrsInIssues[[int]$i['number']] = $true } else { $nrIssues[[int]$i['number']] = $true } } }
+    $nrPrs = @{}; foreach ($seite in $pulls) { foreach ($pr in $seite) { $nrPrs[[int]$pr['number']] = $true } }
+    $istIssues = $nrIssues.Count; $istPrsInIssues = $nrPrsInIssues.Count; $istPrs = $nrPrs.Count
     $istRev = 0; $abgeschnitten = 0
     foreach ($seite in $rev) {
         $knoten = @($seite['data']['repository']['pullRequests']['nodes'])
         $istRev += $knoten.Count
         foreach ($pr in $knoten) { if ([int]$pr['reviews']['totalCount'] -gt @($pr['reviews']['nodes']).Count) { $abgeschnitten++ } }
     }
-    $istBoard = 0; $sollBoard = 0
+    # The board is read page by page; every page reports the number of cards at its own moment.
+    $istBoard = 0; $staende = @()
     foreach ($seite in $board) {
-        $it = $seite['data']['user']['projectV2']['items']; $istBoard += @($it['nodes']).Count; $sollBoard = [int]$it['totalCount']
+        $it = $seite['data']['user']['projectV2']['items']; $istBoard += @($it['nodes']).Count; $staende += [int]$it['totalCount']
         foreach ($karte in @($it['nodes'])) { if ([int]$karte['fieldValues']['totalCount'] -gt @($karte['fieldValues']['nodes']).Count) { $abgeschnitten++ } }
     }
+    $stand = @($staende | Measure-Object -Minimum -Maximum)[0]
+    $vonBoard = [int]$stand.Minimum; $bisBoard = [int]$stand.Maximum
+    function Format-Soll([int]$von, [int]$bis) { if ($von -eq $bis) { "$von" } else { "$von zu Beginn, $bis am Ende" } }
+    function Test-Zahl([int]$ist, [int]$von, [int]$bis) { return ($ist -ge $von -and $ist -le $bis) }
     $zeilen = @(
-        "Issues:        gesichert $istIssues, GitHub $sollIssues",
-        "Pull Requests: gesichert $istPrs (in der Issue-Liste $istPrsInIssues, mit Reviews $istRev), GitHub $sollPrs",
-        "Board-Karten:  gesichert $istBoard, GitHub $sollBoard",
+        "Issues:        gesichert $istIssues, GitHub $(Format-Soll $vonIssues $bisIssues)",
+        "Pull Requests: gesichert $istPrs (in der Issue-Liste $istPrsInIssues, mit Reviews $istRev), GitHub $(Format-Soll $vonPrs $bisPrs)",
+        "Board-Karten:  gesichert $istBoard, GitHub $(Format-Soll $vonBoard $bisBoard)",
         "Abgeschnitten (Reviews oder Kartenfelder ueber der Abfragegrenze): $abgeschnitten")
     Write-Utf8 (Join-Path $dir 'zaehlung.txt') (($zeilen -join "`r`n") + "`r`n")
     if ($abgeschnitten -gt 0) { throw "Abfrage abgeschnitten: $abgeschnitten Eintraege haben mehr Reviews oder Kartenfelder, als die Abfrage liefert" }
-    if ($istIssues -ne $sollIssues -or $istPrs -ne $sollPrs -or $istPrsInIssues -ne $sollPrs -or $istRev -ne $sollPrs -or $istBoard -ne $sollBoard) {
+    if (-not (Test-Zahl $istIssues $vonIssues $bisIssues) -or -not (Test-Zahl $istPrs $vonPrs $bisPrs) -or -not (Test-Zahl $istPrsInIssues $vonPrs $bisPrs) -or -not (Test-Zahl $istRev $vonPrs $bisPrs) -or -not (Test-Zahl $istBoard $vonBoard $bisBoard)) {
         throw "Zaehlung stimmt nicht: $($zeilen -join '; ')"
     }
     return "GitHub $istIssues Issues, $istPrs PRs, $istBoard Board-Karten"

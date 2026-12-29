@@ -283,6 +283,48 @@ public class QuietTests
     $out = Tool $baseSha
     Check 'tool: check removed in a helper before the first test is listed' ($out -match 'Assert\.True\(x>0\)') $out
     Check 'tool: untouched file QuietTests is not listed' ($out -notmatch 'QuietTests')
+
+    # (5) issue #1769: helper methods behind the last test are not part of it, and a loop counter that stays
+    # as it was is no changed check.
+    $helpers = @'
+public class HelperTests
+{
+    [Fact]
+    public void First() { Assert.Equal(1, One()); }
+
+    [Fact]
+    public void Last() { for (var i = 0; i < 3; i++) { Step(); } AssertAll(); }
+
+    private static void AssertAll()
+    {
+        Assert.All(Things, i => Assert.True(i > 0));
+    }
+
+    private static (int A, int B) Pair() => (1, 2);
+
+    private static void AssertPair() { Assert.Equal(1, Pair().A); }
+}
+'@
+    $added = "    [Fact]`n    public void Added() { Assert.True(true); }`n`n    private static void AssertAll()"
+    T 'tests/HelperTests.cs' $helpers
+    G add -A; G commit -q -m helpers
+    $helperSha = ((& git -C $demo rev-parse HEAD) -join '').Trim()
+
+    T 'tests/HelperTests.cs' (($helpers -replace "`r`n", "`n").Replace('    private static void AssertAll()', $added))
+    G add -A; G commit -q -m newtest
+    $out = Tool $helperSha
+    Check 'tool: a new test before the helper methods changes nothing (var i = 0 stays)' ($out -match 'Keine geaenderte oder entfernte Pruefung') $out
+
+    T 'tests/HelperTests.cs' (($helpers -replace "`r`n", "`n").Replace('    private static void AssertAll()', $added).Replace('Assert.Equal(1, One())', 'Assert.Equal(7, One())').Replace('Assert.Equal(1, Pair().A)', 'Assert.Equal(2, Pair().A)'))
+    G add -A; G commit -q -m changed
+    $out = Tool $helperSha
+    Check 'tool: a changed check in a helper is listed under the helper' ($out -match 'Test:  AssertPair \(Hilfsmethode\)\s+vorher:  Assert\.Equal\(1,Pair\(\)\.A\)') $out
+    Check 'tool: the test before the helpers is not listed' ($out -match 'Test:  First' -and $out -notmatch 'Test:  Last' -and $out -notmatch 'vari=0') $out
+
+    T 'tests/HelperTests.cs' (($helpers -replace "`r`n", "`n").Replace('for (var i = 0; i < 3; i++) { Step(); }', 'for (var i = 2; i < 3; i++) { Step(); }'))
+    G add -A; G commit -q -m counter
+    $out = Tool $helperSha
+    Check 'tool: a changed start value of a counter that a check of the file uses is still listed' ($out -match 'vari=0;') $out
 }
 finally {
     Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
