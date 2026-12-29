@@ -4,13 +4,13 @@ Voraussetzungen (nur auf dem Arbeitsrechner, nichts davon wird eingecheckt):
   1. Bilder: SilverAndAsh.exe --clip <szene> --hidden --out tmp\\clips   (Debug-Build, je Szene einmal)
   2. Klaenge des Spiels: kleines Konsolenprojekt aus cues.cs.txt (verweist auf SilverAndAsh.Core), Aufruf
      <Repo> <szenen> > tmp/cues.json
-  3. python -B film.py <tmp/clips/roh> <cues.json> <zielordner> [r2|r3]  (r2: der Chor aus runde-2/, r3: neues Ende)
+  3. python -B film.py <tmp/clips/roh> <cues.json> <zielordner> [r2|r3|r4]  (Chor aus runde-2/, -3/, -4/)
 
 Ton: Katakomben-Musik und alle Klaenge, die `SoundCues` in diesem Ablauf liefert (mit Entfernung und Richtung), alles
 mit MasterVolume 0,7. Dazu die neuen Klaenge: die Ankuendigung im Tick des Ansagens (RestVolume x Entfernung), der
 Schlusspunkt im Tick des Auftauchens; bricht der Ruf ab, faellt die Ankuendigung in 0,12 s auf null. Nicht enthalten:
 die Schleifen der Welt (Kerzen), Raylibs genaue Richtungsrechnung.
-In Runde 3 faellt der abgebrochene Ruf in 0,25 s auf null.
+Ab Runde 3 faellt der abgebrochene Ruf in 0,25 s auf null.
 """
 import json
 import math
@@ -44,14 +44,14 @@ STOERER = ((40, "p1-schuss-1.wav"), (62, "p1-treffer-1.wav"), (78, "p1-ghul-ster
            (112, "p1-treffer-2.wav"), (128, "p1-schuss-3.wav"), (143, "p1-treffer-3.wav"))
 
 # Ab Runde 2 (Chor): ein Klang je Fassung (Auftauchen inbegriffen), Abbruch linear wie `SoundFades` im Spiel.
-RUNDE = None          # "r2" oder "r3"
+RUNDE = None          # "r2", "r3" oder "r4"
 _puffer = {}
 
 
 def dateien(fassung):
     """(Ruf, Schlusspunkt oder None) der Fassung."""
     if RUNDE:
-        return HIER / ("runde-2" if RUNDE == "r2" else "runde-3") / f"{RUNDE}-{fassung}-ruf.wav", None
+        return HIER / f"runde-{RUNDE[1]}" / f"{RUNDE}-{fassung}-ruf.wav", None
     return HIER / f"{fassung}-1-ankuendigung.wav", HIER / f"{fassung}-2-auftauchen.wav"
 
 
@@ -157,7 +157,7 @@ def film(fassung, bilder, daten, ziel, tmp):
         szene = daten[name]
         if titel.startswith("4."):
             stoerer = [{"tick": tick, "file": datei, "volume": REST, "pan": 0.0, "stop": False} for tick, datei in STOERER]
-            szene = dict(szene, ticks=300 if RUNDE == "r3" else 220, cues=stoerer + [c for c in szene["cues"] if c["tick"] < 150 or c["tick"] > 220])
+            szene = dict(szene, ticks=300 if RUNDE in ("r3", "r4") else 220, cues=stoerer + [c for c in szene["cues"] if c["tick"] < 150 or c["tick"] > 220])
             szene["cues"].sort(key=lambda c: c["tick"])
         sekunden = szene["ticks"] / 60
         wav = tmp / f"{fassung}-{nr}.wav"
@@ -227,6 +227,30 @@ def einzeln_ende(bilder, ziel, tmp):
                     str(ziel / "r3-film-ende-alt-gegen-neu.mp4")], check=True, timeout=900)
 
 
+def einzeln_auf_a(bilder, ziel, tmp):
+    """Runde 4: C2 aus Runde 3 gegen D1 und D2, je zweimal und ohne Musik."""
+    pegel = REST * MASTER
+    bild = {"datei": str(bilder / "crypt-warden-summon" / "crypt-warden-summon" / "frame-0030.png")}
+
+    def abschnitt(titel, unter, farbe, datei, name):
+        t, liste = 0.6, []
+        for _ in range(2):
+            liste.append({"t": t, "datei": str(datei), "pegel": pegel, "name": name})
+            t += 3.9 + 0.8
+        return {"titel": titel, "unter": unter, "farbe": farbe, "bilder": [bild], "laenge": t, "klaenge": liste}
+
+    daten = {"fuss": "Issue #1567, Runde 4 - Pegel wie im Spiel am Ohr, ohne Musik", "abschnitte": [
+        abschnitt("Vorher: C2 aus Vorlage 59", "Stimmen gehen am Ende a - o - u", "0x3a2f4c",
+                  HIER / "runde-3" / "r3-c2-ruf.wav", "C2"),
+        abschnitt("Neu: D1 (kurz)", "bleibt auf A, rund 1 s Ausklang", "0x2f4c46", dateien("d1")[0], "D1"),
+        abschnitt("Neu: D2 (lang)", "bleibt auf A, rund 1,4 s Ausklang", "0x4c3f2f", dateien("d2")[0], "D2"),
+    ]}
+    liste = tmp / "einzeln.json"
+    liste.write_text(json.dumps(daten), encoding="utf-8")
+    subprocess.run([sys.executable, "-X", "utf8", "-B", str(STAMM / "tools" / "audio" / "spielton_film.py"), str(liste),
+                    str(ziel / "r4-film-enden-im-vergleich.mp4")], check=True, timeout=900)
+
+
 def einzeln(bilder, ziel, tmp):
     """Die Klaenge ohne Musik und Kampf, am Ohr wie im Spiel (RestVolume x 0,7), dazu der Lichtring zum Vergleich."""
     pegel = REST * MASTER
@@ -265,11 +289,11 @@ def main():
     daten = json.loads(cues.read_text(encoding="utf-8-sig"))
     global RUNDE, ABBRUCH
     RUNDE = sys.argv[4] if len(sys.argv) > 4 else None
-    if RUNDE == "r3":
+    if RUNDE in ("r3", "r4"):
         ABBRUCH = 0.25
-    for fassung in {"r2": ("c", "d"), "r3": ("c1", "c2")}.get(RUNDE, ("a", "b")):
+    for fassung in {"r2": ("c", "d"), "r3": ("c1", "c2"), "r4": ("d1", "d2")}.get(RUNDE, ("a", "b")):
         film(fassung, bilder, daten, ziel, tmp)
-    {"r2": einzeln_chor, "r3": einzeln_ende}.get(RUNDE, einzeln)(bilder, ziel, tmp)
+    {"r2": einzeln_chor, "r3": einzeln_ende, "r4": einzeln_auf_a}.get(RUNDE, einzeln)(bilder, ziel, tmp)
 
 
 if __name__ == "__main__":

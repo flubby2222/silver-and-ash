@@ -42,7 +42,7 @@ STIMMEN = [(5, r2.E2, 1.0), (4, r2.H2, 0.85), (3, r2.E3, 0.6)]
 VOKALE = [(0.0, "u"), (0.37, "u"), (0.87, "o"), (1.55, "o"), (2.0, "a")]
 
 
-def kehle(n, rng, hz, vokale, start, ab, dauer, sinken, atem=0.45):
+def kehle(n, rng, hz, vokale, start, ab, dauer, sinken, atem=0.45, mund=((0.35, "o"), (0.85, "u"))):
     """Die Kehle aus Runde 2, ab `ab` loslassend. Bis dahin rechnet sie Schritt fuer Schritt dasselbe."""
     verstimmt = 2.0 ** (rng.uniform(-9.0, 9.0) / 1200.0)
     lang = rng.uniform(0.94, 1.07)
@@ -82,8 +82,8 @@ def kehle(n, rng, hz, vokale, start, ab, dauer, sinken, atem=0.45):
         luft = atem * (1.0 + 2.0 * u) if u > 0.0 else atem
         quelle[i] = (fluss - alt) * SR / f * shimmer + luft * (rng.random() * 2.0 - 1.0) * (0.25 + fluss)
         alt = fluss
-    # Mund schliesst sich waehrend des Loslassens: a -> o -> u
-    weg = vokale + [(ab, "a"), (ab + 0.35 * dauer, "o"), (ab + 0.85 * dauer, "u")]
+    # Runde 3: der Mund schliesst sich beim Loslassen (a -> o -> u); Runde 4 gibt mund=() und bleibt auf a
+    weg = vokale + [(ab, "a")] + [(ab + anteil * dauer, laut) for anteil, laut in mund]
     out = quelle
     for k in range(4):
         y1 = y2 = 0.0
@@ -123,12 +123,14 @@ def chor(n, fassung):
             start = rng.uniform(0.0, 0.05)
             ab, dauer = los.uniform(*ab_von_bis), los.uniform(*dauer_von_bis)
             enden.append((round(ab, 2), round(ab + dauer, 2)))
-            x = kehle(n, random.Random(rng.random()), hz, VOKALE, start, ab, dauer, los.uniform(*cent))
+            x = kehle(n, random.Random(rng.random()), hz, VOKALE, start, ab, dauer, los.uniform(*cent),
+                      mund=fassung.get("mund", ((0.35, "o"), (0.85, "u"))))
             g = pegel * rng.uniform(0.85, 1.15) / (r1.rms(x[s.n_of(0.3):s.n_of(1.9)]) + 1e-12)
             s.add_into(summe, x, 0, g)
     glanz = s.svf(summe, 2700.0, 2.5, "bp")
     # der Saengerformant geht als Erstes: nach dem Auftauchen wird der Klang dunkel
-    glanz = [v * (1.0 - min(1.0, max(0.0, (i / SR - T) / 0.10))) for i, v in enumerate(glanz)]
+    if fassung.get("glanz_faellt", True):
+        glanz = [v * (1.0 - min(1.0, max(0.0, (i / SR - T) / 0.10))) for i, v in enumerate(glanz)]
     s.add_into(summe, glanz, 0, 0.5)
     return summe, enden
 
@@ -168,17 +170,29 @@ def dumpf(x, ab):
     return [a + w * (b - a) if w > 0.0 else a for a, b, w in zip(x, tief, misch)]
 
 
+def raum_nach_2s_hell(x, daempf):
+    """Der kurze Raum aus Runde 2, ab 2,0 s in 0,2 s uebergeblendet auf denselben Raum mit weniger Daempfung."""
+    dunkel = s.reverb(x, 0.55, size=0.9, damp_hz=2600.0, tail=0.0, seed=7)
+    hell = s.reverb(x, 0.55, size=0.9, damp_hz=daempf, tail=0.0, seed=7)
+    misch = [min(1.0, max(0.0, (i / SR - T) / 0.2)) for i in range(len(x))]
+    return [v + 0.2 * (d if w == 0.0 else d + w * (h - d)) for v, d, h, w in zip(x, dunkel, hell, misch)]
+
+
 def ruf(fassung, vorfaktor):
     n = s.n_of(fassung["laenge"])
     x, enden = chor(n, fassung)
     x = [v * vorfaktor for v in x]
     # wie Runde 2 bis 2,0 s; dann der gemeinsame Ruck nach unten, das weitere Loslassen machen die Kehlen selbst
     x = s.mul(x, r2.huelle([(0.0, -13.0), (0.37, -11.0), (0.87, -6.5), (1.73, -2.5), (1.97, 0.0), (2.0, 0.0),
-                            (2.03, -3.0), (2.10, -8.0), (9.0, -8.0)], n))
+                            *fassung.get("nach_2s", ((2.03, -3.0), (2.10, -8.0), (9.0, -8.0)))], n))
     s.add_into(x, r2.atemstoss(n, random.Random(156732), T, 0.16), 0, 0.4)
     ausklang = [v * min(1.0, max(0.0, (i / SR - T) / 0.1)) for i, v in enumerate(x)]
-    x = r1.raum(x, 0.2, 0.55, 0.0, 7)[:n]
-    s.add_into(x, s.reverb(ausklang, fassung["hall_rt60"], size=1.2, damp_hz=2200.0, tail=0.0, seed=9)[:n], 0, 0.16)
+    if "raum_hell" in fassung:
+        x = raum_nach_2s_hell(x, fassung["raum_hell"])
+    else:
+        x = r1.raum(x, 0.2, 0.55, 0.0, 7)[:n]
+    s.add_into(x, s.reverb(ausklang, fassung["hall_rt60"], size=1.2, damp_hz=fassung.get("hall_daempf", 2200.0),
+                           tail=0.0, seed=9)[:n], 0, 0.16)
     # letzter Rest des Raums weich auf null (Audio Bible Regel 7)
     ab, m = n - s.n_of(0.45), s.n_of(0.45)
     for i in range(ab, n):
