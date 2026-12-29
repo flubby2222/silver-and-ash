@@ -178,6 +178,17 @@ public class RoundWalkTests
         Assert.Equal(1, SideTaken(Walk(), blocked, 140f, -30f, onlyOnTheMap ? WithColumn : blocked));
     }
 
+    // The target stands 1.4 m from the circle. Beside that last stretch, over 90 degrees, there is a second column.
+    [Fact]
+    public void It_looks_at_the_last_stretch_to_the_target_too()
+    {
+        var blocked = Hall.WithColumns([new Column(Middle.X, Middle.Y), new Column(Middle.X + 1.6f, Middle.Y + 1.2f)]);
+        var target = Place(0f, 2.4f);
+
+        Assert.True(Walk().Next(WithColumn, WithColumn, Place(180f), target)!.Value.Z > Middle.Y);
+        Assert.True(Walk().Next(blocked, blocked, Place(180f), target)!.Value.Z < Middle.Y);
+    }
+
     [Fact]
     public void With_both_ways_blocked_it_leaves_the_way_to_the_search()
     {
