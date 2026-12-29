@@ -135,9 +135,8 @@ public sealed class SettingsScrollTests
     [Fact]
     public void The_rows_keep_their_places_and_size_as_the_list_turns()
     {
-        var top = Settings(selected: 3);
         // Selected is the display, which is in view at both ends and so turns nothing back.
-        top = Settings(selected: 8);
+        var top = Settings(selected: 8);
         var turned = Settings(selected: 8, first: Turns);
         Assert.Equal(Turns, turned.FirstRow);
 

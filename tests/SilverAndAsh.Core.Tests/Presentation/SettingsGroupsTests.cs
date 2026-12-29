@@ -199,11 +199,17 @@ public sealed class SettingsGroupsTests : IDisposable
     [Fact]
     public void The_wheel_reaches_both_ends_and_never_selects_a_heading()
     {
-        var pointer = Middle(Settings(selected: 0).Rows[0]);   // the second line of the list: a heading passes under it too
+        // The pointer on every one of the ten places of the list, and on the bar. A heading comes under only some of them
+        // ("Audio" under the lower six, "Controls" under the lowest two), so one place alone would not show the rule.
+        var row = Settings(selected: 0).Rows[0];   // the second place; the first one holds "Gameplay"
+        var places = Enumerable.Range(0, MenuLayout.SettingsRowsShown)
+            .Select(slot => Middle(row) + new Vector2(0f, (slot - 1) * MenuLayout.SettingsRowPitch))
+            .ToArray();
         var bar = Middle(Assert.NotNull(Settings(selected: 0).ScrollBar).Track);
         var turns = SettingsRows.Lines.Count - MenuLayout.SettingsRowsShown;
+        var headingsUnderThePointer = new HashSet<int>();
 
-        foreach (var at in new[] { pointer, bar })
+        foreach (var (at, slot) in places.Select((place, slot) => (place, slot)).Append((bar, -1)))
         {
             var (first, selected) = (0, 0);
             foreach (var (wheel, end) in new[] { (-1f, turns), (+1f, 0) })
@@ -214,11 +220,18 @@ public sealed class SettingsGroupsTests : IDisposable
                     var picture = Settings(selected, first);
                     Assert.Equal(first, picture.FirstRow);   // the layout does not turn the list back
                     Assert.Contains(selected, picture.RowEntries);
+                    if (slot >= 0 && SettingsRows.Lines[first + slot].Heading is not null)
+                    {
+                        headingsUnderThePointer.Add(first + slot);
+                    }
                 }
 
                 Assert.Equal(end, first);
             }
         }
+
+        // All three headings did pass under the pointer.
+        Assert.Equal(SettingsRows.Lines.Count(line => line.Heading is not null), headingsUnderThePointer.Count);
     }
 
     /// <summary>The window has no tests of its own, so its wiring is read from the source.</summary>

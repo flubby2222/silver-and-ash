@@ -84,4 +84,32 @@ public class FocusPauseTests
         Assert.Matches(@"void SetWindowFocus\(bool focused\)[\s\S]*?_windowFocused = focused;\s*ApplyMaster\(\);", sound);
         Assert.Contains("sounds.SetWindowFocus(Controls.IsWindowFocused());", loop);
     }
+
+    // Raylib only remembers focus events, so a window that never had the focus counts as focused (issue #1807): the game's
+    // window is 7, another program's is 9, zero is unknown.
+    [Theory]
+    [InlineData(false, true, 7, 7, true)]    // in front
+    [InlineData(false, true, 7, 9, false)]   // started behind another window: no focus event ever came
+    [InlineData(false, false, 7, 7, false)]  // Raylib heard of the lost focus
+    [InlineData(false, false, 7, 9, false)]  // Alt+Tab
+    [InlineData(false, true, 0, 9, true)]    // no handle of its own (not Windows): Raylib's answer
+    [InlineData(false, true, 7, 0, true)]    // no window in front for a moment: no pause out of nothing
+    [InlineData(false, false, 0, 0, false)]
+    [InlineData(true, false, 7, 9, true)]    // an input script is always in front
+    public void The_window_is_in_front_only_when_Windows_says_so_too(
+        bool scripted, bool reportsFocus, int window, int foreground, bool inFront)
+    {
+        Assert.Equal(inFront, FocusPause.InFront(scripted, reportsFocus, window, foreground));
+    }
+
+    /// <summary>The window has no tests of its own, so its wiring is read from the source.</summary>
+    [Fact]
+    public void Controls_asks_Raylib_and_Windows_which_window_is_in_front()
+    {
+        var controls = File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/Input/Controls.cs"));
+
+        Assert.Contains("FocusPause.InFront(Scripted, Raylib.IsWindowFocused(), WindowHandle(), ForegroundWindow());", controls);
+        Assert.Contains("OperatingSystem.IsWindows() ? (nint)Raylib.GetWindowHandle() : 0;", controls);
+        Assert.Contains("OperatingSystem.IsWindows() ? GetForegroundWindow() : 0;", controls);
+    }
 }
