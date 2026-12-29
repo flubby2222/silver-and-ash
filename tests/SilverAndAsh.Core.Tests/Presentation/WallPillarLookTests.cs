@@ -53,6 +53,23 @@ public class WallPillarLookTests
         Assert.Null(WallPillarLook.FileName(TextureVariant.A, ceiling));
     }
 
+    [Theory]
+    [InlineData(3.5005f, WallPillarSize.Corridor)]
+    [InlineData(5.9995f, WallPillarSize.Room)]
+    public void A_ceiling_off_by_less_than_the_tolerance_still_takes_its_pillar(float ceiling, WallPillarSize size)
+    {
+        // Issue #554: pillar and niche compare heights the same way.
+        Assert.Equal(size, WallPillarLook.SizeFor(ceiling));
+    }
+
+    [Theory]
+    [InlineData(3.502f)]
+    [InlineData(5.998f)]
+    public void Off_by_more_than_the_tolerance_no_pillar_stands(float ceiling)
+    {
+        Assert.Null(WallPillarLook.SizeFor(ceiling));
+    }
+
     [Fact]
     public void Only_the_three_wall_variants_and_the_two_sizes_have_files()
     {

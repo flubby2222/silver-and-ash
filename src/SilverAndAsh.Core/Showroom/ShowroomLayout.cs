@@ -300,7 +300,7 @@ public sealed partial class ShowroomLayout
     // The deep niches join the flat ones and cut their holes into the level's walls.
     private static void AddDeepWallNiches(Draft draft)
     {
-        var deepNiches = DeepWallNiches(draft.Level, draft.Sections);
+        var deepNiches = DeepWallNiches(draft.Level, draft.Sections, DeepNicheFilling);
         draft.Niches.AddRange(deepNiches.Select(deep => deep.Niche));
         draft.Labels.AddRange(DeepNicheLabels(deepNiches));
         draft.Labels.AddRange(FillingLabels(deepNiches));
@@ -520,7 +520,7 @@ public sealed partial class ShowroomLayout
                 var start = section.StartOf(part);
                 var columns = part == ShowroomPart.Corridor
                     ? Enumerable.Range(0, Math.Max(doorCount - 1, 1)).Select(gap => start + 2 + (WallStep / 2) + (WallStep * gap))
-                    : Enumerable.Range(0, ((section.Length - 4) / WallStep) + 1).Select(step => start + 2 + (WallStep * step));
+                    : EvenColumns(section, part);
                 foreach (var x in columns.Where(x => !Enumerable.Range(x - 1, 3).Any(beside => doorCells.Contains((beside, section.DoorRow)))))
                 {
                     var (position, facing) = WallPillarLook.Place(level, x, section.NorthRow, RoomSide.North);
@@ -566,13 +566,20 @@ public sealed partial class ShowroomLayout
     public static string NicheLabel(WallNicheSize size) => size == WallNicheSize.Corridor ? "Niche 3.5 m" : "Niche 6 m";
 
     /// <summary>
-    /// The columns of the wall niches in <paramref name="part"/> of <paramref name="section"/>, west to east: one every
-    /// <see cref="WallStep"/> cells, keeping a cell of bare wall at each end - away from the part's ends, where the
-    /// passages, the arch corridor's mouth and the other part open the south wall.
+    /// The columns of the wall niches in <paramref name="part"/> of <paramref name="section"/>, west to east
+    /// (<see cref="EvenColumns"/>) - away from the part's ends, where the passages, the arch corridor's mouth and the
+    /// other part open the south wall.
     /// </summary>
     public static IEnumerable<int> NicheColumns(ShowroomSection section, ShowroomPart part)
     {
         ArgumentNullException.ThrowIfNull(section);
+        return EvenColumns(section, part);
+    }
+
+    // One column every WallStep cells from the third one of the part, keeping a cell of bare wall at each end: where the
+    // flat niches of every part and the wall pillars of the room stand.
+    private static IEnumerable<int> EvenColumns(ShowroomSection section, ShowroomPart part)
+    {
         var start = section.StartOf(part);
         return Enumerable.Range(0, ((section.Length - 4) / WallStep) + 1).Select(step => start + 2 + (WallStep * step));
     }
@@ -620,9 +627,12 @@ public sealed partial class ShowroomLayout
 
     /// <summary>
     /// The deep wall niches (issue #553): on the south wall of every part between the flat niches, taking turns without
-    /// and with a shelf, each with the hole it leaves in the wall face.
+    /// and with a shelf, each with the hole it leaves in the wall face. <paramref name="fillingOf"/> names what stands in
+    /// a niche of a part, west to east (<see cref="DeepNicheFilling"/>).
     /// </summary>
-    private static List<(ExhibitWallNiche Niche, WallCutout Cutout)> DeepWallNiches(Level level, IReadOnlyList<ShowroomSection> sections)
+    /// <exception cref="InvalidOperationException">If a niche does not take its filling.</exception>
+    internal static List<(ExhibitWallNiche Niche, WallCutout Cutout)> DeepWallNiches(
+        Level level, IReadOnlyList<ShowroomSection> sections, Func<ShowroomPart, int, WallNicheFilling> fillingOf)
     {
         WallNicheForm[] forms = [WallNicheForm.Deep, WallNicheForm.DeepWithShelf];
         var niches = new List<(ExhibitWallNiche, WallCutout)>();
@@ -634,7 +644,7 @@ public sealed partial class ShowroomLayout
                 foreach (var (x, index) in DeepNicheColumns(section, part).Select((x, index) => (x, index)))
                 {
                     var form = forms[index % forms.Length];
-                    var filling = DeepNicheFilling(part, index);
+                    var filling = fillingOf(part, index);
                     if (!WallNicheFillingLook.Fits(form, filling))
                     {
                         throw new InvalidOperationException($"Deep niche {index} of the {part} takes no {filling}.");
