@@ -17,7 +17,7 @@ def tief(w):
 
 
 if sys.argv[1] == "abbruch":
-    for f in "ABN":
+    for f in "ABND":
         for e in ("treffer", "daneben"):
             b = bewegung(f, e)
             schnell, boden = (0, 0), (9, 0)

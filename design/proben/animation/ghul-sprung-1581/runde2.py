@@ -101,15 +101,16 @@ def rd(grad):
 
 class Bewegung2:
     ab, an = AB, AN
+    WEG, ANSAGE, IM_FLUG, GLIEDER, HUB, NACH_AN, DREH = WEG, ANSAGE, IM_FLUG, GLIEDER, HUB, NACH_AN, DREH   # Runde 3 setzt hier andere ein
     f = {"titel": TITEL, "bogen": BOGEN, "ab": AB, "an": AN}
 
     def __init__(self, ende, weit=3.0, winkel=80., mod=None):
-        self.ende, self.weit, self.winkel = NACH_AN[ende], weit, winkel
+        self.ende, self.weit, self.winkel = self.NACH_AN[ende], weit, winkel
         self.mod = mod or Modell()
         self.dauer = AN + self.ende["dauer"]
         self.daneben = ende == "daneben"
         self.sgn = -1 if winkel < 0 else 1
-        self.vor = spur(WEG, AB)
+        self.vor = spur(self.WEG, AB)
         self.null = self.vor + weit - self.ende["weg"][0][1]     # Landepunkt im Raum
         self.start = kriechen.HALTUNG
         self.schluss = self.start if self.sgn > 0 else kriechen.gespiegelt(self.start)
@@ -123,14 +124,14 @@ class Bewegung2:
         self.pose = [None] * (self.dauer + 1)
         for t in range(self.dauer + 1):
             if t <= AB:
-                self.pose[t] = (0., spur(WEG, t), 0.)
+                self.pose[t] = (0., spur(self.WEG, t), 0.)
             elif t < AN:
                 self.pose[t] = (0., self.vor + self.weit * (t - AB) / FLUG, 0.)
             else:
                 self.pose[t] = (0., self.null + spur(self.ende["weg"], t - AN), 0.)
         if not self.daneben:
             return
-        a0, a1, b0, b1 = DREH
+        a0, a1, b0, b1 = self.DREH
         steh, geh = ("l", "r") if self.sgn > 0 else ("r", "l")   # steht im ersten Schritt, geht im ersten Schritt
         zeh = {g: self.mod.versatz[BEINE[g][0]][0] + self.mod.versatz[BEINE[g][1]][0] + self.mod.zeh[g][0] for g in "lr"}
         self.zehx = zeh
@@ -225,9 +226,9 @@ class Bewegung2:
         for n in KOERPER:
             i = AT[n]
             if t <= AB:
-                w[i] = spur([(0, self.start[i])] + ANSAGE[n], t)
+                w[i] = spur([(0, self.start[i])] + self.ANSAGE[n], t)
             elif t <= AN:
-                w[i] = spur(IM_FLUG[n], t)
+                w[i] = spur(self.IM_FLUG[n], t)
             else:
                 s = self.ende["koerper"][n]
                 if self.daneben:
@@ -254,35 +255,46 @@ class Bewegung2:
             return np.array([x, self.null + z]), 0.
         return self._welt((x, z), AN + bezug), 0.
 
+    def knick(self, t):
+        """So weit bleibt der Ellbogen in Tick t mindestens gebeugt (Winkel des Unterarms)."""
+        return -33.
+
+    def _anflug(self, g, k, winkel, frei, von, ort, h, los):
+        """Runde 3 laesst einen Fuss hier senkrecht aufsetzen."""
+
     def _rechne(self, g, w, t, ort, hoehe, start, frisch):
         x, z = self._figur(ort, t)
-        return arm(self.mod, w, g, (x, z), start, hoehe, frisch, True) if g in ARME else bein(self.mod, w, g, z, start, hoehe, frisch)
+        return arm(self.mod, w, g, (x, z), start, hoehe, frisch, True, self.knick(t)) if g in ARME else bein(self.mod, w, g, z, start, hoehe, frisch)
 
     def _haltungen(self):
         n = self.dauer + 1
         k = [self._koerper(t) for t in range(n)]
         for g in "LRlr":
             spalten = [AT[x] for x in ((ARME[g][2], ARME[g][3], ARME[g][4]) if g in ARME else BEINE[g][2:4])]
-            liste = [e for e in GLIEDER[g]] + [(e[0], e[1] + AN, e[2] + AN, *e[3:]) for e in self._ereignisse(g)]
+            liste = [e for e in self.GLIEDER[g]] + [(e[0], e[1] + AN, e[2] if e[0] == "W" else e[2] + AN, *e[3:]) for e in self._ereignisse(g)]
             fest = []
             for e in liste:
                 if e[0] == "F":
                     ab = (e[0], e[1] - AN, *e[2:]) if e[1] >= AN else e
                     fest.append((e[1], e[2], *self._ort(g, ab)))
+                elif e[0] == "S":   # Klaue scharrt: S(von, bis, Ort, Ort danach, dort ab Tick)
+                    fest.append((e[1], e[2], *self._ort(g, e), self._ort(g, (*e[:3], e[4]))[0], e[5]))
             frei = [e for e in liste if e[0] == "W"]
             self.auflagen[g] = fest
             winkel, fehler = [None] * n, {}
             start = self.start[spalten]
-            for i, (von, bis, ort, h) in enumerate(fest):
+            for i, (von, bis, ort, h, *scharren) in enumerate(fest):
                 for t in range(von, min(bis, n - 1) + 1):
                     # aus dem Kriechen traegt ein Glied nicht ganz am Boden: in vier Ticks dorthin
                     hier = h * (1 - glatt((t - von) / 4)) if t < AB else h
                     neu = t == von and i > 0 and any(fest[i - 1][1] < f[1] < von for f in frei)
-                    x, r = self._rechne(g, k[t], t, ort, hier, start if not neu else np.array(frei[-1][2:]), neu)
+                    wo = ort + (scharren[0] - ort) * glatt((t - von) / (scharren[1] - von)) if scharren else ort
+                    x, r = self._rechne(g, k[t], t, wo, hier, start if not neu else np.array(frei[-1][2:]), neu)
                     winkel[t], fehler[t], start = x, r, x
                 if i + 1 == len(fest):
                     break
-                von2, _, ort2, h2 = fest[i + 1]
+                ort = scharren[0] if scharren else ort
+                von2, _, ort2, h2 = fest[i + 1][:4]
                 dazwischen = [f for f in frei if bis < f[1] < von2]
                 if dazwischen:
                     continue
@@ -291,9 +303,9 @@ class Bewegung2:
                 for t in range(bis + 1, von2):
                     u = (t - bis) / (von2 - bis)
                     s = glatt((u - .12) / .76)
-                    da, hoch = ort + (ort2 - ort) * s, h + (h2 - h) * glatt(u) + HUB[g] * np.sqrt(np.sin(np.pi * u))
+                    da, hoch = ort + (ort2 - ort) * s, h + (h2 - h) * glatt(u) + self.HUB[g] * np.sqrt(np.sin(np.pi * u))
                     if g in ARME:
-                        winkel[t] = schwung(self.mod, k[t], g, self._figur(da, t), start + (ziel - start) * glatt(u), hoch)
+                        winkel[t] = schwung(self.mod, k[t], g, self._figur(da, t), start + (ziel - start) * glatt(u), hoch, self.knick(t))
                     else:
                         winkel[t], fehler[t] = self._rechne(g, k[t], t, da, hoch, winkel[t - 1], False)
                 start = ziel if g in ARME else winkel[von2 - 1]
@@ -305,6 +317,8 @@ class Bewegung2:
                         for t in range(a[1] + 1, b[0]):
                             winkel[t] = np.zeros(len(spalten)) if winkel[t] is None else winkel[t]
                             winkel[t][s] = spur(s1, t)
+                    if len(b) == 4:
+                        self._anflug(g, k, winkel, max(a[1], dazwischen[-1][1]), b[0], b[2], b[3], a[1])
             for t in range(n):
                 k[t][spalten] = winkel[t]
             self.fehler[g] = fehler
@@ -313,6 +327,9 @@ class Bewegung2:
 
 def bewegung(fassung, ende, **mehr):
     from rechnen import Bewegung
+    if fassung == "D":
+        from runde3 import Bewegung3
+        return Bewegung3(ende, **mehr)
     if fassung == "N":
         return Bewegung2(ende, **mehr)
     b = Bewegung(fassung, ende)

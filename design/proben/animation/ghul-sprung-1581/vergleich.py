@@ -1,5 +1,6 @@
-"""Bilderbogen alt (Fassung A, Runde 1) gegen neu (N): je Phase eine Spalte; Zeilen: alt Seite, neu Seite, alt vorn, neu vorn (5,5 m vor dem Ghul).
-Aufruf: vergleich.py <treffer|daneben> <aus.png> [Ticks neu, mit Komma]. Alt zeigt denselben Anteil derselben Phase."""
+"""Bilderbogen alt gegen neu: je Phase eine Spalte; Zeilen: alt Seite, neu Seite, alt vorn, neu vorn (5,5 m vor dem Ghul).
+Aufruf: vergleich.py <treffer|daneben> <aus.png> [Ticks neu, mit Komma] [Paar, sonst ND = Runde 2 gegen Runde 3; AN = Runde 1 gegen Runde 2].
+Alt zeigt denselben Anteil derselben Phase."""
 import sys
 
 import numpy as np
@@ -8,7 +9,8 @@ import bild
 from runde2 import bewegung
 
 ende, aus = sys.argv[1:3]
-neu, alt = bewegung("N", ende), bewegung("A", ende)
+paar = sys.argv[4] if len(sys.argv) > 4 else "ND"
+alt, neu = (bewegung(f, ende) for f in paar)
 ticks = [int(x) for x in sys.argv[3].split(",")] if len(sys.argv) > 3 else [0, 10, 20, 34, 41, 45, 54, 64, 70, 75, 82, 94]
 
 

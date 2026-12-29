@@ -190,17 +190,28 @@ def _hand(mod, w, seite, ziel, hoehe):
     return rest
 
 
-def arm(mod, w, seite, ziel, start, hoehe=0.0, frisch=False, weit=False):
-    """Winkel (Oberarm, Spreizung, Unterarm), mit denen die Hand ueber ziel (x, z) steht und ihr tiefster Punkt auf hoehe liegt."""
+def arm(mod, w, seite, ziel, start, hoehe=0.0, frisch=False, weit=False, knick=-33.):
+    """Winkel (Oberarm, Spreizung, Unterarm), mit denen die Hand ueber ziel (x, z) steht und ihr tiefster Punkt auf hoehe liegt.
+    knick: So weit bleibt der Ellbogen mindestens gebeugt (Winkel des Unterarms; 0 ist die Ruhehaltung, -35,6 waere gerade)."""
     rest = _hand(mod, w, seite, ziel, hoehe)
-    x = _suche(rest, start, STARTS_ARM, ARM_VON - [0, 25 if weit else 0, 0], ARM_BIS, frisch)
+    von = np.array([ARM_VON[0], ARM_VON[1] - (25 if weit else 0), knick])
+    x = _suche(rest, start, STARTS_ARM, von, ARM_BIS, frisch)
     return x, np.linalg.norm(rest(x))
 
 
-def schwung(mod, w, seite, ziel, mitte, hoehe):
+def schwung(mod, w, seite, ziel, mitte, hoehe, knick=-33.):
     """Hand in der Luft: nahe an den Winkeln mitte bleiben und dem Ziel nur so weit folgen, wie es der Arm hergibt (25 Grad wiegen 5 cm)."""
     rest = _hand(mod, w, seite, ziel, hoehe)
-    return _loese(lambda v: np.concatenate([rest(v), (v - mitte) / 500]), mitte, ARM_VON - [0, 25, 0], ARM_BIS, mitte)
+    return _loese(lambda v: np.concatenate([rest(v), (v - mitte) / 500]), mitte, np.array([ARM_VON[0], ARM_VON[1] - 25, knick]), ARM_BIS, mitte)
+
+
+def ellbogen(mod, w, seite):
+    """Winkel am Ellbogen zwischen Schulter und Klaue in Grad: 180 waere der gestreckte Arm, Ruhehaltung 135 bis 138."""
+    o, u, *_ = ARME[seite]
+    f = mod.rahmen(w)
+    e = f[u][3, :3]
+    a, b = f[o][3, :3] - e, mod.hand[seite] @ f[u][:3, :3]
+    return float(np.degrees(np.arccos(a @ b / np.linalg.norm(a) / np.linalg.norm(b))))
 
 
 def bein(mod, w, seite, z, start, hoehe=0.0, frisch=False):

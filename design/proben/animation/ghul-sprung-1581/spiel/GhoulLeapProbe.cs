@@ -18,9 +18,9 @@ public sealed class GhoulLeapProbe(char version, float startsAt)
     private const int Damage = 38;
     private const int TurnTicks = 24;
 
-    private readonly float[][] _hit = version switch { 'A' => GhoulLeapTable.AHit, 'B' => GhoulLeapTable.BHit, _ => GhoulLeapTable.NHit };
-    private readonly float[][] _miss = version switch { 'A' => GhoulLeapTable.AMiss, 'B' => GhoulLeapTable.BMiss, _ => GhoulLeapTable.NMiss };
-    private readonly float[] _approach = version switch { 'A' => GhoulLeapTable.AApproach, 'B' => GhoulLeapTable.BApproach, _ => GhoulLeapTable.NApproach };
+    private readonly float[][] _hit = version switch { 'A' => GhoulLeapTable.AHit, 'B' => GhoulLeapTable.BHit, 'D' => GhoulLeapTable.DHit, _ => GhoulLeapTable.NHit };
+    private readonly float[][] _miss = version switch { 'A' => GhoulLeapTable.AMiss, 'B' => GhoulLeapTable.BMiss, 'D' => GhoulLeapTable.DMiss, _ => GhoulLeapTable.NMiss };
+    private readonly float[] _approach = version switch { 'A' => GhoulLeapTable.AApproach, 'B' => GhoulLeapTable.BApproach, 'D' => GhoulLeapTable.DApproach, _ => GhoulLeapTable.NApproach };
     private readonly float _arc = version switch { 'A' => 0.30f, 'B' => 0.84f, _ => 0.40f };
     private GhoulPosture? _before;
     private float? _phase;
@@ -97,7 +97,7 @@ public sealed class GhoulLeapProbe(char version, float startsAt)
         }
 
         var after = After(Tick - LandsAt);
-        if (version == 'N')
+        if (version is 'N' or 'D')
         {
             // The turn is part of the movement: it stands on one foot and steps with the other.
             facing = Vector3.TransformNormal(_ahead, Matrix4x4.CreateRotationY(after[2] * MathF.PI / 180f));
@@ -120,6 +120,8 @@ public sealed class GhoulLeapProbe(char version, float startsAt)
             ('A', _) => GhoulLeapTable.AMissAfter,
             ('B', true) => GhoulLeapTable.BHitAfter,
             ('B', _) => GhoulLeapTable.BMissAfter,
+            ('D', true) => GhoulLeapTable.DHitAfter,
+            ('D', _) => GhoulLeapTable.DMissAfter,
             (_, true) => GhoulLeapTable.NHitAfter,
             _ => GhoulLeapTable.NMissAfter,
         })[tick];
@@ -138,14 +140,14 @@ public sealed class GhoulLeapProbe(char version, float startsAt)
     /// <summary>The crawl stands still during the leap: the leap begins in one of its poses and, nobody hit, ends in the same one.</summary>
     public (float Phase, float Crawl)? Gait(float phase)
     {
-        if (version != 'N' || !Active)
+        if (version is not ('N' or 'D') || !Active)
         {
             return null;
         }
 
         _phase ??= phase;
         // Turned to the other side everything since the landing is mirrored, the pose of the crawl it ends in too: half a cycle on.
-        var half = Hit == false && GhoulLeapTable.NMissAfter[^1][2] < 0f ? MathF.PI : 0f;
+        var half = Hit == false && (version == 'D' ? GhoulLeapTable.DMissAfter : GhoulLeapTable.NMissAfter)[^1][2] < 0f ? MathF.PI : 0f;
         return (_phase.Value + half, Hit == true ? 0f : 1f);
     }
 
@@ -155,7 +157,7 @@ public sealed class GhoulLeapProbe(char version, float startsAt)
         ArgumentNullException.ThrowIfNull(shown);
         var none = GhoulPosture.FromValues(new float[20]);
         var pose = GhoulPosture.FromValues(Rows[Tick]);
-        if (version != 'N')
+        if (version is not ('N' or 'D'))
         {
             return shown.CarryingOver(pose, none, 1f);
         }

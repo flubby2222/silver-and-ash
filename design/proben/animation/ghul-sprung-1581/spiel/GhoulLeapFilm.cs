@@ -29,6 +29,8 @@ public static class GhoulLeapFilm
         new("leap-a-miss", "x", studio => Scene(studio, 'A', Way.Dash, 10), FrameEvery: 1),
         new("leap-n-hit", "x", studio => Scene(studio, 'N', Way.Stands, 0, StartsInStep), FrameEvery: 1),
         new("leap-n-miss", "x", studio => Scene(studio, 'N', Way.Dash, 10, StartsInStep), FrameEvery: 1),
+        new("leap-d-hit", "x", studio => Scene(studio, 'D', Way.Stands, 0, StartsInStep), FrameEvery: 1),
+        new("leap-d-miss", "x", studio => Scene(studio, 'D', Way.Dash, 10, StartsInStep), FrameEvery: 1),
         new("leap-b-hit", "x", studio => Scene(studio, 'B', Way.Stands, 0), FrameEvery: 1),
         new("leap-b-miss", "x", studio => Scene(studio, 'B', Way.Dash, 20), FrameEvery: 1),
     ];

@@ -40,11 +40,11 @@ var studio = new PhotoStudio(SilverAndAsh.Core.World.RoomTemplateParser.LoadAll(
 
 if (args.Contains("drehung"))
 {
-    Run('N', GhoulLeapFilm.Way.Dash, 10, GhoulLeapFilm.StartsInStep);
+    Run('D', GhoulLeapFilm.Way.Dash, 10, GhoulLeapFilm.StartsInStep);
     return;
 }
 
-foreach (var version in "AN")
+foreach (var version in "ND")
 {
     var flight = new GhoulLeapProbe(version, 1f).FlightTicks;
     var still = Run(version, GhoulLeapFilm.Way.Stands, 0, GhoulLeapFilm.StartsAt);
