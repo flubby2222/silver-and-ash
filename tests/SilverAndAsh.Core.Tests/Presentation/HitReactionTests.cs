@@ -199,11 +199,12 @@ public class HitReactionTests
         play.ChargedBlow(degrees);
         Assert.True(play.Ghoul.Stagger.IsActive, "The blow did not stagger it.");
         Add();
-        var reacted = play.Recoil.Active;
+        // Such a blow shows as the stagger, no longer as a hit reaction (issue #1089).
+        var reacted = play.Stagger.Active;
         for (var tick = 0; tick < 60; tick++)
         {
             play.Tick();
-            reacted |= play.Recoil.Active;
+            reacted |= play.Stagger.Active;
             Add();
         }
 
@@ -515,7 +516,7 @@ public class HitReactionTests
     ];
 
     // How far the reaction itself goes in one tick, not what the pose under it does.
-    private static float Change(HitReactionPlay play, Matrix4x4[] shown, Matrix4x4[] unhit) =>
+    internal static float Change(HitReactionPlay play, Matrix4x4[] shown, Matrix4x4[] unhit) =>
         Enumerable.Range(0, shown.Length).Max(part => play.Body.Corners[part].Max(corner =>
             (Vector3.Transform(corner, play.Shown[part]) - Vector3.Transform(corner, play.Unhit[part])
                 - (Vector3.Transform(corner, shown[part]) - Vector3.Transform(corner, unhit[part]))).Length()));
