@@ -33,7 +33,10 @@ public partial class CrossbowSkeletonTests
     }
 
     // Each of its turns to the other side of the look at the player is the first that helps in one of these rooms: the walls,
-    // where they and the player stand, and the step aside it then takes.
+    // where they and the player stand, and the step aside it then takes. (-90 degrees: CrossbowSkeletonPlaceTests.)
+    // The rooms were searched for, and hold for today's order of the turns, step lengths and balancing (BoltRadius and
+    // ApproachRange among it). If a row turns red after a wanted change of one of these, search a new room for the same
+    // direction; do not change the angle or drop the row.
     [Theory]
     [InlineData("1,5;1,3", 9.5f, 5f, 1.5f, 9.5f, -115f, 0.4f)]
     [InlineData("2,2;4,2", 14f, 8f, 6.5f, 5.5f, -65f, 0.8f)]
@@ -41,7 +44,7 @@ public partial class CrossbowSkeletonTests
     [InlineData("6,5;3,4;5,4", 3f, 2.5f, 9.5f, 9.5f, -40f, 0.8f)]
     [InlineData("4,3;2,2;2,6;3,2;6,6", 9.5f, 3f, 11.5f, 14f, -165f, 0.8f)]
     [InlineData("3,5;5,4;6,2", 6.5f, 9.5f, 13.5f, 6.5f, -15f, 1.8f)]
-    public void Where_only_that_turn_helps_it_steps_aside_that_way(
+    public void Where_that_turn_is_the_first_to_help_it_steps_aside_that_way(
         string walls, float playerX, float playerZ, float x, float z, float degrees, float step)
     {
         var solid = walls.Split(';').ToHashSet();
@@ -99,17 +102,20 @@ public partial class CrossbowSkeletonTests
         return alongZ ? new Vector3(b, 0f, a) : new Vector3(a, 0f, b);
     }
 
-    // Five cells to the far side, along either axis: the edge of the field it searches is six.
+    // Six cells to the far side, along either axis: the very edge of the field it searches. It starts at the far end of its
+    // cell and the player a little off the middle of theirs, so that it is within ApproachRange and looks for a place at once.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void It_finds_a_place_five_cells_away(bool alongZ)
+    public void It_finds_a_place_six_cells_away(bool alongZ)
     {
-        var stage = new Stage(Slot(6, alongZ), InSlot(1, 0, alongZ), InSlot(6, 3, alongZ));
+        var (on, beside) = alongZ ? (Vector3.UnitZ, Vector3.UnitX) : (Vector3.UnitX, Vector3.UnitZ);
+        var from = InSlot(1, 0, alongZ) + (on * 0.9f);
+        var stage = new Stage(Slot(7, alongZ), from, InSlot(7, 3, alongZ) - ((on + beside) * 0.6f));
 
         stage.Until(CrossbowSkeletonState.Announcing, 900);
 
-        Assert.True(FlatDistance(stage.Skeleton.Position, InSlot(6, 0, alongZ)) < 0.5f, $"It spans at {stage.Skeleton.Position}.");
+        Assert.True(FlatDistance(stage.Skeleton.Position, InSlot(7, 0, alongZ)) < 0.5f, $"It spans at {stage.Skeleton.Position}.");
     }
 
     // Somebody stands on the only place. As soon as they are gone it still waits for its next search.
@@ -147,11 +153,37 @@ public partial class CrossbowSkeletonTests
             Assert.True(stage.Skeleton.StateTicks < 300, "It never goes.");
         }
 
-        var other = stage.Skeleton.Position + new Vector3(0.9f, 0f, 0.35f);
+        // So far to the side that the chilled slide counts as moving only if the chill is reckoned with (0.18 to 0.30 m do).
+        var other = stage.Skeleton.Position + new Vector3(0.9f, 0f, 0.24f);
         stage.Others.Add(new CylinderBody(other, BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height));
 
         stage.Until(CrossbowSkeletonState.Announcing);
         Assert.True(FlatDistance(stage.Skeleton.Position, InSlot(6, 0)) < 0.5f, $"It spans at {stage.Skeleton.Position}.");
+    }
+
+    // Its step sound hangs on this event (issue #1559): one in every tick in which a foot of its gait comes down, and in no other.
+    [Fact]
+    public void It_says_a_step_only_when_a_foot_comes_down()
+    {
+        var stage = new Stage(Hall(), new Vector3(20f, 0f, 30f), new Vector3(20f, 0f, 30f - Values.ApproachRange - 2f));
+        var steps = new List<CrossbowSkeletonStepped>();
+
+        // It walks up; then the player comes near and it runs.
+        WalkUntil(() => steps.Count(step => !step.Running) >= 4);
+        stage.Players[0].PlaceAt(stage.Skeleton.Position - new Vector3(0f, 0f, 3f));
+        WalkUntil(() => steps.Count(step => step.Running) >= 4);
+
+        void WalkUntil(Func<bool> enough)
+        {
+            for (var tick = 0; !enough(); tick++)
+            {
+                Assert.True(tick < 600, "It never took that many steps.");
+                var now = stage.Tick().OfType<CrossbowSkeletonStepped>().ToList();
+                var down = CrossbowSkeletonGait.FootComesDown(stage.Skeleton.GaitTicks, stage.Skeleton.IsRunning);
+                Assert.Equal(down ? 1 : 0, now.Count);
+                steps.AddRange(now);
+            }
+        }
     }
 
     // The sounds of a skeleton are heard from where it is (issues #491, #1559): every event of its own says so.
