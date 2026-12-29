@@ -694,6 +694,7 @@ public sealed partial class GameWorld
         UseTheWorld(Player, input);
         StrikeAndShoot(Player);
         LandCounters();
+        var hurls = WatchHurls();
         _turns.Begin(Ticks);
         TickDummies();
         FittedWays.BeginTick();
@@ -702,6 +703,7 @@ public sealed partial class GameWorld
         TickBats();
         TickCryptWardens();
         TickCrossbowSkeletons();
+        StrikeImpacts(hurls);
         PullTheHurled();
         MoveMissiles();
         DropLoot();

@@ -343,6 +343,13 @@ public static class CharacterCollision
             }
         }
 
+        return OverlapsCells(level, position, radius, height, stepHeight);
+    }
+
+    /// <summary>As <see cref="Overlaps"/>, for the blocking cells alone - the walls, without the solids standing in the level.</summary>
+    public static bool OverlapsCells(Level level, Vector3 position, float radius, float height, float stepHeight)
+    {
+        ArgumentNullException.ThrowIfNull(level);
         foreach (var (x, z) in CellsAround(position, radius))
         {
             if (BlocksMovement(level[x, z], position.Y, height, stepHeight)

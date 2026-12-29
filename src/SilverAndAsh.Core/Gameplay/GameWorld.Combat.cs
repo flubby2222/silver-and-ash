@@ -153,16 +153,16 @@ public sealed partial class GameWorld
     /// then gives the bonus of the tier it reached. Passive damage counts for nothing; it gives the bonus of the tier
     /// that runs right now. The dead have no combo.
     /// </summary>
-    private void CountForCombo(Weapon weapon, Player attacker, AttackKills kills)
+    private void CountForCombo(WeaponHand? hand, Player attacker, AttackKills kills)
     {
         if (attacker.IsDead || kills.HasComboBonus)
         {
             return;
         }
 
-        if (HandCombo.HandOf(weapon) is { } hand)
+        if (hand is { } struckWith)
         {
-            attacker.Combo.Count(hand, _events);
+            attacker.Combo.Count(struckWith, _events);
         }
 
         kills.SetComboBonus(attacker.Combo.Bonus);
@@ -291,11 +291,14 @@ public sealed partial class GameWorld
     }
 
     // How far: the push in metres times the enemy's own factor (issue #1023), at most the share of its weight class (#1087).
-    private void KnockBack(ITarget target, Player attacker, float push, float seconds)
+    // A push that began hurls it: from now on it takes damage where it hits (issue #1035). Open to the tests: only one player
+    // swings in this world today, and a hurl by another one must count for them (online co-op).
+    internal void KnockBack(ITarget target, Player attacker, float push, float seconds)
     {
-        if (target is IEnemy { IsDead: false, Knockback: { } knockback } enemy)
+        if (target is IEnemy { IsDead: false, Knockback: { } knockback } enemy
+            && knockback.Blow(target.Body.Position - attacker.Position, push, seconds, Balance.Weight.KnockbackMax(WeightClasses.Of(enemy))))
         {
-            knockback.Blow(target.Body.Position - attacker.Position, push, seconds, Balance.Weight.KnockbackMax(WeightClasses.Of(enemy)));
+            knockback.Hurl = new Hurl(attacker);
         }
     }
 
@@ -434,6 +437,14 @@ public sealed partial class GameWorld
             _events.Insert(eventsBefore + 1, new TargetHitBy(target.Id, attacker.Id, hit.Weapon) { Hard = target is TrainingDummy, Charge = hit.Charge });
         }
 
+        Settle(target, HandCombo.HandOf(hit.Weapon), attacker, kills, wasAlive, counted, dealt);
+        return counted;
+    }
+
+    // What follows from damage, whether a weapon dealt it or an impact (issue #1035, no hand): the target wakes, a death pays
+    // experience and heals, and what was dealt heals by the Leech item.
+    private void Settle(ITarget target, WeaponHand? hand, Player attacker, AttackKills kills, bool wasAlive, bool counted, int dealt)
+    {
         // A sleeping enemy that is hit wakes up - together with its whole room (the room is not sealed by that). Since
         // issue #424 this is only the boss room: a combat room's enemies are hidden (not hittable) until it seals.
         if (_asleep.Contains(target.Id))
@@ -447,7 +458,7 @@ public sealed partial class GameWorld
         // Before the experience (issue #1593): the killing hit counts up or breaks the combo first, then its tier applies.
         if (counted && target is IEnemy)
         {
-            CountForCombo(hit.Weapon, attacker, kills);
+            CountForCombo(hand, attacker, kills);
         }
 
         if (wasAlive && target is IEnemy { IsDead: true } beaten)
@@ -467,8 +478,6 @@ public sealed partial class GameWorld
         {
             attacker.HealByLeechItem(dealt, _events);
         }
-
-        return counted;
     }
 
     /// <summary>

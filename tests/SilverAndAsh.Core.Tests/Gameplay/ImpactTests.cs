@@ -1,0 +1,807 @@
+using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Photos;
+using SilverAndAsh.Core.Physics;
+using SilverAndAsh.Core.World;
+using static SilverAndAsh.Core.Tests.TestKit;
+
+namespace SilverAndAsh.Core.Tests.Gameplay;
+
+/// <summary>
+/// Issue #1035: an enemy a blow hurls back takes damage where it hits stone, and where it flies into another enemy both do
+/// and the other one is shoved. The tests charge and swing the club like a player and run the flight tick by tick with the
+/// values of <see cref="Balance.Default"/> (only health and the attacks that would get in the way are changed).
+/// </summary>
+public class ImpactTests
+{
+    private static readonly PlayerInput Melee = PlayerInput.None with { Melee = true };
+    private static readonly ImpactBalance Values = Balance.Default.Impact;
+
+    /// <summary>Metres the charged and the plain club push a ghoul.</summary>
+    private static readonly float Charged = Balance.Default.Club.ChargedKnockback;
+    private static readonly float Plain = Balance.Default.Club.Knockback;
+
+    /// <summary>The ticks of a push of the club; a flight is over well within a second.</summary>
+    private static readonly int Flight = SimulationClock.TicksPerSecond;
+
+    /// <summary>
+    /// Everybody survives everything, nobody attacks (so no blow of a player is a counter) and nobody walks: what moves them
+    /// here is a push.
+    /// </summary>
+    private static readonly Balance Calm = Tough with
+    {
+        Ghoul = Tough.Ghoul with { MaxHealth = 1_000_000, AttackReach = 0.01f, Speed = 0.001f },
+        Bat = Tough.Bat with { MaxHealth = 1_000_000, SightRange = 0.01f, FlySpeed = 0.001f, CircleSpeed = 0.001f, ClimbSpeed = 0.001f },
+        CryptWarden = Tough.CryptWarden with { MaxHealth = 1_000_000, AttackReach = 0.01f, RingTriggerRange = 0.01f, Speed = 0.001f },
+        Gorm = Tough.Gorm with { MaxHealth = 1_000_000 },
+    };
+
+    private const float GhoulRadius = BodySizes.Ghoul.Radius;
+
+    private const int Size = 17;
+    private const int Middle = 8;
+
+    /// <summary>An open hall with the player in its middle, looking along +Z, with a wall across the row <paramref name="wallRow"/>.</summary>
+    private static Level Hall(int? wallRow = null) => LevelParser.Parse(string.Join('\n', Enumerable.Range(0, Size).Select(z =>
+        z == wallRow ? new string('#', Size) : new string('.', Middle) + (z == Middle ? 'P' : '.') + new string('.', Size - Middle - 1))));
+
+    /// <summary>The near face of the wall in <paramref name="row"/>, as a distance ahead of the player.</summary>
+    private static float WallAt(int row) => (row - Middle - 0.5f) * Level.CellSize;
+
+    private static GameWorld World(Level level, int ghouls = 1, int bats = 0, int wardens = 0, Balance? balance = null)
+    {
+        var cells = Enumerable.Range(0, ghouls).Select(i => (2 + i, 1)).ToList();
+        var flying = Enumerable.Range(0, bats).Select(i => (2 + i, 2)).ToList();
+        var guarding = Enumerable.Range(0, wardens).Select(i => (2 + i, 3)).ToList();
+        var world = new GameWorld(level.WithEnemies(cells, flying, null, guarding), 1, balance ?? Calm);
+        world.Player.EquipMelee(WeaponKind.Club);
+        return world;
+    }
+
+    private static Vector3 Ahead(GameWorld world, float metres, float aside = 0f) => world.Player.Position + new Vector3(aside, 0f, metres);
+
+    private static void Put(GameWorld world, IEnemy enemy, float ahead, float aside = 0f) =>
+        enemy.PlaceAt(Ahead(world, ahead, aside) with { Y = enemy.Body.Position.Y });
+
+    private static float AheadOf(GameWorld world, IEnemy enemy) => enemy.Body.Position.Z - world.Player.Position.Z;
+
+    /// <summary>
+    /// Holds the button until the club is charged (or one tick: <paramref name="charged"/> false), then <paramref name="place"/>s
+    /// the enemies and lets go, looking along +Z. Returns the events of that tick and of the second after it.
+    /// </summary>
+    private static List<GameEvent> Swing(GameWorld world, Action place, bool charged = true, float aside = 0f)
+    {
+        var hold = charged ? SimulationClock.SecondsToTicks(Balance.Default.Club.ChargeTime) + 2 : 1;
+        for (var tick = 0; tick < hold; tick++)
+        {
+            world.Tick(Melee);
+        }
+
+        place();
+        PhotoStudio.Face(world.Player, Ahead(world, 1.5f, aside) + new Vector3(0f, 0.5f, 0f));
+        world.Tick(PlayerInput.None);
+        List<GameEvent> events = [.. world.Events];
+        Assert.Contains(events, e => e is MeleeSwung);
+        events.AddRange(Run(world, PlayerInput.None, Flight));
+        return events;
+    }
+
+    private static List<EnemyImpact> Impacts(IEnumerable<GameEvent> events) => events.OfType<EnemyImpact>().ToList();
+
+    private static List<int> DamageTo(IEnumerable<GameEvent> events, IEnemy enemy) => events.Select(e => e switch
+    {
+        GhoulHit hit when hit.GhoulId == enemy.Id => hit.Damage,
+        BatHit hit when hit.BatId == enemy.Id => hit.Damage,
+        CryptWardenHit hit when hit.WardenId == enemy.Id => hit.Damage,
+        GormHit hit when hit.GormId == enemy.Id => hit.Damage,
+        _ => (int?)null,
+    }).OfType<int>().ToList();
+
+    // ---- Stone -------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void Hurled_into_a_wall_it_takes_the_wall_damage_once()
+    {
+        var world = World(Hall(wallRow: 11));
+        var ghoul = world.Ghouls[0];
+
+        var events = Swing(world, () => Put(world, ghoul, 1.5f));
+
+        var impact = Assert.Single(Impacts(events));
+        Assert.Equal(new EnemyImpact(ghoul.Id, world.Player.Id, ImpactKind.Stone) { Place = impact.Place }, impact);
+        var damage = DamageTo(events, ghoul);
+        Assert.Equal(2, damage.Count);
+        Assert.Equal(Values.WallDamage, damage[1]);
+        Assert.Equal(ghoul.MaxHealth - damage[0] - Values.WallDamage, ghoul.Health);
+        Assert.InRange(AheadOf(world, ghoul), WallAt(11) - GhoulRadius - 0.05f, WallAt(11) - GhoulRadius + 0.001f);
+        Assert.Equal(events.FindIndex(e => e is EnemyImpact) + 1, events.FindLastIndex(e => e is GhoulHit));
+    }
+
+    [Fact]
+    public void Hurled_into_a_column_it_takes_the_wall_damage()
+    {
+        var world = World(Hall().WithColumns([Column.AtCell(Middle, Middle + 2)]));
+        var ghoul = world.Ghouls[0];
+
+        var events = Swing(world, () => Put(world, ghoul, 1.5f));
+
+        Assert.Equal(ImpactKind.Stone, Assert.Single(Impacts(events)).Against);
+        Assert.Equal(Values.WallDamage, DamageTo(events, ghoul)[1]);
+    }
+
+    [Fact]
+    public void Without_anything_in_the_way_there_is_no_impact()
+    {
+        var world = World(Hall());
+        var ghoul = world.Ghouls[0];
+
+        var events = Swing(world, () => Put(world, ghoul, 1.5f));
+
+        Assert.Empty(Impacts(events));
+        Assert.Single(DamageTo(events, ghoul));
+        Assert.InRange(AheadOf(world, ghoul), 1.5f + Charged - 0.05f, 1.5f + Charged + 0.05f);
+    }
+
+    [Theory]
+    [InlineData(0.2f, false)]
+    [InlineData(-0.2f, true)]
+    public void It_takes_damage_only_if_enough_of_the_push_was_still_to_come(float short_, bool hurt)
+    {
+        // The wall stands where so much of the push is left as the least that counts, less or more than that.
+        var world = World(Hall(wallRow: 10));
+        var ghoul = world.Ghouls[0];
+        var way = Plain - Values.MinPathLeft + short_;
+
+        var events = Swing(world, () => Put(world, ghoul, WallAt(10) - GhoulRadius - way), charged: false);
+
+        Assert.Equal(hurt ? 1 : 0, Impacts(events).Count);
+        Assert.Equal(hurt ? 2 : 1, DamageTo(events, ghoul).Count);
+    }
+
+    [Fact]
+    public void Leaning_on_the_wall_it_is_hurt_by_a_hard_blow_but_not_by_a_push_too_short_to_count()
+    {
+        var short_ = Calm with { Club = Calm.Club with { Knockback = Values.MinPathLeft - 0.1f } };
+        foreach (var (balance, hurt) in new[] { (Calm, 1), (short_, 0) })
+        {
+            var world = World(Hall(wallRow: 10), balance: balance);
+            var ghoul = world.Ghouls[0];
+            var wall = world.Player.Position.Z + WallAt(10);
+
+            // The player steps one metre closer to the wall, so that the club reaches who stands at it.
+            var events = Swing(
+                world,
+                () =>
+                {
+                    world.Player.PlaceAt(world.Player.Position + Vector3.UnitZ);
+                    Put(world, ghoul, wall - world.Player.Position.Z - GhoulRadius);
+                },
+                charged: false);
+
+            Assert.Equal(hurt, Impacts(events).Count);
+        }
+    }
+
+    [Theory]
+    [InlineData(3f, false)]
+    [InlineData(10f, true)]
+    public void A_graze_along_a_wall_does_not_hurt(float degrees, bool hurt)
+    {
+        // The wall runs along the flight, the ghoul beside it is hurled into it at a small angle and slides along: of the six
+        // metres it was to fly, only the share of the angle points into the wall.
+        var rows = Enumerable.Range(0, Size).Select(z => new string('.', Middle) + (z == Middle ? 'P' : '.') + "#" + new string('.', Size - Middle - 2));
+        var world = World(LevelParser.Parse(string.Join('\n', rows)));
+        var ghoul = world.Ghouls[0];
+        var aside = (Level.CellSize / 2f) - GhoulRadius - 0.01f;   // beside the wall, to the side of the player
+        Put(world, ghoul, 1.5f, aside);
+        var angle = float.DegreesToRadians(degrees);
+        var thrower = PlayerAt(
+            new Player(LevelParser.Parse("P"), new Random(0)) { Id = 1 },
+            ghoul.Position - new Vector3(MathF.Sin(angle), 0f, MathF.Cos(angle)));
+
+        world.KnockBack(ghoul, thrower, Charged, Balance.Default.Club.KnockbackTime);
+        var events = Run(world, PlayerInput.None, Flight);
+
+        Assert.Equal(hurt ? 1 : 0, Impacts(events).Count);
+        Assert.True(AheadOf(world, ghoul) > 1.5f + (Charged / 2f), "It did not slide along the wall.");
+    }
+
+    [Fact]
+    public void A_prop_that_stops_the_flight_hurts_nobody()
+    {
+        var level = Hall();
+        var at = level.CellCenter(Middle, Middle + 2);
+        var world = World(level.WithProps([new Prop(PropLibrary.LargeCrate, at.X, at.Z)]));
+        var ghoul = world.Ghouls[0];
+
+        var events = Swing(world, () => Put(world, ghoul, 1.5f));
+
+        Assert.Empty(Impacts(events));
+        Assert.Single(DamageTo(events, ghoul));
+        Assert.True(AheadOf(world, ghoul) < 4f, "The crate did not stop it.");
+        Assert.DoesNotContain(events, e => e is PropBroken or PropDamaged);
+    }
+
+    [Fact]
+    public void The_damage_is_fixed_whatever_the_boons_and_marks_say()
+    {
+        var world = World(Hall(wallRow: 11));
+        var ghoul = world.Ghouls[0];
+        for (var i = 0; i < 5; i++)
+        {
+            world.Player.Choose(Boon.Damage, []);
+        }
+
+        var events = Swing(world, () =>
+        {
+            Put(world, ghoul, 1.5f);
+            world.ApplyStatus(ghoul, StatusKind.Marked, world.Player);
+        });
+
+        Assert.Equal(Values.WallDamage, DamageTo(events, ghoul)[^1]);
+        Assert.False(events.OfType<GhoulHit>().Last().Critical);
+    }
+
+    [Fact]
+    public void An_impact_counts_no_hit_for_the_combo_and_starts_no_stagger_or_effect()
+    {
+        var world = World(Hall(wallRow: 11));
+        var ghoul = world.Ghouls[0];
+
+        var events = Swing(world, () => Put(world, ghoul, 1.5f));
+
+        Assert.Single(events, e => e is EnemyImpact);
+        Assert.Single(events, e => e is ComboCounted);
+        Assert.Single(events, e => e is TargetHitBy);
+        Assert.Single(events, e => e is EnemyStaggered);
+        Assert.DoesNotContain(events, e => e is StatusApplied);
+    }
+
+    [Fact]
+    public void With_no_wall_damage_in_the_balance_a_wall_does_nothing()
+    {
+        var world = World(Hall(wallRow: 11), balance: Calm with { Impact = Values with { WallDamage = 0 } });
+        var ghoul = world.Ghouls[0];
+
+        var events = Swing(world, () => Put(world, ghoul, 1.5f));
+
+        Assert.Empty(Impacts(events));
+        Assert.Single(DamageTo(events, ghoul));
+    }
+
+    // ---- Another enemy -----------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void Flying_into_another_enemy_both_are_hurt_once_and_the_other_one_is_shoved()
+    {
+        var world = World(Hall(), ghouls: 2);
+        var (flyer, struck) = (world.Ghouls[0], world.Ghouls[1]);
+
+        var events = Swing(world, () =>
+        {
+            Put(world, flyer, 1.5f);
+            Put(world, struck, 4f);
+        });
+
+        Assert.Equal(
+            [(flyer.Id, ImpactKind.Enemy), (struck.Id, ImpactKind.Enemy)],
+            Impacts(events).Select(impact => (impact.TargetId, impact.Against)).Order());
+        Assert.Equal(Values.EnemyDamage, DamageTo(events, flyer)[1]);
+        Assert.Equal([Values.EnemyDamage], DamageTo(events, struck));
+        Assert.True(AheadOf(world, struck) > 4f + (Values.Shove / 2f), $"It was not shoved: {AheadOf(world, struck)}.");
+        Assert.True(AheadOf(world, flyer) > 3f, "The one in flight was shoved back.");
+        Assert.True(FlatDistance(flyer.Position, struck.Position) >= (2f * GhoulRadius) - 0.01f, "They stand in each other.");
+    }
+
+    [Fact]
+    public void The_shove_ends_at_a_wall_and_hurls_nobody()
+    {
+        // The one that is shoved stands right at the wall; the flight itself ends on it.
+        var world = World(Hall(wallRow: 11), ghouls: 2);
+        var (flyer, struck) = (world.Ghouls[0], world.Ghouls[1]);
+        var atWall = WallAt(11) - GhoulRadius;
+
+        var events = Swing(world, () =>
+        {
+            Put(world, flyer, 1.5f);
+            Put(world, struck, atWall - 0.3f);
+        });
+
+        Assert.Equal(1, Impacts(events).Count(impact => impact.TargetId == struck.Id));
+        Assert.DoesNotContain(Impacts(events), impact => impact.TargetId == struck.Id && impact.Against == ImpactKind.Stone);
+        Assert.True(AheadOf(world, struck) <= atWall + 0.001f, "It was shoved into the wall.");
+    }
+
+    [Fact]
+    public void A_shoved_enemy_sets_nothing_off()
+    {
+        // The third one stands in the way of the shove but beside the flight of the first.
+        var world = World(Hall(), ghouls: 3);
+        var (flyer, struck, third) = (world.Ghouls[0], world.Ghouls[1], world.Ghouls[2]);
+
+        var events = Swing(world, () =>
+        {
+            Put(world, flyer, 1.5f);
+            Put(world, struck, 3.5f, aside: 0.5f);
+            Put(world, third, 4.0f, aside: 1.3f);
+        });
+
+        Assert.Equal([flyer.Id, struck.Id], Impacts(events).Select(impact => impact.TargetId).Order());
+        Assert.Empty(DamageTo(events, third));
+    }
+
+    [Fact]
+    public void Two_hit_by_one_swing_and_flying_side_by_side_do_not_collide()
+    {
+        var world = World(Hall(), ghouls: 2);
+        var (near, far) = (world.Ghouls[0], world.Ghouls[1]);
+
+        var events = Swing(world, () =>
+        {
+            Put(world, near, 1.2f, aside: -0.405f);
+            Put(world, far, 1.2f, aside: 0.405f);
+        });
+
+        Assert.Equal(2, events.OfType<GhoulHit>().Count());
+        Assert.Empty(Impacts(events));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Two_flying_one_behind_the_other_do_not_collide_whichever_acts_first(bool swapped)
+    {
+        var world = World(Hall(), ghouls: 2);
+        var (front, rear) = swapped ? (world.Ghouls[1], world.Ghouls[0]) : (world.Ghouls[0], world.Ghouls[1]);
+
+        var events = Swing(world, () =>
+        {
+            Put(world, rear, 1.0f);
+            Put(world, front, 1.0f + (2f * GhoulRadius) + 0.005f);
+        });
+
+        Assert.Equal(2, events.OfType<GhoulHit>().Count());
+        Assert.Empty(Impacts(events));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Two_hurled_into_each_other_are_hurt_once_each_whichever_acts_first(bool swapped)
+    {
+        var world = World(Hall(), ghouls: 2);
+        var (near, far) = swapped ? (world.Ghouls[1], world.Ghouls[0]) : (world.Ghouls[0], world.Ghouls[1]);
+        var other = new Player(LevelParser.Parse("P"), new Random(0)) { Id = 1 };
+        Put(world, near, 2f);
+        Put(world, far, 4f);
+        var events = new List<GameEvent>();
+
+        // Hurled towards each other: the near one away from the player here, the far one away from somebody behind it.
+        world.KnockBack(near, world.Player, Charged, Balance.Default.Club.KnockbackTime);
+        world.KnockBack(far, PlayerAt(other, Ahead(world, 8f)), Charged, Balance.Default.Club.KnockbackTime);
+        events.AddRange(Run(world, PlayerInput.None, Flight));
+
+        Assert.Equal([near.Id, far.Id], Impacts(events).OrderBy(i => i.PlayerId).Select(i => i.TargetId));
+        Assert.Equal([0, 1], Impacts(events).Select(i => i.PlayerId).Order());
+        Assert.Equal([Values.EnemyDamage], DamageTo(events, near));
+        Assert.Equal([Values.EnemyDamage], DamageTo(events, far));
+    }
+
+    [Fact]
+    public void A_dead_enemy_in_the_way_is_no_collision()
+    {
+        var world = World(Hall(), ghouls: 2);
+        var (flyer, corpse) = (world.Ghouls[0], world.Ghouls[1]);
+        corpse.TakeDamage(corpse.MaxHealth, []);
+
+        var events = Swing(world, () =>
+        {
+            Put(world, flyer, 1.5f);
+            Put(world, corpse, 4f);
+        });
+
+        Assert.Empty(Impacts(events));
+        Assert.Single(DamageTo(events, flyer));
+    }
+
+    [Fact]
+    public void With_no_enemy_damage_and_no_shove_in_the_balance_a_collision_does_nothing()
+    {
+        var quiet = Calm with { Impact = Values with { EnemyDamage = 0, Shove = 0f } };
+        var world = World(Hall(), ghouls: 2, balance: quiet);
+        var (flyer, struck) = (world.Ghouls[0], world.Ghouls[1]);
+
+        var events = Swing(world, () =>
+        {
+            Put(world, flyer, 1.5f);
+            Put(world, struck, 4f);
+        });
+
+        Assert.Empty(Impacts(events));
+        Assert.Empty(DamageTo(events, struck));
+        Assert.Equal(4f, AheadOf(world, struck), 0.1f);
+    }
+
+    [Fact]
+    public void A_heavy_one_is_shoved_no_further_than_its_weight_allows()
+    {
+        var world = World(Hall(), ghouls: 1, wardens: 1);
+        var (flyer, warden) = (world.Ghouls[0], world.CryptWardens[0]);
+
+        var events = Swing(world, () =>
+        {
+            Put(world, flyer, 1.5f);
+            Put(world, warden, 4f);
+        });
+
+        // The front of the warden guards it against weapons, not against an impact.
+        Assert.Equal([Values.EnemyDamage], DamageTo(events, warden));
+        var most = Values.Shove * Balance.Default.Weight.HeavyKnockbackMax;
+        Assert.InRange(AheadOf(world, warden), 4f + most - 0.05f, 4f + most + 0.05f);
+    }
+
+    [Theory]
+    [InlineData(0.6f, true)]
+    [InlineData(0.815f, false)]
+    public void Brushing_past_another_one_does_not_hurt(float aside, bool hurt)
+    {
+        var world = World(Hall(), ghouls: 2);
+        var (flyer, struck) = (world.Ghouls[0], world.Ghouls[1]);
+
+        var events = Swing(world, () =>
+        {
+            Put(world, flyer, 1.5f);
+            Put(world, struck, 6f, aside);
+        });
+
+        Assert.Equal(hurt ? 2 : 0, Impacts(events).Count);
+    }
+
+    [Fact]
+    public void One_held_for_a_counter_is_hurt_but_not_moved()
+    {
+        var world = World(Hall(), ghouls: 2);
+        var (flyer, held) = (world.Ghouls[0], world.Ghouls[1]);
+        Put(world, flyer, 1.5f);
+        Put(world, held, 4f);
+        held.Knockback.Hold(Flight);
+        world.KnockBack(flyer, world.Player, Charged, Balance.Default.Club.KnockbackTime);
+
+        var events = Run(world, PlayerInput.None, Flight);
+
+        Assert.Equal([Values.EnemyDamage], DamageTo(events, held));
+        Assert.Equal(4f, AheadOf(world, held), 0.01f);
+    }
+
+    [Fact]
+    public void Struck_by_two_at_once_it_is_hurt_once_and_stays_between_them()
+    {
+        var world = World(Hall(), ghouls: 3);
+        var (near, between, far) = (world.Ghouls[0], world.Ghouls[1], world.Ghouls[2]);
+        var other = new Player(LevelParser.Parse("P"), new Random(0)) { Id = 1 };
+        Put(world, near, 2f);
+        Put(world, between, 4f);
+        Put(world, far, 6f);
+        world.KnockBack(near, world.Player, Charged, Balance.Default.Club.KnockbackTime);
+        world.KnockBack(far, PlayerAt(other, Ahead(world, 8f)), Charged, Balance.Default.Club.KnockbackTime);
+
+        var events = Run(world, PlayerInput.None, Flight);
+
+        Assert.Equal([Values.EnemyDamage], DamageTo(events, between));
+        Assert.Equal(4f, AheadOf(world, between), 0.05f);
+    }
+
+    [Fact]
+    public void The_shove_takes_the_factor_of_the_body()
+    {
+        var sturdy = Calm with { Ghoul = Calm.Ghoul with { KnockbackFactor = 0.5f } };
+        var world = World(Hall(), ghouls: 2, balance: sturdy);
+        var (flyer, struck) = (world.Ghouls[0], world.Ghouls[1]);
+
+        Swing(world, () =>
+        {
+            Put(world, flyer, 1.5f);
+            Put(world, struck, 3f);
+        });
+
+        Assert.Equal(3f + (Values.Shove * 0.5f), AheadOf(world, struck), 0.1f);
+    }
+
+    [Fact]
+    public void Dying_of_one_impact_it_takes_no_second_one_in_the_same_tick()
+    {
+        // The other one stands at the wall, a little to the side: the flyer reaches it and the wall in the same tick.
+        foreach (var dies in new[] { false, true })
+        {
+            var health = dies ? BlowOfTheChargedClub() + 1 : 1_000_000;
+            var world = World(Hall(wallRow: 11), ghouls: 2, balance: Calm with { Ghoul = Calm.Ghoul with { MaxHealth = health } });
+            var (flyer, standing) = (world.Ghouls[0], world.Ghouls[1]);
+
+            var events = Swing(world, () =>
+            {
+                Put(world, flyer, 1.5f);
+                Put(world, standing, WallAt(11) - GhoulRadius, aside: 0.77f);
+            });
+
+            var ofTheFlyer = Impacts(events).Where(impact => impact.TargetId == flyer.Id).Select(impact => impact.Against);
+            Assert.Equal(dies ? [ImpactKind.Stone] : [ImpactKind.Stone, ImpactKind.Enemy], ofTheFlyer);
+        }
+    }
+
+    // ---- The bat -----------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void A_bat_hurled_into_a_wall_is_hurt_and_flies_over_a_ghoul_on_the_floor()
+    {
+        var world = World(Hall(wallRow: 12), ghouls: 1, bats: 1);
+        var (ghoul, bat) = (world.Ghouls[0], world.Bats[0]);
+
+        var events = Swing(world, () =>
+        {
+            bat.PlaceAt(Ahead(world, 1.5f) with { Y = 1.3f });
+            Put(world, ghoul, 4f);
+        });
+
+        Assert.True(bat.Position.Y >= ghoul.Body.Height, "The bat did not fly above the ghoul.");
+        Assert.Equal((bat.Id, ImpactKind.Stone), Assert.Single(Impacts(events).Select(i => (i.TargetId, i.Against))));
+        Assert.Equal(Values.WallDamage, DamageTo(events, bat)[^1]);
+        Assert.Empty(DamageTo(events, ghoul));
+    }
+
+    [Fact]
+    public void A_bat_flying_into_a_bat_hurts_both_and_shoves_it_no_further_than_the_next_body()
+    {
+        var world = World(Hall(), bats: 3);
+        var (flyer, struck, behind) = (world.Bats[0], world.Bats[1], world.Bats[2]);
+        const float Height = 1.3f;
+        var gap = (2f * BodySizes.Bat.Radius) + 0.1f;
+
+        var events = Swing(world, () =>
+        {
+            flyer.PlaceAt(Ahead(world, 1.5f) with { Y = Height });
+            struck.PlaceAt(Ahead(world, 4f) with { Y = Height });
+            behind.PlaceAt(Ahead(world, 4f + gap) with { Y = Height });
+        });
+
+        Assert.Contains(Impacts(events), impact => impact.TargetId == struck.Id && impact.Against == ImpactKind.Enemy);
+        Assert.Equal(Values.EnemyDamage, DamageTo(events, struck)[0]);
+        Assert.True(struck.Position.Z - world.Player.Position.Z > 4.05f, "It was not shoved.");
+        Assert.True(FlatDistance(struck.Position, behind.Position) >= (2f * BodySizes.Bat.Radius) - 0.01f, "It was shoved into the next one.");
+    }
+
+    // ---- Gorm --------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void Gorm_takes_the_damage_of_what_flies_into_him_and_does_not_move()
+    {
+        var level = Hall().WithEnemies([(2, 1)], [], [(Middle, Middle + 3)]);
+        var world = new GameWorld(level, 1, Calm with { Gorm = Calm.Gorm with { Speed = 0.001f, NearRange = 0f, FarRange = 0f, ChargeRange = 0f, ChaseThrowTime = 0f } });
+        world.Player.EquipMelee(WeaponKind.Club);
+        var (ghoul, gorm) = (world.Ghouls[0], world.Gorm!);
+        var at = gorm.Position;
+
+        var events = Swing(world, () => Put(world, ghoul, 1.5f));
+
+        Assert.Equal([Values.EnemyDamage], DamageTo(events, gorm));
+        Assert.Equal(Values.EnemyDamage, DamageTo(events, ghoul)[1]);
+        Assert.Equal(at.X, gorm.Position.X, 0.05f);
+        Assert.Equal(at.Z, gorm.Position.Z, 0.05f);
+    }
+
+    [Fact]
+    public void A_roaring_Gorm_takes_nothing_from_what_flies_into_him()
+    {
+        var level = Hall().WithEnemies([(2, 1)], [], [(Middle, Middle + 3)]);
+        var world = new GameWorld(level, 1, Calm);
+        var (ghoul, gorm) = (world.Ghouls[0], world.Gorm!);
+        Put(world, ghoul, 1.5f);
+        gorm.BeginPhase2(new List<GameEvent>());
+        world.KnockBack(ghoul, world.Player, Charged, Balance.Default.Club.KnockbackTime);
+
+        var events = Run(world, PlayerInput.None, Flight);
+
+        Assert.Equal(GormState.Roaring, gorm.State);
+        Assert.Equal([Values.EnemyDamage], DamageTo(events, ghoul));
+        Assert.Empty(DamageTo(events, gorm));
+        Assert.DoesNotContain(Impacts(events), impact => impact.TargetId == gorm.Id);
+    }
+
+    // ---- Which stone -------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void The_jambs_of_a_boss_portal_are_stone_like_walls_and_columns_but_not_props()
+    {
+        // The world itself puts the portals into the boss doors, so the geometry is asked directly: a ghoul just short of
+        // the thing, pushed towards +Z.
+        var level = Hall();
+        var at = level.CellCenter(Middle, Middle + 2);
+        static bool Stone(Level with, float x, float z) => ImpactGeometry.StoneAt(
+            with, new CylinderBody(new Vector3(x, 0f, z), GhoulRadius, BodySizes.Ghoul.Height), Vector3.UnitZ, 0.3f);
+        var portal = level.WithPortals([new BossPortal(at.X, at.Z, 0f, PassesAlongZ: true)]);
+        var before = at.Z - BossPortalShape.Buttress.AlongTo - GhoulRadius;
+
+        Assert.True(Stone(portal, at.X + BossPortalShape.HalfWidth - 0.14f, before), "The stone beside the opening.");
+        Assert.False(Stone(portal, at.X, before), "The opening.");
+        Assert.True(Stone(level.WithColumns([Column.AtCell(Middle, Middle + 2)]), at.X, at.Z - Column.Radius - GhoulRadius), "The column.");
+        Assert.False(Stone(level.WithProps([new Prop(PropLibrary.LargeCrate, at.X, at.Z)]), at.X, at.Z - 0.9f), "The crate.");
+        Assert.False(Stone(level, at.X, at.Z), "Open floor.");
+    }
+
+    [Fact]
+    public void The_invisible_wall_of_a_safe_room_is_no_stone()
+    {
+        // The rows from 11 on are a treasure room: no enemy gets in, as if a wall stood there.
+        const int Door = 11;
+        PlacedRoom[] rooms =
+        [
+            new(0, RoomKind.Corridor, "corridor", 0, 0, Size, Door, 0, [], [], []),
+            new(1, RoomKind.Treasure, "treasure", 0, Door, Size, Size - Door, 1,
+                [.. Enumerable.Range(Door, Size - Door).SelectMany(z => Enumerable.Range(0, Size).Select(x => (x, z)))], [], []),
+        ];
+        var world = new GameWorld(Hall().WithEnemies([(2, 1)], []), 1, Calm, [], rooms);
+        var ghoul = world.Ghouls[0];
+        Put(world, ghoul, 1.5f);
+        world.KnockBack(ghoul, world.Player, Charged, Balance.Default.Club.KnockbackTime);
+
+        var events = Run(world, PlayerInput.None, Flight);
+
+        Assert.Empty(Impacts(events));
+        Assert.Equal(WallAt(Door) - GhoulRadius, AheadOf(world, ghoul), 0.05f);
+    }
+
+    [Fact]
+    public void A_push_in_the_showroom_that_moves_nobody_hurts_nobody()
+    {
+        var world = new GameWorld(Hall(wallRow: 11).WithEnemies([(2, 1)], []), 1, Calm)
+        {
+            Showroom = new ShowroomExhibits(null, [], [], [], []),
+        };
+        var ghoul = world.Ghouls[0];
+        Put(world, ghoul, WallAt(11) - GhoulRadius);
+        world.KnockBack(ghoul, world.Player, Charged, Balance.Default.Club.KnockbackTime);
+
+        var events = Run(world, PlayerInput.None, Flight);
+
+        Assert.Empty(Impacts(events));
+        Assert.Equal(ghoul.MaxHealth, ghoul.Health);
+    }
+
+    // ---- What is no hurl ---------------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Only_a_hurl_hurts_a_push_of_another_kind_ends_it(bool hurledBefore)
+    {
+        // Start is what the pull of the whip and a shove use.
+        var world = World(Hall(wallRow: 11));
+        var ghoul = world.Ghouls[0];
+        Put(world, ghoul, 1.5f);
+        if (hurledBefore)
+        {
+            world.KnockBack(ghoul, world.Player, Charged, Balance.Default.Club.KnockbackTime);
+        }
+
+        ghoul.Knockback.Start(Vector3.UnitZ, Charged, Balance.Default.Club.KnockbackTime);
+        var events = Run(world, PlayerInput.None, Flight);
+
+        Assert.Empty(Impacts(events));
+        Assert.InRange(AheadOf(world, ghoul), WallAt(11) - GhoulRadius - 0.05f, WallAt(11) - GhoulRadius + 0.001f);
+    }
+
+    [Fact]
+    public void Holding_it_for_a_counter_ends_a_hurl()
+    {
+        var world = World(Hall());
+        var ghoul = world.Ghouls[0];
+        Put(world, ghoul, 1.5f);
+        world.KnockBack(ghoul, world.Player, Charged, Balance.Default.Club.KnockbackTime);
+        Assert.NotNull(ghoul.Knockback.Hurl);
+
+        ghoul.Knockback.Hold(SimulationClock.SecondsToTicks(Balance.Default.Counter.KnockbackTime));
+
+        Assert.Null(ghoul.Knockback.Hurl);
+    }
+
+    [Fact]
+    public void A_hit_that_does_not_push_leaves_the_flight_as_it_was()
+    {
+        // The blade does not push: it must not start a flight anew, or the wall would hurt a second time.
+        var world = World(Hall(wallRow: 10));
+        var ghoul = world.Ghouls[0];
+        Put(world, ghoul, 1.5f);
+        world.KnockBack(ghoul, world.Player, Charged, Balance.Default.Club.KnockbackTime);
+        var events = Run(world, PlayerInput.None, 5);
+        Assert.Single(Impacts(events));
+
+        world.KnockBack(ghoul, world.Player, 0f, Balance.Default.Blade.KnockbackTime);
+        events.AddRange(Run(world, PlayerInput.None, Flight));
+
+        Assert.Single(Impacts(events));
+    }
+
+    // ---- Death -------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void A_death_by_the_wall_pays_experience_with_the_bonus_of_the_combo()
+    {
+        foreach (var withCombo in new[] { false, true })
+        {
+            var blow = BlowOfTheChargedClub();
+            var frail = Calm with { Ghoul = Calm.Ghoul with { MaxHealth = blow + 1 } };
+            var world = World(Hall(wallRow: 11), balance: frail);
+            var ghoul = world.Ghouls[0];
+            var bonus = 0f;
+
+            var events = Swing(world, () =>
+            {
+                Put(world, ghoul, 1.5f);
+                for (var hit = 0; withCombo && hit < Balance.Default.Combo.FirstTierHits; hit++)
+                {
+                    var last = Balance.Default.Combo.FirstTierHits - 1 - hit;
+                    world.Player.Combo.Count(last % 2 == 0 ? WeaponHand.Ranged : WeaponHand.Melee, []);
+                }
+
+                bonus = world.Player.Combo.Bonus;
+            });
+
+            Assert.Equal(withCombo, bonus > 0f);
+            Assert.True(ghoul.IsDead);
+            Assert.Single(events, e => e is GhoulDied);
+            var experience = (int)Math.Round(Balance.Default.Experience.Ghoul * (1f + world.Player.Combo.Bonus), MidpointRounding.AwayFromZero);
+            Assert.Equal(experience, world.Player.Experience);
+            Assert.Equal(withCombo ? 1 : 0, events.Count(e => e is ComboKill));
+            Assert.DoesNotContain(events, e => e is MultiKill);
+        }
+    }
+
+    [Fact]
+    public void An_enemy_that_dies_in_its_flight_hits_nothing_any_more()
+    {
+        var world = World(Hall(wallRow: 11), ghouls: 2);
+        var (flyer, struck) = (world.Ghouls[0], world.Ghouls[1]);
+        Put(world, flyer, 1.5f);
+        Put(world, struck, 4f);
+        world.KnockBack(flyer, world.Player, Charged, Balance.Default.Club.KnockbackTime);
+        var events = Run(world, PlayerInput.None, 2);
+
+        flyer.TakeDamage(flyer.MaxHealth, []);
+        events.AddRange(Run(world, PlayerInput.None, Flight));
+
+        Assert.Empty(Impacts(events));
+        Assert.Empty(DamageTo(events, struck));
+    }
+
+    [Fact]
+    public void A_hurl_of_another_player_counts_for_them()
+    {
+        var frail = Calm with { Ghoul = Calm.Ghoul with { MaxHealth = Values.WallDamage } };
+        var world = World(Hall(wallRow: 11), balance: frail);
+        var ghoul = world.Ghouls[0];
+        var other = new Player(LevelParser.Parse("P"), new Random(0)) { Id = 1 };
+        Put(world, ghoul, 1.5f);
+
+        world.KnockBack(ghoul, PlayerAt(other, world.Player.Position), Charged, Balance.Default.Club.KnockbackTime);
+        var events = Run(world, PlayerInput.None, Flight);
+
+        Assert.Equal(1, Assert.Single(Impacts(events)).PlayerId);
+        Assert.True(ghoul.IsDead);
+        Assert.Equal(Balance.Default.Experience.Ghoul, other.Experience);
+        Assert.Equal(0, world.Player.Experience);
+    }
+
+    // What the fully charged club takes off a ghoul, as the world deals it.
+    private static int BlowOfTheChargedClub()
+    {
+        var world = World(Hall());
+        var ghoul = world.Ghouls[0];
+        return DamageTo(Swing(world, () => Put(world, ghoul, 1.5f)), ghoul)[0];
+    }
+
+    private static Player PlayerAt(Player player, Vector3 position)
+    {
+        player.PlaceAt(position);
+        return player;
+    }
+}
