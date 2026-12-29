@@ -205,14 +205,33 @@ public class RoundWalkTests
         Assert.Null(walk.Next(WithColumn, WithColumn, Place(180f), Place(0f)));
     }
 
-    // Where the steering heads, nothing else bends the way again (ColumnDetour chooses its side anew every tick).
+    // Two columns bar the straight way: it goes round the one the target stands at, in whatever order the level lists them.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Of_two_columns_it_goes_round_the_one_next_to_the_target(bool otherLast)
+    {
+        var (near, other) = (new Column(Middle.X, Middle.Y), new Column(Middle.X - 1f, Middle.Y + 0.8f));
+        var both = Hall.WithColumns(otherLast ? [near, other] : [other, near]);
+
+        var alone = Walk().Next(WithColumn, WithColumn, Place(180f, 3f), Place(-1f));
+
+        Assert.NotNull(alone);
+        Assert.Equal(alone, Walk().Next(both, both, Place(180f, 3f), Place(-1f)));
+    }
+
+    // Its way round is free, so nothing may bend it again - as ColumnDetour would here, for the point to head for lies behind a
+    // second column, long after it has left that line.
     [Fact]
     public void The_steering_heads_for_the_point_itself_on_the_way_round()
     {
+        var level = Hall.WithColumns([new Column(Middle.X, Middle.Y), new Column(Middle.X + 1f, Middle.Y + 2f)]);
         var steering = Steering();
-        var point = steering.NextPoint(WithColumn, WithColumn, Place(180f), Place(0f))!.Value;
+        var walker = Place(180f, 3f);
+        var point = steering.NextPoint(level, level, walker, Place(0f, 2.2f))!.Value;
+        Assert.NotEqual(point, ColumnDetour.Around(level, walker, point, BodySizes.Ghoul.Radius));
 
-        Assert.Equal(point, steering.PastSolids(WithColumn, Place(180f), point));
+        Assert.Equal(point, steering.PastSolids(level, walker, point));
     }
 
     private static RoundWalk Walk() => new(BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height, 0.3f, 0.85f, LooksEvery);
