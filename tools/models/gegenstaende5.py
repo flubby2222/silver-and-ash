@@ -77,7 +77,7 @@ def schlund(p, ring, grund, rect):
 def dorn(p, lo, hi, rect):
     """Der Schnallendorn: ein Quader (lo, hi), dessen Rueckseite zu einem Punkt tief im Stiefel (x = 0) gezogen ist, also
     6 statt 12 Dreiecke (Issue #1783). Vorn bleibt er, wie er war, und die Seiten laufen so flach zu, dass er vor der
-    Schnalle weiter wie ein Quader steht (unter 0,5 mm Unterschied)."""
+    Schnalle weiter wie ein Quader steht (unter 0,7 mm Unterschied)."""
     faces = p.box(lo, hi, rect)
     hinten = {v for f in faces for v in f.verts if abs(v.co.x - (lo[0] - p.pivot.x)) < 1e-6}
     spitze = V(0, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2)
