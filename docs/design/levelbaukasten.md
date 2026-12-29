@@ -8,7 +8,8 @@ Issue #1010. Stand 2026-12-22. Die Entscheidungen hat der Mensch am 22.12. im Gr
 - Räume bauen wir von Hand, der Zufall wählt nur aus. Nie zweimal dasselbe Konzept nacheinander.
 - Kampfraum: je Tür eine ruhige Eingangszone, mindestens zwei Türplätze, 6 × 6 m freie Fläche. Jede Ebene hat einen Rundweg.
 - Höhen: Kampfräume 6 m, Nebenräume 3,5 bis 4,5 m, zwei Ebenen 8 m. Hinauf nur über Treppen.
-- Props stehen in Zonen, alles ergibt statisch Sinn, jeder Raum wird zuerst ohne Props gespielt.
+- Große Props stehen fest in der Raumvorlage, die kleinen in Zonen; alles ergibt statisch Sinn, jeder Raum wird zuerst ohne Props gespielt.
+- Jedes Licht im Raum hat eine sichtbare Quelle.
 - Zuerst kommen **Der Ring**, **Zwei Kammern** und die **Halle mit Empore**.
 - Vieles davon gibt es noch nicht: Unten steht getrennt, was es heute gibt und was mit welchem Issue kommt.
 
@@ -41,10 +42,22 @@ Für jeden Kampfraum werden vier Fragen beantwortet:
   - Vorläufig (Leitung), Holztreppe: Das gilt für Spieler und Gegner, die Gegner sehen hindurch, und die ganze Treppe ist durchlässig, nicht nur die Lücken zwischen den Stufen. Sie ist unzerstörbar, sonst wäre die Empore nicht mehr erreichbar.
   - Vorläufig (Leitung), Holzboden: Gegner sehen und zielen nicht hindurch, weil der Spieler sie dort auch kaum sieht.
 - **Statik:** Alles muss statisch Sinn ergeben. Keine Holzböden und Holzdecken in den Katakomben; Holzemporen und die Balken im Erdraum sind erlaubt. Gewölbefelder sind 4 × 4 oder 8 × 8 m, Säulen stehen nur an Feldecken.
+- **Große Props stehen fest** (der Mensch am 24.12.2026, [#1012](https://github.com/flubby2222/silver-and-ash/issues/1012)): „Die Props sollten glaube ich doch nicht random in den Räumen spawnen“, dann „Zumindest die großen nicht“. Sie stehen in der Raumvorlage und werden nicht per Zufall verteilt; beim Drehen und Spiegeln des Raums wandern sie mit. Das ersetzt für sie Punkt 6 des Prop-Grillings vom 17.11.2026 ([#214](https://github.com/flubby2222/silver-and-ash/issues/214)).
+  - Vorläufig (Leitung): Groß ist, was den Weg versperrt oder Deckung gibt (etwa Sarg, Sarkophag, Altar, Statue, Strohbett, Käfig, Karren, Regal, Betbank, Kamin, Kohlebecken, Tisch, Kisten- und Fassstapel, Fass). Kleines (etwa Eimer, Urne, Krug, Kürbis, Bücherstapel, Kerzen, Knochen, Spinnweben) darf je Lauf wechseln, aber nur auf von Hand gesetzten Plätzen; der Seed entscheidet. Abwechslung bei den großen Stücken kommt aus mehreren Vorlagen.
 - **Prop-Zonen:** klein, 2 × 2 m oder 2 × 4 m, ausgerichtet an Wand, Ecke oder frei. Deckungszonen sind immer gefüllt, Zierzonen dürfen leer bleiben.
 - **Zerbrechen:** Holz und Ton zerbrechen durch Nah- und Fernkampf, Stein nie (Ausnahme, vorläufig: die Holztreppe zur Empore). Danach ist der Weg frei, selten liegt etwas Silber darin. Gegner zerstören vorerst nichts.
 - **Ohne Props zuerst:** Jeder Raum muss ohne Props spielbar sein und wird so zuerst gespielt.
 - **Licht und Kisten:** Das Licht passt zuerst zum Dungeon. Kisten stehen nur an besonderen Orten; dort wird die Beleuchtung eigens abgestimmt.
+- **Licht hat immer eine Quelle** (der Mensch am 24.12.2026, [#1409](https://github.com/flubby2222/silver-and-ash/issues/1409)): „Licht sollte immer auch eine Quelle haben.“
+  - Auslegung der Leitung: Jede feste Lichtquelle gehört zu einem sichtbaren Stück (Fackel, Kerze, Kohlebecken, Kamin), und das Licht sitzt an dessen Flamme. Kein Licht ohne Modell, auch nicht am Kistenplatz. Geht die Flamme aus oder zerbricht das Stück, geht das Licht aus. Ausnahme ist die Laterne des Jägers: Er trägt sie, sie ist in der Ich-Sicht nicht zu sehen.
+
+### Vorschläge, noch nicht einzeln bestätigt
+
+Drei Leitsätze für alle Räume, aus einem vom Menschen genannten Video zum Leveldesign. **Sie sind ein Vorschlag, keine Regel:** Am 24.12.2026 wurden sie nur zusammen mit der Frage nach den Raum-Konzepten vorgelegt ([#1408](https://github.com/flubby2222/silver-and-ash/issues/1408)), nicht einzeln bestätigt.
+
+- Feuerschein zeigt den Ausgang.
+- Gesperrtes sieht immer gleich aus.
+- Das Ziel ist von jeder Tür aus sichtbar.
 
 ### Umfang
 
@@ -60,15 +73,15 @@ Für jeden Kampfraum werden vier Fragen beantwortet:
 | Konzept und Layout-Art | keine Daten; dieselbe Vorlage kann zweimal nacheinander kommen | #1011 |
 | Gegner | alle in einer Welle, auf zufälligen freien Zellen; mindestens 4 m von Türen, 3 m von Spielern, 2,5 m voneinander | von Hand gesetzte Punkte (#1012) |
 | Gegnerarten | Ghule und Fledermäuse (höchstens 3 je Raum); der Gruftwächter (Elite, nicht „normal“) nur kurz vor dem Boss | |
-| Nahkampf | keine Grenze gleichzeitiger Angreifer | höchstens zwei je Spieler, von hinten seltener (#1403) |
-| Kombo-Nachweis | Kombo-Bonus im Spiel; der Kampf-Bot führt nur eine Waffe | #1404 |
+| Nahkampf | keine feste Zahl von Angreifern; ihre Treffer landen nacheinander, aus dem Rücken seltener (`attackTurns` in `assets/balance.json`, #1403) | |
+| Kombo-Nachweis | Kombo-Bonus im Spiel; der Kampf-Bot vergleicht Räume (`fight --room`, #1404) und nutzt mit `--both-hands` beide Hände (#1593) | |
 | Rundweg | höchstens 2 zusätzliche Verbindungen je Ebene, keine garantiert | #1013 |
 | Höhe | Gang 3,5 m, jeder andere Raum 6 m; das Format kennt Podeste und Gruben, keine Vorlage nutzt sie | je Vorlage (#1405) |
 | Empore, Geländer | nicht vorhanden; die Wegsuche kennt eine Ebene | Platte und Treppe mit Material Holz oder Stein (#1406), Wegsuche (#1407) |
 | Sperren | Wandzellen, Brunnen, stehende Kisten; Säulen nur im Bossraum | Gewölbe und Säulen (#1401, #284) |
-| Props | keine | Proben (#1399), Trefferkörper (#1007), Zonen (#1012) |
-| Kisten | nur in Schatz- und Geheimräumen (#1568) | Licht dafür (#1409) |
-| Licht | Laterne, Mündungsfeuer, Einschlag | feste Lichtquellen (#1409) |
+| Props | feste Plätze in acht Raumvorlagen, sie zerbrechen nach Treffern (PR #1707); Kerzenständer brennen (PR #1762) | Zonen (#1012) |
+| Kisten | nur in Schatz- und Geheimräumen (#1568) | eigens abgestimmtes Licht am Kistenplatz |
+| Licht | Laterne, Mündungsfeuer, Einschlag; feste Lichtquellen, jede an einem sichtbaren Stück (PR #1601), darunter Kerzenständer (PR #1762) | Fackel (#855), Kohlebecken (#1542) |
 | Feste Ausstattung | je Vorlage eine Datei `.fittings` mit Bodenmuster, Nischen, Pfeilern, Modellen, Flammen, Lichtern und Schichten auf dem Stein (Moos, Erde, Ruß, Wasser); bisher nur Gorms Halle (#1585) | |
 
 ## Die vier Layout-Arten
@@ -157,7 +170,7 @@ Zu Frage 10: Alle vier Kampfräume haben mindestens drei Türplätze und ein fre
 ## Reihenfolge
 
 1. Proben: Props, Texturen, Gewölbe und Emporen, Erdraum (#1399 bis #1402).
-2. Nach dem 27.12.: Nahkampf-Regeln (#1403) und Bot (#1404); dazu Raumhöhen (#1405) und #1011 bis #1013.
+2. Nach dem 27.12.: Nahkampf-Regeln (#1403, erledigt) und Bot (#1404, erledigt); dazu Raumhöhen (#1405) und #1011 bis #1013.
 3. Ring und Zwei Kammern ohne Props, **der Mensch spielt sie** (#1408, erster PR).
 4. Platte (#1406), Wegsuche (#1407), dann die Halle (#1408, zweiter PR).
 5. Raumlicht (#1409), Props und Kacheln.
