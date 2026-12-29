@@ -32,8 +32,8 @@ Ein Spitzbogen besteht aus zwei Kreisbögen, deren Mittelpunkte auf der Kämpfer
 
 | Art | R | Stich bei s = 2 m | Wo |
 |---|---|---|---|
-| Rundbogen | 0,5 s | 1,0 | Kammer: der Katakomben-Bogen (die abgenommene Wandnische aus #538 ist gedrückt spitz) |
-| gedrückter Spitzbogen | 0,78 s (1,5625 m) | 1,46 | Gänge, Türrahmen (Bestand `door.py`) |
+| Rundbogen | 0,5 s | 1,0 | Kammer: der Katakomben-Bogen |
+| gedrückter Spitzbogen | 0,78 s (1,5625 m) | 1,46 | Gänge, Türrahmen (Bestand `door.py`), Wandnische (abgenommen in #538) |
 | gleichseitiger Spitzbogen | 1,0 s | 1,73 | Hallen, hohe Räume |
 | Lanzettbogen | 1,5 s | 2,24 | nur Räume (6 m hoch) |
 
