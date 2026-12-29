@@ -153,11 +153,11 @@ internal static class CounterScenes
         _ => false,
     };
 
-    private static void Aim(GameWorld world, IEnemy enemy) =>
+    internal static void Aim(GameWorld world, IEnemy enemy) =>
         PhotoStudio.Face(world.Player, enemy.Body.Position + new Vector3(0f, enemy.Body.Height * 0.55f, 0f));
 
     // A hall 7 cells wide and depth cells long inside its walls, the player at one end, with or without candle stands along it.
-    private static GameWorld Hall(Balance balance, char kind, (int X, int Z)[] at, int depth, bool lit, int health = Tough)
+    internal static GameWorld Hall(Balance balance, char kind, (int X, int Z)[] at, int depth, bool lit, int health = Tough)
     {
         var chance = kind == 'V' ? 1f : 0f;
         balance = balance with
@@ -170,7 +170,7 @@ internal static class CounterScenes
         };
         var map = string.Join('\n', Enumerable.Range(0, depth).Select(z => string.Concat(Enumerable.Range(0, 9).Select(
             x => x is 0 or 8 || z == 0 || z == depth - 1 ? '#' : x == 4 && z == 2 ? 'P' : '.'))));
-        var level = LevelParser.Parse(map).WithEnemies(kind is 'G' or 'V' ? at : [], kind == 'B' ? at : [], null, kind == 'W' ? at : [], kind == 'S' ? at : []);
+        var level = LevelParser.Parse(map).WithEnemies(kind is 'G' or 'V' ? at : [], kind == 'B' ? at : [], kind == 'T' ? at : null, kind == 'W' ? at : [], kind == 'S' ? at : []);
         if (lit)
         {
             level = level.WithLights(

@@ -123,6 +123,8 @@ public class MotionSceneTests
             "counter-blade", "counter-axe", "counter-club", "counter-whip", "counter-blade-strong-ghoul", "counter-kill-axe", "counter-kill-blade", "counter-kill-whip", "counter-kill-bat",
             "counter-eyes-2m", "counter-eyes-4m", "counter-eyes-8m", "counter-eyes-strong-ghoul", "counter-eyes-warden", "counter-eyes-bat", // issue #1087
             "counter-eyes-crossbow-skeleton", "counter-whip-crossbow-skeleton", // issue #334
+            "stagger-ghoul", "stagger-ghoul-stunned", "stagger-ghoul-strikes", "stagger-strong-ghoul", "stagger-ghoul-axe", "stagger-ghoul-club",
+            "stagger-ghoul-whip", "stagger-bat", "stagger-warden", "stagger-crossbow-skeleton", "stun-gorm-walks", // issue #1089
             "ghouls-wait-open", "ghouls-wait-corner", // issue #1403
             "feedback-kills", // issue #1015
             "feedback-combo-bright", "feedback-combo-dark", // issue #1017

@@ -83,6 +83,7 @@ internal sealed class GhoulAnimations(bool tableGait = true)
             // A ghoul held by a hit (issue #1019) goes on with no time: its pose stands still.
             var seconds = hold.SecondsFor(id);
             state.Seconds = seconds;
+            state.FrameSeconds = hold.FrameSeconds;
             state.StillStands = hold.Stands(id);
             state.Lunge = MathF.Max(0f, state.Lunge - seconds / LungeSeconds);
             state.Reaction = state.Reaction.After(seconds, hold.FlashSecondsFor(id));
@@ -102,7 +103,7 @@ internal sealed class GhoulAnimations(bool tableGait = true)
         var state = StateOf(ghoul.Id);
         if (tableGait)
         {
-            (state.CrawlPhase, state.Crawl) = GhoulGait.Advance(state.CrawlPhase, state.Crawl, GhoulGait.SpeedOf(ghoul.Velocity), state.Seconds);
+            (state.CrawlPhase, state.Crawl) = GhoulGait.Advance(state.CrawlPhase, state.Crawl, GhoulGait.SpeedOf(ghoul.Velocity), GhoulGait.SecondsOf(ghoul, state.Seconds));
         }
         else
         {
@@ -135,6 +136,9 @@ internal sealed class GhoulAnimation
 {
     /// <summary>The seconds of the last frame that count for this ghoul (0 while a hit holds it, issue #1019).</summary>
     public float Seconds { get; set; }
+
+    /// <summary>The real seconds of the last frame, held or not.</summary>
+    public float FrameSeconds { get; set; }
 
     /// <summary>True while it is dead but the blow that killed it has not arrived in the picture (<see cref="HitStop.Stands"/>, issue #1541).</summary>
     public bool StillStands { get; set; }
@@ -178,7 +182,8 @@ internal sealed class GhoulAnimation
 /// up, it rears up around the hip, lifts its arms and opens its jaw wide (the warning to step away); the blow slams the
 /// claws to the floor, it lies open and pants, then pushes back up (<see cref="GhoulStrikes"/>, issue #1481). It flashes
 /// when hit (blood red for a headshot); crawling or lurking, its head is thrown back and it turns to the attacker
-/// (<see cref="GhoulRecoilPose"/>, issue #1022), otherwise it flinches back. It dies one of three deaths
+/// (<see cref="GhoulRecoilPose"/>, issue #1022), otherwise it flinches back; a blow that staggers it tears it round
+/// (<see cref="GhoulStaggers"/>, issue #1089). It dies one of three deaths
 /// (<see cref="GhoulDeaths"/>, issue #1480); without their table it sinks and rolls onto its side as the placeholder does.
 /// When it can be countered its eyes flash (<see cref="CounterStarView"/>, issue #1087); the flash moves with the head.
 /// </summary>
@@ -190,6 +195,7 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
     private readonly GhoulAnimations _animations = new();
     private readonly GhoulStrikes _strikes = new();
     private readonly HitRecoils _recoils = new(HitRecoilProfile.Ghoul);
+    private readonly GhoulStaggers _staggers = new();
     private readonly Dictionary<int, GhoulRecoilBody> _reacting = [];
     private readonly int _head = IndexOfHead(ordinaryModel);
     private readonly int _strongHead = strongModel is null ? -1 : IndexOfHead(strongModel);
@@ -208,6 +214,7 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
         if (_animations.Knows(hit.TargetId))
         {
             _recoils.Hit(hit.TargetId, hit.Weapon, attacker, leadSeconds, beforeWarning);
+            _staggers.Hit(hit.TargetId, hit.Weapon);
         }
     }
 
@@ -227,6 +234,7 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
             deaths.Forget(ghoul.Id);
             _strikes.Forget(ghoul.Id);
             _recoils.Forget(ghoul.Id);
+            _staggers.Forget(ghoul.Id);
             _reacting.Remove(ghoul.Id);
             return;
         }
@@ -241,18 +249,25 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
         var posture = _strikes.Show(ghoul, motion, state.Seconds);
         posture.Turns(_turns);
 
-        // A hit throws the body and turns it to the attacker (issue #1022); it then has no jerk of its own on top.
+        // A blow that staggers it tears it round (issue #1089). Any other hit throws the body and turns it to the attacker
+        // (issue #1022). Either way it then has no jerk of its own on top.
         var worldYaw = MathF.Atan2(ghoul.Facing.X, ghoul.Facing.Z);
+        var stagger = _staggers.Show(ghoul, worldYaw, state.Seconds, state.FrameSeconds);
+        if (stagger.Took)
+        {
+            _recoils.Dismiss(ghoul.Id);
+        }
+
         var recoil = _recoils.Show(
             ghoul.Id, ghoul.Position, worldYaw, state.Seconds,
             GhoulRecoilPose.Reacts(ghoul), canTurn: GhoulRecoilPose.MayTurn(ghoul), ghoul.IsDead, GhoulRecoilPose.WarningOf(ghoul));
-        if (recoil.Took)
+        if (recoil.Took || stagger.Took)
         {
             state.Reaction = state.Reaction with { Flinch = 0f };
         }
 
         // The stronger ghoul trembles instead of jerking back (issue #1529), on top of its reaction if it has one.
-        var shake = tremble.Show(ghoul, recoil.Yaw, recoil.Took);
+        var shake = tremble.Show(ghoul, recoil.Yaw, recoil.Took || stagger.Took);
         state.Reaction = tremble.Still(ghoul, state.Reaction);
 
         // The whole figure: the pose carries it forward, a hit jerks it back and up a little; dead without a fall of its
@@ -262,9 +277,9 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
             Matrix4x4.CreateRotationY(recoil.Yaw) *
             Matrix4x4.CreateTranslation(shownPosition);
         Matrix4x4 figure;
-        if (recoil.Active)
+        if (recoil.Active || stagger.Active)
         {
-            var own = GhoulRecoilPose.Pose(posture, recoil, model.Rig.Pivots, _turns);
+            var own = GhoulRecoilPose.Pose(posture, recoil, model.Rig.Pivots, _turns, stagger);
             _reacting[ghoul.Id] = new GhoulRecoilBody([.. _turns], own * Matrix4x4.CreateRotationY(recoil.Yaw - worldYaw));
             figure = own * place;
         }
