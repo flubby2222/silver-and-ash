@@ -23,6 +23,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Armbrust-Skelett: jeder Knochen beweglich (#1537):** Das Modell hat statt fünf starrer Teile 27 Knoten mit Drehpunkt (Schädel, Kiefer, Arme, Beine, Armbrust, Sehne und mehr), damit es laufen, spannen und zerfallen kann. Ruhe und Ankündigung sind jetzt zwei Haltungen desselben Modells; `crossbow_skeleton_announce.glb` entfällt. Im Musterraum sieht es aus wie vorher.
 
 ### Behoben
+- **Der mittlere Teleporter steht auf halbem Weg (#1809, vorläufig):** „Midway Hall“ liegt jetzt in einem Kampfraum auf dem kürzesten Weg vom Start zum Bosstor statt meist am Ende eines toten Arms. Derselbe Seed bringt sonst dieselben Räume, Gegner, Truhen und Brunnen; nur vereinzelt sehen die Wände in den zwei betroffenen Räumen anders aus.
 - **Säulen sind kein sicherer Platz mehr (#1731):** Lehnst du an einer Säule oder der Wendeltreppe, gehen Ghule und Gruftwächter herum und treffen, statt endlos in den Stein zu schlagen. Wer erst beim Ausholen dahinter geht, bleibt geschützt.
 - **Jägerstiefel sind innen nicht mehr durchsichtig (#1783):** Von oben sieht man in den Schaft statt durch ihn hindurch.
 - **Feuerschalen in Gorms Halle (#1758, vorläufig):** Die vier Schalen an der Wand hängen etwas höher, du gehst jetzt aufrecht darunter durch. Vorher steckte nach einem Ausweichschritt der Kopf kurz in der Konsole, und du wurdest zur Seite geschoben, manchmal in eine Wand.
