@@ -79,9 +79,9 @@ Drei Leitsätze für alle Räume, aus einem vom Menschen genannten Video zum Lev
 | Höhe | Gang 3,5 m, jeder andere Raum 6 m; das Format kennt Podeste und Gruben, keine Vorlage nutzt sie | je Vorlage (#1405) |
 | Empore, Geländer | nicht vorhanden; die Wegsuche kennt eine Ebene | Platte und Treppe mit Material Holz oder Stein (#1406), Wegsuche (#1407) |
 | Sperren | Wandzellen, Brunnen, stehende Kisten; Säulen nur im Bossraum | Gewölbe und Säulen (#1401, #284) |
-| Props | keine | Proben (#1399), Trefferkörper (#1007), Zonen (#1012) |
-| Kisten | nur in Schatz- und Geheimräumen (#1568) | Licht dafür (#1409) |
-| Licht | Laterne, Mündungsfeuer, Einschlag | feste Lichtquellen (#1409), jede an einem sichtbaren Stück |
+| Props | feste Plätze in acht Raumvorlagen, sie zerbrechen nach Treffern (PR #1707); Kerzenständer brennen (PR #1762) | Zonen (#1012) |
+| Kisten | nur in Schatz- und Geheimräumen (#1568) | eigens abgestimmtes Licht am Kistenplatz |
+| Licht | Laterne, Mündungsfeuer, Einschlag; feste Lichtquellen, jede an einem sichtbaren Stück (PR #1601), darunter Kerzenständer (PR #1762) | Fackel (#855), Kohlebecken (#1542) |
 | Feste Ausstattung | je Vorlage eine Datei `.fittings` mit Bodenmuster, Nischen, Pfeilern, Modellen, Flammen, Lichtern und Schichten auf dem Stein (Moos, Erde, Ruß, Wasser); bisher nur Gorms Halle (#1585) | |
 
 ## Die vier Layout-Arten
