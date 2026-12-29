@@ -240,11 +240,14 @@ public sealed partial class HeldBlows(int playerId)
         _heard.AddRange(blow.Rewards);
     }
 
-    // A wind-up, a screech, a dive or a spit on its way: what a hit reaction leaves alone.
+    // A wind-up, a screech, a dive, a spit on its way or a crossbow being spanned: what a hit reaction leaves alone. Every
+    // kind whose reaction asks CameBeforeWarning needs its line here, or a blow struck during its warning counts as one from
+    // before it.
     private static bool Announces(IEnemy enemy) => enemy switch
     {
         Ghoul ghoul => ghoul.IsAnnouncingBlow,
         Bat bat => !bat.IsDead && (bat.State is BatState.Screeching or BatState.Diving || bat.SpitWindUpProgress > 0f),
+        CrossbowSkeleton skeleton => !skeleton.IsDead && skeleton.State == CrossbowSkeletonState.Announcing,
         _ => false,
     };
 

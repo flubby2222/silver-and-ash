@@ -1,6 +1,7 @@
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Photos;
 using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Core.World;
 
@@ -103,9 +104,22 @@ internal sealed class SkeletonRecoilPlay
         HitStop.SecondsToImpact(World.Player.Melee, World.Player.MeleeCooldown.DurationTicks * SimulationClock.SecondsPerTick);
 
     /// <summary>One tick of the world and the frame after it.</summary>
-    public void Tick()
+    public void Tick() => Tick(PlayerInput.None);
+
+    /// <summary>
+    /// The player shoots at its chest in this tick: the hit comes out of the world's own rules and reaches the picture
+    /// through <see cref="HeldBlows"/>, as in the game. <see cref="Struck"/> hands a hit to the picture past it.
+    /// </summary>
+    public void Shoot()
     {
-        World.Tick(PlayerInput.None);
+        var body = Skeleton.Body;
+        PhotoStudio.Face(World.Player, body.Position + new Vector3(0f, body.Height * 0.6f, 0f));
+        Tick(PlayerInput.None with { Shoot = true });
+    }
+
+    private void Tick(PlayerInput input)
+    {
+        World.Tick(input);
         _blows.Read(World, SecondsToImpact);
         foreach (var gameEvent in _blows.Shown)
         {

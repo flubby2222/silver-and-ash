@@ -133,6 +133,38 @@ public class SkeletonRecoilTests
         }
     }
 
+    // The same with a shot of the world itself, heard through HeldBlows as the game hears it (review of PR #1776): a blow
+    // struck before the warning still shows a little into it (issue #1022), one struck during the warning does not.
+    [Theory]
+    [InlineData(2)]
+    [InlineData(9)]
+    [InlineData(13)]
+    [InlineData(17)]
+    [InlineData(21)]
+    public void A_shot_in_the_first_half_of_its_announcement_leaves_the_pose_alone(int tick)
+    {
+        SkeletonRecoilPlay Until(Told told)
+        {
+            var play = new SkeletonRecoilPlay(told);
+            play.Until(CrossbowSkeletonState.Announcing, tick);
+            return play;
+        }
+
+        var (play, before) = (Until(Told.All), Until(Told.Hit));
+        var health = play.Skeleton.Health;
+        play.Shoot();
+        before.Shoot();
+        Assert.True(play.Skeleton.Health < health, "The shot missed.");
+        Assert.Equal(CrossbowSkeletonState.Announcing, play.Skeleton.State);
+        Assert.True(play.Skeleton.WindUpProgress < 0.5f, $"Not in the first half: {play.Skeleton.WindUpProgress}.");
+        for (var i = 0; i < 40; i++)
+        {
+            Assert.Equal(before.Shown, play.Shown);
+            play.Tick();
+            before.Tick();
+        }
+    }
+
     // A warning that begins while it is thrown back takes over at once: the announcement is that of one never hit.
     [Fact]
     public void A_reaction_gives_way_when_it_makes_ready()
