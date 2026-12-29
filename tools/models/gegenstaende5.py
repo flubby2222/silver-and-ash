@@ -79,9 +79,10 @@ def dorn(p, lo, hi, rect):
     6 statt 12 Dreiecke (Issue #1783). Vorn bleibt er, wie er war, und die Seiten laufen so flach zu, dass er vor der
     Schnalle weiter wie ein Quader steht (unter 0,7 mm Unterschied)."""
     faces = p.box(lo, hi, rect)
-    hinten = {v for f in faces for v in f.verts if abs(v.co.x - (lo[0] - p.pivot.x)) < 1e-6}
+    # dict statt set: Die Reihenfolge entscheidet, welcher Punkt bleibt, und muss in jedem Lauf dieselbe sein.
+    hinten = list(dict.fromkeys(v for f in faces for v in f.verts if abs(v.co.x - (lo[0] - p.pivot.x)) < 1e-6))
     spitze = V(0, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2)
-    bmesh.ops.pointmerge(p.bm, verts=list(hinten), merge_co=g3.G(spitze - p.pivot))
+    bmesh.ops.pointmerge(p.bm, verts=hinten, merge_co=g3.G(spitze - p.pivot))
 
 
 def profile(p, w, lappen, rect):
