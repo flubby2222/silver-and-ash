@@ -214,13 +214,7 @@ internal sealed class FurnishedMode
         var random = new Random(seed);
         for (var tick = 0; tick < seconds * SimulationClock.TicksPerSecond; tick++)
         {
-            if (tick % TurnEvery == 0)
-            {
-                // A tick does not read the mouse: as in the game, the view turns before it.
-                play.World.Look(play.World.Player, PlayerInput.None with { Look = new Vector2((float)random.NextDouble() * 3000f, 0f) });
-            }
-
-            play.Tick(Play.Forward);
+            play.Tick(Play.Forward with { Look = tick % TurnEvery == 0 ? new Vector2((float)random.NextDouble() * 3000f, 0f) : Vector2.Zero });
         }
     }
 

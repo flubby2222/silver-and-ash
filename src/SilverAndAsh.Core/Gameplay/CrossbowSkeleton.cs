@@ -348,7 +348,7 @@ public sealed class CrossbowSkeleton : IEnemy
             CrossbowSkeletonState.Settling => Wait(_recoverTicks, CrossbowSkeletonState.Ready),
             CrossbowSkeletonState.BreakingOff => Wait(CrossbowSkeletonGait.BreakOff, CrossbowSkeletonState.Ready),
             CrossbowSkeletonState.Evading => Evade(level, players, obstacles),
-            CrossbowSkeletonState.Cornered => Cower(level, players, obstacles),
+            CrossbowSkeletonState.Cornered => Cower(level, players, obstacles, events),
             _ => Regroup(level, players),
         };
         Watches = Threats(level, players, _values.EvadeEndRange) is [var nearest, ..] ? nearest : _target?.Position;
@@ -392,7 +392,7 @@ public sealed class CrossbowSkeleton : IEnemy
         // While it staggers it takes the crossbow down as ever, but it does not run yet.
         if (!BreakOffAnnouncement(events) && !Stagger.IsActive)
         {
-            BeginToEvade();
+            BeginToEvade(events);
         }
     }
 
@@ -410,8 +410,9 @@ public sealed class CrossbowSkeleton : IEnemy
         return true;
     }
 
-    private void BeginToEvade()
+    private void BeginToEvade(ICollection<GameEvent> events)
     {
+        events.Add(new CrossbowSkeletonTurnedToFlee(Id) { Place = Position });
         _alerted = true;
         _walksUp = false;
         _way = null;
@@ -623,7 +624,8 @@ public sealed class CrossbowSkeleton : IEnemy
         return new Goal(_way, StateTicks <= CrossbowSkeletonGait.TurnBeforeRun ? 0f : _values.EvadeSpeed, Runs: true);
     }
 
-    private Goal Cower(Level level, IReadOnlyList<Player> players, IReadOnlyList<CylinderBody> obstacles)
+    private Goal Cower(
+        Level level, IReadOnlyList<Player> players, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
     {
         ChooseTarget(level, players);
         var threats = Threats(level, players, _values.EvadeEndRange);
@@ -638,7 +640,7 @@ public sealed class CrossbowSkeleton : IEnemy
 
             if (!_escape.IsHopeless && FindWayOut(level, threats, obstacles) is not null)
             {
-                BeginToEvade();
+                BeginToEvade(events);
                 return new Goal(null);
             }
         }

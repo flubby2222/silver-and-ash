@@ -292,6 +292,11 @@ wall-niche-candles | ticks 1 menu None ----- | A deep wall niche of the showroom
 wall-niche-candles-askew | ticks 1 menu None ----- | A deep wall niche of the showroom filled with candles, askew from 1.4 m to the side (issue #553).
 wall-niche-skulls | ticks 1 menu None ----- | A deep wall niche of the showroom filled with skulls, from the front 2 m away (issue #553).
 wall-niche-skulls-askew | ticks 1 menu None ----- | A deep wall niche of the showroom filled with skulls, askew from 1.4 m to the side (issue #553).
+wall-niche-bottles-bare | ticks 1 menu None --O-- | A deep wall niche of the showroom filled with bottles, from the front 2 m away, without hands and labels (issue #554).
+wall-niche-bottles-shelf-bare | ticks 1 menu None --O-- | A deep wall niche of the showroom filled with bottles, from the front 2 m away, without hands and labels (issue #554).
+wall-niche-candles-bare | ticks 1 menu None --O-- | A deep wall niche of the showroom filled with candles, from the front 2 m away, without hands and labels (issue #554).
+wall-niche-skulls-bare | ticks 1 menu None --O-- | A deep wall niche of the showroom filled with skulls, from the front 2 m away, without hands and labels (issue #554).
+wall-niche-shelf-empty | ticks 1 menu None --O-- | An empty deep wall niche with a shelf of the showroom, from the front 2 m away, without hands and labels (issue #554).
 portcullis-closed-room | ticks 183 menu None ----- | The portcullis of the showroom closed, seen from room (issue #540).
 portcullis-closed-closet | ticks 183 menu None ----- | The portcullis of the showroom closed, seen from closet (issue #540).
 portcullis-closed-far | ticks 183 menu None ----- | The portcullis of the showroom closed, seen from far (issue #540).

@@ -137,11 +137,11 @@ public sealed partial class GameWorld
         var (values, slide) = (Balance.Stagger.Of(WeightClasses.Of(enemy)), SlideTicks(enemy, swing.Weapon));
         if (countered)
         {
-            enemy.Stagger.Start(values, slide);
+            enemy.Stagger.Start(values, slide, enemy.Body.Position - attacker.Position);
         }
         else
         {
-            enemy.Stagger.TryStart(values, slide);
+            enemy.Stagger.TryStart(values, slide, enemy.Body.Position - attacker.Position);
         }
 
         _events.Add(new EnemyStaggered(enemy.Id, attacker.Id, swing.Weapon) { Place = enemy.Body.Position });

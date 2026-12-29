@@ -1,4 +1,5 @@
 using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
 
 namespace SilverAndAsh.Core.Presentation;
 
@@ -29,6 +30,16 @@ public static class GhoulGait
         var target = speed > MovingSpeed ? 1f : 0f;
         var step = seconds / (target > crawl ? RiseSeconds : FallSeconds);
         return (next, Math.Clamp(target, crawl - step, crawl + step));
+    }
+
+    /// <summary>
+    /// How much of <paramref name="seconds"/> counts for the crawl of <paramref name="ghoul"/>: nothing while it staggers in its crawl
+    /// (issue #1089) - phase and weight stand still, so it comes out of the stagger in the stride it was torn from.
+    /// </summary>
+    public static float SecondsOf(Ghoul ghoul, float seconds)
+    {
+        ArgumentNullException.ThrowIfNull(ghoul);
+        return ghoul.Stagger.IsActive && GhoulRecoilPose.Reacts(ghoul) ? 0f : seconds;
     }
 
     /// <summary>The level speed of <paramref name="velocity"/>, metres per second.</summary>

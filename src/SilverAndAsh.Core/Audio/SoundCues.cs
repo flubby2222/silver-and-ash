@@ -386,14 +386,48 @@ public enum SoundKind
 
     /// <summary>A bed of straw breaks down (issue #1535, "Stroh B", 0.77 to 0.79 s).</summary>
     PropBreakStraw,
+
+    /// <summary>
+    /// A crossbow skeleton spans and takes aim (issue #1559): its peak falls on the shot. A skeleton that breaks off or dies
+    /// takes it with it (<see cref="CrossbowSkeletonSpanning"/>).
+    /// </summary>
+    CrossbowSkeletonWindUp,
+
+    /// <summary>A crossbow skeleton shoots its bolt (issue #1559).</summary>
+    CrossbowSkeletonShot,
+
+    /// <summary>A weapon hits a crossbow skeleton (issue #1559), with the weapon's own hit sound; burning is silent.</summary>
+    CrossbowSkeletonHurt,
+
+    /// <summary>A crossbow skeleton puts a foot down (issue #1559).</summary>
+    CrossbowSkeletonStep,
+
+    /// <summary>A crossbow skeleton turns round to run away (issue #1559).</summary>
+    CrossbowSkeletonFlee,
+
+    /// <summary>A crossbow skeleton falls apart (issue #1559): instead of the hit of the killing blow.</summary>
+    CrossbowSkeletonDied,
+
+    /// <summary>A crypt warden goes down (issue #1559): one sound over the whole fall, timed to it.</summary>
+    CryptWardenDied,
 }
 
 /// <summary>
 /// One sound to play now: which file, at which volume (0 to 1, before <see cref="SoundBoard.MasterVolume"/>) and how far
 /// to the side (<see cref="SoundMix.Pan"/>: -1 left, 0 the middle, 1 right; issue #491). With <paramref name="Stop"/>
 /// it stops <paramref name="File"/> instead of playing it (a charge sound cut short by an early release, issue #776).
+/// <para>
+/// <paramref name="Voice"/> is the voice of the file it plays on or stops (issue #1559); <see cref="AnyVoice"/>: the next in
+/// turn (<see cref="SoundVoices"/>), and a stop stops them all. A stop with <paramref name="FadeSeconds"/> above 0 does not
+/// cut the sound off - that clicks - but fades it from <paramref name="Volume"/> over so long (<see cref="SoundFades"/>).
+/// </para>
 /// </summary>
-public readonly record struct SoundCue(SoundKind Kind, string File, float Volume, float Pan = 0f, bool Stop = false);
+public readonly record struct SoundCue(
+    SoundKind Kind, string File, float Volume, float Pan = 0f, bool Stop = false, int Voice = SoundCue.AnyVoice, float FadeSeconds = 0f)
+{
+    /// <summary>No voice of its own.</summary>
+    public const int AnyVoice = -1;
+}
 
 /// <summary>
 /// The files of assets/audio/ and their volumes, as the audio designer handed them over (issues #267, #290; which file
@@ -513,6 +547,12 @@ public static class SoundBoard
     /// </summary>
     public static ImmutableArray<SoundKind> OwnHitKinds =>
         [SoundKind.BatHurt, SoundKind.GormHurt, SoundKind.GormHeadHurt];
+
+    /// <summary>
+    /// The seconds that must at least pass between two flights heard from one crossbow skeleton (issue #1559): cornered, it
+    /// turns to flee again and again. Only the sound waits, the skeleton runs as ever. Provisional until it is listened to.
+    /// </summary>
+    public const float CrossbowSkeletonFleeGap = 2f;
 
     /// <summary>The seconds that must at least pass between two sounds of <paramref name="kind"/> (0: no limit).</summary>
     public static float MinimumGap(SoundKind kind) => kind == SoundKind.BatFlap ? BatFlapMinimumGap : 0f;
@@ -720,6 +760,15 @@ public static class SoundBoard
         Sound<CryptWardenRingWindUp>(table, SoundKind.CryptWardenRingWindUp);
         Sound<CryptWardenRingReleased>(table, SoundKind.CryptWardenRingRelease);
         Sound<CryptWardenRingHealed>(table, SoundKind.CryptWardenRingHeal);
+
+        // Issue #1559: the crossbow skeleton, and the death of the crypt warden.
+        Sound<CrossbowSkeletonWindUp>(table, SoundKind.CrossbowSkeletonWindUp);
+        Sound<CrossbowSkeletonShot>(table, SoundKind.CrossbowSkeletonShot);
+        Sound<CrossbowSkeletonHit>(table, hit => hit.Kind == DamageKind.Burn ? null : SoundKind.CrossbowSkeletonHurt);
+        Sound<CrossbowSkeletonStepped>(table, SoundKind.CrossbowSkeletonStep);
+        Sound<CrossbowSkeletonTurnedToFlee>(table, SoundKind.CrossbowSkeletonFlee);
+        Sound<CrossbowSkeletonDied>(table, SoundKind.CrossbowSkeletonDied);
+        Sound<CryptWardenDied>(table, SoundKind.CryptWardenDied);
 
         return table.ToImmutableDictionary();
     }
@@ -1071,9 +1120,16 @@ public static class SoundBoard
     {
         ArgumentNullException.ThrowIfNull(tick);
         ArgumentNullException.ThrowIfNull(pack);
-        return gameEvent is DoorOpened opened
-            && !pack.Variants(SoundKind.BossDoorOpening).IsEmpty
-            && tick.Any(other => other is DoorSwingStarted { Closing: false } swing && swing.DoorId == opened.DoorId);
+        return gameEvent switch
+        {
+            DoorOpened opened => !pack.Variants(SoundKind.BossDoorOpening).IsEmpty
+                && tick.Any(other => other is DoorSwingStarted { Closing: false } swing && swing.DoorId == opened.DoorId),
+
+            // The fall of a crossbow skeleton begins with the knock of the blow that kills it (issue #1559).
+            CrossbowSkeletonHit hit => !pack.Variants(SoundKind.CrossbowSkeletonDied).IsEmpty
+                && tick.Any(other => other is CrossbowSkeletonDied died && died.SkeletonId == hit.SkeletonId),
+            _ => false,
+        };
     }
 
     /// <summary>
@@ -1109,6 +1165,8 @@ public static class SoundBoard
 /// <item>A wing beat plays only near the listener (<see cref="SoundBoard.IsInEarshot"/>) and not sooner than
 /// <see cref="SoundBoard.MinimumGap"/> after the last one, from whichever bat (issue #297). For that it counts the
 /// ticks: call it once per tick.</item>
+/// <item>A crossbow skeleton turning to flee is heard not sooner than <see cref="SoundBoard.CrossbowSkeletonFleeGap"/>
+/// after it was last heard doing so; another skeleton has a wait of its own.</item>
 /// </list>
 /// <para>
 /// The random choice has its own generator, started from the world's seed: the world's own random numbers (spread,
@@ -1142,6 +1200,12 @@ public sealed class SoundCues
     // one starts it anew. Stopped when the last of them breaks off; left to ring out when its ring goes out.
     private SoundCue? _ringWarning;
     private readonly HashSet<int> _ringWarners = [];
+
+    // The tick each crossbow skeleton was last heard turning to flee (SoundBoard.CrossbowSkeletonFleeGap).
+    private readonly Dictionary<int, long> _fledTick = [];
+
+    // The crossbow skeletons that span (issue #1559): each sound stands for its own, and ends with them.
+    private readonly CrossbowSkeletonSpanning _spanning = new();
 
     // Reload sounds by player (issue #800): the cue that plays until the weapon is ready, to stop it when the reload breaks off.
     private readonly Dictionary<int, SoundCue> _reloads = [];
@@ -1205,16 +1269,18 @@ public sealed class SoundCues
     /// <summary>
     /// The charge sounds that play and have not yet reached their end mark (issue #776): the game holds them while the
     /// world stands still (menu, lost focus), so their thump still falls on the full charge. The reveal of a chest and the
-    /// announcement of a light ring (issue #1608) stand with the world in the same way.
+    /// announcement of a light ring (issue #1608) stand with the world in the same way, and so does the spanning of a
+    /// crossbow skeleton (issue #1559).
     /// </summary>
     public IReadOnlyList<string> PlayingChargeFiles =>
         _charges.Values.Where(charge => charge.File is not null).Select(charge => charge.File!)
             .Concat(_reveal is { } reveal ? [reveal.File] : [])
-            .Concat(_ringWarning is { } warning ? [warning.File] : []).ToList();
+            .Concat(_ringWarning is { } warning ? [warning.File] : [])
+            .Concat(_spanning.Files).ToList();
 
     /// <summary>
-    /// Stops every charge sound, reload sound, chest reveal and ring announcement that plays (a new run replaces the world it
-    /// belonged to) and forgets the plans.
+    /// Stops every charge sound, reload sound, chest reveal, ring announcement and spanning of a crossbow skeleton that plays
+    /// (a new run replaces the world it belonged to) and forgets the plans.
     /// </summary>
     public IReadOnlyList<SoundCue> StopCharges()
     {
@@ -1229,6 +1295,7 @@ public sealed class SoundCues
 
         StopRingWarning(cues);
         _ringWarners.Clear();
+        _spanning.EndAll(cues);
 
         foreach (var playerId in _charges.Keys.ToList())
         {
@@ -1276,13 +1343,14 @@ public sealed class SoundCues
             // In the order of the tick (issue #1608): a ring that breaks off takes back only what was planned before it, so
             // the announcement it starts anew in the same tick stays.
             EndRingWarning(gameEvent, cues);
+            _spanning.End(gameEvent, cues);
             if (SoundBoard.KindFor(gameEvent) is not { } kind || SoundBoard.IsReplacedIn(gameEvent, tick, pack))
             {
                 continue;
             }
 
             var mix = mixFor(gameEvent);
-            if (mix.Volume <= 0f)
+            if (mix.Volume <= 0f || FledTooSoon(gameEvent) || _spanning.Begins(gameEvent, mix))
             {
                 continue;
             }
@@ -1346,6 +1414,7 @@ public sealed class SoundCues
             cues.Add(new SoundCue(kind, files[NextVariant(set, files.Length)], SoundBoard.VolumeOf(kind) * mix.Volume, mix.Pan));
         }
 
+        _spanning.Start(pack, files => files[NextVariant(string.Join('|', files), files.Length)], cues);
         AddDueFollowUps(pack, cues, struck);
         AddRevealStops(cues);
         AddChargeCues(tick, pack, mixFor, cues);
@@ -1662,6 +1731,23 @@ public sealed class SoundCues
     }
 
     /// <summary>True if <paramref name="kind"/> played less than its <see cref="SoundBoard.MinimumGap"/> ago.</summary>
+    private bool FledTooSoon(GameEvent gameEvent)
+    {
+        if (gameEvent is not CrossbowSkeletonTurnedToFlee fled)
+        {
+            return false;
+        }
+
+        if (_fledTick.TryGetValue(fled.SkeletonId, out var last)
+            && _tick - last < SimulationClock.SecondsToTicks(SoundBoard.CrossbowSkeletonFleeGap))
+        {
+            return true;
+        }
+
+        _fledTick[fled.SkeletonId] = _tick;   // heard now: the next wait counts from here
+        return false;
+    }
+
     private bool TooSoon(SoundKind kind)
     {
         var gap = SoundBoard.MinimumGap(kind);

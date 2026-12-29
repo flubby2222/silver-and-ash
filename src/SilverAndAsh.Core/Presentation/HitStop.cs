@@ -202,6 +202,9 @@ public sealed class HitStop(int playerId, HitStopSettings settings)
         _held.TryGetValue(targetId, out var held) ? held.Seconds : _frameSeconds,
         _frameSeconds - _standing.GetValueOrDefault(targetId).Used);
 
+    /// <summary>The real seconds of the last <see cref="Step"/>, held or not.</summary>
+    public float FrameSeconds => _frameSeconds;
+
     /// <summary>
     /// The same for its flash. A hit that shows with its impact (<see cref="HitStopSettings.ShowsWithTheImpact"/>) flashes when the hold begins,
     /// so its flash fades through the hold in real time; the flash of every other weapon, seen since the swing, stands still with the pose.

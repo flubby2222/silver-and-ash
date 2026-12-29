@@ -144,6 +144,50 @@ public class RoomFittingsWaysTests
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
+    public void Nowhere_in_the_hall_does_a_player_get_ducked_under_something_too_low_to_stand(int hall)
+    {
+        // Issue #1758: ducked under the consoles of the bowls, Gorm's chain and hook went over a player's head. So in the room
+        // of a boss a ducked body gets nowhere where it cannot stand up - on the floor and on whatever it can stand on.
+        const float Step = 0.1f;
+        const float Radius = BodySizes.Player.Radius;
+        var level = Halls.Value[hall].Level;
+        var (onTheFloor, higher, tooLow) = (0, 0, new List<Vector3>());
+        for (var x = 0; x * Step < level.Width * Level.CellSize; x++)
+        {
+            for (var z = 0; z * Step < level.Depth * Level.CellSize; z++)
+            {
+                var place = new Vector3(x * Step, 0f, z * Step);
+                if (level.CellAt(place).IsSolid)
+                {
+                    continue;
+                }
+
+                foreach (var feet in level.Solids.Select(solid => solid.TopUnder(place with { Y = level.CellAt(place).CeilingHeight }, Radius, 0f))
+                    .Where(float.IsFinite).Append(0f).Distinct())
+                {
+                    var stands = place with { Y = feet };
+                    if (CharacterCollision.Overlaps(level, stands, Radius, BodySizes.Player.DodgeHeight))
+                    {
+                        continue;
+                    }
+
+                    onTheFloor += feet == 0f ? 1 : 0;
+                    higher += feet > 0f ? 1 : 0;
+                    if (!CharacterCollision.HasRoomToStandUp(level, stands, Radius, BodySizes.Player.DodgeHeight, BodySizes.Player.Height))
+                    {
+                        tooLow.Add(stands);
+                    }
+                }
+            }
+        }
+
+        Assert.True(onTheFloor > 40_000 && higher > 100, $"{onTheFloor} places on the floor, {higher} above - the test would prove nothing.");
+        Assert.True(tooLow.Count == 0, $"{tooLow.Count} places a player gets to ducked only, for example {string.Join(", ", tooLow.Take(5))}");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
     public void A_player_walks_away_from_every_solid_piece(int hall)
     {
         var generated = Halls.Value[hall];

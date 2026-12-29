@@ -51,18 +51,7 @@ public static class WallPillarLook
     /// The size of pillar that reaches from the floor to a ceiling of <paramref name="ceilingHeight"/> metres, or null if
     /// none does - then no pillar stands there.
     /// </summary>
-    public static WallPillarSize? SizeFor(float ceilingHeight)
-    {
-        foreach (var (ceiling, size) in Sizes)
-        {
-            if (ceiling == ceilingHeight)
-            {
-                return size;
-            }
-        }
-
-        return null;
-    }
+    public static WallPillarSize? SizeFor(float ceilingHeight) => WallDecor.SizeFor(Sizes, ceilingHeight);
 
     /// <summary>The height of a pillar of <paramref name="size"/>: the ceiling it reaches.</summary>
     public static float Height(WallPillarSize size)
@@ -104,14 +93,7 @@ public static class WallPillarLook
     public static (Vector3 Position, Vector3 Facing) Place(Level level, int x, int z, RoomSide wall)
     {
         ArgumentNullException.ThrowIfNull(level);
-        var facing = wall switch
-        {
-            RoomSide.North => Vector3.UnitZ,
-            RoomSide.South => -Vector3.UnitZ,
-            RoomSide.West => Vector3.UnitX,
-            RoomSide.East => -Vector3.UnitX,
-            _ => throw new ArgumentOutOfRangeException(nameof(wall), wall, null),
-        };
-        return (level.CellCenter(x, z) - (facing * (Level.CellSize / 2f)), facing);
+        var facing = WallDecor.Axes(wall).Facing;
+        return (WallDecor.Foot(level, x, z, facing), facing);
     }
 }

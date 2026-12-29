@@ -54,6 +54,7 @@ internal sealed class RunEvents
         session.BatView.OnHit(hit, attacker.Position, lead, beforeWarning);
         session.Tremble.OnEvent(hit, lead);
         session.WardenReactions.OnHit(hit, attacker.Position, lead);
+        session.Skeletons.Motions.OnHit(hit, attacker.Position, lead, beforeWarning);
     }
 
     // Events must be read after EVERY tick - the next tick clears them. `worldWentOn` is false for a tick the world

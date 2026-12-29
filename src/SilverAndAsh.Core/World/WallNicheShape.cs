@@ -37,7 +37,7 @@ public enum WallNicheFilling
     /// <summary>Five burnt-down candles with lumps of wax, not lit (the light comes later).</summary>
     Candles,
 
-    /// <summary>Three skulls, one on top of the other two.</summary>
+    /// <summary>Three skulls side by side, the middle one set a little further back.</summary>
     Skulls,
 }
 
@@ -58,9 +58,6 @@ public static class WallNicheShape
 
     /// <summary>The height of a deep niche's piece of wall - and of the hole it leaves in the wall face - in metres.</summary>
     public const float DeepHeight = 3f;
-
-    /// <summary>How far apart two heights may lie and still count as the same, in metres.</summary>
-    public const float HeightTolerance = 1e-3f;
 
     // Clear height -> size. A new size is one more line here.
     private static readonly (float ClearHeight, WallNicheSize Size)[] Sizes =
@@ -118,18 +115,7 @@ public static class WallNicheShape
     /// The size of niche for a cell of <paramref name="clearHeight"/> metres between floor and ceiling, or null if none
     /// is built for it - then no niche stands there.
     /// </summary>
-    public static WallNicheSize? SizeFor(float clearHeight)
-    {
-        foreach (var (height, size) in Sizes)
-        {
-            if (MathF.Abs(height - clearHeight) <= HeightTolerance)
-            {
-                return size;
-            }
-        }
-
-        return null;
-    }
+    public static WallNicheSize? SizeFor(float clearHeight) => WallDecor.SizeFor(Sizes, clearHeight);
 
     /// <summary>
     /// Where a niche stands against the <paramref name="wall"/> side of the cell (<paramref name="x"/>,
@@ -146,7 +132,7 @@ public static class WallNicheShape
     public static (Vector3 Position, Vector3 Facing, WallNicheSize Size) Place(Level level, int x, int z, RoomSide wall)
     {
         ArgumentNullException.ThrowIfNull(level);
-        var (facing, along) = Axes(wall);
+        var (facing, along) = WallDecor.Axes(wall);
         var cell = level[x, z];
         if (cell.IsSolid)
         {
@@ -164,7 +150,7 @@ public static class WallNicheShape
         {
             var (nx, nz) = (x + (side * (int)along.X), z + (side * (int)along.Z));
             var next = level[nx, nz];
-            if (next.IsSolid || MathF.Abs(next.FloorHeight - cell.FloorHeight) > HeightTolerance
+            if (next.IsSolid || MathF.Abs(next.FloorHeight - cell.FloorHeight) > WallDecor.HeightTolerance
                 || !WallBehind(level, nx, nz, facing))
             {
                 throw new ArgumentException(
@@ -173,18 +159,8 @@ public static class WallNicheShape
             }
         }
 
-        return (level.CellCenter(x, z) - (facing * (Level.CellSize / 2f)), facing, size);
+        return (WallDecor.Foot(level, x, z, facing), facing, size);
     }
-
-    // The direction the niche looks (away from the wall into the cell) and the direction along the wall.
-    private static (Vector3 Facing, Vector3 Along) Axes(RoomSide wall) => wall switch
-    {
-        RoomSide.North => (Vector3.UnitZ, Vector3.UnitX),
-        RoomSide.South => (-Vector3.UnitZ, Vector3.UnitX),
-        RoomSide.West => (Vector3.UnitX, Vector3.UnitZ),
-        RoomSide.East => (-Vector3.UnitX, Vector3.UnitZ),
-        _ => throw new ArgumentOutOfRangeException(nameof(wall), wall, null),
-    };
 
     private static bool WallBehind(Level level, int x, int z, Vector3 facing) =>
         level[x - (int)facing.X, z - (int)facing.Z].IsSolid;
@@ -194,7 +170,7 @@ public static class WallNicheShape
     {
         foreach (var side in (ReadOnlySpan<RoomSide>)[RoomSide.North, RoomSide.South, RoomSide.West, RoomSide.East])
         {
-            if (Vector3.Distance(Axes(side).Facing, facing) < HeightTolerance)
+            if (Vector3.Distance(WallDecor.Axes(side).Facing, facing) < WallDecor.HeightTolerance)
             {
                 return side;
             }

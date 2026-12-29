@@ -83,7 +83,7 @@ public sealed partial class GameWorld
             _hurled.Add((enemy, attacker, weapon));
         }
 
-        enemy.Stagger.Start(Balance.Stagger.Of(WeightClasses.Of(enemy)), SlideTicks(enemy, weapon));
+        enemy.Stagger.Start(Balance.Stagger.Of(WeightClasses.Of(enemy)), SlideTicks(enemy, weapon), enemy.Body.Position - attacker.Position);
     }
 
     /// <summary>
