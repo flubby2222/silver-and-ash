@@ -322,6 +322,57 @@ public class CrossbowSkeletonSoundTests
         Assert.All(files.Zip(files.Skip(1)), pair => Assert.NotEqual(pair.First, pair.Second));   // never the same twice
     }
 
+    // Cornered, it turns to flee again and again (issue #1559, test of PR #1776): it is heard at most every two seconds.
+    [Theory]
+    [InlineData(119, false)]
+    [InlineData(120, true)]
+    public void A_flight_soon_after_the_last_one_is_not_heard(int after, bool heard)
+    {
+        var hall = OneSkeleton();
+        hall.RunUntil(() => hall.Skeleton().State == CrossbowSkeletonState.Ready);
+        var first = Frighten(hall);
+        LetGo(hall);
+        var second = Frighten(hall);
+        LetGo(hall);
+        Assert.InRange(second - first, 1, 119);
+        Assert.Equal([first], hall.TicksStarted(Flee));
+
+        hall.Run(PlayerInput.None, first + after - 1 - hall.Tick);
+        var third = Frighten(hall);
+
+        Assert.Equal(first + after, third);
+        Assert.Equal([first, second, third], hall.TicksOf<CrossbowSkeletonTurnedToFlee>());   // it flees as ever
+        Assert.Equal(heard ? [first, third] : [first], hall.TicksStarted(Flee));
+    }
+
+    [Fact]
+    public void Each_skeleton_waits_only_for_itself()
+    {
+        var hall = new Hall([(4, 12), (12, 12)]);
+        hall.RunUntil(() => hall.World.CrossbowSkeletons.All(skeleton => skeleton.State == CrossbowSkeletonState.Ready));
+
+        var first = Frighten(hall, 0);
+        var second = Frighten(hall, 1);
+
+        Assert.InRange(second - first, 1, 119);
+        Assert.Equal([first, second], hall.TicksStarted(Flee));
+    }
+
+    // The player stands right before the skeleton until it turns to flee; the tick in which it does.
+    private static int Frighten(Hall hall, int index = 0)
+    {
+        hall.World.Player.PlaceAt(hall.Skeleton(index).Position - new Vector3(0f, 0f, 3f));
+        hall.RunUntilEvent<CrossbowSkeletonTurnedToFlee>();
+        return hall.TicksOf<CrossbowSkeletonTurnedToFlee>()[^1];
+    }
+
+    // The player is far off again until the skeleton has stopped running.
+    private static void LetGo(Hall hall)
+    {
+        hall.World.Player.PlaceAt(new Vector3(hall.Skeleton().Position.X, 0f, 3f));
+        hall.RunUntil(() => hall.Skeleton().State is not (CrossbowSkeletonState.Evading or CrossbowSkeletonState.Cornered));
+    }
+
     [Theory]
     [InlineData(WeaponKind.SilverBlade)]
     [InlineData(WeaponKind.HuntersAxe)]

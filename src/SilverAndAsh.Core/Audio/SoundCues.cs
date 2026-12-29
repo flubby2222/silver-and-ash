@@ -548,6 +548,12 @@ public static class SoundBoard
     public static ImmutableArray<SoundKind> OwnHitKinds =>
         [SoundKind.BatHurt, SoundKind.GormHurt, SoundKind.GormHeadHurt];
 
+    /// <summary>
+    /// The seconds that must at least pass between two flights heard from one crossbow skeleton (issue #1559): cornered, it
+    /// turns to flee again and again. Only the sound waits, the skeleton runs as ever. Provisional until it is listened to.
+    /// </summary>
+    public const float CrossbowSkeletonFleeGap = 2f;
+
     /// <summary>The seconds that must at least pass between two sounds of <paramref name="kind"/> (0: no limit).</summary>
     public static float MinimumGap(SoundKind kind) => kind == SoundKind.BatFlap ? BatFlapMinimumGap : 0f;
 
@@ -1159,6 +1165,8 @@ public static class SoundBoard
 /// <item>A wing beat plays only near the listener (<see cref="SoundBoard.IsInEarshot"/>) and not sooner than
 /// <see cref="SoundBoard.MinimumGap"/> after the last one, from whichever bat (issue #297). For that it counts the
 /// ticks: call it once per tick.</item>
+/// <item>A crossbow skeleton turning to flee is heard not sooner than <see cref="SoundBoard.CrossbowSkeletonFleeGap"/>
+/// after it was last heard doing so; another skeleton has a wait of its own.</item>
 /// </list>
 /// <para>
 /// The random choice has its own generator, started from the world's seed: the world's own random numbers (spread,
@@ -1192,6 +1200,9 @@ public sealed class SoundCues
     // one starts it anew. Stopped when the last of them breaks off; left to ring out when its ring goes out.
     private SoundCue? _ringWarning;
     private readonly HashSet<int> _ringWarners = [];
+
+    // The tick each crossbow skeleton was last heard turning to flee (SoundBoard.CrossbowSkeletonFleeGap).
+    private readonly Dictionary<int, long> _fledTick = [];
 
     // The crossbow skeletons that span (issue #1559): each sound stands for its own, and ends with them.
     private readonly CrossbowSkeletonSpanning _spanning = new();
@@ -1339,7 +1350,7 @@ public sealed class SoundCues
             }
 
             var mix = mixFor(gameEvent);
-            if (mix.Volume <= 0f || _spanning.Begins(gameEvent, mix))
+            if (mix.Volume <= 0f || FledTooSoon(gameEvent) || _spanning.Begins(gameEvent, mix))
             {
                 continue;
             }
@@ -1720,6 +1731,23 @@ public sealed class SoundCues
     }
 
     /// <summary>True if <paramref name="kind"/> played less than its <see cref="SoundBoard.MinimumGap"/> ago.</summary>
+    private bool FledTooSoon(GameEvent gameEvent)
+    {
+        if (gameEvent is not CrossbowSkeletonTurnedToFlee fled)
+        {
+            return false;
+        }
+
+        if (_fledTick.TryGetValue(fled.SkeletonId, out var last)
+            && _tick - last < SimulationClock.SecondsToTicks(SoundBoard.CrossbowSkeletonFleeGap))
+        {
+            return true;
+        }
+
+        _fledTick[fled.SkeletonId] = _tick;   // heard now: the next wait counts from here
+        return false;
+    }
+
     private bool TooSoon(SoundKind kind)
     {
         var gap = SoundBoard.MinimumGap(kind);
