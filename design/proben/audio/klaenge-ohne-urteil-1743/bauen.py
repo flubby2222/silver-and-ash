@@ -189,9 +189,8 @@ def main():
             musik = Path(ordner) / f"musik{nr:02d}.wav"
             schreibe(musik, (bossmusik if gorm else katakomben).stueck(dauer + 1.4))
             laenge = math.ceil((mit + dauer + 1.5) * 30) / 30
-            womit = "Bossmusik" if gorm else "Katakomben-Musik"
             abschnitte.append({
-                "titel": f"{nr}   {name}", "unter": f"{wann}  |  erst allein, dann mit {womit}", "farbe": farbe,
+                "titel": f"{nr}   {name}", "unter": wann, "farbe": farbe,
                 "laenge": laenge,
                 "klaenge": [{"t": 0.4, "datei": str(folge), "pegel": 1.0, "name": f"{nr}  {name}  -  allein"},
                             {"t": mit, "datei": str(musik), "pegel": 1.0},
@@ -202,7 +201,7 @@ def main():
             lauteste, _, spitze = spielmix.momentan(folge)
             zeilen.append((nr, name, film, folge.name, sorted({d for _, d in einsaetze}), lauteste, spitze))
         plan = Path(ordner) / f"{film}.json"
-        plan.write_text(json.dumps({"fuss": f"Issue #1743  -  {titel}  -  Pegel wie im Spiel, Regler auf 100 %",
+        plan.write_text(json.dumps({"fuss": f"Issue #1743  -  {titel}  -  erst allein, dann mit Musik  -  Pegel wie im Spiel, Regler 100 %",
                                     "abschnitte": abschnitte}, ensure_ascii=False), encoding="utf-8")
         aus = io.StringIO()
         with contextlib.redirect_stdout(aus):
