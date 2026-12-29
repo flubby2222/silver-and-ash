@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using SilverAndAsh.BotRun;
+using SilverAndAsh.Core;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.World;
 
@@ -130,6 +131,48 @@ public class HuntTests
 
         Assert.NotNull(outcome.HitAt);
         Assert.True(!walking || outcome.HitAt >= HuntMode.Stroll);
+    }
+
+    // Issue #1775: a tick does not read the mouse, so the bot turns the view before it, as the game does. A quarter turn to
+    // the right takes the player from +Z towards -X.
+    [Fact]
+    public void ThePlayerTurnsAsItsInputSays_AndWalksWhereHeLooks()
+    {
+        var level = LevelParser.Parse("#########\n#.......#\n#.......#\n#.......#\n#...P...#\n#.......#\n#.......#\n#.......#\n#########");
+        var world = new GameWorld(level, balance: Play.Balance);
+        var play = new Play(world, new Report(), "test");
+        var start = world.Player.Position;
+        var yaw = world.Player.View.YawRadians;
+        var quarter = new Vector2(MathF.PI / 2f / ControlSettings.MouseSensitivity, 0f);
+
+        play.Tick(Play.Forward with { Look = quarter });
+        play.Ticks(30, Play.Forward);
+
+        Assert.Equal(yaw - (MathF.PI / 2f), world.Player.View.YawRadians, 3);
+        Assert.True(world.Player.Position.X < start.X - 1f, $"he walked to {world.Player.Position}");
+        Assert.Equal(start.Z, world.Player.Position.Z, 2);
+    }
+
+    // Issue #1775: the walk of "hunt" turns, so every walk seed goes another way. The ghoul is shut into the corner: nobody
+    // gets in the player's way, and where he is at the end is where his walk led him.
+    [Fact]
+    public void TheWalkOfAHuntTurns_AnotherWayForEveryWalkSeed()
+    {
+        var level = LevelParser.Parse(string.Join('\n', Enumerable.Range(0, 19).Select(z => string.Concat(Enumerable.Range(0, 19).Select(x =>
+            x is 0 or 18 || z is 0 or 18 ? '#' : (x, z) switch { (9, 9) => 'P', (2, 1) or (1, 2) or (2, 2) => '#', _ => '.' })))));
+        var start = new HuntMode.Start(level.CellCenter(9, 9), level.CellCenter(1, 1), true, 0);
+        Vector3 Walked(int walkSeed)
+        {
+            var world = new GameWorld(level.WithEnemies([(1, 1)], []), balance: Play.Balance);
+            HuntMode.Chase(world, start with { WalkSeed = walkSeed }, new Report(), "test");
+            return world.Player.Position;
+        }
+
+        var ends = Enumerable.Range(1, 4).Select(Walked).ToList();
+
+        Assert.Equal(ends.Count, ends.Distinct().Count());
+        Assert.All(ends, end => Assert.True(MathF.Abs(end.X - start.Player.X) > 0.1f, $"he walked straight ahead to {end}"));
+        Assert.Equal(ends[0], Walked(1));
     }
 
     // Issue #1403: one that waited for its turn beside a teleporter went where the frame hid the player, stepped back and

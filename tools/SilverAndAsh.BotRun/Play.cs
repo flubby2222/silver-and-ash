@@ -10,7 +10,8 @@ using SilverAndAsh.Core.World;
 namespace SilverAndAsh.BotRun;
 
 /// <summary>
-/// One world played by the bot, tick by tick, exactly as the game does it (<see cref="GameWorld.Tick"/> with an input).
+/// One world played by the bot, tick by tick, exactly as the game does it (<see cref="GameWorld.Look"/>, then
+/// <see cref="GameWorld.Tick"/> with the same input).
 /// After every tick it checks what must always hold: nobody stands inside a blocking door, a solid cell or the stone of
 /// a boss portal.
 /// </summary>
@@ -84,6 +85,8 @@ internal sealed class Play(GameWorld world, Report report, string context)
 
     public void Tick(PlayerInput input)
     {
+        // A tick does not read the mouse: as in the game, the view turns before it (issues #1728, #1775).
+        world.Look(world.Player, input);
         world.Tick(input);
         Events.AddRange(world.Events);
         CheckInvariants();
