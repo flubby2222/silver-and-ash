@@ -4,6 +4,9 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\test-aenderungen.ps1 -Base origin/main [-Head <branch>]
 # Compares the merge base of -Base and -Head with -Head (like the three-dot diff of a pull request).
 # Output: file, test, before, after. Exit code 0 always; nothing printed (except one line) means no change.
+# A check in a helper method is listed under the helper method, not under the test before it, and a literal
+# declaration (var i = 0;) is not listed as a change if it still stands unchanged in its method and no check
+# that uses its name has gone there (issue #1769).
 # Keep this file ASCII-only: Windows PowerShell 5.1 reads scripts without BOM as ANSI.
 param(
     [string]$Base = 'origin/main',
@@ -14,23 +17,9 @@ param(
 $ErrorActionPreference = 'Stop'
 if (-not $Repo) { $Repo = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path) }
 . (Join-Path $Repo '.claude/hooks/test-waechter.lib.ps1')
+. (Join-Path $PSScriptRoot 'test-aenderungen.lib.ps1')
 
 function Git-Text([string[]]$gitArgs) { return ((& git -C $Repo @gitArgs 2>$null) -join "`n") }
-
-# Splits a test file into [Fact]/[Theory] segments: name -> text. Text before the first test (helper
-# methods, constants) is its own segment, so a check removed there is seen too.
-function Get-TestSegments([string]$text) {
-    $segments = @{}
-    $starts = [regex]::Matches($text, '\[(Fact|Theory)\b')
-    if ($starts.Count -gt 0 -and $starts[0].Index -gt 0) { $segments['(vor dem ersten Test)'] = $text.Substring(0, $starts[0].Index) }
-    for ($i = 0; $i -lt $starts.Count; $i++) {
-        $end = if ($i + 1 -lt $starts.Count) { $starts[$i + 1].Index } else { $text.Length }
-        $body = $text.Substring($starts[$i].Index, $end - $starts[$i].Index)
-        $m = [regex]::Match($body, '\b(?:void|Task)\s+(\w+)\s*\(')
-        if ($m.Success) { $segments[$m.Groups[1].Value] = $body }
-    }
-    return $segments
-}
 
 $mergeBase = (Git-Text @('merge-base', $Base, $Head)).Trim()
 if (-not $mergeBase) { Write-Error "no merge base for $Base and $Head"; exit 1 }
@@ -55,20 +44,22 @@ foreach ($e in $entries) {
     # Whole-file comparison with multisets (like the hook): a check present twice and removed once counts.
     $fileDiff = Compare-CheckLists @(Get-CheckStatements $before) @(Get-CheckStatements $after)
     if ($fileDiff.Removed.Count -eq 0) { continue }
-    $suspiciousFiles++
-    $left = New-Object System.Collections.Generic.List[string]
-    foreach ($r in $fileDiff.Removed) { $left.Add($r) }
     $segBefore = Get-TestSegments $before
     $segAfter = Get-TestSegments $after
+    $left = New-Object System.Collections.Generic.List[string]
+    foreach ($r in @(Select-RealChange $fileDiff.Removed $segBefore $segAfter)) { $left.Add($r) }
+    if ($left.Count -eq 0) { continue }
+    $suspiciousFiles++
     foreach ($name in ($segBefore.Keys | Sort-Object)) {
         $cb = @(Get-CheckStatements $segBefore[$name])
         $ca = if ($segAfter.ContainsKey($name)) { @(Get-CheckStatements $segAfter[$name]) } else { @() }
         $seg = Compare-CheckLists $cb $ca
-        if ($seg.Removed.Count -eq 0) { continue }
+        $gone = @(Select-RealChange $seg.Removed $segBefore $segAfter)
+        if ($gone.Count -eq 0) { continue }
         $reported++
         Write-Output "Datei: $label"
         Write-Output "Test:  $name"
-        foreach ($g in $seg.Removed) { Write-Output "  vorher:  $g"; [void]$left.Remove($g) }
+        foreach ($g in $gone) { Write-Output "  vorher:  $g"; [void]$left.Remove($g) }
         if ($seg.Added.Count -eq 0) { Write-Output '  nachher: (entfernt)' }
         foreach ($n in $seg.Added) { Write-Output "  nachher: $n" }
     }

@@ -12,14 +12,22 @@ check: every method that both sides can name unambiguously must agree.
 
 Writes a short Markdown report (default: docs/qualitaet/crap-<date>.md) and
 compares it with the newest earlier report in that folder. All intermediate
-files go to a temporary folder outside the repository, which is deleted
-afterwards (unless --keep).
+files go to a work folder in tmp/t of this working folder (issue #1563), which
+is deleted afterwards (unless --keep) - also after an error, Ctrl+C, Ctrl+Break
+or SIGTERM. A process that is killed hard cannot clean up: the folder
+silverash-crap-* then stays in tmp/t.
 
 Usage (from anywhere inside the repository):
 
     python tools/crap-report.py
     python tools/crap-report.py --out docs/qualitaet/crap-2026-11-18.md
     python tools/crap-report.py --coverage <coverage.cobertura.xml>   # skip the test run
+    python tools/crap-report.py --method GameWorld.Tick               # one method only, no report
+
+--method prints the score of every method with this name, also below the data
+threshold, and writes no report. The name is the method ("Tick"), with its class
+("GameWorld.Tick") or with the namespace; lambdas and local functions inside the
+method come with it. Together with --coverage it takes a second.
 
 The score is a map, not a gate: the script never fails because of a score.
 """
@@ -33,9 +41,11 @@ import datetime as dt
 import json
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import xml.etree.ElementTree as ET
 from collections import defaultdict
 from dataclasses import dataclass
@@ -463,6 +473,70 @@ def write_report(out: Path, date: str, commit: str, ver: dict, methods: list[Met
     return data
 
 
+# ---------------------------------------------------------------- one method
+
+
+def find_methods(methods: list[Method], query: str) -> list[Method]:
+    """Every method the query names: "Tick", "GameWorld.Tick" or the full key, with its lambdas and local functions."""
+    def named(m: Method) -> bool:
+        outer = m.name.split(" \u203a ")[0].removesuffix(" (Iterator)")
+        fulls = (f"{m.namespace}.{m.cls}.{name}" for name in (m.name, m.label, outer))
+        return any(full == query or full.endswith("." + query) for full in fulls)
+
+    return sorted((m for m in methods if named(m)), key=lambda m: (-m.crap, m.key))
+
+
+def print_method(methods: list[Method], query: str) -> None:
+    found = find_methods(methods, query)
+    if not found:
+        part = query.rsplit(".", 1)[-1].lower()
+        near = sorted({f"{m.cls}.{m.label}" for m in methods if part in f"{m.cls}.{m.name}".lower()})[:10]
+        raise SystemExit(f"--method: no method '{query}' in the coverage file."
+                         + (" Close names:\n  " + "\n  ".join(near) if near else ""))
+    for m in found:
+        print(f"{m.key}: CRAP {de(m.crap)} (branches {de(m.crap_branches)}), complexity {m.complexity}, "
+              f"lines {pct(m.line_rate)}, branches {pct(m.branch_rate)}")
+
+
+# ---------------------------------------------------------------- work folder
+
+
+def interrupt(number, _frame) -> None:
+    """A signal ends the script like an error does, so that the work folder is removed on the way out."""
+    raise SystemExit(128 + number)
+
+
+def catch_signals() -> None:
+    # Ctrl+C raises KeyboardInterrupt by itself. SIGBREAK is Ctrl+Break on Windows, SIGHUP a closed terminal elsewhere.
+    for name in ("SIGTERM", "SIGBREAK", "SIGHUP"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), interrupt)
+
+
+def remove_work(work: Path) -> None:
+    # After an abort the test processes may still be ending and hold files: try for a few seconds, then say so.
+    for _ in range(5):
+        shutil.rmtree(work, ignore_errors=True)
+        if not work.exists():
+            return
+        time.sleep(1)
+    print(f"Could not remove the work folder, remove it by hand: {work}", file=sys.stderr)
+
+
+def run_tests(root: Path, work: Path) -> Path:
+    """Runs the Core tests with coverage and returns the Cobertura file."""
+    print("Running Core tests with coverage (takes about 50 minutes) ...", flush=True)
+    settings = [f"DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.{k}={v}"
+                for k, v in COVERLET_SETTINGS.items()]
+    run(["dotnet", "test", TEST_PROJECT, "-c", "Debug", "--nologo", "-v", "q",
+         "--collect", "XPlat Code Coverage", "--results-directory", str(work / "tests"), "--", *settings],
+        root, quiet=True)
+    found = list((work / "tests").rglob("coverage.cobertura.xml"))
+    if len(found) != 1:
+        raise SystemExit(f"Expected one coverage file, found {len(found)}")
+    return found[0]
+
+
 # ---------------------------------------------------------------- main
 
 
@@ -501,36 +575,34 @@ def main() -> int:
     parser.add_argument("--no-check", action="store_true",
                         help="skip the ReportGenerator cross check (used by the script's own test)")
     parser.add_argument("--keep", action="store_true", help="keep the temporary folder and print its path")
+    parser.add_argument("--method", help="print the score of one method (name, Class.name or full name), also below "
+                                         "the data threshold; writes no report")
     args = parser.parse_args()
+    if args.method and (args.out or args.date):
+        raise SystemExit("--method only prints and writes no report: leave out --out and --date.")
 
     root = repo_root()
     date = check_date(args.date) if args.date else dt.date.today().isoformat()
     out = Path(args.out).resolve() if args.out else root / REPORT_DIR / f"crap-{date}.md"
-    check_out(out)
+    if not args.method:
+        check_out(out)
     if args.coverage and not Path(args.coverage).is_file():
         raise SystemExit(f"--coverage: file not found: {Path(args.coverage).name}")
-    if not args.no_check and not (root / "dotnet-tools.json").is_file():
+    cross = not args.no_check and not args.method
+    if cross and not (root / "dotnet-tools.json").is_file():
         raise SystemExit("dotnet-tools.json is missing. " + TOOL_HINT)
+    catch_signals()
     work = Path(tempfile.mkdtemp(prefix="silverash-crap-"))
     try:
-        if not args.no_check:
+        if cross:
             run(["dotnet", "tool", "restore"], root, quiet=True, hint=TOOL_HINT)
-        if args.coverage:
-            coverage = Path(args.coverage).resolve()
-        else:
-            print("Running Core tests with coverage (takes about 50 minutes) ...", flush=True)
-            settings = [f"DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.{k}={v}"
-                        for k, v in COVERLET_SETTINGS.items()]
-            run(["dotnet", "test", TEST_PROJECT, "-c", "Debug", "--nologo", "-v", "q",
-                 "--collect", "XPlat Code Coverage", "--results-directory", str(work / "tests"), "--", *settings],
-                root, quiet=True)
-            found = list((work / "tests").rglob("coverage.cobertura.xml"))
-            if len(found) != 1:
-                raise SystemExit(f"Expected one coverage file, found {len(found)}")
-            coverage = found[0]
+        coverage = Path(args.coverage).resolve() if args.coverage else run_tests(root, work)
         methods, excluded, totals = read_cobertura(coverage)
+        if args.method:
+            print_method(methods, args.method)
+            return 0
         check = None
-        if not args.no_check:
+        if cross:
             run(["dotnet", "tool", "run", "reportgenerator", f"-reports:{coverage}", f"-targetdir:{work / 'rg'}",
                  "-reporttypes:Xml", "-verbosity:Warning"], root, quiet=True, hint=TOOL_HINT)
             check = cross_check(methods, read_reportgenerator(work / "rg"))
@@ -545,7 +617,7 @@ def main() -> int:
         if args.keep:
             print(f"Kept: {work}")
         else:
-            shutil.rmtree(work, ignore_errors=True)
+            remove_work(work)
     return 0
 
 

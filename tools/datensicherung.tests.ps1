@@ -114,9 +114,11 @@ if ($j -match 'rulesets/7') { '{"id":7,"rules":[]}'; exit 0 }
 if ($j -match 'rulesets') { '[{"id":7,"name":"x"}]'; exit 0 }
 if ($j -match 'items\(') {
     $t = 3; if ($mode -eq 'board') { $t = 4 }
+    # A card was added between the two pages: the second page reports one more.
+    $t2 = $t; if ($mode -eq 'board-waechst') { $t2 = 4 }
     $ft = 1; if ($mode -eq 'felder-abgeschnitten') { $ft = 30 }
     $c = '{"id":"c","fieldValues":{"totalCount":' + $ft + ',"nodes":[{}]}}'
-    '[{"data":{"user":{"projectV2":{"items":{"totalCount":' + $t + ',"nodes":[' + $c + ',' + $c + ']}}}}},{"data":{"user":{"projectV2":{"items":{"totalCount":' + $t + ',"nodes":[' + $c + ']}}}}}]'
+    '[{"data":{"user":{"projectV2":{"items":{"totalCount":' + $t + ',"nodes":[' + $c + ',' + $c + ']}}}}},{"data":{"user":{"projectV2":{"items":{"totalCount":' + $t2 + ',"nodes":[' + $c + ']}}}}}]'
     exit 0
 }
 if ($j -match 'reviews\(') {
@@ -124,18 +126,41 @@ if ($j -match 'reviews\(') {
     $p2 = '{"number":2,"reviews":{"totalCount":' + $rt + ',"nodes":[{}]}}'
     $p4 = '{"number":4,"reviews":{"totalCount":1,"nodes":[{}]}}'
     $seiten = '{"data":{"repository":{"pullRequests":{"nodes":[' + $p2 + ']}}}}'
+    if ($mode -eq 'tausch-reviews') { $p4 = $p4.Replace('"number":4', '"number":6') }
     if ($mode -ne 'reviews') { $seiten += ',{"data":{"repository":{"pullRequests":{"nodes":[' + $p4 + ']}}}}' }
     '[' + $seiten + ']'
     exit 0
 }
 if ($j -match 'fields\(') { '{"data":{"user":{"projectV2":{"title":"b"}}}}'; exit 0 }
-if ($j -match 'issues\{totalCount\}') { $n = 2; if ($mode -eq 'zaehlung') { $n = 5 }; '{"data":{"repository":{"issues":{"totalCount":' + $n + '},"pullRequests":{"totalCount":2}}}}'; exit 0 }
+if ($j -match 'issues\(first:1') {
+    # The first call is the count before the lists, the second the one after them.
+    $merker = Join-Path $PSScriptRoot 'zaehlung-gerufen'
+    $erster = -not (Test-Path -LiteralPath $merker)
+    if ($erster) { Set-Content -LiteralPath $merker -Value 'x' }
+    $n = 2; if ($mode -eq 'zaehlung') { $n = 5 }
+    $pr = 2
+    if ($mode -eq 'waechst-ende' -and -not $erster) { $n = 3; $pr = 3 }
+    if ($mode -eq 'waechst-mitte' -and -not $erster) { $pr = 3 }
+    if ($mode -eq 'verlust') { $pr = 3; if (-not $erster) { $pr = 4 } }
+    # One is lost and one is created: the totals alone would agree.
+    if ($mode -like 'tausch-*' -and -not $erster) { if ($mode -eq 'tausch-issues') { $n = 3 } else { $pr = 3 } }
+    # Before the download the newest issue is #3 and the newest pull request #4.
+    $mi = 3; $mp = 4; if (-not $erster) { $mi = 7; $mp = 6 }
+    '{"data":{"repository":{"issues":{"totalCount":' + $n + ',"nodes":[{"number":' + $mi + '}]},"pullRequests":{"totalCount":' + $pr + ',"nodes":[{"number":' + $mp + '}]}}}}'
+    exit 0
+}
 if ($j -match 'issues/comments') { '[[{"id":1}],[{"id":2}]]'; exit 0 }
+if ($j -match '/(issues|pulls)\?' -and $j -notmatch 'sort=created&direction=asc') { [Console]::Error.WriteLine('list not sorted oldest first'); exit 1 }
 if ($j -match '/issues\?') {
+    # The same issue on two pages, another one missing: counted entries agree, numbers do not.
+    if ($mode -eq 'doppelt') { '[[{"number":1},{"number":2,"pull_request":{}}],[{"number":1},{"number":4,"pull_request":{}}]]'; exit 0 }
+    # Issue #3 gone and #5 new, or pull request #4 gone and #6 new.
+    if ($mode -eq 'tausch-issues') { '[[{"number":1},{"number":2,"pull_request":{}}],[{"number":5},{"number":4,"pull_request":{}}]]'; exit 0 }
+    if ($mode -eq 'tausch-issue-prs') { '[[{"number":1},{"number":2,"pull_request":{}}],[{"number":3},{"number":6,"pull_request":{}}]]'; exit 0 }
     if ($mode -eq 'issueliste') { '[[{"number":1},{"number":2,"pull_request":{}}],[{"number":3}]]' } else { '[[{"number":1},{"number":2,"pull_request":{}}],[{"number":3},{"number":4,"pull_request":{}}]]' }
     exit 0
 }
-if ($j -match '/pulls\?') { if ($mode -eq 'pulls') { '[[{"number":2}]]' } else { '[[{"number":2}],[{"number":4}]]' }; exit 0 }
+if ($j -match '/pulls\?') { if ($mode -eq 'tausch-pulls') { '[[{"number":2}],[{"number":6}]]' } elseif ($mode -eq 'pulls') { '[[{"number":2}]]' } elseif ($mode -eq 'waechst-mitte') { '[[{"number":2}],[{"number":4},{"number":6}]]' } else { '[[{"number":2}],[{"number":4}]]' }; exit 0 }
 '[[]]'
 '@
     Set-Content -LiteralPath (Join-Path $fake 'gh.cmd') -Value ('@echo off' + "`r`n" + 'powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0fake-gh.ps1" %*')
@@ -154,6 +179,7 @@ if ($j -match '/pulls\?') { if ($mode -eq 'pulls') { '[[{"number":2}]]' } else {
     function Alle-Text([string]$ordner) { (@(Get-ChildItem -LiteralPath $ordner -Recurse -File -Force | ForEach-Object { [IO.File]::ReadAllText($_.FullName) }) -join "`n") }
 
     $env:FAKE_GH_MODE = 'ok'
+    $merker = Join-Path $fake 'zaehlung-gerufen'
     $r = Run-Backup -Voll ($voll + @('-Ziel', $ziel, '-Datum', '2026-02-01'))
     $d1 = Join-Path $ziel '2026-02-01'
     Check 'full run: exit 0, ok line names GitHub counts' ($r.Code -eq 0 -and $r.Text -match 'Sicherung ok: .*GitHub 2 Issues, 2 PRs, 3 Board-Karten')
@@ -685,12 +711,24 @@ if ($fs) { $fs.Close() }
     Check 'branch protection answers 403 (not 404): exit 1, not swallowed' ($r.Code -eq 1 -and $r.Text -match 'Teil GitHub GESCHEITERT: gh api .*403')
     # Every count has its own case: only that number is wrong, all others agree.
     $n = 10
-    foreach ($m in 'zaehlung', 'pulls', 'issueliste', 'reviews', 'board') {
+    foreach ($m in 'zaehlung', 'pulls', 'issueliste', 'reviews', 'board', 'doppelt', 'verlust', 'tausch-issues', 'tausch-pulls', 'tausch-issue-prs', 'tausch-reviews') {
         $env:FAKE_GH_MODE = $m
+        Remove-Item -LiteralPath $merker -ErrorAction SilentlyContinue
         $r = Run-Backup -Voll ($voll + @('-Ziel', $ziel, '-Datum', "2026-04-$n", '-OhnePersoenlich'))
         Check "count differs ($m): exit 1, Zaehlung stimmt nicht, counts file is written" ($r.Code -eq 1 -and $r.Text -match 'Zaehlung stimmt nicht' -and (Test-Path (Join-Path $ziel "2026-04-$n\GitHub\zaehlung.txt")))
         $n++
     }
+    # Issue #1769: an issue, a pull request or a card created while the backup runs is no error.
+    $n = 30
+    foreach ($m in 'waechst-ende', 'waechst-mitte', 'board-waechst') {
+        $env:FAKE_GH_MODE = $m
+        Remove-Item -LiteralPath $merker -ErrorAction SilentlyContinue
+        $r = Run-Backup -Voll ($voll + @('-Ziel', $ziel, '-Datum', "2026-04-$n", '-OhnePersoenlich'))
+        $z = Get-Content -LiteralPath (Join-Path $ziel "2026-04-$n\GitHub\zaehlung.txt") -Raw -ErrorAction SilentlyContinue
+        Check "created during the run ($m): exit 0, the counts file names both numbers" ($r.Code -eq 0 -and $z -match 'zu Beginn, \d+ am Ende')
+        $n = $n - 1
+    }
+    $n = 17
     foreach ($m in 'reviews-abgeschnitten', 'felder-abgeschnitten') {
         $env:FAKE_GH_MODE = $m
         $r = Run-Backup -Voll ($voll + @('-Ziel', $ziel, '-Datum', "2026-04-$n", '-OhnePersoenlich'))

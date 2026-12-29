@@ -5,6 +5,8 @@ Checklist points covered (docs/design/art-bible.md, "Pruefliste vor dem Einbau")
   A11 entry in assets/HERKUNFT.md               G1/G2/W1/D1/P1  triangle guide values per category
   G4/W2/D2/P2 texture size and colour count     G4  one texture per figure
 Guide values are guide values, not limits (verdict 2026-12-10): deviations are marked, the exit code stays 0.
+Where the art bible names no guide value (player figure, effects, triangles and colours of items) the row says
+"kein Richtwert"; that is a note, not a deviation. Only values and exceptions written in the art bible are used.
 
 Triangles are counted straight from the .glb (index count / 3 per primitive), no Blender needed. The count was checked
 against tools/models/dreiecke_zaehlen.py (Blender, GESAMT) on four models; the comparison is in the text of PR #1125.
@@ -16,7 +18,10 @@ Usage (from the repository root, plain Python 3):
 Without --out the table goes to stdout.
 
 Not measured: what the lists mark "von Hand" (A2-A4, A6-A10, A12-A14, G3, G5-G16, W4-W13, D3-D10, P3-P10) and the
-colour-share of a single texture (see textur_pruefen.py --alle).
+colour-share of a single texture (see textur_pruefen.py --alle). The texel density of props (rule 36) is not measured
+here either (texeldichte.py): the size of a prop texture is still compared with the reference size 64 x 64.
+
+Test script: tools/models/bestand_test.py
 """
 import os as _os, sys as _sys; _sys.path.append(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
 import arbeitsordner  # noqa: E402,F401  temporary files go to tmp/t of this worktree (#1563)
@@ -42,13 +47,18 @@ CATEGORIES = [
     (r"^(ghoul|ghoul_strong|bat|crossbow_skeleton_.*)$", "Gegner"),
     (r"^(gorm|crypt_warden_.*|warden_r6)$", "Boss"),
     (r"^hunter$", "ausgenommen (Jaeger)"),
-    (r"^shock_wave$", "keine Pruefliste (Effekt)"),
+    (r"^(shock_wave|flammen_.*)$", "keine Pruefliste (Effekt)"),
     (r"^(blade_whole|throwing_knife|club_drop|axe_drop|whip_drop|pistol_drop|crossbow_drop)$", "Drop"),
     (r"^chest(_.*)?$", "Drop (Kiste)"),
+    # Loot on the ground that is neither weapon nor chest (art bible, list "Drop", "Wert offen"; rule 36 c).
+    (r"^(item|munition|phiole|schluessel|silber)_.*$", "Drop (Gegenstand)"),
     (r"^(blade|blade_hand|blade_fist|blade_fist_hand|club|club_hand|hunters_axe|melee_fist|fist_sleeve|pistol|pistol_hand|old_pistol_hand|rifle|blunderbuss|throwing_hand|"
-     r"whip_.*|stake_crossbow_.*)$", "Waffe"),
+     r"whip_.*|stake_crossbow_.*|throwing_knife_hand)$", "Waffe"),
     (r"^(ceiling_arch_.*|column_.*|cracked_wall_.*|door_.*|portcullis.*|stairs_spiral_.*|teleporter_.*|wall_niche_.*|"
      r"wall_pillar_.*|well_of_sirius_.*)$", "Prop"),
+    # Requisites, wall, floor and room pieces (art bible, list "Prop").
+    (r"^(boden_.*|einsturz_.*|erde_.*|feuerschale|gebein|gewoelbe_.*|graeber_.*|kaempfer_.*|kerzengruppe|kugelkette|"
+     r"prop_.*|sarg|schalen_konsole|schlussstein(_.*)?|tonkrug|truemmer_.*|wall_tile_.*|wand_ketten_.*|weg_.*)$", "Prop"),
 ]
 
 # Triangle guide values per category: (low, high). Source: art bible, "Regeln fuer Modelle" and the checklists.
@@ -69,12 +79,24 @@ TEXTURE = {
     "Drop (Kiste)": ((64, 64), 16, 32),
     "Prop": ((64, 64), 16, 32),
 }
-# Documented exceptions in the art bible ("Regeln fuer Modelle"): file-name pattern -> (high, texture size or None, note)
+# Largest texture side of small pieces (rule 36 c: items and loot, reference size 64 x 64, at most 128 x 128).
+TEXTURE_MAX = {"Drop (Gegenstand)": 128}
+# Why a category has no (complete) guide value in the art bible; shown in the last column.
+NO_GUIDE = {
+    "ausgenommen (Jaeger)": "kein Richtwert (Jaeger)",
+    "keine Pruefliste (Effekt)": "kein Richtwert (Effekt)",
+    "Drop (Gegenstand)": "kein Richtwert (Dreiecke, Farben)",
+}
+# Documented exceptions and limits in the art bible ("Regeln fuer Modelle"):
+# file-name pattern -> (high or None = the art bible names no upper number, texture size or None, note)
 EXCEPTIONS = [
     (r"^column_(hit1|hit2)$", 500, None, "Ausnahme zerbrechende Saeule"),
     (r"^column_falling$", 600, None, "Ausnahme zerbrechende Saeule"),
     (r"^stairs_spiral_.*$", 1300, (256, 512), "Ausnahme Wendeltreppe"),
-    (r"^door_frame_(normal|locked)_.*$", 700, None, "Ausnahme Tuerrahmen (vorlaeufig)"),
+    (r"^well_of_sirius_(bereit|verbraucht)$", None, None, "Ausnahme Brunnen"),
+    (r"^teleporter_(locked|unlocked|in_use)$", None, None, "Ausnahme Teleporter Spiegelkreis"),
+    (r"^prop_(eimer|fass|kistenstapel|kuerbis|stuhl|tisch|urne)_broken$", 600, None, "Props Paket 1: zerbrochen bis 600"),
+    (r"^prop_kistenstapel$", 1200, None, "Props Paket 1: 400 je Kiste, drei Kisten"),
 ]
 # A5 (foreign colours) exceptions named in the art bible, row A5: pattern -> note. Foreign colours of these models
 # are noted, not marked. Palette rule 4: player figure, weapons, sleeves, enemies, chests; palette rule 7: door leaves;
@@ -90,7 +112,12 @@ PALETTE_EXCEPTIONS = [
 ]
 # Weapons and their loot are measured against the weapon palette (rule 10), not against the main palette; no exception.
 WEAPONS = (r"^(blade_fist|blade_whole|club|club_drop|hunters_axe|axe_drop|pistol|pistol_drop|rifle|blunderbuss|"
-           r"throwing_knife|whip_.*|stake_crossbow_.*|crossbow_drop)$")
+           r"throwing_knife|throwing_knife_hand|whip_.*|stake_crossbow_.*|crossbow_drop)$")
+# Loose furniture with its own palette (rule 9): the pieces of issue #1399, the only ones the art bible names.
+PROP_MODELS = r"^prop_(eimer|fass|kerzenstaender|kistenstapel|kuerbis|stuhl|tisch|urne)(_broken)?$"
+PROP_PALETTE = os.path.join(ROOT, "design", "proben", "grafik", "props-paket1-1399", "palette.json")
+# The dug secret room may use its own series "Erdraum" on top of the main palette (rule 12).
+EARTH_MODELS = r"^erde_.*$"
 # Models that are expected to have more than one texture (checklist G4 notes them as findings, not as rule).
 SHORT = {"Gegner": "Gegner", "Boss": "Boss"}
 
@@ -100,6 +127,24 @@ def category(name):
         if re.match(pattern, name):
             return cat
     return "unbekannt"
+
+
+def room_colours(path, room):
+    """Colours of one series under "raeume" in the palette file -> 'series step'."""
+    data = json.load(open(path, encoding="utf-8"))
+    return {tuple(f): "%s %d" % (r["name"], i)
+            for r in data.get("raeume", []) if r["name"] == room for i, f in enumerate(r["farben"])}
+
+
+def palettes_for(name, palettes):
+    """(palette, additional colours) a model is measured against; palettes: dict with the loaded palettes."""
+    if re.match(WEAPONS, name):
+        return palettes["waffen"], {}
+    if re.match(PROP_MODELS, name):
+        return palettes["prop"], {}
+    if re.match(EARTH_MODELS, name):
+        return {**palettes["haupt"], **palettes["erdraum"]}, palettes["zusatz"]
+    return palettes["haupt"], palettes["zusatz"]
 
 
 def read_glb(path):
@@ -159,12 +204,32 @@ def expand_braces(pattern):
 
 
 def herkunft_patterns(text):
-    """File patterns named as `models/...` in backticks of assets/HERKUNFT.md; {a,b} and * are expanded/kept."""
+    """File patterns named as `models/...` in backticks of assets/HERKUNFT.md; {a,b} and * are expanded/kept.
+
+    An enumeration continues the folder of its first entry: `models/prop_fass.glb`, `prop_kuerbis.glb` und `prop_urne`.
+    Only names separated from the entry by ",", "und" or "sowie" count. A name without extension means the .glb, but
+    only if the line names `.glb` (as in "(je `.glb` und `.png`)")."""
     result = []
     for line in text.splitlines():  # per line: code fences would otherwise shift the backtick pairing
-        for token in re.findall(r"`([^`]+)`", line):
+        with_glb = ".glb`" in line
+        listing = False  # inside an enumeration that started with models/
+        end = 0
+        for match in re.finditer(r"`([^`]+)`", line):
+            token = match.group(1)
+            between = line[end:match.start()]
+            end = match.end()
             if token.startswith("models/"):
-                result += expand_braces(token)
+                listing = True
+            elif listing and re.match(r"^\s*(,|und|sowie|,\s*(und|sowie))\s*$", between) and re.match(r"^[\w{},*.]+$", token):
+                token = "models/" + token
+            else:
+                listing = False
+                continue
+            for name in expand_braces(token):
+                if "." in name:
+                    result.append(name)
+                elif with_glb:
+                    result.append(name + ".glb")
     return result
 
 
@@ -187,18 +252,9 @@ def exception_for(name):
     return None
 
 
-def check_model(path, palette, zusatz, waffen, herkunft):
-    """One row: dict with the measured values and a list of deviations."""
-    name = os.path.splitext(os.path.basename(path))[0]
+def judge(name, tris, textures):
+    """(deviations, note) of the guide values for triangles and textures; textures: list of (w, h, colours, foreign)."""
     cat = category(name)
-    js, blob = read_glb(path)
-    tris = count_triangles(js, blob)
-    if re.match(WEAPONS, name):
-        palette, zusatz = waffen, {}
-    textures = [measure_texture(png, palette, zusatz) for _, png in embedded_pngs(js, blob)]
-    parts = check_closed.check(path)
-    open_edges = sum(p[2] for p in parts)
-    multi_edges = sum(p[3] for p in parts)
     dev = []
     exc = exception_for(name)
     note = ""
@@ -206,10 +262,10 @@ def check_model(path, palette, zusatz, waffen, herkunft):
         lo, hi = TRIS[cat]
         size_rule, cmin, cmax = TEXTURE[cat]
         if exc:
-            hi = max(hi, exc[0])
+            hi = None if exc[0] is None else max(hi, exc[0])
             size_rule = exc[1] or size_rule
             note = exc[2]
-        if tris > hi:
+        if hi is not None and tris > hi:
             dev.append("Dreiecke %d ueber %d" % (tris, hi))
         elif tris < lo:
             dev.append("Dreiecke %d unter %d" % (tris, lo))
@@ -226,12 +282,32 @@ def check_model(path, palette, zusatz, waffen, herkunft):
             dev.append("%d Texturen statt einer" % len(textures))
     elif cat == "unbekannt":
         dev.append("Kategorie unbekannt")
+    if cat in TEXTURE_MAX:
+        limit = TEXTURE_MAX[cat]
+        dev += ["Textur %dx%d ueber %dx%d" % (w, h, limit, limit) for w, h, _, _ in textures if max(w, h) > limit]
+    if cat in NO_GUIDE:
+        note = NO_GUIDE[cat]
     pal_note = palette_exception(name)
     if any(t[3] for t in textures):
         if pal_note:
             note = (note + "; " if note else "") + pal_note
         else:
             dev.append("fremde Farben")
+    return dev, note
+
+
+def check_model(path, palettes, herkunft):
+    """One row: dict with the measured values and a list of deviations."""
+    name = os.path.splitext(os.path.basename(path))[0]
+    cat = category(name)
+    js, blob = read_glb(path)
+    tris = count_triangles(js, blob)
+    palette, zusatz = palettes_for(name, palettes)
+    textures = [measure_texture(png, palette, zusatz) for _, png in embedded_pngs(js, blob)]
+    parts = check_closed.check(path)
+    open_edges = sum(p[2] for p in parts)
+    multi_edges = sum(p[3] for p in parts)
+    dev, note = judge(name, tris, textures)
     if open_edges:
         dev.append("%d offene Kanten" % open_edges)
     if not herkunft_has(herkunft, os.path.basename(path)):
@@ -263,6 +339,11 @@ def fmt_row(r):
         devtext or "-")
 
 
+def triangles_off(row, side):
+    """Does the row deviate in triangles to this side ("ueber" or "unter" the guide value)?"""
+    return any(d.startswith("Dreiecke ") and " %s " % side in d for d in row["dev"])
+
+
 def build_report(rows, date, models_dir):
     n_dev = sum(1 for r in rows if r["dev"])
     props = [r for r in rows if r["cat"] == "Prop"]
@@ -275,7 +356,9 @@ def build_report(rows, date, models_dir):
            "die Ausnahmen der Art Bible (Palettenregel 4 und 7, Regel 27) stehen als Vermerk, nicht als Abweichung.", "",
            "Spalten: Dreiecke (G1, G2, W1, D1, P1), Textur (G4, W2, D2, P2: Groesse, Zahl der Texturen, Farben je Textur), "
            "fremd = Farben ausserhalb der Hauptpalette (A5, mit der Zusatzreihe Haarbraun), bei Waffen und ihrer Beute "
-           "ausserhalb der Waffenpalette (`assets/palette/waffenpalette.json`, Regel 10), geschlossen (A1, "
+           "ausserhalb der Waffenpalette (`assets/palette/waffenpalette.json`, Regel 10), bei den Props aus Paket 1 "
+           "ausserhalb der Prop-Palette (Regel 9), bei `erde_*` ausserhalb von Hauptpalette und Reihe Erdraum (Regel 12), "
+           "geschlossen (A1, "
            "`check_closed.py`), HERKUNFT (A11: die Datei steht als `models/<datei>` in `assets/HERKUNFT.md`).", "",
            "| Modell | Kategorie | Dreiecke | Textur | Texturen | Farben | fremd | geschlossen | HERKUNFT | Abweichung |",
            "|---|---|---:|---|---:|---|---|---|---|---|"]
@@ -287,27 +370,31 @@ def build_report(rows, date, models_dir):
     out += ["", "Unbekannte Kategorie: %s." % (", ".join(unknown) if unknown else "keine"), "",
             "## Was gemessen wird und was nicht", "",
             "Gemessen: A1, A5, A11, G1, G2, G4 (Groesse, Farben, Zahl der Texturen), W1 bis W3, D1, D2, P1, P2. "
-            "Dokumentierte Ausnahmen (zerbrechende Saeule, Wendeltreppe, Tuerrahmen fuer die Dreiecke; Palettenregel 4 und 7 "
-            "und Regel 27 fuer fremde Farben) stehen als Vermerk in der letzten Spalte, nicht als Abweichung. Nicht gemessen "
-            "sind alle Punkte mit \"von Hand\" in den Listen und die Gesamtmasse.", "",
+            "Dokumentierte Ausnahmen (zerbrechende Saeule, Wendeltreppe, Brunnen, Teleporter, Props aus Paket 1 "
+            "fuer die Dreiecke; Palettenregel 4 und 7 und Regel 27 fuer fremde Farben) stehen als Vermerk in der letzten "
+            "Spalte, nicht als Abweichung. \"kein Richtwert\" heisst: Die Art Bible nennt dafuer keine Zahl (Jaeger, Effekte, "
+            "Dreiecke und Farben von Gegenstaenden). Nicht gemessen sind alle Punkte mit \"von Hand\" in den Listen, die "
+            "Gesamtmasse und die Texeldichte (Regel 36, `texeldichte.py`).", "",
             "## Wie die Abweichungen der Props zustande kommen", "",
             "Von %d Props weichen %d ab. %d davon liegen unter der Untergrenze von 16 Farben (Requisiten und Wandstuecke "
             "16 bis 32 Farben, \"Regeln fuer Modelle\"), %d wegen der Texturgroesse (Richtwert 64 x 64), %d wegen "
-            "Dreiecken ueber 400 ohne Ausnahme. Von den %d Props mit Groessenabweichung liegen %d auch unter 16 Farben (die uebrigen sind die Tuerfluegel). "
-            "Der Befund ist also nicht die Groesse, sondern dass fast der ganze Prop-Bestand weniger als 16 Farben hat. "
-            "Die Atlas-Groesse ist nur ein Richtwert: Die Regel \"Zusammengesetzte Textur\" erlaubt die Summe der Farben, "
-            "nennt aber keine Groesse, das Skript kann sie deshalb nicht erkennen." % (
+            "zu vieler Dreiecke (ueber dem Richtwert 400 oder der Ausnahme), %d wegen zu weniger Dreiecke (unter 100). Von den %d Props mit Groessenabweichung liegen %d auch unter 16 Farben. "
+            "Die Texturgroesse ist nur ein Anhaltspunkt: Verbindlich richtet sie sich nach der Texeldichte (Regel 36), "
+            "die das Skript nicht misst." % (
                 len(props), sum(1 for r in props if r["dev"]),
                 sum(1 for r in props if any("Farben unter" in d for d in r["dev"])),
                 sum(1 for r in props if any(d.startswith("Textur ") for d in r["dev"])),
-                sum(1 for r in props if any(d.startswith("Dreiecke") for d in r["dev"])),
+                sum(1 for r in props if triangles_off(r, "ueber")),
+                sum(1 for r in props if triangles_off(r, "unter")),
                 sum(1 for r in props if any(d.startswith("Textur ") for d in r["dev"])),
                 sum(1 for r in props if any(d.startswith("Textur ") for d in r["dev"])
                     and any("Farben unter" in d for d in r["dev"]))), "",
             "## Zaehlung der Abweichungen nach Grund", "",
             "Ein Modell kann mehrere Gruende haben.", "",
             "| Grund | Modelle |", "|---|---:|"]
-    for label, keys in (("Dreiecke ausserhalb des Richtwerts", ("Dreiecke",)), ("Textur-Groesse", ("Textur ",)),
+    for side, label in (("ueber", "Dreiecke ueber dem Richtwert"), ("unter", "Dreiecke unter dem Richtwert")):
+        out.append("| %s | %d |" % (label, sum(1 for r in rows if triangles_off(r, side))))
+    for label, keys in (("Textur-Groesse", ("Textur ",)),
                         ("Farbzahl ausserhalb 16/32", ("Farben ueber", "Farben unter")),
                         ("fremde Farben ohne Ausnahme", ("fremde Farben",)), ("mehrere Texturen", ("Texturen statt",)),
                         ("offene Kanten", ("offene Kanten",)), ("kein HERKUNFT-Eintrag", ("kein HERKUNFT",)),
@@ -315,6 +402,7 @@ def build_report(rows, date, models_dir):
         out.append("| %s | %d |" % (label, sum(1 for r in rows if any(
             d.startswith(k) or k in d for d in r["dev"] for k in keys))))
     out.append("| Vermerk Palettenausnahme (keine Abweichung) | %d |" % sum(1 for r in rows if "Palettenregel" in r["note"] or "Regel 27" in r["note"]))
+    out.append("| Vermerk kein Richtwert (keine Abweichung) | %d |" % sum(1 for r in rows if "kein Richtwert" in r["note"]))
     return "\n".join(out) + "\n"
 
 
@@ -326,9 +414,9 @@ def main(argv=None):
     ap.add_argument("--out", default="")
     ap.add_argument("--date", default=datetime.date.today().isoformat())
     a = ap.parse_args(argv)
-    palette = textur_pruefen.palette_farben(a.palette)
-    zusatz = textur_pruefen.zusatz_farben(palette)
-    waffen = textur_pruefen.waffen_farben()
+    haupt = textur_pruefen.palette_farben(a.palette)
+    palettes = {"haupt": haupt, "zusatz": textur_pruefen.zusatz_farben(haupt), "waffen": textur_pruefen.waffen_farben(),
+                "prop": textur_pruefen.palette_farben(PROP_PALETTE), "erdraum": room_colours(a.palette, "Erdraum")}
     herkunft = herkunft_patterns(open(a.herkunft, encoding="utf-8").read())
     if not os.path.isdir(a.models):
         print("Ordner nicht gefunden: %s (Parameter --models)" % a.models, file=sys.stderr)
@@ -337,7 +425,7 @@ def main(argv=None):
     rows = []
     for p in paths:
         try:
-            rows.append(check_model(p, palette, zusatz, waffen, herkunft))
+            rows.append(check_model(p, palettes, herkunft))
         except Exception as e:  # unreadable .glb: one line in the table instead of a traceback
             rows.append(unreadable_row(p, "%s: %s" % (type(e).__name__, e)))
     report = build_report(rows, a.date, os.path.relpath(a.models, ROOT) if a.models.startswith(ROOT) else a.models)

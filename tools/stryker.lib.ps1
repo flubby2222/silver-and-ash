@@ -170,6 +170,98 @@ function Format-StrykerKurz([string]$Text) {
     return $t
 }
 
+# Text for a single-quoted argument in Git Bash.
+function ConvertTo-BashArgument([string]$Text) { return "'" + $Text.Replace("'", "'\''") + "'" }
+
+# A line of code as a literal part of a Perl regex, and as a part of the replacement under --regex.
+function ConvertTo-PerlLiteral([string]$Text) { return [regex]::Replace($Text, '[\x21-\x2F\x3A-\x40\x5B-\x5E\x60\x7B-\x7E]', '\$0') }
+function ConvertTo-PerlErsatz([string]$Text) { return $Text.Replace('\', '\\').Replace('$', '\$') }
+
+# The finished call of tools/gegenprobe.sh that builds this mutant again: the mutated line(s) as they stand in the
+# source, with as many lines around them as it takes to occur only once. '' if there is no such call (no source,
+# a span that does not fit, a replacement with a comment over several lines, no unique place within 12 lines).
+function New-StrykerGegenprobe([string]$Datei, [string[]]$Zeilen, $Ort, [string]$Ersatz, [string]$Klasse) {
+    if (-not $Zeilen -or -not $Ort) { return '' }
+    $a = [int]$Ort.start.line - 1; $b = [int]$Ort.end.line - 1
+    if ($a -lt 0 -or $b -lt $a -or $b -ge $Zeilen.Count) { return '' }
+    $z = [string[]]@($Zeilen | ForEach-Object { $_.TrimEnd("`r") })
+    $von = [int]$Ort.start.column - 1; $bis = [int]$Ort.end.column - 1
+    if ($von -lt 0 -or $von -gt $z[$a].Length -or $bis -lt 0 -or $bis -gt $z[$b].Length) { return '' }
+    if ($Ersatz -match '\n' -and $Ersatz.Contains('//')) { return '' }
+    $neu = ($z[$a].Substring(0, $von) + ($Ersatz -replace '\s*\r?\n\s*', ' ') + $z[$b].Substring($bis)).Trim()
+    $quelle = $z -join "`n"
+    if ($a -eq $b) {
+        $alt = $z[$a].Trim()
+        $erste = $quelle.IndexOf($alt, [StringComparison]::Ordinal)
+        if ($alt -and $erste -ge 0 -and $quelle.IndexOf($alt, $erste + 1, [StringComparison]::Ordinal) -lt 0) {
+            return "tools/gegenprobe.sh $Datei $(ConvertTo-BashArgument $alt) $(ConvertTo-BashArgument $neu) $Klasse"
+        }
+    }
+    $mitte = @($z[$a..$b] | ForEach-Object { $_.Trim() } | Where-Object { $_ } | ForEach-Object { ConvertTo-PerlLiteral $_ }) -join '\s+'
+    $davor = @(); $danach = @(); $unten = $a - 1; $oben = $b + 1
+    for ($runde = 0; $runde -le 12; $runde++) {
+        # Lines around the mutant are kept as they are: the line breaks between them are groups.
+        $muster = ''; $ersatzText = ''; $gruppe = 0
+        foreach ($zeile in $davor) { $gruppe++; $muster += (ConvertTo-PerlLiteral $zeile) + '(\s+)'; $ersatzText += (ConvertTo-PerlErsatz $zeile) + '${' + $gruppe + '}' }
+        $muster += $mitte; $ersatzText += ConvertTo-PerlErsatz $neu
+        foreach ($zeile in $danach) { $gruppe++; $muster += '(\s+)' + (ConvertTo-PerlLiteral $zeile); $ersatzText += '${' + $gruppe + '}' + (ConvertTo-PerlErsatz $zeile) }
+        if ([regex]::Matches($quelle, $muster).Count -eq 1) {
+            return "tools/gegenprobe.sh --regex $Datei $(ConvertTo-BashArgument $muster) $(ConvertTo-BashArgument $ersatzText) $Klasse"
+        }
+        while ($unten -ge 0 -and -not $z[$unten].Trim()) { $unten-- }
+        if ($unten -ge 0) { $davor = @($z[$unten].Trim()) + $davor; $unten-- }
+        while ($oben -lt $z.Count -and -not $z[$oben].Trim()) { $oben++ }
+        if ($oben -lt $z.Count) { $danach += $z[$oben].Trim(); $oben++ }
+    }
+    return ''
+}
+
+# Test methods of a .trx file of which at least one case ran longer than $Sekunden, as filter terms
+# "FullyQualifiedName!=Namespace.Class.Method"; a class of which every method is slow gives one term
+# "FullyQualifiedName!~Namespace.Class.".
+function Get-StrykerLangsameTests([string]$TrxPfad, [double]$Sekunden) {
+    if (-not (Test-Path -LiteralPath $TrxPfad)) { throw "-OhneLangsame: Die Datei '$TrxPfad' gibt es nicht." }
+    [xml]$trx = Get-Content -LiteralPath $TrxPfad -Raw -Encoding UTF8
+    $methoden = @{}
+    foreach ($t in $trx.GetElementsByTagName('UnitTest')) {
+        $m = $t['TestMethod']
+        $klasse = [string]$m.GetAttribute('className')
+        $name = ([string]$m.GetAttribute('name')) -replace '\(.*$', ''
+        if ($name.StartsWith("$klasse.")) { $name = $name.Substring($klasse.Length + 1) }
+        $methoden[$t.GetAttribute('id')] = @($klasse, $name)
+    }
+    $alle = @{}; $langsam = @{}
+    $ergebnisse = $trx.GetElementsByTagName('UnitTestResult')
+    if ($ergebnisse.Count -eq 0) { throw "-OhneLangsame: '$TrxPfad' enthaelt keine Testergebnisse (erwartet wird eine .trx-Datei von dotnet test)." }
+    foreach ($r in $ergebnisse) {
+        $mk = $methoden[$r.GetAttribute('testId')]
+        if (-not $mk) { continue }
+        $klasse = $mk[0]; $name = $mk[1]
+        if (-not $alle.ContainsKey($klasse)) { $alle[$klasse] = @{}; $langsam[$klasse] = @{} }
+        $alle[$klasse][$name] = $true
+        $dauer = [TimeSpan]::Zero
+        if ([TimeSpan]::TryParse($r.GetAttribute('duration'), [Globalization.CultureInfo]::InvariantCulture, [ref]$dauer) -and $dauer.TotalSeconds -gt $Sekunden) { $langsam[$klasse][$name] = $true }
+    }
+    $terme = @()
+    foreach ($klasse in ($alle.Keys | Sort-Object)) {
+        if ($langsam[$klasse].Count -eq 0) { continue }
+        if ($langsam[$klasse].Count -eq $alle[$klasse].Count) { $terme += "FullyQualifiedName!~$klasse." }
+        else { $terme += @($langsam[$klasse].Keys | Sort-Object | ForEach-Object { "FullyQualifiedName!=$klasse.$_" }) }
+    }
+    return $terme
+}
+
+# The --test-case-filter from -TestFilter and the excluded slow tests. A command line of Windows ends at 32767
+# characters, so a longer filter is refused instead of being cut off.
+function Join-StrykerTestFilter([string]$Filter, [string[]]$Ausschluss) {
+    $teile = @()
+    if ($Filter -and $Ausschluss) { $teile += "($Filter)" } elseif ($Filter) { $teile += $Filter }
+    if ($Ausschluss) { $teile += $Ausschluss }
+    $gesamt = $teile -join '&'
+    if ($gesamt.Length -gt 30000) { throw "-OhneLangsame: Der Testfilter waere $($gesamt.Length) Zeichen lang (Grenze 30000). Mit -LangsamAb eine hoehere Zeit waehlen." }
+    return $gesamt
+}
+
 # A mutant with status "Timeout" only ran into the time limit: no test failed because of it. The score of
 # Stryker (and of the table above) counts it as killed, and under load many of them survive (issues #661,
 # #1709, #1746). Lists each one with file, line and mutator, and the score without them. Returns text lines.
@@ -190,6 +282,7 @@ function Format-StrykerZeitueberschreitungen([string]$JsonPfad) {
             $timeouts += [pscustomobject]@{
                 Datei = $name; Zeile = [int]$m.location.start.line; Spalte = [int]$m.location.start.column
                 Mutator = [string]$m.mutatorName; Vorher = (Format-StrykerKurz $original); Nachher = (Format-StrykerKurz ([string]$m.replacement))
+                Aufruf = (New-StrykerGegenprobe "src/SilverAndAsh.Core/$name" $zeilen $m.location ([string]$m.replacement) ([IO.Path]::GetFileNameWithoutExtension($name)))
             }
         }
     }
@@ -203,8 +296,10 @@ function Format-StrykerZeitueberschreitungen([string]$JsonPfad) {
     )
     foreach ($t in ($timeouts | Sort-Object Datei, Zeile, Spalte)) {
         $lines += "src/SilverAndAsh.Core/$($t.Datei):$($t.Zeile) | $($t.Mutator) | $($t.Vorher) -> $($t.Nachher)"
+        if ($t.Aufruf) { $lines += "  $($t.Aufruf)" } else { $lines += '  (keine fertige Zeile: die Stelle von Hand nach dem Muster unten nachfahren)' }
     }
-    $lines += 'Jeden ohne offensichtliche Endlosschleife einzeln nachfahren (Git Bash):'
+    $lines += 'Jeden ohne offensichtliche Endlosschleife einzeln nachfahren (Git Bash): die Zeile darunter einfuegen. Ihr Testfilter'
+    $lines += 'ist der Dateiname; heisst keine Testklasse so (Exit 2), die passende Klasse einsetzen. Muster von Hand:'
     $lines += "  tools/gegenprobe.sh <Datei> '<vorher>' '<nachher>' <Testklasse>"
     $lines += 'Exit 0 = ein Test wird rot, Exit 1 = er ueberlebt, Exit 4 mit TIMED OUT = ein Test haengt (bei einer Endlosschleife).'
     $lines += 'Kommt der Text mehrfach vor oder ging er ueber mehrere Zeilen: --regex mit mehr Umgebung und \s+ statt Umbruch.'
