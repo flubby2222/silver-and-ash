@@ -58,4 +58,30 @@ public class FocusPauseTests
     {
         Assert.False(FocusPause.CapturesMouse(menuOpen, onEndScreen, onTitle, overlayOpen));
     }
+
+    [Theory]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, true)]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, true)]
+    public void The_game_is_silent_in_the_background_and_while_muted(bool muted, bool windowFocused, bool silent)
+    {
+        Assert.Equal(silent, FocusPause.Silent(muted, windowFocused));
+    }
+
+    /// <summary>
+    /// The window has no tests of its own, so the wiring of issue #1807 is read from the source: every frame the sound
+    /// learns whether the window is in front, the key's mute is kept apart from that, and both reach the device.
+    /// </summary>
+    [Fact]
+    public void The_window_tells_the_sound_every_frame_and_the_mute_of_the_key_is_kept_apart()
+    {
+        var sound = File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/Audio/SoundPlayer.cs"));
+        var loop = File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/GameLoop.cs"));
+
+        Assert.Contains("public bool IsMuted => FocusPause.Silent(_mutedByKey, _windowFocused);", sound);
+        Assert.Contains("_mutedByKey = !_mutedByKey;", sound);
+        Assert.Matches(@"void SetWindowFocus\(bool focused\)[\s\S]*?_windowFocused = focused;\s*ApplyMaster\(\);", sound);
+        Assert.Contains("sounds.SetWindowFocus(Controls.IsWindowFocused());", loop);
+    }
 }

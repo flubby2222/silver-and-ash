@@ -13,6 +13,13 @@ public static class FocusPause
     public static bool MenuOpen(bool menuOpen, bool windowFocused) => menuOpen || !windowFocused;
 
     /// <summary>
+    /// Whether the game is silent (issue #1807): while the window is not in front or while a player has muted it. The
+    /// volume setting itself stays, so it is back with the focus - and a muted game stays muted then. An input script
+    /// counts as in front (<c>Controls.IsWindowFocused</c>), so test drives keep their sound.
+    /// </summary>
+    public static bool Silent(bool muted, bool windowFocused) => muted || !windowFocused;
+
+    /// <summary>
     /// Whether the window captures the mouse: only while a run is played - not in the Esc menu, on the end screen, on the
     /// title screen or while an overlay (bonus choice, the player's menu) wants the cursor.
     /// </summary>
