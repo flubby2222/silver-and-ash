@@ -28,7 +28,7 @@ internal sealed class WallPillarView : IDisposable
     /// </summary>
     public static WallPillarView Load(string directory, FileLog? log) =>
         new(WallVariantModels<WallPillarSize>.Load(
-            directory, Enum.GetValues<WallPillarSize>(), WallPillarLook.FileName, _ => WallPillarLook.Parts, log));
+            directory, Enum.GetValues<WallPillarSize>(), WallPillarLook.FileName, _ => WallPillarLook.Parts, log, stone: true));
 
     /// <summary>
     /// Draws every pillar of <paramref name="pillars"/> that <paramref name="view"/> may see. <paramref name="textures"/>:
@@ -45,17 +45,30 @@ internal sealed class WallPillarView : IDisposable
             }
 
             var height = WallPillarLook.Height(size);
-            if (!view.MaySee(pillar.Position + new Vector3(0f, height / 2f, 0f), (height / 2f) + WallPillarLook.Width)
-                || _models.Pick(size, textures.Resolve(SurfaceKind.Wall, pillar.Variant)) is not { } model)
+            if (view.MaySee(pillar.Position + new Vector3(0f, height / 2f, 0f), (height / 2f) + WallPillarLook.Width)
+                && Piece(pillar, textures) is { } piece)
             {
-                continue;
+                piece.Model.DrawPart(piece.Part, piece.Frame);
             }
-
-            // Nothing of the pillar moves in its file: it is turned to look into the cell and stood on the wall's face.
-            _turns.AsSpan().Fill(Matrix4x4.Identity);
-            model.Rig.Pose(_turns, ModelPlacement.Place(pillar.Position, pillar.Facing), _frames);
-            model.DrawPart(0, _frames[0]);
         }
+    }
+
+    /// <summary>What <see cref="Draw"/> would draw of <paramref name="pillars"/>, for pillars that go to the graphics card once (issue #1585).</summary>
+    public IEnumerable<StillPiece> Pieces(IReadOnlyList<ExhibitWallPillar> pillars, LevelTextures textures) =>
+        pillars.Select(pillar => Piece(pillar, textures)).OfType<StillPiece>();
+
+    // Nothing of the pillar moves in its file: it is turned to look into the cell and stood on the wall's face.
+    private StillPiece? Piece(ExhibitWallPillar pillar, LevelTextures textures)
+    {
+        if (WallPillarLook.SizeFor(pillar.CeilingHeight) is not { } size
+            || _models.Pick(size, textures.Resolve(SurfaceKind.Wall, pillar.Variant)) is not { } model)
+        {
+            return null;
+        }
+
+        _turns.AsSpan().Fill(Matrix4x4.Identity);
+        model.Rig.Pose(_turns, ModelPlacement.Place(pillar.Position, pillar.Facing), _frames);
+        return new StillPiece(model, 0, _frames[0]);
     }
 
     public void Dispose() => _models.Dispose();

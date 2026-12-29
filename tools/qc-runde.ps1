@@ -1,6 +1,6 @@
 # Runs the light QC round (ADR 0014) in one go and writes the protocol docs/qualitaet/qc-<date>.md:
 # CRAP report, dotnet list package --vulnerable, abnahmen-pruefen.ps1, models/bestand.py, pr-ueberschneidung.ps1,
-# leere-temp-ordner.ps1 (counts only, deletes nothing).
+# leere-temp-ordner.ps1 (counts only, deletes nothing), arbeitskopien.py (lists only, numbers only).
 # Calls the existing tools, does not rebuild them. A failed step is marked as failed in the protocol,
 # the other steps still run. Nothing is uploaded; the CRAP step may run 'dotnet tool restore', which fetches
 # ReportGenerator from NuGet only if it is missing from the local cache (dotnet list package only queries NuGet).
@@ -17,7 +17,8 @@
 #           the CRAP step compares with the newest earlier crap-*.md in this folder
 # -Repo     GitHub repository for the overlap checker
 # -Zeitgrenze       seconds per step before only that step's own process tree is ended and the step counts as failed (default 300)
-# -ZeitgrenzeCrap   the same for the CRAP step, which runs the Core tests with coverage (default 5400: the whole step took 52 and 55 minutes on 2026-12-14, issue #1157)
+# -ZeitgrenzeCrap   the same for the CRAP step, which runs the Core tests with coverage (default 14400: the whole step took 52 and 55 minutes on
+#                   2026-12-14, issue #1157, and 5959 s on a loaded machine on 2026-12-28, where 5400 s were not enough, issue #1769)
 #                   (0 = no limit for a step, for both switches)
 # -SicherungsZiel   target folder of the backup step (default: the default of tools/datensicherung.ps1)
 # -OhneSicherung    skip the backup step (for trial runs into a temp folder); the protocol then has no backup row
@@ -31,7 +32,7 @@ param(
     [string]$Ausgabe = '',
     [string]$Repo = 'flubby2222/silver-and-ash',
     [int]$Zeitgrenze = 300,
-    [int]$ZeitgrenzeCrap = 5400,
+    [int]$ZeitgrenzeCrap = 14400,
     [string]$SicherungsZiel = '',
     [switch]$OhneSicherung
 )
@@ -109,6 +110,15 @@ $schritte = @(
             $m = [regex]::Match($text, 'Leere Ordner von dotnet.*: (\d+)')
             if (-not $m.Success) { throw 'Ausgabezeile "Leere Ordner von dotnet ...: N" fehlt.' }
             @{ Zusammenfassung = "$($m.Groups[1].Value) leere Ordner von dotnet im Temp-Ordner, 24 h und ~alter (nur gez~ahlt, nichts gel~oscht)." }
+        } }
+    @{ Id = 'kopien'; Name = 'Fertige Arbeitskopien'; Zeit = 900
+        Datei = 'python'; Argumente = @('-X', 'utf8', (Join-Path $root 'tools\arbeitskopien.py'), '--groessen', '--nur-zahlen')
+        Auswerten = {
+            param($text)
+            $n = [regex]::Match($text, 'Fertige Arbeitskopien: (\d+)')
+            $p = [regex]::Match($text, 'Platz der fertigen Arbeitskopien: ([0-9,]+ GB)')
+            if (-not $n.Success -or -not $p.Success) { throw 'Zeilen "Fertige Arbeitskopien: N" und "Platz ...: X GB" fehlen.' }
+            @{ Zusammenfassung = "$($n.Groups[1].Value) fertige Arbeitskopien mit $($p.Groups[1].Value) (nur gelistet, nichts entfernt; entfernen entscheidet der Mensch)." }
         } }
     @{ Id = 'crap'; Name = 'CRAP-Bericht'
         Datei = 'python'; Argumente = @('-X', 'utf8', (Join-Path $root 'tools\crap-report.py'), '--out', $crapDatei, '--date', $Datum); Zeit = $ZeitgrenzeCrap

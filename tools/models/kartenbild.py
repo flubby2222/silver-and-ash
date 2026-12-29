@@ -18,6 +18,7 @@ Je Stueck ein Tabelleneintrag (TABELLE unten oder --tabelle JSON mit derselben F
            Hauptpalette, die kein neutrales Grau hat (Stahl wird dort rosa)
   rahmen   Liste weiterer Modellnamen, deren Ausmasse den Bildausschnitt mitbestimmen (Bildfolgen ohne Wackeln)
   rand     Rand in Bildpunkten (1x), den das Stueck zum Fensterrand frei laesst
+  warm     True: warme Bildpunkte bekommen nie eine kalte Palettenfarbe (dunkles Leder nicht Eisenblau)
 
 Ablauf: Workbench-Render (ohne Glaettung) mit festem Licht -> Kasten-Mittel auf Fenstergroesse -> Deckung ab halber Abdeckung
 (kein weicher Rand) -> jede Farbe auf die naechste der Hauptpalette (Schluessel "waffe": Waffenpalette) -> ein Pixel dunkler Umriss. Hintergrund durchsichtig.
@@ -48,13 +49,15 @@ TABELLE = [
          reihen=["Waffe Silber", "Waffe Stahl", "Waffe Holz"]),
     dict(name="Blunderbuss", modell="blunderbuss", ansicht="seite", ohne=["flash", "muzzle"], waffe=True, hell=.8, spreizen=[40, 170],
          reihen=["Waffe Messing", "Waffe Stahl", "Waffe Holz"]),
-    dict(name="HuntersAxe", modell="hunters_axe", ansicht="oben", drehung=30, ohne=["flash"]),
+    dict(name="HuntersAxe", modell="hunters_axe", ansicht="oben", drehung=30, ohne=["flash"], waffe=True, hell=.8, spreizen=[40, 225],
+         reihen=["Klingensilber", "Waffe Stahl", "Waffe Holz"]),
     dict(name="Whip", modell="whip_rest", ansicht="oben", waffe=True, hell=1.0, spreizen=[36, 205],
          reihen=["Waffe Silber", "Waffe Holz"]),
     dict(name="StakeCrossbow", modell="stake_crossbow_loaded", ansicht="frei", az=60, el=40, ohne=["flash"], rand=5, waffe=True),
-    dict(name="ThrowingKnives", modell="throwing_knife", ansicht="oben", drehung=20),
+    dict(name="ThrowingKnives", modell="throwing_knife", ansicht="oben", drehung=20, waffe=True, hell=.8, spreizen=[40, 225],
+         reihen=["Klingensilber", "Waffe Stahl", "Waffe Holz"]),
     # Gegenstaende (ItemKind), Issue #1345 Teil 2: Modelle assets/models/item_*.glb (Bau: tools/models/gegenstaende_bauen.sh), Sichten = die angenommenen
-    dict(name="HuntersBoots", modell="item_hunters_boots", ansicht="frei", az=-18, el=12, hell=.5, spreizen=[30, 150], reihen=["Holz", "Eisen"]),
+    dict(name="HuntersBoots", modell="item_hunters_boots", ansicht="frei", az=-18, el=12, hell=.5, spreizen=[30, 150], reihen=["Holz", "Eisen"], warm=True),
     dict(name="IronFlask", modell="item_iron_flask", ansicht="seite", drehung=60),
     dict(name="SilverRosary", modell="item_silver_rosary", ansicht="front", drehung=90),  # haengt im Modell aufrecht (#1588), im breiten Fenster quer
     dict(name="QuickdrawHolster", modell="item_quickdraw_holster", ansicht="frei", az=0, el=0, hell=.5, spreizen=[30, 150], reihen=["Holz", "Eisen"], drehung=55),
@@ -177,7 +180,7 @@ def render_stueck(sc, cam, e, W, H, ss, modelle, tmp):
     return a.reshape(h, w, 4)[::-1].copy()
 
 
-def verkleinern(a, ss, pal, hell=0.48, umriss=INK, spreizen=None):
+def verkleinern(a, ss, pal, hell=0.48, umriss=INK, spreizen=None, warm=False):
     h, w = a.shape[0] // ss, a.shape[1] // ss
     b = a.reshape(h, ss, w, ss, 4)
     al = b[..., 3].mean(axis=(1, 3))
@@ -190,6 +193,8 @@ def verkleinern(a, ss, pal, hell=0.48, umriss=INK, spreizen=None):
         neu = spreizen[0] + np.clip((lum - p2) / max(p98 - p2, 1e-6), 0, 1) * (spreizen[1] - spreizen[0])
         rgb = np.clip(rgb * (neu / np.maximum(lum, 1.0))[..., None], 0, 255)
     d = ((rgb[:, :, None, :] - pal[None, None, :, :]) ** 2 * np.array([0.30, 0.55, 0.15])).sum(-1)
+    if warm:  # ein warmes Pixel (Leder, Holz) wird nie zum kalten Eisenblau, nur weil es dunkel ist (#1783)
+        d = np.where((rgb[:, :, 0] > rgb[:, :, 2])[..., None] & (pal[:, 2] > pal[:, 0])[None, None, :], np.inf, d)
     q = pal[d.argmin(-1)]
     out = np.zeros((h, w, 4), np.uint8)
     out[deck, :3] = q[deck].astype(np.uint8); out[deck, 3] = 255
@@ -232,7 +237,7 @@ def main():
             e = dict(e); e["rand"] = e.get("rand", 3) * A.faktor
             roh = render_stueck(sc, cam, e, W, H, A.ss, A.modelle, tmp)
             datei = WAFFENPALETTE if e.get("waffe") else A.palette
-            bild = verkleinern(roh, A.ss, palette(datei, e.get("reihen")) if "reihen" in e or e.get("waffe") else pal, e.get("hell", A.hell), tuple(e.get("umriss", HELL)), e.get("spreizen", SPREIZEN))
+            bild = verkleinern(roh, A.ss, palette(datei, e.get("reihen")) if "reihen" in e or e.get("waffe") else pal, e.get("hell", A.hell), tuple(e.get("umriss", HELL)), e.get("spreizen", SPREIZEN), e.get("warm", False))
             png_schreiben(os.path.join(A.out, e["name"] + ".png"), bild)
             print("kartenbild", e["name"], bild.shape[1], "x", bild.shape[0], "Farben", len({tuple(p) for p in bild.reshape(-1, 4)}))
 

@@ -132,7 +132,11 @@ $mainText = [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot 'qc-runde.ps1
 Check 'main script: every step runs in the repository root' ($mainText -match '-Arbeitsordner \$root')
 Check 'main script: CRAP is the last step' ($mainText.LastIndexOf("Id = 'crap'") -gt $mainText.LastIndexOf("Id = 'ueberschneidung'") -and $mainText.LastIndexOf("Id = 'crap'") -gt $mainText.LastIndexOf("Id = 'pakete'"))
 Check 'main script: the backup is the first step' ($mainText.IndexOf("Id = 'sicherung'") -gt 0 -and $mainText.IndexOf("Id = 'sicherung'") -eq $mainText.IndexOf("Id = '") -and $mainText -match 'datensicherung\.ps1')
+Check 'main script: the working copies are only listed, with numbers only (#1703)' ($mainText -match "arbeitskopien\.py'\), '--groessen', '--nur-zahlen'\)" -and $mainText -notmatch '--entfernen')
 Check 'main script: CRAP has its own time limit' ($mainText -match 'Zeit = \$ZeitgrenzeCrap')
+# Issue #1769: the CRAP step took 5959 s on 2026-12-28; the default leaves at least twice the room of that run.
+$vorgabe = [regex]::Match($mainText, '\[int\]\$ZeitgrenzeCrap = (\d+)')
+Check 'main script: default CRAP time limit is at least twice the longest run (5959 s)' ($vorgabe.Success -and [int]$vorgabe.Groups[1].Value -ge 2 * 5959)
 Check 'main script: a limit of 0 is honoured per step' ($mainText -match "ContainsKey\('Zeit'\)")
 $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'qc-runde.ps1'), [ref]$null, [ref]$null)
 $datumParam = $ast.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'Datum' }

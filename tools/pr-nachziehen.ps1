@@ -1,9 +1,12 @@
 # Brings open pull requests up to date with main and carries the commit statuses
 # "review" and "tester" over to the new commit - but only if the pull request's own
-# changes are identical before and after. If anything differs, the statuses are NOT
-# copied and a fresh review and test are needed.
+# changes are identical before and after. In a few pure lists ($OwnLineFiles in the lib)
+# only the own added and removed lines and their headings count; everywhere else the lines
+# next to them count as well.
+# If anything differs, the statuses are NOT copied and a fresh review and test are needed.
 # "design" (tools/design-sperre.ps1) is carried over too, but only if the design files are the same
-# byte for byte, apart from what came in from main. A review that says "unsichtbar:" keeps this word, because the design gate reads it.
+# byte for byte, apart from what came in from main. A review that says "unsichtbar:" keeps this word, because the design gate reads it;
+# it (and then "design") goes along only if no line next to a change differs, in any file.
 # In the list files ($ListFiles in pr-nachziehen.lib.ps1: CHANGELOG.md, assets/HERKUNFT.md
 # and three lists in docs/) only the pull request's own added and removed lines count,
 # not the neighbouring entries from main.
@@ -19,12 +22,20 @@
 # and git runs with the caller's GIT_* environment removed (see the lib). If anything
 # cannot be checked, it stops for that pull request without setting a status.
 #
+# Any other switch or argument stops the script before it does anything.
+#
 # Keep this file ASCII-only: Windows PowerShell 5.1 reads scripts without BOM as ANSI.
 
 param(
     [int]$Number = 0,
     [switch]$DryRun
 )
+# No [CmdletBinding()]: so whatever param() does not know lands in $args. An unknown switch
+# such as -WhatIf must not be passed over while the script pushes and sets statuses.
+if ($args.Count -gt 0) {
+    "Unknown argument(s): $($args -join ' ') - nothing done. Known: -Number <nr>, -DryRun."
+    exit 1
+}
 . (Join-Path $PSScriptRoot 'temp-umlenken.ps1')   # temp files go to tmp\t of this worktree (#1563)
 
 . (Join-Path $PSScriptRoot 'design-sperre.lib.ps1')   # brings pr-nachziehen.lib.ps1 along
@@ -60,7 +71,8 @@ foreach ($pr in $list) {
 
     $oldHead = $pr.headRefOid
     if ($oldHead -notmatch '^[0-9a-f]{40}$') { "#$($pr.number): unexpected head '$oldHead' - skipped."; continue }
-    $oldId = Get-PullRequestPatchId -Base $MainRef -Head $oldHead
+    $oldId = Get-PullRequestPatchId -Base $MainRef -Head $oldHead -OwnLineFiles $OwnLineFiles
+    $oldStrict = Get-PullRequestPatchId -Base $MainRef -Head $oldHead -OwnLineFiles @()
     $oldStatus = (gh api "repos/$repo/commits/$oldHead/status" | ConvertFrom-Json).statuses
 
     if ($state -eq 'DIRTY') {
@@ -76,7 +88,7 @@ foreach ($pr in $list) {
             "#$($pr.number) $($pr.headRefName): merge conflict outside the list files - resolve by hand, then review and test again."
             continue
         }
-        $mergeId = Get-PullRequestPatchId -Base $mainHead -Head $merge
+        $mergeId = Get-PullRequestPatchId -Base $mainHead -Head $merge -OwnLineFiles $OwnLineFiles
         if (-not $oldId -or $oldId -ne $mergeId) {
             "#$($pr.number) $($pr.headRefName): merge conflict; merging the lists would change the pull request's own changes (e.g. both sides edited the same entry) - not pushed, resolve by hand."
             continue
@@ -118,7 +130,7 @@ foreach ($pr in $list) {
             "#$($pr.number) $($pr.headRefName): new head $newHead is not GitHub's merge on top of $($oldHead.Substring(0,7)) (pushed meanwhile?). Statuses NOT carried over."
             continue
         }
-        $newId = Get-PullRequestPatchId -Base $MainRef -Head $newHead
+        $newId = Get-PullRequestPatchId -Base $MainRef -Head $newHead -OwnLineFiles $OwnLineFiles
     }
 
     if (-not $oldId -or $oldId -ne $newId) {
@@ -126,15 +138,22 @@ foreach ($pr in $list) {
         continue
     }
 
+    # "unsichtbar:" is a statement about the change in its surroundings. It goes along only if the
+    # strict fingerprint (lines next to the changes included, in every file) is still the same.
+    $sameAround = $oldStrict -and $oldStrict -eq (Get-PullRequestPatchId -Base $MainRef -Head $newHead -OwnLineFiles @())
+    $blind = -not $sameAround -and @($oldStatus | Where-Object { $_.context -eq 'review' -and ([string]$_.description) -cmatch '^unsichtbar:' }).Count -gt 0
+
     $done = @()
     foreach ($context in $carried) {
         $entry = $oldStatus | Where-Object { $_.context -eq $context } | Select-Object -First 1
         if (-not $entry) { continue }
+        if ($blind -and $context -ne 'tester') { $done += "$context NOT carried over (unsichtbar: and lines next to the changes differ)"; continue }
         if ($context -eq 'design' -and -not (Test-SameDesign -OldHead $oldHead -NewHead $newHead)) { $done += 'design NOT carried over (design differs)'; continue }
         $description = Get-CarriedDescription -Context $context -Old ([string]$entry.description) -From $oldHead
         gh api "repos/$repo/statuses/$newHead" -f state=$($entry.state) -f context=$context -f "description=$description" | Out-Null
         $done += "$context=$($entry.state)"
     }
     $what = if ($done.Count -gt 0) { $done -join ', ' } else { 'none were set' }
-    "#$($pr.number) $($pr.headRefName): updated to $($newHead.Substring(0,7)). Own changes identical - statuses carried over: $what."
+    $near = if ($sameAround) { '' } else { ' (lines next to them changed on main)' }
+    "#$($pr.number) $($pr.headRefName): updated to $($newHead.Substring(0,7)). Own changes identical$near - statuses carried over: $what."
 }

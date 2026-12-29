@@ -59,6 +59,7 @@ internal sealed class RunSession
         NewBatView = () => new PlaceholderBatView();
         BatView = NewBatView();
         ProjectileView = new ProjectileView();
+        Skeletons = new CrossbowSkeletonEnemyViews(GameWorld.Balance, _log);
         PickupView = new PickupView();
         ImpactMarks = new ImpactMarks();
         ShardView = new ChestShardView();   // the splinters of a first find (issue #1312)
@@ -75,11 +76,13 @@ internal sealed class RunSession
         HealSigns = new CryptWardenHealSigns();
         DamageNumbers = new DamageNumbers();
         HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake);
+        CounterZoom = new CounterZoom(Player.Id);
         Tremble = new EnemyTremble(GameWorld.Balance.Tremble);
         NewThrownKnifeView = () => new ThrownKnifeView(null);
         ThrownKnifeView = NewThrownKnifeView();
         DamageFeedback = new DamageFeedback();
         GroundQuake = new GroundQuake();
+        CounterSparks = new CounterSparks();
         Roar = new RoarEffect();
         ScreenEffects = new ScreenEffects(Player.Id);
         Notices = new EventNotices(Player.Id);
@@ -124,6 +127,9 @@ internal sealed class RunSession
 
     public ProjectileView ProjectileView { get; private set; }
 
+    /// <summary>The crossbow skeletons of the level with their bolts (issue #334); picture only.</summary>
+    public CrossbowSkeletonEnemyViews Skeletons { get; private set; }
+
     public PickupView PickupView { get; private set; }
 
     public ImpactMarks ImpactMarks { get; private set; }
@@ -159,6 +165,12 @@ internal sealed class RunSession
 
     /// <summary>The shake of this player's camera by hits landed and taken (issue #1021); picture only.</summary>
     public HitShake HitShake { get; private set; }
+
+    /// <summary>The zoom of this player's camera when a counter lands (issue #1087); picture only.</summary>
+    public CounterZoom CounterZoom { get; private set; }
+
+    /// <summary>The flash and the sparks where a counter lands (issue #1087).</summary>
+    public CounterSparks CounterSparks { get; private set; }
 
     /// <summary>The shaking of the big enemies when a weapon hit lands (issue #1529); picture only.</summary>
     public EnemyTremble Tremble { get; private set; }
@@ -303,6 +315,7 @@ internal sealed class RunSession
         GormView = NewGormView();
         BatView = NewBatView();
         ProjectileView = new ProjectileView();
+        Skeletons = new CrossbowSkeletonEnemyViews(GameWorld.Balance, _log);
         ThrownKnifeView = NewThrownKnifeView();
         PickupView = new PickupView();
         ImpactMarks = new ImpactMarks();
@@ -317,9 +330,11 @@ internal sealed class RunSession
         HealSigns = new CryptWardenHealSigns();
         DamageNumbers = new DamageNumbers();
         HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake);
+        CounterZoom = new CounterZoom(Player.Id);
         Tremble = new EnemyTremble(GameWorld.Balance.Tremble);
         DamageFeedback = new DamageFeedback();
         GroundQuake = new GroundQuake();
+        CounterSparks = new CounterSparks();
         Roar = new RoarEffect();
         ScreenEffects = new ScreenEffects(Player.Id);
         Notices = new EventNotices(Player.Id);

@@ -20,6 +20,7 @@ Aufruf:
   --tiefe        Nahansicht: nur zeigen, was hoechstens so viele Meter vor oder hinter dem Ziel liegt (Kamera-Clipping),
                  damit z. B. der Rumpf die Hand in der Seitenansicht nicht verdeckt
   --kein-boden   ohne Bodenplatte, fuer Ansichten von unten (negativer Hoehenwinkel)
+  --wie-spiel    Rueckseiten weglassen wie das Spiel: So sieht man, wo man in ein Modell hineinschaut (#1783)
   --ohne         Teile ausblenden, deren Name mit einem der Praefixe beginnt (z. B. --ohne skirt,coat,belt)
 Das Modell steht in glTF-Achsen (y oben, z vorn); die Vorderansicht ist das erste Bild links oben.
 
@@ -55,6 +56,7 @@ ap.add_argument("--spalten", type=int, default=4)
 ap.add_argument("--tiefe", type=float, default=0.0)
 ap.add_argument("--ohne", default="")
 ap.add_argument("--kein-boden", action="store_true")
+ap.add_argument("--wie-spiel", action="store_true")
 args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 args.out = os.path.abspath(args.out)
 args.glb = os.path.abspath(args.glb)
@@ -82,6 +84,10 @@ if args.ohne:
                 g.remove(o)
                 bpy.data.objects.remove(o, do_unlink=True)
 objs = [o for g in groups for o in g if o.type == "MESH"]
+if args.wie_spiel:
+    for o in objs:
+        for slot in o.material_slots:
+            slot.material.use_backface_culling = True
 mn = Vector((1e9,) * 3)
 mx = Vector((-1e9,) * 3)
 for o in objs:

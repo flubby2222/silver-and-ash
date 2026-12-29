@@ -7,7 +7,7 @@ namespace SilverAndAsh.Game.Rendering;
 /// <summary>
 /// Draws the weapons in the hands with a depth of their own (<see cref="WeaponDepth"/>, issue #624): the projection of
 /// the world, only its depth row replaced, so the picture stays the same and the near plane comes to
-/// <see cref="WeaponPose.NearPlane"/>. Between BeginMode3D and EndMode3D.
+/// <see cref="WeaponPose.NearPlane"/>. A zoom of the world (issue #1087) leaves the weapons as they are. Between BeginMode3D and EndMode3D.
 /// </summary>
 internal static class WeaponDepthPass
 {
@@ -32,8 +32,34 @@ internal static class WeaponDepthPass
         var weapons = world;
         weapons.M33 = -a;
         weapons.M34 = -b;
+        weapons = Unzoomed(weapons);
         Rlgl.SetMatrixProjection(weapons);
         return world;
+    }
+
+    /// <summary>
+    /// The world's depth without its zoom, for what hangs on a weapon but reaches into the world (the whip's lash): it stays on the
+    /// handle. Returns the world's projection for <see cref="End"/>.
+    /// </summary>
+    public static Matrix4x4 BeginInWorldDepth()
+    {
+        Rlgl.DrawRenderBatchActive();
+        var world = Rlgl.GetMatrixProjection();
+        Rlgl.SetMatrixProjection(Unzoomed(world));
+        return world;
+    }
+
+    // The two scales of the projection as with the game's own field of view; untouched (to the last bit) without a zoom.
+    private static Matrix4x4 Unzoomed(Matrix4x4 projection)
+    {
+        var zoom = projection.M22 * MathF.Tan(CameraFrame.FieldOfViewDegrees * MathF.PI / 360f);
+        if (MathF.Abs(zoom - 1f) > 0.0005f)
+        {
+            projection.M11 /= zoom;
+            projection.M22 /= zoom;
+        }
+
+        return projection;
     }
 
     /// <summary>Back to the world's projection.</summary>

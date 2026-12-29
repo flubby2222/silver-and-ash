@@ -1,7 +1,8 @@
 namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
-/// How heavy an enemy is for the blows it takes (issue #1086): it decides how long a charged blow staggers it. Not to be
+/// How heavy an enemy is for the blows it takes: it decides how long a charged blow staggers it (issue #1086) and how much
+/// of a push it takes at most (issue #1087, <see cref="WeightBalance"/>). Not to be
 /// confused with <see cref="EnemyClass"/>, which only says what its health bar looks like.
 /// </summary>
 public enum WeightClass
@@ -9,7 +10,7 @@ public enum WeightClass
     /// <summary>A small foe: the ghoul, the bat.</summary>
     Light,
 
-    /// <summary>A big foe: the variant ghoul, the crypt warden.</summary>
+    /// <summary>A big foe: the variant ghoul, the crossbow skeleton, the crypt warden.</summary>
     Heavy,
 
     /// <summary>The boss: Gorm.</summary>
@@ -26,6 +27,7 @@ internal static class WeightClasses
             [(typeof(Ghoul), EnemyClass.Normal)] = WeightClass.Light,
             [(typeof(Ghoul), EnemyClass.Elite)] = WeightClass.Heavy,
             [(typeof(Bat), EnemyClass.Normal)] = WeightClass.Light,
+            [(typeof(CrossbowSkeleton), EnemyClass.Elite)] = WeightClass.Heavy,
             [(typeof(CryptWarden), EnemyClass.ElitePlus)] = WeightClass.Heavy,
             [(typeof(Gorm), EnemyClass.Boss)] = WeightClass.Boss,
         };

@@ -20,6 +20,13 @@
   "FullyQualifiedName~Core.Tests.Physics"). Verkuerzt den Teillauf stark, weil Stryker
   sonst zweimal die ganze Suite (6000 Tests) als Vorlauf braucht; Mutanten, die nur ein
   ausgeschlossener Test bemerken wuerde, ueberleben dann scheinbar.
+.PARAMETER OhneLangsame
+  Pfad einer .trx-Datei eines Testlaufs (dotnet test --logger "trx;LogFileName=lauf.trx"): Testmethoden, die darin
+  laenger als -LangsamAb Sekunden liefen, kommen nicht in den Testfilter (zusaetzlich zu -TestFilter). Spart bei
+  Vorlauf und Abdeckungslauf Stunden; ueberlebende Mutanten danach mit breiterem Filter ueber tools/gegenprobe.sh
+  nachfahren (Issue #1769).
+.PARAMETER LangsamAb
+  Grenze in Sekunden fuer -OhneLangsame (Standard 1).
 .PARAMETER Trocken
   Gibt nur die Stryker-Argumente aus und startet nichts (zum Pruefen von -Mutate, -Zeilen, -Geaendert).
 .PARAMETER Concurrency
@@ -33,7 +40,9 @@ param(
     [switch]$Geaendert,
     [switch]$Trocken,
     [int]$Concurrency = 0,
-    [string]$TestFilter = ''
+    [string]$TestFilter = '',
+    [string]$OhneLangsame = '',
+    [double]$LangsamAb = 1
 )
 $ErrorActionPreference = 'Stop'
 
@@ -51,6 +60,16 @@ $patterns = @($Mutate | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 foreach ($p in $patterns) { Assert-SafeValue '-Mutate' $p }
 if ($TestFilter) { Assert-SafeValue '-TestFilter' $TestFilter }
 if ($Concurrency -lt 0) { throw '-Concurrency darf nicht negativ sein.' }
+
+if ($LangsamAb -le 0) { throw '-LangsamAb muss groesser als 0 sein.' }
+$ausschluss = @()
+$filter = $TestFilter
+if ($OhneLangsame) {
+    $ausschluss = @(Get-StrykerLangsameTests $OhneLangsame $LangsamAb)
+    $filter = Join-StrykerTestFilter $TestFilter $ausschluss
+    if ($filter) { Assert-SafeValue 'Testfilter aus -OhneLangsame' $filter }
+    Write-Host ("-OhneLangsame: {0} Testmethoden oder ganze Klassen ueber {1} s ausgeschlossen." -f $ausschluss.Count, $LangsamAb)
+}
 
 $repo = Split-Path -Parent $PSScriptRoot
 $coreDir = Join-Path $repo 'src/SilverAndAsh.Core'
@@ -102,7 +121,7 @@ $strykerArgs = @('stryker', '-f', $config, '--skip-version-check', '-O', $out)
 foreach ($m in $patterns) {
     $strykerArgs += @('-m', ($m -replace '\\', '/'))
 }
-if ($TestFilter) { $strykerArgs += @('--test-case-filter', $TestFilter) }
+if ($filter) { $strykerArgs += @('--test-case-filter', $filter) }
 if ($Concurrency -gt 0) { $strykerArgs += @('-c', "$Concurrency") }
 
 if ($Trocken) { Write-Host ('dotnet ' + ($strykerArgs -join ' ')); exit 0 }
@@ -156,6 +175,11 @@ try {
         # Zahlen je Datei dieses Laufs. Die Zeile "mutants got status CompileError" im Protokoll
         # zaehlt ganz Core, nicht die Datei (Issue #1140).
         Format-StrykerBericht $json | ForEach-Object { Write-Host $_ }
+        Format-StrykerZeitueberschreitungen $json | ForEach-Object { Write-Host $_ }
+        if ($ausschluss.Count -gt 0) {
+            Write-Host "Langsame Tests waren ausgeschlossen: Was hier ueberlebt oder ohne Abdeckung ist, kann ein solcher Test bemerken."
+            Write-Host 'Diese Mutanten mit breiterem Testfilter ueber tools/gegenprobe.sh nachfahren.'
+        }
     }
 }
 finally {

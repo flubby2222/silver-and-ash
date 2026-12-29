@@ -152,6 +152,7 @@ public class PhotoSceneTests
             "menu-title", "menu-pause", "menu-settings", "menu-settings-gif", "menu-quit", "menu-sample", "menu-end", "menu-levelup", "menu-levelup-late",
             "ghoul-shotbody-front", "ghoul-shotbody-side",
             "crossbow-skeleton-rest-4m", "crossbow-skeleton-announce-4m", "crossbow-skeleton-announce-2m",
+            "crossbow-skeleton-flee-3m", "crossbow-skeleton-burning-3m", "crossbow-skeleton-chilled-3m", "crossbow-skeleton-flee-6m", "crossbow-skeleton-flee-9m", "crossbow-skeleton-span-8m", "crossbow-skeleton-aim-8m", "crossbow-skeleton-bolt-8m", "crossbow-skeleton-hit-6m",
             "crypt-warden-rest-4m", "crypt-warden-announce-4m", "crypt-warden-announce-2m", "crypt-warden-enemy-4m", "crypt-warden-enemy-windup", "crypt-warden-swing-hit", "crypt-warden-swing-recovery", "crypt-warden-enemy-hit", "crypt-warden-enemy-hit-critical", "crypt-warden-ring-release", "crypt-warden-ring-heal", "crypt-warden-ring-heal-three", "crypt-warden-ring-heal-start", "crypt-warden-ring-heal-warden",
             "wall-pillar-a-corridor", "wall-pillar-a-room", "wall-pillar-b-corridor", "wall-pillar-b-room",
             "wall-pillar-c-corridor", "wall-pillar-c-room",
@@ -170,6 +171,8 @@ public class PhotoSceneTests
             "wall-niche-shelf-c-corridor", "wall-niche-shelf-c-room",
             "wall-niche-bottles", "wall-niche-bottles-askew", "wall-niche-bottles-shelf", "wall-niche-bottles-shelf-askew",
             "wall-niche-candles", "wall-niche-candles-askew", "wall-niche-skulls", "wall-niche-skulls-askew",
+            "wall-niche-bottles-bare", "wall-niche-bottles-shelf-bare", "wall-niche-candles-bare", "wall-niche-skulls-bare",
+            "wall-niche-shelf-empty",
             "boss-portal-front-6m", "boss-portal-front-6m-open", "boss-portal-back-6m", "boss-portal-back-6m-open",
             "boss-portal-barred", "boss-portal-gorm",
             "bullet-impact-wall",
@@ -197,7 +200,7 @@ public class PhotoSceneTests
             "showroom-whip", "showroom-hunter", "hud-whip", "course-1-whip",
             "course-1-crossbow", "crossbow-loaded", "crossbow-shot", "crossbow-relaxed", "crossbow-reload-pull", "crossbow-reload-catch", "crossbow-reload-end",
             "showroom-crossbow", "hud-crossbow",
-            "knives-rest-3", "knives-rest-2", "knives-rest-1", "knives-throw", "knives-flight", "knives-dummy-3m", "knives-gorm-3m", "knives-stone-3m",
+            "knives-rest-3", "knives-rest-2", "knives-rest-1", "knives-rest-0", "knives-throw", "knives-flight", "knives-dummy-3m", "knives-gorm-3m", "knives-stone-3m",
             "knives-reload-down", "knives-reload-up", "hud-knives", "knives-stone-8m",
             "loot-shimmer-3m", "loot-shimmer-8m", "loot-shimmer-weapons-3m", "loot-shimmer-knives-2m", "loot-shimmer-blade-2m", "loot-shimmer-rifle-2m", "loot-shimmer-blunderbuss-2m", "loot-shimmer-long-3m", "loot-shimmer-melee-3m", "loot-shimmer-melee-5m", "loot-shimmer-pistol-crossbow-3m", "loot-shimmer-pistol-crossbow-5m", "loot-shimmer-all-weapons-3m", "loot-shimmer-pair-3m",
             "loot-shimmer-frost-4m", "loot-shimmer-step-4m", "loot-shimmer-30",
@@ -207,8 +210,18 @@ public class PhotoSceneTests
             "rest-world", "rest-blade-pistol", "rest-club", "rest-axe", "rest-whip", "rest-rifle", "rest-blunderbuss", "rest-crossbow", "rest-knives", // issue #1067
             "rest-sleeve-blade", "rest-sleeve-club", "rest-sleeve-axe", "rest-sleeve-whip", // issue #1077
             "gorm-stones-early", "gorm-stones-late", // issue #1045
+            "props-10m", "props-10m-broken", "props-2m-table-stack", "props-2m-table-stack-broken", "props-2m-barrel-chair",
+            "props-2m-barrel-chair-broken", "props-2m-bucket-urn", "props-2m-bucket-urn-broken", "props-2m-pumpkin-candle",
+            "props-2m-pumpkin-candle-broken", "props-2m-table-hit-1", "props-2m-table-hit-2", // issue #1443
+            "dungeon-2m-chained-wall", "dungeon-2m-ball-and-chain", "dungeon-2m-straw-bed", "dungeon-2m-iron-cage", "dungeon-2m-hanging-chain",
+            "dungeon-2m-grille-door", "dungeon-9m-chained-wall", "dungeon-9m-ball-and-chain", "dungeon-9m-straw-bed", "dungeon-9m-iron-cage",
+            "dungeon-9m-hanging-chain", "dungeon-9m-grille-door", // issue #1475
             "height-35", "height-45", "height-60", "height-80", "height-stairs-80", // issue #1405
+            "earth-room", "earth-room-around", "earth-room-corner", "earth-room-corner-around", "earth-room-yoke", "earth-room-gap",
+            "earth-room-10m", "earth-room-back", "earth-room-wall", "earth-room-breach-a", "earth-room-breach-b", "earth-room-breach-c",
+            "earth-room-breach-d", "earth-room-breach-mirrored", // issue #1416
             "lights-torches", "lights-candles", "lights-chests", "lights-wall-lit", "lights-wall-dark", "lights-crowd", // issue #1409
+            "candles-3m", "candles-1m", "candles-wall-lit", "candles-wall-dark", "candles-wall-empty", "candles-crowd", // issue #1446
             "menu-settings-middle", "menu-settings-end", // issue #1030: the list turns
         ];
 
@@ -1052,6 +1065,10 @@ public class PhotoSceneTests
     [InlineData("wall-niche-candles-askew", WallNicheForm.DeepWithShelf, WallNicheFilling.Candles, 0.9f, 1.4f)]
     [InlineData("wall-niche-skulls", WallNicheForm.DeepWithShelf, WallNicheFilling.Skulls, 2f, 0.3f)]
     [InlineData("wall-niche-skulls-askew", WallNicheForm.DeepWithShelf, WallNicheFilling.Skulls, 0.9f, 1.4f)]
+    [InlineData("wall-niche-bottles-bare", WallNicheForm.Deep, WallNicheFilling.Bottles, 2f, 0.3f)]
+    [InlineData("wall-niche-bottles-shelf-bare", WallNicheForm.DeepWithShelf, WallNicheFilling.Bottles, 2f, 0.3f)]
+    [InlineData("wall-niche-candles-bare", WallNicheForm.DeepWithShelf, WallNicheFilling.Candles, 2f, 0.3f)]
+    [InlineData("wall-niche-skulls-bare", WallNicheForm.DeepWithShelf, WallNicheFilling.Skulls, 2f, 0.3f)]
     public void The_filled_niche_scenes_look_into_the_pocket_of_a_niche_with_that_filling(
         string name, WallNicheForm form, WallNicheFilling filling, float away, float aside)
     {
@@ -1077,6 +1094,41 @@ public class PhotoSceneTests
             // Askew: the view meets the wall at less than 45 degrees.
             Assert.True(MathF.Abs(Vector3.Dot(looking, niche.Facing)) < MathF.Sqrt(0.5f));
         }
+    }
+
+    [Theory]
+    [InlineData("wall-niche-bottles-bare")]
+    [InlineData("wall-niche-bottles-shelf-bare")]
+    [InlineData("wall-niche-candles-bare")]
+    [InlineData("wall-niche-skulls-bare")]
+    [InlineData("wall-niche-shelf-empty")]
+    public void The_bare_niche_scenes_show_nothing_in_front_of_the_model(string name)
+    {
+        // Issue #554: a picture of a model shows it free - no hands, no weapon, no showroom label.
+        Assert.True(Built(name).ShowsOnlyTheWorld);
+    }
+
+    [Fact]
+    public void The_empty_shelf_scene_looks_at_an_empty_deep_niche_with_a_shelf_from_2_m()
+    {
+        // Issue #554: the only scene with an empty shelf, seen from the front at the height just above the board.
+        var setup = Built("wall-niche-shelf-empty");
+        setup.Run();
+        var world = setup.World;
+        var niche = world.Showroom!.WallNiches.MinBy(exhibit => Vector3.Distance(exhibit.Position, world.Player.Position))!;
+
+        Assert.Equal(WallNicheForm.DeepWithShelf, niche.Form);
+        Assert.Equal(WallNicheFilling.None, niche.Filling);
+        Assert.Equal(WallNicheSize.Room, niche.Size);
+        Assert.Equal(TextureVariant.A, niche.Variant);
+        Assert.False(world.Level.CellAt(world.Player.Position).IsSolid);
+        var offset = world.Player.Position - niche.Position;
+        Assert.Equal(2f, Vector3.Dot(offset, niche.Facing), 0.01f);
+        Assert.Equal(0.3f, offset.X, 0.01f);
+        var target = (niche.Position - (niche.Facing * (WallNicheLook.PocketDepth / 2f)))
+            with { Y = niche.Position.Y + WallNicheFillingLook.ShelfTop + 0.15f };
+        var aimed = Vector3.Normalize(target - world.Player.EyePosition);
+        Assert.True(Vector3.Dot(world.Player.View.Forward, aimed) > 0.999f);
     }
 
     [Theory]

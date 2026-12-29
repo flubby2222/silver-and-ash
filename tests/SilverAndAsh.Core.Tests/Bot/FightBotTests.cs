@@ -153,30 +153,32 @@ public class FightBotTests
     // A short real run that is lost: the player is mortal, the run ends by itself, and the same seed gives the same result.
     // Since issue #1514 the bot gets out of the way of blows and wins nearly every run, so the loss does not hang on a
     // seed: the player starts with a single point of health (health boons add a few), so a blow which lands ends the run.
+    // It reacts after a quarter of a second: without that delay it is not hit at all since issue #334 (new enemies).
     [Fact]
     public void ARun_EndsAndRepeatsExactly()
     {
         var zero = new LevelZero(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")));
         var frail = Balance with { Player = Balance.Player with { MaxHealth = 1 } };
-        var mode = new FightMode { Balance = frail };
+        var mode = new FightMode { Balance = frail, Reactions = [0.25f] };
 
-        var first = mode.Fight(zero, 3, WeaponKind.Pistol, new Report());
+        var first = mode.Fight(zero, 2, WeaponKind.Pistol, new Report());
 
-        Assert.Equal(first, mode.Fight(zero, 3, WeaponKind.Pistol, new Report()));
+        Assert.Equal(first, mode.Fight(zero, 2, WeaponKind.Pistol, new Report()));
         Assert.Equal(FightEnd.Died, first.End);
     }
 
-    // The other way a run ends (issue #1514): with full health seed 3 with the pistol is won, the player takes damage on
-    // the way, and it repeats as well.
+    // The other way a run ends (issue #1514): with full health seed 2 with the pistol is won, the player takes damage on
+    // the way, and it repeats as well. Seed 2 since enemies attack one after the other (issue #1403): shots of the bats
+    // land there, while in seed 6, used before, nothing does any more.
     [Fact]
     public void AWonRun_EndsAndRepeatsExactly()
     {
         var zero = new LevelZero(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")));
-        var mode = new FightMode { Balance = Balance };
+        var mode = new FightMode { Balance = Balance, Reactions = [0.25f] };
 
-        var first = mode.Fight(zero, 3, WeaponKind.Pistol, new Report());
+        var first = mode.Fight(zero, 2, WeaponKind.Pistol, new Report());
 
-        Assert.Equal(first, mode.Fight(zero, 3, WeaponKind.Pistol, new Report()));
+        Assert.Equal(first, mode.Fight(zero, 2, WeaponKind.Pistol, new Report()));
         Assert.Equal(FightEnd.Won, first.End);
         Assert.True(first.DamageTaken > 0);
     }

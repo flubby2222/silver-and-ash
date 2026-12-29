@@ -83,7 +83,7 @@ public sealed record MeleeChargeDropped(int PlayerId) : GameEvent, IPlayerSound;
 /// pulls target <paramref name="TargetId"/> (a ghoul or a bat) <paramref name="Distance"/> metres in towards them. Comes
 /// in the same tick after the target's hit events; <see cref="GameEvent.Place"/> is where the target was when it was
 /// caught, so the pull is heard there. A hit that pulls no one (Gorm, an enemy already close, the edge of a pit right
-/// in front of it) sends none.
+/// in front of it) sends none. After a counter (issue #1087) it comes later, in the tick in which the flight ends and the pull begins.
 /// </summary>
 public sealed record MeleePulled(int TargetId, int PlayerId, WeaponKind Weapon, float Distance) : GameEvent;
 
@@ -93,6 +93,26 @@ public sealed record MeleePulled(int TargetId, int PlayerId, WeaponKind Weapon, 
 /// enemy's hit events; <see cref="GameEvent.Place"/> is where the enemy was then. Nothing is heard or drawn from it yet.
 /// </summary>
 public sealed record EnemyStaggered(int TargetId, int PlayerId, WeaponKind Weapon) : GameEvent;
+
+/// <summary>
+/// A counter (issue #1087): a charged blow of player <paramref name="PlayerId"/> with the melee weapon
+/// <paramref name="Weapon"/> hit enemy <paramref name="TargetId"/> in its <see cref="CounterWindow"/>, right before an attack -
+/// the attack is broken off at once. Once per counter, in the tick of the swing, right after its <see cref="EnemyStaggered"/>;
+/// <see cref="GameEvent.Place"/> is where the enemy was then. The enemy stands until the weapon arrives: <see cref="CounterLanded"/>.
+/// A blow that kills in the window counters as well: then this comes after the hit and the death, without an <see cref="EnemyStaggered"/>.
+/// </summary>
+public sealed record EnemyCountered(int TargetId, int PlayerId, WeaponKind Weapon) : GameEvent;
+
+/// <summary>
+/// The weapon <paramref name="Weapon"/> of player <paramref name="PlayerId"/> arrives in the picture at enemy
+/// <paramref name="TargetId"/>, which it has countered (issue #1087): in this tick the enemy's flight begins. It met the
+/// body at <paramref name="Point"/> (also the <see cref="GameEvent.Place"/>); <paramref name="Direction"/> (level, length 1)
+/// is the way it flies, straight away from the player. Once per countered enemy, <see cref="SwingTiming.SecondsToImpact"/>
+/// after its <see cref="EnemyCountered"/> - in the very tick in which <see cref="Presentation.HeldBlows"/> shows a blow of axe or
+/// blade. If the counter itself killed the enemy it comes all the same, but nothing flies, staggers or is pulled in:
+/// <paramref name="Point"/> then lies on the body as it was struck, <paramref name="Direction"/> is only the way of the blow. None for an enemy that died of something else in between.
+/// </summary>
+public sealed record CounterLanded(int TargetId, int PlayerId, WeaponKind Weapon, Vector3 Point, Vector3 Direction) : GameEvent;
 
 /// <summary>
 /// Player <paramref name="PlayerId"/> fired the ranged weapon <paramref name="Weapon"/> (the pistol unless said
@@ -138,12 +158,18 @@ public sealed record WeaponDropped(
 public sealed record AttackDeflected(int TargetId, int PlayerId, WeaponKind Weapon, Vector3 Point, Vector3 Normal) : GameEvent;
 
 /// <summary>
-/// A shot of the ranged weapon <paramref name="Weapon"/> hit a wall, a column, the floor or the ceiling at
+/// A shot of the ranged weapon <paramref name="Weapon"/> hit a wall, a column, the floor, the ceiling or a prop at
 /// <paramref name="Point"/>; <paramref name="Normal"/> points out of the surface. The weapon is there for its own sound
 /// and mark (issue #203: a stake sticks in the stone where a bullet leaves a hole).
 /// </summary>
 public sealed record BulletImpact(Vector3 Point, Vector3 Normal, WeaponKind Weapon = WeaponKind.Pistol) : GameEvent
 {
+    /// <summary>
+    /// The prop that breaks which the shot hit (issue #1443), null for stone: it may be gone in the same tick, so no
+    /// mark stays there.
+    /// </summary>
+    public int? PropId { get; init; }
+
     /// <summary>
     /// Which way the shot flew when it hit (length 1), so the picture can put the mark on what it draws there
     /// (issue #1569); zero if unknown.
@@ -156,6 +182,38 @@ public sealed record BulletImpact(Vector3 Point, Vector3 Normal, WeaponKind Weap
     /// </summary>
     public float Flown { get; init; }
 }
+
+/// <summary>
+/// A hit of player <paramref name="PlayerId"/> with <paramref name="Weapon"/> (null: a dash, issue #1737) damaged prop <paramref name="PropId"/>
+/// without breaking it (issue #1443, the table): its <paramref name="Hits"/> hit, at <paramref name="Spot"/>, along
+/// <paramref name="Direction"/> (flat). <paramref name="Prop"/> is the prop as it stands.
+/// </summary>
+public sealed record PropDamaged(
+    int PropId, int PlayerId, World.Prop Prop, Vector3 Spot, Vector3 Direction, WeaponKind? Weapon, int Hits) : GameEvent;
+
+/// <summary>
+/// Player <paramref name="PlayerId"/> broke prop <paramref name="PropId"/> with <paramref name="Weapon"/> (issue #1443) or,
+/// if that is null, by dashing into it (issue #1737):
+/// it no longer stands in the level. Without a player it fell and broke on the body it came down on; that is nobody's hit.
+/// <paramref name="Prop"/> is where it stood or came down, <paramref name="Spot"/> where the blow landed or the body was
+/// met, <paramref name="Direction"/> the way it went (flat).
+/// </summary>
+public sealed record PropBroken(
+    int PropId, int? PlayerId, World.Prop Prop, Vector3 Spot, Vector3 Direction, WeaponKind? Weapon) : GameEvent;
+
+/// <summary>
+/// A weapon of player <paramref name="PlayerId"/> met prop <paramref name="PropId"/>, which never breaks (stone and iron,
+/// issue #1535), at <paramref name="Spot"/>, along <paramref name="Direction"/>. Nothing about the prop changes: the
+/// event is there to be heard. A shot or a knife reports its usual impact as well.
+/// </summary>
+public sealed record PropStruck(
+    int PropId, int PlayerId, World.Prop Prop, Vector3 Spot, Vector3 Direction, WeaponKind Weapon) : GameEvent;
+
+/// <summary>What carried prop <paramref name="PropId"/> broke: it starts to fall as <paramref name="Fall"/> says (issue #1443).</summary>
+public sealed record PropFalling(int PropId, PropFall Fall) : GameEvent;
+
+/// <summary>Prop <paramref name="PropId"/> came down from its fall and stands as <paramref name="Prop"/> (issue #1443).</summary>
+public sealed record PropLanded(int PropId, World.Prop Prop) : GameEvent;
 
 /// <summary>
 /// Training dummy <paramref name="DummyId"/> took <paramref name="Damage"/>; <paramref name="Critical"/> for a critical
@@ -205,7 +263,11 @@ public sealed record KnifeRicocheted(int KnifeId, int PlayerId, WeaponKind Weapo
 public sealed record ProjectileFired(int ProjectileId, Vector3 Origin) : GameEvent;
 
 /// <summary>Projectile <paramref name="ProjectileId"/> hit player <paramref name="PlayerId"/> at <paramref name="Point"/>.</summary>
-public sealed record ProjectileHitPlayer(int ProjectileId, int PlayerId, Vector3 Point) : GameEvent;
+public sealed record ProjectileHitPlayer(int ProjectileId, int PlayerId, Vector3 Point) : GameEvent
+{
+    /// <summary>What it was: the spit of a bat or the bolt of a crossbow skeleton (issue #334).</summary>
+    public ProjectileKind Kind { get; init; }
+}
 
 /// <summary>Projectile <paramref name="ProjectileId"/> hit a wall, the floor or the ceiling at <paramref name="Point"/>.</summary>
 public sealed record ProjectileImpact(int ProjectileId, Vector3 Point) : GameEvent;
@@ -374,6 +436,35 @@ public sealed record GhoulWindUp(int GhoulId) : GameEvent;
 
 /// <summary>Ghoul <paramref name="GhoulId"/> strikes; <paramref name="Hit"/> tells whether the blow landed.</summary>
 public sealed record GhoulStruck(int GhoulId, bool Hit) : GameEvent;
+
+/// <summary>Crossbow skeleton <paramref name="SkeletonId"/> took <paramref name="Damage"/> (issue #334); <paramref name="Critical"/> for a hit on the skull or by a boon.</summary>
+public sealed record CrossbowSkeletonHit(int SkeletonId, int Damage, bool Critical = false) : GameEvent
+{
+    /// <summary>How it was dealt (issue #771): a burn pulse is no reason to flash, flinch or cry out.</summary>
+    public DamageKind Kind { get; init; }
+}
+
+/// <summary>Crossbow skeleton <paramref name="SkeletonId"/> reached 0 health and falls apart.</summary>
+public sealed record CrossbowSkeletonDied(int SkeletonId) : GameEvent;
+
+/// <summary>
+/// Crossbow skeleton <paramref name="SkeletonId"/> starts to span its crossbow (issue #334). The shot follows exactly
+/// <see cref="CrossbowSkeletonBalance.WindUpTime"/> later (<see cref="CrossbowSkeletonShot"/>) unless it breaks off
+/// (<see cref="CrossbowSkeletonBrokeOff"/>). For the announcement's sound.
+/// </summary>
+public sealed record CrossbowSkeletonWindUp(int SkeletonId) : GameEvent;
+
+/// <summary>Crossbow skeleton <paramref name="SkeletonId"/> gives up a shot it has announced: a player came too near, or it is stunned.</summary>
+public sealed record CrossbowSkeletonBrokeOff(int SkeletonId) : GameEvent;
+
+/// <summary>Crossbow skeleton <paramref name="SkeletonId"/> shoots a bolt from <paramref name="Origin"/> along <paramref name="Direction"/> (length 1); the world lets it fly.</summary>
+public sealed record CrossbowSkeletonShot(int SkeletonId, Vector3 Origin, Vector3 Direction) : GameEvent;
+
+/// <summary>Crossbow skeleton <paramref name="SkeletonId"/> puts a foot down; <paramref name="Running"/> while it backs away.</summary>
+public sealed record CrossbowSkeletonStepped(int SkeletonId, bool Running) : GameEvent;
+
+/// <summary>Crossbow skeleton <paramref name="SkeletonId"/> turns round to run from players who are too near (issue #1559). For its sound.</summary>
+public sealed record CrossbowSkeletonTurnedToFlee(int SkeletonId) : GameEvent;
 
 /// <summary>Crypt warden <paramref name="WardenId"/> took <paramref name="Damage"/> (issue #335); <paramref name="Critical"/> only through a damage rule that makes body hits critical (boons, issue #1551) - it has no weak spot.</summary>
 public sealed record CryptWardenHit(int WardenId, int Damage, bool Critical = false) : GameEvent

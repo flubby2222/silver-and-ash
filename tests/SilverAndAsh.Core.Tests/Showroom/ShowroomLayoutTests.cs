@@ -682,6 +682,20 @@ public class ShowroomLayoutTests
         Assert.Equal(WallNicheFilling.None, ShowroomLayout.DeepNicheFilling(ShowroomPart.Corridor, 99));
     }
 
+    [Theory]
+    [InlineData(0, WallNicheFilling.Candles)]
+    [InlineData(2, WallNicheFilling.Skulls)]
+    public void A_deep_niche_that_does_not_take_its_filling_stops_the_build(int without, WallNicheFilling filling)
+    {
+        // Issue #554: the niches take turns without and with a shelf, so the niches 0 and 2 of a part have none.
+        var layout = ShowroomLayout.Build();
+
+        var error = Assert.Throws<InvalidOperationException>(() => ShowroomLayout.DeepWallNiches(
+            layout.Level, layout.Sections, (_, index) => index == without ? filling : WallNicheFilling.None));
+
+        Assert.Equal($"Deep niche {without} of the Corridor takes no {filling}.", error.Message);
+    }
+
     [Fact]
     public void Every_deep_niche_and_only_a_deep_niche_leaves_its_hole_in_the_wall()
     {

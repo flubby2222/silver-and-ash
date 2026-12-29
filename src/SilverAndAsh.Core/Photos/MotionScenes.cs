@@ -218,6 +218,7 @@ public static class MotionScenes
             BeforeBreakingColumn, FrameEvery: 3),
         ThrowingKnivesScenes.Ricochet(),
         .. LootShimmerScenes.Clips(),
+        .. CrossbowSkeletonScenes.Clips(),
         .. CryptWardenDeathScenes.Clips(),
         new("chest-reveal-common-clip", "The whole reveal of a Common piece out of an open chest 2.4 m away: the flashing models, the one strike, the piece rising (issue #1339).",
             studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Common, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Common) + 20 }),
@@ -232,6 +233,9 @@ public static class MotionScenes
         ThrowingKnivesScenes.StraightNear(),
         ThrowingKnivesScenes.AcrossNear(),
         ThrowingKnivesScenes.AtRunningGhoul(),
+        ThrowingKnivesScenes.Hand(),
+        ThrowingKnivesScenes.EarlyReload(),
+        ThrowingKnivesScenes.BrokenOffReload(),
         .. WeaponPictureScenes.Clips(),
         new("ghoul-burn-2s", "A ghoul 8 m away set alight by a Cleansing Flame, the whole fire (4 s) and three ticks after: the flames beat in their five frames, the sparks rise, and with the last tick the flames and the tint are gone (issue #889).",
             studio =>
@@ -271,6 +275,13 @@ public static class MotionScenes
         .. CombatFeedbackScenes.Clips(),
         .. WeaponEffectScenes.Clips(),
         .. DamageNumberScenes.Clips(),
+        .. PropScenes.Clips(),
+        .. CounterScenes.Clips(),
+        .. StaggerScenes.Clips(),
+        EarthRoomScenes.WalkIn(),
+        EarthRoomScenes.BreakAndWalkIn(),
+        .. GhoulCrowdScenes.Clips(),
+        .. CandleScenes.Clips(),
     ];
 
     /// <summary>The clip called <paramref name="name"/>, or null.</summary>

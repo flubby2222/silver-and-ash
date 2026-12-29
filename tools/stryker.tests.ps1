@@ -141,6 +141,76 @@ try {
 }
 finally { Remove-Item -LiteralPath $fake -Force }
 
+# --- Mutants that only ran into the time limit (issue #1765): listed one by one, not counted as killed.
+$quelle = "class P`r`n{`r`n    Strike(a, b);`r`n    return x != y;`r`n    Go(`r`n        fast);`r`n}`r`n"
+$mt = { param($st, $mutator, $neu, $z1, $s1, $z2, $s2)
+    [pscustomobject]@{ status = $st; mutatorName = $mutator; replacement = $neu
+        location = [pscustomobject]@{ start = [pscustomobject]@{ line = $z1; column = $s1 }; end = [pscustomobject]@{ line = $z2; column = $s2 } } } }
+$rep = [pscustomobject]@{ files = [pscustomobject]@{
+    'D:\x\src\SilverAndAsh.Core\Gameplay\Player.cs' = [pscustomobject]@{ source = $quelle; mutants = @(
+        (& $mt 'Timeout' 'Statement mutation' ';' 5 5 6 15),
+        (& $mt 'Timeout' 'Equality mutation' 'x == y' 4 12 4 18),
+        (& $mt 'Killed' 'Statement mutation' 'KILLEDONE' 3 5 3 18),
+        (& $mt 'Survived' 'Statement mutation' 'SURVIVEDONE' 3 5 3 18),
+        (& $mt 'NoCoverage' 'Statement mutation' 'UNCOVERED' 3 5 3 18),
+        (& $mt 'CompileError' 'Statement mutation' 'BROKEN' 3 5 3 18),
+        (& $mt 'Ignored' 'Statement mutation' 'SKIPPED' 3 5 3 18)) }
+} }
+try {
+    $rep | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $fake -Encoding UTF8
+    $lines = @(Format-StrykerZeitueberschreitungen $fake)
+    $text = $lines -join "`n"
+    $liste = @($lines | Where-Object { $_ -like 'src/SilverAndAsh.Core/*' })
+    Check 'timeouts: one line per timeout, none for the other states' ($liste.Count -eq 2 -and $text -notmatch 'KILLEDONE|SURVIVEDONE|UNCOVERED|BROKEN|SKIPPED')
+    Check 'timeouts: file, line, mutator and the code before and after, sorted by line' ($liste[0] -ceq 'src/SilverAndAsh.Core/Gameplay/Player.cs:4 | Equality mutation | x != y -> x == y')
+    Check 'timeouts: a span over two lines is put on one' ($liste[1] -ceq 'src/SilverAndAsh.Core/Gameplay/Player.cs:5 | Statement mutation | Go( fast); -> ;')
+    Check 'timeouts: killed counted without them, score with and without' ($text -match 'Wirklich getoetet: 1 von 5, Score ohne Zeitueberschreitungen 20[,.]0 % \(mit: 60[,.]0 %\)')
+    Check 'timeouts: says to run them again with gegenprobe.sh' ($text -match 'tools/gegenprobe\.sh ')
+    Check 'timeouts: a finished gegenprobe.sh line under every one' (@($lines | Where-Object { $_ -like '  tools/gegenprobe.sh *Player.cs *Player' }).Count -eq 2)
+
+    $rep.files.'D:\x\src\SilverAndAsh.Core\Gameplay\Player.cs'.mutants = @((& $mt 'Killed' 'Statement mutation' ';' 3 5 3 18))
+    $rep | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $fake -Encoding UTF8
+    $lines = @(Format-StrykerZeitueberschreitungen $fake)
+    Check 'timeouts: without any, one line says so' ($lines.Count -eq 1 -and $lines[0] -ceq 'Zeitueberschreitungen: keine.')
+}
+finally { Remove-Item -LiteralPath $fake -Force }
+
+# --- The finished call of gegenprobe.sh for a timeout (issue #1769).
+$quelle = [string[]]@('class P', '{', '    void A() {', '        x = a + 1;', '    }', '    void B() {', '        x = a + 1;', '    }', "    var s = `$`"it's {n}`";", '    Go(', '        fast);', '}')
+$ort = { param($z1, $s1, $z2, $s2) [pscustomobject]@{ start = [pscustomobject]@{ line = $z1; column = $s1 }; end = [pscustomobject]@{ line = $z2; column = $s2 } } }
+$r = New-StrykerGegenprobe 'src/SilverAndAsh.Core/P.cs' $quelle (& $ort 9 13 9 24) '""' 'P'
+Check 'gegenprobe line: a line that occurs once is taken literally, quotes escaped for bash' ($r -ceq "tools/gegenprobe.sh src/SilverAndAsh.Core/P.cs 'var s = `$`"it'\''s {n}`";' 'var s = `"`";' P")
+$r = New-StrykerGegenprobe 'src/SilverAndAsh.Core/P.cs' $quelle (& $ort 7 13 7 18) 'a - 1' 'P'
+Check 'gegenprobe line: a line that occurs twice takes the lines around it, with --regex' ($r -ceq "tools/gegenprobe.sh --regex src/SilverAndAsh.Core/P.cs 'void B\(\) \{(\s+)x \= a \+ 1\;(\s+)\}' 'void B() {`${1}x = a - 1;`${2}}' P")
+$r = New-StrykerGegenprobe 'src/SilverAndAsh.Core/P.cs' $quelle (& $ort 10 5 11 15) ';' 'P'
+Check 'gegenprobe line: a span over two lines is a regex over both' ($r -ceq "tools/gegenprobe.sh --regex src/SilverAndAsh.Core/P.cs 'Go\(\s+fast\)\;' ';' P")
+Check 'gegenprobe line: nothing for a span outside the source' ((New-StrykerGegenprobe 'f' $quelle (& $ort 40 1 40 2) ';' 'P') -eq '')
+Check 'gegenprobe line: nothing without source' ((New-StrykerGegenprobe 'f' $null (& $ort 1 1 1 2) ';' 'P') -eq '')
+
+# --- Slow tests out of the test filter (issue #1769).
+$trx = Join-Path ([IO.Path]::GetTempPath()) ('stryker-zeiten-' + [guid]::NewGuid().ToString('N') + '.trx')
+$faelle = @(@('N.Mixed', 'N.Mixed.Fast', '00:00:00.0100000'), @('N.Mixed', 'N.Mixed.Slow(x: 1)', '00:00:00.2000000'), @('N.Mixed', 'N.Mixed.Slow(x: 2)', '00:00:03.0000000'),
+    @('N.AllSlow', 'One', '00:00:02.0000000'), @('N.AllSlow', 'Two', '00:01:00.0000000'), @('N.AllFast', 'Quick', '00:00:00.9000000'))
+$defs = ''; $res = ''; $i = 0
+foreach ($f in $faelle) {
+    $i++
+    $defs += "<UnitTest name=`"t$i`" id=`"$i`"><TestMethod className=`"$($f[0])`" name=`"$($f[1])`" /></UnitTest>"
+    $res += "<UnitTestResult testId=`"$i`" testName=`"t$i`" duration=`"$($f[2])`" />"
+}
+try {
+    Set-Content -LiteralPath $trx -Encoding UTF8 -Value "<?xml version=`"1.0`"?><TestRun xmlns=`"http://microsoft.com/schemas/VisualStudio/TeamTest/2010`"><Results>$res</Results><TestDefinitions>$defs</TestDefinitions></TestRun>"
+    $t = @(Get-StrykerLangsameTests $trx 1)
+    Check 'slow tests: one term for the slow method, one for the class that is slow throughout, none for fast ones' (($t -join '|') -ceq 'FullyQualifiedName!~N.AllSlow.|FullyQualifiedName!=N.Mixed.Slow')
+    Check 'slow tests: a higher limit keeps more' ((@(Get-StrykerLangsameTests $trx 10) -join '|') -ceq 'FullyQualifiedName!=N.AllSlow.Two')
+    Check 'slow tests: missing file throws' (Throws { Get-StrykerLangsameTests "$trx.nope" 1 })
+    Check 'filter: the own filter stays, in brackets' ((Join-StrykerTestFilter 'A|B' $t) -ceq '(A|B)&FullyQualifiedName!~N.AllSlow.&FullyQualifiedName!=N.Mixed.Slow')
+    Check 'filter: without exclusions the own filter is unchanged' ((Join-StrykerTestFilter 'A|B' @()) -ceq 'A|B')
+    Check 'filter: too long for a command line throws' (Throws { Join-StrykerTestFilter '' @(('x' * 20000), ('y' * 20000)) })
+    $o = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'stryker.ps1') -Trocken -OhneLangsame $trx -TestFilter 'FullyQualifiedName~N' 2>&1 | Out-String -Width 4000
+    Check 'script: -OhneLangsame puts the exclusions into --test-case-filter' ($LASTEXITCODE -eq 0 -and $o.Contains('--test-case-filter (FullyQualifiedName~N)&FullyQualifiedName!~N.AllSlow.&FullyQualifiedName!=N.Mixed.Slow'))
+}
+finally { Remove-Item -LiteralPath $trx -Force -ErrorAction SilentlyContinue }
+
 # --- The script against a throwaway repository: -Geaendert with uncommitted changes, and the
 # --- table after a failed run. A fake "dotnet" stands in for Stryker.
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('stryker-repo-' + [guid]::NewGuid().ToString('N'))
@@ -224,6 +294,7 @@ exit 0
     Write-Lf $stale $staleJson; $env:FAKE_MODE = 'ok'
     $t = Invoke-TmpScript @('-Mutate', 'Thing.cs')
     Check 'tmp repo: good run prints the table of this run only' ($t.Code -eq 0 -and $t.Text -match 'Fresh\.cs' -and $t.Text -notmatch 'Stale\.cs')
+    Check 'tmp repo: good run reports the time limit mutants after the table' ($t.Text -match 'Zeitueberschreitungen: keine\.')
 
     # --- The temp folder of a run (issue #1442): below tmp/, gone afterwards, whatever the end was.
     $tempBase = Join-Path $tmp 'tmp'

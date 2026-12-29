@@ -51,10 +51,14 @@ public static class PhotoScenes
         .. WeaponPictureScenes.All(),
         .. TextureScenes.All(),
         .. WeaponRestScenes.All(),
+        .. CrossbowSkeletonScenes.All(),
         .. HeightScenes.All(),
+        .. EarthRoomScenes.All(),
         .. RoomLightScenes.All(),
         .. WallTileScenes.All(),
         .. WallMarkScenes.All(),
+        .. PropScenes.All(),
+        .. CandleScenes.Photos(),
     ];
 
     /// <summary>
@@ -861,7 +865,7 @@ public static class PhotoScenes
                 EndSummary = new RunSummary(
                     Seed: 1234567890, RunOutcome.Lost, Seconds: 754f, GhoulsKilled: 31, BatsKilled: 12, DamageDealt: 4210,
                     DamageTaken: 180, Level: 6, RoomsCleared: 8, ArenaRooms: 9, Silver: 240, GormSlain: false,
-                    GormFightSeconds: 83f),
+                    GormFightSeconds: 83f, SkeletonsKilled: 9, WardensKilled: 3),
             }),
     ];
 
@@ -874,9 +878,9 @@ public static class PhotoScenes
             studio => new PhotoSetup(BesideTheGhoul(studio, ahead: 0f, aside: 1.8f)) { ShowsShotBodies = true }),
         new("crossbow-skeleton-rest-4m", "The showroom's crossbow skeleton at rest, 4 m in front of it: crossbow lowered, eyes dark (issue #497).",
             studio => new PhotoSetup(BeforeCrossbowSkeleton(studio, CrossbowSkeletonStance.Rest, 4f))),
-        new("crossbow-skeleton-announce-4m", "The showroom's crossbow skeleton announcing a shot, 4 m in front of it: crossbow raised, eyes red (issue #497).",
+        new("crossbow-skeleton-announce-4m", "The showroom's crossbow skeleton announcing a shot, 4 m in front of it: crossbow raised, a star in each eye socket (issues #497, #1087).",
             studio => new PhotoSetup(BeforeCrossbowSkeleton(studio, CrossbowSkeletonStance.Announce, 4f))),
-        new("crossbow-skeleton-announce-2m", "The showroom's crossbow skeleton announcing a shot, 2 m in front of it - the red eyes up close (issue #497).",
+        new("crossbow-skeleton-announce-2m", "The showroom's crossbow skeleton announcing a shot, 2 m in front of it - the stars in its eye sockets up close (issues #497, #1087).",
             studio => new PhotoSetup(BeforeCrossbowSkeleton(studio, CrossbowSkeletonStance.Announce, 2f))),
         new("crypt-warden-rest-4m", "The showroom's crypt warden at rest, 4 m in front of it: pole propped up, eye dull (issue #530).",
             studio => new PhotoSetup(BeforeCryptWarden(studio, CryptWardenStance.Rest, 4f))),
@@ -1122,6 +1126,23 @@ public static class PhotoScenes
                 $"A deep wall niche of the showroom filled with {filling.ToString().ToLowerInvariant()}, askew from 1.4 m to the side (issue #553).",
                 studio => new PhotoSetup(BeforeFilledNiche(studio, part, form, filling, away: 0.9f, aside: 1.4f)));
         }
+
+        // The same from the front with the model free (issue #554): no weapon and no showroom label in the way.
+        foreach (var (name, part, form, filling) in FilledNiches())
+        {
+            yield return new(
+                $"wall-niche-{name}-bare",
+                $"A deep wall niche of the showroom filled with {filling.ToString().ToLowerInvariant()}, from the front 2 m away, without hands and labels (issue #554).",
+                studio => new PhotoSetup(BeforeFilledNiche(studio, part, form, filling, away: 2f, aside: 0.3f)) { ShowsOnlyTheWorld = true });
+        }
+
+        yield return new(
+            "wall-niche-shelf-empty",
+            "An empty deep wall niche with a shelf of the showroom, from the front 2 m away, without hands and labels (issue #554).",
+            studio => new PhotoSetup(BeforeFilledNiche(
+                studio, ShowroomPart.Room, WallNicheForm.DeepWithShelf, WallNicheFilling.None, away: 2f, aside: 0.3f,
+                lookHeight: WallNicheFillingLook.ShelfTop + 0.15f))
+            { ShowsOnlyTheWorld = true });
     }
 
     private static (string Name, ShowroomPart Part, WallNicheForm Form, WallNicheFilling Filling)[] FilledNiches() =>
@@ -1133,8 +1154,10 @@ public static class PhotoScenes
     ];
 
     // The first niche of section A's part with that form and filling, from away metres in front and aside metres east of
-    // it, looking at the middle of its pocket at the height of what it holds.
-    private static GameWorld BeforeFilledNiche(PhotoStudio studio, ShowroomPart part, WallNicheForm form, WallNicheFilling filling, float away, float aside)
+    // it, looking at the middle of its pocket at the height of what it holds - or lookHeight metres above its floor.
+    private static GameWorld BeforeFilledNiche(
+        PhotoStudio studio, ShowroomPart part, WallNicheForm form, WallNicheFilling filling, float away, float aside,
+        float? lookHeight = null)
     {
         var layout = ShowroomLayout.Build();
         var section = layout.Sections[0];
@@ -1147,7 +1170,8 @@ public static class PhotoScenes
         var world = layout.NewWorldAt(x, section.NorthRow, niche.Position, studio.Balance);
         world.Player.PlaceAt(niche.Position + (niche.Facing * away) + new Vector3(aside, 0f, 0f));
         var (inside, _) = WallNicheFillingLook.Place(form, filling, niche.Position, niche.Facing);
-        PhotoStudio.Face(world.Player, inside + new Vector3(0f, 0.15f, 0f) + (niche.Facing * (WallNicheLook.PocketDepth / 2f)));
+        var height = lookHeight is { } above ? niche.Position.Y + above : inside.Y + 0.15f;
+        PhotoStudio.Face(world.Player, (inside with { Y = height }) + (niche.Facing * (WallNicheLook.PocketDepth / 2f)));
         return world;
     }
 
@@ -1748,7 +1772,7 @@ public static class PhotoScenes
 
     // Stops <paramref name="ticks"/> ticks after the first event of type T (issue #370: the edge effects need the
     // event during the ticks, not before). One counter per built scene.
-    private static Func<GameWorld, bool> TicksAfter<T>(int ticks)
+    internal static Func<GameWorld, bool> TicksAfter<T>(int ticks)
         where T : GameEvent
     {
         int? seen = null;

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using SilverAndAsh.BotRun;
+using SilverAndAsh.Core;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.World;
 
@@ -35,6 +36,87 @@ public class HuntTests
         Assert.Null(Verdict(pendulum, Hit, countsTurns: false).Finding);
     }
 
+    [Fact]
+    public void AtBayItIsNoFinding_UnlessItTurnedBackAndForthBefore()
+    {
+        var atBay = Never with { AtBay = true };
+
+        Assert.Equal((false, (string?)null), HuntMode.Verdict(atBay, true, () => throw new InvalidOperationException("control asked")));
+        Assert.NotNull(Verdict(atBay with { Turns = 9 }, Hit).Finding);
+    }
+
+    // Issue #334: in a dead end a crossbow skeleton does not shoot as long as the player stands before it.
+    [Fact]
+    public void ACrossbowSkeletonInADeadEndIsAtBay()
+    {
+        var level = LevelParser.Parse("######\n#P...#\n######");
+        var world = new GameWorld(level.WithEnemies([], [], null, null, [(4, 1)]), balance: Play.Balance);
+
+        var outcome = HuntMode.Chase(world, new HuntMode.Start(level.CellCenter(1, 1), level.CellCenter(3, 1), false, 5), new Report(), "test");
+
+        Assert.Null(outcome.HitAt);
+        Assert.True(outcome.AtBay);
+    }
+
+    // Issue #1694: a bat that hangs still in the air, or only spits, hits the player all the same - and is a finding.
+    [Theory]
+    [InlineData(1200, false, null)]
+    [InlineData(1201, false, "hangs still for 1201 ticks, without the teleporter for 0 at most")]
+    [InlineData(0, true, "never bites the player in 90 s, without the teleporter it does")]
+    public void HangingStillAndNeverBitingAreFindings(int still, bool neverBit, string? finding)
+    {
+        var outcome = Hit with { Still = still, NeverBit = neverBit };
+
+        Assert.Equal((false, finding), Verdict(outcome, Hit, countsTurns: false));
+        Assert.Equal((finding is not null, (string?)null), Verdict(outcome, outcome, countsTurns: false));
+    }
+
+    [Fact]
+    public void ABatPlaysOnAfterItsFirstHit_AndItsStandstillIsMeasured()
+    {
+        var level = LevelParser.Parse("##########\n#P.......#\n#........#\n#........#\n#........#\n#........#\n#........#\n##########");
+        var start = new HuntMode.Start(level.CellCenter(4, 3), level.CellCenter(7, 3) + new Vector3(0f, 2f, 0f), false, 5);
+        HuntMode.Outcome Played(Balance balance) =>
+            HuntMode.Chase(new GameWorld(level.WithEnemies([], [(7, 3)]), balance: balance), start, new Report(), "test");
+
+        var flying = Played(Play.Balance);
+        var hanging = Played(Play.Balance with { Bat = Play.Balance.Bat with { FlySpeed = 0f, DiveInterval = 1000f } });
+
+        Assert.NotNull(flying.HitAt);
+        Assert.False(flying.NeverBit);
+        Assert.True(flying.Still < 60, $"{flying.Still}");
+        Assert.NotNull(hanging.HitAt);
+        Assert.True(hanging.NeverBit);
+        Assert.Equal(HuntMode.Seconds * SimulationClock.TicksPerSecond, hanging.Still);
+    }
+
+    [Fact]
+    public void TheStillCounterTakesTheLongestStretch_AndTremblingIsNoMoving()
+    {
+        var counter = new StillCounter(Vector3.Zero);
+        for (var tick = 0; tick < 5; tick++)
+        {
+            counter.Step(new Vector3(tick % 2 * 0.09f, tick, 0f));
+        }
+
+        counter.Step(Vector3.UnitX);
+        counter.Step(Vector3.UnitX);
+
+        Assert.Equal(5, counter.Longest);
+    }
+
+    [Fact]
+    public void ABiteEndsTheStretchOfHangingStill()
+    {
+        var counter = new StillCounter(Vector3.Zero);
+        for (var tick = 1; tick <= 9; tick++)
+        {
+            counter.Step(Vector3.Zero, bit: tick % 4 == 0);
+        }
+
+        Assert.Equal(3, counter.Longest);
+    }
+
     // An open hall with the player at (3, 3) and the enemy east of him.
     [Theory]
     [InlineData(false)]
@@ -49,6 +131,66 @@ public class HuntTests
 
         Assert.NotNull(outcome.HitAt);
         Assert.True(!walking || outcome.HitAt >= HuntMode.Stroll);
+    }
+
+    // Issue #1775: a tick does not read the mouse, so the bot turns the view before it, as the game does. A quarter turn to
+    // the right takes the player from +Z towards -X.
+    [Fact]
+    public void ThePlayerTurnsAsItsInputSays_AndWalksWhereHeLooks()
+    {
+        var level = LevelParser.Parse("#########\n#.......#\n#.......#\n#.......#\n#...P...#\n#.......#\n#.......#\n#.......#\n#########");
+        var world = new GameWorld(level, balance: Play.Balance);
+        var play = new Play(world, new Report(), "test");
+        var start = world.Player.Position;
+        var yaw = world.Player.View.YawRadians;
+        var quarter = new Vector2(MathF.PI / 2f / ControlSettings.MouseSensitivity, 0f);
+
+        play.Tick(Play.Forward with { Look = quarter });
+        play.Ticks(30, Play.Forward);
+
+        Assert.Equal(yaw - (MathF.PI / 2f), world.Player.View.YawRadians, 3);
+        Assert.True(world.Player.Position.X < start.X - 1f, $"he walked to {world.Player.Position}");
+        Assert.Equal(start.Z, world.Player.Position.Z, 2);
+    }
+
+    // Issue #1775: the walk of "hunt" turns, so every walk seed goes another way. The ghoul is shut into the corner: nobody
+    // gets in the player's way, and where he is at the end is where his walk led him.
+    [Fact]
+    public void TheWalkOfAHuntTurns_AnotherWayForEveryWalkSeed()
+    {
+        var level = LevelParser.Parse(string.Join('\n', Enumerable.Range(0, 19).Select(z => string.Concat(Enumerable.Range(0, 19).Select(x =>
+            x is 0 or 18 || z is 0 or 18 ? '#' : (x, z) switch { (9, 9) => 'P', (2, 1) or (1, 2) or (2, 2) => '#', _ => '.' })))));
+        var start = new HuntMode.Start(level.CellCenter(9, 9), level.CellCenter(1, 1), true, 0);
+        Vector3 Walked(int walkSeed)
+        {
+            var world = new GameWorld(level.WithEnemies([(1, 1)], []), balance: Play.Balance);
+            HuntMode.Chase(world, start with { WalkSeed = walkSeed }, new Report(), "test");
+            return world.Player.Position;
+        }
+
+        var ends = Enumerable.Range(1, 4).Select(Walked).ToList();
+
+        Assert.Equal(ends.Count, ends.Distinct().Count());
+        Assert.All(ends, end => Assert.True(MathF.Abs(end.X - start.Player.X) > 0.1f, $"he walked straight ahead to {end}"));
+        Assert.Equal(ends[0], Walked(1));
+    }
+
+    // Issue #1403: one that waited for its turn beside a teleporter went where the frame hid the player, stepped back and
+    // went there again, up to 22 times before its blow. In these levels ghouls and wardens did.
+    [Theory]
+    [InlineData(9)]
+    [InlineData(14)]
+    [InlineData(36)]
+    public void NobodyTurnsBackAndForthByTheTeleporterWhileItWaits(int seed)
+    {
+        var report = new Report(holdLines: true);
+        var zero = new LevelZero(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")));
+
+        new HuntMode().InLevel(zero.Build(seed, Play.Balance), seed, report);
+
+        Assert.Equal(0, report.Findings);
+        Assert.True(report.Counted("ghoul standing: hit the player") > 0);
+        Assert.True(report.Counted("warden standing: hit the player") > 0);
     }
 
     // A level made by hand with a teleporter in the middle of a hall: every hunter is played standing and walking.
@@ -108,10 +250,11 @@ public class HuntTests
             report.Held.Select(line => int.Parse(line.Split(' ')[3], CultureInfo.InvariantCulture)));
     }
 
-    // No teleporter in any level: from six levels on the mode says that it checks nothing.
+    // No teleporter in any level: from six levels on the mode says that it checks nothing - once for each of its five
+    // hunters (ghoul, strong ghoul, warden, crossbow skeleton (issue #334), bat).
     [Theory]
     [InlineData(5, 0)]
-    [InlineData(6, 4)]
+    [InlineData(6, 5)]
     public void AHunterThatIsNeverCheckedMakesTheRunAFinding(int levels, int findings)
     {
         var hunt = new HuntMode { Levels = _ => Hall() with { Teleporters = [] } };

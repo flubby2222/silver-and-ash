@@ -53,6 +53,8 @@ internal sealed class RunEvents
         session.GhoulView.OnHit(hit, attacker.Position, lead, beforeWarning);
         session.BatView.OnHit(hit, attacker.Position, lead, beforeWarning);
         session.Tremble.OnEvent(hit, lead);
+        session.WardenReactions.OnHit(hit, attacker.Position, lead);
+        session.Skeletons.Motions.OnHit(hit, attacker.Position, lead, beforeWarning);
     }
 
     // Events must be read after EVERY tick - the next tick clears them. `worldWentOn` is false for a tick the world
@@ -67,7 +69,7 @@ internal sealed class RunEvents
         drawnTiles.Clear();
         foreach (var gameEvent in session.GameWorld.Events)
         {
-            session.ProjectileView.OnEvent(gameEvent);
+            session.Skeletons.OnEvent(gameEvent, session.ProjectileView);
             session.ThrownKnifeView.OnEvent(gameEvent);
             if (gameEvent is not AttackDeflected)   // its sparks may wait for the weapon to arrive (issue #1618): see ReadHits
             {
@@ -81,6 +83,8 @@ internal sealed class RunEvents
             session.HitShake.OnEvent(gameEvent, secondsToImpact);
             session.DamageFeedback.OnEvent(gameEvent);
             session.GroundQuake.OnEvent(gameEvent);
+            session.CounterZoom.OnEvent(gameEvent);
+            session.CounterSparks.OnEvent(gameEvent, session.GameWorld);
             session.StartRoar(gameEvent);
             session.HealSigns.OnEvent(gameEvent);
             session.ComboCrosshair.OnEvent(gameEvent);
@@ -100,6 +104,7 @@ internal sealed class RunEvents
         if (worldWentOn)
         {
             session.BatView.Tick(session.GameWorld.Bats);
+            session.Skeletons.Tick(session.GameWorld);
             var gorm = session.GameWorld.Gorm;
             session.GormView.Tick(gorm, gorm is not null && session.HeldBlows.ShowsDead(gorm));
 
@@ -112,6 +117,9 @@ internal sealed class RunEvents
             // The messages over the crosshair and the arc beside it count in ticks too, and wait with the world.
             session.Notices.Tick();
             session.ComboCrosshair.Tick();
+
+            // The lit part of the boss's bar (issue #1711): after the held blows, which say what the bar shows.
+            hud?.Tick(session.GameWorld, session.Player);
         }
 
         // Once per tick, like the events: the edge effects count in ticks (issue #370).
@@ -163,6 +171,7 @@ internal sealed class RunEvents
         {
             session.HitStop.Stand(enemyId, secondsToImpact);
             session.BatView.Doom(enemyId);
+            session.Skeletons.Motions.Doom(enemyId);
         }
 
         foreach (var gameEvent in session.HeldBlows.Shown)
@@ -172,6 +181,7 @@ internal sealed class RunEvents
             session.WardenReactions.OnEvent(gameEvent);
             session.GormView.OnEvent(gameEvent);
             session.BatView.OnEvent(gameEvent);
+            session.Skeletons.Motions.OnEvent(gameEvent);
             ShowRecoil(gameEvent);
             session.ScreenEffects.OnEvent(gameEvent);
             session.Notices.OnEvent(gameEvent);
@@ -193,6 +203,7 @@ internal sealed class RunEvents
         session.GhoulView.Update(session.HitStop);
         session.WardenReactions.Update(session.HitStop);
         session.BatView.Update(frameSeconds);
+        session.Skeletons.Motions.Update(session.HitStop, frameSeconds);
         session.ProjectileView.Update(frameSeconds);
         session.PickupView.Update(frameSeconds);
         session.ImpactMarks.Update(frameSeconds);
@@ -201,6 +212,8 @@ internal sealed class RunEvents
         session.WeaponView.Update(blowSeconds, session.Player, session.HitStop.WeaponSeconds);
         session.DamageFeedback.Update(frameSeconds);
         session.GroundQuake.Step(frameSeconds);
+        session.CounterZoom.Step(frameSeconds);
+        session.CounterSparks.Step(frameSeconds);
         session.UpdateRoar(frameSeconds);
         session.EquipmentCard.Update(frameSeconds);
         hud?.Update(frameSeconds);

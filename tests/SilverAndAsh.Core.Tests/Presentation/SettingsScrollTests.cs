@@ -4,7 +4,7 @@ using SilverAndAsh.Core.Presentation;
 namespace SilverAndAsh.Core.Tests.Presentation;
 
 /// <summary>
-/// The settings are longer than their panel (issue #1030, "Regel für die Einstellungsliste"): eleven settings, ten of them
+/// The settings are longer than their panel (issue #1030, "Regel für die Einstellungsliste"): twelve settings, ten of them
 /// in view. The list turns with the wheel and follows the selection, "Back" stands fixed below it, and the bar of the
 /// inventory reaches beside the list only.
 /// </summary>
@@ -33,10 +33,10 @@ public sealed class SettingsScrollTests
     private static Vector2 Middle(MenuRect rect) => new(rect.CentreX, rect.CentreY);
 
     [Fact]
-    public void Eleven_settings_turn_with_ten_of_them_in_view()
+    public void Twelve_settings_turn_with_ten_of_them_in_view()
     {
         Assert.Equal("Back", MenuLayout.SettingsLabels[Back]);
-        Assert.Equal(11, Back);
+        Assert.Equal(12, Back); // the rotating minimap is the twelfth (issue #1463)
         Assert.Equal(10, Shown);
     }
 
@@ -80,11 +80,12 @@ public sealed class SettingsScrollTests
     [Fact]
     public void The_list_turns_only_as_far_as_the_selection_asks()
     {
-        Assert.Equal(1, Turns);   // one setting more than the panel holds today
+        Assert.Equal(2, Turns);   // two settings more than the panel holds today
 
         Assert.Equal(0, Settings(selected: 0).FirstRow);
         Assert.Equal(0, Settings(selected: Shown - 1).FirstRow);
         Assert.Equal(1, Settings(selected: Shown).FirstRow);
+        Assert.Equal(2, Settings(selected: Shown + 1).FirstRow);
         Assert.Equal(1, Settings(selected: 3, first: 1).FirstRow);   // turned by the wheel: it stays
         Assert.Equal(0, Settings(selected: 0, first: 1).FirstRow);
         Assert.Equal(0, Settings(selected: Back).FirstRow);          // "Back" is in view anyway and turns nothing
@@ -101,7 +102,7 @@ public sealed class SettingsScrollTests
         var (first, selected) = (Settings(LastSetting).FirstRow, LastSetting);
 
         (first, selected) = Step(first, selected, +1);
-        Assert.Equal((1, Back), (first, selected));
+        Assert.Equal((Turns, Back), (first, selected));
 
         (first, selected) = Step(first, selected, +1);
         Assert.Equal((0, 0), (first, selected));
@@ -110,7 +111,7 @@ public sealed class SettingsScrollTests
         Assert.Equal((0, Back), (first, selected));
 
         (first, selected) = Step(first, selected, -1);
-        Assert.Equal((1, LastSetting), (first, selected));
+        Assert.Equal((Turns, LastSetting), (first, selected));
 
         var menu = File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/Rendering/MenuView.cs"));
         Assert.Contains("Selected = (Selected + 1) % buttons.Length;", menu);
@@ -169,7 +170,8 @@ public sealed class SettingsScrollTests
 
         Assert.Equal((1, 3), MenuLayout.TurnSettings(Canvas, third, -1f, 0, 2));   // the row that came under the pointer
         Assert.Equal((1, 3), MenuLayout.TurnSettings(Canvas, third, -3f, 0, 2));   // one row a notch
-        Assert.Equal((1, 3), MenuLayout.TurnSettings(Canvas, third, -1f, 1, 3));   // the end
+        Assert.Equal((Turns, 4), MenuLayout.TurnSettings(Canvas, third, -1f, 1, 3));
+        Assert.Equal((Turns, 4), MenuLayout.TurnSettings(Canvas, third, -1f, Turns, 4));   // the end
         Assert.Equal((0, 2), MenuLayout.TurnSettings(Canvas, third, +1f, 1, 3));
         Assert.Equal((0, 3), MenuLayout.TurnSettings(Canvas, third, +1f, 0, 3));
         Assert.Equal((0, 2), MenuLayout.TurnSettings(Canvas, outside, -1f, 0, 2));
@@ -189,16 +191,17 @@ public sealed class SettingsScrollTests
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
+    [InlineData(2)]
     public void Each_entry_has_the_area_of_its_own_row_for_the_pointer(int first)
     {
         var picture = Settings(selected: Back, first);
         var areas = picture.EntryAreas(Total);
-        var hidden = first == 0 ? LastSetting : 0;
+        bool Hidden(int entry) => entry != Back && (entry < first || entry >= first + Shown);
 
         Assert.Equal(Total, areas.Count);
         for (var entry = 0; entry < Total; entry++)
         {
-            Assert.Equal(entry == hidden ? default : picture.RowOf(entry), areas[entry]);
+            Assert.Equal(Hidden(entry) ? default : picture.RowOf(entry), areas[entry]);
         }
 
         // A click on "Back" is one on "Back" wherever the list stands, not on the setting whose place in the list it took.
@@ -218,7 +221,7 @@ public sealed class SettingsScrollTests
         var bar = Middle(Assert.NotNull(picture.ScrollBar).Track);
 
         Assert.NotEqual(2, MenuLayout.TurnSettings(Canvas, third, -1f, 0, 2).Selected);   // another row comes under the pointer
-        Assert.Equal(3, MenuLayout.TurnSettings(Canvas, third, -1f, 1, 3).Selected);      // the list is at its end
+        Assert.Equal(4, MenuLayout.TurnSettings(Canvas, third, -1f, Turns, 4).Selected);  // the list is at its end
         Assert.Equal(Back, MenuLayout.TurnSettings(Canvas, bar, -1f, 0, Back).Selected);  // turns, "Back" stays selected
 
         var menu = File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/Rendering/SettingsMenu.cs"));
@@ -236,7 +239,7 @@ public sealed class SettingsScrollTests
         var hitStop = MenuLayout.SettingsLabels.ToList().IndexOf("Hit-stop");
         var slider = Assert.Single(picture.Sliders, s => s.Row == hitStop);
         Assert.Equal(picture.RowOf(hitStop).CentreY, slider.CentreY);
-        Assert.Equal(1, picture.Sliders[0].Row);   // the sensitivity has turned out of view
+        Assert.Equal(Turns, picture.Sliders[0].Row);   // the sensitivity and the master volume have turned out of view
 
         var drag = new SettingsSliderDrag();
         var settings = drag.Update(new GameSettings(), picture.Sliders, new Vector2(slider.Left, slider.CentreY),

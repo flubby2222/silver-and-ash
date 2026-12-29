@@ -81,6 +81,12 @@ internal static partial class TestKit
         return false;
     }
 
+    /// <summary>The templates of the game's rooms without their fixed fittings (issue #1585): they roll their looks and wall pieces.</summary>
+    public static IReadOnlyList<RoomTemplate> WithoutFittings(IReadOnlyList<RoomTemplate> templates) =>
+        [.. templates.Select(template => template.Fittings is null
+            ? template
+            : RoomTemplateParser.Parse(File.ReadAllText(RepositoryFiles.Find($"assets/rooms/{template.Name}")), template.Kind, template.Name))];
+
     /// <summary>Distance between two points on the floor plane (X and Z), ignoring the height.</summary>
     public static float FlatDistance(Vector3 a, Vector3 b) => new Vector2(a.X - b.X, a.Z - b.Z).Length();
 }

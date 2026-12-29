@@ -10,7 +10,8 @@ using SilverAndAsh.Core.World;
 namespace SilverAndAsh.BotRun;
 
 /// <summary>
-/// One world played by the bot, tick by tick, exactly as the game does it (<see cref="GameWorld.Tick"/> with an input).
+/// One world played by the bot, tick by tick, exactly as the game does it (<see cref="GameWorld.Look"/>, then
+/// <see cref="GameWorld.Tick"/> with the same input).
 /// After every tick it checks what must always hold: nobody stands inside a blocking door, a solid cell or the stone of
 /// a boss portal.
 /// </summary>
@@ -74,7 +75,7 @@ internal sealed class Play(GameWorld world, Report report, string context)
     {
         foreach (var target in world.Targets.ToList())
         {
-            if (target is Ghoul { IsDead: false } or Bat { IsDead: false } or CryptWarden { IsDead: false } && target != spare
+            if (target is Ghoul { IsDead: false } or Bat { IsDead: false } or CryptWarden { IsDead: false } or CrossbowSkeleton { IsDead: false } && target != spare
                 && (room is null || room.Cells.Contains(Cell(target.Body.Position))))
             {
                 target.TakeDamage(1_000_000, []);
@@ -84,6 +85,8 @@ internal sealed class Play(GameWorld world, Report report, string context)
 
     public void Tick(PlayerInput input)
     {
+        // A tick does not read the mouse: as in the game, the view turns before it (issues #1728, #1775).
+        world.Look(world.Player, input);
         world.Tick(input);
         Events.AddRange(world.Events);
         CheckInvariants();
@@ -265,6 +268,11 @@ internal sealed class Play(GameWorld world, Report report, string context)
                 Once($"crypt warden stands in blocking door {door.Id}");
             }
 
+            if (world.CrossbowSkeletons.Any(skeleton => !skeleton.IsDead && Overlaps(door, skeleton.Position, 0.3f)))
+            {
+                Once($"crossbow skeleton stands in blocking door {door.Id}");
+            }
+
             if (world.Gorm is { IsDead: false } gorm && Overlaps(door, gorm.Position, 0.3f))
             {
                 Once($"Gorm stands in blocking door {door.Id}");
@@ -298,6 +306,7 @@ internal sealed class Play(GameWorld world, Report report, string context)
         bodies.AddRange(world.Ghouls.Where(ghoul => !ghoul.IsDead).Select(ghoul => ("ghoul", ghoul.Body)));
         bodies.AddRange(world.Bats.Where(bat => !bat.IsGone).Select(bat => (bat.IsDead ? "dead bat" : "bat", bat.Body)));
         bodies.AddRange(world.CryptWardens.Where(warden => !warden.IsDead).Select(warden => ("crypt warden", warden.Body)));
+        bodies.AddRange(world.CrossbowSkeletons.Where(skeleton => !skeleton.IsDead).Select(skeleton => ("crossbow skeleton", skeleton.Body)));
         if (world.Gorm is { IsDead: false } gorm)
         {
             bodies.Add(("Gorm", gorm.Body));

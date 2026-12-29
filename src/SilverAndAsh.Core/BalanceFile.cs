@@ -50,11 +50,11 @@ public static class BalanceFile
         "whip.damage", "whip.chargeStaminaSegments", "whip.coneStartBehind", "whip.knockback", "whip.chargedKnockback",
         "blade.pullTo", "club.pullTo", "huntersAxe.pullTo", "whip.pullTo",
         "pistol.damage", "pistol.pierce", "rifle.damage", "rifle.pierce", "pistol.spread", "rifle.spread", "blunderbuss.damage", "blunderbuss.pierce", "blunderbuss.spread", "stakeCrossbow.damage", "stakeCrossbow.pierce", "stakeCrossbow.spread", "throwingKnives.damage", "throwingKnives.pierce", "throwingKnives.spread", "knifeFlight.ricochets", "ghoul.attackDamage", "bat.biteDamage", "bat.spitAimBelowEyes", "bloodBolt.damage",
-        "drops.ghoulChance", "drops.batChance", "drops.cryptWardenVialsMin", "drops.cryptWardenVialsMax", "silver.cryptWardenMin", "silver.cryptWardenMax", "experience.cryptWarden", "difficulty.cryptWardenRoomsBeforeBoss", "drops.consecratedAmmoShare", "bloodVial.heal",
-        "keys.roomChance", "keys.enemyChance", "keys.cryptWardenChance", "variants.ghoul.minDistance", "variants.ghoul.chance", "variants.ghoul.chancePerStep", "variants.ghoul.maxChance", "variants.ghoul.keyChance", "loot.higherTierChance", "loot.itemShare", "loot.piecesPerLevelMin", "loot.guaranteedWeapons", "loot.guaranteedItems", "chests.treasureChestsMin", "chests.treasureChestsMax", "chests.goodChestsMax",
-        "chests.treasure.lockedChance", "chests.treasure.open.common", "chests.treasure.open.rare", "chests.treasure.open.epic", "chests.treasure.open.legendary", "chests.treasure.open.vampiric", "chests.treasure.locked.common", "chests.treasure.locked.rare", "chests.treasure.locked.epic", "chests.treasure.locked.legendary", "chests.treasure.locked.vampiric", "chests.secret.lockedChance", "chests.secret.open.common", "chests.secret.open.rare", "chests.secret.open.epic", "chests.secret.open.legendary", "chests.secret.open.vampiric", "chests.secret.locked.common", "chests.secret.locked.rare", "chests.secret.locked.epic", "chests.secret.locked.legendary", "chests.secret.locked.vampiric", "chests.equipmentChance.common", "chests.equipmentChance.rare", "chests.equipmentChance.epic", "chests.equipmentChance.legendary", "chests.equipmentChance.vampiric", "silver.ghoulChance", "silver.batChance", "silver.ghoulMin", "silver.ghoulMax", "silver.batMin", "silver.batMax", "silver.collectDelay",
+        "drops.ghoulChance", "drops.batChance", "drops.crossbowSkeletonChance", "experience.crossbowSkeleton", "crossbowSkeleton.boltDamage", "crossbowSkeleton.knockbackFactor", "difficulty.crossbowSkeletonFromShare", "difficulty.crossbowSkeletonWeight", "difficulty.maxCrossbowSkeletonsPerRoom", "drops.cryptWardenVialsMin", "drops.cryptWardenVialsMax", "silver.cryptWardenMin", "silver.cryptWardenMax", "experience.cryptWarden", "difficulty.cryptWardenRoomsBeforeBoss", "difficulty.cryptWardensPerLevelMax", "drops.consecratedAmmoShare", "bloodVial.heal",
+        "keys.roomChance", "keys.enemyChance", "keys.cryptWardenChance", "keys.crossbowSkeletonChance", "variants.ghoul.minDistance", "variants.ghoul.chance", "variants.ghoul.chancePerStep", "variants.ghoul.maxChance", "variants.ghoul.keyChance", "loot.higherTierChance", "loot.itemShare", "loot.piecesPerLevelMin", "loot.guaranteedWeapons", "loot.guaranteedItems", "chests.treasureChestsMin", "chests.treasureChestsMax", "chests.goodChestsMax",
+        "chests.treasure.lockedChance", "chests.treasure.open.common", "chests.treasure.open.rare", "chests.treasure.open.epic", "chests.treasure.open.legendary", "chests.treasure.open.vampiric", "chests.treasure.locked.common", "chests.treasure.locked.rare", "chests.treasure.locked.epic", "chests.treasure.locked.legendary", "chests.treasure.locked.vampiric", "chests.secret.lockedChance", "chests.secret.open.common", "chests.secret.open.rare", "chests.secret.open.epic", "chests.secret.open.legendary", "chests.secret.open.vampiric", "chests.secret.locked.common", "chests.secret.locked.rare", "chests.secret.locked.epic", "chests.secret.locked.legendary", "chests.secret.locked.vampiric", "chests.equipmentChance.common", "chests.equipmentChance.rare", "chests.equipmentChance.epic", "chests.equipmentChance.legendary", "chests.equipmentChance.vampiric", "props.silverChance", "props.silverMin", "props.dashDamage", "props.silverMax", "props.smallChance", "silver.ghoulChance", "silver.batChance", "silver.ghoulMin", "silver.ghoulMax", "silver.batMin", "silver.batMax", "silver.collectDelay",
         "experience.ghoul", "experience.bat", "experience.doubleKillBonus", "experience.tripleKillBonus", "experience.multiKillBonus", "combo.extraTime", "combo.firstTierBonus", "combo.secondTierBonus", "combo.thirdTierBonus", "well.levelChance", "well.luckChance", "well.waterVolume",
-        "boons.staminaRegen", "boons.health", "boons.damage", "boons.experience", "boons.critDamage",
+        "boons.staminaRegen", "boons.health", "boons.damage", "boons.experience", "boons.critDamage", "boons.stagger",
         "layout.corridorChance", "layout.maxLoops", "gorm.pauseTime", "gorm.stoneCount", "gorm.stoneDamage", "gorm.equipmentVampiricChance", "gorm.extraSilver", "layout.treasureRooms", "layout.treasureDoorLockedChance", "layout.secretRooms",
         "difficulty.budgetNear", "difficulty.budgetFar", "difficulty.budgetBoss",
         "difficulty.ghoulWeightNear", "difficulty.ghoulWeightFar", "difficulty.batWeightNear", "difficulty.batWeightFar",
@@ -64,7 +64,9 @@ public static class BalanceFile
         "items.huntersBootsSpeed", "items.ironFlaskHeal", "items.silverRosaryHeal", "items.quickdrawHolsterReload",
         "items.huntersEyeCritDamage", "items.leech.share",
         "ghoul.knockbackFactor", "bat.knockbackFactor", "variants.ghoul.knockbackFactor",   // 0 = stands firm (issue #1023)
+        "cryptWarden.knockbackFactor", "weight.heavyKnockbackMax", "counter.knockback",   // 0 = no push; a counter still breaks the attack off (issue #1087)
         "gorm.chargeTurnRate", "gorm.chargeMinDistance", "gorm.chargeDamage", "gorm.chargeKnockback", "gorm.chargeClubReach", "gorm.chargeCooldown", "gorm.chargeRepeatWindUp",   // 0 = runs straight, at any distance, ... (issue #1231)
+        "attackTurns.gap", "attackTurns.behindDelay", "attackTurns.waitPace", "attackTurns.keepPlaceTime",   // 0 = attacks land together, from behind as often, waiting enemies stand and lose their place with their reach (issue #1403)
         "hitShake.dealt.light.radians", "hitShake.dealt.light.seconds", "hitShake.dealt.heavy.radians", "hitShake.dealt.heavy.seconds",   // 0 = no shake (issue #1021)
         "hitShake.taken.light.radians", "hitShake.taken.light.seconds", "hitShake.taken.heavy.radians", "hitShake.taken.heavy.seconds",
         "tremble.light.ticks", "tremble.light.ghoul", "tremble.light.gorm", "tremble.heavy.ticks", "tremble.heavy.ghoul", "tremble.heavy.gorm",   // 0 = no tremble (issue #1529)
@@ -111,14 +113,20 @@ public static class BalanceFile
         ["ghoul.attackHalfAngle"] = 180,
         ["drops.ghoulChance"] = 1,
         ["drops.batChance"] = 1,
+        ["drops.crossbowSkeletonChance"] = 1,
+        ["difficulty.crossbowSkeletonFromShare"] = 1,
+        ["crossbowSkeleton.boltSpeed"] = 60,   // a metre a tick: faster and nobody sees the bolt coming (issue #334)
         ["cryptWarden.swingHalfAngle"] = 180,
         ["cryptWarden.frontHalfAngle"] = 180,
         ["cryptWarden.frontDamageFactor"] = 1,
         ["drops.consecratedAmmoShare"] = 1,
         ["silver.ghoulChance"] = 1,
+        ["props.silverChance"] = 1,
+        ["props.smallChance"] = 1,
         ["keys.roomChance"] = 1,
         ["keys.enemyChance"] = 1,
         ["keys.cryptWardenChance"] = 1,
+        ["keys.crossbowSkeletonChance"] = 1,
         ["variants.ghoul.chance"] = 1,
         ["variants.ghoul.chancePerStep"] = 1,
         ["variants.ghoul.maxChance"] = 1,
@@ -165,6 +173,15 @@ public static class BalanceFile
         ["stagger.light.graceSeconds"] = 60,
         ["stagger.heavy.graceSeconds"] = 60,
         ["stagger.boss.graceSeconds"] = 60,
+        ["counter.window"] = 5,              // no announcement lasts longer (issue #1087)
+        ["counter.minCharge"] = 1,           // the full charge
+        ["counter.knockbackTime"] = 5,       // an enemy is held no longer than by the longest stagger (issue #1087)
+        ["attackTurns.gap"] = 5,             // longer and a single enemy could no longer strike in its own rhythm (issue #1403)
+        ["attackTurns.viewHalfAngle"] = 180,   // everything is seen
+        ["attackTurns.behindDelay"] = 5,
+        ["attackTurns.waitPace"] = 1,
+        ["attackTurns.waitSideTime"] = 30,
+        ["attackTurns.keepPlaceTime"] = 5,
         ["statusEffects.leech.share"] = 1,   // all the damage back as health, no more (issue #510)
         ["items.leech.share"] = 1,           // the same for the item (issue #196)
         ["statusEffects.weaponShare"] = 1,
@@ -228,6 +245,10 @@ public static class BalanceFile
         ("combo", "firstTierBonus", "secondTierBonus"),
         ("combo", "secondTierBonus", "thirdTierBonus"),
         ("bat", "circleRadiusMin", "circleRadiusMax"),
+        ("crossbowSkeleton", "evadeRange", "evadeEndRange"),   // it would back away and stop in the same tick (issue #334) ...
+        ("crossbowSkeleton", "evadeEndRange", "standRange"),   // ... or walk up to a player it has to back away from
+        ("crossbowSkeleton", "standRange", "approachRange"),
+        ("crossbowSkeleton", "approachRange", "sightRange"),
         ("bat", "turnRoundMin", "turnRoundMax"),
         ("bat", "circleHeightMin", "circleHeightMax"),
         ("layout", "combatRoomsMin", "combatRoomsMax"),
@@ -235,6 +256,7 @@ public static class BalanceFile
         ("variants.ghoul", "chance", "maxChance"),   // the chance never starts above its cap (issue #336)
         ("silver", "batMin", "batMax"),
         ("silver", "cryptWardenMin", "cryptWardenMax"),
+        ("props", "silverMin", "silverMax"),
         ("drops", "cryptWardenVialsMin", "cryptWardenVialsMax"),
         ("chests", "treasureChestsMin", "treasureChestsMax"),
         ("loot", "piecesPerLevelMin", "piecesPerLevelMax"),

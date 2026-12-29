@@ -23,7 +23,7 @@ public class GuaranteedLootKeyTests
     /// <summary>No key by chance: only the sure ones are dropped.</summary>
     internal static readonly Balance SureKeysOnly = Balance.Default with
     {
-        Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 0f, CryptWardenChance = 0f },
+        Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 0f, CryptWardenChance = 0f, CrossbowSkeletonChance = 0f },
         Variants = Balance.Default.Variants with { Ghoul = Balance.Default.Variants.Ghoul with { KeyChance = 0f } },   // the strong ghoul has its own
     };
 

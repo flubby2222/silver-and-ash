@@ -14,7 +14,7 @@ public sealed partial class GameWorld
     private readonly List<WardenLoot> _wardenLoot = [];
 
     /// <summary>
-    /// He always leaves silver and one to three blood vials, and a key with <see cref="KeysBalance.CryptWardenChance"/>.
+    /// He always leaves silver and blood vials (<see cref="DropsBalance.CryptWardenVialsMin"/> to Max), and a key with <see cref="KeysBalance.CryptWardenChance"/>.
     /// All three come from the loot's own random generator, rolled at once: the wait shifts no later roll.
     /// </summary>
     private void HoldWardensLoot(CryptWarden warden)

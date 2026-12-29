@@ -38,6 +38,9 @@ public static class CharacterCollision
     /// <summary>Distances below this are treated as zero (avoids dividing by zero).</summary>
     internal const float Epsilon = 1e-5f;
 
+    /// <summary>How far in metres below a step without headroom the feet may still get, so rounding cannot let them onto it.</summary>
+    private const float BelowTheStep = 1e-4f;
+
     /// <summary>
     /// True if <paramref name="cell"/> stops a character whose feet are at <paramref name="feetY"/>:
     /// solid walls, floors higher than one step, and gaps too low for the character to fit in.
@@ -66,11 +69,22 @@ public static class CharacterCollision
     /// staircase in one tick, and seen from the floor below the second one is too high. The step reached last is left to
     /// <see cref="MoveVertically"/>, so a move in one piece is the same either way.
     /// </para>
+    /// <para>
+    /// A step on which the head would be in a ceiling stops the body like a wall (issue #1709). A ducked body counts its ducked
+    /// <paramref name="height"/>: it stays down until there is room (issue #1758), so it gets out the way it came in.
+    /// </para>
+    /// <para>
+    /// <paramref name="ram"/> is asked in every part of the move, before the breakable props of the level stop the body, with
+    /// where it would be then and its velocity over the ground; the move goes on in the level it gives back. So what breaks
+    /// under a dash (issue #1737) costs it no speed. All else has stopped it before, a step without headroom too: it rams
+    /// nothing behind that.
+    /// </para>
     /// </summary>
     public static (Vector3 Position, Vector3 Velocity) Move(
         Level level, Vector3 position, Vector3 velocity, float radius, float seconds,
         float height = BodySizes.Player.Height, float stepHeight = BodySizes.Player.StepHeight,
-        IReadOnlyList<CylinderBody>? bodies = null, IReadOnlyList<BoxBody>? boxes = null, bool climbs = false)
+        IReadOnlyList<CylinderBody>? bodies = null, IReadOnlyList<BoxBody>? boxes = null, bool climbs = false,
+        Func<Vector3, Vector3, Level>? ram = null)
     {
         ArgumentNullException.ThrowIfNull(level);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(radius);
@@ -93,12 +107,14 @@ public static class CharacterCollision
 
             var before = position;
             position += new Vector3(velocity.X, 0f, velocity.Z) * stepSeconds;
+            if (ram is not null)
+            {
+                var lasting = level.Solids.Where(solid => solid is not Prop { Kind.Breaks: true }).ToList();
+                var (reached, _) = Resolve(level, lasting, position, velocity, radius, height, stepHeight, bodies, boxes);
+                level = ram(reached, velocity with { Y = 0f });
+            }
 
-            // Bodies and boxes first, walls last: walls always win, so nobody is ever pushed into a wall.
-            (position, velocity) = ResolveSolidOverlaps(bodies, position, velocity, radius, height, stepHeight, SinglePass);
-            (position, velocity) = ResolveSolidOverlaps(boxes, position, velocity, radius, height, stepHeight, SinglePass);
-            (position, velocity) = ResolveSolidOverlaps(level.Solids, position, velocity, radius, height, stepHeight, SinglePass);
-            (position, velocity) = ResolveOverlaps(level, position, velocity, radius, height, stepHeight);
+            (position, velocity) = Resolve(level, level.Solids, position, velocity, radius, height, stepHeight, bodies, boxes);
             if (PressedIntoOpenSolid(level, before, position, radius, height, stepHeight))
             {
                 (position, velocity) = (before, new Vector3(0f, velocity.Y, 0f));
@@ -108,17 +124,49 @@ public static class CharacterCollision
         return (position, velocity);
     }
 
+    // Pushes the body out of everything, with these `solids` for those of the level.
+    private static (Vector3 Position, Vector3 Velocity) Resolve(
+        Level level, IReadOnlyList<ILevelSolid> solids, Vector3 position, Vector3 velocity, float radius, float height, float stepHeight,
+        IReadOnlyList<CylinderBody>? bodies, IReadOnlyList<BoxBody>? boxes)
+    {
+        (position, velocity) = ResolveAll(level, solids, position, velocity, radius, height, stepHeight, bodies, boxes);
+
+        // The same once more where a step without headroom is in the way: with the step the body can take there, the
+        // higher ones push it out and it slides along them. A flier (unbounded step) does not step up.
+        if (float.IsPositiveInfinity(stepHeight))
+        {
+            return (position, velocity);
+        }
+
+        var climbable = FindFooting(level, position, radius, height, stepHeight, boxes).StepHeight;
+        return climbable < stepHeight
+            ? ResolveAll(level, solids, position, velocity, radius, height, climbable, bodies, boxes)
+            : (position, velocity);
+    }
+
+    // Bodies and boxes first, walls last: walls always win, so nobody is ever pushed into a wall.
+    private static (Vector3 Position, Vector3 Velocity) ResolveAll(
+        Level level, IReadOnlyList<ILevelSolid> solids, Vector3 position, Vector3 velocity, float radius, float height, float stepHeight,
+        IReadOnlyList<CylinderBody>? bodies, IReadOnlyList<BoxBody>? boxes)
+    {
+        (position, velocity) = ResolveSolidOverlaps(bodies, position, velocity, radius, height, stepHeight, SinglePass);
+        (position, velocity) = ResolveSolidOverlaps(boxes, position, velocity, radius, height, stepHeight, SinglePass);
+        (position, velocity) = ResolveSolidOverlaps(solids, position, velocity, radius, height, stepHeight, SinglePass);
+        return ResolveOverlaps(level, position, velocity, radius, height, stepHeight);
+    }
+
     /// <summary>
     /// Puts the feet on the highest floor under the body that is above them by no more than
-    /// <paramref name="stepHeight"/>. Without such a floor, or where the head would hit a ceiling on it, the position stays.
+    /// <paramref name="stepHeight"/> and leaves room for <paramref name="height"/> below the
+    /// ceiling. Without such a floor the position stays.
     /// </summary>
     public static Vector3 StepUp(
         Level level, Vector3 position, float radius, float height, float stepHeight, IReadOnlyList<BoxBody>? boxes = null)
     {
         ArgumentNullException.ThrowIfNull(level);
-        var (floor, ceiling) = StandingRoom(level, position, radius, height, stepHeight, boxes);
-        var isStep = floor > position.Y && floor <= position.Y + stepHeight;
-        return isStep && floor + height <= ceiling ? position with { Y = floor } : position;
+        var room = FindFooting(level, position, radius, height, stepHeight, boxes).Room;
+        var isStep = room.Floor > position.Y && room.Floor <= position.Y + stepHeight;
+        return isStep && Fits(room, height) ? position with { Y = room.Floor } : position;
     }
 
     // Walls win, so a wall can press a body into a solid with open sides that stands close to it - and out through the
@@ -144,6 +192,7 @@ public static class CharacterCollision
     /// Applies <paramref name="gravity"/> for <paramref name="seconds"/>, moves up or down and keeps the character
     /// between floor and ceiling. Floor and ceiling come from all walkable cells the circle stands on:
     /// the highest floor (so a character on the edge of a step stands on the step) and the lowest ceiling.
+    /// A step on which there is no room for <paramref name="height"/> is no floor, just as it is a wall for <see cref="Move"/>.
     /// </summary>
     /// <returns>New position and velocity, and whether the character stands on the ground.</returns>
     public static (Vector3 Position, Vector3 Velocity, bool IsGrounded) MoveVertically(
@@ -152,7 +201,7 @@ public static class CharacterCollision
     {
         ArgumentNullException.ThrowIfNull(level);
 
-        var (floor, ceiling) = StandingRoom(level, position, radius, height, stepHeight, boxes);
+        var ((floor, ceiling), _) = FindFooting(level, position, radius, height, stepHeight, boxes);
 
         // Move with the AVERAGE speed of this tick (start speed and end speed, halved).
         // Moving with only the start or only the end speed would make every jump slightly too high or too low;
@@ -180,16 +229,53 @@ public static class CharacterCollision
         return (position, velocity, false);
     }
 
-    // Highest floor and lowest ceiling for a body there: of the cells, the boxes and the solids of the level.
-    private static (float Floor, float Ceiling) StandingRoom(
+    /// <summary>
+    /// Whether a ducked body there, <paramref name="duckedHeight"/> metres high, can stand up to <paramref name="height"/>
+    /// (issue #1758): nothing over its head - neither the ceiling of a cell nor a solid - hangs lower than that. What the
+    /// ducked body already leans against does not count, so standing beside a barrel keeps nobody down.
+    /// </summary>
+    public static bool HasRoomToStandUp(Level level, Vector3 position, float radius, float duckedHeight, float height)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        const float Step = BodySizes.Player.StepHeight;
+        var (floor, ceiling) = StandingRoom(level, position, radius, duckedHeight, Step, Step, boxes: null);
+        return Fits((MathF.Max(floor, position.Y), ceiling), height);
+    }
+
+    /// <summary>
+    /// Where a body there comes to stand, and the step it can take there: <paramref name="stepHeight"/>, or less where the
+    /// highest step under it has no room for <paramref name="height"/> (issue #1709). Then that step is no floor.
+    /// </summary>
+    private static ((float Floor, float Ceiling) Room, float StepHeight) FindFooting(
         Level level, Vector3 position, float radius, float height, float stepHeight, IReadOnlyList<BoxBody>? boxes)
     {
-        var (floor, ceiling) = FloorAndCeiling(level, position, radius, height);
+        var room = StandingRoom(level, position, radius, height, stepHeight, BodySizes.Player.StepHeight, boxes);
+        if (room.Floor <= position.Y || Fits(room, height))
+        {
+            return (room, stepHeight);
+        }
+
+        // Up to the highest floor with headroom - and in any case below the one without, however this is rounded.
+        var highestFeet = MathF.Min(room.Ceiling - height, room.Floor - BelowTheStep);
+        var climbable = MathF.Max(0f, highestFeet - position.Y);
+        return (StandingRoom(level, position, radius, height, climbable, climbable, boxes), climbable);
+    }
+
+    // Reckoned as for a cell in BlocksMovement: a body it lets onto a step is not thrown out by the cell in the next tick.
+    private static bool Fits((float Floor, float Ceiling) room, float height) => room.Ceiling - room.Floor >= height;
+
+    // Highest floor and lowest ceiling for a body there: of the cells, the boxes and the solids of the level.
+    private static (float Floor, float Ceiling) StandingRoom(
+        Level level, Vector3 position, float radius, float height, float stepHeight, float cellStepHeight, IReadOnlyList<BoxBody>? boxes)
+    {
+        var (floor, ceiling) = FloorAndCeiling(level, position, radius, height, cellStepHeight);
 
         // A box the circle stands over, whose top is not above the feet (by more than a step), is floor too - so a
-        // character lands on a chest, and a chest rising under someone lifts them up.
-        foreach (var box in boxes ?? [])
+        // character lands on a chest, and a chest rising under someone lifts them up. By index: foreach over the interface
+        // would make a new enumerator each time (issue #661).
+        for (var i = 0; i < (boxes?.Count ?? 0); i++)
         {
+            var box = boxes![i];
             if (box.Max.Y <= position.Y + stepHeight && BoxPenetration(position, radius, box, out _) > 0f)
             {
                 floor = MathF.Max(floor, box.Max.Y);
@@ -198,10 +284,16 @@ public static class CharacterCollision
 
         // The solids of the level the same way: a ledge a body in the air comes down on (issue #627), a cover plate it
         // bumps its head against (issue #635).
-        for (var i = 0; i < level.Solids.Count; i++)
+        // Only those of the cells the circle touches (issue #1443): everything that lies on the floor falls every tick, and a
+        // level holds more than a hundred props. One solid may be asked twice, which changes nothing.
+        foreach (var (x, z) in CellsAround(position, radius))
         {
-            floor = MathF.Max(floor, level.Solids[i].TopUnder(position, radius, stepHeight));
-            ceiling = MathF.Min(ceiling, level.Solids[i].BottomOver(position, radius, height));
+            var solids = level.SolidsInCell(x, z);
+            for (var i = 0; i < solids.Count; i++)
+            {
+                floor = MathF.Max(floor, solids[i].TopUnder(position, radius, stepHeight));
+                ceiling = MathF.Min(ceiling, solids[i].BottomOver(position, radius, height));
+            }
         }
 
         return (floor, ceiling);
@@ -469,18 +561,44 @@ public static class CharacterCollision
         return nearest + radius;
     }
 
-    /// <summary>All grid cells that a circle at <paramref name="position"/> could touch.</summary>
-    private static IEnumerable<(int X, int Z)> CellsAround(Vector3 position, float radius)
-    {
-        var (minX, minZ) = Level.ToGrid(position.X - radius, position.Z - radius);
-        var (maxX, maxZ) = Level.ToGrid(position.X + radius, position.Z + radius);
+    /// <summary>All grid cells that a circle at <paramref name="position"/> could touch, row by row.</summary>
+    private static CellWalk CellsAround(Vector3 position, float radius) =>
+        new(Level.ToGrid(position.X - radius, position.Z - radius), Level.ToGrid(position.X + radius, position.Z + radius));
 
-        for (var z = minZ; z <= maxZ; z++)
+    /// <summary>
+    /// The cells from one corner to the other, along X first. A struct that is its own enumerator: every body asks for it
+    /// several times a tick, and an iterator would make a new object each time (issue #661). Only for <c>foreach</c>.
+    /// </summary>
+    private struct CellWalk
+    {
+        private readonly int _minX;
+        private readonly int _maxX;
+        private readonly int _maxZ;
+        private int _x;
+        private int _z;
+
+        public CellWalk((int X, int Z) min, (int X, int Z) max)
         {
-            for (var x = minX; x <= maxX; x++)
+            (_minX, _maxX, _maxZ) = (min.X, max.X, max.Z);
+            (_x, _z) = (min.X - 1, min.Z);
+        }
+
+        public readonly (int X, int Z) Current => (_x, _z);
+
+        public readonly CellWalk GetEnumerator() => this;
+
+        public bool MoveNext()
+        {
+            if (_x < _maxX)
             {
-                yield return (x, z);
+                _x++;
             }
+            else
+            {
+                (_x, _z) = (_minX, _z + 1);
+            }
+
+            return _x <= _maxX && _z <= _maxZ;
         }
     }
 }

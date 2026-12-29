@@ -1,0 +1,256 @@
+diff --git a/src/SilverAndAsh.Core/Presentation/BossTrail.cs b/src/SilverAndAsh.Core/Presentation/BossTrail.cs
+new file mode 100644
+index 00000000..5fa04b60
+--- /dev/null
++++ b/src/SilverAndAsh.Core/Presentation/BossTrail.cs
+@@ -0,0 +1,47 @@
++namespace SilverAndAsh.Core.Presentation;
++
++/// <summary>
++/// The part of the boss's health just lost stays lit for a moment, then drains to the new edge (issue #1711).
++/// Presentation only: it changes nothing in the game.
++/// </summary>
++public sealed class BossTrail
++{
++    /// <summary>Seconds the lost part stays lit before it drains.</summary>
++    public const float Hold = 0.35f;
++
++    /// <summary>Seconds the drain takes.</summary>
++    public const float Drain = 0.25f;
++
++    private float? _health;
++    private float _trail;
++    private float _speed;
++    private float _age;
++
++    /// <summary>The share to show as lit, for a boss with <paramref name="health"/> left, <paramref name="seconds"/> later.</summary>
++    public float Update(float health, float seconds)
++    {
++        if (_health is not { } before || health >= _trail)
++        {
++            _trail = health;
++        }
++        else if (health < before)
++        {
++            _age = 0f;
++            _speed = (_trail - health) / Drain;
++        }
++        else
++        {
++            _age += seconds;
++            if (_age > Hold)
++            {
++                _trail = MathF.Max(health, _trail - (_speed * seconds));
++            }
++        }
++
++        _health = health;
++        return _trail;
++    }
++
++    /// <summary>Forgets the fight.</summary>
++    public void Reset() => _health = null;
++}
+diff --git a/src/SilverAndAsh.Core/Presentation/HudLayout.cs b/src/SilverAndAsh.Core/Presentation/HudLayout.cs
+index bfd6ff83..899f2ecf 100644
+--- a/src/SilverAndAsh.Core/Presentation/HudLayout.cs
++++ b/src/SilverAndAsh.Core/Presentation/HudLayout.cs
+@@ -243,7 +243,8 @@ public sealed class HudLayout
+     /// The line of the canvas the boss frame ends on, ornament and all: the same on every canvas, in a boss fight or not.
+     /// The notice after F9 starts under it (<see cref="ClipNoticeLayout"/>).
+     /// </summary>
+-    public int BossBottom => Spacing - _parts["frame_boss"].Body.Y + _parts["frame_boss"].Height;
++    public int BossBottom => _parts["frame_boss"].LayoutY + _parts["frame_boss"].Body.Y + _parts["frame_boss"].Body.Height
++        + BossNameUnder + _font.CapHeight + 1;
+ 
+     /// <summary>The rectangle a placed part covers.</summary>
+     public HudRect Bounds(HudPlacedPart part) => new(part.X, part.Y, part.Width, _parts[part.Name].Height);
+@@ -729,23 +730,112 @@ public sealed class HudLayout
+         return string.Create(CultureInfo.InvariantCulture, $"{left}/{highest}");
+     }
+ 
+-    // Top middle, only in a boss fight: the boss's name above a thin bar of his health. Centred, but never left of
+-    // `leftmost` - a long life bar pushes it right on a narrow canvas (issue #435).
++    /// <summary>Columns the boss's lance keeps from the middle of the canvas to each side cluster (the longest life bar).</summary>
++    private const int BossClear = 258;
++
++    private const int BossNarrowest = 252;
++
++    private const int BossWidest = 360;
++
++    /// <summary>Columns of the boss's glass the helm in the middle covers (tools/hud/hud_boss.py).</summary>
++    private const int BossHelmCover = 18;
++
++    /// <summary>Lines between the boss's lance and his name.</summary>
++    private const int BossNameUnder = 3;
++
++    // Top middle, only in a boss fight (issue #1711): a lance pointed at both ends, put together from pieces that are only
++    // ever cut from the right (tools/hud/hud_boss.py). Its width depends on the canvas alone, so it never moves mid-fight.
+     private void ArrangeBoss(Builder picture, HudBoss boss, HudCanvas canvas, int leftmost)
+     {
+-        var body = _parts["frame_boss"].Body;
+-        var ground = picture.Frame("frame_boss", Math.Max((canvas.Width - body.Width) / 2, leftmost), Spacing).Inset(Rim);
+-        var bar = _parts["boss_empty"];
+-        var name = TextSize(boss.Name, 1);
+-        var rows = Spread(ground.Y, ground.Height, [name.Height, bar.Height]);
++        var frame = _parts["frame_boss"];
++        var end = _parts["boss_end"];
++        HudPart? chain = _parts.Contains("boss_chain_l") ? _parts["boss_chain_l"] : null;
++        HudPart? helm = _parts.Contains("boss_helm") ? _parts["boss_helm"] : null;
++        var tip = frame.LayoutX + frame.Body.X;
++        var hang = chain is { } hung ? tip - hung.LayoutX : 0;
++        var width = Math.Clamp(canvas.Width - (2 * BossClear), BossNarrowest, BossWidest) - (2 * hang);
++        var x = Math.Max((canvas.Width - width) / 2, leftmost + hang);
++        var y = frame.LayoutY + frame.Body.Y;
++        var height = frame.Body.Height;
+ 
+-        picture.Text(boss.Name, Spread(ground.X, ground.Width, [name.Width])[0], rows[0], 1, HudTextColor.Main);
+-        var barX = Spread(ground.X, ground.Width, [bar.Width])[0];
+-        picture.Part("boss_empty", barX, rows[1]);
+-        var filled = (int)MathF.Round(_parts["boss_full"].Width * boss.Health);
+-        if (filled > 0)
++        // The helm lies over the middle of the lance and splits the glass into two windows.
++        var gap = helm is null ? 0 : BossHelmCover;
++        var half = (width - gap) / 2;
++        var length = width - gap;
++        var filled = (int)MathF.Round(length * boss.Health);
++        var trail = (int)MathF.Round(length * boss.Trail);
++        var bar = _parts["boss_bar_empty"];
++        var glassY = y + bar.LayoutY - frame.LayoutY - frame.Body.Y;
++
++        if (chain is { } left)
++        {
++            var right = _parts["boss_chain_r"];
++            picture.Part(left.Name, x - hang, left.LayoutY);
++            picture.Part(right.Name, x + width - (tip - right.LayoutX), right.LayoutY);
++        }
++
++        ArrangeBossGlass(picture, "empty", x, glassY, width, gap, length);
++        if (trail > filled)
+         {
+-            picture.Part("boss_full", barX, rows[1], filled);
++            ArrangeBossGlass(picture, "flash", x, glassY, width, gap, trail);
++        }
++
++        ArrangeBossGlass(picture, "full", x, glassY, width, gap, filled);
++
++        // The frame lies over the glass, so the rivets at both tips stay whole.
++        picture.Part("frame_boss", x - frame.Body.X, y - frame.Body.Y, width - end.Width + frame.Body.X);
++        picture.Part("boss_end", x + width - end.Width, end.LayoutY);
++
++        // Quarters as tick marks with rivets above and below (rule 24); under the helm the middle one is left out.
++        for (var quarter = 1; quarter <= 3; quarter++)
++        {
++            if (gap > 0 && quarter == 2)
++            {
++                continue;
++            }
++
++            var at = length * quarter / 4;
++            var column = x + at + (at > half ? gap : 0);
++            var tick = _parts[at < filled ? "boss_tick_full" : "boss_tick_empty"];
++            picture.Part(tick.Name, column, glassY + tick.LayoutY - bar.LayoutY);
++            foreach (var name in (ReadOnlySpan<string>)["boss_rivet_top", "boss_rivet"])
++            {
++                var rivet = _parts[name];
++                picture.Part(name, column - (rivet.Width / 2), y + rivet.LayoutY - frame.LayoutY - frame.Body.Y);
++            }
++        }
++
++        if (helm is { } head)
++        {
++            picture.Part(head.Name, x + ((width - head.Width) / 2), head.LayoutY);
++        }
++
++        var text = TextSize(boss.Name, 1);
++        picture.Text(boss.Name, Spread(x, width, [text.Width])[0], y + height + BossNameUnder, 1, HudTextColor.Main);
++    }
++
++    // One state of the boss's glass, lit from the left over `lit` columns of glass (the helm's columns do not count).
++    private void ArrangeBossGlass(Builder picture, string state, int x, int y, int width, int gap, int lit)
++    {
++        var cap = _parts["boss_cap_" + state];
++        var first = gap == 0 ? width - cap.Width : (width - gap) / 2;
++        Piece("boss_bar_" + state, x, Math.Min(lit, first));
++        var rest = lit - first;
++        if (gap > 0)
++        {
++            var straight = width - first - gap - cap.Width;
++            Piece("boss_mid_" + state, x + first + gap, Math.Min(rest, straight));
++            rest -= straight;
++        }
++
++        Piece(cap.Name, x + width - cap.Width, Math.Min(rest, cap.Width));
++
++        void Piece(string name, int left, int columns)
++        {
++            if (columns > 0)
++            {
++                picture.Part(name, left, y, columns);
++            }
+         }
+     }
+ 
+diff --git a/src/SilverAndAsh.Core/Presentation/HudReadout.cs b/src/SilverAndAsh.Core/Presentation/HudReadout.cs
+index e0b72ab9..d53a1b8e 100644
+--- a/src/SilverAndAsh.Core/Presentation/HudReadout.cs
++++ b/src/SilverAndAsh.Core/Presentation/HudReadout.cs
+@@ -15,7 +15,11 @@ public readonly record struct HudWeapon(WeaponKind? Kind, int? Rounds, bool IsRe
+ }
+ 
+ /// <summary>The boss of a running boss fight: his name and how much of his health is left (0 to 1).</summary>
+-public readonly record struct HudBoss(string Name, float Health);
++public readonly record struct HudBoss(string Name, float Health)
++{
++    /// <summary>Health still shown as freshly lost (issue #1711): the glass between it and <see cref="Health"/> flashes.</summary>
++    public float Trail { get; init; }
++}
+ 
+ /// <summary>
+ /// Everything the HUD shows of one player (issue #369), read from the world in one go: fractions from 0 to 1 for the
+diff --git a/src/SilverAndAsh.Game/Rendering/HudView.cs b/src/SilverAndAsh.Game/Rendering/HudView.cs
+index c21b9e94..c02695db 100644
+--- a/src/SilverAndAsh.Game/Rendering/HudView.cs
++++ b/src/SilverAndAsh.Game/Rendering/HudView.cs
+@@ -181,6 +181,7 @@ internal sealed class HudView : IDisposable
+     public void Update(float frameSeconds)
+     {
+         _toastLeft = MathF.Max(0f, _toastLeft - frameSeconds);
++        _sinceDraw += frameSeconds;
+         if (_toastLeft == 0f)
+         {
+             _toast = null;
+@@ -190,11 +191,16 @@ internal sealed class HudView : IDisposable
+     /// <summary>The blows of the run still on their way in the picture (issue #1541): the boss's bar waits for them.</summary>
+     public HeldBlows? HeldBlows { get; set; }
+ 
++    private readonly BossTrail _bossTrail = new();
++
++    private float _sinceDraw;
++
+     /// <summary>A new run: no toast left from the last one.</summary>
+     public void Reset()
+     {
+         _toast = null;
+         _toastLeft = 0f;
++        _bossTrail.Reset();
+     }
+ 
+     /// <summary>
+@@ -205,6 +211,16 @@ internal sealed class HudView : IDisposable
+     {
+         var readout = HudReadout.Of(world, player);
+         readout = HeldBlows?.Bars(readout, world.Gorm?.Id) ?? readout;
++        if (readout.Boss is { } boss)
++        {
++            readout = readout with { Boss = boss with { Trail = _bossTrail.Update(boss.Health, _sinceDraw) } };
++        }
++        else
++        {
++            _bossTrail.Reset();
++        }
++
++        _sinceDraw = 0f;
+ 
+         // The consecrated time blinks in its last seconds: off every other quarter second.
+         var secondsLeft = readout.ConsecratedSecondsLeft;

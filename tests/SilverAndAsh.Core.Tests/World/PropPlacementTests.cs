@@ -16,7 +16,9 @@ public class PropPlacementTests
             var level = LevelParser.Parse($"#####\n#P..#\n#.{set.Symbol}.#\n#...#\n#####");
 
             Assert.Equal(set.Parts.Select(part => part.Kind), level.Props.Select(prop => prop.Kind));
-            Assert.Equal(set.Parts.Select(part => part.Up), level.Props.Select(prop => prop.Foot));
+            Assert.Equal(
+                set.Parts.Select(part => part.Kind.Hangs ? Cell.Floor.CeilingHeight - part.Kind.Body.Height : part.Up),
+                level.Props.Select(prop => prop.Foot));
             Assert.All(level.Props, prop => Assert.Equal([(2, 2)], PropWays.CellsUnder(prop)));
             Assert.Equal(Cell.Floor, level[2, 2]);
         });
@@ -85,6 +87,47 @@ public class PropPlacementTests
         Assert.Equal(new Vector2(2f + Gap + PropLibrary.Pumpkin.Body.HalfSize.X, 5f), down.Centre);
     }
 
+    // Issue #1475: a grille stands across the passage it shuts, whichever way that leads.
+    [Theory]
+    [InlineData("#####\n#.P.#\n##g##\n#...#\n#####", 0)]
+    [InlineData("#####\n#.#.#\n#Pg.#\n#.#.#\n#####", 1)]
+    [InlineData("#####\n#P..#\n#.g.#\n#...#\n#####", 0)]   // no passage: like a free one
+    [InlineData("#####\n#.#.#\n#.gP#\n#...#\n#####", 0)]   // a wall on one side alone is none either
+    [InlineData("#####\n#...#\n#.gP#\n#.#.#\n#####", 0)]
+    public void A_grille_door_stands_across_its_passage(string text, int turns)
+    {
+        var door = Assert.Single(LevelParser.Parse(text).Props);
+
+        Assert.Equal(new Vector2(5f, 5f), door.Centre);
+        Assert.Equal(turns, door.Turns);
+        Assert.Equal(turns == 0, door.Ground.Max.X - door.Ground.Min.X > door.Ground.Max.Y - door.Ground.Min.Y);
+    }
+
+    [Fact]
+    public void A_hanging_chain_hangs_from_the_ceiling_of_its_cell_also_in_the_middle_of_a_corridor()
+    {
+        var chain = Assert.Single(LevelParser.Parse("####\n#Ph.\n####").Props);
+
+        Assert.Equal(new Vector2(5f, 3f), chain.Centre);   // nobody needs a way past it
+        Assert.Equal(Cell.Floor.CeilingHeight, chain.Top, 0.0001f);
+        Assert.True(chain.Foot > 1f, $"its hook hangs {chain.Foot} m above the floor");
+    }
+
+    // Issue #1475: one part that stops bodies is enough for the whole set to make way in a corridor.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_set_makes_way_in_a_corridor_as_soon_as_one_of_its_parts_stops_a_body(bool withBarrel)
+    {
+        var ball = new PropPart(PropLibrary.BallAndChain, X: 0.5f);
+        var set = new PropSet('x', PropAlignment.Free, withBarrel ? [new(PropLibrary.Barrel), ball] : [ball]);
+
+        var props = PropPlacement.InCell(LevelParser.Parse("####\n#P..\n####"), set, 2, 1).ToList();
+
+        var (middle, atTheWall) = (3f, 2f + Gap + PropLibrary.Barrel.Body.HalfSize.Y);
+        Assert.All(props, prop => Assert.Equal(withBarrel ? atTheWall : middle, prop.Centre.Y, 0.0001f));
+    }
+
     [Fact]
     public void An_unknown_symbol_is_answered_with_the_props_too()
     {
@@ -94,13 +137,26 @@ public class PropPlacementTests
         Assert.Contains("'#', ' ', '.', 'P', '1', '2', '3', '_', 'D', 'G', 'B', 'T'", error.Message);
     }
 
+    // Issue #1443, decision of the human of 2026-12-24 (issue text, "Aufstellung"): large props stand fixed in the room
+    // templates, small ones only on places set there by hand, the boss room has none. It replaces the rule of #1507 that a
+    // template knows no props at all.
     [Fact]
-    public void Room_templates_know_no_props_yet()
+    public void Room_templates_take_every_prop_and_note_its_place_but_a_boss_room_none()
     {
         const string Room = "#####\n#...#\n#.{0}.+\n#...#\n#####";
 
-        Assert.NotNull(RoomTemplateParser.Parse(string.Format(System.Globalization.CultureInfo.InvariantCulture, Room, '.'), RoomKind.Corridor, "r"));
-        Assert.All(PropLibrary.Sets, set => Assert.Throws<LevelFormatException>(() =>
-            RoomTemplateParser.Parse(string.Format(System.Globalization.CultureInfo.InvariantCulture, Room, set.Symbol), RoomKind.Corridor, "r")));
+        // The room itself is fine in both kinds, so what is refused below is refused for the prop.
+        var bare = string.Format(System.Globalization.CultureInfo.InvariantCulture, Room, '.');
+        Assert.Empty(RoomTemplateParser.Parse(bare, RoomKind.Corridor, "r").PropSlots);
+        Assert.Empty(RoomTemplateParser.Parse(bare, RoomKind.Boss, "r").PropSlots);
+        Assert.All(PropLibrary.Sets, set =>
+        {
+            var text = string.Format(System.Globalization.CultureInfo.InvariantCulture, Room, set.Symbol);
+
+            var template = RoomTemplateParser.Parse(text, RoomKind.Corridor, "r");
+
+            Assert.Equal(new PropSlot(2, 2, set.Symbol), Assert.Single(template.PropSlots));
+            Assert.Throws<LevelFormatException>(() => RoomTemplateParser.Parse(text, RoomKind.Boss, "r"));
+        });
     }
 }

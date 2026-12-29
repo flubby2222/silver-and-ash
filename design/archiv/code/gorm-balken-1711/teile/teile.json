@@ -1,0 +1,72 @@
+{
+ "hud_parts": [
+  {
+   "name": "frame_boss",
+   "x": 0,
+   "y": 78,
+   "w": 262,
+   "h": 36,
+   "layoutX": 296,
+   "layoutY": 0,
+   "body": [
+    4,
+    4,
+    254,
+    29
+   ]
+  },
+  {
+   "name": "boss_empty",
+   "x": 0,
+   "y": 167,
+   "w": 226,
+   "h": 11,
+   "layoutX": 314,
+   "layoutY": 19
+  },
+  {
+   "name": "boss_full",
+   "x": 227,
+   "y": 167,
+   "w": 226,
+   "h": 11,
+   "layoutX": 314,
+   "layoutY": 19
+  }
+ ],
+ "hud_parts_x2": [
+  {
+   "name": "frame_boss",
+   "x": 0,
+   "y": 154,
+   "w": 524,
+   "h": 72,
+   "layoutX": 592,
+   "layoutY": 0,
+   "body": [
+    8,
+    8,
+    508,
+    58
+   ]
+  },
+  {
+   "name": "boss_empty",
+   "x": 0,
+   "y": 334,
+   "w": 452,
+   "h": 22,
+   "layoutX": 628,
+   "layoutY": 38
+  },
+  {
+   "name": "boss_full",
+   "x": 453,
+   "y": 334,
+   "w": 452,
+   "h": 22,
+   "layoutX": 628,
+   "layoutY": 38
+  }
+ ]
+}
