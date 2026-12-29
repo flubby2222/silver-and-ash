@@ -118,8 +118,8 @@ internal static class EscapeRoute
         return (toPoint - (way * share)).Length();
     }
 
-    // No wall or high step in the way - and no edge either: it does not jump into a pit to get away. Columns are not looked
-    // at: it slides past one.
+    // No wall, column or high step in the way - and no edge either: it does not jump into a pit to get away. Props are not
+    // looked at: it slides past one.
     private static bool IsFree(Level level, Vector3 from, Vector3 to, float radius, float stepHeight)
     {
         if (!Pathfinder.CanWalkStraight(level, from, to, radius, stepHeight))
