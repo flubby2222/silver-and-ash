@@ -70,6 +70,7 @@ Welcher Klang zu welchem Material gehört, steht als Tabelle in `SoundBoard` (`s
 | Käfig, Kohlebecken, Kerzenständer | `Iron` | Treffer | Eisen A (`treffer-eisen-1` bis `-4`) |
 | Sargstapel, Fassstapel | `WoodPile` | zerbricht | Sargstapel A (`bruch-sargstapel-1` bis `-4`) |
 | Strohbett | `Straw` | zerfällt | Stroh B (`bruch-stroh-1` bis `-4`) |
+| Strohbett, solange es unzerstörbar ist (#1475) | `Straw` | Treffer | **vorläufig** derselbe Bruch-Klang Stroh B; angenommen ist er nur für das Zerfallen, als Treffer muss ihn der Mensch noch hören |
 
 Urteile wörtlich: „Steintreffer A, Sargstapel A, Strohbett B, Eisentreffer A, […] Stein mit Klingentreffer A“; später zur Kette: „Ich glaube das kettenklirren nehmen wir raus und fügen einfach steintreffer ein. Ist simpler und besser zu verstehen.“ und zum Fasshaufen: „Sound für den Fasshaufen wird der selbe, wie für die Särge.“ Daraus: Einfach und verständlich geht vor eigenem Material-Klang.
 
@@ -154,4 +155,5 @@ Hier trägt die Leitung nach jeder Hörprobe ein, was der Mensch gesagt hat – 
 | 40 | 2026-12-25 | Klang-Einbau im Spiel, Film `klang-einbau-1582.mp4`: heute gegen neu (Issues #1582, #1565) | „Passt, aber den Kistensound machen wir nochmal neu.“ | Lautstärke B und Gewehr A4 sind abgenommen. Der Klang der Truhen-Enthüllung wird neu gebaut (Astra); seine Lautstärke-Gruppe (vorne) bleibt |
 | 41 | 2026-12-25 | Truhen-Enthüllung neu, Runde 1: A gegen B, nach Video-Referenz (`design/proben/audio/truhe-astra-1640/`, Issue #1640) | „A ist gut, soll aber noch ein bisschen intensiver ausgebaut werdne“ | A ist die Richtung, B verworfen (bleibt als Option in `bauen.py`). Die Enthüllung darf schon während des Laufs dicht und voll sein |
 | 42 | 2026-12-25 | Truhen-Enthüllung, Runde 2: a1 gegen a2 (`.../truhe-astra-1640/runde-2/`, Issue #1640) | „a1“ | a1 ist abgenommen und eingebaut: A als Kern, zum Fund hin dichter, ein ansteigender Oberton vor jedem Schlag. Gehört wurde sie mit 7 dB Anhebung auf Gruppe „vorne“ noch nicht |
+| 43 | 2026-12-29 | Ruf des Gruftwächters, Runde 1: A Kehlenruf mit reißendem Boden, B pulsendes Eisen, je mit Schlusspunkt (`design/proben/audio/waechter-ruf-1567/`, Issue #1567) | „52. Keines passt. Wie wäre ein ruf in form eines tiefen chors?“ | A und B sind abgelehnt. Der Ruf wird ein tiefer Männerchor. *Deutung des Audiodesigners:* Ein Ruf, der Verstärkung holt, ist etwas anderes als eine Angriffs-Ansage; eine einzelne Synthese-Kehle und Eisen trafen ihn nicht |
 | – | 2026-11-16 | Pistole, Klinge, Schritte | kein Urteil | Schweigen ist keine Zustimmung; Hörprobe 2 fragt ausdrücklich danach |

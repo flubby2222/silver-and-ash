@@ -4,7 +4,7 @@ Voraussetzungen (nur auf dem Arbeitsrechner, nichts davon wird eingecheckt):
   1. Bilder: SilverAndAsh.exe --clip <szene> --hidden --out tmp\\clips   (Debug-Build, je Szene einmal)
   2. Klaenge des Spiels: kleines Konsolenprojekt aus cues.cs.txt (verweist auf SilverAndAsh.Core), Aufruf
      <Repo> <szenen> > tmp/cues.json
-  3. python -B film.py <tmp/clips/roh> <cues.json> <zielordner>
+  3. python -B film.py <tmp/clips/roh> <cues.json> <zielordner> [r2]     (r2: Runde 2, der Chor aus runde-2/)
 
 Ton: Katakomben-Musik und alle Klaenge, die `SoundCues` in diesem Ablauf liefert (mit Entfernung und Richtung), alles
 mit MasterVolume 0,7. Dazu die neuen Klaenge: die Ankuendigung im Tick des Ansagens (RestVolume x Entfernung), der
@@ -42,7 +42,16 @@ SZENEN = (
 STOERER = ((40, "p1-schuss-1.wav"), (62, "p1-treffer-1.wav"), (78, "p1-ghul-sterben.wav"), (95, "p1-schuss-2.wav"),
            (112, "p1-treffer-2.wav"), (128, "p1-schuss-3.wav"), (143, "p1-treffer-3.wav"))
 
+# Runde 2 (Chor): ein Klang je Fassung (Auftauchen inbegriffen), Abbruch linear wie `SoundFades` im Spiel.
+RUNDE2 = False
 _puffer = {}
+
+
+def dateien(fassung):
+    """(Ruf, Schlusspunkt oder None) der Fassung."""
+    if RUNDE2:
+        return HIER / "runde-2" / f"r2-{fassung}-ruf.wav", None
+    return HIER / f"{fassung}-1-ankuendigung.wav", HIER / f"{fassung}-2-auftauchen.wav"
 
 
 def klang(pfad):
@@ -72,8 +81,7 @@ def mische(szene, fassung, musik_start):
             liste[-1][3] = ab
         if not c["stop"]:
             liste.append([ab, c["volume"], c["pan"], n, False])
-    ansage = HIER / f"{fassung}-1-ankuendigung.wav"
-    punkt = HIER / f"{fassung}-2-auftauchen.wav"
+    ansage, punkt = dateien(fassung)
     for r in szene["calls"]:
         ab = (r["tick"] - 1) * JE_TICK
         if r["kind"] == "CryptWardenSummonWindUp":
@@ -81,7 +89,7 @@ def mische(szene, fassung, musik_start):
         elif r["kind"] == "CryptWardenSummonBroken":
             einsaetze[ansage][-1][3] = ab + int(ABBRUCH * SR)
             einsaetze[ansage][-1][4] = True
-        else:
+        elif punkt is not None:
             einsaetze.setdefault(punkt, []).append([ab, REST * r["volume"], r["pan"], n, False])
 
     for pfad, liste in einsaetze.items():
@@ -93,7 +101,8 @@ def mische(szene, fassung, musik_start):
             for i in range(max(0, laenge)):
                 v = x[i]
                 if abblenden and i >= ende - ab - blende:
-                    v *= 0.5 + 0.5 * math.cos(math.pi * min(1.0, (i - (ende - ab - blende)) / blende))
+                    u = min(1.0, (i - (ende - ab - blende)) / blende)
+                    v *= 1.0 - u if RUNDE2 else 0.5 + 0.5 * math.cos(math.pi * u)
                 links[ab + i] += v * gl
                 rechts[ab + i] += v * gr
     return links, rechts
@@ -128,15 +137,15 @@ def marke(szene, fassung):
         if r["kind"] == "CryptWardenSummonWindUp":
             ab = t
         elif r["kind"] == "CryptWardenSummonBroken":
-            teile.append((ab, t, "Ankuendigung"))
+            teile.append((ab, t, "Ruf" if RUNDE2 else "Ankuendigung"))
             teile.append((t, t + 1.0, "abgebrochen: Ausblenden in 0,12 s"))
             ab = None
         else:
-            teile.append((ab, t, "Ankuendigung"))
-            teile.append((t, t + 0.8, "Schlusspunkt: Ghule tauchen auf"))
+            teile.append((ab, t, "Ruf" if RUNDE2 else "Ankuendigung"))
+            teile.append((t, t + 0.8, "Ghule tauchen auf" if RUNDE2 else "Schlusspunkt: Ghule tauchen auf"))
             ab = None
     if ab is not None:
-        teile.append((ab, szene["ticks"] / 60, "Ankuendigung"))
+        teile.append((ab, szene["ticks"] / 60, "Ruf" if RUNDE2 else "Ankuendigung"))
     return [text(f"{fassung.upper()}  {name}", "h-60") + f":enable='between(t,{a:.3f},{b:.3f})'" for a, b, name in teile]
 
 
@@ -163,9 +172,34 @@ def film(fassung, bilder, daten, ziel, tmp):
         print(f"  {fassung} {name}: {sekunden:.2f} s, Spitze der Mischung {spitze:.1f} dBFS", flush=True)
     liste = tmp / f"{fassung}.txt"
     liste.write_text("".join(f"file '{p.as_posix()}'\n" for p in stuecke), encoding="ascii")
-    aus = ziel / f"film-{fassung}-im-spiel.mp4"
+    aus = ziel / (f"r2-film-{fassung}-im-spiel.mp4" if RUNDE2 else f"film-{fassung}-im-spiel.mp4")
     sf.ffmpeg(tmp, "-f", "concat", "-safe", "0", "-i", str(liste), "-c", "copy", str(aus))
     print(aus)
+
+
+def einzeln_chor(bilder, ziel, tmp):
+    """Runde 2: C und D ohne Musik mit grossem Buchstaben im Titel, dazu der Lichtring zum Vergleich."""
+    pegel = REST * MASTER
+    bild = {"datei": str(bilder / "crypt-warden-summon" / "crypt-warden-summon" / "frame-0030.png")}
+
+    def abschnitt(titel, unter, farbe, klaenge):
+        t, liste = 0.6, []
+        for datei, name, laenge in klaenge:
+            liste.append({"t": t, "datei": str(datei), "pegel": pegel, "name": name})
+            t += laenge + 0.8
+        return {"titel": titel, "unter": unter, "farbe": farbe, "bilder": [bild], "laenge": t, "klaenge": liste}
+
+    c, d = dateien("c")[0], dateien("d")[0]
+    daten = {"fuss": "Issue #1567, Runde 2 - Klaenge einzeln, Pegel wie im Spiel am Ohr, ohne Musik", "abschnitte": [
+        abschnitt("C: gehaltener Chor", "leere Quinte, schwillt an, bricht ab", "0x3a2f4c", [(c, "C", 2.4), (c, "C", 2.4)]),
+        abschnitt("D: Chor mit drei Schritten", "drei Tonschritte, dann HA", "0x2f4c46", [(d, "D", 2.5), (d, "D", 2.5)]),
+        abschnitt("Zum Vergleich: der Lichtring (im Spiel)", "Ankuendigung", "0x4c3f2f",
+                  [(ASSETS / "lichtring-ankuendigung.wav", "Lichtring Ankuendigung", 1.5)]),
+    ]}
+    liste = tmp / "einzeln.json"
+    liste.write_text(json.dumps(daten), encoding="utf-8")
+    subprocess.run([sys.executable, "-X", "utf8", "-B", str(STAMM / "tools" / "audio" / "spielton_film.py"), str(liste),
+                    str(ziel / "r2-film-klaenge-einzeln.mp4")], check=True, timeout=900)
 
 
 def einzeln(bilder, ziel, tmp):
@@ -204,9 +238,11 @@ def main():
     tmp = bilder.parent / "film"
     tmp.mkdir(parents=True, exist_ok=True)
     daten = json.loads(cues.read_text(encoding="utf-8-sig"))
-    for fassung in ("a", "b"):
+    global RUNDE2
+    RUNDE2 = len(sys.argv) > 4 and sys.argv[4] == "r2"
+    for fassung in ("c", "d") if RUNDE2 else ("a", "b"):
         film(fassung, bilder, daten, ziel, tmp)
-    einzeln(bilder, ziel, tmp)
+    (einzeln_chor if RUNDE2 else einzeln)(bilder, ziel, tmp)
 
 
 if __name__ == "__main__":
