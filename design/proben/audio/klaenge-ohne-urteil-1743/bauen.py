@@ -11,6 +11,7 @@ Braucht ffmpeg im PATH.
 """
 import argparse
 import contextlib
+import datetime
 import io
 import json
 import math
@@ -95,8 +96,15 @@ GEGNER = [
     ("gorm-treffer-kopf", "Gorm am Kopf getroffen", "kritischer Treffer",
      nacheinander(p1("gorm-treffer-kopf", "gorm-treffer-kopf"), 1.0)),
 ]
+# Abgenommene Dateien, die seit #1475 und #1737 auch anderswo klingen - "vorlaeufig" (SoundCues.cs, Audio Bible).
+VORLAEUFIG = [
+    ("stroh-treffer", "Strohbett getroffen (vorläufig)", "Klang vom Zerfallen; als Treffer noch nie gehört",
+     nacheinander([f"bruch-stroh-{i}.wav" for i in (1, 2, 3)], 1.0)),
+    ("tisch-dash", "Dash gegen den Tisch (vorläufig)", "kleines Holz knackt, der Tisch bleibt stehen",
+     nacheinander([f"bruch-holz-klein-{i}.wav" for i in (1, 2)], 1.0)),
+]
 TEILE = [("film-1-spieler.mp4", "Teil 1: Spieler und Bedienung", "0x2f3f5c", SPIELER),
-         ("film-2-gegner.mp4", "Teil 2: Gegner", "0x5c2f33", GEGNER)]
+         ("film-2-gegner.mp4", "Teil 2: Gegner und zwei vorläufige Verwendungen", "0x5c2f33", GEGNER + VORLAEUFIG)]
 
 
 def wert(muster, pfad):
@@ -215,7 +223,7 @@ def main():
     mmss = lambda s: f"{int(s) // 60}:{int(s) % 60:02d}"
     z = ["# Klänge im Spiel ohne Urteil (#1743)", "",
          "**Frage:** Je Nummer: passt der Klang so, oder was soll anders sein?", "",
-         f"Zweig `chore/klaenge-ohne-urteil-1743`, Commit `{commit}`. Skript "
+         f"Zweig `chore/klaenge-ohne-urteil-1743`, Commit `{commit}`, Stand {datetime.date.today():%d.%m.%Y}. Skript "
          "`design/proben/audio/klaenge-ohne-urteil-1743/bauen.py`. An den Klängen ist nichts geändert.", "",
          "## Filme"]
     z += [f"- `{film}` - {titel}, {laenge.split(', ')[0]}; {laenge.split(', ', 1)[1]}"
@@ -223,7 +231,9 @@ def main():
     z += ["- `einzeln/` - je Nummer eine Datei (die Folge wie im Film, Spielpegel, ohne Musik)", "",
           "Teil 1 ist die Liste des Issues (dazu Kiste öffnen). Teil 2 sind Gegner-Dateien, die in keiner Hörprobe "
           "waren (Hörprobe #392 vom 19.11. hatte nur je eine Fassung); Gorms Paket wurde am 25.12. nur als "
-          "Lautstärke-Mischung abgenommen.", "",
+          "Lautstärke-Mischung abgenommen.",
+          f"Die letzten zwei Nummern ({nr - 1} und {nr}) sind abgenommene Dateien an einer neuen Stelle, im Code "
+          "und in der Audio Bible als vorläufig vermerkt.", "",
           "| Nr. | Klang | Film, allein / mit Musik | Einzeldatei | Datei im Spiel (`assets/audio/`) | "
           "lauteste 400 ms (LUFS) | Spitze (dBFS) |", "|---|---|---|---|---|---|---|"]
     for n, name, film, folge, dateien, lauteste, spitze in zeilen:
@@ -231,7 +241,8 @@ def main():
         z.append(f"| {n} | {name} | {film.split('-')[1]}: {mmss(allein)} / {mmss(mit)} | `einzeln/{folge}` | "
                  f"{', '.join(f'`{d}`' for d in dateien)} | {lauteste:.1f} | {spitze:.1f} |")
     z += ["", f"Zum Vergleich, im selben Spielpegel: {'; '.join(referenz)}. Gemessen, nicht gehört.", "",
-          "## Grenzen",
+          "## Schwächen und Grenzen",
+          "- Beide Filme zusammen dauern länger als zwei Minuten; jeder für sich bleibt darunter.",
           "- Pegel: Datei × 0,631 (Gorm × 1) × Master 0,7, alle Regler 100 %, Klang direkt beim Spieler. Im Spiel "
           "werden Klänge mit Ort ab 2 m leiser und kommen von der Seite.",
           "- Der Film ist mono. Bei Gorm läuft die Bossmusik (Phase 2) statt der Katakomben-Musik.",
@@ -240,7 +251,8 @@ def main():
           "- Hörprobe 9 (17.11., „1b, 2a (kein Treffer), 2b (Treffer)“) galt den Skizzen der Palette, nicht diesen "
           "Dateien.",
           "- Weggelassen: die alten Dateien (`pistole.wav`, `schritt-*.wav`, `klinge-*.wav`, "
-          "`ghul-ankuendigung.wav`), seit #1572 nicht mehr geladen; alle übrigen Klänge haben ein eigenes Urteil."]
+          "`ghul-ankuendigung.wav`), seit #1572 nicht mehr geladen; Armbrust-Skelett und Todesklang des "
+          "Gruftwächters (PR #1776, abgenommen); alle übrigen Klänge haben ein eigenes Urteil."]
     (ziel / "INFO.md").write_text("\n".join(z) + "\n", encoding="utf-8")
     print(f"{ziel / 'INFO.md'}: {nr} Nummern")
 
