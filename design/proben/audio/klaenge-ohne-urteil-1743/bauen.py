@@ -201,7 +201,7 @@ def main():
             lauteste, _, spitze = spielmix.momentan(folge)
             zeilen.append((nr, name, film, folge.name, sorted({d for _, d in einsaetze}), lauteste, spitze))
         plan = Path(ordner) / f"{film}.json"
-        plan.write_text(json.dumps({"fuss": f"Issue #1743  -  {titel}  -  erst allein, dann mit Musik  -  Pegel wie im Spiel, Regler 100 %",
+        plan.write_text(json.dumps({"fuss": f"#1743  {titel.split(':')[0]}  -  erst allein, dann mit Musik  -  Pegel wie im Spiel, Regler 100 %",
                                     "abschnitte": abschnitte}, ensure_ascii=False), encoding="utf-8")
         aus = io.StringIO()
         with contextlib.redirect_stdout(aus):
