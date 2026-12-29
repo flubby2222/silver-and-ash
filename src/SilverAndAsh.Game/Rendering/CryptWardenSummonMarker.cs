@@ -1,4 +1,5 @@
 using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Presentation;
 
 namespace SilverAndAsh.Game.Rendering;
 
@@ -16,9 +17,9 @@ internal static class CryptWardenSummonMarker
     private const int Dashes = 20;
     private const int RisingDashes = 12;
 
-    public static void Draw(IEnumerable<CryptWarden> wardens, IEnumerable<Ghoul> ghouls)
+    public static void Draw(IEnumerable<CryptWarden> wardens, CryptWardenReactions reactions, IEnumerable<Ghoul> ghouls)
     {
-        foreach (var warden in wardens.Where(warden => warden.IsAnnouncingSummon))
+        foreach (var warden in wardens.Where(reactions.ShowsCallCircle))
         {
             var progress = warden.SummonProgress;
             CryptWardenRingMarker.DrawCircle(warden.ShownPosition, Widest + ((Narrowest - Widest) * progress), 0.3f + (0.7f * progress), Dashes);

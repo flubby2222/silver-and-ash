@@ -32,7 +32,7 @@ internal static class CryptWardenSummonScenes
 
     public static IEnumerable<MotionScene> Clips() =>
     [
-        new("crypt-warden-summon", "A crypt warden 5 m away calls three ghouls: it raises its lantern, the circle draws in, they rise in a ring round it and come on (issue #1567).",
+        new("crypt-warden-summon", "A crypt warden 5 m away calls three ghouls: it throws both arms up, the circle draws in, they rise in a ring round it and come on (issue #1567).",
             studio => Watched(studio, 320)),
         new("crypt-warden-summon-stunned", "The same call, broken off by a stun halfway: the circle is gone and nobody rises.",
             studio => Stunned(studio)),

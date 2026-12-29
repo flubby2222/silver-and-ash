@@ -523,7 +523,7 @@ public sealed record CryptWardenRingHealed(int WardenId, int AllyId, int Amount)
 /// <summary>
 /// Crypt warden <paramref name="WardenId"/> starts to call ghouls (issue #1567). They rise exactly
 /// <see cref="CryptWardenBalance.SummonWindUpTime"/> later (<see cref="CryptWardenSummoned"/>) unless it dies
-/// (<see cref="CryptWardenDied"/>) or the call is broken off first (<see cref="CryptWardenSummonBroken"/>). It has no sound yet.
+/// (<see cref="CryptWardenDied"/>) or the call is broken off first (<see cref="CryptWardenSummonBroken"/>). For sound and picture.
 /// </summary>
 public sealed record CryptWardenSummonWindUp(int WardenId) : GameEvent
 {

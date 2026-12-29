@@ -63,6 +63,16 @@ public sealed partial class CryptWardenReactions
         return new WardenFilm(swing, call.Tick, 1f - HitRecoilProfile.Smooth(share));
     }
 
+    /// <summary>
+    /// True while the circle of <paramref name="warden"/>'s announced call is drawn: while it announces - also dead, as long
+    /// as it <see cref="StillStands"/>, so that circle, pose and sound end together with the blow that is seen to kill it.
+    /// </summary>
+    public bool ShowsCallCircle(CryptWarden warden)
+    {
+        ArgumentNullException.ThrowIfNull(warden);
+        return warden.IsAnnouncingSummon || (warden.State == CryptWardenState.WindingUpSummon && StillStands(warden.Id));
+    }
+
     // The broken calls give way with the time of each frame; what a dead warden showed stays.
     private void PassCalls(HitStop hold)
     {
