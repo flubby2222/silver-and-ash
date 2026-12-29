@@ -16,7 +16,7 @@ namespace SilverAndAsh.Game.Rendering;
 internal sealed class RoomFittingsView : IDisposable
 {
     // Parts of this name shine themselves: embers and flames.
-    private const string Shining = "coals";
+    private const string Shining = ModelFlames.Part;
 
     private readonly string _directory;
     private readonly FileLog? _log;
@@ -37,14 +37,15 @@ internal sealed class RoomFittingsView : IDisposable
 
     /// <summary>
     /// Draws <paramref name="fittings"/> from now on; the old meshes are freed. <paramref name="inTheWalls"/>: their niches
-    /// and pillars, as the views of those would draw them. Needs the window.
+    /// and pillars, as the views of those would draw them. <paramref name="fileOf"/>: the file each model is drawn from
+    /// (<see cref="MasonryLook.FileOf"/>). Needs the window.
     /// </summary>
-    public void Rebuild(PlacedFittings fittings, IEnumerable<StillPiece> inTheWalls)
+    public void Rebuild(PlacedFittings fittings, Func<FittedModel, string> fileOf, IEnumerable<StillPiece> inTheWalls)
     {
         Unload();
         foreach (var (model, number) in fittings.Models.Select((model, number) => (model, number)).Where(each => each.model.Kind == FittedModelKind.Flame))
         {
-            if (Model(model) is { } flames)
+            if (Model(model, fileOf(model)) is { } flames)
             {
                 _flames.Add(new Flames(flames, model, number));
             }
@@ -53,7 +54,7 @@ internal sealed class RoomFittingsView : IDisposable
         // Stone apart from things: the layers on the stone (moss, earth, soot, water) leave things alone.
         var pieces = fittings.Models
             .Where(model => model.Kind != FittedModelKind.Flame)
-            .Select(piece => (Piece: piece, Model: Model(piece)))
+            .Select(piece => (Piece: piece, Model: Model(piece, fileOf(piece))))
             .Where(each => each.Model is not null)
             .SelectMany(each => each.Model!.Rig.Names.Select((_, part) => Piece.Of(each.Piece, each.Model!, part)))
             .Concat(inTheWalls.Select(piece => new Piece(piece, IsStone: true, IsMirrored: false)));
@@ -97,12 +98,12 @@ internal sealed class RoomFittingsView : IDisposable
 
     // Each model once, all parts of its file - as stone (FittedModelKind.Stone), which carries moss, earth, soot and water,
     // and as a thing apart, which stays clean.
-    private TexturedModel? Model(FittedModel placed)
+    private TexturedModel? Model(FittedModel placed, string file)
     {
-        var key = (placed.Model, IsStone: placed.Kind == FittedModelKind.Stone);
+        var key = (file, IsStone: placed.Kind == FittedModelKind.Stone);
         if (!_models.TryGetValue(key, out var model))
         {
-            var path = Path.Combine(_directory, $"{placed.Model}.glb");
+            var path = Path.Combine(_directory, $"{file}.glb");
             _models[key] = model = PartsOf(path) is { } parts ? TexturedModel.TryLoad(path, parts, _log, stone: key.IsStone) : null;
         }
 
@@ -235,19 +236,10 @@ internal sealed class RoomFittingsView : IDisposable
 
         private const int PhaseStep = 37;
 
-        private readonly IReadOnlyList<(Vector3 Foot, IReadOnlyList<int> Triangles)> _single =
-            FlameMotion.Split(model.Geometry(0).Positions, model.Geometry(0).Indices);
+        private readonly ModelFlames _flames = new(model);
 
         public FittedModel Placed => placed;
 
-        public void Draw(long tick)
-        {
-            var frame = Matrix4x4.CreateTranslation(model.Rig.Pivots[0]) * placed.Placement;
-            for (var flame = 0; flame < _single.Count; flame++)
-            {
-                var (foot, triangles) = _single[flame];
-                model.DrawTriangles(0, triangles, FlameMotion.At(flame, foot, tick, number * PhaseStep) * frame, placed.IsMirrored);
-            }
-        }
+        public void Draw(long tick) => _flames.Draw(placed.Placement, placed.IsMirrored, tick, number * PhaseStep);
     }
 }

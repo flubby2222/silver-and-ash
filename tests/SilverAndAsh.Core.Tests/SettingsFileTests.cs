@@ -267,4 +267,17 @@ public sealed class SettingsFileTests : IDisposable
         Assert.False(loaded.EnemyHealthBars);
         Assert.Equal(1.5f, loaded.MouseSensitivity, 0.0001f);
     }
+
+    // A file written before the minimap had its switch (issue #1463): the map turns, as from the start.
+    [Fact]
+    public void A_settings_file_without_the_minimap_switch_turns_the_minimap()
+    {
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(FilePath, """{ "mouseSensitivity": 1.5, "fullScreen": false }""");
+
+        var loaded = SettingsFile.Load(FilePath);
+
+        Assert.True(loaded.RotatingMinimap);
+        Assert.Equal(1.5f, loaded.MouseSensitivity, 0.0001f);
+    }
 }

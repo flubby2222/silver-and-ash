@@ -162,6 +162,110 @@ public class TafelPartsTests
         Assert.Throws<ArgumentOutOfRangeException>(() => Tafel.Panel(new MenuRect(0, 0, 240, 20)));
     }
 
+    // The wide board of the equipment page (issue #1768): the canvases of the windows above.
+    public static TheoryData<int, int> Windows
+    {
+        get
+        {
+            var data = new TheoryData<int, int>();
+            foreach (var (width, height) in new[] { (854, 480), (1920, 1080), (1280, 800), (1280, 1024), (2240, 960), (600, 900) })
+            {
+                data.Add(width, height);
+            }
+
+            return data;
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Windows))]
+    public void The_board_of_the_equipment_page_is_closed_under_every_pixel_and_lies_on_the_canvas(int windowWidth, int windowHeight)
+    {
+        var canvas = MenuCanvas.For(windowWidth, windowHeight);
+        var body = EquipmentBoard(canvas);
+        var pieces = Fine.Board(body);
+        var alpha = Compose(pieces, canvas);
+
+        Assert.All(pieces, piece => Assert.True(canvas.Bounds.Encloses(piece.Target), $"{piece.Target} leaves the canvas"));
+        // The outermost unit is the picture's clear margin and the corners are cut; everywhere else there is metal or ground.
+        const float Cut = 17f;
+        for (var y = (int)((body.Y + 1) * 2); y < (int)((body.Bottom - 1) * 2); y++)
+        {
+            var besideCorner = y < (body.Y + Cut) * 2 || y >= (body.Bottom - Cut) * 2;
+            var (from, to) = besideCorner ? (body.X + Cut, body.Right - Cut) : (body.X + 1, body.Right - 1);
+            for (var x = (int)(from * 2); x < (int)(to * 2); x++)
+            {
+                Assert.True(alpha[y, x] >= Fill - 2, $"A hole in the board at {x / 2f}, {y / 2f} (alpha {alpha[y, x]})");
+            }
+        }
+
+        // Inside the frame it is the dark ground, nothing else.
+        AssertOnTheGround(alpha, canvas, new MenuRect(body.X + 8, body.Y + Cut, body.Width - 16, body.Height - (2 * Cut)), "the board");
+        AssertOnTheGround(alpha, canvas, new MenuRect(body.X + Cut, body.Y + 8, body.Width - (2 * Cut), body.Height - 16), "the board");
+    }
+
+    [Theory]
+    [MemberData(nameof(Windows))]
+    public void The_edges_of_the_board_run_from_corner_to_corner(int windowWidth, int windowHeight)
+    {
+        var body = EquipmentBoard(MenuCanvas.For(windowWidth, windowHeight));
+        var targets = Fine.Board(body).Take(9).Select(piece => piece.Target).ToList();
+        var (centre, top, bottom, left, right) = (targets[0], targets[1], targets[2], targets[3], targets[4]);
+        var (topLeft, topRight, bottomLeft, bottomRight) = (targets[5], targets[6], targets[7], targets[8]);
+
+        Assert.Equal((topLeft.Right, topRight.X), (top.X, top.Right));
+        Assert.Equal((bottomLeft.Right, bottomRight.X), (bottom.X, bottom.Right));
+        Assert.Equal((topLeft.Bottom, bottomLeft.Y), (left.Y, left.Bottom));
+        Assert.Equal((topRight.Bottom, bottomRight.Y), (right.Y, right.Bottom));
+        Assert.Equal((left.Right, right.X, top.Bottom, bottom.Y), (centre.X, centre.Right, centre.Y, centre.Bottom));
+        // The corners are drawn 1:1.
+        Assert.All(new[] { topLeft, topRight, bottomLeft, bottomRight }, corner => Assert.Equal((18f, 18f), (corner.Width, corner.Height)));
+    }
+
+    [Theory]
+    [InlineData(854, 480, 5)]
+    [InlineData(600, 900, 4)]
+    [InlineData(2240, 960, 7)]
+    public void The_board_has_a_rivet_about_every_130_units_on_all_four_sides(int windowWidth, int windowHeight, int along)
+    {
+        const int Down = 2; // the board is always 380 units high: three stretches
+        var body = EquipmentBoard(MenuCanvas.For(windowWidth, windowHeight));
+        var rivets = Tafel.Board(body).Skip(9).Select(piece => piece.Target).ToList();
+
+        Assert.Equal(2 * (along + Down), rivets.Count);
+        for (var i = 0; i < along; i++)
+        {
+            var (top, bottom) = (rivets[2 * i], rivets[(2 * i) + 1]);
+            var x = body.X + (body.Width * (i + 1) / (along + 1));
+            Assert.Equal(x, top.CentreX, 0.5f);
+            Assert.Equal(top.CentreX, bottom.CentreX);
+            Assert.True(top.Contains(new(top.CentreX, body.Y + 2)) && bottom.Contains(new(bottom.CentreX, body.Bottom - 2)));
+        }
+
+        for (var i = 0; i < Down; i++)
+        {
+            var (left, right) = (rivets[(2 * along) + (2 * i)], rivets[(2 * along) + (2 * i) + 1]);
+            Assert.Equal(body.Y + (body.Height * (i + 1) / (Down + 1)), left.CentreY, 0.5f);
+            Assert.Equal(left.CentreY, right.CentreY);
+            Assert.True(left.Contains(new(body.X + 2, left.CentreY)) && right.Contains(new(body.Right - 2, right.CentreY)));
+        }
+    }
+
+    [Theory]
+    [InlineData("menu_tafel")]
+    [InlineData("menu_tafel_x2")]
+    public void A_board_takes_its_corners_and_no_less(string name)
+    {
+        var tafel = Read(name);
+        var (width, height, _) = TestPng.Read(RepositoryFiles.Find("assets/menu/" + tafel.Image));
+        var atlas = new MenuRect(0, 0, width, height);
+
+        Assert.All(tafel.Board(new MenuRect(10, 10, 400, 380)), piece => Assert.True(atlas.Encloses(piece.Source), $"{piece.Source} lies outside {atlas}"));
+        Assert.Equal(9, tafel.Board(new MenuRect(10, 10, 32, 32)).Count);
+        Assert.Throws<ArgumentOutOfRangeException>(() => tafel.Board(new MenuRect(10, 10, 31, 380)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => tafel.Board(new MenuRect(10, 10, 400, 31)));
+    }
+
     [Theory]
     [InlineData(1f, new[] { 1f, 1f, 1f, 1f })]
     [InlineData(0.75f, new[] { 1f, 1f, 1f, 0f })]
@@ -226,6 +330,10 @@ public class TafelPartsTests
         Assert.Equal(parts["cursor"].X, parts.Cursor(new MenuRect(0, 0, 208, 36))[0].Source.X);
         Assert.Equal(parts["cursor_small"].X, parts.Cursor(new MenuRect(0, 0, 426, 28))[0].Source.X);
     }
+
+    // The rectangle the game hands to Board: the one panel of the equipment page that asks for it.
+    private static MenuRect EquipmentBoard(MenuCanvas canvas) =>
+        Layout.Equipment(canvas).Frame.Panels.Single(panel => panel.Board).Rect;
 
     private static TafelParts Read(string name) =>
         TafelParts.Parse(File.ReadAllText(RepositoryFiles.Find($"assets/menu/{name}.json")));

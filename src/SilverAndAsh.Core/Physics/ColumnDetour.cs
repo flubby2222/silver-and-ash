@@ -6,10 +6,11 @@ namespace SilverAndAsh.Core.Physics;
 /// <summary>
 /// The smallest way round a free-standing column (issue #539) - or any other solid of the level with a
 /// <see cref="ILevelSolid.WayRound"/>, "column" stands for them all here - for an enemy walking straight at a point.
-/// The grid search (<see cref="Pathfinder"/>) knows only cells; a column leaves its cell open, so an enemy heading straight
-/// through it would push against its middle and stand still. Instead it heads past the column's edge - on the side away from it, or
-/// always the same side if it stands exactly in line - until the way is clear. Proper way-finding round obstacles is
-/// issue #535.
+/// The grid search (<see cref="Pathfinder"/>) plans round a column (<see cref="ILevelSolid.StraightWayCircle"/>, issue
+/// #1495), but only from middle to middle of the cells, and leaves its cell open; where the body is too wide for the middle
+/// beside a column, or walks at a point next to it, it would push against the column and stand still. Instead it heads
+/// past the column's edge - on the side away from it, or always the same side if it stands exactly in line - until the
+/// way is clear. The mirrors of a teleporter are known here alone.
 /// </summary>
 public static class ColumnDetour
 {

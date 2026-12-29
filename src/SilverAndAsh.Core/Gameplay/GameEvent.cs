@@ -184,19 +184,29 @@ public sealed record BulletImpact(Vector3 Point, Vector3 Normal, WeaponKind Weap
 }
 
 /// <summary>
-/// A hit of player <paramref name="PlayerId"/> with <paramref name="Weapon"/> damaged prop <paramref name="PropId"/>
+/// A hit of player <paramref name="PlayerId"/> with <paramref name="Weapon"/> (null: a dash, issue #1737) damaged prop <paramref name="PropId"/>
 /// without breaking it (issue #1443, the table): its <paramref name="Hits"/> hit, at <paramref name="Spot"/>, along
 /// <paramref name="Direction"/> (flat). <paramref name="Prop"/> is the prop as it stands.
 /// </summary>
 public sealed record PropDamaged(
-    int PropId, int PlayerId, World.Prop Prop, Vector3 Spot, Vector3 Direction, WeaponKind Weapon, int Hits) : GameEvent;
+    int PropId, int PlayerId, World.Prop Prop, Vector3 Spot, Vector3 Direction, WeaponKind? Weapon, int Hits) : GameEvent;
 
 /// <summary>
-/// Player <paramref name="PlayerId"/> broke prop <paramref name="PropId"/> with <paramref name="Weapon"/> (issue #1443):
-/// it no longer stands in the level. <paramref name="Prop"/> is where it stood, <paramref name="Spot"/> where the blow
-/// landed, <paramref name="Direction"/> the way it went (flat).
+/// Player <paramref name="PlayerId"/> broke prop <paramref name="PropId"/> with <paramref name="Weapon"/> (issue #1443) or,
+/// if that is null, by dashing into it (issue #1737):
+/// it no longer stands in the level. Without a player it fell and broke on the body it came down on; that is nobody's hit.
+/// <paramref name="Prop"/> is where it stood or came down, <paramref name="Spot"/> where the blow landed or the body was
+/// met, <paramref name="Direction"/> the way it went (flat).
 /// </summary>
 public sealed record PropBroken(
+    int PropId, int? PlayerId, World.Prop Prop, Vector3 Spot, Vector3 Direction, WeaponKind? Weapon) : GameEvent;
+
+/// <summary>
+/// A weapon of player <paramref name="PlayerId"/> met prop <paramref name="PropId"/>, which never breaks (stone and iron,
+/// issue #1535), at <paramref name="Spot"/>, along <paramref name="Direction"/>. Nothing about the prop changes: the
+/// event is there to be heard. A shot or a knife reports its usual impact as well.
+/// </summary>
+public sealed record PropStruck(
     int PropId, int PlayerId, World.Prop Prop, Vector3 Spot, Vector3 Direction, WeaponKind Weapon) : GameEvent;
 
 /// <summary>What carried prop <paramref name="PropId"/> broke: it starts to fall as <paramref name="Fall"/> says (issue #1443).</summary>
@@ -253,7 +263,11 @@ public sealed record KnifeRicocheted(int KnifeId, int PlayerId, WeaponKind Weapo
 public sealed record ProjectileFired(int ProjectileId, Vector3 Origin) : GameEvent;
 
 /// <summary>Projectile <paramref name="ProjectileId"/> hit player <paramref name="PlayerId"/> at <paramref name="Point"/>.</summary>
-public sealed record ProjectileHitPlayer(int ProjectileId, int PlayerId, Vector3 Point) : GameEvent;
+public sealed record ProjectileHitPlayer(int ProjectileId, int PlayerId, Vector3 Point) : GameEvent
+{
+    /// <summary>What it was: the spit of a bat or the bolt of a crossbow skeleton (issue #334).</summary>
+    public ProjectileKind Kind { get; init; }
+}
 
 /// <summary>Projectile <paramref name="ProjectileId"/> hit a wall, the floor or the ceiling at <paramref name="Point"/>.</summary>
 public sealed record ProjectileImpact(int ProjectileId, Vector3 Point) : GameEvent;
@@ -422,6 +436,35 @@ public sealed record GhoulWindUp(int GhoulId) : GameEvent;
 
 /// <summary>Ghoul <paramref name="GhoulId"/> strikes; <paramref name="Hit"/> tells whether the blow landed.</summary>
 public sealed record GhoulStruck(int GhoulId, bool Hit) : GameEvent;
+
+/// <summary>Crossbow skeleton <paramref name="SkeletonId"/> took <paramref name="Damage"/> (issue #334); <paramref name="Critical"/> for a hit on the skull or by a boon.</summary>
+public sealed record CrossbowSkeletonHit(int SkeletonId, int Damage, bool Critical = false) : GameEvent
+{
+    /// <summary>How it was dealt (issue #771): a burn pulse is no reason to flash, flinch or cry out.</summary>
+    public DamageKind Kind { get; init; }
+}
+
+/// <summary>Crossbow skeleton <paramref name="SkeletonId"/> reached 0 health and falls apart.</summary>
+public sealed record CrossbowSkeletonDied(int SkeletonId) : GameEvent;
+
+/// <summary>
+/// Crossbow skeleton <paramref name="SkeletonId"/> starts to span its crossbow (issue #334). The shot follows exactly
+/// <see cref="CrossbowSkeletonBalance.WindUpTime"/> later (<see cref="CrossbowSkeletonShot"/>) unless it breaks off
+/// (<see cref="CrossbowSkeletonBrokeOff"/>). For the announcement's sound.
+/// </summary>
+public sealed record CrossbowSkeletonWindUp(int SkeletonId) : GameEvent;
+
+/// <summary>Crossbow skeleton <paramref name="SkeletonId"/> gives up a shot it has announced: a player came too near, or it is stunned.</summary>
+public sealed record CrossbowSkeletonBrokeOff(int SkeletonId) : GameEvent;
+
+/// <summary>Crossbow skeleton <paramref name="SkeletonId"/> shoots a bolt from <paramref name="Origin"/> along <paramref name="Direction"/> (length 1); the world lets it fly.</summary>
+public sealed record CrossbowSkeletonShot(int SkeletonId, Vector3 Origin, Vector3 Direction) : GameEvent;
+
+/// <summary>Crossbow skeleton <paramref name="SkeletonId"/> puts a foot down; <paramref name="Running"/> while it backs away.</summary>
+public sealed record CrossbowSkeletonStepped(int SkeletonId, bool Running) : GameEvent;
+
+/// <summary>Crossbow skeleton <paramref name="SkeletonId"/> turns round to run from players who are too near (issue #1559). For its sound.</summary>
+public sealed record CrossbowSkeletonTurnedToFlee(int SkeletonId) : GameEvent;
 
 /// <summary>Crypt warden <paramref name="WardenId"/> took <paramref name="Damage"/> (issue #335); <paramref name="Critical"/> only through a damage rule that makes body hits critical (boons, issue #1551) - it has no weak spot.</summary>
 public sealed record CryptWardenHit(int WardenId, int Damage, bool Critical = false) : GameEvent

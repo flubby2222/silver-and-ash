@@ -257,6 +257,9 @@ public sealed partial class MenuLayout
     /// <summary>The row of "Damage numbers" (issue #343): On or Off as text.</summary>
     public static int DamageNumbersRow => SettingsRows.IndexOf(SettingsRows.DamageNumbers);
 
+    /// <summary>The row of "Rotating minimap" (issue #1463).</summary>
+    public static int RotatingMinimapRow => SettingsRows.IndexOf(SettingsRows.RotatingMinimap);
+
     /// <summary>The row of "Fast walk out of combat" (issue #1579): On or Off as text.</summary>
     public static int FastWalkRow => SettingsRows.IndexOf(SettingsRows.FastWalk);
 

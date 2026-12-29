@@ -182,6 +182,41 @@ public class SurfaceLayerGridTests
         Assert.Equal((0, 0), (grid.At(3, 1).OfRoom, grid.At(3, 1).Others));
     }
 
+    [Theory]
+    [InlineData(SurfaceLayerKind.Soot)]
+    [InlineData(SurfaceLayerKind.Water)]
+    public void A_cell_with_nothing_but_a_streak_has_layers(SurfaceLayerKind kind)
+    {
+        var grid = SurfaceLayerGrid.Of(Rooms.WithLayers([StreakOnTheSharedWall(kind)]));
+
+        var cells = Cells(grid).Where(cell => grid.StreaksAt(cell.X, cell.Z).Count > 0).ToList();
+        Assert.Contains((4, 1), cells);
+        Assert.All(cells, cell => Assert.Empty(grid.PatchesAt(cell.X, cell.Z)));
+        Assert.Equal(cells, Cells(grid).Where(cell => grid.HasLayers(cell.X, cell.Z)));
+
+        // As many streaks as patches: still something.
+        var both = SurfaceLayerGrid.Of(Rooms.WithLayers([StreakOnTheSharedWall(kind), Moss(7f, 3f).Within(Left)]));
+        Assert.Equal((1, 1), (both.PatchesAt(4, 1).Count, both.StreaksAt(4, 1).Count));
+        Assert.True(both.HasLayers(4, 1));
+    }
+
+    [Theory]
+    [InlineData(SurfaceLayerKind.Soot)]
+    [InlineData(SurfaceLayerKind.Water)]
+    public void A_wall_with_nothing_but_a_streak_knows_the_room_of_it(SurfaceLayerKind kind)
+    {
+        var wall = SurfaceLayerGrid.Of(Rooms.WithLayers([StreakOnTheSharedWall(kind)])).At(4, 1);
+
+        // Without its room the streak would show on the side of the other room too.
+        Assert.Equal((1, 2), (wall.OfRoom, wall.Others));
+        Assert.False(wall.IsOfAnother(new Vector2(0.7f, 1f)));
+        Assert.True(wall.IsOfAnother(new Vector2(1.3f, 1f)));
+    }
+
+    // It runs down the wall (4, 1) between the left and the right room, on the left one's side.
+    private static SurfaceLayer StreakOnTheSharedWall(SurfaceLayerKind kind) =>
+        SurfaceLayer.OnWall(kind, new Vector3(8f, 1f, 3f), RoomSide.East, 2f, 0.8f).Within(Left);
+
     [Fact]
     public void A_wall_between_two_rooms_with_layers_takes_none()
     {

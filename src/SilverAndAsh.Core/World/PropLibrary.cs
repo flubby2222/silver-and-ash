@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace SilverAndAsh.Core.World;
 
 /// <summary>
@@ -26,7 +28,7 @@ public sealed record PropSet(char Symbol, PropAlignment Alignment, IReadOnlyList
 /// All props there are (issue #1007): the table <see cref="Kinds"/> and the symbols that place them in a level written by
 /// hand (<see cref="Sets"/>). A new prop is a new line in both; walking, shots, sight and way-finding know it through
 /// <see cref="Prop"/> without a change. The measures are those of the accepted models (issue #1399,
-/// design/proben/grafik/props-paket1-1399/modell).
+/// design/proben/grafik/props-paket1-1399/modell; the dungeon cell: issue #1475, assets/models).
 /// </summary>
 public static class PropLibrary
 {
@@ -60,13 +62,64 @@ public static class PropLibrary
     /// <summary>The urn, with its lid.</summary>
     public static PropKind Urn { get; } = new("urn", "urne", PropBody.Round(0.2f, 0.65f), PropAlignment.Corner, PropMaterial.Clay);
 
-    /// <summary>The candle stand, with its candles.</summary>
+    /// <summary>The candle stand, with its candles; they burn (issue #1446).</summary>
     public static PropKind CandleStand { get; } =
-        new("candle stand", "kerzenstaender", PropBody.Round(0.24f, 1.06f), PropAlignment.Corner, PropMaterial.Iron) { Breaks = false };
+        new("candle stand", "kerzenstaender", PropBody.Round(0.24f, 1.06f), PropAlignment.Corner, PropMaterial.Iron)
+        {
+            Breaks = false,
+            Light = new PropLight(RoomLightKind.Candelabrum, new Vector3(0f, 1.05f, 0f), "flammen_staender"),
+        };
+
+    /// <summary>
+    /// A piece of wall with shackles on chains (issue #1475): solid stone in front of the wall of the room. The end of the
+    /// chain on the floor is in nobody's way.
+    /// </summary>
+    public static PropKind ChainedWall { get; } =
+        new("chained wall", "wand_ketten", PropBody.Box(2f, 0.2f, 2.87f), PropAlignment.Wall, PropMaterial.Stone) { Breaks = false };
+
+    /// <summary>
+    /// The iron ball of a shackle, without the chain that lies beside it. It cannot be broken, so nobody has to go round it
+    /// or climb it: players, enemies and blows pass through (call of the human, issue #1475); a shot ends at it.
+    /// </summary>
+    public static PropKind BallAndChain { get; } =
+        new("ball and chain", "kerkerkette", PropBody.Round(0.155f, 0.31f), PropAlignment.Free, PropMaterial.Chain)
+        {
+            BlocksWay = false, Breaks = false,
+        };
+
+    /// <summary>
+    /// The frame of the straw bed up to its posts; the hem of the blanket hangs over it, else a ghoul would find no way past
+    /// it in a corridor. The one piece of straw that does not break yet: its broken model is still to come (issue #1533).
+    /// </summary>
+    public static PropKind StrawBed { get; } =
+        new("straw bed", "strohbett", PropBody.Box(1.96f, 1.02f, 0.54f), PropAlignment.Wall, PropMaterial.Straw) { Breaks = false };
+
+    /// <summary>The iron cage: one body, bars and gaps alike. One sees through it, but no shot and no blow goes through.</summary>
+    public static PropKind IronCage { get; } =
+        new("iron cage", "eisenkaefig", PropBody.Round(0.54f, 2.48f), PropAlignment.Free, PropMaterial.Iron) { BlocksSight = false, Breaks = false };
+
+    /// <summary>
+    /// A chain with a hook from the ceiling. One walks and strikes past it; a shot that meets it ends there.
+    /// </summary>
+    public static PropKind HangingChain { get; } =
+        new("hanging chain", "haengekette", PropBody.Round(0.085f, 2.15f), PropAlignment.Free, PropMaterial.Chain)
+        {
+            Hangs = true, BlocksWay = false, BlocksSight = false, Breaks = false,
+        };
+
+    /// <summary>
+    /// The door of iron bars, shut for good: it stops everyone and every shot and blow, but nobody's sight. Its body reaches
+    /// from wall to wall, 8 cm past the leaf on either side: nothing goes through beside it either.
+    /// </summary>
+    public static PropKind GrilleDoor { get; } =
+        new("grille door", "gittertuer", PropBody.Box(Level.CellSize, 0.3f, 3.2f), PropAlignment.Passage, PropMaterial.Iron) { BlocksSight = false, Breaks = false };
 
     /// <summary>The table of all kinds of props.</summary>
     public static IReadOnlyList<PropKind> Kinds { get; } =
-        [Barrel, Pumpkin, LargeCrate, MediumCrate, SmallCrate, Table, Chair, Bucket, Urn, CandleStand];
+    [
+        Barrel, Pumpkin, LargeCrate, MediumCrate, SmallCrate, Table, Chair, Bucket, Urn, CandleStand,
+        ChainedWall, BallAndChain, StrawBed, IronCage, HangingChain, GrilleDoor,
+    ];
 
     /// <summary>What the symbols of the level format stand for. The stack's crates stand where they do in its model.</summary>
     public static IReadOnlyList<PropSet> Sets { get; } =
@@ -80,6 +133,14 @@ public static class PropLibrary
         new('e', Bucket) { ChangesPerRun = true },
         new('u', Urn) { ChangesPerRun = true },
         new('k', CandleStand),
+        new('w', ChainedWall),
+
+        // The ball is not in the middle: together with its chain it fills the cell evenly.
+        new('f', PropAlignment.Free, [new(BallAndChain, X: -0.46f, Z: -0.1f)]),
+        new('r', StrawBed),
+        new('i', IronCage),
+        new('h', HangingChain),
+        new('g', GrilleDoor),
     ];
 
     /// <summary>What <paramref name="symbol"/> places, or null if it stands for no prop.</summary>

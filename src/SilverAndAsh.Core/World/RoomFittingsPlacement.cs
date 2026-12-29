@@ -71,8 +71,10 @@ public static class RoomFittingsPlacement
         }
 
         var models = placed.Models.Select(model => placed.Niches.Any(niche => IsIn(niche, model)) ? model with { IsMirrored = false } : model).ToList();
+        // The lights of props (issue #1446) do not count: they would shift the flicker of the fittings by where props stand.
+        var before = level.Lights().Count - level.Props.Count(prop => prop.Light is not null);
         var lights = placed.Lights
-            .Select((light, index) => new RoomLight(light.Position, light.Kind, (level.Lights().Count + index) * PhaseStep)).ToList();
+            .Select((light, index) => new RoomLight(light.Position, light.Kind, (before + index) * PhaseStep)).ToList();
         return generated with
         {
             Level = level

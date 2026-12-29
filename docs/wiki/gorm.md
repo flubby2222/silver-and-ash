@@ -6,7 +6,7 @@ Gelesen wurden [Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs), [Gorm.Ch
 
 ## Seine Halle (ist so, Issue #1585)
 
-Die Halle ist fest ausgestattet ([Level](level.md)). Im Weg stehen nur Särge, Fässer, große Trümmer und die Konsolen der Feuerschalen (`body`-Zeilen in [great-hall.fittings](../../assets/rooms/boss/great-hall.fittings)), alle an den Wänden; sie zerbrechen nicht, auch nicht im Sturmangriff. Kleines Zeug und Bodenplatten halten niemanden auf. Säulen, Wege und Kampfregeln sind dieselben wie vorher.
+Die Halle ist fest ausgestattet ([Level](level.md)). Im Weg stehen nur Särge, Fässer, große Trümmer und die Konsolen der Feuerschalen (`body`-Zeilen in [great-hall.fittings](../../assets/rooms/boss/great-hall.fittings)), alle an den Wänden; sie zerbrechen nicht, auch nicht im Sturmangriff. Kleines Zeug und Bodenplatten halten niemanden auf. Säulen, Wege und Kampfregeln sind dieselben wie vorher. Unter den Konsolen sind 1,85 m Platz: Ein Spieler steht dort aufrecht und findet keinen Schutz (Issue #1758).
 
 ## Verhalten im Überblick (ist so)
 

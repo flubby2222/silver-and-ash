@@ -335,7 +335,9 @@ public class BatMirrorsTests
             "###.#.#####",
             "###...#####",
             "###########");
-        var world = niche.World(seed, new Vector3(playerX, 0f, playerZ), new Vector3(batX, 2.2f, batZ));
+        // How often it bites counts here, so it does not hold back out of the player's sight (issue #1403).
+        var ownRhythm = Lasting with { AttackTurns = Lasting.AttackTurns with { BehindDelay = 0f } };
+        var world = niche.World(seed, new Vector3(playerX, 0f, playerZ), new Vector3(batX, 2.2f, batZ), ownRhythm);
         var bites = 0;
 
         for (var tick = 0; tick < 60 * Second; tick++)

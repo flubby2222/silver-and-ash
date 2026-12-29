@@ -43,7 +43,7 @@ public class CoatShapeTests(HunterCoat coat) : IClassFixture<HunterCoat>
     {
         var zone = HandZone.Corners(
             [.. coat.Shape.Corners], [.. coat.Shape.Triangles],
-            new[] { "arm_l", "hand_l", "body" }.Select(name => coat.Parts[name]));
+            new[] { "arm_l", "hand_l", "cuff_-1", "ruffle_-1_0", "ruffle_-1_1", "body" }.Select(name => coat.Parts[name]));
 
         Assert.NotEmpty(zone);
         Assert.True(coat.Shape.Holding.Count > coat.Parts["arm_l"].Corners.Count + coat.Parts["hand_l"].Corners.Count);

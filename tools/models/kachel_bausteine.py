@@ -259,9 +259,10 @@ def anstrich(netz, name, palette, maler, ordner):
     return uv
 
 
-def bauen(netz, name, palette, maler, ordner, anker=None, schatten=True):
+def bauen(netz, name, palette, maler, ordner, anker=None, schatten=True, versatz=(0, 0, 0)):
     """Objekte bauen, Atlas malen, <name>.png und <name>.glb schreiben. anker: {Name: (x, y, z)} leere Knoten
-    (z. B. Ansatzpunkt fuer einen Effekt). Liefert Kennzahlen."""
+    (z. B. Ansatzpunkt fuer einen Effekt). versatz schiebt das fertige Stueck gegen seinen Ursprung, ohne dass sich die
+    Bemalung aendert. Liefert Kennzahlen."""
     sammlung = bpy.data.collections.new(name)
     bpy.context.scene.collection.children.link(sammlung)
     paare, normalen = PB.netz_objekte(netz, sammlung)
@@ -287,6 +288,7 @@ def bauen(netz, name, palette, maler, ordner, anker=None, schatten=True):
         bm.free()
         me.materials.append(mat)
         me.shade_flat()                                                # Helligkeit je Flaeche wie die Wand selbst
+        ob.location += psx.G(Vector(versatz))
         objs.append(ob)
     leere = []
     for aname, p in (anker or {}).items():

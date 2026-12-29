@@ -48,6 +48,7 @@ public class CounterSceneTests
     [Theory]
     [InlineData("counter-bat")]
     [InlineData("counter-whip-wall")]
+    [InlineData("counter-whip-crossbow-skeleton")] // issue #334
     public void The_whip_hurls_away_and_then_pulls_in(string name)
     {
         var (events, _) = Run(name);
@@ -100,6 +101,20 @@ public class CounterSceneTests
 
         // Else this proves nothing: by the rules the body has dropped out of that place.
         Assert.True(bat.Body.Position.Y + (bat.Body.Height * 0.9f) < place.Y);
+    }
+
+    /// <summary>Issue #334: the crossbow skeleton breaks its shot off; seen without a blow, it flashes and then shoots.</summary>
+    [Theory]
+    [InlineData("counter-whip-crossbow-skeleton", true)]
+    [InlineData("counter-eyes-crossbow-skeleton", false)]
+    public void The_crossbow_skeleton_shoots_only_where_nobody_counters_it(string name, bool countered)
+    {
+        var (events, starTicks) = Run(name);
+
+        Assert.True(starTicks > 0);
+        Assert.Equal(countered ? 1 : 0, events.Count(e => e is CounterLanded));
+        Assert.Equal(countered ? 1 : 0, events.Count(e => e is CrossbowSkeletonBrokeOff));
+        Assert.Equal(countered ? 0 : 1, events.Count(e => e is CrossbowSkeletonShot));
     }
 
     [Theory]

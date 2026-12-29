@@ -1,4 +1,5 @@
-"""Skelett mit Armbrust fuer das Spiel (Issue #497, ueberholt in #1377): zwei Haltungen, Ruhe und Ankuendigung.
+"""Skelett mit Armbrust fuer das Spiel (Issue #497, ueberholt in #1377, Knochen als Knoten in #1537): ein Modell, zwei
+Haltungen, Ruhe und Ankuendigung.
 
 Die angenommene Fassung "Runde 4" aus dem Probestueck zu Issue #1377 (Urteil des Menschen vom 23.12.2026: "Ja,
 uebernehmen"; Einbau Issue #1453). Geometrie und Textur sind dieselben wie in der Probe, hier ohne deren Kette aus vier
@@ -9,18 +10,20 @@ Aufbau: Schaedel mit Unterkiefer am Gelenk (tools/models/schaedel_bausteine.py),
 Wirbelwuelsten, sechs Rippenpaare mit Luecken, Becken, kraeftige Gliederknochen, greifende Haende, Armbrust mit flachem
 Holzbogen, Koecher, Bandelier, Schulterplatte, Guertel und Tuchfetzen.
 
-Alles aus einem Skript: Geometrie, Textur-Atlas (nur Farben der Hauptpalette, hoechstens 32), zwei .glb samt .png nach
-assets/models/. Nichts heruntergeladen.
+Alles aus einem Skript: Geometrie, Textur-Atlas (nur Farben der Hauptpalette, hoechstens 32), eine .glb und zwei .png
+nach assets/models/. Nichts heruntergeladen.
 
 Aufruf (aus dem Repository-Wurzelverzeichnis, ohne Argumente), danach die Pruefsummen neu schreiben:
     "D:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe" --background --python-exit-code 1 --python tools/models/crossbow_skeleton.py
     python tools/models/checksums.py
 Umgebungsvariable CROSSBOW_SKELETON_OUT leitet die Ausgabe in einen anderen Ordner (fuer den Vergleich zweier Laeufe).
 
-Ausgabe: assets/models/crossbow_skeleton_rest.glb|png (Ruhe: Armbrust vor der Brust, tote Augenpunkte) und
-crossbow_skeleton_announce.glb|png (Ankuendigung: angelegt, Kopf auf dem Schaft, Kiefer offen, Sehne zur Nuss gezogen,
-rote Pupillen). Rot steht nur in der Textur der Ankuendigung und dort nur im Schaedel. Beide .glb haben dieselben
-fuenf starren Teile: "skelett", "armbrust", "ausruestung", "stoff", "sehne".
+Ausgabe: assets/models/crossbow_skeleton_rest.glb|png (Ruhe: Armbrust vor der Brust, tote Augenpunkte) und das Bild
+crossbow_skeleton_announce.png (rote Pupillen; Rot steht nur dort und nur im Schaedel). Je Knochen ein Knoten mit
+Drehpunkt (KNOTEN; Tabelle mit Erklaerung: design/proben/grafik/skelett-knoten-1537/knoten.md).
+Die Ankuendigung (angelegt, Kopf auf dem Schaft, Kiefer offen, Sehne zur Nuss gezogen) ist eine Haltung desselben Netzes:
+Das Skript baut sie zusaetzlich als Ziel, passt jeden Knoten starr darauf ein und druckt die Drehungen als Zeilen fuer
+src/SilverAndAsh.Core/Presentation/CrossbowSkeletonLook.cs samt groesster Abweichung.
 Koordinaten: Spiel-Achsen (x seitlich, y oben, z vorn = Blickrichtung der Figur), Meter, Ursprung zwischen den Fuessen.
 """
 
@@ -43,8 +46,42 @@ from psx import (G, V, Part, tube, rects_from_pixels, vnoise, save_image, export
 
 OUT = os.environ.get("CROSSBOW_SKELETON_OUT") or os.path.join(ROOT, "assets", "models")
 STANCES = ("rest", "announce")
-PARTS = ("skelett", "armbrust", "ausruestung", "stoff", "sehne")
-MAX_TRIANGLES = 1286          # so viele braucht das angenommene Modell; G1 nennt fuer normale Gegner 800 bis 1200
+MAX_TRIANGLES = 1288          # das angenommene Modell hatte 1286, die Sehne in zwei Haelften braucht 2 mehr; G1 nennt 800 bis 1200
+
+# Je Knochen ein Knoten: (Name, Eltern, Drehpunkt in Ruhe). _r = -x = rechte Seite der Figur. Eltern vor Kindern; dieselbe
+# Reihenfolge und dieselben Eltern stehen in CrossbowSkeletonLook.Parts.
+KNOTEN = [
+    ("becken", None, (0, 0.955, 0)),
+    ("brust", "becken", (0, 0.985, -0.030)),
+    ("hals", "brust", (0, 1.490, -0.045)),
+    ("schaedel", "hals", (0, 1.7022, 0.0477)),
+    ("kiefer", "schaedel", (0, 1.7169, 0.0708)),
+    ("oberarm_r", "brust", (-0.210, 1.500, 0.030)),
+    ("unterarm_r", "oberarm_r", (-0.1872, 1.3101, 0.2345)),
+    ("hand_r", "unterarm_r", (-0.0110, 1.3050, 0.4520)),           # vordere Hand am Schaft
+    ("oberarm_l", "brust", (0.210, 1.500, 0.030)),
+    ("unterarm_l", "oberarm_l", (0.3445, 1.2544, 0.0293)),
+    ("hand_l", "unterarm_l", (0.0910, 1.2920, 0.1420)),            # Hand am Abzug, traegt die Armbrust
+    ("armbrust", "hand_l", (0.0550, 1.3400, 0.2300)),
+    ("sehne_r", "armbrust", (-0.4650, 1.4300, 0.5500)),            # dreht um die Bogenspitze, wird entlang x laenger
+    ("sehne_l", "armbrust", (0.5750, 1.4300, 0.5500)),
+    ("bolzen", "armbrust", (0.0550, 1.4320, 0.9600)),              # Schaft: wird entlang z nach hinten laenger
+    ("bolzenspitze", "armbrust", (0.0550, 1.4300, 0.9500)),
+    ("koecher", "brust", (0.105, 1.500, -0.112)),
+    ("schulterstueck", "brust", (-0.212, 1.512, 0.030)),
+    ("schurz", "becken", (0, 1.040, 0.098)),
+    ("lappen_r", "becken", (-0.167, 1.040, 0.050)),
+    ("lappen_l", "becken", (0.167, 1.040, 0.050)),
+    ("oberschenkel_r", "becken", (-0.072, 0.955, 0)),
+    ("schienbein_r", "oberschenkel_r", (-0.110, 0.510, 0.020)),
+    ("fuss_r", "schienbein_r", (-0.110, 0.090, -0.060)),
+    ("oberschenkel_l", "becken", (0.072, 0.955, 0)),
+    ("schienbein_l", "oberschenkel_l", (0.110, 0.510, 0.100)),
+    ("fuss_l", "schienbein_l", (0.110, 0.090, 0.100)),
+]
+PARTS = tuple(k[0] for k in KNOTEN)
+PIVOT = {k[0]: k[2] for k in KNOTEN}
+STRECKT = {"sehne_r": 0, "sehne_l": 0, "bolzen": 2}     # Achse (x, y, z), entlang der die Haltung den Knoten strecken darf
 
 PAL = {r["name"]: np.array(r["farben"], float)
        for k in ("grund", "akzent")
@@ -445,7 +482,7 @@ def rippen(p):
         spitz(p, weg[0], ringe, weg[-1], "bone", [0.66, 0.34, 0.02, 0.66], v + v[::-1])
 
 
-def rumpf(p):
+def rumpf(p, becken):
     # Wirbelsaeule: ein Rohr, flache Seite vorn, Grat hinten; Wuelste = Wirbel, Einschnuerungen = Bandscheiben (dunkel)
     linie = np.array([(0.90, -0.030), (0.99, -0.030), (1.10, -0.030), (1.22, -0.052), (1.40, -0.062), (1.50, -0.045)])
     z = lambda y: float(np.interp(y, linie[:, 0], linie[:, 1]))              # noqa: E731
@@ -466,38 +503,49 @@ def rumpf(p):
         if s < 0:                                                              # rechts verdeckt es der Koecher ganz
             p.prism([(s * 0.040, 1.500, -0.072), (s * 0.190, 1.505, -0.040), (s * 0.075, 1.315, -0.076)], (0, 0, -0.020), "bone")
         # Darmbeinschaufel, nach aussen gestellt
-        p.prism([(s * 0.045, 1.050, -0.055), (s * 0.165, 1.075, 0.005), (s * 0.150, 0.985, 0.045), (s * 0.070, 0.935, -0.010)],
-                (s * 0.018, 0.0, -0.022), "bone")
-    rohr(p, [(0.120, 0.955, 0.015), (0, 0.885, 0.045), (-0.120, 0.955, 0.015)],
+        becken.prism([(s * 0.045, 1.050, -0.055), (s * 0.165, 1.075, 0.005), (s * 0.150, 0.985, 0.045), (s * 0.070, 0.935, -0.010)],
+                     (s * 0.018, 0.0, -0.022), "bone")
+    rohr(becken, [(0.120, 0.955, 0.015), (0, 0.885, 0.045), (-0.120, 0.955, 0.015)],
          [0.026, 0.025, 0.026], "bone", 3, ref=(0, 0, 1))                                                       # Scham- und Sitzbein
     rippen(p)
 
 
 # --- Beine, Arme, Haende ---------------------------------------------------------------------------------------------
 
-def bein(p, s, stride, spread):
+def gelenk(p, soll):
+    """Der Drehpunkt des Knotens liegt dort, wo die Bauweise das Gelenk hat (Ruhe)."""
+    assert (V(*PIVOT[p.name]) - V(*soll)).length < 1e-4, (p.name, PIVOT[p.name], tuple(soll))
+
+
+def bein(schenkel, schien, fuss, s, stride, spread, ruhe):
     fz = stride if s > 0 else -stride * 0.6
     knie, ank = V(s * (0.11 + spread * 0.5), 0.51, 0.05 + fz * 0.5), V(s * (0.11 + spread), 0.09, fz)
     kopf_, roll = V(s * 0.072, 0.955, 0.0), V(s * 0.128, 0.930, 0.0)
-    rohr(p, [kopf_, roll, (roll + knie) / 2 + V(0, 0, 0.012), knie + V(0, 0.012, 0)],
+    if ruhe:
+        for p, q in ((schenkel, kopf_), (schien, knie), (fuss, ank)):
+            gelenk(p, q)
+    rohr(schenkel, [kopf_, roll, (roll + knie) / 2 + V(0, 0, 0.012), knie + V(0, 0.012, 0)],
          [0.030, 0.042, 0.032, (0.048, 0.042, 0.050)], "bone", 4, ref=(0, 0, 1))
-    rohr(p, [knie + V(0, 0.022, 0), knie.lerp(ank, 0.55) + V(-s * 0.004, 0, 0.006), ank + V(0, -0.040, 0)],
+    rohr(schien, [knie + V(0, 0.022, 0), knie.lerp(ank, 0.55) + V(-s * 0.004, 0, 0.006), ank + V(0, -0.040, 0)],
          [(0.044, 0.038, 0.040), 0.030, (0.037, 0.034, 0.034)], "bone", 4, ref=(0, 0, 1))
     g = V(ank.x, 0, ank.z)
-    band(p, [(g + V(0, 0.030, -0.055), (0.024, 0, 0), (0, 0.024, 0)), (g + V(0, 0.036, 0.035), (0.036, 0, 0), (0, 0.030, 0)),
-             (g + V(s * 0.006, 0.018, 0.180), (0.042, 0, 0), (0, 0.012, 0))])
+    band(fuss, [(g + V(0, 0.030, -0.055), (0.024, 0, 0), (0, 0.024, 0)), (g + V(0, 0.036, 0.035), (0.036, 0, 0), (0, 0.030, 0)),
+                (g + V(s * 0.006, 0.018, 0.180), (0.042, 0, 0), (0, 0.012, 0))])
 
 
-def arm(p, sh, wr, pole):
+def arm(ober, unter, hand, sh, wr, pole, ruhe):
     S, W_ = V(*sh), V(*wr)
     E = V(*ik(sh, wr, pole))
+    if ruhe:
+        for p, q in ((ober, S), (unter, E), (hand, W_)):
+            gelenk(p, q)
     d = (E - S).normalized()
-    rohr(p, [S - d * 0.026, S + d * 0.010, E - d * 0.006, E + d * 0.018], [0.022, 0.042, 0.035, 0.024], "bone", 4, ref=(0, 0, 1))
+    rohr(ober, [S - d * 0.026, S + d * 0.010, E - d * 0.006, E + d * 0.018], [0.022, 0.042, 0.035, 0.024], "bone", 4, ref=(0, 0, 1))
     f = (W_ - E).normalized()
     quer = f.cross(d)                                                          # Drehachse des Ellenbogens
     quer = quer.normalized() if quer.length > 0.1 else f.cross(V(0, 1, 0)).normalized()
-    rohr(p, [E - f * 0.022 + quer * 0.010, W_ + quer * 0.012], [0.030, 0.021], "bone", 3, ref=tuple(quer))
-    rohr(p, [E + f * 0.020 - quer * 0.017, W_ - quer * 0.012], [0.020, 0.025], "bone", 3, ref=tuple(-quer))
+    rohr(unter, [E - f * 0.022 + quer * 0.010, W_ + quer * 0.012], [0.030, 0.021], "bone", 3, ref=tuple(quer))
+    rohr(unter, [E + f * 0.020 - quer * 0.017, W_ - quer * 0.012], [0.020, 0.025], "bone", 3, ref=tuple(-quer))
 
 
 def finger(p, X, pts, breit, dick=0.012):
@@ -515,15 +563,15 @@ def finger(p, X, pts, breit, dick=0.012):
     spitz(p, None, ringe, X.p(c[-1]), "bone", [0.66, 0.34, 0.02, 0.66], [0.02, 0.10, 0.60])
 
 
-def haende(p, X, zl):
-    """Beide Haende am Holz (Armbrust-Koordinaten). Liefert die Handgelenke. zl: Stelle der linken Hand am Vorderschaft."""
-    # rechts: Handruecken aussen am Griff, Finger vorn herum, Daumen hinten herum nach innen
-    band(p, [(X.p(c), X.d(w), X.d(t)) for c, w, t in (
+def haende(am, p, X, zl):
+    """Beide Haende am Holz (Armbrust-Koordinaten). Liefert die Handgelenke. zl: Stelle der vorderen Hand am Schaft."""
+    # Abzug (am, +x): Handruecken aussen am Griff, Finger vorn herum, Daumen hinten herum nach innen
+    band(am, [(X.p(c), X.d(w), X.d(t)) for c, w, t in (
         ((0.036, -0.104, 0.120), (0, 0.018, 0.004), (0.013, 0, 0)), ((0.041, -0.068, 0.205), (0, 0.031, 0), (0.011, 0, 0)),
         ((0.034, -0.065, 0.254), (0, 0.031, 0), (0.008, 0, 0.008)), ((-0.030, -0.063, 0.253), (0, 0.028, 0), (0, 0, 0.008)))])
-    rohr(p, [X.p((0.030, -0.090, 0.128)), X.p((-0.026, -0.060, 0.142)), X.p((-0.036, -0.044, 0.200))], [0.014, 0.014, 0.011],
+    rohr(am, [X.p((0.030, -0.090, 0.128)), X.p((-0.026, -0.060, 0.142)), X.p((-0.036, -0.044, 0.200))], [0.014, 0.014, 0.011],
          "bone", 3, ref=tuple(X.d((0, 1, 0))))
-    # links: Mittelhand schraeg unter den Schaft, vier Finger rechts hoch und ueber die Kante, der Daumen gegenueber links.
+    # vorn (p, -x): Mittelhand schraeg unter den Schaft, vier Finger bei +x hoch und ueber die Kante, der Daumen gegenueber.
     # Der Bolzen liegt frei: keine Kuppe naeher als 16 mm an der Mitte.
     n0 = len(p.bm.faces)
     band(p, [(X.p(c), X.d(w), X.d(t)) for c, w, t in (
@@ -553,7 +601,7 @@ def haende(p, X, zl):
 MUND = {"rest": 0, "announce": 4}        # Grad; weiter offen zieht die untere Zahnreihe von vorn zum Grinsen hoch
 
 
-def kopf(p, c, T, grad):
+def kopf(p, kiefer, c, T, grad):
     W = lambda q: T(c + V(*q) * 1.05)                                          # noqa: E731
     # Hirnschaedel: 10 Ecken, 5 Ringe. (Hoehe vorn, hinten, halbe Breite, vorn, hinten, v im Feld "skull")
     winkel = (0, 58, 106, 138, 163, 180, 197, 222, 254, 302)
@@ -582,7 +630,7 @@ def kopf(p, c, T, grad):
     for s in (1, -1):
         rohr(p, [W((s * x, y, z)) for x, y, z in ((0.012, -0.034, 0.050), (0.045, -0.030, 0.048), (0.0625, -0.022, 0.016), (0.056, -0.016, -0.018))],
              [(0.013, 0.010, 0.013), (0.013, 0.009, 0.011), (0.009, 0.006, 0.008), (0.007, 0.005, 0.006)], "bone", 3, ref=tuple(W((s, 0, 0.6)) - W((0, 0, 0))))
-    sb.unterkiefer(p, W, grad, "kiefer_r", "kiefer_l", schief=0.003)
+    sb.unterkiefer(kiefer, W, grad, "kiefer_r", "kiefer_l", schief=0.003)
     return W
 
 
@@ -617,9 +665,10 @@ def lerp(pair, a):
     return pair[0] + (pair[1] - pair[0]) * a ** 0.9
 
 
-def armbrust(P, S, X, announce, long=0.80):
+def armbrust(K, X, announce, long=0.80):
     """Armbrust in lokalen Koordinaten (Kolben bei z = 0, zeigt nach +z, y = 0 auf Hoehe der Sehne), per X versetzt.
-    Die Sehne geht in das eigene Teil S."""
+    K: alle Knoten; Sehnenhaelften, Bolzenschaft und Bolzenspitze sind eigene."""
+    P = K["armbrust"]
     xb = lambda lo, hi, r: xbox(P, X, lo, hi, r)                               # noqa: E731
     xb((-0.028, -0.034, 0.0), (0.028, 0.02, long), "wood")                     # Schaft
     xb((-0.04, -0.075, -0.005), (0.04, 0.034, 0.09), "wood")                   # Kolben
@@ -635,21 +684,24 @@ def armbrust(P, S, X, announce, long=0.80):
     schenkel([-0.13, 0.13], 0.009, "leather")                                  # Wicklung und zwei Baender
     for s in (1, -1):
         schenkel([s * 0.50, s * 0.56], 0.006, "leather")
-    # Sehne: von Spitze zu Spitze; Ruhe gerade, Ankuendigung zur Nuss gezogen (nur sie bewegt sich)
+    # Sehne: zwei Haelften von der Bogenspitze zur Mitte; Ruhe gerade, Ankuendigung zur Nuss gezogen (nur sie bewegt sich)
     tipL, tipR = limb_point(-1.0, zb), limb_point(1.0, zb)
     zs = NUSS_Z if announce else tipL[2]
-    rohr(S, [X.p(tipL), X.p((0.0, SEHNE_Y, zs)), X.p(tipR)], [0.012] * 3, "bone", 3, ref=oben)
+    mitte = (0.0, SEHNE_Y, zs)
+    rohr(K["sehne_r"], [X.p(tipL), X.p(mitte)], [0.012] * 2, "bone", 3, ref=oben, vs=(0.0, 0.5))
+    rohr(K["sehne_l"], [X.p(mitte), X.p(tipR)], [0.012] * 2, "bone", 3, ref=oben, vs=(0.5, 1.0))
     xb((-0.05, -0.06, long - 0.03), (0.05, 0.01, long + 0.035), "iron")        # Steigbuegel
     P.prism([X.p((-0.012, 0.012, 0.318)), X.p((-0.012, 0.034, 0.335)), X.p((-0.012, 0.012, 0.352))], X.d((0.024, 0, 0)), "bone")     # Nuss
     P.prism([X.p((-0.007, -0.030, 0.290)), X.p((-0.007, -0.030, 0.325)), X.p((-0.007, -0.074, 0.300))], X.d((0.014, 0, 0)), "iron")   # Abzug
     # Bolzen mit Spitze (Ruhe: hinten an der Sehne, Ankuendigung: auf der Nuss)
     z0 = 0.35 if announce else zs + 0.02
-    rohr(P, [X.p((0, 0.032, z0)), X.p((0, 0.032, long + 0.13))], [0.014, 0.014], "wood", 3, ref=oben)
-    P.spike(X.p((0, 0.03, long + 0.12)), X.p((0, 0.03, long + 0.22)), 0.026, "iron", 3)
+    rohr(K["bolzen"], [X.p((0, 0.032, z0)), X.p((0, 0.032, long + 0.13))], [0.014, 0.014], "wood", 3, ref=oben)
+    K["bolzenspitze"].spike(X.p((0, 0.03, long + 0.12)), X.p((0, 0.03, long + 0.22)), 0.026, "iron", 3)
 
 
-def ausruestung(K, rag):
+def ausruestung(N):
     """Ausruestung, bewusst ungleich: Schulterplatte links, Bandelier und Koecher rechts, Tuchfetzen am Becken."""
+    K = N["koecher"]
     # Koecher: liegt schraeg auf Rippen und Schulterblatt, Oeffnung hinter der rechten Schulter
     unten, oben = V(-0.030, 1.165, -0.106), V(0.100, 1.530, -0.128)
     haut(K, tube([unten, oben], [(0.045, 0.036, 0.036), (0.057, 0.044, 0.044)], 5, ref_up=V(0, 0, 1)), "wood")
@@ -657,21 +709,21 @@ def ausruestung(K, rag):
     for dx, dz, l in ((-0.026, 0.004, 0.105), (0.022, 0.014, 0.125), (0.012, -0.020, 0.085)):      # Bolzen: Befiederung oben breit, Schaft im Koecher
         K.spike(tuple(oben + ax * l + V(dx, 0, dz)), tuple(oben - ax * 0.10 + V(dx * 0.5, 0, dz * 0.5)), 0.021, "cloth_light", 3)
     # Bandelier: vom Koecher ueber die rechte Schulter und die Brust zum Guertel links
-    rohr(K, [(0.105, 1.500, -0.112), (0.118, 1.572, -0.010), (0.108, 1.515, 0.098), (0.020, 1.350, 0.138), (-0.100, 1.180, 0.108), (-0.165, 1.060, 0.045)],
+    rohr(N["brust"], [(0.105, 1.500, -0.112), (0.118, 1.572, -0.010), (0.108, 1.515, 0.098), (0.020, 1.350, 0.138), (-0.100, 1.180, 0.108), (-0.165, 1.060, 0.045)],
          [(0.030, 0.010, 0.012)] * 6, "leather", 3, ref=(0, 0, -1))
     # Schulterplatte links: Kuppel, nach aussen geneigt, der Oberarmkopf steckt darin
     c, n = V(-0.212, 1.512, 0.030), math.radians(16)
     kuppel = [[c + V(q[0] * math.cos(n) - y * math.sin(n), q[0] * math.sin(n) + y * math.cos(n), q[1])
                for q in ((rx * math.sin(math.pi * k / 3), rz * math.cos(math.pi * k / 3)) for k in range(6))]
               for y, rx, rz in ((-0.048, 0.112, 0.104), (0.020, 0.098, 0.092), (0.062, 0.044, 0.042))]
-    haut(K, kuppel, "iron")
+    haut(N["schulterstueck"], kuppel, "iron")
     # Guertel: haengt vorn von Darmbeinkamm zu Darmbeinkamm und traegt die Tuchfetzen
-    rohr(K, [(0.172, 1.066, -0.020), (0.130, 1.040, 0.098), (-0.130, 1.040, 0.098), (-0.172, 1.066, -0.020)],
+    rohr(N["becken"], [(0.172, 1.066, -0.020), (0.130, 1.040, 0.098), (-0.130, 1.040, 0.098), (-0.172, 1.066, -0.020)],
          [(0.021, 0.012, 0.012)] * 4, "leather", 3, ref=(0, 0, -1))
     # Tuchfetzen: vorn lang, links und rechts kurz; sie tragen die Silhouette auf 10 m
-    rag.prism([(-0.135, 1.045, 0.092), (0.135, 1.045, 0.092), (0.105, 0.560, 0.100), (-0.085, 0.610, 0.100)], (0, 0, 0.018), "cloth_light")
-    rag.prism([(0.130, 1.040, 0.080), (0.205, 1.040, 0.020), (0.205, 0.720, 0.030), (0.135, 0.760, 0.086)], (0.012, 0, 0.012), "cloth_light")
-    rag.prism([(-0.130, 1.040, 0.080), (-0.205, 1.040, 0.020), (-0.208, 0.790, 0.030), (-0.135, 0.850, 0.086)], (-0.012, 0, 0.012), "cloth")
+    N["schurz"].prism([(-0.135, 1.045, 0.092), (0.135, 1.045, 0.092), (0.105, 0.560, 0.100), (-0.085, 0.610, 0.100)], (0, 0, 0.018), "cloth_light")
+    N["lappen_l"].prism([(0.130, 1.040, 0.080), (0.205, 1.040, 0.020), (0.205, 0.720, 0.030), (0.135, 0.760, 0.086)], (0.012, 0, 0.012), "cloth_light")
+    N["lappen_r"].prism([(-0.130, 1.040, 0.080), (-0.205, 1.040, 0.020), (-0.208, 0.790, 0.030), (-0.135, 0.850, 0.086)], (-0.012, 0, 0.012), "cloth")
 
 
 # --- Haltungen -------------------------------------------------------------------------------------------------------
@@ -684,31 +736,100 @@ POSE = {
 }
 
 
+def flach(parts, bauen):
+    """Fuehrt bauen() aus und schattiert alle dabei entstandenen Flaechen flach (Holz, Eisen, Leder, Stoff); Knochen bleiben weich."""
+    alt = {p.name: set(p.bm.faces) for p in parts}
+    bauen()
+    for p in parts:
+        for f in p.bm.faces:
+            if f not in alt[p.name]:
+                f.smooth = False
+
+
 def build(stance):
     cfg = POSE[stance]
-    body, gear, kit, rag, string = (Part(n, (0, 0, 0), UV) for n in PARTS)
-    for p in (gear, kit, rag, string):
-        p.flat = True
+    ruhe = stance == "rest"
+    N = {n: Part(n, (0, 0, 0), UV) for n in PARTS}         # am Platz in der Figur; put_in_scene setzt den Drehpunkt
     X = Xf(cfg["butt"], cfg["pitch"], cfg["yaw"])
     # Die Reihenfolge der Aufrufe ist die Reihenfolge der Ecken in der Datei
-    rumpf(body)
-    for s in (1, -1):
-        bein(body, s, cfg["stride"], cfg["spread"])
-    wr, wl = haende(body, X, cfg["lh"][2])
-    arm(body, (0.21, 1.50, 0.03), wr, cfg["rpole"])
-    arm(body, (-0.21, 1.50, 0.03), wl, cfg["lpole"])
+    rumpf(N["brust"], N["becken"])
+    for s, a in ((1, "_l"), (-1, "_r")):
+        bein(N["oberschenkel" + a], N["schienbein" + a], N["fuss" + a], s, cfg["stride"], cfg["spread"], ruhe)
+    wr, wl = haende(N["hand_l"], N["hand_r"], X, cfg["lh"][2])
+    arm(N["oberarm_l"], N["unterarm_l"], N["hand_l"], (0.21, 1.50, 0.03), wr, cfg["rpole"], ruhe)
+    arm(N["oberarm_r"], N["unterarm_r"], N["hand_r"], (-0.21, 1.50, 0.03), wl, cfg["lpole"], ruhe)
     c = V(0, 1.740, 0.075)
-    W = kopf(body, c, head_xf(c, cfg["nod"], cfg["dx"]), MUND[stance])
-    hals(body, W)
-    armbrust(gear, string, X, stance == "announce")
-    ausruestung(kit, rag)
-    return [body, gear, kit, rag, string]
+    W = kopf(N["schaedel"], N["kiefer"], c, head_xf(c, cfg["nod"], cfg["dx"]), MUND[stance])
+    if ruhe:
+        gelenk(N["schaedel"], W((0, -0.036, -0.026)))
+        gelenk(N["kiefer"], W(sb.GELENK))
+        for n, q in (("armbrust", (0, -0.06, 0.20)), ("sehne_r", limb_point(-1.0, 0.70)), ("sehne_l", limb_point(1.0, 0.70)),
+                     ("bolzen", (0, 0.032, 0.93)), ("bolzenspitze", (0, 0.03, 0.92))):
+            gelenk(N[n], X.p(q))
+    hals(N["hals"], W)
+    for p in N.values():
+        for f in p.bm.faces:
+            f.smooth = True
+    flach(N.values(), lambda: (armbrust(N, X, stance == "announce"), ausruestung(N)))
+    return [N[n] for n in PARTS]
+
+
+# --- Ankuendigung als Haltung desselben Netzes -------------------------------------------------------------------------
+
+def ecken(p):
+    """Ecken in Spiel-Achsen, am Platz in der Figur."""
+    return np.array([(v.co.x, v.co.z, -v.co.y) for v in p.bm.verts])
+
+
+def einpassen(a, b, pivot, achse):
+    """Drehung R, Massstab s (je Achse) und Ort o des Drehpunkts mit b = R (s (a - pivot)) + o, kleinste Quadrate."""
+    a = a - pivot
+    s = np.ones(3)
+    if achse is not None:
+        A = np.linalg.lstsq(np.c_[a, np.ones(len(a))], b, rcond=None)[0][:3]
+        s[achse] = np.linalg.norm(A[achse])
+    a = a * s
+    ca, cb = a.mean(0), b.mean(0)
+    u, _, vt = np.linalg.svd((a - ca).T @ (b - cb))
+    R = vt.T @ np.diag([1, 1, np.sign(np.linalg.det(vt.T @ u.T))]) @ u.T
+    o = cb - R @ ca
+    return R, s, o, np.linalg.norm(a @ R.T + o - b, axis=1).max()
+
+
+def haltung(ruhe, ziel):
+    """Je Knoten: Drehung (Quaternion x, y, z, w) gegen die Eltern, Verschiebung des Gelenks, Streckung, Abweichung in mm."""
+    welt, zeilen = {}, []
+    for (name, eltern, pivot), r, z in zip(KNOTEN, ruhe, ziel):
+        fl = [[[v.index for v in f.verts] for f in p.bm.faces] for p in (r, z)]
+        assert fl[0] == fl[1], "Netz in beiden Haltungen verschieden: " + name
+        R, s, o, ab = einpassen(ecken(r), ecken(z), np.array(pivot, float), STRECKT.get(name))
+        Re, oe = welt[eltern] if eltern else (np.eye(3), np.zeros(3))
+        versatz = Re.T @ (o - oe) - (np.array(pivot, float) - (np.array(PIVOT[eltern], float) if eltern else 0))
+        q = Matrix((Re.T @ R).tolist()).to_quaternion()
+        q = np.array((q.x, q.y, q.z, q.w)) * (1 if q.w >= 0 else -1)
+        welt[name] = (R, o)
+        zeilen.append((name, q, versatz, s, ab * 1000))
+    return zeilen
 
 
 def put_in_scene(parts, mat, tag):
+    """Wie Part.build, aber die Schattierung (weich, flach) bleibt je Flaeche, wie build sie gesetzt hat."""
     coll = bpy.data.collections.new(tag)
     bpy.context.scene.collection.children.link(coll)
-    return [p.build(coll, mat, smooth=not getattr(p, "flat", False)) for p in parts]
+    objs = []
+    for p in parts:
+        bmesh.ops.triangulate(p.bm, faces=list(p.bm.faces))
+        ort = G(PIVOT[p.name])
+        bmesh.ops.translate(p.bm, verts=list(p.bm.verts), vec=-ort)
+        mesh = bpy.data.meshes.new(p.name)
+        p.bm.to_mesh(mesh)
+        p.bm.free()
+        mesh.materials.append(mat)
+        obj = bpy.data.objects.new(p.name, mesh)
+        obj.matrix_world = Matrix.Translation(ort)
+        coll.objects.link(obj)
+        objs.append(obj)
+    return objs
 
 
 def extent(objs):
@@ -732,20 +853,23 @@ def main():
     blood = {tuple(c) for c in BR.round().astype(int)}
     red = {k: any(tuple(c) in blood for c in a.reshape(-1, 3).round().astype(int)) for k, a in atlas.items()}
     assert red == {"rest": False, "announce": True}, red
-    for stance in STANCES:
-        name = "crossbow_skeleton_" + stance
-        image = save_image(name, atlas[stance], os.path.join(OUT, name + ".png"))
-        # Materialname wie in der abgenommenen Probe, damit tools/models/glb_vergleichen.py gegen sie "gleich" meldet
-        objs = put_in_scene(build(stance), export_material("sk_runde4_" + stance, image), "exp_" + stance)
-        assert [o.name for o in objs] == list(PARTS), [o.name for o in objs]
-        export_glb(objs, os.path.join(OUT, name + ".glb"))
-        tris = {o.name: len(o.data.polygons) for o in objs}
-        assert sum(tris.values()) <= MAX_TRIANGLES, tris
-        lo, hi = extent(objs)
-        print(stance, "Dreiecke", tris, "Summe", sum(tris.values()),
-              "x %.2f..%.2f y %.3f..%.3f z %.2f..%.2f" % (lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]))
-        for o in objs:
-            bpy.data.objects.remove(o, do_unlink=True)
+    bilder = {k: save_image("crossbow_skeleton_" + k, atlas[k], os.path.join(OUT, "crossbow_skeleton_" + k + ".png")) for k in STANCES}
+    ruhe, ziel = build("rest"), build("announce")
+    for p in ruhe + ziel:
+        p.bm.verts.index_update()
+    for name, q, versatz, s, ab in haltung(ruhe, ziel):
+        print("HALTUNG", name, "Dreh", np.round(q, 5).tolist(), "Versatz mm", (versatz * 1000).round(2).tolist(), "Streckung", s.round(4).tolist(), "Abweichung %.2f mm" % ab)
+    for p in ziel:
+        p.bm.free()
+    # Materialname wie in der abgenommenen Probe (#1377)
+    objs = put_in_scene(ruhe, export_material("sk_runde4_rest", bilder["rest"]), "exp_rest")
+    assert [o.name for o in objs] == list(PARTS), [o.name for o in objs]
+    export_glb(objs, os.path.join(OUT, "crossbow_skeleton_rest.glb"))
+    tris = {o.name: len(o.data.polygons) for o in objs}
+    assert sum(tris.values()) <= MAX_TRIANGLES, sum(tris.values())
+    lo, hi = extent(objs)
+    print("Dreiecke", tris, "Summe", sum(tris.values()),
+          "x %.2f..%.2f y %.3f..%.3f z %.2f..%.2f" % (lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]))
 
 
 main()

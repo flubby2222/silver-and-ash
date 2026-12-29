@@ -66,6 +66,10 @@ internal static class CounterScenes
             studio => Eyes(studio, 'W', 2, 64), FrameEvery: 1),
         new("counter-eyes-bat", "The eyes of a bat from 4 m before it spits.",
             studio => Eyes(studio, 'B', 2, 160), FrameEvery: 1),
+        new("counter-eyes-crossbow-skeleton", "The sockets of the crossbow skeleton from 6 m, just before it shoots (issue #334).",
+            studio => Eyes(studio, 'S', 3, 110), FrameEvery: 1),
+        new("counter-whip-crossbow-skeleton", "The whip counters the crossbow skeleton from 6 m: it breaks the shot off, is hurled a little and then pulled in.",
+            studio => Fight(studio, WeaponKind.Whip, 'S', 3, 260, 1), FrameEvery: 1),
     ];
 
     private static PhotoSetup Fight(PhotoStudio studio, WeaponKind weapon, char kind, int cells, int ticks, int blows, int depth = 12, bool looksOn = false, int health = Tough)
@@ -145,6 +149,7 @@ internal static class CounterScenes
         Ghoul ghoul => ghoul.IsAnnouncingBlow,
         Bat bat => bat.SpitWindUpProgress > 0f,
         CryptWarden warden => warden.IsAnnouncingBlow || warden.IsAnnouncingRing,
+        CrossbowSkeleton skeleton => skeleton.State == CrossbowSkeletonState.Announcing,
         _ => false,
     };
 
@@ -160,11 +165,12 @@ internal static class CounterScenes
             Ghoul = balance.Ghoul with { MaxHealth = health },
             Bat = balance.Bat with { MaxHealth = health },
             CryptWarden = balance.CryptWarden with { MaxHealth = health, RingTriggerRange = 0.01f },
+            CrossbowSkeleton = balance.CrossbowSkeleton with { MaxHealth = health },
             Variants = balance.Variants with { Ghoul = balance.Variants.Ghoul with { MinDistance = 0, Chance = chance, ChancePerStep = 0f, MaxChance = chance } },
         };
         var map = string.Join('\n', Enumerable.Range(0, depth).Select(z => string.Concat(Enumerable.Range(0, 9).Select(
             x => x is 0 or 8 || z == 0 || z == depth - 1 ? '#' : x == 4 && z == 2 ? 'P' : '.'))));
-        var level = LevelParser.Parse(map).WithEnemies(kind is 'G' or 'V' ? at : [], kind == 'B' ? at : [], null, kind == 'W' ? at : []);
+        var level = LevelParser.Parse(map).WithEnemies(kind is 'G' or 'V' ? at : [], kind == 'B' ? at : [], null, kind == 'W' ? at : [], kind == 'S' ? at : []);
         if (lit)
         {
             level = level.WithLights(

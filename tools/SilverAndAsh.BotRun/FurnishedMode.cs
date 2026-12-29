@@ -13,6 +13,8 @@ namespace SilverAndAsh.BotRun;
 /// to the player although there is a way for its body (<see cref="FurnishedWay"/>), or if it keeps turning back and
 /// forth on the way. A hall where its body has no way is counted, not reported. The seeds are only collected while the
 /// run goes; <see cref="PlayAndPrint"/> plays them, side by side if asked. One instance is one run (no static state).
+/// With <see cref="WalkSeconds"/> the player walks about first and stops wherever that leads him - mostly against a prop or
+/// a wall, where he never stands otherwise (issue #1728) - and everything is judged from there on.
 /// </summary>
 internal sealed class FurnishedMode
 {
@@ -22,14 +24,23 @@ internal sealed class FurnishedMode
     /// <summary>More turns (a step against the last one) than this on the way is a finding. Bats circle and do not count.</summary>
     public const int MostTurns = 4;
 
+    /// <summary>The walking player turns to a new side every so many ticks: in between he crosses a cell or two.</summary>
+    private const int TurnEvery = 40;
+
     /// <summary>From this many halls on, a kind that never had a way makes the run a finding: it would check nothing.</summary>
     private const int EnoughHalls = 6;
+
+    /// <summary>So long a crossbow skeleton stands with its back to the wall until that counts as its end, in ticks.</summary>
+    private const int AtBay = 3 * SimulationClock.TicksPerSecond;
 
     private readonly List<int> _seeds = [];
 
     public double? Density { get; set; }
 
     public int Parallel { get; set; } = 1;
+
+    /// <summary>--walk: how long the player walks about before he stands still, in seconds. 0: he stands from the start.</summary>
+    public int WalkSeconds { get; set; }
 
     /// <summary>--hall: the one hall to play instead of the random ones, or null.</summary>
     public string? Hall { get; private set; }
@@ -57,6 +68,8 @@ internal sealed class FurnishedMode
             Close(BodySizes.Bat.Radius), Hit),
         new("warden", BodySizes.CryptWarden.Radius, BodySizes.CryptWarden.Height, true, (level, at) => level.WithEnemies([], [], null, at),
             Close(BodySizes.CryptWarden.Radius), Hit),
+        new("skeleton", BodySizes.CrossbowSkeleton.Radius, BodySizes.CrossbowSkeleton.Height, true, (level, at) => level.WithEnemies([], [], null, null, at),
+            balance => balance.CrossbowSkeleton.StandRange, (world, healthBefore) => Hit(world, healthBefore) || StandsAtBay(world)),
         new("Gorm", BodySizes.Gorm.Radius, BodySizes.Gorm.Height, true, (level, at) => level.WithEnemies([], [], at),
             balance => balance.Gorm.StopDistance - 0.1f,
             (world, _) => Play.Distance(world.Gorm!.Position, world.Player.Position) <= world.Balance.Gorm.StopDistance + 0.1f),
@@ -65,6 +78,11 @@ internal sealed class FurnishedMode
     private static Func<Balance, float> Close(float radius) => _ => BodySizes.Player.Radius + radius + 0.3f;
 
     private static bool Hit(GameWorld world, int healthBefore) => world.Player.Health < healthBefore;
+
+    // A crossbow skeleton (issue #334) shoots from afar. With the player too near and no way out it stands with its back to the
+    // wall and does not shoot: that is its end of the way as well.
+    internal static bool StandsAtBay(GameWorld world) =>
+        world.CrossbowSkeletons is [{ State: CrossbowSkeletonState.Cornered } skeleton] && skeleton.StateTicks >= AtBay;
 
     /// <summary>Reads the level text of <paramref name="path"/> for --hall: a 'P', and the enemy at 'E', 'G' or 'T'.</summary>
     public string? LoadHall(string path)
@@ -141,6 +159,9 @@ internal sealed class FurnishedMode
         finding = null;
         var world = World(text, kind);
         var enemy = world.Targets.Single();
+        var play = new Play(world, report, $"seed {seed} furnished {kind.Name}");
+        enemy.TakeDamage(1, []);
+        WalkAbout(play, seed, WalkSeconds);
         var player = world.Player.Position;
         if (!FurnishedWay.Exists(world.Level, enemy.Body.Position, kind.Radius, kind.Height, player, kind.Reach(world.Balance)))
         {
@@ -150,15 +171,22 @@ internal sealed class FurnishedMode
         }
 
         report.Count($"{kind.Name}: had a way");
-        enemy.TakeDamage(1, []);
-        var play = new Play(world, report, $"seed {seed} furnished {kind.Name}");
         var health = world.Player.Health;
+        var early = world.Projectiles.Select(shot => shot.Id).ToHashSet();
         var turns = new TurnCounter(enemy.Body.Position);
         var arrived = false;
         for (var tick = 0; tick < Seconds * SimulationClock.TicksPerSecond && !arrived; tick++)
         {
             play.Tick(PlayerInput.None);
             turns.Step(enemy.Body.Position);
+            if (early.Count > 0)
+            {
+                // A shot from the walk still flies: what it does to the player is not the hit that counts.
+                early.IntersectWith(world.Projectiles.Select(shot => shot.Id));
+                health = world.Player.Health;
+                continue;
+            }
+
             arrived = kind.HasArrived(world, health);
         }
 
@@ -172,11 +200,22 @@ internal sealed class FurnishedMode
             var replay = Hall is null
                 ? string.Create(CultureInfo.InvariantCulture, $"--seeds {seed}{(Density is { } share ? " --density " + share.ToString(CultureInfo.InvariantCulture) : "")}")
                 : "--hall <the file>";
+            replay += WalkSeconds > 0 ? $" --walk {WalkSeconds}" : "";
             finding = string.Create(CultureInfo.InvariantCulture,
                 $"seed {seed}: the {kind.Name} {what}; it stands at ({at.X:0.00}, {at.Z:0.00}), the player at ({player.X:0.00}, {player.Z:0.00}); hall {text.Replace('\n', '/')}; replay: furnished {replay}");
         }
 
         return true;
+    }
+
+    // The same seed walks the same way, whatever hunts him - as long as nobody stands in it.
+    internal static void WalkAbout(Play play, int seed, int seconds)
+    {
+        var random = new Random(seed);
+        for (var tick = 0; tick < seconds * SimulationClock.TicksPerSecond; tick++)
+        {
+            play.Tick(Play.Forward with { Look = tick % TurnEvery == 0 ? new Vector2((float)random.NextDouble() * 3000f, 0f) : Vector2.Zero });
+        }
     }
 
     // The world of one kind in the hall, where the enemy stands at its mark.

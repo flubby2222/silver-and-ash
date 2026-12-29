@@ -374,14 +374,60 @@ public enum SoundKind
 
     /// <summary>A player fires the Blunderbuss (issue #1565): "Donnerbuechse A" of the listening test, a thunderclap with shot rattling on stone.</summary>
     BlunderbussShot,
+
+    /// <summary>A weapon strikes a prop of stone or a chain (issue #1535, "Stein A" of the listening test of #1523, 0.32 to 0.38 s).</summary>
+    PropHitStone,
+
+    /// <summary>A weapon strikes a prop of iron: cage, brazier, candle stand (issue #1535, "Eisen A", 0.37 to 0.42 s).</summary>
+    PropHitIron,
+
+    /// <summary>A pile of coffins or barrels breaks (issue #1535, "Sargstapel A", 0.86 to 0.89 s).</summary>
+    PropBreakWoodPile,
+
+    /// <summary>A bed of straw breaks down (issue #1535, "Stroh B", 0.77 to 0.79 s).</summary>
+    PropBreakStraw,
+
+    /// <summary>
+    /// A crossbow skeleton spans and takes aim (issue #1559): its peak falls on the shot. A skeleton that breaks off or dies
+    /// takes it with it (<see cref="CrossbowSkeletonSpanning"/>).
+    /// </summary>
+    CrossbowSkeletonWindUp,
+
+    /// <summary>A crossbow skeleton shoots its bolt (issue #1559).</summary>
+    CrossbowSkeletonShot,
+
+    /// <summary>A weapon hits a crossbow skeleton (issue #1559), with the weapon's own hit sound; burning is silent.</summary>
+    CrossbowSkeletonHurt,
+
+    /// <summary>A crossbow skeleton puts a foot down (issue #1559).</summary>
+    CrossbowSkeletonStep,
+
+    /// <summary>A crossbow skeleton turns round to run away (issue #1559).</summary>
+    CrossbowSkeletonFlee,
+
+    /// <summary>A crossbow skeleton falls apart (issue #1559): instead of the hit of the killing blow.</summary>
+    CrossbowSkeletonDied,
+
+    /// <summary>A crypt warden goes down (issue #1559): one sound over the whole fall, timed to it.</summary>
+    CryptWardenDied,
 }
 
 /// <summary>
 /// One sound to play now: which file, at which volume (0 to 1, before <see cref="SoundBoard.MasterVolume"/>) and how far
 /// to the side (<see cref="SoundMix.Pan"/>: -1 left, 0 the middle, 1 right; issue #491). With <paramref name="Stop"/>
 /// it stops <paramref name="File"/> instead of playing it (a charge sound cut short by an early release, issue #776).
+/// <para>
+/// <paramref name="Voice"/> is the voice of the file it plays on or stops (issue #1559); <see cref="AnyVoice"/>: the next in
+/// turn (<see cref="SoundVoices"/>), and a stop stops them all. A stop with <paramref name="FadeSeconds"/> above 0 does not
+/// cut the sound off - that clicks - but fades it from <paramref name="Volume"/> over so long (<see cref="SoundFades"/>).
+/// </para>
 /// </summary>
-public readonly record struct SoundCue(SoundKind Kind, string File, float Volume, float Pan = 0f, bool Stop = false);
+public readonly record struct SoundCue(
+    SoundKind Kind, string File, float Volume, float Pan = 0f, bool Stop = false, int Voice = SoundCue.AnyVoice, float FadeSeconds = 0f)
+{
+    /// <summary>No voice of its own.</summary>
+    public const int AnyVoice = -1;
+}
 
 /// <summary>
 /// The files of assets/audio/ and their volumes, as the audio designer handed them over (issues #267, #290; which file
@@ -501,6 +547,12 @@ public static class SoundBoard
     /// </summary>
     public static ImmutableArray<SoundKind> OwnHitKinds =>
         [SoundKind.BatHurt, SoundKind.GormHurt, SoundKind.GormHeadHurt];
+
+    /// <summary>
+    /// The seconds that must at least pass between two flights heard from one crossbow skeleton (issue #1559): cornered, it
+    /// turns to flee again and again. Only the sound waits, the skeleton runs as ever. Provisional until it is listened to.
+    /// </summary>
+    public const float CrossbowSkeletonFleeGap = 2f;
 
     /// <summary>The seconds that must at least pass between two sounds of <paramref name="kind"/> (0: no limit).</summary>
     public static float MinimumGap(SoundKind kind) => kind == SoundKind.BatFlap ? BatFlapMinimumGap : 0f;
@@ -693,9 +745,12 @@ public static class SoundBoard
         Sound<AttackDeflected>(table, DeflectKind);
 
         // Issue #1443: a prop breaks, by what it is made of and how big it is. A hit that only damages it (the table) has
-        // no sound of its own: a melee weapon's hit (StrikeKindFor), a shot's own sounds.
-        Sound<PropBroken>(table, broken => Lookup(PropBreakKinds, broken.Prop.Kind));
-        Sound<PropDamaged>(table, damaged => StrikeKindFor(damaged));
+        // no sound of its own: a melee weapon's hit (StrikeKindFor), a shot's own sounds. A dash (issue #1737) has neither, so
+        // the wood cracks - the small wood for the table too, provisional until it is listened to. Issue #1535: what never
+        // breaks rings by its material.
+        Sound<PropBroken>(table, broken => PropBreakKind(broken.Prop.Kind));
+        Sound<PropDamaged>(table, damaged => damaged.Weapon is null ? SoundKind.PropBreakSmallWood : StrikeKindFor(damaged));
+        Sound<PropStruck>(table, struck => Lookup(MaterialHitKinds, struck.Prop.Kind.Material));
 
         // Issue #854: a teleporter wakes, and a journey is heard at both ends - the leaving where the traveller stood,
         // the arrival where they land (each event has its own place).
@@ -705,6 +760,15 @@ public static class SoundBoard
         Sound<CryptWardenRingWindUp>(table, SoundKind.CryptWardenRingWindUp);
         Sound<CryptWardenRingReleased>(table, SoundKind.CryptWardenRingRelease);
         Sound<CryptWardenRingHealed>(table, SoundKind.CryptWardenRingHeal);
+
+        // Issue #1559: the crossbow skeleton, and the death of the crypt warden.
+        Sound<CrossbowSkeletonWindUp>(table, SoundKind.CrossbowSkeletonWindUp);
+        Sound<CrossbowSkeletonShot>(table, SoundKind.CrossbowSkeletonShot);
+        Sound<CrossbowSkeletonHit>(table, hit => hit.Kind == DamageKind.Burn ? null : SoundKind.CrossbowSkeletonHurt);
+        Sound<CrossbowSkeletonStepped>(table, SoundKind.CrossbowSkeletonStep);
+        Sound<CrossbowSkeletonTurnedToFlee>(table, SoundKind.CrossbowSkeletonFlee);
+        Sound<CrossbowSkeletonDied>(table, SoundKind.CrossbowSkeletonDied);
+        Sound<CryptWardenDied>(table, SoundKind.CryptWardenDied);
 
         return table.ToImmutableDictionary();
     }
@@ -727,6 +791,31 @@ public static class SoundBoard
             [PropLibrary.Pumpkin] = SoundKind.PropBreakSoft,
         }.ToImmutableDictionary();
 
+    /// <summary>The sound of a break by material (issue #1535), for the pieces without an entry in <see cref="PropBreakKinds"/>.</summary>
+    private static readonly ImmutableDictionary<PropMaterial, SoundKind> MaterialBreakKinds =
+        new Dictionary<PropMaterial, SoundKind>
+        {
+            [PropMaterial.WoodPile] = SoundKind.PropBreakWoodPile,
+            [PropMaterial.Straw] = SoundKind.PropBreakStraw,
+        }.ToImmutableDictionary();
+
+    /// <summary>
+    /// The sound of a hit on a prop that never breaks, by material (issue #1535). Chains take the stone's: their own sound
+    /// was dropped in the listening test.
+    /// </summary>
+    private static readonly ImmutableDictionary<PropMaterial, SoundKind> MaterialHitKinds =
+        new Dictionary<PropMaterial, SoundKind>
+        {
+            [PropMaterial.Stone] = SoundKind.PropHitStone,
+            [PropMaterial.Chain] = SoundKind.PropHitStone,
+            [PropMaterial.Iron] = SoundKind.PropHitIron,
+            [PropMaterial.Straw] = SoundKind.PropBreakStraw,   // provisional (issue #1475): the straw bed does not break yet
+        }.ToImmutableDictionary();
+
+    // A piece's own entry first (wood has a large and a small sound), else what it is made of.
+    private static SoundKind? PropBreakKind(PropKind prop) =>
+        Lookup(PropBreakKinds, prop) ?? Lookup(MaterialBreakKinds, prop.Material);
+
     /// <summary>
     /// The hit sound of the weapon that struck a prop (issue #1443), played with it - or null. Only a weapon that swings
     /// has one here: the listening test played every break together with the blade's or the axe's hit; a shot is heard by
@@ -738,11 +827,23 @@ public static class SoundBoard
         {
             PropDamaged damaged => damaged.Weapon,
             PropBroken broken => broken.Weapon,
+            PropStruck struck => struck.Weapon,
             _ => null,
         };
         return weapon is { } swung && PropImpact.Swings(swung) && HitKinds.TryGetValue((Weapons.ForDamage(swung), true), out var kind)
             ? kind
             : null;
+    }
+
+    /// <summary>
+    /// The swing whose hit <paramref name="kind"/> is, heard with <paramref name="gameEvent"/>: a swing that hits a creature too
+    /// leaves that sound out, one swing, one hit (issue #1443). A weapon's hit, and what a prop that stays answers to a blow
+    /// (issue #1535). Null: heard in any case, as a prop that breaks, or anything a shot or a thrown knife does.
+    /// </summary>
+    public static SoundKind? SwingBehind(GameEvent gameEvent, SoundKind kind)
+    {
+        var hit = gameEvent is PropStruck ? StrikeKindFor(gameEvent) : kind;
+        return hit is { } struck && SwingOfHit.TryGetValue(struck, out var swing) ? swing : null;
     }
 
     /// <summary>
@@ -753,6 +854,7 @@ public static class SoundBoard
     {
         PropDamaged damaged => PropImpact.DelayTicks(damaged.Weapon, balance),
         PropBroken broken => PropImpact.DelayTicks(broken.Weapon, balance),
+        PropStruck struck => PropImpact.DelayTicks(struck.Weapon, balance),
         _ => 0,
     };
 
@@ -1018,9 +1120,16 @@ public static class SoundBoard
     {
         ArgumentNullException.ThrowIfNull(tick);
         ArgumentNullException.ThrowIfNull(pack);
-        return gameEvent is DoorOpened opened
-            && !pack.Variants(SoundKind.BossDoorOpening).IsEmpty
-            && tick.Any(other => other is DoorSwingStarted { Closing: false } swing && swing.DoorId == opened.DoorId);
+        return gameEvent switch
+        {
+            DoorOpened opened => !pack.Variants(SoundKind.BossDoorOpening).IsEmpty
+                && tick.Any(other => other is DoorSwingStarted { Closing: false } swing && swing.DoorId == opened.DoorId),
+
+            // The fall of a crossbow skeleton begins with the knock of the blow that kills it (issue #1559).
+            CrossbowSkeletonHit hit => !pack.Variants(SoundKind.CrossbowSkeletonDied).IsEmpty
+                && tick.Any(other => other is CrossbowSkeletonDied died && died.SkeletonId == hit.SkeletonId),
+            _ => false,
+        };
     }
 
     /// <summary>
@@ -1056,6 +1165,8 @@ public static class SoundBoard
 /// <item>A wing beat plays only near the listener (<see cref="SoundBoard.IsInEarshot"/>) and not sooner than
 /// <see cref="SoundBoard.MinimumGap"/> after the last one, from whichever bat (issue #297). For that it counts the
 /// ticks: call it once per tick.</item>
+/// <item>A crossbow skeleton turning to flee is heard not sooner than <see cref="SoundBoard.CrossbowSkeletonFleeGap"/>
+/// after it was last heard doing so; another skeleton has a wait of its own.</item>
 /// </list>
 /// <para>
 /// The random choice has its own generator, started from the world's seed: the world's own random numbers (spread,
@@ -1089,6 +1200,12 @@ public sealed class SoundCues
     // one starts it anew. Stopped when the last of them breaks off; left to ring out when its ring goes out.
     private SoundCue? _ringWarning;
     private readonly HashSet<int> _ringWarners = [];
+
+    // The tick each crossbow skeleton was last heard turning to flee (SoundBoard.CrossbowSkeletonFleeGap).
+    private readonly Dictionary<int, long> _fledTick = [];
+
+    // The crossbow skeletons that span (issue #1559): each sound stands for its own, and ends with them.
+    private readonly CrossbowSkeletonSpanning _spanning = new();
 
     // Reload sounds by player (issue #800): the cue that plays until the weapon is ready, to stop it when the reload breaks off.
     private readonly Dictionary<int, SoundCue> _reloads = [];
@@ -1152,16 +1269,18 @@ public sealed class SoundCues
     /// <summary>
     /// The charge sounds that play and have not yet reached their end mark (issue #776): the game holds them while the
     /// world stands still (menu, lost focus), so their thump still falls on the full charge. The reveal of a chest and the
-    /// announcement of a light ring (issue #1608) stand with the world in the same way.
+    /// announcement of a light ring (issue #1608) stand with the world in the same way, and so does the spanning of a
+    /// crossbow skeleton (issue #1559).
     /// </summary>
     public IReadOnlyList<string> PlayingChargeFiles =>
         _charges.Values.Where(charge => charge.File is not null).Select(charge => charge.File!)
             .Concat(_reveal is { } reveal ? [reveal.File] : [])
-            .Concat(_ringWarning is { } warning ? [warning.File] : []).ToList();
+            .Concat(_ringWarning is { } warning ? [warning.File] : [])
+            .Concat(_spanning.Files).ToList();
 
     /// <summary>
-    /// Stops every charge sound, reload sound, chest reveal and ring announcement that plays (a new run replaces the world it
-    /// belonged to) and forgets the plans.
+    /// Stops every charge sound, reload sound, chest reveal, ring announcement and spanning of a crossbow skeleton that plays
+    /// (a new run replaces the world it belonged to) and forgets the plans.
     /// </summary>
     public IReadOnlyList<SoundCue> StopCharges()
     {
@@ -1176,6 +1295,7 @@ public sealed class SoundCues
 
         StopRingWarning(cues);
         _ringWarners.Clear();
+        _spanning.EndAll(cues);
 
         foreach (var playerId in _charges.Keys.ToList())
         {
@@ -1216,30 +1336,31 @@ public sealed class SoundCues
         var mixes = new Dictionary<SoundKind, SoundMix>();
         var kinds = new List<SoundKind>();
         var tick = events.ToList();
-        var late = new List<(SoundKind Kind, long Due, SoundMix Mix)>();
+        var late = new List<(SoundKind Kind, long Due, SoundMix Mix, SoundKind? Swing)>();
         var cues = new List<SoundCue>();
         foreach (var gameEvent in tick)
         {
             // In the order of the tick (issue #1608): a ring that breaks off takes back only what was planned before it, so
             // the announcement it starts anew in the same tick stays.
             EndRingWarning(gameEvent, cues);
+            _spanning.End(gameEvent, cues);
             if (SoundBoard.KindFor(gameEvent) is not { } kind || SoundBoard.IsReplacedIn(gameEvent, tick, pack))
             {
                 continue;
             }
 
             var mix = mixFor(gameEvent);
-            if (mix.Volume <= 0f)
+            if (mix.Volume <= 0f || FledTooSoon(gameEvent) || _spanning.Begins(gameEvent, mix))
             {
                 continue;
             }
 
             if (SoundBoard.ImpactDelayTicks(gameEvent, balance) is var delay and > 0)
             {
-                late.Add((kind, now + delay, mix));
+                late.Add((kind, now + delay, mix, SoundBoard.SwingBehind(gameEvent, kind)));
                 if (SoundBoard.StrikeKindFor(gameEvent) is { } strike && strike != kind)
                 {
-                    late.Add((strike, now + delay, mix));
+                    late.Add((strike, now + delay, mix, SoundBoard.SwingBehind(gameEvent, strike)));
                 }
 
                 continue;
@@ -1262,6 +1383,8 @@ public sealed class SoundCues
             }
         }
 
+        // The weapons whose hit on a target is heard in this tick, by their swing sound - also if the target's own sound replaces it.
+        var struck = SoundBoard.SwingOfHit.Where(pair => kinds.Contains(pair.Key)).Select(pair => pair.Value).ToHashSet();
         foreach (var (hit, swing) in SoundBoard.SwingOfHit.Where(pair => kinds.Contains(pair.Key)))
         {
             kinds.Remove(swing);
@@ -1271,7 +1394,7 @@ public sealed class SoundCues
             }
         }
 
-        PlanImpacts(late, kinds);
+        PlanImpacts(late, kinds, struck);
         var setsPlayed = new HashSet<string>(StringComparer.Ordinal);
         foreach (var kind in kinds)
         {
@@ -1291,7 +1414,8 @@ public sealed class SoundCues
             cues.Add(new SoundCue(kind, files[NextVariant(set, files.Length)], SoundBoard.VolumeOf(kind) * mix.Volume, mix.Pan));
         }
 
-        AddDueFollowUps(pack, cues);
+        _spanning.Start(pack, files => files[NextVariant(string.Join('|', files), files.Length)], cues);
+        AddDueFollowUps(pack, cues, struck);
         AddRevealStops(cues);
         AddChargeCues(tick, pack, mixFor, cues);
         AddReloadStops(tick, cues);
@@ -1300,27 +1424,27 @@ public sealed class SoundCues
 
     /// <summary>
     /// Keeps the sounds of a hit that is seen later (issue #1443) until then, each kind once per tick at the loudest. A
-    /// swing that hits a prop plays only the hit, as with a target (<see cref="SoundBoard.SwingOfHit"/>); a hit sound that
-    /// plays at once already - the same swing hit a creature - is not played a second time.
+    /// swing that hits a prop plays only the hit, as with a target (<see cref="SoundBoard.SwingOfHit"/>). If a weapon's hit on
+    /// a target is heard at once (<paramref name="struck"/>, the whip's), the same swing's blow on the prop adds no hit of its own
+    /// (<see cref="SoundBoard.SwingBehind"/>).
     /// </summary>
-    private void PlanImpacts(List<(SoundKind Kind, long Due, SoundMix Mix)> late, List<SoundKind> now)
+    private void PlanImpacts(List<(SoundKind Kind, long Due, SoundMix Mix, SoundKind? Swing)> late, List<SoundKind> now, HashSet<SoundKind> struck)
     {
-        foreach (var (kind, due, mix) in late)
+        foreach (var (kind, due, mix, swing) in late)
         {
-            if (SoundBoard.SwingOfHit.TryGetValue(kind, out var swing))
+            if (swing is { } swung)
             {
-                now.Remove(swing);
+                now.Remove(swung);
+                if (struck.Contains(swung))
+                {
+                    continue;
+                }
             }
 
-            if (now.Contains(kind))
-            {
-                continue;
-            }
-
-            var at = _followUps.FindIndex(pending => pending.Kind == kind && pending.DueTick == due);
+            var at = _followUps.FindIndex(pending => pending.Kind == kind && pending.DueTick == due && pending.Swing == swing);
             if (at < 0)
             {
-                _followUps.Add(new PendingFollowUp(kind, due, mix, null));
+                _followUps.Add(new PendingFollowUp(kind, due, mix, null, swing));
             }
             else if (mix.Volume > _followUps[at].Mix.Volume)
             {
@@ -1375,7 +1499,7 @@ public sealed class SoundCues
             _followUps.RemoveAll(pending => pending.Kind == kind);
         }
 
-        _followUps.Add(new PendingFollowUp(kind, now + delay, mix, ring?.WardenId));
+        _followUps.Add(new PendingFollowUp(kind, now + delay, mix, ring?.WardenId, null));
         return true;
     }
 
@@ -1401,21 +1525,17 @@ public sealed class SoundCues
     }
 
     /// <summary>The planned sounds (<see cref="PlanFollowUp"/>) whose tick has come: one per kind, the loudest, in the order they were planned.</summary>
-    private void AddDueFollowUps(SoundPack pack, List<SoundCue> cues)
+    private void AddDueFollowUps(SoundPack pack, List<SoundCue> cues, HashSet<SoundKind> struck)
     {
-        var due = _followUps.Where(pending => _tick >= pending.DueTick).ToList();
+        // A swing of the axe or the blade that hits a creature and a prop: the hit on the creature arrives in the same
+        // tick (HeldBlows, issue #1541) and has just sounded. One swing, one hit: the creature's stands for the one on the
+        // prop as well. Another weapon's hit is another swing and stays.
+        var due = _followUps.Where(pending => _tick >= pending.DueTick && !(pending.Swing is { } swing && struck.Contains(swing))).ToList();
         _followUps.RemoveAll(pending => _tick >= pending.DueTick);
         foreach (var sameKind in due.GroupBy(pending => pending.Kind))
         {
             var files = pack.Variants(sameKind.Key);
             if (files.IsEmpty)
-            {
-                continue;
-            }
-
-            // A swing of the axe or the blade that hits a creature and a prop: the hit on the creature arrives in the same
-            // tick (HeldBlows, issue #1541) and has just sounded - one swing, one hit.
-            if (SoundBoard.SwingOfHit.ContainsKey(sameKind.Key) && cues.Exists(cue => cue.Kind == sameKind.Key && !cue.Stop))
             {
                 continue;
             }
@@ -1470,8 +1590,8 @@ public sealed class SoundCues
         }
     }
 
-    /// <summary>A sound that waits (issue #1333): <paramref name="DueTick"/> is the tick it plays; <paramref name="WardenId"/> the crypt warden whose ring announcement it is (issue #1608), if it is one.</summary>
-    private readonly record struct PendingFollowUp(SoundKind Kind, long DueTick, SoundMix Mix, int? WardenId);
+    /// <summary>A sound that waits (issue #1333): <paramref name="DueTick"/> is the tick it plays; <paramref name="WardenId"/> the crypt warden whose ring announcement it is (issue #1608), if it is one; <paramref name="Swing"/> the swing whose hit it is (<see cref="SoundBoard.SwingBehind"/>).</summary>
+    private readonly record struct PendingFollowUp(SoundKind Kind, long DueTick, SoundMix Mix, int? WardenId, SoundKind? Swing);
 
     /// <summary>
     /// The charge sounds (<see cref="SoundBoard.ChargeKinds"/>, issue #776): a <see cref="MeleeChargeStarted"/> plans
@@ -1611,6 +1731,23 @@ public sealed class SoundCues
     }
 
     /// <summary>True if <paramref name="kind"/> played less than its <see cref="SoundBoard.MinimumGap"/> ago.</summary>
+    private bool FledTooSoon(GameEvent gameEvent)
+    {
+        if (gameEvent is not CrossbowSkeletonTurnedToFlee fled)
+        {
+            return false;
+        }
+
+        if (_fledTick.TryGetValue(fled.SkeletonId, out var last)
+            && _tick - last < SimulationClock.SecondsToTicks(SoundBoard.CrossbowSkeletonFleeGap))
+        {
+            return true;
+        }
+
+        _fledTick[fled.SkeletonId] = _tick;   // heard now: the next wait counts from here
+        return false;
+    }
+
     private bool TooSoon(SoundKind kind)
     {
         var gap = SoundBoard.MinimumGap(kind);

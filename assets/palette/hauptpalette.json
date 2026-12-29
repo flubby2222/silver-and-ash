@@ -513,6 +513,89 @@
    "zweck": "Schicht auf dem Stein der Ebene: Verwehungen an Wand und Säule, in Fugen; nie an Figuren, Waffen, Beute"
   }
  ],
+ "raeume": [
+  {
+   "name": "Erdraum",
+   "farben": [
+    [
+     27,
+     16,
+     22
+    ],
+    [
+     42,
+     31,
+     33
+    ],
+    [
+     51,
+     39,
+     39
+    ],
+    [
+     59,
+     45,
+     43
+    ],
+    [
+     66,
+     52,
+     46
+    ],
+    [
+     74,
+     58,
+     50
+    ],
+    [
+     82,
+     65,
+     54
+    ],
+    [
+     90,
+     72,
+     57
+    ],
+    [
+     98,
+     79,
+     61
+    ],
+    [
+     105,
+     86,
+     68
+    ],
+    [
+     113,
+     93,
+     75
+    ],
+    [
+     120,
+     101,
+     82
+    ],
+    [
+     130,
+     110,
+     91
+    ],
+    [
+     143,
+     123,
+     104
+    ],
+    [
+     159,
+     138,
+     119
+    ]
+   ],
+   "verwendung": "Wände, Boden und Decke des Geheimraums aus Erde (earth_*.png), dazu Gang, Erdhaufen und Wurzeln darin (Issue #1416); nie an anderen Räumen"
+  }
+ ],
  "katakomben": [
   [
    "Stein",

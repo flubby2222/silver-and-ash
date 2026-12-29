@@ -132,6 +132,12 @@ public sealed class SoundPack
         [SoundKind.PropBreakClay] = ["bruch-ton-1.wav", "bruch-ton-2.wav", "bruch-ton-3.wav", "bruch-ton-4.wav"],
         [SoundKind.PropBreakSoft] = ["bruch-weich-1.wav", "bruch-weich-2.wav", "bruch-weich-3.wav", "bruch-weich-4.wav"],
 
+        // Issue #1535: stone, iron, coffin pile and straw bed, as accepted in the listening test of #1523 (tools/audio/trefferklang.py).
+        [SoundKind.PropHitStone] = ["treffer-stein-1.wav", "treffer-stein-2.wav", "treffer-stein-3.wav", "treffer-stein-4.wav"],
+        [SoundKind.PropHitIron] = ["treffer-eisen-1.wav", "treffer-eisen-2.wav", "treffer-eisen-3.wav", "treffer-eisen-4.wav"],
+        [SoundKind.PropBreakWoodPile] = ["bruch-sargstapel-1.wav", "bruch-sargstapel-2.wav", "bruch-sargstapel-3.wav", "bruch-sargstapel-4.wav"],
+        [SoundKind.PropBreakStraw] = ["bruch-stroh-1.wav", "bruch-stroh-2.wav", "bruch-stroh-3.wav", "bruch-stroh-4.wav"],
+
         // Issue #569: the boss door, from round 2 of its listening test in issue #549 (tools/audio/bosstuer_klang.py).
         // Closing is take 2 (strong rumble, long echo) with the slam 78 ticks in, opening take 1 (fine rubble).
         [SoundKind.BossDoorClosing] = ["bosstuer-schliessen.wav"],
@@ -188,6 +194,16 @@ public sealed class SoundPack
         [SoundKind.CryptWardenRingWindUp] = ["lichtring-ankuendigung.wav"],
         [SoundKind.CryptWardenRingRelease] = ["lichtring-ausloesung.wav"],
         [SoundKind.CryptWardenRingHeal] = ["lichtring-heilung.wav"],
+
+        // Issue #1559: the crossbow skeleton and the death of the crypt warden, variant A of the listening test of #1553
+        // (tools/audio/klaenge_uebernehmen.py).
+        [SoundKind.CrossbowSkeletonWindUp] = ["skelett-ansage.wav"],
+        [SoundKind.CrossbowSkeletonShot] = ["skelett-schuss.wav"],
+        [SoundKind.CrossbowSkeletonHurt] = ["skelett-treffer-1.wav", "skelett-treffer-2.wav", "skelett-treffer-3.wav"],
+        [SoundKind.CrossbowSkeletonStep] = ["skelett-schritt-1.wav", "skelett-schritt-2.wav", "skelett-schritt-3.wav"],
+        [SoundKind.CrossbowSkeletonFlee] = ["skelett-flucht.wav"],
+        [SoundKind.CrossbowSkeletonDied] = ["skelett-tod.wav"],
+        [SoundKind.CryptWardenDied] = ["waechter-tod.wav"],
     }.ToImmutableDictionary());
 
     /// <summary>The pack the game plays: the new one.</summary>

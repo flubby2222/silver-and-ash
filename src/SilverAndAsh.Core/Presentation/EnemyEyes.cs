@@ -4,7 +4,7 @@ namespace SilverAndAsh.Core.Presentation;
 
 /// <summary>
 /// Where the eyes of an enemy sit, for the flash that announces a counter (<see cref="CounterStar"/>, issue #1087). A new
-/// enemy (the crossbow skeleton, issue #334) gets an entry here and hands its eyes, turned with its head, to the view.
+/// enemy gets an entry here and hands its eyes, turned with its head, to the view.
 /// </summary>
 /// <param name="Points">Every eye that flashes, in metres - in the space the entry names.</param>
 /// <param name="Scale">How big the face is against that of a ghoul: the flash grows and shrinks with it.</param>
@@ -28,6 +28,12 @@ public sealed record EnemyEyes(IReadOnlyList<Vector3> Points, float Scale)
 
     /// <summary>The crypt warden has one eye: the middle of the part "eyes", from its pivot (tools/models/warden_r6.py).</summary>
     public static EnemyEyes CryptWarden { get; } = new([new(-0.049f, 0.127f, 0.15f)], 1.5f);
+
+    /// <summary>
+    /// The crossbow skeleton, from the pivot of its skull: the dead points tools/models/crossbow_skeleton.py paints into the
+    /// two eye sockets, on the mesh of the model.
+    /// </summary>
+    public static EnemyEyes CrossbowSkeleton { get; } = new([new(-0.0263f, 0.034f, 0.0793f), new(0.0263f, 0.034f, 0.0793f)], 0.9f);
 
     // The dull eyes as tools/models/ghul_bau.py paints them: 0.0315 to each side of the middle of the head, 0.004 below
     // it, on the skin 0.043 before it; the head is tilted up 14 degrees and rolled 10 degrees to the side.
