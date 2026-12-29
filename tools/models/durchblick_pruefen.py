@@ -4,11 +4,12 @@ The game culls back faces. A ray that meets a back face first looks through the 
 is turned inside out. On solids that are closed and face outwards this cannot happen, even where parts interpenetrate,
 so the expected count is 0. check_closed.py finds open edges; this says whether one of them can be seen.
 
-Usage (Blender, for mathutils):
-    blender --background --python tools/models/durchblick_pruefen.py -- <model.glb> [...]
+Usage (Blender, for mathutils; started through blender-start.py, because plain `blender --background --python` ends
+with exit code 0 even after a Python error):
+    python -X utf8 tools/blender-start.py tools/models/durchblick_pruefen.py -- <model.glb> [...]
             [--richtungen 600] [--raster 0.003]
 Directions are spread evenly over the whole sphere; --raster is the distance between two rays in metres. Exit code 1
-if any ray of any model sees a back face.
+if any ray of any model sees a back face, or if no ray hits a model at all (then nothing was checked).
 """
 import math
 import os
@@ -107,7 +108,11 @@ def main():
     failed = 0
     for path in paths:
         seen, worst, bad, hits = check(path, count, step)
-        failed += seen > 0
+        failed += seen > 0 or hits == 0
+        if hits == 0:
+            print(f"DURCHBLICK {os.path.basename(path)}: FEHLER, kein Strahl trifft das Modell - nichts geprueft "
+                  f"(--richtungen und --raster ansehen)")
+            continue
         print(f"DURCHBLICK {os.path.basename(path)}: {seen} von {count} Richtungen, schlimmste Ansicht "
               f"{100 * worst:.1f} % der Modellflaeche, {bad} von {hits} Strahlen")
     sys.exit(1 if failed else 0)

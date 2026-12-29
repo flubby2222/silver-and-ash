@@ -5,6 +5,7 @@ umgeschlagene Stulpe, Schnallenriemen), aber ohne Schnabelspitze und mit zwei Le
 Aufruf:  blender --background --python tools/models/gegenstaende5.py -- <Ordner> [Name ...]
 """
 import math, os, sys
+import bmesh
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gegenstaende3 as g3  # noqa: E402
@@ -74,11 +75,13 @@ def schlund(p, ring, grund, rect):
 
 
 def dorn(p, lo, hi, rect):
-    """Der Schnallendorn: die sichtbare Flaeche eines Quaders (lo, hi) bei hi.x, dahinter laufen die vier Seiten in
-    einer Spitze bei lo.x in der Schnalle zusammen (6 statt 12 Dreiecke, Issue #1783)."""
-    ecken = [V(hi[0], lo[1], lo[2]), V(hi[0], hi[1], lo[2]), V(hi[0], hi[1], hi[2]), V(hi[0], lo[1], hi[2])]
-    spitze = V(lo[0], (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2)
-    p.convex([ecken] + [[ecken[k], ecken[(k + 1) % 4], spitze] for k in range(4)], rect)
+    """Der Schnallendorn: ein Quader (lo, hi), dessen Rueckseite zu einem Punkt tief im Stiefel (x = 0) gezogen ist, also
+    6 statt 12 Dreiecke (Issue #1783). Vorn bleibt er, wie er war, und die Seiten laufen so flach zu, dass er vor der
+    Schnalle weiter wie ein Quader steht (unter 0,5 mm Unterschied)."""
+    faces = p.box(lo, hi, rect)
+    hinten = {v for f in faces for v in f.verts if abs(v.co.x - (lo[0] - p.pivot.x)) < 1e-6}
+    spitze = V(0, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2)
+    bmesh.ops.pointmerge(p.bm, verts=list(hinten), merge_co=g3.G(spitze - p.pivot))
 
 
 def profile(p, w, lappen, rect):
@@ -113,13 +116,6 @@ def umfaerben(p, faces, von, nach):
         for loop in f.loops:
             u, v = loop[p.uv].uv
             loop[p.uv].uv = (b0 + (b1 - b0) * (u - a0) / (a1 - a0), c0 if v - unten < 1e-6 else c1)
-
-
-def keil(p, lo, hi, rect):
-    """Die Schnalle auf dem Riemen: ein Quader (lo, hi), dessen Rueckseite (bei lo.x, im Riemen) zu einer senkrechten
-    Kante zusammengezogen ist: 8 statt 12 Dreiecke, und nach hinten steht nichts weiter vor als beim Quader."""
-    mitte = (lo[2] + hi[2]) / 2
-    p.prism([(lo[0], lo[1], mitte), (hi[0], lo[1], lo[2]), (hi[0], lo[1], hi[2])], (0, hi[1] - lo[1], 0), rect)
 
 
 def boot(p, var):
@@ -161,10 +157,9 @@ def boot(p, var):
         # Riemen aussen (+x, bis z1) und innen (-x, bis zi) als ein Koerper quer durch den Stiefel (Issue #1783):
         # 12 statt 24 Dreiecke, die sichtbaren Flaechen liegen wie vorher.
         p.prism([(-.062, y, -.05), (.058, y, -.05), (.058, y, z1), (-.062, y, zi)], (0, .03, 0), "strap")
-        keil(p, (.056, y - .003, z1 - d - .008), (.066, y + .033, z1 + .004), "steel")    # Stahlschnalle
+        p.box((.056, y - .003, z1 - d - .008), (.066, y + .033, z1 + .004), "steel")    # Stahlschnalle
         dorn(p, (.06, y + .004, z1 - d - .002), (.07, y + .026, z1 - .002), "dark" if var == 1 else "strap")
-    p.box((.068, .316, -.034), (.08, .342, -.012), "steel")  # Schnalle am Riemen um die Stulpe: ein Quader, eine Spitze
-                                                             # nach innen staende im Schaft
+    p.box((.068, .316, -.034), (.08, .342, -.012), "steel")  # Schnalle am Riemen um die Stulpe
 
 
 def main():
