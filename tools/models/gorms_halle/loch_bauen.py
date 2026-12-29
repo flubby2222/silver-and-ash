@@ -13,6 +13,8 @@ Lage in Metern der Vorlage great-hall.txt: Ring bei (16; 0; 12); die Viertel ste
 
 Aufruf (aus dem Repository-Wurzelverzeichnis), danach python tools/models/checksums.py:
     python tools/blender-start.py tools/models/gorms_halle/loch_bauen.py
+Mit "-- --png" kommen die Atlanten der hohen Treppe auch als .png nach assets/models/; erst wenn die Namen in
+EnvironmentPaletteTests.StairsModels stehen (dort muss jede .png des Ordners in einer Gruppe sein).
 """
 import json
 import math
@@ -305,7 +307,8 @@ def baue_treppen(arbeit):
     for variant in "abcd":
         name = f"stairs_spiral_hoch_{variant}"
         stairs.build(variant, werkstein, messing, eisen, name)
-        shutil.copyfile(os.path.join(arbeit, name + ".glb"), os.path.join(MODELLE, name + ".glb"))
+        for endung in (".glb", ".png") if "--png" in sys.argv else (".glb",):
+            shutil.copyfile(os.path.join(arbeit, name + endung), os.path.join(MODELLE, name + endung))
         print("DREIECKE", name, sum(dreiecke(o) for o in bpy.data.objects if o.type == "MESH"))
 
 
