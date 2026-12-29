@@ -79,6 +79,22 @@ public class FurnishedTests
         Assert.Null(finding);
     }
 
+    // Issue #1728: whether the rectangle round a whole stack is in the way is asked with the full radius of the walker. With
+    // half of it both never arrive in this hall of seed 14635. (The skeleton does not arrive there anyway: issue #1777.)
+    [Theory]
+    [InlineData("ghoul")]
+    [InlineData("warden")]
+    public void AWalkerAsWideAsItIsComesPastTheStacksOfThisHall(string name)
+    {
+        const string Hall =
+            "##########\n#P..p....#\n#...k...t#\n#...s....#\n#t...ks..#\n#...k....#\n#...ss...#\n#...u..E.#\n#k.b.....#\n##########";
+
+        var had = new FurnishedMode().Check(14635, Hall, Kind(name), new Report(), out var finding);
+
+        Assert.True(had);
+        Assert.Null(finding);
+    }
+
     [Fact]
     public void AnEnemyThatNeverArrives_IsReportedWithSeedHallAndReplay()
     {
