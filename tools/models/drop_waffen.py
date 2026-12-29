@@ -16,7 +16,7 @@ bleibt aber als Variante waehlbar (whip_drop_a).
     faellt auf den Boden. Das Geflecht ist je Texel gemalt; dafuer braucht sie 128 x 128.
   - Jagdaxt: Aufbau und Masse der angenommenen Jagdaxt A (Issue #1448), fuer 5 m kraeftiger. 64 x 64.
   - Keule: 64 x 64.
-  - Farben: Keule und Peitsche nur aus der Waffenpalette (Issue #1379), die Axt noch aus der Hauptpalette.
+  - Farben: nur aus der Waffenpalette (Keule und Peitsche Issue #1379, die Axt Issue #1742).
 
 Achsen der Datei wie alle Waffendateien: Laenge +z, y oben, Breitseite nach +-x. Das Spiel legt sie mit der Spitze nach
 rechts und hebt sie um 35 Grad an (WeaponLoot.Frames); die Peitsche ist so gebaut, dass ihre Schnur dann waagerecht liegt.
@@ -43,12 +43,13 @@ import textur_bausteine as TB  # noqa: E402
 from psx import V, G, Part, rects_from_pixels, save_image, export_material, export_glb, to_game  # noqa: E402
 
 TILT = math.radians(35.0)                                # WeaponPicture.TiltDegrees
-PAL = TB.palette_laden(os.path.join(ROOT, "assets", "palette", "hauptpalette.json"))
-EISEN, HOLZ = np.array(PAL["Eisen"], float), np.array(PAL["Holz"], float)
-# Waffenpalette (Art Bible, Farben, Regel 10). Keule und Peitsche tragen seit #1379 nur sie; die Axt folgt mit ihrem Handmodell.
+# Waffenpalette (Art Bible, Farben, Regel 10): Keule und Peitsche seit #1379, die Axt seit #1742.
 WAF = {name: np.array(farben, float) for name, farben in TB.palette_laden(os.path.join(ROOT, "assets", "palette", "waffenpalette.json")).items()}
 # Fuer die Peitsche so gereiht, dass jede Stufe die Rolle ihrer Vorgaengerin aus der Hauptpalette (Holz, Eisen) behaelt.
 LEDER, SILBER = WAF["Waffe Holz"][[0, 1, 3, 4, 5, 6]], WAF["Waffe Silber"][[0, 0, 1, 2, 3, 4, 5, 6]]
+# Axt: dieselben beiden Reihen wie das Handmodell (hunters_axe.py): Kopf Stahl, Schneide (Stufen 6 und 7) Klingensilber.
+EISEN = np.array([WAF["Waffe Schwarz"][0], *WAF["Waffe Stahl"][[0, 1, 3, 4, 5]], *WAF["Klingensilber"][[4, 7]]])
+HOLZ = WAF["Waffe Holz"][[0, 1, 3, 6, 6, 6]]
 
 
 # --- Schnur fallen lassen -------------------------------------------------------------------------------------------

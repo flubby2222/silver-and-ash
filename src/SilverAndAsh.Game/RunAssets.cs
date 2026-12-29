@@ -86,8 +86,8 @@ internal sealed class RunAssets : IDisposable
             // The teleporters, dormant, active or in use (issues #480, #1575); without their models placeholder boxes.
             Teleporters = Own(TeleporterView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
 
-            // The crossbow skeleton (issue #497) - for now only as the showroom's figure; without its models placeholder boxes.
-            CrossbowSkeleton = Own(CrossbowSkeletonViews.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
+            // The crossbow skeleton (issues #497, #334): the showroom's figures and the enemies of the level; without its models placeholder boxes.
+            CrossbowSkeleton = Own(CrossbowSkeletonViews.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log, levelShader));
 
             // The crypt warden (issues #530, #335): the showroom's figures and the enemies of the level.
             CryptWarden = Own(CryptWardenViews.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log, levelShader));
@@ -107,6 +107,9 @@ internal sealed class RunAssets : IDisposable
             // The wall pieces with real depth (issue #1543); without their models the walls stay plain.
             WallTiles = Own(WallTileView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
 
+            // The models and flames of the rooms with fixed fittings (issue #1585): Gorm's hall. Each one is read when a level needs it.
+            RoomFittings = Own(new RoomFittingsView(Path.Combine(AppContext.BaseDirectory, "assets", "models"), levelShader.Shader, log));
+
             // The portcullises (issues #540, #558): in the doors of the arenas, and in the showroom falling and lifting in a loop.
             Portcullises = Own(PortcullisView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
 
@@ -115,6 +118,9 @@ internal sealed class RunAssets : IDisposable
 
             // The free-standing columns and their stages of breaking (issue #601); a stage without its model keeps the stand-in.
             Columns = Own(ColumnView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
+
+            // The props of the rooms, whole and broken (issue #1443); without a model a plain box.
+            Props = Own(PropView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
 
             // Pistol and silver blade with their hands (issue #249); a weapon without its two files keeps the boxes.
             var weaponModels = Own(WeaponModels.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
@@ -190,7 +196,11 @@ internal sealed class RunAssets : IDisposable
 
     public WallTileView WallTiles { get; }
 
+    public RoomFittingsView RoomFittings { get; }
+
     public ColumnView Columns { get; }
+
+    public PropView Props { get; }
 
     public ShockwaveView Shockwave { get; }
 

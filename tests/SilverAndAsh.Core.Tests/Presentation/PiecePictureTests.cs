@@ -51,10 +51,18 @@ public class PiecePictureTests
 
         var picture = Hud.Arrange(readout, null, new HudCanvas(854, 480), pieces: loaded);
 
-        Assert.Equal([PicturePiece.IronFlask, PicturePiece.Coin], picture.Pieces.Select(piece => piece.Piece));
-        Assert.DoesNotContain(picture.Parts, part => part.Name is "icon_flask" or "icon_coin");
-        Assert.Contains(picture.Parts, part => part.Name == "icon_leech");
+        // The carried items left the HUD for the inventory (issues #993, #1463): of the loaded pieces the HUD shows the coin.
+        Assert.Equal([PicturePiece.Coin], picture.Pieces.Select(piece => piece.Piece));
+        Assert.DoesNotContain(picture.Parts, part => part.Name is "icon_flask" or "icon_coin" or "icon_leech");
         Assert.Contains(picture.Parts, part => part.Name == "icon_key");
         Assert.All(picture.Pieces, piece => Assert.Equal(piece.Area.Width * 3, piece.Area.Height * 4));
+
+        // There each of them has a niche of its own and is drawn as its model; its flat sign only where the model is missing.
+        var rows = InventoryItems.Rows(readout.Items, world.Balance.Items);
+        Assert.Equal(
+            new[] { PicturePiece.IronFlask, PicturePiece.Leech }.Order(), rows.Select(row => PiecePictures.PieceOf(row.Kind)).Order());
+        var window = File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/Rendering/InventoryWindow.cs"));
+        Assert.Contains(".Select(pair => new HudPlacedPiece(PiecePictures.PieceOf(pair.Second!.Value.Kind), ItemPicture(pair.First)))", window);
+        Assert.Contains("if (MenuArt.Hud?.DrawPieceTile(PiecePictures.PieceOf(item.Kind), ItemPicture(niche)) == false)", window);
     }
 }

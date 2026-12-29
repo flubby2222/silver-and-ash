@@ -63,6 +63,21 @@ public sealed class RoomLightGrid
         return grid;
     }
 
+    /// <summary>
+    /// True if the grid of <paramref name="built"/> is the grid of <paramref name="now"/> too: the same lights and the same
+    /// cells. A prop that breaks, falls or lands makes a new level, often in the middle of a fight, but changes neither
+    /// (unless it shines), so nothing has to be made anew.
+    /// </summary>
+    public static bool HoldsFor(Level built, Level now)
+    {
+        ArgumentNullException.ThrowIfNull(built);
+        ArgumentNullException.ThrowIfNull(now);
+        return built.Width == now.Width
+            && built.Depth == now.Depth
+            && (ReferenceEquals(built.Lights(), now.Lights()) || built.Lights().SequenceEqual(now.Lights()))
+            && !built.CellsThatDiffer(now).Any();
+    }
+
     // Per cell the lights whose reach (with the wander of a flame) touches the cell.
     private static List<int>[] Reaching(Level level)
     {

@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+
 namespace SilverAndAsh.Core;
 
 /// <summary>
@@ -42,7 +44,7 @@ public sealed record Balance
 
     /// <summary>
     /// The whip (Epic, decision record 0008, issue #202): reaches more than twice as far as the blade in a narrow cone,
-    /// medium damage, and every hit pulls a ghoul or bat in until it stands <see cref="MeleeBalance.PullTo"/> in front
+    /// medium damage - less up close, more at the end of its reach (issue #1044) - and every hit pulls a ghoul or bat in until it stands <see cref="MeleeBalance.PullTo"/> in front
     /// of the one who swung it. Provisional values for the next balancing round.
     /// </summary>
     public MeleeBalance Whip { get; init; } = new()
@@ -51,7 +53,9 @@ public sealed record Balance
         Damage = 45,
         ChargeTime = 1f,
         Range = 6f,
-        Angle = 26f,
+        Angle = 30f,
+        NearDamage = 0.7f,
+        FarDamage = 1.25f,
         ConeStartBehind = 2f,
         KnockbackTime = 0.3f,
         PullTo = 1.5f,
@@ -154,6 +158,9 @@ public sealed record Balance
     /// <summary>The crypt warden: a slow, heavy enemy with a wide blow (issue #335).</summary>
     public CryptWardenBalance CryptWarden { get; init; } = new();
 
+    /// <summary>The crossbow skeleton: keeps its distance and shoots a slow bolt (issue #334).</summary>
+    public CrossbowSkeletonBalance CrossbowSkeleton { get; init; } = new();
+
     /// <summary>Gorm, the Chained: the troll, boss of level 0 (decision record 0007).</summary>
     public GormBalance Gorm { get; init; } = new();
 
@@ -199,6 +206,9 @@ public sealed record Balance
     /// <summary>Free-standing columns (issue #539): how much room they must leave to walls, doors and each other.</summary>
     public ColumnsBalance Columns { get; init; } = new();
 
+    /// <summary>Breaking props (issue #1443): how much they take, what they hold and how a crate falls.</summary>
+    public PropsBalance Props { get; init; } = new();
+
     /// <summary>Teleporters at special places (issue #436): how near a player must come.</summary>
     public TeleportersBalance Teleporters { get; init; } = new();
 
@@ -228,6 +238,9 @@ public sealed record Balance
 
     /// <summary>The counter: a stagger into an announced attack breaks it off and hurls the enemy back (issue #1087).</summary>
     public CounterBalance Counter { get; init; } = new();
+
+    /// <summary>The attacks of several enemies on one player: how far apart they land (issue #1403).</summary>
+    public AttackTurnsBalance AttackTurns { get; init; } = new();
 
     /// <summary>What the weight class of an enemy does to a push (issue #1087).</summary>
     public WeightBalance Weight { get; init; } = new();
@@ -378,6 +391,42 @@ public sealed record CounterBalance
     public float KnockbackTime { get; init; } = 0.25f;
 }
 
+/// <summary>
+/// The attacks of several enemies on one player (issue #1403), provisional until the playtest: they never land together,
+/// and an enemy the player cannot see attacks less often (<see cref="Gameplay.AttackTurns"/>). Gorm fights alone and takes
+/// no part.
+/// </summary>
+public sealed record AttackTurnsBalance
+{
+    /// <summary>
+    /// The least time between two attacks landing on one player, in seconds: 0.25 to react, about 0.1 for screen and mouse,
+    /// the rest for the step out of the way. 0 = they may land together.
+    /// </summary>
+    public float Gap { get; init; } = 0.45f;
+
+    /// <summary>
+    /// So many degrees to either side of where a player looks an enemy is seen. The picture shows 51 of them on a wide
+    /// screen; a ghoul up close still reaches into it from 60.
+    /// </summary>
+    public float ViewHalfAngle { get; init; } = 60f;
+
+    /// <summary>So many seconds longer an enemy the player does not see holds back before each attack; 0 = no longer than the others.</summary>
+    public float BehindDelay { get; init; } = 0.6f;
+
+    /// <summary>The share of its speed at which an enemy on the floor goes round the player while it waits; 0 = it stands.</summary>
+    public float WaitPace { get; init; } = 0.3f;
+
+    /// <summary>So many seconds at least it keeps to one side meanwhile before it turns round, so it does not swing to and fro in a crowd.</summary>
+    public float WaitSideTime { get; init; } = 2f;
+
+    /// <summary>
+    /// For so many seconds an enemy that waits keeps its place before the others, and the time it waited, after it lost its
+    /// reach. Without that a walking player is in reach of those on the floor for too short a time each time: the bats, which
+    /// reach the player from anywhere, take nearly every free time. 0 = it loses both at once.
+    /// </summary>
+    public float KeepPlaceTime { get; init; } = 1f;
+}
+
 /// <summary>What the weight class of an enemy (<see cref="Gameplay.WeightClass"/>) does to a push (issue #1087), provisional until the playtest.</summary>
 public sealed record WeightBalance
 {
@@ -438,17 +487,17 @@ public sealed record HitShakeStep
 }
 
 /// <summary>
-/// The shake of the big enemies, Gorm and the stronger ghoul, by a weapon hit (issue #1529, provisional until the playtest), for a
+/// The shake of Gorm and of the elites - the stronger ghoul, the crossbow skeleton (issue #334) - by a weapon hit (issue #1529, provisional until the playtest), for a
 /// light and a heavy hit (heavy: club, axe, a fully charged swing, the rifle). Only the picture uses it; position and hit
 /// bodies never move.
 /// </summary>
 public sealed record TrembleBalance
 {
     /// <summary>A light hit.</summary>
-    public TrembleStep Light { get; init; } = new() { Ticks = 14, Ghoul = 0.07f, Gorm = 0.09f };
+    public TrembleStep Light { get; init; } = new() { Ticks = 14, Ghoul = 0.07f, CrossbowSkeleton = 0.07f, Gorm = 0.09f };
 
     /// <summary>A heavy hit.</summary>
-    public TrembleStep Heavy { get; init; } = new() { Ticks = 22, Ghoul = 0.13f, Gorm = 0.17f };
+    public TrembleStep Heavy { get; init; } = new() { Ticks = 22, Ghoul = 0.13f, CrossbowSkeleton = 0.13f, Gorm = 0.17f };
 }
 
 /// <summary>How long and how far the big enemies shake for one class of hit (issue #1529).</summary>
@@ -459,6 +508,9 @@ public sealed record TrembleStep
 
     /// <summary>How far the stronger ghoul jumps to a side, in metres; 0 = it does not.</summary>
     public float Ghoul { get; init; }
+
+    /// <summary>The same for the crossbow skeleton.</summary>
+    public float CrossbowSkeleton { get; init; }
 
     /// <summary>The same for Gorm.</summary>
     public float Gorm { get; init; }
@@ -611,6 +663,9 @@ public sealed record ExperienceBalance
     /// <summary>Experience for killing a crypt warden.</summary>
     public int CryptWarden { get; init; } = 60;
 
+    /// <summary>Experience for killing a crossbow skeleton, an elite: between ghoul and crypt warden (issue #334; provisional).</summary>
+    public int CrossbowSkeleton { get; init; } = 45;
+
     /// <summary>
     /// Experience on top when one attack kills two enemies (issue #1015; 0.25 = +25 % on both). See
     /// <see cref="Gameplay.MultiKillRules"/>.
@@ -651,12 +706,12 @@ public sealed record ExperienceBalance
 
     /// <summary>Equal when all values and every threshold are equal (a list on its own would compare as the same list).</summary>
     public bool Equals(ExperienceBalance? other) =>
-        other is not null && Ghoul == other.Ghoul && Bat == other.Bat && CryptWarden == other.CryptWarden
+        other is not null && Ghoul == other.Ghoul && Bat == other.Bat && CryptWarden == other.CryptWarden && CrossbowSkeleton == other.CrossbowSkeleton
         && DoubleKillBonus == other.DoubleKillBonus && TripleKillBonus == other.TripleKillBonus && MultiKillBonus == other.MultiKillBonus
         && LevelCosts.SequenceEqual(other.LevelCosts);
 
     /// <inheritdoc/>
-    public override int GetHashCode() => HashCode.Combine(Ghoul, Bat, CryptWarden, DoubleKillBonus, TripleKillBonus, MultiKillBonus, LevelCosts.Count);
+    public override int GetHashCode() => HashCode.Combine(Ghoul, Bat, CryptWarden, CrossbowSkeleton, DoubleKillBonus, TripleKillBonus, MultiKillBonus, LevelCosts.Count);
 }
 
 /// <summary>One threshold of the level costs: from <paramref name="FromLevel"/> on, every level costs <paramref name="Cost"/> experience.</summary>
@@ -691,6 +746,12 @@ public sealed record BoonBalance
 
     /// <summary>Critical damage: this much more per choice (0.25 = +25 percentage points, issue #1551; provisional).</summary>
     public float CritDamage { get; init; } = 0.25f;
+
+    /// <summary>
+    /// Stagger: this much more chance per choice that a melee blow staggers, on top of its charge (0.03 = +3 percentage
+    /// points, issue #1595; provisional).
+    /// </summary>
+    public float Stagger { get; init; } = 0.03f;
 }
 
 /// <summary>How often killed enemies drop a consumable.</summary>
@@ -701,6 +762,9 @@ public sealed record DropsBalance
 
     /// <summary>Chance that a killed bat drops something: 0 = never, 1 = always.</summary>
     public float BatChance { get; init; } = 0.08f;
+
+    /// <summary>Chance that a killed crossbow skeleton drops something: 0 = never, 1 = always (issue #334; provisional). Consumables only: its key has a chance of its own (<see cref="KeysBalance.CrossbowSkeletonChance"/>), silver it never has.</summary>
+    public float CrossbowSkeletonChance { get; init; } = 0.25f;
 
     /// <summary>Least blood vials a killed crypt warden always drops (issues #1304 and #1518).</summary>
     public int CryptWardenVialsMin { get; init; } = 1;
@@ -760,6 +824,9 @@ public sealed record KeysBalance
 
     /// <summary>Chance that a killed crypt warden drops a key (issue #1304; provisional).</summary>
     public float CryptWardenChance { get; init; } = 0.6f;
+
+    /// <summary>Chance that a killed crossbow skeleton drops a key: an elite, so as the variant ghoul (issue #334; provisional).</summary>
+    public float CrossbowSkeletonChance { get; init; } = 0.2f;
 }
 
 /// <summary>
@@ -1047,6 +1114,21 @@ public sealed record DifficultyBalance
     /// </summary>
     public int CryptWardensPerLevelMax { get; init; } = 2;
 
+    /// <summary>What a crossbow skeleton costs (issue #334; provisional).</summary>
+    public int CrossbowSkeletonCost { get; init; } = 4;
+
+    /// <summary>
+    /// From where on crossbow skeletons appear: 0 = from the combat room nearest to the start, 1 = only in the farthest,
+    /// 0.4 = from the middle rooms on (issue #334; provisional).
+    /// </summary>
+    public float CrossbowSkeletonFromShare { get; init; } = 0.4f;
+
+    /// <summary>Weight of crossbow skeletons in the rooms where they appear (0 = none; provisional).</summary>
+    public float CrossbowSkeletonWeight { get; init; } = 0.18f;
+
+    /// <summary>Most crossbow skeletons in one room: bolts from more sides than this are hard to read (provisional).</summary>
+    public int MaxCrossbowSkeletonsPerRoom { get; init; } = 1;
+
     /// <summary>Weight of ghouls near the start (the weights of all kinds count in proportion).</summary>
     public float GhoulWeightNear { get; init; } = 0.85f;
 
@@ -1132,6 +1214,94 @@ public sealed record WellBalance
 
     /// <summary>Volume of that water right at the well, 0 to 1 (the file itself is quiet: peak -18 dBFS).</summary>
     public float WaterVolume { get; init; } = 0.631f;
+}
+
+/// <summary>
+/// Breaking props (issue #1443): wood, clay and pumpkins break under the players' weapons and dashes, never under an enemy's;
+/// stone and iron not at all.
+/// </summary>
+public sealed record PropsBalance
+{
+    /// <summary>Hits until a prop breaks, kind by kind.</summary>
+    public PropHitsBalance HitsToBreak { get; init; } = new();
+
+    /// <summary>How many hits a player's dash into a prop counts as (issue #1737); 0 = a dash harms nothing.</summary>
+    public int DashDamage { get; init; } = 1;
+
+    /// <summary>How often a broken prop had silver inside (0 to 1) - rarely. Provisional.</summary>
+    public float SilverChance { get; init; } = 0.1f;
+
+    /// <summary>The least silver a prop with silver holds. Provisional.</summary>
+    public int SilverMin { get; init; } = 1;
+
+    /// <summary>The most silver a prop holds. Provisional.</summary>
+    public int SilverMax { get; init; } = 3;
+
+    /// <summary>Seconds from breaking a supporting prop until what stood on it starts to fall (the accepted motion).</summary>
+    public float FallDelay { get; init; } = 0.07f;
+
+    /// <summary>Seconds a falling prop is in the air (the accepted motion): then it stands again.</summary>
+    public float FallTime { get; init; } = 0.52f;
+
+    /// <summary>Metres a falling prop flies to the side of the blow, as far as there is room. Provisional.</summary>
+    public float FallDistance { get; init; } = 0.8f;
+
+    /// <summary>
+    /// How often a place for a small prop (bucket, urn, pumpkin) is taken in a run (0 to 1); the large ones stand in every
+    /// run. Provisional.
+    /// </summary>
+    public float SmallChance { get; init; } = 0.6f;
+}
+
+/// <summary>Hits until a prop breaks (issue #1443), one value for every kind that breaks.</summary>
+public sealed record PropHitsBalance
+{
+    // One line for every kind of World.PropLibrary that breaks.
+    private static readonly FrozenDictionary<string, Func<PropHitsBalance, int>> ByKind = new Dictionary<string, Func<PropHitsBalance, int>>
+    {
+        [World.PropLibrary.Barrel.Name] = hits => hits.Barrel,
+        [World.PropLibrary.Pumpkin.Name] = hits => hits.Pumpkin,
+        [World.PropLibrary.LargeCrate.Name] = hits => hits.LargeCrate,
+        [World.PropLibrary.MediumCrate.Name] = hits => hits.MediumCrate,
+        [World.PropLibrary.SmallCrate.Name] = hits => hits.SmallCrate,
+        [World.PropLibrary.Table.Name] = hits => hits.Table,
+        [World.PropLibrary.Chair.Name] = hits => hits.Chair,
+        [World.PropLibrary.Bucket.Name] = hits => hits.Bucket,
+        [World.PropLibrary.Urn.Name] = hits => hits.Urn,
+    }.ToFrozenDictionary();
+
+    public int Barrel { get; init; } = 1;
+
+    public int Pumpkin { get; init; } = 1;
+
+    public int LargeCrate { get; init; } = 1;
+
+    public int MediumCrate { get; init; } = 1;
+
+    public int SmallCrate { get; init; } = 1;
+
+    /// <summary>The table shows its damage after the first and the second hit.</summary>
+    public int Table { get; init; } = 3;
+
+    public int Chair { get; init; } = 1;
+
+    public int Bucket { get; init; } = 1;
+
+    public int Urn { get; init; } = 1;
+
+    /// <summary>True if <paramref name="kind"/> has a value of its own.</summary>
+    public bool Has(World.PropKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(kind);
+        return ByKind.ContainsKey(kind.Name);
+    }
+
+    /// <summary>The hits a prop of <paramref name="kind"/> takes; one of a kind without a value of its own takes one.</summary>
+    public int Of(World.PropKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(kind);
+        return ByKind.TryGetValue(kind.Name, out var hits) ? hits(this) : 1;
+    }
 }
 
 /// <summary>
@@ -1451,6 +1621,17 @@ public sealed record MeleeBalance
 
     /// <summary>Damage per hit.</summary>
     public int Damage { get; init; } = 40;
+
+    /// <summary>
+    /// What a hit on a target right in front does of <see cref="Damage"/> (issue #1044) ...
+    /// </summary>
+    public float NearDamage { get; init; } = 1f;
+
+    /// <summary>
+    /// ... and one on a target at the end of <see cref="Range"/> (in between: linear, see
+    /// <see cref="Gameplay.MeleeStrike.DistanceFactor"/>). Both 1 = the distance makes no difference.
+    /// </summary>
+    public float FarDamage { get; init; } = 1f;
 
     /// <summary>Seconds of holding the button until the blade is fully charged.</summary>
     public float ChargeTime { get; init; } = 1f;
@@ -1877,6 +2058,67 @@ public sealed record CryptWardenBalance
 
     /// <summary>Seconds from one ring to the next while another enemy in the ring is hurt - it comes more often then.</summary>
     public float RingIntervalHurtAllies { get; init; } = 5f;
+}
+
+/// <summary>
+/// Balancing values of the crossbow skeleton (issue #334): it backs away from a player who comes near, spans its crossbow
+/// for a fixed time and shoots a slow bolt. All values provisional.
+/// </summary>
+public sealed record CrossbowSkeletonBalance
+{
+    /// <summary>Health: an elite's, twice a ghoul's (issue #334, verdict of 2026-12-25; before: 70).</summary>
+    public int MaxHealth { get; init; } = 200;
+
+    /// <summary>Seconds the bones lie on the ground before they disappear.</summary>
+    public float CorpseTime { get; init; } = 2.5f;
+
+    /// <summary>It notices a player it can see who is closer than this, in metres.</summary>
+    public float SightRange { get; init; } = 16f;
+
+    /// <summary>Walking speed in m/s, when the player it goes after is too far away or out of sight.</summary>
+    public float WalkSpeed { get; init; } = 2f;
+
+    /// <summary>Running speed in m/s while it backs away - well below a player's, so it is always caught.</summary>
+    public float EvadeSpeed { get; init; } = 3.6f;
+
+    /// <summary>A player it sees who is closer than this (centre to centre, flat, metres) makes it back away.</summary>
+    public float EvadeRange { get; init; } = 5f;
+
+    /// <summary>It backs away until every player it sees is at least this far off, in metres. Until then it neither spans nor shoots.</summary>
+    public float EvadeEndRange { get; init; } = 7f;
+
+    /// <summary>Farther away than this (metres) it walks up to the player it goes after ...</summary>
+    public float ApproachRange { get; init; } = 12f;
+
+    /// <summary>... until it is this close, in metres.</summary>
+    public float StandRange { get; init; } = 9f;
+
+    /// <summary>Seconds of spanning and taking aim before the shot - always this long, the warning.</summary>
+    public float WindUpTime { get; init; } = 1f;
+
+    /// <summary>Seconds of recoil and settling after the shot.</summary>
+    public float RecoverTime { get; init; } = 0.83f;
+
+    /// <summary>Seconds it waits after settling before it spans again.</summary>
+    public float PauseTime { get; init; } = 1.15f;
+
+    /// <summary>Speed of the bolt in m/s - slow enough to step aside.</summary>
+    public float BoltSpeed { get; init; } = 12f;
+
+    /// <summary>Damage of the bolt.</summary>
+    public int BoltDamage { get; init; } = 20;
+
+    /// <summary>Radius of the bolt in metres.</summary>
+    public float BoltRadius { get; init; } = 0.1f;
+
+    /// <summary>Seconds until a bolt that hit nothing disappears.</summary>
+    public float BoltLifeTime { get; init; } = 4f;
+
+    /// <summary>The way to the target is searched again at most this often, in seconds.</summary>
+    public float RepathTime { get; init; } = 0.5f;
+
+    /// <summary>How much of a blow's push it takes (issue #1023): the attack's knockback times this.</summary>
+    public float KnockbackFactor { get; init; } = 1f;
 }
 
 /// <summary>Balancing values of the vampire bat.</summary>

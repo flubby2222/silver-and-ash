@@ -21,6 +21,11 @@ $ListFiles = @(
     'docs/musterraum.md'
 )
 
+# The files whose approvals survive changed neighbouring lines (issue #1724): the list
+# files and two more pure lists. Those two are only compared this way, never merged by
+# the script. Exact paths, no pattern: every other file stays strict, *.md included.
+$OwnLineFiles = $ListFiles + @('docs/spieltest-liste.md', 'docs/design/abnahmen.md')
+
 # The commit main is compared against. A full ref name, so that a local branch or tag
 # called "origin/main" cannot take its place.
 $MainRef = 'refs/remotes/origin/main'
@@ -127,11 +132,12 @@ function Get-ChangedPaths {
 }
 
 function Test-ListFile {
-    # True only for an exact, case-sensitive match with $ListFiles that is a plain file
+    # True only for an exact, case-sensitive match with $Names that is a plain file
     # (or missing) on both sides - a symlink or submodule under a list name is strict.
-    param([string]$Path, [string]$OldMode = '100644', [string]$NewMode = '100644')
+    param([string]$Path, [string]$OldMode = '100644', [string]$NewMode = '100644', [string[]]$Names = $ListFiles)
     $plain = @('100644', '000000')
-    return (@($ListFiles | Where-Object { $_ -ceq $Path }).Count -eq 1) -and ($plain -contains $OldMode) -and ($plain -contains $NewMode)
+    $named = @($Names | Where-Object { $_ -ceq $Path }).Count -eq 1
+    return $named -and ($plain -contains $OldMode) -and ($plain -contains $NewMode)
 }
 
 function ConvertTo-LiteralPathspec([string]$Path) {
@@ -200,6 +206,8 @@ function Get-PullRequestPatchId {
     lines right around the pull request's changes (three lines of context).
     Exception: in the list files ($ListFiles, exact paths) only the added and removed
     lines count, each with the headings it stands under (ConvertTo-ListChangeLines).
+    -OwnLineFiles changes which files are compared that way: $OwnLineFiles to carry
+    approvals, none (@()) to ask whether anything next to a change differs.
     $Repository may be any folder inside the repository; the result is the same.
     Returns an empty string for an empty diff or on any error; callers treat that as
     "not comparable".
@@ -207,7 +215,8 @@ function Get-PullRequestPatchId {
     param(
         [Parameter(Mandatory)] [string]$Base,
         [Parameter(Mandatory)] [string]$Head,
-        [string]$Repository = '.'
+        [string]$Repository = '.',
+        [string[]]$OwnLineFiles = $ListFiles
     )
 
     $root = Get-RepositoryRoot $Repository
@@ -227,8 +236,8 @@ function Get-PullRequestPatchId {
         if ($changed.Count -eq 0) { return '' }
         if ($changed.Count -gt 300) { return '' }   # command line would get too long: not comparable
 
-        $lists = @($changed | Where-Object { Test-ListFile $_.Path $_.OldMode $_.NewMode } | ForEach-Object { $_.Path })
-        $others = @($changed | Where-Object { -not (Test-ListFile $_.Path $_.OldMode $_.NewMode) } | ForEach-Object { $_.Path })
+        $lists = @($changed | Where-Object { Test-ListFile $_.Path $_.OldMode $_.NewMode $OwnLineFiles } | ForEach-Object { $_.Path })
+        $others = @($changed | Where-Object { -not (Test-ListFile $_.Path $_.OldMode $_.NewMode $OwnLineFiles) } | ForEach-Object { $_.Path })
 
         $other = ''
         if ($others.Count -gt 0) {

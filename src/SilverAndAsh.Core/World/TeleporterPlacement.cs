@@ -16,7 +16,8 @@ namespace SilverAndAsh.Core.World;
 /// The midway teleporter stands in the combat or treasure room whose shorter walking way to one of the other two
 /// teleporters is longest (issue #979; on a tie the longer sum of both ways, then the lower room number). The way is
 /// counted in cells walked (straight, not diagonal) to the middle of the room, with every locked door and cracked wall
-/// shut, so no key or secret is needed. In the room it takes the free cell nearest to the middle and looks towards the
+/// shut, so no key or secret is needed. In the room it takes the free cell nearest to the middle - not beside a prop, if
+/// there is another: the way between it and the mirrors would be too narrow (issue #1443) - and looks towards the
 /// entrance of the room (issue #1575).
 /// </para>
 /// <para>
@@ -26,8 +27,8 @@ namespace SilverAndAsh.Core.World;
 /// allowed cell nearest to the boss door, as before.
 /// </para>
 /// <para>
-/// A teleporter stands on a floor cell of its room, never on a chest place, never on the player's start and at least
-/// two cells from every door of the room (and from the start) - so nobody unlocks it by walking through a doorway. The
+/// A teleporter stands on a floor cell of its room, never on a chest place or a place of a prop (issue #1443), never on
+/// the player's start and at least two cells from every door of the room (and from the start) - so nobody unlocks it by walking through a doorway. The
 /// one exception is a start teleporter whose corner is taken: it may then stand beside its door (two metres off the way
 /// through, farther than the teleporter reaches). If a room is too small for the rule, it is dropped and the nearest
 /// floor cell is taken.
@@ -95,7 +96,8 @@ public static class TeleporterPlacement
             var cells = Allowed(generated, room).Where(cell => !IsAtWellOrChest(generated, cell)).ToList();
             if (cells.Count > 0)
             {
-                var (x, z) = Nearest(cells, middle);
+                var clear = cells.Where(cell => !IsBesideProp(room, cell)).ToList();
+                var (x, z) = Nearest(clear.Count > 0 ? clear : cells, middle);
                 var facing = TowardsEntrance(generated, fromPlayer, room.Index, (x, z));
                 return generated with { Teleporters = [.. plans, new TeleporterPlan(x, z, room.Index, TeleporterSite.Midway) { Facing = facing }] };
             }
@@ -189,10 +191,12 @@ public static class TeleporterPlacement
         return door.RoomA == room ? (x, z) : (-x, -z);
     }
 
-    // Free for the start teleporter: floor of the room, no chest, clear of the start and of every door but the exit.
+    // Free for the start teleporter: floor of the room, no chest, no place of a prop, clear of the start and of every door
+    // but the exit.
     private static bool IsFreeBesideExit(GeneratedLevel generated, PlacedRoom room, LevelDoor exit, (int X, int Z) cell) =>
         room.FloorCells.Contains(cell)
         && !(room.ChestSlots ?? []).Contains(cell)
+        && !room.HasPropPlace(cell)
         && Steps(cell, (generated.Level.PlayerStartX, generated.Level.PlayerStartZ)) >= 2
         && generated.Doors
             .Where(door => door.Joins(room.Index) && door != exit)
@@ -203,6 +207,10 @@ public static class TeleporterPlacement
     private static bool IsAtWellOrChest(GeneratedLevel generated, (int X, int Z) cell) =>
         (generated.Well is { } well && Steps(cell, (well.X, well.Z)) <= 1)
         || (generated.Chests ?? []).Any(chest => Math.Abs(cell.X - chest.X) + Math.Abs(cell.Z - chest.Z) <= 1);
+
+    // On one of the four neighbours of a place of a prop.
+    private static bool IsBesideProp(PlacedRoom room, (int X, int Z) cell) =>
+        (room.PropSlots ?? []).Any(slot => Math.Abs(cell.X - slot.X) + Math.Abs(cell.Z - slot.Z) == 1);
 
     /// <summary>The room on the near side of the boss door and the door's cell - or null without a boss room.</summary>
     private static (PlacedRoom Room, (int X, int Z) Door)? BossGate(GeneratedLevel generated)
@@ -262,7 +270,7 @@ public static class TeleporterPlacement
             .ToList();
         var chestPlaces = (room.ChestSlots ?? []).ToHashSet();
         return room.FloorCells
-            .Where(cell => !chestPlaces.Contains(cell) && keepAway.All(other => Steps(cell, other) >= 2))
+            .Where(cell => !chestPlaces.Contains(cell) && !room.HasPropPlace(cell) && keepAway.All(other => Steps(cell, other) >= 2))
             .ToList();
     }
 

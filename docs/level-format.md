@@ -33,13 +33,22 @@ Großbuchstaben sind Figuren, **Kleinbuchstaben sind Props** (Issue #1007). Die 
 | `e` | Eimer | rund, Ø 0,36 m, 0,45 m | frei | ja |
 | `u` | Urne | rund, Ø 0,4 m, 0,65 m | Ecke | ja |
 | `k` | Kerzenständer | rund, Ø 0,48 m, 1,06 m | Ecke | nein |
+| `w` | Wand mit Ketten | 2 × 0,2 m, 2,87 m | Wand | nein |
+| `f` | Kerkerkette mit Kugel (Trefferkörper nur die Kugel) | rund, Ø 0,31 m, 0,31 m | frei | nein |
+| `r` | Strohbett (Trefferkörper ohne Saum der Decke) | 1,96 × 1,02 m, 0,54 m | Wand | noch nicht (#1533) |
+| `i` | Eisenkäfig | rund, Ø 1,08 m, 2,48 m | frei | nein |
+| `h` | Hängekette mit Haken | rund, Ø 0,17 m, 2,15 m | hängt von der Decke | nein |
+| `g` | Gittertür, fest verschlossen (Trefferkörper von Wand zu Wand, das Türblatt ist 1,84 m breit) | 2 × 0,3 m, 3,2 m | quer im Durchgang | nein |
 
-- **Wand:** Der Prop dreht den Rücken zur ersten Wand neben seiner Zelle (Reihenfolge Norden, Westen, Süden, Osten; Norden ist die Zeile darüber) und steht direkt davor. **Ecke:** Er rückt zusätzlich an die zweite Wand. **Frei:** Er steht in der Mitte. Ohne Wand steht jeder Prop in der Mitte; in einem Gang von einer Zelle Breite rückt auch ein freier an die Wand, damit man vorbeikommt.
+- **Wand:** Der Prop dreht den Rücken zur ersten Wand neben seiner Zelle (Reihenfolge Norden, Westen, Süden, Osten; Norden ist die Zeile darüber) und steht direkt davor. **Ecke:** Er rückt zusätzlich an die zweite Wand. **Frei:** Er steht in der Mitte. Ohne Wand steht jeder Prop in der Mitte; in einem Gang von einer Zelle Breite rückt auch ein freier an die Wand, damit man vorbeikommt. **Quer im Durchgang:** Er steht in der Mitte und hat die Wände des Durchgangs links und rechts. **Hängend:** Er hängt in der Mitte der Zelle von der Decke und fällt nie.
 - **Trefferkörper:** ein stehender Zylinder oder Quader je Prop, etwas gröber als das Modell. Er hält Körper, Schüsse und Sicht auf; beim Tisch bleibt frei, was auf der Platte liegt. Über niedrige Props schießt man hinweg und springt darauf.
-- **Gegner** gehen um Props herum. Damit das geht, muss neben einem Prop ein Weg von mindestens 1,2 m Breite bleiben (im Bossraum 2 m, Gorm ist breiter). Eine Reihe von Props quer durch einen Gang schließt ihn, und die Gegner bleiben davor stehen. Zwei Plätze sind deshalb auch für einen einzelnen Prop heikel, und dort gehört keiner hin: die Mitte einer **T-Kreuzung** aus Gängen von einer Zelle Breite (dort gelten keine zwei gegenüberliegenden Wände, ein freier Prop bleibt also in der Mitte stehen) und die **Zelle direkt vor einem Durchgang**. Ein Gegner, der geradeaus vorbei will, kann davor stehen bleiben. Bei Gorm kommt ein dritter dazu: ein Prop in der **letzten freien Zelle zwischen anderen Props und einer Wand**, selbst wenn er daneben noch durchpasst.
+- **Gitter** (`i`, `g`) sind ein einziger Trefferkörper, Stäbe und Lücken zusammen: Man sieht hindurch, aber kein Schuss und kein Hieb kommt durch, auch keiner eines Gegners. Durch die **Hängekette** und die **Kugel der Kerkerkette** (`f`) laufen und schlagen Spieler und Gegner hindurch, nur Schüsse und Würfe enden an ihnen.
+- **Die Gittertür lässt sich nicht öffnen.** Sie darf nie der einzige Weg sein; ein Gegner dahinter bleibt am Gitter stehen. Über ihr bleiben bis zur Decke eines normalen Durchgangs (3,5 m) 30 cm offen, wie man es am Modell sieht: Ein steil nach oben geworfenes Messer kommt dort hindurch.
+- **Nicht in Gänge oder Knicke von einer Zelle Breite** gehören Strohbett, Eisenkäfig und Gittertür: Ein Gruftwächter (1 m breit) kommt dort nicht an ihnen vorbei.
+- **Gegner** gehen um Props herum. Damit das geht, muss neben einem Prop ein Weg von mindestens 1,2 m Breite bleiben (im Bossraum 2 m, Gorm ist breiter). Eine Reihe von Props quer durch einen Gang schließt ihn, und die Gegner bleiben davor stehen. Zwei Plätze sind deshalb auch für einen einzelnen Prop heikel, und dort gehört keiner hin: die Mitte einer **T-Kreuzung** aus Gängen von einer Zelle Breite (dort gelten keine zwei gegenüberliegenden Wände, ein freier Prop bleibt also in der Mitte stehen) und die **Zelle direkt vor einem Durchgang**. Ein Gegner, der geradeaus vorbei will, kann davor stehen bleiben. Liegt der nächste Wegpunkt in einem Prop oder führt der Weg dorthin durch einen, etwa in der letzten freien Zelle zwischen anderen Props und einer Wand, sucht ein Gegner am Boden auf einem Raster von 10 cm einen Weg, durch den sein Körper passt (Issue #1510, `FittedWay`, höchstens 10 m weit).
 - **Neuer Prop:** eine Zeile in [`PropLibrary.Kinds`](../src/SilverAndAsh.Core/World/PropLibrary.cs) (Modell, Trefferkörper, Ausrichtung, Material, was er aufhält) und eine in `PropLibrary.Sets` (Zeichen). Mehr Code braucht er nicht.
 - **Genauer gesetzt** (jeder Ort, Vierteldrehungen, jede Höhe) wird ein Prop im Code: `Level.WithProps([new Prop(kind, x, z, foot, turns)])`.
-- **Raum-Vorlagen** kennen diese Zeichen noch nicht, und die erzeugte Ebene stellt noch keine Props auf. Das Spiel zeichnet sie auch noch nicht: Bis die Modelle eingebaut sind (Issue #1443), ist ein Prop in einem Level unsichtbar.
+- **Raum-Vorlagen** nehmen dieselben Zeichen (Issue #1443), nur der Bossraum lehnt sie ab. Große Props stehen in jedem Lauf, kleine (`p`, `e`, `u`) mit der Häufigkeit `props.smallChance` aus `balance.json`. Kein Prop gehört an eine Tür, neben eine Truhe oder auf den Platz eines Teleporters: Im Startraum und in `treasure/vault.txt` steht deshalb keiner bzw. kein großes Stück mitten an der Wand (Tests `PropRoomPlacementTests`, `PropNeighbourTests`).
 
 ## Regeln
 
@@ -203,6 +212,45 @@ Beispiel (Gang mit Knick, `assets/rooms/corridor/bend.txt`):
 ```
 
 Im Code: [`RoomTemplateParser.cs`](../src/SilverAndAsh.Core/World/RoomTemplateParser.cs), [`RoomTemplate.cs`](../src/SilverAndAsh.Core/World/RoomTemplate.cs).
+
+### Feste Ausstattung eines Raums (Issue #1585)
+
+Neben einer Vorlage kann eine Datei gleichen Namens mit der Endung `.fittings` liegen, etwa `assets/rooms/boss/great-hall.fittings` neben `great-hall.txt`. Sie nennt, was in diesem Raum **immer an derselben Stelle** steht: Bodenmuster, Nischen, Wandstücke, Pfeiler, Löcher, Modelle, Flammen, Lichter und Schmutz. Räume ohne so eine Datei bleiben, wie sie waren.
+
+- **Eine Zeile je Stück:** erst das Wort, dann seine Werte, durch Leerzeichen getrennt. `#` beginnt einen Kommentar.
+- **Zellen** (Spalte, Zeile) zählen ab 0 von der nordwestlichen Ecke der Vorlage, die Außenwand mitgezählt. **Metermaße** (x, y, z) zählen von derselben Ecke; x nach Osten, z nach Süden, y nach oben ab Boden. Eine Zelle ist 2 m breit.
+- **Seite** ist `north`, `east`, `south` oder `west` und meint die Wand an dieser Seite der Zelle.
+
+| Wort | Werte | Bedeutung |
+|---|---|---|
+| `look` | Wand Boden Decke `[Zelle Zelle]` | Texturen des Raums (Buchstaben wie im Musterraum). Mit zwei Zellen, Nordwest und Südost, gilt die Zeile nur für dieses Rechteck und geht dort dem Look des Raums vor; die letzte passende Zeile zählt. Ohne `look`-Zeile würfelt der Raum seine Texturen wie jeder andere. Statt eines Buchstabens geht in einem Geheimraum auch `earth` (Issue #1416, Absatz „Erde“ unten). |
+| `gate` | Zelle Zelle | die Türfelder, um die herum der Plan gezeichnet ist |
+| `group`, `group gate` … `end` | | Stücke, die zusammengehören: Fällt eines weg, fallen alle weg. `group gate` rückt mit der wirklichen Tür mit. |
+| `body` | Modell `round` Radius unten oben, oder Modell `box` x0 z0 x1 z1 unten oben | macht jedes Modell dieses Namens fest, in Metern um seinen Ursprung |
+| `tile` | Stück Zelle Seite | ein Wandstück, das es sonst per Zufall gibt (`WallTileKind`) |
+| `niche` | Form Füllung Zelle Seite `[lit]` | eine Nische (`WallNicheForm`, `WallNicheFilling`); `lit` stellt ein Kerzenlicht davor |
+| `pillar` | x z Seite | ein Wandpfeiler, in Metern |
+| `hole` | Zelle Seite unten oben `[von bis]` | ein Loch in der Wand für ein eingesetztes Modell |
+| `model` | Modell x y z Grad | ein Modell aus `assets/models/`, das zum Stein gehört |
+| `masonry` | Modell x y z Grad | die Kante einer aufgebrochenen Mauer (Issue #1416): ein Modell je Wandmuster, `<Modell>_a` bis `<Modell>_d`. Gezeichnet wird das Muster der Wand, aus der es hinausblickt (`MasonryLook`); es wird nie gespiegelt, weil auch die Steine der Ebene es nie sind |
+| `prop` | Modell x y z Grad | dasselbe für Dinge, die jemand hingestellt hat |
+| `flame` | Modell x y z Grad | eine Flamme: leuchtet selbst und bewegt sich (`FlameMotion`) |
+| `light` | Art x y z | ein festes Licht (`RoomLightKind`) |
+| `moss`, `earth` | x y z Reichweite Stärke `[Gewicht]` | Moos und Erde rund um einen Punkt; das Gewicht sagt, wie viel ein Meter Höhe gegen einen Meter am Boden zählt (mehr: bleibt flach, weniger: klettert) |
+| `damp` | x y z Reichweite Stärke `[Gewicht]` | ein feuchter Fleck auf Boden oder Decke; er endet bei etwa vier Fünfteln der Reichweite |
+| `soot`, `water` | x y z Seite Länge Breite | Ruß- und Wasserspur an einer Wand |
+
+- **Drehen und spiegeln** macht der Generator mit der Vorlage zusammen; die Datei beschreibt nur die Lage, in der die Vorlage gezeichnet ist.
+- **Schichten** (`moss`, `earth`, `damp`, `soot`, `water`) liegen nur auf Stein: auf Boden, Wand, Decke, Säulen, Nischen und allem, was mit `model` gesetzt ist, nie auf `prop` und `flame` (`SurfaceLayerLook`, Issue #1545). **Eine Schicht liegt nur auf Flächen ihres eigenen Raums** und seiner Türen, auch wenn sie weiter reicht: nie im Raum hinter der Wand und nie in dessen Nischen. Je Zelle zählen höchstens 8 runde Flecken und 4 Streifen, die stärksten.
+- **Türen gehen vor:** Was in einer Tür, in ihrer Wand oder fest direkt vor ihr stünde, fällt mit seiner ganzen Gruppe weg. Bodenplatten und was ab 3,5 m Höhe hängt, bleiben.
+- **Fest** ist nur, was eine `body`-Zeile hat. Bis zur Stufenhöhe (0,4 m) steigt man darüber. Feste Ausstattung zerbricht nie.
+- **Höhe in Bossräumen** (Entscheidung zu #1758): In Räumen mit einem Boss gibt es keine Stelle mit 1,0 bis 1,8 m lichter Höhe, unter die ein Spieler passt. Dort bliebe er nach dem Ausweichen geduckt, und Gorms Kette und Haken gingen über ihn hinweg. Was höher hängt, lässt ihn stehen; was tiefer hängt oder am Boden steht, hält ihn draußen (geprüft in `RoomFittingsWaysTests`).
+- **Zufall:** Es wird nichts gewürfelt, alle anderen Räume bleiben bei gleichem Seed gleich. Im Raum selbst fallen die zufälligen Wandstücke weg.
+- **Bodenplatten** enden in den Fugen des Halbmeter-Rasters von Boden D und liegen nur auf Boden D; sonst passen die Fugen nicht. Liegt eine auf der anderen, trennen sie mindestens 3 mm, sonst flimmert es.
+- **Erde** (`look earth earth earth`, Issue #1416) gibt es nur in Geheimräumen; jede andere Raumart lehnt der Parser ab, gewürfelt wird sie nie. Ihre Kachel ist 8 m breit (512 × 512) und liegt im Raum statt im Raster der Ebene: Der Raum zeigt dasselbe Bild, egal wie er gedreht oder gespiegelt ist (`RoomPlan`, `EarthTexturing`). Gegenüberliegende Wände sind Spiegelbilder, so wie angenommen; die Vergleichsfassung läuft einmal rund um den Raum (`EarthLayout.Around`, Kacheln 6,4 m breit, nur in Fotoszenen). Die Türzelle bleibt Stein; darin stehen die Bruchkante der Mauer (`masonry`) und der gegrabene Gang (`model erde_stollen`), verdeckt, solange die rissige Wand steht. Ihr Ursprung liegt 16 cm im Raum: Was näher als 5 cm an einer Tür beginnt, gilt als Teil der weggebrochenen Wand und fällt weg. Schichten liegen nicht auf Erde. Beispiel: `assets/rooms/secret/nook.fittings`, mit `ceiling: 4`, weil der Holzverbau für 4 m gebaut ist.
+- **Fehler** nennen Datei und Zeile, z. B. `boss/great-hall.fittings, line 12: There is no model assets/models/barrel.glb.` Abgelehnt werden unbekannte Wörter, fehlende Modelle, Plätze außerhalb des Raums, ein Wandfeld mit zwei Stücken, eine Gruppe ohne `end` und eine Datei ohne Vorlage.
+
+Im Code: [`RoomFittingsParser.cs`](../src/SilverAndAsh.Core/World/RoomFittingsParser.cs) (lesen), [`RoomFittings.cs`](../src/SilverAndAsh.Core/World/RoomFittings.cs) (Daten), [`RoomFittingsPlacement.cs`](../src/SilverAndAsh.Core/World/RoomFittingsPlacement.cs) (ins Level setzen), [`RoomFittingsView.cs`](../src/SilverAndAsh.Game/Rendering/RoomFittingsView.cs) (zeichnen).
 
 ## Wie der Generator eine Ebene baut
 

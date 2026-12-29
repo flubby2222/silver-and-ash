@@ -142,6 +142,7 @@ public sealed partial class Player
         _pullTicksLeft = 0;
         _dashTicksLeft = 0;
         _dodgeTicksLeft = 0;
+        _isDown = false;
     }
 
     internal void ChangeLevel(Level level) => _level = level ?? throw new ArgumentNullException(nameof(level));
@@ -156,9 +157,9 @@ public sealed partial class Player
     public Crouch Crouch { get; }
 
     /// <summary>
-    /// Height of the body for collisions (ceiling now, enemies and projectiles later): smaller while dodging.
+    /// Height of the body for collisions (ceiling, steps, enemies and projectiles): smaller while <see cref="IsDucked"/>.
     /// </summary>
-    public float CollisionHeight => IsDodging ? BodySizes.Player.DodgeHeight : BodySizes.Player.Height;
+    public float CollisionHeight => IsDucked ? BodySizes.Player.DodgeHeight : BodySizes.Player.Height;
 
     /// <summary>
     /// Applies the look part of the input. Called once per drawn frame (not per tick),
@@ -336,6 +337,13 @@ public sealed partial class Player
     public float CritDamage =>
         _player.CritDamage + (_boons.CritDamage * BoonCount(Boon.CritDamage)) + ItemEffects.CritDamageBonus(_items, _balance.Items);
 
+    /// <summary>
+    /// How likely a melee blow of this player, charged to <paramref name="charge"/> (0 to 1), staggers an enemy it hits: the
+    /// charge itself (issue #1086) plus every chosen <see cref="Boon.Stagger"/>, added up, at most 1 (issue #1595). It has
+    /// no say in a counter. A value of the attacking player (online co-op, decision record 0003).
+    /// </summary>
+    public float StaggerChance(float charge) => MathF.Min(1f, charge + (_boons.Stagger * BoonCount(Boon.Stagger)));
+
     /// <summary>Level ups whose bonus has not been chosen yet. While above 0, the world waits.</summary>
     public int PendingBoons => _offers.Count;
 
@@ -371,7 +379,8 @@ public sealed partial class Player
                 break;
         }
 
-        // Damage, experience and critical damage work through their counts (the damage rule, AddExperience, CritDamage).
+        // Damage, experience, critical damage and stagger work through their counts (the damage rule, AddExperience,
+        // CritDamage, StaggerChance).
         events.Add(new BoonChosen(Id, boon));
         return true;
     }
@@ -599,6 +608,17 @@ public sealed partial class Player
     /// <summary>True during a dash: fast, no gravity, no jumping - flat, or in the looking direction with W.</summary>
     public bool IsDashing => _dashTicksLeft > 0;
 
+    /// <summary>What a dash does to the props in its way (issue #1737): the world's part of it. Null: they only stop it.</summary>
+    internal IDashStrikes? DashStrikes { get; init; }
+
+    /// <summary>The props the present (or latest) dash has hit, by <see cref="PropPiece.Id"/>: one dash hits each only once.</summary>
+    internal HashSet<int> PropsDashedInto { get; } = [];
+
+    /// <summary>The way of the present (or latest) dash over the ground, length 1; straight up or down it is where they look.</summary>
+    internal Vector3 DashHeading => _dashDirection with { Y = 0f } is var flat && flat.LengthSquared() > 1e-6f
+        ? Vector3.Normalize(flat)
+        : View.FlatForward;
+
     // Dash and dodge timing, from the balance (see the constructor).
     private readonly int _dashTicks;
     private readonly float _dashSpeed;
@@ -615,8 +635,17 @@ public sealed partial class Player
     /// </summary>
     public bool IsDodging => _dodgeTicksLeft > 0;
 
+    /// <summary>
+    /// True during a dodge and after it for as long as there is no room to stand up (issue #1758): under a low ceiling a
+    /// player stays down, walks, jumps and dodges on like that and stands up in the first tick with room for the head.
+    /// </summary>
+    public bool IsDucked => IsDodging || _isDown;
+
     private readonly int _dodgeTicks;
     private int _dodgeTicksLeft;
+
+    // Whether the body was still ducked at the end of the latest tick.
+    private bool _isDown;
     private Vector3 _dodgeDirection;
 
     // Shift is one button for two moves: dash in the air, dodge on the ground. Needs a fresh press.
@@ -693,7 +722,8 @@ public sealed partial class Player
         var (grounded, fallSpeed, airTicksBeforeLanding) = MoveThroughLevel();
         CountDownDashAndDodge(grounded);
 
-        Crouch.Tick(IsDodging);
+        StandUpWhereThereIsRoom();
+        Crouch.Tick(IsDucked);
         CountSteps(wasGrounded && grounded, pulled);
         TrackFallAndLanding(wasGrounded, grounded, fallSpeed, airTicksBeforeLanding);
 
@@ -952,15 +982,15 @@ public sealed partial class Player
         var boxes = _boxes().ToList();
         (Position, Velocity) = CharacterCollision.Move(
             _level, Position, Velocity, BodySizes.Player.Radius, Dt, CollisionHeight, bodies: _bodies().ToList(), boxes: boxes,
-            climbs: true);
+            climbs: true,
+            ram: IsDashing && DashStrikes is { } strikes ? (feet, velocity) => strikes.Aside(this, feet, velocity) : null);
 
         // Falling speed at the end of this tick - needed for the landing dip, because landing sets it to 0.
         var fallSpeed = -(Velocity.Y - _player.Gravity * Dt);
 
         var airTicksBeforeLanding = _ticksInAir;
         var gravity = IsDashing ? 0f : _player.Gravity;
-        (Position, Velocity, var grounded) = CharacterCollision.MoveVertically(
-            _level, Position, Velocity, BodySizes.Player.Radius, CollisionHeight, gravity, Dt, boxes);
+        (Position, Velocity, var grounded) = MoveUpOrDown(gravity, boxes);
         IsGrounded = grounded;
         _ticksInAir = grounded ? 0 : _ticksInAir + 1;
 
@@ -980,6 +1010,22 @@ public sealed partial class Player
         _ticksOnGround = grounded ? _ticksOnGround + 1 : 0;
 
         return (grounded, fallSpeed, airTicksBeforeLanding);
+    }
+
+    // Up or down as far as floor and ceiling allow. A dash that ends on a prop (or under one) hits it, and goes on as if it
+    // had never been there if that breaks it (issue #1737). Each time round one prop fewer stands, so it comes to an end.
+    private (Vector3 Position, Vector3 Velocity, bool IsGrounded) MoveUpOrDown(float gravity, IReadOnlyList<BoxBody> boxes)
+    {
+        while (true)
+        {
+            var moved = CharacterCollision.MoveVertically(
+                _level, Position, Velocity, BodySizes.Player.Radius, CollisionHeight, gravity, SimulationClock.SecondsPerTick, boxes);
+            var stopped = IsDashing && _dashDirection.Y != 0f && moved.Velocity.Y == 0f;
+            if (!stopped || DashStrikes?.UpOrDown(this, moved.Position) != true)
+            {
+                return moved;
+            }
+        }
     }
 
     // Whether the dash, going on over the ground, soon meets a step it can go up. Looking two ticks ahead finds the next
@@ -1041,6 +1087,14 @@ public sealed partial class Player
             }
         }
     }
+
+    /// <summary>
+    /// A dodge ducks; when it is over the body stands up again - but only where it fits (issue #1758). Standing up under a
+    /// low ceiling would put the head into the stone, and the next move would throw the body out of it, even into a wall.
+    /// </summary>
+    private void StandUpWhereThereIsRoom() =>
+        _isDown = IsDodging || (_isDown && !CharacterCollision.HasRoomToStandUp(
+            _level, Position, BodySizes.Player.Radius, BodySizes.Player.DodgeHeight, BodySizes.Player.Height));
 
     /// <summary>
     /// Keeps the highest point of a stay in the air; on landing reports the fall height, starts the landing dip,
@@ -1270,6 +1324,7 @@ public sealed partial class Player
         }
 
         _dashDirection = AirDashDirection(input);
+        PropsDashedInto.Clear();
         _dashTicksLeft = _dashTicks;
         _perfectJumpQueued = false;
         _ticksSinceJumpPressedInAir = Never;

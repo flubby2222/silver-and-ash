@@ -5,13 +5,17 @@ namespace SilverAndAsh.BotRun;
 /// <summary>The command line options of mode "furnished" (issue #1509).</summary>
 internal static class FurnishedOptions
 {
-    public const string Usage = "       furnished also: [--density 0..1] [--hall FILE] [--parallel N (default 1)]";
+    /// <summary>The longest walk <c>--walk</c> takes.</summary>
+    public const int MostWalkSeconds = 600;
+
+    public const string Usage = "       furnished also: [--density 0..1] [--hall FILE] [--walk SECONDS (the player walks about first)] [--parallel N (default 1)]";
 
     // A new option is a new line here: its name, and what takes its value (null, or the message why it cannot).
     private static readonly Dictionary<string, Func<FurnishedMode, string, string?>> ByName = new()
     {
         ["--density"] = Density,
         ["--hall"] = (furnished, value) => furnished.LoadHall(value),
+        ["--walk"] = Walk,
         ["--parallel"] = SideBySide,
     };
 
@@ -42,6 +46,17 @@ internal static class FurnishedOptions
         }
 
         furnished.Density = share;
+        return null;
+    }
+
+    private static string? Walk(FurnishedMode furnished, string value)
+    {
+        if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds) || seconds is < 1 or > MostWalkSeconds)
+        {
+            return $"--walk takes the seconds the player walks first, a whole number from 1 to {MostWalkSeconds}, not '{value}'.";
+        }
+
+        furnished.WalkSeconds = seconds;
         return null;
     }
 

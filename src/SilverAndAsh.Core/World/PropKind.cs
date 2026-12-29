@@ -19,6 +19,15 @@ public enum PropMaterial
 
     /// <summary>Stone.</summary>
     Stone,
+
+    /// <summary>Coffins or barrels piled up (issue #1535): wood that breaks deeper and longer than a single piece.</summary>
+    WoodPile,
+
+    /// <summary>Straw on a wooden frame: the straw bed (issue #1535).</summary>
+    Straw,
+
+    /// <summary>Iron chains (issue #1535): iron that sounds like stone when struck - the human's call.</summary>
+    Chain,
 }
 
 /// <summary>Where in its zone a prop belongs (docs/design/levelbaukasten.md).</summary>
@@ -32,6 +41,9 @@ public enum PropAlignment
 
     /// <summary>With its back to a wall and, if a second one meets it, right beside that too.</summary>
     Corner,
+
+    /// <summary>In the middle of a passage, across it: with the walls at its sides (a grille, issue #1475).</summary>
+    Passage,
 }
 
 /// <summary>
@@ -52,6 +64,15 @@ public readonly record struct PropBody(Vector2 HalfSize, float Height, bool IsRo
 }
 
 /// <summary>
+/// What shines on a prop (issue #1446). The light belongs to the piece: it stands where the piece stands and goes when the
+/// piece goes (<see cref="Level.WithProps"/>), so there is never a light without something to see that gives it.
+/// </summary>
+/// <param name="Kind">What shines; colour, strength, reach and flicker come from it.</param>
+/// <param name="Flame">Where the light comes from in the space of the piece's model: the middle of its flames.</param>
+/// <param name="FlameModel">The model of the flames that are drawn on it: the name of the .glb file without the ending.</param>
+public sealed record PropLight(RoomLightKind Kind, Vector3 Flame, string FlameModel);
+
+/// <summary>
 /// One kind of prop: a line in the table <see cref="PropLibrary.Kinds"/> (issue #1007). Everything the game asks about a
 /// prop is said here, so a new one is a new line and no new branch.
 /// </summary>
@@ -65,6 +86,9 @@ public sealed record PropKind(string Name, string Model, PropBody Body, PropAlig
     /// <summary>The node of <see cref="Model"/> that is this prop, or null for the whole file (a crate of the stack is one).</summary>
     public string? Node { get; init; }
 
+    /// <summary>The light on it, or null for a piece that does not shine.</summary>
+    public PropLight? Light { get; init; }
+
     /// <summary>The zone it needs, in metres: width along the wall times depth into the room.</summary>
     public Vector2 Zone { get; init; } = new(Level.CellSize);
 
@@ -77,6 +101,9 @@ public sealed record PropKind(string Name, string Model, PropBody Body, PropAlig
     /// <summary>True if nobody sees through it.</summary>
     public bool BlocksSight { get; init; } = true;
 
-    /// <summary>True if it can be broken (issue #1443): wood, clay and plants; stone and iron never.</summary>
+    /// <summary>True if it hangs from the ceiling instead of standing on the floor (issue #1475). Then it never falls.</summary>
+    public bool Hangs { get; init; }
+
+    /// <summary>True if it can be broken (issue #1443): wood, clay, plants and straw; stone, iron and chains never.</summary>
     public bool Breaks { get; init; } = true;
 }

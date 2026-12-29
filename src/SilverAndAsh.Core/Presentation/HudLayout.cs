@@ -89,7 +89,7 @@ public sealed record HudPicture(IReadOnlyList<HudPlacedPart> Parts, IReadOnlyLis
     /// <summary>The weapons shown as their turning model (issue #838), drawn after the parts and under the reload veils.</summary>
     public IReadOnlyList<HudPlacedModel> Models { get; init; } = [];
 
-    /// <summary>The items, the coin and the key shown as their turning models (issue #1632).</summary>
+    /// <summary>The coin and the key shown as their turning models (issue #1632).</summary>
     public IReadOnlyList<HudPlacedPiece> Pieces { get; init; } = [];
 
     /// <summary>
@@ -189,6 +189,9 @@ public sealed class HudLayout
     /// <summary>Starts the small magazine size beside the large rounds number above the weapons ("/ 7", issue #388).</summary>
     public const string MagazineMark = "/ ";
 
+    /// <summary>The frame behind the rounds above the weapons (issue #1550, tools/hud/hud_munition.py).</summary>
+    private const string RoundsFrame = "frame_rounds";
+
     /// <summary>The hint under the level while a boon waits to be chosen.</summary>
     public const string LevelUpHint = "[X] to level up";
 
@@ -248,7 +251,7 @@ public sealed class HudLayout
     /// <summary>The weapons that have a picture of their own (all, tested); any other would show its initial.</summary>
     public static IReadOnlyCollection<WeaponKind> WeaponsWithIcon => WeaponIcons.Keys;
 
-    /// <summary>The items that have a picture of their own (all, tested); any other would show its initial.</summary>
+    /// <summary>The items that have a flat sign of their own (all, tested).</summary>
     public static IReadOnlyCollection<ItemKind> ItemsWithIcon => ItemIcons.Keys;
 
     /// <summary>The name of the part for weapon <paramref name="kind"/>, or null if it has none yet.</summary>
@@ -424,11 +427,22 @@ public sealed class HudLayout
         return places;
     }
 
+    /// <summary>
+    /// The row of item frames that stood bottom left until the minimap took its place (issue #1463). It waits for a
+    /// decision (wartet auf Entscheidung #993): the game does not call it, only the tests of the row itself.
+    /// </summary>
+    public HudPicture ItemRow(IReadOnlyList<ItemKind> items, HudCanvas canvas)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        var picture = new Builder(this);
+        ArrangeItems(picture, items, canvas, System.Collections.Frozen.FrozenSet<PicturePiece>.Empty);
+        return new HudPicture(picture.Parts, picture.Texts) { Pieces = picture.Pieces };
+    }
+
     // What the bottom of the HUD shows; nothing of it while the equipment page is open (issue #1632).
     private void ArrangeBottom(
         Builder picture, HudReadout readout, HudCanvas canvas, IReadOnlySet<WeaponKind>? turning, IReadOnlySet<PicturePiece> pieces)
     {
-        ArrangeItems(picture, readout.Items, canvas, pieces);
         ArrangeStamina(picture, readout, canvas);
         if (readout.IsDead)
         {
@@ -513,7 +527,8 @@ public sealed class HudLayout
     }
 
     // Bottom right: the melee hand and the three ranged places, the chosen one lit, each only with its picture; above
-    // the row the rounds of the chosen ranged weapon (issue #388), above them the consecrated time.
+    // the row the rounds of the chosen ranged weapon (issue #388) on their dark ground (issue #1550), above them the
+    // consecrated time.
     private void ArrangeWeapons(Builder picture, HudReadout readout, HudCanvas canvas, IReadOnlySet<WeaponKind>? turning)
     {
         var count = readout.Weapons.Count;
@@ -551,9 +566,9 @@ public sealed class HudLayout
 
         // What stands above the row ends this line: Spacing above the ornament of the weapon frames.
         var above = BottomBodyTop(canvas) - _parts["frame_weapon_0"].Body.Y - Spacing;
-        if (ArrangeRounds(picture, readout, rowX, rowWidth, above) is { } roundsTop)
+        if (ArrangeRounds(picture, readout, rowX, rowWidth, above) is { } fieldTop)
         {
-            above = roundsTop - Spacing;
+            above = fieldTop - Spacing;
         }
 
         if (readout.ConsecratedSecondsLeft > 0f)
@@ -605,9 +620,11 @@ public sealed class HudLayout
         }
     }
 
-    // In the middle above the weapon row (issue #388), ending on line `bottom`: the rounds of the chosen ranged weapon
-    // large, the size of its magazine small beside them ("7 / 7" - the supply itself is unlimited). Nothing while the
-    // melee weapon is in use or no weapon with rounds is chosen. Returns the top of the large number, else null.
+    // In the middle above the weapon row (issue #388): the rounds of the chosen ranged weapon large, the size of its
+    // magazine small beside them ("7 / 7" - the supply itself is unlimited), both on the dark ground of a short lance
+    // (issue #1550: bare they were lost in front of a bright weapon), whose body ends on line `bottom`. The lance is as
+    // wide whatever it shows, so its rim never moves while the number changes. Nothing while the melee weapon is in use or
+    // no weapon with rounds is chosen. Returns the top of the lance with its ornament, else null.
     private int? ArrangeRounds(Builder picture, HudReadout readout, int rowX, int rowWidth, int bottom)
     {
         if (readout.IsMeleeInUse || readout.Weapons.FirstOrDefault(weapon => weapon.IsSelected) is not { Rounds: { } rounds } chosen)
@@ -615,20 +632,24 @@ public sealed class HudLayout
             return null;
         }
 
+        var body = _parts[RoundsFrame].Body;
+        var x0 = Spread(rowX, rowWidth, [body.Width])[0];
+        var ground = picture.Frame(RoundsFrame, x0, bottom - body.Height).Inset(Rim);
+
         var large = rounds.ToString(CultureInfo.InvariantCulture);
         var largeSize = TextSize(large, PixelFont.NumberScale);
         var small = chosen.MagazineSize is { } magazine ? string.Create(CultureInfo.InvariantCulture, $"{MagazineMark}{magazine}") : null;
         var smallSize = small is null ? (Width: 0, Height: 0) : TextSize(small, 1);
-        var x = Spread(rowX, rowWidth, [largeSize.Width + (small is null ? 0 : SignGap + smallSize.Width)])[0];
+        var x = Spread(ground.X, ground.Width, [largeSize.Width + (small is null ? 0 : SignGap + smallSize.Width)])[0];
+        var top = Spread(ground.Y, ground.Height, [largeSize.Height])[0];
 
-        var top = bottom - largeSize.Height;
         picture.Text(large, x, top, PixelFont.NumberScale, chosen.IsReloading ? HudTextColor.Second : HudTextColor.Main);
         if (small is not null)
         {
-            picture.Text(small, x + largeSize.Width + SignGap, bottom - smallSize.Height, 1, HudTextColor.Second);
+            picture.Text(small, x + largeSize.Width + SignGap, top + largeSize.Height - smallSize.Height, 1, HudTextColor.Second);
         }
 
-        return top;
+        return bottom - body.Height - body.Y;
     }
 
     // Top left (issue #1630, design A of #1577): the shield with the health left over the highest health, the glass lance
@@ -933,26 +954,28 @@ public sealed class HudLayout
         return new HudRect(ground.X + ((ground.Width - width) / 2), ground.Y + ((ground.Height - height) / 2), width, height);
     }
 
-    // Where the toast's frame has its top left corner: above the bottom left, clear of the item frames' ornament. An
-    // open menu page lies over that corner (issue #1261); the toast then stands at the right, beside the page, above the
-    // highest line the weapon column reaches - so it does not move when the rounds or the consecrated time come and go.
+    // Where the toast's frame has its top left corner: above the minimap (issue #1463). An open menu page lies over that
+    // corner (issue #1261); the toast then stands at the right, beside the page, above the highest line the weapon column
+    // reaches - so it does not move when the rounds or the consecrated time come and go.
     private (int X, int Y) ToastCorner(bool isMenuPageOpen, HudCanvas canvas)
     {
         var body = _parts["frame_toast"].Body;
         if (!isMenuPageOpen)
         {
-            var itemOrnamentTop = BottomBodyTop(canvas) - _parts["frame_item_0"].Body.Y;
-            return (Spacing, itemOrnamentTop - Spacing - body.Height);
+            return (Spacing, MinimapLayout.Top(canvas) - Spacing - body.Height);
         }
 
         return (canvas.Width - Spacing - body.Width, WeaponColumnTop(canvas) - Spacing - body.Height);
     }
 
-    // The top of what can stand above the weapon row: the large rounds above its ornament, the consecrated time above
-    // them.
-    private int WeaponColumnTop(HudCanvas canvas) =>
-        BottomBodyTop(canvas) - _parts["frame_weapon_0"].Body.Y - Spacing
-        - TextSize("0", PixelFont.NumberScale).Height - Spacing - TextSize("0", 1).Height;
+    // The top of what can stand above the weapon row: the field of the rounds above its ornament, the consecrated time
+    // above that field's.
+    private int WeaponColumnTop(HudCanvas canvas)
+    {
+        var rounds = _parts[RoundsFrame].Body;
+        return BottomBodyTop(canvas) - _parts["frame_weapon_0"].Body.Y - Spacing
+            - rounds.Height - rounds.Y - Spacing - TextSize("0", 1).Height;
+    }
 
     // The gold toast of what was just picked up.
     private void ArrangeToast(Builder picture, string toast, StatusKind? effect, (int X, int Y) corner)

@@ -136,7 +136,10 @@ public class BossPortalNeighbourTests
     // One run of the test above with the bat of that seed; true if its body was where the impost stood at least once.
     private static bool RisesWhereTheImpostWas(int seed)
     {
-        var world = World(seed, withBat: true);
+        // Without the waiting of issue #1403 the seeds fly as they did when this test was written. "Held" below also counts
+        // a climb whose last step to its height is shorter than 0.1 mm, stone or not: 10 of 200 seeds, with or without it.
+        var ownRhythm = Tough with { AttackTurns = Tough.AttackTurns with { Gap = 0f, BehindDelay = 0f } };
+        var world = World(seed, withBat: true, ownRhythm);
         var bat = Assert.Single(world.Bats);
         var wall = DoorPlaneZ - BossPortalShape.HalfDepth;
         var atTheWall = new Vector3(MiddleX - 1.3f, 0f, wall - BodySizes.Player.Radius - 0.01f);

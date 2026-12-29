@@ -129,6 +129,18 @@ WERKSTEIN = [werkstein(c) for c in STEIN[11:15]]
 # der Leitung; der Mensch urteilt im Spieltest. Aus der Probe (design/proben/grafik/statuseffekte-616/r2/violett-vorschlag.json).
 VIOLETT = [(22, 12, 34), (38, 20, 58), (58, 30, 88), (82, 44, 120), (112, 62, 156), (150, 92, 190), (190, 140, 220), (226, 200, 240)]
 
+# Moos und Erde, je 6 Stufen (Issues #1545, #1414): die Reihen der Schicht auf dem Stein. Aus der Probe zu Gorms Halle
+# (design/proben/grafik/bossraum-1585/schichten auf dem Branch chore/bossraum-probe-1585).
+# Dieselben Zahlen stehen in SurfaceLayerLook (Core) und assets/shaders/level.fs; Tests vergleichen sie.
+MOOS = [(30, 34, 18), (41, 47, 22), (55, 62, 28), (71, 80, 35), (90, 99, 43), (112, 118, 55)]
+ERDE = [(34, 26, 25), (47, 36, 33), (60, 48, 40), (73, 59, 47), (87, 72, 56), (118, 101, 78)]
+
+# Die Erde des Geheimraums, 15 Stufen (Issue #1416, angenommen am 2026-12-27 mit "43 passt"): so feine Schritte wie die Reihe
+# Stein, matter und kühler als ERDE. Sie steht in der Datei unter "raeume" und nicht unter "grund", weil sie nur diesem einen
+# Raum gehört. Dieselben Zahlen rechnet ERDE_R2 in tools/textures/erdraum_r2.py aus; die 12 Stufen davor hat erdraum.py (ERDE).
+ERDRAUM = [(27, 16, 22), (42, 31, 33), (51, 39, 39), (59, 45, 43), (66, 52, 46), (74, 58, 50), (82, 65, 54), (90, 72, 57),
+           (98, 79, 61), (105, 86, 68), (113, 93, 75), (120, 101, 82), (130, 110, 91), (143, 123, 104), (159, 138, 119)]
+
 # Wofür eine Akzent-Reihe da ist (kommt in die Datei, damit niemand sie als Flächenfarbe nimmt)
 ZWECK = {
     "Holz": "Türen, Bettlerkiste; später Balken und Möbel",
@@ -137,6 +149,8 @@ ZWECK = {
     "Blutrot": "Blut, Treffer, Gefahr, Beute der Stufe Vampiric; nie als bloße Zierde",
     "Werkstein": "besondere Portale: Bogenläufe, Kämpfer und Sockel des Bosstors; nie als Wandfläche",
     "Violett": "Effekte: der Blutegel (Leech) am Gegner; nie als Fläche, nie an Gegnern als Warnfarbe",
+    "Moos": "Schicht auf dem Stein der Ebene: in Fugen, am Wandfuß, an feuchten Stellen; nie an Figuren, Waffen, Beute",
+    "Erde": "Schicht auf dem Stein der Ebene: Verwehungen an Wand und Säule, in Fugen; nie an Figuren, Waffen, Beute",
 }
 VERWENDUNG = {
     "Stein": "Wände, Böden, Decken (Fläche)",
@@ -205,6 +219,8 @@ def build_rows():
             target.append((name, colours))
     akzent.append(("Werkstein", list(WERKSTEIN)))
     akzent.append(("Violett", list(VIOLETT)))
+    akzent.append(("Moos", list(MOOS)))
+    akzent.append(("Erde", list(ERDE)))
     return grund, akzent
 
 
@@ -330,6 +346,11 @@ def main():
         ],
         "grund": grund_rows,
         "akzent": akzent_rows,
+        "raeume": [{
+            "name": "Erdraum",
+            "farben": [list(c) for c in ERDRAUM],
+            "verwendung": "Wände, Boden und Decke des Geheimraums aus Erde (earth_*.png), dazu Gang, Erdhaufen und Wurzeln darin (Issue #1416); nie an anderen Räumen",
+        }],
         "katakomben": [[n, i] for n, i in KATAKOMBEN],
         "stufenfarben": [
             {**{k: list(v) if isinstance(v, tuple) else v for k, v in s.items()}} for s in STUFENFARBEN

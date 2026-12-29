@@ -51,7 +51,7 @@ internal sealed partial class FightBot
             return input;
         }
 
-        PhotoStudio.Face(player, target.Body.Position + new Vector3(0f, target.Body.Height / 2f, 0f));
+        PhotoStudio.Face(player, FightProps.AimAt(_world.Level, player.EyePosition, target));
         return Circle(player, target, input);
     }
 
@@ -200,12 +200,13 @@ internal sealed partial class FightBot
         return open;
     }
 
-    // Floor the player could stand on from where he is: a cell inside the level, no wall, no step up.
+    // Floor the player could stand on from where he is: a cell inside the level, no wall, no step up, no prop.
     private bool IsGround(Player player, Vector2 spot)
     {
         var level = _world.Level;
         var (x, z) = Level.ToGrid(spot.X, spot.Y);
-        return level.IsInside(x, z) && !level[x, z].IsSolid && level.CellCenter(x, z).Y <= player.Position.Y + BodySizes.Player.StepHeight;
+        return level.IsInside(x, z) && !level[x, z].IsSolid && level.CellCenter(x, z).Y <= player.Position.Y + BodySizes.Player.StepHeight
+            && !FightProps.Fill(level, spot, player.Position.Y);
     }
 
     // A flat world direction as the walk keys of a player who looks where he looks now.

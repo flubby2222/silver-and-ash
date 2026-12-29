@@ -131,6 +131,25 @@ public class RoomFightTests
         Assert.Equal(difficulty.BatWeightFar, far.BatWeightNear);
     }
 
+    // Issue #334: crossbow skeletons stand only from a share of the way on. A room on its own has no way, so its depth stands
+    // for it - just below that share there is none, from it on the seeds bring some.
+    [Fact]
+    public void FromTheShareOfTheWayOn_ARoomOnItsOwnHasCrossbowSkeletons()
+    {
+        var from = Balance.Default.Difficulty.CrossbowSkeletonFromShare;
+        static int Skeletons(float depth)
+        {
+            var values = new RoomFights { Depth = depth }.Deepened(Balance.Default);
+            var room = new RoomPreview(RoomPreview.Load("combat/pillars.txt", Rooms));
+            return Enumerable.Range(1, 30).Sum(seed => room.NewWorld(seed, values).CrossbowSkeletons.Count);
+        }
+
+        Assert.Equal(0, Skeletons(0f));
+        Assert.Equal(0, Skeletons(from - 0.01f));
+        Assert.True(Skeletons(from) > 0, $"no skeleton at depth {from}");
+        Assert.True(Skeletons(1f) > 0, "no skeleton at depth 1");
+    }
+
     // --depth reaches the fight that is played: a farther room brings more enemies to beat.
     [Fact]
     public void AFartherRoom_IsFoughtWithMoreEnemies()

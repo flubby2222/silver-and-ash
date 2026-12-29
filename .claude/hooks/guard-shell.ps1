@@ -4,6 +4,9 @@
 #    1c. Blocks release tags while problems from a playtest are open (tools/release-sperre.ps1).
 # 2. Checks a pull request before it is created (changelog, asset provenance).
 #    1d. Blocks faking the approval of design by the human (tools/design-sperre.ps1).
+#    1e. Blocks faking the release for removing working copies (tools/loesch-sperre.ps1).
+#    1f. Blocks removing or moving working copies of other sessions with git.
+#    1g. Lets tools/pruefordner-aufraeumen.ps1 run with -DryRun only.
 # 3. Allows 'gh pr merge' only as auto-merge, only with review and tester status, only when the design gate is free
 #    (it then sets the commit status 'design'), and never for guardrail pull requests.
 # Exit code 2 blocks the command and shows the message to Claude. Input that cannot be read and any error in this
@@ -396,10 +399,35 @@ function Get-LiveText([string]$text) {
     return $text + (@($runs | ForEach-Object { "`n$_" }) -join '')
 }
 
-if ($command -match '(?i)statuses|merge|enqueuePullRequest|abnahme') {
-    $live = Get-LiveText $command
+# A command line as the guards of the human's messages look at it: texts that are only passed on are gone.
+function Get-GuardText([string]$text) {
+    $live = Get-LiveText $text
     $live = [regex]::Replace($live, '(?i)\s(-m|-b|-t|--message|--body|--title|--subject|--notes)[\s=]*("(?:[^"$`\\]|\\.)*"|''[^'']*'')', ' ')
-    $live = [regex]::Replace($live, '(?i)\s(description|body|title)=("(?:[^"$`\\]|\\.)*"|''[^'']*'')', ' ')
+    return [regex]::Replace($live, '(?i)\s(description|body|title)=("(?:[^"$`\\]|\\.)*"|''[^'']*'')', ' ')
+}
+
+# True if the program claude gets to run something. The program, not the word: every description ends with 'Generated
+# with [Claude Code]'.
+function Test-ClaudeRuns([string]$live, $programs) {
+    $claude = '(?<![\w./\\-])claude(\.exe|\.cmd)?(?=[\s"'']|$)'
+    return ($live.Contains('<<') -and $live -cmatch $claude) -or
+        @($programs | Where-Object { $_.Program -match '(^|[\\/])claude(\.exe|\.cmd)?$' -or
+            ($_.Program -notmatch $readers -and $_.Program -notmatch $carriers -and $_.Line -cmatch $claude) }).Count -gt 0
+}
+
+# True if a record of the human's messages, or the hook that writes it, is written or run ($record: their names as a
+# pattern). Reading, git and gh are fine. Programs that write files must not have it as a path (a word without spaces);
+# others not at all.
+function Test-RecordTouched([string]$live, $programs, [string]$record) {
+    return $live -match $record -and ($live.Contains('<<') -or $live -match ('>\s*["'']?[^\s;|&"'']*(' + $record + ')') -or
+        @($programs | Where-Object { $_.Line -match $record -and $(
+            if ($_.Program -match $readers -or $_.Program -eq 'gh') { $_.Line -match '(?i)\s--output' }
+            elseif ($_.Program -match $carriers) { @($_.Words | Where-Object { $_ -match $record -and $_ -notmatch '\s' }).Count -gt 0 }
+            else { $true }) }).Count -gt 0)
+}
+
+if ($command -match '(?i)statuses|merge|enqueuePullRequest|abnahme') {
+    $live = Get-GuardText $command
     $programs = @(Get-Programs $live)
     $keptText = $live.Contains('<<')
     # Whatever could talk to GitHub or start something; 'gh issue comment' and the like only carry a text.
@@ -415,23 +443,218 @@ if ($command -match '(?i)statuses|merge|enqueuePullRequest|abnahme') {
     if ($acting -and ($live -match '(?i)\bpulls/[^\s/]+/merge\b' -or $live -match '(?i)\b(mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest)\b')) {
         Block 'Blocked: a pull request is merged only with: gh pr merge <nr> --auto --merge. Other ways skip the checks.'
     }
-    # The program claude, not the word: every description ends with 'Generated with [Claude Code]'.
-    $claude = '(?<![\w./\\-])claude(\.exe|\.cmd)?(?=[\s"'']|$)'
-    if ($live -match '(?i)\babnahme\s+#?\d' -and (($keptText -and $live -cmatch $claude) -or
-        @($programs | Where-Object { $_.Program -match '(^|[\\/])claude(\.exe|\.cmd)?$' -or
-            ($_.Program -notmatch $readers -and $_.Program -notmatch $carriers -and $_.Line -cmatch $claude) }).Count -gt 0)) {
+    if ($live -match '(?i)\babnahme\s+#?\d' -and (Test-ClaudeRuns $live $programs)) {
         Block "Blocked: 'Abnahme <nr>' is the approval of design by the human. No session sends it."
     }
-    # The record and the hook that writes it, by their file names; 'Design-Abnahme' is an ordinary word. Reading, git and
-    # gh are fine. Programs that write files must not have it as a path (a word without spaces); others not at all.
-    $record = 'design-abnahme(\.ps1|n\.jsonl|n?[*?\[])|(?-i:design-abnahmen)'
-    if ($live -match $record -and ($keptText -or $live -match ('>\s*["'']?[^\s;|&"'']*(' + $record + ')') -or
-        @($programs | Where-Object { $_.Line -match $record -and $(
-            if ($_.Program -match $readers -or $_.Program -eq 'gh') { $_.Line -match '(?i)\s--output' }
-            elseif ($_.Program -match $carriers) { @($_.Words | Where-Object { $_ -match $record -and $_ -notmatch '\s' }).Count -gt 0 }
-            else { $true }) }).Count -gt 0)) {
+    # By their file names; 'Design-Abnahme' is an ordinary word.
+    if (Test-RecordTouched $live $programs 'design-abnahme(\.ps1|n\.jsonl|n?[*?\[])|(?-i:design-abnahmen)') {
         Block "Blocked: the approval of design is written by the hook design-abnahme only, when the human sends 'Abnahme <nr>'. Nobody writes the record or calls the hook by hand. To try the hook: tools/design-sperre.tests.ps1."
     }
+}
+
+# The guard in front of removing working copies must stay on (#1703): no command writes the switch that ends all hooks.
+if ($command -match '(?i)disableAllHooks') {
+    $live = Get-GuardText $command
+    if (Test-RecordTouched $live @(Get-Programs $live) 'settings(\.local)?\.json') {
+        Block "Blocked: 'disableAllHooks' switches off every hook, also the guard in front of removing working copies. No session writes it."
+    }
+}
+
+# --- 1e. The release for removing working copies belongs to the human -------------
+# The same for 'Entfernen <nr>' (issue #1703): the hook loesch-freigabe.ps1 records it and tools/loesch-sperre.ps1 uses it
+# up, only when tools/arbeitskopien.py asks. A faked record would not pass either (the transcript decides); removing the
+# record would let a used release count again.
+if ($command -match '(?i)loesch|entfernen|-Release') {
+    $live = Get-GuardText $command
+    $programs = @(Get-Programs $live)
+    if ($live -match '(?i)(?<![\w-])entfernen\s+#?\d{8}' -and (Test-ClaudeRuns $live $programs)) {
+        Block "Blocked: 'Entfernen <Nummer>' is the release of the human for removing working copies. No session sends it."
+    }
+    $record = 'loesch-freigabe(\.ps1|n\.jsonl|n?[*?\[])|(?-i:loesch-freigaben)|loesch-sperre(\.lib)?(\.ps1|[*?\[])|(?<![\w-])(Add|Use)-Release(?![\w-])'
+    if (Test-RecordTouched $live $programs $record) {
+        Block "Blocked: the release for removing working copies is written by the hook loesch-freigabe only, when the human sends 'Entfernen <Nummer>', and used by tools/arbeitskopien.py only. Nobody writes or deletes the record or calls hook or gate by hand. To try them: tools/loesch-sperre.tests.ps1."
+    }
+}
+
+# --- 1f. Working copies of others stay --------------------------------------------
+# 'git worktree remove' and 'move' take the own copy of a session only, named literally and without --force;
+# 'git worktree prune' only as a dry run (issue #1703, order of the human 2026-12-27). A moved copy would be gone for
+# its session, and could be removed from its new place. What runs inside a script or a git alias is not seen here.
+
+# A word of the command line as a full path, or '' if only the shell knows where it leads.
+function Resolve-ShellPath([string]$path, [string]$base) {
+    if (-not $path -or $path -match '[$%*?{}`]|^[(~]') { return '' }
+    $path = $path -replace '/', '\'
+    # Git Bash: /d/Game is D:\Game.
+    if (-not $isPowerShell -and $path -match '^\\([a-zA-Z])(\\|$)') { $path = $Matches[1] + ':\' + $path.Substring(2).TrimStart('\') }
+    if ($path -match '^\\(?!\\)' -or $path -match '^[a-zA-Z]:(?!\\)') { return '' }
+    $absolute = $path -match '^([a-zA-Z]:\\|\\\\)'
+    if (-not $absolute -and -not $base) { return '' }
+    try {
+        if (-not $absolute) { $path = [IO.Path]::Combine($base, $path) }
+        return [IO.Path]::GetFullPath($path).TrimEnd('\')
+    } catch { return '' }
+}
+
+# Every 'git worktree remove|move|prune' of a command line, also inside another shell, with the folder it runs in.
+function Get-WorktreeCalls([string]$text, [string]$escape, [string]$dir, [int]$depth = 0) {
+    $program = New-Object regex '(^|[\\/])(git|bash|sh|cmd|powershell|pwsh)(\.exe)?$|^(eval)$', 'IgnoreCase'
+    foreach ($words in (Split-Commands $text $escape)) {
+        $first = 0
+        while ($first -lt $words.Count - 1 -and $words[$first] -match '^(do|then|else|elif|if|while|until|!|time|\$?\w+=.*)$') { $first++ }
+        if ($words[$first] -match '^(cd|chdir|pushd|popd|sl|Set-Location|Push-Location|Pop-Location)$') {
+            $targets = @($words | Select-Object -Skip ($first + 1) | Where-Object { -not $_.StartsWith('-') })
+            $dir = if ($words[$first] -match '^pop' -or $targets.Count -eq 0) { '' } else { Resolve-ShellPath $targets[-1] $dir }
+            continue
+        }
+        for ($i = 0; $i -lt $words.Count; $i++) {
+            $m = $program.Match($words[$i])
+            if (-not $m.Success) { continue }
+            $rest = Get-Rest $words $i
+            $name = if ($m.Groups[4].Success) { 'eval' } else { $m.Groups[2].Value }
+            if ($name -eq 'git') {
+                $j = 0; $base = $dir
+                while ($j -lt $rest.Count -and $rest[$j].StartsWith('-')) {
+                    if ($rest[$j] -ceq '-C') { $j++; $base = Resolve-ShellPath ([string]$rest[$j]) $base }
+                    elseif ($rest[$j] -cmatch '^(-c|--git-dir|--work-tree|--namespace|--config-env)$') { $j++ }
+                    $j++
+                }
+                if ($j + 1 -lt $rest.Count -and $rest[$j] -eq 'worktree' -and $rest[$j + 1] -match '^(remove|move|prune)$') {
+                    $options = @(); $paths = @(); $literal = $false; $value = $false
+                    foreach ($word in @($rest | Select-Object -Skip ($j + 2))) {
+                        # 'prune --expire -n': the word behind --expire is its value, not an option.
+                        if ($value) { $value = $false }
+                        elseif (-not $literal -and $word -match '^--ex(p(i(r(e)?)?)?)?$') { $value = $true }
+                        elseif (-not $literal -and $word -eq '--') { $literal = $true }
+                        elseif (-not $literal -and $word.StartsWith('-')) { $options += $word }
+                        else { $paths += $word }
+                    }
+                    [pscustomobject]@{ Verb = $rest[$j + 1].ToLowerInvariant(); Options = $options; Paths = $paths; Dir = $base }
+                }
+            }
+            elseif ($depth -ge 3) { }
+            elseif ($name -eq 'eval') { Get-WorktreeCalls ($rest -join ' ') $escape $dir ($depth + 1) }
+            else {
+                $inner = if ($name -match '^(powershell|pwsh)$') { '`' } else { '\\' }
+                for ($k = 0; $k -lt $rest.Count - 1; $k++) {
+                    if ($rest[$k] -match '^(-[a-z]*c|-command|//?c)$') {
+                        Get-WorktreeCalls ((Get-Rest $rest $k) -join ' ') $inner $dir ($depth + 1)
+                        break
+                    }
+                }
+            }
+            break
+        }
+    }
+}
+
+# True if a link or junction leads to this folder: git follows it, so its name says nothing.
+function Test-Linked([string]$path) {
+    for ($p = $path; $p; $p = Split-Path -Parent $p) {
+        $item = Get-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
+        if ($item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $true }
+    }
+    return $false
+}
+
+# The copies a session may remove itself: the one made for it (a subagent: agent-<id>; else the working copy it was
+# started in), what it made under the tmp/ of that folder or of its project folder, and in its scratchpad.
+function Test-OwnCopy([string]$path) {
+    if (Test-Linked $path) { return $false }
+    $at = [StringComparison]::OrdinalIgnoreCase
+    $agent = [string]$data.agent_id
+    if ($agent -match '^[\w-]{6,}$' -and $path -match ('\\\.claude\\worktrees\\agent-' + $agent + '(\\tmp\\.+)?$')) { return $true }
+    $project = [string]$env:CLAUDE_PROJECT_DIR
+    if ($project) {
+        $project = [IO.Path]::GetFullPath($project).TrimEnd('\')
+        if ($path.StartsWith("$project\tmp\", $at)) { return $true }
+        # A folder whose .git is a file is a linked working copy, not the main folder.
+        if (-not $agent -and -not $data.agent_type -and $path.Equals($project, $at) -and
+            (Test-Path -LiteralPath (Join-Path $project '.git') -PathType Leaf)) { return $true }
+    }
+    $session = [string]$data.session_id
+    return $session -match '^[\w-]{8,}$' -and $path.IndexOf("\$session\scratchpad\", $at) -ge 0
+}
+
+if ($command -match '(?i)worktree') {
+    $start = [string]$data.cwd
+    foreach ($call in @(Get-WorktreeCalls (Get-LiveText $command) $shellEscape $start)) {
+        if ($call.Verb -eq 'prune') {
+            # git goes by the last word, so a dry run taken back ('-n --no-dry-run') removes. Any such word blocks.
+            if (-not ($call.Options -match '^(-[a-z]*n[a-z]*|--dry(-(r(un?)?)?)?)$') -or ($call.Options -match '^--no-d')) {
+                Block "Blocked: 'git worktree prune' forgets working copies of other sessions, too. Only the dry run is allowed: git worktree prune --dry-run."
+            }
+            continue
+        }
+        $verb = $call.Verb
+        $help = "To $verb your own copy: name it literally (no variable, no wildcard) and leave out --force; delete your own leftover files in it first. Other copies belong to other sessions: list them with 'python tools/arbeitskopien.py'; removing them needs the human's release 'Entfernen <Nummer>'."
+        if ($call.Options -match '^(-f+|--f(o(r(c(e)?)?)?)?)$') { Block "Blocked: 'git worktree $verb --force' overrides what protects the copy. $help" }
+        # The first path names the copy; 'move' has the new place behind it.
+        $count = if ($verb -eq 'move') { 2 } else { 1 }
+        $resolved = if ($call.Paths.Count -eq $count) { Resolve-ShellPath $call.Paths[0] $call.Dir } else { '' }
+        if (-not $resolved) { Block "Blocked: it cannot be told which working copy 'git worktree $verb' would take here. $help" }
+
+        # git also takes the end of a path as the name of a copy, if only one ends that way. So ask it for its copies,
+        # from the folder of the call and from here ('cd' may fail), and judge every one the call could mean.
+        $copies = @(foreach ($folder in @($call.Dir, $start, $env:CLAUDE_PROJECT_DIR) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }) {
+            git -C $folder worktree list --porcelain 2>$null | Where-Object { $_ -like 'worktree *' } |
+                ForEach-Object { [IO.Path]::GetFullPath($_.Substring(9)).TrimEnd('\') }
+        }) | Sort-Object -Unique
+        $name = ($call.Paths[0] -replace '\\', '/').TrimEnd('/')
+        $named = @($copies | Where-Object { ($_ -replace '\\', '/').EndsWith("/$name", [StringComparison]::OrdinalIgnoreCase) })
+        $meant = @()
+        if ($named.Count -eq 1) { $meant += $named[0] }
+        foreach ($path in @($resolved, (Resolve-ShellPath $call.Paths[0] $start))) { if ($path -and $copies -contains $path) { $meant += $path } }
+        if ($meant.Count -eq 0) { $meant = @($resolved) }
+        foreach ($path in $meant) {
+            if (-not (Test-OwnCopy $path)) { Block "Blocked: $path is not a working copy of this session. $help" }
+        }
+    }
+}
+
+# --- 1g. The older cleanup script only lists (#1703) ----------------------------
+# tools/pruefordner-aufraeumen.ps1 removes folders without the human's release. Its test needs that, so the script stays
+# as it is and a session may run it with -DryRun only. Reading, searching and committing it stay free.
+
+# True if a command of this text runs that script without a plain -DryRun behind it ('-DryRun:$false' is not plain).
+function Test-CleanupRun([string]$text, [int]$depth = 0) {
+    $script = 'pruefordner-aufraeumen(\.ps1)?$'
+    foreach ($call in @(Get-Programs $text)) {
+        if ($call.Line -notmatch 'pruefordner-aufraeumen') { continue }
+        $words = @($call.Words)
+        if ($call.Program -match '^(start|saps|Start-Process)$' -and $call.Line -notmatch '(?<![\w-])-DryRun(?![\w:-])') { return $true }
+
+        # Where another shell starts, which script it gets with -File and where the text of a command begins.
+        $shell = -1; $file = -1; $inner = $words.Count
+        for ($i = 0; $i -lt $words.Count; $i++) {
+            if ($shell -lt 0) {
+                if ($words[$i] -match '(^|[\\/])(powershell|pwsh|cmd|bash|sh)(\.exe)?$') { $shell = $i }
+                elseif ($words[$i] -match '^(eval|iex|Invoke-Expression)$') { $shell = $i; $inner = $i + 1; break }
+            }
+            elseif ($words[$i] -match '^-f(i(l(e)?)?)?$') { $file = $i; break }
+            elseif ($words[$i] -match '^(-[a-z]*c|-command|//?c)$') { $inner = $i + 1; break }
+        }
+        if ($inner -lt $words.Count -and $depth -lt 3 -and (Test-CleanupRun (@($words | Select-Object -Skip $inner) -join ' ') ($depth + 1))) { return $true }
+
+        for ($i = 0; $i -lt $inner -and $i -lt $words.Count; $i++) {
+            $behindShell = $shell -ge 0 -and $i -gt $shell
+            # 'powershell "<command>"': a text with blanks is a command of its own.
+            if ($behindShell -and $file -lt 0 -and $words[$i] -match '\s' -and $depth -lt 3 -and (Test-CleanupRun $words[$i] ($depth + 1))) { return $true }
+            if ($words[$i] -notmatch $script) { continue }
+            $before = if ($i -gt 0) { $words[$i - 1] } else { '' }
+            $runs = $words[$i] -eq $call.Program -or $before -match '^(-File|=)$' -or
+                ($before -eq $call.Program -and $before -match '^(\.|source)$') -or
+                ($behindShell -and ($file -lt 0 -or $i -eq $file + 1))
+            if ($runs -and -not (@($words | Select-Object -Skip ($i + 1)) -match '^-DryRun$')) { return $true }
+        }
+    }
+    return $false
+}
+
+if ($command -match '(?i)pruefordner-aufraeumen' -and (Test-CleanupRun (Get-LiveText $command))) {
+    Block ("Blocked: tools/pruefordner-aufraeumen.ps1 removes folders without the human's release. A session only lists with it: " +
+           "call it directly and write -DryRun out. Working copies are removed through tools/arbeitskopien.py only: show its list " +
+           "in the chat and offer 'Entfernen <Nummer>' as an answer button.")
 }
 
 # --- 2. Before a pull request is created --------------------------------------

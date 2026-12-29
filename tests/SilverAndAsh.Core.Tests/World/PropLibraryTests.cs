@@ -9,7 +9,19 @@ namespace SilverAndAsh.Core.Tests.World;
 public class PropLibraryTests
 {
     // Parts of a model that are deliberately no body: one sees and shoots past them.
-    private static readonly Dictionary<string, string> LeftOut = new() { ["bucket"] = "handle", ["table"] = "clutter" };
+    private static readonly Dictionary<string, string[]> LeftOut = new()
+    {
+        ["bucket"] = ["handle"],
+        ["table"] = ["clutter"],
+        ["chained wall"] = ["chain"],       // hangs in front of the wall and lies on the floor
+        ["ball and chain"] = ["chain"],     // lies on the floor
+        ["straw bed"] = ["straw", "blanket"],   // both hang out over the frame
+    };
+
+    // Paket 1 is measured on its accepted models; those of the dungeon cell (issue #1475) were moved onto the middle of
+    // their body for the game, so they are measured there.
+    private static readonly string[] MeasuredInTheGame =
+        ["wand_ketten", "kerkerkette", "strohbett", "eisenkaefig", "haengekette", "gittertuer"];
 
     public static TheoryData<string> Names => [.. PropLibrary.Kinds.Select(kind => kind.Name)];
 
@@ -23,6 +35,23 @@ public class PropLibraryTests
 
         // Coarse, but at most 3 cm off: what one sees is what stands in the way.
         var half = Vector3.Max(Vector3.Abs(min), Vector3.Abs(max));
+        if (kind.Hangs)
+        {
+            // Issue #1475: as wide as its links - the hook sticks out at one side below, the stone it hangs from above -, but
+            // as high as all of it, from the tip of the hook up to the ceiling.
+            var links = Nodes(kind.Model).Single(node => node.Name == "body");
+            half = Vector3.Max(Vector3.Abs(links.Min), Vector3.Abs(links.Max));
+        }
+
+        if (kind.Alignment == PropAlignment.Passage)
+        {
+            // Issue #1475: it shuts the passage from wall to wall, exactly - a shot went through the slit beside the leaf. The
+            // leaf itself fills all of it but a hand's breadth on either side.
+            Assert.Equal(Level.CellSize / 2f, kind.Body.HalfSize.X);
+            Assert.InRange(kind.Body.HalfSize.X - half.X, 0f, 0.085f);
+            half.X = Level.CellSize / 2f;
+        }
+
         Assert.Equal(half.X, kind.Body.HalfSize.X, 0.03f);
         Assert.Equal(half.Z, kind.Body.HalfSize.Y, 0.03f);
         Assert.Equal(max.Y, kind.Body.Height, 0.03f);
@@ -48,6 +77,22 @@ public class PropLibraryTests
             Assert.Equal(kind.Material is PropMaterial.Wood or PropMaterial.Clay or PropMaterial.Plant, kind.Breaks));
     }
 
+    // Issue #1475, after the rule of #1007: a grille is one body, bars and gaps alike.
+    [Theory]
+    [InlineData("iron cage", true, true, false)]
+    [InlineData("grille door", true, true, false)]
+    [InlineData("hanging chain", false, true, false)]
+    [InlineData("ball and chain", false, true, true)]
+    [InlineData("chained wall", true, true, true)]
+    [InlineData("straw bed", true, true, true)]
+    public void What_the_pieces_of_the_dungeon_cell_stop(string name, bool way, bool shots, bool sight)
+    {
+        var kind = Kind(name);
+
+        Assert.Equal((way, shots, sight), (kind.BlocksWay, kind.BlocksShots, kind.BlocksSight));
+        Assert.False(kind.Breaks);
+    }
+
     [Fact]
     public void Every_prop_can_be_placed_by_a_small_letter_of_its_own()
     {
@@ -70,13 +115,28 @@ public class PropLibraryTests
         Assert.Equal(parts[0].Kind.Body.Height, parts[2].Up); // the small crate stands on the large one
     }
 
+    // Issue #1475: the origin of the model is the middle of the ball, the chain lies beside it. Both together lie in the
+    // middle of the cell, not the ball alone.
+    [Fact]
+    public void The_ball_and_its_chain_lie_in_the_middle_of_their_cell()
+    {
+        var ball = Assert.Single(LevelParser.Parse("#####\n#P..#\n#.f.#\n#...#\n#####").Props);
+
+        var nodes = Nodes(ball.Kind.Model);
+        var middle = (nodes.Select(node => node.Min).Aggregate(Vector3.Min) + nodes.Select(node => node.Max).Aggregate(Vector3.Max)) / 2f;
+
+        Assert.Equal(["body", "chain"], nodes.Select(node => node.Name).Order());
+        Assert.Equal(5f, ball.Centre.X + middle.X, 0.06f);
+        Assert.Equal(5f, ball.Centre.Y + middle.Z, 0.06f);
+    }
+
     internal static PropKind Kind(string name) => PropLibrary.Kinds.Single(kind => kind.Name == name);
 
     // The box around the model of a kind (around its node alone, seen from the node's foot).
     private static (Vector3 Min, Vector3 Max) Outline(PropKind kind)
     {
         var nodes = Nodes(kind.Model)
-            .Where(node => kind.Node is null ? node.Name != LeftOut.GetValueOrDefault(kind.Name) : node.Name == kind.Node)
+            .Where(node => kind.Node is null ? !LeftOut.GetValueOrDefault(kind.Name, []).Contains(node.Name) : node.Name == kind.Node)
             .Select(node => kind.Node is null ? node : node with { Place = Vector3.Zero })
             .ToList();
         Assert.NotEmpty(nodes);
@@ -86,7 +146,9 @@ public class PropLibraryTests
     // The nodes of the accepted model, from the JSON part of its .glb file: name, place and box.
     private static List<(string Name, Vector3 Place, Vector3 Min, Vector3 Max)> Nodes(string model)
     {
-        var file = File.ReadAllBytes(RepositoryFiles.Find($"design/proben/grafik/props-paket1-1399/modell/{model}.glb"));
+        var file = File.ReadAllBytes(RepositoryFiles.Find(MeasuredInTheGame.Contains(model)
+            ? $"assets/models/prop_{model}.glb"
+            : $"design/proben/grafik/props-paket1-1399/modell/{model}.glb"));
         using var json = JsonDocument.Parse(file.AsMemory(20, BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(12))));
         var root = json.RootElement;
         return root.GetProperty("nodes").EnumerateArray().Select(node =>

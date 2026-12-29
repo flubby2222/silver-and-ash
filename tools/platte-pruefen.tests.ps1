@@ -253,6 +253,25 @@ try {
     $r = Invoke-Child @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $hook) 'not json'
     Check 'hook broken input: reports and lets through' ($r.Code -eq 0 -and $r.Out -match 'fehlgeschlagen')
 
+    # --- the hook: the drive of the project (issue #1703) ------------------------
+    $tight = @('-ProjektLaufwerk', 'X', '-ProjektFreiGB', '5')
+    $r = Invoke-Hook 'Bash' 'dotnet build' '50' $tight
+    Check 'hook project drive tight: lets through and reports it' ($r.Code -eq 0 -and
+        $r.Out -match 'Laufwerk des Projekts' -and $r.Out -match 'arbeitskopien\.py')
+    $r = Invoke-Hook 'Agent' '' '50' $tight
+    Check 'hook project drive tight: reported at the start of an agent' ($r.Code -eq 0 -and
+        $r.Out -match 'Laufwerk des Projekts')
+    $r = Invoke-Hook 'Bash' 'git status' '50' $tight
+    Check 'hook project drive tight: light command stays silent' ($r.Code -eq 0 -and $r.Out -eq '')
+    $r = Invoke-Hook 'Bash' 'dotnet build' '50' @('-ProjektLaufwerk', 'X', '-ProjektFreiGB', '50')
+    Check 'hook project drive enough: silent' ($r.Code -eq 0 -and $r.Out -eq '' -and $r.Err -eq '')
+    $r = Invoke-Hook 'Bash' 'dotnet build' '15' $tight
+    Check 'hook both tight: one note names both' ($r.Code -eq 0 -and $r.Out -match 'wird knapp' -and
+        $r.Out -match 'Laufwerk des Projekts')
+    $r = Invoke-Hook 'Bash' 'dotnet build' '5' $tight
+    Check 'hook lock: the message names the drive of the project too' ($r.Code -eq 2 -and
+        $r.Err -match 'Laufwerk des Projekts')
+
     # --- registered ---------------------------------------------------------------
     $settings = [IO.File]::ReadAllText((Join-Path $repo '.claude\settings.json')) | ConvertFrom-Json
     $entry = @($settings.hooks.PreToolUse | Where-Object { ($_.hooks.command -join ' ') -match 'platte-check\.ps1' })
