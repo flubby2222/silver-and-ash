@@ -262,7 +262,7 @@ class Kasten:
 
 
 SCHEIDE = ((-0.135, 0.935, -0.172), (0.125, 1.105, -0.125))
-HAND = ((-0.338, 0.72, -0.082), (-0.19, 1.05, 0.085))             # linke Hand mit Manschette und Rueschen
+HAND = ((-0.338, 0.706, -0.082), (-0.19, 1.05, 0.099))            # linke Hand mit Manschette und Rueschen
 KAPSELN_ECKEN = ("huefte", "ruecken", "arm_l")        # Kapseln, gegen die die Mantelecken geprueft werden (Beine: Profil)
 
 
