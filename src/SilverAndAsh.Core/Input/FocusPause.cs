@@ -13,6 +13,16 @@ public static class FocusPause
     public static bool MenuOpen(bool menuOpen, bool windowFocused) => menuOpen || !windowFocused;
 
     /// <summary>
+    /// Whether the window is in front (issues #428 and #1807). Raylib only remembers focus events: a window that never had
+    /// the focus - another one was clicked while the game loaded - still counts as focused. So Windows' own answer counts,
+    /// too: <paramref name="foreground"/> is the window in front, <paramref name="window"/> the game's. Zero means unknown
+    /// (not Windows, or no window is in front for a moment), then Raylib's answer stands alone. An input script is always
+    /// in front.
+    /// </summary>
+    public static bool InFront(bool scripted, bool reportsFocus, nint window, nint foreground) =>
+        scripted || (reportsFocus && (window == 0 || foreground == 0 || foreground == window));
+
+    /// <summary>
     /// Whether the game is silent (issue #1807): while the window is not in front or while a player has muted it. The
     /// volume setting itself stays, so it is back with the focus - and a muted game stays muted then. An input script
     /// counts as in front (<c>Controls.IsWindowFocused</c>), so test drives keep their sound.

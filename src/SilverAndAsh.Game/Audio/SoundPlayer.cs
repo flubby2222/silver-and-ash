@@ -488,7 +488,9 @@ internal sealed class SoundPlayer : IDisposable
 
         _windowFocused = focused;
         ApplyMaster();
-        _log?.Info(focused ? "Sound back: the window is in front." : "Sound silent: the window is in the background.");
+        _log?.Info(!focused ? "Sound silent: the window is in the background."
+            : _mutedByKey ? "The window is in front again; the sound stays muted (N)."
+            : "Sound back: the window is in front.");
     }
 
     /// <summary>
