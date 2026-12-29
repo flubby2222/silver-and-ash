@@ -72,14 +72,22 @@ internal sealed class EnemySteering
 
     private readonly Prowling _prowling;
 
+    // Issue #1731: the way round a column or the staircase right between it and its target (null: it has none of its own for
+    // that), and whether it is on it.
+    private readonly RoundWalk? _roundWalk;
+    private bool _goesRound;
+
     /// <summary>
     /// Steering for a body of <paramref name="radius"/> and <paramref name="height"/> that falls with
     /// <paramref name="gravity"/>, searches its way anew every <paramref name="repathTicks"/> and gets over steps of
     /// <paramref name="stepHeight"/> on its way (a flier: over every floor). It need not get closer to its target than
-    /// <paramref name="near"/> (middle to middle; by default until the two bodies almost touch).
+    /// <paramref name="near"/> (middle to middle; by default until the two bodies almost touch). With
+    /// <paramref name="goesRound"/> it goes close round a column to a target right behind it (<see cref="RoundWalk"/>); that is
+    /// for those who want to get up to a player, not for one that keeps its distance.
     /// </summary>
     public EnemySteering(
-        float radius, float height, float gravity, int repathTicks, float stepHeight = BodySizes.Player.StepHeight, float? near = null)
+        float radius, float height, float gravity, int repathTicks, float stepHeight = BodySizes.Player.StepHeight, float? near = null,
+        bool goesRound = true)
     {
         _radius = radius;
         _height = height;
@@ -88,12 +96,13 @@ internal sealed class EnemySteering
         _stepHeight = stepHeight;
         _near = near ?? radius + BodySizes.Player.Radius + 0.1f;
         _prowling = new Prowling(radius, height, stepHeight);
+        _roundWalk = goesRound ? new RoundWalk(radius, height, stepHeight, _near, repathTicks) : null;
     }
 
     /// <summary>Its searches for ways that fit its body. A world lets all its enemies share theirs and take turns.</summary>
     public FittedWaySearches FittedWays { get; set; } = new();
 
-    /// <summary>The waypoints still ahead on the way last searched (empty while it goes straight or knows no way).</summary>
+    /// <summary>The waypoints still ahead on the way last searched (empty while it goes straight or round a column, or knows no way).</summary>
     public IReadOnlyList<Vector3> Waypoints => _waypoints;
 
     /// <summary>The distance between two points on the ground plane - heights do not count.</summary>
@@ -161,12 +170,21 @@ internal sealed class EnemySteering
     /// <summary>
     /// The point to head for on the way from <paramref name="position"/> to <paramref name="target"/>: the target
     /// itself if nothing is in the way or it is right by it at a teleporter (<see cref="IsByTheMirrors"/>), otherwise the
-    /// next waypoint (<see cref="NextWaypoint"/>).
+    /// next waypoint (<see cref="NextWaypoint"/>). With only a column or the staircase between the two it goes round that
+    /// (<see cref="RoundWalk"/>, issue #1731).
     /// Null if there is no way. <paramref name="ways"/> is the level the way is searched in (chest cells may be wall there),
     /// <paramref name="level"/> the one whose columns it must get past.
     /// </summary>
     public Vector3? NextPoint(Level ways, Level level, Vector3 position, Vector3 target)
     {
+        var round = _roundWalk?.Next(ways, level, position, target);
+        _goesRound = round is not null;
+        if (_goesRound)
+        {
+            ForgetWay();
+            return round;
+        }
+
         if (_followsFittedWay
             ? CanGoStraight(ways, position, target) && FitsStraight(ways, level, position, target)
             : CanGoStraight(ways, position, target) || HeadsStraightByTheMirrors(ways, level, position, target))
@@ -422,22 +440,23 @@ internal sealed class EnemySteering
     /// <summary>
     /// Where to head from <paramref name="position"/> to get to <paramref name="point"/> past the solids of
     /// <paramref name="level"/> that stand in the straight way: round props (<see cref="BoxDetour"/>), then round columns
-    /// (<see cref="ColumnDetour"/>). On a way that fits the body the point itself: that way is free.
+    /// (<see cref="ColumnDetour"/>). On a way that fits the body and on the one round a column (<see cref="RoundWalk"/>) the
+    /// point itself: that way is free.
     /// </summary>
     public Vector3 PastSolids(Level level, Vector3 position, Vector3 point) =>
-        _followsFittedWay ? point : RoundSolids(level, position, point);
+        _followsFittedWay || _goesRound ? point : RoundSolids(level, position, point);
 
     private Vector3 RoundSolids(Level level, Vector3 position, Vector3 point) =>
         ColumnDetour.Around(level, position, BoxDetour.Around(level, position, point, _radius, _height, _stepHeight), _radius);
 
     /// <summary>
-    /// True if a wall (issue #1681), a prop it can go round (<see cref="ILevelSolid.WayRoundBox"/>,
+    /// True if a wall (issue #1681), a column or the staircase (issue #1731), a prop it can go round (<see cref="ILevelSolid.WayRoundBox"/>,
     /// issue #1007) or a solid it can go into (<see cref="ILevelSolid.Openings"/>: the mirrors of a teleporter, issue #1611)
     /// stops a blow from its <paramref name="eye"/> at <paramref name="player"/> (issue #1475: also a grille it sees
     /// through): a blow from here would only hit that, so it walks on instead of drawing back for one - else nobody behind
-    /// the corner of a wall, a chair or a mirror could ever be hit.
+    /// the corner of a wall, a column, a chair or a mirror could ever be hit.
     /// It looks at the same points as the blow itself (<see cref="BlowReaches"/>), so the two never disagree about a corner the
-    /// line only grazes. Columns and the staircase do not count.
+    /// line only grazes.
     /// </summary>
     public bool MustGoRoundTo(Level level, Vector3 position, Vector3 eye, Player player)
     {
@@ -478,7 +497,7 @@ internal sealed class EnemySteering
     }
 
     private bool CanBeGoneRound(ILevelSolid solid, float feet) =>
-        solid.Openings.Count > 0 || solid.WayRoundBox(feet, _height, _stepHeight) is not null;
+        solid.StraightWayCircle is not null || solid.Openings.Count > 0 || solid.WayRoundBox(feet, _height, _stepHeight) is not null;
 
     /// <summary>Drops the way it followed: it goes straight now. The count to the next search runs on.</summary>
     public void ForgetWay()
