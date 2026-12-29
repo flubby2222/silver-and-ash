@@ -267,8 +267,9 @@ public class PropBreakingTests
     }
 
     // The place is chosen when the fall begins; nobody looks again when the crate lands. Who has walked there by then
-    // ('G' ghoul, 'B' bat, '.' the player himself) is pushed aside: he stands free, was not thrown far, and the enemy still
-    // gets at the player. In the open and where the crate lands beside a wall with no room for a body in between.
+    // ('G' ghoul, 'B' bat, '.' the player himself) breaks it (issue #1737; before, it pushed them aside): he stands free, was
+    // not moved, and the enemy still gets at the player. In the open and where the crate lands beside a wall with no room
+    // for a body in between.
     [Theory]
     [InlineData('.', 4)]
     [InlineData('.', 7)]
@@ -276,7 +277,7 @@ public class PropBreakingTests
     [InlineData('G', 7)]
     [InlineData('B', 4)]
     [InlineData('B', 7)]
-    public void Who_stands_where_the_crate_lands_is_pushed_aside_and_goes_on(char who, int column)
+    public void Who_stands_where_the_crate_lands_breaks_it_and_goes_on(char who, int column)
     {
         var landings = 0;
         foreach (var x in new[] { -0.3f, -0.1f, 0f, 0.1f, 0.3f })
@@ -323,12 +324,24 @@ public class PropBreakingTests
         }
 
         world.Tick(PlayerInput.None);
-        Assert.Single(world.Events.OfType<PropLanded>());
-        Assert.True(Stuck(0f) || enemy is Bat, "The crate did not land on anybody - the test would prove nothing.");
+
+        // Issue #1737: it breaks on the body - only a bat may have flown on from under it by then - and nobody is in it.
+        var broken = world.Events.OfType<PropBroken>().Where(broken => broken.Prop == falling.To && broken.PlayerId is null).ToList();
+        if (enemy is not Bat || broken.Count > 0)
+        {
+            Assert.Single(broken);
+            Assert.Empty(world.Events.OfType<PropLanded>());
+        }
+        else
+        {
+            Assert.Single(world.Events.OfType<PropLanded>());
+        }
+
+        Assert.False(Stuck(0f), $"In something at {Body().Position}, put at {spot}.");
         RunTicks(world, PlayerInput.None, Second / 4);
 
         Assert.False(Stuck(0.01f), $"Still in something at {Body().Position}, put at {spot}.");
-        Assert.True(FlatDistance(spot, Body().Position) < 2f, $"Thrown from {spot} to {Body().Position}.");
+        Assert.True(FlatDistance(spot, Body().Position) < (enemy is null ? 0.001f : 2f), $"Thrown from {spot} to {Body().Position}.");
         if (enemy is null)
         {
             var before = world.Player.Position;
@@ -468,6 +481,27 @@ public class PropBreakingTests
         var again = other.Restarted();
         Assert.Equal([urn], again.Level.Props);
         Assert.True(Assert.Single(again.Props).IsStanding);
+    }
+
+    // The sound of a blow comes from its place: on what stays, what holds and what breaks.
+    [Theory]
+    [InlineData("candle stand")]
+    [InlineData("table")]
+    [InlineData("barrel")]
+    public void A_blow_is_told_at_the_spot_it_lands_on(string name)
+    {
+        var (world, prop) = Before(name);
+
+        var hit = Assert.Single(Swing(world, Middle(prop)), told => told is PropStruck or PropDamaged or PropBroken);
+
+        var spot = hit switch
+        {
+            PropStruck struck => struck.Spot,
+            PropDamaged damaged => damaged.Spot,
+            _ => ((PropBroken)hit).Spot,
+        };
+        Assert.Equal(spot, hit.Place);
+        Assert.InRange(Vector3.Distance(spot, PropStrike.Nearest(prop, spot)), 0f, 0.001f);
     }
 
     private static GameWorld WorldWith(Balance balance, params Prop[] props) =>

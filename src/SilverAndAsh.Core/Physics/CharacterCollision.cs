@@ -74,12 +74,18 @@ public static class CharacterCollision
     /// <paramref name="standingHeight"/>, for a body that is ducked now and will stand up again; without one its
     /// <paramref name="height"/>.
     /// </para>
+    /// <para>
+    /// <paramref name="ram"/> is asked in every part of the move, before the breakable props of the level stop the body, with
+    /// where it would be then and its velocity over the ground; the move goes on in the level it gives back. So what breaks
+    /// under a dash (issue #1737) costs it no speed. All else has stopped it before, a step without headroom too: it rams
+    /// nothing behind that.
+    /// </para>
     /// </summary>
     public static (Vector3 Position, Vector3 Velocity) Move(
         Level level, Vector3 position, Vector3 velocity, float radius, float seconds,
         float height = BodySizes.Player.Height, float stepHeight = BodySizes.Player.StepHeight,
         IReadOnlyList<CylinderBody>? bodies = null, IReadOnlyList<BoxBody>? boxes = null, bool climbs = false,
-        float? standingHeight = null)
+        float? standingHeight = null, Func<Vector3, Vector3, Level>? ram = null)
     {
         ArgumentNullException.ThrowIfNull(level);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(radius);
@@ -102,20 +108,14 @@ public static class CharacterCollision
 
             var before = position;
             position += new Vector3(velocity.X, 0f, velocity.Z) * stepSeconds;
-
-            (position, velocity) = ResolveAll(level, position, velocity, radius, height, stepHeight, bodies, boxes);
-
-            // The same once more where a step without headroom is in the way: with the step the body can take there, the
-            // higher ones push it out and it slides along them. A flier (unbounded step) does not step up.
-            if (!float.IsPositiveInfinity(stepHeight))
+            if (ram is not null)
             {
-                var climbable = FindFooting(level, position, radius, height, stepHeight, boxes, standingHeight ?? height).StepHeight;
-                if (climbable < stepHeight)
-                {
-                    (position, velocity) = ResolveAll(level, position, velocity, radius, height, climbable, bodies, boxes);
-                }
+                var lasting = level.Solids.Where(solid => solid is not Prop { Kind.Breaks: true }).ToList();
+                var (reached, _) = Resolve(level, lasting, position, velocity, radius, height, stepHeight, bodies, boxes, standingHeight);
+                level = ram(reached, velocity with { Y = 0f });
             }
 
+            (position, velocity) = Resolve(level, level.Solids, position, velocity, radius, height, stepHeight, bodies, boxes, standingHeight);
             if (PressedIntoOpenSolid(level, before, position, radius, height, stepHeight))
             {
                 (position, velocity) = (before, new Vector3(0f, velocity.Y, 0f));
@@ -125,14 +125,34 @@ public static class CharacterCollision
         return (position, velocity);
     }
 
+    // Pushes the body out of everything, with these `solids` for those of the level.
+    private static (Vector3 Position, Vector3 Velocity) Resolve(
+        Level level, IReadOnlyList<ILevelSolid> solids, Vector3 position, Vector3 velocity, float radius, float height, float stepHeight,
+        IReadOnlyList<CylinderBody>? bodies, IReadOnlyList<BoxBody>? boxes, float? standingHeight)
+    {
+        (position, velocity) = ResolveAll(level, solids, position, velocity, radius, height, stepHeight, bodies, boxes);
+
+        // The same once more where a step without headroom is in the way: with the step the body can take there, the
+        // higher ones push it out and it slides along them. A flier (unbounded step) does not step up.
+        if (float.IsPositiveInfinity(stepHeight))
+        {
+            return (position, velocity);
+        }
+
+        var climbable = FindFooting(level, position, radius, height, stepHeight, boxes, standingHeight ?? height).StepHeight;
+        return climbable < stepHeight
+            ? ResolveAll(level, solids, position, velocity, radius, height, climbable, bodies, boxes)
+            : (position, velocity);
+    }
+
     // Bodies and boxes first, walls last: walls always win, so nobody is ever pushed into a wall.
     private static (Vector3 Position, Vector3 Velocity) ResolveAll(
-        Level level, Vector3 position, Vector3 velocity, float radius, float height, float stepHeight,
+        Level level, IReadOnlyList<ILevelSolid> solids, Vector3 position, Vector3 velocity, float radius, float height, float stepHeight,
         IReadOnlyList<CylinderBody>? bodies, IReadOnlyList<BoxBody>? boxes)
     {
         (position, velocity) = ResolveSolidOverlaps(bodies, position, velocity, radius, height, stepHeight, SinglePass);
         (position, velocity) = ResolveSolidOverlaps(boxes, position, velocity, radius, height, stepHeight, SinglePass);
-        (position, velocity) = ResolveSolidOverlaps(level.Solids, position, velocity, radius, height, stepHeight, SinglePass);
+        (position, velocity) = ResolveSolidOverlaps(solids, position, velocity, radius, height, stepHeight, SinglePass);
         return ResolveOverlaps(level, position, velocity, radius, height, stepHeight);
     }
 

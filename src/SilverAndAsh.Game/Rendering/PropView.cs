@@ -176,15 +176,15 @@ internal sealed class PropView : IDisposable
             shown.FallStart = PropImpact.GoneFromTick(world, piece) ?? fall.StartTick;
         }
 
-        if (piece.Hits > shown.Hits && piece.HitBy is { } weapon)
+        if (piece.Hits > shown.Hits)
         {
-            TakeHits(world, piece, shown, weapon);
+            TakeHits(world, piece, shown, piece.HitBy);
         }
 
         return shown;
     }
 
-    private void TakeHits(GameWorld world, PropPiece piece, Shown shown, WeaponKind weapon)
+    private void TakeHits(GameWorld world, PropPiece piece, Shown shown, WeaponKind? weapon)
     {
         var model = piece.Prop.Kind.Model;
         if (shown.Break is null)
@@ -216,7 +216,7 @@ internal sealed class PropView : IDisposable
         }
     }
 
-    // A swing sweeps across to the right of the one who swings, a shot goes straight on.
+    // A swing sweeps across to the right of the one who swings, a shot or a dash goes straight on.
     private static Vector3 Way(Vector3 direction, bool melee) =>
         melee ? (direction * 0.7f) + (new Vector3(-direction.Z, 0f, direction.X) * 0.75f) : direction;
 

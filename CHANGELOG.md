@@ -15,9 +15,12 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ### Geändert
 - **Jagdaxt in den Farben der übrigen Waffen (#1742):** Grauer Stahl, silberne Schneide, braunes Holz und Leder, in der Hand, als Beute, auf der Karte und im HUD. Vorher war der Kopf bläulich.
 - **Ein Geheimraum aus Erde (#1416):** Einer der beiden Geheimräume ist jetzt in die Erde gegraben: Erdwände, Holzverbau und Wurzeln statt Stein, und er ist niedriger als die übrigen Räume. Wer seine rissige Wand aufbricht, steigt durch ein gezacktes Loch in der Mauer.
+- **Dash zerbricht Props (#1737, vorläufig):** Wer durch Kisten, Fässer und andere zerbrechliche Stücke dasht, zerbricht sie und wird davon nicht gebremst. Jeder Dash zählt je Stück als ein Treffer; der Tisch zerbricht erst beim dritten und steht bis dahin im Weg wie bisher. Kerzenständer, Ausweichschritt und Gegner sind nicht betroffen.
+- **Fallende Kiste zerbricht an dir (#1737, vorläufig):** Fällt die obere Kiste eines Stapels auf dich oder einen Gegner, zerbricht sie dort und schiebt niemanden mehr zur Seite. Sie macht keinen Schaden; Silber gibt es wie bei jedem Bruch.
 - **Armbrust-Skelett: jeder Knochen beweglich (#1537):** Das Modell hat statt fünf starrer Teile 27 Knoten mit Drehpunkt (Schädel, Kiefer, Arme, Beine, Armbrust, Sehne und mehr), damit es laufen, spannen und zerfallen kann. Ruhe und Ankündigung sind jetzt zwei Haltungen desselben Modells; `crossbow_skeleton_announce.glb` entfällt. Im Musterraum sieht es aus wie vorher.
 
 ### Behoben
+- **Endbildschirm zählt alle Gegner (#1690):** Getötete Armbrust-Skelette und Gruftwächter stehen jetzt mit in der Liste und in `runs.log`. Passt die Liste nicht ins Fenster, lässt sie sich mit Mausrad oder Pfeiltasten blättern.
 - **Gegner zittern nicht mehr am Kistenstapel (#1728):** Lehnst du an einem Kistenstapel, tritt ein Ghul oder Gorm nicht mehr endlos auf der Stelle, sondern kommt herum und greift an.
 - **Wurfmesser beim abgebrochenen Nachladen (#1751):** Weicht man mitten im Nachladen aus, verschwinden keine Messer mehr im Bild. Die Hand taucht kurz ab und kommt mit den Messern zurück, die noch da sind.
 - **Minimap-Pfeil steht ruhig (#1756):** Dreht sich die Karte mit, zittert der Pfeil in der Mitte nicht mehr. Außerdem wird die Karte nur noch neu gezeichnet, wenn sich etwas ändert, das spart Rechenzeit.
