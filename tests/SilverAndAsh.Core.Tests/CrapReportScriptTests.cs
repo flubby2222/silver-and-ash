@@ -92,6 +92,104 @@ public class CrapReportScriptTests
         Assert.DoesNotContain("Traceback", result.Error);
     }
 
+    [Fact]
+    public void One_method_is_printed_also_below_the_threshold_and_no_report_is_written()
+    {
+        using var folder = new TempFolder();
+        // All four lines covered: CRAP is the complexity, 6 - below the threshold of the data block (10).
+        var coverage = WriteCoverage(folder, "first.xml", decideCovered: 4);
+
+        var result = Run(["--coverage", coverage, "--method", "Widget.Decide"]);
+
+        result.AssertSucceeded();
+        var line = Assert.Single(result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        Assert.StartsWith("SilverAndAsh.Core.Sample.Widget.Decide: CRAP 6,0 (branches 6,0), complexity 6, lines 100,0 %",
+            line);
+        Assert.Empty(Directory.GetFiles(folder.Path, "crap-*.md"));
+    }
+
+    [Theory]
+    [InlineData("Run")]
+    [InlineData("SilverAndAsh.Core.Sample.Widget.Run")]
+    public void A_method_comes_with_its_lambdas(string query)
+    {
+        using var folder = new TempFolder();
+
+        var result = Run(["--coverage", WriteCoverage(folder, "first.xml", decideCovered: 2), "--method", query]);
+
+        result.AssertSucceeded();
+        var lines = result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(2, lines.Length);
+        Assert.Contains("CRAP 72,0", lines[0]);
+        Assert.Contains("CRAP 20,0", lines[1]);
+    }
+
+    [Theory]
+    // A part of a name is no name: "Dec" must not print Decide.
+    [InlineData("Dec")]
+    [InlineData("get.Decide")]
+    public void An_unknown_method_stops_with_close_names_instead_of_a_traceback(string query)
+    {
+        using var folder = new TempFolder();
+
+        var result = Run(["--coverage", WriteCoverage(folder, "first.xml", decideCovered: 2), "--method", query]);
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains($"no method '{query}'", result.Error);
+        Assert.Contains("Widget.Decide", result.Error);
+        Assert.DoesNotContain("Traceback", result.Error);
+    }
+
+    [Fact]
+    public void One_method_and_a_report_file_together_are_refused()
+    {
+        using var folder = new TempFolder();
+        var target = Path.Combine(folder.Path, "crap-2026-12-01.md");
+
+        var result = Run(["--coverage", WriteCoverage(folder, "first.xml", decideCovered: 2), "--method", "Decide",
+            "--out", target]);
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains("--method", result.Error);
+        Assert.False(File.Exists(target));
+    }
+
+    /// <summary>
+    /// The work folder is removed when the script is ended by a signal (issue #749): the script raises SIGTERM itself
+    /// while it reads the coverage file, and the wrapper looks whether the folder it made is still there.
+    /// </summary>
+    [Fact]
+    public void A_signal_during_the_run_removes_the_work_folder()
+    {
+        using var folder = new TempFolder();
+        var coverage = WriteCoverage(folder, "first.xml", decideCovered: 2);
+        var wrapper = Path.Combine(folder.Path, "abort_wrapper.py");
+        File.WriteAllText(wrapper, """
+            import importlib.util, os, signal, sys
+            spec = importlib.util.spec_from_file_location("crap_report", sys.argv[1])
+            report = importlib.util.module_from_spec(spec)
+            sys.modules["crap_report"] = report
+            spec.loader.exec_module(report)
+            made = []
+            mkdtemp = report.tempfile.mkdtemp
+            report.tempfile.mkdtemp = lambda **kw: made.append(mkdtemp(**kw)) or made[-1]
+            report.read_cobertura = lambda path: signal.raise_signal(signal.SIGTERM)
+            sys.argv = ["crap-report.py", "--coverage", sys.argv[2], "--no-check", "--out", sys.argv[3]]
+            try:
+                report.main()
+            except SystemExit as end:
+                print("ended with", end.code)
+            print("made", len(made), "left", sum(os.path.exists(path) for path in made))
+            """);
+
+        var result = Python([wrapper, RepositoryFiles.Find("tools/crap-report.py"), coverage,
+            Path.Combine(folder.Path, "crap-2026-12-01.md")]);
+
+        result.AssertSucceeded();
+        Assert.Contains($"ended with {128 + 15}", result.Output);
+        Assert.Contains("made 1 left 0", result.Output);
+    }
+
     // ------------------------------------------------------------------ helpers
 
     /// <summary>
@@ -151,7 +249,10 @@ public class CrapReportScriptTests
     private static ScriptResult RunReport(TempFolder folder, string coverage, string date) =>
         Run(["--coverage", coverage, "--no-check", "--date", date, "--out", Path.Combine(folder.Path, $"crap-{date}.md")]);
 
-    private static ScriptResult Run(string[] arguments)
+    private static ScriptResult Run(string[] arguments) =>
+        Python([RepositoryFiles.Find("tools/crap-report.py"), .. arguments]);
+
+    private static ScriptResult Python(string[] arguments)
     {
         var script = RepositoryFiles.Find("tools/crap-report.py");
         var start = new ProcessStartInfo(OperatingSystem.IsWindows() ? "python" : "python3")
@@ -163,7 +264,6 @@ public class CrapReportScriptTests
             StandardErrorEncoding = System.Text.Encoding.UTF8,
         };
         start.Environment["PYTHONIOENCODING"] = "utf-8";
-        start.ArgumentList.Add(script);
         foreach (var argument in arguments)
         {
             start.ArgumentList.Add(argument);
