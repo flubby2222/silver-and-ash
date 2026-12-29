@@ -104,10 +104,11 @@ public class TeleporterMutantTests
         Assert.Equal(player, next);
     }
 
-    // The player behind the back mirror of a teleporter has to be walked round to, one behind a column does not.
+    // The player behind the back mirror of a teleporter has to be walked round to, and since issue #1731 one behind a column too:
+    // a blow at them would only hit the stone.
     [Theory]
     [InlineData(true, true)]
-    [InlineData(false, false)]
+    [InlineData(false, true)]
     public void Only_what_one_can_go_round_or_into_makes_an_enemy_walk_on_instead_of_striking(bool mirrors, bool walksOn)
     {
         var hall = Hall();
