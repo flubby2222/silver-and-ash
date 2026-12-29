@@ -23,6 +23,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Armbrust-Skelett: jeder Knochen beweglich (#1537):** Das Modell hat statt fünf starrer Teile 27 Knoten mit Drehpunkt (Schädel, Kiefer, Arme, Beine, Armbrust, Sehne und mehr), damit es laufen, spannen und zerfallen kann. Ruhe und Ankündigung sind jetzt zwei Haltungen desselben Modells; `crossbow_skeleton_announce.glb` entfällt. Im Musterraum sieht es aus wie vorher.
 
 ### Behoben
+- **Jägerstiefel sind innen nicht mehr durchsichtig (#1783):** Von oben sieht man in den Schaft statt durch ihn hindurch.
 - **Feuerschalen in Gorms Halle (#1758, vorläufig):** Die vier Schalen an der Wand hängen etwas höher, du gehst jetzt aufrecht darunter durch. Vorher steckte nach einem Ausweichschritt der Kopf kurz in der Konsole, und du wurdest zur Seite geschoben, manchmal in eine Wand.
 - **Endbildschirm zählt alle Gegner (#1690):** Getötete Armbrust-Skelette und Gruftwächter stehen jetzt mit in der Liste und in `runs.log`. Passt die Liste nicht ins Fenster, lässt sie sich mit Mausrad oder Pfeiltasten blättern.
 - **Gegner zittern nicht mehr am Kistenstapel (#1728):** Lehnst du an einem Kistenstapel, tritt ein Ghul oder Gorm nicht mehr endlos auf der Stelle, sondern kommt herum und greift an.
