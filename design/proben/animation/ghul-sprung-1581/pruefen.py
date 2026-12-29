@@ -1,0 +1,104 @@
+"""Misst jede Phase: Auflagen (Rest der Rechnung, Rutschen), Boden, Teile ineinander, Gelenktempo, Beugerichtung, Hoehe.
+Aufruf: pruefen.py [A|B] [--gegenprobe]. Die Gegenprobe verdirbt die Bewegung absichtlich; dann muessen Befunde kommen."""
+import sys
+
+import numpy as np
+
+from figur import ARME, BEINE, ELTERN, GROESSE, TEILE, AT, beuge
+from rechnen import Bewegung
+
+# Grenzen: Rutschen und Boden in Metern im Spiel, Gelenktempo in Grad je Tick, Ecken im fremden Teil (Ruhehaltung gemessen, dazu Spielraum)
+GRENZE = dict(rutsch=.012, boden=-.03, rest=.006, tempo=38)
+PAARE = [(a, b) for a in range(11) for b in range(11) if a != b and not (a in (1, 2) and b in (1, 2))]
+
+
+def drinnen(punkte, ecken, dreiecke):
+    """Windungszahl: Anteil des vollen Raumwinkels, unter dem ein Punkt die Flaeche sieht; ueber 0,5 liegt er drin."""
+    a, b, c = (ecken[dreiecke[:, i]][None] - punkte[:, None] for i in range(3))
+    la, lb, lc = (np.linalg.norm(x, axis=2) for x in (a, b, c))
+    zaehler = np.einsum("ijk,ijk->ij", a, np.cross(b, c))
+    nenner = la * lb * lc + (a * b).sum(2) * lc + (b * c).sum(2) * la + (c * a).sum(2) * lb
+    return np.abs(2 * np.arctan2(zaehler, nenner).sum(1)) / (4 * np.pi) > .5
+
+
+def durchdringung(mod, w):
+    """Ecken je Teilpaar, die im anderen Teil stecken, ohne die Umgebung des gemeinsamen Gelenks."""
+    e, f = mod.ecken(w), mod.rahmen(w)
+    aus = {}
+    for a, b in PAARE:
+        lo, hi = e[b].min(0), e[b].max(0)
+        p = e[a]
+        if ELTERN[a] == b or ELTERN[b] == a:
+            p = p[np.linalg.norm(p - f[a if ELTERN[a] == b else b][3, :3], axis=1) > .14]
+        p = p[((p > lo) & (p < hi)).all(1)]
+        if len(p):
+            n = int(drinnen(p, e[b], mod.dreiecke[b]).sum())
+            if n:
+                aus[(TEILE[a], TEILE[b])] = n
+    return aus
+
+
+def pruefe(fassung, ende, verderben=False):
+    bew = Bewegung(fassung, ende)
+    if verderben:
+        for t, w in enumerate(bew.haltungen):
+            w[AT["RootLift"]] -= .06
+            w[AT["Forward"]] += .05 * np.sin(t)
+            w[AT["UpperArmLeft"]] *= -1
+    mod, befunde = bew.mod, []
+    ecken = [bew.ecken(t) for t in range(bew.dauer + 1)]
+    rutsch, rest = 0, 0
+    for g in "LRlr":
+        teil, kontakt = (ARME[g][1], mod.hand[g]) if g in ARME else (BEINE[g][1], mod.zeh[g])
+        rest = max([rest] + [r for r in bew.fehler[g].values()])
+        zu = {t: r for t, r in bew.fehler[g].items() if r > GRENZE["rest"]}
+        if zu:
+            befunde.append(f"{g}: Auflage nicht erreichbar, Ticks {', '.join(f'{t}:{r * 1000:.0f}mm' for t, r in zu.items())}")
+        for a in bew._glied(g)[0]:
+            orte = []
+            for t in range(a[0], min(a[1], bew.dauer) + 1):
+                f = mod.rahmen(bew.haltungen[t])[teil]
+                orte.append((kontakt @ f[:3, :3] + f[3, :3] + [0, 0, bew.weg(t)])[[0, 2] if g in ARME else [2]] * GROESSE)
+            s = max(np.linalg.norm(o - orte[0]) for o in orte)
+            rutsch = max(rutsch, s)
+            if s > GRENZE["rutsch"]:
+                befunde.append(f"{g} Tick {a[0]}-{a[1]}: rutscht {s * 100:.1f} cm")
+    tief = [min(x[:, 1].min() for x in e) * GROESSE for e in ecken]
+    boden = {}
+    for t, y in enumerate(tief):
+        if y < GRENZE["boden"]:
+            boden.setdefault(TEILE[int(np.argmin([x[:, 1].min() for x in ecken[t]]))], []).append((t, y))
+    for wer, l in boden.items():
+        befunde.append(f"{wer} im Boden, Ticks {l[0][0]}-{l[-1][0]} ({len(l)}), hoechstens {-min(y for _, y in l) * 100:.1f} cm")
+    h = np.array(bew.haltungen)
+    v = np.abs(np.diff(h, axis=0))
+    v[:, [13, 19]] = 0
+    for t, i in zip(*np.where(v > GRENZE["tempo"])):
+        befunde.append(f"Tick {t}->{t + 1}: Wert {i} springt {v[t, i]:.0f} Grad")
+    for g in "LRlr":
+        falsch = [t for t in range(bew.dauer + 1) if beuge(bew.haltungen[t], g) < 0]
+        if falsch:
+            befunde.append(f"{g}: Gelenk knickt falsch herum, Ticks {falsch[0]}-{falsch[-1]} ({len(falsch)})")
+    kopf = [max(e[1][:, 1].max(), e[0][:, 1].max()) * GROESSE for e in ecken]
+    alles = [max(x[:, 1].max() for x in e) * GROESSE for e in ecken]
+    null = durchdringung(mod, np.zeros(20))
+    schlimm = {}
+    for t in range(bew.dauer + 1):
+        for p, n in durchdringung(mod, bew.haltungen[t]).items():
+            if n > null.get(p, 0) + 4:
+                schlimm.setdefault(p, []).append((t, n))
+    print(f"\n{fassung} {ende}: Dauer {bew.dauer} Ticks, Flug {bew.an - bew.ab}, Rest der Auflagen hoechstens {rest * 1300:.1f} mm, Rutschen {rutsch * 1000:.1f} mm,"
+          f" tiefster Punkt {min(tief) * 100:.1f} cm,\n  Kopf/Kamm hoechstens {max(kopf):.2f} m (Tick {int(np.argmax(kopf))}), Klauen {max(alles):.2f} m,"
+          f" schnellstes Gelenk {v.max():.0f} Grad/Tick (Tick {int(np.argmax(v.max(1)))}, Wert {int(np.argmax(v.max(0)))}), Fuesse im Flug hoechstens"
+          f" {max(min(x[:, 1].min() for x in ecken[t][7:]) for t in range(bew.ab, bew.an + 1)) * GROESSE:.2f} m")
+    for p, l in schlimm.items():
+        befunde.append(f"{p[0]} in {p[1]}: Ticks {l[0][0]}-{l[-1][0]} ({len(l)}), hoechstens {max(n for _, n in l)} Ecken")
+    for b in befunde[:40]:
+        print("  !", b)
+    return befunde
+
+
+if __name__ == "__main__":
+    welche = [a for a in sys.argv[1:] if a in "AB"] or ["A", "B"]
+    alle = [b for f in welche for e in ("treffer", "daneben") for b in pruefe(f, e, "--gegenprobe" in sys.argv)]
+    print(f"\n{len(alle)} Befunde")
