@@ -218,6 +218,36 @@ public class WallNicheLookTests
         Assert.Throws<ArgumentException>(() => WallNicheLook.Place(level, 2, 2, RoomSide.South));
     }
 
+    // Open floor up to the rim of the level: no wall cell at all, only what lies beyond.
+    private const string Rim = "...\n.P.\n...";
+
+    [Theory]
+    [InlineData(1, 0, RoomSide.North, 3f, 0f)]
+    [InlineData(1, 2, RoomSide.South, 3f, 6f)]
+    [InlineData(0, 1, RoomSide.West, 0f, 3f)]
+    [InlineData(2, 1, RoomSide.East, 6f, 3f)]
+    public void At_the_rim_of_the_level_the_outside_is_the_wall_behind_a_niche(
+        int x, int z, RoomSide wall, float atX, float atZ)
+    {
+        // Issue #554: the level answers solid beyond its rim, so the niche stands against it like against any wall.
+        var (position, _, size) = WallNicheLook.Place(LevelParser.Parse(Rim), x, z, wall);
+
+        Assert.Equal(new Vector3(atX, 0f, atZ), position);
+        Assert.Equal(WallNicheSize.Corridor, size);
+    }
+
+    [Theory]
+    [InlineData(0, 0, RoomSide.North, "(-1, 0)")]
+    [InlineData(2, 2, RoomSide.South, "(3, 2)")]
+    [InlineData(0, 0, RoomSide.West, "(0, -1)")]
+    [InlineData(2, 2, RoomSide.East, "(2, 3)")]
+    public void In_a_corner_of_the_level_the_frame_would_reach_beyond_its_rim(int x, int z, RoomSide wall, string outside)
+    {
+        var error = Assert.Throws<ArgumentException>(() => WallNicheLook.Place(LevelParser.Parse(Rim), x, z, wall));
+
+        Assert.StartsWith($"The niche at cell ({x}, {z}) would reach into cell {outside},", error.Message);
+    }
+
     [Fact]
     public void Only_the_four_sides_of_a_cell_take_a_niche()
     {
