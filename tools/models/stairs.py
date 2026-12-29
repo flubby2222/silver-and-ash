@@ -335,11 +335,11 @@ def spiral():
     return [st, gl]
 
 
-def build(variant, werkstein, messing, eisen):
+def build(variant, werkstein, messing, eisen, name=None):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     coll = bpy.data.collections.new("Treppe")
     bpy.context.scene.collection.children.link(coll)
-    name = f"stairs_spiral_{variant}"
+    name = name or f"stairs_spiral_{variant}"
     tex, colours = atlas(variant, werkstein, messing, eisen)
     image = save_image(name, tex, os.path.join(OUT_DIR, name + ".png"))
     mat = export_material(name, image)
@@ -369,4 +369,5 @@ def main():
     write_sources()
 
 
-main()
+if __name__ == "__main__":
+    main()
