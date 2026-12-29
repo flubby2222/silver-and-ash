@@ -1,14 +1,16 @@
-"""Misst jede Phase: Auflagen (Rest der Rechnung, Rutschen), Boden, Teile ineinander, Gelenktempo, Beugerichtung, Hoehe.
-Aufruf: pruefen.py [A|B] [--gegenprobe]. Die Gegenprobe verdirbt die Bewegung absichtlich; dann muessen Befunde kommen."""
+"""Misst jede Phase: Auflagen (Rest der Rechnung, Rutschen), Schleifen zwischen zwei Auflagen, Boden, Teile ineinander, Gelenktempo, Beugerichtung, Hoehe.
+Dazu bei Treffer: Wie tief steckt ein Teil im Jaeger (Zylinder, Halbmesser 0,35 m, 0,95 m vor dem Landepunkt)?
+Aufruf: pruefen.py [A|B|N] [--gegenprobe] [--drehung 40,-80,...]. Die Gegenprobe verdirbt die Bewegung absichtlich; dann muessen Befunde kommen."""
 import sys
 
 import numpy as np
 
 from figur import ARME, BEINE, ELTERN, GROESSE, TEILE, AT, beuge
-from rechnen import Bewegung
+from runde2 import bewegung
 
 # Grenzen: Rutschen und Boden in Metern im Spiel, Gelenktempo in Grad je Tick, Ecken im fremden Teil (Ruhehaltung gemessen, dazu Spielraum)
-GRENZE = dict(rutsch=.012, boden=-.03, rest=.006, tempo=38)
+GRENZE = dict(rutsch=.012, boden=-.03, rest=.006, tempo=38, jaeger=.0, streift=.06, nah=.03)
+JAEGER = dict(vor=.95, halb=.35, hoch=1.8)
 PAARE = [(a, b) for a in range(11) for b in range(11) if a != b and not (a in (1, 2) and b in (1, 2))]
 
 
@@ -38,8 +40,26 @@ def durchdringung(mod, w):
     return aus
 
 
-def pruefe(fassung, ende, verderben=False):
-    bew = Bewegung(fassung, ende)
+def streift(bew, ecken, g):
+    """Schleift ein Glied zwischen zwei Auflagen? Weg des tiefsten Punkts je Tick, wenn er davor und danach unter 3 cm liegt.
+    Der letzte Tick vor dem Aufsetzen zaehlt nicht: Dort muss das Glied unten sein."""
+    teil = ARME[g][1] if g in ARME else BEINE[g][1]
+    traegt = [(a[0], a[1]) for a in bew.auflagen[g]]
+    aus = []
+    for t in range(bew.dauer):
+        if any(a <= t and t + 1 <= b for a, b in traegt) or any(t + 1 == a for a, _ in traegt):
+            continue
+        a, c = ecken[t][teil] * GROESSE, ecken[t + 1][teil] * GROESSE
+        i = int(np.argmin(a[:, 1] + c[:, 1]))
+        if max(a[i, 1], c[i, 1]) < GRENZE["nah"]:
+            s = float(np.hypot(*(c[i, [0, 2]] - a[i, [0, 2]])))
+            if s > GRENZE["streift"]:
+                aus.append((t + 1, s))
+    return aus
+
+
+def pruefe(fassung, ende, verderben=False, **mehr):
+    bew = bewegung(fassung, ende, **mehr)
     if verderben:
         for t, w in enumerate(bew.haltungen):
             w[AT["RootLift"]] -= .06
@@ -54,15 +74,35 @@ def pruefe(fassung, ende, verderben=False):
         zu = {t: r for t, r in bew.fehler[g].items() if r > GRENZE["rest"]}
         if zu:
             befunde.append(f"{g}: Auflage nicht erreichbar, Ticks {', '.join(f'{t}:{r * 1000:.0f}mm' for t, r in zu.items())}")
-        for a in bew._glied(g)[0]:
+        for a in bew.auflagen[g] if fassung == "N" else bew._glied(g)[0]:
             orte = []
             for t in range(a[0], min(a[1], bew.dauer) + 1):
                 f = mod.rahmen(bew.haltungen[t])[teil]
-                orte.append((kontakt @ f[:3, :3] + f[3, :3] + [0, 0, bew.weg(t)])[[0, 2] if g in ARME else [2]] * GROESSE)
+                p = kontakt @ f[:3, :3] + f[3, :3]
+                p = bew._welt(p[[0, 2]], t) if fassung == "N" else p[[0, 2]] + [0, bew.weg(t)]
+                orte.append(p[[0, 1] if g in ARME or fassung == "N" else [1]] * GROESSE)
             s = max(np.linalg.norm(o - orte[0]) for o in orte)
             rutsch = max(rutsch, s)
             if s > GRENZE["rutsch"]:
                 befunde.append(f"{g} Tick {a[0]}-{a[1]}: rutscht {s * 100:.1f} cm")
+        for t, s in streift(bew, ecken, g) if fassung == "N" else []:
+            befunde.append(f"{g} Tick {t}: streift in der Luft ueber den Boden, {s * 100:.0f} cm in einem Tick")
+    if ende == "treffer":
+        # Punkte auf jeder Flaeche: Ecken, Kantenmitten und Schwerpunkt
+        z0, tiefst = (bew.null if fassung == "N" else bew.vor + bew.weit) * GROESSE + JAEGER["vor"], []
+        for t, e in enumerate(ecken):
+            for i, (x, d) in enumerate(zip(e, mod.dreiecke)):
+                q = x[d] * GROESSE
+                q = np.concatenate([q[:, 0], (q[:, 0] + q[:, 1]) / 2, (q[:, 1] + q[:, 2]) / 2, (q[:, 0] + q[:, 2]) / 2, q.mean(1)])
+                q = q[q[:, 1] < JAEGER["hoch"]]
+                if len(q):
+                    tiefst.append((JAEGER["halb"] - np.hypot(q[:, 0], q[:, 2] - z0).min(), t, TEILE[i]))
+        drin = [x for x in tiefst if x[0] > GRENZE["jaeger"]]
+        naechst = max(tiefst)
+        print(f"\n{fassung}: Abstand zum Jaeger mindestens {-naechst[0] * 100:.1f} cm ({naechst[2]}, Tick {naechst[1]})")
+        for teil in dict.fromkeys(x[2] for x in drin):
+            l = [x for x in drin if x[2] == teil]
+            befunde.append(f"{teil} im Jaeger, Ticks {min(x[1] for x in l)}-{max(x[1] for x in l)}, bis {max(l)[0] * 100:.0f} cm tief (Tick {max(l)[1]})")
     tief = [min(x[:, 1].min() for x in e) * GROESSE for e in ecken]
     boden = {}
     for t, y in enumerate(tief):
@@ -99,6 +139,10 @@ def pruefe(fassung, ende, verderben=False):
 
 
 if __name__ == "__main__":
-    welche = [a for a in sys.argv[1:] if a in "AB"] or ["A", "B"]
+    welche = [a for a in sys.argv[1:] if a in "ABN"] or ["A", "B", "N"]
     alle = [b for f in welche for e in ("treffer", "daneben") for b in pruefe(f, e, "--gegenprobe" in sys.argv)]
+    if "--drehung" in sys.argv:   # so weit steht der Spieler nach dem Danebenspringen zur Seite
+        for winkel in map(float, sys.argv[sys.argv.index("--drehung") + 1].split(",")):
+            print(f"\n--- Drehung um {winkel:.0f} Grad")
+            alle += pruefe("N", "daneben", winkel=winkel)
     print(f"\n{len(alle)} Befunde")

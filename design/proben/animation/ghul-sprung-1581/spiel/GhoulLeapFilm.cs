@@ -9,6 +9,9 @@ namespace SilverAndAsh.Core.Photos;
 public static class GhoulLeapFilm
 {
     public const float StartsAt = 6.2f;
+
+    // Here the ghoul puts down the hand the new version begins with (measured with LEAP_LOG and anschluss.py takt).
+    public const float StartsInStep = 6.42f;
     private static readonly Vector3 PlayerAt = new(19f, 0f, 14f);
 
     /// <summary>How a player gets out of the way: not at all, jump and dash, the dodge on the ground, or just walking.</summary>
@@ -24,6 +27,8 @@ public static class GhoulLeapFilm
     [
         new("leap-a-hit", "x", studio => Scene(studio, 'A', Way.Stands, 0), FrameEvery: 1),
         new("leap-a-miss", "x", studio => Scene(studio, 'A', Way.Dash, 10), FrameEvery: 1),
+        new("leap-n-hit", "x", studio => Scene(studio, 'N', Way.Stands, 0, StartsInStep), FrameEvery: 1),
+        new("leap-n-miss", "x", studio => Scene(studio, 'N', Way.Dash, 10, StartsInStep), FrameEvery: 1),
         new("leap-b-hit", "x", studio => Scene(studio, 'B', Way.Stands, 0), FrameEvery: 1),
         new("leap-b-miss", "x", studio => Scene(studio, 'B', Way.Dash, 20), FrameEvery: 1),
     ];
@@ -46,7 +51,7 @@ public static class GhoulLeapFilm
             Ticks = 260,
             ShowsOnlyTheWorld = Environment.GetEnvironmentVariable("LEAP_SIDE") == "1",
             Input = _ => Follow(world, ghoul, GetOut(way, leap.Tick - GhoulLeapProbe.AnnounceTicks - after)),
-            StopWhen = _ => leap.Tick >= leap.LandsAt + (leap.Hit == true ? 42 : 58),
+            StopWhen = _ => leap.Tick >= leap.LandsAt + (leap.Hit == true ? 42 : 84),
         };
     }
 

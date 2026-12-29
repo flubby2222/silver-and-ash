@@ -175,8 +175,8 @@ def _suche(rest, start, starts, von, bis, frisch):
     return min(wahl, key=guete)
 
 
-def arm(mod, w, seite, ziel, start, hoehe=0.0, frisch=False):
-    """Winkel (Oberarm, Spreizung, Unterarm), mit denen die Hand ueber ziel (x, z) steht und ihr tiefster Punkt auf hoehe liegt."""
+def _hand(mod, w, seite, ziel, hoehe):
+    """Abweichung der Hand vom Ziel (x, z) und ihres tiefsten Punkts von hoehe, als Funktion der drei Armwinkel."""
     o, u, *_, sgn = ARME[seite]
     rumpf = mod.rahmen(w)[0]
     p, h = mod.punkte[u], mod.hand[seite]
@@ -187,8 +187,20 @@ def arm(mod, w, seite, ziel, start, hoehe=0.0, frisch=False):
         k = h @ fu[:3, :3] + fu[3, :3]
         return np.array([k[0] - ziel[0], k[2] - ziel[1], (p @ fu[:3, 1]).min() + fu[3, 1] - hoehe])
 
-    x = _suche(rest, start, STARTS_ARM, ARM_VON, ARM_BIS, frisch)
+    return rest
+
+
+def arm(mod, w, seite, ziel, start, hoehe=0.0, frisch=False, weit=False):
+    """Winkel (Oberarm, Spreizung, Unterarm), mit denen die Hand ueber ziel (x, z) steht und ihr tiefster Punkt auf hoehe liegt."""
+    rest = _hand(mod, w, seite, ziel, hoehe)
+    x = _suche(rest, start, STARTS_ARM, ARM_VON - [0, 25 if weit else 0, 0], ARM_BIS, frisch)
     return x, np.linalg.norm(rest(x))
+
+
+def schwung(mod, w, seite, ziel, mitte, hoehe):
+    """Hand in der Luft: nahe an den Winkeln mitte bleiben und dem Ziel nur so weit folgen, wie es der Arm hergibt (25 Grad wiegen 5 cm)."""
+    rest = _hand(mod, w, seite, ziel, hoehe)
+    return _loese(lambda v: np.concatenate([rest(v), (v - mitte) / 500]), mitte, ARM_VON - [0, 25, 0], ARM_BIS, mitte)
 
 
 def bein(mod, w, seite, z, start, hoehe=0.0, frisch=False):

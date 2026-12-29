@@ -1,5 +1,5 @@
 diff --git a/src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs b/src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs
-index b73626e0f..57e1ee0ba 100644
+index e3777c7a6..941700aa6 100644
 --- a/src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs
 +++ b/src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs
 @@ -16,6 +16,13 @@ public sealed partial class GameWorld
@@ -45,7 +45,7 @@ index 7ddcbf5d4..d4039eeb6 100644
          if (Knockback.IsActive)
          {
 diff --git a/src/SilverAndAsh.Core/Photos/MotionScenes.cs b/src/SilverAndAsh.Core/Photos/MotionScenes.cs
-index c239957fe..c60540091 100644
+index 1f2fae0c8..b4699bfe5 100644
 --- a/src/SilverAndAsh.Core/Photos/MotionScenes.cs
 +++ b/src/SilverAndAsh.Core/Photos/MotionScenes.cs
 @@ -29,6 +29,7 @@ public static class MotionScenes
@@ -57,11 +57,18 @@ index c239957fe..c60540091 100644
              studio =>
              {
 diff --git a/src/SilverAndAsh.Game/Rendering/GhoulViews.cs b/src/SilverAndAsh.Game/Rendering/GhoulViews.cs
-index 904cf4567..db8a3bb8c 100644
+index 1187f2fd6..fc0b55101 100644
 --- a/src/SilverAndAsh.Game/Rendering/GhoulViews.cs
 +++ b/src/SilverAndAsh.Game/Rendering/GhoulViews.cs
-@@ -239,6 +239,16 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
+@@ -245,8 +245,23 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
+         var head = strong ? _strongHead : _head;
+ 
          // The parts: crawling, winding up, the blow and the rest after it (GhoulStrikes, tested in Core).
++        if (ghoul.Leap?.Gait(state.CrawlPhase) is { } gait)
++        {
++            (state.CrawlPhase, state.Crawl) = gait;
++        }
++
          var motion = new GhoulMotion(ghoul.WindUpProgress, 0f, state.CrawlPhase, state.Crawl);
          var posture = _strikes.Show(ghoul, motion, state.Seconds);
 +        if (ghoul.Leap is { Active: true } leap)
@@ -76,7 +83,7 @@ index 904cf4567..db8a3bb8c 100644
 +
          posture.Turns(_turns);
  
-         // A hit throws the body and turns it to the attacker (issue #1022); it then has no jerk of its own on top.
+         // A blow that staggers it tears it round (issue #1089). Any other hit throws the body and turns it to the attacker
 diff --git a/src/SilverAndAsh.Game/WorldPainter.cs b/src/SilverAndAsh.Game/WorldPainter.cs
 index 668734d33..08367ae19 100644
 --- a/src/SilverAndAsh.Game/WorldPainter.cs

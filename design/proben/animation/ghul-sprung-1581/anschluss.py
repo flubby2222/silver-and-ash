@@ -6,7 +6,7 @@ import sys
 import numpy as np
 
 from figur import AT, GROESSE, Modell
-from rechnen import Bewegung
+from runde2 import bewegung
 
 mod = Modell()
 WINKEL = [i for i in range(20) if i not in (AT["RootLift"], AT["Forward"])]
@@ -17,9 +17,9 @@ def tief(w):
 
 
 if sys.argv[1] == "abbruch":
-    for f in "AB":
+    for f in "ABN":
         for e in ("treffer", "daneben"):
-            b = Bewegung(f, e)
+            b = bewegung(f, e)
             schnell, boden = (0, 0), (9, 0)
             for t, w in enumerate(b.haltungen):
                 y, v, vor = b.hoehe(t), 0.0, w

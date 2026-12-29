@@ -25,10 +25,26 @@ var studio = new PhotoStudio(SilverAndAsh.Core.World.RoomTemplateParser.LoadAll(
         }
     }
 
+    if (leap.Hit == false && args.Contains("drehung"))
+    {
+        for (var tick = 0; tick < 29; tick++)
+        {
+            setup.World.Tick(setup.Input!(tick));
+        }
+
+        Console.WriteLine($"  {version} {way} {after}: beim Drehen steht der Spieler {leap.TurnTo(setup.World.Player, ghoul.Position) * 180f / MathF.PI:F1} Grad zur Seite des Sprungs");
+    }
+
     return (leap.Hit, start, top);
 }
 
-foreach (var version in "AB")
+if (args.Contains("drehung"))
+{
+    Run('N', GhoulLeapFilm.Way.Dash, 10, GhoulLeapFilm.StartsInStep);
+    return;
+}
+
+foreach (var version in "AN")
 {
     var flight = new GhoulLeapProbe(version, 1f).FlightTicks;
     var still = Run(version, GhoulLeapFilm.Way.Stands, 0, GhoulLeapFilm.StartsAt);
