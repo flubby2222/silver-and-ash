@@ -110,9 +110,11 @@ public sealed class CrossbowSkeleton : IEnemy
         _counterTicks = SimulationClock.SecondsToTicks(balance.Counter.Window);
         _recoverTicks = Math.Max(1, SimulationClock.SecondsToTicks(_values.RecoverTime));
         _pauseTicks = SimulationClock.SecondsToTicks(_values.PauseTime);
+        // Close round a column it would come upon the player it keeps away from, run off again and end with its back to a wall
+        // (issue #1731).
         _steering = new EnemySteering(
             BodySizes.CrossbowSkeleton.Radius, BodySizes.CrossbowSkeleton.Height, balance.Player.Gravity,
-            SimulationClock.SecondsToTicks(_values.RepathTime));
+            SimulationClock.SecondsToTicks(_values.RepathTime), goesRound: false);
         Knockback = new Knockback(_values.KnockbackFactor);
         MaxHealth = _values.MaxHealth;
         Health = MaxHealth;

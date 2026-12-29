@@ -72,18 +72,22 @@ internal sealed class EnemySteering
 
     private readonly Prowling _prowling;
 
-    // Issue #1731: whether it goes round a column or the staircase right between it and its target.
-    private readonly RoundWalk _roundWalk;
+    // Issue #1731: the way round a column or the staircase right between it and its target (null: it has none of its own for
+    // that), and whether it is on it.
+    private readonly RoundWalk? _roundWalk;
     private bool _goesRound;
 
     /// <summary>
     /// Steering for a body of <paramref name="radius"/> and <paramref name="height"/> that falls with
     /// <paramref name="gravity"/>, searches its way anew every <paramref name="repathTicks"/> and gets over steps of
     /// <paramref name="stepHeight"/> on its way (a flier: over every floor). It need not get closer to its target than
-    /// <paramref name="near"/> (middle to middle; by default until the two bodies almost touch).
+    /// <paramref name="near"/> (middle to middle; by default until the two bodies almost touch). With
+    /// <paramref name="goesRound"/> it goes close round a column to a target right behind it (<see cref="RoundWalk"/>); that is
+    /// for those who want to get up to a player, not for one that keeps its distance.
     /// </summary>
     public EnemySteering(
-        float radius, float height, float gravity, int repathTicks, float stepHeight = BodySizes.Player.StepHeight, float? near = null)
+        float radius, float height, float gravity, int repathTicks, float stepHeight = BodySizes.Player.StepHeight, float? near = null,
+        bool goesRound = true)
     {
         _radius = radius;
         _height = height;
@@ -92,13 +96,13 @@ internal sealed class EnemySteering
         _stepHeight = stepHeight;
         _near = near ?? radius + BodySizes.Player.Radius + 0.1f;
         _prowling = new Prowling(radius, height, stepHeight);
-        _roundWalk = new RoundWalk(radius, height, stepHeight, _near, repathTicks);
+        _roundWalk = goesRound ? new RoundWalk(radius, height, stepHeight, _near, repathTicks) : null;
     }
 
     /// <summary>Its searches for ways that fit its body. A world lets all its enemies share theirs and take turns.</summary>
     public FittedWaySearches FittedWays { get; set; } = new();
 
-    /// <summary>The waypoints still ahead on the way last searched (empty while it goes straight or knows no way).</summary>
+    /// <summary>The waypoints still ahead on the way last searched (empty while it goes straight or round a column, or knows no way).</summary>
     public IReadOnlyList<Vector3> Waypoints => _waypoints;
 
     /// <summary>The distance between two points on the ground plane - heights do not count.</summary>
@@ -173,7 +177,7 @@ internal sealed class EnemySteering
     /// </summary>
     public Vector3? NextPoint(Level ways, Level level, Vector3 position, Vector3 target)
     {
-        var round = _roundWalk.Next(ways, level, position, target);
+        var round = _roundWalk?.Next(ways, level, position, target);
         _goesRound = round is not null;
         if (_goesRound)
         {

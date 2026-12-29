@@ -21,7 +21,6 @@ public class RoundWalkTests
         Ghoul,
         BigGhoul,
         CryptWarden,
-        CrossbowSkeleton,
     }
 
     public enum Solid
@@ -92,6 +91,31 @@ public class RoundWalkTests
         scene.PlayerStandsAt(scene.EnemyAngle + 180f);
 
         Assert.Equal([false], scene.Blows(15 * Second, most: 1));
+    }
+
+    // It keeps its distance, so it does not go close round the column like the others: it came upon the player that way, ran off
+    // again and stood with its back to the wall for good. A place of the catacombs, the player a metre from the column.
+    [Fact]
+    public void The_crossbow_skeleton_keeps_away_and_hits_a_player_behind_a_column()
+    {
+        var generated = new LevelZero(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms"))).Build(101, Balance.Default);
+        var column = new Vector2(116f, 168f);
+        Assert.Contains(generated.Level.Columns, each => each.Centre == column);
+        var level = generated.Level.WithEnemies([], [], null, null, [(generated.Level.PlayerStartX, generated.Level.PlayerStartZ)]);
+        var world = new GameWorld(level, 101, chests: generated.Chests, teleporters: generated.Teleporters);
+        var skeleton = world.Enemies.OfType<CrossbowSkeleton>().Single();
+        var floor = level.CellAt(new Vector3(column.X, 0f, column.Y)).FloorHeight;
+        world.Player.PlaceAt(At(column, 135f, Column.Radius + BodySizes.Player.Radius + 1f) with { Y = floor });
+        skeleton.PlaceAt(At(column, 315f, Column.Radius + BodySizes.CrossbowSkeleton.Radius + 0.005f) with { Y = floor });
+        skeleton.TakeDamage(1, []);
+        var health = world.Player.Health;
+
+        for (var tick = 0; tick < 10 * Second && world.Player.Health == health; tick++)
+        {
+            world.Tick(PlayerInput.None);
+        }
+
+        Assert.True(world.Player.Health < health, $"Not hit within 10 s; the skeleton is {skeleton.State}.");
     }
 
     // The question before the blow and the one when it lands look at the same line, also where it only grazes the column.
@@ -201,6 +225,33 @@ public class RoundWalkTests
         Assert.True(Walk().Next(blocked, blocked, Place(180f), target)!.Value.Z < Middle.Y);
     }
 
+    // It need not get farther than to the target: a second column right behind that does not bar its way.
+    [Fact]
+    public void What_stands_behind_the_target_does_not_matter()
+    {
+        var target = Place(0f, 2.4f);
+        var closed = Hall.WithColumns([new Column(Middle.X, Middle.Y), new Column(Middle.X + 3.9f, Middle.Y)]);
+
+        var open = Walk().Next(WithColumn, WithColumn, Place(180f), target);
+
+        Assert.NotNull(open);
+        Assert.Equal(open, Walk().Next(closed, closed, Place(180f), target));
+    }
+
+    // The way it followed before begins and ends somewhere else by the time it is round.
+    [Fact]
+    public void The_steering_drops_the_way_it_followed_before()
+    {
+        var level = WithColumn.WithCells([(2, 4, Cell.Wall), (2, 5, Cell.Wall), (2, 6, Cell.Wall)]);
+        var steering = Steering();
+        steering.NextPoint(level, level, Place(180f), level.CellCenter(1, 5));
+        Assert.NotEmpty(steering.Waypoints);
+
+        steering.NextPoint(level, level, Place(180f), Place(0f));
+
+        Assert.Empty(steering.Waypoints);
+    }
+
     [Fact]
     public void With_both_ways_blocked_it_leaves_the_way_to_the_search()
     {
@@ -281,7 +332,8 @@ public class RoundWalkTests
 
     public static TheoryData<Walker, Solid> StrikersAtSolids => Pairs(Walker.Ghoul, Walker.BigGhoul, Walker.CryptWarden);
 
-    public static TheoryData<Walker, Solid> WalkersAtSolids => Pairs(Walker.Ghoul, Walker.CryptWarden, Walker.CrossbowSkeleton);
+    // Not the crossbow skeleton: it keeps its distance and does not walk round like that (the lead's decision on issue #1731).
+    public static TheoryData<Walker, Solid> WalkersAtSolids => Pairs(Walker.Ghoul, Walker.CryptWarden);
 
     private static TheoryData<Walker, Solid> Pairs(params Walker[] walkers)
     {
@@ -341,7 +393,6 @@ public class RoundWalkTests
         private static Level With(Walker walker, Level level, (int X, int Z) cell, (int X, int Z)[]? gorm = null) => walker switch
         {
             Walker.CryptWarden => level.WithEnemies([], [], gorm, [cell]),
-            Walker.CrossbowSkeleton => level.WithEnemies([], [], gorm, null, [cell]),
             _ => level.WithEnemies([cell], [], gorm),
         };
 

@@ -137,19 +137,10 @@ internal sealed class RoundWalk(float radius, float height, float stepHeight, fl
         /// <summary>Where to head now, as far away as the target.</summary>
         public Vector3 Heading(float side)
         {
-            var (first, arc) = OnTheCircle(side);
-            if (arc <= 0f)
-            {
-                return To;
-            }
-
-            // Outside the circle: to where it touches it. Already on it or inside: along it, across the radius.
-            var touch = PointAt(first);
-            var outside = DistanceOf(From) > Reach;
-            var (sin, cos) = MathF.SinCos(first);
-            var heading = outside && EnemySteering.FlatDistance(From, touch) > 0.01f
-                ? Vector3.Normalize((touch - From) with { Y = 0f })
-                : new Vector3(-sin * side, 0f, cos * side);
+            // Across the radius at the place where it comes to the circle: from outside that is the straight line to there, on the
+            // circle or inside the way along it.
+            var (sin, cos) = MathF.SinCos(OnTheCircle(side).First);
+            var heading = new Vector3(-sin * side, 0f, cos * side);
             return (From + (heading * EnemySteering.FlatDistance(From, To))) with { Y = To.Y };
         }
 
