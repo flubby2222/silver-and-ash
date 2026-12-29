@@ -608,7 +608,7 @@ public class ImpactTests
         Assert.Equal([flyer.Id, struck.Id], Impacts(events).Select(impact => impact.TargetId).Order());
         Assert.Equal([Values.EnemyDamage], DamageTo(events, struck));
         Assert.True(struck.Position.Z - world.Player.Position.Z > 4.05f, "It was not shoved.");
-        Assert.True(FlatDistance(struck.Position, behind.Position) >= (2f * BodySizes.Bat.Radius) - 0.01f, "It was shoved into the next one.");
+        Assert.True(struck.Position.Z <= behind.Position.Z - (2f * BodySizes.Bat.Radius) + 0.01f, "It was shoved into the next one.");
     }
 
     [Fact]
