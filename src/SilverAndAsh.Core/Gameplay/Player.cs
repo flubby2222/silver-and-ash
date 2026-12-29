@@ -142,6 +142,7 @@ public sealed partial class Player
         _pullTicksLeft = 0;
         _dashTicksLeft = 0;
         _dodgeTicksLeft = 0;
+        _isDown = false;
     }
 
     internal void ChangeLevel(Level level) => _level = level ?? throw new ArgumentNullException(nameof(level));
@@ -156,9 +157,9 @@ public sealed partial class Player
     public Crouch Crouch { get; }
 
     /// <summary>
-    /// Height of the body for collisions (ceiling now, enemies and projectiles later): smaller while dodging.
+    /// Height of the body for collisions (ceiling, steps, enemies and projectiles): smaller while <see cref="IsDucked"/>.
     /// </summary>
-    public float CollisionHeight => IsDodging ? BodySizes.Player.DodgeHeight : BodySizes.Player.Height;
+    public float CollisionHeight => IsDucked ? BodySizes.Player.DodgeHeight : BodySizes.Player.Height;
 
     /// <summary>
     /// Applies the look part of the input. Called once per drawn frame (not per tick),
@@ -634,8 +635,17 @@ public sealed partial class Player
     /// </summary>
     public bool IsDodging => _dodgeTicksLeft > 0;
 
+    /// <summary>
+    /// True during a dodge and after it for as long as there is no room to stand up (issue #1758): under a low ceiling a
+    /// player stays down, walks, jumps and dodges on like that and stands up in the first tick with room for the head.
+    /// </summary>
+    public bool IsDucked => IsDodging || _isDown;
+
     private readonly int _dodgeTicks;
     private int _dodgeTicksLeft;
+
+    // Whether the body was still ducked at the end of the latest tick.
+    private bool _isDown;
     private Vector3 _dodgeDirection;
 
     // Shift is one button for two moves: dash in the air, dodge on the ground. Needs a fresh press.
@@ -712,7 +722,8 @@ public sealed partial class Player
         var (grounded, fallSpeed, airTicksBeforeLanding) = MoveThroughLevel();
         CountDownDashAndDodge(grounded);
 
-        Crouch.Tick(IsDodging);
+        StandUpWhereThereIsRoom();
+        Crouch.Tick(IsDucked);
         CountSteps(wasGrounded && grounded, pulled);
         TrackFallAndLanding(wasGrounded, grounded, fallSpeed, airTicksBeforeLanding);
 
@@ -971,7 +982,7 @@ public sealed partial class Player
         var boxes = _boxes().ToList();
         (Position, Velocity) = CharacterCollision.Move(
             _level, Position, Velocity, BodySizes.Player.Radius, Dt, CollisionHeight, bodies: _bodies().ToList(), boxes: boxes,
-            climbs: true, standingHeight: BodySizes.Player.Height,
+            climbs: true,
             ram: IsDashing && DashStrikes is { } strikes ? (feet, velocity) => strikes.Aside(this, feet, velocity) : null);
 
         // Falling speed at the end of this tick - needed for the landing dip, because landing sets it to 0.
@@ -1008,8 +1019,7 @@ public sealed partial class Player
         while (true)
         {
             var moved = CharacterCollision.MoveVertically(
-                _level, Position, Velocity, BodySizes.Player.Radius, CollisionHeight, gravity, SimulationClock.SecondsPerTick, boxes,
-                standingHeight: BodySizes.Player.Height);
+                _level, Position, Velocity, BodySizes.Player.Radius, CollisionHeight, gravity, SimulationClock.SecondsPerTick, boxes);
             var stopped = IsDashing && _dashDirection.Y != 0f && moved.Velocity.Y == 0f;
             if (!stopped || DashStrikes?.UpOrDown(this, moved.Position) != true)
             {
@@ -1025,8 +1035,7 @@ public sealed partial class Player
         const float LookAhead = 2f * SimulationClock.SecondsPerTick;
         var ahead = Position + (Velocity * LookAhead);
         return CharacterCollision.StepUp(
-            _level, ahead, BodySizes.Player.Radius, CollisionHeight, BodySizes.Player.StepHeight, boxes,
-            BodySizes.Player.Height).Y > ahead.Y;
+            _level, ahead, BodySizes.Player.Radius, CollisionHeight, BodySizes.Player.StepHeight, boxes).Y > ahead.Y;
     }
 
     /// <summary>
@@ -1078,6 +1087,14 @@ public sealed partial class Player
             }
         }
     }
+
+    /// <summary>
+    /// A dodge ducks; when it is over the body stands up again - but only where it fits (issue #1758). Standing up under a
+    /// low ceiling would put the head into the stone, and the next move would throw the body out of it, even into a wall.
+    /// </summary>
+    private void StandUpWhereThereIsRoom() =>
+        _isDown = IsDodging || (_isDown && !CharacterCollision.HasRoomToStandUp(
+            _level, Position, BodySizes.Player.Radius, BodySizes.Player.DodgeHeight, BodySizes.Player.Height));
 
     /// <summary>
     /// Keeps the highest point of a stay in the air; on landing reports the fall height, starts the landing dip,
