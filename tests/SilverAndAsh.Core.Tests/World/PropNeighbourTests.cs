@@ -77,6 +77,17 @@ public class PropNeighbourTests
                 .Where(slot => Math.Abs(slot.X - teleporter.X) + Math.Abs(slot.Z - teleporter.Z) == 1);
             Assert.True(!beside.Any(), $"seed {level.Seed}: ({teleporter.X}, {teleporter.Z}) in {level.Rooms[teleporter.Room].TemplateName}");
         });
+
+        // The rooms on the way (issue #1809) have their props far from the middle: the small vault shows the rule at work.
+        Assert.All(Levels.Value, level =>
+        {
+            if (InTheVault(level) is { } teleporter)
+            {
+                var beside = level.Rooms[teleporter.Room].PropSlots!
+                    .Where(slot => Math.Abs(slot.X - teleporter.X) + Math.Abs(slot.Z - teleporter.Z) == 1);
+                Assert.True(!beside.Any(), $"seed {level.Seed}: ({teleporter.X}, {teleporter.Z}) in the vault");
+            }
+        });
     }
 
     [Fact]
