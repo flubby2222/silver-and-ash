@@ -61,12 +61,18 @@ public class StepHeadroomTests
         Dodge,
     }
 
+    /// <summary>
+    /// The ways of a standing body. A dodge gets onto these steps ducked and stays down there until there is room (issue
+    /// #1758, see <see cref="StayDuckedTests"/>); its wall is a step too low for the ducked body.
+    /// </summary>
+    private static readonly Way[] UprightWays = [Way.Walk, Way.Jump, Way.Dash, Way.DashDown];
+
     public static TheoryData<Low, Way, float> Everything()
     {
         var data = new TheoryData<Low, Way, float>();
         foreach (var low in Enum.GetValues<Low>())
         {
-            foreach (var way in Enum.GetValues<Way>())
+            foreach (var way in UprightWays)
             {
                 data.Add(low, way, 0f);
                 data.Add(low, way, 40f);
@@ -79,7 +85,7 @@ public class StepHeadroomTests
     public static TheoryData<Low, Way> BothCeilings()
     {
         var data = new TheoryData<Low, Way>();
-        foreach (var way in Enum.GetValues<Way>())
+        foreach (var way in UprightWays)
         {
             data.Add(Low.SolidFromBeforeTheStep, way);
             data.Add(Low.Cells, way);
@@ -102,6 +108,34 @@ public class StepHeadroomTests
             {
                 player.Tick(InputOf(way, tick));
                 twin.Tick(InputOf(way, tick));
+
+                var where = FormattableString.Invariant($"from {distance:0.000} m, tick {tick}: at {player.Position}, at a wall {twin.Position}");
+                Assert.True(Vector3.Distance(player.Position, twin.Position) < Tolerance, where);
+                Assert.False(IsInSomething(atTheStep, player), where);
+            }
+
+            stopped += player.Position.Z + Radius > StepStart - Tolerance ? 1 : 0;
+        }
+
+        Assert.True(stopped > Distances / 4, $"only {stopped} ways reached the step - the test would prove nothing");
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(40f)]
+    public void A_step_without_headroom_for_the_ducked_body_is_a_wall_for_a_dodge(float degreesAside)
+    {
+        const float TooLow = Rise + BodySizes.Player.DodgeHeight - 0.01f;
+        var (atTheStep, atAWall) = (Hall(Low.SolidOverTheStep, TooLow, wall: false), Hall(Low.SolidOverTheStep, TooLow, wall: true));
+        var stopped = 0;
+        for (var i = 0; i < Distances; i++)
+        {
+            var distance = 0.003f + (i * 0.01f);
+            var (player, twin) = (Start(atTheStep, distance, degreesAside), Start(atAWall, distance, degreesAside));
+            for (var tick = 0; tick < 60; tick++)
+            {
+                player.Tick(InputOf(Way.Dodge, tick));
+                twin.Tick(InputOf(Way.Dodge, tick));
 
                 var where = FormattableString.Invariant($"from {distance:0.000} m, tick {tick}: at {player.Position}, at a wall {twin.Position}");
                 Assert.True(Vector3.Distance(player.Position, twin.Position) < Tolerance, where);
@@ -281,14 +315,16 @@ public class StepHeadroomTests
     }
 
     [Theory]
-    [InlineData(Underside, 0f)]
-    [InlineData(Underside + 0.2f, Rise)]
-    public void Stepping_up_ducked_counts_the_room_to_stand_up_again(float underside, float feet)
+    [InlineData(Rise + BodySizes.Player.DodgeHeight - 0.01f, 0f)]
+    [InlineData(Rise + BodySizes.Player.DodgeHeight + 0.01f, Rise)]
+    [InlineData(Underside, Rise)]
+    public void Stepping_up_ducked_counts_the_room_for_the_ducked_body(float underside, float feet)
     {
+        // Issue #1758: it stays down up there until there is room, so it needs none to stand up.
         var reached = new Vector3(Middle, 0f, StepStart - Radius + 0.05f);
 
         var stepped = CharacterCollision.StepUp(
-            Hall(Low.SolidFromBeforeTheStep, underside, wall: false), reached, Radius, BodySizes.Player.DodgeHeight, StepHeight, standingHeight: Height);
+            Hall(Low.SolidFromBeforeTheStep, underside, wall: false), reached, Radius, BodySizes.Player.DodgeHeight, StepHeight);
 
         Assert.Equal(reached with { Y = feet }, stepped);
     }
@@ -317,7 +353,7 @@ public class StepHeadroomTests
         Assert.True(wedged > 10, $"wedged between the pillars in {wedged} ticks only - the test would prove nothing");
 
         (Vector3 Position, Vector3 Velocity) Move(Vector3 position, float stepHeight) => CharacterCollision.Move(
-            level, position, new Vector3(0f, 0f, 5f), Radius, SimulationClock.SecondsPerTick, height, stepHeight, standingHeight: Height);
+            level, position, new Vector3(0f, 0f, 5f), Radius, SimulationClock.SecondsPerTick, height, stepHeight);
     }
 
     [Theory]
@@ -334,16 +370,15 @@ public class StepHeadroomTests
     [Fact]
     public void Ducked_under_a_ceiling_lower_than_the_standing_body_the_floor_still_carries_it()
     {
-        // 1.5 m: high enough for the ducked body of a dodge only. The step beside it is a wall, the floor it is on is not.
-        var level = Hall(Low.SolidFromBeforeTheStep, 1.5f, wall: false, rise: 0f);
+        // 1.2 m: high enough for the ducked body only. The step beside it is a wall, the floor it is on is not.
+        var level = Hall(Low.SolidFromBeforeTheStep, 1.2f, wall: false, rise: 0f);
         level = level.WithProps([.. level.Props, new Prop(Stone(1f, 1f, Rise), Middle + Radius + 0.45f, StepStart + 1f)]);
         var reached = new Vector3(Middle, 0f, StepStart + 1f);
 
         var (beside, _) = CharacterCollision.Move(
-            level, reached, Vector3.Zero, Radius, SimulationClock.SecondsPerTick, BodySizes.Player.DodgeHeight, standingHeight: Height);
+            level, reached, Vector3.Zero, Radius, SimulationClock.SecondsPerTick, BodySizes.Player.DodgeHeight);
         var (stands, _, grounded) = CharacterCollision.MoveVertically(
-            level, beside, Vector3.Zero, Radius, BodySizes.Player.DodgeHeight, Balance.Default.Player.Gravity, SimulationClock.SecondsPerTick,
-            standingHeight: Height);
+            level, beside, Vector3.Zero, Radius, BodySizes.Player.DodgeHeight, Balance.Default.Player.Gravity, SimulationClock.SecondsPerTick);
 
         Assert.True(Vector3.Distance(reached with { X = Middle - 0.05f }, stands) < Tolerance, $"{stands}");
         Assert.True(grounded);
@@ -448,7 +483,7 @@ public class StepHeadroomTests
     }
 
     /// <summary>The middles of all cells without a wall in the cells around them and without a solid within reach.</summary>
-    private static List<Vector3> FreeCells(Level level)
+    internal static List<Vector3> FreeCells(Level level)
     {
         var free = new List<Vector3>();
         for (var x = 1; x < level.Width - 1; x++)
@@ -475,11 +510,10 @@ public class StepHeadroomTests
     /// True if something that begins above the feet reaches down below the head: a solid that is in the way of the body, but
     /// not of its lowest millimetre, or a cell with too low a ceiling. What stands on the floor beside the body does not count.
     /// </summary>
-    private static bool HeadIsInACeiling(Level level, Vector3 feet, float height)
+    internal static bool HeadIsInACeiling(Level level, Vector3 feet, float height, float within = Radius - Tolerance)
     {
-        const float Within = Radius - Tolerance;
-        return level.Solids.Any(solid => solid.Overlaps(feet, Within, height - Tolerance, StepHeight) && !solid.Overlaps(feet, Within, Tolerance, StepHeight))
-            || CharacterCollision.FloorAndCeiling(level, feet, Within, height: 0f, float.PositiveInfinity).Ceiling < feet.Y + height - Tolerance;
+        return level.Solids.Any(solid => solid.Overlaps(feet, within, height - Tolerance, StepHeight) && !solid.Overlaps(feet, within, Tolerance, StepHeight))
+            || CharacterCollision.FloorAndCeiling(level, feet, within, height: 0f, float.PositiveInfinity).Ceiling < feet.Y + height - Tolerance;
     }
 
     private static PlayerInput InputOf(Way way, int tick) => way switch
@@ -506,7 +540,7 @@ public class StepHeadroomTests
     }
 
     /// <summary>A player standing at <paramref name="from"/> who looks at <paramref name="to"/>, and up by <paramref name="up"/> (radians).</summary>
-    private static Player Facing(Level level, Vector3 from, Vector3 to, float up)
+    internal static Player Facing(Level level, Vector3 from, Vector3 to, float up)
     {
         var player = new Player(level, new Random(0));
         player.PlaceAt(from);
