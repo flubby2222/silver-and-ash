@@ -2,14 +2,14 @@
 
 Was mit einem Gegner (oder dem Spieler) passiert, wenn ein Schlag trifft, abgesehen vom Schaden: betäubt, zurückgeschleudert, herangezogen, ins Taumeln gebracht. Der Entwurf dazu steht in [docs/design/trefferzustaende.md](../design/trefferzustaende.md); diese Seite beschreibt, wie es **heute im Spiel** ist, und trennt davon streng, was nur **geplant** ist.
 
-Stand der Prüfung: 2026-12-14, `main` bei `fe75387f`; Hit-Stop und Kamerawackeln 2026-12-24; Taumeln und Konter 2026-12-26. Schreibweise: Werte stehen mit ihrem Schlüssel in [assets/balance.json](../../assets/balance.json) (`balance:…`), nicht mit Zahl; die Zahl ändert sich beim Balancing. Wo eine Zahl steht, ist sie der Stand vom genannten Tag.
+Stand der Prüfung: 2026-12-14, `main` bei `fe75387f`; Hit-Stop und Kamerawackeln 2026-12-24; Taumeln und Konter 2026-12-26, Bild des Taumelns 2026-12-29. Schreibweise: Werte stehen mit ihrem Schlüssel in [assets/balance.json](../../assets/balance.json) (`balance:…`), nicht mit Zahl; die Zahl ändert sich beim Balancing. Wo eine Zahl steht, ist sie der Stand vom genannten Tag.
 
 ## Überblick
 
 | Zustand | Im Spiel? | Auslöser | Wirkt auf |
 | --- | --- | --- | --- |
 | Stun (Betäubung) | ja | zufälliger Waffeneffekt | Ghul, Fledermaus, Armbrust-Skelett, Gruftwächter; Gorm wird nur langsamer |
-| Taumeln | ja (noch ohne Bild und Ton) | aufgeladener Nahkampfschlag, Chance = Aufladung | alle Gegner, Gorm kürzer |
+| Taumeln | ja (noch ohne Ton) | aufgeladener Nahkampfschlag, Chance = Aufladung | alle Gegner, Gorm kürzer |
 | Zurückschleudern | ja | Keule (Aufladung zählt), Konter | alle Gegner außer Gorm; schwere höchstens ein Viertel, Gruftwächter und Armbrust-Skelett nur beim Konter |
 | Heranziehen | ja | Peitsche | Ghul, Fledermaus, Ghul-Variante, Armbrust-Skelett; nicht Gorm, nicht Gruftwächter (gleiche Klasse `Knockback`) |
 | Spieler wird herangezogen | ja | Gorms Haken | Spieler |
@@ -60,7 +60,7 @@ Issue #1086, alle Werte vorläufig. Regel in [Stagger.cs](../../src/SilverAndAsh
 - **Welcher Gegner welche Klasse hat,** steht in einer Tabelle: [WeightClass.cs](../../src/SilverAndAsh.Core/Gameplay/WeightClass.cs). Ein neuer Gegner ist dort eine Zeile.
 - **Mit Schub oder Zug:** Schleudert die Keule den Gegner oder zieht die Peitsche ihn heran, gleitet er zuerst und steht danach die volle Dauer. Sonst wäre das Taumeln bei der Peitsche unsichtbar (ihr Zug dauert selbst 0,3 s).
 - **Neben dem Stun:** Beide sind unabhängig. Ein Stun hält weiter seine volle Zeit und bricht ein Ausholen ab, auch bei einem taumelnden Gegner.
-- **Ereignis:** `EnemyStaggered` (Gegner, Spieler, Waffe, Ort), einmal je Taumeln. Bild (Issue #1089) und Ton hängen noch nicht daran.
+- **Ereignis:** `EnemyStaggered` (Gegner, Spieler, Waffe, Ort), einmal je Taumeln. Der Ton hängt noch nicht daran. **Bild (Issue #1089, 2026-12-29):** Ghul und starker Ghul werden herumgerissen (`GhoulStaggers`, `GhoulStaggerPose`); wie lange, wie weit und wohin, lesen sie aus `Stagger`. Holt der Ghul gerade aus oder erholt er sich von seinem Hieb, sieht man davon nichts: Sein Angriff läuft weiter. Die übrigen Gegner zeigen beim Taumeln ihre gewöhnliche Treffer-Reaktion.
 
 ### Konter (Schlag im letzten Augenblick)
 

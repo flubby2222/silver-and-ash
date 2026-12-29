@@ -247,23 +247,27 @@ public class GhoulStaggerTests
     [InlineData(false, WeaponKind.HuntersAxe)]
     public void An_attack_announced_after_the_stagger_shows_nothing_of_it_in_its_second_half(bool strong, WeaponKind weapon)
     {
-        var (overlapped, wound) = (false, false);
+        var (overlapped, wound) = (0, false);
         foreach (var from in new[] { FromFront, FromLeft, FromBehind, FromRight })
         {
             var play = Struck(strong, weapon, from);
+            var announced = 0;
             for (var tick = 0; tick < 2 * Watched; tick++)
             {
                 play.Tick();
                 if (play.Ghoul.State == GhoulState.WindingUp)
                 {
-                    overlapped |= play.Stagger.Active;
+                    announced++;
+                    overlapped = play.Stagger.Active ? Math.Max(overlapped, announced) : overlapped;
+                    // It gives way at once: long before it would have come back by itself most of it is gone.
+                    Assert.False(play.Stagger.Active && announced > 6 && play.Stagger.Weight > 0.5f, $"Still {play.Stagger.Weight} of it after {announced} ticks.");
                     wound |= play.Ghoul.WindUpProgress > 0.5f;
                     Assert.False(play.Stagger.Active && play.Ghoul.WindUpProgress > 0.5f, $"Still there at {play.Ghoul.WindUpProgress}.");
                 }
             }
         }
 
-        Assert.True(overlapped && wound, "No announcement took over from a stagger: nothing was tested.");
+        Assert.True(overlapped > 6 && wound, "No announcement took over from a stagger: nothing was tested.");
     }
 
     // A stun stands still and shows sparks; nothing of the stagger.
@@ -361,6 +365,8 @@ public class GhoulStaggerTests
         }
 
         Assert.True(landed, "The blow never arrived.");
+        var way = Vector3.Normalize((play.Ghoul.Position - play.World.Player.Position) with { Y = 0f });
+        Assert.InRange(Vector3.Distance(way, play.Ghoul.Stagger.Way), 0f, 0.05f);
         for (var tick = 0; tick < 4; tick++)
         {
             play.Tick();
