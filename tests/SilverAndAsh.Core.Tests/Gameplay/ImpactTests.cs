@@ -472,7 +472,7 @@ public class ImpactTests
         var events = Swing(world, () =>
         {
             Put(world, flyer, 1.5f);
-            Put(world, struck, 6f, aside);
+            Put(world, struck, 5f, aside);
         });
 
         Assert.Equal(hurt ? 2 : 0, Impacts(events).Count);
@@ -510,6 +510,27 @@ public class ImpactTests
 
         Assert.Equal([Values.EnemyDamage], DamageTo(events, between));
         Assert.Equal(4f, AheadOf(world, between), 0.05f);
+    }
+
+    [Fact]
+    public void Struck_from_two_sides_at_right_angles_it_is_shoved_between_the_two_directions()
+    {
+        var world = World(Hall(), ghouls: 3);
+        var (ahead, between, aside) = (world.Ghouls[0], world.Ghouls[1], world.Ghouls[2]);
+        var other = new Player(LevelParser.Parse("P"), new Random(0)) { Id = 1 };
+        Put(world, ahead, 2f);
+        Put(world, between, 4f);
+        Put(world, aside, 4f, aside: -2f);
+        world.KnockBack(ahead, world.Player, Charged, Balance.Default.Club.KnockbackTime);
+        world.KnockBack(aside, PlayerAt(other, Ahead(world, 4f, aside: -4f)), Charged, Balance.Default.Club.KnockbackTime);
+
+        var events = Run(world, PlayerInput.None, Flight);
+
+        // Half a right angle: the same way along both axes.
+        Assert.Equal([Values.EnemyDamage], DamageTo(events, between));
+        var each = Values.Shove / MathF.Sqrt(2f);
+        Assert.Equal(4f + each, AheadOf(world, between), 0.15f);
+        Assert.Equal(each, between.Body.Position.X - world.Player.Position.X, 0.15f);
     }
 
     [Fact]
@@ -576,16 +597,16 @@ public class ImpactTests
         var (flyer, struck, behind) = (world.Bats[0], world.Bats[1], world.Bats[2]);
         const float Height = 1.3f;
         var gap = (2f * BodySizes.Bat.Radius) + 0.1f;
+        flyer.PlaceAt(Ahead(world, 1.5f) with { Y = Height });
+        struck.PlaceAt(Ahead(world, 4f) with { Y = Height });
+        behind.PlaceAt(Ahead(world, 4f + gap) with { Y = Height });
 
-        var events = Swing(world, () =>
-        {
-            flyer.PlaceAt(Ahead(world, 1.5f) with { Y = Height });
-            struck.PlaceAt(Ahead(world, 4f) with { Y = Height });
-            behind.PlaceAt(Ahead(world, 4f + gap) with { Y = Height });
-        });
+        // The flight (2.4 m) ends short of the third one: it is not hit, it only stands in the way of the shove.
+        world.KnockBack(flyer, world.Player, 2.4f / Balance.Default.Bat.KnockbackFactor, Balance.Default.Club.KnockbackTime);
+        var events = Run(world, PlayerInput.None, Flight);
 
-        Assert.Contains(Impacts(events), impact => impact.TargetId == struck.Id && impact.Against == ImpactKind.Enemy);
-        Assert.Equal(Values.EnemyDamage, DamageTo(events, struck)[0]);
+        Assert.Equal([flyer.Id, struck.Id], Impacts(events).Select(impact => impact.TargetId).Order());
+        Assert.Equal([Values.EnemyDamage], DamageTo(events, struck));
         Assert.True(struck.Position.Z - world.Player.Position.Z > 4.05f, "It was not shoved.");
         Assert.True(FlatDistance(struck.Position, behind.Position) >= (2f * BodySizes.Bat.Radius) - 0.01f, "It was shoved into the next one.");
     }
