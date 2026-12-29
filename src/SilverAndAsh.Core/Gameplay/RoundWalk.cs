@@ -127,11 +127,11 @@ internal sealed class RoundWalk(float radius, float height, float stepHeight, fl
             return turn < 0f ? turn + MathF.Tau : turn;
         }
 
-        /// <summary>The angle at which it comes to the circle on that side, and how far along it goes from there.</summary>
+        /// <summary>The angle at which it comes to the circle on that side, and how far along it goes from there: more than 0, as the circle bars the straight way.</summary>
         public (float First, float Arc) OnTheCircle(float side)
         {
             var before = BesideTheTangent(From);
-            return (AngleOf(From) + (side * before), MathF.Max(0f, Arc(side) - before - BesideTheTangent(To)));
+            return (AngleOf(From) + (side * before), Arc(side) - before - BesideTheTangent(To));
         }
 
         /// <summary>Where to head now, as far away as the target.</summary>
