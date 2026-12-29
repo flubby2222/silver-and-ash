@@ -272,11 +272,13 @@ public class ImpactTests
 
     // ---- Another enemy -----------------------------------------------------------------------------------------------
 
-    [Fact]
-    public void Flying_into_another_enemy_both_are_hurt_once_and_the_other_one_is_shoved()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Flying_into_another_enemy_both_are_hurt_once_and_the_other_one_is_shoved(bool swapped)
     {
         var world = World(Hall(), ghouls: 2);
-        var (flyer, struck) = (world.Ghouls[0], world.Ghouls[1]);
+        var (flyer, struck) = swapped ? (world.Ghouls[1], world.Ghouls[0]) : (world.Ghouls[0], world.Ghouls[1]);
 
         var events = Swing(world, () =>
         {
@@ -285,7 +287,7 @@ public class ImpactTests
         });
 
         Assert.Equal(
-            [(flyer.Id, ImpactKind.Enemy), (struck.Id, ImpactKind.Enemy)],
+            new[] { (flyer.Id, ImpactKind.Enemy), (struck.Id, ImpactKind.Enemy) }.Order(),
             Impacts(events).Select(impact => (impact.TargetId, impact.Against)).Order());
         Assert.Equal(Values.EnemyDamage, DamageTo(events, flyer)[1]);
         Assert.Equal([Values.EnemyDamage], DamageTo(events, struck));
@@ -441,6 +443,24 @@ public class ImpactTests
         Assert.InRange(AheadOf(world, warden), 4f + most - 0.05f, 4f + most + 0.05f);
     }
 
+    [Fact]
+    public void With_no_least_path_in_the_balance_still_only_a_push_that_brings_two_together_hurts()
+    {
+        // Two stand against each other far from a third one in flight: nothing pushes them together.
+        var any = Calm with { Impact = Values with { MinPathLeft = 0f } };
+        var world = World(Hall(), ghouls: 3, balance: any);
+        var (flyer, one, other) = (world.Ghouls[0], world.Ghouls[1], world.Ghouls[2]);
+
+        var events = Swing(world, () =>
+        {
+            Put(world, flyer, 1.5f);
+            Put(world, one, 2f, aside: 5f);
+            Put(world, other, 2f, aside: 5f + (2f * GhoulRadius));
+        });
+
+        Assert.Empty(Impacts(events));
+    }
+
     [Theory]
     [InlineData(0.6f, true)]
     [InlineData(0.815f, false)]
@@ -568,6 +588,24 @@ public class ImpactTests
         Assert.Equal(Values.EnemyDamage, DamageTo(events, struck)[0]);
         Assert.True(struck.Position.Z - world.Player.Position.Z > 4.05f, "It was not shoved.");
         Assert.True(FlatDistance(struck.Position, behind.Position) >= (2f * BodySizes.Bat.Radius) - 0.01f, "It was shoved into the next one.");
+    }
+
+    [Fact]
+    public void A_bat_that_reaches_into_another_one_is_still_shoved_away_from_it()
+    {
+        // Bats pass through each other: the third one already reaches into the struck one, from behind and aside.
+        var world = World(Hall(), bats: 3);
+        var (flyer, struck, beside) = (world.Bats[0], world.Bats[1], world.Bats[2]);
+        const float Height = 1.3f;
+
+        Swing(world, () =>
+        {
+            flyer.PlaceAt(Ahead(world, 1.5f) with { Y = Height });
+            struck.PlaceAt(Ahead(world, 4f) with { Y = Height });
+            beside.PlaceAt(Ahead(world, 3.8f, aside: 0.5f) with { Y = Height });
+        });
+
+        Assert.True(struck.Position.Z - world.Player.Position.Z > 4.3f, "It was not shoved.");
     }
 
     // ---- Gorm --------------------------------------------------------------------------------------------------------
