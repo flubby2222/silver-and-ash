@@ -57,12 +57,13 @@ public class StayDuckedTests
     [Fact]
     public void Under_the_hanging_pieces_of_300_generated_levels_no_head_is_in_one()
     {
-        // The consoles of the bowls in Gorm's hall hang at 1.7 m. Seeds 39 and 263 are those of the issue.
+        // The consoles of the bowls in Gorm's hall leave room to stand (RoomFittingsWaysTests), so a block hangs under each of
+        // them at 1.7 m, where they hung before. Seeds 39 and 263 are those of the issue.
         var levelZero = new LevelZero(Templates);
         var (seeds, stayedDown) = (new HashSet<int>(), 0);
         for (var seed = 0; seed < 300; seed++)
         {
-            var level = levelZero.Build(seed, Balance.Default).Level;
+            var level = WithLowConsoles(levelZero.Build(seed, Balance.Default).Level);
             var random = new Random(seed);
             foreach (var hanging in level.Solids.Where(solid => HangsLow(level, solid)))
             {
@@ -190,6 +191,10 @@ public class StayDuckedTests
         Assert.True(player.Position.Z < Mouth - Radius, $"{player.Position}");
         Assert.Equal((Edge, false), (player.Position.Y, player.IsDucked));
     }
+
+    [Fact]
+    public void Whether_there_is_room_to_stand_up_is_asked_of_a_level() =>
+        Assert.Throws<ArgumentNullException>(() => CharacterCollision.HasRoomToStandUp(null!, Vector3.Zero, Radius, Ducked, Height));
 
     [Fact]
     public void Body_and_eyes_stay_down_and_come_up_together()
@@ -407,6 +412,20 @@ public class StayDuckedTests
             player.Tick(input);
             AssertFits(level, player, $"tick {tick}");
         }
+    }
+
+    // Each console of the hall once more, hung at 1.7 m: the player gets under it ducked only.
+    private static Level WithLowConsoles(Level level)
+    {
+        const float Underside = 1.7f;
+        var low = level.Solids.OfType<FittingSolid>().Select(solid => solid.Shape).Where(shape => shape.Foot > Underside).Select(shape =>
+        {
+            var (size, middle) = (shape.Ground.Max - shape.Ground.Min, Middle(shape.Ground));
+            var block = new PropKind("block", "none", PropBody.Box(size.X, size.Y, shape.Kind.Body.Height), PropAlignment.Free, PropMaterial.Stone) { Breaks = false };
+            return new Prop(block, middle.X, middle.Y, foot: Underside);
+        }).ToList();
+        Assert.Equal(4, low.Count);
+        return level.WithProps([.. level.Props, .. low]);
     }
 
     // Something a ducked body gets under, but not a standing one.

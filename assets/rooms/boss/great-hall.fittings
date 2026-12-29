@@ -31,33 +31,34 @@ pillar 8 2 north
 pillar 24 2 north
 
 # ---- Four fire bowls, each with a reason: a pair at the gate, one at the kept graves, one across from the collapse
+# Their consoles leave 1.85 m below: a player stands upright there. Lower, and one ducked below was safe from Gorm (issue #1758).
 group gate
-model schalen_konsole 12 2.45 2 0
-prop feuerschale 12 1.71 2.5 0
-flame flammen_becken 12 1.71 2.5 0
-light brazier 12 2.95 2.5
-soot 12 2.7 2 north 2.8 2.0
+model schalen_konsole 12 2.6 2 0
+prop feuerschale 12 1.86 2.5 0
+flame flammen_becken 12 1.86 2.5 0
+light brazier 12 3.1 2.5
+soot 12 2.85 2 north 2.8 2.0
 end
 group gate
-model schalen_konsole 20 2.45 2 0
-prop feuerschale 20 1.71 2.5 0
-flame flammen_becken 20 1.71 2.5 0
-light brazier 20 2.95 2.5
-soot 20 2.7 2 north 2.8 2.0
+model schalen_konsole 20 2.6 2 0
+prop feuerschale 20 1.86 2.5 0
+flame flammen_becken 20 1.86 2.5 0
+light brazier 20 3.1 2.5
+soot 20 2.85 2 north 2.8 2.0
 end
 group
-model schalen_konsole 2 2.45 20 90
-prop feuerschale 2.5 1.71 20 90
-flame flammen_becken 2.5 1.71 20 90
-light brazier 2.5 2.95 20
-soot 2 2.7 20 west 2.8 2.0
+model schalen_konsole 2 2.6 20 90
+prop feuerschale 2.5 1.86 20 90
+flame flammen_becken 2.5 1.86 20 90
+light brazier 2.5 3.1 20
+soot 2 2.85 20 west 2.8 2.0
 end
 group
-model schalen_konsole 30 2.45 13 270
-prop feuerschale 29.5 1.71 13 270
-flame flammen_becken 29.5 1.71 13 270
-light brazier 29.5 2.95 13
-soot 30 2.7 13 east 2.8 2.0
+model schalen_konsole 30 2.6 13 270
+prop feuerschale 29.5 1.86 13 270
+flame flammen_becken 29.5 1.86 13 270
+light brazier 29.5 3.1 13
+soot 30 2.85 13 east 2.8 2.0
 end
 
 # ---- West wall: the graves of the brotherhood, kept to this day; cleared out in the south
