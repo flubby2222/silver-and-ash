@@ -219,6 +219,56 @@ public class GormStrikesTests
         Assert.Equal(GormStrikeRun.FramesOf(settled.Motion), settled.Frames);
     }
 
+    // What the view reads to draw the chain overhead (issue #1768), over every tick of a real swing.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_chain_is_whirled_overhead_from_the_raised_arm_until_it_comes_down_where_the_sweep_begins(bool phase2)
+    {
+        const float Left = -MathF.PI / 2f;   // from his facing towards his right: straight out to his left
+        var whole = GormStrikes.WhirlTurns * 2f * MathF.PI;
+        var samples = Run(GormAttack.Swing, phase2, "hit").Samples;
+        var angles = samples.Select(sample => GormStrikes.WhirlAngle(sample.Motion)).ToList();
+
+        for (var i = 0; i < samples.Count; i++)
+        {
+            var raised = samples[i].State == GormState.WindingUp && samples[i].Motion.Progress >= GormPose.SwingArmRaised;
+            Assert.True(raised == angles[i] is not null, $"Tick {i} ({samples[i].State}, {samples[i].Motion.Progress:0.00}): {angles[i]}.");
+        }
+
+        var whirled = angles.OfType<float>().ToList();
+        var steps = whirled.Zip(whirled.Skip(1), (before, after) => after - before).ToList();
+        var fastest = steps.Max();
+        Assert.All(steps, step => Assert.True(step >= 0f, $"Turned back by {-step:0.00}."));
+        Assert.InRange(whirled[0], Left - whole, Left - whole + fastest);
+        Assert.Equal(Left, whirled[^1], 0.0001f);
+
+        // It turns evenly; only the step onto the end is shorter. Then it waits there while the arm draws it down.
+        var turning = steps.TakeWhile(step => step > fastest - 0.001f).Count();
+        Assert.True(turning > 5, $"{turning} even steps.");
+        var waiting = whirled.Count(angle => angle > Left - 0.0001f);
+        Assert.InRange(waiting, 9, 10);
+        Assert.All(steps.Skip(turning + 1), step => Assert.Equal(0f, step, 0.0001f));
+
+        // The sweep takes over where the whirl ended.
+        var sweep = samples.First(sample => sample.State == GormState.Swinging).Motion.SwingAngle;
+        Assert.NotNull(sweep);
+        Assert.InRange(sweep.Value, Left - 0.0001f, Left + 0.2f);
+    }
+
+    [Theory]
+    [InlineData(GormAttack.Hammer, false)]
+    [InlineData(GormAttack.Hammer, true)]
+    [InlineData(GormAttack.Throw, false)]
+    [InlineData(GormAttack.Throw, true)]
+    public void No_other_blow_whirls_the_chain(GormAttack attack, bool phase2)
+    {
+        var samples = Run(attack, phase2, "hit").Samples;
+
+        Assert.Contains(samples, sample => sample.State == GormState.WindingUp && sample.Motion.Progress >= GormPose.SwingArmRaised);
+        Assert.All(samples, sample => Assert.Null(GormStrikes.WhirlAngle(sample.Motion)));
+    }
+
     private static GormStrikeRun Run(GormAttack attack, bool phase2, string how) => GormStrikeRun.Record(
         attack,
         phase2,
