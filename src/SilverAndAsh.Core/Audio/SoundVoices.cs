@@ -12,6 +12,9 @@ public static class SoundVoices
     private static readonly Dictionary<SoundKind, int> Several = new()
     {
         [SoundKind.KnifeStoneHit] = 4,
+
+        // One for each crossbow skeleton that spans (issue #1559): each sound is the clock of its own shot and ends alone.
+        [SoundKind.CrossbowSkeletonWindUp] = 4,
     };
 
     /// <summary>The voices of <paramref name="kind"/>: 1 unless the table says otherwise.</summary>

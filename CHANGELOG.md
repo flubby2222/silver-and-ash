@@ -7,6 +7,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Armbrust-Skelett und Tod des Gruftwächters sind zu hören, das Skelett zeigt Treffer (#1559, #1686):** Das Skelett klingt beim Spannen, Schießen, bei Treffern, Schritten, auf der Flucht und im Tod; bricht es das Spannen ab, verstummt auch die Ansage. Ein Treffer wirft es je nach Richtung zurück, außer während es anlegt und spannt. Der Gruftwächter hat einen eigenen Todesklang.
 - **Neuer Boon „Impact“ (#1595, vorläufig):** Jede Wahl beim Levelaufstieg erhöht die Chance, dass ein Nahkampftreffer den Gegner taumeln lässt, um 3 Prozentpunkte.
 - **Kerzenflammen und Kerzenlicht (#1446):** Die Kerzenständer in den Räumen brennen: drei kleine, züngelnde Flammen werfen warmes Licht auf Boden und Wände im Umkreis von 3,2 m. Wände halten es auf.
 - **Bauteile der Kerkerzelle (#1475, vorläufig):** Wand mit Ketten, Kerkerkette mit Kugel, Strohbett, Eisenkäfig, Hängekette und Gittertür stehen im Testraum (`--level props`), noch in keinem Raum eines Laufs. Durch Käfig und Gittertür sieht man, aber Schüsse und Hiebe enden daran, auch die der Gegner.
