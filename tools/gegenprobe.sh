@@ -193,7 +193,12 @@ if [ "$hits" != 1 ] && [ "$all" = 0 ]; then
     exit 2
 fi
 
-work="$(mktemp -d)"
+# The work folder, and with it every log dotnet writes, goes to tmp/t of this working folder, never to the temp folder
+# on C: (issue #1563). The temp folders of the caller stay known, so paths in them are still shortened.
+export GEGENPROBE_CALLER_TEMP="${TEMP:-}" GEGENPROBE_CALLER_TMP="${TMP:-}"
+. "$tools/temp-umlenken.sh" || exit 2
+temp_umlenken "$root" || exit 2
+work="$(mktemp -d "$root/tmp/t/gegenprobe.XXXXXXXXXX")" || exit 2
 backup="$work/original"
 cp -- "$file" "$backup"
 
@@ -214,11 +219,11 @@ fi
 # user's folder, a share \\server\...) stays.
 path_roots() {
     local name value holder form
-    for name in TEMP TMP USERPROFILE HOME; do
+    for name in TEMP TMP GEGENPROBE_CALLER_TEMP GEGENPROBE_CALLER_TMP USERPROFILE HOME; do
         value="${!name:-}"
         [ -n "$value" ] || continue
         holder='~'
-        case "$name" in TEMP|TMP) holder='<temp>' ;; esac
+        case "$name" in *TEMP|*TMP) holder='<temp>' ;; esac
         printf '%s\t%s\n' "$holder" "$value"
         if command -v cygpath >/dev/null 2>&1; then
             for form in -u -w -m '-w -l' '-w -s' '-m -l' '-m -s'; do

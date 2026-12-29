@@ -1,3 +1,4 @@
+using System.Numerics;
 using SilverAndAsh.Core;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
@@ -17,15 +18,22 @@ public class MeleeModelTests
     }
 
     [Fact]
-    public void The_axe_gets_its_own_model_in_the_club_sleeve_bent_at_the_grip()
+    public void The_axe_gets_its_own_model_in_the_closed_fist_with_a_sleeve_of_its_own()
     {
-        // Issue #776: a table entry instead of the box placeholder; the axe is held like the club.
+        // Issue #1541: the accepted hand of issue #1064 - the axe is held in the fist, no longer bent in the club's cuff.
         var files = WeaponPose.MeleeModel(WeaponKind.HuntersAxe);
 
         Assert.NotNull(files);
         Assert.Equal("hunters_axe.glb", files.Weapon);
-        Assert.Equal("club_hand.glb", files.Hand);
-        Assert.True(files.BendsAtGrip);
+        Assert.Equal("fist_sleeve.glb", files.Hand);
+        Assert.Equal(-30f, files.FistTurnDegrees);
+        Assert.False(files.BendsAtGrip);
+        Assert.Null(WeaponPose.MeleeModel(WeaponKind.SilverBlade)!.FistTurnDegrees);
+
+        // Issue #1379: the club and the whip sit in the same fist, turned no further about their handle.
+        Assert.All(
+            new[] { WeaponKind.Club, WeaponKind.Whip },
+            other => Assert.Equal(0f, WeaponPose.MeleeModel(other)!.FistTurnDegrees));
         Assert.False(WeaponPose.MeleeModel(WeaponKind.SilverBlade)!.BendsAtGrip);
     }
 
@@ -55,14 +63,12 @@ public class MeleeModelTests
     [Fact]
     public void Only_the_axe_and_the_whip_are_drawn_smaller_than_their_files()
     {
-        // Issue #776: the axe is scaled so its head stays within reach (ClubBendTests); blade and club stay as drawn.
+        // Issue #776: the axe is scaled so its head stays within reach (FirstPersonReachTests); blade and club stay as drawn.
         // Issue #786: the whip as well, so its long handle ends inside the cuff (MeleeHandleInCuffTests) and its loop
         // stays within reach (WhipPoseTests).
-        // Issue #881: 0.95 reached 0.3152 m in the real flow of play (FirstPersonReachTests), 0.875 still 0.3059 m with a
-        // jerk of the mouse that brings the trailing hands to their cap (review of PR 883); 0.84 came to 0.2996 m, closer than a millimetre (second review of PR 883),
-        // 0.835 keeps it 1.5 mm below the reach (FirstPersonReachTests, at 1, 4 and 16 frames per tick).
-        // The test follows the design value, it does not loosen the reach.
-        Assert.True(WeaponPose.MeleeModel(WeaponKind.HuntersAxe)!.Scale is > 0.82f and < 0.86f);
+        // Issue #1541: the axe is scaled together with the fist that holds it, so the size sits in the grip, not in the entry.
+        Assert.True(Vector3.TransformNormal(Vector3.UnitZ, FistGrip.WeaponInFist(-30f)).Length() is > 0.82f and < 0.86f);
+        Assert.Equal(1f, WeaponPose.MeleeModel(WeaponKind.HuntersAxe)!.Scale);
         Assert.True(WeaponPose.MeleeModel(WeaponKind.Whip)!.Scale is > 0.5f and < 1f);
         Assert.Equal(1f, WeaponPose.MeleeModel(WeaponKind.Club)!.Scale);
         Assert.Equal(1f, WeaponPose.MeleeModel(WeaponKind.SilverBlade)!.Scale);

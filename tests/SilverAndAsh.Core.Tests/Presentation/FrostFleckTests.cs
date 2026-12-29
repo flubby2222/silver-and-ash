@@ -87,6 +87,23 @@ public class FrostFleckTests
     }
 
     [Fact]
+    public void The_flecks_of_a_crossbow_skeleton_lie_over_its_bones_and_its_rods_inside_what_a_shot_hits()
+    {
+        // Issue #334: thin bones, thin rods.
+        var world = new GameWorld(LevelParser.Parse("P\n.\n.\n.\n.").WithEnemies([], [], skeletonCells: [(0, 4)]));
+        var skeleton = world.CrossbowSkeletons[0];
+        Chill(world, skeleton);
+        RunTicks(world, PlayerInput.None, 20);
+
+        AssertEveryFleckOverABody(world);
+        foreach (var core in FrostCore.Of(skeleton))
+        {
+            Assert.Contains(skeleton.ShotBodies, body => Holds(body, core.From, core.Radius));
+            Assert.Contains(skeleton.ShotBodies, body => Holds(body, core.To, core.Radius));
+        }
+    }
+
+    [Fact]
     public void A_readout_without_rods_puts_the_flecks_on_the_middle_of_its_body()
     {
         var readout = new EnemyStatusReadout(1, new Vector3(3f, 0f, 5f), 1.2f, 0.4f, []);
@@ -208,8 +225,9 @@ public class FrostFleckTests
             && point.Y >= body.Position.Y - 1e-4f && point.Y <= body.Position.Y + body.Height + 1e-4f;
     }
 
-    // An enemy the frost has no table for (issue #785: the fallback of FrostCore.Of).
-    private sealed class Unknown(CylinderBody body) : IEnemy
+    // An enemy the frost has no table for (issue #785: the fallback of FrostCore.Of); StaggerTests takes it as an enemy
+    // without a weight class (issue #1086).
+    internal sealed class Unknown(CylinderBody body) : IEnemy
     {
         public int Id => 99;
 
@@ -227,7 +245,11 @@ public class FrostFleckTests
 
         public StatusEffects Status { get; } = new();
 
+        public Stagger Stagger { get; } = new();
+
         public Vector3 ShownPosition => body.Position;
+
+        public bool HasNoticed(Player player) => false;
 
         public HitZone ZoneAt(Vector3 point) => default;
 
@@ -236,6 +258,8 @@ public class FrostFleckTests
         public void PlaceAt(Vector3 position)
         {
         }
+
+        public bool BreakOffAttack(ICollection<GameEvent> events) => false;
 
         public Knockback? Knockback => null;
 

@@ -369,7 +369,7 @@ public class BalanceFileTests
     [InlineData("blunderbuss", "pellets")]
     [InlineData("blunderbuss", "range")]
     [InlineData("stakeCrossbow", "cooldown")]
-    [InlineData("stakeCrossbow", "headshotMultiplier")]
+    [InlineData("player", "critDamage")]
     [InlineData("stakeCrossbow", "pellets")]
     [InlineData("blade", "cooldown")]
     [InlineData("player", "maxHealth")]
@@ -445,7 +445,13 @@ public class BalanceFileTests
     [InlineData("""{ "statusEffects": { "graveChill": { "slow": 1 } } }""", "statusEffects.graveChill.slow")]
     [InlineData("""{ "statusEffects": { "graveChill": { "slow": 1.5 } } }""", "statusEffects.graveChill.slow")]
     [InlineData("""{ "statusEffects": { "stun": { "seconds": 5.5 } } }""", "statusEffects.stun.seconds")]
-    [InlineData("""{ "statusEffects": { "stun": { "gormImmuneSeconds": 61 } } }""", "statusEffects.stun.gormImmuneSeconds")]
+    [InlineData("""{ "stagger": { "light": { "seconds": 5.5 } } }""", "stagger.light.seconds")]
+    [InlineData("""{ "stagger": { "light": { "graceSeconds": 61 } } }""", "stagger.light.graceSeconds")]
+    [InlineData("""{ "stagger": { "heavy": { "seconds": 5.5 } } }""", "stagger.heavy.seconds")]
+    [InlineData("""{ "stagger": { "heavy": { "graceSeconds": 61 } } }""", "stagger.heavy.graceSeconds")]
+    [InlineData("""{ "stagger": { "boss": { "seconds": 5.5 } } }""", "stagger.boss.seconds")]
+    [InlineData("""{ "stagger": { "boss": { "graceSeconds": 61 } } }""", "stagger.boss.graceSeconds")]
+    [InlineData("""{ "statusEffects": { "stun": { "gormSlow": 1.5 } } }""", "statusEffects.stun.gormSlow")]
     [InlineData("""{ "statusEffects": { "leech": { "share": 1.01 } } }""", "statusEffects.leech.share")]
     [InlineData("""{ "statusEffects": { "leech": { "share": 3 } } }""", "statusEffects.leech.share")]
     [InlineData("""{ "skills": { "levelsPerPoint": 21 } }""", "skills.levelsPerPoint")]
@@ -648,9 +654,9 @@ public class BalanceFileTests
     }
 
     [Theory]
-    [InlineData("""{ "chests": { "combatRoomChance": 1.5 } }""", "chests.combatRoomChance")]
+    [InlineData("""{ "chests": { "treasureChestsMax": -1 } }""", "chests.treasureChestsMax")]
     [InlineData("""{ "chests": { "treasure": { "lockedChance": 2 } } }""", "chests.treasure.lockedChance")]
-    [InlineData("""{ "chests": { "combat": { "open": { "common": -1.1 } } } }""", "chests.combat.open.common")]
+    [InlineData("""{ "chests": { "treasure": { "open": { "common": -1.1 } } } }""", "chests.treasure.open.common")]
     [InlineData("""{ "chests": { "secret": { "locked": { "epic": -5 } } } }""", "chests.secret.locked.epic")]
     [InlineData("""{ "chests": { "equipmentChance": { "vampiric": 1.5 } } }""", "chests.equipmentChance.vampiric")]
     [InlineData("""{ "chests": { "equipmentChance": { "common": -0.1 } } }""", "chests.equipmentChance.common")]
@@ -685,6 +691,8 @@ public class BalanceFileTests
     [InlineData("""{ "keys": { "cryptWardenChance": 1.5 } }""", "keys.cryptWardenChance")]
     [InlineData("""{ "keys": { "cryptWardenChance": -0.1 } }""", "keys.cryptWardenChance")]
     [InlineData("""{ "keys": { "roomChance": 2 } }""", "keys.roomChance")]
+    [InlineData("""{ "keys": { "crossbowSkeletonChance": 1.5 } }""", "keys.crossbowSkeletonChance")]
+    [InlineData("""{ "keys": { "crossbowSkeletonChance": -0.1 } }""", "keys.crossbowSkeletonChance")]
     public void Wrong_key_chances_fall_back_to_the_standard(string json, string name)
     {
         var result = BalanceFile.Parse(json);
@@ -705,17 +713,27 @@ public class BalanceFileTests
     }
 
     [Fact]
-    public void Chests_may_hold_nothing_and_never_stand_in_combat_rooms()
+    public void The_removed_combat_room_chest_keys_are_reported_and_change_nothing()
+    {
+        // Issue #1568: chests stand only in treasure and secret rooms; a file that still asks for combat room chests is told.
+        var result = BalanceFile.Parse("""{ "chests": { "combatRoomChance": 1, "combat": { "lockedChance": 0.5 } } }""");
+
+        Assert.Equal(Balance.Default.Chests, result.Balance.Chests);
+        Assert.Contains(result.Warnings, w => w.Contains("'chests.combatRoomChance'"));
+        Assert.Contains(result.Warnings, w => w.Contains("'chests.combat'"));
+    }
+
+    [Fact]
+    public void Chests_may_hold_nothing()
     {
         var result = BalanceFile.Parse("""
-            { "chests": { "combatRoomChance": 0,
+            { "chests": {
               "secret": { "lockedChance": 0,
                 "open": { "common": 0, "rare": 0, "epic": 0, "legendary": 0, "vampiric": 0 },
                 "locked": { "common": 0, "rare": 0, "epic": 0, "legendary": 0, "vampiric": 0 } },
               "equipmentChance": { "common": 0, "rare": 0, "epic": 0, "legendary": 0, "vampiric": 0 } } }
             """);
 
-        Assert.Equal(0f, result.Balance.Chests.CombatRoomChance);
         Assert.Equal(new ChestPlaceBalance(), result.Balance.Chests.Secret);
         Assert.Equal(new ItemTierValues(), result.Balance.Chests.EquipmentChance);
         Assert.Empty(result.Warnings);
@@ -818,12 +836,84 @@ public class BalanceFileTests
     }
 
     [Theory]
+    [InlineData("light", "seconds", "0")]
+    [InlineData("heavy", "seconds", "-0.5")]
+    [InlineData("boss", "graceSeconds", "0")]   // without a time of grace he could be held in a loop
+    [InlineData("light", "graceSeconds", "-1")]
+    public void A_stagger_value_of_zero_or_below_falls_back_to_its_standard(string weight, string name, string value)
+    {
+        // Issue #1086.
+        var result = BalanceFile.Parse($$"""{ "stagger": { "{{weight}}": { "{{name}}": {{value}} } } }""");
+
+        Assert.Equal(Balance.Default, result.Balance);
+        Assert.Contains(result.Warnings, w => w.Contains($"stagger.{weight}.{name}"));
+    }
+
+    [Fact]
+    public void The_stagger_of_every_class_can_be_set_in_the_file()
+    {
+        // Issue #1086: the seconds must stay adjustable afterwards.
+        var result = BalanceFile.Parse("""
+            { "stagger": {
+                "light": { "seconds": 0.4, "graceSeconds": 2 },
+                "heavy": { "seconds": 0.7, "graceSeconds": 2.5 },
+                "boss": { "seconds": 1, "graceSeconds": 3 } } }
+            """);
+
+        Assert.Empty(result.Warnings);
+        Assert.Equal(
+            new StaggerBalance
+            {
+                Light = new StaggerStep { Seconds = 0.4f, GraceSeconds = 2f },
+                Heavy = new StaggerStep { Seconds = 0.7f, GraceSeconds = 2.5f },
+                Boss = new StaggerStep { Seconds = 1f, GraceSeconds = 3f },
+            },
+            result.Balance.Stagger);
+    }
+
+    [Fact]
+    public void The_values_of_the_counter_are_read_and_0_is_no_push()
+    {
+        // Issue #1087: balance.json promises 0 for each of the three pushes, and the warden's factor reaches it.
+        var result = BalanceFile.Parse("""
+            {
+              "counter": { "window": 0.45, "minCharge": 0.8, "knockback": 0, "knockbackTime": 0.4 },
+              "weight": { "heavyKnockbackMax": 0 },
+              "cryptWarden": { "knockbackFactor": 0 }
+            }
+            """);
+
+        Assert.Empty(result.Warnings);
+        Assert.Equal(new CounterBalance { Window = 0.45f, MinCharge = 0.8f, Knockback = 0f, KnockbackTime = 0.4f }, result.Balance.Counter);
+        Assert.Equal(0f, result.Balance.Weight.KnockbackMax(WeightClass.Heavy));
+        Assert.Equal(0f, new CryptWarden(1, Vector3.Zero, balance: result.Balance).Knockback.Factor);
+    }
+
+    [Theory]
+    [InlineData("""{ "counter": { "window": 0 } }""", "counter.window")]
+    [InlineData("""{ "counter": { "window": 5.5 } }""", "counter.window")]
+    [InlineData("""{ "counter": { "minCharge": 0 } }""", "counter.minCharge")]
+    [InlineData("""{ "counter": { "minCharge": 1.1 } }""", "counter.minCharge")]
+    [InlineData("""{ "counter": { "knockback": -1 } }""", "counter.knockback")]
+    [InlineData("""{ "counter": { "knockbackTime": 0 } }""", "counter.knockbackTime")]
+    [InlineData("""{ "counter": { "knockbackTime": 5.5 } }""", "counter.knockbackTime")]
+    [InlineData("""{ "weight": { "heavyKnockbackMax": -0.1 } }""", "weight.heavyKnockbackMax")]
+    [InlineData("""{ "cryptWarden": { "knockbackFactor": -1 } }""", "cryptWarden.knockbackFactor")]
+    public void A_counter_value_out_of_its_range_falls_back_to_its_standard(string json, string name)
+    {
+        var result = BalanceFile.Parse(json);
+
+        Assert.Equal(Balance.Default, result.Balance);
+        Assert.Contains(result.Warnings, w => w.Contains(name));
+    }
+
+    [Theory]
     [InlineData("seconds", "0")]
     [InlineData("seconds", "-0.5")]
-    [InlineData("gormStaggerSeconds", "0")]
-    [InlineData("gormStaggerSeconds", "-0.2")]
-    [InlineData("gormImmuneSeconds", "0")]   // Gorm stunned again and again, without a break
-    [InlineData("gormImmuneSeconds", "-5")]
+    [InlineData("gormSlow", "0")]      // a stun Gorm would not feel
+    [InlineData("gormSlow", "-0.2")]   // one that would speed him up
+    [InlineData("gormSlow", "-1")]
+    [InlineData("gormSlow", "-5")]
     public void A_stun_value_of_zero_or_below_falls_back_to_its_standard(string name, string value)
     {
         // Issue #509.
@@ -833,28 +923,30 @@ public class BalanceFileTests
         Assert.Contains(result.Warnings, w => w.Contains($"statusEffects.stun.{name}"));
     }
 
-    [Fact]
-    public void A_gorm_stagger_longer_than_a_stun_falls_back_to_both_standards()
+    [Theory]
+    [InlineData("stun")]
+    [InlineData("graveChill")]
+    public void A_gorm_slow_that_would_stop_him_falls_back_to_its_standard(string section)
     {
-        // Issue #509: the boss never stands longer than a ghoul.
-        var result = BalanceFile.Parse("""{ "statusEffects": { "stun": { "seconds": 0.3, "gormStaggerSeconds": 0.4 } } }""");
+        // Issue #1594: a slow of 100 % would stand him still, as a stun did before.
+        var result = BalanceFile.Parse($$"""{ "statusEffects": { "{{section}}": { "gormSlow": 1 } } }""");
 
-        Assert.Equal(Balance.Default.StatusEffects.Stun, result.Balance.StatusEffects.Stun);
-        Assert.Contains(result.Warnings, w => w.Contains("statusEffects.stun.gormStaggerSeconds"));
+        Assert.Equal(Balance.Default, result.Balance);
+        Assert.Contains(result.Warnings, w => w.Contains($"statusEffects.{section}.gormSlow"));
     }
 
     [Theory]
-    [InlineData(0.3, 0.3, 1)]     // the stagger as long as a stun: the edge, still allowed
-    [InlineData(5, 0.2, 60)]      // every limit at its edge
-    [InlineData(1, 0.5, 2)]
-    public void Stun_values_within_their_limits_are_read(double seconds, double stagger, double immune)
+    [InlineData(0.3, 0.05)]
+    [InlineData(5, 0.99)]     // both limits at their edge
+    [InlineData(1, 0.5)]
+    public void Stun_values_within_their_limits_are_read(double seconds, double gormSlow)
     {
         var json = string.Create(
             CultureInfo.InvariantCulture,
-            $$"""{ "statusEffects": { "stun": { "seconds": {{seconds}}, "gormStaggerSeconds": {{stagger}}, "gormImmuneSeconds": {{immune}} } } }""");
+            $$"""{ "statusEffects": { "stun": { "seconds": {{seconds}}, "gormSlow": {{gormSlow}} } } }""");
         var result = BalanceFile.Parse(json);
 
-        Assert.Equal(new StunBalance { Seconds = (float)seconds, GormStaggerSeconds = (float)stagger, GormImmuneSeconds = (float)immune }, result.Balance.StatusEffects.Stun);
+        Assert.Equal(new StunBalance { Seconds = (float)seconds, GormSlow = (float)gormSlow }, result.Balance.StatusEffects.Stun);
         Assert.Empty(result.Warnings);
     }
 
@@ -935,6 +1027,15 @@ public class BalanceFileTests
 
         Assert.Equal(Balance.Default.Chests, result.Balance.Chests);
         Assert.Contains(result.Warnings, w => w.Contains("chests.treasureChestsMin") && w.Contains("chests.treasureChestsMax"));
+    }
+
+    [Fact]
+    public void A_crossbow_skeleton_may_never_drop_a_key()
+    {
+        var result = BalanceFile.Parse("""{ "keys": { "crossbowSkeletonChance": 0 } }""");
+
+        Assert.Equal(Balance.Default.Keys with { CrossbowSkeletonChance = 0f }, result.Balance.Keys);
+        Assert.Empty(result.Warnings);
     }
 
     [Fact]

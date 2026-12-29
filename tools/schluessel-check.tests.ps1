@@ -7,6 +7,10 @@
 # The test patterns are put together here at run time: never write a complete one into this file.
 # Keep this file ASCII-only.
 param([switch]$Gegenprobe)
+# Temp files go to tmp\t of this worktree (#1563). A copy of this test (-Gegenprobe) has no helper beside it and
+# inherits the redirected variables from the caller.
+$umlenken = Join-Path $PSScriptRoot 'temp-umlenken.ps1'
+if (Test-Path -LiteralPath $umlenken) { . $umlenken }
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)

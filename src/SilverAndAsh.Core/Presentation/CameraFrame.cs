@@ -10,6 +10,12 @@ public static class CameraFrame
     /// <summary>Vertical field of view of the camera in degrees.</summary>
     public const float FieldOfViewDegrees = 70f;
 
+    /// <summary>
+    /// Distance in metres where only fog is left: nobody sees anything farther away. Enemies must see at least this far
+    /// (issue #1573), so the rules can ask for it here.
+    /// </summary>
+    public const float FogEnd = 18.2f;
+
     /// <summary>Height of the low-resolution picture of the 3D world in lines; its width follows the window (<see cref="PictureWidth"/>).</summary>
     public const int PictureHeight = 480;
 

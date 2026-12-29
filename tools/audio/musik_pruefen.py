@@ -5,6 +5,8 @@ Je Datei: Laenge (60-90 s; Bosskampf und Haendler 40 s, Issue #552), Spitze (<= 
 Sample gegenueber dem 99,9-%-Abstand zweier Nachbar-Samples, je Kanal), Pegel je Band und Abstand der Mitte (300-3 000 Hz) zum
 Gesamtpegel (Ziel Katakomben: mindestens 15 dB), Energie je Tonklasse (Anteil ausserhalb von e-Moll).
 """
+import os as _os, sys as _sys; _sys.path.append(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+import arbeitsordner  # noqa: E402,F401  temporary files go to tmp/t of this worktree (#1563)
 import math
 import re
 import struct

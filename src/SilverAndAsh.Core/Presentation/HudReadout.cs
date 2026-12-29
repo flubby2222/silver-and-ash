@@ -8,10 +8,18 @@ namespace SilverAndAsh.Core.Presentation;
 /// 0 while not reloading; issue #370) and how many rounds its magazine holds (null like the rounds; issue #388).
 /// </summary>
 public readonly record struct HudWeapon(WeaponKind? Kind, int? Rounds, bool IsReloading, bool IsSelected, float ReloadProgress = 0f,
-    int? MagazineSize = null);
+    int? MagazineSize = null)
+{
+    /// <summary>The status effect the weapon carries (issue #1580): its picture in the field shows it. Else null.</summary>
+    public StatusKind? Effect { get; init; }
+}
 
 /// <summary>The boss of a running boss fight: his name and how much of his health is left (0 to 1).</summary>
-public readonly record struct HudBoss(string Name, float Health);
+public readonly record struct HudBoss(string Name, float Health)
+{
+    /// <summary>Where the freshly lost health ends (issue #1711, <see cref="BossTrail"/>): the glass between <see cref="Health"/> and it flashes.</summary>
+    public float Trail { get; init; }
+}
 
 /// <summary>
 /// Everything the HUD shows of one player (issue #369), read from the world in one go: fractions from 0 to 1 for the
@@ -41,6 +49,10 @@ public readonly record struct HudBoss(string Name, float Health);
 /// True while the player has the map or the equipment page open (issue #1261): the page lies over the bottom left, so
 /// the pickup toast stands elsewhere meanwhile.
 /// </param>
+/// <param name="IsInventoryOpen">
+/// True while the equipment page is open (issue #1632): it covers the middle of the screen and shows the weapons and
+/// items itself, so the bottom of the HUD is not drawn meanwhile.
+/// </param>
 public sealed record HudReadout(
     bool IsDead,
     float Life,
@@ -57,8 +69,13 @@ public sealed record HudReadout(
     bool IsMeleeInUse = false,
     int MaxLife = 100,
     int SkillPoints = 0,
-    bool IsMenuPageOpen = false)
+    bool IsMenuPageOpen = false,
+    bool IsInventoryOpen = false)
 {
+    // The number beside a ranged weapon. The knives stand in the hand to be counted: there the number is what the hand shows (issue #1459).
+    private static int ShownRounds(RangedWeapon ranged) =>
+        ranged.Kind == WeaponKind.ThrowingKnives ? KnifeHandMotion.ShownRounds(ranged.Magazine) : ranged.Magazine.Rounds;
+
     /// <summary>The HUD of <paramref name="player"/> in <paramref name="world"/> as it is now.</summary>
     public static HudReadout Of(GameWorld world, Player player)
     {
@@ -69,7 +86,7 @@ public sealed record HudReadout(
         for (var slot = 0; slot < Player.RangedSlotCount; slot++)
         {
             weapons.Add(player.RangedSlots[slot] is { } ranged
-                ? new HudWeapon(ranged.Kind, ranged.Magazine.Rounds, ranged.Magazine.IsReloading, slot == player.SelectedSlot,
+                ? new HudWeapon(ranged.Kind, ShownRounds(ranged), ranged.Magazine.IsReloading, slot == player.SelectedSlot,
                     ranged.Magazine.ReloadProgress, ranged.Magazine.Size)
                 : new HudWeapon(null, null, false, false));
         }
@@ -87,15 +104,16 @@ public sealed record HudReadout(
             player.PendingBoons,
             player.Silver,
             player.Keys,
-            weapons,
+            weapons.Select(weapon => weapon.Kind is { } kind ? weapon with { Effect = world.WeaponEffects.Of(kind) } : weapon).ToList(),
             player.Items.ToList(),
             boss,
             player.IsConsecrated ? player.ConsecratedSecondsLeft : 0f,
             player.MeleeCharge.IsCharging || !player.MeleeCooldown.IsReady,
             player.MaxHealth,
             player.SkillPoints,
-            player.Menu.IsOpen);
+            player.Menu.IsOpen,
+            player.IsInventoryOpen);
     }
 
-    private static float Fraction(int part, int whole) => whole > 0 ? Math.Clamp((float)part / whole, 0f, 1f) : 0f;
+    internal static float Fraction(int part, int whole) => whole > 0 ? Math.Clamp((float)part / whole, 0f, 1f) : 0f;
 }

@@ -12,16 +12,36 @@ Am Format des Changelogs ändert sich nichts. Der Release-Workflow liest den Cha
 
 ## Was `tools/pr-nachziehen.ps1` damit macht
 
-Nach jedem Merge bringt das Skript die übrigen offenen PRs auf den neuesten `main` und überträgt die Freigaben `review` und `tester`, wenn die **eigenen Änderungen** des PRs gleich geblieben sind. Verglichen wird ein Fingerabdruck dieser Änderungen.
+Nach jedem Merge bringt das Skript die übrigen offenen PRs auf den neuesten `main` und überträgt die Freigaben `review` und `tester`, wenn die **eigenen Änderungen** des PRs gleich geblieben sind. Verglichen wird ein Fingerabdruck dieser Änderungen. Es überträgt nur, was der alte Commit hatte, mit demselben Ergebnis. Jeder unbekannte Schalter (etwa `-WhatIf`) bricht ab, bevor irgendetwas geschieht; zum Ansehen gibt es `-DryRun`. Die Freigabe `design` ([design-sperre.ps1](../tools/design-sperre.ps1)) überträgt es nur, wenn zusätzlich jede Design-Datei bis aufs Byte dem alten Stand mit eingemischtem `main` gleicht; ein `unsichtbar:` in der Beschreibung von `review` bleibt stehen. Ein solches `review` (und dann auch `design`) geht aber nur mit, wenn in **keiner** Datei, auch in keiner Liste, eine Zeile neben einer Änderung des PRs anders ist: „unsichtbar“ gilt für die Änderung in ihrer Umgebung.
 
-- **Code und alle anderen Dateien:** wie bisher mit drei Zeilen Kontext. Ändert `main` etwas direkt neben einer Code-Änderung des PRs, gilt der PR als verändert und wird neu geprüft.
-- **Listen-Dateien** – genau diese fünf, mit genau dieser Schreibweise und als normale Datei: `CHANGELOG.md`, `assets/HERKUNFT.md`, `docs/foto-skript.md`, `docs/modelle.md`, `docs/musterraum.md` (`$ListFiles` in `tools/pr-nachziehen.lib.ps1`). Jede andere Datei, auch `src/CHANGELOG.md` oder `docs/release.md`, zählt wie Code.
+- **Code und alle anderen Dateien:** mit drei Zeilen Kontext, auch jede Markdown-Datei, die unten nicht aufgezählt ist (`CLAUDE.md`, `.claude/**`, Stil-Dokumente). Ändert `main` etwas direkt neben einer solchen Änderung des PRs, gilt der PR als verändert und wird neu geprüft. Was `main` weiter entfernt ändert, erkennt der Vergleich nicht; dafür läuft die CI.
+- **Listen-Dateien** – genau diese fünf, mit genau dieser Schreibweise und als normale Datei: `CHANGELOG.md`, `assets/HERKUNFT.md`, `docs/foto-skript.md`, `docs/modelle.md`, `docs/musterraum.md` (`$ListFiles` in `tools/pr-nachziehen.lib.ps1`). Jede andere Datei, auch `src/CHANGELOG.md` oder `docs/release.md`, zählt wie Code (Ausnahme: die zwei Listen zwei Punkte weiter unten).
 - In den Listen-Dateien: Nur die Zeilen, die der PR hinzufügt oder entfernt, zählen, jede zusammen mit den Überschriften, unter denen sie steht (z. B. *Changelog › [Unveröffentlicht] › Hinzugefügt*). Neue oder geänderte Nachbarzeilen aus `main` ändern den Fingerabdruck nicht. Ein geändertes Wort im eigenen Eintrag, ein Eintrag unter einer anderen Überschrift oder eine doppelt hineingeratene fremde Zeile ändern ihn schon.
+- **Zwei weitere reine Listen** zählen beim Vergleich wie Listen-Dateien: `docs/spieltest-liste.md` und `docs/design/abnahmen.md` (`$OwnLineFiles`, feste Pfade, kein Muster; #1724). Von selbst zusammengeführt werden sie nicht.
 - **Merge-Konflikt** (GitHub zeigt *This branch has conflicts*): Liegen die Konflikte nur in Listen-Dateien, führt das Skript `main` selbst ein und behält dabei die neuen Zeilen beider Seiten (Git-Merge-Treiber `union`, nur für diesen einen Merge). Den Merge schiebt es nur hoch, wenn der Fingerabdruck danach gleich ist; dann überträgt es die Freigaben. Sonst bleibt der PR unverändert und das Skript meldet *resolve by hand*.
 
 Nicht verglichen wird in den Listen-Dateien die **Reihenfolge innerhalb eines Abschnitts**: Ob der eigene Eintrag über oder unter dem Nachbarn steht, ändert den Fingerabdruck nicht. Im Code zählt sie.
 
 **Worauf sich das Skript nicht verlässt.** Es arbeitet immer an der Wurzel des Repositorys, in dem es liegt (`git rev-parse --show-toplevel`), egal aus welchem Ordner es gestartet wird. Git läuft ohne die `GIT_*`-Umgebungsvariablen des Aufrufers und mit festen Einstellungen für den Vergleich (Kontext, Präfixe, Umbenennungen, Groß/Klein), sodass weder eine Konfiguration noch eine `.gitattributes`-Datei im Arbeitsbaum, Textumwandler (`textconv`) oder das Merkmal `-diff` den Fingerabdruck verändern. Binärdateien werden wie Text verglichen, Zeilenenden (CRLF) zählen mit. Nach „Update branch“ überträgt es Freigaben nur, wenn der neue Kopf GitHubs Merge-Commit direkt auf dem alten Kopf ist (nicht, wenn jemand dazwischen gepusht hat). Kann es etwas nicht prüfen, setzt es keinen Status.
+
+## Einmischen: `tools/pr-einmischen.ps1`
+
+Für einen PR mit Konflikt in `CHANGELOG.md` oder `docs/spieltest-liste.md` (letztere führt das Nachzieh-Skript nicht selbst zusammen):
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/pr-einmischen.ps1 -Branch feat/x -Worktree <arbeitsplatz> -DryRun
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/pr-einmischen.ps1 -Branch feat/x -Worktree <arbeitsplatz>
+```
+
+`-Worktree` ist eine eigene Arbeitskopie (`git worktree add --detach <ordner>`) ohne ungesicherte Änderungen, nie der Hauptordner; danach steht sie wieder auf ihrem alten Stand. Das Werkzeug mischt `origin/main` in den Branch und pusht ohne Force. In den beiden Dateien löst es nur Konflikte, bei denen beide Seiten neue Zeilen hinzugefügt haben (erst die von `main`). Es bricht ohne Push ab (Exit 2, *merge by hand*) bei jedem anderen Konflikt, bei geänderten oder entfernten Bestandszeilen, bei derselben Zeile von beiden Seiten, bei einer doppelten Zeilennummer in der Spieltest-Liste und wenn die eigenen Plus- und Minuszeilen des PRs danach nicht mehr dieselben wären. **Freigaben überträgt es nicht**: Das darf nur `pr-nachziehen.ps1`, und das fasst einen schon nachgezogenen PR nicht mehr an.
+
+## Eintragen: `tools/pr-eintrag.py`
+
+```
+python tools/pr-eintrag.py --abschnitt Behoben --zeilen tmp/zeilen.md --nach 150 --ordner <arbeitsplatz>
+```
+
+Die Datei hinter `--zeilen` enthält zuerst die Changelog-Zeile (`- …`), dann die Zeile oder Zeilen der Spieltest-Liste (`| 151 | … |`). Die Changelog-Zeile kommt ganz oben in den genannten Abschnitt von *Unveröffentlicht*, die Tabellenzeilen hinter die Zeile mit der Nummer `--nach`. Fehlt diese Nummer, ist eine neue Nummer schon vergeben oder passt die Spaltenzahl nicht, wird nichts geschrieben.
 
 ## Wenn doch von Hand zusammengeführt werden muss
 
@@ -40,9 +60,11 @@ Der letzte Befehl zeigt die eigenen Änderungen des PRs. Steht dort mehr als der
 
 ```
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/pr-nachziehen.tests.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/pr-einmischen.tests.ps1
+python tools/pr-eintrag.tests.py
 ```
 
-Die Tests bauen ein Wegwerf-Repository im Temp-Ordner und prüfen beide Richtungen: verschobene Nachbarzeilen und gelöste Listen-Konflikte → gleicher Fingerabdruck; geänderter eigener Eintrag, Eintrag unter anderer Überschrift, doppelte fremde Zeile, Konflikt im Code → nicht übertragen. Ein eigener Abschnitt prüft, dass eine echte Code-Änderung nie übertragen wird, egal von wo und wie das Skript gestartet wird (Unterordner, Pfade mit `..`, fremde `GIT_*`-Variablen, Repo-Einstellungen, ungesicherte Änderungen, Binärdateien, Groß/Klein, Zeilenenden). Am Ende vergleicht der Test die Zahl der gelaufenen Prüfungen mit der erwarteten, damit ein abgebrochener Block nicht als grün durchgeht.
+Die Tests bauen ein Wegwerf-Repository im Temp-Ordner und prüfen beide Richtungen: verschobene Nachbarzeilen und gelöste Listen-Konflikte → gleicher Fingerabdruck; geänderter eigener Eintrag, Eintrag unter anderer Überschrift, doppelte fremde Zeile, Konflikt im Code → nicht übertragen. Ein eigener Abschnitt prüft, dass eine echte Code-Änderung nie übertragen wird, egal von wo und wie das Skript gestartet wird (Unterordner, Pfade mit `..`, fremde `GIT_*`-Variablen, Repo-Einstellungen, ungesicherte Änderungen, Binärdateien, Groß/Klein, Zeilenenden). Am Ende vergleicht der Test die Zahl der gelaufenen Prüfungen mit der erwarteten, damit ein abgebrochener Block nicht als grün durchgeht. Dazu kommen die Fälle zu den Listen und zu den übrigen Dateien und das Skript selbst gegen ein erfundenes GitHub (`gh`-Attrappe).
 
 ## Überschneidungen offener PRs prüfen
 
@@ -57,26 +79,50 @@ Mit `-Dateien` (Pfade oder Muster mit `*`, Groß/Klein zählt) zeigt es zusätzl
 
 ## Board nachziehen
 
-`tools/board.py` zieht das Kanban-Board (GitHub-Projekt 1) nach (Issue #308). Ohne Schalter ist es eine **Vorschau**: Es liest nur und listet, was es ändern würde. Geschrieben wird erst mit `--anwenden`.
+Das Board (GitHub-Projekt 1) ist die einzige Liste über den Stand der Arbeit. `tools/board.py` zieht es nach und prüft es (Issue #308, Spalten seit #1642). Ohne `--anwenden` ist jeder Aufruf eine **Vorschau**: Er liest nur und listet, was er ändern würde.
 
-**Voraussetzungen:** Python 3 und eine angemeldete GitHub CLI (`gh`) mit dem Scope `project`; fehlt er, holt `gh auth refresh -s project` ihn nach. Ausgeführt wird das Skript von der Leitung nach einem Merge. **Verbrauch:** Das Skript holt mit eigenen GraphQL-Abfragen nur die Felder, die es braucht, und nennt die Kosten in jedem Lauf; bei rund 900 Karten waren es 14 Punkte je Lauf und 2 Punkte für `--setze` (Kontingent: 5000 je Stunde für alle Sitzungen zusammen). `gh project item-list` kostet für dasselbe Board rund 900 Punkte.
+| Spalte | Bedeutung |
+| --- | --- |
+| *Backlog* | später |
+| *Als Nächstes* | eingeplant, noch arbeitet niemand daran |
+| *In Arbeit* | eine Sitzung arbeitet daran |
+| *Wartet auf dich* | Urteil, Antwort oder Schritt des Menschen offen |
+| *Prüfung* | PR offen |
+| *Fertig* | im Spiel oder erledigt |
+
+Regeln: Eine Karte je Sache, vom Entwurf bis ins Spiel (Probe und Einbau sind keine getrennten Issues; alte Paare laufen aus). Jedes Issue beginnt mit dem Abschnitt **Stand**: letztes Urteil wörtlich mit Datum, was offen ist, nächster Schritt; die Leitung liest ihn vor jedem Schritt und schreibt ihn danach fort. Eine offene Rückfrage des Menschen hält den Einbau auf. Höchstens drei Themen gleichzeitig, berichtet wird je Thema; Sitzungen berichten in höchstens fünf Zeilen, Einzelheiten kommen als Kommentar ans Issue. *Beginn* und *Fällig* bleiben auf der Karte, **kein Datum verschiebt eine Karte**.
+
+**Voraussetzungen:** Python 3 und eine angemeldete GitHub CLI (`gh`) mit dem Scope `project`; fehlt er, holt `gh auth refresh -s project` ihn nach. Ausgeführt wird das Skript von der Leitung nach einem Merge. **Verbrauch:** Das Skript holt mit eigenen GraphQL-Abfragen nur die Felder, die es braucht, und nennt die Kosten in jedem Lauf; bei rund 1050 Karten waren es 16 Punkte je Lauf und 2 Punkte für `--setze` (Kontingent: 5000 je Stunde für alle Sitzungen zusammen). `gh project item-list` kostet für dasselbe Board rund 900 Punkte.
 
 ```
 python tools/board.py
 python tools/board.py --anwenden
 python tools/board.py --setze 1389 "In Arbeit"
 python tools/board.py --setze 1389 "In Arbeit" --anwenden
+python tools/board.py --pruefen
 ```
 
-| Fall | Ergebnis |
+| Fall beim Nachziehen | Ergebnis |
 | --- | --- |
 | Issue geschlossen, PR gemergt oder geschlossen | *Fertig* |
-| offener PR schließt das Issue (auch aus *In Arbeit*) | *Review* |
-| offener PR ohne Issue | *Review*, fehlt die Karte, wird sie angelegt |
-| offenes Issue fehlt auf dem Board | *Backlog* (eine neue Karte hat noch keinen Termin) |
-| Karte ohne Spalte | je nach Datum *Backlog*, *Termin Anfangen* oder *Deadline Beachten* |
-| *Termin Anfangen* und der Zeitraum hat begonnen (*Beginn*, sonst *Fällig*) | *Deadline Beachten* |
+| offener PR schließt das Issue | *Prüfung*, außer die Karte steht in *Wartet auf dich* |
+| offener PR ohne Issue | *Prüfung* (außer aus *Wartet auf dich*), fehlt die Karte, wird sie angelegt |
+| offenes Issue fehlt auf dem Board, Karte ohne Spalte | *Backlog* |
 
-*In Arbeit* bleibt sonst unberührt: Diese Spalte setzt die Leitung mit `--setze`. Das Skript ändert nie ein Datum und löscht oder archiviert nie eine Karte. Nur **gemeldet**, nicht verschoben, werden: *Review* ohne offenen PR (etwa Probestücke, die auf ein Urteil warten), ein offenes Issue in *Fertig*, eine Karte im *Backlog* mit Termin und eine in *Termin Anfangen* ohne Termin. Ein PR gilt nur dann als „schließt das Issue“, wenn GitHub die Verknüpfung kennt (`Closes #<nr>` in einem PR gegen `main`); ein gestapelter PR gegen einen anderen Branch zählt als PR ohne Issue.
+Das Skript ändert nie ein Datum und löscht oder archiviert nie eine Karte. Nur **gemeldet**, nicht verschoben, werden: *Prüfung* ohne offenen PR und ein offenes Issue in *Fertig*. Ein PR gilt nur dann als „schließt das Issue“, wenn GitHub die Verknüpfung kennt (`Closes #<nr>` in einem PR gegen `main`); ein gestapelter PR gegen einen anderen Branch zählt als PR ohne Issue.
+
+**`--pruefen`** (Exitcode 3, wenn etwas gefunden ist) meldet: *Prüfung* ohne offenen PR; offener PR, dessen Issue weder in *Prüfung* noch in *Wartet auf dich* steht; Karte in *Wartet auf dich*, deren Issue zu ist. Als Hinweise, die den `Stop`-Hook nicht blockieren: Ordner `vorlagen/offen/<nr>-…` eines offenen Issues ohne Karte in *Wartet auf dich* (ob etwas in diesem Zug vorgelegt wurde, ist nicht sicher erkennbar; neue Ordner setzt der Hook selbst), Ordner eines geschlossenen Issues („vorlegen oder nach dem Urteil löschen“), Ordner, dessen Nummer kein Issue ist, und *In Arbeit* oder *Als Nächstes* mit überschrittenem *Fällig*. Ein offener PR, der nur geschlossene Issues nennt, ist kein Widerspruch: Deren Karten bleiben in *Fertig*. Der Ordner liegt neben `tools/`, sonst `--vorlagen <Pfad>`.
+
+**Hooks** (`.claude/hooks/board.ps1`, Prüfskript ohne Netz: `tools/board-hooks.tests.ps1`). Sie wirken nur in der Hauptsitzung, nicht in Subagenten und nicht in Sitzungen in einem Worktree, und sagen nur bei einem Fehler oder einer Aufgabe etwas (eine Zeile, höchstens 300 Zeichen).
+
+| Ereignis | Wirkung |
+| --- | --- |
+| Leitung startet eine Sitzung (`Agent`) | ohne Issue-Nummer blockiert (frei: `Explore`, `Plan`, `claude-code-guide`, `web-fetch`, `fork`); außer bei `reviewer` und `tester` geht die Karte aus *Backlog* oder *Als Nächstes* auf *In Arbeit* (*Prüfung* und *Wartet auf dich* bleiben) |
+| neuer Ordner `vorlagen/offen/<nr>-…` (bemerkt beim nächsten Befehl, bei der nächsten Nachricht oder am Zugende) | *Wartet auf dich* |
+| `gh pr create`, `gh pr merge`, `gh issue close` | *Prüfung*, nach dem Merge *Fertig* |
+| Nachricht des Menschen | eine Zeile mit den Karten aus *Wartet auf dich* |
+| Zug beenden (`Stop`) | blockiert bei einem Widerspruch wie oben (ohne die Hinweise), denselben je Zug nur einmal; ohne Netz lässt er durch und sagt es |
+
+Den Merge durch Auto-Merge und die Befehle von Subagenten sieht kein Hook; das fängt die Prüfung am Zugende. *Wartet auf dich* überschreiben weder ein offener PR noch ein Sitzungsstart; das löst die Leitung.
 
 Liest `gh` eine Liste nur zum Teil (Obergrenze 5000 Einträge), bricht das Skript ab, statt weiterzurechnen (Exitcode 2). Scheitert ein einzelnes Schreiben, laufen die übrigen weiter (Exitcode 1). Prüfskript ohne Netz: `python tools/board.tests.py`.

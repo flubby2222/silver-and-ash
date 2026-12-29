@@ -21,7 +21,7 @@ public static class DoorPose
     /// <summary>The leaves of a wooden or boss door, fully open (degrees).</summary>
     public const float DoubleDoorOpenDegrees = 90f;
 
-    /// <summary>The leaf of an iron door, fully open (degrees): a little less, the heavy leaf stops short of the wall.</summary>
+    /// <summary>The leaf of an iron door, fully open (degrees): a little less, the heavy leaf stops short of the niche.</summary>
     public const float LockedOpenDegrees = 80f;
 
     private static readonly RigPart[] DoubleDoor = [new(LeafA, null), new(LeafB, null)];
@@ -66,6 +66,35 @@ public static class DoorPose
     public static float Yaw(RoomSide side) => side is RoomSide.East or RoomSide.West ? MathF.PI / 2f : 0f;
 
     /// <summary>
+    /// Whether the leaf of <paramref name="kind"/> opens to one side only (issue #1574): the single 1.6 m leaf of an iron
+    /// door touches the pointed arch of a wooden door's frame from 54 degrees on, so its frame is open and straight on one
+    /// side - the file's -z - and it swings only there, whoever opens it.
+    /// </summary>
+    public static bool OpensOneWay(DoorKind kind) => ModelKind(kind) == DoorKind.Locked;
+
+    /// <summary>
+    /// The turn of a whole door of <paramref name="kind"/> on <paramref name="side"/> of its room (radians). One that opens
+    /// one way (<see cref="OpensOneWay"/>) shows the file's -z to the room behind it (<paramref name="side"/>, for an iron
+    /// door the treasure room); every other kind stands as <see cref="Yaw(RoomSide)"/> says.
+    /// </summary>
+    public static float Yaw(DoorKind kind, RoomSide side) => !OpensOneWay(kind)
+        ? Yaw(side)
+        : side switch
+        {
+            RoomSide.North => 0f,
+            RoomSide.West => MathF.PI / 2f,
+            RoomSide.South => MathF.PI,
+            RoomSide.East => -MathF.PI / 2f,
+            _ => throw new ArgumentOutOfRangeException(nameof(side), side, null),
+        };
+
+    /// <summary>
+    /// Whether the leaves of a door of <paramref name="kind"/> swing towards the file's +z (see <see cref="Turns"/>): away
+    /// from the player who opened it, but a door that opens one way (<see cref="OpensOneWay"/>) never does.
+    /// </summary>
+    public static bool SwingsTowardsPlusZ(DoorKind kind, bool openedFromLowSide) => !OpensOneWay(kind) && openedFromLowSide;
+
+    /// <summary>
     /// Slow start, slow stop (smoothstep) - only the picture eases; the door's own progress grows evenly per tick.
     /// </summary>
     public static float Ease(float fraction)
@@ -77,8 +106,9 @@ public static class DoorPose
     /// <summary>
     /// Fills <paramref name="turns"/> (order of <see cref="Parts"/>) for a door of <paramref name="kind"/> that is
     /// <paramref name="openFraction"/> open (0..1, eased here). <paramref name="towardsPlusZ"/>: the leaves swing
-    /// towards the file's +z - right for a player who opened it from the lower side (see
-    /// <see cref="Gameplay.Door.OpenedFromLowSide"/>; after <see cref="Yaw"/> the file's +z is the world's +z or +x).
+    /// towards the file's +z (<see cref="SwingsTowardsPlusZ"/>) - right for a player who opened a double door from the
+    /// lower side (see <see cref="Gameplay.Door.OpenedFromLowSide"/>; after <see cref="Yaw(RoomSide)"/> the file's +z is
+    /// the world's +z or +x).
     /// </summary>
     public static void Turns(DoorKind kind, float openFraction, bool towardsPlusZ, Span<Matrix4x4> turns)
     {

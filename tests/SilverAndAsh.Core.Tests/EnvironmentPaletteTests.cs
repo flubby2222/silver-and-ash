@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SilverAndAsh.Core.Presentation;
 
 namespace SilverAndAsh.Core.Tests;
 
@@ -12,6 +13,7 @@ namespace SilverAndAsh.Core.Tests;
 public class EnvironmentPaletteTests
 {
     private const string PalettePath = "assets/palette/hauptpalette.json";
+    private const string PropPalettePath = "design/proben/grafik/props-paket1-1399/palette.json";
 
     // Every PNG in assets/models belongs to exactly one of these groups. A new file that is in none makes
     // Every_model_texture_belongs_to_exactly_one_group fail, so it has to be placed on purpose.
@@ -34,7 +36,7 @@ public class EnvironmentPaletteTests
     private static readonly string[] StoneAndWerksteinModels = ["door_frame_boss_a", "door_frame_boss_b", "door_frame_boss_c", "door_frame_boss_d"];
 
     /// <summary>The door leaves (with their head panels): only the colours of the rows "Tür" below.</summary>
-    private static readonly string[] DoorLeafModels = ["door_normal", "door_locked", "door_boss"];
+    private static readonly string[] DoorLeafModels = ["door_normal", "door_locked", "door_boss", "door_merchant", "door_loot", "door_gate"];
 
     /// <summary>The spiral stairs: Stein for wall and steps, Werkstein for the edges, Messing/Gold for the lamp, Eisen for the railing.</summary>
     private static readonly string[] StairsModels = ["stairs_spiral_a", "stairs_spiral_b", "stairs_spiral_c", "stairs_spiral_d"];
@@ -54,14 +56,47 @@ public class EnvironmentPaletteTests
     /// </summary>
     private static readonly string[] NicheFillingModels = ["wall_niche_bottles", "wall_niche_candles", "wall_niche_skulls"];
 
+    /// <summary>
+    /// The props of the rooms, whole and broken (issue #1443): old wood, rusty iron, clay, rind and vine, in the palette the
+    /// human accepted with them (issue #1399, <see cref="PropPalettePath"/>) - not in the main palette. Read from the
+    /// table of prop models, so a new prop is checked without a change here.
+    /// </summary>
+    private static readonly string[] PropTextures =
+    [
+        .. PropModels.Models.SelectMany(model => (PropModels.HasBroken(model) ? new[] { false, true } : [false])
+            .Select(broken => Path.GetFileNameWithoutExtension(PropModels.FileName(model, broken)))),
+    ];
+
+    /// <summary>
+    /// The pictures of the wall pieces (issue #1543), one per module and wall variant: the wall itself in Stein, and what
+    /// lies and hangs in it - bones, cloth, earth, a clay lamp, iron - in the rows of <see cref="TileRows"/>.
+    /// </summary>
+    private static readonly string[] WallTileModels =
+    [
+        .. WallTileLook.Modules.SelectMany(module => WallTileLook.Pictures(module)
+            .Prepend(WallTileLook.FileName(module))
+            .Select(file => Path.GetFileNameWithoutExtension(file))),
+    ];
+
+    /// <summary>The prop rows of #1399 as far as the wall pieces use them (tools/models/wall_tiles.py).</summary>
+    private static readonly Dictionary<string, (byte R, byte G, byte B)[]> TileRows = new()
+    {
+        ["Altholz"] = [(22, 17, 16), (37, 29, 23), (53, 42, 31), (71, 57, 40), (91, 74, 51), (113, 94, 65), (134, 118, 90), (157, 143, 114)],
+        ["Rusteisen"] = [(20, 19, 22), (34, 32, 35), (50, 47, 49), (69, 64, 63), (92, 85, 80), (119, 111, 102), (148, 140, 128)],
+        ["Rost"] = [(49, 32, 26), (72, 46, 32), (94, 62, 40)],
+        ["Ton"] = [(42, 30, 28), (63, 46, 39), (87, 66, 51), (112, 89, 66), (132, 113, 91), (155, 138, 115), (178, 165, 142)],
+        ["Wachsleinen"] = [(84, 74, 60), (115, 103, 82), (146, 133, 106), (176, 163, 131), (204, 192, 158), (224, 215, 185)],
+        ["Tiefe"] = [(16, 11, 20)],
+    };
+
     /// <summary>Not environment (figures, weapons, chests, enemies, effects): they keep their own colours.</summary>
     private static readonly string[] NotEnvironmentModels =
     [
-        "bat", "blade", "club", "ghoul", "ghoul_strong", "hunters_axe", "long_weapons", "pistol", "shock_wave", "stake_crossbow", "throwing_knife", "well_of_sirius", "whip",
+        "bat", "blade", "blunderbuss", "club", "ghoul", "ghoul_strong", "hunters_axe", "pistol", "rifle", "shock_wave", "stake_crossbow", "throwing_knife", "well_of_sirius", "whip",
         "chest",
         "munition_d", "phiole_a", "schluessel_a", "silber_a",
-        "crossbow_skeleton_announce", "crossbow_skeleton_rest", "warden_r6", "warden_r6_announce",
-        "gorm_body", "gorm_body_phase2", "gorm_limbs", "teleporter_locked", "teleporter_unlocked",
+        "crossbow_skeleton_announce", "crossbow_skeleton_rest", "warden_r6", "warden_r6_announce", "warden_r6_aus", "warden_r6_glimm",
+        "gorm_body", "gorm_body_phase2", "gorm_limbs", "teleporter_locked", "teleporter_unlocked", "teleporter_in_use",
     ];
 
     /// <summary>
@@ -70,38 +105,19 @@ public class EnvironmentPaletteTests
     /// file forbids within its rows. A new colour in a door atlas has to be added here on purpose.
     /// </summary>
     /// <remarks>
-    /// Issue #568: the boss gate is new (tools/models/boss_portal.py) and has wood and iron only, in its own rows "Bosstor".
-    /// The colours that only the old boss gate had (its glass, glow, brass and some wood and iron tones) are gone.
+    /// Issue #1574: the slim doors (tools/models/tuer_fluegel_schlank.py) share 19 colours, all of them from the rows the
+    /// doors had before; the glow and the boss gate's own wood and iron are gone.
     /// </remarks>
     private static readonly Dictionary<string, (byte R, byte G, byte B)[]> DoorRows = new()
     {
-        ["Tür Holz"] =
-        [
-            (16, 12, 16), (36, 30, 32), (65, 54, 45), (84, 70, 58), (93, 77, 64), (101, 84, 69), (110, 92, 76),
-            (41, 35, 43),
-        ],
+        ["Tür Holz"] = [(36, 30, 32), (65, 54, 45), (84, 70, 58), (93, 77, 64), (101, 84, 69), (110, 92, 76)],
         ["Tür Eisen"] =
         [
-            (88, 91, 102), (108, 111, 124), (136, 141, 157), (197, 203, 226),
-            (25, 21, 27), (37, 34, 39), (44, 45, 52), (48, 49, 58), (52, 54, 64), (59, 61, 71), (73, 73, 81),
-            (89, 92, 104), (125, 130, 146), (185, 191, 213),
+            (108, 111, 124), (136, 141, 157), (25, 21, 27), (37, 34, 39), (48, 49, 58), (59, 61, 71), (73, 73, 81),
         ],
         ["Tür Messing"] =
         [
-            (71, 57, 30), (131, 85, 50), (133, 91, 52), (143, 114, 60),
-            (145, 115, 60), (166, 129, 68), (167, 129, 69), (215, 172, 90), (227, 151, 86),
-        ],
-        ["Tür Glut"] = [(220, 107, 62), (221, 109, 63), (226, 128, 75), (233, 135, 79)],
-        ["Bosstor Holz"] =
-        [
-            (24, 18, 24), (25, 21, 26), (26, 22, 27), (27, 23, 28), (28, 24, 29), (29, 24, 30), (29, 25, 31), (30, 25, 31),
-            (31, 26, 32), (31, 27, 33), (32, 27, 34), (33, 28, 34), (33, 28, 35), (34, 29, 36), (36, 30, 37), (39, 33, 40),
-            (44, 37, 46),
-        ],
-        ["Bosstor Eisen"] =
-        [
-            (39, 38, 44), (57, 55, 64), (65, 63, 73), (74, 71, 83), (82, 79, 92), (87, 84, 98), (92, 89, 103), (100, 97, 113),
-            (115, 111, 130), (129, 125, 145), (147, 142, 165), (173, 167, 193), (199, 193, 221), (210, 204, 234),
+            (71, 57, 30), (131, 85, 50), (143, 114, 60), (145, 115, 60), (166, 129, 68), (215, 172, 90),
         ],
     };
 
@@ -111,9 +127,9 @@ public class EnvironmentPaletteTests
     public static TheoryData<string> StoneOnly()
     {
         var data = new TheoryData<string>();
-        foreach (var file in Directory.GetFiles(RepositoryFiles.Find("assets/textures"), "*.png").Order())
+        foreach (var file in Directory.GetFiles(RepositoryFiles.Find("assets/textures"), "*.png").Select(Path.GetFileName).OfType<string>().Except(EarthTextures).Order())
         {
-            data.Add("assets/textures/" + Path.GetFileName(file));
+            data.Add("assets/textures/" + file);
         }
 
         foreach (var name in StoneModels)
@@ -124,11 +140,52 @@ public class EnvironmentPaletteTests
         return data;
     }
 
+    /// <summary>The earth of a secret room (issue #1416): its own row of the palette, listed under "raeume".</summary>
+    private static readonly string[] EarthTextures = ["earth_wall.png", "earth_floor.png", "earth_ceiling.png"];
+
+    public static TheoryData<string> Earth() => [.. EarthTextures];
+
+    [Theory]
+    [MemberData(nameof(Earth))]
+    public void An_earth_texture_has_only_colours_of_the_row_Erdraum_and_the_size_the_human_accepted(string file)
+    {
+        var allowed = RowColors(RepositoryFiles.Find(PalettePath), "raeume", "Erdraum");
+        var (width, height, rgba) = TestPng.Read(RepositoryFiles.Find($"assets/textures/{file}"));
+
+        Assert.Equal((512, 512), (width, height)); // 8 m at 64 texels to the metre
+        Assert.Empty(ForeignColors(rgba, allowed));
+
+        // Counter-proof: a stone colour in it is found.
+        var stone = StoneColors(RepositoryFiles.Find(PalettePath)).First(color => !allowed.Contains(color));
+        var changed = (byte[])rgba.Clone();
+        (changed[0], changed[1], changed[2]) = stone;
+        Assert.Equal([stone], ForeignColors(changed, allowed));
+    }
+
     public static TheoryData<string> DoorLeaves() => [.. DoorLeafModels];
 
     public static TheoryData<string> Stairs() => [.. StairsModels];
 
     public static TheoryData<string> NicheFillings() => [.. NicheFillingModels];
+
+    public static TheoryData<string> Props() => [.. PropTextures];
+
+    [Theory]
+    [MemberData(nameof(Props))]
+    public void A_prop_has_only_colours_of_the_prop_palette(string name)
+    {
+        // Issue #1475: the human accepted the pieces of the dungeon cell (issue #1473, "Wir übernehmen die bauteile.") with a
+        // palette of their own - stone of the walls, the iron of the railings, no clay and no pumpkin. Only these six are
+        // checked against that one, and only against it; every other prop as before.
+        string[] ofTheDungeonCell = ["prop_wand_ketten", "prop_kerkerkette", "prop_strohbett", "prop_eisenkaefig", "prop_haengekette", "prop_gittertuer"];
+        var palette = ofTheDungeonCell.Contains(name) ? "design/proben/grafik/props-paket3-1473/palette.json" : PropPalettePath;
+
+        // The same two groups of rows as the main palette.
+        var allowed = MainPaletteColors(RepositoryFiles.Find(palette));
+        var foreign = ForeignColors(RepositoryFiles.Find($"assets/models/{name}.png"), allowed);
+
+        Assert.True(foreign.Count == 0, $"{name}.png has {foreign.Count} colours outside the prop palette, e.g. {Show(foreign.FirstOrDefault())}.");
+    }
 
     [Theory]
     [MemberData(nameof(NicheFillings))]
@@ -355,6 +412,38 @@ public class EnvironmentPaletteTests
         Assert.Throws<InvalidOperationException>(() => RowColors(RepositoryFiles.Find(PalettePath), "akzent", "Gibt es nicht"));
     }
 
+    public static TheoryData<string> WallTiles() => [.. WallTileModels];
+
+    [Theory]
+    [MemberData(nameof(WallTiles))]
+    public void A_wall_piece_has_only_Stein_and_the_rows_of_its_contents(string name)
+    {
+        var foreign = ForeignColors(RepositoryFiles.Find($"assets/models/{name}.png"), TileColors());
+
+        Assert.True(foreign.Count == 0, $"{name}.png has {foreign.Count} colours outside Stein and the rows of the wall pieces, e.g. {Show(foreign.FirstOrDefault())}.");
+    }
+
+    [Fact]
+    public void A_blood_red_pixel_in_a_wall_piece_makes_the_check_fail()
+    {
+        // Counter-proof: one pixel of the burial niches painted with a colour of the main palette that no piece has.
+        var (_, _, rgba) = TestPng.Read(RepositoryFiles.Find("assets/models/wall_tile_fan_foot.png"));
+        Assert.Empty(ForeignColors(rgba, TileColors()));
+
+        var blood = RowColors(RepositoryFiles.Find(PalettePath), "akzent", "Blutrot").First();
+        var changed = (byte[])rgba.Clone();
+        (changed[0], changed[1], changed[2]) = blood;
+
+        Assert.Equal([blood], ForeignColors(changed, TileColors()));
+    }
+
+    private static HashSet<(byte R, byte G, byte B)> TileColors()
+    {
+        var allowed = StoneColors(RepositoryFiles.Find(PalettePath));
+        allowed.UnionWith(TileRows.Values.SelectMany(row => row));
+        return allowed;
+    }
+
     [Fact]
     public void Every_model_texture_belongs_to_exactly_one_group()
     {
@@ -383,7 +472,7 @@ public class EnvironmentPaletteTests
 
     private static IEnumerable<string> AllGroups() =>
         StoneModels.Concat(StoneAndWerksteinModels).Concat(DoorLeafModels).Concat(StairsModels).Concat(GrateModels)
-            .Concat(NicheFillingModels).Concat(NotEnvironmentModels);
+            .Concat(NicheFillingModels).Concat(PropTextures).Concat(WallTileModels).Concat(NotEnvironmentModels);
 
     private static List<string> Unplaced(IEnumerable<string> names)
     {

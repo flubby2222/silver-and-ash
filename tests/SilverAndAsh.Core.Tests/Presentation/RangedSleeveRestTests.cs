@@ -25,7 +25,7 @@ public class RangedSleeveRestTests
         var rest = kind switch
         {
             WeaponKind.StakeCrossbow => StakeCrossbowPose.Pose(0f),
-            WeaponKind.ThrowingKnives => ThrowingKnivesPose.Sleeve(ThrowingKnivesPose.Rest),
+            WeaponKind.ThrowingKnives => WeaponPose.FileToCamera, // the hand's file stands as it is at rest (issue #1459)
             _ => LongWeaponPose.Hand(kind),
         };
 
@@ -38,9 +38,9 @@ public class RangedSleeveRestTests
         AssertPointsAtTheShoulder("pistol_hand.glb", WeaponPose.Pistol(0f), WeaponPose.PistolGripShoulder, "Pistol");
     }
 
-    // The file each weapon's view draws as sleeve (WeaponViews): the pistol its own hand, all others the old one.
+    // The file each weapon's view draws as sleeve (WeaponViews): the pistol and the knives their own hand, all others the old one.
     private static string SleeveFile(WeaponKind kind) =>
-        kind == WeaponKind.ThrowingKnives ? ThrowingKnivesPose.SleeveFile : WeaponPose.OldHandFile;
+        kind == WeaponKind.ThrowingKnives ? KnifeHandPose.HandFile : WeaponPose.OldHandFile;
 
     private static void AssertPointsAtTheShoulder(string file, Matrix4x4 rest, Vector3 shoulder, string name)
     {

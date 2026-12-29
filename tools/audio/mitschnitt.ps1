@@ -17,12 +17,13 @@
   Ordner mit den Musikdateien (Vorgabe: assets/audio im Repository).
 
 .EXAMPLE
-  powershell -NoProfile -ExecutionPolicy Bypass -File tools/audio/mitschnitt.ps1 -Ausgabe $env:TEMP\mitschnitt
+  powershell -NoProfile -ExecutionPolicy Bypass -File tools/audio/mitschnitt.ps1 -Ausgabe tmp\mitschnitt
 #>
 param(
     [Parameter(Mandatory = $true)][string]$Ausgabe,
     [string]$Assets = 'assets/audio'
 )
+. (Join-Path (Split-Path -Parent $PSScriptRoot) 'temp-umlenken.ps1')   # temp files go to tmp\t of this worktree (#1563)
 
 $ErrorActionPreference = 'Stop'
 $wurzel = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)

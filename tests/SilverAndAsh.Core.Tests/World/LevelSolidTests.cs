@@ -104,7 +104,7 @@ public class LevelSolidTests
         var gorm = new Vector3(5f, 0f, 2f);
         var wanted = new Vector3(5f, 0f, 5f);
         const float Half = BodySizes.Pickup.Radius;
-        Vector3 Place(Level level) => BossLootPlacement.FreePlace(level, null, wanted, Half, Half, gorm, Vector3.UnitZ);
+        Vector3 Place(Level level) => BossLootPlacement.FreePlace(level, null, wanted, Half, Half, gorm, -Vector3.UnitZ);
 
         var place = Place(WithPillar);
 
@@ -125,7 +125,7 @@ public class LevelSolidTests
         var wanted = new Vector3(5f, 0f, Pillar.Min.Y - Half - (gaps * BossLootPlacement.ColumnClearance));
 
         var place = BossLootPlacement.FreePlace(
-            Empty.WithSolids([round]), null, wanted, Half, Half, new Vector3(5f, 0f, 1f), Vector3.UnitZ);
+            Empty.WithSolids([round]), null, wanted, Half, Half, new Vector3(5f, 0f, 1f), -Vector3.UnitZ);
 
         Assert.Equal(stays, place == wanted);
     }
@@ -138,7 +138,7 @@ public class LevelSolidTests
         var level = Empty.WithSolids([slab]);
         const float Half = BodySizes.Pickup.Radius;
         var beside = new Vector3(5f, 0f, slab.Min.Y - Half - 0.01f);
-        Vector3 Place(Vector3 wanted) => BossLootPlacement.FreePlace(level, null, wanted, Half, Half, new Vector3(5f, 0f, 1f), Vector3.UnitZ);
+        Vector3 Place(Vector3 wanted) => BossLootPlacement.FreePlace(level, null, wanted, Half, Half, new Vector3(5f, 0f, 1f), -Vector3.UnitZ);
 
         Assert.Equal(beside, Place(beside));
         Assert.NotEqual(beside with { Z = beside.Z + 0.02f }, Place(beside with { Z = beside.Z + 0.02f }));

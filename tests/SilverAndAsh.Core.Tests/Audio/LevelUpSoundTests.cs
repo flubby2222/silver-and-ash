@@ -7,8 +7,9 @@ namespace SilverAndAsh.Core.Tests.Audio;
 
 /// <summary>
 /// Issue #1333: the level up and the skill point it brings are heard - set J-b of the listening test of issue #1262.
-/// The level up plays its sound at once, the skill point's sound follows when the first has ended and never plays over
-/// it; a level up without a point stays with the first sound, and a jump over several levels gives one sequence.
+/// The level up plays its sound at once, the skill point's sound follows a fixed time later, while the bell of issue
+/// #1589 still rings; a level up without a point stays with the first sound, and a jump over several levels gives one
+/// sequence.
 /// Played the way the game plays it: tick by tick, with <see cref="Balance.Default"/>, the experience added through
 /// <c>Player.AddExperience</c>.
 /// </summary>
@@ -19,6 +20,9 @@ public class LevelUpSoundTests
     private const int SampleRate = 44_100;
     private const int WavHeaderBytes = 44;
     private const int BytesPerSample = 2;
+
+    /// <summary>The point's sound comes 0.96 s after the level up's, as the human heard it since issue #1333.</summary>
+    private const int PointTicks = 58;
 
     private static int Step => Balance.Default.Skills.LevelsPerPoint;
 
@@ -96,7 +100,7 @@ public class LevelUpSoundTests
     }
 
     [Fact]
-    public void A_level_up_with_a_point_plays_the_second_sound_after_the_first_has_ended()
+    public void A_level_up_with_a_point_plays_the_second_sound_a_fixed_time_after_the_first()
     {
         var world = Hall();
         var events = ClimbTo(world, Step);
@@ -107,17 +111,15 @@ public class LevelUpSoundTests
         Assert.Equal(2, heard.Count);
         Assert.Equal((0, LevelUpFile), (heard[0].Tick, heard[0].Cue.File));
         Assert.Equal(SkillPointFile, heard[1].Cue.File);
-        var firstEnds = (int)Math.Ceiling(Seconds(LevelUpFile) * SimulationClock.TicksPerSecond);
-        Assert.True(heard[1].Tick >= firstEnds, $"the point sounds at tick {heard[1].Tick}, the level up runs {firstEnds} ticks");
-        Assert.Equal(firstEnds, heard[1].Tick);
+        Assert.Equal(PointTicks, heard[1].Tick);
     }
 
     [Fact]
-    public void The_wait_covers_the_whole_first_sound_but_not_much_more()
+    public void The_wait_of_the_point_no_longer_hangs_on_the_length_of_the_level_ups_file()
     {
-        var seconds = Seconds(LevelUpFile);
-
-        Assert.InRange(SoundBoard.LevelUpSoundSeconds, seconds - 1e-4, seconds + 0.05);
+        // Since issue #1589 the level up is a bell that rings on beneath the point's sound.
+        Assert.True(Seconds(LevelUpFile) * SimulationClock.TicksPerSecond > PointTicks + 30, $"the bell runs {Seconds(LevelUpFile)} s");
+        Assert.Equal(PointTicks, SoundBoard.FollowUpDelayTicks(SoundKind.SkillPoint));
         Assert.Equal(0, SoundBoard.FollowUpDelayTicks(SoundKind.LevelUp));
     }
 
@@ -154,8 +156,7 @@ public class LevelUpSoundTests
         Assert.Equal(2, heard.Count(h => h.Cue.File == LevelUpFile));
         var point = Assert.Single(heard, h => h.Cue.File == SkillPointFile);
         var secondLevelUp = Assert.Single(heard, h => h.Cue.File == LevelUpFile && h.Tick == secondAt);
-        var ends = secondLevelUp.Tick + (int)Math.Ceiling(Seconds(LevelUpFile) * SimulationClock.TicksPerSecond);
-        Assert.Equal(ends, point.Tick);
+        Assert.Equal(secondLevelUp.Tick + PointTicks, point.Tick);
     }
 
     [Fact]
@@ -174,8 +175,7 @@ public class LevelUpSoundTests
 
         Assert.Equal(2, heard.Count(h => h.Cue.File == LevelUpFile));
         var point = Assert.Single(heard, h => h.Cue.File == SkillPointFile);
-        var ends = secondAt + (int)Math.Ceiling(Seconds(LevelUpFile) * SimulationClock.TicksPerSecond);
-        Assert.Equal(ends, point.Tick);
+        Assert.Equal(secondAt + PointTicks, point.Tick);
     }
 
     [Fact]

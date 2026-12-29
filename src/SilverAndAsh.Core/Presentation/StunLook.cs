@@ -38,7 +38,7 @@ public static class StunLook
 
     /// <summary>
     /// Ticks for one turn of the ring (1 s; provisional - the trial piece shows a still picture and gives no speed). A
-    /// ghoul's stun of 0.5 s sees half a turn.
+    /// ghoul's stun of 1.5 s sees one and a half turns.
     /// </summary>
     public const int TicksPerTurn = 60;
 

@@ -8,6 +8,8 @@ Die Originale liegen NICHT im Repository. Den Ordner gibt man als Parameter an
 Nur Python-Standardbibliothek und ffmpeg. Aus den Quellordnern wird nichts ausgefuehrt,
 nur Audiodateien werden von ffmpeg gelesen.
 """
+import os as _os, sys as _sys; _sys.path.append(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+import arbeitsordner  # noqa: E402,F401  temporary files go to tmp/t of this worktree (#1563)
 import hashlib
 import math
 import os

@@ -128,7 +128,8 @@ public static class TestCourse
 
     // 1: every weapon lying in two rows by the north wall (and in the hands, see NewWorld) - one row of nine was too
     // long for one photo (issue #204) -, both vampiric items along the south wall - each with its [F] prompt - and the
-    // teleporter of the start on the way, east of the middle so that it hides no weapon from the photo's stand.
+    // teleporter of the start just south of the way, open towards it (its mirrors are solid, issue #1611: nobody walks
+    // straight through one), east of the middle so that it hides no weapon from the photo's stand.
     private static void Arms(CourseRoom room)
     {
         var step = 0;
@@ -140,7 +141,7 @@ public static class TestCourse
 
         room.Item(ItemKind.Leech, 1, CourseRoom.Bottom);
         room.Item(ItemKind.AshenHeart, 3, CourseRoom.Bottom);
-        room.Teleporter(3, CourseRoom.Way, TeleporterSite.Start);
+        room.Teleporter(3, CourseRoom.Way + 1, TeleporterSite.Start, -Vector2.UnitY);
     }
 
     // 2: two columns either side of the way, silver beside one of them, a ghoul beyond them - awake, as outside an arena.
@@ -160,11 +161,11 @@ public static class TestCourse
         room.Bat(2, CourseRoom.Way + 1);
     }
 
-    // 5: a teleporter turned towards the way in (west), Sirius' Relief beside the way - and with the start's
+    // 5: a teleporter just north of the way, turned towards the way in (west), Sirius' Relief beside the way - and with the start's
     // teleporter, two to travel between.
     private static void TeleporterAndWell(CourseRoom room)
     {
-        room.Teleporter(1, CourseRoom.Way, TeleporterSite.BossGate, -Vector2.UnitX);
+        room.Teleporter(1, CourseRoom.Way - 1, TeleporterSite.BossGate, -Vector2.UnitX);
         room.Well(3, CourseRoom.Way + 1);
     }
 

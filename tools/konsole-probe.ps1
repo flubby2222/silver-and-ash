@@ -36,6 +36,7 @@ param(
     # The game to measure; default: the build in this repository.
     [string]$Exe
 )
+. (Join-Path $PSScriptRoot 'temp-umlenken.ps1')   # temp files go to tmp\t of this worktree (#1563)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot

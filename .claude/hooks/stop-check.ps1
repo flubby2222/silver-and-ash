@@ -14,6 +14,9 @@ $root = git rev-parse --show-toplevel 2>$null
 if (-not $root) { exit 0 }
 Set-Location -LiteralPath $root
 if (-not (Test-Path -LiteralPath 'SilverAndAsh.slnx')) { exit 0 }
+# The build and the tests below write logs into the temp folder: keep them off C: (issue #1563).
+$umlenken = Join-Path $root 'tools\temp-umlenken.ps1'
+if (Test-Path -LiteralPath $umlenken) { . $umlenken }
 
 $watched = @('*.cs', '*.csproj', '*.props', 'assets/balance.json')
 $committed = @(git diff --name-only origin/main...HEAD -- $watched 2>$null)

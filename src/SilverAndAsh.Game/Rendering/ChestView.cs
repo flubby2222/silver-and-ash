@@ -13,7 +13,7 @@ namespace SilverAndAsh.Game.Rendering;
 /// <para>
 /// Both looks follow the chest's plan (issue #209): the front with the lock looks towards the middle of the room, the lid
 /// opens over the back edge. A locked chest shows its lock (dark iron); on opening it unlatches, swings and drops the lock, then the lid slams open (ChestOpening); an unlocked one has only a plate and opens by its lid. An open chest stands with its
-/// lid up and its dark inside showing (its contents come out when the lid is open). A combat room's chest rises out of the floor.
+/// lid up and its dark inside showing (its contents come out when the lid is open). A chest that waits for its room rises out of the floor.
 /// </para>
 /// </summary>
 internal sealed class ChestView : IDisposable

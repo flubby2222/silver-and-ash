@@ -99,7 +99,7 @@ public class LootShimmerTests
     [Fact]
     public void The_glow_never_fills_the_floor_even_where_the_factor_would_ask_for_it()
     {
-        // Issue #1354 evened the factors out below 1, so no tier reaches the limit any more; the limit is kept for
+        // Issue #1354 evened the factors out, so no tier reaches the limit any more; the limit is kept for
         // whatever factor a tier may get, and tested with one that asks for more than the pattern has.
         Assert.Equal(LootShimmer.GlowShareLimit, LootShimmer.ClampedShare(LootShimmer.GlowHighSixteenths, 2f), 5);
         Assert.Equal(LootShimmer.GlowHighSixteenths / 16f * 0.5f, LootShimmer.ClampedShare(LootShimmer.GlowHighSixteenths, 0.5f), 5);
@@ -117,7 +117,8 @@ public class LootShimmerTests
         Assert.Equal(LootShimmer.FlashAmount(0.5f), LootShimmer.FlashAmount(0.5f, ItemTier.Vampiric), 5);
         Assert.All(Enum.GetValues<ItemTier>(), tier =>
         {
-            Assert.InRange(LootShimmer.GlowFactor(tier), 0.67f, 0.96f);
+            // Upper end 1.10 since issue #1556: the dark blue of set B needs more dots than the red to show as strongly.
+            Assert.InRange(LootShimmer.GlowFactor(tier), 0.67f, 1.10f);
             Assert.Equal(LootShimmer.FlashAmount(1f) * LootShimmer.FlashFactor(tier), LootShimmer.FlashAmount(1f, tier), 5);
             Assert.InRange(LootShimmer.FlashAmount(0f, tier), 0f, 1f);
             Assert.InRange(LootShimmer.FlashAmount(1f, tier), 0f, 1f);

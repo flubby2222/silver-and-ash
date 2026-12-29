@@ -12,7 +12,9 @@ namespace SilverAndAsh.Core.Gameplay;
 /// up that has some (<see cref="ItemTiers.NextFilledAbove"/>). It is
 /// an item or a weapon by their shares (<see cref="LootBalance"/>). If that kind is used up in a tier, the other kind
 /// of the same tier is taken; if the whole least tier is used up, the next higher one; only if everything from the
-/// least tier up is used up, there is nothing - the caller then gives extra silver instead.
+/// least tier up is used up, there is nothing - the caller then gives extra silver instead. A chest asks for more
+/// (<c>orLower</c>, issue #1568): it never stays empty while there is anything it may give, so then the next lower tier
+/// with a piece is taken.
 /// </para>
 /// <para>
 /// All chance comes from the pool's own generator, started from the world's seed (online co-op rule 3): the same seed
@@ -55,16 +57,19 @@ public sealed class LootPool
 
     /// <summary>
     /// Draws one piece of at least <paramref name="leastTier"/> and takes it out of the pool - or returns null if
-    /// nothing from that tier up is left (the caller gives extra silver then). Without <paramref name="mayRise"/> the
+    /// nothing from that tier up is left (a chest then stays open and empty). Without <paramref name="mayRise"/> the
     /// draw never tries the higher tier (the boss, whose tier is already rolled, decision record 0008). With
     /// <paramref name="item"/> the kind is not rolled but given (true = an item, false = a weapon; Gorm, issue #974) -
     /// if that kind is used up in a tier, the other kind of that tier is taken as always. With <paramref name="exact"/>
     /// the given kind is searched through all tiers from the least tier up before the other kind is taken - the loot
     /// guarantee of a level (issue #1042); only if that kind is used up from the least tier up does the other come.
     /// Nothing above <paramref name="highestTier"/> is ever given - neither by the rise nor because the tiers below are
-    /// used up (issue #1306: Vampiric only from a locked chest); null then, as for an empty pool.
+    /// used up (issue #1306: Vampiric only from a locked chest); null then, as for an empty pool. With
+    /// <paramref name="orLower"/> the draw does not give up there but goes down from the least tier (issue #1568, chests):
+    /// the highest tier below it that still has a piece.
     /// </summary>
-    public Equipment? Draw(ItemTier leastTier, bool mayRise = true, bool? item = null, bool exact = false, ItemTier highestTier = ItemTier.Vampiric)
+    public Equipment? Draw(
+        ItemTier leastTier, bool mayRise = true, bool? item = null, bool exact = false, ItemTier highestTier = ItemTier.Vampiric, bool orLower = false)
     {
         // Both rolls come first and always, so how full the pool is never changes how many numbers a draw uses - nor
         // whether the kind is given.
@@ -85,6 +90,20 @@ public sealed class LootPool
         }
 
         for (var tier = leastTier; tier <= highestTier; tier++)
+        {
+            if (TakeFrom(tier, wantItem, exact: false) is { } drawn)
+            {
+                return drawn;
+            }
+        }
+
+        return orLower ? TakeBelow(leastTier, wantItem) : null;
+    }
+
+    /// <summary>Takes a piece from the highest tier below <paramref name="leastTier"/> that has one (the wanted kind first), else null.</summary>
+    private Equipment? TakeBelow(ItemTier leastTier, bool wantItem)
+    {
+        for (var tier = leastTier - 1; tier >= ItemTier.Common; tier--)
         {
             if (TakeFrom(tier, wantItem, exact: false) is { } drawn)
             {

@@ -3,7 +3,7 @@
 Abschnitt "Waffen in der Ich-Sicht: Richtlinien für die Platzierung", Issue #1067).
 
 Nur Standardbibliothek (PNG lesen über tools/png_schlank.py). Gemessen wird am Bild, nicht an der
-Projektion wie in den Core-Tests (AxeRestPoseTests, FirstPersonReachTests); Abweichungen stehen im
+Projektion wie in den Core-Tests (AxeInFistTests, FirstPersonReachTests); Abweichungen stehen im
 Art-Bible-Abschnitt.
 
 Fotos entstehen mit den Szenen rest-* (Core/Photos/WeaponRestScenes.cs):
@@ -14,6 +14,11 @@ Die Waffe wird aus dem Bild herausgeschnitten: Pixel, die sich weder vom Foto de
 dieselbe Hand in derselben Lage ohne die Waffe (Szenen rest-sleeve-*, Nahkampfwaffen; Issue #1077): Es hängt
 von keiner anderen Waffe ab, ändert sich also nur, wenn sich Ärmel oder Lage dieser einen Waffe ändern.
 Bei den Fernwaffen ist das Referenzfoto noch das einer anderen Waffe (siehe Tabelle ALLE).
+
+Armnorm (Issue #1661): Mit --ordner vergleicht das Werkzeug außerdem den Ärmel jeder Waffe mit docs/design/armnorm.json:
+wo er das Bild verlässt und, wo es ein Foto ohne Waffe gibt (Nahkampf, rest-sleeve-*), den Kasten seiner Manschette. Bei
+den Fernwaffen verdeckt die Waffe den Ärmel, dort zählt am Foto nur der Rand. Das ist die eine Quelle der abgenommenen Armhaltungen; der Core-Test ArmNormTests misst an
+derselben Datei zusätzlich Richtung und Drehung des Unterarms. Gemessen wird an Fotos in der Größe 854 x 480.
 
 Einzelnes Foto:
     python tools/waffenhaltung_pruefen.py --welt A/rest-world.png --foto B/rest-axe.png --referenz C/rest-sleeve-axe.png
@@ -27,6 +32,7 @@ Exit-Code 1 bei jeder Verletzung, 2 bei falscher Bedienung (auch fehlende, defek
 des Menschen im Spieltest.
 """
 import argparse
+import json
 import math
 import os
 import sys
@@ -38,8 +44,8 @@ TOLERANZ = 6  # größter Kanalunterschied, bis zu dem zwei Pixel als gleich gel
 BILD_BREITE, BILD_HOEHE = 854, 480  # Größe der Fotos (--photo ohne -screen); darauf beziehen sich die Pixel-Grenzen
 
 # Halteklassen (vorläufig bis zum Urteil des Menschen im Spieltest), benannt nach den Fotos der Ruhehaltung:
-#   aufrecht: Nahkampfwaffe links, Stiel steht aufrecht in der Faust (Jägeraxt); nur hier liegen Urteile des Menschen vor
-#   schraeg:  Nahkampfwaffe links, schräg nach oben zur Bildmitte geführt (Silberklinge, Keule, Peitsche)
+#   aufrecht: Nahkampfwaffe links, Stiel steht aufrecht in der Faust (Jägeraxt, Keule, Peitsche); nur hier liegen Urteile des Menschen vor
+#   schraeg:  Nahkampfwaffe links, schräg nach oben zur Bildmitte geführt (Silberklinge)
 #   seitlich: Fernwaffe rechts, waagerecht an der rechten Seite geführt (Pistole, Gewehr, Donnerbüchse, Wurfmesser)
 #   mittig:   Fernwaffe rechts, quer vor dem Körper angelegt und über die Bildmitte reichend (Pflockarmbrust)
 KLASSEN = ("aufrecht", "schraeg", "seitlich", "mittig")
@@ -59,15 +65,31 @@ GILT_NICHT = {4: ("mittig",)}
 # einem Foto, das sich mit jener Waffe ändern kann.
 ALLE = [
     ("SilverBlade", "rest-blade-pistol", "rest-sleeve-blade", "schraeg"),
-    ("Club", "rest-club", "rest-sleeve-club", "schraeg"),
+    ("Club", "rest-club", "rest-sleeve-club", "aufrecht"),
     ("HuntersAxe", "rest-axe", "rest-sleeve-axe", "aufrecht"),
-    ("Whip", "rest-whip", "rest-sleeve-whip", "schraeg"),
+    ("Whip", "rest-whip", "rest-sleeve-whip", "aufrecht"),
     ("Pistol", "rest-blade-pistol", "rest-rifle", "seitlich"),
     ("Rifle", "rest-rifle", "rest-blade-pistol", "seitlich"),
     ("Blunderbuss", "rest-blunderbuss", "rest-blade-pistol", "seitlich"),
     ("StakeCrossbow", "rest-crossbow", "rest-blade-pistol", "mittig"),
     ("ThrowingKnives", "rest-knives", "rest-blade-pistol", "seitlich"),
 ]
+
+
+# Waffe -> eigene Grenzen, wo der Mensch eine Ruhehaltung abgenommen hat, die die allgemeine Grenze verletzt. Sie gelten
+# nur für den genannten Namen (--ordner oder --name), alle anderen Waffen messen sich weiter an den allgemeinen Grenzen.
+#   Jagdaxt mit Faust (#1064, abgenommen; ins Spiel mit #1541): Oberkante gemessen bei y=115, Achse +6,4 Grad. Die Grenzen
+#   liegen knapp dahinter, damit eine spätere Änderung weiter auffällt.
+#   Keule und Peitsche in derselben Faust (#1379): Haltung am 2026-12-23 abgenommen ("Ja, beide passen"). Oberkante der Keule
+#   gemessen bei y=84, Achse +6,1 und +6,8 Grad wie bei der Axt. Die Ausnahmen sind vorläufig von der Leitung.
+ABGENOMMEN = {
+    "HuntersAxe": {"max_oben": 125.0, "achse_bis": 10.0},
+    "Club": {"max_oben": 90.0, "achse_bis": 10.0},
+    "Whip": {"achse_bis": 10.0},
+}
+
+
+ARMNORM = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "design", "armnorm.json")
 
 
 class BildFehler(Exception):
@@ -121,6 +143,12 @@ def messen(breite, hoehe, pixel):
             "flaeche": 100.0 * len(pixel) / (breite * hoehe)}
 
 
+def grenzen(name, g):
+    """Die allgemeinen Grenzen, für eine Waffe mit abgenommener Haltung (ABGENOMMEN) mit deren eigenen."""
+    eigene = ABGENOMMEN.get(name)
+    return argparse.Namespace(**{**vars(g), **eigene}) if eigene else g
+
+
 def regeln(m, g):
     """Liste (Nummer, Name, Messwert-Text, Grenze-Text, bestanden)."""
     return [
@@ -152,6 +180,55 @@ def pruefe(name, welt, foto, referenz, g):
     return m
 
 
+def arm_im_bild(welt, foto, links, nur_aermel):
+    """Wo der Arm das Bild verlässt: {rand_links/rand_rechts: [y von, bis], rand_unten: [x von, bis]}, None ohne Austritt.
+    nur_aermel (Foto ohne Waffe): dazu der Kasten "manschette" [links, oben, rechts, unten]; sie ist der höchste und
+    der vorderste Teil des Ärmels, der Kasten des ganzen Ärmels ist deshalb ihrer.
+
+    links: die Hälfte der Nahkampfhand, sonst die der Fernkampfhand; die andere Hand steht in der anderen Hälfte."""
+    b, h, w = welt
+    f = foto[2]
+    halb = range(0, b // 2) if links else range(b // 2, b)
+    seite = 0 if links else b - 1
+    ys = [y for y in range(h) if not gleich(w[y * b + seite], f[y * b + seite])]
+    xs = [x for x in halb if not gleich(w[(h - 1) * b + x], f[(h - 1) * b + x])]
+    # Ein Rand zählt bis zur Außenkante des letzten Pixels, wie die Projektion im Core-Test.
+    ist = {"rand_links" if links else "rand_rechts": [min(ys), max(ys) + 1] if ys else None,
+           "rand_unten": [min(xs), max(xs) + 1] if xs else None}
+    if nur_aermel:
+        arm = [(x, y) for y in range(h) for x in halb if not gleich(w[y * b + x], f[y * b + x])]
+        ist["manschette"] = [min(x for x, _ in arm), min(y for _, y in arm),
+                             max(x for x, _ in arm) + 1, max(y for _, y in arm) + 1] if arm else None
+    return ist
+
+
+def pruefe_armnorm(ordner, norm):
+    """Vergleicht den Austritt jedes Ärmels mit der Norm. Rückgabe: Zahl der Verletzungen, None bei einem unbrauchbaren Bild."""
+    grenze = norm["toleranz"]["bild_px"]
+    verletzt = 0
+    print(f"Armnorm (docs/design/armnorm.json, Ärmel im Bild, Grenze {grenze:g} px)")
+    try:
+        welt = lade(os.path.join(ordner, "rest-world.png"))
+        for name, soll in norm["waffen"].items():
+            foto = lade(os.path.join(ordner, soll["foto"] + ".png"))
+            ist = arm_im_bild(welt, foto, soll["hand"] == "links", soll["foto"].startswith("rest-sleeve-"))
+            for rand, wert in ist.items():
+                if rand in soll.get("foto_misst_nicht", {}):
+                    print(f"  {name:15} {rand:12} {str(wert):20} Norm {str(soll[rand]):20} zählt nicht: {soll['foto_misst_nicht'][rand]}")
+                    continue
+                if wert is None or soll[rand] is None:
+                    ok, text = wert is None and soll[rand] is None, "-"
+                else:
+                    ab = max(abs(a - n) for a, n in zip(wert, soll[rand]))
+                    ok, text = ab <= grenze, f"{ab:.0f} px"
+                verletzt += not ok
+                print(f"  {name:15} {rand:12} {str(wert):20} Norm {str(soll[rand]):20} Abweichung {text:6} {'bestanden' if ok else 'VERLETZT'}")
+    except BildFehler as e:
+        print(e, file=sys.stderr)
+        return None
+    return verletzt
+
+
 def urteil(nr, klasse, ok):
     """'bestanden', 'VERLETZT' oder 'nicht belegt - Urteil offen' (Regel ohne Urteil des Menschen für die Klasse)."""
     if klasse in GILT_NICHT.get(nr, ()):
@@ -164,7 +241,7 @@ def urteil(nr, klasse, ok):
 def drucke(name, klasse, m, g):
     verletzt = 0
     print(f"{name} (Klasse {klasse}, Waffenfläche {m['flaeche']:.1f} % des Bildes)")
-    for nr, text, wert, grenze, ok in regeln(m, g):
+    for nr, text, wert, grenze, ok in regeln(m, grenzen(name, g)):
         ergebnis = urteil(nr, klasse, ok)
         if ergebnis == "VERLETZT":
             verletzt += 1
@@ -217,6 +294,12 @@ def main(argv=None):
         if m is None:
             return 2
         verletzt += drucke(name, klasse, m, g)
+    if g.ordner:
+        with open(ARMNORM, encoding="utf-8") as f:
+            arme = pruefe_armnorm(g.ordner, json.load(f))
+        if arme is None:
+            return 2
+        verletzt += arme
     print(f"{verletzt} Verletzung(en)")
     return 1 if verletzt else 0
 

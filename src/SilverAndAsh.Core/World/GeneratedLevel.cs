@@ -12,7 +12,11 @@ namespace SilverAndAsh.Core.World;
 /// <param name="Well">Sirius' Relief, once <see cref="WellPlacement"/> has placed it - none if the level has none.</param>
 public sealed record GeneratedLevel(
     int Seed, Level Level, IReadOnlyList<PlacedRoom> Rooms, IReadOnlyList<LevelDoor> Doors, IReadOnlyList<ChestPlan>? Chests = null,
-    IReadOnlyList<TeleporterPlan>? Teleporters = null, WellPlan? Well = null);
+    IReadOnlyList<TeleporterPlan>? Teleporters = null, WellPlan? Well = null)
+{
+    /// <summary>The fixed fittings of the rooms, once <see cref="RoomFittingsPlacement"/> has placed them (none before).</summary>
+    public PlacedFittings Fittings { get; init; } = PlacedFittings.None;
+}
 
 /// <summary>Sirius' Relief of a generated level (issue #438): the cell it stands in the middle of.</summary>
 /// <param name="X">Column of its cell.</param>
@@ -34,6 +38,7 @@ public sealed record WellPlan(int X, int Z, int Room);
 /// <param name="BatSlots">Places above which a bat may hover.</param>
 /// <param name="ChestSlots">Places where a chest may stand ('C'); none if not given.</param>
 /// <param name="BossSlots">The boss's place ('T'), only in the boss room; none if not given.</param>
+/// <param name="PropSlots">The places for props (issue #1443, <see cref="PropScatter"/>); none if not given.</param>
 public sealed record PlacedRoom(
     int Index,
     RoomKind Kind,
@@ -47,7 +52,15 @@ public sealed record PlacedRoom(
     IReadOnlyList<(int X, int Z)> GhoulSlots,
     IReadOnlyList<(int X, int Z)> BatSlots,
     IReadOnlyList<(int X, int Z)>? ChestSlots = null,
-    IReadOnlyList<(int X, int Z)>? BossSlots = null);
+    IReadOnlyList<(int X, int Z)>? BossSlots = null,
+    IReadOnlyList<PropSlot>? PropSlots = null)
+{
+    /// <summary>True if the cell has a place for a prop, taken or not: nothing else is put there.</summary>
+    public bool HasPropPlace((int X, int Z) cell) => PropSlots?.Any(slot => (slot.X, slot.Z) == cell) == true;
+
+    /// <summary>The fixed fittings its template brings (issue #1585), in cells and metres of the template, or null.</summary>
+    public RoomFittings? Fittings { get; init; }
+}
 
 /// <summary>A door between two rooms of a generated level.</summary>
 /// <param name="X">Column of the door cell.</param>
@@ -104,7 +117,7 @@ public sealed record LevelDoor(int X, int Z, int RoomA, int RoomB, RoomSide Side
 /// <param name="Room">The room it stands in (number in <see cref="GeneratedLevel.Rooms"/>).</param>
 /// <param name="Tier">The least tier of its contents, by its place and lock (<see cref="ChestPlaceBalance"/>).</param>
 /// <param name="IsLocked">True if it needs a key.</param>
-/// <param name="RisesWhenCleared">True for the chest of a combat room: it rises from the floor once the room is cleared.</param>
+/// <param name="RisesWhenCleared">True for a chest that waits in the floor and rises once its room is cleared. None of level 0 does since issue #1568.</param>
 /// <param name="Front">
 /// Which way its front (lock) looks: towards the entrance of its room, as far as there is room (<see cref="ChestPlacement"/>,
 /// issue #990). Its solid body and the box F aims at turn with it.

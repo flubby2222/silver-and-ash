@@ -15,7 +15,8 @@ public class TeleporterTests
     private static readonly TeleporterPlan[] HallTeleporters =
     [
         new(2, 1, 0, TeleporterSite.Start),
-        new(2, 4, 0, TeleporterSite.Start),
+        // Open towards the start, where the player comes from: the mirrors are solid (issue #1611).
+        new(2, 4, 0, TeleporterSite.Start) { Facing = new Vector2(0f, -1f) },
         new(1, 5, 0, TeleporterSite.Start),
     ];
 
@@ -167,7 +168,8 @@ public class TeleporterTests
         GameWorld Past()
         {
             var world = OnSecondTeleporter();
-            Run(world, Forward, 120, () => world.TeleporterUnder(world.Player) is null);
+            // Off the way it came: behind the plate stands a solid mirror (issue #1611).
+            Run(world, Forward with { Move = new Vector2(0f, -1f) }, 120, () => world.TeleporterUnder(world.Player) is null);
             Assert.Null(world.TeleporterUnder(world.Player));
             return world;
         }
@@ -222,7 +224,11 @@ public class TeleporterTests
             new(2, RoomKind.Corridor, "corridor", 0, 7, 5, 2, 2, Rows(7, 8), [], []),
         ];
         LevelDoor[] doors = [new(2, 1, 0, 1, RoomSide.South), new(2, 6, 1, 2, RoomSide.South)];
-        TeleporterPlan[] teleporters = [new(2, 0, 0, TeleporterSite.Start), new(2, 3, 1, TeleporterSite.BossGate)];
+        TeleporterPlan[] teleporters =
+        [
+            new(2, 0, 0, TeleporterSite.Start),
+            new(2, 3, 1, TeleporterSite.BossGate) { Facing = new Vector2(0f, -1f) },   // open towards the way in (issue #1611)
+        ];
         var world = new GameWorld(LevelParser.Parse(Arena), 1, Balance.Default, doors, rooms, teleporters: teleporters);
 
         Run(world, PlayerInput.None with { Interact = true }, 1);   // opens the door
@@ -249,6 +255,48 @@ public class TeleporterTests
         world.Tick(PlayerInput.None with { TeleportTo = 0 });
 
         Assert.Equal(Ground(world.Teleporters[0].Position), Ground(world.Player.Position));
+    }
+
+    // ---- Issue #1575: what a teleporter shows ----
+
+    [Fact]
+    public void A_teleporter_is_dormant_until_found_active_once_found_and_in_use_while_a_player_stands_on_it()
+    {
+        var world = HallWorld();
+        Assert.All(world.Teleporters, teleporter => Assert.Equal(TeleporterState.Dormant, world.StateOf(teleporter)));
+
+        var onSecond = OnSecondTeleporter();
+
+        Assert.Equal(TeleporterState.Active, onSecond.StateOf(onSecond.Teleporters[0]));
+        Assert.Equal(TeleporterState.InUse, onSecond.StateOf(onSecond.Teleporters[1]));
+        Assert.Equal(TeleporterState.Dormant, onSecond.StateOf(onSecond.Teleporters[2]));
+
+        onSecond.Tick(PlayerInput.None with { TeleportTo = 0 });
+
+        Assert.Equal(TeleporterState.InUse, onSecond.StateOf(onSecond.Teleporters[0]));
+        Assert.Equal(TeleporterState.Active, onSecond.StateOf(onSecond.Teleporters[1]));
+    }
+
+    [Fact]
+    public void A_dead_player_does_not_use_a_teleporter()
+    {
+        var world = OnSecondTeleporter();
+
+        world.Player.TakeDamage(10_000, []);
+
+        Assert.Equal(TeleporterState.Active, world.StateOf(world.Teleporters[1]));
+    }
+
+    [Fact]
+    public void A_teleporter_in_a_sealed_room_is_not_in_use_until_the_fight_is_over()
+    {
+        var world = InSealedRoom();
+        Assert.Equal(TeleporterState.Active, world.StateOf(world.Teleporters[1]));
+
+        world.Ghouls[0].TakeDamage(10_000, []);
+        Run(world, PlayerInput.None, 60, () => !world.Rooms[1].IsSealed);
+
+        Assert.Equal(TeleporterState.InUse, world.StateOf(world.Teleporters[1]));
     }
 
     // ---- Issue #480 ----
@@ -278,7 +326,8 @@ public class TeleporterTests
     public void A_player_who_stands_on_no_teleporter_gets_no_choice()
     {
         var world = OnSecondTeleporter();
-        Run(world, Forward, 120, () => world.TeleporterUnder(world.Player) is null);
+        // Off the way it came: behind the plate stands a solid mirror (issue #1611).
+        Run(world, Forward with { Move = new Vector2(0f, -1f) }, 120, () => world.TeleporterUnder(world.Player) is null);
 
         Assert.Empty(world.TravelChoices(world.Player));
     }
@@ -389,7 +438,11 @@ public class TeleporterTests
             new(0, RoomKind.Start, "start", 0, 1, 5, 2, 0, Rows(1, 2), [], []),
             new(1, RoomKind.Combat, "middle", 0, 3, 5, 5, 1, Rows(3, 7), [(2, 7)], []),
         ];
-        TeleporterPlan[] teleporters = [new(2, 1, 0, TeleporterSite.Start), new(2, 3, 1, TeleporterSite.BossGate)];
+        TeleporterPlan[] teleporters =
+        [
+            new(2, 1, 0, TeleporterSite.Start),
+            new(2, 3, 1, TeleporterSite.BossGate) { Facing = new Vector2(0f, -1f) },   // open towards the way in (issue #1611)
+        ];
         var world = new GameWorld(LevelParser.Parse(OpenArena), 1, Balance.Default, [], rooms, teleporters: teleporters);
 
         Run(world, Forward, 240, () => world.Teleporters[1].IsUnlocked);

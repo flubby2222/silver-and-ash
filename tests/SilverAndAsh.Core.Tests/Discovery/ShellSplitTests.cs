@@ -82,6 +82,28 @@ public class ShellSplitTests
         Assert.Equal(ChestShatter.ShardCount, groups.Distinct().Count());
     }
 
+    [Theory]
+    [MemberData(nameof(EveryLyingModel))]
+    public void No_fragment_is_above_the_largest_share_whatever_the_seed(string file)
+    {
+        // Issue #999: the coil of the whip packs so much surface into one spot that the cut alone leaves a third of it in
+        // one fragment. The game cuts with seed 1312.
+        var corners = ShellSplit.Prepare(Corners(file));
+        var total = ShellSplit.Area(corners);
+
+        // The share the cut promises lies within the rule of this class.
+        Assert.True(ShellSplit.LargestShare <= MostOfTheSurface);
+
+        foreach (var seed in Enumerable.Range(0, 25).Append(1312))
+        {
+            var groups = ShellSplit.Assign(corners, seed);
+            var largest = ShellSplit.GroupAreas(corners, groups).Max();
+
+            Assert.True(largest <= total * (ShellSplit.LargestShare + 0.001f), $"{file}, seed {seed}: a fragment holds {largest / total:P1} of the surface");
+            Assert.Equal(ChestShatter.ShardCount, groups.Distinct().Count());
+        }
+    }
+
     [Fact]
     public void A_single_large_triangle_is_split_until_none_is_larger_than_the_fine_share()
     {

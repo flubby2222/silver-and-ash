@@ -27,12 +27,13 @@ public sealed partial class GameWorld
 
     // Every enemy of every kind, once (issue #572): a new kind of enemy goes here, and with it into the rooms and out of
     // doorways that shut.
-    internal IEnumerable<IEnemy> Enemies => _ghouls.Cast<IEnemy>().Concat(_bats).Concat(_wardens).Concat(_gorm is null ? [] : [_gorm]);
+    internal IEnumerable<IEnemy> Enemies => _ghouls.Cast<IEnemy>().Concat(_bats).Concat(_wardens).Concat(_gorm is null ? [] : [_gorm]).Concat(_skeletons);
 
     /// <summary>
     /// A swing of <paramref name="attacker"/> hits every target in the weapon's cone (see <see cref="MeleeStrike"/>).
-    /// A heavy weapon (the club) also knocks living ghouls and bats back - further when charged; the whip pulls them in
-    /// (<see cref="PullIn"/>); Gorm stands firm.
+    /// A heavy weapon (the club) also knocks living enemies back - further when charged; the whip pulls them in
+    /// (<see cref="PullIn"/>); a counter hurls them back with any weapon (<see cref="Counter"/>), and no other push moves the
+    /// crypt warden and the crossbow skeleton (<see cref="IEnemy.OnlyCountersMoveIt"/>); Gorm stands firm.
     /// </summary>
     private void StrikeWithMelee(MeleeSwung swing, Player attacker)
     {
@@ -41,34 +42,149 @@ public sealed partial class GameWorld
         ShatterBolts(swing, attacker, values);
 
         var struck = new StruckTargets();
+        var kills = new AttackKills();
+        var staggering = new List<(IEnemy Enemy, bool Countered)>();
         foreach (var target in Targets.Where(target => target.IsHittable).ToList())
         {
             if (MeleeStrike.Hits(Level, swing.Origin, swing.Direction, target.Body, values))
             {
-                // A melee weapon hits the whole body at once - it has no hit zone (and so no headshot bonus).
-                if (Damage(target, new Hit(Weapons.ForDamage(swing.Weapon), HitZone.Body, values.Damage, swing.Charge), attacker, out var dealt))
+                if (target.Deflects)
                 {
-                    struck.Add(target, dealt);
+                    DeflectBlow(target, attacker, swing.Weapon, swing.Origin);
+                    continue;
                 }
 
-                KnockBack(target, attacker, values, swing.Charge);
-                PullIn(target, attacker, values, swing.Weapon);
+                // A melee weapon hits the whole body at once - it has no hit zone (and so no headshot bonus).
+                // Whether it comes in time is asked before the damage: a blow that kills counters as well.
+                var inTime = Counters(target, swing.Charge);
+                var staggers = false;
+                var counters = false;
+                if (Damage(target, BlowOn(target, swing, values), attacker, kills, out var dealt))
+                {
+                    struck.Add(target, dealt);
+                    staggers = Staggers(target, attacker.StaggerChance(swing.Charge));
+                    counters = inTime;
+                }
+
+                if (counters)
+                {
+                    Counter((IEnemy)target, attacker, swing);
+                }
+                else if (!AwaitsItsCounter(target))
+                {
+                    PushOrPull(target, attacker, swing);
+                }
+
+                if (staggers || counters)
+                {
+                    staggering.Add(((IEnemy)target, counters));
+                }
             }
         }
 
+        StartStaggers(staggering, swing, attacker);
         SetOffWeaponEffect(struck, swing.Weapon, attacker);
-        RecordForCombo(struck, swing.Weapon, attacker);
+        ReportKillBonus(kills, attacker);
+
+        // After the targets: a prop still guards what stands behind it from the very blow that breaks it.
+        StrikePropsWithMelee(swing, attacker);
     }
 
-    // Issue #1016: which targets a player hit with which hand, and when.
-    private readonly WeaponCombo _combo;
-
-    // Once after a whole swing, shot or knife - so every pellet of one shot gets the same answer from the combo.
-    private void RecordForCombo(StruckTargets struck, WeaponKind weapon, Player attacker)
-    {
-        foreach (var target in struck.Targets)
+    // What a melee blow is worth on this target: the whip's damage also hangs on how far away it stands (issue #1044),
+    // measured from where this swing came from, so for every player and every target on its own.
+    private static Hit BlowOn(ITarget target, MeleeSwung swing, MeleeBalance values) =>
+        new(Weapons.ForDamage(swing.Weapon), HitZone.Body, values.Damage, swing.Charge)
         {
-            _combo.Record(target.Id, attacker.Id, Weapons.ForDamage(weapon), Ticks);
+            DistanceFactor = MeleeStrike.DistanceFactor(swing.Origin, target.Body, values),
+        };
+
+    /// <summary>
+    /// Issue #1086: the more a melee blow is charged, the likelier it staggers each enemy it hit - the chance is the charge
+    /// itself (none uncharged, always at full charge), plus the attacker's boons (<see cref="Player.StaggerChance"/>). Every
+    /// living enemy struck takes exactly one roll, whether or not it can stagger right now, so what the next one gets hangs
+    /// only on the hits. Shots and throws never come here.
+    /// </summary>
+    private bool Staggers(ITarget target, float chance) =>
+        target is IEnemy { IsDead: false } enemy && _staggerRandom.NextDouble() < chance && !enemy.Stagger.IsImmune;
+
+    /// <summary>
+    /// What makes a melee blow a counter (issue #1087), all of it: it lands while the enemy's <see cref="CounterWindow"/> is
+    /// open and is charged far enough. No chance and no time of grace - whoever strikes in the right moment always counters.
+    /// </summary>
+    private bool Counters(ITarget target, float charge) =>
+        target is IEnemy { IsDead: false, CounterWindow.IsOpen: true } && charge >= Balance.Counter.MinCharge;
+
+    // After every hit of the swing: the staggers begin, each after the push or pull that moves its enemy (Stagger.TryStart).
+    // Whoever the counter killed does not stagger, it is only told.
+    private void StartStaggers(IEnumerable<(IEnemy Enemy, bool Countered)> staggering, MeleeSwung swing, Player attacker)
+    {
+        foreach (var (enemy, countered) in staggering)
+        {
+            if (!enemy.IsDead)
+            {
+                StartStagger(enemy, countered, swing, attacker);
+            }
+
+            if (countered)
+            {
+                _events.Add(new EnemyCountered(enemy.Id, attacker.Id, swing.Weapon) { Place = enemy.Body.Position });
+            }
+        }
+    }
+
+    private void StartStagger(IEnemy enemy, bool countered, MeleeSwung swing, Player attacker)
+    {
+        var (values, slide) = (Balance.Stagger.Of(WeightClasses.Of(enemy)), SlideTicks(enemy, swing.Weapon));
+        if (countered)
+        {
+            enemy.Stagger.Start(values, slide);
+        }
+        else
+        {
+            enemy.Stagger.TryStart(values, slide);
+        }
+
+        _events.Add(new EnemyStaggered(enemy.Id, attacker.Id, swing.Weapon) { Place = enemy.Body.Position });
+    }
+
+    /// <summary>
+    /// A hit of <paramref name="weapon"/> on an enemy counted (issue #1593): the first one of an attack - a swing, a
+    /// throw, a shot with all its pellets - counts for the combo of <paramref name="attacker"/>, and the whole attack
+    /// then gives the bonus of the tier it reached. Passive damage counts for nothing; it gives the bonus of the tier
+    /// that runs right now. The dead have no combo.
+    /// </summary>
+    private void CountForCombo(Weapon weapon, Player attacker, AttackKills kills)
+    {
+        if (attacker.IsDead || kills.HasComboBonus)
+        {
+            return;
+        }
+
+        if (HandCombo.HandOf(weapon) is { } hand)
+        {
+            attacker.Combo.Count(hand, _events);
+        }
+
+        kills.SetComboBonus(attacker.Combo.Bonus);
+    }
+
+    // Told once after the attack has struck, so a swing through three enemies says "three", not "two, three" (issue
+    // #1015) - and only the bonus that counted: the combo's if it is the higher one, else the multi-kill's (issue #1593).
+    private void ReportKillBonus(AttackKills kills, Player attacker)
+    {
+        if (!kills.TakeNews(out var count) || attacker.IsDead)
+        {
+            return;
+        }
+
+        var multiKill = MultiKillRules.Bonus(count, Balance.Experience);
+        if (kills.ComboBonus > multiKill)
+        {
+            _events.Add(new ComboKill(attacker.Id, count, kills.ComboBonus));
+        }
+        else if (count >= 2)
+        {
+            _events.Add(new MultiKill(attacker.Id, count, multiKill));
         }
     }
 
@@ -159,18 +275,34 @@ public sealed partial class GameWorld
         ApplyStatus(enemy, kind, attacker);
     }
 
-    private static void KnockBack(ITarget target, Player attacker, MeleeBalance values, float charge)
+    // A blow that is no counter: what the weapon does by itself.
+    private void PushOrPull(ITarget target, Player attacker, MeleeSwung swing)
     {
-        // How far: the attack's push times the enemy's own factor (issue #1023) - never "the player's".
-        var away = target.Body.Position - attacker.Position;
-        var knockback = target is IEnemy { IsDead: false } enemy ? enemy.Knockback : null;
-        knockback?.Blow(away, values.KnockbackAt(charge), values.KnockbackTime);
+        var values = Balance.Melee(swing.Weapon);
+        if (target is IEnemy { OnlyCountersMoveIt: false })
+        {
+            KnockBack(target, attacker, values.KnockbackAt(swing.Charge), values.KnockbackTime);
+        }
+
+        if (target is IEnemy { CanBePulled: true })
+        {
+            PullIn(target, attacker, values, swing.Weapon);
+        }
+    }
+
+    // How far: the push in metres times the enemy's own factor (issue #1023), at most the share of its weight class (#1087).
+    private void KnockBack(ITarget target, Player attacker, float push, float seconds)
+    {
+        if (target is IEnemy { IsDead: false, Knockback: { } knockback } enemy)
+        {
+            knockback.Blow(target.Body.Position - attacker.Position, push, seconds, Balance.Weight.KnockbackMax(WeightClasses.Of(enemy)));
+        }
     }
 
     /// <summary>
-    /// A weapon that pulls (the whip, issue #202: <see cref="MeleeBalance.PullTo"/> above 0) drags a living ghoul or bat
+    /// A weapon that pulls (the whip, issue #202: <see cref="MeleeBalance.PullTo"/> above 0) drags a living ghoul, bat or crossbow skeleton
     /// in towards <paramref name="attacker"/>, over <see cref="MeleeBalance.KnockbackTime"/> - charged or not. Gorm
-    /// stands firm. How far: see <see cref="PullPath"/> (a ghoul stops at the edge of a pit, a bat keeps its height).
+    /// and the crypt warden (<see cref="IEnemy.CanBePulled"/>) stand firm. How far: see <see cref="PullPath"/> (a ghoul stops at the edge of a pit, a bat keeps its height).
     /// </summary>
     private void PullIn(ITarget target, Player attacker, MeleeBalance values, WeaponKind weapon)
     {
@@ -222,7 +354,7 @@ public sealed partial class GameWorld
     {
         const float margin = 0.03f; // m in front of the face; less than LineOfSight.StepLength
         var reach = Math.Max(0f, distanceToWall - margin);
-        return LineOfSight.IsClear(Level, swing.Origin, swing.Origin + swing.Direction * reach);
+        return LineOfSight.IsClearForBlows(Level, swing.Origin, swing.Origin + swing.Direction * reach);
     }
 
     // Issue #985: a wall of a room that is still fighting crumbles but stays (it falls when the room is cleared, see
@@ -267,14 +399,16 @@ public sealed partial class GameWorld
     /// <summary>
     /// Turns a hit of <paramref name="attacker"/> into damage with the world's rules and applies it. If it kills an
     /// enemy, the attacker gets that enemy's experience - only the killing hit counts (online co-op: the one who
-    /// finishes it off, not everyone who hit it). Returns whether the hit counted (false in the showroom, or for a
-    /// target that ignores it), and in <paramref name="dealt"/> the damage it dealt (issue #510: what Leech takes its share of).
+    /// finishes it off, not everyone who hit it) - and the death counts for the attack's <paramref name="kills"/>
+    /// (the multi-kill bonus, issue #1015, or that of the combo, issue #1593). Returns whether the hit counted (false in
+    /// the showroom, or for a target that ignores it), and in <paramref name="dealt"/> the damage it dealt (issue #510: what Leech takes its share of).
     /// </summary>
-    private bool Damage(ITarget target, Hit hit, Player attacker, out int dealt)
+    private bool Damage(ITarget target, Hit hit, Player attacker, AttackKills kills, out int dealt)
     {
         dealt = 0;
 
         // The showroom's enemies are exhibits: hits do nothing to them.
+        // What bounces off a target that deflects (issue #1584) never comes here; the target itself takes nothing then.
         if (IsShowroom)
         {
             return false;
@@ -284,9 +418,8 @@ public sealed partial class GameWorld
         {
             DamageBoons = attacker.BoonCount(Boon.Damage),
             TargetStatus = (target as IEnemy)?.Status,
-            AttackerItems = attacker.Items,
+            CritDamage = attacker.CritDamage,
             TargetGuard = GuardAgainst(target, hit.Weapon, attacker),
-            Combo = _combo.Completes(target.Id, attacker.Id, hit.Weapon, Ticks),
         });
         var wasAlive = target.IsHittable;
         var eventsBefore = _events.Count;
@@ -311,10 +444,15 @@ public sealed partial class GameWorld
             }
         }
 
-        var experience = target is IEnemy { IsDead: true } beaten ? beaten.Experience : 0;
-        if (wasAlive && experience > 0)
+        // Before the experience (issue #1593): the killing hit counts up or breaks the combo first, then its tier applies.
+        if (counted && target is IEnemy)
         {
-            attacker.AddExperience(experience, _events);
+            CountForCombo(hit.Weapon, attacker, kills);
+        }
+
+        if (wasAlive && target is IEnemy { IsDead: true } beaten)
+        {
+            attacker.AddExperience(kills.Add(beaten.Experience, Balance.Experience), _events);
         }
 
         // Every kill of an enemy - Gorm, too - heals the one who made it if he carries the Silver Rosary (issue #195).
@@ -336,37 +474,20 @@ public sealed partial class GameWorld
     /// <summary>
     /// Puts a status effect of <paramref name="kind"/> from <paramref name="source"/> on <paramref name="enemy"/> for its
     /// duration from the balance values (issue #504), refreshing one that already lasts. A dead enemy takes none; then
-    /// this returns false - as for an enemy immune to the kind (issue #509: Gorm after a stun) or a kind that acts on the
-    /// attacker (issue #510: Leech); none of them reports anything.
+    /// this returns false - as for a kind that acts on the attacker (issue #510: Leech); neither reports anything.
     /// Weapons with an effect set it off through here (issue #505); tests may call it directly.
     /// </summary>
     internal bool ApplyStatus(IEnemy enemy, StatusKind kind, Player source)
     {
-        if (enemy.IsDead || WeaponEffects.ActsOnTheAttacker(kind))   // Leech (issue #510) is no state on the enemy
+        if (enemy.IsDead || enemy.Deflects || WeaponEffects.ActsOnTheAttacker(kind))   // Leech (issue #510) is no state on the enemy
         {
             return false;
         }
 
-        var ticks = StatusTicksOn(enemy, kind);
-        if (ticks == 0)
-        {
-            return false;
-        }
-
-        enemy.Status.Apply(kind, ticks, source.Id);
+        enemy.Status.Apply(kind, StatusTicks(kind), source.Id);
         _events.Add(new StatusApplied(enemy.Id, kind, source.Id));
         return true;
     }
-
-    /// <summary>
-    /// How many ticks a fresh effect of <paramref name="kind"/> lasts on <paramref name="enemy"/>: the same for every
-    /// enemy, but for the cases in this table; 0 if it does not take hold.
-    /// </summary>
-    private int StatusTicksOn(IEnemy enemy, StatusKind kind) => (enemy, kind) switch
-    {
-        (Gorm _, StatusKind.Stun) => Stun.LandOnGorm(enemy.Status, Balance.StatusEffects.Stun),
-        _ => StatusTicks(kind),
-    };
 
     /// <summary>How many ticks a fresh effect of <paramref name="kind"/> lasts (at least one).</summary>
     private int StatusTicks(StatusKind kind) => kind switch
@@ -389,6 +510,7 @@ public sealed partial class GameWorld
         {
             BurnWithCleansingFlame(enemy);
             enemy.Status.Tick(enemy.Id, _events);
+            enemy.Stagger.Tick();
         }
     }
 
@@ -409,7 +531,11 @@ public sealed partial class GameWorld
         var source = Players.FirstOrDefault(player => player.Id == flame.SourcePlayerId);
         if (amount > 0 && source is not null)
         {
-            Damage(enemy, new Hit(Weapon.CleansingFlame, HitZone.Body, amount), source, out _);
+            // A death of the flame is no part of any attack (issue #1015): a tally of its own, so it is never a
+            // multi-kill. It gets the bonus of the combo tier that runs right now (issue #1593).
+            var kills = new AttackKills();
+            Damage(enemy, new Hit(Weapon.CleansingFlame, HitZone.Body, amount), source, kills, out _);
+            ReportKillBonus(kills, source);
         }
     }
 

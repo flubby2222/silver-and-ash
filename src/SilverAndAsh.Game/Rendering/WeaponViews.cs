@@ -35,6 +35,13 @@ internal interface IWeaponView
     /// the world, before <see cref="Draw"/>; <paramref name="eye"/> and <paramref name="forward"/> as for <see cref="Draw"/>.
     /// </summary>
     void DrawSmoke(LevelShader levelShader, Vector3 eye, Vector3 forward);
+
+    /// <summary>
+    /// The throwing knife as the hand holds it at rest, from its file into the world (issue #1459: there a thrown one begins),
+    /// for <paramref name="playerId"/>; null if the knives are not in the hand of that player or not in this picture.
+    /// <paramref name="eye"/> and <paramref name="forward"/> as for <see cref="Draw"/>.
+    /// </summary>
+    Matrix4x4? KnifeInHand(int playerId, Vector3 eye, Vector3 forward);
 }
 
 /// <summary>
@@ -89,11 +96,9 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
     private readonly Matrix4x4[] _crossbowTurns = new Matrix4x4[StakeCrossbowPose.Parts.Count];
     private readonly Matrix4x4[] _crossbowFrames = new Matrix4x4[StakeCrossbowPose.Parts.Count];
     private Matrix4x4 _modelMotion = Matrix4x4.Identity;
-    private readonly Matrix4x4[] _whipTurns = new Matrix4x4[WhipPose.Parts.Count];
+    private Vector3[] _grip = [];    // thumb and forefinger of the knife hand between two postures
     private readonly Matrix4x4[] _whipFrames = new Matrix4x4[WhipPose.Parts.Count];
-    private readonly Matrix4x4[] _lashFrames = new Matrix4x4[WhipPose.Parts.Count];
     private TexturedModel? _lash;   // the whip whose lash is still to be drawn in the world's depth
-    private Matrix4x4 _loopMotion;  // the movements for the whip's loop at rest: shrunk a little more (WhipPose.LoopNearer)
 
     public void OnEvent(GameEvent gameEvent)
     {
@@ -120,6 +125,11 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
         _smoke.Step(frameSeconds);
     }
 
+    public Matrix4x4? KnifeInHand(int playerId, Vector3 eye, Vector3 forward) =>
+        playerId == _hands.PlayerId && _hands.Ranged == WeaponKind.ThrowingKnives && models is { KnifeHand: { } hand }
+            ? KnifeHandPose.HeldAtRest(hand.Rig) * HandsMotion.ModelMotion(_hands.Soft) * CameraToWorld(eye, forward)
+            : null;
+
     public void Draw(Vector3 eye, Vector3 forward)
     {
         // The shot's smoke is made when the pistol is drawn in the picture of the shot. If that picture did not draw it
@@ -137,7 +147,6 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
 
         // The models: the same movements, then shrunk towards the eye (out of the walls, the picture unchanged).
         var modelMotion = HandsMotion.ModelMotion(soft) * camera;
-        _loopMotion = HandsMotion.LoopMotion(soft) * camera;
 
         _modelMotion = modelMotion;
 
@@ -161,23 +170,17 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
 
         if (models is not null && models.TryGetMelee(_hands.Melee, out var blade, out var bladeHand))
         {
-            // The sleeve hangs on the grip; the club and the whip bend in the cuff (issues #417, #786), the axe's sleeve
-            // turns with its bend (issue #1097).
-            // The blade thrusts (issue #977): its pose follows the table of the thrust by the raw swing, and its sleeve stays on the grip.
-            var thrust = WeaponPose.Thrusts(_hands.Melee);
-            var pose = thrust ? BladeThrust.Drawn(_hands.Swing, _hands.WindUp, tremble) : WeaponPose.MeleeGrip(_hands.Melee, t, _hands.WindUp, tremble);
-            var grip = thrust ? BladeThrust.Placed(pose, HandsMotion.ModelMotion(_hands.Soft)) * _camera : pose * modelMotion;
-            var bend = thrust ? Matrix4x4.Identity : WeaponPose.MeleeBend(_hands.Melee, t, _hands.WindUp);
-            if (models.TryGetStrike(_hands.Melee, out var strike))
+            if (models.TryGetFist(_hands.Melee, out var fist, out var files))
             {
-                DrawWhip(blade, strike, bend * pose, motion, modelMotion, t);
-            }
-            else
-            {
-                DrawOnePart(blade, bend * grip);
+                DrawInFist(blade, files, fist, bladeHand, modelMotion);
+                return;
             }
 
-            DrawSleeve(bladeHand, thrust ? grip : WeaponPose.MeleeSleeve(_hands.Melee, t, _hands.WindUp, tremble) * modelMotion, thrust ? Matrix4x4.Identity : WeaponPose.MeleeForearm(_hands.Melee, t, _hands.WindUp, tremble, bladeHand.Rig.Pivots[1]));
+            // Every other melee weapon thrusts, that is the blade (issues #977, #1583): its pose follows the raw swing and the
+            // charge, and its sleeve has a pose of its own (issue #1661).
+            var ownMotion = HandsMotion.ModelMotion(_hands.Soft);
+            DrawOnePart(blade, BladeThrust.Placed(_hands.Thrust, ownMotion) * _camera);
+            DrawSleeve(bladeHand, BladeThrust.Placed(_hands.ThrustSleeve, ownMotion) * _camera, Matrix4x4.Identity);
             return;
         }
 
@@ -208,34 +211,39 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
             new Vector3(0.016f, 0.005f, 0.15f), Silver);
     }
 
-    // The whip (issue #786): the rest file with its loop, whirling while charging, drawn whole with the weapons (the loop
-    // a little nearer, WhipPose.LoopNearer); or the strike file while a swing is out, its lash rolling out. Then only the
-    // handle is drawn with the weapons: the lash reaches metres into the world, so it is posed unshrunk (the same
-    // picture) and drawn after the weapons' depth, in the world's (DrawLash).
-    private void DrawWhip(TexturedModel rest, TexturedModel strike, Matrix4x4 pose, Matrix4x4 motion, Matrix4x4 modelMotion, float t)
+    // A weapon in the closed fist (issues #1064, #1379): fist and weapon are one rigid piece, the arm follows (FistGrip).
+    private void DrawInFist(TexturedModel weapon, MeleeModelFiles files, TexturedModel fist, TexturedModel sleeve, Matrix4x4 modelMotion)
     {
-        if (!WhipPose.ShowsStrike(_hands.Swing, t))
+        var arm = _hands.Fist(sleeve.Rig.Pivots[1]);
+        var unit = arm.Unit * modelMotion;
+        if (models!.TryGetStrike(_hands.Melee, out var strike))
         {
-            WhipPose.RestTurns(_hands.Whirl, _whipTurns);
-            rest.Rig.Pose(_whipTurns, pose * modelMotion, _whipFrames);
-            rest.DrawPart(0, _whipFrames[0]);
-            rest.Rig.Pose(_whipTurns, pose * _loopMotion, _lashFrames);
-            for (var part = 1; part < _lashFrames.Length; part++)
-            {
-                rest.DrawPart(part, _lashFrames[part]);
-            }
-
-            return;
+            DrawWhip(weapon, strike);
+        }
+        else
+        {
+            DrawOnePart(weapon, FistGrip.WeaponInFist(files) * unit);
         }
 
-        WhipPose.LashTurns(_hands.Swing, _whipTurns);
-        strike.Rig.Pose(_whipTurns, pose * modelMotion, _whipFrames);
-        strike.DrawPart(0, _whipFrames[0]);
-        strike.Rig.Pose(_whipTurns, pose * motion, _lashFrames);
-        _lash = strike;
+        DrawOnePart(fist, FistGrip.FistInSleeve * unit);
+        DrawSleeve(sleeve, arm.Sleeve * modelMotion, arm.Forearm);
     }
 
-    // The whip's lash, in the world's depth: walls in front of it hide it.
+    // The whip (issues #786, #1379), placed by HandsMotion.Whip: the handle and a coiled lash are drawn with the weapons, a
+    // thrown lash reaches metres into the world and is drawn after the weapons' depth, in the world's (DrawLash).
+    private void DrawWhip(TexturedModel rest, TexturedModel strike)
+    {
+        var picture = _hands.Whip(rest.Rig, strike.Rig, _whipFrames);
+        var whip = picture.Strike ? strike : rest;
+        whip.DrawPart(0, _whipFrames[0] * _camera);
+        _lash = whip;
+        if (!picture.InWorld)
+        {
+            DrawLash();
+        }
+    }
+
+    // The whip's lash. Called after the weapons, it is in the world's depth: walls in front of it hide it.
     private void DrawLash()
     {
         if (_lash is null)
@@ -243,11 +251,13 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
             return;
         }
 
-        for (var part = 1; part < _lashFrames.Length; part++)
+        var world = WeaponDepthPass.BeginInWorldDepth();
+        for (var part = 1; part < _whipFrames.Length; part++)
         {
-            _lash.DrawPart(part, _lashFrames[part]);
+            _lash.DrawPart(part, _whipFrames[part] * _camera);
         }
 
+        WeaponDepthPass.End(world);
         _lash = null;
     }
 
@@ -279,7 +289,7 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
             return;
         }
 
-        if (_hands.Ranged == WeaponKind.ThrowingKnives && models is { KnifeHand: { } knife, OldHand: { } knifeHand })
+        if (_hands.Ranged == WeaponKind.ThrowingKnives && models is { KnifeHand: { } knifeHand, Knife: { } knife })
         {
             DrawKnivesModel(knife, knifeHand);
             return;
@@ -372,22 +382,36 @@ internal sealed class WeaponView(int playerId, WeaponModels? models = null, Leve
         DrawSleeve(hand, grip, StakeCrossbowPose.Forearm(kick, progress, _hands.ReloadWeight, hand.Rig.Pivots[1]));
     }
 
-    // The throwing knives (issue #821): as many as the magazine holds stand as a fan out of the cuff; cuff and knives
-    // move as one through throw and reload (ThrowingKnivesPose), the thrown knife flies in the world (ThrownKnifeView).
+    // The throwing knives (issue #1459): one held by the blade between thumb and forefinger, the spare ones between the
+    // other fingers; the thrown knife flies in the world (ThrownKnifeView).
     private void DrawKnivesModel(TexturedModel knife, TexturedModel hand)
     {
-        var magazine = _hands.Magazine;
-        var move = ShotGapMotion.OnTop(ThrowingKnivesPose.Motion(_hands.KnifeThrowTick, _hands.ReloadProgress, _hands.ReloadWeight), _hands.WaitProgress, 1f - _hands.ReloadWeight);
-        var rounds = ThrowingKnivesPose.ShownRounds(magazine.Rounds, magazine.Size, magazine.IsReloading, magazine.ReloadProgress);
-        for (var index = 0; index < ThrowingKnivesPose.Count; index++)
+        var picture = _hands.Knives(hand.Rig);
+        hand.DrawPart(KnifeHandPose.CuffIndex, picture.Cuff * _modelMotion);
+        hand.DrawPart(KnifeHandPose.ForearmIndex, picture.Forearm * _modelMotion);
+        hand.DrawPart(KnifeHandPose.PalmIndex, picture.Hand * _modelMotion);
+
+        var (from, share, nearer) = picture.Grip;
+        var one = hand.Geometry(KnifeHandPose.GripIndex + from).Positions;
+        var other = hand.Geometry(KnifeHandPose.GripIndex + from + 1).Positions;
+        if (_grip.Length != one.Count)
         {
-            if (ThrowingKnivesPose.Shows(index, rounds))
-            {
-                DrawOnePart(knife, ThrowingKnivesPose.InHand(index, move) * _modelMotion);
-            }
+            _grip = new Vector3[one.Count];
         }
 
-        DrawSleeve(hand, ThrowingKnivesPose.Sleeve(move) * _modelMotion, ThrowingKnivesPose.Forearm(move, hand.Rig.Pivots[1]));
+        for (var i = 0; i < _grip.Length; i++)
+        {
+            _grip[i] = Vector3.Lerp(one[i], other[i], share);
+        }
+
+        hand.DrawBent(KnifeHandPose.GripIndex + nearer, picture.Hand * _modelMotion, _grip);
+        for (var index = 0; index < ThrowingKnivesPose.Count; index++)
+        {
+            if (picture.Stock.Shows(index))
+            {
+                DrawOnePart(knife, picture.Knife(index) * _modelMotion);
+            }
+        }
     }
 
     // The rifle and the blunderbuss (issues #859, #878): the weapon on its seat in the hand, the pistol's sleeve on the hand.

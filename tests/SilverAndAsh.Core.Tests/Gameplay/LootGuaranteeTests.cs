@@ -13,7 +13,7 @@ public class LootGuaranteeTests
 {
     private static readonly IReadOnlyList<RoomTemplate> Templates = RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms"));
 
-    private static readonly Lazy<IReadOnlyList<LootRun>> Runs = new(() => LootReport.Run(Templates, Balance.Default, 1, 200));
+    private static readonly Lazy<IReadOnlyList<LootRun>> Runs = new(() => DefaultLootRuns.Runs(200));
 
     private static LootBalance Loot => Balance.Default.Loot;
 
@@ -47,7 +47,9 @@ public class LootGuaranteeTests
     [Fact]
     public void Every_level_of_the_seeds_1_to_1000_and_the_named_ones_gives_a_weapon_and_an_item_without_a_secret_room()
     {
-        var runs = LootReport.Run(Templates, Balance.Default, 1, 1000)
+        // The first seeds are the shared ones (issue #1620), the rest are played here.
+        var runs = DefaultLootRuns.Runs(DefaultLootRuns.Seeds)
+            .Concat(LootReport.Run(Templates, Balance.Default, DefaultLootRuns.Seeds + 1, 1000))
             .Concat(NamedSeeds.SelectMany(seed => LootReport.Run(Templates, Balance.Default, seed, seed)))
             .ToList();
 
@@ -64,9 +66,14 @@ public class LootGuaranteeTests
     [Fact]
     public void Where_no_chest_outside_the_secret_rooms_gives_equipment_Gorm_gives_both_kinds_in_a_real_run()
     {
+        // Issue #1568: the standard treasure chests always give, so such a level has no treasure chest at all.
+        var noTreasureChests = Balance.Default with
+        {
+            Chests = Balance.Default.Chests with { TreasureChestsMin = 0, TreasureChestsMax = 0 },
+        };
         foreach (var seed in NamedSeeds)
         {
-            var run = LootReport.Run(Templates, Balance.Default, seed, seed).Single();
+            var run = LootReport.Run(Templates, noTreasureChests, seed, seed).Single();
 
             var fromGorm = run.Pieces.Where(piece => piece.Source == LootReport.Gorm).ToList();
             Assert.Equal(2, fromGorm.Count);

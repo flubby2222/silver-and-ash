@@ -7,33 +7,35 @@ namespace SilverAndAsh.Core.Gameplay;
 /// <summary>
 /// Where the pieces of Gorm's loot lie once he is dead (decision record 0007): pure geometry over the level and the
 /// boss room's cells - no state, no events, no random numbers. Moved out of <see cref="GameWorld"/> (issue #696).
-/// He falls onto his back and stays there (<see cref="GormCorpse"/>), so his loot lies in a row before his feet, where
-/// his body never comes to lie (issue #833): the piece of equipment to his right, the blood vial in the middle
-/// (<see cref="GormBalance.VialDistance"/>), the silver to his left. All three get their places together
+/// He pitches forward onto his face and stays there (<see cref="GormCorpse"/>), so his loot lies round where his feet
+/// stood, where his body never comes to lie (issues #833, #1530): the piece of equipment to his right, the silver to his
+/// left, far enough to be seen past his outstretched arms; the blood vial behind the silver
+/// (<see cref="GormBalance.VialDistance"/>), a second piece behind the first. All get their places together
 /// (<see cref="Places"/>), by one rule for what a free place is.
 /// </summary>
 public static class BossLootPlacement
 {
     /// <summary>
     /// The last resort for his equipment (metres behind where he stood): less than his body's radius, so never in a
-    /// wall - but under his body. Only where no place round him is free (a boss room too small).
+    /// wall. Only where no place round him is free (a boss room too small).
     /// </summary>
     public const float UnderGormDistance = BodySizes.Gorm.Radius * 0.7f;
-
-    /// <summary>The gap (metres) between a piece of Gorm's loot before his feet and the body he sinks down from.</summary>
-    public const float CorpseClearance = 0.1f;
-
-    /// <summary>
-    /// How far before where he stood the piece and the silver lie, in metres: beyond his standing body (he sinks back
-    /// from there, so it never falls through them), by the piece's box and <see cref="CorpseClearance"/>.
-    /// </summary>
-    public const float BeforeHisFeet = BodySizes.Gorm.Radius + EquipmentDrop.BoxRadius + CorpseClearance;
 
     /// <summary>How far the box of a piece of equipment reaches from its middle, in metres: to its corners.</summary>
     public static float EquipmentReach => EquipmentDrop.BoxRadius * MathF.Sqrt(2f);
 
-    /// <summary>How far to his side they lie, in metres: his body's radius - clear of the vial in the middle.</summary>
-    public const float ToHisSide = BodySizes.Gorm.Radius;
+    /// <summary>
+    /// How far to the sides of where he stood the loot lies, in metres. Beyond his standing body, so he never drops
+    /// through it, and beyond the floor his fallen body covers (issue #1530).
+    /// </summary>
+    public const float ToHisSide = 3.25f;
+
+    /// <summary>
+    /// How much farther out than <see cref="ToHisSide"/> the piece of equipment lies where there is floor for it: on
+    /// his right his arm and hook lie, and would hide the flat piece from a player before the body (issue #1530,
+    /// measured on the model).
+    /// </summary>
+    public const float ClearOfHisArm = 0.25f;
 
     /// <summary>
     /// The gap (metres) between the box of a piece of Gorm's loot and the box of the staircase, when he died next to
@@ -64,43 +66,65 @@ public static class BossLootPlacement
     public readonly record struct LyingPiece(Vector3 Position, float HalfWidth);
 
     /// <summary>
-    /// The place <see cref="BeforeHisFeet"/> before Gorm and <see cref="ToHisSide"/> to his right
+    /// The place <see cref="ToHisSide"/> beside where Gorm's feet stood, to his right
     /// (<paramref name="side"/> 1) or his left (-1), at his floor's height. Right is what a player facing as he does
     /// would call right.
     /// </summary>
     public static Vector3 BesideHisFeet(Vector3 gormPosition, Vector3 gormFacing, float side)
     {
         var right = new Vector3(-gormFacing.Z, 0f, gormFacing.X);
-        return gormPosition + (gormFacing * BeforeHisFeet) + (right * (side * ToHisSide));
+        return gormPosition + (right * (side * ToHisSide));
     }
 
+    /// <summary>Where the blood vial is wanted: <paramref name="vialDistance"/> behind the silver.</summary>
+    public static Vector3 BehindTheSilver(Vector3 gormPosition, Vector3 gormFacing, float vialDistance) =>
+        BesideHisFeet(gormPosition, gormFacing, -1f) - (gormFacing * vialDistance);
+
     /// <summary>
-    /// The places of all three pieces, given out together so none lies on another: first the piece of equipment (before
-    /// his feet, to his right), then the vial (<paramref name="vialDistance"/> before him), then the silver (before his
-    /// feet, to his left). Each takes the first free place of its own search (<see cref="FreePlace"/>), and a place is
+    /// The places of all three pieces, given out together so none lies on another: first the piece of equipment (beside
+    /// his feet, to his right), then the vial (<paramref name="vialDistance"/> behind the silver), then the silver
+    /// (beside his feet, to his left). Each takes the first free place of its own search (<see cref="FreePlace"/>), and a place is
     /// free only if no piece placed before lies there. The last resorts, where a search finds nothing (a boss room too
     /// small): within his body's radius, where his own body kept the walls away - the piece
-    /// <see cref="UnderGormDistance"/> behind where he stood, the vial as far before it, the silver right on it.
+    /// <see cref="UnderGormDistance"/> behind where he stood, the vial as far before it (under him), the silver right
+    /// on it. <paramref name="slide"/>: how far his body lies from where he stood (<see cref="Gorm.CorpseSlide"/>);
+    /// without it, it is worked out from <paramref name="level"/>.
     /// </summary>
     public static GormLootPlaces Places(
-        Level level, IReadOnlySet<(int X, int Z)>? bossCells, Vector3 gormPosition, Vector3 gormFacing, float vialDistance)
+        Level level, IReadOnlySet<(int X, int Z)>? bossCells, Vector3 gormPosition, Vector3 gormFacing, float vialDistance,
+        Vector3? slide = null)
     {
+        var equipment = BesideHisFeetClearOfTheArm(level, bossCells, gormPosition, gormFacing);
         (Vector3 Wanted, float HalfWidth, float Reach, Vector3 LastResort)[] pieces =
         [
-            (BesideHisFeet(gormPosition, gormFacing, 1f), EquipmentDrop.BoxRadius, EquipmentReach, gormPosition - (gormFacing * UnderGormDistance)),
-            (gormPosition + (gormFacing * vialDistance), BodySizes.Pickup.Radius, BodySizes.Pickup.Radius, gormPosition + (gormFacing * UnderGormDistance)),
+            (equipment, EquipmentDrop.BoxRadius, EquipmentReach, gormPosition - (gormFacing * UnderGormDistance)),
+            (BehindTheSilver(gormPosition, gormFacing, vialDistance), BodySizes.Pickup.Radius, BodySizes.Pickup.Radius, gormPosition + (gormFacing * UnderGormDistance)),
             (BesideHisFeet(gormPosition, gormFacing, -1f), BodySizes.Pickup.Radius, BodySizes.Pickup.Radius, gormPosition),
             // Issue #1042: the second piece of equipment, only used if Gorm must give both kinds; it never moves the others.
-            (gormPosition + (gormFacing * (BeforeHisFeet + (2f * EquipmentReach) + PieceClearance)), EquipmentDrop.BoxRadius, EquipmentReach, gormPosition - (gormFacing * UnderGormDistance * 0.5f)),
+            (equipment - (gormFacing * ((2f * EquipmentReach) + PieceClearance)), EquipmentDrop.BoxRadius, EquipmentReach, gormPosition - (gormFacing * UnderGormDistance * 0.5f)),
         ];
+        var lies = gormPosition + (slide ?? GormCorpse.Slide(level, bossCells, gormPosition, gormFacing));
         var lying = new List<LyingPiece>();
         foreach (var (wanted, halfWidth, reach, lastResort) in pieces)
         {
-            var place = FirstFree(level, bossCells, wanted, halfWidth, reach, gormPosition, gormFacing, lying) ?? lastResort;
+            var place = FirstFree(level, bossCells, wanted, halfWidth, reach, gormPosition, lies, gormFacing, lying) ?? lastResort;
             lying.Add(new LyingPiece(place, halfWidth));
         }
 
         return new GormLootPlaces(lying[0].Position, lying[1].Position, lying[2].Position, lying[3].Position);
+    }
+
+    // Where the equipment is wanted: ClearOfHisArm farther out than beside his feet, if there is floor both there and
+    // beside his feet; else beside his feet, from where its search goes round him.
+    private static Vector3 BesideHisFeetClearOfTheArm(
+        Level level, IReadOnlySet<(int X, int Z)>? bossCells, Vector3 gormPosition, Vector3 gormFacing)
+    {
+        var beside = BesideHisFeet(gormPosition, gormFacing, 1f);
+        var farther = beside + (Vector3.Normalize(beside - gormPosition) * ClearOfHisArm);
+        return IsFreeFor(level, bossCells, beside, EquipmentDrop.BoxRadius, gormPosition.Y)
+            && IsFreeFor(level, bossCells, farther, EquipmentDrop.BoxRadius, gormPosition.Y)
+            ? farther
+            : beside;
     }
 
     /// <summary>
@@ -114,16 +138,18 @@ public static class BossLootPlacement
     public static Vector3 FreePlace(
         Level level, IReadOnlySet<(int X, int Z)>? bossCells, Vector3 place, float halfWidth, float reach,
         Vector3 gormPosition, Vector3 gormFacing, IReadOnlyList<LyingPiece>? lying = null) =>
-        FirstFree(level, bossCells, place, halfWidth, reach, gormPosition, gormFacing, lying ?? []) ?? place;
+        FirstFree(
+            level, bossCells, place, halfWidth, reach, gormPosition,
+            gormPosition + GormCorpse.Slide(level, bossCells, gormPosition, gormFacing), gormFacing, lying ?? []) ?? place;
 
-    // The first of the candidates for place that is free, or null if none is.
+    // The first of the candidates for place that is free, or null if none is. lies: where his body comes to lie.
     private static Vector3? FirstFree(
         Level level, IReadOnlySet<(int X, int Z)>? bossCells, Vector3 place, float halfWidth, float reach,
-        Vector3 gormPosition, Vector3 gormFacing, IReadOnlyList<LyingPiece> lying)
+        Vector3 gormPosition, Vector3 lies, Vector3 gormFacing, IReadOnlyList<LyingPiece> lying)
     {
         foreach (var candidate in Candidates(level, bossCells, place, halfWidth, gormPosition))
         {
-            if (!GormCorpse.Covers(gormPosition, gormFacing, candidate, reach)
+            if (!GormCorpse.Covers(lies, gormFacing, candidate, reach)
                 && ClearOf(lying, candidate, halfWidth)
                 && IsFreeFor(level, bossCells, candidate, halfWidth, gormPosition.Y))
             {
@@ -256,7 +282,7 @@ public static class BossLootPlacement
     // True if the square of half-width halfWidth around flat reaches into a solid of the level, or lies closer than
     // ColumnClearance to one that figures walk round. The stone of a boss portal is like a wall: loot may touch it, but
     // not lie in the jamb or in the buttress (issue #627).
-    private static bool TouchesSolid(Level level, Vector2 flat, float halfWidth)
+    internal static bool TouchesSolid(Level level, Vector2 flat, float halfWidth)
     {
         foreach (var solid in level.Solids)
         {
@@ -271,7 +297,7 @@ public static class BossLootPlacement
 
     // True if every corner of the square of half-width radius around position lies on an open cell whose floor is at
     // floorHeight - a cell of the room, or in a level without a boss room (roomCells null) any cell of the level.
-    private static bool OnFloorOf(
+    internal static bool OnFloorOf(
         Level level, IReadOnlySet<(int X, int Z)>? roomCells, Vector3 position, float radius, float floorHeight)
     {
         foreach (var (dx, dz) in new[] { (-1f, -1f), (-1f, 1f), (1f, -1f), (1f, 1f) })

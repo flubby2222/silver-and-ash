@@ -395,11 +395,19 @@ public class HitStopTests
         Assert.InRange(swingAtHold, impact - (swingPerFrame * 1.5f), impact + (swingPerFrame * 1.5f));
         if (weapon == WeaponKind.SilverBlade)
         {
-            // The first held picture shows the blade forward (not drawn back as at 0.25 of the table): its grip is as far
-            // forward as at the thrust's forward point, and well ahead of the pull-back.
-            static float GripX(float progress) => Vector3.Transform(new Vector3(-0.18699f, -0.14752f, 0.13271f), BladeThrust.Pose(progress)).X;
-            Assert.True(GripX(swingAtHold) > GripX(BladeThrust.WindUpProgress) + 0.1f, "The blade is held drawn back, not forward.");
-            Assert.True(GripX(swingAtHold) > GripX(BladeThrust.ImpactProgress) - 0.02f, "The blade is held short of its forward point.");
+            // The first held picture shows the blade forward (not drawn back, as 4.6 ticks after the swing; issue #1583): its grip is as
+            // far forward as at the thrust's forward point, and well ahead of the pull-back.
+            static float GripDepth(Matrix4x4 pose) => Vector3.Transform(new Vector3(0f, 0f, -0.042f), pose).Z;
+            static float DepthAt(float progress)
+            {
+                var thrust = new BladeThrust();
+                thrust.Begin(0f);
+                thrust.Step(progress, 0f);
+                return GripDepth(thrust.Pose);
+            }
+
+            Assert.True(GripDepth(hands.Thrust) > DepthAt(4.6f * Frame / BladeThrust.Seconds) + 0.1f, "The blade is held drawn back, not forward.");
+            Assert.True(GripDepth(hands.Thrust) > DepthAt(BladeThrust.ImpactProgress) - 0.02f, "The blade is held short of its forward point.");
         }
 
         if (weapon == WeaponKind.Whip)
@@ -427,8 +435,8 @@ public class HitStopTests
         // At the whip's impact the lash is straight (no joint turned), a little before it is still rolled up.
         var turns = new Matrix4x4[WhipPose.Parts.Count];
         var before = new Matrix4x4[turns.Length];
-        WhipPose.LashTurns(WeaponPose.HoldEnd, turns);
-        WhipPose.LashTurns(WeaponPose.StrikeEnd, before);
+        WhipPose.LashTurns(WeaponPose.HoldEnd, default, turns);
+        WhipPose.LashTurns(WeaponPose.StrikeEnd, default, before);
         Assert.NotEqual(turns, before);
         for (var link = 2; link < turns.Length; link++)
         {

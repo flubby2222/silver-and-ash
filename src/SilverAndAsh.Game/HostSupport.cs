@@ -61,7 +61,7 @@ internal static class HostSupport
     // One line about a world that starts, in the technical log.
     internal static void LogRun(GameWorld world, FileLog? log) =>
         log?.Info($"New run, seed {world.Seed}: {world.Rooms.Count} rooms, {world.Doors.Count} doors, "
-            + $"{world.Ghouls.Count} ghouls, {world.Bats.Count} bats, {world.Level.Width} x {world.Level.Depth} cells.");
+            + $"{world.Ghouls.Count} ghouls, {world.Bats.Count} bats, {world.CrossbowSkeletons.Count} skeletons, {world.Level.Width} x {world.Level.Depth} cells.");
 
     // Reads the balancing file; every problem with it goes into the log as a warning.
     internal static Balance LoadBalance(string path, FileLog? log)

@@ -12,12 +12,12 @@ public sealed class GhoulPosture
     // The values: first the lift of every part (in the order of GhoulPose.Parts), then the rest.
     private const int SpreadLeftAt = 11;
     private const int SpreadRightAt = 12;
-    private const int RootLiftAt = 13;
+    internal const int RootLiftAt = 13;
     private const int RootYawAt = 14;
-    private const int TorsoYawAt = 15;
-    private const int TorsoRollAt = 16;
-    private const int HeadYawAt = 17;
-    private const int HeadRollAt = 18;
+    internal const int TorsoYawAt = 15;
+    internal const int TorsoRollAt = 16;
+    internal const int HeadYawAt = 17;
+    internal const int HeadRollAt = 18;
     private const int ForwardAt = 19;
     private const int Values = 20;
 
@@ -98,6 +98,12 @@ public sealed class GhoulPosture
 
         return new GhoulPosture(values);
     }
+
+    /// <summary>The values of the pose, to be changed and given back to <see cref="FromValues"/>.</summary>
+    internal float[] CopyValues() => [.. _values];
+
+    /// <summary>A pose of its own with these values (as <see cref="CopyValues"/> gives them).</summary>
+    internal static GhoulPosture FromValues(float[] values) => new(values);
 
     /// <summary>The turn of each part about its pivot, in the order of <see cref="GhoulPose.Parts"/>.</summary>
     public void Turns(Span<Matrix4x4> turns)

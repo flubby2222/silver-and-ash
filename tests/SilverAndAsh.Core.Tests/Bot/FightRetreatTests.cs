@@ -165,7 +165,7 @@ public class FightRetreatTests
     [Fact]
     public void UnknownWeapon_MessageListsTheValidNames() =>
         Assert.Equal(
-            "Unknown weapon 'sword'. Valid: all, axe, blade, crossbow, huntersaxe, pistol, silverblade, stakecrossbow, whip.",
+            "Unknown weapon 'sword'. Valid: all, axe, blade, crossbow, huntersaxe, pistol, rifle, silverblade, stakecrossbow, whip.",
             FightWeapons.UnknownMessage("sword"));
 
     // A gun has to be given first (hint 262): the run with a pistol repeats exactly and the pistol does damage.

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Puts a measuring point into every method of a copy of SilverAndAsh.Core (tools/belegung.py, issue #661). It reads C#
+    with the compiler that comes with the .NET SDK - no package, nothing downloaded. Not in the solution.
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <SdkCompiler>$(MSBuildToolsPath)\Roslyn\bincore</SdkCompiler>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="Microsoft.CodeAnalysis" HintPath="$(SdkCompiler)\Microsoft.CodeAnalysis.dll" />
+    <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(SdkCompiler)\Microsoft.CodeAnalysis.CSharp.dll" />
+  </ItemGroup>
+
+</Project>

@@ -50,6 +50,7 @@ public sealed partial class Player
         MeleeCooldown = new Cooldown(balance.Blade.Cooldown);
         MeleeCharge = new MeleeCharge(balance.Blade);
         _meleeBuffer = new InputBuffer(_player.AttackBufferWindow);
+        Combo = new HandCombo(this, balance.Combo);
 
         // Every run starts with the silver blade and the pistol (decision record 0008).
         _balance = balance;
@@ -61,6 +62,9 @@ public sealed partial class Player
         _dodgeTicks = SimulationClock.SecondsToTicks(_player.DodgeDuration);
         _perfectWindowTicks = SimulationClock.SecondsToTicks(_player.PerfectJumpWindow);
     }
+
+    /// <summary>The combo of this player's two hands (issue #1593): how many hits, which hand next, how much time is left.</summary>
+    public HandCombo Combo { get; }
 
     /// <summary>Position of the feet in world coordinates (metres) after the latest tick.</summary>
     public Vector3 Position { get; private set; }
@@ -324,6 +328,21 @@ public sealed partial class Player
     /// <summary>Every kill's experience is multiplied by this (1 = base; every Experience boon adds a bit, counted from the base).</summary>
     public float ExperienceMultiplier => 1f + (_boons.Experience * BoonCount(Boon.Experience));
 
+    /// <summary>
+    /// What a critical hit of this player does, as a factor on the damage (issue #1551; 1.5 = 150 %): the base value, plus
+    /// every chosen <see cref="Boon.CritDamage"/>, plus Hunter's Eye - all added up, not compounded. A value of the
+    /// attacking player (online co-op, decision record 0003).
+    /// </summary>
+    public float CritDamage =>
+        _player.CritDamage + (_boons.CritDamage * BoonCount(Boon.CritDamage)) + ItemEffects.CritDamageBonus(_items, _balance.Items);
+
+    /// <summary>
+    /// How likely a melee blow of this player, charged to <paramref name="charge"/> (0 to 1), staggers an enemy it hits: the
+    /// charge itself (issue #1086) plus every chosen <see cref="Boon.Stagger"/>, added up, at most 1 (issue #1595). It has
+    /// no say in a counter. A value of the attacking player (online co-op, decision record 0003).
+    /// </summary>
+    public float StaggerChance(float charge) => MathF.Min(1f, charge + (_boons.Stagger * BoonCount(Boon.Stagger)));
+
     /// <summary>Level ups whose bonus has not been chosen yet. While above 0, the world waits.</summary>
     public int PendingBoons => _offers.Count;
 
@@ -359,7 +378,8 @@ public sealed partial class Player
                 break;
         }
 
-        // Damage and experience work through their counts (the damage rule, AddExperience).
+        // Damage, experience, critical damage and stagger work through their counts (the damage rule, AddExperience,
+        // CritDamage, StaggerChance).
         events.Add(new BoonChosen(Id, boon));
         return true;
     }
@@ -409,12 +429,15 @@ public sealed partial class Player
 
     internal void SetLevelIsEmpty(bool empty) => LevelIsEmpty = empty;
 
+    // The player's own choice, told by the input of each tick (issue #1579, decision record 0003).
+    private bool _plainPace;
+
     /// <summary>
     /// The walking speed the player is aiming for right now: <see cref="WalkSpeed"/>, times the empty-level factor while
-    /// <see cref="LevelIsEmpty"/> (issue #978). For drawing, what the weapons' bobbing is measured against; the character
+    /// <see cref="LevelIsEmpty"/> (issue #978), unless this player's input asks for the plain pace (issue #1579). For drawing, what the weapons' bobbing is measured against; the character
     /// sheet keeps showing <see cref="WalkSpeed"/>, which does not jump back and forth.
     /// </summary>
-    public float CurrentWalkSpeed => WalkSpeed * (LevelIsEmpty ? _player.EmptyLevelSpeedFactor : 1f);
+    public float CurrentWalkSpeed => WalkSpeed * (LevelIsEmpty && !_plainPace ? _player.EmptyLevelSpeedFactor : 1f);
 
     /// <summary>True at 0 health: the player can no longer move, look around or attack.</summary>
     public bool IsDead => Health == 0;
@@ -523,6 +546,11 @@ public sealed partial class Player
             throw new ArgumentException($"{kind} is no melee weapon.", nameof(kind));
         }
 
+        if (MeleeCharge.IsCharging)
+        {
+            _events.Add(new MeleeChargeDropped(Id) { Place = EyePosition });
+        }
+
         var values = _balance.Melee(kind);
         Melee = kind;
         MeleeCooldown = wait ?? new Cooldown(values.Cooldown);
@@ -578,6 +606,17 @@ public sealed partial class Player
 
     /// <summary>True during a dash: fast, no gravity, no jumping - flat, or in the looking direction with W.</summary>
     public bool IsDashing => _dashTicksLeft > 0;
+
+    /// <summary>What a dash does to the props in its way (issue #1737): the world's part of it. Null: they only stop it.</summary>
+    internal IDashStrikes? DashStrikes { get; init; }
+
+    /// <summary>The props the present (or latest) dash has hit, by <see cref="PropPiece.Id"/>: one dash hits each only once.</summary>
+    internal HashSet<int> PropsDashedInto { get; } = [];
+
+    /// <summary>The way of the present (or latest) dash over the ground, length 1; straight up or down it is where they look.</summary>
+    internal Vector3 DashHeading => _dashDirection with { Y = 0f } is var flat && flat.LengthSquared() > 1e-6f
+        ? Vector3.Normalize(flat)
+        : View.FlatForward;
 
     // Dash and dodge timing, from the balance (see the constructor).
     private readonly int _dashTicks;
@@ -657,10 +696,11 @@ public sealed partial class Player
     internal void Tick(PlayerInput input)
     {
         PreviousPosition = Position;
+        _plainPace = input.PlainPace;   // read before the limits: it is a setting, not something a dead or pulled player loses
         input = LimitInput(input, out var pulled);
 
         _events.Clear();
-        UseInventory(input);
+        UseMenu(input);
         TickWeaponTimers();
 
         var wasGrounded = IsGrounded;
@@ -677,6 +717,9 @@ public sealed partial class Player
         TrackFallAndLanding(wasGrounded, grounded, fallSpeed, airTicksBeforeLanding);
 
         Attack(input);
+
+        // Last, so the time of the combo knows the charge and the reload of this very tick (issue #1593).
+        Combo.Tick([.. _events], _events);
     }
 
     /// <summary>
@@ -927,26 +970,63 @@ public sealed partial class Player
         const float Dt = SimulationClock.SecondsPerTick;
         var boxes = _boxes().ToList();
         (Position, Velocity) = CharacterCollision.Move(
-            _level, Position, Velocity, BodySizes.Player.Radius, Dt, CollisionHeight, bodies: _bodies().ToList(), boxes: boxes);
+            _level, Position, Velocity, BodySizes.Player.Radius, Dt, CollisionHeight, bodies: _bodies().ToList(), boxes: boxes,
+            climbs: true, standingHeight: BodySizes.Player.Height,
+            ram: IsDashing && DashStrikes is { } strikes ? (feet, velocity) => strikes.Aside(this, feet, velocity) : null);
 
         // Falling speed at the end of this tick - needed for the landing dip, because landing sets it to 0.
         var fallSpeed = -(Velocity.Y - _player.Gravity * Dt);
 
         var airTicksBeforeLanding = _ticksInAir;
         var gravity = IsDashing ? 0f : _player.Gravity;
-        (Position, Velocity, var grounded) = CharacterCollision.MoveVertically(
-            _level, Position, Velocity, BodySizes.Player.Radius, CollisionHeight, gravity, Dt, boxes);
+        (Position, Velocity, var grounded) = MoveUpOrDown(gravity, boxes);
         IsGrounded = grounded;
         _ticksInAir = grounded ? 0 : _ticksInAir + 1;
 
-        // A dash up or down ends where ceiling or floor stop it.
+        // A dash up or down ends where ceiling or floor stop it - but not at the foot of a step or on stairs (issue #1420).
         if (IsDashing && _dashDirection.Y != 0f && Velocity.Y == 0f)
         {
-            _dashTicksLeft = 1;
+            if (_dashDirection.Y < 0f && StepLiesAhead(boxes))
+            {
+                _dashDirection.Y = 0f;   // flat from here on, at the same speed over the ground
+            }
+            else
+            {
+                _dashTicksLeft = 1;
+            }
         }
+
         _ticksOnGround = grounded ? _ticksOnGround + 1 : 0;
 
         return (grounded, fallSpeed, airTicksBeforeLanding);
+    }
+
+    // Up or down as far as floor and ceiling allow. A dash that ends on a prop (or under one) hits it, and goes on as if it
+    // had never been there if that breaks it (issue #1737). Each time round one prop fewer stands, so it comes to an end.
+    private (Vector3 Position, Vector3 Velocity, bool IsGrounded) MoveUpOrDown(float gravity, IReadOnlyList<BoxBody> boxes)
+    {
+        while (true)
+        {
+            var moved = CharacterCollision.MoveVertically(
+                _level, Position, Velocity, BodySizes.Player.Radius, CollisionHeight, gravity, SimulationClock.SecondsPerTick, boxes,
+                standingHeight: BodySizes.Player.Height);
+            var stopped = IsDashing && _dashDirection.Y != 0f && moved.Velocity.Y == 0f;
+            if (!stopped || DashStrikes?.UpOrDown(this, moved.Position) != true)
+            {
+                return moved;
+            }
+        }
+    }
+
+    // Whether the dash, going on over the ground, soon meets a step it can go up. Looking two ticks ahead finds the next
+    // edge of stairs also where the dash crosses them at a slant and reaches no edge in some ticks.
+    private bool StepLiesAhead(IReadOnlyList<BoxBody> boxes)
+    {
+        const float LookAhead = 2f * SimulationClock.SecondsPerTick;
+        var ahead = Position + (Velocity * LookAhead);
+        return CharacterCollision.StepUp(
+            _level, ahead, BodySizes.Player.Radius, CollisionHeight, BodySizes.Player.StepHeight, boxes,
+            BodySizes.Player.Height).Y > ahead.Y;
     }
 
     /// <summary>
@@ -1227,6 +1307,7 @@ public sealed partial class Player
         }
 
         _dashDirection = AirDashDirection(input);
+        PropsDashedInto.Clear();
         _dashTicksLeft = _dashTicks;
         _perfectJumpQueued = false;
         _ticksSinceJumpPressedInAir = Never;

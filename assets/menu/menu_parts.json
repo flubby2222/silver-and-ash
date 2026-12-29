@@ -1,7 +1,7 @@
 {
  "image": "menu_parts.png",
  "width": 1024,
- "height": 469,
+ "height": 506,
  "designWidth": 854,
  "designHeight": 480,
  "notes": [
@@ -29,7 +29,7 @@
    359,
    300,
    495,
-   330
+   328
   ],
   "slider": [
    420,
@@ -118,24 +118,6 @@
    "layoutY": 185
   },
   {
-   "name": "cursor",
-   "x": 439,
-   "y": 395,
-   "w": 210,
-   "h": 38,
-   "layoutX": 322,
-   "layoutY": 221
-  },
-  {
-   "name": "cursor_small",
-   "x": 650,
-   "y": 395,
-   "w": 138,
-   "h": 32,
-   "layoutX": 358,
-   "layoutY": 299
-  },
-  {
    "name": "slider_empty",
    "x": 822,
    "y": 395,
@@ -197,6 +179,26 @@
    "h": 59,
    "layoutX": 167,
    "layoutY": 0
+  },
+  {
+   "name": "cursor",
+   "x": 0,
+   "y": 470,
+   "w": 212,
+   "h": 36,
+   "layoutX": 321,
+   "layoutY": 222,
+   "source": "tools/menu/menue_tafel.py"
+  },
+  {
+   "name": "cursor_small",
+   "x": 213,
+   "y": 470,
+   "w": 140,
+   "h": 28,
+   "layoutX": 357,
+   "layoutY": 300,
+   "source": "tools/menu/menue_tafel.py"
   }
  ]
 }

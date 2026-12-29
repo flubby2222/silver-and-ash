@@ -189,30 +189,50 @@ def bead(p, cx, cy, cz, r, rect, n=6):
     frustum(p, cx, cy, cz, r, cy - r * .9, 0, n, rect)
 
 
+def cross_box(p, x0, x1, top, y0, y1, rect, hz=.007, z=0.0):
+    """Quader des haengenden Kreuzes: y0/y1 sind Abstaende unter der Oberkante `top` (positiv nach unten)."""
+    p.box((x0, top - y1, z - hz), (x1, top - y0, z + hz), rect)
+
+
 def build_rosary():
+    """Rosenkranz aufrecht haengend (Issue #1588): Schlaufe oben (unten zum Medaillon spitzer als oben, wie eine haengende
+    Kette), darunter drei Perlen, Medaillon und ein Kreuz mit dem Querbalken im oberen Drittel. Vorher lag er quer."""
     p = Part("rosary", (0, 0, 0), rects_from_pixels(rosary_atlas()[0], TEX))
-    a, b, cx, cy, n = .115, .062, -.07, .07, 22                     # Schlaufe: Ellipse in der x-y-Ebene
+    a, b, n = .115, .062, 22                                        # Schlaufe: halbe Hoehe, halbe Breite, Perlen
+    tief = .016                                                      # Woelbung in z, damit er von der Seite kein Strich ist
+
+    def loop_point(k):
+        t = 2 * math.pi * k / n                                      # t = 0 unten (Medaillon), t = pi oben
+        return V(b * math.sin(t) * (1 - .18 * math.cos(t)), a - a * math.cos(t), tief * math.cos(2 * t))
+
+    pts = [loop_point(k) for k in range(n)]
+    for k in range(1, n):
+        bead(p, pts[k].x, pts[k].y, pts[k].z, .0105, "silver")
+    rings = []                                                       # Kette: geschlossener Ring durch alle Perlen
     for k in range(n):
-        t = 2 * math.pi * k / n
-        x, y = cx + a * math.cos(t), cy + b * math.sin(t)
-        if k == 0:
-            continue                                                 # dort setzt der Anhaenger an
-        bead(p, x, y, 0, .0105, "silver")
-    ex = cx + a                                                      # Anhaenger: grosse Perle, drei kleine, Medaillon, Kreuz
-    bead(p, ex, cy, 0, .0135, "bigbead")
+        along = (pts[(k + 1) % n] - pts[k - 1]).normalized()
+        side = along.cross(V(0, 0, 1)).normalized()
+        up = side.cross(along).normalized()
+        rings.append([pts[k] + side * (.0035 * math.cos(math.pi / 4 + math.pi / 2 * i))
+                      + up * (.0035 * math.sin(math.pi / 4 + math.pi / 2 * i)) for i in range(4)])
+    p.loft(rings, "cord", closed=True)
+
+    z = tief                                                         # der Anhaenger haengt am tiefsten Punkt
+    bead(p, 0, 0, z, .0135, "bigbead")
     for i in range(3):
-        bead(p, ex + .026 + i * .021, cy, 0, .009, "silver")
-    mx = ex + .026 + 2 * .021 + .027
-    p.prism([(mx + .018 * math.cos(2 * math.pi * k / 8 + .39), cy + .018 * math.sin(2 * math.pi * k / 8 + .39), -.005)
+        bead(p, 0, -.026 - i * .021, z, .009, "silver")
+    my = -.026 - 2 * .021 - .027
+    p.prism([(.018 * math.cos(2 * math.pi * k / 8 + .39), my + .018 * math.sin(2 * math.pi * k / 8 + .39), z - .005)
              for k in range(8)], (0, 0, .01), "bigbead")
-    p.box((mx - .004, cy - .004, -.0075), (mx + .004, cy + .004, .0075), "gem")
-    kx = mx + .022                                                   # Kreuz, liegend in der Ebene (Laengsbalken nach rechts)
-    p.box((kx, cy - .008, -.007), (kx + .09, cy + .008, .007), "cross")
-    p.box((kx + .052, cy - .038, -.007), (kx + .068, cy + .038, .007), "cross")      # Querbalken
-    for y0, y1 in ((cy - .042, cy - .03), (cy + .03, cy + .042)):                    # verbreiterte Enden
-        p.box((kx + .046, y0, -.007), (kx + .074, y1, .007), "cross")
-    p.box((kx + .084, cy - .018, -.007), (kx + .098, cy + .018, .007), "cross")
-    p.box((kx + .056, cy - .006, .007), (kx + .064, cy + .006, .011), "gem")
+    p.box((-.004, my - .004, z - .0075), (.004, my + .004, z + .0075), "gem")
+    p.box((-.0028, my, z - .0028), (.0028, 0, z + .0028), "cord")    # Kette von der grossen Perle ins Medaillon
+    top = my - .015                                                  # das Kreuz beginnt im Medaillon
+    cross_box(p, -.008, .008, top, 0, .098, "cross", z=z)            # Laengsbalken
+    cross_box(p, -.038, .038, top, .030, .046, "cross", z=z)         # Querbalken im oberen Drittel
+    for x0, x1 in ((-.042, -.030), (.030, .042)):                    # verbreiterte Enden
+        cross_box(p, x0, x1, top, .024, .052, "cross", z=z)
+    cross_box(p, -.014, .014, top, .086, .100, "cross", z=z)         # Fuss
+    cross_box(p, -.004, .004, top, .032, .044, "gem", hz=.011, z=z)  # Stein in der Kreuzmitte, beidseitig
     return [p]
 
 

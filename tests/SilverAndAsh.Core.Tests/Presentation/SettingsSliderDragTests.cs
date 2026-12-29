@@ -241,8 +241,8 @@ public class SettingsSliderDragTests
             Assert.Equal(i, SettingsSliderDrag.SliderAt(picture.Sliders, At(slider, 1f)));
         }
 
-        // Display and Back have no slider.
-        Assert.Null(SettingsSliderDrag.SliderAt(picture.Sliders, new Vector2(picture.Sliders[0].Left + 10f, picture.Rows[5].CentreY)));
+        // The first switch below the sliders has none (nor have Display and Back).
+        Assert.Null(SettingsSliderDrag.SliderAt(picture.Sliders, new Vector2(picture.Sliders[0].Left + 10f, picture.Rows[MenuLayout.HealthBarsRow].CentreY)));
     }
 
     private static Vector2 At(MenuSlider slider, float fraction) => new(slider.Left + (Trough * fraction), slider.CentreY);

@@ -30,6 +30,15 @@ public readonly record struct FrostCore(Vector3 From, Vector3 To, float Radius)
     // Gorm (gorm.glb): the barrel of his torso between belly and chest, narrow enough to stay inside when he bends.
     private static readonly Rod[] GormRods = [new(new(0.12f, 1.4f), new(0.12f, 2.2f), 0.3f)];
 
+    // The crossbow skeleton (issue #334): the skull, the spine behind the ribs, the hips - thin, there is little body on bones.
+    // Each is carried by its part of CrossbowSkeletonBones.
+    private static readonly (Vector3 Low, Vector3 High, float Radius, int Part)[] SkeletonRods =
+    [
+        (new(0f, 1.73f, 0.06f), new(0f, 1.80f, 0.06f), 0.05f, CrossbowSkeletonBones.Skull),
+        (new(0f, 1.18f, 0.02f), new(0f, 1.48f, 0.02f), 0.07f, CrossbowSkeletonBones.Chest),
+        (new(-0.08f, 0.99f, 0.01f), new(0.08f, 0.99f, 0.01f), 0.05f, CrossbowSkeletonBones.Hips),
+    ];
+
     /// <summary>
     /// The rod of an enemy without a table of its own: on the axis of its body from a third to two thirds of
     /// <paramref name="height"/> above <paramref name="feet"/>, a quarter of <paramref name="radius"/> thick.
@@ -42,9 +51,10 @@ public readonly record struct FrostCore(Vector3 From, Vector3 To, float Radius)
 
     /// <summary>
     /// The same with the gait of the drawing (<paramref name="gait"/>: crawling phase and weight of the ghoul as it is drawn, or null
-    /// for none): a crawling ghoul is posed as the picture poses it, so the rods lie in the body as it is shown.
+    /// for none): a crawling ghoul is posed as the picture poses it, so the rods lie in the body as it is shown. The same for a
+    /// crossbow skeleton with its parts where <paramref name="bones"/> say (null: standing as in its model file).
     /// </summary>
-    internal static IReadOnlyList<FrostCore> Of(IEnemy enemy, GhoulMotion? gait)
+    internal static IReadOnlyList<FrostCore> Of(IEnemy enemy, GhoulMotion? gait, IReadOnlyList<BonePlacement>? bones = null)
     {
         ArgumentNullException.ThrowIfNull(enemy);
         return enemy switch
@@ -52,9 +62,17 @@ public readonly record struct FrostCore(Vector3 From, Vector3 To, float Radius)
             Ghoul ghoul => Place(GhoulRods, enemy.ShownPosition, ghoul.Facing, GhoulBody.Of(ghoul, gait)),
             Bat => Place(BatRods, enemy.ShownPosition, Vector3.UnitZ),
             Gorm gorm => Place(GormRods, enemy.ShownPosition, gorm.Facing),
+            CrossbowSkeleton skeleton => PlaceOn(skeleton, bones),
             _ => [Middle(enemy.ShownPosition, enemy.Body.Height, enemy.Body.Radius)],
         };
     }
+
+    private static FrostCore[] PlaceOn(CrossbowSkeleton skeleton, IReadOnlyList<BonePlacement>? bones) =>
+    [
+        .. SkeletonRods.Select(rod => new FrostCore(
+            CrossbowSkeletonBones.OnFigure(skeleton, rod.Low, rod.Part, bones),
+            CrossbowSkeletonBones.OnFigure(skeleton, rod.High, rod.Part, bones), rod.Radius)),
+    ];
 
     private static FrostCore[] Place(Rod[] rods, Vector3 feet, Vector3 facing, GhoulBody? body = null)
     {

@@ -164,7 +164,7 @@ public class MusicOfTheRoomsTests
         var segments = plan.Segments;
         // (first bar, bars) of the file: phase 1, the percussion, the loop, the percussion, the loop.
         Assert.Equal(
-            [(1, 8), (25, 8), (3, 6), (25, 8), (3, 6)],
+            [(1, 8), (35, 8), (3, 6), (35, 8), (3, 6)],
             segments.Take(5).Select(segment => ((int)(segment.FirstFrame / (bar * Fpt)) + 1, (int)(segment.Frames / (bar * Fpt)))).ToArray());
         Assert.Equal([0L, 8L * bar, 16L * bar, 22L * bar, 30L * bar], segments.Take(5).Select(segment => segment.StartTick).ToArray());
         Assert.True(segments[^1].Loops);

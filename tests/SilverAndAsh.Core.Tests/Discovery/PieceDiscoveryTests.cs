@@ -122,7 +122,7 @@ public sealed class PieceDiscoveryTests : IDisposable
     }
 
     [Fact]
-    public void A_weapon_taken_from_the_floor_into_the_bag_counts_as_found()
+    public void A_weapon_taken_from_the_floor_in_a_swap_counts_as_found()
     {
         var world = FloorWorld(weapon: WeaponKind.Rifle);
         for (var slot = 0; slot < Player.RangedSlotCount; slot++)
@@ -137,7 +137,7 @@ public sealed class PieceDiscoveryTests : IDisposable
         world.Tick(TakeIt);
         discovery.Observe(world);
 
-        Assert.Equal(WeaponKind.Rifle, world.Player.Bag[0]);
+        Assert.Equal(WeaponKind.Rifle, world.Player.Ranged.Kind);
         Assert.True(discovery.IsDiscovered(Equipment.Of(WeaponKind.Rifle)));
         Assert.Empty(discovery.Unlocks);
     }

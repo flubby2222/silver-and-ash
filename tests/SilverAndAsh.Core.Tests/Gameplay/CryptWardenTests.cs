@@ -165,7 +165,7 @@ public class CryptWardenTests
     }
 
     [Fact]
-    public void A_killed_warden_always_leaves_silver_in_its_range_and_one_to_three_blood_vials()
+    public void A_killed_warden_always_leaves_silver_and_blood_vials_in_their_ranges()
     {
         // Issue #1304: the strong elite always drops silver and vials; the key is a chance of its own (none here).
         var noKey = Balance.Default with { Keys = Balance.Default.Keys with { CryptWardenChance = 0f } };
@@ -176,7 +176,7 @@ public class CryptWardenTests
             var world = Hall(cellsAhead: 6, balance: noKey, seed: seed);
             world.CryptWardens[0].TakeDamage(Values.MaxHealth, []);
 
-            var events = Run(world, PlayerInput.None, 3);
+            var events = Run(world, PlayerInput.None, GameWorld.WardenLootDelayTicks);
 
             var silver = Assert.Single(world.Loot, loot => loot.Kind == LootKind.Silver);
             Assert.InRange(silver.Amount, Balance.Default.Silver.CryptWardenMin, Balance.Default.Silver.CryptWardenMax);
@@ -196,6 +196,25 @@ public class CryptWardenTests
     }
 
     [Fact]
+    public void A_range_of_blood_vials_is_drawn_from_its_lower_to_its_upper_end()
+    {
+        // The game's two ends are the same number (issue #1518), so the draw over a span is checked with values of its own.
+        var span = Balance.Default with { Drops = Balance.Default.Drops with { CryptWardenVialsMin = 2, CryptWardenVialsMax = 4 } };
+        var vialCountsSeen = new HashSet<int>();
+        for (var seed = 0; seed < 200; seed++)
+        {
+            var world = Hall(cellsAhead: 6, balance: span, seed: seed);
+            world.CryptWardens[0].TakeDamage(Values.MaxHealth, []);
+
+            Run(world, PlayerInput.None, GameWorld.WardenLootDelayTicks);
+
+            vialCountsSeen.Add(world.Pickups.Count);
+        }
+
+        Assert.Equal([2, 3, 4], vialCountsSeen.Order());
+    }
+
+    [Fact]
     public void A_killed_warden_leaves_no_key_if_the_key_chance_is_zero()
     {
         var never = Balance.Default with { Keys = Balance.Default.Keys with { CryptWardenChance = 0f } };
@@ -204,7 +223,7 @@ public class CryptWardenTests
             var world = Hall(cellsAhead: 6, balance: never, seed: seed);
             world.CryptWardens[0].TakeDamage(Values.MaxHealth, []);
 
-            var events = Run(world, PlayerInput.None, 3);
+            var events = Run(world, PlayerInput.None, GameWorld.WardenLootDelayTicks);
 
             Assert.DoesNotContain(events, e => e is KeyDropped);
         }
@@ -219,7 +238,7 @@ public class CryptWardenTests
             var world = Hall(cellsAhead: 6, balance: always, seed: seed);
             world.CryptWardens[0].TakeDamage(Values.MaxHealth, []);
 
-            var events = Run(world, PlayerInput.None, 3);
+            var events = Run(world, PlayerInput.None, GameWorld.WardenLootDelayTicks);
 
             Assert.Single(events.OfType<KeyDropped>());
         }
@@ -236,7 +255,7 @@ public class CryptWardenTests
             var world = Hall(cellsAhead: 6, seed: seed);
             world.CryptWardens[0].TakeDamage(Values.MaxHealth, []);
 
-            keys += Run(world, PlayerInput.None, 3).Count(e => e is KeyDropped);
+            keys += Run(world, PlayerInput.None, GameWorld.WardenLootDelayTicks).Count(e => e is KeyDropped);
         }
 
         Assert.InRange(keys / (float)seeds, chance - 0.07f, chance + 0.07f);

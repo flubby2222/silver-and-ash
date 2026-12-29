@@ -15,6 +15,8 @@ Aufruf:
 Kein Ersatz fuer das Foto-Skript des Spiels: Licht je Ecke wie in LookSettings.cs, aber Lampen und Effekte des Levels fehlen.
 Erstellt fuer die Ueberholung des Jaegers (Issue #1411); vorher baute sich jedes Probestueck diese Szene selbst.
 """
+import os as _os, sys as _sys; _sys.path.append(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+import arbeitsordner  # noqa: E402,F401  temporary files go to tmp/t of this worktree (#1563)
 import argparse
 import math
 import os

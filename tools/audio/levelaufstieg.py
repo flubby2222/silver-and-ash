@@ -2,9 +2,9 @@
 
 Das Skript kopiert die Synthese nicht, es lädt sie aus dem Probestück
 design/proben/audio/levelaufstieg-moment-astra-1262/bauen.py (Tabelle SCORES, Tabelle DAMP, Schlüssel "jb") und schreibt
-assets/audio/levelaufstieg.wav (Aufstieg) und assets/audio/skillpunkt-erhalten.wav (Punkt). Danach vergleicht es beide
-Dateien Byte für Byte mit den abgenommenen Vorlagen jb1-levelaufstieg.wav und jb2-skillpunkt-erhalten.wav und bricht ab,
-wenn eine abweicht. Nur Standardbibliothek, kein Zufall; braucht Python 3.12.
+assets/audio/skillpunkt-erhalten.wav (Punkt). Danach vergleicht es die Datei Byte für Byte mit der abgenommenen Vorlage
+jb2-skillpunkt-erhalten.wav und bricht ab, wenn sie abweicht. Nur Standardbibliothek, kein Zufall; braucht Python 3.12.
+Den Aufstieg selbst (levelaufstieg.wav, früher jb1) macht seit Issue #1589 eine Glocke: klaenge_uebernehmen.py.
 
 Aufruf (aus dem Repository-Stamm), danach die Prüfsummen neu schreiben:
     python -B tools/audio/levelaufstieg.py
@@ -21,7 +21,6 @@ PROBE = os.path.join(STAMM, "design", "proben", "audio", "levelaufstieg-moment-a
 SCHLUESSEL = "jb"
 # Zieldatei, Vorlage, Index in SCORES[SCHLUESSEL] (0 Aufstieg, 1 Punkt), Index des Pegels in DAMP[SCHLUESSEL] (3 / 4).
 DATEIEN = [
-    ("levelaufstieg.wav", "jb1-levelaufstieg.wav", 0, 3),
     ("skillpunkt-erhalten.wav", "jb2-skillpunkt-erhalten.wav", 1, 4),
 ]
 
@@ -55,7 +54,7 @@ def main():
             print("FEHLER: Die erzeugte Datei weicht von der abgenommenen Vorlage ab.", file=sys.stderr)
             fehler += 1
     if not fehler:
-        print("Beide Dateien byte-gleich zu den Vorlagen.")
+        print("Byte-gleich zur Vorlage.")
     return 1 if fehler else 0
 
 

@@ -106,6 +106,9 @@ public class KindForTableTests
         yield return ("GormRoared", new GormRoared(1));
         yield return ("GormChargeStarted", new GormChargeStarted(1));
         yield return ("GormChargeHit", new GormChargeHit(1, 0));
+        // Issue #1584: an attack bouncing off Gorm sounds the glance off stone; a knife's ricochet already does.
+        foreach (var weapon in Enum.GetValues<WeaponKind>())
+            yield return ($"AttackDeflected {weapon}", new AttackDeflected(1, 0, weapon, Vector3.Zero, Vector3.UnitZ));
     }
 
     [Fact]
@@ -150,8 +153,8 @@ public class KindForTableTests
         KnifeStuck Club in-target => -
         KnifeRicocheted Club => -
         EquipmentTaken Club => EquipmentTaken
-        ShotFired Rifle => -
-        ShotFired Rifle consecrated => -
+        ShotFired Rifle => RifleShot
+        ShotFired Rifle consecrated => RifleShot
         ReloadStarted Rifle => ReloadStarted
         ReloadFinished Rifle => ReloadFinished
         MeleeSwung Rifle => -
@@ -161,8 +164,8 @@ public class KindForTableTests
         KnifeStuck Rifle in-target => -
         KnifeRicocheted Rifle => -
         EquipmentTaken Rifle => EquipmentTaken
-        ShotFired Blunderbuss => -
-        ShotFired Blunderbuss consecrated => -
+        ShotFired Blunderbuss => BlunderbussShot
+        ShotFired Blunderbuss consecrated => BlunderbussShot
         ReloadStarted Blunderbuss => ReloadStarted
         ReloadFinished Blunderbuss => ReloadFinished
         MeleeSwung Blunderbuss => -
@@ -314,5 +317,14 @@ public class KindForTableTests
         GormRoared => -
         GormChargeStarted => -
         GormChargeHit => -
+        AttackDeflected SilverBlade => KnifeStoneHit
+        AttackDeflected Pistol => KnifeStoneHit
+        AttackDeflected Club => KnifeStoneHit
+        AttackDeflected Rifle => KnifeStoneHit
+        AttackDeflected Blunderbuss => KnifeStoneHit
+        AttackDeflected HuntersAxe => KnifeStoneHit
+        AttackDeflected Whip => KnifeStoneHit
+        AttackDeflected StakeCrossbow => KnifeStoneHit
+        AttackDeflected ThrowingKnives => -
         """;
 }

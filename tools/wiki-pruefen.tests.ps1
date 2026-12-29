@@ -1,5 +1,6 @@
 # Tests for tools/wiki-pruefen.ps1 and its lib (issue #1173). ASCII only.
 #   powershell -File tools/wiki-pruefen.tests.ps1
+. (Join-Path $PSScriptRoot 'temp-umlenken.ps1')   # temp files go to tmp\t of this worktree (#1563)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'wiki-pruefen.lib.ps1')
 $script:failed = 0

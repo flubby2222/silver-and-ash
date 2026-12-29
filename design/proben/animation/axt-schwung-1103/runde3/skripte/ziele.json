@@ -1,0 +1,48 @@
+{
+ "hit": {
+  "mitte": [
+   428,
+   228
+  ],
+  "tol": [
+   25,
+   12
+  ],
+  "kopf": 17800,
+  "flach": 8800,
+  "haftz": -0.46,
+  "arm": 29.5,
+  "faust": 398,
+  "stulpe": 3000,
+  "winkel": 30,
+  "wtol": 3,
+  "schneide": 115,
+  "knick": 43,
+  "stufe": 6,
+  "nahmin": 0.045,
+  "vongewicht": 0.4
+ },
+ "chit": {
+  "mitte": [
+   428,
+   236
+  ],
+  "tol": [
+   25,
+   12
+  ],
+  "kopf": 17800,
+  "flach": 8800,
+  "haftz": -0.46,
+  "arm": 29.5,
+  "faust": 398,
+  "stulpe": 3000,
+  "winkel": 33,
+  "wtol": 3,
+  "schneide": 115,
+  "knick": 43,
+  "stufe": 6,
+  "nahmin": 0.045,
+  "vongewicht": 0.4
+ }
+}

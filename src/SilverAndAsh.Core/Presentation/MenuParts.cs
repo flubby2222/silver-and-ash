@@ -185,8 +185,11 @@ public sealed class MenuParts
     public IReadOnlyList<MenuPiece> Panel(MenuRect panel) =>
         Stretched(this["panel"], PanelShape, panel, PanelSlice, PanelSlice);
 
-    /// <summary>The three pieces of a cursor whose outline is <paramref name="cursor"/>; the small one for short words.</summary>
-    public IReadOnlyList<MenuPiece> Cursor(MenuRect cursor, bool small = false) => small
+    /// <summary>
+    /// The three pieces of a cursor whose outline is <paramref name="cursor"/>; the small one for short words and for
+    /// rows too low for the large one (issue #1631: the large one squeezed loses its hard pixels).
+    /// </summary>
+    public IReadOnlyList<MenuPiece> Cursor(MenuRect cursor, bool small = false) => small || cursor.Height < CursorShape.Height * 0.9f
         ? Stretched(this["cursor_small"], CursorSmallShape, cursor, CursorSmallSlice, 0)
         : Stretched(this["cursor"], CursorShape, cursor, CursorSlice, 0);
 

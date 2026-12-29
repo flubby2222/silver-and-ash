@@ -24,11 +24,11 @@ internal sealed class MenuController
     private readonly string settingsPath;
     private readonly FileLog? log;
     private readonly SettingsSliderDrag settingsDrag = new();
+    private readonly VolumeLog volumeLog;
 
     // Set by UseSound once the sound device is open (after photo and bench mode, which never open one).
     private SoundPlayer? sounds;
     private SoundCues? menuCues;
-    private SoundPackSwitch? soundPacks;
     private bool settingsUnsaved;
 
     public MenuController(RunSession session, RaylibInput input, GameSettings settings, string settingsPath, FileLog? log, bool startOnTitle)
@@ -37,6 +37,7 @@ internal sealed class MenuController
         this.input = input;
         this.settingsPath = settingsPath;
         this.log = log;
+        volumeLog = new VolumeLog(log);
         Settings = settings;
 
         // Title screen first (unless the start skips it); during a run Esc opens the menu (the world stands still - alone).
@@ -76,12 +77,12 @@ internal sealed class MenuController
     /// The sound device is open: the menu clicks sound, and the volumes of the settings count from now on. The menu click
     /// (issue #291) has its own choice of variants, so the run's sounds do not depend on the menus.
     /// </summary>
-    public void UseSound(SoundPlayer player, SoundPackSwitch packs)
+    public void UseSound(SoundPlayer player)
     {
         sounds = player;
-        soundPacks = packs;
         menuCues = new SoundCues(0);
         sounds.SetVolumes(Settings.MasterVolume, Settings.EffectsVolume, Settings.AmbienceVolume);
+        volumeLog.Write(Settings);
     }
 
     /// <summary>Alt + Enter: window or borderless full screen (issue #350). The settings follow, so the menu shows it and the next start opens the same way (issue #349).</summary>
@@ -211,7 +212,7 @@ internal sealed class MenuController
     {
         if (menu.Clicked)
         {
-            sounds!.Play(menuCues!.For(SoundKind.MenuClick, soundPacks!.Current));
+            sounds!.Play(menuCues!.For(SoundKind.MenuClick, SoundPack.Default));
         }
     }
 
@@ -241,6 +242,7 @@ internal sealed class MenuController
         }
 
         settingsUnsaved = false;
+        volumeLog.Write(Settings);
         if (!SettingsFile.Save(Settings, settingsPath))
         {
             log?.Warning($"Could not save the settings to '{settingsPath}'.");

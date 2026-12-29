@@ -6,6 +6,7 @@
 #                                                                            # Exit 0 = every check is covered.
 # Keep this file ASCII-only.
 param([switch]$Gegenprobe)
+. (Join-Path $PSScriptRoot 'temp-umlenken.ps1')   # temp files go to tmp\t of this worktree (#1563)
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)

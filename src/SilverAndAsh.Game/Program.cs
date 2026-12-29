@@ -292,7 +292,7 @@ static void RunGame(
         return;
     }
 
-    // Sound, the sound packs and the ticks of the frame - only here, after photo and bench mode.
+    // Sound and the ticks of the frame - only here, after photo and bench mode.
     start.OpenSound();
 
     // The loop of the run (issue #1160, step 9): until the window is closed or "Quit" is chosen.

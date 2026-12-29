@@ -46,6 +46,41 @@ public partial class GhoulDeathWayTests
         Assert.True(untouched > StrongPropMost, "Without the way out it would lie in a prop - otherwise this test shows nothing.");
     }
 
+    // The same with the props a level really has (issue #1007), round ones and boxes, each close beside the ghoul. Not for
+    // the stronger ghoul: its points are further apart, and a thing as small as the bucket can stand between them.
+    [Fact]
+    public void Beside_every_prop_of_the_library_a_ghoul_lies_outside_of_it()
+    {
+        var body = DyingGhoul.Of(strong: false);
+        Assert.All(PropLibrary.Kinds, kind =>
+        {
+            // Without its outermost centimetres: what lies in there lies too deep.
+            const float Most = PropMost / 1000f;
+            var core = kind.Body with { HalfSize = kind.Body.HalfSize - new Vector2(Most), Height = kind.Body.Height - Most };
+            var x = Middle + kind.Body.HalfSize.X + 0.35f;
+            var level = Hall(Stone.Wall).WithProps([new Prop(kind, x, Middle)]);
+            var inside = new Prop(kind with { Body = core }, x, Middle);
+            bool LiesIn(Matrix4x4[] toWorld) =>
+                toWorld.Where((frame, part) => body.Corners[part].Any(corner => inside.Contains(Vector3.Transform(corner, frame)))).Any();
+
+            var untouched = 0;
+            foreach (var style in Enum.GetValues<GhoulDeathStyle>())
+            {
+                var play = new GhoulDeathPlay(DyingGhoul.Table, style, false, body.Pose(DyingGhoul.MainPoses[0].Motion));
+                foreach (var turn in Turns)
+                {
+                    var place = Matrix4x4.CreateRotationY(turn * MathF.PI / 180f) * Matrix4x4.CreateTranslation(Middle, 0f, Middle);
+                    var way = new GhoulDeathWay(level, play, place, BeginsWith(play, place));
+
+                    Assert.False(LiesIn(End(play, place * Matrix4x4.CreateTranslation(way.At(GhoulDeathTable.Samples)))), $"{style}, turned by {turn}");
+                    untouched += LiesIn(End(play, place)) ? 1 : 0;
+                }
+            }
+
+            Assert.True(untouched > 0, "Without the way out it would lie in the prop - otherwise this test shows nothing.");
+        });
+    }
+
     // The search for a place runs in the tick the ghoul dies: however many solids are near, it asks them only so often.
     [Theory]
     [MemberData(nameof(Deaths))]

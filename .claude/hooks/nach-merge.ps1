@@ -2,11 +2,13 @@
 # After every merge the lead session runs tools/pr-nachziehen.ps1 (CLAUDE.md).
 # This hook reacts to that call and tells the lead session to hand out the
 # next issue, within the limits from CLAUDE.md. It never blocks anything.
+# Silent in subagents (agent_id): they hand out no issues (#1642).
 # Keep this file ASCII-only.
 
 [Console]::InputEncoding = New-Object System.Text.UTF8Encoding $false
 $data = [Console]::In.ReadToEnd() | ConvertFrom-Json
 
+if ($data.agent_id -or $data.agent_type) { exit 0 }
 $command = [string]$data.tool_input.command
 if ($command -notmatch 'pr-nachziehen\.ps1') { exit 0 }
 

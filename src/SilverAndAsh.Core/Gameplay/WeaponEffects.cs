@@ -6,7 +6,7 @@ namespace SilverAndAsh.Core.Gameplay;
 /// <summary>
 /// Weapons with a status effect (issue #505, skills draft section 5): which found weapon carries which effect, and
 /// whether a hit sets it off. It belongs to the world, like the loot pool: every weapon lies in a run only once, so its
-/// effect is rolled once, when it is first found, and stays with it - also when a player drops it and takes it again.
+/// effect is rolled once, when it is first found, and stays with it - also when a player swaps it away and takes it again.
 /// <para>
 /// A share of found weapons (<see cref="StatusEffectsBalance.WeaponShare"/>, the same for every tier) carries one effect
 /// from <see cref="Choosable"/>, all equally likely. The weapons a run starts with never carry one. A hit sets the
@@ -109,6 +109,14 @@ public sealed class WeaponEffects
     }
 
     /// <summary>
+    /// The chance that one hit (one pellet) of weapon <paramref name="kind"/> sets off its effect, 0 for a weapon
+    /// without one. <see cref="RollHit"/> rolls against this very number and the card shows it (issue #1580): whatever
+    /// changes the chance one day changes it here.
+    /// </summary>
+    public float HitChance(WeaponKind kind) =>
+        Of(kind) is null ? 0f : _values.WeaponHitChance.Of(Weapons.Info(kind).Tier);
+
+    /// <summary>
     /// The effect that one hit of weapon <paramref name="kind"/> sets off, or null: a weapon without an effect never
     /// rolls; one with an effect rolls once with the chance of its tier. Called once for every hit (issue #887: for
     /// every pellet of a blunderbuss shot that hits).
@@ -120,7 +128,7 @@ public sealed class WeaponEffects
             return null;
         }
 
-        return _hitRandom.NextDouble() < _values.WeaponHitChance.Of(Weapons.Info(kind).Tier) ? effect : null;
+        return _hitRandom.NextDouble() < HitChance(kind) ? effect : null;
     }
 
     /// <summary>True if <paramref name="kind"/> acts on the player who hit instead of on the enemy (Leech, issue #510).</summary>

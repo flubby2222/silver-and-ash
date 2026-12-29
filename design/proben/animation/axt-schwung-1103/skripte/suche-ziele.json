@@ -1,0 +1,4 @@
+{"cock": {"mitte":[245,135],"winkel":-22,"flaeche":24000,"rand":14,"flach":6600},
+ "wind": {"mitte":[170,135],"winkel":-42,"flaeche":27000,"rand":12,"flach":7200},
+ "hit":  {"mitte":[402,240],"winkel":40,"flaeche":20000,"flach":6500,"luft":30},
+ "chit": {"mitte":[398,262],"winkel":52,"flaeche":22000,"flach":6800,"luft":30}}

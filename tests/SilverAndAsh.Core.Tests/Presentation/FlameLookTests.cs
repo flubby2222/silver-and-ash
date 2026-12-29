@@ -17,7 +17,7 @@ public class FlameLookTests
 {
     private static readonly CleansingFlameBalance Values = Balance.Default.StatusEffects.CleansingFlame;
 
-    public static TheoryData<string> Kinds => ["ghoul", "bat", "gorm"];
+    public static TheoryData<string> Kinds => ["ghoul", "bat", "gorm", "skeleton"];
 
     private static (GameWorld World, IEnemy Enemy) Burning(string kind)
     {
@@ -32,6 +32,10 @@ public class FlameLookTests
             case "bat":
                 world = new GameWorld(LevelParser.Parse("P\n.\n.\nB"));
                 enemy = world.Bats[0];
+                break;
+            case "skeleton":
+                world = new GameWorld(LevelParser.Parse("P\n.\n.\n.\n.").WithEnemies([], [], skeletonCells: [(0, 4)]));
+                enemy = world.CrossbowSkeletons[0];
                 break;
             default:
                 world = GormHallWorld();

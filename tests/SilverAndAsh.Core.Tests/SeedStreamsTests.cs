@@ -85,6 +85,23 @@ public class SeedStreamsTests
         Assert.DoesNotContain(SeedStreams.Of(SeedStream.DeathLooks, 42), before.Values);
     }
 
+    // Worked out by hand from the run seed 42 (issue #1443): the props of a seed and the silver in them stay where they are.
+    [Theory]
+    [InlineData(SeedStream.PropPlace, 990855897)]
+    [InlineData(SeedStream.PropSilver, 1511958793)]
+    public void The_streams_of_the_props_stay_as_they_are(SeedStream stream, int expected)
+    {
+        Assert.Equal(expected, SeedStreams.Of(stream, 42));
+    }
+
+    [Fact]
+    public void Every_run_seed_gives_every_stream_a_seed_of_its_own()
+    {
+        // Neighbouring seeds above all: if they shared a stream, two runs would roll the same props, enemies or loot.
+        Assert.All(AllStreams, stream =>
+            Assert.Equal(1000, Enumerable.Range(0, 1000).Select(seed => SeedStreams.Of(stream, seed)).Distinct().Count()));
+    }
+
     [Fact]
     public void An_unknown_stream_is_refused()
     {

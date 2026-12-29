@@ -67,6 +67,69 @@ internal static class GhoulDeathPlace
         return Nearest(level, near, feet, points, ref asks) ?? LeastInStone(level, near, feet, points, pushed, ref asks);
     }
 
+    /// <summary>
+    /// The same as <see cref="Clear(Level, Vector3, IReadOnlyList{Vector3}, Vector2)"/> for all points of
+    /// <paramref name="runs"/> (issue #1633), but the points are only worked out where a solid is at their run's box.
+    /// </summary>
+    public static Vector2 Clear(Level level, Vector3 feet, PointRuns runs, Vector2 pushed)
+    {
+        var (min, max) = (feet, feet);
+        for (var group = 0; group < runs.Count; group++)
+        {
+            var box = runs.Box(group);
+            (min, max) = (Vector3.Min(min, box.Min), Vector3.Max(max, box.Max));
+        }
+
+        var middle = new Vector2(min.X + max.X, min.Z + max.Z) / 2f;
+        var half = MathF.Max(max.X - min.X, max.Z - min.Z) / 2f;
+        var reach = half + (MathF.Max(MathF.Abs(pushed.X), MathF.Abs(pushed.Y)) / 2f);
+        var others = Others(level, middle + (pushed / 2f), reach);
+        var asks = MostAsks;
+        if (others.Length == 0 || (!AnyIn(others, runs, pushed) && LeadsFree(level, others, feet, pushed, ref asks)))
+        {
+            return pushed;
+        }
+
+        return Clear(level, feet, runs.All(), pushed);
+    }
+
+    private static ILevelSolid[] Others(Level level, Vector2 middle, float half) =>
+        [.. WithinReach(level, middle, half).Where(solid => solid is not (Column or StairsBody))];
+
+    // True if one of the points lies in one of the solids when all are moved by way.
+    private static bool AnyIn(ILevelSolid[] solids, PointRuns runs, Vector2 way)
+    {
+        var move = new Vector3(way.X, 0f, way.Y);
+        for (var group = 0; group < runs.Count; group++)
+        {
+            if (!solids.Any(solid => Reaches(solid, runs.Box(group), way)))
+            {
+                continue;
+            }
+
+            for (var run = 0; run < runs.RunsIn(group); run++)
+            {
+                var box = runs.Box(group, run);
+                foreach (var solid in solids)
+                {
+                    if (Reaches(solid, box, way) && Array.Exists(runs.Points(group, run), point => solid.Contains(point + move)))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool Reaches(ILevelSolid solid, (Vector3 Min, Vector3 Max) box, Vector2 way)
+    {
+        var (min, max) = box;
+        var middle = new Vector2(min.X + max.X, min.Z + max.Z) / 2f;
+        return solid.Covers(middle + way, MathF.Max(max.X - min.X, max.Z - min.Z) / 2f, 0.01f);
+    }
+
     // The places tried, the nearest first, on every ring or on every so manyth one.
     private static IEnumerable<Vector2> Places(int every)
     {

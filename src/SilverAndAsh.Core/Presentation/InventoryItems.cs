@@ -38,6 +38,18 @@ public static class InventoryItems
     }
 
     /// <summary>
+    /// <paramref name="rows"/> repeated until there are <paramref name="count"/> of them - for photos of a list longer than
+    /// the kinds the game has today (issue #1632).
+    /// </summary>
+    public static IReadOnlyList<InventoryItemRow> Filled(IReadOnlyList<InventoryItemRow> rows, int count)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        return rows.Count == 0 || count <= rows.Count
+            ? rows
+            : [.. rows, .. Enumerable.Range(rows.Count, count - rows.Count).Select(i => rows[i % rows.Count])];
+    }
+
+    /// <summary>
     /// The first line in view of a list of <paramref name="total"/> lines with room for <paramref name="capacity"/>, when
     /// <paramref name="first"/> is asked for: never before the first line, and never so far that room stays empty.
     /// </summary>

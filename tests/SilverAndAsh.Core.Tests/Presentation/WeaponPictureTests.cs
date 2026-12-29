@@ -17,7 +17,7 @@ public class WeaponPictureTests
 
     private static IEnumerable<int> EveryTick => Enumerable.Range(0, Ticks);
 
-    private static IEnumerable<int> EveryPlace => Enumerable.Range(0, WeaponPicture.InventoryPlaces);
+    private static IEnumerable<int> EveryPlace => Enumerable.Range(0, WeaponPicture.HudPlaces);
 
     public static TheoryData<WeaponKind> WithModel => [.. WeaponPicture.WithModel];
 
@@ -171,7 +171,7 @@ public class WeaponPictureTests
             }
         }
 
-        Assert.Equal(WeaponPicture.InventoryPlaces, EveryPlace.Select(WeaponPicture.PhaseId).Distinct().Count());
+        Assert.Equal(WeaponPicture.HudPlaces, EveryPlace.Select(WeaponPicture.PhaseId).Distinct().Count());
     }
 
     [Fact]
@@ -266,7 +266,7 @@ public class WeaponPictureTests
     {
         Assert.Equal(WeaponPicture.HalfWidth * WeaponPicture.Height / WeaponPicture.Width, WeaponPicture.HalfHeight);
         Assert.Equal(4, WeaponPicture.HudPlaces);
-        Assert.Equal(WeaponPicture.HudPlaces + Player.InventorySlotCount, WeaponPicture.InventoryPlaces);
+        Assert.Equal(1 + Player.RangedSlotCount, WeaponPicture.HudPlaces);   // every place a weapon can be in
         Assert.InRange(WeaponPicture.CoveredToSet, 1, WeaponPicture.FineSteps * WeaponPicture.FineSteps);
     }
 

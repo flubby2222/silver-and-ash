@@ -67,7 +67,12 @@ public class BalanceTests
     [Fact]
     public void Bats_spit_at_the_rhythm_of_the_world()
     {
-        var quick = Balance.Default with { Bat = Balance.Default.Bat with { SpitInterval = 1f } };
+        // The bat is out of the player's sight; it is not to hold back for that here (issue #1403).
+        var quick = Balance.Default with
+        {
+            Bat = Balance.Default.Bat with { SpitInterval = 1f },
+            AttackTurns = Balance.Default.AttackTurns with { BehindDelay = 0f },
+        };
         var world = new GameWorld(LevelParser.Parse("P...B"), balance: quick);
 
         var firstSpit = -1;
@@ -121,11 +126,12 @@ public class BalanceTests
     }
 
     [Fact]
-    public void Headshots_use_the_multiplier_of_the_world()
+    public void Headshots_use_the_crit_damage_of_the_world()
     {
+        // Issue #1551: the weapons have no head factor of their own any more - a head hit does the player's crit damage.
         var world = new GameWorld(LevelParser.Parse("P"), balance: Balance.Default with
         {
-            Pistol = Balance.Default.Pistol with { HeadshotMultiplier = 5f },
+            Player = Balance.Default.Player with { CritDamage = 5f },
         });
 
         Assert.Equal(50, world.DamageRules.Calculate(new Hit(Weapon.Pistol, HitZone.Head, 10)).Amount);

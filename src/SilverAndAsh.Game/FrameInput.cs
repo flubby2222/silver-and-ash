@@ -10,7 +10,7 @@ namespace SilverAndAsh.Game;
 
 /// <summary>
 /// The input of the game loop (issue #1160, step 6): what Esc closes first, the mouse capture, the bonus window, the
-/// menu keys, the destination choice and the inventory click - and what of it waits for the next tick. A key pressed in a
+/// menu keys and the destination choice - and what of it waits for the next tick. A key pressed in a
 /// frame without a tick must not get lost, so every choice is kept here until a tick has taken it. Presentation only: the
 /// rules (what a boon, a menu key or a destination does) stay in Core, which takes the choices as input of the tick.
 /// The loop calls <see cref="HandleEscape"/>, then <see cref="Collect"/> once per frame, and <see cref="TickInput"/> once per tick.
@@ -25,14 +25,14 @@ internal sealed class FrameInput
     private float boonOpenSeconds;
     private Boon? chosenBoon;
 
-    // The chosen destination of the teleporters waits for the next tick, like a chosen bonus.
+    // The chosen destination of the teleporters waits for the next tick, like a chosen bonus - from the window at a
+    // teleporter and from the map page (issue #980).
     private int? travelTo;
+    private int? travelFromMapTo;
 
-    // The menu with the map page (Tab) and the equipment page (G): Core keeps which page is open; the key and a click wait
-    // for the next tick, like a chosen bonus.
+    // The menu with the map page (Tab) and the equipment page (G): Core keeps which page is open; the key waits for the
+    // next tick, like a chosen bonus.
     private MenuKey? menuKey;
-    private float inventoryOpenSeconds;
-    private InventoryClick? inventoryClick;
 
     // F pressed in a frame without a tick must not get lost: it waits for the next tick, like a chosen bonus.
     // So do 1 / 2 / 3 and the mouse wheel (switching the ranged weapon).
@@ -50,8 +50,8 @@ internal sealed class FrameInput
         this.menus = menus;
     }
 
-    /// <summary>The first line in view of the item list on the equipment page (issue #976); back to the top once it closes.</summary>
-    public int InventoryScroll { get; private set; }
+    /// <summary>The first row of item niches in view on the equipment page (issue #1632); back to the top once it closes.</summary>
+    public int ItemRow { get; private set; }
 
     /// <summary>The window to choose a level-up bonus is open (X).</summary>
     public bool BoonOpen { get; private set; }
@@ -109,7 +109,7 @@ internal sealed class FrameInput
 
     /// <summary>
     /// Reads this frame's input (after the menus have been updated): the mouse capture, looking around, and the windows -
-    /// bonus choice, map and equipment page, destination choice, inventory click. What waits for a tick is kept.
+    /// bonus choice, map and equipment page, destination choice. What waits for a tick is kept.
     /// </summary>
     public void Collect(bool escClosedOverlay)
     {
@@ -140,16 +140,12 @@ internal sealed class FrameInput
         UpdateBoonWindow(escClosedOverlay);
         UpdatePlayerMenu(escClosedOverlay, playerMenuOpen);
         UpdateTravelWindow(escClosedOverlay);
+        UpdateMapTravel(escClosedOverlay);
 
-        inventoryOpenSeconds = inventoryOpen ? inventoryOpenSeconds + Raylib.GetFrameTime() : 0f;
+        ItemRow = inventoryOpen ? ItemRow : 0;
         if (inventoryOpen && !Frozen)
         {
-            inventoryClick ??= InventoryWindow.Pick(inventoryOpenSeconds);
-            InventoryScroll = InventoryWindow.Scroll(session.GameWorld, session.Player, InventoryScroll);
-        }
-        else if (!inventoryOpen)
-        {
-            InventoryScroll = 0;
+            ItemRow = InventoryWindow.Turn(session.Player, ItemRow);
         }
     }
 
@@ -163,12 +159,13 @@ internal sealed class FrameInput
         {
             ChooseBoon = chosenBoon, Interact = interactPressed, Paused = Frozen,
             SelectSlot = slotChosen, CycleSlot = Math.Sign(wheelSteps),
-            PressMenu = menuKey, InventoryClick = inventoryClick, TeleportTo = travelTo,
+            PressMenu = menuKey, TeleportTo = travelTo, TravelFromMapTo = travelFromMapTo,
         };
+        tickInput = menus.Settings.Applied(tickInput);   // the player's setting goes in as input (issue #1579)
         chosenBoon = null;
         travelTo = null;
+        travelFromMapTo = null;
         menuKey = null;
-        inventoryClick = null;
         interactPressed = false;
         slotChosen = null;
         wheelSteps = 0;
@@ -197,8 +194,7 @@ internal sealed class FrameInput
 
     // The menu (issue #348): Tab opens the map page, G the equipment page (the inventory of decision record 0008);
     // the same key closes, the other turns the page - not while the bonus choice is open. Only the player closes it,
-    // neither moving nor a hit (issue #346). Not Tab with Alt held: Alt+Tab leaves the window. A click is picked
-    // only once the equipment page has been open for a moment.
+    // neither moving nor a hit (issue #346). Not Tab with Alt held: Alt+Tab leaves the window.
     private void UpdatePlayerMenu(bool escClosedOverlay, bool playerMenuOpen)
     {
         if (!Frozen && !BoonOpen && !TravelWindow.IsOpen && !escClosedOverlay)
@@ -234,6 +230,23 @@ internal sealed class FrameInput
         {
             // Under another window, the menu or the end screen it closes - so it never stays over a new run.
             TravelWindow.Close();
+        }
+    }
+
+    // Travel from the map page (issue #980): while it is shown and nothing lies over it.
+    private void UpdateMapTravel(bool escClosedOverlay)
+    {
+        if (Frozen || BoonOpen || escClosedOverlay || session.Player.Menu.Page != PlayerMenuPage.Map)
+        {
+            TravelWindow.Map.Close();
+            return;
+        }
+
+        var chosen = TravelWindow.Map.Update(session.GameWorld, session.Player, Raylib.GetFrameTime(), out var closeAsked);
+        travelFromMapTo ??= chosen;
+        if (closeAsked)
+        {
+            menuKey ??= MenuKey.Close;
         }
     }
 }

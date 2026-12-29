@@ -44,6 +44,8 @@ Aufruf:
   python ps1_klang.py ein.wav aus.wav [--rate 22050] [--hall Room] [--hall-pegel 0.25]
 Als Modul: process(kanaele, rate=22050, hall=None, hall_pegel=0.25)
 """
+import os as _os, sys as _sys; _sys.path.append(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+import arbeitsordner  # noqa: E402,F401  temporary files go to tmp/t of this worktree (#1563)
 import argparse
 import math
 import struct

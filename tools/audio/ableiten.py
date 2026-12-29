@@ -8,6 +8,8 @@
   8 Lautheit          finish aus synth.py (Spitze je Kategorie)
   9 PS1               to_ps1 (Hoehenausgleich + ps1_klang, Einstellung je Kategorie)
 """
+import os as _os, sys as _sys; _sys.path.append(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+import arbeitsordner  # noqa: E402,F401  temporary files go to tmp/t of this worktree (#1563)
 import subprocess
 import sys
 import tempfile

@@ -7,6 +7,8 @@ per Dithering mit 15-Bit-Farbe. Wird von den Probestueck-Skripten importiert; se
 Koordinaten: Punkte in Spiel-Achsen (x seitlich, y oben, z vorn, Meter). G() rechnet in Blender-Achsen um.
 """
 
+import os as _os, sys as _sys; _sys.path.append(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+import arbeitsordner  # noqa: E402,F401  temporary files go to tmp/t of this worktree (#1563)
 import math
 import os
 
@@ -477,7 +479,7 @@ def aim(cam, location, target):
     cam.rotation_euler = (target - location).to_track_quat("-Z", "Y").to_euler()
 
 
-TMP = os.path.join(os.environ.get("TEMP", "."), "psx_passes")
+TMP = arbeitsordner.neu("psx_passes_")
 
 
 def render_passes(tag, visible=None):

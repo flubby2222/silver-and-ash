@@ -97,10 +97,9 @@ public static class GiveOptions
     /// <summary>
     /// Gives every player of <paramref name="world"/> the pieces in <paramref name="give"/>, in their order, and returns
     /// the world. It goes through the world (<see cref="GameWorld.Give"/>, issue #483), so each piece arrives as if taken
-    /// from the floor with F: an item among the items, a ranged weapon into the first free place or into the bag when all
-    /// are taken. A melee weapon then goes from the bag into the hand as a left click in the inventory takes it there
-    /// (<see cref="GameWorld.Wield"/>) - the one before goes into the bag. A weapon without room stays away, as on the
-    /// floor.
+    /// from the floor with F: an item among the items, a ranged weapon into the first free ranged place. Without one - and
+    /// a melee weapon always - it swaps with the one in the hand, which then lies at the player's feet, as on the floor
+    /// (issue #1576).
     /// </summary>
     public static GameWorld GiveTo(GameWorld world, IReadOnlyList<Equipment> give, IReadOnlyDictionary<WeaponKind, StatusKind>? effects = null)
     {
@@ -110,7 +109,7 @@ public static class GiveOptions
         {
             foreach (var player in world.Players)
             {
-                GivePiece(world, player, piece);
+                world.Give(player, piece);
             }
 
             if (piece.Weapon is { } weapon && effects is not null && effects.TryGetValue(weapon, out var effect))
@@ -120,14 +119,6 @@ public static class GiveOptions
         }
 
         return world;
-    }
-
-    private static void GivePiece(GameWorld world, Player player, Equipment piece)
-    {
-        if (world.Give(player, piece) && piece.Weapon is { } weapon && Weapons.Info(weapon).Hand == WeaponHand.Melee)
-        {
-            world.Wield(player, weapon);
-        }
     }
 
     private static FrozenSet<WeaponKind> CarriersOfAWorld()

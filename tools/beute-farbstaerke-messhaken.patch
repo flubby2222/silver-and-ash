@@ -1,8 +1,19 @@
 diff --git a/src/SilverAndAsh.Core/Photos/LootShimmerScenes.cs b/src/SilverAndAsh.Core/Photos/LootShimmerScenes.cs
-index b233076f..634a9db6 100644
+index b1378027..fca30b01 100644
 --- a/src/SilverAndAsh.Core/Photos/LootShimmerScenes.cs
 +++ b/src/SilverAndAsh.Core/Photos/LootShimmerScenes.cs
-@@ -76,6 +76,8 @@ internal static class LootShimmerScenes
+@@ -63,6 +63,10 @@ internal static class LootShimmerScenes
+         new("loot-items-3m", "All eight items lying as their own model, two rows of four, the front row 3 m away: boots, flask, rosary and holster in front, shield, eye, leech and heart behind - Common, Rare, Epic, Vampiric and Legendary mixed, each in the colour of its tier with its glow on the floor and its sparks (issue #1349).",
+             studio => new PhotoSetup(Hall(studio, 3f, 0.3f, [], AllItemsInTwoRows(), (_, _) => null)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
+         .. ItemOfEachTier.Select(Prompt),
++        // Messhaken (tools/beute-farbstaerke-messhaken.patch): five times the same shield, SA_STUFEN=1 colours them
++        // Common to Vampiric from left to right.
++        new("loot-stufen-3m", "Messung: fuenfmal derselbe Schild, 3 m.",
++            studio => new PhotoSetup(Hall(studio, 3f, 0.3f, [], Row(Enumerable.Repeat(ItemKind.BladeParry, 5).ToList(), 0.9f), (_, _) => null)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
+     ];
+ 
+     /// <summary>
+@@ -84,6 +88,8 @@ internal static class LootShimmerScenes
      /// <summary>The clips: the row of every tier with equipment for two turns of a piece, from 3 m and from 8 m.</summary>
      public static MotionScene[] Clips() =>
      [
@@ -12,10 +23,10 @@ index b233076f..634a9db6 100644
              studio => new PhotoSetup(TierRow(studio, 3f, NearClipLook)) { Ticks = Settled + ClipTicks }, FrameEvery: 3),
          new("loot-shimmer-far", "The same loot 8 m away for one full turn (issue #825).",
 diff --git a/src/SilverAndAsh.Game/Rendering/PickupView.cs b/src/SilverAndAsh.Game/Rendering/PickupView.cs
-index e99e8db7..ed5c3682 100644
+index c291e86c..49922576 100644
 --- a/src/SilverAndAsh.Game/Rendering/PickupView.cs
 +++ b/src/SilverAndAsh.Game/Rendering/PickupView.cs
-@@ -124,13 +124,22 @@ internal sealed class PickupView
+@@ -124,14 +124,26 @@ internal sealed class PickupView
          }
  
          var seconds = (ticks + alpha) * (double)SimulationClock.SecondsPerTick;
@@ -25,6 +36,7 @@ index e99e8db7..ed5c3682 100644
 +            return;
 +        }
 +
++        Mess.Drops = drops;
 +        if (Mess.Mode != "aus")
 +        {
 +            DrawFloorGlows(drops, level, seconds, shader);
@@ -36,51 +48,54 @@ index e99e8db7..ed5c3682 100644
              var flash = LootShimmer.FlashLevel(seconds, drop.Id);
              var bob = new Vector3(0f, LootShimmer.BobOf(seconds, drop.Id), 0f);
 -            var tier = TierColours.Of(drop.Piece.Tier, (float)seconds);
-+            var tier = TierColours.Of(Mess.Tier ?? drop.Piece.Tier, (float)seconds);
++            Mess.Current = Mess.TierOf(drop);
++            var tier = TierColours.Of(Mess.Current ?? drop.Piece.Tier, (float)seconds);
              DrawLyingPiece(drop.Piece, bottom + bob, LootShimmer.TurnOf(seconds, drop.Id), 1f, flash, tier, shader, models);
++            Mess.Current = null;
          }
  
-@@ -139,8 +148,8 @@ internal sealed class PickupView
+         // The sparks shine by themselves, all in one go.
+@@ -139,8 +151,8 @@ internal sealed class PickupView
          foreach (var drop in drops.Where(drop => !drop.IsRevealing))
          {
              var bottom = Vector3.Lerp(drop.PreviousPosition, drop.Position, alpha);
 -            var tier = TierColours.Of(drop.Piece.Tier, (float)seconds);
 -            foreach (var spark in LootShimmer.Sparks(seconds, drop.Id))
-+            var tier = TierColours.Of(Mess.Tier ?? drop.Piece.Tier, (float)seconds);
++            var tier = TierColours.Of(Mess.TierOf(drop) ?? drop.Piece.Tier, (float)seconds);
 +            foreach (var spark in Mess.Mode != string.Empty ? [] : LootShimmer.Sparks(seconds, drop.Id))
              {
                  ShadedBox.DrawGlowing(Matrix4x4.CreateTranslation(bottom + spark.Offset), new Vector3(spark.Edge), tier);
              }
-@@ -163,7 +172,7 @@ internal sealed class PickupView
-         var turned = Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationY(turn);
-         if (models.TryGet(piece, out var model))
-         {
--            DrawModel(model, turned * Matrix4x4.CreateTranslation(bottom), tier, piece.Tier, flash, shader);
-+            DrawModel(model, turned * Matrix4x4.CreateTranslation(bottom), tier, Mess.Tier ?? piece.Tier, flash, shader);
+@@ -170,7 +182,7 @@ internal sealed class PickupView
+                 DrawOutline(model, scale, turn, bottom, shader);
+             }
+ 
+-            DrawModel(model, turned * Matrix4x4.CreateTranslation(bottom), silhouette ? SilhouetteColour : tier, piece.Tier, silhouette ? SilhouetteFlash : flash, shader, silhouette);
++            DrawModel(model, turned * Matrix4x4.CreateTranslation(bottom), silhouette ? SilhouetteColour : tier, Mess.Current ?? piece.Tier, silhouette ? SilhouetteFlash : flash, shader, silhouette);
              return;
          }
  
-@@ -225,7 +234,7 @@ internal sealed class PickupView
+@@ -253,7 +265,7 @@ internal sealed class PickupView
              _modelFrames = new Matrix4x4[count];
          }
  
--        shader.SetFlash(tier, LootShimmer.FlashAmount(flash, tierOf));
-+        shader.SetFlash(tier, Mess.Mode == "aus" ? 0f : LootShimmer.FlashAmount(flash, tierOf));
+-        shader.SetFlash(tier, silhouette ? silhouetteAmount : LootShimmer.FlashAmount(flash, tierOf));
++        shader.SetFlash(tier, Mess.Mode == "aus" ? 0f : silhouette ? silhouetteAmount : LootShimmer.FlashAmount(flash, tierOf));
          foreach (var frame in model.Frames)
          {
              model.Model.Rig.Pose(_modelTurns.AsSpan(0, count), frame * place, _modelFrames.AsSpan(0, count));
-@@ -264,8 +273,8 @@ internal sealed class PickupView
+@@ -292,8 +304,8 @@ internal sealed class PickupView
                  _glows[drop.Id] = glow;
              }
  
 -            var colour = TierColours.Of(drop.Piece.Tier, (float)seconds);
 -            var share = LootShimmer.GlowShare(drop.Piece.Tier, seconds, drop.Id);
-+            var colour = TierColours.Of(Mess.Tier ?? drop.Piece.Tier, (float)seconds);
-+            var share = LootShimmer.GlowShare(Mess.Tier ?? drop.Piece.Tier, seconds, drop.Id);
++            var colour = TierColours.Of(Mess.TierOf(drop) ?? drop.Piece.Tier, (float)seconds);
++            var share = LootShimmer.GlowShare(Mess.TierOf(drop) ?? drop.Piece.Tier, seconds, drop.Id);
              var lift = LootShimmer.GlowLiftOf(drop.Id);
              foreach (var disc in glow.Discs)
              {
-@@ -334,3 +343,9 @@ internal sealed class PickupView
+@@ -362,3 +374,16 @@ internal sealed class PickupView
          (byte)(from.B + (to.B - from.B) * amount),
          (byte)255);
  }
@@ -88,5 +103,12 @@ index e99e8db7..ed5c3682 100644
 +internal static class Mess
 +{
 +    public static readonly string Mode = Environment.GetEnvironmentVariable("SA_MESS") ?? string.Empty;
-+    public static readonly ItemTier? Tier = Enum.TryParse<ItemTier>(Mode, out var t) ? t : null;
++    private static readonly bool Row = Environment.GetEnvironmentVariable("SA_STUFEN") == "1";
++    private static readonly ItemTier? All = Enum.TryParse<ItemTier>(Mode, out var t) ? t : null;
++
++    public static ItemTier? Current;
++    public static IReadOnlyList<EquipmentDrop> Drops = [];
++
++    public static ItemTier? TierOf(EquipmentDrop drop) =>
++        Row ? (ItemTier)Math.Min(Drops.TakeWhile(other => other != drop).Count(), 4) : All;
 +}

@@ -12,6 +12,7 @@
 # red); ordner-loeschen.lib.ps1 has to lie next to the copy.
 # Exit 0 = all cases pass. Keep this file ASCII-only.
 param([string]$Skript, [string]$Leere)
+. (Join-Path $PSScriptRoot 'temp-umlenken.ps1')   # temp files go to tmp\t of this worktree (#1563)
 $ErrorActionPreference = 'Stop'
 if (-not $Skript) { $Skript = Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) 'pruefordner-aufraeumen.ps1' }
 $Skript = (Resolve-Path -LiteralPath $Skript).ProviderPath
@@ -624,6 +625,40 @@ public static bool Date(string path, DateTime time) {
         Invoke-File $Leere @('-TempPfad', $share)
         Check 'empty folders: network path refused' ($script:code -eq 1 -and $script:text -match 'Netzwerkpfad')
     } else { 'skip empty folders: network path (no admin share)' }
+
+    # Logs of dotnet (issue #1563): only the exact name, only older than a day, preview first.
+    $g = Join-Path $c 'protokolle\tmp\t'
+    $logs = Join-Path $c 'protokolle\Temp'
+    $oldLog = 'Microsoft.NET.Workload_10820_20261201_221702_663.log'
+    $freshLog = 'Microsoft.NET.Workload_10992_20261224_221407_827.log'
+    $recentLog = 'Microsoft.NET.Workload_11616_20261224_223932_492.log'
+    $otherFiles = 'Microsoft.NET.Workload_note.log', 'Microsoft.NET.Workload_1_2_3_4.log.bak', 'other.log'
+    foreach ($n in @($oldLog, $freshLog, $recentLog) + $otherFiles) { New-File "$logs\$n" }
+    New-Folder "$logs\Microsoft.NET.Workload_1_20261201_000000_1.log"
+    New-Folder $g
+    foreach ($n in @($oldLog) + $otherFiles) {
+        [IO.File]::SetCreationTime("$logs\$n", (Get-Date).AddDays(-3)); [IO.File]::SetLastWriteTime("$logs\$n", (Get-Date).AddDays(-3))
+    }
+    [IO.File]::SetCreationTime("$logs\$recentLog", (Get-Date).AddHours(-2))
+    [IO.File]::SetLastWriteTime("$logs\$recentLog", (Get-Date).AddHours(-2))
+    $all = @(Get-ChildItem -LiteralPath $logs -Force).Count
+    Invoke-File $Leere @('-TempPfad', $logs)
+    Check 'logs, no switch: counts the old one' ($script:code -eq 0 -and (Line 'Protokolle .*24 h .*: 1$'))
+    Check 'logs, no switch: nothing deleted' (@(Get-ChildItem -LiteralPath $logs -Force).Count -eq $all)
+    Check 'logs, no switch: names the command' (Line 'Nichts gel.scht\. Entfernen: .*-Loeschen')
+    Invoke-File $Leere @('-TempPfad', $logs, '-AlterStunden', '1')
+    Check 'logs: never younger than a day' (Line 'Protokolle .*24 h .*: 1$')
+    # A redirected TEMP (...\tmp\t) still means the temp folder of the user.
+    $tempBefore = $env:TEMP; $tmpBefore = $env:TMP; $appBefore = $env:LOCALAPPDATA
+    $env:TEMP = $env:TMP = $g
+    $env:LOCALAPPDATA = Join-Path $c 'protokolle'
+    Invoke-File $Leere @()
+    $env:TEMP = $tempBefore; $env:TMP = $tmpBefore; $env:LOCALAPPDATA = $appBefore
+    Check 'logs: redirected TEMP, the folder of the user is counted' ($script:code -eq 0 -and (Line 'Protokolle .*: 1$'))
+    Invoke-File $Leere @('-TempPfad', $logs, '-Loeschen')
+    Check 'logs: the old one is removed' ($script:code -eq 0 -and (Line 'Protokolle gel.scht: 1, nicht l.schbar: 0') -and
+        -not (Test-Path "$logs\$oldLog"))
+    Check 'logs: fresh, recent and foreign files stay' (@(Get-ChildItem -LiteralPath $logs -Force).Count -eq $all - 1)
 
     # The shared delete call refuses everything that is not strictly below its parent.
     . (Join-Path (Split-Path -Parent $Skript) 'ordner-loeschen.lib.ps1')

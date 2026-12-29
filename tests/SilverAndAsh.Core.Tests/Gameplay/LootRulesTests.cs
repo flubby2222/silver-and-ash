@@ -15,7 +15,7 @@ public class LootRulesTests
     private static readonly IReadOnlyList<RoomTemplate> Templates = RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms"));
 
     /// <summary>Real runs of level 0: every enemy beaten, every chest opened, Gorm last (see <see cref="LootReport"/>).</summary>
-    private static readonly Lazy<IReadOnlyList<LootRun>> Runs = new(() => LootReport.Run(Templates, Balance.Default, 1, 60));
+    private static readonly Lazy<IReadOnlyList<LootRun>> Runs = new(() => DefaultLootRuns.Runs(60));
 
     private static LootBalance Loot => Balance.Default.Loot;
 
@@ -71,11 +71,22 @@ public class LootRulesTests
     {
         var withWeaponBefore = 0;
         var usedUp = 0;
-        foreach (var run in Runs.Value)
+        // Issue #1568: with the standard chests every level has a weapon before Gorm (both treasure chests give, and the
+        // guarantee makes one of them a weapon). The other way of Gorm's own rule comes up in runs without the guarantee:
+        // there all chests can give items only, and then he gives the weapon.
+        var withoutGuarantee = Balance.Default with
+        {
+            Loot = Balance.Default.Loot with { GuaranteedWeapons = 0, GuaranteedItems = 0 },
+        };
+        var runs = Runs.Value.Select(run => (Run: run, SecretCounts: false))
+            .Concat(LootReport.Run(Templates, withoutGuarantee, 1, 60).Select(run => (Run: run, SecretCounts: true)))
+            .ToList();
+        foreach (var (run, secretCounts) in runs)
         {
             var before = run.Pieces.Where(piece => piece.Source != LootReport.Gorm).Select(piece => piece.Piece).ToList();
-            // A weapon from a secret room does not count: the guarantee of #1042 wants one that can be had outside it.
-            var weaponsBefore = run.Pieces.Count(piece => piece.Source != LootReport.Gorm && piece.Source != LootReport.SecretChests && piece.Piece.IsWeapon);
+            // A weapon from a secret room does not count for the guarantee of #1042: it wants one that can be had outside
+            // it. Without the guarantee every weapon counts, as Gorm's own rule does.
+            var weaponsBefore = run.Pieces.Count(piece => piece.Source != LootReport.Gorm && (secretCounts || piece.Source != LootReport.SecretChests) && piece.Piece.IsWeapon);
             var gorms = Assert.Single(run.Pieces, piece => piece.Source == LootReport.Gorm).Piece;
             withWeaponBefore += weaponsBefore > 0 ? 1 : 0;
             if (gorms.IsWeapon == (weaponsBefore == 0))
@@ -91,7 +102,7 @@ public class LootRulesTests
         }
 
         // Both ways really came up, and the usual way more often than the way out.
-        Assert.InRange(withWeaponBefore, 1, Runs.Value.Count - 1);
+        Assert.InRange(withWeaponBefore, 1, runs.Count - 1);
         Assert.True(usedUp < withWeaponBefore - usedUp, $"{usedUp} of {withWeaponBefore} runs with a weapon before Gorm had his tier's items used up.");
     }
 
@@ -100,51 +111,35 @@ public class LootRulesTests
     {
         // Issue #975: fewer and fewer good chests instead of empty ones - at most GoodChestsMax stand in a level, and
         // every level (chests and Gorm together) holds 2 to 4 pieces, as long as the pool reaches.
-        var levelZero = new LevelZero(Templates);
         var chestCounts = new List<int>();
         for (var seed = 1; seed <= 200; seed++)
         {
-            var world = levelZero.NewRun(seed, Balance.Default);
+            var (world, run) = DefaultLootRuns.Of(seed);
             var good = world.Chests.Count(chest => chest.Plan.Tier != ItemTier.Common);
             Assert.True(good <= Balance.Default.Chests.GoodChestsMax, $"Seed {seed}: {good} good chests.");
             chestCounts.Add(world.Chests.Count);
-            var pieces = LootReport.Measure(world);
+            var pieces = run;
             Assert.InRange(pieces.Total.Weapons + pieces.Total.Items, Loot.PiecesPerLevelMin, Loot.PiecesPerLevelMax);
         }
 
-        Assert.True(chestCounts.Max() > chestCounts.Min(), "Every level has the same number of chests - the test would prove little.");
+        // Issue #1568: the corridor is reached by the number of chests - never more than the most pieces less Gorm's.
+        Assert.All(chestCounts, count => Assert.InRange(count, 1, Loot.PiecesPerLevelMax - 1));
     }
 
     [Fact]
-    public void Every_chest_but_one_with_Common_contents_gives_a_piece_as_long_as_the_pool_reaches()
+    public void Every_chest_gives_a_piece_as_long_as_the_pool_reaches()
     {
-        var levelZero = new LevelZero(Templates);
-        var nonBeggarChests = 0;
-        var beggarChestsWithout = 0;
+        // Issue #1568: no chest is empty, whatever the tier of its contents.
+        var commonChests = 0;
         for (var seed = 1; seed <= 200; seed++)
         {
-            var world = levelZero.NewRun(seed, Balance.Default);
-            var run = LootReport.Measure(world);
+            var (world, run) = DefaultLootRuns.Of(seed);
             Assert.Equal(run.Chests, run.ChestsOpened);
-
-            foreach (var tier in new[] { ItemTier.Rare, ItemTier.Epic, ItemTier.Vampiric })
-            {
-                var chests = world.Chests.Count(chest => chest.Plan.Tier == tier);
-                var given = run.Pieces.Count(piece => piece.Chest?.Tier == tier);
-                nonBeggarChests += chests;
-                if (given < chests)
-                {
-                    // The one way out: nothing of this tier or above is left in the pool - it gave silver instead.
-                    Assert.DoesNotContain(world.LootPool.Left, piece => piece.Tier >= tier);
-                }
-            }
-
-            beggarChestsWithout += world.Chests.Count(chest => chest.Plan.Tier == ItemTier.Common)
-                - run.Pieces.Count(piece => piece.Chest?.Tier == ItemTier.Common);
+            Assert.Equal(run.Chests, run.Pieces.Count(piece => piece.Chest is not null));
+            commonChests += world.Chests.Count(chest => chest.Plan.Tier == ItemTier.Common);
         }
 
-        Assert.True(nonBeggarChests > 200, "Hardly any chests above Common - the test would prove nothing.");
-        Assert.True(beggarChestsWithout > 0, "Every chest with Common contents gave a piece - they must stay as they were.");
+        Assert.True(commonChests > 50, "Hardly any chest with Common contents - the test would prove little.");
     }
 
     [Fact]

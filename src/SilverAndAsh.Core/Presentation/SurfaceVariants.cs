@@ -1,47 +1,7 @@
+using System.Numerics;
 using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Presentation;
-
-/// <summary>
-/// One of the textures a kind of surface has (issue #244). A is the first one; B and C were added later, D to F with
-/// issue #891. Not every kind has all six: see <see cref="SurfaceVariants.VariantsOf"/>.
-/// </summary>
-public enum TextureVariant
-{
-    /// <summary>The first texture (e.g. catacomb_wall.png). Also what every surface falls back to.</summary>
-    A,
-
-    /// <summary>The second texture (e.g. catacomb_wall_b.png).</summary>
-    B,
-
-    /// <summary>The third texture (e.g. catacomb_wall_c.png). On the floor these are cobbles - see <see cref="SurfaceVariants"/>.</summary>
-    C,
-
-    /// <summary>The fourth texture (catacomb_wall_d.png: ashlar; catacomb_floor_d.png: square slabs; catacomb_ceiling_d.png: groin vault ribs).</summary>
-    D,
-
-    /// <summary>The fifth texture (catacomb_floor_e.png: polygonal slabs; catacomb_ceiling_e.png: long vault courses).</summary>
-    E,
-
-    /// <summary>The sixth texture (catacomb_ceiling_f.png: coffers). Ceilings only.</summary>
-    F,
-}
-
-/// <summary>The textures chosen for one room: one variant each for its walls, floor and ceiling.</summary>
-public readonly record struct RoomLook(TextureVariant Wall, TextureVariant Floor, TextureVariant Ceiling)
-{
-    /// <summary>Variant A everywhere - the look of hand-made levels and of cells that belong to no room.</summary>
-    public static RoomLook Plain => default;
-
-    /// <summary>The variant of surfaces of kind <paramref name="kind"/>.</summary>
-    public TextureVariant For(SurfaceKind kind) => kind switch
-    {
-        SurfaceKind.Floor => Floor,
-        SurfaceKind.Ceiling => Ceiling,
-        SurfaceKind.Wall => Wall,
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown kind of surface."),
-    };
-}
 
 /// <summary>
 /// Which texture variant each surface of a generated level shows (issue #244). The rule:
@@ -56,6 +16,8 @@ public readonly record struct RoomLook(TextureVariant Wall, TextureVariant Floor
 /// <item>Floor C (cobbles) is the busiest picture: it only lies in start, treasure and secret rooms - never in combat
 /// and boss rooms, where the floor is the background of the enemies, and never in corridors. Where the roll says C
 /// but C is not allowed, a second roll from the same number picks A or B.</item>
+/// <item>A room whose template brings fixed fittings (<see cref="RoomFittings.Looks"/>, issue #1585) has their looks
+/// instead of rolled ones, for all of it or for single cells. Only so a room gets <see cref="TextureVariant.Earth"/>.</item>
 /// <item>A door cell looks like the room on its inner side (<see cref="LevelDoor.RoomA"/>). Cells of no room, and every
 /// cell of a hand-made level, show A.</item>
 /// </list>
@@ -66,17 +28,26 @@ public sealed class SurfaceVariants
 {
     private readonly IReadOnlyList<RoomLook> _rooms;
     private readonly Dictionary<(int X, int Z), int> _roomOfCell;
+    private readonly Dictionary<(int X, int Z), RoomPlan> _planOfCell;
 
-    private SurfaceVariants(IReadOnlyList<RoomLook> rooms, Dictionary<(int X, int Z), int> roomOfCell)
+    private SurfaceVariants(
+        IReadOnlyList<RoomLook> rooms, Dictionary<(int X, int Z), int> roomOfCell, Dictionary<(int X, int Z), RoomPlan> planOfCell)
     {
         _rooms = rooms;
         _roomOfCell = roomOfCell;
+        _planOfCell = planOfCell;
     }
 
-    /// <summary>Variant A on every surface: for hand-made levels.</summary>
-    public static SurfaceVariants Plain { get; } = new([], new());
+    /// <summary>How the earth lies on the walls (issue #1416); <see cref="WithEarth"/> changes it.</summary>
+    public EarthLayout Earth { get; private init; } = EarthLayout.Mirrored;
 
-    /// <summary>The look of each room, by room number (<see cref="PlacedRoom.Index"/>).</summary>
+    /// <summary>Variant A on every surface: for hand-made levels.</summary>
+    public static SurfaceVariants Plain { get; } = new([], new(), new());
+
+    /// <summary>
+    /// The look of each room, by room number (<see cref="PlacedRoom.Index"/>); behind them the looks of single parts of
+    /// rooms with fixed fittings.
+    /// </summary>
     public IReadOnlyList<RoomLook> Rooms => _rooms;
 
     /// <summary>The variants of <paramref name="generated"/>, by the rule above.</summary>
@@ -101,12 +72,15 @@ public sealed class SurfaceVariants
         }
 
         var roomOfCell = new Dictionary<(int X, int Z), int>();
+        var all = new List<RoomLook>(looks);
         foreach (var room in rooms)
         {
             foreach (var cell in room.FloorCells)
             {
                 roomOfCell[cell] = room.Index;
             }
+
+            AddFixedLooks(room, all, roomOfCell);
         }
 
         foreach (var door in generated.Doors)
@@ -117,7 +91,53 @@ public sealed class SurfaceVariants
             }
         }
 
-        return new SurfaceVariants(looks, roomOfCell);
+        return new SurfaceVariants(all, roomOfCell, PlansOf(rooms));
+    }
+
+    // The plans of the rooms that brought one, by floor cell: what lies in the room's own metres looks there.
+    private static Dictionary<(int X, int Z), RoomPlan> PlansOf(IReadOnlyList<PlacedRoom> rooms) => rooms
+        .Where(room => room.Fittings?.Plan is not null)
+        .SelectMany(room => room.FloorCells, (room, cell) => (cell, plan: room.Fittings!.Plan!.Moved(FittingMove.By(room.X, room.Z))))
+        .ToDictionary(pair => pair.cell, pair => pair.plan);
+
+    /// <summary>The same surfaces with the earth laid as <paramref name="layout"/> says.</summary>
+    public SurfaceVariants WithEarth(EarthLayout layout) => new(_rooms, _roomOfCell, _planOfCell) { Earth = layout };
+
+    /// <summary>
+    /// The texture coordinate of the corner at <paramref name="corner"/> of <paramref name="face"/>, drawn with the texture of
+    /// <paramref name="drawn"/>: stones by their place in the level (<see cref="SurfaceTexturing"/>, one tile is
+    /// <paramref name="stoneTile"/> metres), earth by its place in the room (<see cref="EarthTexturing"/>).
+    /// </summary>
+    public Vector2 TexCoord(Face face, Vector3 corner, TextureVariant drawn, float stoneTile)
+    {
+        if (drawn != TextureVariant.Earth)
+        {
+            return SurfaceTexturing.TexCoord(corner, face.Normal, face.Kind, stoneTile);
+        }
+
+        return _planOfCell.TryGetValue(LevelGeometry.CellOf(face), out var plan)
+            ? EarthTexturing.TexCoord(corner, face.Normal, face.Kind, plan, Earth)
+            : SurfaceTexturing.TexCoord(corner, face.Normal, face.Kind, LevelTextureSet.Earth.TileSize);
+    }
+
+    // A room with fixed fittings says itself what it looks like (issue #1585): its first look takes the place of the rolled
+    // one, each further one is a look of its own behind those of the rooms, for its cells.
+    private static void AddFixedLooks(PlacedRoom room, List<RoomLook> looks, Dictionary<(int X, int Z), int> lookOfCell)
+    {
+        foreach (var fixedLook in room.Fittings?.Looks ?? [])
+        {
+            if (fixedLook.From is null)
+            {
+                looks[room.Index] = fixedLook.Look;
+                continue;
+            }
+
+            looks.Add(fixedLook.Look);
+            foreach (var cell in room.FloorCells.Where(cell => fixedLook.Covers(cell.X - room.X, cell.Z - room.Z)))
+            {
+                lookOfCell[cell] = looks.Count - 1;
+            }
+        }
     }
 
     /// <summary>
@@ -128,7 +148,7 @@ public sealed class SurfaceVariants
     {
         ArgumentNullException.ThrowIfNull(looks);
         ArgumentNullException.ThrowIfNull(lookOfCell);
-        return new SurfaceVariants(looks.ToList(), new Dictionary<(int X, int Z), int>(lookOfCell));
+        return new SurfaceVariants(looks.ToList(), new Dictionary<(int X, int Z), int>(lookOfCell), new());
     }
 
     /// <summary>True for the kinds of room whose floor may be cobbles (floor variant C).</summary>
@@ -143,19 +163,10 @@ public sealed class SurfaceVariants
     private static readonly TextureVariant[] FloorOrder = [TextureVariant.A, TextureVariant.B, TextureVariant.D, TextureVariant.E, TextureVariant.C];
     private static readonly TextureVariant[] CeilingOrder = [TextureVariant.A, TextureVariant.B, TextureVariant.C, TextureVariant.E, TextureVariant.D, TextureVariant.F];
 
-    private static readonly TextureVariant[] FloorAll = [.. FloorOrder.Order()];
-    private static readonly TextureVariant[] CeilingAll = [.. CeilingOrder.Order()];
-
     private const int OpenVariants = 4;
 
-    /// <summary>The variants that exist for surfaces of kind <paramref name="kind"/>: walls A to D, floors A to E, ceilings A to F.</summary>
-    public static IReadOnlyList<TextureVariant> VariantsOf(SurfaceKind kind) => kind switch
-    {
-        SurfaceKind.Wall => WallOrder,
-        SurfaceKind.Floor => FloorAll,
-        SurfaceKind.Ceiling => CeilingAll,
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown kind of surface."),
-    };
+    /// <summary>The variants a room can roll for surfaces of kind <paramref name="kind"/>: walls A to D, floors A to E, ceilings A to F.</summary>
+    public static IReadOnlyList<TextureVariant> VariantsOf(SurfaceKind kind) => TextureVariants.Of(kind);
 
     /// <summary>The variant of the surface of kind <paramref name="kind"/> seen from walkable cell (x, z).</summary>
     public TextureVariant At(int x, int z, SurfaceKind kind) =>

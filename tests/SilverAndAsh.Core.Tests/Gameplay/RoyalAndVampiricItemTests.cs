@@ -158,11 +158,11 @@ public class RoyalAndVampiricItemTests
     // ---- Hunter's Eye ----------------------------------------------------------------------------------------------
 
     [Fact]
-    public void Without_hunters_eye_a_headshot_does_the_weapons_headshot_damage()
+    public void Without_hunters_eye_a_headshot_does_the_base_crit_damage()
     {
         var hit = HeadshotOnAGhoul(item: null);
 
-        Assert.Equal(new GhoulHit(hit.GhoulId, Expected(Balance.Default.Pistol.Damage, Balance.Default.Pistol.HeadshotMultiplier), true), hit);
+        Assert.Equal(new GhoulHit(hit.GhoulId, Expected(Balance.Default.Pistol.Damage, Balance.Default.Player.CritDamage), true), hit);
     }
 
     [Fact]
@@ -170,9 +170,10 @@ public class RoyalAndVampiricItemTests
     {
         var hit = HeadshotOnAGhoul(ItemKind.HuntersEye);
 
+        // Issue #1551: the eye adds percentage points to the crit damage (150 % + 50 = 200 %), it no longer multiplies.
         var pistol = Balance.Default.Pistol;
-        var expected = Expected(pistol.Damage, pistol.HeadshotMultiplier, 1f + Values.HuntersEyeHeadshot);
-        Assert.True(expected > Expected(pistol.Damage, pistol.HeadshotMultiplier), "The eye adds nothing - the test would prove nothing.");
+        var expected = Expected(pistol.Damage, Balance.Default.Player.CritDamage + Values.HuntersEyeCritDamage);
+        Assert.True(expected > Expected(pistol.Damage, Balance.Default.Player.CritDamage), "The eye adds nothing - the test would prove nothing.");
         Assert.Equal(new GhoulHit(hit.GhoulId, expected, true), hit);
     }
 
@@ -200,7 +201,7 @@ public class RoyalAndVampiricItemTests
         world.Tick(Shoot);
 
         var pistol = Balance.Default.Pistol;
-        Assert.Contains(new DummyHit(dummy.Id, Expected(pistol.Damage, pistol.HeadshotMultiplier, 1f + Values.HuntersEyeHeadshot), true), world.Events);
+        Assert.Contains(new DummyHit(dummy.Id, Expected(pistol.Damage, Balance.Default.Player.CritDamage + Values.HuntersEyeCritDamage), true), world.Events);
     }
 
     [Fact]
@@ -219,38 +220,69 @@ public class RoyalAndVampiricItemTests
     {
         // Provisional (issue #196): Gorm's head is a headshot as well.
         var rules = DamageRules.Standard();
-        var gorm = Balance.Default.Gorm.HeadMultiplier;
-        var eye = 1f + Values.HuntersEyeHeadshot;
-        ItemKind[] items = [ItemKind.HuntersEye];
+        var crit = PlayerCarrying(ItemKind.HuntersEye).CritDamage;
+        Assert.Equal(Balance.Default.Player.CritDamage + Values.HuntersEyeCritDamage, crit);
 
-        Assert.Equal(new DamageResult(Expected(40, gorm, eye), true), rules.Calculate(new Hit(Weapon.Pistol, HitZone.BossHead, 40, AttackerItems: items)));
-        Assert.Equal(new DamageResult(Expected(40, Balance.Default.Rifle.HeadshotMultiplier, eye), true), rules.Calculate(new Hit(Weapon.Rifle, HitZone.Head, 40, AttackerItems: items)));
-        Assert.Equal(new DamageResult(Expected(40, Balance.Default.Blunderbuss.HeadshotMultiplier, eye), true), rules.Calculate(new Hit(Weapon.Blunderbuss, HitZone.Head, 40, AttackerItems: items)));
-        Assert.Equal(new DamageResult(40, false), rules.Calculate(new Hit(Weapon.Pistol, HitZone.Body, 40, AttackerItems: items)));
+        Assert.Equal(new DamageResult(Expected(40, crit), true), rules.Calculate(new Hit(Weapon.Pistol, HitZone.BossHead, 40, CritDamage: crit)));
+        Assert.Equal(new DamageResult(Expected(40, crit), true), rules.Calculate(new Hit(Weapon.Rifle, HitZone.Head, 40, CritDamage: crit)));
+        Assert.Equal(new DamageResult(Expected(40, crit), true), rules.Calculate(new Hit(Weapon.Blunderbuss, HitZone.Head, 40, CritDamage: crit)));
+        Assert.Equal(new DamageResult(40, false), rules.Calculate(new Hit(Weapon.Pistol, HitZone.Body, 40, CritDamage: crit)));
     }
 
     [Fact]
     public void Hunters_eye_counts_only_for_the_attacker_who_carries_it()
     {
-        // The rule asks the hit for its attacker's items; a hit with none (or other ones) stays as it was.
+        // The crit damage is a value of the attacking player (issue #1551, online co-op): a player with none or other items
+        // does what a hit without any attacker value does; a carrier of the eye next to them does more and changes nothing
+        // for them.
         var rules = DamageRules.Standard();
         var plain = rules.Calculate(new Hit(Weapon.Pistol, HitZone.Head, 40));
+        var eyed = PlayerCarrying(ItemKind.HuntersEye);
+        var others = PlayerCarrying(ItemKind.BladeParry, ItemKind.Leech);
+        var none = PlayerCarrying();
 
-        Assert.Equal(plain, rules.Calculate(new Hit(Weapon.Pistol, HitZone.Head, 40, AttackerItems: [ItemKind.BladeParry, ItemKind.Leech])));
-        Assert.Equal(plain, rules.Calculate(new Hit(Weapon.Pistol, HitZone.Head, 40, AttackerItems: [])));
+        Assert.Equal(plain, rules.Calculate(new Hit(Weapon.Pistol, HitZone.Head, 40, CritDamage: others.CritDamage)));
+        Assert.Equal(plain, rules.Calculate(new Hit(Weapon.Pistol, HitZone.Head, 40, CritDamage: none.CritDamage)));
+        Assert.True(rules.Calculate(new Hit(Weapon.Pistol, HitZone.Head, 40, CritDamage: eyed.CritDamage)).Amount > plain.Amount);
     }
 
     [Fact]
-    public void The_headshot_factor_is_one_without_the_eye_or_off_the_head()
+    public void The_eye_raises_the_crit_damage_by_its_value_and_only_on_the_head()
     {
-        ItemKind[] eye = [ItemKind.HuntersEye];
+        // Issue #1551, rule "Hunter's Eye" (provisional, lead): the eye no longer multiplies head shots by a factor of its
+        // own, it adds 50 percentage points to its carrier's crit damage on head hits (150 % -> 200 %). The same cases as
+        // before - head, boss head, body, no eye - on what a hit really does.
+        var rules = DamageRules.Standard();
+        var eyed = PlayerCarrying(ItemKind.HuntersEye);
+        var bare = PlayerCarrying();
+        int Amount(Player player, HitZone zone) =>
+            rules.Calculate(new Hit(Weapon.Pistol, zone, 40, CritDamage: player.CritDamage)).Amount;
 
-        Assert.Equal(1f + Values.HuntersEyeHeadshot, ItemEffects.HeadshotFactor(HitZone.Head, eye, Values));
-        Assert.Equal(1f + Values.HuntersEyeHeadshot, ItemEffects.HeadshotFactor(HitZone.BossHead, eye, Values));
-        Assert.Equal(1f, ItemEffects.HeadshotFactor(HitZone.Body, eye, Values));
-        Assert.Equal(1f, ItemEffects.HeadshotFactor(HitZone.Head, [], Values));
-        Assert.Throws<ArgumentNullException>(() => ItemEffects.HeadshotFactor(HitZone.Head, null!, Values));
-        Assert.Throws<ArgumentNullException>(() => ItemEffects.HeadshotFactor(HitZone.Head, eye, null!));
+        Assert.Equal(2f, Balance.Default.Player.CritDamage + Values.HuntersEyeCritDamage);
+        Assert.Equal(80, Amount(eyed, HitZone.Head));
+        Assert.Equal(80, Amount(eyed, HitZone.BossHead));
+        Assert.Equal(40, Amount(eyed, HitZone.Body));
+        Assert.Equal(60, Amount(bare, HitZone.Head));
+        Assert.Equal(60, Amount(bare, HitZone.BossHead));
+        Assert.Equal(40, Amount(bare, HitZone.Body));
+
+        ItemKind[] eye = [ItemKind.HuntersEye];
+        Assert.Equal(Values.HuntersEyeCritDamage, ItemEffects.CritDamageBonus(eye, Values));
+        Assert.Equal(0f, ItemEffects.CritDamageBonus([], Values));
+        Assert.Throws<ArgumentNullException>(() => ItemEffects.CritDamageBonus(null!, Values));
+        Assert.Throws<ArgumentNullException>(() => ItemEffects.CritDamageBonus(eye, null!));
+    }
+
+    /// <summary>A player of the standard balance who carries <paramref name="items"/>.</summary>
+    private static Player PlayerCarrying(params ItemKind[] items)
+    {
+        var player = new Player(LevelParser.Parse("P"), new Random(1));
+        foreach (var item in items)
+        {
+            player.Take(item);
+        }
+
+        return player;
     }
 
     // ---- Leech (the item) ------------------------------------------------------------------------------------------
@@ -633,7 +665,7 @@ public class RoyalAndVampiricItemTests
 
         Assert.False(ItemEffects.ShattersBolts(others));
         Assert.True(ItemEffects.ShattersBolts([ItemKind.BladeParry]));
-        Assert.Equal(1f, ItemEffects.HeadshotFactor(HitZone.Head, others, Values));
+        Assert.Equal(0f, ItemEffects.CritDamageBonus(others, Values));
         Assert.Null(ItemEffects.LeechItem(others, Values));
         Assert.Null(ItemEffects.AshenHeartHealth(others, Balance.Default.Player.MaxHealth, Values));
     }
@@ -642,13 +674,13 @@ public class RoyalAndVampiricItemTests
     public void The_effect_lines_name_the_standard_values()
     {
         // The lines shown in the game are worked out from the balancing values (issue #1178); with the standard values they name these numbers.
-        Assert.Contains(Percent(Values.HuntersEyeHeadshot), Items.Info(ItemKind.HuntersEye).Effect, StringComparison.Ordinal);
+        Assert.Contains(Percent(Values.HuntersEyeCritDamage), Items.Info(ItemKind.HuntersEye).Effect, StringComparison.Ordinal);
         Assert.Contains(Percent(Values.Leech.Share), Items.Info(ItemKind.Leech).Effect, StringComparison.Ordinal);
         Assert.Contains($"{Values.AshenHeartHealth} health", Items.Info(ItemKind.AshenHeart).Effect, StringComparison.Ordinal);
     }
 
     [Theory]
-    [InlineData("""{ "items": { "huntersEyeHeadshot": 0 } }""")]
+    [InlineData("""{ "items": { "huntersEyeCritDamage": 0 } }""")]
     [InlineData("""{ "items": { "leech": { "share": 0 } } }""")]
     public void An_item_may_be_set_to_do_nothing(string json)
     {
@@ -656,7 +688,7 @@ public class RoyalAndVampiricItemTests
     }
 
     [Theory]
-    [InlineData("""{ "items": { "huntersEyeHeadshot": -0.5 } }""", "items.huntersEyeHeadshot")]
+    [InlineData("""{ "items": { "huntersEyeCritDamage": -0.5 } }""", "items.huntersEyeCritDamage")]
     [InlineData("""{ "items": { "leech": { "share": -0.1 } } }""", "items.leech.share")]
     [InlineData("""{ "items": { "leech": { "share": 1.5 } } }""", "items.leech.share")]
     [InlineData("""{ "items": { "ashenHeartHealth": 0 } }""", "items.ashenHeartHealth")]

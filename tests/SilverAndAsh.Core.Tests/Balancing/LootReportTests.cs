@@ -77,10 +77,11 @@ public class LootReportTests
 
         foreach (var run in LootReport.Run(Templates, enemyKeys, 1, 6))
         {
-            // Every enemy but Gorm drops one - except a variant ghoul, whose own chance may be below 1.
+            // Every enemy but Gorm drops one - except a variant ghoul and a crossbow skeleton (issue #334: an elite since the
+            // verdict of 2026-12-25), whose own chances may be below 1.
             var world = new LevelZero(Templates).NewRun(run.Seed, enemyKeys);
             var enemies = world.Enemies.Where(enemy => !ReferenceEquals(enemy, world.Gorm)).ToList();
-            var certain = enemies.Count(enemy => enemy is not Ghoul ghoul || ghoul.KeyChance >= 1f);
+            var certain = enemies.Count(enemy => enemy is not CrossbowSkeleton && (enemy is not Ghoul ghoul || ghoul.KeyChance >= 1f));
             Assert.InRange(run.BySource[LootReport.Enemies].Keys, certain, enemies.Count);
             // Rooms without a chance of their own still leave the sure keys of issues #974 and #1490.
             var promised = GuaranteedLootKeyTests.LockedPromisedChests(new LevelZero(Templates).Build(run.Seed, enemyKeys), enemyKeys);
@@ -129,20 +130,22 @@ public class LootReportTests
         foreach (var run in LootReport.Run(Templates, NoEquipment, 1, 15))
         {
             var level = new LevelZero(Templates).Build(run.Seed, NoEquipment);
-            var chestSilver = new[] { LootReport.CombatChests, LootReport.TreasureChests, LootReport.SecretChests }.Sum(source => run.BySource[source].Silver);
+            var chestSilver = new[] { LootReport.TreasureChests, LootReport.SecretChests }.Sum(source => run.BySource[source].Silver);
 
             // Issue #1304: chests give no silver and no blood vials, whatever the level put in them.
             Assert.Equal(0, chestSilver);
-            Assert.Equal(0, new[] { LootReport.CombatChests, LootReport.TreasureChests, LootReport.SecretChests }.Sum(source => run.BySource[source].Vials));
+            Assert.Equal(0, new[] { LootReport.TreasureChests, LootReport.SecretChests }.Sum(source => run.BySource[source].Vials));
             // Gorm's piece, and (issue #975, the rule changed this line from 1) one for every chest above Common contents: they
             // hold a piece whatever the chances say; a chest with Common contents and no chance holds none.
-            Assert.Equal(1 + level.Chests!.Count(chest => chest.Tier != ItemTier.Common), run.Total.Weapons + run.Total.Items);
+            // Issue #1568: with only two treasure chests it happens that none outside the secret room is above Common; then
+            // Gorm gives the guaranteed pieces himself, two of them (issue #1042).
+            var gorms = level.Chests!.Any(chest => chest.Tier != ItemTier.Common && level.Rooms[chest.Room].Kind != RoomKind.Secret) ? 1 : 2;
+            Assert.Equal(gorms + level.Chests!.Count(chest => chest.Tier != ItemTier.Common), run.Total.Weapons + run.Total.Items);
 
-            // Each chest counts for the kind of room it stands in.
+            // Each chest counts for the kind of room it stands in (issue #1568: only treasure and secret rooms have any).
             Assert.Equal(
-                level.Chests!.Count(chest => chest.Tier != ItemTier.Common && level.Rooms[chest.Room].Kind == RoomKind.Combat),
-                run.BySource[LootReport.CombatChests].Weapons + run.BySource[LootReport.CombatChests].Items);
-            Assert.Equal(0, run.BySource[LootReport.CombatChests].Silver);
+                level.Chests!.Count(chest => chest.Tier != ItemTier.Common && level.Rooms[chest.Room].Kind == RoomKind.Treasure),
+                run.BySource[LootReport.TreasureChests].Weapons + run.BySource[LootReport.TreasureChests].Items);
             Assert.Equal(0, run.BySource[LootReport.TreasureChests].Silver);
             Assert.Equal(0, run.BySource[LootReport.SecretChests].Silver);
         }

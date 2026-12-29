@@ -19,6 +19,7 @@ Aufruf:
   --spalten      Ansichten je Zeile (Standard 4)
   --tiefe        Nahansicht: nur zeigen, was hoechstens so viele Meter vor oder hinter dem Ziel liegt (Kamera-Clipping),
                  damit z. B. der Rumpf die Hand in der Seitenansicht nicht verdeckt
+  --kein-boden   ohne Bodenplatte, fuer Ansichten von unten (negativer Hoehenwinkel)
   --ohne         Teile ausblenden, deren Name mit einem der Praefixe beginnt (z. B. --ohne skirt,coat,belt)
 Das Modell steht in glTF-Achsen (y oben, z vorn); die Vorderansicht ist das erste Bild links oben.
 
@@ -27,11 +28,12 @@ Beispiele:
   Hand nah:        ... -- figur.glb out --ansichten 0,180,270,90 --ziel 0.43,1.37,0.07 --ausschnitt 0.35 --width 450 --height 500
   Taille alt/neu:  ... -- neu.glb out --ansichten 0,90,180,315:20 --ziel 0,0.98,0 --ausschnitt 0.9 --vergleich alt.glb
 """
+import os as _os, sys as _sys; _sys.path.append(_os.path.dirname(_os.path.abspath(__file__)))
+import arbeitsordner  # noqa: E402,F401  temporary files go to tmp/t of this worktree (#1563)
 import argparse
 import math
 import os
 import sys
-import tempfile
 
 import bpy
 import numpy as np
@@ -52,6 +54,7 @@ ap.add_argument("--vergleich", default="")
 ap.add_argument("--spalten", type=int, default=4)
 ap.add_argument("--tiefe", type=float, default=0.0)
 ap.add_argument("--ohne", default="")
+ap.add_argument("--kein-boden", action="store_true")
 args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 args.out = os.path.abspath(args.out)
 args.glb = os.path.abspath(args.glb)
@@ -109,12 +112,13 @@ bg = world.node_tree.nodes["Background"]
 bg.inputs[0].default_value = (0.55, 0.56, 0.6, 1)
 bg.inputs[1].default_value = 0.9
 
-bpy.ops.mesh.primitive_plane_add(size=20, location=(ctr.x, ctr.y, floor_z))
-fl = bpy.context.object
-m = bpy.data.materials.new("boden")
-m.use_nodes = True
-m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.5, 0.5, 0.52, 1)
-fl.data.materials.append(m)
+if not args.kein_boden:
+    bpy.ops.mesh.primitive_plane_add(size=20, location=(ctr.x, ctr.y, floor_z))
+    fl = bpy.context.object
+    m = bpy.data.materials.new("boden")
+    m.use_nodes = True
+    m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.5, 0.5, 0.52, 1)
+    fl.data.materials.append(m)
 
 cam_data = bpy.data.cameras.new("cam")
 cam_data.type = "ORTHO"
@@ -149,7 +153,7 @@ light("rim", "AREA", 600, (0.5, 4.0, 2.5), 3)
 light("top", "AREA", 250, (0, 0, 5), 4)
 
 cam.parent = rig
-tmp = args.out if args.keep_single else tempfile.mkdtemp()
+tmp = args.out if args.keep_single else arbeitsordner.neu("rundum_")
 if args.ansichten:
     views = []
     for t in args.ansichten.split(","):

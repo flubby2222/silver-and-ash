@@ -43,9 +43,12 @@ internal static class ChestFacing
     /// The steps from the player start to every cell that can be walked to over cells that are not solid (every door
     /// counts as open, locked and cracked ones too).
     /// </summary>
-    internal static Dictionary<(int X, int Z), int> WalkingSteps(Level level)
+    internal static Dictionary<(int X, int Z), int> WalkingSteps(Level level) =>
+        WalkingSteps(level, (level.PlayerStartX, level.PlayerStartZ));
+
+    /// <summary>Like <see cref="WalkingSteps(Level)"/>, but from cell <paramref name="start"/> (issue #979).</summary>
+    internal static Dictionary<(int X, int Z), int> WalkingSteps(Level level, (int X, int Z) start)
     {
-        var start = (X: level.PlayerStartX, Z: level.PlayerStartZ);
         var steps = new Dictionary<(int X, int Z), int> { [start] = 0 };
         var open = new Queue<(int X, int Z)>([start]);
         while (open.TryDequeue(out var cell))

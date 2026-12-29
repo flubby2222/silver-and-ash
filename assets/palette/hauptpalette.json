@@ -439,6 +439,161 @@
     ]
    ],
    "zweck": "Effekte: der Blutegel (Leech) am Gegner; nie als Fläche, nie an Gegnern als Warnfarbe"
+  },
+  {
+   "name": "Moos",
+   "farben": [
+    [
+     30,
+     34,
+     18
+    ],
+    [
+     41,
+     47,
+     22
+    ],
+    [
+     55,
+     62,
+     28
+    ],
+    [
+     71,
+     80,
+     35
+    ],
+    [
+     90,
+     99,
+     43
+    ],
+    [
+     112,
+     118,
+     55
+    ]
+   ],
+   "zweck": "Schicht auf dem Stein der Ebene: in Fugen, am Wandfuß, an feuchten Stellen; nie an Figuren, Waffen, Beute"
+  },
+  {
+   "name": "Erde",
+   "farben": [
+    [
+     34,
+     26,
+     25
+    ],
+    [
+     47,
+     36,
+     33
+    ],
+    [
+     60,
+     48,
+     40
+    ],
+    [
+     73,
+     59,
+     47
+    ],
+    [
+     87,
+     72,
+     56
+    ],
+    [
+     118,
+     101,
+     78
+    ]
+   ],
+   "zweck": "Schicht auf dem Stein der Ebene: Verwehungen an Wand und Säule, in Fugen; nie an Figuren, Waffen, Beute"
+  }
+ ],
+ "raeume": [
+  {
+   "name": "Erdraum",
+   "farben": [
+    [
+     27,
+     16,
+     22
+    ],
+    [
+     42,
+     31,
+     33
+    ],
+    [
+     51,
+     39,
+     39
+    ],
+    [
+     59,
+     45,
+     43
+    ],
+    [
+     66,
+     52,
+     46
+    ],
+    [
+     74,
+     58,
+     50
+    ],
+    [
+     82,
+     65,
+     54
+    ],
+    [
+     90,
+     72,
+     57
+    ],
+    [
+     98,
+     79,
+     61
+    ],
+    [
+     105,
+     86,
+     68
+    ],
+    [
+     113,
+     93,
+     75
+    ],
+    [
+     120,
+     101,
+     82
+    ],
+    [
+     130,
+     110,
+     91
+    ],
+    [
+     143,
+     123,
+     104
+    ],
+    [
+     159,
+     138,
+     119
+    ]
+   ],
+   "verwendung": "Wände, Boden und Decke des Geheimraums aus Erde (earth_*.png), dazu Gang, Erdhaufen und Wurzeln darin (Issue #1416); nie an anderen Räumen"
   }
  ],
  "katakomben": [
@@ -544,36 +699,42 @@
    "stufe": "Common",
    "farbe": "Grün",
    "body": [
-    84,
-    140,
-    72
+    96,
+    170,
+    104
    ]
   },
   {
    "stufe": "Rare",
    "farbe": "Blau",
    "body": [
-    64,
-    112,
-    190
-   ]
+    40,
+    82,
+    170
+   ],
+   "schrift": [
+    173,
+    196,
+    238
+   ],
+   "hinweis": "schrift: die hellste Stufe der Reihe, nur fuer Schrift"
   },
   {
    "stufe": "Epic",
    "farbe": "Violett",
    "body": [
-    128,
-    72,
-    176
+    174,
+    119,
+    209
    ]
   },
   {
    "stufe": "Legendary",
    "farbe": "Orange",
    "body": [
-    214,
-    120,
-    40
+    234,
+    128,
+    38
    ],
    "hinweis": "noch ohne Ausrüstung"
   },
@@ -581,14 +742,14 @@
    "stufe": "Vampiric",
    "farbe": "Blutrot",
    "body": [
-    150,
-    20,
-    30
+    175,
+    25,
+    35
    ],
    "body_hell": [
-    200,
-    30,
-    40
+    225,
+    58,
+    48
    ],
    "hinweis": "pulsiert zwischen body und body_hell"
   }

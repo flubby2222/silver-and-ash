@@ -8,7 +8,7 @@ namespace SilverAndAsh.Core.Gameplay;
 /// A chest (decision record 0006). There is one kind (issue #1306): every chest looks the same, only a lock shows. F
 /// opens it - a locked one only with a key, which is used up. The tier of its contents was decided when the level was
 /// made, by its place and lock; the piece jumps out towards the player who opens it - when the lid is open, which takes
-/// a moment (<see cref="TotalOpeningTicks"/>, issue #1338); the open chest stays standing, empty. The chest of a combat room
+/// a moment (<see cref="TotalOpeningTicks"/>, issue #1338); the open chest stays standing, empty. A chest planned with <c>RisesWhenCleared</c> (none of level 0 since issue #1568)
 /// is hidden in the floor until the room is cleared, then it rises. It does not block walking (a placeholder for now).
 /// </summary>
 public sealed class Chest : IInteractable
@@ -79,7 +79,7 @@ public sealed class Chest : IInteractable
     /// <summary>True once it has started to rise (or was never hidden).</summary>
     public bool IsRising { get; private set; }
 
-    /// <summary>How far it has risen: 0 = still in the floor, 1 = standing. Chests outside combat rooms stand from the start.</summary>
+    /// <summary>How far it has risen: 0 = still in the floor, 1 = standing. Chests that do not wait for a cleared room stand from the start.</summary>
     public float RiseFraction => (float)_risenTicks / RiseTicks;
 
     /// <summary>Offered while it stands (fully risen) and is not open yet.</summary>

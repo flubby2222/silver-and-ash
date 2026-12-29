@@ -162,7 +162,7 @@ public class StatusEffectTests
         var body = rules.Calculate(new Hit(Weapon.Pistol, HitZone.Body, damage, TargetStatus: status));
         var unmarked = rules.Calculate(new Hit(Weapon.Pistol, HitZone.BossHead, damage, TargetStatus: new StatusEffects()));
 
-        var expected = (int)MathF.Round(damage * (Balance.Default.Gorm.HeadMultiplier * (1f + Marked.Bonus)), MidpointRounding.AwayFromZero);
+        var expected = (int)MathF.Round(damage * (Balance.Default.Player.CritDamage * (1f + Marked.Bonus)), MidpointRounding.AwayFromZero);
         Assert.Equal(new DamageResult(expected, IsCritical: true), head);
         Assert.Equal(new DamageResult(MarkedDamage, IsCritical: false), body);
         Assert.True(unmarked.Amount < head.Amount);

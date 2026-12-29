@@ -17,7 +17,7 @@ public class BossDoorTests
 {
     // Room 0 (start) in row 0, the boss door in cells (2, 1) and (3, 1), room 1 (boss room, one ghoul far in) in rows
     // 2-9, a second boss door of one cell at (3, 10) that nobody opens, room 2 (corridor) in row 11.
-    private const string Map =
+    internal const string Map =
         "#.P..#\n##..##\n#....#\n#....#\n#....#\n#....#\n#....#\n#....#\n#....#\n#...G#\n###.##\n#....#";
 
     internal const int BossDoor = 0;

@@ -29,9 +29,12 @@ public readonly record struct HitReaction(float Flash, bool Critical, float Flin
     public float EasedFlinch => Flinch * Flinch;
 
     /// <summary>The reaction <paramref name="seconds"/> later.</summary>
-    public HitReaction After(float seconds) => this with
+    public HitReaction After(float seconds) => After(seconds, seconds);
+
+    /// <summary>The reaction <paramref name="seconds"/> later, its flash <paramref name="flashSeconds"/> later (<see cref="HitStop.FlashSecondsFor"/>).</summary>
+    public HitReaction After(float seconds, float flashSeconds) => this with
     {
-        Flash = MathF.Max(0f, Flash - seconds / (Critical ? CriticalFlashSeconds : FlashSeconds)),
+        Flash = MathF.Max(0f, Flash - flashSeconds / (Critical ? CriticalFlashSeconds : FlashSeconds)),
         Flinch = MathF.Max(0f, Flinch - seconds / FlinchSeconds),
     };
 

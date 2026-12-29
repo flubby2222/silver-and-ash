@@ -67,6 +67,8 @@ FINGERNAMEN = ("zeige", "mittel", "ring", "klein")
 DAUMEN_CMC = np.array((0.017, 0.018, 0.006))          # Sattelgelenk im Handballen, Daumenseite
 DAUMEN_L = (0.044, 0.032, 0.027)                      # Mittelhandknochen, Grund-, Endglied
 DAUMEN_R = (0.0170, 0.0132, 0.0119, 0.0101)           # CMC (Daumenballen), MCP, IP, Kuppe
+DAUMEN_GLIEDER = 3                                    # Glieder des Netzes: 3 = Mittelhandknochen, Grund-, Endglied (bisher); 2 = ohne Endglied, Kuppe sitzt am IP-Gelenk (#1064 Runde 14)
+DAUMEN_R_KAPPE = 0.0105                               # Kuppenradius, wenn das Endglied fehlt (zwischen IP 0,0119 und alter Kuppe 0,0101)
 DAUMEN_RICHTUNG = _n((0.48, 0.85, 0.22))              # Mittelhandknochen in Ruhe: schraeg aus dem Ballen
 DAUMEN_PALMAR = _n((-0.50, 0.08, 0.86))               # Daumenballen-Seite des Daumens in Ruhe
 
@@ -116,6 +118,15 @@ def finger_kette(name, h):
         glieder.append((t.copy(), n.copy()))
         pts.append(pts[-1] + t * l)
     return pts, glieder
+
+
+def daumen_netzkette(h):
+    """Kette fuers Netz: wie daumen_kette, bei DAUMEN_GLIEDER = 2 ohne Endglied (die Kuppe schliesst den Daumen am IP-Gelenk).
+    Liefert (Punkte, Glieder, Radien)."""
+    pts, gl = daumen_kette(h)
+    if DAUMEN_GLIEDER >= 3:
+        return pts, gl, DAUMEN_R
+    return pts[:3], gl[:2], DAUMEN_R[:2] + (DAUMEN_R_KAPPE,)
 
 
 def daumen_kette(h):
@@ -347,8 +358,8 @@ def netz(h, fassung="key", spiegeln=False, stulpe_laenge=0.034, stulpe_weite=(0.
         pts, gl = finger_kette(f, h)
         ringe, sp, _ = finger_ringe(pts, gl, FINGER[f][2], fassung)
         _schlauch(m, ringe, sp)
-    pts, gl = daumen_kette(h)
-    ringe, sp, _ = finger_ringe(pts, gl, DAUMEN_R, fassung, basis=0.012, daumen=True)
+    pts, gl, rad = daumen_netzkette(h)
+    ringe, sp, _ = finger_ringe(pts, gl, rad, fassung, basis=0.012, daumen=True)
     _schlauch(m, ringe, sp)
     schwimmhaut(m, h, pts)
     if mit_stulpe:
@@ -559,8 +570,8 @@ def knoechel_licht(G, N, K, ruecken, innen=0.004, aussen=0.009, zuwendung=0.35):
 
 def _glied_punkte(name, h, fassung):
     if name == "daumen":
-        pts, gl = daumen_kette(h)
-        ringe, sp, glied = finger_ringe(pts, gl, DAUMEN_R, fassung, basis=0.012, daumen=True)
+        pts, gl, rad = daumen_netzkette(h)
+        ringe, sp, glied = finger_ringe(pts, gl, rad, fassung, basis=0.012, daumen=True)
     else:
         pts, gl = finger_kette(name, h)
         ringe, sp, glied = finger_ringe(pts, gl, FINGER[name][2], fassung)

@@ -15,7 +15,7 @@
 6. **Ausbau** ab dem dritten Punkt in **fester Reihenfolge je Skill** (I, II, III).
 7. **Synergie:** Tragen Waffe und Skill denselben Effekt, hält er **1,5-mal so lange** (Leech: 1,5-mal so stark).
 8. **Erneut ausgelöst** frischt die Dauer auf, stärker wird nichts. Verschiedene Effekte liegen gleichzeitig.
-9. **Bosse taumeln** bei Stun nur kurz und sind danach einige Sekunden immun.
+9. **Bosse taumeln** bei Stun nur kurz und sind danach einige Sekunden immun. *(Seit #1594 überholt: Ein Stun hält Gorm nicht mehr an, er verlangsamt ihn nur; keine Immunität.)*
 10. **Am Gegner:** farbiger Schimmer, ein Effekt passend zum Status, darüber die Restzeit als kleine Zahl. Kein Rot.
 11. **Altar** im eigenen Raum mit eigenem Teleporter. Kein Skill erhöht das maximale Leben.
 12. **Erfahrungskurve B, schon in 1.0:** jede Stufe kostet gleich viel (270), ab Stufe 10 das Doppelte, ab Stufe 20 das Vierfache (Abschnitt 7). Der erste Skillpunkt kommt nach etwa 29 statt 14 Kills.
@@ -80,15 +80,17 @@ Gemeinsam: Taste **Q** (neues Feld `UseSkill` in `PlayerInput`), Werte unter `sk
 
 ## 4. Statuseffekte
 
-Startwerte = etwa die Hälfte des ersten Vorschlags (5 %, 1 s, 4 s, 40 %/4 s, 25 %/6 s). **Synergie** (Skill und eine ausgerüstete Waffe tragen denselben Effekt): jede Auslösung durch diesen Spieler hält 1,5-mal so lange (`statusEffects.synergyFactor`); Leech hat keine Dauer und wird 1,5-mal so stark.
+> **Nachtrag 2026-12-24 (Issue #1594):** Nach dem Spieltest von 0.14.0 fand der Mensch die Effekte zu kurz („Stun sollte signifikant stärker sein. - Gilt für alle elementareffekte“). Vorläufig, seit #1594 im Spiel: Stun 1,5 s; Cleansing Flame 10 Schaden/s für 4 s; Grave Chill 40 % für 4 s; Marked 25 % für 6 s; Leech 5 %; Chance je Treffer unverändert. Gorm: Stun verlangsamt ihn 20 % für 1,5 s statt Taumeln und Immunität, Grave Chill bleibt bei ihm 20 %, beides addiert sich nicht. Die Tabelle unten zeigt die Werte, die heute im Spiel sind; die Synergie ist noch nicht gebaut.
+
+Die ersten Startwerte waren etwa die Hälfte des ersten Vorschlags (5 %, 1 s, 4 s, 40 %/4 s, 25 %/6 s); seit #1594 gelten die höheren Werte in der Tabelle. **Synergie** (Skill und eine ausgerüstete Waffe tragen denselben Effekt): jede Auslösung durch diesen Spieler hält 1,5-mal so lange (`statusEffects.synergyFactor`); Leech hat keine Dauer und wird 1,5-mal so stark.
 
 | Effekt (im Spiel) | Wirkung | Startwert | mit Synergie | gegen Gorm | Schimmer und Effekt | Timer |
 |---|---|---|---|---|---|---|
-| **Leech** (Lifedrain) | Anteil des Schadens als Leben für den Angreifer | 2,5 % je Treffer | 3,75 % | voll | fahles Violett, dünner Faden zum Spieler | keiner (sofort) |
-| **Stun** | Gegner betäubt: kein Gehen, kein Angriff; ein ausholender Ghul bricht ab | 0,5 s | 0,75 s | **Taumeln 0,2 s**, bricht keine Ankündigung ab, danach **5 s immun** | Silbergrau, kreisende Funken über dem Kopf | ja |
-| **Cleansing Flame** | Schaden über Zeit, alle 0,5 s | 2 s, 5 Schaden/s | 3 s | voll | weißgold, kleine Flammen am Körper | ja |
-| **Grave Chill** (Grabeskälte) | langsamer (nur Bewegung, Ankündigungen bleiben gleich lang) | 20 % für 2 s | 3 s | voll | blassblau, Reif und kalter Hauch | ja |
-| **Marked** (Gezeichnet) | Gegner nimmt mehr Schaden, von allen Spielern | 12,5 % für 3 s | 4,5 s | voll | Aschweiß, ein Zeichen auf der Brust | ja |
+| **Leech** (Lifedrain) | Anteil des Schadens als Leben für den Angreifer | 5 % je Treffer | 7,5 % | voll | fahles Violett, dünner Faden zum Spieler | keiner (sofort) |
+| **Stun** | Gegner betäubt: kein Gehen, kein Angriff; ein ausholender Ghul bricht ab | 1,5 s | 2,25 s | **20 % langsamer** statt Stillstand, bricht keine Ankündigung ab | Silbergrau, kreisende Funken über dem Kopf | ja |
+| **Cleansing Flame** | Schaden über Zeit, alle 0,5 s | 4 s, 10 Schaden/s | 6 s | voll | weißgold, kleine Flammen am Körper | ja |
+| **Grave Chill** (Grabeskälte) | langsamer (nur Bewegung, Ankündigungen bleiben gleich lang) | 40 % für 4 s | 6 s | **20 %** | blassblau, Reif und kalter Hauch | ja |
+| **Marked** (Gezeichnet) | Gegner nimmt mehr Schaden, von allen Spielern | 25 % für 6 s | 9 s | voll | Aschweiß, ein Zeichen auf der Brust | ja |
 
 - **Auffrischen:** Neue Dauer = die längere von Rest und neuer Dauer; die Stärke bleibt. Verschiedene Effekte liegen nebeneinander.
 - **Timer, wörtlich gewünscht** („Überm Kopf ein kleiner Timer“): Restzeit je Effekt als kleine Zahl in seiner Farbe, Spielschrift englisch, also „0.4s“. Mehrere Effekte stehen untereinander, höchstens drei.
@@ -186,7 +188,7 @@ Je Zeile ein Issue und ein kleiner PR, Code-PRs nacheinander. Jedes Issue ist f�
 | 5 | Anzeige am Gegner | Platzhalter-Schimmer in der Effektfarbe und Timer über dem Kopf, gelesen aus einem Zustand in `Core`. | 3 | M |
 | 6 | Cleansing Flame | Schaden über Zeit durch `GameWorld.Damage`, der Kill zählt für den Auslöser; Eintrag in der Waffenliste. | 4 | S |
 | 7 | Grave Chill | Ghul, Fledermaus und Gorm gehen langsamer, Ankündigungen bleiben gleich lang; Eintrag in der Waffenliste. | 4 | S |
-| 8 | Stun | Gegner stehen still, ein ausholender Ghul bricht ab; Gorm taumelt nur kurz und ist danach immun. | 4 | M |
+| 8 | Stun | Gegner stehen still, ein ausholender Ghul bricht ab; Gorm taumelt nur kurz und ist danach immun (seit #1594: Gorm wird nur langsamer). | 4 | M |
 | 9 | Leech | Anteil des Schadens heilt den Angreifer, Bruchteile gesammelt, nie über das Maximum. | 4 | S |
 | 10 | Altarraum im Generator | Raumart `Altar` mit den Regeln aus Abschnitt 2, einer je Ebene; Test über 100 Ebenen, gleicher Seed = gleicher Grundriss. | – | M |
 | 11 | Teleporter am Altar | `TeleporterSite.Altar` wird platziert und freigeschaltet wie Start und Bosstor. | 10 | S |

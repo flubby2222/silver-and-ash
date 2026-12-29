@@ -15,6 +15,12 @@ public interface ITarget
     /// <summary>True if it can be hit right now (not lying on the ground, not dead).</summary>
     bool IsHittable { get; }
 
+    /// <summary>
+    /// True while whatever hits it bounces off: no damage and no effect, and a shot or knife does not go on through it
+    /// (Gorm while he roars, issue #1584).
+    /// </summary>
+    bool Deflects => false;
+
     /// <summary>Its body for hits (and collisions).</summary>
     CylinderBody Body { get; }
 

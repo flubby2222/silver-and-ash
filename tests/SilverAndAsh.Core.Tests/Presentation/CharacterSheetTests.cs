@@ -52,6 +52,7 @@ public class CharacterSheetTests
                 new("Stamina regen", "100 %"),
                 new("Melee", Text($"{Default.Blade.Damage}  Silver Blade")),
                 new("Ranged", Text($"{Default.Pistol.Damage}  Pistol")),
+                new("Crit damage", "150 %"),
                 new("Speed", Text($"{Default.Player.MaxSpeed:0.#} m/s")),
                 new("Experience", "100 %"),
             ],

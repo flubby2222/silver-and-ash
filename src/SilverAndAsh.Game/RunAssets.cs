@@ -1,4 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.World;
 using SilverAndAsh.Core.Logging;
 using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Game.Rendering;
@@ -81,11 +83,11 @@ internal sealed class RunAssets : IDisposable
             // Sirius' Relief, ready or spent (issue #438); without its model a stone placeholder.
             Well = Own(WellOfSiriusView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
 
-            // The teleporters, locked or unlocked (issue #480); without their models placeholder boxes.
+            // The teleporters, dormant, active or in use (issues #480, #1575); without their models placeholder boxes.
             Teleporters = Own(TeleporterView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
 
-            // The crossbow skeleton (issue #497) - for now only as the showroom's figure; without its models placeholder boxes.
-            CrossbowSkeleton = Own(CrossbowSkeletonViews.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
+            // The crossbow skeleton (issues #497, #334): the showroom's figures and the enemies of the level; without its models placeholder boxes.
+            CrossbowSkeleton = Own(CrossbowSkeletonViews.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log, levelShader));
 
             // The crypt warden (issues #530, #335): the showroom's figures and the enemies of the level.
             CryptWarden = Own(CryptWardenViews.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log, levelShader));
@@ -102,11 +104,23 @@ internal sealed class RunAssets : IDisposable
             // The wall niches (issue #538) - for now only in the showroom; without their models the walls stay bare.
             WallNiches = Own(WallNicheView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
 
+            // The wall pieces with real depth (issue #1543); without their models the walls stay plain.
+            WallTiles = Own(WallTileView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
+
+            // The models and flames of the rooms with fixed fittings (issue #1585): Gorm's hall. Each one is read when a level needs it.
+            RoomFittings = Own(new RoomFittingsView(Path.Combine(AppContext.BaseDirectory, "assets", "models"), levelShader.Shader, log));
+
             // The portcullises (issues #540, #558): in the doors of the arenas, and in the showroom falling and lifting in a loop.
             Portcullises = Own(PortcullisView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
 
+            // The doors only the showroom shows (issue #1574); without its model a doorway stays bare.
+            ExhibitDoors = Own(ExhibitDoorView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
+
             // The free-standing columns and their stages of breaking (issue #601); a stage without its model keeps the stand-in.
             Columns = Own(ColumnView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
+
+            // The props of the rooms, whole and broken (issue #1443); without a model a plain box.
+            Props = Own(PropView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
 
             // Pistol and silver blade with their hands (issue #249); a weapon without its two files keeps the boxes.
             var weaponModels = Own(WeaponModels.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
@@ -137,9 +151,28 @@ internal sealed class RunAssets : IDisposable
     /// <summary>The stones of walls, floors and ceilings.</summary>
     public LevelTextures Textures { get; }
 
+    /// <summary>What the picture shows of <paramref name="door"/> now: model, frame and portcullis (issue #1569).</summary>
+    public DrawnSurface DrawnOf(Door door, SurfaceVariants surfaces)
+    {
+        var drawn = new DrawnSurface();
+        Doors.AddDrawn(door, surfaces, Textures, drawn);
+        Portcullises.AddDrawn(door, surfaces, Textures, drawn);
+        return drawn;
+    }
+
+    /// <summary>What the picture shows of the wall piece <paramref name="tile"/> of <paramref name="level"/> (issue #1629).</summary>
+    public DrawnSurface DrawnOf(WallTile tile, Level level)
+    {
+        var drawn = new DrawnSurface();
+        WallTiles.AddDrawn(tile, level, drawn);
+        return drawn;
+    }
+
     public DoorView Doors { get; }
 
     public PortcullisView Portcullises { get; }
+
+    public ExhibitDoorView ExhibitDoors { get; }
 
     public ChestView Chests { get; }
 
@@ -161,7 +194,13 @@ internal sealed class RunAssets : IDisposable
 
     public WallNicheView WallNiches { get; }
 
+    public WallTileView WallTiles { get; }
+
+    public RoomFittingsView RoomFittings { get; }
+
     public ColumnView Columns { get; }
+
+    public PropView Props { get; }
 
     public ShockwaveView Shockwave { get; }
 

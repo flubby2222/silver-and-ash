@@ -1,0 +1,203 @@
+diff --git a/src/SilverAndAsh.Game/Rendering/HudReload.cs b/src/SilverAndAsh.Game/Rendering/HudReload.cs
+new file mode 100644
+index 00000000..20d4f7ff
+--- /dev/null
++++ b/src/SilverAndAsh.Game/Rendering/HudReload.cs
+@@ -0,0 +1,125 @@
++using System.Numerics;
++using Raylib_cs;
++using SilverAndAsh.Core.Presentation;
++
++namespace SilverAndAsh.Game.Rendering;
++
++/// <summary>
++/// The reload veil over a weapon niche (issue #1712): cut to the pointed shape of the niche's dark ground instead of a
++/// rectangle, with a silver rail as its front edge. The shape is read from the parts picture itself (the ground colour
++/// around the middle of the body), so it follows the niche whatever the atlas looks like. It still wanders from left to
++/// right and stays inside the frame (issue #389).
++/// </summary>
++internal sealed class HudReload : IDisposable
++{
++    private static readonly Color RailShadow = new(10, 8, 12, 230);
++    private static readonly Color RailLight = new(228, 228, 228, 255);
++    private static readonly Color RailMid = new(141, 145, 149, 255);
++
++    private readonly Texture2D _mask;
++    private readonly int _left;
++    private readonly int _right;
++    private readonly int _height;
++
++    private HudReload(Texture2D mask, int left, int right, int height)
++    {
++        _mask = mask;
++        _left = left;
++        _right = right;
++        _height = height;
++    }
++
++    /// <summary>Reads the shape of the niche ground out of <paramref name="niche"/> of the picture at <paramref name="imagePath"/>.</summary>
++    public static HudReload Load(string imagePath, HudPart niche)
++    {
++        var image = Raylib.LoadImage(imagePath);
++        try
++        {
++            var inside = NicheGround(ImagePixels.Rgba(image), image.Width, niche);
++            var mask = Raylib.GenImageColor(niche.Width, niche.Height, new Color(0, 0, 0, 0));
++            var (left, right) = (niche.Width, 0);
++            for (var y = 0; y < niche.Height; y++)
++            {
++                for (var x = 0; x < niche.Width; x++)
++                {
++                    if (inside[(y * niche.Width) + x])
++                    {
++                        Raylib.ImageDrawPixel(ref mask, x, y, Color.White);
++                        (left, right) = (Math.Min(left, x), Math.Max(right, x + 1));
++                    }
++                }
++            }
++
++            var texture = Raylib.LoadTextureFromImage(mask);
++            Raylib.UnloadImage(mask);
++            Raylib.SetTextureFilter(texture, TextureFilter.Point);
++            return new HudReload(texture, left, right, niche.Height);
++        }
++        finally
++        {
++            Raylib.UnloadImage(image);
++        }
++    }
++
++    /// <summary>The pixels of the ground: everything of the same colour reachable from the middle of the niche's body.</summary>
++    private static bool[] NicheGround(byte[] rgba, int imageWidth, HudPart niche)
++    {
++        uint ColourAt(int x, int y) => BitConverter.ToUInt32(rgba, 4 * (((niche.Y + y) * imageWidth) + niche.X + x));
++
++        var start = (X: niche.Body.X + (niche.Body.Width / 2), Y: niche.Body.Y + (niche.Body.Height / 2));
++        var ground = ColourAt(start.X, start.Y);
++        var inside = new bool[niche.Width * niche.Height];
++        var open = new Stack<(int X, int Y)>();
++        open.Push(start);
++        while (open.Count > 0)
++        {
++            var (x, y) = open.Pop();
++            if (x < 0 || y < 0 || x >= niche.Width || y >= niche.Height
++                || inside[(y * niche.Width) + x] || ColourAt(x, y) != ground)
++            {
++                continue;
++            }
++
++            inside[(y * niche.Width) + x] = true;
++            open.Push((x - 1, y));
++            open.Push((x + 1, y));
++            open.Push((x, y - 1));
++            open.Push((x, y + 1));
++        }
++
++        return inside;
++    }
++
++    /// <summary>Draws the veil of the niche placed at <paramref name="place"/>, <paramref name="progress"/> of the way through.</summary>
++    public void Draw(MenuRect place, float progress, Color veil)
++    {
++        var front = _left + (int)MathF.Round((_right - _left) * Math.Clamp(progress, 0f, 1f));
++        if (front >= _right)
++        {
++            return;
++        }
++
++        Columns(place, front, _right, veil);
++        Columns(place, front - 1, front, RailShadow);
++        Columns(place, front, front + 1, RailLight);
++        Columns(place, front + 1, front + 2, RailMid);
++    }
++
++    private void Columns(MenuRect place, int from, int to, Color colour)
++    {
++        (from, to) = (Math.Max(from, _left), Math.Min(to, _right));
++        if (to <= from)
++        {
++            return;
++        }
++
++        var fine = place.Width / _mask.Width;
++        Raylib.DrawTexturePro(
++            _mask,
++            new Rectangle(from, 0, to - from, _height),
++            new Rectangle(place.X + (from * fine), place.Y, (to - from) * fine, place.Height),
++            Vector2.Zero, 0f, colour);
++    }
++
++    public void Dispose() => Raylib.UnloadTexture(_mask);
++}
+diff --git a/src/SilverAndAsh.Game/Rendering/HudView.cs b/src/SilverAndAsh.Game/Rendering/HudView.cs
+index c21b9e94..c6e66b78 100644
+--- a/src/SilverAndAsh.Game/Rendering/HudView.cs
++++ b/src/SilverAndAsh.Game/Rendering/HudView.cs
+@@ -32,13 +32,15 @@ internal sealed class HudView : IDisposable
+     private readonly HudAtlas _atlas;
+     private readonly Texture2D _texture;
+     private readonly CardPictures _cardPictures;
++    private readonly HudReload _reload;
+     private string? _toast;
+     private StatusKind? _toastEffect;
+     private float _toastLeft;
+     private bool _disposed;
+ 
+-    private HudView(HudParts parts, HudAtlas atlas, PixelFont font, Texture2D texture, string hudDirectory)
++    private HudView(HudParts parts, HudAtlas atlas, PixelFont font, Texture2D texture, HudReload reload, string hudDirectory)
+     {
++        _reload = reload;
+         _cardPictures = new CardPictures(hudDirectory);
+         _parts = parts;
+         _atlas = atlas;
+@@ -156,7 +158,8 @@ internal sealed class HudView : IDisposable
+             }
+ 
+             Raylib.SetTextureFilter(texture, TextureFilter.Point);
+-            return new HudView(parts, new HudAtlas(parts, picture, file.Scale), font, texture, hudDirectory);
++            var reload = HudReload.Load(imagePath, picture["frame_weapon_0"]);
++            return new HudView(parts, new HudAtlas(parts, picture, file.Scale), font, texture, reload, hudDirectory);
+         }
+         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
+                                               or System.Text.Json.JsonException or FormatException
+@@ -245,14 +248,15 @@ internal sealed class HudView : IDisposable
+             DrawPieceTile(piece.Piece, piece.Area);
+         }
+ 
+-        // The reload veil over the weapon picture (issue #370), inside the frame and shrinking towards the right as the
+-        // reload comes on (issue #389); its left column is the light front edge.
++        // The reload veil over the weapon picture (issue #370), cut to the shape of the niche's ground (issue #1712) and
++        // shrinking towards the right as the reload comes on (issue #389).
+         var veilColor = ColorOf(_parts.ReloadVeil, _parts.ReloadVeilAlpha);
+-        var veilEdge = ColorOf(_parts.ReloadVeilEdge, _parts.ReloadVeilEdgeAlpha);
+-        foreach (var veil in picture.ReloadVeils)
++        foreach (var part in picture.Parts)
+         {
+-            Raylib.DrawRectangle(veil.X, veil.Y, 1, veil.Height, veilEdge);
+-            Raylib.DrawRectangle(veil.X + 1, veil.Y, veil.Width - 1, veil.Height, veilColor);
++            if (NicheSlot(part) is { } slot && readout.Weapons[slot].IsReloading)
++            {
++                _reload.Draw(_atlas.Piece(part).Target, readout.Weapons[slot].ReloadProgress, veilColor);
++            }
+         }
+ 
+         var shadow = ColorOf(_parts.TextShadow);
+@@ -305,6 +309,7 @@ internal sealed class HudView : IDisposable
+ 
+         Raylib.UnloadTexture(_texture);
+         _cardPictures.Dispose();
++        _reload.Dispose();
+         _disposed = true;
+     }
+ 
+@@ -381,6 +386,10 @@ internal sealed class HudView : IDisposable
+         Raylib.DrawTexturePro(_texture, ToRectangle(piece.Source), ToRectangle(piece.Target), Vector2.Zero, 0f, Color.White);
+     }
+ 
++    /// <summary>The place of the weapon whose niche <paramref name="part"/> is, or null for every other part.</summary>
++    private static int? NicheSlot(HudPlacedPart part) =>
++        part.Name.StartsWith("frame_weapon_", StringComparison.Ordinal) ? part.Name["frame_weapon_".Length] - '0' : null;
++
+     private static Rectangle ToRectangle(MenuRect rect) => new(rect.X, rect.Y, rect.Width, rect.Height);
+ 
+     private Color ColorOf(HudTextColor color) => ColorOf(color switch

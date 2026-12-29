@@ -50,9 +50,14 @@ public class BossLootSweepTests
     {
         if (givesTwoPieces)
         {
-            // Issue #1042: in these levels no chest outside the secret rooms gives equipment, so Gorm really gives two
-            // pieces - the second one lies at the fourth place, which the sweep checks like the others.
-            var run = LootReport.Run(Templates, Balance.Default, seed, seed).Single();
+            // Issue #1042: without a chest outside the secret rooms that gives equipment Gorm really gives two pieces - the
+            // second one lies at the fourth place, which the sweep checks like the others. Since issue #1568 the standard
+            // treasure chests always give, so this is a level without treasure chests.
+            var noTreasureChests = Balance.Default with
+            {
+                Chests = Balance.Default.Chests with { TreasureChestsMin = 0, TreasureChestsMax = 0 },
+            };
+            var run = LootReport.Run(Templates, noTreasureChests, seed, seed).Single();
             Assert.Equal(2, run.Pieces.Count(piece => piece.Source == LootReport.Gorm));
         }
 
@@ -115,6 +120,7 @@ public class BossLootSweepTests
             ("second piece", places.SecondEquipment, EquipmentDrop.BoxRadius, BossLootPlacement.EquipmentReach, at - (facing * BossLootPlacement.UnderGormDistance * 0.5f)),
         ];
         var faults = new List<string>();
+        var lies = at + GormCorpse.Slide(level, cells, at, facing);
         foreach (var (name, position, halfWidth, reach, lastResort) in pieces)
         {
             var where = string.Create(CultureInfo.InvariantCulture, $"{name} at ({position.X:0.00}|{position.Z:0.00})");
@@ -123,7 +129,8 @@ public class BossLootSweepTests
                 faults.Add($"{where} took its last resort");
             }
 
-            if (GormCorpse.Covers(at, facing, position, reach))
+            // His body lies where it has slid out of the stone (issue #1530).
+            if (GormCorpse.Covers(lies, facing, position, reach))
             {
                 faults.Add($"{where} lies under his body");
             }

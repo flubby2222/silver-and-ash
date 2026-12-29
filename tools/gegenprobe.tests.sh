@@ -7,6 +7,8 @@
 set -u
 
 replace="$(cd "$(dirname "$0")" && pwd)/gegenprobe-replace.pl"
+# The work folder of these tests goes to tmp/t of this working folder, not to C: (issue #1563).
+. "$(dirname "$0")/temp-umlenken.sh" && temp_umlenken "$(cd "$(dirname "$0")/.." && pwd)" || exit 2
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 passed=0
@@ -210,6 +212,10 @@ case "${1:-}" in
 esac
 # The arguments of each test run, one line per run, into STANDIN_ARGS if set (issue #712).
 [ -n "${STANDIN_ARGS:-}" ] && echo "$*" >> "$STANDIN_ARGS"
+# For the cases of issue #1563, into STANDIN_ENV if set: TEMP, the switch against lingering build servers and the
+# number of work folders in tmp/t during the run. While probe.txt holds "killme", the caller is ended.
+[ -n "${STANDIN_ENV:-}" ] && echo "${TEMP:-}|${MSBUILDDISABLENODEREUSE:-}|$(ls -d tmp/t/gegenprobe.* 2>/dev/null | wc -l | tr -d ' ')" >> "$STANDIN_ENV"
+if grep -q killme probe.txt; then kill -TERM "$PPID"; sleep 1; fi
 results=""
 hang_after=""
 while [ $# -gt 0 ]; do
@@ -329,6 +335,22 @@ expect 'run: caught, exit 0'                [ $? = 0 ]
 expect 'run: caught, file back'             probe_back
 expect 'run: caught, lock gone'             [ ! -e "$lock_of_repo" ]
 expect 'run: caught, says to build again'   grep -q 'still holds the changed code' "$work/lock-err"
+
+# The work folder, and with it what dotnet writes, lies in tmp/t of the working folder and is gone afterwards, also
+# after an abort (issue #1563).
+no_work_folder() { [ -z "$(ls -d "$repo"/tmp/t/gegenprobe.* 2>/dev/null)" ]; }
+( export STANDIN_ENV="$work/env"; run_probe broken ) > /dev/null 2>"$work/lock-err"
+expect 'temp: dotnet gets tmp/t, one work folder'   grep -q -E '[\\/]tmp[\\/]t[|]1[|]1$' "$work/env"
+expect 'temp: no other folder for any run'          [ "$(grep -c -v -E '[\\/]tmp[\\/]t[|]1[|]1$' "$work/env")" = 0 ]
+expect 'temp: no work folder left'                  no_work_folder
+: > "$work/lock-err"
+run_probe killme > /dev/null 2>"$work/lock-err"
+expect 'abort: exit 130'                            [ $? = 130 ]
+expect 'abort: says so'                             grep -q 'interrupted - restoring' "$work/lock-err"
+expect 'abort: file back'                           probe_back
+expect 'abort: no work folder left'                 no_work_folder
+expect 'abort: lock gone'                           [ ! -e "$lock_of_repo" ]
+expect 'abort: working folder clean'                [ -z "$(git -C "$repo" status --porcelain)" ]
 
 # A change that does not compile built nothing: the message must not claim the output holds it.
 : > "$work/lock-err"

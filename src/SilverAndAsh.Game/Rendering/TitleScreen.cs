@@ -4,8 +4,8 @@ using SilverAndAsh.Core.Presentation;
 namespace SilverAndAsh.Game.Rendering;
 
 /// <summary>
-/// The title screen: the game's name and a narrow panel with "Start", "Settings" and "Quit" (design "C2 Slim", issue
-/// #371; where what sits decides <see cref="MenuLayout.Title"/>).
+/// The title screen: the game's name and a narrow panel with "Start", "Settings" and "Quit" (the gothic panel, issue
+/// #1631; where what sits decides <see cref="MenuLayout.Title"/>).
 /// </summary>
 internal static class TitleScreen
 {

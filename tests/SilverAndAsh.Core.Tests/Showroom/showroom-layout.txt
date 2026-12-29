@@ -45,9 +45,9 @@ level WallCutouts WallCutout { X = 60, Z = 28, Side = South, From = 0.0000, To =
 level Columns Column { X = 25.0000, Z = 71.0000, Centre = (25.0000, 71.0000) }
 level Columns Column { X = 35.0000, Z = 71.0000, Centre = (35.0000, 71.0000) }
 cells  0 ####################################################################
-cells  1 #########ccc#ccc#ccc#ccc###############ccc##RRRR####################
-cells  2 #########ccc#ccc#ccc#ccc###############ccc##RRRR####################
-cells  3 ##########c###c###c###c#################c####RR#####################
+cells  1 #########ccc#ccc#ccc#ccc###############ccc##RRRR###ccc#ccc#ccc######
+cells  2 #########ccc#ccc#ccc#ccc###############ccc##RRRR###ccc#ccc#ccc######
+cells  3 ##########c###c###c###c#################c####RR#####c###c###c#######
 cells  4 #cccccccccccccccccccccccccccccccccccRRRRRRRRRRRRRRRRRRRRRRRRRRRRccc#
 cells  5 #cccccccccccccccccccccccccccccccccccRRRRRRRRRRRRRRRRRRRRRRRRRRRRccc#
 cells  6 #cccccccccccccccccccccccccccccccccccRRRRRRRRRRRRRRRRRRRRRRRRRRRRccc#
@@ -55,9 +55,9 @@ cells  7 #ccccccc############################RRRRRRRRRRRRRRRRRRRRRRRRRRRRccc#
 cells  8 #ccccccc#cccccccccccccccccccccccccccRRRRRRRRRRRRRRRRRRRRRRRRRRRRccc#
 cells  9 #ccc############################################################ccc#
 cells 10 #ccc############################################################ccc#
-cells 11 #ccc#####ccc#ccc#ccc#ccc###############ccc##RRRR################ccc#
-cells 12 #ccc#####ccc#ccc#ccc#ccc###############ccc##RRRR################ccc#
-cells 13 #ccc######c###c###c###c#################c####RR#################ccc#
+cells 11 #ccc#####ccc#ccc#ccc#ccc###############ccc##RRRR###ccc#ccc#ccc##ccc#
+cells 12 #ccc#####ccc#ccc#ccc#ccc###############ccc##RRRR###ccc#ccc#ccc##ccc#
+cells 13 #ccc######c###c###c###c#################c####RR#####c###c###c###ccc#
 cells 14 #ccc#cccccccccccccccccccccccccccccccRRRRRRRRRRRRRRRRRRRRRRRRRRRRccc#
 cells 15 #ccc#cccccccccccccccccccccccccccccccRRRRRRRRRRRRRRRRRRRRRRRRRRRRccc#
 cells 16 #ccc#cccccccccccccccccccccccccccccccRRRRRRRRRRRRRRRRRRRRRRRRRRRRccc#
@@ -65,9 +65,9 @@ cells 17 #ccc#ccc############################RRRRRRRRRRRRRRRRRRRRRRRRRRRRccc#
 cells 18 #ccc#ccc#cccccccccccccccccccccccccccRRRRRRRRRRRRRRRRRRRRRRRRRRRRccc#
 cells 19 #ccc#ccc############################################################
 cells 20 #ccc#ccc############################################################
-cells 21 #ccc#ccc#ccc#ccc#ccc#ccc###############ccc##RRRR####################
-cells 22 #ccc#ccc#ccc#ccc#ccc#ccc###############ccc##RRRR####################
-cells 23 #ccc#ccc##c###c###c###c#################c####RR#####################
+cells 21 #ccc#ccc#ccc#ccc#ccc#ccc###############ccc##RRRR###ccc#ccc#ccc######
+cells 22 #ccc#ccc#ccc#ccc#ccc#ccc###############ccc##RRRR###ccc#ccc#ccc######
+cells 23 #ccc#ccc##c###c###c###c#################c####RR#####c###c###c#######
 cells 24 #ccc#cccccccccccccccccccccccccccccccRRRRRRRRRRRRRRRRRRRRRRRRRRRRccc#
 cells 25 #ccc#cccccccccccccccccccccccccccccccRRRRRRRRRRRRRRRRRRRRRRRRRRRRccc#
 cells 26 #ccc#cccccccccccccccccccccccccccccccRRRRRRRRRRRRRRRRRRRRRRRRRRRRccc#
@@ -97,9 +97,9 @@ looks  7 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 looks  8 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 looks  9 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 looks 10 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-looks 11 AAAAAAAAABBBABBBABBBABBBAAAAAAAAAAAAAAABBBAABBBBAAAAAAAAAAAAAAAAAAAA
-looks 12 AAAAAAAAABBBABBBABBBABBBAAAAAAAAAAAAAAABBBAABBBBAAAAAAAAAAAAAAAAAAAA
-looks 13 AAAAAAAAAABAAABAAABAAABAAAAAAAAAAAAAAAAABAAAABBAAAAAAAAAAAAAAAAAAAAA
+looks 11 AAAAAAAAABBBABBBABBBABBBAAAAAAAAAAAAAAABBBAABBBBAAABBBABBBABBBAAAAAA
+looks 12 AAAAAAAAABBBABBBABBBABBBAAAAAAAAAAAAAAABBBAABBBBAAABBBABBBABBBAAAAAA
+looks 13 AAAAAAAAAABAAABAAABAAABAAAAAAAAAAAAAAAAABAAAABBAAAAABAAABAAABAAAAAAA
 looks 14 AAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAA
 looks 15 AAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAA
 looks 16 AAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAA
@@ -107,9 +107,9 @@ looks 17 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAA
 looks 18 AAAAAAAAABBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBAAAA
 looks 19 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 looks 20 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-looks 21 AAAAAAAAACCCACCCACCCACCCAAAAAAAAAAAAAAACCCAACCCCAAAAAAAAAAAAAAAAAAAA
-looks 22 AAAAAAAAACCCACCCACCCACCCAAAAAAAAAAAAAAACCCAACCCCAAAAAAAAAAAAAAAAAAAA
-looks 23 AAAAAAAAAACAAACAAACAAACAAAAAAAAAAAAAAAAACAAAACCAAAAAAAAAAAAAAAAAAAAA
+looks 21 AAAAAAAAACCCACCCACCCACCCAAAAAAAAAAAAAAACCCAACCCCAAACCCACCCACCCAAAAAA
+looks 22 AAAAAAAAACCCACCCACCCACCCAAAAAAAAAAAAAAACCCAACCCCAAACCCACCCACCCAAAAAA
+looks 23 AAAAAAAAAACAAACAAACAAACAAAAAAAAAAAAAAAAACAAAACCAAAAACAAACAAACAAAAAAA
 looks 24 AAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCAAAA
 looks 25 AAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCAAAA
 looks 26 AAAAAAAACCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCAAAA
@@ -329,6 +329,15 @@ exhibit WallNiches ExhibitWallNiche { Variant = C, Size = Room, Position = (121.
 exhibit Portcullises ExhibitPortcullis { Variant = A, X = 40, Z = 3, Side = North, Position = (81.0000, 0.0000, 7.0000) }
 exhibit Portcullises ExhibitPortcullis { Variant = B, X = 40, Z = 13, Side = North, Position = (81.0000, 0.0000, 27.0000) }
 exhibit Portcullises ExhibitPortcullis { Variant = C, X = 40, Z = 23, Side = North, Position = (81.0000, 0.0000, 47.0000) }
+exhibit Doors ExhibitDoor { Kind = Merchant, Variant = A, X = 52, Z = 3, Side = North, Position = (105.0000, 0.0000, 7.0000) }
+exhibit Doors ExhibitDoor { Kind = Loot, Variant = A, X = 56, Z = 3, Side = North, Position = (113.0000, 0.0000, 7.0000) }
+exhibit Doors ExhibitDoor { Kind = Gate, Variant = A, X = 60, Z = 3, Side = North, Position = (121.0000, 0.0000, 7.0000) }
+exhibit Doors ExhibitDoor { Kind = Merchant, Variant = B, X = 52, Z = 13, Side = North, Position = (105.0000, 0.0000, 27.0000) }
+exhibit Doors ExhibitDoor { Kind = Loot, Variant = B, X = 56, Z = 13, Side = North, Position = (113.0000, 0.0000, 27.0000) }
+exhibit Doors ExhibitDoor { Kind = Gate, Variant = B, X = 60, Z = 13, Side = North, Position = (121.0000, 0.0000, 27.0000) }
+exhibit Doors ExhibitDoor { Kind = Merchant, Variant = C, X = 52, Z = 23, Side = North, Position = (105.0000, 0.0000, 47.0000) }
+exhibit Doors ExhibitDoor { Kind = Loot, Variant = C, X = 56, Z = 23, Side = North, Position = (113.0000, 0.0000, 47.0000) }
+exhibit Doors ExhibitDoor { Kind = Gate, Variant = C, X = 60, Z = 23, Side = North, Position = (121.0000, 0.0000, 47.0000) }
 exhibit Columns ExhibitColumn { Stage = Intact, Position = (31.0000, 0.0000, 75.0000), Yaw = 1.9199 }
 exhibit Columns ExhibitColumn { Stage = Hit1, Position = (33.0000, 0.0000, 75.0000), Yaw = 1.9199 }
 exhibit Columns ExhibitColumn { Stage = Hit2, Position = (37.0000, 0.0000, 75.0000), Yaw = 1.9199 }
@@ -403,6 +412,15 @@ label ShowroomLabel { Text = Niche 6 m, Position = (77.0000, 2.6000, 57.4000) }
 label ShowroomLabel { Text = Portcullis, Position = (81.0000, 4.1000, 8.3000) }
 label ShowroomLabel { Text = Portcullis, Position = (81.0000, 4.1000, 28.3000) }
 label ShowroomLabel { Text = Portcullis, Position = (81.0000, 4.1000, 48.3000) }
+label ShowroomLabel { Text = Merchant door, Position = (105.0000, 4.1000, 8.3000) }
+label ShowroomLabel { Text = Loot door, Position = (113.0000, 4.1000, 8.3000) }
+label ShowroomLabel { Text = Barred door, Position = (121.0000, 4.1000, 8.3000) }
+label ShowroomLabel { Text = Merchant door, Position = (105.0000, 4.1000, 28.3000) }
+label ShowroomLabel { Text = Loot door, Position = (113.0000, 4.1000, 28.3000) }
+label ShowroomLabel { Text = Barred door, Position = (121.0000, 4.1000, 28.3000) }
+label ShowroomLabel { Text = Merchant door, Position = (105.0000, 4.1000, 48.3000) }
+label ShowroomLabel { Text = Loot door, Position = (113.0000, 4.1000, 48.3000) }
+label ShowroomLabel { Text = Barred door, Position = (121.0000, 4.1000, 48.3000) }
 label ShowroomLabel { Text = Deep niche, Position = (25.0000, 2.6000, 13.4000) }
 label ShowroomLabel { Text = Deep niche, shelf, Position = (33.0000, 2.6000, 13.4000) }
 label ShowroomLabel { Text = Deep niche, Position = (81.0000, 2.6000, 17.4000) }

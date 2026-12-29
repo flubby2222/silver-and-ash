@@ -29,7 +29,7 @@ public readonly record struct FlameSpot(Vector3 Foot, float Across, FlameSize Si
 /// the upper edges of the figure's silhouette (head, shoulders, arms, hands, feet), spread apart, none above the eyes
 /// (c2, <c>effekte_r4.py</c>: it takes the edge pixels of a picture). The game has no picture to take them from, so one
 /// table per kind of enemy lists such upper-edge points in the enemy's own space, read off the model seen from the front
-/// (ghoul.glb, bat.glb, gorm.glb). Sizes and phases are drawn once, as in the trial piece: the highest flame, on the head, is
+/// (ghoul.glb, bat.glb, gorm.glb, crossbow_skeleton_rest.glb). Sizes and phases are drawn once, as in the trial piece: the highest flame, on the head, is
 /// the largest.
 /// </summary>
 internal static class FlamePlacement
@@ -96,14 +96,39 @@ internal static class FlamePlacement
         new(0f, 0.55f, 2.47f, FlameSize.Small),
     ];
 
+    // The crossbow skeleton (issue #334) seen from the front: skull, shoulders and quiver, ribs, the bent arms, the hips, knees and
+    // feet. Its parts are those of CrossbowSkeletonBones, which carry the places; nothing burns on the crossbow.
+    private static readonly Perch[] SkeletonPerches =
+    [
+        new(0f, 0.06f, 1.84f, FlameSize.Large, CrossbowSkeletonBones.Skull),
+        new(-0.24f, 0.05f, 1.56f, FlameSize.Medium, CrossbowSkeletonBones.ShoulderPiece),
+        new(0.23f, 0.04f, 1.52f, FlameSize.Medium, CrossbowSkeletonBones.UpperArmLeft),
+        new(-0.10f, 0.08f, 1.47f, FlameSize.Small, CrossbowSkeletonBones.Chest),
+        new(0.10f, 0.08f, 1.47f, FlameSize.Small, CrossbowSkeletonBones.Chest),
+        new(0f, 0.10f, 1.18f, FlameSize.Small, CrossbowSkeletonBones.Chest),
+        new(-0.18f, 0.24f, 1.32f, FlameSize.Medium, CrossbowSkeletonBones.ForearmRight),
+        new(0.33f, 0.04f, 1.26f, FlameSize.Medium, CrossbowSkeletonBones.ForearmLeft),
+        new(0.03f, 0.50f, 1.41f, FlameSize.Small, CrossbowSkeletonBones.HandRight),
+        new(-0.13f, 0.04f, 1.05f, FlameSize.Small, CrossbowSkeletonBones.Hips),
+        new(0.13f, 0.04f, 1.05f, FlameSize.Small, CrossbowSkeletonBones.Hips),
+        new(-0.11f, 0.05f, 0.52f, FlameSize.Medium, CrossbowSkeletonBones.ShinRight),
+        new(0.11f, 0.13f, 0.52f, FlameSize.Medium, CrossbowSkeletonBones.ShinLeft),
+        new(-0.115f, 0.03f, 0.05f, FlameSize.Large, CrossbowSkeletonBones.FootRight),
+        new(0.115f, 0.19f, 0.05f, FlameSize.Large, CrossbowSkeletonBones.FootLeft),
+        new(0.06f, -0.12f, 1.62f, FlameSize.Small, CrossbowSkeletonBones.Quiver),
+    ];
+
     // The phases of the five frames, drawn once with a fixed seed (the trial piece draws them at random too).
     private static readonly int[] Phases = [0, 2, 4, 1, 3, 3, 0, 2, 4, 1, 2, 0, 3, 1, 4, 2];
 
     /// <summary>The spots of the flames of <paramref name="enemy"/> where it is now - one table per kind of enemy.</summary>
     internal static IReadOnlyList<FlameSpot> Of(IEnemy enemy) => Of(enemy, null);
 
-    /// <summary>The same for a ghoul drawn with <paramref name="gait"/> (crawling phase and weight as the picture has them, or null for none).</summary>
-    internal static IReadOnlyList<FlameSpot> Of(IEnemy enemy, GhoulMotion? gait)
+    /// <summary>
+    /// The same for a ghoul drawn with <paramref name="gait"/> (crawling phase and weight as the picture has them, or null for none),
+    /// and for a crossbow skeleton whose parts are drawn as <paramref name="bones"/> say (null: standing as in its model file).
+    /// </summary>
+    internal static IReadOnlyList<FlameSpot> Of(IEnemy enemy, GhoulMotion? gait, IReadOnlyList<BonePlacement>? bones = null)
     {
         ArgumentNullException.ThrowIfNull(enemy);
         var feet = enemy.ShownPosition;
@@ -112,9 +137,17 @@ internal static class FlamePlacement
             Ghoul ghoul => Place(GhoulPerches, feet, ghoul.Facing, false, GhoulBody.Of(ghoul, gait)),
             Bat => Place(BatPerches, feet, Vector3.UnitZ, true),
             Gorm gorm => Place(GormPerches, feet, gorm.Facing, false),
+            CrossbowSkeleton skeleton => PlaceOn(skeleton, bones),
             _ => Place(GhoulPerches, feet, Vector3.UnitZ, false),
         };
     }
+
+    private static FlameSpot[] PlaceOn(CrossbowSkeleton skeleton, IReadOnlyList<BonePlacement>? bones) =>
+    [
+        .. SkeletonPerches.Select((perch, i) => new FlameSpot(
+            CrossbowSkeletonBones.OnFigure(skeleton, new(perch.Side, perch.Up, perch.Forward), perch.Part, bones),
+            0f, perch.Size, Phases[i], i % 2 == 1)),
+    ];
 
     private static FlameSpot[] Place(Perch[] perches, Vector3 feet, Vector3 facing, bool acrossView, GhoulBody? body = null)
     {

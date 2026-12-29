@@ -133,11 +133,14 @@ public static class LootShimmer
     // (tools/beute-farbstaerke.py). The first measure of the old factors (they came from the old tier colours and from
     // gold) gave the floor glow of green 1.50 times, of blue 1.24 times and of purple 0.55 times the strength of
     // Vampiric - the verdict of the client: "green and blue are quite strong, purple quite weak".
+    // Measured again with the colours of set B (issue #1556): with the factors of #1354 the floor glow of the darker blue
+    // had 0.83 and of the lighter purple 0.84 times the strength of Vampiric, so those two got new factors; green (1.02)
+    // and orange (1.03) kept theirs.
     private static readonly IReadOnlyDictionary<ItemTier, float> GlowFactors = new Dictionary<ItemTier, float>
     {
         [ItemTier.Common] = 0.95f,
-        [ItemTier.Rare] = 0.94f,
-        [ItemTier.Epic] = 0.78f,
+        [ItemTier.Rare] = 1.10f,
+        [ItemTier.Epic] = 0.92f,
         [ItemTier.Legendary] = 0.71f,
         [ItemTier.Vampiric] = 0.76f,
     };

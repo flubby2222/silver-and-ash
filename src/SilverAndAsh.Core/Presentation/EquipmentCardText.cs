@@ -25,7 +25,7 @@ public static class EquipmentCardText
         if (piece.Weapon is { } weapon)
         {
             var hand = Weapons.Info(weapon).Hand == WeaponHand.Melee ? "Melee weapon" : "Ranged weapon";
-            return $"{hand} - now in your bag. Open it with G to take it in hand.";
+            return $"{hand}.";
         }
 
         return Items.Info(piece.Item!.Value, values).Effect;

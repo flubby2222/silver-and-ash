@@ -41,6 +41,12 @@ public enum LevelUpIcon
 
     /// <summary>Five rising stamina bars.</summary>
     StaminaBars,
+
+    /// <summary>A target ring round a drop of blood (precision, issue #1551).</summary>
+    Target,
+
+    /// <summary>The burst of a blow that lands (impact, issue #1595).</summary>
+    Burst,
 }
 
 /// <summary>What a card shows, before any placing: the boon and its texts.</summary>
@@ -82,6 +88,8 @@ public sealed record LevelUpContent(
         Boon.Health => LevelUpIcon.Heart,
         Boon.Damage => LevelUpIcon.Blade,
         Boon.Experience => LevelUpIcon.Eye,
+        Boon.CritDamage => LevelUpIcon.Target,
+        Boon.Stagger => LevelUpIcon.Burst,
         _ => LevelUpIcon.StaminaBars,
     };
 }

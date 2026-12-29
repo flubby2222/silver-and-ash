@@ -36,20 +36,25 @@ public class DamageRulesTests
     }
 
     [Fact]
-    public void A_pistol_headshot_does_triple_damage_and_is_critical()
+    public void A_pistol_headshot_does_the_base_crit_damage_and_is_critical()
     {
         var result = DamageRules.Standard().Calculate(new Hit(Weapon.Pistol, HitZone.Head, Base));
 
-        Assert.Equal(new DamageResult(105, true), result);
+        // Issue #1551: 35 x 150 % = 52.5, rounded half up.
+        Assert.Equal(new DamageResult(53, true), result);
     }
 
     [Fact]
-    public void A_pistol_body_shot_and_the_blade_get_no_zone_bonus()
+    public void A_body_hit_gets_no_zone_bonus_and_a_head_hit_is_critical_whatever_the_weapon()
     {
         var rules = DamageRules.Standard();
 
         Assert.Equal(new DamageResult(Base, false), rules.Calculate(new Hit(Weapon.Pistol, HitZone.Body, Base)));
-        Assert.Equal(new DamageResult(40, false), rules.Calculate(new Hit(Weapon.Blade, HitZone.Head, 40)));
+        Assert.Equal(new DamageResult(40, false), rules.Calculate(new Hit(Weapon.Blade, HitZone.Body, 40)));
+
+        // Issue #1551: critical damage belongs to the player, not the weapon. A swing never reports a head in the world
+        // (GameWorld.Combat), but a hit on a head is critical whatever made it.
+        Assert.Equal(new DamageResult(60, true), rules.Calculate(new Hit(Weapon.Blade, HitZone.Head, 40)));
     }
 
     [Fact]
@@ -73,7 +78,7 @@ public class DamageRulesTests
         rules.Add(blessedAmmo);
 
         Assert.Equal(new DamageResult(42, false), rules.Calculate(new Hit(Weapon.Pistol, HitZone.Body, Base)));
-        Assert.Equal(new DamageResult(126, true), rules.Calculate(new Hit(Weapon.Pistol, HitZone.Head, Base)));
+        Assert.Equal(new DamageResult(63, true), rules.Calculate(new Hit(Weapon.Pistol, HitZone.Head, Base)));   // 35 x 1.5 x 1.2
         Assert.Equal(40, rules.Calculate(new Hit(Weapon.Blade, HitZone.Body, 40)).Amount);
     }
 

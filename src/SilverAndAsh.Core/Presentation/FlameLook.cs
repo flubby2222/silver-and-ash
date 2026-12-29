@@ -193,23 +193,31 @@ public static class FlameLook
         foreach (var spot in readout.FlameSpots)
         {
             var frame = FrameOf(spot.Phase, ticks);
-            var runs = Runs[(int)spot.Size][frame][spot.Mirror ? 1 : 0];
-            var (width, height) = TexelsOf(spot.Size);
+            var (_, height) = TexelsOf(spot.Size);
             var foot = spot.Foot + (across * spot.Across) - new Vector3(0f, Sink * scale, 0f);
-            foreach (var run in runs)
-            {
-                var centre = foot
-                    + (across * (((run.Start + (run.Length / 2f)) - (width / 2f)) * texel))
-                    + new Vector3(0f, (run.Row + 0.5f) * texel, 0f);
-                boxes.Add(new FlameBox(centre, across, run.Length * texel, texel, ColourOf(run.Step)));
-            }
-
+            AddSprite(boxes, spot.Size, frame, spot.Mirror, foot, across, texel, ColourOf);
             tips.Add(foot + new Vector3(0f, height * texel, 0f));
         }
 
         AddSparks(boxes, tips, ticks, across, scale, distance);
         AddGlints(boxes, readout, eye, scale, distance);
         return boxes;
+    }
+
+    // One flame sprite standing with the middle of its lower edge at <paramref name="foot"/>, every run of texels a box; the
+    // cold flames of the teleporter (issue #1575) take the same sprites in other colours.
+    internal static void AddSprite(
+        List<FlameBox> boxes, FlameSize size, int frame, bool mirror, Vector3 foot, Vector3 across, float texel,
+        Func<int, (byte R, byte G, byte B)> colourOf)
+    {
+        var (width, _) = TexelsOf(size);
+        foreach (var run in Runs[(int)size][frame][mirror ? 1 : 0])
+        {
+            var centre = foot
+                + (across * (((run.Start + (run.Length / 2f)) - (width / 2f)) * texel))
+                + new Vector3(0f, (run.Row + 0.5f) * texel, 0f);
+            boxes.Add(new FlameBox(centre, across, run.Length * texel, texel, colourOf(run.Step)));
+        }
     }
 
     // Three sparks rising from the three highest flames, one after another over one second, each for 0.6 s: sideways a

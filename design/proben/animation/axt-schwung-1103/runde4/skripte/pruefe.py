@@ -1,0 +1,35 @@
+"""Prüft beide Hiebe in Vierteltick-Schritten und fünf Ladestufen, dazu das Ausholen beim Halten.
+Aufruf (Blenders Python, wegen numpy): python -X utf8 -I pruefe.py haltungen.json
+Meldet je Fassung: größte Reichweite, kleinster Abstand zum Auge, Durchstiche durch Pistole und Pistolenarm, offenes Ende.
+Gegenprobe: dieselbe Trefferhaltung, in die Pistole geschoben, muss Durchstiche melden."""
+import os
+import sys
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from hieb import RUHE, bahn, lerp, lies, werte4
+
+STUFEN = [float(x) for x in sys.argv[2].split(",")] if len(sys.argv) > 2 else (0.0, 0.25, 0.5, 0.75, 1.0)
+rot = False
+for name, v in lies(sys.argv[1]).items():
+    for g in STUFEN:
+        start = lerp(RUHE, v["halten"], g)
+        ws = [(t, werte4(bahn(v, t, start, g))) for t in np.arange(0, 33.61, 0.25)]
+        if g:
+            ws += [(-1, werte4(lerp(RUHE, v["halten"], q))) for q in np.linspace(0, g, 9)]
+        st = [(float(t), w["stoss"]) for t, w in ws if w["stoss"]]
+        en = [float(t) for t, w in ws if w["ende"]]
+        rot |= bool(st or en)
+        print(f"{name} Ladung {g:.2f}: reich max {max(w['reich'] for _, w in ws):.3f}  nah min {min(w['nah'] for _, w in ws):.3f}"
+              f"  Durchstiche {st if st else 0}  offenes Ende {en if en else 'nein'}")
+    n = {}
+    for cm in range(10, 31, 2):
+        k = np.array(bahn(v, 10, RUHE, 0.0), float)
+        k[0] += cm / 100
+        k[10] = 1.0
+        n[cm] = werte4(k)["stoss"]
+    print(f"{name} Gegenprobe, Treffer ungeschrumpft nach rechts geschoben (cm: Durchstiche): {n} "
+          f"{'gut' if any(n.values()) else 'FEHLER, Prüfung greift nicht'}")
+    rot |= not any(n.values())
+sys.exit(rot)

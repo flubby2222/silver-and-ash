@@ -3,13 +3,13 @@ using SilverAndAsh.Core.Gameplay;
 namespace SilverAndAsh.Core.World;
 
 /// <summary>
-/// Puts chests on the chest places ('C') of a generated level (decision record 0006). Treasure rooms get 1-2 chests that
-/// stand from the start, secret rooms one. About every seventh combat room (<see cref="ChestsBalance.CombatRoomChance"/>)
-/// gets one, on one of its chest places; it rises from the floor once the room is cleared. There is one kind of chest
-/// (issue #1306): each rolls first whether it is locked, then the tier of its contents by the shares of its room's kind
-/// and its lock (<see cref="ChestPlaceBalance"/>) - never above <see cref="ChestPlan.HighestTier"/>. Everything is rolled
-/// at once, so the same seed always gives the same chests. Each looks with its front towards the entrance of its room
-/// where there is room in front of it (<see cref="ChestFacing"/>, issue #990).
+/// Puts chests on the chest places ('C') of a generated level (decision record 0006). Chests stand only in treasure and
+/// secret rooms (issue #1568): treasure rooms get <see cref="ChestsBalance.TreasureChestsMin"/> to
+/// <see cref="ChestsBalance.TreasureChestsMax"/> chests, secret rooms one, all standing from the start. There is one kind
+/// of chest (issue #1306): each rolls first whether it is locked, then the tier of its contents by the shares of its
+/// room's kind and its lock (<see cref="ChestPlaceBalance"/>) - never above <see cref="ChestPlan.HighestTier"/>.
+/// Everything is rolled at once, so the same seed always gives the same chests. Each looks with its front towards the
+/// entrance of its room where there is room in front of it (<see cref="ChestFacing"/>, issue #990).
 /// </summary>
 public static class ChestPlacement
 {
@@ -21,32 +21,16 @@ public static class ChestPlacement
 
         // Own random numbers (from the seed): chests never shift the enemies' places, and enemies never the chests.
         var random = SeedStreams.Start(SeedStream.Chests, generated.Seed);
-        var combat = generated.Rooms.Where(room => room.Kind == RoomKind.Combat).ToList();
-
         var plans = new List<ChestPlan>();
-        foreach (var room in combat)
-        {
-            // Every combat room rolls, with or without a chest place - so templates never shift the others' chests.
-            var hasChest = random.NextDouble() < chests.CombatRoomChance;
-            var places = room.ChestSlots ?? [];
-            if (!hasChest || places.Count == 0)
-            {
-                continue;
-            }
 
-            var (x, z) = places[random.Next(places.Count)];
-            plans.Add(Roll(chests, x, z, room, risesWhenCleared: true, random));
-        }
-
-        // Treasure rooms: 1-2 chests standing from the start. Rolled after the combat rooms' chests, so these stay as
-        // they were.
+        // Treasure rooms: TreasureChestsMin to TreasureChestsMax chests.
         foreach (var room in generated.Rooms.Where(room => room.Kind == RoomKind.Treasure))
         {
             var places = PlacementMath.Shuffled(room.ChestSlots ?? [], random);
             var count = Math.Min(random.Next(chests.TreasureChestsMin, chests.TreasureChestsMax + 1), places.Count);
             foreach (var (x, z) in places.Take(count))
             {
-                plans.Add(Roll(chests, x, z, room, risesWhenCleared: false, random));
+                plans.Add(Roll(chests, x, z, room, random));
             }
         }
 
@@ -60,7 +44,7 @@ public static class ChestPlacement
             }
 
             var (x, z) = places[random.Next(places.Count)];
-            plans.Add(Roll(chests, x, z, room, risesWhenCleared: false, random));
+            plans.Add(Roll(chests, x, z, room, random));
         }
 
         return generated with { Chests = ChestFacing.Turn(generated, CapGoodChests(generated, chests, plans)) };
@@ -96,12 +80,12 @@ public static class ChestPlacement
     /// Lock and tier of the contents of a chest at (<paramref name="x"/>, <paramref name="z"/>) in <paramref name="room"/>:
     /// first the lock by the chance of the room's kind, then the tier by its shares for that lock.
     /// </summary>
-    private static ChestPlan Roll(ChestsBalance chests, int x, int z, PlacedRoom room, bool risesWhenCleared, Random random)
+    private static ChestPlan Roll(ChestsBalance chests, int x, int z, PlacedRoom room, Random random)
     {
         var values = chests.Of(room.Kind);
         var isLocked = random.NextDouble() < values.LockedChance;
         var tier = PickTier(values.Shares(isLocked), ChestPlan.HighestTierFor(isLocked), random);
-        return new ChestPlan(x, z, room.Index, tier, isLocked, risesWhenCleared);
+        return new ChestPlan(x, z, room.Index, tier, isLocked, RisesWhenCleared: false);
     }
 
     /// <summary>

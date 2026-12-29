@@ -31,6 +31,8 @@ Beispiel (Issue #938, Runde 23):
   blender --background --python tools/models/drehfilm.py -- jaeger.glb filme/drehung_blutmond --licht blutmond
   blender --background --python tools/models/drehfilm.py -- jaeger.glb filme/drehung_blutmond --licht blutmond --format gif
 """
+import os as _os, sys as _sys; _sys.path.append(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+import arbeitsordner  # noqa: E402,F401  temporary files go to tmp/t of this worktree (#1563)
 import argparse
 import json
 import math
@@ -39,7 +41,6 @@ import random
 import shutil
 import struct
 import sys
-import tempfile
 
 import bpy
 import numpy as np
@@ -324,7 +325,7 @@ if not GIF:
         N, fps, W, H, os.path.getsize(sc.render.filepath) / 1e6))
     sys.exit(0)
 
-tmp = tempfile.mkdtemp(prefix="drehfilm_")
+tmp = arbeitsordner.neu("drehfilm_")
 sc.render.image_settings.file_format = "PNG"
 sc.render.image_settings.color_mode = "RGB"
 sc.render.filepath = os.path.join(tmp, "bild_")

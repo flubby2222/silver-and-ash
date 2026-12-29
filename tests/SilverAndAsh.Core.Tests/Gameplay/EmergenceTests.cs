@@ -2,6 +2,7 @@ using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.World;
+using Xunit.Abstractions;
 
 namespace SilverAndAsh.Core.Tests.Gameplay;
 
@@ -10,7 +11,7 @@ namespace SilverAndAsh.Core.Tests.Gameplay;
 /// or the ceiling (bats), away from the doors. Before, they stood in the room already, could be shot through the open
 /// door and lured out - and the sealed room never cleared (softlock). Checked over many generated levels.
 /// </summary>
-public class EmergenceTests
+public class EmergenceTests(ITestOutputHelper output)
 {
     private const int Levels = 100;
 
@@ -111,8 +112,9 @@ public class EmergenceTests
                         Metres(Cell(enemy.Body.Position), door) >= Balance.Difficulty.DoorDistance,
                         $"{where}: enemy {enemy.Id} comes out {Metres(Cell(enemy.Body.Position), door)} m from a door."));
 
-                    // Who was far enough stays on its start cell.
-                    if (world.Players.All(player => FlatMetres(starts[enemy.Id], player.Position) >= least))
+                    // Who was far enough stays on its start cell - out of the player's reach while it comes out (issue #1573,
+                    // rule 3; those between are checked in the next test).
+                    if (world.Players.All(player => FlatMetres(starts[enemy.Id], player.Position) >= least + ReachWhileEmerging(player)))
                     {
                         Assert.Equal(starts[enemy.Id], enemy.Body.Position);
                     }
@@ -139,6 +141,150 @@ public class EmergenceTests
         // The case really happens: over all rooms, at least one enemy moved. (That the enemy under the player moved in
         // each room follows from the distance check above.)
         Assert.True(moved > 0);
+    }
+
+    // How far a player gets at most while an enemy comes out (issue #1573, rule 3), added up here from the values once more:
+    // two dashes, and the rest of the time in the air at top speed with the bonus of a perfect jump.
+    internal static float ReachWhileEmerging(Player player)
+    {
+        var values = Balance.Player;
+        var inTheAir = Balance.Difficulty.EmergeTime - (2f * values.DashDuration);
+        return (2f * values.DashDistance)
+            + (player.WalkSpeed * values.AirSpeedMultiplier * (1f + values.PerfectJumpSpeedBonus) * inTheAir);
+    }
+
+    [Fact]
+    public void An_enemy_placed_out_of_reach_keeps_the_spacing_to_the_others_if_a_cell_out_of_reach_does()
+    {
+        // Issue #1573, rule 3: of the cells far enough from the player those come first that keep difficulty.spacing to the
+        // other enemies; only without such a cell the distance to the player alone counts. Of two enemies too close to each
+        // other the one placed later had to have no better cell - so one of the two has none now either.
+        var difficulty = Balance.Difficulty;
+        var fartherForSpacing = 0;
+        var tooClose = new List<string>();
+        for (var seed = 0; seed < Levels; seed++)
+        {
+            var generated = LevelZero.Build(seed, Balance);
+            foreach (var plan in generated.Rooms.Where(room => room.Kind == RoomKind.Combat))
+            {
+                var probe = StartingIn(generated, seed, plan);
+                var first = EnemiesOf(probe, probe.Rooms[plan.Index]).OrderBy(enemy => enemy.Id).First();
+                var world = StartingAt(generated, seed, Cell(first.Body.Position), Balance);
+                var room = world.Rooms[plan.Index];
+                var enemies = EnemiesOf(world, room);
+                var starts = enemies.ToDictionary(enemy => enemy.Id, enemy => Cell(enemy.Body.Position));
+
+                world.Tick(PlayerInput.None);
+
+                var needed = difficulty.PlayerDistance + ReachWhileEmerging(world.Player);
+                float ToPlayer((int X, int Z) cell) => FlatMetres(world.Level.CellCenter(cell.X, cell.Z), world.Player.Position);
+
+                var doors = room.DoorIds.SelectMany(id => world.Doors[id].Cells).ToList();
+                var floor = room.Cells.ToHashSet();
+                var cells = enemies.ToDictionary(enemy => enemy.Id, enemy => Cell(enemy.Body.Position));
+                var free = room.Cells
+                    .Where(cell => !cells.ContainsValue(cell) && ToPlayer(cell) >= needed)
+                    .Where(cell => doors.All(door => !World.DoorSides.Breaks(door, cell, floor, difficulty)))
+                    .ToList();
+                bool KeepsSpacing((int X, int Z) cell, int id) =>
+                    cells.All(other => other.Key == id || Metres(cell, other.Value) >= difficulty.Spacing);
+
+                var placed = enemies.Select(enemy => enemy.Id).Where(id => cells[id] != starts[id] && ToPlayer(cells[id]) >= needed).ToList();
+                var hadBetterCell = placed.Where(id => free.Any(cell => KeepsSpacing(cell, id))).ToHashSet();
+                foreach (var id in placed)
+                {
+                    // The case this test is for: a nearer cell was free, but too close to another enemy.
+                    fartherForSpacing += KeepsSpacing(cells[id], id)
+                        && free.Any(cell => Metres(cell, starts[id]) < Metres(cells[id], starts[id]) && !KeepsSpacing(cell, id)) ? 1 : 0;
+
+                    // Allowed only if one of the two had no better cell; another enemy that never moved is no excuse.
+                    foreach (var other in cells.Keys.Where(other => other != id && Metres(cells[id], cells[other]) < difficulty.Spacing))
+                    {
+                        if (hadBetterCell.Contains(id) && (cells[other] == starts[other] || hadBetterCell.Contains(other)))
+                        {
+                            tooClose.Add($"seed {seed}, room {room.Index}: enemies {id} and {other} come out {Metres(cells[id], cells[other]):F1} m apart");
+                        }
+                    }
+                }
+            }
+        }
+
+        output.WriteLine($"placed farther away for the spacing {fartherForSpacing}, too close with a better cell {tooClose.Count}");
+        Assert.True(tooClose.Count == 0, $"{tooClose.Count} times although a cell keeps the spacing: {string.Join(" | ", tooClose.Take(3))}");
+        Assert.True(fartherForSpacing > 100, $"Only {fartherForSpacing} enemies were placed farther away for the spacing.");
+    }
+
+    [Fact]
+    public void An_enemy_a_player_could_reach_while_it_comes_out_is_placed_out_of_reach_if_the_room_has_a_cell_for_it()
+    {
+        // Issue #1573, rule 3: an enemy between the player distance and that distance plus the player's reach stayed on its
+        // start cell until then. Now it is placed elsewhere in the tick the room seals, still hidden, and stays there until
+        // it is out. Only in a room without a free cell that far away (clear of the doors) it may come out nearer (rule 4).
+        var difficulty = Balance.Difficulty;
+        var outOfReach = 0;
+        var noCell = 0;
+        for (var seed = 0; seed < Levels; seed++)
+        {
+            var generated = LevelZero.Build(seed, Balance);
+            foreach (var plan in generated.Rooms.Where(room => room.Kind == RoomKind.Combat))
+            {
+                var probe = StartingIn(generated, seed, plan);
+                var first = EnemiesOf(probe, probe.Rooms[plan.Index]).OrderBy(enemy => enemy.Id).First();
+                var world = StartingAt(generated, seed, Cell(first.Body.Position), Balance);
+                var room = world.Rooms[plan.Index];
+                var enemies = EnemiesOf(world, room);
+                var player = world.Player;
+                var needed = difficulty.PlayerDistance + ReachWhileEmerging(player);
+                var between = enemies
+                    .Where(enemy => FlatMetres(enemy.Body.Position, player.Position) >= difficulty.PlayerDistance)
+                    .Where(enemy => FlatMetres(enemy.Body.Position, player.Position) < needed)
+                    .ToList();
+                var starts = between.ToDictionary(enemy => enemy.Id, enemy => enemy.Body.Position);
+
+                world.Tick(PlayerInput.None);
+
+                var doors = room.DoorIds.SelectMany(id => world.Doors[id].Cells).ToList();
+                var floor = room.Cells.ToHashSet();
+                var occupied = enemies.Select(enemy => Cell(enemy.Body.Position)).ToHashSet();
+                var free = room.Cells
+                    .Where(cell => !occupied.Contains(cell))
+                    .Where(cell => doors.All(door => !World.DoorSides.Breaks(door, cell, floor, difficulty)))
+                    .Where(cell => FlatMetres(world.Level.CellCenter(cell.X, cell.Z), player.Position) >= needed)
+                    .ToList();
+                var placed = between.ToDictionary(enemy => enemy.Id, enemy => enemy.Body.Position);
+                foreach (var enemy in between)
+                {
+                    var where = $"Seed {seed}, room {room.Index}: enemy {enemy.Id}";
+                    var metres = FlatMetres(placed[enemy.Id], player.Position);
+                    if (metres < needed)
+                    {
+                        noCell++;
+                        Assert.True(free.Count == 0, $"{where} comes out {metres} m from the player although {free.Count} free cells are {needed} m away.");
+                        continue;
+                    }
+
+                    outOfReach++;
+                    Assert.True(placed[enemy.Id] != starts[enemy.Id], $"{where} stayed on its start cell.");
+                }
+
+                // Rule 2: it keeps its place until it is out (the tick it is out included); from the tick after that it acts and
+                // runs off. So every enemy is coming out now, is held to its place in every tick it is still coming out before,
+                // and is out at the end.
+                Assert.All(between, enemy => Assert.True(IsEmerging(enemy), $"Seed {seed}, room {room.Index}: enemy {enemy.Id} does not come out."));
+                for (var tick = 0; tick < EmergeTicks; tick++)
+                {
+                    var comingOut = between.Where(IsEmerging).ToList();
+                    world.Tick(PlayerInput.None);
+                    Assert.All(comingOut, enemy => Assert.Equal(placed[enemy.Id], enemy.Body.Position));
+                }
+
+                Assert.All(between, enemy => Assert.True(enemy.IsHittable && !IsEmerging(enemy), $"Seed {seed}, room {room.Index}: enemy {enemy.Id} is not out after the emerge time."));
+            }
+        }
+
+        // The case really happens, not only the way out for small rooms.
+        output.WriteLine($"placed out of reach {outOfReach}, in a room without a cell for it {noCell}");
+        Assert.True(outOfReach > 100, $"Only {outOfReach} enemies were placed out of reach ({noCell} had no cell for it).");
     }
 
     [Fact]

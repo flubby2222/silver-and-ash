@@ -14,6 +14,7 @@ param(
     [int]$Zeitgrenze = 60,
     [switch]$Behalten
 )
+. (Join-Path $PSScriptRoot 'temp-umlenken.ps1')   # temp files go to tmp\t of this worktree (#1563)
 $ErrorActionPreference = 'Stop'
 if (-not $Skript) { $Skript = Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) 'datensicherung.ps1' }
 $work = Join-Path ([IO.Path]::GetTempPath()) ('datensicherung-probe-' + [guid]::NewGuid().ToString('N'))

@@ -2,13 +2,15 @@ using System.Buffers.Binary;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
+using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
 
 namespace SilverAndAsh.Core.Tests.Presentation;
 
 /// <summary>
-/// The teleporter model "horn crystal" (issue #436) as tools/models/teleporter.py builds it: two horns on a two-step
-/// dais, a crystal floating between them. The expected numbers come from the script, not from the files.
+/// The teleporter model "circle of mirrors" (issue #1575, replaces the horn crystal of issue #436) as
+/// tools/models/teleporter.py builds it: three silver mirrors round a plate, a fire bowl on each. The expected numbers come
+/// from the script (design/proben/grafik/teleporter-1575/spiegelkreis.py), not from the files.
 /// </summary>
 public class TeleporterLookTests
 {
@@ -17,87 +19,62 @@ public class TeleporterLookTests
     private const string Body = "body";
     private const string Crystal = "crystal";
 
-    // tools/models/teleporter.py: CRYSTAL_Y, CRYSTAL_R, CRYSTAL_H.
-    private const float CrystalMiddle = 2.1f;
-    private const float CrystalRadius = 0.17f;
-    private const float CrystalHalfHeight = 0.35f;
+    // spiegelkreis.py: the plate is a twelve-sided disc, radius 0.985 up to 0.035 m, chamfered to 0.945 at 0.065 m.
+    private const float PlateRadius = 0.945f;
+    private const float PlateHeight = 0.065f;
 
-    // The dais: lower step radius 0.95 up to 0.12 m, upper step radius 0.78 from 0.08 m, 0.12 m high.
-    private const float LowerStepRadius = 0.95f;
-    private const float UpperStepRadius = 0.78f;
-    private const float DaisHeight = 0.08f + 0.12f;
-
-    public static TheoryData<string> BothFiles() => new("teleporter_locked.glb", "teleporter_unlocked.glb");
+    public static TheoryData<string> AllFiles() => new("teleporter_locked.glb", "teleporter_unlocked.glb", "teleporter_in_use.glb");
 
     [Theory]
-    [MemberData(nameof(BothFiles))]
+    [MemberData(nameof(AllFiles))]
     public void Every_file_has_the_body_and_the_crystal_in_this_order(string file)
     {
         var parts = GlbScene.Read(File.ReadAllBytes(Model(file)));
 
         Assert.Equal([Body, Crystal], parts.Select(part => part.Name));
-        Assert.Equal(Vector3.Zero, parts[0].Pivot);
-        Assert.Equal(new Vector3(0f, CrystalMiddle, 0f), parts[1].Pivot);
+        Assert.All(parts, part => Assert.Equal(Vector3.Zero, part.Pivot));
     }
 
+    // The top is the rim of the bowl on the tall mirror (2.82 m); in the dormant one the heap of ash stands higher (2.85 m).
     [Theory]
-    [MemberData(nameof(BothFiles))]
-    public void The_body_stands_on_the_floor_176_cm_wide_and_265_cm_high(string file)
+    [InlineData("teleporter_locked.glb", 2.851f)]
+    [InlineData("teleporter_unlocked.glb", 2.821f)]
+    [InlineData("teleporter_in_use.glb", 2.821f)]
+    public void The_body_stands_on_the_floor_within_its_own_cell(string file, float height)
     {
         var body = GlbScene.Read(File.ReadAllBytes(Model(file))).Single(part => part.Name == Body);
 
-        // The octagon of the lower step is turned by 22.5 degrees: its flat sides face the axes.
-        var halfWidth = LowerStepRadius * MathF.Cos(MathF.PI / 8f);
-        Assert.Equal(new Vector3(-halfWidth, 0f, -halfWidth), body.PositionMin, VectorTolerance);
-        Assert.Equal(halfWidth, body.PositionMax.X, Tolerance);
-        Assert.Equal(halfWidth, body.PositionMax.Z, Tolerance);
-        Assert.Equal(1.76f, 2f * halfWidth, 0.01f);
-
-        // The tip of a horn: from (0.58, 0.15) to (0.30, 2.15), then 0.5 m further along the horn.
-        var horn = Vector2.Normalize(new Vector2(0.30f - 0.58f, 2.15f - 0.15f));
-        var tip = 2.15f + (0.5f * horn.Y);
-        Assert.Equal(tip, body.PositionMax.Y, Tolerance);
-        Assert.Equal(2.65f, tip, 0.01f);
+        Assert.Equal(0f, body.PositionMin.Y, Tolerance);
+        Assert.Equal(height, body.PositionMax.Y, 0.005f);
+        Assert.Equal(1.93f, body.PositionMax.X - body.PositionMin.X, 0.01f);
+        Assert.Equal(1.90f, body.PositionMax.Z - body.PositionMin.Z, 0.01f);
+        Assert.All(
+            new[] { -body.PositionMin.X, body.PositionMax.X, -body.PositionMin.Z, body.PositionMax.Z },
+            reach => Assert.True(reach < 1f, $"{reach} m: out of the cell of 2 m"));
     }
 
     [Theory]
-    [MemberData(nameof(BothFiles))]
-    public void The_dais_is_20_cm_high_below_the_step_height(string file)
+    [MemberData(nameof(AllFiles))]
+    public void The_plate_is_flat_enough_to_step_on(string file)
     {
         var corners = GlbVertices.Read(File.ReadAllBytes(Model(file)))[Body];
 
-        // The corners of the upper step lie 0.78 m from the middle; the highest of them is the top of the dais.
-        var upperStep = corners.Where(corner => MathF.Abs(new Vector2(corner.X, corner.Z).Length() - UpperStepRadius) < Tolerance).ToList();
-        Assert.Equal(16, upperStep.Select(corner => (MathF.Round(corner.X, 3), MathF.Round(corner.Y, 3), MathF.Round(corner.Z, 3))).Distinct().Count());
-        Assert.Equal(DaisHeight, upperStep.Max(corner => corner.Y), Tolerance);
-        Assert.Equal(0.2f, DaisHeight, Tolerance);
+        var top = corners.Where(corner => MathF.Abs(new Vector2(corner.X, corner.Z).Length() - PlateRadius) < Tolerance).ToList();
+        Assert.Equal(12, top.Select(corner => (MathF.Round(corner.X, 3), MathF.Round(corner.Z, 3))).Distinct().Count());
+        Assert.Equal(PlateHeight, top.Max(corner => corner.Y), Tolerance);
     }
 
+    // 698: the trial piece had 872, its still flames are left out (the game draws moving ones).
     [Theory]
-    [MemberData(nameof(BothFiles))]
-    public void The_crystal_floats_above_the_eyes_of_a_player_on_the_dais(string file)
-    {
-        var crystal = GlbScene.Read(File.ReadAllBytes(Model(file))).Single(part => part.Name == Crystal);
-
-        Assert.Equal(new Vector3(-CrystalRadius, -CrystalHalfHeight, -CrystalRadius), crystal.PositionMin, VectorTolerance);
-        Assert.Equal(new Vector3(CrystalRadius, CrystalHalfHeight, CrystalRadius), crystal.PositionMax, VectorTolerance);
-
-        // Bottom edge 1.75 m, middle 2.1 m.
-        Assert.Equal(1.75f, crystal.Pivot.Y + crystal.PositionMin.Y, Tolerance);
-        Assert.Equal(2.1f, crystal.Pivot.Y, Tolerance);
-    }
-
-    [Theory]
-    [MemberData(nameof(BothFiles))]
-    public void Every_file_has_272_triangles_and_every_part_is_closed_all_round(string file)
+    [MemberData(nameof(AllFiles))]
+    public void Every_file_has_698_triangles_and_every_part_is_closed_all_round(string file)
     {
         var bytes = File.ReadAllBytes(Model(file));
         var triangles = Triangles(bytes);
         var corners = GlbVertices.Read(bytes);
 
-        // The crystal is an octahedron: eight triangles.
-        Assert.Equal(8, triangles[Crystal].Length / 3);
-        Assert.Equal(272, triangles.Values.Sum(indices => indices.Length / 3));
+        Assert.Equal(614, triangles[Body].Length / 3);
+        Assert.Equal(84, triangles[Crystal].Length / 3);
         foreach (var (name, indices) in triangles)
         {
             // Corners at the same place count as one (flat faces split them); then every edge has exactly two faces.
@@ -118,43 +95,108 @@ public class TeleporterLookTests
         }
     }
 
+    // Active and in use are the same shape (only the textures differ); dormant differs in the ash in its bowls alone, so the
+    // mirrors are the same in all three.
     [Fact]
-    public void Locked_and_unlocked_have_the_same_geometry()
+    public void The_three_states_share_their_mirrors()
     {
-        var locked = File.ReadAllBytes(Model("teleporter_locked.glb"));
-        var unlocked = File.ReadAllBytes(Model("teleporter_unlocked.glb"));
+        var dormant = GlbVertices.Read(File.ReadAllBytes(Model("teleporter_locked.glb")));
+        var active = GlbVertices.Read(File.ReadAllBytes(Model("teleporter_unlocked.glb")));
+        var inUse = GlbVertices.Read(File.ReadAllBytes(Model("teleporter_in_use.glb")));
 
-        Assert.Equal(GlbScene.Read(locked), GlbScene.Read(unlocked));
-        var lockedCorners = GlbVertices.Read(locked);
-        var unlockedCorners = GlbVertices.Read(unlocked);
-        var lockedTriangles = Triangles(locked);
-        var unlockedTriangles = Triangles(unlocked);
-        foreach (var name in new[] { Body, Crystal })
-        {
-            Assert.Equal(lockedCorners[name], unlockedCorners[name]);
-            Assert.Equal(lockedTriangles[name], unlockedTriangles[name]);
-        }
+        Assert.Equal(active[Body], inUse[Body]);
+        Assert.Equal(active[Crystal], inUse[Crystal]);
+        Assert.Equal(active[Crystal], dormant[Crystal]);
+        Assert.NotEqual(active[Body], dormant[Body]);
+    }
+
+    // spiegelkreis.py: the glass is 2.4 cm thick and 0.524 m wide, in mirrors 0.80 m from the middle that lean 3 degrees
+    // towards it; from 0.386 to 2.239 m, in the tall mirror opposite the front (stretched 1.16 times above 0.30 m) from
+    // 0.400 to 2.550 m. Leaning, its foot lies 0.791 m out and its top nearer to the middle.
+    [Theory]
+    [InlineData(180f, 0.400f, 2.550f, 0.654f)]
+    [InlineData(60f, 0.386f, 2.239f, 0.671f)]
+    [InlineData(300f, 0.386f, 2.239f, 0.671f)]
+    public void The_glass_of_every_mirror_sits_in_its_frame(float degrees, float bottom, float top, float nearest)
+    {
+        const float Millimetres = 0.002f;
+        var radians = degrees * MathF.PI / 180f;
+        var outwards = new Vector2(MathF.Sin(radians), MathF.Cos(radians));
+        var across = new Vector2(MathF.Cos(radians), -MathF.Sin(radians));
+        var glass = GlbVertices.Read(File.ReadAllBytes(Model("teleporter_unlocked.glb")))[Crystal];
+
+        // The other two mirrors stand a third of the circle away: none of their corners lies this far out this way.
+        var own = glass.Where(corner => Vector2.Dot(new Vector2(corner.X, corner.Z), outwards) > 0.5f).ToList();
+
+        Assert.NotEmpty(own);
+        Assert.Equal(bottom, own.Min(corner => corner.Y), Millimetres);
+        Assert.Equal(top, own.Max(corner => corner.Y), Millimetres);
+        Assert.Equal(-0.262f, own.Min(corner => Vector2.Dot(new Vector2(corner.X, corner.Z), across)), Millimetres);
+        Assert.Equal(0.262f, own.Max(corner => Vector2.Dot(new Vector2(corner.X, corner.Z), across)), Millimetres);
+        Assert.Equal(nearest, own.Min(corner => Vector2.Dot(new Vector2(corner.X, corner.Z), outwards)), Millimetres);
+        Assert.Equal(0.791f, own.Max(corner => Vector2.Dot(new Vector2(corner.X, corner.Z), outwards)), Millimetres);
     }
 
     // Issue #480: what the game draws and how.
     [Fact]
-    public void The_look_names_the_parts_of_the_files_in_their_order()
+    public void The_look_names_the_parts_of_the_files_and_a_file_of_its_own_for_every_state()
     {
         Assert.Equal([Body, Crystal], TeleporterLook.Parts.Select(part => part.Name));
         Assert.All(TeleporterLook.Parts, part => Assert.Null(part.Parent));
-        Assert.True(File.Exists(Model(TeleporterLook.FileName(unlocked: false))));
-        Assert.True(File.Exists(Model(TeleporterLook.FileName(unlocked: true))));
-        Assert.NotEqual(TeleporterLook.FileName(unlocked: false), TeleporterLook.FileName(unlocked: true));
+
+        var files = Enum.GetValues<TeleporterState>().Select(TeleporterLook.FileName).ToList();
+
+        Assert.Equal(["teleporter_locked.glb", "teleporter_unlocked.glb", "teleporter_in_use.glb"], files);
+        Assert.Equal(3, files.Select(file => Convert.ToHexString(File.ReadAllBytes(Model(file)))).Distinct().Count());
     }
 
     [Theory]
-    [InlineData(Crystal, true, true)]
-    [InlineData(Crystal, false, false)]
-    [InlineData(Body, true, false)]
-    [InlineData(Body, false, false)]
-    public void Only_the_crystal_of_an_unlocked_teleporter_glows(string part, bool unlocked, bool glows)
+    [InlineData(Crystal, TeleporterState.Dormant, false)]
+    [InlineData(Crystal, TeleporterState.Active, true)]
+    [InlineData(Crystal, TeleporterState.InUse, true)]
+    [InlineData(Body, TeleporterState.Dormant, false)]
+    [InlineData(Body, TeleporterState.Active, false)]
+    [InlineData(Body, TeleporterState.InUse, false)]
+    public void Only_the_mirror_glass_of_a_found_teleporter_glows(string part, TeleporterState state, bool glows)
     {
-        Assert.Equal(glows, TeleporterLook.Glows(part, unlocked));
+        Assert.Equal(glows, TeleporterLook.Glows(part, state));
+    }
+
+    // The view cone tests one sphere: nothing of the teleporter may stick out of it, or it vanishes at the edge of the picture
+    // while a part of it should still be seen. Flames and sparks included, from near and far (far flames are drawn in whole
+    // pixels and grow a little).
+    [Theory]
+    [MemberData(nameof(AllFiles))]
+    public void Every_corner_of_the_model_fits_into_the_sphere_of_the_view_test(string file)
+    {
+        var middle = new Vector3(0f, TeleporterLook.HalfHeight, 0f);
+
+        var corners = GlbVertices.Read(File.ReadAllBytes(Model(file))).Values.SelectMany(part => part);
+
+        Assert.All(corners, corner => Assert.True(
+            Vector3.Distance(middle, corner) <= TeleporterLook.BoundingRadius, $"{corner} sticks out"));
+        Assert.All(corners, corner => Assert.True(corner.Y <= 2f * TeleporterLook.HalfHeight, $"{corner} is too high"));
+    }
+
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(6f)]
+    [InlineData(15f)]
+    public void Every_flame_and_spark_fits_into_the_sphere_of_the_view_test(float distance)
+    {
+        var middle = new Vector3(0f, TeleporterLook.HalfHeight, 0f);
+        var eye = new Vector3(0f, 1.6f, distance);
+
+        for (var ticks = 0; ticks < 120; ticks++)
+        {
+            var boxes = TeleporterFlames.Of(Vector3.Zero, Vector3.Zero, TeleporterState.InUse, ticks, eye);
+            Assert.All(boxes, box =>
+            {
+                var top = box.Centre + new Vector3(0f, box.HeightOrTexel / 2f, 0f);
+                Assert.True(Vector3.Distance(middle, top) <= TeleporterLook.BoundingRadius, $"tick {ticks}: {top} sticks out");
+                Assert.True(top.Y <= 2f * TeleporterLook.HalfHeight, $"tick {ticks}: {top} is too high");
+            });
+        }
     }
 
     [Fact]
@@ -162,10 +204,8 @@ public class TeleporterLookTests
     {
         var names = Enum.GetValues<SilverAndAsh.Core.World.TeleporterSite>().Select(TeleporterLook.PlaceName).ToList();
 
-        Assert.Equal(["Start Hall", "Boss Gate"], names);
+        Assert.Equal(["Start Hall", "Boss Gate", "Midway Hall"], names);
     }
-
-    private static readonly VectorComparer VectorTolerance = new();
 
     private static string Model(string file)
     {
@@ -204,11 +244,4 @@ public class TeleporterLookTests
     }
 
     private static int Offset(JsonElement element) => element.TryGetProperty("byteOffset", out var o) ? o.GetInt32() : 0;
-
-    private sealed class VectorComparer : IEqualityComparer<Vector3>
-    {
-        public bool Equals(Vector3 x, Vector3 y) => Vector3.Distance(x, y) < Tolerance;
-
-        public int GetHashCode(Vector3 obj) => 0;
-    }
 }

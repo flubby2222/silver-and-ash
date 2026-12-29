@@ -76,15 +76,32 @@ public class BossMusicTests
     }
 
     [Fact]
+    public void No_section_of_phase_1_holds_a_bar_with_the_pumping_tone_or_the_riser()
+    {
+        // Issue #1591: bars 9-34 of the file carry the riser (9-16) or the pumping low tone (17-34); both belong to
+        // phase 2. Every section that follows phase 1 on its own must lie outside them.
+        var boss = MusicPieces.BossR43;
+        var reached = new HashSet<string>();
+        for (var name = BossSections.Phase1; name is not null && reached.Add(name); name = boss.Section(name).Next)
+        {
+            var section = boss.Section(name);
+            var last = section.FirstBar + section.Bars - 1;
+            Assert.True(last < 9 || section.FirstBar > 34, $"'{name}' plays bars {section.FirstBar}-{last}");
+        }
+
+        Assert.Equal([BossSections.Percussion, BossSections.Phase1, BossSections.Phase1Loop], reached.Order().ToArray());
+    }
+
+    [Fact]
     public void Phase_1_runs_once_through_and_then_the_percussion_and_the_loop_from_bar_3_take_turns()
     {
         // Issue #1254 replaced the rule "phase 1 runs once and then loops from bar 3": after the first eight bars the
-        // percussion section (bars 25-32) and the loop over bars 3-8 take turns until the riser.
+        // percussion section (bars 35-42 since issue #1591) and the loop over bars 3-8 take turns until the riser.
         var boss = MusicPieces.BossR43;
         var loop = boss.Section(BossSections.Phase1Loop);
         Assert.Equal((3, 6, false), (loop.FirstBar, loop.Bars, loop.Loops));
         var percussion = boss.Section(BossSections.Percussion);
-        Assert.Equal((25, 8, false), (percussion.FirstBar, percussion.Bars, percussion.Loops));
+        Assert.Equal((35, 8, false), (percussion.FirstBar, percussion.Bars, percussion.Loops));
         Assert.Equal(BossSections.Percussion, boss.Section(BossSections.Phase1).Next);
         Assert.Equal(BossSections.Phase1Loop, percussion.Next);
         Assert.Equal(BossSections.Percussion, loop.Next);
@@ -812,19 +829,23 @@ public class BossMusicTests
         Assert.True(RunUntil(world, PlayerInput.None, 20 * Second, _ => gorm.IsInPhase2), "He never roared.");
         Assert.Single(world.Events.OfType<GormRoared>());
 
-        // A blow every tick for two seconds, each one through the world's own step.
-        for (var tick = 0; tick < 2 * Second; tick++)
+        // A blow every tick for four seconds, each one through the world's own step. None gets through while he still
+        // roars (issue #1584); every one after it does.
+        for (var tick = 0; tick < 4 * Second; tick++)
         {
             var health = gorm.Health;
             var hit = new List<GameEvent>();
+            var roaring = gorm.State == GormState.Roaring;
             gorm.TakeDamage(1, hit);
-            Assert.Equal(health - 1, gorm.Health);
+            Assert.Equal(roaring ? health : health - 1, gorm.Health);
             Assert.DoesNotContain(hit, e => e is GormRoared);
 
             world.Tick(PlayerInput.None);
             Assert.DoesNotContain(world.Events, e => e is GormRoared or BossTensionReached);
             Assert.True(gorm.IsInPhase2);
         }
+
+        Assert.NotEqual(GormState.Roaring, gorm.State);
     }
 
     [Fact]

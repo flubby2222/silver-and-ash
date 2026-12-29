@@ -107,10 +107,12 @@ public sealed partial class GameWorld
 
     // Whoever takes a piece first gets it: it leaves the floor at once, so in online co-op a second player pressing F
     // in the same tick (later in the order of Players) finds nothing there any more. A weapon goes with its magazine into
-    // a free ranged place, otherwise into the bag (issue #434); an item needs no place.
+    // a free ranged place (issue #434), and without one - a melee one always - into the hand (issue #1576); an item
+    // needs no place.
     private void Take(EquipmentDrop drop, Player taker)
     {
-        if (!Receive(taker, drop.Piece, (drop as WeaponDrop)?.Ranged))
+        var swapped = drop is WeaponDrop full && !taker.HasRoomFor(full.Kind) ? full : null;
+        if (swapped is null && !Receive(taker, drop.Piece, (drop as WeaponDrop)?.Ranged))
         {
             return;
         }
@@ -120,6 +122,32 @@ public sealed partial class GameWorld
         {
             Effect = drop.Piece.Weapon is { } kind ? WeaponEffects.Of(kind) : null,
         });
+        if (swapped is not null)
+        {
+            Swap(swapped, taker);
+        }
+    }
+
+    // No free place (issue #1576): the weapon goes into the hand and the one from there lies where it lay - hovering over its
+    // chest if that one did, not falling into it.
+    private void Swap(WeaponDrop drop, Player taker)
+    {
+        var told = taker.Events.Count;
+        taker.SwapIntoHand(drop.Kind, drop.Ranged, drop.Position, drop.Wait);
+        foreach (var gameEvent in taker.Events.Skip(told).ToList())
+        {
+            _events.Add(gameEvent);
+            if (gameEvent is WeaponDropped dropped)
+            {
+                var left = new WeaponDrop(_nextEquipmentDropId++, dropped.Kind, dropped.Position, dropped.Ranged, dropped.Wait);
+                if (drop.Hovers)
+                {
+                    left.BeginReveal(drop.ChestId, 0);
+                }
+
+                _equipmentDrops.Add(left);
+            }
+        }
     }
 
     // F starts the opening: a locked chest unlatches, then the lid slams open (issue #1338). The world runs on meanwhile;
@@ -135,8 +163,8 @@ public sealed partial class GameWorld
     // no blood vial (issue #1304) - those come from the dead.
     private void DropChestContents(Chest chest)
     {
-        // Equipment from the loot pool (decision record 0008), at least of the tier planned for the chest and never above
-        // its highest (Vampiric only from a chest made locked, issue #1306) - if the loot plan of the run gave this chest
+        // Equipment from the loot pool (decision record 0008), at least of the tier planned for the chest (below it only if
+        // nothing from that tier up is left, issue #1568) and never above its highest (Vampiric only from a chest made locked, issue #1306) - if the loot plan of the run gave this chest
         // some (issue #974). The draw comes from the pool's own generator, so keys, silver and
         // fights do not shift with it (chests roll no silver or vials any more, issue #1304).
         var chosen = _chestPieces.GetValueOrDefault(chest.Id);
@@ -146,7 +174,14 @@ public sealed partial class GameWorld
         }
 
         var kind = _lootGuarantee.ChestKinds.TryGetValue(chest.Id, out var isItem) ? isItem : (bool?)null;
-        var piece = chosen ?? LootPool.Draw(chest.Plan.Tier, item: kind, exact: kind is not null, highestTier: chest.Plan.HighestTier);
+        var piece = chosen ?? LootPool.Draw(chest.Plan.Tier, item: kind, exact: kind is not null, highestTier: chest.Plan.HighestTier, orLower: true);
+        if (piece is null)
+        {
+            // The rule for a pool with nothing left for this chest (issue #1568): it stays open and empty - no silver
+            // and no vial instead (issue #1304). The pool holds far more than the chests of a level can draw.
+            return;
+        }
+
         var drop = DropEquipment(piece, 0, chest.Position + new Vector3(0f, ChestRevealTiming.HoverHeight, 0f));
         drop?.BeginReveal(chest.Id, ChestRevealTiming.TotalTicks(drop.Piece.Tier));
 

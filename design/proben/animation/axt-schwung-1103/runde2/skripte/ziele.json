@@ -1,0 +1,6 @@
+{
+  "hit": {"mitte": [398, 222], "winkel": 30, "flaeche": 13000, "flach": 4500, "luft": 30, "stulpe": 10000, "knick": 30, "biss": [11, 6, 0.018], "start": [-15.777, -17.048, -0.394, 0.052, -0.048, 0.087, 1.0, 6.21], "schneide": 140, "wtol": 14, "faust": 385, "stx": 80, "tief": 395, "reich": 0.29, "arm": 26, "gross": 19000, "tol": 22},
+  "chit": {"mitte": [388, 222], "winkel": 36, "flaeche": 13000, "flach": 4500, "luft": 30, "stulpe": 10000, "knick": 30, "biss": [9, 9, 0.012], "start": [-20.697, -23.969, -7.806, 0.057, -0.058, 0.068, 0.997, 11.614], "schneide": 148, "wtol": 14, "faust": 385, "stx": 80, "tief": 395, "reich": 0.29, "arm": 26, "gross": 19000, "tol": 22},
+  "cock": {"mitte": [222, 122], "winkel": -30, "wtol": 6, "flaeche": 22000, "rand": 14, "flach": 6000, "knick": 16, "stulpe": 14000, "schneide": 95, "reich": 0.29, "start": [-5.135, 28.98, 6.169, 0.01, 0.03, 0.014, 1, 0]},
+  "wind": {"mitte": [160, 128], "winkel": -48, "wtol": 6, "flaeche": 26000, "rand": 12, "flach": 6600, "knick": 24, "stulpe": 14000, "schneide": 80, "reich": 0.29, "start": [-11.246, 52.086, 12.277, 0.005, 0.03, -0.003, 1, 0]}
+}

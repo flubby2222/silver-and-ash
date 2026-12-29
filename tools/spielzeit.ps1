@@ -46,7 +46,7 @@ foreach ($zeile in Get-Content -LiteralPath $Pfad -Encoding UTF8) {
     if ($tag -lt $ab) { continue }
     if ($zeile -match '\| ticks (\d+)') { $sekunden = ([int]$Matches[1]) / 60.0 }
     $raum = '-'
-    if ($zeile -match '\| room (.+)$') { $raum = $Matches[1].Trim() }
+    if ($zeile -match '\| room ([^|]+)') { $raum = $Matches[1].Trim() }
 
     $laeufe += [pscustomobject]@{ Ausgang = $ausgang; Sekunden = $sekunden; Raum = $raum }
 }

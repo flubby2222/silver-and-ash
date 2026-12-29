@@ -76,21 +76,19 @@ public sealed partial class GameWorld
     }
 
     /// <summary>
-    /// The tick of <paramref name="player"/> itself: moving, its weapons and menus. A sealed room keeps them in; a weapon
-    /// dropped from the inventory lies where they stood.
+    /// The tick of <paramref name="player"/> itself: moving, its weapons and menus. A sealed room keeps them in.
     /// </summary>
     private void MovePlayer(Player player, PlayerInput input)
     {
         var sealedIn = SealedRoomOf(player);
         player.SetLevelIsEmpty(NoEnemyAlive());
-        player.Tick(input);
-        _events.AddRange(player.Events);
-        KeepInSealedRoom(player, sealedIn);
+        player.Combo.HoldTime(_gorm is { Deflects: true });   // no hit can count in these ticks (issue #1618)
 
-        foreach (var dropped in player.Events.OfType<WeaponDropped>())
-        {
-            _equipmentDrops.Add(new WeaponDrop(_nextEquipmentDropId++, dropped.Kind, dropped.Position, dropped.Ranged));
-        }
+        // What a dash broke happened within the tick (issue #1737): it is told after the dash, as after a blow.
+        var told = _events.Count;
+        player.Tick(input);
+        _events.InsertRange(told, player.Events);
+        KeepInSealedRoom(player, sealedIn);
     }
 
     /// <summary>
@@ -120,6 +118,7 @@ public sealed partial class GameWorld
         }
 
         Teleport(player, input.TeleportTo);
+        TravelFromMap(player, input.TeleportTo is null ? input.TravelFromMapTo : null);
         EnterRooms(player);
         UnlockTeleporters(player);
     }
@@ -192,7 +191,7 @@ public sealed partial class GameWorld
         {
             if (!_asleep.Contains(bat.Id) && ((IEnemy)bat).IsOut && !IsShowroom)
             {
-                bat.Act(_enemyLevel, Players, _events);
+                bat.Act(_enemyLevel, Players, _events, FlierPaths());
             }
 
             bat.Tick(_enemyLevel, _events);
@@ -242,6 +241,7 @@ public sealed partial class GameWorld
 
         TickDoors();
         _stairs?.Tick();
+        LandFallingProps();
     }
 
     /// <summary>

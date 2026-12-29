@@ -27,8 +27,8 @@ try {
     $utf8 = New-Object System.Text.UTF8Encoding $false
     $list = [IO.File]::ReadAllText($listFile, $utf8)
 
-    # Open rows: table rows whose verdict cell is "offen".
-    $open = @($list -split "`n" | Where-Object { $_ -match '^\|.*\|\s*offen\s*\|' }).Count
+    # Open rows: table rows whose verdict cell (second to last) is "offen" or starts with "offen (<date>)".
+    $open = @($list -split "`n" | Where-Object { $_ -match '^\|.*\|\s*offen\s*(\([^|]*)?\|[^|]*\|\s*$' }).Count
 
     # Changelog entries of the first section whose issue numbers (in the bold title) are all missing in the list.
     $missing = @()

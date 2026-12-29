@@ -27,7 +27,7 @@ public class SoundPackTests
         { new GhoulDied(2), SoundKind.GhoulDied, ["p1-ghul-sterben.wav", "p1-ghul-sterben-2.wav"] },
         { new DoorOpened(1), SoundKind.DoorOpened, ["p1-tuer-oeffnen.wav"] },
         { new ChestOpened(1, 0), SoundKind.ChestOpened, ["p1-kiste-oeffnen.wav"] },
-        { new SilverTaken(1, 0, 10), SoundKind.SilverTaken, ["p1-aufheben-silber.wav"] },
+        { new SilverTaken(1, 0, 10), SoundKind.SilverTaken, ["aufheben-silber-1.wav", "aufheben-silber-2.wav", "aufheben-silber-3.wav"] },
         { new PickupTaken(1, 0, ConsumableKind.BloodVial), SoundKind.BloodVialTaken, ["p1-aufheben-phiole.wav"] },
         { new PickupTaken(1, 0, ConsumableKind.ConsecratedAmmo), SoundKind.ConsecratedAmmoTaken, ["p1-aufheben-weihmunition.wav"] },
         { new KeyTaken(1, 0), SoundKind.KeyTaken, ["p1-aufheben-schluessel.wav"] },
@@ -132,7 +132,21 @@ public class SoundPackTests
         var cue = Assert.Single(new SoundCues(1).For([gameEvent], Pack1));
         Assert.Equal(kind, cue.Kind);
         Assert.Contains(cue.File, files);
-        Assert.Equal(SoundBoard.SoundVolume, cue.Volume);
+
+        // Issue #1582: two groups - Gorm and the chest reveal in the foreground, the rest 4 dB below (LoudnessGroupTests).
+        Assert.Equal(SoundBoard.VolumeOf(kind), cue.Volume);
+    }
+
+    [Fact]
+    public void The_silver_plays_exactly_its_three_takes_in_turn()
+    {
+        // Issue #1587: the accepted takes, all three and no other, never the same twice in a row.
+        var cues = new SoundCues(5);
+
+        var files = Enumerable.Range(0, 30).Select(_ => Assert.Single(cues.For([new SilverTaken(1, 0, 10)], Pack1)).File).ToList();
+
+        Assert.Equal(["aufheben-silber-1.wav", "aufheben-silber-2.wav", "aufheben-silber-3.wav"], files.Distinct().Order());
+        Assert.All(files.Zip(files.Skip(1)), pair => Assert.NotEqual(pair.First, pair.Second));
     }
 
     [Theory]

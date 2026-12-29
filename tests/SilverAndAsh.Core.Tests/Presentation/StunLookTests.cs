@@ -36,7 +36,7 @@ public class StunLookTests
     {
         var world = GormHallWorld();
         Assert.True(world.ApplyStatus(world.Gorm!, StatusKind.Stun, world.Player));
-        return (world, world.Gorm!, Stun.GormStaggerTicks(Values));
+        return (world, world.Gorm!, Stun.DurationTicks(Values));
     }
 
     public static TheoryData<string> Kinds => ["ghoul", "bat", "gorm"];

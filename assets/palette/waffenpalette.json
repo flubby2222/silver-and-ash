@@ -1,0 +1,46 @@
+{
+ "name": "Silver & Ash, Waffenpalette",
+ "stand": "2026-12-25",
+ "regeln": [
+   "Waffen tragen nur Farben aus dieser Datei; die Hauptpalette, auch ihr blaues Eisen, gilt an Waffen nicht.",
+   "Hand und Ärmel gehören nicht zur Waffe und zählen nicht mit.",
+   "Prüfen mit: python tools/models/textur_pruefen.py <bild.png> --waffe (Art Bible, Farben, Regel 10)."
+ ],
+ "reihen": [
+  {
+   "name": "Waffe Holz",
+   "farben": [[46, 31, 22], [58, 39, 27], [67, 45, 30], [73, 49, 33], [81, 54, 37], [91, 61, 41], [106, 71, 49]],
+   "verwendung": "Schäfte, Kolben, Griffe und Stiele aus Holz"
+  },
+  {
+   "name": "Waffe Stahl",
+   "farben": [[33, 31, 36], [55, 52, 59], [69, 65, 71], [93, 90, 95], [111, 111, 117], [128, 128, 136], [168, 170, 181]],
+   "verwendung": "Läufe, Beschläge, Köpfe und alle anderen Eisenteile; ersetzt das blaue Eisen der Hauptpalette"
+  },
+  {
+   "name": "Waffe Silber",
+   "farben": [[55, 52, 59], [93, 90, 95], [128, 128, 136], [150, 148, 151], [168, 170, 181], [193, 196, 209], [235, 233, 225]],
+   "verwendung": "Silberbeschläge, Bänder und Zierat an Waffen"
+  },
+  {
+   "name": "Waffe Messing",
+   "farben": [[38, 29, 22], [60, 45, 28], [83, 62, 36], [106, 80, 45], [129, 98, 56], [154, 120, 71], [194, 161, 106]],
+   "verwendung": "gedämpftes Messing an Beschlägen und Schlossteilen"
+  },
+  {
+   "name": "Waffe Feuerstein",
+   "farben": [[110, 103, 92], [150, 148, 151], [175, 165, 146]],
+   "verwendung": "Feuerstein und helle Steinteile am Schloss"
+  },
+  {
+   "name": "Waffe Schwarz",
+   "farben": [[14, 12, 14]],
+   "verwendung": "Mündungen, Bohrungen und tiefe Fugen"
+  },
+  {
+   "name": "Klingensilber",
+   "farben": [[113, 113, 124], [135, 137, 148], [151, 153, 163], [161, 163, 173], [172, 175, 187], [187, 190, 201], [203, 207, 219], [228, 233, 246]],
+   "verwendung": "Silberklingen und silberne Schneiden"
+  }
+ ]
+}

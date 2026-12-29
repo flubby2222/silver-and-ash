@@ -86,7 +86,7 @@ public class GormRoarBrokeTests
     }
 
     [Fact]
-    public void No_jaw_break_comes_when_he_falls_before_his_jaw_is_open()
+    public void Nothing_fells_him_before_his_jaw_is_open_so_it_still_breaks()   // issue #1584: nothing gets through while he roars
     {
         var scene = new Scene();
         scene.Roar();
@@ -94,10 +94,10 @@ public class GormRoarBrokeTests
         Assert.True(scene.Gorm.StateProgress < GormRoar.OpenAt);
 
         scene.Gorm.TakeDamage(Values.MaxHealth, scene.Ticks[^1]);
-        Assert.True(scene.Gorm.IsDead);
+        Assert.False(scene.Gorm.IsDead);
         scene.Tick(RoarTicks);
 
-        Assert.DoesNotContain(scene.Ticks.SelectMany(events => events), e => e is GormRoarBroke);
+        Assert.Single(scene.Ticks.SelectMany(events => events), e => e is GormRoarBroke);
     }
 
     [Fact]

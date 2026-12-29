@@ -3,6 +3,7 @@ using Raylib_cs;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Core.World;
+using SilverAndAsh.Game.Input;
 
 namespace SilverAndAsh.Game.Rendering;
 
@@ -14,7 +15,9 @@ namespace SilverAndAsh.Game.Rendering;
 /// <see cref="MapDoorSigns"/>), the unopened chests there (in their tier's
 /// colour, a padlock if locked), blood vials left behind and an arrow for the player's position and view
 /// direction. North is up (the first row of the level). It is see-through, so the game can be played with it open -
-/// the game goes on meanwhile, and only Tab or Esc close it (issue #346). Pure presentation - what is discovered decides Core.
+/// the game goes on meanwhile, and only Tab or Esc close it (issue #346). The unlocked teleporters are marked and can be
+/// travelled to from here (issue #980, <see cref="MapTravelPicker"/>).
+/// Pure presentation - what is discovered and who may travel decides Core.
 /// </summary>
 internal static class MapView
 {
@@ -37,8 +40,46 @@ internal static class MapView
     private static readonly Color VialRim = new(40, 8, 12, 255);
     private static readonly Color Hint = new(150, 150, 160, 255);
 
-    /// <summary>Draws the page: values and boons at the right, the map left of them.</summary>
-    public static void Draw(GameWorld world, Player player, float seconds)
+    private static MapTravelLayout? _travel;
+
+    /// <summary>
+    /// The teleporters of the map page as they stand on <paramref name="canvas"/> with <paramref name="selected"/> chosen,
+    /// or null where the level has no map.
+    /// </summary>
+    public static MapTravelPage? TravelPageOf(
+        GameWorld world, MenuCanvas canvas, IReadOnlyList<TravelChoice> choices, MapTravelBlock block, int? selected)
+    {
+        var page = MenuArt.Layout.Map(canvas);
+        var discovered = world.Rooms.Where(room => room.IsDiscovered).ToList();
+        if (discovered.Count == 0)
+        {
+            return null;
+        }
+
+        return TravelLayoutOfMap.Page(canvas, page.MapArea, Fit(discovered, choices, page, canvas), choices, block, selected);
+    }
+
+    private static MapTravelLayout TravelLayoutOfMap => _travel ??= new MapTravelLayout(PixelText.MeasureScaled, PixelText.CapHeight(1));
+
+    // The area of the map in window pixels.
+    private static Rectangle AreaOf(MapPage page, MenuCanvas canvas) => new(
+        canvas.Screen.X + (page.MapArea.X * canvas.Scale), canvas.ToWindowY(page.MapArea.Y),
+        page.MapArea.Width * canvas.Scale, page.MapArea.Height * canvas.Scale);
+
+    // Fits the discovered part (plus a margin) into the area below the heading.
+    private static TravelMap Fit(
+        IReadOnlyList<RoomState> discovered, IReadOnlyList<TravelChoice> choices, MapPage page, MenuCanvas canvas) =>
+        MapTravelLayout.MapOf(
+            canvas, page.MapArea,
+            discovered.SelectMany(room => room.Cells)
+                .Concat(choices.Select(choice => (choice.Teleporter.Plan.X, choice.Teleporter.Plan.Z)))
+                .ToList());
+
+    /// <summary>
+    /// Draws the page: values and boons at the right, the map left of them. <paramref name="chosen"/> is the teleporter
+    /// chosen on the map (<see cref="MapTravelPicker.Selected"/>), or null.
+    /// </summary>
+    public static void Draw(GameWorld world, Player player, float seconds, int? chosen)
     {
         MenuArt.Shade(Shade);
         MenuTabs.DrawSheet(world, player);
@@ -48,9 +89,7 @@ internal static class MapView
         var canvas = MenuArt.Canvas;
         var page = MenuArt.Layout.Map(canvas);
         MenuArt.Draw(page.Frame, canvas);
-        var area = new Rectangle(
-            canvas.Screen.X + (page.MapArea.X * canvas.Scale), canvas.ToWindowY(page.MapArea.Y),
-            page.MapArea.Width * canvas.Scale, page.MapArea.Height * canvas.Scale);
+        var area = AreaOf(page, canvas);
 
         var discovered = world.Rooms.Where(room => room.IsDiscovered).ToList();
         if (discovered.Count == 0)
@@ -60,17 +99,11 @@ internal static class MapView
             return;
         }
 
-        // Fit the discovered part (plus a margin) into the screen below the heading.
-        var cells = discovered.SelectMany(room => room.Cells).ToList();
-        var minX = cells.Min(cell => cell.X) - 1;
-        var minZ = cells.Min(cell => cell.Z) - 1;
-        var spanX = cells.Max(cell => cell.X) - minX + 2;
-        var spanZ = cells.Max(cell => cell.Z) - minZ + 2;
-        var size = MathF.Min(MathF.Min(area.Width / spanX, area.Height / spanZ), 28f);
-        var left = area.X + (area.Width - spanX * size) / 2f;
-        var top = area.Y + (area.Height - spanZ * size) / 2f;
+        var choices = world.MapTravelChoices(player);
+        var map = Fit(discovered, choices, page, canvas);
+        var size = map.Size;
 
-        Vector2 ToScreen(float cellX, float cellZ) => new(left + (cellX - minX) * size, top + (cellZ - minZ) * size);
+        Vector2 ToScreen(float cellX, float cellZ) => map.ToCanvas(cellX, cellZ);
 
         foreach (var room in discovered)
         {
@@ -91,15 +124,16 @@ internal static class MapView
             }
         }
 
-        // The marks keep their size on the canvas, so they read on a large window too (issue #1488).
+        // Padlock and skull keep their size on the canvas, so they read on a large window too (issue #1488).
         var smallestMark = 10f * canvas.Scale;
+        var ironPlate = MapIronPlate.For(size, smallestMark);
         foreach (var door in world.Doors.Where(world.IsKnown))
         {
             var sign = MapDoorSigns.Of(door.Kind);
             var color = door.IsBarred ? DoorBarred
                 : door.IsOpen ? DoorOpen
                 : new Color(sign.Colour.R, sign.Colour.G, sign.Colour.B, (byte)255);
-            var inset = size * 0.15f;
+            var inset = size * MapDoorSigns.SquareInset;
             foreach (var cell in door.Cells)
             {
                 // Every cell of a wider door (the boss door, issue #566) gets its square.
@@ -108,7 +142,7 @@ internal static class MapView
             }
 
             var middle = ToScreen(door.X, door.Z) + new Vector2(size / 2f, size / 2f);
-            DrawDoorMark(sign.MarkFor(door.IsOpen), middle, MathF.Max(size * 0.7f, smallestMark), color);
+            DrawDoorMark(sign.MarkFor(door.IsOpen), middle, MathF.Max(size * 0.7f, smallestMark), ironPlate, color);
         }
 
         // Unopened chests: a small box in the chest colour with its band (one kind of chest, issue #1306), a padlock if locked.
@@ -136,16 +170,61 @@ internal static class MapView
             Raylib.DrawCircleV(place, radius, Vial);
         }
 
+        // The teleporters lie over chests and doors, the player's arrow over them.
+        // A level without teleporters has nothing to say about them.
+        var block = world.Teleporters.Count == 0 ? MapTravelBlock.None : world.MapTravelBlockOf(player);
+        var travel = TravelLayoutOfMap.Page(canvas, page.MapArea, map, choices, block, chosen);
+        var shown = MapTravelLayout.Selection(choices, block, chosen);
+        DrawTeleporters(canvas, travel, block, shown);
         DrawPlayer(player, ToScreen, size);
+        DrawTravel(canvas, travel, shown);
     }
 
-    // The mark of a door (MapDoorSigns) around `centre`, about `size` tall; `square` is the colour of its door.
-    private static void DrawDoorMark(MapDoorMark mark, Vector2 centre, float size, Color square)
+    private static void DrawTeleporters(MenuCanvas canvas, MapTravelPage travel, MapTravelBlock block, int? shown)
+    {
+        MenuArt.Begin(canvas);
+        foreach (var spot in travel.Spots)
+        {
+            var mark = TravelLayout.MarkOf(spot.Choice, shown);
+            TravelWindow.DrawMark(mark, spot.Centre, greyed: block != MapTravelBlock.None && mark == TravelMark.Ready);
+        }
+
+        MenuArt.End();
+    }
+
+    // Over everything else: the names, the button or the line that says why not, and the word on a sealed one.
+    private static void DrawTravel(MenuCanvas canvas, MapTravelPage travel, int? shown)
+    {
+        MenuArt.Begin(canvas);
+        foreach (var spot in travel.Spots)
+        {
+            MenuArt.DrawText(spot.Name with { Color = spot.Choice.Teleporter.Id == shown ? MenuTextColor.Selected : MenuTextColor.Second });
+        }
+
+        MenuArt.End();
+        if (travel.Spots.Count > 0 || travel.Frame.Texts.Count > 0)
+        {
+            MenuArt.Draw(travel.Frame, canvas);
+        }
+
+        var mouse = canvas.ToCanvas(Controls.GetMousePosition());
+        var hovered = MapTravelLayout.SpotAt(travel, mouse);
+        if (travel.Spots.Any(spot => spot.Choice.Teleporter.Id == hovered && spot.Choice.State == TravelState.Sealed))
+        {
+            MenuArt.Begin(canvas);
+            MenuArt.DrawText(new MenuText(TravelWindow.SealedHint, (int)mouse.X + 10, (int)mouse.Y + 12, 1, MenuTextColor.Main));
+            MenuArt.End();
+        }
+    }
+
+    // The mark of a door (MapDoorSigns) around `centre`, about `size` tall - the iron plate instead has its own measure
+    // (MapIronPlate, issue #1570); `square` is the colour of its door.
+    private static void DrawDoorMark(MapDoorMark mark, Vector2 centre, float size, MapIronPlate ironPlate, Color square)
     {
         switch (mark)
         {
             case MapDoorMark.IronPlate:
-                DrawIronPlate(centre, size, square);
+                DrawIronPlate(centre, ironPlate, square);
                 break;
             case MapDoorMark.Padlock:
                 DrawPadlock(centre, size, Lock);
@@ -156,16 +235,13 @@ internal static class MapView
         }
     }
 
-    // An iron door, `size` wide: a plate in the door's colour with a dark rim and a dark rivet in every corner. On whole
-    // pixels, so the four rivets come out alike.
-    private static void DrawIronPlate(Vector2 centre, float size, Color plate)
+    // An iron door: a plate in the door's colour with a dark rim and a dark rivet in every corner. On whole pixels, so
+    // the four rivets come out alike.
+    private static void DrawIronPlate(Vector2 centre, MapIronPlate shape, Color plate)
     {
-        var side = (int)MathF.Round(size);
+        var (side, rim, rivet, inset) = shape;
         var left = (int)MathF.Round(centre.X - (side / 2f));
         var top = (int)MathF.Round(centre.Y - (side / 2f));
-        var rivet = Math.Max(2, side / 5);
-        var inset = Math.Max(1, side / 10);
-        var rim = Math.Max(1, side / 10);
         Raylib.DrawRectangle(left - rim, top - rim, side + (2 * rim), side + (2 * rim), Iron);
         Raylib.DrawRectangle(left, top, side, side, plate);
         foreach (var x in new[] { left + inset, left + side - inset - rivet })

@@ -21,6 +21,9 @@ public class GraveChillTests
     /// <summary>The share of its speed a chilled enemy keeps, by the standard values.</summary>
     private static float Pace => 1f - Chill.Slow;
 
+    /// <summary>The share of its speed a chilled Gorm keeps: he has a slow of his own (issue #1594).</summary>
+    private static float BossPace => 1f - Chill.GormSlow;
+
     /// <summary>A ghoul 10 m down a corridor - in sight, far enough to crawl for a while before it can strike.</summary>
     private const string GhoulCorridor = "P\n.\n.\n.\n.\nG";
 
@@ -425,7 +428,7 @@ public class GraveChillTests
         var coldWay = Way(cold, cold.Gorm!, ticks, chilled: true);
 
         Assert.Equal(Balance.Default.Gorm.Speed * Balance.Default.Gorm.Phase2SpeedUp * Dt * ticks, freeWay, 0.001f);
-        Assert.Equal(freeWay * Pace, coldWay, 0.001f);
+        Assert.Equal(freeWay * BossPace, coldWay, 0.001f);
     }
 
     [Fact]
@@ -475,7 +478,7 @@ public class GraveChillTests
         var coldWay = Way(cold, cold.Gorm!, ticks, chilled: true);
 
         Assert.Equal(Balance.Default.Gorm.Speed * Dt * ticks, freeWay, 0.001f);
-        Assert.Equal(freeWay * Pace, coldWay, 0.001f);
+        Assert.Equal(freeWay * BossPace, coldWay, 0.001f);
     }
 
     [Fact]
@@ -523,7 +526,7 @@ public class GraveChillTests
 
         var (lastChilled, firstFree) = StepsAroundTheEnd(world, world.Gorm!);
 
-        Assert.Equal(Balance.Default.Gorm.Speed * Pace * Dt, lastChilled, 0.0001f);
+        Assert.Equal(Balance.Default.Gorm.Speed * BossPace * Dt, lastChilled, 0.0001f);
         Assert.Equal(Balance.Default.Gorm.Speed * Dt, firstFree, 0.0001f);
     }
 
