@@ -210,15 +210,19 @@ def main():
         print(kopf)
         meldungen.append((film, titel, kopf.split(": ", 1)[1], marken))
 
-    referenz = []
+    referenz, musik_lufs = [], {}
     for name, datei, faktor in (("Katakomben-Musik", "musik-katakomben.ogg", rest * master),
                                 ("Bossmusik", "musik-boss-r43.ogg", boss * master)):
         _, ganz, _ = spielmix.momentan(AUDIO / datei)
+        musik_lufs[name] = ganz + 20 * math.log10(faktor)
         referenz.append(f"{name} {ganz + 20 * math.log10(faktor):.1f} LUFS (ganzes Stück)")
 
     commit = subprocess.run(["git", "rev-parse", "--short=8", "HEAD"], cwd=REPO, capture_output=True, text=True,
                             check=True).stdout.strip()
     zeit = {n: (film, allein, mit) for film, _, _, marken in meldungen for n, _, allein, mit in marken}
+    # Deutlich unter der Musik: lauteste 400 ms gegen das ganze Stueck, das dabei laeuft.
+    leise = [str(n) for n, _, _, folge, _, lauteste, _ in zeilen
+             if lauteste < musik_lufs["Bossmusik" if "-gorm-" in folge else "Katakomben-Musik"] - 8]
     mmss = lambda s: f"{int(s) // 60}:{int(s) % 60:02d}"
     z = ["# Klänge im Spiel ohne Urteil (#1743)", "",
          "**Frage:** Je Nummer: passt der Klang so, oder was soll anders sein?", "",
@@ -241,6 +245,7 @@ def main():
                  f"{', '.join(f'`{d}`' for d in dateien)} | {lauteste:.1f} | {spitze:.1f} |")
     z += ["", f"Zum Vergleich, im selben Spielpegel: {'; '.join(referenz)}. Gemessen, nicht gehört.", "",
           "## Schwächen und Grenzen",
+          f"- Mehr als 8 dB unter der Musik gemessen, im Spielmix vielleicht schwer zu hören: Nr. {', '.join(leise)}.",
           "- Beide Filme zusammen dauern länger als zwei Minuten; jeder für sich bleibt darunter.",
           "- Pegel: Datei × 0,631 (Gorm × 1) × Master 0,7, alle Regler 100 %, Klang direkt beim Spieler. Im Spiel "
           "werden Klänge mit Ort ab 2 m leiser und kommen von der Seite.",
