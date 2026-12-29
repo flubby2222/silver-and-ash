@@ -64,6 +64,8 @@ public sealed class CrossbowSkeletonMotion
 
     internal SkeletonFeet Feet => _feet;
 
+    private readonly SkeletonRecoil _recoil = new();
+
     private sealed record Blow(int Tick, float Side, float Strength);
 
     /// <summary>It was hit: shown from the next tick on.</summary>
@@ -74,6 +76,20 @@ public sealed class CrossbowSkeletonMotion
         {
             _blows.RemoveAt(0);
         }
+    }
+
+    /// <summary>
+    /// The hit reaction of this tick (issue #1686), before <see cref="Tick"/>. It stands in for the jerk of <see cref="Struck"/>:
+    /// where it takes a blow, the jerk of that blow is not shown.
+    /// </summary>
+    internal void React(in RecoilFrame frame, bool heavy, bool announces)
+    {
+        if (frame.Took && frame.Active)
+        {
+            _blows.RemoveAll(blow => blow.Tick == 0);     // not shown yet: nothing jumps
+        }
+
+        _recoil.Show(frame, heavy, announces);
     }
 
     /// <summary>One tick of the world on.</summary>
@@ -102,7 +118,7 @@ public sealed class CrossbowSkeletonMotion
         _film = film;
         _last = posture;
 
-        posture = WithBlows(posture);
+        posture = _recoil.On(WithBlows(posture));
         posture = LookAt(skeleton, posture, yaw, film);
         var (left, right) = _feet.InFigure;
         Missing = CrossbowSkeletonBones.Solve(posture, left, right, _bones);
