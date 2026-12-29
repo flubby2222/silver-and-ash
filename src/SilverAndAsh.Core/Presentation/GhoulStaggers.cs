@@ -17,7 +17,7 @@ public readonly record struct GhoulStaggerFrame(
     bool Active, bool Took, float Body, float Head, float Out, float Back, float Side, float Front, float Weight);
 
 /// <summary>
-/// The staggering ghouls of one picture (issue #1089, variant B of the probe, chosen on 2026-12-28): the blow tears the ghoul round, it
+/// The staggering ghouls of one picture (issue #1089, variant B of the probe, chosen on 2026-12-23): the blow tears the ghoul round, it
 /// hangs there and comes back. How long that takes, how far it is and where the blow came from are those of <see cref="Stagger"/> in
 /// <c>Core</c>; this only fits them to what the picture shows. The stagger begins in the tick of the swing, but axe and blade are seen
 /// to arrive ticks later (<see cref="HeldBlows"/>), and then the hit-stop holds the picture: the pose begins when the blow is
