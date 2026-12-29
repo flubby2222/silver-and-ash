@@ -1,0 +1,1 @@
+Der Einsatz hat einen klaren Puls, aber die hohen Tupfer klingen wie ein freundliches Holzspiel und stehen zu weit vorn. Im Rückweg hört man den Bass wegfallen, danach hält die Fläche recht starr. Für Runde 2 bekommt der Bass mehr Biss, die Akkorde kürzere, rauere Striche und die Schleife einen weicheren Anschluss.

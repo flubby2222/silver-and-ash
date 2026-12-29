@@ -1,0 +1,1 @@
+Der Rim tritt zurück, die Akkorde sind im Einstieg besser eingebettet. Die schnellen Bassnoten laufen ineinander, ich höre vor allem den Viertelpuls. Ich kürze den Bass und lasse zwischen den Schlägen mehr Luft.

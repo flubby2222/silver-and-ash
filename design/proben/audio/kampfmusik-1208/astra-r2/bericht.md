@@ -1,0 +1,1 @@
+Der Bass schiebt jetzt stärker, die kurzen Akkordtöne verzahnen sich besser mit ihm. Der Rim klingt noch hohl und springt auf zwei und vier heraus, besonders kurz vor dem Ausstieg. In Runde 3 wird er kürzer und leiser, die Fläche soll mehr atmen.
