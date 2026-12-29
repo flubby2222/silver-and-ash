@@ -325,6 +325,75 @@ public class HelperTests
     G add -A; G commit -q -m counter
     $out = Tool $helperSha
     Check 'tool: a changed start value of a counter that a check of the file uses is still listed' ($out -match 'vari=0;') $out
+
+    # (6) review of PR #1784: a removed check is not hidden by a new test that holds the same text with another value.
+    $steps = @'
+public class StepTests
+{
+    [Fact]
+    public void Sixty_ticks_fire_sixty_times()
+    {
+        var steps = 60;
+        var count = 0;
+        for (var i = 0; i < steps; i++) { count++; }
+        Assert.Equal(steps, count);
+    }
+}
+'@
+    $two = "    [Fact]`n    public void Two_ticks()`n    {`n        var steps = 2;`n        Assert.Equal(steps, count);`n    }`n}"
+    T 'tests/StepTests.cs' $steps
+    G add -A; G commit -q -m steps
+    $stepSha = ((& git -C $demo rev-parse HEAD) -join '').Trim()
+    $lost = ($steps -replace "`r`n", "`n").Replace("        Assert.Equal(steps, count);`n", '')
+    T 'tests/StepTests.cs' ($lost.Substring(0, $lost.LastIndexOf('}')) + "`n" + $two)
+    G add -A; G commit -q -m lost
+    $out = Tool $stepSha
+    Check 'tool: a removed check is listed although a new test holds the same text' ($out -match 'Test:  Sixty_ticks_fire_sixty_times' -and $out -match 'vorher:  Assert\.Equal\(steps,count\)' -and $out -match 'vorher:  varsteps=60;') $out
+
+    # (7) review of PR #1784: a "new ..." line of a table is no method header (the script used to stop with an exception).
+    $table = @'
+public class TableTests
+{
+    private static readonly Vector2[] Spots =
+    [
+        new Vector2(0f, 1f),
+        new Vector2(1f, 0f),
+    ];
+
+    private static float Sum() => Spots[0].X;
+
+    [Fact]
+    public void Table() { Assert.True(Sum() > 0); }
+}
+'@
+    T 'tests/TableTests.cs' $table
+    G add -A; G commit -q -m table
+    $tableSha = ((& git -C $demo rev-parse HEAD) -join '').Trim()
+    T 'tests/TableTests.cs' ($table.Replace('Assert.True(Sum() > 0)', 'Assert.True(Sum() >= 0)'))
+    G add -A; G commit -q -m tablechange
+    $out = Tool $tableSha
+    Check 'tool: a table of "new ..." lines at class level does not break the split' ($out -match 'Test:  Table' -and $out -match 'Assert\.True\(Sum\(\)>0\)') $out
+
+    # (8) every test file of the repository: no exception, the parts are exactly the file, one [Fact]/[Theory]
+    # in every part that is listed as a test and none elsewhere.
+    . (Join-Path $repo '.claude/hooks/test-waechter.lib.ps1')
+    . (Join-Path $repo 'tools/test-aenderungen.lib.ps1')
+    $files = @(Get-ChildItem -LiteralPath (Join-Path $repo 'tests') -Recurse -File -Filter '*.cs' | Where-Object { $_.FullName -notmatch '[\\/](obj|bin)[\\/]' })
+    $wrong = @()
+    foreach ($f in $files) {
+        $text = [IO.File]::ReadAllText($f.FullName)
+        try {
+            $parts = @(Get-TestParts $text)
+            if ((($parts | ForEach-Object { $_.Text }) -join '') -cne $text) { $wrong += "$($f.Name): parts are not the file"; continue }
+            foreach ($p in $parts) {
+                $n = [regex]::Matches((Hide-Literals $p.Text), '\[(Fact|Theory)\b').Count
+                $isTest = $p.Name -ne '(ausserhalb der Methoden)' -and $p.Name -notlike '* (Hilfsmethode)'
+                if ($n -ne [int]$isTest) { $wrong += "$($f.Name): $($p.Name) holds $n tests" }
+            }
+        }
+        catch { $wrong += "$($f.Name): $($_.Exception.Message)" }
+    }
+    Check "tool: all $($files.Count) test files of the repository split cleanly" ($files.Count -gt 100 -and $wrong.Count -eq 0) (($wrong | Select-Object -First 12) -join '; ')
 }
 finally {
     Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue

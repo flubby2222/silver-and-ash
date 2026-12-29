@@ -93,7 +93,6 @@ EXCEPTIONS = [
     (r"^column_(hit1|hit2)$", 500, None, "Ausnahme zerbrechende Saeule"),
     (r"^column_falling$", 600, None, "Ausnahme zerbrechende Saeule"),
     (r"^stairs_spiral_.*$", 1300, (256, 512), "Ausnahme Wendeltreppe"),
-    (r"^door_frame_(normal|locked)_.*$", 700, None, "Ausnahme Tuerrahmen (vorlaeufig)"),
     (r"^well_of_sirius_(bereit|verbraucht)$", None, None, "Ausnahme Brunnen"),
     (r"^teleporter_(locked|unlocked|in_use)$", None, None, "Ausnahme Teleporter Spiegelkreis"),
     (r"^prop_(eimer|fass|kistenstapel|kuerbis|stuhl|tisch|urne)_broken$", 600, None, "Props Paket 1: zerbrochen bis 600"),
@@ -340,6 +339,11 @@ def fmt_row(r):
         devtext or "-")
 
 
+def triangles_off(row, side):
+    """Does the row deviate in triangles to this side ("ueber" or "unter" the guide value)?"""
+    return any(d.startswith("Dreiecke ") and " %s " % side in d for d in row["dev"])
+
+
 def build_report(rows, date, models_dir):
     n_dev = sum(1 for r in rows if r["dev"])
     props = [r for r in rows if r["cat"] == "Prop"]
@@ -366,7 +370,7 @@ def build_report(rows, date, models_dir):
     out += ["", "Unbekannte Kategorie: %s." % (", ".join(unknown) if unknown else "keine"), "",
             "## Was gemessen wird und was nicht", "",
             "Gemessen: A1, A5, A11, G1, G2, G4 (Groesse, Farben, Zahl der Texturen), W1 bis W3, D1, D2, P1, P2. "
-            "Dokumentierte Ausnahmen (zerbrechende Saeule, Wendeltreppe, Tuerrahmen, Brunnen, Teleporter, Props aus Paket 1 "
+            "Dokumentierte Ausnahmen (zerbrechende Saeule, Wendeltreppe, Brunnen, Teleporter, Props aus Paket 1 "
             "fuer die Dreiecke; Palettenregel 4 und 7 und Regel 27 fuer fremde Farben) stehen als Vermerk in der letzten "
             "Spalte, nicht als Abweichung. \"kein Richtwert\" heisst: Die Art Bible nennt dafuer keine Zahl (Jaeger, Effekte, "
             "Dreiecke und Farben von Gegenstaenden). Nicht gemessen sind alle Punkte mit \"von Hand\" in den Listen, die "
@@ -374,20 +378,23 @@ def build_report(rows, date, models_dir):
             "## Wie die Abweichungen der Props zustande kommen", "",
             "Von %d Props weichen %d ab. %d davon liegen unter der Untergrenze von 16 Farben (Requisiten und Wandstuecke "
             "16 bis 32 Farben, \"Regeln fuer Modelle\"), %d wegen der Texturgroesse (Richtwert 64 x 64), %d wegen "
-            "Dreiecken ueber 400 ohne Ausnahme. Von den %d Props mit Groessenabweichung liegen %d auch unter 16 Farben. "
+            "zu vieler Dreiecke (ueber dem Richtwert 400 oder der Ausnahme), %d wegen zu weniger Dreiecke (unter 100). Von den %d Props mit Groessenabweichung liegen %d auch unter 16 Farben. "
             "Die Texturgroesse ist nur ein Anhaltspunkt: Verbindlich richtet sie sich nach der Texeldichte (Regel 36), "
             "die das Skript nicht misst." % (
                 len(props), sum(1 for r in props if r["dev"]),
                 sum(1 for r in props if any("Farben unter" in d for d in r["dev"])),
                 sum(1 for r in props if any(d.startswith("Textur ") for d in r["dev"])),
-                sum(1 for r in props if any(d.startswith("Dreiecke") for d in r["dev"])),
+                sum(1 for r in props if triangles_off(r, "ueber")),
+                sum(1 for r in props if triangles_off(r, "unter")),
                 sum(1 for r in props if any(d.startswith("Textur ") for d in r["dev"])),
                 sum(1 for r in props if any(d.startswith("Textur ") for d in r["dev"])
                     and any("Farben unter" in d for d in r["dev"]))), "",
             "## Zaehlung der Abweichungen nach Grund", "",
             "Ein Modell kann mehrere Gruende haben.", "",
             "| Grund | Modelle |", "|---|---:|"]
-    for label, keys in (("Dreiecke ausserhalb des Richtwerts", ("Dreiecke",)), ("Textur-Groesse", ("Textur ",)),
+    for side, label in (("ueber", "Dreiecke ueber dem Richtwert"), ("unter", "Dreiecke unter dem Richtwert")):
+        out.append("| %s | %d |" % (label, sum(1 for r in rows if triangles_off(r, side))))
+    for label, keys in (("Textur-Groesse", ("Textur ",)),
                         ("Farbzahl ausserhalb 16/32", ("Farben ueber", "Farben unter")),
                         ("fremde Farben ohne Ausnahme", ("fremde Farben",)), ("mehrere Texturen", ("Texturen statt",)),
                         ("offene Kanten", ("offene Kanten",)), ("kein HERKUNFT-Eintrag", ("kein HERKUNFT",)),

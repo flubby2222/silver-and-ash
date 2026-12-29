@@ -74,6 +74,27 @@ class GuideValues(unittest.TestCase):
         self.assertEqual(["Textur 256x128 ueber 128x128"], devs("item_leech", 360, [(256, 128, 3, 0)]))
 
 
+    def test_door_frames_have_no_exception_any_more(self):
+        # Struck from the art bible with issue #1574.
+        self.assertEqual(["Dreiecke 401 ueber 400"], devs("door_frame_normal_a", 401))
+        self.assertEqual("", note("door_frame_locked_a", 356))
+
+
+class Report(unittest.TestCase):
+    def row(self, name, tris):
+        dev, text = bestand.judge(name, tris, SMALL)
+        return {"name": name, "cat": bestand.category(name), "tris": tris, "textures": SMALL, "open": 0, "multi": 0,
+                "herkunft": True, "dev": dev, "note": text}
+
+    def test_too_many_and_too_few_triangles_are_counted_apart(self):
+        rows = [self.row("sarg", 500), self.row("weg_1", 12), self.row("weg_2", 14), self.row("tonkrug", 200)]
+        report = bestand.build_report(rows, "2026-01-01", "assets/models")
+        self.assertIn("1 wegen zu vieler Dreiecke", report)
+        self.assertIn("2 wegen zu weniger Dreiecke", report)
+        self.assertIn("| Dreiecke ueber dem Richtwert | 1 |", report)
+        self.assertIn("| Dreiecke unter dem Richtwert | 2 |", report)
+
+
 class Herkunft(unittest.TestCase):
     def has(self, line, filename):
         return bestand.herkunft_has(bestand.herkunft_patterns(line), filename)
