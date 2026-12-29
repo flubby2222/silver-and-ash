@@ -89,6 +89,16 @@ with open(ansicht, encoding="utf-8-sig") as f:
 ENDE = "    public void Dispose() => model.Dispose();\n\n    private static int IndexOf"
 FLASH = "        if (amount > 0f)\n        {\n            shader.SetFlash(colour, 0f);\n        }\n"
 assert code.count(ENDE) == 1 and code.count(FLASH) == 1, "CryptWardenViews.cs sieht anders aus als bei der Probe"
+# Runde 2: TAUMELN=1 legt die staerkste Treffer-Haltung ueber die Wache
+POSE = "        CryptWardenSwing.Pose(swingTick, _pivots, _posed);\n"
+TAUMELN = """        if (Environment.GetEnvironmentVariable("TAUMELN") == "1")
+        {
+            recoil = new WardenRecoil(new RecoilFrame(true, 0f, 1f, 1f, 1f, 1f, 0f, new Vector3(0f, 0f, 1f), true), 1f, CryptWardenReactions.HeavyStrength, true);
+        }
+
+"""
+assert code.count(POSE) == 1
+code = code.replace(POSE, TAUMELN + POSE)
 schreiben(ansicht, code.replace(ENDE, ZEICHNEN + ENDE).replace(FLASH, "        DrawMark(_frames[0]);\n\n" + FLASH))
 projekt(os.path.join(TMP, "foto"), "Fotoprobe", "../build/src/SilverAndAsh.Game/SilverAndAsh.Game.csproj", os.path.join(HIER, "Program.cs"))
 projekt(os.path.join(TMP, "pose"), "Posen", "../ruf/src/SilverAndAsh.Core/SilverAndAsh.Core.csproj", os.path.join(PROBE, "posen", "Program.cs"))

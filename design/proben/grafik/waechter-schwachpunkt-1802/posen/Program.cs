@@ -2,7 +2,7 @@
 // Stellt den Waechter in jede Haltung (Schlag, Ruf von #1567, Treffer-Reaktion), legt das Zeichen an den Rumpf und prueft
 // von Augenpunkten hinter ihm, wie viel vom leuchtenden Teil frei zu sehen ist. Gibt ausserdem an, wo die Mitte des
 // Zeichens in jeder Haltung liegt (Trefferkoerper, relativ zum Drehpunkt der Figur = Fussmitte).
-//   Posen <ordner mit teile_a.json, teile_b.json, teile_c.json>
+//   Posen <ordner mit teile_<v>.json> [v ...]     ohne Angabe a b c; Runde 2: d
 // Gebaut gegen SilverAndAsh.Core des Zweigs feat/waechter-ruf-haltung-1567 (dort gibt es die Ruf-Haltung).
 using System.Globalization;
 using System.Numerics;
@@ -13,7 +13,7 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 var names = CryptWardenLook.Parts.Select(part => part.Name).ToArray();
 var folder = args[0];
 
-foreach (var variant in new[] { "a", "b", "c" })
+foreach (var variant in args.Length > 1 ? args[1..] : ["a", "b", "c"])
 {
     using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, $"teile_{variant}.json")));
     var parts = doc.RootElement.EnumerateObject().ToDictionary(p => p.Name, p => (
@@ -61,7 +61,7 @@ foreach (var variant in new[] { "a", "b", "c" })
                 from degrees in new[] { 180f, 150f, 210f, 135f, 225f }
                 select (Degrees: degrees, Eye: new Vector3(MathF.Sin(degrees * MathF.PI / 180f) * metres, 1.6f, MathF.Cos(degrees * MathF.PI / 180f) * metres))).ToArray();
 
-    var rows = new Dictionary<string, (float WorstBehind, string Where, float SumBehind, int Count, Vector3 Lo, Vector3 Hi)>();
+    var rows = new Dictionary<string, (float WorstBehind, string Where, float SumBehind, int Count, Vector3 Lo, Vector3 Hi, float AreaBehind, float AreaSlant, float AreaSum)>();
     var frames = new Matrix4x4[names.Length];
     foreach (var pose in poses)
     {
@@ -113,7 +113,7 @@ foreach (var variant in new[] { "a", "b", "c" })
 
         var behind = shares.Where(s => s.Degrees == 180f).Min(s => s.Share);
         var mid = Vector3.Transform(centre, frames[torso]);
-        var row = rows.TryGetValue(pose.Group, out var known) ? known : (WorstBehind: 2f, Where: "", SumBehind: 0f, Count: 0, Lo: mid, Hi: mid);
+        var row = rows.TryGetValue(pose.Group, out var known) ? known : (WorstBehind: 2f, Where: "", SumBehind: 0f, Count: 0, Lo: mid, Hi: mid, AreaBehind: float.MaxValue, AreaSlant: float.MaxValue, AreaSum: 0f);
         if (behind < row.WorstBehind)
         {
             row.WorstBehind = behind;
@@ -121,6 +121,10 @@ foreach (var variant in new[] { "a", "b", "c" })
         }
 
         row.SumBehind += shares.Where(s => s.Degrees is 150f or 210f or 180f).Average(s => s.Share);
+        // Sichtbare Leuchtflaeche in cm2 (zum Auge hin gerechnet): so sind verschieden geformte Fassungen vergleichbar.
+        row.AreaBehind = MathF.Min(row.AreaBehind, shares.Where(s => s.Degrees == 180f).Min(s => s.Seen) * 1e4f);
+        row.AreaSlant = MathF.Min(row.AreaSlant, shares.Where(s => s.Degrees is 150f or 210f).Average(s => s.Seen) * 1e4f);
+        row.AreaSum += shares.Where(s => s.Degrees == 180f).Average(s => s.Seen) * 1e4f;
         row.Count++;
         row.Lo = Vector3.Min(row.Lo, mid);
         row.Hi = Vector3.Max(row.Hi, mid);
@@ -130,7 +134,8 @@ foreach (var variant in new[] { "a", "b", "c" })
     foreach (var (group, row) in rows)
     {
         Console.WriteLine($"{group,-20} frei von hinten mindestens {row.WorstBehind * 100f,3:0} % (bei {row.Where}), Mittel 150-210 Grad {row.SumBehind / row.Count * 100f,3:0} %, "
-            + $"Mitte x {row.Lo.X:0.00}..{row.Hi.X:0.00} y {row.Lo.Y:0.00}..{row.Hi.Y:0.00} z {row.Lo.Z:0.00}..{row.Hi.Z:0.00}");
+            + $"Mitte x {row.Lo.X:0.00}..{row.Hi.X:0.00} y {row.Lo.Y:0.00}..{row.Hi.Y:0.00} z {row.Lo.Z:0.00}..{row.Hi.Z:0.00}; "
+            + $"Leuchtflaeche cm2 von hinten mind. {row.AreaBehind:0}, Mittel {row.AreaSum / row.Count:0}, schraeg mind. {row.AreaSlant:0}");
     }
 }
 

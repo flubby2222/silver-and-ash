@@ -22,6 +22,13 @@ const BindingFlags All = BindingFlags.Public | BindingFlags.NonPublic | BindingF
     ("ausholen", 4f, 165f, 1.6f, "ausholen"),
     ("schlag", 4f, 165f, 1.6f, "schlag"),
     ("ring", 5f, 165f, 1.6f, "ring"),
+    // Runde 2: nah und das Taumeln nach einem schweren Treffer (Haltung ueber TAUMELN=1, siehe aufbauen.py)
+    ("nah-h", 1.6f, 180f, 1.5f, "ruhe"),
+    ("nah-l", 1.8f, 215f, 1.5f, "ruhe"),
+    ("nah-r", 1.8f, 145f, 1.5f, "ruhe"),
+    ("sh2-4m", 4f, 230f, 1.6f, "ruhe"),
+    ("v-2m", 2.2f, 0f, 1.75f, "ruhe"),
+    ("taumeln", 4f, 165f, 1.6f, "ruhe"),
 ];
 
 var photos = views.Select(view => new PhotoScene(view.Name, "Probe #1802", studio => Setup(studio, view.Metres, view.Angle, view.Aim, view.Pose))).ToList();

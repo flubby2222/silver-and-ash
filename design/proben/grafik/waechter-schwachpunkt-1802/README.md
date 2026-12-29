@@ -63,7 +63,59 @@ Leuchten), dazu die Zeilen in `models.sha256` und `HERKUNFT.md`.
   das Siegel kann wie ein Abzeichen wirken.
 - Das Leuchten steht still. Ein langsames Pulsieren wäre der nächste Schritt und ist nur in Bewegung zu beurteilen.
 
+## Runde 2: Fassung d (2026-12-30)
+
+Urteil zu Runde 1: „Wunde mit Pfahl klingt top, Ist aber grafisch nicht gut umgesetzt. bitte überarbeiten“. a und b entfallen.
+
+| | Runde 1 (c) | Runde 2 (d) |
+|---|---|---|
+| Figur mit Zeichen | 3340 Dreiecke | **3848** (Figur 3138, Zusatzstück 710; Grenze 4000) |
+| Textur des Zusatzstücks | 128 x 128 | **64 x 64**, 22 Farben, alle aus der Hauptpalette |
+| Rumpf | unverändert, Scheibe davor | echte Höhle, sichtbar rund 13 cm tief; 564 -> 710 Dreiecke |
+
+**Was anders ist als in Runde 1**
+
+- Der Rücken ist wirklich offen: Man sieht in die Höhle hinein, die Glut liegt hinten drin.
+- Der Pfahl steckt in der Wunde. Seine Spitze steht dunkel vor der Glut, der längste Riss läuft unter ihm nach oben, und er
+  hat die obere Rippe durchschlagen: links und rechts steht je ein Stumpf.
+- Drei kräftige Rippenstücke statt des Gitters; aufgeworfener Rand; gerissene Binden links, umgeschlagene Lappen vom Wams rechts.
+- Holz mit Fasern und gesplittertem Ende, ohne Eisenring.
+- **Leuchtfarbe Violett**, innen fast weiß, nach außen dunkler, in groben Stufen. Grund: Es ist die einzige Farbe, die an der
+  Figur und an ihren Warnungen nicht vorkommt. Rot ist der Konter-Blitz, Gelb die Laterne, Blau Kettenzeug und Grave Chill,
+  Knochenweiß sind Binden und Markierung.
+
+Gebaut wird in `wunde_r2.py`: `warden_d.glb` ist die abgenommene Figur mit geöffnetem Rumpf (Boolean nur in der Rumpfhülle; die
+übrigen 17 Teile sind byte-gleich mit `warden_r6.glb`, Drehpunkte, Namen, Reihenfolge und Umriss-Quader ebenso, die Textur bleibt
+`warden_r6.png`). `mark_d.glb` ist das Zusatzstück mit `mark` (beleuchtet) und `core` (leuchtet), Drehpunkt (0, 1.0, 0). Alle
+Körper sind geschlossen. Bilder: `vorlagen/offen/1802-waechter-schwachpunkt/r2-*.png` (nicht im Repository).
+
+**Trefferkörper** (ab Mitte zwischen den Füßen; x Seite, y oben, z vorn), in Ruhe: Quader um (0.00, 1.42, -0.28), 0.34 breit,
+0.42 hoch, 0.24 tief. Er folgt dem Rumpf (ab Drehpunkt (0, 1.0, 0): (0, 0.42, -0.28)). Der Pfahl gehört nicht dazu.
+In Bewegung wandert die Mitte der Glut zwischen x -0.17 und +0.29, y 1.27 und 1.42, z -0.40 und +0.06.
+
+Sichtbare Leuchtfläche in cm² (`posen/Program.cs`, schlechtester Fall gerade von hinten / schräg bei 150 und 210 Grad):
+
+| | Wache | Ausholen | Schlag | Ruf | Treffer |
+|---|---|---|---|---|---|
+| c | 534 / 447 | 342 / 330 | 390 / 376 | 444 / 386 | 404 / 380 |
+| d | 421 / 317 | 183 / 189 | 268 / 205 | 365 / 278 | 261 / 237 |
+
+**Schwächen**
+
+- Aus 8 m ist der Fleck kleiner und dunkler als die weiße Scheibe aus Runde 1. Man findet ihn, aber er springt weniger ins Auge;
+  Pulsieren (beim Einbau) würde helfen.
+- Weil es eine echte Höhle ist, verdeckt ihr Rand die Glut, wenn er sich wegdreht. Sichtbare Leuchtfläche gerade von hinten in
+  der Wache 421 cm² (c: 534), im schlechtesten Moment des Ausholens 183 cm² (c: 342).
+- Genau von der Seite sieht man nur Pfahl und Lappen, kein Leuchten; von vorn nur das Ende des Pfahls neben der Kapuze.
+- Violett haben auch Leech (wirkt laut Code nie auf Gegner) und epische Beute (helleres Violett, nur an Gegenständen).
+
 ## Nachbauen
+
+Runde 2: `python tools/blender-start.py --temp tmp/t design/proben/grafik/waechter-schwachpunkt-1802/wunde_r2.py -- tmp/r2`,
+dann `aufbauen.py`, Bau wie dort beschrieben, `QUELLE=$PWD/tmp/r2 fotoprobe/fotos_r2.sh c d` und `fotoprobe/blaetter_r2.sh <ordner>`.
+
+Runde 1:
+
 
 ```
 python tools/blender-start.py --temp tmp/t design/proben/grafik/waechter-schwachpunkt-1802/schwachpunkt.py -- tmp/out
