@@ -4,7 +4,7 @@ namespace SilverAndAsh.Core.World;
 
 /// <summary>
 /// Puts teleporters at the special places of a generated level (issue #436): one in the start room, one in the room in
-/// front of the boss door and one midway, in the room farthest from those two (issue #979). Worked out from the layout
+/// front of the boss door and one midway, halfway between those two (issues #979 and #1809). Worked out from the layout
 /// alone - no random number, so the rooms, enemies and chests of every seed stay exactly as they were.
 /// <para>
 /// The start teleporter stands in the corner right of the exit, as seen by a player in the start room who looks at it:
@@ -13,10 +13,11 @@ namespace SilverAndAsh.Core.World;
 /// the exit nearest to it is taken, else the same on the left side.
 /// </para>
 /// <para>
-/// The midway teleporter stands in the combat or treasure room whose shorter walking way to one of the other two
-/// teleporters is longest (issue #979; on a tie the longer sum of both ways, then the lower room number). The way is
-/// counted in cells walked (straight, not diagonal) to the middle of the room, with every locked door and cracked wall
-/// shut, so no key or secret is needed. In the room it takes the free cell nearest to the middle - not beside a prop, if
+/// The midway teleporter stands in the middle of the shortest way from the start teleporter to the one at the boss gate
+/// (issue #1809, provisional decision of the lead): in the combat room such a way leads through closest to halfway. The
+/// way is counted in cells walked (straight, not diagonal), with every locked door and cracked wall shut, so no key or
+/// secret is needed. If no room on the way has a place, it takes the combat or treasure room the fewest rooms beside it
+/// that branches off closest to halfway (on a tie the lower room number). In the room it takes the free cell nearest to the middle - not beside a prop, if
 /// there is another: the way between it and the mirrors would be too narrow (issue #1443) - and looks towards the
 /// entrance of the room (issue #1575).
 /// </para>
@@ -81,13 +82,26 @@ public static class TeleporterPlacement
         var walkable = generated.Level.WithCells(shut);
         var fromStart = ChestFacing.WalkingSteps(walkable, (start.X, start.Z));
         var fromGate = ChestFacing.WalkingSteps(walkable, (gate.X, gate.Z));
+        if (!fromStart.TryGetValue((gate.X, gate.Z), out var shortest))
+        {
+            return generated;
+        }
+
+        bool OnTheWay((int X, int Z) cell) =>
+            fromStart.ContainsKey(cell) && fromStart[cell] + fromGate[cell] == shortest;
+
+        // How much longer the way to one end is than to the other: 0 or 1 halfway. Where a room beside the way branches
+        // off, both ways grow alike, so its middle tells how far from halfway that is.
+        int Uneven((int X, int Z) cell) => Math.Abs(fromStart[cell] - fromGate[cell]);
+
+        var aside = RoomsAside(generated, generated.Rooms.Where(room => room.FloorCells.Any(OnTheWay)).Select(room => room.Index));
 
         var rooms = generated.Rooms
             .Where(room => room.Kind is RoomKind.Combat or RoomKind.Treasure)
             .Select(room => (Room: room, Middle: PlacementMath.MiddleCell(room.FloorCells)))
             .Where(way => fromStart.ContainsKey(way.Middle) && fromGate.ContainsKey(way.Middle))
-            .OrderByDescending(way => Math.Min(fromStart[way.Middle], fromGate[way.Middle]))
-            .ThenByDescending(way => fromStart[way.Middle] + fromGate[way.Middle])
+            .OrderBy(way => aside.GetValueOrDefault(way.Room.Index, int.MaxValue))
+            .ThenBy(way => way.Room.FloorCells.Where(OnTheWay).DefaultIfEmpty(way.Middle).Min(Uneven))
             .ThenBy(way => way.Room.Index);
 
         var fromPlayer = ChestFacing.WalkingSteps(generated.Level);
@@ -104,6 +118,26 @@ public static class TeleporterPlacement
         }
 
         return generated;
+    }
+
+    // For every room that can be reached without a key or a broken wall: how many rooms it lies beside the rooms of
+    // <paramref name="way"/> (those: 0).
+    private static Dictionary<int, int> RoomsAside(GeneratedLevel generated, IEnumerable<int> way)
+    {
+        var aside = way.ToDictionary(room => room, _ => 0);
+        var open = new Queue<int>(aside.Keys);
+        while (open.TryDequeue(out var room))
+        {
+            foreach (var door in generated.Doors.Where(door => door.Joins(room) && door.Kind is not (DoorKind.Locked or DoorKind.Cracked)))
+            {
+                if (aside.TryAdd(door.Beyond(room), aside[room] + 1))
+                {
+                    open.Enqueue(door.Beyond(room));
+                }
+            }
+        }
+
+        return aside;
     }
 
     // The midway teleporter shows its front to a player who comes in: it looks towards the door the shortest way leads

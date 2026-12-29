@@ -23,7 +23,7 @@ public class EnemyCornerBlowTests
     }
 
     // The six runs of the issue: where the walker stood for good and where the player stood, in metres from the middle of
-    // the teleporter "Midway Hall".
+    // the teleporter "Midway Hall", at the place it had then (FarthestMidway).
     [Theory]
     [InlineData(3003, Walker.CryptWarden, -1.5569f, 5.3499985f, -0.18634415f, 3.7829666f)]
     [InlineData(3055, Walker.CryptWarden, 1.3500061f, -3.162056f, -0.5674591f, -2.341507f)]
@@ -35,7 +35,7 @@ public class EnemyCornerBlowTests
         int seed, Walker walker, float playerX, float playerZ, float walkerX, float walkerZ)
     {
         var generated = Catacombs.Build(seed, Balance.Default);
-        var plan = generated.Teleporters!.Single(teleporter => teleporter.Site == TeleporterSite.Midway);
+        var plan = FarthestMidway.Of(generated);
         var world = new GameWorld(
             With(walker, generated.Level, (plan.X, plan.Z)), seed, BalanceFor(walker), chests: generated.Chests, teleporters: [plan]);
         var middle = generated.Level.CellCenter(plan.X, plan.Z);
