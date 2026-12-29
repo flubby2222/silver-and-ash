@@ -26,14 +26,14 @@ public static class GhoulRecoilPose
     private const float KickHead = 16f;
     private const float KickHeadRoll = 10f;
     private const float KickJaw = -14f;
-    internal const float Push = 0.06f;
+    private const float Push = 0.06f;
 
     // While it wheels round to the attacker, body and claws come off the floor a little.
     private const float HopBody = 0.10f;
-    internal const float HopClaws = 0.08f;
+    private const float HopClaws = 0.08f;
 
     // Elbows and knees stay at least this high (metres), unless the pose without the hit already has them lower.
-    internal const float JointClear = 0.085f;
+    private const float JointClear = 0.085f;
 
     // The index of the jaw in GhoulPose.Parts.
     internal const int JawPart = 2;
@@ -116,7 +116,7 @@ public static class GhoulRecoilPose
     }
 
     // Trunk, head and jaw of the pose thrown away from the blow.
-    internal static GhoulPosture Thrown(GhoulPosture posture, in RecoilFrame frame)
+    private static GhoulPosture Thrown(GhoulPosture posture, in RecoilFrame frame)
     {
         var (body, head, kick, side) = (frame.Body, frame.Head, frame.Kick, frame.Side);
         var p = frame.Push.LengthSquared() > 1e-8f ? Vector3.Normalize(frame.Push) : -Vector3.UnitZ;

@@ -131,6 +131,58 @@ public class GhoulStaggerTests
         Assert.InRange(snout.X * side, 0.5f, 1f);
     }
 
+    // What makes it readable: in the full pose trunk and head are leaned, turned and tilted, the jaw is torn open and the body is thrown
+    // aside. Only that each of these is clearly there, not how far: the pose may still be tuned.
+    [Theory]
+    [InlineData(false, FromLeft)]
+    [InlineData(false, FromRight)]
+    [InlineData(true, FromLeft)]
+    [InlineData(true, FromRight)]
+    public void In_the_full_pose_trunk_head_and_jaw_are_clearly_elsewhere(bool strong, float from)
+    {
+        const float Clearly = 4f; // degrees
+        var play = Struck(strong, WeaponKind.Whip, from);
+        var headFollows = false;
+        while (play.Stagger.Body < 0.95f || play.Stagger.Head < 0.95f)
+        {
+            headFollows |= play.Stagger.Body > play.Stagger.Head + 0.2f;
+            play.Tick();
+        }
+
+        foreach (var (part, on) in new (int, int?)[] { (GhoulBody.Torso, null), (GhoulBody.Head, GhoulBody.Torso) })
+        {
+            var lies = Turned(play, part, on);
+            Assert.True(MathF.Abs(lies.X) > Clearly, $"Part {part} is not leaned: {lies}.");
+            Assert.True(MathF.Abs(lies.Y) > Clearly, $"Part {part} is not turned: {lies}.");
+            Assert.True(lies.Z * MathF.Sign(lies.Y) > Clearly, $"Part {part} is not tilted along with its turn: {lies}.");
+        }
+
+        Assert.True(MathF.Abs(Turned(play, 2, GhoulBody.Head).X) > Clearly, "The jaw is not torn open.");
+        Assert.True(Vector3.Distance(play.Shown[GhoulBody.Torso].Translation, play.Unhit[GhoulBody.Torso].Translation) > 0.04f, "The body is not thrown aside.");
+        Assert.True(headFollows, "The head does not follow the trunk.");
+    }
+
+    // Dead it has its own fall: from the frame of its death on nothing of the stagger is left.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_ghoul_killed_in_the_stagger_drops_the_pose_at_once(bool strong)
+    {
+        var play = Struck(strong, WeaponKind.Whip, FromLeft);
+        while (play.Stagger.Body < 0.95f)
+        {
+            play.Tick();
+        }
+
+        play.Ghoul.TakeDamage(play.Ghoul.Health, []);
+        Assert.True(play.Ghoul.IsDead, "It lives.");
+        for (var tick = 0; tick < Watched; tick++)
+        {
+            play.Tick();
+            Assert.False(play.Stagger.Active, $"It still staggers {tick} ticks after its death.");
+        }
+    }
+
     [Fact]
     public void A_blow_from_behind_throws_it_forward_and_one_from_the_front_back()
     {
@@ -442,6 +494,20 @@ public class GhoulStaggerTests
         play.ChargedBlow(from);
         Assert.True(play.Ghoul.Stagger.IsActive, "The blow did not stagger it.");
         return play;
+    }
+
+    // How the part lies against the pose without the stagger, seen from the part it hangs on, in degrees: X how far its front is raised or
+    // lowered (leaned), Y how far it looks aside (turned), Z how far its shoulders or ears are out of level (tilted).
+    private static Vector3 Turned(HitReactionPlay play, int part, int? on)
+    {
+        return Lie(play.Shown) - Lie(play.Unhit);
+
+        Vector3 Lie(Matrix4x4[] frames)
+        {
+            var toParent = on is { } parent && Matrix4x4.Invert(frames[parent], out var inverse) ? inverse : Matrix4x4.Identity;
+            var (front, side) = (Vector3.TransformNormal(Vector3.UnitZ, frames[part] * toParent), Vector3.TransformNormal(Vector3.UnitX, frames[part] * toParent));
+            return new Vector3(MathF.Asin(Math.Clamp(front.Y, -1f, 1f)), MathF.Atan2(front.X, front.Z), MathF.Asin(Math.Clamp(side.Y, -1f, 1f))) * (180f / MathF.PI);
+        }
     }
 
     private static float Distance(HitReactionPlay play) =>

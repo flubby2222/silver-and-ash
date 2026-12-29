@@ -52,7 +52,7 @@ public sealed class GhoulStaggers
 
     /// <summary>Call once per frame and ghoul, when drawing it.</summary>
     /// <param name="ghoul">The ghoul.</param>
-    /// <param name="yaw">Where it is shown to face, radians about the up axis.</param>
+    /// <param name="yaw">Where it faces in the world by the rules, radians about the up axis; not where a hit reaction shows it.</param>
     /// <param name="seconds">The seconds of this frame that count for it (0 while a hit holds it, issue #1019).</param>
     /// <param name="frameSeconds">The real seconds of this frame: the blow itself runs through the hold, or it would hang half struck.</param>
     public GhoulStaggerFrame Show(Ghoul ghoul, float yaw, float seconds, float frameSeconds)
