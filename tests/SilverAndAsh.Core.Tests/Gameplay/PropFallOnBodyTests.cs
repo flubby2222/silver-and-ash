@@ -117,6 +117,30 @@ public class PropFallOnBodyTests
     }
 
     [Fact]
+    public void Who_is_down_under_a_low_ceiling_stays_down_when_it_breaks_on_them_and_gets_out()
+    {
+        // Issue #1758: a dodge takes the player under a ceiling of 1.5 m, where the crates stand.
+        var stack = Stack(new Vector2(3f, 7.3f), PropLibrary.LargeCrate, PropLibrary.SmallCrate);
+        var low = new Cell(false, 0f, 1.5f);
+        var level = LevelParser.Parse(DeadEnd.Replace("#.#", "#.#\n#.#", StringComparison.Ordinal)).WithCells([(1, 2, low), (1, 3, low)]).WithProps(stack);
+        var world = new GameWorld(level, balance: Sure);
+        var player = world.Player;
+        world.Tick(ForwardDash);
+        Run(world, Forward, Second);
+        Assert.True(player.IsDucked && !player.IsDodging);
+
+        Break(world, 0);
+        player.PlaceAt(Foot(stack[0]));
+        var events = Run(world, PlayerInput.None, Second);
+
+        Assert.Equal((1, (int?)null), Assert.Single(events.OfType<PropBroken>().Select(broken => (broken.PropId, broken.PlayerId))));
+        Assert.Equal((Foot(stack[0]), true), (player.Position, player.IsDucked));
+
+        Run(world, PlayerInput.None with { Move = new Vector2(0f, -1f) }, Second);
+        Assert.True(player.Position.Z < 4f && !player.IsDucked, $"{player.Position}");
+    }
+
+    [Fact]
     public void It_does_nothing_to_an_enemy_under_it()
     {
         var map = DeadEnd.Replace("#P#", "#P#\n#G#", StringComparison.Ordinal);

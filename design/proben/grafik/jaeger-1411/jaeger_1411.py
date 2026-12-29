@@ -8,12 +8,14 @@ Laedt runde-27-mantel-schatten/jaeger27_mantel_schatten.py ohne dessen Hauptaufr
 - weiss: Ruesschen und Jabot: Lagen klar getrennt, Falten als Kanten.
 - haende: beide Haende neu (tools/models/schlauchhand.py), die rechte am Griff der Reiterpistole aus assets/models/pistol.glb.
 
-Aufruf:  JAEGER_AUFL=128 JAEGER_AUS=<tmp>/a.glb JAEGER_ATLAS=<tmp>/atlas blender --background --python jaeger_1411.py
-  ACHTUNG: JAEGER_AUS und JAEGER_ATLAS immer setzen. Ohne JAEGER_AUS ueberschreibt schon dieser erste Schritt das eingecheckte,
-  angenommene jaeger_1411.glb mit seinem Zwischenstand; ohne JAEGER_ATLAS landet der Atlas als texturatlas_1411* in diesem Ordner.
+Seit #1447 ist jaeger_1411.glb byte-gleich assets/models/hunter.glb. Neu bauen und vergleichen:
+  python tools/models/jaeger_bauen.py <zielordner>
+Dieses Skript allein ist nur der erste von drei Schritten (wie in #1134: tools/models/mantel_spiegeln.py <aus.glb> <sp.glb>, dann
+tools/models/mantel_ausweichen.py -- <sp.glb> <fertig.glb>):
+  JAEGER_AUFL=128 blender --background --python jaeger_1411.py
+  Ohne JAEGER_AUS und JAEGER_ATLAS landen Zwischenstand und Atlas im Temp-Ordner (jaeger_1411_roh.glb, texturatlas_1411*);
+  die eingecheckten Dateien werden nie ueberschrieben. JAEGER_AUFL=128,1024 baut die Key-Art-Fassung mit.
   Uebrige Umgebung wie Runde 27, dazu die Schalter JAEGER_1411 und JAEGER_SCHATTIERUNG (unten).
-  Danach wie in #1134: tools/models/mantel_spiegeln.py <aus.glb> <sp.glb>, dann tools/models/mantel_ausweichen.py -- <sp.glb>
-  <fertig.glb>. jaeger_1411.glb ist das Ergebnis dieser drei Schritte. JAEGER_AUFL=128,1024 baut die Key-Art-Fassung mit.
   JAEGER_1411=hals,...   nur diese Teile ersetzen ("" = Ausgangsfassung, Vorgabe: alle)
   JAEGER_SCHATTIERUNG=aus   ohne gebackene Schattierung (nur fuers Vergleichsbild, Regel 33)
 """
@@ -38,8 +40,8 @@ import schlauchhand as SH  # noqa: E402
 import textur_bausteine as TB  # noqa: E402
 
 TEILE = [t for t in os.environ.get("JAEGER_1411", "hals,binde,stoff,weiss,ellbogen,haende").split(",") if t]
-os.environ.setdefault("JAEGER_AUS", os.path.join(HERE, "jaeger_1411.glb"))
-os.environ.setdefault("JAEGER_ATLAS", os.path.join(HERE, "texturatlas_1411"))
+os.environ.setdefault("JAEGER_AUS", os.path.join(tempfile.gettempdir(), "jaeger_1411_roh.glb"))
+os.environ.setdefault("JAEGER_ATLAS", os.path.join(tempfile.gettempdir(), "texturatlas_1411"))
 os.environ.setdefault("JAEGER_UV", os.path.join(tempfile.gettempdir(), "uv_1411.png"))
 
 
