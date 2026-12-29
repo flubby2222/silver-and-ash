@@ -54,11 +54,11 @@ public sealed record PhotoSetup(GameWorld World)
 
     /// <summary>
     /// True for a picture of the health bars over the enemies (issue #1578): the game draws them whatever the player's
-    /// setting says - as delivered it is off, and the scene would show none.
+    /// setting says - switched off, the scene would show none.
     /// </summary>
     public bool ShowsEnemyBars { get; init; }
 
-    /// <summary>True for a picture of the damage numbers (issue #343), which are off as delivered.</summary>
+    /// <summary>True for a picture of the damage numbers (issue #343), whatever the setting says.</summary>
     public bool ShowsDamageNumbers { get; init; }
 
     /// <summary>

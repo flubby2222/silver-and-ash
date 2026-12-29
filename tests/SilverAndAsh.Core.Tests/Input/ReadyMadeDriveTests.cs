@@ -96,7 +96,7 @@ public class ReadyMadeDriveTests
             {
                 case "Down": pageSelected = (pageSelected + 1) % count; break;
                 case "Up": pageSelected = (pageSelected + count - 1) % count; break;
-                case "Left" or "Right" when pageSelected < count - 2: SliderNudges++; break;
+                case "Left" or "Right" when SettingsRows.All[pageSelected] is SliderRow: SliderNudges++; break;
                 case "Enter" or "Space" when pageSelected == count - 1: Close(); break;
             }
         }
@@ -153,9 +153,9 @@ public class ReadyMadeDriveTests
     public void The_model_catches_the_miscount_of_the_review_one_Down_too_many_after_Back_starts_a_run()
     {
         var model = new MenuModel();
-        // Twelve Downs reach "Back" (the clip recorder, the fast walk, the damage numbers, the hit-stop and the rotating
-        // minimap added a row, issues #1038, #1579, #343, #1030, #1463).
-        foreach (var key in new[] { "Down", "Enter", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Enter", "Down", "Down", "Enter" })
+        // Thirteen Downs reach "Back" (the clip recorder, the fast walk, the damage numbers, the hit-stop, the rotating
+        // minimap and the minimap added a row, issues #1038, #1579, #343, #1030, #1463, #1805).
+        foreach (var key in new[] { "Down", "Enter", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Enter", "Down", "Down", "Enter" })
         {
             model.Press(key);
         }

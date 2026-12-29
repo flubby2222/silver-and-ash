@@ -26,7 +26,7 @@ internal sealed class MenuView
     /// <summary>The button the keyboard (or the mouse pointer) is on.</summary>
     public int Selected { get; set; }
 
-    /// <summary>The first button in view of a list that turns - the settings (issue #1030); 0 elsewhere.</summary>
+    /// <summary>The first line in view of a list that turns - the settings (issues #1030, #1805); 0 elsewhere.</summary>
     public int FirstRow { get; set; }
 
     /// <summary>

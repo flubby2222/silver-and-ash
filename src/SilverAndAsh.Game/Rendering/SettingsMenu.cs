@@ -46,7 +46,9 @@ internal static class SettingsMenu
         changed = drag.Update(changed, picture.Sliders, canvas.ToCanvas(Controls.GetMousePosition()),
             Controls.IsMouseButtonPressed(MouseButton.Left), Controls.IsMouseButtonDown(MouseButton.Left));
         menu.Hold(drag.Row);
-        menu.FirstRow = MenuLayout.SettingsFirstInView(picture.FirstRow, menu.Selected);
+        // A selection moved by the keys brings the heading of its group along (issue #1805).
+        var byKey = Controls.IsKeyPressed(KeyboardKey.Up) || Controls.IsKeyPressed(KeyboardKey.Down);
+        menu.FirstRow = MenuLayout.SettingsFirstInView(picture.FirstRow, menu.Selected, byKey);
         return chosen == Back ? Back : -1;
     }
 

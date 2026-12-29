@@ -2,20 +2,12 @@
 # Danach muss settings.json die geaenderte Empfindlichkeit tragen (tools/spiel-fahren.ps1 sichert und stellt sie wieder her).
 +120 key Down
 +20 key Enter
+# "Mouse sensitivity" ist die letzte Einstellung (Gruppe "Controls", Issue #1805): zweimal hoch, ueber "Back" herum
++30 key Up
++20 key Up
 +30 key Right hold=3
 +20 key Right hold=3
-# Nach unten bis "Back" (dreizehnter Eintrag) und bestaetigen
-+20 key Down
-+20 key Down
-+20 key Down
-+20 key Down
-+20 key Down
-+20 key Down
-+20 key Down
-+20 key Down
-+20 key Down
-+20 key Down
-+20 key Down
+# Ein Schritt nach unten ist "Back"; bestaetigen
 +20 key Down
 +20 key Enter
 # Titel: Nach "Back" bleibt die Auswahl auf "Settings" (zweiter Eintrag), "Quit" ist der dritte - ein Down genuegt

@@ -34,11 +34,12 @@ Unten links steht ein achteckiger Ausschnitt der Karte im Silberrahmen (#1463, [
 - **Was sie zeigt:** die entdeckten Räume in den Farben der großen Karte, den eigenen Standort und Blick als Pfeil, bekannte Türen mit denselben Zeichen wie die Karte (Schloss, Totenkopf, Eisenplatte), freigeschaltete Teleporter, ungeöffnete Truhen und liegen gelassene Blutfläschchen ([MinimapSigns.cs](../../src/SilverAndAsh.Core/Presentation/MinimapSigns.cs)).
 - **Am Rand:** Liegt eine verschlossene Tür, die Bosstür oder ein Teleporter außerhalb des Ausschnitts, steht das Zeichen am Rand in seiner Richtung. Ein „N“ läuft dort mit und zeigt nach Norden.
 - **Mitdrehen:** Ab Werk zeigt die Blickrichtung nach oben. Der Schalter „Rotating minimap“ in den Einstellungen stellt auf „Norden oben“; dann dreht sich nur der Pfeil. Die Wahl wird gespeichert.
+- **Abschalten:** Der Schalter „Minimap“ in den Einstellungen (ab Werk an, #1805) lässt die Ecke unten links frei, auch ohne Rahmen; „Rotating minimap“ ist dann wirkungslos und gedämpft. Die Meldung beim Aufheben und die Heilzahl stehen weiter an ihren Plätzen über und neben dieser Ecke.
 - **Ausgeblendet** ist sie, solange das Inventar oder die Kartenseite offen ist, und in Leveln ohne Räume.
 
 ## Balken und Zeichen über den Gegnern (ist so)
 
-**Lebensbalken** ([EnemyLifeBarLayout.cs](../../src/SilverAndAsh.Core/Presentation/EnemyLifeBarLayout.cs), [EnemyLifeBarView.cs](../../src/SilverAndAsh.Game/Rendering/EnemyLifeBarView.cs)): nur mit der Einstellung „Enemy health bars“ (ab Werk aus, [Bedienung](bedienung.md)), dann über jedem lebenden, aufgetauchten Gegner, der höchstens 14 m entfernt ist, vor der Kamera und nicht hinter einer Wand. Er ist von nah breiter als von fern (zwischen 4 und 10 m gleitend). Die Klasse bestimmt das Aussehen ([EnemyClass.cs](../../src/SilverAndAsh.Core/Gameplay/EnemyClass.cs)):
+**Lebensbalken** ([EnemyLifeBarLayout.cs](../../src/SilverAndAsh.Core/Presentation/EnemyLifeBarLayout.cs), [EnemyLifeBarView.cs](../../src/SilverAndAsh.Game/Rendering/EnemyLifeBarView.cs)): nur mit der Einstellung „Enemy health bars“ (ab Werk an, [Bedienung](bedienung.md)), dann über jedem lebenden, aufgetauchten Gegner, der höchstens 14 m entfernt ist, vor der Kamera und nicht hinter einer Wand. Er ist von nah breiter als von fern (zwischen 4 und 10 m gleitend). Die Klasse bestimmt das Aussehen ([EnemyClass.cs](../../src/SilverAndAsh.Core/Gameplay/EnemyClass.cs)):
 
 | Klasse | Gegner | Balken |
 | --- | --- | --- |
@@ -49,7 +50,7 @@ Unten links steht ein achteckiger Ausschnitt der Karte im Silberrahmen (#1463, [
 
 **Statuseffekte:** Über dem Kopf höchstens drei Zeilen mit der Restzeit, am Körper die Form des Effekts; siehe [Statuseffekte](statuseffekte.md).
 
-**Schadenszahlen** ([DamageNumbers.cs](../../src/SilverAndAsh.Core/Presentation/DamageNumbers.cs)): nur mit der Einstellung „Damage numbers“ (ab Werk aus, [Bedienung](bedienung.md)). Eine Zahl je Treffer; die Kugeln eines Schrotschusses werden je Gegner summiert, Brennen je Sekunde gebündelt. Kopftreffer sind größer und golden, Brennen ist orange. Mehrere Zahlen eines Gegners stehen nebeneinander; breite Zahlen rücken beim Erscheinen so weit auseinander, dass sie sich nicht berühren, und behalten den Platz (läuft ein Spieler seitlich, können zwei kurz ineinanderlaufen). Die Zahl steigt und verblasst nach 0,8 s; höchstens 40 zugleich, keine hinter einer Wand, hinter der Kamera oder weiter als 16 m.
+**Schadenszahlen** ([DamageNumbers.cs](../../src/SilverAndAsh.Core/Presentation/DamageNumbers.cs)): nur mit der Einstellung „Damage numbers“ (ab Werk an, [Bedienung](bedienung.md)). Eine Zahl je Treffer; die Kugeln eines Schrotschusses werden je Gegner summiert, Brennen je Sekunde gebündelt. Kopftreffer sind größer und golden, Brennen ist orange. Mehrere Zahlen eines Gegners stehen nebeneinander; breite Zahlen rücken beim Erscheinen so weit auseinander, dass sie sich nicht berühren, und behalten den Platz (läuft ein Spieler seitlich, können zwei kurz ineinanderlaufen). Die Zahl steigt und verblasst nach 0,8 s; höchstens 40 zugleich, keine hinter einer Wand, hinter der Kamera oder weiter als 16 m.
 
 ## Ausrüstung ansehen: Karte und Werte (ist so)
 

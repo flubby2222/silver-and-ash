@@ -22,8 +22,15 @@ public class SettingsSliderDragTests
 
     private static readonly MenuLayout Layout = MenuLayout.For(Font, HudLayout);
 
+    private static int SensitivityRow => MenuLayout.SettingsLabels.ToList().IndexOf("Mouse sensitivity");
+
+    // The sensitivity and the three volumes are in view once the list stands at its end (issue #1805); taken in the order
+    // sensitivity, master, effects, ambience.
     private static readonly IReadOnlyList<MenuSlider> Sliders =
-        Layout.Settings(MenuCanvas.For(854, 480), 0, new GameSettings()).Sliders;
+    [
+        .. Layout.Settings(MenuCanvas.For(854, 480), SensitivityRow, new GameSettings()).Sliders
+            .OrderBy(slider => slider.Row == SensitivityRow ? 0 : 1),
+    ];
 
     private static float Trough => MenuLayout.SliderRight - MenuLayout.SliderLeft;
 
@@ -46,7 +53,7 @@ public class SettingsSliderDragTests
 
         settings = drag.Update(settings, Sliders, At(slider, 0.1f), pressed: false, held: true);
         Assert.Equal(0.1f, settings.MasterVolume, 3);
-        Assert.Equal(Master, drag.Row);
+        Assert.Equal(slider.Row, drag.Row);
     }
 
     [Fact]
@@ -79,7 +86,7 @@ public class SettingsSliderDragTests
 
         var settings = drag.Update(new GameSettings(), Sliders, At(Sliders[row], fraction), pressed: true, held: true);
 
-        Assert.Equal(row, drag.Row);
+        Assert.Equal(Sliders[row].Row, drag.Row);
         Assert.Equal(fraction, Value(settings, row), 2);
     }
 
@@ -203,7 +210,7 @@ public class SettingsSliderDragTests
     [InlineData(0.52f, 1.7f)]
     public void The_sensitivity_lands_on_whole_steps(float fraction, float sensitivity)
     {
-        var settings = SettingsSliderDrag.WithFraction(new GameSettings(), 0, fraction);
+        var settings = SettingsSliderDrag.WithFraction(new GameSettings(), SensitivityRow, fraction);
 
         Assert.Equal(sensitivity, settings.MouseSensitivity, 3);
     }
@@ -228,21 +235,26 @@ public class SettingsSliderDragTests
     {
         var settings = new GameSettings { MouseSensitivity = GameSettings.MaxMouseSensitivity };
         var picture = Layout.Settings(MenuCanvas.For(854, 480), 0, settings);
+        var end = Layout.Settings(MenuCanvas.For(854, 480), SensitivityRow, settings);
 
-        for (var i = 0; i < picture.Sliders.Count; i++)
+        // All six sliders, over the two ends of the list.
+        Assert.Equal(6, picture.Sliders.Concat(end.Sliders).Select(slider => slider.Row).Distinct().Count());
+        foreach (var page in new[] { picture, end })
         {
-            var slider = picture.Sliders[i];
-            var row = picture.Rows[i];
-            var texts = picture.Texts.Where(text => row.Encloses(Layout.Bounds(text))).Select(Layout.Bounds).ToArray();
-            Assert.Equal(2, texts.Length);
-            Assert.Null(SettingsSliderDrag.SliderAt(picture.Sliders, new Vector2(texts[0].Right, slider.CentreY)));
-            Assert.Null(SettingsSliderDrag.SliderAt(picture.Sliders, new Vector2(texts[1].X, slider.CentreY)));
-            Assert.Equal(i, SettingsSliderDrag.SliderAt(picture.Sliders, At(slider, 0f)));
-            Assert.Equal(i, SettingsSliderDrag.SliderAt(picture.Sliders, At(slider, 1f)));
+            foreach (var slider in page.Sliders)
+            {
+                var row = page.RowOf(slider.Row);
+                var texts = page.Texts.Where(text => row.Encloses(Layout.Bounds(text))).Select(Layout.Bounds).ToArray();
+                Assert.Equal(2, texts.Length);
+                Assert.Null(SettingsSliderDrag.SliderAt(page.Sliders, new Vector2(texts[0].Right, slider.CentreY)));
+                Assert.Null(SettingsSliderDrag.SliderAt(page.Sliders, new Vector2(texts[1].X, slider.CentreY)));
+                Assert.Equal(slider.Row, SettingsSliderDrag.SliderAt(page.Sliders, At(slider, 0f)));
+                Assert.Equal(slider.Row, SettingsSliderDrag.SliderAt(page.Sliders, At(slider, 1f)));
+            }
         }
 
         // The first switch below the sliders has none (nor have Display and Back).
-        Assert.Null(SettingsSliderDrag.SliderAt(picture.Sliders, new Vector2(picture.Sliders[0].Left + 10f, picture.Rows[MenuLayout.HealthBarsRow].CentreY)));
+        Assert.Null(SettingsSliderDrag.SliderAt(picture.Sliders, new Vector2(picture.Sliders[0].Left + 10f, picture.RowOf(MenuLayout.HealthBarsRow).CentreY)));
     }
 
     private static Vector2 At(MenuSlider slider, float fraction) => new(slider.Left + (Trough * fraction), slider.CentreY);

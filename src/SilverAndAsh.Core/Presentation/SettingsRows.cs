@@ -15,6 +15,12 @@ public abstract record SettingsRow(string Label)
     /// slider ignores).
     /// </summary>
     public virtual GameSettings Changed(GameSettings settings, int step) => settings;
+
+    /// <summary>
+    /// False while the row does nothing with these settings: it is drawn quiet and <see cref="Changed"/> leaves the
+    /// settings as they are (issue #1805).
+    /// </summary>
+    public virtual bool IsActive(GameSettings settings) => true;
 }
 
 /// <summary>A value with a slider and its text at the right: Left and Right move it, the mouse drags it.</summary>
@@ -42,7 +48,13 @@ public sealed record ChoiceRow(
     Func<GameSettings, string> Value,
     Func<GameSettings, int, GameSettings> Next) : SettingsRow(Label)
 {
-    public override GameSettings Changed(GameSettings settings, int step) => Next(settings, step);
+    /// <summary>When the row does something; null: always.</summary>
+    public Func<GameSettings, bool>? ActiveWhen { get; init; }
+
+    public override GameSettings Changed(GameSettings settings, int step) =>
+        IsActive(settings) ? Next(settings, step) : settings;
+
+    public override bool IsActive(GameSettings settings) => ActiveWhen?.Invoke(settings) ?? true;
 }
 
 /// <summary>Window or full screen: both side by side, the one in use framed.</summary>
@@ -54,10 +66,20 @@ public sealed record DisplayRow() : SettingsRow("Display")
 /// <summary>"Back": a centred entry that changes nothing and leaves the page.</summary>
 public sealed record BackRow() : SettingsRow("Back");
 
+/// <summary>A group of the settings page: the heading over it and its rows (issue #1805).</summary>
+public sealed record SettingsGroup(string Title, IReadOnlyList<SettingsRow> Rows);
+
 /// <summary>
-/// The rows of the settings page from top to bottom: a new setting is one more entry here (and its property in
-/// <see cref="GameSettings"/> and <see cref="SettingsFile"/>). The sliders come first, "Back" comes last and stands fixed. More rows
-/// above it than <see cref="MenuLayout.SettingsRowsShown"/> turn the list (issue #1030).
+/// One line of the list on the settings page, as it stands from top to bottom: the heading of a group
+/// (<see cref="Heading"/>, no entry) or the row <see cref="Entry"/> of <see cref="SettingsRows.All"/>.
+/// </summary>
+public readonly record struct SettingsLine(string? Heading, int Entry);
+
+/// <summary>
+/// The rows of the settings page from top to bottom, in groups (issue #1805): a new setting is one more entry in its
+/// group (and its property in <see cref="GameSettings"/> and <see cref="SettingsFile"/>). "Back" comes last and stands
+/// fixed. More lines above it - headings and rows - than <see cref="MenuLayout.SettingsRowsShown"/> turn the list
+/// (issue #1030).
 /// </summary>
 public static class SettingsRows
 {
@@ -76,11 +98,20 @@ public static class SettingsRows
         settings => OnOff(settings.DamageNumbers),
         (settings, _) => settings with { DamageNumbers = !settings.DamageNumbers });
 
-    /// <summary>"Rotating minimap" (issue #1463): off keeps north up.</summary>
+    /// <summary>"Minimap" (issue #1805): off leaves the corner bottom left free.</summary>
+    public static readonly ChoiceRow Minimap = new(
+        "Minimap",
+        settings => OnOff(settings.Minimap),
+        (settings, _) => settings with { Minimap = !settings.Minimap });
+
+    /// <summary>"Rotating minimap" (issue #1463): off keeps north up. It does nothing without the minimap.</summary>
     public static readonly ChoiceRow RotatingMinimap = new(
         "Rotating minimap",
         settings => OnOff(settings.RotatingMinimap),
-        (settings, _) => settings with { RotatingMinimap = !settings.RotatingMinimap });
+        (settings, _) => settings with { RotatingMinimap = !settings.RotatingMinimap })
+    {
+        ActiveWhen = settings => settings.Minimap,
+    };
 
     /// <summary>"Fast walk out of combat" (issue #1579).</summary>
     public static readonly ChoiceRow FastWalk = new(
@@ -94,33 +125,79 @@ public static class SettingsRows
         settings => ClipRecorderValues[(int)settings.ClipChoice],
         (settings, step) => settings.ChangedClipRecorder(step));
 
-    public static readonly IReadOnlyList<SettingsRow> All =
+    /// <summary>The groups from top to bottom, without "Back".</summary>
+    public static readonly IReadOnlyList<SettingsGroup> Groups =
     [
-        new SliderRow(
-            "Mouse sensitivity",
-            settings => (settings.MouseSensitivity - GameSettings.MinMouseSensitivity)
-                / (GameSettings.MaxMouseSensitivity - GameSettings.MinMouseSensitivity),
-            settings => string.Create(CultureInfo.InvariantCulture, $"{settings.MouseSensitivity:0.0}x"),
-            (settings, steps) => settings.ChangedSensitivity(steps),
-            (settings, fraction) => settings with { MouseSensitivity = SensitivityAt(fraction) }),
-        Percentage("Master volume", settings => settings.MasterVolume,
-            (settings, steps) => settings.ChangedMasterVolume(steps), (settings, value) => settings with { MasterVolume = value }),
-        Percentage("Effects volume", settings => settings.EffectsVolume,
-            (settings, steps) => settings.ChangedEffectsVolume(steps), (settings, value) => settings with { EffectsVolume = value }),
-        Percentage("Ambience volume", settings => settings.AmbienceVolume,
-            (settings, steps) => settings.ChangedAmbienceVolume(steps), (settings, value) => settings with { AmbienceVolume = value }),
-        Percentage("Camera shake", settings => settings.CameraShake,
-            (settings, steps) => settings.ChangedCameraShake(steps), (settings, value) => settings with { CameraShake = value }),
-        Percentage("Hit-stop", settings => settings.HitStop,
-            (settings, steps) => settings.ChangedHitStop(steps), (settings, value) => settings with { HitStop = value }),
-        HealthBars,
-        DamageNumbers,
-        RotatingMinimap,
-        FastWalk,
-        ClipRecorder,
-        new DisplayRow(),
-        new BackRow(),
+        new("Gameplay",
+        [
+            Percentage("Camera shake", settings => settings.CameraShake,
+                (settings, steps) => settings.ChangedCameraShake(steps), (settings, value) => settings with { CameraShake = value }),
+            Percentage("Hit-stop", settings => settings.HitStop,
+                (settings, steps) => settings.ChangedHitStop(steps), (settings, value) => settings with { HitStop = value }),
+            HealthBars,
+            DamageNumbers,
+            Minimap,
+            RotatingMinimap,
+            FastWalk,
+            ClipRecorder,
+            new DisplayRow(),
+        ]),
+        new("Audio",
+        [
+            Percentage("Master volume", settings => settings.MasterVolume,
+                (settings, steps) => settings.ChangedMasterVolume(steps), (settings, value) => settings with { MasterVolume = value }),
+            Percentage("Effects volume", settings => settings.EffectsVolume,
+                (settings, steps) => settings.ChangedEffectsVolume(steps), (settings, value) => settings with { EffectsVolume = value }),
+            Percentage("Ambience volume", settings => settings.AmbienceVolume,
+                (settings, steps) => settings.ChangedAmbienceVolume(steps), (settings, value) => settings with { AmbienceVolume = value }),
+        ]),
+        new("Controls",
+        [
+            new SliderRow(
+                "Mouse sensitivity",
+                settings => (settings.MouseSensitivity - GameSettings.MinMouseSensitivity)
+                    / (GameSettings.MaxMouseSensitivity - GameSettings.MinMouseSensitivity),
+                settings => string.Create(CultureInfo.InvariantCulture, $"{settings.MouseSensitivity:0.0}x"),
+                (settings, steps) => settings.ChangedSensitivity(steps),
+                (settings, fraction) => settings with { MouseSensitivity = SensitivityAt(fraction) }),
+        ]),
     ];
+
+    /// <summary>Every row of the page in the order the menu steps through: those of the groups, then "Back".</summary>
+    public static readonly IReadOnlyList<SettingsRow> All = [.. Groups.SelectMany(group => group.Rows), new BackRow()];
+
+    /// <summary>The list above "Back" from top to bottom: the heading of each group, then its rows.</summary>
+    public static readonly IReadOnlyList<SettingsLine> Lines = LinesOf(Groups);
+
+    /// <summary>The place in <see cref="Lines"/> of the row <paramref name="entry"/> of <see cref="All"/> ("Back" has none).</summary>
+    public static int LineOf(int entry)
+    {
+        for (var i = 0; i < Lines.Count; i++)
+        {
+            if (Lines[i].Heading is null && Lines[i].Entry == entry)
+            {
+                return i;
+            }
+        }
+
+        throw new ArgumentOutOfRangeException(nameof(entry), entry, "This entry stands in no group.");
+    }
+
+    private static List<SettingsLine> LinesOf(IReadOnlyList<SettingsGroup> groups)
+    {
+        var lines = new List<SettingsLine>();
+        var entry = 0;
+        foreach (var group in groups)
+        {
+            lines.Add(new SettingsLine(group.Title, -1));
+            foreach (var _ in group.Rows)
+            {
+                lines.Add(new SettingsLine(null, entry++));
+            }
+        }
+
+        return lines;
+    }
 
     /// <summary>The place of <paramref name="row"/> in <see cref="All"/>, counted from 0.</summary>
     public static int IndexOf(SettingsRow row)

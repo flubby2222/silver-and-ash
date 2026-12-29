@@ -7,7 +7,7 @@ namespace SilverAndAsh.Core.Photos;
 
 /// <summary>
 /// The clips of the damage numbers (issue #343): a hit on the body, on the head, with the critical damage raised, a
-/// blunderbuss, burning and Gorm. The numbers are off as delivered; these scenes show them.
+/// blunderbuss, burning and Gorm. These scenes show them, whatever the setting says.
 /// </summary>
 public static class DamageNumberScenes
 {

@@ -82,24 +82,34 @@ public sealed class HitStopSettingTests : IDisposable
     [Fact]
     public void Every_slider_of_the_page_takes_a_press_on_its_own_line_and_the_lines_above_and_below_it_end_there()
     {
-        var picture = Layout().Settings(MenuCanvas.For(854, 480), 0, new GameSettings());
-
-        for (var i = 0; i < picture.Sliders.Count; i++)
+        // The two ends of the list: all six sliders (issue #1805: they stand in their groups).
+        var last = MenuLayout.SettingsLabels.ToList().IndexOf("Mouse sensitivity");
+        foreach (var selected in new[] { 0, last })
         {
-            var slider = picture.Sliders[i];
-            var x = slider.Left + 10f;
-            Assert.Equal(i, SettingsSliderDrag.SliderAt(picture.Sliders, new Vector2(x, slider.CentreY - 15f)));
-            Assert.Equal(i, SettingsSliderDrag.SliderAt(picture.Sliders, new Vector2(x, slider.CentreY + 15f)));
+            var picture = Layout().Settings(MenuCanvas.For(854, 480), selected, new GameSettings());
+            foreach (var slider in picture.Sliders)
+            {
+                var x = slider.Left + 10f;
+                Assert.Equal(slider.Row, SettingsSliderDrag.SliderAt(picture.Sliders, new Vector2(x, slider.CentreY - 15f)));
+                Assert.Equal(slider.Row, SettingsSliderDrag.SliderAt(picture.Sliders, new Vector2(x, slider.CentreY + 15f)));
+            }
         }
     }
 
     [Fact]
-    public void The_sliders_stand_first_in_the_table_and_back_last()
+    public void Every_slider_knows_its_row_below_switches_too_and_back_comes_last()
     {
-        // The mouse counts the sliders as the rows (SettingsSliderDrag), so none may stand below a switch.
-        var sliders = SettingsRows.All.TakeWhile(row => row is SliderRow).Count();
+        // The mouse takes the row from the slider itself (MenuSlider.Row, issue #1030), not from its place among them.
+        var sliders = Enumerable.Range(0, SettingsRows.All.Count).Where(entry => SettingsRows.All[entry] is SliderRow).ToArray();
 
-        Assert.Equal(sliders, SettingsRows.All.Count(row => row is SliderRow));
+        Assert.Equal(6, sliders.Length);
+        foreach (var entry in sliders)
+        {
+            var picture = Layout().Settings(MenuCanvas.For(854, 480), entry, new GameSettings());
+            var slider = Assert.Single(picture.Sliders, s => s.Row == entry);
+            Assert.Equal(picture.RowOf(entry).CentreY, slider.CentreY);
+        }
+
         Assert.IsType<BackRow>(SettingsRows.All[^1]);
         Assert.Single(SettingsRows.All, row => row is BackRow);
     }

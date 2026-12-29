@@ -252,8 +252,9 @@ public class MenuLayoutTests
         "pause" => Layout.Pause(canvas, selected),
         "quit" => Layout.Quit(canvas, selected),
         "settings" => Layout.Settings(canvas, selected, new GameSettings()),
-        // Turned to its end, so that the display - the last setting - is among what is checked (issue #1030).
-        "settings-full" => Layout.Settings(canvas, MenuLayout.SettingsLabels.ToList().IndexOf("Display"),
+        // Turned to its end (issue #1030), where the display, the volumes and the sensitivity are among what is checked
+        // (issue #1805).
+        "settings-full" => Layout.Settings(canvas, MenuLayout.SettingsLabels.ToList().IndexOf("Mouse sensitivity"),
             new GameSettings { FullScreen = true, MouseSensitivity = GameSettings.MaxMouseSensitivity, MasterVolume = 1f }),
         "map" => Layout.Map(canvas).Frame,
         _ => Layout.Equipment(canvas).Frame,
@@ -367,7 +368,7 @@ public class MenuLayoutTests
     [InlineData("title", 3)]
     [InlineData("pause", 4)]
     [InlineData("quit", 2)]
-    [InlineData("settings", 12)] // issue #343: "Damage numbers"; issue #1030: "Hit-stop" is new, and the list turns
+    [InlineData("settings", 14)] // every entry with "Back"; issue #1805: "Minimap" is new, and the groups have headings
     public void Only_the_selected_entry_is_gold_and_in_the_cursor(string screen, int rows)
     {
         var canvas = MenuCanvas.For(854, 480);
@@ -376,9 +377,13 @@ public class MenuLayoutTests
             var picture = Screen(screen, canvas, selected);
             var row = picture.RowOf(selected);
 
-            // A list longer than its panel shows as many rows as the settings have in view and turns to the selected one;
-            // "Back" stands fixed below them (issue #1030, "Regel für die Einstellungsliste").
-            Assert.Equal(Math.Min(rows, MenuLayout.SettingsRowsShown + 1), picture.Rows.Count);
+            // A list longer than its panel shows as many lines as the settings have in view and turns to the selected one;
+            // "Back" stands fixed below them (issue #1030, "Regel für die Einstellungsliste"). The headings of the groups
+            // are lines of that list, but no rows (issue #1805).
+            var expected = screen == "settings"
+                ? SettingsRows.Lines.Skip(picture.FirstRow).Take(MenuLayout.SettingsRowsShown).Count(line => line.Heading is null) + 1
+                : rows;
+            Assert.Equal(expected, picture.Rows.Count);
             Assert.Contains(picture.Cursors, cursor => !cursor.Small && cursor.Rect == row);
             Assert.Single(picture.Cursors, cursor => !cursor.Small);
             var inRows = picture.Texts.Where(text => picture.Rows.Any(other => other.Encloses(Layout.Bounds(text)))).ToArray();
@@ -420,19 +425,23 @@ public class MenuLayoutTests
     {
         var canvas = MenuCanvas.For(854, 480);
         var settings = new GameSettings { MouseSensitivity = GameSettings.MaxMouseSensitivity, MasterVolume = 1f, EffectsVolume = 1f, AmbienceVolume = 1f };
-        var picture = Layout.Settings(canvas, 0, settings);
-
-        Assert.Equal(6, picture.Sliders.Count);
-        foreach (var slider in picture.Sliders)
+        // Both ends of the list: two sliders in "Gameplay", the other four below them (issue #1805).
+        foreach (var (selected, sliders) in new[] { (0, 2), (MenuLayout.SettingsLabels.ToList().IndexOf("Mouse sensitivity"), 4) })
         {
-            var row = picture.Rows.Single(r => r.Y <= slider.CentreY && slider.CentreY < r.Bottom);
-            var texts = picture.Texts.Where(text => row.Encloses(Layout.Bounds(text))).Select(Layout.Bounds).ToArray();
-            Assert.Equal(2, texts.Length);
-            Assert.True(texts[0].Right + 8 <= slider.Left, "label runs into the slider");
-            var knobAtFull = Parts.Slider(slider.Left, slider.CentreY, 1f).Knob.Target;
-            Assert.True(texts[1].X >= knobAtFull.Right + 4, "value runs into the knob at full value");
-            // The cursor narrows to its point over the last 18 px of the row (as in the design: values end at 622, the row at 640).
-            Assert.True(texts[1].Right <= row.Right - 17, "value runs into the cursor's point");
+            var picture = Layout.Settings(canvas, selected, settings);
+
+            Assert.Equal(sliders, picture.Sliders.Count);
+            foreach (var slider in picture.Sliders)
+            {
+                var row = picture.Rows.Single(r => r.Y <= slider.CentreY && slider.CentreY < r.Bottom);
+                var texts = picture.Texts.Where(text => row.Encloses(Layout.Bounds(text))).Select(Layout.Bounds).ToArray();
+                Assert.Equal(2, texts.Length);
+                Assert.True(texts[0].Right + 8 <= slider.Left, "label runs into the slider");
+                var knobAtFull = Parts.Slider(slider.Left, slider.CentreY, 1f).Knob.Target;
+                Assert.True(texts[1].X >= knobAtFull.Right + 4, "value runs into the knob at full value");
+                // The cursor narrows to its point over the last 18 px of the row (as in the design: values end at 622, the row at 640).
+                Assert.True(texts[1].Right <= row.Right - 17, "value runs into the cursor's point");
+            }
         }
     }
 
@@ -441,7 +450,7 @@ public class MenuLayoutTests
     [InlineData(true, "Full screen")]
     public void The_small_cursor_frames_the_display_in_use(bool fullScreen, string inUse)
     {
-        // The display is the last setting: it is in view once the list has turned to it (issue #1030).
+        // The display closes the group "Gameplay" (issue #1805).
         var display = MenuLayout.SettingsLabels.ToList().IndexOf("Display");
         var picture = Layout.Settings(MenuCanvas.For(854, 480), display, new GameSettings { FullScreen = fullScreen });
         var small = Assert.Single(picture.Cursors, cursor => cursor.Small);
@@ -464,10 +473,10 @@ public class MenuLayoutTests
         Assert.Equal(["Enemy health bars", shown], texts.Select(t => t.Text));
         Assert.Equal(texts[0].Top, texts[1].Top);
         Assert.Equal(MenuTextColor.Selected, texts[0].Color);
-        Assert.Equal(6, picture.Sliders.Count);
-        // The one small cursor frames the display, and that setting is below the view while the list stands at the top
-        // (issue #1030: ten of the eleven settings are in view).
-        Assert.DoesNotContain(picture.Cursors, cursor => cursor.Small);
+        Assert.Equal(2, picture.Sliders.Count);
+        Assert.DoesNotContain(picture.Sliders, slider => slider.Row == MenuLayout.HealthBarsRow);
+        // The one small cursor frames the display (in view since the groups, issue #1805), not this row.
+        Assert.False(Assert.Single(picture.Cursors, cursor => cursor.Small).Rect.Overlaps(row));
     }
 
     [Theory]
@@ -483,10 +492,9 @@ public class MenuLayoutTests
         Assert.Equal(["Clip recorder (F9)", shown], texts.Select(t => t.Text));
         Assert.Equal(texts[0].Top, texts[1].Top);
         Assert.Equal(MenuTextColor.Selected, texts[0].Color);
-        // The rotating minimap above it (issue #1463) makes it the eleventh row: the list has turned by one, and the
-        // sensitivity's slider is out of view.
-        Assert.Equal(1, picture.FirstRow);
-        Assert.Equal(5, picture.Sliders.Count);
+        // It stands in the group "Gameplay", in view with the list at its top (issue #1805).
+        Assert.Equal(0, picture.FirstRow);
+        Assert.Equal(2, picture.Sliders.Count);
     }
 
     // Issue #1040: the third value of the same row. The row is lit and not, on the windows 640 x 360 and 854 x 480 and on the
@@ -521,9 +529,10 @@ public class MenuLayoutTests
     [InlineData(3f, 1f)]
     public void The_sensitivity_slider_runs_from_the_lowest_to_the_highest_value(float sensitivity, float fraction)
     {
-        var picture = Layout.Settings(MenuCanvas.For(854, 480), 0, new GameSettings { MouseSensitivity = sensitivity });
+        var row = MenuLayout.SettingsLabels.ToList().IndexOf("Mouse sensitivity");
+        var picture = Layout.Settings(MenuCanvas.For(854, 480), row, new GameSettings { MouseSensitivity = sensitivity });
 
-        Assert.Equal(fraction, picture.Sliders[0].Fraction, 3);
+        Assert.Equal(fraction, Assert.Single(picture.Sliders, slider => slider.Row == row).Fraction, 3);
     }
 
     // ---------------------------------------------------------------- tabs and the equipment page

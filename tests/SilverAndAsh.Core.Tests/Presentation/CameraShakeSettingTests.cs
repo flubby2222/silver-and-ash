@@ -52,20 +52,24 @@ public sealed class CameraShakeSettingTests : IDisposable
         var font = PixelFont.Parse(File.ReadAllText(RepositoryFiles.Find("assets/fonts/kapitell.json")));
         var hud = new HudLayout(HudParts.Parse(File.ReadAllText(RepositoryFiles.Find("assets/hud/hud_parts.json"))), font);
         var layout = MenuLayout.For(font, hud);
-        var picture = layout.Settings(MenuCanvas.For(854, 480), 4, new GameSettings { CameraShake = 0.4f });
+        var picture = layout.Settings(MenuCanvas.For(854, 480), ShakeRow, new GameSettings { CameraShake = 0.4f });
 
-        Assert.Equal(6, picture.Sliders.Count);
-        Assert.Equal(0.4f, picture.Sliders[4].Fraction, 0.001f);
+        // Camera shake and hit-stop; the other four sliders are in the groups below the view (issue #1805).
+        Assert.Equal(2, picture.Sliders.Count);
+        Assert.Equal(0.4f, Assert.Single(picture.Sliders, slider => slider.Row == ShakeRow).Fraction, 0.001f);
         Assert.Contains(picture.Texts, text => text.Text == "Camera shake");
         Assert.Contains(picture.Texts, text => text.Text.StartsWith("40", StringComparison.Ordinal));
     }
 
     [Fact]
-    public void Dragging_the_fifth_slider_sets_the_camera_shake()
+    public void Dragging_its_slider_sets_the_camera_shake()
     {
-        Assert.Equal(0.55f, SettingsSliderDrag.WithFraction(new GameSettings(), 4, 0.55f).CameraShake, 0.001f);
-        Assert.Equal(0f, SettingsSliderDrag.WithFraction(new GameSettings(), 4, -3f).CameraShake);
-        // The first row without a slider (since issue #1030 the sixth slider, hit-stop, stands in row 5).
-        Assert.Throws<ArgumentOutOfRangeException>(() => SettingsSliderDrag.WithFraction(new GameSettings(), 6, 0.5f));
+        Assert.Equal(0.55f, SettingsSliderDrag.WithFraction(new GameSettings(), ShakeRow, 0.55f).CameraShake, 0.001f);
+        Assert.Equal(0f, SettingsSliderDrag.WithFraction(new GameSettings(), ShakeRow, -3f).CameraShake);
+        // A row without a slider.
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => SettingsSliderDrag.WithFraction(new GameSettings(), MenuLayout.HealthBarsRow, 0.5f));
     }
+
+    private static int ShakeRow => MenuLayout.SettingsLabels.ToList().IndexOf("Camera shake");
 }
