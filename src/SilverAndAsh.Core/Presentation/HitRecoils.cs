@@ -119,6 +119,9 @@ public sealed class HitRecoils(HitRecoilProfile profile)
             weight * state.Turn.Hop, push, took);
     }
 
+    /// <summary>Drops the hit that waits for the next <see cref="Show"/>: something else shows it (the stagger of the ghoul, issue #1089).</summary>
+    public void Dismiss(int enemyId) => StateOf(enemyId).Pending = null;
+
     /// <summary>Forgets the enemy <paramref name="enemyId"/>: it is gone.</summary>
     public void Forget(int enemyId) => _states.Remove(enemyId);
 

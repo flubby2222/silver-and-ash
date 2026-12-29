@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
@@ -17,30 +19,45 @@ public sealed class Stagger
     /// <summary>True while no blow but a counter can stagger it: it staggers already, or its time of grace still runs.</summary>
     public bool IsImmune => IsActive || _graceTicksLeft > 0;
 
+    /// <summary>How many ticks the stagger that began last lets it stand, without the slide before it; 0 before the first one. For the picture (issue #1089).</summary>
+    public int Ticks { get; private set; }
+
     /// <summary>
-    /// A blow staggers it for <paramref name="values"/>. A push that moves it at the same time
+    /// How many of its <see cref="Ticks"/> are over; below 0 while the push of the blow still moves the enemy, and all of them once
+    /// the stagger has ended. For the picture (issue #1089).
+    /// </summary>
+    public int Elapsed => Ticks - _ticksLeft;
+
+    /// <summary>The level way of the blow that began it, from the attacker to the enemy, length 1; zero when the two stood in one place. For the picture (issue #1089).</summary>
+    public Vector3 Way { get; private set; }
+
+    /// <summary>
+    /// A blow going <paramref name="way"/> staggers it for <paramref name="values"/>. A push that moves it at the same time
     /// (<paramref name="slideTicks"/>: the ticks it still slides) comes first and does not count: the enemy stands for the
     /// whole stagger after it - otherwise the pull of the whip would swallow it. The time of grace starts when the stagger
     /// ends. Returns false, and changes nothing, while it <see cref="IsImmune"/>.
     /// </summary>
-    internal bool TryStart(StaggerStep values, int slideTicks)
+    internal bool TryStart(StaggerStep values, int slideTicks, Vector3 way = default)
     {
         if (IsImmune)
         {
             return false;
         }
 
-        Start(values, slideTicks);
+        Start(values, slideTicks, way);
         return true;
     }
 
     /// <summary>A counter (issue #1087) staggers it as <see cref="TryStart"/> does, but always: stagger and grace begin anew.</summary>
-    internal void Start(StaggerStep values, int slideTicks)
+    internal void Start(StaggerStep values, int slideTicks, Vector3 way = default)
     {
         ArgumentNullException.ThrowIfNull(values);
         ArgumentOutOfRangeException.ThrowIfNegative(slideTicks);
-        _ticksLeft = slideTicks + Math.Max(1, SimulationClock.SecondsToTicks(values.Seconds));
+        Ticks = Math.Max(1, SimulationClock.SecondsToTicks(values.Seconds));
+        _ticksLeft = slideTicks + Ticks;
         _graceTicksLeft = SimulationClock.SecondsToTicks(values.GraceSeconds);
+        var level = way with { Y = 0f };
+        Way = level.LengthSquared() > 1e-8f ? Vector3.Normalize(level) : Vector3.Zero;
     }
 
     /// <summary>One tick has passed: first the stagger runs out, then the time of grace.</summary>
