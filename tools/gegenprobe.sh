@@ -28,7 +28,8 @@
 #   --list FILE      run the probes of FILE one after another (issue #749), each as its own run of this script. One probe
 #                    per line: <file>, <search>, <replace>, <test filter> and, if wanted, its own options, separated by
 #                    tabs; options of one line are split at spaces. Empty lines and lines starting with # are skipped.
-#                    The whole file is checked before the first probe starts. Options before --list hold for every probe
+#                    The whole file is checked before the first probe starts; a line asking for the help (-h, --help) is
+#                    refused, as such a probe would not run and yet end with 0. Options before --list hold for every probe
 #                    (not --name). Keep the file under tmp/: a new file elsewhere makes the working folder unclean.
 #                    Exit code: 0 = all caught, 1 = at least one survived, 2 = a wrong list or at least one probe without
 #                    a result (its exit code 2, 3 or 4), 130 = interrupted (no further probe starts).
@@ -163,6 +164,12 @@ read_list() {
             echo "gegenprobe: line $number of the list has an empty <file>, <search> or <test filter>" >&2
             exit 2
         fi
+        # The help ends with exit code 0 without a run: in a list that would read as "caught".
+        case " ${fields[4]:-} " in
+            *' -h '*|*' --help '*)
+                echo "gegenprobe: line $number of the list asks for the help (-h, --help) - that probe would not run" >&2
+                exit 2 ;;
+        esac
         probes+=("$line")
     done < "$list"
     if [ "${#probes[@]}" = 0 ]; then

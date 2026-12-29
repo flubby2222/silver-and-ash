@@ -763,6 +763,7 @@ expect 'list: all caught, first line'       out_line '   caught        (exit 0) 
 expect 'list: all caught, last line'        out_line '   caught        (exit 0)  probe.txt | value = good'
 expect 'list: all caught, numbers them'     run_out '== probe 2 of 2'
 expect 'list: all caught, each its control' test_runs 4
+expect 'list: CRLF, no CR reaches dotnet'   [ "$(tr -d -c '\r' < "$work/args" | wc -c | tr -d ' ')" = 0 ]
 expect 'list: all caught, file back'        probe_back
 expect 'list: all caught, lock gone'        [ ! -e "$lock_of_repo" ]
 
@@ -803,6 +804,26 @@ fresh_args
 probe_line good broken > "$list"
 run_list --message --list "$list" > "$work/run-out" 2>"$work/lock-err"
 expect 'list: --message, shown'             run_out 'message of the first red test'
+# The other options before --list reach every probe as well: each of these probes does something else without its one.
+fresh_args
+printf 'probe.txt\to\tbroken\tProbe\n' > "$list"
+run_list --all --list "$list" > "$work/run-out" 2>"$work/lock-err"
+expect 'list: --all, two hits caught'       [ $? = 0 ]
+fresh_args
+printf 'probe.txt\tg..d\tbroken\tProbe\n' > "$list"
+run_list --regex --list "$list" > "$work/run-out" 2>"$work/lock-err"
+expect 'list: --regex, pattern caught'      [ $? = 0 ]
+fresh_args
+printf 'probe.txt\tgood\tbroken\tprobe --seeds 1\n' > "$list"
+run_list --bot --list "$list" > "$work/run-out" 2>"$work/lock-err"
+expect 'list: --bot, exit 0'                [ $? = 0 ]
+expect 'list: --bot, the bot ran'           run_out 'result: CAUGHT - the bot reports findings'
+expect 'list: --bot, no test run'           test_runs 0
+fresh_args
+probe_line good broken > "$list"
+run_list --project tests/Other.Tests --list "$list" > "$work/run-out" 2>"$work/lock-err"
+expect 'list: --project, exit 0'            [ $? = 0 ]
+expect 'list: --project, both runs'         runs_with 'tests/Other.Tests' 2
 # A list path relative to the folder of the caller.
 fresh_args
 probe_line good broken > "$repo/tmp/t/list.tsv"
@@ -848,6 +869,11 @@ wrong_list 'six fields' 'it has 6' --list "$list"
 wrong_list 'empty search' 'line 2 of the list has an empty' --list "$list"
 printf '# nothing\n\n' > "$list"
 wrong_list 'no probe' 'holds no probe' --list "$list"
+# The help ends with 0 without a run; this change would survive, so "caught" for it would be a lie.
+{ probe_line good broken; printf 'probe.txt\tgood\tfine\tProbe\t--help\n'; } > "$list"
+wrong_list '--help in a line' 'line 2 of the list asks for the help' --list "$list"
+printf 'probe.txt\tgood\tfine\tProbe\t--all -h\n' > "$list"
+wrong_list '-h in a line' 'line 1 of the list asks for the help' --list "$list"
 wrong_list 'no such file' 'not found' --list "$work/absent.tsv"
 probe_line good broken > "$list"
 wrong_list 'no value' '--list needs a file after it' --list
