@@ -37,7 +37,16 @@ public static class BoxDetour
             return to;
         }
 
-        var corner = FirstCorner(body, WithNeighbours(body, nearest, start, goal), start, goal);
+        // The way may graze the nearest one and yet pass the rectangle of all of them, for that is held to be no wider than the
+        // goal is away from it. Then it is free: at a corner, where one looks from there, it is taken for free too, and a
+        // walker sent back to that corner by the nearest one alone would step to and fro at it for good (issue #1728).
+        var box = WithNeighbours(body, nearest, start, goal);
+        if (Entry(box, start, goal, radius) is null)
+        {
+            return to;
+        }
+
+        var corner = FirstCorner(body, box, start, goal);
         return corner is { } point ? new Vector3(point.X, to.Y, point.Y) : to;
     }
 
