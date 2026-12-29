@@ -120,6 +120,22 @@ public class TeleporterMutantTests
         Assert.Equal(walksOn, Steering().MustGoRoundTo(level, feet, feet + new Vector3(0f, 1.6f, 0f), world.Player));
     }
 
+    // The jamb of a boss portal stops the blow, but names no way round it (no circle, no openings, no box): the enemy does not
+    // walk on for it.
+    [Fact]
+    public void What_names_no_way_round_it_does_not_make_an_enemy_walk_on()
+    {
+        var hall = Hall();
+        var level = hall.WithSolids([new BossPortal(10f, 10f, 0f, PassesAlongZ: true)]);
+        var world = new GameWorld(hall, 1, Balance.Default);
+        var feet = new Vector3(11.85f, 0f, 8f);
+        var eye = feet + new Vector3(0f, 1.6f, 0f);
+        world.Player.TeleportTo(new Vector3(11.85f, 0f, 12f));
+        Assert.False(EnemySteering.BlowReaches(level, eye, world.Player), "The jamb is not in the way - the test would prove nothing.");
+
+        Assert.False(Steering().MustGoRoundTo(level, feet, eye, world.Player));
+    }
+
     // The mouth of the north-east side lies by a cell corner: a wall that only the body's corner towards it reaches.
     [Fact]
     public void A_side_whose_mouth_is_in_a_wall_by_one_corner_is_no_way_in()

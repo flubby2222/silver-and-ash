@@ -149,6 +149,18 @@ public class RoundWalkTests
         Assert.Equal(side, SideTaken(walk, WithColumn, 180f, targetGoesOnTo));
     }
 
+    // Whether its way is free costs a look at every piece of it, so it looks only now and then - and keeps to its way until then.
+    [Fact]
+    public void It_looks_anew_only_every_so_often()
+    {
+        var walk = Walk();
+        Assert.Equal(-1, SideTaken(walk, WithColumn, 180f, 1f));
+
+        var sides = Enumerable.Range(0, LooksEvery).Select(_ => SideTaken(walk, WithColumn, 180f, -70f)).ToList();
+
+        Assert.Equal([.. Enumerable.Repeat(-1, LooksEvery - 1), 1], sides);
+    }
+
     // The line between the two is free for a moment and barred again: still the same walk. After a longer time it is a new one.
     [Theory]
     [InlineData(1, -1)]

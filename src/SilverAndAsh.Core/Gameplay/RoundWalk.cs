@@ -24,11 +24,13 @@ internal sealed class RoundWalk(float radius, float height, float stepHeight, fl
     // Radians between the places looked at along the circle: the straight pieces between them keep clear of the solid.
     private const float ArcStep = 0.25f;
 
+    // The two counts below only run while it walks: nobody asks for the way during a blow, a rest or a stagger, so the side it
+    // chose lasts through these.
     private GroundCircle? _round;
     private float _side;              // which way round: 1 or -1
-    private int _ticksToLook;         // until it looks again whether the way is free
+    private int _ticksToLook;         // ticks of walking until it looks again whether the way is free
     private bool _isFree;             // what it saw then
-    private int _ticksWithout;        // since it last went round something
+    private int _ticksWithout;        // ticks of walking since it last went round something
 
     /// <summary>
     /// Where to head from <paramref name="position"/> to get round what stands between it and
