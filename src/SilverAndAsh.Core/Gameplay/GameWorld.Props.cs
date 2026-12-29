@@ -5,9 +5,9 @@ using SilverAndAsh.Core.World;
 namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
-/// The props of this world (issue #1443): the hits they take from the players' weapons - never from an enemy -, how they
-/// break, what silver they held and how what stood on them falls. All of it happens within a tick. A prop that never
-/// breaks only reports the hit, to be heard (issue #1535).
+/// The props of this world (issue #1443): the hits they take from the players' weapons and dashes (GameWorld.Dash.cs) -
+/// never from an enemy -, how they break, what silver they held and how what stood on them falls. All of it happens within
+/// a tick. A prop that never breaks only reports the hit, to be heard (issue #1535).
 /// </summary>
 public sealed partial class GameWorld
 {
@@ -126,8 +126,11 @@ public sealed partial class GameWorld
         }
     }
 
-    /// <summary>One hit of <paramref name="weapon"/> on a standing prop, at <paramref name="spot"/>, along <paramref name="direction"/>.</summary>
-    private void StrikeProp(PropPiece piece, Vector3 spot, Vector3 direction, WeaponKind weapon, Player attacker)
+    /// <summary>
+    /// One hit of <paramref name="weapon"/> (null: of a dash) on a standing prop, at <paramref name="spot"/>, along
+    /// <paramref name="direction"/>.
+    /// </summary>
+    private void StrikeProp(PropPiece piece, Vector3 spot, Vector3 direction, WeaponKind? weapon, Player attacker)
     {
         // Already gone in this tick (two knives at once, say).
         if (!piece.IsStanding)
@@ -137,7 +140,12 @@ public sealed partial class GameWorld
 
         if (!piece.Prop.Kind.Breaks)
         {
-            _events.Add(new PropStruck(piece.Id, attacker.Id, piece.Prop, spot, direction, weapon) { Place = spot });
+            // A dash that runs into it is no blow: nothing to see or to hear.
+            if (weapon is { } blow)
+            {
+                _events.Add(new PropStruck(piece.Id, attacker.Id, piece.Prop, spot, direction, blow) { Place = spot });
+            }
+
             return;
         }
 
@@ -152,13 +160,18 @@ public sealed partial class GameWorld
     }
 
     // It leaves the level for good, gives its silver, and what stood on it starts to fall.
-    private void BreakProp(PropPiece piece, Vector3 spot, WeaponKind weapon, Player attacker)
+    private void BreakProp(PropPiece piece, Vector3 spot, WeaponKind? weapon, Player attacker)
+    {
+        RemoveProp(piece.Prop);
+        GoToPieces(piece, spot, weapon, attacker);
+        StartFalls(piece.HitDirection);
+    }
+
+    private void GoToPieces(PropPiece piece, Vector3 spot, WeaponKind? weapon, Player? attacker)
     {
         var prop = piece.Prop;
-        RemoveProp(prop);
-        _events.Add(new PropBroken(piece.Id, attacker.Id, prop, spot, piece.HitDirection, weapon) { Place = spot });
+        _events.Add(new PropBroken(piece.Id, attacker?.Id, prop, spot, piece.HitDirection, weapon) { Place = spot });
         Drop(LootKind.Silver, piece.Silver, new Vector3(prop.Centre.X, prop.Foot, prop.Centre.Y));
-        StartFalls(piece.HitDirection);
     }
 
     // Everything that stands on nothing now - and then what stood on that - leaves the level and falls.
@@ -179,6 +192,11 @@ public sealed partial class GameWorld
 
     private bool IsSupported(Prop prop)
     {
+        if (prop.Kind.Hangs)
+        {
+            return true;
+        }
+
         var (x, z) = Level.ToGrid(prop.Centre.X, prop.Centre.Y);
         return prop.Foot <= Level.CellCenter(x, z).Y + IntoSurface || Level.Props.Any(other => PropStrike.RestsOn(prop, other));
     }
@@ -193,12 +211,28 @@ public sealed partial class GameWorld
 
     private HashSet<(int X, int Z)> DoorCells() => _doors.SelectMany(door => door.Cells).Select(cell => (cell.X, cell.Z)).ToHashSet();
 
-    // The falls that are over: the prop stands again, where it came down.
+    // The falls that are over, the lower ones first: the prop stands again, where it came down - or breaks on the body it
+    // comes down on (issue #1737), which feels nothing of it.
     private void LandFallingProps()
     {
-        foreach (var piece in _props.Where(piece => piece.Fall is { } fall && Ticks >= fall.LandTick).ToList())
+        var landing = _props
+            .Where(piece => piece.Fall is { } fall && Ticks >= fall.LandTick)
+            .OrderBy(piece => piece.Fall!.Value.To.Foot).ThenBy(piece => piece.Id)
+            .ToList();
+        var shattered = new List<PropPiece>();
+        foreach (var piece in landing)
         {
             var to = piece.Fall!.Value.To;
+
+            // What it was to come down on has just broken on a body: it falls on from there and takes its time, or it
+            // would be in that body within the same tick.
+            if (shattered.Find(other => PropStrike.RestsOn(to, other.Prop)) is { } gone)
+            {
+                Stand(piece, to);
+                StartFalls(gone.HitDirection);
+                continue;
+            }
+
             var (x, z) = Level.ToGrid(to.Centre.X, to.Centre.Y);
             var floor = Level.CellCenter(x, z).Y;
 
@@ -208,10 +242,25 @@ public sealed partial class GameWorld
                 to = PropLanding.StraightDown(Level, to, []);
             }
 
-            piece.Prop = to;
-            piece.Fall = null;
-            PlaceProp(to);
+            if (to.Kind.Breaks && PropLanding.BodyUnder(to, Players, Enemies) is { } body)
+            {
+                piece.Prop = to;
+                var middle = new Vector3(to.Centre.X, 0f, to.Centre.Y);
+                piece.Shatter(WhereTheBodyMeets(to, body.Position, body.Height), middle - body.Position, Ticks);
+                GoToPieces(piece, piece.Marks[^1], weapon: null, attacker: null);
+                shattered.Add(piece);
+                continue;
+            }
+
+            Stand(piece, to);
             _events.Add(new PropLanded(piece.Id, to) { Place = new Vector3(to.Centre.X, to.Foot, to.Centre.Y) });
         }
+    }
+
+    private void Stand(PropPiece piece, Prop at)
+    {
+        piece.Prop = at;
+        piece.Fall = null;
+        PlaceProp(at);
     }
 }

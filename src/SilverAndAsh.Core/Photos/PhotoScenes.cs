@@ -51,11 +51,14 @@ public static class PhotoScenes
         .. WeaponPictureScenes.All(),
         .. TextureScenes.All(),
         .. WeaponRestScenes.All(),
+        .. CrossbowSkeletonScenes.All(),
         .. HeightScenes.All(),
+        .. EarthRoomScenes.All(),
         .. RoomLightScenes.All(),
         .. WallTileScenes.All(),
         .. WallMarkScenes.All(),
         .. PropScenes.All(),
+        .. CandleScenes.Photos(),
     ];
 
     /// <summary>
@@ -862,7 +865,7 @@ public static class PhotoScenes
                 EndSummary = new RunSummary(
                     Seed: 1234567890, RunOutcome.Lost, Seconds: 754f, GhoulsKilled: 31, BatsKilled: 12, DamageDealt: 4210,
                     DamageTaken: 180, Level: 6, RoomsCleared: 8, ArenaRooms: 9, Silver: 240, GormSlain: false,
-                    GormFightSeconds: 83f),
+                    GormFightSeconds: 83f, SkeletonsKilled: 9, WardensKilled: 3),
             }),
     ];
 
@@ -875,9 +878,9 @@ public static class PhotoScenes
             studio => new PhotoSetup(BesideTheGhoul(studio, ahead: 0f, aside: 1.8f)) { ShowsShotBodies = true }),
         new("crossbow-skeleton-rest-4m", "The showroom's crossbow skeleton at rest, 4 m in front of it: crossbow lowered, eyes dark (issue #497).",
             studio => new PhotoSetup(BeforeCrossbowSkeleton(studio, CrossbowSkeletonStance.Rest, 4f))),
-        new("crossbow-skeleton-announce-4m", "The showroom's crossbow skeleton announcing a shot, 4 m in front of it: crossbow raised, eyes red (issue #497).",
+        new("crossbow-skeleton-announce-4m", "The showroom's crossbow skeleton announcing a shot, 4 m in front of it: crossbow raised, a star in each eye socket (issues #497, #1087).",
             studio => new PhotoSetup(BeforeCrossbowSkeleton(studio, CrossbowSkeletonStance.Announce, 4f))),
-        new("crossbow-skeleton-announce-2m", "The showroom's crossbow skeleton announcing a shot, 2 m in front of it - the red eyes up close (issue #497).",
+        new("crossbow-skeleton-announce-2m", "The showroom's crossbow skeleton announcing a shot, 2 m in front of it - the stars in its eye sockets up close (issues #497, #1087).",
             studio => new PhotoSetup(BeforeCrossbowSkeleton(studio, CrossbowSkeletonStance.Announce, 2f))),
         new("crypt-warden-rest-4m", "The showroom's crypt warden at rest, 4 m in front of it: pole propped up, eye dull (issue #530).",
             studio => new PhotoSetup(BeforeCryptWarden(studio, CryptWardenStance.Rest, 4f))),
@@ -1749,7 +1752,7 @@ public static class PhotoScenes
 
     // Stops <paramref name="ticks"/> ticks after the first event of type T (issue #370: the edge effects need the
     // event during the ticks, not before). One counter per built scene.
-    private static Func<GameWorld, bool> TicksAfter<T>(int ticks)
+    internal static Func<GameWorld, bool> TicksAfter<T>(int ticks)
         where T : GameEvent
     {
         int? seen = null;

@@ -263,6 +263,38 @@ public sealed class EnemyTrembleTests
         Assert.NotEqual(Vector3.Zero, Shown(tremble, ghoul, 1)[0]);
     }
 
+    // Issue #334: it trembles like the stronger ghoul, but its bones do the shove back themselves.
+    [Theory]
+    [InlineData(Weapon.Pistol)]
+    [InlineData(Weapon.Club)]
+    public void A_crossbow_skeleton_trembles_to_the_sides_only_until_it_is_dead(Weapon weapon)
+    {
+        var step = weapon == Weapon.Pistol ? Table.Light : Table.Heavy;
+        var skeleton = new CrossbowSkeleton(7, Vector3.Zero, Vector3.UnitZ);
+        var tremble = new EnemyTremble(Table);
+        tremble.OnEvent(Hit(skeleton.Id, weapon));
+        var shown = new List<Vector3>();
+        for (var tick = 0; tick < 2 * step.Ticks; tick++)
+        {
+            tremble.Step(Tick);
+            shown.Add(tremble.Show(skeleton));
+            Assert.Equal(shown[^1], tremble.OffsetOf(skeleton.Id));
+        }
+
+        Assert.Equal(step.CrossbowSkeleton, shown.Max(offset => offset.X), 4);
+        Assert.InRange(shown.Min(offset => offset.X), -step.CrossbowSkeleton, -0.5f * step.CrossbowSkeleton);
+        Assert.All(shown, offset => Assert.Equal((0f, 0f), (offset.Y, offset.Z)));
+        Assert.Equal(step.Ticks - 1, LastMoved(shown));
+        Assert.Equal(Vector3.Zero, skeleton.Position);
+
+        tremble.OnEvent(Hit(skeleton.Id, Weapon.Club));
+        skeleton.TakeDamage(1_000_000, []);
+        tremble.Step(Tick);
+
+        Assert.Equal(Vector3.Zero, tremble.Show(skeleton));
+        Assert.Equal(Vector3.Zero, tremble.OffsetOf(skeleton.Id));
+    }
+
     // When the second hit comes; the ticks follow from the table and the pause.
     public enum After
     {

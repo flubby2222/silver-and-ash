@@ -37,6 +37,7 @@ internal sealed class WorldPainter : IDisposable
     private readonly CeilingArchView ceilingArchView;
     private readonly WallNicheView wallNicheView;
     private readonly WallTileView wallTileView;
+    private readonly RoomFittingsView roomFittingsView;
     private readonly ColumnView columnView;
     private readonly PropView propView;
     private readonly ShockwaveView shockwaveView;
@@ -45,6 +46,7 @@ internal sealed class WorldPainter : IDisposable
     private readonly LevelRenderer levelRenderer;
     private Level renderedLevel;
     private DrawnLevel drawnLevel;
+    private PlacedFittings? renderedFittings;
 
     public WorldPainter(
         RunSession session,
@@ -72,6 +74,7 @@ internal sealed class WorldPainter : IDisposable
         this.ceilingArchView = assets.CeilingArches;
         this.wallNicheView = assets.WallNiches;
         this.wallTileView = assets.WallTiles;
+        this.roomFittingsView = assets.RoomFittings;
         this.columnView = assets.Columns;
         this.propView = assets.Props;
         this.shockwaveView = assets.Shockwave;
@@ -80,6 +83,7 @@ internal sealed class WorldPainter : IDisposable
         renderedLevel = session.GameWorld.LevelAsBuilt;
         drawnLevel = LevelToDraw();
         levelRenderer = new LevelRenderer(drawnLevel.Level, drawnLevel.Surfaces, levelShader.Shader, levelTextures);
+        RebuildFittings();
     }
 
     public void Dispose() => levelRenderer.Dispose();
@@ -87,7 +91,7 @@ internal sealed class WorldPainter : IDisposable
     // A deep wall niche without its model leaves no hole in the wall face (issue #553).
     private DrawnLevel LevelToDraw() => new(
         wallTileView.AsDrawn(
-            wallNicheView.AsDrawn(session.GameWorld.LevelAsBuilt, session.GameWorld.Showroom?.WallNiches ?? [], levelTextures),
+            wallNicheView.AsDrawn(session.GameWorld.LevelAsBuilt, WallNiches, levelTextures),
             session.GameWorld.WallTiles),
         session.GameWorld.Surfaces);
 
@@ -108,6 +112,23 @@ internal sealed class WorldPainter : IDisposable
 
         renderedLevel = session.GameWorld.LevelAsBuilt;
         drawnLevel = next;
+    }
+
+    // The niches of the showroom, or those a room of the level brings along (issue #1585).
+    private IReadOnlyList<ExhibitWallNiche> WallNiches => session.GameWorld.Showroom?.WallNiches ?? session.GameWorld.Fittings.Niches;
+
+    // Apart from the level: that one is new whenever a wall, a column or a prop breaks, and the fittings stay. Their niches
+    // and pillars are drawn with them, those of the showroom by their own views.
+    private void RebuildFittings()
+    {
+        if (!ReferenceEquals(renderedFittings, session.GameWorld.Fittings))
+        {
+            renderedFittings = session.GameWorld.Fittings;
+            roomFittingsView.Rebuild(
+                renderedFittings,
+                model => MasonryLook.FileOf(model, session.GameWorld.Surfaces, wall => levelTextures.Resolve(SurfaceKind.Wall, wall)),
+                [.. wallPillarView.Pieces(renderedFittings.Pillars, levelTextures), .. wallNicheView.Pieces(renderedFittings.Niches, levelTextures)]);
+        }
     }
 
     // 3a. The 3D world goes into the small low-resolution picture, blended between the last two ticks by alpha.
@@ -144,7 +165,10 @@ internal sealed class WorldPainter : IDisposable
         levelShader.SetStrikeLight(strikeAt, strikeStrength);
 
         // The fixed lights of the level (issue #1409). The level as everybody sees it: a closed door stops their light.
-        levelShader.SetRoomLights(session.GameWorld.Level, session.GameWorld.Ticks);
+        levelShader.SetRoomLights(propView.LitLevel(session.GameWorld), session.GameWorld.Ticks);
+
+        // The moss, earth, soot and water on its stone (issue #1545). The level as built: a door that opens moves no moss.
+        levelShader.SetSurfaceLayers(session.GameWorld.LevelAsBuilt);
 
         // The picture follows the window: 480 lines, as wide as the window's shape (issue #350).
         picture.FitToWindow(look.RenderHeight);
@@ -152,9 +176,13 @@ internal sealed class WorldPainter : IDisposable
         Raylib.ClearBackground(look.BackgroundColor);
         Raylib.BeginMode3D(camera);
         FollowLevel();
-        levelRenderer.Draw();
-        levelShader.BeginFigures();
+        RebuildFittings();
         var viewCone = new ViewCone(eye, forward, camera.FovY, (float)picture.Width / picture.Height);
+        levelRenderer.Draw();
+        roomFittingsView.DrawStone(viewCone);
+        roomFittingsView.DrawProps(viewCone);
+        levelShader.BeginFigures();
+        roomFittingsView.DrawFlames(viewCone, session.GameWorld.Ticks);
         doorView.Draw(session.GameWorld.Doors, session.Seconds, viewCone, session.GameWorld.Surfaces, levelTextures, portcullisView.HasGrate);
         portcullisView.Draw(session.GameWorld.Doors, viewCone, session.GameWorld.Surfaces, levelTextures);
         chestView.Draw(session.GameWorld.Chests, session.Seconds);
@@ -162,6 +190,7 @@ internal sealed class WorldPainter : IDisposable
         wellView.Draw(session.GameWorld.Well, session.Seconds, viewCone);
         teleporterView.Draw(session.GameWorld, viewCone, levelShader, eye);
         crossbowSkeletonView.Draw(session.GameWorld.Showroom?.CrossbowSkeletons ?? [], viewCone);
+        session.Skeletons.Draw(crossbowSkeletonView, session.GameWorld, session.HealSigns, session.Tremble, viewCone, alpha);
         cryptWardenView.Draw(session.GameWorld.Showroom?.CryptWardens ?? [], viewCone);
         cryptWardenView.DrawEnemies(session.GameWorld.CryptWardens, session.WardenReactions, session.HealSigns, viewCone);
         cryptWardenView.DrawDead(session.GameWorld.CryptWardens, session.WardenReactions, session.GameWorld.Level, viewCone);
@@ -211,11 +240,12 @@ internal sealed class WorldPainter : IDisposable
 
         // The status effects on the enemies (issue #506): the shimmer here, the timers over the picture below.
         // What sits on a trembling enemy trembles with it (issue #1529).
-        var statuses = TrembleOverlays.Shift(EnemyStatusReadout.Of(session.GameWorld, session.GhoulView.GaitOf), session.Tremble.OffsetOf);
+        var statuses = TrembleOverlays.Shift(EnemyStatusReadout.Of(session.GameWorld, session.GhoulView.GaitOf, session.Skeletons.Motions.BonesOf), session.Tremble.OffsetOf);
         StatusView.DrawShimmer(statuses, session.GameWorld.Ticks, eye, levelShader);
 
         session.ProjectileView.Draw(session.GameWorld.Projectiles, alpha);
-        session.ThrownKnifeView.Draw(session.GameWorld.FlyingKnives, session.GameWorld.StuckKnives, alpha, session.Tremble.OffsetOf);
+        session.ThrownKnifeView.Draw(session.GameWorld.FlyingKnives, session.GameWorld.StuckKnives, alpha, session.Tremble.OffsetOf,
+            thrower => session.WeaponView.KnifeInHand(thrower, camera.Position, camera.Target - camera.Position), camera.Position);
         // What a kill by the axe or the blade drops is seen when the blow arrives (issue #1558).
         var equipment = session.HeldBlows.InPicture(session.GameWorld.EquipmentDrops);
         session.PickupView.Draw(session.HeldBlows.InPicture(session.GameWorld.Pickups), alpha, levelShader, pickupModels, session.WardenReactions);
@@ -229,6 +259,7 @@ internal sealed class WorldPainter : IDisposable
         columnView.DrawDust(levelShader);
         RoarPass.Draw(session.Roar, levelShader, eye);
         session.ProjectileView.DrawTrails(levelShader, alpha);
+        FlightTrailView.Draw(levelShader, session.Skeletons.Bolts.Trails, alpha);
         session.ThrownKnifeView.DrawTrails(levelShader, alpha);
 
         // The smoke of shots stands in the world where it was left (issue #853), tested against the walls' depth, so it is
@@ -249,6 +280,7 @@ internal sealed class WorldPainter : IDisposable
         levelShader.SetMuzzleLight(Vector3.Zero, 0f);
         levelShader.SetStrikeLight(Vector3.Zero, 0f);
         levelShader.ClearRoomLights();
+        levelShader.ClearSurfaceLayers();
         if (session.ShotBodiesShown)
         {
             ShotBodyView.Draw(session.GameWorld.Targets);

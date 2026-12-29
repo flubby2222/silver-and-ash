@@ -24,6 +24,7 @@ internal sealed class ThrownKnifeView(TexturedModel? knife)
     private readonly Matrix4x4[] _frame = new Matrix4x4[1];
     private readonly FlightTrails _trails = new(FlightTrail.Knife, FlightTrail.OfKnife);
     private readonly StuckKnifePlaces _places = new();
+    private readonly KnivesFromHand _fromHand = new();
 
     /// <summary>Call for every event of a tick.</summary>
     public void OnEvent(GameEvent gameEvent)
@@ -40,21 +41,24 @@ internal sealed class ThrownKnifeView(TexturedModel? knife)
     {
         _trails.Step(world.FlyingKnives, world.Level, world.Targets);
         _places.Keep(world.StuckKnives);
+        _fromHand.Keep(world.FlyingKnives);
     }
 
     /// <summary>Draws the trails of the knives. Call between BeginFigures and EndFigures, after everything solid.</summary>
     public void DrawTrails(LevelShader shader, float alpha) => FlightTrailView.Draw(shader, _trails, alpha);
 
     /// <summary>Draws every knife. <paramref name="alpha"/> blends between the last two ticks. Call between BeginFigures and EndFigures,
-    /// after the figures: a knife in a trembling enemy moves with it (<paramref name="offsetOf"/>, issue #1529).</summary>
-    public void Draw(IReadOnlyList<ThrownKnife> flying, IReadOnlyList<StuckKnife> stuck, float alpha, Func<int, Vector3> offsetOf)
+    /// after the figures: a knife in a trembling enemy moves with it (<paramref name="offsetOf"/>, issue #1529). A knife just
+    /// thrown begins in the hand: <paramref name="inHand"/> gives the knife there for a player
+    /// (<see cref="IWeaponView.KnifeInHand"/>), <paramref name="eye"/> is the camera's position.</summary>
+    public void Draw(IReadOnlyList<ThrownKnife> flying, IReadOnlyList<StuckKnife> stuck, float alpha, Func<int, Vector3> offsetOf, Func<int, Matrix4x4?> inHand, Vector3 eye)
     {
         foreach (var thrown in flying)
         {
             // Between two ticks: the point on its way where it is drawn, and the range it had left there (it turns with
-            // the way). A knife that has not moved yet is where it is.
-            var head = _trails.Head(thrown.Id, alpha) ?? new TrailHead(thrown.Position, thrown.Direction, 0f);
-            DrawKnife(ThrowingKnivesPose.Flying(head.Point, head.Direction, thrown.RangeLeft + head.StillToFly));
+            // the way). A knife that has not moved yet is still in the hand.
+            var head = _trails.Head(thrown.Id, alpha) ?? new TrailHead(thrown.Position, thrown.Direction, 0f, 1f);
+            DrawKnife(_fromHand.Place(thrown, head, inHand(thrown.ThrowerId), eye));
         }
 
         foreach (var held in stuck)

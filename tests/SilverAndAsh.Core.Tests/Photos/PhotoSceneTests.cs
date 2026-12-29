@@ -152,6 +152,7 @@ public class PhotoSceneTests
             "menu-title", "menu-pause", "menu-settings", "menu-settings-gif", "menu-quit", "menu-sample", "menu-end", "menu-levelup", "menu-levelup-late",
             "ghoul-shotbody-front", "ghoul-shotbody-side",
             "crossbow-skeleton-rest-4m", "crossbow-skeleton-announce-4m", "crossbow-skeleton-announce-2m",
+            "crossbow-skeleton-flee-3m", "crossbow-skeleton-burning-3m", "crossbow-skeleton-chilled-3m", "crossbow-skeleton-flee-6m", "crossbow-skeleton-flee-9m", "crossbow-skeleton-span-8m", "crossbow-skeleton-aim-8m", "crossbow-skeleton-bolt-8m", "crossbow-skeleton-hit-6m",
             "crypt-warden-rest-4m", "crypt-warden-announce-4m", "crypt-warden-announce-2m", "crypt-warden-enemy-4m", "crypt-warden-enemy-windup", "crypt-warden-swing-hit", "crypt-warden-swing-recovery", "crypt-warden-enemy-hit", "crypt-warden-enemy-hit-critical", "crypt-warden-ring-release", "crypt-warden-ring-heal", "crypt-warden-ring-heal-three", "crypt-warden-ring-heal-start", "crypt-warden-ring-heal-warden",
             "wall-pillar-a-corridor", "wall-pillar-a-room", "wall-pillar-b-corridor", "wall-pillar-b-room",
             "wall-pillar-c-corridor", "wall-pillar-c-room",
@@ -197,7 +198,7 @@ public class PhotoSceneTests
             "showroom-whip", "showroom-hunter", "hud-whip", "course-1-whip",
             "course-1-crossbow", "crossbow-loaded", "crossbow-shot", "crossbow-relaxed", "crossbow-reload-pull", "crossbow-reload-catch", "crossbow-reload-end",
             "showroom-crossbow", "hud-crossbow",
-            "knives-rest-3", "knives-rest-2", "knives-rest-1", "knives-throw", "knives-flight", "knives-dummy-3m", "knives-gorm-3m", "knives-stone-3m",
+            "knives-rest-3", "knives-rest-2", "knives-rest-1", "knives-rest-0", "knives-throw", "knives-flight", "knives-dummy-3m", "knives-gorm-3m", "knives-stone-3m",
             "knives-reload-down", "knives-reload-up", "hud-knives", "knives-stone-8m",
             "loot-shimmer-3m", "loot-shimmer-8m", "loot-shimmer-weapons-3m", "loot-shimmer-knives-2m", "loot-shimmer-blade-2m", "loot-shimmer-rifle-2m", "loot-shimmer-blunderbuss-2m", "loot-shimmer-long-3m", "loot-shimmer-melee-3m", "loot-shimmer-melee-5m", "loot-shimmer-pistol-crossbow-3m", "loot-shimmer-pistol-crossbow-5m", "loot-shimmer-all-weapons-3m", "loot-shimmer-pair-3m",
             "loot-shimmer-frost-4m", "loot-shimmer-step-4m", "loot-shimmer-30",
@@ -210,8 +211,15 @@ public class PhotoSceneTests
             "props-10m", "props-10m-broken", "props-2m-table-stack", "props-2m-table-stack-broken", "props-2m-barrel-chair",
             "props-2m-barrel-chair-broken", "props-2m-bucket-urn", "props-2m-bucket-urn-broken", "props-2m-pumpkin-candle",
             "props-2m-pumpkin-candle-broken", "props-2m-table-hit-1", "props-2m-table-hit-2", // issue #1443
+            "dungeon-2m-chained-wall", "dungeon-2m-ball-and-chain", "dungeon-2m-straw-bed", "dungeon-2m-iron-cage", "dungeon-2m-hanging-chain",
+            "dungeon-2m-grille-door", "dungeon-9m-chained-wall", "dungeon-9m-ball-and-chain", "dungeon-9m-straw-bed", "dungeon-9m-iron-cage",
+            "dungeon-9m-hanging-chain", "dungeon-9m-grille-door", // issue #1475
             "height-35", "height-45", "height-60", "height-80", "height-stairs-80", // issue #1405
+            "earth-room", "earth-room-around", "earth-room-corner", "earth-room-corner-around", "earth-room-yoke", "earth-room-gap",
+            "earth-room-10m", "earth-room-back", "earth-room-wall", "earth-room-breach-a", "earth-room-breach-b", "earth-room-breach-c",
+            "earth-room-breach-d", "earth-room-breach-mirrored", // issue #1416
             "lights-torches", "lights-candles", "lights-chests", "lights-wall-lit", "lights-wall-dark", "lights-crowd", // issue #1409
+            "candles-3m", "candles-1m", "candles-wall-lit", "candles-wall-dark", "candles-wall-empty", "candles-crowd", // issue #1446
             "menu-settings-middle", "menu-settings-end", // issue #1030: the list turns
         ];
 

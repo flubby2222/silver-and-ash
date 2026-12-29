@@ -99,16 +99,22 @@ internal sealed class MenuView
         return chosen;
     }
 
+    /// <summary>
+    /// Set where the caller says which keys move between the buttons: by how many, this frame - the end screen, whose list
+    /// may take Up/Down (issue #1690). Null: Up/Down do.
+    /// </summary>
+    public int? Move { get; set; }
+
     private int Read(Rectangle[] buttons, out int step)
     {
         step = 0;
 
-        if (Controls.IsKeyPressed(KeyboardKey.Down))
+        if (Move is null ? Controls.IsKeyPressed(KeyboardKey.Down) : Move > 0)
         {
             Selected = (Selected + 1) % buttons.Length;
         }
 
-        if (Controls.IsKeyPressed(KeyboardKey.Up))
+        if (Move is null ? Controls.IsKeyPressed(KeyboardKey.Up) : Move < 0)
         {
             Selected = (Selected + buttons.Length - 1) % buttons.Length;
         }

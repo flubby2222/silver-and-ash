@@ -22,7 +22,10 @@ PALETTE = os.path.join(ROOT, "assets", "palette", "hauptpalette.json")
 WAND_A = os.path.join(ROOT, "assets", "textures", "catacomb_wall.png")
 
 sys.path.insert(0, os.path.join(ROOT, "tools", "textures"))
-from erdraum import ERDE                                    # noqa: E402  Erd-Reihe (Vorschlag), Stufe 0 dunkel .. 11 fahl
+from erdraum import ERDE                                    # noqa: E402  Erd-Reihe der Fassung r1, Stufe 0 dunkel .. 11 fahl
+from erdraum_r2 import ERDE_R2                              # noqa: E402  Erd-Reihe im Spiel, 15 feinere Stufen
+
+ERDFASSUNG = "r2"                                           # "r1": Haufen, Wurzeln und Staub in den alten Farben (#1402)
 
 
 def v3(x, y, z):
@@ -166,6 +169,33 @@ class Bau:
         return sum(len(f["idx"]) - 2 for t in self.teile for f in t["flaechen"])
 
 
+def schlank(bau, kantig=("nagel", "lasche"), ringe_weg=None):
+    """Dasselbe Stueck mit weniger Dreiecken (Issue #1416, Richtwert 400), alle Koerper bleiben geschlossen: Teile, deren Name
+    mit 'kantig' beginnt, verlieren ihre Fase von wenigen Millimetern (28 -> 12 Dreiecke); ringe_weg nimmt aus einem langen
+    Balken die genannten Zwischenringe ({Name: (Nummern)}). Lage, Masse, Maserung und alle Zufallswerte bleiben."""
+    def ringe_von(t):
+        n = t["flaechen"][0]["n_ecken"]
+        return [t["ecken"][i:i + n] for i in range(0, len(t["ecken"]), n)]
+
+    alt, bau.teile = bau.teile, []
+    for t in alt:
+        weg = (ringe_weg or {}).get(t["name"], ())
+        ringe, erste = ringe_von(t), t["flaechen"][0]
+        if t["name"].startswith(kantig) and erste["n_ecken"] == 8:
+            neu = []
+            for r in ringe:                                 # Reihenfolge der Ecken wie in balken()
+                seite, hoch = norm(r[0] - r[5]), norm(r[2] - r[7])
+                w, h, c = np.dot(r[0] - r[5], seite) / 2, np.dot(r[2] - r[7], hoch) / 2, sum(r) / 8
+                neu.append([c + seite * a * w + hoch * b * h for a, b in ((1, -1), (1, 1), (-1, 1), (-1, -1))])
+            ringe = neu
+        elif not weg:
+            bau.teile.append(t)
+            continue
+        ringe = [r for i, r in enumerate(ringe) if i not in weg]
+        bau.prisma(t["name"], [sum(r) / len(r) for r in ringe], ringe, erste["art"], saat=erste["saat"])
+    return bau
+
+
 # =================================================================================================================================
 # Atlas
 # =================================================================================================================================
@@ -288,6 +318,16 @@ def _stufen(reihe, v, erlaubt):
     return np.asarray(reihe, float)[TB.stufe_waehlen(v, erlaubt)]
 
 
+def _erde(v, erlaubt):
+    """Wie _stufen fuer Erde. Gemalt ist in den 12 Stufen von r1; r2 legt sie mit weniger Spanne um die Stufe des neuen Bodens
+    (7,2 statt 5,1), damit Haufen und Wurzeln zu ihm so stehen wie frueher zum alten."""
+    if ERDFASSUNG == "r1":
+        return _stufen(ERDE, v, erlaubt)
+    um = lambda s: 7.2 + 1.35 * (np.asarray(s, float) - 5.1)
+    unten, oben = (int(np.clip(np.round(um(s)), 0, len(ERDE_R2) - 1)) for s in (min(erlaubt), max(erlaubt)))
+    return _stufen(ERDE_R2, um(v), tuple(range(unten, oben + 1)))
+
+
 def malen(bau, dichte=64.0, verdecker=(), schattierung=True, bvh_weite=0.3):
     """Atlas anlegen und malen. verdecker: Vierecke (Waende, Boden, Decke), die nur fuer die Verdeckung zaehlen.
     Liefert (Bild h x b x 3 mit Zeile 0 unten, Liste je Flaeche mit UVs)."""
@@ -347,8 +387,8 @@ def malen(bau, dichte=64.0, verdecker=(), schattierung=True, bvh_weite=0.3):
             farbe = _stufen(holz, v, (0, 1, 2, 3, 4, 5))
             if oben:                                          # Erdstaub auf waagerechten Flaechen
                 staub = R(P[:, 0] * 14, P[:, 2] * 14, 9) > 0.15
-                farbe[staub] = _stufen(ERDE, 5.0 + 1.2 * R(P[:, 0] * 30, P[:, 2] * 30, 3) - dunkel if not np.isscalar(dunkel)
-                                       else 5.0 + 0 * a, (2, 3, 4, 5, 6))[staub]
+                farbe[staub] = _erde(5.0 + 1.2 * R(P[:, 0] * 30, P[:, 2] * 30, 3) - dunkel if not np.isscalar(dunkel)
+                                     else 5.0 + 0 * a, (2, 3, 4, 5, 6))[staub]
         elif art == "eisen":
             v = 2.2 + 0.8 * R(cu * 40, cv * 40, 3) + 0.6 * fase + 0.6 * oben - dunkel
             farbe = _stufen(eisen, v, (0, 1, 2, 3, 4))
@@ -370,11 +410,11 @@ def malen(bau, dichte=64.0, verdecker=(), schattierung=True, bvh_weite=0.3):
             kies = R(P[:, 0] * 17 + P[:, 1] * 9, P[:, 2] * 17 + P[:, 1] * 11, saat % 19 + 1)
             v += 2.0 * (kies > 0.55) - 1.4 * (kies < -0.6)
             v -= 1.6 * TB.verlauf(P[:, 1], 0.09, 0.0)
-            farbe = _stufen(ERDE, v - dunkel, tuple(range(1, 9)))
+            farbe = _erde(v - dunkel, tuple(range(1, 9)))
         elif art == "wurzel":
-            v = 9.0 + 0.8 * R(s * 60, a * 3, saat % 23) - 1.8 * (R(s * 90, a * 5, saat % 29) > 0.4)
+            v = (9.0 if ERDFASSUNG == "r1" else 8.2) + 0.8 * R(s * 60, a * 3, saat % 23) - 1.8 * (R(s * 90, a * 5, saat % 29) > 0.4)
             v += 0.9 * oben                                   # fahl: Wurzeln heben sich von der Erde ab, auch von unten
-            farbe = _stufen(ERDE, v - (dunkel * 0.3 if not np.isscalar(dunkel) else 0), tuple(range(5, 12)))
+            farbe = _erde(v - (dunkel * 0.3 if not np.isscalar(dunkel) else 0), tuple(range(5, 12)))
         else:
             raise ValueError(art)
         bild[y0:y0 + h, x0:x0 + w] = farbe.reshape(h, w, 3)

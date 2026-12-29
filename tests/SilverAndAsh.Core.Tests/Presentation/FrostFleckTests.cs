@@ -87,6 +87,23 @@ public class FrostFleckTests
     }
 
     [Fact]
+    public void The_flecks_of_a_crossbow_skeleton_lie_over_its_bones_and_its_rods_inside_what_a_shot_hits()
+    {
+        // Issue #334: thin bones, thin rods.
+        var world = new GameWorld(LevelParser.Parse("P\n.\n.\n.\n.").WithEnemies([], [], skeletonCells: [(0, 4)]));
+        var skeleton = world.CrossbowSkeletons[0];
+        Chill(world, skeleton);
+        RunTicks(world, PlayerInput.None, 20);
+
+        AssertEveryFleckOverABody(world);
+        foreach (var core in FrostCore.Of(skeleton))
+        {
+            Assert.Contains(skeleton.ShotBodies, body => Holds(body, core.From, core.Radius));
+            Assert.Contains(skeleton.ShotBodies, body => Holds(body, core.To, core.Radius));
+        }
+    }
+
+    [Fact]
     public void A_readout_without_rods_puts_the_flecks_on_the_middle_of_its_body()
     {
         var readout = new EnemyStatusReadout(1, new Vector3(3f, 0f, 5f), 1.2f, 0.4f, []);

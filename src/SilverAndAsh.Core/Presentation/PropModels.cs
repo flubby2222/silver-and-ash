@@ -18,6 +18,12 @@ public static class PropModels
         Of("eimer", "handle", "hoops", "staves"),
         Of("urne", "body", "lid"),
         Of("kerzenstaender", "candles", "stand") with { Breaks = false },
+        Of("wand_ketten", "body", "chain") with { Breaks = false },
+        Of("kerkerkette", "body", "chain") with { Breaks = false },
+        Of("strohbett", "body", "straw", "blanket") with { Breaks = false },
+        Of("eisenkaefig", "body") with { Breaks = false },
+        Of("haengekette", "body", "mount") with { Breaks = false },
+        Of("gittertuer", "body") with { Breaks = false },
     ];
 
     /// <summary>Every model of a prop, by name.</summary>

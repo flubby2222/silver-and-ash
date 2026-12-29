@@ -78,7 +78,7 @@ public sealed partial class GameWorld
         }
 
         // Never in the list already: whoever still flies announces nothing, so it cannot be countered again.
-        if (values.PullTo > 0f && !enemy.OnlyCountersMoveIt)
+        if (values.PullTo > 0f && enemy.CanBePulled)
         {
             _hurled.Add((enemy, attacker, weapon));
         }

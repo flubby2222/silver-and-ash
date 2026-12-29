@@ -75,6 +75,7 @@ internal sealed class KillLog(Balance balance)
         GhoulDied => balance.Experience.Ghoul,
         BatDied => balance.Experience.Bat,
         CryptWardenDied => balance.Experience.CryptWarden,
+        CrossbowSkeletonDied => balance.Experience.CrossbowSkeleton,
         _ => null,
     };
 

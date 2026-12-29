@@ -349,12 +349,18 @@ public class GrateTests
             new(2, 3, 0, 1, RoomSide.South) { HasGrate = true },
             new(2, 8, 1, 2, RoomSide.South) { HasGrate = true },
         ];
-        // The crypt warden has no symbol in the map: it is set into the level by its cell (the ghoul of the arena stays).
-        var map = $"#.{(enemy == 'W' ? '.' : enemy)}.#\n#...#\n#.P.#\n##.##\n#...#\n#...#\n#.G.#\n#...#\n##.##\n#...#\n#...#";
+        // The crypt warden and the crossbow skeleton have no symbol in the map: they are set into the level by their cell
+        // (the ghoul of the arena stays).
+        var map = $"#.{(enemy is 'W' or 'S' ? '.' : enemy)}.#\n#...#\n#.P.#\n##.##\n#...#\n#...#\n#.G.#\n#...#\n##.##\n#...#\n#...#";
         var level = LevelParser.Parse(map);
         if (enemy == 'W')
         {
             level = level.WithEnemies([(2, 6)], [], null, [(2, 0)]);
+        }
+
+        if (enemy == 'S')
+        {
+            level = level.WithEnemies([(2, 6)], [], skeletonCells: [(2, 0)]);
         }
 
         return new GameWorld(level, 1, balance ?? Balance.Default, doors, rooms);
@@ -427,6 +433,7 @@ public class GrateTests
         ['B'] = typeof(Bat),
         ['T'] = typeof(Gorm),
         ['W'] = typeof(CryptWarden),
+        ['S'] = typeof(CrossbowSkeleton),
     };
 
     private static int HealthOf(ITarget enemy) => enemy switch
@@ -435,6 +442,7 @@ public class GrateTests
         Bat bat => bat.Health,
         Gorm gorm => gorm.Health,
         CryptWarden warden => warden.Health,
+        CrossbowSkeleton skeleton => skeleton.Health,
         _ => throw new ArgumentException($"no health for {enemy.GetType().Name}", nameof(enemy)),
     };
 
@@ -456,6 +464,7 @@ public class GrateTests
     [InlineData('B')]
     [InlineData('T')]
     [InlineData('W')]
+    [InlineData('S')]
     public void Every_kind_of_enemy_in_the_doorway_is_pushed_into_the_arena_unhurt_as_the_room_seals(char symbol)
     {
         // Gorm lives in the boss room and attacks from metres away, so with the shipped values he never walks into a
@@ -464,7 +473,12 @@ public class GrateTests
         var gormWalksUp = Balance.Default with { Gorm = Balance.Default.Gorm with { NearRange = 0f, FarRange = 0f, StopDistance = 0f } };
         // The crypt warden stops three metres from a player to draw back: only so that it walks right up into the doorway.
         var wardenWalksUp = Balance.Default with { CryptWarden = Balance.Default.CryptWarden with { AttackReach = 0.3f, HitReach = 0.3f } };
-        var world = WithAFollower(symbol, symbol switch { 'T' => gormWalksUp, 'W' => wardenWalksUp, _ => null });
+        // The crossbow skeleton keeps away from a player: only so that it walks after him instead.
+        var skeletonWalksUp = Balance.Default with
+        {
+            CrossbowSkeleton = Balance.Default.CrossbowSkeleton with { EvadeRange = 0f, EvadeEndRange = 0f, StandRange = 0f, ApproachRange = 0f },
+        };
+        var world = WithAFollower(symbol, symbol switch { 'T' => gormWalksUp, 'W' => wardenWalksUp, 'S' => skeletonWalksUp, _ => null });
         var follower = world.Targets.Single(target => target.GetType() == EnemyKinds[symbol] && target.Body.Position.Z < Level.CellSize * 3);
         var radius = follower.Body.Radius;
         var door = world.Doors[DoorA];

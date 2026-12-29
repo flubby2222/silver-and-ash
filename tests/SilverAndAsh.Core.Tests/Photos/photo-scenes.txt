@@ -229,8 +229,8 @@ menu-end | ticks 1 menu End ----- | The end screen of a lost run with every line
 ghoul-shotbody-front | ticks 1 menu None -W--- | The showroom's ghoul from 1.8 m in front, with what a shot can hit drawn over it as wires (issue #433).
 ghoul-shotbody-side | ticks 1 menu None -W--- | The showroom's ghoul from 1.8 m to its side, with what a shot can hit drawn over it as wires (issue #433).
 crossbow-skeleton-rest-4m | ticks 1 menu None ----- | The showroom's crossbow skeleton at rest, 4 m in front of it: crossbow lowered, eyes dark (issue #497).
-crossbow-skeleton-announce-4m | ticks 1 menu None ----- | The showroom's crossbow skeleton announcing a shot, 4 m in front of it: crossbow raised, eyes red (issue #497).
-crossbow-skeleton-announce-2m | ticks 1 menu None ----- | The showroom's crossbow skeleton announcing a shot, 2 m in front of it - the red eyes up close (issue #497).
+crossbow-skeleton-announce-4m | ticks 1 menu None ----- | The showroom's crossbow skeleton announcing a shot, 4 m in front of it: crossbow raised, a star in each eye socket (issues #497, #1087).
+crossbow-skeleton-announce-2m | ticks 1 menu None ----- | The showroom's crossbow skeleton announcing a shot, 2 m in front of it - the stars in its eye sockets up close (issues #497, #1087).
 crypt-warden-rest-4m | ticks 1 menu None ----- | The showroom's crypt warden at rest, 4 m in front of it: pole propped up, eye dull (issue #530).
 crypt-warden-announce-4m | ticks 1 menu None ----- | The showroom's crypt warden announcing its blow, 4 m in front of it: pole raised, eye red (issue #530).
 crypt-warden-announce-2m | ticks 1 menu None ----- | The showroom's crypt warden announcing its blow, 2 m in front of it - the red eye up close (issue #530).
@@ -372,17 +372,18 @@ crossbow-reload-catch | ticks 180 menu None ---I- | The stake crossbow in the re
 crossbow-reload-end | ticks 206 menu None ---I- | The stake crossbow in the reload, the stake laid in just before its end (issue #793).
 showroom-crossbow | ticks 1 menu None ----- | The stake crossbow in hand before the Crossbow (Vampiric) lying in the showroom (issue #793).
 hud-crossbow | ticks 1 menu None ----- | Like hud-weapons, but the stake crossbow in hand: its icon, a small picture of the model (issue #793).
-knives-rest-3 | ticks 1 menu None ----- | The throwing knives in hand, all three: a fan out of the cuff, the left one foremost (issue #821).
-knives-rest-2 | ticks 51 menu None ---I- | The throwing knives after the first throw, at rest: the left knife is gone, two stand in the cuff (issue #821).
-knives-rest-1 | ticks 113 menu None ---I- | The throwing knives after the second throw, at rest: only the middle knife stands in the cuff (issue #821).
-knives-throw | ticks 7 menu None ---I- | The throwing knives six ticks into a throw: the hand pulled across, the thrown knife already out of it (issue #821).
+knives-rest-3 | ticks 1 menu None ----- | The throwing knives in hand, all three: one held by its blade between thumb and forefinger, two between the other fingers (issue #1459).
+knives-rest-2 | ticks 71 menu None ---I- | The throwing knives after the first throw, at rest: the next knife is held, one stands between the other fingers (issue #1459).
+knives-rest-1 | ticks 133 menu None ---I- | The throwing knives after the second throw, at rest: the last knife is held, the other fingers are empty (issue #1459).
+knives-rest-0 | ticks 195 menu None ---I- | The throwing knives after the third throw: nothing left, the hand open and lower (issue #1459).
+knives-throw | ticks 7 menu None ---I- | The throwing knives six ticks into a throw: the hand turned forward out of the wrist, the thrown knife already out of it (issue #1459).
 knives-flight | ticks 2 menu None ---I- | A thrown knife in flight, the tick after it left the hand, tumbling towards a dummy 8 m away (issue #821).
-knives-dummy-3m | ticks 51 menu None ---I- | A throwing knife in a dummy, seen from 3 m, the handle towards the thrower; a second one would fell the dummy (issue #821).
+knives-dummy-3m | ticks 71 menu None ---I- | A throwing knife in a dummy, seen from 3 m, the handle towards the thrower; a second one would fell the dummy (issue #821).
 knives-gorm-3m | ticks 11 menu None ---I- | A throwing knife in Gorm 3 m away, a few ticks after it hit: the knife goes with the body. A ghoul falls to one knife and takes it with it (issue #821).
-knives-stone-3m | ticks 175 menu None ---I- | Three throwing knives in the wall, seen from 3 m: the hand empty, the handles hang a little (issue #821). For this picture they do not glance off first (issue #822).
-knives-stone-8m | ticks 175 menu None ---I- | Three throwing knives in the wall, seen from 8 m: still to be found at that distance (issue #831). As in knives-stone-3m they do not glance off first.
-knives-reload-down | ticks 199 menu None ---I- | The throwing knives in the reload, a fifth of the way: the empty hand goes down out of the picture (issue #821).
-knives-reload-up | ticks 271 menu None ---I- | The throwing knives in the reload, four fifths of the way: the hand comes back with three knives, the fan opening (issue #821).
+knives-stone-3m | ticks 195 menu None ---I- | Three throwing knives in the wall, seen from 3 m: the hand empty, the handles hang a little (issue #821). For this picture they do not glance off first (issue #822).
+knives-stone-8m | ticks 195 menu None ---I- | Three throwing knives in the wall, seen from 8 m: still to be found at that distance (issue #831). As in knives-stone-3m they do not glance off first.
+knives-reload-down | ticks 219 menu None ---I- | The throwing knives in the reload, a fifth of the way: the empty hand is down out of the picture (issue #1459).
+knives-reload-up | ticks 291 menu None ---I- | The throwing knives in the reload, four fifths of the way: the hand is back with three knives (issue #1459).
 hud-knives | ticks 1 menu None ----- | Like hud-weapons, but the throwing knives in hand: their icon, a small picture of the knife (issue #821).
 loot-shimmer-3m | ticks 30 menu None --O-- | Loot of every tier with equipment 3 m away, an item of each (boxes) and the throwing knives: each floats without a plate, lights up, glows on the floor and throws sparks in the colour of its tier (issue #825).
 loot-shimmer-8m | ticks 30 menu None --O-- | The same loot of every tier with equipment 8 m away: can each piece and its tier still be told? (issue #825)
@@ -429,11 +430,34 @@ rest-sleeve-blade | ticks 30 menu None ---I- | The sleeve of the silver blade at
 rest-sleeve-club | ticks 30 menu None ---I- | The sleeve of the club at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
 rest-sleeve-axe | ticks 30 menu None ---I- | The sleeve of the hunter's axe at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
 rest-sleeve-whip | ticks 30 menu None ---I- | The sleeve of the whip at rest without the weapon, the pistol in the other hand, in the hall of rest-world (issue #1077).
+crossbow-skeleton-flee-3m | ticks 400 menu None ---IS | A crossbow skeleton of the level running away, 3 m off: bent low, the crossbow torn across the belly, the skull looking back (issue #334).
+crossbow-skeleton-burning-3m | ticks 400 menu None ---IS | A crossbow skeleton of the level running away, 3 m off, set alight by a Cleansing Flame: the flames sit on the moving bones (issue #334).
+crossbow-skeleton-chilled-3m | ticks 400 menu None ---IS | A crossbow skeleton of the level running away, 3 m off, chilled by a Grave Chill: the rime flecks lie on the moving bones (issue #334).
+crossbow-skeleton-flee-6m | ticks 400 menu None ---IS | A crossbow skeleton of the level running away, 6 m off - can one tell that it flees? (issue #334)
+crossbow-skeleton-flee-9m | ticks 400 menu None ---IS | A crossbow skeleton of the level running away, 9 m off - with values of its own that let it run so far (issue #334).
+crossbow-skeleton-span-8m | ticks 900 menu None ----S | A crossbow skeleton of the level spanning its crossbow 8 m away, the foot in the stirrup: the announcement of its shot (issue #334).
+crossbow-skeleton-aim-8m | ticks 900 menu None ----S | A crossbow skeleton of the level taking aim 8 m away, just before the shot - no red eyes (issue #334).
+crossbow-skeleton-bolt-8m | ticks 900 menu None ----S | The bolt of a crossbow skeleton 8 m away on its way to the player, 20 ticks after the shot: is it seen coming? (issue #334)
+crossbow-skeleton-hit-6m | ticks 60 menu None ---IS | A crossbow skeleton of the level 6 m away, five ticks after a shot has hit it: it flashes, chest and skull thrown back (issue #334).
 height-35 | ticks 600 menu None ----S | An open wooden door between a room of 3.5 m before it and a room of 8 m behind it (issue #1405).
 height-45 | ticks 600 menu None ----S | An open wooden door between a room of 4.5 m before it and a room of 6 m behind it (issue #1405).
 height-60 | ticks 600 menu None ----S | An open wooden door between a room of 6 m before it and a room of 4.5 m behind it (issue #1405).
 height-80 | ticks 600 menu None ----S | An open wooden door between a room of 8 m before it and a room of 3.5 m behind it (issue #1405).
 height-stairs-80 | ticks 600 menu None ----S | The spiral staircase after Gorm's death in a boss room of 8 m: it reaches the ceiling (issue #1405).
+earth-room | ticks 1 menu None ----- | The secret room of earth from the opening in its wall (issue #1416).
+earth-room-around | ticks 1 menu None ----- | The secret room of earth from the opening in its wall, the earth laid once round the room in tiles of 6.4 m for comparison (issue #1416).
+earth-room-corner | ticks 1 menu None ----- | The secret room of earth from the corner beside the opening, along the long wall (issue #1416).
+earth-room-corner-around | ticks 1 menu None ----- | The secret room of earth from the same corner, the earth laid once round the room in tiles of 6.4 m for comparison (issue #1416).
+earth-room-yoke | ticks 1 menu None ----- | The secret room of earth a yoke of its timber close by, the boards behind it (issue #1416).
+earth-room-gap | ticks 1 menu None ----- | The secret room of earth from outside: where the stone ends and the earth begins (issue #1416).
+earth-room-10m | ticks 1 menu None ----- | The secret room of earth from 10 m before its back wall, through the opening (issue #1416).
+earth-room-back | ticks 1 menu None ----- | The secret room of earth from inside back to the opening (issue #1416).
+earth-room-wall | ticks 1 menu None ----- | The secret room of earth from inside, the cracked wall still standing (issue #1416).
+earth-room-breach-a | ticks 1 menu None ----- | The hole broken into the secret room of earth from outside, in a wall of the variant A (issue #1416).
+earth-room-breach-b | ticks 1 menu None ----- | The hole broken into the secret room of earth from outside, in a wall of the variant B (issue #1416).
+earth-room-breach-c | ticks 1 menu None ----- | The hole broken into the secret room of earth from outside, in a wall of the variant C (issue #1416).
+earth-room-breach-d | ticks 1 menu None ----- | The hole broken into the secret room of earth from outside, in a wall of the variant D (issue #1416).
+earth-room-breach-mirrored | ticks 1 menu None ----- | The hole broken into the secret room of earth from outside, before a room that lies mirrored (issue #1416).
 lights-torches | ticks 1 menu None ----- | A room of 10 x 14 m with two pillars and six torches on its walls: warm pools, the pillars' shadows (issue #1409).
 lights-candles | ticks 1 menu None ----- | The same room with six candle stands on the floor along its walls instead of torches (issue #1409).
 lights-chests | ticks 1 menu None ----- | The chest place: three chests between two candle stands, a torch on the wall behind them (issue #1409).
@@ -479,3 +503,21 @@ props-2m-pumpkin-candle | ticks 1 menu None --O-- | From 2 m: the pumpkin and th
 props-2m-pumpkin-candle-broken | ticks 120 menu None --O-- | From 2 m: the pumpkin and the iron candle stand, which nothing breaks, after the blows (issue #1443).
 props-2m-table-hit-1 | ticks 120 menu None --O-- | The table from 2 m after one blow of the blade: damaged where it was hit (issue #1443).
 props-2m-table-hit-2 | ticks 120 menu None --O-- | The table from 2 m after two blows of the blade: more damaged, still standing (issue #1443).
+dungeon-2m-chained-wall | ticks 1 menu None --O-- | From 2 m: the wall with the shackles (issue #1475).
+dungeon-2m-ball-and-chain | ticks 1 menu None --O-- | From 2 m: the ball and its chain (issue #1475).
+dungeon-2m-straw-bed | ticks 1 menu None --O-- | From 2 m: the straw bed (issue #1475).
+dungeon-2m-iron-cage | ticks 1 menu None --O-- | From 2 m: the iron cage (issue #1475).
+dungeon-2m-hanging-chain | ticks 1 menu None --O-- | From 2 m: the chain from the ceiling (issue #1475).
+dungeon-2m-grille-door | ticks 1 menu None --O-- | From 2 m: the grille door in its passage (issue #1475).
+dungeon-9m-chained-wall | ticks 1 menu None --O-- | From 9 m: the wall with the shackles (issue #1475).
+dungeon-9m-ball-and-chain | ticks 1 menu None --O-- | From 9 m: the ball and its chain (issue #1475).
+dungeon-9m-straw-bed | ticks 1 menu None --O-- | From 9 m: the straw bed (issue #1475).
+dungeon-9m-iron-cage | ticks 1 menu None --O-- | From 9 m: the iron cage (issue #1475).
+dungeon-9m-hanging-chain | ticks 1 menu None --O-- | From 9 m: the chain from the ceiling (issue #1475).
+dungeon-9m-grille-door | ticks 1 menu None --O-- | From 9 m: the grille door in its passage (issue #1475).
+candles-3m | ticks 1 menu None ----- | The candle stand of the T-crossing from 3 m (issue #1446).
+candles-1m | ticks 1 menu None ----- | The candle stand of the T-crossing from 1.2 m, the weapon in hand beside the flames (issue #1446).
+candles-wall-lit | ticks 1 menu None ----- | A candle stand right at a wall, seen from its side (issue #1446).
+candles-wall-dark | ticks 1 menu None ----- | The other side of that wall: no light comes through (issue #1446).
+candles-wall-empty | ticks 1 menu None ----- | The same without the stand, to compare the dark side with (issue #1446).
+candles-crowd | ticks 1 menu None ----- | Twelve candle stands in one room (issue #1446).

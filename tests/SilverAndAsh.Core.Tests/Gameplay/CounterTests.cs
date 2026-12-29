@@ -811,9 +811,11 @@ public class CounterTests
 
     // Two ghouls to the left and right of the middle line: they come on alike and draw back in the same tick. The whip is
     // fully charged, and the next tick is the first in which its blow counters both.
+    // Since issue #1403 the blows on one player land attackTurns.gap apart, so the windows of two ghouls no longer open
+    // together; what the whip does with several is tested without that gap (attacks on two players can still coincide).
     private static GameWorld TwoGhoulsInTheirWindow()
     {
-        var world = new GameWorld(LevelParser.Parse(Hall).WithEnemies([(7, 11), (9, 11)], [], null, []), 1, Lasting);
+        var world = new GameWorld(LevelParser.Parse(Hall).WithEnemies([(7, 11), (9, 11)], [], null, []), 1, Lasting with { AttackTurns = new AttackTurnsBalance { Gap = 0f } });
         world.Player.EquipMelee(WeaponKind.Whip);
         var ahead = world.Player.Position + new Vector3(0f, 1f, 5f);
         var held = 0;

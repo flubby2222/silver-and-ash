@@ -20,6 +20,7 @@ public sealed class Level
     private readonly List<(int X, int Z)> _batCells;
     private readonly List<(int X, int Z)> _bossCells;
     private readonly List<(int X, int Z)> _wardenCells;
+    private readonly List<(int X, int Z)> _skeletonCells;
 
     /// <summary>
     /// Creates a level. <paramref name="cells"/> is indexed as [x, z]. <paramref name="dummyCells"/> are the grid
@@ -29,7 +30,7 @@ public sealed class Level
         Cell[,] cells, int playerStartX, int playerStartZ,
         IEnumerable<(int X, int Z)>? dummyCells = null, IEnumerable<(int X, int Z)>? ghoulCells = null,
         IEnumerable<(int X, int Z)>? batCells = null, IEnumerable<(int X, int Z)>? bossCells = null,
-        IEnumerable<(int X, int Z)>? wardenCells = null)
+        IEnumerable<(int X, int Z)>? wardenCells = null, IEnumerable<(int X, int Z)>? skeletonCells = null)
     {
         ArgumentNullException.ThrowIfNull(cells);
         _cells = (Cell[,])cells.Clone();
@@ -47,6 +48,7 @@ public sealed class Level
         _ghoulCells = RequireWalkable(ghoulCells, "Ghouls must start on walkable cells inside the level.", nameof(ghoulCells));
         _batCells = RequireWalkable(batCells, "Bats must start above walkable cells inside the level.", nameof(batCells));
         _wardenCells = RequireWalkable(wardenCells, "Crypt wardens must start on walkable cells inside the level.", nameof(wardenCells));
+        _skeletonCells = RequireWalkable(skeletonCells, "Crossbow skeletons must start on walkable cells inside the level.", nameof(skeletonCells));
         _bossCells = RequireWalkable(bossCells, "A boss must start on a walkable cell inside the level.", nameof(bossCells));
     }
 
@@ -98,6 +100,9 @@ public sealed class Level
     /// <summary>World positions where the crypt wardens start (issue #335): centres of their cells, on the floor.</summary>
     public IReadOnlyList<System.Numerics.Vector3> WardenPositions => _wardenCells.Select(cell => CellCenter(cell.X, cell.Z)).ToList();
 
+    /// <summary>World positions where the crossbow skeletons start (issue #334): centres of their cells, on the floor.</summary>
+    internal IReadOnlyList<System.Numerics.Vector3> SkeletonPositions => _skeletonCells.Select(cell => CellCenter(cell.X, cell.Z)).ToList();
+
     /// <summary>World positions where bosses start (Gorm, 'T'): centres of their cells, on the floor.</summary>
     public IReadOnlyList<System.Numerics.Vector3> BossPositions => _bossCells.Select(cell => CellCenter(cell.X, cell.Z)).ToList();
 
@@ -138,10 +143,23 @@ public sealed class Level
     public IEnumerable<(int X, int Z)> CellsThatDiffer(Level other)
     {
         ArgumentNullException.ThrowIfNull(other);
-        return from z in Enumerable.Range(0, Math.Max(Depth, other.Depth))
-               from x in Enumerable.Range(0, Math.Max(Width, other.Width))
-               where this[x, z] != other[x, z]
-               select (x, z);
+        return Differing();
+
+        // Plain loops: a fight asks this for every prop that breaks, and a level has thousands of cells.
+        IEnumerable<(int X, int Z)> Differing()
+        {
+            var (width, depth) = (Math.Max(Width, other.Width), Math.Max(Depth, other.Depth));
+            for (var z = 0; z < depth; z++)
+            {
+                for (var x = 0; x < width; x++)
+                {
+                    if (this[x, z] != other[x, z])
+                    {
+                        yield return (x, z);
+                    }
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -162,11 +180,12 @@ public sealed class Level
             cells[x, z] = cell;
         }
 
-        return new Level(cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells)
+        return new Level(cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells, _skeletonCells)
         {
             WallCutouts = WallCutouts,
             Solids = Solids,
             PlacedLights = PlacedLights,
+            PlacedLayers = PlacedLayers,
         };
     }
 
@@ -196,11 +215,12 @@ public sealed class Level
             throw new ArgumentException("A wall side can have at most one hole.", nameof(cutouts));
         }
 
-        return new Level(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells)
+        return new Level(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells, _skeletonCells)
         {
             WallCutouts = list,
             Solids = Solids,
             PlacedLights = PlacedLights,
+            PlacedLayers = PlacedLayers,
         };
     }
 
@@ -221,8 +241,15 @@ public sealed class Level
             Stairs = [.. _solids.OfType<StairsBody>()];
             Props = [.. _solids.OfType<Prop>()];
             _solidsByCell = new SolidIndex(_solids);
+            StraightWayCircles = [.. _solids.Select(solid => solid.StraightWayCircle).OfType<GroundCircle>()];
         }
     }
+
+    /// <summary>
+    /// Every <see cref="ILevelSolid.StraightWayCircle"/> of the <see cref="Solids"/> (issue #1495): the few round solids way-finding
+    /// keeps clear of, so that it need not ask hundreds of props for theirs.
+    /// </summary>
+    internal IReadOnlyList<GroundCircle> StraightWayCircles { get; private init; } = [];
 
     private readonly List<ILevelSolid> _solids = [];
     private readonly SolidIndex _solidsByCell = new([]);
@@ -256,11 +283,12 @@ public sealed class Level
             CheckPlace(solid, nameof(solids));
         }
 
-        return new Level(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells)
+        return new Level(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells, _skeletonCells)
         {
             WallCutouts = WallCutouts,
             Solids = list,
             PlacedLights = PlacedLights,
+            PlacedLayers = PlacedLayers,
         };
     }
 
@@ -283,11 +311,12 @@ public sealed class Level
             CheckPlace(solid, parameter);
         }
 
-        return new Level(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells)
+        return new Level(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells, _skeletonCells)
         {
             WallCutouts = WallCutouts,
             Solids = [.. Solids.Where(solid => solid is not TSolid), .. list],
             PlacedLights = PlacedLights,
+            PlacedLayers = PlacedLayers,
         };
     }
 
@@ -329,7 +358,8 @@ public sealed class Level
     /// <summary>
     /// The free-standing columns (issue #539), those of <see cref="Solids"/>. Unlike <see cref="WallCutouts"/> they are solid: walking
     /// (<see cref="Physics.CharacterCollision"/>), sight and shots (<see cref="Physics.LineOfSight.IsInsideGeometry"/>)
-    /// stop at them. The cells they stand on stay open - way-finding goes round them (<see cref="Physics.ColumnDetour"/>).
+    /// stop at them. The cells they stand on stay open - way-finding plans round them (<see cref="Pathfinder"/>), and
+    /// <see cref="Physics.ColumnDetour"/> leads past their edge.
     /// </summary>
     public IReadOnlyList<Column> Columns { get; private init; } = [];
 
@@ -400,10 +430,21 @@ public sealed class Level
     /// <summary>
     /// A copy of this level with <paramref name="props"/> as its props (cells, start, figures, holes and all other solids
     /// stay). Only checks that each stands in the open; the gaps it leaves are for whoever places it: closed or wide enough
-    /// for every figure.
+    /// for every figure. The lights of props (<see cref="Prop.Light"/>) come and go with them: those of a prop no longer
+    /// there are taken out of <see cref="Lights"/>, those of a new one put in; all other lights stay.
     /// </summary>
     /// <exception cref="ArgumentException">If a prop reaches into a wall, below the floor or out of the level.</exception>
-    public Level WithProps(IEnumerable<Prop> props) => WithKind(props, nameof(props));
+    public Level WithProps(IEnumerable<Prop> props)
+    {
+        ArgumentNullException.ThrowIfNull(props);
+        var list = props.ToList();
+        var level = WithKind(list, nameof(props));
+        var gone = Props.Except(list).Select(prop => prop.Light).OfType<RoomLight>().ToHashSet();
+        var added = list.Except(Props).Select(prop => prop.Light).OfType<RoomLight>().ToList();
+        return gone.Count == 0 && added.Count == 0
+            ? level
+            : level.WithLights([.. level.Lights().Where(light => !gone.Contains(light)), .. added]);
+    }
 
     /// <summary>
     /// Where a way through cell (<paramref name="x"/>, <paramref name="z"/>) goes: its middle, but in a doorway framed by
@@ -450,11 +491,12 @@ public sealed class Level
             CheckLight(light);
         }
 
-        return new Level(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells)
+        return new Level(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells, _skeletonCells)
         {
             WallCutouts = WallCutouts,
             Solids = Solids,
             PlacedLights = list,
+            PlacedLayers = PlacedLayers,
         };
     }
 
@@ -469,6 +511,38 @@ public sealed class Level
         {
             throw new ArgumentException($"The light at {at.X}/{at.Y}/{at.Z} m does not stand in an open cell, clear of the walls.", nameof(light));
         }
+    }
+
+    // Not a property either, for the same reason as the lights.
+    private IReadOnlyList<SurfaceLayer> PlacedLayers { get; init; } = [];
+
+    /// <summary>The moss, earth, soot and water on the stone of the level (issue #1585), in the order they were put in. None in a level without them.</summary>
+    public IReadOnlyList<SurfaceLayer> Layers() => PlacedLayers;
+
+    /// <summary>
+    /// A copy of this level with <paramref name="layers"/> as all of its layers (cells, start, figures, holes, solids and
+    /// lights stay). To add one, pass the old ones with it. Layers are only for the picture: they block and hurt nothing.
+    /// </summary>
+    /// <exception cref="ArgumentException">If the place of a layer lies outside the level.</exception>
+    public Level WithLayers(IEnumerable<SurfaceLayer> layers)
+    {
+        ArgumentNullException.ThrowIfNull(layers);
+        var list = layers.ToList();
+        foreach (var layer in list)
+        {
+            if (!IsInside(layer.Position.X, layer.Position.Z) || layer.Reach <= 0f)
+            {
+                throw new ArgumentException($"The {layer.Kind} at {layer.Position.X}/{layer.Position.Z} m does not lie inside the level.", nameof(layers));
+            }
+        }
+
+        return new Level(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells, _skeletonCells)
+        {
+            WallCutouts = WallCutouts,
+            Solids = Solids,
+            PlacedLights = PlacedLights,
+            PlacedLayers = list,
+        };
     }
 
     private void CheckCutout(WallCutout cutout)
@@ -494,12 +568,13 @@ public sealed class Level
     /// </summary>
     public Level WithEnemies(
         IEnumerable<(int X, int Z)> ghoulCells, IEnumerable<(int X, int Z)> batCells, IEnumerable<(int X, int Z)>? bossCells = null,
-        IEnumerable<(int X, int Z)>? wardenCells = null) =>
-        new(_cells, PlayerStartX, PlayerStartZ, _dummyCells, ghoulCells, batCells, bossCells, wardenCells)
+        IEnumerable<(int X, int Z)>? wardenCells = null, IEnumerable<(int X, int Z)>? skeletonCells = null) =>
+        new(_cells, PlayerStartX, PlayerStartZ, _dummyCells, ghoulCells, batCells, bossCells, wardenCells, skeletonCells)
         {
             WallCutouts = WallCutouts,
             Solids = Solids,
             PlacedLights = PlacedLights,
+            PlacedLayers = PlacedLayers,
         };
 
     /// <summary>True if (x, z) is a grid position inside the level.</summary>

@@ -53,16 +53,17 @@ public static class BalanceReport
         var ghouls = level.Level.GhoulPositions.Count;
         var bats = level.Level.BatPositions.Count;
         var wardens = level.Level.WardenPositions.Count;
-        var enemies = ghouls + bats + wardens;
+        var skeletons = level.Level.SkeletonPositions.Count;
+        var enemies = ghouls + bats + wardens + skeletons;
         var combatRooms = rooms.Where(room => room.Kind == RoomKind.Combat).ToList();
-        var enemyCells = level.Level.GhoulPositions.Concat(level.Level.BatPositions).Concat(level.Level.WardenPositions)
+        var enemyCells = level.Level.GhoulPositions.Concat(level.Level.BatPositions).Concat(level.Level.WardenPositions).Concat(level.Level.SkeletonPositions)
             .Select(position => Level.ToGrid(position.X, position.Z))
             .ToList();
         var chests = level.Chests ?? [];
         var arenas = Count(RoomKind.Combat) + Count(RoomKind.Boss);
         var floorCells = rooms.Sum(room => room.FloorCells.Count);
 
-        var experience = (ghouls * balance.Experience.Ghoul) + (bats * balance.Experience.Bat) + (wardens * balance.Experience.CryptWarden);
+        var experience = (ghouls * balance.Experience.Ghoul) + (bats * balance.Experience.Bat) + (wardens * balance.Experience.CryptWarden) + (skeletons * balance.Experience.CrossbowSkeleton);
         var gorms = level.Level.BossPositions.Count;
         // Issue #336: a ghoul is a stronger variant by the distance of its room from the start (expected values).
         var variant = balance.Variants.Ghoul;
@@ -71,7 +72,7 @@ public static class BalanceReport
             .ToList();
         var variantGhouls = ghoulChances.Sum();
         var ghoulHealth = (ghouls * (double)balance.Ghoul.MaxHealth) + (variantGhouls * (EnemyVariants.Scaled(balance.Ghoul.MaxHealth, variant.HealthFactor) - balance.Ghoul.MaxHealth));
-        var enemyHealth = ghoulHealth + (bats * balance.Bat.MaxHealth) + (wardens * balance.CryptWarden.MaxHealth) + (gorms * balance.Gorm.MaxHealth);
+        var enemyHealth = ghoulHealth + (bats * balance.Bat.MaxHealth) + (wardens * balance.CryptWarden.MaxHealth) + (skeletons * balance.CrossbowSkeleton.MaxHealth) + (gorms * balance.Gorm.MaxHealth);
 
         static double Average(int min, int max) => (min + max) / 2.0;
         var silverFromEnemies = (ghouls * (double)balance.Silver.GhoulChance * Average(balance.Silver.GhoulMin, balance.Silver.GhoulMax))
@@ -80,11 +81,11 @@ public static class BalanceReport
 
         var keys = (arenas * (double)balance.Keys.RoomChance) + (bats * (double)balance.Keys.EnemyChance)
             + (ghouls * (double)balance.Keys.EnemyChance) + (variantGhouls * (variant.KeyChance - balance.Keys.EnemyChance))
-            + (wardens * (double)balance.Keys.CryptWardenChance);
+            + (wardens * (double)balance.Keys.CryptWardenChance) + (skeletons * (double)balance.Keys.CrossbowSkeletonChance);
         var lockedDoors = level.Doors.Count(door => door.Kind == DoorKind.Locked);
         var lockedChests = chests.Count(chest => chest.IsLocked);
 
-        var drops = (ghouls * (double)balance.Drops.GhoulChance) + (bats * (double)balance.Drops.BatChance);
+        var drops = (ghouls * (double)balance.Drops.GhoulChance) + (bats * (double)balance.Drops.BatChance) + (skeletons * (double)balance.Drops.CrossbowSkeletonChance);
         // A crypt warden always drops vials, never consecrated ammunition.
         var vialsFromEnemies = (drops * (1 - (double)balance.Drops.ConsecratedAmmoShare))
             + (wardens * Average(balance.Drops.CryptWardenVialsMin, balance.Drops.CryptWardenVialsMax));
@@ -108,6 +109,7 @@ public static class BalanceReport
             new(Enemies, "Ghoul variants (expected)", variantGhouls),
             new(Enemies, "Bats", bats),
             new(Enemies, "Crypt wardens", wardens),
+            new(Enemies, "Crossbow skeletons", skeletons),
             new(Enemies, "Enemies", enemies),
             new(Enemies, "Budget per combat room", combatRooms.Count == 0 ? 0 : combatRooms.Average(room => EnemyPlacement.BudgetOf(room, rooms, balance.Difficulty))),
             new(Enemies, "Enemies per combat room", combatRooms.Count == 0 ? 0 : combatRooms.Average(room => enemyCells.Count(room.FloorCells.Contains))),
