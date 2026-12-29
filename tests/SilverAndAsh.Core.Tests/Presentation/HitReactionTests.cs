@@ -199,16 +199,49 @@ public class HitReactionTests
         play.ChargedBlow(degrees);
         Assert.True(play.Ghoul.Stagger.IsActive, "The blow did not stagger it.");
         Add();
-        var reacted = play.Recoil.Active;
+        // Such a blow shows as the stagger, no longer as a hit reaction (issue #1089).
+        var reacted = play.Stagger.Active;
         for (var tick = 0; tick < 60; tick++)
         {
             play.Tick();
-            reacted |= play.Recoil.Active;
+            reacted |= play.Stagger.Active;
             Add();
         }
 
         Assert.True(reacted, "Nothing showed.");
         Assert.InRange(worldWay, 0.9f * degrees * MathF.PI / 180f, 1.1f * degrees * MathF.PI / 180f);
+        Assert.InRange(shownWay, 0f, worldWay + 0.02f);
+    }
+
+    // The blow that staggers shows as the stagger (issue #1089); a shot into the running stagger still shows as a hit reaction, and it must
+    // not wheel the picture either. Blade and axe have not even arrived then: the shot does not set off their stagger early.
+    [Theory]
+    [InlineData(WeaponKind.Club, 0f, 90f)]
+    [InlineData(WeaponKind.Club, 0f, 180f)]
+    [InlineData(WeaponKind.SilverBlade, 0f, 90f)]
+    [InlineData(WeaponKind.SilverBlade, 0f, 180f)]
+    [InlineData(WeaponKind.Whip, 90f, 180f)]
+    public void A_shot_into_a_running_stagger_does_not_turn_the_picture_to_and_fro(WeaponKind weapon, float blow, float shot)
+    {
+        var play = new HitReactionPlay(unaware: true);
+        play.World.Player.EquipMelee(weapon);
+        play.ChargedBlow(blow);
+        play.Tick();
+        play.Tick();
+        var (shows, shown, world) = (play.Stagger.Active, play.Recoil.Yaw, WorldYaw(play));
+        var (shownWay, worldWay) = (0f, 0f);
+
+        play.Struck(shot * MathF.PI / 180f);
+        Assert.True(play.Ghoul.Stagger.IsActive && play.Recoil.Took, "The shot did not show in the stagger.");
+        Assert.Equal(shows, play.Stagger.Active);
+        for (var tick = 0; tick < 60; tick++)
+        {
+            shownWay += MathF.Abs(MathF.IEEERemainder(play.Recoil.Yaw - shown, MathF.Tau));
+            worldWay += MathF.Abs(MathF.IEEERemainder(WorldYaw(play) - world, MathF.Tau));
+            (shown, world) = (play.Recoil.Yaw, WorldYaw(play));
+            play.Tick();
+        }
+
         Assert.InRange(shownWay, 0f, worldWay + 0.02f);
     }
 
@@ -515,7 +548,7 @@ public class HitReactionTests
     ];
 
     // How far the reaction itself goes in one tick, not what the pose under it does.
-    private static float Change(HitReactionPlay play, Matrix4x4[] shown, Matrix4x4[] unhit) =>
+    internal static float Change(HitReactionPlay play, Matrix4x4[] shown, Matrix4x4[] unhit) =>
         Enumerable.Range(0, shown.Length).Max(part => play.Body.Corners[part].Max(corner =>
             (Vector3.Transform(corner, play.Shown[part]) - Vector3.Transform(corner, play.Unhit[part])
                 - (Vector3.Transform(corner, shown[part]) - Vector3.Transform(corner, unhit[part]))).Length()));

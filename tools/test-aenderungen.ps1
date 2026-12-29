@@ -7,6 +7,9 @@
 # A check in a helper method is listed under the helper method, not under the test before it, and a literal
 # declaration (var i = 0;) is not listed as a change if it still stands unchanged in its method and no check
 # that uses its name has gone there (issue #1769).
+# Every method is compared for itself: a check that leaves a method is listed although the same text is new in
+# another one; "jetzt in:" names that one. Same text only - read the other test before calling it a move
+# (issue #1787). A method that was only renamed is not listed.
 # Keep this file ASCII-only: Windows PowerShell 5.1 reads scripts without BOM as ANSI.
 param(
     [string]$Base = 'origin/main',
@@ -36,41 +39,11 @@ foreach ($line in ((Git-Text @('diff', '--name-status', '--diff-filter=MRD', $me
 }
 
 $reported = 0
-$suspiciousFiles = 0
 foreach ($e in $entries) {
     $before = Git-Text @('show', "${mergeBase}:$($e.Old)")
     $after = if ($e.Status -eq 'D') { '' } else { Git-Text @('show', "${Head}:$($e.New)") }
     $label = if ($e.Status -eq 'D') { "$($e.Old) (geloescht)" } elseif ($e.Status -eq 'R') { "$($e.New) (umbenannt aus $($e.Old))" } else { $e.New }
-    # Whole-file comparison with multisets (like the hook): a check present twice and removed once counts.
-    $fileDiff = Compare-CheckLists @(Get-CheckStatements $before) @(Get-CheckStatements $after)
-    if ($fileDiff.Removed.Count -eq 0) { continue }
-    $segBefore = Get-TestSegments $before
-    $segAfter = Get-TestSegments $after
-    $left = New-Object System.Collections.Generic.List[string]
-    foreach ($r in @(Select-RealChange $fileDiff.Removed $segBefore $segAfter)) { $left.Add($r) }
-    if ($left.Count -eq 0) { continue }
-    $suspiciousFiles++
-    foreach ($name in ($segBefore.Keys | Sort-Object)) {
-        $cb = @(Get-CheckStatements $segBefore[$name])
-        $ca = if ($segAfter.ContainsKey($name)) { @(Get-CheckStatements $segAfter[$name]) } else { @() }
-        $seg = Compare-CheckLists $cb $ca
-        $gone = @(Select-RealChange $seg.Removed $segBefore $segAfter)
-        if ($gone.Count -eq 0) { continue }
-        $reported++
-        Write-Output "Datei: $label"
-        Write-Output "Test:  $name"
-        foreach ($g in $gone) { Write-Output "  vorher:  $g"; [void]$left.Remove($g) }
-        if ($seg.Added.Count -eq 0) { Write-Output '  nachher: (entfernt)' }
-        foreach ($n in $seg.Added) { Write-Output "  nachher: $n" }
-    }
-    # Fallback: removed checks that no segment accounts for (moved between tests, duplicate names, deleted file).
-    if ($left.Count -gt 0) {
-        $reported++
-        Write-Output "Datei: $label"
-        Write-Output 'Test:  (keinem Test eindeutig zuzuordnen)'
-        foreach ($g in $left) { Write-Output "  vorher:  $g" }
-        foreach ($n in $fileDiff.Added) { Write-Output "  nachher (neu in der Datei): $n" }
-    }
+    foreach ($line in @(Get-FileReport $before $after $label)) { Write-Output $line; $reported++ }
 }
-if ($reported -eq 0 -and $suspiciousFiles -eq 0) { Write-Output "Keine geaenderte oder entfernte Pruefung in bestehenden Tests ($Base...$Head)." }
+if ($reported -eq 0) { Write-Output "Keine geaenderte oder entfernte Pruefung in bestehenden Tests ($Base...$Head)." }
 exit 0
