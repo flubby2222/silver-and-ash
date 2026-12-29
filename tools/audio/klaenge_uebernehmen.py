@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kopiert abgenommene Proben unveraendert nach assets/audio/ (Spieltest 0.14.0: Silber, Donnerbuechse, Gewehr, Glocke).
+"""Kopiert abgenommene Proben unveraendert nach assets/audio/ (Silber, Donnerbuechse, Gewehr, Glocke, Skelett, Waechter-Tod).
 
     python tools/audio/klaenge_uebernehmen.py             kopiert die Dateien der Tabelle
     python tools/audio/klaenge_uebernehmen.py --pruefen   vergleicht Byte fuer Byte
@@ -23,6 +23,18 @@ TABELLE = {  # Datei im Spiel: Probe
     "donnerbuechse-schuss.wav": "schuss-1565/donner-a.wav",
     "gewehr-schuss.wav": "schuss-1565/runde-3/gewehr-a4.wav",       # A4, abgenommen am 2026-12-25
     "levelaufstieg.wav": "levelup-1589/runde-4/glocke-a-k1.wav",    # vorlaeufig, K1 oder K2 steht aus
+    # Armbrust-Skelett und Tod des Gruftwaechters, Fassung A (#1559, Urteile "Skelett A", "Waechter A" vom 2026-12-24)
+    "skelett-ansage.wav": "skelett-1553/ansage-a.wav",
+    "skelett-schuss.wav": "skelett-1553/schuss-a.wav",
+    "skelett-treffer-1.wav": "skelett-1553/treffer-a-1.wav",
+    "skelett-treffer-2.wav": "skelett-1553/treffer-a-2.wav",
+    "skelett-treffer-3.wav": "skelett-1553/treffer-a-3.wav",
+    "skelett-schritt-1.wav": "skelett-1553/schritt-a-1.wav",
+    "skelett-schritt-2.wav": "skelett-1553/schritt-a-2.wav",
+    "skelett-schritt-3.wav": "skelett-1553/schritt-a-3.wav",
+    "skelett-flucht.wav": "skelett-1553/flucht-a.wav",
+    "skelett-tod.wav": "skelett-1553/tod-a.wav",
+    "waechter-tod.wav": "skelett-1553/waechter-tod-a.wav",
 }
 
 
