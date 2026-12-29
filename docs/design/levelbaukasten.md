@@ -73,8 +73,8 @@ Drei Leitsätze für alle Räume, aus einem vom Menschen genannten Video zum Lev
 | Konzept und Layout-Art | keine Daten; dieselbe Vorlage kann zweimal nacheinander kommen | #1011 |
 | Gegner | alle in einer Welle, auf zufälligen freien Zellen; mindestens 4 m von Türen, 3 m von Spielern, 2,5 m voneinander | von Hand gesetzte Punkte (#1012) |
 | Gegnerarten | Ghule und Fledermäuse (höchstens 3 je Raum); der Gruftwächter (Elite, nicht „normal“) nur kurz vor dem Boss | |
-| Nahkampf | keine Grenze gleichzeitiger Angreifer | höchstens zwei je Spieler, von hinten seltener (#1403) |
-| Kombo-Nachweis | Kombo-Bonus im Spiel; der Kampf-Bot führt nur eine Waffe | #1404 |
+| Nahkampf | keine feste Zahl von Angreifern; ihre Treffer landen nacheinander, aus dem Rücken seltener (`attackTurns` in `assets/balance.json`, #1403) | |
+| Kombo-Nachweis | Kombo-Bonus im Spiel; der Kampf-Bot vergleicht Räume (`fight --room`, #1404) und nutzt mit `--both-hands` beide Hände (#1593) | |
 | Rundweg | höchstens 2 zusätzliche Verbindungen je Ebene, keine garantiert | #1013 |
 | Höhe | Gang 3,5 m, jeder andere Raum 6 m; das Format kennt Podeste und Gruben, keine Vorlage nutzt sie | je Vorlage (#1405) |
 | Empore, Geländer | nicht vorhanden; die Wegsuche kennt eine Ebene | Platte und Treppe mit Material Holz oder Stein (#1406), Wegsuche (#1407) |
@@ -170,7 +170,7 @@ Zu Frage 10: Alle vier Kampfräume haben mindestens drei Türplätze und ein fre
 ## Reihenfolge
 
 1. Proben: Props, Texturen, Gewölbe und Emporen, Erdraum (#1399 bis #1402).
-2. Nach dem 27.12.: Nahkampf-Regeln (#1403) und Bot (#1404); dazu Raumhöhen (#1405) und #1011 bis #1013.
+2. Nach dem 27.12.: Nahkampf-Regeln (#1403, erledigt) und Bot (#1404, erledigt); dazu Raumhöhen (#1405) und #1011 bis #1013.
 3. Ring und Zwei Kammern ohne Props, **der Mensch spielt sie** (#1408, erster PR).
 4. Platte (#1406), Wegsuche (#1407), dann die Halle (#1408, zweiter PR).
 5. Raumlicht (#1409), Props und Kacheln.
