@@ -17,7 +17,8 @@ public class FightBotCorneredTests
     {
         // A dead end of one cell: walls on three sides, the ghoul in the only way out.
         var level = LevelParser.Parse("###\n#.#\n#P#\n###").WithEnemies([(1, 1)], []);
-        var world = new GameWorld(level, 0, Sturdy);
+        PlacedRoom[] rooms = [new(0, RoomKind.Start, "nook", 1, 1, 1, 2, 0, [(1, 1), (1, 2)], [], [])];
+        var world = new GameWorld(level, 0, Sturdy, [], rooms);
         var play = new Play(world, new Report(), "test");
         FightMode.GiveStartWeapon(world, WeaponKind.Pistol);
         var magazine = world.Player.Ranged.Magazine;
