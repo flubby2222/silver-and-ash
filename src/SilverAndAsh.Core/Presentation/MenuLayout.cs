@@ -51,11 +51,15 @@ public readonly record struct MenuCursor(MenuRect Rect, bool Small);
 /// <summary>A slider whose trough starts at <paramref name="Left"/>, filled to <paramref name="Fraction"/> (0 to 1).</summary>
 public readonly record struct MenuSlider(float Left, float CentreY, float Fraction)
 {
-    /// <summary>The settings row the slider belongs to - on a turned list not its place among the sliders (issue #1030).</summary>
+    /// <summary>The settings row the slider belongs to (<see cref="SettingsRows.All"/>), not its place among the sliders.</summary>
     public int Row { get; init; }
 }
 
-/// <summary>Tab <paramref name="Index"/> (0 map, 1 equipment) of a row of tabs starting at <paramref name="Left"/>, <paramref name="Top"/>.</summary>
+/// <summary>
+/// A tab of the shape <paramref name="Index"/> of <see cref="MenuLayout.TabShapes"/> (0 the one of the map, 1 the wide one
+/// of the equipment, 2 the one of the settings) in a row of tabs starting at <paramref name="Left"/>,
+/// <paramref name="Top"/>. The tabs of the settings all have shape 2, each with its own left edge (issue #1805).
+/// </summary>
 public readonly record struct MenuTab(int Index, bool Open, float Left, float Top);
 
 /// <summary>
@@ -71,38 +75,14 @@ public sealed record MenuPicture(
     IReadOnlyList<MenuRect> Rows)
 {
     /// <summary>
-    /// Which entry of the menu the first of <see cref="Rows"/> is: above 0 only on a list that has turned - the settings
-    /// (issue #1030).
-    /// </summary>
-    public int FirstRow { get; init; }
-
-    /// <summary>
-    /// Which entry of the menu each of <see cref="Rows"/> is, in their order - the settings, where a list turns above a
-    /// fixed "Back" (issue #1030). Empty: the i-th row is the i-th entry.
+    /// Which entry of the menu each of <see cref="Rows"/> is, in their order - the settings, which show one page of their
+    /// entries at a time (issue #1805). Empty: the i-th row is the i-th entry.
     /// </summary>
     public IReadOnlyList<int> RowEntries { get; init; } = [];
 
     /// <summary>The row of entry <paramref name="entry"/> of the menu; it has to be in view.</summary>
     public MenuRect RowOf(int entry) =>
         RowEntries.Count == 0 ? Rows[entry] : Rows.Zip(RowEntries).Single(pair => pair.Second == entry).First;
-
-    /// <summary>
-    /// What the pointer is tested against, by entry, for a menu of <paramref name="entries"/>: each entry has the row it
-    /// stands in, one that is not in view (issue #1030) an empty area, so the pointer never meets it.
-    /// </summary>
-    public IReadOnlyList<MenuRect> EntryAreas(int entries)
-    {
-        var areas = new MenuRect[entries];
-        for (var row = 0; row < Rows.Count; row++)
-        {
-            areas[RowEntries.Count == 0 ? row : RowEntries[row]] = Rows[row];
-        }
-
-        return areas;
-    }
-
-    /// <summary>The bar beside a list with more entries than are in view (issue #1030), or null.</summary>
-    public ItemScrollBar? ScrollBar { get; init; }
 
     /// <summary>The silver rules under headings (issue #1631): their ends, their middle line.</summary>
     public IReadOnlyList<MenuRect> Rules { get; init; } = [];
@@ -210,9 +190,12 @@ public sealed partial class MenuLayout
     /// <summary>Height of the cursor around an entry (art bible: 36 px).</summary>
     public const int CursorHeight = 36;
 
-    /// <summary>The two tabs as the design draws them (left, top, right, bottom); the parts table holds the same (tested).</summary>
+    /// <summary>
+    /// The tabs as the design draws them (left, top, right, bottom): map, equipment and the narrower one of the settings,
+    /// four of which fit in their window. All equally high; the parts table holds the same (tested).
+    /// </summary>
     public static readonly IReadOnlyList<MenuRect> TabShapes =
-        [MenuRect.FromEdges(40, 8, 160, 58), MenuRect.FromEdges(168, 8, 358, 58)];
+        [MenuRect.FromEdges(40, 16, 160, 58), MenuRect.FromEdges(168, 16, 358, 58), MenuRect.FromEdges(40, 16, 140, 58)];
 
     /// <summary>Left and right end of a slider's trough in the settings (the parts table holds the same, tested).</summary>
     public const float SliderLeft = 420f;
@@ -229,7 +212,13 @@ public sealed partial class MenuLayout
     private const int PauseRowPitch = 48;
     private const int RuleWidth = 180;
     private const int RuleThickness = 3;
-    private const int TabsAbovePanel = 54;
+    private const int TabsAbovePanel = 46;
+
+    // The middle of a tab's label below the tab's top: the middle of the field inside its frame, whose upper edge is a flat
+    // gable.
+    private const int TabLabelCentre = 22;
+    private const int SettingsTabShape = 2;
+    private const int SettingsTabGap = 8;
     private const int PagePanelWidth = 774;
     private const int PagePanelTop = 62;
     private const int PagePanelHeight = 390;
@@ -257,6 +246,9 @@ public sealed partial class MenuLayout
     /// <summary>The row of "Damage numbers" (issue #343): On or Off as text.</summary>
     public static int DamageNumbersRow => SettingsRows.IndexOf(SettingsRows.DamageNumbers);
 
+    /// <summary>The row of "Minimap" (issue #1805): On or Off as text.</summary>
+    public static int MinimapRow => SettingsRows.IndexOf(SettingsRows.Minimap);
+
     /// <summary>The row of "Rotating minimap" (issue #1463).</summary>
     public static int RotatingMinimapRow => SettingsRows.IndexOf(SettingsRows.RotatingMinimap);
 
@@ -266,26 +258,24 @@ public sealed partial class MenuLayout
     /// <summary>The row of the clip recorder (issue #1038): Off, On or No HUD as text (issue #1040).</summary>
     public static int ClipRecorderRow => SettingsRows.IndexOf(SettingsRows.ClipRecorder);
 
-    /// <summary>
-    /// Settings in view above the fixed "Back"; with more of them the list turns (issue #1030), as the items of the
-    /// inventory do.
-    /// </summary>
-    public const int SettingsRowsShown = 10;
-
     /// <summary>The distance between two rows of the settings.</summary>
-    public const int SettingsRowPitch = 33;
+    public const int SettingsRowPitch = 31;
 
-    // Eleven rows in view (ten settings and "Back") in the panel as approved with eight: a pitch of 33, so the rows and their cursor are lower than
-    // on the other screens (24 instead of CursorHeight) and keep 9 units of air (issues #1038, #1579, #343).
-    private const int SettingsRowHeight = 24;
+    // Under the tabs the rows of a page and "Back": lower than on the other screens (22 instead of CursorHeight), so that
+    // the nine of the fullest page fit (issue #1805).
+    private const int SettingsRowHeight = 22;
 
-    // "Settings" hangs free under the arch (issue #1631). The rows below moved down with it, a little further than the
-    // heading, so that the notice after F9 still finds room between the two or above (issue #1436). A heading below 23
-    // would reach into that notice's usual line in the wide windows.
+    // "Settings" hangs free under the arch (issue #1631). A heading below 23 would reach into the usual line of the notice
+    // after F9 in the wide windows.
     private const int SettingsHeadingTop = 23;
 
-    // The middle of the first row in view.
-    private const int SettingsFirstCentre = 94;
+    // The top of the tabs. Low enough under the heading that the notice after F9 still finds room between the two in the
+    // windows where it moves there (issue #1436).
+    private const int SettingsTabsTop = 88;
+
+    // The middle of the first row of a page, and that of "Back", which stands at one place on every page.
+    private const int SettingsFirstCentre = 152;
+    private const int SettingsBackCentre = 430;
 
     private readonly Func<string, int, int> _width;
     private readonly int _capHeight;
@@ -330,10 +320,14 @@ public sealed partial class MenuLayout
         canvas, Bounds(Settings(canvas, 0, new GameSettings()).Texts.First(text => text.Text == "Settings")));
 
     /// <summary>
-    /// Where the first row of the settings page ("Mouse sensitivity", with its cursor) lies in the window of
-    /// <paramref name="canvas"/>, in window pixels: the notice after F9 ends over it where it moves under the heading.
+    /// Where the row of tabs, the first thing under that heading, lies in the window of <paramref name="canvas"/>, in window
+    /// pixels: the notice after F9 ends over it where it moves under the heading.
     /// </summary>
-    public MenuRect SettingsFirstRow(MenuCanvas canvas) => InWindow(canvas, Settings(canvas, 0, new GameSettings()).Rows[0]);
+    public MenuRect SettingsFirstRow(MenuCanvas canvas)
+    {
+        var (first, last) = (SettingsTabTarget(canvas, 0), SettingsTabTarget(canvas, SettingsRows.Pages.Count - 1));
+        return InWindow(canvas, MenuRect.FromEdges(first.X, first.Y, last.Right, last.Bottom));
+    }
 
     private static MenuRect InWindow(MenuCanvas canvas, MenuRect rect) => new(
         canvas.Screen.X + (rect.X * canvas.Scale), canvas.ToWindowY(rect.Y),
@@ -394,112 +388,84 @@ public sealed partial class MenuLayout
     }
 
     /// <summary>
-    /// The settings: one row per entry of <see cref="SettingsRows.All"/> - sliders, switches, window or full screen - in a
-    /// wide panel under the heading, "Back" fixed below them, then the hint. <see cref="SettingsRowsShown"/> settings are in
-    /// view, with <paramref name="first"/> on top where <paramref name="selected"/> allows it (issue #1030): the selected row
-    /// is always in view. <see cref="MenuPicture.Rows"/> holds the rows in view and "Back",
-    /// <see cref="MenuPicture.RowEntries"/> says which entries they are.
+    /// The settings: the heading, under it one tab for each of <see cref="SettingsRows.Pages"/>, the open one golden, then
+    /// the rows of that page - sliders, switches, window or full screen -, "Back" and the hint (issue #1805). The panel,
+    /// the tabs, "Back" and the hint stand at the same place on every page, and every page is in view as a whole.
+    /// <paramref name="selected"/> is an entry of <see cref="SettingsRows.All"/>, <paramref name="page"/> the open page -
+    /// without one that of the selected entry. <see cref="MenuPicture.Rows"/> holds the rows of the page and "Back" in the
+    /// order the menu steps through them, <see cref="MenuPicture.RowEntries"/> which entries they are.
     /// </summary>
-    public MenuPicture Settings(MenuCanvas canvas, int selected, GameSettings settings, int first = 0)
+    public MenuPicture Settings(MenuCanvas canvas, int selected, GameSettings settings, int? page = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
+        var open = page ?? SettingsRows.PageOf(selected);
         var picture = new Builder(this);
         var dx = canvas.OffsetX;
         var dy = canvas.OffsetY;
         var panel = new MenuRect(200 + dx, 10 + dy, 454, 456);
         picture.Panels.Add(Arched(panel));
         picture.Centred("Settings", panel.CentreX, SettingsHeadingTop + dy, 3, MenuTextColor.Main);
-
-        first = SettingsFirstInView(first, selected);
-        int[] entries = [.. Enumerable.Range(first, Math.Min(SettingsListRows, SettingsRowsShown)), SettingsListRows];
-        for (var slot = 0; slot < entries.Length; slot++)
+        for (var i = 0; i < SettingsRows.Pages.Count; i++)
         {
-            var i = entries[slot];
-            var row = SettingsSlot(canvas, slot);
-            var centreY = (int)row.CentreY;
-            var isSelected = i == selected;
-            picture.Rows.Add(row);
-            if (isSelected)
+            AddTab(picture, SettingsTabShape, SettingsRows.Pages[i].Title, i == open,
+                SettingsTabsLeft(canvas) + (i * SettingsTabStep), SettingsTabsTop + dy);
+        }
+
+        var entries = SettingsRows.EntriesOf(open);
+        for (var i = 0; i < entries.Count; i++)
+        {
+            var back = i == entries.Count - 1;
+            var area = SettingsSlot(canvas, back ? SettingsBackCentre : SettingsFirstCentre + (i * SettingsRowPitch));
+            picture.Rows.Add(area);
+            if (entries[i] == selected)
             {
-                picture.Cursors.Add(new MenuCursor(row, Small: false));
+                picture.Cursors.Add(new MenuCursor(area, Small: false));
             }
 
-            AddSettingsRow(picture, i, row, centreY, dx, isSelected, settings);
+            AddSettingsRow(picture, entries[i], area, (int)area.CentreY, dx, entries[i] == selected, settings);
         }
 
-        picture.Centred("Left/Right: change    Esc: back", panel.CentreX, 446 + dy, 1, MenuTextColor.Quiet);
-        return picture.Build() with
-        {
-            FirstRow = first,
-            RowEntries = entries,
-            ScrollBar = ScrollBar(SettingsTrack(canvas), SettingsListRows, SettingsRowsShown, first),
-        };
+        picture.Centred("Left/Right: change    Q/E: page    Esc: back", panel.CentreX, 446 + dy, 1, MenuTextColor.Quiet);
+        return picture.Build() with { RowEntries = entries };
     }
 
-    // The settings that turn: every row but "Back", which comes last and stands fixed below them. Also its entry.
-    private static int SettingsListRows => SettingsRows.All.Count - 1;
+    // The tabs of the settings stand side by side, centred in the panel.
+    private static float SettingsTabStep => TabShapes[SettingsTabShape].Width + SettingsTabGap;
 
-    /// <summary>
-    /// The first row in view when <paramref name="first"/> is asked for and <paramref name="selected"/> is the selected
-    /// one: turned no further than needed to show it. "Back" is always in view and turns nothing.
-    /// </summary>
-    public static int SettingsFirstInView(int first, int selected) => InventoryItems.First(
-        selected < SettingsListRows ? Math.Clamp(first, selected - SettingsRowsShown + 1, selected) : first,
-        SettingsListRows, SettingsRowsShown);
+    private static float SettingsTabsLeft(MenuCanvas canvas) =>
+        427 + canvas.OffsetX - (((SettingsRows.Pages.Count * SettingsTabStep) - SettingsTabGap) / 2);
 
-    /// <summary>Where the wheel turns the settings: the rows in view and the room of the bar beside them, not "Back".</summary>
-    public static MenuRect SettingsList(MenuCanvas canvas)
+    /// <summary>Where the mouse can click the tab of settings page <paramref name="page"/>: its outline.</summary>
+    public static MenuRect SettingsTabTarget(MenuCanvas canvas, int page) => TabOutline(
+        SettingsTabShape, SettingsTabsLeft(canvas) + (page * SettingsTabStep),
+        SettingsTabsTop + canvas.OffsetY);
+
+    /// <summary>The settings page whose tab is under the canvas point <paramref name="point"/>, or null.</summary>
+    public static int? SettingsTabAt(MenuCanvas canvas, Vector2 point)
     {
-        var (top, bar) = (SettingsSlot(canvas, 0), SettingsTrack(canvas));
-        return MenuRect.FromEdges(top.X, top.Y, bar.Right, bar.Bottom);
-    }
-
-    /// <summary>
-    /// The first row in view and the selected row after a frame's mouse <paramref name="wheel"/> (negative: towards you,
-    /// further down) with the pointer at <paramref name="pointer"/>: it turns only over the list. The selection stays in
-    /// view - it goes to the row that has come under the pointer, else to the nearest row in view.
-    /// </summary>
-    public static (int First, int Selected) TurnSettings(MenuCanvas canvas, Vector2 pointer, float wheel, int first, int selected)
-    {
-        var steps = SettingsList(canvas).Contains(pointer) ? -Math.Sign(wheel) : 0;
-        var turned = InventoryItems.Scroll(first, steps, SettingsListRows, SettingsRowsShown);
-        if (turned == first)
+        for (var page = 0; page < SettingsRows.Pages.Count; page++)
         {
-            return (first, selected);
-        }
-
-        for (var slot = 0; slot < SettingsRowsShown; slot++)
-        {
-            if (SettingsSlot(canvas, slot).Contains(pointer))
+            if (SettingsTabTarget(canvas, page).Contains(point))
             {
-                return (turned, turned + slot);
+                return page;
             }
         }
 
-        var stays = selected >= SettingsListRows;   // "Back" does not turn out of view
-        return (turned, stays ? selected : Math.Clamp(selected, turned, turned + SettingsRowsShown - 1));
+        return null;
     }
 
-    // The row in place `slot` of the rows in view, counted from 0.
-    private static MenuRect SettingsSlot(MenuCanvas canvas, int slot)
-    {
-        var centreY = SettingsFirstCentre + (slot * SettingsRowPitch) + canvas.OffsetY;
-        return new MenuRect(214 + canvas.OffsetX, centreY - (SettingsRowHeight / 2), 426, SettingsRowHeight);
-    }
-
-    // The bar beside the rows in view, from the top of the first to the bottom of the last.
-    private static MenuRect SettingsTrack(MenuCanvas canvas)
-    {
-        var (first, last) = (SettingsSlot(canvas, 0), SettingsSlot(canvas, SettingsRowsShown - 1));
-        return new MenuRect(first.Right + ScrollBarGap, first.Y, ScrollBarWidth, last.Bottom - first.Y);
-    }
+    // A row of the settings with its middle on line `centre` of the design.
+    private static MenuRect SettingsSlot(MenuCanvas canvas, int centre) =>
+        new(214 + canvas.OffsetX, centre + canvas.OffsetY - (SettingsRowHeight / 2), 426, SettingsRowHeight);
 
     // What one row shows: "Back" in the middle; every other one its label at the left and, by its kind, its value.
+    // A row that does nothing just now (issue #1805) is quiet; under the cursor its label is gold as any selected one.
     private void AddSettingsRow(
         Builder picture, int index, MenuRect area, int centreY, int dx, bool selected, GameSettings settings)
     {
         var row = SettingsRows.All[index];
-        var color = selected ? MenuTextColor.Selected : MenuTextColor.Second;
+        var active = row.IsActive(settings);
+        var color = selected ? MenuTextColor.Selected : active ? MenuTextColor.Second : MenuTextColor.Quiet;
         if (row is BackRow)
         {
             picture.Centred(row.Label, area.CentreX, TopFor(centreY, 2), 2, color);
@@ -513,7 +479,7 @@ public sealed partial class MenuLayout
                 AddSliderRow(picture, index, dx, centreY, (slider.Fraction(settings), slider.Value(settings)));
                 break;
             case ChoiceRow choice:
-                AddValueRow(picture, dx, centreY, choice.Value(settings));
+                AddValueRow(picture, dx, centreY, choice.Value(settings), active ? MenuTextColor.Main : MenuTextColor.Quiet);
                 break;
             default:
                 AddDisplayRow(picture, dx, centreY, settings.FullScreen);
@@ -529,8 +495,8 @@ public sealed partial class MenuLayout
         picture.Text(row.Value, SettingsValueRight + dx - _width(row.Value, 2), TopFor(centreY, 2), 2, MenuTextColor.Main);
     }
 
-    private void AddValueRow(Builder picture, int dx, int centreY, string value) =>
-        picture.Text(value, SettingsValueRight + dx - _width(value, 2), TopFor(centreY, 2), 2, MenuTextColor.Main);
+    private void AddValueRow(Builder picture, int dx, int centreY, string value, MenuTextColor color) =>
+        picture.Text(value, SettingsValueRight + dx - _width(value, 2), TopFor(centreY, 2), 2, color);
 
     // Display: both choices side by side, the one in use gold in the small cursor.
     private void AddDisplayRow(Builder picture, int dx, int centreY, bool fullScreen)
@@ -568,17 +534,17 @@ public sealed partial class MenuLayout
     }
 
     /// <summary>
-    /// Where the mouse can click tab <paramref name="index"/> (0 map, 1 equipment): its outline as an open tab, at the same
-    /// place on both pages.
+    /// Where the mouse can click tab <paramref name="index"/> (0 map, 1 equipment): its outline, at the same place on both
+    /// pages.
     /// </summary>
     public static MenuRect TabTarget(MenuCanvas canvas, int index)
     {
         var panel = PagePanel(canvas);
-        return TabOutline(index, open: true, TabsLeft(panel), panel.Y - TabsAbovePanel);
+        return TabOutline(index, TabsLeft(panel), panel.Y - TabsAbovePanel);
     }
 
     // The row of the two tabs ends where the page panel ends (issue #1261): the HUD's top left group stays free.
-    private static float TabsLeft(MenuRect panel) => panel.Right - (TabShapes[^1].Right - TabShapes[0].X);
+    private static float TabsLeft(MenuRect panel) => panel.Right - (TabShapes[TabLabels.Count - 1].Right - TabShapes[0].X);
 
     /// <summary>The tab under the canvas point <paramref name="point"/> as the key of its click, or null.</summary>
     public static MenuKey? TabAt(MenuCanvas canvas, Vector2 point)
@@ -685,28 +651,32 @@ public sealed partial class MenuLayout
         picture.Centred(text, row.CentreX, TopFor(row.CentreY, 2), 2, selected ? MenuTextColor.Selected : MenuTextColor.Main);
     }
 
-    // Both tabs from left, top (the top of an open tab); the open page's tab lit, its label gold.
+    // Both tabs from left, top; the open page's tab lit, its label gold.
     private void Tabs(Builder picture, PlayerMenuPage page, float left, float top)
     {
         for (var i = 0; i < TabLabels.Count; i++)
         {
-            var open = (i == 0) == (page == PlayerMenuPage.Map);
-            picture.Tabs.Add(new MenuTab(i, open, left, top));
-            var outline = TabOutline(i, open, left, top);
-            var centreY = outline.Bottom - (open ? 20 : 15);
-            picture.Centred(TabLabels[i], outline.CentreX, TopFor(centreY, 2), 2, open ? MenuTextColor.Selected : MenuTextColor.Quiet);
+            AddTab(picture, i, TabLabels[i], (i == 0) == (page == PlayerMenuPage.Map), left, top);
         }
     }
 
+    // One tab of a row at left, top in the shape TabShapes[shape]: the open one lit, its label gold, in the middle of it.
+    private void AddTab(Builder picture, int shape, string label, bool open, float left, float top)
+    {
+        picture.Tabs.Add(new MenuTab(shape, open, left, top));
+        var outline = TabOutline(shape, left, top);
+        picture.Centred(label, outline.CentreX, TopFor(outline.Y + TabLabelCentre, 2), 2,
+            open ? MenuTextColor.Selected : MenuTextColor.Quiet);
+    }
+
     /// <summary>
-    /// The outline of tab <paramref name="index"/> in a row starting at <paramref name="left"/>, <paramref name="top"/>
-    /// (without the stud of the open one); a closed tab is 8 pixels lower, as in the design.
+    /// The outline of tab <paramref name="index"/> in a row starting at <paramref name="left"/>, <paramref name="top"/>,
+    /// the same whether it is open or not (issue #1805).
     /// </summary>
-    public static MenuRect TabOutline(int index, bool open, float left, float top)
+    public static MenuRect TabOutline(int index, float left, float top)
     {
         var shape = TabShapes[index];
-        var lower = open ? 0f : 8f;
-        return new MenuRect(shape.X - TabShapes[0].X + left, shape.Y - TabShapes[0].Y + top + lower, shape.Width, shape.Height - lower);
+        return new MenuRect(shape.X - TabShapes[0].X + left, shape.Y - TabShapes[0].Y + top, shape.Width, shape.Height);
     }
 
     // The top of capitals whose middle is at centreY, as in the design (whole pixels).

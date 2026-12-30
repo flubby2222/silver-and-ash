@@ -60,6 +60,24 @@ internal sealed class LowResolutionTarget : IDisposable
         Raylib.DrawTexturePro(_texture.Texture, source, destination, Vector2.Zero, 0f, Color.White);
     }
 
+    /// <summary>
+    /// Copies the picture's colours into <paramref name="other"/> (of the same size), on the graphics card. Call between
+    /// <see cref="BeginDrawing"/> and <see cref="EndDrawing"/>; drawing goes on into this picture (issue #1808).
+    /// </summary>
+    public void CopyTo(RenderTexture2D other)
+    {
+        const uint ReadFramebuffer = 0x8CA8;
+        const uint DrawFramebuffer = 0x8CA9;
+        const int ColourBuffer = 0x4000;
+
+        // Triangles collected before belong into the copy.
+        Rlgl.DrawRenderBatchActive();
+        Rlgl.BindFramebuffer(ReadFramebuffer, _texture.Id);
+        Rlgl.BindFramebuffer(DrawFramebuffer, other.Id);
+        Rlgl.BlitFramebuffer(0, 0, Width, Height, 0, 0, Width, Height, ColourBuffer);
+        Rlgl.EnableFramebuffer(_texture.Id);
+    }
+
     /// <summary>Saves the small picture as it is, in game resolution, as a PNG file (photo mode, issue #224).</summary>
     public void SaveAs(string path)
     {

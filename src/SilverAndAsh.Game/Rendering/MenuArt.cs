@@ -373,13 +373,14 @@ internal static class MenuArt
     {
         if (_atlas is not { } parts)
         {
-            var outline = MenuLayout.TabOutline(tab.Index, tab.Open, tab.Left, tab.Top);
+            var outline = MenuLayout.TabOutline(tab.Index, tab.Left, tab.Top);
             Raylib.DrawRectangleRec(ToRectangle(outline), PlainPanel with { A = PanelTint.A });
             Raylib.DrawRectangleLinesEx(ToRectangle(outline), 1f, tab.Open ? PlainGold : PlainEdge);
             return;
         }
 
-        DrawPiece(parts.Tab(tab.Index, tab.Open, tab.Left, tab.Top), PanelTint);
+        // Untinted like the panel of the settings, whose colours the tabs have (issue #1805).
+        DrawPiece(parts.Tab(tab.Index, tab.Open, tab.Left, tab.Top));
     }
 
     private static void DrawPieces(IReadOnlyList<MenuPiece> pieces, Color? tint = null)

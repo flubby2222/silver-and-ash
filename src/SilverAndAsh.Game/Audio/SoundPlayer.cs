@@ -2,6 +2,7 @@ using System.Globalization;
 using Raylib_cs;
 using SilverAndAsh.Core;
 using SilverAndAsh.Core.Audio;
+using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.Logging;
 using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Game.Audio.Mixer;
@@ -55,6 +56,10 @@ internal sealed class SoundPlayer : IDisposable
     private float _effects = 1f;
     private float _ambience = 1f;
 
+    // Muted with the key, and whether the window is in front; in the background everything is silent (issue #1807).
+    private bool _mutedByKey;
+    private bool _windowFocused = true;
+
     private SoundPlayer(
         bool deviceOpen, Dictionary<string, Sound> sounds, Dictionary<MusicTrack, MusicSource> music, MusicStream? musicStream,
         FileLog? log)
@@ -67,8 +72,11 @@ internal sealed class SoundPlayer : IDisposable
         _log = log;
     }
 
-    /// <summary>True while N has muted the game.</summary>
-    public bool IsMuted { get; private set; }
+    /// <summary>
+    /// True while nothing is to be heard: a player has muted the game with the key, or the window is in the background
+    /// (issue #1807). The key's mute stays when the window comes back.
+    /// </summary>
+    public bool IsMuted => FocusPause.Silent(_mutedByKey, _windowFocused);
 
     /// <summary>
     /// Opens the sound device and loads the short sounds and the music from <paramref name="directory"/> (not the old
@@ -462,9 +470,27 @@ internal sealed class SoundPlayer : IDisposable
     /// <summary>N: everything silent, or back to the master volume.</summary>
     public void ToggleMute()
     {
-        IsMuted = !IsMuted;
+        _mutedByKey = !_mutedByKey;
         ApplyMaster();
-        _log?.Info(IsMuted ? "Sound muted (N)." : "Sound on again (N).");
+        _log?.Info(_mutedByKey ? "Sound muted (N)." : "Sound on again (N).");
+    }
+
+    /// <summary>
+    /// Once per frame: whether the window is in front (issue #1807). In the background everything is silent; back in front
+    /// the volume of the settings counts again (a muted game stays muted).
+    /// </summary>
+    public void SetWindowFocus(bool focused)
+    {
+        if (focused == _windowFocused)
+        {
+            return;
+        }
+
+        _windowFocused = focused;
+        ApplyMaster();
+        _log?.Info(!focused ? "Sound silent: the window is in the background."
+            : _mutedByKey ? "The window is in front again; the sound stays muted (N)."
+            : "Sound back: the window is in front.");
     }
 
     /// <summary>

@@ -80,6 +80,8 @@ internal sealed class RunSession
         HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake);
         CounterZoom = new CounterZoom(Player.Id);
         Tremble = new EnemyTremble(GameWorld.Balance.Tremble);
+        TeleporterOpenings = new TeleporterOpenings();
+        TravelPane = new TravelPane(Player.Id);
         NewThrownKnifeView = () => new ThrownKnifeView(null);
         ThrownKnifeView = NewThrownKnifeView();
         DamageFeedback = new DamageFeedback();
@@ -161,6 +163,12 @@ internal sealed class RunSession
 
     /// <summary>The numbers and flashes of impacts that wait for the drawn figure (issue #1035).</summary>
     public HeldImpacts HeldImpacts { get; private set; }
+
+    /// <summary>How far the mirrors of each teleporter have opened in the picture (issue #1808).</summary>
+    public TeleporterOpenings TeleporterOpenings { get; private set; }
+
+    /// <summary>The mirror pane over the picture while this player travels (issue #1808).</summary>
+    public TravelPane TravelPane { get; private set; }
 
     /// <summary>The flash and jerk of the crypt wardens hit (issue #1398); picture only.</summary>
     public CryptWardenReactions WardenReactions { get; private set; }
@@ -341,6 +349,8 @@ internal sealed class RunSession
         HitShake = new HitShake(Player.Id, GameWorld.Balance.HitShake);
         CounterZoom = new CounterZoom(Player.Id);
         Tremble = new EnemyTremble(GameWorld.Balance.Tremble);
+        TeleporterOpenings = new TeleporterOpenings();
+        TravelPane = new TravelPane(Player.Id);
         DamageFeedback = new DamageFeedback();
         GroundQuake = new GroundQuake();
         CounterSparks = new CounterSparks();

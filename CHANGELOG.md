@@ -7,7 +7,9 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Übergänge am Teleporter (#1808):** Wer auf einen Teleporter tritt, sieht, wie sich der Gang im Spiegel von der Mitte her öffnet und beim Verlassen wieder schließt; die Flammen wachsen und fallen mit. Beim Reisen zieht eine Spiegelscheibe durchs Bild, dahinter erscheint das Ziel.
 - **Aufprall beim Zurückschleudern (#1035, vorläufig):** Wen die Keule oder ein Konter gegen Wand, Säule oder Tür schleudert, der nimmt 10 Schaden. Fliegt er in einen anderen Gegner, nehmen beide 10 Schaden, und der andere wird weggestoßen.
+- **Minimap abschaltbar (#1805, vorläufig):** Neuer Schalter „Minimap“ in den Einstellungen, ab Werk an. Ausgeschaltet ist die Ecke unten links ganz frei, etwa für eine Webcam.
 - **Armbrust-Skelett und Tod des Gruftwächters sind zu hören, das Skelett zeigt Treffer (#1559, #1686):** Das Skelett klingt beim Spannen, Schießen, bei Treffern, Schritten, auf der Flucht und im Tod; bricht es das Spannen ab, verstummt auch die Ansage. Ein Treffer wirft es je nach Richtung zurück, außer während es anlegt und spannt. Der Gruftwächter hat einen eigenen Todesklang.
 - **Neuer Boon „Impact“ (#1595, vorläufig):** Jede Wahl beim Levelaufstieg erhöht die Chance, dass ein Nahkampftreffer den Gegner taumeln lässt, um 3 Prozentpunkte.
 - **Kerzenflammen und Kerzenlicht (#1446):** Die Kerzenständer in den Räumen brennen: drei kleine, züngelnde Flammen werfen warmes Licht auf Boden und Wände im Umkreis von 3,2 m. Wände halten es auf.
@@ -16,6 +18,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ### Geändert
 - **Die Wendeltreppe steigt durch ein Loch im Gewölbe (#1813):** In Gorms Halle endet die Treppe nicht mehr an der geschlossenen Decke. Sie fährt nach dem Sieg in einen gemauerten Schacht, der anstelle des Schlusssteins sitzt, etwa 5 m näher am Eingang als bisher.
+- **Einstellungen auf drei Seiten (#1805, vorläufig):** Gameplay, Audio und Controls mit Reitern oben; Wechsel mit der Maus oder Q/E. Die Reiter der Einstellungen, der Karte und der Ausrüstung haben den gotischen Stil der Fenster statt der grauen Kästen mit Nieten, sind gleich hoch und tragen die Schrift in der Mitte. „Damage numbers“ und „Enemy health bars“ sind ab Werk an; wer sie schon gespeichert hat, behält seinen Wert.
 - **Der Ghul taumelt sichtbar (#1089):** Lässt ein aufgeladener Schlag oder ein Konter ihn taumeln, wird er herumgerissen, statt nur zu zucken. Trifft der Schlag ihn mitten im Angriff, läuft der Angriff wie bisher weiter, und man sieht kein Taumeln.
 - **Jäger überholt (#1447):** Der Jäger im Ausstellungsraum (`--showroom`) hat statt des hohen, nackten Halses eine Kieferlinie und eine Halsbinde, Falten in Jabot und Rüschen, ruhiger bemalte Kleidung, einen runden rechten Ellbogen, zwei neue Hände und in der rechten die Pistole des Spiels. Der Mantel geht nicht mehr durch die hängende Hand.
 - **Jagdaxt in den Farben der übrigen Waffen (#1742):** Grauer Stahl, silberne Schneide, braunes Holz und Leder, in der Hand, als Beute, auf der Karte und im HUD. Vorher war der Kopf bläulich.
@@ -26,6 +29,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ### Behoben
 - **Der mittlere Teleporter steht auf halbem Weg (#1809, vorläufig):** „Midway Hall“ liegt jetzt in einem Kampfraum auf dem kürzesten Weg vom Start zum Bosstor statt meist am Ende eines toten Arms. Derselbe Seed bringt sonst dieselben Räume, Gegner, Truhen und Brunnen; nur vereinzelt sehen die Wände in den zwei betroffenen Räumen anders aus.
+- **Kein Ton im Hintergrund (#1807):** Ist das Spiel nicht im Vordergrund, ist es stumm; beim Zurückkommen gilt wieder die eingestellte Lautstärke.
 - **Säulen sind kein sicherer Platz mehr (#1731):** Lehnst du an einer Säule oder der Wendeltreppe, gehen Ghule und Gruftwächter herum und treffen, statt endlos in den Stein zu schlagen. Wer erst beim Ausholen dahinter geht, bleibt geschützt.
 - **Jägerstiefel sind innen nicht mehr durchsichtig (#1783):** Von oben sieht man in den Schaft statt durch ihn hindurch.
 - **Feuerschalen in Gorms Halle (#1758, vorläufig):** Die vier Schalen an der Wand hängen etwas höher, du gehst jetzt aufrecht darunter durch. Vorher steckte nach einem Ausweichschritt der Kopf kurz in der Konsole, und du wurdest zur Seite geschoben, manchmal in eine Wand.

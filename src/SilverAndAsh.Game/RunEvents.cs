@@ -84,6 +84,7 @@ internal sealed class RunEvents
             session.DamageFeedback.OnEvent(gameEvent);
             session.GroundQuake.OnEvent(gameEvent);
             session.CounterZoom.OnEvent(gameEvent);
+            session.TravelPane.OnEvent(gameEvent, session.GameWorld.Ticks);
             session.CounterSparks.OnEvent(gameEvent, session.GameWorld);
             session.StartRoar(gameEvent);
             session.HealSigns.OnEvent(gameEvent);
