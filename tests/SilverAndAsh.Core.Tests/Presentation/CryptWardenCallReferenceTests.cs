@@ -79,13 +79,58 @@ public class CryptWardenCallReferenceTests
     {
         var film = new WardenFilm(swingTick, callTick, callWeight);
         var names = CryptWardenLook.Parts.Select(part => part.Name).ToList();
-        var frames = new Matrix4x4[names.Count];
-        CryptWardenSwing.Pose(film, WardenRecoilPlay.Pivots, frames);
+        var frames = Frames(film);
 
         for (var i = 0; i < Parts.Length; i++)
         {
             var actual = Vector3.Transform(Point, frames[names.IndexOf(Parts[i])]);
             Assert.True(Vector3.Distance(Reference[film][i], actual) < 0.0005f, $"{Parts[i]}: {actual} instead of {Reference[film][i]}.");
         }
+    }
+
+    [Fact]
+    public void Where_the_staff_slides_up_in_the_fist_to_clear_the_floor_the_lantern_goes_with_it()
+    {
+        var names = CryptWardenLook.Parts.Select(part => part.Name).ToList();
+        var (hand, pole, lantern) = (names.IndexOf("hand_r"), names.IndexOf("pole"), names.IndexOf("lantern"));
+        var guard = Frames(new WardenFilm(0f));
+        var slides = new List<float>();
+        for (var tick = 0f; tick <= CryptWardenSwing.CallEndTick; tick += 4f)
+        {
+            for (var weight = 0.1f; weight < 0.95f; weight += 0.1f)
+            {
+                var frames = Frames(new WardenFilm(0f, tick, weight));
+                Assert.True(Vector3.Distance(From(guard, pole, lantern), From(frames, pole, lantern)) < 0.0005f, $"The lantern comes off the staff at {tick}, {weight}.");
+                slides.Add(Vector3.Distance(From(guard, hand, pole), From(frames, hand, pole)));
+            }
+        }
+
+        Assert.True(slides.Max() > 0.002f, "The staff never slides - the test proves nothing.");
+    }
+
+    [Fact]
+    public void Without_pivots_or_with_the_wrong_number_of_parts_there_is_no_pose()
+    {
+        var pivots = WardenRecoilPlay.Pivots;
+        var film = new WardenFilm(0f, 60f, 1f);
+
+        Assert.Throws<ArgumentNullException>("pivots", () => CryptWardenSwing.Pose(film, null!, new Matrix4x4[pivots.Length]));
+        var few = Assert.Throws<ArgumentException>(() => CryptWardenSwing.Pose(film, [.. pivots.Skip(1)], new Matrix4x4[pivots.Length - 1]));
+        Assert.Contains($"{pivots.Length} parts", few.Message, StringComparison.Ordinal);
+        Assert.Throws<ArgumentException>(() => CryptWardenSwing.Pose(film, pivots, new Matrix4x4[pivots.Length + 1]));
+    }
+
+    private static Matrix4x4[] Frames(WardenFilm film)
+    {
+        var frames = new Matrix4x4[CryptWardenLook.Parts.Count];
+        CryptWardenSwing.Pose(film, WardenRecoilPlay.Pivots, frames);
+        return frames;
+    }
+
+    // Where the pivot of one part lies as another one sees it.
+    private static Vector3 From(Matrix4x4[] frames, int part, int other)
+    {
+        Assert.True(Matrix4x4.Invert(frames[part], out var back));
+        return Vector3.Transform(frames[other].Translation, back);
     }
 }
