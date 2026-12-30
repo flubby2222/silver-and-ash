@@ -1,0 +1,219 @@
+diff --git a/src/SilverAndAsh.Core/Photos/MotionScenes.cs b/src/SilverAndAsh.Core/Photos/MotionScenes.cs
+index af7b15c..9c4d116 100644
+--- a/src/SilverAndAsh.Core/Photos/MotionScenes.cs
++++ b/src/SilverAndAsh.Core/Photos/MotionScenes.cs
+@@ -222,12 +222,14 @@ public static class MotionScenes
+         .. CrossbowSkeletonScenes.Clips(),
+         .. CryptWardenDeathScenes.Clips(),
+         .. CryptWardenSummonScenes.Clips(),
++        new("chest-reveal-epic-clip", "The whole reveal of an Epic piece out of an open chest 2.4 m away: the flashing models, the three strikes, the piece rising (issue #1339).",
++            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Epic, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Epic) + 20 }, FrameEvery: 1),
+         new("chest-reveal-common-clip", "The whole reveal of a Common piece out of an open chest 2.4 m away: the flashing models, the one strike, the piece rising (issue #1339).",
+-            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Common, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Common) + 20 }),
++            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Common, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Common) + 20 }, FrameEvery: 1),
+         new("chest-reveal-vampiric-clip", "The whole reveal of a Vampiric piece out of an open chest 2.4 m away: the flashing models, the five strikes with their rays, the piece rising (issue #1339).",
+-            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Vampiric, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Vampiric) + 20 }),
++            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Vampiric, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Vampiric) + 20 }, FrameEvery: 1),
+         new("chest-first-find-clip", "The whole reveal of an Epic piece found for the first time, out of an open chest 2.4 m away: the black models flash, the black piece rises with cracks, bursts into splinters and shows in its colour (issue #1312).",
+-            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Epic, 0)) { FirstFind = true, Ticks = ChestReveal.TotalTicks(ItemTier.Epic) + 70 }),
++            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Epic, 0)) { FirstFind = true, Ticks = ChestReveal.TotalTicks(ItemTier.Epic) + 70 }, FrameEvery: 1),
+         new("chest-first-find-weapon-clip", "The whole reveal of a Rare weapon (the rifle) found for the first time: the black weapon rises with cracks on its surface, its shell bursts into nine fragments that fly away and fall, and it shows in its colour (issue #1312).",
+             studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Rare, 0, Equipment.Of(WeaponKind.Rifle))) { FirstFind = true, Ticks = ChestReveal.TotalTicks(ItemTier.Rare) + 70 }),
+         ThrowingKnivesScenes.Straight(),
+diff --git a/src/SilverAndAsh.Game/Rendering/ChestRevealView.cs b/src/SilverAndAsh.Game/Rendering/ChestRevealView.cs
+index 316c93f..d669367 100644
+--- a/src/SilverAndAsh.Game/Rendering/ChestRevealView.cs
++++ b/src/SilverAndAsh.Game/Rendering/ChestRevealView.cs
+@@ -61,20 +61,159 @@ internal static class ChestRevealView
+         var yaw = Matrix4x4.CreateRotationY(ChestPose.Yaw(chest.Plan.Front)) * Matrix4x4.CreateTranslation(chest.Position);
+         var colour = Colour(ChestReveal.StageColour(stage));
+ 
++        // The breath before a strike (issue #1801): how long, how far, how strong.
++        var last = stage + 1 == ChestReveal.StrikeCount(tier);
++        var left = stage < ChestReveal.StrikeCount(tier) ? ChestReveal.StrikeTick(stage + 1) - time : float.MaxValue;
++        var span = last ? 29 : 14 + (stage * 3);
++        var breath = Math.Clamp(1f - (left / span), 0f, 1f);
++        var release = Math.Clamp((left - span) / 5f, 0f, 1f);
++
+         shader.SetGlow(1f);
+-        DrawPlane(yaw, colour, tier, time);
+-        if (stage >= 1)
++        DrawPlane(yaw, Mix(colour, 0.65f * breath * breath), tier, time);
++        if (stage >= 1 && release > 0f)
+         {
+-            DrawRays(yaw, tier, stage, tick, time, colour);
++            DrawRays(yaw, tier, stage, tick, time, colour, release);
+             DrawParticles(yaw, stage, time, colour);
+         }
+ 
+         DrawSparks(yaw, tier, tick, time);
+         DrawFlash(pickups, drop, chest, tick, seconds, shader, models, discovery);
++        if (breath > 0f)
++        {
++            DrawBreath(yaw, colour, breath, last ? 5 : stage + 1, shader);
++        }
++
+         DrawRising(pickups, drop, chest, tick, alpha, seconds, shader, models, discovery, shards);
+         shader.SetGlow(0f);
+     }
+ 
++    // The breath before a strike (issue #1801): a soft cone of light grows out of the chest and is drawn back into it, two
++    // trails of light wind down around it and are swallowed on the strike. Light is added, with soft edges, and writes no depth.
++    private static void DrawBreath(Matrix4x4 yaw, Color colour, float t, int level, LevelShader shader)
++    {
++        using var seeThrough = shader.BeginSeeThrough();
++        KeepPictureAlpha.BeginAdding();
++
++        var grow = 1f - MathF.Pow(1f - Math.Clamp(t / 0.5f, 0f, 1f), 3f);
++        var drawn = MathF.Pow(Math.Clamp((t - 0.55f) / 0.45f, 0f, 1f), 2f);
++        var height = (0.49f + (0.064f * level)) * grow * (1f - (0.85f * drawn));
++        var foot = (0.085f + (0.008f * level)) * (1f - (0.55f * drawn));
++        var top = (0.25f + (0.05f * level)) * (0.55f + (0.45f * grow)) * (1f - (0.72f * drawn));
++        var shine = Math.Clamp(t / 0.18f, 0f, 1f) * (0.54f + (0.072f * level)) * (1f + (0.3f * drawn));
++
++        // The way across the cone, square to the eye. The chest is shallower than wide: seen from the side the cone is too.
++        var mouth = Vector3.Transform(new Vector3(0f, PlaneTop + 0.008f, 0.04f), yaw);
++        var view = shader.CameraPosition - mouth;
++        view.Y = 0f;
++        view = view.LengthSquared() > 1e-6f ? Vector3.Normalize(view) : Vector3.UnitZ;
++        var across = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, view));
++        var local = Vector3.TransformNormal(across, Matrix4x4.Transpose(yaw));
++        across /= MathF.Sqrt((local.X * local.X) + (local.Z * local.Z / (0.55f * 0.55f)));
++
++        DrawCone(mouth, across, foot, top, height, Mix(colour, 0.08f), shine, [0f, 1f, 0.46f, 0.52f, 0.46f, 1f, 0f]);
++        DrawCone(mouth, across, foot * 0.5f, top * 0.5f, height * 0.82f, Mix(colour, 0.5f), shine * 0.5f, [0f, 0.12f, 0.55f, 1f, 0.55f, 0.12f, 0f]);
++        for (var side = 0; side < 2; side++)
++        {
++            DrawTrail(yaw, colour, t, level, side * MathF.PI, shader.CameraPosition);
++        }
++    }
++
++    // One cone as the eye sees it: its two flanks catch the light and draw a clear outline, gone at the top.
++    private static void DrawCone(Vector3 mouth, Vector3 across, float foot, float top, float height, Color colour, float shine, ReadOnlySpan<float> thick)
++    {
++        Span<float> us = [-1.04f, -0.99f, -0.72f, 0f, 0.72f, 0.99f, 1.04f];
++        Span<float> vs = [0f, 0.3f, 0.55f, 0.8f, 1f];
++        Span<float> fade = [1f, 0.9f, 0.77f, 0.55f, 0f];
++        Rlgl.Begin(DrawMode.Quads);
++        for (var row = 0; row + 1 < vs.Length; row++)
++        {
++            for (var column = 0; column + 1 < us.Length; column++)
++            {
++                var near = thick[column];
++                var far = thick[column + 1];
++                Vector3 At(float u, float v) => mouth + (across * (u * (foot + ((top - foot) * v)))) + new Vector3(0f, height * v, 0f);
++                var a = (At(us[column], vs[row]), Glow(colour, shine * near * fade[row]));
++                var b = (At(us[column + 1], vs[row]), Glow(colour, shine * far * fade[row]));
++                var c = (At(us[column + 1], vs[row + 1]), Glow(colour, shine * far * fade[row + 1]));
++                var d = (At(us[column], vs[row + 1]), Glow(colour, shine * near * fade[row + 1]));
++                Quad(a, b, c, d);
++            }
++        }
++
++        Rlgl.End();
++    }
++
++    // One trail: a ribbon on a spiral that narrows downwards. It comes out at the top, runs ever faster into the chest and
++    // its tail has gone in exactly on the strike. Behind the cone it is dimmer, so the eye reads it as circling.
++    private static void DrawTrail(Matrix4x4 yaw, Color colour, float t, int level, float phase, Vector3 camera)
++    {
++        const int Steps = 30;
++        var tail = 0.36f + (0.055f * level);
++        var head = MathF.Pow(t, 1.35f) * (1f + tail);
++        var turns = 0.85f + (0.17f * level);
++        var tallness = 0.52f + (0.046f * level);
++        var wide = 0.03f + (0.0065f * level);
++        var reach = 0.28f + (0.036f * level);
++
++        (Vector3 At, float Front) Place(float along)
++        {
++            var angle = phase + (turns * MathF.Tau * MathF.Pow(along, 1.3f));
++            var radius = 0.06f + (reach * MathF.Pow(1f - along, 0.75f));
++            var at = new Vector3(radius * MathF.Cos(angle), PlaneTop + 0.015f + (tallness * MathF.Pow(1f - along, 1.15f)), 0.04f + (radius * 0.55f * MathF.Sin(angle)));
++            return (Vector3.Transform(at, yaw), 0.72f + (0.28f * MathF.Sin(angle)));
++        }
++
++        var from = Math.Max(0f, head - tail);
++        var to = Math.Min(1f, head);
++        if (to - from <= 0.001f)
++        {
++            return;
++        }
++
++        (Vector3 Left, Vector3 Right, Color Paint) Rib(float along)
++        {
++            var (at, front) = Place(along);
++            var direction = Place(Math.Min(1f, along + 0.01f)).At - Place(Math.Max(0f, along - 0.01f)).At;
++            var sideways = Vector3.Normalize(Vector3.Cross(direction, camera - at));
++            var fresh = Math.Clamp(1f - ((head - along) / tail), 0f, 1f);
++            // A trail that has just come out of nothing starts thin, not as a cut.
++            var born = Math.Clamp(along / 0.1f, 0f, 1f);
++            // Pointed at the head, thin at the tail.
++            var pointed = Math.Clamp((1f - fresh) * 7f, 0.15f, 1f);
++            var half = wide * 0.5f * pointed * (0.2f + (0.8f * fresh)) * (0.55f + (0.45f * front));
++            var paint = Glow(Mix(colour, 0.75f * fresh * fresh), MathF.Pow(fresh, 0.8f) * front * front * (0.35f + (0.65f * born)));
++            return (at - (sideways * half), at + (sideways * half), paint);
++        }
++
++        Rlgl.Begin(DrawMode.Quads);
++        var before = Rib(from);
++        for (var step = 1; step <= Steps; step++)
++        {
++            var next = Rib(from + ((to - from) * step / Steps));
++            Quad((before.Left, before.Paint), (before.Right, before.Paint), (next.Right, next.Paint), (next.Left, next.Paint));
++            before = next;
++        }
++
++        Rlgl.End();
++    }
++
++    private static Color Glow(Color colour, float amount) => new(colour.R, colour.G, colour.B, (byte)Math.Clamp(amount * 255f, 0f, 255f));
++
++    // Four corners with a colour each, both windings.
++    private static void Quad((Vector3 At, Color Paint) a, (Vector3 At, Color Paint) b, (Vector3 At, Color Paint) c, (Vector3 At, Color Paint) d)
++    {
++        Span<(Vector3 At, Color Paint)> corners = [a, b, c, d];
++        for (var pass = 0; pass < 2; pass++)
++        {
++            for (var index = 0; index < 4; index++)
++            {
++                var (at, paint) = corners[pass == 0 ? index : 3 - index];
++                Rlgl.Color4ub(paint.R, paint.G, paint.B, paint.A);
++                Rlgl.Vertex3f(at.X, at.Y, at.Z);
++            }
++        }
++    }
++
+     private static Color Colour(HudColor colour) => new(colour.R, colour.G, colour.B, (byte)255);
+ 
+     private static Color Mix(Color colour, float toWhite)
+@@ -93,9 +232,9 @@ internal static class ChestRevealView
+     }
+ 
+     // Rays: equal numbers left and right, mirrored; a Bayer 4x4 dither, a bright core and the tier colour at the edges.
+-    private static void DrawRays(Matrix4x4 yaw, ItemTier tier, int stage, int tick, float time, Color colour)
++    private static void DrawRays(Matrix4x4 yaw, ItemTier tier, int stage, int tick, float time, Color colour, float release)
+     {
+-        var amount = ChestReveal.RayAmount(tier, stage, tick);
++        var amount = ChestReveal.RayAmount(tier, stage, tick) * release;
+         if (amount <= 0f)
+         {
+             return;
+diff --git a/src/SilverAndAsh.Game/Rendering/KeepPictureAlpha.cs b/src/SilverAndAsh.Game/Rendering/KeepPictureAlpha.cs
+index d01e703..6962542 100644
+--- a/src/SilverAndAsh.Game/Rendering/KeepPictureAlpha.cs
++++ b/src/SilverAndAsh.Game/Rendering/KeepPictureAlpha.cs
+@@ -24,6 +24,13 @@ internal static class KeepPictureAlpha
+         Raylib.BeginBlendMode(BlendMode.CustomSeparate);
+     }
+ 
++    /// <summary>From now on: colour added by its alpha, like light (issue #1801), the picture's alpha kept.</summary>
++    public static void BeginAdding()
++    {
++        Rlgl.SetBlendFactorsSeparate(GlSrcAlpha, GlOne, GlZero, GlOne, GlFuncAdd, GlFuncAdd);
++        Raylib.BeginBlendMode(BlendMode.CustomSeparate);
++    }
++
+     /// <summary>Back to the default blending.</summary>
+     public static void End() => Raylib.EndBlendMode();
+ }
