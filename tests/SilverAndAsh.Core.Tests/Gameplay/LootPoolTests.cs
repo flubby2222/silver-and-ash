@@ -323,7 +323,7 @@ public class LootPoolTests
 
         foreach (var target in world.Targets.ToList())
         {
-            target.TakeDamage(10_000, []);
+            target.TakeDamage(1_000_000, []);
         }
 
         world.Tick(PlayerInput.None);

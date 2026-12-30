@@ -25,7 +25,7 @@ public class StairsBodyTests
     {
         var world = GormHallWorld(level, balance: balance ?? Tough, inHall: inHall);
         EnterGormHall(world);
-        world.Gorm!.TakeDamage(10_000, []);
+        world.Gorm!.TakeDamage(world.Gorm.Health, []);
         RunTicks(world, PlayerInput.None, RiseTicks);
         Assert.True(world.Stairs is { CanInteract: true }, "The stairs do not stand - the test would prove nothing.");
         return (world, world.Stairs!.Position);

@@ -215,7 +215,7 @@ public class PickupTests
         Assert.DoesNotContain(seen, e => e is PickupTaken);
     }
 
-    private static void Kill(ITarget target) => target.TakeDamage(10_000, []);
+    private static void Kill(ITarget target) => target.TakeDamage(1_000_000, []);
 
     private static List<Vector3> DropsAfterKillingEverything(int seed)
     {
