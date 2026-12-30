@@ -255,6 +255,104 @@ public class GhoulLeapPoseTests
             shown.Ghoul);
     }
 
+    // A leap announced from `distance`, `ticks` ticks old, out of the stride in which the one or the other arm is free.
+    private static GhoulLeap Leap(bool mirrored, float distance, int ticks)
+    {
+        var leap = new GhoulLeap(Leaping.GhoulLeap, 1);
+        while (leap.WouldBeMirrored != mirrored)
+        {
+            leap.Moves(1f);
+        }
+
+        leap.Announce(distance, 0f);
+        for (var tick = 0; tick < ticks; tick++)
+        {
+            leap.Step();
+        }
+
+        return leap;
+    }
+
+    private static void AssertPose(Func<int, float> expected, GhoulPosture posture) =>
+        Assert.All(posture.CopyValues().Select((value, place) => (value, place)), part => Assert.Equal(expected(part.place), part.value, 0.001f));
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(0.2f)]
+    [InlineData(0.5f)]
+    [InlineData(0.8f)]
+    [InlineData(1f)]
+    public void Every_part_is_where_the_design_has_it_for_that_distance(float far)
+    {
+        for (var tick = 0; tick < GhoulLeapTable.FromNear.Length; tick++)
+        {
+            var (near, middle, wide) = (GhoulLeapTable.FromNear[tick], GhoulLeapTable.Miss[tick], GhoulLeapTable.FromFar[tick]);
+            AssertPose(
+                place => far < 0.5f ? float.Lerp(near[place], middle[place], far * 2f) : float.Lerp(middle[place], wide[place], (far * 2f) - 1f),
+                GhoulLeapPose.Posture(Leap(false, float.Lerp(GhoulLeapMotion.Near, GhoulLeapMotion.Far, far), tick), default));
+        }
+    }
+
+    [Fact]
+    public void After_the_landing_what_is_left_of_the_leap_lies_on_top_of_the_crawl()
+    {
+        var motion = new GhoulMotion(0f, 0f, 0.4f, 1f);
+        var crawl = GhoulPosture.Of(motion).CopyValues();
+        for (var tick = GhoulLeapMotion.LandsAt; tick <= GhoulLeapMotion.EndsAt; tick++)
+        {
+            var leap = Leap(false, 5.5f, tick);
+            leap.Land();
+            AssertPose(place => GhoulLeapTable.Miss[tick][place] + (tick > GhoulLeapMotion.LandsAt ? crawl[place] : 0f), GhoulLeapPose.Posture(leap, motion));
+        }
+
+        var bows = Leap(false, 5.5f, GhoulLeapMotion.EndsAt - 5);
+        bows.TurnBack();
+        AssertPose(place => crawl[place], GhoulLeapPose.Posture(bows, motion));
+    }
+
+    // Seen in a mirror, but for the few centimetres by which the model itself is not alike on both sides.
+    [Theory]
+    [InlineData(20)]
+    [InlineData(56)]
+    [InlineData(-1)]
+    public void Out_of_the_other_stride_everything_is_mirrored(int tick)
+    {
+        var pivots = DyingGhoul.Of(strong: true).Pivots;
+        Vector3[] Hands(bool mirrored)
+        {
+            var leap = Leap(mirrored, 5.5f, Math.Max(0, tick));
+            var posture = tick < 0 ? GhoulLeapPose.Falling(leap) : GhoulLeapPose.Posture(leap, default);
+            var (turns, frames) = (new Matrix4x4[GhoulPose.Parts.Count], new Matrix4x4[GhoulPose.Parts.Count]);
+            posture.Turns(turns);
+            new Rig(GhoulPose.Parts, pivots).Pose(turns, posture.Figure(0f, 0f), frames);
+            return [.. Enumerable.Range(0, 4).Select(limb => Vector3.Transform(GhoulLimbs.Contact(limb), frames[GhoulLimbs.All[limb].Lower]))];
+        }
+
+        var (one, other) = (Hands(false), Hands(true));
+        Assert.All(Enumerable.Range(0, 4), limb =>
+        {
+            var twin = other[limb ^ 1];
+            Assert.True(Vector3.Distance(one[limb], twin with { X = -twin.X }) < 0.07f, $"{limb}: {one[limb]} and {twin}");
+        });
+        Assert.True(Vector3.Distance(one[0], other[1] with { X = -other[1].X }) * 2f < Vector3.Distance(one[0], other[0] with { X = one[0].X }), "Both sides are alike: nothing was tested.");
+    }
+
+    // Torn out of the air it is drawn in: trunk up, head back, arms and legs under it.
+    [Fact]
+    public void Falling_it_throws_its_trunk_up_and_draws_in_its_limbs()
+    {
+        var falling = GhoulLeapPose.Falling(Leap(false, 5.5f, 56)).CopyValues();
+        var flying = GhoulLeapPose.Posture(Leap(false, 5.5f, 56), default).CopyValues();
+        Assert.True(falling[0] > 0f && falling[2] < 0f && falling[13] > 0f, "The trunk is not up or the head not back.");
+        foreach (var (upper, lower) in new[] { (3, 4), (5, 6), (7, 8), (9, 10) })
+        {
+            Assert.True(falling[upper] * falling[lower] < 0f, "An arm or a leg is not bent.");
+            Assert.True(MathF.Abs(falling[upper] - flying[upper]) + MathF.Abs(falling[lower] - flying[lower]) > 5f, "It stays as in the flight.");
+        }
+
+        Assert.True(falling[15] < 0f && falling[18] < 0f, "It does not turn away.");
+    }
+
     [Theory]
     [InlineData(0f, true)]
     [InlineData(1f, false)]

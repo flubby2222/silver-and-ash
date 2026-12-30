@@ -113,4 +113,75 @@ public class GhoulLeapSoundTests
         Assert.InRange(
             seconds, GhoulLeapMotion.TakesOffAt * SimulationClock.SecondsPerTick, GhoulLeapMotion.StrikesAt * SimulationClock.SecondsPerTick);
     }
+
+    private static readonly SoundMix Full = new(0f, 1f);
+
+    // As the game asks it: first the events of a tick, then the sounds of those that began in it.
+    private static List<SoundCue> Announce(GhoulLeapSounds sounds, params int[] ghouls)
+    {
+        var cues = new List<SoundCue>();
+        Assert.All(ghouls, ghoul => Assert.True(sounds.Begins(new GhoulLeapAnnounced(ghoul), Full)));
+        sounds.Start(SoundPack.Default, files => files[0], cues);
+        return cues;
+    }
+
+    private static List<SoundCue> End(GhoulLeapSounds sounds, GameEvent gameEvent)
+    {
+        var cues = new List<SoundCue>();
+        sounds.End(gameEvent, cues);
+        return cues;
+    }
+
+    [Fact]
+    public void Each_ghoul_has_a_voice_and_ends_only_its_own()
+    {
+        var sounds = new GhoulLeapSounds();
+        Assert.False(sounds.Begins(new GhoulLeapBrokenOff(1), Full));
+        var began = Announce(sounds, 1, 2);
+        Assert.Equal([0, 1], began.Select(cue => cue.Voice));
+        Assert.Empty(Announce(sounds));   // each sounds once
+        var stop = Assert.Single(End(sounds, new GhoulLeapBrokenOff(2)));
+        Assert.Equal((1, true), (stop.Voice, stop.Stop));
+        Assert.Empty(End(sounds, new GhoulLeapBrokenOff(2)));
+        Assert.Equal(0, Assert.Single(End(sounds, new GhoulDied(1))).Voice);
+        Assert.Empty(sounds.Files);
+    }
+
+    [Fact]
+    public void With_every_voice_taken_the_oldest_makes_way_and_no_longer_ends_the_one_after_it()
+    {
+        var sounds = new GhoulLeapSounds();
+        var voices = SoundVoices.Of(SoundKind.GhoulLeapAnnounced);
+        Announce(sounds, [.. Enumerable.Range(1, voices)]);
+        Assert.Equal(0, Assert.Single(Announce(sounds, 99)).Voice);
+        Assert.Empty(End(sounds, new GhoulLeapBrokenOff(1)));
+        Assert.All(Enumerable.Range(2, voices - 1), ghoul => Assert.Single(End(sounds, new GhoulLeapBrokenOff(ghoul))));
+        Assert.Single(End(sounds, new GhoulLeapBrokenOff(99)));
+    }
+
+    [Fact]
+    public void Broken_off_in_the_tick_it_began_in_or_with_the_run_it_is_not_heard_at_all()
+    {
+        var sounds = new GhoulLeapSounds();
+        sounds.Begins(new GhoulLeapAnnounced(1), Full);
+        sounds.Begins(new GhoulLeapAnnounced(2), Full);
+        Assert.Empty(End(sounds, new GhoulLeapBrokenOff(1)));
+        Assert.Single(Announce(sounds));   // the other one
+
+        sounds.Begins(new GhoulLeapAnnounced(3), Full);
+        var ended = new List<SoundCue>();
+        sounds.EndAll(ended);
+        Assert.Single(ended);
+        Assert.Empty(Announce(sounds));
+    }
+
+    [Fact]
+    public void Without_its_file_it_stays_silent()
+    {
+        var sounds = new GhoulLeapSounds();
+        sounds.Begins(new GhoulLeapAnnounced(1), Full);
+        var cues = new List<SoundCue>();
+        sounds.Start(SoundPack.Old, files => files[0], cues);
+        Assert.Empty(cues);
+    }
 }
