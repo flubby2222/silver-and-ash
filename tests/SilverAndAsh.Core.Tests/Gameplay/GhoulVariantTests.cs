@@ -74,7 +74,7 @@ public class GhoulVariantTests
         return count;
     }
 
-    private static void Kill(ITarget target) => target.TakeDamage(10_000, []);
+    private static void Kill(ITarget target) => target.TakeDamage(1_000_000, []);
 
     // ---- How often ----------------------------------------------------------------------------------------------------
 

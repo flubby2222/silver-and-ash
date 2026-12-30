@@ -384,7 +384,7 @@ public class MapTravelTests
         Assert.Equal(MapTravelBlock.Hunted, shot.MapTravelBlockOf(shot.Player));
         AssertRefused(Shot, 1);
 
-        shot.Gorm!.TakeDamage(10_000, []);
+        shot.Gorm!.TakeDamage(shot.Gorm.Health, []);
 
         Assert.Equal(MapTravelBlock.None, shot.MapTravelBlockOf(shot.Player));
         AssertTravels(shot, 1);

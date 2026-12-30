@@ -32,12 +32,15 @@ TEX = 128
 RECTS = {"torso": (0, 64, 64, 128), "head": (64, 80, 128, 128), "jaw": (64, 64, 96, 80), "neck": (96, 64, 128, 80),
          "upper_arm": (0, 24, 32, 64), "forearm": (32, 24, 64, 64), "thigh": (64, 24, 96, 64), "shin": (96, 24, 128, 64),
          "hand": (0, 0, 24, 24), "finger": (24, 0, 40, 24), "foot": (40, 0, 72, 24), "rags": (72, 0, 100, 24),
-         "hair": (100, 0, 108, 12), "blade": (100, 12, 108, 24), "ear": (108, 0, 116, 24), "bone": (116, 0, 128, 24)}
+         "hair": (100, 0, 108, 12), "cheek": (100, 12, 108, 24), "ear": (108, 0, 116, 24), "bone": (116, 0, 128, 24)}
 UV = {k: tuple(c / TEX for c in r) for k, r in RECTS.items()}
 
 HAUT, STOFF, HAAR = "Haut/Knochen", "Stoff", "Haarbraun"
 HEAD_C = V(0, 0.81, 0.34)
 NECK = V(0, 0.68, 0.24)
+# Obere Enden der Wangen (vorn, je Seite) und des Rachens (Mitte) in Kopfmassen: (seitlich, Hoehe, vor)
+WANGE = {1: (.025, -.022, .024), -1: (-.028, -.016, .024)}
+RACHEN = (0, -.036, -.030)
 
 
 def palette():
@@ -287,8 +290,36 @@ class Bau:
              (-.104, -.06, [(0, -.002), (.038, .002), (.034, .054), (0, .076)]),
              (-.074, -.10, [(0, -.010), (.047, -.004), (.034, .048), (0, .069)])]
         us = [0, .2, .34, .5, .66, .8, 1]
-        loft(part, [spiegelring([(x * k, f) for x, f in half], put(h, tl)) for h, tl, half in R], "jaw", us=us, vs=[0, .45, 1], poles=(.002, -.010))
+        rand = loft(part, [spiegelring([(x * k, f) for x, f in half], put(h, tl)) for h, tl, half in R], "jaw", us=us, vs=[0, .45, 1], poles=(.002, False))
+        self.wangen(part, rand)
         self.parts.append(part)
+
+    def wangen(self, part, rand):
+        """Aufsteigender Ast mit Kaumuskel je Seite, Rachenwand und Mundboden (#1826). Der Kiefer dreht mitten im Schaedel; was ihn
+        haelt, steckt bei geschlossenem Maul im Schaedel (bis auf wenige Millimeter am Kieferwinkel) und faehrt beim Oeffnen
+        faecherfoermig heraus. Bis 58 Grad (Rueckstoss aus dem Kriechen) bleibt der obere Rand drin. Die Wangen enden links und
+        rechts verschieden weit aussen, weil der Kopf rollt, der Kiefer aber um die Querachse der Figur dreht. Der Kinnpol in
+        kiefer() muss bleiben: ghoul_deaths.bin rechnet mit seinen Ecken (GhoulDeathBody)."""
+        up, side, fwd = self.kopfachsen
+        ecke = lambda x, h, f: part.bm.verts.new(G(self.kopf(HEAD_C + side * x + up * h + fwd * f) - part.pivot))
+        hinten, rechts, zahn_r, _, zahn_l, links = rand
+        wange = {s: ecke(*WANGE[s]) for s in (1, -1)}
+        rachen = ecke(*RACHEN)
+        boden = ecke(0, -.086, .030)
+        # Wange aussen: eigenes Feld, u von hinten nach vorn, v vom Kieferrand zum Schaedel
+        u0, v0, u1, v1 = part.rects["cheek"]
+        i = .5 / TEX
+        feld = lambda u, v: (u0 + i + (u1 - u0 - 2 * i) * u, v0 + i + (v1 - v0 - 2 * i) * v)
+        for s, winkel, zahn in ((1, rechts, zahn_r), (-1, links, zahn_l)):
+            part._face((winkel, zahn, wange[s]), (feld(0, 0), feld(1, 0), feld(1, 1)))
+            part._face((winkel, wange[s], rachen), (feld(0, 0), feld(1, 1), feld(0, 1)))
+        # Mundhoehle: der dunkle Saum des Kieferfelds
+        x0, _, x1, y1 = part.rects["jaw"]
+        dunkel = [(x0 + (x1 - x0) * t, y1 - i) for t in (.35, .65, .5)]
+        for a, b, c in ((hinten, rechts, rachen), (hinten, rachen, links), (rachen, wange[1], boden), (wange[-1], rachen, boden),
+                        (wange[1], zahn_r, boden), (zahn_l, wange[-1], boden), (zahn_r, rand[3], boden), (rand[3], zahn_l, boden)):
+            part._face((a, b, c), dunkel)
+        psx.bmesh.ops.recalc_face_normals(part.bm, faces=list(part.bm.faces))
 
     def arm(self, s, reach):
         n = "px" if s > 0 else "nx"
@@ -714,8 +745,11 @@ def male(bau, objs, schattiert=True):
     wert[m] = (1.5 + 1.2 * np.cos(a * 14 + b * 3))[m]
     m, a, b = feld("ear")
     wert[m] = (4.6 - 1.6 * (b < .3) - 1.2 * linie(a - .5, .2))[m]
-    m, a, b = feld("blade")
-    wert[m] = (5.2 - 1.4 * (b < .3) - .8 * (a < .2))[m]
+    m, a, b = feld("cheek")                                               # gespannter Kaumuskel: Straenge zum Jochbein, unter dem Schaedelrand dunkler
+    strang = np.cos(2 * np.pi * (a * 2.4 + .30 * b))
+    v = 4.3 - 1.5 * (strang < -.25) + .7 * (strang > .75)
+    v = v - .6 * (b > .34) - .8 * (b > .46) - .8 * (b > .58) - 1.6 * (a > .86)
+    wert[m] = np.where(b < .20, 1.2 + .8 * (strang > .3), v)[m]          # Falte ueber dem Kieferrand; geschlossen verschwindet sie in der Wangenkante
     m, a, b = feld("bone")
     wert[m] = (3.6 + 3.2 * b + .7 * np.where((a * 4) % 1 < .5, 1, -1) - 1.6 * (b < .14))[m]
 

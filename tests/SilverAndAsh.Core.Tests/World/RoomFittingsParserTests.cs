@@ -174,10 +174,11 @@ public class RoomFittingsParserTests
     [Fact]
     public void The_hall_and_the_room_of_earth_bring_their_fittings_and_no_other_room_has_any()
     {
-        // The second one came with issue #1416 (secret/nook.fittings).
+        // The second one came with issue #1416 (secret/nook.fittings), the third with issue #1815 (the coffins of
+        // treasure/crypt.fittings).
         var templates = RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms"));
 
-        Assert.Equal(["boss/great-hall.txt", "secret/nook.txt"], templates.Where(template => template.Fittings is not null).Select(template => template.Name).Order());
+        Assert.Equal(["boss/great-hall.txt", "secret/nook.txt", "treasure/crypt.txt"], templates.Where(template => template.Fittings is not null).Select(template => template.Name).Order());
         Assert.True(templates.Single(template => template.Name == "boss/great-hall.txt").Fittings!.Groups.Count > 50);
     }
 

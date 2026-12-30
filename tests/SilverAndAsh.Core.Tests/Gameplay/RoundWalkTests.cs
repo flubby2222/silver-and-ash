@@ -377,7 +377,7 @@ public class RoundWalkTests
             var world = GormHallWorld(
                 With(walker, LevelParser.Parse(GormHallMap), (1, 3), [(3, 10)]), balance: BalanceFor(walker), inHall: cell => cell != (1, 3));
             EnterGormHall(world);
-            world.Gorm!.TakeDamage(10_000, []);
+            world.Gorm!.TakeDamage(world.Gorm.Health, []);
             for (var tick = 0; tick < 5 * Second; tick++)
             {
                 world.Player.PlaceAt(world.Level.CellCenter(1, 2));

@@ -1,0 +1,91 @@
+{
+ "combat/l-hall.txt": {
+  "title": "Kampf: l-hall",
+  "note": "Lager in der Nordwest-Ecke (Kisten, Fässer, Kürbisse, Kerze), Wachplatz im toten Südarm. Mitte und Türen frei.",
+  "labels": [
+   {
+    "text": "Lager",
+    "x": 3.2,
+    "z": 1.2
+   },
+   {
+    "text": "Wache",
+    "x": 2.6,
+    "z": 10.6
+   }
+  ]
+ },
+ "combat/niches.txt": {
+  "title": "Kampf: niches",
+  "note": "Urnen mit Kerze im Nordost-Winkel, Lager in der Südwest-Ecke. Der Rest des Raums bleibt leer.",
+  "labels": [
+   {
+    "text": "Urnen",
+    "x": 8.0,
+    "z": 4.2
+   },
+   {
+    "text": "Lager",
+    "x": 1.2,
+    "z": 9.0
+   }
+  ]
+ },
+ "combat/pillars.txt": {
+  "title": "Kampf: pillars",
+  "note": "Lager hinter dem Nordost-Block, Urnen mit Kerze in der Südwest-Ecke. Zwischen den Blöcken nichts.",
+  "labels": [
+   {
+    "text": "Lager",
+    "x": 10.2,
+    "z": 4.2
+   },
+   {
+    "text": "Urnen",
+    "x": 2.2,
+    "z": 8.6
+   }
+  ]
+ },
+ "combat/t-crossing.txt": {
+  "title": "Kampf: t-crossing",
+  "note": "Urnenwand gegenüber dem Südtor (Kerze, Urne, Urne, Kerze). Neben dem Tor links Lager, rechts Wachplatz.",
+  "labels": [
+   {
+    "text": "Urnenwand",
+    "x": 6.2,
+    "z": 2.2
+   },
+   {
+    "text": "Lager",
+    "x": 6.2,
+    "z": 8.2
+   },
+   {
+    "text": "Wache",
+    "x": 8.0,
+    "z": 7.4
+   }
+  ]
+ },
+ "secret/shrine.txt": {
+  "title": "Geheim: shrine",
+  "note": "Eine Kerze an der Wand hinter der Truhe. Vorher ganz leer.",
+  "labels": []
+ },
+ "treasure/alcoves.txt": {
+  "title": "Schatz: alcoves",
+  "note": "Lager im Westgang, Urnen im Ostgang, je eine Kerze. Die Mitte bleibt frei für den Teleporter.",
+  "labels": []
+ },
+ "treasure/crypt.txt": {
+  "title": "Schatz: crypt",
+  "note": "Vier Särge in einer Reihe an der Ostwand, je eine Kerze an beiden Enden. Kisten und Fass in der Südwest-Ecke.",
+  "labels": []
+ },
+ "treasure/vault.txt": {
+  "title": "Schatz: vault",
+  "note": "Nur Fass und Urne, je eine Ecke. Klein und Platz für den Teleporter, deshalb kaum geändert.",
+  "labels": []
+ }
+}

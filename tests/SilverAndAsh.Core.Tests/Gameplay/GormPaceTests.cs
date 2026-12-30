@@ -46,7 +46,7 @@ public class GormPaceTests
         EnterGormHall(world);
         world.Tick(PlayerInput.None);
 
-        world.Gorm!.TakeDamage(10_000, []);
+        world.Gorm!.TakeDamage(world.Gorm.Health, []);
         world.Tick(PlayerInput.None);
 
         Assert.False(world.IsBossFightOn);
