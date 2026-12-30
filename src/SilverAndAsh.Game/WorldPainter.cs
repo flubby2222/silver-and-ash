@@ -30,6 +30,7 @@ internal sealed class WorldPainter : IDisposable
     private readonly StairsView stairsView;
     private readonly WellOfSiriusView wellView;
     private readonly TeleporterView teleporterView;
+    private readonly TravelPaneView? travelPaneView;
     private readonly ICrossbowSkeletonView crossbowSkeletonView;
     private readonly ICryptWardenView cryptWardenView;
     private readonly IHunterView hunterView;
@@ -67,6 +68,7 @@ internal sealed class WorldPainter : IDisposable
         this.stairsView = assets.Stairs;
         this.wellView = assets.Well;
         this.teleporterView = assets.Teleporters;
+        this.travelPaneView = assets.TravelPane;
         this.crossbowSkeletonView = assets.CrossbowSkeleton;
         this.cryptWardenView = assets.CryptWarden;
         this.hunterView = assets.Hunter;
@@ -188,7 +190,7 @@ internal sealed class WorldPainter : IDisposable
         chestView.Draw(session.GameWorld.Chests, session.Seconds);
         stairsView.Draw(session.GameWorld.Stairs, session.Seconds, viewCone, session.GameWorld.Surfaces, levelTextures);
         wellView.Draw(session.GameWorld.Well, session.Seconds, viewCone);
-        teleporterView.Draw(session.GameWorld, viewCone, levelShader, eye);
+        teleporterView.Draw(session.GameWorld, session.TeleporterOpenings, viewCone, levelShader, eye);
         crossbowSkeletonView.Draw(session.GameWorld.Showroom?.CrossbowSkeletons ?? [], viewCone);
         session.Skeletons.Draw(crossbowSkeletonView, session.GameWorld, session.HealSigns, session.Tremble, viewCone, alpha);
         cryptWardenView.Draw(session.GameWorld.Showroom?.CryptWardens ?? [], viewCone);
@@ -269,6 +271,9 @@ internal sealed class WorldPainter : IDisposable
         CounterSparksView.Draw(session.CounterSparks, levelShader, camera.Position, camera.Target - camera.Position);
         session.WeaponView.DrawSmoke(levelShader, camera.Position, camera.Target - camera.Position);
 
+        // Over the whole world, under the hands: the mirror pane of a travel (issue #1808).
+        var travelling = DrawTravelPane(camera);
+
         // Last: the weapons in the hands, in front of everything else - not in the test display, where they would
         // hide the figure (issue #433).
         if (!session.ShotBodiesShown && !session.OnlyTheWorldShown)
@@ -288,6 +293,48 @@ internal sealed class WorldPainter : IDisposable
 
         Raylib.EndMode3D();
 
+        // Not while the pane passes: the enemies of the destination are not to be seen yet, or only in part.
+        if (!travelling)
+        {
+            DrawOverHeads(camera, statuses);
+        }
+
+        // The edge effects in the small picture, so they get its big pixels (issue #370); not over the end screen.
+        if (session.EndSummary is null)
+        {
+            screenEffectsView.Draw(session.ScreenEffects, picture.Width, picture.Height);
+        }
+
+        picture.EndDrawing();
+    }
+
+    // As long as a travel is possible, keeps the picture one starts from, and draws the pane of a travel (TravelPaneView).
+    // True while the pane passes. Between BeginFigures and EndFigures, which it leaves and takes up again for the 2D pane.
+    private bool DrawTravelPane(Camera3D camera)
+    {
+        if (travelPaneView is null || !session.GameWorld.Teleporters.Any(teleporter => teleporter.IsUnlocked))
+        {
+            return false;
+        }
+
+        // Under the pane as well: a second travel leaves from the place reached by the first.
+        travelPaneView.Keep(picture, session.TravelPane.Start);
+        if (session.TravelPane.AgeAt(session.GameWorld.Ticks) is not { } age)
+        {
+            return false;
+        }
+
+        levelShader.EndFigures();
+        Raylib.EndMode3D();
+        var drawn = travelPaneView.Draw(age, picture);
+        Raylib.BeginMode3D(camera);
+        levelShader.BeginFigures();
+        return drawn;
+    }
+
+    // What stands over the heads of the enemies, over the finished 3D picture.
+    private void DrawOverHeads(Camera3D camera, IReadOnlyList<EnemyStatusReadout> statuses)
+    {
         // The health bars over the enemies' heads (issues #1279, #1315), the timers above them.
         var lifeBars = TrembleOverlays.Shift(
             EnemyLifeBarLayout.Of(
@@ -307,13 +354,5 @@ internal sealed class WorldPainter : IDisposable
                 session.DamageNumbers.Visible(session.GameWorld, camera.Position, Vector3.Normalize(camera.Target - camera.Position)), camera, picture.Width, picture.Height,
                 session.EnemyHealthBars);
         }
-
-        // The edge effects in the small picture, so they get its big pixels (issue #370); not over the end screen.
-        if (session.EndSummary is null)
-        {
-            screenEffectsView.Draw(session.ScreenEffects, picture.Width, picture.Height);
-        }
-
-        picture.EndDrawing();
     }
 }
