@@ -148,7 +148,28 @@ public class WellPlacementTests
                 WellPlacement.Candidates(crowded), cell => Math.Max(Math.Abs(cell.X - added.X), Math.Abs(cell.Z - added.Z)) < 2);
         }
 
-        // Not empty: in some levels the midway teleporter stands in the room of the well.
+        // Since issue #1809 the midway teleporter stands in a combat room on the way, where no well ever is: it meets the well
+        // only when no such room has a place. So it is sent into the room of the well by filling every other one.
+        foreach (var level in Levels.Value.Where(level => level.Well is not null))
+        {
+            var well = level.Well!;
+            var forced = level with
+            {
+                Rooms = level.Rooms.Select(room => room.Index == well.Room ? room : room with { ChestSlots = room.FloorCells }).ToList(),
+                Teleporters = level.Teleporters!.Where(teleporter => teleporter.Site != TeleporterSite.Midway).ToList(),
+            };
+
+            var midway = TeleporterPlacement.PlaceMidway(forced).Teleporters!.SingleOrDefault(plan => plan.Site == TeleporterSite.Midway);
+            if (midway is not null)
+            {
+                sharingARoom++;
+                Assert.True(
+                    Math.Max(Math.Abs(midway.X - well.X), Math.Abs(midway.Z - well.Z)) >= 2,
+                    $"Seed {level.Seed}: well at ({well.X}, {well.Z}), midway teleporter at ({midway.X}, {midway.Z}).");
+            }
+        }
+
+        // Not empty: in enough levels the teleporter can stand in the room of the well at all.
         Assert.True(sharingARoom >= 10, $"Only {sharingARoom} levels have well and teleporter in one room.");
     }
 
