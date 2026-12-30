@@ -68,7 +68,8 @@ public readonly record struct FallingStone(Vector3 At, float Progress);
 /// floor. When he dies, his body stays where it fell. His hook aims ahead of a running player and locks shortly before
 /// the throw - stop or dodge then; after a long chase without an attack he stops and throws anyway, warned by the
 /// swinging hook (issue #437). In phase 2 he also charges at a player who keeps their distance (issue #1231, see
-/// Gorm.Charge.cs) - the first time right after his roar.
+/// Gorm.Charge.cs) - the first time right after his roar. Once every column of his hall has broken, stones keep falling
+/// until he dies (issue #1804, see Gorm.Rockfall.cs).
 /// </summary>
 public sealed partial class Gorm : IEnemy
 {
@@ -134,10 +135,12 @@ public sealed partial class Gorm : IEnemy
     /// Stones fall only on the cells of <paramref name="arena"/> (his boss room) - without one, on any open cell.
     /// <paramref name="random"/> is the world's random generator (online co-op rule 3): where his stones fall and which
     /// of his attacks he picks. It must be given (issue #484): Gorm never makes up chance of his own.
+    /// <paramref name="rockfallRandom"/> is the world's generator for the rockfall (issue #1804); a Gorm on his own
+    /// takes <paramref name="random"/> for it.
     /// </summary>
     public Gorm(
         int id, Vector3 position, Random random, Vector3? facing = null, Balance? balance = null,
-        IReadOnlySet<(int X, int Z)>? arena = null)
+        IReadOnlySet<(int X, int Z)>? arena = null, Random? rockfallRandom = null)
     {
         ArgumentNullException.ThrowIfNull(random);
         Id = id;
@@ -155,6 +158,8 @@ public sealed partial class Gorm : IEnemy
         _chaseThrowTicks = SimulationClock.SecondsToTicks(_gorm.ChaseThrowTime);
         _chaseWarnTicks = Math.Min(_chaseThrowTicks, SimulationClock.SecondsToTicks(_gorm.ChaseWarnTime));
         _random = random;
+        _rockfallRandom = rockfallRandom ?? random;
+        _rockfallTicks = SimulationClock.SecondsToTicks(_gorm.RockfallInterval);
         _arena = arena;
         Health = _gorm.MaxHealth;
     }
@@ -452,6 +457,9 @@ public sealed partial class Gorm : IEnemy
 
                 break;
         }
+
+        // After what he did, so the stones come in the very tick his blow broke the last column.
+        RunRockfall(level, players, events);
     }
 
     /// <summary>
@@ -576,16 +584,17 @@ public sealed partial class Gorm : IEnemy
         }
     }
 
-    // Phase 2: the hammer blow shakes stones loose, each at a random spot of open floor in his room near the player.
-    private void LoosenStones(Level level, Player target, ICollection<GameEvent> events)
+    // `count` stones come loose (the hammer blow of phase 2, or the rockfall of issue #1804), each at a random spot of
+    // open floor in his room near the player, drawn from `random`.
+    private void LoosenStones(Level level, Player target, int count, Random random, ICollection<GameEvent> events)
     {
         const int Tries = 30;
-        for (var stone = 0; stone < _gorm.StoneCount; stone++)
+        for (var stone = 0; stone < count; stone++)
         {
             for (var attempt = 0; attempt < Tries; attempt++)
             {
-                var angle = _random.NextSingle() * 2f * MathF.PI;
-                var distance = _gorm.StoneSpread * MathF.Sqrt(_random.NextSingle());
+                var angle = random.NextSingle() * 2f * MathF.PI;
+                var distance = _gorm.StoneSpread * MathF.Sqrt(random.NextSingle());
                 var x = target.Position.X + (MathF.Cos(angle) * distance);
                 var z = target.Position.Z + (MathF.Sin(angle) * distance);
                 // Outside the level counts as wall (see Level's indexer).
@@ -749,7 +758,7 @@ public sealed partial class Gorm : IEnemy
                 events.Add(new GormSlammed(Id) { Place = Position });
                 if (IsInPhase2 && target is not null)
                 {
-                    LoosenStones(level, target, events);
+                    LoosenStones(level, target, _gorm.StoneCount, _random, events);
                 }
 
                 break;

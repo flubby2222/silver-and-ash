@@ -77,7 +77,8 @@ internal static class WorldBuilder
     /// <summary>
     /// The dummies, ghouls, bats and Gorm of <paramref name="level"/> at their start cells. Bats and Gorm draw from
     /// <paramref name="random"/> (the world's generator); which ghouls are the stronger variant rolls with a generator of
-    /// its own from <paramref name="seed"/> (issue #336), so no other roll moves.
+    /// its own from <paramref name="seed"/> (issue #336), so no other roll moves - and so does Gorm's rockfall
+    /// (issue #1804).
     /// </summary>
     internal static Cast Figures(Level level, int seed, Balance balance, IReadOnlyList<PlacedRoom> rooms, Random random)
     {
@@ -113,7 +114,8 @@ internal static class WorldBuilder
         var gorm = level.BossPositions
             .Select(position => new Gorm(
                 dummies.Count + ghouls.Count + bats.Count + wardens.Count, position, random, GameWorld.FacingTowards(position, level.PlayerStartPosition), balance,
-                rooms.FirstOrDefault(room => room.Kind == RoomKind.Boss)?.FloorCells.ToHashSet()))
+                rooms.FirstOrDefault(room => room.Kind == RoomKind.Boss)?.FloorCells.ToHashSet(),
+                SeedStreams.Start(SeedStream.Rockfall, seed)))
             .FirstOrDefault();
 
         // Crossbow skeletons (issue #334) come last, so no other figure's number moves (no random numbers of their own).

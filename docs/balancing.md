@@ -128,6 +128,20 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Zwischenschritt – 30.12.2026 (#1804, Gorm: Steinschlag nach der letzten Säule, vorläufig)
+
+**Anlass:** Issue #1804 aus dem Spieltest: Sind alle Säulen seiner Halle zerstört, fallen bis zum Ende des Kampfes Steine.
+
+| Wert | vorher | neu | Bedeutung |
+|---|---|---|---|
+| `gorm.rockfallInterval` | – | 2 | Sekunden zwischen zwei Fällen, ab dem Bruch der letzten Säule (0 = nie) |
+| `gorm.rockfallStones` | – | 2 | Steine je Fall nahe einem Spieler; Warnung, Radius, Schaden und Streuung wie `stoneWarning`, `stoneRadius`, `stoneDamage`, `stoneSpread` |
+
+**Gemessen** mit dem Kampf-Bot in der Halle (`fight --room boss/great-hall --seeds 1..20 --reaction 0,0.25,0.6`, Klinge/Pistole/beide und Axt/Armbrust/beide):
+- **Wie oft:** Alle sechs Säulen brechen nur in einer von 18 Zeilen (Pistole, Reaktion 0,6: 9/20 Läufe, nach 104 s). Alle anderen Zeilen sind vorher und nachher gleich.
+- **Wirkung**, wenn die Säulen von Anfang an fehlen (Messhaken, nicht im Spiel): etwa dreimal so viele angesagte Steine, davon trifft höchstens einer je Zeile den Bot; Kampfzeit und Siege fast gleich. Ausnahme Pistole, Reaktion 0,6: Siege 20/20 → 14/20, weil der Bot beim Ausweichen öfter in den Haken läuft (1 → 33 Treffer).
+- **Platz zum Ausweichen:** höchstens 8 Kreise zugleich (6 vom Hammer, 2 vom Steinschlag). Gemessen über 8500 Ansagen je Standort lag die nächste freie Stelle höchstens 1,35 m (Mitte), 1,50 m (Wand) und 2,20 m (Ecke) entfernt; in der Warnzeit läuft ein Spieler 8,4 m.
+
 ### Zwischenschritt – 30.12.2026 (#1803, Gorm: dreifaches Leben, vorläufig)
 
 **Anlass:** Issue #1803 aus dem Spieltest: Gorm soll dreimal so viel Leben haben.

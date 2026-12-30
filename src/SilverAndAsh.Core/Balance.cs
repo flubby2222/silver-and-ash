@@ -1912,6 +1912,15 @@ public sealed record GormBalance
     /// <summary>... with this damage.</summary>
     public int StoneDamage { get; init; } = 25;
 
+    /// <summary>
+    /// Issue #1804: once every column of his hall has broken, stones come loose this often (seconds; 0 = never) until he
+    /// dies - with the warning, radius and damage of the stones above ...
+    /// </summary>
+    public float RockfallInterval { get; init; } = 2f;
+
+    /// <summary>... this many each time, near one player.</summary>
+    public int RockfallStones { get; init; } = 2;
+
     /// <summary>Phase 2 (issue #1231): seconds of warning before his charge - not shortened in phase 2 ...</summary>
     public float ChargeWindUp { get; init; } = 0.8f;
 

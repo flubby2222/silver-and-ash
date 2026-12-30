@@ -2,7 +2,7 @@
 
 Gorm, der Gekettete, ist der Boss von Ebene 0 ([ADR 0007](../entscheidungen/0007-boss-gorm-luft-dash.md)). Die Seite beschreibt seinen Kampf, wie er heute im Code abläuft. Werte stehen mit Schlüssel unter `balance:gorm` in [assets/balance.json](../../assets/balance.json), ohne Zahl.
 
-Gelesen wurden [Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs), [Gorm.Charge.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.Charge.cs) und [Gorm.CrashWave.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.CrashWave.cs). Stand der Prüfung 2026-12-14 (Grundkampf), 2026-12-24 (Phase 2, Sturmangriff, Trefferzonen), 2026-12-25 (Unverwundbarkeit beim Brüllen).
+Gelesen wurden [Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs), [Gorm.Charge.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.Charge.cs) und [Gorm.CrashWave.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.CrashWave.cs). Stand der Prüfung 2026-12-14 (Grundkampf), 2026-12-24 (Phase 2, Sturmangriff, Trefferzonen), 2026-12-25 (Unverwundbarkeit beim Brüllen), 2026-12-30 (Steinschlag nach der letzten Säule).
 
 ## Seine Halle (ist so, Issue #1585)
 
@@ -43,6 +43,10 @@ Seine Antwort auf Abstand. Er kommt, wenn seit dem letzten Lauf `balance:gorm.ch
 - **Ende ohne Treffer:** nach `balance:gorm.chargeRunLength`.
 
 Danach steht er in jedem Fall `balance:gorm.chargeRecoverTime` lang still (in Phase 2 nicht verkürzt).
+
+### Steinschlag nach der letzten Säule
+
+Ist die letzte Säule seiner Halle zerbrochen, fallen bis zu seinem Tod dauerhaft Steine (Issue #1804, vorläufig): sofort im selben Tick und dann alle `balance:gorm.rockfallInterval` Sekunden `balance:gorm.rockfallStones` Stück nahe einem lebenden Spieler – in beiden Phasen, egal was er gerade tut, auch während er brüllt ([Gorm.Rockfall.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.Rockfall.cs)). Streuung, Einschlagzone, Warnzeit, Radius, Schaden und Klang sind die der Steine aus Phase 2; in Phase 2 kommen die Steine des Hammerschlags dazu. Bei mehreren Spielern wird je Fall einer ausgelost, aus einem eigenen Zufallsstrom. Stirbt er, verschwinden auch die Steine, die noch fallen. Säulen außerhalb seiner Halle zählen nicht; in einer Halle, die nie Säulen hatte, fällt nichts.
 
 ### Trefferzonen und Schaden an Gorm
 
