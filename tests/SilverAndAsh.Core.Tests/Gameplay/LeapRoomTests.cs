@@ -50,6 +50,21 @@ public class LeapRoomTests
         Assert.False(Past(Wide - Little));
     }
 
+    [Fact]
+    public void Past_a_ceiling_too_low_for_its_body_it_needs_as_much()
+    {
+        bool Past(float gap, float above)
+        {
+            var level = Hall(others: (Middle - 1, Middle, new Cell(false, FloorAt, FloorAt + Body.Height + above)));
+            var x = (Middle * Level.CellSize) + gap;
+            return IsFree(level, new Vector3(x, FloorAt, Centre.Z + 5f), new Vector3(x, FloorAt, Centre.Z - 5f));
+        }
+
+        Assert.True(Past(Wide + Little, -0.1f));
+        Assert.False(Past(Wide - Little, -0.1f));
+        Assert.True(Past(Wide - Little, Rise + 0.1f));
+    }
+
     [Theory]
     [InlineData(1, 0)]
     [InlineData(-1, 0)]

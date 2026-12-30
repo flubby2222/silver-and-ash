@@ -113,6 +113,25 @@ public class GhoulLeapCourseTests
     }
 
     [Fact]
+    public void Having_missed_it_runs_out_without_losing_speed()
+    {
+        var (world, ghoul) = At(GhoulLeapMotion.TakesOffAt);
+        var flight = Moved(world, ghoul);
+        RunTo(world, ghoul, () => ghoul.Leap!.Ticks == GhoulLeapMotion.StrikesAt - 1, new Vector2(1f, 0f));
+        for (var tick = GhoulLeapMotion.StrikesAt; tick <= GhoulLeapMotion.LandsAt; tick++)
+        {
+            Assert.Equal(flight, Moved(world, ghoul), 0.002f);
+        }
+
+        Assert.False(ghoul.Leap!.HasHit);
+        var crawl = Leaping.Ghoul.Speed * Dt;
+        for (var after = 1; after <= GhoulLeapMotion.EndsAt - GhoulLeapMotion.LandsAt; after++)
+        {
+            Assert.Equal(crawl + ((flight - crawl) * GhoulLeapMotion.Carry[after]), Moved(world, ghoul), 0.002f);
+        }
+    }
+
+    [Fact]
     public void Before_its_first_leap_nothing_is_announced()
     {
         var (world, ghoul) = Hall();

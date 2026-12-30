@@ -167,7 +167,9 @@ public class GhoulLeapSoundTests
         sounds.Begins(new GhoulLeapAnnounced(2), Full);
         Assert.Empty(End(sounds, new GhoulLeapBrokenOff(1)));
         Assert.Single(Announce(sounds));   // the other one
+        Assert.Single(End(sounds, new GhoulLeapBrokenOff(2)));
 
+        Assert.Single(Announce(sounds, 2));
         sounds.Begins(new GhoulLeapAnnounced(3), Full);
         var ended = new List<SoundCue>();
         sounds.EndAll(ended);

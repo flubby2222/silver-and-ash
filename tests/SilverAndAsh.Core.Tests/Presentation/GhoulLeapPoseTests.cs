@@ -224,7 +224,53 @@ public class GhoulLeapPoseTests
         {
             var before = shown.Off.Select(way => way.Length()).ToArray();
             shown.Tick();
-            Assert.All(Enumerable.Range(0, 4), limb => Assert.InRange(shown.Off[limb].Length(), 0f, before[limb] + 0.02f));
+            Assert.All(Enumerable.Range(0, 4), limb => Assert.InRange(shown.Off[limb].Length(), 0f, before[limb] + 0.002f));
+        }
+    }
+
+    [Fact]
+    public void Stopped_it_does_not_lose_at_once_what_it_was_off_its_pose()
+    {
+        var shown = Play(from: 4.7f);
+        var most = 0;
+        for (var i = 0; shown.Off[most].Length() < 0.05f || shown.Ghoul.Leap!.Phase != GhoulLeapPhase.Announcing; i++)
+        {
+            Assert.True(i < 1200, "No hand or foot was off its pose: nothing was tested.");
+            shown.Tick();
+            most = Enumerable.Range(0, 4).MaxBy(limb => shown.Off[limb].Length());
+        }
+
+        var before = shown.Off[most].Length();
+        shown.Ghoul.Stagger.Start(Reeling, 0);
+        for (var tick = 1; tick <= 3; tick++)
+        {
+            shown.Tick();
+            Assert.True(shown.Off[most].Length() > before * 0.3f, $"{shown.Off[most].Length():0.000} of {before:0.000} m left after {tick} ticks.");
+        }
+    }
+
+    [Fact]
+    public void Pushed_far_off_its_spot_a_hand_is_set_down_anew()
+    {
+        var shown = Play();
+        shown.RunTo(15);
+        shown.Ghoul.Knockback.Start(shown.Ghoul.Position - shown.World.Player.Position, 1.5f, 0.2f);
+        for (var i = 0; i < 12; i++)
+        {
+            shown.Tick();
+            Assert.All(shown.Off, way => Assert.InRange(way.Length(), 0f, 0.36f * shown.Ghoul.SizeScale));
+        }
+    }
+
+    [Fact]
+    public void As_long_as_it_only_crawls_nothing_is_held()
+    {
+        var (world, ghoul) = Arena(Leaping with { GhoulLeap = Leaping.GhoulLeap with { Chance = 0f } });
+        var shown = new Shown(world, ghoul);
+        for (var i = 0; i < 120; i++)
+        {
+            shown.Tick();
+            Assert.False(shown.Holds);
         }
     }
 
