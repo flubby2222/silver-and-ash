@@ -53,7 +53,7 @@ public class LeapRoomTests
     [Fact]
     public void Past_a_ceiling_too_low_for_its_body_it_needs_as_much()
     {
-        bool Past(float gap, float above)
+        static bool Past(float gap, float above)
         {
             var level = Hall(others: (Middle - 1, Middle, new Cell(false, FloorAt, FloorAt + Body.Height + above)));
             var x = (Middle * Level.CellSize) + gap;
