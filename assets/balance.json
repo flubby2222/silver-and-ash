@@ -477,6 +477,7 @@
   "well": {
     "levelChance": 1,                   // chance that a level with room for a well has one (never in the start room); provisional: all of them
     "collisionRadius": 0.95,            // m: the circle nobody walks through
+    "fittingGap": 1,                    // m: least way between that circle and a solid fitting, such as a coffin (#1815); provisional
     "luckChance": 0.5,                  // chance that a throw is lucky; provisional until #438 decides the rules
     "waterRange": 8,                    // m from the ears: the water of a ready well is silent from here on (#815)
     "waterVolume": 0.631                // volume of that water right at the well, 0 to 1 (the file peaks at -18 dBFS); 4 dB down with the rest (issue #1582)

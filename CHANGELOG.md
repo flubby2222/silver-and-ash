@@ -18,6 +18,8 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ### Geändert
 - **Gorm hält dreimal so viel aus (#1803):** 10800 statt 3600 Leben. Der Kampf dauert entsprechend länger, seine zweite Phase beginnt später.
+- **Betende statt Wasserspeier (#1810):** In der hohen Spitznische steht jetzt eine steinerne Figur mit Kapuze und gefalteten Händen.
+- **Die älteren Räume sind eingerichtet (#1815):** Fässer, Kisten, Urnen und Kerzen stehen in Gruppen an Wand und Ecke, mit einem Grund: Lager, Wachplatz, Urnenwand, in der Gruft vier Särge. Kein kleines Stück steht mehr vor einer Tür oder frei im Raum. Der Brunnen hält Abstand zu den Särgen.
 - **Die Wendeltreppe steigt durch ein Loch im Gewölbe (#1813):** In Gorms Halle endet die Treppe nicht mehr an der geschlossenen Decke. Sie fährt nach dem Sieg in einen gemauerten Schacht, der anstelle des Schlusssteins sitzt, etwa 5 m näher am Eingang als bisher.
 - **Einstellungen auf drei Seiten (#1805, vorläufig):** Gameplay, Audio und Controls mit Reitern oben; Wechsel mit der Maus oder Q/E. Die Reiter der Einstellungen, der Karte und der Ausrüstung haben den gotischen Stil der Fenster statt der grauen Kästen mit Nieten, sind gleich hoch und tragen die Schrift in der Mitte. „Damage numbers“ und „Enemy health bars“ sind ab Werk an; wer sie schon gespeichert hat, behält seinen Wert.
 - **Der Ghul taumelt sichtbar (#1089):** Lässt ein aufgeladener Schlag oder ein Konter ihn taumeln, wird er herumgerissen, statt nur zu zucken. Trifft der Schlag ihn mitten im Angriff, läuft der Angriff wie bisher weiter, und man sieht kein Taumeln.
@@ -29,6 +31,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Armbrust-Skelett: jeder Knochen beweglich (#1537):** Das Modell hat statt fünf starrer Teile 27 Knoten mit Drehpunkt (Schädel, Kiefer, Arme, Beine, Armbrust, Sehne und mehr), damit es laufen, spannen und zerfallen kann. Ruhe und Ankündigung sind jetzt zwei Haltungen desselben Modells; `crossbow_skeleton_announce.glb` entfällt. Im Musterraum sieht es aus wie vorher.
 
 ### Behoben
+- **Der Unterkiefer der Ghule hängt nicht mehr in der Luft (#1826):** Reißt ein Ghul das Maul auf, verbinden Wangen und Rachen den Kiefer mit dem Schädel. Das gilt auch für den großen Ghul.
 - **Der mittlere Teleporter steht auf halbem Weg (#1809, vorläufig):** „Midway Hall“ liegt jetzt in einem Kampfraum auf dem kürzesten Weg vom Start zum Bosstor statt meist am Ende eines toten Arms. Derselbe Seed bringt sonst dieselben Räume, Gegner, Truhen und Brunnen; nur vereinzelt sehen die Wände in den zwei betroffenen Räumen anders aus.
 - **Kein Ton im Hintergrund (#1807):** Ist das Spiel nicht im Vordergrund, ist es stumm; beim Zurückkommen gilt wieder die eingestellte Lautstärke.
 - **Säulen sind kein sicherer Platz mehr (#1731):** Lehnst du an einer Säule oder der Wendeltreppe, gehen Ghule und Gruftwächter herum und treffen, statt endlos in den Stein zu schlagen. Wer erst beim Ausholen dahinter geht, bleibt geschützt.

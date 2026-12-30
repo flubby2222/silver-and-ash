@@ -1,7 +1,7 @@
 """Wand-Kacheln mit echter Tiefe (Issue #1543): die hohen Module und die zwei niedrigen Gangstuecke als Modelle des
 Spiels. Uebernommen aus den abgenommenen Probestuecken design/proben/grafik/modell-kacheln-1517/ (Runde 2, im Gang dazu
 Wandgrab und Einsturz aus Runde 1); Geometrie und Maler unveraendert, nur ohne Ansatzpunkte fuer Flammen (keine Kachel
-bringt ein Licht mit).
+bringt ein Licht mit). Ausnahme "gargoyle": seit Issue #1810 die Betende (siehe dort).
 
 Aufruf (aus dem Repository-Wurzelverzeichnis):
   blender --background --python tools/models/wall_tiles.py -- [--nur name,...]
@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True
 
 import bpy  # noqa: E402
-from mathutils import Vector  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
 
 import kachel_bausteine as KB  # noqa: E402
 import prop_bausteine as PB  # noqa: E402
@@ -421,53 +421,165 @@ def einsturz_oben(wand):
     return k, maler, None
 
 
-# ====================================================================================================== Speier hoch
-def speier_hoch(wand):
-    D, a, sohle, ys, c, br = 0.375, 0.75, 3.5, 4.375, 0.25, 0.125
-    mass, dreh_alt, dreh_neu = 1.75, Vector((0.0, 2.14, -0.20)), Vector((0.0, 4.44, -0.34))
-    spreizen = 1.14                                       # Fluegel zusaetzlich breiter: der Umriss traegt aus 9 m
-    k = KB.Kachel()
-    k.platte("wand", (-1.0, 3.0, 1.0, 5.5), [KB.Tasche(spitznische(0.0, a, sohle, ys, c, 6), D)])
-    maler = basis(k, wand)
+# ====================================================================================================== Betende hoch
+# Die Kachel "gargoyle" (so heisst sie in Core weiter) ist seit Issue #1810 keine Speierfigur mehr, sondern eine steinerne
+# Betende in der Spitznische; uebernommen aus design/proben/grafik/wasserspeier-1810/speier_kacheln.py (Fassung b).
+def achsring(c, achse, rx, ry, seg, start=90.0):
+    """Ring um eine beliebige Achse: rx seitlich (x), ry quer dazu (nach oben)."""
+    c, t = Vector(c), Vector(achse).normalized()
+    seite = Vector((1, 0, 0))
+    seite = (seite - t * seite.dot(t)).normalized()
+    hoch = t.cross(seite)
+    if hoch.y < 0:
+        hoch = -hoch
+    return [tuple(c + seite * (rx * math.cos(a)) + hoch * (ry * math.sin(a)))
+            for a in (math.radians(start + 360.0 * i / seg) for i in range(seg))]
+
+
+def bewegen(k, ab, m):
+    """Alle Flaechen ab `ab` mit m an ihren Platz; gemalt wird in den alten Koordinaten."""
+    for f in k.flaechen[ab:]:
+        f["mal"] = [p.copy() for p in f.get("mal", f["pts"])]
+        f["pts"] = [m @ p for p in f["pts"]]
+
+
+def mulden_verbinden(k, ab):
+    """Zwei uebereinander vertiefte Flaechen (PF.loft, vertieft) haben je eine eigene Zwischenwand, und die beiden
+    Waende schneiden sich. Beide Waende raus, die inneren Kanten zusammen: eine durchgehende, geschlossene Mulde."""
+    def ort(p):
+        return tuple(round(v, 5) for v in p)
+
+    waende = [f for f in k.flaechen[ab:] if f["tag"] == "schatten" and len(f["pts"]) == 4]
+    doppelt = [(f, g) for f, g in itertools.combinations(waende, 2)
+               if ort(f["pts"][0]) == ort(g["pts"][1]) and ort(f["pts"][1]) == ort(g["pts"][0])]
+    assert len(doppelt) == 1, "Kapuze: eine gemeinsame Zwischenwand erwartet, %d gefunden" % len(doppelt)
+    (f, g), = doppelt
+    ziel = {ort(g["pts"][3]): f["pts"][2], ort(g["pts"][2]): f["pts"][3]}
+    k.flaechen[:] = [h for h in k.flaechen if h is not f and h is not g]
+    for h in k.flaechen[ab:]:
+        h["pts"] = [ziel.get(ort(p), p).copy() for p in h["pts"]]
+
+
+def stein_figur(basis, korn=0.8, seed=30):
+    """Gehauener heller Stein: zwei Fleckengroessen, Oberseiten hell, Unterseiten dunkel."""
+    def maler(t):
+        s = np.full(t.n, float(basis))
+        s += korn * (t.rauschen(9.0, seed) > 0.25) - 1.1 * (t.rauschen(14.0, seed + 1) > 0.4)
+        s += 0.8 * (t.ny > 0.55) - 1.6 * (t.ny < -0.45)
+        t.setzen(None, "Stein", s)
+    return maler
+
+
+def keilbogen_front(wand, a, sohle, ys, c, n, br):
+    """Wandmaler: eingemeisselter Bogen aus hellen Keilsteinen um die Nische (flach, kostet keine Dreiecke)."""
     grund = KB.maler_wand(wand)
+    rand = [(a, sohle)] + bogen(a, ys, c, n) + [(-a, sohle)]
+    aussen = [(a + br, sohle)] + bogen(a + br, ys, c, n) + [(-a - br, sohle)]
 
     def front(t):
         grund(t)
-        rand = 0.20 - 0.10 * np.clip((3.25 - t.y) / 0.25, 0, 1) + 0.05 * t.rauschen(6.0, 23, streck=(1.0, 3.0, 1.0))
-        nass = (t.y < 3.25) & (t.y > 3.04) & (np.abs(t.x) < rand)
-        t.stufe[nass] -= 2.0
+        d = linie(t.x, t.y, rand)
+        ring = (d < br - 0.005) & (t.y > sohle - 0.001)
+        stufe = np.full(t.n, 11.4) + 0.8 * (t.rauschen(8.0, 61) > 0.25) - 0.9 * (t.rauschen(13.0, 62) > 0.4)
+        stufe[d < 2.0 * PX] += 1.6
+        fugen = d > br - 0.022
+        for p, q in zip(rand, aussen):
+            fugen |= linie(t.x, t.y, [p, q]) < 0.9 * PX
+        for yq in np.arange(sohle + 0.45, ys, 0.45):
+            fugen |= np.abs(t.y - yq) < 0.9 * PX
+        stufe[fugen] = 5.0
+        t.setzen(ring, "Stein", stufe)
 
-    maler.update({"wand": front, "laib": nischenlaib(D, 6.6, 8.4), "grund": nischengrund(0.8)})
-    keilsteine(k, maler, a, ys, c, br, 6, z=S)
-    for x0, x1 in ((-a - br, -a), (a, a + br)):
-        quader(k, x0, x1, sohle, ys, -S / 2, S, "werk")
-    # Kragstein in drei Stufen
-    quader(k, -a - br - S / 2, a + br + S / 2, sohle - 0.125, sohle, -S, S * 1.5, "werk")
-    quader(k, -0.40, 0.40, sohle - 0.005, sohle + 0.25, -D, 0.30, "werk")
-    quader(k, -0.30, 0.30, sohle - 0.24, sohle - 0.12, -S, 0.20, "werk")
-    quader(k, -0.18, 0.18, sohle - 0.375, sohle - 0.23, -S, 0.11, "werk")
-    # das Tier aus Runde 1, groesser; die Maler rechnen in dessen alten Koordinaten weiter
-    alt, maler_alt, _ = R1.wasserspeier(wand)
-    tags = ("tier", "maul", "zahn", "horn", "zunge", "klaue", "fluegel")
-    koerper, stufig = {}, lambda p: dreh_neu + (p - dreh_alt) * mass
-    for f in alt.flaechen:
-        if f["tag"] not in tags:
-            continue
-        if f["k"] not in koerper:
-            koerper[f["k"]] = k.neu()
-        neu = dict(f, k=koerper[f["k"]])
-        neu["mal"] = [p.copy() for p in f.get("mal", f["pts"])]
-        neu["pts"] = [stufig(p) for p in f["pts"]]
-        massfeld = mass
-        if f["tag"] == "fluegel" or str(f["feld"][1]).startswith("fluegel"):
-            for p in neu["pts"]:
-                p.x *= spreizen
-            massfeld = mass * 1.12
-        if f["feld"][0] != "flach":
-            neu["uv"] = [(u * massfeld, v * massfeld) for u, v in f["uv"]]
-            neu["feld"] = (f["feld"][0], "r2" + f["feld"][1])
-        k.flaechen.append(neu)
-    maler.update({t: maler_alt[t] for t in tags})
+    return front
+
+
+def betende(wand):
+    """Figur mit tiefer Kapuze, gefalteten Haenden und Gebetsschnur auf einer Sohlbank mit Kragstein."""
+    D, a, sohle, ys, c = 0.375, 0.625, 3.25, 4.55, 0.20
+    k = KB.Kachel()
+    maler = basis(k, wand)
+    k.platte("wand", (-1.0, 3.0, 1.0, 5.5), [KB.Tasche(spitznische(0.0, a, sohle, ys, c, 4), D)])
+    maler.update({"wand": keilbogen_front(wand, a, sohle, ys, c, 4, br=0.145),
+                  "laib": nischenlaib(D, 6.6, 8.4), "grund": nischengrund(0.5)})
+    # Sohlbank und verjuengter Kragstein
+    quader(k, -0.80, 0.80, sohle - 0.085, sohle, -0.04, 0.17, "werk")
+    PF.loft(k, [[(-0.16, sohle - 0.245, -0.03), (0.16, sohle - 0.245, -0.03), (0.16, sohle - 0.245, 0.03),
+                 (-0.16, sohle - 0.245, 0.03)],
+                [(-0.40, sohle - 0.085, -0.03), (0.40, sohle - 0.085, -0.03), (0.40, sohle - 0.085, 0.14),
+                 (-0.40, sohle - 0.085, 0.14)]], "werk", "krag")
+    maler["werk"] = werkstein(11.0, 0)
+
+    ab = len(k.flaechen)                       # die Figur entsteht am Ursprung und wird dann in die Nische gestellt
+    seg = 10
+    falten = [1.0, 0.82, 1.06, 0.80, 1.0, 1.0, 1.0, 0.80, 1.06, 0.82]
+    glatt = [1.0, 0.92, 1.02, 0.94, 1.0, 1.0, 1.0, 0.94, 1.02, 0.92]
+
+    def ring(y, rx, rz, cz, f):
+        return PF.oval(y, rx, rz, rz * 0.72, seg, cz=cz, start=90.0, faktoren=f)
+
+    # Gewand: weit am Saum, Guertel schmal, Schultern breit, Nacken gebeugt
+    PF.loft(k, [ring(0.00, 0.370, 0.250, 0.00, falten), ring(0.10, 0.320, 0.225, 0.00, falten),
+                ring(0.72, 0.232, 0.160, 0.00, falten), ring(0.98, 0.285, 0.180, 0.02, glatt),
+                ring(1.12, 0.305, 0.185, 0.04, glatt), ring(1.27, 0.155, 0.125, 0.10, glatt)],
+            "gewand", "gewand", unten_flach=("Stein", 3))
+
+    # Kapuze: nach vorn gebeugt, spitz, mit tiefem Gesichtsschatten
+    def kr(mitte, achse, rx, ry):
+        ecken = achsring(mitte, achse, rx, ry, 36, start=0.0)                  # 36 Stellen, davon acht Ecken
+        return [ecken[w // 10] for w in (90, 140, 190, 230, 310, 350, 40, 70)]
+
+    haube = len(k.flaechen)
+    PF.loft(k, [kr((0, 1.20, 0.07), (0, 1, 0.25), 0.215, 0.140), kr((0, 1.38, 0.125), (0, 1, 0.45), 0.215, 0.180),
+                kr((0, 1.54, 0.14), (0, 1, 0.60), 0.150, 0.150)],
+            "kapuze", "kapuze", spitze=(0, 1.70, 0.09),
+            vertieft={(0, 3): (0.93, 0.085, "schatten"), (1, 3): (0.90, 0.095, "schatten")})
+    mulden_verbinden(k, haube)
+    # Untergesicht im Schatten der Kapuze: Wangen, Nase, Kinn
+    k.prisma([(-0.026, 1.222), (0.026, 1.222), (0.070, 1.30), (0.062, 1.385), (-0.062, 1.385), (-0.070, 1.30)], 0.06,
+             Matrix.Translation((0, 0, 0.230)), "gesicht", PF.neu("ges"), seiten=("Stein", 7), rueck=("Stein", 3))
+    # Aermel: von den Schultern zu den gefalteten Haenden
+    for s in (-1, 1):
+        k.rohr([(s * 0.265, 1.08, 0.04), (s * 0.285, 0.80, 0.14), (s * 0.085, 0.90, 0.235)], [0.075, 0.080, 0.052], 4,
+               "aermel", PF.neu("arm"))
+    # gefaltete Haende (ein spitzes Dach) und eine lange Gebetsschnur
+    k.prisma([(-0.060, 0.865), (0.060, 0.865), (0.052, 0.95), (0.0, 1.06), (-0.052, 0.95)], 0.075,
+             Matrix.Translation((0, 0, 0.255)), "hand", PF.neu("hand"), seiten=("Stein", 11), rueck=("Stein", 6))
+    k.rohr([(0.0, 0.89, 0.27), (0.045, 0.62, 0.235), (0.02, 0.36, 0.225)], [0.014, 0.014, 0.012], 3, "schnur",
+           PF.neu("schnur"))
+    PF.block(k, -0.012, 0.052, 0.20, 0.37, 0.215, 0.240, "schnur", "kreuz")
+    PF.block(k, -0.040, 0.080, 0.28, 0.315, 0.217, 0.242, "schnur", "kreuz2")
+    bewegen(k, ab, Matrix.Translation((0.0, sohle, -0.135)) @ Matrix.Rotation(math.radians(-9), 4, "Y")
+            @ Matrix.Scale(1.07, 4))
+
+    def gewand(t):
+        stein_figur(11.2, 0.6, 50)(t)
+        falte = np.abs(np.mod(t.x + 0.03 * np.sin(t.y * 5.0), 0.155) - 0.0775)
+        unten = t.y < 0.70
+        t.stufe[unten & (falte < 1.3 * PX)] -= 3.0
+        t.stufe[unten & (falte >= 1.3 * PX) & (falte < 2.8 * PX)] += 1.2
+        t.stufe[np.abs(t.y - 0.735) < 2.0 * PX] -= 3.6                  # Guertelschnur
+        t.stufe[(t.y < 0.06)] -= 2.0
+
+    def kapuze(t):
+        stein_figur(12.0, 0.6, 52)(t)
+        t.stufe[(t.ny < -0.1) & (t.z > 0.12)] -= 2.0
+
+    def gesicht(t):
+        s = np.full(t.n, 12.4)
+        s[t.y > 1.355] = 4.0                                           # Augen im Kapuzenschatten
+        s[(np.abs(t.x) < 1.0 * PX) & (t.y < 1.36) & (t.y > 1.30)] = 14.0
+        s[(np.abs(t.y - 1.278) < 0.9 * PX) & (np.abs(t.x) < 0.024)] = 6.0
+        t.setzen(None, "Stein", s)
+
+    def hand(t):
+        s = np.full(t.n, 13.2)
+        s[np.abs(t.x) < 0.9 * PX] = 7.0
+        s[(np.mod(t.y, 0.035) < 0.9 * PX) & (np.abs(t.x) > 0.012)] -= 2.0
+        t.setzen(None, "Stein", s)
+
+    maler.update({"gewand": gewand, "kapuze": kapuze, "schatten": lambda t: t.setzen(None, "Stein", 1.0),
+                  "gesicht": gesicht, "aermel": stein_figur(10.6, 0.6, 54), "hand": hand,
+                  "schnur": stein_figur(13.0, 0.3, 55)})
     return k, maler, None
 
 
@@ -538,7 +650,7 @@ def schaedelfries(wand):
 MODULE = {"fan_foot": faecher_unten, "fan_middle": faecher_mitte, "fan_crown": faecher_krone,
           "fan_crown_low": faecher_krone_gang, "tomb_foot": wandgrab_unten, "tomb_top": wandgrab_oben,
           "tomb_low": R1.wandgrab, "collapse_foot": einsturz_unten, "collapse_top": einsturz_oben,
-          "collapse_low": R1.einsturz, "gargoyle": speier_hoch, "blind_window": blendfenster,
+          "collapse_low": R1.einsturz, "gargoyle": betende, "blind_window": blendfenster,
           "skull_frieze": schaedelfries}
 
 
