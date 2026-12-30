@@ -243,6 +243,24 @@ public class GhoulLeapTests
         Assert.False(ghoul.IsAnnouncingBlow);
     }
 
+    [Fact]
+    public void At_the_take_off_it_asks_again_whether_its_way_is_free()
+    {
+        // The player walks a few steps to the side while it announces the leap: the way out behind them now ends at a wall, or, without that wall, is free.
+        List<GameEvent> Leap(Func<int, int, char> cell)
+        {
+            var (world, ghoul) = Arena(cell: cell, row: 11);
+            ToTick(world, ghoul, 1);
+            RunTo(world, ghoul, () => ghoul.Leap!.Ticks == 25, new Vector2(1f, 0f));
+            return RunTo(world, ghoul, () => ghoul.State != GhoulState.Leaping || ghoul.Leap!.Phase == GhoulLeapPhase.Flying);
+        }
+
+        Assert.Contains(Leap((_, _) => '.'), e => e is GhoulLeapt);
+        var walled = Leap((x, z) => z <= 7 && (x is <= 6 or >= 10) ? '#' : '.');
+        Assert.Contains(walled, e => e is GhoulLeapBrokenOff);
+        Assert.DoesNotContain(walled, e => e is GhoulLeapt);
+    }
+
     // ---- Stopped in its leap ------------------------------------------------------------------------------------------
 
     public static TheoryData<int> EveryPart => [1, 20, 41, 43, 56, 65, 68, 71, 85, 100];

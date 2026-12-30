@@ -136,6 +136,9 @@ internal sealed class WorldPainter : IDisposable
         ? session.GameWorld.Showroom?.Hunters ?? []
         : [new ExhibitHunter(session.Player.Position, session.Player.View.FlatForward)];
 
+    // In the showroom it goes round in a loop; in the place of the player it stands where they stand.
+    private long HunterTicks => session.Onlooker is null ? session.GameWorld.Ticks : 0;
+
     // 3a. The 3D world goes into the small low-resolution picture, blended between the last two ticks by alpha.
     public void Draw(float alpha, float frameSeconds, LookVariant look)
     {
@@ -207,7 +210,7 @@ internal sealed class WorldPainter : IDisposable
         CryptWardenRingMarker.Draw(session.GameWorld.CryptWardens, session.WardenReactions);
         CryptWardenRingWaveView.Draw(levelShader, session.GameWorld.CryptWardens);
         CryptWardenHealSignView.Draw(levelShader, session.HealSigns, forward);
-        hunterView.Draw(Hunters, viewCone, session.GameWorld.Ticks, session.GameWorld.Balance);
+        hunterView.Draw(Hunters, viewCone, HunterTicks, session.GameWorld.Balance);
         wallPillarView.Draw(session.GameWorld.Showroom?.WallPillars ?? [], viewCone, levelTextures);
         ceilingArchView.Draw(session.GameWorld.Showroom?.CeilingArches ?? [], viewCone, levelTextures);
         wallNicheView.Draw(session.GameWorld.Showroom?.WallNiches ?? [], viewCone, levelTextures);
