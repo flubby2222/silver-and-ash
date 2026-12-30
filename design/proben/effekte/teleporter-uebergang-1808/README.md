@@ -58,6 +58,9 @@ bleiben oben sichtbar. Die Karte zeigt den neuen Ort sofort.
 - A: Zwischen Tick 23 und 36 sind die Bögen so groß, dass nur schräge Balken zu sehen sind; das liest sich eher wie
   Vorhänge als wie Glas. Der Steinrahmen der Probe zeigt ein deutliches Raster und ist glatter als der echte.
 - A: Sieht das Ziel wie der Start aus (Mauer), fällt der innerste Bogen am Anfang kaum auf.
+- A: Das Standbild des alten Orts enthält die Waffen von damals, darüber liegen die echten. Im Film steht der Spieler
+  vor der Reise still; reist er im Gehen, können die Waffen kurz doppelt erscheinen. Der Einbau muss deshalb das Bild
+  ohne Waffen aufheben.
 - A: Der Spiegel steht immer in der Bildmitte. Wer von der Karte aus reist oder zur Seite schaut, dem erscheint er
   dort, auch wenn kein Spiegel vor ihm steht.
 - B: Zwischen Tick 18 und 24 steht das Bild fast still; die seitenverkehrten Hände können wie ein Fehler wirken;
