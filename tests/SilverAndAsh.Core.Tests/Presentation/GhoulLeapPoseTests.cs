@@ -133,6 +133,51 @@ public class GhoulLeapPoseTests
     public void Without_holding_them_hands_and_feet_would_slide() =>
         Assert.True(Slide(Play(holds: false, from: 5f)) > Still);
 
+    // What neither changes sides nor turns to one in a mirrored leap: the trunk, the neck, how deep it crouches.
+    private static readonly int[] Middle = [0, 1, 2, 13, 19];
+
+    private static void AssertMiddle(Func<int, float> expected, Ghoul ghoul)
+    {
+        var values = GhoulLeapPose.Posture(ghoul.Leap!, default).CopyValues();
+        Assert.All(Middle, place => Assert.Equal(expected(place), values[place], 0.01f));
+    }
+
+    [Theory]
+    [InlineData(7f)]
+    [InlineData(5.5f)]
+    [InlineData(4.7f)]
+    public void It_crouches_as_was_designed_for_the_distance_from_which_it_leaps(float from)
+    {
+        var shown = Play(from: from);
+        shown.RunTo(20);
+        var (near, middle, far) = (GhoulLeapTable.FromNear[20], GhoulLeapTable.Miss[20], GhoulLeapTable.FromFar[20]);
+        var way = (from - GhoulLeapMotion.Near) / (GhoulLeapMotion.Far - GhoulLeapMotion.Near);
+        Assert.Equal(way, shown.Ghoul.Leap!.Far, 0.1f);
+
+        way = shown.Ghoul.Leap.Far;
+        AssertMiddle(
+            place => way < 0.5f ? float.Lerp(near[place], middle[place], way / 0.5f) : float.Lerp(middle[place], far[place], (way - 0.5f) / 0.5f),
+            shown.Ghoul);
+    }
+
+    [Theory]
+    [InlineData(0f, true)]
+    [InlineData(1f, false)]
+    public void With_the_strike_it_goes_over_into_the_pose_of_a_hit_only_if_it_hits(float walksAside, bool hits)
+    {
+        var shown = Play();
+        shown.RunTo(GhoulLeapMotion.StrikesAt - 1, new Vector2(walksAside, 0f));
+        AssertMiddle(place => GhoulLeapTable.Miss[GhoulLeapMotion.StrikesAt - 1][place], shown.Ghoul);
+        for (var tick = GhoulLeapMotion.StrikesAt; tick <= GhoulLeapMotion.LandsAt; tick++)
+        {
+            shown.Tick(new Vector2(walksAside, 0f));
+            Assert.Equal(hits, shown.Ghoul.Leap!.HasHit);
+            var done = hits ? MathF.Min((tick - GhoulLeapMotion.StrikesAt + 1) / 4f, 1f) : 0f;
+            AssertMiddle(
+                place => float.Lerp(GhoulLeapTable.Miss[tick][place], GhoulLeapTable.Hit[tick - GhoulLeapTable.HitFrom][place], done), shown.Ghoul);
+        }
+    }
+
     [Theory]
     [InlineData(7f)]
     [InlineData(5.5f)]
