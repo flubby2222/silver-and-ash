@@ -43,6 +43,15 @@ public class GhoulLeapPoseTests
 
         public float Jump { get; private set; }
 
+        /// <summary>Whether a hand or foot is shown elsewhere than its pose says, and how far each one is (metres, in the world).</summary>
+        public bool Holds { get; private set; }
+
+        public Vector3[] Off { get; private set; } = [];
+
+        public bool Carries(int limb) =>
+            Ghoul is { IsDead: false, State: GhoulState.Leaping, Leap: { Phase: not GhoulLeapPhase.TurningBack } leap }
+            && GhoulLeapTable.Stands[leap.IsMirrored ? limb ^ 1 : limb].Any(stand => leap.Ticks >= stand.From && leap.Ticks <= stand.To);
+
         public void Tick(Vector2 move = default)
         {
             Gameplay.GhoulLeapTests.Tick(World, Ghoul, move);
@@ -80,11 +89,14 @@ public class GhoulLeapPoseTests
                 * Matrix4x4.CreateTranslation(Ghoul.ShownPosition);
             var (turns, frames) = (new Matrix4x4[GhoulPose.Parts.Count], new Matrix4x4[GhoulPose.Parts.Count]);
             posture.Turns(turns);
-            _steps?.Hold(Ghoul, posture, Place, Body.Pivots, turns, seconds);
+            var plain = new Matrix4x4[GhoulPose.Parts.Count];
+            new Rig(GhoulPose.Parts, Body.Pivots).Pose(turns, posture.Figure(0f, 0f), plain);
+            Holds = _steps?.Hold(Ghoul, posture, Place, Body.Pivots, turns, seconds) == true;
             new Rig(GhoulPose.Parts, Body.Pivots).Pose(turns, posture.Figure(0f, 0f), frames);
             Jump = Figure is null ? 0f : Enumerable.Range(0, frames.Length)
                 .Max(part => Body.Corners[part].Max(corner => Vector3.Distance(Vector3.Transform(corner, Figure[part]), Vector3.Transform(corner, frames[part]))));
             Figure = frames;
+            Off = [.. Enumerable.Range(0, 4).Select(limb => Contact(limb) - Vector3.Transform(GhoulLimbs.Contact(limb), plain[GhoulLimbs.All[limb].Lower] * Place))];
         }
     }
 
@@ -132,6 +144,89 @@ public class GhoulLeapPoseTests
     [Fact]
     public void Without_holding_them_hands_and_feet_would_slide() =>
         Assert.True(Slide(Play(holds: false, from: 5f)) > Still);
+
+    [Theory]
+    [InlineData(7f)]
+    [InlineData(4.7f)]
+    public void What_a_lifted_hand_or_foot_was_off_its_pose_fades_out_in_six_ticks(float from)
+    {
+        var shown = Play(from: from);
+        var (lifted, off, faded) = (new int[4], new float[4], 0);
+        for (var i = 0; i < 600 && !(shown.Ghoul.Leap!.Phase == GhoulLeapPhase.None && faded > 0); i++)
+        {
+            shown.Tick();
+            if (!shown.Holds)
+            {
+                Assert.All(shown.Off, way => Assert.Equal(0f, way.Length(), 0.0001f));
+            }
+
+            for (var limb = 0; limb < 4; limb++)
+            {
+                if (shown.Carries(limb))
+                {
+                    (lifted[limb], off[limb]) = (0, shown.Off[limb].Length());
+                    continue;
+                }
+
+                var left = MathF.Max(0f, 1f - (++lifted[limb] / 6f));
+                left = left * left * (3f - (2f * left));
+                if (shown.Contact(limb).Y > shown.Ghoul.Position.Y)   // deeper, it is also kept from hanging below the figure
+                {
+                    Assert.True(shown.Off[limb].Length() < (off[limb] * left) + 0.03f, $"{limb}: {shown.Off[limb]}, {off[limb]} m, tick {shown.Ghoul.Leap!.Ticks}, {lifted[limb]}, {shown.Contact(limb).Y}");
+                }
+
+                if (off[limb] > 0.08f && lifted[limb] == 2)
+                {
+                    Assert.True(shown.Off[limb].Length() > off[limb] * 0.4f, "It was gone at once.");
+                    faded++;
+                }
+            }
+        }
+
+        Assert.True(faded > 0, "None was off its pose: nothing was tested.");
+        Assert.False(shown.Holds);
+    }
+
+    [Theory]
+    [InlineData(25)]
+    [InlineData(41)]
+    [InlineData(72)]
+    [InlineData(85)]
+    public void Stopped_on_the_floor_no_hand_or_foot_gets_under_it(int tick)
+    {
+        var shown = Play();
+        shown.RunTo(tick);
+        shown.Ghoul.Stagger.Start(Reeling, 0);
+        for (var i = 0; i < 60; i++)
+        {
+            shown.Tick();
+            Assert.All(Enumerable.Range(0, 4), limb => Assert.True(!shown.Holds || shown.Contact(limb).Y > -0.03f, $"{limb}: {shown.Contact(limb).Y:0.000} m, {i} ticks after."));
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Falling_out_of_the_air_it_only_loses_what_it_was_off_its_pose(bool dies)
+    {
+        var shown = Play(from: 5f);
+        shown.RunTo(GhoulLeapMotion.TakesOffAt + 4);
+        if (dies)
+        {
+            shown.Ghoul.TakeDamage(10_000_000, []);
+        }
+        else
+        {
+            shown.World.ApplyStatus(shown.Ghoul, StatusKind.Stun, shown.World.Player);
+        }
+
+        for (var i = 0; i < 40 && (dies || i == 0 || shown.Ghoul.Leap!.IsFalling); i++)
+        {
+            var before = shown.Off.Select(way => way.Length()).ToArray();
+            shown.Tick();
+            Assert.All(Enumerable.Range(0, 4), limb => Assert.InRange(shown.Off[limb].Length(), 0f, before[limb] + 0.02f));
+        }
+    }
 
     // What neither changes sides nor turns to one in a mirrored leap: the trunk, the neck, how deep it crouches.
     private static readonly int[] Middle = [0, 1, 2, 13, 19];

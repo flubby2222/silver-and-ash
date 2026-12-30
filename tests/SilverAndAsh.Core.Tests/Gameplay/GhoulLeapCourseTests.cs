@@ -92,7 +92,7 @@ public class GhoulLeapCourseTests
                 Assert.True(leap.HasHit);
                 var run = (crawl * Dt) + ((flight - (crawl * Dt)) * GhoulLeapMotion.Carry[leap.Ticks - GhoulLeapMotion.LandsAt]);
                 Assert.Equal(run * GhoulLeapMotion.PaceAfterHit[leap.Ticks - GhoulLeapMotion.StrikesAt], moved, 0.002f);
-                Assert.True(leap.Stride > stride, "Its hands and feet stood still.");
+                Assert.Equal(MathF.Max(moved / GhoulLeapMotion.StrideAfterLanding, crawl * Dt / GhoulCrawlTable.StrideMetres), leap.Stride - stride, 0.002f);
             }
             else if (leap.Ticks > GhoulLeapMotion.EndsAt && FlatDistance(ghoul.Position, world.Player.Position) > 1f)
             {
@@ -151,6 +151,10 @@ public class GhoulLeapCourseTests
                 var right = Vector3.Cross(ghoul.Facing, Vector3.UnitY);
                 var side = ghoul.Leap!.IsMirrored ? -1f : 1f;
                 Assert.Equal(side * GhoulLeapMotion.PassesAt, Vector3.Dot(beside, right), 0.02f);
+
+                // The picture goes on in its stride where the leap lands in it.
+                var phase = GhoulLeapMotion.LandsInPhase + (ghoul.Leap.IsMirrored ? 0.5f : 0f);
+                Assert.Equal(phase, ghoul.Leap.Stride - MathF.Floor(ghoul.Leap.Stride), 0.001f);
                 sides.Add(ghoul.Leap.IsMirrored);
             }
         }
@@ -215,6 +219,64 @@ public class GhoulLeapCourseTests
         Assert.Equal(0f, leap.Far);
         leap.Announce(GhoulLeapMotion.Far, 0f);
         Assert.Equal(1f, leap.Far);
+    }
+
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(-1f)]
+    public void It_bows_back_softly_to_either_side(float side)
+    {
+        var leap = new GhoulLeap(Leaping.GhoulLeap, 1);
+        const float Most = GhoulLeap.MostTurn;
+        for (var tick = 1; tick <= 15; tick++)
+        {
+            Assert.Equal(side * Most * MathF.Min(1f, tick / 10f), leap.Turn(side * 3f), 0.0001f);
+        }
+
+        // Nearly round it turns ever less, by a tenth of the most a tick, down to a share of what is left.
+        Assert.Equal(side * Most * 0.9f, leap.Turn(side * 0.1f), 0.0001f);
+        for (var tick = 0; tick < 10; tick++)
+        {
+            leap.Turn(side * 0.1f);
+        }
+
+        Assert.Equal(side * 0.012f, leap.Turn(side * 0.1f), 0.0001f);
+    }
+
+    [Fact]
+    public void It_has_turned_back_when_it_faces_its_way_or_has_bowed_for_long_enough()
+    {
+        const float Degree = MathF.PI / 180f;
+        var leap = new GhoulLeap(Leaping.GhoulLeap, 1);
+        Assert.True(leap.HasTurnedBack(2.9f * Degree));
+        Assert.True(leap.HasTurnedBack(-2.9f * Degree));
+        Assert.False(leap.HasTurnedBack(3.1f * Degree));
+        Assert.False(leap.HasTurnedBack(-3.1f * Degree));
+        for (var tick = 0; tick < GhoulLeapMotion.EndsAt + 75; tick++)
+        {
+            leap.Step();
+        }
+
+        Assert.False(leap.HasTurnedBack(1f));
+        leap.Step();
+        Assert.True(leap.HasTurnedBack(1f));
+    }
+
+    [Fact]
+    public void It_may_leap_only_as_it_sets_down_a_hand()
+    {
+        var leap = new GhoulLeap(Leaping.GhoulLeap, 1);
+        var times = 0;
+        for (var i = 0; i < 300; i++)
+        {
+            var before = leap.Stride;
+            var may = leap.Moves(5f);
+            bool Between(float phase) => Enumerable.Range(0, 20).Any(whole => before < whole + phase && whole + phase <= leap.Stride);
+            Assert.Equal(Between(GhoulLeapMotion.StartsInPhase) || Between(GhoulLeapMotion.StartsInPhase + 0.5f), may);
+            times += may ? 1 : 0;
+        }
+
+        Assert.True(times > 5, "It hardly moved: nothing was tested.");
     }
 
     [Fact]
