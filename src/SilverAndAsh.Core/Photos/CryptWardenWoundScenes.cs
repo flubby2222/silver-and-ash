@@ -94,6 +94,7 @@ internal static class CryptWardenWoundScenes
     private static PhotoSetup Front(PhotoStudio studio)
     {
         var world = Hall(studio.Balance);
+        Before(3f);
         return new PhotoSetup(world)
         {
             ShowsDamageNumbers = true,
@@ -101,12 +102,17 @@ internal static class CryptWardenWoundScenes
             Input = tick =>
             {
                 // Out of the blow of his lantern, and back when it is over.
-                var warden = world.CryptWardens[0];
-                world.Player.PlaceAt(warden.Position + ((tick < 100 ? 3f : Close) * warden.Facing));
-                AimAt(world, warden.Position + new Vector3(0f, 1.35f, 0f));
+                Before(tick < 100 ? 3f : Close);
                 return PlayerInput.None with { Shoot = tick is 5 or 48 or 91, Melee = tick == 118 };
             },
         };
+
+        void Before(float metres)
+        {
+            var warden = world.CryptWardens[0];
+            world.Player.PlaceAt(warden.Position + (metres * warden.Facing));
+            AimAt(world, warden.Position + new Vector3(0f, 1.35f, 0f));
+        }
     }
 
     private static PhotoSetup Dying(PhotoStudio studio)
