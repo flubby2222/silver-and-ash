@@ -29,6 +29,7 @@ public static class MotionScenes
     /// <summary>All clips, in the order <c>--clip all</c> takes them.</summary>
     public static IReadOnlyList<MotionScene> All { get; } =
     [
+        .. SlowSignProbeScenes.Clips(),
         new("blade-charge", "The silver blade held until fully charged, trembling a while, let go: the full swing and back to rest.",
             studio =>
             {

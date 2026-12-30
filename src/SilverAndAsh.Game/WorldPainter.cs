@@ -243,6 +243,7 @@ internal sealed class WorldPainter : IDisposable
         // The status effects on the enemies (issue #506): the shimmer here, the timers over the picture below.
         // What sits on a trembling enemy trembles with it (issue #1529).
         var statuses = TrembleOverlays.Shift(EnemyStatusReadout.Of(session.GameWorld, session.GhoulView.GaitOf, session.Skeletons.Motions.BonesOf), session.Tremble.OffsetOf);
+        statuses = Probe.SlowSignProbe.Adjust(statuses);
         StatusView.DrawShimmer(statuses, session.GameWorld.Ticks, eye, levelShader);
 
         session.ProjectileView.Draw(session.GameWorld.Projectiles, alpha);

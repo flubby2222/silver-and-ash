@@ -107,6 +107,13 @@ internal static class StatusView
     private static void DrawSparks(EnemyStatusReadout readout, StatusLine line, int ring, Scene scene)
     {
         scene.Shader.SetGlow(1f);
+        if (Probe.SlowSignProbe.Replaces(readout))
+        {
+            Probe.SlowSignProbe.Draw(readout, scene.Ticks, scene.Eye);
+            scene.Shader.SetGlow(0f);
+            return;
+        }
+
         var arms = Colour(StunLook.Arms);
         var middle = Colour(StunLook.Centre);
         foreach (var spark in StunLook.SparksOf(readout, scene.Ticks, scene.Eye))
