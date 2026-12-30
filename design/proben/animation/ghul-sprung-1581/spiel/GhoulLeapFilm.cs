@@ -54,16 +54,17 @@ public static class GhoulLeapFilm
         world.AddProbeGhoul(ghoul);
         PhotoStudio.Face(world.Player, ghoul.Position + new Vector3(0f, 0.7f, 0f));
         var leap = ghoul.Leap;
+        var late = 0;      // round 5: a second more of round 4, for the comparison
         return new PhotoSetup(world)
         {
             Ticks = 260,
             ShowsOnlyTheWorld = Environment.GetEnvironmentVariable("LEAP_SIDE") is "1" or "2",
             Input = _ => Follow(world, ghoul, GetOut(way, leap.Tick - GhoulLeapProbe.AnnounceTicks - after)),
-            StopWhen = _ => leap.Tick >= leap.LandsAt + (leap.Hit == true ? 42 : 84),
+            StopWhen = _ => leap.Tick >= leap.LandsAt + (leap.Hit == true ? 42 : 84) && (version != 'Y' || ++late > 60),
         };
     }
 
-    private static PlayerInput GetOut(Way way, int tick)
+    internal static PlayerInput GetOut(Way way, int tick)
     {
         if (tick < 0 || way == Way.Stands)
         {
@@ -80,7 +81,7 @@ public static class GhoulLeapFilm
     }
 
     // The eyes follow the ghoul like a hand on a mouse: 5 degrees a tick at most.
-    private static PlayerInput Follow(GameWorld world, Ghoul ghoul, PlayerInput input)
+    internal static PlayerInput Follow(GameWorld world, Ghoul ghoul, PlayerInput input)
     {
         var player = world.Player;
         var to = ghoul.Position + new Vector3(0f, 0.75f, 0f) - player.EyePosition;

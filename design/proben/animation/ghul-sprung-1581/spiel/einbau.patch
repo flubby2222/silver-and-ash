@@ -17,7 +17,7 @@ index e3777c7a6..941700aa6 100644
      public IReadOnlyList<Bat> Bats => _bats;
  
 diff --git a/src/SilverAndAsh.Core/Gameplay/Ghoul.cs b/src/SilverAndAsh.Core/Gameplay/Ghoul.cs
-index 7ddcbf5d4..d4039eeb6 100644
+index 7ddcbf5d4..5e7cddc36 100644
 --- a/src/SilverAndAsh.Core/Gameplay/Ghoul.cs
 +++ b/src/SilverAndAsh.Core/Gameplay/Ghoul.cs
 @@ -86,6 +86,9 @@ public sealed class Ghoul : IEnemy
@@ -25,7 +25,7 @@ index 7ddcbf5d4..d4039eeb6 100644
      public int Id { get; }
  
 +    /// <summary>Probe #1581.</summary>
-+    public Presentation.GhoulLeapProbe? Leap { get; init; }
++    public Presentation.IGhoulLeap? Leap { get; init; }
 +
      /// <summary>The world's searches for ways that fit a body, which its enemies share and take turns at (issue #1510).</summary>
      internal FittedWaySearches FittedWays { set => _steering.FittedWays = value; }
@@ -37,7 +37,7 @@ index 7ddcbf5d4..d4039eeb6 100644
 +        if (Leap?.Step(this, _target, events) is { } leapt)
 +        {
 +            (Position, Facing) = leapt;
-+            Velocity = Vector3.Zero;
++            Velocity = Leap.Velocity;
 +            return;
 +        }
 +
@@ -45,14 +45,15 @@ index 7ddcbf5d4..d4039eeb6 100644
          if (Knockback.IsActive)
          {
 diff --git a/src/SilverAndAsh.Core/Photos/MotionScenes.cs b/src/SilverAndAsh.Core/Photos/MotionScenes.cs
-index 1f2fae0c8..b4699bfe5 100644
+index 1f2fae0c8..b87c5b5d3 100644
 --- a/src/SilverAndAsh.Core/Photos/MotionScenes.cs
 +++ b/src/SilverAndAsh.Core/Photos/MotionScenes.cs
-@@ -29,6 +29,7 @@ public static class MotionScenes
+@@ -29,6 +29,8 @@ public static class MotionScenes
      /// <summary>All clips, in the order <c>--clip all</c> takes them.</summary>
      public static IReadOnlyList<MotionScene> All { get; } =
      [
 +        .. GhoulLeapFilm.Clips(),
++        .. GhoulRunLeapFilm.Clips(),
          new("blade-charge", "The silver blade held until fully charged, trembling a while, let go: the full swing and back to rest.",
              studio =>
              {
@@ -85,10 +86,10 @@ index 1187f2fd6..fc0b55101 100644
  
          // A blow that staggers it tears it round (issue #1089). Any other hit throws the body and turns it to the attacker
 diff --git a/src/SilverAndAsh.Game/WorldPainter.cs b/src/SilverAndAsh.Game/WorldPainter.cs
-index 668734d33..08367ae19 100644
+index 668734d33..3749eb56b 100644
 --- a/src/SilverAndAsh.Game/WorldPainter.cs
 +++ b/src/SilverAndAsh.Game/WorldPainter.cs
-@@ -143,6 +143,18 @@ internal sealed class WorldPainter : IDisposable
+@@ -143,6 +143,22 @@ internal sealed class WorldPainter : IDisposable
          // at full strength and is scaled by the setting in this one call (issue #1329): a turn of the picture only, never of the aim.
          var shake = CameraShake.Offset(session.CameraShakeStrength, session.HitShake.Offset(1f), session.Roar.Shake(), session.GroundQuake.Offset());
          forward += session.Player.View.FlatRight * shake.X + Vector3.UnitY * shake.Y;
@@ -100,14 +101,18 @@ index 668734d33..08367ae19 100644
 +            // Beside the ghoul up to where it comes down (the player stands at x = 19), from there on still: the recoil has to be seen.
 +            // 2: from the other side, for the miss, where it turns towards the first one.
 +            var way = side == "2" ? -1f : 1f;
-+            eye = new Vector3(MathF.Min(session.GameWorld.Ghouls[0].Position.X, 17.74f) + 0.5f, 0.95f, 14f + (2f * way));
++            // Round 5 it runs on: the camera goes with it all the way, on the side the hunter is not.
++            var ghoul = session.GameWorld.Ghouls[0];
++            eye = ghoul.Leap is Core.Presentation.GhoulRunLeapProbe
++                ? new Vector3(ghoul.Position.X + 0.35f, 0.95f, 10.15f)
++                : new Vector3(MathF.Min(ghoul.Position.X, 17.74f) + 0.5f, 0.95f, 14f + (2f * way));
 +            forward = Vector3.Normalize(new Vector3(0f, -0.12f, -way));
 +        }
 +
          var camera = new Camera3D
          {
              Position = eye,
-@@ -197,7 +209,7 @@ internal sealed class WorldPainter : IDisposable
+@@ -197,7 +213,7 @@ internal sealed class WorldPainter : IDisposable
          CryptWardenRingMarker.Draw(session.GameWorld.CryptWardens, session.WardenReactions);
          CryptWardenRingWaveView.Draw(levelShader, session.GameWorld.CryptWardens);
          CryptWardenHealSignView.Draw(levelShader, session.HealSigns, forward);
@@ -116,7 +121,7 @@ index 668734d33..08367ae19 100644
          wallPillarView.Draw(session.GameWorld.Showroom?.WallPillars ?? [], viewCone, levelTextures);
          ceilingArchView.Draw(session.GameWorld.Showroom?.CeilingArches ?? [], viewCone, levelTextures);
          wallNicheView.Draw(session.GameWorld.Showroom?.WallNiches ?? [], viewCone, levelTextures);
-@@ -271,7 +283,7 @@ internal sealed class WorldPainter : IDisposable
+@@ -271,7 +287,7 @@ internal sealed class WorldPainter : IDisposable
  
          // Last: the weapons in the hands, in front of everything else - not in the test display, where they would
          // hide the figure (issue #433).

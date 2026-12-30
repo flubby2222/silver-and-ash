@@ -7,7 +7,7 @@ namespace SilverAndAsh.Core.Presentation;
 /// Probe #1581, only for films, never on main: one leap of the stronger ghoul. It takes the ghoul over from the tick the target is near
 /// enough until the ghoul is back at rest. Lengths of the table are in the ghoul's own metres, here times its size.
 /// </summary>
-public sealed class GhoulLeapProbe(char version, float startsAt)
+public sealed class GhoulLeapProbe(char version, float startsAt) : IGhoulLeap
 {
     public const int AnnounceTicks = 42;
 
@@ -36,6 +36,8 @@ public sealed class GhoulLeapProbe(char version, float startsAt)
 
     public bool? Hit { get; private set; }
 
+    public Vector3 Velocity => Vector3.Zero;
+
     public bool Active => Tick >= 0 && Tick < Rows.Length - 1;
 
     public int LandsAt => AnnounceTicks + FlightTicks;
@@ -43,8 +45,10 @@ public sealed class GhoulLeapProbe(char version, float startsAt)
     private float[][] Rows => Hit == true ? _hit : _miss;
 
     /// <summary>One tick. Gives where the ghoul is and looks, or null while the ghoul does what it always does.</summary>
-    internal (Vector3 Position, Vector3 Facing)? Step(Ghoul ghoul, Player? target, ICollection<GameEvent> events)
+    public (Vector3 Position, Vector3 Facing)? Step(Ghoul ghoul, Player? target, ICollection<GameEvent> events)
     {
+        ArgumentNullException.ThrowIfNull(ghoul);
+        ArgumentNullException.ThrowIfNull(events);
         if (target is null || (Tick >= 0 && !Active))
         {
             return null;
