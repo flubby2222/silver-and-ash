@@ -5,10 +5,14 @@ using SilverAndAsh.Core.World;
 namespace SilverAndAsh.Core.Presentation;
 
 /// <summary>
-/// The spiral staircase of stone (issue #300): one model per wall variant, assets/models/stairs_spiral_{a,b,c}.glb. Each
+/// The spiral staircase of stone (issue #300): one model per wall variant, assets/models/stairs_spiral_hoch_{a,b,c,d}.glb. Each
 /// is built on the real wall texture of its variant (the floor tile of the same letter on the treads), so its joints
 /// continue the grid of the room. Two parts, neither hangs on the other and neither moves in the file:
-/// <see cref="Stone"/> (plinth, pole, twenty steps, capital) and <see cref="Glow"/> (the lamp on top).
+/// <see cref="Stone"/> (plinth, pole, its steps, railing) and <see cref="Glow"/> (the lamp on top).
+/// <para>
+/// It is higher than the boss room (<see cref="ModelHeight"/>, issue #1813): its top goes up into the hole in the vault. Under a
+/// closed ceiling the part above it is not seen.
+/// </para>
 /// <para>
 /// The staircase stands in the file space of <see cref="Stairs"/> (origin on the floor in its middle, never turned)
 /// and shows the wall variant of the room it rises in. While it rises it comes up out of the floor
@@ -21,12 +25,15 @@ public static class StairsLook
     public const string Stone = "stairs";
     public const string Glow = "glow";
 
+    /// <summary>How high the model is, in metres: 2 m of it stand above <see cref="Stairs.Height"/>, in the hole of the ceiling.</summary>
+    public const float ModelHeight = 8f;
+
     private static readonly RigPart[] AllParts = [new(Stone, null), new(Glow, null)];
 
     /// <summary>The parts in the order of the rig.</summary>
     public static IReadOnlyList<RigPart> Parts => AllParts;
 
-    /// <summary>The file of the staircase for <paramref name="variant"/>, e.g. stairs_spiral_b.glb.</summary>
+    /// <summary>The file of the staircase for <paramref name="variant"/>, e.g. stairs_spiral_hoch_b.glb.</summary>
     public static string FileName(TextureVariant variant)
     {
         if (variant is not (TextureVariant.A or TextureVariant.B or TextureVariant.C or TextureVariant.D))
@@ -34,7 +41,7 @@ public static class StairsLook
             throw new ArgumentOutOfRangeException(nameof(variant), variant, null);
         }
 
-        return $"stairs_spiral_{variant.ToString().ToLowerInvariant()}.glb";
+        return $"stairs_spiral_hoch_{variant.ToString().ToLowerInvariant()}.glb";
     }
 
     /// <summary>The wall variant the staircase at <paramref name="position"/> shows: the one of the walls of its cell's room.</summary>
@@ -52,12 +59,12 @@ public static class StairsLook
     public static float Sink(float riseFraction)
     {
         var left = 1f - Math.Clamp(riseFraction, 0f, 1f);
-        return left * left * Stairs.Height;
+        return left * left * ModelHeight;
     }
 
     /// <summary>
     /// How much the staircase is stretched in height under a ceiling <paramref name="clearHeight"/> above its floor
-    /// (issue #1405): the model and the placeholder are built for <see cref="Stairs.Height"/>.
+    /// (issue #1405): the model and the placeholder are built for a ceiling at <see cref="Stairs.Height"/>.
     /// </summary>
     public static float Stretch(float clearHeight) => clearHeight / Stairs.Height;
 
@@ -103,11 +110,14 @@ public static class StairsLook
     public const float PlaceholderLampWidth = 0.5f;
 
     /// <summary>
-    /// The radius of the sphere round the middle of the staircase (at half its height) that the view tests against the view
-    /// cone: the box of the stairs has its corners 3.45 m from there, the model and the placeholder are round and reach 3.23
-    /// and 3.24 m; a little more, for safety.
+    /// The radius of the sphere round <see cref="Middle"/> that the view tests against the view cone: the box of the stairs
+    /// has its corners 4.35 m from there, the model and the placeholder are round and reach 4.18 m; a little more, for safety.
     /// </summary>
-    public const float BoundingRadius = 3.5f;
+    public const float BoundingRadius = 4.4f;
+
+    /// <summary>The middle of the cull sphere: half the height of the model above the foot at <paramref name="position"/>.</summary>
+    public static Vector3 Middle(Vector3 position, float clearHeight) =>
+        position + new Vector3(0f, ModelHeight / 2f * Stretch(clearHeight), 0f);
 
     /// <summary>The height of the middle of the placeholder's lamp: its top ends at <see cref="Stairs.Height"/>.</summary>
     public static float PlaceholderLampMiddle => Stairs.Height - (PlaceholderLampThickness / 2f);

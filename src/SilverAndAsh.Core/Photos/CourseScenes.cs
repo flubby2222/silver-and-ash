@@ -107,10 +107,10 @@ internal static class CourseScenes
     {
         var (world, _) = OpenedUpTo(studio, 5);
         var boss = world.Rooms.Single(room => room.Kind == RoomKind.Boss);
-        var (x, z) = Stairs.CellIn(boss.Cells);
-        world.Player.PlaceAt(world.Level.CellCenter(x, z - StairsDistanceCells));
+        var foot = Stairs.PlaceIn(world.Level, boss.Cells);
+        world.Player.PlaceAt(foot - new Vector3(0f, 0f, StairsDistanceCells * Level.CellSize));
         world.Gorm!.TakeDamage(world.Gorm.Health, new List<GameEvent>());
-        PhotoStudio.Face(world.Player, world.Level.CellCenter(x, z) + new Vector3(0f, Stairs.Height * 2f / 3f, 0f));
+        PhotoStudio.Face(world.Player, foot + new Vector3(0f, Stairs.Height * 2f / 3f, 0f));
         var start = world.Ticks;
         return new PhotoSetup(world)
         {

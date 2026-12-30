@@ -294,8 +294,7 @@ public class CourseStationPhotoTests
         Assert.True(world.Stairs is { CanInteract: true });
         Assert.True(ran >= CourseScenes.BannerTicks, "The level's name still covers the picture.");
         var boss = world.Rooms.Single(room => room.Kind == RoomKind.Boss);
-        var (x, z) = Stairs.CellIn(boss.Cells);
-        AssertShows(world, "the staircase", world.Level.CellCenter(x, z) + new Vector3(0f, 1.5f, 0f));
+        AssertShows(world, "the staircase", Stairs.PlaceIn(world.Level, boss.Cells) + new Vector3(0f, 1.5f, 0f));
     }
 
     [Fact]
