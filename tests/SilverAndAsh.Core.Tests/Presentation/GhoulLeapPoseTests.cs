@@ -259,8 +259,9 @@ public class GhoulLeapPoseTests
     private static GhoulLeap Leap(bool mirrored, float distance, int ticks)
     {
         var leap = new GhoulLeap(Leaping.GhoulLeap, 1);
-        while (leap.WouldBeMirrored != mirrored)
+        for (var i = 0; leap.WouldBeMirrored != mirrored; i++)
         {
+            Assert.True(i < 1000, "It never sets down the other hand.");
             leap.Moves(1f);
         }
 

@@ -63,8 +63,9 @@ public class GhoulLeapCourseTests
         var turned = Between(YawOf(ghoul.Facing), line);
         Assert.True(MathF.Abs(turned) > 0.05f, "It faced its line already: nothing was tested.");
         var flight = 0f;
-        while (ghoul.State == GhoulState.Leaping)
+        for (var i = 0; ghoul.State == GhoulState.Leaping; i++)
         {
+            Assert.True(i < 300, "The leap has no end.");
             var (before, stride) = (ghoul.Position, leap.Stride);
             var events = Tick(world, ghoul);
             var moved = FlatDistance(before, ghoul.Position);
@@ -287,9 +288,12 @@ public class GhoulLeapCourseTests
         Assert.True(leap.HasHit);
         for (var half = 0; half < 4; half++)
         {
-            while (!leap.Moves(1f) && (int)MathF.Floor((leap.Stride - GhoulLeapMotion.StartsInPhase) * 2f) % 4 != half)
+            // On in its crawl, by turns until just after the one hand and just after the other.
+            leap.End();
+            for (var i = 0; leap.WouldBeMirrored != (half % 2 != 0); i++)
             {
-                leap.End();
+                Assert.True(i < 1000, "It never sets down the other hand.");
+                leap.Moves(1f);
             }
 
             var (stride, mirrored) = (leap.Stride, leap.WouldBeMirrored);
