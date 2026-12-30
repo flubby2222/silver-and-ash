@@ -1,0 +1,11 @@
+# The fixed fittings of the crypt (issue #1815): four coffins in a row along the wall across from the door, their heads to
+# the wall. Words and units: docs/level-format.md. Places are metres from the corner of the outer wall of crypt.txt: the
+# inside begins at 2/2 and is 14 x 10 m.
+
+# As high as a step: everybody walks over them.
+body sarg box -0.94 -0.33 0.94 0.33 0 0.4
+
+prop sarg 15 0 4.6 0
+prop sarg 15 0 6.2 0
+prop sarg 15 0 7.8 0
+prop sarg 15 0 9.4 0
