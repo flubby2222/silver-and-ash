@@ -135,6 +135,113 @@ public class GhoulLeapCourseTests
         Assert.False(((IEnemy)ghoul).BreakOffAttack(events));
     }
 
+    // ---- Its measures -------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void It_lands_beside_its_prey_an_arm_away_on_the_side_of_its_stride()
+    {
+        var sides = new HashSet<bool>();
+        for (var row = 11; row <= 14; row++)
+        {
+            for (var seed = 1; seed <= 4; seed++)
+            {
+                var (world, ghoul) = Arena(seed: seed, row: row);
+                RunTo(world, ghoul, () => ghoul.Leap!.Phase == GhoulLeapPhase.Landing);
+                var beside = world.Player.Position - ghoul.Position;
+                var right = Vector3.Cross(ghoul.Facing, Vector3.UnitY);
+                var side = ghoul.Leap!.IsMirrored ? -1f : 1f;
+                Assert.Equal(side * GhoulLeapMotion.PassesAt, Vector3.Dot(beside, right), 0.02f);
+                sides.Add(ghoul.Leap.IsMirrored);
+            }
+        }
+
+        Assert.Equal(2, sides.Count);
+    }
+
+    [Fact]
+    public void Whom_it_already_touches_it_cannot_pass()
+    {
+        var aim = new Vector3(3f, FloorAt, 4f);
+        Vector3 From(float distance) => aim + new Vector3(0f, 1f, distance);
+        Assert.Null(GhoulLeap.LinePast(aim, aim, false));
+        Assert.Null(GhoulLeap.LinePast(From(GhoulLeapMotion.PassesAt), aim, false));
+        Assert.Null(GhoulLeap.LinePast(From(GhoulLeapMotion.PassesAt + 0.005f), aim, true));
+        foreach (var distance in new[] { GhoulLeapMotion.PassesAt + 0.02f, 2f, 5f })
+        {
+            foreach (var mirrored in new[] { false, true })
+            {
+                // From the end of the line it is an arm to the aim, at a right angle to the line.
+                var line = GhoulLeap.LinePast(From(distance), aim, mirrored)!.Value;
+                var way = new Vector3(MathF.Sin(line.Yaw), 0f, MathF.Cos(line.Yaw));
+                var rest = (aim - (From(distance) + (way * line.Length))) with { Y = 0f };
+                Assert.Equal(GhoulLeapMotion.PassesAt, rest.Length(), 0.001f);
+                Assert.Equal(0f, Vector3.Dot(rest, way), 0.001f);
+                Assert.Equal(mirrored ? -1f : 1f, MathF.Sign(Vector3.Dot(rest, Vector3.Cross(way, Vector3.UnitY))));
+            }
+        }
+    }
+
+    [Fact]
+    public void How_far_it_comes_before_and_after_the_flight_is_known_beforehand()
+    {
+        // It gathers itself, but never goes backwards.
+        float Way(float far) => GhoulLeapMotion.NearSteps.Zip(GhoulLeapMotion.FarSteps, (near, farther) => MathF.Max(0f, float.Lerp(near, farther, far))).Sum();
+        foreach (var far in new[] { 0f, 0.5f, 1f })
+        {
+            Assert.Equal(Way(far), GhoulLeap.Approach(float.Lerp(GhoulLeapMotion.Near, GhoulLeapMotion.Far, far)), 0.0005f);
+        }
+
+        // At the speed of its crawl it runs on for as many ticks as there are; what the flight gives beyond that runs out.
+        const float Crawl = 5f;
+        var ticks = GhoulLeapMotion.Carry.Length - 1;
+        Assert.Equal(Crawl * ticks * Dt, GhoulLeap.RunOut(Crawl, Crawl), 0.001f);
+        Assert.Equal(((Crawl * ticks) + (3f * GhoulLeapMotion.Carry.Skip(1).Sum())) * Dt, GhoulLeap.RunOut(Crawl + 3f, Crawl), 0.001f);
+    }
+
+    [Fact]
+    public void It_leaps_from_the_least_to_the_most_distance_and_flight_and_no_farther()
+    {
+        var values = Leaping.GhoulLeap;
+        var leap = new GhoulLeap(values, 1);
+        Assert.True(leap.Wants(values.MinDistance));
+        Assert.True(leap.Wants(values.MaxDistance));
+        Assert.False(leap.Wants(values.MinDistance - 0.01f));
+        Assert.False(leap.Wants(values.MaxDistance + 0.01f));
+        Assert.True(leap.CanFly(values.MinFlight));
+        Assert.True(leap.CanFly(values.MaxFlight));
+        Assert.False(leap.CanFly(values.MinFlight - 0.01f));
+        Assert.False(leap.CanFly(values.MaxFlight + 0.01f));
+        leap.Announce(GhoulLeapMotion.Near, 0f);
+        Assert.Equal(0f, leap.Far);
+        leap.Announce(GhoulLeapMotion.Far, 0f);
+        Assert.Equal(1f, leap.Far);
+    }
+
+    [Fact]
+    public void The_next_leap_begins_afresh_and_out_of_the_stride_it_is_in()
+    {
+        var (world, ghoul) = At(GhoulLeapMotion.StrikesAt);
+        var leap = ghoul.Leap!;
+        Assert.True(leap.HasHit);
+        for (var half = 0; half < 4; half++)
+        {
+            while (!leap.Moves(1f) && (int)MathF.Floor((leap.Stride - GhoulLeapMotion.StartsInPhase) * 2f) % 4 != half)
+            {
+                leap.End();
+            }
+
+            var (stride, mirrored) = (leap.Stride, leap.WouldBeMirrored);
+            leap.Announce(5f, 0f);
+            Assert.InRange(stride - leap.Stride, -0.0001f, 0.5f);
+            Assert.Equal(mirrored, leap.IsMirrored);
+            Assert.False(leap.HasHit);
+            Assert.False(leap.IsFalling);
+            leap.End();
+        }
+
+        Assert.True(world.Player.Health > 0);
+    }
+
     // ---- Room above and beside it --------------------------------------------------------------------------------------
 
     [Theory]

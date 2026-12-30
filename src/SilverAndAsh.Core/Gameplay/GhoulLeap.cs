@@ -65,7 +65,7 @@ public sealed class GhoulLeap
     /// <summary>How many ticks ago it announced the leap; the ticks of <see cref="GhoulLeapMotion"/>.</summary>
     public int Ticks { get; private set; }
 
-    /// <summary>False if it passes its target on its own left, true on its right.</summary>
+    /// <summary>False if it has its target on its right when it passes it, true if on its left.</summary>
     public bool IsMirrored { get; private set; }
 
     /// <summary>True once its claw has hit in this leap.</summary>
@@ -133,7 +133,7 @@ public sealed class GhoulLeap
         _cooldownLeft = _cooldownTicks;
     }
 
-    /// <summary>The side of the line on which the target is while <see cref="Moves"/> says it may leap: true on its right.</summary>
+    /// <summary>The side of the line on which the target is while <see cref="Moves"/> says it may leap: true on its left.</summary>
     internal bool WouldBeMirrored => (HalfStrides(Stride) & 1) != 0;
 
     /// <summary>One tick further.</summary>
