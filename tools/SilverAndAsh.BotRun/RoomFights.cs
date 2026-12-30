@@ -25,6 +25,9 @@ internal sealed record RoomResult(
 {
     /// <summary>How far apart the attacks landed (issue #1403); null if it was not measured.</summary>
     public AttackSpacing? Spacing { get; init; }
+
+    /// <summary>The fight against Gorm (issue #1803); null in a room without him.</summary>
+    public BossFightTimes? Boss { get; init; }
 }
 
 /// <summary>
@@ -146,6 +149,7 @@ internal sealed class RoomFights
         var kills = new KillLog(values);
         var attacks = new AttackTally();
         var spacing = new AttackSpacing(values);
+        var boss = new BossWatch();
         var progress = new FightMode.Progress(world);
         long enteredAt = 0;
         var tier = 0;
@@ -179,6 +183,7 @@ internal sealed class RoomFights
             kills.Add(world.Events, world.Player.Combo.Tier);
             attacks.Add(world);
             spacing.Add(world);
+            boss.Add(world);
             if (progress.TicksUnchanged(world) >= FightMode.StuckTicks)
             {
                 end = FightEnd.Stuck;
@@ -188,7 +193,7 @@ internal sealed class RoomFights
 
         return new RoomResult(
             Path.ChangeExtension(template.Name, null), way, reaction, seed, end, world.Ticks - enteredAt, world.Statistics.DamageTaken, tier,
-            kills.Result, attacks) { Spacing = spacing };
+            kills.Result, attacks) { Spacing = spacing, Boss = boss.Result(world.Ticks) };
     }
 
     /// <summary>
@@ -229,7 +234,7 @@ internal sealed class RoomFights
 
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"ROOMS melee {Melee}, ranged {Ranged}, seeds {Seeds.Count}, depth {Depth:0.##} (budget {Deepened(balance).Difficulty.BudgetNear}), player health {balance.Player.MaxHealth}"));
-        foreach (var line in Table(results).Concat(AttackTable(results)).Concat(SpacingTable(results, SimulationClock.SecondsToTicks(DefaultGap))))
+        foreach (var line in Table(results).Concat(AttackTable(results)).Concat(SpacingTable(results, SimulationClock.SecondsToTicks(DefaultGap))).Concat(BossTable(results)))
         {
             Console.WriteLine(line);
         }
@@ -284,6 +289,27 @@ internal sealed class RoomFights
             var all = group.Select(each => each.Spacing).OfType<AttackSpacing>().ToList();
             yield return string.Create(CultureInfo.InvariantCulture,
                 $"| {room} | {Name(way)} | {reaction:0.00} | {AttackSpacing.Text(all.SelectMany(each => each.BetweenLandings), limit)} | {AttackSpacing.Text(all.SelectMany(each => each.BetweenHurts), limit)} | {AttackSpacing.Text(all.SelectMany(each => each.GhoulWaits))} | {AttackSpacing.Text(all.SelectMany(each => each.BatWaits))} | {AttackSpacing.Text(all.SelectMany(each => each.SkeletonWaits))} |");
+        }
+    }
+
+    /// <summary>
+    /// The fights against Gorm (issue #1803), for the same rows as <see cref="Table"/>; nothing without one.
+    /// </summary>
+    public static IEnumerable<string> BossTable(IReadOnlyList<RoomResult> results)
+    {
+        var against = results.Where(each => each.Boss is not null).ToList();
+        if (against.Count == 0)
+        {
+            yield break;
+        }
+
+        yield return "";
+        yield return "| room | way | reaction s " + BossFightTimes.Header;
+        yield return "|---|---|---" + BossFightTimes.Rule;
+        foreach (var (room, way, reaction, group) in Groups(against))
+        {
+            yield return string.Create(CultureInfo.InvariantCulture,
+                $"| {room} | {Name(way)} | {reaction:0.00} {BossFightTimes.Cells(group.Select(each => each.Boss!).ToList())}");
         }
     }
 

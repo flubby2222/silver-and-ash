@@ -137,7 +137,7 @@ public class RunMusicTests
 
         foreach (var target in world.Targets.ToList())
         {
-            target.TakeDamage(10_000, []);
+            target.TakeDamage(1_000_000, []);
         }
 
         var events = Play(world, music, PlayerInput.None, Second);

@@ -158,7 +158,7 @@ public class ChestAndBossLootTests
     /// <summary>Kills Gorm where he stands and lets his loot fall; returns the events.</summary>
     private static List<GameEvent> KillGorm(GameWorld world)
     {
-        world.Gorm!.TakeDamage(10_000, []);
+        world.Gorm!.TakeDamage(world.Gorm.Health, []);
         return Run(world, PlayerInput.None, 2);
     }
 

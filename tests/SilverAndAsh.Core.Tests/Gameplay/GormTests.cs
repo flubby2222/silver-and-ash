@@ -139,7 +139,7 @@ public class GormTests
         var world = GormHallWorld();
         Enter(world);
 
-        world.Gorm!.TakeDamage(10_000, []);
+        world.Gorm!.TakeDamage(world.Gorm.Health, []);
         var events = Run(world, PlayerInput.None, 30);
 
         var silver = Assert.Single(world.Loot, loot => loot.Kind == LootKind.Silver && loot.Amount >= 100);
@@ -154,7 +154,7 @@ public class GormTests
         var world = GormHallWorld();
         Enter(world);
 
-        world.Gorm!.TakeDamage(10_000, []);
+        world.Gorm!.TakeDamage(world.Gorm.Health, []);
         var events = Run(world, PlayerInput.None, 1);
 
         Assert.True(world.Rooms[1].IsCleared);

@@ -302,7 +302,7 @@ public class SilverTests
         Assert.Equal(0, world.Statistics.SilverCollected);
     }
 
-    private static void Kill(ITarget target) => target.TakeDamage(10_000, []);
+    private static void Kill(ITarget target) => target.TakeDamage(1_000_000, []);
 
     private static List<(Vector3, int)> SilverAfterKillingEverything(int seed, Balance? balance = null)
     {
