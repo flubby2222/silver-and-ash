@@ -35,18 +35,19 @@ public partial class CryptWardenSummonTests
 
     /// <summary>
     /// A bare combat room without doors: the player at one end, the wardens two cells before it. It seals in the first tick.
-    /// With <paramref name="blindAlley"/> its far half is an alley one cell wide.
+    /// With <paramref name="blindAlley"/> its far half is an alley one cell wide. Only a <paramref name="kind"/> that is an arena seals.
     /// </summary>
     private static GameWorld Hall(
-        Balance balance, int seed = 1, int depth = 16, int wardens = 1, bool isRoom = true, bool blindAlley = false, Func<Level, Level>? furnish = null)
+        Balance balance, int seed = 1, int depth = 16, int wardens = 1, bool isRoom = true, bool blindAlley = false, Func<Level, Level>? furnish = null,
+        RoomKind kind = RoomKind.Combat, IReadOnlyList<ChestPlan>? chests = null, IReadOnlyList<TeleporterPlan>? teleporters = null)
     {
         var map = string.Join('\n', Enumerable.Range(0, depth).Select(z => string.Concat(Enumerable.Range(0, Width).Select(x =>
             !IsFloor(x, z) ? '#' : x == Width / 2 && z == 1 ? 'P' : '.'))));
         var level = LevelParser.Parse(map).WithEnemies([], [], null, Enumerable.Range(0, wardens).Select(i => ((Width / 2) + (2 * i), 3)).ToList());
         level = furnish?.Invoke(level) ?? level;
         var floor = (from x in Enumerable.Range(0, Width) from z in Enumerable.Range(0, depth) where IsFloor(x, z) select (x, z)).ToList();
-        PlacedRoom[] rooms = isRoom ? [new(0, RoomKind.Combat, "test", 0, 0, Width, depth, 0, floor, [], [])] : [];
-        return new GameWorld(level, seed, balance, rooms: rooms);
+        PlacedRoom[] rooms = isRoom ? [new(0, kind, "test", 0, 0, Width, depth, 0, floor, [], [])] : [];
+        return new GameWorld(level, seed, balance, rooms: rooms, chests: chests, teleporters: teleporters);
 
         bool IsFloor(int x, int z) =>
             x > 0 && z > 0 && x < Width - 1 && z < depth - 1 && (!blindAlley || z < depth / 2 || x == Width / 2);
@@ -409,6 +410,25 @@ public partial class CryptWardenSummonTests
         Assert.DoesNotContain(events, e => e is CryptWardenSummonWindUp);
     }
 
+    [Theory]
+    [InlineData(RoomKind.Combat, true)]
+    [InlineData(RoomKind.Corridor, false)]
+    public void In_a_room_that_does_not_seal_it_never_calls(RoomKind kind, bool seals)
+    {
+        // The same hall, the warden in it from the start and after the player: only the seal is missing.
+        var world = Hall(OnlyCalls, kind: kind);
+        var events = Run(world, PlayerInput.None, 10 * Second);
+
+        Assert.Contains(world.CryptWardens[0], world.Rooms[0].Enemies);
+        Assert.Equal(seals, world.Rooms[0].IsSealed);
+        Assert.Equal(seals, events.Any(e => e is CryptWardenSummonWindUp));
+        Assert.Equal(seals, events.Any(e => e is CryptWardenSummoned));
+        if (!seals)
+        {
+            Assert.Equal(CryptWardenState.Advancing, world.CryptWardens[0].State);
+        }
+    }
+
     [Fact]
     public void In_real_rooms_they_rise_on_free_floor_of_the_room_in_the_ring_and_not_beside_the_player()
     {
@@ -455,7 +475,7 @@ public partial class CryptWardenSummonTests
                         FlatDistance(ghoul.Position, world.Player.Position) >= Values.SummonPlayerDistance - 0.001f, $"seed {seed}: a called ghoul rises beside the player.");
                 });
 
-                // They come out and get at the player: nobody is shut in.
+                // At least one of them comes out, gets at the player and strikes. That each one could is not checked here.
                 Assert.True(RunUntil(world, PlayerInput.None, 20 * Second, w => w.Events.OfType<GhoulStruck>().Any(blow => ids.Contains(blow.GhoulId))), $"seed {seed}: no called ghoul came through.");
                 break; // one room per run: the player now stands in it
             }

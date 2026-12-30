@@ -281,6 +281,23 @@ public class CryptWardenCallTests
     }
 
     [Fact]
+    public void A_warden_that_dies_while_his_arms_sink_after_a_broken_call_keeps_them_where_they_were()
+    {
+        var (play, shots) = Calling();
+        Watch(play, shots, 90);
+        play.World.ApplyStatus(play.Warden, StatusKind.Stun, play.World.Player);
+        Watch(play, shots, (int)CryptWardenReactions.CallBreakTicks / 2);
+        play.Struck(0f, damage: 1_000_000);
+        shots.Add(Look(play));
+        var died = shots[^1].Film;
+        Assert.True(play.Warden.IsDead);
+        Assert.InRange(died.CallWeight, 0.1f, 0.9f); // half-way down
+        Watch(play, shots, 40);
+
+        Assert.All(shots.Skip(shots.Count - 40), shot => Assert.Equal(died, shot.Film));
+    }
+
+    [Fact]
     public void A_hit_in_the_recovery_after_the_call_keeps_the_staff_over_the_floor()
     {
         var (play, shots) = Calling();

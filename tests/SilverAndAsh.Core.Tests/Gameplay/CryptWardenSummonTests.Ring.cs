@@ -15,9 +15,10 @@ public partial class CryptWardenSummonTests
 
     /// <summary>A call with the warden at <paramref name="warden"/> and the player at <paramref name="player"/> while it is announced and done.</summary>
     private static (GameWorld World, List<Ghoul> Ghouls) CallAt(
-        Vector3 warden, Vector3 player, int seed = 1, Balance? balance = null, Func<Level, Level>? furnish = null)
+        Vector3 warden, Vector3 player, int seed = 1, Balance? balance = null, Func<Level, Level>? furnish = null,
+        IReadOnlyList<ChestPlan>? chests = null, IReadOnlyList<TeleporterPlan>? teleporters = null)
     {
-        var world = Hall(balance ?? OnlyCalls, seed, furnish: furnish);
+        var world = Hall(balance ?? OnlyCalls, seed, furnish: furnish, chests: chests, teleporters: teleporters);
         UntilAnnounced(world);
         world.CryptWardens[0].PlaceAt(warden);
         world.Player.PlaceAt(player);
@@ -113,6 +114,51 @@ public partial class CryptWardenSummonTests
             AssertRule(world, ghouls);
             var up = new Vector3(0f, 0.5f, 0f);
             Assert.All(ghouls, ghoul => Assert.True(LineOfSight.IsClear(world.Level, world.CryptWardens[0].Position + up, ghoul.Position + up), "Behind a column."));
+        }
+    }
+
+    /// <summary>The middle of cell (5, 7); the cells one step aside and one step on lie 2.8 m from it, in the middle of the ring.</summary>
+    private static readonly Vector3 OnACell = new(11f, 0f, 15f);
+
+    [Fact]
+    public void Nobody_rises_among_the_mirrors_of_a_teleporter()
+    {
+        // Four of them round the warden, each with an open side towards it.
+        TeleporterPlan[] teleporters = [.. new[] { (4, 6), (6, 6), (4, 8), (6, 8) }.Select(cell =>
+            new TeleporterPlan(cell.Item1, cell.Item2, 0, TeleporterSite.Midway) { Facing = new Vector2(5 - cell.Item1, 7 - cell.Item2) })];
+        for (var seed = 1; seed <= 24; seed++)
+        {
+            var (world, ghouls) = CallAt(OnACell, OnACell + new Vector3(0f, 0f, -9f), seed, teleporters: teleporters);
+
+            // Every other rule would let one rise there: a ghoul fits in between the mirrors, in the ring and in the warden's sight.
+            var up = new Vector3(0f, BodySizes.Ghoul.Height / 2f, 0f);
+            Assert.All(teleporters, teleporter =>
+            {
+                var middle = world.Level.CellCenter(teleporter.X, teleporter.Z);
+                Assert.False(CharacterCollision.Overlaps(world.Level, middle, BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height));
+                Assert.InRange(FlatDistance(middle, OnACell), Values.SummonRingMin, Values.SummonRingMax);
+                Assert.True(LineOfSight.IsClear(world.Level, OnACell + up, middle + up));
+            });
+
+            Assert.Equal(3, ghouls.Count);
+            AssertRule(world, ghouls);
+            Assert.All(ghouls, ghoul => Assert.DoesNotContain(teleporters, teleporter => (teleporter.X, teleporter.Z) == Cell(ghoul.Position)));
+        }
+    }
+
+    [Fact]
+    public void Nobody_rises_in_or_against_a_standing_chest()
+    {
+        ChestPlan[] chests = [new(4, 6, 0, ItemTier.Common, false, false), new(6, 8, 0, ItemTier.Common, false, false)];
+        for (var seed = 1; seed <= 12; seed++)
+        {
+            var (world, ghouls) = CallAt(OnACell, OnACell + new Vector3(0f, 0f, -9f), seed, chests: chests);
+
+            Assert.All(world.Chests, chest => Assert.Equal(1f, chest.RiseFraction));
+            Assert.Equal(3, ghouls.Count);
+            AssertRule(world, ghouls);
+            Assert.All(ghouls, ghoul => Assert.All(world.Chests, chest => Assert.True(
+                FlatDistance(ghoul.Position, chest.Position) > BodySizes.Ghoul.Radius + chest.RoundBody.Radius + 0.2f, $"seed {seed}: at a chest.")));
         }
     }
 
