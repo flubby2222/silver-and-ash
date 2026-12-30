@@ -741,7 +741,7 @@ public class EnemyMinimumDistanceTests(ITestOutputHelper output)
                     Assert.All(enemies, enemy => Assert.True(enemy.IsOut, $"Seed {seed}, room {plan.Index}: enemy {enemy.Id} never comes out."));
                     foreach (var enemy in enemies)
                     {
-                        ((ITarget)enemy).TakeDamage(10_000, []);
+                        ((ITarget)enemy).TakeDamage(1_000_000, []);
                     }
 
                     world.Tick(PlayerInput.None);

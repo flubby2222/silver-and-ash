@@ -408,7 +408,7 @@ public class KeyTests
         return (expected - (3.5 * deviation), expected + (3.5 * deviation));
     }
 
-    private static void Kill(ITarget target) => target.TakeDamage(10_000, []);
+    private static void Kill(ITarget target) => target.TakeDamage(1_000_000, []);
 
     private static List<Vector3> KeysAfterKillingEverything(int seed)
     {

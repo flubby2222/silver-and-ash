@@ -191,6 +191,19 @@ dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --room all --
 | `bat past due until its spit` | wie lange eine Fledermaus nach Ablauf ihrer Pause noch kreiste, bevor sie glühte (auch ohne Sicht): im Mittel / am längsten |
 | `skeleton past its pause until it spans` | wie lange ein Armbrust-Skelett nach Ablauf der Pause seit seinem letzten Schuss noch brauchte, bis es wieder spannte (auch ohne Sicht oder auf dem Weg zu einem Platz; nach einer Flucht zählt es nicht): im Mittel / am längsten |
 
+**Kampf gegen Gorm (#1803):** Ist Gorm dabei (`--room boss/great-hall` oder `all`), folgt eine vierte Tabelle. Der Lauf zu Gorm schreibt dasselbe je Seed in eine Zeile und am Ende je Waffe in zwei Zeilen `GORM`. Gezählt ab dem Beginn des Bosskampfs, Mittel über die Kämpfe mit dem Wert:
+
+| Spalte | Bedeutung |
+|---|---|
+| `Gorm fell`, `fight s` | gewonnene Kämpfe und ihre Dauer bis zu seinem Tod |
+| `phase 2 at s` | der Drop der Bossmusik, mit dem Phase 2 beginnt |
+| `columns broken` | im Mittel gebrochene Säulen der gewonnenen Kämpfe, von wie vielen |
+| `all columns broke`, `at s` | Kämpfe (auch verlorene), in denen die letzte Säule brach, und wann (die Zeit nur aus gewonnenen) |
+| `fight after that s (share)` | was danach noch vom Kampf kam, in Sekunden und als Anteil |
+| `sections in phase 1` | begonnene Abschnitte der Musik in Phase 1 (Anfang, Schlagzeug, Schleife) |
+| `passes of phase 2` | begonnene Durchläufe der 16-s-Schleife von Phase 2 |
+| `changes off the bar` | Abschnittswechsel, die nicht auf einem Takt lagen, von allen (alle Kämpfe) |
+
 **Beim Lesen:** Zeit und Schaden verschiedener Arten nur vergleichen, wenn alle drei den Raum gleich oft geräumt haben. Wenige Seeds streuen stark; für eine Werte-Entscheidung mehr Seeds nehmen. Die Zahlen sagen, was *dieser* Bot schafft (siehe unten). **Nicht dabei:** Der Gruftwächter kommt nur in Ebenen mit Boss-Raum vor, in einem einzelnen Kampfraum also nie; Gaben und Stufenaufstiege aus früheren Räumen fehlen.
 
 #### Reaktionszeit (`--reaction`)

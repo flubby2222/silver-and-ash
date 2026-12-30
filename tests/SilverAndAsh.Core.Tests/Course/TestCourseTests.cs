@@ -47,7 +47,7 @@ public class TestCourseTests
     {
         var run = new CourseRun(Seed);
         run.WalkToTheBossRoom();
-        run.World.Gorm!.TakeDamage(10_000, run.Events);
+        run.World.Gorm!.TakeDamage(run.World.Gorm.Health, run.Events);
         run.Run(PlayerInput.None, SimulationClock.SecondsToTicks(Balance.Default.Gorm.StairsRiseTime) + 1);
         var stairs = Assert.IsType<Stairs>(run.World.Stairs);
         Assert.True(stairs.CanInteract, "The stairs never stood.");

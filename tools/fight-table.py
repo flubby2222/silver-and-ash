@@ -48,6 +48,9 @@ def rooms(lines):
     # [survived, fought, cleared, seconds of the cleared, damage of all]
     totals = collections.defaultdict(lambda: [0, 0, 0, 0.0, 0.0])
     for line in lines:
+        # A table row begins with its first stroke; "GORM <weapon> | ..." lines of whole runs are none (issue #1803).
+        if not line.startswith("|"):
+            continue
         cells = [cell.strip() for cell in line.split("|")[1:-1]]
         if len(cells) != 10 or cells[0] in ("room", "all rooms") or cells[0].startswith("---"):
             continue

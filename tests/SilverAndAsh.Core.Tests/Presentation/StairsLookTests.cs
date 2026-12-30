@@ -164,7 +164,7 @@ public class StairsLookTests
         var world = GormHallWorld();
         EnterGormHall(world);
 
-        world.Gorm!.TakeDamage(10_000, []);
+        world.Gorm!.TakeDamage(world.Gorm.Health, []);
         world.Tick(PlayerInput.None);
 
         var stairs = Assert.IsType<Stairs>(world.Stairs);
