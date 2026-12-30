@@ -1,0 +1,57 @@
+--- a/src/SilverAndAsh.Core/Photos/MotionScenes.cs
++++ b/src/SilverAndAsh.Core/Photos/MotionScenes.cs
+@@ -221,12 +221,14 @@
+         .. LootShimmerScenes.Clips(),
+         .. CrossbowSkeletonScenes.Clips(),
+         .. CryptWardenDeathScenes.Clips(),
++        new("chest-reveal-epic-clip", "The whole reveal of an Epic piece out of an open chest 2.4 m away: the flashing models, the three strikes, the piece rising (issue #1339).",
++            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Epic, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Epic) + 20 }, FrameEvery: 1),
+         new("chest-reveal-common-clip", "The whole reveal of a Common piece out of an open chest 2.4 m away: the flashing models, the one strike, the piece rising (issue #1339).",
+-            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Common, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Common) + 20 }),
++            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Common, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Common) + 20 }, FrameEvery: 1),
+         new("chest-reveal-vampiric-clip", "The whole reveal of a Vampiric piece out of an open chest 2.4 m away: the flashing models, the five strikes with their rays, the piece rising (issue #1339).",
+-            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Vampiric, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Vampiric) + 20 }),
++            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Vampiric, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Vampiric) + 20 }, FrameEvery: 1),
+         new("chest-first-find-clip", "The whole reveal of an Epic piece found for the first time, out of an open chest 2.4 m away: the black models flash, the black piece rises with cracks, bursts into splinters and shows in its colour (issue #1312).",
+-            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Epic, 0)) { FirstFind = true, Ticks = ChestReveal.TotalTicks(ItemTier.Epic) + 70 }),
++            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Epic, 0)) { FirstFind = true, Ticks = ChestReveal.TotalTicks(ItemTier.Epic) + 70 }, FrameEvery: 1),
+         new("chest-first-find-weapon-clip", "The whole reveal of a Rare weapon (the rifle) found for the first time: the black weapon rises with cracks on its surface, its shell bursts into nine fragments that fly away and fall, and it shows in its colour (issue #1312).",
+             studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Rare, 0, Equipment.Of(WeaponKind.Rifle))) { FirstFind = true, Ticks = ChestReveal.TotalTicks(ItemTier.Rare) + 70 }),
+         ThrowingKnivesScenes.Straight(),
+--- a/src/SilverAndAsh.Core/Presentation/ChestReveal.cs
++++ b/src/SilverAndAsh.Core/Presentation/ChestReveal.cs
+@@ -27,10 +27,10 @@
+     public const int SettleTicks = ChestRevealTiming.SettleTicks;
+ 
+     /// <summary>Ticks after the last strike before the piece begins to rise (until then it lies in the chest, small).</summary>
+-    public const int RiseDelay = 18;
++    public const int RiseDelay = 0;
+ 
+     /// <summary>Ticks the piece takes to rise.</summary>
+-    public const int RiseTicks = 28;
++    public const int RiseTicks = SettleTicks;
+ 
+     /// <summary>Ticks the rays of a strike take to grow to their full length.</summary>
+     public const int RayGrow = 16;
+@@ -61,10 +61,10 @@
+     public const float RiseStartScale = 0.25f;
+ 
+     /// <summary>The piece rises 5 cm past its hover height and settles back.</summary>
+-    public const float RiseOvershoot = 0.05f;
++    public const float RiseOvershoot = 0.24f;
+ 
+     /// <summary>Degrees the piece turns more than a lying piece does while it rises (a turn and a half).</summary>
+-    public const float RiseTurnDegrees = 540f;
++    public const float RiseTurnDegrees = 270f;
+ 
+     /// <summary>Ticks between two flashes at the very start and, growing with the square of the time, at the end.</summary>
+     public const int FlashGapFirst = 4;
+@@ -170,7 +170,7 @@
+     {
+         var progress = RiseProgress(tier, tick);
+         var eased = 1f - MathF.Pow(1f - progress, 3f);
+-        var overshoot = RiseOvershoot * MathF.Sin(MathF.PI * progress) * progress;
++        var overshoot = RiseOvershoot * MathF.Sin(MathF.PI * progress) * (1f - progress);
+         return PlaneHeight + ((HoverHeight - PlaneHeight) * eased) + overshoot;
+     }
+ 

@@ -1,0 +1,58 @@
+--- a/src/SilverAndAsh.Core/Photos/MotionScenes.cs
++++ b/src/SilverAndAsh.Core/Photos/MotionScenes.cs
+@@ -221,12 +221,14 @@
+         .. LootShimmerScenes.Clips(),
+         .. CrossbowSkeletonScenes.Clips(),
+         .. CryptWardenDeathScenes.Clips(),
++        new("chest-reveal-epic-clip", "The whole reveal of an Epic piece out of an open chest 2.4 m away: the flashing models, the three strikes, the piece rising (issue #1339).",
++            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Epic, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Epic) + 20 }, FrameEvery: 1),
+         new("chest-reveal-common-clip", "The whole reveal of a Common piece out of an open chest 2.4 m away: the flashing models, the one strike, the piece rising (issue #1339).",
+-            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Common, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Common) + 20 }),
++            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Common, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Common) + 20 }, FrameEvery: 1),
+         new("chest-reveal-vampiric-clip", "The whole reveal of a Vampiric piece out of an open chest 2.4 m away: the flashing models, the five strikes with their rays, the piece rising (issue #1339).",
+-            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Vampiric, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Vampiric) + 20 }),
++            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Vampiric, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Vampiric) + 20 }, FrameEvery: 1),
+         new("chest-first-find-clip", "The whole reveal of an Epic piece found for the first time, out of an open chest 2.4 m away: the black models flash, the black piece rises with cracks, bursts into splinters and shows in its colour (issue #1312).",
+-            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Epic, 0)) { FirstFind = true, Ticks = ChestReveal.TotalTicks(ItemTier.Epic) + 70 }),
++            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Epic, 0)) { FirstFind = true, Ticks = ChestReveal.TotalTicks(ItemTier.Epic) + 70 }, FrameEvery: 1),
+         new("chest-first-find-weapon-clip", "The whole reveal of a Rare weapon (the rifle) found for the first time: the black weapon rises with cracks on its surface, its shell bursts into nine fragments that fly away and fall, and it shows in its colour (issue #1312).",
+             studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Rare, 0, Equipment.Of(WeaponKind.Rifle))) { FirstFind = true, Ticks = ChestReveal.TotalTicks(ItemTier.Rare) + 70 }),
+         ThrowingKnivesScenes.Straight(),
+--- a/src/SilverAndAsh.Game/Rendering/ChestRevealView.cs
++++ b/src/SilverAndAsh.Game/Rendering/ChestRevealView.cs
+@@ -95,7 +95,10 @@
+     // Rays: equal numbers left and right, mirrored; a Bayer 4x4 dither, a bright core and the tier colour at the edges.
+     private static void DrawRays(Matrix4x4 yaw, ItemTier tier, int stage, int tick, float time, Color colour)
+     {
+-        var amount = ChestReveal.RayAmount(tier, stage, tick);
++        var age = tick - ChestReveal.StrikeTick(stage);
++        var impact = MathF.Exp(-age / 9f);
++        var amount = MathF.Max(impact, ChestReveal.RayAmount(tier, stage, tick) * 0.68f);
++        colour = Mix(colour, impact * 0.48f);
+         if (amount <= 0f)
+         {
+             return;
+@@ -111,11 +114,11 @@
+         {
+             for (var rank = 0; rank < perSide; rank++)
+             {
+-                var degrees = 14f + (20f * rank / Math.Max(perSide - 1, 1)) + (side * sway * 0.5f);
++                var degrees = 12f + (32f * impact) + (24f * rank / Math.Max(perSide - 1, 1)) + (side * sway * 0.5f);
+                 var angle = MathF.PI / 180f * degrees * side;
+                 var length = (0.95f + (0.12f * (rank % 3)) + (0.07f * count)) * 0.85f * amount * lengthFactor;
+-                var width = (0.07f + (0.008f * count)) * amount * widthFactor * 1.1f;
+-                var origin = new Vector3(side * (0.04f + (0.03f * rank)), PlaneTop + 0.012f, RayDepth - (0.01f * rank));
++                var width = (0.07f + (0.008f * count)) * amount * widthFactor * (1.2f + 1.65f * impact);
++                var origin = new Vector3(side * (0.04f + (0.03f * rank)), PlaneTop + 0.012f, 0.06f - (0.01f * rank));
+                 DrawRay(yaw, origin, angle, length, width, colour);
+                 DrawEmber(yaw, origin, width, colour);
+             }
+@@ -232,7 +235,7 @@
+                 var angle = ChestReveal.Hash(index, strike) * MathF.Tau;
+                 var reach = (0.15f + (0.6f * ChestReveal.Hash(index, strike + 20))) * life;
+                 var rise = (0.9f * ChestReveal.Hash(index, strike + 40) * life) - (0.6f * life * life);
+-                var position = new Vector3(MathF.Cos(angle) * reach * 0.6f, PlaneTop + 0.04f + rise, MathF.Sin(angle) * reach * 0.3f);
++                var position = new Vector3(MathF.Cos(angle) * reach * 0.6f, PlaneTop + 0.04f + rise, MathF.Sin(angle) * reach * 0.18f);
+                 var fade = 1f - life;
+                 var paint = Mix(colour, 0.4f * fade);
+                 paint = new Color((byte)(paint.R * fade), (byte)(paint.G * fade), (byte)(paint.B * fade), (byte)255);

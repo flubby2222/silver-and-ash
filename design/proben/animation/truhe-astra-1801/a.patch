@@ -1,0 +1,53 @@
+--- a/src/SilverAndAsh.Core/Photos/MotionScenes.cs
++++ b/src/SilverAndAsh.Core/Photos/MotionScenes.cs
+@@ -221,12 +221,14 @@
+         .. LootShimmerScenes.Clips(),
+         .. CrossbowSkeletonScenes.Clips(),
+         .. CryptWardenDeathScenes.Clips(),
++        new("chest-reveal-epic-clip", "The whole reveal of an Epic piece out of an open chest 2.4 m away: the flashing models, the three strikes, the piece rising (issue #1339).",
++            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Epic, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Epic) + 20 }, FrameEvery: 1),
+         new("chest-reveal-common-clip", "The whole reveal of a Common piece out of an open chest 2.4 m away: the flashing models, the one strike, the piece rising (issue #1339).",
+-            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Common, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Common) + 20 }),
++            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Common, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Common) + 20 }, FrameEvery: 1),
+         new("chest-reveal-vampiric-clip", "The whole reveal of a Vampiric piece out of an open chest 2.4 m away: the flashing models, the five strikes with their rays, the piece rising (issue #1339).",
+-            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Vampiric, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Vampiric) + 20 }),
++            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Vampiric, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Vampiric) + 20 }, FrameEvery: 1),
+         new("chest-first-find-clip", "The whole reveal of an Epic piece found for the first time, out of an open chest 2.4 m away: the black models flash, the black piece rises with cracks, bursts into splinters and shows in its colour (issue #1312).",
+-            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Epic, 0)) { FirstFind = true, Ticks = ChestReveal.TotalTicks(ItemTier.Epic) + 70 }),
++            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Epic, 0)) { FirstFind = true, Ticks = ChestReveal.TotalTicks(ItemTier.Epic) + 70 }, FrameEvery: 1),
+         new("chest-first-find-weapon-clip", "The whole reveal of a Rare weapon (the rifle) found for the first time: the black weapon rises with cracks on its surface, its shell bursts into nine fragments that fly away and fall, and it shows in its colour (issue #1312).",
+             studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Rare, 0, Equipment.Of(WeaponKind.Rifle))) { FirstFind = true, Ticks = ChestReveal.TotalTicks(ItemTier.Rare) + 70 }),
+         ThrowingKnivesScenes.Straight(),
+--- a/src/SilverAndAsh.Game/Rendering/ChestRevealView.cs
++++ b/src/SilverAndAsh.Game/Rendering/ChestRevealView.cs
+@@ -69,6 +69,30 @@
+             DrawParticles(yaw, stage, time, colour);
+         }
+ 
++        // Draw the light back into the chest before each strike.
++        if (stage < ChestReveal.StrikeCount(tier))
++        {
++            var left = ChestReveal.StrikeTick(stage + 1) - tick;
++            if (left <= 24)
++            {
++                var t = 1f - left / 24f;
++                var light = Mix(colour, t * 0.8f);
++                Rlgl.Begin(DrawMode.Quads);
++                for (var side = -1; side <= 1; side += 2)
++                {
++                    for (var i = 0; i < 7; i++)
++                    {
++                        var x = side * (0.055f + i * 0.046f) * (1f - t * t);
++                        var origin = new Vector3(x, PlaneTop + 0.012f, 0.04f);
++                        var height = (0.72f - i * 0.06f) * MathF.Sin(MathF.PI * t);
++                        DrawRay(yaw, origin, -x * 0.65f, height, 0.035f, light);
++                    }
++                }
++
++                Rlgl.End();
++            }
++        }
++
+         DrawSparks(yaw, tier, tick, time);
+         DrawFlash(pickups, drop, chest, tick, seconds, shader, models, discovery);
+         DrawRising(pickups, drop, chest, tick, alpha, seconds, shader, models, discovery, shards);
