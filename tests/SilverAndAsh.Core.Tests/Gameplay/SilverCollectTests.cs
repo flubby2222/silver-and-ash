@@ -53,7 +53,7 @@ public class SilverCollectTests
         Assert.True(world.Rooms[1].IsSealed);
     }
 
-    private static void Kill(ITarget target) => target.TakeDamage(10_000, []);
+    private static void Kill(ITarget target) => target.TakeDamage(1_000_000, []);
 
     // Ticks until the world has no silver on the floor any more (at most 10 s) and returns the events.
     private static List<GameEvent> RunUntilNoSilverLies(GameWorld world, int maxTicks = 10 * 60) =>

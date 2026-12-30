@@ -13,14 +13,14 @@ namespace SilverAndAsh.Game.Rendering;
 internal partial interface ICryptWardenView : IDisposable
 {
     /// <summary>
-    /// Draws a warden at film tick <paramref name="swingTick"/> of its blow (<see cref="CryptWardenSwing"/>; 0 is the guard),
+    /// Draws a warden at <paramref name="film"/> of its blow and call (<see cref="CryptWardenSwing"/>; tick 0 is the guard),
     /// a star of the size <paramref name="star"/> in its eye (<see cref="CounterStar"/>, 0 for none), standing at <paramref name="position"/>, looking along <paramref name="facing"/>.
     /// <paramref name="reaction"/> flashes the figure and jerks it back after a hit (issue #1398); the pose of the blow
     /// goes on unchanged under it, and the star is never covered by the flash. <paramref name="healFlash"/> brightens the
     /// figure after another warden's ring healed it (issue #1608); the flash of a hit goes first. <paramref name="recoil"/>
     /// lays the pose of a blow over it all (issue #1686); the star stays in the eye of that pose.
     /// </summary>
-    void Draw(float swingTick, float star, Vector3 position, Vector3 facing, HitReaction reaction, float healFlash, WardenRecoil recoil = default);
+    void Draw(WardenFilm film, float star, Vector3 position, Vector3 facing, HitReaction reaction, float healFlash, WardenRecoil recoil = default);
 }
 
 /// <summary>Loading the crypt warden's view and drawing the showroom's wardens.</summary>
@@ -48,7 +48,7 @@ internal static class CryptWardenViews
         {
             if (view.MaySee(warden.Position + new Vector3(0f, CryptWardenLook.Height / 2f, 0f), CryptWardenLook.BoundingRadius))
             {
-                figure.Draw(CryptWardenLook.SwingTickOf(warden.Stance), warden.Stance == CryptWardenStance.Announce ? 1f : 0f, warden.Position, warden.Facing, default, 0f);
+                figure.Draw(new WardenFilm(CryptWardenLook.SwingTickOf(warden.Stance)), warden.Stance == CryptWardenStance.Announce ? 1f : 0f, warden.Position, warden.Facing, default, 0f);
             }
         }
     }
@@ -59,8 +59,8 @@ internal static class CryptWardenEnemyViews
 {
     /// <summary>
     /// Draws every living crypt warden of <paramref name="wardens"/> that is out of its hiding place and that
-    /// <paramref name="view"/> may see, in the pose of its blow (<see cref="CryptWardenSwing.TickOf"/>; at rest outside
-    /// the blow), a star in its eye while it can be countered, flashing and giving way by <paramref name="reactions"/>
+    /// <paramref name="view"/> may see, in the pose of its blow or its call (<see cref="CryptWardenReactions.FilmOf"/>;
+    /// at rest outside both), a star in its eye while it can be countered, flashing and giving way by <paramref name="reactions"/>
     /// after a hit, brightening by <paramref name="signs"/> after a heal. Call between BeginFigures and EndFigures.
     /// </summary>
     public static void DrawEnemies(
@@ -70,11 +70,12 @@ internal static class CryptWardenEnemyViews
         {
             // Before the cull: the time of the pose goes on out of sight as well.
             var recoil = reactions.RecoilOf(warden);
+            var film = reactions.FilmOf(warden);
             var shown = warden.ShownPosition;
             if (view.MaySee(shown + new Vector3(0f, CryptWardenLook.Height / 2f, 0f), CryptWardenLook.BoundingRadius))
             {
                 figure.Draw(
-                    CryptWardenSwing.TickOf(warden), reactions.StarOf(warden), shown, warden.Facing, reactions.Of(warden.Id),
+                    film, reactions.StarOf(warden), shown, warden.Facing, reactions.Of(warden.Id),
                     signs.FlashOf(warden.Id), recoil);
             }
         }
@@ -90,9 +91,9 @@ internal sealed partial class ModelCryptWardenView(TexturedModel model, LevelSha
     private readonly Matrix4x4[] _posed = new Matrix4x4[CryptWardenLook.Parts.Count];
     private readonly Matrix4x4[] _frames = new Matrix4x4[CryptWardenLook.Parts.Count];
 
-    public void Draw(float swingTick, float star, Vector3 position, Vector3 facing, HitReaction reaction, float healFlash, WardenRecoil recoil = default)
+    public void Draw(WardenFilm film, float star, Vector3 position, Vector3 facing, HitReaction reaction, float healFlash, WardenRecoil recoil = default)
     {
-        CryptWardenSwing.Pose(swingTick, _pivots, _posed);
+        CryptWardenSwing.Pose(film, _pivots, _posed);
         WardenRecoilPose.Apply(recoil, _pivots, _posed);
         reaction = recoil.Under(reaction);
         var place = reaction.Jerk * ModelPlacement.Place(position, facing);
@@ -150,7 +151,7 @@ internal sealed partial class PlaceholderCryptWardenView : ICryptWardenView
     private static readonly EnemyEyes BoxEye = new([Vector3.Zero], EnemyEyes.CryptWarden.Scale);
 
     // The boxes have no pose of a blow: they keep the jerk.
-    public void Draw(float swingTick, float star, Vector3 position, Vector3 facing, HitReaction reaction, float healFlash, WardenRecoil recoil = default)
+    public void Draw(WardenFilm film, float star, Vector3 position, Vector3 facing, HitReaction reaction, float healFlash, WardenRecoil recoil = default)
     {
         var body = reaction.Jerk * ModelPlacement.Place(position, facing);
         var flash = reaction.Critical ? GhoulAnimations.CriticalFlashColor : GhoulAnimations.FlashColor;
@@ -161,7 +162,7 @@ internal sealed partial class PlaceholderCryptWardenView : ICryptWardenView
         ShadedBox.Draw(Matrix4x4.CreateTranslation(0f, 1.6f, 0f) * body, new Vector3(0.9f, 0.9f, 0.55f), Shown(Cloth));
         ShadedBox.Draw(Matrix4x4.CreateTranslation(0f, 2.25f, 0.05f) * body, new Vector3(0.4f, 0.5f, 0.4f), Shown(Socket));
 
-        var pole = swingTick > 0f
+        var pole = film.SwingTick > 0f || film.CallWeight > 0.5f
             ? Matrix4x4.CreateRotationX(-0.6f) * Matrix4x4.CreateTranslation(0.7f, 2.0f, 0.1f)
             : Matrix4x4.CreateTranslation(0.6f, 1.1f, 0.2f);
         ShadedBox.Draw(pole * body, new Vector3(0.1f, 2.2f, 0.1f), Shown(Wood));

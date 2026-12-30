@@ -82,6 +82,9 @@ public enum SeedStream
 
     /// <summary>Which rooms get a crypt warden when more could than a level may hold (<c>EnemyPlacement</c>, issue #1518).</summary>
     Wardens,
+
+    /// <summary>Where the ghouls a crypt warden calls come out (<c>GameWorld</c>, issue #1567).</summary>
+    Summons,
 }
 
 /// <summary>
@@ -121,6 +124,7 @@ public static class SeedStreams
         SeedStream.PropSilver => (seed * 4177) ^ 0x5A1C_0443,
         SeedStream.PropPlace => (seed * 5209) ^ 0x3B0C_1443,
         SeedStream.Wardens => (seed * 4691) ^ 0x3A4D_1518,
+        SeedStream.Summons => (seed * 7027) ^ 0x6C0D_1567,
         _ => throw new ArgumentOutOfRangeException(nameof(stream), stream, "No such seed stream."),
     });
 

@@ -128,6 +128,43 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Zwischenschritt – 30.12.2026 (#1803, Gorm: dreifaches Leben, vorläufig)
+
+**Anlass:** Issue #1803 aus dem Spieltest: Gorm soll dreimal so viel Leben haben.
+
+| Wert | vorher | neu | Bedeutung |
+|---|---|---|---|
+| `gorm.maxHealth` | 3600 | 10800 | Gorms Leben. Phase 2 beginnt weiter beim Anteil `music.tensionHealth` (0,67), der Balken zeigt weiter nur den Anteil |
+
+**Balance-Report:** Er rechnet Gorms Leben in „Enemy health (with Gorm)“ und in die Kampfzeit ein, also +7200 Gegner-Leben und bei der Klinge (100 Schaden/s) +72 s je Lauf.
+
+**Gemessen** mit dem Kampf-Bot in der Halle (`fight --room boss/great-hall --seeds 1..20 --reaction 0,0.25`, je Waffenpaar ein Lauf, `--repo` mit alten bzw. neuen Werten). Alle Zellen 20/20 gewonnen. Die Keule kann der Bot nicht führen.
+
+| Waffe | Reaktion | Kampf in s | Phase 2 ab s | Säulen zerstört (Mittel von 6) | alle 6 zerstört | Abschnitte Phase 1 | Durchläufe Phase 2 | Wechsel neben der Taktgrenze |
+|---|---|---|---|---|---|---|---|---|
+| Klinge | 0,00 | 45,9 → 128,5 | 33,8 → 58,7 | 3,0/6 → 3,2/6 | 0/20 → 0/20 | 1,0 → 3,0 | 0,0 → 4,0 | 0/100 |
+| Klinge | 0,25 | 37,9 → 100,5 | 30,9 → 49,8 | 3,0/6 → 3,5/6 | 0/20 → 0/20 | 1,0 → 2,0 | 0,0 → 3,0 | 0/80 |
+| Pistole | 0,00 | 68,9 → 198,3 | 38,3 → 83,2 | 4,6/6 → 4,0/6 | 0/20 → 0/20 | 2,0 → 5,0 | 1,0 → 7,0 | 0/140 |
+| Pistole | 0,25 | 68,6 → 200,1 | 38,1 → 83,0 | 4,5/6 → 4,6/6 | 0/20 → 0/20 | 2,0 → 5,0 | 1,0 → 7,0 | 0/140 |
+| Klinge + Pistole | 0,00 | 35,7 → 92,1 | 30,7 → 49,8 | 3,6/6 → 3,9/6 | 0/20 → 0/20 | 1,0 → 2,0 | 0,0 → 2,0 | 0/80 |
+| Klinge + Pistole | 0,25 | 32,4 → 85,0 | 27,8 → 44,9 | 3,0/6 → 4,6/6 | 0/20 → 0/20 | 1,0 → 2,0 | 0,0 → 2,0 | 0/80 |
+| Axt | 0,00 | 43,3 → 116,3 | 32,9 → 56,7 | 3,0/6 → 3,0/6 | 0/20 → 0/20 | 1,0 → 3,0 | 0,0 → 3,0 | 0/100 |
+| Axt | 0,25 | 38,4 → 96,3 | 29,8 → 49,8 | 3,0/6 → 3,5/6 | 0/20 → 0/20 | 1,0 → 2,0 | 0,0 → 2,2 | 0/80 |
+| Armbrust | 0,00 | 61,8 → 204,6 | 33,9 → 85,9 | 4,6/6 → 4,5/6 | 0/20 → 0/20 | 1,5 → 5,0 | 1,0 → 6,8 | 0/140 |
+| Armbrust | 0,25 | 57,1 → 183,3 | 34,1 → 67,9 | 5,0/6 → 4,6/6 | 0/20 → 0/20 | 1,0 → 4,0 | 1,0 → 7,0 | 0/120 |
+| Axt + Armbrust | 0,00 | 25,2 → 77,8 | - → 42,7 | 3,0/6 → 3,0/6 | 0/20 → 0/20 | 1,0 → 2,0 | 0,0 → 2,0 | 0/80 |
+| Axt + Armbrust | 0,25 | 21,4 → 64,4 | - → 38,7 | 2,5/6 → 5,0/6 | 0/20 → 0/20 | 1,0 → 2,0 | 0,0 → 1,0 | 0/80 |
+| Peitsche | 0,00 | 64,2 → 178,3 | 38,7 → 77,6 | 4,5/6 → 5,0/6 | 0/20 → 0/20 | 2,0 → 4,0 | 1,0 → 6,0 | 0/120 |
+| Peitsche | 0,25 | 61,3 → 168,3 | 37,8 → 73,8 | 4,0/6 → 3,5/6 | 0/20 → 0/20 | 2,0 → 4,0 | 1,0 → 5,4 | 0/120 |
+| Flinte | 0,00 | 68,9 → 190,7 | 36,5 → 84,5 | 5,0/6 → 5,0/6 | 0/20 → 0/20 | 1,6 → 5,0 | 1,5 → 6,2 | 0/140 |
+| Flinte | 0,25 | 59,4 → 180,3 | 36,3 → 76,8 | 4,5/6 → 5,5/6 | 0/20 → 9/20 bei 94,3 s, danach noch 95,6 s (50%) | 1,6 → 4,0 | 1,0 → 5,9 | 0/120 |
+| Peitsche + Flinte | 0,00 | 38,6 → 103,1 | 30,7 → 50,9 | 3,6/6 → 4,5/6 | 0/20 → 0/20 | 1,0 → 2,0 | 0,0 → 2,8 | 0/80 |
+| Peitsche + Flinte | 0,25 | 38,8 → 99,5 | 29,8 → 49,8 | 3,0/6 → 5,0/6 | 0/20 → 0/20 | 1,0 → 2,0 | 0,0 → 2,9 | 0/80 |
+
+**Beim Lesen:** Der Bot weicht fast allem aus (Schaden an ihm 0 bis auf einzelne Zellen), hat in der Raum-Vorschau keine Gaben und keine Beute und nutzt die Säulen nicht als Deckung. Die Zeiten sind Vergleichswerte, keine Spieldauer; die Säulen brechen nur durch Gorms Angriffe. Abschnitte Phase 1 zählt begonnene Abschnitte der Bossmusik (Anfang, Schlagzeug, Schleife), Durchläufe Phase 2 die 16-s-Schleife. Bei „alle 6 zerstört“ brachen vor der Änderung in keiner Zelle alle Säulen.
+
+**Ganze Läufe** (`fight --seeds 1..3 --reaction 0.25`, fünf Waffen, ohne Befunde), Kampf gegen Gorm in s: Klinge 38,4 → 96,9, Pistole 69,8 → 200,4, Axt 38,7 → 96,1, Peitsche 57,5 → 158,4, Armbrust 52,6 → 175,3 (Mittel der Läufe, die Gorm erreichten). Phase 2 ab 30–40 s → 50–84 s. Alle 6 Säulen brachen vorher nie, jetzt in 1 von 3 Läufen mit der Pistole (bei 98,0 s, danach 101,1 s, 51 %) und 1 von 3 mit der Armbrust (bei 81,1 s, danach 93,5 s, 54 %). Kein Abschnittswechsel neben der Taktgrenze.
+
 ### Zwischenschritt – 27.12.2026 (#1044, Peitsche nach Abstand, vorläufig)
 
 Die Aussagen zur Peitsche in Runde 7 darunter beschreiben den Stand **vor** diesem Schritt.
@@ -1995,6 +2032,46 @@ Zweiter Angriff des Gruftwächters: Er stößt den Stab auf den Boden und lässt
 | `ringIntervalHurtAllies` | 5 | dieselbe Pause, solange ein verletzter Verbündeter im Umkreis steht |
 
 Die Pause läuft ab dem ersten Verfolgen (erster Ring also nach 9 s) und ab jedem Ring neu; Tests rechnen mit `Balance.Default`.
+
+## Gruftwächter: Ghule rufen und mehr Leben (#1567, vorläufig)
+
+Dritter Angriff: Er ruft Ghule aus dem Boden seines Raums. Alle Werte stehen unter `cryptWarden` und sind Startwerte der Leitung bis zum Spieltest.
+
+| Wert | Standard | Bedeutung |
+|---|---|---|
+| `maxHealth` | 400 (vorher 300) | Leben |
+| `summonWindUpTime` | 2 | Ankündigung in Sekunden, immer gleich lang (Ring: 1,8, Schlag: 1) |
+| `summonMax` | 3 | so viele von ihm gerufene Ghule leben höchstens zugleich; ein Ruf füllt nur auf; 0 = er ruft nie |
+| `summonInterval` | 20 | Sekunden von Ruf zu Ruf; der erste kommt so lange nach dem ersten Verfolgen |
+| `summonRingMin`, `summonRingMax` | 2 und 4 | Ring um den Wächter, in dem sie aufsteigen (Meter, Mitte zu Mitte) |
+| `summonPlayerDistance` | 1,5 | so viele Meter bleibt jeder Spieler frei |
+| `summonFirstHitDelay` | 1 | Sekunden nach dem Auftauchen, vor denen kein Schlag von ihnen trifft |
+
+**Wo sie auftauchen** (Urteil vom 27.12.2026: „Sie sollten um ihn herum spawnen.“): gleichmäßig verteilt im Ring, wo es geht in seiner Mitte. Steht etwas im Weg, dreht sich der Ring weiter; geht es gleichmäßig nicht (Ecke, Wand im Rücken), nimmt jeder nächste die Richtung, die am weitesten von den anderen weg ist. Reicht der Platz nicht, kommen weniger. `difficulty.playerDistance` gilt für sie nicht mehr, `difficulty.emergeTime` schon. Sie greifen wie alle anderen nacheinander an (`attackTurns`, #1403) und geben weder Erfahrung noch Beute.
+
+**Wie viel schwerer der Raum wird** (Kampf-Bot, `fight --seeds 1..20 --weapon blade,pistol,axe --reaction 0.25`, je Waffe 20 Läufe; Zeit und Schaden je betretenem Wächterraum, Zeile `WARDEN ROOMS` des Bots). „Vorher“ ist derselbe Stand mit `summonMax` 0 und 300 Leben; Zeile für Zeile gleich mit `main` (08a1a117):
+
+| Waffe | Sekunden vorher → jetzt | Schaden vorher → jetzt | im Raum gestorben vorher / jetzt | Rufe, Ghule | Treffer gerufener Ghule |
+|---|---|---|---|---|---|
+| Klinge | 26,2 → 31,0 | 17,7 → 19,3 | 1 / 1 von 15 | 5, 15 | 0 |
+| Pistole | 52,7 → 72,2 | 6,9 → 10,0 | 0 / 0 von 18 | 41, 123 | 2 |
+| Axt | 27,1 → 31,3 | 11,3 → 11,3 | 1 / 1 von 15 | 7, 21 | 0 |
+
+Der Raum dauert 15 bis 37 % länger. Gewonnen: 51 von 60 Läufen vorher und nachher. Mit Klinge und Axt ist der Raum oft vorbei, bevor er ruft (12 Rufe in 30 Räumen), mit der Pistole ruft er gut zweimal je Raum. Jeder Ruf brachte drei Ghule.
+
+Mit einem langsameren Bot (`--reaction 0.4`, Seeds 1..30, je Waffe 15 Wächterräume): Pistole 45,1 → 59,0 s und 22,1 → 27,5 Schaden je Raum, 2 → 4 Tode, 13 → 11 gewonnene Läufe; Klinge 23,4 → 24,8 s und 27,3 → 35,1 Schaden, 7 → 9 Tode, gewonnen keiner. Mit der Klinge trafen gerufene Ghule 6-mal, alle in den ersten 2 s nach dem Auftauchen, frühestens nach 1,00 s: Wer nahe am Wächter steht und langsam reagiert, bekommt den Ring zu spüren. Grenze der Messung: Der schnelle Bot weicht Schlägen von Ghulen fast fehlerlos aus. Für einen Menschen ist der Raum vermutlich stärker schwerer geworden; das zeigt erst der Spieltest.
+
+**Stand beim Einbau (30.12.2026, mit Haltung, Klang und `main` 17aa8790: Taumeln, Konter, versetzte Angriffe, Wege um Säulen).** Dieselbe Messung noch einmal (`fight --seeds 1..20 --weapon blade,pistol,axe --reaction 0.25`), beide Seiten auf diesem Stand; „ohne“ heißt `summonMax` 0 und 300 Leben:
+
+| Waffe | Sekunden je Wächterraum ohne → mit | Schaden ohne → mit | im Raum gestorben ohne / mit | Rufe angesagt / gelungen, Ghule | Treffer gerufener Ghule | Läufe gewonnen ohne → mit |
+|---|---|---|---|---|---|---|
+| Klinge | 35,3 → 43,3 | 16,3 → 17,5 | 0 / 1 von 16 | 17 / 14, 42 | 1 | 18 → 17 von 20 |
+| Pistole | 52,0 → 83,5 | 9,7 → 9,7 | 0 / 0 von 18 | 50 / 49, 147 | 0 | 20 → 20 von 20 |
+| Axt | 29,8 → 35,6 | 11,9 → 11,9 | 1 / 1 von 16 | 13 / 10, 30 | 0 | 17 → 17 von 20 |
+
+Der Raum dauert mit Klinge und Axt rund ein Fünftel länger, mit der Pistole 61 % (zuvor gemessen: 37 %); der Schaden bleibt fast gleich. Wer nur schießt, verbringt also am meisten Zeit mit dem Ruf: Das ist der Punkt für den Spieltest, zuerst an `summonInterval` oder `maxHealth` zu drehen. Abgebrochen hat der Bot keinen Ruf, er kontert nicht gezielt; die Rufe ohne Ghule endeten mit dem Tod des Wächters oder dem des Spielers.
+
+**Kampf-Bot in einzelnen Räumen** (`fight --room all --depth 1 --seeds 1..5 --reaction 0,0.25 --parallel 2`) gegen `main`: Ausgabe zeilengleich. In diesen Räumen steht kein Gruftwächter; der Lauf zeigt nur, dass sich sonst nichts verschiebt. **Balance-Report** vorher → nachher: Leben aller Gegner einer Ebene 13093 → 13227 (die 100 Leben mehr je Wächter), Kampfzeit mit der Klinge 2,18 → 2,20 min, Ebene zusammen 10,99 → 11,01 min, alle übrigen Zeilen gleich. Der Report rechnet gerufene Ghule nicht mit.
 
 ## Gruftwächter: Reichweite des Hiebs (#1331, vorläufig)
 

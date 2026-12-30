@@ -1,0 +1,44 @@
+// Werkzeug fuer die Filme der Probe #1567: laesst die Clip-Szenen wie beim Filmen laufen und schreibt je Tick die
+// Ereignisse des Rufs und die Klaenge, die das Spiel dazu abspielen wuerde (SoundCues mit Entfernung und Richtung).
+using System.Globalization;
+using System.Text.Json;
+using SilverAndAsh.Core;
+using SilverAndAsh.Core.Audio;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Photos;
+
+var repo = args[0];
+var balance = BalanceFile.Load(Path.Combine(repo, "assets", "balance.json")).Balance;
+var studio = new PhotoStudio([], balance);
+var result = new Dictionary<string, object>();
+foreach (var name in args.Skip(1))
+{
+    var clip = MotionScenes.All.Single(scene => scene.Name == name);
+    var setup = clip.Build(studio);
+    var world = setup.World;
+    var sounds = new SoundCues(PhotoStudio.Seed);
+    var cues = new List<object>();
+    var calls = new List<object>();
+    var tick = 0;
+    setup.Film(clip.FrameEvery, _ => { }, () =>
+    {
+        tick++;
+        var listener = SoundListener.Of(world.Player);
+        foreach (var cue in sounds.For(world, SoundPack.Default, listener))
+        {
+            cues.Add(new { tick, file = cue.File, volume = cue.Volume, pan = cue.Pan, stop = cue.Stop });
+        }
+
+        foreach (var e in world.Events)
+        {
+            if (e is CryptWardenSummonWindUp or CryptWardenSummonBroken or CryptWardenSummoned)
+            {
+                var mix = Hearing.MixFor(e, listener, balance.Hearing);
+                calls.Add(new { tick, kind = e.GetType().Name, volume = mix.Volume, pan = mix.Pan });
+            }
+        }
+    });
+    result[name] = new { ticks = tick, frameEvery = clip.FrameEvery, calls, cues };
+}
+
+Console.WriteLine(JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = false }));

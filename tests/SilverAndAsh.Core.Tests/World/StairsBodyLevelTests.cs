@@ -70,7 +70,7 @@ public class StairsBodyLevelTests
         EnterGormHall(world);
         Assert.Empty(world.Level.Stairs);
 
-        world.Gorm!.TakeDamage(10_000, []);
+        world.Gorm!.TakeDamage(world.Gorm.Health, []);
         RunTicks(world, PlayerInput.None, 1);
 
         var stairs = Assert.IsType<Stairs>(world.Stairs);
@@ -85,7 +85,7 @@ public class StairsBodyLevelTests
     {
         var world = GormHallWorld(balance: Tough);
         EnterGormHall(world);
-        world.Gorm!.TakeDamage(10_000, []);
+        world.Gorm!.TakeDamage(world.Gorm.Health, []);
         RunTicks(world, PlayerInput.None, 1);
         Assert.NotEmpty(world.Level.Stairs);
 
