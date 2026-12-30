@@ -6,8 +6,8 @@ using SilverAndAsh.Core.World;
 namespace SilverAndAsh.Core.Tests.World;
 
 /// <summary>
-/// The fixed places of the teleporters (issue #979): in the start room in the corner right of the exit, and midway in the room
-/// farthest, by walking, from the other two.
+/// The fixed places of the teleporters (issue #979): in the start room in the corner right of the exit, and midway halfway,
+/// by walking, between it and the one at the boss gate (issue #1809).
 /// </summary>
 public class TeleporterSpotsTests
 {
@@ -252,29 +252,86 @@ public class TeleporterSpotsTests
         return TeleporterPlacement.Place(level with { Rooms = rooms, Teleporters = null });
     }
 
+    // Issue #1809: the rule changed from "farthest from both other teleporters" to "halfway between them".
     [Fact]
-    public void The_midway_teleporter_stands_in_the_room_farthest_by_walking_from_the_other_two()
+    public void The_midway_teleporter_stands_halfway_in_a_room_the_shortest_way_to_the_boss_leads_through()
     {
         Assert.All(Levels.Value, level =>
         {
-            var start = At(level, TeleporterSite.Start);
-            var gate = At(level, TeleporterSite.BossGate);
-            var fromStart = Walk(level, (start.X, start.Z));
-            var fromGate = Walk(level, (gate.X, gate.Z));
+            var (fromStart, fromGate, shortest) = Ways(level);
 
-            // Combat and treasure rooms that can be walked to without a key or a broken wall; the way is to their middle.
+            // The combat rooms with a cell on a shortest way, each with how far from halfway that way is in it at best.
             var rooms = level.Rooms
-                .Where(room => room.Kind is RoomKind.Combat or RoomKind.Treasure)
-                .Select(room => (room.Index, Middle: PlacementMath.MiddleCell(room.FloorCells)))
-                .Where(room => fromStart.ContainsKey(room.Middle))
-                .Select(room => (room.Index, Start: fromStart[room.Middle], Gate: fromGate[room.Middle]))
-                .OrderByDescending(room => Math.Min(room.Start, room.Gate))
-                .ThenByDescending(room => room.Start + room.Gate)
+                .Where(room => room.Kind == RoomKind.Combat)
+                .Select(room => (room.Index, Way: room.FloorCells
+                    .Where(cell => fromStart.ContainsKey(cell) && fromStart[cell] + fromGate[cell] == shortest)
+                    .ToList()))
+                .Where(room => room.Way.Count > 0)
+                .Select(room => (room.Index, Off: room.Way.Min(cell => Math.Abs(fromStart[cell] - fromGate[cell]))))
+                .OrderBy(room => room.Off)
                 .ThenBy(room => room.Index)
                 .ToList();
 
             var midway = At(level, TeleporterSite.Midway);
-            Assert.True(rooms[0].Index == midway.Room, $"seed {level.Seed}: room {midway.Room}, farthest is {rooms[0]}");
+            Assert.True(rooms[0].Index == midway.Room, $"seed {level.Seed}: room {midway.Room}, halfway is {rooms[0]}");
+        });
+    }
+
+    // The acceptance criteria of issue #1809, counted in rooms through every door. Before it, the midway teleporter was
+    // on the way or one room beside it in 7 % of the levels and in a dead end in 68 %.
+    [Fact]
+    public void The_midway_teleporter_is_on_the_way_to_the_boss_or_one_room_beside_and_hardly_ever_in_a_dead_end()
+    {
+        var near = 0;
+        var deadEnds = 0;
+        foreach (var level in Levels.Value)
+        {
+            var fromStart = RoomsFrom(level, [At(level, TeleporterSite.Start).Room]);
+            var gate = At(level, TeleporterSite.BossGate).Room;
+            var fromGate = RoomsFrom(level, [gate]);
+            var onTheWay = level.Rooms.Select(room => room.Index).Where(room => fromStart[room] + fromGate[room] == fromStart[gate]).ToList();
+
+            var midway = At(level, TeleporterSite.Midway).Room;
+            near += RoomsFrom(level, onTheWay)[midway] <= 1 ? 1 : 0;
+            deadEnds += level.Doors.Where(door => door.Joins(midway)).Select(door => door.Beyond(midway)).Distinct().Count() <= 1 ? 1 : 0;
+        }
+
+        Assert.True(near >= 0.95 * Levels.Value.Length, $"on the way or beside it in {near} of {Levels.Value.Length} levels");
+        Assert.True(deadEnds <= 0.05 * Levels.Value.Length, $"in a dead end in {deadEnds} of {Levels.Value.Length} levels");
+    }
+
+    [Fact]
+    public void Without_a_place_on_the_way_the_midway_teleporter_stands_as_close_beside_it_as_it_can()
+    {
+        Assert.All(Levels.Value.Take(40), level =>
+        {
+            var (fromStart, fromGate, shortest) = Ways(level);
+            var onTheWay = level.Rooms
+                .Where(room => room.FloorCells.Any(cell => fromStart.ContainsKey(cell) && fromStart[cell] + fromGate[cell] == shortest))
+                .Select(room => room.Index)
+                .ToList();
+
+            // No room on the way has a free cell.
+            var full = level with
+            {
+                Rooms = level.Rooms.Select(room => onTheWay.Contains(room.Index) ? room with { ChestSlots = room.FloorCells } : room).ToList(),
+                Teleporters = level.Teleporters!.Where(t => t.Site != TeleporterSite.Midway).ToList(),
+            };
+
+            // The fewest rooms beside the way first, then the branch nearest to halfway.
+            var aside = RoomsFrom(level, onTheWay, withoutKey: true);
+            var expected = level.Rooms
+                .Where(room => room.Kind is RoomKind.Combat or RoomKind.Treasure && !onTheWay.Contains(room.Index))
+                .Select(room => (room.Index, Middle: PlacementMath.MiddleCell(room.FloorCells)))
+                .Where(room => fromStart.ContainsKey(room.Middle))
+                .OrderBy(room => aside[room.Index])
+                .ThenBy(room => Math.Abs(fromStart[room.Middle] - fromGate[room.Middle]))
+                .ThenBy(room => room.Index)
+                .First();
+
+            var midway = At(TeleporterPlacement.PlaceMidway(full), TeleporterSite.Midway);
+
+            Assert.True(expected.Index == midway.Room, $"seed {level.Seed}: room {midway.Room}, nearest beside is {expected}");
         });
     }
 
@@ -315,7 +372,7 @@ public class TeleporterSpotsTests
     }
 
     [Fact]
-    public void A_room_without_a_free_cell_leaves_the_midway_teleporter_to_the_next_farthest()
+    public void A_room_without_a_free_cell_leaves_the_midway_teleporter_to_another_room()
     {
         Assert.All(Levels.Value.Take(20), level =>
         {
@@ -392,6 +449,36 @@ public class TeleporterSpotsTests
 
         Assert.Equal(0, inItsWay);
         Assert.True(withWell >= Levels.Value.Length / 2, $"Only {withWell} levels have a well - the test would prove nothing.");
+    }
+
+    // The cells walked from the start teleporter and from the one at the boss gate, and the shortest way between them.
+    private static (Dictionary<(int X, int Z), int> FromStart, Dictionary<(int X, int Z), int> FromGate, int Shortest) Ways(
+        GeneratedLevel level)
+    {
+        var start = At(level, TeleporterSite.Start);
+        var gate = At(level, TeleporterSite.BossGate);
+        var fromStart = Walk(level, (start.X, start.Z));
+        return (fromStart, Walk(level, (gate.X, gate.Z)), fromStart[(gate.X, gate.Z)]);
+    }
+
+    // Rooms gone through from the nearest of the rooms in from to every room - through every door, or without a key and
+    // a broken wall.
+    private static Dictionary<int, int> RoomsFrom(GeneratedLevel level, IReadOnlyList<int> from, bool withoutKey = false)
+    {
+        var way = from.ToDictionary(room => room, _ => 0);
+        var queue = new Queue<int>(from);
+        while (queue.TryDequeue(out var room))
+        {
+            foreach (var door in level.Doors.Where(door => door.Joins(room)))
+            {
+                if (!(withoutKey && door.Kind is DoorKind.Locked or DoorKind.Cracked) && way.TryAdd(door.Beyond(room), way[room] + 1))
+                {
+                    queue.Enqueue(door.Beyond(room));
+                }
+            }
+        }
+
+        return way;
     }
 
     // The cells walked from one cell to every cell it reaches (straight, not diagonal), locked doors and cracked walls
