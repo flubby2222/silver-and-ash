@@ -64,6 +64,7 @@ public static class BalanceFile
         "items.huntersBootsSpeed", "items.ironFlaskHeal", "items.silverRosaryHeal", "items.quickdrawHolsterReload",
         "items.huntersEyeCritDamage", "items.leech.share",
         "ghoul.knockbackFactor", "bat.knockbackFactor", "variants.ghoul.knockbackFactor",   // 0 = stands firm (issue #1023)
+        "cryptWarden.summonMax", "cryptWarden.summonFirstHitDelay",   // 0 = it calls nobody, its ghouls strike at once (issue #1567)
         "cryptWarden.knockbackFactor", "weight.heavyKnockbackMax", "counter.knockback",   // 0 = no push; a counter still breaks the attack off (issue #1087)
         "impact.wallDamage", "impact.enemyDamage", "impact.minPathLeft", "impact.shove",   // 0 = no damage, any path counts, not moved (issue #1035)
         "gorm.rockfallInterval", "gorm.rockfallStones",   // 0 = no rockfall once his columns are gone (issue #1804)
@@ -89,6 +90,8 @@ public static class BalanceFile
         ["difficulty.doorDistance"] = Level.CellSize,
         ["difficulty.playerDistance"] = Level.CellSize,
         ["difficulty.sideDoorDistance"] = Level.CellSize,
+        ["cryptWarden.summonRingMin"] = 1,        // nearer the ghouls would rise inside the warden (issue #1567) ...
+        ["cryptWarden.summonPlayerDistance"] = 1, // ... or inside a player
         ["music.boonWindowCutoffHz"] = 100,       // below that the music is all but gone (issue #1269)
         ["music.boonWindowFadeSeconds"] = 0.05,   // a shorter fade is heard as a click (issue #1269)
     };
@@ -266,6 +269,7 @@ public static class BalanceFile
         ("gorm", "silverMin", "silverMax"),
         ("gorm", "nearRange", "farRange"),
         ("gorm", "swingLow", "swingHigh"),
+        ("cryptWarden", "summonRingMin", "summonRingMax"),
         ("difficulty", "doorDistance", "sideDoorDistance"),
         ("hearing", "nearDistance", "range"),
         ("statusEffects.cleansingFlame", "tickSeconds", "seconds"),   // at least one pulse while it burns

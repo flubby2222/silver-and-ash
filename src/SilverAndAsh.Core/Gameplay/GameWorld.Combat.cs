@@ -464,7 +464,8 @@ public sealed partial class GameWorld
             CountForCombo(hand, attacker, kills);
         }
 
-        if (wasAlive && target is IEnemy { IsDead: true } beaten)
+        // A called ghoul (issue #1567) is not even counted: it raises no multi-kill bonus either.
+        if (wasAlive && target is IEnemy { IsDead: true, IsSummoned: false } beaten)
         {
             attacker.AddExperience(kills.Add(beaten.Experience, Balance.Experience), _events);
         }
