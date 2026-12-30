@@ -10,7 +10,7 @@ namespace SilverAndAsh.BotRun;
 /// died in one, the seconds and the damage from the sealing to the end, and what the warden called. The whole run says
 /// little about it - most of its fights have no warden.
 /// </summary>
-internal sealed class WardenRooms
+internal sealed class WardenRooms : IEquatable<WardenRooms>
 {
     private readonly HashSet<int> _seen = [];
     private int _entered;
@@ -103,6 +103,17 @@ internal sealed class WardenRooms
         return string.Create(CultureInfo.InvariantCulture,
             $"{_entered} entered, {_cleared} cleared, {_deaths} deaths | {_ticks / 60.0 / rooms:0.0} s and {(double)_damage / rooms:0.0} damage per room | calls: {_announced} announced, {_broken} broken off, {_calls} done with {_ghouls} ghouls ({_short} with fewer) | blows of called ghouls landed: {_hits}, {_soonHits} within {Soon / 60} s after they were out, the soonest after {(_hits == 0 ? 0 : _soonest / 60.0):0.00} s");
     }
+
+    public bool Equals(WardenRooms? other) => other is not null && Counts == other.Counts;
+
+    public override bool Equals(object? obj) => Equals(obj as WardenRooms);
+
+    public override int GetHashCode() => Counts.GetHashCode();
+
+    // Everything that is counted: two runs with the same counts are the same result. What is only kept to count with (the
+    // rooms seen, when a ghoul came out) is not in it.
+    private (int, int, int, long, int, int, int, int, int, int, int, int, long) Counts =>
+        (_entered, _cleared, _deaths, _ticks, _damage, _announced, _broken, _calls, _ghouls, _short, _hits, _soonHits, _soonest);
 
     // A warden never leaves its sealed room, dead or alive.
     private static bool HasWarden(GameWorld world, RoomState room) =>
