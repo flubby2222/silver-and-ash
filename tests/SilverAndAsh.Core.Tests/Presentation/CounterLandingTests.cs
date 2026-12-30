@@ -21,7 +21,9 @@ public class CounterLandingTests
     private static (GameWorld World, Seen Seen) Counter(WeaponKind weapon, Action<GameWorld>? afterTick = null, bool inTheWindow = true)
     {
         var balance = Balance.Default with { Ghoul = Balance.Default.Ghoul with { MaxHealth = 100_000 } };
-        var world = new GameWorld(LevelParser.Parse("P.....\nG.....\n......\n......"), 1, balance);
+        // Room enough that the struck ghoul flies into no wall: that would be a second hit, with its own flash (issue #1035).
+        var world = new GameWorld(
+            LevelParser.Parse("..P.....\n..G.....\n........\n........\n........\n........\n........\n........"), 1, balance);
         world.Player.EquipMelee(weapon);
         var ghoul = world.Ghouls[0];
         var blows = new HeldBlows(world.Player.Id);
@@ -113,7 +115,9 @@ public class CounterLandingTests
     public void Only_the_countered_one_of_two_struck_in_one_swing_waits_for_the_weapon(WeaponKind weapon)
     {
         var balance = Balance.Default with { Ghoul = Balance.Default.Ghoul with { MaxHealth = 100_000 } };
-        var world = new GameWorld(LevelParser.Parse("P.....\nG.....\n......\n.....G"), 1, balance);
+        // As above, no wall within reach of either flight; the second ghoul keeps its place seen from the player.
+        var world = new GameWorld(
+            LevelParser.Parse("..P.....\n..G.....\n........\n.......G\n........\n........\n........\n........"), 1, balance);
         world.Player.EquipMelee(weapon);
         var (countered, other) = (world.Ghouls[0], world.Ghouls[1]);
         var (corner, ahead) = (other.Position, world.Player.Position + new Vector3(0f, 1f, 5f));

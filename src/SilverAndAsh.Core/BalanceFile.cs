@@ -65,6 +65,7 @@ public static class BalanceFile
         "items.huntersEyeCritDamage", "items.leech.share",
         "ghoul.knockbackFactor", "bat.knockbackFactor", "variants.ghoul.knockbackFactor",   // 0 = stands firm (issue #1023)
         "cryptWarden.knockbackFactor", "weight.heavyKnockbackMax", "counter.knockback",   // 0 = no push; a counter still breaks the attack off (issue #1087)
+        "impact.wallDamage", "impact.enemyDamage", "impact.minPathLeft", "impact.shove",   // 0 = no damage, any path counts, not moved (issue #1035)
         "gorm.chargeTurnRate", "gorm.chargeMinDistance", "gorm.chargeDamage", "gorm.chargeKnockback", "gorm.chargeClubReach", "gorm.chargeCooldown", "gorm.chargeRepeatWindUp",   // 0 = runs straight, at any distance, ... (issue #1231)
         "attackTurns.gap", "attackTurns.behindDelay", "attackTurns.waitPace", "attackTurns.keepPlaceTime",   // 0 = attacks land together, from behind as often, waiting enemies stand and lose their place with their reach (issue #1403)
         "hitShake.dealt.light.radians", "hitShake.dealt.light.seconds", "hitShake.dealt.heavy.radians", "hitShake.dealt.heavy.seconds",   // 0 = no shake (issue #1021)
@@ -176,6 +177,7 @@ public static class BalanceFile
         ["counter.window"] = 5,              // no announcement lasts longer (issue #1087)
         ["counter.minCharge"] = 1,           // the full charge
         ["counter.knockbackTime"] = 5,       // an enemy is held no longer than by the longest stagger (issue #1087)
+        ["impact.shoveTime"] = 5,            // the same for a shove (issue #1035)
         ["attackTurns.gap"] = 5,             // longer and a single enemy could no longer strike in its own rhythm (issue #1403)
         ["attackTurns.viewHalfAngle"] = 180,   // everything is seen
         ["attackTurns.behindDelay"] = 5,

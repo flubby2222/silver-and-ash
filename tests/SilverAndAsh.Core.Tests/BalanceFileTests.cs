@@ -889,6 +889,31 @@ public class BalanceFileTests
         Assert.Equal(0f, new CryptWarden(1, Vector3.Zero, balance: result.Balance).Knockback.Factor);
     }
 
+    [Fact]
+    public void The_damage_the_least_path_and_the_shove_of_an_impact_may_be_zero()
+    {
+        // Issue #1035: "0 = no damage, any path counts, not moved" is promised in balance.json.
+        var result = BalanceFile.Parse("""{ "impact": { "wallDamage": 0, "enemyDamage": 0, "minPathLeft": 0, "shove": 0 } }""");
+
+        Assert.Empty(result.Warnings);
+        Assert.Equal(Balance.Default.Impact with { WallDamage = 0, EnemyDamage = 0, MinPathLeft = 0f, Shove = 0f }, result.Balance.Impact);
+    }
+
+    [Theory]
+    [InlineData("""{ "impact": { "wallDamage": -1 } }""", "impact.wallDamage")]
+    [InlineData("""{ "impact": { "enemyDamage": -1 } }""", "impact.enemyDamage")]
+    [InlineData("""{ "impact": { "minPathLeft": -0.1 } }""", "impact.minPathLeft")]
+    [InlineData("""{ "impact": { "shove": -1 } }""", "impact.shove")]
+    [InlineData("""{ "impact": { "shoveTime": 0 } }""", "impact.shoveTime")]
+    [InlineData("""{ "impact": { "shoveTime": 5.5 } }""", "impact.shoveTime")]
+    public void An_impact_value_out_of_its_range_falls_back_to_its_standard(string json, string name)
+    {
+        var result = BalanceFile.Parse(json);
+
+        Assert.Equal(Balance.Default, result.Balance);
+        Assert.Contains(result.Warnings, w => w.Contains(name));
+    }
+
     [Theory]
     [InlineData("""{ "counter": { "window": 0 } }""", "counter.window")]
     [InlineData("""{ "counter": { "window": 5.5 } }""", "counter.window")]
