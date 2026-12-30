@@ -49,18 +49,23 @@ internal static class StairsScenes
                 var gorm = world.Gorm!;
                 var place = PlaceIn(world);
                 var towards = Vector3.Normalize((gorm.Position - place) with { Y = 0f });
-                world.Player.PlaceAt(place + (towards * 8f) + (new Vector3(towards.Z, 0f, -towards.X) * 6f));
+                var aside = new Vector3(towards.Z, 0f, -towards.X);
+
+                // The place lies between the two, so one view holds them all: he falls beyond it while the staircase rises.
+                ((IEnemy)gorm).PlaceAt(place + (towards * 5f) + (aside * 2.5f));
+                world.Player.PlaceAt(place - (towards * 6.5f) - (aside * 0.5f));
                 PhotoStudio.Face(world.Player, ChestOf(gorm));
                 gorm.TakeDamage(gorm.Health - 1, new List<GameEvent>());
                 var arrived = -1;
                 return new PhotoSetup(world)
                 {
-                    Ticks = 1200,
+                    Ticks = 380,
                     Input = tick =>
                     {
                         if (tick < TurnsAt)
                         {
-                            return PlayerInput.None with { Look = Towards(world.Player, ChestOf(gorm)), Shoot = tick == ShotAt };
+                            LookTo(world.Player, ChestOf(gorm));
+                            return PlayerInput.None with { Shoot = tick == ShotAt };
                         }
 
                         var stairs = world.Stairs!;
@@ -72,14 +77,13 @@ internal static class StairsScenes
 
                         // On the way up the eyes follow its top, before it they go up into the hole.
                         var height = arrived >= 0 ? HoleHeight : 1f + (3.4f * stairs.RiseFraction);
+                        LookTo(world.Player, place + new Vector3(0f, height, 0f));
                         return PlayerInput.None with
                         {
-                            Look = Towards(world.Player, place + new Vector3(0f, height, 0f)),
                             Move = arrived < 0 && stairs.CanInteract ? new Vector2(0f, 1f) : Vector2.Zero,
                             Interact = arrived >= 0 && tick == arrived + LooksUp,
                         };
                     },
-                    StopWhen = state => state.IsWon,
                 };
             }),
     ];
@@ -100,13 +104,14 @@ internal static class StairsScenes
         return world;
     }
 
-    // The mouse movement of one tick towards point, no faster than Turn.
-    private static Vector2 Towards(Player player, Vector3 point)
+    // The mouse of one tick turns the view towards point, no faster than Turn.
+    private static void LookTo(Player player, Vector3 point)
     {
         var to = point - player.EyePosition;
         var turn = MathF.IEEERemainder(player.View.YawRadians - MathF.Atan2(to.X, to.Z), MathF.Tau);
         var nod = player.View.PitchRadians - MathF.Atan2(to.Y, new Vector2(to.X, to.Z).Length());
         var way = new Vector2(turn, nod) / 8f;
-        return (way.Length() > Turn ? Vector2.Normalize(way) * Turn : way) / ControlSettings.MouseSensitivity;
+        way = way.Length() > Turn ? Vector2.Normalize(way) * Turn : way;
+        player.Look(PlayerInput.None with { Look = way / ControlSettings.MouseSensitivity });
     }
 }

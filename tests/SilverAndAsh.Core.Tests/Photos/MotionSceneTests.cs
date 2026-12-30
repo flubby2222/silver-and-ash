@@ -611,6 +611,29 @@ public class MotionSceneTests
     }
 
     [Fact]
+    public void The_staircase_clip_shows_gorm_fall_the_staircase_rise_and_a_player_climb_it()
+    {
+        // Issue #1813: played as in the game, nothing put in place - so the clip can miss its end.
+        var setup = Scene("stairs-climbed").Build(Studio());
+        var world = setup.World;
+        var stairsInView = 0;
+
+        setup.Film(2, tick =>
+        {
+            if (world.Stairs is { CanInteract: false } stairs)
+            {
+                var view = Vector2.Normalize(new Vector2(world.Player.View.Forward.X, world.Player.View.Forward.Z));
+                var way = Vector2.Normalize(new Vector2(stairs.Position.X - world.Player.Position.X, stairs.Position.Z - world.Player.Position.Z));
+                stairsInView += Vector2.Dot(view, way) > 0.95f ? 1 : 0;
+            }
+        });
+
+        Assert.True(world.Gorm!.IsDead, "Gorm still lives.");
+        Assert.True(stairsInView > 60, $"Only {stairsInView} pictures show the staircase rising.");
+        Assert.True(world.IsWon, $"Nobody climbed: the player is at {world.Player.Position}, the staircase at {world.Stairs?.Position}.");
+    }
+
+    [Fact]
     public void Only_the_column_clip_hides_hands_title_and_labels()
     {
         var hiding = MotionScenes.All.Where(scene => scene.Build(Studio()).ShowsOnlyTheWorld).Select(scene => scene.Name);
