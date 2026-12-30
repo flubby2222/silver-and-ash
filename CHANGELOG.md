@@ -7,6 +7,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Der Gruftwächter ruft Ghule (#1567, vorläufig):** Etwa alle 20 Sekunden reißt er beide Arme hoch, ein Chor setzt ein, und ein Kreis am Boden zieht sich um ihn zusammen; nach zwei Sekunden steigen bis zu drei Ghule rund um ihn aus dem Boden. Betäubung oder ein Konter brechen den Ruf ab, dann verstummt auch der Chor. Gerufene Ghule geben weder Erfahrung noch Beute, und der Raum ist erst geräumt, wenn auch sie tot sind. Er hat jetzt 400 statt 300 Leben.
 - **Armbrust-Skelett und Tod des Gruftwächters sind zu hören, das Skelett zeigt Treffer (#1559, #1686):** Das Skelett klingt beim Spannen, Schießen, bei Treffern, Schritten, auf der Flucht und im Tod; bricht es das Spannen ab, verstummt auch die Ansage. Ein Treffer wirft es je nach Richtung zurück, außer während es anlegt und spannt. Der Gruftwächter hat einen eigenen Todesklang.
 - **Neuer Boon „Impact“ (#1595, vorläufig):** Jede Wahl beim Levelaufstieg erhöht die Chance, dass ein Nahkampftreffer den Gegner taumeln lässt, um 3 Prozentpunkte.
 - **Kerzenflammen und Kerzenlicht (#1446):** Die Kerzenständer in den Räumen brennen: drei kleine, züngelnde Flammen werfen warmes Licht auf Boden und Wände im Umkreis von 3,2 m. Wände halten es auf.
