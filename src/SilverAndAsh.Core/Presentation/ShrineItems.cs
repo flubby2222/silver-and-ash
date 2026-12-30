@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace SilverAndAsh.Core.Presentation;
 
-/// <summary>The bar beside a list (item niches, settings): its whole height and the part that stands for the rows in view.</summary>
+/// <summary>The bar beside a list (item niches, end screen): its whole height and the part that stands for the rows in view.</summary>
 public readonly record struct ItemScrollBar(MenuRect Track, MenuRect Thumb);
 
 /// <summary>
@@ -76,7 +76,7 @@ public sealed partial class MenuLayout
 
     /// <summary>
     /// The bar over <paramref name="track"/> for a list of <paramref name="total"/> rows with <paramref name="shown"/> of
-    /// them in view from <paramref name="first"/> on, or null while all are in view - the items and the settings (issue #1030).
+    /// them in view from <paramref name="first"/> on, or null while all are in view - the items and the end screen (issue #1690).
     /// </summary>
     public static ItemScrollBar? ScrollBar(MenuRect track, int total, int shown, int first)
     {

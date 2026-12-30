@@ -666,11 +666,12 @@ Vorlage ist die angenommene Probe zu Gorms Halle (#1585). Der Level-Shader zeich
 
 ## Menüs (entschieden, Issue #351)
 
-**Seit dem 25.12.2026 (Issue #1631) gilt für Pausenmenü, Titel, Frage vor dem Beenden, Einstellungen und Reisefenster die gotische Tafel** (Entwurf B aus #1577; Urteil des Menschen zum HUD-Stil: „Wird der neue standard.“). Seit #1632 steht auch die Ausrüstung in der gotischen Tafel (Nietenplatte, Nischen, Schaufenster). C2 gilt darunter nur noch für die Kartenseite und die Reiter beider Seiten, bis deren eigenes Issue sie umstellt; die goldene Auswahl-Lanze haben auch sie. **Neue Fenster und Umbauten folgen [neue-menues.md](neue-menues.md):** Regel, Bausteine und Prüfliste.
+**Seit dem 25.12.2026 (Issue #1631) gilt für Pausenmenü, Titel, Frage vor dem Beenden, Einstellungen und Reisefenster die gotische Tafel** (Entwurf B aus #1577; Urteil des Menschen zum HUD-Stil: „Wird der neue standard.“). Seit #1632 steht auch die Ausrüstung in der gotischen Tafel (Nietenplatte, Nischen, Schaufenster). C2 gilt darunter nur noch für die Kartenseite, bis deren eigenes Issue sie umstellt; die goldene Auswahl-Lanze hat auch sie. Die Reiter sind seit #1805 kleine gotische Tafeln. **Neue Fenster und Umbauten folgen [neue-menues.md](neue-menues.md):** Regel, Bausteine und Prüfliste.
 
 - **Ein Baustein:** `TafelParts` (`Core`) mit den Teilen aus `tools/menu/menue_tafel.py`. Kein Fenster zeichnet einen eigenen Rahmen.
 - **Form:** ein gerader Körper aus dunklem Grund (80 % deckend) mit Silberfassung, darüber ein Spitzbogen. Schmale Tafeln (240) tragen die hohe Lanzette (Anstieg 160), breite (454, 654) einen flachen Bogen (8, 12), damit er in 480 Zeilen Platz hat.
 - **Nieten sind Pflicht:** an den Bogenansätzen, an der Spitze, an den unteren Ecken und an den geraden Seiten etwa alle 130 Einheiten eine (die Seite wird gerundet geteilt, unter 195 Einheiten bleibt sie ohne).
+- **Reiter** (Einstellungen, Karte, Ausrüstung; Urteil vom 30.12.2026: „mir passt nicht, dass du die alte menüauswahl übernommen hast. […] die sollten wir einmal an das neue design anpassen. zudem sollte der Text mittig im Feld stehen.“): Grund, Fassung und Nieten wie die Tafel, oben ein flacher Giebel (Anstieg 4), 42 hoch. Alle gleich hoch; der offene nur durch goldene Fassung und goldene Schrift. Die Schrift steht in der Mitte des Felds, gemessen an der sichtbaren Schrift.
 - **Kopf und Linie:** Die Überschrift (3-fach) steht in der Tafel, darunter eine Silberlinie mit Spitzen (180 breit); bei Einstellungen und Reisefenster trennen die vorhandenen Überschriften.
 - **Auswahl:** die goldene Lanze (spitz an beiden Enden) mit goldener Schrift. Die übrigen Einträge stehen im Titel, im Pausenmenü und bei „Quit?“ hell; in den Einstellungen stehen die Zeilennamen und „Back“ in der gedämpften zweiten Farbe, die Werte hell. Zeilen unter 33 Höhe nehmen die kleine Lanze, gestaucht wird sie nicht.
 - **Pausenmenü:** links, das Spiel bleibt rechts unter einem leichten Schleier sichtbar. Im Bogen vier Spitzbogenfenster aus rotem Glas, jedes ein Viertel des Lebens, von unten gefüllt.
@@ -679,7 +680,7 @@ Vorlage ist die angenommene Probe zu Gorms Halle (#1585). Der Level-Shader zeich
 
 - **Schmale, hohe Tafeln:** Halbbreite 120 px, also 240 px breit (Runde 1: 300 px). Einträge im Abstand von 62 px, Cursor 36 px hoch.
 - **Hoher, steiler Giebel** über jeder Tafel (Halbbreite 15 px, Höhe 20 px), bei 1× gut sichtbar, mit kleinem Auge darunter.
-- **Steile Reiter** für die Tab-Seite (Anstieg 0,62), der aktive Reiter ist 50 px hoch, mit Raute auf der Spitze.
+- **Steile Reiter** für die Tab-Seite (Anstieg 0,62), der aktive Reiter ist 50 px hoch, mit Raute auf der Spitze. **Überholt seit #1805** (siehe die Reiter der gotischen Tafel oben).
 - **Cursor:** spitze Silberfassung ohne Zierrauten links und rechts.
 - **Keine Doppelungen:** einfacher Rahmen (2,6 px), kein Doppelrahmen, keine Fialen; Regler ohne Teilstriche und ohne Rauten an den Enden, Raute als Knopf.
 - Gleich wie im HUD: Silber aus der Reihe IRON, harte Stufen, Gold nur für die Auswahl, kein Rot als Signalfarbe.
@@ -690,12 +691,12 @@ Vorlage ist die angenommene Probe zu Gorms Halle (#1585). Der Level-Shader zeich
 - **C in der ersten Fassung:** „Menü design C aber noch was eleganter“, also nicht elegant genug. Was „elegant“ heißt, sagte er nicht; die drei Auslegungen in Runde 2 stammen von der Leitung.
 - **C1 „Fein“** und **C3 „Geordnet“** (Runde 2): abgelehnt, Gründe nannte er nicht. Einschätzung des Grafikdesigners, nicht sein Urteil: C1 hat den kleinsten Giebel und wirkt am wenigsten wie C; C3 behält viel Zierrat.
 
-Wer die Karte oder die Reiter später ändert, geht von C2 aus, beim Cursor von der goldenen Lanze; für alle anderen Fenster, auch die Ausrüstung, gilt die gotische Tafel ([neue-menues.md](neue-menues.md)). Die Darstellung im Spiel ist Sache der Umsetzungs-Issues (u. a. #348, #349).
+Wer die Karte später ändert, geht von C2 aus, beim Cursor von der goldenen Lanze; für die Reiter und alle anderen Fenster, auch die Ausrüstung, gilt die gotische Tafel ([neue-menues.md](neue-menues.md)). Die Darstellung im Spiel ist Sache der Umsetzungs-Issues (u. a. #348, #349).
 
 ### Karte und Ausrüstung als ein Menü (Issue #390, vorläufig)
 
-- **Reiter deckungsgleich:** „[Tab] Map“ und „[G] Equipment“ stehen auf beiden Seiten an genau derselben Stelle, über dem rechten Ende der Seitentafel (seit Issue #1261). Beim Blättern wechselt nur, welcher Reiter offen (gold, 8 px höher) ist.
+- **Reiter deckungsgleich:** „[Tab] Map“ und „[G] Equipment“ stehen auf beiden Seiten an genau derselben Stelle, über dem rechten Ende der Seitentafel (seit Issue #1261). Beim Blättern wechselt nur, welcher Reiter offen (goldene Fassung und Schrift, seit #1805 gleich hoch) ist.
 - **Werte-Tafel der Karte** (seit #1632 nur dort; bei der Ausrüstung stehen die Werte in der Tafel unter den Gegenständen): „HUNTER“ und „BOONS“ am rechten Bildrand (8 px Abstand, seit Issue #1261; vorher links), ohne Grund, nur mit 1-px-Rahmen in gedämpftem Silber. Sie beginnt im Abstand der HUD-Regel (6 px) unter der linken oberen HUD-Gruppe einschließlich des gelben Hinweises „[X] to level up“ (`MenuLayout.SheetTopUnder`, aus `HudLayout` gerechnet, seit Issue #387 keine feste Zeile mehr) und deckt kein HUD-Teil und keinen HUD-Text zu. Überschriften 2×, Zeilen 1× wie die HUD-Texte, Namen in der zweiten Farbe, Werte in der Hauptfarbe, alle mit Schatten.
 - **Die Karte steht links davon:** Sie endet 6 px vor der Werte-Tafel, damit nichts sie verdeckt (die Tafel der Ausrüstung geht seit #1632 über die ganze Breite). Links hält sie die obere HUD-Gruppe frei; wo das Bild dafür zu schmal ist (16:10), beginnt sie unter dem Hinweis „[X] to level up“ und ist niedriger.
 - **Fund-Meldung bei offener Seite (vorläufig, seit Issue #1261):** „Picked up …“ steht sonst links unten über den Item-Feldern, dort liegt jetzt die Seite. Solange die Karte offen ist, steht sie rechtsbündig (6 px Abstand) über allem, was über der Waffenreihe stehen kann (Patronenzahl, „Consecrated“), und bleibt dort, auch wenn diese fehlen; bei offener Ausrüstung steht sie seit #1632 unten in der Mitte.
-- **Tafeln zu 70 % deckend** (Tafel, Giebel, Reiter; seit #1632 nur noch Karte und die Reiter beider Seiten): Die Szene scheint durch, Schrift und Felder bleiben lesbar. Wird ein Menü damit unlesbar, geht die Deckkraft wieder hoch, nicht die Schrift auf schwarzen Grund.
+- **Tafeln zu 70 % deckend** (Tafel, Giebel, Reiter; seit #1632 nur noch die Karte, die Reiter seit #1805 deckend wie die gotische Tafel): Die Szene scheint durch, Schrift und Felder bleiben lesbar. Wird ein Menü damit unlesbar, geht die Deckkraft wieder hoch, nicht die Schrift auf schwarzen Grund.
