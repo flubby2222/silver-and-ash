@@ -1,0 +1,120 @@
+--- a/src/SilverAndAsh.Core/Photos/MotionScenes.cs
++++ b/src/SilverAndAsh.Core/Photos/MotionScenes.cs
+@@ -221,12 +221,14 @@
+         .. LootShimmerScenes.Clips(),
+         .. CrossbowSkeletonScenes.Clips(),
+         .. CryptWardenDeathScenes.Clips(),
++        new("chest-reveal-epic-clip", "The whole reveal of an Epic piece out of an open chest 2.4 m away: the flashing models, the three strikes, the piece rising (issue #1339).",
++            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Epic, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Epic) + 20 }, FrameEvery: 1),
+         new("chest-reveal-common-clip", "The whole reveal of a Common piece out of an open chest 2.4 m away: the flashing models, the one strike, the piece rising (issue #1339).",
+-            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Common, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Common) + 20 }),
++            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Common, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Common) + 20 }, FrameEvery: 1),
+         new("chest-reveal-vampiric-clip", "The whole reveal of a Vampiric piece out of an open chest 2.4 m away: the flashing models, the five strikes with their rays, the piece rising (issue #1339).",
+-            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Vampiric, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Vampiric) + 20 }),
++            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Vampiric, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Vampiric) + 20 }, FrameEvery: 1),
+         new("chest-first-find-clip", "The whole reveal of an Epic piece found for the first time, out of an open chest 2.4 m away: the black models flash, the black piece rises with cracks, bursts into splinters and shows in its colour (issue #1312).",
+-            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Epic, 0)) { FirstFind = true, Ticks = ChestReveal.TotalTicks(ItemTier.Epic) + 70 }),
++            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Epic, 0)) { FirstFind = true, Ticks = ChestReveal.TotalTicks(ItemTier.Epic) + 70 }, FrameEvery: 1),
+         new("chest-first-find-weapon-clip", "The whole reveal of a Rare weapon (the rifle) found for the first time: the black weapon rises with cracks on its surface, its shell bursts into nine fragments that fly away and fall, and it shows in its colour (issue #1312).",
+             studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Rare, 0, Equipment.Of(WeaponKind.Rifle))) { FirstFind = true, Ticks = ChestReveal.TotalTicks(ItemTier.Rare) + 70 }),
+         ThrowingKnivesScenes.Straight(),
+--- a/src/SilverAndAsh.Game/Rendering/ChestRevealView.cs
++++ b/src/SilverAndAsh.Game/Rendering/ChestRevealView.cs
+@@ -62,17 +62,57 @@
+         var colour = Colour(ChestReveal.StageColour(stage));
+ 
+         shader.SetGlow(1f);
+-        DrawPlane(yaw, colour, tier, time);
+-        if (stage >= 1)
+-        {
+-            DrawRays(yaw, tier, stage, tick, time, colour);
++        var last = stage + 1 == ChestReveal.StrikeCount(tier);
++        var left = stage < ChestReveal.StrikeCount(tier) ? ChestReveal.StrikeTick(stage + 1) - tick : int.MaxValue;
++        var span = last ? 29 : 14 + stage * 3;
++        var breath = Math.Clamp(1f - left / (float)span, 0f, 1f);
++        var release = Math.Clamp((left - span) / 5f, 0f, 1f);
++        var inhale = MathF.Sin(MathF.PI * breath);
++        DrawPlane(yaw, Mix(colour, 0.6f * inhale), tier, time);
++        if (stage >= 1 && release > 0f)
++        {
++            DrawRays(yaw, tier, stage, tick, time, colour, release);
+             DrawParticles(yaw, stage, time, colour);
+         }
+ 
++        if (breath > 0f)
++        {
++            DrawSpiral(yaw, colour, breath, last ? 5 : stage + 1);
++        }
++
+         DrawSparks(yaw, tier, tick, time);
+-        DrawFlash(pickups, drop, chest, tick, seconds, shader, models, discovery);
++        DrawFlash(pickups, drop, chest, tick, seconds, shader, models, discovery, inhale);
+         DrawRising(pickups, drop, chest, tick, alpha, seconds, shader, models, discovery, shards);
+         shader.SetGlow(0f);
++    }
++
++    // Opposite streams spiral down from the flashing silhouette.
++    private static void DrawSpiral(Matrix4x4 yaw, Color colour, float t, int strength)
++    {
++        Rlgl.Begin(DrawMode.Quads);
++        for (var side = -1; side <= 1; side += 2)
++        {
++            for (var i = 0; i < 4 + strength; i++)
++            {
++                for (var tail = 0; tail < 8; tail++)
++                {
++                    var u = 1.65f * t - i * 0.069f - tail * 0.011f;
++                    if (u < 0f || u >= 1f)
++                    {
++                        continue;
++                    }
++
++                    var angle = u * MathF.Tau * (0.55f + strength * 0.11f) + i * 0.42f;
++                    var radius = (0.235f + 0.028f * strength) * (1f - u * u);
++                    var x = side * radius * MathF.Cos(angle);
++                    var z = 0.04f + side * radius * 0.36f * MathF.Sin(angle);
++                    var y = PlaneTop + 0.02f + (0.46f + 0.09f * strength) * (1f - u);
++                    Cell2(yaw, new Vector3(x, y, z), Mix(colour, tail == 0 ? 0.65f : 0.13f));
++                }
++            }
++        }
++
++        Rlgl.End();
+     }
+ 
+     private static Color Colour(HudColor colour) => new(colour.R, colour.G, colour.B, (byte)255);
+@@ -93,9 +133,9 @@
+     }
+ 
+     // Rays: equal numbers left and right, mirrored; a Bayer 4x4 dither, a bright core and the tier colour at the edges.
+-    private static void DrawRays(Matrix4x4 yaw, ItemTier tier, int stage, int tick, float time, Color colour)
+-    {
+-        var amount = ChestReveal.RayAmount(tier, stage, tick);
++    private static void DrawRays(Matrix4x4 yaw, ItemTier tier, int stage, int tick, float time, Color colour, float release)
++    {
++        var amount = ChestReveal.RayAmount(tier, stage, tick) * release;
+         if (amount <= 0f)
+         {
+             return;
+@@ -242,7 +282,7 @@
+     }
+ 
+     // The models of the possible pieces, one after another at a fixed spot in front of the chest.
+-    private static void DrawFlash(PickupView pickups, EquipmentDrop drop, Chest chest, int tick, double seconds, LevelShader shader, LootModels models, PieceDiscovery discovery)
++    private static void DrawFlash(PickupView pickups, EquipmentDrop drop, Chest chest, int tick, double seconds, LevelShader shader, LootModels models, PieceDiscovery discovery, float inhale)
+     {
+         var all = Equipment.All;
+         var pieceIndex = IndexOf(all, drop.Piece);
+@@ -260,10 +300,10 @@
+         }
+ 
+         var forward = Vector3.Transform(Vector3.UnitZ, Matrix4x4.CreateRotationY(ChestPose.Yaw(chest.Plan.Front)));
+-        var bottom = chest.Position + (forward * FlashFront) + new Vector3(0f, FlashHeight - 0.2f, 0f);
++        var bottom = chest.Position + (forward * FlashFront) + new Vector3(0f, FlashHeight - 0.2f - 0.25f * inhale, 0f);
+         var turn = tick * (7f * MathF.PI / 180f);
+         var tierColour = TierColours.Of(all[shown].Tier, (float)seconds);
+-        pickups.DrawLyingPiece(all[shown], bottom, turn, ChestReveal.FlashScale(since), 1f, tierColour, shader, models,
++        pickups.DrawLyingPiece(all[shown], bottom, turn, ChestReveal.FlashScale(since) * (1f - 0.38f * inhale), 1f, tierColour, shader, models,
+             silhouette: !discovery.IsDiscovered(all[shown]));
+         shader.SetGlow(1f);
+     }

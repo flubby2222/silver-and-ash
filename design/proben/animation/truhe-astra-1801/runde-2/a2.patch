@@ -1,0 +1,105 @@
+--- a/src/SilverAndAsh.Core/Photos/MotionScenes.cs
++++ b/src/SilverAndAsh.Core/Photos/MotionScenes.cs
+@@ -221,12 +221,14 @@
+         .. LootShimmerScenes.Clips(),
+         .. CrossbowSkeletonScenes.Clips(),
+         .. CryptWardenDeathScenes.Clips(),
++        new("chest-reveal-epic-clip", "The whole reveal of an Epic piece out of an open chest 2.4 m away: the flashing models, the three strikes, the piece rising (issue #1339).",
++            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Epic, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Epic) + 20 }, FrameEvery: 1),
+         new("chest-reveal-common-clip", "The whole reveal of a Common piece out of an open chest 2.4 m away: the flashing models, the one strike, the piece rising (issue #1339).",
+-            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Common, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Common) + 20 }),
++            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Common, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Common) + 20 }, FrameEvery: 1),
+         new("chest-reveal-vampiric-clip", "The whole reveal of a Vampiric piece out of an open chest 2.4 m away: the flashing models, the five strikes with their rays, the piece rising (issue #1339).",
+-            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Vampiric, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Vampiric) + 20 }),
++            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Vampiric, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Vampiric) + 20 }, FrameEvery: 1),
+         new("chest-first-find-clip", "The whole reveal of an Epic piece found for the first time, out of an open chest 2.4 m away: the black models flash, the black piece rises with cracks, bursts into splinters and shows in its colour (issue #1312).",
+-            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Epic, 0)) { FirstFind = true, Ticks = ChestReveal.TotalTicks(ItemTier.Epic) + 70 }),
++            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Epic, 0)) { FirstFind = true, Ticks = ChestReveal.TotalTicks(ItemTier.Epic) + 70 }, FrameEvery: 1),
+         new("chest-first-find-weapon-clip", "The whole reveal of a Rare weapon (the rifle) found for the first time: the black weapon rises with cracks on its surface, its shell bursts into nine fragments that fly away and fall, and it shows in its colour (issue #1312).",
+             studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Rare, 0, Equipment.Of(WeaponKind.Rifle))) { FirstFind = true, Ticks = ChestReveal.TotalTicks(ItemTier.Rare) + 70 }),
+         ThrowingKnivesScenes.Straight(),
+--- a/src/SilverAndAsh.Game/Rendering/ChestRevealView.cs
++++ b/src/SilverAndAsh.Game/Rendering/ChestRevealView.cs
+@@ -62,17 +62,64 @@
+         var colour = Colour(ChestReveal.StageColour(stage));
+ 
+         shader.SetGlow(1f);
+-        DrawPlane(yaw, colour, tier, time);
+-        if (stage >= 1)
+-        {
+-            DrawRays(yaw, tier, stage, tick, time, colour);
++        var last = stage + 1 == ChestReveal.StrikeCount(tier);
++        var left = stage < ChestReveal.StrikeCount(tier) ? ChestReveal.StrikeTick(stage + 1) - tick : int.MaxValue;
++        var span = last ? 31 : 10 + stage * 3;
++        var breath = Math.Clamp(1f - left / (float)span, 0f, 1f);
++        var release = Math.Clamp((left - span) / 5f, 0f, 1f);
++        var inhale = MathF.Sin(MathF.PI * breath);
++        var quiet = last ? Math.Clamp((left - 4f) / 7f, 0f, 1f) : 1f;
++        var glow = Mix(colour, 0.35f * inhale);
++        DrawPlane(yaw, new Color((byte)(glow.R * quiet), (byte)(glow.G * quiet), (byte)(glow.B * quiet), (byte)255), tier, time);
++        if (stage >= 1 && release > 0f)
++        {
++            DrawRays(yaw, tier, stage, tick, time, colour, release);
+             DrawParticles(yaw, stage, time, colour);
+         }
+ 
+-        DrawSparks(yaw, tier, tick, time);
++        if (left <= span && (!last || left > 4))
++        {
++            DrawArc(yaw, colour, last ? (span - left) / (float)(span - 4) : breath, last ? 5 : stage + 1);
++        }
++
++        if (!last || left > 4)
++        {
++            DrawSparks(yaw, tier, tick, time);
++        }
+         DrawFlash(pickups, drop, chest, tick, seconds, shader, models, discovery);
+         DrawRising(pickups, drop, chest, tick, alpha, seconds, shader, models, discovery, shards);
+         shader.SetGlow(0f);
++    }
++
++    // Paired embers trace low arches from the rim back into the open chest.
++    private static void DrawArc(Matrix4x4 yaw, Color colour, float t, int strength)
++    {
++        Rlgl.Begin(DrawMode.Quads);
++        for (var side = -1; side <= 1; side += 2)
++        {
++            for (var i = 0; i < strength + 2; i++)
++            {
++                for (var tail = 0; tail < 9; tail++)
++                {
++                    var u = t * 1.34f - 0.038f * i - tail * 0.014f;
++                    if (u <= 0f || u >= 1f)
++                    {
++                        continue;
++                    }
++
++                    var x = (0.38f - i * 0.034f) * (1f - u * u);
++                    var y = (0.22f + strength * 0.106f - i * 0.075f) * MathF.Sin(MathF.PI * u);
++                    var point = new Vector3(side * x, PlaneTop + 0.02f + y, 0.1f - i * 0.022f);
++                    Cell2(yaw, point, Mix(colour, 0.7f * (1f - tail / 9f)));
++                    if (tail < 2)
++                    {
++                        Cell2(yaw, point + Vector3.UnitX * side * Cell, colour);
++                    }
++                }
++            }
++        }
++
++        Rlgl.End();
+     }
+ 
+     private static Color Colour(HudColor colour) => new(colour.R, colour.G, colour.B, (byte)255);
+@@ -93,9 +140,9 @@
+     }
+ 
+     // Rays: equal numbers left and right, mirrored; a Bayer 4x4 dither, a bright core and the tier colour at the edges.
+-    private static void DrawRays(Matrix4x4 yaw, ItemTier tier, int stage, int tick, float time, Color colour)
+-    {
+-        var amount = ChestReveal.RayAmount(tier, stage, tick);
++    private static void DrawRays(Matrix4x4 yaw, ItemTier tier, int stage, int tick, float time, Color colour, float release)
++    {
++        var amount = ChestReveal.RayAmount(tier, stage, tick) * release;
+         if (amount <= 0f)
+         {
+             return;
