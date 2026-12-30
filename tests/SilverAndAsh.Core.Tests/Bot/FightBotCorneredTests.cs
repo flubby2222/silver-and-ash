@@ -28,12 +28,19 @@ public class FightBotCorneredTests
         }
 
         Assert.Equal(0, magazine.Rounds); // the premise: nothing left to shoot
+        // While the ghoul draws back, the bot gets out of its way. Between the blows it has no step back and stands: the
+        // first tick on which it does so with nothing loaded has to order the reload.
         var bot = new FightBot(play, WeaponKind.Pistol, Sturdy);
-        for (var tick = 0; tick < 600 && magazine.Rounds == 0; tick++)
+        var input = bot.Next();
+        for (var tick = 0; tick < 600 && input.Move != default; tick++)
         {
-            play.Tick(bot.Next());
+            play.Tick(input);
+            input = bot.Next();
         }
 
-        Assert.True(magazine.Rounds > 0, "the cornered bot never reloaded");
+        Assert.Equal(default, input.Move); // the premise: cornered, it stands
+        Assert.Equal(0, magazine.Rounds);
+        Assert.False(magazine.IsReloading);
+        Assert.True(input.Reload, "the cornered bot stands with an empty pistol and does not reload");
     }
 }
