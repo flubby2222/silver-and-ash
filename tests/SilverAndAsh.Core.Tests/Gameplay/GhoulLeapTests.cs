@@ -337,9 +337,9 @@ public class GhoulLeapTests
     // ---- Countered -----------------------------------------------------------------------------------------------------
 
     /// <summary>A charged blow in tick <paramref name="at"/> of the leap; the player follows the ghoul with the eyes.</summary>
-    private static (GameWorld World, Ghoul Ghoul, List<GameEvent> Events) Counter(int at)
+    private static (GameWorld World, Ghoul Ghoul, List<GameEvent> Events) Counter(int at, Balance? balance = null)
     {
-        var (world, ghoul) = Arena();
+        var (world, ghoul) = Arena(balance);
         world.Player.EquipMelee(WeaponKind.SilverBlade);
         for (var i = 0; !(ghoul.State == GhoulState.Leaping && ghoul.Leap!.Ticks == at - 1); i++)
         {
@@ -391,6 +391,33 @@ public class GhoulLeapTests
         Assert.True(waited > 2, "The blade arrived at once: nothing was tested.");
         ComesDown(world, ghoul);
         Assert.False(ghoul.AwaitsBlowInTheAir);
+    }
+
+    [Fact]
+    public void Killed_by_the_counter_in_the_air_it_falls_to_the_floor_and_counts_once()
+    {
+        var weak = Leaping with
+        {
+            Ghoul = Leaping.Ghoul with { MaxHealth = 5 },
+            Drops = Leaping.Drops with { GhoulChance = 1f },
+            Silver = Leaping.Silver with { GhoulChance = 1f },
+            Variants = new VariantsBalance { Ghoul = Leaping.Variants.Ghoul with { KeyChance = 1f } },
+        };
+        var (world, ghoul, events) = Counter(GhoulLeapMotion.StrikesAt - 8, weak);
+        Assert.True(ghoul.IsDead);
+        Assert.True(ghoul.Position.Y > 0.1f, "It was not in the air: nothing was tested.");
+        for (var i = 0; i < 5 * Second; i++)
+        {
+            events.AddRange(Hold(world, ghoul, i % 40 < 20));   // the player goes on striking at the body
+        }
+
+        Assert.Equal(0f, ghoul.Position.Y, 3);
+        Assert.Single(events.OfType<GhoulDied>());
+        Assert.Single(events.OfType<ExperienceGained>());
+        Assert.Single(events.OfType<PickupDropped>());
+        Assert.Single(events.OfType<SilverDropped>());
+        Assert.Single(events.OfType<KeyDropped>());
+        Assert.DoesNotContain(events, e => e is GhoulStruck);
     }
 
     [Fact]
