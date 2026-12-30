@@ -107,8 +107,8 @@ public class GhoulLeapTests
         var at = new List<long>();
         for (var i = 0; i < 60 * Second; i++)
         {
-            // The player keeps away from it, so that it could leap again and again.
-            if (Tick(world, ghoul, new Vector2(0f, -1f)).Any(e => e is GhoulLeapAnnounced))
+            // The player keeps away from it in the middle of the hall, so that it could leap again and again.
+            if (Tick(world, ghoul, KeepingAway(world, ghoul)).Any(e => e is GhoulLeapAnnounced))
             {
                 at.Add(world.Ticks);
             }
@@ -116,6 +116,16 @@ public class GhoulLeapTests
 
         Assert.True(at.Count >= 2, $"Only {at.Count} leaps.");
         Assert.All(at.Zip(at.Skip(1), (a, b) => b - a), gap => Assert.True(gap >= SimulationClock.SecondsToTicks(Values.Cooldown)));
+    }
+
+    // Away from the ghoul while it is near, and always back to the middle of the hall.
+    private static Vector2 KeepingAway(GameWorld world, Ghoul ghoul)
+    {
+        var player = world.Player;
+        var middle = (new Vector3((PlayerCell + 0.5f) * Level.CellSize, 0f, (PlayerCell + 0.5f) * Level.CellSize) - player.Position) with { Y = 0f };
+        var away = (player.Position - ghoul.Position) with { Y = 0f };
+        var way = (Vector3.Normalize(away) * MathF.Max(0f, 8f - away.Length())) + (middle * 0.25f);
+        return way.Length() < 0.3f ? Vector2.Zero : Vector2.Normalize(new(Vector3.Dot(way, player.View.FlatRight), Vector3.Dot(way, player.View.FlatForward)));
     }
 
     [Fact]
@@ -345,6 +355,26 @@ public class GhoulLeapTests
         Assert.True(FlatDistance(place, world.Player.Position) < FlatDistance(ghoul.Position, world.Player.Position), "It was not thrown back.");
     }
 
+    // The rules counter it at once, the blade arrives some ticks later: until then it hangs in its leap, only then it is torn out of the air.
+    [Fact]
+    public void Countered_it_drops_only_when_the_weapon_has_arrived()
+    {
+        var (world, ghoul, events) = Counter(GhoulLeapMotion.StrikesAt - 8);
+        var height = ghoul.Position.Y;
+        var waited = 0;
+        Assert.True(ghoul.AwaitsBlowInTheAir);
+        while (!events.Any(e => e is CounterLanded))
+        {
+            Assert.Equal(height, ghoul.Position.Y, 3);
+            events = Hold(world, ghoul, false);
+            Assert.True(++waited < Second, "The blade never arrived.");
+        }
+
+        Assert.True(waited > 2, "The blade arrived at once: nothing was tested.");
+        ComesDown(world, ghoul);
+        Assert.False(ghoul.AwaitsBlowInTheAir);
+    }
+
     [Fact]
     public void Its_counter_window_is_that_of_the_blow()
     {
@@ -369,10 +399,11 @@ public class GhoulLeapTests
         for (var seed = 1; seed <= 12; seed++)
         {
             var map = string.Join('\n', Enumerable.Range(0, Cells).Select(z => string.Concat(Enumerable.Range(0, Cells).Select(x => (x, z) == (8, 8) ? 'P' : '.'))));
-            var world = new GameWorld(LevelParser.Parse(map).WithEnemies([(8, 12), (7, 12), (9, 13), (8, 9)], [], null, []), seed, Leaping);
+            var world = new GameWorld(LevelParser.Parse(map).WithEnemies([(9, 8), (6, 12), (8, 12), (11, 13)], [], null, []), seed, Leaping);
             var landed = new List<long>();
             for (var i = 0; i < 12 * Second; i++)
             {
+                PhotoStudio.Face(world.Player, world.Player.Position + new Vector3(0f, 1f, 5f));   // they leap only at somebody who sees them
                 world.Tick(PlayerInput.None);
                 leaps += world.Events.Count(e => e is GhoulLeapt);
                 landed.AddRange(world.Events.Where(e => e is GhoulStruck).Select(_ => world.Ticks));

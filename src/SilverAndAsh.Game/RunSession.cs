@@ -381,7 +381,7 @@ internal sealed class RunSession
         StartFresh(setup.World);
         Discovery = setup.FirstFind ? PieceDiscovery.InMemory() : PieceDiscovery.AllFound();
         ShotBodiesShown = setup.ShowsShotBodies;
-        OnlyTheWorldShown = setup.ShowsOnlyTheWorld;
+        OnlyTheWorldShown = setup.ShowsOnlyTheWorld || setup.Onlooker is not null;
         Onlooker = setup.Onlooker;
         HideMeleeWeapons(setup.HidesMeleeWeapon);
         ShowroomLabelsShown = !OnlyTheWorldShown;

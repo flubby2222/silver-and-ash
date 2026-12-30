@@ -48,7 +48,6 @@ public sealed class GhoulLeap
     private readonly Random _random;
     private readonly int _cooldownTicks;
     private int _cooldownLeft;
-    private float _far;
     private float _turnLeft;
     private float _turning;
 
@@ -77,6 +76,9 @@ public sealed class GhoulLeap
 
     /// <summary>Where in its stride it is, in strides (a whole number is the beginning of one). The picture crawls by it, too.</summary>
     public float Stride { get; private set; }
+
+    /// <summary>How far away its target was when it announced the leap: 0 for <see cref="GhoulLeapMotion.Near"/>, 1 for <see cref="GhoulLeapMotion.Far"/>.</summary>
+    internal float Far { get; private set; }
 
     /// <summary>True while it falls after a leap that was broken off in the air.</summary>
     public bool IsFalling { get; private set; }
@@ -126,7 +128,7 @@ public sealed class GhoulLeap
         Ticks = 0;
         HasHit = false;
         IsFalling = false;
-        _far = (distance - GhoulLeapMotion.Near) / (GhoulLeapMotion.Far - GhoulLeapMotion.Near);
+        Far = (distance - GhoulLeapMotion.Near) / (GhoulLeapMotion.Far - GhoulLeapMotion.Near);
         _turnLeft = turn;
         _cooldownLeft = _cooldownTicks;
     }
@@ -163,7 +165,7 @@ public sealed class GhoulLeap
     }
 
     /// <summary>Its speed in this tick of the announcement, metres per second.</summary>
-    internal float ApproachSpeed => StepAt(Ticks, _far) / Dt;
+    internal float ApproachSpeed => StepAt(Ticks, Far) / Dt;
 
     /// <summary>How far it is still turned off its line in this tick of the announcement, radians.</summary>
     internal float TurnOff => _turnLeft * GhoulLeapMotion.TurnLeft[Ticks];

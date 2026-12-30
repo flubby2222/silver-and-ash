@@ -316,8 +316,7 @@ public sealed partial class Ghoul : IEnemy
         // Knocked back by a heavy blow: it slides away and does nothing else meanwhile (its wind-up waits).
         if (Knockback.IsActive && State != GhoulState.Leaping)
         {
-            // Held until the weapon arrives (a counter), it goes down with what is left of its leap.
-            Move(level, Knockback.Velocity == Vector3.Zero ? Leap?.Momentum ?? Vector3.Zero : Knockback.Velocity, obstacles);
+            BePushed(level, obstacles);
             Knockback.Tick();
             return;
         }

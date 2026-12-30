@@ -27,9 +27,9 @@ public static class GhoulStrike
         return LeapOf(ghoul, motion) ?? WindingUp(ghoul.WindUpProgress, ghoul.IsVariant, motion);
     }
 
-    // The leap of the stronger one (issue #1581), and its fall if that broke off in the air.
+    // The leap of the stronger one (issue #1581), and its fall if that broke off in the air: countered, once the weapon has arrived.
     private static GhoulPosture? LeapOf(Ghoul ghoul, GhoulMotion motion) =>
-        ghoul.State == GhoulState.Leaping ? GhoulLeapPose.Posture(ghoul.Leap!, motion)
+        ghoul.State == GhoulState.Leaping || ghoul.AwaitsBlowInTheAir ? GhoulLeapPose.Posture(ghoul.Leap!, motion)
         : ghoul.Leap is { IsFalling: true } leap ? GhoulLeapPose.Falling(leap)
         : null;
 

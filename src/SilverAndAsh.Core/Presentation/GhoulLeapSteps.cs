@@ -16,6 +16,9 @@ public sealed class GhoulLeapSteps
     // Farther off than this (metres in the figure's own size) it was not a step but a push: it is set down anew.
     private const float Farthest = 0.35f;
 
+    // Going over from a leap that broke off into the crawl, no hand or foot gets deeper than this under the floor (metres).
+    private const float Deepest = 0.02f;
+
     // Elbows and knees stay at least this high (metres), unless the pose has them lower already.
     private const float JointClear = 0.085f;
 
@@ -58,6 +61,7 @@ public sealed class GhoulLeapSteps
             var frame = GhoulLimbs.LowerFrame(turns[upper], turns[lower], upper, lower, parent, arm, pivots);
             var at = Vector3.Transform(GhoulLimbs.Contact(i), frame);
             var off = steps[i].Next(at, leaps && Carries(ghoul.Leap!, i), place, back, seconds * SimulationClock.TicksPerSecond / FadeTicks);
+            off.Y += Sunk(ghoul, Vector3.Transform(at + off, place).Y);
             if (off.Length() > 1e-4f)
             {
                 var clear = MathF.Min(JointClear, frame.Translation.Y);
@@ -76,6 +80,11 @@ public sealed class GhoulLeapSteps
 
     /// <summary>Forgets the ghoul <paramref name="ghoulId"/>: its body is gone.</summary>
     public void Forget(int ghoulId) => _steps.Remove(ghoulId);
+
+    // How much (in the figure's own size) a hand or foot at the height `y` is too deep in the floor.
+    private static float Sunk(Ghoul ghoul, float y) => ghoul.IsDead || ghoul.Leap is { IsFalling: true }
+        ? 0f
+        : MathF.Max(0f, ghoul.ShownPosition.Y - Deepest - y) / ghoul.SizeScale;
 
     // Hand on the left, on the right, foot on the left, on the right; mirrored, the twin carries.
     private static bool Carries(GhoulLeap leap, int limb) =>

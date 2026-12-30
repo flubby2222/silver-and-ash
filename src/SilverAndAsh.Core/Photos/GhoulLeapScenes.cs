@@ -44,7 +44,6 @@ internal static class GhoulLeapScenes
         {
             Ticks = ticks,
             Input = input,
-            ShowsOnlyTheWorld = fromTheSide,
             Onlooker = fromTheSide ? (new Vector3(3.2f, 1.5f, row + 1.5f), new Vector3(10f, 0.75f, row + 1.5f)) : null,
         };
     }

@@ -57,6 +57,18 @@ public static class GhoulLeapPose
     private static float[] Row(GhoulLeap leap)
     {
         var values = (float[])GhoulLeapTable.Miss[Math.Min(leap.Ticks, GhoulLeapTable.Miss.Length - 1)].Clone();
+        if (leap.Ticks < GhoulLeapTable.FromNear.Length)
+        {
+            // The hands lie on the floor for long: from nearer and farther it moves on another way over them.
+            var (other, amount) = leap.Far < 0.5f
+                ? (GhoulLeapTable.FromNear[leap.Ticks], 1f - (2f * leap.Far))
+                : (GhoulLeapTable.FromFar[leap.Ticks], (2f * leap.Far) - 1f);
+            for (var i = 0; i < values.Length; i++)
+            {
+                values[i] += (other[i] - values[i]) * amount;
+            }
+        }
+
         if (leap.HasHit && leap.Ticks >= GhoulLeapTable.HitFrom)
         {
             var hit = GhoulLeapTable.Hit[Math.Min(leap.Ticks - GhoulLeapTable.HitFrom, GhoulLeapTable.Hit.Length - 1)];

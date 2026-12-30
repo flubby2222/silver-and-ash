@@ -71,7 +71,7 @@ public sealed class GhoulStrikes
         was != now && (was is GhoulState.Recovering or GhoulState.Leaping || now == GhoulState.Leaping || (was == GhoulState.WindingUp && now != GhoulState.Recovering));
 
     // It falls out of a leap that broke off in the air.
-    private static bool Falls(Ghoul ghoul) => ghoul.State != GhoulState.Leaping && ghoul.Leap is { IsFalling: true };
+    private static bool Falls(Ghoul ghoul) => ghoul.State != GhoulState.Leaping && ghoul.Leap is { IsFalling: true } && !ghoul.AwaitsBlowInTheAir;
 
     private static float Smooth(float x)
     {

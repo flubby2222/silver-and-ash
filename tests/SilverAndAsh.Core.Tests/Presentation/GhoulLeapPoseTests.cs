@@ -88,28 +88,31 @@ public class GhoulLeapPoseTests
         }
     }
 
-    private static Shown Play(int seed = 1, bool holds = true)
+    /// <param name="holds">Whether hands and feet are held.</param>
+    /// <param name="from">It announces the leap from this distance (metres).</param>
+    private static Shown Play(bool holds = true, float from = 7f)
     {
-        var (world, ghoul) = Arena(seed: seed);
+        var (world, ghoul) = Arena(Leaping with { GhoulLeap = Leaping.GhoulLeap with { MaxDistance = from } });
         return new Shown(world, ghoul, holds);
     }
 
     // How far the hands and feet that carry slide in one leap, at most in one tick.
-    private static float Slide(Shown shown)
+    private static float Slide(Shown shown, Vector2 move = default)
     {
         shown.RunTo(0);
         var most = 0f;
         for (var tick = 1; tick <= GhoulLeapMotion.EndsAt; tick++)
         {
             var before = Enumerable.Range(0, 4).Select(shown.Contact).ToArray();
-            shown.Tick();
+            shown.Tick(move);
             for (var limb = 0; limb < 4; limb++)
             {
                 var twin = shown.Ghoul.Leap!.IsMirrored ? limb ^ 1 : limb;
                 if (GhoulLeapTable.Stands[twin].Any(stand => stand.From < tick && tick <= stand.To))
                 {
+                    // A foot that pushes off lifts from the floor as soon as its leg is at full stretch: from then on it no longer stands.
                     var way = shown.Contact(limb) - before[limb];
-                    most = MathF.Max(most, (way with { Y = 0f }).Length());
+                    most = MathF.Max(most, way.Y > 0.03f ? 0f : (way with { Y = 0f }).Length());
                 }
             }
         }
@@ -118,23 +121,25 @@ public class GhoulLeapPoseTests
     }
 
     [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
-    [InlineData(4)]
-    public void What_carries_stands_still_in_the_whole_leap(int seed) => Assert.InRange(Slide(Play(seed)), 0f, Still);
+    [InlineData(7f, 0f)]
+    [InlineData(5.5f, 0f)]
+    [InlineData(4.7f, 0f)]
+    [InlineData(7f, 1f)]
+    [InlineData(4.7f, -1f)]
+    public void What_carries_stands_still_in_the_whole_leap(float from, float walksAside) =>
+        Assert.InRange(Slide(Play(from: from), new Vector2(walksAside, 0f)), 0f, Still);
 
     [Fact]
     public void Without_holding_them_hands_and_feet_would_slide() =>
-        Assert.True(Enumerable.Range(1, 4).Max(seed => Slide(Play(seed, holds: false))) > Still);
+        Assert.True(Slide(Play(holds: false, from: 5f)) > Still);
 
     [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
-    public void Before_the_strike_no_hand_is_in_front_of_the_face(int seed)
+    [InlineData(7f)]
+    [InlineData(5.5f)]
+    [InlineData(4.7f)]
+    public void Before_the_strike_no_hand_is_in_front_of_the_face(float from)
     {
-        var shown = Play(seed);
+        var shown = Play(from: from);
         shown.RunTo(12);   // before that a hand of the crawl may still be on its way back
         while (shown.Ghoul.Leap!.Ticks < GhoulLeapTable.HitFrom)
         {
@@ -151,12 +156,12 @@ public class GhoulLeapPoseTests
     }
 
     [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
-    public void From_the_crawl_through_the_leap_into_the_crawl_nothing_jumps_and_nothing_sinks_into_the_floor(int seed)
+    [InlineData(7f)]
+    [InlineData(5.5f)]
+    [InlineData(4.7f)]
+    public void From_the_crawl_through_the_leap_into_the_crawl_nothing_jumps_and_nothing_sinks_into_the_floor(float from)
     {
-        var shown = Play(seed);
+        var shown = Play(from: from);
         shown.RunTo(0);
         Assert.InRange(shown.Jump, 0f, FastestJump);
         for (var i = 0; i < 180; i++)

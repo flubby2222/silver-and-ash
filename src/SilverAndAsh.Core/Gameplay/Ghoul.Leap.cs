@@ -220,6 +220,24 @@ public sealed partial class Ghoul
         return announced;
     }
 
+    /// <summary>
+    /// Countered in the air, but the weapon is still on its way: it hangs in its leap and only loses speed, so the blow that arrives tears it out
+    /// of the air and it does not drop before.
+    /// </summary>
+    public bool AwaitsBlowInTheAir => Leap is { IsFalling: true } && !IsDead && Knockback.IsActive && Knockback.Velocity == Vector3.Zero;
+
+    // Pushed by a heavy blow; held until the weapon arrives (a counter), it moves on with what is left of its leap.
+    private void BePushed(Level level, IReadOnlyList<CylinderBody> obstacles)
+    {
+        if (AwaitsBlowInTheAir)
+        {
+            (Position, _) = _steering.Glide(level, Position, Leap!.Momentum, Position.Y, obstacles);
+            return;
+        }
+
+        Move(level, Knockback.Velocity == Vector3.Zero ? Leap?.Momentum ?? Vector3.Zero : Knockback.Velocity, obstacles);
+    }
+
     // Dead in the air it falls to the floor; its leap stays where it was, as its wind-up does.
     private void LieDead(Level level, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
     {
