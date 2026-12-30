@@ -7,6 +7,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Übergänge am Teleporter (#1808):** Wer auf einen Teleporter tritt, sieht, wie sich der Gang im Spiegel von der Mitte her öffnet und beim Verlassen wieder schließt; die Flammen wachsen und fallen mit. Beim Reisen zieht eine Spiegelscheibe durchs Bild, dahinter erscheint das Ziel.
 - **Aufprall beim Zurückschleudern (#1035, vorläufig):** Wen die Keule oder ein Konter gegen Wand, Säule oder Tür schleudert, der nimmt 10 Schaden. Fliegt er in einen anderen Gegner, nehmen beide 10 Schaden, und der andere wird weggestoßen.
 - **Minimap abschaltbar (#1805, vorläufig):** Neuer Schalter „Minimap“ in den Einstellungen, ab Werk an. Ausgeschaltet ist die Ecke unten links ganz frei, etwa für eine Webcam.
 - **Armbrust-Skelett und Tod des Gruftwächters sind zu hören, das Skelett zeigt Treffer (#1559, #1686):** Das Skelett klingt beim Spannen, Schießen, bei Treffern, Schritten, auf der Flucht und im Tod; bricht es das Spannen ab, verstummt auch die Ansage. Ein Treffer wirft es je nach Richtung zurück, außer während es anlegt und spannt. Der Gruftwächter hat einen eigenen Todesklang.

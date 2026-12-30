@@ -85,6 +85,7 @@ internal sealed class RunAssets : IDisposable
 
             // The teleporters, dormant, active or in use (issues #480, #1575); without their models placeholder boxes.
             Teleporters = Own(TeleporterView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log));
+            TravelPane = Own(TravelPaneView.Load(Path.Combine(AppContext.BaseDirectory, "assets", "shaders"), log));
 
             // The crossbow skeleton (issues #497, #334): the showroom's figures and the enemies of the level; without its models placeholder boxes.
             CrossbowSkeleton = Own(CrossbowSkeletonViews.Load(Path.Combine(AppContext.BaseDirectory, "assets", "models"), log, levelShader));
@@ -181,6 +182,9 @@ internal sealed class RunAssets : IDisposable
     public WellOfSiriusView Well { get; }
 
     public TeleporterView Teleporters { get; }
+
+    /// <summary>The mirror pane of a travel (issue #1808); null without its shader.</summary>
+    public TravelPaneView? TravelPane { get; }
 
     public ICrossbowSkeletonView CrossbowSkeleton { get; }
 
