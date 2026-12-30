@@ -1,7 +1,8 @@
 // Where the midway teleporter stands (issue #1809): on the way from the start to the boss gate or beside it, in a dead
 // end, how far along the way - and whether it keeps doors, chests and the well free. Also, for all three teleporters,
 // whether a prop or a fixed body of a room stands in their cell or in front of them (issue #1815). And how often a level
-// gets the far teleporter (issue #1825) and how far the combat rooms are from the nearest teleporter without and with it.
+// gets the far teleporter (issue #1825), how large the group of far combat rooms is that calls for it, how far the combat
+// rooms are from the nearest teleporter without and with it, and how close it stands to another teleporter on the map.
 // A developer tool, not
 // part of the game: it builds level 0 as the game does (LevelZero of SilverAndAsh.Core) and counts; nothing is played and no file is
 // changed.
@@ -12,7 +13,8 @@
 // teleporter to the one at the boss gate: counted in rooms through every door, and counted in cells walked with locked
 // doors and cracked walls shut. A "dead end" is a room with only one neighbour. --list prints up to so many seeds whose
 // midway teleporter is in a dead end or more than one room away from the way, and as many with a far teleporter. The
-// distances of issue #1825 are counted in rooms through every door but locked ones and cracked walls.
+// distances of issue #1825 are counted in rooms through every door but locked ones and cracked walls, corridors not
+// counted. "On the map" is the straight distance between the two cells, as the map and the travel window draw them.
 #:project ../src/SilverAndAsh.Core/SilverAndAsh.Core.csproj
 #:property PublishAot=false
 
@@ -46,7 +48,10 @@ var farthestBefore = new SortedDictionary<int, int>();
 var farthestAfter = new SortedDictionary<int, int>();
 var farthestBeforeWith = new SortedDictionary<int, int>();
 var farthestAfterWith = new SortedDictionary<int, int>();
-var outBefore = new SortedDictionary<int, int>();
+var largestGroup = new SortedDictionary<int, int>();
+var qualifying = new SortedDictionary<int, int>();
+var onMap = new List<double>();
+var threeOnMap = new List<double>();
 int far = 0, farDeadEnd = 0, farNone = 0, farBesideProp = 0, farBad = 0, farCutOff = 0;
 double outBeforeSum = 0, outAfterSum = 0;
 var kinds = new SortedDictionary<RoomKind, int>();
@@ -161,18 +166,23 @@ Console.WriteLine();
 Console.WriteLine($"| far teleporter (issue #1825), {seeds} levels | |");
 Console.WriteLine("|---|---|");
 Console.WriteLine($"| levels with a fourth teleporter | {OfAll(far, seeds)} |");
-Console.WriteLine($"| called for (three combat rooms farther than three rooms) but no place | {farNone} |");
+Console.WriteLine($"| called for (a group of {TeleporterPlacement.FarGroupRooms} or more combat rooms farther than {TeleporterPlacement.FarRooms}) but no place | {farNone} |");
+Console.WriteLine($"| largest group of far combat rooms, all levels, without it (rooms: levels) | {Spread(largestGroup)} |");
+Console.WriteLine($"| groups large enough for one, only the levels that get it (groups: levels) | {Spread(qualifying)} |");
 Console.WriteLine($"| farthest combat room, all levels, without it (rooms: levels) | {Spread(farthestBefore)} |");
 Console.WriteLine($"| farthest combat room, all levels, with it | {Spread(farthestAfter)} |");
 Console.WriteLine($"| farthest combat room, only the levels that get it, without it | {Spread(farthestBeforeWith)} |");
 Console.WriteLine($"| farthest combat room, only the levels that get it, with it | {Spread(farthestAfterWith)} |");
-Console.WriteLine($"| combat rooms farther than three rooms, without the fourth (rooms: levels) | {Spread(outBefore)} |");
-Console.WriteLine($"| the same, mean of the levels that get it: without / with | {outBeforeSum / Math.Max(1, far):0.00} / {outAfterSum / Math.Max(1, far):0.00} |");
+Console.WriteLine($"| combat rooms farther than {TeleporterPlacement.FarRooms}, mean of the levels that get it: without / with | {outBeforeSum / Math.Max(1, far):0.00} / {outAfterSum / Math.Max(1, far):0.00} |");
 Console.WriteLine($"| kind of its room | {string.Join(", ", farKinds.Select(kind => $"{kind.Key} {kind.Value}"))} |");
 Console.WriteLine($"| in a dead end (one room to walk to) | {OfAll(farDeadEnd, far)} |");
 Console.WriteLine($"| beside a prop | {farBesideProp} |");
 Console.WriteLine($"| beside or in a door / chest / well, on an enemy's start, on a wall piece's cell, behind a locked door or cracked wall | {farBad} |");
 Console.WriteLine($"| cuts off a way (its cell taken as a wall) | {farCutOff} |");
+string Near(List<double> cells) => string.Join(", ", new[] { 8, 12, 16 }.Select(limit => $"under {limit}: {OfAll(cells.Count(each => each < limit), cells.Count)}"));
+string Middle(List<double> cells) => cells.Count == 0 ? "-" : $"{cells.Order().ElementAt(cells.Count / 2):0.0}";
+Console.WriteLine($"| on the map, far teleporter to the nearest other one (cells) | median {Middle(onMap)}; {Near(onMap)} |");
+Console.WriteLine($"| for comparison, the closest two of the other three, same levels | median {Middle(threeOnMap)}; {Near(threeOnMap)} |");
 foreach (var line in fars)
 {
     Console.WriteLine(line);
@@ -185,26 +195,40 @@ void CountFar(int seed, GeneratedLevel built)
 {
     var plans = built.Teleporters ?? [];
     var plan = plans.FirstOrDefault(each => each.Site == TeleporterSite.Far);
+    var three = plans.Where(each => each.Site != TeleporterSite.Far).ToList();
     List<int> Open(int of) => built.Doors
         .Where(door => door.Joins(of) && door.Kind is not (DoorKind.Locked or DoorKind.Cracked))
         .Select(door => door.Beyond(of))
         .Distinct()
         .ToList();
-    var without = Hops(plans.Where(each => each.Site != TeleporterSite.Far).Select(each => each.Room).Distinct().ToList(), Open);
-    var with = Hops(plans.Select(each => each.Room).Distinct().ToList(), Open);
+    bool IsCorridor(int room) => built.Rooms[room].Kind == RoomKind.Corridor;
+    var without = Ways(three.Select(each => each.Room).Distinct().ToList(), Open, IsCorridor);
+    var with = Ways(plans.Select(each => each.Room).Distinct().ToList(), Open, IsCorridor);
     var combat = built.Rooms.Where(each => each.Kind == RoomKind.Combat && without.ContainsKey(each.Index)).Select(each => each.Index).ToList();
     var before = combat.Max(each => without[each]);
     var after = combat.Max(each => with[each]);
-    var beyond = combat.Count(each => without[each] > TeleporterPlacement.FarRooms);
+    var outside = combat.Where(each => without[each] > TeleporterPlacement.FarRooms).ToList();
+    var groups = Groups(outside, Open, IsCorridor);
+    var largest = groups.Count == 0 ? 0 : groups.Max();
+    largestGroup[largest] = largestGroup.GetValueOrDefault(largest) + 1;
     farthestBefore[before] = farthestBefore.GetValueOrDefault(before) + 1;
     farthestAfter[after] = farthestAfter.GetValueOrDefault(after) + 1;
-    outBefore[beyond] = outBefore.GetValueOrDefault(beyond) + 1;
     if (plan is null)
     {
-        farNone += beyond >= TeleporterPlacement.FarCombatRooms ? 1 : 0;
+        farNone += largest >= TeleporterPlacement.FarGroupRooms ? 1 : 0;
         return;
     }
 
+    var large = groups.Count(size => size >= TeleporterPlacement.FarGroupRooms);
+    qualifying[large] = qualifying.GetValueOrDefault(large) + 1;
+    var beyond = outside.Count;
+    if (large > 1)
+    {
+        fars.Add($"seed {seed}: {large} groups large enough, of {string.Join(" and ", groups.Where(size => size >= TeleporterPlacement.FarGroupRooms))} combat rooms");
+    }
+
+    onMap.Add(three.Min(other => Apart(plan, other)));
+    threeOnMap.Add(three.SelectMany((one, i) => three.Skip(i + 1).Select(two => Apart(one, two))).Min());
     far++;
     farthestBeforeWith[before] = farthestBeforeWith.GetValueOrDefault(before) + 1;
     farthestAfterWith[after] = farthestAfterWith.GetValueOrDefault(after) + 1;
@@ -235,8 +259,69 @@ void CountFar(int seed, GeneratedLevel built)
     farCutOff += Walk(level, player, []).Keys.Any(cell => cell != at && !walled.ContainsKey(cell)) ? 1 : 0;
     if (fars.Count < list)
     {
-        fars.Add($"seed {seed}: far teleporter in room {plan.Room} ({room.TemplateName}); combat rooms farther than three rooms {beyond} -> {left}, farthest {before} -> {after}");
+        fars.Add($"seed {seed}: far teleporter in room {plan.Room} ({room.TemplateName}); combat rooms farther than {TeleporterPlacement.FarRooms} {beyond} -> {left}, farthest {before} -> {after}");
     }
+}
+
+static double Apart(TeleporterPlan one, TeleporterPlan two) =>
+    Math.Sqrt(((one.X - two.X) * (one.X - two.X)) + ((one.Z - two.Z) * (one.Z - two.Z)));
+
+// Rooms from any of the rooms in from to every room, a corridor on the way not counted.
+static Dictionary<int, int> Ways(IReadOnlyList<int> from, Func<int, List<int>> neighbours, Func<int, bool> corridor)
+{
+    var steps = from.ToDictionary(room => room, _ => 0);
+    var open = new LinkedList<int>(from);
+    while (open.First is { } first)
+    {
+        var room = first.Value;
+        open.RemoveFirst();
+        foreach (var next in neighbours(room))
+        {
+            var there = steps[room] + (corridor(next) ? 0 : 1);
+            if (!steps.TryGetValue(next, out var known) || there < known)
+            {
+                steps[next] = there;
+                if (corridor(next))
+                {
+                    open.AddFirst(next);
+                }
+                else
+                {
+                    open.AddLast(next);
+                }
+            }
+        }
+    }
+
+    return steps;
+}
+
+// The sizes of the groups the rooms make: joined through doors and corridors alone, or by way of others of them.
+static List<int> Groups(IReadOnlyList<int> rooms, Func<int, List<int>> neighbours, Func<int, bool> corridor)
+{
+    var left = rooms.ToHashSet();
+    var sizes = new List<int>();
+    while (left.Count > 0)
+    {
+        var seen = new HashSet<int> { left.First() };
+        var open = new Queue<int>(seen);
+        var size = 0;
+        while (open.TryDequeue(out var room))
+        {
+            size += left.Remove(room) ? 1 : 0;
+            foreach (var next in neighbours(room).Where(next => left.Contains(next) || corridor(next)))
+            {
+                if (seen.Add(next))
+                {
+                    open.Enqueue(next);
+                }
+            }
+        }
+
+        sizes.Add(size);
+    }
+
+    return sizes;
 }
 
 // The cells a teleporter looks into: the one it faces, both sides and the corner if it faces across; all four beside it if

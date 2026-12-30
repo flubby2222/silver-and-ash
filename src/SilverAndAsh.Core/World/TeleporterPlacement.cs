@@ -36,22 +36,27 @@ namespace SilverAndAsh.Core.World;
 /// floor cell is taken.
 /// </para>
 /// <para>
-/// The far teleporter (issue #1825, provisional decision of the lead) is added when at least <see cref="FarCombatRooms"/>
-/// combat rooms lie more than <see cref="FarRooms"/> rooms from the nearest of the other three - rooms counted through
-/// every door that opens without a key or a broken wall, corridors count as rooms. It stands in one of those far combat or
-/// treasure rooms: the one that shortens the ways of the far combat rooms to their nearest teleporter the most, but not a
-/// dead end if another of these rooms has a place (on a tie the lower room number). At most one per level. In the room it
-/// takes a cell as the midway teleporter does, and keeps off everything that stands there already, so nothing of the level
-/// moves for it: no enemy starts in its cell, no wall piece, prop or fixed fitting is in it.
+/// The far teleporter (issue #1825, provisional decision of the lead) is added when at least <see cref="FarGroupRooms"/>
+/// combat rooms that belong together lie more than <see cref="FarRooms"/> rooms from the nearest of the other three.
+/// Ways are counted through every door that opens without a key or a broken wall, and corridors do not count as rooms.
+/// Far combat rooms belong together if one is reached from the other through doors and corridors alone; a chain of such
+/// pairs is one group. The teleporter stands in the room of the group that shortens the ways of the group to their
+/// nearest teleporter the most, but not in a dead end if another of its rooms has a place (on a tie the lower room
+/// number). Of several groups the largest gets it, on a tie the one with the lowest room number. At most one per level.
+/// In the room it takes a cell as the midway teleporter does, and keeps off everything that stands there already, so
+/// nothing of the level moves for it: no enemy starts in its cell, no wall piece, prop or fixed fitting is in it.
 /// </para>
 /// </summary>
 public static class TeleporterPlacement
 {
-    /// <summary>A combat room farther than this many rooms from every teleporter counts as far away (issue #1825).</summary>
-    public const int FarRooms = 3;
+    /// <summary>
+    /// A combat room farther than this many rooms from every teleporter counts as far away, corridors not counted
+    /// (issue #1825).
+    /// </summary>
+    public const int FarRooms = 1;
 
-    /// <summary>So many far combat rooms call for a teleporter of their own (issue #1825).</summary>
-    public const int FarCombatRooms = 3;
+    /// <summary>So many far combat rooms that belong together call for a teleporter of their own (issue #1825).</summary>
+    public const int FarGroupRooms = 5;
 
     /// <summary>
     /// A copy of <paramref name="generated"/> with the teleporters of the start room and in front of the boss door.
@@ -151,42 +156,105 @@ public static class TeleporterPlacement
             return generated;
         }
 
-        var near = RoomsAside(generated, plans.Select(plan => plan.Room));
-        var far = near.Where(room => room.Value > FarRooms).Select(room => room.Key).ToList();
-        var farCombat = far.Where(room => generated.Rooms[room].Kind == RoomKind.Combat).ToList();
-        if (farCombat.Count < FarCombatRooms)
-        {
-            return generated;
-        }
-
-        // By how many rooms the ways of the far combat rooms get shorter with a teleporter in this room.
-        int Shortening(int room)
-        {
-            var from = RoomsAside(generated, [room]);
-            return farCombat.Sum(other => near[other] - Math.Min(near[other], from.GetValueOrDefault(other, int.MaxValue)));
-        }
-
-        var rooms = far
-            .Select(room => generated.Rooms[room])
-            .Where(room => room.Kind is RoomKind.Combat or RoomKind.Treasure)
-            .OrderBy(room => IsDeadEnd(generated, room.Index))
-            .ThenByDescending(room => Shortening(room.Index))
-            .ThenBy(room => room.Index);
-
+        var near = WaysAside(generated, plans.Select(plan => plan.Room));
         var taken = TakenCells(generated);
         var fromPlayer = ChestFacing.WalkingSteps(generated.Level);
-        foreach (var room in rooms)
+        foreach (var group in FarGroups(generated, near).Where(group => group.Count >= FarGroupRooms))
         {
-            var cells = Allowed(generated, room)
-                .Where(cell => !IsAtWellOrChest(generated, cell) && !taken.Contains(cell) && !HasSolid(generated.Level, cell));
-            if (BestCell(generated.Level, room, cells, fromPlayer.Count) is var (x, z))
+            // By how many rooms the ways of the group get shorter with a teleporter in this room.
+            int Shortening(int room)
             {
-                var facing = TowardsEntrance(generated, fromPlayer, room.Index, (x, z));
-                return generated with { Teleporters = [.. plans, new TeleporterPlan(x, z, room.Index, TeleporterSite.Far) { Facing = facing }] };
+                var from = WaysAside(generated, [room]);
+                return group.Sum(other => near[other] - Math.Min(near[other], from.GetValueOrDefault(other, int.MaxValue)));
+            }
+
+            var rooms = group
+                .OrderBy(room => IsDeadEnd(generated, room))
+                .ThenByDescending(Shortening)
+                .ThenBy(room => room)
+                .Select(room => generated.Rooms[room]);
+            foreach (var room in rooms)
+            {
+                var cells = Allowed(generated, room)
+                    .Where(cell => !IsAtWellOrChest(generated, cell) && !taken.Contains(cell) && !HasSolid(generated.Level, cell));
+                if (BestCell(generated.Level, room, cells, fromPlayer.Count) is var (x, z))
+                {
+                    var facing = TowardsEntrance(generated, fromPlayer, room.Index, (x, z));
+                    return generated with { Teleporters = [.. plans, new TeleporterPlan(x, z, room.Index, TeleporterSite.Far) { Facing = facing }] };
+                }
             }
         }
 
         return generated;
+    }
+
+    // The combat rooms far from every teleporter, group by group: rooms reached from one another through doors and
+    // corridors alone, or by way of further rooms of the group. The largest group first, on a tie the one with the lowest
+    // room number.
+    private static IEnumerable<List<int>> FarGroups(GeneratedLevel generated, Dictionary<int, int> near)
+    {
+        var far = near
+            .Where(room => room.Value > FarRooms && generated.Rooms[room.Key].Kind == RoomKind.Combat)
+            .Select(room => room.Key)
+            .ToHashSet();
+        var seen = new HashSet<int>();
+        var groups = new List<List<int>>();
+        foreach (var first in far.Order())
+        {
+            if (!seen.Add(first))
+            {
+                continue;
+            }
+
+            var group = new List<int>();
+            var open = new Queue<int>([first]);
+            while (open.TryDequeue(out var room))
+            {
+                if (far.Contains(room))
+                {
+                    group.Add(room);
+                }
+
+                foreach (var next in OpenNeighbours(generated, room))
+                {
+                    if ((far.Contains(next) || generated.Rooms[next].Kind == RoomKind.Corridor) && seen.Add(next))
+                    {
+                        open.Enqueue(next);
+                    }
+                }
+            }
+
+            groups.Add(group);
+        }
+
+        return groups.OrderByDescending(group => group.Count);
+    }
+
+    // For every room that can be reached without a key or a broken wall: how many rooms it lies from the nearest of
+    // <paramref name="from"/> (those: 0), a corridor on the way not counted (issue #1825).
+    private static Dictionary<int, int> WaysAside(GeneratedLevel generated, IEnumerable<int> from)
+    {
+        var aside = from.Distinct().ToDictionary(room => room, _ => 0);
+        var open = new PriorityQueue<int, int>(aside.Keys.Select(room => (room, 0)));
+        while (open.TryDequeue(out var room, out var rooms))
+        {
+            if (rooms > aside[room])
+            {
+                continue;
+            }
+
+            foreach (var next in OpenNeighbours(generated, room))
+            {
+                var there = rooms + (generated.Rooms[next].Kind == RoomKind.Corridor ? 0 : 1);
+                if (!aside.TryGetValue(next, out var known) || there < known)
+                {
+                    aside[next] = there;
+                    open.Enqueue(next, there);
+                }
+            }
+        }
+
+        return aside;
     }
 
     // Only one way in and out that needs no key and no broken wall.
