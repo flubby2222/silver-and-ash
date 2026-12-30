@@ -2057,6 +2057,8 @@ Ein Treffer in die offene Wunde am Rücken zählt wie ein Kopftreffer (Krit-Scha
 
 Von vorn ändert sich nichts (41 bis 82 s). Die Wunde reicht von 1,21 bis 1,63 m, die Augen des Spielers liegen bei 1,60 m: Wer von hinten geradeaus zielt, trifft sie also schon, nur knapp unter der Oberkante.
 
+**Kampf-Bot** (`tools/SilverAndAsh.WardenFight`, 9 Kämpfe je Waffe in den drei Wächter-Räumen, Reaktion 0,25 s, mittlere Zeit bis der Raum leer ist): Klinge 37,3 → 35,7 s, Pistole 71,8 → 68,1 s, Jagdaxt 30,9 → 29,7 s, Peitsche 56,8 → 53,7 s, Pfahl-Armbrust 73,0 → 72,7 s. Der Bot zielt nicht auf die Wunde, er trifft sie nur nebenbei; der Schaden, den er nimmt, bleibt gleich. In Räumen ohne Wächter ändert sich nichts.
+
 ## Gruftwächter: Ghule rufen und mehr Leben (#1567, vorläufig)
 
 Dritter Angriff: Er ruft Ghule aus dem Boden seines Raums. Alle Werte stehen unter `cryptWarden` und sind Startwerte der Leitung bis zum Spieltest.
