@@ -736,7 +736,7 @@ public class ImpactTests
 
         Assert.Equal([flyer.Id, struck.Id], Impacts(events).Select(impact => impact.TargetId).Order());
         var shove = Values.Shove * MathF.Min(Balance.Default.Bat.KnockbackFactor, Balance.Default.Weight.KnockbackMax(WeightClasses.Of(struck)));
-        Assert.Equal(4f + shove, struck.Position.Z - world.Player.Position.Z, 0.1f);
+        Assert.Equal(4f + shove, struck.Position.Z - world.Player.Position.Z, 0.02f);
     }
 
     // ---- Gorm --------------------------------------------------------------------------------------------------------
@@ -803,6 +803,53 @@ public class ImpactTests
         var events = Run(world, PlayerInput.None, Flight);
 
         Assert.Equal(hurt ? 1 : 0, Impacts(events).Count);
+    }
+
+    [Fact]
+    public void The_impact_comes_in_the_tick_the_wall_takes_from_the_flight_not_one_before()
+    {
+        // 0.4 m a tick: after three ticks the ghoul stands a finger short of the wall and has lost nothing yet.
+        const int Row = 14;
+        var world = World(Hall(wallRow: Row));
+        var ghoul = world.Ghouls[0];
+        Put(world, ghoul, WallAt(Row) - GhoulRadius - (3f * 0.4f) - 0.01f, aside: 3f);
+        HurlAhead(world, ghoul);
+
+        var ticks = new List<int>();
+        for (var tick = 0; tick < Flight; tick++)
+        {
+            world.Tick(PlayerInput.None);
+            if (world.Events.Any(gameEvent => gameEvent is EnemyImpact))
+            {
+                ticks.Add(tick);
+            }
+        }
+
+        Assert.Equal([3], ticks);
+    }
+
+    // Two ways of one tick, of which only one end of one comes near the other way: whichever of the four ends it is.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void Any_end_of_either_way_that_comes_near_the_other_way_is_a_meeting(bool swapped, bool backwards)
+    {
+        var height = BodySizes.Ghoul.Height;
+        var reach = (2f * GhoulRadius) + ImpactGeometry.Touch;
+        foreach (var (short_, hit) in new[] { (0.005f, true), (-0.005f, false) })
+        {
+            // One way runs along X, the other one comes from the side towards its middle and ends just within reach or not.
+            var (from, to) = (new Vector3(0f, 0f, 0f), new Vector3(0.4f, 0f, 0f));
+            var (far, near) = (new Vector3(0.2f, 0f, reach - short_ + 0.4f), new Vector3(0.2f, 0f, reach - short_));
+            var (start, end) = backwards ? (near, far) : (far, near);
+            var along = (At: new CylinderBody(from, GhoulRadius, height), End: to);
+            var across = (At: new CylinderBody(start, GhoulRadius, height), End: end);
+            var (one, other) = swapped ? (across, along) : (along, across);
+
+            Assert.Equal(hit, ImpactGeometry.Met(one.At, one.End, other.At, other.End));
+        }
     }
 
     [Theory]

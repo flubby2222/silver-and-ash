@@ -33,7 +33,8 @@ public class HeldImpactsTests
     private static (GameWorld World, List<Seen> Frames) Swing(bool wall, float hitStopStrength, params float[] ghoulsAhead) =>
         SwingAt(wall ? WallRow : null, hitStopStrength, ghoulsAhead);
 
-    private static (GameWorld World, List<Seen> Frames) SwingAt(int? wallRow, float hitStopStrength, float[] ghoulsAhead)
+    // `facing` -1: the player turns round, ghouls and wall the other way.
+    private static (GameWorld World, List<Seen> Frames) SwingAt(int? wallRow, float hitStopStrength, float[] ghoulsAhead, float facing = 1f)
     {
         var level = LevelParser.Parse(string.Join('\n', Enumerable.Range(0, Size).Select(z =>
             z == wallRow ? new string('#', Size) : new string('.', Middle) + (z == Middle ? 'P' : '.') + new string('.', Size - Middle - 1))));
@@ -48,10 +49,10 @@ public class HeldImpactsTests
         for (var i = 0; i < ghoulsAhead.Length; i++)
         {
             var ghoul = world.Ghouls[i];
-            ghoul.PlaceAt(world.Player.Position with { Y = ghoul.Body.Position.Y } + new Vector3(0f, 0f, ghoulsAhead[i]));
+            ghoul.PlaceAt(world.Player.Position with { Y = ghoul.Body.Position.Y } + new Vector3(0f, 0f, facing * ghoulsAhead[i]));
         }
 
-        PhotoStudio.Face(world.Player, world.Player.Position + new Vector3(0f, 0.5f, 1.5f));
+        PhotoStudio.Face(world.Player, world.Player.Position + new Vector3(0f, 0.5f, facing * 1.5f));
         var hitStop = new HitStop(world.Player.Id, HitStopSettings.Default) { Strength = hitStopStrength };
         var blows = new HeldBlows(world.Player.Id);
         var impacts = new HeldImpacts(hitStop);
@@ -109,6 +110,22 @@ public class HeldImpactsTests
         // The blow itself shows at once.
         Assert.NotEmpty(frames[0].Numbers);
         Assert.NotEmpty(frames[0].Shown.OfType<GhoulHit>());
+    }
+
+    [Fact]
+    public void A_flight_the_other_way_round_waits_for_the_figure_as_well()
+    {
+        // As the first test, but everything towards -Z.
+        var (world, frames) = SwingAt(Size - 1 - WallRow, 1f, [1.5f], facing: -1f);
+        var ghoul = world.Ghouls[0];
+        var damage = Balance.Default.Impact.WallDamage;
+        var hit = First(frames, frame => frame.Tick.OfType<EnemyImpact>().Any());
+        var place = frames[hit].Tick.OfType<EnemyImpact>().Single().Place!.Value;
+
+        var number = First(frames, frame => frame.Numbers.Contains(damage));
+
+        Assert.True(number > hit + 3, $"The number came {number - hit} ticks after the impact of the tick.");
+        Assert.Equal(First(frames, frame => frame.Drawn[ghoul.Id].Z <= place.Z + 0.1f) + 1, number);
     }
 
     [Fact]
