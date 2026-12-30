@@ -235,6 +235,37 @@ public class TeleporterFarTests
         });
     }
 
+    // The room templates put no body and no fitting where only this rule would keep the teleporter off, so the test
+    // puts one there itself: a column and a fitted model on the cell it would take.
+    [Fact]
+    public void A_body_or_a_fitting_on_its_cell_moves_it_off_that_cell()
+    {
+        Assert.All(WithFar(), level =>
+        {
+            var plan = Far(level);
+            var bare = Without(level);
+
+            var column = bare with { Level = bare.Level.WithColumns([.. bare.Level.Columns, Column.AtCell(plan.X, plan.Z)]) };
+            var fitted = bare with
+            {
+                Fittings = bare.Fittings with
+                {
+                    Models =
+                    [
+                        .. bare.Fittings.Models,
+                        new FittedModel("any", bare.Level.CellCenter(plan.X, plan.Z), 0f, FittedModelKind.Stone),
+                    ],
+                },
+            };
+
+            foreach (var blocked in new[] { column, fitted })
+            {
+                var moved = Far(TeleporterPlacement.PlaceFar(blocked));
+                Assert.NotEqual((plan.X, plan.Z), (moved.X, moved.Z));
+            }
+        });
+    }
+
     // Whether some cell can be walked to only over this one. Only a cell whose free neighbours do not reach each other
     // around it can be such a cell, so only for those the whole level is walked.
     private static bool CutsOff(Level level, (int X, int Z) cell)
