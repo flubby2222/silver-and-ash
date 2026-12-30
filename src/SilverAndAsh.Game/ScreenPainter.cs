@@ -143,7 +143,12 @@ internal sealed class ScreenPainter
         }
 
         hud?.Draw(session.GameWorld, session.Player, picture.Width, picture.Height);
-        hud?.DrawMinimap(session.GameWorld, session.Player, state.Settings.RotatingMinimap, picture.Width, picture.Height);
+        if (state.Settings.Minimap)
+        {
+            // Switched off (issue #1805) the corner stays free - no frame either.
+            hud?.DrawMinimap(session.GameWorld, session.Player, state.Settings.RotatingMinimap, picture.Width, picture.Height);
+        }
+
         if (hud is not null && session.ComboCrosshair.Mark(session.GameWorld) is { } mark)
         {
             // Beside the crosshair, which only the HUD draws.

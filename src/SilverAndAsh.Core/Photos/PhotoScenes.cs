@@ -835,7 +835,7 @@ public static class PhotoScenes
             studio => new PhotoSetup(studio.StartRun()) { Menu = PhotoMenu.Title }),
         new("menu-pause", "The pause menu (Esc) over a run: Resume, Settings, Back to title, Quit (issue #349).",
             studio => new PhotoSetup(studio.StartRun()) { Menu = PhotoMenu.Pause }),
-        new("menu-settings", "The settings opened from the pause menu, the list at its top (issues #349, #1030).",
+        new("menu-settings", "The settings opened from the pause menu, on their first page, Gameplay (issues #349, #1805).",
             studio => new PhotoSetup(studio.StartRun()) { Menu = PhotoMenu.Settings }),
         new("menu-settings-gif", "The settings with the notice after F9 (issue #1436).",
             studio => new PhotoSetup(studio.StartRun())
@@ -843,13 +843,19 @@ public static class PhotoScenes
                 Menu = PhotoMenu.Settings,
                 ClipNotice = ("GIF saved", @"%LOCALAPPDATA%\SilverAndAsh\recordings\clip-20261223-120000.gif"),
             }),
-        new("menu-settings-middle", "The settings with a row in the middle selected: Hit-stop (issue #1030).",
+        new("menu-settings-middle", "The settings with a row below the first selected: Hit-stop (issue #1030).",
             studio => new PhotoSetup(studio.StartRun())
             {
                 Menu = PhotoMenu.Settings,
                 SettingsSelected = SettingsRows.All.ToList().FindIndex(row => row.Label == "Hit-stop"),
             }),
-        new("menu-settings-end", "The settings turned to their end, the last one above \"Back\" selected (issue #1030).",
+        new("menu-settings-audio", "The settings on the page Audio, its second slider selected (issue #1805).",
+            studio => new PhotoSetup(studio.StartRun())
+            {
+                Menu = PhotoMenu.Settings,
+                SettingsSelected = SettingsRows.All.ToList().FindIndex(row => row.Label == "Effects volume"),
+            }),
+        new("menu-settings-end", "The settings on their last page, Controls, the last setting selected (issue #1805).",
             studio => new PhotoSetup(studio.StartRun())
             {
                 Menu = PhotoMenu.Settings,
