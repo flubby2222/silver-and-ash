@@ -29,6 +29,21 @@ public sealed class SettingsSliderDrag
     public void End() => Row = null;
 
     /// <summary>
+    /// Whether page <paramref name="page"/> is another one than the open one, <paramref name="open"/> (issue #1805).
+    /// A drag ends then: its slider is not on the new page, though the button may still be down.
+    /// </summary>
+    public bool TurnPage(int open, int page)
+    {
+        if (open == page)
+        {
+            return false;
+        }
+
+        End();
+        return true;
+    }
+
+    /// <summary>
     /// Whether settings changed but not yet written (<paramref name="unsaved"/>) should go to the file now: not while a
     /// slider is dragged - its value counts at once, but is written once, when the drag ends.
     /// </summary>

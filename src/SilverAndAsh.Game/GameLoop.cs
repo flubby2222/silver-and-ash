@@ -150,6 +150,7 @@ internal sealed class GameLoop
             session.ShowroomLabelsShown = !session.ShowroomLabelsShown;
         }
 
+        sounds.SetWindowFocus(Controls.IsWindowFocused());   // silent in the background (issue #1807)
         sounds.Fade(Raylib.GetFrameTime());   // sounds broken off fade out (issue #1559)
 
         // The music (issue #271): the title theme on the title screen, the catacomb music in a run (held in the Esc
