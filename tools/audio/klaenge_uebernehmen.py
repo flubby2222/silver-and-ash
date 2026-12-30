@@ -35,7 +35,7 @@ TABELLE = {  # Datei im Spiel: Probe
     "skelett-flucht.wav": "skelett-1553/flucht-a.wav",
     "skelett-tod.wav": "skelett-1553/tod-a.wav",
     "waechter-tod.wav": "skelett-1553/waechter-tod-a.wav",
-    "waechter-ruf.wav": "waechter-ruf-1567/runde-4/r4-d1-ruf.wav",  # D1, abgenommen am 2026-12-29 (#1567, "d1 passt")
+    "waechter-ruf.wav": "waechter-ruf-1567/runde-6/r6-p-ruf.wav",  # P, gewaehlt am 2026-12-30 (#1567), vorher D1
 }
 
 
