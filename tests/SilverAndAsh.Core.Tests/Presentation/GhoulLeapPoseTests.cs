@@ -145,6 +145,79 @@ public class GhoulLeapPoseTests
     public void Without_holding_them_hands_and_feet_would_slide() =>
         Assert.True(Slide(Play(holds: false, from: 5f)) > Still);
 
+    // The spot has a height, too: from the bow into the crouch the carrying hand is 7 cm off its pose upwards.
+    [Theory]
+    [InlineData(5.5f, 0f)]
+    [InlineData(4.7f, 0f)]
+    [InlineData(5.5f, 1f)]
+    public void What_carries_stays_as_high_as_it_was_set_down(float from, float walksAside)
+    {
+        var shown = Play(from: from);
+        shown.RunTo(0);
+        var (height, carried) = (new float?[4], 0);
+        for (var tick = 1; tick <= GhoulLeapMotion.EndsAt; tick++)
+        {
+            shown.Tick(new Vector2(walksAside, 0f));
+            for (var limb = 0; limb < 4; limb++)
+            {
+                if (!shown.Carries(limb))
+                {
+                    height[limb] = null;
+                    continue;
+                }
+
+                height[limb] ??= shown.Contact(limb).Y;
+                Assert.Equal(height[limb]!.Value, shown.Contact(limb).Y, 0.01f);
+                carried += MathF.Abs(shown.Off[limb].Y) > 0.05f ? 1 : 0;
+            }
+        }
+
+        Assert.True(carried > 0, "None was off its pose in height: nothing was tested.");
+    }
+
+    [Theory]
+    [InlineData(7f)]
+    [InlineData(5.5f)]
+    [InlineData(4.7f)]
+    public void A_hand_or_foot_is_back_in_its_pose_before_it_is_set_down_again(float from)
+    {
+        var shown = Play(from: from);
+        shown.RunTo(0);
+        var (setDown, wasOff) = (0, new bool[4]);
+        for (var tick = 1; tick <= GhoulLeapMotion.EndsAt; tick++)
+        {
+            var before = Enumerable.Range(0, 4).Select(limb => (Carries: shown.Carries(limb), Off: shown.Off[limb].Length())).ToArray();
+            shown.Tick();
+            for (var limb = 0; limb < 4; limb++)
+            {
+                wasOff[limb] |= before[limb].Off > 0.01f;
+                if (shown.Carries(limb) && !before[limb].Carries)
+                {
+                    Assert.True(before[limb].Off < 0.005f, $"{limb}: still {before[limb].Off:0.000} m off when it is set down in tick {tick}.");
+                    setDown += wasOff[limb] ? 1 : 0;
+                }
+            }
+        }
+
+        Assert.True(setDown > 1, "None was off its pose before: nothing was tested.");
+    }
+
+    // Bowing after a player who walks aside, the elbow of the carrying arm comes down low: it must not be thrown to the other side.
+    [Theory]
+    [InlineData(7f)]
+    [InlineData(5.5f)]
+    [InlineData(4.7f)]
+    public void While_it_crouches_after_a_player_who_walks_aside_no_elbow_is_thrown_over(float from)
+    {
+        var shown = Play(from: from);
+        shown.RunTo(0, Vector2.UnitX);
+        for (var tick = 1; tick < GhoulLeapMotion.TakesOffAt; tick++)
+        {
+            shown.Tick(Vector2.UnitX);
+            Assert.True(shown.Jump < 0.4f, $"{shown.Jump:0.000} m in tick {tick}.");
+        }
+    }
+
     [Theory]
     [InlineData(7f)]
     [InlineData(4.7f)]
@@ -226,6 +299,36 @@ public class GhoulLeapPoseTests
             shown.Tick();
             Assert.All(Enumerable.Range(0, 4), limb => Assert.InRange(shown.Off[limb].Length(), 0f, before[limb] + 0.002f));
         }
+    }
+
+    // In the flight its feet are kept from hanging below it, for the landing. Torn out of it they hang as its pose has them.
+    [Theory]
+    [InlineData(56, false)]
+    [InlineData(60, false)]
+    [InlineData(64, false)]
+    [InlineData(60, true)]
+    public void Torn_out_of_the_air_its_feet_hang_down_as_in_its_pose(int tick, bool dies)
+    {
+        var shown = Play(from: 4.7f);
+        shown.RunTo(tick);
+        Assert.True(shown.Off.Max(way => way.Length()) > 0.02f, "Its feet are not kept up: nothing is tested.");
+        if (dies)
+        {
+            shown.Ghoul.TakeDamage(10_000_000, []);
+        }
+        else
+        {
+            shown.World.ApplyStatus(shown.Ghoul, StatusKind.Stun, shown.World.Player);
+        }
+
+        var falls = 0;
+        for (shown.Tick(); shown.Ghoul.Leap!.IsFalling && falls < 60; shown.Tick())
+        {
+            falls++;
+            Assert.False(shown.Holds, $"Held {falls} ticks after.");
+        }
+
+        Assert.InRange(falls, 3, 59);
     }
 
     [Fact]

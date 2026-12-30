@@ -81,8 +81,9 @@ public sealed class GhoulLeapSteps
     /// <summary>Forgets the ghoul <paramref name="ghoulId"/>: its body is gone.</summary>
     public void Forget(int ghoulId) => _steps.Remove(ghoulId);
 
-    // How much (in the figure's own size) a hand or foot at the height `y` is too deep in the floor.
-    private static float Sunk(Ghoul ghoul, float y) => ghoul.IsDead || ghoul.Leap is { IsFalling: true }
+    // How much (in the figure's own size) a hand or foot at the height `y` is too deep in the floor. Torn out of the air, dead or alive, it has
+    // no floor under it: its feet hang down as the pose has them.
+    private static float Sunk(Ghoul ghoul, float y) => ghoul.Leap is { IsFalling: true }
         ? 0f
         : MathF.Max(0f, ghoul.ShownPosition.Y - Deepest - y) / ghoul.SizeScale;
 
@@ -102,7 +103,8 @@ public sealed class GhoulLeapSteps
         {
             if (carries)
             {
-                _spot ??= Vector3.Transform(at + _off, place);
+                // Where the pose has it: what it was off since it was last lifted has faded out by now.
+                _spot ??= Vector3.Transform(at, place);
                 _off = Vector3.Transform(_spot.Value, back) - at;
                 if (_off.Length() > Farthest)
                 {
