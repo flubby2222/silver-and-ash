@@ -2113,6 +2113,12 @@ public sealed record CryptWardenBalance
 
     /// <summary>Seconds: the first blow of a called ghoul lands this long after it is out of the floor at the earliest.</summary>
     public float SummonFirstHitDelay { get; init; } = 1f;
+
+    /// <summary>
+    /// A melee blow from behind counts as one into the wound on its back (issue #1802) if the player looks past it by no more than
+    /// this, in metres. A shot has to meet the wound itself.
+    /// </summary>
+    public float WoundBlowMargin { get; init; } = 0.05f;
 }
 
 /// <summary>

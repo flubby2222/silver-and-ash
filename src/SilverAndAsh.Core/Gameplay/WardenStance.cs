@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace SilverAndAsh.Core.Presentation;
+namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
 /// The amounts a hit reaction of the crypt warden is posed by (issue #1686), every angle and shift on its own; angles in

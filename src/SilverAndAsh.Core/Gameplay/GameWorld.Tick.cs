@@ -173,6 +173,18 @@ public sealed partial class GameWorld
         }
     }
 
+    /// <summary>
+    /// The wounds of the crypt wardens go where their picture shows them after this tick (issue #1802): after everything that can
+    /// hit or move them, so the next tick's hits are judged by what the players see.
+    /// </summary>
+    private void MoveWounds()
+    {
+        foreach (var warden in _wardens)
+        {
+            warden.Wound.Tick(warden);
+        }
+    }
+
     /// <summary>Gorm acts once awake (not in the showroom); a column his blows broke falls.</summary>
     private void TickGorm()
     {

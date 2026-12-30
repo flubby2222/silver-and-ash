@@ -230,7 +230,8 @@
     "summonRingMin": 2,                 // m: the called ghouls rise in a ring round the warden, evenly spread, no nearer to it than this ... (provisional)
     "summonRingMax": 4,                 // m: ... and no farther
     "summonPlayerDistance": 1.5,        // m: and never closer than this to any player
-    "summonFirstHitDelay": 1            // s after it is out of the floor in which no blow of a called ghoul lands yet
+    "summonFirstHitDelay": 1,           // s after it is out of the floor in which no blow of a called ghoul lands yet
+    "woundBlowMargin": 0.05             // m: a blow from behind hits the wound on its back (#1802, critical like a head) if the look passes it by no more than this; shots must meet it; 0 = blows too (provisional)
   },
 
   // The crossbow skeleton (#334): backs away from a player who comes near, spans for a fixed time, shoots a slow bolt. From the middle rooms on. All provisional.

@@ -548,7 +548,7 @@ public sealed class BulletStrikes
     /// <summary>
     /// The one way a game event becomes a strike. A bullet impact of a weapon that makes one puts it where
     /// <see cref="ShotMarks.Place"/> says (issues #1569, #1629: at a door or a wall piece on what is drawn there, or
-    /// nowhere); an attack bouncing off a body (issue #1584) throws flash and sparks where it bounced; everything else is
+    /// nowhere); an attack bouncing off a body (issue #1584) or landing on a guarded front (issue #1802) throws flash and sparks where it struck; everything else is
     /// ignored - also a hit on a prop that breaks (issue #1443): a hole would hang in the air where it stood. Returns where
     /// the mark of a bullet impact goes - of a stake or a knife too, which have marks of their own -, null when the event
     /// leaves none.
@@ -566,13 +566,26 @@ public sealed class BulletStrikes
             return place;
         }
 
-        if (gameEvent is AttackDeflected off)
+        if (SparksOf(gameEvent) is var (point, normal))
         {
-            Add(new BulletStrike(off.Point, off.Normal, SeedFor(off.Point, _made++), sparksOnly: true));
+            Add(new BulletStrike(point, normal, SeedFor(point, _made++), sparksOnly: true));
         }
 
         return null;
     }
+
+    /// <summary>
+    /// Whether <paramref name="gameEvent"/> only throws sparks off a body: they may have to wait for the weapon to arrive, so they come
+    /// from what <see cref="HeldBlows.Shown"/> has (issue #1618).
+    /// </summary>
+    public static bool IsSparks(GameEvent gameEvent) => SparksOf(gameEvent) is not null;
+
+    private static (Vector3 Point, Vector3 Normal)? SparksOf(GameEvent gameEvent) => gameEvent switch
+    {
+        AttackDeflected off => (off.Point, off.Normal),
+        HitGuarded guarded => (guarded.Point, guarded.Normal),
+        _ => null,
+    };
 
     /// <summary>
     /// The strike of a shot of <paramref name="weapon"/> at <paramref name="place"/>; nothing for a weapon without a strike.

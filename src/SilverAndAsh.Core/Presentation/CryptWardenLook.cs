@@ -1,3 +1,4 @@
+using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Presentation;
@@ -14,7 +15,8 @@ public enum CryptWardenStance
 
 /// <summary>
 /// The crypt warden (issue #1331; model "R6" of issue #1325, overhauled in issue #1445, accepted 2026-12-23, built in by
-/// issue #1455): one model, assets/models/warden_r6.glb (made by tools/models/warden_r6.py),
+/// issue #1455): one model, assets/models/warden_r7.glb (made by tools/models/warden_r7.py;
+/// since issue #1802 with an open wound in the back, its weak spot, see <see cref="CryptWardenWoundLook"/>),
 /// 18 parts with their pivots in the file (torso, head, eyes, tabard, both legs in three parts, both arms in three parts,
 /// the pole and the lantern on it). The figure stands with its origin on the floor, looking along +Z. Where the parts stand
 /// is <see cref="CryptWardenSwing"/>'s business (the accepted blow, issue #1026); while it can be countered a star
@@ -29,7 +31,10 @@ public static class CryptWardenLook
     public const string Tabard = "tabard";
 
     /// <summary>The file of the model.</summary>
-    public const string FileName = "warden_r6.glb";
+    public const string FileName = "warden_r7.glb";
+
+    /// <summary>The picture of the model, which carries it inside; beside it for the pictures made from it. It is still that of the figure before the wound (issue #1802).</summary>
+    public const string PictureFile = "warden_r6.png";
 
     /// <summary>The picture next to the model with the blood-red eye (tools/models/warden_r6_auge.py): for the part <see cref="Eyes"/>. The game shows the star instead since issue #1087; the picture stays with the model.</summary>
     public const string AnnouncePictureFile = "warden_r6_announce.png";

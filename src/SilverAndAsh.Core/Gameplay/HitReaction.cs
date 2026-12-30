@@ -1,10 +1,11 @@
 using System.Numerics;
 
-namespace SilverAndAsh.Core.Presentation;
+namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
 /// How one figure shows a weapon hit (issues #248, #1398): a flash and a short jerk backwards, both falling to 0; a
-/// critical hit flashes longer (and the views colour it blood red). Picture only - the rules never see it. Burning
+/// critical hit flashes longer (and the views colour it blood red). It deals nothing and pushes no one;
+/// the rules ask it only where the wound of a jerking crypt warden is (<see cref="WardenWound"/>). Burning
 /// causes none (issue #771): the views build it only from a hit of <see cref="Gameplay.DamageKind.Strike"/>.
 /// </summary>
 /// <param name="Flash">1 right after a hit, falling to 0.</param>
@@ -31,7 +32,7 @@ public readonly record struct HitReaction(float Flash, bool Critical, float Flin
     /// <summary>The reaction <paramref name="seconds"/> later.</summary>
     public HitReaction After(float seconds) => After(seconds, seconds);
 
-    /// <summary>The reaction <paramref name="seconds"/> later, its flash <paramref name="flashSeconds"/> later (<see cref="HitStop.FlashSecondsFor"/>).</summary>
+    /// <summary>The reaction <paramref name="seconds"/> later, its flash <paramref name="flashSeconds"/> later (<see cref="Presentation.HitStop.FlashSecondsFor"/>).</summary>
     public HitReaction After(float seconds, float flashSeconds) => this with
     {
         Flash = MathF.Max(0f, Flash - flashSeconds / (Critical ? CriticalFlashSeconds : FlashSeconds)),

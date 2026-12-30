@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text;
+using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Logging;
 
 namespace SilverAndAsh.Core.Presentation;
@@ -9,7 +10,7 @@ namespace SilverAndAsh.Core.Presentation;
 /// his staff), worked out beforehand by tools/models/warden_death.py and read from a file: a sample every tick with the
 /// place of the pivot and the turn of each of the 18 parts. After the last sample he holds still.
 /// </summary>
-public sealed class CryptWardenDeathTable
+public sealed class CryptWardenDeathTable : IWardenFall
 {
     /// <summary>Name of the file next to the models.</summary>
     public const string FileName = "warden_death.bin";

@@ -1,4 +1,4 @@
-namespace SilverAndAsh.Core.Presentation;
+namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
 /// The clock of one enemy's hit reaction (issue #1022). Two channels: the body (thrown anew only after

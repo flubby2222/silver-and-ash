@@ -1,7 +1,6 @@
 using System.Numerics;
-using SilverAndAsh.Core.Gameplay;
 
-namespace SilverAndAsh.Core.Presentation;
+namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>What the hit reaction of one enemy adds to its picture in one frame.</summary>
 /// <param name="Active">False: nothing to add, draw it as ever.</param>
@@ -29,16 +28,16 @@ public sealed class HitRecoils(HitRecoilProfile profile)
 
     /// <summary>
     /// How long the pose of a hit holds before it comes back: until the swing of a melee weapon reaches the target
-    /// (<paramref name="secondsToImpact"/>). Not at all for a shot, nor for a blow that <see cref="HeldBlows"/> held back
+    /// (<paramref name="secondsToImpact"/>). Not at all for a shot, nor for a blow that <see cref="Presentation.HeldBlows"/> held back
     /// (<paramref name="hasArrived"/>): that one is told when it has arrived.
     /// </summary>
     public static float LeadSeconds(Weapon weapon, bool hasArrived, float secondsToImpact) =>
-        HitStopSettings.IsMelee(weapon) && !hasArrived ? secondsToImpact : 0f;
+        Weapons.StrikesInMelee(weapon) && !hasArrived ? secondsToImpact : 0f;
 
     /// <summary>
     /// A hit on enemy <paramref name="enemyId"/> from a player standing at <paramref name="attacker"/>. The reaction starts with
     /// the next <see cref="Show"/>. <paramref name="leadSeconds"/>: how long until the swing reaches the target (melee).
-    /// <paramref name="beforeWarning"/>: it was struck before the target announced anything (<see cref="HeldBlows.CameBeforeWarning"/>).
+    /// <paramref name="beforeWarning"/>: it was struck before the target announced anything (<see cref="Presentation.HeldBlows.CameBeforeWarning"/>).
     /// </summary>
     public void Hit(int enemyId, Weapon weapon, Vector3 attacker, float leadSeconds, bool beforeWarning = false)
     {

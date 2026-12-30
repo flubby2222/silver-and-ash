@@ -2033,6 +2033,30 @@ Zweiter Angriff des Gruftwächters: Er stößt den Stab auf den Boden und lässt
 
 Die Pause läuft ab dem ersten Verfolgen (erster Ring also nach 9 s) und ab jedem Ring neu; Tests rechnen mit `Balance.Default`.
 
+## Gruftwächter: Schwachpunkt am Rücken (#1802, vorläufig)
+
+Ein Treffer in die offene Wunde am Rücken zählt wie ein Kopftreffer (Krit-Schaden des Spielers, ohne Boons ×1,5). Vorn (60 Grad zu jeder Seite) bleiben 10 %, Seite und Rücken neben der Wunde bleiben beim vollen Schaden.
+
+| Wert | Standard | Bedeutung |
+|---|---|---|
+| `woundBlowMargin` | 0,05 | So viele Meter darf der Blick bei einem Schlag neben der Wunde liegen; Schüsse und Messer müssen sie treffen. 0 = Schläge auch |
+
+**Zeit bis zum Tod, vorher → nachher** (`main` 33a6ce88 gegen #1802, 400 Lebenspunkte, ohne Boons, jede Waffe so schnell sie kann, aus 1,6 m; gemessen Tick für Tick auf dem echten Weg des Spiels). „Frei“: Der Spieler steht die ganze Zeit hinter ihm, gezählt ab dem ersten Treffer. „Im Kampf“: Er dreht sich wie im Spiel um, der Spieler steht nur je Schlag ab 0,5 s nach dem Ausholen hinter ihm, gezählt ab dem ersten Ausholen.
+
+| Waffe | Rücken oder Seite, frei (gleich geblieben) | Wunde, frei | Treffer in die Wunde statt in den Rücken | Wunde, im Kampf |
+|---|---|---|---|---|
+| Klinge | 3,9 s | 3,9 → 2,6 s | 7 statt 10 | 4,7 → 3,4 s |
+| Keule | 4,0 s | 4,0 → 2,8 s | 6 statt 8 | 4,7 → 3,5 s |
+| Jagdaxt | 3,3 s | 3,3 → 2,5 s | 4 statt 5 | 3,9 → 3,0 s |
+| Peitsche | 7,3 s | 7,3 → 5,1 s | 8 statt 11 | 8,5 → 6,1 s |
+| Pistole | 8,5 s | 8,5 → 5,7 s | 8 statt 12 | 10,2 → 6,9 s |
+| Gewehr | 6,7 s | 6,7 → 4,2 s | 4 statt 5 | 7,8 → 4,7 s |
+| Donnerbüchse | 5,5 s | 5,5 → 3,7 s | 24 statt 34 Kugeln | 6,0 → 4,2 s |
+| Pfahl-Armbrust | 6,1 s | 6,1 → 3,0 s | 2 statt 3 | 6,6 → 3,6 s |
+| Wurfmesser | 5,0 s | 5,0 → 2,0 s | 3 statt 5 | 6,4 → 3,0 s |
+
+Von vorn ändert sich nichts (41 bis 82 s). Die Wunde reicht von 1,21 bis 1,63 m, die Augen des Spielers liegen bei 1,60 m: Wer von hinten geradeaus zielt, trifft sie also schon, nur knapp unter der Oberkante.
+
 ## Gruftwächter: Ghule rufen und mehr Leben (#1567, vorläufig)
 
 Dritter Angriff: Er ruft Ghule aus dem Boden seines Raums. Alle Werte stehen unter `cryptWarden` und sind Startwerte der Leitung bis zum Spieltest.
@@ -2167,7 +2191,7 @@ Seit #1551 haben die Waffen keine eigenen Kopf-Faktoren mehr (`headshotMultiplie
 | Wurfmesser | 1 → 1 / 1 / 1 | 2 → 2 / 2 / 2 | 27 → 27 / 23 / 18 |
 | Donnerbüchse (alle 9 Kugeln am Kopf) | 1 → 1 / 1 / 1 | 3 → 2 / 2 / 2 | 23 → 23 / 20 / 15 |
 
-Der Gruftwächter fehlt in der Tabelle: Er hat keine Kopfzone, jeder Treffer zählt als Körper (`CryptWarden.ZoneAt`). Krit-Schaden ändert an ihm nichts.
+Der Gruftwächter fehlt in der Tabelle: Er hat keine Kopfzone, jeder Treffer zählt als Körper (`CryptWarden.ZoneAt`). Krit-Schaden ändert an ihm nichts. (Seit #1802 gibt es einen Schwachpunkt am Rücken, siehe [Schwachpunkt](#gruftwächter-schwachpunkt-am-rücken-1802-vorläufig).)
 
 Gorm bleibt ohne Boons genau gleich (vorher ×1,5 auf seinem Kopf, jetzt ×1,5 über den Spielerwert). Am stärksten trifft die Änderung die Pistole (Ghul zwei statt ein Kopftreffer, so gewollt) und Hunter's Eye, das vorher mit dem Kopf-Faktor malgenommen wurde.
 
