@@ -55,8 +55,16 @@ public enum MusicChangeKind
     CombatLayerOut,
 }
 
-/// <summary>One entry of the music plan: at <paramref name="Tick"/>, <paramref name="Kind"/> happens.</summary>
-public sealed record MusicEntry(long Tick, MusicChangeKind Kind, MusicTrack Track = MusicTrack.None, string? Section = null);
+/// <summary>
+/// One entry of the music plan: at <paramref name="Tick"/>, <paramref name="Kind"/> happens. A piece that
+/// <paramref name="Resumes"/> goes on where it would stand had it not been left (the combat music taken up while its
+/// ending plays) instead of beginning anew. <paramref name="FadeTicks"/>: how long the cross-fade into the piece takes;
+/// null = a bar of the piece before. <paramref name="LetsEnd"/>: the piece before is not faded out but plays to its own
+/// end under the new one (the ending of the combat music, issue #1208).
+/// </summary>
+public sealed record MusicEntry(
+    long Tick, MusicChangeKind Kind, MusicTrack Track = MusicTrack.None, string? Section = null, bool Resumes = false,
+    int? FadeTicks = null, bool LetsEnd = false);
 
 /// <summary>
 /// The music wish with layers and plan (issue #1204, music architecture, section 4): the piece now, its clock, the
@@ -111,6 +119,11 @@ public sealed class MusicConductor
         }.ToFrozenDictionary();
 
     private readonly int _lead;
+    private readonly int _combatFadeIn;
+    private readonly int _levelFadeIn;
+    private readonly int _barsOfTheEndingAlone;
+    private long _combatStart;
+    private long _combatHeardUntil = long.MinValue;
     private readonly FrozenDictionary<MusicTrack, MusicPiece> _pieces;
     private readonly List<MusicEntry> _plan = [];
     private MusicTrack _track;
@@ -127,6 +140,9 @@ public sealed class MusicConductor
     {
         ArgumentNullException.ThrowIfNull(balance);
         _lead = balance.LeadTicks;
+        _combatFadeIn = balance.CombatFadeInTicks;
+        _levelFadeIn = balance.AfterCombatFadeInTicks;
+        _barsOfTheEndingAlone = balance.AfterCombatBars;
         _pieces = pieces ?? MusicPieces.Table;
         _now = start - 1;
         Begin(track, start);
@@ -179,8 +195,10 @@ public sealed class MusicConductor
 
     /// <summary>
     /// The piece <paramref name="wanted"/> shall play: on a grid it begins at the first bar boundary from now + V, without
-    /// one (the merchant) at now + V. A change the other way at least V ahead is struck out instead (a player turns back);
-    /// entries after the change belong to the old piece and go with it.
+    /// one (the merchant) at now + V. The combat music waits for no bar: it begins at now + V, a fight does not wait
+    /// (issue #1208). Out of the combat music into the level music leads its ending, see <see cref="EndTheFight"/>. A
+    /// change the other way at least V ahead is struck out instead (a player turns back); entries after the change belong
+    /// to the old piece and go with it.
     /// </summary>
     public void ChangeTrack(MusicTrack wanted, long now)
     {
@@ -194,17 +212,101 @@ public sealed class MusicConductor
         if (pending is not null && pending.Tick >= now + _lead && TrackAt(pending.Tick - 1) == wanted)
         {
             StrikeFrom(pending.Tick);
+            if (wanted == MusicTrack.Combat)
+            {
+                LeaveTheEnding(now);
+            }
+        }
+        else if (wanted == MusicTrack.Catacombs && TrackAt(now + _lead - 1) == MusicTrack.Combat)
+        {
+            EndTheFight(now);
         }
         else
         {
             // A change planned for the same tick is replaced, not joined: it would never sound.
-            var tick = Align(now + _lead, SectionEntrance.Bar);
+            var tick = wanted == MusicTrack.Combat ? now + _lead : Align(now + _lead, SectionEntrance.Bar);
             StrikeFrom(tick);
-            Add(new MusicEntry(tick, MusicChangeKind.Track, wanted));
+            Add(ChangeAt(tick, wanted));
         }
 
         FitLayer(now);
     }
+
+    /// <summary>
+    /// The entry that changes to <paramref name="wanted"/> at <paramref name="tick"/>: the combat music has a cross-fade of
+    /// its own and is taken up where it is while it is still heard, every other change begins its piece anew.
+    /// </summary>
+    private MusicEntry ChangeAt(long tick, MusicTrack wanted)
+    {
+        var entry = new MusicEntry(tick, MusicChangeKind.Track, wanted);
+        if (wanted == MusicTrack.Combat)
+        {
+            return entry with { Resumes = tick < _combatHeardUntil, FadeTicks = _combatFadeIn };
+        }
+
+        if (TrackAt(tick) == MusicTrack.Combat)
+        {
+            _combatHeardUntil = tick + (_pieces.GetValueOrDefault(MusicTrack.Combat)?.TicksPerBar ?? 0);
+        }
+
+        return entry;
+    }
+
+    /// <summary>
+    /// The fight is over at <paramref name="now"/> (issue #1208): the ending of the combat music begins on its first bar
+    /// line from now + V, and <see cref="MusicBalance.AfterCombatBars"/> bars into it the level music begins anew and
+    /// fades in while the ending plays to its end. If the ending plays already (the player looked into the antechamber
+    /// and turned back), it goes on and the level music comes on the next bar line. A combat piece without an ending is
+    /// left like any other piece.
+    /// </summary>
+    private void EndTheFight(long now)
+    {
+        StrikeFrom(now + _lead);
+        var begins = EndingAt(now + _lead);
+        if (begins is null && TryPlanSection(CombatSections.Ending, now, out var planned))
+        {
+            begins = planned;
+        }
+
+        if (begins is not { } ending)
+        {
+            Add(ChangeAt(Align(now + _lead, SectionEntrance.Bar), MusicTrack.Catacombs));
+            return;
+        }
+
+        var piece = _pieces[MusicTrack.Combat];
+        _combatHeardUntil = ending + ((long)piece.Section(CombatSections.Ending).Bars * piece.TicksPerBar);
+        var back = Align(Math.Max(now + _lead, ending + ((long)_barsOfTheEndingAlone * piece.TicksPerBar)), SectionEntrance.Bar);
+        Add(new MusicEntry(back, MusicChangeKind.Track, MusicTrack.Catacombs, null, false, _levelFadeIn, LetsEnd: true));
+    }
+
+    /// <summary>
+    /// A fight begins at <paramref name="now"/> while the combat music still plays, its change to another piece just struck
+    /// out: an ending at least V ahead is struck out too, and one that plays (or is too close) is cross-faded back into
+    /// the loop, which stands where it would without the ending - on the same beat.
+    /// </summary>
+    private void LeaveTheEnding(long now)
+    {
+        if (!CancelSection(CombatSections.Ending, now) && EndingAt(now + _lead) is not null)
+        {
+            Add(new MusicEntry(now + _lead, MusicChangeKind.Track, MusicTrack.Combat, null, Resumes: true, _combatFadeIn));
+        }
+    }
+
+    /// <summary>The tick the ending of the combat music began at if it is the section at <paramref name="tick"/>, else null.</summary>
+    private long? EndingAt(long tick)
+    {
+        long? begins = _section == CombatSections.Ending ? _sectionStart : null;
+        foreach (var entry in _plan.TakeWhile(planned => planned.Tick <= tick))
+        {
+            begins = entry is { Kind: MusicChangeKind.Section, Section: CombatSections.Ending } ? entry.Tick : null;
+        }
+
+        return begins;
+    }
+
+    /// <summary>The tick the clock of the piece of <paramref name="entry"/> counts from.</summary>
+    private long StartOf(MusicEntry entry) => entry.Resumes ? _combatStart : entry.Tick;
 
     /// <summary>
     /// Section <paramref name="name"/> of the piece shall begin: at the first boundary from now + V of its entrance (on
@@ -349,6 +451,11 @@ public sealed class MusicConductor
     private void Begin(MusicTrack track, long start)
     {
         _track = track;
+        if (track == MusicTrack.Combat)
+        {
+            _combatStart = start;
+        }
+
         var piece = _pieces.GetValueOrDefault(track);
         _clock = MusicClock.Of(piece, start);
         _section = piece?.Sections.Count > 0 ? piece.Sections[0].Name : null;
@@ -372,7 +479,7 @@ public sealed class MusicConductor
         switch (entry.Kind)
         {
             case MusicChangeKind.Track:
-                Begin(entry.Track, entry.Tick);
+                Begin(entry.Track, StartOf(entry));
                 break;
             case MusicChangeKind.Section:
                 _section = entry.Section;
@@ -412,7 +519,7 @@ public sealed class MusicConductor
             if (entry.Kind == MusicChangeKind.Track)
             {
                 track = entry.Track;
-                clock = MusicClock.Of(_pieces.GetValueOrDefault(track), entry.Tick);
+                clock = MusicClock.Of(_pieces.GetValueOrDefault(track), StartOf(entry));
             }
             else if (entry.Kind == MusicChangeKind.Section && _pieces[track].Section(entry.Section!).CountsAnew)
             {

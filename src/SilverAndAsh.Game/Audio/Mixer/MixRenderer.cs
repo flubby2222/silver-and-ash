@@ -53,21 +53,46 @@ internal static class MixRenderer
     {
         var segment = segments[index];
         var fade = 1f;
-        if (index > 0 && segment.CrossFadeTicks > 0)
+        if (index > 0 && segment.LetsEnd)
+        {
+            fade = FadeIn(segment, segment.CrossFadeTicks, framesPerTick, frame);
+            AddTheEnd(segments, index, framesPerTick, frame, gain, block, at);
+        }
+        else if (index > 0 && segment.CrossFadeTicks > 0)
         {
             // A piece that was planned for only a few ticks (the player turned back inside the lead) is not faded for longer
             // than it plays (counted from the start of the piece before, not of its last section): the fade ends where the next piece starts, so the third piece never cuts a fade in half.
-            var fadeTicks = Math.Min(segment.CrossFadeTicks, segment.StartTick - (segments[index - 1].PieceStart ?? segments[index - 1].StartTick));
-            var length = (long)fadeTicks * framesPerTick;
-            var into = frame - (segment.StartTick * framesPerTick);
-            if (into < length)
+            // With FullFade it keeps its length: the piece before may itself still be fading in (a fight that begins as the
+            // level music comes back, issue #1208), so it goes on below with its own fade and what lies under it.
+            var fadeTicks = segment.FullFade
+                ? segment.CrossFadeTicks
+                : Math.Min(segment.CrossFadeTicks, segment.StartTick - (segments[index - 1].PieceStart ?? segments[index - 1].StartTick));
+            fade = FadeIn(segment, fadeTicks, framesPerTick, frame);
+            if (fade < 1f)
             {
-                fade = (float)into / length;
-                AddVoice(segments[index - 1], framesPerTick, frame, gain * (1f - fade), block, at);
+                AddFrame(segments, index - 1, framesPerTick, frame, gain * (1f - fade), block, at);
             }
         }
 
         AddVoice(segment, framesPerTick, frame, gain * fade, block, at);
+    }
+
+    /// <summary>How far <paramref name="segment"/> has faded in over <paramref name="ticks"/> at <paramref name="frame"/> (0 to 1).</summary>
+    private static float FadeIn(MixSegment segment, long ticks, int framesPerTick, long frame)
+    {
+        var length = ticks * framesPerTick;
+        var into = frame - (segment.StartTick * framesPerTick);
+        return into < length ? (float)into / length : 1f;
+    }
+
+    /// <summary>The segment before <paramref name="index"/> at its full volume, for as long as it has frames left.</summary>
+    private static void AddTheEnd(IReadOnlyList<MixSegment> segments, int index, int framesPerTick, long frame, float gain, float[] block, int at)
+    {
+        var before = segments[index - 1];
+        if (!before.Loops && frame < (before.StartTick * framesPerTick) + before.Frames)
+        {
+            AddFrame(segments, index - 1, framesPerTick, frame, gain, block, at);
+        }
     }
 
     private static void AddVoice(MixSegment segment, int framesPerTick, long frame, float gain, float[] block, int at)
@@ -79,6 +104,7 @@ internal static class MixRenderer
             return;
         }
 
+        offset += segment.Elapsed * framesPerTick;
         if (segment.Loops)
         {
             offset %= segment.Frames;

@@ -454,6 +454,15 @@ public static class SoundBoard
     public const string CatacombsMusic = "musik-katakomben.ogg";
 
     /// <summary>
+    /// The music of a fight (issue #1208, Astra's version A of round 12): a loop of 64 s at 120 BPM, a piece of its own
+    /// that takes over from <see cref="CatacombsMusic"/> while a fight goes on.
+    /// </summary>
+    public const string CombatMusic = "musik-kampf.ogg";
+
+    /// <summary>The ending of <see cref="CombatMusic"/>, 6 s: played once when the fight is over (<see cref="MusicPiece.EndFile"/>).</summary>
+    public const string CombatEndingMusic = "musik-kampf-auslaufen.ogg";
+
+    /// <summary>
     /// The music of the boss fight, "boss-r43" (issue #907): 68 s at 120 BPM, played in sections (phase 1, riser, drop,
     /// phase 2, outro) that <see cref="MusicPieces"/> marks on bar boundaries of this one file (issue #1226).
     /// </summary>
@@ -489,6 +498,9 @@ public static class SoundBoard
 
     /// <summary>Volume of the merchant's music (before <see cref="MasterVolume"/>); the file has the catacombs' mean level (issue #427's yardstick).</summary>
     public const float MerchantMusicVolume = RestVolume;
+
+    /// <summary>Volume of the combat music (before <see cref="MasterVolume"/>): the catacombs' factor, its file is about as loud.</summary>
+    public const float CombatMusicVolume = RestVolume;
 
     /// <summary>Seconds a piece of music takes to fade out before the next one starts.</summary>
     public const float MusicFadeOutSeconds = 1.5f;
@@ -585,6 +597,7 @@ public static class SoundBoard
         MusicTrack.BossFight => BossFightMusic,
         MusicTrack.Antechamber => AntechamberMusic,
         MusicTrack.Merchant => MerchantMusic,
+        MusicTrack.Combat => CombatMusic,
         _ => throw new ArgumentOutOfRangeException(nameof(track), track, "No file for this track."),
     };
 
@@ -604,6 +617,7 @@ public static class SoundBoard
         MusicTrack.BossFight => music.BossVolume,
         MusicTrack.Antechamber => AntechamberMusicVolume,
         MusicTrack.Merchant => MerchantMusicVolume,
+        MusicTrack.Combat => CombatMusicVolume,
         _ => throw new ArgumentOutOfRangeException(nameof(track), track, "No volume for this track."),
     };
 
@@ -615,7 +629,7 @@ public static class SoundBoard
     /// things in the world (<see cref="SoundLoops"/>, issue #815), the music and the old ambience (no longer played).
     /// </summary>
     public static ImmutableArray<string> AllFiles =>
-        [.. SoundFiles, .. SoundPack.Pack1WithoutEvent, .. SoundLoops.Files, .. MusicTracks.Select(track => MusicFile(track)!), Ambience];
+        [.. SoundFiles, .. SoundPack.Pack1WithoutEvent, .. SoundLoops.Files, .. MusicTracks.Select(track => MusicFile(track)!), CombatEndingMusic, Ambience];
 
     /// <summary>
     /// Which music <paramref name="situation"/> asks for (issue #271): the title theme on the title screen; while a run is

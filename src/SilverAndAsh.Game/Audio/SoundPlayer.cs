@@ -125,7 +125,7 @@ internal sealed class SoundPlayer : IDisposable
                 var name = SoundBoard.MusicFile(track)!;
                 if (Checked(directory, name, list, log) is { } path)
                 {
-                    var clip = MusicDecoder.Load(path);
+                    var clip = WithItsEnding(track, MusicDecoder.Load(path), directory, list, log);
                     if (clip is not null)
                     {
                         music[track] = new MusicSource(clip, null);
@@ -520,6 +520,23 @@ internal sealed class SoundPlayer : IDisposable
 
         Raylib.CloseAudioDevice();
         _deviceOpen = false;
+    }
+
+    /// <summary>The clip of <paramref name="track"/> with the second file of its piece behind it, if it has one (issue #1208).</summary>
+    private static PcmClip? WithItsEnding(MusicTrack track, PcmClip? clip, string directory, ModelChecksums list, FileLog? log)
+    {
+        if (clip is null || MusicPieces.For(track) is not { EndFile: { } name } piece || Checked(directory, name, list, log) is not { } path)
+        {
+            return clip;
+        }
+
+        if (MusicDecoder.Load(path) is not { } end)
+        {
+            log?.Warning($"Music '{name}' could not be loaded - {track} has no ending.");
+            return clip;
+        }
+
+        return PcmClip.Join(clip, end, (piece.EndBar - 1) * piece.TicksPerBar * (MusicStream.SampleRate / SimulationClock.TicksPerSecond));
     }
 
     /// <summary>The full path of <paramref name="name"/>, or null (with a warning) if it is missing or does not match the list.</summary>

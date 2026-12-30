@@ -1406,9 +1406,27 @@ public sealed record MusicBalance
 
     /// <summary>
     /// Ticks without any sign of a fight (an enemy noticing, winding up or hitting, a player hit, a room sealing) after
-    /// which the fight is over and the combat layer fades out. Provisional: 6 s.
+    /// which the fight is over and the level music comes back. Provisional: 6 s.
     /// </summary>
     public int CombatAfterTicks { get; init; } = 360;
+
+    /// <summary>
+    /// Ticks the cross-fade into the combat music takes (issue #1208). It begins V ticks after the fight does
+    /// (<see cref="LeadTicks"/>), on no bar line. Provisional: 1 s.
+    /// </summary>
+    public int CombatFadeInTicks { get; init; } = 60;
+
+    /// <summary>
+    /// Bars of the ending of the combat music that are heard alone before the level music begins (issue #1208): the first
+    /// one, in which the drums are gone.
+    /// </summary>
+    public int AfterCombatBars { get; init; } = 1;
+
+    /// <summary>
+    /// Ticks the level music takes to fade in under the rest of that ending; the ending itself is not faded, it falls in
+    /// volume on its own. Provisional: 4 s, the two bars left of it.
+    /// </summary>
+    public int AfterCombatFadeInTicks { get; init; } = 240;
 
     /// <summary>
     /// The tension threshold (issues #1207 and #1226, music architecture, section 4): once Gorm's health falls to this

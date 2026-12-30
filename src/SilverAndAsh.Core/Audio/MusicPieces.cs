@@ -64,6 +64,15 @@ public sealed record MusicPiece
     /// <summary>The file under <c>assets/audio/</c>.</summary>
     public required string File { get; init; }
 
+    /// <summary>
+    /// A second file under <c>assets/audio/</c> with the bars from <see cref="EndBar"/> on, null for a piece in one file
+    /// (issue #1208: the accepted loop and its ending stay as they are, neither is encoded anew to join them).
+    /// </summary>
+    public string? EndFile { get; init; }
+
+    /// <summary>The first bar of <see cref="EndFile"/>, counted from 1.</summary>
+    public int EndBar { get; init; }
+
     /// <summary>Beats per minute; 0 = no tempo, no grid.</summary>
     public int Bpm { get; init; }
 
@@ -183,6 +192,26 @@ public static class MusicPieces
         Bars = 16,
     });
 
+    /// <summary>
+    /// The combat music (issue #1208, Astra's version A of round 12): 32 bars at 120 BPM that loop as long as the fight
+    /// goes on, then an ending of 3 bars in a file of its own - bar 1 without drums, bar 2 without bass, bar 3 only choir
+    /// and room. The ending brings its own fall in volume, so nothing fades it out.
+    /// </summary>
+    public static MusicPiece Combat { get; } = Checked(new MusicPiece
+    {
+        Track = MusicTrack.Combat,
+        File = SoundBoard.MusicFile(MusicTrack.Combat)!,
+        EndFile = SoundBoard.CombatEndingMusic,
+        EndBar = 33,
+        Bpm = 120,
+        Bars = 35,
+        Sections =
+        [
+            new(CombatSections.Loop, 1, 32, CombatSections.Loop),
+            new(CombatSections.Ending, 33, 3, null),
+        ],
+    });
+
     /// <summary>The pieces in the game (music architecture, section 1, "Bestand"); the boss fight plays <see cref="BossR43"/>.</summary>
     public static FrozenDictionary<MusicTrack, MusicPiece> Table { get; } = Build(
         new MusicPiece { Track = MusicTrack.Title, File = SoundBoard.MusicFile(MusicTrack.Title)!, Bpm = 60, Bars = 18 },
@@ -192,7 +221,8 @@ public static class MusicPieces
         },
         BossR43,
         Antechamber,
-        new MusicPiece { Track = MusicTrack.Merchant, File = SoundBoard.MusicFile(MusicTrack.Merchant)! });
+        new MusicPiece { Track = MusicTrack.Merchant, File = SoundBoard.MusicFile(MusicTrack.Merchant)! },
+        Combat);
 
     /// <summary>
     /// The pieces the world counts its music by (issue #1207, <see cref="WorldMusic"/>): since issue #1226 the very same
@@ -215,6 +245,16 @@ public static class MusicPieces
             ? piece
             : throw new ArgumentException($"{piece.File} does not fit the grid: {check}.", nameof(piece));
     }
+}
+
+/// <summary>The section names of the combat music (issue #1208).</summary>
+public static class CombatSections
+{
+    /// <summary>Bars 1-32, over and over while the fight goes on.</summary>
+    public const string Loop = "loop";
+
+    /// <summary>Bars 33-35, once, when the fight is over.</summary>
+    public const string Ending = "ending";
 }
 
 /// <summary>The section names of the boss piece (music architecture, section 3, issue #1226).</summary>
