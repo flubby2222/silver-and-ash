@@ -42,8 +42,9 @@ STIMMEN = [(5, r2.E2, 1.0), (4, r2.H2, 0.85), (3, r2.E3, 0.6)]
 VOKALE = [(0.0, "u"), (0.37, "u"), (0.87, "o"), (1.55, "o"), (2.0, "a")]
 
 
-def kehle(n, rng, hz, vokale, start, ab, dauer, sinken, atem=0.45, mund=((0.35, "o"), (0.85, "u"))):
-    """Die Kehle aus Runde 2, ab `ab` loslassend. Bis dahin rechnet sie Schritt fuer Schritt dasselbe."""
+def kehle(n, rng, hz, vokale, start, ab, dauer, sinken, atem=0.45, mund=((0.35, "o"), (0.85, "u")), weich_hz=None):
+    """Die Kehle aus Runde 2, ab `ab` loslassend. Bis dahin rechnet sie Schritt fuer Schritt dasselbe.
+    weich_hz (Runde 6): weicherer Stimmansatz, die Obertoene der Quelle fallen ab dieser Frequenz steiler ab."""
     verstimmt = 2.0 ** (rng.uniform(-9.0, 9.0) / 1200.0)
     lang = rng.uniform(0.94, 1.07)
     vib_rate, vib_tiefe = rng.uniform(4.3, 5.4), rng.uniform(0.003, 0.006)
@@ -82,6 +83,8 @@ def kehle(n, rng, hz, vokale, start, ab, dauer, sinken, atem=0.45, mund=((0.35, 
         luft = atem * (1.0 + 2.0 * u) if u > 0.0 else atem
         quelle[i] = (fluss - alt) * SR / f * shimmer + luft * (rng.random() * 2.0 - 1.0) * (0.25 + fluss)
         alt = fluss
+    if weich_hz:
+        quelle = s.lp1(quelle, weich_hz)
     # Runde 3: der Mund schliesst sich beim Loslassen (a -> o -> u); Runde 4 gibt mund=() und bleibt auf a
     weg = vokale + [(ab, "a")] + [(ab + anteil * dauer, laut) for anteil, laut in mund]
     out = quelle
@@ -117,21 +120,22 @@ def chor(n, fassung):
     los = random.Random(SEED + 1000)
     summe = s.zeros(n)
     enden = []
-    for register, (anzahl, hz, pegel) in enumerate(STIMMEN):
+    for register, (anzahl, hz, pegel) in enumerate(fassung.get("stimmen", STIMMEN)):
         ab_von_bis, dauer_von_bis, cent = fassung["register"][register]
         for _ in range(anzahl):
             start = rng.uniform(0.0, 0.05)
             ab, dauer = los.uniform(*ab_von_bis), los.uniform(*dauer_von_bis)
             enden.append((round(ab, 2), round(ab + dauer, 2)))
             x = kehle(n, random.Random(rng.random()), hz, VOKALE, start, ab, dauer, los.uniform(*cent),
-                      mund=fassung.get("mund", ((0.35, "o"), (0.85, "u"))))
+                      mund=fassung.get("mund", ((0.35, "o"), (0.85, "u"))),
+                      atem=fassung.get("atem", 0.45), weich_hz=fassung.get("weich_hz"))
             g = pegel * rng.uniform(0.85, 1.15) / (r1.rms(x[s.n_of(0.3):s.n_of(1.9)]) + 1e-12)
             s.add_into(summe, x, 0, g)
     glanz = s.svf(summe, 2700.0, 2.5, "bp")
     # der Saengerformant geht als Erstes: nach dem Auftauchen wird der Klang dunkel
     if fassung.get("glanz_faellt", True):
         glanz = [v * (1.0 - min(1.0, max(0.0, (i / SR - T) / 0.10))) for i, v in enumerate(glanz)]
-    s.add_into(summe, glanz, 0, 0.5)
+    s.add_into(summe, glanz, 0, fassung.get("glanz", 0.5))
     return summe, enden
 
 
@@ -185,7 +189,7 @@ def ruf(fassung, vorfaktor):
     # wie Runde 2 bis 2,0 s; dann der gemeinsame Ruck nach unten, das weitere Loslassen machen die Kehlen selbst
     x = s.mul(x, r2.huelle([(0.0, -13.0), (0.37, -11.0), (0.87, -6.5), (1.73, -2.5), (1.97, 0.0), (2.0, 0.0),
                             *fassung.get("nach_2s", ((2.03, -3.0), (2.10, -8.0), (9.0, -8.0)))], n))
-    s.add_into(x, r2.atemstoss(n, random.Random(156732), T, 0.16), 0, 0.4)
+    s.add_into(x, r2.atemstoss(n, random.Random(156732), T, 0.16), 0, fassung.get("hauch", 0.4))
     ausklang = [v * min(1.0, max(0.0, (i / SR - T) / 0.1)) for i, v in enumerate(x)]
     if "raum_hell" in fassung:
         x = raum_nach_2s_hell(x, fassung["raum_hell"])
