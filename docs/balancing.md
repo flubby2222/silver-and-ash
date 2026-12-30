@@ -2024,6 +2024,18 @@ Der Raum dauert 15 bis 37 % länger. Gewonnen: 51 von 60 Läufen vorher und nach
 
 Mit einem langsameren Bot (`--reaction 0.4`, Seeds 1..30, je Waffe 15 Wächterräume): Pistole 45,1 → 59,0 s und 22,1 → 27,5 Schaden je Raum, 2 → 4 Tode, 13 → 11 gewonnene Läufe; Klinge 23,4 → 24,8 s und 27,3 → 35,1 Schaden, 7 → 9 Tode, gewonnen keiner. Mit der Klinge trafen gerufene Ghule 6-mal, alle in den ersten 2 s nach dem Auftauchen, frühestens nach 1,00 s: Wer nahe am Wächter steht und langsam reagiert, bekommt den Ring zu spüren. Grenze der Messung: Der schnelle Bot weicht Schlägen von Ghulen fast fehlerlos aus. Für einen Menschen ist der Raum vermutlich stärker schwerer geworden; das zeigt erst der Spieltest.
 
+**Stand beim Einbau (30.12.2026, mit Haltung, Klang und `main` 17aa8790: Taumeln, Konter, versetzte Angriffe, Wege um Säulen).** Dieselbe Messung noch einmal (`fight --seeds 1..20 --weapon blade,pistol,axe --reaction 0.25`), beide Seiten auf diesem Stand; „ohne“ heißt `summonMax` 0 und 300 Leben:
+
+| Waffe | Sekunden je Wächterraum ohne → mit | Schaden ohne → mit | im Raum gestorben ohne / mit | Rufe angesagt / gelungen, Ghule | Treffer gerufener Ghule | Läufe gewonnen ohne → mit |
+|---|---|---|---|---|---|---|
+| Klinge | 35,3 → 43,3 | 16,3 → 17,5 | 0 / 1 von 16 | 17 / 14, 42 | 1 | 18 → 17 von 20 |
+| Pistole | 52,0 → 83,5 | 9,7 → 9,7 | 0 / 0 von 18 | 50 / 49, 147 | 0 | 20 → 20 von 20 |
+| Axt | 29,8 → 35,6 | 11,9 → 11,9 | 1 / 1 von 16 | 13 / 10, 30 | 0 | 17 → 17 von 20 |
+
+Der Raum dauert mit Klinge und Axt rund ein Fünftel länger, mit der Pistole 61 % (zuvor gemessen: 37 %); der Schaden bleibt fast gleich. Wer nur schießt, verbringt also am meisten Zeit mit dem Ruf: Das ist der Punkt für den Spieltest, zuerst an `summonInterval` oder `maxHealth` zu drehen. Abgebrochen hat der Bot keinen Ruf, er kontert nicht gezielt; die Rufe ohne Ghule endeten mit dem Tod des Wächters oder dem des Spielers.
+
+**Kampf-Bot in einzelnen Räumen** (`fight --room all --depth 1 --seeds 1..5 --reaction 0,0.25 --parallel 2`) gegen `main`: Ausgabe zeilengleich. In diesen Räumen steht kein Gruftwächter; der Lauf zeigt nur, dass sich sonst nichts verschiebt. **Balance-Report** vorher → nachher: Leben aller Gegner einer Ebene 13093 → 13227 (die 100 Leben mehr je Wächter), Kampfzeit mit der Klinge 2,18 → 2,20 min, Ebene zusammen 10,99 → 11,01 min, alle übrigen Zeilen gleich. Der Report rechnet gerufene Ghule nicht mit.
+
 ## Gruftwächter: Reichweite des Hiebs (#1331, vorläufig)
 
 Der Trefferbereich folgt dem Bild: Der Hieb trifft, wenn die Laterne den Körper des Spielers berührt. `InReach` misst flach von Mitte zu Mitte; die Laterne reicht (Eckpunkte, Film-Tick 59) höchstens 2,15 m nach vorn, der Spielerradius ist 0,35 m. Der Kegel (`swingHalfAngle` 100) bleibt. Alle Zahlen vorläufig bis zum Spieltest.
