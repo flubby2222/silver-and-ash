@@ -295,7 +295,7 @@ public class StairsPlaceTests
         RunTicks(world, PlayerInput.None, RiseTicks);
         Assert.Equal(place, world.Stairs!.Position);
 
-        // The staircase stands right between the two: without a way round it the ghoul would push against it for good.
+        // The staircase stands right between the two.
         var ghoul = Assert.Single(world.Ghouls);
         world.Player.TeleportTo(place + new Vector3(0f, 0f, 4f));
         ghoul.PlaceAt(place - new Vector3(0f, 0f, 4f));
@@ -308,7 +308,10 @@ public class StairsPlaceTests
                 return ghoul.Position.Z > place.Z + Stairs.Radius;
             }),
             $"The ghoul is stuck at {ghoul.Position}.");
-        Assert.True(nearest >= Stairs.Radius + BodySizes.Ghoul.Radius - 0.02f, $"The ghoul came within {nearest} m of the middle.");
+
+        // It plans its way round all four cells (2.7 m); feeling its way along the steps it would come within 1.6 m.
+        Assert.True(
+            nearest >= Stairs.Radius + BodySizes.Ghoul.Radius + 0.5f, $"The ghoul came within {nearest} m of the middle: it pushed against the staircase.");
     }
 
     [Fact]
