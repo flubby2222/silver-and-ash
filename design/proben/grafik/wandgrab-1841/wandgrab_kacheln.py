@@ -3,6 +3,7 @@
 Aufruf (aus dem Repository-Wurzelverzeichnis):
   blender --background --python design/proben/grafik/wandgrab-1841/wandgrab_kacheln.py -- <ausgabeordner> [a,b] [waende]
 a: der Gebannte (aufrechter Steinsarg), b: der Grabstein ueber dem Sarkophag, x: verworfener Hochsarg.
+n: niedrige Fassung zu a (liegender Sarg, bis 2,25 m), v: verworfener Versuch dazu (halb versunkener Sarg).
 waende: Wandvarianten, z. B. a oder abcd (Vorgabe abcd). Je Entwurf entstehen <ausgabeordner>/wall_tile_<name>.glb und
 .png sowie _b/_c/_d.png, gebaut wie tools/models/wall_tiles.py: Ursprung am Boden der Wandmitte, x seitlich, y oben,
 z aus der Wand; die Vorderflaeche traegt die Wandkachel in Weltphase.
@@ -11,6 +12,7 @@ import itertools
 import math
 import os
 import sys
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -141,7 +143,7 @@ def beigaben_maler(maler):
 
 
 # ====================================================================================================== A  Der Gebannte
-def hof(wand, form, weite, stufen, fuss=1.0):
+def hof(wand, form, weite, stufen, fuss=1.0, oben=OBEN):
     """Wandflaeche mit einem dunklen Hof (Kerzenruss und Naesse) um die Form herum: innen voll, am Rand in Flecken, vor der
     Kachelgrenze zu Ende; fuss: Anteil der Weite am Boden, damit ein schmaler Fuss auch von fern schmal bleibt. Der Stein wird nur in seiner Reihe dunkler, Fugen und Raster bleiben."""
     grund = KB.maler_wand(wand)
@@ -149,14 +151,16 @@ def hof(wand, form, weite, stufen, fuss=1.0):
     def front(t):
         grund(t)
         d = linie(t.x, t.y, list(form) + [form[0]])
-        rand = weite + 0.07 * t.rauschen(3.0, 21) + 0.05 * t.rauschen(9.0, 22) + 0.10 * np.clip(t.y - 2.6, 0, 1)
+        rand = (weite(t) if callable(weite) else weite) + 0.07 * t.rauschen(3.0, 21) + 0.05 * t.rauschen(9.0, 22) + 0.10 * np.clip(t.y - 2.6, 0, 1)
         rand = rand * (fuss + (1 - fuss) * np.clip((t.y - 0.5) / 2.0, 0, 1))
         kraft = np.where(d < rand * 0.70, 1.0, np.where(d < rand * 0.88, 0.6, np.where(d < rand, 0.3, 0.0)))
-        kraft = np.where((np.abs(t.x) > 0.95) | (t.y > OBEN - 0.08), 0.0, kraft)
+        kraft = np.where((np.abs(t.x) > 0.95) | (t.y > oben - 0.08), 0.0, kraft)
         t.stufe = np.where(kraft > 0, np.maximum(t.stufe - np.round(stufen * kraft), 0.0), t.stufe)
     return front
 
 
+KREUZ = [(-0.045, 2.50), (0.045, 2.50), (0.045, 2.90), (0.19, 2.90), (0.19, 2.99), (0.045, 2.99), (0.045, 3.18),
+         (-0.045, 3.18), (-0.045, 2.99), (-0.19, 2.99), (-0.19, 2.90), (-0.045, 2.90)]
 RISSE = ([(-0.06, 1.70), (0.10, 1.62), (0.16, 1.48), (0.34, 1.40), (0.40, 1.27), (0.58, 1.20)],
          [(0.16, 1.48), (0.13, 1.34), (0.20, 1.22)], [(-0.06, 1.70), (-0.17, 1.86), (-0.38, 1.93), (-0.62, 2.10)])
 
@@ -187,26 +191,8 @@ def gebannter(wand):
     koerper(k, [(0.055, deckel), (0.115, deckel), (0.17, feld)], "deckel", m=m)
     maler["kasten"] = lambda t: t.setzen(None, "Stein", korn(t, 7.0, 40))
 
-    def deckelmaler(t):
-        s = korn(t, 12.4, 50)
-        vorn = t.nz > 0.95
-        s[~vorn] += 1.2
-        d = linie(t.x, t.y, rahmen + rahmen[:1])
-        s[vorn & (d < 1.3 * PX)] = 5.0                                    # eingehauene Rahmenlinie, unten rechts mit Lichtkante
-        s[vorn & (d >= 1.3 * PX) & (d < 2.4 * PX) & (t.y < 2.0)] += 1.2
-        for zug in RISSE:                                                 # Spruenge, die vom Pfahl ausgehen
-            d = linie(t.x, t.y, zug)
-            s[vorn & (d < 0.8 * PX)] = 2.0
-            s[vorn & (d >= 0.8 * PX) & (d < 1.8 * PX)] += 1.0
-        for y in (1.22, 2.36):                                            # Rostfahnen unter den Baendern
-            spalte = PM.zufall(np.floor((t.x + 2) / (2 * PX)) + y * 7)
-            fahne = vorn & (t.y < y - 0.05) & (t.y > y - 0.05 - 0.42 * np.clip(spalte - 0.45, 0, 1))
-            s[fahne] -= 2.4
-        t.setzen(None, "Stein", s)
-    maler["deckel"] = deckelmaler
-    kreuz = [(-0.045, 2.50), (0.045, 2.50), (0.045, 2.90), (0.19, 2.90), (0.19, 2.99), (0.045, 2.99), (0.045, 3.18),
-             (-0.045, 3.18), (-0.045, 2.99), (-0.19, 2.99), (-0.19, 2.90), (-0.045, 2.90)]
-    koerper(k, [(0.16, kreuz), (0.21, kreuz)], "kreuz", m=m, seiten=("Stein", 7))
+    maler["deckel"] = deckelmaler(rahmen, RISSE, (1.22, 2.36))
+    koerper(k, [(0.16, KREUZ), (0.21, KREUZ)], "kreuz", m=m, seiten=("Stein", 7))
     maler["kreuz"] = lambda t: t.setzen(None, "Stein", korn(t, 13.0, 77, 0.6))
     # Pfahl, durch den Deckel getrieben: vierkantig, das Ende vom Hammer aufgefasert
     p0, p1 = Vector((-0.06, 1.70, 0.14)), Vector((-0.01, 1.79, 0.235))
@@ -227,6 +213,27 @@ def gebannter(wand):
     kerze(k, 0.56, 0.15, y0, 0.17)
     kerze(k, 0.69, 0.10, y0, 0.10, daten=1)
     return k, maler, "tomb_banned", oben
+
+
+def deckelmaler(rahmen, risse, baender, hell=12.4, kante=2.0):
+    """Sargdeckel mit Rahmenlinie, Spruengen und Rostfahnen unter den Baendern. kante: darunter Lichtkante an der Linie."""
+    def malen(t):
+        s = korn(t, hell, 50)
+        vorn = t.nz > 0.95
+        s[~vorn] += 1.2
+        d = linie(t.x, t.y, rahmen + rahmen[:1])
+        s[vorn & (d < 1.3 * PX)] = 5.0                                    # eingehauene Rahmenlinie, unten rechts mit Lichtkante
+        s[vorn & (d >= 1.3 * PX) & (d < 2.4 * PX) & (t.y < kante)] += 1.2
+        for zug in risse:
+            d = linie(t.x, t.y, zug)
+            s[vorn & (d < 0.8 * PX)] = 2.0
+            s[vorn & (d >= 0.8 * PX) & (d < 1.8 * PX)] += 1.0
+        for y in baender:                                                 # Rostfahnen
+            spalte = PM.zufall(np.floor((t.x + 2) / (2 * PX)) + y * 7)
+            fahne = vorn & (t.y < y - 0.05) & (t.y > y - 0.05 - 0.42 * np.clip(spalte - 0.45, 0, 1))
+            s[fahne] -= 2.4
+        t.setzen(None, "Stein", s)
+    return malen
 
 
 def buegel(k, zug, y0, y1, dick, tag, daten=0):
@@ -252,6 +259,117 @@ def buegel(k, zug, y0, y1, dick, tag, daten=0):
     for i in (0, -1):
         (xa, za), (ua, wa) = zug[i], aussen[i]
         k.flaeche(b, [(xa, y0, za), (ua, y0, wa), (ua, y1, wa), (xa, y1, za)], tag, PB.flach("Rusteisen", 2), None, daten)
+
+
+# ====================================================================================================== N  niedrige Fassung zu A (V: Versuch dazu)
+NIEDRIG = 2.25                     # Oberkante der niedrigen Stuecke, wie tomb_low
+
+
+def drehen(k, ab, m):
+    """Dreht die Flaechen ab Index ab; bemalt werden sie, als stuenden sie noch gerade."""
+    PF.lokal(k, ab, Matrix.Identity(4))
+    for f in k.flaechen[ab:]:
+        f["pts"] = [m @ p for p in f["pts"]]
+
+
+def um(x, y, grad, dx=0.0, dy=0.0):
+    return Matrix.Translation((x + dx, y + dy, 0)) @ Matrix.Rotation(math.radians(grad), 4, "Z") @ Matrix.Translation((-x, -y, 0))
+
+
+def sarggrund(wand, loch, D, **hofwerte):
+    """Wandfeld mit sargfoermiger Tasche fuer die niedrigen Stuecke: (Kachel, Maler)."""
+    k = KB.Kachel()
+    k.platte("wand", (-1.0, 0.0, 1.0, NIEDRIG), [KB.Tasche(loch, D)])
+    for f in k.flaechen:
+        if f["tag"] == "grund":
+            f["feld"] = PB.flach("Stein", 1)
+    maler = WT.basis(k, wand)
+    maler.update({"laib": WT.nischenlaib(D, 5.0, 6.0), "grund": WT.nischengrund(1.0)})
+    beigaben_maler(maler)
+    maler["wand"] = hof(wand, loch, oben=NIEDRIG, **hofwerte)
+    maler["kasten"] = lambda t: t.setzen(None, "Stein", korn(t, 7.0, 40))
+    maler["kreuz"] = lambda t: t.setzen(None, "Stein", korn(t, 13.6, 77, 0.6))
+    return k, maler
+
+
+def versunkener(wand):
+    """Der Sarg aus A in voller Groesse, halb durch die Stufe in den Boden gesunken; das obere Band ist gerissen."""
+    D = 0.25
+    sarg = [(-0.42, 0.08), (0.42, 0.08), (0.72, 1.20), (0.36, 1.99), (-0.36, 1.99), (-0.72, 1.20)]
+    loch = [(x, max(y, 0.0625)) for x, y in schrumpf(sarg, -0.12)]
+    k, maler = sarggrund(wand, loch, D, weite=0.22, stufen=6.0, fuss=0.8)
+    kasten = schrumpf(sarg, 0.03)
+    koerper(k, [(-D - 0.01, kasten), (0.05, kasten)], "kasten", vorn=("Stein", 2))
+    m = um(0, 0.5, -5.5, 0.03, 0.01)
+    koerper(k, [(0.055, sarg), (0.115, sarg), (0.17, schrumpf(sarg, 0.10))], "deckel", m=m)
+    risse = ([(0.42, 1.86), (0.30, 1.74), (0.33, 1.58), (0.22, 1.47), (0.24, 1.33)], [(0.33, 1.58), (0.47, 1.50), (0.62, 1.52)])
+    maler["deckel"] = deckelmaler(schrumpf(sarg, 0.16), risse, (0.50, 0.94), hell=13.2, kante=0.9)
+    kreuz = [(x, y - 1.46) for x, y in KREUZ]
+    koerper(k, [(0.16, kreuz), (0.21, kreuz)], "kreuz", m=m, seiten=("Stein", 7))
+    for i, y in enumerate((0.50, 0.94)):
+        for s in (-1, 1):
+            x0, x1 = sorted((s * 0.83, s * 0.95))
+            quader(k, x0, x1, y - 0.11, y + 0.11, -0.02, 0.05, "eisen", daten=i)
+    buegel(k, [(-0.90, 0.03), (-0.58, 0.20), (0.62, 0.20), (0.90, 0.03)], 0.445, 0.555, 0.035, "eisen")
+    ab = len(k.flaechen)
+    buegel(k, [(-0.90, 0.03), (-0.70, 0.20), (-0.44, 0.245)], 0.885, 0.995, 0.035, "eisen", daten=1)
+    drehen(k, ab, um(-0.90, 0.94, 7))
+    ab = len(k.flaechen)
+    buegel(k, [(0.50, 0.25), (0.72, 0.20), (0.90, 0.03)], 0.885, 0.995, 0.035, "eisen", daten=1)
+    drehen(k, ab, um(0.90, 0.94, 24))
+    # die Stufe aus A, in der Mitte durchgebrochen
+    koerper(k, [(-0.02, STUFE_L), (0.29, STUFE_L)], "werk")
+    koerper(k, [(-0.02, STUFE_R), (0.29, STUFE_R)], "werk")
+    WT.brocken(k, (-0.12, 0.08, 0.20), (0.26, 0.16, 0.14), 5, "werk", drehung=(20, 0, 8))
+    WT.brocken(k, (0.17, 0.06, 0.21), (0.18, 0.12, 0.12), 8, "werk", drehung=(-30, 0, 0))
+    PF.kleinschaedel(k, WT.lage(-0.74, 0.285, 0.17, gier=22), massstab=1.0)
+    kerze(k, 0.74, 0.17, 0.27, 0.17)
+    return k, maler, "tomb_sunken", NIEDRIG
+
+
+STUFE_L = [(-0.94, 0.0), (-0.24, 0.0), (-0.31, 0.10), (-0.27, 0.17), (-0.94, 0.30)]
+STUFE_R = [(0.30, 0.0), (0.94, 0.0), (0.94, 0.30), (0.36, 0.20), (0.40, 0.11)]
+
+
+def liegender(wand):
+    """Der Sarg quer in der Wand wie in einem Schiebegrab, der Deckel zum Raum, zwei senkrechte Eisenbaender."""
+    D, my = 0.25, 1.26
+    sarg = [(-0.17, -0.84), (0.17, -0.84), (0.56, 0.40), (0.25, 0.84), (-0.25, 0.84), (-0.56, 0.40)]
+    quer = Matrix.Translation((0, my, 0)) @ Matrix.Rotation(math.radians(90), 4, "Z")
+    loch = [tuple((quer @ Vector((x, y, 0)))[:2]) for x, y in schrumpf(sarg, -0.10)]
+
+    def weite(t):
+        """Der Hof wird zum Fussende schmal und laeuft vor der Kachelgrenze aus, sonst wird der Sarg von fern ein Oval."""
+        return 0.21 - 0.15 * np.clip((t.x + 0.25) / 0.6, 0, 1) - 0.13 * np.clip((np.abs(t.x) - 0.68) / 0.2, 0, 1)
+    k, maler = sarggrund(wand, loch, D, weite=weite, stufen=6.0)
+    kasten = schrumpf(sarg, 0.03)
+    koerper(k, [(-D - 0.01, kasten), (0.05, kasten)], "kasten", vorn=("Stein", 2), m=quer)
+    m = Matrix.Translation((0.0, 0.03, 0)) @ quer @ Matrix.Rotation(math.radians(-3.0), 4, "Z")
+    koerper(k, [(0.055, sarg), (0.115, sarg), (0.17, schrumpf(sarg, 0.09))], "deckel", m=m)
+    grund = deckelmaler(schrumpf(sarg, 0.11), ([(0.52, 0.52), (0.36, 0.44), (0.30, 0.52), (0.16, 0.46)],), (), hell=13.2, kante=-9)
+
+    def deckel(t):
+        """Deckel wie bei A, dazu die Inschrift zwischen den Baendern, waagerecht im Raum."""
+        grund(t)
+        s = t.stufe.copy()
+        zeilen(SimpleNamespace(x=-(t.y + 0.185), y=t.x), s, [(0.11, 0.19, 3), (0.0, 0.215, 5), (-0.11, 0.18, 9)], 3.0, 0.034)
+        t.stufe = np.where(t.nz > 0.95, s, t.stufe)
+    maler["deckel"] = deckel
+    kreuz = [(x, (y - 2.84) * 0.82 + 0.45) for x, y in KREUZ]
+    koerper(k, [(0.16, kreuz), (0.21, kreuz)], "kreuz", m=m, seiten=("Stein", 7))
+    for i, (y, b0) in enumerate(((-0.52, 0.28), (0.12, 0.50))):
+        ab = len(k.flaechen)
+        for s in (-1, 1):
+            x0, x1 = sorted((s * 0.66, s * 0.78))
+            quader(k, x0, x1, y - 0.11, y + 0.11, -0.02, 0.05, "eisen", daten=i)
+        buegel(k, [(-0.73, 0.03), (-b0, 0.20), (b0, 0.20), (0.73, 0.03)], y - 0.055, y + 0.055, 0.035, "eisen", daten=i)
+        drehen(k, ab, quer)
+    quader(k, -0.94, 0.94, 0.0, 0.30, -0.02, 0.29, "werk")
+    quader(k, -0.80, 0.80, 0.30, 0.42, -0.02, 0.23, "werk")
+    PF.kleinschaedel(k, WT.lage(-0.62, 0.42, 0.11, gier=22), massstab=1.0)
+    kerze(k, 0.56, 0.13, 0.42, 0.15)
+    kerze(k, 0.69, 0.10, 0.42, 0.09, daten=1)
+    return k, maler, "tomb_lying", NIEDRIG
 
 
 # ====================================================================================================== X  Der Hochsarg (verworfen: las sich als Truhe auf einem Regal)
@@ -352,7 +470,7 @@ def grabstein(wand):
     return k, maler, "tomb_stone", OBEN
 
 
-ENTWUERFE = {"a": gebannter, "b": grabstein, "x": hochsarg}
+ENTWUERFE = {"a": gebannter, "b": grabstein, "n": liegender, "v": versunkener, "x": hochsarg}
 
 
 def palette():
@@ -382,7 +500,7 @@ def modul(fassung, waende, ordner):
 
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
-    for f in (args[1].split(",") if len(args) > 1 else ["a", "b"]):
+    for f in (args[1].split(",") if len(args) > 1 else ["a", "b", "n"]):
         modul(f, args[2] if len(args) > 2 else "abcd", os.path.abspath(args[0]))
 
 

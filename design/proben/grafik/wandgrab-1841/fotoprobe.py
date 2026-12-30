@@ -1,11 +1,12 @@
 """Spielfotos zu #1841 aus einer Wegwerf-Kopie: src/ und assets/ des Repositorys bleiben unberuehrt.
 
 Aufruf (aus dem Repository-Wurzelverzeichnis, nach wandgrab_kacheln.py):
-  python design/proben/grafik/wandgrab-1841/fotoprobe.py <kopie> <modellordner> <fotoordner> <kachel:oberkante> ...
-z. B. ... tmp/kopie design/proben/grafik/wandgrab-1841/modell tmp/fotos tomb_banned:3.9375 tomb_cross:3.9375
+  python design/proben/grafik/wandgrab-1841/fotoprobe.py <kopie> <modellordner> <fotoordner> <stueck> ...
+stueck: neue Kachel als <name>:<oberkante>, vorhandene mit ihrem Namen aus WallTileKind, in der Reihenfolge an der Wand,
+z. B. ... tmp/kopie design/proben/grafik/wandgrab-1841/modell tmp/fotos TombHigh tomb_banned:3.9375 BlindWindow
 
 Die Kopie bekommt je Kachel eine neue Zeile in WallTile.cs und die Szenen grab-9m, grab-schraeg und grab-3m-<n>:
-Wandgrab heute, die Entwuerfe, das zugemauerte Fenster, nebeneinander an einer Wand von 6 m.
+alle Stuecke nebeneinander an einer Wand von 6 m, und jedes aus der Naehe.
 """
 import os
 import shutil
@@ -28,12 +29,13 @@ SZENEN = """
             return new PhotoSetup(world);
         });
         float X(int i) => (ColumnOf(i) + 0.5f) * Level.CellSize;
+        float LookAt(WallTileKind kind) => 0.35f + (0.34f * WallTileShape.All.First(shape => shape.Kind == kind).Top);
         var middle = (X(0) + X(kinds.Length - 1)) / 2f;
         return
         [
             At("grab-9m", middle, 9f, middle, -0.5f),
             At("grab-schraeg", X(0) - 1.5f, 5f, middle, 2.2f),
-            .. kinds.Select((kind, i) => At($"grab-3m-{i}", X(i) + 0.4f, 3f, X(i), kind == WallTileKind.BlindWindow ? 3.4f : kind == WallTileKind.TombHigh ? 2.1f : 1.7f)),
+            .. kinds.Select((kind, i) => At($"grab-3m-{i}", X(i) + 0.4f, 3f, X(i), kind == WallTileKind.BlindWindow ? 3.4f : LookAt(kind))),
         ];
     }
 """
@@ -51,7 +53,8 @@ def ersetzen(pfad, paare):
 
 def main():
     kopie, modelle, fotos = (os.path.abspath(p) for p in sys.argv[1:4])
-    kacheln = [a.split(":") for a in sys.argv[4:]]
+    stuecke = sys.argv[4:]
+    kacheln = [a.split(":") for a in stuecke if ":" in a]
     for d in ("src", "assets", "tools"):
         shutil.copytree(os.path.join(ROOT, d), os.path.join(kopie, d), dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns("bin", "obj", "__pycache__"))
@@ -64,7 +67,8 @@ def main():
         ("2.25f, ClearBelow: HighFrom),\n    ];", "2.25f, ClearBelow: HighFrom),\n" + "".join(
             '        new(WallTileKind.%s, ["%s"], 0f, %sf),\n' % (n, k, o) for n, (k, o) in zip(namen, kacheln)) + "    ];")])
     szene = os.path.join(kopie, "src/SilverAndAsh.Core/Photos/WallTileScenes.cs")
-    reihe = ["TombHigh"] + namen + ["BlindWindow"]
+    frei = iter(namen)
+    reihe = [next(frei) if ":" in a else a for a in stuecke]
     ersetzen(szene, [("InTheLevel),\n    ];\n", "InTheLevel),"
                       + SZENEN % ", ".join("WallTileKind." + n for n in reihe))])
     for datei in os.listdir(modelle):
@@ -78,7 +82,7 @@ def main():
     os.makedirs(fotos)
     exe = next(os.path.join(d, f) for d, _, fs in os.walk(os.path.join(kopie, "src/SilverAndAsh.Game/bin/Debug")) for f in fs
                if f == "SilverAndAsh.Game.exe")
-    for name in ["grab-9m", "grab-schraeg"] + ["grab-3m-%d" % i for i in range(len(reihe))] + ["wall-tile-tomb-low-2m", "wall-tile-tomb-low-9m"]:
+    for name in ["grab-9m", "grab-schraeg"] + ["grab-3m-%d" % i for i in range(len(reihe))]:
         ziel = os.path.join(fotos, name)                       # das Spiel verlangt je Lauf einen leeren Ordner
         subprocess.run([exe, "--photo", name, "--hidden", "--out", ziel], cwd=os.path.dirname(exe), check=True,
                        stdout=subprocess.DEVNULL)
