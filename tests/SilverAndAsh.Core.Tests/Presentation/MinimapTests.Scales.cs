@@ -109,6 +109,30 @@ public partial class MinimapTests
         }
     }
 
+    // A wooden door has no sign but its square: at 4 it fills its cell and stays as wide as at 6, where it has always had
+    // a rim of ground around it.
+    [Theory]
+    [InlineData(854, 480)]
+    [InlineData(1280, 720)]
+    [InlineData(1920, 1080)]
+    [InlineData(2560, 1440)]
+    public void A_door_square_does_not_shrink_to_a_dot(int width, int height)
+    {
+        var colour = new HudColor(150, 104, 62);
+        int Wide(int cellSize)
+        {
+            var place = PlaceIn(width, height, cellSize);
+            var data = Hall(0f, doors: [new MinimapDoor([(0, 4)], new Vector2(0.5f, 4.5f), colour, MapDoorMark.None)]);
+            var pixels = Painted(data, place, rotating: false);
+            var row = (int)MinimapProjection.Of(data, place, rotating: false).ToRaster(new Vector2(0.5f, 4.5f)).Y;
+            return Enumerable.Range(0, place.Raster).Count(x => ColourAt(pixels, place, new Vector2(x, row)) == colour);
+        }
+
+        var (at8, at6, at4) = (Wide(8), Wide(6), Wide(4));
+
+        Assert.True(at4 >= at6 - 1 && at8 > at6, $"{at8}, {at6} and {at4} pixels at 8, 6 and 4");
+    }
+
     // The scale moves nothing but the map: frame, north mark and arrow stand and look the same.
     [Theory]
     [InlineData(854, 480)]
