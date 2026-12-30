@@ -88,22 +88,26 @@ diff --git a/src/SilverAndAsh.Game/WorldPainter.cs b/src/SilverAndAsh.Game/World
 index 668734d33..08367ae19 100644
 --- a/src/SilverAndAsh.Game/WorldPainter.cs
 +++ b/src/SilverAndAsh.Game/WorldPainter.cs
-@@ -143,6 +143,14 @@ internal sealed class WorldPainter : IDisposable
+@@ -143,6 +143,18 @@ internal sealed class WorldPainter : IDisposable
          // at full strength and is scaled by the setting in this one call (issue #1329): a turn of the picture only, never of the aim.
          var shake = CameraShake.Offset(session.CameraShakeStrength, session.HitShake.Offset(1f), session.Roar.Shake(), session.GroundQuake.Offset());
          forward += session.Player.View.FlatRight * shake.X + Vector3.UnitY * shake.Y;
 +        // Probe #1581: from the side, the player shown as the hunter.
-+        var fromTheSide = Environment.GetEnvironmentVariable("LEAP_SIDE") == "1";
++        var side = Environment.GetEnvironmentVariable("LEAP_SIDE");
++        var fromTheSide = side is "1" or "2";
 +        if (fromTheSide)
 +        {
-+            eye = new Vector3(15.8f, 1.35f, 18.6f);
-+            forward = Vector3.Normalize(new Vector3(0f, -0.04f, -1f));
++            // Beside the ghoul up to where it comes down (the player stands at x = 19), from there on still: the recoil has to be seen.
++            // 2: from the other side, for the miss, where it turns towards the first one.
++            var way = side == "2" ? -1f : 1f;
++            eye = new Vector3(MathF.Min(session.GameWorld.Ghouls[0].Position.X, 17.74f) + 0.5f, 0.95f, 14f + (2f * way));
++            forward = Vector3.Normalize(new Vector3(0f, -0.12f, -way));
 +        }
 +
          var camera = new Camera3D
          {
              Position = eye,
-@@ -197,7 +205,7 @@ internal sealed class WorldPainter : IDisposable
+@@ -197,7 +209,7 @@ internal sealed class WorldPainter : IDisposable
          CryptWardenRingMarker.Draw(session.GameWorld.CryptWardens, session.WardenReactions);
          CryptWardenRingWaveView.Draw(levelShader, session.GameWorld.CryptWardens);
          CryptWardenHealSignView.Draw(levelShader, session.HealSigns, forward);
@@ -112,7 +116,7 @@ index 668734d33..08367ae19 100644
          wallPillarView.Draw(session.GameWorld.Showroom?.WallPillars ?? [], viewCone, levelTextures);
          ceilingArchView.Draw(session.GameWorld.Showroom?.CeilingArches ?? [], viewCone, levelTextures);
          wallNicheView.Draw(session.GameWorld.Showroom?.WallNiches ?? [], viewCone, levelTextures);
-@@ -271,7 +279,7 @@ internal sealed class WorldPainter : IDisposable
+@@ -271,7 +283,7 @@ internal sealed class WorldPainter : IDisposable
  
          // Last: the weapons in the hands, in front of everything else - not in the test display, where they would
          // hide the figure (issue #433).

@@ -104,6 +104,8 @@ class Bewegung2:
     WEG, ANSAGE, IM_FLUG, GLIEDER, HUB, NACH_AN, DREH = WEG, ANSAGE, IM_FLUG, GLIEDER, HUB, NACH_AN, DREH   # Runde 3 setzt hier andere ein
     f = {"titel": TITEL, "bogen": BOGEN, "ab": AB, "an": AN}
 
+    LAENGE = True          # beim Spiegeln die verschieden langen Klauen ausgleichen
+
     def __init__(self, ende, weit=3.0, winkel=80., mod=None):
         self.ende, self.weit, self.winkel = self.NACH_AN[ende], weit, winkel
         self.mod = mod or Modell()
@@ -175,8 +177,9 @@ class Bewegung2:
             return self.ende[g]
         andere = self.ende[{"L": "R", "R": "L", "l": "r", "r": "l"}[g]]
         # Die linke Klaue ist laenger als die rechte: gleicher Arm heisst, sie setzt so viel weiter vorn auf.
-        mehr = self.mod.hand[g][2] - self.mod.hand["R" if g == "L" else "L"][2] if g in ARME else 0.
-        return [(x[0], x[1], x[2], (-x[3][0], x[3][1] + mehr, x[3][2]) if isinstance(x[3], tuple) else x[3], *x[4:]) for x in andere]
+        mehr = self.mod.hand[g][2] - self.mod.hand["R" if g == "L" else "L"][2] if g in ARME and self.LAENGE else 0.
+        dreh = lambda p: (-p[0], p[1] + mehr, *p[2:]) if isinstance(p, tuple) else p
+        return [(*x[:3], *map(dreh, x[3:])) for x in andere]
 
     def _welt(self, p, t):
         x, z, g = self.pose[t]
@@ -234,7 +237,7 @@ class Bewegung2:
                 if self.daneben:
                     # Werte unter 1 heissen beim Drehen: Anteil des Winkels, um den Rumpf und Kopf vorausgehen.
                     if n in ("TorsoYaw", "TorsoRoll", "HeadYaw", "HeadRoll"):
-                        s = [(k[0], k[1] * (self.winkel if n.endswith("Yaw") and k[0] >= 28 else self.sgn), *k[2:]) for k in s]
+                        s = [(k[0], k[1] * (self.winkel if n.endswith("Yaw") and k[0] >= 28 else self.sgn if k[0] else 1), *k[2:]) for k in s]
                     s = s + [(self.dauer - AN, self.schluss[i])]
                 w[i] = spur(s, t - AN)
         return w
@@ -275,7 +278,7 @@ class Bewegung2:
         k = [self._koerper(t) for t in range(n)]
         for g in "LRlr":
             spalten = [AT[x] for x in ((ARME[g][2], ARME[g][3], ARME[g][4]) if g in ARME else BEINE[g][2:4])]
-            liste = [e for e in self.GLIEDER[g]] + [(e[0], e[1] + AN, e[2] if e[0] == "W" else e[2] + AN, *e[3:]) for e in self._ereignisse(g)]
+            liste = [e for e in self.GLIEDER[g]] + [(e[0], e[1] + AN, e[2] if e[0] == "W" else e[2] + AN, *(e[3:] if e[0] != "S" else (e[3], e[4], e[5] + AN))) for e in self._ereignisse(g)]
             fest = []
             for e in liste:
                 if e[0] == "F":

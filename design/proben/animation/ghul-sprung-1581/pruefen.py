@@ -1,6 +1,6 @@
 """Misst jede Phase: Auflagen (Rest der Rechnung, Rutschen), Schleifen zwischen zwei Auflagen, Boden, Teile ineinander, Gelenktempo, Beugerichtung, Hoehe.
 Dazu bei Treffer: Wie tief steckt ein Teil im Jaeger (Zylinder, Halbmesser 0,35 m, 0,95 m vor dem Landepunkt)?
-Runde 4 (X, Y, Z = Armhaltungen A, B, C; nur Treffer): Vor dem Zuschlagen ragt kein Unterarm vor das Gesicht, am Boden traegt keine Klaue vor der Schulter.
+Runde 4 (X, Y, Z = Armhaltungen A, B, C; X und Z nur Treffer): Vor dem Zuschlagen ragt kein Unterarm vor das Gesicht, am Boden traegt keine Klaue vor der Schulter.
 Aufruf: pruefen.py [A|B|N|D|X|Y|Z] [--gegenprobe] [--drehung 40,-80,...]. Die Gegenprobe verdirbt die Bewegung absichtlich; dann muessen Befunde kommen."""
 import sys
 
@@ -22,6 +22,8 @@ def drinnen(punkte, ecken, dreiecke):
     zaehler = np.einsum("ijk,ijk->ij", a, np.cross(b, c))
     nenner = la * lb * lc + (a * b).sum(2) * lc + (b * c).sum(2) * la + (c * a).sum(2) * lb
     return np.abs(2 * np.arctan2(zaehler, nenner).sum(1)) / (4 * np.pi) > .5
+
+RAMMT = .02
 
 
 def durchdringung(mod, w):
@@ -127,7 +129,8 @@ def pruefe(fassung, ende, verderben=False, **mehr):
                 q = q[q[:, 1] < JAEGER["hoch"]]
                 if len(q):
                     tiefst.append((JAEGER["halb"] - np.hypot(q[:, 0], q[:, 2] - z0).min(), t, TEILE[i]))
-        drin = [x for x in tiefst if x[0] > GRENZE["jaeger"]]
+        # Fassung B rammt ihn: Kopf und Rumpf duerfen anstossen, mehr nicht
+        drin = [x for x in tiefst if x[0] > (RAMMT if fassung == "Y" and x[2] in ("head", "torso") else GRENZE["jaeger"])]
         naechst = max(tiefst)
         print(f"\n{fassung}: Abstand zum Jaeger mindestens {-naechst[0] * 100:.1f} cm ({naechst[2]}, Tick {naechst[1]})")
         for teil in dict.fromkeys(x[2] for x in drin):
@@ -177,7 +180,7 @@ def pruefe(fassung, ende, verderben=False, **mehr):
 
 if __name__ == "__main__":
     welche = [a for a in sys.argv[1:] if a in "ABNDXYZ"] or ["A", "B", "N", "D"]
-    alle = [b for f in welche for e in (("treffer",) if f in "XYZ" else ("treffer", "daneben")) for b in pruefe(f, e, "--gegenprobe" in sys.argv)]
+    alle = [b for f in welche for e in (("treffer",) if f in "XZ" else ("treffer", "daneben")) for b in pruefe(f, e, "--gegenprobe" in sys.argv)]
     if "--drehung" in sys.argv:   # so weit steht der Spieler nach dem Danebenspringen zur Seite
         for winkel in map(float, sys.argv[sys.argv.index("--drehung") + 1].split(",")):
             print(f"\n--- Drehung um {winkel:.0f} Grad")

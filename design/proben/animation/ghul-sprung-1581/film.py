@@ -2,11 +2,12 @@
 
   film.py <ordner mit v2-leap-*/ und s2-leap-*/> <ordner mit log-*-leap-*.csv> <arbeitsordner> <zielordner> [Fassungen, sonst D]
 
+Y ist Fassung B der Runde 4 (Arme angelegt, Rammstoß), ein eigener Schnitt unter 30 s aus leap-y-hit4, -hit7, -miss (v2) und leap-y-hit, -miss (s2), ohne Aufhellung.
 N ist Fassung A, Runde 2, D ist Runde 3; dazu entsteht je ein Vergleichsfilm mit der Runde davor (links), er braucht auch deren Clips (a, dann n).
 
 Vorher, nur lokal und nie auf main: tabelle.py <Grad> laufen lassen (den Winkel nennt messen.cs mit dem Wort "drehung"), GhoulLeapTable.cs und GhoulLeapProbe.cs nach src/SilverAndAsh.Core/Presentation/,
 GhoulLeapFilm.cs nach src/SilverAndAsh.Core/Photos/ kopieren, spiel/einbau.patch anwenden (git apply), Debug bauen und je Clip leap-<a|b|n|d>-<hit|miss>
-zweimal aufnehmen: LEAP_LOG=<ordner>/log-v2-<clip>.csv ... --clip <clip> --hidden --out <ordner>/v2-<clip>, dann LEAP_SIDE=1 ... --out <ordner>/s2-<clip>.
+zweimal aufnehmen: LEAP_LOG=<ordner>/log-v2-<clip>.csv ... --clip <clip> --hidden --out <ordner>/v2-<clip>, dann LEAP_SIDE=1 (von der anderen Seite: 2, fuer leap-y-miss) ... --out <ordner>/s2-<clip>.
 
 Braucht ffmpeg im PATH."""
 import subprocess
@@ -16,11 +17,11 @@ from pathlib import Path
 W = Path(__file__).resolve().parents[4]
 CLIPS, LOGS, T, ZIEL = map(Path, sys.argv[1:5])
 WELCHE = sys.argv[5] if len(sys.argv) > 5 else "D"
-VORLAUF = 24
-TITEL = {"A": "tiefes Kauern, flacher Satz", "B": "Anlauf und hoher Sprung", "N": "tiefes Kauern, flacher Satz", "D": "geducktes Lauern, geschlossener Satz"}
-NAME = {"A": "Fassung A", "B": "Fassung B", "N": "Fassung A, Runde 2", "D": "Fassung A, Runde 3"}
-DATEI = {"A": "fassung-a", "B": "fassung-b", "N": "r2-fassung-a", "D": "r3-fassung-a"}
-FLUG = {"A": 26, "B": 44, "N": 28, "D": 28}
+VORLAUF = 12 if WELCHE == "Y" else 24
+TITEL = {"A": "tiefes Kauern, flacher Satz", "B": "Anlauf und hoher Sprung", "N": "tiefes Kauern, flacher Satz", "D": "geducktes Lauern, geschlossener Satz", "Y": "Arme angelegt, Rammstoß"}
+NAME = {"A": "Fassung A", "B": "Fassung B", "N": "Fassung A, Runde 2", "D": "Fassung A, Runde 3", "Y": "Fassung B"}
+DATEI = {"A": "fassung-a", "B": "fassung-b", "N": "r2-fassung-a", "D": "r3-fassung-a", "Y": "r4-fassung-b"}
+FLUG = {"A": 26, "B": 44, "N": 28, "D": 28, "Y": 28}
 ANSAGE = {"A": "er duckt sich auf der Stelle tief auf den Boden und wiegt sich", "B": "er springt ein Stück zurück und nimmt Anlauf",
           "N": "er bäumt sich auf, schlägt die Klauen auf den Boden, zieht sich zurück und hält",
           "D": "er sackt zusammen, scharrt mit den Klauen vor der Brust und hält bebend"}
@@ -35,7 +36,7 @@ def bilder(quelle):
 
 
 def beginn(clip):
-    zeilen = (LOGS / f"log-v2-{clip}.csv").read_text().splitlines()
+    zeilen = next(p for p in (LOGS / f"log-{a}-{clip}.csv" for a in ("v2", "s2")) if p.exists()).read_text().splitlines()
     return next(i for i, z in enumerate(zeilen) if z.startswith("0;"))
 
 
@@ -62,13 +63,13 @@ def folge(f, art, quelle, clip, bis):
     wahl = [b[start + t] for t in range(0, bis, 6)][:30]
     liste = T / f"{quelle}.txt"
     liste.write_text("".join(f"file '{x.resolve().as_posix()}'\nduration 1\n" for x in wahl))
-    ff("-f", "concat", "-safe", "0", "-i", liste, "-vf", ("eq=gamma=1.7," if "s2" in quelle else "") + f"scale=480:-1,tile=6x{-(-len(wahl) // 6)}", "-frames:v", "1", "-q:v", "3",
+    ff("-f", "concat", "-safe", "0", "-i", liste, "-vf", ("eq=gamma=1.7," if "s2" in quelle and f != "Y" else "") + f"scale=480:-1,tile=6x{-(-len(wahl) // 6)}", "-frames:v", "1", "-q:v", "3",
        ZIEL / f"{DATEI[f]}-{art}.jpg")
 
 
 ZIEL.mkdir(parents=True, exist_ok=True)
 T.mkdir(parents=True, exist_ok=True)
-for f in WELCHE:
+for f in WELCHE.replace("Y", ""):
     k, an = f.lower(), 42 + FLUG[f]
     ansage = [(-VORLAUF, "Der große Ghul kommt näher"), (0, f"Ansage, 0,7 s: {ANSAGE[f]}")]
     treffer = ansage + [(42, f"Flug, {FLUG[f] / 60:.2f} s: der Landepunkt steht seit dem Absprung fest".replace(".", ",")), (an, "Landung mit Treffer, 38 Schaden (vorläufig)"), (an + 36, "Er kriecht wieder los")]
@@ -112,6 +113,23 @@ def vergleich(alt, neu, datei):
     ff("-f", "concat", "-safe", "0", "-i", l, "-c", "copy", "-movflags", "+faststart", ZIEL / datei)
 
 
+def film_b():
+    ansage = [(-VORLAUF, "Er kriecht heran"), (0, "Ansage, 0,7 s: Er duckt sich, die Hände gehen nach hinten unter den Körper"), (42, "Flug, 0,47 s: Arme angelegt, Kopf und Schulter voran")]
+    treffer = ansage + [(65, "Aufprall: Der Kopf rammt, die Klauen schlagen von außen zu"), (74, "Er prallt zurück und federt auf den Händen nach")]
+    daneben = [*ansage[:2], (42, "Flug: Der Spieler weicht zur Seite aus"), (65, "Die Klauen greifen ins Leere"), (76, "Er schlittert auf Händen und Füßen aus"), (97, "Er dreht sich mit Schritten zum Spieler und kriecht los")]
+    teile = [teil("Y", "", f"v2-leap-y-hit{m}", f"leap-y-hit{m}", f"Treffer aus {m} m", treffer, 106, t) for m in "47" for t in (60, 30)]
+    teile += [teil("Y", "", "s2-leap-y-hit", "leap-y-hit", "Treffer von der Seite", treffer, 106, t) for t in (60, 30)]
+    teile += [teil("Y", "", "v2-leap-y-miss", "leap-y-miss", "Danebenspringen", daneben, 142, 60)]
+    teile += [teil("Y", "", "s2-leap-y-miss", "leap-y-miss", "Danebenspringen von der Seite", daneben, 142, t) for t in (60, 30)]
+    l = T / "liste-Y.txt"
+    l.write_text("".join(f"file '{p.resolve().as_posix()}'\n" for p in teile))
+    ff("-f", "concat", "-safe", "0", "-i", l, "-c", "copy", "-movflags", "+faststart", ZIEL / "r4-ghul-sprung-b.mp4")
+    for art, quelle, bis in (("treffer-4m", "v2-leap-y-hit4", 108), ("treffer-7m", "v2-leap-y-hit7", 108), ("seite", "s2-leap-y-hit", 108), ("daneben", "v2-leap-y-miss", 144), ("seite-daneben", "s2-leap-y-miss", 144)):
+        folge("Y", art, quelle, quelle[3:], bis)
+
+
+if "Y" in WELCHE:
+    film_b()
 NAME.update(A="A", N="A", D="A")
 if "N" in WELCHE:
     vergleich(("A", "Runde 1 (alt)"), ("N", "Runde 2 (neu)"), "r2-vergleich-alt-neu.mp4")

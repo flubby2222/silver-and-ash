@@ -12,6 +12,7 @@ public static class GhoulLeapFilm
 
     // Here the ghoul puts down the hand the new version begins with (measured with LEAP_LOG and anschluss.py takt).
     public const float StartsInStep = 6.42f;
+    public const float CrawlsBefore = 10.4f - StartsInStep;
     private static readonly Vector3 PlayerAt = new(19f, 0f, 14f);
 
     /// <summary>How a player gets out of the way: not at all, jump and dash, the dodge on the ground, or just walking.</summary>
@@ -31,17 +32,22 @@ public static class GhoulLeapFilm
         new("leap-n-miss", "x", studio => Scene(studio, 'N', Way.Dash, 10, StartsInStep), FrameEvery: 1),
         new("leap-d-hit", "x", studio => Scene(studio, 'D', Way.Stands, 0, StartsInStep), FrameEvery: 1),
         new("leap-d-miss", "x", studio => Scene(studio, 'D', Way.Dash, 10, StartsInStep), FrameEvery: 1),
+        // Round 4, version B ("Y"): the same step of the crawl whatever the distance.
+        new("leap-y-hit", "x", studio => Scene(studio, 'Y', Way.Stands, 0, StartsInStep), FrameEvery: 1),
+        new("leap-y-hit4", "x", studio => Scene(studio, 'Y', Way.Stands, 0, 4f, 4f + CrawlsBefore), FrameEvery: 1),
+        new("leap-y-hit7", "x", studio => Scene(studio, 'Y', Way.Stands, 0, 7f, 7f + CrawlsBefore), FrameEvery: 1),
+        new("leap-y-miss", "x", studio => Scene(studio, 'Y', Way.Dash, 10, StartsInStep), FrameEvery: 1),
         new("leap-b-hit", "x", studio => Scene(studio, 'B', Way.Stands, 0), FrameEvery: 1),
         new("leap-b-miss", "x", studio => Scene(studio, 'B', Way.Dash, 20), FrameEvery: 1),
     ];
 
     /// <summary><paramref name="after"/>: ticks from take-off until the player begins to get out of the way.</summary>
-    public static PhotoSetup Scene(PhotoStudio studio, char version, Way way, int after, float startsAt = StartsAt)
+    public static PhotoSetup Scene(PhotoStudio studio, char version, Way way, int after, float startsAt = StartsAt, float from = 10.4f)
     {
         ArgumentNullException.ThrowIfNull(studio);
         var world = studio.Preview("combat/pillars.txt");
         world.Player.PlaceAt(PlayerAt);
-        var ghoul = new Ghoul(900, PlayerAt - new Vector3(10.4f, 0f, 0f), Vector3.UnitX, studio.WithStrongGhouls(), isVariant: true)
+        var ghoul = new Ghoul(900, PlayerAt - new Vector3(from, 0f, 0f), Vector3.UnitX, studio.WithStrongGhouls(), isVariant: true)
         {
             Leap = new GhoulLeapProbe(version, startsAt),
         };
@@ -51,7 +57,7 @@ public static class GhoulLeapFilm
         return new PhotoSetup(world)
         {
             Ticks = 260,
-            ShowsOnlyTheWorld = Environment.GetEnvironmentVariable("LEAP_SIDE") == "1",
+            ShowsOnlyTheWorld = Environment.GetEnvironmentVariable("LEAP_SIDE") is "1" or "2",
             Input = _ => Follow(world, ghoul, GetOut(way, leap.Tick - GhoulLeapProbe.AnnounceTicks - after)),
             StopWhen = _ => leap.Tick >= leap.LandsAt + (leap.Hit == true ? 42 : 84),
         };
