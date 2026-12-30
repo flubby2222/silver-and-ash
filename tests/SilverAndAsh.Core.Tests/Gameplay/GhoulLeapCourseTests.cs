@@ -1,0 +1,334 @@
+using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Physics;
+using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Core.World;
+using static SilverAndAsh.Core.Tests.Gameplay.GhoulLeapTests;
+using static SilverAndAsh.Core.Tests.TestKit;
+
+namespace SilverAndAsh.Core.Tests.Gameplay;
+
+/// <summary>
+/// The way of the ghoul's leap (issue #1581) tick by tick: how far it gets in each part of it, and what a push, a chill, a stop and somebody in
+/// its way do to that. The hall lies two metres up, so that nothing holds only at height zero.
+/// </summary>
+public class GhoulLeapCourseTests
+{
+    private const float FloorAt = 2f;
+    private const float Dt = SimulationClock.SecondsPerTick;
+    private const int Middle = 8;
+
+    /// <summary>A tick in the announcement, the landing and the bow back: there it is on the floor.</summary>
+    public static TheoryData<int> OnTheFloor => [20, 75, 97];
+
+    private static (GameWorld World, Ghoul Ghoul) Hall(Func<int, int, float>? ceiling = null, int row = 12)
+    {
+        var level = Arena(row: row).World.Level;
+        var cells = from x in Enumerable.Range(0, level.Width)
+                    from z in Enumerable.Range(0, level.Depth)
+                    select (x, z, new Cell(false, FloorAt, FloorAt + (ceiling?.Invoke(x, z) ?? 6f)));
+        var world = new GameWorld(level.WithCells(cells), 1, Leaping);
+        Assert.Equal(FloorAt, world.Player.Position.Y, 3);
+        return (world, world.Ghouls.Single());
+    }
+
+    private static (GameWorld World, Ghoul Ghoul) At(int tick)
+    {
+        var (world, ghoul) = Hall();
+        ToTick(world, ghoul, tick);
+        return (world, ghoul);
+    }
+
+    private static float YawOf(Vector3 way) => MathF.Atan2(way.X, way.Z);
+
+    private static float Between(float a, float b) => MathF.IEEERemainder(a - b, MathF.Tau);
+
+    private static float Moved(GameWorld world, Ghoul ghoul)
+    {
+        var before = ghoul.Position;
+        Tick(world, ghoul);
+        return FlatDistance(before, ghoul.Position);
+    }
+
+    // ---- Undisturbed ---------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void In_every_part_of_the_leap_it_gets_as_far_as_its_movement_says()
+    {
+        var (world, ghoul) = At(0);
+        var leap = ghoul.Leap!;
+        var crawl = Leaping.Ghoul.Speed;
+        var line = GhoulLeap.LinePast(ghoul.Position, world.Player.Position, leap.IsMirrored)!.Value.Yaw;
+        var turned = Between(YawOf(ghoul.Facing), line);
+        Assert.True(MathF.Abs(turned) > 0.05f, "It faced its line already: nothing was tested.");
+        var flight = 0f;
+        while (ghoul.State == GhoulState.Leaping)
+        {
+            var (before, stride) = (ghoul.Position, leap.Stride);
+            var events = Tick(world, ghoul);
+            var moved = FlatDistance(before, ghoul.Position);
+            Assert.All(events.Where(e => e is GhoulLeapt or GhoulStruck or GhoulLeapLanded), e => Assert.Equal(ghoul.Position, e.Place!.Value));
+            if (leap.Ticks < GhoulLeapMotion.TakesOffAt)
+            {
+                Assert.Equal(float.Lerp(GhoulLeapMotion.NearSteps[leap.Ticks], GhoulLeapMotion.FarSteps[leap.Ticks], leap.Far), moved, 0.002f);
+                line = GhoulLeap.LinePast(before, world.Player.Position, leap.IsMirrored)!.Value.Yaw;
+                Assert.Equal(turned * GhoulLeapMotion.TurnLeft[leap.Ticks], Between(YawOf(ghoul.Facing), line), 0.002f);
+                Assert.Equal(0f, leap.Rise);
+                Assert.Equal(GhoulLeapMotion.StrikesAt - leap.Ticks, leap.TicksToStrike);
+            }
+            else if (leap.Ticks == GhoulLeapMotion.TakesOffAt + 1)
+            {
+                flight = moved;
+            }
+            else if (leap.Ticks is > GhoulLeapMotion.TakesOffAt and < GhoulLeapMotion.StrikesAt)
+            {
+                Assert.Equal(flight, moved, 0.002f);
+                Assert.Equal(FloorAt + leap.Rise, ghoul.Position.Y, 0.002f);
+            }
+            else if (leap.Ticks is > GhoulLeapMotion.LandsAt and <= GhoulLeapMotion.EndsAt)
+            {
+                // It has hit: that takes some of its speed, and what the flight gave it runs out.
+                Assert.True(leap.HasHit);
+                var run = (crawl * Dt) + ((flight - (crawl * Dt)) * GhoulLeapMotion.Carry[leap.Ticks - GhoulLeapMotion.LandsAt]);
+                Assert.Equal(run * GhoulLeapMotion.PaceAfterHit[leap.Ticks - GhoulLeapMotion.StrikesAt], moved, 0.002f);
+                Assert.True(leap.Stride > stride, "Its hands and feet stood still.");
+            }
+            else if (leap.Ticks > GhoulLeapMotion.EndsAt && FlatDistance(ghoul.Position, world.Player.Position) > 1f)
+            {
+                Assert.Equal(crawl * Dt, moved, 0.002f);
+                Assert.Equal(moved / GhoulCrawlTable.StrideMetres, leap.Stride - stride, 0.002f);
+            }
+
+            if (leap.Ticks >= GhoulLeapMotion.StrikesAt)
+            {
+                Assert.False(leap.IsAnnounced);
+                Assert.Equal(0, leap.TicksToStrike);
+            }
+        }
+
+        // It has bowed back to where the player stands.
+        Assert.True(MathF.Abs(Between(YawOf(ghoul.Facing), YawOf(world.Player.Position - ghoul.Position))) < 0.2f, "It faces another way.");
+    }
+
+    [Fact]
+    public void Before_its_first_leap_nothing_is_announced()
+    {
+        var (world, ghoul) = Hall();
+        Tick(world, ghoul);
+        Assert.False(ghoul.Leap!.IsAnnounced);
+        Assert.Equal(0, ghoul.Leap.TicksToStrike);
+        Assert.False(((IEnemy)ghoul).BreakOffAttack([]));
+    }
+
+    [Theory]
+    [InlineData(20, true)]
+    [InlineData(65, true)]
+    [InlineData(66, false)]
+    [InlineData(80, false)]
+    public void Only_until_it_strikes_an_attack_is_broken_off(int tick, bool announced)
+    {
+        var (_, ghoul) = At(tick);
+        var events = new List<GameEvent>();
+        Assert.Equal(announced, ((IEnemy)ghoul).BreakOffAttack(events));
+        Assert.Equal(announced ? [ghoul.Position] : [], events.OfType<GhoulLeapBrokenOff>().Select(e => e.Place!.Value));
+        Assert.False(((IEnemy)ghoul).BreakOffAttack(events));
+    }
+
+    // ---- Room above and beside it --------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData(0.25f, false)]
+    [InlineData(0.45f, true)]
+    public void It_leaps_only_under_a_ceiling_as_high_as_its_flight(float above, bool leaps)
+    {
+        // Low is the ceiling only between the two: the player stands upright.
+        var height = Hall().Ghoul.Body.Height;
+        var (world, ghoul) = Hall((_, z) => z is > Middle + 1 and < Middle + 4 ? height + above : 6f, row: 13);
+        var events = new List<GameEvent>();
+        for (var i = 0; i < 4 * SimulationClock.TicksPerSecond; i++)
+        {
+            events.AddRange(Tick(world, ghoul));
+        }
+
+        Assert.Equal(leaps, events.Any(e => e is GhoulLeapt));
+    }
+
+    [Fact]
+    public void At_somebody_high_above_it_it_does_not_leap()
+    {
+        var (world, ghoul) = Hall();
+        var start = world.Player.Position;
+        for (var i = 0; i < 6 * SimulationClock.TicksPerSecond; i++)
+        {
+            world.Player.PlaceAt(start + new Vector3(0f, 1.5f, 0f));
+            Assert.DoesNotContain(Tick(world, ghoul), e => e is GhoulLeapAnnounced);
+        }
+    }
+
+    [Fact]
+    public void Over_whoever_has_got_out_of_its_height_the_claw_passes()
+    {
+        foreach (var (up, hit) in new[] { (0f, true), (3f, false) })
+        {
+            var (world, ghoul) = At(GhoulLeapMotion.StrikesAt - 1);
+            world.Player.PlaceAt(world.Player.Position + new Vector3(0f, up, 0f));
+            Assert.Equal(hit, Assert.Single(Tick(world, ghoul).OfType<GhoulStruck>()).Hit);
+        }
+    }
+
+    // ---- Disturbed -----------------------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData(20)]
+    [InlineData(50)]
+    [InlineData(75)]
+    [InlineData(97)]
+    public void A_push_moves_it_on_its_way_but_does_not_end_the_leap(int tick)
+    {
+        var (world, ghoul) = At(tick);
+        var twin = At(tick);
+        var push = Vector3.Normalize((ghoul.Position - world.Player.Position) with { Y = 0f });
+        Assert.True(ghoul.Knockback.Start(push, 1f, 0.2f));
+        var events = new List<GameEvent>();
+        for (var i = 0; i < 6; i++)
+        {
+            events.AddRange(Tick(world, ghoul));
+            Tick(twin.World, twin.Ghoul);
+        }
+
+        Assert.Equal(twin.Ghoul.Leap!.Phase, ghoul.Leap!.Phase);
+        Assert.Equal(GhoulState.Leaping, ghoul.State);
+        Assert.DoesNotContain(events, e => e is GhoulLeapBrokenOff);
+        Assert.True(Vector3.Dot(ghoul.Position - twin.Ghoul.Position, push) > 0.3f, "The push did not move it that way.");
+    }
+
+    [Theory]
+    [MemberData(nameof(OnTheFloor))]
+    public void Chilled_it_gets_less_far_on_the_floor(int tick)
+    {
+        var (world, ghoul) = At(tick);
+        var twin = At(tick);
+        Assert.True(world.ApplyStatus(ghoul, StatusKind.GraveChill, world.Player));
+        var (chilled, warm) = (Moved(world, ghoul), Moved(twin.World, twin.Ghoul));
+        Assert.True(chilled < warm * 0.95f, $"{chilled} m chilled, {warm} m warm.");
+    }
+
+    // A stagger or a stun on the floor: it is not nailed down from one tick to the next, but does not go on with the leap either.
+    [Theory]
+    [MemberData(nameof(OnTheFloor))]
+    public void Stopped_on_the_floor_it_comes_to_rest_within_a_few_ticks(int tick)
+    {
+        var (world, ghoul) = At(tick - 1);
+        var last = Moved(world, ghoul);
+        ghoul.Stagger.Start(Reeling, 0);
+        var facing = ghoul.Facing;
+        for (var i = 0; i < 4; i++)
+        {
+            var moved = Moved(world, ghoul);
+            Assert.InRange(moved, last * 0.5f, last * 1.01f);
+            Assert.Equal(facing, ghoul.Facing);
+            last = moved;
+        }
+
+        RunTicks(world, PlayerInput.None, 20);
+        Assert.Equal(0f, Moved(world, ghoul), 3);
+    }
+
+    [Fact]
+    public void Killed_as_it_lands_it_slides_on_and_killed_in_its_crawl_it_lies_where_it_was()
+    {
+        var (world, ghoul) = At(GhoulLeapMotion.LandsAt + 1);
+        var last = Moved(world, ghoul);
+        ghoul.TakeDamage(10_000_000, []);
+        Assert.InRange(Moved(world, ghoul), last * 0.5f, last * 1.01f);
+
+        (world, ghoul) = Hall();
+        RunTicks(world, PlayerInput.None, 5);
+        Assert.True(Moved(world, ghoul) > 0.01f, "It did not crawl: nothing was tested.");
+        Assert.Equal(GhoulState.Chasing, ghoul.State);
+        ghoul.TakeDamage(10_000_000, []);
+        Assert.Equal(0f, Moved(world, ghoul), 4);
+    }
+
+    [Fact]
+    public void Killed_while_it_announces_the_leap_that_is_told_once()
+    {
+        var (world, ghoul) = At(20);
+        ghoul.TakeDamage(10_000_000, []);
+        var events = new List<GameEvent>();
+        for (var i = 0; i < 30; i++)
+        {
+            events.AddRange(Tick(world, ghoul));
+        }
+
+        Assert.Equal(ghoul.Id, Assert.Single(events.OfType<GhoulLeapBrokenOff>()).GhoulId);
+    }
+
+    [Fact]
+    public void If_its_prey_dies_it_does_not_take_off_but_ends_a_leap_it_has_landed_from()
+    {
+        var (world, ghoul) = At(20);
+        world.Player.TakeDamage(10_000_000, []);
+        Assert.True(world.Player.IsDead);
+        var events = new List<GameEvent>();
+        ghoul.Act(world.Level, world.Players, [], events);
+        Assert.Single(events.OfType<GhoulLeapBrokenOff>());
+        Assert.NotEqual(GhoulState.Leaping, ghoul.State);
+
+        (world, ghoul) = At(GhoulLeapMotion.LandsAt + 1);
+        world.Player.TakeDamage(10_000_000, []);
+        ghoul.Act(world.Level, world.Players, [], events);
+        Assert.Equal(GhoulLeapPhase.Landing, ghoul.Leap!.Phase);
+        Assert.Equal(GhoulState.Leaping, ghoul.State);
+    }
+
+    // ---- Somebody in its way ------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void In_the_air_it_drops_before_whoever_has_stepped_into_its_way()
+    {
+        var (world, ghoul) = At(GhoulLeapMotion.TakesOffAt + 5);
+        var body = ghoul.Body;
+        var blocker = body with { Position = body.Position + (ghoul.Facing * ((body.Radius * 2f) + 0.01f)) };
+        var events = new List<GameEvent>();
+        for (var i = 0; i < 40; i++)
+        {
+            ghoul.Act(world.Level, world.Players, [world.Player.Body, blocker], events);
+            ghoul.Tick(events);
+        }
+
+        Assert.Single(events.OfType<GhoulLeapBrokenOff>());
+        Assert.DoesNotContain(events, e => e is GhoulStruck { InLeap: true } or GhoulLeapLanded);
+        Assert.Equal(FloorAt, ghoul.Position.Y, 3);
+    }
+
+    // The player steps in front of it in the air: that is no obstacle, there it strikes.
+    [Fact]
+    public void A_player_who_steps_into_its_way_does_not_end_the_leap()
+    {
+        var (world, ghoul) = At(GhoulLeapMotion.StrikesAt - 8);
+        world.Player.PlaceAt((ghoul.Position + (ghoul.Facing * 0.8f)) with { Y = FloorAt });
+        var events = new List<GameEvent>();
+        for (var i = 0; i < 8; i++)
+        {
+            events.AddRange(Tick(world, ghoul));
+        }
+
+        Assert.DoesNotContain(events, e => e is GhoulLeapBrokenOff);
+        Assert.True(Assert.Single(events.OfType<GhoulStruck>()).InLeap);
+    }
+
+    [Fact]
+    public void Only_countered_in_the_air_it_awaits_the_blow_there()
+    {
+        var (_, ghoul) = At(20);
+        ghoul.Knockback.Hold(5);
+        Assert.False(ghoul.AwaitsBlowInTheAir);
+        (_, ghoul) = At(50);
+        Assert.False(ghoul.AwaitsBlowInTheAir);
+        ((IEnemy)ghoul).BreakOffAttack([]);
+        ghoul.Knockback.Hold(5);
+        Assert.True(ghoul.AwaitsBlowInTheAir);
+    }
+}
