@@ -169,6 +169,22 @@ public static class SettingsRows
     /// <summary>The place of <paramref name="entry"/> among <see cref="EntriesOf"/> of <paramref name="page"/>, or -1.</summary>
     public static int PlaceOnPage(int page, int entry) => Array.IndexOf(PageEntries[page], entry);
 
+    /// <summary>
+    /// The entry of <see cref="All"/> in row <paramref name="row"/> of <paramref name="page"/>, counted from 0 at the top -
+    /// the other way round of <see cref="PlaceOnPage"/>. The menu of the window counts rows, not entries (issue #1805).
+    /// </summary>
+    public static int EntryAt(int page, int row) => PageEntries[page][row];
+
+    /// <summary>
+    /// <paramref name="settings"/> after the value in row <paramref name="row"/> of <paramref name="page"/> was nudged by
+    /// <paramref name="step"/> (<see cref="SettingsRow.Changed"/>).
+    /// </summary>
+    public static GameSettings ChangedAt(GameSettings settings, int page, int row, int step) =>
+        All[EntryAt(page, row)].Changed(settings, step);
+
+    /// <summary>Whether row <paramref name="row"/> of <paramref name="page"/> is "Back"; -1, no row chosen, is not.</summary>
+    public static bool IsBack(int page, int row) => row >= 0 && EntryAt(page, row) == All.Count - 1;
+
     /// <summary>The page <paramref name="entry"/> of <see cref="All"/> stands on; "Back" stands on every one and gives the first.</summary>
     public static int PageOf(int entry)
     {

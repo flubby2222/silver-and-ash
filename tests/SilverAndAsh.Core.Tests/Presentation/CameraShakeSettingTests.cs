@@ -54,7 +54,7 @@ public sealed class CameraShakeSettingTests : IDisposable
         var layout = MenuLayout.For(font, hud);
         var picture = layout.Settings(MenuCanvas.For(854, 480), ShakeRow, new GameSettings { CameraShake = 0.4f });
 
-        // Camera shake and hit-stop; the other four sliders are in the groups below the view (issue #1805).
+        // Camera shake and hit-stop; the other four sliders are on the pages Audio and Controls (issue #1805).
         Assert.Equal(2, picture.Sliders.Count);
         Assert.Equal(0.4f, Assert.Single(picture.Sliders, slider => slider.Row == ShakeRow).Fraction, 0.001f);
         Assert.Contains(picture.Texts, text => text.Text == "Camera shake");

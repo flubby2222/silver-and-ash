@@ -210,6 +210,67 @@ public sealed class SettingsScrollTests
         Assert.All(picture.Rows, row => Assert.Null(MenuLayout.SettingsTabAt(Canvas, Middle(row))));
         Assert.All(picture.Rows, row => Assert.Single(picture.Rows, other => other.Contains(Middle(row))));
         Assert.Null(MenuLayout.SettingsTabAt(Canvas, new Vector2(float.NaN, float.NaN)));
+
+        // A click on "Back" is one on "Back" on every page: the menu chooses the row under the pointer.
+        var back = Middle(picture.RowOf(Back));
+        var chosen = Assert.Single(Enumerable.Range(0, picture.Rows.Count), row => picture.Rows[row].Contains(back));
+        Assert.True(SettingsRows.IsBack(page, chosen));
+        Assert.Equal(Back, SettingsRows.EntryAt(page, chosen));
+    }
+
+    /// <summary>The window counts the rows of the open page; what a row changes and whether it is "Back" (issue #1805).</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Each_row_of_a_page_changes_its_own_entry_and_only_the_last_one_is_Back(int page)
+    {
+        var entries = SettingsRows.EntriesOf(page);
+        var settings = new GameSettings();
+        for (var row = 0; row < entries.Count; row++)
+        {
+            Assert.Equal(entries[row], SettingsRows.EntryAt(page, row));
+            foreach (var step in new[] { -1, 0, 1 })
+            {
+                Assert.Equal(SettingsRows.All[entries[row]].Changed(settings, step), SettingsRows.ChangedAt(settings, page, row, step));
+            }
+
+            Assert.Equal(row == entries.Count - 1, SettingsRows.IsBack(page, row));
+        }
+
+        Assert.False(SettingsRows.IsBack(page, -1));   // nothing chosen this frame
+    }
+
+    [Fact]
+    public void Left_in_the_first_row_of_the_audio_page_turns_the_master_volume_down()
+    {
+        var changed = SettingsRows.ChangedAt(new GameSettings(), page: 1, row: 0, step: -1);
+
+        Assert.True(changed.MasterVolume < GameSettings.Default.MasterVolume);
+        Assert.Equal(GameSettings.Default.CameraShake, changed.CameraShake);
+    }
+
+    /// <summary>Q or E with the button still down on a slider (issue #1805): the drag ends with the page.</summary>
+    [Fact]
+    public void A_page_change_ends_a_drag_and_the_held_button_changes_nothing_on_the_new_page()
+    {
+        var master = Entry("Master volume");
+        var audio = Settings(selected: master);
+        var slider = Assert.Single(audio.Sliders, s => s.Row == master);
+        var point = new Vector2(slider.Left, slider.CentreY);
+        var drag = new SettingsSliderDrag();
+        var settings = drag.Update(new GameSettings(), audio.Sliders, point, pressed: true, held: true);
+
+        Assert.False(drag.TurnPage(1, 1));
+        Assert.Equal(master, drag.Row);   // the same page: the drag goes on
+
+        Assert.True(drag.TurnPage(1, 2));
+        Assert.Null(drag.Row);
+
+        var controls = Settings(selected: Entry("Mouse sensitivity"));
+        var after = drag.Update(settings, controls.Sliders, point, pressed: false, held: true);
+        Assert.Equal(settings, after);
+        Assert.Null(drag.Row);
     }
 
     /// <summary>The menu click for a page change (issue #1805), and the selection on the first row of the new page.</summary>
@@ -253,8 +314,12 @@ public sealed class SettingsScrollTests
     {
         var menu = File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/Rendering/SettingsMenu.cs"));
 
-        Assert.Contains("MenuArt.Layout.Settings(canvas, entries[menu.Selected], settings, menu.Tab)", menu);
+        Assert.Contains("MenuArt.Layout.Settings(canvas, SettingsRows.EntryAt(menu.Tab, menu.Selected), settings, menu.Tab)", menu);
+        Assert.Contains("var selected = SettingsRows.EntryAt(menu.Tab, menu.Selected);", menu);
         Assert.Contains("MenuArt.Draw(MenuArt.Layout.Settings(canvas, selected, settings, menu.Tab), canvas)", menu);
+        Assert.Matches(@"if \(drag\.TurnPage\(menu\.Tab, page\)\)\s*\{\s*menu\.ShowTab\(page\);\s*\}", menu);
+        Assert.Contains("SettingsRows.ChangedAt(settings, menu.Tab, menu.Selected, step);", menu);
+        Assert.Contains("return SettingsRows.IsBack(menu.Tab, chosen) ? Back : -1;", menu);
         Assert.Contains("menu.Update(picture.Rows, canvas, out var step)", menu);
         Assert.Contains("previous: Controls.IsKeyPressed(KeyboardKey.Q),", menu);
         Assert.Contains("next: Controls.IsKeyPressed(KeyboardKey.E),", menu);

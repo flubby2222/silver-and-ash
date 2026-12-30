@@ -37,23 +37,21 @@ internal static class SettingsMenu
             clicked: Controls.IsMouseButtonPressed(MouseButton.Left)
                 ? MenuLayout.SettingsTabAt(canvas, canvas.ToCanvas(Controls.GetMousePosition()))
                 : null);
-        if (page != menu.Tab)
+        if (drag.TurnPage(menu.Tab, page))
         {
-            drag.End();
             menu.ShowTab(page);
         }
 
-        var entries = SettingsRows.EntriesOf(menu.Tab);
-        var picture = MenuArt.Layout.Settings(canvas, entries[menu.Selected], settings, menu.Tab);
+        var picture = MenuArt.Layout.Settings(canvas, SettingsRows.EntryAt(menu.Tab, menu.Selected), settings, menu.Tab);
         var chosen = menu.Update(picture.Rows, canvas, out var step);
         // Left/Right nudge the value of the selected row; Enter or a click move a switch on (a slider stays as it is).
-        changed = step == 0 && chosen < 0 ? settings : SettingsRows.All[entries[menu.Selected]].Changed(settings, step);
+        changed = step == 0 && chosen < 0 ? settings : SettingsRows.ChangedAt(settings, menu.Tab, menu.Selected, step);
 
         // The mouse on a slider: a press puts the value at the pointer, holding the button drags it both ways.
         changed = drag.Update(changed, picture.Sliders, canvas.ToCanvas(Controls.GetMousePosition()),
             Controls.IsMouseButtonPressed(MouseButton.Left), Controls.IsMouseButtonDown(MouseButton.Left));
         menu.Hold(drag.Row is { } held ? SettingsRows.PlaceOnPage(menu.Tab, held) : null);
-        return chosen >= 0 && entries[chosen] == Back ? Back : -1;
+        return SettingsRows.IsBack(menu.Tab, chosen) ? Back : -1;
     }
 
     /// <summary>Draws the settings in the gothic panel (issue #1631): the tabs, a slider per value, the display in use framed.</summary>
@@ -61,7 +59,7 @@ internal static class SettingsMenu
     {
         MenuArt.Shade(MenuArt.Veil);
         var canvas = MenuArt.Canvas;
-        var selected = SettingsRows.EntriesOf(menu.Tab)[menu.Selected];
+        var selected = SettingsRows.EntryAt(menu.Tab, menu.Selected);
         MenuArt.Draw(MenuArt.Layout.Settings(canvas, selected, settings, menu.Tab), canvas);
     }
 }
