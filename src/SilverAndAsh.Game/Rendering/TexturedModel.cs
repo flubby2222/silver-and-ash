@@ -200,7 +200,14 @@ internal sealed class TexturedModel : IDisposable
     /// the part's own texture (null: its own). <paramref name="uvOffset"/> moves its texture coordinates (flowing water).
     /// <paramref name="unlit"/>: every side at full brightness, no shading by direction (a glowing crystal, issue #480).
     public void DrawPart(int index, Matrix4x4 frame, float tint = 1f, int? alternate = null, Vector2 uvOffset = default, bool unlit = false) =>
-        DrawPart(index, frame, _parts[index].Positions, tint, alternate, uvOffset, unlit);
+        DrawPart(index, frame, _parts[index].Positions, tint, TextureFor(index, alternate), uvOffset, unlit ? 1f : 0f);
+
+    /// <summary>
+    /// Draws one part with <paramref name="texture"/> in place of its own, every side lifted by <paramref name="selfLit"/>
+    /// (0..1) from its shading to full brightness (issue #1808: a mirror on its way to shining).
+    /// </summary>
+    public void DrawPartWith(int index, Matrix4x4 frame, Texture2D texture, float selfLit) =>
+        DrawPart(index, frame, _parts[index].Positions, 1f, texture, default, selfLit);
 
     /// <summary>
     /// Draws one part with its corners moved to <paramref name="positions"/> (relative to the pivot, in the order and number
@@ -214,7 +221,7 @@ internal sealed class TexturedModel : IDisposable
             throw new ArgumentException($"Part {index} has {_parts[index].Positions.Length} corners, not {positions.Length}.", nameof(positions));
         }
 
-        DrawPart(index, frame, positions, 1f, null, default, false);
+        DrawPart(index, frame, positions, 1f, TextureFor(index, null), default, 0f);
     }
 
     /// <summary>
@@ -248,7 +255,9 @@ internal sealed class TexturedModel : IDisposable
     /// <summary>How many corners part <paramref name="index"/> has in the file.</summary>
     public int CornerCount(int index) => _parts[index].Positions.Length;
 
-    private void DrawPart(int index, Matrix4x4 frame, ReadOnlySpan<Vector3> positions, float tint, int? alternate, Vector2 uvOffset, bool unlit)
+    private Texture2D TextureFor(int index, int? alternate) => alternate is { } chosen ? _alternates[chosen] : _parts[index].Texture;
+
+    private void DrawPart(int index, Matrix4x4 frame, ReadOnlySpan<Vector3> positions, float tint, Texture2D texture, Vector2 uvOffset, float selfLit)
     {
         if (Hidden)
         {
@@ -261,14 +270,15 @@ internal sealed class TexturedModel : IDisposable
         for (var i = 0; i < part.Positions.Length; i++)
         {
             _worldCorners[i] = Vector3.Transform(positions[i], frame);
-            var brightness = unlit ? 1f : SmoothShading.Brightness(Vector3.TransformNormal(part.Normals[i], frame), Facing) * tint;
+            var shaded = selfLit >= 1f ? 1f : SmoothShading.Brightness(Vector3.TransformNormal(part.Normals[i], frame), Facing) * tint;
+            var brightness = selfLit >= 1f ? 1f : shaded + ((1f - shaded) * selfLit);
             var level = (byte)Math.Clamp(MathF.Round(brightness * 255f), 0f, 255f);
             _cornerColors[i] = new Color(level, level, level, (byte)255);
         }
 
         // Room for all corners of this part in the current batch; otherwise raylib draws what it has first.
         Rlgl.CheckRenderBatchLimit(part.Indices.Length);
-        Rlgl.SetTexture(alternate is { } chosen ? _alternates[chosen].Id : part.Texture.Id);
+        Rlgl.SetTexture(texture.Id);
         Rlgl.Begin(DrawMode.Triangles);
         foreach (var corner in part.Indices)
         {
