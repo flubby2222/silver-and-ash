@@ -425,12 +425,15 @@ public class ImpactTests
         Assert.True(AheadOf(world, standing) > 4.1f, "It was not shoved.");
     }
 
-    [Fact]
-    public void Countered_into_one_struck_by_the_same_swing_neither_is_hurt()
+    [Theory]
+    [InlineData(WeaponKind.Club)]        // hurls as far as its own charged push
+    [InlineData(WeaponKind.SilverBlade)] // hurls as far as every counter does
+    public void Countered_into_one_struck_by_the_same_swing_neither_is_hurt(WeaponKind weapon)
     {
-        // The ghoul draws back and is countered: its flight begins only when the club arrives, into the warden behind it.
+        // The ghoul draws back and is countered: its flight begins only when the weapon arrives, into the warden behind it.
         var attacking = Calm with { Ghoul = Calm.Ghoul with { AttackReach = Balance.Default.Ghoul.AttackReach } };
         var world = World(Hall(), ghouls: 1, wardens: 1, balance: attacking);
+        world.Player.EquipMelee(weapon);
         var (flyer, warden) = (world.Ghouls[0], world.CryptWardens[0]);
         Put(world, flyer, 1.1f);
         Put(world, warden, 1.1f + GhoulRadius + warden.Body.Radius + 0.05f);
@@ -442,12 +445,14 @@ public class ImpactTests
 
         world.Tick(PlayerInput.None);
         List<GameEvent> events = [.. world.Events];
+        Assert.Single(events.OfType<EnemyCountered>());
+        Assert.Single(events.OfType<CryptWardenHit>()); // the swing struck both
+        var stood = AheadOf(world, warden);
         events.AddRange(Run(world, PlayerInput.None, Flight));
 
-        Assert.Single(events.OfType<EnemyCountered>());
-        Assert.Single(events.OfType<CryptWardenHit>());
         Assert.Single(events.OfType<CounterLanded>());
         Assert.Empty(Impacts(events));
+        Assert.True(AheadOf(world, warden) > stood + 0.1f, "The ghoul did not fly into it.");
     }
 
     [Theory]

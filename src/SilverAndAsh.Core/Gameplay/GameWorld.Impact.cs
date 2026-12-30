@@ -1,6 +1,5 @@
 using System.Numerics;
 using SilverAndAsh.Core.Physics;
-using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Gameplay;
 
@@ -83,17 +82,20 @@ public sealed partial class GameWorld
     // Metres: a move that lost less than this lost it to rounding.
     private const float Lost = 0.001f;
 
-    // What a move lost is what something took away from it. Stone counts only with what it took itself: a wall grazed while a
-    // prop or an enemy stops the flight is no impact. It counts once a flight, if so much of the push still pointed into the
-    // stone (a graze along a wall does not).
+    // What a move lost is what something took away from it. Stone answers only for the part on the sides on which the enemy
+    // really stands against it: a wall grazed while a prop or an enemy stops the flight is no impact. It counts once a flight,
+    // if so much of the push still pointed into the stone (a graze along a wall does not).
     private bool HitsStone(Flown flight)
     {
-        if (!flight.IsThrown || flight.Before.Hurl!.HasHitStone || (flight.Step - flight.Done).Length() <= Lost)
+        var missing = flight.Step - flight.Done;
+        if (!flight.IsThrown || flight.Before.Hurl!.HasHitStone || missing.Length() <= Lost)
         {
             return false;
         }
 
-        var held = HeldByStone(flight);
+        // Each of the two axes on its own: in a corner both walls hold it.
+        var enemy = flight.Before.Enemy;
+        var held = Against(enemy, missing with { Y = 0f, Z = 0f }) + Against(enemy, missing with { X = 0f, Y = 0f });
         if (held == Vector3.Zero)
         {
             return false;
@@ -111,18 +113,7 @@ public sealed partial class GameWorld
         return true;
     }
 
-    // What stone took from the move of this tick: the same move with nothing but stone in the way, and of what that one lost
-    // only the sides on which the enemy really stands against stone - a prop or a body may have stopped it short of the wall ahead.
-    private Vector3 HeldByStone(Flown flight)
-    {
-        var (enemy, start) = (flight.Before.Enemy, flight.Before.Body);
-        var stone = Level.WithSolids(Level.Solids.Where(solid => solid is Column or BossPortal));
-        var (alone, _) = CharacterCollision.Move(
-            stone, start.Position, flight.Before.Velocity, start.Radius, SimulationClock.SecondsPerTick, start.Height, enemy.StepHeight);
-        var taken = flight.Step - (alone - start.Position);
-        return Against(enemy, taken with { Y = 0f, Z = 0f }) + Against(enemy, taken with { X = 0f, Y = 0f });
-    }
-
+    // The part of the lost move, if there is stone on the side it points to.
     private Vector3 Against(IEnemy enemy, Vector3 part) =>
         part.Length() > Lost && ImpactGeometry.StoneAt(Level, enemy.Body, Vector3.Normalize(part), enemy.StepHeight) ? part : Vector3.Zero;
 
