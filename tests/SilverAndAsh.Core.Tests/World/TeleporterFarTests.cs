@@ -162,6 +162,101 @@ public class TeleporterFarTests
         Assert.Equal(names.Count, names.Distinct().Count());
     }
 
+    // Around the middle of a room there is rarely anything in the way. So each room is offered only the cells of one kind
+    // it has to keep off: then there is no fourth teleporter.
+    [Fact]
+    public void Offered_only_cells_it_has_to_keep_off_it_takes_none()
+    {
+        var offered = new Dictionary<string, int>();
+        Assert.All(WithFar(), level =>
+        {
+            var bare = Without(level);
+            var rooms = Candidates(level);
+            var floor = rooms.SelectMany(room => level.Rooms[room].FloorCells).ToList();
+
+            void NoneOn(string kind, Func<(int X, int Z), bool> isOfKind)
+            {
+                var cells = floor.Where(isOfKind).ToHashSet();
+                offered[kind] = offered.GetValueOrDefault(kind) + cells.Count;
+                var only = bare with
+                {
+                    Rooms = bare.Rooms
+                        .Select(room => rooms.Contains(room.Index)
+                            ? room with { ChestSlots = room.FloorCells.Where(cell => !cells.Contains(cell)).ToList() }
+                            : room)
+                        .ToList(),
+                };
+
+                var placed = TeleporterPlacement.PlaceFar(only);
+                Assert.True(ReferenceEquals(only, placed), $"seed {level.Seed}: a teleporter on a cell of kind '{kind}'");
+            }
+
+            var pieces = WallTilePlacement.Place(bare).Select(tile => (tile.X, tile.Z)).ToHashSet();
+            var enemies = level.Level.GhoulPositions.Concat(level.Level.BatPositions).Concat(level.Level.WardenPositions)
+                .Concat(level.Level.SkeletonPositions)
+                .Select(position => Level.ToGrid(position.X, position.Z))
+                .ToHashSet();
+            NoneOn("wall piece", pieces.Contains);
+            NoneOn("enemy start", enemies.Contains);
+            NoneOn("well or chest", cell =>
+                (level.Well is { } well && Steps(cell, (well.X, well.Z)) <= 1)
+                || (level.Chests ?? []).Any(chest => Math.Abs(chest.X - cell.X) + Math.Abs(chest.Z - cell.Z) <= 1));
+            NoneOn("fixed body", cell =>
+            {
+                var centre = level.Level.CellCenter(cell.X, cell.Z);
+                return level.Level.Solids.Any(solid => solid.Covers(new(centre.X, centre.Z), Level.CellSize / 2f, 0f));
+            });
+            NoneOn("way through", cell => CutsOff(level.Level, cell));
+            var fittings = bare.Fittings.Models.Select(model => Level.ToGrid(model.Position.X, model.Position.Z)).ToHashSet();
+            NoneOn("fitting", fittings.Contains);
+        });
+
+        // Counter-check: every kind was offered somewhere.
+        Assert.Equal(6, offered.Count);
+        Assert.All(offered, kind => Assert.True(kind.Value > 0, $"no cell of kind '{kind.Key}' was offered"));
+    }
+
+    [Fact]
+    public void A_prop_beside_its_cell_moves_it_to_another_cell_of_the_room()
+    {
+        Assert.All(WithFar(), level =>
+        {
+            var plan = Far(level);
+            var room = level.Rooms[plan.Room];
+            var propped = room with { PropSlots = [.. room.PropSlots ?? [], new PropSlot(plan.X + 1, plan.Z, 'p')] };
+            var bare = Without(level);
+
+            var moved = Far(TeleporterPlacement.PlaceFar(
+                bare with { Rooms = bare.Rooms.Select(other => other.Index == room.Index ? propped : other).ToList() }));
+
+            Assert.Equal(plan.Room, moved.Room);
+            Assert.NotEqual((plan.X, plan.Z), (moved.X, moved.Z));
+            Assert.DoesNotContain(propped.PropSlots!, slot => Math.Abs(slot.X - moved.X) + Math.Abs(slot.Z - moved.Z) == 1);
+        });
+    }
+
+    // Whether some cell can be walked to only over this one. Only a cell whose free neighbours do not reach each other
+    // around it can be such a cell, so only for those the whole level is walked.
+    private static bool CutsOff(Level level, (int X, int Z) cell)
+    {
+        (int X, int Z)[] ring = [(0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1)];
+        var free = ring.Select(step => !level[cell.X + step.X, cell.Z + step.Z].IsSolid).ToArray();
+        var groups = 0;
+        for (var i = 0; i < ring.Length; i += 2)
+        {
+            // A straight neighbour that the one before it does not reach over the corner between them.
+            groups += free[i] && !(free[(i + 6) % 8] && free[(i + 7) % 8]) ? 1 : 0;
+        }
+
+        if (groups < 2)
+        {
+            return false;
+        }
+
+        var after = ChestFacing.WalkingSteps(level.WithEnemies([], []).WithCells([(cell.X, cell.Z, Cell.Wall)]));
+        return ChestFacing.WalkingSteps(level).Keys.Any(other => other != cell && !after.ContainsKey(other));
+    }
+
     private static IEnumerable<GeneratedLevel> WithFar() =>
         Levels.Value.Where(level => level.Teleporters!.Any(plan => plan.Site == TeleporterSite.Far));
 
