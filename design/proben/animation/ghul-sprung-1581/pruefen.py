@@ -1,6 +1,7 @@
 """Misst jede Phase: Auflagen (Rest der Rechnung, Rutschen), Schleifen zwischen zwei Auflagen, Boden, Teile ineinander, Gelenktempo, Beugerichtung, Hoehe.
 Dazu bei Treffer: Wie tief steckt ein Teil im Jaeger (Zylinder, Halbmesser 0,35 m, 0,95 m vor dem Landepunkt)?
-Aufruf: pruefen.py [A|B|N|D] [--gegenprobe] [--drehung 40,-80,...]. Die Gegenprobe verdirbt die Bewegung absichtlich; dann muessen Befunde kommen."""
+Runde 4 (X, Y, Z = Armhaltungen A, B, C; nur Treffer): Vor dem Zuschlagen ragt kein Unterarm vor das Gesicht, am Boden traegt keine Klaue vor der Schulter.
+Aufruf: pruefen.py [A|B|N|D|X|Y|Z] [--gegenprobe] [--drehung 40,-80,...]. Die Gegenprobe verdirbt die Bewegung absichtlich; dann muessen Befunde kommen."""
 import sys
 
 import numpy as np
@@ -58,6 +59,33 @@ def streift(bew, ecken, g):
     return aus
 
 
+def umriss(bew):
+    """Je Tick laengs der Sprungrichtung in cm im Spiel: Unterarm samt Klaue vor dem Gesicht (> 0 = ragt davor), Mitte der Klaue vor der Schulter (L, R)."""
+    aus = []
+    for w in bew.haltungen:
+        e, f = bew.mod.ecken(w), bew.mod.rahmen(w)
+        klaue = [bew.mod.hand[g] @ f[ARME[g][1]][:3, :3] + f[ARME[g][1]][3, :3] - f[ARME[g][0]][3, :3] for g in "LR"]
+        aus.append([max(e[4][:, 2].max(), e[6][:, 2].max()) - max(e[1][:, 2].max(), e[2][:, 2].max()), klaue[0][2], klaue[1][2]])
+    return np.array(aus) * GROESSE * 100
+
+
+UMRISS = dict(ab=9, frei=20)      # erste Ticks kommen aus dem Kriechen; in den letzten geht er in die Ruhehaltung, die vorn aufstuetzt
+
+
+def pruefe_umriss(bew, name):
+    u, schlag, bis = umriss(bew), bew.ZUSCHLAG, bew.dauer - UMRISS["frei"]
+    vor = u[UMRISS["ab"]:schlag + 1, 0]
+    traegt = [(u[t, 1 + "LR".index(g)], g, t) for g in "LR" for a in bew.auflagen[g] for t in range(max(a[0], UMRISS["ab"]), min(a[1], bis) + 1)]
+    ansage, landung = max(x for x in traegt if x[2] < bew.ab), max(x for x in traegt if x[2] >= bew.an)
+    letzte = [t for t in range(schlag) if u[t, 0] > 0]
+    print(f"  Umriss {name}: Unterarm/Klaue gegen Gesicht, Tick {UMRISS['ab']}-{schlag}: hoechstens {vor.max():+.0f} cm (Tick {UMRISS['ab'] + int(vor.argmax())}),"
+          f" zuletzt davor in Tick {letzte[-1] if letzte else '-'}; im Zuschlagen bis {u[schlag:bew.an + 6, 0].max():+.0f} cm\n  Klaue am Boden gegen Schulter:"
+          f" Ansage hoechstens {ansage[0]:+.0f} cm (Tick {ansage[2]}), Landung {landung[0]:+.0f} cm (Tick {landung[2]}); Tick {bis + 1}-{bew.dauer} Rueckkehr in die Ruhehaltung")
+    print("  je Tick " + " ".join(f"{t}:{x:+.0f}" for t, x in enumerate(u[:, 0]) if t <= bew.an + 6))
+    aus = [f"Tick {t}: Unterarm/Klaue {u[t, 0]:.0f} cm vor dem Gesicht" for t in range(UMRISS["ab"], schlag + 1) if u[t, 0] > 0]
+    return aus + [f"{g} Tick {t}: Klaue traegt {x:.0f} cm vor der Schulter" for x, g, t in traegt if x > 0]
+
+
 def pruefe(fassung, ende, verderben=False, **mehr):
     bew = bewegung(fassung, ende, **mehr)
     if verderben:
@@ -74,24 +102,24 @@ def pruefe(fassung, ende, verderben=False, **mehr):
         zu = {t: r for t, r in bew.fehler[g].items() if r > GRENZE["rest"]}
         if zu:
             befunde.append(f"{g}: Auflage nicht erreichbar, Ticks {', '.join(f'{t}:{r * 1000:.0f}mm' for t, r in zu.items())}")
-        for a in bew.auflagen[g] if fassung in "ND" else bew._glied(g)[0]:
-            if fassung in "ND" and len(a) > 4:   # scharrt mit Absicht
+        for a in bew.auflagen[g] if fassung in "NDXYZ" else bew._glied(g)[0]:
+            if fassung in "NDXYZ" and len(a) > 4:   # scharrt mit Absicht
                 a = (a[5], a[1])
             orte = []
             for t in range(a[0], min(a[1], bew.dauer) + 1):
                 f = mod.rahmen(bew.haltungen[t])[teil]
                 p = kontakt @ f[:3, :3] + f[3, :3]
-                p = bew._welt(p[[0, 2]], t) if fassung in "ND" else p[[0, 2]] + [0, bew.weg(t)]
-                orte.append(p[[0, 1] if g in ARME or fassung in "ND" else [1]] * GROESSE)
+                p = bew._welt(p[[0, 2]], t) if fassung in "NDXYZ" else p[[0, 2]] + [0, bew.weg(t)]
+                orte.append(p[[0, 1] if g in ARME or fassung in "NDXYZ" else [1]] * GROESSE)
             s = max(np.linalg.norm(o - orte[0]) for o in orte)
             rutsch = max(rutsch, s)
             if s > GRENZE["rutsch"]:
                 befunde.append(f"{g} Tick {a[0]}-{a[1]}: rutscht {s * 100:.1f} cm")
-        for t, s in streift(bew, ecken, g) if fassung in "ND" else []:
+        for t, s in streift(bew, ecken, g) if fassung in "NDXYZ" else []:
             befunde.append(f"{g} Tick {t}: streift in der Luft ueber den Boden, {s * 100:.0f} cm in einem Tick")
     if ende == "treffer":
         # Punkte auf jeder Flaeche: Ecken, Kantenmitten und Schwerpunkt
-        z0, tiefst = (bew.null if fassung in "ND" else bew.vor + bew.weit) * GROESSE + JAEGER["vor"], []
+        z0, tiefst = (bew.null if fassung in "NDXYZ" else bew.vor + bew.weit) * GROESSE + JAEGER["vor"], []
         for t, e in enumerate(ecken):
             for i, (x, d) in enumerate(zip(e, mod.dreiecke)):
                 q = x[d] * GROESSE
@@ -115,6 +143,7 @@ def pruefe(fassung, ende, verderben=False, **mehr):
     h = np.array(bew.haltungen)
     v = np.abs(np.diff(h, axis=0))
     v[:, [13, 19]] = 0
+    v = np.minimum(v, np.abs(360 - v))    # eine volle Drehung weiter ist dieselbe Haltung
     for t, i in zip(*np.where(v > GRENZE["tempo"])):
         befunde.append(f"Tick {t}->{t + 1}: Wert {i} springt {v[t, i]:.0f} Grad")
     for g in "LRlr":
@@ -137,6 +166,8 @@ def pruefe(fassung, ende, verderben=False, **mehr):
               ("Aufstehen", bew.an + 21, bew.dauer - 12), ("in Ruhe/Kriechen", bew.dauer - 11, bew.dauer)]
     e = np.array([[ellbogen(mod, w, s) for s in "LR"] for w in bew.haltungen]).max(1)
     print("  groesster Ellbogenwinkel (180 = gestreckt): " + ", ".join(f"{n} {e[a:b + 1].max():.0f} (Tick {a + int(e[a:b + 1].argmax())})" for n, a, b in phasen))
+    if fassung in "XYZ":
+        befunde += pruefe_umriss(bew, bew.f["titel"])
     for p, l in schlimm.items():
         befunde.append(f"{p[0]} in {p[1]}: Ticks {l[0][0]}-{l[-1][0]} ({len(l)}), hoechstens {max(n for _, n in l)} Ecken")
     for b in befunde[:40]:
@@ -145,11 +176,11 @@ def pruefe(fassung, ende, verderben=False, **mehr):
 
 
 if __name__ == "__main__":
-    welche = [a for a in sys.argv[1:] if a in "ABND"] or ["A", "B", "N", "D"]
-    alle = [b for f in welche for e in ("treffer", "daneben") for b in pruefe(f, e, "--gegenprobe" in sys.argv)]
+    welche = [a for a in sys.argv[1:] if a in "ABNDXYZ"] or ["A", "B", "N", "D"]
+    alle = [b for f in welche for e in (("treffer",) if f in "XYZ" else ("treffer", "daneben")) for b in pruefe(f, e, "--gegenprobe" in sys.argv)]
     if "--drehung" in sys.argv:   # so weit steht der Spieler nach dem Danebenspringen zur Seite
         for winkel in map(float, sys.argv[sys.argv.index("--drehung") + 1].split(",")):
             print(f"\n--- Drehung um {winkel:.0f} Grad")
-            for f in [x for x in welche if x in "ND"]:
+            for f in [x for x in welche if x in "NDXYZ"]:
                 alle += pruefe(f, "daneben", winkel=winkel)
     print(f"\n{len(alle)} Befunde")

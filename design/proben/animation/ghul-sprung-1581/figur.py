@@ -60,6 +60,7 @@ class Modell:
             self.dreh.append(np.array(k.get("translation", [0, 0, 0]), float))
         self.versatz = [self.dreh[i] - (self.dreh[e] if e >= 0 else 0) for i, e in enumerate(ELTERN)]
         self.hand, self.zeh = {}, {}
+        self.arm_von, self.arm_bis = ARM_VON, ARM_BIS     # Runde 4 laesst den Oberarm weiter nach hinten
         for s, (_, u, *_r) in ARME.items():
             p = self.punkte[u]
             self.hand[s] = p[p[:, 1] < p[:, 1].min() + .02].mean(0)
@@ -194,15 +195,15 @@ def arm(mod, w, seite, ziel, start, hoehe=0.0, frisch=False, weit=False, knick=-
     """Winkel (Oberarm, Spreizung, Unterarm), mit denen die Hand ueber ziel (x, z) steht und ihr tiefster Punkt auf hoehe liegt.
     knick: So weit bleibt der Ellbogen mindestens gebeugt (Winkel des Unterarms; 0 ist die Ruhehaltung, -35,6 waere gerade)."""
     rest = _hand(mod, w, seite, ziel, hoehe)
-    von = np.array([ARM_VON[0], ARM_VON[1] - (25 if weit else 0), knick])
-    x = _suche(rest, start, STARTS_ARM, von, ARM_BIS, frisch)
+    von = np.array([mod.arm_von[0], mod.arm_von[1] - (25 if weit else 0), knick])
+    x = _suche(rest, start, STARTS_ARM, von, mod.arm_bis, frisch)
     return x, np.linalg.norm(rest(x))
 
 
 def schwung(mod, w, seite, ziel, mitte, hoehe, knick=-33.):
     """Hand in der Luft: nahe an den Winkeln mitte bleiben und dem Ziel nur so weit folgen, wie es der Arm hergibt (25 Grad wiegen 5 cm)."""
     rest = _hand(mod, w, seite, ziel, hoehe)
-    return _loese(lambda v: np.concatenate([rest(v), (v - mitte) / 500]), mitte, np.array([ARM_VON[0], ARM_VON[1] - 25, knick]), ARM_BIS, mitte)
+    return _loese(lambda v: np.concatenate([rest(v), (v - mitte) / 500]), mitte, np.array([mod.arm_von[0], mod.arm_von[1] - 25, knick]), mod.arm_bis, mitte)
 
 
 def ellbogen(mod, w, seite):

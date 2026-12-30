@@ -259,6 +259,10 @@ class Bewegung2:
         """So weit bleibt der Ellbogen in Tick t mindestens gebeugt (Winkel des Unterarms)."""
         return -33.
 
+    def _frisch(self, g, t, w):
+        """Womit die Rechnung nach freiem Schwung beginnt."""
+        return w
+
     def _anflug(self, g, k, winkel, frei, von, ort, h, los):
         """Runde 3 laesst einen Fuss hier senkrecht aufsetzen."""
 
@@ -289,7 +293,7 @@ class Bewegung2:
                     hier = h * (1 - glatt((t - von) / 4)) if t < AB else h
                     neu = t == von and i > 0 and any(fest[i - 1][1] < f[1] < von for f in frei)
                     wo = ort + (scharren[0] - ort) * glatt((t - von) / (scharren[1] - von)) if scharren else ort
-                    x, r = self._rechne(g, k[t], t, wo, hier, start if not neu else np.array(frei[-1][2:]), neu)
+                    x, r = self._rechne(g, k[t], t, wo, hier, start if not neu else self._frisch(g, t, np.array(frei[-1][2:], float)), neu)
                     winkel[t], fehler[t], start = x, r, x
                 if i + 1 == len(fest):
                     break
@@ -312,8 +316,10 @@ class Bewegung2:
             for a, b in zip(fest, fest[1:]):
                 dazwischen = [f for f in frei if a[1] < f[1] < b[0]]
                 if dazwischen:
+                    # Holt der Arm oben herum aus, ist er eine volle Drehung weiter: naechsten gleichen Winkel nehmen.
+                    rund = [360 * round((dazwischen[-1][2 + s] - winkel[b[0]][s]) / 360) for s in range(len(spalten))]
                     for s in range(len(spalten)):
-                        s1 = [(a[1], winkel[a[1]][s], "k")] + [(f[1], f[2 + s]) for f in dazwischen] + [(b[0], winkel[b[0]][s], "k")]
+                        s1 = [(a[1], winkel[a[1]][s], "k")] + [(f[1], f[2 + s]) for f in dazwischen] + [(b[0], winkel[b[0]][s] + rund[s], "k")]
                         for t in range(a[1] + 1, b[0]):
                             winkel[t] = np.zeros(len(spalten)) if winkel[t] is None else winkel[t]
                             winkel[t][s] = spur(s1, t)
@@ -327,6 +333,9 @@ class Bewegung2:
 
 def bewegung(fassung, ende, **mehr):
     from rechnen import Bewegung
+    if fassung in "XYZ":
+        from runde4 import FASSUNGEN
+        return FASSUNGEN[fassung](ende, **mehr)
     if fassung == "D":
         from runde3 import Bewegung3
         return Bewegung3(ende, **mehr)
