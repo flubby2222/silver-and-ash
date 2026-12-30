@@ -77,9 +77,11 @@ public class ReadyMadeDriveTests
             backFrom = where;
             where = page;
             pageSelected = 0;
+            settingsPage = 0;
             savedSelection = selected;
         }
 
+        private int settingsPage;
         private int pageSelected;
         private int savedSelection;
 
@@ -89,15 +91,21 @@ public class ReadyMadeDriveTests
             selected = savedSelection; // Page = MenuPage.Main only; the menu below is not opened again
         }
 
+        // The settings step through the rows of the open page and "Back"; Q and E change the page (issue #1805).
         private void OnSettings(string key)
         {
-            var count = MenuLayout.SettingsLabels.Count;
+            var entries = SettingsRows.EntriesOf(settingsPage);
+            var count = entries.Count;
             switch (key)
             {
                 case "Down": pageSelected = (pageSelected + 1) % count; break;
                 case "Up": pageSelected = (pageSelected + count - 1) % count; break;
-                case "Left" or "Right" when SettingsRows.All[pageSelected] is SliderRow: SliderNudges++; break;
-                case "Enter" or "Space" when pageSelected == count - 1: Close(); break;
+                case "Q" or "E":
+                    settingsPage = SettingsRows.PageAfter(settingsPage, previous: key == "Q", next: key == "E", clicked: null);
+                    pageSelected = 0;
+                    break;
+                case "Left" or "Right" when SettingsRows.All[entries[pageSelected]] is SliderRow: SliderNudges++; break;
+                case "Enter" or "Space" when entries[pageSelected] == SettingsRows.All.Count - 1: Close(); break;
             }
         }
 
@@ -153,9 +161,9 @@ public class ReadyMadeDriveTests
     public void The_model_catches_the_miscount_of_the_review_one_Down_too_many_after_Back_starts_a_run()
     {
         var model = new MenuModel();
-        // Thirteen Downs reach "Back" (the clip recorder, the fast walk, the damage numbers, the hit-stop, the rotating
-        // minimap and the minimap added a row, issues #1038, #1579, #343, #1030, #1463, #1805).
-        foreach (var key in new[] { "Down", "Enter", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Enter", "Down", "Down", "Enter" })
+        // Nine Downs reach "Back" on the page the settings open with (issue #1805): camera shake, hit-stop, the two
+        // enemy rows, the two minimap rows, the fast walk, the clip recorder and the display stand above it.
+        foreach (var key in new[] { "Down", "Enter", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Down", "Enter", "Down", "Down", "Enter" })
         {
             model.Press(key);
         }

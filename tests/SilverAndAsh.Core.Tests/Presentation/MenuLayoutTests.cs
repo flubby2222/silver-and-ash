@@ -234,7 +234,7 @@ public class MenuLayoutTests
         get
         {
             var data = new TheoryData<string, int, int>();
-            foreach (var screen in new[] { "title", "pause", "quit", "settings", "settings-full", "map", "equipment" })
+            foreach (var screen in new[] { "title", "pause", "quit", "settings", "settings-full", "settings-audio", "settings-controls", "map", "equipment" })
             {
                 foreach (var (width, height) in new[] { (854, 480), (1280, 800), (2240, 960), (3840, 1080), (1280, 1024), (600, 900) })
                 {
@@ -252,10 +252,13 @@ public class MenuLayoutTests
         "pause" => Layout.Pause(canvas, selected),
         "quit" => Layout.Quit(canvas, selected),
         "settings" => Layout.Settings(canvas, selected, new GameSettings()),
-        // Turned to its end (issue #1030), where the display, the volumes and the sensitivity are among what is checked
-        // (issue #1805).
-        "settings-full" => Layout.Settings(canvas, MenuLayout.SettingsLabels.ToList().IndexOf("Mouse sensitivity"),
-            new GameSettings { FullScreen = true, MouseSensitivity = GameSettings.MaxMouseSensitivity, MasterVolume = 1f }),
+        // The three pages (issue #1805), each with its widest values among what is checked.
+        "settings-full" => Layout.Settings(canvas, MenuLayout.SettingsLabels.ToList().IndexOf("Display"),
+            new GameSettings { FullScreen = true, ClipWithoutHud = true }),
+        "settings-audio" => Layout.Settings(canvas, MenuLayout.SettingsLabels.ToList().IndexOf("Master volume"),
+            new GameSettings { MasterVolume = 1f, EffectsVolume = 1f, AmbienceVolume = 1f }),
+        "settings-controls" => Layout.Settings(canvas, MenuLayout.SettingsLabels.ToList().IndexOf("Mouse sensitivity"),
+            new GameSettings { MouseSensitivity = GameSettings.MaxMouseSensitivity }),
         "map" => Layout.Map(canvas).Frame,
         _ => Layout.Equipment(canvas).Frame,
     };
@@ -368,7 +371,7 @@ public class MenuLayoutTests
     [InlineData("title", 3)]
     [InlineData("pause", 4)]
     [InlineData("quit", 2)]
-    [InlineData("settings", 14)] // every entry with "Back"; issue #1805: "Minimap" is new, and the groups have headings
+    [InlineData("settings", 14)] // every entry with "Back"; issue #1805: "Minimap" is new, and the settings have pages
     public void Only_the_selected_entry_is_gold_and_in_the_cursor(string screen, int rows)
     {
         var canvas = MenuCanvas.For(854, 480);
@@ -377,11 +380,9 @@ public class MenuLayoutTests
             var picture = Screen(screen, canvas, selected);
             var row = picture.RowOf(selected);
 
-            // A list longer than its panel shows as many lines as the settings have in view and turns to the selected one;
-            // "Back" stands fixed below them (issue #1030, "Regel für die Einstellungsliste"). The headings of the groups
-            // are lines of that list, but no rows (issue #1805).
+            // The settings show the page of the selected entry: its rows and "Back" (issue #1805).
             var expected = screen == "settings"
-                ? SettingsRows.Lines.Skip(picture.FirstRow).Take(MenuLayout.SettingsRowsShown).Count(line => line.Heading is null) + 1
+                ? SettingsRows.Pages[SettingsRows.PageOf(selected)].Rows.Count + 1
                 : rows;
             Assert.Equal(expected, picture.Rows.Count);
             Assert.Contains(picture.Cursors, cursor => !cursor.Small && cursor.Rect == row);
@@ -425,8 +426,9 @@ public class MenuLayoutTests
     {
         var canvas = MenuCanvas.For(854, 480);
         var settings = new GameSettings { MouseSensitivity = GameSettings.MaxMouseSensitivity, MasterVolume = 1f, EffectsVolume = 1f, AmbienceVolume = 1f };
-        // Both ends of the list: two sliders in "Gameplay", the other four below them (issue #1805).
-        foreach (var (selected, sliders) in new[] { (0, 2), (MenuLayout.SettingsLabels.ToList().IndexOf("Mouse sensitivity"), 4) })
+        // All three pages: two sliders in "Gameplay", three in "Audio", one in "Controls" (issue #1805).
+        foreach (var (selected, sliders) in new[]
+            { (0, 2), (MenuLayout.SettingsLabels.ToList().IndexOf("Master volume"), 3), (MenuLayout.SettingsLabels.ToList().IndexOf("Mouse sensitivity"), 1) })
         {
             var picture = Layout.Settings(canvas, selected, settings);
 
@@ -450,7 +452,7 @@ public class MenuLayoutTests
     [InlineData(true, "Full screen")]
     public void The_small_cursor_frames_the_display_in_use(bool fullScreen, string inUse)
     {
-        // The display closes the group "Gameplay" (issue #1805).
+        // The display closes the page "Gameplay" (issue #1805).
         var display = MenuLayout.SettingsLabels.ToList().IndexOf("Display");
         var picture = Layout.Settings(MenuCanvas.For(854, 480), display, new GameSettings { FullScreen = fullScreen });
         var small = Assert.Single(picture.Cursors, cursor => cursor.Small);
@@ -475,7 +477,7 @@ public class MenuLayoutTests
         Assert.Equal(MenuTextColor.Selected, texts[0].Color);
         Assert.Equal(2, picture.Sliders.Count);
         Assert.DoesNotContain(picture.Sliders, slider => slider.Row == MenuLayout.HealthBarsRow);
-        // The one small cursor frames the display (in view since the groups, issue #1805), not this row.
+        // The one small cursor frames the display (on the same page, issue #1805), not this row.
         Assert.False(Assert.Single(picture.Cursors, cursor => cursor.Small).Rect.Overlaps(row));
     }
 
@@ -492,8 +494,8 @@ public class MenuLayoutTests
         Assert.Equal(["Clip recorder (F9)", shown], texts.Select(t => t.Text));
         Assert.Equal(texts[0].Top, texts[1].Top);
         Assert.Equal(MenuTextColor.Selected, texts[0].Color);
-        // It stands in the group "Gameplay", in view with the list at its top (issue #1805).
-        Assert.Equal(0, picture.FirstRow);
+        // It stands on the page "Gameplay", which the settings open with (issue #1805).
+        Assert.Equal(SettingsRows.EntriesOf(0), picture.RowEntries);
         Assert.Equal(2, picture.Sliders.Count);
     }
 
@@ -510,8 +512,8 @@ public class MenuLayoutTests
         var settings = new GameSettings { ClipWithoutHud = true };
         foreach (var selected in new[] { MenuLayout.ClipRecorderRow, MenuLayout.RotatingMinimapRow })
         {
-            // The list turned by one, so the row is in view while another one is lit too (issue #1463).
-            var picture = Layout.Settings(canvas, selected, settings, first: 1);
+            // Both rows stand on the same page, so the row is in view while the other one is lit too (issue #1463).
+            var picture = Layout.Settings(canvas, selected, settings);
             var row = picture.RowOf(MenuLayout.ClipRecorderRow);
             var texts = picture.Texts.Where(t => row.Encloses(Layout.Bounds(t))).ToArray();
 

@@ -33,11 +33,11 @@ Ist die Maus für ein Fenster im laufenden Spiel freigegeben (Bonuswahl, Ausrüs
 
 Das Titelbild hat „Start“, „Settings“ und „Quit“; das Pausenmenü (Esc) „Resume“, „Settings“, „Back to title“ und „Quit“. „Quit“ fragt nach, „Cancel“ steht oben. Im Bogen des Pausenmenüs zeigen vier Spitzbogenfenster aus rotem Glas das Leben: Jedes steht für ein Viertel des Höchstlebens und ist von unten gefüllt ([TafelParts.cs](../../src/SilverAndAsh.Core/Presentation/TafelParts.cs)).
 
-Das Einstellungsmenü ([SettingsMenu.cs](../../src/SilverAndAsh.Game/Rendering/SettingsMenu.cs)) ist von beiden aus erreichbar. Die Einstellungen stehen in einer Liste in drei Gruppen mit Zwischenüberschrift: **Gameplay** (auch die Anzeige), **Audio**, **Controls** (#1805). Zehn Zeilen (Einstellungen und Überschriften) sind in Sicht, „Back“ steht fest darunter. Die Liste blättert mit dem Mausrad (über der Liste, eine Zeile je Raste) und folgt der Auswahl mit den Pfeiltasten, die die Überschriften überspringen; rechts neben ihr steht die Blätterleiste:
+Das Einstellungsmenü ([SettingsMenu.cs](../../src/SilverAndAsh.Game/Rendering/SettingsMenu.cs)) ist von beiden aus erreichbar. Die Einstellungen stehen auf drei Seiten mit Reitern oben: **Gameplay** (auch die Anzeige), **Audio**, **Controls** (#1805); der Reiter der offenen Seite ist golden. Die Seite wechselt ein Klick auf ihren Reiter oder **Q** (zurück) und **E** (vor), am Ende herum. Beim Wechsel ist die erste Zeile gewählt, beim Öffnen immer Gameplay. Jede Seite ist ganz zu sehen, geblättert wird nichts; „Back“ steht auf jeder Seite unten. **Auf/Ab** wählt eine Zeile und läuft um.
 
 | Eintrag | Bedeutung |
 | --- | --- |
-| **Gameplay** | |
+| **Seite Gameplay** | |
 | Camera shake | Stärke jedes Kamerawackelns und des kurzen Zooms beim Konter, 0 bis 100 %, ab Werk 100 %; bei 0 gibt es beides nicht ([Trefferzustände](trefferzustaende.md)) |
 | Hit-stop | wie lange das Bild beim Nahkampftreffer anhält, 0 bis 100 %, ab Werk 100 %, 0 % = aus ([Trefferzustände](trefferzustaende.md)) |
 | Enemy health bars | On oder Off, ab Werk On; schaltet die Balken über allen Gegnern, der Rahmen des Bosses bleibt ([HUD](hud.md)) |
@@ -47,10 +47,11 @@ Das Einstellungsmenü ([SettingsMenu.cs](../../src/SilverAndAsh.Game/Rendering/S
 | Fast walk out of combat | On oder Off, ab Werk Off; schnelleres Laufen, solange in der Ebene kein Gegner da ist ([Spieler](spieler.md)) |
 | Clip recorder (F9) | Off, On oder No HUD, ab Werk On; mit „No HUD“ fehlt im GIF das HUD. Bildhöhe und Bildrate des GIF stehen als `clipHeight` und `clipFramesPerSecond` in `settings.json` ([SettingsFile.cs](../../src/SilverAndAsh.Core/SettingsFile.cs)) |
 | Display | Fenster oder Vollbild |
-| **Audio** | |
+| **Seite Audio** | |
 | Master volume, Effects volume, Ambience volume | Lautstärke gesamt, Effekte, Umgebung |
-| **Controls** | |
+| **Seite Controls** | |
 | Mouse sensitivity | Mausempfindlichkeit |
+| **Auf jeder Seite** | |
 | Back | zurück |
 
 ## Kein Ton? (ist so)

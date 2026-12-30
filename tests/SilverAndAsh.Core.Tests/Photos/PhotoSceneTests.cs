@@ -32,6 +32,7 @@ public class PhotoSceneTests
     [InlineData("menu-title", PhotoMenu.Title)]
     [InlineData("menu-pause", PhotoMenu.Pause)]
     [InlineData("menu-settings", PhotoMenu.Settings)]
+    [InlineData("menu-settings-audio", PhotoMenu.Settings)]
     [InlineData("menu-quit", PhotoMenu.Quit)]
     [InlineData("menu-travel", PhotoMenu.Travel)]
     [InlineData("menu-travel-sealed", PhotoMenu.Travel)]
@@ -222,7 +223,8 @@ public class PhotoSceneTests
             "earth-room-breach-d", "earth-room-breach-mirrored", // issue #1416
             "lights-torches", "lights-candles", "lights-chests", "lights-wall-lit", "lights-wall-dark", "lights-crowd", // issue #1409
             "candles-3m", "candles-1m", "candles-wall-lit", "candles-wall-dark", "candles-wall-empty", "candles-crowd", // issue #1446
-            "menu-settings-middle", "menu-settings-end", // issue #1030: the list turns
+            "menu-settings-middle", "menu-settings-end", // issue #1030: a row below the first, and the last one
+            "menu-settings-audio", // issue #1805: the settings have pages
         ];
 
         Assert.Equal(wanted.Order(), PhotoScenes.All.Select(scene => scene.Name).Order());

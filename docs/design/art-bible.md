@@ -666,7 +666,7 @@ Vorlage ist die angenommene Probe zu Gorms Halle (#1585). Der Level-Shader zeich
 
 ## Menüs (entschieden, Issue #351)
 
-**Seit dem 25.12.2026 (Issue #1631) gilt für Pausenmenü, Titel, Frage vor dem Beenden, Einstellungen und Reisefenster die gotische Tafel** (Entwurf B aus #1577; Urteil des Menschen zum HUD-Stil: „Wird der neue standard.“). Seit #1632 steht auch die Ausrüstung in der gotischen Tafel (Nietenplatte, Nischen, Schaufenster). C2 gilt darunter nur noch für die Kartenseite und die Reiter beider Seiten, bis deren eigenes Issue sie umstellt; die goldene Auswahl-Lanze haben auch sie. **Neue Fenster und Umbauten folgen [neue-menues.md](neue-menues.md):** Regel, Bausteine und Prüfliste.
+**Seit dem 25.12.2026 (Issue #1631) gilt für Pausenmenü, Titel, Frage vor dem Beenden, Einstellungen und Reisefenster die gotische Tafel** (Entwurf B aus #1577; Urteil des Menschen zum HUD-Stil: „Wird der neue standard.“). Seit #1632 steht auch die Ausrüstung in der gotischen Tafel (Nietenplatte, Nischen, Schaufenster). C2 gilt darunter nur noch für die Kartenseite und die Reiter (beider Seiten und seit #1805 der Einstellungen), bis deren eigenes Issue sie umstellt; die goldene Auswahl-Lanze haben auch sie. **Neue Fenster und Umbauten folgen [neue-menues.md](neue-menues.md):** Regel, Bausteine und Prüfliste.
 
 - **Ein Baustein:** `TafelParts` (`Core`) mit den Teilen aus `tools/menu/menue_tafel.py`. Kein Fenster zeichnet einen eigenen Rahmen.
 - **Form:** ein gerader Körper aus dunklem Grund (80 % deckend) mit Silberfassung, darüber ein Spitzbogen. Schmale Tafeln (240) tragen die hohe Lanzette (Anstieg 160), breite (454, 654) einen flachen Bogen (8, 12), damit er in 480 Zeilen Platz hat.

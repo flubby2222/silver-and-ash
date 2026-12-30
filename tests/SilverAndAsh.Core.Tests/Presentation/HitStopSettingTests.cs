@@ -82,9 +82,10 @@ public sealed class HitStopSettingTests : IDisposable
     [Fact]
     public void Every_slider_of_the_page_takes_a_press_on_its_own_line_and_the_lines_above_and_below_it_end_there()
     {
-        // The two ends of the list: all six sliders (issue #1805: they stand in their groups).
+        // The three pages: all six sliders (issue #1805).
+        var audio = MenuLayout.SettingsLabels.ToList().IndexOf("Master volume");
         var last = MenuLayout.SettingsLabels.ToList().IndexOf("Mouse sensitivity");
-        foreach (var selected in new[] { 0, last })
+        foreach (var selected in new[] { 0, audio, last })
         {
             var picture = Layout().Settings(MenuCanvas.For(854, 480), selected, new GameSettings());
             foreach (var slider in picture.Sliders)

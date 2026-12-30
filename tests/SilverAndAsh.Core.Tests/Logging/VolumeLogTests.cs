@@ -58,12 +58,12 @@ public sealed class VolumeLogTests : IDisposable
     [Fact]
     public void A_drag_on_the_master_slider_writes_one_line_when_it_ends()
     {
-        // The volumes are in view once the list stands at its end; the master's slider is the first there (issue #1805).
+        // The volumes stand on the page "Audio"; the master's slider is the first there (issue #1805).
         const int master = 0;
         var font = PixelFont.Parse(File.ReadAllText(RepositoryFiles.Find("assets/fonts/kapitell.json")));
         var hud = new HudLayout(HudParts.Parse(File.ReadAllText(RepositoryFiles.Find("assets/hud/hud_parts.json"))), font);
-        var last = MenuLayout.SettingsLabels.ToList().IndexOf("Mouse sensitivity");
-        var sliders = MenuLayout.For(font, hud).Settings(MenuCanvas.For(854, 480), last, new GameSettings()).Sliders;
+        var audio = MenuLayout.SettingsLabels.ToList().IndexOf("Master volume");
+        var sliders = MenuLayout.For(font, hud).Settings(MenuCanvas.For(854, 480), audio, new GameSettings()).Sliders;
         Assert.Equal(MenuLayout.SettingsLabels.ToList().IndexOf("Master volume"), sliders[master].Row);
         var drag = new SettingsSliderDrag();
         var volumes = new VolumeLog(_log);

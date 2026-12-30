@@ -4,8 +4,9 @@ using SilverAndAsh.Core.Presentation;
 namespace SilverAndAsh.Core.Tests.Presentation;
 
 /// <summary>
-/// Issue #1805: the settings in the groups Gameplay, Audio and Controls under their headings, health bars and damage
-/// numbers on as delivered, and a switch for the minimap, without which "Rotating minimap" does nothing.
+/// Issue #1805: the settings on the pages Gameplay, Audio and Controls with their tabs (the judgement of 2026-12-30, in
+/// place of headings over one list), health bars and damage numbers on as delivered, and a switch for the minimap,
+/// without which "Rotating minimap" does nothing.
 /// </summary>
 public sealed class SettingsGroupsTests : IDisposable
 {
@@ -28,44 +29,36 @@ public sealed class SettingsGroupsTests : IDisposable
 
     private static int Back => SettingsRows.All.Count - 1;
 
-    private static int Entry(string label) => MenuLayout.SettingsLabels.ToList().IndexOf(label);
-
-    private static MenuPicture Settings(int selected, int first = 0, GameSettings? settings = null) =>
-        Layout.Settings(Canvas, selected, settings ?? new GameSettings(), first);
+    private static MenuPicture Settings(int selected, int? page = null, GameSettings? settings = null) =>
+        Layout.Settings(Canvas, selected, settings ?? new GameSettings(), page);
 
     private static Vector2 Middle(MenuRect rect) => new(rect.CentreX, rect.CentreY);
 
-    // What a frame does when the keys move the selection by `down`.
-    private static (int First, int Selected) Key(int first, int selected, int down)
-    {
-        var next = (selected + down + SettingsRows.All.Count) % SettingsRows.All.Count;
-        return (MenuLayout.SettingsFirstInView(first, next, withHeading: true), next);
-    }
-
     [Fact]
-    public void Every_setting_stands_in_exactly_one_of_the_three_groups()
+    public void Every_setting_stands_on_exactly_one_of_the_three_pages()
     {
-        Assert.Equal(["Gameplay", "Audio", "Controls"], SettingsRows.Groups.Select(group => group.Title));
+        Assert.Equal(["Gameplay", "Audio", "Controls"], SettingsRows.Pages.Select(page => page.Title));
         Assert.Equal(
             ["Camera shake", "Hit-stop", "Enemy health bars", "Damage numbers", "Minimap", "Rotating minimap",
                 "Fast walk out of combat", "Clip recorder (F9)", "Display"],
-            SettingsRows.Groups[0].Rows.Select(row => row.Label));
-        Assert.Equal(["Master volume", "Effects volume", "Ambience volume"], SettingsRows.Groups[1].Rows.Select(row => row.Label));
-        Assert.Equal(["Mouse sensitivity"], SettingsRows.Groups[2].Rows.Select(row => row.Label));
+            SettingsRows.Pages[0].Rows.Select(row => row.Label));
+        Assert.Equal(["Master volume", "Effects volume", "Ambience volume"], SettingsRows.Pages[1].Rows.Select(row => row.Label));
+        Assert.Equal(["Mouse sensitivity"], SettingsRows.Pages[2].Rows.Select(row => row.Label));
 
-        var grouped = SettingsRows.Groups.SelectMany(group => group.Rows).ToList();
-        Assert.Equal(grouped, SettingsRows.All.Take(Back));
-        Assert.Equal(grouped.Count, grouped.Select(row => row.Label).Distinct().Count());
+        var paged = SettingsRows.Pages.SelectMany(page => page.Rows).ToList();
+        Assert.Equal(paged, SettingsRows.All.Take(Back));
+        Assert.Equal(paged.Count, paged.Select(row => row.Label).Distinct().Count());
         Assert.IsType<BackRow>(SettingsRows.All[Back]);
 
-        // Each heading stands right over the first row of its group in the list.
-        foreach (var group in SettingsRows.Groups)
+        // Each page shows its own rows and "Back", and no label of another page.
+        for (var page = 0; page < SettingsRows.Pages.Count; page++)
         {
-            var line = SettingsRows.LineOf(SettingsRows.IndexOf(group.Rows[0]));
-            Assert.Equal(group.Title, SettingsRows.Lines[line - 1].Heading);
+            var texts = Settings(Back, page).Texts.Select(text => text.Text).ToList();
+            foreach (var row in paged)
+            {
+                Assert.Equal(SettingsRows.Pages[page].Rows.Contains(row), texts.Contains(row.Label));
+            }
         }
-
-        Assert.Equal(grouped.Count + SettingsRows.Groups.Count, SettingsRows.Lines.Count);
     }
 
     [Fact]
@@ -146,102 +139,61 @@ public sealed class SettingsGroupsTests : IDisposable
             selected.Texts.Where(text => row.Encloses(Layout.Bounds(text))).Select(text => text.Color));
     }
 
-    [Fact]
-    public void A_heading_stands_in_its_own_line_between_two_rules_and_is_no_row()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void The_tabs_name_the_three_pages_and_the_open_one_is_golden(int open)
     {
-        var picture = Settings(selected: 0);
-        var heading = Assert.Single(picture.Texts, text => text.Text == "Gameplay");
-        var bounds = Layout.Bounds(heading);
-        var panel = Assert.Single(picture.Panels).Rect;
+        var picture = Settings(Back, open);
 
-        Assert.Equal(MenuTextColor.Quiet, heading.Color);
-        Assert.True(bounds.Bottom <= picture.Rows[0].Y, "over the first row of its group");
-        Assert.All(picture.Rows, row => Assert.False(row.Contains(Middle(bounds)), "the pointer never meets a heading"));
-        Assert.Equal(2, picture.Rules.Count);
-        Assert.True(picture.Rules[0].Right < bounds.X && picture.Rules[1].X > bounds.Right, "left and right of the word");
-        Assert.All(picture.Rules, rule => Assert.True(rule.X > panel.X && rule.Right < panel.Right, "inside the panel"));
-
-        // As delivered the whole of the first group is in view, and no other heading.
-        Assert.Equal([.. Enumerable.Range(0, SettingsRows.Groups[0].Rows.Count), Back], picture.RowEntries);
-        Assert.DoesNotContain(picture.Texts, text => text.Text is "Audio" or "Controls");
-    }
-
-    [Fact]
-    public void The_arrows_pass_the_headings_and_bring_each_into_view_from_both_sides()
-    {
-        var (first, selected) = (0, 0);
-        for (var press = 0; press < 2 * SettingsRows.All.Count; press++)
+        Assert.Equal(3, picture.Tabs.Count);
+        Assert.Equal([open == 0, open == 1, open == 2], picture.Tabs.Select(tab => tab.Open));
+        // The narrow tab of the map page, three times side by side: no new art.
+        Assert.All(picture.Tabs, tab => Assert.Equal(0, tab.Index));
+        for (var page = 0; page < 3; page++)
         {
-            (first, selected) = Key(first, selected, +1);
-            AssertInView(first, selected);
-        }
-
-        for (var press = 0; press < 2 * SettingsRows.All.Count; press++)
-        {
-            (first, selected) = Key(first, selected, -1);
-            AssertInView(first, selected);
-
-            // Going up: the first row of a group arrives with its heading.
-            if (selected != Back && SettingsRows.Lines[SettingsRows.LineOf(selected) - 1].Heading is { } title)
-            {
-                Assert.Contains(Settings(selected, first).Texts, text => text.Text == title);
-            }
-        }
-
-        static void AssertInView(int first, int selected)
-        {
-            var picture = Settings(selected, first);
-            Assert.Equal(first, picture.FirstRow);
-            Assert.Contains(selected, picture.RowEntries);
+            var label = Assert.Single(picture.Texts, text => text.Text == SettingsRows.Pages[page].Title);
+            Assert.Equal(page == open ? MenuTextColor.Selected : MenuTextColor.Quiet, label.Color);
+            var tab = picture.Tabs[page];
+            var outline = MenuLayout.TabOutline(tab.Index, tab.Open, tab.Left, tab.Top);
+            Assert.True(outline.Encloses(Layout.Bounds(label)), "the label on its tab");
         }
     }
 
     [Fact]
-    public void The_wheel_reaches_both_ends_and_never_selects_a_heading()
+    public void A_page_has_no_heading_over_its_rows()
     {
-        // The pointer on every one of the ten places of the list, and on the bar. A heading comes under only some of them
-        // ("Audio" under the lower six, "Controls" under the lowest two), so one place alone would not show the rule.
-        var row = Settings(selected: 0).Rows[0];   // the second place; the first one holds "Gameplay"
-        var places = Enumerable.Range(0, MenuLayout.SettingsRowsShown)
-            .Select(slot => Middle(row) + new Vector2(0f, (slot - 1) * MenuLayout.SettingsRowPitch))
-            .ToArray();
-        var bar = Middle(Assert.NotNull(Settings(selected: 0).ScrollBar).Track);
-        var turns = SettingsRows.Lines.Count - MenuLayout.SettingsRowsShown;
-        var headingsUnderThePointer = new HashSet<int>();
-
-        foreach (var (at, slot) in places.Select((place, slot) => (place, slot)).Append((bar, -1)))
+        for (var page = 0; page < SettingsRows.Pages.Count; page++)
         {
-            var (first, selected) = (0, 0);
-            foreach (var (wheel, end) in new[] { (-1f, turns), (+1f, 0) })
-            {
-                for (var notch = 0; notch < turns; notch++)
-                {
-                    (first, selected) = MenuLayout.TurnSettings(Canvas, at, wheel, first, selected);
-                    var picture = Settings(selected, first);
-                    Assert.Equal(first, picture.FirstRow);   // the layout does not turn the list back
-                    Assert.Contains(selected, picture.RowEntries);
-                    if (slot >= 0 && SettingsRows.Lines[first + slot].Heading is not null)
-                    {
-                        headingsUnderThePointer.Add(first + slot);
-                    }
-                }
+            var picture = Settings(Back, page);
 
-                Assert.Equal(end, first);
+            // Apart from the tabs no line names a page, and there is no rule beside one.
+            Assert.All(SettingsRows.Pages, named => Assert.Single(picture.Texts, text => text.Text == named.Title));
+            Assert.Empty(picture.Rules);
+        }
+    }
+
+    [Fact]
+    public void A_click_on_every_tab_opens_its_page_from_every_page()
+    {
+        for (var open = 0; open < SettingsRows.Pages.Count; open++)
+        {
+            for (var tab = 0; tab < SettingsRows.Pages.Count; tab++)
+            {
+                var clicked = MenuLayout.SettingsTabAt(Canvas, Middle(MenuLayout.SettingsTabTarget(Canvas, tab)));
+
+                Assert.Equal(tab, SettingsRows.PageAfter(open, previous: false, next: false, clicked));
             }
         }
-
-        // All three headings did pass under the pointer.
-        Assert.Equal(SettingsRows.Lines.Count(line => line.Heading is not null), headingsUnderThePointer.Count);
     }
 
     /// <summary>The window has no tests of its own, so its wiring is read from the source.</summary>
     [Fact]
-    public void The_window_brings_the_heading_along_for_the_keys_and_draws_the_minimap_only_when_on()
+    public void The_window_draws_the_minimap_only_when_on()
     {
-        var menu = File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/Rendering/SettingsMenu.cs"));
         var painter = File.ReadAllText(RepositoryFiles.Find("src/SilverAndAsh.Game/ScreenPainter.cs"));
 
-        Assert.Contains("MenuLayout.SettingsFirstInView(picture.FirstRow, menu.Selected, byKey)", menu);
         Assert.Matches(@"if \(state\.Settings\.Minimap\)\s*\{[^}]*hud\?\.DrawMinimap\(", painter);
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(painter, "DrawMinimap"));
     }

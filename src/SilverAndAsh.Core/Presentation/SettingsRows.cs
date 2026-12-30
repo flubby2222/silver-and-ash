@@ -66,20 +66,13 @@ public sealed record DisplayRow() : SettingsRow("Display")
 /// <summary>"Back": a centred entry that changes nothing and leaves the page.</summary>
 public sealed record BackRow() : SettingsRow("Back");
 
-/// <summary>A group of the settings page: the heading over it and its rows (issue #1805).</summary>
-public sealed record SettingsGroup(string Title, IReadOnlyList<SettingsRow> Rows);
+/// <summary>A page of the settings: the word on its tab and its rows (issue #1805).</summary>
+public sealed record SettingsPage(string Title, IReadOnlyList<SettingsRow> Rows);
 
 /// <summary>
-/// One line of the list on the settings page, as it stands from top to bottom: the heading of a group
-/// (<see cref="Heading"/>, no entry) or the row <see cref="Entry"/> of <see cref="SettingsRows.All"/>.
-/// </summary>
-public readonly record struct SettingsLine(string? Heading, int Entry);
-
-/// <summary>
-/// The rows of the settings page from top to bottom, in groups (issue #1805): a new setting is one more entry in its
-/// group (and its property in <see cref="GameSettings"/> and <see cref="SettingsFile"/>). "Back" comes last and stands
-/// fixed. More lines above it - headings and rows - than <see cref="MenuLayout.SettingsRowsShown"/> turn the list
-/// (issue #1030).
+/// The rows of the settings, page by page (issue #1805): a new setting is one more entry on its page (and its property in
+/// <see cref="GameSettings"/> and <see cref="SettingsFile"/>). "Back" comes last and stands on every page. A page is in
+/// view as a whole; a test holds that it has room for its rows.
 /// </summary>
 public static class SettingsRows
 {
@@ -125,8 +118,8 @@ public static class SettingsRows
         settings => ClipRecorderValues[(int)settings.ClipChoice],
         (settings, step) => settings.ChangedClipRecorder(step));
 
-    /// <summary>The groups from top to bottom, without "Back".</summary>
-    public static readonly IReadOnlyList<SettingsGroup> Groups =
+    /// <summary>The pages in the order of their tabs, without "Back".</summary>
+    public static readonly IReadOnlyList<SettingsPage> Pages =
     [
         new("Gameplay",
         [
@@ -163,41 +156,34 @@ public static class SettingsRows
         ]),
     ];
 
-    /// <summary>Every row of the page in the order the menu steps through: those of the groups, then "Back".</summary>
-    public static readonly IReadOnlyList<SettingsRow> All = [.. Groups.SelectMany(group => group.Rows), new BackRow()];
+    /// <summary>Every row of the settings, page by page, then "Back".</summary>
+    public static readonly IReadOnlyList<SettingsRow> All = [.. Pages.SelectMany(page => page.Rows), new BackRow()];
 
-    /// <summary>The list above "Back" from top to bottom: the heading of each group, then its rows.</summary>
-    public static readonly IReadOnlyList<SettingsLine> Lines = LinesOf(Groups);
+    // By page: its entries of All from top to bottom, "Back" last.
+    private static readonly int[][] PageEntries =
+        [.. Pages.Select(page => page.Rows.Select(row => IndexOf(row)).Append(All.Count - 1).ToArray())];
 
-    /// <summary>The place in <see cref="Lines"/> of the row <paramref name="entry"/> of <see cref="All"/> ("Back" has none).</summary>
-    public static int LineOf(int entry)
+    /// <summary>The entries of <see cref="All"/> on page <paramref name="page"/> from top to bottom, "Back" last.</summary>
+    public static IReadOnlyList<int> EntriesOf(int page) => PageEntries[page];
+
+    /// <summary>The place of <paramref name="entry"/> among <see cref="EntriesOf"/> of <paramref name="page"/>, or -1.</summary>
+    public static int PlaceOnPage(int page, int entry) => Array.IndexOf(PageEntries[page], entry);
+
+    /// <summary>The page <paramref name="entry"/> of <see cref="All"/> stands on; "Back" stands on every one and gives the first.</summary>
+    public static int PageOf(int entry)
     {
-        for (var i = 0; i < Lines.Count; i++)
-        {
-            if (Lines[i].Heading is null && Lines[i].Entry == entry)
-            {
-                return i;
-            }
-        }
-
-        throw new ArgumentOutOfRangeException(nameof(entry), entry, "This entry stands in no group.");
+        ArgumentOutOfRangeException.ThrowIfNegative(entry);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(entry, All.Count);
+        return Array.FindIndex(PageEntries, entries => entries.Contains(entry));
     }
 
-    private static List<SettingsLine> LinesOf(IReadOnlyList<SettingsGroup> groups)
-    {
-        var lines = new List<SettingsLine>();
-        var entry = 0;
-        foreach (var group in groups)
-        {
-            lines.Add(new SettingsLine(group.Title, -1));
-            foreach (var _ in group.Rows)
-            {
-                lines.Add(new SettingsLine(null, entry++));
-            }
-        }
-
-        return lines;
-    }
+    /// <summary>
+    /// The page open after a frame that had <paramref name="page"/> open: a click on a tab opens that one
+    /// (<paramref name="clicked"/>), otherwise E goes one page to the right (<paramref name="next"/>) and Q one to the left
+    /// (<paramref name="previous"/>), round the ends; both at once stay.
+    /// </summary>
+    public static int PageAfter(int page, bool previous, bool next, int? clicked) =>
+        clicked ?? (page + (next ? 1 : 0) - (previous ? 1 : 0) + Pages.Count) % Pages.Count;
 
     /// <summary>The place of <paramref name="row"/> in <see cref="All"/>, counted from 0.</summary>
     public static int IndexOf(SettingsRow row)

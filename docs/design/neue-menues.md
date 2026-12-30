@@ -35,6 +35,15 @@ Maße stehen im Code; hier steht nur, wo.
 
 Vorbild ist das Reisefenster: `TravelWindow` hält offen/zu (`Toggle`, `Open`, `Close`), `FrameInput.UpdateTravelWindow` öffnet und bedient es (und schließt es unter anderen Fenstern und dem Menü), `FrameInput.HandleEscape` schließt es mit Esc (`MenuView` kennt kein Esc), `FrameInput.Collect` gibt Maus und Tasten frei (`FocusPause.CapturesMouse`, `keysWithFreeMouse`), `ScreenPainter.DrawScreen` zeichnet es, während das Spiel weiterläuft. Vom HUD verschwinden dabei die Hinweise über der Welt und der Level-Name (`WorldHintRules.MayShow`, `LevelNameBanner.MayShow`, dort das neue Fenster mitgeben); den unteren Teil blendet bisher nur das Inventar aus (`HudReadout.IsInventoryOpen`, siehe unten).
 
+## Seiten mit Reitern
+
+Hat ein Fenster mehr Zeilen, als ohne Blättern hineinpassen, und zerfallen sie in Gruppen, kann jede Gruppe eine eigene Seite mit Reiter sein, ohne Zwischenüberschriften. So sind die Einstellungen gebaut (Issue #1805, Antwort des Menschen am 2026-12-30: „vllt. als eigene seiten mit auswahlmöglichkeit oben?“); Vorbild sind `SettingsRows.Pages`, `MenuLayout.Settings` und `SettingsMenu`.
+
+- **Reiter:** `MenuLayout.AddTab` mit den Teilen von Karte und Ausrüstung (`tab_map` 120 breit, `tab_equipment` 190 breit), nebeneinander und mittig unter der Überschrift; der offene golden.
+- **Wechsel:** Linksklick auf den Reiter (`SettingsTabAt`), Q zurück und E vor, am Ende herum (`SettingsRows.PageAfter`); der Hinweis unten nennt die Tasten.
+- **Auswahl:** beim Wechsel die erste Zeile der Seite, beim Öffnen die erste Seite; der Schluss-Eintrag („Back“) steht auf jeder Seite an derselben Stelle.
+- **Größe:** Jede Seite passt ohne Blättern, auch bei 854×480; die Tafel ist auf allen Seiten gleich groß und liegt am selben Platz.
+
 ## Frei
 
 Inhalt, Aufteilung, Größe und Platz der Tafel (in den Breiten oben), Zahl der Einträge und Nischenreihen, welche Bausteine ein Fenster benutzt, Texte und ihre Reihenfolge.
@@ -83,5 +92,5 @@ Das gibt es heute nur im Inventar oder in einem einzelnen Fenster. Es wird herau
 | `InventoryWindow.DrawWindow`, `DrawInWindow`, `InWindow` | Schaufenster mit Inhalt; die Musterseite stellt das Bild in die Mitte, das Inventar 40 unter die Oberkante | `MenuArt`, `MenuLayout` |
 | `InventoryWindow.Shade` | eigener, schwächerer Schleier | `MenuArt` |
 | `MenuLayout.Window` | verlangt eine `EquipmentPage`; die Musterseite baut dafür eine | Rechteck statt Seite |
-| `MenuLayout.Settings` (`AddSliderRow`, `AddSwitchRow`), `Tabs` | Regler, Schalter, Reiter | `MenuLayout.Blocks` |
+| `MenuLayout.Settings` (`AddSliderRow`, `AddSwitchRow`), `AddTab` | Regler, Schalter, Reiter | `MenuLayout.Blocks` |
 | `HudReadout.IsInventoryOpen` | nur das Inventar blendet den unteren Teil des HUD aus; bei der Musterseite bleibt er hinter der Tafel stehen | ein Merkmal „eine Tafel ist offen“ |
