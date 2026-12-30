@@ -116,11 +116,16 @@ public class GhoulLeapSoundTests
 
     private static readonly SoundMix Full = new(0f, 1f);
 
-    // As the game asks it: first the events of a tick, then the sounds of those that began in it.
+    // As the game asks it: first the events of a tick, then the sounds of those that began in it. One ghoul after the other, a tick each:
+    // never do two announce a leap at a player in the same tick (AttackTurns).
     private static List<SoundCue> Announce(GhoulLeapSounds sounds, params int[] ghouls)
     {
         var cues = new List<SoundCue>();
-        Assert.All(ghouls, ghoul => Assert.True(sounds.Begins(new GhoulLeapAnnounced(ghoul), Full)));
+        Assert.All(ghouls, ghoul =>
+        {
+            Assert.True(sounds.Begins(new GhoulLeapAnnounced(ghoul), Full));
+            sounds.Start(SoundPack.Default, files => files[0], cues);
+        });
         sounds.Start(SoundPack.Default, files => files[0], cues);
         return cues;
     }

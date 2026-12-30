@@ -16,6 +16,9 @@ public static class SoundVoices
         // One for each crossbow skeleton that spans (issue #1559): each sound is the clock of its own shot and ends alone.
         [SoundKind.CrossbowSkeletonWindUp] = 4,
 
+        // One for each crypt warden of a level that calls (issue #1567), and one for a call that still rings out or fades.
+        [SoundKind.CryptWardenSummonWindUp] = 3,
+
         // One for each ghoul that announces a leap (issue #1581), likewise.
         [SoundKind.GhoulLeapAnnounced] = 3,
     };

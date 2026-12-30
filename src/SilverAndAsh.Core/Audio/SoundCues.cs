@@ -412,6 +412,12 @@ public enum SoundKind
     CryptWardenDied,
 
     /// <summary>
+    /// A crypt warden calls ghouls (issue #1567, "D1" of the listening test): a choir that begins with the announcement. A call
+    /// that breaks off takes it with it (<see cref="CryptWardenCalling"/>), one that brings the ghouls leaves it to ring out.
+    /// </summary>
+    CryptWardenSummonWindUp,
+
+    /// <summary>
     /// A stronger ghoul gathers itself for a leap (issue #1581, "B Rasseln"): it ends with the take-off, and a leap that breaks off takes it
     /// with it (<see cref="GhoulLeapSounds"/>).
     /// </summary>
@@ -776,6 +782,9 @@ public static class SoundBoard
         Sound<CrossbowSkeletonTurnedToFlee>(table, SoundKind.CrossbowSkeletonFlee);
         Sound<CrossbowSkeletonDied>(table, SoundKind.CrossbowSkeletonDied);
         Sound<CryptWardenDied>(table, SoundKind.CryptWardenDied);
+
+        // Issue #1567: the crypt warden calls ghouls.
+        Sound<CryptWardenSummonWindUp>(table, SoundKind.CryptWardenSummonWindUp);
 
         return table.ToImmutableDictionary();
     }
@@ -1211,11 +1220,10 @@ public sealed class SoundCues
     // The tick each crossbow skeleton was last heard turning to flee (SoundBoard.CrossbowSkeletonFleeGap).
     private readonly Dictionary<int, long> _fledTick = [];
 
-    // The crossbow skeletons that span (issue #1559): each sound stands for its own, and ends with them.
-    private readonly CrossbowSkeletonSpanning _spanning = new();
-
-    // The ghouls that announce a leap (issue #1581), likewise.
-    private readonly GhoulLeapSounds _leaps = new();
+    // The crossbow skeletons that span (issue #1559), the crypt wardens that call (issue #1567) and the ghouls that announce a
+    // leap (issue #1581): each sound stands for its own, and ends with them.
+    private readonly ImmutableArray<AnnouncementSounds> _announcements =
+        [new CrossbowSkeletonSpanning(), new CryptWardenCalling(), new GhoulLeapSounds()];
 
     // Reload sounds by player (issue #800): the cue that plays until the weapon is ready, to stop it when the reload breaks off.
     private readonly Dictionary<int, SoundCue> _reloads = [];
@@ -1279,18 +1287,17 @@ public sealed class SoundCues
     /// <summary>
     /// The charge sounds that play and have not yet reached their end mark (issue #776): the game holds them while the
     /// world stands still (menu, lost focus), so their thump still falls on the full charge. The reveal of a chest and the
-    /// announcement of a light ring (issue #1608) stand with the world in the same way, and so does the spanning of a
-    /// crossbow skeleton (issue #1559) and the announcement of a ghoul's leap (issue #1581).
+    /// announcement of a light ring (issue #1608) stand with the world in the same way, and so do the spanning of a
+    /// crossbow skeleton (issue #1559), the call of a crypt warden (issue #1567) and the rattle of a ghoul (issue #1581).
     /// </summary>
     public IReadOnlyList<string> PlayingChargeFiles =>
         _charges.Values.Where(charge => charge.File is not null).Select(charge => charge.File!)
             .Concat(_reveal is { } reveal ? [reveal.File] : [])
             .Concat(_ringWarning is { } warning ? [warning.File] : [])
-            .Concat(_spanning.Files)
-            .Concat(_leaps.Files).ToList();
+            .Concat(_announcements.SelectMany(sounds => sounds.Files)).ToList();
 
     /// <summary>
-    /// Stops every charge sound, reload sound, chest reveal, ring announcement and spanning of a crossbow skeleton that plays
+    /// Stops every charge sound, reload sound, chest reveal, ring announcement, spanning, call and rattle that plays
     /// (a new run replaces the world it belonged to) and forgets the plans.
     /// </summary>
     public IReadOnlyList<SoundCue> StopCharges()
@@ -1306,8 +1313,10 @@ public sealed class SoundCues
 
         StopRingWarning(cues);
         _ringWarners.Clear();
-        _spanning.EndAll(cues);
-        _leaps.EndAll(cues);
+        foreach (var sounds in _announcements)
+        {
+            sounds.EndAll(cues);
+        }
 
         foreach (var playerId in _charges.Keys.ToList())
         {
@@ -1355,15 +1364,18 @@ public sealed class SoundCues
             // In the order of the tick (issue #1608): a ring that breaks off takes back only what was planned before it, so
             // the announcement it starts anew in the same tick stays.
             EndRingWarning(gameEvent, cues);
-            _spanning.End(gameEvent, cues);
-            _leaps.End(gameEvent, cues);
+            foreach (var sounds in _announcements)
+            {
+                sounds.End(gameEvent, cues);
+            }
+
             if (SoundBoard.KindFor(gameEvent) is not { } kind || SoundBoard.IsReplacedIn(gameEvent, tick, pack))
             {
                 continue;
             }
 
             var mix = mixFor(gameEvent);
-            if (mix.Volume <= 0f || FledTooSoon(gameEvent) || _spanning.Begins(gameEvent, mix) || _leaps.Begins(gameEvent, mix))
+            if (mix.Volume <= 0f || FledTooSoon(gameEvent) || _announcements.Any(sounds => sounds.Begins(gameEvent, mix)))
             {
                 continue;
             }
@@ -1427,8 +1439,11 @@ public sealed class SoundCues
             cues.Add(new SoundCue(kind, files[NextVariant(set, files.Length)], SoundBoard.VolumeOf(kind) * mix.Volume, mix.Pan));
         }
 
-        _spanning.Start(pack, files => files[NextVariant(string.Join('|', files), files.Length)], cues);
-        _leaps.Start(pack, files => files[NextVariant(string.Join('|', files), files.Length)], cues);
+        foreach (var sounds in _announcements)
+        {
+            sounds.Start(pack, files => files[NextVariant(string.Join('|', files), files.Length)], cues);
+        }
+
         AddDueFollowUps(pack, cues, struck);
         AddRevealStops(cues);
         AddChargeCues(tick, pack, mixFor, cues);

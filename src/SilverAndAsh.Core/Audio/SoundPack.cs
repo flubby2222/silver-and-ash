@@ -205,6 +205,9 @@ public sealed class SoundPack
         [SoundKind.CrossbowSkeletonDied] = ["skelett-tod.wav"],
         [SoundKind.CryptWardenDied] = ["waechter-tod.wav"],
 
+        // Issue #1567: the call of the crypt warden, version D1 of the listening test (tools/audio/klaenge_uebernehmen.py).
+        [SoundKind.CryptWardenSummonWindUp] = ["waechter-ruf.wav"],
+
         // Issue #1581: the announcement of the stronger ghoul's leap, variant B of the listening test (tools/audio/ghulsprungklang.py).
         [SoundKind.GhoulLeapAnnounced] = ["ghul-sprung-ansage.wav"],
     }.ToImmutableDictionary());

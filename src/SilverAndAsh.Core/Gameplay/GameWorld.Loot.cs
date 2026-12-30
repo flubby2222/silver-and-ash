@@ -53,7 +53,7 @@ public sealed partial class GameWorld
     /// </summary>
     private void DropFromTheDead()
     {
-        foreach (var ghoul in _ghouls.Where(ghoul => ghoul.IsDead && _dropsRolled.Add(ghoul.Id)))
+        foreach (var ghoul in _ghouls.Where(ghoul => ghoul.IsDead && ghoul.SummonedBy is null && _dropsRolled.Add(ghoul.Id)))
         {
             MaybeDrop(Balance.Drops.GhoulChance, ghoul.Position);
             MaybeDropSilver(Balance.Silver.GhoulChance, Balance.Silver.GhoulMin, Balance.Silver.GhoulMax, ghoul.Position);

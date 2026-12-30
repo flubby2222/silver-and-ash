@@ -309,11 +309,13 @@ public class WardenRecoilTests
     [Theory]
     [InlineData(CryptWardenState.WindingUp)]
     [InlineData(CryptWardenState.WindingUpRing)]
+    [InlineData(CryptWardenState.WindingUpSummon)]
     public void What_he_announces_reads_as_ever(CryptWardenState state)
     {
         foreach (var from in new[] { 0f, 90f, 180f })
         {
-            var play = new WardenRecoilPlay(blows: true);
+            var calls = state == CryptWardenState.WindingUpSummon;
+            var play = new WardenRecoilPlay(blows: !calls, calls: calls);
             play.Until(state);
 
             play.Struck(from, Weapon.Rifle);

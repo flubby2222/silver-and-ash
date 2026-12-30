@@ -81,7 +81,7 @@ Issue #1087, alle Werte vorläufig. Was einen Schlag zum Konter macht, steht in 
 | Ghul-Variante | Ausholen und Sprung; in der Luft gekontert, fällt sie erst und wird dann geschleudert | 0.75 m |
 | Fledermaus | die Ankündigung des Spuckens; Kreischen und Sturzflug laufen weiter und zeigen keinen Blitz (vorläufig) | 4.5 m |
 | Armbrust-Skelett | Spannen und Zielen (`CrossbowSkeletonBrokeOff`) | 0.75 m, mit der voll aufgeladenen Keule 1.5 m |
-| Gruftwächter | Ausholen und Lichtring (`CryptWardenRingBroken`) | 0.75 m, mit der voll aufgeladenen Keule 1.5 m |
+| Gruftwächter | Ausholen, Lichtring (`CryptWardenRingBroken`) und Ruf (`CryptWardenSummonBroken`) | 0.75 m, mit der voll aufgeladenen Keule 1.5 m |
 | Gorm | nichts: Er taumelt nur, sein Angriff läuft weiter, kein Blitz | keiner |
 
 - **Weite:** `balance:counter.knockback` (Stand: 3 m) in `balance:counter.knockbackTime` (Stand: 0.25 s), für alle Nahkampfwaffen gleich, mal Faktor des Gegners. Stößt die Waffe selbst weiter (die voll aufgeladene Keule: 6 m), gilt ihr Wert mit ihrer Dauer; beides addiert sich nicht. Wände halten den Flug auf.

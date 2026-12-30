@@ -151,16 +151,16 @@ public class FightBotTests
     }
 
     // A short real run that is lost: the player is mortal, the run ends by itself, and the same seed gives the same result.
-    // Since issue #1514 the bot gets out of the way of blows and wins nearly every run, so the loss does not hang on a
-    // seed: the player starts with a single point of health (health boons add a few), so a blow which lands ends the run.
-    // It reacts after a quarter of a second: without that delay it is not hit at all since issue #334 (new enemies).
-    // No ghoul leaps in it (issue #1581): a leap changes who strikes when, and this seed is about the shot of a bat that lands.
+    // Since issue #1514 the bot gets out of the way of blows and wins nearly every run. The loss must not hang on the seed:
+    // it reacts after half a second, too late for a ghoul's blow, and has little health, so it is lost in every one of the
+    // seeds 1 to 12. With a quarter of a second no blow landed in some of them, and whenever rooms or enemies changed the
+    // test needed another seed (issue #1567). A single point of health would end the run before chance has any part in it.
     [Fact]
     public void ARun_EndsAndRepeatsExactly()
     {
         var zero = new LevelZero(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")));
-        var frail = Balance with { Player = Balance.Player with { MaxHealth = 1 }, GhoulLeap = Balance.GhoulLeap with { Chance = 0f } };
-        var mode = new FightMode { Balance = frail, Reactions = [0.25f] };
+        var frail = Balance with { Player = Balance.Player with { MaxHealth = 50 } };
+        var mode = new FightMode { Balance = frail, Reactions = [0.5f] };
 
         var first = mode.Fight(zero, 2, WeaponKind.Pistol, new Report());
 
@@ -168,14 +168,15 @@ public class FightBotTests
         Assert.Equal(FightEnd.Died, first.End);
     }
 
-    // The other way a run ends (issue #1514): with full health seed 2 with the pistol is won, the player takes damage on
-    // the way, and it repeats as well. Seed 2 since enemies attack one after the other (issue #1403): shots of the bats
-    // land there, while in seed 6, used before, nothing does any more. No ghoul leaps in it (issue #1581), as above.
+    // The other way a run ends (issue #1514): the run is won, the player takes damage on the way, and it repeats as well.
+    // Neither hangs on the seed: the same slow bot is hit in every one of the seeds 1 to 12, and it has more health than
+    // anything takes from it. Gorm has little, so that the long fight at the end does not make the test long.
     [Fact]
     public void AWonRun_EndsAndRepeatsExactly()
     {
         var zero = new LevelZero(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")));
-        var mode = new FightMode { Balance = Balance with { GhoulLeap = Balance.GhoulLeap with { Chance = 0f } }, Reactions = [0.25f] };
+        var sturdy = Balance with { Player = Balance.Player with { MaxHealth = 1_000_000 }, Gorm = Balance.Gorm with { MaxHealth = 1200 } };
+        var mode = new FightMode { Balance = sturdy, Reactions = [0.5f] };
 
         var first = mode.Fight(zero, 2, WeaponKind.Pistol, new Report());
 
