@@ -1,6 +1,7 @@
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Physics;
 using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Core.World;
 using static SilverAndAsh.Core.Tests.TestKit;
@@ -87,23 +88,40 @@ public class CryptWardenWoundTests
         }
     }
 
-    [Theory]
-    [InlineData(55f)]
-    [InlineData(-55f)]
-    public void When_his_chest_is_turned_farthest_the_armour_still_covers_the_wound_from_the_front(float degrees)
+    [Fact]
+    public void When_his_chest_is_turned_farthest_the_armour_still_covers_the_wound_from_the_front()
     {
-        // Drawing back he turns his back halfway to a player who stands beside his front: the look may meet the wound, the guard says no.
-        foreach (var ticks in Enumerable.Range(0, 12).Select(step => step * 5))
+        // Drawing back he turns his back halfway to a player who stands at the edge of his front: there is a line into the wound, the armour says no.
+        var lines = 0;
+        foreach (var (ticks, degrees) in from step in Enumerable.Range(4, 8) from side in new[] { 59f, -59f } select (5 * step, side))
         {
             foreach (var melee in new[] { false, true })
             {
-                var rig = new Rig(Sturdy, degrees, melee ? 1.6f : 2.5f, ticks);
-                var events = melee ? rig.Strike(WeaponKind.SilverBlade, warden => warden.WoundMiddle) : rig.Shoot(WeaponKind.Pistol, warden => warden.WoundMiddle);
+                var distance = melee ? 1.6f : 2.5f;
+                var look = new Rig(Sturdy, degrees, distance, ticks);
+                var (eye, middle) = (look.World.Player.EyePosition, look.Warden.WoundMiddle);
+                var across = Vector3.Normalize(Vector3.Cross(middle - eye, Vector3.UnitY));
+                foreach (var offset in Enumerable.Range(-8, 17).Select(step => step * 0.025f * across).Where(offset => Zone(look.Warden, eye, middle + offset, melee) == HitZone.Wound))
+                {
+                    lines++;
+                    var rig = new Rig(Sturdy, degrees, distance, ticks);
+                    var events = melee ? rig.Strike(WeaponKind.SilverBlade, warden => warden.WoundMiddle + offset) : rig.Shoot(WeaponKind.Pistol, _ => middle + offset);
 
-                Assert.False(Assert.Single(events.OfType<CryptWardenHit>()).Critical);
-                Assert.Single(events.OfType<HitGuarded>());
+                    Assert.False(Assert.Single(events.OfType<CryptWardenHit>()).Critical);
+                    Assert.Single(events.OfType<HitGuarded>());
+                }
             }
         }
+
+        Assert.True(lines > 0, "No line into the wound from the front: the test proves nothing.");
+    }
+
+    // Where the rules see a hit from here, without the armour.
+    private static HitZone Zone(CryptWarden warden, Vector3 eye, Vector3 at, bool melee)
+    {
+        var way = Vector3.Normalize(at - eye);
+        return melee ? warden.ZoneOfBlow(eye, way)
+            : Raycast.AgainstCylinder(eye, way, warden.Body) is { } body ? warden.ZoneAlong(eye + (body * way), way, 20f) : HitZone.Body;
     }
 
     [Theory]
