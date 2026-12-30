@@ -7,7 +7,7 @@ namespace SilverAndAsh.Core.Tests;
 /// Issue #280: the environment (every PNG in assets/textures, cracked wall, door frames, secret-room wall door) is painted with the colours
 /// of the palette row Stein only, and the frame of the boss gate may add the row Werkstein (art bible, colour rule 6).
 /// Issue #543: the door leaves keep the wood, iron and brass they have today, listed here as the named rows "Tür"; the spiral
-/// stairs use Stein, Werkstein, the brass of their lamp (Messing/Gold) and the dark steps of the row Eisen for their railing (issue #765).
+/// stairs use Stein, the brass of their lamp (Messing/Gold) and the dark steps of the row Eisen for their railing (issue #765), no Werkstein (issue #1813).
 /// Issue #540: the portcullis is painted with the neutral iron K2 (row "Gitter Eisen"), its guide ring with the wall tile.
 /// </summary>
 public class EnvironmentPaletteTests
@@ -38,7 +38,7 @@ public class EnvironmentPaletteTests
     /// <summary>The door leaves (with their head panels): only the colours of the rows "Tür" below.</summary>
     private static readonly string[] DoorLeafModels = ["door_normal", "door_locked", "door_boss", "door_merchant", "door_loot", "door_gate"];
 
-    /// <summary>The spiral stairs: Stein for wall and steps, Werkstein for the edges, Messing/Gold for the lamp, Eisen for the railing.</summary>
+    /// <summary>The spiral stairs: Stein for wall and steps, Messing/Gold for the lamp, Eisen for the railing.</summary>
     private static readonly string[] StairsModels = ["stairs_spiral_hoch_a", "stairs_spiral_hoch_b", "stairs_spiral_hoch_c", "stairs_spiral_hoch_d"];
 
     /// <summary>The portcullis (issue #540): only the neutral iron row "Gitter Eisen" below.</summary>
@@ -277,14 +277,14 @@ public class EnvironmentPaletteTests
 
     [Theory]
     [MemberData(nameof(Stairs))]
-    public void The_spiral_stairs_have_only_Stein_Werkstein_Messing_and_Eisen(string name)
+    public void The_spiral_stairs_have_only_Stein_Messing_and_Eisen(string name)
     {
+        // Rule of 2026-12-30 (issue #1813): no Werkstein on the stairs; StairsColors does not allow it, so any such pixel is a foreign colour.
         var palette = RepositoryFiles.Find(PalettePath);
         var file = RepositoryFiles.Find($"assets/models/{name}.png");
 
         var foreign = ForeignColors(file, StairsColors(palette));
-        Assert.True(foreign.Count == 0, $"{name}.png has {foreign.Count} colours outside Stein, Werkstein, Messing/Gold and Eisen, e.g. {Show(foreign.FirstOrDefault())}.");
-        AssertUsesRow(file, RowColors(palette, "akzent", "Werkstein"), "Werkstein");
+        Assert.True(foreign.Count == 0, $"{name}.png has {foreign.Count} colours outside Stein, Messing/Gold and Eisen, e.g. {Show(foreign.FirstOrDefault())}.");
         AssertUsesRow(file, RowColors(palette, "akzent", "Messing/Gold"), "Messing/Gold");
         AssertUsesRow(file, RowColors(palette, "akzent", "Eisen"), "Eisen");
     }
@@ -304,11 +304,28 @@ public class EnvironmentPaletteTests
         Assert.Equal([blood], ForeignColors(changed, StairsColors(palette)));
     }
 
+    [Fact]
+    public void A_Werkstein_pixel_in_a_spiral_stairs_atlas_makes_the_check_fail()
+    {
+        // Counter-proof for the rule of 2026-12-30 (issue #1813): the stairs have no Werkstein capital any more, so none of its colours may come back.
+        var palette = RepositoryFiles.Find(PalettePath);
+        var (_, _, rgba) = TestPng.Read(RepositoryFiles.Find("assets/models/stairs_spiral_hoch_b.png"));
+        Assert.Empty(ForeignColors(rgba, StairsColors(palette)));
+
+        foreach (var werkstein in RowColors(palette, "akzent", "Werkstein"))
+        {
+            var changed = (byte[])rgba.Clone();
+            (changed[0], changed[1], changed[2]) = werkstein;
+
+            Assert.Equal([werkstein], ForeignColors(changed, StairsColors(palette)));
+        }
+    }
+
     // The railing of the stairs (issue #765) is iron of the main palette's row Eisen, not the portcullis's K2.
+    // Werkstein is not allowed: the stairs run on through the shaft and have no capital (rule of 2026-12-30, issue #1813).
     private static HashSet<(byte R, byte G, byte B)> StairsColors(string palette)
     {
         var allowed = StoneColors(palette);
-        allowed.UnionWith(RowColors(palette, "akzent", "Werkstein"));
         allowed.UnionWith(RowColors(palette, "akzent", "Messing/Gold"));
         allowed.UnionWith(RowColors(palette, "akzent", "Eisen"));
         allowed.Add(UnusedField);
