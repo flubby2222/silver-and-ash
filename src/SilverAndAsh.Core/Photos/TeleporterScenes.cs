@@ -18,6 +18,9 @@ internal static class TeleporterScenes
     // The travel waits until the level's name has gone from the picture.
     private const int TravelTick = 240;
 
+    // So many ticks after the first travel the second one starts, while its pane still passes.
+    private const int Again = 38;
+
     public static MotionScene[] Clips() =>
     [
         new("teleporter-way", "Stepping onto a found teleporter, standing, stepping off, then on and off again before the way is open (issue #1808).",
@@ -41,15 +44,17 @@ internal static class TeleporterScenes
             }, FrameEvery: 1),
         Travel("teleporter-travel", TeleporterSite.Midway, "Travelling from the start hall to the midway hall while walking: the mirror pane (issue #1808)."),
         Travel("teleporter-travel-mirrors", TeleporterSite.BossGate, "Travelling to the boss gate, standing, already looking the way its tall mirror stands: arriving before the mirrors (issue #1808).", walking: false),
+        Travel("teleporter-travel-again", TeleporterSite.BossGate, "Travelling to the boss gate and on to the midway hall while the mirror pane still passes (issue #1808).", walking: false, then: TeleporterSite.Midway),
     ];
 
     private static bool Walking(int tick, int from, int ticks) => tick >= from && tick < from + ticks;
 
-    private static MotionScene Travel(string name, TeleporterSite to, string what, bool walking = true) =>
+    private static MotionScene Travel(string name, TeleporterSite to, string what, bool walking = true, TeleporterSite? then = null) =>
         new(name, what, studio =>
         {
             var world = studio.BeforeTheStartMirror();
             var destination = world.Teleporters.Single(teleporter => teleporter.Plan.Site == to);
+            var next = then is null ? null : world.Teleporters.Single(teleporter => teleporter.Plan.Site == then);
             if (!walking)
             {
                 // The view does not turn on the way: looked here, it is on the tall mirror of the destination.
@@ -63,7 +68,7 @@ internal static class TeleporterScenes
                 {
                     // Walking as the travel happens, so the weapon sways through the passage.
                     Move = walking && Walking(tick, TravelTick - 3, 30) ? Vector2.UnitY : Vector2.Zero,
-                    TeleportTo = tick == TravelTick ? destination.Id : null,
+                    TeleportTo = tick == TravelTick ? destination.Id : tick == TravelTick + Again ? next?.Id : null,
                 },
             };
         }, FrameEvery: 1);

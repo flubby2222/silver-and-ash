@@ -109,15 +109,20 @@ public class TeleporterFlamesTests
     [Fact]
     public void A_flame_half_grown_is_a_smaller_flame_without_sparks()
     {
-        var half = TeleporterFlames.Of(Vector3.Zero, default, TeleporterOpenings.Clear / 2, 0, Eye);
-        var full = Flames(TeleporterState.Active);
+        // The sprite repeats with its frames; a spark has a longer round. So what does not repeat is a spark.
+        const int Loop = FlameLook.FrameCount * FlameLook.TicksPerFrame;
+        static IReadOnlyList<FlameBox> At(int stage, long ticks) => TeleporterFlames.Of(Vector3.Zero, default, stage, ticks, Eye);
+        static float Reach(IEnumerable<FlameBox> boxes) => boxes.Max(box => box.Centre.Y);
 
-        static float Reach(IReadOnlyList<FlameBox> boxes) => boxes.Where(box => box.Height is null).Max(box => box.Centre.Y);
+        const int Half = TeleporterOpenings.WakeTicks / 2;
+        var round = Enumerable.Range(0, FlameLook.TicksPerSparkRound).ToList();
+        var fullSprites = At(TeleporterOpenings.Clear, 0).Intersect(At(TeleporterOpenings.Clear, Loop)).ToList();
 
-        Assert.Empty(TeleporterFlames.Of(Vector3.Zero, default, 0, 0, Eye));
-        Assert.NotEmpty(half);
-        Assert.True(Reach(half) < Reach(full) - 0.1f, $"half {Reach(half)}, full {Reach(full)}");
-        Assert.DoesNotContain(half, box => box.Height is not null);
+        Assert.Empty(At(0, 0));
+        Assert.NotEmpty(At(Half, 0));
+        Assert.True(Reach(At(Half, 0)) < Reach(fullSprites) - 0.1f, $"half {Reach(At(Half, 0))}, full {Reach(fullSprites)}");
+        Assert.All(round, ticks => Assert.Equal(At(Half, ticks), At(Half, ticks + Loop)));
+        Assert.All(round, ticks => Assert.NotEqual(At(TeleporterOpenings.Clear, ticks), At(TeleporterOpenings.Clear, ticks + Loop)));
     }
 
     [Theory]

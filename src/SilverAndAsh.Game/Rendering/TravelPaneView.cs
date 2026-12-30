@@ -7,7 +7,8 @@ namespace SilverAndAsh.Game.Rendering;
 
 /// <summary>
 /// Draws the mirror pane of a travel (issue #1808, <see cref="TravelPane"/>, assets/shaders/travel_pane.fs): keeps the
-/// last picture of the world without the hands, and while the pane passes lays it over the world of the destination.
+/// last pictures of the world without the hands, and while the pane passes lays that of the place left over the world of
+/// the destination (which one that is: <see cref="TravelPictures"/>).
 /// The hands are drawn over it afterwards, so a weapon is never seen twice. Without the shader nothing happens.
 /// </summary>
 internal sealed class TravelPaneView : IDisposable
@@ -18,7 +19,8 @@ internal sealed class TravelPaneView : IDisposable
     private readonly int _second;
     private readonly int _secondRuns;
     private readonly int _glint;
-    private RenderTexture2D _kept;
+    private readonly RenderTexture2D[] _kept = new RenderTexture2D[2];
+    private readonly TravelPictures _pictures = new();
     private int _width;
     private int _height;
 
@@ -51,9 +53,9 @@ internal sealed class TravelPaneView : IDisposable
 
     /// <summary>
     /// Keeps the picture as it is now. Call every frame the world may be travelled from, after the world and before the
-    /// hands are drawn, and not while the pane passes.
+    /// hands and the pane are drawn, with the <see cref="TravelPane.Start"/> of that frame.
     /// </summary>
-    public void Keep(LowResolutionTarget picture)
+    public void Keep(LowResolutionTarget picture, long? travel)
     {
         if (picture.Width != _width || picture.Height != _height)
         {
@@ -61,21 +63,22 @@ internal sealed class TravelPaneView : IDisposable
             Rlgl.DrawRenderBatchActive();
             Release();
             (_width, _height) = (picture.Width, picture.Height);
-            _kept = Raylib.LoadRenderTexture(_width, _height);
+            (_kept[0], _kept[1]) = (Raylib.LoadRenderTexture(_width, _height), Raylib.LoadRenderTexture(_width, _height));
         }
 
-        picture.CopyTo(_kept);
+        picture.CopyTo(_kept[_pictures.Next(travel)]);
     }
 
     /// <summary>
     /// The pane <paramref name="age"/> ticks after the travel, over the small picture being drawn. Call between
-    /// BeginTextureMode of the picture and its end, outside BeginMode3D.
+    /// BeginTextureMode of the picture and its end, outside BeginMode3D. False without a picture of the place left.
     /// </summary>
-    public void Draw(int age, LowResolutionTarget picture)
+    public bool Draw(int age, LowResolutionTarget picture)
     {
-        if (picture.Width != _width || picture.Height != _height)
+        // Without one also right after the window changed its shape: better no passage than a stretched one.
+        if (picture.Width != _width || picture.Height != _height || _pictures.Left is not { } left)
         {
-            return;   // the window changed its shape in this very moment: better no passage than a stretched one
+            return false;
         }
 
         var first = TravelPane.FirstEdge(age, _width);
@@ -86,8 +89,9 @@ internal sealed class TravelPaneView : IDisposable
         Raylib.SetShaderValue(_shader, _secondRuns, second is null ? 0 : 1, ShaderUniformDataType.Int);
         Raylib.SetShaderValue(_shader, _glint, first + (9f * Math.Max(0, age - TravelPane.SweepTicks)), ShaderUniformDataType.Float);
         Raylib.BeginShaderMode(_shader);
-        Raylib.DrawTexture(_kept.Texture, 0, 0, Color.White);   // the shader reads by pixel, not by texture coordinate
+        Raylib.DrawTexture(_kept[left].Texture, 0, 0, Color.White);   // the shader reads by pixel, not by texture coordinate
         Raylib.EndShaderMode();
+        return true;
     }
 
     public void Dispose()
@@ -100,8 +104,10 @@ internal sealed class TravelPaneView : IDisposable
     {
         if (_width > 0)
         {
-            Raylib.UnloadRenderTexture(_kept);
+            Raylib.UnloadRenderTexture(_kept[0]);
+            Raylib.UnloadRenderTexture(_kept[1]);
             (_width, _height) = (0, 0);
+            _pictures.Forget();
         }
     }
 }

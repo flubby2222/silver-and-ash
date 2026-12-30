@@ -308,31 +308,28 @@ internal sealed class WorldPainter : IDisposable
         picture.EndDrawing();
     }
 
-    // The pane of a travel (TravelPaneView), or, as long as a travel is possible, the picture it starts from. True while
-    // the pane passes. Between BeginFigures and EndFigures, which it leaves and takes up again for the 2D pane.
+    // As long as a travel is possible, keeps the picture one starts from, and draws the pane of a travel (TravelPaneView).
+    // True while the pane passes. Between BeginFigures and EndFigures, which it leaves and takes up again for the 2D pane.
     private bool DrawTravelPane(Camera3D camera)
     {
-        if (travelPaneView is null)
+        if (travelPaneView is null || !session.GameWorld.Teleporters.Any(teleporter => teleporter.IsUnlocked))
         {
             return false;
         }
 
+        // Under the pane as well: a second travel leaves from the place reached by the first.
+        travelPaneView.Keep(picture, session.TravelPane.Start);
         if (session.TravelPane.AgeAt(session.GameWorld.Ticks) is not { } age)
         {
-            if (session.GameWorld.Teleporters.Any(teleporter => teleporter.IsUnlocked))
-            {
-                travelPaneView.Keep(picture);
-            }
-
             return false;
         }
 
         levelShader.EndFigures();
         Raylib.EndMode3D();
-        travelPaneView.Draw(age, picture);
+        var drawn = travelPaneView.Draw(age, picture);
         Raylib.BeginMode3D(camera);
         levelShader.BeginFigures();
-        return true;
+        return drawn;
     }
 
     // What stands over the heads of the enemies, over the finished 3D picture.

@@ -25,7 +25,8 @@ public sealed class TravelPane(int playerId)
     // Both edges start and end this far outside the picture, so their bevel is never cut off at rest.
     private const float Margin = 70f;
 
-    private long? _start;
+    /// <summary>The tick of the latest travel of this player; null before the first one.</summary>
+    public long? Start { get; private set; }
 
     /// <summary>Notes a travel of this player at <paramref name="ticks"/> of the world; other events change nothing.</summary>
     public void OnEvent(GameEvent gameEvent, long ticks)
@@ -33,12 +34,12 @@ public sealed class TravelPane(int playerId)
         ArgumentNullException.ThrowIfNull(gameEvent);
         if (gameEvent is PlayerTeleported travel && travel.PlayerId == playerId)
         {
-            _start = ticks;
+            Start = ticks;
         }
     }
 
     /// <summary>Ticks since the travel while the pane passes, else null.</summary>
-    public int? AgeAt(long ticks) => ticks - _start is >= 0 and < Duration and var age ? (int)age : null;
+    public int? AgeAt(long ticks) => ticks - Start is >= 0 and < Duration and var age ? (int)age : null;
 
     /// <summary>Where the first edge crosses the middle line of a picture <paramref name="width"/> pixels wide.</summary>
     public static float FirstEdge(int age, int width) => Sweep((age + 1f) / SweepTicks, width);

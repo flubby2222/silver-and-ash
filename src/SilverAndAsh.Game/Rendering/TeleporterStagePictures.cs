@@ -102,20 +102,27 @@ internal sealed class TeleporterStagePictures : IDisposable
         var pictures = new TeleporterStagePictures(width, height, Pixels(others[0]), Pixels(texture), Pixels(others[1]), texels);
         for (var stage = 1; stage < TeleporterOpenings.Open; stage++)
         {
-            pictures._made[stage] = pictures.Compose(stage);
+            // At Clear the teleporter shows the model of a found one itself.
+            if (stage != TeleporterOpenings.Clear)
+            {
+                pictures._made[stage] = pictures.Compose(stage);
+            }
         }
 
         return pictures;
     }
 
-    /// <summary>The texture of <paramref name="stage"/>, one between 0 and <see cref="TeleporterOpenings.Open"/>.</summary>
+    /// <summary>
+    /// The texture of <paramref name="stage"/>, one between 0 and <see cref="TeleporterOpenings.Open"/> that no model shows
+    /// itself (not <see cref="TeleporterOpenings.Clear"/>).
+    /// </summary>
     public Texture2D For(int stage) => _made[stage];
 
     public void Dispose()
     {
-        for (var stage = 1; stage < TeleporterOpenings.Open; stage++)
+        foreach (var texture in _made.Where(texture => texture.Id != 0))
         {
-            Raylib.UnloadTexture(_made[stage]);
+            Raylib.UnloadTexture(texture);
         }
     }
 
