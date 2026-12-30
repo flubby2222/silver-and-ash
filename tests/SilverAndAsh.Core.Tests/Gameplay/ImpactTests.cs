@@ -718,6 +718,27 @@ public class ImpactTests
         Assert.True(struck.Position.Z - world.Player.Position.Z > 4.3f, "It was not shoved.");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_bat_shoved_above_a_ghoul_is_not_held_back_by_it(bool ghoulBelow)
+    {
+        // The struck bat is shoved over the floor where the ghoul crouches: they are not at the same height.
+        var world = World(Hall(), ghouls: 1, bats: 2);
+        var (flyer, struck, ghoul) = (world.Bats[0], world.Bats[1], world.Ghouls[0]);
+        const float Height = 2f;
+        flyer.PlaceAt(Ahead(world, 1.5f) with { Y = Height });
+        struck.PlaceAt(Ahead(world, 4f) with { Y = Height });
+        Put(world, ghoul, 5f, aside: ghoulBelow ? 0f : 6f);   // else well out of the way
+        world.KnockBack(flyer, world.Player, 2.4f / Balance.Default.Bat.KnockbackFactor, Balance.Default.Club.KnockbackTime);
+
+        var events = Run(world, PlayerInput.None, Flight);
+
+        Assert.Equal([flyer.Id, struck.Id], Impacts(events).Select(impact => impact.TargetId).Order());
+        var shove = Values.Shove * MathF.Min(Balance.Default.Bat.KnockbackFactor, Balance.Default.Weight.KnockbackMax(WeightClasses.Of(struck)));
+        Assert.Equal(4f + shove, struck.Position.Z - world.Player.Position.Z, 0.1f);
+    }
+
     // ---- Gorm --------------------------------------------------------------------------------------------------------
 
     [Fact]
@@ -753,6 +774,127 @@ public class ImpactTests
         Assert.Equal([Values.EnemyDamage], DamageTo(events, ghoul));
         Assert.Empty(DamageTo(events, gorm));
         Assert.DoesNotContain(Impacts(events), impact => impact.TargetId == gorm.Id);
+    }
+
+    // ---- The least path, to the tick ---------------------------------------------------------------------------------
+
+    /// <summary>Just less and just more of a push than the least that counts (<see cref="ImpactBalance.MinPathLeft"/>).</summary>
+    private static float Left(bool hurt) => Values.MinPathLeft + (hurt ? 0.05f : -0.05f);
+
+    /// <summary>Hurls <paramref name="enemy"/> along +Z with the push of the charged club.</summary>
+    private static void HurlAhead(GameWorld world, IEnemy enemy, int playerId = 0)
+    {
+        var thrower = PlayerAt(new Player(LevelParser.Parse("P"), new Random(0)) { Id = playerId }, enemy.Body.Position - Vector3.UnitZ);
+        world.KnockBack(enemy, thrower, Charged, Balance.Default.Club.KnockbackTime);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void In_the_tick_it_reaches_the_wall_the_way_already_done_no_longer_counts(bool hurt)
+    {
+        // The charged club throws 0.4 m a tick: the ghoul arrives with a good part of its last tick already behind it.
+        const int Row = 14;
+        var world = World(Hall(wallRow: Row));
+        var ghoul = world.Ghouls[0];
+        Put(world, ghoul, WallAt(Row) - GhoulRadius - (Charged - Left(hurt)), aside: 3f);
+        HurlAhead(world, ghoul);
+
+        var events = Run(world, PlayerInput.None, Flight);
+
+        Assert.Equal(hurt ? 1 : 0, Impacts(events).Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Flying_into_one_it_counts_what_is_left_at_the_moment_they_meet(bool hurt)
+    {
+        var world = World(Hall(), ghouls: 2);
+        var (flyer, struck) = (world.Ghouls[0], world.Ghouls[1]);
+        Put(world, flyer, 1.5f, aside: 3f);
+        Put(world, struck, 1.5f + (2f * GhoulRadius) + (Charged - Left(hurt)), aside: 3f);
+        HurlAhead(world, flyer);
+
+        var events = Run(world, PlayerInput.None, Flight);
+
+        Assert.Equal(hurt ? 2 : 0, Impacts(events).Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Flying_at_each_other_it_counts_what_both_pushes_have_left(bool hurt)
+    {
+        var world = World(Hall(), ghouls: 2);
+        var (near, far) = (world.Ghouls[0], world.Ghouls[1]);
+        var other = new Player(LevelParser.Parse("P"), new Random(0)) { Id = 1 };
+        Put(world, near, -4f, aside: 3f);
+        Put(world, far, -4f + (2f * GhoulRadius) + ((2f * Charged) - Left(hurt)), aside: 3f);
+        HurlAhead(world, near);
+        world.KnockBack(far, PlayerAt(other, far.Body.Position + Vector3.UnitZ), Charged, Balance.Default.Club.KnockbackTime);
+
+        var events = Run(world, PlayerInput.None, Flight);
+
+        Assert.Equal(hurt ? 2 : 0, Impacts(events).Count);
+    }
+
+    [Fact]
+    public void No_hurled_enemy_is_so_fast_that_two_ways_could_cross_without_their_ends_coming_near()
+    {
+        // What the check of two ways takes for granted (ImpactGeometry): half of the longest step of a tick is less than the
+        // smallest reach, two bats. A faster push would need a case of its own for ways that cross.
+        var balance = Balance.Default;
+        var push = MathF.Max(balance.Club.ChargedKnockback, MathF.Max(balance.Club.Knockback, balance.Counter.Knockback));
+        var factor = MathF.Max(balance.Bat.KnockbackFactor, MathF.Max(balance.Ghoul.KnockbackFactor, balance.CryptWarden.KnockbackFactor));
+        var ticks = Math.Min(
+            SimulationClock.SecondsToTicks(balance.Club.KnockbackTime), SimulationClock.SecondsToTicks(balance.Counter.KnockbackTime));
+
+        Assert.True(push * factor / ticks / 2f < 2f * BodySizes.Bat.Radius);
+    }
+
+    // ---- A column, off its middle ------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(15f)]
+    [InlineData(30f)]
+    [InlineData(45f)]
+    public void A_column_that_stops_a_flight_hurts_however_far_to_the_side_it_is_hit(float degrees)
+    {
+        var level = Hall().WithColumns([Column.AtCell(Middle, Middle + 2)]);
+        var column = level.CellCenter(Middle, Middle + 2);
+        var angle = float.DegreesToRadians(degrees);
+        var along = new Vector3(MathF.Sin(angle), 0f, MathF.Cos(angle));
+        var across = new Vector3(along.Z, 0f, -along.X);
+        var wrong = new List<string>();
+
+        // The share of the two radii by which the flight passes the middle of the column: from 1 on it passes it by.
+        foreach (var (share, hits) in new[]
+        {
+            (0f, true), (0.3f, true), (0.6f, true), (0.7f, true), (0.75f, true), (0.8f, true), (0.85f, true), (0.9f, true),
+            (0.97f, true), (1.05f, false),
+        })
+        {
+            foreach (var side in new[] { -1f, 1f })
+            {
+                var world = World(level);
+                var ghoul = world.Ghouls[0];
+                var start = column - (along * 2f) + (across * (side * share * (Column.Radius + GhoulRadius)));
+                ghoul.PlaceAt(start with { Y = ghoul.Body.Position.Y });
+                var thrower = PlayerAt(new Player(LevelParser.Parse("P"), new Random(0)) { Id = 1 }, ghoul.Body.Position - along);
+                world.KnockBack(ghoul, thrower, Charged, Balance.Default.Club.KnockbackTime);
+
+                var impacts = Impacts(Run(world, PlayerInput.None, Flight)).Count;
+
+                if (impacts != (hits ? 1 : 0))
+                {
+                    wrong.Add($"share {side * share}: {impacts} impacts");
+                }
+            }
+        }
+
+        Assert.Empty(wrong);
     }
 
     // ---- Which stone -------------------------------------------------------------------------------------------------
@@ -1048,6 +1190,35 @@ public class ImpactTests
         Assert.True(ghoul.IsDead);
         Assert.Equal(Balance.Default.Experience.Ghoul, other.Experience);
         Assert.Equal(0, world.Player.Experience);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_death_by_an_impact_leaves_loot_where_it_happens(bool byACollision)
+    {
+        // Sure drops, and a ghoul with no more health than an impact takes: the one at the wall, or the one flown into.
+        var certain = Calm with
+        {
+            Drops = Calm.Drops with { GhoulChance = 1f },
+            Silver = Calm.Silver with { GhoulChance = 1f },
+            Ghoul = Calm.Ghoul with { MaxHealth = byACollision ? Values.EnemyDamage : Values.WallDamage },
+        };
+        var world = World(Hall(wallRow: byACollision ? null : 11), ghouls: byACollision ? 2 : 1, balance: certain);
+        var dies = world.Ghouls[byACollision ? 1 : 0];
+        Put(world, world.Ghouls[0], 1.5f);
+        if (byACollision)
+        {
+            Put(world, dies, 4f);
+        }
+
+        HurlAhead(world, world.Ghouls[0]);
+        var events = Run(world, PlayerInput.None, Flight);
+
+        Assert.True(dies.IsDead);
+        var vial = Assert.Single(events.OfType<PickupDropped>(), drop => FlatDistance(drop.Position, dies.Position) < 0.01f);
+        Assert.Single(events.OfType<SilverDropped>(), drop => FlatDistance(drop.Position, dies.Position) < 0.01f);
+        Assert.True(events.FindIndex(e => e is EnemyImpact) < events.IndexOf(vial), "The loot came before the impact.");
     }
 
     // What the fully charged club takes off a ghoul, as the world deals it.

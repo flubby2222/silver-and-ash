@@ -86,19 +86,12 @@ internal static class ImpactGeometry
     /// <summary>A point on the ground plane.</summary>
     public static Vector2 Flat(Vector3 point) => new(point.X, point.Z);
 
-    // The shortest distance between the segments a-b and c-d: 0 if they cross, else it is at one of the four ends.
-    private static float Distance(Vector2 a, Vector2 b, Vector2 c, Vector2 d)
-    {
-        if (Side(a, b, c) * Side(a, b, d) < 0f && Side(c, d, a) * Side(c, d, b) < 0f)
-        {
-            return 0f;
-        }
-
-        return MathF.Min(MathF.Min(ToSegment(c, a, b), ToSegment(d, a, b)), MathF.Min(ToSegment(a, c, d), ToSegment(b, c, d)));
-    }
-
-    private static float Side(Vector2 from, Vector2 to, Vector2 point) =>
-        ((to.X - from.X) * (point.Y - from.Y)) - ((to.Y - from.Y) * (point.X - from.X));
+    // How near the ways a-b and c-d of one tick come, measured from their four ends. Ways that cross need no case of their
+    // own: then an end of the shorter one lies within half its length of the other one. A hurled enemy flies 0.6 m a tick at
+    // the very most (a bat under the charged club), half of that is 0.3 m, and the reach is at least two bats' radii (0.7 m).
+    // A test holds this against the standard balance.
+    private static float Distance(Vector2 a, Vector2 b, Vector2 c, Vector2 d) =>
+        MathF.Min(MathF.Min(ToSegment(c, a, b), ToSegment(d, a, b)), MathF.Min(ToSegment(a, c, d), ToSegment(b, c, d)));
 
     private static float ToSegment(Vector2 point, Vector2 from, Vector2 to)
     {

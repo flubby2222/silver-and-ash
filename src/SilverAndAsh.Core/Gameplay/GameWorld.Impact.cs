@@ -1,5 +1,6 @@
 using System.Numerics;
 using SilverAndAsh.Core.Physics;
+using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Gameplay;
 
@@ -82,8 +83,7 @@ public sealed partial class GameWorld
     // Metres: a move that lost less than this lost it to rounding.
     private const float Lost = 0.001f;
 
-    // What a move lost is what something took away from it. Stone answers only for the part on the sides on which the enemy
-    // really stands against it: a wall grazed while a prop or an enemy stops the flight is no impact. It counts once a flight,
+    // What a move lost is what something took away from it; what of that stone took, see HeldByStone. It counts once a flight,
     // if so much of the push still pointed into the stone (a graze along a wall does not).
     private bool HitsStone(Flown flight)
     {
@@ -93,9 +93,7 @@ public sealed partial class GameWorld
             return false;
         }
 
-        // Each of the two axes on its own: in a corner both walls hold it.
-        var enemy = flight.Before.Enemy;
-        var held = Against(enemy, missing with { Y = 0f, Z = 0f }) + Against(enemy, missing with { X = 0f, Y = 0f });
+        var held = HeldByStone(flight, missing);
         if (held == Vector3.Zero)
         {
             return false;
@@ -111,6 +109,25 @@ public sealed partial class GameWorld
 
         flight.Before.Hurl.HasHitStone = true;
         return true;
+    }
+
+    // Stone alone - walls, columns, the jambs of a portal - takes the enemy to the very same place: then nothing but stone
+    // held it, and all it lost is stone's. So a column hit off its middle counts as well, where the rest of the tick has already
+    // slid the body a finger off it again. Else a prop or a body had a share, and stone answers only for the sides on which
+    // the enemy really stands against it: a wall grazed while a prop or an enemy stops the flight is no impact.
+    private Vector3 HeldByStone(Flown flight, Vector3 missing)
+    {
+        var (enemy, start) = (flight.Before.Enemy, flight.Before.Body);
+        var stone = Level.WithSolids(Level.Solids.Where(solid => solid is Column or BossPortal));
+        var (alone, _) = CharacterCollision.Move(
+            stone, start.Position, flight.Before.Velocity, start.Radius, SimulationClock.SecondsPerTick, start.Height, enemy.StepHeight);
+        if (ImpactGeometry.Flat(alone - enemy.Body.Position).Length() <= Lost)
+        {
+            return missing;
+        }
+
+        // Each of the two axes on its own: in a corner both walls hold it.
+        return Against(enemy, missing with { Y = 0f, Z = 0f }) + Against(enemy, missing with { X = 0f, Y = 0f });
     }
 
     // The part of the lost move, if there is stone on the side it points to.
@@ -209,15 +226,18 @@ public sealed partial class GameWorld
     private float ClearOfBodies(IEnemy enemy, Vector3 direction, float distance)
     {
         var body = enemy.Body;
+        // With each: how deep the body may reach into it - not at all, or as deep as it does where it starts.
         var others = ObstaclesFor(enemy)
             .Where(other => body.Position.Y < other.Position.Y + other.Height && other.Position.Y < body.Position.Y + body.Height)
+            .Select(other => (Body: other, Deepest: MathF.Min(0f, Nearness(body.Position, other))))
             .ToList();
         var gone = 0f;
-        while (gone < distance)
+        var steps = (int)MathF.Ceiling(distance / PullPath.Step);
+        for (var step = 1; step <= steps; step++)
         {
-            var next = MathF.Min(gone + PullPath.Step, distance);
+            var next = MathF.Min(step * PullPath.Step, distance);
             var there = body.Position + (direction * next);
-            if (others.Any(other => Nearness(there, other) < 0f && Nearness(there, other) < Nearness(body.Position + (direction * gone), other)))
+            if (others.Any(other => Nearness(there, other.Body) < other.Deepest))
             {
                 break;
             }
