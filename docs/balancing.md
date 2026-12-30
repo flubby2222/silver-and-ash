@@ -2146,3 +2146,42 @@ Diese Tabelle ist vor der neuen Verteilung der Gruftwächter (#1518) gemessen un
 Spürbar mehr werden nur die Schlüssel (+0,9 je Level gegenüber einem Level ohne Skelette). Sind das im Spieltest zu viele, ist `keys.crossbowSkeletonChance` die Stellschraube.
 
 Zu prüfen im Spieltest: In einem kleinen Raum steht es oft mit dem Rücken zur Wand und schießt nicht, solange ein Spieler näher als 7 m ist. Das folgt aus der Regel „in dieser Zeit greift es nicht an“; ist es zu harmlos, sind `evadeRange` und `evadeEndRange` die Stellschrauben.
+
+## Sprung des starken Ghuls (#1581, vorläufig)
+
+Der starke Ghul (`variants.ghoul`) springt einen Spieler ab und zu an. Alle Werte stehen unter `ghoulLeap` und sind Startwerte bis zum Spieltest; Tests rechnen mit `Balance.Default`.
+
+| Wert | Standard | Bedeutung |
+|---|---|---|
+| `minDistance`, `maxDistance` | 4, 7 | m zum Spieler, in denen er den Sprung ansagt |
+| `chance` | 0,25 | je halbem Schritt (0,15 s), in dem er springen könnte; 0 = nie |
+| `cooldown` | 8 | s von einer Ansage bis zur nächsten desselben Ghuls |
+| `damage` | 38 | Schaden; `variants.ghoul.damageFactor` kommt nicht dazu (Hieb des starken Ghuls: 30 × 1,25) |
+| `hitRadius` | 1,25 | m um den Punkt, an dem der Spieler beim Absprung stand |
+| `minFlight`, `maxFlight` | 1,5, 5,5 | m Flug bis zum Ziel; liegt der Weg beim Absprung außerhalb, bricht er ab |
+
+Fest zur Bewegung gehören Ansage (42 Ticks) und Flug bis zum Treffer (24 Ticks), denn Haltungen und Klang sind darauf gebaut. Das Konterfenster ist das des Hiebs (`counter`), der Abstand zu anderen Angriffen der aus `attackTurns`.
+
+**Bot, alle Räume nur mit starken Ghulen** (`fight --room all --depth 1 --seeds 1..20`, je 100 Kämpfe; „ohne“ = `ghoulLeap.chance` 0):
+
+| Weg | Reaktion | geschafft ohne → mit | Kampfdauer s ohne → mit | Schaden ohne → mit | Sprünge angesagt / getroffen |
+|---|---|---|---|---|---|
+| Nahkampf | 0 | 97 → 96 % | 29,5 → 29,6 | 7,7 → 9,5 | 32 / 0 |
+| Nahkampf | 0,25 s | 93 → 94 % | 26,3 → 26,4 | 28,2 → 27,8 | 29 / 0 |
+| Fernkampf | 0 | 95 → 97 % | 50,8 → 50,4 | 14,3 → 13,0 | 190 / 0 |
+| Fernkampf | 0,25 s | 91 → 94 % | 50,6 → 50,7 | 27,1 → 24,7 | 163 / 0 |
+| beide | 0 | 100 → 100 % | 24,3 → 24,3 | 4,5 → 4,1 | 40 / 0 |
+| beide | 0,25 s | 95 → 95 % | 23,0 → 22,9 | 31,3 → 29,7 | 39 / 0 |
+
+**Bot, ganze erste Ebene** (`fight --seeds 1..10`, fünf Waffen, je 50 Kämpfe; gegen `main` vor dem Sprung):
+
+| Reaktion | gewonnen vorher → mit | Kampfdauer s | Schaden | Sprünge angesagt / getroffen |
+|---|---|---|---|---|
+| 0 | 50 → 50 | 209,6 → 208,1 | 15,5 → 13,6 | 56 / 0 |
+| 0,25 s | 45 → 44 | 188,6 → 187,1 | 53,5 → 49,3 | 58 / 0 |
+
+Das sind rund ein Sprung je Ebene.
+
+Der Bot weicht jedem Sprung aus, auch mit 0,25 s Reaktion; Kampfdauer und Schaden ändern sich wenig (höchstens 1,5 s und 4,2 Schaden). Kein Treffer davon kommt vom Sprung selbst; die Unterschiede entstehen, weil der Kampf anders verläuft. Das heißt nur: Wer auf die Ansage zur Seite läuft, verliert nichts. Wie oft ein Mensch getroffen wird, zeigt erst der Spieltest. Der Sprung trifft vor allem den, der Abstand hält: Im Fernkampf kommt er vier- bis sechsmal so oft vor wie im Nahkampf.
+
+Stellschrauben: zu selten oder zu oft `chance` und `cooldown`, zu leicht auszuweichen `hitRadius`, zu harmlos `damage`.
