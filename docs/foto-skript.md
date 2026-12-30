@@ -162,8 +162,9 @@ dotnet run --project src/SilverAndAsh.Game -- --bench ghoul-4m --hidden
 | `menu-travel-seed14`, `menu-travel-seed23` | die Zielwahl auf den Ebenen mit Seed 14 und 23: dort lagen Ortsnamen auf der Legende bzw. aufeinander (Issue #1606) |
 | `model-probe-4m`, `model-probe-10m` | ein einzelnes Ziel auf leerem Boden aus 4 m / 10 m – für Modelle unter Spielbedingungen |
 | `stairs-4m`, `stairs-10m` | die Wendeltreppe im Bossraum der Ebene 0 nach Gorms Tod (Issue #300): Gorm stirbt vor dem ersten Tick, die Treppe steigt wie im Spiel auf; das Bild entsteht, sobald sie steht und ihre Lampe leuchtet, aus 4 m bzw. 10 m vom Fuß, mit Blick auf ihre halbe Höhe |
+| `stairs-hole`, `stairs-in-hole` | das Loch im Gewölbe von Gorms Halle von unten (Issue #1813): vor dem Kampf mit Blick in Ring und Schacht, und mit der stehenden Treppe darin |
 | `gorm-loot-4m`, `gorm-loot-8m` | Gorms Beute neben seinem Körper (Issue #833): Gorm stirbt vor dem ersten Tick und liegt nach 1,5 s auf dem Rücken; Ausrüstungsstück, Blutfläschchen und Silber liegen in einer Reihe vor seinen Füßen. Blick aus 4 m von vorn rechts bzw. aus 8 m von vorn links, ohne HUD |
-| `showroom-stairs` | die Wendeltreppe im Raumteil des Musterraums aus 5 m, mit Blick auf zwei Drittel ihrer Höhe: Treppe und Schild „Spiral stairs“ unter der 6-m-Decke, nichts ragt hindurch (Issue #727) |
+| `showroom-stairs` | die Wendeltreppe im Raumteil des Musterraums aus 5 m, mit Blick auf zwei Drittel ihrer Höhe: das Schild „Spiral stairs“ hängt unter der 6-m-Decke (Issue #727); die oberen 2 m der Treppe samt Lampe stecken hier über der geschlossenen Decke, sie gehören in den Schacht von Gorms Halle (Issue #1813) |
 | `showroom-boss-door` | die Bosstür im Abschnitt A des Musterraums aus 4,5 m vor ihrer Mitte, mit Blick auf 2,5 m Höhe: das Portal über zwei Zellen mit seinem Schild (Issue #599) |
 | `course-boss-stairs` | der Bossraum der Prüfstrecke nach dem Sieg (Issue #727): Gorm stirbt vor dem ersten Tick, die Treppe steigt wie im Spiel auf; das Bild entsteht, sobald sie steht, aus 6 m zwischen Portal und Treppe, mit Blick auf zwei Drittel ihrer Höhe bis unter die Decke; das Bild entsteht erst, wenn der Name des Levels verblasst ist (`CourseScenes.BannerTicks`, 215 Ticks, aus `LevelNameBanner.Seconds` in Core berechnet, Issue #736). Das Schild der Station 6 hängt im Vorraum, hinter der Südwand und weiter als 16 m entfernt, und kann hier nicht im Bild sein (Issue #722) |
 | `equipment-rifle` | das Gewehr (Rare) im Musterraum aus 0,8 m: „[F] Take Rifle (Rare)“ in Knochenweiß mit dunklem Schatten (Issues #317, #832) |
@@ -295,6 +296,7 @@ powershell -ExecutionPolicy Bypass -File tools\clip.ps1 tmp\clips\lauf-2\blade-q
 | `door-normal-opening` | eine hölzerne Doppeltür aus 6 m von vorn, geöffnet (F): der ganze Schwung, bis sie offen steht |
 | `door-boss-opening` | dasselbe mit dem Bosstor |
 | `stairs-rising` | die Wendeltreppe im Bossraum nach Gorms Tod aus 6 m: der ganze Aufstieg aus dem Boden, bis sie steht und ihre Lampe leuchtet |
+| `stairs-climbed` | Gorms Ende und der Weg hinaus (Issue #1813): der letzte Schuss, sein Fall, die Treppe steigt durch das Loch im Gewölbe, der Spieler geht hin, sieht an ihr hinauf und steigt mit F hinauf |
 | `gorm-slam` | Gorms Hammerschlag aus der Nähe: der Spieler steht 8 m vor ihm, hinter ihm stehend, Blick auf Gorm; die Welle aus aufbrechendem Stein läuft auf ihn zu und trifft ihn, sobald der rote Riss seine Füße erreicht (#299) |
 | `gorm-slam-far` | derselbe Schlag aus 14 m, außerhalb der Reichweite (12 m): die ganze Welle von vorn, bis sie vor dem Spieler ausläuft, Boden Variante A |
 | `gorm-slam-far-b`, `gorm-slam-far-c` | dasselbe auf Boden Variante B bzw. C (C, das Kopfsteinpflaster, liegt im Spiel nie im Bossraum) |

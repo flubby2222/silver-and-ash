@@ -172,7 +172,7 @@ public static class WallTilePlacement
 
         blocked.UnionWith((generated.Chests ?? []).Select(chest => (chest.X, chest.Z)));
         blocked.UnionWith((generated.Teleporters ?? []).Select(teleporter => (teleporter.X, teleporter.Z)));
-        blocked.UnionWith(generated.Level.Stairs.Select(stairs => Level.ToGrid(stairs.X, stairs.Z)));
+        blocked.UnionWith(generated.Level.Stairs.SelectMany(stairs => Gameplay.Stairs.CellsAt(stairs.Centre)));
         if (generated.Well is { } well)
         {
             blocked.Add((well.X, well.Z));

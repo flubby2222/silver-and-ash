@@ -190,7 +190,7 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
 
     void IEnemy.TakeTurns(AttackTurns turns) => _turns = turns;
 
-    // A push (only a counter's) breaks the attack off, it never holds it up.
+    // A counter breaks the attack off; the shove of an enemy that flies into it (issue #1035) only moves it. Neither holds it up.
     int? IEnemy.TicksToImpact => IsAnnouncingBlow || IsAnnouncingRing ? _stateTicksLeft : null;
 
     bool IEnemy.IsHidden => Emergence.IsHidden;

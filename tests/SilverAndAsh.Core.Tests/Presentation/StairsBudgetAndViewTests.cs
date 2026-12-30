@@ -16,7 +16,7 @@ public class StairsBudgetAndViewTests
     // issue #765), with an atlas of 256 x 512 instead of 64 x 64.
     private const int StairsTriangleBudget = 1300;
 
-    public static TheoryData<TextureVariant> EveryVariant() => new(TextureVariant.A, TextureVariant.B, TextureVariant.C);
+    public static TheoryData<TextureVariant> EveryVariant() => new(TextureVariant.A, TextureVariant.B, TextureVariant.C, TextureVariant.D);
 
     [Theory]
     [MemberData(nameof(EveryVariant))]
@@ -34,7 +34,9 @@ public class StairsBudgetAndViewTests
     [MemberData(nameof(EveryVariant))]
     public void The_cull_sphere_of_the_view_holds_every_corner_of_the_model_and_of_the_box_of_the_stairs(TextureVariant variant)
     {
-        var middle = new Vector3(0f, Stairs.Height / 2f, 0f);
+        // Half the height of the model, not of the room (issue #1813): that is where the view puts the sphere.
+        var middle = StairsLook.Middle(Vector3.Zero, Stairs.Height);
+        Assert.Equal(new Vector3(0f, StairsLook.ModelHeight / 2f, 0f), middle);
 
         // The model: round the middle at half height, as the view tests it against the view cone.
         var farthest = WeaponPoseTests.Triangles(StairsLook.FileName(variant))
@@ -49,8 +51,9 @@ public class StairsBudgetAndViewTests
             Vector3.Distance(new Vector3(step.X, 0f, step.Z), middle));
         Assert.True(placeholder < StairsLook.BoundingRadius, $"The placeholder reaches {placeholder} m, the cull sphere only {StairsLook.BoundingRadius} m.");
 
-        // And the sphere is not wasted on a box far bigger than the stairs: it stays within one metre of the box's corners.
-        var corner3 = Vector3.Distance(new Vector3(Stairs.Radius, Stairs.Height, Stairs.Radius), middle);
+        // And the sphere is not wasted on a box far bigger than the stairs: it stays within one metre of the corners of the
+        // box round the model, which is higher than the box of Stairs (issue #1813).
+        var corner3 = Vector3.Distance(new Vector3(Stairs.Radius, StairsLook.ModelHeight, Stairs.Radius), middle);
         Assert.InRange(StairsLook.BoundingRadius, 0f, corner3 + 1f);
     }
 
@@ -78,6 +81,7 @@ public class StairsBudgetAndViewTests
             nameof(StairsLook.PlaceholderSteps), nameof(StairsLook.PlaceholderStepsPerTurn), nameof(StairsLook.PlaceholderPoleWidth),
             nameof(StairsLook.PlaceholderStepThickness), nameof(StairsLook.PlaceholderStepWidth), nameof(StairsLook.PlaceholderLampWidth),
             nameof(StairsLook.PlaceholderLampThickness), nameof(StairsLook.PlaceholderLampMiddle), nameof(StairsLook.BoundingRadius),
+            nameof(StairsLook.Middle),
         })
         {
             Assert.Contains($"StairsLook.{name}", source, StringComparison.Ordinal);

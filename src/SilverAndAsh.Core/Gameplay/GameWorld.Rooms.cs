@@ -353,7 +353,7 @@ public sealed partial class GameWorld
     // True if the passage through the door runs along Z (a door in a north or south wall).
     private static bool PassesAlongZ(Door door) => door.Side is RoomSide.North or RoomSide.South;
 
-    // A cleared boss room lets the spiral staircase rise in its middle (decision record 0007). A room is cleared only
+    // A cleared boss room lets the spiral staircase rise (decision record 0007). A room is cleared only
     // once, and there is one boss room - so it rises only once. Climbing it (F) wins the run.
     private void RaiseStairsIfBoss(RoomState room)
     {
@@ -362,8 +362,7 @@ public sealed partial class GameWorld
             return;
         }
 
-        var (cellX, cellZ) = Stairs.CellIn(room.Cells);
-        _stairs = StairsAt(Level.CellCenter(cellX, cellZ), Balance.Gorm.StairsRiseTime);
+        _stairs = StairsAt(Stairs.PlaceIn(Level, room.Cells), Balance.Gorm.StairsRiseTime);
         UpdateLevel();
         _events.Add(new StairsRose());
     }

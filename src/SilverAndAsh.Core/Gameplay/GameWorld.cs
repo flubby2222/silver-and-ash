@@ -492,7 +492,7 @@ public sealed partial class GameWorld
             .Select(chest => Level.ToGrid(chest.Position.X, chest.Position.Z))
             .Concat(Well is null ? [] : [(Well.Plan.X, Well.Plan.Z)])
             .Concat(_teleporters.Select(teleporter => (teleporter.Plan.X, teleporter.Plan.Z)))
-            .Concat(_stairs is null ? [] : [Level.ToGrid(_stairs.Position.X, _stairs.Position.Z)])
+            .Concat(_stairs is null ? [] : Stairs.CellsAt(new Vector2(_stairs.Position.X, _stairs.Position.Z)))
             .Where(cell => !open.Contains(cell))
             .ToList();
         if (_enemyPaths is null)
@@ -695,6 +695,7 @@ public sealed partial class GameWorld
         UseTheWorld(Player, input);
         StrikeAndShoot(Player);
         LandCounters();
+        var hurls = WatchHurls();
         _turns.Begin(Ticks);
         TickDummies();
         FittedWays.BeginTick();
@@ -703,6 +704,7 @@ public sealed partial class GameWorld
         TickBats();
         TickCryptWardens();
         TickCrossbowSkeletons();
+        StrikeImpacts(hurls);
         PullTheHurled();
         MoveMissiles();
         DropLoot();

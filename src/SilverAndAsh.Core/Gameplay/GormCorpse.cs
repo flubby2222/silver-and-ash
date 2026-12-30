@@ -275,8 +275,7 @@ public static class GormCorpse
         IReadOnlyList<StairsBody> stairs = level.Stairs;
         if (stairs.Count == 0 && bossCells is not null)
         {
-            var (x, z) = Stairs.CellIn(bossCells);
-            var middle = level.CellCenter(x, z);
+            var middle = Stairs.PlaceIn(level, bossCells);
             stairs = [new StairsBody(middle.X, middle.Z)];
         }
 

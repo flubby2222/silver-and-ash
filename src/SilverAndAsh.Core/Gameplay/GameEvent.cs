@@ -114,6 +114,23 @@ public sealed record EnemyCountered(int TargetId, int PlayerId, WeaponKind Weapo
 /// </summary>
 public sealed record CounterLanded(int TargetId, int PlayerId, WeaponKind Weapon, Vector3 Point, Vector3 Direction) : GameEvent;
 
+/// <summary>What a hurled enemy hit (issue #1035).</summary>
+public enum ImpactKind
+{
+    /// <summary>A wall, a column, the jamb of a boss portal.</summary>
+    Stone,
+
+    /// <summary>Another enemy - told for both of them.</summary>
+    Enemy,
+}
+
+/// <summary>
+/// Enemy <paramref name="TargetId"/> takes the damage of an impact (issue #1035): player <paramref name="PlayerId"/> has
+/// hurled it, or what flew into it. Comes right before its hit (<see cref="GhoulHit"/> and the like), which names the amount;
+/// <see cref="GameEvent.Place"/> is where the enemy is then.
+/// </summary>
+public sealed record EnemyImpact(int TargetId, int PlayerId, ImpactKind Against) : GameEvent;
+
 /// <summary>
 /// Player <paramref name="PlayerId"/> fired the ranged weapon <paramref name="Weapon"/> (the pistol unless said
 /// otherwise) from <paramref name="Origin"/> (the eyes) in <paramref name="Direction"/> - with consecrated ammunition if

@@ -28,6 +28,11 @@ public static class ShotMarks
     {
         ArgumentNullException.ThrowIfNull(impact);
         ArgumentNullException.ThrowIfNull(world);
+        if (IsInOpenCeiling(impact, world.Level))
+        {
+            return null;
+        }
+
         if (WallTileMarks.InHole(impact, world, out var inHole))
         {
             return inHole;
@@ -36,4 +41,10 @@ public static class ShotMarks
         var place = DoorMarks.Place(impact, world.Doors, world.DrawnDoor);
         return place is not null && place.Point == impact.Point ? WallTileMarks.BeforeHit(impact, world) ?? place : place;
     }
+
+    // Over the place of the staircase Core's ceiling is as flat as everywhere, but the picture has a hole there (issue #1813):
+    // a mark or a knife would hang in the air.
+    private static bool IsInOpenCeiling(BulletImpact impact, Level? level) =>
+        impact.Normal.Y < -0.9f && level?.StairsPlace is { } stairs
+        && Stairs.CellsAt(stairs).Contains(Level.ToGrid(impact.Point.X, impact.Point.Z));
 }
