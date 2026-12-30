@@ -2,7 +2,7 @@
 
 Was mit einem Gegner (oder dem Spieler) passiert, wenn ein Schlag trifft, abgesehen vom Schaden: betäubt, zurückgeschleudert, herangezogen, ins Taumeln gebracht. Der Entwurf dazu steht in [docs/design/trefferzustaende.md](../design/trefferzustaende.md); diese Seite beschreibt, wie es **heute im Spiel** ist, und trennt davon streng, was nur **geplant** ist.
 
-Stand der Prüfung: 2026-12-14, `main` bei `fe75387f`; Hit-Stop und Kamerawackeln 2026-12-24; Taumeln und Konter 2026-12-26, Bild des Taumelns 2026-12-29. Schreibweise: Werte stehen mit ihrem Schlüssel in [assets/balance.json](../../assets/balance.json) (`balance:…`), nicht mit Zahl; die Zahl ändert sich beim Balancing. Wo eine Zahl steht, ist sie der Stand vom genannten Tag.
+Stand der Prüfung: 2026-12-14, `main` bei `fe75387f`; Hit-Stop und Kamerawackeln 2026-12-24; Taumeln und Konter 2026-12-26, Bild des Taumelns und Aufprall 2026-12-29. Schreibweise: Werte stehen mit ihrem Schlüssel in [assets/balance.json](../../assets/balance.json) (`balance:…`), nicht mit Zahl; die Zahl ändert sich beim Balancing. Wo eine Zahl steht, ist sie der Stand vom genannten Tag.
 
 ## Überblick
 
@@ -14,7 +14,7 @@ Stand der Prüfung: 2026-12-14, `main` bei `fe75387f`; Hit-Stop und Kamerawackel
 | Heranziehen | ja | Peitsche | Ghul, Fledermaus, Ghul-Variante, Armbrust-Skelett; nicht Gorm, nicht Gruftwächter (gleiche Klasse `Knockback`) |
 | Spieler wird herangezogen | ja | Gorms Haken | Spieler |
 | Konter | ja (Blitz in den Augen, Einschlag und Zoom beim Treffer; noch ohne eigenen Ton) | aufgeladener Nahkampfschlag im kurzen Fenster vor dem Angriff | alle Gegner außer Gorm |
-| Wandschaden beim Schleudern | **nein, geplant** | Aufprall | zurückgeschleuderte Gegner (Plan) |
+| Aufprall (Wand, Säule, anderer Gegner) | ja | Zurückschleudern durch Keule oder Konter | geschleuderte Gegner und wer im Weg steht |
 
 ## Heute im Spiel
 
@@ -97,6 +97,18 @@ Issue #1087, alle Werte vorläufig. Was einen Schlag zum Konter macht, steht in 
 - Ohne Zurückschleudern (`Knockback => null`): Gorm ([Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs)).
 - Die Spielwelt ruft es aus `StrikeWithMelee` heraus auf (`KnockBack` in [GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs)).
 
+### Aufprall: Wand, Säule und andere Gegner
+
+Issue #1035, alle Werte vorläufig. Regel in [GameWorld.Impact.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Impact.cs), Geometrie und Flug in [Hurl.cs](../../src/SilverAndAsh.Core/Gameplay/Hurl.cs).
+
+- **Auslöser:** nur ein Schub durch einen Schlag (`KnockBack`): die Keule und jeder Konter. Nicht der Zug der Peitsche, nicht der Stoß, den ein angestoßener Gegner bekommt, und nicht das Zucken bei einem Treffer. Ein neuer Schub, ein Zug oder das Halten beim Konter beendet den Flug.
+- **Stein:** Hält eine Wand, eine geschlossene Tür, eine Säule oder der Pfosten eines Boss-Portals den Flug auf, gibt es `balance:impact.wallDamage` (Stand: 10), einmal je Flug. Props, Truhen, Brunnen, Spiegel und die unsichtbare Wand eines Schatzraums zählen nicht. Der Stein muss den Flug selbst aufhalten: Hält ein Prop oder ein Gegner ihn auf und die Wand wird dabei nur gestreift, zählt sie nicht.
+- **Anderer Gegner:** Fliegt der Gegner in einen anderen, bekommen beide `balance:impact.enemyDamage` (Stand: 10), je Paar einmal je Flug und jeder höchstens einmal je Tick. Nur auf gleicher Höhe: Eine Fledermaus fliegt über einen Ghul hinweg. Der Angestoßene wird `balance:impact.shove` (Stand: 1 m) weit in `balance:impact.shoveTime` (Stand: 0.15 s) weggeschoben, mal seinem Faktor, Schwere höchstens den Anteil `balance:weight.heavyKnockbackMax`; auch Gruftwächter und Armbrust-Skelett. Er bleibt an Wänden und Körpern stehen. Wer selbst fliegt, gezogen oder für einen Konter gehalten wird, wird nicht geschoben. **Keine Kettenreaktion:** Der Stoß richtet selbst keinen Schaden an. **Zwei vom selben Schlag Getroffene** nehmen untereinander nie Zusammenstoß-Schaden, auch wenn die Wand den vorderen aufhält und der hintere in ihn prallt, oder wenn einer von beiden gar nicht geschleudert wird (etwa der Gruftwächter vor der Keule); wer stillsteht, wird trotzdem verschoben.
+- **Mindestrest:** Schaden gibt es nur, wenn vom Schub noch `balance:impact.minPathLeft` (Stand: 0.5 m) in Richtung des Hindernisses übrig waren. Ein Streifen an der Wand entlang und das letzte Stück eines Flugs tun nichts. Wer an der Wand lehnt und hart getroffen wird, hat den ganzen Weg übrig und nimmt Schaden; ein Schub unter dem Mindestweg tut ihm nichts.
+- **Fester Schaden:** kein kritischer Treffer, kein Boon, keine Markierung, keine Deckung des Gruftwächters, kein Treffer für die Combo, kein Taumeln, kein Waffeneffekt. Ein Tod zählt wie bei passivem Schaden für den Spieler, der geschleudert hat: Erfahrung und Beute, mit dem Bonus seiner Combo, nie als Multikill.
+- **Gorm** fliegt nicht; was in ihn fliegt, verletzt ihn, verschiebt ihn aber nicht. Solange er brüllt, nimmt er nichts.
+- **Ereignis:** `EnemyImpact` (Gegner, Spieler, Stein oder Gegner, Ort), direkt vor dem Treffer-Ereignis des Gegners mit dem Schaden. Es gibt kein eigenes Bild und keinen eigenen Ton; die Schadenszahl erscheint wie bei jedem Treffer, wenn sie eingeschaltet ist.
+
 ### Heranziehen (Peitsche)
 
 Die Peitsche zieht Gegner (ohne den Faktor je Gegner: die schwere Variante wird voll herangezogen, `PullIn` nutzt `Knockback.Start`, nicht `Blow`) bis `balance:whip.pullTo` vor den Schwinger (Stand: 1.5 m; wer näher steht, bleibt), in `balance:whip.knockbackTime` (Stand: 0.3 s). Dieselbe Klasse `Knockback` trägt die Bewegung; der Weg wird in `PullIn` und `PullPath` berechnet ([GameWorld.Combat.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Combat.cs)), der Gruftwächter bleibt stehen (`OnlyCountersMoveIt` in [IEnemy.cs](../../src/SilverAndAsh.Core/Gameplay/IEnemy.cs)); das Ereignis heißt `MeleePulled` (Klang: [SoundCues.cs](../../src/SilverAndAsh.Core/Audio/SoundCues.cs)).
@@ -146,10 +158,9 @@ Gorm, der starke Ghul und das Armbrust-Skelett (#334) beben bei jedem Waffentref
 
 ## Geplant, nicht im Spiel
 
-Quelle: Ergebnis-Kommentar des Grillings "Cluster A (Trefferzustände)", 2026-12-14, an [Issue #1086](https://github.com/flubby2222/silver-and-ash/issues/1086). Alles vorläufig bis zum Spieltest; alle Zeiten und Strecken sollen in `balance.json` stehen und später verstellbar sein. Es ist **nichts davon im Code nachweisbar** (kein Wandschaden in `src/`). Das Taumeln (#1086) und der Konter (#1087, ersetzt die Parade aus #1085) aus demselben Plan sind im Spiel, siehe oben.
+Quelle: Ergebnis-Kommentar des Grillings "Cluster A (Trefferzustände)", 2026-12-14, an [Issue #1086](https://github.com/flubby2222/silver-and-ash/issues/1086). Alles vorläufig bis zum Spieltest; alle Zeiten und Strecken sollen in `balance.json` stehen und später verstellbar sein. Das Taumeln (#1086), der Konter (#1087, ersetzt die Parade aus #1085) und der Aufprall (#1035) aus demselben Plan sind im Spiel, siehe oben.
 
 - **Gegnerklassen laut Plan**: leicht (Ghul, Fledermaus): Taumeln, Stun, Zurückschleudern, Konter. Schwer (Gruftwächter, großer Ghul, Armbrust-Skelett): Taumeln, Stun, Konter, verkürztes Zurückschleudern. Boss (Gorm): Taumeln; der Stun verlangsamt ihn nur (seit #1594 im Spiel).
-- **Wandschaden und Mitreißen** (Issue #1035): fester kleiner Schaden beim Aufprall auf Wand oder Säule; trifft der Gegner einen anderen, nehmen beide Schaden, ohne Kettenreaktion.
 - **Stun bleibt** als Statuseffekt mit dem zufälligen Waffeneffekt; seit Issue #1594 dauert er 1,5 s und verlangsamt Gorm nur, statt ihn anzuhalten.
 - **Nicht aus der Combo:** Abwechselnde Treffer lösen kein Taumeln aus. Die Chance erhöht der Boon „Impact“ (siehe Taumeln, Issue #1595).
 - **Reihenfolge laut Plan**: #1086, #1087, #1089 (Bild für das Taumeln), #1035, #1088 (Werte prüfen), danach ein Video.

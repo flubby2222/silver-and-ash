@@ -7,6 +7,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Aufprall beim Zurückschleudern (#1035, vorläufig):** Wen die Keule oder ein Konter gegen Wand, Säule oder Tür schleudert, der nimmt 10 Schaden. Fliegt er in einen anderen Gegner, nehmen beide 10 Schaden, und der andere wird weggestoßen.
 - **Armbrust-Skelett und Tod des Gruftwächters sind zu hören, das Skelett zeigt Treffer (#1559, #1686):** Das Skelett klingt beim Spannen, Schießen, bei Treffern, Schritten, auf der Flucht und im Tod; bricht es das Spannen ab, verstummt auch die Ansage. Ein Treffer wirft es je nach Richtung zurück, außer während es anlegt und spannt. Der Gruftwächter hat einen eigenen Todesklang.
 - **Neuer Boon „Impact“ (#1595, vorläufig):** Jede Wahl beim Levelaufstieg erhöht die Chance, dass ein Nahkampftreffer den Gegner taumeln lässt, um 3 Prozentpunkte.
 - **Kerzenflammen und Kerzenlicht (#1446):** Die Kerzenständer in den Räumen brennen: drei kleine, züngelnde Flammen werfen warmes Licht auf Boden und Wände im Umkreis von 3,2 m. Wände halten es auf.

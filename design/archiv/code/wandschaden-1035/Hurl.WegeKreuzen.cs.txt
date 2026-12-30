@@ -1,0 +1,14 @@
+    // The shortest distance between the segments a-b and c-d: 0 if they cross, else it is at one of the four ends.
+    private static float Distance(Vector2 a, Vector2 b, Vector2 c, Vector2 d)
+    {
+        if (Side(a, b, c) * Side(a, b, d) < 0f && Side(c, d, a) * Side(c, d, b) < 0f)
+        {
+            return 0f;
+        }
+
+        return MathF.Min(MathF.Min(ToSegment(c, a, b), ToSegment(d, a, b)), MathF.Min(ToSegment(a, c, d), ToSegment(b, c, d)));
+    }
+
+    private static float Side(Vector2 from, Vector2 to, Vector2 point) =>
+        ((to.X - from.X) * (point.Y - from.Y)) - ((to.Y - from.Y) * (point.X - from.X));
+

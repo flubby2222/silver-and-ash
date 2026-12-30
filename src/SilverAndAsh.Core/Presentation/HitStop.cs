@@ -237,6 +237,13 @@ public sealed class HitStop(int playerId, HitStopSettings settings)
         return shown;
     }
 
+    /// <summary>
+    /// Where target <paramref name="targetId"/> was drawn last, as long as the hit-stop holds it or eases it back to where
+    /// it really stands; null else, and for a figure that is not drawn through <see cref="Shown"/>.
+    /// </summary>
+    public Vector3? HeldAt(int targetId) =>
+        _held.ContainsKey(targetId) && _lastShown.TryGetValue(targetId, out var last) ? last.Position : null;
+
     // The run-up first (the clock runs as ever), then the hold takes what is left of the frame; returns the time that counts.
     private static float Consume(ref float lead, ref float hold, float frameSeconds)
     {
