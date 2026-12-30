@@ -17,7 +17,7 @@ public class StairsLookTests
     private static readonly IReadOnlyList<RoomTemplate> Rooms = RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms"));
 
     private static readonly Lazy<GeneratedLevel[]> ManyLevels = new(() => Enumerable.Range(0, 150)
-        .Select(seed => LevelGenerator.Generate(Rooms, seed, Balance.Default.Layout))
+        .Select(seed => RoomFittingsPlacement.Place(LevelGenerator.Generate(Rooms, seed, Balance.Default.Layout)))
         .ToArray());
 
     // The same levels from boss rooms that bring no look of their own: those roll one (SurfaceVariants).
@@ -27,12 +27,13 @@ public class StairsLookTests
         return [.. Enumerable.Range(0, 150).Select(seed => LevelGenerator.Generate(plain, seed, Balance.Default.Layout))];
     });
 
-    public static TheoryData<TextureVariant> EveryVariant() => new(TextureVariant.A, TextureVariant.B, TextureVariant.C);
+    public static TheoryData<TextureVariant> EveryVariant() => new(TextureVariant.A, TextureVariant.B, TextureVariant.C, TextureVariant.D);
 
     [Theory]
-    [InlineData(TextureVariant.A, "stairs_spiral_a.glb")]
-    [InlineData(TextureVariant.B, "stairs_spiral_b.glb")]
-    [InlineData(TextureVariant.C, "stairs_spiral_c.glb")]
+    [InlineData(TextureVariant.A, "stairs_spiral_hoch_a.glb")]
+    [InlineData(TextureVariant.B, "stairs_spiral_hoch_b.glb")]
+    [InlineData(TextureVariant.C, "stairs_spiral_hoch_c.glb")]
+    [InlineData(TextureVariant.D, "stairs_spiral_hoch_d.glb")]
     public void Every_wall_variant_has_its_own_file(TextureVariant variant, string file)
     {
         Assert.Equal(file, StairsLook.FileName(variant));
@@ -69,12 +70,13 @@ public class StairsLookTests
             Assert.InRange(part.PositionMax.Z, 0f, Stairs.Radius);
         }
 
-        // The stone stands on the floor; the lamp lies on top of it and ends at the top of the box.
+        // The stone stands on the floor; the lamp lies on top of it and ends at the top of the model, which goes on above
+        // the box into the hole of the ceiling (issue #1813).
         var stone = parts[StairsLook.Stone];
         var glow = parts[StairsLook.Glow];
         Assert.Equal(0f, stone.PositionMin.Y, Tolerance);
         Assert.Equal(stone.PositionMax.Y, glow.PositionMin.Y, Tolerance);
-        Assert.Equal(Stairs.Height, glow.PositionMax.Y, Tolerance);
+        Assert.Equal(StairsLook.ModelHeight, glow.PositionMax.Y, Tolerance);
     }
 
     [Fact]
@@ -85,8 +87,7 @@ public class StairsLookTests
         foreach (var generated in ManyLevels.Value)
         {
             var boss = Assert.Single(generated.Rooms, room => room.Kind == RoomKind.Boss);
-            var (x, z) = Stairs.CellIn(boss.FloorCells);
-            var middle = generated.Level.CellCenter(x, z);
+            var middle = Stairs.PlaceIn(generated.Level, boss.FloorCells);
 
             foreach (var corner in new[] { new Vector3(-1f, 0f, -1f), new Vector3(1f, 0f, -1f), new Vector3(-1f, 0f, 1f), new Vector3(1f, 0f, 1f), Vector3.Zero })
             {
@@ -98,19 +99,23 @@ public class StairsLookTests
 
     [Theory]
     [MemberData(nameof(EveryVariant))]
-    public void Every_model_of_the_stairs_reaches_the_ceiling_of_the_boss_room_and_no_further(TextureVariant variant)
+    public void Every_model_of_the_stairs_goes_up_through_the_ceiling_of_the_boss_room_and_ends_in_the_shaft_above(TextureVariant variant)
     {
-        // Issue #727: compares the file itself with the room it stands in - not two names of the same number.
-        var path = RepositoryFiles.Find($"assets/models/{StairsLook.FileName(variant)}");
-        var top = GlbScene.Read(File.ReadAllBytes(path)).Max(part => part.PositionMax.Y);
+        // Issues #727, #1813: compares the files themselves with the room they stand in - not two names of the same number.
+        // The lamp ends out of the room, and well below the end of the ring of masonry whose shaft it stands in.
+        var top = Top(StairsLook.FileName(variant));
+        var shaft = Top("gewoelbe_loch_ring.glb");
 
         foreach (var generated in ManyLevels.Value)
         {
             var boss = Assert.Single(generated.Rooms, room => room.Kind == RoomKind.Boss);
-            var (x, z) = Stairs.CellIn(boss.FloorCells);
-            var ceiling = generated.Level.CellAt(generated.Level.CellCenter(x, z)).CeilingHeight;
-            Assert.Equal(ceiling, top, 0.001f);
+            var ceiling = generated.Level.CellAt(Stairs.PlaceIn(generated.Level, boss.FloorCells)).CeilingHeight;
+            var ring = Assert.Single(generated.Fittings.Models, model => model.Model == "gewoelbe_loch_ring");
+            Assert.InRange(top, ceiling + 1.9f, ring.Position.Y + shaft - 1f);
         }
+
+        static float Top(string file) =>
+            GlbScene.Read(File.ReadAllBytes(RepositoryFiles.Find($"assets/models/{file}"))).Max(part => part.PositionMax.Y);
     }
 
     [Fact]
@@ -139,8 +144,7 @@ public class StairsLookTests
         {
             var surfaces = SurfaceVariants.For(generated);
             var boss = Assert.Single(generated.Rooms, room => room.Kind == RoomKind.Boss);
-            var (x, z) = Stairs.CellIn(boss.FloorCells);
-            var position = generated.Level.CellCenter(x, z);
+            var position = Stairs.PlaceIn(generated.Level, boss.FloorCells);
 
             var variant = StairsLook.Variant(surfaces, position);
 
@@ -203,9 +207,10 @@ public class StairsLookTests
     [Fact]
     public void Rising_it_comes_up_out_of_the_floor_fast_at_first_and_slowly_at_the_end()
     {
-        Assert.Equal(Stairs.Height, StairsLook.Sink(0f), Tolerance);
+        // By the height of the model (issue #1813): by the 6 m of the room its top would lie on the floor before it rises.
+        Assert.Equal(StairsLook.ModelHeight, StairsLook.Sink(0f), Tolerance);
         Assert.Equal(0f, StairsLook.Sink(1f), Tolerance);
-        Assert.Equal(Stairs.Height / 4f, StairsLook.Sink(0.5f), Tolerance);
+        Assert.Equal(StairsLook.ModelHeight / 4f, StairsLook.Sink(0.5f), Tolerance);
 
         var before = float.MaxValue;
         for (var step = 0; step <= 20; step++)
@@ -216,7 +221,7 @@ public class StairsLookTests
         }
 
         // The first half of the time brings it three quarters of the way up.
-        Assert.True(Stairs.Height - StairsLook.Sink(0.5f) > 0.7f * Stairs.Height);
+        Assert.True(StairsLook.ModelHeight - StairsLook.Sink(0.5f) > 0.7f * StairsLook.ModelHeight);
     }
 
     [Fact]

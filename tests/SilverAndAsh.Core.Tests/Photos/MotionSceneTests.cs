@@ -105,6 +105,7 @@ public class MotionSceneTests
             "rifle-reload", "blunderbuss-reload", // issue #926
             "gorm-death", "gorm-death-front", "gorm-death-hammer", // issue #1530
             "gorm-slam", "gorm-slam-far", "gorm-slam-far-b", "gorm-slam-far-c", "stairs-rising", "column-breaking",
+            "stairs-climbed", // issue #1813
             "knives-ricochet", // issue #822
             "crossbow-skeleton-fight",
             "loot-shimmer-near", "loot-shimmer-far", "loot-shimmer-melee-turn", "loot-shimmer-pistol-crossbow-turn", "loot-shimmer-all-weapons-turn", "chest-reveal-common-clip", "chest-reveal-vampiric-clip", "chest-first-find-clip", "chest-first-find-weapon-clip",

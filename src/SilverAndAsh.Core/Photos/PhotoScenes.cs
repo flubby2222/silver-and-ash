@@ -658,6 +658,7 @@ public static class PhotoScenes
                 Ticks = 600,
                 StopWhen = world => world.Stairs is { CanInteract: true },
             }),
+        .. StairsScenes.Photos(),
         .. BossLootScenes.All(),
     ];
 

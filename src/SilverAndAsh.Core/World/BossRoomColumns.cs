@@ -11,7 +11,7 @@ namespace SilverAndAsh.Core.World;
 /// <see cref="ColumnsBalance.BossRoomRowSpacing"/> apart along, each moved onto the nearest corner of four cells, so no
 /// figure that starts in a cell's middle starts inside one. The way itself (door, Gorm, staircase) lies between the
 /// two files and stays free whichever way the room is turned. A grid point where <see cref="ColumnPlacement"/> forbids a
-/// column, or too near Gorm's place or the cell the staircase rises in after his death, stays empty. Nothing is
+/// column, or too near Gorm's place or the cells the staircase rises in after his death, stays empty. Nothing is
 /// rolled: the same room always gets the same columns. Other kinds of room get none here - their pieces are issue
 /// #284's rules.
 /// </summary>
@@ -72,14 +72,17 @@ public static class BossRoomColumns
 
     /// <summary>
     /// The cells of <paramref name="room"/> no column may come near (closer than <see cref="ColumnPlacement.RequiredGap"/>):
-    /// Gorm's place (as <see cref="EnemyPlacement"/> puts him) and the cell the staircase rises in
-    /// (<see cref="Stairs.CellIn"/>).
+    /// Gorm's place (as <see cref="EnemyPlacement"/> puts him) and the cells the staircase rises in
+    /// (<see cref="Stairs.PlaceIn"/>).
     /// </summary>
     public static IReadOnlyList<(int X, int Z)> KeptClear(PlacedRoom room)
     {
         ArgumentNullException.ThrowIfNull(room);
         var gorm = room.BossSlots is { Count: > 0 } slots ? slots[0] : PlacementMath.MiddleCell(room.FloorCells);
-        return [gorm, Stairs.CellIn(room.FloorCells)];
+        // The fittings are put into the level only after the columns, so the room is asked for the place, not the level.
+        return room.Fittings?.Moved(FittingMove.By(room.X, room.Z)).Stairs is { } place
+            ? [gorm, .. Stairs.CellsAt(place)]
+            : [gorm, Stairs.CellIn(room.FloorCells)];
     }
 
     // Whether the way from the door to Gorm's place runs east-west: the room's middle lies further from his cell in x than

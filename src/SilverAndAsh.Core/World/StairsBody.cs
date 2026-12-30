@@ -21,7 +21,7 @@ public readonly record struct StairsBody(float X, float Z) : ILevelSolid
 
     private GroundCircle Circle => new(Centre, Radius);
 
-    /// <summary>None: the cell it stands on is a wall for the ways of the enemies (<c>GameWorld.EnemyPaths</c>).</summary>
+    /// <summary>None: the cells it stands on are walls for the ways of the enemies (<c>GameWorld.EnemyPaths</c>).</summary>
     GroundCircle? ILevelSolid.WayRound => null;
 
     /// <summary>True if <paramref name="point"/> lies inside its circle (any height).</summary>

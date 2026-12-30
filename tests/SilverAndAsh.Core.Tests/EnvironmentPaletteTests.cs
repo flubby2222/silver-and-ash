@@ -39,7 +39,7 @@ public class EnvironmentPaletteTests
     private static readonly string[] DoorLeafModels = ["door_normal", "door_locked", "door_boss", "door_merchant", "door_loot", "door_gate"];
 
     /// <summary>The spiral stairs: Stein for wall and steps, Werkstein for the edges, Messing/Gold for the lamp, Eisen for the railing.</summary>
-    private static readonly string[] StairsModels = ["stairs_spiral_a", "stairs_spiral_b", "stairs_spiral_c", "stairs_spiral_d"];
+    private static readonly string[] StairsModels = ["stairs_spiral_hoch_a", "stairs_spiral_hoch_b", "stairs_spiral_hoch_c", "stairs_spiral_hoch_d"];
 
     /// <summary>The portcullis (issue #540): only the neutral iron row "Gitter Eisen" below.</summary>
     private static readonly string[] GrateModels = ["portcullis"];
@@ -294,7 +294,7 @@ public class EnvironmentPaletteTests
     {
         // Counter-proof: one pixel painted with a colour of the main palette that the stairs do not use (Blutrot).
         var palette = RepositoryFiles.Find(PalettePath);
-        var (_, _, rgba) = TestPng.Read(RepositoryFiles.Find("assets/models/stairs_spiral_b.png"));
+        var (_, _, rgba) = TestPng.Read(RepositoryFiles.Find("assets/models/stairs_spiral_hoch_b.png"));
         Assert.Empty(ForeignColors(rgba, StairsColors(palette)));
 
         var blood = RowColors(palette, "akzent", "Blutrot").First();

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
 
 namespace SilverAndAsh.Core.World;
 
@@ -19,6 +20,7 @@ public static class RoomFittingsParser
     {
         ["look"] = ReadLook,
         ["gate"] = ReadGate,
+        ["stairs"] = ReadStairs,
         ["group"] = BeginGroup,
         ["end"] = EndGroup,
         ["body"] = ReadBody,
@@ -145,6 +147,31 @@ public static class RoomFittingsParser
         }
 
         reading.Gate = new FittedGate(first, last);
+    }
+
+    // Where the staircase rises after the boss (issue #1813). At a corner of four cells, because the ceiling is left open
+    // over whole cells and the hole is wider than one.
+    private static void ReadStairs(Reading reading, Words words)
+    {
+        var place = words.Pair();
+        reading.CheckInside(words, new Vector3(place.X, 0f, place.Y));
+        if (reading.Template.Kind != RoomKind.Boss)
+        {
+            throw words.Problem("Only a boss room has a staircase.");
+        }
+
+        var cells = Stairs.CellsAt(place);
+        if (cells.Count != 4 || place / Level.CellSize != Vector2.Round(place / Level.CellSize) || cells.Any(reading.IsWall))
+        {
+            throw words.Problem("The staircase rises at a corner of four open cells.");
+        }
+
+        if (reading.Stairs is not null)
+        {
+            throw words.Problem("Second 'stairs' line; name it only once.");
+        }
+
+        reading.Stairs = place;
     }
 
     private static void BeginGroup(Reading reading, Words words)
@@ -340,6 +367,8 @@ public static class RoomFittingsParser
 
         public FittedGate? Gate { get; set; }
 
+        public Vector2? Stairs { get; set; }
+
         // The group being read, or null between groups: a piece there is a group of its own.
         public List<Fitting>? Group { get; set; }
 
@@ -374,6 +403,7 @@ public static class RoomFittingsParser
                 Looks = Looks,
                 Groups = [.. Groups.Select(group => group with { Pieces = [.. group.Pieces.Select(WithBody)] })],
                 Gate = Gate,
+                Stairs = Stairs,
                 Plan = RoomPlan.Of(template.Width, template.Depth),
             };
         }

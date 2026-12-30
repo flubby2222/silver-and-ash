@@ -38,6 +38,9 @@ Koordinate in die Kopie der Kachel im Atlas weiter. So hat die Treppe keine T-St
 Dreiecken. Die Treppe steht auf einer Zellmitte (ungerade Meter) und
 wird nicht gedreht, also laufen Fugen und Platten im Raster weiter. Aendert sich eine Kachel, passt die Treppe nicht mehr; ein
 Test vergleicht stairs_sources.sha256 mit assets/textures/textures.sha256 und schlaegt fehl, bis dieses Skript neu gelaufen ist.
+
+Im Spiel steht seit Issue #1813 die 8 m hohe Fassung stairs_spiral_hoch_<v>, die tools/models/gorms_halle/loch_bauen.py mit diesem
+Skript baut; stairs_spiral_<v> liegt unter design/archiv/modelle/wendeltreppe-vor-1813/.
 """
 import hashlib
 import json

@@ -4,17 +4,15 @@ Erzeugt nach assets/models/ (Bild jeweils in der Datei):
   gewoelbe_loch_ring.glb         Keilsteinring mit Schacht bis 9,6 m und vier Kragsteinen, auf denen die Grate aufliegen
   gewoelbe_loch_1.glb .. _4.glb  die vier Gewoelbeviertel um den Schlussstein (16; 12), achteckig ausgeschnitten; den Schnitt
                                  verdeckt der Ring
-  stairs_spiral_hoch_a.glb .. _d die Wendeltreppe bis in den Schacht (8 m statt 6 m), Lampe oben auf 7,75 bis 8 m. Eigene
-                                 Dateinamen, weil Core und Tests die bisherige Treppe auf Stairs.Height = 6 m festnageln; die
-                                 Code-Sitzung zu #1813 stellt um und legt stairs_spiral_<v> ins Archiv.
+  stairs_spiral_hoch_a.glb .. _d die Wendeltreppe bis in den Schacht (8 m statt 6 m), Lampe oben auf 7,75 bis 8 m. Loest
+                                 stairs_spiral_<v> ab (design/archiv/modelle/wendeltreppe-vor-1813/).
 
 Lage in Metern der Vorlage great-hall.txt: Ring bei (16; 0; 12); die Viertel stehen mit ihrem Ursprung bei
 (8; 4,25; 8), (8; 4,25; 16), (24; 4,25; 16) und (24; 4,25; 8), alle ungedreht.
 
 Aufruf (aus dem Repository-Wurzelverzeichnis), danach python tools/models/checksums.py:
-    python tools/blender-start.py tools/models/gorms_halle/loch_bauen.py
-Mit "-- --png" kommen die Atlanten der hohen Treppe auch als .png nach assets/models/; erst wenn die Namen in
-EnvironmentPaletteTests.StairsModels stehen (dort muss jede .png des Ordners in einer Gruppe sein).
+    python tools/blender-start.py --temp tmp/t tools/models/gorms_halle/loch_bauen.py
+Mit "-- --png" kommen die Atlanten der hohen Treppe auch als .png nach assets/models/ (EnvironmentPaletteTests prueft sie).
 """
 import json
 import math
