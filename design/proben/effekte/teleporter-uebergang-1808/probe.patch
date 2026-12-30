@@ -1,0 +1,536 @@
+diff --git a/src/SilverAndAsh.Core/Photos/MotionScenes.cs b/src/SilverAndAsh.Core/Photos/MotionScenes.cs
+index 1f2fae0c8..fdc1b3186 100644
+--- a/src/SilverAndAsh.Core/Photos/MotionScenes.cs
++++ b/src/SilverAndAsh.Core/Photos/MotionScenes.cs
+@@ -1,4 +1,4 @@
+-using System.Numerics;
++﻿using System.Numerics;
+ using SilverAndAsh.Core.Gameplay;
+ using SilverAndAsh.Core.Input;
+ using SilverAndAsh.Core.Presentation;
+@@ -46,6 +46,25 @@ public static class MotionScenes
+                 Ticks = Rest + 50,
+                 Input = tick => PlayerInput.None with { Melee = tick == Rest },
+             }),
++        new("probe-teleport", "PROBE (issue #1808): walk to the start mirrors and travel to another teleporter.",
++            studio =>
++            {
++                static float Number(string name, float fallback) =>
++                    float.TryParse(Environment.GetEnvironmentVariable(name), System.Globalization.CultureInfo.InvariantCulture, out var value) ? value : fallback;
++                var site = Environment.GetEnvironmentVariable("SILVERANDASH_PASSAGE_TO") == "boss" ? TeleporterSite.BossGate : TeleporterSite.Midway;
++                var (world, to) = studio.ProbeTeleport(site, Number("SILVERANDASH_PASSAGE_BACK", 3.8f), Number("SILVERANDASH_PASSAGE_TURN", 0f));
++                var travel = (int)Number("SILVERANDASH_PASSAGE_AT", 240f);
++                var walk = (int)Number("SILVERANDASH_PASSAGE_WALK", 16f);
++                return new PhotoSetup(world)
++                {
++                    Ticks = travel + 90,
++                    Input = tick => PlayerInput.None with
++                    {
++                        Move = tick >= travel - 12 - walk && tick < travel - 12 ? Vector2.UnitY : Vector2.Zero,
++                        TravelFromMapTo = tick == travel ? to : null,
++                    },
++                };
++            }, FrameEvery: 1),
+         new("pistol-shot", "One pistol shot: the kick, hammer and muzzle flash, and the pistol settling again.",
+             studio => new PhotoSetup(studio.Arena('D', 10))
+             {
+diff --git a/src/SilverAndAsh.Core/Photos/PhotoStudio.cs b/src/SilverAndAsh.Core/Photos/PhotoStudio.cs
+index 7a182c1d0..8d56c46ff 100644
+--- a/src/SilverAndAsh.Core/Photos/PhotoStudio.cs
++++ b/src/SilverAndAsh.Core/Photos/PhotoStudio.cs
+@@ -767,6 +767,19 @@ public sealed class PhotoStudio
+         return world;
+     }
+ 
++    /// <summary>PROBE (issue #1808): a few steps in front of the start mirrors, looking at the tall one.</summary>
++    public (GameWorld World, int To) ProbeTeleport(TeleporterSite to, float metres, float turnDegrees)
++    {
++        var world = AtStartTeleporter(sealBossGate: false);
++        var from = world.Teleporters.First(teleporter => teleporter.Plan.Site == TeleporterSite.Start);
++        var target = world.Teleporters.First(teleporter => teleporter.Plan.Site == to);
++        Console.WriteLine($"PASSAGE start at {from.Position} facing {from.Facing}; to {to} at {target.Position} facing {target.Facing}");
++        world.Player.PlaceAt(from.Position + (from.Facing * metres));
++        var turned = Vector3.Transform(-from.Facing, Quaternion.CreateFromAxisAngle(Vector3.UnitY, turnDegrees * MathF.PI / 180f));
++        Face(world.Player, world.Player.Position + (turned * 3f) + new Vector3(0f, TeleporterLook.LookHeight, 0f));
++        return (world, target.Id);
++    }
++
+     /// <summary>
+     /// As <see cref="AtStartTeleporter"/> with nothing sealed, on the level of <paramref name="seed"/>: seeds whose
+     /// teleporters stand so that their names once covered each other or the legend (issue #1606).
+diff --git a/src/SilverAndAsh.Game/Rendering/LowResolutionTarget.cs b/src/SilverAndAsh.Game/Rendering/LowResolutionTarget.cs
+index 37a831dd0..52a5aaeed 100644
+--- a/src/SilverAndAsh.Game/Rendering/LowResolutionTarget.cs
++++ b/src/SilverAndAsh.Game/Rendering/LowResolutionTarget.cs
+@@ -39,6 +39,9 @@ internal sealed class LowResolutionTarget : IDisposable
+         Create(width, height);
+     }
+ 
++    /// <summary>PROBE (issue #1808): the small picture as a texture.</summary>
++    public Texture2D Texture => _texture.Texture;
++
+     /// <summary>Everything drawn after this lands in the small picture instead of on the screen.</summary>
+     public void BeginDrawing() => Raylib.BeginTextureMode(_texture);
+ 
+diff --git a/src/SilverAndAsh.Game/Rendering/TeleportPassageProbe.cs b/src/SilverAndAsh.Game/Rendering/TeleportPassageProbe.cs
+new file mode 100644
+index 000000000..fef892510
+--- /dev/null
++++ b/src/SilverAndAsh.Game/Rendering/TeleportPassageProbe.cs
+@@ -0,0 +1,388 @@
++using System.Numerics;
++using Raylib_cs;
++using SilverAndAsh.Core.Gameplay;
++
++namespace SilverAndAsh.Game.Rendering;
++
++/// <summary>
++/// PROBE ONLY (issue #1808), never merged: two looks for the passage through a teleporter, picked by the environment
++/// variable SILVERANDASH_PASSAGE ("a", "b"; anything else: as the game is today). Composed on the CPU into the small
++/// picture, so it has the same hard pixels as the world. A real build would do the same in a shader.
++/// </summary>
++internal sealed class TeleportPassageProbe
++{
++    /// <summary>Both halves together, in ticks: 0.75 s.</summary>
++    public const int Duration = 45;
++
++    private const float Core = 0.3f;   // A: the share of the glass that already shows the destination
++    private const float Start = 170f;  // A: half height of the glass in picture pixels at the first frame, about the real mirror's
++    private const int Angles = 4096;
++
++    private readonly string _variant = Environment.GetEnvironmentVariable("SILVERANDASH_PASSAGE") ?? "";
++    private readonly bool _log = Environment.GetEnvironmentVariable("SILVERANDASH_PASSAGE_LOG") == "1";
++
++    // The front outline of the glass of the in-use mirror, from teleporter_in_use.glb, half height 1, y up.
++    private static readonly Vector2[] Glass =
++    [
++        new(-0.149f, -1f), new(0.149f, -1f), new(0.242f, 0.42f), new(0.177f, 0.76f), new(0.056f, 1f),
++        new(-0.056f, 1f), new(-0.177f, 0.76f), new(-0.242f, 0.42f),
++    ];
++
++    // The stone frame round it.
++    private static readonly Vector2[] Frame =
++    [
++        new(-0.245f, -1.09f), new(0.245f, -1.09f), new(0.345f, 0.44f), new(0.265f, 0.84f), new(0.095f, 1.11f),
++        new(-0.095f, 1.11f), new(-0.265f, 0.84f), new(-0.345f, 0.44f),
++    ];
++
++    private static readonly float[] GlassRay = Rays(Glass);
++    private static readonly float[] FrameRay = Rays(Frame);
++
++    // Main palette (assets/palette/hauptpalette.json).
++    private static readonly Color[] Iron =
++    [
++        new(20, 18, 28, 255), new(38, 36, 56, 255), new(55, 57, 84, 255), new(73, 83, 112, 255),
++        new(92, 112, 140, 255), new(126, 144, 165, 255), new(163, 175, 187, 255), new(198, 205, 210, 255),
++    ];
++
++    private static readonly Color[] Stone =
++    [
++        new(16, 11, 20, 255), new(38, 34, 40, 255), new(45, 40, 47, 255), new(52, 46, 54, 255), new(61, 52, 56, 255),
++        new(71, 61, 66, 255), new(79, 67, 73, 255), new(86, 74, 80, 255), new(95, 81, 88, 255), new(105, 91, 97, 255),
++        new(113, 97, 104, 255), new(123, 105, 113, 255), new(132, 113, 121, 255), new(140, 120, 129, 255), new(151, 127, 137, 255),
++    ];
++
++    private static readonly int[] Bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
++
++    private bool _pending;
++    private bool _active;
++    private long _start;
++    private int _width;
++    private int _height;
++    private Color[] _old = [];
++    private Color[] _silver = [];
++    private Color[] _out = [];
++    private Texture2D _texture;
++
++    /// <summary>A keeps the hands and weapons in front of the mirror; B turns the whole picture into its reflection.</summary>
++    public bool UnderTheHands => _active && _variant == "a";
++
++    public bool OverEverything => _active && _variant == "b";
++
++    public void OnEvent(GameEvent gameEvent, int playerId, long ticks)
++    {
++        if (_variant is "a" or "b" && gameEvent is PlayerTeleported travel && travel.PlayerId == playerId)
++        {
++            _pending = true;
++            _start = ticks;
++        }
++    }
++
++    /// <summary>Before the world is drawn: the small picture still holds the last view of the place left.</summary>
++    public void Capture(LowResolutionTarget picture)
++    {
++        if (!_pending)
++        {
++            return;
++        }
++
++        _pending = false;
++        _active = true;
++        Fit(picture.Width, picture.Height);
++        var image = Raylib.LoadImageFromTexture(picture.Texture);
++        var bytes = ImagePixels.Rgba(image);
++        Raylib.UnloadImage(image);
++        for (var y = 0; y < _height; y++)
++        {
++            var row = (_height - 1 - y) * _width * 4;   // render textures are stored upside down
++            for (var x = 0; x < _width; x++)
++            {
++                var i = row + (x * 4);
++                _old[(y * _width) + x] = new Color(bytes[i], bytes[i + 1], bytes[i + 2], (byte)255);
++            }
++        }
++
++        if (_variant == "b")
++        {
++            for (var y = 0; y < _height; y++)
++            {
++                for (var x = 0; x < _width; x++)
++                {
++                    _silver[(y * _width) + x] = Silver(_old[(y * _width) + (_width - 1 - x)], x, y);
++                }
++            }
++        }
++    }
++
++    /// <summary>Over the finished picture of the new place, inside it.</summary>
++    public void Draw(long ticks)
++    {
++        if (!_active)
++        {
++            return;
++        }
++
++        var age = (int)(ticks - _start);
++        if (age >= Duration)
++        {
++            _active = false;
++            return;
++        }
++
++        var watch = System.Diagnostics.Stopwatch.StartNew();
++        if (_variant == "a")
++        {
++            ThroughTheMirror(age);
++        }
++        else
++        {
++            ThePane(age);
++        }
++
++        if (_log)
++        {
++            var covered = _out.Count(pixel => pixel.A != 0);
++            Console.WriteLine($"PASSAGE {_variant} age={age} covered={100.0 * covered / _out.Length:F1} ms={watch.Elapsed.TotalMilliseconds:F1}");
++        }
++
++        Raylib.UpdateTexture(_texture, _out);
++        Raylib.DrawTexture(_texture, 0, 0, Color.White);
++    }
++
++    // A: the mirror comes towards the player and he walks through it. The innermost arch already shows the destination
++    // (in true pixels, like a window), the old place pushes in around the frame and is gone once the frame passes.
++    private void ThroughTheMirror(int age)
++    {
++        var t = (age + 1f) / Duration;
++        var cx = _width / 2f;
++        var cy = _height / 2f;
++
++        // Far enough at the end that the innermost arch holds every corner.
++        var corner = MathF.Atan2(cy, cx);
++        var end = 1.04f * MathF.Sqrt((cx * cx) + (cy * cy)) / (Core * Math.Min(Ray(GlassRay, corner), Ray(GlassRay, -corner)));
++        var size = Start * MathF.Pow(end / Start, MathF.Pow(t, 1.15f));
++        for (var y = 0; y < _height; y++)
++        {
++            for (var x = 0; x < _width; x++)
++            {
++                var index = (y * _width) + x;
++                var qx = (x + 0.5f - cx) / size;
++                var qy = (cy - y - 0.5f) / size;   // y up
++                var length = MathF.Sqrt((qx * qx) + (qy * qy));
++                var angle = MathF.Atan2(qy, qx);
++                var inGlass = length / Ray(GlassRay, angle);
++                if (inGlass < Core)
++                {
++                    _out[index] = default;   // the destination
++                }
++                else if (inGlass <= 1f)
++                {
++                    _out[index] = Rings(inGlass, Ray(GlassRay, angle) * size, qx, qy, x, y);
++                }
++                else if (length / Ray(FrameRay, angle) <= 1f)
++                {
++                    _out[index] = FrameStone(qx, qy, inGlass, length / Ray(FrameRay, angle), angle, x, y);
++                }
++                else
++                {
++                    _out[index] = _old[index];   // the place left stands still, the mirror comes to him
++                }
++            }
++        }
++    }
++
++    // Nested pointed arches, as on the glass of the in-use mirror: dark outside, lighter towards the way out, each with
++    // a bright lip inwards so they read as arches passing by, and the streaks of the glass that grow with it.
++    private static Color Rings(float inGlass, float ray, float qx, float qy, int x, int y)
++    {
++        // Every line at least 3 pixels wide: art bible, nothing thinner than 2-3.
++        if (inGlass < Core + Math.Max(0.025f, 3f / ray))
++        {
++            return Dithered(Iron[6], x, y);
++        }
++
++        var deep = (1f - inGlass) / (1f - Core) * 6f;
++        var band = Math.Clamp((int)deep, 0, 5);
++        ReadOnlySpan<int> ramp = [1, 1, 2, 2, 3, 3];
++        var step = ramp[band];
++        if (deep - band > 1f - Math.Max(0.18f, 3f / (ray * (1f - Core) / 6f)))
++        {
++            step += 2;
++        }
++        else
++        {
++            var streak = Hash((int)MathF.Floor(qx / 0.014f), (int)MathF.Floor((qy + (qx * 0.9f)) / 0.09f)) % 9;
++            step += streak == 0 ? 1 : streak == 1 ? -1 : 0;
++        }
++
++        return Dithered(Iron[Math.Clamp(step, 0, 5)], x, y);
++    }
++
++    // The stone frame: a silver lip inwards, lit from the left, blocks with joints and grain that grow with it.
++    private static Color FrameStone(float qx, float qy, float inGlass, float inFrame, float angle, int x, int y)
++    {
++        if (inGlass <= 1.05f)
++        {
++            return Dithered(Iron[qx < 0 ? 6 : 5], x, y);
++        }
++
++        if (inGlass <= 1.1f)
++        {
++            return Dithered(Stone[3], x, y);
++        }
++
++        if (inFrame > 0.955f)
++        {
++            return Dithered(Stone[qx < 0 ? 12 : 5], x, y);
++        }
++
++        foreach (var joint in (ReadOnlySpan<float>)[-0.72f, -0.2f, 0.35f, 0.9f])
++        {
++            if (MathF.Abs(qy - joint) < 0.008f)
++            {
++                return Dithered(Stone[5], x, y);
++            }
++        }
++
++        var grain = Hash((int)MathF.Floor(qx / 0.022f), (int)MathF.Floor(qy / 0.022f)) % 4;
++        var step = (qx < 0 ? 9 : 8) + (grain == 0 ? -1 : grain == 1 ? 1 : 0);
++        return Dithered(Stone[step], x, y);
++    }
++
++    // B: a mirror pane passes through the player. Behind its edge the place left is its own reflection - turned round
++    // and silver; behind the second edge stands the destination.
++    private void ThePane(int age)
++    {
++        const int Sweep = 18;
++        const int Hold = 6;
++        var first = -70f + ((_width + 140f) * Smooth(Math.Clamp((age + 1f) / Sweep, 0f, 1f)));
++        var second = -70f + ((_width + 140f) * Smooth(Math.Clamp((age + 1f - Sweep - Hold) / (Duration - Sweep - Hold), 0f, 1f)));
++        var secondRuns = age + 1 > Sweep + Hold;
++
++        for (var y = 0; y < _height; y++)
++        {
++            var slant = 0.2f * (y - (_height / 2f));
++            for (var x = 0; x < _width; x++)
++            {
++                var index = (y * _width) + x;
++                var toSecond = x - (second + slant);
++                if (secondRuns && toSecond < -6f)
++                {
++                    _out[index] = default;   // the destination
++                    continue;
++                }
++
++                if (secondRuns && toSecond < 12f)
++                {
++                    _out[index] = Edge(toSecond, x, y);
++                    continue;
++                }
++
++                var toFirst = x - (first + slant);
++                if (toFirst >= 12f)
++                {
++                    _out[index] = _old[index];
++                }
++                else if (toFirst >= -6f)
++                {
++                    _out[index] = Edge(toFirst, x, y);
++                }
++                else
++                {
++                    _out[index] = Glint(x, y, first + (9f * Math.Max(0, age - Sweep))) ? Dithered(Iron[((x + y) & 3) < 2 ? 6 : 5], x, y) : _silver[index];
++                }
++            }
++        }
++    }
++
++    // The two slanting stripes that mean "glass" in pixel pictures; they travel with the pane.
++    private bool Glint(int x, int y, float first)
++    {
++        var along = first - (x + (0.9f * (y - (_height / 2f))));
++        var dot = ((x / 3) + (y / 3)) % 2 == 0;
++        return dot && (along is > 170f and < 215f || along is > 235f and < 248f);
++    }
++
++    // The bevel of the pane: a bright ridge and a shadow ahead of it.
++    private static Color Edge(float distance, int x, int y) => Dithered(
++        distance < -2f ? Iron[5] : distance < 2f ? Iron[7] : distance < 6f ? Iron[6] : Iron[0], x, y);
++
++    // The colour of the old picture as one of the iron ramp, no brighter than about 1.15 of what it was.
++    private static Color Silver(Color colour, int x, int y)
++    {
++        var light = 1.15f * ((0.299f * colour.R) + (0.587f * colour.G) + (0.114f * colour.B));
++        ReadOnlySpan<float> steps = [19f, 39f, 59f, 83f, 108f, 141f, 172f, 204f];
++        var low = 0;
++        while (low < steps.Length - 2 && steps[low + 1] <= light)
++        {
++            low++;
++        }
++
++        var part = Math.Clamp((light - steps[low]) / (steps[low + 1] - steps[low]), 0f, 1f);
++        return Dithered(Iron[part > (Bayer[(((y / 2) & 3) * 4) + ((x / 2) & 3)] + 0.5f) / 16f ? low + 1 : low], x, y);
++    }
++
++    // As level.fs rasterises the world: 5 bits per channel with the 4 x 4 pattern.
++    private static Color Dithered(Color colour, int x, int y)
++    {
++        var threshold = (Bayer[((y & 3) * 4) + (x & 3)] + 0.5f) / 16f;
++        return new Color(Five(colour.R, threshold), Five(colour.G, threshold), Five(colour.B, threshold), (byte)255);
++    }
++
++    private static byte Five(byte value, float threshold) =>
++        (byte)MathF.Round(Math.Min(31f, MathF.Floor((value / 255f * 31f) + threshold)) / 31f * 255f);
++
++    private static float Smooth(float t) => t * t * (3f - (2f * t));
++
++    private static int Hash(int x, int y) => (int)(((uint)((x * 73856093) ^ (y * 19349663)) >> 5) & 0x7fffffff);
++
++    private static float Ray(float[] rays, float angle) =>
++        rays[(int)((angle + MathF.PI) / MathF.Tau * Angles) % Angles];
++
++    // How far the outline is from the middle in every direction (the outlines are star-shaped round it).
++    private static float[] Rays(Vector2[] outline)
++    {
++        var rays = new float[Angles];
++        for (var i = 0; i < Angles; i++)
++        {
++            var angle = ((i + 0.5f) / Angles * MathF.Tau) - MathF.PI;
++            var direction = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
++            for (var e = 0; e < outline.Length; e++)
++            {
++                var a = outline[e];
++                var edge = outline[(e + 1) % outline.Length] - a;
++                var cross = (direction.X * edge.Y) - (direction.Y * edge.X);
++                if (MathF.Abs(cross) < 1e-6f)
++                {
++                    continue;
++                }
++
++                var along = ((a.X * edge.Y) - (a.Y * edge.X)) / cross;
++                var on = ((a.X * direction.Y) - (a.Y * direction.X)) / cross;
++                if (along > 0f && on >= -1e-4f && on <= 1.0001f)
++                {
++                    rays[i] = along;
++                }
++            }
++        }
++
++        return rays;
++    }
++
++    private void Fit(int width, int height)
++    {
++        if (width == _width && height == _height)
++        {
++            return;
++        }
++
++        _width = width;
++        _height = height;
++        _old = new Color[width * height];
++        _silver = new Color[width * height];
++        _out = new Color[width * height];
++        var blank = Raylib.GenImageColor(width, height, Color.Blank);
++        _texture = Raylib.LoadTextureFromImage(blank);
++        Raylib.UnloadImage(blank);
++    }
++}
+diff --git a/src/SilverAndAsh.Game/RunEvents.cs b/src/SilverAndAsh.Game/RunEvents.cs
+index 8bba1c816..cec243fa7 100644
+--- a/src/SilverAndAsh.Game/RunEvents.cs
++++ b/src/SilverAndAsh.Game/RunEvents.cs
+@@ -79,6 +79,7 @@ internal sealed class RunEvents
+             session.WallBreakView.OnEvent(gameEvent, session.GameWorld.Doors, session.Player.Position, session.GameWorld.Surfaces, session.GameWorld.Ticks);
+             session.ColumnLooks.OnEvent(gameEvent, session.GameWorld.Ticks, session.GameWorld.Gorm?.Position);
+             session.WeaponView.OnEvent(gameEvent);
++            session.Passage.OnEvent(gameEvent, session.Player.Id, session.GameWorld.Ticks);
+             session.HitStop.OnEvent(gameEvent, secondsToImpact);
+             session.HitShake.OnEvent(gameEvent, secondsToImpact);
+             session.DamageFeedback.OnEvent(gameEvent);
+diff --git a/src/SilverAndAsh.Game/RunSession.cs b/src/SilverAndAsh.Game/RunSession.cs
+index 7ebc41ddf..3336aa1e1 100644
+--- a/src/SilverAndAsh.Game/RunSession.cs
++++ b/src/SilverAndAsh.Game/RunSession.cs
+@@ -127,6 +127,9 @@ internal sealed class RunSession
+ 
+     public ProjectileView ProjectileView { get; private set; }
+ 
++    /// <summary>PROBE (issue #1808): the passage through a teleporter.</summary>
++    public TeleportPassageProbe Passage { get; } = new();
++
+     /// <summary>The crossbow skeletons of the level with their bolts (issue #334); picture only.</summary>
+     public CrossbowSkeletonEnemyViews Skeletons { get; private set; }
+ 
+diff --git a/src/SilverAndAsh.Game/WorldPainter.cs b/src/SilverAndAsh.Game/WorldPainter.cs
+index 668734d33..ab6352e5f 100644
+--- a/src/SilverAndAsh.Game/WorldPainter.cs
++++ b/src/SilverAndAsh.Game/WorldPainter.cs
+@@ -172,6 +172,7 @@ internal sealed class WorldPainter : IDisposable
+ 
+         // The picture follows the window: 480 lines, as wide as the window's shape (issue #350).
+         picture.FitToWindow(look.RenderHeight);
++        session.Passage.Capture(picture);   // PROBE (issue #1808)
+         picture.BeginDrawing();
+         Raylib.ClearBackground(look.BackgroundColor);
+         Raylib.BeginMode3D(camera);
+@@ -269,6 +270,16 @@ internal sealed class WorldPainter : IDisposable
+         CounterSparksView.Draw(session.CounterSparks, levelShader, camera.Position, camera.Target - camera.Position);
+         session.WeaponView.DrawSmoke(levelShader, camera.Position, camera.Target - camera.Position);
+ 
++        // PROBE (issue #1808): fassung A lies behind the hands.
++        if (session.Passage.UnderTheHands)
++        {
++            levelShader.EndFigures();
++            Raylib.EndMode3D();
++            session.Passage.Draw(session.GameWorld.Ticks);
++            Raylib.BeginMode3D(camera);
++            levelShader.BeginFigures();
++        }
++
+         // Last: the weapons in the hands, in front of everything else - not in the test display, where they would
+         // hide the figure (issue #433).
+         if (!session.ShotBodiesShown && !session.OnlyTheWorldShown)
+@@ -308,6 +319,12 @@ internal sealed class WorldPainter : IDisposable
+                 session.EnemyHealthBars);
+         }
+ 
++        // PROBE (issue #1808): under the edge effects, so a hit during the passage is still seen.
++        if (session.Passage.OverEverything)
++        {
++            session.Passage.Draw(session.GameWorld.Ticks);
++        }
++
+         // The edge effects in the small picture, so they get its big pixels (issue #370); not over the end screen.
+         if (session.EndSummary is null)
+         {

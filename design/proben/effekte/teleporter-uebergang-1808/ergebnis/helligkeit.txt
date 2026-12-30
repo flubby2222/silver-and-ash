@@ -1,0 +1,3 @@
+heute: davor 72.5; Übergang 61.2 bis 61.3; danach 61.3; größter Sprung zwischen zwei Bildern 11.2; Bilder 331
+a: davor 72.5; Übergang 61.3 bis 76.4; danach 61.3; größter Sprung zwischen zwei Bildern 5.1; Bilder 331
+b: davor 72.5; Übergang 60.6 bis 85.6; danach 61.3; größter Sprung zwischen zwei Bildern 4.3; Bilder 331
