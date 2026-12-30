@@ -1,7 +1,7 @@
 {
  "image": "menu_parts.png",
  "width": 1024,
- "height": 506,
+ "height": 553,
  "designWidth": 854,
  "designHeight": 480,
  "notes": [
@@ -10,7 +10,7 @@
   "cursor und cursor_small: gezeichnet fuer shapes.cursor bzw. shapes.cursorSmall; drei Stuecke (Spitzen slice.cursor bzw. slice.cursorSmall px bleiben 1:1).",
   "gable: ueber der Mitte der oberen Kante einer Tafel; gableAnchor ist der Punkt (Mitte, Oberkante) der Tafel, zu dem layoutX/Y gehoeren.",
   "slider_empty und slider_full sind gleich gross: erst _empty, darueber _full links vom Stand beschnitten; knob mittig auf dem Stand (shapes.slider: x0, x1, Mitte y; knobCentre).",
-  "tab_*: Rechtecke shapes.tabs (Vorlage); _active ist 8 px hoeher und traegt eine Raute."
+  "tab_*: Rechtecke shapes.tabs (map, equipment, settings), alle gleich hoch; _active hat die goldene Kante."
  ],
  "shapes": {
   "panel": [
@@ -43,14 +43,20 @@
   "tabs": [
    [
     40,
-    8,
+    16,
     160,
     58
    ],
    [
     168,
-    8,
+    16,
     358,
+    58
+   ],
+   [
+    40,
+    16,
+    140,
     58
    ]
   ],
@@ -145,45 +151,9 @@
    "layoutY": 131
   },
   {
-   "name": "tab_map",
-   "x": 316,
-   "y": 395,
-   "w": 122,
-   "h": 44,
-   "layoutX": 39,
-   "layoutY": 15
-  },
-  {
-   "name": "tab_map_active",
-   "x": 0,
-   "y": 395,
-   "w": 122,
-   "h": 59,
-   "layoutX": 39,
-   "layoutY": 0
-  },
-  {
-   "name": "tab_equipment",
-   "x": 123,
-   "y": 395,
-   "w": 192,
-   "h": 44,
-   "layoutX": 167,
-   "layoutY": 15
-  },
-  {
-   "name": "tab_equipment_active",
-   "x": 779,
-   "y": 0,
-   "w": 192,
-   "h": 59,
-   "layoutX": 167,
-   "layoutY": 0
-  },
-  {
    "name": "cursor",
    "x": 0,
-   "y": 470,
+   "y": 517,
    "w": 212,
    "h": 36,
    "layoutX": 321,
@@ -193,11 +163,71 @@
   {
    "name": "cursor_small",
    "x": 213,
-   "y": 470,
+   "y": 517,
    "w": 140,
    "h": 28,
    "layoutX": 357,
    "layoutY": 300,
+   "source": "tools/menu/menue_tafel.py"
+  },
+  {
+   "name": "tab_map",
+   "x": 390,
+   "y": 470,
+   "w": 124,
+   "h": 46,
+   "layoutX": 38,
+   "layoutY": 14,
+   "source": "tools/menu/menue_tafel.py"
+  },
+  {
+   "name": "tab_map_active",
+   "x": 515,
+   "y": 470,
+   "w": 124,
+   "h": 46,
+   "layoutX": 38,
+   "layoutY": 14,
+   "source": "tools/menu/menue_tafel.py"
+  },
+  {
+   "name": "tab_equipment",
+   "x": 0,
+   "y": 470,
+   "w": 194,
+   "h": 46,
+   "layoutX": 166,
+   "layoutY": 14,
+   "source": "tools/menu/menue_tafel.py"
+  },
+  {
+   "name": "tab_equipment_active",
+   "x": 195,
+   "y": 470,
+   "w": 194,
+   "h": 46,
+   "layoutX": 166,
+   "layoutY": 14,
+   "source": "tools/menu/menue_tafel.py"
+  },
+  {
+   "name": "tab_settings",
+   "x": 640,
+   "y": 470,
+   "w": 104,
+   "h": 46,
+   "layoutX": 38,
+   "layoutY": 14,
+   "source": "tools/menu/menue_tafel.py"
+  },
+  {
+   "name": "tab_settings_active",
+   "x": 745,
+   "y": 470,
+   "w": 104,
+   "h": 46,
+   "layoutX": 38,
+   "layoutY": 14,
    "source": "tools/menu/menue_tafel.py"
   }
  ]

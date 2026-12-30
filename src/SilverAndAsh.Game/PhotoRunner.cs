@@ -318,7 +318,9 @@ internal sealed class PhotoRunner
         titleMenu.Open();
         escMenu.Open();
         settingsMenu.Open();
-        settingsMenu.Selected = setup.SettingsSelected;
+        var settingsPage = SettingsRows.PageOf(setup.SettingsSelected);
+        settingsMenu.ShowTab(settingsPage);
+        settingsMenu.Selected = SettingsRows.PlaceOnPage(settingsPage, setup.SettingsSelected);
         quitMenu.Open();
         var menuPage = setup.Menu switch
         {

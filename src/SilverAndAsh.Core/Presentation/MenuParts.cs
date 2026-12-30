@@ -118,6 +118,9 @@ public sealed class MenuParts
     /// <summary>The two tabs (map, equipment) as the design placed them; the open one rises above its top.</summary>
     public IReadOnlyList<MenuRect> TabShapes { get; }
 
+    // The parts of the tabs in the order of TabShapes.
+    private static readonly string[] TabNames = ["tab_map", "tab_equipment", "tab_settings"];
+
     /// <summary>The middle of the panel's upper edge the gable was drawn for.</summary>
     public Vector2 GableAnchor { get; }
 
@@ -230,14 +233,14 @@ public sealed class MenuParts
     }
 
     /// <summary>
-    /// Tab <paramref name="index"/> (0 map, 1 equipment) of a row of tabs whose first tab starts at
-    /// <paramref name="left"/>, <paramref name="top"/> (the top of an open tab).
+    /// Tab <paramref name="index"/> (0 map, 1 equipment, 2 settings) of a row of tabs whose first tab starts at
+    /// <paramref name="left"/>, <paramref name="top"/>; the open one is the same shape with a golden frame.
     /// </summary>
     public MenuPiece Tab(int index, bool open, float left, float top)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, TabShapes.Count);
-        var part = this[(index == 0 ? "tab_map" : "tab_equipment") + (open ? "_active" : string.Empty)];
+        var part = this[TabNames[index] + (open ? "_active" : string.Empty)];
         var dx = left - TabShapes[0].X;
         var dy = top - TabShapes[0].Y;
         return new MenuPiece(part.Source, new MenuRect(part.LayoutX + dx, part.LayoutY + dy, part.Width, part.Height));
