@@ -89,7 +89,7 @@ public class CryptWardenCallReferenceTests
     }
 
     [Fact]
-    public void Where_the_staff_slides_up_in_the_fist_to_clear_the_floor_the_lantern_goes_with_it()
+    public void While_a_broken_call_gives_way_the_staff_slides_up_to_clear_the_floor_and_the_lantern_goes_with_it()
     {
         var names = CryptWardenLook.Parts.Select(part => part.Name).ToList();
         var (hand, pole, lantern) = (names.IndexOf("hand_r"), names.IndexOf("pole"), names.IndexOf("lantern"));
@@ -101,6 +101,8 @@ public class CryptWardenCallReferenceTests
             {
                 var frames = Frames(new WardenFilm(0f, tick, weight));
                 Assert.True(Vector3.Distance(From(guard, pole, lantern), From(frames, pole, lantern)) < 0.0005f, $"The lantern comes off the staff at {tick}, {weight}.");
+                var foot = Vector3.Transform(WardenRecoilPose.StaffFoot, frames[pole]).Y;
+                Assert.True(foot > 0.0115f, $"The foot of the staff is {foot:0.0000} m over the floor at {tick}, {weight}.");
                 slides.Add(Vector3.Distance(From(guard, hand, pole), From(frames, hand, pole)));
             }
         }

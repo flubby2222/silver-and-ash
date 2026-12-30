@@ -286,8 +286,6 @@ public static partial class CryptWardenSwing
         public static V3 operator *(V3 a, double s) => new(a.X * s, a.Y * s, a.Z * s);
 
         public static V3 operator /(V3 a, double s) => new(a.X / s, a.Y / s, a.Z / s);
-
-        public static V3 operator *(double s, V3 a) => a * s;
     }
 
     // A turn (3 x 3, a column holds where an axis goes), angles in degrees, right-handed as in Blender.
