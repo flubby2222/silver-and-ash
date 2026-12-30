@@ -80,9 +80,8 @@ public sealed class HeldImpacts(HitStop hitStop)
             return true;
         }
 
-        // There, or past it along the way the figure had still to go: it slides on along a wall or a column.
+        // Measured along the way the figure had still to go: one that slides on along a wall or a column is there as well.
         var toGo = ImpactGeometry.Flat(way.Place - (way.From ?? drawn));
-        var past = ImpactGeometry.Flat(drawn - way.Place);
-        return past.Length() <= There || Vector2.Dot(past, toGo) > 0f;
+        return Vector2.Dot(ImpactGeometry.Flat(way.Place - drawn), toGo) <= There * toGo.Length();
     }
 }

@@ -111,23 +111,32 @@ public sealed partial class GameWorld
         return true;
     }
 
-    // Stone alone - walls, columns, the jambs of a portal - takes the enemy to the very same place: then nothing but stone
-    // held it, and all it lost is stone's. So a column hit off its middle counts as well, where the rest of the tick has already
-    // slid the body a finger off it again. Else a prop or a body had a share, and stone answers only for the sides on which
-    // the enemy really stands against it: a wall grazed while a prop or an enemy stops the flight is no impact.
+    // A column is round: hit off its middle, the rest of the tick slides the body a finger off it again, and no axis finds
+    // it there. So if a column held the enemy and stone alone takes it to the very same place, all it lost is stone's. Else
+    // a wall or a jamb answers only for the sides on which the enemy really stands against it: so neither a wall grazed
+    // while a prop or a body stops the flight nor the seam of two cells a flight slides over is an impact.
     private Vector3 HeldByStone(Flown flight, Vector3 missing)
     {
-        var (enemy, start) = (flight.Before.Enemy, flight.Before.Body);
-        var stone = Level.WithSolids(Level.Solids.Where(solid => solid is Column or BossPortal));
-        var (alone, _) = CharacterCollision.Move(
-            stone, start.Position, flight.Before.Velocity, start.Radius, SimulationClock.SecondsPerTick, start.Height, enemy.StepHeight);
-        if (ImpactGeometry.Flat(alone - enemy.Body.Position).Length() <= Lost)
+        var enemy = flight.Before.Enemy;
+        var alone = TakenBy(flight, Level.Solids.Where(solid => solid is Column or BossPortal));
+        if (ImpactGeometry.Flat(alone - enemy.Body.Position).Length() <= Lost
+            && ImpactGeometry.Flat(alone - TakenBy(flight, Level.Solids.Where(solid => solid is BossPortal))).Length() > Lost)
         {
             return missing;
         }
 
         // Each of the two axes on its own: in a corner both walls hold it.
         return Against(enemy, missing with { Y = 0f, Z = 0f }) + Against(enemy, missing with { X = 0f, Y = 0f });
+    }
+
+    // Where this tick would have taken the enemy with the walls and these solids alone.
+    private Vector3 TakenBy(Flown flight, IEnumerable<ILevelSolid> solids)
+    {
+        var (enemy, start) = (flight.Before.Enemy, flight.Before.Body);
+        var (end, _) = CharacterCollision.Move(
+            Level.WithSolids(solids), start.Position, flight.Before.Velocity, start.Radius, SimulationClock.SecondsPerTick, start.Height,
+            enemy.StepHeight);
+        return end;
     }
 
     // The part of the lost move, if there is stone on the side it points to.

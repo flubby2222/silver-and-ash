@@ -897,6 +897,54 @@ public class ImpactTests
         Assert.Empty(wrong);
     }
 
+    [Fact]
+    public void A_flight_that_slides_over_the_seams_of_a_wall_hurts_nobody()
+    {
+        // The flight slides along one of the four walls of a room, either way; where one cell ends and the next begins it can
+        // be nudged off the stone. What points into the wall stays under the least path: a graze like any other.
+        var level = LevelParser.Parse(string.Join('\n', Enumerable.Range(0, Size).Select(z => z is 0 or Size - 1
+            ? new string('#', Size)
+            : "#" + new string('.', Middle - 1) + (z == Middle ? 'P' : '.') + new string('.', Size - Middle - 2) + "#")));
+        const float Near = Level.CellSize + GhoulRadius + 0.002f;
+        const float Far = ((Size - 1) * Level.CellSize) - GhoulRadius - 0.002f;
+        var wrong = new List<string>();
+
+        // The wall the ghoul touches, the way it slides along it (degrees from +Z towards +X) and the turn into the wall.
+        foreach (var (wall, along, into) in new (char, float, float)[]
+        {
+            ('E', 0f, 1f), ('E', 180f, -1f), ('W', 0f, -1f), ('W', 180f, 1f),
+            ('S', 90f, -1f), ('S', 270f, 1f), ('N', 90f, 1f), ('N', 270f, -1f),
+        })
+        {
+            for (var degrees = 6f; degrees <= 9f; degrees++)
+            {
+                for (var step = 0; step < 20; step++)
+                {
+                    var world = World(level);
+                    var ghoul = world.Ghouls[0];
+                    var from = along is 0f or 90f ? 10f + (step * 0.1f) : 24f - (step * 0.1f);
+                    var spot = wall switch
+                    {
+                        'E' => new Vector3(Far, 0f, from),
+                        'W' => new Vector3(Near, 0f, from),
+                        'N' => new Vector3(from, 0f, Far),
+                        _ => new Vector3(from, 0f, Near),
+                    };
+                    ghoul.PlaceAt(spot with { Y = ghoul.Body.Position.Y });
+
+                    var impacts = Impacts(Hurl(world, ghoul, along + (into * degrees), push: 3f)).Count;
+
+                    if (impacts != 0)
+                    {
+                        wrong.Add($"wall {wall}, {degrees} degrees from {from:0.0}: {impacts} impacts");
+                    }
+                }
+            }
+        }
+
+        Assert.Empty(wrong);
+    }
+
     // ---- Which stone -------------------------------------------------------------------------------------------------
 
     [Fact]
