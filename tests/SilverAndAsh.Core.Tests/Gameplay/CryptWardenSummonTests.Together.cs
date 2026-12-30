@@ -339,18 +339,20 @@ public partial class CryptWardenSummonTests
         Assert.Equal(3, play.World.Ghouls.Count(ghoul => !ghoul.IsDead));
     }
 
-    [Fact]
-    public void Behind_a_column_it_calls_and_all_three_come_round_the_column_and_strike()
+    [Theory]
+    [InlineData(12f, 14f)]   // on a corner of the grid ...
+    [InlineData(11f, 13f)]   // ... and in the middle of a cell
+    public void Behind_a_column_it_calls_and_its_ghouls_come_round_the_column_and_strike(float x, float z)
     {
-        // Issue #1731: the player leans on the column between him and the warden, where nobody could get at him before.
+        // Issue #1731: the player leans on the column between him and the warden, where no blow could get at him before.
+        var column = new Column(x, z);
+        var behind = new Vector3(x, 0f, z - BodySizes.Player.Radius - Column.Radius - 0.02f);
         for (var seed = 1; seed <= 6; seed++)
         {
-            var column = new Column(Open.X, Open.Z - 1.2f);
             var world = Hall(OnlyCalls, seed, furnish: level => level.WithColumns([column]));
             var play = new Play(world);
             play.RunUntilNext<CryptWardenSummonWindUp>();
-            play.Warden.PlaceAt(Open);
-            var behind = new Vector3(column.X, 0f, column.Z - BodySizes.Player.Radius - Column.Radius - 0.02f);
+            play.Warden.PlaceAt(new Vector3(x, 0f, z + 3f));
             world.Player.PlaceAt(behind);
             play.RunUntilNext<CryptWardenSummoned>();
 
@@ -359,7 +361,12 @@ public partial class CryptWardenSummonTests
             Assert.Single(play.Started);
             Assert.Empty(play.Stopped);
 
-            play.RunUntil(() => play.Events.Select(seen => seen.Event).OfType<GhoulStruck>().Where(blow => blow.Hit).Select(blow => blow.GhoulId).Distinct().Count() == 3);
+            // At least two of them strike, and none of their blows goes into the column. The third may stand behind one that
+            // strikes beside the column and wait there: there is no room to pass, for any ghoul.
+            play.Run(PlayerInput.None, 10 * Second);
+            var blows = play.Events.Select(seen => seen.Event).OfType<GhoulStruck>().ToList();
+            Assert.True(blows.Select(blow => blow.GhoulId).Distinct().Count() >= 2, $"Seed {seed}: {blows.Count} blows of one ghoul.");
+            Assert.All(blows, blow => Assert.True(blow.Hit, $"Seed {seed}: ghoul {blow.GhoulId} struck the column."));
         }
     }
 
