@@ -21,6 +21,7 @@ Aufruf:
                  damit z. B. der Rumpf die Hand in der Seitenansicht nicht verdeckt
   --kein-boden   ohne Bodenplatte, fuer Ansichten von unten (negativer Hoehenwinkel)
   --wie-spiel    Rueckseiten weglassen wie das Spiel: So sieht man, wo man in ein Modell hineinschaut (#1783)
+  --licht        Faktor auf alles Licht (Vorgabe 1): Nahansichten heller Haut laufen sonst weiss zu, dort etwa 0.45
   --ohne         Teile ausblenden, deren Name mit einem der Praefixe beginnt (z. B. --ohne skirt,coat,belt)
 Das Modell steht in glTF-Achsen (y oben, z vorn); die Vorderansicht ist das erste Bild links oben.
 
@@ -57,6 +58,7 @@ ap.add_argument("--tiefe", type=float, default=0.0)
 ap.add_argument("--ohne", default="")
 ap.add_argument("--kein-boden", action="store_true")
 ap.add_argument("--wie-spiel", action="store_true")
+ap.add_argument("--licht", type=float, default=1.0)
 args = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 args.out = os.path.abspath(args.out)
 args.glb = os.path.abspath(args.glb)
@@ -116,7 +118,7 @@ sc.world = world
 world.use_nodes = True
 bg = world.node_tree.nodes["Background"]
 bg.inputs[0].default_value = (0.55, 0.56, 0.6, 1)
-bg.inputs[1].default_value = 0.9
+bg.inputs[1].default_value = 0.9 * args.licht
 
 if not args.kein_boden:
     bpy.ops.mesh.primitive_plane_add(size=20, location=(ctr.x, ctr.y, floor_z))
@@ -141,7 +143,7 @@ rig.location = ctr
 
 def light(name, kind, energy, loc, size=3):
     d = bpy.data.lights.new(name, kind)
-    d.energy = energy
+    d.energy = energy * args.licht
     if kind == "AREA":
         d.size = size
     o = bpy.data.objects.new(name, d)
