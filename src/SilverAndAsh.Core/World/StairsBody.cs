@@ -13,7 +13,7 @@ namespace SilverAndAsh.Core.World;
 /// <param name="Z">World Z of its middle, in metres.</param>
 public readonly record struct StairsBody(float X, float Z) : ILevelSolid
 {
-    /// <summary>Radius in metres of the circle it fills: the reach of the steps round the pole (tools/models/stairs.py).</summary>
+    /// <summary>Radius in metres of the circle it fills: the reach of the steps round the pole (tools/models/gorms_halle/loch_bauen.py).</summary>
     public const float Radius = 1.2f;
 
     /// <summary>Its middle on the ground plane (X, Z).</summary>
@@ -21,7 +21,7 @@ public readonly record struct StairsBody(float X, float Z) : ILevelSolid
 
     private GroundCircle Circle => new(Centre, Radius);
 
-    /// <summary>None: the cell it stands on is a wall for the ways of the enemies (<c>GameWorld.EnemyPaths</c>).</summary>
+    /// <summary>None: the cells it stands on are walls for the ways of the enemies (<c>GameWorld.EnemyPaths</c>).</summary>
     GroundCircle? ILevelSolid.WayRound => null;
 
     /// <summary>True if <paramref name="point"/> lies inside its circle (any height).</summary>

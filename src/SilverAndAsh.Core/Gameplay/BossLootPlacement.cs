@@ -213,8 +213,7 @@ public static class BossLootPlacement
             yield break;
         }
 
-        var (stairsX, stairsZ) = Stairs.CellIn(bossCells);
-        var stairs = level.CellCenter(stairsX, stairsZ);
+        var stairs = Stairs.PlaceIn(level, bossCells);
         var reach = Stairs.Radius + halfWidth + StairsClearance;
         if (MathF.Max(MathF.Abs(place.X - stairs.X), MathF.Abs(place.Z - stairs.Z)) >= reach)
         {
@@ -270,8 +269,7 @@ public static class BossLootPlacement
             return OnFloorOf(level, null, position, halfWidth, floorHeight);
         }
 
-        var (stairsX, stairsZ) = Stairs.CellIn(bossCells);
-        var stairs = level.CellCenter(stairsX, stairsZ);
+        var stairs = Stairs.PlaceIn(level, bossCells);
         // A place AtTheStairsEdge put exactly at that distance may come out a rounding error short of it (at 135° it
         // did, issue #833), so a thousandth of the gap is allowed for.
         var reach = Stairs.Radius + halfWidth + (StairsClearance * 0.999f);

@@ -51,7 +51,7 @@ internal sealed class StairsView : IDisposable
     {
         if (stairs is null || stairs.RiseFraction <= 0f
             || !view.MaySee(
-                stairs.Position + new Vector3(0f, stairs.ClearHeight / 2f, 0f),
+                StairsLook.Middle(stairs.Position, stairs.ClearHeight),
                 StairsLook.BoundingRadius * MathF.Max(1, StairsLook.Stretch(stairs.ClearHeight))))
         {
             return;

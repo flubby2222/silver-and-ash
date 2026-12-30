@@ -213,7 +213,7 @@ public sealed class PhotoStudio
 
     /// <summary>
     /// Level 0 with the player in the boss room after the fight (issue #300): Gorm is dead before the first tick, so the
-    /// room is cleared on the first tick and the spiral staircase begins to rise in its middle, as in the game. The
+    /// room is cleared on the first tick and the spiral staircase begins to rise, as in the game. The
     /// player stands on the floor cell nearest to <paramref name="metres"/> from the foot of the staircase that sees its
     /// middle, looking there (half its height above the floor). <paramref name="ceiling"/>: the ceiling of the boss room
     /// instead of its template's (issue #1405).
@@ -232,8 +232,7 @@ public sealed class PhotoStudio
             Level = generated.Level.WithCells(room.FloorCells.Select(cell => (cell.X, cell.Z, generated.Level[cell.X, cell.Z] with { CeilingHeight = ceiling }))),
         };
         var level = generated.Level;
-        var (stairsX, stairsZ) = Stairs.CellIn(room.FloorCells);
-        var foot = level.CellCenter(stairsX, stairsZ);
+        var foot = Stairs.PlaceIn(level, room.FloorCells);
         var middle = foot + new Vector3(0f, ceiling / 2f, 0f);
         var cell = BestPlace(level, room, middle, cell => MathF.Abs(Vector3.Distance(level.CellCenter(cell.X, cell.Z), foot) - metres));
 

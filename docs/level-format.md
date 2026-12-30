@@ -85,7 +85,7 @@ Eine kleine Treppe nach oben (`123`) und eine Grube (`___`).
 dotnet run --project src/SilverAndAsh.Game -- --seed 123
 ```
 
-**Sieg:** Im Bossraum wartet **Gorm, the Chained** (ADR 0007). Er greift nah mit Hammer (Schockwelle: **springen**) oder Rundumschwung (Kette auf Brusthöhe: **Dodge**) an, aus der Ferne mit dem Kettenwurf (**zur Seite** oder hinter eine Säule). Jeder Angriff wird angekündigt, danach ruht er kurz. Verfehlt der Hammer, steckt die Keule fest und Gorm nimmt doppelten Schaden. Alle Werte in `balance.json` unter `gorm`. Ist er tot, ist der Bossraum geräumt: In seiner Mitte fährt in 3 s eine **Wendeltreppe** aus dem Boden. **„[F] Climb the stairs“** gewinnt den Durchlauf.
+**Sieg:** Im Bossraum wartet **Gorm, the Chained** (ADR 0007). Er greift nah mit Hammer (Schockwelle: **springen**) oder Rundumschwung (Kette auf Brusthöhe: **Dodge**) an, aus der Ferne mit dem Kettenwurf (**zur Seite** oder hinter eine Säule). Jeder Angriff wird angekündigt, danach ruht er kurz. Verfehlt der Hammer, steckt die Keule fest und Gorm nimmt doppelten Schaden. Alle Werte in `balance.json` unter `gorm`. Ist er tot, ist der Bossraum geräumt: In 3 s fährt eine **Wendeltreppe** aus dem Boden, in der großen Halle durch das Loch im Gewölbe (Zeile `stairs`, siehe „Feste Ausstattung“), sonst in der Raummitte. **„[F] Climb the stairs“** gewinnt den Durchlauf.
 
 **Ende eines Durchlaufs:** Nach dem Tod (2 s später) bzw. dem Sieg (2 s später) erscheint „YOU DIED“ / „VICTORY“ mit der Statistik des Durchlaufs und der Wahl „New run“ / „Title“. Die Statistik wird außerdem als Zeile in `%LOCALAPPDATA%\SilverAndAsh\runs.log` geschrieben.
 
@@ -165,7 +165,7 @@ ceiling: 4.5
 - Der Wert steht in **Metern mit Punkt** (`4.5`, nicht `4,5`) und gilt für alle Bodenfelder der Vorlage, auch gedreht und gespiegelt. Ohne die Zeile gilt der Wert der Tabelle.
 - Erlaubt sind **3,5 bis 8 m**, im Bossraum **6 bis 8 m** (Gorms erhobene Keule reicht fast an 6 m).
 - Türen behalten ihre Höhe (3,5 m, das Boss-Portal 6 m); darüber steht in der höheren Halle Wand. Fallgitter hängen in der Tür und ändern sich nicht.
-- Säulen im Bossraum, die Wendeltreppe und die Fledermäuse richten sich nach der Decke. Die Säulen- und Treppenmodelle sind für 6 m gebaut und werden darüber in die Höhe gestreckt.
+- Säulen im Bossraum, die Wendeltreppe und die Fledermäuse richten sich nach der Decke. Die Säulen- und Treppenmodelle sind für eine Decke bei 6 m gebaut und werden darüber in die Höhe gestreckt. Die Treppe reicht 2 m weiter hinauf (Issue #1813): in das Loch im Gewölbe, unter einer geschlossenen Decke sieht man das Stück nicht.
 - Falsche Angaben nennen Datei und Zeile, z. B. `combat/hall.txt, line 1: A ceiling of 9 m is not allowed in a combat room: between 3.5 m and 8 m.` Abgelehnt werden auch ein unlesbarer Wert, eine zweite `ceiling`-Zeile, eine unbekannte Einstellung und eine Einstellung unterhalb der ersten Rasterzeile.
 - Zum Ansehen gibt es Testräume unter `tests/rooms/` (nicht Teil des Spiels), etwa `--room tests/rooms/combat/height-80.txt`, und die Fotos `height-35`, `height-45`, `height-60`, `height-80` und `height-stairs-80` ([foto-skript.md](foto-skript.md)).
 
@@ -193,7 +193,7 @@ Regeln für Vorlagen:
 - **Schatzräume** (`assets/rooms/treasure/`) und **Secret Rooms** (`assets/rooms/secret/`) haben **genau einen** Türplatz, **keine** Gegnerplätze und **mindestens einen** Kistenplatz.
 - Sie sind **Schutzräume**: Gegner betreten sie nie, auch nicht ihre Tür, und sehen keinen Spieler darin. Für Bewegung, Sicht und Wegsuche der Gegner sind diese Felder Wand (`GameWorld.EnemyLevel`).
 - `P` gibt es **nur im Startraum**, Trainingspuppen (`D`) gar nicht.
-- `T` ist **Gorms Platz** und nur im Bossraum erlaubt, höchstens einmal. Fehlt er, steht Gorm auf dem Feld nahe der Raummitte. Die Raummitte selbst bleibt frei für die Treppe.
+- `T` ist **Gorms Platz** und nur im Bossraum erlaubt, höchstens einmal. Fehlt er, steht Gorm auf dem Feld nahe der Raummitte. Der Platz der Treppe bleibt frei: die Raummitte oder die Ecke aus der Zeile `stairs` der Ausstattung.
 - Der Boden muss **zusammenhängen** – kein Bodenfeld darf abgeschnitten sein.
 - Auf Ebene 0 gibt es noch **keine Höhenunterschiede** (keine `1`/`2`/`3`/`_`), auch wenn der Parser sie schon versteht.
 - Der Generator darf Vorlagen **drehen** (in Vierteldrehungen) und **spiegeln** – Türplätze drehen sich mit. Eine Vorlage muss also nicht in jeder Ausrichtung angelegt werden.
@@ -225,6 +225,7 @@ Neben einer Vorlage kann eine Datei gleichen Namens mit der Endung `.fittings` l
 |---|---|---|
 | `look` | Wand Boden Decke `[Zelle Zelle]` | Texturen des Raums (Buchstaben wie im Musterraum). Mit zwei Zellen, Nordwest und Südost, gilt die Zeile nur für dieses Rechteck und geht dort dem Look des Raums vor; die letzte passende Zeile zählt. Ohne `look`-Zeile würfelt der Raum seine Texturen wie jeder andere. Statt eines Buchstabens geht in einem Geheimraum auch `earth` (Issue #1416, Absatz „Erde“ unten). |
 | `gate` | Zelle Zelle | die Türfelder, um die herum der Plan gezeichnet ist |
+| `stairs` | x z | nur im Bossraum, höchstens einmal: Hier steigt die Wendeltreppe auf (Issue #1813). Die Stelle ist eine Ecke von vier offenen Feldern; über ihnen fehlt die Decke, das Gewölbe und der Ring (`gewoelbe_loch_*`) schließen sie. Ohne die Zeile: Raummitte, geschlossene Decke. |
 | `group`, `group gate` … `end` | | Stücke, die zusammengehören: Fällt eines weg, fallen alle weg. `group gate` rückt mit der wirklichen Tür mit. |
 | `body` | Modell `round` Radius unten oben, oder Modell `box` x0 z0 x1 z1 unten oben | macht jedes Modell dieses Namens fest, in Metern um seinen Ursprung |
 | `tile` | Stück Zelle Seite | ein Wandstück, das es sonst per Zufall gibt (`WallTileKind`) |
@@ -273,7 +274,7 @@ Regeln, die immer gelten (und über viele Seeds getestet werden):
 - Der **Vorraum** hat genau zwei Türen (Eingang und Bosstür) und bekommt keine Schleife.
 - Jede Ebene hat **drei Teleporter** ([`TeleporterPlacement`](../src/SilverAndAsh.Core/World/TeleporterPlacement.cs), ohne Würfeln):
   - **Startraum** (Issue #979): in der **Ecke rechts vom Ausgang**, aus Sicht eines Spielers im Startraum, der auf den Ausgang schaut: das letzte Feld rechts an der Wand des Ausgangs, mit der Schauseite schräg in den Raum (45° zu den Wänden, zur Seite der Raummitte). Der Startraum hat genau eine Tür. Ist die Ecke nicht frei (Truhenplatz, Spielerstart, andere Tür), nimmt er das freie Feld rechts vom Ausgang, das ihr am nächsten ist (bei gleichem Abstand das nähere an der Ausgangswand), sonst dasselbe links; zuletzt das Feld nahe der Raummitte, dort nicht gedreht.
-  - **Mitte** (Issue #979): in dem Kampf- oder Schatzraum, dessen **kürzerer Weg** zu einem der beiden anderen Teleporter am längsten ist (Weg in gegangenen Feldern, ohne Diagonalen, bis zur Raummitte; verschlossene Türen und rissige Wände zählen als Wand). Gleichstand: die größere Summe beider Wege, dann die kleinere Raumnummer. Im Raum steht er auf dem freien Feld nahe der Mitte, nie auf oder neben einer Truhe oder dem Brunnen. Seine Schauseite zeigt zum Eingang des Raums: zu der Tür, durch die der kürzeste Weg vom Spielerstart hereinführt (Issue #1575).
+  - **Mitte** (Issues #979 und #1809, **vorläufige Entscheidung der Leitung**): auf halbem Weg zwischen dem Teleporter im Startraum und dem am Bosstor. Gemeint ist der kürzeste Weg in gegangenen Feldern (ohne Diagonalen; verschlossene Türen und rissige Wände zählen als Wand, es braucht also weder Schlüssel noch Geheimnis). Er steht in dem Kampfraum, durch den ein solcher Weg der Hälfte am nächsten führt. Hat keiner dieser Räume Platz, nimmt er den Kampf- oder Schatzraum, der am wenigsten Räume daneben liegt und dessen Abzweig der Hälfte am nächsten ist (bei Gleichstand die kleinere Raumnummer). Im Raum steht er auf dem freien Feld nahe der Mitte, nie auf oder neben einer Truhe oder dem Brunnen. Seine Schauseite zeigt zum Eingang des Raums: zu der Tür, durch die der kürzeste Weg vom Spielerstart hereinführt (Issue #1575).
   - **Bosstor** (nächster Punkt).
 - Der **Boss-Tor-Teleporter** steht im Vorraum in der Ecke gegenüber der Bosstür (das erlaubte Feld, das am weitesten von ihr weg ist) und ist zur Raummitte gedreht. Das ist eine **vorläufige Entscheidung der Leitung** (Issue #565).
 - Ungenutzte Türplätze bleiben Wand. Türen sind 3,5 m hoch, auch in hohen Räumen (das Boss-Portal 6 m).

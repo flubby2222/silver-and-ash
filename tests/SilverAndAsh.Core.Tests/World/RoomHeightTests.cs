@@ -3,6 +3,7 @@ using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.Presentation;
+using SilverAndAsh.Core.Tests.Presentation;
 using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Tests.World;
@@ -265,7 +266,7 @@ public class RoomHeightTests
     [Theory]
     [InlineData(6f)]
     [InlineData(8f)]
-    public void The_staircase_reaches_the_ceiling_of_the_boss_room(float height)
+    public void The_staircase_goes_through_the_ceiling_of_the_boss_room_and_ends_in_the_shaft_above(float height)
     {
         var balance = Balance.Default;
         var templates = WithHeights(_ => height);
@@ -280,13 +281,31 @@ public class RoomHeightTests
         Assert.Equal(height, stairs.ClearHeight, Tolerance);
         Assert.Equal(height, stairs.BoxMax.Y - stairs.Position.Y, Tolerance);
 
-        // The model, built for Stairs.Height, is drawn stretched: its top stands at the ceiling, and it starts in the floor.
-        var modelTop = new Vector3(0f, Stairs.Height, 0f);
-        Assert.Equal(height, Vector3.Transform(modelTop, StairsLook.Figure(stairs.Position, stairs.ClearHeight, 1f)).Y - stairs.Position.Y, Tolerance);
-        Assert.Equal(0f, Vector3.Transform(modelTop, StairsLook.Figure(stairs.Position, stairs.ClearHeight, 0f)).Y - stairs.Position.Y, Tolerance);
-        var halfway = Vector3.Transform(modelTop, StairsLook.Figure(stairs.Position, stairs.ClearHeight, 0.5f)).Y - stairs.Position.Y;
-        Assert.Equal(height * 0.75f, halfway, Tolerance);
+        // The rule of 2026-12-30 (issue #1813): the model is built for a ceiling at Stairs.Height and drawn stretched. Standing, its
+        // top is through the ceiling and in the shaft, not beyond the end of it; before it rises nothing sticks out of the floor.
+        // The shaft is built for the same ceiling (assets/rooms/boss/great-hall.fittings), so a higher room measures it in proportion.
+        var stretch = height / Stairs.Height;
+        var full = StairsLook.ModelHeight * stretch;
+        Assert.Equal(full, TopAt(1f), Tolerance);
+        Assert.InRange(TopAt(1f), height + 1f, ShaftEnd() * stretch);
+        Assert.Equal(0f, TopAt(0f), Tolerance);
+        Assert.Equal(full * 0.75f, TopAt(0.5f), Tolerance);
+
+        // The highest point of the model file above the floor.
+        float TopAt(float riseFraction)
+        {
+            var figure = StairsLook.Figure(stairs.Position, stairs.ClearHeight, riseFraction);
+            var file = File.ReadAllBytes(RepositoryFiles.Find($"assets/models/{StairsLook.FileName(TextureVariant.A)}"));
+            return GlbVertices.Triangles(file).Max(corner => Vector3.Transform(corner, figure).Y) - stairs.Position.Y;
+        }
     }
+
+    // The underside of the lid that closes the shaft: the lowest stone over the middle of the ring of masonry.
+    private static float ShaftEnd() =>
+        GlbVertices.Triangles(File.ReadAllBytes(RepositoryFiles.Find("assets/models/gewoelbe_loch_ring.glb"))).Chunk(3)
+            .Where(corners => corners.Min(corner => corner.X) <= 0f && corners.Max(corner => corner.X) >= 0f
+                && corners.Min(corner => corner.Z) <= 0f && corners.Max(corner => corner.Z) >= 0f)
+            .Min(corners => corners.Min(corner => corner.Y));
 
     [Theory]
     [InlineData(6f)]

@@ -1,0 +1,123 @@
+--- a/src/SilverAndAsh.Core/Photos/PhotoScenes.cs
++++ b/src/SilverAndAsh.Core/Photos/PhotoScenes.cs
+@@ -18,6 +18,7 @@
+     /// <summary>All scenes, in the order <c>--photo all</c> takes them.</summary>
+     public static IReadOnlyList<PhotoScene> All { get; } =
+     [
++        .. ProbeScenes(),
+         .. RoomScenes(),
+         .. FixtureScenes(),
+         .. DoorAndWallScenes(),
+@@ -96,6 +97,22 @@
+             studio => new PhotoSetup(studio.BeforeGorm(12f))),
+     ];
+ 
++    // Probe #1813 (copy only): PROBE_CAMS = "name:after|gorm:eyex,eyez:tx,ty,tz;..."
++    private static PhotoScene[] ProbeScenes() =>
++        (System.Environment.GetEnvironmentVariable("PROBE_CAMS") ?? string.Empty)
++            .Split(';', System.StringSplitOptions.RemoveEmptyEntries)
++            .Select(spec =>
++            {
++                var f = spec.Split(':');
++                static float[] N(string t) => t.Split(',').Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
++                var e = N(f[2]); var t = N(f[3]); var after = f[1] == "after";
++                return new PhotoScene(f[0], "probe", studio => new PhotoSetup(studio.Probe(after, (e[0], e[1]), new System.Numerics.Vector3(t[0], t[1], t[2]), null))
++                {
++                    Ticks = after ? 600 : 1,
++                    StopWhen = after ? world => world.Stairs is { CanInteract: true } : null,
++                });
++            }).ToArray();
++
+     // The fixtures of a level: chests, the well and the teleporters with their destination choice.
+     private static PhotoScene[] FixtureScenes() =>
+     [
+--- a/src/SilverAndAsh.Core/Photos/PhotoStudio.cs
++++ b/src/SilverAndAsh.Core/Photos/PhotoStudio.cs
+@@ -84,6 +84,37 @@
+     /// on it show. Arenas seal and wake up on entry, as in the game.
+     /// </summary>
+     /// <exception cref="InvalidOperationException">If no seed gives such a room.</exception>
++    /// <summary>Probe #1813: the boss room, camera and target given in the units of great-hall.txt.</summary>
++    public GameWorld Probe(bool after, (float X, float Z) eye, System.Numerics.Vector3 target, (float X, float Z)? stairAt)
++    {
++        var (generated, room) = FirstRoom(RoomKind.Boss);
++        var level = generated.Level;
++        System.Numerics.Vector3 At(string name) => generated.Fittings.Models.Single(m => m.Model == name).Position;
++        var a = At("wand_ketten_gorm_kurz"); var b = At("weg_1"); var c = At("boden_nass");
++        // world = o + tx * ex + tz * ez, fitted from (16,30), (16,4), (29,23)
++        var ez = (a - b) / 26f;
++        var o16 = b - (ez * 4f);
++        var ex = ((c - o16) - (ez * 23f)) / 13f;
++        o16 = o16 - System.Numerics.Vector3.Zero;
++        var origin = o16 - (ex * 0f);
++        System.Numerics.Vector3 W(float x, float y, float z) => origin + (ex * (x - 16f)) + (ez * z) + new System.Numerics.Vector3(0f, y, 0f);
++        var (sx, sz) = Stairs.CellIn(room.FloorCells);
++        var foot = level.CellCenter(sx, sz);
++        var local = System.Numerics.Vector3.Transform(foot - origin, System.Numerics.Matrix4x4.Identity);
++        System.Console.WriteLine($"PROBE stair world {foot} template x {16f + System.Numerics.Vector3.Dot(local, ex)} z {System.Numerics.Vector3.Dot(local, ez)} ex {ex} ez {ez} origin {origin}");
++        System.Console.WriteLine($"PROBE gorm world {level.BossPositions.Single()}");
++        var cell = BestPlace(level, room, foot + new System.Numerics.Vector3(0f, 3f, 0f), cl => System.Numerics.Vector3.Distance(level.CellCenter(cl.X, cl.Z), W(eye.X, 0, eye.Z)));
++        var world = World(generated, cell, Balance);
++        if (after)
++        {
++            world.Gorm!.TakeDamage(world.Gorm.Health, new System.Collections.Generic.List<GameEvent>());
++        }
++
++        world.Player.PlaceAt(W(eye.X, 0f, eye.Z));
++        Face(world.Player, W(target.X, target.Y, target.Z));
++        return world;
++    }
++
+     public GameWorld InRoom(RoomKind kind)
+     {
+         var (generated, room) = FirstRoom(kind);
+--- a/src/SilverAndAsh.Game/Rendering/LevelRenderer.cs
++++ b/src/SilverAndAsh.Game/Rendering/LevelRenderer.cs
+@@ -40,12 +40,27 @@
+         _models = Load(level, surfaces, _shader, _textures);
+     }
+ 
++    private static bool ProbeHole(Face face)
++    {
++        var at = System.Environment.GetEnvironmentVariable("PROBE_HOLE_WORLD");
++        if (at is null || face.Kind != SurfaceKind.Ceiling)
++        {
++            return false;
++        }
++
++        var c = at.Split(',').Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
++        var min = Vector3.Min(face.A, Vector3.Min(face.B, Vector3.Min(face.C, face.D)));
++        var max = Vector3.Max(face.A, Vector3.Max(face.B, Vector3.Max(face.C, face.D)));
++        var near = Vector2.Clamp(new Vector2(c[0], c[1]), new Vector2(min.X, min.Z), new Vector2(max.X, max.Z));
++        return Vector2.Distance(near, new Vector2(c[0], c[1])) < 1.66f;
++    }
++
+     private static List<Model> Load(Level level, SurfaceVariants surfaces, Shader shader, LevelTextures textures)
+     {
+         var models = new List<Model>();
+ 
+         // One mesh per texture really drawn: faces whose variant could not be loaded join those of variant A.
+-        var groups = LevelGeometry.Build(level).GroupBy(face =>
++        var groups = LevelGeometry.Build(level).Where(face => !ProbeHole(face)).GroupBy(face =>
+         {
+             var (x, z) = LevelGeometry.CellOf(face);
+             return (face.Kind, Variant: textures.Resolve(face.Kind, surfaces.At(x, z, face.Kind)));
+--- a/src/SilverAndAsh.Game/Rendering/StairsView.cs
++++ b/src/SilverAndAsh.Game/Rendering/StairsView.cs
+@@ -52,12 +52,14 @@
+         if (stairs is null || stairs.RiseFraction <= 0f
+             || !view.MaySee(
+                 stairs.Position + new Vector3(0f, stairs.ClearHeight / 2f, 0f),
+-                StairsLook.BoundingRadius * MathF.Max(1, StairsLook.Stretch(stairs.ClearHeight))))
++                2f * StairsLook.BoundingRadius * MathF.Max(1, StairsLook.Stretch(stairs.ClearHeight))))
+         {
+             return;
+         }
+ 
+-        var place = StairsLook.Figure(stairs.Position, stairs.ClearHeight, stairs.RiseFraction);
++        var at = System.Environment.GetEnvironmentVariable("PROBE_HOLE_WORLD")?.Split(',').Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
++        var position = at is null ? stairs.Position : new Vector3(at[0], stairs.Position.Y, at[1]);
++        var place = StairsLook.Figure(position, stairs.ClearHeight, stairs.RiseFraction);
+         var lit = StairsLook.ShowsGlow(stairs.CanInteract);
+         var glow = StairsLook.GlowTint(seconds);
+         if (Model(stairs, surfaces, textures) is { } model)

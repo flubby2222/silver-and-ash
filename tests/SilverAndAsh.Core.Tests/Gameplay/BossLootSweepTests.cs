@@ -61,13 +61,14 @@ public class BossLootSweepTests
             Assert.Equal(2, run.Pieces.Count(piece => piece.Source == LootReport.Gorm));
         }
 
-        var built = BossRoomColumns.Place(LevelGenerator.Generate(Templates, seed, Balance.Default.Layout), Balance.Default.Columns);
+        // With its fittings (issue #1813): they say where the staircase rises, and their coffins and barrels stand in the way.
+        var built = RoomFittingsPlacement.Place(
+            BossRoomColumns.Place(LevelGenerator.Generate(Templates, seed, Balance.Default.Layout), Balance.Default.Columns));
         var world = new GameWorld(built.Level, built.Seed, Balance.Default, built.Doors, built.Rooms, built.Chests);
         var level = world.Level;
         var cells = world.Rooms.First(room => room.Kind == RoomKind.Boss).Cells;
-        var (stairsX, stairsZ) = Stairs.CellIn(cells);
-        var stairs = level.CellCenter(stairsX, stairsZ);
-        var floor = level[stairsX, stairsZ].FloorHeight;
+        var stairs = Stairs.PlaceIn(level, cells);
+        var floor = level.CellAt(stairs).FloorHeight;
         var (minX, maxX) = (cells.Min(c => c.X) * Level.CellSize, (cells.Max(c => c.X) + 1) * Level.CellSize);
         var (minZ, maxZ) = (cells.Min(c => c.Z) * Level.CellSize, (cells.Max(c => c.Z) + 1) * Level.CellSize);
         var cases = 0;

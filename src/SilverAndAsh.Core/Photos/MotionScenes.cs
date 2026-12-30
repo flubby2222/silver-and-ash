@@ -214,6 +214,7 @@ public static class MotionScenes
             {
                 Ticks = SimulationClock.SecondsToTicks(studio.Balance.Gorm.StairsRiseTime) + 40,
             }),
+        .. StairsScenes.Clips(),
         new("column-breaking", "The breaking column of the showroom from 6 m: it stands at Z2, breaks, falls apart in its dust and lies as Z3 (issue #601).",
             BeforeBreakingColumn, FrameEvery: 3),
         ThrowingKnivesScenes.Ricochet(),
