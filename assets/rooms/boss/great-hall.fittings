@@ -11,6 +11,10 @@ look D D D  1 5 2 6
 # The gate this is laid out round. The second cell of the boss door may lie on the other side: a 'group gate' goes along.
 gate 7 0 8 0
 
+# Where the spiral staircase rises once Gorm is dead: a corner of four cells, their ceiling is open above it. The hole in
+# the vault (gewoelbe_loch_1 to _4 and the ring of masonry, at the end) is built round this place: move all of them or none.
+stairs 16 12
+
 # What stands in the way. Small things and slabs do not.
 body prop_fass        round 0.36                   0 0.96
 body sarg             box -0.94 -0.33 0.94 0.33    0 0.4
@@ -168,9 +172,8 @@ model boden_bruch 27 0 20 0
 model boden_bruch_b 28 0 17 0
 prop boden_splitter 25.3 0 18.4 20
 prop boden_splitter 21.4 0 28.7 200
-# Damp. Two key stones over the middle aisle drip: a wet skin on the stone, the stains on the worn path below it
+# Damp. Water drips from the hole and from the key stone behind it: the stains on the worn path below them
 # (x, height, z, reach, strength; a stain ends at about four fifths of its reach).
-model schlussstein_nass 16 4.25 12 0
 model schlussstein_nass 16 4.25 20 0
 damp 15.95 0 12.0  0.71 1
 damp 16.3 0 11.5  0.46 1
@@ -255,11 +258,11 @@ model gewoelbe_16_6_l 8 4.25 8 0
 model gewoelbe_16_6 24 4.25 8 180
 model gewoelbe_16_6_l 24 4.25 2 180
 model schlussstein 16 4.25 5 0
-model gewoelbe_16_8 8 4.25 8 0
-model gewoelbe_16_8_l 8 4.25 16 0
-model gewoelbe_16_8 24 4.25 16 180
-model gewoelbe_16_8_l 24 4.25 8 180
-model schlussstein 16 4.25 12 0
+model gewoelbe_loch_1 8 4.25 8 0
+model gewoelbe_loch_2 8 4.25 16 0
+model gewoelbe_loch_3 24 4.25 16 0
+model gewoelbe_loch_4 24 4.25 8 0
+model gewoelbe_loch_ring 16 0 12 0
 model gewoelbe_16_8 8 4.25 16 0
 model gewoelbe_16_8_l 8 4.25 24 0
 model gewoelbe_16_8 24 4.25 24 180

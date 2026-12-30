@@ -648,6 +648,14 @@
     "heavyKnockbackMax": 0.25           // a heavy enemy (variant ghoul, crypt warden) takes at most this share of a push, whatever its knockbackFactor; 0 = stands firm
   },
 
+  "impact": {                           // an enemy a blow hurls back (club, counter; not the whip's pull) takes damage where it hits (issue #1035; provisional)
+    "wallDamage": 10,                   // damage against a wall or a column, once a flight; 0 = none
+    "enemyDamage": 10,                  // damage to both where it flies into another enemy, once for each of them a flight; nothing chains; 0 = none
+    "minPathLeft": 0.5,                 // m of the push that must still point into what it hits: a graze or the last stretch does not hurt
+    "shove": 1,                         // m the enemy it flew into is pushed, times its knockbackFactor, a heavy one at most weight.heavyKnockbackMax of it; Gorm never; 0 = not moved
+    "shoveTime": 0.15                   // s the shove takes, at most 5
+  },
+
   "skills": {                           // skill points to learn skills with (issue #502)
     "levelsPerPoint": 3                 // a point on every level that is a multiple of this (3: levels 3, 6, 9 ...); at most 20
   },

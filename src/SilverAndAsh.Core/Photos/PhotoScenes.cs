@@ -658,6 +658,7 @@ public static class PhotoScenes
                 Ticks = 600,
                 StopWhen = world => world.Stairs is { CanInteract: true },
             }),
+        .. StairsScenes.Photos(),
         .. BossLootScenes.All(),
     ];
 
@@ -1285,11 +1286,11 @@ public static class PhotoScenes
         }
     }
 
-    // The staircase of the showroom with its label, from the floor of its hall (issue #727): both under the 6 m ceiling.
+    // The staircase of the showroom with its label, from the floor of its hall (issue #727): the label under the 6 m ceiling, the top of the staircase above it.
     private static PhotoScene[] ShowroomStairsScenes() =>
     [
         new("showroom-stairs",
-            "The spiral staircase in the showroom's hall from 5 m, looking up to its top: the staircase and its label under the 6 m ceiling, nothing through it (issue #727).",
+            "The spiral staircase in the showroom's hall from 5 m, looking up: its label under the 6 m ceiling (issue #727), its upper 2 m with the lamp hidden above it (issue #1813).",
             studio => new PhotoSetup(BeforeShowroomStairs(studio, 5f))),
     ];
 

@@ -32,7 +32,7 @@ Quelle der Tabelle: `Weapons.Info` (Name, Hand, Güte) und die Abschnitte der Wa
 
 - Sie wächst linear von 0 bis 1 in `chargeTime` Sekunden und kostet linear bis zu `chargeStaminaSegments` Segmente Ausdauer. Der Preis wird Tick für Tick bezahlt, aufgerundet; wer nicht mehr zahlen kann, behält die erreichte Aufladung ("stalled") und zahlt nichts mehr; sie hängt dann fest, bis die Taste losgelassen wird.
 - Der Schaden steigt linear mit der Aufladung auf `chargeMaxMultiplier`: Faktor `1 + Aufladung * (chargeMaxMultiplier - 1)` ([ChargeBonus](../../src/SilverAndAsh.Core/Gameplay/MeleeCharge.cs), je Nahkampfwaffe eine eigene Regel in `DamageRules.Standard`).
-- Die Aufladung bestimmt außerdem, wie weit zurückgeschleudert wird: `KnockbackAt(charge)` ist `knockback` plus Aufladung mal Differenz zu `chargedKnockback` (`GameWorld.KnockBack`), gilt für jede Nahkampfwaffe, hat aber heute nur bei der Keule Werte über 0 (`balance:club.knockback`, `balance:club.chargedKnockback`; die Peitsche hat dort 0). Die Peitsche schleudert nicht zurück, sondern zieht immer mit `pullTo`, aufgeladen oder nicht (`PullIn`).
+- Die Aufladung bestimmt außerdem, wie weit zurückgeschleudert wird: `KnockbackAt(charge)` ist `knockback` plus Aufladung mal Differenz zu `chargedKnockback` (`GameWorld.KnockBack`), gilt für jede Nahkampfwaffe, hat aber heute nur bei der Keule Werte über 0 (`balance:club.knockback`, `balance:club.chargedKnockback`; die Peitsche hat dort 0). Die Peitsche schleudert nicht zurück, sondern zieht immer mit `pullTo`, aufgeladen oder nicht (`PullIn`). Wer gegen Stein oder in einen anderen Gegner geschleudert wird, nimmt zusätzlich Schaden (#1035, [Aufprall](trefferzustaende.md#aufprall-wand-säule-und-andere-gegner)).
 - Ein voll aufgeladener Schlag (Aufladung 1) mit irgendeiner Nahkampfwaffe bricht außerdem eine rissige Wand, auf die er gerichtet ist, innerhalb der Reichweite der Waffe (`BreakWalls`; die Schlaglinie muss frei sein, nicht durch Türen oder Stein daneben). Ungeladene Schläge und Schüsse lassen sie ganz. Was danach mit der Wand geschieht, steht auf der Seite [Level und Räume](level.md).
 
 **Die Nahkampfwaffen im Einzelnen.** Jede hat einen eigenen Abschnitt in `balance.json` mit gleichem Schema (`cooldown`, `damage`, `nearDamage`, `farDamage`, `chargeTime`, `chargeMaxMultiplier`, `chargeStaminaSegments`, `range`, `angle`, `coneStartBehind`, `knockback`, `chargedKnockback`, `knockbackTime`, `pullTo`); Unterschiede in der Wirkung kommen nur aus diesen Werten.
@@ -84,10 +84,6 @@ Jeder Treffer mit der **anderen** Hand (Nah- oder Fernkampf) zählt die Kombo ei
 ## Taumeln durch Aufladung (ist so)
 
 Je weiter ein Nahkampfschlag aufgeladen ist, desto wahrscheinlicher bringt er den Getroffenen kurz ins Taumeln: Die Chance ist die Aufladung selbst, für Klinge, Keule, Jagdaxt und Peitsche gleich. Fernwaffen lösen es nie aus. Dauer und Schonzeit: [Trefferzustände](trefferzustaende.md).
-
-## Geplant (nicht im Spiel)
-
-Aus [docs/design/trefferzustaende.md](../design/trefferzustaende.md): Wandschaden beim Schleudern; Einzelheiten und Issue-Nummern in [Trefferzustände](trefferzustaende.md).
 
 ## Ungeprüft
 

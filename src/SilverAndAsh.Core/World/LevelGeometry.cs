@@ -25,7 +25,8 @@ public readonly record struct Face(Vector3 A, Vector3 B, Vector3 C, Vector3 D, V
 /// Turns a <see cref="Level"/> into the faces that can actually be seen: floor and ceiling of every walkable
 /// cell, a wall face wherever a walkable cell borders a solid one, and the vertical pieces between walkable
 /// cells of different heights (step edges, pit walls). Faces between two solid cells are never visible and are
-/// left out. Built once when a level is loaded, not every frame.
+/// left out. So is the ceiling over the place of a staircase that rises through it (<see cref="Level.StairsPlace"/>, issue
+/// #1813): the vault and the ring of masonry among the fittings of the room close it. Built once when a level is loaded, not every frame.
 /// </summary>
 public static class LevelGeometry
 {
@@ -43,6 +44,7 @@ public static class LevelGeometry
     {
         ArgumentNullException.ThrowIfNull(level);
         var faces = new List<Face>();
+        var open = level.StairsPlace is { } stairs ? Gameplay.Stairs.CellsAt(stairs) : [];
         var cutouts = level.WallCutouts.ToDictionary(cutout => (cutout.X, cutout.Z, cutout.Behind.Dx, cutout.Behind.Dz));
 
         for (var z = 0; z < level.Depth; z++)
@@ -55,7 +57,11 @@ public static class LevelGeometry
                     continue;
                 }
 
-                AddFloorAndCeiling(faces, x, z, cell);
+                AddFloor(faces, x, z, cell);
+                if (!open.Contains((x, z)))
+                {
+                    AddCeiling(faces, x, z, cell);
+                }
 
                 foreach (var (dx, dz, normal) in Directions)
                 {
@@ -110,23 +116,27 @@ public static class LevelGeometry
         return ((int)MathF.Floor(middle.X / Level.CellSize), (int)MathF.Floor(middle.Z / Level.CellSize));
     }
 
-    private static void AddFloorAndCeiling(List<Face> faces, int x, int z, Cell cell)
+    private static void AddFloor(List<Face> faces, int x, int z, Cell cell)
     {
-        var x0 = x * Level.CellSize;
-        var x1 = x0 + Level.CellSize;
-        var z0 = z * Level.CellSize;
-        var z1 = z0 + Level.CellSize;
+        var (x0, x1, z0, z1) = Edges(x, z);
         var floor = cell.FloorHeight;
-        var ceiling = cell.CeilingHeight;
-
-        // Same four corners, opposite order: the floor is seen from above, the ceiling from below.
         faces.Add(new Face(
             new Vector3(x0, floor, z0), new Vector3(x0, floor, z1), new Vector3(x1, floor, z1), new Vector3(x1, floor, z0),
             Vector3.UnitY, SurfaceKind.Floor));
+    }
+
+    // The same four corners as the floor in the opposite order: it is seen from below.
+    private static void AddCeiling(List<Face> faces, int x, int z, Cell cell)
+    {
+        var (x0, x1, z0, z1) = Edges(x, z);
+        var ceiling = cell.CeilingHeight;
         faces.Add(new Face(
             new Vector3(x1, ceiling, z0), new Vector3(x1, ceiling, z1), new Vector3(x0, ceiling, z1), new Vector3(x0, ceiling, z0),
             -Vector3.UnitY, SurfaceKind.Ceiling));
     }
+
+    private static (float X0, float X1, float Z0, float Z1) Edges(int x, int z) =>
+        (x * Level.CellSize, (x * Level.CellSize) + Level.CellSize, z * Level.CellSize, (z * Level.CellSize) + Level.CellSize);
 
     // A hole still fits under the cell's ceiling: a later copy of the level may have lowered the ceiling or raised the
     // floor (Level.WithCells). If not, the wall face is drawn whole, as for a hole whose wall is gone.

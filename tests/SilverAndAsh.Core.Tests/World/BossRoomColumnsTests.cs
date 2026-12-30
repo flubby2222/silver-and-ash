@@ -48,7 +48,7 @@ public class BossRoomColumnsTests
     }
 
     [Fact]
-    public void No_column_comes_near_gorms_place_or_the_cell_the_staircase_rises_in()
+    public void No_column_comes_near_gorms_place_or_the_cells_the_staircase_rises_in()
     {
         var required = ColumnPlacement.RequiredGap(Standard);
         foreach (var level in Levels.Value)
@@ -56,7 +56,14 @@ public class BossRoomColumnsTests
             var boss = Boss(level);
             var gorm = Level.ToGrid(level.Level.BossPositions.Single().X, level.Level.BossPositions.Single().Z);
             Assert.Contains(gorm, BossRoomColumns.KeptClear(boss));
-            Assert.Contains(Stairs.CellIn(boss.FloorCells), BossRoomColumns.KeptClear(boss));
+
+            // The staircase of the hall stands on a corner of four cells (issue #1813).
+            var stairs = Stairs.PlaceIn(level.Level, boss.FloorCells);
+            foreach (var (x, z) in ((float X, float Z)[])[(-1f, -1f), (1f, -1f), (-1f, 1f), (1f, 1f)])
+            {
+                Assert.Contains(Level.ToGrid(stairs.X + x, stairs.Z + z), BossRoomColumns.KeptClear(boss));
+            }
+
             Assert.All(level.Level.Columns, column => Assert.All(
                 BossRoomColumns.KeptClear(boss), cell => Assert.True(ColumnPlacement.GapToCell(column, cell) >= required)));
         }
@@ -133,21 +140,24 @@ public class BossRoomColumnsTests
     [Fact]
     public void The_grid_points_on_the_staircase_and_at_gorms_place_stay_empty()
     {
-        // Three to a side: the middle one would stand where the staircase rises after Gorm's death, the middle one of the
-        // side Gorm waits on (which side that is depends on how the room is turned) right beside him.
+        // Three to a side: the middle one and the one towards the gate would stand right beside the place where the staircase
+        // rises after Gorm's death (between the two, on a corner of four cells, issue #1813), the middle one of the side Gorm
+        // waits on (which side that is depends on how the room is turned) right beside him.
         var generated = LevelGenerator.Generate(Templates, 3, Balance.Default.Layout);
         var boss = Boss(generated);
         var grid = Standard with { BossRoomPerSide = 3, BossRoomSpacing = 8f };
         var points = BossRoomColumns.Grid(boss, grid).ToList();
-        var (stairs, gorm) = (Stairs.CellIn(boss.FloorCells), Assert.Single(boss.BossSlots!));
+        var stairs = Stairs.CellsAt(RoomFittingsPlacement.Place(generated).Level.StairsPlace!.Value);
+        var gorm = Assert.Single(boss.BossSlots!);
         var required = ColumnPlacement.RequiredGap(grid);
+        bool AtTheStairs(Column point) => stairs.Any(cell => ColumnPlacement.GapToCell(point, cell) < required);
 
         var placed = BossRoomColumns.Place(generated, grid);
 
-        Assert.Single(points, point => ColumnPlacement.GapToCell(point, stairs) < required);
+        Assert.Equal(2, points.Count(AtTheStairs));
         Assert.Single(points, point => ColumnPlacement.GapToCell(point, gorm) < required);
-        Assert.Equal(points.Where(point => ColumnPlacement.GapToCell(point, stairs) >= required && ColumnPlacement.GapToCell(point, gorm) >= required), placed.Level.Columns);
-        Assert.Equal(7, placed.Level.Columns.Count);
+        Assert.Equal(points.Where(point => !AtTheStairs(point) && ColumnPlacement.GapToCell(point, gorm) >= required), placed.Level.Columns);
+        Assert.Equal(6, placed.Level.Columns.Count);
     }
 
     /// <summary>

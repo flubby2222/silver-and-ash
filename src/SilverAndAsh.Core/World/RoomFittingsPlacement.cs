@@ -81,7 +81,8 @@ public static class RoomFittingsPlacement
                 .WithWallCutouts([.. level.WallCutouts, .. placed.Holes])
                 .WithSolids([.. level.Solids, .. models.Select(FittingSolid.Of).OfType<FittingSolid>()])
                 .WithLights([.. level.Lights(), .. lights])
-                .WithLayers([.. level.Layers(), .. placed.Layers]),
+                .WithLayers([.. level.Layers(), .. placed.Layers])
+                .WithStairsPlace(placed.Stairs),
             Fittings = new PlacedFittings(placed.Tiles, placed.Niches, placed.Pillars, models) { Holes = placed.Holes, Lights = lights },
         };
     }
@@ -98,6 +99,7 @@ public static class RoomFittingsPlacement
     {
         var level = generated.Level;
         var inLevel = fittings.Moved(FittingMove.By(room.X, room.Z));
+        placed.Stairs ??= inLevel.Stairs;
         var atGate = FittingMove.By(0, 0);
         if (inLevel.Gate is { } gate)
         {
@@ -230,7 +232,9 @@ public static class RoomFittingsPlacement
 
         public List<SurfaceLayer> Layers { get; } = [];
 
-        public bool HasAny =>
+        public Vector2? Stairs { get; set; }
+
+        public bool HasAny => Stairs is not null ||
             Tiles.Count + Niches.Count + Pillars.Count + Models.Count + Holes.Count + Lights.Count + Layers.Count > 0;
 
         public void Add(Level level, TextureVariant wall, CellSet room, Fitting piece)

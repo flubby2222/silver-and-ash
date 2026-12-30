@@ -186,6 +186,7 @@ public sealed class Level
             Solids = Solids,
             PlacedLights = PlacedLights,
             PlacedLayers = PlacedLayers,
+            StairsPlace = StairsPlace,
         };
     }
 
@@ -221,6 +222,7 @@ public sealed class Level
             Solids = Solids,
             PlacedLights = PlacedLights,
             PlacedLayers = PlacedLayers,
+            StairsPlace = StairsPlace,
         };
     }
 
@@ -289,6 +291,7 @@ public sealed class Level
             Solids = list,
             PlacedLights = PlacedLights,
             PlacedLayers = PlacedLayers,
+            StairsPlace = StairsPlace,
         };
     }
 
@@ -317,6 +320,7 @@ public sealed class Level
             Solids = [.. Solids.Where(solid => solid is not TSolid), .. list],
             PlacedLights = PlacedLights,
             PlacedLayers = PlacedLayers,
+            StairsPlace = StairsPlace,
         };
     }
 
@@ -497,6 +501,7 @@ public sealed class Level
             Solids = Solids,
             PlacedLights = list,
             PlacedLayers = PlacedLayers,
+            StairsPlace = StairsPlace,
         };
     }
 
@@ -542,8 +547,27 @@ public sealed class Level
             Solids = Solids,
             PlacedLights = PlacedLights,
             PlacedLayers = list,
+            StairsPlace = StairsPlace,
         };
     }
+
+    /// <summary>
+    /// Where the staircase of the boss room rises (issue #1813), in metres on the ground plane, if the fittings of the room
+    /// name a place (<see cref="RoomFittings.Stairs"/>): a corner of four cells, whose ceiling is open for it
+    /// (<see cref="LevelGeometry"/>). Null: in the middle cell. Asked by <see cref="Gameplay.Stairs.PlaceIn"/>.
+    /// </summary>
+    internal Vector2? StairsPlace { get; private init; }
+
+    /// <summary>A copy of this level whose staircase rises at <paramref name="place"/> (everything else stays).</summary>
+    internal Level WithStairsPlace(Vector2? place) =>
+        new(_cells, PlayerStartX, PlayerStartZ, _dummyCells, _ghoulCells, _batCells, _bossCells, _wardenCells, _skeletonCells)
+        {
+            WallCutouts = WallCutouts,
+            Solids = Solids,
+            PlacedLights = PlacedLights,
+            PlacedLayers = PlacedLayers,
+            StairsPlace = place,
+        };
 
     private void CheckCutout(WallCutout cutout)
     {
@@ -575,6 +599,7 @@ public sealed class Level
             Solids = Solids,
             PlacedLights = PlacedLights,
             PlacedLayers = PlacedLayers,
+            StairsPlace = StairsPlace,
         };
 
     /// <summary>True if (x, z) is a grid position inside the level.</summary>

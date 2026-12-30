@@ -179,6 +179,8 @@ gorm-stones-early | ticks 1 menu None ----- | Gorm in phase 2 has just shaken si
 gorm-stones-late | ticks 1 menu None ----- | The same stones shortly before they land: the discs nearly fill their rings (issue #1045).
 stairs-4m | ticks 600 menu None ----S | The spiral staircase of stone, standing in the boss room after Gorm's death, seen from 4 m, its lamp lit (issue #300).
 stairs-10m | ticks 600 menu None ----S | Like stairs-4m, from 10 m: what is left of its outline at that distance (issue #300).
+stairs-hole | ticks 1 menu None --O-- | The hole in the vault of Gorm's hall from below, seen at eye height from beside its middle while he still lives: the ring of masonry and the shaft above it (issue #1813).
+stairs-in-hole | ticks 600 menu None --O-S | The same place with the staircase standing: its top goes up into the hole and past the ring (issue #1813).
 gorm-loot-4m | ticks 120 menu None --O-- | Gorm dead on his face in his boss room, seen from 4 m, from behind him: his piece of equipment, his blood vial and his silver lie next to the body, none of them under it (issues #833, #1530).
 gorm-loot-8m | ticks 120 menu None --O-- | The same from 8 m, from behind him and his left: the loot is still seen next to the body (issue #833).
 gorm-loot-before | ticks 120 menu None --O-- | The same from before him, at eye height 3 m beyond his body: equipment, silver and blood vial are seen past it, none of them hidden by it (issue #1530).
@@ -326,7 +328,7 @@ column-hit2-6m | ticks 1 menu None ----- | The breaking column of the showroom: 
 column-hit2-10m | ticks 1 menu None ----- | The breaking column of the showroom: 2 blows, from 10 m (issue #601).
 column-broken-6m | ticks 1 menu None ----- | The breaking column of the showroom: Broken, from 6 m (issue #601).
 column-broken-10m | ticks 1 menu None ----- | The breaking column of the showroom: Broken, from 10 m (issue #601).
-showroom-stairs | ticks 1 menu None ----- | The spiral staircase in the showroom's hall from 5 m, looking up to its top: the staircase and its label under the 6 m ceiling, nothing through it (issue #727).
+showroom-stairs | ticks 1 menu None ----- | The spiral staircase in the showroom's hall from 5 m, looking up: its label under the 6 m ceiling (issue #727), its upper 2 m with the lamp hidden above it (issue #1813).
 showroom-boss-door | ticks 1 menu None ----- | The boss door of the showroom's section A from 4.5 m in front of its middle, looking at it 2.5 m up: the portal over two cells with its label (issue #599).
 equipment-rifle | ticks 1 menu None ----- | The rifle (Rare) lying in the showroom, 0.8 m away: "[F] Take Rifle (Rare)" in bone white (issues #317, #832).
 equipment-swap | ticks 1 menu None ----- | The rifle within reach with every ranged place taken: "[F] Swap Pistol for Rifle (Rare)" and "[F] Swap" on its card (issue #1576).

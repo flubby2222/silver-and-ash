@@ -20,6 +20,12 @@ public sealed record RoomFittings
     /// <summary>The door the pieces at the gate are laid out round, or null if there are none.</summary>
     public FittedGate? Gate { get; init; }
 
+    /// <summary>
+    /// Where the staircase rises once the boss is dead (issue #1813), in metres: the corner of four cells whose ceiling is
+    /// open above it. Null: in the middle cell of the room, under a closed ceiling.
+    /// </summary>
+    public Vector2? Stairs { get; init; }
+
     /// <summary>Where the inside of the room as it was drawn lies now; null if nobody said (no file).</summary>
     public RoomPlan? Plan { get; init; }
 
@@ -28,8 +34,11 @@ public sealed record RoomFittings
         Looks = [.. Looks.Select(look => look.Moved(move))],
         Groups = [.. Groups.Select(group => group.Moved(move))],
         Gate = Gate?.Moved(move),
+        Stairs = Stairs is { } stairs ? OnGround(move.Point(new Vector3(stairs.X, 0f, stairs.Y))) : null,
         Plan = Plan?.Moved(move),
     };
+
+    private static Vector2 OnGround(Vector3 point) => new(point.X, point.Z);
 }
 
 /// <summary>What the cells of a room, or a rectangle of them, look like.</summary>

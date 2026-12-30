@@ -281,10 +281,12 @@ public class HitReactionTests
     public void The_game_throws_the_bodies_with_what_HeldBlows_shows()
     {
         var events = File.ReadAllText(Path.Combine(RepositoryFiles.Find("src/SilverAndAsh.Game"), "RunEvents.cs"));
-        var shown = events.IndexOf("foreach (var gameEvent in session.HeldBlows.Shown)", StringComparison.Ordinal);
+        // What HeldBlows shows, and of that the hits of impacts only when the drawn figure is there (issue #1035).
+        var source = events.IndexOf(": session.HeldImpacts.Read(session.HeldBlows.Shown);", StringComparison.Ordinal);
+        var shown = events.IndexOf("foreach (var gameEvent in shown)", StringComparison.Ordinal);
         var call = events.IndexOf("ShowRecoil(gameEvent);", StringComparison.Ordinal);
 
-        Assert.True(shown >= 0 && call > shown, "The reaction is not fed from the shown events.");
+        Assert.True(source >= 0 && shown > source && call > shown, "The reaction is not fed from the shown events.");
         Assert.Equal(call, events.LastIndexOf("ShowRecoil(gameEvent);", StringComparison.Ordinal));
         Assert.Contains("session.HeldBlows.Waits(hit)", events, StringComparison.Ordinal);
         Assert.Contains("session.HeldBlows.CameBeforeWarning(hit)", events, StringComparison.Ordinal);

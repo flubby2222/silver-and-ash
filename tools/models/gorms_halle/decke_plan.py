@@ -9,6 +9,7 @@ WURZEL = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)
 PLAN = os.path.join(WURZEL, "assets", "rooms", "boss", "great-hall.fittings")
 XS, ZS = (2, 8, 24, 30), (2, 8, 16, 24, 30)          # Waende und Saeulen der Vorlage great-hall.txt (Meter ab der Ecke)
 Y = 4.25
+LOCH = (16, 12)                                       # hier faehrt die Wendeltreppe durch (Zeile "stairs", loch_bauen.py, #1813)
 KOPF = "# ---- The vault, 4.25 m up: above every fight. Written by tools/models/gorms_halle/decke_plan.py"
 out = []
 
@@ -20,6 +21,11 @@ def zeile(name, x, z, grad=0):
 for x0, x1 in zip(XS, XS[1:]):
     for z0, z1 in zip(ZS, ZS[1:]):
         w, d = x1 - x0, z1 - z0
+        if x0 < LOCH[0] < x1 and z0 < LOCH[1] < z1:
+            for nummer, (x, z) in enumerate(((x0, z0), (x0, z1), (x1, z1), (x1, z0)), start=1):
+                zeile("gewoelbe_loch_%d" % nummer, x, z)
+            out.append("model gewoelbe_loch_ring %g 0 %g 0" % LOCH)
+            continue
         # ohne Zusatz: +x +z, um 180 Grad gedreht -x -z; "_l": +x -z, gedreht -x +z. Das 6 x 6 ist um 90 Grad gedreht gleich
         gleich = w == d
         rechts, links = "gewoelbe_%d_%d" % (w, d), "gewoelbe_%d_%d" % (w, d) + ("" if gleich else "_l")

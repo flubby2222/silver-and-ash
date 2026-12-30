@@ -44,6 +44,7 @@ public sealed partial class GameWorld
         var struck = new StruckTargets();
         var kills = new AttackKills();
         var staggering = new List<(IEnemy Enemy, bool Countered)>();
+        var struckTogether = new HashSet<int>(); // complete once the loop is through, long before anything has flown
         foreach (var target in Targets.Where(target => target.IsHittable).ToList())
         {
             if (MeleeStrike.Hits(Level, swing.Origin, swing.Direction, target.Body, values))
@@ -53,6 +54,8 @@ public sealed partial class GameWorld
                     DeflectBlow(target, attacker, swing.Weapon, swing.Origin);
                     continue;
                 }
+
+                struckTogether.Add(target.Id);
 
                 // A melee weapon hits the whole body at once - it has no hit zone (and so no headshot bonus).
                 // Whether it comes in time is asked before the damage: a blow that kills counters as well.
@@ -68,11 +71,11 @@ public sealed partial class GameWorld
 
                 if (counters)
                 {
-                    Counter((IEnemy)target, attacker, swing);
+                    Counter((IEnemy)target, attacker, swing, struckTogether);
                 }
                 else if (!AwaitsItsCounter(target))
                 {
-                    PushOrPull(target, attacker, swing);
+                    PushOrPull(target, attacker, swing, struckTogether);
                 }
 
                 if (staggers || counters)
@@ -153,16 +156,16 @@ public sealed partial class GameWorld
     /// then gives the bonus of the tier it reached. Passive damage counts for nothing; it gives the bonus of the tier
     /// that runs right now. The dead have no combo.
     /// </summary>
-    private void CountForCombo(Weapon weapon, Player attacker, AttackKills kills)
+    private void CountForCombo(WeaponHand? hand, Player attacker, AttackKills kills)
     {
         if (attacker.IsDead || kills.HasComboBonus)
         {
             return;
         }
 
-        if (HandCombo.HandOf(weapon) is { } hand)
+        if (hand is { } struckWith)
         {
-            attacker.Combo.Count(hand, _events);
+            attacker.Combo.Count(struckWith, _events);
         }
 
         kills.SetComboBonus(attacker.Combo.Bonus);
@@ -276,12 +279,12 @@ public sealed partial class GameWorld
     }
 
     // A blow that is no counter: what the weapon does by itself.
-    private void PushOrPull(ITarget target, Player attacker, MeleeSwung swing)
+    private void PushOrPull(ITarget target, Player attacker, MeleeSwung swing, IReadOnlySet<int> struckTogether)
     {
         var values = Balance.Melee(swing.Weapon);
         if (target is IEnemy { OnlyCountersMoveIt: false })
         {
-            KnockBack(target, attacker, values.KnockbackAt(swing.Charge), values.KnockbackTime);
+            KnockBack(target, attacker, values.KnockbackAt(swing.Charge), values.KnockbackTime, struckTogether);
         }
 
         if (target is IEnemy { CanBePulled: true })
@@ -291,11 +294,14 @@ public sealed partial class GameWorld
     }
 
     // How far: the push in metres times the enemy's own factor (issue #1023), at most the share of its weight class (#1087).
-    private void KnockBack(ITarget target, Player attacker, float push, float seconds)
+    // A push that began hurls it: from now on it takes damage where it hits (issue #1035). Open to the tests: only one player
+    // swings in this world today, and a hurl by another one must count for them (online co-op).
+    internal void KnockBack(ITarget target, Player attacker, float push, float seconds, IReadOnlySet<int>? struckTogether = null)
     {
-        if (target is IEnemy { IsDead: false, Knockback: { } knockback } enemy)
+        if (target is IEnemy { IsDead: false, Knockback: { } knockback } enemy
+            && knockback.Blow(target.Body.Position - attacker.Position, push, seconds, Balance.Weight.KnockbackMax(WeightClasses.Of(enemy))))
         {
-            knockback.Blow(target.Body.Position - attacker.Position, push, seconds, Balance.Weight.KnockbackMax(WeightClasses.Of(enemy)));
+            knockback.Hurl = new Hurl(attacker, struckTogether ?? new HashSet<int>());
         }
     }
 
@@ -434,6 +440,14 @@ public sealed partial class GameWorld
             _events.Insert(eventsBefore + 1, new TargetHitBy(target.Id, attacker.Id, hit.Weapon) { Hard = target is TrainingDummy, Charge = hit.Charge });
         }
 
+        Settle(target, HandCombo.HandOf(hit.Weapon), attacker, kills, wasAlive, counted, dealt);
+        return counted;
+    }
+
+    // What follows from damage, whether a weapon dealt it or an impact (issue #1035, no hand): the target wakes, a death pays
+    // experience and heals, and what was dealt heals by the Leech item.
+    private void Settle(ITarget target, WeaponHand? hand, Player attacker, AttackKills kills, bool wasAlive, bool counted, int dealt)
+    {
         // A sleeping enemy that is hit wakes up - together with its whole room (the room is not sealed by that). Since
         // issue #424 this is only the boss room: a combat room's enemies are hidden (not hittable) until it seals.
         if (_asleep.Contains(target.Id))
@@ -447,7 +461,7 @@ public sealed partial class GameWorld
         // Before the experience (issue #1593): the killing hit counts up or breaks the combo first, then its tier applies.
         if (counted && target is IEnemy)
         {
-            CountForCombo(hit.Weapon, attacker, kills);
+            CountForCombo(hand, attacker, kills);
         }
 
         if (wasAlive && target is IEnemy { IsDead: true } beaten)
@@ -467,8 +481,6 @@ public sealed partial class GameWorld
         {
             attacker.HealByLeechItem(dealt, _events);
         }
-
-        return counted;
     }
 
     /// <summary>
