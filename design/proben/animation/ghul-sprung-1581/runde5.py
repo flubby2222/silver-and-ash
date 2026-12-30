@@ -50,6 +50,9 @@ class Sprung:
     }
     BOGEN, H_AB, H_AN = .27, .13, .15       # Bogen der Mitte im Flug, Hoehe beim Absprung und beim Aufsetzen
     AUSLAUF = 24
+    # Stellschrauben, die Runde 6 anders setzt: Weg der Ansage (Meter bei 4 und 7 m), Tick des Abstosses, wie stark der Koerper mit den Schritten wiegt
+    WEG, ABSTOSS, WIEGEN = ([4, 7], [1.75, 2.40]), 33, ([0, 12, 30, 38], [1, .8, .75, 0])
+    SCHLEICH = ([0, 8, 16, 25, 32, 42], [PHI0, 12 / 18, 21 / 18, 30 / 18, 39 / 18, 48 / 18])
     EINZUG = 60            # ab hier zieht er die Beine unter den Koerper
 
     def __init__(self, weit=5.5, treffer=True, mod=None):
@@ -65,14 +68,15 @@ class Sprung:
     # -- Weg der Mitte in der Welt: z in Sprungrichtung, x quer; Tick 0 bis ende
     def _weg(self):
         d = self.weit / GROESSE
-        anlauf = np.interp(self.weit, [4, 7], [1.75, 2.40]) / GROESSE
+        anlauf = np.interp(self.weit, *self.WEG) / GROESSE
         self.jaeger = np.array([-SEITE, np.sqrt(d * d - SEITE ** 2)])
         self.v_flug = vf = (self.jaeger[1] - anlauf) / (AN - AB)
 
         def tempo(m):
-            return np.array([spur([(0, V_LAUF), (5, .80 * V_LAUF + .2 * m), (13, m * 1.15), (22, m), (32, m * .9), (37, .45 * vf + .3 * m), (42, vf, "k"), (43, vf)], t) for t in range(AB + 1)])
+            k = self._tempo(m, vf)
+            return np.array([spur(k, t) for t in range(AB + 1)])
 
-        a, b = 0., V_LAUF
+        a, b = 0., self.M_BIS * V_LAUF
         for _ in range(50):
             m = (a + b) / 2
             a, b = (m, b) if tempo(m)[1:].sum() < anlauf else (a, m)
@@ -96,6 +100,12 @@ class Sprung:
             x0 = -dx.sum()
         self.ort = np.stack([x0 + np.cumsum(dx), np.cumsum(dz)], 1)
 
+    M_BIS = 1.
+
+    def _tempo(self, m, vf):
+        """Tempo der Mitte in der Ansage; m wird so gesucht, dass der Weg stimmt."""
+        return [(0, V_LAUF), (5, .80 * V_LAUF + .2 * m), (13, m * 1.15), (22, m), (32, m * .9), (37, .45 * vf + .3 * m), (42, vf, "k"), (43, vf)]
+
     def _takt(self):
         """Phase des Laufs nach dem Aufsetzen, so schnell, dass die Hand liegen bleibt; langsamer als im Spiel nie."""
         p = [PHI_AN]
@@ -104,7 +114,7 @@ class Sprung:
         # vor AN rueckwaerts
         vor = [PHI_AN - (AN - t) * max(self.v_flug / SCHRITT, 1 / 18) for t in range(AN)]
         self.phase = np.array(vor + p)
-        self.schleich = np.interp(np.arange(AB + 1), [0, 8, 16, 25, 32, 42], [PHI0, 12 / 18, 21 / 18, 30 / 18, 39 / 18, 48 / 18])
+        self.schleich = np.interp(np.arange(AB + 1), *self.SCHLEICH)
 
     def _koerper(self):
         n = self.ende + 1
@@ -117,7 +127,7 @@ class Sprung:
         # Hoehe: Abstoss mit dem Tempo, mit dem der Bogen beginnt
         i, T = AT["RootLift"], AN - AB
         v0 = (4 * self.BOGEN + self.H_AN - self.H_AB) / T
-        tief, t0 = spur(self.K["RootLift"], 33), 33
+        tief, t0 = spur(self.K["RootLift"], self.ABSTOSS), self.ABSTOSS
         for t in range(t0, AN + 1):
             if t <= AB:
                 u, h = (t - t0) / (AB - t0), AB - t0
@@ -127,7 +137,7 @@ class Sprung:
                 soll[t, i] = self.H_AB * (1 - u) + self.H_AN * u + 4 * self.BOGEN * u * (1 - u)
         # Im Anlauf schwingt der Koerper weiter mit den Schritten, schwaecher
         for t in range(AB + 1):
-            wiegen = (lauf(self.schleich[t]) - mitte) * np.interp(t, [0, 12, 30, 38], [1, .8, .75, 0])
+            wiegen = (lauf(self.schleich[t]) - mitte) * np.interp(t, *self.WIEGEN)
             wiegen[[AT[k] for k in ("RootYaw", "TorsoYaw", "TorsoRoll")]] *= np.interp(t, [0, 8], [1, .7])   # ganz reicht der gefaltete Arm nicht mit
             soll[t] += wiegen
         w = np.zeros((n, 20))

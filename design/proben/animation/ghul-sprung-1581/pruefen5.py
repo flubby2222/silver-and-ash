@@ -11,7 +11,7 @@ import runde5
 BODEN, RUTSCH, JAEGER, SCHLAG = 2.5, 2.0, 4.0, 63      # cm, cm, cm, Tick
 
 
-def pruefe(b, alles=False):
+def pruefe(b, langsamst=1., hand_vor=0.):
     m, funde, T = b.mod, [], range(-20, b.ende + 21)
     h, o = np.array([b.haltung(t)[0] for t in T]), np.array([b.haltung(t)[1] for t in T]) * G
     v = np.linalg.norm(np.diff(o, axis=0), axis=1) * 60
@@ -19,7 +19,7 @@ def pruefe(b, alles=False):
     d = np.abs(np.diff(h, axis=0))[:, g].max(1)
     grenze = max(np.abs(lauf((i + 1) / 18) - lauf(i / 18))[g].max() for i in range(18))
     z = {"tempo": (v.min(), v.max()), "sprung": np.abs(np.diff(v)).max(), "gelenk": (d.max(), T[int(d.argmax()) + 1]), "grenze": grenze}
-    if v.min() < 1:
+    if v.min() < langsamst:
         funde.append("Tempo faellt auf %.2f m/s" % v.min())
     if d.max() > grenze + 3:
         funde.append("Gelenk %.1f Grad je Tick bei Tick %d (Lauf %.1f)" % (d.max(), T[int(d.argmax()) + 1], grenze))
@@ -44,7 +44,7 @@ def pruefe(b, alles=False):
         funde.append("Teil %d %.1f cm im Boden, Tick %d" % (max(tief)[2], max(tief)[0], max(tief)[1]))
     if b.treffer and max(eng)[0] > JAEGER:
         funde.append("Teil %d %.1f cm im Jaeger, Tick %d" % (max(eng)[2], max(eng)[0], max(eng)[1]))
-    if max(vorn) > 0:
+    if max(vorn) > hand_vor:
         funde.append("Hand %.1f cm vor dem Gesicht, Tick %d" % (max(vorn), 9 + int(np.argmax(vorn))))
     rutsch = []
     for gl, a in b.auflagen.items():
