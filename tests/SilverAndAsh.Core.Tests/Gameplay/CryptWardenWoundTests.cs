@@ -203,6 +203,44 @@ public class CryptWardenWoundTests
         Assert.Equal(HitZone.Body, warden.ZoneAlong(point - new Vector3(0f, 0f, 1f), Vector3.UnitZ, 0.1f));
     }
 
+    [Theory]
+    [InlineData(WeaponKind.SilverBlade, true)]
+    [InlineData(WeaponKind.HuntersAxe, true)]
+    [InlineData(WeaponKind.Whip, false)]
+    public void The_sparks_of_a_guarded_blow_come_when_its_hit_shows(WeaponKind blade, bool later)
+    {
+        const float SecondsToImpact = 0.1f;
+        var rig = new Rig(Sturdy, 0f, 1.6f);
+        var held = new HeldBlows(rig.World.Player.Id);
+        rig.World.Player.EquipMelee(blade);
+        long? hit = null, sparks = null;
+        for (var tick = 0; tick < 20; tick++)
+        {
+            rig.World.Tick(PlayerInput.None with { Melee = tick == 0 });
+            held.Read(rig.World, SecondsToImpact);
+            hit ??= held.Shown.OfType<CryptWardenHit>().Any() ? tick : null;
+            sparks ??= held.Shown.Any(BulletStrikes.IsSparks) ? tick : null;
+        }
+
+        Assert.NotNull(hit);
+        Assert.Equal(hit, sparks);
+        Assert.Equal(later, hit >= HeldBlows.TicksToImpact(SecondsToImpact));
+    }
+
+    [Fact]
+    public void A_guarded_hit_throws_sparks_where_it_struck()
+    {
+        var strikes = new BulletStrikes();
+        var guarded = Assert.Single(Shoot(WeaponKind.Pistol, 0f, warden => warden.Position + new Vector3(0f, 1.1f, 0f)).Events.OfType<HitGuarded>());
+
+        strikes.OnEvent(guarded);
+
+        var strike = Assert.Single(strikes.Strikes);
+        Assert.True(strike.SparksOnly);
+        Assert.Equal(guarded.Point, strike.Point);
+        Assert.Equal(guarded.Normal, strike.Normal);
+    }
+
     [Fact]
     public void Only_the_crypt_warden_has_a_wound()
     {
