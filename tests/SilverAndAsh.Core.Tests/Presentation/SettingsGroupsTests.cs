@@ -149,14 +149,14 @@ public sealed class SettingsGroupsTests : IDisposable
 
         Assert.Equal(3, picture.Tabs.Count);
         Assert.Equal([open == 0, open == 1, open == 2], picture.Tabs.Select(tab => tab.Open));
-        // The narrow tab of the map page, three times side by side: no new art.
-        Assert.All(picture.Tabs, tab => Assert.Equal(0, tab.Index));
+        // The tab of the settings, narrower than that of the map so that a fourth one fits, three times side by side.
+        Assert.All(picture.Tabs, tab => Assert.Equal(2, tab.Index));
         for (var page = 0; page < 3; page++)
         {
             var label = Assert.Single(picture.Texts, text => text.Text == SettingsRows.Pages[page].Title);
             Assert.Equal(page == open ? MenuTextColor.Selected : MenuTextColor.Quiet, label.Color);
             var tab = picture.Tabs[page];
-            var outline = MenuLayout.TabOutline(tab.Index, tab.Open, tab.Left, tab.Top);
+            var outline = MenuLayout.TabOutline(tab.Index, tab.Left, tab.Top);
             Assert.True(outline.Encloses(Layout.Bounds(label)), "the label on its tab");
         }
     }

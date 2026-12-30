@@ -39,7 +39,9 @@ Vorbild ist das Reisefenster: `TravelWindow` hält offen/zu (`Toggle`, `Open`, `
 
 Hat ein Fenster mehr Zeilen, als ohne Blättern hineinpassen, und zerfallen sie in Gruppen, kann jede Gruppe eine eigene Seite mit Reiter sein, ohne Zwischenüberschriften. So sind die Einstellungen gebaut (Issue #1805, Antwort des Menschen am 2026-12-30: „vllt. als eigene seiten mit auswahlmöglichkeit oben?“); Vorbild sind `SettingsRows.Pages`, `MenuLayout.Settings` und `SettingsMenu`.
 
-- **Reiter:** `MenuLayout.AddTab` mit den Teilen von Karte und Ausrüstung (`tab_map` 120 breit, `tab_equipment` 190 breit), nebeneinander und mittig unter der Überschrift; der offene golden.
+- **Reiter:** `MenuLayout.AddTab` mit den Teilen aus `tools/menu/menue_tafel.py`: eine kleine Tafel mit flachem Giebel in den Farben und Kanten des Einstellungsfensters. `tab_map` (120 breit) und `tab_equipment` (190) stehen über Karte und Ausrüstung, `tab_settings` (100) in den Einstellungen, mittig unter der Überschrift; vier davon passen nebeneinander ins Fenster (#1824). Eine weitere Breite ist eine Zeile in `TABS` und in `MenuLayout.TabShapes`.
+- **Offen und geschlossen:** alle gleich hoch und am selben Platz; den offenen erkennt man allein an goldener Kante und goldener Schrift.
+- **Schrift:** steht waagerecht und senkrecht in der Mitte des Felds innerhalb des Rahmens, gemessen an der sichtbaren Schrift (`MenuTabTests`).
 - **Wechsel:** Linksklick auf den Reiter (`SettingsTabAt`), Q zurück und E vor, am Ende herum (`SettingsRows.PageAfter`); der Hinweis unten nennt die Tasten.
 - **Auswahl:** beim Wechsel die erste Zeile der Seite, beim Öffnen die erste Seite; der Schluss-Eintrag („Back“) steht auf jeder Seite an derselben Stelle.
 - **Größe:** Jede Seite passt ohne Blättern, auch bei 854×480; die Tafel ist auf allen Seiten gleich groß und liegt am selben Platz.

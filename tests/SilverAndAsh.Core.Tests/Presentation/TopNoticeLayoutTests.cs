@@ -293,13 +293,13 @@ public sealed class TopNoticeLayoutTests : IDisposable
         + "travel:gif/area travel:name/area travel:name/text travel:path/area travel:path/text")]
     [InlineData(1280, 720,
         "boons:name/area "   // the values panel is a row taller (#1551)
-        + "inventory:gif/area inventory:gif/text inventory:name/area inventory:name/text inventory:path/area "
-        + "map:gif/area map:gif/text map:name/area map:path/text "
+        + "inventory:gif/area inventory:name/area inventory:path/area "   // the writing of the tabs lies lower (#1805)
+        + "map:gif/area map:name/area map:path/text "
         + "pause:name/area pause:path/area "
         + "settings:gif/area settings:path/area "
         + "travel:gif/area travel:name/area travel:path/area travel:path/text")]
     [InlineData(1920, 1080,
-        "inventory:gif/area inventory:gif/text inventory:name/area inventory:name/text inventory:path/area "
+        "inventory:gif/area inventory:name/area inventory:path/area "   // the writing of the tabs lies lower (#1805)
         + "map:gif/area map:name/area map:name/text map:path/area "
         + "pause:path/area "
         + "settings:gif/area settings:path/area "
@@ -325,8 +325,8 @@ public sealed class TopNoticeLayoutTests : IDisposable
         + "map:gif/area map:name/area map:name/text map:path/area map:path/text "
         + "travel:name/area travel:path/area")]
     [InlineData(1024, 768,
-        "inventory:gif/area inventory:name/area inventory:name/text inventory:path/area inventory:path/text "
-        + "map:gif/area map:name/area map:name/text map:path/area map:path/text "
+        "inventory:name/area inventory:name/text inventory:path/area inventory:path/text "   // tabs 8 lower (#1805)
+        + "map:name/area map:name/text map:path/area map:path/text "
         + "travel:name/area")]
     public void What_the_notices_still_cover_is_written_down(int width, int height, string covered)
     {

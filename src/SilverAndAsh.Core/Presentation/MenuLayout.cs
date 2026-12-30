@@ -56,9 +56,9 @@ public readonly record struct MenuSlider(float Left, float CentreY, float Fracti
 }
 
 /// <summary>
-/// A tab of the shape <paramref name="Index"/> of <see cref="MenuLayout.TabShapes"/> (0 the narrow one of the map, 1 the wide
-/// one of the equipment) in a row of tabs starting at <paramref name="Left"/>, <paramref name="Top"/>. The tabs of the
-/// settings all have shape 0, each with its own left edge (issue #1805).
+/// A tab of the shape <paramref name="Index"/> of <see cref="MenuLayout.TabShapes"/> (0 the one of the map, 1 the wide one
+/// of the equipment, 2 the one of the settings) in a row of tabs starting at <paramref name="Left"/>,
+/// <paramref name="Top"/>. The tabs of the settings all have shape 2, each with its own left edge (issue #1805).
 /// </summary>
 public readonly record struct MenuTab(int Index, bool Open, float Left, float Top);
 
@@ -190,9 +190,12 @@ public sealed partial class MenuLayout
     /// <summary>Height of the cursor around an entry (art bible: 36 px).</summary>
     public const int CursorHeight = 36;
 
-    /// <summary>The two tabs as the design draws them (left, top, right, bottom); the parts table holds the same (tested).</summary>
+    /// <summary>
+    /// The tabs as the design draws them (left, top, right, bottom): map, equipment and the narrower one of the settings,
+    /// four of which fit in their window. All equally high; the parts table holds the same (tested).
+    /// </summary>
     public static readonly IReadOnlyList<MenuRect> TabShapes =
-        [MenuRect.FromEdges(40, 8, 160, 58), MenuRect.FromEdges(168, 8, 358, 58)];
+        [MenuRect.FromEdges(40, 16, 160, 58), MenuRect.FromEdges(168, 16, 358, 58), MenuRect.FromEdges(40, 16, 140, 58)];
 
     /// <summary>Left and right end of a slider's trough in the settings (the parts table holds the same, tested).</summary>
     public const float SliderLeft = 420f;
@@ -209,7 +212,13 @@ public sealed partial class MenuLayout
     private const int PauseRowPitch = 48;
     private const int RuleWidth = 180;
     private const int RuleThickness = 3;
-    private const int TabsAbovePanel = 54;
+    private const int TabsAbovePanel = 46;
+
+    // The middle of a tab's label below the tab's top: the middle of the field inside its frame, whose upper edge is a flat
+    // gable.
+    private const int TabLabelCentre = 22;
+    private const int SettingsTabShape = 2;
+    private const int SettingsTabGap = 8;
     private const int PagePanelWidth = 774;
     private const int PagePanelTop = 62;
     private const int PagePanelHeight = 390;
@@ -260,9 +269,9 @@ public sealed partial class MenuLayout
     // after F9 in the wide windows.
     private const int SettingsHeadingTop = 23;
 
-    // The top of the open tab. Low enough under the heading that the notice after F9 still finds room between the two in
-    // the windows where it moves there (issue #1436).
-    private const int SettingsTabsTop = 84;
+    // The top of the tabs. Low enough under the heading that the notice after F9 still finds room between the two in the
+    // windows where it moves there (issue #1436).
+    private const int SettingsTabsTop = 88;
 
     // The middle of the first row of a page, and that of "Back", which stands at one place on every page.
     private const int SettingsFirstCentre = 152;
@@ -398,8 +407,8 @@ public sealed partial class MenuLayout
         picture.Centred("Settings", panel.CentreX, SettingsHeadingTop + dy, 3, MenuTextColor.Main);
         for (var i = 0; i < SettingsRows.Pages.Count; i++)
         {
-            AddTab(picture, 0, SettingsRows.Pages[i].Title, i == open, SettingsTabsLeft(canvas) + (i * SettingsTabStep),
-                SettingsTabsTop + dy);
+            AddTab(picture, SettingsTabShape, SettingsRows.Pages[i].Title, i == open,
+                SettingsTabsLeft(canvas) + (i * SettingsTabStep), SettingsTabsTop + dy);
         }
 
         var entries = SettingsRows.EntriesOf(open);
@@ -420,16 +429,16 @@ public sealed partial class MenuLayout
         return picture.Build() with { RowEntries = entries };
     }
 
-    // The tabs of the settings have the shape of the map's tab and stand as far apart as the two over the map page,
-    // centred in the panel.
-    private static float SettingsTabStep => TabShapes[1].X - TabShapes[0].X;
+    // The tabs of the settings stand side by side, centred in the panel.
+    private static float SettingsTabStep => TabShapes[SettingsTabShape].Width + SettingsTabGap;
 
     private static float SettingsTabsLeft(MenuCanvas canvas) =>
-        427 + canvas.OffsetX - ((((SettingsRows.Pages.Count - 1) * SettingsTabStep) + TabShapes[0].Width) / 2);
+        427 + canvas.OffsetX - (((SettingsRows.Pages.Count * SettingsTabStep) - SettingsTabGap) / 2);
 
-    /// <summary>Where the mouse can click the tab of settings page <paramref name="page"/>: its outline as an open tab.</summary>
+    /// <summary>Where the mouse can click the tab of settings page <paramref name="page"/>: its outline.</summary>
     public static MenuRect SettingsTabTarget(MenuCanvas canvas, int page) => TabOutline(
-        0, open: true, SettingsTabsLeft(canvas) + (page * SettingsTabStep), SettingsTabsTop + canvas.OffsetY);
+        SettingsTabShape, SettingsTabsLeft(canvas) + (page * SettingsTabStep),
+        SettingsTabsTop + canvas.OffsetY);
 
     /// <summary>The settings page whose tab is under the canvas point <paramref name="point"/>, or null.</summary>
     public static int? SettingsTabAt(MenuCanvas canvas, Vector2 point)
@@ -525,17 +534,17 @@ public sealed partial class MenuLayout
     }
 
     /// <summary>
-    /// Where the mouse can click tab <paramref name="index"/> (0 map, 1 equipment): its outline as an open tab, at the same
-    /// place on both pages.
+    /// Where the mouse can click tab <paramref name="index"/> (0 map, 1 equipment): its outline, at the same place on both
+    /// pages.
     /// </summary>
     public static MenuRect TabTarget(MenuCanvas canvas, int index)
     {
         var panel = PagePanel(canvas);
-        return TabOutline(index, open: true, TabsLeft(panel), panel.Y - TabsAbovePanel);
+        return TabOutline(index, TabsLeft(panel), panel.Y - TabsAbovePanel);
     }
 
     // The row of the two tabs ends where the page panel ends (issue #1261): the HUD's top left group stays free.
-    private static float TabsLeft(MenuRect panel) => panel.Right - (TabShapes[^1].Right - TabShapes[0].X);
+    private static float TabsLeft(MenuRect panel) => panel.Right - (TabShapes[TabLabels.Count - 1].Right - TabShapes[0].X);
 
     /// <summary>The tab under the canvas point <paramref name="point"/> as the key of its click, or null.</summary>
     public static MenuKey? TabAt(MenuCanvas canvas, Vector2 point)
@@ -642,7 +651,7 @@ public sealed partial class MenuLayout
         picture.Centred(text, row.CentreX, TopFor(row.CentreY, 2), 2, selected ? MenuTextColor.Selected : MenuTextColor.Main);
     }
 
-    // Both tabs from left, top (the top of an open tab); the open page's tab lit, its label gold.
+    // Both tabs from left, top; the open page's tab lit, its label gold.
     private void Tabs(Builder picture, PlayerMenuPage page, float left, float top)
     {
         for (var i = 0; i < TabLabels.Count; i++)
@@ -651,24 +660,23 @@ public sealed partial class MenuLayout
         }
     }
 
-    // One tab of a row at left, top (the top of an open tab) in the shape TabShapes[shape]: the open one lit, its label gold.
+    // One tab of a row at left, top in the shape TabShapes[shape]: the open one lit, its label gold, in the middle of it.
     private void AddTab(Builder picture, int shape, string label, bool open, float left, float top)
     {
         picture.Tabs.Add(new MenuTab(shape, open, left, top));
-        var outline = TabOutline(shape, open, left, top);
-        var centreY = outline.Bottom - (open ? 20 : 15);
-        picture.Centred(label, outline.CentreX, TopFor(centreY, 2), 2, open ? MenuTextColor.Selected : MenuTextColor.Quiet);
+        var outline = TabOutline(shape, left, top);
+        picture.Centred(label, outline.CentreX, TopFor(outline.Y + TabLabelCentre, 2), 2,
+            open ? MenuTextColor.Selected : MenuTextColor.Quiet);
     }
 
     /// <summary>
-    /// The outline of tab <paramref name="index"/> in a row starting at <paramref name="left"/>, <paramref name="top"/>
-    /// (without the stud of the open one); a closed tab is 8 pixels lower, as in the design.
+    /// The outline of tab <paramref name="index"/> in a row starting at <paramref name="left"/>, <paramref name="top"/>,
+    /// the same whether it is open or not (issue #1805).
     /// </summary>
-    public static MenuRect TabOutline(int index, bool open, float left, float top)
+    public static MenuRect TabOutline(int index, float left, float top)
     {
         var shape = TabShapes[index];
-        var lower = open ? 0f : 8f;
-        return new MenuRect(shape.X - TabShapes[0].X + left, shape.Y - TabShapes[0].Y + top + lower, shape.Width, shape.Height - lower);
+        return new MenuRect(shape.X - TabShapes[0].X + left, shape.Y - TabShapes[0].Y + top, shape.Width, shape.Height);
     }
 
     // The top of capitals whose middle is at centreY, as in the design (whole pixels).

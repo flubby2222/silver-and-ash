@@ -43,7 +43,8 @@ public class MenuLayoutTests
         var height = BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20, 4));
         var atlas = new MenuRect(0, 0, width, height);
 
-        Assert.Equal(11, Parts.All.Count);
+        // Eleven before the two tabs of the settings (issue #1805).
+        Assert.Equal(13, Parts.All.Count);
         foreach (var part in Parts.All)
         {
             Assert.True(atlas.Encloses(part.Source), $"{part.Name} lies outside the picture");
@@ -549,7 +550,7 @@ public class MenuLayoutTests
             Assert.Equal(2, picture.Tabs.Count);
             foreach (var tab in picture.Tabs)
             {
-                var outline = MenuLayout.TabOutline(tab.Index, tab.Open, tab.Left, tab.Top);
+                var outline = MenuLayout.TabOutline(tab.Index, tab.Left, tab.Top);
                 var label = picture.Texts.Single(text => text.Text == MenuLayout.TabLabels[tab.Index]);
                 var bounds = Layout.Bounds(label);
                 Assert.True(bounds.X >= outline.X + 12 && bounds.Right <= outline.Right - 12, $"'{label.Text}' is too wide for its tab");
@@ -578,8 +579,8 @@ public class MenuLayoutTests
             var onMap = map.Single(tab => tab.Index == i);
             var onEquipment = equipment.Single(tab => tab.Index == i);
             Assert.Equal((onMap.Left, onMap.Top), (onEquipment.Left, onEquipment.Top));
-            Assert.Equal(MenuLayout.TabOutline(i, open: true, onMap.Left, onMap.Top), MenuLayout.TabOutline(i, open: true, onEquipment.Left, onEquipment.Top));
-            Assert.Equal(MenuLayout.TabTarget(canvas, i), MenuLayout.TabOutline(i, open: true, onMap.Left, onMap.Top));
+            Assert.Equal(MenuLayout.TabOutline(i, onMap.Left, onMap.Top), MenuLayout.TabOutline(i, onEquipment.Left, onEquipment.Top));
+            Assert.Equal(MenuLayout.TabTarget(canvas, i), MenuLayout.TabOutline(i, onMap.Left, onMap.Top));
         }
     }
 
