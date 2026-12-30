@@ -39,7 +39,7 @@ public partial class CryptWardenSummonTests
     /// </summary>
     private static GameWorld Hall(
         Balance balance, int seed = 1, int depth = 16, int wardens = 1, bool isRoom = true, bool blindAlley = false, Func<Level, Level>? furnish = null,
-        RoomKind kind = RoomKind.Combat, IReadOnlyList<ChestPlan>? chests = null, IReadOnlyList<TeleporterPlan>? teleporters = null)
+        RoomKind kind = RoomKind.Combat, IReadOnlyList<ChestPlan>? chests = null, IReadOnlyList<TeleporterPlan>? teleporters = null, WellPlan? well = null)
     {
         var map = string.Join('\n', Enumerable.Range(0, depth).Select(z => string.Concat(Enumerable.Range(0, Width).Select(x =>
             !IsFloor(x, z) ? '#' : x == Width / 2 && z == 1 ? 'P' : '.'))));
@@ -47,7 +47,7 @@ public partial class CryptWardenSummonTests
         level = furnish?.Invoke(level) ?? level;
         var floor = (from x in Enumerable.Range(0, Width) from z in Enumerable.Range(0, depth) where IsFloor(x, z) select (x, z)).ToList();
         PlacedRoom[] rooms = isRoom ? [new(0, kind, "test", 0, 0, Width, depth, 0, floor, [], [])] : [];
-        return new GameWorld(level, seed, balance, rooms: rooms, chests: chests, teleporters: teleporters);
+        return new GameWorld(level, seed, balance, rooms: rooms, chests: chests, well: well, teleporters: teleporters);
 
         bool IsFloor(int x, int z) =>
             x > 0 && z > 0 && x < Width - 1 && z < depth - 1 && (!blindAlley || z < depth / 2 || x == Width / 2);

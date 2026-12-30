@@ -16,9 +16,9 @@ public partial class CryptWardenSummonTests
     /// <summary>A call with the warden at <paramref name="warden"/> and the player at <paramref name="player"/> while it is announced and done.</summary>
     private static (GameWorld World, List<Ghoul> Ghouls) CallAt(
         Vector3 warden, Vector3 player, int seed = 1, Balance? balance = null, Func<Level, Level>? furnish = null,
-        IReadOnlyList<ChestPlan>? chests = null, IReadOnlyList<TeleporterPlan>? teleporters = null)
+        IReadOnlyList<ChestPlan>? chests = null, IReadOnlyList<TeleporterPlan>? teleporters = null, WellPlan? well = null)
     {
-        var world = Hall(balance ?? OnlyCalls, seed, furnish: furnish, chests: chests, teleporters: teleporters);
+        var world = Hall(balance ?? OnlyCalls, seed, furnish: furnish, chests: chests, teleporters: teleporters, well: well);
         UntilAnnounced(world);
         world.CryptWardens[0].PlaceAt(warden);
         world.Player.PlaceAt(player);

@@ -248,6 +248,64 @@ public class CryptWardenCallTests
     }
 
     [Fact]
+    public void A_broken_call_gives_way_tick_by_tick_and_the_next_one_begins_anew()
+    {
+        var (play, shots) = Calling();
+        Watch(play, shots, 60);
+        play.World.ApplyStatus(play.Warden, StatusKind.Stun, play.World.Player);
+        var from = shots.Count;
+        Watch(play, shots, 40);
+
+        // The first frame still shows it whole; then its weight falls to nothing, and nothing of it is left.
+        for (var tick = 0; tick < 40; tick++)
+        {
+            var share = tick / CryptWardenReactions.CallBreakTicks;
+            var expected = share < 1f ? new WardenFilm(0f, 60f, 1f - (share * share * (3f - (2f * share)))) : new WardenFilm(0f);
+            var film = shots[from + tick].Film;
+            Assert.Equal(expected.SwingTick, film.SwingTick);
+            Assert.Equal(expected.CallTick, film.CallTick, 0.001f);
+            Assert.Equal(expected.CallWeight, film.CallWeight, 0.001f);
+        }
+
+        play.Until(CryptWardenState.WindingUpSummon);
+        Assert.Equal(new WardenFilm(0f, 0f, 1f), play.Reactions.FilmOf(play.Warden));
+    }
+
+    [Fact]
+    public void Once_the_call_is_over_nothing_of_it_is_left_in_his_blows()
+    {
+        // It comes on and strikes as in the game; its three ghouls live, so it does not call again.
+        var play = new WardenRecoilPlay(blows: true, calls: true);
+        play.Until(CryptWardenState.WindingUpSummon);
+        while (play.Warden.State is CryptWardenState.WindingUpSummon or CryptWardenState.Recovering)
+        {
+            Assert.Equal(1f, play.Reactions.FilmOf(play.Warden).CallWeight);
+            play.Tick();
+        }
+
+        Assert.Equal(3, play.World.Ghouls.Count);
+
+        var blows = 0;
+        for (var tick = 0; tick < 1200; tick++)
+        {
+            Assert.Equal(new WardenFilm(CryptWardenSwing.TickOf(play.Warden)), play.Reactions.FilmOf(play.Warden));
+            play.Tick();
+            blows += play.World.Events.Count(e => e is CryptWardenStruck);
+        }
+
+        Assert.True(blows >= 2, $"Only {blows} blows - the test proves nothing.");
+    }
+
+    [Fact]
+    public void Without_a_warden_there_is_neither_a_film_nor_a_circle()
+    {
+        var reactions = new CryptWardenReactions();
+
+        Assert.Throws<ArgumentNullException>(() => reactions.FilmOf(null!));
+        Assert.Throws<ArgumentNullException>(() => reactions.ShowsCallCircle(null!));
+    }
+
+    [Fact]
     public void Without_anyone_left_to_go_after_he_lets_the_call_sink()
     {
         var (play, shots) = Calling();

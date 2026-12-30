@@ -38,7 +38,7 @@ internal static class CryptWardenSummonScenes
             studio => Stunned(studio)),
         new("crypt-warden-summon-rising", "The same call with the player in the ring himself, 2.2 m before the warden: they rise round both and wait a moment before their first blow.",
             Rising),
-        new("crypt-warden-summon-fight", "The call in a fight: the warden comes on, calls and strikes as in the game, the player goes at the ghouls with the blade.",
+        new("crypt-warden-summon-fight", "The call in a fight: the warden comes on, calls, swells its ring and calls again as in the game, the player goes at the ghouls with the blade.",
             Fight),
     ];
 
