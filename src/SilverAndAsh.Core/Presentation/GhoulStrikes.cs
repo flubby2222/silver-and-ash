@@ -25,19 +25,20 @@ public sealed class GhoulStrikes
         var target = GhoulStrike.Posture(ghoul, motion);
         if (!_drawn.TryGetValue(ghoul.Id, out var drawn))
         {
-            drawn = new Drawn(target, ghoul.State);
+            drawn = new Drawn(target, ghoul.State) { Falls = Falls(ghoul) };
             _drawn[ghoul.Id] = drawn;
             return target;
         }
 
         // Held in the rest. Not in the tick the blow lands (the state is new then): the claws hit the floor in the tick that hurts.
-        if (seconds <= 0f && ghoul.State == GhoulState.Recovering && drawn.State == GhoulState.Recovering)
+        // The leap (issue #1581) likewise.
+        if (seconds <= 0f && ghoul.State is GhoulState.Recovering or GhoulState.Leaping && drawn.State == ghoul.State)
         {
             drawn.Held = true;
             return drawn.Posture;
         }
 
-        if (drawn.Held || Breaks(drawn.State, ghoul.State))
+        if (drawn.Held || Breaks(drawn.State, ghoul.State) || drawn.Falls != Falls(ghoul))
         {
             (drawn.BrokeFrom, drawn.BrokeTo, drawn.Ticks, drawn.Held) = (drawn.Posture, target, 0f, false);
         }
@@ -54,7 +55,7 @@ public sealed class GhoulStrikes
             }
         }
 
-        (drawn.Posture, drawn.State) = (shown, ghoul.State);
+        (drawn.Posture, drawn.State, drawn.Falls) = (shown, ghoul.State, Falls(ghoul));
         return shown;
     }
 
@@ -65,8 +66,12 @@ public sealed class GhoulStrikes
     public void Forget(int ghoulId) => _drawn.Remove(ghoulId);
 
     // Leaving the wind-up by anything but the blow, and leaving the rest (at its end the poses already meet, after a knockback in it not).
+    // A leap (issue #1581) begins in the nearest tick of the stride and may end anywhere.
     private static bool Breaks(GhoulState was, GhoulState now) =>
-        was != now && (was == GhoulState.Recovering || (was == GhoulState.WindingUp && now != GhoulState.Recovering));
+        was != now && (was is GhoulState.Recovering or GhoulState.Leaping || now == GhoulState.Leaping || (was == GhoulState.WindingUp && now != GhoulState.Recovering));
+
+    // It falls out of a leap that broke off in the air.
+    private static bool Falls(Ghoul ghoul) => ghoul.State != GhoulState.Leaping && ghoul.Leap is { IsFalling: true };
 
     private static float Smooth(float x)
     {
@@ -79,6 +84,8 @@ public sealed class GhoulStrikes
         public GhoulPosture Posture { get; set; } = posture;
 
         public GhoulState State { get; set; } = state;
+
+        public bool Falls { get; set; }
 
         // The pose shown when it broke off and the one it broke to; null when nothing fades.
         public GhoulPosture? BrokeFrom { get; set; }

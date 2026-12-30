@@ -18,6 +18,9 @@ public enum GhoulState
 
     /// <summary>Catching its breath after a blow.</summary>
     Recovering,
+
+    /// <summary>Leaping at its target, from the announcement until it faces its way again (issue #1581, only the stronger one).</summary>
+    Leaping,
 }
 
 /// <summary>
@@ -25,7 +28,7 @@ public enum GhoulState
 /// (or is hit), then crawls after them along the shortest way (<see cref="Pathfinder"/>), draws back and strikes.
 /// At 0 health it dies - its body lies on the ground for a moment, then it is gone.
 /// </summary>
-public sealed class Ghoul : IEnemy
+public sealed partial class Ghoul : IEnemy
 {
     private readonly GhoulBalance _ghoul;
     private readonly GraveChillBalance _chill;
@@ -48,14 +51,17 @@ public sealed class Ghoul : IEnemy
     private Player? _target;
     private Level? _paths;
     private AttackTurns? _turns;
+    private bool _setsDownItsHand;   // its last step was one it can leap from (GhoulLeap.Moves)
+    private bool _fellDead;
 
     /// <summary>
     /// Creates a ghoul at <paramref name="position"/> (centre of its feet), looking along <paramref name="facing"/>,
     /// as strong and fast as <paramref name="balance"/> says (the standard values if none is given). With
     /// <paramref name="isVariant"/> it is the stronger variant (issue #336): more health, a harder blow, a bigger chance
-    /// for a key, drawn bigger - everything else as the ordinary ghoul.
+    /// for a key, drawn bigger, and it leaps (issue #1581) - everything else as the ordinary ghoul. When it leaps is rolled
+    /// from <paramref name="leapSeed"/>.
     /// </summary>
-    public Ghoul(int id, Vector3 position, Vector3? facing = null, Balance? balance = null, bool isVariant = false)
+    public Ghoul(int id, Vector3 position, Vector3? facing = null, Balance? balance = null, bool isVariant = false, int leapSeed = 0)
     {
         Id = id;
         Position = position;
@@ -72,6 +78,7 @@ public sealed class Ghoul : IEnemy
         _attackCosine = MathF.Cos(_ghoul.AttackHalfAngle * MathF.PI / 180f);
         _variant = isVariant ? balance.Variants.Ghoul : null;
         _body = _variant?.BodyFactor ?? 1f;
+        Leap = isVariant ? new GhoulLeap(balance.GhoulLeap, leapSeed) : null;
         Knockback = new Knockback(_ghoul.KnockbackFactor * (_variant?.KnockbackFactor ?? 1f));
         _attackReach = _ghoul.AttackReach * (_variant?.ReachFactor ?? 1f);
         _hitReach = _ghoul.HitReach * (_variant?.ReachFactor ?? 1f);
@@ -124,13 +131,15 @@ public sealed class Ghoul : IEnemy
 
     /// <summary>
     /// True while it announces a blow (issue #447): it is drawing back and alive. Its eyes glow red meanwhile. Taken from
-    /// the wind-up itself (<see cref="GhoulBalance.WindUpTime"/>), no timing of its own.
+    /// the wind-up itself (<see cref="GhoulBalance.WindUpTime"/>), no timing of its own. The same for a leap (issue #1581),
+    /// until its claw strikes.
     /// </summary>
-    public bool IsAnnouncingBlow => !IsDead && State == GhoulState.WindingUp;
+    public bool IsAnnouncingBlow => !IsDead && (State == GhoulState.WindingUp || (State == GhoulState.Leaping && Leap!.IsAnnounced));
 
-    /// <summary>The end of its wind-up, in which a charged blow counters it (issue #1087). Dead, it stands as it did at the death.</summary>
-    public CounterWindow CounterWindow =>
-        CounterWindow.Of(State == GhoulState.WindingUp ? _stateTicksLeft : 0, _windUpTicks, _counterTicks);
+    /// <summary>The end of its wind-up or of its leap, in which a charged blow counters it (issue #1087). Dead, it stands as it did at the death.</summary>
+    public CounterWindow CounterWindow => State == GhoulState.Leaping
+        ? CounterWindow.Of(Leap!.TicksToStrike, GhoulLeapMotion.StrikesAt, _counterTicks)
+        : CounterWindow.Of(State == GhoulState.WindingUp ? _stateTicksLeft : 0, _windUpTicks, _counterTicks);
 
     /// <summary>True for the stronger variant (issue #336).</summary>
     public bool IsVariant => _variant is not null;
@@ -192,8 +201,9 @@ public sealed class Ghoul : IEnemy
 
     void IEnemy.TakeTurns(AttackTurns turns) => _turns = turns;
 
-    // A push holds its wind-up up for as long as it lasts.
-    int? IEnemy.TicksToImpact => IsAnnouncingBlow ? _stateTicksLeft + Knockback.TicksLeft : null;
+    // A push holds its wind-up up for as long as it lasts - its leap it does not.
+    int? IEnemy.TicksToImpact => !IsAnnouncingBlow ? null
+        : State == GhoulState.Leaping ? Leap!.TicksToStrike : _stateTicksLeft + Knockback.TicksLeft;
 
     bool IEnemy.IsHidden => Emergence.IsHidden;
 
@@ -299,25 +309,26 @@ public sealed class Ghoul : IEnemy
         ArgumentNullException.ThrowIfNull(events);
         if (IsDead)
         {
-            Velocity = Vector3.Zero;
+            LieDead(level, obstacles, events);
             return;
         }
 
         // Knocked back by a heavy blow: it slides away and does nothing else meanwhile (its wind-up waits).
-        if (Knockback.IsActive)
+        if (Knockback.IsActive && State != GhoulState.Leaping)
         {
-            Move(level, Knockback.Velocity, obstacles);
+            // Held until the weapon arrives (a counter), it goes down with what is left of its leap.
+            Move(level, Knockback.Velocity == Vector3.Zero ? Leap?.Momentum ?? Vector3.Zero : Knockback.Velocity, obstacles);
             Knockback.Tick();
             return;
         }
 
         if (Stun.Holds(Status))
         {
-            BeStunned(level, obstacles);
+            BeStunned(level, obstacles, events);
             return;
         }
 
-        if (_target is { IsDead: true })
+        if (_target is { IsDead: true } && State != GhoulState.Leaping)
         {
             // Its prey is dead: back to lurking (with online co-op it would look for the next player).
             State = GhoulState.Lurking;
@@ -344,7 +355,8 @@ public sealed class Ghoul : IEnemy
         {
             case GhoulState.Chasing:
                 // It staggers (issue #1086): it does not come on and begins no blow. Asked in here and not as a case of its own, so a rest that ends in a stagger comes past it too.
-                if (Stagger.IsActive)
+                // Nor while it falls out of a leap that broke off (issue #1581).
+                if (Stagger.IsActive || Leap is { IsFalling: true })
                 {
                     Stand(level, obstacles);
                     break;
@@ -353,6 +365,7 @@ public sealed class Ghoul : IEnemy
                 if (!InReach(target) || _steering.MustGoRoundTo(level, Position, Eye, target))
                 {
                     Crawl(level, target, obstacles);
+                    LeapIfItMay(level, target, obstacles, events);
                 }
                 else if (_turns?.TryTake(this, [target], _windUpTicks) == false)
                 {
@@ -397,6 +410,11 @@ public sealed class Ghoul : IEnemy
                 // Rested: carry on in the same tick (strike again at once if the player is still close).
                 State = GhoulState.Chasing;
                 goto case GhoulState.Chasing;
+
+            case GhoulState.Leaping:
+                LeapOn(level, target, obstacles, events);
+                Knockback.Tick();
+                break;
         }
     }
 
@@ -404,13 +422,14 @@ public sealed class Ghoul : IEnemy
     /// One tick stunned (issue #509): it stands still and does nothing else. A blow it is drawing back for breaks off -
     /// no blow comes; once the stun is over it chases again. Its other timers wait.
     /// </summary>
-    private void BeStunned(Level level, IReadOnlyList<CylinderBody> obstacles)
+    private void BeStunned(Level level, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
     {
         BreakOffBlow();
+        BreakOffLeap(events);
         Stand(level, obstacles);
     }
 
-    bool IEnemy.BreakOffAttack(ICollection<GameEvent> events) => BreakOffBlow();
+    bool IEnemy.BreakOffAttack(ICollection<GameEvent> events) => BreakOffBlow() || BreakOffLeap(events);
 
     // Drops the blow it is drawing back for; it chases again. False if it is not drawing back.
     private bool BreakOffBlow()
@@ -487,11 +506,24 @@ public sealed class Ghoul : IEnemy
         Move(level, _steering.Prowl(WaysIn(level), level, Position, Eye, Velocity, target, round, obstacles, Id), obstacles);
     }
 
-    private void Stand(Level level, IReadOnlyList<CylinderBody> obstacles) => Move(level, Vector3.Zero, obstacles);
+    // Out of a leap that broke off in the air it still has some way on (issue #1581).
+    private void Stand(Level level, IReadOnlyList<CylinderBody> obstacles) => Move(level, Leap?.Momentum ?? Vector3.Zero, obstacles);
 
     /// <summary>Moves with the same collision rules as the player: walls, steps, other bodies, gravity.</summary>
-    private void Move(Level level, Vector3 flatVelocity, IReadOnlyList<CylinderBody> obstacles) =>
+    private void Move(Level level, Vector3 flatVelocity, IReadOnlyList<CylinderBody> obstacles)
+    {
         (Position, Velocity) = _steering.Walk(level, Position, Velocity, flatVelocity, obstacles);
+        if (Leap is null)
+        {
+            return;
+        }
+
+        _setsDownItsHand = Leap.Moves(new Vector2(Velocity.X, Velocity.Z).Length());
+        if (Velocity.Y >= 0f)
+        {
+            Leap.Touch();
+        }
+    }
 
     private void FaceTowards(Vector3 point) => Facing = EnemySteering.FacingTowards(Position, point, Facing);
 
@@ -500,6 +532,7 @@ public sealed class Ghoul : IEnemy
     {
         ArgumentNullException.ThrowIfNull(events);
         Emergence.Tick();
+        Leap?.Cool();
         if (_corpseTicksLeft > 0)
         {
             _corpseTicksLeft--;

@@ -79,13 +79,27 @@ internal sealed class AttackTurns
     /// </summary>
     public bool TryTake(IEnemy enemy, IReadOnlyList<Player> targets, int ticksToImpact)
     {
+        if (TryTakeNow(enemy, targets, ticksToImpact))
+        {
+            return true;
+        }
+
+        _waits[enemy.Id] = WaitOf(enemy, targets, ticksToImpact);
+        return false;
+    }
+
+    /// <summary>
+    /// As <see cref="TryTake"/>, for an attack that comes now or not at all (the leap of the stronger ghoul, issue #1581): if it may not, it
+    /// does not begin to wait, and so keeps nobody else from a turn. Behind a player's back it therefore never comes.
+    /// </summary>
+    public bool TryTakeNow(IEnemy enemy, IReadOnlyList<Player> targets, int ticksToImpact)
+    {
         ArgumentNullException.ThrowIfNull(enemy);
         ArgumentNullException.ThrowIfNull(targets);
         var wait = WaitOf(enemy, targets, ticksToImpact);
         var landsAt = _now + ticksToImpact;
         if (!wait.IsReady || IsTooClose(landsAt, targets) || SomebodyIsFirst(enemy.Id, wait, landsAt))
         {
-            _waits[enemy.Id] = wait;
             return false;
         }
 

@@ -200,6 +200,18 @@
     "knockbackFactor": 1                // the push of a blow (club) times this: 1 = as the weapon says, 0 = stands firm (provisional, #1023)
   },
 
+  // The leap of the stronger ghoul (#1581, provisional): announced for 0.7 s, then it flies at the point where the player stood at the take-off.
+  "ghoulLeap": {
+    "minDistance": 4,                   // m to the player when it announces the leap, at least ...
+    "maxDistance": 7,                   // ... and at most
+    "chance": 0.25,                     // with every half stride (0.15 s) in which it could; 0 = never leaps
+    "cooldown": 8,                      // s at least from one announcement to the next of the same ghoul
+    "damage": 38,                       // variants.ghoul.damageFactor does not come on top
+    "hitRadius": 1.25,                  // m round the point it leaps at: walking to the side from the take-off on is enough to get out
+    "minFlight": 1.5,                   // m: nearer at the take-off, and it breaks the leap off ...
+    "maxFlight": 5.5                    // ... farther away as well
+  },
+
   // The crypt warden (#335): slow, nearly proof against blows from the front, one wide blow with a fixed wind-up. Only in the rooms just before Gorm.
   "cryptWarden": {
     "maxHealth": 300,

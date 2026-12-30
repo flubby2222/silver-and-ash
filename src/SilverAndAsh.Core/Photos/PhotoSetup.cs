@@ -1,3 +1,4 @@
+using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.Presentation;
@@ -78,6 +79,12 @@ public sealed record PhotoSetup(GameWorld World)
     /// so nothing covers what the scene shows.
     /// </summary>
     public bool ShowsOnlyTheWorld { get; init; }
+
+    /// <summary>
+    /// The place of somebody who looks on, and the point they look at (issue #1581): the game draws the scene from there, with the hunter where
+    /// the player stands. Null: the picture is what the player sees.
+    /// </summary>
+    public (Vector3 Eye, Vector3 At)? Onlooker { get; init; }
 
     /// <summary>
     /// True for a picture of the sleeve without the melee weapon (issue #1077): the game draws the hands as usual but not

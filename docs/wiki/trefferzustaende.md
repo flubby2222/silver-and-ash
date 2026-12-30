@@ -26,6 +26,7 @@ Stand der Prüfung: 2026-12-14, `main` bei `fe75387f`; Hit-Stop und Kamerawackel
 - Dauer: `balance:statusEffects.stun.seconds` (Stand: 1.5 s, vorläufig, höchstens 5). Trifft Stun einen Gegner, der schon betäubt ist, bleibt die längere der beiden Restzeiten ([StatusEffects.cs](../../src/SilverAndAsh.Core/Gameplay/StatusEffects.cs)); sie addiert sich nicht.
 - Betäubte Gegner stehen still und greifen nicht an:
   - Ghul: ein Ausholen wird abgebrochen (`BeStunned`), der Ghul läuft danach wieder los: [Ghoul.cs](../../src/SilverAndAsh.Core/Gameplay/Ghoul.cs).
+  - Ghul-Variante: auch der Sprung wird abgebrochen, in jeder Phase; aus der Luft fällt sie zu Boden: [Ghoul.Leap.cs](../../src/SilverAndAsh.Core/Gameplay/Ghoul.Leap.cs).
   - Fledermaus: Spucken, Kreischen und Sturzflug werden abgebrochen: [Bat.cs](../../src/SilverAndAsh.Core/Gameplay/Bat.cs).
   - Armbrust-Skelett: Spannen und Zielen werden abgebrochen, danach beginnt es von vorn: [CrossbowSkeleton.cs](../../src/SilverAndAsh.Core/Gameplay/CrossbowSkeleton.cs).
   - Gruftwächter: ein Ausholen wird abgebrochen: [CryptWarden.cs](../../src/SilverAndAsh.Core/Gameplay/CryptWarden.cs).
@@ -49,6 +50,7 @@ Issue #1086, alle Werte vorläufig. Regel in [Stagger.cs](../../src/SilverAndAsh
 - **Auslöser:** ein Nahkampfschlag mit Klinge, Keule, Jagdaxt oder Peitsche. Die Chance ist die Aufladung des Schlags: 0 % ohne, 100 % voll, dazwischen linear, plus der Boon „Impact“ (nächster Punkt). Gewürfelt wird mit einem eigenen Zufallsstrom (`SeedStream.Stagger`), genau einmal je getroffenem, noch lebendem Gegner. Fernwaffen, Waffeneffekte und die Combo lösen kein Taumeln aus.
 - **Boon „Impact“** (#1595, Wert vorläufig): Jede Wahl legt `balance:boons.stagger` (Stand: 3 Prozentpunkte, nach zehn Wahlen also 30 %) auf die Chance, additiv, höchstens 100 % (`StaggerChance` in [Player.cs](../../src/SilverAndAsh.Core/Gameplay/Player.cs), ein Wert des angreifenden Spielers). Damit können auch leichte Schläge taumeln lassen; voll aufgeladene taten es schon immer. Schonzeit und Konter bleiben, wie sie sind: Die Schwelle des Konters kennt den Boon nicht.
 - **Wirkung:** Der Gegner steht und beginnt nichts Neues, weder einen Angriff noch den Lichtring. Was er schon begonnen hat (Ausholen, Lichtring, Spucken, Kreischen und Sturzflug, Gorms Angriffe und Pausen), hält das Taumeln selbst nicht auf; einen angekündigten Angriff bricht der *Konter* ab (nächster Abschnitt). Die Fledermaus hängt still in der Luft, auch beim Steigen nach einem Sturzflug. Das Armbrust-Skelett geht und flieht nicht und fängt nicht an zu spannen; ein begonnenes Spannen läuft bis zum Schuss weiter. Kommt ihm ein Spieler zu nahe, nimmt es die Armbrust wie sonst herunter, rennt aber erst nach dem Taumeln los ([CrossbowSkeleton.cs](../../src/SilverAndAsh.Core/Gameplay/CrossbowSkeleton.cs)).
+- **Ausnahme Sprung der Ghul-Variante (#1581):** Taumeln bricht ihn in der Ansage und im Auslauf ab. Im Flug hält es sie nicht auf; die Restzeit gilt nach der Landung.
 - **Dauer und Schonzeit** je Gewichtsklasse. In der Schonzeit und während des Taumelns löst nichts ein neues aus, außer einem *Konter*; sie beginnt, wenn das Taumeln endet.
 
 | Klasse | Gegner | Dauer | Schonzeit |
@@ -76,7 +78,7 @@ Issue #1087, alle Werte vorläufig. Was einen Schlag zum Konter macht, steht in 
 | Gegner | Was abbricht | Flug (Stand) |
 | --- | --- | --- |
 | Ghul | Ausholen | 3 m |
-| Ghul-Variante | Ausholen | 0.75 m |
+| Ghul-Variante | Ausholen und Sprung; in der Luft gekontert, fällt sie erst und wird dann geschleudert | 0.75 m |
 | Fledermaus | die Ankündigung des Spuckens; Kreischen und Sturzflug laufen weiter und zeigen keinen Blitz (vorläufig) | 4.5 m |
 | Armbrust-Skelett | Spannen und Zielen (`CrossbowSkeletonBrokeOff`) | 0.75 m, mit der voll aufgeladenen Keule 1.5 m |
 | Gruftwächter | Ausholen und Lichtring (`CryptWardenRingBroken`) | 0.75 m, mit der voll aufgeladenen Keule 1.5 m |

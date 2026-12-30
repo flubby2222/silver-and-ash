@@ -166,6 +166,7 @@ internal static class CounterScenes
             Bat = balance.Bat with { MaxHealth = health },
             CryptWarden = balance.CryptWarden with { MaxHealth = health, RingTriggerRange = 0.01f },
             CrossbowSkeleton = balance.CrossbowSkeleton with { MaxHealth = health },
+            GhoulLeap = balance.GhoulLeap with { Chance = 0f },   // the leap of the strong ghoul has scenes of its own (GhoulLeapScenes)
             Variants = balance.Variants with { Ghoul = balance.Variants.Ghoul with { MinDistance = 0, Chance = chance, ChancePerStep = 0f, MaxChance = chance } },
         };
         var map = string.Join('\n', Enumerable.Range(0, depth).Select(z => string.Concat(Enumerable.Range(0, 9).Select(

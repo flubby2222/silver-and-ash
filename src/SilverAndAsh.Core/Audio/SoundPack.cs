@@ -204,6 +204,9 @@ public sealed class SoundPack
         [SoundKind.CrossbowSkeletonFlee] = ["skelett-flucht.wav"],
         [SoundKind.CrossbowSkeletonDied] = ["skelett-tod.wav"],
         [SoundKind.CryptWardenDied] = ["waechter-tod.wav"],
+
+        // Issue #1581: the announcement of the stronger ghoul's leap, variant B of the listening test (tools/audio/ghulsprungklang.py).
+        [SoundKind.GhoulLeapAnnounced] = ["ghul-sprung-ansage.wav"],
     }.ToImmutableDictionary());
 
     /// <summary>The pack the game plays: the new one.</summary>

@@ -15,6 +15,9 @@ public static class SoundVoices
 
         // One for each crossbow skeleton that spans (issue #1559): each sound is the clock of its own shot and ends alone.
         [SoundKind.CrossbowSkeletonWindUp] = 4,
+
+        // One for each ghoul that announces a leap (issue #1581), likewise.
+        [SoundKind.GhoulLeapAnnounced] = 3,
     };
 
     /// <summary>The voices of <paramref name="kind"/>: 1 unless the table says otherwise.</summary>
