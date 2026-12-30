@@ -1,0 +1,25 @@
+--- a/src/SilverAndAsh.Core/Gameplay/RoomPreview.cs
++++ b/src/SilverAndAsh.Core/Gameplay/RoomPreview.cs
+@@ -163,7 +163,21 @@
+     public PhotoScene EntrancePhoto(int seed) => new(
+         "room-" + Path.ChangeExtension(Template.Name, null).Replace('/', '-'),
+         $"The entrance of the room template {Template.Name}, seen from its first door slot.",
+-        studio => new PhotoSetup(NewWorld(seed, studio.Balance)));
++        studio => new PhotoSetup(Probe(NewWorld(seed, studio.Balance))));
++
++    // Probe #1815 (copy only): PROBE_EYE = "x,z:tx,ty,tz", metres from the corner of the template.
++    private static GameWorld Probe(GameWorld world)
++    {
++        if (System.Environment.GetEnvironmentVariable("PROBE_EYE") is { Length: > 0 } spec)
++        {
++            var n = spec.Split(',', ':').Select(v => float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
++            var ring = Ring * Level.CellSize;
++            world.Player.PlaceAt(new Vector3(n[0] + ring, 0f, n[1] + ring));
++            PhotoStudio.Face(world.Player, new Vector3(n[2] + ring, n[3], n[4] + ring));
++        }
++
++        return world;
++    }
+ 
+     private LevelDoor Doorway => new(Entrance.X, Entrance.Z, 0, 0, Template.DoorSlots[0].Side);
+ }
