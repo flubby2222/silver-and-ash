@@ -91,13 +91,13 @@ internal static class CandleScenes
         };
     }
 
-    // In front of the stand of the crossing, which has a wall to its east.
+    // South of the stand of the crossing, which has a wall to its north.
     private static GameWorld Before(PhotoStudio studio, float metres)
     {
         var world = studio.Preview(Crossing);
         var stand = StandOf(world);
         var floor = stand.Foot;
-        world.Player.PlaceAt(new Vector3(stand.Centre.X - metres, floor, stand.Centre.Y));
+        world.Player.PlaceAt(new Vector3(stand.Centre.X, floor, stand.Centre.Y + metres));
         PhotoStudio.Face(world.Player, new Vector3(stand.Centre.X, floor + FlameHeight, stand.Centre.Y));
         return world;
     }
@@ -114,7 +114,12 @@ internal static class CandleScenes
         return world;
     }
 
-    private static Prop StandOf(GameWorld world) => world.Level.Props.Single(prop => prop.Kind == PropLibrary.CandleStand);
+    // The crossing has several stands (issue #1815): the scenes look at the eastern one of those at its north wall.
+    private static Prop StandOf(GameWorld world) => world.Level.Props
+        .Where(prop => prop.Kind == PropLibrary.CandleStand)
+        .OrderBy(prop => prop.Centre.Y)
+        .ThenByDescending(prop => prop.Centre.X)
+        .First();
 
     private static GameWorld AtTheWall(PhotoStudio studio, bool stands, bool fromStandSide)
     {

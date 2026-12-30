@@ -230,7 +230,7 @@ internal sealed partial class FightBot
         _lastStep = step;
         if (step is not { } direction)
         {
-            return Attack(player, target);
+            return Attack(player, target) with { Reload = reload };
         }
 
         return PlayerInput.None with { Move = ToMove(player, direction), Shoot = shoot && _pressed, Reload = reload };

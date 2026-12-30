@@ -1,6 +1,7 @@
 // Where the midway teleporter stands (issue #1809): on the way from the start to the boss gate or beside it, in a dead
-// end, how far along the way - and whether it keeps doors, chests and the well free. A developer tool, not part of the
-// game: it builds level 0 as the game does (LevelZero of SilverAndAsh.Core) and counts; nothing is played and no file is
+// end, how far along the way - and whether it keeps doors, chests and the well free. Also, for all three teleporters,
+// whether a prop or a fixed body of a room stands in their cell or in front of them (issue #1815). A developer tool, not
+// part of the game: it builds level 0 as the game does (LevelZero of SilverAndAsh.Core) and counts; nothing is played and no file is
 // changed.
 //
 //   dotnet run tools/teleporter-count.cs -- [--balance assets/balance.json] [--seeds 1000] [--from 1] [--list 10]
@@ -32,7 +33,7 @@ foreach (var warning in loaded.Warnings)
 var levelZero = new LevelZero(RoomTemplateParser.LoadAll(Path.Combine("assets", "rooms")));
 
 int levels = 0, missing = 0, deadEnd = 0, roomsOn = 0, roomsBeside = 0, roomsFar = 0, walkOn = 0, walkBeside = 0;
-int atDoor = 0, atChest = 0, atWell = 0, cutOff = 0;
+int atDoor = 0, atChest = 0, atWell = 0, cutOff = 0, teleporters = 0, onPlate = 0, inFront = 0, around = 0;
 double detourRooms = 0, detourCells = 0;
 var along = new List<double>();
 var odd = new List<string>();
@@ -41,6 +42,22 @@ for (var seed = from; seed < from + seeds; seed++)
 {
     var built = levelZero.Build(seed, loaded.Balance);
     var plans = built.Teleporters ?? [];
+
+    // What stands about each teleporter there is: props and the solid fittings of the rooms (issue #1815).
+    var standing = built.Level.Props.Select(prop => prop.Ground)
+        .Concat(built.Fittings.Models.Select(FittingSolid.Of).OfType<FittingSolid>().Where(solid => solid.Shape.Foot < 1f).Select(solid => solid.Shape.Ground))
+        .ToList();
+    bool Taken((int X, int Z) cell) => standing.Any(ground =>
+        ground.Max.X > (cell.X * Level.CellSize) + 0.001f && ground.Min.X < ((cell.X + 1) * Level.CellSize) - 0.001f
+        && ground.Max.Y > (cell.Z * Level.CellSize) + 0.001f && ground.Min.Y < ((cell.Z + 1) * Level.CellSize) - 0.001f);
+    foreach (var plan in plans)
+    {
+        teleporters++;
+        onPlate += Taken((plan.X, plan.Z)) ? 1 : 0;
+        inFront += FrontOf(plan).Any(Taken) ? 1 : 0;
+        around += Around(plan).Any(Taken) ? 1 : 0;
+    }
+
     var midway = plans.FirstOrDefault(plan => plan.Site == TeleporterSite.Midway);
     var start = plans.FirstOrDefault(plan => plan.Site == TeleporterSite.Start);
     var gate = plans.FirstOrDefault(plan => plan.Site == TeleporterSite.BossGate);
@@ -119,12 +136,35 @@ Console.WriteLine($"| share of the walking way behind it (0 = start, 1 = gate): 
 Console.WriteLine($"| kind of its room | {string.Join(", ", kinds.Select(kind => $"{kind.Key} {kind.Value}"))} |");
 Console.WriteLine($"| beside or in a door / a chest / the well | {atDoor} / {atChest} / {atWell} |");
 Console.WriteLine($"| cuts off a way (its cell taken as a wall) | {cutOff} |");
+Console.WriteLine($"| all teleporters: how many / prop or fixed body in its cell / in front of it / in one of the 8 cells around | {teleporters} / {onPlate} / {inFront} / {around} |");
 foreach (var line in odd)
 {
     Console.WriteLine(line);
 }
 
 return 0;
+
+// The cells a teleporter looks into: the one it faces, both sides and the corner if it faces across; all four beside it if
+// it is not turned.
+static IEnumerable<(int X, int Z)> FrontOf(TeleporterPlan plan)
+{
+    var x = Math.Abs(plan.Facing.X) > 0.38f ? Math.Sign(plan.Facing.X) : 0;
+    var z = Math.Abs(plan.Facing.Y) > 0.38f ? Math.Sign(plan.Facing.Y) : 0;
+    if (x == 0 && z == 0)
+    {
+        return [(plan.X + 1, plan.Z), (plan.X - 1, plan.Z), (plan.X, plan.Z + 1), (plan.X, plan.Z - 1)];
+    }
+
+    return new[] { (X: plan.X + x, Z: plan.Z), (X: plan.X, Z: plan.Z + z), (X: plan.X + x, Z: plan.Z + z) }
+        .Where(cell => cell != (plan.X, plan.Z))
+        .Distinct();
+}
+
+static IEnumerable<(int X, int Z)> Around(TeleporterPlan plan) =>
+    from x in new[] { -1, 0, 1 }
+    from z in new[] { -1, 0, 1 }
+    where x != 0 || z != 0
+    select (plan.X + x, plan.Z + z);
 
 // Steps from any of the rooms in from to every room.
 static Dictionary<int, int> Hops(IReadOnlyList<int> from, Func<int, List<int>> neighbours)

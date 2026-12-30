@@ -1228,6 +1228,12 @@ public sealed record WellBalance
     public float CollisionRadius { get; init; } = 0.95f;
 
     /// <summary>
+    /// The least way in metres between that circle and a solid fitting of the room, such as a coffin (issue #1815,
+    /// <see cref="World.WellPlacement"/>). Provisional.
+    /// </summary>
+    public float FittingGap { get; init; } = 1f;
+
+    /// <summary>
     /// Chance that a throw is lucky (<see cref="Gameplay.WellOfSiriusGave"/>, issue #815). Provisional until the rules
     /// of issue #438 are decided: half of the throws, so both cases can be heard.
     /// </summary>
