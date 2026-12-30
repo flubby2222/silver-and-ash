@@ -1,6 +1,8 @@
 // Where the midway teleporter stands (issue #1809): on the way from the start to the boss gate or beside it, in a dead
 // end, how far along the way - and whether it keeps doors, chests and the well free. Also, for all three teleporters,
-// whether a prop or a fixed body of a room stands in their cell or in front of them (issue #1815). A developer tool, not
+// whether a prop or a fixed body of a room stands in their cell or in front of them (issue #1815). And how often a level
+// gets the far teleporter (issue #1825) and how far the combat rooms are from the nearest teleporter without and with it.
+// A developer tool, not
 // part of the game: it builds level 0 as the game does (LevelZero of SilverAndAsh.Core) and counts; nothing is played and no file is
 // changed.
 //
@@ -9,7 +11,8 @@
 // Run it from the repository folder. Levels are those of the seeds --from on. A "way" is a shortest one from the start
 // teleporter to the one at the boss gate: counted in rooms through every door, and counted in cells walked with locked
 // doors and cracked walls shut. A "dead end" is a room with only one neighbour. --list prints up to so many seeds whose
-// midway teleporter is in a dead end or more than one room away from the way.
+// midway teleporter is in a dead end or more than one room away from the way, and as many with a far teleporter. The
+// distances of issue #1825 are counted in rooms through every door but locked ones and cracked walls.
 #:project ../src/SilverAndAsh.Core/SilverAndAsh.Core.csproj
 #:property PublishAot=false
 
@@ -37,6 +40,15 @@ int atDoor = 0, atChest = 0, atWell = 0, cutOff = 0, teleporters = 0, onPlate = 
 double detourRooms = 0, detourCells = 0;
 var along = new List<double>();
 var odd = new List<string>();
+var fars = new List<string>();
+var farKinds = new SortedDictionary<RoomKind, int>();
+var farthestBefore = new SortedDictionary<int, int>();
+var farthestAfter = new SortedDictionary<int, int>();
+var farthestBeforeWith = new SortedDictionary<int, int>();
+var farthestAfterWith = new SortedDictionary<int, int>();
+var outBefore = new SortedDictionary<int, int>();
+int far = 0, farDeadEnd = 0, farNone = 0, farBesideProp = 0, farBad = 0, farCutOff = 0;
+double outBeforeSum = 0, outAfterSum = 0;
 var kinds = new SortedDictionary<RoomKind, int>();
 for (var seed = from; seed < from + seeds; seed++)
 {
@@ -58,6 +70,7 @@ for (var seed = from; seed < from + seeds; seed++)
         around += Around(plan).Any(Taken) ? 1 : 0;
     }
 
+    CountFar(seed, built);
     var midway = plans.FirstOrDefault(plan => plan.Site == TeleporterSite.Midway);
     var start = plans.FirstOrDefault(plan => plan.Site == TeleporterSite.Start);
     var gate = plans.FirstOrDefault(plan => plan.Site == TeleporterSite.BossGate);
@@ -142,7 +155,89 @@ foreach (var line in odd)
     Console.WriteLine(line);
 }
 
+string Spread(SortedDictionary<int, int> counted) => string.Join(", ", counted.Select(each => $"{each.Key}: {each.Value}"));
+string OfAll(int count, int of) => $"{count} ({(of == 0 ? 0 : 100.0 * count / of):0.0} %)";
+Console.WriteLine();
+Console.WriteLine($"| far teleporter (issue #1825), {seeds} levels | |");
+Console.WriteLine("|---|---|");
+Console.WriteLine($"| levels with a fourth teleporter | {OfAll(far, seeds)} |");
+Console.WriteLine($"| called for (three combat rooms farther than three rooms) but no place | {farNone} |");
+Console.WriteLine($"| farthest combat room, all levels, without it (rooms: levels) | {Spread(farthestBefore)} |");
+Console.WriteLine($"| farthest combat room, all levels, with it | {Spread(farthestAfter)} |");
+Console.WriteLine($"| farthest combat room, only the levels that get it, without it | {Spread(farthestBeforeWith)} |");
+Console.WriteLine($"| farthest combat room, only the levels that get it, with it | {Spread(farthestAfterWith)} |");
+Console.WriteLine($"| combat rooms farther than three rooms, without the fourth (rooms: levels) | {Spread(outBefore)} |");
+Console.WriteLine($"| the same, mean of the levels that get it: without / with | {outBeforeSum / Math.Max(1, far):0.00} / {outAfterSum / Math.Max(1, far):0.00} |");
+Console.WriteLine($"| kind of its room | {string.Join(", ", farKinds.Select(kind => $"{kind.Key} {kind.Value}"))} |");
+Console.WriteLine($"| in a dead end (one room to walk to) | {OfAll(farDeadEnd, far)} |");
+Console.WriteLine($"| beside a prop | {farBesideProp} |");
+Console.WriteLine($"| beside or in a door / chest / well, on an enemy's start, on a wall piece's cell, behind a locked door or cracked wall | {farBad} |");
+Console.WriteLine($"| cuts off a way (its cell taken as a wall) | {farCutOff} |");
+foreach (var line in fars)
+{
+    Console.WriteLine(line);
+}
+
 return 0;
+
+// The far teleporter of a level: how far the combat rooms are without and with it, and what it keeps off.
+void CountFar(int seed, GeneratedLevel built)
+{
+    var plans = built.Teleporters ?? [];
+    var plan = plans.FirstOrDefault(each => each.Site == TeleporterSite.Far);
+    List<int> Open(int of) => built.Doors
+        .Where(door => door.Joins(of) && door.Kind is not (DoorKind.Locked or DoorKind.Cracked))
+        .Select(door => door.Beyond(of))
+        .Distinct()
+        .ToList();
+    var without = Hops(plans.Where(each => each.Site != TeleporterSite.Far).Select(each => each.Room).Distinct().ToList(), Open);
+    var with = Hops(plans.Select(each => each.Room).Distinct().ToList(), Open);
+    var combat = built.Rooms.Where(each => each.Kind == RoomKind.Combat && without.ContainsKey(each.Index)).Select(each => each.Index).ToList();
+    var before = combat.Max(each => without[each]);
+    var after = combat.Max(each => with[each]);
+    var beyond = combat.Count(each => without[each] > TeleporterPlacement.FarRooms);
+    farthestBefore[before] = farthestBefore.GetValueOrDefault(before) + 1;
+    farthestAfter[after] = farthestAfter.GetValueOrDefault(after) + 1;
+    outBefore[beyond] = outBefore.GetValueOrDefault(beyond) + 1;
+    if (plan is null)
+    {
+        farNone += beyond >= TeleporterPlacement.FarCombatRooms ? 1 : 0;
+        return;
+    }
+
+    far++;
+    farthestBeforeWith[before] = farthestBeforeWith.GetValueOrDefault(before) + 1;
+    farthestAfterWith[after] = farthestAfterWith.GetValueOrDefault(after) + 1;
+    outBeforeSum += beyond;
+    var left = combat.Count(each => with[each] > TeleporterPlacement.FarRooms);
+    outAfterSum += left;
+    var room = built.Rooms[plan.Room];
+    farKinds[room.Kind] = farKinds.GetValueOrDefault(room.Kind) + 1;
+    farDeadEnd += Open(plan.Room).Count <= 1 ? 1 : 0;
+    var at = (plan.X, plan.Z);
+    farBesideProp += (room.PropSlots ?? []).Any(slot => Math.Abs(slot.X - plan.X) + Math.Abs(slot.Z - plan.Z) == 1) ? 1 : 0;
+    var level = built.Level;
+    var world = new GameWorld(level, seed, loaded.Balance, built.Doors, built.Rooms, built.Chests, built.Well);
+    var enemies = world.Ghouls.Select(ghoul => ghoul.Body.Position)
+        .Concat(world.Bats.Select(bat => bat.Body.Position))
+        .Concat(world.CryptWardens.Select(warden => warden.Body.Position))
+        .Concat(world.CrossbowSkeletons.Select(skeleton => skeleton.Body.Position))
+        .Select(position => Level.ToGrid(position.X, position.Z));
+    farBad += built.Doors.SelectMany(door => door.Cells).Any(cell => Math.Max(Math.Abs(cell.X - at.X), Math.Abs(cell.Z - at.Z)) < 2)
+        || (built.Chests ?? []).Any(chest => Math.Abs(chest.X - at.X) + Math.Abs(chest.Z - at.Z) <= 1)
+        || (built.Well is { } well && Math.Max(Math.Abs(well.X - at.X), Math.Abs(well.Z - at.Z)) <= 1)
+        || enemies.Contains(at)
+        || WallTilePlacement.Place(built).Any(tile => (tile.X, tile.Z) == at)
+        || !without.ContainsKey(plan.Room)
+        ? 1 : 0;
+    var player = (level.PlayerStartX, level.PlayerStartZ);
+    var walled = Walk(level, player, [at]);
+    farCutOff += Walk(level, player, []).Keys.Any(cell => cell != at && !walled.ContainsKey(cell)) ? 1 : 0;
+    if (fars.Count < list)
+    {
+        fars.Add($"seed {seed}: far teleporter in room {plan.Room} ({room.TemplateName}); combat rooms farther than three rooms {beyond} -> {left}, farthest {before} -> {after}");
+    }
+}
 
 // The cells a teleporter looks into: the one it faces, both sides and the corner if it faces across; all four beside it if
 // it is not turned.

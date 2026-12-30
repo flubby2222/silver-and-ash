@@ -4,8 +4,9 @@ namespace SilverAndAsh.Core.World;
 
 /// <summary>
 /// Puts teleporters at the special places of a generated level (issue #436): one in the start room, one in the room in
-/// front of the boss door and one midway, halfway between those two (issues #979 and #1809). Worked out from the layout
-/// alone - no random number, so the rooms, enemies and chests of every seed stay exactly as they were.
+/// front of the boss door, one midway, halfway between those two (issues #979 and #1809), and in a level with a large
+/// group of rooms far from those three a fourth one there (issue #1825). Worked out from the layout alone - no random
+/// number, so the rooms, enemies and chests of every seed stay exactly as they were.
 /// <para>
 /// The start teleporter stands in the corner right of the exit, as seen by a player in the start room who looks at it:
 /// the last floor cell to the right along the wall of the exit, its show side diagonally into the room
@@ -34,9 +35,24 @@ namespace SilverAndAsh.Core.World;
 /// through, farther than the teleporter reaches). If a room is too small for the rule, it is dropped and the nearest
 /// floor cell is taken.
 /// </para>
+/// <para>
+/// The far teleporter (issue #1825, provisional decision of the lead) is added when at least <see cref="FarCombatRooms"/>
+/// combat rooms lie more than <see cref="FarRooms"/> rooms from the nearest of the other three - rooms counted through
+/// every door that opens without a key or a broken wall, corridors count as rooms. It stands in one of those far combat or
+/// treasure rooms: the one that shortens the ways of the far combat rooms to their nearest teleporter the most, but not a
+/// dead end if another of these rooms has a place (on a tie the lower room number). At most one per level. In the room it
+/// takes a cell as the midway teleporter does, and keeps off everything that stands there already, so nothing of the level
+/// moves for it: no enemy starts in its cell, no wall piece, prop or fixed fitting is in it.
+/// </para>
 /// </summary>
 public static class TeleporterPlacement
 {
+    /// <summary>A combat room farther than this many rooms from every teleporter counts as far away (issue #1825).</summary>
+    public const int FarRooms = 3;
+
+    /// <summary>So many far combat rooms call for a teleporter of their own (issue #1825).</summary>
+    public const int FarCombatRooms = 3;
+
     /// <summary>
     /// A copy of <paramref name="generated"/> with the teleporters of the start room and in front of the boss door.
     /// The one midway comes afterwards, see <see cref="PlaceMidway"/>.
@@ -120,19 +136,122 @@ public static class TeleporterPlacement
         return generated;
     }
 
+    /// <summary>
+    /// A copy of <paramref name="generated"/> with a fourth teleporter after the other three in the large group of rooms
+    /// far from them (issue #1825, see the class comment) - or unchanged if there is no such group, no room of it has a
+    /// free place, or the level has its fourth already. Comes last, after the props and the fittings, so it sees what stands
+    /// where and nothing of the level moves for it.
+    /// </summary>
+    public static GeneratedLevel PlaceFar(GeneratedLevel generated)
+    {
+        ArgumentNullException.ThrowIfNull(generated);
+        var plans = generated.Teleporters ?? [];
+        if (plans.Count == 0 || plans.Any(plan => plan.Site == TeleporterSite.Far))
+        {
+            return generated;
+        }
+
+        var near = RoomsAside(generated, plans.Select(plan => plan.Room));
+        var far = near.Where(room => room.Value > FarRooms).Select(room => room.Key).ToList();
+        var farCombat = far.Where(room => generated.Rooms[room].Kind == RoomKind.Combat).ToList();
+        if (farCombat.Count < FarCombatRooms)
+        {
+            return generated;
+        }
+
+        // By how many rooms the ways of the far combat rooms get shorter with a teleporter in this room.
+        int Shortening(int room)
+        {
+            var from = RoomsAside(generated, [room]);
+            return farCombat.Sum(other => near[other] - Math.Min(near[other], from.GetValueOrDefault(other, int.MaxValue)));
+        }
+
+        var rooms = far
+            .Select(room => generated.Rooms[room])
+            .Where(room => room.Kind is RoomKind.Combat or RoomKind.Treasure)
+            .OrderBy(room => IsDeadEnd(generated, room.Index))
+            .ThenByDescending(room => Shortening(room.Index))
+            .ThenBy(room => room.Index);
+
+        var taken = TakenCells(generated);
+        var fromPlayer = ChestFacing.WalkingSteps(generated.Level);
+        foreach (var room in rooms)
+        {
+            var cells = Allowed(generated, room)
+                .Where(cell => !IsAtWellOrChest(generated, cell) && !taken.Contains(cell) && !HasSolid(generated.Level, cell));
+            if (BestCell(generated.Level, room, cells, fromPlayer.Count) is var (x, z))
+            {
+                var facing = TowardsEntrance(generated, fromPlayer, room.Index, (x, z));
+                return generated with { Teleporters = [.. plans, new TeleporterPlan(x, z, room.Index, TeleporterSite.Far) { Facing = facing }] };
+            }
+        }
+
+        return generated;
+    }
+
+    // Only one way in and out that needs no key and no broken wall.
+    private static bool IsDeadEnd(GeneratedLevel generated, int room) =>
+        OpenNeighbours(generated, room).Distinct().Count() <= 1;
+
+    // The rooms behind the doors of a room that open without a key or a broken wall.
+    private static IEnumerable<int> OpenNeighbours(GeneratedLevel generated, int room) =>
+        generated.Doors
+            .Where(door => door.Joins(room) && door.Kind is not (DoorKind.Locked or DoorKind.Cracked))
+            .Select(door => door.Beyond(room));
+
+    // The cells the far teleporter would disturb: an enemy that starts there would be moved out of its mirrors, a wall
+    // piece there would be left out and another one put up, a fitting would stand in it.
+    private static HashSet<(int X, int Z)> TakenCells(GeneratedLevel generated)
+    {
+        var level = generated.Level;
+        var enemies = level.DummyPositions.Concat(level.GhoulPositions).Concat(level.BatPositions)
+            .Concat(level.WardenPositions).Concat(level.BossPositions).Concat(level.SkeletonPositions)
+            .Select(position => Level.ToGrid(position.X, position.Z));
+        var pieces = WallTilePlacement.Place(generated).Select(tile => (tile.X, tile.Z));
+        var fittings = generated.Fittings.Models.Select(model => Level.ToGrid(model.Position.X, model.Position.Z));
+        return [.. enemies, .. pieces, .. fittings];
+    }
+
+    // True if a prop or a fixed body reaches into the cell.
+    private static bool HasSolid(Level level, (int X, int Z) cell)
+    {
+        var centre = level.CellCenter(cell.X, cell.Z);
+        return level.Solids.Any(solid => solid.Covers(new Vector2(centre.X, centre.Z), Level.CellSize / 2f, 0f));
+    }
+
+    // The free cell nearest to the middle of the room that cuts off no way - not beside a prop, if there is another: the way
+    // between it and the mirrors would be too narrow (issue #1443). Null if the room has no such cell.
+    private static (int X, int Z)? BestCell(Level level, PlacedRoom room, IEnumerable<(int X, int Z)> cells, int reachable)
+    {
+        var middle = PlacementMath.MiddleCell(room.FloorCells);
+        return cells
+            .OrderBy(cell => IsBesideProp(room, cell))
+            .ThenBy(cell => ((cell.X - middle.X) * (cell.X - middle.X)) + ((cell.Z - middle.Z) * (cell.Z - middle.Z)))
+            .ThenBy(cell => cell.Z)
+            .ThenBy(cell => cell.X)
+            .Where(cell => !CutsOff(level, cell, reachable))
+            .Select(cell => ((int X, int Z)?)cell)
+            .FirstOrDefault();
+    }
+
+    // Whether some cell is only reached over this one: with it taken as a wall, more than it is lost of the cells that can
+    // be walked to from the start.
+    private static bool CutsOff(Level level, (int X, int Z) cell, int reachable) =>
+        ChestFacing.WalkingSteps(level.WithEnemies([], []).WithCells([(cell.X, cell.Z, Cell.Wall)])).Count < reachable - 1;
+
     // For every room that can be reached without a key or a broken wall: how many rooms it lies beside the rooms of
     // <paramref name="way"/> (those: 0).
     private static Dictionary<int, int> RoomsAside(GeneratedLevel generated, IEnumerable<int> way)
     {
-        var aside = way.ToDictionary(room => room, _ => 0);
+        var aside = way.Distinct().ToDictionary(room => room, _ => 0);
         var open = new Queue<int>(aside.Keys);
         while (open.TryDequeue(out var room))
         {
-            foreach (var door in generated.Doors.Where(door => door.Joins(room) && door.Kind is not (DoorKind.Locked or DoorKind.Cracked)))
+            foreach (var next in OpenNeighbours(generated, room))
             {
-                if (aside.TryAdd(door.Beyond(room), aside[room] + 1))
+                if (aside.TryAdd(next, aside[room] + 1))
                 {
-                    open.Enqueue(door.Beyond(room));
+                    open.Enqueue(next);
                 }
             }
         }
