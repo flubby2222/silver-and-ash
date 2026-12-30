@@ -223,8 +223,10 @@ internal sealed class FightMode
             Console.WriteLine($"ATTACKS {weapon} (announced/hit): {Tally(weapon).Text()}");
             if (_bossFights.TryGetValue(weapon, out var against))
             {
-                Console.WriteLine($"GORM {weapon} {BossFightTimes.Header}");
-                Console.WriteLine($"GORM {weapon} {BossFightTimes.Cells(against)}");
+                foreach (var line in BossLines(weapon, against))
+                {
+                    Console.WriteLine(line);
+                }
             }
 
             if (_experience.TryGetValue(weapon, out var gained))
@@ -233,6 +235,10 @@ internal sealed class FightMode
             }
         }
     }
+
+    /// <summary>The two lines about the fights of one weapon against Gorm; tools/fight-table.py passes over them.</summary>
+    public static IEnumerable<string> BossLines(WeaponKind weapon, IReadOnlyList<BossFightTimes> fights) =>
+        [$"GORM {weapon} {BossFightTimes.Header}", $"GORM {weapon} {BossFightTimes.Cells(fights)}"];
 
     private List<BossFightTimes> Fights(WeaponKind weapon) =>
         _bossFights.TryGetValue(weapon, out var fights) ? fights : _bossFights[weapon] = [];

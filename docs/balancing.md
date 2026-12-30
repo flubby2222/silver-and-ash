@@ -136,6 +136,8 @@ Ergebnis hier eintragen, neueste Runde oben.
 |---|---|---|---|
 | `gorm.maxHealth` | 3600 | 10800 | Gorms Leben. Phase 2 beginnt weiter beim Anteil `music.tensionHealth` (0,67), der Balken zeigt weiter nur den Anteil |
 
+**Balance-Report:** Er rechnet Gorms Leben in „Enemy health (with Gorm)“ und in die Kampfzeit ein, also +7200 Gegner-Leben und bei der Klinge (100 Schaden/s) +72 s je Lauf.
+
 **Gemessen** mit dem Kampf-Bot in der Halle (`fight --room boss/great-hall --seeds 1..20 --reaction 0,0.25`, je Waffenpaar ein Lauf, `--repo` mit alten bzw. neuen Werten). Alle Zellen 20/20 gewonnen. Die Keule kann der Bot nicht führen.
 
 | Waffe | Reaktion | Kampf in s | Phase 2 ab s | Säulen zerstört (Mittel von 6) | alle 6 zerstört | Abschnitte Phase 1 | Durchläufe Phase 2 | Wechsel neben der Taktgrenze |

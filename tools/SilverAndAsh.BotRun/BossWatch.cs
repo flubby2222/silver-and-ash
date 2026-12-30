@@ -104,7 +104,11 @@ internal sealed class BossWatch
         Listen(world.Music.Score, world.Ticks);
     }
 
-    private void Listen(MusicScore score, long now)
+    /// <summary>The section changes off the bar so far.</summary>
+    internal int OffBar => _offBar;
+
+    /// <summary>One step of the music; <see cref="Add"/> calls it, a test with a score of its own.</summary>
+    internal void Listen(MusicScore score, long now)
     {
         if (score.Track != MusicTrack.BossFight || score.Section is not { } section)
         {

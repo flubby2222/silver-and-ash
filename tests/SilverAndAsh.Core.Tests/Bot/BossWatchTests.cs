@@ -1,6 +1,7 @@
 using SilverAndAsh.BotRun;
 using SilverAndAsh.Core;
 using SilverAndAsh.Core.Audio;
+using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Tests.Bot;
@@ -46,6 +47,51 @@ public class BossWatchTests
         Assert.Equal(Sturdy.Columns.BossRoomPerSide * Sturdy.Columns.BossRoomRows, boss.Columns);
         Assert.InRange(boss.ColumnsBroken, 0, boss.Columns);
         Assert.Equal(boss, Fight("boss/great-hall", Sturdy).Boss);
+    }
+
+    // The same fight driven here, so the events of every tick can be counted beside the watch.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheColumnsItCounts_AreTheOnesTheWorldReportsBroken(bool ranged)
+    {
+        var rooms = new RoomFights { Choice = "boss/great-hall" };
+        Assert.Null(rooms.Load(Rooms));
+        var world = new RoomPreview(rooms.Templates.Single()).NewWorld(1, Sturdy);
+        var weapon = ranged ? rooms.Ranged : rooms.Melee;
+        FightMode.GiveStartWeapon(world, weapon);
+        var play = new Play(world, new Report(), "columns");
+        var bot = new FightBot(play, weapon, Sturdy, false, 0f, rooms.Ranged);
+        var watch = new BossWatch();
+        var broke = 0;
+        while (world.Gorm is not { IsDead: true } && world.Ticks < 20 * 60 * SimulationClock.TicksPerSecond)
+        {
+            play.Tick(bot.Next());
+            watch.Add(world);
+            broke += world.Events.OfType<ColumnBroke>().Count();
+        }
+
+        var boss = watch.Result(world.Ticks)!;
+        Assert.True(boss.Killed);
+        Assert.True(broke > 0, "No column broke - the test would prove nothing.");
+        Assert.Equal(broke, boss.ColumnsBroken);
+    }
+
+    // The music of the game keeps to its grid, so a change off the bar is handed to the watch by hand.
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 1)]
+    public void AChangeOfSectionOffTheBar_IsCounted(int ticksLate, int offBar)
+    {
+        var piece = MusicPieces.InRun[MusicTrack.BossFight];
+        var watch = new BossWatch();
+        MusicScore Score(string section) =>
+            new(MusicTrack.BossFight, false, MusicClock.Of(piece, 100), section, 0f, null, []);
+
+        watch.Listen(Score(BossSections.Riser), 100);
+        watch.Listen(Score(BossSections.Drop), 100 + (2 * piece.TicksPerBar) + ticksLate);
+
+        Assert.Equal(offBar, watch.OffBar);
     }
 
     [Fact]
