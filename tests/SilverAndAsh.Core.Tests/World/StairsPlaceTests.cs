@@ -281,26 +281,31 @@ public class StairsPlaceTests
         Assert.True(wrong.Count == 0, string.Join('\n', wrong.Take(20)));
     }
 
-    [Fact]
-    public void A_ghoul_goes_round_the_staircase_at_the_corner_of_four_cells()
-    {
-        var hall = Build(false, 0);
-        var place = PlaceOf(hall);
-        var level = hall.Level.WithEnemies([Level.ToGrid(place.X, place.Z + 7f)], [], [], []);
+    // The small boss hall of the kit with a ghoul in the cell (1, 3), which belongs to no room: the ghoul is awake.
+    private const string SmallHall = "##.P.##\n###.###\n#.....#\n#G....#\n#.....#\n#.....#\n#.....#\n#.....#\n#.....#\n#.....#\n#..T..#\n#.....#";
 
-        // The hall counts as no room, so the ghoul is awake; the staircase stands from the start.
-        var world = new GameWorld(level.WithStairs([new StairsBody(place.X, place.Z)]), balance: Tough);
+    [Fact]
+    public void A_ghoul_hunting_a_player_goes_round_the_staircase_at_the_corner_of_four_cells()
+    {
+        var place = new Vector3(3f, 0f, 7f) * Level.CellSize;
+        var world = GormHallWorld(
+            LevelParser.Parse(SmallHall).WithStairsPlace(new Vector2(place.X, place.Z)), balance: Tough, inHall: cell => cell != (1, 3));
+        EnterGormHall(world);
+        world.Gorm!.TakeDamage(world.Gorm.Health, []);
+        RunTicks(world, PlayerInput.None, RiseTicks);
+        Assert.Equal(place, world.Stairs!.Position);
+
+        // The staircase stands right between the two: without a way round it the ghoul would push against it for good.
         var ghoul = Assert.Single(world.Ghouls);
-        world.Player.PlaceAt(place - new Vector3(0f, 0f, 5f));
-        ghoul.PlaceAt(place + new Vector3(0f, 0f, 5f));
-        ghoul.TakeDamage(1, []);
+        world.Player.TeleportTo(place + new Vector3(0f, 0f, 4f));
+        ghoul.PlaceAt(place - new Vector3(0f, 0f, 4f));
 
         var nearest = float.MaxValue;
         Assert.True(
-            RunUntil(world, PlayerInput.None, 12 * Second, w =>
+            RunUntil(world, PlayerInput.None, 8 * Second, _ =>
             {
                 nearest = MathF.Min(nearest, FlatDistance(ghoul.Position, place));
-                return ghoul.Position.Z < place.Z - Stairs.Radius;
+                return ghoul.Position.Z > place.Z + Stairs.Radius;
             }),
             $"The ghoul is stuck at {ghoul.Position}.");
         Assert.True(nearest >= Stairs.Radius + BodySizes.Ghoul.Radius - 0.02f, $"The ghoul came within {nearest} m of the middle.");
