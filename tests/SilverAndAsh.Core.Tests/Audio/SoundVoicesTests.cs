@@ -18,8 +18,9 @@ public class SoundVoicesTests
     [Fact]
     public void Every_other_sound_keeps_its_one_voice()
     {
-        // Issue #1559 gives the spanning of the crossbow skeleton voices of its own (two skeletons at once).
-        SoundKind[] several = [SoundKind.KnifeStoneHit, SoundKind.CrossbowSkeletonWindUp];
+        // Issue #1559 gives the spanning of the crossbow skeleton voices of its own (two skeletons at once), issue #1567 the
+        // call of the crypt warden (two wardens of a level may call one after the other).
+        SoundKind[] several = [SoundKind.KnifeStoneHit, SoundKind.CrossbowSkeletonWindUp, SoundKind.CryptWardenSummonWindUp];
 
         foreach (var kind in Enum.GetValues<SoundKind>().Where(kind => !several.Contains(kind)))
         {

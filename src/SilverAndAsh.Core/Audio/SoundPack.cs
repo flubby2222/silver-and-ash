@@ -204,6 +204,9 @@ public sealed class SoundPack
         [SoundKind.CrossbowSkeletonFlee] = ["skelett-flucht.wav"],
         [SoundKind.CrossbowSkeletonDied] = ["skelett-tod.wav"],
         [SoundKind.CryptWardenDied] = ["waechter-tod.wav"],
+
+        // Issue #1567: the call of the crypt warden, version D1 of the listening test (tools/audio/klaenge_uebernehmen.py).
+        [SoundKind.CryptWardenSummonWindUp] = ["waechter-ruf.wav"],
     }.ToImmutableDictionary());
 
     /// <summary>The pack the game plays: the new one.</summary>

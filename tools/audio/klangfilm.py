@@ -6,7 +6,7 @@
     python tools/audio/klangfilm.py --meldungen kampf.csv --pegel skelett-ansage.wav      nur messen, kein Film
 
 --bilder ist der Ordner mit frame-0000.png ... aus `--clip` (30 Bilder je Sekunde, ein Bild je zwei Ticks).
---meldungen ist eine Textdatei mit den Meldungen derselben Szene, Tick fuer Tick aus SoundCues (Zeilen
+--meldungen ist eine Textdatei mit den Meldungen derselben Szene, Tick fuer Tick aus SoundCues: `dotnet run tools/clip-sounds.cs` schreibt sie (Zeilen
 `C;Tick;Datei;Lautstaerke;Richtung;Stopp;Stimme;Ausblenden s;...` und `T;Ticks`; andere Zeilen werden uebergangen).
 
 Nachgebildet ist, was SoundPlayer tut: Lautstaerke x Master 0,7, eine Stimme je Datei (ein neuer Einsatz schneidet den
