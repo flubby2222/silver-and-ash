@@ -24,6 +24,9 @@ public readonly record struct MinimapSignPlace(MinimapSign Sign, Vector2 Middle,
 /// <summary>Where the signs of the minimap stand (issue #1463).</summary>
 public static class MinimapSigns
 {
+    // The width of a sign's pattern, in its pixels; the blood vial is narrower.
+    private const int Width = 7;
+
     // Half the width of a sign that points somewhere with its outline, in pixels of the sign (all of them are 7 wide).
     private const float HalfSign = 4.5f;
 
@@ -34,13 +37,14 @@ public static class MinimapSigns
     /// <summary>
     /// The signs in the order they are drawn: door marks, chests, blood vials, teleporters. Locked doors, the boss's door
     /// and teleporters outside the map stand on its rim in their direction, the other things do not show there. Those
-    /// three are always seen whole: neither the frame nor the north mark lies on them (review of PR 1741).
+    /// three are always seen whole: neither the frame nor the north mark lies on them (review of PR 1741), and on the
+    /// rim they make way along it for each other and for the signs inside (issue #1806).
     /// </summary>
     public static IReadOnlyList<MinimapSignPlace> Of(MinimapData data, MinimapPlace place, MinimapProjection projection)
     {
         ArgumentNullException.ThrowIfNull(data);
         var signs = new List<MinimapSignPlace>();
-        var onRim = new List<MinimapSignPlace>();
+        var pointing = new List<(MinimapSign Sign, Vector2 Offset, HudColor Tint)>();
 
         // Where the middle of a sign may lie so that all of it is inside the opening of the frame; one raster pixel to spare
         // for the rounding of sign and frame onto whole pixels.
@@ -61,8 +65,31 @@ public static class MinimapSigns
             }
             else
             {
-                onRim.Add(new MinimapSignPlace(sign, frame + ClearOfNorth(MinimapLayout.OnRim(offset, half, diagonal)), tint, true));
+                pointing.Add((sign, offset, tint));
             }
+        }
+
+        // On the rim in the direction of `offset`; where a sign stands already, at the nearest free place along the rim, on
+        // the side of the true direction first. Where none is free the sign stays in its direction.
+        Vector2 OnFreeRim(Vector2 offset)
+        {
+            Vector2 At(float turn) =>
+                ClearOfNorth(MinimapLayout.OnRim(Vector2.Transform(offset, Matrix3x2.CreateRotation(turn)), half, diagonal));
+
+            var direct = At(0f);
+            var step = 1f / half;
+            for (var turn = 0f; turn <= MathF.PI; turn += step)
+            {
+                foreach (var candidate in turn == 0f ? [direct] : (ReadOnlySpan<Vector2>)[At(turn), At(-turn)])
+                {
+                    if (!Covers(signs, frame + candidate, PixelSize(place)))
+                    {
+                        return candidate;
+                    }
+                }
+            }
+
+            return direct;
         }
 
         // Towards the middle, a raster pixel at a time, until the north mark no longer lies on the sign.
@@ -111,8 +138,30 @@ public static class MinimapSigns
             }
         }
 
-        signs.AddRange(onRim);
+        // Last, over everything inside and clear of it.
+        foreach (var (sign, offset, tint) in pointing)
+        {
+            signs.Add(new MinimapSignPlace(sign, frame + OnFreeRim(offset), tint, true));
+        }
+
         return signs;
+    }
+
+    // Whether a sign with its middle at `middle` would lie on one of `signs` or crowd it: between two signs stays a line
+    // of their outline, and a raster pixel more for the rounding onto whole pixels.
+    private static bool Covers(List<MinimapSignPlace> signs, Vector2 middle, int pixel)
+    {
+        var apart = (Width * pixel) + pixel + 1;
+        foreach (var other in signs)
+        {
+            var gap = Vector2.Abs(other.Middle - middle);
+            if (gap.X < apart && gap.Y < apart)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static MinimapSign SignOf(MinimapSpotKind kind) => kind switch
