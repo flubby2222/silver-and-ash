@@ -9,7 +9,7 @@ namespace SilverAndAsh.Core.Gameplay;
 /// not the shove it gets when another one flies into it. It lives with the push (<see cref="Gameplay.Knockback"/>) and ends
 /// with it: it remembers who threw and what the flight has hit already.
 /// </summary>
-internal sealed class Hurl(Player by)
+internal sealed class Hurl(Player by, IReadOnlySet<int> struckTogether)
 {
     /// <summary>The player who hurled it: a death of what it hits counts for them (online co-op: not "the player").</summary>
     public Player By { get; } = by;
@@ -19,6 +19,9 @@ internal sealed class Hurl(Player by)
 
     /// <summary>The enemies it has collided with, by number: each once a flight.</summary>
     public HashSet<int> Struck { get; } = [];
+
+    /// <summary>Whether the blow that hurled it struck <paramref name="enemy"/> as well: the two never hurt each other.</summary>
+    public bool SharesItsBlowWith(int enemy) => struckTogether.Contains(enemy);
 }
 
 /// <summary>The geometry of the impacts of a flight (issue #1035), on the ground plane.</summary>

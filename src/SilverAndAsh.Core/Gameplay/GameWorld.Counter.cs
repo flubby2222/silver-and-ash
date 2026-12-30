@@ -10,13 +10,14 @@ namespace SilverAndAsh.Core.Gameplay;
 public sealed partial class GameWorld
 {
     // KilledAt: the body where the blow itself killed the enemy (a dead bat falls), null if it lived. Its weapon still arrives, but nothing flies.
-    private sealed record CounterOnItsWay(IEnemy Enemy, Player Attacker, WeaponKind Weapon, float Charge, long LandsAt, CylinderBody? KilledAt);
+    private sealed record CounterOnItsWay(
+        IEnemy Enemy, Player Attacker, WeaponKind Weapon, float Charge, long LandsAt, CylinderBody? KilledAt, IReadOnlySet<int> StruckTogether);
 
     /// <summary>
     /// The counter: breaks the attack of <paramref name="enemy"/> off and lets it stand until the weapon of
     /// <paramref name="attacker"/> arrives. It takes the place of the blow's own push. An enemy the blow has killed has nothing to break off.
     /// </summary>
-    private void Counter(IEnemy enemy, Player attacker, MeleeSwung swing)
+    private void Counter(IEnemy enemy, Player attacker, MeleeSwung swing, IReadOnlySet<int> struckTogether)
     {
         var ticks = TicksToImpact(swing.Weapon);
         if (!enemy.IsDead)
@@ -25,7 +26,7 @@ public sealed partial class GameWorld
             enemy.Knockback?.Hold(ticks);
         }
 
-        _counters.Add(new CounterOnItsWay(enemy, attacker, swing.Weapon, swing.Charge, Ticks + ticks, enemy.IsDead ? enemy.Body : null));
+        _counters.Add(new CounterOnItsWay(enemy, attacker, swing.Weapon, swing.Charge, Ticks + ticks, enemy.IsDead ? enemy.Body : null, struckTogether));
     }
 
     // The numbers the picture reads as well (HeldBlows, the hit-stop): there is no second one.
@@ -70,11 +71,11 @@ public sealed partial class GameWorld
         var push = values.KnockbackAt(counter.Charge);
         if (push > Balance.Counter.Knockback)
         {
-            KnockBack(enemy, attacker, push, values.KnockbackTime);
+            KnockBack(enemy, attacker, push, values.KnockbackTime, counter.StruckTogether);
         }
         else
         {
-            KnockBack(enemy, attacker, Balance.Counter.Knockback, Balance.Counter.KnockbackTime);
+            KnockBack(enemy, attacker, Balance.Counter.Knockback, Balance.Counter.KnockbackTime, counter.StruckTogether);
         }
 
         // Never in the list already: whoever still flies announces nothing, so it cannot be countered again.

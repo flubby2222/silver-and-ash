@@ -44,6 +44,7 @@ public sealed partial class GameWorld
         var struck = new StruckTargets();
         var kills = new AttackKills();
         var staggering = new List<(IEnemy Enemy, bool Countered)>();
+        var struckTogether = new HashSet<int>(); // complete once the loop is through, long before anything has flown
         foreach (var target in Targets.Where(target => target.IsHittable).ToList())
         {
             if (MeleeStrike.Hits(Level, swing.Origin, swing.Direction, target.Body, values))
@@ -53,6 +54,8 @@ public sealed partial class GameWorld
                     DeflectBlow(target, attacker, swing.Weapon, swing.Origin);
                     continue;
                 }
+
+                struckTogether.Add(target.Id);
 
                 // A melee weapon hits the whole body at once - it has no hit zone (and so no headshot bonus).
                 // Whether it comes in time is asked before the damage: a blow that kills counters as well.
@@ -68,11 +71,11 @@ public sealed partial class GameWorld
 
                 if (counters)
                 {
-                    Counter((IEnemy)target, attacker, swing);
+                    Counter((IEnemy)target, attacker, swing, struckTogether);
                 }
                 else if (!AwaitsItsCounter(target))
                 {
-                    PushOrPull(target, attacker, swing);
+                    PushOrPull(target, attacker, swing, struckTogether);
                 }
 
                 if (staggers || counters)
@@ -276,12 +279,12 @@ public sealed partial class GameWorld
     }
 
     // A blow that is no counter: what the weapon does by itself.
-    private void PushOrPull(ITarget target, Player attacker, MeleeSwung swing)
+    private void PushOrPull(ITarget target, Player attacker, MeleeSwung swing, IReadOnlySet<int> struckTogether)
     {
         var values = Balance.Melee(swing.Weapon);
         if (target is IEnemy { OnlyCountersMoveIt: false })
         {
-            KnockBack(target, attacker, values.KnockbackAt(swing.Charge), values.KnockbackTime);
+            KnockBack(target, attacker, values.KnockbackAt(swing.Charge), values.KnockbackTime, struckTogether);
         }
 
         if (target is IEnemy { CanBePulled: true })
@@ -293,12 +296,12 @@ public sealed partial class GameWorld
     // How far: the push in metres times the enemy's own factor (issue #1023), at most the share of its weight class (#1087).
     // A push that began hurls it: from now on it takes damage where it hits (issue #1035). Open to the tests: only one player
     // swings in this world today, and a hurl by another one must count for them (online co-op).
-    internal void KnockBack(ITarget target, Player attacker, float push, float seconds)
+    internal void KnockBack(ITarget target, Player attacker, float push, float seconds, IReadOnlySet<int>? struckTogether = null)
     {
         if (target is IEnemy { IsDead: false, Knockback: { } knockback } enemy
             && knockback.Blow(target.Body.Position - attacker.Position, push, seconds, Balance.Weight.KnockbackMax(WeightClasses.Of(enemy))))
         {
-            knockback.Hurl = new Hurl(attacker);
+            knockback.Hurl = new Hurl(attacker, struckTogether ?? new HashSet<int>());
         }
     }
 

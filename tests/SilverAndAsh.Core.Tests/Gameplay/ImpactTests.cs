@@ -370,6 +370,47 @@ public class ImpactTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public void Two_struck_by_one_swing_do_not_hurt_each_other_when_the_wall_stops_the_front_one(bool swapped)
+    {
+        const int Row = 10;
+        var world = World(Hall(wallRow: Row), ghouls: 2);
+        var (front, rear) = swapped ? (world.Ghouls[1], world.Ghouls[0]) : (world.Ghouls[0], world.Ghouls[1]);
+
+        var events = Swing(world, () =>
+        {
+            Put(world, rear, 1.0f);
+            Put(world, front, 1.0f + (2f * GhoulRadius) + 0.1f);
+        });
+
+        // Only the wall: the rear one ends right against the front one.
+        var impact = Assert.Single(Impacts(events));
+        Assert.Equal((front.Id, ImpactKind.Stone), (impact.TargetId, impact.Against));
+        Assert.Equal(AheadOf(world, front) - (2f * GhoulRadius), AheadOf(world, rear), 0.02f);
+    }
+
+    [Fact]
+    public void One_struck_by_the_same_swing_as_the_flying_one_takes_nothing_from_it_but_is_shoved()
+    {
+        // The club does not push the warden (only a counter does): the ghoul before it flies into it.
+        var world = World(Hall(), ghouls: 1, wardens: 1);
+        var (flyer, warden) = (world.Ghouls[0], world.CryptWardens[0]);
+        var behind = 1.0f + GhoulRadius + warden.Body.Radius + 0.05f;
+
+        var events = Swing(world, () =>
+        {
+            Put(world, flyer, 1.0f);
+            Put(world, warden, behind);
+        });
+
+        Assert.Single(events.OfType<GhoulHit>());
+        Assert.Single(events.OfType<CryptWardenHit>());
+        Assert.Empty(Impacts(events));
+        Assert.True(AheadOf(world, warden) > behind + 0.1f, "The warden was not shoved.");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void Two_hurled_into_each_other_are_hurt_once_each_whichever_acts_first(bool swapped)
     {
         var world = World(Hall(), ghouls: 2);
@@ -724,6 +765,117 @@ public class ImpactTests
 
         Assert.Empty(Impacts(events));
         Assert.Equal(ghoul.MaxHealth, ghoul.Health);
+    }
+
+    // ---- Stone beside something else that stops the flight -----------------------------------------------------------
+
+    /// <summary>A hall with a wall along the flight, one metre to the side of the player, and maybe one across it.</summary>
+    private static Level Alley(int? wallRow = null) => LevelParser.Parse(string.Join('\n', Enumerable.Range(0, Size).Select(z =>
+        z == wallRow ? new string('#', Size) : new string('.', Middle) + (z == Middle ? 'P' : '.') + "#" + new string('.', Size - Middle - 2))));
+
+    /// <summary>How far to the side of the player a ghoul stands just short of touching the wall of the <see cref="Alley"/>.</summary>
+    private const float Beside = (Level.CellSize / 2f) - GhoulRadius - 0.002f;
+
+    /// <summary>Hurls along +Z, turned by <paramref name="degrees"/> towards +X, and runs the flight.</summary>
+    private static List<GameEvent> Hurl(GameWorld world, IEnemy enemy, float degrees, float push)
+    {
+        var angle = float.DegreesToRadians(degrees);
+        var thrower = PlayerAt(
+            new Player(LevelParser.Parse("P"), new Random(0)) { Id = 1 },
+            enemy.Body.Position - new Vector3(MathF.Sin(angle), 0f, MathF.Cos(angle)));
+        world.KnockBack(enemy, thrower, push, Balance.Default.Club.KnockbackTime);
+        return Run(world, PlayerInput.None, Flight);
+    }
+
+    /// <summary>A large crate against the wall of the alley, <paramref name="ahead"/> of the player.</summary>
+    private static Prop CrateAtTheWall(Level level, float ahead)
+    {
+        var start = level.CellCenter(Middle, Middle);
+        var half = PropLibrary.LargeCrate.Body.HalfSize.X;
+        return new Prop(PropLibrary.LargeCrate, start.X + (Level.CellSize / 2f) - half, start.Z + ahead);
+    }
+
+    [Theory]
+    [InlineData(0.5f, false)]
+    [InlineData(3f, false)]
+    [InlineData(5f, false)]
+    [InlineData(1f, true)]
+    [InlineData(4f, true)]
+    public void A_wall_only_grazed_while_a_prop_stops_the_flight_hurts_nobody(float degrees, bool charged)
+    {
+        var level = Alley();
+        var world = World(level.WithProps([CrateAtTheWall(level, 3.5f)]));
+        var ghoul = world.Ghouls[0];
+        Put(world, ghoul, 1.5f, Beside);
+
+        var events = Hurl(world, ghoul, degrees, charged ? Charged : Balance.Default.Counter.Knockback);
+
+        Assert.Empty(Impacts(events));
+        Assert.Equal(ghoul.MaxHealth, ghoul.Health);
+        Assert.InRange(AheadOf(world, ghoul), 2.5f, 3.5f - GhoulRadius);
+    }
+
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(4f)]
+    public void A_wall_only_grazed_while_an_enemy_stops_the_flight_does_no_damage_of_its_own(float degrees)
+    {
+        var world = World(Alley(), ghouls: 2);
+        var (flyer, struck) = (world.Ghouls[0], world.Ghouls[1]);
+        Put(world, flyer, 1.5f, Beside);
+        Put(world, struck, 3.5f, Beside);
+
+        var events = Hurl(world, flyer, degrees, Charged);
+
+        Assert.Equal([ImpactKind.Enemy, ImpactKind.Enemy], Impacts(events).Select(impact => impact.Against));
+        Assert.Equal([Values.EnemyDamage], DamageTo(events, flyer));
+        Assert.Equal([Values.EnemyDamage], DamageTo(events, struck));
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(4f)]
+    public void Stopped_by_the_wall_it_is_hurt_with_a_prop_beside_it(float degrees)
+    {
+        // The crate stands against the far wall, right beside the flight: turned towards it, the ghoul brushes it as it arrives.
+        const int Row = 11;
+        var level = Alley(Row);
+        var crate = CrateAtTheWall(level, WallAt(Row) - PropLibrary.LargeCrate.Body.HalfSize.Y);
+        var world = World(level.WithProps([crate]));
+        var ghoul = world.Ghouls[0];
+        var aside = crate.Centre.X - world.Player.Position.X - PropLibrary.LargeCrate.Body.HalfSize.X - GhoulRadius - 0.002f;
+        Put(world, ghoul, 1.5f, aside);
+
+        var events = Hurl(world, ghoul, degrees, Charged);
+
+        Assert.Equal(ImpactKind.Stone, Assert.Single(Impacts(events)).Against);
+        Assert.Equal([Values.WallDamage], DamageTo(events, ghoul));
+        Assert.InRange(AheadOf(world, ghoul), WallAt(Row) - GhoulRadius - 0.05f, WallAt(Row) - GhoulRadius + 0.001f);
+    }
+
+    [Fact]
+    public void A_thin_prop_before_the_far_wall_that_stops_the_flight_beside_a_wall_hurts_nobody()
+    {
+        // A grille stands against the far wall, thinner than what the ghoul flies in a tick: stone alone would let it reach the
+        // wall in the very tick the grille stops it, while it grazes the wall beside it.
+        const int Row = 11;
+        const float Degrees = 3f;
+        const float ShortOfTheGrille = 0.04f; // where its last free tick leaves it
+        var level = Alley(Row);
+        var start = level.CellCenter(Middle, Middle);
+        var thick = PropLibrary.GrilleDoor.Body.HalfSize.Y;
+        var grille = new Prop(PropLibrary.GrilleDoor, start.X, start.Z + WallAt(Row) - thick - 0.001f);
+        var world = World(level.WithProps([grille]));
+        var ghoul = world.Ghouls[0];
+        var tick = Charged / SimulationClock.SecondsToTicks(Balance.Default.Club.KnockbackTime);
+        var stops = grille.Centre.Y - start.Z - thick - GhoulRadius;
+        Put(world, ghoul, stops - ShortOfTheGrille - (7 * tick * MathF.Cos(float.DegreesToRadians(Degrees))), Beside);
+
+        var events = Hurl(world, ghoul, Degrees, Charged);
+
+        Assert.Empty(Impacts(events));
+        Assert.Equal(ghoul.MaxHealth, ghoul.Health);
+        Assert.InRange(AheadOf(world, ghoul), stops - 0.05f, stops + 0.001f);
     }
 
     // ---- What is no hurl ---------------------------------------------------------------------------------------------

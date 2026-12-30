@@ -102,7 +102,8 @@ internal interface IEnemy : ITarget
 
     /// <summary>
     /// True for an enemy that stands firm against every push of a weapon and that only a counter hurls back (issue #1087):
-    /// the crypt warden, the crossbow skeleton. Whether the whip still pulls it in: <see cref="CanBePulled"/>.
+    /// the crypt warden, the crossbow skeleton. An enemy that flies into it shoves it all the same (issue #1035).
+    /// Whether the whip still pulls it in: <see cref="CanBePulled"/>.
     /// </summary>
     bool OnlyCountersMoveIt => false;
 

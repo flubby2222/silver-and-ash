@@ -1,5 +1,6 @@
 using System.Numerics;
 using SilverAndAsh.Core.Physics;
+using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Gameplay;
 
@@ -79,13 +80,21 @@ public sealed partial class GameWorld
         return new Flown(before, moved ? before.Velocity * SimulationClock.SecondsPerTick : Vector3.Zero, done);
     }
 
-    // What a move lost is what something took away from it - towards that something. It counts once a flight, if so much of
-    // the push still pointed into it (a graze along a wall does not) and it is stone.
+    // Metres: a move that lost less than this lost it to rounding.
+    private const float Lost = 0.001f;
+
+    // What a move lost is what something took away from it. Stone counts only with what it took itself: a wall grazed while a
+    // prop or an enemy stops the flight is no impact. It counts once a flight, if so much of the push still pointed into the
+    // stone (a graze along a wall does not).
     private bool HitsStone(Flown flight)
     {
-        const float Lost = 0.001f; // metres: less than this is rounding
-        var missing = flight.Step - flight.Done;
-        if (!flight.IsThrown || flight.Before.Hurl!.HasHitStone || missing.Length() <= Lost)
+        if (!flight.IsThrown || flight.Before.Hurl!.HasHitStone || (flight.Step - flight.Done).Length() <= Lost)
+        {
+            return false;
+        }
+
+        var held = HeldByStone(flight);
+        if (held == Vector3.Zero)
         {
             return false;
         }
@@ -93,9 +102,7 @@ public sealed partial class GameWorld
         // Of the push, what was still to come when it hit: all of it but what it got done in this tick.
         var direction = Vector3.Normalize(flight.Step);
         var left = direction * ((flight.Step.Length() * flight.Before.Ticks) - MathF.Max(0f, Vector3.Dot(flight.Done, direction)));
-        var into = Vector3.Normalize(missing);
-        var enemy = flight.Before.Enemy;
-        if (!IsEnough(Vector3.Dot(left, into)) || !ImpactGeometry.StoneAt(Level, enemy.Body, into, enemy.StepHeight))
+        if (!IsEnough(Vector3.Dot(left, Vector3.Normalize(held))))
         {
             return false;
         }
@@ -104,11 +111,27 @@ public sealed partial class GameWorld
         return true;
     }
 
+    // What stone took from the move of this tick: the same move with nothing but stone in the way, and of what that one lost
+    // only the sides on which the enemy really stands against stone - a prop or a body may have stopped it short of the wall ahead.
+    private Vector3 HeldByStone(Flown flight)
+    {
+        var (enemy, start) = (flight.Before.Enemy, flight.Before.Body);
+        var stone = Level.WithSolids(Level.Solids.Where(solid => solid is Column or BossPortal));
+        var (alone, _) = CharacterCollision.Move(
+            stone, start.Position, flight.Before.Velocity, start.Radius, SimulationClock.SecondsPerTick, start.Height, enemy.StepHeight);
+        var taken = flight.Step - (alone - start.Position);
+        return Against(enemy, taken with { Y = 0f, Z = 0f }) + Against(enemy, taken with { X = 0f, Y = 0f });
+    }
+
+    private Vector3 Against(IEnemy enemy, Vector3 part) =>
+        part.Length() > Lost && ImpactGeometry.StoneAt(Level, enemy.Body, Vector3.Normalize(part), enemy.StepHeight) ? part : Vector3.Zero;
+
     // Whether so much of a push was still to come that the impact hurts.
     private bool IsEnough(float left) => left > 0f && left >= Balance.Impact.MinPathLeft;
 
     // Two enemies: did they meet, with enough of a push left that brought them together? (Without a thrown one there is none.)
-    // Then both are hurt, and one that nothing moves yet is shoved away. Flying side by side is no collision.
+    // Then both are hurt - never two struck by the same blow - and one that nothing moves yet is shoved away. Flying side by side
+    // is no collision.
     private void Collide(
         Flown one, Flown other,
         SortedDictionary<int, (IEnemy Enemy, Player By)> hurt, SortedDictionary<int, (IEnemy Enemy, Vector2 Away)> shoves)
@@ -133,8 +156,11 @@ public sealed partial class GameWorld
 
         // A death counts for the one who threw: its own thrower if it flies, else the one of what flew into it (the lowest
         // number first, when two do in one tick).
-        hurt.TryAdd(a.Enemy.Id, (a.Enemy, one.IsThrown ? a.Hurl!.By : b.Hurl!.By));
-        hurt.TryAdd(b.Enemy.Id, (b.Enemy, other.IsThrown ? b.Hurl!.By : a.Hurl!.By));
+        if (a.Hurl?.SharesItsBlowWith(b.Enemy.Id) != true && b.Hurl?.SharesItsBlowWith(a.Enemy.Id) != true)
+        {
+            hurt.TryAdd(a.Enemy.Id, (a.Enemy, one.IsThrown ? a.Hurl!.By : b.Hurl!.By));
+            hurt.TryAdd(b.Enemy.Id, (b.Enemy, other.IsThrown ? b.Hurl!.By : a.Hurl!.By));
+        }
 
         AddShove(shoves, a.Enemy, -towards);
         AddShove(shoves, b.Enemy, towards);
