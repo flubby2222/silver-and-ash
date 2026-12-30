@@ -1,10 +1,9 @@
 """Treppe zur naechsten Ebene (Issue #300): die Wendeltreppe aus Stein, je Wandvariante a, b, c.
 
-Erzeuger fuer das Spiel. Uebergabe aus dem Probestueck treppe (Branch claude/design-probe-ghul-45a8c4, Commit 6ea274a,
+Baukasten der Treppe; die Modelle im Spiel baut seit Issue #1813 tools/models/gorms_halle/loch_bauen.py damit. Uebergabe aus dem Probestueck treppe (Branch claude/design-probe-ghul-45a8c4, Commit 6ea274a,
 design/proben/grafik/treppe/treppe.py), Entwurf 1 "Wendeltreppe", den der Mensch am 2026-11-17 gewaehlt hat. Bereinigt: nur
 dieser Entwurf, Kacheln aus assets/textures/ (die das Spiel zeichnet), Werkstein aus der Reihe der Hauptpalette. Erzeugt nur
-Modelle und Texturen nach assets/models/, keine Probebilder, dazu die Liste der gelesenen Kacheln
-(tools/models/stairs_sources.sha256).
+Modelle und Texturen nach assets/models/, keine Probebilder.
 
 Aufruf (aus dem Repository-Wurzelverzeichnis), danach python tools/models/checksums.py:
     "D:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe" --background --python tools/models/stairs.py
@@ -37,10 +36,11 @@ Wandverlauf, v mit der Hoehe). Sie werden nie geteilt (Issue #416): laeuft eine 
 Koordinate in die Kopie der Kachel im Atlas weiter. So hat die Treppe keine T-Stellen, jede Kante gehoert zu genau zwei
 Dreiecken. Die Treppe steht auf einer Zellmitte (ungerade Meter) und
 wird nicht gedreht, also laufen Fugen und Platten im Raster weiter. Aendert sich eine Kachel, passt die Treppe nicht mehr; ein
-Test vergleicht stairs_sources.sha256 mit assets/textures/textures.sha256 und schlaegt fehl, bis dieses Skript neu gelaufen ist.
+Test vergleicht stairs_sources.sha256 mit assets/textures/textures.sha256 und schlaegt fehl, bis loch_bauen.py neu gelaufen ist.
 
 Im Spiel steht seit Issue #1813 die 8 m hohe Fassung stairs_spiral_hoch_<v>, die tools/models/gorms_halle/loch_bauen.py mit diesem
-Skript baut; stairs_spiral_<v> liegt unter design/archiv/modelle/wendeltreppe-vor-1813/.
+Skript baut; stairs_spiral_<v> liegt unter design/archiv/modelle/wendeltreppe-vor-1813/. Allein gestartet baut dieses Skript nur die
+alte Fassung und laesst die Liste der Kacheln deshalb unberuehrt: Sie gehoert zu den Modellen im Spiel.
 """
 import hashlib
 import json
@@ -353,8 +353,8 @@ def build(variant, werkstein, messing, eisen, name=None):
 
 
 def write_sources():
-    """SHA-256 und Groesse jeder gelesenen Kachel (wie door_frame_sources.sha256)."""
-    lines = ["# sha256 size name - the wall and floor textures tools/models/stairs.py built the stairs from"]
+    """SHA-256 und Groesse jeder gelesenen Kachel (wie door_frame_sources.sha256); ruft loch_bauen.py nach dem Bau auf."""
+    lines = ["# sha256 size name - the wall and floor textures tools/models/gorms_halle/loch_bauen.py built the stairs from"]
     for name in sorted(list(WALL.values()) + list(FLOOR.values())):
         with open(os.path.join(TEXTURES, name), "rb") as f:
             data = f.read()
@@ -369,7 +369,6 @@ def main():
     werkstein, messing, eisen = palette_rows()
     for variant in "abcd":
         build(variant, werkstein, messing, eisen)
-    write_sources()
 
 
 if __name__ == "__main__":

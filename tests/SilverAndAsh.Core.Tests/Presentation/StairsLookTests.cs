@@ -245,8 +245,8 @@ public class StairsLookTests
     [Fact]
     public void The_stairs_were_built_on_the_wall_and_floor_textures_in_the_game()
     {
-        // tools/models/stairs.py builds the stairs on the wall and floor textures and notes which ones it read. Once one
-        // of them changes, the joints of the stairs no longer match the room: run the script again.
+        // tools/models/gorms_halle/loch_bauen.py builds the stairs on the wall and floor textures and notes which ones it read.
+        // Once one of them changes, the joints of the stairs no longer match the room: run the script again.
         var built = Lines(RepositoryFiles.Find("tools/models/stairs_sources.sha256"));
         var current = Lines(RepositoryFiles.Find("assets/textures/textures.sha256"));
 
@@ -256,7 +256,7 @@ public class StairsLookTests
             Assert.True(
                 current.Contains(line),
                 $"The stairs were built on '{line}', which is no longer in assets/textures. " +
-                "Run tools/models/stairs.py again (see assets/HERKUNFT.md).");
+                "Run tools/models/gorms_halle/loch_bauen.py again (see assets/HERKUNFT.md).");
         }
     }
 

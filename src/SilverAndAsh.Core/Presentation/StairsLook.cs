@@ -8,7 +8,7 @@ namespace SilverAndAsh.Core.Presentation;
 /// The spiral staircase of stone (issue #300): one model per wall variant, assets/models/stairs_spiral_hoch_{a,b,c,d}.glb. Each
 /// is built on the real wall texture of its variant (the floor tile of the same letter on the treads), so its joints
 /// continue the grid of the room. Two parts, neither hangs on the other and neither moves in the file:
-/// <see cref="Stone"/> (plinth, pole, its steps, capital) and <see cref="Glow"/> (the lamp on top).
+/// <see cref="Stone"/> (plinth, pole, its steps, railing) and <see cref="Glow"/> (the lamp on top).
 /// <para>
 /// It is higher than the boss room (<see cref="ModelHeight"/>, issue #1813): its top goes up into the hole in the vault. Under a
 /// closed ceiling the part above it is not seen.

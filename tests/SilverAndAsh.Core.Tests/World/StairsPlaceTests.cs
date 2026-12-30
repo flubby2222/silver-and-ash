@@ -284,8 +284,16 @@ public class StairsPlaceTests
     // The small boss hall of the kit with a ghoul in the cell (1, 3), which belongs to no room: the ghoul is awake.
     private const string SmallHall = "##.P.##\n###.###\n#.....#\n#G....#\n#.....#\n#.....#\n#.....#\n#.....#\n#.....#\n#.....#\n#..T..#\n#.....#";
 
-    [Fact]
-    public void A_ghoul_hunting_a_player_goes_round_the_staircase_at_the_corner_of_four_cells()
+    // Metres from the middle of the staircase: where the ghoul stands and where the player does. The first pair lies on the
+    // line between two cells; each of the others has one lane of cells between them - every one of the four cells lies in
+    // two of these lanes, so with any one of them alone as a wall the ghoul would walk straight into the steps.
+    [Theory]
+    [InlineData(0f, -4f, 0f, 4f)]
+    [InlineData(-1f, -5f, -1f, 5f)]
+    [InlineData(1f, -5f, 1f, 5f)]
+    [InlineData(-3f, -1f, 5f, -1f)]
+    [InlineData(-3f, 1f, 5f, 1f)]
+    public void A_ghoul_hunting_a_player_goes_round_the_staircase_at_the_corner_of_four_cells(float fromX, float fromZ, float toX, float toZ)
     {
         var place = new Vector3(3f, 0f, 7f) * Level.CellSize;
         var world = GormHallWorld(
@@ -297,15 +305,17 @@ public class StairsPlaceTests
 
         // The staircase stands right between the two.
         var ghoul = Assert.Single(world.Ghouls);
-        world.Player.TeleportTo(place + new Vector3(0f, 0f, 4f));
-        ghoul.PlaceAt(place - new Vector3(0f, 0f, 4f));
+        var (from, to) = (new Vector3(fromX, 0f, fromZ), new Vector3(toX, 0f, toZ));
+        var ahead = Vector3.Normalize(to - from);
+        world.Player.TeleportTo(place + to);
+        ghoul.PlaceAt(place + from);
 
         var nearest = float.MaxValue;
         Assert.True(
             RunUntil(world, PlayerInput.None, 8 * Second, _ =>
             {
                 nearest = MathF.Min(nearest, FlatDistance(ghoul.Position, place));
-                return ghoul.Position.Z > place.Z + Stairs.Radius;
+                return Vector3.Dot(ghoul.Position - place, ahead) > Stairs.Radius;
             }),
             $"The ghoul is stuck at {ghoul.Position}.");
 

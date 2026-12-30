@@ -16,8 +16,8 @@ public sealed class Stairs : IInteractable
 
     /// <summary>
     /// Height the staircase is built for, in metres: the ceiling of a boss room of normal height (issue #723), so it
-    /// leads up to the next level and does not stand in the middle of the room. The model (tools/models/stairs.py) is
-    /// built to it; under a higher ceiling the staircase is stretched to <see cref="ClearHeight"/>.
+    /// leads up to the next level and does not stand in the middle of the room. The model (tools/models/gorms_halle/loch_bauen.py)
+    /// is built for it and goes on 2 m into the shaft above (issue #1813); under a higher ceiling the staircase is stretched to <see cref="ClearHeight"/>.
     /// </summary>
     public const float Height = RoomTemplate.RoomCeilingHeight;
 

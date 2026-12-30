@@ -12,6 +12,8 @@ Lage in Metern der Vorlage great-hall.txt: Ring bei (16; 0; 12); die Viertel ste
 
 Aufruf (aus dem Repository-Wurzelverzeichnis), danach python tools/models/checksums.py:
     python tools/blender-start.py --temp tmp/t tools/models/gorms_halle/loch_bauen.py
+Aendert sich eine Wand- oder Boden-Kachel in assets/textures/, muss dieses Skript neu laufen: Es schreibt die gelesenen Kacheln
+nach tools/models/stairs_sources.sha256, und StairsLookTests vergleicht sie mit denen im Spiel.
 Mit "-- --png" kommen die Atlanten der hohen Treppe auch als .png nach assets/models/ (EnvironmentPaletteTests prueft sie).
 """
 import json
@@ -308,6 +310,7 @@ def baue_treppen(arbeit):
         for endung in (".glb", ".png") if "--png" in sys.argv else (".glb",):
             shutil.copyfile(os.path.join(arbeit, name + endung), os.path.join(MODELLE, name + endung))
         print("DREIECKE", name, sum(dreiecke(o) for o in bpy.data.objects if o.type == "MESH"))
+    stairs.write_sources()
 
 
 # --- Gewoelbeviertel anschneiden --------------------------------------------------------------------------------------------------
