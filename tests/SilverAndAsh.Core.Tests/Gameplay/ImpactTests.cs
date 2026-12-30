@@ -437,7 +437,8 @@ public class ImpactTests
         var (flyer, warden) = (world.Ghouls[0], world.CryptWardens[0]);
         Put(world, flyer, 1.1f);
         Put(world, warden, 1.1f + GhoulRadius + warden.Body.Radius + 0.05f);
-        PhotoStudio.Face(world.Player, flyer.Body.Position + new Vector3(0f, 0.5f, 0f));
+        // Looking nearly level: looking down at the ghoul, the narrow cone of the blade would pass under the warden.
+        PhotoStudio.Face(world.Player, Ahead(world, 1.5f) + new Vector3(0f, 1f, 0f));
         for (var tick = 0; tick < 600 && !(world.Player.MeleeCharge.Fraction >= 1f && flyer.CounterWindow is { IsOpen: true, Progress: > 0.3f }); tick++)
         {
             world.Tick(Melee);
