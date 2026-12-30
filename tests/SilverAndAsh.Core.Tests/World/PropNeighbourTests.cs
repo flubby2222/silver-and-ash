@@ -47,8 +47,24 @@ public class PropNeighbourTests
 
         var same = Levels.Value.Zip(bare).Where(pair => pair.First.Well == pair.Second.Well).ToList();
 
-        Assert.Contains(same, pair => MidwayRoom(pair.First).TemplateName == "treasure/vault.txt");
+        Assert.Contains(same, pair => MidwayRoom(pair.First).PropSlots!.Count > 0);
         Assert.All(same, pair => Assert.Equal(Midway(pair.Second), Midway(pair.First)));
+
+        // Since issue #1809 the teleporter stands in a combat room on the way and in the small vault only when those are
+        // full: so it is sent there, too.
+        Assert.Contains(same, pair => InTheVault(pair.First) is not null);
+        Assert.All(same, pair => Assert.Equal(InTheVault(pair.Second), InTheVault(pair.First)));
+    }
+
+    // Where the midway teleporter stands when the vault is the only room that can take it - null without such a place.
+    private static TeleporterPlan? InTheVault(GeneratedLevel level)
+    {
+        var forced = level with
+        {
+            Rooms = level.Rooms.Select(room => room.TemplateName == "treasure/vault.txt" ? room : room with { ChestSlots = room.FloorCells }).ToList(),
+            Teleporters = level.Teleporters!.Where(plan => plan.Site != TeleporterSite.Midway).ToList(),
+        };
+        return TeleporterPlacement.PlaceMidway(forced).Teleporters!.SingleOrDefault(plan => plan.Site == TeleporterSite.Midway);
     }
 
     [Fact]
@@ -60,6 +76,17 @@ public class PropNeighbourTests
             var beside = level.Rooms[teleporter.Room].PropSlots!
                 .Where(slot => Math.Abs(slot.X - teleporter.X) + Math.Abs(slot.Z - teleporter.Z) == 1);
             Assert.True(!beside.Any(), $"seed {level.Seed}: ({teleporter.X}, {teleporter.Z}) in {level.Rooms[teleporter.Room].TemplateName}");
+        });
+
+        // The rooms on the way (issue #1809) have their props far from the middle: the small vault shows the rule at work.
+        Assert.All(Levels.Value, level =>
+        {
+            if (InTheVault(level) is { } teleporter)
+            {
+                var beside = level.Rooms[teleporter.Room].PropSlots!
+                    .Where(slot => Math.Abs(slot.X - teleporter.X) + Math.Abs(slot.Z - teleporter.Z) == 1);
+                Assert.True(!beside.Any(), $"seed {level.Seed}: ({teleporter.X}, {teleporter.Z}) in the vault");
+            }
         });
     }
 

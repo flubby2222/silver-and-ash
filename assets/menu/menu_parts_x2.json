@@ -2,14 +2,15 @@
  "image": "menu_parts_x2.png",
  "scale": 2,
  "width": 2048,
- "height": 1009,
+ "height": 1102,
  "designWidth": 1708,
  "designHeight": 960,
  "notes": [
   "Doppelt feiner Atlas (Issue #402): jedes Teil des heutigen Atlas mit gleichem Namen an doppelter Lage und in doppelter Groesse; layoutX/Y, x, y, w, h, body, shapes und slice sind im Entwurf 1708 x 960 angegeben.",
   "Ausnahme: Zeichen von Waffen und Gegenstaenden (icon_*) sind 15 % groesser um dieselbe Mitte, siehe design/proben/grafik/hud-atlas-402/abweichungen.md.",
   "Richtung A (harte Pixel): keine Glaettung, Silber in 8 festen Stufen, Rahmen als Metall-Relief; Teile 1:1 zeichnen.",
-  "slider_empty und slider_full sind gleich gross: erst _empty, darueber _full links vom Stand beschnitten; knob mittig auf dem Stand (shapes.slider: x0, x1, Mitte y; knobCentre)."
+  "slider_empty und slider_full sind gleich gross: erst _empty, darueber _full links vom Stand beschnitten; knob mittig auf dem Stand (shapes.slider: x0, x1, Mitte y; knobCentre).",
+  "tab_*: Rechtecke shapes.tabs (map, equipment, settings), alle gleich hoch; _active hat die goldene Kante."
  ],
  "shapes": {
   "panel": [
@@ -42,14 +43,20 @@
   "tabs": [
    [
     80,
-    16,
+    32,
     320,
     116
    ],
    [
     336,
-    16,
+    32,
     716,
+    116
+   ],
+   [
+    80,
+    32,
+    280,
     116
    ]
   ],
@@ -144,45 +151,9 @@
    "layoutY": 262
   },
   {
-   "name": "tab_map",
-   "x": 630,
-   "y": 789,
-   "w": 244,
-   "h": 88,
-   "layoutX": 78,
-   "layoutY": 30
-  },
-  {
-   "name": "tab_map_active",
-   "x": 0,
-   "y": 789,
-   "w": 244,
-   "h": 118,
-   "layoutX": 78,
-   "layoutY": 0
-  },
-  {
-   "name": "tab_equipment",
-   "x": 245,
-   "y": 789,
-   "w": 384,
-   "h": 88,
-   "layoutX": 334,
-   "layoutY": 30
-  },
-  {
-   "name": "tab_equipment_active",
-   "x": 1557,
-   "y": 0,
-   "w": 384,
-   "h": 118,
-   "layoutX": 334,
-   "layoutY": 0
-  },
-  {
    "name": "cursor",
    "x": 0,
-   "y": 937,
+   "y": 1030,
    "w": 424,
    "h": 72,
    "layoutX": 642,
@@ -192,11 +163,71 @@
   {
    "name": "cursor_small",
    "x": 425,
-   "y": 937,
+   "y": 1030,
    "w": 280,
    "h": 56,
    "layoutX": 714,
    "layoutY": 600,
+   "source": "tools/menu/menue_tafel.py"
+  },
+  {
+   "name": "tab_map",
+   "x": 778,
+   "y": 937,
+   "w": 248,
+   "h": 92,
+   "layoutX": 76,
+   "layoutY": 28,
+   "source": "tools/menu/menue_tafel.py"
+  },
+  {
+   "name": "tab_map_active",
+   "x": 1027,
+   "y": 937,
+   "w": 248,
+   "h": 92,
+   "layoutX": 76,
+   "layoutY": 28,
+   "source": "tools/menu/menue_tafel.py"
+  },
+  {
+   "name": "tab_equipment",
+   "x": 0,
+   "y": 937,
+   "w": 388,
+   "h": 92,
+   "layoutX": 332,
+   "layoutY": 28,
+   "source": "tools/menu/menue_tafel.py"
+  },
+  {
+   "name": "tab_equipment_active",
+   "x": 389,
+   "y": 937,
+   "w": 388,
+   "h": 92,
+   "layoutX": 332,
+   "layoutY": 28,
+   "source": "tools/menu/menue_tafel.py"
+  },
+  {
+   "name": "tab_settings",
+   "x": 1276,
+   "y": 937,
+   "w": 208,
+   "h": 92,
+   "layoutX": 76,
+   "layoutY": 28,
+   "source": "tools/menu/menue_tafel.py"
+  },
+  {
+   "name": "tab_settings_active",
+   "x": 1485,
+   "y": 937,
+   "w": 208,
+   "h": 92,
+   "layoutX": 76,
+   "layoutY": 28,
    "source": "tools/menu/menue_tafel.py"
   }
  ]

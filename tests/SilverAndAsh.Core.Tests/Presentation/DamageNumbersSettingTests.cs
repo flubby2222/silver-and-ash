@@ -2,7 +2,9 @@ using SilverAndAsh.Core.Presentation;
 
 namespace SilverAndAsh.Core.Tests.Presentation;
 
-/// <summary>The setting "Damage numbers" (issue #343): off as delivered, kept in the settings file, a row in the menu.</summary>
+/// <summary>
+/// The setting "Damage numbers" (issue #343): on as delivered (issue #1805), kept in the settings file, a row in the menu.
+/// </summary>
 public sealed class DamageNumbersSettingTests : IDisposable
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), $"damage-numbers-{Guid.NewGuid():N}");
@@ -18,13 +20,13 @@ public sealed class DamageNumbersSettingTests : IDisposable
     }
 
     [Fact]
-    public void It_is_off_as_delivered_and_for_an_old_file()
+    public void It_is_on_as_delivered_and_for_an_old_file()
     {
-        Assert.False(GameSettings.Default.DamageNumbers);
+        Assert.True(GameSettings.Default.DamageNumbers);
         Directory.CreateDirectory(_folder);
         File.WriteAllText(FilePath, """{ "enemyHealthBars": true }""");
 
-        Assert.False(SettingsFile.Load(FilePath).DamageNumbers);
+        Assert.True(SettingsFile.Load(FilePath).DamageNumbers);
     }
 
     [Theory]

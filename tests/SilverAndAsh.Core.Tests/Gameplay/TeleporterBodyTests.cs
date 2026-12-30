@@ -333,7 +333,7 @@ public class TeleporterBodyTests
     public void Round_a_teleporter_near_a_wall_the_enemy_takes_the_side_that_is_free(int seed, float degrees)
     {
         var generated = Catacombs.Build(seed, Balance.Default);
-        var plan = generated.Teleporters!.Single(teleporter => teleporter.Site == TeleporterSite.Midway);
+        var plan = FarthestMidway.Of(generated);
         var level = generated.Level.WithEnemies([(plan.X, plan.Z)], []);
         var world = new GameWorld(level, seed, WithGhouls(false), teleporters: [plan]);
         var middle = generated.Level.CellCenter(plan.X, plan.Z);
@@ -367,7 +367,7 @@ public class TeleporterBodyTests
         int seed, bool warden, bool big, float playerX, float playerZ, float fromX, float fromZ)
     {
         var generated = Catacombs.Build(seed, Balance.Default);
-        var plan = generated.Teleporters!.Single(teleporter => teleporter.Site == TeleporterSite.Midway);
+        var plan = FarthestMidway.Of(generated);
         var level = generated.Level.WithEnemies(warden ? [] : [(plan.X, plan.Z)], [], null, warden ? [(plan.X, plan.Z)] : []);
         var world = new GameWorld(level, seed, WithGhouls(big), teleporters: [plan]);
         var middle = generated.Level.CellCenter(plan.X, plan.Z);
@@ -416,7 +416,7 @@ public class TeleporterBodyTests
     public void Beside_a_teleporter_a_walker_goes_round_a_chest(int seed, float playerX, float playerZ, float fromX, float fromZ)
     {
         var generated = Catacombs.Build(seed, Balance.Default);
-        var plan = generated.Teleporters!.Single(teleporter => teleporter.Site == TeleporterSite.Midway);
+        var plan = FarthestMidway.Of(generated);
         var level = generated.Level.WithEnemies([], [], null, [(plan.X, plan.Z)]);
         var world = new GameWorld(level, seed, WithGhouls(big: false), chests: generated.Chests, teleporters: [plan]);
         var middle = generated.Level.CellCenter(plan.X, plan.Z);
@@ -436,7 +436,7 @@ public class TeleporterBodyTests
         int seed, bool warden, bool big, float playerX, float playerZ, float fromX, float fromZ)
     {
         var generated = Catacombs.Build(seed, Balance.Default);
-        var plan = generated.Teleporters!.Single(teleporter => teleporter.Site == TeleporterSite.Midway);
+        var plan = FarthestMidway.Of(generated);
         var level = generated.Level.WithEnemies(warden ? [] : [(plan.X, plan.Z)], [], null, warden ? [(plan.X, plan.Z)] : []);
         var world = new GameWorld(level, seed, WithGhouls(big), chests: generated.Chests, teleporters: [plan]);
         var middle = generated.Level.CellCenter(plan.X, plan.Z);
@@ -457,7 +457,7 @@ public class TeleporterBodyTests
         int seed, bool big, float playerX, float playerZ, float fromX, float fromZ)
     {
         var generated = Catacombs.Build(seed, Balance.Default);
-        var plan = generated.Teleporters!.Single(teleporter => teleporter.Site == TeleporterSite.Midway);
+        var plan = FarthestMidway.Of(generated);
         var level = generated.Level.WithEnemies([(plan.X, plan.Z)], []);
         var world = new GameWorld(level, seed, WithGhouls(big), chests: generated.Chests, teleporters: [plan]);
         var middle = generated.Level.CellCenter(plan.X, plan.Z);

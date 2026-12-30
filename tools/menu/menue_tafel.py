@@ -1,4 +1,5 @@
-"""Gotische Tafel, Lebensfenster, Trennleiste und goldene Auswahl-Lanze fuer die Fenster (Issue #1631, Entwurf #1577 "Pause B").
+"""Gotische Tafel, Lebensfenster, Trennleiste, goldene Auswahl-Lanze (Issue #1631, Entwurf #1577 "Pause B") und Reiter
+(Issue #1805) fuer die Fenster.
 
 Aufruf (nach menue_teile.py und hud_atlas_doppelt.py):
   "D:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe" --background --python tools/menu/menue_tafel.py [-- <Ausgabeordner>]
@@ -6,7 +7,9 @@ Aufruf (nach menue_teile.py und hud_atlas_doppelt.py):
 Ohne Ausgabeordner schreibt das Skript nach assets/menu:
   - menu_tafel(.png|.json) und menu_tafel_x2: die Tafel je Breite in Kopf, Fuss und einer Zeile dazwischen (das Spiel zieht nur diese
     Zeile auf jede Hoehe), dazu die Nieten der geraden Seiten, die Trennleiste und die vier Lebensfenster (voll und leer).
-  - menu_parts(.png|.json) und _x2: nur die Teile "cursor" und "cursor_small" werden durch die goldene Lanze ersetzt.
+  - menu_parts(.png|.json) und _x2: die Teile "cursor" und "cursor_small" werden durch die goldene Lanze ersetzt, die Reiter
+    "tab_*" von menue_teile.py (graue Kaesten mit Nieten, dort und in hud_atlas_doppelt.py weiter gezeichnet) durch Reiter im
+    Stil der Tafel; dazu "tab_settings" fuer die Einstellungen.
 
 Alles entsteht mit tools/design/metall.py (Relief, Nieten nach der Setzregel) in Entwurfs-Einheiten (854 x 480), einfach und doppelt
 gerechnet, nicht vergroessert. Eine neue Fensterbreite ist eine Zeile in FRAMES. Ohne Zufall; zwei Laeufe sind bitgleich.
@@ -40,6 +43,11 @@ WINDOWS = ((0, 28, 35, 62), (34, 0, 35, 90), (68, 0, 35, 90), (102, 28, 35, 62))
 WINDOW_RIM = 2.6
 LIFE_ORIGIN = (-68, -106)    # Gruppe relativ zu (Mitte, Bogenansatz) der Tafel
 CURSORS = {"cursor": (208, 36, 32, 2.6, 16), "cursor_small": (136, 28, 26, 2.2, 13)}   # Zeile b x h, Lanze h, Rahmen, Spitze
+# Die Reiter: eine kleine Tafel mit flachem Giebel wie das Fenster, ruhig in Silber, offen in Gold, alle gleich hoch. Je Reiter
+# (x, Breite) im Entwurf, in der Reihenfolge von MenuLayout.TabShapes; eine neue Reiterbreite ist eine Zeile.
+TABS = {"tab_map": (40, 120), "tab_equipment": (168, 190), "tab_settings": (40, 100)}
+TAB_TOP, TAB_HEIGHT, TAB_RISE, TAB_THICK = 16, 42, 4, 2.4
+TAB_PARTS = [name + state for name in TABS for state in ("", "_active")]
 
 
 def render(box, factor, draw):
@@ -230,6 +238,18 @@ def cursor(name):
     return name, (x - PAD, y, row_w + 2 * PAD, row_h), (x, y), draw
 
 
+def tab(name, gold):
+    """Ein Reiter; Ausschnitt mit PAD ringsum."""
+    x, width = TABS[name]
+    y = TAB_TOP
+    form = M.bogen(x, y, width, TAB_HEIGHT, TAB_RISE, n=40)
+
+    def draw(f):
+        f.metall(form, TAB_THICK, M.GOLD if gold else M.SILBER, deck=FILL)
+
+    return name + ("_active" if gold else ""), (x - PAD, y - PAD, width + 2 * PAD, TAB_HEIGHT + 2 * PAD), draw
+
+
 def pack(images, width):
     """Plaetze (x, y) der Bilder in Zeilen, die hoechsten zuerst; dazu die Hoehe."""
     order = sorted(range(len(images)), key=lambda k: (-images[k][0].shape[0], images[k][1]))
@@ -284,39 +304,53 @@ def build_tafel(name, factor):
     write(name, table, atlas)
 
 
-def replace_cursors(name, factor):
+def replace_parts(name, factor):
+    """Tauscht in menu_parts die Auswahl und die Reiter aus und haengt sie unten an den Atlas."""
     table = json.load(open(os.path.join(SRC, name + ".json"), encoding="utf-8"))
     atlas = png_lesen(os.path.join(SRC, name + ".png"))
-    keep = [p for p in table["parts"] if p["name"] not in CURSORS]
+    swapped = set(CURSORS) | set(TAB_PARTS)
+    keep = []
+    for p in table["parts"]:
+        if p["name"] in swapped:
+            atlas[p["y"]:p["y"] + p["h"], p["x"]:p["x"] + p["w"]] = 0
+        else:
+            keep.append(p)
     base = max(p["y"] + p["h"] for p in keep)
     made = []
+    # Die Teile liegen im Entwurf dort, wo ihre Umrisse in "shapes" stehen: layoutX/Y = Umriss minus Saum.
+    shapes = {"cursor": "cursor", "cursor_small": "cursorSmall"}
     for part in CURSORS:
         _, box, outline, draw = cursor(part)
-        made.append((part, render(box, factor, draw), box, outline))
+        row_w, row_h = CURSORS[part][:2]
+        left, upper = table["shapes"][shapes[part]][:2]
+        table["shapes"][shapes[part]] = [left, upper, left + row_w * factor, upper + row_h * factor]
+        made.append((part, render(box, factor, draw), left - PAD * factor, upper))
+    for tab_name in TABS:
+        for gold in (False, True):
+            part, box, draw = tab(tab_name, gold)
+            made.append((part, render(box, factor, draw), box[0] * factor, box[1] * factor))
+    table["shapes"]["tabs"] = [[v * factor for v in (x, TAB_TOP, x + width, TAB_TOP + TAB_HEIGHT)] for x, width in TABS.values()]
     place, height = pack([(image, part) for part, image, _, _ in made], table["width"])
     top = base + 1
     grown = np.zeros((top + height, table["width"], 4), np.uint8)
     grown[:base] = atlas[:base]
-    # Die Teile liegen im Entwurf dort, wo die alten Umrisse in "shapes" liegen: layoutX/Y = Umriss minus Saum.
-    shapes = {"cursor": "cursor", "cursor_small": "cursorSmall"}
-    for k, (part, image, box, outline) in enumerate(made):
+    for k, (part, image, layout_x, layout_y) in enumerate(made):
         x, y = place[k]
         h, w = image.shape[:2]
         grown[top + y:top + y + h, x:x + w] = image
-        row_w, row_h = CURSORS[part][:2]
-        left, upper = table["shapes"][shapes[part]][:2]
-        table["shapes"][shapes[part]] = [left, upper, left + row_w * factor, upper + row_h * factor]
-        keep.append({"name": part, "x": x, "y": top + y, "w": w, "h": h, "layoutX": left - PAD * factor, "layoutY": upper,
+        keep.append({"name": part, "x": x, "y": top + y, "w": w, "h": h, "layoutX": layout_x, "layoutY": layout_y,
                      "source": MARK})
     table["parts"] = keep
     table["height"] = int(grown.shape[0])
+    table["notes"] = [n for n in table.get("notes", []) if not n.startswith("tab_*")] + [
+        "tab_*: Rechtecke shapes.tabs (map, equipment, settings), alle gleich hoch; _active hat die goldene Kante."]
     write(name, table, grown)
 
 
 def main():
     for factor, suffix in ((1, ""), (2, "_x2")):
         build_tafel("menu_tafel" + suffix, factor)
-        replace_cursors("menu_parts" + suffix, factor)
+        replace_parts("menu_parts" + suffix, factor)
 
 
 if __name__ == "__main__":

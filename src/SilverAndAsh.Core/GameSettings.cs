@@ -64,19 +64,26 @@ public sealed record GameSettings
     /// <summary>
     /// True: the health bars show over the heads of all enemies - ordinary, elite and elite plus (issues #1279, #1315,
     /// #1578). The boss never has one there (his frame stands in the HUD and stays either way). Only the picture uses it.
-    /// Off as delivered; an old file without the entry means off, a saved value is kept.
+    /// On as delivered (issue #1805); an old file without the entry means on, a saved value is kept.
     /// </summary>
-    public bool EnemyHealthBars { get; init; }
+    public bool EnemyHealthBars { get; init; } = true;
 
     /// <summary>
-    /// True: a number for the damage jumps up over every enemy that is hit (issue #343). Off as delivered; an old file
-    /// without the entry means off. Only the picture uses it.
+    /// True: a number for the damage jumps up over every enemy that is hit (issue #343). On as delivered (issue #1805);
+    /// an old file without the entry means on, a saved value is kept. Only the picture uses it.
     /// </summary>
-    public bool DamageNumbers { get; init; }
+    public bool DamageNumbers { get; init; } = true;
+
+    /// <summary>
+    /// True: the minimap stands at the bottom left of the HUD (issue #1805); false leaves that corner free. On as
+    /// delivered; an old file without the entry means on. Only the picture uses it.
+    /// </summary>
+    public bool Minimap { get; init; } = true;
 
     /// <summary>
     /// True: the minimap turns with the player, the view direction up (issue #1463); false: north stays up as on the big
-    /// map. On as delivered; an old file without the entry means on. Only the picture uses it.
+    /// map. On as delivered; an old file without the entry means on. Only the picture uses it, and only while
+    /// <see cref="Minimap"/> is on.
     /// </summary>
     public bool RotatingMinimap { get; init; } = true;
 

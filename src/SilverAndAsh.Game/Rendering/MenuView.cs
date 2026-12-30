@@ -21,13 +21,16 @@ internal sealed class MenuView
 
     private Vector2 _lastMouse = new(float.NaN, float.NaN);
     private int? _held;
-    private bool _turnedOnto;   // the wheel moved the selection since the last Update
+    private bool _tabShown;   // another page of the settings opened since the last Update
 
     /// <summary>The button the keyboard (or the mouse pointer) is on.</summary>
     public int Selected { get; set; }
 
-    /// <summary>The first button in view of a list that turns - the settings (issue #1030); 0 elsewhere.</summary>
+    /// <summary>The first line in view of a list that turns - the end screen (issue #1690); 0 elsewhere.</summary>
     public int FirstRow { get; set; }
+
+    /// <summary>The open page of the settings, counted from 0 (issue #1805); 0 elsewhere.</summary>
+    public int Tab { get; private set; }
 
     /// <summary>
     /// True for the frame in which the selection moved, a value row was nudged or a button was chosen - the menu click
@@ -35,15 +38,22 @@ internal sealed class MenuView
     /// </summary>
     public bool Clicked { get; private set; }
 
-    /// <summary>
-    /// Turns the list to <paramref name="first"/> with <paramref name="selected"/> selected, as the mouse wheel asks
-    /// (issue #1030). A selection that moves with it clicks in the next <see cref="Update(IReadOnlyList{MenuRect}, MenuCanvas, out int)"/>.
-    /// </summary>
+    /// <summary>Turns the list to <paramref name="first"/> with <paramref name="selected"/> selected.</summary>
     public void Turn(int first, int selected)
     {
-        _turnedOnto = selected != Selected;
         FirstRow = first;
         Selected = selected;
+    }
+
+    /// <summary>
+    /// Opens page <paramref name="tab"/> of the settings with its first row selected (issue #1805). It clicks in the next
+    /// <see cref="Update(IReadOnlyList{MenuRect}, MenuCanvas, out int)"/>.
+    /// </summary>
+    public void ShowTab(int tab)
+    {
+        Tab = tab;
+        Selected = 0;
+        _tabShown = true;
     }
 
     /// <summary>
@@ -64,6 +74,7 @@ internal sealed class MenuView
     {
         Selected = 0;
         FirstRow = 0;
+        Tab = 0;
         _held = null;
         _lastMouse = Controls.GetMousePosition();
     }
@@ -78,8 +89,7 @@ internal sealed class MenuView
 
     /// <summary>
     /// As above, for the entries <paramref name="rows"/> of a menu laid out on <paramref name="canvas"/>
-    /// (<see cref="MenuLayout"/>, issue #371) - the pointer is tested against them where the canvas shows them. An entry
-    /// with an empty row is not in view (<see cref="MenuPicture.EntryAreas"/>): only the keyboard gets to it.
+    /// (<see cref="MenuLayout"/>, issue #371) - the pointer is tested against them where the canvas shows them.
     /// </summary>
     public int Update(IReadOnlyList<MenuRect> rows, MenuCanvas canvas, out int step)
     {
@@ -94,8 +104,8 @@ internal sealed class MenuView
         Selected = Math.Clamp(Selected, 0, buttons.Length - 1);
         var before = Selected;
         var chosen = Read(buttons, out step);
-        Clicked = Selected != before || _turnedOnto || step != 0 || chosen >= 0;
-        _turnedOnto = false;
+        Clicked = Selected != before || _tabShown || step != 0 || chosen >= 0;
+        _tabShown = false;
         return chosen;
     }
 

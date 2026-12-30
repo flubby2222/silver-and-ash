@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Raylib_cs;
 using SilverAndAsh.Core.Input;
 
@@ -67,11 +68,20 @@ internal static class Controls
     /// <summary>How far the mouse wheel has turned in this frame (negative: towards you).</summary>
     public static float GetMouseWheelMove() => script is null ? Raylib.GetMouseWheelMove() : script.Wheel;
 
-    /// <summary>The window has the focus; always, while a script plays.</summary>
-    public static bool IsWindowFocused() => script is not null || Raylib.IsWindowFocused();
+    /// <summary>The window has the focus and Windows shows it in front; always, while a script plays.</summary>
+    public static bool IsWindowFocused() =>
+        FocusPause.InFront(Scripted, Raylib.IsWindowFocused(), WindowHandle(), ForegroundWindow());
 
     /// <summary>The window is to close: its X button was pressed, or the script has a <c>close</c> step.</summary>
     public static bool WindowShouldClose() => Raylib.WindowShouldClose() || (script?.CloseRequested ?? false);
+
+    // Windows' own handles for FocusPause.InFront; zero (unknown) anywhere else, where there is no user32 to ask.
+    private static unsafe nint WindowHandle() => OperatingSystem.IsWindows() ? (nint)Raylib.GetWindowHandle() : 0;
+
+    private static nint ForegroundWindow() => OperatingSystem.IsWindows() ? GetForegroundWindow() : 0;
+
+    [DllImport("user32.dll")]
+    private static extern nint GetForegroundWindow();
 
     private static ScriptButton? ScriptButtonOf(MouseButton button) => button switch
     {
