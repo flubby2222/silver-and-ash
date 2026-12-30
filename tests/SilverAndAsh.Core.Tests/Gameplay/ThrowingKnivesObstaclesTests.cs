@@ -115,7 +115,7 @@ public class ThrowingKnivesObstaclesTests
         // The room is cleared, the grate rises: the knife now flies through to the start room behind it.
         foreach (var target in world.Targets.ToList())
         {
-            target.TakeDamage(10_000, []);
+            target.TakeDamage(1_000_000, []);
         }
 
         Run(world, PlayerInput.None, Balance.Default.Grates.LiftTicks + CooldownTicks);

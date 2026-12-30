@@ -250,7 +250,7 @@
 
   // Gorm, the Chained - the troll, boss of level 0 (decision record 0007).
   "gorm": {
-    "maxHealth": 3600,
+    "maxHealth": 10800,                 // three times the first value (issue #1803, playtest; provisional)
     "speed": 2.5,                       // m/s walking, slower than the player
     "stopDistance": 3,                  // m: he stops walking this close
     "repathTime": 0.5,                  // s between path searches

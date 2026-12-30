@@ -1684,7 +1684,7 @@ public static class PhotoScenes
         // room beyond it has no one left alive.
         foreach (var target in world.Targets.ToList())
         {
-            target.TakeDamage(10_000, []);
+            target.TakeDamage(1_000_000, []);
         }
 
         var released = false;

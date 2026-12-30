@@ -1752,7 +1752,7 @@ public sealed record DummyBalance
 public sealed record GormBalance
 {
     /// <summary>His health.</summary>
-    public int MaxHealth { get; init; } = 3600;
+    public int MaxHealth { get; init; } = 10800;
 
     /// <summary>Walking speed in m/s - slower than the player.</summary>
     public float Speed { get; init; } = 2.5f;

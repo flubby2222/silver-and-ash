@@ -32,6 +32,9 @@ internal sealed record FightResult(
     /// <summary>Attacks announced and attacks that hit, by kind (issue #1404); printed in a line of its own.</summary>
     public AttackTally Attacks { get; init; } = new();
 
+    /// <summary>The fight against Gorm (issue #1803); null if the run never got to it. Printed in a line of its own.</summary>
+    public BossFightTimes? Boss { get; init; }
+
     public bool Won => End == FightEnd.Won;
 
     public string Line() => string.Create(CultureInfo.InvariantCulture,
@@ -130,6 +133,7 @@ internal sealed class FightMode
     private readonly Dictionary<WeaponKind, (int Won, int Played)> _tally = [];
     private readonly Dictionary<WeaponKind, KillExperience> _experience = [];
     private readonly Dictionary<WeaponKind, AttackTally> _attacks = [];
+    private readonly Dictionary<WeaponKind, List<BossFightTimes>> _bossFights = [];
     private bool _noted;
 
     /// <summary>The balancing the player and the enemies have - mortal, unlike <see cref="Play.Balance"/>.</summary>
@@ -185,6 +189,11 @@ internal sealed class FightMode
                 Console.WriteLine($"seed {seed} {weapon}: {result.Circle.Text()}");
                 Console.WriteLine($"seed {seed} {weapon}: attacks announced/hit: {result.Attacks.Text()}");
                 Tally(weapon).Add(result.Attacks);
+                if (result.Boss is { } against)
+                {
+                    Console.WriteLine($"seed {seed} {weapon}: {against.Text()}");
+                    Fights(weapon).Add(against);
+                }
                 var (won, played) = _tally.GetValueOrDefault(weapon);
                 _tally[weapon] = (won + (result.Won ? 1 : 0), played + 1);
                 report.Count($"{weapon}: {Outcome(result)}");
@@ -212,12 +221,21 @@ internal sealed class FightMode
             var (won, played) = _tally.GetValueOrDefault(weapon);
             Console.WriteLine(WinRateLine(weapon, won, played));
             Console.WriteLine($"ATTACKS {weapon} (announced/hit): {Tally(weapon).Text()}");
+            if (_bossFights.TryGetValue(weapon, out var against))
+            {
+                Console.WriteLine($"GORM {weapon} {BossFightTimes.Header}");
+                Console.WriteLine($"GORM {weapon} {BossFightTimes.Cells(against)}");
+            }
+
             if (_experience.TryGetValue(weapon, out var gained))
             {
                 Console.WriteLine($"EXPERIENCE {weapon}: {gained.Text()}");
             }
         }
     }
+
+    private List<BossFightTimes> Fights(WeaponKind weapon) =>
+        _bossFights.TryGetValue(weapon, out var fights) ? fights : _bossFights[weapon] = [];
 
     private AttackTally Tally(WeaponKind weapon) =>
         _attacks.TryGetValue(weapon, out var tally) ? tally : _attacks[weapon] = new();
@@ -242,6 +260,7 @@ internal sealed class FightMode
         var bot = new FightBot(play, weapon, Balance, BothHands, Reaction);
         var kills = new KillLog(Balance);
         var attacks = new AttackTally();
+        var boss = new BossWatch();
         var lastDamage = "none";
         var progress = new Progress(world);
         var end = FightEnd.TickLimit;
@@ -268,6 +287,7 @@ internal sealed class FightMode
             lastDamage = DamageSource.Of(world) ?? lastDamage;
             kills.Add(world.Events, world.Player.Combo.Tier);
             attacks.Add(world);
+            boss.Add(world);
             if (progress.TicksUnchanged(world) >= StuckTicks)
             {
                 end = FightEnd.Stuck;
@@ -284,6 +304,7 @@ internal sealed class FightMode
             Experience = BothHands ? kills.Result : null,
             Circle = bot.CircleTurns,
             Attacks = attacks,
+            Boss = boss.Result(world.Ticks),
         };
     }
 

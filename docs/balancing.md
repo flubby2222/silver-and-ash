@@ -128,6 +128,41 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Zwischenschritt – 30.12.2026 (#1803, Gorm: dreifaches Leben, vorläufig)
+
+**Anlass:** Issue #1803 aus dem Spieltest: Gorm soll dreimal so viel Leben haben.
+
+| Wert | vorher | neu | Bedeutung |
+|---|---|---|---|
+| `gorm.maxHealth` | 3600 | 10800 | Gorms Leben. Phase 2 beginnt weiter beim Anteil `music.tensionHealth` (0,67), der Balken zeigt weiter nur den Anteil |
+
+**Gemessen** mit dem Kampf-Bot in der Halle (`fight --room boss/great-hall --seeds 1..20 --reaction 0,0.25`, je Waffenpaar ein Lauf, `--repo` mit alten bzw. neuen Werten). Alle Zellen 20/20 gewonnen. Die Keule kann der Bot nicht führen.
+
+| Waffe | Reaktion | Kampf in s | Phase 2 ab s | Säulen zerstört (Mittel von 6) | alle 6 zerstört | Abschnitte Phase 1 | Durchläufe Phase 2 | Wechsel neben der Taktgrenze |
+|---|---|---|---|---|---|---|---|---|
+| Klinge | 0,00 | 45,9 → 128,5 | 33,8 → 58,7 | 3,0/6 → 3,2/6 | 0/20 → 0/20 | 1,0 → 3,0 | 0,0 → 4,0 | 0/100 |
+| Klinge | 0,25 | 37,9 → 100,5 | 30,9 → 49,8 | 3,0/6 → 3,5/6 | 0/20 → 0/20 | 1,0 → 2,0 | 0,0 → 3,0 | 0/80 |
+| Pistole | 0,00 | 68,9 → 198,3 | 38,3 → 83,2 | 4,6/6 → 4,0/6 | 0/20 → 0/20 | 2,0 → 5,0 | 1,0 → 7,0 | 0/140 |
+| Pistole | 0,25 | 68,6 → 200,1 | 38,1 → 83,0 | 4,5/6 → 4,6/6 | 0/20 → 0/20 | 2,0 → 5,0 | 1,0 → 7,0 | 0/140 |
+| Klinge + Pistole | 0,00 | 35,7 → 92,1 | 30,7 → 49,8 | 3,6/6 → 3,9/6 | 0/20 → 0/20 | 1,0 → 2,0 | 0,0 → 2,0 | 0/80 |
+| Klinge + Pistole | 0,25 | 32,4 → 85,0 | 27,8 → 44,9 | 3,0/6 → 4,6/6 | 0/20 → 0/20 | 1,0 → 2,0 | 0,0 → 2,0 | 0/80 |
+| Axt | 0,00 | 43,3 → 116,3 | 32,9 → 56,7 | 3,0/6 → 3,0/6 | 0/20 → 0/20 | 1,0 → 3,0 | 0,0 → 3,0 | 0/100 |
+| Axt | 0,25 | 38,4 → 96,3 | 29,8 → 49,8 | 3,0/6 → 3,5/6 | 0/20 → 0/20 | 1,0 → 2,0 | 0,0 → 2,2 | 0/80 |
+| Armbrust | 0,00 | 61,8 → 204,6 | 33,9 → 85,9 | 4,6/6 → 4,5/6 | 0/20 → 0/20 | 1,5 → 5,0 | 1,0 → 6,8 | 0/140 |
+| Armbrust | 0,25 | 57,1 → 183,3 | 34,1 → 67,9 | 5,0/6 → 4,6/6 | 0/20 → 0/20 | 1,0 → 4,0 | 1,0 → 7,0 | 0/120 |
+| Axt + Armbrust | 0,00 | 25,2 → 77,8 | - → 42,7 | 3,0/6 → 3,0/6 | 0/20 → 0/20 | 1,0 → 2,0 | 0,0 → 2,0 | 0/80 |
+| Axt + Armbrust | 0,25 | 21,4 → 64,4 | - → 38,7 | 2,5/6 → 5,0/6 | 0/20 → 0/20 | 1,0 → 2,0 | 0,0 → 1,0 | 0/80 |
+| Peitsche | 0,00 | 64,2 → 178,3 | 38,7 → 77,6 | 4,5/6 → 5,0/6 | 0/20 → 0/20 | 2,0 → 4,0 | 1,0 → 6,0 | 0/120 |
+| Peitsche | 0,25 | 61,3 → 168,3 | 37,8 → 73,8 | 4,0/6 → 3,5/6 | 0/20 → 0/20 | 2,0 → 4,0 | 1,0 → 5,4 | 0/120 |
+| Flinte | 0,00 | 68,9 → 190,7 | 36,5 → 84,5 | 5,0/6 → 5,0/6 | 0/20 → 0/20 | 1,6 → 5,0 | 1,5 → 6,2 | 0/140 |
+| Flinte | 0,25 | 59,4 → 180,3 | 36,3 → 76,8 | 4,5/6 → 5,5/6 | 0/20 → 9/20 bei 94,3 s, danach noch 95,6 s (50%) | 1,6 → 4,0 | 1,0 → 5,9 | 0/120 |
+| Peitsche + Flinte | 0,00 | 38,6 → 103,1 | 30,7 → 50,9 | 3,6/6 → 4,5/6 | 0/20 → 0/20 | 1,0 → 2,0 | 0,0 → 2,8 | 0/80 |
+| Peitsche + Flinte | 0,25 | 38,8 → 99,5 | 29,8 → 49,8 | 3,0/6 → 5,0/6 | 0/20 → 0/20 | 1,0 → 2,0 | 0,0 → 2,9 | 0/80 |
+
+**Beim Lesen:** Der Bot weicht fast allem aus (Schaden an ihm 0 bis auf einzelne Zellen), hat in der Raum-Vorschau keine Gaben und keine Beute und nutzt die Säulen nicht als Deckung. Die Zeiten sind Vergleichswerte, keine Spieldauer; die Säulen brechen nur durch Gorms Angriffe. Abschnitte Phase 1 zählt begonnene Abschnitte der Bossmusik (Anfang, Schlagzeug, Schleife), Durchläufe Phase 2 die 16-s-Schleife. Bei „alle 6 zerstört“ brachen vor der Änderung in keiner Zelle alle Säulen.
+
+**Ganze Läufe** (`fight --seeds 1..3 --reaction 0.25`, fünf Waffen, ohne Befunde), Kampf gegen Gorm in s: Klinge 38,4 → 96,9, Pistole 69,8 → 200,4, Axt 38,7 → 96,1, Peitsche 57,5 → 158,4, Armbrust 52,6 → 175,3 (Mittel der Läufe, die Gorm erreichten). Phase 2 ab 30–40 s → 50–84 s. Alle 6 Säulen brachen vorher nie, jetzt in 1 von 3 Läufen mit der Pistole (bei 98,0 s, danach 101,1 s, 51 %) und 1 von 3 mit der Armbrust (bei 81,1 s, danach 93,5 s, 54 %). Kein Abschnittswechsel neben der Taktgrenze.
+
 ### Zwischenschritt – 27.12.2026 (#1044, Peitsche nach Abstand, vorläufig)
 
 Die Aussagen zur Peitsche in Runde 7 darunter beschreiben den Stand **vor** diesem Schritt.
