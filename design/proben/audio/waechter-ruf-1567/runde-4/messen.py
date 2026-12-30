@@ -43,7 +43,7 @@ def acht_khz(pfad):
     return list(array("f", roh))
 
 
-def formanten(x, mitte, ordnung=10):
+def formanten(x, mitte, ordnung=10, breite_max=500):
     """(F1, F2, Pegel dB) im 100-ms-Fenster um `mitte`; (None, None, Pegel), wenn es zu leise ist."""
     a = int((mitte - 0.05) * 8000)
     stueck = x[a:a + 800]
@@ -77,7 +77,7 @@ def formanten(x, mitte, ordnung=10):
             break
     kandidaten = sorted((cmath.phase(z) * 8000 / (2 * math.pi), -math.log(abs(z)) * 8000 / math.pi)
                         for z in nullst if z.imag > 0)
-    pole = [f for f, breit in kandidaten if 200 < f < 2000 and breit < 500]
+    pole = [f for f, breit in kandidaten if 200 < f < 2000 and breit < breite_max]
     return (pole[0] if pole else None), (pole[1] if len(pole) > 1 else None), pegel
 
 
