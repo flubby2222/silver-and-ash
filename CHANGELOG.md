@@ -7,6 +7,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Gorms Halle stürzt ein (#1804, vorläufig):** Ist die letzte Säule zerbrochen, fallen bis zu seinem Tod alle 2 Sekunden zwei Steine von der Decke, mit derselben Warnung am Boden wie in seiner zweiten Phase.
 - **Übergänge am Teleporter (#1808):** Wer auf einen Teleporter tritt, sieht, wie sich der Gang im Spiegel von der Mitte her öffnet und beim Verlassen wieder schließt; die Flammen wachsen und fallen mit. Beim Reisen zieht eine Spiegelscheibe durchs Bild, dahinter erscheint das Ziel.
 - **Aufprall beim Zurückschleudern (#1035, vorläufig):** Wen die Keule oder ein Konter gegen Wand, Säule oder Tür schleudert, der nimmt 10 Schaden. Fliegt er in einen anderen Gegner, nehmen beide 10 Schaden, und der andere wird weggestoßen.
 - **Minimap abschaltbar (#1805, vorläufig):** Neuer Schalter „Minimap“ in den Einstellungen, ab Werk an. Ausgeschaltet ist die Ecke unten links ganz frei, etwa für eine Webcam.
