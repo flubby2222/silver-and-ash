@@ -40,7 +40,7 @@ Nur ein voll aufgeladener Nahkampfschlag mit freier Schlaglinie bricht eine riss
 
 ## Wandstücke mit Tiefe (ist so)
 
-- Einzelne Wandfelder sind statt der glatten Wand ein Stück mit echter Tiefe: Fächerturm, Wandgrab, Einsturz, Wasserspeier, vermauertes Fenster und Schädelfries in hohen Räumen, Fächerstapel, niedriges Wandgrab und niedriger Einsturz unter niedrigen Decken ([WallTile.cs](../../src/SilverAndAsh.Core/World/WallTile.cs), `WallTileShape`).
+- Einzelne Wandfelder sind statt der glatten Wand ein Stück mit echter Tiefe: Fächerturm, Wandgrab, Einsturz, betende Steinfigur, vermauertes Fenster und Schädelfries in hohen Räumen, Fächerstapel, niedriges Wandgrab und niedriger Einsturz unter niedrigen Decken ([WallTile.cs](../../src/SilverAndAsh.Core/World/WallTile.cs), `WallTileShape`).
 - Wo welches Stück steht, folgt aus dem Seed: wenige je Raum, jedes höchstens einmal, nicht an Türen, Truhen, Teleportern, Treppe, Brunnen oder neben einem festen Licht ([WallTilePlacement.cs](../../src/SilverAndAsh.Core/World/WallTilePlacement.cs)).
 - Die Stücke sind nur Bild: Die Wand hält Figuren, Sicht und Schüsse wie vorher auf ([WallTileLook.cs](../../src/SilverAndAsh.Core/Presentation/WallTileLook.cs), `WithHoles`). Keines bringt ein Licht mit.
 
