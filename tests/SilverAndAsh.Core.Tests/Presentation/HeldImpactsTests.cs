@@ -30,10 +30,13 @@ public class HeldImpactsTests
 
     // The player in the middle of an open hall looks along +Z; a wall across it, unless the hall is left open. The ghouls are
     // put so many metres ahead, then the charged club is let go.
-    private static (GameWorld World, List<Seen> Frames) Swing(bool wall, float hitStopStrength, params float[] ghoulsAhead)
+    private static (GameWorld World, List<Seen> Frames) Swing(bool wall, float hitStopStrength, params float[] ghoulsAhead) =>
+        SwingAt(wall ? WallRow : null, hitStopStrength, ghoulsAhead);
+
+    private static (GameWorld World, List<Seen> Frames) SwingAt(int? wallRow, float hitStopStrength, float[] ghoulsAhead)
     {
         var level = LevelParser.Parse(string.Join('\n', Enumerable.Range(0, Size).Select(z =>
-            wall && z == WallRow ? new string('#', Size) : new string('.', Middle) + (z == Middle ? 'P' : '.') + new string('.', Size - Middle - 1))));
+            z == wallRow ? new string('#', Size) : new string('.', Middle) + (z == Middle ? 'P' : '.') + new string('.', Size - Middle - 1))));
         var cells = ghoulsAhead.Select((_, i) => (2 + i, 1)).ToList();
         var world = new GameWorld(level.WithEnemies(cells, []), 1, Calm);
         world.Player.EquipMelee(WeaponKind.Club);
@@ -106,6 +109,24 @@ public class HeldImpactsTests
         // The blow itself shows at once.
         Assert.NotEmpty(frames[0].Numbers);
         Assert.NotEmpty(frames[0].Shown.OfType<GhoulHit>());
+    }
+
+    [Fact]
+    public void An_impact_in_the_very_tick_of_the_blow_still_waits_for_the_figure()
+    {
+        // The wall three metres ahead, the ghoul a finger short of it: the flight ends in the tick it starts, and only after
+        // that tick is read does the hit-stop hold the figure where it stood.
+        var (world, frames) = SwingAt(Middle + 2, 1f, [2.3f]);
+        var ghoul = world.Ghouls[0];
+        var damage = Balance.Default.Impact.WallDamage;
+        var hit = First(frames, frame => frame.Tick.OfType<EnemyImpact>().Any());
+        var place = frames[hit].Tick.OfType<EnemyImpact>().Single().Place!.Value;
+        Assert.Contains(frames[hit].Tick, gameEvent => gameEvent is TargetHitBy);
+
+        var number = First(frames, frame => frame.Numbers.Contains(damage));
+
+        Assert.True(number > hit, "The number came with the blow.");
+        Assert.Equal(First(frames, frame => IsThere(frame, ghoul, place)) + 1, number);
     }
 
     [Fact]
