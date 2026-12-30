@@ -409,6 +409,48 @@ public class ImpactTests
     }
 
     [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void Struck_by_the_same_blow_the_one_standing_takes_nothing_whichever_has_the_lower_number(int thrown)
+    {
+        var world = World(Hall(), ghouls: 2);
+        var (flyer, standing) = (world.Ghouls[thrown], world.Ghouls[1 - thrown]);
+        Put(world, flyer, 1.5f);
+        Put(world, standing, 4f);
+
+        world.KnockBack(flyer, world.Player, Charged, Balance.Default.Club.KnockbackTime, new HashSet<int> { standing.Id });
+        var events = Run(world, PlayerInput.None, Flight);
+
+        Assert.Empty(Impacts(events));
+        Assert.True(AheadOf(world, standing) > 4.1f, "It was not shoved.");
+    }
+
+    [Fact]
+    public void Countered_into_one_struck_by_the_same_swing_neither_is_hurt()
+    {
+        // The ghoul draws back and is countered: its flight begins only when the club arrives, into the warden behind it.
+        var attacking = Calm with { Ghoul = Calm.Ghoul with { AttackReach = Balance.Default.Ghoul.AttackReach } };
+        var world = World(Hall(), ghouls: 1, wardens: 1, balance: attacking);
+        var (flyer, warden) = (world.Ghouls[0], world.CryptWardens[0]);
+        Put(world, flyer, 1.1f);
+        Put(world, warden, 1.1f + GhoulRadius + warden.Body.Radius + 0.05f);
+        PhotoStudio.Face(world.Player, flyer.Body.Position + new Vector3(0f, 0.5f, 0f));
+        for (var tick = 0; tick < 600 && !(world.Player.MeleeCharge.Fraction >= 1f && flyer.CounterWindow is { IsOpen: true, Progress: > 0.3f }); tick++)
+        {
+            world.Tick(Melee);
+        }
+
+        world.Tick(PlayerInput.None);
+        List<GameEvent> events = [.. world.Events];
+        events.AddRange(Run(world, PlayerInput.None, Flight));
+
+        Assert.Single(events.OfType<EnemyCountered>());
+        Assert.Single(events.OfType<CryptWardenHit>());
+        Assert.Single(events.OfType<CounterLanded>());
+        Assert.Empty(Impacts(events));
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void Two_hurled_into_each_other_are_hurt_once_each_whichever_acts_first(bool swapped)
