@@ -716,6 +716,19 @@ public class CombatPieceTests
         }
     }
 
+    [Fact]
+    public void A_fight_right_after_the_level_music_began_still_takes_the_whole_cross_fade()
+    {
+        var (heard, _, endingAt, again) = FoughtAgain(Only(MusicTrack.Catacombs), Alone + 1);
+        var back = endingAt + Alone;
+        Assert.True(again - back < FadeIn, "The level music was heard for longer than the fade - the test would prove nothing.");
+
+        // Half-way through the fade the level music still rises on its own and is turned down by half.
+        var tick = again + (FadeIn / 2);
+        Assert.Equal(0.5f * (tick - back) / LevelFade * 0.5f, heard.At(tick * Fpt), 3);
+        Assert.Equal(0f, heard.At((again + FadeIn) * Fpt), 5);
+    }
+
     [Theory]
     [InlineData(10)]
     [InlineData(180)]
