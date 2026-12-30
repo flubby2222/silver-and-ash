@@ -245,6 +245,9 @@ public sealed record Balance
     /// <summary>What the weight class of an enemy does to a push (issue #1087).</summary>
     public WeightBalance Weight { get; init; } = new();
 
+    /// <summary>What an enemy hurled into stone or into another one takes (issue #1035).</summary>
+    public ImpactBalance Impact { get; init; } = new();
+
     /// <summary>The combo of both hands: how long it waits and what its kills give (issue #1593).</summary>
     public ComboBalance Combo { get; init; } = new();
 
@@ -425,6 +428,31 @@ public sealed record AttackTurnsBalance
     /// reach the player from anywhere, take nearly every free time. 0 = it loses both at once.
     /// </summary>
     public float KeepPlaceTime { get; init; } = 1f;
+}
+
+/// <summary>The impacts of an enemy that a blow hurls back (issue #1035), provisional until the playtest.</summary>
+public sealed record ImpactBalance
+{
+    /// <summary>Damage where it hits a wall or a column. 0 = none.</summary>
+    public int WallDamage { get; init; } = 10;
+
+    /// <summary>Damage to both where it flies into another enemy. 0 = none (the other one is still shoved).</summary>
+    public int EnemyDamage { get; init; } = 10;
+
+    /// <summary>
+    /// Metres of its push that must still be to come, towards what it hits, for an impact to hurt: a graze and the last
+    /// stretch of a flight do not.
+    /// </summary>
+    public float MinPathLeft { get; init; } = 0.5f;
+
+    /// <summary>
+    /// Metres the enemy it flies into is shoved, times its knockback factor, a heavy one at most the share of its class
+    /// (<see cref="WeightBalance"/>). 0 = it is not moved.
+    /// </summary>
+    public float Shove { get; init; } = 1f;
+
+    /// <summary>Seconds the shove takes.</summary>
+    public float ShoveTime { get; init; } = 0.15f;
 }
 
 /// <summary>What the weight class of an enemy (<see cref="Gameplay.WeightClass"/>) does to a push (issue #1087), provisional until the playtest.</summary>

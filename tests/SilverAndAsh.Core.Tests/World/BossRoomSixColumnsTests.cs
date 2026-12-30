@@ -123,9 +123,12 @@ public class BossRoomSixColumnsTests
             Assert.All(level.Level.Columns, column => Assert.True(
                 DistanceToSegment(column.Centre, way.From, way.To) >= lane,
                 $"Seed {level.Seed}: {column} comes within {lane} m of the way {way.From} - {way.To}."));
-            Assert.All(level.Level.Columns, column => Assert.True(
-                ColumnPlacement.GapToCell(column, Stairs.CellIn(boss.FloorCells)) >= GormWidth,
-                $"Seed {level.Seed}: {column} crowds the stairs."));
+
+            // Where the fittings of the hall put the staircase (issue #1813): all cells it fills.
+            var stairs = Stairs.PlaceIn(level.Level, boss.FloorCells);
+            Assert.All(level.Level.Columns, column => Assert.All(Stairs.CellsAt(new Vector2(stairs.X, stairs.Z)), cell => Assert.True(
+                ColumnPlacement.GapToCell(column, cell) >= GormWidth,
+                $"Seed {level.Seed}: {column} crowds the stairs.")));
         }
     }
 

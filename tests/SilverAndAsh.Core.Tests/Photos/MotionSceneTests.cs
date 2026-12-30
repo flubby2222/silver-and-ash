@@ -105,6 +105,7 @@ public class MotionSceneTests
             "rifle-reload", "blunderbuss-reload", // issue #926
             "gorm-death", "gorm-death-front", "gorm-death-hammer", // issue #1530
             "gorm-slam", "gorm-slam-far", "gorm-slam-far-b", "gorm-slam-far-c", "stairs-rising", "column-breaking",
+            "stairs-climbed", // issue #1813
             "knives-ricochet", // issue #822
             "crossbow-skeleton-fight",
             "loot-shimmer-near", "loot-shimmer-far", "loot-shimmer-melee-turn", "loot-shimmer-pistol-crossbow-turn", "loot-shimmer-all-weapons-turn", "chest-reveal-common-clip", "chest-reveal-vampiric-clip", "chest-first-find-clip", "chest-first-find-weapon-clip",
@@ -607,6 +608,29 @@ public class MotionSceneTests
             var (x, z) = Level.ToGrid(point.X, point.Z);
             Assert.True(world.Level[x, z].CeilingHeight >= point.Y, $"The ceiling of cell {x},{z} hides the column's top at {point}.");
         }
+    }
+
+    [Fact]
+    public void The_staircase_clip_shows_gorm_fall_the_staircase_rise_and_a_player_climb_it()
+    {
+        // Issue #1813: played as in the game, nothing put in place - so the clip can miss its end.
+        var setup = Scene("stairs-climbed").Build(Studio());
+        var world = setup.World;
+        var stairsInView = 0;
+
+        setup.Film(2, tick =>
+        {
+            if (world.Stairs is { CanInteract: false } stairs)
+            {
+                var view = Vector2.Normalize(new Vector2(world.Player.View.Forward.X, world.Player.View.Forward.Z));
+                var way = Vector2.Normalize(new Vector2(stairs.Position.X - world.Player.Position.X, stairs.Position.Z - world.Player.Position.Z));
+                stairsInView += Vector2.Dot(view, way) > 0.95f ? 1 : 0;
+            }
+        });
+
+        Assert.True(world.Gorm!.IsDead, "Gorm still lives.");
+        Assert.True(stairsInView > 60, $"Only {stairsInView} pictures show the staircase rising.");
+        Assert.True(world.IsWon, $"Nobody climbed: the player is at {world.Player.Position}, the staircase at {world.Stairs?.Position}.");
     }
 
     [Fact]

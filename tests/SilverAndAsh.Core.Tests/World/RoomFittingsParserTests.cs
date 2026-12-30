@@ -205,4 +205,41 @@ public class RoomFittingsParserTests
             folder.Delete(recursive: true);
         }
     }
+
+    // ---- The place of the staircase of a boss room (issue #1813) ----------------------------------------------------
+
+    private const string BossRoom = "##+###\n#....#\n#.##.#\n#....#\n#.T..#\n######";
+
+    private static RoomFittings ReadBoss(string text) => RoomFittingsParser.Parse(
+        text, "boss/trial.fittings", RoomTemplateParser.Parse(BossRoom, RoomKind.Boss, "boss/trial.txt"), _ => true);
+
+    [Fact]
+    public void Stairs_names_the_corner_the_staircase_of_a_boss_room_rises_at()
+    {
+        Assert.Equal(new Vector2(4f, 8f), ReadBoss("stairs 4 8").Stairs);
+        Assert.Null(ReadBoss("model coffin 3 0 3 0").Stairs);
+    }
+
+    [Theory]
+    [InlineData("stairs 5 9", 1, "corner of four open cells")]
+    [InlineData("stairs 6 6", 1, "corner of four open cells")]
+    [InlineData("stairs 2 8", 1, "corner of four open cells")]
+    [InlineData("stairs 40 8", 1, "outside the room")]
+    [InlineData("stairs 4", 1, "stairs")]
+    [InlineData("stairs 4 8\nstairs 6 8", 2, "Second 'stairs'")]
+    public void A_place_no_staircase_can_rise_at_is_refused_with_its_line(string text, int line, string part)
+    {
+        var problem = Assert.Throws<LevelFormatException>(() => ReadBoss(text));
+
+        Assert.Equal(line, problem.LineNumber);
+        Assert.Contains(part, problem.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Only_a_boss_room_has_a_staircase()
+    {
+        var problem = Assert.Throws<LevelFormatException>(() => Read("stairs 4 6"));
+
+        Assert.Contains("Only a boss room", problem.Message, StringComparison.Ordinal);
+    }
 }

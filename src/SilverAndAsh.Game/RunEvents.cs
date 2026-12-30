@@ -111,8 +111,9 @@ internal sealed class RunEvents
             // The healing signs of the crypt warden's ring count in ticks too (issue #1608).
             session.HealSigns.Tick(session.GameWorld);
 
-            // The damage numbers (issue #343): what the views of the enemies see, so the axe's number waits for its edge.
-            session.DamageNumbers.Tick(session.GameWorld, session.HeldBlows.Shown, session.HeldBlows);
+            // The damage numbers (issue #343): what the views of the enemies see, so the axe's number waits for its edge and
+            // that of an impact for the drawn figure.
+            session.DamageNumbers.Tick(session.GameWorld, session.HeldImpacts.Shown, session.HeldBlows);
 
             // The messages over the crosshair and the arc beside it count in ticks too, and wait with the world.
             session.Notices.Tick();
@@ -163,7 +164,8 @@ internal sealed class RunEvents
     }
 
     // The views of the enemies see a blow of the axe or the blade when it arrives, not in the tick of the swing (issues #1541, #1583),
-    // and so come the sparks where it bounces off (issue #1618) and the messages a kill brings (issue #1558).
+    // and so come the sparks where it bounces off (issue #1618) and the messages a kill brings (issue #1558). The hit of an impact
+    // comes when the drawn figure is there (issue #1035).
     private void ReadHits(float secondsToImpact)
     {
         session.HeldBlows.Read(session.GameWorld, secondsToImpact);
@@ -174,7 +176,8 @@ internal sealed class RunEvents
             session.Skeletons.Motions.Doom(enemyId);
         }
 
-        foreach (var gameEvent in session.HeldBlows.Shown)
+        var shown = worldStands ? session.HeldBlows.Shown : session.HeldImpacts.Read(session.HeldBlows.Shown);
+        foreach (var gameEvent in shown)
         {
             session.DummyView.OnEvent(gameEvent, session.Player.Position);
             session.GhoulView.OnEvent(gameEvent);

@@ -332,6 +332,9 @@ public sealed class DamageNumbers
 
     private readonly record struct Hit(int TargetId, int Amount, bool Critical, bool Burn);
 
+    /// <summary>The target of a hit event; null for every other event.</summary>
+    internal static int? TargetOf(GameEvent gameEvent) => HitOf(gameEvent)?.TargetId;
+
     // One entry per hit event of a target; a new kind of enemy is one more line.
     private static Hit? HitOf(GameEvent gameEvent) => gameEvent switch
     {
