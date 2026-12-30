@@ -72,6 +72,7 @@ internal sealed class RunSession
         WeaponView = NewWeaponView();
         HitStop = new HitStop(Player.Id, HitStopSettings.Default) { Strength = HitStopStrength };
         HeldBlows = new HeldBlows(Player.Id);
+        HeldImpacts = new HeldImpacts(HitStop);
         WardenReactions = new CryptWardenReactions();
         HealSigns = new CryptWardenHealSigns();
         DamageNumbers = new DamageNumbers();
@@ -156,6 +157,9 @@ internal sealed class RunSession
 
     /// <summary>The blows of the hunter's axe and the silver blade still on their way in the picture (issues #1541, #1583).</summary>
     public HeldBlows HeldBlows { get; private set; }
+
+    /// <summary>The numbers and flashes of impacts that wait for the drawn figure (issue #1035).</summary>
+    public HeldImpacts HeldImpacts { get; private set; }
 
     /// <summary>The flash and jerk of the crypt wardens hit (issue #1398); picture only.</summary>
     public CryptWardenReactions WardenReactions { get; private set; }
@@ -326,6 +330,7 @@ internal sealed class RunSession
         WeaponView = NewWeaponView();
         HitStop = new HitStop(Player.Id, HitStopSettings.Default) { Strength = HitStopStrength };
         HeldBlows = new HeldBlows(Player.Id);
+        HeldImpacts = new HeldImpacts(HitStop);
         WardenReactions = new CryptWardenReactions();
         HealSigns = new CryptWardenHealSigns();
         DamageNumbers = new DamageNumbers();
