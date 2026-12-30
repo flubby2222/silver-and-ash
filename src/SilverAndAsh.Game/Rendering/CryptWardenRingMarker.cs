@@ -34,14 +34,19 @@ internal static class CryptWardenRingMarker
             return;
         }
 
-        var color = GormFloorEffects.Blend(Faint, Bright, (0.3f + (0.7f * warden.RingProgress)) * light);
-        for (var dash = 0; dash < Dashes; dash += 2)
+        DrawCircle(warden.ShownPosition, warden.RingRadius, (0.3f + (0.7f * warden.RingProgress)) * light, Dashes);
+    }
+
+    /// <summary>A dashed circle on the floor round <paramref name="centre"/>; <paramref name="light"/> (0..1) is how bright it is, every second of <paramref name="dashes"/> is drawn.</summary>
+    internal static void DrawCircle(Vector3 centre, float radius, float light, int dashes)
+    {
+        var color = GormFloorEffects.Blend(Faint, Bright, light);
+        for (var dash = 0; dash < dashes; dash += 2)
         {
-            var angle = (dash + 0.5f) * 2f * MathF.PI / Dashes;
-            var radius = warden.RingRadius;
-            var spot = warden.ShownPosition + new Vector3(MathF.Cos(angle) * radius, 0.03f, MathF.Sin(angle) * radius);
+            var angle = (dash + 0.5f) * 2f * MathF.PI / dashes;
+            var spot = centre + new Vector3(MathF.Cos(angle) * radius, 0.03f, MathF.Sin(angle) * radius);
             var place = Matrix4x4.CreateRotationY(-angle) * Matrix4x4.CreateTranslation(spot);
-            ShadedBox.Draw(place, new Vector3(0.1f, 0.04f, 2f * MathF.PI * radius / Dashes), color);
+            ShadedBox.Draw(place, new Vector3(0.1f, 0.04f, 2f * MathF.PI * radius / dashes), color);
         }
     }
 }

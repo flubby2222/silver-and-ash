@@ -49,6 +49,8 @@ public sealed partial class CryptWardenReactions
         {
             _sinceDeath[id] = ticks + (hold.SecondsFor(id) / SimulationClock.SecondsPerTick);
         }
+
+        PassCalls(hold);
     }
 
     /// <summary>

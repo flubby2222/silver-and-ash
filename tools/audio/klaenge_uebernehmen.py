@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kopiert abgenommene Proben unveraendert nach assets/audio/ (Silber, Donnerbuechse, Gewehr, Glocke, Skelett, Waechter-Tod).
+"""Kopiert abgenommene Proben unveraendert nach assets/audio/ (Silber, Donnerbuechse, Gewehr, Glocke, Skelett, Waechter).
 
     python tools/audio/klaenge_uebernehmen.py             kopiert die Dateien der Tabelle
     python tools/audio/klaenge_uebernehmen.py --pruefen   vergleicht Byte fuer Byte
@@ -35,6 +35,7 @@ TABELLE = {  # Datei im Spiel: Probe
     "skelett-flucht.wav": "skelett-1553/flucht-a.wav",
     "skelett-tod.wav": "skelett-1553/tod-a.wav",
     "waechter-tod.wav": "skelett-1553/waechter-tod-a.wav",
+    "waechter-ruf.wav": "waechter-ruf-1567/runde-6/r6-p-ruf.wav",  # P, gewaehlt am 2026-12-30 (#1567), vorher D1
 }
 
 

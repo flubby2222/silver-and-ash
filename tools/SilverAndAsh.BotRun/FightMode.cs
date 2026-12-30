@@ -34,6 +34,8 @@ internal sealed record FightResult(
 
     /// <summary>The fight against Gorm (issue #1803); null if the run never got to it. Printed in a line of its own.</summary>
     public BossFightTimes? Boss { get; init; }
+    /// <summary>What the rooms of the crypt warden cost (issue #1567); printed in a line of its own at the end.</summary>
+    public WardenRooms Wardens { get; init; } = new();
 
     public bool Won => End == FightEnd.Won;
 
@@ -134,6 +136,7 @@ internal sealed class FightMode
     private readonly Dictionary<WeaponKind, KillExperience> _experience = [];
     private readonly Dictionary<WeaponKind, AttackTally> _attacks = [];
     private readonly Dictionary<WeaponKind, List<BossFightTimes>> _bossFights = [];
+    private readonly Dictionary<WeaponKind, WardenRooms> _wardens = [];
     private bool _noted;
 
     /// <summary>The balancing the player and the enemies have - mortal, unlike <see cref="Play.Balance"/>.</summary>
@@ -194,6 +197,7 @@ internal sealed class FightMode
                     Console.WriteLine($"seed {seed} {weapon}: {against.Text()}");
                     Fights(weapon).Add(against);
                 }
+                Wardens(weapon).Add(result.Wardens);
                 var (won, played) = _tally.GetValueOrDefault(weapon);
                 _tally[weapon] = (won + (result.Won ? 1 : 0), played + 1);
                 report.Count($"{weapon}: {Outcome(result)}");
@@ -229,6 +233,7 @@ internal sealed class FightMode
                 }
             }
 
+            Console.WriteLine($"WARDEN ROOMS {weapon}: {Wardens(weapon).Text()}");
             if (_experience.TryGetValue(weapon, out var gained))
             {
                 Console.WriteLine($"EXPERIENCE {weapon}: {gained.Text()}");
@@ -245,6 +250,9 @@ internal sealed class FightMode
 
     private AttackTally Tally(WeaponKind weapon) =>
         _attacks.TryGetValue(weapon, out var tally) ? tally : _attacks[weapon] = new();
+
+    private WardenRooms Wardens(WeaponKind weapon) =>
+        _wardens.TryGetValue(weapon, out var rooms) ? rooms : _wardens[weapon] = new();
 
     public static string WinRateLine(WeaponKind weapon, int won, int played) => string.Create(CultureInfo.InvariantCulture,
         $"WIN RATE {weapon}: {won}/{played} ({(played == 0 ? 0 : 100.0 * won / played):0}%)");
@@ -267,6 +275,7 @@ internal sealed class FightMode
         var kills = new KillLog(Balance);
         var attacks = new AttackTally();
         var boss = new BossWatch();
+        var wardens = new WardenRooms();
         var lastDamage = "none";
         var progress = new Progress(world);
         var end = FightEnd.TickLimit;
@@ -294,6 +303,7 @@ internal sealed class FightMode
             kills.Add(world.Events, world.Player.Combo.Tier);
             attacks.Add(world);
             boss.Add(world);
+            wardens.Add(world);
             if (progress.TicksUnchanged(world) >= StuckTicks)
             {
                 end = FightEnd.Stuck;
@@ -311,6 +321,7 @@ internal sealed class FightMode
             Circle = bot.CircleTurns,
             Attacks = attacks,
             Boss = boss.Result(world.Ticks),
+            Wardens = wardens,
         };
     }
 
