@@ -747,6 +747,19 @@ public sealed class PhotoStudio
     }
 
     /// <summary>
+    /// <see cref="AtStartTeleporter"/> with the player a step from the middle of the plate towards its open side, looking
+    /// at the tall mirror (issue #1808: a travel as a player would see it).
+    /// </summary>
+    public GameWorld BeforeTheStartMirror()
+    {
+        var world = AtStartTeleporter(sealBossGate: false);
+        var teleporter = world.TeleporterUnder(world.Player)!;
+        world.Player.PlaceAt(teleporter.Position + (teleporter.Facing * 0.6f));
+        Face(world.Player, teleporter.Position - (teleporter.Facing * 0.8f) + new Vector3(0f, TeleporterLook.LookHeight, 0f));
+        return world;
+    }
+
+    /// <summary>
     /// Level 0 with every room on the map and every teleporter found, the player on the one in the start hall (issue
     /// #480: the destination choice). <paramref name="sealBossGate"/>: the boss-gate teleporter stands in a combat room,
     /// that room sealed with its enemies alive, as if another player fought there (co-op) - so the picture shows a sealed

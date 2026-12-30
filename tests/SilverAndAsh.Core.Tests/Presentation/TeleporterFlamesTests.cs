@@ -92,4 +92,39 @@ public class TeleporterFlamesTests
         Assert.All(Enumerable.Range(0, 60), ticks => Assert.All(Flames(state, ticks), box => Assert.Contains(box.Colour, cold)));
         Assert.All(cold, colour => Assert.True(colour.Item3 > colour.Item1, $"{colour} is not cold"));
     }
+
+    // Issue #1808: between two states the flames grow and fall instead of jumping.
+    [Fact]
+    public void The_flames_grow_as_the_silver_clears_and_stand_up_as_the_way_opens()
+    {
+        var heights = Enumerable.Range(0, TeleporterOpenings.Open + 1).Select(TeleporterFlames.HeightAt).ToList();
+
+        Assert.Equal(0f, heights[0]);
+        Assert.Equal(TeleporterFlames.ActiveHeight, heights[TeleporterOpenings.Clear]);
+        Assert.Equal(TeleporterFlames.InUseHeight, heights[TeleporterOpenings.Open]);
+        Assert.Equal(heights.Order(), heights);
+        Assert.All(heights.Zip(heights.Skip(1)), pair => Assert.InRange(pair.Second - pair.First, 0f, 0.05f));
+    }
+
+    [Fact]
+    public void A_flame_half_grown_is_a_smaller_flame_without_sparks()
+    {
+        var half = TeleporterFlames.Of(Vector3.Zero, default, TeleporterOpenings.Clear / 2, 0, Eye);
+        var full = Flames(TeleporterState.Active);
+
+        static float Reach(IReadOnlyList<FlameBox> boxes) => boxes.Where(box => box.Height is null).Max(box => box.Centre.Y);
+
+        Assert.Empty(TeleporterFlames.Of(Vector3.Zero, default, 0, 0, Eye));
+        Assert.NotEmpty(half);
+        Assert.True(Reach(half) < Reach(full) - 0.1f, $"half {Reach(half)}, full {Reach(full)}");
+        Assert.DoesNotContain(half, box => box.Height is not null);
+    }
+
+    [Theory]
+    [InlineData(TeleporterState.Active)]
+    [InlineData(TeleporterState.InUse)]
+    public void At_the_stage_of_a_state_the_flames_are_those_of_the_state(TeleporterState state)
+    {
+        Assert.Equal(Flames(state, 17), TeleporterFlames.Of(Vector3.Zero, default, TeleporterOpenings.StageFor(state), 17, Eye));
+    }
 }

@@ -135,6 +135,7 @@ public class MotionSceneTests
             "candles-walk", "candles-strike", "candles-crowd-walk", // issue #1446
             "earth-room-enter", "earth-room-break", // issue #1416
             "dungeon-ball-and-chain-past", "dungeon-ball-through-and-shot", "dungeon-straw-bed-struck", // issue #1475
+            "teleporter-way", "teleporter-first-find", "teleporter-travel", "teleporter-travel-mirrors", // issue #1808
         ];
 
         Assert.Equal(wanted.Order(), MotionScenes.All.Select(scene => scene.Name).Order());

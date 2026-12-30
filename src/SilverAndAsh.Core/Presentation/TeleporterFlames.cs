@@ -30,13 +30,18 @@ public static class TeleporterFlames
     public static (byte R, byte G, byte B) Tip { get; } = (86, 107, 154);
 
     // The mirrors of the model: angle round the middle (0 = show side) and how much taller than the two at the front.
-    private static readonly (float Degrees, float Stretch)[] Mirrors = [(180f, 1.16f), (60f, 1f), (300f, 1f)];
+    internal static readonly (float Degrees, float Stretch)[] Mirrors = [(180f, 1.16f), (60f, 1f), (300f, 1f)];
 
     private const float MirrorDistance = 0.80f;    // ABSTAND: from the middle to the foot of a mirror
-    private const float Lean = 3f;                 // NEIGUNG: each mirror leans a little to the middle
+    internal const float Lean = 3f;                // NEIGUNG: each mirror leans a little to the middle
     private const float FrameFoot = 0.30f;         // the mirrors are stretched from this height on
     private const float BowlHeight = 2.36f;        // foot of the bowl on the unstretched mirror
     private const float FlameFoot = 0.105f;        // the flame starts this far above the foot of the bowl
+
+    // A growing flame takes the sprite that fits its height (issue #1808); below the smallest there is none.
+    private const float SmallFrom = 0.06f;
+    private const float MediumFrom = 0.16f;
+    private const float LargeFrom = 0.28f;
 
     /// <summary>
     /// Where the flames stand, one per bowl, relative to a teleporter that is not turned: the middle of the lower edge of
@@ -48,16 +53,25 @@ public static class TeleporterFlames
     /// The flames and sparks of a teleporter at <paramref name="position"/> that looks along <paramref name="facing"/> (zero:
     /// not turned), in <paramref name="state"/> at <paramref name="ticks"/> of the world, as boxes facing the eye.
     /// </summary>
-    public static IReadOnlyList<FlameBox> Of(Vector3 position, Vector3 facing, TeleporterState state, long ticks, Vector3 eye)
+    public static IReadOnlyList<FlameBox> Of(Vector3 position, Vector3 facing, TeleporterState state, long ticks, Vector3 eye) =>
+        Of(position, facing, TeleporterOpenings.StageFor(state), ticks, eye);
+
+    /// <summary>
+    /// The same while the teleporter opens or closes (<paramref name="stage"/> of <see cref="TeleporterOpenings"/>, issue
+    /// #1808): the flames grow out of the bowls as the silver clears and stand up higher as the way opens. Small flames are
+    /// the smaller sprites; sparks rise only from full flames.
+    /// </summary>
+    public static IReadOnlyList<FlameBox> Of(Vector3 position, Vector3 facing, int stage, long ticks, Vector3 eye)
     {
-        if (state == TeleporterState.Dormant)
+        var height = HeightAt(stage);
+        if (height < SmallFrom)
         {
             return [];
         }
 
-        var height = state == TeleporterState.InUse ? InUseHeight : ActiveHeight;
+        var size = height >= LargeFrom ? FlameSize.Large : height >= MediumFrom ? FlameSize.Medium : FlameSize.Small;
         var turn = Matrix4x4.CreateRotationY(MathF.Atan2(facing.X, facing.Z));
-        var (_, rows) = FlameLook.TexelsOf(FlameSize.Large);
+        var (_, rows) = FlameLook.TexelsOf(size);
         var boxes = new List<FlameBox>();
         for (var i = 0; i < Feet.Count; i++)
         {
@@ -69,11 +83,26 @@ public static class TeleporterFlames
             var texel = FlameLook.TexelAt(height / (rows * FlameLook.Texel), distance);
 
             // Every flame has its own phase (and the third is mirrored), so no two beat together.
-            FlameLook.AddSprite(boxes, FlameSize.Large, FlameLook.FrameOf(i * 2, ticks), i == 2, foot, across, texel, ColourOf);
-            AddSpark(boxes, foot + new Vector3(0f, rows * texel, 0f), i, across, ticks, distance);
+            FlameLook.AddSprite(boxes, size, FlameLook.FrameOf(i * 2, ticks), i == 2, foot, across, texel, ColourOf);
+            if (stage >= TeleporterOpenings.Clear)
+            {
+                AddSpark(boxes, foot + new Vector3(0f, rows * texel, 0f), i, across, ticks, distance);
+            }
         }
 
         return boxes;
+    }
+
+    /// <summary>Height of the flames at <paramref name="stage"/> of <see cref="TeleporterOpenings"/>, in metres.</summary>
+    public static float HeightAt(int stage)
+    {
+        if (stage <= TeleporterOpenings.Clear)
+        {
+            return ActiveHeight * Math.Max(0, stage) / TeleporterOpenings.WakeTicks;
+        }
+
+        var open = Math.Min(1f, (float)(stage - TeleporterOpenings.Clear) / TeleporterOpenings.OpenTicks);
+        return ActiveHeight + ((InUseHeight - ActiveHeight) * open);
     }
 
     // One spark per flame: it rises from the tip for FlameLook.SparkLife ticks of every round, sideways a little.
