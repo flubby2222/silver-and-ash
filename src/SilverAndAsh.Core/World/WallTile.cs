@@ -18,7 +18,7 @@ public enum WallTileKind
     /// <summary>A gargoyle high up in a pointed niche.</summary>
     Gargoyle,
 
-    /// <summary>A walled-up window high up.</summary>
+    /// <summary>A walled-up window high up. No level sets it: a window makes no sense under the ground (issue #1832).</summary>
     BlindWindow,
 
     /// <summary>A row of five skulls in small niches, above head height.</summary>
@@ -40,9 +40,10 @@ public enum WallTileKind
 /// <param name="Top">Upper edge of the hole; the piece needs at least this much room between floor and ceiling.</param>
 /// <param name="ClearBelow">The piece stands only where the room is lower than this (the low pieces of a corridor).</param>
 /// <param name="MiddleOfWall">True: only where the wall goes on to both sides within the same room.</param>
+/// <param name="Rolled">False: no level rolls the piece; it stands only where a scene or a room's plan puts it.</param>
 public sealed record WallTileShape(
     WallTileKind Kind, IReadOnlyList<string> Modules, float Bottom, float Top,
-    float ClearBelow = float.PositiveInfinity, bool MiddleOfWall = false)
+    float ClearBelow = float.PositiveInfinity, bool MiddleOfWall = false, bool Rolled = true)
 {
     /// <summary>From this clear height on a wall takes the high pieces; below it, the low ones of a corridor.</summary>
     public const float HighFrom = 5.25f;
@@ -55,7 +56,7 @@ public sealed record WallTileShape(
         new(WallTileKind.TombHigh, ["tomb_foot", "tomb_top"], 0f, 5.25f, MiddleOfWall: true),
         new(WallTileKind.CollapseHigh, ["collapse_foot", "collapse_top"], 0f, 5.25f),
         new(WallTileKind.Gargoyle, ["gargoyle"], 3f, 5.5f),
-        new(WallTileKind.BlindWindow, ["blind_window"], 2.75f, 5.5f),
+        new(WallTileKind.BlindWindow, ["blind_window"], 2.75f, 5.5f, Rolled: false),
         new(WallTileKind.SkullFrieze, ["skull_frieze"], 3.25f, 4.375f),
         new(WallTileKind.TombLow, ["tomb_low"], 0f, 2.25f, ClearBelow: HighFrom, MiddleOfWall: true),
         new(WallTileKind.CollapseLow, ["collapse_low"], 0f, 2.25f, ClearBelow: HighFrom),

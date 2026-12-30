@@ -70,7 +70,17 @@ public class WallTileTests
     {
         var seen = Levels.Value.SelectMany(entry => entry.Tiles).Select(tile => tile.Kind).ToHashSet();
 
-        Assert.Equal(Enum.GetValues<WallTileKind>().Order(), seen.Order());
+        // All but the walled-up window, which no level sets any more (issue #1832).
+        Assert.Equal(Enum.GetValues<WallTileKind>().Except([WallTileKind.BlindWindow]).Order(), seen.Order());
+    }
+
+    [Fact]
+    public void No_level_has_a_walled_up_window()
+    {
+        // A window makes no sense under the ground (issue #1832).
+        Assert.All(Enumerable.Range(0, 500), seed => Assert.DoesNotContain(
+            WallTilePlacement.Place(Catacombs.Build(seed, Balance.Default)),
+            tile => tile.Kind == WallTileKind.BlindWindow));
     }
 
     [Fact]

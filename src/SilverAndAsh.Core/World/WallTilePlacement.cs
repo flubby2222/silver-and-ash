@@ -61,7 +61,8 @@ public static class WallTilePlacement
                 }
 
                 var fitting = WallTileShape.All
-                    .Where(shape => !kinds.Contains(shape.Kind)
+                    .Where(shape => shape.Rolled
+                        && !kinds.Contains(shape.Kind)
                         && shape.FitsHeight(level[x, z].CeilingHeight - level[x, z].FloorHeight)
                         && (shape.Bottom >= AboveProps || !room.HasPropPlace((x, z)))
                         && (!shape.MiddleOfWall || GoesOn(level, floor, x, z, side)))
