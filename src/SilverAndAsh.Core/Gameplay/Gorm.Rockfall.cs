@@ -5,8 +5,8 @@ namespace SilverAndAsh.Core.Gameplay;
 /// <summary>
 /// Issue #1804: once every column of his hall has broken, the ceiling gives way - every
 /// <see cref="GormBalance.RockfallInterval"/> seconds <see cref="GormBalance.RockfallStones"/> stones come loose near a
-/// player, until he dies: in either phase, whatever he is doing, also while he roars. They are the stones of phase 2
-/// (the same warning, radius, damage and events), only shaken loose by a clock instead of the hammer.
+/// living player in his hall, until he dies: in either phase, whatever he is doing, also while he roars. They are the
+/// stones of phase 2 (the same warning, radius, damage and events), only shaken loose by a clock instead of the hammer.
 /// </summary>
 public sealed partial class Gorm
 {
@@ -25,14 +25,15 @@ public sealed partial class Gorm
             return;
         }
 
-        var living = players.Where(player => !player.IsDead).ToList();
-        if (living.Count == 0)
+        // Online co-op: only for a living player in his hall - one of them may still be outside it.
+        var inReach = players.Where(player => !player.IsDead && IsInHisHall(player.Position.X, player.Position.Z)).ToList();
+        if (inReach.Count == 0)
         {
             return;
         }
 
         // Online co-op rule 1: not always the same one of THE players.
-        LoosenStones(level, living[_rockfallRandom.Next(living.Count)], _gorm.RockfallStones, _rockfallRandom, events);
+        LoosenStones(level, inReach[_rockfallRandom.Next(inReach.Count)], _gorm.RockfallStones, _rockfallRandom, events);
         _rockfallWait = _rockfallTicks;
     }
 
@@ -40,5 +41,8 @@ public sealed partial class Gorm
     private bool IsHallBare(Level level) =>
         _wear is not null && _wear.Broken.Any(IsInHisHall) && !StandingColumns(level).Any(IsInHisHall);
 
-    private bool IsInHisHall(Column column) => _arena?.Contains(Level.ToGrid(column.X, column.Z)) ?? true;
+    private bool IsInHisHall(Column column) => IsInHisHall(column.X, column.Z);
+
+    // Without an arena (a hand-made level) everything counts as his hall.
+    private bool IsInHisHall(float x, float z) => _arena?.Contains(Level.ToGrid(x, z)) ?? true;
 }

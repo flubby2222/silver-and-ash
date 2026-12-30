@@ -187,7 +187,8 @@ public class GormRockfallTests
     {
         var fight = new Fight(Hall(3, Near), balance: NoAttacks);
         fight.Shatter(Near);
-        fight.Run(Second);
+        // He starts to roar in the tick before the next stones are due, so they fall into the roar at any rhythm.
+        fight.Run(Interval);
         fight.Gorm.BeginPhase2([]);
         var roaring = new List<int>();
         for (var tick = 0; tick < 4 * Second; tick++)
@@ -227,10 +228,12 @@ public class GormRockfallTests
         var fight = new Fight(Hall(3, Near), distance: 8f, balance: balance);
         fight.Shatter(Near);
 
+        // Where the rhythm is shorter than the warning, the next stones already hang above the first ones.
         fight.Run(Warning);
         Assert.DoesNotContain(fight.Events, each => each.Event is StoneLanded);
-        Assert.Equal(Values.RockfallStones, fight.Gorm.Stones.Count());
+        Assert.Equal(Expected(fight.Ticks).Sum(fall => fall.Count), fight.Gorm.Stones.Count());
 
+        // Only the first ones land now.
         fight.Run(1);
         Assert.Equal(Values.RockfallStones, fight.Events.Count(each => each.Event is StoneLanded));
         Assert.Equal(Values.RockfallStones, fight.Events.Count(each => each.Event is StoneHit));
@@ -243,10 +246,10 @@ public class GormRockfallTests
         var fight = new Fight(Hall(3, Near), distance: 8f, balance: NoAttacks);
         fight.Shatter(Near);
 
-        fight.Run(30 * Second);
+        fight.Run(10 * Interval);
 
         var spots = fight.Spots();
-        Assert.True(spots.Count >= 20);
+        Assert.Equal(10 * Values.RockfallStones, spots.Count);
         Assert.All(spots, spot => Assert.InRange(FlatDistance(spot, fight.Player.Position), 0f, Values.StoneSpread));
     }
 
@@ -257,7 +260,7 @@ public class GormRockfallTests
         var fight = new Fight(Hall(3, Near), distance: 8f, balance: NoAttacks, furtherPlayers: Hall(11));
         fight.Shatter(Near);
 
-        fight.Run(40 * Second);
+        fight.Run(20 * Interval);
 
         var near = fight.Events.Where(each => each.Event is StoneFalling)
             .GroupBy(each => each.Tick)
@@ -277,10 +280,38 @@ public class GormRockfallTests
         fight.Players[1].TakeDamage(NoAttacks.Player.MaxHealth, []);
         Assert.True(fight.Players[1].IsDead);
 
-        fight.Run(20 * Second);
+        fight.Run(10 * Interval);
 
         Assert.NotEmpty(fight.Spots());
         Assert.All(fight.Spots(), spot => Assert.InRange(FlatDistance(spot, fight.Player.Position), 0f, Values.StoneSpread));
+    }
+
+    // His room in the tests that have one: the front half of the hall.
+    private static readonly HashSet<(int X, int Z)> FrontHalf =
+        [.. Enumerable.Range(0, 12).SelectMany(z => Enumerable.Range(0, 15).Select(x => (x, z)))];
+
+    [Fact]
+    public void In_co_op_no_stones_come_for_a_player_outside_his_hall()
+    {
+        // The second player stands just behind his room: near enough for stones around them to land in it.
+        var fight = new Fight(Hall(3, Near), distance: 8f, balance: NoAttacks, arena: FrontHalf, furtherPlayers: Hall(12));
+        fight.Shatter(Near);
+
+        fight.Run(20 * Interval);
+
+        Assert.Equal(Expected(fight.Ticks), fight.Falls());
+        Assert.All(fight.Spots(), spot => Assert.InRange(FlatDistance(spot, fight.Player.Position), 0f, Values.StoneSpread));
+    }
+
+    [Fact]
+    public void With_no_player_in_his_hall_nothing_falls()
+    {
+        var fight = new Fight(Hall(12, Near), balance: NoAttacks, arena: FrontHalf);
+        fight.Shatter(Near);
+
+        fight.Run(10 * Interval);
+
+        Assert.Empty(fight.Falls());
     }
 
     [Fact]
@@ -290,7 +321,7 @@ public class GormRockfallTests
         {
             var fight = new Fight(Hall(3, Near), rockfallSeed: rockfallSeed);
             fight.Shatter(Near);
-            fight.Run(20 * Second);
+            fight.Run(10 * Interval);
             return fight.Spots();
         }
 
@@ -329,8 +360,7 @@ public class GormRockfallTests
         // His room is the front half of the hall: one column in it, one behind it.
         var inside = Column.AtCell(9, 5);
         var outside = Column.AtCell(9, 20);
-        var arena = Enumerable.Range(0, 12).SelectMany(z => Enumerable.Range(0, 15).Select(x => (x, z))).ToHashSet();
-        var fight = new Fight(Hall(3, inside, outside), balance: NoAttacks, arena: arena);
+        var fight = new Fight(Hall(3, inside, outside), balance: NoAttacks, arena: FrontHalf);
         fight.Shatter(theOneInHisHallBroke ? inside : outside);
 
         fight.Run(10 * Second);
@@ -359,8 +389,8 @@ public class GormRockfallTests
     // ---- Room to get away -------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// The rockfall on top of a hammer's stones: never more rings at once than one hammer blow's and one fall of the
-    /// rockfall. Circles of radius r cannot cover a circle whose area is more than theirs together, so wherever a player
+    /// The rockfall on top of a hammer's stones: never more rings at once than one hammer blow's and those of the falls
+    /// of the rockfall that warn at the same time (one, unless its rhythm is shorter than the warning). Circles of radius r cannot cover a circle whose area is more than theirs together, so wherever a player
     /// stands there is a spot outside every ring within r * sqrt(rings) - and that is less than half of what they run
     /// while the rings warn (measured with the real spots: issue #1804).
     /// </summary>
@@ -380,7 +410,8 @@ public class GormRockfallTests
             }
         }
 
-        Assert.Equal(Values.StoneCount + Values.RockfallStones, most);
+        var fallsAtOnce = (Warning + Interval - 1) / Interval;
+        Assert.Equal(Values.StoneCount + (fallsAtOnce * Values.RockfallStones), most);
         var wayOut = Values.StoneRadius * MathF.Sqrt(most);
         var inTime = Balance.Default.Player.MaxSpeed * (Values.StoneWarning - Balance.Default.Player.AccelerationTime);
         Assert.True(2f * wayOut < inTime, $"up to {wayOut:0.0} m out of the rings, {inTime:0.0} m run while they warn");
