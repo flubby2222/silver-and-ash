@@ -171,6 +171,31 @@ public partial class MinimapTests
         static bool Side(Vector2 first, Vector2 second) => (first.X * second.Y) - (first.Y * second.X) < 0f;
     }
 
+    // Walking back from three teleporters in one line: the near one reaches the edge where the far two stand already.
+    [Theory]
+    [InlineData(1280, 720)]
+    [InlineData(854, 480)]
+    public void A_sign_reaching_the_edge_joins_the_others_without_a_jump(int width, int height)
+    {
+        var place = PlaceIn(width, height);
+        MinimapSpot[] spots = [.. Teleporters(2), new(MinimapSpotKind.SealedTeleporter, new Vector2(0.5f, -5.5f))];
+        IReadOnlyList<MinimapSignPlace>? before = null;
+        var (inside, atRim) = (false, false);
+        for (var y = 0.5f; y <= 30.5f; y += 0.04f)
+        {
+            var data = MinimapData.From([(Block(-3, -3, 6, 6), MinimapFloor.Floor)], [], spots, new Vector2(0.5f, y), 0f);
+            var signs = MinimapSigns.Of(data, place, MinimapProjection.Of(data, place, rotating: false));
+
+            AssertHeldStill(before, signs, place, $"{width} x {height}, y {y:0.00}");
+            before = signs;
+            var near = signs.Single(sign => sign.Sign == MinimapSign.SealedTeleporter);
+            inside |= !near.AtRim;
+            atRim |= near.AtRim;
+        }
+
+        Assert.True(inside && atRim, "the near sign goes from the map onto the rim");
+    }
+
     // Below 48 rows the opening of the frame is narrower than a sign: the search for a free place never ended there.
     [Theory]
     [InlineData(854, 47)]
