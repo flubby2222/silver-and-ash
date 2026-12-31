@@ -4,12 +4,22 @@ using SilverAndAsh.Core.World;
 namespace SilverAndAsh.Core.Tests.Gameplay;
 
 /// <summary>
-/// Issue #1305: five tiers, and Legendary has no equipment yet. A tier without equipment never breaks a draw: the bonus
-/// "one tier higher" passes over it to the next tier above that has equipment.
+/// Issues #1305 and #1799: five tiers, and a tier with nothing to give never breaks a draw. Since issue #1799 every tier
+/// has equipment - Legendary exactly one piece, the whip -, so a tier is empty only once a run has drawn all of it: a
+/// draw then passes over it, and the bonus "one tier higher" is lost.
 /// </summary>
 public class EmptyTierTests
 {
     private static readonly LootBalance AlwaysHigher = Balance.Default.Loot with { HigherTierChance = 1f };
+
+    private static readonly Equipment Whip = Equipment.Of(WeaponKind.Whip);
+
+    private static LootPool WithoutTheWhip(int seed, LootBalance balance)
+    {
+        var pool = new LootPool(seed, balance);
+        pool.Take(Whip);
+        return pool;
+    }
 
     [Fact]
     public void The_filled_tiers_are_those_with_equipment_in_their_order()
@@ -22,47 +32,59 @@ public class EmptyTierTests
     }
 
     [Fact]
-    public void Legendary_has_no_equipment_yet_so_it_is_not_filled()
+    public void Legendary_holds_exactly_the_whip_so_it_is_filled()
     {
-        // The day Legendary gets its first piece this test turns red: then the test below needs another empty tier.
-        Assert.DoesNotContain(Equipment.All, piece => piece.Tier == ItemTier.Legendary);
-        Assert.DoesNotContain(ItemTier.Legendary, ItemTiers.Filled);
+        Assert.Equal([Whip], Equipment.All.Where(piece => piece.Tier == ItemTier.Legendary));
+        Assert.Contains(ItemTier.Legendary, ItemTiers.Filled);
     }
 
     [Fact]
-    public void The_next_filled_tier_passes_over_an_empty_one_and_there_is_none_above_the_highest()
+    public void The_next_filled_tier_is_the_one_above_and_there_is_none_above_the_highest()
     {
         Assert.Equal(ItemTier.Rare, ItemTiers.NextFilledAbove(ItemTier.Common));
         Assert.Equal(ItemTier.Epic, ItemTiers.NextFilledAbove(ItemTier.Rare));
-        Assert.Equal(ItemTier.Vampiric, ItemTiers.NextFilledAbove(ItemTier.Epic));
+        Assert.Equal(ItemTier.Legendary, ItemTiers.NextFilledAbove(ItemTier.Epic));
         Assert.Equal(ItemTier.Vampiric, ItemTiers.NextFilledAbove(ItemTier.Legendary));
         Assert.Null(ItemTiers.NextFilledAbove(ItemTier.Vampiric));
     }
 
     [Fact]
-    public void A_locked_chest_of_Epic_rolling_one_tier_higher_skips_the_empty_legendary_tier_to_vampiric()
+    public void The_next_filled_tier_passes_over_an_empty_one()
     {
-        // A locked chest with Epic contents; the tier above, Legendary, is empty. The bonus falls to the next higher tier
-        // with equipment - Vampiric - and never stops at Legendary and gives Epic as if there had been no bonus.
-        var chest = new ChestPlan(0, 0, 0, ItemTier.Epic, IsLocked: true, RisesWhenCleared: false);
-        Assert.Equal(ItemTier.Vampiric, chest.HighestTier);
+        IReadOnlyList<ItemTier> gap = [ItemTier.Common, ItemTier.Rare, ItemTier.Epic, ItemTier.Vampiric];
+
+        Assert.Equal(ItemTier.Vampiric, ItemTiers.NextFilledAbove(ItemTier.Epic, gap));
+        Assert.Equal(ItemTier.Vampiric, ItemTiers.NextFilledAbove(ItemTier.Legendary, gap));
+        Assert.Null(ItemTiers.NextFilledAbove(ItemTier.Vampiric, gap));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_locked_chest_of_Epic_rolling_one_tier_higher_gets_the_whip(bool locked)
+    {
+        // Issue #1799: Legendary is the next tier above Epic, for a locked and for an unlocked chest (#1306: only Vampiric
+        // needs the lock). The whip is all of it, so it comes up whether the roll wanted a weapon or an item.
+        var chest = new ChestPlan(0, 0, 0, ItemTier.Epic, IsLocked: locked, RisesWhenCleared: false);
+        Assert.Equal(locked ? ItemTier.Vampiric : ItemTier.Legendary, chest.HighestTier);
         for (var seed = 0; seed < 50; seed++)
         {
             var pool = new LootPool(seed, AlwaysHigher);
 
-            Assert.Equal(ItemTier.Vampiric, pool.Draw(chest.Tier, highestTier: chest.HighestTier)?.Tier);
+            Assert.Equal(Whip, pool.Draw(chest.Tier, highestTier: chest.HighestTier));
         }
     }
 
-    [Fact]
-    public void An_unlocked_chest_of_Epic_rolling_one_tier_higher_stays_Epic_because_Vampiric_is_only_for_locked_chests()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void With_the_whip_gone_an_Epic_chest_rolling_one_tier_higher_stays_Epic(bool locked)
     {
-        // Issue #1306: above Epic only Vampiric has equipment, and an unlocked chest never gives it - the bonus is lost.
-        var chest = new ChestPlan(0, 0, 0, ItemTier.Epic, IsLocked: false, RisesWhenCleared: false);
-        Assert.Equal(ItemTier.Legendary, chest.HighestTier);
+        // A used-up higher tier costs the bonus: it goes back to the chest's own tier, never on to Vampiric.
+        var chest = new ChestPlan(0, 0, 0, ItemTier.Epic, IsLocked: locked, RisesWhenCleared: false);
         for (var seed = 0; seed < 50; seed++)
         {
-            var pool = new LootPool(seed, AlwaysHigher);
+            var pool = WithoutTheWhip(seed, AlwaysHigher);
 
             Assert.Equal(ItemTier.Epic, pool.Draw(chest.Tier, highestTier: chest.HighestTier)?.Tier);
         }
@@ -107,39 +129,48 @@ public class EmptyTierTests
         }
     }
 
-    [Fact]
-    public void Every_kind_from_an_epic_draw_rising_over_legendary_is_vampiric()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_used_up_tier_above_Epic_is_passed_over_and_both_kinds_of_Vampiric_come_up(bool item)
     {
-        // Both kinds: a Vampiric weapon and a Vampiric item, each when the roll wants it.
+        // Epic and the whip are gone: a draw from Epic goes on over the empty Legendary to Vampiric, a weapon or an item as
+        // the roll wants it.
         for (var seed = 0; seed < 20; seed++)
         {
-            var weapon = new LootPool(seed, AlwaysHigher).Draw(ItemTier.Epic, item: false);
-            var item = new LootPool(seed, AlwaysHigher).Draw(ItemTier.Epic, item: true);
+            var pool = new LootPool(seed, AlwaysHigher);
+            foreach (var piece in pool.Left.Where(piece => piece.Tier is ItemTier.Epic or ItemTier.Legendary).ToList())
+            {
+                pool.Take(piece);
+            }
 
-            Assert.Equal(ItemTier.Vampiric, weapon?.Tier);
-            Assert.True(weapon!.IsWeapon);
-            Assert.Equal(ItemTier.Vampiric, item?.Tier);
-            Assert.False(item!.IsWeapon);
+            var drawn = pool.Draw(ItemTier.Epic, item: item);
+
+            Assert.Equal(ItemTier.Vampiric, drawn?.Tier);
+            Assert.Equal(!item, drawn!.IsWeapon);
         }
     }
 
     [Fact]
     public void Without_the_bonus_an_epic_draw_stays_epic()
     {
-        // The other branch: the empty tier changes nothing when no higher tier is rolled.
+        // The other branch: no higher tier is rolled, the whip stays in the pool.
         var never = Balance.Default.Loot with { HigherTierChance = 0f };
         for (var seed = 0; seed < 20; seed++)
         {
-            Assert.Equal(ItemTier.Epic, new LootPool(seed, never).Draw(ItemTier.Epic)?.Tier);
+            var pool = new LootPool(seed, never);
+
+            Assert.Equal(ItemTier.Epic, pool.Draw(ItemTier.Epic)?.Tier);
+            Assert.Contains(Whip, pool.Left);
         }
     }
 
     [Fact]
-    public void A_draw_from_the_empty_tier_itself_rises_to_the_next_tier_with_equipment()
+    public void A_draw_from_Legendary_gives_the_whip_and_with_it_gone_rises_to_Vampiric()
     {
-        // Nobody draws Legendary today (no chest has it), but the tier must not give nothing while Vampiric is full.
-        var pool = new LootPool(seed: 7, Balance.Default.Loot with { HigherTierChance = 0f });
+        var never = Balance.Default.Loot with { HigherTierChance = 0f };
 
-        Assert.Equal(ItemTier.Vampiric, pool.Draw(ItemTier.Legendary)?.Tier);
+        Assert.Equal(Whip, new LootPool(seed: 7, never).Draw(ItemTier.Legendary));
+        Assert.Equal(ItemTier.Vampiric, WithoutTheWhip(seed: 7, never).Draw(ItemTier.Legendary)?.Tier);
     }
 }

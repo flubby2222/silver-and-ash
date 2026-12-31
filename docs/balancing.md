@@ -2380,3 +2380,38 @@ Die Aufladung (`counter.minCharge`) und alles Übrige bleiben. Der Blitz ist jet
 - **Blind im Takt wird leichter.** Ohne auf den Blitz zu achten, halb geladen: in gleichmäßigem Takt 24 → **44 %** der Treffer (0,35 s: 32 %), in ungleichmäßigem 23 → **31 %** (26 %); voll geladen ohne Blick 19 → 31 % (22 %). In gleichmäßigem Takt fallen einzelne Paarungen fast ganz ins Fenster (Ghul mit Jagdaxt 19 → 95 %, mit Peitsche 24 → 90 %, starker Ghul mit Peitsche 29 → 90 %; vorher galt das schon für den starken Ghul mit der Keule, 95 %). Für den Spieltest im Auge behalten; die Stellschraube wäre `counter.window` 0,35 s.
 - **Abstand der Angriffe:** `attackTurns.gap` (0,45 s) ist weiter länger als das Fenster, aber nur noch um 3 Ticks.
 
+
+## Die Peitsche wird Legendary (#1799, vorläufig)
+
+**Anlass:** Spieltest 0.15.0: „Peitsche sollte Legendary sein“. Die Stufe Legendary war bis dahin leer; die Peitsche ist ihr erstes und einziges Stück. Schaden, Reichweite und Tempo bleiben, ebenso alle Anteile der Stufen in Truhen, Brunnen und Bossbeute.
+
+**Trefferchance des Statuseffekts:** `statusEffects.weaponHitChance.legendary` = **0,225** stand als Platzhalter schon in der Datei und wird jetzt zum ersten Mal benutzt. Er liegt in der Mitte zwischen Epic (0,20) und Vampiric (0,25) und bleibt; ein Test hält fest, dass er zwischen beiden liegt. Für die Peitsche heißt das (`tools/stun-uptime.cs`, 2 m Abstand) einen Ghul zu **39,8 %** der Zeit betäubt, mit 0,20 waren es 37,2 %, mit 0,25 wären es 43 %.
+
+**Gemessen** mit `tools/loot-tiers.cs` (1000 Läufe einer Ebene, Seeds 1 bis 1000), jeder Seed einmal ohne und einmal mit Sirius’ Relief. Je Zelle: Stücke je Lauf im Mittel, dahinter der Anteil der Läufe mit mindestens einem.
+
+| Stufe | ohne Brunnen, vorher | ohne Brunnen, jetzt | mit Brunnen, vorher | mit Brunnen, jetzt |
+|---|---|---|---|---|
+| Epic | 1,96 (94,4 %) | 1,88 (94,5 %) | 2,06 (94,9 %) | 1,94 (94,8 %) |
+| Legendary | 0 (0 %) | **0,15 (14,9 %)** | 0 (0 %) | **0,19 (18,8 %)** |
+| Vampiric | 0,58 (47,9 %) | **0,51 (43,0 %)** | 0,61 (50,0 %) | **0,54 (45,3 %)** |
+
+Common und Rare ändern sich um weniger als 0,01 Stück.
+
+**In wie vielen Läufen die Peitsche zu haben ist, nach Quelle:**
+
+| Quelle | ohne Brunnen, vorher | ohne Brunnen, jetzt | mit Brunnen, vorher | mit Brunnen, jetzt |
+|---|---|---|---|---|
+| Schatzkammer, offene Truhe | 6,6 % | 2,4 % | 6,5 % | 2,5 % |
+| Schatzkammer, verschlossene Truhe | 11,1 % | 4,5 % | 11,0 % | 4,9 % |
+| Geheimraum, offene Truhe | 2,3 % | 1,4 % | 2,3 % | 1,4 % |
+| Geheimraum, verschlossene Truhe | 4,2 % | 3,3 % | 4,1 % | 3,2 % |
+| Gorm | 4,6 % | 3,3 % | 6,2 % | 4,2 % |
+| Sirius’ Relief | – | – | 1,7 % | 2,6 % |
+| **zusammen** | **28,8 %** | **14,9 %** | **31,8 %** | **18,8 %** |
+
+- **Wie oft:** Die Peitsche ist in jedem fünften bis siebten Lauf zu haben, halb so oft wie vorher. Sie ist weder fast nie noch ständig dabei.
+- **Woher:** Aus Truhen kommt sie nur noch als Aufstieg um eine Stufe (10 %) oder als geschuldete Waffe, wenn es keine Epic-Waffe mehr gibt; Gorm gibt sie nur im zweiten Fall, der Brunnen mit 2 von 35 Anteilen.
+- **Vampiric wird seltener:** Der Aufstieg aus Epic übersprang die leere Stufe und führte zu Vampiric; jetzt führt er zur Peitsche. Ist sie schon gezogen, bleibt es bei Epic (Regel aus #1305). Ein Aufstieg, der dann zu Vampiric weitergeht, änderte fast nichts (Vampiric ohne Brunnen 0,511 statt 0,508) und wurde nicht eingebaut.
+- **Legendary ist seltener als Vampiric** (15 % gegen 43 % der Läufe): Es gibt nur ein Stück, und keine Truhe hat einen eigenen Anteil dafür.
+
+Stellschraube, nicht geändert: Soll Legendary häufiger sein, bekommen die verschlossenen Truhen in `chests.*.locked` einen Anteil `legendary` (etwa 0,10, abgezogen von `epic`). Für mehr als ein Legendary je Lauf braucht es weitere Stücke.

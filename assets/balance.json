@@ -92,7 +92,7 @@
     "pullTo": 0
   },
 
-  "whip": {                             // the whip (Epic, #202): long reach, medium damage, pulls ghouls and bats in (not Gorm) - provisional, balancing round
+  "whip": {                             // the whip (Legendary since #1799, built with #202): long reach, medium damage, pulls ghouls and bats in (not Gorm) - provisional, balancing round
     "cooldown": 0.7,
     "damage": 45,                       // between the blade (40) and the club (50)
     "nearDamage": 0.7,                  // share of the damage on a target right in front (#1044) ...
@@ -456,7 +456,7 @@
     "goodChestsMax": 3,                 // most chests above Common in a level; each gives equipment, so this keeps the corridor of loot.piecesPerLevel (#975; provisional)
     "treasure": {                       // the weaker chances of the two
       "lockedChance": 0.44,
-      "open":   { "common": 0.45, "rare": 0.38, "epic": 0.17, "legendary": 0, "vampiric": 0 },   // Vampiric only from locked chests (#1306); Legendary is still empty
+      "open":   { "common": 0.45, "rare": 0.38, "epic": 0.17, "legendary": 0, "vampiric": 0 },   // Vampiric only from locked chests (#1306); Legendary only as the bonus tier above epic (#1799)
       "locked": { "common": 0.06, "rare": 0.26, "epic": 0.51, "legendary": 0, "vampiric": 0.17 }
     },
     "secret": {                         // the best chances
@@ -644,7 +644,7 @@
       "common": 0.1,
       "rare": 0.15,
       "epic": 0.2,
-      "legendary": 0.225,               // no Legendary weapon yet (issue #1305) - provisional, balancing round
+      "legendary": 0.225,               // the whip; halfway between epic and vampiric, see docs/balancing.md (#1799)
       "vampiric": 0.25
     }
   },

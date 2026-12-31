@@ -277,13 +277,16 @@ public class ChestAndBossLootTests
     [InlineData(ItemTier.Rare, ItemTier.Common)]
     [InlineData(ItemTier.Epic, ItemTier.Rare)]
     [InlineData(ItemTier.Vampiric, ItemTier.Epic)]
+    [InlineData(ItemTier.Vampiric, ItemTier.Legendary)]
+    [InlineData(ItemTier.Legendary, ItemTier.Epic)]
     public void A_chest_whose_tier_is_used_up_holds_a_piece_from_the_highest_tier_below(ItemTier tier, ItemTier below)
     {
-        // Issue #1568: no chest is empty while the pool gives something - here everything from the chest's tier up is gone.
+        // Issue #1568: no chest is empty while the pool gives something - here everything above `below` is gone: the chest's
+        // tier and, between them, a tier that is empty by now (issue #1799: Legendary once the whip is drawn).
         for (var seed = 0; seed < 20; seed++)
         {
             var world = ChestWorld(seed, tier, AlwaysEquipment(tier));
-            foreach (var piece in world.LootPool.Left.Where(piece => piece.Tier >= tier).ToList())
+            foreach (var piece in world.LootPool.Left.Where(piece => piece.Tier > below).ToList())
             {
                 world.LootPool.Take(piece);
             }
@@ -377,6 +380,38 @@ public class ChestAndBossLootTests
         }
 
         Assert.InRange(vampiric / (double)Worlds, vampiricChance - Tolerance(vampiricChance), vampiricChance + Tolerance(vampiricChance));
+    }
+
+    /// <summary>
+    /// Issues #974 and #1799: the hunting axe is the only Epic weapon. If it is gone (Sirius' Relief may have given it)
+    /// while no weapon has dropped, a Gorm who rolls Epic still answers with a weapon - the whip, one tier up. With no
+    /// weapon left anywhere he gives an item rather than silver.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Gorm_owing_a_weapon_takes_it_from_the_next_tier_once_the_axe_is_gone(bool everyWeaponGone)
+    {
+        var alwaysEpic = NoGuarantee with { Gorm = NoGuarantee.Gorm with { EquipmentVampiricChance = 0f } };
+        for (var seed = 0; seed < 20; seed++)
+        {
+            var world = BossWorld(seed, alwaysEpic);
+            foreach (var piece in world.LootPool.Left.Where(piece => everyWeaponGone ? piece.IsWeapon : piece == Equipment.Of(WeaponKind.HuntersAxe)).ToList())
+            {
+                world.LootPool.Take(piece);
+            }
+
+            var dropped = Assert.Single(KillGorm(world).OfType<EquipmentDropped>()).Piece;
+
+            if (everyWeaponGone)
+            {
+                Assert.Equal((ItemTier.Epic, false), (dropped.Tier, dropped.IsWeapon));
+            }
+            else
+            {
+                Assert.Equal(Equipment.Of(WeaponKind.Whip), dropped);
+            }
+        }
     }
 
     /// <summary>

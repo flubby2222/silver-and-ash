@@ -97,9 +97,12 @@ public sealed partial class GameWorld
         Drop(ConsumableKind.BloodVial, places.Vial);
 
         // The tier and the draw come from the loot pool's own generator; the tier is already rolled, so no bonus.
-        // Issue #974: the kind is not rolled - a weapon if none has dropped in this run yet, else an item.
         var tier = LootPool.Roll(Balance.Gorm.EquipmentVampiricChance) ? ItemTier.Vampiric : ItemTier.Epic;
-        DropEquipment(LootPool.Draw(tier, mayRise: false, item: _lootGuarantee.GormItem ?? _weaponDropped, exact: _lootGuarantee.GormItem is not null), Balance.Gorm.ExtraSilver, places.Equipment);
+        // Issue #974: the kind is not rolled - a weapon if none has dropped in this run yet, else an item; the plan may name
+        // it (issue #1042). A weapon he owes comes from the next tier up if the rolled one has none left (issue #1799: the
+        // hunting axe is the only Epic weapon, and Sirius' Relief may have given it); only with no weapon anywhere, an item.
+        var item = _lootGuarantee.GormItem ?? _weaponDropped;
+        DropEquipment(LootPool.Draw(tier, mayRise: false, item: item, exact: _lootGuarantee.GormItem is not null || !item), Balance.Gorm.ExtraSilver, places.Equipment);
         if (_lootGuarantee.GormSecondItem is { } second)
         {
             // Both kinds missing outside the secret rooms (issue #1042): a second piece, of the other kind.
