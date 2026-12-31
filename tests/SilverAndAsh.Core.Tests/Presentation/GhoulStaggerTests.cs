@@ -283,7 +283,8 @@ public class GhoulStaggerTests
     public void An_attack_under_way_and_the_opening_after_it_keep_their_pose(GhoulState state)
     {
         var play = new HitReactionPlay();
-        play.ChargedBlowWhen(ghoul => ghoul.State == state);
+        // Before the window of the counter (#1087): in it the charged blow would break the attack off.
+        play.ChargedBlowWhen(ghoul => ghoul.State == state && !ghoul.CounterWindow.IsOpen);
         Assert.True(play.Ghoul.Stagger.IsActive && play.Ghoul.State == state, "The blow did not stagger it.");
 
         while (play.Ghoul.Stagger.IsActive && play.Ghoul.State != GhoulState.Chasing)

@@ -550,7 +550,7 @@ Ein Skelett verlängert die Pausen der anderen also etwas, wartet selbst aber h�
 
 - **Warum bleiben einzelne Abstände unter 0,45 s?** Ein begonnener Angriff wird nicht verlängert oder angehalten. Läuft der Spieler, während eine Fledermaus zum Speien leuchtet, kommt die Spucke früher oder später an als beim Beginn berechnet (gemessen in Ebene 1: meist bis 0,1 s, höchstens 0,25 s). Beim stehenden Spieler sind es höchstens 0,07 s.
 - **Schwere Kämpfe:** Auf einen Spieler kommen jetzt höchstens etwa 2,2 Treffer je Sekunde, egal wie viele Gegner da sind. Große Gruppen machen damit weniger Druck als bisher; für den Bot, der fast allem ausweicht, ändert sich kaum etwas.
-- **Folge für den Konter:** Der Abstand (0,45 s) ist länger als das Konterfenster (0,3 s). Zwei Gegner stehen damit in der Regel nie zugleich im Fenster, und ein Peitschenschlag kontert nicht mehr zwei auf einmal.
+- **Folge für den Konter:** Der Abstand (0,45 s) ist länger als das Konterfenster (0,4 s seit #1798, vorher 0,3 s). Zwei Gegner stehen damit in der Regel nie zugleich im Fenster, und ein Peitschenschlag kontert nicht mehr zwei auf einmal.
 - **Fledermaus an den Spiegeln eines Teleporters (#1694):** Dort ist der Weg zum Spieler oft nur einen Augenblick frei. Die 0,6 s im Rücken zählen deshalb schon, sobald der Sturzflug fällig ist. Gemessen an acht Stellen mit je 20 Seeds zu 60 s: Eine einzelne Fledermaus beißt 5,1- bis 6,9-mal je Minute statt 6,0- bis 7,2-mal; die längste Pause an diesen acht Stellen war 24 s. In engen Spiegel-Nischen pausiert sie aber auch allein bis zu 60 s, mit und ohne die Regel: In zwei Nischen aus `BatMirrorsTests` (je 100 Seeds zu 60 s, gemessen von der Review) biss sie 5,61- → 4,85-mal und 4,05- → 3,43-mal je Minute, also rund 15 % seltener, und Pausen über 30 s gab es in 5 → 7 und 36 → 39 von 100 Läufen. Bei dreien in einer engen Nische sind es bis zu 42 s (ohne die Regel bis zu 40 s).
 - **Nicht gemessen:** Der Gruftwächter kommt in den Kampfräumen des Bots nicht vor, nur in der Messung mit stehendem Spieler.
 - **Offen für den Spieltest:** ob 0,45 s sich fair anfühlen und ob die wartenden Gegner lebendig wirken.
@@ -2275,3 +2275,29 @@ In den Räumen mit starken Ghulen führten vorher 74 von 471 Ansagen zum Sprung 
 Der Bot weicht jedem Sprung aus, auch mit 0,25 s Reaktion; Kampfdauer und Schaden ändern sich wenig (auf der ganzen Ebene höchstens 1,3 s und 2,3 Schaden). Kein Treffer davon kommt vom Sprung selbst; die Unterschiede entstehen, weil der Kampf anders verläuft. Das heißt nur: Wer auf die Ansage zur Seite läuft, verliert nichts. Wie oft ein Mensch getroffen wird, zeigt erst der Spieltest. Der Sprung gilt vor allem dem, der Abstand hält: 46 der 52 Absprünge kamen im Fernkampf. Im Nahkampf ist er fast verschwunden (vorher 26 Absprünge, jetzt 2), denn einem Spieler, der auf ihn zuläuft, sagt der Ghul ihn kaum noch an.
 
 Stellschrauben: zu selten oder zu oft `chance` und `cooldown`, zu leicht auszuweichen `hitRadius`, zu harmlos `damage`.
+
+## Konterfenster 0,4 s und roter Blitz (#1798, vorläufig)
+
+**Anlass:** Urteil des Menschen aus dem Spieltest vom 29.12.2026: „Ja, ist nur sehr schwer zu timen - sollte etwas infacher sein. Außerdem ist der stern nicht vollständig rot - abendern“.
+
+| Wert | vorher | jetzt |
+|---|---|---|
+| `counter.window` | 0,3 s | **0,4 s** |
+
+Die Aufladung (`counter.minCharge`) und alles Übrige bleiben. Der Blitz ist jetzt ganz rot; seine Größe, Form und Dauer (10 Ticks) sind wie vorher, nur der Punkt, der danach in den Augen bleibt, steht bis zum Ende des längeren Fensters. Wo die Ankündigung kürzer als das Fenster ist, ist das Fenster die ganze Ankündigung: Das trifft heute nur die Fledermaus (Spucken 0,4 s), bei ihr gibt es also kein „zu früh“ mehr.
+
+**Gemessen** mit `tools/counter-duel.cs` (10 Kämpfe zu 60 s je Zelle, jeder Schlag um 0,04 s gestreut), Mittel über die zwölf Paarungen aus Ghul, starkem Ghul, Gruftwächter und den vier Nahkampfwaffen. „Reaktion“ reicht vom ersten Bild mit dem Blitz bis zum Loslassen; wer Bildschirm und Maus mit 0,05 s dazurechnet, liest eine Zeile tiefer.
+
+| Reaktion | 0,3 s (vorher) | 0,35 s | 0,4 s (jetzt) |
+|---|---|---|---|
+| 0,20 s | 100 % | 100 % | 100 % |
+| 0,25 s | 90 % | 100 % | 100 % |
+| 0,30 s | 56 % | 90 % | 100 % |
+| 0,35 s | 13 % | 56 % | 90 % |
+| 0,40 s | 1 % | 13 % | 56 % |
+
+- **Ziel** „bei 0,30 s mindestens 90 %“: 0,4 s erreicht es in jeder Paarung (99 bis 100 %), mit den 0,05 s für Bildschirm und Maus sind es 88 bis 91 %. 0,35 s läge ohne Aufschlag an der Grenze (88 bis 91 %).
+- **Nichts wird schwerer:** Das Fenster wächst nur nach vorn. Wer so spät loslässt wie bisher, trifft im selben Tick und bekommt dasselbe Ergebnis.
+- **Blind im Takt wird leichter.** Ohne auf den Blitz zu achten, halb geladen: in gleichmäßigem Takt 24 → **44 %** der Treffer (0,35 s: 32 %), in ungleichmäßigem 23 → **31 %** (26 %); voll geladen ohne Blick 19 → 31 % (22 %). In gleichmäßigem Takt fallen einzelne Paarungen fast ganz ins Fenster (Ghul mit Jagdaxt 19 → 95 %, mit Peitsche 24 → 90 %, starker Ghul mit Peitsche 29 → 90 %; vorher galt das schon für den starken Ghul mit der Keule, 95 %). Für den Spieltest im Auge behalten; die Stellschraube wäre `counter.window` 0,35 s.
+- **Abstand der Angriffe:** `attackTurns.gap` (0,45 s) ist weiter länger als das Fenster, aber nur noch um 3 Ticks.
+
