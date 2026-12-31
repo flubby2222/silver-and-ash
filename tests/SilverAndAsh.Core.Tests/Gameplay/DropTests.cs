@@ -11,12 +11,15 @@ namespace SilverAndAsh.Core.Tests.Gameplay;
 /// </summary>
 public class DropTests
 {
-    /// <summary>Every killed enemy drops a consumable, silver and a key.</summary>
+    /// <summary>
+    /// Every killed enemy drops a consumable, silver and a key. The cap on the keys of a level (issue #1811,
+    /// <see cref="KeyCapTests"/>) is put out of the way: the map has no lock.
+    /// </summary>
     private static readonly Balance EverythingDrops = Balance.Default with
     {
         Drops = Balance.Default.Drops with { GhoulChance = 1f, BatChance = 1f },
         Silver = Balance.Default.Silver with { GhoulChance = 1f, BatChance = 1f },
-        Keys = Balance.Default.Keys with { EnemyChance = 1f },
+        Keys = Balance.Default.Keys with { EnemyChance = 1f, MaxAboveLocks = 100 },
     };
 
     [Theory]

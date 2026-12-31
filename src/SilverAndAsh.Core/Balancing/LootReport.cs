@@ -39,7 +39,8 @@ public sealed record LootPiece(string Source, Equipment Piece, ChestPlan? Chest)
 /// <param name="LockedChests">Locked chests in the level (issue #1306).</param>
 /// <param name="ChestsOpened">Chests the measurement could open (all of them, unless something blocks the way).</param>
 /// <param name="TreasureLocks">Locks in treasure rooms: locked doors into one and locked chests in one (issue #974).</param>
-public sealed record LootRun(int Seed, IReadOnlyDictionary<string, LootTotals> BySource, IReadOnlyList<LootPiece> Pieces, int Chests, int ChestsOpened, int TreasureLocks = 0, IReadOnlyDictionary<ItemTier, int>? ChestsByTier = null, int LockedChests = 0)
+/// <param name="Locks">All locks of the level: locked doors and locked chests, wherever they are (issue #1811).</param>
+public sealed record LootRun(int Seed, IReadOnlyDictionary<string, LootTotals> BySource, IReadOnlyList<LootPiece> Pieces, int Chests, int ChestsOpened, int TreasureLocks = 0, IReadOnlyDictionary<ItemTier, int>? ChestsByTier = null, int LockedChests = 0, int Locks = 0)
 {
     /// <summary>Everything the run gave, all sources together.</summary>
     public LootTotals Total => BySource.Values.Aggregate(LootTotals.None, (sum, totals) => sum.Plus(totals));
@@ -200,7 +201,11 @@ public static class LootReport
 
         public LootRun ToRun() => new(world.Seed, _by, _pieces, world.Chests.Count, _opened, TreasureLocks(),
             world.Chests.GroupBy(chest => chest.Plan.Tier).ToDictionary(group => group.Key, group => group.Count()),
-            world.Chests.Count(chest => chest.Plan.IsLocked));
+            world.Chests.Count(chest => chest.Plan.IsLocked), AllLocks());
+
+        // Counted from the world itself, too, so the report checks the key cap (issue #1811) against its own count.
+        private int AllLocks() =>
+            world.Doors.Count(door => door.Kind == DoorKind.Locked) + world.Chests.Count(chest => chest.Plan.IsLocked);
 
         // Counted from the world itself, not with the loot plan's rule, so the report checks that rule.
         private int TreasureLocks()
@@ -390,6 +395,12 @@ public static class LootReport
         var locks = runs.Select(run => run.TreasureLocks).Order().ToList();
         var shortOfKeys = runs.Count(run => run.Total.Keys < run.TreasureLocks);
         text.AppendLine(string.Create(culture, $"Locks in treasure rooms per run: min {locks[0]}, median {locks[locks.Count / 2]}, max {locks[^1]}; runs with fewer keys than these locks: {shortOfKeys} of {runs.Count}.")).AppendLine();
+
+        // Issue #1811: the same against every lock of the level, and how far the keys go beyond the locks or stay below them.
+        var all = runs.Select(run => run.Locks).Order().ToList();
+        var spare = runs.Select(run => run.Total.Keys - run.Locks).Order().ToList();
+        text.AppendLine(string.Create(culture, $"Locks per run (all doors and chests): min {all[0]}, median {all[all.Count / 2]}, max {all[^1]}, mean {all.Average():0.00}; runs with fewer keys than locks: {spare.Count(value => value < 0)} of {runs.Count}.")).AppendLine();
+        text.AppendLine(string.Create(culture, $"Keys minus locks per run: min {spare[0]}, median {spare[spare.Count / 2]}, max {spare[^1]}, mean {spare.Average():0.00}.")).AppendLine();
 
         text.AppendLine("**Outliers** (seed and value)").AppendLine();
         text.AppendLine("| Measure | Lowest | Highest |").AppendLine("|---|---|---|");

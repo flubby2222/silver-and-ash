@@ -274,7 +274,7 @@ public sealed partial class GameWorld
     {
         foreach (var loot in finds.Loot)
         {
-            _loot.Add(new Loot(_nextLootId++, loot.Kind, loot.Amount, loot.Position));
+            Add(loot.Kind, loot.Amount, loot.Position);
         }
 
         foreach (var consumable in finds.Consumables)

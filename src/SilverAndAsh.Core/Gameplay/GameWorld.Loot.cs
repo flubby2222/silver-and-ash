@@ -50,6 +50,7 @@ public sealed partial class GameWorld
     /// (<see cref="SilverBalance"/>) and a key (<see cref="KeysBalance"/>), both rolled with the loot's own random
     /// generator. Everything appears where it died - the crypt warden's a little later and beside it. Keys and silver come from the dead and from cleared rooms, never from
     /// chests (issue #1304): an ordinary enemy drops no key, an elite ghoul and the crossbow skeleton their own chance, the crypt warden its sure share.
+    /// A key that was rolled only comes if the level may still give one (<see cref="MayGiveChanceKey"/>, issue #1811).
     /// </summary>
     private void DropFromTheDead()
     {
@@ -133,16 +134,13 @@ public sealed partial class GameWorld
         Drop(LootKind.Silver, _lootRandom.Next(min, max + 1), position);
     }
 
-    /// <summary>With <paramref name="chance"/>, drops one key at <paramref name="position"/>; true if it did.</summary>
-    private bool MaybeDropKey(float chance, Vector3 position)
+    /// <summary>With <paramref name="chance"/>, drops one key by chance at <paramref name="position"/> (<see cref="DropChanceKey"/>).</summary>
+    private void MaybeDropKey(float chance, Vector3 position)
     {
-        if (_lootRandom.NextDouble() >= chance)
+        if (_lootRandom.NextDouble() < chance)
         {
-            return false;
+            DropChanceKey(position);
         }
-
-        Drop(LootKind.Key, 1, position);
-        return true;
     }
 
     /// <summary>
@@ -157,9 +155,23 @@ public sealed partial class GameWorld
             return;
         }
 
+        _events.Add(Dropped(Add(kind, amount, place)));
+    }
+
+    /// <summary>
+    /// Puts loot into the level, dropped or laid with it. Every key that comes into the world passes here and is counted
+    /// (issue #1811).
+    /// </summary>
+    private Loot Add(LootKind kind, int amount, Vector3 place)
+    {
         var loot = new Loot(_nextLootId++, kind, amount, place);
         _loot.Add(loot);
-        _events.Add(Dropped(loot));
+        if (kind == LootKind.Key)
+        {
+            _keysGiven += amount;
+        }
+
+        return loot;
     }
 
     /// <summary>The event that announces dropped <paramref name="loot"/>: a new kind of loot is one more line here.</summary>
@@ -183,16 +195,23 @@ public sealed partial class GameWorld
 
     /// <summary>
     /// A cleared room may leave a key, on the floor cell nearest to its middle - and leaves at least as many as the loot
-    /// plan holds for it (issue #974). The chance is rolled either way, so the plan shifts no later roll.
+    /// plan holds for it (issue #974). The chance is rolled either way, so the plan shifts no later roll. A rolled key is
+    /// one of the planned ones; only in a room without any is it a key by chance, under the level's cap (issue #1811).
     /// </summary>
     private void MaybeDropKeyIn(RoomState room)
     {
         var (x, z) = PlacementMath.MiddleCell(room.Cells);
         var floor = Level.CellCenter(x, z);
-        var dropped = MaybeDropKey(Balance.Keys.RoomChance, floor) ? 1 : 0;
-        for (var i = dropped; i < _guaranteedKeys.GetValueOrDefault(room.Index); i++)
+        var rolled = _lootRandom.NextDouble() < Balance.Keys.RoomChance;
+        var sure = _guaranteedKeys.GetValueOrDefault(room.Index);
+        for (var i = 0; i < sure; i++)
         {
             Drop(LootKind.Key, 1, floor);
+        }
+
+        if (rolled && sure == 0)
+        {
+            DropChanceKey(floor);
         }
     }
 
