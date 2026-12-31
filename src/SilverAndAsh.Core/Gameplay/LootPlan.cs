@@ -11,7 +11,7 @@ namespace SilverAndAsh.Core.Gameplay;
 /// piece counts in it.</item>
 /// <item>Which cleared combat rooms leave a key for sure: as many as there are locks in the treasure rooms (their
 /// locked doors and their locked chests), plus one for each locked chest outside them that holds guaranteed loot
-/// (issue #1490). Secret rooms and keys from enemies stay chance.</item>
+/// (issue #1490). Secret rooms and keys from enemies stay chance, capped by the level's locks (issue #1811).</item>
 /// </list>
 /// Each plan rolls with a generator of its own, started from the world's seed (online co-op rule 3), so it shifts no
 /// other roll of the world.
@@ -114,6 +114,17 @@ public static class LootPlan
         // A level without any chest: a generated one always has a treasure chest, so this exception is for hand-made test maps (and the debug start --room) with Gorm and no chests; Gorm keeps his one piece there.
         bool? gormSecondItem = missing.Count < 2 || chests.Count == 0 ? null : missing[1];
         return new LootGuarantee(forced, gormItem, gormSecondItem);
+    }
+
+    /// <summary>
+    /// Every lock of a level: its locked doors and its locked chests, wherever they are. The keys a level gives are
+    /// capped by this number (issue #1811, see <c>GameWorld.MayGiveChanceKey</c>).
+    /// </summary>
+    public static int Locks(IReadOnlyList<ChestPlan> chests, IReadOnlyList<LevelDoor> doors)
+    {
+        ArgumentNullException.ThrowIfNull(chests);
+        ArgumentNullException.ThrowIfNull(doors);
+        return doors.Count(door => door.Kind == DoorKind.Locked) + chests.Count(chest => chest.IsLocked);
     }
 
     /// <summary>

@@ -127,6 +127,7 @@ public static class BalanceReport
             new(Keys, "Locks", lockedDoors + lockedChests),
             new(Keys, "Keys per lock", lockedDoors + lockedChests == 0 ? 0 : keys / (lockedDoors + lockedChests)),
         ];
+        figures.AddRange(CappedKeys(level, balance, variant));
 
         figures.Add(new(Chests, "Chests", chests.Count));
         figures.Add(new(Chests, "Locked", chests.Count(chest => chest.IsLocked)));
@@ -154,6 +155,56 @@ public static class BalanceReport
             new(Time, "Total (min)", (walkingSeconds + fightingSeconds) / 60),
         ]);
         return figures;
+    }
+
+    /// <summary>
+    /// The keys of a level with everything beaten and every arena cleared (issue #1811): the sure ones of the loot plan,
+    /// the cap (the locks plus <see cref="KeysBalance.MaxAboveLocks"/>) and what is expected to come - the sure ones plus
+    /// the chance keys as far as the cap leaves room, over every outcome of the single chances (not the cap on the
+    /// expected number). "Keys (expected)" above counts the chances alone, without both.
+    /// </summary>
+    private static IEnumerable<Figure> CappedKeys(GeneratedLevel level, Balance balance, VariantBalance variant)
+    {
+        var chests = level.Chests ?? [];
+        var giving = LootPlan.ChestsGivingEquipment(level.Seed, chests, level.Rooms, level.Level.BossPositions.Count > 0, balance);
+        var guarantee = LootPlan.Guarantee(level.Seed, chests, level.Rooms, giving, balance);
+        var sureRooms = LootPlan.GuaranteedKeys(level.Seed, chests, level.Rooms, level.Doors, guarantee);
+        var sure = sureRooms.Values.Sum();
+        var cap = LootPlan.Locks(chests, level.Doors) + balance.Keys.MaxAboveLocks;
+
+        // One chance for every source of a chance key; a room with a sure key has none of its own.
+        var chances = level.Rooms
+            .Where(room => room.Kind is RoomKind.Combat or RoomKind.Boss && !sureRooms.ContainsKey(room.Index))
+            .Select(_ => (double)balance.Keys.RoomChance)
+            .Concat(level.Level.GhoulPositions
+                .Select(position => (double)EnemyVariants.ChanceAt(variant, EnemyVariants.DistanceOf(Level.ToGrid(position.X, position.Z), level.Rooms)))
+                .Select(strong => (strong * variant.KeyChance) + ((1 - strong) * balance.Keys.EnemyChance)))
+            .Concat(Enumerable.Repeat((double)balance.Keys.EnemyChance, level.Level.BatPositions.Count))
+            .Concat(Enumerable.Repeat((double)balance.Keys.CryptWardenChance, level.Level.WardenPositions.Count))
+            .Concat(Enumerable.Repeat((double)balance.Keys.CrossbowSkeletonChance, level.Level.SkeletonPositions.Count));
+
+        yield return new(Keys, "Sure keys", sure);
+        yield return new(Keys, "Most keys (cap)", cap);
+        yield return new(Keys, "Keys with sure ones and cap (expected)", sure + ExpectedUpTo(chances, Math.Max(0, cap - sure)));
+    }
+
+    // The expected number of hits of independent chances, counting at most `most` of them.
+    private static double ExpectedUpTo(IEnumerable<double> chances, int most)
+    {
+        // hits[n]: the chance of n hits so far; the last entry gathers "most or more".
+        var hits = new double[most + 1];
+        hits[0] = 1;
+        foreach (var chance in chances)
+        {
+            for (var n = most - 1; n >= 0; n--)
+            {
+                var moved = hits[n] * chance;
+                hits[n + 1] += moved;
+                hits[n] -= moved;
+            }
+        }
+
+        return hits.Select((probability, n) => probability * n).Sum();
     }
 
     /// <summary>Average, smallest and largest value of every figure over all <paramref name="levels"/>, in the order they were measured.</summary>

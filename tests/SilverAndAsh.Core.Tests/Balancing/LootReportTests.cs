@@ -71,7 +71,8 @@ public class LootReportTests
     [Fact]
     public void Keys_are_counted_once_each_and_come_from_enemies_and_cleared_rooms()
     {
-        var enemyKeys = Balance.Default with { Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 1f } };
+        // Every enemy is to drop its key, so the cap of a level (issue #1811, KeyCapTests) is put out of the way here.
+        var enemyKeys = Balance.Default with { Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 1f, MaxAboveLocks = 100 } };
         var roomKeys = Balance.Default with { Keys = new KeysBalance { RoomChance = 1f, EnemyChance = 0f } };
         var never = Balance.Default with { Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 0f } };
 

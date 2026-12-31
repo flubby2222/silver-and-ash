@@ -15,7 +15,8 @@ public sealed partial class GameWorld
 
     /// <summary>
     /// He always leaves silver and blood vials (<see cref="DropsBalance.CryptWardenVialsMin"/> to Max), and a key with <see cref="KeysBalance.CryptWardenChance"/>.
-    /// All three come from the loot's own random generator, rolled at once: the wait shifts no later roll.
+    /// All three come from the loot's own random generator, rolled at once: the wait shifts no later roll. Whether the rolled
+    /// key still comes is decided when the loot falls (<see cref="MayGiveChanceKey"/>, issue #1811).
     /// </summary>
     private void HoldWardensLoot(CryptWarden warden)
     {
@@ -40,7 +41,9 @@ public sealed partial class GameWorld
 
     private void LayDown(WardenLoot loot)
     {
-        var pieces = (loot.Silver > 0 ? 1 : 0) + loot.Vials + (loot.Key ? 1 : 0);
+        // The key lies in the last place, so without it (the level's cap, issue #1811) the other pieces lie as with it.
+        var key = loot.Key && MayGiveChanceKey;
+        var pieces = (loot.Silver > 0 ? 1 : 0) + loot.Vials + (key ? 1 : 0);
         var places = CryptWardenLootPlacement.Places(Level, loot.Position, loot.Facing, pieces);
         var (next, firstLoot, firstPickup) = (0, _nextLootId, _nextPickupId);
         if (loot.Silver > 0)
@@ -53,7 +56,7 @@ public sealed partial class GameWorld
             Drop(ConsumableKind.BloodVial, places[next++]);
         }
 
-        if (loot.Key)
+        if (key)
         {
             Drop(LootKind.Key, 1, places[next]);
         }
