@@ -1,4 +1,4 @@
-namespace SilverAndAsh.Core.Presentation;
+namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
 /// The shown yaw of one enemy that a hit turns to the attacker (issue #1022): it holds the old facing for a moment, wheels round,

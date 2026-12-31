@@ -25,18 +25,28 @@ internal sealed class HitReactionPlay
         #########
         """;
 
+    // Wide enough for the stronger ghoul to leap and run out.
+    private static readonly string WideHall = string.Join('\n', Enumerable.Range(0, 17).Select(z => string.Concat(Enumerable.Range(0, 17).Select(
+        x => x is 0 or 16 || z is 0 or 16 ? '#' : (x, z) == (8, 8) ? 'P' : (x, z) == (8, 12) ? 'G' : '.'))));
+
     private readonly HitStop _hold;
     private readonly HeldBlows _blows;
     private readonly GhoulStrikes _strikes = new();
     private readonly HitRecoils _recoils;
     private readonly GhoulStaggers _staggers = new();
+    private readonly GhoulLeapSteps _leapSteps = new();
+
+    /// <summary>Whether a hand or foot is held where it stands in its leap (issue #1581).</summary>
+    public bool LeapHolds { get; private set; }
+
     private readonly EnemyTremble _tremble = new(Balance.Default.Tremble);
     private HitReaction _reaction;
     private (float Phase, float Crawl) _gait;
 
     /// <param name="unaware">The ghoul sees nobody: it lurks, facing away from the player, until it is hit.</param>
     /// <param name="staggerSeconds">Another length of the stagger than the shipped one.</param>
-    public HitReactionPlay(bool strong = false, HitRecoilProfile? profile = null, bool unaware = false, float? staggerSeconds = null)
+    /// <param name="leaps">A stronger ghoul in a wide hall, which leaps as soon as it may.</param>
+    public HitReactionPlay(bool strong = false, HitRecoilProfile? profile = null, bool unaware = false, float? staggerSeconds = null, bool leaps = false)
     {
         var variant = Balance.Default.Variants.Ghoul with { MinDistance = 0, Chance = strong ? 1f : 0f, ChancePerStep = 0f, MaxChance = strong ? 1f : 0f };
         var balance = Balance.Default with
@@ -44,13 +54,14 @@ internal sealed class HitReactionPlay
             Player = Balance.Default.Player with { MaxHealth = 100_000 },
             Ghoul = Balance.Default.Ghoul with { MaxHealth = 100_000, SightRange = unaware ? 0f : Balance.Default.Ghoul.SightRange },
             Variants = Balance.Default.Variants with { Ghoul = variant },
+            GhoulLeap = leaps ? Balance.Default.GhoulLeap with { Chance = 1f } : Balance.Default.GhoulLeap,
             Stagger = Balance.Default.Stagger with
             {
                 Light = Balance.Default.Stagger.Light with { Seconds = staggerSeconds ?? Balance.Default.Stagger.Light.Seconds },
                 Heavy = Balance.Default.Stagger.Heavy with { Seconds = staggerSeconds ?? Balance.Default.Stagger.Heavy.Seconds },
             },
         };
-        World = new GameWorld(LevelParser.Parse(Hall), 7, balance);
+        World = new GameWorld(LevelParser.Parse(leaps ? WideHall : Hall), 7, balance);
         Body = DyingGhoul.Of(strong);
         _recoils = new HitRecoils(profile ?? HitRecoilProfile.Ghoul);
         _hold = new HitStop(World.Player.Id, HitStopSettings.Default);
@@ -273,11 +284,15 @@ internal sealed class HitReactionPlay
         if (Recoil.Active || Stagger.Active)
         {
             var own = GhoulRecoilPose.Pose(posture, Recoil, Body.Pivots, turns, Stagger);
+            _leapSteps.Forget(Ghoul.Id);
+            LeapHolds = false;
             body = new GhoulRecoilBody([.. turns], own * turned);
             Shown = Pose(turns, own * turned);
         }
         else
         {
+            var place = Matrix4x4.CreateScale(Ghoul.SizeScale) * Matrix4x4.CreateRotationY(Recoil.Yaw) * Matrix4x4.CreateTranslation(Ghoul.ShownPosition);
+            LeapHolds = _leapSteps.Hold(Ghoul, posture, place, Body.Pivots, turns, seconds);
             Shown = Pose(turns, posture.Figure(_reaction.EasedFlinch, 0f) * turned);
         }
 

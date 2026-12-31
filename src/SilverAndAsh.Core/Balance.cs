@@ -155,6 +155,9 @@ public sealed record Balance
     /// <summary>The ghoul: a crawling enemy.</summary>
     public GhoulBalance Ghoul { get; init; } = new();
 
+    /// <summary>The leap of the stronger ghoul (issue #1581).</summary>
+    public GhoulLeapBalance GhoulLeap { get; init; } = new();
+
     /// <summary>The crypt warden: a slow, heavy enemy with a wide blow (issue #335).</summary>
     public CryptWardenBalance CryptWarden { get; init; } = new();
 
@@ -2113,6 +2116,12 @@ public sealed record CryptWardenBalance
 
     /// <summary>Seconds: the first blow of a called ghoul lands this long after it is out of the floor at the earliest.</summary>
     public float SummonFirstHitDelay { get; init; } = 1f;
+
+    /// <summary>
+    /// A melee blow from behind counts as one into the wound on its back (issue #1802) if the player looks past it by no more than
+    /// this, in metres. A shot has to meet the wound itself.
+    /// </summary>
+    public float WoundBlowMargin { get; init; } = 0.05f;
 }
 
 /// <summary>

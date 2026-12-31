@@ -120,6 +120,7 @@ public class MotionSceneTests
             "crypt-warden-death", "crypt-warden-death-side", "crypt-warden-death-far", "crypt-warden-death-wall",
             "crypt-warden-death-column", "crypt-warden-death-blow", "crypt-warden-death-ring", // issue #1546
             "crypt-warden-summon", "crypt-warden-summon-stunned", "crypt-warden-summon-rising", "crypt-warden-summon-fight", // issue #1567
+            "crypt-warden-wound-far", "crypt-warden-wound-near", "crypt-warden-wound-call", "crypt-warden-wound-hits", "crypt-warden-wound-front", "crypt-warden-wound-death", // issue #1802
             "counter-ghoul", "counter-strong-ghoul", "counter-warden", "counter-bat", "counter-whip-wall",
             "counter-star-far", "counter-star-far-dark",
             "counter-blade", "counter-axe", "counter-club", "counter-whip", "counter-blade-strong-ghoul", "counter-kill-axe", "counter-kill-blade", "counter-kill-whip", "counter-kill-bat",
@@ -127,6 +128,9 @@ public class MotionSceneTests
             "counter-eyes-crossbow-skeleton", "counter-whip-crossbow-skeleton", // issue #334
             "stagger-ghoul", "stagger-ghoul-stunned", "stagger-ghoul-strikes", "stagger-strong-ghoul", "stagger-ghoul-axe", "stagger-ghoul-club",
             "stagger-ghoul-whip", "stagger-bat", "stagger-warden", "stagger-crossbow-skeleton", "stun-gorm-walks", // issue #1089
+            "ghoul-leap-hit", "ghoul-leap-hit-side", "ghoul-leap-sidestep", "ghoul-leap-sidestep-side", "ghoul-leap-counter", "ghoul-leap-counter-side",
+            "ghoul-leap-run", "ghoul-leap-run-side", "ghoul-leap-away", "ghoul-leap-away-side", "ghoul-leap-late-stagger", "ghoul-leap-late-stagger-side",
+            "ghoul-leap-stagger", "ghoul-leap-stagger-side", "ghoul-leap-wall", "ghoul-leap-wall-side", // issue #1581
             "ghouls-wait-open", "ghouls-wait-corner", // issue #1403
             "feedback-kills", // issue #1015
             "feedback-combo-bright", "feedback-combo-dark", // issue #1017

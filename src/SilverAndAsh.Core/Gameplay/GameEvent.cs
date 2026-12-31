@@ -175,6 +175,12 @@ public sealed record WeaponDropped(
 public sealed record AttackDeflected(int TargetId, int PlayerId, WeaponKind Weapon, Vector3 Point, Vector3 Normal) : GameEvent;
 
 /// <summary>
+/// A hit that landed on a guarded front (the crypt warden's armour, issue #1802): most of its damage was warded off. Comes after
+/// the hit itself; where it struck and which way that place faces. The picture throws sparks there, it makes no sound of its own.
+/// </summary>
+public sealed record HitGuarded(int TargetId, int PlayerId, WeaponKind Weapon, Vector3 Point, Vector3 Normal) : GameEvent;
+
+/// <summary>
 /// A shot of the ranged weapon <paramref name="Weapon"/> hit a wall, a column, the floor, the ceiling or a prop at
 /// <paramref name="Point"/>; <paramref name="Normal"/> points out of the surface. The weapon is there for its own sound
 /// and mark (issue #203: a stake sticks in the stone where a bullet leaves a hole).
@@ -451,8 +457,27 @@ public sealed record BatDiveMissed(int BatId) : GameEvent;
 /// <summary>Ghoul <paramref name="GhoulId"/> starts drawing back for a blow.</summary>
 public sealed record GhoulWindUp(int GhoulId) : GameEvent;
 
-/// <summary>Ghoul <paramref name="GhoulId"/> strikes; <paramref name="Hit"/> tells whether the blow landed.</summary>
-public sealed record GhoulStruck(int GhoulId, bool Hit) : GameEvent;
+/// <summary>Ghoul <paramref name="GhoulId"/> strikes; <paramref name="Hit"/> tells whether the blow landed,
+/// <paramref name="InLeap"/> whether it struck in the air (issue #1581).</summary>
+public sealed record GhoulStruck(int GhoulId, bool Hit, bool InLeap = false) : GameEvent;
+
+/// <summary>
+/// Ghoul <paramref name="GhoulId"/> gathers itself for a leap (issue #1581). It ends with <see cref="GhoulLeapt"/> or
+/// <see cref="GhoulLeapBrokenOff"/>; the strike in passing is a <see cref="GhoulStruck"/>.
+/// </summary>
+public sealed record GhoulLeapAnnounced(int GhoulId) : GameEvent;
+
+/// <summary>Ghoul <paramref name="GhoulId"/> takes off; <paramref name="Aim"/> is the point it leaps at, which no longer moves.</summary>
+public sealed record GhoulLeapt(int GhoulId, Vector3 Aim) : GameEvent;
+
+/// <summary>
+/// The leap of ghoul <paramref name="GhoulId"/> is off before its strike, on the floor or in the air: a stagger, a stun, a counter, its death,
+/// or there is no room for it any more.
+/// </summary>
+public sealed record GhoulLeapBrokenOff(int GhoulId) : GameEvent;
+
+/// <summary>Ghoul <paramref name="GhoulId"/> is on the floor again after a leap and runs on.</summary>
+public sealed record GhoulLeapLanded(int GhoulId) : GameEvent;
 
 /// <summary>Crossbow skeleton <paramref name="SkeletonId"/> took <paramref name="Damage"/> (issue #334); <paramref name="Critical"/> for a hit on the skull or by a boon.</summary>
 public sealed record CrossbowSkeletonHit(int SkeletonId, int Damage, bool Critical = false) : GameEvent
@@ -483,7 +508,7 @@ public sealed record CrossbowSkeletonStepped(int SkeletonId, bool Running) : Gam
 /// <summary>Crossbow skeleton <paramref name="SkeletonId"/> turns round to run from players who are too near (issue #1559). For its sound.</summary>
 public sealed record CrossbowSkeletonTurnedToFlee(int SkeletonId) : GameEvent;
 
-/// <summary>Crypt warden <paramref name="WardenId"/> took <paramref name="Damage"/> (issue #335); <paramref name="Critical"/> only through a damage rule that makes body hits critical (boons, issue #1551) - it has no weak spot.</summary>
+/// <summary>Crypt warden <paramref name="WardenId"/> took <paramref name="Damage"/> (issue #335); <paramref name="Critical"/>: into the open wound on its back (issue #1802), or through a damage rule that makes body hits critical (boons, issue #1551).</summary>
 public sealed record CryptWardenHit(int WardenId, int Damage, bool Critical = false) : GameEvent
 {
     /// <summary>How it was dealt (issue #771): a burn pulse is no reason to flash, flinch or cry out.</summary>

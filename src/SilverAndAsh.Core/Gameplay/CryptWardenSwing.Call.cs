@@ -1,11 +1,11 @@
 using System.Numerics;
 
-namespace SilverAndAsh.Core.Presentation;
+namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
 /// What a crypt warden is drawn with: the tick of the blow's film and, over it by <paramref name="CallWeight"/> (0..1),
 /// the tick of the film of its call (issue #1567). The reactions make it from the warden's state
-/// (<see cref="CryptWardenReactions.FilmOf"/>); the weight is between 0 and 1 only while a broken-off call gives way.
+/// (<see cref="WardenBearing.FilmOf"/>); the weight is between 0 and 1 only while a broken-off call gives way.
 /// </summary>
 public readonly record struct WardenFilm(float SwingTick, float CallTick = 0f, float CallWeight = 0f);
 
@@ -68,7 +68,7 @@ public static partial class CryptWardenSwing
 
     /// <summary>Works out where every part stands at <paramref name="tick"/> of the call's film (clamped to 0..204).</summary>
     /// <param name="tick">The tick of the call; 0 is the guard, 120 the tick the ghouls rise.</param>
-    /// <param name="pivots">The pivots of the parts in the order of <see cref="CryptWardenLook.Parts"/> (figure space, metres).</param>
+    /// <param name="pivots">The pivots of the parts in the order of <see cref="Presentation.CryptWardenLook.Parts"/> (figure space, metres).</param>
     /// <param name="frames">Gets, per part, corner relative to its pivot -> figure space (the floor at the origin).</param>
     public static void PoseCall(float tick, IReadOnlyList<Vector3> pivots, Span<Matrix4x4> frames) =>
         Pose(new WardenFilm(0f, tick, 1f), pivots, frames);
@@ -87,9 +87,9 @@ public static partial class CryptWardenSwing
             return;
         }
 
-        if (pivots.Count != CryptWardenLook.Parts.Count || frames.Length != pivots.Count)
+        if (pivots.Count != PartCount || frames.Length != pivots.Count)
         {
-            throw new ArgumentException($"The warden has {CryptWardenLook.Parts.Count} parts.");
+            throw new ArgumentException($"The warden has {PartCount} parts.");
         }
 
         var pivot = PointsOf(pivots);

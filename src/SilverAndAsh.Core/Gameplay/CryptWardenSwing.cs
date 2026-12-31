@@ -1,7 +1,6 @@
 using System.Numerics;
-using SilverAndAsh.Core.Gameplay;
 
-namespace SilverAndAsh.Core.Presentation;
+namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
 /// The crypt warden's blow as the animation designer Astra drew it (issue #1026, accepted 2026-12-20, curves in
@@ -9,7 +8,8 @@ namespace SilverAndAsh.Core.Presentation;
 /// run in "film ticks" of 60 per second: 0 to 60 the wind-up with the red eye, <see cref="HitTick"/> the blow, 60 to
 /// 144 the recovery. Where the model's parts stand at a film tick is computed here from its pivots; the feet stay
 /// where they are (two-bone leg IK as in the sample). Pure computation - when the blow lands is decided by
-/// <see cref="CryptWarden"/>; <see cref="TickOf"/> turns its state into the film tick.
+/// <see cref="CryptWarden"/>; <see cref="TickOf"/> turns its state into the film tick. The one source for both (issue #1802):
+/// the picture draws these poses, and the rules find the wound on his back in them (<see cref="WardenWound"/>).
 /// </summary>
 public static partial class CryptWardenSwing
 {
@@ -27,6 +27,9 @@ public static partial class CryptWardenSwing
 
     /// <summary>The tick at which the body is twisted furthest back, the eye still red (the pose of the "announce" stance).</summary>
     public const float WidestTick = 49f;
+
+    /// <summary>How many parts he has, in the order of <see cref="Presentation.CryptWardenLook.Parts"/>.</summary>
+    public const int PartCount = 18;
 
     /// <summary>The model's lowest point above its origin (the sole of the right foot in the file): the pose is lowered by it so the soles lie on the floor.</summary>
     public const float FootLift = 0.0065538f;
@@ -77,14 +80,14 @@ public static partial class CryptWardenSwing
     /// Works out where every part stands at <paramref name="tick"/> (clamped to the film, -24 to 168).
     /// </summary>
     /// <param name="tick">The film tick; 0 is the guard (as the file).</param>
-    /// <param name="pivots">The pivots of the parts in the order of <see cref="CryptWardenLook.Parts"/> (figure space, metres).</param>
+    /// <param name="pivots">The pivots of the parts in the order of <see cref="Presentation.CryptWardenLook.Parts"/> (figure space, metres).</param>
     /// <param name="frames">Gets, per part, corner relative to its pivot -> figure space (the floor at the origin).</param>
     public static void Pose(float tick, IReadOnlyList<Vector3> pivots, Span<Matrix4x4> frames)
     {
         ArgumentNullException.ThrowIfNull(pivots);
-        if (pivots.Count != CryptWardenLook.Parts.Count || frames.Length != pivots.Count)
+        if (pivots.Count != PartCount || frames.Length != pivots.Count)
         {
-            throw new ArgumentException($"The warden has {CryptWardenLook.Parts.Count} parts.");
+            throw new ArgumentException($"The warden has {PartCount} parts.");
         }
 
         Write(SwingPlaces(tick, PointsOf(pivots)), frames);

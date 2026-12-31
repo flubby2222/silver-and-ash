@@ -55,6 +55,9 @@ public enum HitZone
 
     /// <summary>A boss's head - its own weak spot (Gorm). Critical like any head.</summary>
     BossHead,
+
+    /// <summary>The open wound on the back of the crypt warden (issue #1802). Critical like any head.</summary>
+    Wound,
 }
 
 /// <summary>
@@ -139,7 +142,7 @@ public sealed record CritBonus(float BaseValue) : IDamageRule
 {
     public bool IsCritical => true;
 
-    public float Multiplier(Hit hit) => hit.Zone is HitZone.Head or HitZone.BossHead ? hit.CritDamage ?? BaseValue : 1f;
+    public float Multiplier(Hit hit) => hit.Zone is HitZone.Head or HitZone.BossHead or HitZone.Wound ? hit.CritDamage ?? BaseValue : 1f;
 }
 
 /// <summary>

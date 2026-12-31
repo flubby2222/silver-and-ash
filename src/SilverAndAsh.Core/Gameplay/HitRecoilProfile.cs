@@ -1,4 +1,4 @@
-namespace SilverAndAsh.Core.Presentation;
+namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>How the body comes back from the full pose of a hit.</summary>
 public enum RecoilFall
@@ -13,8 +13,9 @@ public enum RecoilFall
 /// <summary>
 /// The hit reaction of one kind of enemy as far as time goes (issue #1022), in ticks of 1/60 s: the pose is there at once, holds,
 /// comes back and swings a little past rest. Every kind of enemy that reacts is one entry here; its pose is in a class of its own
-/// (<see cref="GhoulRecoilPose"/>, <see cref="BatRecoilPose"/>, <see cref="WardenRecoilPose"/>,
-/// <see cref="SkeletonRecoilPose"/>). Picture only: <c>Core</c>'s rules know nothing of it.
+/// (<see cref="Presentation.GhoulRecoilPose"/>, <see cref="Presentation.BatRecoilPose"/>, <see cref="WardenRecoilPose"/>,
+/// <see cref="Presentation.SkeletonRecoilPose"/>). It moves no body: the rules ask it only where the wound on the
+/// back of a crypt warden is (<see cref="WardenWound"/>).
 /// </summary>
 /// <param name="HoldTicks">So long the pose stays at full.</param>
 /// <param name="FallEndTicks">Then it is back at rest by this tick.</param>

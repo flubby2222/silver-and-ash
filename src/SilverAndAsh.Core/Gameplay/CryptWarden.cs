@@ -179,7 +179,7 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
 
     public CylinderBody Body => new(Position, BodySizes.CryptWarden.Radius, BodySizes.CryptWarden.Height);
 
-    /// <summary>One zone only: its helmet and armour leave no weak spot for a headshot.</summary>
+    /// <summary>A point alone says nothing: its helmet and armour leave no weak spot but the wound on its back (<see cref="ZoneAlong"/>).</summary>
     public HitZone ZoneAt(Vector3 point) => HitZone.Body;
 
     internal void PlaceAt(Vector3 position) => Position = position;

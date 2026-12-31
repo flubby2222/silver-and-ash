@@ -8,14 +8,18 @@ namespace SilverAndAsh.Core.Presentation;
 /// <see cref="Block"/> window pixels each.
 /// </summary>
 /// <param name="Scale">Window pixels of one pixel of the HUD canvas.</param>
+/// <param name="CellSize">
+/// The scale of the map: canvas pixels of one map cell. <see cref="MinimapLayout.Place"/> takes
+/// <see cref="MinimapLayout.CellSize"/>.
+/// </param>
 public readonly record struct MinimapPlace(
-    float Scale, int Left, int Top, int Side, int Block, int Raster, int RasterLeft, int RasterTop)
+    float Scale, int Left, int Top, int Side, int Block, int Raster, int RasterLeft, int RasterTop, int CellSize)
 {
     /// <summary>Raster pixels of one canvas pixel.</summary>
     public float PixelsPerCanvas => Scale / Block;
 
     /// <summary>Raster pixels of one map cell.</summary>
-    public float PixelsPerCell => MinimapLayout.CellSize * PixelsPerCanvas;
+    public float PixelsPerCell => CellSize * PixelsPerCanvas;
 
     /// <summary>The middle of the frame in the window.</summary>
     public Vector2 Centre => new(Left + (Side / 2f), Top + (Side / 2f));
@@ -78,8 +82,12 @@ public static class MinimapLayout
     /// <summary>How far inside the frame the map ends on the canvas; the rim lies over its edge.</summary>
     public const int Inset = 2;
 
-    /// <summary>Canvas pixels of one map cell.</summary>
-    public const int CellSize = 8;
+    /// <summary>
+    /// Canvas pixels of one map cell: the scale of the minimap, set here and nowhere else (issue #1806). A cell is two
+    /// metres wide; the smaller this number, the further the map shows. 8, 6 and 4 are drawn cleanly; the frame, the north
+    /// mark, the arrow and the signs keep their size.
+    /// </summary>
+    public const int CellSize = 6;
 
     // The middle of the rim, where the north mark runs.
     private const float RimMiddle = 2.5f;
@@ -117,7 +125,7 @@ public static class MinimapLayout
         var raster = (int)MathF.Ceiling((Size - (2 * Inset)) * scale / block);
         return new MinimapPlace(
             scale, left, top, side, block, raster,
-            left + ((side - (raster * block)) / 2), top + ((side - (raster * block)) / 2));
+            left + ((side - (raster * block)) / 2), top + ((side - (raster * block)) / 2), CellSize);
     }
 
     /// <summary>

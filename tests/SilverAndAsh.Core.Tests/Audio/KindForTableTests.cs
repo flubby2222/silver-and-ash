@@ -67,6 +67,8 @@ public class KindForTableTests
         yield return ("GhoulWindUp", new GhoulWindUp(1));
         yield return ("GhoulDied", new GhoulDied(1));
         yield return ("GhoulNoticed", new GhoulNoticed(1, 0));
+        yield return ("GhoulLeapAnnounced", new GhoulLeapAnnounced(1));
+        yield return ("GhoulLeapBrokenOff", new GhoulLeapBrokenOff(1));
         yield return ("DoorOpened", new DoorOpened(1));
         yield return ("ChestOpened", new ChestOpened(1, 0));
         yield return ("ChestRevealStarted Common", new ChestRevealStarted(1, ItemTier.Common));
@@ -109,6 +111,8 @@ public class KindForTableTests
         // Issue #1584: an attack bouncing off Gorm sounds the glance off stone; a knife's ricochet already does.
         foreach (var weapon in Enum.GetValues<WeaponKind>())
             yield return ($"AttackDeflected {weapon}", new AttackDeflected(1, 0, weapon, Vector3.Zero, Vector3.UnitZ));
+        // Issue #1802: a hit on a guarded front only throws sparks.
+        yield return ("HitGuarded", new HitGuarded(1, 0, WeaponKind.Pistol, Vector3.Zero, Vector3.UnitZ));
     }
 
     [Fact]
@@ -279,6 +283,8 @@ public class KindForTableTests
         GhoulWindUp => GhoulWindUp
         GhoulDied => GhoulDied
         GhoulNoticed => GhoulNoticed
+        GhoulLeapAnnounced => GhoulLeapAnnounced
+        GhoulLeapBrokenOff => -
         DoorOpened => DoorOpened
         ChestOpened => ChestOpened
         ChestRevealStarted Common => ChestRevealCommon
@@ -326,5 +332,6 @@ public class KindForTableTests
         AttackDeflected Whip => KnifeStoneHit
         AttackDeflected StakeCrossbow => KnifeStoneHit
         AttackDeflected ThrowingKnives => -
+        HitGuarded => -
         """;
 }

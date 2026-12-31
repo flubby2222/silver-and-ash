@@ -198,7 +198,7 @@ internal sealed class TexturedModel : IDisposable
     /// </summary>
     /// <paramref name="alternate"/>: index of a picture given to <see cref="TryLoad"/> as an alternate, drawn instead of
     /// the part's own texture (null: its own). <paramref name="uvOffset"/> moves its texture coordinates (flowing water).
-    /// <paramref name="unlit"/>: every side at full brightness, no shading by direction (a glowing crystal, issue #480).
+    /// <paramref name="unlit"/>: every side at full brightness, no shading by direction (a glowing crystal, issue #480); a tint still darkens it (an ember going out, issue #1802).
     public void DrawPart(int index, Matrix4x4 frame, float tint = 1f, int? alternate = null, Vector2 uvOffset = default, bool unlit = false) =>
         DrawPart(index, frame, _parts[index].Positions, tint, TextureFor(index, alternate), uvOffset, unlit ? 1f : 0f);
 
@@ -270,8 +270,8 @@ internal sealed class TexturedModel : IDisposable
         for (var i = 0; i < part.Positions.Length; i++)
         {
             _worldCorners[i] = Vector3.Transform(positions[i], frame);
-            var shaded = selfLit >= 1f ? 1f : SmoothShading.Brightness(Vector3.TransformNormal(part.Normals[i], frame), Facing) * tint;
-            var brightness = selfLit >= 1f ? 1f : shaded + ((1f - shaded) * selfLit);
+            var shaded = selfLit >= 1f ? tint : SmoothShading.Brightness(Vector3.TransformNormal(part.Normals[i], frame), Facing) * tint;
+            var brightness = selfLit >= 1f ? tint : shaded + ((1f - shaded) * selfLit);
             var level = (byte)Math.Clamp(MathF.Round(brightness * 255f), 0f, 255f);
             _cornerColors[i] = new Color(level, level, level, (byte)255);
         }
