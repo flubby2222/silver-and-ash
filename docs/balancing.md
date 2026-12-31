@@ -2354,3 +2354,62 @@ Alle übrigen Zeilen des Loot-Reports sind zeilengleich: Waffen, Gegenstände, S
 - Ein Schloss in einem Geheimraum hat keinen gesicherten Schlüssel. 11 von 1000 Ebenen haben deshalb einen Schlüssel zu wenig, vorher wie nachher.
 
 Stellschraube: Sind es noch zu viele, `maxAboveLocks` auf 0; sind es zu wenige, auf 2.
+
+## Combo: früher belohnen, zwei Fassungen (#1797, vorläufig)
+
+Nach dem Spieltest („der Aufbau braucht etwas lange“) greifen die Stufen ab 3, 6 und 10 Treffern statt ab 5, 10 und 15. Dazu gibt es zwei Fassungen zum Ausprobieren, umschaltbar in `assets/balance.json` (`combo.bonusIsDamage`, ohne neuen Build; ab Werk A):
+
+| Stufe | Treffer | Fassung A: Erfahrung | Fassung B: Schaden |
+|---|---|---|---|
+| 1 | ab 3 | +25 % | +10 % |
+| 2 | ab 6 | +50 % | +20 % |
+| 3 | ab 10 | +75 % | +30 % |
+
+In B gilt der Zuschlag für Treffer mit Nah- und Fernwaffe an Gegnern und wird mit Krit, Boons und „Markiert“ multipliziert. Der Treffer, der eine Stufe erreicht, hat sie schon. Reinigende Flamme, Aufprall und Puppen bekommen nichts; einen Combo-Erfahrungsbonus gibt es nicht, Mehrfach-Kills bleiben.
+
+**Zeit bis zum Kill** (`dotnet run tools/combo-killtime.cs`): Der Gegner steht still in Reichweite, ohne zu schaden. „Frei“ benutzt jede Hand, sobald sie bereit ist, und bricht dabei die Combo ab und zu; „im Wechsel“ wartet immer auf die Hand, die zählt. A ändert keinen Schaden, die Spalten A sind also zugleich der Stand vorher. „B, Stufe 3“ heißt: jeder Treffer schon mit +30 %, wie bei einer laufenden Combo. Sekunden:
+
+| Gegner | Nah + Fern | frei: A | frei: B | frei: B, Stufe 3 | im Wechsel: A | im Wechsel: B | im Wechsel: B, Stufe 3 |
+|---|---|---|---|---|---|---|---|
+| Starker Ghul | Klinge + Pistole | 1,48 | 1,48 | 1,33 | 1,57 | 1,57 | 1,52 |
+| Starker Ghul | Axt + Gewehr | 1,45 | 1,45 | 0,87 | 1,48 | 1,48 | 0,87 |
+| Starker Ghul | Keule + Pflockarmbrust | 0,63 | 0,63 | 0,03 | 0,63 | 0,63 | 0,05 |
+| Starker Ghul | Peitsche + Donnerbüchse | 1,85 | 1,85 | 1,50 | 1,88 | 1,88 | 1,88 |
+| Armbrust-Skelett | Klinge + Pistole | 1,33 | 1,33 | 0,90 | 1,52 | 0,90 | 0,90 |
+| Armbrust-Skelett | Axt + Gewehr | 0,87 | 0,87 | 0,03 | 0,87 | 0,87 | 0,05 |
+| Armbrust-Skelett | Keule + Pflockarmbrust | 0,03 | 0,03 | 0,02 | 0,05 | 0,05 | 0,05 |
+| Armbrust-Skelett | Peitsche + Donnerbüchse | 1,85 | 1,85 | 1,50 | 1,88 | 1,88 | 1,88 |
+| Gruftwächter | Klinge + Pistole | 28,2 | 28,2 | 22,2 | 41,6 | 33,4 | 32,7 |
+| Gruftwächter | Axt + Gewehr | 27,4 | 25,9 | 21,7 | 41,1 | 31,7 | 31,7 |
+| Gruftwächter | Keule + Pflockarmbrust | 27,3 | 27,0 | 20,4 | 51,6 | 39,5 | 39,5 |
+| Gruftwächter | Peitsche + Donnerbüchse | 38,2 | 38,2 | 23,9 | 55,1 | 33,1 | 31,2 |
+| Gorm | Klinge + Pistole | 82,8 | 79,4 | 63,8 | 123,1 | 95,0 | 92,7 |
+| Gorm | Axt + Gewehr | 76,6 | 74,2 | 59,0 | 113,7 | 90,3 | 90,3 |
+| Gorm | Keule + Pflockarmbrust | 76,8 | 75,9 | 60,0 | 142,6 | 112,3 | 109,3 |
+| Gorm | Peitsche + Donnerbüchse | 100,9 | 99,0 | 77,0 | 137,6 | 104,6 | 104,6 |
+
+Ghul und Fledermaus fallen in allen Fassungen mit den ersten Treffern (höchstens 0,47 s).
+
+Zu lesen: Wer im Wechsel spielt, braucht mit B gegen Wächter und Gorm rund 20 bis 40 % weniger Zeit als mit A. Wer frei mit beiden Händen spielt, merkt von B fast nichts, weil die Combo dabei selten eine Stufe hält. Und streng abzuwechseln ist auch mit B langsamer als frei zu spielen, weil man auf die langsamere Waffe wartet: B belohnt den Wechsel also erst, wo er ohnehin passt.
+
+**Erfahrung je Ebene** (Kampf-Bot, `fight --seeds 1..4 --weapon blade,axe,whip --both-hands`, zwölf Kämpfe bis Gorm, alle gewonnen, Mittelwerte). Der Bot wechselt streng ab und weicht fast jedem Treffer aus; die Werte sind also der beste Fall der Combo:
+
+| | Erfahrung der Kills | Mehrfach-Kill | Combo | zusammen | Combo-Anteil | erreichte Spieler-Stufe | Kills ohne Stufe / 1 / 2 / 3 |
+|---|---|---|---|---|---|---|---|
+| vorher (5, 10, 15) | 1056 | 12 | 276 | 1344 | +26 % | 4,3 | 134 / 147 / 115 / 33 |
+| Fassung A (3, 6, 10) | 1041 | 14 | 468 | 1522 | +45 % | 5,1 | 52 / 98 / 117 / 156 |
+| Fassung B (3, 6, 10) | 1049 | 10 | 0 | 1059 | 0 % | 3,3 | 43 / 93 / 143 / 147 |
+
+Gegen den Stand vorher bringt A dem Bot rund 13 % mehr Erfahrung je Ebene (bei perfektem Wechsel), B rund 21 % weniger, weil der Combo-Bonus wegfällt. Der Balance-Report (500 Ebenen, ohne Combo und Mehrfach-Kills) rechnet unverändert mit 2585 Erfahrung je Ebene.
+
+Gemessen auf dem Stand von `main` vor #1798 (leichterer Konter).
+
+**Höchster Schaden eines Treffers** (Kopf, voll aufgeladen, Peitsche am Ende, markiertes Ziel, Jägerauge, 10 Boons, alle auf Krit-Schaden), ohne Combo → mit Stufe 3 in B:
+
+| Waffe | Schaden | Waffe | Schaden |
+|---|---|---|---|
+| Silberklinge | 450 → 585 | Pistole | 197 → 256 |
+| Keule | 563 → 731 | Gewehr | 450 → 585 |
+| Jägeraxt | 900 → 1170 | Pflockarmbrust | 1013 → 1316 |
+| Peitsche | 633 → 823 | Wurfmesser | 506 → 658 |
+| Donnerbüchse, alle 9 Kugeln | 612 → 792 | | |
