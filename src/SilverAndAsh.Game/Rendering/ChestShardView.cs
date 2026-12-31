@@ -17,12 +17,11 @@ namespace SilverAndAsh.Game.Rendering;
 /// </summary>
 internal sealed class ChestShardView
 {
-    private const int ShellSeed = 1312;
+    internal const int ShellSeed = 1312;
     private static readonly Color Body = new(10, 10, 16, 255);
     private static readonly Color Rim = new(26, 26, 38, 255);
 
     private readonly List<Burst> _bursts = [];
-    private readonly Dictionary<Equipment, PieceShell> _shells = [];
     private readonly Dictionary<int, Standing> _standing = [];
 
     private readonly record struct Burst(PieceUnlock Unlock, long StartTick, Color Tier, Standing Stood);
@@ -38,17 +37,8 @@ internal sealed class ChestShardView
     /// <summary>How many bursts are still in the air (for tests of the game's own wiring and for the photo log).</summary>
     public int Count => _bursts.Count;
 
-    /// <summary>The shell of <paramref name="piece"/>, cut on first use.</summary>
-    public PieceShell ShellOf(Equipment piece, LootModels models)
-    {
-        if (!_shells.TryGetValue(piece, out var shell))
-        {
-            shell = PieceShell.Of(piece, models, ShellSeed);
-            _shells[piece] = shell;
-        }
-
-        return shell;
-    }
+    /// <summary>The shell of <paramref name="piece"/>, cut when its model was loaded.</summary>
+    public PieceShell ShellOf(Equipment piece, LootModels models) => models.ShellOf(piece);
 
     /// <summary>The black piece of chest <paramref name="chestId"/> was drawn like this - the fragments will start from here.</summary>
     public void Remember(int chestId, Vector3 bottom, float turn, float scale) => _standing[chestId] = Standing.Of(bottom, turn, scale);

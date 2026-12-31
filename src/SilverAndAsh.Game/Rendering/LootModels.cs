@@ -15,6 +15,8 @@ internal sealed class LootModels : IDisposable
 {
     private readonly Dictionary<WeaponKind, LootModel> _models = [];
     private readonly Dictionary<ItemKind, LootModel> _items = [];
+    private readonly Dictionary<Equipment, PieceShell> _shells = [];
+    private readonly Dictionary<Equipment, WellShape> _wellShapes = [];
 
     private LootModels()
     {
@@ -27,6 +29,49 @@ internal sealed class LootModels : IDisposable
     /// <summary>The lying model of an item (issue #1349), or false for the box.</summary>
     public bool TryGet(ItemKind kind, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out LootModel? model) =>
         _items.TryGetValue(kind, out model);
+
+    /// <summary>The black shell of <paramref name="piece"/> and its fragments (issue #1312), cut once.</summary>
+    public PieceShell ShellOf(Equipment piece)
+    {
+        if (!_shells.TryGetValue(piece, out var shell))
+        {
+            shell = PieceShell.Of(piece, this, ChestShardView.ShellSeed);
+            _shells[piece] = shell;
+        }
+
+        return shell;
+    }
+
+    /// <summary>
+    /// How <paramref name="piece"/>, one with a model, comes up out of Sirius' Relief: the pose of the table
+    /// (<see cref="WellPoses"/>) and the measures of the lying model, one pass over its corners.
+    /// </summary>
+    public WellShape WellShapeOf(Equipment piece)
+    {
+        if (_wellShapes.TryGetValue(piece, out var known))
+        {
+            return known;
+        }
+
+        if (!TryGet(piece, out var model))
+        {
+            throw new ArgumentOutOfRangeException(nameof(piece), piece, "This piece has no model lying as loot.");
+        }
+
+        var turns = Enumerable.Repeat(Matrix4x4.Identity, model.Model.Rig.Count).ToArray();
+        var frames = new Matrix4x4[model.Model.Rig.Count];
+        var corners = new List<Vector3>();
+        foreach (var lie in model.Frames)
+        {
+            model.Model.Rig.Pose(turns, lie, frames);
+            foreach (var part in model.Shown)
+            {
+                corners.AddRange(model.Model.Geometry(part).Positions.Select(corner => Vector3.Transform(corner, frames[part])));
+            }
+        }
+
+        return _wellShapes[piece] = WellRise.ShapeOf(corners, WellPoses.Of(piece));
+    }
 
     /// <summary>The lying model of <paramref name="piece"/>, weapon or item, or false for the bar or box.</summary>
     public bool TryGet(Equipment piece, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out LootModel? model)
@@ -68,6 +113,17 @@ internal sealed class LootModels : IDisposable
             models._items[kind] = new LootModel(model, [ItemLoot.Frame(kind, model.RestCorners(0).ToList())], [0]);
         }
 
+        // What a find needs of a piece besides its model is worked out here: at the find, a picture of the running game had
+        // to wait for it (issue #438) - the black shells of first finds and how a piece comes up out of Sirius' Relief.
+        foreach (var piece in Equipment.All)
+        {
+            models.ShellOf(piece);
+            if (models.TryGet(piece, out _))
+            {
+                models.WellShapeOf(piece);
+            }
+        }
+
         return models;
     }
 
@@ -80,6 +136,8 @@ internal sealed class LootModels : IDisposable
 
         _models.Clear();
         _items.Clear();
+        _shells.Clear();
+        _wellShapes.Clear();
     }
 }
 

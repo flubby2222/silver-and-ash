@@ -52,6 +52,9 @@ public sealed class LootPool
     /// <summary>The equipment still in the pool, in the order of <see cref="Equipment.All"/>.</summary>
     public IReadOnlyList<Equipment> Left => _left.Where(IsFree).ToList().AsReadOnly();
 
+    /// <summary>True while anything is left to draw; unlike <see cref="Left"/> without building a list.</summary>
+    public bool AnyLeft => _left.Exists(IsFree);
+
     /// <summary>True while <paramref name="equipment"/> can still be drawn.</summary>
     public bool Contains(Equipment equipment) => _left.Contains(equipment) && IsFree(equipment);
 

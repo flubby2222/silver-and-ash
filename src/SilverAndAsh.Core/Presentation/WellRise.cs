@@ -43,6 +43,9 @@ public static class WellRise
 
     public const float FitWidth = 0.25f;
 
+    // The poses are searched in steps of ten degrees.
+    private const float PoseStep = MathF.PI / 18f;
+
     /// <summary>Share of the glide after which the piece starts to lay itself down: it is clear of the bowl by then.</summary>
     public const float LayFrom = 0.5f;
 
@@ -124,63 +127,107 @@ public static class WellRise
     }
 
     /// <summary>
-    /// What the rise needs to know of a piece, from the corners of its lying model: how to stand and turn it (tipped about
-    /// its local z and x axes, then turned about the upright) so that it passes between bowl and basin wall - long pieces
-    /// come up upright, small ones as they lie. A piece that fits in no way comes up smaller by what is missing and grows
-    /// to its size once it is over the rim.
+    /// What the rise needs to know of a piece, from the corners of its lying model: stood and turned as
+    /// <paramref name="pose"/> says (tipped about its local z and x axes, then turned about the upright) so that it passes
+    /// between bowl and basin wall - long pieces come up upright, small ones as they lie. A piece that fits in no way comes
+    /// up smaller by what is missing and grows to its size once it is over the rim. One pass over the corners: the pose was
+    /// searched ahead of the game (<see cref="WellPoses"/>, <see cref="FindPose"/>).
     /// </summary>
-    public static WellShape ShapeOf(IReadOnlyList<Vector3> corners)
+    public static WellShape ShapeOf(IReadOnlyList<Vector3> corners, WellPose pose)
     {
-        var low = corners.Min(corner => corner.Y);
-        var high = corners.Max(corner => corner.Y);
-        var radius = corners.Max(corner => MathF.Sqrt((corner.X * corner.X) + (corner.Z * corner.Z)));
-        var centre = new Vector3(0f, (low + high) / 2f, 0f);
-        var best = float.MaxValue;
-        WellShape? shape = null;
+        var (centre, radius) = Body(corners);
         var stood = new Vector3[corners.Count];
-        const float Step = MathF.PI / 18f;
+        var upright = Stand(corners, centre, pose, stood);
+        var fit = Fit(stood, upright, pose.Turn);
+        var middle = Vector3.Transform(
+            new Vector3((fit.Left + fit.Right) / 2f, 0f, (fit.Near + fit.Far) / 2f), Matrix4x4.CreateRotationY(-pose.Turn * PoseStep));
+        return new WellShape(
+            corners, centre, pose.TipZ * PoseStep, pose.TipX * PoseStep, -middle, pose.Turn * PoseStep, upright, radius,
+            fit.Deep, fit.Wide, fit.Scale);
+    }
+
+    /// <summary>
+    /// The pose in which a piece fits between bowl and basin wall with the least shrinking, tipping and turning. It tries
+    /// 6498 poses over all corners, 20 to 160 ms a piece: never in a running game, only for the table
+    /// <see cref="WellPoses"/> (tools/well-poses.cs) and its test.
+    /// </summary>
+    public static WellPose FindPose(IReadOnlyList<Vector3> corners)
+    {
+        var (centre, _) = Body(corners);
+        var stood = new Vector3[corners.Count];
+        var best = float.MaxValue;
+        var found = default(WellPose);
         for (var z = -9; z <= 9; z++)
         {
             for (var x = -9; x <= 9; x++)
             {
-                var (tipZ, tipX) = (z * Step, x * Step);
-                var stand = Tipped(centre, tipZ, tipX);
-                for (var i = 0; i < corners.Count; i++)
-                {
-                    stood[i] = Vector3.Transform(corners[i], stand);
-                }
-
-                var upright = stood.Max(corner => corner.Y) - stood.Min(corner => corner.Y);
+                var upright = Stand(corners, centre, new WellPose(z, x, 0), stood);
                 for (var turn = 0; turn < 18; turn++)
                 {
-                    var (sin, cos) = MathF.SinCos(turn * Step);
-                    float left = float.MaxValue, right = float.MinValue, near = float.MaxValue, far = float.MinValue;
-                    foreach (var corner in stood)
+                    var pose = new WellPose(z, x, turn);
+                    var cost = Cost(Fit(stood, upright, turn).Scale, pose);
+                    if (cost < best)
                     {
-                        var along = (corner.X * cos) + (corner.Z * sin);
-                        var outwards = (corner.Z * cos) - (corner.X * sin);
-                        (left, right) = (MathF.Min(left, along), MathF.Max(right, along));
-                        (near, far) = (MathF.Min(near, outwards), MathF.Max(far, outwards));
+                        (best, found) = (cost, pose);
                     }
-
-                    var (wide, deep) = ((right - left) / 2f, (far - near) / 2f);
-                    var depthFit = upright > LowPiece ? FitDepth : FitDepthLow;
-                    var scale = MathF.Min(1f, MathF.Min(depthFit / deep, FitWidth / wide));
-                    var cost = ((1f - scale) * 20f) + (0.05f * (MathF.Abs(tipZ) + MathF.Abs(tipX))) + (0.002f * turn);
-                    if (cost >= best)
-                    {
-                        continue;
-                    }
-
-                    best = cost;
-                    var middle = Vector3.Transform(
-                        new Vector3((left + right) / 2f, 0f, (near + far) / 2f), Matrix4x4.CreateRotationY(-turn * Step));
-                    shape = new WellShape(corners, centre, tipZ, tipX, -middle, turn * Step, upright, radius, deep, wide, scale);
                 }
             }
         }
 
-        return shape!;
+        return found;
+    }
+
+    /// <summary>How bad <paramref name="pose"/> is for a piece with these corners; <see cref="FindPose"/> takes the least.</summary>
+    public static float CostOf(IReadOnlyList<Vector3> corners, WellPose pose)
+    {
+        var (centre, _) = Body(corners);
+        var stood = new Vector3[corners.Count];
+        var upright = Stand(corners, centre, pose, stood);
+        return Cost(Fit(stood, upright, pose.Turn).Scale, pose);
+    }
+
+    private static float Cost(float scale, WellPose pose) =>
+        ((1f - scale) * 20f) + (0.05f * (MathF.Abs(pose.TipZ * PoseStep) + MathF.Abs(pose.TipX * PoseStep))) + (0.002f * pose.Turn);
+
+    // The middle of the piece's height, about which it is tipped, and how far it reaches from its upright axis.
+    private static (Vector3 Centre, float Radius) Body(IReadOnlyList<Vector3> corners)
+    {
+        var low = corners.Min(corner => corner.Y);
+        var high = corners.Max(corner => corner.Y);
+        var radius = corners.Max(corner => MathF.Sqrt((corner.X * corner.X) + (corner.Z * corner.Z)));
+        return (new Vector3(0f, (low + high) / 2f, 0f), radius);
+    }
+
+    // Tips the corners into <stood> as the pose says and returns how tall they stand then.
+    private static float Stand(IReadOnlyList<Vector3> corners, Vector3 centre, WellPose pose, Vector3[] stood)
+    {
+        var stand = Tipped(centre, pose.TipZ * PoseStep, pose.TipX * PoseStep);
+        for (var i = 0; i < corners.Count; i++)
+        {
+            stood[i] = Vector3.Transform(corners[i], stand);
+        }
+
+        return stood.Max(c => c.Y) - stood.Min(c => c.Y);
+    }
+
+    // The footprint of the stood corners, turned by <turn> steps, and how much the piece has to shrink to pass.
+    private static (float Left, float Right, float Near, float Far, float Wide, float Deep, float Scale) Fit(
+        Vector3[] stood, float upright, int turn)
+    {
+        var (sin, cos) = MathF.SinCos(turn * PoseStep);
+        var (left, right, near, far) = (float.MaxValue, float.MinValue, float.MaxValue, float.MinValue);
+        foreach (var corner in stood)
+        {
+            var along = (corner.X * cos) + (corner.Z * sin);
+            var outwards = (corner.Z * cos) - (corner.X * sin);
+            (left, right) = (MathF.Min(left, along), MathF.Max(right, along));
+            (near, far) = (MathF.Min(near, outwards), MathF.Max(far, outwards));
+        }
+
+        var (wide, deep) = ((right - left) / 2f, (far - near) / 2f);
+        var depthFit = upright > LowPiece ? FitDepth : FitDepthLow;
+        var scale = MathF.Min(1f, MathF.Min(depthFit / deep, FitWidth / wide));
+        return (left, right, near, far, wide, deep, scale);
     }
 
     /// <summary>
@@ -234,6 +281,9 @@ public static class WellRise
         return x * x * (3f - (2f * x));
     }
 }
+
+/// <summary>How a piece stands while it comes up: tipped about its z and x axes and turned, in steps of ten degrees.</summary>
+public readonly record struct WellPose(int TipZ, int TipX, int Turn);
 
 /// <summary>The measures of one piece on its way out of Sirius' Relief, see <see cref="WellRise.ShapeOf"/>.</summary>
 public sealed record WellShape(

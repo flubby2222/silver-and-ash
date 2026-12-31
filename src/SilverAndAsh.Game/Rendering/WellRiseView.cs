@@ -37,7 +37,7 @@ internal sealed class WellRiseView
         { 15, 7, 13, 5 },
     };
 
-    private readonly Dictionary<LootModel, WellShape> _shapes = [];
+    private readonly WellWater _water = new();
     private TexturedModel? _grouped;
     private int[] _groups = [];
     private Vector3[] _bent = [];
@@ -65,7 +65,7 @@ internal sealed class WellRiseView
 
         // The water goes still when the spouts break off: its pictures stop. The patches of water with the coins are part
         // of the falls, so the falls stop and are lit with the water - else they would stand out as squares.
-        var frame = WellOfSiriusLook.Frame(broken ? seconds - ((t - breakTick) * SimulationClock.SecondsPerTick) : seconds);
+        var frame = WellOfSiriusLook.Frame(_water.Seconds(well, broken, seconds, (t - breakTick) * SimulationClock.SecondsPerTick));
 
         // The dry model's stone lacks the two coins on the rim: it takes over while the spouts break off, not at the still end.
         var place = Matrix4x4.CreateTranslation(middle);
@@ -118,7 +118,7 @@ internal sealed class WellRiseView
             return;
         }
 
-        var shape = ShapeOf(model);
+        var shape = models.WellShapeOf(drop.Piece);
         var (place, under) = WellRise.PiecePlace(shape, tier, t, well.Position, shot.Angle, LootShimmer.BobOf(seconds, drop.Id));
         var colour = TierColours.Of(tier, (float)seconds);
 
@@ -150,30 +150,6 @@ internal sealed class WellRiseView
         }
 
         shader.SetGlow(0f);
-    }
-
-    // The corners of the lying model, for WellRise.ShapeOf: worked out once per model.
-    private WellShape ShapeOf(LootModel model)
-    {
-        if (_shapes.TryGetValue(model, out var known))
-        {
-            return known;
-        }
-
-        var count = model.Model.Rig.Count;
-        var turns = Enumerable.Repeat(Matrix4x4.Identity, count).ToArray();
-        var frames = new Matrix4x4[count];
-        var corners = new List<Vector3>();
-        foreach (var lie in model.Frames)
-        {
-            model.Model.Rig.Pose(turns, lie, frames);
-            foreach (var part in model.Shown)
-            {
-                corners.AddRange(model.Model.Geometry(part).Positions.Select(corner => Vector3.Transform(corner, frames[part])));
-            }
-        }
-
-        return _shapes[model] = WellRise.ShapeOf(corners);
     }
 
     // The falls: the spouts' jets break off and drop, the spring's veil runs down, the coins sink with the basin.
