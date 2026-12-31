@@ -139,7 +139,7 @@ Abweichung: Die dunklen Bänder der Kistenplatzhalter im Code (56, 44, 36; 52, 5
 **Figuren und Gegenstände** müssen sich vom Stein abheben:
 
 - Untote: **kränklich, kalt, etwas heller als die Wand** (Haut um 124, 132, 112).
-- **Rot ist reserviert** für Blut, Treffer, Gefahr (Blitz bei kritischem Treffer 230, 40, 50; der normale Treffer-Blitz ist fast weiß) und die höchste Stufe *Vampiric* (blutrot, pulsierend). Dazu kommt der Rand des Blitzes, der kurz vor einem Angriff in jedem Auge eines Gegners aufscheint (Blutrot 225, 58, 48 um einen Kern aus Messing/Gold 238, 228, 160; hart, ohne Schein). Kein Rot als bloße Zierde.
+- **Rot ist reserviert** für Blut, Treffer, Gefahr (Blitz bei kritischem Treffer 230, 40, 50; der normale Treffer-Blitz ist fast weiß) und die höchste Stufe *Vampiric* (blutrot, pulsierend). Dazu kommt der Blitz, der kurz vor einem Angriff in jedem Auge eines Gegners aufscheint (ganz rot: Rand Blutrot 175, 25, 35, Kern Blutrot 225, 58, 48; hart, ohne Schein; #1798). Kein Rot als bloße Zierde.
 - **Warmes Licht** (Gelb, Orange) gehört der Laterne und allem, was der Spieler haben will.
 - **Licht hat immer eine sichtbare Quelle** (der Mensch am 24.12.2026, Issue [#1409](https://github.com/flubby2222/silver-and-ash/issues/1409): „Licht sollte immer auch eine Quelle haben.“). *Auslegung der Leitung:* Jede feste Lichtquelle gehört zu einem sichtbaren Stück (Fackel, Kerze, Kohlebecken, Kamin), und das Licht sitzt an dessen Flamme. Kein Licht ohne Modell, auch nicht am Kistenplatz. Geht die Flamme aus oder zerbricht das Stück, geht das Licht aus. Ausnahme ist die Laterne des Jägers: Er trägt sie, sie ist in der Ich-Sicht nicht zu sehen.
 - **Silber** – hell, kühl, fast weiß – gehört dem Jäger und seinen Waffen.
