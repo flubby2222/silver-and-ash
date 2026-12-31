@@ -11,8 +11,11 @@ public enum TeleporterSite
     /// <summary>In the room in front of the boss door, just before the boss fight - the antechamber (issue #565).</summary>
     BossGate,
 
-    /// <summary>Midway: in the room farthest, by walking, from the other two (issue #979).</summary>
+    /// <summary>Midway: in the combat room halfway between the other two (issues #979 and #1809).</summary>
     Midway,
+
+    /// <summary>In a large group of rooms far from the other three; only some levels have one (issue #1825).</summary>
+    Far,
 }
 
 /// <summary>
@@ -28,7 +31,7 @@ public sealed record TeleporterPlan(int X, int Z, int Room, TeleporterSite Site)
     /// Where its show side looks on the ground plane (X = east, Y = south, i.e. level Z), as a unit vector - or zero for
     /// "not turned" (the show side looks along +Z, as in the model file). Turned are the start teleporter (issue #979,
     /// diagonally out of its corner), the boss-gate teleporter in the antechamber (issue #565, from its corner towards the
-    /// middle of the room) and the midway teleporter (issue #1575, towards the entrance of its room).
+    /// middle of the room) and the midway and far teleporters (issues #1575 and #1825, towards the entrance of their room).
     /// </summary>
     public Vector2 Facing { get; init; }
 
