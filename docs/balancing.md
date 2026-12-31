@@ -2303,7 +2303,7 @@ Fest zur Bewegung gehören Ansage (42 Ticks) und Flug bis zum Treffer (24 Ticks)
 
 Wer während der Ansage so weiterläuft, wird fast immer angesprungen. Was noch abbricht: Der Spieler läuft in ihn hinein, oder in einem engen Raum fehlt nach einem Richtungswechsel selbst für den kürzesten Flug der Platz. Dafür sagt der Ghul seltener an, denn er prüft vorher strenger.
 
-**Bot, alle Räume nur mit starken Ghulen** (`fight --room all --depth 1 --seeds 1..20`, je 100 Kämpfe; „ohne“ = `ghoulLeap.chance` 0; „vorher“ = Commit 4669f4ba8). Die letzten beiden Spalten: angesagt / abgesprungen / getroffen.
+**Bot, alle Räume nur mit starken Ghulen** (`fight --room all --depth 1 --seeds 1..20`, je 100 Kämpfe; „ohne“ = `ghoulLeap.chance` 0; „vorher“ = Commit 4669f4ba8). Die letzten beiden Spalten: angesagt / abgesprungen / getroffen. Seit #1812 braucht die Werte-Datei zum Nachstellen auch `difficulty.maxElitesPerRoom` hoch (etwa 1000), sonst sind je Raum höchstens zwei Ghule stark.
 
 | Weg | Reaktion | geschafft ohne → mit | Kampfdauer s ohne → mit | Schaden ohne → mit | Sprünge vorher | Sprünge jetzt |
 |---|---|---|---|---|---|---|

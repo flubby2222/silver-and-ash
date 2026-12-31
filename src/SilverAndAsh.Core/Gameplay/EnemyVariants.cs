@@ -6,7 +6,8 @@ namespace SilverAndAsh.Core.Gameplay;
 /// The rules for the stronger variants of the enemy kinds (issue #336): how likely one is on a level, and what a
 /// variant's figures are. The values come from <see cref="VariantBalance"/> (balance.json, section "variants"); this
 /// class holds no state. A new kind with a variant needs one more property in <see cref="VariantsBalance"/> and one
-/// <see cref="Roll"/> in the world - no new rule.
+/// <see cref="Roll"/> in the world. To fall under the limit of a room as well it has to join <c>RollGhouls</c> and
+/// <c>GhoulsByRoom</c>, which know ghouls only.
 /// <para>
 /// A room holds at most <see cref="DifficultyBalance.MaxElitesPerRoom"/> elite enemies (issue #1812). The set ones - the
 /// crossbow skeletons and the crypt warden, placed with the level - count first and stay. A ghoul is only rolled, so

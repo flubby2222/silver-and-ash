@@ -7,7 +7,8 @@
 //
 // Run it from the repository folder; several balancing files stand side by side (e.g. one with another
 // difficulty.maxElitesPerRoom). Levels are those of the seeds 1 to --seeds. Health is that of every enemy of the level
-// (Gorm too), experience what killing each of them once gives, without the multi-kill bonus and boons.
+// (Gorm too), experience what killing each of them once gives, without the multi-kill bonus and boons. The levels with
+// too many elites are counted against the lowest difficulty.maxElitesPerRoom of the files, the same in every column.
 #:project ../src/SilverAndAsh.Core/SilverAndAsh.Core.csproj
 #:property PublishAot=false
 
@@ -21,6 +22,7 @@ var files = (Option("--balance") ?? Path.Combine("assets", "balance.json")).Spli
 var seeds = int.Parse(Option("--seeds") ?? "1000", CultureInfo.InvariantCulture);
 var levelZero = new LevelZero(RoomTemplateParser.LoadAll(Path.Combine("assets", "rooms")));
 
+var limit = files.Min(file => BalanceFile.Load(file).Balance.Difficulty.MaxElitesPerRoom);
 var columns = files.Select(Measure).ToList();
 Console.WriteLine($"Levels of the seeds 1..{seeds}");
 Console.WriteLine();
@@ -61,7 +63,7 @@ List<(string Name, string Value)> Measure(string file)
             var count = elites.Count(room.Cells.Contains);
             perRoom[count] = perRoom.GetValueOrDefault(count) + 1;
             mostInRoom = Math.Max(mostInRoom, count);
-            overHere |= count > 2;
+            overHere |= count > limit;
         }
 
         levelsOver += overHere ? 1 : 0;
@@ -86,7 +88,7 @@ List<(string Name, string Value)> Measure(string file)
     }
 
     result.Add(("Most elites in one room", mostInRoom.ToString(CultureInfo.InvariantCulture)));
-    result.Add(("Levels with a room over 2 elites", $"{levelsOver} of {seeds}"));
+    result.Add(($"Levels with a room over {limit} elites", $"{levelsOver} of {seeds}"));
     result.Add(("Combat rooms per level (avg)", Spread(rooms)));
     result.Add(("Ghouls per level", Spread(ghouls)));
     result.Add(("Stronger ghouls per level", Spread(strong)));

@@ -181,6 +181,28 @@ public class EliteLimitTests
         Assert.Equal([false, true, true], Strong([0.95, 0.5, 0.6], 2));
     }
 
+    [Fact]
+    public void A_ghoul_too_near_the_start_to_be_the_variant_takes_its_draw_all_the_same()
+    {
+        // The chance is 0 in the first room: the ghoul behind it must not get its draw (one draw per ghoul).
+        var level = LevelParser.Parse("P..").WithEnemies([(1, 0), (2, 0)], []);
+        PlacedRoom[] rooms =
+        [
+            new(0, RoomKind.Combat, "near", 0, 0, 2, 1, 0, [(0, 0), (1, 0)], [], []),
+            new(1, RoomKind.Combat, "far", 2, 0, 1, 1, 9, [(2, 0)], [], []),
+        ];
+        var fromTheSecondRoomOn = EveryGhoul with
+        {
+            Variants = EveryGhoul.Variants with { Ghoul = EveryGhoul.Variants.Ghoul with { MinDistance = 1 } },
+        };
+        var random = new Draws(0.1, 0.99);
+
+        var strong = EnemyVariants.RollGhouls(level, rooms, fromTheSecondRoomOn, random);
+
+        Assert.Equal([false, false], strong);
+        Assert.Equal(2, random.Taken);
+    }
+
     [Theory]
     [InlineData(2, 1, 0, 1)]
     [InlineData(2, 0, 1, 1)]
