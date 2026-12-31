@@ -42,6 +42,7 @@ public class CryptWardenWoundCaseTests
         var guarded = events.OfType<HitGuarded>().First();
         Assert.Equal(WeaponKind.ThrowingKnives, guarded.Weapon);
         Assert.Equal(warden.Body.Radius, Vector3.Dot(guarded.Point - warden.Position, way), 0.03f);
+        Assert.Equal(guarded.Point, guarded.Place);
     }
 
     [Fact]

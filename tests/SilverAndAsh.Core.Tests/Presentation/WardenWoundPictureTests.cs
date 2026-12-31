@@ -22,7 +22,7 @@ public class WardenWoundPictureTests(ITestOutputHelper output)
     private static readonly IReadOnlyDictionary<string, Vector3[]> Figure = GlbVertices.TrianglesOfParts(File.ReadAllBytes(CryptWardenLookTests.Model(CryptWardenLook.FileName)));
 
     /// <summary>What he does, and the ticks of it to look at.</summary>
-    public static TheoryData<string> Films => ["guard", "blow", "ring", "call", "call broken off", "shot", "rifle", "blade", "heavy axe", "whip", "knives", "shot from behind", "axe from behind", "enemy flown into him"];
+    public static TheoryData<string> Films => ["guard", "blow", "ring", "call", "call broken off", "shot", "rifle", "blade", "heavy axe", "whip", "knives", "shot from behind", "axe from behind", "shot while he draws back", "enemy flown into him"];
 
     [Fact]
     public void The_joints_the_rules_know_are_those_of_the_model()
@@ -239,7 +239,7 @@ public class WardenWoundPictureTests(ITestOutputHelper output)
     // Every film in a real world; the play is handed out after every tick of the part that matters.
     private static IEnumerable<WardenRecoilPlay> Play(string film)
     {
-        var play = new WardenRecoilPlay(blows: film is "blow" or "ring" || film.EndsWith("behind", StringComparison.Ordinal), calls: film.StartsWith("call", StringComparison.Ordinal));
+        var play = new WardenRecoilPlay(blows: film is "blow" or "ring" or "shot while he draws back" || film.EndsWith("behind", StringComparison.Ordinal), calls: film.StartsWith("call", StringComparison.Ordinal));
         var ticks = 60;
         switch (film)
         {
@@ -266,6 +266,11 @@ public class WardenWoundPictureTests(ITestOutputHelper output)
                 play.World.ApplyStatus(play.Warden, StatusKind.Stun, play.World.Player);
                 break;
             case "shot":
+                play.Attack();
+                break;
+            case "shot while he draws back":
+                // He takes no pose then: only the jerk shows.
+                play.Until(CryptWardenState.WindingUp);
                 play.Attack();
                 break;
             case "rifle":
