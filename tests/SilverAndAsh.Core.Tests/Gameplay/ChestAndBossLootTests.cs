@@ -915,7 +915,8 @@ public class ChestAndBossLootTests
         var royal = Balance.Default with
         {
             Drops = Balance.Default.Drops with { GhoulChance = 0.5f },
-            Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 0.5f },
+            // The pocket has no lock: without the cap of issue #1811 out of the way, only one key would be compared.
+            Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 0.5f, MaxAboveLocks = 100 },
             Gorm = Balance.Default.Gorm with { EquipmentVampiricChance = 0f },
         };
         var vampiric = royal with { Gorm = royal.Gorm with { EquipmentVampiricChance = 1f } };
@@ -1039,7 +1040,8 @@ public class ChestAndBossLootTests
         var withoutEquipment = Balance.Default with
         {
             Drops = Balance.Default.Drops with { GhoulChance = 0.5f },
-            Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 0.5f },
+            // No lock on this map either: the cap of issue #1811 is put out of the way, so every key is compared.
+            Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 0.5f, MaxAboveLocks = 100 },
             Chests = EquipmentChance(Balance.Default.Chests, ItemTier.Epic, 0f),
         };
         var withEquipment = withoutEquipment with

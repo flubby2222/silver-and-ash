@@ -847,6 +847,12 @@ public sealed record SilverBalance
 /// <summary>Keys open locked doors; each fits every lock and is used up. Chances: 0 = never, 1 = always.</summary>
 public sealed record KeysBalance
 {
+    /// <summary>
+    /// A level gives at most as many keys as it has locks plus this many (issue #1811; provisional): beyond that a key
+    /// rolled by chance does not drop. The sure keys of the loot plan always come. 0 = no more keys than locks.
+    /// </summary>
+    public int MaxAboveLocks { get; init; } = 1;
+
     /// <summary>Chance that a cleared combat (or boss) room leaves a key in its middle (issue #1304: 5 %; provisional).</summary>
     public float RoomChance { get; init; } = 0.05f;
 

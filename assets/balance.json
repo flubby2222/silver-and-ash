@@ -412,7 +412,8 @@
     "roomChance": 0.05,                 // a cleared combat room leaves a key in its middle in 5 % of cases (provisional, #1304)
     "enemyChance": 0,                   // an ordinary enemy (plain ghoul, bat) drops none (#1304); the elite ghoul has variants.ghoul.keyChance
     "cryptWardenChance": 0.6,           // a killed crypt warden drops one in 60 % of cases (provisional, #1304)
-    "crossbowSkeletonChance": 0.2       // a killed crossbow skeleton in 20 %, as the elite ghoul (provisional, #334)
+    "crossbowSkeletonChance": 0.2,      // a killed crossbow skeleton in 20 %, as the elite ghoul (provisional, #334)
+    "maxAboveLocks": 1                  // a level gives at most its locks plus this many keys; further chance keys do not drop (provisional, #1811)
   },
 
   // Stronger variants (issue #336): at most one per kind, same behaviour. PROVISIONAL starting values, still to be balanced.
