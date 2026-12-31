@@ -437,9 +437,10 @@ public class GhoulVariantTests
     [Fact]
     public void The_key_chance_of_a_variant_does_not_make_a_cleared_room_leave_a_second_key()
     {
+        // Two keys on a map without a lock, so the cap of a level (issue #1811, KeyCapTests) is put out of the way.
         var both = WithoutSilver(AllVariants) with
         {
-            Keys = new KeysBalance { RoomChance = 1f, EnemyChance = 0f },
+            Keys = new KeysBalance { RoomChance = 1f, EnemyChance = 0f, MaxAboveLocks = 100 },
             Variants = new VariantsBalance { Ghoul = AllVariants.Variants.Ghoul with { KeyChance = 1f } },
         };
 
@@ -512,7 +513,8 @@ public class GhoulVariantTests
         // The numbers were taken from the game before issue #336 (no variant roll existed): the variant roll must not use
         // up a number of the generators for silver and keys, with or without variants in the level. The key chances are
         // pinned to the values of that time (issue #205 lowered the standard enemy chance): the numbers below depend on them.
-        var balance = Balance.Default with { Keys = new KeysBalance { RoomChance = 0.1f, EnemyChance = 0.025f } };
+        // There was no cap on the keys of a level then either (issue #1811), so it is put out of the way.
+        var balance = Balance.Default with { Keys = new KeysBalance { RoomChance = 0.1f, EnemyChance = 0.025f, MaxAboveLocks = 100 } };
         var (silver, keys, things) = (0, 0, 0);
         for (var seed = 1; seed <= 20; seed++)
         {

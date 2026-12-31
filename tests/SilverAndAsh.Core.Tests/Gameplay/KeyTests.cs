@@ -15,14 +15,17 @@ public class KeyTests
     /// <summary>A corridor along +Z: the player in row 0, a ghoul 4 m ahead, room to walk on.</summary>
     private static readonly Level GhoulAhead = LevelParser.Parse("P\n.\nG\n.\n.");
 
-    /// <summary>Keys from every kill and every cleared room, no silver (so the loot is only keys).</summary>
+    /// <summary>
+    /// Keys from every kill and every cleared room, no silver (so the loot is only keys). The cap of a level (issue
+    /// #1811, <see cref="KeyCapTests"/>) is put out of the way: these maps have no lock, so it would allow one key.
+    /// </summary>
     private static readonly Balance AlwaysKeys = Balance.Default with
     {
-        Keys = new KeysBalance { RoomChance = 1f, EnemyChance = 1f },
+        Keys = new KeysBalance { RoomChance = 1f, EnemyChance = 1f, MaxAboveLocks = 100 },
         Silver = Balance.Default.Silver with { GhoulChance = 0f, BatChance = 0f },
     };
 
-    private static Balance KeyChances(float room, float enemy) => AlwaysKeys with { Keys = new KeysBalance { RoomChance = room, EnemyChance = enemy } };
+    private static Balance KeyChances(float room, float enemy) => AlwaysKeys with { Keys = AlwaysKeys.Keys with { RoomChance = room, EnemyChance = enemy } };
 
     // ---- Keys from enemies ------------------------------------------------------------------------------------------
 
