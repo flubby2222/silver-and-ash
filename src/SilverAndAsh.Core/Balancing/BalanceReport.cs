@@ -68,10 +68,9 @@ public static class BalanceReport
         var gorms = level.Level.BossPositions.Count;
         // Issue #336: a ghoul is a stronger variant by the distance of its room from the start (expected values).
         var variant = balance.Variants.Ghoul;
-        var ghoulChances = level.Level.GhoulPositions
-            .Select(position => (double)EnemyVariants.ChanceAt(variant, EnemyVariants.DistanceOf(Level.ToGrid(position.X, position.Z), rooms)))
-            .ToList();
-        var variantGhouls = ghoulChances.Sum();
+        // Issue #1812: at most as many as the limit of their room allows, so the expectation of each room is capped.
+        var strongRooms = StrongRooms(level, balance);
+        var variantGhouls = strongRooms.Sum(room => Mean(room.Strong));
         var ghoulHealth = (ghouls * (double)balance.Ghoul.MaxHealth) + (variantGhouls * (EnemyVariants.Scaled(balance.Ghoul.MaxHealth, variant.HealthFactor) - balance.Ghoul.MaxHealth));
         var enemyHealth = ghoulHealth + (bats * balance.Bat.MaxHealth) + (wardens * balance.CryptWarden.MaxHealth) + (skeletons * balance.CrossbowSkeleton.MaxHealth) + (gorms * balance.Gorm.MaxHealth);
 
@@ -197,41 +196,82 @@ public static class BalanceReport
         var sureRooms = LootPlan.GuaranteedKeys(level.Seed, chests, level.Rooms, level.Doors, guarantee);
         var sure = sureRooms.Values.Sum();
         var cap = LootPlan.Locks(chests, level.Doors) + balance.Keys.MaxAboveLocks;
+        var most = Math.Max(0, cap - sure);
 
-        // One chance for every source of a chance key; a room with a sure key has none of its own.
-        var chances = level.Rooms
+        // One source for every chance of a key - a room with a sure key has none of its own -, the ghouls of a room
+        // together, because the limit of the room (issue #1812) ties them to each other.
+        var sources = level.Rooms
             .Where(room => room.Kind is RoomKind.Combat or RoomKind.Boss && !sureRooms.ContainsKey(room.Index))
-            .Select(_ => (double)balance.Keys.RoomChance)
-            .Concat(level.Level.GhoulPositions
-                .Select(position => (double)EnemyVariants.ChanceAt(variant, EnemyVariants.DistanceOf(Level.ToGrid(position.X, position.Z), level.Rooms)))
-                .Select(strong => (strong * variant.KeyChance) + ((1 - strong) * balance.Keys.EnemyChance)))
-            .Concat(Enumerable.Repeat((double)balance.Keys.EnemyChance, level.Level.BatPositions.Count))
-            .Concat(Enumerable.Repeat((double)balance.Keys.CryptWardenChance, level.Level.WardenPositions.Count))
-            .Concat(Enumerable.Repeat((double)balance.Keys.CrossbowSkeletonChance, level.Level.SkeletonPositions.Count));
+            .Select(_ => Once(balance.Keys.RoomChance))
+            .Concat(StrongRooms(level, balance).Select(room => GhoulKeys(room, variant.KeyChance, balance.Keys.EnemyChance, most)))
+            .Concat(Enumerable.Repeat(Once(balance.Keys.EnemyChance), level.Level.BatPositions.Count))
+            .Concat(Enumerable.Repeat(Once(balance.Keys.CryptWardenChance), level.Level.WardenPositions.Count))
+            .Concat(Enumerable.Repeat(Once(balance.Keys.CrossbowSkeletonChance), level.Level.SkeletonPositions.Count));
 
         yield return new(Keys, "Sure keys", sure);
         yield return new(Keys, "Most keys (cap)", cap);
-        yield return new(Keys, "Keys with sure ones and cap (expected)", sure + ExpectedUpTo(chances, Math.Max(0, cap - sure)));
+        yield return new(Keys, "Keys with sure ones and cap (expected)", sure + Mean(Counts(sources, most)));
     }
 
-    // The expected number of hits of independent chances, counting at most `most` of them.
-    private static double ExpectedUpTo(IEnumerable<double> chances, int most)
+    // The ghouls of each room: how many there are, and the chances of 0, 1, 2 ... of them being the stronger variant. The
+    // limit of the room is the world's (EnemyVariants.GhoulsByRoom): what is above it is ordinary. Every ghoul of a level
+    // the generator built stands in a room.
+    private static IReadOnlyList<(int Ghouls, double[] Strong)> StrongRooms(GeneratedLevel level, Balance balance)
     {
-        // hits[n]: the chance of n hits so far; the last entry gathers "most or more".
-        var hits = new double[most + 1];
-        hits[0] = 1;
-        foreach (var chance in chances)
+        var positions = level.Level.GhoulPositions;
+        var chances = positions
+            .Select(position => (double)EnemyVariants.ChanceAt(balance.Variants.Ghoul, EnemyVariants.DistanceOf(Level.ToGrid(position.X, position.Z), level.Rooms)))
+            .ToList();
+        return EnemyVariants.GhoulsByRoom(level.Level, level.Rooms, balance.Difficulty.MaxElitesPerRoom)
+            .Select(room => (room.Ghouls.Count, Counts(room.Ghouls.Select(ghoul => Once(chances[ghoul])), room.MayBeStrong)))
+            .ToList();
+    }
+
+    // The keys the ghouls of one room give: a strong one with its chance, every other one with the chance of any enemy.
+    private static double[] GhoulKeys((int Ghouls, double[] Strong) room, double strongChance, double plainChance, int most)
+    {
+        var keys = new double[most + 1];
+        for (var strong = 0; strong < room.Strong.Length; strong++)
         {
-            for (var n = most - 1; n >= 0; n--)
+            var given = Counts(
+                Enumerable.Repeat(Once(strongChance), strong).Concat(Enumerable.Repeat(Once(plainChance), room.Ghouls - strong)), most);
+            for (var n = 0; n <= most; n++)
             {
-                var moved = hits[n] * chance;
-                hits[n + 1] += moved;
-                hits[n] -= moved;
+                keys[n] += room.Strong[strong] * given[n];
             }
         }
 
-        return hits.Select((probability, n) => probability * n).Sum();
+        return keys;
     }
+
+    // One chance: 0 hits or 1.
+    private static double[] Once(double chance) => [1 - chance, chance];
+
+    // The chances of 0, 1, 2 ... hits of independent sources, each given by the chances of its own hits; the last entry
+    // gathers "most or more".
+    private static double[] Counts(IEnumerable<double[]> sources, int most)
+    {
+        var total = new double[most + 1];
+        total[0] = 1;
+        foreach (var source in sources)
+        {
+            var next = new double[most + 1];
+            for (var n = 0; n <= most; n++)
+            {
+                for (var more = 0; more < source.Length; more++)
+                {
+                    next[Math.Min(most, n + more)] += total[n] * source[more];
+                }
+            }
+
+            total = next;
+        }
+
+        return total;
+    }
+
+    // The expected number of hits, from the chances of 0, 1, 2 ...
+    private static double Mean(double[] counts) => counts.Select((probability, n) => probability * n).Sum();
 
     /// <summary>Average, smallest and largest value of every figure over all <paramref name="levels"/>, in the order they were measured.</summary>
     public static IReadOnlyList<FigureSummary> Summarize(IEnumerable<IReadOnlyList<Figure>> levels)

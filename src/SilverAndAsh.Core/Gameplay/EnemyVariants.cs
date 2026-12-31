@@ -7,6 +7,13 @@ namespace SilverAndAsh.Core.Gameplay;
 /// variant's figures are. The values come from <see cref="VariantBalance"/> (balance.json, section "variants"); this
 /// class holds no state. A new kind with a variant needs one more property in <see cref="VariantsBalance"/> and one
 /// <see cref="Roll"/> in the world - no new rule.
+/// <para>
+/// A room holds at most <see cref="DifficultyBalance.MaxElitesPerRoom"/> elite enemies (issue #1812). The set ones - the
+/// crossbow skeletons and the crypt warden, placed with the level - count first and stay. A ghoul is only rolled, so
+/// only ghouls step back: of those rolled as the variant in one room, the ones with the lowest draws stay strong, the
+/// others are ordinary ghouls. The draw alone decides, so neither the place nor the order of the ghouls counts. The
+/// ghouls a warden calls are never the variant. Outside of a room (hand-made levels) there is no limit.
+/// </para>
 /// </summary>
 public static class EnemyVariants
 {
@@ -30,11 +37,63 @@ public static class EnemyVariants
     /// <summary>
     /// Decides for one enemy whether it is the variant: draws exactly one number from <paramref name="random"/> (also
     /// where the chance is 0, so the draws never depend on the distance) and compares it with <see cref="ChanceAt"/>.
+    /// <paramref name="draw"/> is that number, for the limit of a room.
     /// </summary>
-    public static bool Roll(VariantBalance variant, int distance, Random random)
+    public static bool Roll(VariantBalance variant, int distance, Random random, out double draw)
     {
         ArgumentNullException.ThrowIfNull(random);
-        return random.NextDouble() < ChanceAt(variant, distance);
+        draw = random.NextDouble();
+        return draw < ChanceAt(variant, distance);
+    }
+
+    /// <summary>
+    /// Which ghouls of <paramref name="level"/> are the variant, in the order of <see cref="Level.GhoulPositions"/>: one
+    /// <see cref="Roll"/> each from <paramref name="random"/>, then the limit of every room (<see cref="GhoulsByRoom"/>).
+    /// </summary>
+    internal static bool[] RollGhouls(Level level, IReadOnlyList<PlacedRoom> rooms, Balance balance, Random random)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        ArgumentNullException.ThrowIfNull(balance);
+        var positions = level.GhoulPositions;
+        var draws = new double[positions.Count];
+        var strong = new bool[positions.Count];
+        for (var index = 0; index < positions.Count; index++)
+        {
+            var distance = DistanceOf(Level.ToGrid(positions[index].X, positions[index].Z), rooms);
+            strong[index] = Roll(balance.Variants.Ghoul, distance, random, out draws[index]);
+        }
+
+        foreach (var room in GhoulsByRoom(level, rooms, balance.Difficulty.MaxElitesPerRoom))
+        {
+            foreach (var index in room.Ghouls.Where(ghoul => strong[ghoul]).OrderBy(ghoul => draws[ghoul]).Skip(room.MayBeStrong))
+            {
+                strong[index] = false;
+            }
+        }
+
+        return strong;
+    }
+
+    /// <summary>
+    /// The ghouls of every room that has some, and how many of them may be the variant: what
+    /// <paramref name="maxElites"/> leaves beside the set elites of the room (<see cref="RoomGhouls"/>). The world and the
+    /// balance report take the limit from here. Ghouls outside of every room are not listed: they have no limit.
+    /// </summary>
+    internal static IReadOnlyList<RoomGhouls> GhoulsByRoom(Level level, IReadOnlyList<PlacedRoom> rooms, int maxElites)
+    {
+        ArgumentNullException.ThrowIfNull(level);
+        ArgumentNullException.ThrowIfNull(rooms);
+        var ghouls = level.GhoulPositions.Select(position => Level.ToGrid(position.X, position.Z)).ToList();
+        var setElites = level.SkeletonPositions.Concat(level.WardenPositions).Select(position => Level.ToGrid(position.X, position.Z)).ToList();
+        return rooms
+            .Select(room =>
+            {
+                var here = Enumerable.Range(0, ghouls.Count).Where(index => room.FloorCells.Contains(ghouls[index])).ToList();
+                var left = maxElites - setElites.Count(room.FloorCells.Contains);
+                return new RoomGhouls(here, Math.Clamp(left, 0, here.Count));
+            })
+            .Where(room => room.Ghouls.Count > 0)
+            .ToList();
     }
 
     /// <summary>
@@ -51,3 +110,6 @@ public static class EnemyVariants
     public static int Scaled(int points, float factor) =>
         Math.Max(1, (int)MathF.Round(points * factor, MidpointRounding.AwayFromZero));
 }
+
+/// <summary>The ghouls of one room, by their place in <see cref="Level.GhoulPositions"/>, and how many may be the variant.</summary>
+internal sealed record RoomGhouls(IReadOnlyList<int> Ghouls, int MayBeStrong);

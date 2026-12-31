@@ -2354,3 +2354,47 @@ Alle übrigen Zeilen des Loot-Reports sind zeilengleich: Waffen, Gegenstände, S
 - Ein Schloss in einem Geheimraum hat keinen gesicherten Schlüssel. 11 von 1000 Ebenen haben deshalb einen Schlüssel zu wenig, vorher wie nachher.
 
 Stellschraube: Sind es noch zu viele, `maxAboveLocks` auf 0; sind es zu wenige, auf 2.
+
+## Obergrenze für Elite-Gegner je Raum (#1812, vorläufig)
+
+Urteil vom Menschen: „Elite cap – hatte 5 in einem raum“. In einem Raum stehen jetzt höchstens `difficulty.maxElitesPerRoom` (2) Elite-Gegner: starke Ghule, Armbrust-Skelette und Gruftwächter zusammen. Skelette und Wächter sind vom Level gesetzt; was darüber liegt, wird ein gewöhnlicher Ghul. Gewürfelt wird wie bisher einmal je Ghul (`variants.ghoul`), Chancen und Level-Erzeugung sind unverändert. Die Regel: [Wiki, Gegner](wiki/gegner.md).
+
+**Welten der Seeds 1 bis 1000**, gezählt je Kampfraum (`dotnet run tools/elite-count.cs -- --balance <vorher.json>,assets/balance.json --seeds 1000`; „vorher“ = derselbe Stand mit `maxElitesPerRoom` 1000, per `BotRun prints` und Balance-Report deckungsgleich mit `main`):
+
+| Elite-Gegner im Raum (von 12995 Kampfräumen) | vorher | nachher |
+|---|---|---|
+| 0 | 5362 (41,26 %) | 5362 (41,26 %) |
+| 1 | 3487 (26,83 %) | 3487 (26,83 %) |
+| 2 | 2633 (20,26 %) | 4146 (31,90 %) |
+| 3 | 1101 (8,47 %) | 0 |
+| 4 | 329 (2,53 %) | 0 |
+| 5 | 72 (0,55 %) | 0 |
+| 6 | 10 (0,08 %) | 0 |
+| 7 | 1 (0,01 %) | 0 |
+| meiste in einem Raum | 7 | 2 |
+| Ebenen mit einem Raum über 2 | 782 von 1000 | 0 von 1000 |
+
+| Je Ebene: Mittel (kleinste–größte) | vorher | nachher |
+|---|---|---|
+| starke Ghule | 6,82 (0–20) | 4,80 (0–14) |
+| Gegnerleben mit Gorm | 20439 (18100–23610) | 20136 (17800–22650) |
+| Erfahrung | 2584 (2080–3110) | gleich |
+| Ghule / Skelette / Wächter | 61,29 / 5,64 / 1,35 | gleich |
+
+Die Erfahrung bleibt gleich, weil ein starker Ghul nicht mehr gibt als ein gewöhnlicher.
+
+**Schlüssel** (Loot-Report, 1000 Ebenen, alle Gegner besiegt, alle Arenen geräumt):
+
+| Kennzahl je Ebene | vorher | nachher |
+|---|---|---|
+| Schlüssel: kleinste / Median / größte / Mittel | 1 / 3 / 6 / 3,41 | 0 / 3 / 6 / 3,38 |
+| davon von Gegnern (Median, Mittel) | 2, 1,50 | 1, 1,46 |
+| davon aus geräumten Räumen (Mittel) | 1,91 | 1,93 |
+| Ebenen mit weniger Schlüsseln als Schlössern | 11 von 1000 | 15 von 1000 |
+| Ebenen mit weniger Schlüsseln als Schlössern der Schatzkammern | 0 | 0 |
+
+Die Grenze je Ebene (#1811) fängt fast alles auf: Aus den Chancen allein fällt die Erwartung von 3,99 auf 3,58, mit Grenze und gesicherten Schlüsseln nur von 3,41 auf 3,39 (Balance-Report). Waffen, Gegenstände, Stufen, Silber, Phiolen und Munition sind im Loot-Report zeilengleich. Ein zurückgestufter Ghul würfelt weiter um seinen Schlüssel, deshalb verschiebt sich kein anderer Wurf.
+
+**Balance-Report** (1000 Ebenen, nachher gegen vorher): „Ghoul variants (expected)“ 4,73 statt 6,77, „Enemy health (with Gorm)“ 20127 statt 20434, „Keys with sure ones and cap (expected)“ 3,39 statt 3,41, Kampfzeit mit der Klinge 3,35 statt 3,41 Minuten. Der Report rechnet die Grenze je Raum über die Verteilung der gewürfelten Ghule.
+
+Stellschraube: Sind zwei noch zu viele, `maxElitesPerRoom` auf 1; sind Räume zu zahm, auf 3. Unter die Zahl der gesetzten Elite-Gegner kann die Grenze nicht drücken (0 heißt: kein starker Ghul).

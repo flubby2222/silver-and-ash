@@ -41,7 +41,12 @@ public class BalanceReportTests
     [Fact]
     public void Crypt_wardens_count_with_their_health_experience_and_loot()
     {
-        var balance = Balance.Default;
+        // No limit of elites per room (#1812): a warden takes the place of a stronger ghoul, and what is asked here is
+        // what the warden adds by itself. The limit has tests of its own (EliteLimitTests).
+        var balance = Balance.Default with
+        {
+            Difficulty = Balance.Default.Difficulty with { MaxElitesPerRoom = 1000 },
+        };
         var level = Catacombs.Build(4, balance);
         var wardens = level.Level.WardenPositions.Count;
         static (int X, int Z) Cell(System.Numerics.Vector3 position) => Level.ToGrid(position.X, position.Z);
@@ -110,6 +115,8 @@ public class BalanceReportTests
         {
             Variants = variants,
             Keys = new KeysBalance { RoomChance = 0f, EnemyChance = 0f, CrossbowSkeletonChance = 0f },
+            // The limit of elites in a room (issue #1812, EliteLimitTests) is put out of the way: this is about the chances.
+            Difficulty = Balance.Default.Difficulty with { MaxElitesPerRoom = 1000 },
         };
         var level = Catacombs.Build(4, balance);
         var ghouls = level.Level.GhoulPositions.Count;
@@ -138,6 +145,8 @@ public class BalanceReportTests
             {
                 Ghoul = Balance.Default.Variants.Ghoul with { MinDistance = 0, Chance = 0.5f, MaxChance = 0.5f, ChancePerStep = 0f, KeyChance = 1f },
             },
+            // No limit of elites in a room (issue #1812): this is about the chances.
+            Difficulty = Balance.Default.Difficulty with { MaxElitesPerRoom = 1000 },
         };
         var level = Catacombs.Build(4, balance);
         var ghouls = level.Level.GhoulPositions.Count;
