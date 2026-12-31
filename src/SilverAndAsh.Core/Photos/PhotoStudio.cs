@@ -665,9 +665,12 @@ public sealed class PhotoStudio
 
     /// <summary>
     /// A bare hall with Sirius' Relief in its middle, <paramref name="cells"/> cells (2 m each) in front of the player, who
-    /// looks at its middle (issues #438, #716). <paramref name="spent"/>: it has been used already and stands dry.
+    /// looks at its middle (issues #438, #716). <paramref name="spent"/>: it has been used already and stands dry. The
+    /// player carries <paramref name="silver"/> silver; with less than a throw costs the hint says so.
     /// </summary>
-    public GameWorld Well(bool spent, int cells = 2)
+    public GameWorld Well(bool spent, int cells = 2, int silver = 0) => WellHall(Balance, spent, cells, silver);
+
+    internal GameWorld WellHall(Balance balance, bool spent, int cells, int silver)
     {
         const int Width = 9;
         const int PlayerRow = 2;
@@ -685,13 +688,33 @@ public sealed class PhotoStudio
             text.Append('\n');
         }
 
-        var world = new GameWorld(LevelParser.Parse(text.ToString()), Seed, Balance, well: new WellPlan(Width / 2, wellRow, 0));
+        var world = new GameWorld(LevelParser.Parse(text.ToString()), Seed, balance, well: new WellPlan(Width / 2, wellRow, 0));
+        world.Player.AddSilver(silver);
         if (spent)
         {
-            world.Well!.Use();
+            world.Well!.RunDry();
         }
 
         Face(world.Player, world.Well!.Position + new Vector3(0f, WellOfSirius.Height / 2f, 0f));
+        return world;
+    }
+
+    /// <summary>
+    /// The same hall after a throw that hit (issue #438), played out: the player stands 2 m from the dry well, the piece
+    /// rests at its rim and is offered with F.
+    /// </summary>
+    public GameWorld WellGift()
+    {
+        var sure = Balance with { Well = Balance.Well with { HitChance = 1f } };
+        var world = WellHall(sure, spent: false, cells: 1, silver: sure.Well.Price);
+        world.Tick(PlayerInput.None with { Interact = true });
+        var drop = world.EquipmentDrops[^1];
+        for (var tick = 0; !world.Well!.IsDry && tick < WellThrowTiming.DryTick(hit: true, drop.Piece.Tier); tick++)
+        {
+            world.Tick(PlayerInput.None);
+        }
+
+        Face(world.Player, drop.Position + new Vector3(0f, EquipmentDrop.BoxHeight / 2f, 0f));
         return world;
     }
 

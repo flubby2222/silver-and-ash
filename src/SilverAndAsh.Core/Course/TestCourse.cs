@@ -166,6 +166,7 @@ public static class TestCourse
     private static void TeleporterAndWell(CourseRoom room)
     {
         room.Teleporter(1, CourseRoom.Way - 1, TeleporterSite.BossGate, -Vector2.UnitX);
+        room.Silver(1, CourseRoom.Way + 1, 75);   // three throws into the well (issue #438)
         room.Well(3, CourseRoom.Way + 1);
     }
 

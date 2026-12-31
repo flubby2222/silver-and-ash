@@ -43,7 +43,7 @@ Beute liegt als Modell am Boden, schwebt, dreht sich und leuchtet; Waffen zeigen
 ### Wie sich der Inhalt zeigt (ist so)
 
 - Eine verschlossene Truhe entriegelt zuerst: Das Schloss schwingt zur Seite und fällt ab, dann springt der Deckel auf; eine unverschlossene öffnet nur den Deckel ([ChestOpening.cs](../../src/SilverAndAsh.Core/Presentation/ChestOpening.cs)). Die Enthüllung hat je Stufe einen eigenen Klang ([SoundCues.cs](../../src/SilverAndAsh.Core/Audio/SoundCues.cs)).
-- Ist der Deckel offen, steigt ein Ausrüstungsstück in einer Folge von Schlägen auf: je Stufe einer (Common 1 bis Vampiric 5), in den Farben Grün, Blau, Lila, Orange, Rot; höhere Stufen laufen erst durch alle niedrigeren. Das Licht in der Truhe ist schon vor dem ersten Schlag grün. Vor dem ersten Schlag blitzen mögliche Stücke über der Truhe auf ([ChestReveal.cs](../../src/SilverAndAsh.Core/Presentation/ChestReveal.cs)).
+- Ist der Deckel offen, steigt ein Ausrüstungsstück in einer Folge von Schlägen auf: je Stufe einer (Common 1 bis Vampiric 5), in den Farben Grün, Blau, Lila, Orange, Rot; höhere Stufen laufen erst durch alle niedrigeren. Das Licht in der Truhe ist schon vor dem ersten Schlag grün. Vor dem ersten Schlag blitzen mögliche Stücke über der Truhe auf ([ChestReveal.cs](../../src/SilverAndAsh.Core/Presentation/ChestReveal.cs)). Vor jedem Schlag holt die Truhe Atem: Ein Kegel aus Pixelstrahlen und zwei Spuren aus Punkten ziehen in sie hinein, die Strahlen des vorigen Schlags werden vorher eingezogen, und im Klang schwillt ein Balgzug an (Issue #1801). Der Atem wird von Schlag zu Schlag länger und ist vor dem aufdeckenden Schlag am längsten ([ChestBreath.cs](../../src/SilverAndAsh.Core/Presentation/ChestBreath.cs)).
 - Erst mit dem Ende der Folge schwebt das Stück über der Truhe und kann genommen werden; die Welt läuft dabei weiter. Die Zeiten sind eine Regel in Core ([ChestRevealTiming.cs](../../src/SilverAndAsh.Core/Gameplay/ChestRevealTiming.cs)).
 - **Erstfund:** Ein Stück, das über alle Läufe noch nie gefunden wurde, steigt schwarz auf, bekommt Risse, und kurz vor dem Schweben zerspringt die Hülle in neun Splitter ([ChestShatter.cs](../../src/SilverAndAsh.Core/Presentation/ChestShatter.cs)). Gemerkt wird das in `discovered.json` neben `settings.json` ([DiscoveredPiecesFile.cs](../../src/SilverAndAsh.Core/Discovery/DiscoveredPiecesFile.cs), [PieceDiscovery.cs](../../src/SilverAndAsh.Core/Discovery/PieceDiscovery.cs)); auch Stücke, die man anders in die Hand bekommt, gelten als entdeckt. An den Regeln ändert es nichts.
 - Was beim Ansehen eines Stücks erscheint (Karte und Werte), steht auf der Seite [HUD](hud.md).
@@ -77,6 +77,23 @@ Acht Gegenstände ([Items.cs](../../src/SilverAndAsh.Core/Gameplay/Items.cs), Wi
 | Ashen Heart | Vampiric | einmal statt zu sterben mit `balance:items.ashenHeartHealth` weiter, dann zerbricht es und kommt zurück in den Vorrat (`PutBackBrokenHearts`) |
 
 Die Texte in `Items.Info` rechnen ihre Zahlen aus den Werten in balance.json (`ItemsBalance`), wie die Bonus-Texte (`BoonTexts.Effect`); ändert man dort eine Zahl, folgt die Ausrüstungskarte (`EquipmentCardText.Effect`). Ohne Angabe nimmt `Items.Info` die Werte von `Balance.Default`; das Spiel übergibt die Werte seiner laufenden Welt.
+
+## Brunnen (ist so)
+
+Am Brunnen ([Level](level.md)) wirft ein Spieler mit F Silber ein und bekommt mit Glück ein Ausrüstungsstück (Issue #438; [WellOfSirius.cs](../../src/SilverAndAsh.Core/Gameplay/WellOfSirius.cs), `GameWorld.ThrowIntoWell`).
+
+- **Preis:** Jeder Wurf kostet `balance:well.price` Silber des Spielers, der wirft. Reicht es nicht, steht am Brunnen „Not enough silver“ und es passiert nichts.
+- **Glück:** Jeder Wurf trifft mit `balance:well.hitChance`, auch der letzte; eine Garantie gibt es nicht.
+- **Höchstens `balance:well.maxThrows` Würfe je Brunnen.** Nach einem Treffer oder dem letzten Wurf ist er trocken. Der Zähler gehört dem Brunnen, alle Spieler teilen ihn.
+- **Stufe:** nach den Anteilen `balance:well.shares`, gewürfelt je Wurf. Hat die Stufe kein Stück mehr im Vorrat (Legendary ist heute leer), gilt die nächstniedrigere; gibt es darunter keines, die niedrigste darüber. Waffe oder Gegenstand nach `balance:loot.itemShare`.
+- **Vorrat:** Das Stück kommt aus dem Beute-Vorrat des Laufs, zusätzlich zu den Stücken der Truhen und Gorms. Deren Beute bleibt bei gleichem Seed dieselbe, außer sie hätten genau das Stück aus dem Brunnen gegeben. Als erste Waffe des Laufs (Gorms Regel, #974) zählt es nicht. Ist der Vorrat leer, nimmt der Brunnen kein Silber („Sirius' Relief has nothing left to give“).
+- **Zufall:** Der Brunnen hat einen eigenen Zufallsstrom (`SeedStream.WellGifts`); ein Wurf verschiebt sonst nichts.
+- **Ein Wurf dauert** (Zeiten in Ticks ab dem Wurf, [WellThrowTiming.cs](../../src/SilverAndAsh.Core/Gameplay/WellThrowTiming.cs)): Die Münzen schlagen nach 22 ins Wasser. Ob der Wurf trifft, steht schon im Tick des Wurfs fest.
+  - **Niete:** zwei Ringe, der Glanz des Silbers versinkt; ab 80 nimmt der Brunnen den nächsten Wurf, vorher keinen, auch nicht von einem zweiten Spieler.
+  - **Treffer:** Die Speier reißen bei 40 ab, das Wasser steht und die Schleife endet. Im Becken steht ein Licht und klettert Stufe für Stufe bis zur Stufe des Stücks, mit einem Ring je Stufe. Dann steigt das Stück aus dem Wasser und gleitet an den Rand. **Erst dort ist es mit F zu nehmen** (Common nach 136, Vampiric nach 192).
+  - **Trocken** gilt der Brunnen erst, wenn das Becken leergelaufen ist; nach der dritten Niete bei 122.
+  - Die Zeiten hängen am Brunnen, nicht am Spieler: Stirbt er oder geht er weg, läuft der Wurf weiter und das Stück wartet am Rand.
+- **Nie gefundenes Stück:** Es kommt schwarz aus dem Wasser und bricht kurz vor dem Rand frei, wie an der Truhe (Issue #1312).
 
 ## Waffenplätze und Tausch (ist so)
 

@@ -2,7 +2,7 @@ using SilverAndAsh.Core.Gameplay;
 
 namespace SilverAndAsh.Core.Discovery;
 
-/// <summary>A piece a chest has just shown for the first time over all runs (issue #1312): where and which.</summary>
+/// <summary>A piece a chest or Sirius' Relief has just shown for the first time over all runs (issue #1312): where and which.</summary>
 public readonly record struct PieceUnlock(int ChestId, Equipment Piece, System.Numerics.Vector3 Position);
 
 /// <summary>
@@ -10,8 +10,9 @@ public readonly record struct PieceUnlock(int ChestId, Equipment Piece, System.N
 /// <see cref="Observe"/> once after every tick and reads what the world shows. <c>GameWorld</c> knows nothing of it (decision
 /// record 0003), so an empty and a full list give the same run, tick for tick.
 /// <list type="bullet">
-/// <item>A chest's piece counts as discovered when its filter bursts (<see cref="ChestRevealTiming.BurstTick"/>); that is the only
-/// way to get an <see cref="PieceUnlock"/> - and so the black piece, the splinters and the sound.</item>
+/// <item>A piece that is revealed - out of a chest (<see cref="ChestRevealTiming.BurstTick"/>) or out of Sirius' Relief (issue
+/// #438) - counts as discovered when its filter bursts, <see cref="ChestRevealTiming.BurstBeforeEnd"/> ticks before it can be
+/// taken; that is the only way to get an <see cref="PieceUnlock"/> - and so the black piece, the splinters and the sound.</item>
 /// <item>A piece a player carries by another route (a starting weapon, the boss's find, a pick-up from the floor) counts as discovered
 /// at once, without an effect.</item>
 /// </list>
@@ -49,7 +50,7 @@ public sealed class PieceDiscovery
     /// <summary>True if <paramref name="piece"/> has been found: the picture shows a piece that is not black.</summary>
     public bool IsDiscovered(Equipment piece) => _pieces.Contains(piece);
 
-    /// <summary>Looks at <paramref name="world"/> after a tick: notes what the players carry and which chest pieces burst out of their filter.</summary>
+    /// <summary>Looks at <paramref name="world"/> after a tick: notes what the players carry and which revealed pieces burst out of their filter.</summary>
     public void Observe(GameWorld world)
     {
         ArgumentNullException.ThrowIfNull(world);
@@ -71,10 +72,10 @@ public sealed class PieceDiscovery
         }
     }
 
-    // A piece of a chest that has reached the burst of its tier (and is still in the reveal).
+    // A revealed piece that has reached its burst (and is still in the reveal).
     private bool NoteBurst(EquipmentDrop drop)
     {
-        if (!drop.IsRevealing || drop.ChestId < 0 || drop.RevealElapsed < ChestRevealTiming.BurstTick(drop.Piece.Tier))
+        if (!drop.IsRevealing || drop.RevealElapsed < drop.RevealTotal - ChestRevealTiming.BurstBeforeEnd)
         {
             return false;
         }

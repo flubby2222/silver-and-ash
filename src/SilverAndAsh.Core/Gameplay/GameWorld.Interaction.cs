@@ -50,7 +50,8 @@ public sealed partial class GameWorld
         _doors.Concat<IInteractable>(_chests).Concat(_equipmentDrops).Concat(_stairs is null || IsShowroom ? [] : [_stairs])
             .Concat(Well is null ? [] : [Well]);
 
-    private void Interact(Player player)
+    // Internal: the tests drive a second player through it (co-op).
+    internal void Interact(Player player)
     {
         switch (InteractionTarget(player))
         {
@@ -81,28 +82,50 @@ public sealed partial class GameWorld
             case EquipmentDrop drop when drop.OfferFor(player).IsPossible:
                 Take(drop, player);
                 break;
-            case WellOfSirius well:
-                UseWell(well, player);
+            case WellOfSirius well when well.OfferFor(player).IsPossible:
+                ThrowIntoWell(well, player);
                 break;
         }
     }
 
-    // Provisional (issue #438): price, what it gives and the most throws are not decided - using the well spends it,
-    // and a lucky throw (WellBalance.LuckChance, from the well's own seeded random numbers) is told but hands out nothing
-    // yet (issue #815: the sounds hang on these two events). The luck has a generator of its own: a throw must not
-    // shift what the fights roll afterwards.
-    private void UseWell(WellOfSirius well, Player player)
+    // Issue #438: the player pays, the well counts the throw and may give a piece. Everything a throw rolls comes from
+    // the well's own generator (SeedStream.WellGifts): it must not shift what the fights, the chests or Gorm roll.
+    private void ThrowIntoWell(WellOfSirius well, Player player)
     {
-        if (!well.Use())
+        player.SpendSilver(well.Price);
+        var gift = DrawFromWell();
+        well.Throw(player, gift);
+        _events.Add(new WellOfSiriusUsed(player.Id, gift is not null, well.IsSpent ? 0 : well.ThrowsLeft) { Place = well.Position });
+        if (gift is not null)
         {
-            return;
+            GiveFromWell(gift, well, player);
+        }
+    }
+
+    // Hit, tier and kind are rolled at every throw, hit or not, so one throw always uses the same numbers.
+    private Equipment? DrawFromWell()
+    {
+        var hit = _wellRandom.NextDouble() < Balance.Well.HitChance;
+        var tier = ChestPlacement.PickTier(Balance.Well.Shares, ItemTier.Vampiric, _wellRandom);
+        var item = _wellRandom.NextDouble() < Balance.Loot.ItemShare;
+        return hit ? LootPool.DrawGift(tier, item, _wellRandom) : null;
+    }
+
+    // The piece is there from the throw, but rises out of the water first and can be taken once it rests at the rim
+    // (WellThrowTiming.SettleTick). It is on top of the level's loot: it does not count as the run's first weapon
+    // (Gorm's kind), and a weapon's effect is rolled with the well's generator, so the effects of later finds stay what
+    // they were.
+    private void GiveFromWell(Equipment gift, WellOfSirius well, Player player)
+    {
+        if (gift.Weapon is { } weapon)
+        {
+            WeaponEffects.RollFind(weapon, _wellRandom);
         }
 
-        _events.Add(new WellOfSiriusUsed(player.Id) { Place = well.Position });
-        if (_wellRandom.NextDouble() < Balance.Well.LuckChance)
-        {
-            _events.Add(new WellOfSiriusGave(player.Id) { Place = well.Position });
-        }
+        var drop = LayEquipment(gift, WellThrowTiming.RestPlace(well.Position, well.LastThrow!.Angle));
+        drop.BeginReveal(chestId: -1, ticks: WellThrowTiming.SettleTick(gift.Tier));
+        well.Holds(drop.Id);
+        _events.Add(new WellOfSiriusGave(player.Id, drop.Id, gift) { Place = well.Position });
     }
 
     // Whoever takes a piece first gets it: it leaves the floor at once, so in online co-op a second player pressing F

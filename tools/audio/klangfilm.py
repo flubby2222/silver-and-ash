@@ -5,9 +5,11 @@
     ... mehrere Szenen hintereinander: --meldungen und --bilder je einmal pro Szene, in gleicher Reihenfolge
     python tools/audio/klangfilm.py --meldungen kampf.csv --pegel skelett-ansage.wav      nur messen, kein Film
 
---bilder ist der Ordner mit frame-0000.png ... aus `--clip` (30 Bilder je Sekunde, ein Bild je zwei Ticks).
+--bilder ist der Ordner mit frame-0000.png ... aus `--clip` (30 Bilder je Sekunde, ein Bild je zwei Ticks; --fps 60 fuer
+Szenen mit einem Bild je Tick).
 --meldungen ist eine Textdatei mit den Meldungen derselben Szene, Tick fuer Tick aus SoundCues: `dotnet run tools/clip-sounds.cs` schreibt sie (Zeilen
-`C;Tick;Datei;Lautstaerke;Richtung;Stopp;Stimme;Ausblenden s;...` und `T;Ticks`; andere Zeilen werden uebergangen).
+`C;Tick;Datei;Lautstaerke;Richtung;Stopp;Stimme;Ausblenden s;...`, `L;Tick;Datei;Lautstaerke;Richtung` fuer Dauerschleifen
+und `T;Ticks`; andere Zeilen werden uebergangen).
 
 Nachgebildet ist, was SoundPlayer tut: Lautstaerke x Master 0,7, eine Stimme je Datei (ein neuer Einsatz schneidet den
 alten ab), Stopp mit Ausblenden. Die Richtung ist nur angenaehert. Die Musik ist die der Katakomben. Nichts wird abgespielt.
@@ -30,6 +32,7 @@ SR = 44100
 MASTER = 0.7
 MUSIK = "musik-katakomben.ogg"
 REST = 0.631  # SoundBoard.RestVolume: gilt auch fuer die Musik des Laufs
+SCHLEIFEN_BLENDE = 0.4  # LoopFader.FadeSeconds
 _geladen = {}
 
 
@@ -64,6 +67,42 @@ def einsaetze(datei):
         offen[(name, stimme)] = e
         alle.append(e)
     return alle, ticks
+
+
+def schleifen(datei):
+    """Die Dauerschleifen einer Szene: Name -> [(Tick, Lautstaerke, Richtung), ...] in der Reihenfolge der Ticks."""
+    alle = {}
+    for zeile in Path(datei).read_text(encoding="utf-8").splitlines():
+        teile = zeile.split(";")
+        if teile[0] == "L":
+            alle.setdefault(teile[2], []).append((int(teile[1]), float(teile[3]), float(teile[4])))
+    return alle
+
+
+def schleifen_mischen(links, rechts, ab, ticks, alle):
+    """Mischt die Schleifen einer Szene ab Sample `ab` dazu, blendet wie der LoopFader des Spiels (am Anfang schon voll)."""
+    je_tick = SR // 60
+    for name, wechsel in alle.items():
+        if all(laut <= 0 for _, laut, _ in wechsel):
+            continue
+        x, naechster = lies(name), 0
+        ziel, richtung, pegel, seite = 0.0, 0.0, None, 0.0
+        for tick in range(ticks + 1):
+            while naechster < len(wechsel) and wechsel[naechster][0] <= tick:
+                _, ziel, richtung = wechsel[naechster]
+                naechster += 1
+            schritt = 1.0 / (SCHLEIFEN_BLENDE * 60)
+            pegel = ziel if pegel is None else min(ziel, pegel + schritt) if ziel > pegel else max(ziel, pegel - schritt)
+            if ziel > 0:
+                seite = richtung
+            gl = pegel * MASTER * min(1.0, 1.0 - seite) / 32768.0
+            gr = pegel * MASTER * min(1.0, 1.0 + seite) / 32768.0
+            for i in range(tick * je_tick, (tick + 1) * je_tick):
+                if ab + i >= len(links):
+                    return
+                v = x[i % len(x)]
+                links[ab + i] += v * gl
+                rechts[ab + i] += v * gr
 
 
 def spur(alle, laenge):
@@ -117,16 +156,18 @@ def main():
     a.add_argument("--aus")
     a.add_argument("--pegel", help="Klangdatei, deren Pegel im Mix gemessen wird")
     a.add_argument("--ohne-musik", action="store_true")
+    a.add_argument("--fps", type=int, default=30, choices=(30, 60), help="Bilder je Sekunde der Szenen")
     o = a.parse_args()
 
-    alle, start = [], 0.0
+    alle, start, dauerschleifen = [], 0.0, []
     for datei in o.meldungen:
         szene, ticks = einsaetze(datei)
         for e in szene:
             e["start"] += start
             e["ende"] = None if e["ende"] is None else e["ende"] + start
         alle += szene
-        start += (ticks // 2 + 1) / 30.0  # so lange dauern die Bilder der Szene
+        dauerschleifen.append((round(start * SR), ticks, schleifen(datei)))
+        start += (ticks // (60 // o.fps) + 1) / float(o.fps)  # so lange dauern die Bilder der Szene
     laenge = round(start * SR)
 
     if o.pegel:
@@ -137,6 +178,8 @@ def main():
         sys.exit("Je --meldungen ein --bilder.")
 
     links, rechts = spur(alle, laenge)
+    for ab, ticks, wechsel in dauerschleifen:
+        schleifen_mischen(links, rechts, ab, ticks, wechsel)
     if not o.ohne_musik:
         m = musik(laenge)[0]
         links = array("f", (v + w for v, w in zip(links, m)))
@@ -150,8 +193,8 @@ def main():
             w.writeframes(array("h", (max(-32768, min(32767, round(v * 32767))) for paar in zip(links, rechts) for v in paar)).tobytes())
         liste = Path(ordner) / "bilder.txt"
         bilder = [b for ordner_b in o.bilder for b in sorted(Path(ordner_b).resolve().glob("frame-*.png"))]
-        liste.write_text("".join(f"file '{b.as_posix()}'\nduration {1 / 30:.6f}\n" for b in bilder), encoding="utf-8")
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(liste), "-i", str(wav), "-r", "30",
+        liste.write_text("".join(f"file '{b.as_posix()}'\nduration {1 / o.fps:.8f}\n" for b in bilder), encoding="utf-8")
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(liste), "-i", str(wav), "-r", str(o.fps),
                         "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
                         "-threads", "2", "-shortest", o.aus], check=True, timeout=600)
     print(f"{o.aus}: {len(bilder)} Bilder, {len(alle)} Klaenge, {laenge / SR:.1f} s")
