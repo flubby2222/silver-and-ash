@@ -27,9 +27,9 @@ public sealed record GhoulLeapBalance
     /// <summary>It hits a player this close (metres, on the ground plane) to the point it leaps at - where the player stood when it took off.</summary>
     public float HitRadius { get; init; } = 1.25f;
 
-    /// <summary>A flight shorter than this (metres) would hang in the air: if the player has come that close, it breaks the leap off.</summary>
+    /// <summary>Its shortest flight (metres), a shorter one would hang in the air: past a player who has come a little closer it flies this far, nearer still it breaks the leap off.</summary>
     public float MinFlight { get; init; } = 1.5f;
 
-    /// <summary>The farthest it flies (metres): from a player who has run farther away than this it breaks the leap off.</summary>
+    /// <summary>The farthest it flies (metres): before a player who has run farther away than this it falls short and hits nobody.</summary>
     public float MaxFlight { get; init; } = 5.5f;
 }
