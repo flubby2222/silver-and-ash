@@ -155,7 +155,8 @@ public class TeleporterBodyTests
             }
         }
 
-        Assert.Equal(3, walked.Count);
+        // All four places, the far one of issue #1825 among them.
+        Assert.Equal(4, walked.Count);
     }
 
     // No way through a room leads only over a teleporter's cell, and no ghoul of the levels starts in a mirror.
@@ -171,7 +172,9 @@ public class TeleporterBodyTests
             var before = ChestFacing.WalkingSteps(open);
             var after = ChestFacing.WalkingSteps(open.WithEnemies([], []).WithCells(taken.Select(cell => (cell.X, cell.Z, Cell.Wall))));
 
-            Assert.Equal(3, mirrored.Solids.OfType<TeleporterBody>().Count());
+            // Three teleporters, or four since issue #1825: each has its mirrors.
+            Assert.InRange(generated.Teleporters!.Count, 3, 4);
+            Assert.Equal(generated.Teleporters.Count, mirrored.Solids.OfType<TeleporterBody>().Count());
             Assert.All(before.Keys.Where(cell => !taken.Contains(cell)), cell =>
                 Assert.True(after.ContainsKey(cell), $"seed {seed}: cell {cell} is only reached over a teleporter"));
             Assert.All(open.GhoulPositions, ghoul => Assert.False(

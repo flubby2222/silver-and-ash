@@ -457,8 +457,27 @@ public sealed record BatDiveMissed(int BatId) : GameEvent;
 /// <summary>Ghoul <paramref name="GhoulId"/> starts drawing back for a blow.</summary>
 public sealed record GhoulWindUp(int GhoulId) : GameEvent;
 
-/// <summary>Ghoul <paramref name="GhoulId"/> strikes; <paramref name="Hit"/> tells whether the blow landed.</summary>
-public sealed record GhoulStruck(int GhoulId, bool Hit) : GameEvent;
+/// <summary>Ghoul <paramref name="GhoulId"/> strikes; <paramref name="Hit"/> tells whether the blow landed,
+/// <paramref name="InLeap"/> whether it struck in the air (issue #1581).</summary>
+public sealed record GhoulStruck(int GhoulId, bool Hit, bool InLeap = false) : GameEvent;
+
+/// <summary>
+/// Ghoul <paramref name="GhoulId"/> gathers itself for a leap (issue #1581). It ends with <see cref="GhoulLeapt"/> or
+/// <see cref="GhoulLeapBrokenOff"/>; the strike in passing is a <see cref="GhoulStruck"/>.
+/// </summary>
+public sealed record GhoulLeapAnnounced(int GhoulId) : GameEvent;
+
+/// <summary>Ghoul <paramref name="GhoulId"/> takes off; <paramref name="Aim"/> is the point it leaps at, which no longer moves.</summary>
+public sealed record GhoulLeapt(int GhoulId, Vector3 Aim) : GameEvent;
+
+/// <summary>
+/// The leap of ghoul <paramref name="GhoulId"/> is off before its strike, on the floor or in the air: a stagger, a stun, a counter, its death,
+/// or there is no room for it any more.
+/// </summary>
+public sealed record GhoulLeapBrokenOff(int GhoulId) : GameEvent;
+
+/// <summary>Ghoul <paramref name="GhoulId"/> is on the floor again after a leap and runs on.</summary>
+public sealed record GhoulLeapLanded(int GhoulId) : GameEvent;
 
 /// <summary>Crossbow skeleton <paramref name="SkeletonId"/> took <paramref name="Damage"/> (issue #334); <paramref name="Critical"/> for a hit on the skull or by a boon.</summary>
 public sealed record CrossbowSkeletonHit(int SkeletonId, int Damage, bool Critical = false) : GameEvent

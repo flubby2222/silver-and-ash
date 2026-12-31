@@ -9,7 +9,7 @@ internal static class HuntOptions
     /// <summary>The most tries per level and hunter <c>--tries</c> takes.</summary>
     public const int MostTries = 1000;
 
-    public const string Usage = "       hunt also: [--tries N (default 3)] [--site Start|BossGate|Midway] [--parallel N (default 1)]";
+    public const string Usage = "       hunt also: [--tries N (default 3)] [--site Start|BossGate|Midway|Far] [--parallel N (default 1)]";
 
     // A new option is a new line here: its name, and what takes its value (null, or the message why it cannot).
     private static readonly Dictionary<string, Func<HuntMode, string, string?>> ByName = new()

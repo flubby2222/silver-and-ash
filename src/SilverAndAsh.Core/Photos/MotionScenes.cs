@@ -281,6 +281,7 @@ public static class MotionScenes
         .. PropScenes.Clips(),
         .. CounterScenes.Clips(),
         .. StaggerScenes.Clips(),
+        .. GhoulLeapScenes.Clips(),
         EarthRoomScenes.WalkIn(),
         EarthRoomScenes.BreakAndWalkIn(),
         .. GhoulCrowdScenes.Clips(),

@@ -56,6 +56,7 @@ public static class TeleporterLook
         TeleporterSite.Start => "Start Hall",
         TeleporterSite.BossGate => "Boss Gate",
         TeleporterSite.Midway => "Midway Hall",
+        TeleporterSite.Far => "Far Hall",
         _ => throw new ArgumentOutOfRangeException(nameof(site), site, null),
     };
 }

@@ -2249,3 +2249,55 @@ Diese Tabelle ist vor der neuen Verteilung der Gruftwächter (#1518) gemessen un
 Spürbar mehr werden nur die Schlüssel (+0,9 je Level gegenüber einem Level ohne Skelette). Sind das im Spieltest zu viele, ist `keys.crossbowSkeletonChance` die Stellschraube.
 
 Zu prüfen im Spieltest: In einem kleinen Raum steht es oft mit dem Rücken zur Wand und schießt nicht, solange ein Spieler näher als 7 m ist. Das folgt aus der Regel „in dieser Zeit greift es nicht an“; ist es zu harmlos, sind `evadeRange` und `evadeEndRange` die Stellschrauben.
+
+## Sprung des starken Ghuls (#1581, vorläufig)
+
+Der starke Ghul (`variants.ghoul`) springt einen Spieler ab und zu an. Alle Werte stehen unter `ghoulLeap` und sind Startwerte bis zum Spieltest; Tests rechnen mit `Balance.Default`.
+
+| Wert | Standard | Bedeutung |
+|---|---|---|
+| `minDistance`, `maxDistance` | 4, 7 | m zum Spieler, in denen er den Sprung ansagt |
+| `chance` | 0,25 | je halbem Schritt (0,15 s), in dem er springen könnte; 0 = nie |
+| `cooldown` | 8 | s von einer Ansage bis zur nächsten desselben Ghuls |
+| `damage` | 38 | Schaden; `variants.ghoul.damageFactor` kommt nicht dazu (Hieb des starken Ghuls: 30 × 1,25) |
+| `hitRadius` | 1,25 | m um den Punkt, an dem der Spieler beim Absprung stand |
+| `minFlight`, `maxFlight` | 1,5, 5,5 | m Flug bis zum Ziel; steht der Spieler beim Absprung weiter weg, landet er vor ihm und trifft nicht; steht er bis zu 0,7 m näher, fliegt er die kürzeste Weite; noch näher bricht er ab |
+
+Fest zur Bewegung gehören Ansage (42 Ticks) und Flug bis zum Treffer (24 Ticks), denn Haltungen und Klang sind darauf gebaut. Das Konterfenster ist das des Hiebs (`counter`), der Abstand zu anderen Angriffen der aus `attackTurns`.
+
+**Wie viele Ansagen zum Sprung werden** (`dotnet run tools/leap-announcements.cs -c Release -- --seeds 100`; nur starke Ghule, `chance` 1 und `cooldown` 1 s, damit es genug zu zählen gibt; „vorher“ = Commit 4669f4ba8). Angesagt / abgesprungen / getroffen:
+
+| Spieler | leere Halle vorher | leere Halle jetzt | Kampfräume vorher | Kampfräume jetzt |
+|---|---|---|---|---|
+| steht | 94 / 94 / 94 | 94 / 94 / 94 | 423 / 246 / 246 | 275 / 235 / 231 (85 %) |
+| läuft seitlich | 132 / 132 / 5 | 128 / 128 / 5 | 219 / 82 / 42 (37 %) | 80 / 79 / 37 (99 %) |
+| weicht zurück | 20 / 0 / 0 | 27 / 27 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| läuft auf ihn zu | 100 / 0 / 0 | 2 / 0 / 0 | 360 / 0 / 0 | 23 / 0 / 0 |
+| wechselt alle 0,5 s die Richtung | 386 / 219 / 78 (57 %) | 280 / 254 / 62 (91 %) | 373 / 73 / 30 (20 %) | 85 / 58 / 16 (68 %) |
+| dasselbe mit Stehen, Sprüngen, Dashes | 416 / 223 / 98 (54 %) | 291 / 253 / 89 (87 %) | 386 / 85 / 33 (22 %) | 110 / 68 / 21 (62 %) |
+
+Wer während der Ansage so weiterläuft, wird fast immer angesprungen. Was noch abbricht: Der Spieler läuft in ihn hinein, oder in einem engen Raum fehlt nach einem Richtungswechsel selbst für den kürzesten Flug der Platz. Dafür sagt der Ghul seltener an, denn er prüft vorher strenger.
+
+**Bot, alle Räume nur mit starken Ghulen** (`fight --room all --depth 1 --seeds 1..20`, je 100 Kämpfe; „ohne“ = `ghoulLeap.chance` 0; „vorher“ = Commit 4669f4ba8). Die letzten beiden Spalten: angesagt / abgesprungen / getroffen.
+
+| Weg | Reaktion | geschafft ohne → mit | Kampfdauer s ohne → mit | Schaden ohne → mit | Sprünge vorher | Sprünge jetzt |
+|---|---|---|---|---|---|---|
+| Nahkampf | 0 | 99 → 99 % | 46,1 → 46,2 | 6,3 → 6,3 | 39 / 17 / 0 | 2 / 2 / 0 |
+| Nahkampf | 0,25 s | 92 → 92 % | 40,3 → 40,3 | 29,9 → 29,9 | 25 / 9 / 0 | 0 / 0 / 0 |
+| Fernkampf | 0 | 96 → 97 % | 77,1 → 76,9 | 17,4 → 16,4 | 166 / 11 / 0 | 27 / 21 / 0 |
+| Fernkampf | 0,25 s | 89 → 90 % | 80,0 → 79,6 | 28,2 → 26,6 | 168 / 10 / 0 | 32 / 25 / 0 |
+| beide | 0 | 97 → 97 % | 36,3 → 36,3 | 6,7 → 6,7 | 36 / 15 / 0 | 2 / 1 / 0 |
+| beide | 0,25 s | 94 → 94 % | 33,7 → 33,7 | 32,8 → 31,7 | 37 / 12 / 0 | 3 / 3 / 0 |
+
+**Bot, ganze erste Ebene** (`fight --seeds 1..10`, fünf Waffen, je 50 Kämpfe):
+
+| Reaktion | gewonnen ohne → mit | Kampfdauer s ohne → mit | Schaden ohne → mit | Sprünge vorher | Sprünge jetzt |
+|---|---|---|---|---|---|
+| 0 | 49 → 49 | 321,4 → 322,7 | 12,9 → 14,4 | 26 / 6 / 0 | 14 / 11 / 0 |
+| 0,25 s | 44 → 44 | 288,2 → 287,0 | 42,3 → 44,6 | 23 / 2 / 0 | 6 / 5 / 0 |
+
+In den Räumen mit starken Ghulen führten vorher 74 von 471 Ansagen zum Sprung (16 %), jetzt 52 von 66 (79 %). Auf der ganzen Ebene ist der Sprung selten: vorher 8 Absprünge bei 49 Ansagen in 100 Kämpfen, jetzt 16 bei 20, also etwa einer in jeder sechsten Ebene.
+
+Der Bot weicht jedem Sprung aus, auch mit 0,25 s Reaktion; Kampfdauer und Schaden ändern sich wenig (auf der ganzen Ebene höchstens 1,3 s und 2,3 Schaden). Kein Treffer davon kommt vom Sprung selbst; die Unterschiede entstehen, weil der Kampf anders verläuft. Das heißt nur: Wer auf die Ansage zur Seite läuft, verliert nichts. Wie oft ein Mensch getroffen wird, zeigt erst der Spieltest. Der Sprung gilt vor allem dem, der Abstand hält: 46 der 52 Absprünge kamen im Fernkampf. Im Nahkampf ist er fast verschwunden (vorher 26 Absprünge, jetzt 2), denn einem Spieler, der auf ihn zuläuft, sagt der Ghul ihn kaum noch an.
+
+Stellschrauben: zu selten oder zu oft `chance` und `cooldown`, zu leicht auszuweichen `hitRadius`, zu harmlos `damage`.

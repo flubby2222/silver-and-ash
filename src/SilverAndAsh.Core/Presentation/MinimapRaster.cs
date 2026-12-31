@@ -21,6 +21,10 @@ public static class MinimapRaster
     // Width of the wall lines in raster pixels: at least the square root of two, so no diagonal line breaks apart.
     private const float WallWidth = 1.5f;
 
+    // A door's square is at least this many canvas pixels wide, as far as its cell is (issue #1806): at a small scale it
+    // fills the cell instead of shrinking to a dot.
+    private const float SmallestDoorSquare = 4f;
+
     // Length of the arrow on the canvas.
     private const float ArrowLength = 9f;
 
@@ -137,7 +141,7 @@ public static class MinimapRaster
         var (u, v) = (point.X - (column * cell), point.Y - (row * cell));
         if (code >= MinimapData.FirstDoorCode)
         {
-            var inset = MapDoorSigns.SquareInset * cell;
+            var inset = MathF.Min(MapDoorSigns.SquareInset * cell, (cell - canvas.SmallestDoor) / 2f);
             if (u >= inset && u < cell - inset && v >= inset && v < cell - inset)
             {
                 canvas.Set(x, y, data.Doors[code - MinimapData.FirstDoorCode].Colour, 255);
@@ -260,6 +264,9 @@ public static class MinimapRaster
         private readonly (float Half, float Diagonal) _hole = MinimapLayout.Hole(place);
 
         public int Size { get; } = place.Raster;
+
+        // SmallestDoorSquare in raster pixels.
+        public float SmallestDoor { get; } = SmallestDoorSquare * place.PixelsPerCanvas;
 
         public bool IsInHole(int x, int y)
         {

@@ -10,7 +10,7 @@ namespace SilverAndAsh.Core.Tests.Presentation;
 /// The minimap (issue #1463): which way it looks in both settings, where its signs and the north mark stand, that no wall
 /// line breaks while it turns, that it lies on whole window pixels and on nothing else of the HUD.
 /// </summary>
-public class MinimapTests
+public partial class MinimapTests
 {
     private const float Quarter = MathF.PI / 2f;
     private const float QuarterTurnPixels = MathF.PI / 2f / ControlSettings.MouseSensitivity;
@@ -274,7 +274,7 @@ public class MinimapTests
         }
     }
 
-    private static void WalkAndCompare(MinimapPlace place, int cell, bool rotating, float quarters)
+    private static void WalkAndCompare(MinimapPlace place, int cell, bool rotating, float quarters, int ticks = 30)
     {
         // An open field of 90 x 90 cells; the map knows a room with an inner corner, an iron door and a chest around the start.
         var rows = Enumerable.Range(0, 90).Select(z => new string(Enumerable.Range(0, 90)
@@ -300,9 +300,9 @@ public class MinimapTests
             && pixels[(((y * place.Raster) + x) * 4) + 3] != 0
             && MathF.Max(MathF.Abs(x + 0.5f - (place.Raster / 2f)), MathF.Abs(y + 0.5f - (place.Raster / 2f))) > arrow;
         var slid = Vector2.Zero;
-        for (var tick = 0; tick < 30; tick++)
+        for (var tick = 0; tick < ticks; tick++)
         {
-            world.Tick(PlayerInput.None with { Move = tick < 15 ? new Vector2(0f, 1f) : new Vector2(1f, 0f) });
+            world.Tick(PlayerInput.None with { Move = tick < ticks / 2 ? new Vector2(0f, 1f) : new Vector2(1f, 0f) });
             data = Now();
             var pixels = Painted(data, place, rotating);
             slid = MinimapProjection.Of(data, place, rotating).Origin - start;
