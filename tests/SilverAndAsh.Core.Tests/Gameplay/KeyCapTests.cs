@@ -281,6 +281,90 @@ public class KeyCapTests
         return events;
     }
 
+    // ---- Room after room, as the game is played ---------------------------------------------------------------------
+
+    public enum RoomOrder
+    {
+        AsBuilt,
+        SureFirst,
+        SureLast,
+    }
+
+    /// <summary>No key by chance at all: what a room leaves with it is its sure keys.</summary>
+    private static readonly Balance NoKeyByChance = Balance.Default with
+    {
+        Keys = Balance.Default.Keys with { RoomChance = 0f, EnemyChance = 0f, CryptWardenChance = 0f, CrossbowSkeletonChance = 0f },
+        Variants = Balance.Default.Variants with { Ghoul = Balance.Default.Variants.Ghoul with { KeyChance = 0f } },
+    };
+
+    // Keys by chance drop between the sure ones here: a room's enemies fall, the room clears, then the next one.
+    [Theory]
+    [InlineData(RoomOrder.AsBuilt)]
+    [InlineData(RoomOrder.SureFirst)]
+    [InlineData(RoomOrder.SureLast)]
+    public void Room_after_room_the_level_gives_the_sure_keys_and_the_chances_up_to_the_cap(RoomOrder order)
+    {
+        for (var seed = 1; seed <= 10; seed++)
+        {
+            var bare = Zero.NewRun(seed, NoKeyByChance);
+            var sureIn = bare.Rooms.Where(room => room.Kind == RoomKind.Combat)
+                .ToDictionary(room => room.Index, room => Keys(ClearRoom(bare, room)));
+            var rooms = order switch
+            {
+                RoomOrder.SureFirst => sureIn.Keys.OrderByDescending(index => sureIn[index]).ToList(),
+                RoomOrder.SureLast => sureIn.Keys.OrderBy(index => sureIn[index]).ToList(),
+                _ => sureIn.Keys.ToList(),
+            };
+            var (locks, sure) = Count(seed, Balance.Default);
+            Assert.Equal(sure, sureIn.Values.Sum());
+
+            var capped = Zero.NewRun(seed, Balance.Default);
+            var free = Zero.NewRun(seed, Above(Balance.Default, 100));
+            var (given, rolled, sureSoFar) = (0, 0, 0);
+            var roomForChances = locks + Balance.Default.Keys.MaxAboveLocks - sure;
+            foreach (var index in rooms)
+            {
+                given += Keys(ClearRoom(capped, capped.Rooms[index]));
+                rolled += Keys(ClearRoom(free, free.Rooms[index]));
+                sureSoFar += sureIn[index];
+
+                var expected = sureSoFar + Math.Min(rolled - sureSoFar, roomForChances);
+                Assert.True(expected == given, $"Seed {seed}, after room {index}: {given} keys instead of {expected}.");
+            }
+
+            // Whoever stands outside the combat rooms falls last.
+            given += Keys(KillEveryone(capped));
+            rolled += Keys(KillEveryone(free));
+            Assert.Equal(sure + Math.Min(rolled - sure, roomForChances), given);
+        }
+    }
+
+    // A player steps into the room, its enemies fall wave by wave until it is clear; a warden's loot comes down too.
+    private static List<GameEvent> ClearRoom(GameWorld world, RoomState room)
+    {
+        var (x, z) = PlacementMath.MiddleCell(room.Cells);
+        world.Player.PlaceAt(world.Level.CellCenter(x, z));
+        var events = Run(world, PlayerInput.None, 1);
+        var warden = room.Enemies.Any(enemy => enemy is CryptWarden);
+        for (var wave = 0; wave < 5 && !room.IsCleared; wave++)
+        {
+            foreach (var enemy in room.Enemies.Where(enemy => !enemy.IsDead).ToList())
+            {
+                enemy.TakeDamage(1_000_000, new List<GameEvent>());
+            }
+
+            events.AddRange(Run(world, PlayerInput.None, 1));
+        }
+
+        Assert.True(room.IsCleared, $"Room {room.Index} did not clear - the test would prove nothing.");
+        if (warden)
+        {
+            events.AddRange(Run(world, PlayerInput.None, GameWorld.WardenLootDelayTicks));
+        }
+
+        return events;
+    }
+
     // ---- The balancing value ------------------------------------------------------------------------------------------
 
     [Theory]
@@ -345,6 +429,35 @@ public class KeyCapTests
         Assert.Equal(sure, Value(figures, "Sure keys"));
         Assert.Equal(locks, Value(figures, "Most keys (cap)"));
         Assert.Equal(locks, Value(figures, "Keys with sure ones and cap (expected)"), 6);
+    }
+
+    [Fact]
+    public void The_report_takes_the_chance_of_every_source_and_none_for_a_room_with_a_sure_key()
+    {
+        // Every source has a chance of its own, and the cap is far out of the way: the expected keys are the sure ones
+        // plus the plain sum of the chances.
+        var balance = Above(Balance.Default, 1000) with
+        {
+            Keys = new KeysBalance { RoomChance = 0.5f, EnemyChance = 0.25f, CryptWardenChance = 0.6f, CrossbowSkeletonChance = 0.2f, MaxAboveLocks = 1000 },
+            Variants = Balance.Default.Variants with
+            {
+                Ghoul = Balance.Default.Variants.Ghoul with { MinDistance = 0, Chance = 0.5f, MaxChance = 0.5f, ChancePerStep = 0f, KeyChance = 0.9f },
+            },
+        };
+        var seed = SeedWith((_, sure) => sure >= 2, balance);
+        var (_, sure) = Count(seed, balance);
+        var built = Zero.Build(seed, balance);
+        var arenas = built.Rooms.Count(room => room.Kind is RoomKind.Combat or RoomKind.Boss);
+        var (ghouls, bats) = (built.Level.GhoulPositions.Count, built.Level.BatPositions.Count);
+        var (wardens, skeletons) = (built.Level.WardenPositions.Count, built.Level.SkeletonPositions.Count);
+        Assert.True(ghouls > 0 && wardens > 0 && skeletons > 0, "A source is missing - the test would prove nothing.");
+
+        var figures = BalanceReport.Measure(built, balance);
+
+        Assert.Equal(sure, Value(figures, "Sure keys"));
+        var chances = ((arenas - sure) * 0.5) + (ghouls * ((0.5 * 0.9) + (0.5 * 0.25))) + (bats * 0.25)
+            + (wardens * (double)0.6f) + (skeletons * (double)0.2f);
+        Assert.Equal(sure + chances, Value(figures, "Keys with sure ones and cap (expected)"), 4);
     }
 
     private static double Value(IReadOnlyList<Figure> figures, string name) =>

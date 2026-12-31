@@ -2321,7 +2321,7 @@ Urteil vom Menschen: „Zu viele Keys droppen. Cap und mindestrate?“ Eine Eben
 
 Alle übrigen Zeilen des Loot-Reports sind zeilengleich: Waffen, Gegenstände, Stufen, Silber, Phiolen und Munition. Weil jede Ebene nur `min(vorher, Schlösser + 1)` Schlüssel bekommt, lassen sich genauso viele Truhen und Türen öffnen wie vorher.
 
-**Balance-Report** (1000 Ebenen): Neu sind die Zeilen „Sure keys“ (1,86), „Most keys (cap)“ (3,48) und „Keys with sure ones and cap (expected)“ (3,41, vorher 5,75; derselbe Wert wie im Loot-Report). „Keys (expected)“ (3,99) und „Keys per lock“ (1,82) rechnen wie bisher nur die Chancen, ohne gesicherte Schlüssel und ohne Grenze. Leben, Heilung, Silber und Kisten sind unverändert.
+**Balance-Report** (1000 Ebenen): Neu sind die Zeilen „Sure keys“ (1,86), „Most keys (cap)“ (3,48) und „Keys with sure ones and cap (expected)“ (3,41, vorher 5,75; derselbe Wert wie im Loot-Report). „Keys (expected)“ (3,99) und „Keys per lock (chances alone)“ (1,82) rechnen wie bisher nur die Chancen, ohne gesicherte Schlüssel und ohne Grenze. Leben, Heilung, Silber und Kisten sind unverändert.
 
 **Zum Ansehen beim Spieltest:**
 

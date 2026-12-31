@@ -125,7 +125,7 @@ public static class BalanceReport
             new(Keys, "Locked doors", lockedDoors),
             new(Keys, "Locked chests", lockedChests),
             new(Keys, "Locks", lockedDoors + lockedChests),
-            new(Keys, "Keys per lock", lockedDoors + lockedChests == 0 ? 0 : keys / (lockedDoors + lockedChests)),
+            new(Keys, "Keys per lock (chances alone)", lockedDoors + lockedChests == 0 ? 0 : keys / (lockedDoors + lockedChests)),
         ];
         figures.AddRange(CappedKeys(level, balance, variant));
 
@@ -161,7 +161,7 @@ public static class BalanceReport
     /// The keys of a level with everything beaten and every arena cleared (issue #1811): the sure ones of the loot plan,
     /// the cap (the locks plus <see cref="KeysBalance.MaxAboveLocks"/>) and what is expected to come - the sure ones plus
     /// the chance keys as far as the cap leaves room, over every outcome of the single chances (not the cap on the
-    /// expected number). "Keys (expected)" above counts the chances alone, without both.
+    /// expected number). "Keys (expected)" and "Keys per lock" above count the chances alone, without both.
     /// </summary>
     private static IEnumerable<Figure> CappedKeys(GeneratedLevel level, Balance balance, VariantBalance variant)
     {
