@@ -5,8 +5,9 @@ using SilverAndAsh.Core.World;
 namespace SilverAndAsh.Core.Tests.World;
 
 /// <summary>
-/// Issue #1825: a level with a large group of rooms far from the three teleporters gets a fourth one there. Checked on
-/// the levels the game generates, with the rooms counted here on their own.
+/// Issue #1825: a level with a large group of rooms far from the three teleporters gets a fourth one there - at least
+/// five combat rooms that belong together, each more than one room away, corridors not counted. Checked on the levels the
+/// game generates, with the ways and the groups counted here on their own.
 /// </summary>
 public class TeleporterFarTests
 {
@@ -21,22 +22,92 @@ public class TeleporterFarTests
         Enumerable.Range(0, Seeds).Select(seed => Catacombs.Build(seed, Balance.Default)).ToArray());
 
     [Fact]
-    public void A_fourth_teleporter_is_added_exactly_when_three_combat_rooms_lie_more_than_three_rooms_from_the_other_three()
+    public void A_fourth_teleporter_is_added_exactly_when_five_far_combat_rooms_belong_together()
     {
         var levelsWith = new Dictionary<int, int>();
+        var apart = 0;
+        var byCorridor = 0;
         Assert.All(Levels.Value, level =>
         {
-            var far = FarCombatRooms(level).Count;
-            levelsWith[far] = levelsWith.GetValueOrDefault(far) + 1;
+            var largest = Groups(level, ThroughCorridors).Select(group => group.Count).FirstOrDefault();
+            levelsWith[largest] = levelsWith.GetValueOrDefault(largest) + 1;
 
             var fourth = level.Teleporters!.Where(plan => plan.Site == TeleporterSite.Far).ToList();
-            Assert.True(fourth.Count == (far >= 3 ? 1 : 0), $"seed {level.Seed}: {far} far combat rooms, {fourth.Count} far teleporters");
+            Assert.True(
+                fourth.Count == (largest >= 5 ? 1 : 0),
+                $"seed {level.Seed}: a group of {largest} far combat rooms, {fourth.Count} far teleporters");
+            apart += largest < 5 && FarCombatRooms(level).Count >= 5 ? 1 : 0;
+            byCorridor += largest >= 5 && Groups(level, ThroughADoor).All(group => group.Count < 5) ? 1 : 0;
         });
 
-        // Counter-check: levels on both sides of the line, two far rooms and three, and some with none at all.
-        Assert.True(levelsWith.GetValueOrDefault(0) > 0, "no level without a far combat room");
-        Assert.True(levelsWith.GetValueOrDefault(2) > 0, "no level with two far combat rooms");
-        Assert.True(levelsWith.GetValueOrDefault(3) > 0, "no level with three far combat rooms");
+        // Counter-check: levels on both sides of the line, levels with enough far rooms that are no group, and groups that
+        // only corridors hold together.
+        Assert.True(levelsWith.GetValueOrDefault(4) > 0, "no level with a group of four");
+        Assert.True(levelsWith.GetValueOrDefault(5) > 0, "no level with a group of five");
+        Assert.True(apart > 0, "no level with five far combat rooms that do not belong together");
+        Assert.True(byCorridor > 0, "no level whose group only corridors hold together");
+    }
+
+    // The level the human named (issue #1825): its lower half is such a group, just large enough.
+    [Fact]
+    public void Seed_2_gets_one_for_its_group_of_five()
+    {
+        var level = Catacombs.Build(2, Balance.Default);
+
+        var group = Groups(level, ThroughCorridors).First();
+
+        Assert.Equal(5, group.Count);
+        Assert.Contains(Far(level).Room, group);
+    }
+
+    // Seed 85 is the one level in a thousand with two such groups, five rooms each.
+    [Fact]
+    public void Of_two_groups_as_large_the_one_with_the_lowest_room_number_gets_it_and_the_other_only_if_that_one_has_no_place()
+    {
+        var level = Catacombs.Build(85, Balance.Default);
+        var groups = Large(level);
+        Assert.Equal(2, groups.Count);
+        Assert.Equal(groups[0].Count, groups[1].Count);
+        Assert.True(groups[0].Min() < groups[1].Min());
+        Assert.Contains(Far(level).Room, groups[0]);
+
+        var other = TeleporterPlacement.PlaceFar(Full(Without(level), groups[0].Contains));
+        Assert.Contains(Far(other).Room, groups[1]);
+    }
+
+    // No level has two large groups of different sizes: here one room beside the group with the higher numbers counts as
+    // a combat room, too.
+    [Fact]
+    public void Of_two_groups_the_larger_one_gets_it_even_with_the_higher_room_numbers()
+    {
+        var level = Without(Catacombs.Build(85, Balance.Default));
+        var grown = level.Rooms
+            .Where(room => room.Kind != RoomKind.Combat)
+            .Select(changed => level with
+            {
+                Rooms = level.Rooms.Select(room => room.Index == changed.Index ? room with { Kind = RoomKind.Combat } : room).ToList(),
+            })
+            .First(each => Large(each) is [var first, var second] && first.Count > second.Count && second.Min() < first.Min());
+
+        Assert.Contains(Far(TeleporterPlacement.PlaceFar(grown)).Room, Large(grown)[0]);
+    }
+
+    // What lies behind a locked door or a cracked wall cannot be walked to and is no part of a group (issue #1825: none
+    // stands behind a locked door). Seed 2 has its group of five only just: one room of it shut off, and none is left.
+    [Theory]
+    [InlineData(DoorKind.Locked)]
+    [InlineData(DoorKind.Cracked)]
+    public void A_room_behind_a_locked_door_or_a_cracked_wall_is_no_part_of_a_group(DoorKind shut)
+    {
+        var level = Without(Catacombs.Build(2, Balance.Default));
+        var cutOff = Large(level)[0]
+            .Select(member => level with
+            {
+                Doors = level.Doors.Select(door => door.Joins(member) ? door with { Kind = shut } : door).ToList(),
+            })
+            .First(each => Large(each).Count == 0);
+
+        Assert.Same(cutOff, TeleporterPlacement.PlaceFar(cutOff));
     }
 
     [Fact]
@@ -54,7 +125,7 @@ public class TeleporterFarTests
     }
 
     [Fact]
-    public void It_stands_in_the_far_room_that_shortens_the_ways_the_most_and_is_no_dead_end_if_it_can()
+    public void It_stands_in_the_room_of_the_group_that_shortens_its_ways_the_most_and_is_no_dead_end_if_it_can()
     {
         var shorter = 0;
         Assert.All(WithFar(), level =>
@@ -128,7 +199,8 @@ public class TeleporterFarTests
     [Fact]
     public void A_room_without_a_free_cell_leaves_it_to_the_next_and_without_any_there_is_none()
     {
-        var level = WithFar().First(level => Candidates(level).Count(room => !IsDeadEnd(level, room)) >= 2);
+        var level = WithFar().First(level =>
+            Large(level).Count == 1 && Candidates(level).Count(room => !IsDeadEnd(level, room)) >= 2);
         var chosen = Far(level).Room;
 
         var other = TeleporterPlacement.PlaceFar(Full(Without(level), room => room == chosen));
@@ -140,16 +212,35 @@ public class TeleporterFarTests
     }
 
     [Fact]
-    public void It_goes_into_a_dead_end_only_if_no_other_far_room_has_a_place()
+    public void It_goes_into_a_dead_end_only_if_no_other_room_of_the_group_has_a_place()
     {
-        var level = WithFar().First(level =>
-            Candidates(level).Any(room => IsDeadEnd(level, room)) && Candidates(level).Any(room => !IsDeadEnd(level, room)));
+        var level = WithFar().First(level => Large(level).Count == 1
+            && Candidates(level).Any(room => IsDeadEnd(level, room))
+            && Candidates(level).Any(room => !IsDeadEnd(level, room)));
 
         var only = Full(Without(level), room => Candidates(level).Contains(room) && !IsDeadEnd(level, room));
         var placed = TeleporterPlacement.PlaceFar(only);
 
         Assert.Contains(Far(placed).Room, Candidates(level));
         Assert.True(IsDeadEnd(level, Far(placed).Room));
+    }
+
+    [Fact]
+    public void A_dead_end_loses_even_to_a_room_that_shortens_the_ways_less()
+    {
+        var (level, dead, through) = WithFar()
+            .Where(level => Large(level).Count == 1)
+            .SelectMany(level =>
+                from dead in Candidates(level)
+                from through in Candidates(level)
+                where IsDeadEnd(level, dead) && !IsDeadEnd(level, through)
+                    && Shortening(level, dead) > Shortening(level, through)
+                select (level, dead, through))
+            .First();
+
+        var only = Full(Without(level), room => room != dead && room != through);
+
+        Assert.Equal(through, Far(TeleporterPlacement.PlaceFar(only)).Room);
     }
 
     [Fact]
@@ -171,14 +262,14 @@ public class TeleporterFarTests
         Assert.All(WithFar(), level =>
         {
             var bare = Without(level);
-            var rooms = Candidates(level);
+            var rooms = Large(level).SelectMany(group => group).ToList();
             var floor = rooms.SelectMany(room => level.Rooms[room].FloorCells).ToList();
 
-            void NoneOn(string kind, Func<(int X, int Z), bool> isOfKind)
+            void NoneOn(string kind, Func<(int X, int Z), bool> isOfKind, GeneratedLevel? stocked = null)
             {
                 var cells = floor.Where(isOfKind).ToHashSet();
                 offered[kind] = offered.GetValueOrDefault(kind) + cells.Count;
-                var only = bare with
+                var only = (stocked ?? bare) with
                 {
                     Rooms = bare.Rooms
                         .Select(room => rooms.Contains(room.Index)
@@ -198,21 +289,33 @@ public class TeleporterFarTests
                 .ToHashSet();
             NoneOn("wall piece", pieces.Contains);
             NoneOn("enemy start", enemies.Contains);
-            NoneOn("well or chest", cell =>
-                (level.Well is { } well && Steps(cell, (well.X, well.Z)) <= 1)
-                || (level.Chests ?? []).Any(chest => Math.Abs(chest.X - cell.X) + Math.Abs(chest.Z - cell.Z) <= 1));
+            // No chest and no fitting stands in a room of a group, so the test puts one of each on a cell of every such room.
+            var spots = rooms.Select(room => (Room: room, Cell: level.Rooms[room].FloorCells[0])).ToList();
+            var chests = spots.Select(spot => new ChestPlan(spot.Cell.X, spot.Cell.Z, spot.Room, ItemTier.Common, false, false)).ToList();
+            NoneOn(
+                "chest",
+                cell => chests.Any(chest => Math.Abs(chest.X - cell.X) + Math.Abs(chest.Z - cell.Z) <= 1),
+                bare with { Chests = [.. bare.Chests ?? [], .. chests] });
+            var wells = spots[0];
+            NoneOn(
+                "well",
+                cell => Steps(cell, wells.Cell) <= 1,
+                bare with { Well = new WellPlan(wells.Cell.X, wells.Cell.Z, wells.Room) });
             NoneOn("fixed body", cell =>
             {
                 var centre = level.Level.CellCenter(cell.X, cell.Z);
                 return level.Level.Solids.Any(solid => solid.Covers(new(centre.X, centre.Z), Level.CellSize / 2f, 0f));
             });
             NoneOn("way through", cell => CutsOff(level.Level, cell));
-            var fittings = bare.Fittings.Models.Select(model => Level.ToGrid(model.Position.X, model.Position.Z)).ToHashSet();
-            NoneOn("fitting", fittings.Contains);
+            var models = spots
+                .Select(spot => new FittedModel("any", bare.Level.CellCenter(spot.Cell.X, spot.Cell.Z), 0f, FittedModelKind.Stone))
+                .ToList();
+            var fittings = models.Select(model => Level.ToGrid(model.Position.X, model.Position.Z)).ToHashSet();
+            NoneOn("fitting", fittings.Contains, bare with { Fittings = bare.Fittings with { Models = [.. bare.Fittings.Models, .. models] } });
         });
 
         // Counter-check: every kind was offered somewhere.
-        Assert.Equal(6, offered.Count);
+        Assert.Equal(7, offered.Count);
         Assert.All(offered, kind => Assert.True(kind.Value > 0, $"no cell of kind '{kind.Key}' was offered"));
     }
 
@@ -311,18 +414,25 @@ public class TeleporterFarTests
         .. world.CrossbowSkeletons.Select(skeleton => skeleton.Body.Position),
     ];
 
-    // Rooms from the nearest of the start rooms, through every door that opens without a key or a broken wall.
+    // For every room behind doors that open without a key or a broken wall: how many rooms it is from the nearest of the
+    // start rooms, a corridor not counted. Gone over again and again until no way gets shorter.
     private static Dictionary<int, int> RoomsFrom(GeneratedLevel level, IEnumerable<int> start)
     {
         var rooms = start.Distinct().ToDictionary(room => room, _ => 0);
-        var queue = new Queue<int>(rooms.Keys);
-        while (queue.TryDequeue(out var room))
+        var changed = true;
+        while (changed)
         {
-            foreach (var next in Neighbours(level, room))
+            changed = false;
+            foreach (var room in rooms.Keys.ToList())
             {
-                if (rooms.TryAdd(next, rooms[room] + 1))
+                foreach (var next in Neighbours(level, room))
                 {
-                    queue.Enqueue(next);
+                    var there = rooms[room] + (level.Rooms[next].Kind == RoomKind.Corridor ? 0 : 1);
+                    if (!rooms.TryGetValue(next, out var known) || there < known)
+                    {
+                        rooms[next] = there;
+                        changed = true;
+                    }
                 }
             }
         }
@@ -336,6 +446,30 @@ public class TeleporterFarTests
             .Select(door => door.RoomA == room ? door.RoomB : door.RoomA)
             .Distinct()
             .ToList();
+
+    // The rooms reached from a room through one door.
+    private static IEnumerable<int> ThroughADoor(GeneratedLevel level, int room) => Neighbours(level, room);
+
+    // The rooms reached from a room through doors and corridors alone.
+    private static IEnumerable<int> ThroughCorridors(GeneratedLevel level, int room)
+    {
+        var seen = new HashSet<int> { room };
+        var open = new Stack<int>([room]);
+        while (open.TryPop(out var here))
+        {
+            foreach (var next in Neighbours(level, here).Where(seen.Add))
+            {
+                if (level.Rooms[next].Kind == RoomKind.Corridor)
+                {
+                    open.Push(next);
+                }
+                else
+                {
+                    yield return next;
+                }
+            }
+        }
+    }
 
     private static bool IsDeadEnd(GeneratedLevel level, int room) => Neighbours(level, room).Count == 1;
 
@@ -352,23 +486,53 @@ public class TeleporterFarTests
         }
 
         return RoomsFrom(level, plans)
-            .Where(room => room.Value > 3 && level.Rooms[room.Key].Kind == RoomKind.Combat)
+            .Where(room => room.Value > 1 && level.Rooms[room.Key].Kind == RoomKind.Combat)
             .Select(room => room.Key)
             .ToList();
     }
 
-    // The far combat and treasure rooms: where a fourth teleporter may stand.
-    private static List<int> Candidates(GeneratedLevel level) =>
-        FromTheThree(level)
-            .Where(room => room.Value > 3 && level.Rooms[room.Key].Kind is RoomKind.Combat or RoomKind.Treasure)
-            .Select(room => room.Key)
+    // The far combat rooms in groups, the largest first, on a tie the one with the lowest room number. Every room takes the
+    // lowest number among the rooms it is linked to, until nothing changes: rooms with the same number are a group.
+    private static List<List<int>> Groups(GeneratedLevel level, Func<GeneratedLevel, int, IEnumerable<int>> linked)
+    {
+        var numbers = FarCombatRooms(level).ToDictionary(room => room, room => room);
+        var changed = true;
+        while (changed)
+        {
+            changed = false;
+            foreach (var room in numbers.Keys.ToList())
+            {
+                foreach (var next in linked(level, room).Where(numbers.ContainsKey))
+                {
+                    if (numbers[next] > numbers[room])
+                    {
+                        numbers[next] = numbers[room];
+                        changed = true;
+                    }
+                }
+            }
+        }
+
+        return numbers
+            .GroupBy(room => room.Value, room => room.Key)
+            .OrderByDescending(group => group.Count())
+            .ThenBy(group => group.Key)
+            .Select(group => group.ToList())
             .ToList();
+    }
+
+    // The groups large enough for a teleporter.
+    private static List<List<int>> Large(GeneratedLevel level) =>
+        Groups(level, ThroughCorridors).Where(group => group.Count >= 5).ToList();
+
+    // The rooms where a fourth teleporter belongs: the largest group large enough for one.
+    private static List<int> Candidates(GeneratedLevel level) => Large(level).FirstOrDefault() ?? [];
 
     private static int Shortening(GeneratedLevel level, int room)
     {
         var near = FromTheThree(level);
         var here = RoomsFrom(level, [room]);
-        return FarCombatRooms(level).Sum(far => near[far] - Math.Min(near[far], here[far]));
+        return Candidates(level).Sum(other => near[other] - Math.Min(near[other], here[other]));
     }
 
     private static int Steps((int X, int Z) a, (int X, int Z) b) => Math.Max(Math.Abs(a.X - b.X), Math.Abs(a.Z - b.Z));
