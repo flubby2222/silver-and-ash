@@ -141,11 +141,14 @@ def build_holster(tilt=-100.0):
     p.box((-.016, -.1, -.13), (.016, -.088, -.086), "brass")                         # Griffkappe
     p.box((-.006, .03, -.082), (.006, .062, -.05), "iron")                           # Hahn
     hood = [ring_xy(0, 0, z, rx, ry) for z, rx, ry in [(-.034, .037, .052), (.0, .038, .054), (.06, .036, .05), (.105, .032, .042)]]
-    p.loft(hood, "pouch")                                                            # Haube ueber Rahmen und Abzug
+    # Haube ueber Rahmen und Abzug. Vorn offen: Die Oeffnung steckt im geschlossenen Mundsaum (Issue #1792).
+    p.loft(hood, "pouch", cap_start=False)
     sleeve = [ring_xy(0, 0, z, rx, ry) for z, rx, ry in [(.1, .025, .03), (.17, .023, .027), (.235, .02, .022)]]
     p.loft(sleeve, "pouch")                                                          # schmaler Laufkoecher
     p.loft([ring_xy(0, 0, -.04, .041, .057), ring_xy(0, 0, -.026, .041, .057), ring_xy(0, 0, -.012, .039, .055)],
-           "rim", cap_start=True, cap_end=False)                                    # Mundsaum
+           "rim")                                                                    # Mundsaum
+    # Der Saum ist auch hinten zu (Issue #1792): Offen blieb zwischen ihm und der Haube ein Spalt von 1 bis 1,5 mm. Der
+    # Deckel kostet die acht Dreiecke, die der vordere Deckel der Haube spart.
     p.box((-.024, -.026, .232), (.024, .026, .256), "iron")                           # Ortband
     for sx in (-1, 1):                                                               # Klappenriemen ueber dem Rahmen
         p.box((sx * .039 - .004, -.055, -.05), (sx * .039 + .004, .055, -.01), "strap")
