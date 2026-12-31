@@ -1,0 +1,43 @@
+diff --git a/src/SilverAndAsh.Core/Photos/MotionScenes.cs b/src/SilverAndAsh.Core/Photos/MotionScenes.cs
+index 53789a0..a355062 100644
+--- a/src/SilverAndAsh.Core/Photos/MotionScenes.cs
++++ b/src/SilverAndAsh.Core/Photos/MotionScenes.cs
+@@ -222,12 +222,18 @@ public static class MotionScenes
+         .. CrossbowSkeletonScenes.Clips(),
+         .. CryptWardenDeathScenes.Clips(),
+         .. CryptWardenSummonScenes.Clips(),
++        new("chest-reveal-epic-clip", "The whole reveal of an Epic piece out of an open chest 2.4 m away: the flashing models, the three strikes, the piece rising (issue #1339).",
++            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Epic, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Epic) + 20 }, FrameEvery: 1),
+         new("chest-reveal-common-clip", "The whole reveal of a Common piece out of an open chest 2.4 m away: the flashing models, the one strike, the piece rising (issue #1339).",
+-            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Common, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Common) + 20 }),
++            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Common, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Common) + 20 }, FrameEvery: 1),
+         new("chest-reveal-vampiric-clip", "The whole reveal of a Vampiric piece out of an open chest 2.4 m away: the flashing models, the five strikes with their rays, the piece rising (issue #1339).",
+-            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Vampiric, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Vampiric) + 20 }),
++            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Vampiric, 0)) { Ticks = ChestReveal.TotalTicks(ItemTier.Vampiric) + 20 }, FrameEvery: 1),
++        new("chest-reveal-vampiric-side-clip", "Probe #1801: the Vampiric reveal seen from 45 degrees to the side, 2.4 m away.",
++            studio => FromTheSide(studio.ChestRevealing(ItemTier.Vampiric, 0), ItemTier.Vampiric, 45f, 2.4f), FrameEvery: 1),
++        new("chest-reveal-vampiric-far-clip", "Probe #1801: the Vampiric reveal seen from 4 m.",
++            studio => FromTheSide(studio.ChestRevealing(ItemTier.Vampiric, 0), ItemTier.Vampiric, 0f, 4f), FrameEvery: 1),
+         new("chest-first-find-clip", "The whole reveal of an Epic piece found for the first time, out of an open chest 2.4 m away: the black models flash, the black piece rises with cracks, bursts into splinters and shows in its colour (issue #1312).",
+-            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Epic, 0)) { FirstFind = true, Ticks = ChestReveal.TotalTicks(ItemTier.Epic) + 70 }),
++            studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Epic, 0)) { FirstFind = true, Ticks = ChestReveal.TotalTicks(ItemTier.Epic) + 70 }, FrameEvery: 1),
+         new("chest-first-find-weapon-clip", "The whole reveal of a Rare weapon (the rifle) found for the first time: the black weapon rises with cracks on its surface, its shell bursts into nine fragments that fly away and fall, and it shows in its colour (issue #1312).",
+             studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Rare, 0, Equipment.Of(WeaponKind.Rifle))) { FirstFind = true, Ticks = ChestReveal.TotalTicks(ItemTier.Rare) + 70 }),
+         ThrowingKnivesScenes.Straight(),
+@@ -295,6 +301,16 @@ public static class MotionScenes
+     // there, otherwise in front), looking at him. The clip shows the blow and the wave running out over the floor.
+     // The warning before a bat spits and the shot (issue #1482), one picture per tick. The bat is held where it
+     // appeared, so its figure can be compared from tick to tick; the clip begins Rest ticks before the warning.
++    // Probe #1801: the same reveal, the player moved around the chest.
++    private static PhotoSetup FromTheSide(GameWorld world, ItemTier tier, float degrees, float metres)
++    {
++        var chest = world.Chests[0];
++        var turn = degrees * MathF.PI / 180f;
++        world.Player.PlaceAt(chest.Position + new Vector3(-MathF.Sin(turn) * metres, 0f, -MathF.Cos(turn) * metres));
++        PhotoStudio.Face(world.Player, chest.Position + new Vector3(0f, 0.9f, 0f));
++        return new PhotoSetup(world) { Ticks = ChestReveal.TotalTicks(tier) + 20 };
++    }
++
+     private static MotionScene BatSpitClip(string name, int metres) =>
+         new(name, $"A bat {metres} m away wraps itself in its wings before it spits, rips them open with the shot and beats on; the bolt flies at the player (issue #1482).",
+             studio =>

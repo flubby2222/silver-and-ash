@@ -1,0 +1,245 @@
+diff --git a/src/SilverAndAsh.Game/Rendering/ChestRevealView.cs b/src/SilverAndAsh.Game/Rendering/ChestRevealView.cs
+index 70d06d1..98a8162 100644
+--- a/src/SilverAndAsh.Game/Rendering/ChestRevealView.cs
++++ b/src/SilverAndAsh.Game/Rendering/ChestRevealView.cs
+@@ -61,20 +61,238 @@ internal static class ChestRevealView
+         var yaw = Matrix4x4.CreateRotationY(ChestPose.Yaw(chest.Plan.Front)) * Matrix4x4.CreateTranslation(chest.Position);
+         var colour = Colour(ChestReveal.StageColour(stage));
+ 
++        // The breath before a strike (issue #1801): how long it is, how far it is (0 to 1) and how strong (1 to 5).
++        var last = stage + 1 == ChestReveal.StrikeCount(tier);
++        var left = stage < ChestReveal.StrikeCount(tier) ? ChestReveal.StrikeTick(stage + 1) - time : float.MaxValue;
++        var span = last ? 29 : 14 + (stage * 3);
++        var breath = Math.Clamp(1f - (left / span), 0f, 1f);
++        var level = tier == ItemTier.Common ? 2 : last ? 5 : stage + 1;
++
+         shader.SetGlow(1f);
+-        DrawPlane(yaw, colour, tier, time);
+-        if (stage >= 1)
++        // Brighter only in one hard step to the lighter palette colour, no fade.
++        DrawPlane(yaw, breath >= 0.7f ? Mix(colour, 0.55f) : colour, tier, time);
++        if (breath > 0f)
++        {
++            // The rays of the strike before (before the first strike: those to come) are pulled into the chest.
++            DrawPulledRays(yaw, tier, stage, time, breath, span, colour);
++        }
++        else if (stage >= 1)
+         {
+             DrawRays(yaw, tier, stage, tick, time, colour);
++        }
++
++        if (stage >= 1)
++        {
+             DrawParticles(yaw, stage, time, colour);
+         }
+ 
+         DrawSparks(yaw, tier, tick, time);
+         DrawFlash(pickups, drop, chest, tick, seconds, shader, models, discovery);
++        if (breath > 0f)
++        {
++            DrawVortex(yaw, colour, breath, 3 + (2 * level), level, embers: false, shader.CameraPosition);
++        }
++
+         DrawRising(pickups, drop, chest, tick, alpha, seconds, shader, models, discovery, shards);
+         shader.SetGlow(0f);
+     }
+ 
++    // A grid of ray cells that stands upright over the mouth of the chest, turned to the eye. Everything of the breath sits
++    // on this grid, so it moves in whole cells and the dot pattern never creeps. Opaque, hard edges, no blending.
++    private readonly record struct Board(Vector3 Mouth, Vector3 Across, Vector3 Near)
++    {
++        public static Board Facing(Matrix4x4 yaw, Vector3 camera)
++        {
++            var mouth = Vector3.Transform(new Vector3(0f, PlaneTop + 0.008f, 0.04f), yaw);
++            var near = camera - mouth;
++            near.Y = 0f;
++            near = near.LengthSquared() > 1e-6f ? Vector3.Normalize(near) : Vector3.UnitZ;
++            return new Board(mouth, Vector3.Normalize(Vector3.Cross(Vector3.UnitY, near)), near);
++        }
++
++        // The cell in column `column` and row `row` (0 at the mouth), `depth` metres towards the eye. Call inside Begin(Quads).
++        public void Put(int column, int row, float depth, Color paint)
++        {
++            var centre = Mouth + (Across * (column * Cell)) + new Vector3(0f, (row + 0.5f) * Cell, 0f) + (Near * depth);
++            var side = Across * (Cell * 0.5f);
++            var up = new Vector3(0f, Cell * 0.5f, 0f);
++            Rlgl.Color4ub(paint.R, paint.G, paint.B, paint.A);
++            Span<Vector3> corners = [centre - side - up, centre + side - up, centre + side + up, centre - side + up];
++            for (var pass = 0; pass < 2; pass++)
++            {
++                for (var index = 0; index < 4; index++)
++                {
++                    var corner = corners[pass == 0 ? index : 3 - index];
++                    Rlgl.Vertex3f(corner.X, corner.Y, corner.Z);
++                }
++            }
++        }
++
++        // Where a point of the chest (world) lies on the grid: column, row and depth (never in the plane of the grid itself).
++        public (int Column, int Row, float Depth) Place(Vector3 at)
++        {
++            var away = at - Mouth;
++            var depth = Vector3.Dot(away, Near);
++            depth = depth < 0f ? Math.Min(depth, -0.02f) : Math.Max(depth, 0.02f);
++            return ((int)MathF.Round(Vector3.Dot(away, Across) / Cell), (int)MathF.Floor(away.Y / Cell), depth);
++        }
++    }
++
++    private static float Mod(float value, float period) => value - (period * MathF.Floor(value / period));
++
++    // A short chain along a path (0 to 1): the places behind `head`, each `apart` metres from the one before, the head first.
++    private static int Chain(Func<float, Vector3> path, float head, float apart, Span<Vector3> links)
++    {
++        var along = Math.Min(head, 1f);
++        var count = 0;
++        links[count++] = path(along);
++        while (count < links.Length && along > 0f)
++        {
++            along = Math.Max(0f, along - 0.004f);
++            var at = path(along);
++            if (Vector3.Distance(at, links[count - 1]) >= apart)
++            {
++                links[count++] = at;
++            }
++        }
++
++        return count;
++    }
++
++    // The rays pulled back into the chest: they shorten from the tip, ever faster, and break into dashes that run down.
++    private static void DrawPulledRays(Matrix4x4 yaw, ItemTier tier, int stage, float time, float t, int span, Color colour)
++    {
++        var count = ChestReveal.RayCount(Math.Max(stage, 1));
++        var perSide = count / 2;
++        var lengthFactor = tier == ItemTier.Common ? 0.62f : 1f;
++        var widthFactor = tier == ItemTier.Common ? 0.8f : 1f;
++        var sway = stage >= 4 ? 3f * MathF.Sin(time * 0.05f) : 0f;
++        Rlgl.Begin(DrawMode.Quads);
++        for (var side = -1; side <= 1; side += 2)
++        {
++            for (var rank = 0; rank < perSide; rank++)
++            {
++                var degrees = 14f + (20f * rank / Math.Max(perSide - 1, 1)) + (side * sway * 0.5f);
++                var angle = MathF.PI / 180f * degrees * side;
++                // The same places, lengths and widths as DrawRays at full growth: no jump when the breath begins.
++                var length = (0.95f + (0.12f * (rank % 3)) + (0.07f * count)) * 0.85f * lengthFactor;
++                var width = (0.07f + (0.008f * count)) * widthFactor * 1.1f;
++                var origin = new Vector3(side * (0.04f + (0.03f * rank)), PlaneTop + 0.012f, RayDepth - (0.01f * rank));
++                DrawPulledRay(yaw, origin, angle, length, stage == 0 ? width * 1.6f : width, colour, stage == 0 ? (tier == ItemTier.Common ? 0.9f : 0.5f) : 0f, t, span, 0.15f * rank);
++                DrawEmber(yaw, origin, width * (stage == 0 ? t : 1f - (0.6f * t)), colour);
++            }
++        }
++
++        Rlgl.End();
++    }
++
++    private static void DrawPulledRay(Matrix4x4 yaw, Vector3 origin, float angle, float length, float width, Color colour, float reach, float t, int span, float shift)
++    {
++        const float Period = 0.36f;
++        var along = new Vector3(MathF.Sin(angle), MathF.Cos(angle), 0f);
++        var across = new Vector3(MathF.Cos(angle), -MathF.Sin(angle), 0f);
++        var rows = (int)(length / Cell);
++        var columns = Math.Max(1, (int)(width / Cell));
++        // Before the first strike there is no ray yet: only a part of it comes in and is swallowed.
++        var coming = reach > 0f;
++        var top = rows * (1f - MathF.Pow(t, 2.2f));
++        var bottom = coming ? top - (rows * reach * Math.Clamp(t / 0.25f, 0f, 1f)) : 0f;
++        var sunk = shift + (span * ((0.022f * t) + (0.022f * t * t * t)));
++        var gaps = coming ? 0.5f : Math.Clamp((t - 0.08f) / 0.3f, 0f, 1f) * 0.5f;
++        for (var row = (int)Math.Max(bottom, 0f); row < top; row++)
++        {
++            if (Mod((row * Cell) + sunk, Period) < gaps * Period)
++            {
++                continue;
++            }
++
++            var fraction = row / (float)Math.Max(rows, 1);
++            var density = (1f - (0.8f * fraction * fraction)) * ChestReveal.RayFootDensity((row + 0.5f) / Math.Max(rows, 1));
++            for (var column = 0; column < columns; column++)
++            {
++                var u = columns == 1 ? 0f : ((column / (float)(columns - 1)) * 2f) - 1f;
++                var thin = density * (1f - (0.35f * MathF.Abs(u)));
++                if (thin * 16f <= Bayer[row & 3, column & 3])
++                {
++                    continue;
++                }
++
++                var paint = MathF.Abs(u) < 0.35f ? Mix(colour, 0.55f) : colour;
++                Cell2(yaw, origin + (along * ((row + 0.5f) * Cell)) + (across * (u * width * 0.5f)), paint);
++            }
++        }
++    }
++
++    // Sparks (and with `embers` pieces of glow among them) that fall into the chest on a spiral, ever faster. The last one
++    // goes in exactly on the strike. Coarse: a spark has a head of 2 x 2 cells and a short tail, an ember is a fat cross.
++    private static void DrawVortex(Matrix4x4 yaw, Color colour, float t, int count, int level, bool embers, Vector3 camera)
++    {
++        var board = Board.Facing(yaw, camera);
++        var turns = 0.9f + (0.12f * level);
++        var bright = Mix(colour, 0.55f);
++        Span<Vector3> links = stackalloc Vector3[5];
++        Rlgl.Begin(DrawMode.Quads);
++        for (var index = 0; index < count; index++)
++        {
++            var start = index == 0 ? 0f : ChestReveal.Hash(index, 11) * 0.45f;
++            var end = index == 0 ? 1f : Math.Max(start + 0.45f, 0.78f + (0.22f * ChestReveal.Hash(index, 13)));
++            var passed = (t - start) / (end - start);
++            if (passed < 0f || passed >= 1f)
++            {
++                continue;
++            }
++
++            var phase = index * 2.399963f;
++            // Without embers (with the pulled rays) the sparks circle further out, around the fan of the rays.
++            var wide = (embers ? 0.28f : 0.44f) + (0.045f * level) + (0.14f * ChestReveal.Hash(index, 17));
++            var tall = 0.34f + (0.075f * level) + (0.22f * ChestReveal.Hash(index, 19));
++            Vector3 Path(float fallen)
++            {
++                var angle = phase + (turns * MathF.Tau * MathF.Pow(fallen, 1.25f));
++                var radius = 0.03f + (wide * MathF.Pow(1f - fallen, 0.8f));
++                return Vector3.Transform(new Vector3(radius * MathF.Cos(angle), PlaneTop + 0.02f + (tall * MathF.Pow(1f - fallen, 1.2f)), 0.04f + (radius * 0.55f * MathF.Sin(angle))), yaw);
++            }
++
++            void Square((int Column, int Row, float Depth) at, int edge, Color paint, bool cross)
++            {
++                for (var x = 0; x < edge; x++)
++                {
++                    for (var y = 0; y < edge; y++)
++                    {
++                        var rim = x == 0 || x == edge - 1;
++                        var cap = y == 0 || y == edge - 1;
++                        if (cross && rim && cap)
++                        {
++                            continue;
++                        }
++
++                        board.Put(at.Column + x - (edge / 2), at.Row + y, at.Depth, cross && !rim && !cap ? bright : paint);
++                    }
++                }
++            }
++
++            var fallenNow = MathF.Pow(passed, 1.6f);
++            var young = passed < 0.1f;
++            var head = board.Place(Path(fallenNow));
++            if (embers && index % 3 == 0)
++            {
++                Square(head, young ? 2 : level >= 3 ? 4 : 3, colour, cross: !young);
++                continue;
++            }
++
++            // The tail: where the spark has just been, a short chain that gets thinner.
++            var linked = young ? 1 : Chain(Path, fallenNow, 0.036f, links);
++            for (var link = linked - 1; link > 0; link--)
++            {
++                Square(board.Place(links[link]), link < 3 ? 2 : 1, colour, cross: false);
++            }
++
++            Square(head, young ? 1 : head.Depth > 0f ? 3 : 2, bright, cross: false);
++        }
++
++        Rlgl.End();
++    }
++
+     private static Color Colour(HudColor colour) => new(colour.R, colour.G, colour.B, (byte)255);
+ 
+     private static Color Mix(Color colour, float toWhite)
