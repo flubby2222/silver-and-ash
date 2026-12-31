@@ -11,7 +11,7 @@ public readonly record struct LastStand(Vector3 Place, int Health, float TimerLi
 /// (<see cref="HitStopSettings.ShowsWithTheImpact"/>). <c>Core</c>'s rules deal the damage in the tick of the swing; the edge is seen to
 /// arrive 8.4 ticks later, the point of the blade 9.2 (<see cref="HitStop.SecondsToImpact"/>). What
 /// shows and sounds the hit - the flash, the hit sound, the life bar, the death, and the sparks and the clang of a blow that bounces
-/// off (issue #1618) - waits here until then. What a kill brings - loot, experience, its messages, Gorm's fall - waits
+/// off (issue #1618) or lands on a guarded front (issue #1802) - waits here until then. What a kill brings - loot, experience, its messages, Gorm's fall - waits
 /// with the killing blow (issue #1558, <c>HeldBlows.Rewards.cs</c>). The hit-stop, the shake
 /// and the hands have a clock of their own for the impact and take the events of the tick itself.
 /// <para>
@@ -151,6 +151,10 @@ public sealed partial class HeldBlows(int playerId)
             {
                 _blows.Add(new Blow(off.TargetId, due, [off]));
             }
+            else if (events[i] is HitGuarded guarded && _blows.LastOrDefault(blow => blow.Tick == due && Wards(guarded, blow)) is { } warded)
+            {
+                warded.Events.Add(guarded);
+            }
             else if (DeathOf(events[i]) is { } dead && Waiting(dead) is { } last)
             {
                 var byTheBlow = LastHitOn(events, i, dead) is { } killer && IsHeld(killer);
@@ -269,6 +273,10 @@ public sealed partial class HeldBlows(int playerId)
     // once, because no hit sound takes its place.
     private AttackDeflected? BouncesOff(GameEvent gameEvent) =>
         gameEvent is AttackDeflected off && off.PlayerId == playerId && HitStopSettings.ShowsWithTheImpact(Weapons.ForDamage(off.Weapon)) ? off : null;
+
+    // The sparks of a hit on a guarded front (issue #1802) come with the hit itself.
+    private static bool Wards(HitGuarded guarded, Blow blow) => blow.Events.OfType<TargetHitBy>().Any(
+        hit => hit.TargetId == guarded.TargetId && hit.PlayerId == guarded.PlayerId && hit.Weapon == Weapons.ForDamage(guarded.Weapon));
 
     private Blow? Waiting(int targetId) => _blows.LastOrDefault(blow => blow.TargetId == targetId);
 

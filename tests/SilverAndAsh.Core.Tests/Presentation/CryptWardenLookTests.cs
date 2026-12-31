@@ -2,13 +2,14 @@ using System.Buffers.Binary;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
+using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Presentation;
 
 namespace SilverAndAsh.Core.Tests.Presentation;
 
 /// <summary>
 /// The crypt warden (issue #1331, model "R6" of issue #1325): one model of 18 parts with their pivots, closed all round,
-/// under 3000 triangles; red only in the eye of the second picture, which differs from the first in the eye alone.
+/// under 3200 triangles, under 4000 with the wound in its back (issue #1802); red only in the eye of the second picture, which differs from the first in the eye alone.
 /// The old two-model format of issue #530 is replaced on purpose: the figure now moves in one model (see CryptWardenSwingTests).
 /// </summary>
 public class CryptWardenLookTests
@@ -19,8 +20,9 @@ public class CryptWardenLookTests
         "upper_arm_l", "forearm_l", "hand_l", "upper_arm_r", "forearm_r", "hand_r", "pole", "lantern",
     ];
 
-    // Limit of the warden's models since the probe of issue #1026.
-    private const int MaxTriangles = 3000;
+    // Limits of issue #1802: the figure with the open wound (before: 3000, since the probe of issue #1026), and with the add-on in it.
+    private const int MaxTriangles = 3200;
+    private const int MaxTrianglesWithTheWound = 4000;
 
     // The eye's island in the 128 x 128 picture: x 96 to 108, rows 54 to 64 of the PNG (FIELD in tools/models/warden_r6_auge.py).
     // Narrowed with the atlas of issue #1455: the rest of the earlier field now holds the shoulder plate and metal fittings.
@@ -51,13 +53,23 @@ public class CryptWardenLookTests
     }
 
     [Fact]
-    public void The_file_has_fewer_than_3000_triangles_and_every_part_is_closed_all_round()
+    public void Figure_and_wound_stay_within_their_triangles_and_every_part_is_closed_all_round()
     {
         var bytes = File.ReadAllBytes(Model(CryptWardenLook.FileName));
         var triangles = TrianglesOf(bytes);
-        var corners = GlbVertices.Read(bytes);
+        var corners = new Dictionary<string, Vector3[]>(GlbVertices.Read(bytes));
+        var wound = File.ReadAllBytes(Model(CryptWardenWoundLook.FileName));
 
-        Assert.InRange(triangles.Values.Sum(indices => indices.Length / 3), 1, MaxTriangles - 1);
+        var ofTheFigure = triangles.Values.Sum(indices => indices.Length / 3);
+        Assert.InRange(ofTheFigure, 1, MaxTriangles - 1);
+        Assert.InRange(ofTheFigure + TrianglesOf(wound).Values.Sum(indices => indices.Length / 3), ofTheFigure + 1, MaxTrianglesWithTheWound - 1);
+
+        foreach (var (name, places) in GlbVertices.Read(wound))
+        {
+            triangles.Add(name, TrianglesOf(wound)[name]);
+            corners.Add(name, places);
+        }
+
         foreach (var (name, indices) in triangles)
         {
             // Corners at the same place count as one (flat faces split them); then every edge has exactly two faces.
@@ -124,7 +136,7 @@ public class CryptWardenLookTests
     public void Blood_red_is_only_in_the_eye_and_only_in_the_announce_picture()
     {
         var blood = BloodRed();
-        foreach (var (file, red) in new[] { (Path.ChangeExtension(CryptWardenLook.FileName, ".png"), false), (CryptWardenLook.AnnouncePictureFile, true) })
+        foreach (var (file, red) in new[] { (CryptWardenLook.PictureFile, false), (CryptWardenLook.AnnouncePictureFile, true) })
         {
             var (width, height, rgba) = TestPng.Read(Model(file));
             var found = new List<(int X, int Y)>();
@@ -149,9 +161,22 @@ public class CryptWardenLookTests
     }
 
     [Fact]
+    public void The_model_carries_the_picture_beside_it()
+    {
+        // The figure got its wound and a new file (issue #1802), its picture stayed: the one in the model is the one beside it.
+        var model = File.ReadAllBytes(Model(CryptWardenLook.FileName));
+        var from = model.AsSpan().IndexOf("PNG"u8) - 1;
+        var inside = TestPng.Read(model[from..(model.AsSpan().IndexOf("IEND"u8) + 8)]);
+        var beside = TestPng.Read(Model(CryptWardenLook.PictureFile));
+
+        Assert.Equal((beside.Width, beside.Height), (inside.Width, inside.Height));
+        Assert.Equal(beside.Rgba, inside.Rgba);
+    }
+
+    [Fact]
     public void The_two_pictures_differ_only_in_the_eye()
     {
-        var rest = TestPng.Read(Model(Path.ChangeExtension(CryptWardenLook.FileName, ".png")));
+        var rest = TestPng.Read(Model(CryptWardenLook.PictureFile));
         var announce = TestPng.Read(Model(CryptWardenLook.AnnouncePictureFile));
 
         Assert.Equal((rest.Width, rest.Height), (announce.Width, announce.Height));

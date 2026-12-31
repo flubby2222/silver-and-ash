@@ -24,7 +24,7 @@ public sealed partial class CryptWardenReactions
         {
             case CryptWardenHit { Kind: DamageKind.Strike } hit:
                 _reactions[hit.WardenId] = HitReaction.Struck(hit.Critical);
-                _posed.Remove(hit.WardenId);   // a new jerk, until the pose takes the blow
+                BearingOf(hit.WardenId).Jerked();   // a new jerk, until the pose takes the blow
                 break;
             case CryptWardenDied dead:
                 _sinceDeath[dead.WardenId] = 0f;
@@ -51,6 +51,7 @@ public sealed partial class CryptWardenReactions
         }
 
         PassCalls(hold);
+        PassWounds(hold);
     }
 
     /// <summary>

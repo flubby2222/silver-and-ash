@@ -3,7 +3,7 @@
 Uebergabe der abgenommenen Probe #1264, Fassung B Runde 2 ("auf den Fersen, am Stab haengend"): Branch
 chore/tode-skelett-waechter-1264, design/proben/animation/tode-skelett-waechter-1264/ (waechter.py, gemeinsam.py,
 runde2/waechter2.py). Die Haltungen sind dieselben, die Fassungen A und B aus Runde 1 sind nicht mit uebernommen.
-Gerechnet wird auf assets/models/warden_r6.glb; die Glieder bleiben die des Modells, Knie und Ellbogen beugen nur in die
+Gerechnet wird auf assets/models/warden_r7.glb; die Glieder bleiben die des Modells, Knie und Ellbogen beugen nur in die
 Richtung der Ruhehaltung.
 
 Koordinaten wie im Spiel: y oben, die Figur blickt nach +z, -x ist ihre rechte Seite.
@@ -29,7 +29,7 @@ import numpy as np
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(TOOLS, "..", "..")
-SOURCE = os.path.join(ROOT, "assets", "models", "warden_r6.glb")
+SOURCE = os.path.join(ROOT, "assets", "models", "warden_r7.glb")
 TARGET = os.path.join(ROOT, "assets", "models", "warden_death.bin")
 SOURCES = os.path.join(TOOLS, "warden_death_sources.sha256")
 
