@@ -1,17 +1,15 @@
-using SilverAndAsh.Core.Discovery;
 using SilverAndAsh.Core.Gameplay;
-using SilverAndAsh.Core.Presentation;
 
-namespace SilverAndAsh.Game.Rendering;
+namespace SilverAndAsh.Core.Presentation;
 
 /// <summary>
 /// The breath of the chest before every strike of the reveal (issue #1801, accepted trial piece "E1", round 4 of
-/// design/proben/animation/truhe-astra-1801): the light gathers into a cone of rays and is drawn back into the chest, two
+/// design/proben/animation/truhe-astra-1801, on branch chore/truhen-effekt-1801): the light gathers into a cone of rays and is drawn back into the chest, two
 /// trails of single cells circle into it, and the strike follows. Only numbers and times stand here, no drawing;
-/// <see cref="ChestBreathView"/> draws them. A "stage" is the number of strikes that have struck, so the breath of a stage
+/// the game draws them (<c>ChestBreathView</c>). A "stage" is the number of strikes that have struck, so the breath of a stage
 /// is the one before strike <c>stage + 1</c>. Lengths are metres, times are ticks, progress runs from 0 to 1.
 /// </summary>
-internal static class ChestBreath
+public static class ChestBreath
 {
     /// <summary>The edge of one dot of the cone and the trails, the same as that of a ray.</summary>
     public const float Cell = 0.018f;
