@@ -86,10 +86,27 @@ internal sealed class FightThreats(GameWorld world, Balance balance, float react
             return;
         }
 
+        if (ghoul.Leap is { Phase: not GhoulLeapPhase.None } leap)
+        {
+            AddLeap(leap, dangers);
+            return;
+        }
+
         // The stronger variant is drawn bigger, and its arm reaches farther.
         var reach = balance.Ghoul.HitReach * (ghoul.IsVariant ? balance.Variants.Ghoul.ReachFactor : 1f);
         var zone = new StrikeZone(Flat(ghoul.Position), reach, Flat(ghoul.Facing), Cos(balance.Ghoul.AttackHalfAngle));
         dangers.Add(new BlowDanger(zone, (1f - ghoul.WindUpProgress) * balance.Ghoul.WindUpTime));
+    }
+
+    // The leap of the stronger ghoul (issue #1581) strikes a circle round the spot where the player stood at the take-off: until then nothing
+    // the bot does gets it out of the way. Its reaction time has run by then, for it has seen the announcement.
+    private void AddLeap(GhoulLeap leap, List<Danger> dangers)
+    {
+        if (leap is { Phase: GhoulLeapPhase.Flying, TicksToStrike: > 0, FallsShort: false })
+        {
+            var zone = new StrikeZone(Flat(leap.Aim), balance.GhoulLeap.HitRadius, Vector2.UnitY, -1f);
+            dangers.Add(new BlowDanger(zone, leap.TicksToStrike * SimulationClock.SecondsPerTick));
+        }
     }
 
     private void AddWarden(CryptWarden warden, Player player, List<Danger> dangers)

@@ -20,6 +20,9 @@ public static class GhoulGait
     /// <summary>The gait goes out over 12 ticks.</summary>
     public const float FallSeconds = 12f / 60f;
 
+    // So long the picture takes to come into step (InStep).
+    private const float InStepSeconds = 0.1f;
+
     /// <summary>
     /// The state after <paramref name="seconds"/> at <paramref name="speed"/> (metres per second, level): the new phase (radians)
     /// and the new gait weight, 0..1.
@@ -40,6 +43,21 @@ public static class GhoulGait
     {
         ArgumentNullException.ThrowIfNull(ghoul);
         return ghoul.Stagger.IsActive && GhoulRecoilPose.Reacts(ghoul) ? 0f : seconds;
+    }
+
+    /// <summary>
+    /// The phase of the picture brought in step with the rules: the stronger ghoul leaps out of a certain step (<see cref="GhoulLeap.Stride"/>,
+    /// issue #1581), so its picture has to be in that step. Unnoticeably within a few ticks, and at once where the picture does not crawl anyway.
+    /// </summary>
+    public static float InStep(float phase, GhoulLeap? leap, float seconds)
+    {
+        if (leap is null)
+        {
+            return phase;
+        }
+
+        var off = MathF.IEEERemainder((leap.Stride * MathF.Tau) - phase, MathF.Tau);
+        return phase + (off * (leap.Phase is GhoulLeapPhase.None or GhoulLeapPhase.TurningBack ? Math.Clamp(seconds / InStepSeconds, 0f, 1f) : 1f));
     }
 
     /// <summary>The level speed of <paramref name="velocity"/>, metres per second.</summary>

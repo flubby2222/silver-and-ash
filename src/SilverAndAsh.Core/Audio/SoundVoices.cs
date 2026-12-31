@@ -18,6 +18,9 @@ public static class SoundVoices
 
         // One for each crypt warden of a level that calls (issue #1567), and one for a call that still rings out or fades.
         [SoundKind.CryptWardenSummonWindUp] = 3,
+
+        // One for each ghoul that announces a leap (issue #1581), likewise.
+        [SoundKind.GhoulLeapAnnounced] = 3,
     };
 
     /// <summary>The voices of <paramref name="kind"/>: 1 unless the table says otherwise.</summary>

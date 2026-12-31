@@ -85,6 +85,9 @@ public enum SeedStream
 
     /// <summary>Where the ghouls a crypt warden calls come out (<c>GameWorld</c>, issue #1567).</summary>
     Summons,
+
+    /// <summary>When a stronger ghoul leaps (<c>WorldBuilder.Figures</c>, issue #1581); every ghoul gets a seed of its own from it.</summary>
+    Leaps,
 }
 
 /// <summary>
@@ -125,6 +128,7 @@ public static class SeedStreams
         SeedStream.PropPlace => (seed * 5209) ^ 0x3B0C_1443,
         SeedStream.Wardens => (seed * 4691) ^ 0x3A4D_1518,
         SeedStream.Summons => (seed * 7027) ^ 0x6C0D_1567,
+        SeedStream.Leaps => (seed * 5639) ^ 0x1EA9_1581,
         _ => throw new ArgumentOutOfRangeException(nameof(stream), stream, "No such seed stream."),
     });
 

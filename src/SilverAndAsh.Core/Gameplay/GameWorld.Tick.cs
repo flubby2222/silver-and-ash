@@ -152,7 +152,7 @@ public sealed partial class GameWorld
         {
             if (!_asleep.Contains(ghoul.Id) && ((IEnemy)ghoul).IsOut && !IsShowroom)
             {
-                ghoul.Act(_enemyLevel, Players, ObstaclesFor(ghoul), _events, EnemyPaths());
+                ghoul.Act(_enemyLevel, Players, ObstaclesFor(ghoul), _events, EnemyPaths(), Enemies);
             }
 
             ghoul.Tick(_events);

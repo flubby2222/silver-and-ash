@@ -104,6 +104,7 @@ internal sealed class GhoulAnimations(bool tableGait = true)
         if (tableGait)
         {
             (state.CrawlPhase, state.Crawl) = GhoulGait.Advance(state.CrawlPhase, state.Crawl, GhoulGait.SpeedOf(ghoul.Velocity), GhoulGait.SecondsOf(ghoul, state.Seconds));
+            state.CrawlPhase = GhoulGait.InStep(state.CrawlPhase, ghoul.Leap, state.Seconds);
         }
         else
         {
@@ -196,6 +197,7 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
     private readonly GhoulStrikes _strikes = new();
     private readonly HitRecoils _recoils = new(HitRecoilProfile.Ghoul);
     private readonly GhoulStaggers _staggers = new();
+    private readonly GhoulLeapSteps _leapSteps = new();
     private readonly Dictionary<int, GhoulRecoilBody> _reacting = [];
     private readonly int _head = IndexOfHead(ordinaryModel);
     private readonly int _strongHead = strongModel is null ? -1 : IndexOfHead(strongModel);
@@ -235,6 +237,7 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
             _strikes.Forget(ghoul.Id);
             _recoils.Forget(ghoul.Id);
             _staggers.Forget(ghoul.Id);
+            _leapSteps.Forget(ghoul.Id);
             _reacting.Remove(ghoul.Id);
             return;
         }
@@ -280,7 +283,15 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
         if (recoil.Active || stagger.Active)
         {
             var own = GhoulRecoilPose.Pose(posture, recoil, model.Rig.Pivots, _turns, stagger);
+            _leapSteps.Forget(ghoul.Id);   // torn away, no hand or foot stands where it did in the leap
             _reacting[ghoul.Id] = new GhoulRecoilBody([.. _turns], own * Matrix4x4.CreateRotationY(recoil.Yaw - worldYaw));
+            figure = own * place;
+        }
+        else if (_leapSteps.Hold(ghoul, posture, place, model.Rig.Pivots, _turns, state.Seconds))
+        {
+            // Leaping, its hands and feet stay where they were set down (issue #1581); the frost and the flames know it as they do a hit.
+            var own = posture.Figure(state.EasedFlinch, 0f);
+            _reacting[ghoul.Id] = new GhoulRecoilBody([.. _turns], own);
             figure = own * place;
         }
         else

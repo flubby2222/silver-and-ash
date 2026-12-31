@@ -20,7 +20,9 @@ internal sealed class AttackTally : IEquatable<AttackTally>
     // Gorm's chain alone: its own event comes only when the swing is over (see Add).
     private static readonly (string Name, Func<GameEvent, bool> Announces, Func<GameEvent, bool>? Hits)[] Kinds =
     [
-        ("ghoul", e => e is GhoulWindUp, e => e is GhoulStruck { Hit: true }),
+        ("ghoul", e => e is GhoulWindUp, e => e is GhoulStruck { Hit: true, InLeap: false }),
+        ("ghoul leap", e => e is GhoulLeapAnnounced, e => e is GhoulStruck { Hit: true, InLeap: true }),
+        ("ghoul take-off", e => e is GhoulLeapt, _ => false),   // how many of the leaps announced it did (issue #1581); their hits are counted there
         ("bat dive", e => e is BatScreeched, e => e is BatBit),
         ("bat spit", e => e is BatSpitWindUp, e => e is ProjectileHitPlayer { Kind: ProjectileKind.BloodBolt }),
         ("skeleton shot", e => e is CrossbowSkeletonWindUp, e => e is ProjectileHitPlayer { Kind: ProjectileKind.CrossbowBolt }),

@@ -68,6 +68,7 @@ public static class BalanceFile
         "cryptWarden.knockbackFactor", "weight.heavyKnockbackMax", "counter.knockback",   // 0 = no push; a counter still breaks the attack off (issue #1087)
         "impact.wallDamage", "impact.enemyDamage", "impact.minPathLeft", "impact.shove",   // 0 = no damage, any path counts, not moved (issue #1035)
         "gorm.chargeTurnRate", "gorm.chargeMinDistance", "gorm.chargeDamage", "gorm.chargeKnockback", "gorm.chargeClubReach", "gorm.chargeCooldown", "gorm.chargeRepeatWindUp",   // 0 = runs straight, at any distance, ... (issue #1231)
+        "ghoulLeap.chance", "ghoulLeap.damage",   // 0 = never leaps, a leap without damage (issue #1581)
         "attackTurns.gap", "attackTurns.behindDelay", "attackTurns.waitPace", "attackTurns.keepPlaceTime",   // 0 = attacks land together, from behind as often, waiting enemies stand and lose their place with their reach (issue #1403)
         "hitShake.dealt.light.radians", "hitShake.dealt.light.seconds", "hitShake.dealt.heavy.radians", "hitShake.dealt.heavy.seconds",   // 0 = no shake (issue #1021)
         "hitShake.taken.light.radians", "hitShake.taken.light.seconds", "hitShake.taken.heavy.radians", "hitShake.taken.heavy.seconds",
@@ -86,6 +87,8 @@ public static class BalanceFile
         ["coat.crossStretch"] = 1,               // neighbouring lanes of the coat may part at least as far as at rest (issue #1135)
         ["player.emptyLevelSpeedFactor"] = 0.5,
         ["player.critDamage"] = 1,          // below 100 % a head hit would do less than a body hit (issue #1551)
+        ["ghoulLeap.minDistance"] = 3,      // from nearer the way up to the take-off would leave no room for a flight (issue #1581)
+        ["ghoulLeap.minFlight"] = 1,
         ["difficulty.doorDistance"] = Level.CellSize,
         ["difficulty.playerDistance"] = Level.CellSize,
         ["difficulty.sideDoorDistance"] = Level.CellSize,
@@ -177,6 +180,9 @@ public static class BalanceFile
         ["stagger.light.graceSeconds"] = 60,
         ["stagger.heavy.graceSeconds"] = 60,
         ["stagger.boss.graceSeconds"] = 60,
+        ["ghoulLeap.chance"] = 1,
+        ["ghoulLeap.maxDistance"] = 10,      // the movement is made for 4 to 7 m (issue #1581)
+        ["ghoulLeap.maxFlight"] = 7,         // 15 m/s: half its own width a tick
         ["counter.window"] = 5,              // no announcement lasts longer (issue #1087)
         ["counter.minCharge"] = 1,           // the full charge
         ["counter.knockbackTime"] = 5,       // an enemy is held no longer than by the longest stagger (issue #1087)
@@ -249,6 +255,8 @@ public static class BalanceFile
         ("combo", "secondTierHits", "thirdTierHits"),
         ("combo", "firstTierBonus", "secondTierBonus"),
         ("combo", "secondTierBonus", "thirdTierBonus"),
+        ("ghoulLeap", "minDistance", "maxDistance"),
+        ("ghoulLeap", "minFlight", "maxFlight"),
         ("bat", "circleRadiusMin", "circleRadiusMax"),
         ("crossbowSkeleton", "evadeRange", "evadeEndRange"),   // it would back away and stop in the same tick (issue #334) ...
         ("crossbowSkeleton", "evadeEndRange", "standRange"),   // ... or walk up to a player it has to back away from

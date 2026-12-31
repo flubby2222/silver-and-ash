@@ -59,13 +59,14 @@ public static class GhoulRecoilPose
     }
 
     /// <summary>
-    /// How far the wind-up of <paramref name="ghoul"/> is, null without one; a blow struck before it may still show
+    /// How far the wind-up or the leap of <paramref name="ghoul"/> is, null without one; a blow struck before it may still show
     /// (<see cref="HitRecoils"/>). The opening after a blow stays as ever.
     /// </summary>
     public static float? WarningOf(Ghoul ghoul)
     {
         ArgumentNullException.ThrowIfNull(ghoul);
-        return ghoul.IsAnnouncingBlow ? ghoul.WindUpProgress : null;
+        return !ghoul.IsAnnouncingBlow ? null
+            : ghoul.State == GhoulState.Leaping ? (float)ghoul.Leap!.Ticks / GhoulLeapMotion.StrikesAt : ghoul.WindUpProgress;
     }
 
     /// <summary>
