@@ -416,6 +416,12 @@ public enum SoundKind
     /// that breaks off takes it with it (<see cref="CryptWardenCalling"/>), one that brings the ghouls leaves it to ring out.
     /// </summary>
     CryptWardenSummonWindUp,
+
+    /// <summary>
+    /// A stronger ghoul gathers itself for a leap (issue #1581, "B Rasseln"): it ends with the take-off, and a leap that breaks off takes it
+    /// with it (<see cref="GhoulLeapSounds"/>).
+    /// </summary>
+    GhoulLeapAnnounced,
 }
 
 /// <summary>
@@ -700,6 +706,7 @@ public static class SoundBoard
         Sound<GhoulWindUp>(table, SoundKind.GhoulWindUp);
         Sound<GhoulDied>(table, SoundKind.GhoulDied);
         Sound<GhoulNoticed>(table, SoundKind.GhoulNoticed);
+        Sound<GhoulLeapAnnounced>(table, SoundKind.GhoulLeapAnnounced);
 
         // Doors, chests and what is picked up.
         Sound<DoorOpened>(table, SoundKind.DoorOpened);
@@ -1221,9 +1228,10 @@ public sealed class SoundCues
     // The tick each crossbow skeleton was last heard turning to flee (SoundBoard.CrossbowSkeletonFleeGap).
     private readonly Dictionary<int, long> _fledTick = [];
 
-    // The crossbow skeletons that span (issue #1559) and the crypt wardens that call (issue #1567): each sound stands for its
-    // own, and ends with them.
-    private readonly ImmutableArray<AnnouncementSounds> _announcements = [new CrossbowSkeletonSpanning(), new CryptWardenCalling()];
+    // The crossbow skeletons that span (issue #1559), the crypt wardens that call (issue #1567) and the ghouls that announce a
+    // leap (issue #1581): each sound stands for its own, and ends with them.
+    private readonly ImmutableArray<AnnouncementSounds> _announcements =
+        [new CrossbowSkeletonSpanning(), new CryptWardenCalling(), new GhoulLeapSounds()];
 
     // Reload sounds by player (issue #800): the cue that plays until the weapon is ready, to stop it when the reload breaks off.
     private readonly Dictionary<int, SoundCue> _reloads = [];
@@ -1288,7 +1296,7 @@ public sealed class SoundCues
     /// The charge sounds that play and have not yet reached their end mark (issue #776): the game holds them while the
     /// world stands still (menu, lost focus), so their thump still falls on the full charge. The reveal of a chest and the
     /// announcement of a light ring (issue #1608) stand with the world in the same way, and so do the spanning of a
-    /// crossbow skeleton (issue #1559) and the call of a crypt warden (issue #1567).
+    /// crossbow skeleton (issue #1559), the call of a crypt warden (issue #1567) and the rattle of a ghoul (issue #1581).
     /// </summary>
     public IReadOnlyList<string> PlayingChargeFiles =>
         _charges.Values.Where(charge => charge.File is not null).Select(charge => charge.File!)
@@ -1297,7 +1305,7 @@ public sealed class SoundCues
             .Concat(_announcements.SelectMany(sounds => sounds.Files)).ToList();
 
     /// <summary>
-    /// Stops every charge sound, reload sound, chest reveal, ring announcement, spanning and call that plays
+    /// Stops every charge sound, reload sound, chest reveal, ring announcement, spanning, call and rattle that plays
     /// (a new run replaces the world it belonged to) and forgets the plans.
     /// </summary>
     public IReadOnlyList<SoundCue> StopCharges()

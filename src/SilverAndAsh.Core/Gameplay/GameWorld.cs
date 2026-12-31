@@ -715,5 +715,6 @@ public sealed partial class GameWorld
         ClearRooms();
         PaceTheMusic();
         CountTheRun();
+        MoveWounds();
     }
 }

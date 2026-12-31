@@ -45,7 +45,8 @@ import textur_pruefen  # noqa: E402
 # Category by file name, first match wins. Names that match nothing are reported as "unbekannt".
 CATEGORIES = [
     (r"^(ghoul|ghoul_strong|bat|crossbow_skeleton_.*)$", "Gegner"),
-    (r"^(gorm|crypt_warden_.*|warden_r6)$", "Boss"),
+    (r"^(gorm|crypt_warden_.*|warden_r7)$", "Boss"),
+    (r"^warden_wound$", "Boss (Zusatzstueck)"),
     (r"^hunter$", "ausgenommen (Jaeger)"),
     (r"^(shock_wave|flammen_.*)$", "keine Pruefliste (Effekt)"),
     (r"^(blade_whole|throwing_knife|club_drop|axe_drop|whip_drop|pistol_drop|crossbow_drop)$", "Drop"),
@@ -102,7 +103,7 @@ EXCEPTIONS = [
 # are noted, not marked. Palette rule 4: player figure, weapons, sleeves, enemies, chests; palette rule 7: door leaves;
 # rule 27: portcullis, chests.
 PALETTE_EXCEPTIONS = [
-    (r"^(ghoul|ghoul_strong|bat|crossbow_skeleton_.*|gorm|crypt_warden_.*|warden_r6)$", "Ausnahme Palettenregel 4 (Gegner)"),
+    (r"^(ghoul|ghoul_strong|bat|crossbow_skeleton_.*|gorm|crypt_warden_.*|warden_r7|warden_wound)$", "Ausnahme Palettenregel 4 (Gegner)"),
     (r"^(blade|blade_hand|blade_fist_hand|club_hand|pistol_hand|old_pistol_hand|melee_fist|fist_sleeve)$",
      "Ausnahme Palettenregel 4 (Haende und Aermel)"),
     (r"^chest(_.*)?$", "Ausnahme Palettenregel 4 und Regel 27 (Kisten)"),

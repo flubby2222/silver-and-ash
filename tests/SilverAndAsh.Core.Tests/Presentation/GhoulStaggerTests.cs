@@ -485,6 +485,7 @@ public class GhoulStaggerTests
         var recoil = view.IndexOf("_recoils.Show(", StringComparison.Ordinal);
         Assert.True(shown >= 0 && dismissed > shown && recoil > dismissed, "The stagger does not come before the hit reaction.");
         Assert.Contains("GhoulRecoilPose.Pose(posture, recoil, model.Rig.Pivots, _turns, stagger)", view, StringComparison.Ordinal);
+        Assert.Contains("_leapSteps.Forget(ghoul.Id);   // torn away", view, StringComparison.Ordinal);
     }
 
     private static HitReactionPlay Struck(bool strong, WeaponKind weapon, float from)

@@ -57,13 +57,15 @@ public sealed partial class GameWorld
 
                 struckTogether.Add(target.Id);
 
-                // A melee weapon hits the whole body at once - it has no hit zone (and so no headshot bonus).
+                // A melee weapon hits the whole body at once - it has no headshot, only a weak spot of its own (BlowOn).
                 // Whether it comes in time is asked before the damage: a blow that kills counters as well.
                 var inTime = Counters(target, swing.Charge);
                 var staggers = false;
                 var counters = false;
-                if (Damage(target, BlowOn(target, swing, values), attacker, kills, out var dealt))
+                if (Damage(target, BlowOn(target, swing, values), attacker, kills, out var dealt, inTime))
                 {
+                    var (point, direction) = ContactOf(target.Body, swing.Origin);
+                    SayGuarded(target, attacker, swing.Weapon, point, direction);
                     struck.Add(target, dealt);
                     staggers = Staggers(target, attacker.StaggerChance(swing.Charge));
                     counters = inTime;
@@ -96,7 +98,7 @@ public sealed partial class GameWorld
     // What a melee blow is worth on this target: the whip's damage also hangs on how far away it stands (issue #1044),
     // measured from where this swing came from, so for every player and every target on its own.
     private static Hit BlowOn(ITarget target, MeleeSwung swing, MeleeBalance values) =>
-        new(Weapons.ForDamage(swing.Weapon), HitZone.Body, values.Damage, swing.Charge)
+        new(Weapons.ForDamage(swing.Weapon), target.ZoneOfBlow(swing.Origin, swing.Direction), values.Damage, swing.Charge)
         {
             DistanceFactor = MeleeStrike.DistanceFactor(swing.Origin, target.Body, values),
         };
@@ -408,8 +410,9 @@ public sealed partial class GameWorld
     /// finishes it off, not everyone who hit it) - and the death counts for the attack's <paramref name="kills"/>
     /// (the multi-kill bonus, issue #1015, or that of the combo, issue #1593). Returns whether the hit counted (false in
     /// the showroom, or for a target that ignores it), and in <paramref name="dealt"/> the damage it dealt (issue #510: what Leech takes its share of).
+    /// <paramref name="counters"/>: it is a blow that counters if it counts.
     /// </summary>
-    private bool Damage(ITarget target, Hit hit, Player attacker, AttackKills kills, out int dealt)
+    private bool Damage(ITarget target, Hit hit, Player attacker, AttackKills kills, out int dealt, bool counters = false)
     {
         dealt = 0;
 
@@ -420,12 +423,15 @@ public sealed partial class GameWorld
             return false;
         }
 
+        var guard = GuardAgainst(target, hit.Weapon, attacker);
         var result = DamageRules.Calculate(hit with
         {
+            // Whom the guard faces does not get at the weak spot behind it (issue #1802).
+            Zone = guard < 1f && hit.Zone == HitZone.Wound ? HitZone.Body : hit.Zone,
             DamageBoons = attacker.BoonCount(Boon.Damage),
             TargetStatus = (target as IEnemy)?.Status,
             CritDamage = attacker.CritDamage,
-            TargetGuard = GuardAgainst(target, hit.Weapon, attacker),
+            TargetGuard = guard,
         });
         var wasAlive = target.IsHittable;
         var eventsBefore = _events.Count;
@@ -438,6 +444,7 @@ public sealed partial class GameWorld
         {
             dealt = taken;
             _events.Insert(eventsBefore + 1, new TargetHitBy(target.Id, attacker.Id, hit.Weapon) { Hard = target is TrainingDummy, Charge = hit.Charge });
+            (target as CryptWarden)?.Wound.Struck(hit.Weapon, hit.Charge, attacker, counters);
         }
 
         Settle(target, HandCombo.HandOf(hit.Weapon), attacker, kills, wasAlive, counted, dealt);
@@ -523,7 +530,7 @@ public sealed partial class GameWorld
         {
             BurnWithCleansingFlame(enemy);
             enemy.Status.Tick(enemy.Id, _events);
-            enemy.Stagger.Tick();
+            enemy.Stagger.Tick(enemy.StaggerWaits);
         }
     }
 

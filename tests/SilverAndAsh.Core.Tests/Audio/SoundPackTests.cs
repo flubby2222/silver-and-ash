@@ -39,6 +39,7 @@ public class SoundPackTests
         { new PlayerLanded(0, SoundBoard.LandingSoundMinimumFallHeight), SoundKind.Land, ["p1-landung.wav"] },
         { new PlayerLanded(0, 3f), SoundKind.Land, ["p1-landung.wav"] },
         { new GhoulNoticed(2, 0), SoundKind.GhoulNoticed, ["p1-ghul-entdecken.wav", "p1-ghul-entdecken-2.wav"] },
+        { new GhoulLeapAnnounced(2), SoundKind.GhoulLeapAnnounced, ["ghul-sprung-ansage.wav"] },
         { new ConsecrationEnded(0), SoundKind.ConsecrationEnded, ["p1-weihe-ende.wav"] },
 
         // Issue #297.

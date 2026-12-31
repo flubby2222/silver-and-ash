@@ -36,7 +36,9 @@ public class TeleporterPlacementTests
             var gate = Assert.Single(teleporters, teleporter => teleporter.Site == TeleporterSite.BossGate);
             Assert.Equal(room.Index, gate.Room);
             Assert.Single(teleporters, teleporter => teleporter.Site == TeleporterSite.Midway);
-            Assert.Equal(3, teleporters.Count);
+            // Issue #1825: besides these three there is at most one far from them (TeleporterFarTests says when).
+            Assert.Equal(3, teleporters.Count(teleporter => teleporter.Site != TeleporterSite.Far));
+            Assert.InRange(teleporters.Count(teleporter => teleporter.Site == TeleporterSite.Far), 0, 1);
         });
     }
 
@@ -192,8 +194,11 @@ public class TeleporterPlacementTests
             Assert.Same(without.Doors, with.Doors);
             Assert.Same(without.Chests, with.Chests);
 
-            // The midway teleporter is added in a step of its own, after the well (issue #979).
-            Assert.Equal(Catacombs.Build(seed, balance).Teleporters!.Where(t => t.Site != TeleporterSite.Midway), with.Teleporters);
+            // The midway teleporter is added in a step of its own, after the well (issue #979), the far one at the very end
+            // (issue #1825).
+            Assert.Equal(
+                Catacombs.Build(seed, balance).Teleporters!.Where(t => t.Site is not (TeleporterSite.Midway or TeleporterSite.Far)),
+                with.Teleporters);
         }
     }
 

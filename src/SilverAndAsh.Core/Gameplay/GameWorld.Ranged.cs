@@ -139,6 +139,8 @@ public sealed partial class GameWorld
             return false;
         }
 
+        var point = knife.Position + (knife.Direction * (NearestShotBody(knife.Position, knife.Direction, target) ?? 0f));
+        SayGuarded(target, knife.Thrower, knife.Weapon, point, knife.Direction);
         var struck = new StruckTargets();
         struck.Add(target, dealt);
         SetOffWeaponEffect(struck, knife.Weapon, knife.Thrower);
@@ -255,6 +257,7 @@ public sealed partial class GameWorld
             var zone = target.ZoneAlong(origin + direction * distance!.Value, direction, reach - distance.Value);
             if (Damage(target, new Hit(weapon, zone, values.Damage), attacker, kills, out var dealt))
             {
+                SayGuarded(target, attacker, kind, origin + (direction * distance.Value), direction);
                 struck.Add(target, dealt);
                 if (++counted == places)
                 {

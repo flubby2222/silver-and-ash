@@ -58,7 +58,11 @@ public class CounterTests
         balance ??= attack switch { 'W' => NoRing, 'R' => OnlyRing, _ => Lasting };
         return attack != 'V'
             ? balance
-            : balance with { Variants = new VariantsBalance { Ghoul = balance.Variants.Ghoul with { MinDistance = 0, Chance = 1f, MaxChance = 1f } } };
+            : balance with
+            {
+                Variants = new VariantsBalance { Ghoul = balance.Variants.Ghoul with { MinDistance = 0, Chance = 1f, MaxChance = 1f } },
+                GhoulLeap = balance.GhoulLeap with { Chance = 0f },   // here it is about its blow; the leap: GhoulLeapTests (issue #1581)
+            };
     }
 
     /// <summary>A world with the enemy of <paramref name="attack"/> three cells ahead of the player, which it has seen.</summary>

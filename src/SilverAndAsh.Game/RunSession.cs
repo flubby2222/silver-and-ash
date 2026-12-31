@@ -1,3 +1,4 @@
+using System.Numerics;
 using Raylib_cs;
 using SilverAndAsh.Core;
 using SilverAndAsh.Core.Audio;
@@ -244,6 +245,9 @@ internal sealed class RunSession
     /// <summary>A close look of a photo scene (issue #601): no hands, no level name, no showroom labels over the world.</summary>
     public bool OnlyTheWorldShown { get; set; }
 
+    /// <summary>A photo scene seen by somebody who looks on (issue #1581); null: the picture is what the player sees.</summary>
+    public (Vector3 Eye, Vector3 At)? Onlooker { get; set; }
+
     /// <summary>A photo scene that shows the sleeves without the melee weapons (issue #1077); set where the weapon models are loaded.</summary>
     public Action<bool> HideMeleeWeapons { get; set; } = _ => { };
 
@@ -387,7 +391,8 @@ internal sealed class RunSession
         StartFresh(setup.World);
         Discovery = setup.FirstFind ? PieceDiscovery.InMemory() : PieceDiscovery.AllFound();
         ShotBodiesShown = setup.ShowsShotBodies;
-        OnlyTheWorldShown = setup.ShowsOnlyTheWorld;
+        OnlyTheWorldShown = setup.ShowsOnlyTheWorld || setup.Onlooker is not null;
+        Onlooker = setup.Onlooker;
         HideMeleeWeapons(setup.HidesMeleeWeapon);
         ShowroomLabelsShown = !OnlyTheWorldShown;
         if (OnlyTheWorldShown)

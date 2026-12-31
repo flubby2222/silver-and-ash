@@ -17,16 +17,16 @@ public sealed record HitStopSettings(float LightSeconds = 0.06f, float HeavySeco
     public float HoldFor(Weapon weapon, float charge) => IsHeavy(weapon, charge) ? HeavySeconds : LightSeconds;
 
     /// <summary>True for the hits that hold longer.</summary>
-    public static bool IsHeavy(Weapon weapon, float charge) => weapon is Weapon.Club or Weapon.HuntersAxe || charge >= 1f;
+    public static bool IsHeavy(Weapon weapon, float charge) => Weapons.StrikesHeavily(weapon, charge);
 
     /// <summary>True for the weapons that strike in melee - only these hold the picture.</summary>
-    public static bool IsMelee(Weapon weapon) => weapon is Weapon.Blade or Weapon.Club or Weapon.HuntersAxe or Weapon.Whip;
+    public static bool IsMelee(Weapon weapon) => Weapons.StrikesInMelee(weapon);
 
     /// <summary>
     /// True for the weapons whose hit shows and sounds only when the weapon is seen to arrive (<see cref="HeldBlows"/>): the axe (issue #1541)
     /// and the silver blade (issue #1583). The hits of the others show in the tick of the swing.
     /// </summary>
-    public static bool ShowsWithTheImpact(Weapon weapon) => weapon is Weapon.HuntersAxe or Weapon.Blade;
+    public static bool ShowsWithTheImpact(Weapon weapon) => Weapons.ShowsWithTheImpact(weapon);
 }
 
 /// <summary>

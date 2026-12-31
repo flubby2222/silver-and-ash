@@ -85,6 +85,24 @@ def dorn(p, lo, hi, rect):
     bmesh.ops.pointmerge(p.bm, verts=hinten, merge_co=g3.G(spitze - p.pivot))
 
 
+def prof_wie(p, w, pts, rect, wie):
+    """Seitenprofil `pts` wie g4.prof, aber mit der Abwicklung des Profils `wie` (Issue #1792): So kann ein Profil da
+    gekuerzt werden, wo es in einem anderen Koerper steckt, ohne dass sich auf den sichtbaren Flaechen ein Texel
+    verschiebt."""
+    u0, v0, u1, v1 = p.rects[rect]
+    lo = (-w, min(y for _, y in wie), min(z for z, _ in wie))
+    hi = (w, max(y for _, y in wie), max(z for z, _ in wie))
+    for f in p.prism([(-w, y, z) for z, y in pts], (2 * w, 0, 0), rect):
+        f.normal_update()
+        n = g3.to_game(f.normal)
+        ax = max(range(3), key=lambda i: abs(n[i]))
+        ua, va = {0: (2, 1), 1: (0, 2), 2: (0, 1)}[ax]
+        for loop in f.loops:
+            q = g3.to_game(loop.vert.co) + p.pivot
+            loop[p.uv].uv = (u0 + (u1 - u0) * (q[ua] - lo[ua]) / (hi[ua] - lo[ua]),
+                             v0 + (v1 - v0) * (q[va] - lo[va]) / (hi[va] - lo[va]))
+
+
 def profile(p, w, lappen, rect):
     """Mehrere konvexe Seitenprofile (z, y) in Breite 2w als getrennte Koerper, mit gemeinsamer Abwicklung (Issue #1783)."""
     flaechen = []
@@ -125,16 +143,28 @@ def boot(p, var):
     toe = .215 if var == 1 else .212
     # Sohle in zwei Koerpern: Als ein Umriss kreuzte sie sich selbst, und der Keil ueber dem Absatz stand verkehrt herum
     # (Issue #1783). Der Umriss ist derselbe: die Schraege von (.0, .074) nach (-.09, .02) kreuzt y = .048 bei z = -.0433.
-    profile(p, w + .006, [[(-.0433, .048), (toe, .048), (toe + .004, .066), (toe - .02, .074), (.0, .074)],
+    # Die Unterseite vorn liegt bei .047, 1 mm unter dem Fuss: Auf gleicher Hoehe flimmerten Fuss und Sohle (Issue #1792).
+    profile(p, w + .006, [[(-.045, .047), (toe, .047), (toe + .004, .066), (toe - .02, .074), (.0, .074)],
                           [(-.09, .02), (-.0436, .048), (-.09, .048)]], "sole")
-    prof(p, w + .002, [(-.09, .0), (-.09, .02), (-.03, .02), (-.03, .0)], "heel")
+    # Absatz: oben entlang der Schraege der Sohle (Issue #1792), etwas steiler als sie: Hinten liegen beide Kanten
+    # aufeinander, nach vorn steckt er bis .6 mm in ihr, und er fuellt den Keil, der mit ebener Oberseite bei .02
+    # unter der Sohle klaffte. Die Hinterkante bleibt bei .02: Hoeher laege sie in einer Flaeche mit der der Sohle.
+    prof(p, w + .002, [(-.09, .0), (-.09, .02), (-.046, .0472), (-.03, .0472), (-.03, .0)], "heel")
     # Fuss: B1 Zehenkappe rund (zwei Stufen), B2 eckig, dort mit Metallkappe
-    prof(p, w, [(-.088, .048), (-.088, .17), (.05, .17), (.1, .15), (.15, .125), (toe - .02, .112), (toe - .005, .09), (toe - .005, .048)], "main")
+    fuss = [(-.088, .048), (-.088, .17), (.05, .17), (.1, .15), (.15, .125), (toe - .02, .112), (toe - .005, .09), (toe - .005, .048)]
+    if var == 1:
+        prof(p, w, fuss, "main")
+    else:
+        # In B2 steckt alles vor z = .155 in der Stahlkappe: Der Fuss endet dort (8 Dreiecke weniger, die der Absatz
+        # zum Teil braucht), die Abwicklung bleibt die des langen Profils.
+        prof_wie(p, w, [(-.088, .048), (-.088, .17), (.05, .17), (.1, .15), (.155, .1225), (.155, .048)], "main", fuss)
     if var == 1:
         prof(p, w * .9, [(.15, .125), (toe + .0, .105), (toe + .008, .07), (toe - .01, .048), (.15, .048)], "dark")
         prof(p, w * .65, [(.185, .11), (toe + .012, .09), (toe + .012, .056), (.185, .048)], "dark")
     else:
-        prof(p, w * 1.0, [(.15, .1252), (toe + .006, .108), (toe + .008, .05), (.15, .048)], "tip")    # 0,2 mm ueber dem Fuss: keine gemeinsame Kante
+        # 1 mm breiter und hoeher als der Fuss, unten 1 mm ueber der Sohle: In gemeinsamen Ebenen flimmerten die
+        # Seiten von Kappe und Fuss in zwei Farben (Issue #1792).
+        prof(p, w + .001, [(.15, .126), (toe + .006, .108), (toe + .008, .05), (.15, .049)], "tip")
     sh = [ring_xz(0, y, cz, rx, rz, 10, 18) for y, cz, rx, rz in [(.15, -.01, .05, .062), (.22, -.014, .046, .056), (.3, -.018, .052, .06)]]
     p.loft(sh, "main", cap_start=False, cap_end=False)
     # Stulpe und Riemen um die Stulpe als ein Rohr, das mittlere Band traegt die Riemenfarbe (Issue #1783). Als eigener

@@ -17,6 +17,15 @@ public sealed partial class GameWorld
         Deflect(target, attacker.Id, weapon, point, direction);
     }
 
+    // A hit that counted has met the target at `point`, going in `direction`: if its guard took most of it, the picture says so.
+    private void SayGuarded(ITarget target, Player attacker, WeaponKind weapon, Vector3 point, Vector3 direction)
+    {
+        if (GuardAgainst(target, Weapons.ForDamage(weapon), attacker) < 1f)
+        {
+            _events.Add(new HitGuarded(target.Id, attacker.Id, weapon, point, Deflection.Normal(target.Body, point, direction)) { Place = point });
+        }
+    }
+
     // Where a blow from `origin` meets a target, and which way it goes on, level: where the target's body faces the
     // attacker, at the height it was swung from.
     private static (Vector3 Point, Vector3 Direction) ContactOf(CylinderBody body, Vector3 origin)

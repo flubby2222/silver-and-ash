@@ -540,4 +540,20 @@ internal sealed class EnemySteering
         (position, velocity, _) = CharacterCollision.MoveVertically(level, position, velocity, _radius, _height, _gravity, Dt);
         return (position, velocity);
     }
+
+    /// <summary>
+    /// One tick in the air on a set course (the leap of the stronger ghoul, issue #1581): along the ground as <see cref="Walk"/>, but its feet
+    /// come to <paramref name="feet"/> instead of falling - no lower than the floor and no higher than the ceiling lets it.
+    /// </summary>
+    public (Vector3 Position, Vector3 Velocity) Glide(
+        Level level, Vector3 position, Vector3 flatVelocity, float feet, IReadOnlyList<CylinderBody> obstacles)
+    {
+        const float Dt = SimulationClock.SecondsPerTick;
+        var before = position.Y;
+        (position, var velocity) = CharacterCollision.Move(
+            level, position, flatVelocity with { Y = 0f }, _radius, Dt, _height, bodies: obstacles);
+        var (floor, ceiling) = CharacterCollision.FloorAndCeiling(level, position, _radius, _height);
+        position.Y = MathF.Max(floor, MathF.Min(feet, ceiling - _height));
+        return (position, velocity with { Y = (position.Y - before) / Dt });
+    }
 }

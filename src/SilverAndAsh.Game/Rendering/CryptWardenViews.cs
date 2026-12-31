@@ -18,9 +18,10 @@ internal partial interface ICryptWardenView : IDisposable
     /// <paramref name="reaction"/> flashes the figure and jerks it back after a hit (issue #1398); the pose of the blow
     /// goes on unchanged under it, and the star is never covered by the flash. <paramref name="healFlash"/> brightens the
     /// figure after another warden's ring healed it (issue #1608); the flash of a hit goes first. <paramref name="recoil"/>
-    /// lays the pose of a blow over it all (issue #1686); the star stays in the eye of that pose.
+    /// lays the pose of a blow over it all (issue #1686); the star stays in the eye of that pose. <paramref name="woundLight"/>
+    /// is the light of the ember in the back (issue #1802, <see cref="CryptWardenWoundLook.Light"/>).
     /// </summary>
-    void Draw(WardenFilm film, float star, Vector3 position, Vector3 facing, HitReaction reaction, float healFlash, WardenRecoil recoil = default);
+    void Draw(WardenFilm film, float star, Vector3 position, Vector3 facing, HitReaction reaction, float healFlash, WardenRecoil recoil = default, float woundLight = 1f);
 }
 
 /// <summary>Loading the crypt warden's view and drawing the showroom's wardens.</summary>
@@ -36,9 +37,10 @@ internal static class CryptWardenViews
         var model = TexturedModel.TryLoad(
             Path.Combine(directory, CryptWardenLook.FileName), CryptWardenLook.Parts, log,
             [CryptWardenDeathLook.GlimmerPictureFile, CryptWardenDeathLook.DarkPictureFile]);
+        var wound = model is null ? null : TexturedModel.TryLoad(Path.Combine(directory, CryptWardenWoundLook.FileName), CryptWardenWoundLook.Parts, log);
         return model is null
             ? new PlaceholderCryptWardenView()
-            : new ModelCryptWardenView(model, shader, CryptWardenDeathTable.TryLoad(Path.Combine(directory, CryptWardenDeathTable.FileName), log));
+            : new ModelCryptWardenView(model, wound, shader, CryptWardenDeathTable.TryLoad(Path.Combine(directory, CryptWardenDeathTable.FileName), log));
     }
 
     /// <summary>Draws every warden of <paramref name="wardens"/> that <paramref name="view"/> may see. Call between BeginFigures and EndFigures.</summary>
@@ -76,22 +78,26 @@ internal static class CryptWardenEnemyViews
             {
                 figure.Draw(
                     film, reactions.StarOf(warden), shown, warden.Facing, reactions.Of(warden.Id),
-                    signs.FlashOf(warden.Id), recoil);
+                    signs.FlashOf(warden.Id), recoil, reactions.WoundLightOf(warden));
             }
         }
     }
 }
 
 /// <summary>The model, posed every frame by <see cref="CryptWardenSwing"/>; the star of the counter stands before the part "eyes".</summary>
-internal sealed partial class ModelCryptWardenView(TexturedModel model, LevelShader shader, CryptWardenDeathTable? death) : ICryptWardenView
+internal sealed partial class ModelCryptWardenView(TexturedModel model, TexturedModel? wound, LevelShader shader, CryptWardenDeathTable? death) : ICryptWardenView
 {
+    private const int MarkIndex = 0;   // the order of CryptWardenWoundLook.Parts
+    private const int CoreIndex = 1;
+
     private static readonly int EyesIndex = IndexOf(CryptWardenLook.Eyes);
+    private static readonly int TorsoIndex = IndexOf(CryptWardenLook.Torso);
 
     private readonly Vector3[] _pivots = model.Rig.Pivots.ToArray();
     private readonly Matrix4x4[] _posed = new Matrix4x4[CryptWardenLook.Parts.Count];
     private readonly Matrix4x4[] _frames = new Matrix4x4[CryptWardenLook.Parts.Count];
 
-    public void Draw(WardenFilm film, float star, Vector3 position, Vector3 facing, HitReaction reaction, float healFlash, WardenRecoil recoil = default)
+    public void Draw(WardenFilm film, float star, Vector3 position, Vector3 facing, HitReaction reaction, float healFlash, WardenRecoil recoil = default, float woundLight = 1f)
     {
         CryptWardenSwing.Pose(film, _pivots, _posed);
         WardenRecoilPose.Apply(recoil, _pivots, _posed);
@@ -116,6 +122,8 @@ internal sealed partial class ModelCryptWardenView(TexturedModel model, LevelSha
             model.DrawPart(i, _frames[i]);
         }
 
+        DrawWound(_frames[TorsoIndex], woundLight);
+
         if (amount > 0f)
         {
             shader.SetFlash(colour, 0f);
@@ -125,7 +133,25 @@ internal sealed partial class ModelCryptWardenView(TexturedModel model, LevelSha
         CounterStarView.Draw(shader, EnemyEyes.CryptWarden, _frames[EyesIndex], star, 0.45f);
     }
 
-    public void Dispose() => model.Dispose();
+    // The add-on in the back goes with the torso, through every pose. The flash and the falling apart of the figure hold for it as well.
+    private void DrawWound(Matrix4x4 torso, float light)
+    {
+        if (wound is null)
+        {
+            return;
+        }
+
+        wound.DrawPart(MarkIndex, torso);
+        shader.SetGlow(light);
+        wound.DrawPart(CoreIndex, torso, tint: light, unlit: true);
+        shader.SetGlow(0f);
+    }
+
+    public void Dispose()
+    {
+        model.Dispose();
+        wound?.Dispose();
+    }
 
     private static int IndexOf(string name)
     {
@@ -151,7 +177,7 @@ internal sealed partial class PlaceholderCryptWardenView : ICryptWardenView
     private static readonly EnemyEyes BoxEye = new([Vector3.Zero], EnemyEyes.CryptWarden.Scale);
 
     // The boxes have no pose of a blow: they keep the jerk.
-    public void Draw(WardenFilm film, float star, Vector3 position, Vector3 facing, HitReaction reaction, float healFlash, WardenRecoil recoil = default)
+    public void Draw(WardenFilm film, float star, Vector3 position, Vector3 facing, HitReaction reaction, float healFlash, WardenRecoil recoil = default, float woundLight = 1f)
     {
         var body = reaction.Jerk * ModelPlacement.Place(position, facing);
         var flash = reaction.Critical ? GhoulAnimations.CriticalFlashColor : GhoulAnimations.FlashColor;

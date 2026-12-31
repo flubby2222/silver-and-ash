@@ -152,7 +152,7 @@ public sealed partial class GameWorld
         {
             if (!_asleep.Contains(ghoul.Id) && ((IEnemy)ghoul).IsOut && !IsShowroom)
             {
-                ghoul.Act(_enemyLevel, Players, ObstaclesFor(ghoul), _events, EnemyPaths());
+                ghoul.Act(_enemyLevel, Players, ObstaclesFor(ghoul), _events, EnemyPaths(), Enemies);
             }
 
             ghoul.Tick(_events);
@@ -170,6 +170,18 @@ public sealed partial class GameWorld
             }
 
             warden.Tick(_events);
+        }
+    }
+
+    /// <summary>
+    /// The wounds of the crypt wardens go where their picture shows them after this tick (issue #1802): after everything that can
+    /// hit or move them, so the next tick's hits are judged by what the players see.
+    /// </summary>
+    private void MoveWounds()
+    {
+        foreach (var warden in _wardens)
+        {
+            warden.Wound.Tick(warden);
         }
     }
 

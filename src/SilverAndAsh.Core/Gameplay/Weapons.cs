@@ -130,6 +130,18 @@ public static class Weapons
         WeaponKind.ThrowingKnives => Weapon.ThrowingKnives,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown weapon."),
     };
+
+    /// <summary>True for the weapons that strike in melee.</summary>
+    public static bool StrikesInMelee(Weapon weapon) => weapon is Weapon.Blade or Weapon.Club or Weapon.HuntersAxe or Weapon.Whip;
+
+    /// <summary>True for the hits that weigh more: a club, an axe or a fully charged swing of any blade.</summary>
+    public static bool StrikesHeavily(Weapon weapon, float charge) => weapon is Weapon.Club or Weapon.HuntersAxe || charge >= 1f;
+
+    /// <summary>
+    /// True for the weapons whose hit shows only when the weapon is seen to arrive (<see cref="Presentation.HeldBlows"/>): the axe
+    /// (issue #1541) and the silver blade (issue #1583). The hits of the others show in the tick of the swing.
+    /// </summary>
+    public static bool ShowsWithTheImpact(Weapon weapon) => weapon is Weapon.HuntersAxe or Weapon.Blade;
 }
 
 /// <summary>
