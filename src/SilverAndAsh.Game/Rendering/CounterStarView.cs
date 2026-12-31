@@ -7,14 +7,15 @@ namespace SilverAndAsh.Game.Rendering;
 /// <summary>
 /// Draws the flash in the eyes of an enemy that can be countered (issue #1087; when: <see cref="CounterStar"/>, its form:
 /// <see cref="CounterStarShape"/>, the eyes: <see cref="EnemyEyes"/>): in every eye a small core with thin rays that faces the
-/// viewer, pale with a blood-red rim - pale against the dark, red against a wall in bright candlelight. Hard edges, two
-/// colours of the main palette, no halo; it glows by itself. Call between BeginFigures and EndFigures.
+/// viewer, all blood red (issue #1798): a darker rim, so it stands out against a pale head in bright light, and a brighter
+/// heart, so it stands out against the dark. Hard edges, two colours of the main palette, no halo; it glows by itself. Call
+/// between BeginFigures and EndFigures.
 /// </summary>
 internal static class CounterStarView
 {
-    // Rows of assets/palette/hauptpalette.json: "Blutrot" 7 of 8, "Messing/Gold" 8 of 8.
-    private static readonly Color Rim = new(225, 58, 48, 255);
-    private static readonly Color Heart = new(238, 228, 160, 255);
+    // Both of the row "Blutrot" of assets/palette/hauptpalette.json: 5 of 8 and 7 of 8.
+    private static readonly Color Rim = new(175, 25, 35, 255);
+    private static readonly Color Heart = new(225, 58, 48, 255);
 
     /// <summary>
     /// Draws the flash at <paramref name="size"/> (0: none) in <paramref name="eyes"/>, given from the pivot of the head,

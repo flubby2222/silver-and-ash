@@ -123,8 +123,9 @@ public class TierColourSourceTests
 
         // Not colours of a tier: the blood red ramp of the level up window and the fresh blood of a life bar share
         // steps of the palette's blood red row with the Vampiric colour. The burning damage number has the palette's
-        // orange, the step the Legendary tier uses, without meaning a tier (issue #343, "Geänderte Regel"). The rim of the
-        // star of a counter has the blood red the glowing eyes in GhoulViews.cs had before it (issue #1087).
+        // orange, the step the Legendary tier uses, without meaning a tier (issue #343, "Geänderte Regel"). The star of a
+        // counter is blood red all over (issues #1087, #1798): its heart the red the glowing eyes in GhoulViews.cs had
+        // before it, its rim the darker step the Vampiric tier uses.
         Assert.True(files.Count > 100, $"Only {files.Count} source files were read.");
         Assert.Equal(["BoonWindow.cs", "CounterStarView.cs", "DamageNumbers.cs", "NormalLifeBarShape.cs", "TierLooks.cs"], copies);
     }

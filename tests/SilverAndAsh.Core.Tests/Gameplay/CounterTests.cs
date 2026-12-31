@@ -117,8 +117,9 @@ public class CounterTests
             Assert.True(++waited < 60 * Second, "It never announced an attack.");
         }
 
-        // The announcement began in the tick just run; the attack comes Warning ticks later.
-        var blowIn = Warning(attack) - Window + at;
+        // The announcement began in the tick just run; the attack comes Warning ticks later. The window is that of the
+        // balance, but of the world where that one is shorter (see WithATickBeforeTheWindow).
+        var blowIn = Warning(attack) - Math.Min(Window, Ticks(world.Balance.Counter.Window)) + at;
         for (var tick = 1; tick < blowIn; tick++)
         {
             Aimed(world, enemy, hold is null || tick >= blowIn - hold ? Melee : PlayerInput.None);
@@ -256,7 +257,7 @@ public class CounterTests
     public void Only_a_blow_in_the_window_counters_and_outside_nothing_is_broken_off(char attack, int fromTheEnd, int at)
     {
         at += fromTheEnd * Window;
-        var (world, enemy) = Arena(attack);
+        var (world, enemy) = Arena(attack, balance: at < 1 ? WithATickBeforeTheWindow(attack, For(attack)) : null);
 
         var events = StrikeInWindow(world, enemy, attack, at);
 
@@ -269,10 +270,18 @@ public class CounterTests
             // Too early: the attack comes in its own time, the rest of the window later.
             Assert.True(Announces(enemy));
             Assert.DoesNotContain(events, e => e is CryptWardenRingBroken);
-            Assert.DoesNotContain(Wait(world, enemy, Window - at - 1), e => Strikes(e) || e is CryptWardenRingBroken);
+            Assert.DoesNotContain(Wait(world, enemy, Ticks(world.Balance.Counter.Window) - at - 1), e => Strikes(e) || e is CryptWardenRingBroken);
             Assert.Single(Aimed(world, enemy, PlayerInput.None), Strikes);
         }
     }
+
+    /// <summary>
+    /// <paramref name="balance"/> with room for a blow before the window. A warning no longer than the window (the spit of a
+    /// bat, since issue #1798) is all window and leaves none: there the window of the cases "too early" ends one tick short
+    /// of the warning.
+    /// </summary>
+    private static Balance WithATickBeforeTheWindow(char attack, Balance balance) =>
+        Warning(attack) > Window ? balance : balance with { Counter = Values with { Window = (float)(Warning(attack) - 1) / Second } };
 
     /// <summary>One tick before the window, its first tick, the last - the tick of the attack - and the one after it.</summary>
     public static TheoryData<char, int, int> AttacksAndEdges()
@@ -347,6 +356,70 @@ public class CounterTests
         Assert.Equal(0f, CounterWindow.Of(10, 10, 30).Progress);
         Assert.Equal(new CounterWindow(1, 10), CounterWindow.Of(1, 10, 30));
         Assert.False(CounterWindow.Of(11, 30, 10).IsOpen);
+    }
+
+    /// <summary>
+    /// The flash of every tick from the announcement to the attack itself, as the game shows it: one picture after each tick.
+    /// </summary>
+    private static List<float> Flashes(GameWorld world, IEnemy enemy)
+    {
+        while (!Aimed(world, enemy, PlayerInput.None).Any(Begins))
+        {
+            Assert.Equal(0f, CounterStar.Size(enemy.CounterWindow));
+            Assert.True(world.Ticks < 60 * Second, "It never announced an attack.");
+        }
+
+        var sizes = new List<float> { CounterStar.Size(enemy.CounterWindow) };
+        while (!Aimed(world, enemy, PlayerInput.None).Any(Strikes))
+        {
+            sizes.Add(CounterStar.Size(enemy.CounterWindow));
+        }
+
+        Assert.Equal(0f, CounterStar.Size(enemy.CounterWindow));
+        return sizes;
+    }
+
+    /// <summary>The bright burst of the flash, the same however long the window is (issue #1798); then the ember.</summary>
+    private static readonly float[] Burst = [0.75f, 1f, 1f, 1f, 1f, 1f, 0.6f, 0.6f, 0.3f, 0.3f];
+    private const float Ember = 0.08f;
+
+    [Theory]
+    [InlineData('G')]
+    [InlineData('V')]
+    [InlineData('B')]
+    [InlineData('W')]
+    [InlineData('R')]
+    public void The_burst_lasts_as_long_in_a_longer_window_and_only_the_ember_lasts_on(char attack)
+    {
+        foreach (var seconds in new[] { Values.Window - 0.1f, Values.Window })
+        {
+            var (world, enemy) = Arena(attack, balance: For(attack) with { Counter = Values with { Window = seconds } });
+
+            var flashes = Flashes(world, enemy).SkipWhile(size => size == 0f).ToList();
+
+            Assert.Equal(Math.Min(Ticks(seconds), Warning(attack)), flashes.Count);
+            Assert.Equal(Burst, flashes.Take(Burst.Length));
+            Assert.All(flashes.Skip(Burst.Length), size => Assert.Equal(Ember, size));
+        }
+    }
+
+    // A window longer than a warning: it is the whole warning then, and the flash still bursts in the picture of the announcement.
+    [Theory]
+    [InlineData('G')]
+    [InlineData('V')]
+    [InlineData('B')]
+    [InlineData('W')]
+    [InlineData('R')]
+    public void A_window_longer_than_the_warning_never_begins_before_the_announcement(char attack)
+    {
+        var seconds = Balance.Default.CryptWarden.RingWindUpTime + 1f;
+        var (world, enemy) = Arena(attack, balance: For(attack) with { Counter = Values with { Window = seconds } });
+
+        var flashes = Flashes(world, enemy);
+
+        Assert.Equal(Warning(attack), flashes.Count);
+        Assert.Equal(Burst, flashes.Take(Burst.Length));
+        Assert.All(flashes.Skip(Burst.Length), size => Assert.Equal(Ember, size));
     }
 
     [Fact]
@@ -494,7 +567,7 @@ public class CounterTests
         // Safe from staggering for so long that its next attack falls into it.
         foreach (var at in new[] { 0, 1 })
         {
-            var (world, enemy) = Arena(attack);
+            var (world, enemy) = Arena(attack, balance: at < 1 ? WithATickBeforeTheWindow(attack, For(attack)) : null);
             Assert.True(enemy.Stagger.TryStart(new StaggerStep { Seconds = 0.001f, GraceSeconds = 60f }, 0));
 
             var events = StrikeInWindow(world, enemy, attack, at);
@@ -1014,7 +1087,7 @@ public class CounterTests
         var tooShort = (int)(Ticks(Balance.Default.Melee(weapon).ChargeTime) * Values.MinCharge) - 1;
         foreach (var (at, hold) in new (int, int?)[] { (0, null), (Window, Math.Min(tooShort, Warning(attack) - 2)), (Window, 1) })
         {
-            var (world, enemy) = Arena(attack, weapon, Frail(attack));
+            var (world, enemy) = Arena(attack, weapon, at < 1 ? WithATickBeforeTheWindow(attack, Frail(attack)) : Frail(attack));
 
             var events = StrikeInWindow(world, enemy, attack, at, hold);
 

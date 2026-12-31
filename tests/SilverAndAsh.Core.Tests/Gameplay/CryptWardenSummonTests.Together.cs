@@ -245,9 +245,11 @@ public partial class CryptWardenSummonTests
         AssertEndsTogether(play, falls);
     }
 
+    // The window has just opened, and it closes with the call.
+    public static TheoryData<int> InTheWindow => [2, Window - 1];
+
     [Theory]
-    [InlineData(2)]   // the window has just opened ...
-    [InlineData(17)]  // ... and closes with the call
+    [MemberData(nameof(InTheWindow))]
     public void A_counter_ends_choir_and_pose_in_the_tick_of_the_blow_and_a_new_call_waits_for_the_stagger(int intoTheWindow)
     {
         var play = IntoTheCall(CallTicks - Window + intoTheWindow - 1, Charge);
@@ -275,10 +277,11 @@ public partial class CryptWardenSummonTests
         Assert.Equal(3, play.World.Ghouls.Count);
     }
 
+    // The last of them is the last tick before the window of the counter.
+    public static TheoryData<int> BeforeTheWindow => [1, 50, CallTicks - Window - 1];
+
     [Theory]
-    [InlineData(1)]
-    [InlineData(50)]
-    [InlineData(101)]   // the last tick before the window of the counter
+    [MemberData(nameof(BeforeTheWindow))]
     public void A_charged_blow_before_the_window_staggers_it_and_the_call_goes_on(int into)
     {
         // The charge is ready before the call begins.
