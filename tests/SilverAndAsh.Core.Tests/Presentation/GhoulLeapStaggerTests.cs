@@ -126,6 +126,27 @@ public class GhoulLeapStaggerTests
         Assert.True(since > 0, "The stagger did not show.");
     }
 
+    // Torn off its feet it does not go back to where they stood in the leap: it crawls on from where it is.
+    [Fact]
+    public void After_the_stagger_nothing_of_the_leap_holds_its_hands_and_feet()
+    {
+        var held = 0;
+        foreach (var tick in new[] { 12, 24, 36, 74, 82 })
+        {
+            var play = At(tick);
+            held += play.LeapHolds ? 1 : 0;
+            Blow(play);
+            Assert.True(play.Stagger.Active);
+            for (var i = 0; i < Watched && (i < 2 || play.Ghoul.State != GhoulState.Leaping); i++)
+            {
+                play.Tick();
+                Assert.True(!play.LeapHolds || play.Ghoul.State == GhoulState.Leaping, $"Struck in tick {tick}: held {i} ticks after.");
+            }
+        }
+
+        Assert.True(held > 0, "It held nothing before: nothing was tested.");
+    }
+
     [Fact]
     public void Struck_twice_in_the_air_it_staggers_once()
     {

@@ -126,6 +126,27 @@ public class GhoulLeapPromiseTests
     }
 
     [Fact]
+    public void Between_pillars_it_can_mostly_take_off_too_if_the_player_stops_after_the_announcement()
+    {
+        var (announced, leapt) = (0, 0);
+        for (var seed = 1; seed <= 150; seed++)
+        {
+            var random = new Random(seed);
+            var pillars = Enumerable.Range(0, 24).Select(_ => (random.Next(1, 16), random.Next(1, 16))).ToHashSet();
+            var (world, ghoul) = Arena(Again, seed, row: 11 + (seed % 4), (x, z) => pillars.Contains((x, z)) && z != 11 + (seed % 4) ? '#' : '.');
+            for (var tick = 0; tick < 8 * Second; tick++)
+            {
+                var stops = ghoul is { State: GhoulState.Leaping, Leap.Phase: GhoulLeapPhase.Announcing };
+                var events = Tick(world, ghoul, stops ? Vector2.Zero : Run("aside", seed, tick));
+                announced += events.Count(e => e is GhoulLeapAnnounced);
+                leapt += events.Count(e => e is GhoulLeapt);
+            }
+        }
+
+        Assert.True(leapt >= 0.9f * announced, $"{leapt} leaps of {announced} announced.");
+    }
+
+    [Fact]
     public void How_far_it_flies_at_whom()
     {
         var leap = new GhoulLeap(Values, 1);

@@ -35,6 +35,10 @@ internal sealed class HitReactionPlay
     private readonly HitRecoils _recoils;
     private readonly GhoulStaggers _staggers = new();
     private readonly GhoulLeapSteps _leapSteps = new();
+
+    /// <summary>Whether a hand or foot is held where it stands in its leap (issue #1581).</summary>
+    public bool LeapHolds { get; private set; }
+
     private readonly EnemyTremble _tremble = new(Balance.Default.Tremble);
     private HitReaction _reaction;
     private (float Phase, float Crawl) _gait;
@@ -281,13 +285,14 @@ internal sealed class HitReactionPlay
         {
             var own = GhoulRecoilPose.Pose(posture, Recoil, Body.Pivots, turns, Stagger);
             _leapSteps.Forget(Ghoul.Id);
+            LeapHolds = false;
             body = new GhoulRecoilBody([.. turns], own * turned);
             Shown = Pose(turns, own * turned);
         }
         else
         {
             var place = Matrix4x4.CreateScale(Ghoul.SizeScale) * Matrix4x4.CreateRotationY(Recoil.Yaw) * Matrix4x4.CreateTranslation(Ghoul.ShownPosition);
-            _leapSteps.Hold(Ghoul, posture, place, Body.Pivots, turns, seconds);
+            LeapHolds = _leapSteps.Hold(Ghoul, posture, place, Body.Pivots, turns, seconds);
             Shown = Pose(turns, posture.Figure(_reaction.EasedFlinch, 0f) * turned);
         }
 

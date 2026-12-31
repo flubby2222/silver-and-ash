@@ -65,7 +65,7 @@ public sealed class GhoulStaggers
         var struck = state.Struck || (state.Waiting == stagger.Begun && !Stun.Holds(ghoul.Status));
         var took = struck && !state.Runs && free && stagger.IsActive;
         state.Struck = false;
-        state.Waiting = struck && stagger.IsActive && ((IEnemy)ghoul).StaggerWaits ? stagger.Begun : null;
+        state.Waiting = struck && ((IEnemy)ghoul).StaggerWaits ? stagger.Begun : null;
         if (took)
         {
             Begin(state, stagger, yaw);
