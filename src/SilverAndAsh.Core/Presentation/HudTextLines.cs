@@ -19,7 +19,10 @@ public enum HudText
     /// <summary>"Level up!" over the multi-kill's line, larger (issue #1017).</summary>
     LevelUpNotice,
 
-    /// <summary>"Combo damage +10%" under the multi-kill's line, smaller (issue #1797).</summary>
+    /// <summary>
+    /// "Combo damage +10%" (issue #1797), smaller than the kill's message. This is its line while a level up shows: over
+    /// it. Where it stands otherwise says <see cref="HudTextLines.ComboNoticeAt"/>.
+    /// </summary>
     ComboNotice,
 }
 
@@ -73,13 +76,15 @@ public static class HudTextLines
         var killSize = NoticeScale(screenHeight) * 10;
         var killTop = killBottom - killSize;
         var levelSize = killSize + 10;
+        var levelTop = killTop - Gap - levelSize;
+        var comboSize = ComboSize(screenHeight);
         return text switch
         {
             HudText.ReloadHint => new HudTextLine(centreTop, CentreFontSize),
             HudText.InteractionPrompt => new HudTextLine(centreTop + CentreFontSize + Gap, CentreFontSize),
             HudText.KillNotice => new HudTextLine(killTop, killSize),
-            HudText.LevelUpNotice => new HudTextLine(killTop - Gap - levelSize, levelSize),
-            HudText.ComboNotice => new HudTextLine(killBottom + Gap, killSize - 10),
+            HudText.LevelUpNotice => new HudTextLine(levelTop, levelSize),
+            HudText.ComboNotice => new HudTextLine(levelTop - Gap - comboSize, comboSize),
             _ => throw new ArgumentOutOfRangeException(nameof(text), text, "Unknown HUD text."),
         };
     }
@@ -90,6 +95,25 @@ public static class HudTextLines
     /// </summary>
     public static int NoticeScale(int screenHeight) =>
         Math.Max(3, (int)MathF.Round(screenHeight / 200f, MidpointRounding.AwayFromZero));
+
+    /// <summary>
+    /// The line of the combo's damage (issue #1797): right over the multi-kill's line, so the two never meet, and high
+    /// enough for the life bars of the ghouls and the crypt warden a player fights a few metres away - on the multi-kill's
+    /// line it would lie on the warden's bar. While a level up shows there (<paramref name="levelUp"/>), over that one.
+    /// </summary>
+    public static HudTextLine ComboNoticeAt(bool levelUp, int screenHeight)
+    {
+        if (levelUp)
+        {
+            return Of(HudText.ComboNotice, screenHeight);
+        }
+
+        var size = ComboSize(screenHeight);
+        return new HudTextLine(Of(HudText.KillNotice, screenHeight).Top - Gap - size, size);
+    }
+
+    // One step of the pixel font smaller than the multi-kill's line at rest.
+    private static int ComboSize(int screenHeight) => (NoticeScale(screenHeight) - 1) * 10;
 
     /// <summary>
     /// The multi-kill's line <paramref name="popStep"/> steps enlarged (0: at rest): the message appears large and settles

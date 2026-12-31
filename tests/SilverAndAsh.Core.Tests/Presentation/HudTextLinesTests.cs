@@ -54,6 +54,40 @@ public class HudTextLinesTests
         }
     }
 
+    // Issue #1797: the damage of the combo stands over the multi-kill's line, above the life bar of the enemy in front,
+    // and never meets a multi-kill named at the same time - also while that one pops up larger - or a level up.
+    [Theory]
+    [MemberData(nameof(ScreenHeights))]
+    public void The_combo_damage_stands_over_the_multi_kill_and_never_overlaps_it(int screenHeight)
+    {
+        var kill = HudTextLines.Of(HudText.KillNotice, screenHeight);
+        foreach (var levelUp in new[] { false, true })
+        {
+            var line = HudTextLines.ComboNoticeAt(levelUp, screenHeight);
+            Assert.True(line.Bottom < kill.Top);
+            Assert.True(line.FontSize < kill.FontSize);
+            Assert.InRange(line.Top, 0, screenHeight - line.FontSize);
+            for (var step = 0; step <= HudTextLines.KillPopSteps; step++)
+            {
+                AssertApart(line, HudTextLines.KillNoticeAt(step, screenHeight));
+            }
+
+            if (levelUp)
+            {
+                AssertApart(line, HudTextLines.Of(HudText.LevelUpNotice, screenHeight));
+            }
+        }
+    }
+
+    // The notices over the crosshair are drawn with an outline of two pixels.
+    private static void AssertApart(HudTextLine a, HudTextLine b)
+    {
+        const int noticeOutline = 2;
+        Assert.True(
+            a.Bottom + noticeOutline < b.Top - noticeOutline || b.Bottom + noticeOutline < a.Top - noticeOutline,
+            $"({a.Top}..{a.Bottom}) and ({b.Top}..{b.Bottom}) overlap.");
+    }
+
     [Fact]
     public void The_reload_hint_is_the_first_line_under_the_crosshair()
     {
