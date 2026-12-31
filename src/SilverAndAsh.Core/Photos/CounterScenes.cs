@@ -14,7 +14,7 @@ namespace SilverAndAsh.Core.Photos;
 internal static class CounterScenes
 {
     // A good blow: so many ticks after the star's first picture. The one too early comes as soon as the enemy announces its
-    // attack, so that the blade also arrives in the picture before the star flashes.
+    // attack, before the star - with a short warning (a ghoul's) the blade arrives when the star already stands.
     private const int Reaction = 8;
 
     // So much health that no blow of a scene kills.

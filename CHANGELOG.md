@@ -24,6 +24,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ### Geändert
 - **Die Truhe holt Atem (#1801):** Vor jedem Schlag der Enthüllung zieht die Truhe das Licht in sich hinein, mit einem Kegel aus Pixelstrahlen und zwei kreisenden Spuren. Der Klang der Enthüllung ist neu gemischt: Vor jedem Schlag schwillt ein Balgzug an.
 - **Weniger Schlüssel (#1811, vorläufig):** Eine Ebene gibt höchstens einen Schlüssel mehr her, als sie Schlösser hat. Die gesicherten Schlüssel der Schatzkammern kommen immer.
+- **Konter leichter, Blitz ganz rot (#1798, vorläufig):** Das Zeitfenster vor einem Angriff ist 0,4 s statt 0,3 s, und der Blitz in den Augen ist jetzt vollständig rot.
 - **Minimap zeigt mehr vom Weg (#1806):** Der Kartenausschnitt reicht jetzt rund 18 statt 14 Meter weit. Zeichen am Rand, die in dieselbe Richtung weisen, liegen nicht mehr aufeinander.
 - **Gorm hält dreimal so viel aus (#1803):** 10800 statt 3600 Leben. Der Kampf dauert entsprechend länger, seine zweite Phase beginnt später.
 - **Betende statt Wasserspeier (#1810):** In der hohen Spitznische steht jetzt eine steinerne Figur mit Kapuze und gefalteten Händen.

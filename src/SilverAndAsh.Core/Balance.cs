@@ -397,7 +397,7 @@ public sealed record StaggerStep
 public sealed record CounterBalance
 {
     /// <summary>So many seconds before the announced attack the window opens (<see cref="Gameplay.CounterWindow"/>); it closes with the attack.</summary>
-    public float Window { get; init; } = 0.3f;
+    public float Window { get; init; } = 0.4f;
 
     /// <summary>How far a melee blow must be charged to counter: 0.5 is half. At this charge and above it always does, below it never.</summary>
     public float MinCharge { get; init; } = 0.5f;
