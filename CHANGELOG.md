@@ -23,6 +23,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ### Geändert
 - **Höchstens zwei Elite-Gegner je Raum (#1812, vorläufig):** Starke Ghule, Armbrust-Skelette und Gruftwächter zählen zusammen; was darüber liegt, ist ein gewöhnlicher Ghul.
+- **Mehr Silber aus Behältern (#1814, vorläufig):** Fässer, Kisten, Eimer, Urnen und Kürbisse haben jetzt in jedem vierten Fall Silber in sich (vorher in jedem zehnten), Tische und Stühle wie bisher in jedem zehnten. Truhen geben weiter keins.
 - **Die Truhe holt Atem (#1801):** Vor jedem Schlag der Enthüllung zieht die Truhe das Licht in sich hinein, mit einem Kegel aus Pixelstrahlen und zwei kreisenden Spuren. Der Klang der Enthüllung ist neu gemischt: Vor jedem Schlag schwillt ein Balgzug an.
 - **Weniger Schlüssel (#1811, vorläufig):** Eine Ebene gibt höchstens einen Schlüssel mehr her, als sie Schlösser hat. Die gesicherten Schlüssel der Schatzkammern kommen immer.
 - **Konter leichter, Blitz ganz rot (#1798, vorläufig):** Das Zeitfenster vor einem Angriff ist 0,4 s statt 0,3 s, und der Blitz in den Augen ist jetzt vollständig rot.

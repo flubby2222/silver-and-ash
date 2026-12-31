@@ -286,7 +286,10 @@ public class PropStrikeTests
     // Throws a knife at an urn in tick 0 and presses the button for the blade in tick `press`: the events of every tick.
     private static List<(int Tick, List<GameEvent> Events)> ThrowAndSwing(int? press)
     {
-        var balance = Balance.Default with { Props = Balance.Default.Props with { SilverChance = 1f, SilverMin = 2, SilverMax = 2 } };
+        var balance = Balance.Default with
+        {
+            Props = Balance.Default.Props with { SilverChances = SilverChanceOfEveryKind(1f), SilverMin = 2, SilverMax = 2 },
+        };
         var urn = new Prop(PropLibrary.Urn, 9f, 11f);
         var world = new GameWorld(LevelWith(urn), balance: balance);
         world.Player.Equip(0, WeaponKind.ThrowingKnives);

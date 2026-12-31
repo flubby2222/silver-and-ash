@@ -30,7 +30,7 @@ public class PropFallOnBodyTests
     // Silver in every prop; 1 m to any side is into a wall of the dead end, however far a crate flies in the game.
     private static readonly Balance Sure = Tough with
     {
-        Props = Balance.Default.Props with { SilverChance = 1f, FallDistance = 1f },
+        Props = Balance.Default.Props with { SilverChances = SilverChanceOfEveryKind(1f), FallDistance = 1f },
     };
 
     [Theory]

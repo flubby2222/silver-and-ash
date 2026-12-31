@@ -330,14 +330,16 @@ public class BalanceReportTests
     {
         var balance = Balance.Default;
         var level = Catacombs.Build(4, balance);
-        var breakable = level.Level.Props.Count(prop => prop.Kind.Breaks);
-        Assert.True(breakable > 0, "The level has nothing to break - the test would prove nothing.");
+        var breakable = level.Level.Props.Where(prop => prop.Kind.Breaks).ToList();
+        var chances = balance.Props.SilverChances;
+        // Containers and furniture, with chances of their own (issue #1814): one chance for all would give another sum.
+        Assert.True(breakable.Select(prop => chances.Of(prop.Kind)).Distinct().Count() > 1, "All one chance - the test would prove nothing.");
 
         var figures = BalanceReport.Measure(level, balance);
 
         var props = balance.Props;
         Assert.Equal(
-            breakable * (double)props.SilverChance * ((props.SilverMin + props.SilverMax) / 2.0),
+            breakable.Sum(prop => (double)chances.Of(prop.Kind)) * ((props.SilverMin + props.SilverMax) / 2.0),
             Value(figures, BalanceReport.Silver, "In breakable props, all broken (expected)"), 6);
     }
 
