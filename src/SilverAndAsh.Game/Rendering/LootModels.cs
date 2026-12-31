@@ -120,7 +120,8 @@ internal sealed class LootModels : IDisposable
             models.ShellOf(piece);
             if (models.TryGet(piece, out _))
             {
-                models.WellShapeOf(piece);
+                // Placed once as well, so that the placing is compiled before the first find.
+                WellRise.PiecePlace(models.WellShapeOf(piece), piece.Tier, 0f, Vector3.Zero, 0f, 0f);
             }
         }
 
