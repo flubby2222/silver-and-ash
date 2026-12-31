@@ -7,6 +7,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Der Schwachpunkt des Gruftwächters ist zu sehen (#1802, vorläufig):** Am Rücken trägt er eine offene, violett glühende Wunde, in der ein abgebrochener Pfahl steckt. Treffer hinein sind kritisch wie Kopftreffer. Trifft man ihn von vorn, sprühen Funken von der Rüstung.
 - **Übergänge am Teleporter (#1808):** Wer auf einen Teleporter tritt, sieht, wie sich der Gang im Spiegel von der Mitte her öffnet und beim Verlassen wieder schließt; die Flammen wachsen und fallen mit. Beim Reisen zieht eine Spiegelscheibe durchs Bild, dahinter erscheint das Ziel.
 - **Der Gruftwächter ruft Ghule (#1567, vorläufig):** Etwa alle 20 Sekunden reißt er beide Arme hoch, ein Chor setzt ein, und ein Kreis am Boden zieht sich um ihn zusammen; nach zwei Sekunden steigen bis zu drei Ghule rund um ihn aus dem Boden. Betäubung oder ein Konter brechen den Ruf ab, dann verstummt auch der Chor. Gerufene Ghule geben weder Erfahrung noch Beute, und der Raum ist erst geräumt, wenn auch sie tot sind. Er hat jetzt 400 statt 300 Leben.
 - **Aufprall beim Zurückschleudern (#1035, vorläufig):** Wen die Keule oder ein Konter gegen Wand, Säule oder Tür schleudert, der nimmt 10 Schaden. Fliegt er in einen anderen Gegner, nehmen beide 10 Schaden, und der andere wird weggestoßen.
