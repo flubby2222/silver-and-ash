@@ -128,6 +128,31 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Zwischenschritt – 31.12.2026 (#438, Silber in den Brunnen, vom Menschen entschieden)
+
+**Anlass:** Die Regel des Brunnens ist entschieden. Bis dahin kostete ein Wurf nichts und gab nichts.
+
+| Wert | vorher | neu | Bedeutung |
+|---|---|---|---|
+| `well.price` | – | 25 | Silber je Wurf, vom Spieler, der wirft |
+| `well.hitChance` | `well.luckChance` 0,5 (nur Klang) | 0,35 | Chance je Wurf auf ein Stück, auch beim dritten; keine Garantie |
+| `well.maxThrows` | 1 | 3 | Würfe je Brunnen; nach einem Treffer ist er trocken |
+| `well.shares` | – | 14 / 12 / 6 / 2 / 1 | Anteile Common / Rare / Epic / Legendary / Vampiric eines Treffers (in 35 Punkten je Wurf) |
+
+**Balance-Report** über 1000 Seeds, Werte je Ebene. Er rechnet mit einem Spieler, der das Silber hat und wirft, bis der Brunnen trocken ist.
+
+| Je Ebene | vorher | nachher |
+|---|---|---|
+| Brunnen (Anteil der Ebenen) | 0,82 | 0,82 |
+| Würfe (erwartet; an einem Brunnen 2,07) | – | 1,69 |
+| Silber am Brunnen (an einem Brunnen 51,8, höchstens 75) | 0 | 42,2 |
+| Stücke aus dem Brunnen (an einem Brunnen 0,73) | 0 | 0,59 |
+| Stücke zusammen (Truhen 3, Gorm 1, Brunnen) | 4,0 | 4,59 |
+| Silber von Gegnern (erwartet) | 89,9 | 89,9 |
+| Silber in Props, alle zerschlagen (neue Zeile) | (20,7) | 20,7 |
+
+**Beim Lesen:** „Total“ unter Silber zählt weiter nur die Gegner; das Silber der Props steht seit diesem Schritt in einer eigenen Zeile. Ein Spieler hat je Ebene also rund 90 bis 111 Silber, je nachdem, was er zerschlägt: genug für drei Würfe (75), solange sonst nichts Silber kostet. Die Chance, dass drei Würfe nichts geben, ist 0,65³ = 27 %.
+
 ### Zwischenschritt – 30.12.2026 (#1803, Gorm: dreifaches Leben, vorläufig)
 
 **Anlass:** Issue #1803 aus dem Spieltest: Gorm soll dreimal so viel Leben haben.
