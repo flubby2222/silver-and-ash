@@ -14,13 +14,16 @@
 // doors and cracked walls shut. A "dead end" is a room with only one neighbour. --list prints up to so many seeds whose
 // midway teleporter is in a dead end or more than one room away from the way, and as many with a far teleporter. The
 // distances of issue #1825 are counted in rooms through every door but locked ones and cracked walls, corridors not
-// counted. "On the map" is the straight distance between the two cells, as the map and the travel window draw them.
+// counted. "On the map" is the straight distance between the two cells, as the map and the travel window draw them. That a
+// teleporter cuts off no way is asked of the whole level and, doors shut and with the mirrors, of its room alone.
 #:project ../src/SilverAndAsh.Core/SilverAndAsh.Core.csproj
 #:property PublishAot=false
 
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using SilverAndAsh.Core;
 using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Physics;
 using SilverAndAsh.Core.World;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
@@ -131,7 +134,7 @@ for (var seed = from; seed < from + seeds; seed++)
     var player = (built.Level.PlayerStartX, built.Level.PlayerStartZ);
     var open = Walk(built.Level, player, []);
     var walled = Walk(built.Level, player, [at]);
-    cutOff += open.Keys.Any(cell => cell != at && !walled.ContainsKey(cell)) ? 1 : 0;
+    cutOff += open.Keys.Any(cell => cell != at && !walled.ContainsKey(cell)) || PartsItsRoom(seed, built, midway) ? 1 : 0;
 
     if ((isDeadEnd || aside > 1) && odd.Count < list)
     {
@@ -153,7 +156,7 @@ Console.WriteLine($"| mean detour | {detourRooms / Math.Max(1, levels):0.0} room
 Console.WriteLine($"| share of the walking way behind it (0 = start, 1 = gate): 10 % / 25 % / median / 75 % / 90 % | {Quantile(0.1):0.00} / {Quantile(0.25):0.00} / {Quantile(0.5):0.00} / {Quantile(0.75):0.00} / {Quantile(0.9):0.00} |");
 Console.WriteLine($"| kind of its room | {string.Join(", ", kinds.Select(kind => $"{kind.Key} {kind.Value}"))} |");
 Console.WriteLine($"| beside or in a door / a chest / the well | {atDoor} / {atChest} / {atWell} |");
-Console.WriteLine($"| cuts off a way (its cell taken as a wall) | {cutOff} |");
+Console.WriteLine($"| cuts off a way (its cell taken as a wall, or inside its room with the doors shut) | {cutOff} |");
 Console.WriteLine($"| all teleporters: how many / prop or fixed body in its cell / in front of it / in one of the 8 cells around | {teleporters} / {onPlate} / {inFront} / {around} |");
 foreach (var line in odd)
 {
@@ -178,7 +181,7 @@ Console.WriteLine($"| kind of its room | {string.Join(", ", farKinds.Select(kind
 Console.WriteLine($"| in a dead end (one room to walk to) | {OfAll(farDeadEnd, far)} |");
 Console.WriteLine($"| beside a prop | {farBesideProp} |");
 Console.WriteLine($"| beside or in a door / chest / well, on an enemy's start, on a wall piece's cell, behind a locked door or cracked wall | {farBad} |");
-Console.WriteLine($"| cuts off a way (its cell taken as a wall) | {farCutOff} |");
+Console.WriteLine($"| cuts off a way (its cell taken as a wall, or inside its room with the doors shut) | {farCutOff} |");
 string Near(List<double> cells) => string.Join(", ", new[] { 8, 12, 16 }.Select(limit => $"under {limit}: {OfAll(cells.Count(each => each < limit), cells.Count)}"));
 string Middle(List<double> cells) => cells.Count == 0 ? "-" : $"{cells.Order().ElementAt(cells.Count / 2):0.0}";
 Console.WriteLine($"| on the map, far teleporter to the nearest other one (cells) | median {Middle(onMap)}; {Near(onMap)} |");
@@ -256,11 +259,99 @@ void CountFar(int seed, GeneratedLevel built)
         ? 1 : 0;
     var player = (level.PlayerStartX, level.PlayerStartZ);
     var walled = Walk(level, player, [at]);
-    farCutOff += Walk(level, player, []).Keys.Any(cell => cell != at && !walled.ContainsKey(cell)) ? 1 : 0;
+    farCutOff += Walk(level, player, []).Keys.Any(cell => cell != at && !walled.ContainsKey(cell)) || PartsItsRoom(seed, built, plan) ? 1 : 0;
     if (fars.Count < list)
     {
         fars.Add($"seed {seed}: far teleporter in room {plan.Room} ({room.TemplateName}); combat rooms farther than {TeleporterPlacement.FarRooms} {beyond} -> {left}, farthest {before} -> {after}");
     }
+}
+
+// Whether the teleporter parts its room in a fight (issue #1825): all doors shut, the widest enemy a combat room can hold
+// no longer gets from some floor cell of the room to another it got to without it. Bodies are tried on points every ten
+// centimetres against the walls, the solids and the mirrors of the level a run is played in.
+bool PartsItsRoom(int seed, GeneratedLevel built, TeleporterPlan plan)
+{
+    var others = built.Teleporters!.Where(each => each != plan).ToList();
+    var without = Stretches(
+        new GameWorld(built.Level, seed, loaded.Balance, built.Doors, built.Rooms, built.Chests, built.Well, others).Level,
+        built.Rooms[plan.Room]);
+    var with = Stretches(levelZero.NewRun(seed, loaded.Balance).Level, built.Rooms[plan.Room]);
+    return !without.All(before => with.Any(after => before.All(cell => cell == (plan.X, plan.Z) || after.Contains(cell))));
+}
+
+// The stretches of a room the widest enemy can walk without leaving it, each as the floor cells it gets into.
+List<HashSet<(int X, int Z)>> Stretches(Level run, PlacedRoom room)
+{
+    const int PerCell = 20;
+    const float Step = Level.CellSize / PerCell;
+    var radius = MathF.Max(BodySizes.CryptWarden.Radius, BodySizes.Ghoul.Radius * loaded.Balance.Variants.Ghoul.BodyFactor);
+    var floor = room.FloorCells.ToHashSet();
+    // Only the solids that reach the room: a level holds too many to ask each of them about every point.
+    var near = Inside.Solids(run)
+        .Where(solid => floor.Any(cell =>
+        {
+            var centre = run.CellCenter(cell.X, cell.Z);
+            return solid.Covers(new(centre.X, centre.Z), Level.CellSize / 2f, radius);
+        }))
+        .ToList();
+    static (int X, int Z) CellOf((int X, int Z) point) => (point.X / PerCell, point.Z / PerCell);
+
+    bool Free((int X, int Z) point)
+    {
+        var cell = CellOf(point);
+        var (x, z) = ((point.X + 0.5f) * Step, (point.Z + 0.5f) * Step);
+
+        // Every cell that is not floor of the room is a wall: the doors are shut.
+        for (var dz = -1; dz <= 1; dz++)
+        {
+            for (var dx = -1; dx <= 1; dx++)
+            {
+                var (cellX, cellZ) = (cell.X + dx, cell.Z + dz);
+                var outX = MathF.Max(0f, MathF.Max((cellX * Level.CellSize) - x, x - ((cellX + 1) * Level.CellSize)));
+                var outZ = MathF.Max(0f, MathF.Max((cellZ * Level.CellSize) - z, z - ((cellZ + 1) * Level.CellSize)));
+                if (!floor.Contains((cellX, cellZ)) && (outX * outX) + (outZ * outZ) < radius * radius)
+                {
+                    return false;
+                }
+            }
+        }
+
+        var at = new System.Numerics.Vector3(x, run[cell.X, cell.Z].FloorHeight, z);
+        return !near.Any(solid => solid.Overlaps(at, radius, BodySizes.CryptWarden.Height, BodySizes.Player.StepHeight));
+    }
+
+    var free = floor
+        .SelectMany(cell => Enumerable.Range(0, PerCell * PerCell)
+            .Select(i => (X: (cell.X * PerCell) + (i % PerCell), Z: (cell.Z * PerCell) + (i / PerCell))))
+        .Where(Free)
+        .ToHashSet();
+    var stretches = new List<HashSet<(int X, int Z)>>();
+    while (free.Count > 0)
+    {
+        var first = free.First();
+        free.Remove(first);
+        var open = new Stack<(int X, int Z)>([first]);
+        var cells = new HashSet<(int X, int Z)>();
+        while (open.TryPop(out var point))
+        {
+            var here = CellOf(point);
+            cells.Add(here);
+            foreach (var next in new[] { (point.X + 1, point.Z), (point.X - 1, point.Z), (point.X, point.Z + 1), (point.X, point.Z - 1) })
+            {
+                var there = CellOf(next);
+                if (free.Contains(next)
+                    && MathF.Abs(run[here.X, here.Z].FloorHeight - run[there.X, there.Z].FloorHeight) <= BodySizes.Player.StepHeight)
+                {
+                    free.Remove(next);
+                    open.Push(next);
+                }
+            }
+        }
+
+        stretches.Add(cells);
+    }
+
+    return stretches;
 }
 
 static double Apart(TeleporterPlan one, TeleporterPlan two) =>
@@ -387,4 +478,11 @@ string? Option(string name)
 {
     var at = Array.IndexOf(args, name);
     return at >= 0 && at + 1 < args.Length ? args[at + 1] : null;
+}
+
+internal static class Inside
+{
+    // The solids of a level, which Core keeps to itself.
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_Solids")]
+    public static extern IReadOnlyList<ILevelSolid> Solids(Level level);
 }

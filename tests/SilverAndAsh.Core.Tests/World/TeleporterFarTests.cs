@@ -1,4 +1,5 @@
 using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Physics;
 using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Core.World;
 
@@ -12,6 +13,10 @@ namespace SilverAndAsh.Core.Tests.World;
 public class TeleporterFarTests
 {
     private const int Seeds = 300;
+
+    // The widest enemy a combat room can hold: the stronger ghoul or the crypt warden. Gorm only fights in the boss room.
+    private static readonly float Widest = MathF.Max(
+        BodySizes.CryptWarden.Radius, BodySizes.Ghoul.Radius * Balance.Default.Variants.Ghoul.BodyFactor);
 
     private static readonly IReadOnlyList<RoomTemplate> Templates = RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms"));
 
@@ -175,6 +180,33 @@ public class TeleporterFarTests
         });
     }
 
+    // In three levels of a thousand the cell nearest to the middle of combat/niches lies before the only way from one half
+    // of the room to the other: each half has doors of its own, so the level as a whole stays open, and in a fight nobody
+    // gets across. The cell and the facing given here are those it would take then.
+    [Theory]
+    [InlineData(120, 50, 44, -0.14142136f, 0.98994946f)]
+    [InlineData(176, 69, 23, -0.31622776f, -0.94868326f)]
+    [InlineData(598, 25, 21, 0.98639387f, 0.16439898f)]
+    public void It_leaves_the_only_way_through_its_room_open(int seed, int x, int z, float facingX, float facingZ)
+    {
+        var level = Catacombs.Build(seed, Balance.Default);
+        var plan = Far(level);
+        var before = plan with { X = x, Z = z, Facing = new(facingX, facingZ) };
+
+        Assert.Equal("combat/niches.txt", level.Rooms[plan.Room].TemplateName);
+        Assert.False(LeavesItsRoomOpen(level, before), "counter-check: this cell shuts the way");
+        Assert.NotEqual((x, z), (plan.X, plan.Z));
+        Assert.True(LeavesItsRoomOpen(level, plan, Catacombs.NewRun(seed, Balance.Default).Level), $"({plan.X}, {plan.Z}) shuts a way");
+    }
+
+    // The same asked of bodies, not of cells: props and mirrors narrow a way a cell alone does not tell of.
+    [Fact]
+    public void Behind_shut_doors_the_widest_enemy_gets_wherever_it_got_without_it()
+    {
+        Assert.All(WithFar(), level =>
+            Assert.True(LeavesItsRoomOpen(level, Far(level)), $"seed {level.Seed}: {level.Rooms[Far(level).Room].TemplateName}"));
+    }
+
     // Its mirrors are solid and keep wall pieces away: a world with it must still start every enemy where the world
     // without it does, and hang the same pieces.
     [Fact]
@@ -251,6 +283,42 @@ public class TeleporterFarTests
         Assert.Equal("Far Hall", TeleporterLook.PlaceName(TeleporterSite.Far));
         var names = Enum.GetValues<TeleporterSite>().Select(TeleporterLook.PlaceName).ToList();
         Assert.Equal(names.Count, names.Distinct().Count());
+    }
+
+    // As the midway teleporter does (issue #1575): a player who comes into the room sees it from the front.
+    [Fact]
+    public void The_far_teleporter_looks_towards_the_entrance_of_its_room()
+    {
+        Assert.All(WithFar(), level =>
+        {
+            var plan = Far(level);
+            var fromStart = ChestFacing.WalkingSteps(level.Level);
+            // The entrance: the door of the room a player reaches first.
+            var entrance = level.Doors.Where(door => door.Joins(plan.Room))
+                .SelectMany(door => door.Cells)
+                .Where(fromStart.ContainsKey)
+                .MinBy(cell => fromStart[cell]);
+            var towards = System.Numerics.Vector2.Normalize(new(entrance.X - plan.X, entrance.Z - plan.Z));
+
+            Assert.True(
+                System.Numerics.Vector2.Dot(plan.Facing, towards) > 0.99f,
+                $"seed {level.Seed}: at ({plan.X}, {plan.Z}), entrance {entrance}, facing {plan.Facing}");
+        });
+    }
+
+    // In two levels of a thousand the entrance lies beyond the wall round the corner of an L-shaped hall: looking that way
+    // one would arrive with the face to the wall. It looks south instead, down the hall.
+    [Theory]
+    [InlineData(354)]
+    [InlineData(743)]
+    public void With_a_wall_on_the_way_to_the_entrance_it_looks_another_way(int seed)
+    {
+        var level = Catacombs.Build(seed, Balance.Default);
+        var plan = Far(level);
+
+        Assert.True(level.Level[plan.X + 1, plan.Z].IsSolid, "counter-check: a wall towards the entrance");
+        Assert.Equal(new System.Numerics.Vector2(0f, 1f), plan.Facing);
+        Assert.False(level.Level[plan.X, plan.Z + 1].IsSolid);
     }
 
     // Around the middle of a room there is rarely anything in the way. So each room is offered only the cells of one kind
@@ -361,7 +429,11 @@ public class TeleporterFarTests
                 },
             };
 
-            foreach (var blocked in new[] { column, fitted })
+            // A column that only reaches ten centimetres into the cell from the side.
+            var beside = new Column((plan.X * Level.CellSize) - 0.4f, (plan.Z + 0.5f) * Level.CellSize);
+            var edge = bare with { Level = bare.Level.WithColumns([.. bare.Level.Columns, beside]) };
+
+            foreach (var blocked in new[] { column, fitted, edge })
             {
                 var moved = Far(TeleporterPlacement.PlaceFar(blocked));
                 Assert.NotEqual((plan.X, plan.Z), (moved.X, moved.Z));
@@ -389,6 +461,83 @@ public class TeleporterFarTests
 
         var after = ChestFacing.WalkingSteps(level.WithEnemies([], []).WithCells([(cell.X, cell.Z, Cell.Wall)]));
         return ChestFacing.WalkingSteps(level).Keys.Any(other => other != cell && !after.ContainsKey(other));
+    }
+
+    // Whether the widest enemy, all doors of the room shut, still gets from every floor cell of it to every other it got to
+    // without the teleporter of <paramref name="plan"/> (the cell of the teleporter itself apart). Asked in the level a run
+    // is played in, with its mirrors and its closed doors; <paramref name="run"/> is that of a run the game started.
+    private static bool LeavesItsRoomOpen(GeneratedLevel level, TeleporterPlan plan, Level? run = null)
+    {
+        var bare = Without(level);
+        var with = Stretches(run ?? World(bare with { Teleporters = [.. bare.Teleporters!, plan] }).Level, level, plan.Room);
+        return Stretches(World(bare).Level, level, plan.Room)
+            .All(before => with.Any(after => before.All(cell => cell == (plan.X, plan.Z) || after.Contains(cell))));
+    }
+
+    // The stretches of a room the widest enemy can walk with all doors shut, each as the floor cells it gets into: tried on
+    // points every ten centimetres, against walls, props, fittings and mirrors.
+    private static List<HashSet<(int X, int Z)>> Stretches(Level run, GeneratedLevel level, int number)
+    {
+        var room = level.Rooms[number];
+        // Counter-check: the doors of the room are shut in this level.
+        Assert.All(level.Doors.Where(door => door.Joins(number)).SelectMany(door => door.Cells), door => Assert.True(run[door.X, door.Z].IsSolid));
+        const int PerCell = 20;
+        const float Apart = Level.CellSize / PerCell;
+        var (minX, minZ) = (room.FloorCells.Min(cell => cell.X), room.FloorCells.Min(cell => cell.Z));
+        var columns = (room.FloorCells.Max(cell => cell.X) - minX + 1) * PerCell;
+        var rows = (room.FloorCells.Max(cell => cell.Z) - minZ + 1) * PerCell;
+
+        var half = Math.Max(columns, rows) * Apart / 2f;
+        var centre = new System.Numerics.Vector2((minX * Level.CellSize) + (columns * Apart / 2f), (minZ * Level.CellSize) + (rows * Apart / 2f));
+        var near = run.WithSolids(run.Solids.Where(solid => solid.Covers(centre, half, Widest + 1f)).ToList());
+
+        var floor = room.FloorCells.ToHashSet();
+        (int X, int Z) CellOf(int point) => (minX + (point % columns / PerCell), minZ + (point / columns / PerCell));
+        var free = new HashSet<int>();
+        for (var point = 0; point < columns * rows; point++)
+        {
+            var cell = CellOf(point);
+            var at = new System.Numerics.Vector3(
+                (minX * Level.CellSize) + ((point % columns) + 0.5f) * Apart,
+                near[cell.X, cell.Z].FloorHeight,
+                (minZ * Level.CellSize) + ((point / columns) + 0.5f) * Apart);
+            if (floor.Contains(cell)
+                && !CharacterCollision.Overlaps(near, at, Widest, BodySizes.CryptWarden.Height, BodySizes.Player.StepHeight))
+            {
+                free.Add(point);
+            }
+        }
+
+        bool NoLedge(int from, int to)
+        {
+            var (a, b) = (CellOf(from), CellOf(to));
+            return MathF.Abs(near[a.X, a.Z].FloorHeight - near[b.X, b.Z].FloorHeight) <= BodySizes.Player.StepHeight;
+        }
+
+        var stretches = new List<HashSet<(int X, int Z)>>();
+        while (free.Count > 0)
+        {
+            var first = free.First();
+            free.Remove(first);
+            var open = new Stack<int>([first]);
+            var cells = new HashSet<(int X, int Z)>();
+            while (open.TryPop(out var point))
+            {
+                cells.Add(CellOf(point));
+                foreach (var next in new[] { point - columns, point + columns, point % columns > 0 ? point - 1 : -1, point % columns < columns - 1 ? point + 1 : -1 })
+                {
+                    if (free.Contains(next) && NoLedge(point, next))
+                    {
+                        free.Remove(next);
+                        open.Push(next);
+                    }
+                }
+            }
+
+            stretches.Add(cells);
+        }
+
+        return stretches;
     }
 
     private static IEnumerable<GeneratedLevel> WithFar() =>

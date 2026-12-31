@@ -44,7 +44,10 @@ namespace SilverAndAsh.Core.World;
 /// nearest teleporter the most, but not in a dead end if another of its rooms has a place (on a tie the lower room
 /// number). Of several groups the largest gets it, on a tie the one with the lowest room number. At most one per level.
 /// In the room it takes a cell as the midway teleporter does, and keeps off everything that stands there already, so
-/// nothing of the level moves for it: no enemy starts in its cell, no wall piece, prop or fixed fitting is in it.
+/// nothing of the level moves for it: no enemy starts in its cell, no wall piece, prop or fixed fitting is in it. Nor
+/// does it take a cell that alone holds the floor of its room together: in a fight the grates shut every door, and the
+/// way round through the next room is gone. It looks towards the entrance as well - unless a wall stands right there, as
+/// round the corner of an L-shaped hall: then it turns as a chest does, to the best of the four directions with floor ahead.
 /// </para>
 /// </summary>
 public static class TeleporterPlacement
@@ -179,7 +182,7 @@ public static class TeleporterPlacement
                     .Where(cell => !IsAtWellOrChest(generated, cell) && !taken.Contains(cell) && !HasSolid(generated.Level, cell));
                 if (BestCell(generated.Level, room, cells, fromPlayer.Count) is var (x, z))
                 {
-                    var facing = TowardsEntrance(generated, fromPlayer, room.Index, (x, z));
+                    var facing = NotIntoAWall(generated, fromPlayer, room.Index, (x, z));
                     return generated with { Teleporters = [.. plans, new TeleporterPlan(x, z, room.Index, TeleporterSite.Far) { Facing = facing }] };
                 }
             }
@@ -287,8 +290,9 @@ public static class TeleporterPlacement
         return level.Solids.Any(solid => solid.Covers(new Vector2(centre.X, centre.Z), Level.CellSize / 2f, 0f));
     }
 
-    // The free cell nearest to the middle of the room that cuts off no way - not beside a prop, if there is another: the way
-    // between it and the mirrors would be too narrow (issue #1443). Null if the room has no such cell.
+    // The free cell nearest to the middle of the room that cuts off no way, in the level or within the room - not beside a
+    // prop, if there is another: the way between it and the mirrors would be too narrow (issue #1443). Null if the room has
+    // no such cell.
     private static (int X, int Z)? BestCell(Level level, PlacedRoom room, IEnumerable<(int X, int Z)> cells, int reachable)
     {
         var middle = PlacementMath.MiddleCell(room.FloorCells);
@@ -297,7 +301,7 @@ public static class TeleporterPlacement
             .ThenBy(cell => ((cell.X - middle.X) * (cell.X - middle.X)) + ((cell.Z - middle.Z) * (cell.Z - middle.Z)))
             .ThenBy(cell => cell.Z)
             .ThenBy(cell => cell.X)
-            .Where(cell => !CutsOff(level, cell, reachable))
+            .Where(cell => !CutsOff(level, cell, reachable) && !SplitsRoom(level, room, cell))
             .Select(cell => ((int X, int Z)?)cell)
             .FirstOrDefault();
     }
@@ -306,6 +310,44 @@ public static class TeleporterPlacement
     // be walked to from the start.
     private static bool CutsOff(Level level, (int X, int Z) cell, int reachable) =>
         ChestFacing.WalkingSteps(level.WithEnemies([], []).WithCells([(cell.X, cell.Z, Cell.Wall)])).Count < reachable - 1;
+
+    // Whether some floor cell of the room is only reached from another over this one as long as nobody leaves the room: in a
+    // fight the grates shut all its doors, so a way round outside does not help then (issue #1825). A way that leads over the
+    // cell enters it from a straight neighbour, so it is enough to ask what each of those still reaches without it.
+    private static bool SplitsRoom(Level level, PlacedRoom room, (int X, int Z) cell)
+    {
+        var floor = room.FloorCells.ToHashSet();
+        return Beside(cell).Where(floor.Contains).Any(from =>
+        {
+            var without = ReachedInRoom(level, floor, from, [cell]);
+            return ReachedInRoom(level, floor, from, []).Any(other => other != cell && !without.Contains(other));
+        });
+    }
+
+    // The floor cells of a room walked to from one of them in straight steps (a diagonal step leads nowhere they do not),
+    // cells in closed taken as walls, never leaving the room and never up a ledge higher than a step.
+    private static HashSet<(int X, int Z)> ReachedInRoom(
+        Level level, HashSet<(int X, int Z)> floor, (int X, int Z) start, HashSet<(int X, int Z)> closed)
+    {
+        var reached = new HashSet<(int X, int Z)> { start };
+        var open = new Queue<(int X, int Z)>(reached);
+        while (open.TryDequeue(out var cell))
+        {
+            foreach (var next in Beside(cell))
+            {
+                if (floor.Contains(next) && Pathfinder.CanGo(level, cell, next, BodySizes.Player.StepHeight, closed) && reached.Add(next))
+                {
+                    open.Enqueue(next);
+                }
+            }
+        }
+
+        return reached;
+    }
+
+    // The four straight neighbours of a cell.
+    private static IEnumerable<(int X, int Z)> Beside((int X, int Z) cell) =>
+        [(cell.X + 1, cell.Z), (cell.X - 1, cell.Z), (cell.X, cell.Z + 1), (cell.X, cell.Z - 1)];
 
     // For every room that can be reached without a key or a broken wall: how many rooms it lies beside the rooms of
     // <paramref name="way"/> (those: 0).
@@ -325,6 +367,27 @@ public static class TeleporterPlacement
         }
 
         return aside;
+    }
+
+    // Towards the entrance of its room, or, if the next cell that way is solid, the front a chest would take there: whoever
+    // arrives and walks ahead would run into the wall at once (issue #1825).
+    private static Vector2 NotIntoAWall(
+        GeneratedLevel generated, IReadOnlyDictionary<(int X, int Z), int> steps, int room, (int X, int Z) cell)
+    {
+        var towards = TowardsEntrance(generated, steps, room, cell);
+        var (aheadX, aheadZ) = MathF.Abs(towards.Y) >= MathF.Abs(towards.X) ? (0, MathF.Sign(towards.Y)) : (MathF.Sign(towards.X), 0);
+        if (!generated.Level[cell.X + aheadX, cell.Z + aheadZ].IsSolid)
+        {
+            return towards;
+        }
+
+        return ChestFacing.FrontTowards(generated.Level, cell.X, cell.Z, ChestFacing.EntranceOf(generated, steps, room)) switch
+        {
+            ChestFront.PlusZ => new(0f, 1f),
+            ChestFront.MinusZ => new(0f, -1f),
+            ChestFront.PlusX => new(1f, 0f),
+            _ => new(-1f, 0f),
+        };
     }
 
     // The midway teleporter shows its front to a player who comes in: it looks towards the door the shortest way leads

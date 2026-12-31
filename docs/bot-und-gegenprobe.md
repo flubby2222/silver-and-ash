@@ -132,7 +132,7 @@ dotnet run --project tools/SilverAndAsh.BotRun -c Release -- hunt --seeds 1..200
 | Schalter | Bedeutung | ohne Angabe |
 |---|---|---|
 | `--tries 10` | Starts je Ebene und Gegnerart | `3` |
-| `--site Start\|BossGate\|Midway` | welcher Teleporter | `Midway` |
+| `--site Start\|BossGate\|Midway\|Far` | welcher Teleporter | `Midway` |
 | `--parallel N` | Ebenen nebeneinander (1 bis 32), Ausgabe gleich | `1` |
 
 **Gegenprobe (#1509):** `ColumnDetour.cs` und `EnemySteering.cs` auf den Stand vor der Teleporter-Korrektur (#1611) gesetzt: 410 statt 13 Befunde in 200 Ebenen (Stand 47e9afb8; mit der Korrektur aus #1655 sind es 9, alle Fledermaus). Diese Zahlen stammen aus der Zeit vor #1775, mit geradeaus laufendem Spieler.
