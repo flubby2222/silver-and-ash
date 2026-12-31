@@ -105,8 +105,9 @@ public sealed class SoundPack
         [SoundKind.EquipmentTaken] = ["p1-aufheben-ausruestung.wav"],
         [SoundKind.VampiricEquipmentTaken] = ["p1-aufheben-ausruestung.wav"],
 
-        // Issue #1340: the reveal of a chest's contents, version B2 (and F3 for the first find) of the listening test of issue
-        // #1310 (tools/audio/kistenklang.py). One file per tier from the lid being open; each tier plays the lower ones through.
+        // Issues #1340 and #1801: the reveal of a chest's contents, one file per tier from the lid being open; each tier plays
+        // the lower ones through and draws a breath before every strike (tools/audio/kistenklang.py). F3 of the listening test
+        // of issue #1310 is for the first find.
         [SoundKind.ChestRevealCommon] = ["kiste-enthuellung-1-common.wav"],
         [SoundKind.ChestRevealRare] = ["kiste-enthuellung-2-rare.wav"],
         [SoundKind.ChestRevealEpic] = ["kiste-enthuellung-3-epic.wav"],
