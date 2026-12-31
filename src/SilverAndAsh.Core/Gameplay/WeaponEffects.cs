@@ -92,12 +92,18 @@ public sealed class WeaponEffects
     /// Rolls whether the just found weapon <paramref name="kind"/> carries an effect, and which - and keeps it. A weapon
     /// already rolled keeps what it had (it is the same weapon again). A starting weapon never gets one.
     /// </summary>
-    public StatusKind? RollFind(WeaponKind kind)
+    public StatusKind? RollFind(WeaponKind kind) => RollFind(kind, _findRandom);
+
+    /// <summary>
+    /// The same with <paramref name="random"/> instead of the finds' own generator - for a find on top of the level's loot
+    /// (Sirius' Relief, issue #438), which must not shift what later finds carry.
+    /// </summary>
+    internal StatusKind? RollFind(WeaponKind kind, Random random)
     {
         // Both rolls come first and always, so whether a weapon is a starting one - or was found or given before (issue
         // #884: --give club:stun) - never changes how many numbers a find uses.
-        var carries = _findRandom.NextDouble() < _values.WeaponShare;
-        var which = Choosable[_findRandom.Next(Choosable.Count)];
+        var carries = random.NextDouble() < _values.WeaponShare;
+        var which = Choosable[random.Next(Choosable.Count)];
         if (_rolled.TryGetValue(kind, out var known))
         {
             return known;

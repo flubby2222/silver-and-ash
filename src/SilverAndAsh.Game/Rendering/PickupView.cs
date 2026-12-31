@@ -170,7 +170,7 @@ internal sealed class PickupView
         {
             if (silhouette)
             {
-                DrawOutline(model, scale, turn, bottom, shader);
+                DrawOutline(model, turned * Matrix4x4.CreateTranslation(bottom), shader);
             }
 
             DrawModel(model, turned * Matrix4x4.CreateTranslation(bottom), silhouette ? SilhouetteColour : tier, piece.Tier, silhouette ? SilhouetteFlash : flash, shader, silhouette);
@@ -179,6 +179,22 @@ internal sealed class PickupView
 
         var place = turned * Matrix4x4.CreateTranslation(bottom + new Vector3(0f, LootShimmer.BoxHeight * scale, 0f));
         ShadedBox.Draw(place, BoxOf(piece), silhouette ? SilhouetteColour : Blend(Black, tier, LootShimmer.BoxBrightness(flash)));
+    }
+
+    /// <summary>
+    /// A piece as its model at a free place (issue #438: on its way out of Sirius' Relief, tipped as
+    /// <see cref="WellRise.PiecePlace"/> says), lit and coloured as a lying one; with <paramref name="silhouette"/> as in
+    /// <see cref="DrawLyingPiece"/>. Call between BeginFigures and EndFigures; it leaves the glow at <paramref name="flash"/>.
+    /// </summary>
+    public void DrawPlacedPiece(LootModel model, Matrix4x4 place, float flash, Color tier, ItemTier tierOf, LevelShader shader, bool silhouette)
+    {
+        shader.SetGlow(silhouette ? 0f : flash);
+        if (silhouette)
+        {
+            DrawOutline(model, place, shader);
+        }
+
+        DrawModel(model, place, silhouette ? SilhouetteColour : tier, tierOf, silhouette ? SilhouetteFlash : flash, shader, silhouette);
     }
 
     /// <summary>
@@ -234,10 +250,11 @@ internal sealed class PickupView
 
     // The thin pale outline of a black silhouette (issue #1312, the probe of #1309): the model once more, a little larger, pale, with
     // only its inside faces drawn, so that it shows as a rim behind the black one.
-    private void DrawOutline(LootModel model, float scale, float turn, Vector3 bottom, LevelShader shader)
+    private void DrawOutline(LootModel model, Matrix4x4 place, LevelShader shader)
     {
-        var grown = Matrix4x4.CreateTranslation(0f, -OutlinePivot, 0f) * Matrix4x4.CreateScale(scale * OutlineGrowth)
-            * Matrix4x4.CreateTranslation(0f, OutlinePivot * scale, 0f) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(bottom);
+        // Grown about a point a little above the bottom of the lying model, before it is put to its place.
+        var grown = Matrix4x4.CreateTranslation(0f, -OutlinePivot, 0f) * Matrix4x4.CreateScale(OutlineGrowth)
+            * Matrix4x4.CreateTranslation(0f, OutlinePivot, 0f) * place;
         Rlgl.SetCullFace(0);
         shader.SetGlow(1f);
         DrawModel(model, grown, OutlineColour, ItemTier.Common, 1f, shader, true, 1f);

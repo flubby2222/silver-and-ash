@@ -58,6 +58,9 @@ public abstract class EquipmentDrop : IEquipmentOffer
     /// <summary>Ticks since the reveal began; while it is not revealed (any more) the whole length of it.</summary>
     public int RevealElapsed => _revealTotal - _revealTicksLeft;
 
+    /// <summary>Ticks the whole reveal takes; 0 for a piece that was never revealed.</summary>
+    public int RevealTotal => _revealTotal;
+
     public Vector3 BoxMin => Position - new Vector3(BoxRadius, 0f, BoxRadius);
 
     public Vector3 BoxMax => Position + new Vector3(BoxRadius, BoxHeight, BoxRadius);
@@ -88,8 +91,10 @@ public abstract class EquipmentDrop : IEquipmentOffer
     }
 
     /// <summary>
-    /// Makes this the content of chest <paramref name="chestId"/>: it hovers where it lies (it does not fall) and is
-    /// revealed for <paramref name="ticks"/> ticks, in which it cannot be taken (issue #1339, <see cref="ChestRevealTiming"/>).
+    /// Makes this a piece that hovers where it lies (it does not fall) and is revealed for <paramref name="ticks"/> ticks,
+    /// in which it cannot be taken: the content of chest <paramref name="chestId"/> (issue #1339,
+    /// <see cref="ChestRevealTiming"/>), or with -1 a piece of Sirius' Relief on its way out of the water (issue #438,
+    /// <see cref="WellThrowTiming"/>).
     /// </summary>
     public void BeginReveal(int chestId, int ticks)
     {

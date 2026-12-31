@@ -7,9 +7,9 @@
 // the pictures of the same scene:
 //   C;tick;file;volume;pan;stop;voice;fade seconds   one line per sound; the volume is without the master volume
 //   E;tick;event                                     the events of the world, to look something up; klangfilm.py skips them
+//   L;tick;file;volume;pan                           a loop of the world (SoundLoops) from this tick on, told when it changes
 //   T;ticks                                          how long the scene is
-// The events go through HeldBlows as in the game: a blow is heard when its weapon arrives. Not in it: the loops of the world
-// (candles) and the music.
+// The events go through HeldBlows as in the game: a blow is heard when its weapon arrives. Not in it: the music.
 // --lead-in: also what happened in the last tick before the scene, heard at tick 0 (issue #1802) - for a scene that begins right
 // after an enemy has begun to announce its attack or its call.
 #:project ../src/SilverAndAsh.Core/SilverAndAsh.Core.csproj
@@ -62,7 +62,23 @@ foreach (var scene in scenes)
     var sounds = new SoundCues(PhotoStudio.Seed);
     var blows = new HeldBlows(world.Player.Id);
     var lines = new List<string>();
+    var loops = new Dictionary<string, LoopCue>();
     var tick = 0;
+
+    // The loops hang on the state of the world, not on events: one line whenever what is to be heard changes.
+    void Loops()
+    {
+        foreach (var loop in SoundLoops.For(world, SoundListener.Of(world.Player)))
+        {
+            if (!loops.TryGetValue(loop.File, out var last) || last != loop)
+            {
+                loops[loop.File] = loop;
+                lines.Add($"L;{tick};{loop.File};{loop.Volume};{loop.Pan}");
+            }
+        }
+    }
+
+    Loops();
     if (leadIn)
     {
         Listen();
@@ -85,6 +101,7 @@ foreach (var scene in scenes)
         lines.AddRange(world.Events.Select(gameEvent => $"E;{tick};{gameEvent.GetType().Name}"));
         lines.AddRange(sounds.For(world, blows, SoundPack.Default, SoundListener.Of(player))
             .Select(cue => $"C;{tick};{cue.File};{cue.Volume};{cue.Pan};{cue.Stop};{cue.Voice};{cue.FadeSeconds}"));
+        Loops();
     }
 }
 

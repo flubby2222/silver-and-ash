@@ -1096,6 +1096,8 @@ public static class SoundBoard
         {
             [SoundKind.SkillPoint] = SkillPointDelaySeconds,
             [SoundKind.CryptWardenRingHeal] = RingHealDelaySeconds,
+            [SoundKind.WellThrow] = WellThrowDelaySeconds,
+            [SoundKind.WellLuck] = WellLuckDelaySeconds,
         }.ToImmutableDictionary();
 
     /// <summary>
@@ -1103,6 +1105,12 @@ public static class SoundBoard
     /// their own announcement and their own healing. Those of one tick still play once, the loudest.
     /// </summary>
     public static ImmutableHashSet<SoundKind> StackingFollowUps { get; } = [SoundKind.CryptWardenRingWindUp, SoundKind.CryptWardenRingHeal];
+
+    /// <summary>The throw into Sirius' Relief is heard when the coins hit the water (issue #438, <see cref="WellThrowTiming.CoinLand"/>).</summary>
+    public const float WellThrowDelaySeconds = WellThrowTiming.CoinLand / (float)SimulationClock.TicksPerSecond;
+
+    /// <summary>The luck is heard when the light rises in the deep (issue #438, <see cref="WellThrowTiming.LightStart"/>).</summary>
+    public const float WellLuckDelaySeconds = WellThrowTiming.LightStart / (float)SimulationClock.TicksPerSecond;
 
     /// <summary>How long after the release the healing sounds (issue #1608): as in the accepted sequence of the listening test of #1332.</summary>
     public const float RingHealDelaySeconds = 0.45f;

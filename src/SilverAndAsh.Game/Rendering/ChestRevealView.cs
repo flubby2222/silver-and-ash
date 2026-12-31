@@ -316,14 +316,14 @@ internal static class ChestRevealView
             var bottom = chest.Position + new Vector3(0f, height + bob, 0f);
             var scale = ChestReveal.RiseScale(tier, tick);
             shards.Remember(chest.Id, bottom, turn, scale);
-            DrawCracks(shards.ShellOf(drop.Piece, models), new ChestShardView.Standing(bottom, turn, scale).Place, tier, tick, tick + alpha, drop.Id);
+            DrawCracks(shards.ShellOf(drop.Piece, models), ChestShardView.Standing.Of(bottom, turn, scale).Place, tier, tick, tick + alpha, drop.Id);
         }
     }
 
     // The cracks of the black filter (issue #1312, round 3): the borders of the nine fragments lying on the surface of the piece, lit
     // up from the middle outwards over the last ticks before the burst, pale at first and in the colour of the tier at the end,
     // flickering a little. They sit on the model and turn with it, so they end where the piece ends.
-    private static void DrawCracks(PieceShell shell, Matrix4x4 place, ItemTier tier, int tick, float time, int seed)
+    internal static void DrawCracks(PieceShell shell, Matrix4x4 place, ItemTier tier, int tick, float time, int seed)
     {
         var amount = ChestShatter.CrackAmount(tier, tick);
         if (amount <= 0f)

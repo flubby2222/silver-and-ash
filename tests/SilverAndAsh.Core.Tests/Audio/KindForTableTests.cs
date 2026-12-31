@@ -98,7 +98,7 @@ public class KindForTableTests
         yield return ("LevelUp", new LevelUp(0, 2));
         yield return ("SkillPointGained", new SkillPointGained(0, 1));
         yield return ("WellOfSiriusUsed", new WellOfSiriusUsed(0));
-        yield return ("WellOfSiriusGave", new WellOfSiriusGave(0));
+        yield return ("WellOfSiriusGave", new WellOfSiriusGave(0, 0, Equipment.Of(WeaponKind.Rifle)));
         yield return ("TeleporterUnlocked", new TeleporterUnlocked(1, 0, Vector3.Zero));
         yield return ("PlayerTeleported", new PlayerTeleported(0, 1, 2, Vector3.Zero, Vector3.UnitX));
         yield return ("PlayerArrived", new PlayerArrived(0, 2));
