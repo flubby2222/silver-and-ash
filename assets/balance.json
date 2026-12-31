@@ -208,8 +208,8 @@
     "cooldown": 8,                      // s at least from one announcement to the next of the same ghoul
     "damage": 38,                       // variants.ghoul.damageFactor does not come on top
     "hitRadius": 1.25,                  // m round the point it leaps at: walking to the side from the take-off on is enough to get out
-    "minFlight": 1.5,                   // m: nearer at the take-off, and it breaks the leap off ...
-    "maxFlight": 5.5                    // ... farther away as well
+    "minFlight": 1.5,                   // m to the point it leaps at: a player a little nearer, and it flies past them that far ...
+    "maxFlight": 5.5                    // ... one farther away, and it falls short and hits nobody
   },
 
   // The crypt warden (#335): slow, nearly proof against blows from the front, one wide blow with a fixed wind-up. Only in the rooms just before Gorm.

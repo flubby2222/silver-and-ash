@@ -2235,9 +2235,22 @@ Der starke Ghul (`variants.ghoul`) springt einen Spieler ab und zu an. Alle Wert
 | `cooldown` | 8 | s von einer Ansage bis zur nächsten desselben Ghuls |
 | `damage` | 38 | Schaden; `variants.ghoul.damageFactor` kommt nicht dazu (Hieb des starken Ghuls: 30 × 1,25) |
 | `hitRadius` | 1,25 | m um den Punkt, an dem der Spieler beim Absprung stand |
-| `minFlight`, `maxFlight` | 1,5, 5,5 | m Flug bis zum Ziel; liegt der Weg beim Absprung außerhalb, bricht er ab |
+| `minFlight`, `maxFlight` | 1,5, 5,5 | m Flug bis zum Ziel; steht der Spieler beim Absprung weiter weg, landet er vor ihm und trifft nicht; steht er bis zu 0,7 m näher, fliegt er die kürzeste Weite; noch näher bricht er ab |
 
 Fest zur Bewegung gehören Ansage (42 Ticks) und Flug bis zum Treffer (24 Ticks), denn Haltungen und Klang sind darauf gebaut. Das Konterfenster ist das des Hiebs (`counter`), der Abstand zu anderen Angriffen der aus `attackTurns`.
+
+**Wie viele Ansagen zum Sprung werden** (`dotnet run tools/leap-announcements.cs -c Release -- --seeds 100`; nur starke Ghule, `chance` 1 und `cooldown` 1 s, damit es genug zu zählen gibt; „vorher“ = Commit 4669f4ba8). Angesagt / abgesprungen / getroffen:
+
+| Spieler | leere Halle vorher | leere Halle jetzt | Kampfräume vorher | Kampfräume jetzt |
+|---|---|---|---|---|
+| steht | 94 / 94 / 94 | 94 / 94 / 94 | 423 / 246 / 246 | 275 / 235 / 231 (85 %) |
+| läuft seitlich | 132 / 132 / 5 | 128 / 128 / 5 | 219 / 82 / 42 (37 %) | 80 / 79 / 37 (99 %) |
+| weicht zurück | 20 / 0 / 0 | 27 / 27 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| läuft auf ihn zu | 100 / 0 / 0 | 2 / 0 / 0 | 360 / 0 / 0 | 23 / 0 / 0 |
+| wechselt alle 0,5 s die Richtung | 386 / 219 / 78 (57 %) | 280 / 254 / 62 (91 %) | 373 / 73 / 30 (20 %) | 85 / 58 / 16 (68 %) |
+| dasselbe mit Stehen, Sprüngen, Dashes | 416 / 223 / 98 (54 %) | 291 / 253 / 89 (87 %) | 386 / 85 / 33 (22 %) | 110 / 68 / 21 (62 %) |
+
+Wer während der Ansage so weiterläuft, wird fast immer angesprungen. Was noch abbricht: Der Spieler läuft in ihn hinein, oder in einem engen Raum fehlt nach einem Richtungswechsel selbst für den kürzesten Flug der Platz. Dafür sagt der Ghul seltener an, denn er prüft vorher strenger.
 
 **Bot, alle Räume nur mit starken Ghulen** (`fight --room all --depth 1 --seeds 1..20`, je 100 Kämpfe; „ohne“ = `ghoulLeap.chance` 0):
 

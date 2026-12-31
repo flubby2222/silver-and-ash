@@ -326,7 +326,16 @@ public sealed partial class Ghoul : IEnemy
     /// </summary>
     public void Act(
         Level level, IReadOnlyList<Player> players, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events,
-        Level? paths = null)
+        Level? paths = null) =>
+        Act(level, players, obstacles, events, paths, []);
+
+    /// <summary>
+    /// As the public one; <paramref name="others"/> are the enemies of the world (itself among them): before it announces a leap it asks which of
+    /// them may get into its way.
+    /// </summary>
+    internal void Act(
+        Level level, IReadOnlyList<Player> players, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events,
+        Level? paths, IEnumerable<IEnemy> others)
     {
         _paths = paths;
         ArgumentNullException.ThrowIfNull(level);
@@ -390,7 +399,7 @@ public sealed partial class Ghoul : IEnemy
                 if (!InReach(target) || _steering.MustGoRoundTo(level, Position, Eye, target))
                 {
                     Crawl(level, target, obstacles);
-                    LeapIfItMay(level, target, obstacles, events);
+                    LeapIfItMay(level, target, obstacles, others, events);
                 }
                 else if (HoldsBack)
                 {

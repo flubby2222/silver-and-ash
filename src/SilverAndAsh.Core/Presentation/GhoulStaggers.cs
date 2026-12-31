@@ -22,7 +22,8 @@ public readonly record struct GhoulStaggerFrame(
 /// <c>Core</c>; this only fits them to what the picture shows. The stagger begins in the tick of the swing, but axe and blade are seen
 /// to arrive ticks later (<see cref="HeldBlows"/>), and then the hit-stop holds the picture: the pose begins when the blow is
 /// shown, hurries through its hang and comes back at its own pace, so it may end a few ticks after the rule. It is never ahead of the
-/// rule - pushed, pulled or hurled away it hangs until it stands again - and an attack that is announced takes over at once.
+/// rule - pushed, pulled or hurled away it hangs until it stands again - and an attack that is announced takes over at once. Struck in the air
+/// of a leap, it staggers when it has landed, and so does the picture.
 /// </summary>
 public sealed class GhoulStaggers
 {
@@ -60,9 +61,11 @@ public sealed class GhoulStaggers
         ArgumentNullException.ThrowIfNull(ghoul);
         var state = StateOf(ghoul.Id);
         var stagger = ghoul.Stagger;
-        var free = GhoulRecoilPose.Reacts(ghoul);
-        var took = state.Struck && !state.Runs && free && stagger.IsActive;
+        var free = GhoulRecoilPose.Reacts(ghoul) || StaggersFromTheLanding(ghoul);
+        var struck = state.Struck || (state.Waiting == stagger.Begun && !Stun.Holds(ghoul.Status));
+        var took = struck && !state.Runs && free && stagger.IsActive;
         state.Struck = false;
+        state.Waiting = struck && stagger.IsActive && ((IEnemy)ghoul).StaggerWaits ? stagger.Begun : null;
         if (took)
         {
             Begin(state, stagger, yaw);
@@ -122,6 +125,10 @@ public sealed class GhoulStaggers
 
     private static float HangsUntil(float ticks) => MathF.Round(ticks * 0.5f);
 
+    // Struck in the air it staggers when it has landed (issue #1581), from the tick of the landing on. Only the next one ends its leap.
+    private static bool StaggersFromTheLanding(Ghoul ghoul) =>
+        !ghoul.IsDead && ghoul is { State: GhoulState.Leaping, Leap.Phase: GhoulLeapPhase.Landing, Stagger.IsActive: true };
+
     private static void Begin(State state, Stagger stagger, float yaw)
     {
         var way = stagger.Way;
@@ -165,6 +172,10 @@ public sealed class GhoulStaggers
     private sealed class State
     {
         public bool Struck { get; set; }
+
+        // Which stagger waits for the landing (Stagger.Begun); null: none. Nothing is left of that blow if the ghoul dies, is stunned or staggers from
+        // another one before.
+        public int? Waiting { get; set; }
 
         public bool Runs { get; set; }
 

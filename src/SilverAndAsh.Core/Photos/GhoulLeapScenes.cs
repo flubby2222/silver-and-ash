@@ -23,8 +23,11 @@ internal static class GhoulLeapScenes
     [
         .. Case("hit", "The strong ghoul leaps at a player who stands still and hits in passing", 330, Stands),
         .. Case("sidestep", "The player walks to the side from the take-off on, at the normal pace: it flies past and hits nothing", 330, Sidesteps),
+        .. Case("run", "The player runs to the side while it announces the leap and stops at the take-off: it has turned after them and leaps", 330, Runs),
+        .. Case("away", "The player backs away while it announces the leap: it leaps as far as it can, lands before them and hits nothing", 330, BacksAway),
         .. Case("counter", "A charged blow of the blade on the star in its eyes hurls it out of the air", 300, Counters),
         .. Case("stagger", "A charged blow of the whip staggers it while it gathers itself: the leap is off", 300, Staggers),
+        .. Case("late-stagger", "A charged blow of the whip just after its claw has struck: it staggers when it has landed", 300, StaggersInTheAir),
         .. Case("wall", "A wall is close behind the player: it does not leap, it comes on and strikes as ever", 330, Stands, behind: 1),
     ];
 
@@ -87,11 +90,30 @@ internal static class GhoulLeapScenes
         };
     }
 
+    private static Func<int, PlayerInput> Runs(GameWorld world, Ghoul ghoul) => WhileAnnounced(world, ghoul, Vector2.UnitX);
+
+    private static Func<int, PlayerInput> BacksAway(GameWorld world, Ghoul ghoul) => WhileAnnounced(world, ghoul, -Vector2.UnitY);
+
+    // The player runs that way, seen from where they look at it, as long as it announces its first leap.
+    private static Func<int, PlayerInput> WhileAnnounced(GameWorld world, Ghoul ghoul, Vector2 move)
+    {
+        var leapt = false;
+        return _ =>
+        {
+            CounterScenes.Aim(world, ghoul);
+            leapt |= ghoul.Leap!.Phase == GhoulLeapPhase.Flying;
+            return PlayerInput.None with { Move = !leapt && ghoul.Leap.Phase == GhoulLeapPhase.Announcing ? move : Vector2.Zero, PlainPace = true };
+        };
+    }
+
     private static Func<int, PlayerInput> Counters(GameWorld world, Ghoul ghoul) =>
         Blow(world, ghoul, WeaponKind.SilverBlade, () => ghoul.State == GhoulState.Leaping && ghoul.CounterWindow.IsOpen);
 
     private static Func<int, PlayerInput> Staggers(GameWorld world, Ghoul ghoul) =>
         Blow(world, ghoul, WeaponKind.Whip, () => ghoul.Leap!.Phase == GhoulLeapPhase.Announcing && ghoul.Leap.Ticks >= 22);
+
+    private static Func<int, PlayerInput> StaggersInTheAir(GameWorld world, Ghoul ghoul) =>
+        Blow(world, ghoul, WeaponKind.Whip, () => ghoul.Leap is { Phase: GhoulLeapPhase.Flying, TicksToStrike: <= 0 });
 
     // The player charges while it comes on and lets go once `now` says so and it is within reach.
     private static Func<int, PlayerInput> Blow(GameWorld world, Ghoul ghoul, WeaponKind weapon, Func<bool> now)

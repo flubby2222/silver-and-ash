@@ -24,6 +24,7 @@ public class GhoulLeapPoseTests
         private readonly GhoulStrikes _strikes = new();
         private readonly GhoulLeapSteps? _steps;
         private (float Phase, float Crawl) _gait;
+        private GhoulPosture _posture = null!;
 
         public Shown(GameWorld world, Ghoul ghoul, bool holds = true)
         {
@@ -79,12 +80,24 @@ public class GhoulLeapPoseTests
 
         public float Lowest() => Enumerable.Range(0, Figure.Length).Min(part => Body.CornersAt(part, Figure[part] * Place).Min(corner => corner.Y));
 
+        /// <summary>Whether hands and feet are lifted if the figure is drawn half a metre deeper than it is.</summary>
+        public bool LiftsWhatIsTooDeep()
+        {
+            var turns = new Matrix4x4[GhoulPose.Parts.Count];
+            _posture.Turns(turns);
+            var before = turns.ToArray();
+            var holds = _steps!.Hold(Ghoul, _posture, Place * Matrix4x4.CreateTranslation(0f, -0.5f, 0f), Body.Pivots, turns, SimulationClock.SecondsPerTick);
+            Assert.Equal(!holds, turns.SequenceEqual(before));
+            return holds;
+        }
+
         private void Frame()
         {
             const float seconds = SimulationClock.SecondsPerTick;
             _gait = GhoulGait.Advance(_gait.Phase, _gait.Crawl, GhoulGait.SpeedOf(Ghoul.Velocity), GhoulGait.SecondsOf(Ghoul, seconds));
             _gait.Phase = GhoulGait.InStep(_gait.Phase, Ghoul.Leap, seconds);
             var posture = _strikes.Show(Ghoul, new GhoulMotion(Ghoul.WindUpProgress, 0f, _gait.Phase, _gait.Crawl), seconds);
+            _posture = posture;
             Place = Matrix4x4.CreateScale(Ghoul.SizeScale) * Matrix4x4.CreateRotationY(MathF.Atan2(Ghoul.Facing.X, Ghoul.Facing.Z))
                 * Matrix4x4.CreateTranslation(Ghoul.ShownPosition);
             var (turns, frames) = (new Matrix4x4[GhoulPose.Parts.Count], new Matrix4x4[GhoulPose.Parts.Count]);
@@ -106,6 +119,22 @@ public class GhoulLeapPoseTests
     {
         var (world, ghoul) = Arena(Leaping with { GhoulLeap = Leaping.GhoulLeap with { MaxDistance = from } });
         return new Shown(world, ghoul, holds);
+    }
+
+    // Once the leap has faded out of its hands and feet they are the crawl's alone again, whatever that does with them.
+    [Fact]
+    public void After_the_leap_it_lets_go_of_hands_and_feet()
+    {
+        var shown = Play();
+        shown.RunTo(20);
+        Assert.True(shown.LiftsWhatIsTooDeep(), "In the leap it holds them out of the floor.");
+        for (var i = 0; shown.Ghoul.State == GhoulState.Leaping || shown.Holds; i++)
+        {
+            Assert.True(i < 300, "It never let go of them.");
+            shown.Tick();
+        }
+
+        Assert.False(shown.LiftsWhatIsTooDeep());
     }
 
     // How far the hands and feet that carry slide in one leap, at most in one tick.

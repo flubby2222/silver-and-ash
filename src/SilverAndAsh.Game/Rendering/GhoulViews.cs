@@ -283,6 +283,7 @@ internal sealed class ModelGhoulView(TexturedModel ordinaryModel, LevelShader sh
         if (recoil.Active || stagger.Active)
         {
             var own = GhoulRecoilPose.Pose(posture, recoil, model.Rig.Pivots, _turns, stagger);
+            _leapSteps.Forget(ghoul.Id);   // torn away, no hand or foot stands where it did in the leap
             _reacting[ghoul.Id] = new GhoulRecoilBody([.. _turns], own * Matrix4x4.CreateRotationY(recoil.Yaw - worldYaw));
             figure = own * place;
         }

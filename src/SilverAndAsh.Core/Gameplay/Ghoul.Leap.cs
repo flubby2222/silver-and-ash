@@ -6,8 +6,9 @@ namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
 /// The leap of the stronger ghoul (issue #1581): out of its crawl it gathers itself, takes off, strikes in passing and runs on. The point it
-/// leaps at is set when it takes off, without any lead: whoever walks to the side is missed. It is announced, countered and kept apart from
-/// other attacks like the blow. Clock and measures: <see cref="GhoulLeap"/>.
+/// leaps at is set when it takes off, without any lead: whoever walks to the side is missed. It announces a leap only if it can also take off
+/// when its target walks on as it does. At somebody who has meanwhile got too far away or to a place without room it leaps as far as it can and
+/// falls short. It is announced, countered and kept apart from other attacks like the blow. Clock and measures: <see cref="GhoulLeap"/>.
 /// </summary>
 public sealed partial class Ghoul
 {
@@ -21,6 +22,9 @@ public sealed partial class Ghoul
     // After the run-out it needs this much more floor (metres) for the bow back.
     private const float RoomToTurn = 1f;
 
+    // Without room for the whole flight it tries one that is this much (metres) shorter, and so on.
+    private const float ShorterBy = 0.25f;
+
     // A flight that gets less than this share of its way in a tick has met something.
     private const float Stopped = 0.3f;
 
@@ -31,7 +35,7 @@ public sealed partial class Ghoul
     public GhoulLeap? Leap { get; }
 
     // Asked after every step of its crawl: whether it announces a leap now.
-    private void LeapIfItMay(Level level, Player target, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
+    private void LeapIfItMay(Level level, Player target, IReadOnlyList<CylinderBody> obstacles, IEnumerable<IEnemy> others, ICollection<GameEvent> events)
     {
         if (Leap is null || !_setsDownItsHand)
         {
@@ -41,14 +45,8 @@ public sealed partial class Ghoul
         var distance = EnemySteering.FlatDistance(Position, target.Position);
         if (!Leap.Wants(distance)
             || GhoulLeap.LinePast(Position, target.Position, Leap.WouldBeMirrored) is not { } line
-            || MathF.Abs(OffFrom(line.Yaw)) > MostTurnAtStart)
-        {
-            return;
-        }
-
-        var approach = GhoulLeap.Approach(distance);
-        var takeOff = Position + (Along(line.Yaw) * approach);
-        if (!Leap.CanFly(line.Length - approach) || !HasRoomToLeap(level, target, obstacles, takeOff, line.Yaw, line.Length - approach)
+            || MathF.Abs(OffFrom(line.Yaw)) > MostTurnAtStart
+            || !WillTakeOff(level, target, obstacles, others, distance)
             || _turns?.TryTakeNow(this, [target], GhoulLeapMotion.StrikesAt) == false)
         {
             return;
@@ -57,6 +55,50 @@ public sealed partial class Ghoul
         State = GhoulState.Leaping;
         Leap.Announce(distance, -OffFrom(line.Yaw));
         events.Add(new GhoulLeapAnnounced(Id) { Place = Position });
+    }
+
+    // Whether it can take off at the end of the announcement if everybody walks on until then as they do now, and at least for a short leap if the
+    // target stops. This only says whether it announces the leap: the point it leaps at is the one where the target really stands then.
+    private bool WillTakeOff(Level level, Player target, IReadOnlyList<CylinderBody> obstacles, IEnumerable<IEnemy> others, float distance)
+    {
+        const float Seconds = GhoulLeapMotion.TakesOffAt * SimulationClock.SecondsPerTick;
+        var walk = (target.Velocity with { Y = 0f }) * Seconds;
+        var inTheWay = obstacles.Concat(others.SelectMany(other => OnItsWay(other, target.Position + walk, _ghoul.Speed * Seconds))).ToList();
+        return WillTakeOff(level, target, inTheWay, distance, walk, Leap!.Longest)
+            && WillTakeOff(level, target, inTheWay, distance, Vector3.Zero, Leap.Shortest);
+    }
+
+    // The same if the target has walked by `walk` until then; asked is only the room for `most` metres of the flight.
+    private bool WillTakeOff(Level level, Player target, IReadOnlyList<CylinderBody> inTheWay, float distance, Vector3 walk, float most)
+    {
+        // It turns after the target all the time: on the whole it gets to where the target is half way.
+        if (GhoulLeap.LinePast(Position, target.Position + (walk / 2f), Leap!.WouldBeMirrored) is not { } way)
+        {
+            return false;
+        }
+
+        var takeOff = Position + (Along(way.Yaw) * GhoulLeap.Approach(distance));
+        return GhoulLeap.LinePast(takeOff, target.Position + walk, Leap.WouldBeMirrored) is { } line
+            && MathF.Abs(MathF.IEEERemainder(line.Yaw - way.Yaw, MathF.Tau)) <= MostTurnAtStart
+            && Leap.CanFly(Leap.Reach(line.Length))
+            && HasRoomToLeap(level, target, inTheWay, takeOff, line.Yaw, MathF.Min(Leap.Reach(line.Length), most));
+    }
+
+    // Where another enemy may be until the take-off: it walks up to `target` as well, as fast as this one, until it can strike.
+    private IEnumerable<CylinderBody> OnItsWay(IEnemy other, Vector3 target, float farthest)
+    {
+        if (ReferenceEquals(other, this) || !other.IsHittable || !other.WalksOnTheFloor)
+        {
+            yield break;
+        }
+
+        var body = other.Body;
+        var way = (target - body.Position) with { Y = 0f };
+        var distance = way.Length();
+        for (var gone = body.Radius; gone <= MathF.Min(farthest, distance - _ghoul.AttackReach); gone += body.Radius)
+        {
+            yield return body with { Position = body.Position + (way * (gone / distance)) };
+        }
     }
 
     // Whether the way from here to `takeOff`, past the target and out again is free, and nothing keeps the strike from the target.
@@ -125,16 +167,33 @@ public sealed partial class Ghoul
     private void TakeOff(Level level, Player target, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
     {
         if (GhoulLeap.LinePast(Position, target.Position, Leap!.IsMirrored) is not { } line
-            || !Leap.CanFly(line.Length) || MathF.Abs(OffFrom(line.Yaw)) > MostTurnAtTakeOff
-            || !HasRoomToLeap(level, target, obstacles, Position, line.Yaw, line.Length))
+            || MathF.Abs(OffFrom(line.Yaw)) > MostTurnAtTakeOff
+            || FreeFlight(level, target, obstacles, line.Yaw, Leap.Reach(line.Length)) is not { } flight)
         {
             BreakOffLeap(events);
             return;
         }
 
         Facing = Along(line.Yaw);
-        Leap.TakeOff(target.Position, line.Length, Position.Y);
+        Leap.TakeOff(target.Position, flight, Position.Y, flight < line.Length);
         events.Add(new GhoulLeapt(Id, target.Position) { Place = Position });
+    }
+
+    // How far it flies along `yaw`: `most` metres, or as much less as there is room for. Null if not even the shortest flight has any.
+    private float? FreeFlight(Level level, Player target, IReadOnlyList<CylinderBody> obstacles, float yaw, float most)
+    {
+        var flight = most;
+        while (!Leap!.CanFly(flight) || !HasRoomToLeap(level, target, obstacles, Position, yaw, flight))
+        {
+            if (flight <= Leap.Shortest)
+            {
+                return null;
+            }
+
+            flight = MathF.Max(flight - ShorterBy, Leap.Shortest);
+        }
+
+        return flight;
     }
 
     private void Fly(Level level, Player target, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
@@ -172,9 +231,9 @@ public sealed partial class Ghoul
         }
     }
 
-    // The point is where the target stood at the take-off; who is out of the circle round it by now is missed.
+    // The point is where the target stood at the take-off; who is out of the circle round it by now is missed. A leap that falls short hits nobody.
     private bool LeapHits(Level level, Player target) =>
-        !target.IsDead && Leap!.IsInHitCircle(target.Position)
+        !target.IsDead && !Leap!.FallsShort && Leap.IsInHitCircle(target.Position)
         && MathF.Abs(target.Position.Y - Leap.Floor) < BodySizes.Ghoul.Height * _body
         && EnemySteering.BlowReaches(level, Eye, target);
 

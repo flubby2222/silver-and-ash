@@ -118,6 +118,19 @@ public class FightReactionTests
         Assert.Equal("none", new AttackTally().Text());
     }
 
+    // Issue #1581: a leap that is announced may break off before the take-off, so both are counted.
+    [Fact]
+    public void TheTally_CountsTheLeapsAnnounced_AndThoseThatTookOff()
+    {
+        var tally = new AttackTally();
+
+        tally.Add([new GhoulLeapAnnounced(1), new GhoulLeapAnnounced(2)]);
+        tally.Add([new GhoulLeapt(1, default), new GhoulLeapBrokenOff(2)]);
+        tally.Add([new GhoulStruck(1, Hit: true, InLeap: true), new PlayerHit(0, 38)]);
+
+        Assert.Equal("ghoul leap 2/1, ghoul take-off 1/0", tally.Text());
+    }
+
     // Every kind of attack the game announces is counted: what hurts a player in a real run shows up in the tally.
     [Fact]
     public void ARunToGorm_CountsItsAttacks_AndEveryHitHasItsAnnouncement()

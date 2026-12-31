@@ -24,6 +24,9 @@ public class GhoulLeapSceneTests
     [InlineData("ghoul-leap-sidestep")]
     [InlineData("ghoul-leap-counter")]
     [InlineData("ghoul-leap-stagger")]
+    [InlineData("ghoul-leap-run")]
+    [InlineData("ghoul-leap-away")]
+    [InlineData("ghoul-leap-late-stagger")]
     [InlineData("ghoul-leap-wall")]
     public void The_view_from_the_side_shows_the_same_ticks(string name)
     {
@@ -57,6 +60,25 @@ public class GhoulLeapSceneTests
         Assert.True(off >= 0);
         Assert.Contains(events.Take(off + 1), e => e is EnemyStaggered);
         Assert.DoesNotContain(events.Take(off), e => e is GhoulLeapt);
+    }
+
+    [Fact]
+    public void At_a_player_who_ran_aside_it_leaps_and_hits_and_before_one_who_backed_away_it_lands()
+    {
+        foreach (var (name, hits) in new[] { ("ghoul-leap-run", true), ("ghoul-leap-away", false) })
+        {
+            var (events, _) = Run(name);
+            Assert.Contains(events, e => e is GhoulLeapt);
+            Assert.Equal(hits, events.OfType<GhoulStruck>().First(e => e.InLeap).Hit);
+        }
+    }
+
+    [Fact]
+    public void Struck_after_its_claw_it_lands_and_staggers()
+    {
+        var (events, _) = Run("ghoul-leap-late-stagger");
+        var struck = events.FindIndex(e => e is EnemyStaggered);
+        Assert.InRange(struck, events.FindIndex(e => e is GhoulStruck { InLeap: true }), events.FindIndex(e => e is GhoulLeapLanded));
     }
 
     [Fact]

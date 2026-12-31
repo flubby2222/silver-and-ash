@@ -232,15 +232,20 @@ public class GhoulLeapTests
     }
 
     [Fact]
-    public void It_breaks_off_when_the_way_is_no_longer_free_at_the_take_off()
+    public void Without_room_behind_a_player_who_has_run_to_a_wall_it_leaps_as_far_as_there_is_room_and_falls_short()
     {
-        // The player runs away to the wall while it announces the leap: then there is no room behind them any more.
-        var (world, ghoul) = Arena(cell: (_, z) => z <= 2 ? '#' : '.', row: 11);
+        // The player runs away to the wall while it announces the leap: then there is no room behind them any more, but before them there is.
+        var (world, ghoul) = Arena(cell: (_, z) => z <= 3 ? '#' : '.', row: 11);
         ToTick(world, ghoul, 1);
-        var events = RunTo(world, ghoul, () => ghoul.State != GhoulState.Leaping, new Vector2(0f, -1f));
-        Assert.Contains(events, e => e is GhoulLeapBrokenOff);
-        Assert.DoesNotContain(events, e => e is GhoulLeapt or GhoulStruck);
-        Assert.False(ghoul.IsAnnouncingBlow);
+        RunTo(world, ghoul, () => ghoul.Leap!.Ticks == 35, new Vector2(0f, -1f));
+        var events = RunTo(world, ghoul, () => ghoul.State != GhoulState.Leaping || ghoul.Leap!.Phase == GhoulLeapPhase.Flying);
+        var takeOff = Assert.Single(events.OfType<GhoulLeapt>()).Place!.Value;
+        var flight = ghoul.Leap!.FlightSpeed * (GhoulLeapMotion.LandsAt - GhoulLeapMotion.TakesOffAt) * SimulationClock.SecondsPerTick;
+        Assert.InRange(flight, Values.MinFlight, FlatDistance(takeOff, world.Player.Position) - 1f);
+        Assert.True(ghoul.Leap.FallsShort);
+        events = RunTo(world, ghoul, () => ghoul.State != GhoulState.Leaping);
+        Assert.False(Assert.Single(events.OfType<GhoulStruck>()).Hit);
+        Assert.DoesNotContain(events, e => e is GhoulLeapBrokenOff);
     }
 
     [Fact]
@@ -256,7 +261,8 @@ public class GhoulLeapTests
         }
 
         Assert.Contains(Leap((_, _) => '.'), e => e is GhoulLeapt);
-        var walled = Leap((x, z) => z <= 7 && (x is <= 6 or >= 10) ? '#' : '.');
+        // Not even the shortest flight has room.
+        var walled = Leap((x, z) => z <= 8 && (x is <= 6 or >= 10) ? '#' : '.');
         Assert.Contains(walled, e => e is GhoulLeapBrokenOff);
         Assert.DoesNotContain(walled, e => e is GhoulLeapt);
     }

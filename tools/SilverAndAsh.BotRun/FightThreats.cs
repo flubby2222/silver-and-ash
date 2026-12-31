@@ -102,7 +102,7 @@ internal sealed class FightThreats(GameWorld world, Balance balance, float react
     // the bot does gets it out of the way. Its reaction time has run by then, for it has seen the announcement.
     private void AddLeap(GhoulLeap leap, List<Danger> dangers)
     {
-        if (leap is { Phase: GhoulLeapPhase.Flying, TicksToStrike: > 0 })
+        if (leap is { Phase: GhoulLeapPhase.Flying, TicksToStrike: > 0, FallsShort: false })
         {
             var zone = new StrikeZone(Flat(leap.Aim), balance.GhoulLeap.HitRadius, Vector2.UnitY, -1f);
             dangers.Add(new BlowDanger(zone, leap.TicksToStrike * SimulationClock.SecondsPerTick));

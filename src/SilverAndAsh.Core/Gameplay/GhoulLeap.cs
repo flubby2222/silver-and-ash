@@ -41,6 +41,9 @@ public sealed class GhoulLeap
     // It never bows for longer than this: then its way leads round something, and it goes on as ever.
     private const int MostTurnBackTicks = 75;
 
+    // If its target has come nearer than its shortest flight, it lands at most this far (metres) beyond them: the claw still strikes beside it.
+    private const float MostPast = 0.7f;
+
     // Stopped in its leap it keeps this share of its speed from one tick to the next: nothing that flies stands still at once.
     private const float MomentumKept = 0.8f;
 
@@ -71,8 +74,11 @@ public sealed class GhoulLeap
     /// <summary>True once its claw has hit in this leap.</summary>
     public bool HasHit { get; private set; }
 
-    /// <summary>The point it leaps at, set at the take-off: where its target stood then.</summary>
+    /// <summary>The point it leaps at, set at the take-off: where its target stood then, even if it <see cref="FallsShort"/> of it.</summary>
     public Vector3 Aim { get; private set; }
+
+    /// <summary>True if its target was farther away at the take-off than it can fly or has room to: it lands before <see cref="Aim"/> and hits nobody.</summary>
+    public bool FallsShort { get; private set; }
 
     /// <summary>Where in its stride it is, in strides (a whole number is the beginning of one). The picture crawls by it, too.</summary>
     public float Stride { get; private set; }
@@ -189,16 +195,32 @@ public sealed class GhoulLeap
     }
 
     /// <summary>Whether a flight of <paramref name="length"/> metres is neither too short nor too far for it.</summary>
-    internal bool CanFly(float length) => length >= _values.MinFlight && length <= _values.MaxFlight;
+    internal bool CanFly(float length) => length >= Shortest && length <= Longest;
+
+    /// <summary>
+    /// How far it flies at somebody with whom it would be level after <paramref name="length"/> metres: at most as far as it can, and at least its
+    /// shortest flight, if it does not land farther than <see cref="MostPast"/> beyond them.
+    /// </summary>
+    internal float Reach(float length) =>
+        length < Shortest && length >= Shortest - MostPast ? Shortest : MathF.Min(length, Longest);
+
+    /// <summary>Its shortest flight, metres.</summary>
+    internal float Shortest => _values.MinFlight;
+
+    /// <summary>Its longest flight, metres.</summary>
+    internal float Longest => _values.MaxFlight;
 
     /// <summary>The speed of a flight of <paramref name="length"/> metres.</summary>
     internal static float SpeedFor(float length) => length / ((GhoulLeapMotion.LandsAt - GhoulLeapMotion.TakesOffAt) * Dt);
 
-    /// <summary>It takes off from the height <paramref name="floor"/> to fly <paramref name="length"/> metres until it is level with <paramref name="aim"/>.</summary>
-    internal void TakeOff(Vector3 aim, float length, float floor)
+    /// <summary>
+    /// It takes off from the height <paramref name="floor"/> to fly <paramref name="length"/> metres, until it is level with <paramref name="aim"/>
+    /// or, if it <paramref name="fallsShort"/>, not so far.
+    /// </summary>
+    internal void TakeOff(Vector3 aim, float length, float floor, bool fallsShort = false)
     {
         Phase = GhoulLeapPhase.Flying;
-        (Aim, Floor, FlightSpeed) = (aim, floor, SpeedFor(length));
+        (Aim, Floor, FlightSpeed, FallsShort) = (aim, floor, SpeedFor(length), fallsShort);
     }
 
     /// <summary>True in the tick in which its claw strikes.</summary>
