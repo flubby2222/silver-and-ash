@@ -64,12 +64,12 @@ public static class SoundLoops
     }
 
     /// <summary>
-    /// The water runs only while the well is ready: the spent well is dry (its model has no water, see
-    /// <see cref="WellOfSirius.IsSpent"/>), so picture and sound say the same - and a well that is heard is one that can
-    /// still be used. It sounds from the middle of its height, where the bowls are.
+    /// The water runs while the well takes throws, and after the throw that used it up until its spouts break off
+    /// (<see cref="WellOfSirius.WaterRuns"/>), so picture and sound say the same. It sounds from the middle of its height,
+    /// where the bowls are.
     /// </summary>
     private static Vector3? WellWaterPlace(GameWorld world) =>
-        world.Well is { IsSpent: false } well ? well.Position + new Vector3(0f, WellOfSirius.Height / 2f, 0f) : null;
+        world.Well is { WaterRuns: true } well ? well.Position + new Vector3(0f, WellOfSirius.Height / 2f, 0f) : null;
 }
 
 /// <summary>

@@ -238,6 +238,13 @@ public sealed partial class Player
     /// <summary>Adds <paramref name="amount"/> picked-up silver.</summary>
     internal void AddSilver(int amount) => Silver += amount;
 
+    /// <summary>Pays <paramref name="amount"/> silver; the caller has checked that there is enough.</summary>
+    internal void SpendSilver(int amount)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(amount, Silver);
+        Silver -= amount;
+    }
+
     /// <summary>Keys in hand in this run - each fits every lock and is used up. 0 at the start and after death.</summary>
     public int Keys { get; private set; }
 

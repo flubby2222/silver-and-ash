@@ -142,6 +142,7 @@ public class MotionSceneTests
             "earth-room-enter", "earth-room-break", // issue #1416
             "dungeon-ball-and-chain-past", "dungeon-ball-through-and-shot", "dungeon-straw-bed-struck", // issue #1475
             "teleporter-way", "teleporter-first-find", "teleporter-travel", "teleporter-travel-mirrors", "teleporter-travel-again", // issue #1808
+            "well-miss", "well-miss-third", "well-common", "well-vampiric", "well-poor-press", "well-first-find", // issue #438
         ];
 
         Assert.Equal(wanted.Order(), MotionScenes.All.Select(scene => scene.Name).Order());

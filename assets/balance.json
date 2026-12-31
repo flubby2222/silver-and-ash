@@ -493,13 +493,18 @@
     "blockHeight": 1.85                 // metres: a rising grate blocks until its spike tips are above this (a falling one at once)
   },
 
-  // Sirius' Relief, the well (#438, #716). Price per throw, what it gives and the most throws are still open: using it
-  // spends it, and a lucky throw is only told and heard (#815).
+  // Sirius' Relief, the well (#438, #716): a player throws silver in and may get a piece of equipment on top of the
+  // level's loot. After a hit or the last throw it stays dry.
   "well": {
     "levelChance": 1,                   // chance that a level with room for a well has one (never in the start room); provisional: all of them
     "collisionRadius": 0.95,            // m: the circle nobody walks through
     "fittingGap": 1,                    // m: least way between that circle and a solid fitting, such as a coffin (#1815); provisional
-    "luckChance": 0.5,                  // chance that a throw is lucky; provisional until #438 decides the rules
+    "price": 25,                        // silver one throw costs the player who throws
+    "hitChance": 0.35,                  // chance that a throw gives a piece, the same at every throw; no guarantee
+    "maxThrows": 3,                     // throws of all players together until the well is dry
+    // Tier of the piece, in proportion (together 35: with hitChance 0.35 the percent of each throw). An empty tier
+    // gives the next lower one.
+    "shares": { "common": 14, "rare": 12, "epic": 6, "legendary": 2, "vampiric": 1 },
     "waterRange": 8,                    // m from the ears: the water of a ready well is silent from here on (#815)
     "waterVolume": 0.631                // volume of that water right at the well, 0 to 1 (the file peaks at -18 dBFS); 4 dB down with the rest (issue #1582)
   },

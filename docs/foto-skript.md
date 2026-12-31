@@ -152,7 +152,9 @@ dotnet run --project src/SilverAndAsh.Game -- --bench ghoul-4m --hidden
 | `teleporter-locked-3m`, `teleporter-unlocked-3m`, `teleporter-locked-10m`, `teleporter-unlocked-10m` | ein Teleporter gesperrt bzw. freigeschaltet in einer leeren Halle aus 3 m bzw. 10 m, von der Schauseite, Blick auf die Spiegel (Issues #480, #1575) |
 | `teleporter-in-use` | man steht auf dem freigeschalteten Teleporter und schaut in den hohen Spiegel: Flammen hoch, Gang im Glas (Issue #1575) |
 | `teleporter-hint` | Ebene 0, alle Teleporter freigeschaltet, man steht auf dem im Startraum: „[T] Travel“ unter dem Fadenkreuz |
-| `well-hint` | der Brunnen „Sirius' Relief“ aus 2 m in einer leeren Halle, in Reichweite: „[F] Use Sirius' Relief“ unter dem Fadenkreuz (Issue #716) |
+| `well-hint` | der Brunnen „Sirius' Relief“ aus 2 m in einer leeren Halle, in Reichweite, mit Silber: „[F] Use Sirius' Relief“ mit Preis unter dem Fadenkreuz (Issues #716, #438) |
+| `well-poor` | dasselbe ohne Silber: „Not enough silver“ (Issue #438) |
+| `well-gift` | nach einem Treffer, ausgespielt: das Stück liegt am Rand des trockenen Brunnens, mit F zu nehmen (Issue #438) |
 | `well-ready`, `well-ready-10m` | der Brunnen bereit aus 4 und 10 m: Wasser in Becken und Schale, Strahlen aus den Speiern (die 2 m zeigt `well-hint`) |
 | `well-spent-2m`, `well-spent`, `well-spent-10m` | der Brunnen verbraucht und trocken aus 2, 4 und 10 m (Issue #1423) |
 | `menu-levelup` | das Levelaufstieg-Fenster (Issue #1326): drei Karten links, Werte-Tafel rechts, die mittlere Karte gezeigt mit ihrer Änderung (Level 0 → 1) |
@@ -313,6 +315,8 @@ powershell -ExecutionPolicy Bypass -File tools\clip.ps1 tmp\clips\lauf-2\blade-q
 | `ghouls-wait-open`, `ghouls-wait-corner` | fünf Ghule im offenen Feld bzw. vier um einen Spieler in der Ecke, 18 s: Sie schlagen nacheinander zu, und wer wartet, schleicht um den Spieler oder steht, wenn kein Platz ist (Issue #1403) |
 | `candles-walk`, `candles-strike`, `candles-crowd-walk` | am Kerzenständer des T-Gangs vorbeigehen und ihn dabei ansehen; zwei Hiebe der Klinge auf ihn (Eisen bricht nicht, er brennt weiter); zwischen zwölf Ständern gehen, ohne dass ein Licht springt (Issue #1446) |
 | `teleporter-way`, `teleporter-first-find`, `teleporter-travel`, `teleporter-travel-mirrors`, `teleporter-travel-again` | den gefundenen Teleporter betreten, verlassen und noch einmal halb betreten (der Gang kehrt um); den blinden Spiegel zum ersten Mal betreten; im Gehen zur Mittelhalle reisen; stehend zum Boss-Tor reisen und vor dessen offenem Spiegel ankommen; zum Boss-Tor und, während die Scheibe noch läuft, weiter zur Mittelhalle (Issue #1808) |
+| `well-miss`, `well-miss-third`, `well-common`, `well-vampiric`, `well-poor-press` | ein Wurf in „Sirius' Relief“ aus Spielersicht: eine Niete; die dritte Niete, nach der die Speier abreißen und das Wasser abläuft; ein Common-Stück und ein Vampiric-Stück, die aus dem Wasser an den Rand steigen; F mit zu wenig Silber (Issue #438) |
+| `well-first-find` | ein nie gefundenes Epic-Stück kommt schwarz aus dem Wasser, dann bricht das Schwarz ab (Issues #438, #1312) |
 | `crypt-warden-death`, `-side`, `-far`, `-wall`, `-column`, `-blow`, `-ring` | der Tod des Gruftwächters (ein Lebenspunkt, Schuss nach einer halben Sekunde): vorn, von der Seite, aus 8 m, an der Wand, an der Säule, mitten im Ausholen und während der Ansage des Lichtrings; sein Silber wird hier nicht angezogen, damit die Beute liegen bleibt. Blickwinkel wie die Filme der Probe #1264 (Issue #1546) |
 | `dungeon-ball-and-chain-past` | Der Spieler läuft durch die Kugel der Kerkerkette, schlägt mit der Klinge an der Hängekette vorbei und läuft auch durch sie hindurch (Issue #1475) |
 | `dungeon-ball-through-and-shot` | Der Spieler läuft durch die Kugel der Kerkerkette, dreht sich um und schießt auf sie: Der Schuss endet an der Kugel (Issue #1475) |
