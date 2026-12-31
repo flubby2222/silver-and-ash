@@ -2301,3 +2301,31 @@ In den Räumen mit starken Ghulen führten vorher 74 von 471 Ansagen zum Sprung 
 Der Bot weicht jedem Sprung aus, auch mit 0,25 s Reaktion; Kampfdauer und Schaden ändern sich wenig (auf der ganzen Ebene höchstens 1,3 s und 2,3 Schaden). Kein Treffer davon kommt vom Sprung selbst; die Unterschiede entstehen, weil der Kampf anders verläuft. Das heißt nur: Wer auf die Ansage zur Seite läuft, verliert nichts. Wie oft ein Mensch getroffen wird, zeigt erst der Spieltest. Der Sprung gilt vor allem dem, der Abstand hält: 46 der 52 Absprünge kamen im Fernkampf. Im Nahkampf ist er fast verschwunden (vorher 26 Absprünge, jetzt 2), denn einem Spieler, der auf ihn zuläuft, sagt der Ghul ihn kaum noch an.
 
 Stellschrauben: zu selten oder zu oft `chance` und `cooldown`, zu leicht auszuweichen `hitRadius`, zu harmlos `damage`.
+
+## Obergrenze für Schlüssel je Ebene (#1811, vorläufig)
+
+Urteil vom Menschen: „Zu viele Keys droppen. Cap und mindestrate?“ Eine Ebene gibt jetzt höchstens so viele Schlüssel her, wie sie Schlösser hat (verschlossene Türen und Truhen), plus `keys.maxAboveLocks` (1, Grenzen 0 bis 100; 100 schaltet die Grenze praktisch ab). Gezählt wird alles Hergegebene (liegend, aufgehoben, verbraucht) samt den gesicherten, die noch kommen. Die Mindestmenge bleibt wie bisher: ein gesicherter Schlüssel je Schloss einer Schatzkammer. Die Chancen unter `keys` sind unverändert; an der Grenze wird weiter gewürfelt, nur der Schlüssel bleibt weg. Die Regel: [Wiki, Beute](wiki/beute.md).
+
+**Loot-Report** (`dotnet run -c Release --project tools/SilverAndAsh.LootReport -- --seeds 1000`; alle Gegner besiegt, alle Arenen geräumt; „vorher“ = derselbe Stand mit `maxAboveLocks` 100):
+
+| Kennzahl je Ebene | vorher | nachher |
+|---|---|---|
+| Schlüssel: kleinste / Median / größte / Mittel | 1 / 5 / 14 / 5,64 | 1 / 3 / 6 / 3,41 |
+| davon von Gegnern (Mittel, größte) | 3,26, 11 | 1,50, 2 |
+| davon aus geräumten Räumen (Mittel, größte) | 2,38, 6 | 1,91, 5 |
+| Schlösser: kleinste / Median / größte / Mittel | 0 / 3 / 5 / 2,48 | gleich |
+| Schlüssel minus Schlösser: kleinste / Median / größte / Mittel | −1 / 3 / 10 / 3,16 | −1 / 1 / 1 / 0,93 |
+| Ebenen mit weniger Schlüsseln als Schlössern | 11 von 1000 | 11 von 1000 |
+| Ebenen mit weniger Schlüsseln als Schlössern der Schatzkammern | 0 | 0 |
+| Silber (Mittel) / Blutphiolen (Mittel) | 214,83 / 9,55 | gleich |
+
+Alle übrigen Zeilen des Loot-Reports sind zeilengleich: Waffen, Gegenstände, Stufen, Silber, Phiolen und Munition. Weil jede Ebene nur `min(vorher, Schlösser + 1)` Schlüssel bekommt, lassen sich genauso viele Truhen und Türen öffnen wie vorher.
+
+**Balance-Report** (1000 Ebenen): Neu sind die Zeilen „Sure keys“ (1,86), „Most keys (cap)“ (3,48) und „Keys with sure ones and cap (expected)“ (3,41, vorher 5,75; derselbe Wert wie im Loot-Report). „Keys (expected)“ (3,99) und „Keys per lock“ (1,82) rechnen wie bisher nur die Chancen, ohne gesicherte Schlüssel und ohne Grenze. Leben, Heilung, Silber und Kisten sind unverändert.
+
+**Zum Ansehen beim Spieltest:**
+
+- Die Grenze lässt je Ebene nur ein bis zwei Zufalls-Schlüssel zu, und die ersten Würfe gewinnen: Oft ist der Platz schon vergeben, bevor ein Gruftwächter fällt.
+- Ein Schloss in einem Geheimraum hat keinen gesicherten Schlüssel. 11 von 1000 Ebenen haben deshalb einen Schlüssel zu wenig, vorher wie nachher.
+
+Stellschraube: Sind es noch zu viele, `maxAboveLocks` auf 0; sind es zu wenige, auf 2.
