@@ -20,14 +20,15 @@ public sealed partial class GameWorld
     public IReadOnlyList<PropPiece> Props => _props;
 
     // Issue #1443: one piece for every prop, and what silver it holds - planned now, in the order of the level, so that the
-    // same seed gives the same silver in whatever order they are broken.
+    // same seed gives the same silver in whatever order they are broken. Each with the chance of its kind (issue #1814),
+    // and each with the same two draws whatever that chance is: a changed one does not move its neighbours' silver.
     private void PlanProps(int seed)
     {
         var random = SeedStreams.Start(SeedStream.PropSilver, seed);
         var values = Balance.Props;
         foreach (var prop in _standingLevel.Props)
         {
-            var found = random.NextDouble() < values.SilverChance;
+            var found = random.NextDouble() < values.SilverChances.Of(prop.Kind);
             var silver = random.Next(values.SilverMin, values.SilverMax + 1);
             var hits = prop.Kind.Breaks ? values.HitsToBreak.Of(prop.Kind) : int.MaxValue;
             _props.Add(new PropPiece(_props.Count, prop, hits, found && prop.Kind.Breaks ? silver : 0));

@@ -179,9 +179,10 @@ public static class BalanceReport
         return (throws, 1 - stillEmpty);
     }
 
-    // Issue #1443: every breakable prop holds silver with the props' chance.
+    // Issue #1443: every breakable prop holds silver with the chance of its kind (issue #1814).
     private static double SilverInProps(Level level, PropsBalance props) =>
-        level.Props.Count(prop => prop.Kind.Breaks) * (double)props.SilverChance * ((props.SilverMin + props.SilverMax) / 2.0);
+        level.Props.Where(prop => prop.Kind.Breaks).Sum(prop => (double)props.SilverChances.Of(prop.Kind))
+            * ((props.SilverMin + props.SilverMax) / 2.0);
 
     /// <summary>
     /// The keys of a level with everything beaten and every arena cleared (issue #1811): the sure ones of the loot plan,
