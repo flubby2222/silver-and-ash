@@ -127,6 +127,7 @@ static PlayerInput AlongASquare(int tick) => PlayerInput.None with
 static int? Attacker(GameEvent each) => each switch
 {
     GhoulWindUp begun => begun.GhoulId,
+    GhoulLeapAnnounced begun => begun.GhoulId,
     BatSpitWindUp begun => begun.BatId,
     BatScreeched begun => begun.BatId,
     CryptWardenWindUp begun => begun.WardenId,

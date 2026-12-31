@@ -175,6 +175,7 @@ internal static class DamageSource
     // One line per source: a new one is a new line here. The order matters only where two land in one tick.
     private static readonly (Func<GameEvent, bool> Matches, string Name)[] Sources =
     [
+        (e => e is GhoulStruck { Hit: true, InLeap: true }, "ghoul (leap)"),
         (e => e is GhoulStruck { Hit: true }, "ghoul"),
         (e => e is BatBit, "bat"),
         (e => e is CryptWardenStruck { Hit: true }, "warden (swing)"),

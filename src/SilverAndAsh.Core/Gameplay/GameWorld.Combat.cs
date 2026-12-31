@@ -523,7 +523,7 @@ public sealed partial class GameWorld
         {
             BurnWithCleansingFlame(enemy);
             enemy.Status.Tick(enemy.Id, _events);
-            enemy.Stagger.Tick();
+            enemy.Stagger.Tick(enemy.StaggerWaits);
         }
     }
 
