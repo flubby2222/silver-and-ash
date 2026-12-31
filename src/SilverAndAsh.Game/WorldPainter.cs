@@ -133,6 +133,14 @@ internal sealed class WorldPainter : IDisposable
         }
     }
 
+    // The figures of the showroom, or in a scene somebody looks on at (issue #1581) the player.
+    private IReadOnlyList<ExhibitHunter> Hunters => session.Onlooker is null
+        ? session.GameWorld.Showroom?.Hunters ?? []
+        : [new ExhibitHunter(session.Player.Position, session.Player.View.FlatForward)];
+
+    // In the showroom it goes round in a loop; in the place of the player it stands where they stand.
+    private long HunterTicks => session.Onlooker is null ? session.GameWorld.Ticks : 0;
+
     // 3a. The 3D world goes into the small low-resolution picture, blended between the last two ticks by alpha.
     public void Draw(float alpha, float frameSeconds, LookVariant look)
     {
@@ -145,6 +153,11 @@ internal sealed class WorldPainter : IDisposable
         // at full strength and is scaled by the setting in this one call (issue #1329): a turn of the picture only, never of the aim.
         var shake = CameraShake.Offset(session.CameraShakeStrength, session.HitShake.Offset(1f), session.Roar.Shake(), session.GroundQuake.Offset());
         forward += session.Player.View.FlatRight * shake.X + Vector3.UnitY * shake.Y;
+        if (session.Onlooker is { } onlooker)
+        {
+            (eye, forward) = (onlooker.Eye, Vector3.Normalize(onlooker.At - onlooker.Eye));
+        }
+
         var camera = new Camera3D
         {
             Position = eye,
@@ -200,7 +213,7 @@ internal sealed class WorldPainter : IDisposable
         CryptWardenSummonMarker.Draw(session.GameWorld.CryptWardens, session.WardenReactions, session.GameWorld.Ghouls);
         CryptWardenRingWaveView.Draw(levelShader, session.GameWorld.CryptWardens);
         CryptWardenHealSignView.Draw(levelShader, session.HealSigns, forward);
-        hunterView.Draw(session.GameWorld.Showroom?.Hunters ?? [], viewCone, session.GameWorld.Ticks, session.GameWorld.Balance);
+        hunterView.Draw(Hunters, viewCone, HunterTicks, session.GameWorld.Balance);
         wallPillarView.Draw(session.GameWorld.Showroom?.WallPillars ?? [], viewCone, levelTextures);
         ceilingArchView.Draw(session.GameWorld.Showroom?.CeilingArches ?? [], viewCone, levelTextures);
         wallNicheView.Draw(session.GameWorld.Showroom?.WallNiches ?? [], viewCone, levelTextures);

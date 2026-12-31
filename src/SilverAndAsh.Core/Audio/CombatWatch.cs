@@ -13,7 +13,7 @@ public sealed class CombatWatch
     /// <summary>The events that show a fight: an enemy noticing, winding up or hitting a player, a player hitting one, an arena sealing.</summary>
     public static FrozenSet<Type> Signs { get; } = new[]
     {
-        typeof(GhoulNoticed), typeof(GhoulWindUp), typeof(BatScreeched), typeof(BatSpitWindUp),
+        typeof(GhoulNoticed), typeof(GhoulWindUp), typeof(GhoulLeapAnnounced), typeof(BatScreeched), typeof(BatSpitWindUp),
         typeof(CryptWardenWindUp), typeof(CryptWardenRingWindUp), typeof(CryptWardenSummonWindUp), typeof(GormWindUp), typeof(RoomSealed), typeof(BossFightStarted),
         typeof(PlayerHit), typeof(GhoulHit), typeof(BatHit), typeof(CryptWardenHit), typeof(CrossbowSkeletonHit), typeof(CrossbowSkeletonWindUp), typeof(GormHit),
     }.ToFrozenSet();

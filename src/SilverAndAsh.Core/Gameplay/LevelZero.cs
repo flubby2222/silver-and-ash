@@ -40,7 +40,9 @@ public sealed class LevelZero
     /// the boss door, then Sirius' Relief (which keeps clear of them), then the midway teleporter (issue #979, which keeps
     /// clear of the relief), then the grates of the arena doors (issue #558, nothing rolled), then the props (issue #1443;
     /// enemies, teleporters and Sirius' Relief keep their places free), last the fixed fittings of the rooms that have some
-    /// (issue #1585, nothing rolled either). The balance report builds its levels with this, too.
+    /// (issue #1585, nothing rolled either), and after those the far teleporter where a level calls for one (issue #1825,
+    /// which keeps off everything placed before, so nothing moves for it). The balance report builds its levels with this,
+    /// too.
     /// </summary>
     public GeneratedLevel Build(int seed, Balance balance)
     {
@@ -49,7 +51,8 @@ public sealed class LevelZero
         var withChests = ChestPlacement.Place(EnemyPlacement.Populate(built, balance.Difficulty), balance.Chests);
         var withWell = WellPlacement.Place(TeleporterPlacement.Place(withChests), balance.Well);
         var grated = GratePlacement.Place(TeleporterPlacement.PlaceMidway(withWell));
-        return RoomFittingsPlacement.Place(PropScatter.Place(grated, balance.Props));
+        var fitted = RoomFittingsPlacement.Place(PropScatter.Place(grated, balance.Props));
+        return TeleporterPlacement.PlaceFar(fitted);
     }
 
     /// <summary>The run after <paramref name="finished"/>: a new seed taken from its seed, the same balancing values.</summary>

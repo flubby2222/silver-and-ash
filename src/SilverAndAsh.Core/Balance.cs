@@ -155,6 +155,9 @@ public sealed record Balance
     /// <summary>The ghoul: a crawling enemy.</summary>
     public GhoulBalance Ghoul { get; init; } = new();
 
+    /// <summary>The leap of the stronger ghoul (issue #1581).</summary>
+    public GhoulLeapBalance GhoulLeap { get; init; } = new();
+
     /// <summary>The crypt warden: a slow, heavy enemy with a wide blow (issue #335).</summary>
     public CryptWardenBalance CryptWarden { get; init; } = new();
 

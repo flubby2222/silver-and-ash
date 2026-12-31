@@ -127,6 +127,9 @@ public class MotionSceneTests
             "counter-eyes-crossbow-skeleton", "counter-whip-crossbow-skeleton", // issue #334
             "stagger-ghoul", "stagger-ghoul-stunned", "stagger-ghoul-strikes", "stagger-strong-ghoul", "stagger-ghoul-axe", "stagger-ghoul-club",
             "stagger-ghoul-whip", "stagger-bat", "stagger-warden", "stagger-crossbow-skeleton", "stun-gorm-walks", // issue #1089
+            "ghoul-leap-hit", "ghoul-leap-hit-side", "ghoul-leap-sidestep", "ghoul-leap-sidestep-side", "ghoul-leap-counter", "ghoul-leap-counter-side",
+            "ghoul-leap-run", "ghoul-leap-run-side", "ghoul-leap-away", "ghoul-leap-away-side", "ghoul-leap-late-stagger", "ghoul-leap-late-stagger-side",
+            "ghoul-leap-stagger", "ghoul-leap-stagger-side", "ghoul-leap-wall", "ghoul-leap-wall-side", // issue #1581
             "ghouls-wait-open", "ghouls-wait-corner", // issue #1403
             "feedback-kills", // issue #1015
             "feedback-combo-bright", "feedback-combo-dark", // issue #1017
