@@ -1,7 +1,9 @@
+using System.Numerics;
 using SilverAndAsh.BotRun;
 using SilverAndAsh.Core;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Tests.Gameplay;
 using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Tests.Bot;
@@ -129,6 +131,33 @@ public class FightReactionTests
         tally.Add([new GhoulStruck(1, Hit: true, InLeap: true), new PlayerHit(0, 38)]);
 
         Assert.Equal("ghoul leap 2/1, ghoul take-off 1/0", tally.Text());
+    }
+
+    // The leap of the stronger ghoul strikes round the point where the player stood at the take-off, and nowhere if they had got too far away.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheBot_GetsOutOfTheCircleOfALeap_OnlyIfThatCanHitAnybody(bool runsAway)
+    {
+        var (world, ghoul) = GhoulLeapTests.Arena(row: 11);
+        var threats = new FightThreats(world, GhoulLeapTests.Leaping);
+        var read = new List<(GhoulLeapPhase Phase, IReadOnlyList<Danger> Dangers)>();
+        for (var tick = 0; tick < 900 && ghoul.Leap!.TicksToStrike != 5; tick++)
+        {
+            GhoulLeapTests.Tick(world, ghoul, runsAway && ghoul.Leap.Phase == GhoulLeapPhase.Announcing ? new Vector2(0f, -1f) : default);
+            read.Add((ghoul.Leap.Phase, threats.Read(world.Player, [ghoul])));
+        }
+
+        Assert.Equal(runsAway, ghoul.Leap!.FallsShort);
+        Assert.All(read.Where(each => each.Phase == GhoulLeapPhase.Announcing), each => Assert.Empty(each.Dangers));
+        var flying = read.Where(each => each.Phase == GhoulLeapPhase.Flying).ToList();
+        Assert.NotEmpty(flying);
+        Assert.All(flying, each => Assert.Equal(runsAway ? 0 : 1, each.Dangers.Count));
+        if (!runsAway)
+        {
+            var zone = Assert.IsType<BlowDanger>(flying[^1].Dangers[0]).Zone;
+            Assert.Equal((new Vector2(ghoul.Leap.Aim.X, ghoul.Leap.Aim.Z), Balance.Default.GhoulLeap.HitRadius), (zone.Centre, zone.Reach));
+        }
     }
 
     // Every kind of attack the game announces is counted: what hurts a player in a real run shows up in the tally.
