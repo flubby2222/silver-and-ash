@@ -3,6 +3,7 @@ using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.Photos;
 using SilverAndAsh.Core.Physics;
+using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Core.World;
 using static SilverAndAsh.Core.Tests.TestKit;
 
@@ -487,6 +488,26 @@ public class GhoulLeapTests
             Assert.Equal(left > 0 && left <= CounterTicks, ghoul.CounterWindow.IsOpen);
             Tick(world, ghoul);
         }
+    }
+
+    // Issue #1798: the window of the leap opens once, stays until the claw, and the flash bursts in its first picture.
+    [Fact]
+    public void Its_flash_bursts_when_the_window_opens_and_stays_until_the_claw()
+    {
+        var (world, ghoul) = Arena();
+        ToTick(world, ghoul, 0);
+        var flashes = new List<(int Tick, float Size)>();
+        while (ghoul.Leap!.Ticks <= GhoulLeapMotion.StrikesAt)
+        {
+            flashes.Add((ghoul.Leap.Ticks, CounterStar.Size(ghoul.CounterWindow)));
+            Tick(world, ghoul);
+        }
+
+        var shown = flashes.Where(flash => flash.Size > 0f).ToList();
+        Assert.Equal(
+            Enumerable.Range(GhoulLeapMotion.StrikesAt - CounterTicks, CounterTicks), shown.Select(flash => flash.Tick));
+        Assert.Equal([0.75f, 1f, 1f, 1f, 1f, 1f, 0.6f, 0.6f, 0.3f, 0.3f], shown.Take(10).Select(flash => flash.Size));
+        Assert.All(shown.Skip(10), flash => Assert.Equal(0.08f, flash.Size));
     }
 
     // ---- Apart from other attacks ------------------------------------------------------------------------------------

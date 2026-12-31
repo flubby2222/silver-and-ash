@@ -46,7 +46,7 @@ foreach (var warning in loaded.Warnings)
 var map = string.Join('\n', Enumerable.Range(0, 17).Select(z => new string('.', 8) + (z == 8 ? 'P' : '.') + new string('.', 8)));
 WeaponKind[] weapons = [WeaponKind.SilverBlade, WeaponKind.Club, WeaponKind.HuntersAxe, WeaponKind.Whip];
 string[] ways = ["plain", "blind", "charged", "star+0.20"];
-string[] timed = ["blind", "uneven", "charged", "star+0.15", "star+0.20", "star+0.25", "star+0.30"];
+string[] timed = ["blind", "uneven", "charged", "star+0.15", "star+0.20", "star+0.25", "star+0.30", "star+0.35", "star+0.40"];
 string[] enemies = ["ghoul", "strong ghoul", "crypt warden"];
 
 Console.WriteLine($"{duels} duels per cell: seconds to the kill / hits taken / counters");
