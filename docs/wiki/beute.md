@@ -38,7 +38,7 @@ Beute liegt als Modell am Boden, schwebt, dreht sich und leuchtet; Waffen zeigen
 
 - Truhen stehen nur in Schatzräumen und geheimen Räumen (seit Issue #1568), nie in Kampfräumen und nie im Start-, Händler- oder Bossraum ([ChestPlacement.cs](../../src/SilverAndAsh.Core/World/ChestPlacement.cs)): je Schatzraum `balance:chests.treasureChestsMin` bis `.treasureChestsMax`, je geheimem Raum eine (wie die Räume gebaut werden, steht unter [Level und Räume](level.md): ungeprüft).
 - Eine Truhenart (seit Issue #1306): Jede Truhe sieht gleich aus, egal was drin ist; nur ein Schloss zeigt, dass sie verschlossen ist. Beim Platzieren würfelt sie zuerst ihr Schloss (`balance:chests.<ort>.lockedChance`, Ort `treasure` oder `secret`), dann die Stufe ihres Inhalts aus den Anteilen ihres Orts und Schlosses (`balance:chests.<ort>.open` oder `.locked`, je Stufe; [ChestPlacement.cs](../../src/SilverAndAsh.Core/World/ChestPlacement.cs)). Geheimraum besser als Schatzraum; verschlossen deutlich besser. **Vampiric nur aus verschlossenen Truhen:** Die höchste Stufe einer unverschlossenen Truhe ist Legendary (`ChestPlan.HighestTier`), beim Platzieren wie beim Öffnen (`LootPool.Draw(..., highestTier:)`); `balance:chests.*.open.vampiric` muss 0 sein. Die Chance auf ein Ausrüstungsstück steht je Stufe des Inhalts in `balance:chests.equipmentChance`. Jede Truhe schaut zum Eingang ihres Raums; steht davor etwas im Weg, in die nächstbeste freie Richtung ([ChestFacing.cs](../../src/SilverAndAsh.Core/World/ChestFacing.cs)). Höchstens `balance:chests.goodChestsMax` Truhen über Common je Level; was darüber läge, bekommt Common und behält sein Schloss. Bis #1306 gab es vier Truhenarten (Beggar, Guard, King, Vampire).
-- Öffnen mit F ([Bedienung](bedienung.md)); eine verschlossene Truhe verbraucht einen Schlüssel (`GameWorld`, Interaktion `Chest`). Der Inhalt springt zum Öffner: nur ein Ausrüstungsstück, wenn der Plan es vorsieht (`OpenChest`); mit den Standardwerten sieht er es bei jeder Truhe vor (Issue #1568). Truhen geben weder Silber noch Blutfläschchen (Issue #1304); Silber und Fläschchen kommen von Gegnern. Gibt der Beute-Vorrat kein Stück ab der Stufe des Inhalts bis zur höchsten Stufe der Truhe her, kommt eins aus der nächsten Stufe darunter (`LootPool.Draw`, `orLower`); nur wenn der Vorrat bis zur höchsten Stufe der Truhe ganz leer ist, bleibt die Truhe offen und leer, ohne Ersatz (Issue #1568, #1304).
+- Öffnen mit F ([Bedienung](bedienung.md)); eine verschlossene Truhe verbraucht einen Schlüssel (`GameWorld`, Interaktion `Chest`). Der Inhalt springt zum Öffner: nur ein Ausrüstungsstück, wenn der Plan es vorsieht (`OpenChest`); mit den Standardwerten sieht er es bei jeder Truhe vor (Issue #1568). Truhen geben weder Silber noch Blutfläschchen (Issue #1304); Silber und Fläschchen kommen von Gegnern, Silber auch aus zerschlagenen Behältern und Möbeln (siehe [unten](#silber-aus-behältern-und-möbeln-ist-so)). Gibt der Beute-Vorrat kein Stück ab der Stufe des Inhalts bis zur höchsten Stufe der Truhe her, kommt eins aus der nächsten Stufe darunter (`LootPool.Draw`, `orLower`); nur wenn der Vorrat bis zur höchsten Stufe der Truhe ganz leer ist, bleibt die Truhe offen und leer, ohne Ersatz (Issue #1568, #1304).
 
 ### Wie sich der Inhalt zeigt (ist so)
 
@@ -47,6 +47,28 @@ Beute liegt als Modell am Boden, schwebt, dreht sich und leuchtet; Waffen zeigen
 - Erst mit dem Ende der Folge schwebt das Stück über der Truhe und kann genommen werden; die Welt läuft dabei weiter. Die Zeiten sind eine Regel in Core ([ChestRevealTiming.cs](../../src/SilverAndAsh.Core/Gameplay/ChestRevealTiming.cs)).
 - **Erstfund:** Ein Stück, das über alle Läufe noch nie gefunden wurde, steigt schwarz auf, bekommt Risse, und kurz vor dem Schweben zerspringt die Hülle in neun Splitter ([ChestShatter.cs](../../src/SilverAndAsh.Core/Presentation/ChestShatter.cs)). Gemerkt wird das in `discovered.json` neben `settings.json` ([DiscoveredPiecesFile.cs](../../src/SilverAndAsh.Core/Discovery/DiscoveredPiecesFile.cs), [PieceDiscovery.cs](../../src/SilverAndAsh.Core/Discovery/PieceDiscovery.cs)); auch Stücke, die man anders in die Hand bekommt, gelten als entdeckt. An den Regeln ändert es nichts.
 - Was beim Ansehen eines Stücks erscheint (Karte und Werte), steht auf der Seite [HUD](hud.md).
+
+## Silber aus Behältern und Möbeln (ist so)
+
+Beim Bau der Welt wird für jeden zerbrechlichen Prop gewürfelt, ob Silber darin liegt: mit der Chance seiner Art (`balance:props.silverChances.barrel`, je Art ein Schlüssel; Behälter höher als Möbel, vorläufig, Issue #1814), dann `balance:props.silverMin` bis `.silverMax` Stück ([GameWorld.Props.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Props.cs) `PlanProps`, eigener Zufallsstrom). Das Silber liegt da, wo der Prop zerbricht, gleich ob durch Hieb, Schuss, Wurfmesser, Dash oder den Sturz auf einen Körper. Gegner zerschlagen nichts, auch nicht, wenn ein Angriff sie dagegen wirft.
+
+| Ding | Silber | Grund |
+| --- | --- | --- |
+| Fass | ja | Behälter, zerbricht (`balance:props.silverChances.barrel`) |
+| Kisten des Stapels (groß, mittel, klein, jede für sich) | ja | Behälter, zerbrechen (`balance:props.silverChances.largeCrate`, `.mediumCrate`, `.smallCrate`) |
+| Eimer | ja | Behälter, zerbricht (`balance:props.silverChances.bucket`) |
+| Urne | ja | Behälter, zerbricht (`balance:props.silverChances.urn`) |
+| Kürbis | ja | zählt als Behälter, zerbricht (`balance:props.silverChances.pumpkin`) |
+| Tisch, Stuhl | ja, seltener | Möbel, zerbrechen (`balance:props.silverChances.table`, `.chair`) |
+| Strohbett | nein | zerbricht noch nicht (Bruchmodell fehlt, #1533) |
+| Kerzenständer, Wand mit Ketten, Kerkerkette mit Kugel, Eisenkäfig, Hängekette, Gittertür | nein | Eisen oder Stein, zerbricht nie |
+| Särge (Krypta-Schatzraum, Bossraum) | nein | feste Ausstattung des Raums, kein Prop, zerbricht nie |
+| Fässer, Eimer, Urne, Tonkrug, zerbrochener Stuhl und Kerzen im Bossraum | nein | feste Ausstattung des Raums, kein Prop: zerbricht nie, obwohl es wie ein Behälter aussieht |
+| Regale (Wandnischen mit Bord: Flaschen, Kerzen, Schädel) | nein | Teil der Wand, ohne Trefferkörper |
+| Truhen-Nischen (die Buchten der Schatzräume) | nein | Mauerwerk; die Truhe darin gibt Ausrüstung |
+| Truhen | nein | geben Ausrüstung, kein Silber (vorläufig, Issue #1814) |
+
+Im Testraum (`--level props`) stehen dieselben Props wie im Spiel und geben Silber nach denselben Regeln.
 
 ## Ausrüstung und Beute-Vorrat (ist so, soweit gelesen)
 

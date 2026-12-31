@@ -527,8 +527,20 @@
       "urn": 1
     },
     "dashDamage": 1,                    // hits a player's dash into a prop counts as, once per dash (0 = off; #1737)
-    "silverChance": 0.1,                // a broken prop had silver inside in 10 % of cases (0 = never; provisional)
-    "silverMin": 1,                     // ... 1 to 3 silver (provisional)
+    // How often a broken prop had silver inside, kind by kind (0 = never, 1 = always; #1814): containers more often than
+    // furniture. Provisional. Chests give none.
+    "silverChances": {
+      "barrel": 0.25,
+      "pumpkin": 0.25,
+      "largeCrate": 0.25,               // the three crates of the stack, each of its own
+      "mediumCrate": 0.25,
+      "smallCrate": 0.25,
+      "table": 0.1,                     // furniture, not a container
+      "chair": 0.1,
+      "bucket": 0.25,
+      "urn": 0.25
+    },
+    "silverMin": 1,                     // a prop with silver holds 1 to 3 (provisional)
     "silverMax": 3,
     "smallChance": 0.6,                // a place for a small prop (bucket, urn, pumpkin) is taken in 60 % of runs; large ones stand in every run (provisional)
     "fallDelay": 0.07,                  // s from breaking the lower crate until the upper one falls

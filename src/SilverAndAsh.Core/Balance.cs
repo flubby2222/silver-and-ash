@@ -1295,8 +1295,8 @@ public sealed record PropsBalance
     /// <summary>How many hits a player's dash into a prop counts as (issue #1737); 0 = a dash harms nothing.</summary>
     public int DashDamage { get; init; } = 1;
 
-    /// <summary>How often a broken prop had silver inside (0 to 1) - rarely. Provisional.</summary>
-    public float SilverChance { get; init; } = 0.1f;
+    /// <summary>How often a broken prop had silver inside, kind by kind (issue #1814).</summary>
+    public PropSilverBalance SilverChances { get; init; } = new();
 
     /// <summary>The least silver a prop with silver holds. Provisional.</summary>
     public int SilverMin { get; init; } = 1;
@@ -1368,6 +1368,62 @@ public sealed record PropHitsBalance
     {
         ArgumentNullException.ThrowIfNull(kind);
         return ByKind.TryGetValue(kind.Name, out var hits) ? hits(this) : 1;
+    }
+}
+
+/// <summary>
+/// How often a broken prop had silver inside (0 to 1, issue #1814), one value for every kind that breaks: a container
+/// (barrel, crate, bucket, urn, pumpkin) more often than furniture (table, chair). Provisional.
+/// </summary>
+public sealed record PropSilverBalance
+{
+    // One line for every kind of World.PropLibrary that breaks.
+    private static readonly FrozenDictionary<string, Func<PropSilverBalance, float>> ByKind = new Dictionary<string, Func<PropSilverBalance, float>>
+    {
+        [World.PropLibrary.Barrel.Name] = chances => chances.Barrel,
+        [World.PropLibrary.Pumpkin.Name] = chances => chances.Pumpkin,
+        [World.PropLibrary.LargeCrate.Name] = chances => chances.LargeCrate,
+        [World.PropLibrary.MediumCrate.Name] = chances => chances.MediumCrate,
+        [World.PropLibrary.SmallCrate.Name] = chances => chances.SmallCrate,
+        [World.PropLibrary.Table.Name] = chances => chances.Table,
+        [World.PropLibrary.Chair.Name] = chances => chances.Chair,
+        [World.PropLibrary.Bucket.Name] = chances => chances.Bucket,
+        [World.PropLibrary.Urn.Name] = chances => chances.Urn,
+    }.ToFrozenDictionary();
+
+    public float Barrel { get; init; } = 0.25f;
+
+    public float Pumpkin { get; init; } = 0.25f;
+
+    public float LargeCrate { get; init; } = 0.25f;
+
+    public float MediumCrate { get; init; } = 0.25f;
+
+    public float SmallCrate { get; init; } = 0.25f;
+
+    public float Table { get; init; } = 0.1f;
+
+    public float Chair { get; init; } = 0.1f;
+
+    public float Bucket { get; init; } = 0.25f;
+
+    public float Urn { get; init; } = 0.25f;
+
+    /// <summary>True if <paramref name="kind"/> has a value of its own.</summary>
+    public bool Has(World.PropKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(kind);
+        return ByKind.ContainsKey(kind.Name);
+    }
+
+    /// <summary>
+    /// How often a prop of <paramref name="kind"/> holds silver; one of a kind without a value of its own never does (what
+    /// never breaks). A kind of <see cref="World.PropLibrary"/> that breaks has one, as a test makes sure.
+    /// </summary>
+    public float Of(World.PropKind kind)
+    {
+        ArgumentNullException.ThrowIfNull(kind);
+        return ByKind.TryGetValue(kind.Name, out var chance) ? chance(this) : 0f;
     }
 }
 
