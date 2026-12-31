@@ -334,6 +334,55 @@ public class GhoulLeapTests
         ComesDown(world, ghoul);
     }
 
+    public static TheoryData<int> EveryTickOfTheFlight => [.. Enumerable.Range(GhoulLeapMotion.TakesOffAt, GhoulLeapMotion.LandsAt - GhoulLeapMotion.TakesOffAt)];
+
+    // However early in the flight the blow came, the shipped stagger is as long as one on the floor; the push before it runs out in the air.
+    [Theory]
+    [MemberData(nameof(EveryTickOfTheFlight))]
+    public void A_stagger_from_the_flight_begins_when_it_has_landed_and_lasts_in_full(int tick)
+    {
+        var values = Balance.Default.Stagger.Of(WeightClass.Heavy);
+
+        // The tick of the landing is the first of the stagger, as on the floor the tick of the blow is.
+        var expected = SimulationClock.SecondsToTicks(values.Seconds) - 1;
+        foreach (var slide in new[] { 0, GhoulLeapMotion.LandsAt - 1 - tick })   // no push, and one that ends just before the landing
+        {
+            var (world, ghoul) = Arena();
+            ToTick(world, ghoul, tick);
+            Assert.Equal(GhoulLeapPhase.Flying, ghoul.Leap!.Phase);
+            ghoul.Stagger.Start(values, slide);
+            var events = RunTo(world, ghoul, () => ghoul.Leap.Phase != GhoulLeapPhase.Flying);
+            Assert.Contains(events, e => e is GhoulLeapLanded);
+            Assert.Equal(tick < GhoulLeapMotion.StrikesAt, events.Any(e => e is GhoulStruck));
+            Assert.Equal(expected, StandsFor(world, ghoul));
+        }
+    }
+
+    // How many ticks from now on it staggers: no leap, no blow, no step beyond what is left of its speed.
+    private static int StandsFor(GameWorld world, Ghoul ghoul)
+    {
+        var ticks = 0;
+        while (ghoul.Stagger.IsActive)
+        {
+            Tick(world, ghoul);
+            Assert.Equal(GhoulState.Chasing, ghoul.State);
+            Assert.True(++ticks < 5 * Second, "It never comes out of the stagger.");
+        }
+
+        return ticks;
+    }
+
+    [Fact]
+    public void Dead_in_the_air_it_does_not_wait_with_its_stagger()
+    {
+        var (world, ghoul) = Arena();
+        ToTick(world, ghoul, GhoulLeapMotion.TakesOffAt + 5);
+        ghoul.Stagger.Start(Balance.Default.Stagger.Of(WeightClass.Heavy), 0);
+        ghoul.TakeDamage(10_000_000, []);
+        Run(world, PlayerInput.None, ghoul.Stagger.Ticks);
+        Assert.False(ghoul.Stagger.IsActive);
+    }
+
     // ---- Countered -----------------------------------------------------------------------------------------------------
 
     /// <summary>A charged blow in tick <paramref name="at"/> of the leap; the player follows the ghoul with the eyes.</summary>

@@ -110,7 +110,7 @@ public sealed class GhoulLeap
         }
 
         var before = HalfStrides(Stride);
-        Stride += speed * Dt / StrideMetres;
+        Stride += speed * Dt / Ghoul.StrideMetres;
         return Phase == GhoulLeapPhase.None && _cooldownLeft == 0 && HalfStrides(Stride) > before;
     }
 
@@ -230,7 +230,7 @@ public sealed class GhoulLeap
 
     /// <summary>It has run on with <paramref name="speed"/> after the landing. Its hands and feet carry it farther there than in the crawl, but never go slower.</summary>
     internal void RunsOn(float speed, float crawlSpeed) =>
-        Stride += MathF.Max(speed / GhoulLeapMotion.StrideAfterLanding, crawlSpeed / StrideMetres) * Dt;
+        Stride += MathF.Max(speed / GhoulLeapMotion.StrideAfterLanding, crawlSpeed / Ghoul.StrideMetres) * Dt;
 
     /// <summary>The run-out is over: it turns back.</summary>
     internal void TurnBack()
@@ -287,9 +287,6 @@ public sealed class GhoulLeap
         _cooldownLeft = Math.Max(0, _cooldownLeft - 1);
         Momentum = Momentum.Length() > 0.1f ? Momentum * MomentumKept : Vector3.Zero;
     }
-
-    // One stride of the crawl, metres: the same number the picture crawls by.
-    private const float StrideMetres = Presentation.GhoulCrawlTable.StrideMetres;
 
     // How often the hand it leaps from has been set down, counted from the beginning.
     private static int HalfStrides(float stride) => (int)MathF.Floor((stride - GhoulLeapMotion.StartsInPhase) * 2f);

@@ -48,6 +48,9 @@ internal interface IEnemy : ITarget
     /// </summary>
     Stagger Stagger { get; }
 
+    /// <summary>True while nothing can stop it (a ghoul in its leap, issue #1581): a stagger waits until it can, and then lasts in full.</summary>
+    bool StaggerWaits => false;
+
     /// <summary>
     /// When it can be countered (issue #1087): the world asks it for the blow, the picture for the star. Closed for good
     /// unless a kind says otherwise together with its <see cref="BreakOffAttack"/> (Gorm is never countered).

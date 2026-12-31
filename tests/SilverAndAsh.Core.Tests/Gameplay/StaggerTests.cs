@@ -697,6 +697,28 @@ public class StaggerTests
         static float Seconds(int ticks) => ticks * SimulationClock.SecondsPerTick;
     }
 
+    // Issue #1581: a ghoul in its leap cannot stand still yet. The push runs out meanwhile, the stagger itself does not.
+    [Fact]
+    public void A_stagger_that_waits_loses_nothing_but_the_slide_and_the_grace_runs_on()
+    {
+        var stagger = new Stagger();
+        stagger.Start(new StaggerStep { Seconds = 2 * SimulationClock.SecondsPerTick, GraceSeconds = SimulationClock.SecondsPerTick }, slideTicks: 3);
+        int[] elapsed = [-2, -1, 0, 0, 0];
+        Assert.All(elapsed, expected =>
+        {
+            stagger.Tick(waits: true);
+            Assert.Equal(expected, stagger.Elapsed);
+        });
+
+        stagger.Tick();
+        Assert.True(stagger.IsActive);
+        stagger.Tick();
+        Assert.False(stagger.IsActive);
+        Assert.True(stagger.IsImmune);
+        stagger.Tick(waits: true);
+        Assert.False(stagger.IsImmune);
+    }
+
     [Fact]
     public void A_stagger_shorter_than_a_tick_still_lasts_one()
     {

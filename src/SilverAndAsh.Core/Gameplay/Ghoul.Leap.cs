@@ -71,6 +71,9 @@ public sealed partial class Ghoul
                 obstacles.Where(body => body != target.Body).ToList());
     }
 
+    // In the air nothing stops it: a stagger from there on begins when it has landed.
+    bool IEnemy.StaggerWaits => !IsDead && Leap is { Phase: GhoulLeapPhase.Flying };
+
     // One tick of the leap. A push does not hold it up: it is moved by it on its way.
     private void LeapOn(Level level, Player target, IReadOnlyList<CylinderBody> obstacles, ICollection<GameEvent> events)
     {

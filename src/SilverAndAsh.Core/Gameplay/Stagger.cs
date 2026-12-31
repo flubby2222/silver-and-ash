@@ -60,9 +60,17 @@ public sealed class Stagger
         Way = level.LengthSquared() > 1e-8f ? Vector3.Normalize(level) : Vector3.Zero;
     }
 
-    /// <summary>One tick has passed: first the stagger runs out, then the time of grace.</summary>
-    internal void Tick()
+    /// <summary>
+    /// One tick has passed: first the stagger runs out, then the time of grace. While it <paramref name="waits"/>
+    /// (<see cref="IEnemy.StaggerWaits"/>) only the push before it does: none of the time in which the enemy stands is lost.
+    /// </summary>
+    internal void Tick(bool waits = false)
     {
+        if (waits && IsActive && _ticksLeft <= Ticks)
+        {
+            return;
+        }
+
         if (_ticksLeft > 0)
         {
             _ticksLeft--;

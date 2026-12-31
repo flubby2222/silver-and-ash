@@ -507,6 +507,30 @@ public class GhoulLeapCourseTests
         Assert.Equal(GhoulState.Leaping, ghoul.State);
     }
 
+    // Something else kills its prey while it is in the air: it flies on, but there is nobody left to hit.
+    [Fact]
+    public void Its_claw_does_not_hit_a_prey_that_died_during_the_flight()
+    {
+        foreach (var dies in new[] { false, true })
+        {
+            var (world, ghoul) = At(GhoulLeapMotion.TakesOffAt + 5);
+            if (dies)
+            {
+                world.Player.TakeDamage(10_000_000, []);
+            }
+
+            var events = new List<GameEvent>();
+            for (var i = 0; i < GhoulLeapMotion.LandsAt - GhoulLeapMotion.TakesOffAt - 5; i++)
+            {
+                ghoul.Act(world.Level, world.Players, [], events);
+            }
+
+            Assert.Equal(!dies, Assert.Single(events.OfType<GhoulStruck>()).Hit);
+            Assert.Equal(!dies, ghoul.Leap!.HasHit);
+            Assert.Single(events.OfType<GhoulLeapLanded>());
+        }
+    }
+
     // ---- Somebody in its way ------------------------------------------------------------------------------------------
 
     [Theory]

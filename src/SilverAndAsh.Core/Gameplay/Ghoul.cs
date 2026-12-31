@@ -131,6 +131,12 @@ public sealed partial class Ghoul : IEnemy
     /// <summary>Its stagger from a charged melee blow (issue #1086).</summary>
     public Stagger Stagger { get; } = new();
 
+    /// <summary>
+    /// One stride of its crawl in metres: every hand and foot once. The stronger ghoul leaps out of a certain step (<see cref="GhoulLeap.Stride"/>),
+    /// and the picture crawls by the same number; it was made for this one (tools/animation/ghul_kriech_tabelle.py checks it).
+    /// </summary>
+    internal const float StrideMetres = 1.5f;
+
     /// <summary>Its crawling speed in m/s (for drawing: how fast the arms move).</summary>
     public float Speed => _ghoul.Speed;
 
