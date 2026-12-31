@@ -342,6 +342,11 @@ internal sealed class HudView : IDisposable
         {
             DrawCentred(HudTextLines.Of(HudText.LevelUpNotice, height), levelUp, PaleGold, 2);
         }
+
+        if (notices.Combo is { } combo)
+        {
+            DrawCentred(HudTextLines.Of(HudText.ComboNotice, height), combo, PaleGold, 2);
+        }
     }
 
     public void Dispose()

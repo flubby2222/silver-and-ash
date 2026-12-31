@@ -40,14 +40,14 @@ public class CombatFeedbackClipTests
             kills.Select(step => step.Event));
         Assert.Equal([1, 2, 3], events.Select(step => step.Event).OfType<ComboTierReached>().Select(reached => reached.Tier));
 
-        // The combo of 21 breaks at the same hand, the new one runs out.
+        // The combo of 15 breaks at the same hand, the new one runs out.
         var ends = events.Where(step => step.Event is ComboEnded).ToList();
         Assert.Equal([ComboEnd.SameHand, ComboEnd.TimeUp], ends.Select(step => ((ComboEnded)step.Event).Reason));
         Assert.Equal(CombatFeedbackScenes.ComboLastShots.Breaks, ends[0].Tick, 2.0);
         Assert.DoesNotContain(events, step => step.Event is PlayerHit or LevelUp);
 
-        // No hit on a bystander: 18 on the lone ghouls, one shot and five blows on the group, two shots on the last one.
-        Assert.Equal(26, events.Count(step => step.Event is GhoulHit));
+        // No hit on a bystander: 12 on the lone ghouls, one shot and five blows on the group, two shots on the last one.
+        Assert.Equal(20, events.Count(step => step.Event is GhoulHit));
     }
 
     // Every event of the clip with the tick it happened in.

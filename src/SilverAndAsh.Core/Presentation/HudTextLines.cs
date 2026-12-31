@@ -18,6 +18,9 @@ public enum HudText
 
     /// <summary>"Level up!" over the multi-kill's line, larger (issue #1017).</summary>
     LevelUpNotice,
+
+    /// <summary>"Combo damage +10%" under the multi-kill's line, smaller (issue #1797).</summary>
+    ComboNotice,
 }
 
 /// <summary>Where a HUD text goes: the top edge of its line in screen pixels and its font size (the height of the line).</summary>
@@ -76,6 +79,7 @@ public static class HudTextLines
             HudText.InteractionPrompt => new HudTextLine(centreTop + CentreFontSize + Gap, CentreFontSize),
             HudText.KillNotice => new HudTextLine(killTop, killSize),
             HudText.LevelUpNotice => new HudTextLine(killTop - Gap - levelSize, levelSize),
+            HudText.ComboNotice => new HudTextLine(killBottom + Gap, killSize - 10),
             _ => throw new ArgumentOutOfRangeException(nameof(text), text, "Unknown HUD text."),
         };
     }

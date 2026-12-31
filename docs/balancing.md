@@ -2149,7 +2149,7 @@ Zwei Ghule mit einem Hieb: 75 statt 60 EP, drei: 135 statt 90, fünf: 263 statt 
 
 ## Combo beider Hände (#1593, vorläufig)
 
-Jeder Treffer mit der anderen Hand zählt eins hoch, dieselbe Hand zweimal bricht ab. Ab einer Stufe gibt jeder Kill mehr Erfahrung. Die ganze Regel: [Wiki, Waffen](wiki/waffen.md#kombo-beider-hände-ist-so). Werte unter `combo`, Stufen vom Menschen festgelegt (24.12.2026).
+Jeder Treffer mit der anderen Hand zählt eins hoch, dieselbe Hand zweimal bricht ab. Ab einer Stufe gibt jeder Kill mehr Erfahrung. Die ganze Regel: [Wiki, Waffen](wiki/waffen.md#kombo-beider-hände-ist-so). Werte unter `combo`, Stufen vom Menschen festgelegt (24.12.2026). *Die Tabelle und die Messung dieses Abschnitts sind der Stand vor #1797; die Stufen von heute und die zweite Fassung stehen unter [Combo: früher belohnen](#combo-früher-belohnen-zwei-fassungen-1797-vorläufig).*
 
 | Wert | Standard | Bedeutung |
 |---|---|---|

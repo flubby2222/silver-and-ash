@@ -67,11 +67,12 @@ public enum HitZone
 /// for a target that cannot carry any, like a training dummy). <paramref name="CritDamage"/>: the critical damage of the
 /// attacking player as a factor (<see cref="Player.CritDamage"/>, issue #1551; 1.5 = 150 %) - without it the base value
 /// of the balancing file. <paramref name="DistanceFactor"/>: what the distance to the target makes of a melee blow
-/// (<see cref="MeleeStrike.DistanceFactor"/>, issue #1044; 1 = nothing).
+/// (<see cref="MeleeStrike.DistanceFactor"/>, issue #1044; 1 = nothing). <paramref name="ComboDamage"/>: what the combo
+/// of the attacking player puts on top (issue #1797; 0.1 = 10 % more, 0 = nothing).
 /// </summary>
 public sealed record Hit(
     Weapon Weapon, HitZone Zone, int BaseDamage, float Charge = 0f, int DamageBoons = 0, StatusEffects? TargetStatus = null,
-    float? CritDamage = null, float TargetGuard = 1f, float DistanceFactor = 1f);
+    float? CritDamage = null, float TargetGuard = 1f, float DistanceFactor = 1f, float ComboDamage = 0f);
 
 /// <summary>The damage a hit really does, and whether it counts as a critical hit (shown differently).</summary>
 public readonly record struct DamageResult(int Amount, bool IsCritical);
@@ -146,6 +147,17 @@ public sealed record CritBonus(float BaseValue) : IDamageRule
 }
 
 /// <summary>
+/// The combo of both hands, in the variant that raises damage (issue #1797): the world puts the share of the running tier
+/// in <see cref="Hit.ComboDamage"/>; this rule applies it. Not critical, so it multiplies with a critical hit.
+/// </summary>
+public sealed record ComboDamageBonus : IDamageRule
+{
+    public bool IsCritical => false;
+
+    public float Multiplier(Hit hit) => 1f + hit.ComboDamage;
+}
+
+/// <summary>
 /// The list of damage rules that apply in a game. Part of the game state (not static), so every game - and later every
 /// player - can have its own rules.
 ///
@@ -156,6 +168,7 @@ public sealed record CritBonus(float BaseValue) : IDamageRule
 /// <item>Times the charge of a melee blow.</item>
 /// <item>Times what its distance makes of a melee blow.</item>
 /// <item>Times 1 + all chosen Damage boons (added up first, not compounded).</item>
+/// <item>Times 1 + the damage share of the combo (variant B only).</item>
 /// <item>Times 1 + the Marked bonus on a marked target.</item>
 /// <item>Times the critical damage of the attacker on a head hit: base value + all Crit boons + Hunter's Eye, added up
 /// into one factor (<see cref="Player.CritDamage"/>) - applied once.</item>
@@ -183,6 +196,7 @@ public sealed class DamageRules
         rules.Add(new ChargeBonus(balance.Whip.ChargeMaxMultiplier, Weapon.Whip));
         rules.Add(new DistanceBonus());
         rules.Add(new DamageBoonBonus(balance.Boons.Damage));
+        rules.Add(new ComboDamageBonus());
         rules.Add(new MarkedBonus(balance.StatusEffects.Marked.Bonus));
         rules.Add(new CritBonus(balance.Player.CritDamage));
         rules.Add(new GuardBonus());

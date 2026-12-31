@@ -311,7 +311,8 @@ public sealed record ItemsBalance
 
 /// <summary>
 /// The combo of both hands (issue #1593, provisional until the playtest): every hit with the other hand counts one up,
-/// and from a tier on every kill gives more experience (<see cref="Gameplay.HandCombo"/>). It changes no damage.
+/// and from a tier on it gives a bonus (<see cref="Gameplay.HandCombo"/>). Two variants to try out (issue #1797):
+/// more experience for every kill, or more damage with every hit (<see cref="BonusIsDamage"/>).
 /// </summary>
 public sealed record ComboBalance
 {
@@ -320,23 +321,38 @@ public sealed record ComboBalance
     /// </summary>
     public float ExtraTime { get; init; } = 1f;
 
+    /// <summary>
+    /// What the tiers give: false = more experience for every kill (variant A, the <c>...TierBonus</c> values), true =
+    /// more damage with every hit of both hands (variant B, the <c>...TierDamage</c> values) and no experience for it.
+    /// </summary>
+    public bool BonusIsDamage { get; init; }
+
     /// <summary>From how many hits on the first tier counts.</summary>
-    public int FirstTierHits { get; init; } = 5;
+    public int FirstTierHits { get; init; } = 3;
 
     /// <summary>What a kill gives on top at the first tier (0.25 = 25 % more experience).</summary>
     public float FirstTierBonus { get; init; } = 0.25f;
 
+    /// <summary>What a hit does on top at the first tier (0.1 = 10 % more damage).</summary>
+    public float FirstTierDamage { get; init; } = 0.1f;
+
     /// <summary>From how many hits on the second tier counts.</summary>
-    public int SecondTierHits { get; init; } = 10;
+    public int SecondTierHits { get; init; } = 6;
 
     /// <summary>What a kill gives on top at the second tier.</summary>
     public float SecondTierBonus { get; init; } = 0.5f;
 
+    /// <summary>What a hit does on top at the second tier.</summary>
+    public float SecondTierDamage { get; init; } = 0.2f;
+
     /// <summary>From how many hits on the third and highest tier counts.</summary>
-    public int ThirdTierHits { get; init; } = 15;
+    public int ThirdTierHits { get; init; } = 10;
 
     /// <summary>What a kill gives on top at the third tier.</summary>
     public float ThirdTierBonus { get; init; } = 0.75f;
+
+    /// <summary>What a hit does on top at the third tier.</summary>
+    public float ThirdTierDamage { get; init; } = 0.3f;
 }
 
 /// <summary>
