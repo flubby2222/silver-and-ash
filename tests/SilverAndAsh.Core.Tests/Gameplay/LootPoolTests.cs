@@ -310,6 +310,23 @@ public class LootPoolTests
         return drawn;
     }
 
+    // Issue #438: a gift leaves the pool but keeps its place in it; the well must not offer for a pool of gifts only.
+    [Fact]
+    public void Nothing_is_left_once_every_piece_was_given_away()
+    {
+        var pool = new LootPool(1, Values);
+        var random = new Random(1);
+
+        for (var gift = 0; gift < Equipment.All.Count; gift++)
+        {
+            Assert.True(pool.AnyLeft);
+            Assert.NotNull(pool.DrawGift(ItemTier.Common, item: true, random));
+        }
+
+        Assert.False(pool.AnyLeft);
+        Assert.Empty(pool.Left);
+    }
+
     private static List<(System.Numerics.Vector3, int)> SilverAfterKillingEverything(int seed, bool drawFirst)
     {
         var world = new GameWorld(LevelParser.Parse("PGGGG\nBBBBB"), seed);
