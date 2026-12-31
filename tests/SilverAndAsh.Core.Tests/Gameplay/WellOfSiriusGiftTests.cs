@@ -161,7 +161,7 @@ public class WellOfSiriusGiftTests
         for (var seed = 0; seed < Seeds; seed++)
         {
             var world = PutBeforeTheWell(seed);
-            for (var i = 0; !world.Well!.IsSpent; i++)
+            for (var i = 0; i < Values.MaxThrows && !world.Well!.IsSpent; i++)
             {
                 var used = Throw(world).OfType<WellOfSiriusUsed>().Single();
                 thrown[i]++;
@@ -245,6 +245,50 @@ public class WellOfSiriusGiftTests
         Assert.Equal((ItemTier.Rare, true), (gift.Tier, gift.IsWeapon));
     }
 
+    // A gift leaves its place in the pool empty, so that the pool's own rolls still land where they did. It shows only in
+    // a tier with three pieces of one kind - here the Common weapons of a pool that no start weapon was taken from.
+    [Fact]
+    public void A_gift_does_not_shift_which_piece_a_later_draw_takes()
+    {
+        var compared = 0;
+        var clashes = 0;
+        for (var seed = 0; seed < 200; seed++)
+        {
+            var without = new LootPool(seed, Balance.Default.Loot);
+            var with = new LootPool(seed, Balance.Default.Loot);
+            var gift = with.DrawGift(ItemTier.Common, item: false, new Random(seed))!;
+
+            var expected = without.Draw(ItemTier.Common, mayRise: false, item: false)!;
+            var found = with.Draw(ItemTier.Common, mayRise: false, item: false)!;
+
+            Assert.NotEqual(gift, found);
+            if (expected == gift)
+            {
+                clashes++;
+            }
+            else
+            {
+                Assert.Equal(expected, found);
+                compared++;
+            }
+        }
+
+        Assert.True(compared > 0 && clashes > 0, $"compared {compared}, clashes {clashes}");
+    }
+
+    [Fact]
+    public void A_gift_put_back_can_be_drawn_again()
+    {
+        var pool = new LootPool(1, Balance.Default.Loot);
+        var gift = pool.DrawGift(ItemTier.Vampiric, item: true, new Random(1))!;
+        Assert.False(pool.Contains(gift));
+
+        Assert.True(pool.PutBack(gift));
+
+        Assert.True(pool.Contains(gift));
+        Assert.False(pool.PutBack(gift));
+    }
+
     [Fact]
     public void With_an_empty_pool_it_takes_no_silver()
     {
@@ -274,7 +318,7 @@ public class WellOfSiriusGiftTests
     {
         var world = PutBeforeTheWell(seed);
         var outcomes = new List<string>();
-        while (!world.Well!.IsSpent)
+        while (!world.Well!.IsSpent && outcomes.Count <= Values.MaxThrows)
         {
             outcomes.Add(Outcome(Throw(world)));
         }
