@@ -41,6 +41,7 @@ public class WardenBearingTests
             {
                 whole++;
                 Assert.Null(next.Swung);
+                Assert.Equal(Weapons.StrikesHeavily(second, 0f) ? WardenBearing.HeavyStrength : 1f, next.Strength);
                 continue;
             }
 
