@@ -10,18 +10,19 @@ namespace SilverAndAsh.Game.Rendering;
 /// The reveal of a chest's contents (issue #1339, round 6 of the trial piece of #1309): above the open chest the models of
 /// all possible pieces flash one after another, a glowing plane in the chest breathes, and strike by strike - one for Common,
 /// five for Vampiric, each tier running through all the lower ones first - rays of dithered light and rising particles
-/// grow in the colour of the stage (set B). With the last strike the piece itself rises out of the plane. Everything is
-/// unlit; the time course is the table of <see cref="ChestReveal"/>, here it is only drawn. No glow behind the piece.
+/// grow in the colour of the stage (set B). Before every strike the chest takes a breath (<see cref="ChestBreathView"/>).
+/// With the last strike the piece itself rises out of the plane. Everything is unlit; the time course is the table of
+/// <see cref="ChestReveal"/>, here it is only drawn. No glow behind the piece.
 /// Call between BeginFigures and EndFigures, after the equipment.
 /// </summary>
 internal static class ChestRevealView
 {
-    private const float PlaneTop = 0.286f;
-    private const float RayDepth = -0.11f;
-    private const float Cell = 0.018f;
+    internal const float PlaneTop = 0.286f;
+    internal const float RayDepth = -0.11f;
+    private const float Cell = ChestBreath.Cell;
     private const float FlashHeight = 1.28f;
     private const float FlashFront = 0.18f;
-    private static readonly int[,] Bayer =
+    internal static readonly int[,] Bayer =
     {
         { 0, 8, 2, 10 },
         { 12, 4, 14, 6 },
@@ -61,23 +62,32 @@ internal static class ChestRevealView
         var yaw = Matrix4x4.CreateRotationY(ChestPose.Yaw(chest.Plan.Front)) * Matrix4x4.CreateTranslation(chest.Position);
         var colour = Colour(ChestReveal.StageColour(stage));
 
+        // The breath before the next strike (issue #1801): the rays of the last one are pulled back first.
+        var breath = ChestBreath.Progress(tier, stage, time);
+        var release = ChestBreath.RayRelease(tier, stage, time);
+
         shader.SetGlow(1f);
-        DrawPlane(yaw, colour, tier, time);
-        if (stage >= 1)
+        DrawPlane(yaw, Mix(colour, ChestBreath.PlaneLift(breath)), tier, time);
+        if (stage >= 1 && release > 0f)
         {
-            DrawRays(yaw, tier, stage, tick, time, colour);
+            DrawRays(yaw, tier, stage, tick, time, colour, release);
             DrawParticles(yaw, stage, time, colour);
         }
 
         DrawSparks(yaw, tier, tick, time);
         DrawFlash(pickups, drop, chest, tick, seconds, shader, models, discovery);
+        if (breath > 0f)
+        {
+            ChestBreathView.Draw(yaw, colour, tier, stage, breath, shader.CameraPosition);
+        }
+
         DrawRising(pickups, drop, chest, tick, alpha, seconds, shader, models, discovery, shards);
         shader.SetGlow(0f);
     }
 
     private static Color Colour(HudColor colour) => new(colour.R, colour.G, colour.B, (byte)255);
 
-    private static Color Mix(Color colour, float toWhite)
+    internal static Color Mix(Color colour, float toWhite)
     {
         static byte Lerp(byte from, float amount) => (byte)Math.Clamp(from + ((255 - from) * amount), 0f, 255f);
         return new Color(Lerp(colour.R, toWhite), Lerp(colour.G, toWhite), Lerp(colour.B, toWhite), (byte)255);
@@ -93,9 +103,9 @@ internal static class ChestRevealView
     }
 
     // Rays: equal numbers left and right, mirrored; a Bayer 4x4 dither, a bright core and the tier colour at the edges.
-    private static void DrawRays(Matrix4x4 yaw, ItemTier tier, int stage, int tick, float time, Color colour)
+    private static void DrawRays(Matrix4x4 yaw, ItemTier tier, int stage, int tick, float time, Color colour, float release)
     {
-        var amount = ChestReveal.RayAmount(tier, stage, tick);
+        var amount = ChestReveal.RayAmount(tier, stage, tick) * release;
         if (amount <= 0f)
         {
             return;
@@ -173,7 +183,7 @@ internal static class ChestRevealView
     }
 
     // One dither cell: a small square in the plane of the chest front, both windings.
-    private static void Cell2(Matrix4x4 yaw, Vector3 centre, Color paint)
+    internal static void Cell2(Matrix4x4 yaw, Vector3 centre, Color paint)
     {
         var half = Cell * 0.5f;
         Rlgl.Color4ub(paint.R, paint.G, paint.B, paint.A);
