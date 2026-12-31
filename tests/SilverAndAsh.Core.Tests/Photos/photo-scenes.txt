@@ -23,7 +23,7 @@ well-ready | ticks 1 menu None ----- | Sirius' Relief 4 m away, ready: water in 
 well-spent | ticks 1 menu None ----- | Sirius' Relief 4 m away, spent: dry.
 well-hint | ticks 1 menu None ----- | Sirius' Relief 2 m away, within reach, with silver for a throw: the hint [F] Use Sirius' Relief with its price (issues #716, #438).
 well-poor | ticks 1 menu None ----- | Sirius' Relief 2 m away without the silver for a throw: the hint says Not enough silver (issue #438).
-well-gift | ticks 1 menu None ----- | Right after a throw that hit: the piece hovers over the dry basin, offered with F (issue #438).
+well-gift | ticks 1 menu None ----- | A throw that hit, played out: the piece rests at the rim of the dry well, offered with F (issue #438).
 well-spent-2m | ticks 1 menu None ----- | Sirius' Relief 2 m away, spent: dry (issue #1423).
 well-ready-10m | ticks 1 menu None ----- | Sirius' Relief 10 m away, ready (issue #1423).
 well-spent-10m | ticks 1 menu None ----- | Sirius' Relief 10 m away, spent (issue #1423).

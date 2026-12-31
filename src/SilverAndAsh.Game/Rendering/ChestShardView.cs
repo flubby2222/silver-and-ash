@@ -27,10 +27,12 @@ internal sealed class ChestShardView
 
     private readonly record struct Burst(PieceUnlock Unlock, long StartTick, Color Tier, Standing Stood);
 
-    /// <summary>Where and how a black piece last stood: scale, turn and bottom, to start the fragments from.</summary>
-    internal readonly record struct Standing(Vector3 Bottom, float Turn, float Scale)
+    /// <summary>Where and how a black piece last stood, to start the fragments from.</summary>
+    internal readonly record struct Standing(Matrix4x4 Place)
     {
-        public Matrix4x4 Place => Matrix4x4.CreateScale(Scale) * Matrix4x4.CreateRotationY(Turn) * Matrix4x4.CreateTranslation(Bottom);
+        /// <summary>Upright, at <paramref name="bottom"/>, turned by <paramref name="turn"/> and <paramref name="scale"/> times its size.</summary>
+        public static Standing Of(Vector3 bottom, float turn, float scale) =>
+            new(Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(bottom));
     }
 
     /// <summary>How many bursts are still in the air (for tests of the game's own wiring and for the photo log).</summary>
@@ -49,13 +51,16 @@ internal sealed class ChestShardView
     }
 
     /// <summary>The black piece of chest <paramref name="chestId"/> was drawn like this - the fragments will start from here.</summary>
-    public void Remember(int chestId, Vector3 bottom, float turn, float scale) => _standing[chestId] = new Standing(bottom, turn, scale);
+    public void Remember(int chestId, Vector3 bottom, float turn, float scale) => _standing[chestId] = Standing.Of(bottom, turn, scale);
+
+    /// <summary>The same for a piece that stands at a free place: the one of Sirius' Relief, chest -1 (issue #438).</summary>
+    public void Remember(int chestId, Matrix4x4 place) => _standing[chestId] = new Standing(place);
 
     /// <summary>A piece burst out of its filter at world tick <paramref name="worldTick"/>.</summary>
     public void Start(PieceUnlock unlock, long worldTick)
     {
         var colour = ChestReveal.StageColour(Math.Max(ChestReveal.StrikeCount(unlock.Piece.Tier), 1));
-        var stood = _standing.TryGetValue(unlock.ChestId, out var last) ? last : new Standing(unlock.Position, 0f, 1f);
+        var stood = _standing.TryGetValue(unlock.ChestId, out var last) ? last : Standing.Of(unlock.Position, 0f, 1f);
         _standing.Remove(unlock.ChestId);
         _bursts.Add(new Burst(unlock, worldTick, new Color(colour.R, colour.G, colour.B, (byte)255), stood));
     }

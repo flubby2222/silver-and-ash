@@ -135,7 +135,7 @@ public static class PhotoScenes
             studio => new PhotoSetup(studio.Well(spent: false, cells: 1, silver: 100))),
         new("well-poor", "Sirius' Relief 2 m away without the silver for a throw: the hint says Not enough silver (issue #438).",
             studio => new PhotoSetup(studio.Well(spent: false, cells: 1))),
-        new("well-gift", "Right after a throw that hit: the piece hovers over the dry basin, offered with F (issue #438).",
+        new("well-gift", "A throw that hit, played out: the piece rests at the rim of the dry well, offered with F (issue #438).",
             studio => new PhotoSetup(studio.WellGift())),
         new("well-spent-2m", "Sirius' Relief 2 m away, spent: dry (issue #1423).",
             studio => new PhotoSetup(studio.Well(spent: true, cells: 1))),

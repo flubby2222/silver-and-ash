@@ -94,7 +94,7 @@ public sealed partial class GameWorld
     {
         player.SpendSilver(well.Price);
         var gift = DrawFromWell();
-        well.Throw(gave: gift is not null);
+        well.Throw(player, gift);
         _events.Add(new WellOfSiriusUsed(player.Id, gift is not null, well.IsSpent ? 0 : well.ThrowsLeft) { Place = well.Position });
         if (gift is not null)
         {
@@ -111,9 +111,10 @@ public sealed partial class GameWorld
         return hit ? LootPool.DrawGift(tier, item, _wellRandom) : null;
     }
 
-    // The piece hovers over the water (the simplest way to show it until it has its own rise). It is on top of the
-    // level's loot: it does not count as the run's first weapon (Gorm's kind), and a weapon's effect is rolled with the
-    // well's generator, so the effects of later finds stay what they were.
+    // The piece is there from the throw, but rises out of the water first and can be taken once it rests at the rim
+    // (WellThrowTiming.SettleTick). It is on top of the level's loot: it does not count as the run's first weapon
+    // (Gorm's kind), and a weapon's effect is rolled with the well's generator, so the effects of later finds stay what
+    // they were.
     private void GiveFromWell(Equipment gift, WellOfSirius well, Player player)
     {
         if (gift.Weapon is { } weapon)
@@ -121,8 +122,9 @@ public sealed partial class GameWorld
             WeaponEffects.RollFind(weapon, _wellRandom);
         }
 
-        var drop = LayEquipment(gift, well.GiftPlaceFor(player));
-        drop.BeginReveal(chestId: -1, ticks: 0);
+        var drop = LayEquipment(gift, WellThrowTiming.RestPlace(well.Position, well.LastThrow!.Angle));
+        drop.BeginReveal(chestId: -1, ticks: WellThrowTiming.SettleTick(gift.Tier));
+        well.Holds(drop.Id);
         _events.Add(new WellOfSiriusGave(player.Id, drop.Id, gift) { Place = well.Position });
     }
 

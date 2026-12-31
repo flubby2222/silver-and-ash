@@ -129,7 +129,23 @@ public class SoundPackTests
         Assert.Equal(kind, SoundBoard.KindFor(gameEvent));
         Assert.Equal(files, Pack1.Variants(kind));
 
-        var cue = Assert.Single(new SoundCues(1).For([gameEvent], Pack1));
+        // Issue #438: the two sounds of Sirius' Relief are heard when the picture shows them, everything else in the tick of
+        // its event. Nothing sounds before that tick.
+        var wait = kind switch
+        {
+            SoundKind.WellThrow => WellThrowTiming.CoinLand,
+            SoundKind.WellLuck => WellThrowTiming.LightStart,
+            _ => 0,
+        };
+        var cues = new SoundCues(1);
+        var due = cues.For([gameEvent], Pack1);
+        for (var tick = 0; tick < wait; tick++)
+        {
+            Assert.Empty(due);
+            due = cues.For([], Pack1);
+        }
+
+        var cue = Assert.Single(due);
         Assert.Equal(kind, cue.Kind);
         Assert.Contains(cue.File, files);
 

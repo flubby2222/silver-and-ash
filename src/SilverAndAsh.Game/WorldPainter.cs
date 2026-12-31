@@ -189,7 +189,7 @@ internal sealed class WorldPainter : IDisposable
         portcullisView.Draw(session.GameWorld.Doors, viewCone, session.GameWorld.Surfaces, levelTextures);
         chestView.Draw(session.GameWorld.Chests, session.Seconds);
         stairsView.Draw(session.GameWorld.Stairs, session.Seconds, viewCone, session.GameWorld.Surfaces, levelTextures);
-        wellView.Draw(session.GameWorld.Well, session.Seconds, viewCone);
+        wellView.Draw(session.GameWorld.Well, session.Seconds, alpha, viewCone, levelShader);
         teleporterView.Draw(session.GameWorld, session.TeleporterOpenings, viewCone, levelShader, eye);
         crossbowSkeletonView.Draw(session.GameWorld.Showroom?.CrossbowSkeletons ?? [], viewCone);
         session.Skeletons.Draw(crossbowSkeletonView, session.GameWorld, session.HealSigns, session.Tremble, viewCone, alpha);
@@ -253,8 +253,10 @@ internal sealed class WorldPainter : IDisposable
         var equipment = session.HeldBlows.InPicture(session.GameWorld.EquipmentDrops);
         session.PickupView.Draw(session.HeldBlows.InPicture(session.GameWorld.Pickups), alpha, levelShader, pickupModels, session.WardenReactions);
         session.PickupView.DrawLoot(session.HeldBlows.InPicture(session.GameWorld.Loot), alpha, levelShader, pickupModels, session.WardenReactions);
-        session.PickupView.DrawEquipment(equipment, alpha, session.GameWorld.Level, session.GameWorld.Ticks, levelShader, lootModels);
+        session.PickupView.DrawEquipment(WellOfSiriusView.WithoutGift(equipment, session.GameWorld.Well, lootModels), alpha, session.GameWorld.Level, session.GameWorld.Ticks, levelShader, lootModels);
         ChestRevealView.Draw(session.PickupView, equipment, session.GameWorld.Chests, alpha, session.GameWorld.Ticks * (double)SimulationClock.SecondsPerTick, levelShader, lootModels, session.Discovery, session.ShardView);
+        wellView.DrawPiece(session.GameWorld, session.PickupView, session.Discovery, session.ShardView, levelShader, lootModels,
+            alpha, (session.GameWorld.Ticks + alpha) * (double)SimulationClock.SecondsPerTick);
         session.ShardView.Draw(session.GameWorld.Ticks, alpha, levelShader, lootModels);
 
         session.ImpactMarks.Draw();

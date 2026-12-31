@@ -87,7 +87,12 @@ Am Brunnen ([Level](level.md)) wirft ein Spieler mit F Silber ein und bekommt mi
 - **Stufe:** nach den Anteilen `balance:well.shares`, gewürfelt je Wurf. Hat die Stufe kein Stück mehr im Vorrat (Legendary ist heute leer), gilt die nächstniedrigere; gibt es darunter keines, die niedrigste darüber. Waffe oder Gegenstand nach `balance:loot.itemShare`.
 - **Vorrat:** Das Stück kommt aus dem Beute-Vorrat des Laufs, zusätzlich zu den Stücken der Truhen und Gorms. Deren Beute bleibt bei gleichem Seed dieselbe, außer sie hätten genau das Stück aus dem Brunnen gegeben. Als erste Waffe des Laufs (Gorms Regel, #974) zählt es nicht. Ist der Vorrat leer, nimmt der Brunnen kein Silber („Sirius' Relief has nothing left to give“).
 - **Zufall:** Der Brunnen hat einen eigenen Zufallsstrom (`SeedStream.WellGifts`); ein Wurf verschiebt sonst nichts.
-- **Im Bild** schwebt das Stück sofort über dem Becken, auf der Seite des Spielers, und ist mit F zu nehmen. Eine eigene Bewegung dafür gibt es noch nicht. Ein Fehlwurf hat nur den Münzklang.
+- **Ein Wurf dauert** (Zeiten in Ticks ab dem Wurf, [WellThrowTiming.cs](../../src/SilverAndAsh.Core/Gameplay/WellThrowTiming.cs)): Die Münzen schlagen nach 22 ins Wasser. Ob der Wurf trifft, steht schon im Tick des Wurfs fest.
+  - **Niete:** zwei Ringe, der Glanz des Silbers versinkt; ab 80 nimmt der Brunnen den nächsten Wurf, vorher keinen, auch nicht von einem zweiten Spieler.
+  - **Treffer:** Die Speier reißen bei 40 ab, das Wasser steht und die Schleife endet. Im Becken steht ein Licht und klettert Stufe für Stufe bis zur Stufe des Stücks, mit einem Ring je Stufe. Dann steigt das Stück aus dem Wasser und gleitet an den Rand. **Erst dort ist es mit F zu nehmen** (Common nach 136, Vampiric nach 192).
+  - **Trocken** gilt der Brunnen erst, wenn das Becken leergelaufen ist; nach der dritten Niete bei 122.
+  - Die Zeiten hängen am Brunnen, nicht am Spieler: Stirbt er oder geht er weg, läuft der Wurf weiter und das Stück wartet am Rand.
+- **Nie gefundenes Stück:** Es kommt schwarz aus dem Wasser und bricht kurz vor dem Rand frei, wie an der Truhe (Issue #1312).
 
 ## Waffenplätze und Tausch (ist so)
 

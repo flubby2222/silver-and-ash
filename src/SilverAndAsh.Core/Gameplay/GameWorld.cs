@@ -142,7 +142,7 @@ public sealed partial class GameWorld
 
         // The player cannot walk through standing dummies or living ghouls; lying or dead ones are stepped over.
         // ... nor through chests that stand (or are rising) - but they can jump onto them - nor through the well.
-        Well = well is null ? null : new WellOfSirius(well, level, Balance.Well, () => LootPool!.Left.Count > 0);
+        Well = well is null ? null : new WellOfSirius(well, level, Balance.Well, () => LootPool!.Left.Count > 0, () => Ticks);
         Player = new Player(
             Level, _random, () => Targets.Where(target => target.IsHittable).Select(target => target.Body).Concat(WellBodies), Balance,
             () => StandingChests.Select(chest => chest.Body), () => PlayersCannotDie)

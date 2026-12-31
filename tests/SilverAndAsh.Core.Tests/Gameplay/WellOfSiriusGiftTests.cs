@@ -15,11 +15,16 @@ public class WellOfSiriusGiftTests
 {
     private static readonly WellBalance Values = Balance.Default.Well;
 
-    // F as in the game, one tick down and one up.
+    // F as in the game, one tick down and one up; after a miss on until the well takes the next throw.
     private static List<GameEvent> Throw(GameWorld world)
     {
         var events = Run(world, PressF, 1);
         Run(world, PlayerInput.None, 1);
+        for (var tick = 0; world.Well!.IsBusy && tick < WellThrowTiming.MissDone; tick++)
+        {
+            Run(world, PlayerInput.None, 1);
+        }
+
         return events;
     }
 
@@ -122,13 +127,15 @@ public class WellOfSiriusGiftTests
         Assert.DoesNotContain(drop.Piece, world.LootPool.Left);
         Assert.False(world.LootPool.Take(drop.Piece));
 
-        // It hovers over the basin, on the side of the player who threw, and is offered there.
+        // It comes to rest at the rim, on the side of the player who threw, and is offered there once it has.
         Assert.True(drop.Hovers);
         var from = world.Well.Position;
-        Assert.InRange(drop.Position.Y - from.Y, 0.8f, 1.3f);
-        Assert.InRange(FlatDistance(from, drop.Position), 0.3f, world.Well.Radius);
+        Assert.Equal(WellThrowTiming.RestHeight, drop.Position.Y - from.Y, 0.001f);
+        Assert.Equal(WellThrowTiming.RestReach, FlatDistance(from, drop.Position), 0.001f);
         Assert.True(FlatDistance(world.Player.Position, drop.Position) < FlatDistance(world.Player.Position, from));
         LookAt(world.Player, drop.Position + new Vector3(0f, EquipmentDrop.BoxHeight / 2f, 0f));
+        Assert.NotSame(drop, world.InteractionTarget(world.Player));
+        Run(world, PlayerInput.None, WellThrowTiming.SettleTick(drop.Piece.Tier));
         Assert.Same(drop, world.InteractionTarget(world.Player));
         var held = world.Player.Melee;
         Assert.Single(Throw(world), e => e is EquipmentTaken { DropId: var taken } && taken == gave.DropId);
@@ -348,6 +355,7 @@ public class WellOfSiriusGiftTests
         var first = Throw(world).OfType<WellOfSiriusUsed>().Single();
         world.Interact(other);
         var second = world.Events.OfType<WellOfSiriusUsed>().Single();
+        Run(world, PlayerInput.None, WellThrowTiming.MissDone); // the second miss has played out
 
         Assert.Equal((world.Player.Id, Values.MaxThrows - 1), (first.PlayerId, first.ThrowsLeft));
         Assert.Equal((7, Values.MaxThrows - 2), (second.PlayerId, second.ThrowsLeft));

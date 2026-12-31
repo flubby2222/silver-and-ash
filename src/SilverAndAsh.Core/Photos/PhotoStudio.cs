@@ -670,7 +670,7 @@ public sealed class PhotoStudio
     /// </summary>
     public GameWorld Well(bool spent, int cells = 2, int silver = 0) => WellHall(Balance, spent, cells, silver);
 
-    private GameWorld WellHall(Balance balance, bool spent, int cells, int silver)
+    internal GameWorld WellHall(Balance balance, bool spent, int cells, int silver)
     {
         const int Width = 9;
         const int PlayerRow = 2;
@@ -700,8 +700,8 @@ public sealed class PhotoStudio
     }
 
     /// <summary>
-    /// The same hall right after a throw that hit (issue #438): the player stands 2 m from the dry well, its piece hovers
-    /// over the basin and is offered with F.
+    /// The same hall after a throw that hit (issue #438), played out: the player stands 2 m from the dry well, the piece
+    /// rests at its rim and is offered with F.
     /// </summary>
     public GameWorld WellGift()
     {
@@ -709,6 +709,11 @@ public sealed class PhotoStudio
         var world = WellHall(sure, spent: false, cells: 1, silver: sure.Well.Price);
         world.Tick(PlayerInput.None with { Interact = true });
         var drop = world.EquipmentDrops[^1];
+        for (var tick = 0; !world.Well!.IsDry && tick < WellThrowTiming.DryTick(hit: true, drop.Piece.Tier); tick++)
+        {
+            world.Tick(PlayerInput.None);
+        }
+
         Face(world.Player, drop.Position + new Vector3(0f, EquipmentDrop.BoxHeight / 2f, 0f));
         return world;
     }

@@ -214,14 +214,14 @@ internal sealed class TexturedModel : IDisposable
     /// of the file) - a part that bends, like the hunter's coat (issue #1135). The normals stay those of the file.
     /// </summary>
     /// <exception cref="ArgumentException"><paramref name="positions"/> has not as many corners as the part.</exception>
-    public void DrawBent(int index, Matrix4x4 frame, ReadOnlySpan<Vector3> positions)
+    public void DrawBent(int index, Matrix4x4 frame, ReadOnlySpan<Vector3> positions, Vector2 uvOffset = default)
     {
         if (positions.Length != _parts[index].Positions.Length)
         {
             throw new ArgumentException($"Part {index} has {_parts[index].Positions.Length} corners, not {positions.Length}.", nameof(positions));
         }
 
-        DrawPart(index, frame, positions, 1f, TextureFor(index, null), default, 0f);
+        DrawPart(index, frame, positions, 1f, TextureFor(index, null), uvOffset, 0f);
     }
 
     /// <summary>

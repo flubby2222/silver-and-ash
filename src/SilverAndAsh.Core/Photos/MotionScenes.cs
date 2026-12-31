@@ -285,6 +285,7 @@ public static class MotionScenes
         .. GhoulCrowdScenes.Clips(),
         .. CandleScenes.Clips(),
         .. TeleporterScenes.Clips(),
+        .. WellScenes.Clips(),
     ];
 
     /// <summary>The clip called <paramref name="name"/>, or null.</summary>

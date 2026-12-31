@@ -99,7 +99,9 @@ public class WellSoundTests
         Play(PlayerInput.None, 2 * SimulationClock.TicksPerSecond);
 
         Assert.Equal(expected, heard.Select(entry => entry.Cue.File).ToArray());
-        Assert.All(heard, entry => Assert.Equal(thrownAt, entry.Tick));
+        // Each sounds when the picture shows it: the coins with their splash, the luck when the light comes up.
+        Assert.All(heard, entry => Assert.Equal(
+            thrownAt + (entry.Cue.File == ThrowFile ? WellThrowTiming.CoinLand : WellThrowTiming.LightStart), entry.Tick));
 
         // Standing at the well, both are heard at practically full volume, from the middle (the well is straight ahead).
         Assert.All(heard, entry =>
@@ -117,7 +119,20 @@ public class WellSoundTests
         var hearing = Balance.Default.Hearing;
         var ears = place + new Vector3((hearing.NearDistance + hearing.Range) / 2f, 0f, 0f);
 
-        var cues = new SoundCues(1).For(events, SoundPack.Pack1, new SoundListener(Bystander, ears, Vector3.UnitZ), hearing);
+        // Both come a little after the throw: what is due over the next second.
+        List<SoundCue> OverASecond(SoundListener listener)
+        {
+            var sounds = new SoundCues(1);
+            var due = sounds.For(events, SoundPack.Pack1, listener, hearing).ToList();
+            for (var tick = 0; tick < SimulationClock.TicksPerSecond; tick++)
+            {
+                due.AddRange(sounds.For([], SoundPack.Pack1, listener, hearing));
+            }
+
+            return due;
+        }
+
+        var cues = OverASecond(new SoundListener(Bystander, ears, Vector3.UnitZ));
 
         Assert.Equal([ThrowFile, LuckFile], cues.Select(cue => cue.File).ToArray());
         Assert.All(cues, cue =>
@@ -127,7 +142,7 @@ public class WellSoundTests
         });
 
         var far = place + new Vector3(hearing.Range + 5f, 0f, 0f);
-        Assert.Empty(new SoundCues(1).For(events, SoundPack.Pack1, new SoundListener(Bystander, far, Vector3.UnitZ), hearing));
+        Assert.Empty(OverASecond(new SoundListener(Bystander, far, Vector3.UnitZ)));
     }
 
     [Fact]
@@ -201,17 +216,25 @@ public class WellSoundTests
         Assert.Equal(0f, Water(world, before).Pan, Tolerance);
     }
 
-    [Fact]
-    public void A_spent_well_is_dry_and_silent_and_a_restarted_one_runs_again()
+    [Theory]
+    [InlineData(WellOfSiriusTests.LuckySeed, true, 40)]
+    [InlineData(WellOfSiriusTests.UnluckySeed, false, 62)]
+    public void A_spent_well_is_silent_once_its_spouts_break_off_and_a_restarted_one_runs_again(int seed, bool hit, int silentFrom)
     {
-        var world = WellOfSiriusTests.Corridor(WellOfSiriusTests.OneThrow);
+        var world = WellOfSiriusTests.Corridor(WellOfSiriusTests.OneThrow, seed);
         WellOfSiriusTests.StandBeforeWell(world);
         Assert.True(Water(world, SoundListener.Of(world.Player)).Volume > 0f);
 
         world.Tick(WellOfSiriusTests.PressF);
 
         Assert.True(world.Well!.IsSpent);
-        Assert.Equal(new LoopCue(WaterFile, 0f, 0f), Water(world, SoundListener.Of(world.Player)));
+        Assert.Equal(hit, world.EquipmentDrops.Count > 0);
+        for (var offset = 0; offset < silentFrom; offset++, world.Tick(PlayerInput.None))
+        {
+            Assert.True(Water(world, Aside(world, 1f)).Volume > 0f, $"tick {offset}");
+        }
+
+        Assert.Equal(new LoopCue(WaterFile, 0f, 0f), Water(world, Aside(world, 1f)));
         Assert.True(Water(world.Restarted(), Aside(world, 1f)).Volume > 0f);
     }
 
