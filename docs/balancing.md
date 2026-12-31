@@ -128,6 +128,32 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Zwischenschritt – 31.12.2026 (#1814, Silber aus allen Behältern, vorläufig)
+
+**Anlass:** Issue #1814 aus dem Spieltest: Alle Behälter sollen eine Chance auf Silber haben.
+
+| Wert | vorher | neu | Bedeutung |
+|---|---|---|---|
+| `props.silverChances.barrel`, `.pumpkin`, `.largeCrate`, `.mediumCrate`, `.smallCrate`, `.bucket`, `.urn` | `props.silverChance` 0,1 (ein Wert für alle) | 0,25 | Behälter: Anteil mit Silber darin, je Art |
+| `props.silverChances.table`, `.chair` | 0,1 | 0,1 | Möbel: wie bisher |
+| `props.silverMin`, `.silverMax` | 1, 3 | 1, 3 | unverändert |
+
+Jeder Prop verbraucht weiter dieselben zwei Zufallszüge: Bei gleichem Seed hat alles, was vorher Silber enthielt, auch jetzt dieselbe Menge; neue Funde kommen nur dazu. Eine eigene Balancing-Datei mit dem alten Schlüssel `props.silverChance` meldet „Unknown name“ und nimmt die Standardwerte.
+
+**Gemessen** über 1000 Seeds (`tools/SilverAndAsh.BalanceReport`, `tools/prop-count.cs`), Silber je Ebene:
+
+| Je Ebene | vorher | nachher |
+|---|---|---|
+| Silber in Props, alle zerschlagen (min bis max) | 20,7 (17 bis 25) | 47,7 (38 bis 59) |
+| Silber von Gegnern (erwartet, unverändert) | 89,9 | 89,9 |
+| Zusammen, alles zerschlagen und eingesammelt | 110,6 | 137,6 (+24 %) |
+| Brunnen: erwartete Ausgabe / höchstens | 42,2 / 75 | 42,2 / 75 |
+| Übrig nach drei Würfen (75) | 35,6 | 62,6 |
+
+Nach Art (nachher, je Ebene): 28 Fässer geben 14,0, je 14 Kisten der drei Größen 21,2, 17 Urnen 8,7, 2 Eimer 1,0, 0,3 Kürbisse 0,1, je 7 Tische und Stühle 2,7.
+
+**Im Verhältnis zu den Preisen:** Ausgeben kann man Silber bisher nur am Brunnen (25 je Wurf, höchstens drei Würfe, höchstens ein Brunnen je Ebene); einen Händler gibt es nicht. Schon die Gegner allein geben im Mittel mehr als drei Würfe (89,9 gegen 75), mit den Behältern bleiben nach drei Würfen im Mittel rund 63 Silber übrig, das sind zweieinhalb weitere Würfe. Gorms Silber (im Mittel 125, `tools/SilverAndAsh.LootReport`) kommt erst am Ende der Ebene dazu. Silber ist damit nicht knapp; **vor einem Händler oder weiteren Ausgaben** sind Preise und Silberquellen zusammen neu zu rechnen.
+
 ### Zwischenschritt – 31.12.2026 (#438, Silber in den Brunnen, vom Menschen entschieden)
 
 **Anlass:** Die Regel des Brunnens ist entschieden. Bis dahin kostete ein Wurf nichts und gab nichts.
@@ -870,7 +896,7 @@ Keine Differenz liegt über zwei Standardfehlern. Die Zahlen aus Runde 5 (Seeds 
 | Wert | neu | Bedeutung |
 |---|---|---|
 | `props.hitsToBreak.*` | 1, Tisch 3 | Treffer bis zum Bruch je Art (ein Hieb, Schuss oder Messer ist ein Treffer) |
-| `props.silverChance` | 0,1 | Anteil der zerbrochenen Props mit Silber darin (selten) |
+| `props.silverChance` | 0,1 | Anteil der zerbrochenen Props mit Silber darin (selten); seit #1814 je Art unter `props.silverChances`, siehe oben |
 | `props.silverMin`, `.silverMax` | 1, 3 | so viel Silber liegt dann darin (wie ein Ghul) |
 | `props.fallDelay`, `.fallTime` | 0,07 s, 0,52 s | wann die obere Kiste fällt und wie lange sie in der Luft ist (die abgenommene Bewegung) |
 | `props.fallDistance` | 0,8 m | so weit fliegt sie zur Seite des Hiebs, wenn dort Platz ist |

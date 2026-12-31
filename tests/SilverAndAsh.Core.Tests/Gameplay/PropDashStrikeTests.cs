@@ -611,7 +611,7 @@ public class PropDashStrikeTests
     [Fact]
     public void The_break_is_told_after_the_dash_and_gives_the_silver()
     {
-        var sure = Balance.Default with { Props = Balance.Default.Props with { SilverChance = 1f } };
+        var sure = Balance.Default with { Props = Balance.Default.Props with { SilverChances = TestKit.SilverChanceOfEveryKind(1f) } };
         var world = WorldWith(sure, Ahead(PropLibrary.Barrel, BodySizes.Player.Radius + 0.01f));
 
         var events = Dash(world).Events;
@@ -619,6 +619,29 @@ public class PropDashStrikeTests
         var dashed = events.FindIndex(told => told is PlayerDashed);
         Assert.InRange(events.FindIndex(told => told is PropBroken), dashed + 1, dashed + 3);
         Assert.Single(events.OfType<SilverDropped>());
+    }
+
+    [Theory]
+    [InlineData("barrel")]
+    [InlineData("urn")]
+    [InlineData("chair")]
+    public void A_dash_gets_the_same_silver_out_of_a_prop_as_a_blow(string name)
+    {
+        // Amounts far apart, so a shifted draw shows (issue #1814).
+        var luck = Balance.Default with
+        {
+            Props = Balance.Default.Props with { SilverChances = TestKit.SilverChanceOfEveryKind(1f), SilverMin = 1, SilverMax = 1000 },
+        };
+        var prop = Ahead(Kind(name), 1f);
+        var (byDash, byBlow) = (WorldWith(luck, prop), WorldWith(luck, prop));
+        byBlow.Player.PlaceAt(Start);
+        PhotoStudio.Face(byBlow.Player, new Vector3(prop.Centre.X, prop.Top / 2f, prop.Centre.Y));
+
+        var dashed = Assert.Single(Dash(byDash).Events.OfType<SilverDropped>());
+        var blow = TestKit.Run(byBlow, PlayerInput.None with { Melee = true }, 1);
+        blow.AddRange(TestKit.Run(byBlow, PlayerInput.None, Second));
+
+        Assert.Equal(Assert.Single(blow.OfType<SilverDropped>()).Amount, dashed.Amount);
     }
 
     [Theory]
