@@ -88,10 +88,10 @@ string KillTime(string enemy, WeaponKind melee, WeaponKind ranged, ComboBalance 
     var player = world.Player;
     Tool.EquipMelee(player, melee, null);
     Tool.Equip(player, 0, ranged);
-    var target = world.Targets.OfType<IEnemy>().Single();
+    var target = world.Targets.Single();
 
     var hits = 0;
-    for (var tick = 0; tick < 120 * SimulationClock.TicksPerSecond; tick++)
+    for (var tick = 0; tick < 300 * SimulationClock.TicksPerSecond; tick++)
     {
         PhotoStudio.Face(player, target.Body.Position + new Vector3(0f, target.Body.Height * (enemy == "bat" ? 0.5f : 0.35f), 0f));
         var next = player.Combo.NextHand;
@@ -105,7 +105,7 @@ string KillTime(string enemy, WeaponKind melee, WeaponKind ranged, ComboBalance 
             Reload = player.Ranged.Magazine.Rounds == 0,
         });
         hits += world.Events.OfType<TargetHitBy>().Count(hit => hit.TargetId == target.Id);
-        if (target.IsDead)
+        if (world.Events.Any(gameEvent => gameEvent is GhoulDied or BatDied or CryptWardenDied or CrossbowSkeletonDied or GormDied))
         {
             return $"{(tick + 1) / (double)SimulationClock.TicksPerSecond:0.00} ({hits})";
         }
@@ -126,7 +126,7 @@ static Balance Harmless(Balance balance, bool strong)
             Ghoul = ghoul with { MinDistance = 0, Chance = strong ? 1f : 0f, ChancePerStep = 0f, MaxChance = strong ? 1f : 0f, KnockbackFactor = 0f },
         },
         Bat = balance.Bat with { SightRange = 0.01f, FlySpeed = 0.001f, CircleSpeed = 0.001f, ClimbSpeed = 0.001f, KnockbackFactor = 0f },
-        CrossbowSkeleton = balance.CrossbowSkeleton with { BoltDamage = 0, Speed = 0.001f, KnockbackFactor = 0f },
+        CrossbowSkeleton = balance.CrossbowSkeleton with { BoltDamage = 0, SightRange = 0.01f, WalkSpeed = 0.001f, EvadeSpeed = 0.001f, KnockbackFactor = 0f },
         CryptWarden = balance.CryptWarden with
         {
             Speed = 0.001f, AttackReach = 0.01f, HitReach = 0.01f, RingTriggerRange = 0.01f, SummonMax = 0, KnockbackFactor = 0f,
@@ -135,12 +135,14 @@ static Balance Harmless(Balance balance, bool strong)
     };
 }
 
-// The highest single hit: head, a charged blow, the far end of the whip, Hunter's Eye and `boons` chosen boons split
-// between Damage and Crit Damage in the best way - with and without the third tier of the combo in variant B.
+// The highest single hit: head, a charged blow, the far end of the whip, a marked target, Hunter's Eye and `boons` chosen
+// boons split between Damage and Crit Damage in the best way - with and without the third tier of the combo in variant B.
 void MostOfOneHit()
 {
     var rules = DamageRules.Standard(standard);
     var eye = standard.Items.HuntersEyeCritDamage;
+    var marked = new StatusEffects();
+    marked.Apply(StatusKind.Marked, 1, 0);
     (Weapon Weapon, int Damage, float Charge, float Distance)[] weapons =
     [
         (Weapon.Blade, standard.Blade.Damage, 1f, 1f),
@@ -155,7 +157,7 @@ void MostOfOneHit()
     ];
 
     Console.WriteLine();
-    Console.WriteLine($"Most one hit can do (head, charged, whip at its end, Hunter's Eye, {boons} boons split in the best way):");
+    Console.WriteLine($"Most one hit can do (head, charged, whip at its end, marked target, Hunter's Eye, {boons} boons split in the best way):");
     Console.WriteLine("| Weapon | without combo | with combo tier 3 | boons Damage / Crit | Blunderbuss: all pellets |");
     Console.WriteLine("|---|---|---|---|---|");
     foreach (var (weapon, damage, charge, distance) in weapons)
@@ -163,7 +165,7 @@ void MostOfOneHit()
         (int Without, int With, int Damage) best = (0, 0, 0);
         for (var damageBoons = 0; damageBoons <= boons; damageBoons++)
         {
-            var hit = new Hit(weapon, HitZone.Head, damage, charge, damageBoons, null,
+            var hit = new Hit(weapon, HitZone.Head, damage, charge, damageBoons, marked,
                 standard.Player.CritDamage + eye + (standard.Boons.CritDamage * (boons - damageBoons)), 1f, distance);
             var with = rules.Calculate(hit with { ComboDamage = standard.Combo.ThirdTierDamage }).Amount;
             if (with > best.With)
