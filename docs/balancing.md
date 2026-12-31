@@ -2252,26 +2252,26 @@ Fest zur Bewegung gehören Ansage (42 Ticks) und Flug bis zum Treffer (24 Ticks)
 
 Wer während der Ansage so weiterläuft, wird fast immer angesprungen. Was noch abbricht: Der Spieler läuft in ihn hinein, oder in einem engen Raum fehlt nach einem Richtungswechsel selbst für den kürzesten Flug der Platz. Dafür sagt der Ghul seltener an, denn er prüft vorher strenger.
 
-**Bot, alle Räume nur mit starken Ghulen** (`fight --room all --depth 1 --seeds 1..20`, je 100 Kämpfe; „ohne“ = `ghoulLeap.chance` 0):
+**Bot, alle Räume nur mit starken Ghulen** (`fight --room all --depth 1 --seeds 1..20`, je 100 Kämpfe; „ohne“ = `ghoulLeap.chance` 0; „vorher“ = Commit 4669f4ba8). Die letzten beiden Spalten: angesagt / abgesprungen / getroffen.
 
-| Weg | Reaktion | geschafft ohne → mit | Kampfdauer s ohne → mit | Schaden ohne → mit | Sprünge angesagt / getroffen |
+| Weg | Reaktion | geschafft ohne → mit | Kampfdauer s ohne → mit | Schaden ohne → mit | Sprünge vorher | Sprünge jetzt |
+|---|---|---|---|---|---|---|
+| Nahkampf | 0 | 99 → 99 % | 46,1 → 46,2 | 6,3 → 6,3 | 39 / 17 / 0 | 2 / 2 / 0 |
+| Nahkampf | 0,25 s | 92 → 92 % | 40,3 → 40,3 | 29,9 → 29,9 | 25 / 9 / 0 | 0 / 0 / 0 |
+| Fernkampf | 0 | 96 → 97 % | 77,1 → 76,9 | 17,4 → 16,4 | 166 / 11 / 0 | 27 / 21 / 0 |
+| Fernkampf | 0,25 s | 89 → 90 % | 80,0 → 79,6 | 28,2 → 26,6 | 168 / 10 / 0 | 32 / 25 / 0 |
+| beide | 0 | 97 → 97 % | 36,3 → 36,3 | 6,7 → 6,7 | 36 / 15 / 0 | 2 / 1 / 0 |
+| beide | 0,25 s | 94 → 94 % | 33,7 → 33,7 | 32,8 → 31,7 | 37 / 12 / 0 | 3 / 3 / 0 |
+
+**Bot, ganze erste Ebene** (`fight --seeds 1..10`, fünf Waffen, je 50 Kämpfe):
+
+| Reaktion | gewonnen ohne → mit | Kampfdauer s ohne → mit | Schaden ohne → mit | Sprünge vorher | Sprünge jetzt |
 |---|---|---|---|---|---|
-| Nahkampf | 0 | 97 → 96 % | 29,5 → 29,6 | 7,7 → 9,5 | 32 / 0 |
-| Nahkampf | 0,25 s | 93 → 94 % | 26,3 → 26,4 | 28,2 → 27,8 | 29 / 0 |
-| Fernkampf | 0 | 95 → 97 % | 50,8 → 50,4 | 14,3 → 13,0 | 190 / 0 |
-| Fernkampf | 0,25 s | 91 → 94 % | 50,6 → 50,7 | 27,1 → 24,7 | 163 / 0 |
-| beide | 0 | 100 → 100 % | 24,3 → 24,3 | 4,5 → 4,1 | 40 / 0 |
-| beide | 0,25 s | 95 → 95 % | 23,0 → 22,9 | 31,3 → 29,7 | 39 / 0 |
+| 0 | 49 → 49 | 321,4 → 322,7 | 12,9 → 14,4 | 26 / 6 / 0 | 14 / 11 / 0 |
+| 0,25 s | 44 → 44 | 288,2 → 287,0 | 42,3 → 44,6 | 23 / 2 / 0 | 6 / 5 / 0 |
 
-**Bot, ganze erste Ebene** (`fight --seeds 1..10`, fünf Waffen, je 50 Kämpfe; gegen `main` vor dem Sprung):
+In den Räumen mit starken Ghulen führten vorher 74 von 471 Ansagen zum Sprung (16 %), jetzt 52 von 66 (79 %). Auf der ganzen Ebene ist der Sprung selten: vorher 8 Absprünge bei 49 Ansagen in 100 Kämpfen, jetzt 16 bei 20, also etwa einer in jeder sechsten Ebene.
 
-| Reaktion | gewonnen vorher → mit | Kampfdauer s | Schaden | Sprünge angesagt / getroffen |
-|---|---|---|---|---|
-| 0 | 50 → 50 | 209,6 → 208,1 | 15,5 → 13,6 | 56 / 0 |
-| 0,25 s | 45 → 44 | 188,6 → 187,1 | 53,5 → 49,3 | 58 / 0 |
-
-Das sind rund ein Sprung je Ebene.
-
-Der Bot weicht jedem Sprung aus, auch mit 0,25 s Reaktion; Kampfdauer und Schaden ändern sich wenig (höchstens 1,5 s und 4,2 Schaden). Kein Treffer davon kommt vom Sprung selbst; die Unterschiede entstehen, weil der Kampf anders verläuft. Das heißt nur: Wer auf die Ansage zur Seite läuft, verliert nichts. Wie oft ein Mensch getroffen wird, zeigt erst der Spieltest. Der Sprung trifft vor allem den, der Abstand hält: Im Fernkampf kommt er vier- bis sechsmal so oft vor wie im Nahkampf.
+Der Bot weicht jedem Sprung aus, auch mit 0,25 s Reaktion; Kampfdauer und Schaden ändern sich wenig (auf der ganzen Ebene höchstens 1,3 s und 2,3 Schaden). Kein Treffer davon kommt vom Sprung selbst; die Unterschiede entstehen, weil der Kampf anders verläuft. Das heißt nur: Wer auf die Ansage zur Seite läuft, verliert nichts. Wie oft ein Mensch getroffen wird, zeigt erst der Spieltest. Der Sprung gilt vor allem dem, der Abstand hält: 46 der 52 Absprünge kamen im Fernkampf. Im Nahkampf ist er fast verschwunden (vorher 26 Absprünge, jetzt 2), denn einem Spieler, der auf ihn zuläuft, sagt der Ghul ihn kaum noch an.
 
 Stellschrauben: zu selten oder zu oft `chance` und `cooldown`, zu leicht auszuweichen `hitRadius`, zu harmlos `damage`.
