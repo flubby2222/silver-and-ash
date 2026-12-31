@@ -21,7 +21,7 @@ Aufruf (aus dem Repository-Wurzelverzeichnis, ohne Argumente), danach die Pruefs
     python tools/models/checksums.py
 Umgebungsvariable CRYPT_WARDEN_OUT leitet die Ausgabe in einen anderen Ordner (fuer den Vergleich zweier Laeufe).
 
-Archiviert (Issue #1376): Im Spiel steht warden_r6.glb.
+Archiviert (Issue #1376): Im Spiel steht warden_r7.glb.
 Ausgabe: design/archiv/modelle/crypt_warden_rest.glb|png (Ruhe: Stab aufgestuetzt, Auge matt) und crypt_warden_announce.glb|png
 (Ankuendigung: Oberkoerper verwunden, Stab zum Schlag erhoben, Auge blutrot). Beide .glb haben dieselben neun starren
 Teile: "leg_l", "leg_r", "torso", "head", "eyes", "arm_l", "arm_r", "gear", "pole".

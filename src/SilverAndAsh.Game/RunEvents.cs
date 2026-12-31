@@ -71,7 +71,7 @@ internal sealed class RunEvents
         {
             session.Skeletons.OnEvent(gameEvent, session.ProjectileView);
             session.ThrownKnifeView.OnEvent(gameEvent);
-            if (gameEvent is not AttackDeflected)   // its sparks may wait for the weapon to arrive (issue #1618): see ReadHits
+            if (!BulletStrikes.IsSparks(gameEvent))   // sparks off a body may wait for the weapon to arrive (issue #1618): see ReadHits
             {
                 MarkHit(gameEvent);
             }
@@ -189,7 +189,7 @@ internal sealed class RunEvents
             ShowRecoil(gameEvent);
             session.ScreenEffects.OnEvent(gameEvent);
             session.Notices.OnEvent(gameEvent);
-            if (gameEvent is AttackDeflected)
+            if (BulletStrikes.IsSparks(gameEvent))
             {
                 MarkHit(gameEvent);
             }

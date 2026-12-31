@@ -203,6 +203,7 @@ public sealed partial class GameWorld
         var kills = new AttackKills();
         var eventsBefore = _events.Count;
         var taken = enemy.TakeDamage(damage, _events);
+        (enemy as CryptWarden)?.Wound.Jolted();
         Settle(enemy, hand: null, by, kills, wasAlive: true, counted: _events.Count > eventsBefore, taken);
         ReportKillBonus(kills, by);
     }

@@ -336,6 +336,10 @@ public class CryptWardenTests
         world.Player.TeleportTo(warden.Position + (direction * distance));
         FacePlayerTowards(world.Player, -direction);
 
+        // At his belt, not level: from behind a level look goes into the wound on his back, which is worth more (issue #1802).
+        world.Player.Look(PlayerInput.None with { Look = new Vector2(0f, Rad(30f) / ControlSettings.MouseSensitivity) });
+        Assert.True(world.Player.View.PitchRadians < Rad(-20f), "The player looks down at him.");
+
         world.Tick(Melee);
         world.Tick(PlayerInput.None);
         return Values.MaxHealth - warden.Health;
