@@ -88,7 +88,7 @@ public class SoundPackTests
 
         // Issue #815: the coin thrown into Sirius' Relief, and the luck when the well gives.
         { new WellOfSiriusUsed(0), SoundKind.WellThrow, ["brunnen-wurf.wav"] },
-        { new WellOfSiriusGave(0), SoundKind.WellLuck, ["brunnen-glueck.wav"] },
+        { new WellOfSiriusGave(0, 0, Equipment.Of(WeaponKind.Rifle)), SoundKind.WellLuck, ["brunnen-glueck.wav"] },
     };
 
     private static readonly Column Pillar = Column.AtCell(3, 6);

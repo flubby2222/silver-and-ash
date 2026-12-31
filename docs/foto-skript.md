@@ -152,7 +152,9 @@ dotnet run --project src/SilverAndAsh.Game -- --bench ghoul-4m --hidden
 | `teleporter-locked-3m`, `teleporter-unlocked-3m`, `teleporter-locked-10m`, `teleporter-unlocked-10m` | ein Teleporter gesperrt bzw. freigeschaltet in einer leeren Halle aus 3 m bzw. 10 m, von der Schauseite, Blick auf die Spiegel (Issues #480, #1575) |
 | `teleporter-in-use` | man steht auf dem freigeschalteten Teleporter und schaut in den hohen Spiegel: Flammen hoch, Gang im Glas (Issue #1575) |
 | `teleporter-hint` | Ebene 0, alle Teleporter freigeschaltet, man steht auf dem im Startraum: „[T] Travel“ unter dem Fadenkreuz |
-| `well-hint` | der Brunnen „Sirius' Relief“ aus 2 m in einer leeren Halle, in Reichweite: „[F] Use Sirius' Relief“ unter dem Fadenkreuz (Issue #716) |
+| `well-hint` | der Brunnen „Sirius' Relief“ aus 2 m in einer leeren Halle, in Reichweite, mit Silber: „[F] Use Sirius' Relief“ mit Preis unter dem Fadenkreuz (Issues #716, #438) |
+| `well-poor` | dasselbe ohne Silber: „Not enough silver“ (Issue #438) |
+| `well-gift` | direkt nach einem Treffer: das Stück schwebt über dem trockenen Becken, mit F zu nehmen (Issue #438) |
 | `well-ready`, `well-ready-10m` | der Brunnen bereit aus 4 und 10 m: Wasser in Becken und Schale, Strahlen aus den Speiern (die 2 m zeigt `well-hint`) |
 | `well-spent-2m`, `well-spent`, `well-spent-10m` | der Brunnen verbraucht und trocken aus 2, 4 und 10 m (Issue #1423) |
 | `menu-levelup` | das Levelaufstieg-Fenster (Issue #1326): drei Karten links, Werte-Tafel rechts, die mittlere Karte gezeigt mit ihrer Änderung (Level 0 → 1) |

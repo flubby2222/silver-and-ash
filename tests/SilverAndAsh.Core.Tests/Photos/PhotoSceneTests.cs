@@ -145,7 +145,7 @@ public class PhotoSceneTests
             "cracked-wall-b-4m", "cracked-wall-c-4m", "cracked-wall-sideways-4m", "cracked-wall-secret-4m", "cracked-wall-break",
             "cracked-wall-break-dust", "cracked-wall-break-after",
             "showroom-a-corridor", "showroom-a-room", "showroom-b-corridor", "showroom-b-room", "showroom-c-corridor",
-            "showroom-c-room", "stairs-4m", "stairs-10m", "well-ready", "well-spent", "well-hint", "well-spent-2m", "well-ready-10m", "well-spent-10m",
+            "showroom-c-room", "stairs-4m", "stairs-10m", "well-ready", "well-spent", "well-hint", "well-poor", "well-gift", "well-spent-2m", "well-ready-10m", "well-spent-10m",
             "teleporter-locked-3m", "teleporter-unlocked-3m", "teleporter-locked-10m", "teleporter-unlocked-10m",
             "stairs-hole", "stairs-in-hole", // issue #1813
             "teleporter-in-use", "teleporter-hint", "menu-travel", "menu-travel-sealed", "menu-travel-seed14", "menu-travel-seed23", "room-antechamber",
@@ -1532,7 +1532,34 @@ public class PhotoSceneTests
 
         var world = setup.World;
         var target = Assert.IsType<WellOfSirius>(world.InteractionTarget(world.Player));
-        Assert.Equal(new InteractionOffer("Use Sirius' Relief", true), target.OfferFor(world.Player));
+        // Issue #438: the hint names the price of a throw, and the scene has the silver for it.
+        Assert.Equal(new InteractionOffer($"Use Sirius' Relief ({Balance.Default.Well.Price} silver)", true), target.OfferFor(world.Player));
+    }
+
+    // Issue #438: the two pictures of the new rule show what they say.
+    [Fact]
+    public void The_well_poor_scene_looks_at_the_well_without_the_silver()
+    {
+        var setup = Built("well-poor");
+
+        setup.Run();
+
+        var world = setup.World;
+        var target = Assert.IsType<WellOfSirius>(world.InteractionTarget(world.Player));
+        Assert.Equal(new InteractionOffer("Not enough silver", false), target.OfferFor(world.Player));
+    }
+
+    [Fact]
+    public void The_well_gift_scene_looks_at_the_piece_over_the_dry_well()
+    {
+        var setup = Built("well-gift");
+
+        setup.Run();
+
+        var world = setup.World;
+        Assert.True(world.Well!.IsSpent);
+        var drop = Assert.Single(world.EquipmentDrops);
+        Assert.Same(drop, world.InteractionTarget(world.Player));
     }
 
     [Fact]

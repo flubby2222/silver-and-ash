@@ -257,9 +257,10 @@ public class BalanceFileTests
     [Fact]
     public void The_well_may_never_be_lucky_and_its_water_may_be_silent()
     {
-        var result = BalanceFile.Parse("""{ "well": { "luckChance": 0, "waterVolume": 0, "waterRange": 5 } }""");
+        // Issue #438: well.luckChance is now well.hitChance.
+        var result = BalanceFile.Parse("""{ "well": { "hitChance": 0, "waterVolume": 0, "waterRange": 5 } }""");
 
-        Assert.Equal(0f, result.Balance.Well.LuckChance);
+        Assert.Equal(0f, result.Balance.Well.HitChance);
         Assert.Equal(0f, result.Balance.Well.WaterVolume);
         Assert.Equal(5f, result.Balance.Well.WaterRange);
         Assert.Empty(result.Warnings);
@@ -433,7 +434,7 @@ public class BalanceFileTests
     [InlineData("""{ "difficulty": { "batShareNear": 1.1 } }""", "difficulty.batShareNear")]
     [InlineData("""{ "difficulty": { "batShareFar": 3 } }""", "difficulty.batShareFar")]
     [InlineData("""{ "hearing": { "maxPan": 1.2 } }""", "hearing.maxPan")]
-    [InlineData("""{ "well": { "luckChance": 1.5 } }""", "well.luckChance")]
+    [InlineData("""{ "well": { "hitChance": 1.5 } }""", "well.hitChance")] // issue #438: was well.luckChance
     [InlineData("""{ "well": { "waterVolume": 1.2 } }""", "well.waterVolume")]
     [InlineData("""{ "difficulty": { "doorConeAngle": 91 } }""", "difficulty.doorConeAngle")]
     [InlineData("""{ "grates": { "blockHeight": 3.5 } }""", "grates.blockHeight")]

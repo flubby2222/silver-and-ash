@@ -330,6 +330,12 @@ public sealed partial class GameWorld
             _weaponDropped = true;
         }
 
+        return LayEquipment(piece, place);
+    }
+
+    // The piece itself comes to lie at the place and is announced.
+    private EquipmentDrop LayEquipment(Equipment piece, Vector3 place)
+    {
         EquipmentDrop drop = piece.Weapon is { } weapon
             ? new WeaponDrop(_nextEquipmentDropId++, weapon, place)
             : new ItemDrop(_nextEquipmentDropId++, piece.Item!.Value, place);

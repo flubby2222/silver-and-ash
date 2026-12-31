@@ -39,8 +39,11 @@ public class WellSoundTests
     public void The_throw_and_the_luck_each_ask_for_their_own_sound()
     {
         Assert.Equal(SoundKind.WellThrow, SoundBoard.KindFor(new WellOfSiriusUsed(0)));
-        Assert.Equal(SoundKind.WellLuck, SoundBoard.KindFor(new WellOfSiriusGave(0)));
+        Assert.Equal(SoundKind.WellLuck, SoundBoard.KindFor(Gave(0)));
     }
+
+    // Issue #438: the event of a lucky throw names the piece; the sounds do not depend on it.
+    private static WellOfSiriusGave Gave(int player) => new(player, DropId: 0, Equipment.Of(WeaponKind.Rifle));
 
     [Fact]
     public void Pack_1_has_a_file_for_each_and_the_old_pack_none()
@@ -67,7 +70,8 @@ public class WellSoundTests
     [InlineData(WellOfSiriusTests.UnluckySeed, new[] { ThrowFile })]
     public void A_throw_plays_the_coin_and_only_a_lucky_one_the_luck(int seed, string[] expected)
     {
-        var world = WellOfSiriusTests.Corridor(seed: seed);
+        // Issue #438: a well takes several throws; with one only the second F meets a spent well, after a hit as after a miss.
+        var world = WellOfSiriusTests.Corridor(WellOfSiriusTests.OneThrow, seed);
         var cues = new SoundCues(world.Seed);
         var heard = new List<(int Tick, SoundCue Cue)>();
         var tick = 0;
@@ -109,7 +113,7 @@ public class WellSoundTests
     public void A_throw_far_away_is_heard_quieter_and_from_its_side_and_not_at_all_out_of_range()
     {
         var place = new Vector3(10f, 0f, 20f);
-        GameEvent[] events = [new WellOfSiriusUsed(3) { Place = place }, new WellOfSiriusGave(3) { Place = place }];
+        GameEvent[] events = [new WellOfSiriusUsed(3) { Place = place }, Gave(3) with { Place = place }];
         var hearing = Balance.Default.Hearing;
         var ears = place + new Vector3((hearing.NearDistance + hearing.Range) / 2f, 0f, 0f);
 
@@ -200,7 +204,7 @@ public class WellSoundTests
     [Fact]
     public void A_spent_well_is_dry_and_silent_and_a_restarted_one_runs_again()
     {
-        var world = WellOfSiriusTests.Corridor();
+        var world = WellOfSiriusTests.Corridor(WellOfSiriusTests.OneThrow);
         WellOfSiriusTests.StandBeforeWell(world);
         Assert.True(Water(world, SoundListener.Of(world.Player)).Volume > 0f);
 

@@ -13,14 +13,30 @@ public class WellOfSiriusTests
     private static readonly PlayerInput Forward = PlayerInput.None with { Move = new Vector2(0f, 1f) };
     internal static readonly PlayerInput PressF = PlayerInput.None with { Interact = true };
 
-    // With the standard values the throw of these two worlds goes this way (issue #815). A balancing round that changes
-    // well.luckChance may need other seeds; the two tests that use them then say so.
+    // With the standard values the first throw of these two worlds goes this way (issue #815). A balancing round that changes
+    // well.hitChance may need other seeds; the tests that use them then say so.
     internal const int LuckySeed = 1;
     internal const int UnluckySeed = 2;
 
-    // A corridor along +Z, one cell wide: the player in row 0, the well in row 3.
-    internal static GameWorld Corridor(Balance? balance = null, int seed = 1) =>
-        new(LevelParser.Parse("#P#\n#.#\n#.#\n#.#\n#.#\n#.#"), seed, balance ?? Balance.Default, well: new WellPlan(1, 3, 0));
+    // A corridor along +Z, one cell wide: the player in row 0, the well in row 3 - with silver for every throw it takes.
+    internal static GameWorld Corridor(Balance? balance = null, int seed = 1)
+    {
+        var world = new GameWorld(
+            LevelParser.Parse("#P#\n#.#\n#.#\n#.#\n#.#\n#.#"), seed, balance ?? Balance.Default, well: new WellPlan(1, 3, 0));
+        GiveSilverForEveryThrow(world, world.Player);
+        return world;
+    }
+
+    internal static void GiveSilverForEveryThrow(GameWorld world, Player player) =>
+        player.AddSilver(world.Balance.Well.MaxThrows * world.Balance.Well.Price);
+
+    // The standard values with a well that takes a single throw: spent after it, hit or not.
+    internal static Balance OneThrow => Balance.Default with { Well = Balance.Default.Well with { MaxThrows = 1 } };
+
+    // The standard values with a well whose every throw gives a piece, or none does.
+    internal static Balance Always => Balance.Default with { Well = Balance.Default.Well with { HitChance = 1f } };
+
+    internal static Balance Never => Balance.Default with { Well = Balance.Default.Well with { HitChance = 0f } };
 
     /// <summary>Walks into the well until it stops the player, then looks down at it a little.</summary>
     internal static void StandBeforeWell(GameWorld world)
@@ -85,19 +101,20 @@ public class WellOfSiriusTests
         // Turn to the well: yaw 0 looks along +Z, a mouse move to the right makes the yaw smaller.
         var turn = MathF.IEEERemainder(side + MathF.PI - world.Player.View.YawRadians, MathF.Tau);
         world.Player.Look(PlayerInput.None with { Look = new Vector2(-turn / ControlSettings.MouseSensitivity, 0f) });
+        GiveSilverForEveryThrow(world, world.Player);
 
         StandBeforeWell(world);
 
         Assert.Equal(well.Radius + BodySizes.Player.Radius, FlatDistance(well.Position, world.Player.Position), 0.02f);
         Assert.Same(well, world.InteractionTarget(world.Player));
-        Run(world, PressF, 1);
-        Assert.True(well.IsSpent);
+        // Issue #438: a well is no longer spent after one throw, so "it was used" is told by the event.
+        Assert.Single(Run(world, PressF, 1), e => e is WellOfSiriusUsed);
     }
 
     [Fact]
     public void A_spent_well_still_stops_the_player()
     {
-        var world = Corridor();
+        var world = Corridor(OneThrow);
         StandBeforeWell(world);
         Run(world, PressF, 1);
         Assert.True(world.Well!.IsSpent);
@@ -116,31 +133,31 @@ public class WellOfSiriusTests
         var target = world.InteractionTarget(world.Player);
 
         Assert.Same(world.Well, target);
-        Assert.Equal(new InteractionOffer("Use Sirius' Relief", true), target!.OfferFor(world.Player));
+        // Issue #438: the hint names the price of a throw.
+        Assert.Equal(new InteractionOffer($"Use Sirius' Relief ({Balance.Default.Well.Price} silver)", true), target!.OfferFor(world.Player));
     }
 
+    // Issue #438: a throw is paid and no longer spends the well (price and silver: WellOfSiriusGiftTests).
     [Fact]
-    public void F_spends_the_well_once_and_tells_it()
+    public void A_throw_is_told_from_the_well_with_the_throws_left()
     {
-        var world = Corridor();
+        var world = Corridor(Never);
         StandBeforeWell(world);
-        var silver = world.Player.Silver;
 
         var events = Run(world, PressF, 1);
 
-        Assert.True(world.Well!.IsSpent);
-        Assert.Contains(new WellOfSiriusUsed(world.Player.Id), events);
-        Assert.Equal(world.Well.Position, events.OfType<WellOfSiriusUsed>().Single().Place); // heard from the well (#491)
-
-        // Provisional (issue #438): nothing paid, nothing given - the rules are not decided yet.
-        Assert.Equal(silver, world.Player.Silver);
+        var used = events.OfType<WellOfSiriusUsed>().Single();
+        Assert.Equal(new WellOfSiriusUsed(world.Player.Id, Hit: false, ThrowsLeft: Balance.Default.Well.MaxThrows - 1), used);
+        Assert.Equal(world.Well!.Position, used.Place); // heard from the well (#491)
+        Assert.False(world.Well.IsSpent);
         Assert.Empty(world.EquipmentDrops);
         Assert.Empty(world.Loot);
         Assert.Empty(world.Pickups);
     }
 
+    // Issue #438: a hit lays the piece out between the two events of the throw, so "gave" no longer follows "used" at once.
     [Fact]
-    public void A_lucky_throw_tells_it_right_after_the_throw_from_the_well()
+    public void A_lucky_throw_tells_it_after_the_throw_from_the_well()
     {
         var world = Corridor(seed: LuckySeed);
         StandBeforeWell(world);
@@ -149,8 +166,11 @@ public class WellOfSiriusTests
 
         var used = events.FindIndex(e => e is WellOfSiriusUsed);
         var gave = events.FindIndex(e => e is WellOfSiriusGave);
-        Assert.True(used >= 0 && gave == used + 1, $"used at {used}, gave at {gave}");
-        Assert.Equal(new WellOfSiriusGave(world.Player.Id), events[gave]);
+        Assert.True(used >= 0 && gave > used, $"used at {used}, gave at {gave}");
+        var drop = Assert.Single(world.EquipmentDrops);
+        Assert.Equal(new WellOfSiriusUsed(world.Player.Id, Hit: true, ThrowsLeft: 0), events[used]);
+        Assert.Equal(new WellOfSiriusGave(world.Player.Id, drop.Id, drop.Piece), events[gave]);
+        Assert.Equal(drop.Piece.Tier, ((WellOfSiriusGave)events[gave]).Tier);
         Assert.Equal(world.Well!.Position, events[gave].Place);
         Assert.Single(events, e => e is WellOfSiriusGave);
     }
@@ -163,7 +183,7 @@ public class WellOfSiriusTests
 
         var events = Run(world, PressF, 1);
 
-        Assert.True(world.Well!.IsSpent);
+        Assert.False(world.Well!.IsSpent); // issue #438: a miss leaves the rest of the throws
         Assert.Single(events, e => e is WellOfSiriusUsed);
         Assert.DoesNotContain(events, e => e is WellOfSiriusGave);
     }
@@ -191,7 +211,8 @@ public class WellOfSiriusTests
     [InlineData(1f, true)]
     public void The_luck_comes_from_the_balancing_values(float chance, bool lucky)
     {
-        var balance = Balance.Default with { Well = Balance.Default.Well with { LuckChance = chance } };
+        // Issue #438: well.luckChance is now well.hitChance.
+        var balance = Balance.Default with { Well = Balance.Default.Well with { HitChance = chance } };
         foreach (var seed in Enumerable.Range(1, 20))
         {
             var world = Corridor(balance, seed);
@@ -205,13 +226,12 @@ public class WellOfSiriusTests
     public void Without_a_throw_there_is_no_luck_either()
     {
         // Looking away or at a spent well: no throw, so no luck - even at a chance of 1.
-        var always = Balance.Default with { Well = Balance.Default.Well with { LuckChance = 1f } };
-        var world = Corridor(always);
+        var world = Corridor(Always);
         Run(world, Forward, 3 * Second);
         world.Player.Look(PlayerInput.None with { Look = new Vector2(MathF.PI / ControlSettings.MouseSensitivity, 0f) });
         Assert.DoesNotContain(Run(world, PressF, 1), e => e is WellOfSiriusGave);
 
-        var spent = Corridor(always);
+        var spent = Corridor(Always);
         StandBeforeWell(spent);
         Assert.Single(Run(spent, PressF, 1), e => e is WellOfSiriusGave);
         Run(spent, PlayerInput.None, 1);
@@ -225,6 +245,7 @@ public class WellOfSiriusTests
     {
         var world = new GameWorld(
             LevelParser.Parse("..P..\n.....\n.....\n.....\nB...B"), seed, Balance.Default, well: new WellPlan(2, 2, 0));
+        GiveSilverForEveryThrow(world, world.Player); // issue #438: a throw is paid
         var trace = new List<string>();
         var thrown = false;
         var drops = 0;
@@ -308,7 +329,8 @@ public class WellOfSiriusTests
     [Fact]
     public void A_spent_well_is_no_longer_offered_and_F_does_nothing_more()
     {
-        var world = Corridor();
+        // Issue #438: spent by a miss - after a hit its piece would be offered in front of it (WellOfSiriusGiftTests).
+        var world = Corridor(OneThrow, UnluckySeed);
         StandBeforeWell(world);
         Run(world, PressF, 1);
         Run(world, PlayerInput.None, 1);
@@ -346,7 +368,7 @@ public class WellOfSiriusTests
     [Fact]
     public void A_restarted_world_has_the_same_well_ready_again()
     {
-        var world = Corridor();
+        var world = Corridor(OneThrow);
         StandBeforeWell(world);
         Run(world, PressF, 1);
 

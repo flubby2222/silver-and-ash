@@ -294,6 +294,45 @@ public class BalanceReportTests
     }
 
     [Fact]
+    public void A_well_counts_its_expected_throws_silver_and_piece()
+    {
+        // Issue #438: a player with the silver throws until the first hit or the last throw.
+        var balance = Balance.Default;
+        var level = Enumerable.Range(1, 50).Select(seed => Catacombs.Build(seed, balance)).First(built => built.Well is not null);
+
+        var figures = BalanceReport.Measure(level, balance);
+        var without = BalanceReport.Measure(level with { Well = null }, balance);
+
+        var well = balance.Well;
+        var miss = 1 - (double)well.HitChance;
+        var throws = Enumerable.Range(0, well.MaxThrows).Sum(thrown => Math.Pow(miss, thrown));
+        var pieces = 1 - Math.Pow(miss, well.MaxThrows);
+        Assert.Equal(1, Value(figures, BalanceReport.Well, "Wells"));
+        Assert.Equal(throws, Value(figures, BalanceReport.Well, "Throws (expected)"), 6);
+        Assert.Equal(throws * well.Price, Value(figures, BalanceReport.Well, "Silver spent (expected)"), 6);
+        Assert.Equal(pieces, Value(figures, BalanceReport.Equipment, "From Sirius' Relief (expected)"), 6);
+        Assert.Equal(
+            Value(without, BalanceReport.Equipment, "Total (expected)") + pieces, Value(figures, BalanceReport.Equipment, "Total (expected)"), 6);
+        Assert.Equal(0, Value(without, BalanceReport.Well, "Silver spent (expected)"));
+    }
+
+    [Fact]
+    public void Silver_in_props_has_a_row_of_its_own()
+    {
+        var balance = Balance.Default;
+        var level = Catacombs.Build(4, balance);
+        var breakable = level.Level.Props.Count(prop => prop.Kind.Breaks);
+        Assert.True(breakable > 0, "The level has nothing to break - the test would prove nothing.");
+
+        var figures = BalanceReport.Measure(level, balance);
+
+        var props = balance.Props;
+        Assert.Equal(
+            breakable * (double)props.SilverChance * ((props.SilverMin + props.SilverMax) / 2.0),
+            Value(figures, BalanceReport.Silver, "In breakable props, all broken (expected)"), 6);
+    }
+
+    [Fact]
     public void The_same_values_and_seeds_give_the_same_report()
     {
         Assert.Equal(BalanceReport.Run(Templates, Balance.Default, 5), BalanceReport.Run(Templates, Balance.Default, 5));

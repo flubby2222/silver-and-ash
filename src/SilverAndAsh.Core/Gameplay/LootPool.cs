@@ -17,6 +17,11 @@ namespace SilverAndAsh.Core.Gameplay;
 /// with a piece is taken.
 /// </para>
 /// <para>
+/// A piece Sirius' Relief gives (<see cref="DrawGift"/>, issue #438) comes on top of the level's loot: it is gone from
+/// the pool, but a later draw still counts its place and only steps past it. So the chests and Gorm give what they would
+/// have given without the throw - unless it would have been that very piece.
+/// </para>
+/// <para>
 /// All chance comes from the pool's own generator, started from the world's seed (online co-op rule 3): the same seed
 /// gives the same loot, and a draw never shifts what silver, keys or fights roll.
 /// </para>
@@ -24,6 +29,7 @@ namespace SilverAndAsh.Core.Gameplay;
 public sealed class LootPool
 {
     private readonly List<Equipment> _left;
+    private readonly HashSet<Equipment> _given = [];   // gifts of Sirius' Relief: gone, but still in _left to keep the places
     private readonly LootBalance _values;
     private readonly Random _random;
 
@@ -44,10 +50,10 @@ public sealed class LootPool
     }
 
     /// <summary>The equipment still in the pool, in the order of <see cref="Equipment.All"/>.</summary>
-    public IReadOnlyList<Equipment> Left => _left.AsReadOnly();
+    public IReadOnlyList<Equipment> Left => _left.Where(IsFree).ToList().AsReadOnly();
 
     /// <summary>True while <paramref name="equipment"/> can still be drawn.</summary>
-    public bool Contains(Equipment equipment) => _left.Contains(equipment);
+    public bool Contains(Equipment equipment) => _left.Contains(equipment) && IsFree(equipment);
 
     /// <summary>
     /// True with <paramref name="chance"/> (0 = never, 1 = always), rolled with the pool's own generator - e.g. whether a
@@ -100,6 +106,36 @@ public sealed class LootPool
         return orLower ? TakeBelow(leastTier, wantItem) : null;
     }
 
+    /// <summary>
+    /// Takes the gift of Sirius' Relief out of the pool (issue #438): a piece of <paramref name="tier"/>, an item if
+    /// <paramref name="item"/> and a weapon otherwise, or the other kind of that tier; if the tier is empty the next lower
+    /// one, and only if there is nothing below, the lowest one above - null for an empty pool alone. The piece is chosen
+    /// with <paramref name="random"/>, the well's own generator, so the pool's own one does not move.
+    /// </summary>
+    public Equipment? DrawGift(ItemTier tier, bool item, Random random)
+    {
+        ArgumentNullException.ThrowIfNull(random);
+        var lowerFirst = Enum.GetValues<ItemTier>().Where(other => other <= tier).OrderDescending()
+            .Concat(Enum.GetValues<ItemTier>().Where(other => other > tier).Order());
+        foreach (var next in lowerFirst)
+        {
+            var wanted = Free(InTier(next, item));
+            var choice = wanted.Count > 0 ? wanted : Free(InTier(next, !item));
+            if (choice.Count > 0)
+            {
+                var gift = choice[random.Next(choice.Count)];
+                _given.Add(gift);
+                return gift;
+            }
+        }
+
+        return null;
+    }
+
+    private bool IsFree(Equipment equipment) => !_given.Contains(equipment);
+
+    private List<Equipment> Free(List<Equipment> pieces) => pieces.Where(IsFree).ToList();
+
     /// <summary>Takes a piece from the highest tier below <paramref name="leastTier"/> that has one (the wanted kind first), else null.</summary>
     private Equipment? TakeBelow(ItemTier leastTier, bool wantItem)
     {
@@ -118,13 +154,20 @@ public sealed class LootPool
     private Equipment? TakeFrom(ItemTier tier, bool wantItem, bool exact)
     {
         var wanted = InTier(tier, wantItem);
-        var choice = wanted.Count > 0 || exact ? wanted : InTier(tier, !wantItem);
-        if (choice.Count == 0)
+        var choice = wanted.Exists(IsFree) || exact ? wanted : InTier(tier, !wantItem);
+        if (!choice.Exists(IsFree))
         {
             return null;
         }
 
-        var drawn = choice[_random.Next(choice.Count)];
+        // Rolled over all places, gifts of Sirius' Relief included (see the class); a gift passes the draw on to the next.
+        var place = _random.Next(choice.Count);
+        while (!IsFree(choice[place]))
+        {
+            place = (place + 1) % choice.Count;
+        }
+
+        var drawn = choice[place];
         _left.Remove(drawn);
         return drawn;
     }
@@ -150,7 +193,7 @@ public sealed class LootPool
     public bool Take(Equipment equipment)
     {
         ArgumentNullException.ThrowIfNull(equipment);
-        return _left.Remove(equipment);
+        return IsFree(equipment) && _left.Remove(equipment);
     }
 
     /// <summary>
@@ -160,6 +203,11 @@ public sealed class LootPool
     public bool PutBack(Equipment equipment)
     {
         ArgumentNullException.ThrowIfNull(equipment);
+        if (_given.Remove(equipment))
+        {
+            return true;   // a gift never left its place
+        }
+
         if (_left.Contains(equipment))
         {
             return false;

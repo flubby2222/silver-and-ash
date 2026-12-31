@@ -77,6 +77,18 @@ Acht Gegenstände ([Items.cs](../../src/SilverAndAsh.Core/Gameplay/Items.cs), Wi
 
 Die Texte in `Items.Info` rechnen ihre Zahlen aus den Werten in balance.json (`ItemsBalance`), wie die Bonus-Texte (`BoonTexts.Effect`); ändert man dort eine Zahl, folgt die Ausrüstungskarte (`EquipmentCardText.Effect`). Ohne Angabe nimmt `Items.Info` die Werte von `Balance.Default`; das Spiel übergibt die Werte seiner laufenden Welt.
 
+## Brunnen (ist so)
+
+Am Brunnen ([Level](level.md)) wirft ein Spieler mit F Silber ein und bekommt mit Glück ein Ausrüstungsstück (Issue #438; [WellOfSirius.cs](../../src/SilverAndAsh.Core/Gameplay/WellOfSirius.cs), `GameWorld.ThrowIntoWell`).
+
+- **Preis:** Jeder Wurf kostet `balance:well.price` Silber des Spielers, der wirft. Reicht es nicht, steht am Brunnen „Not enough silver“ und es passiert nichts.
+- **Glück:** Jeder Wurf trifft mit `balance:well.hitChance`, auch der letzte; eine Garantie gibt es nicht.
+- **Höchstens `balance:well.maxThrows` Würfe je Brunnen.** Nach einem Treffer oder dem letzten Wurf ist er trocken. Der Zähler gehört dem Brunnen, alle Spieler teilen ihn.
+- **Stufe:** nach den Anteilen `balance:well.shares`, gewürfelt je Wurf. Hat die Stufe kein Stück mehr im Vorrat (Legendary ist heute leer), gilt die nächstniedrigere; gibt es darunter keines, die niedrigste darüber. Waffe oder Gegenstand nach `balance:loot.itemShare`.
+- **Vorrat:** Das Stück kommt aus dem Beute-Vorrat des Laufs, zusätzlich zu den Stücken der Truhen und Gorms. Deren Beute bleibt bei gleichem Seed dieselbe, außer sie hätten genau das Stück aus dem Brunnen gegeben. Als erste Waffe des Laufs (Gorms Regel, #974) zählt es nicht. Ist der Vorrat leer, nimmt der Brunnen kein Silber („Sirius' Relief has nothing left to give“).
+- **Zufall:** Der Brunnen hat einen eigenen Zufallsstrom (`SeedStream.WellGifts`); ein Wurf verschiebt sonst nichts.
+- **Im Bild** schwebt das Stück sofort über dem Becken, auf der Seite des Spielers, und ist mit F zu nehmen. Eine eigene Bewegung dafür gibt es noch nicht. Ein Fehlwurf hat nur den Münzklang.
+
 ## Waffenplätze und Tausch (ist so)
 
 Ein Spieler trägt eine Nahkampfwaffe und bis zu drei Fernwaffen, sonst keine Waffen; einen Beutel gibt es nicht (#1665). Aufgehoben wird mit F ([Inventory.cs](../../src/SilverAndAsh.Core/Gameplay/Inventory.cs)):

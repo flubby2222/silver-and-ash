@@ -340,20 +340,23 @@ public sealed record ChestOpened(int ChestId, int PlayerId) : GameEvent;
 public sealed record ChestRevealStarted(int ChestId, ItemTier Tier) : GameEvent;
 
 /// <summary>
-/// Player <paramref name="PlayerId"/> used Sirius' Relief - a throw into the well; it is spent now (issue #438). Every
-/// throw is heard (<see cref="Audio.SoundKind.WellThrow"/>, issue #815), lucky or not.
+/// Player <paramref name="PlayerId"/> paid and threw into Sirius' Relief (issue #438). <paramref name="Hit"/>: the well
+/// gives a piece (<see cref="WellOfSiriusGave"/> follows), else nothing comes. <paramref name="ThrowsLeft"/> is how many
+/// throws the well takes after this one; 0 = it is spent. The well is at <see cref="GameEvent.Place"/>. Every throw is
+/// heard (<see cref="Audio.SoundKind.WellThrow"/>, issue #815), hit or not.
 /// </summary>
-public sealed record WellOfSiriusUsed(int PlayerId) : GameEvent;
+public sealed record WellOfSiriusUsed(int PlayerId, bool Hit = false, int ThrowsLeft = 0) : GameEvent;
 
 /// <summary>
-/// The throw of player <paramref name="PlayerId"/> into Sirius' Relief was lucky (issue #815): the well gives. Comes in
-/// the same tick as <see cref="WellOfSiriusUsed"/>, after it; a throw without luck raises only that one.
-/// <para>
-/// Provisional: what the well gives is not decided yet (issue #438) - so far the event carries the luck alone and
-/// nothing is handed out.
-/// </para>
+/// The throw of player <paramref name="PlayerId"/> into Sirius' Relief gave <paramref name="Piece"/> (issues #438, #815):
+/// it lies there as equipment drop <paramref name="DropId"/>, after its <see cref="EquipmentDropped"/>. Comes in the same
+/// tick as <see cref="WellOfSiriusUsed"/>, after it; a throw without luck raises only that one.
 /// </summary>
-public sealed record WellOfSiriusGave(int PlayerId) : GameEvent;
+public sealed record WellOfSiriusGave(int PlayerId, int DropId, Equipment Piece) : GameEvent
+{
+    /// <summary>The tier of the piece.</summary>
+    public ItemTier Tier => Piece.Tier;
+}
 
 /// <summary>Player <paramref name="PlayerId"/> picked up pickup <paramref name="PickupId"/> of <paramref name="Kind"/>.</summary>
 public sealed record PickupTaken(int PickupId, int PlayerId, ConsumableKind Kind) : GameEvent;

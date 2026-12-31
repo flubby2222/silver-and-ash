@@ -28,7 +28,7 @@ public sealed partial class GameWorld
     /// <summary>Only for the spread of pellets: so shooting does not change what the other random rolls give.</summary>
     private readonly Random _shotRandom;
 
-    /// <summary>Only for the luck of a throw into the well: so a throw does not change how the enemies move or what they drop.</summary>
+    /// <summary>Only for the throws into the well (issue #438): so a throw changes neither how the enemies move nor what is dropped.</summary>
     private readonly Random _wellRandom;
     private int _ticksAllPlayersDead;
     private readonly List<TrainingDummy> _dummies;
@@ -142,7 +142,7 @@ public sealed partial class GameWorld
 
         // The player cannot walk through standing dummies or living ghouls; lying or dead ones are stepped over.
         // ... nor through chests that stand (or are rising) - but they can jump onto them - nor through the well.
-        Well = well is null ? null : new WellOfSirius(well, level, Balance.Well);
+        Well = well is null ? null : new WellOfSirius(well, level, Balance.Well, () => LootPool!.Left.Count > 0);
         Player = new Player(
             Level, _random, () => Targets.Where(target => target.IsHittable).Select(target => target.Body).Concat(WellBodies), Balance,
             () => StandingChests.Select(chest => chest.Body), () => PlayersCannotDie)

@@ -1212,9 +1212,8 @@ public sealed record DifficultyBalance
 }
 
 /// <summary>
-/// Sirius' Relief (issue #438). Price per throw, what it gives and the most throws are not decided yet; until then
-/// using it turns it from ready to spent and rolls for luck, nothing more. How far and how loud its water is heard
-/// (issue #815) stands here too.
+/// Sirius' Relief (issue #438): a player throws silver in and may get a piece of equipment. How far and how loud its
+/// water is heard (issue #815) stands here too.
 /// </summary>
 public sealed record WellBalance
 {
@@ -1233,11 +1232,20 @@ public sealed record WellBalance
     /// </summary>
     public float FittingGap { get; init; } = 1f;
 
+    /// <summary>Silver one throw costs the player who throws.</summary>
+    public int Price { get; init; } = 25;
+
+    /// <summary>Chance that a throw gives a piece of equipment, the same at every throw: 0 = never, 1 = always.</summary>
+    public float HitChance { get; init; } = 0.35f;
+
+    /// <summary>Throws of all players together until the well is dry; a hit ends it at once.</summary>
+    public int MaxThrows { get; init; } = 3;
+
     /// <summary>
-    /// Chance that a throw is lucky (<see cref="Gameplay.WellOfSiriusGave"/>, issue #815). Provisional until the rules
-    /// of issue #438 are decided: half of the throws, so both cases can be heard.
+    /// Shares of the tiers of the piece a hit gives, each in proportion to the others. A tier with nothing left in the
+    /// loot pool gives the next lower one (<see cref="Gameplay.LootPool.DrawGift"/>).
     /// </summary>
-    public float LuckChance { get; init; } = 0.5f;
+    public ItemTierValues Shares { get; init; } = new() { Common = 14, Rare = 12, Epic = 6, Legendary = 2, Vampiric = 1 };
 
     /// <summary>
     /// Metres from the ears at which the water of a ready well falls silent (issue #815); it fades from

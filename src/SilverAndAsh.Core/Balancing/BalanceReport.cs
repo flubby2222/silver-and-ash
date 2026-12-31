@@ -25,6 +25,7 @@ public static class BalanceReport
     public const string Equipment = "Equipment";
     public const string Healing = "Healing";
     public const string Time = "Time (rough estimate)";
+    public const string Well = "Sirius' Relief (a player who can pay throws until it is dry)";
 
     /// <summary>Builds the levels of <paramref name="seeds"/> seeds (0, 1, 2 ...) with <paramref name="balance"/> and sums them up.</summary>
     public static IReadOnlyList<FigureSummary> Run(IReadOnlyList<RoomTemplate> templates, Balance balance, int seeds)
@@ -120,6 +121,7 @@ public static class BalanceReport
 
             new(Silver, "From enemies (expected)", silverFromEnemies),
             new(Silver, "Total", silverFromEnemies),
+            new(Silver, "In breakable props, all broken (expected)", SilverInProps(level.Level, balance.Props)),
 
             new(Keys, "Keys (expected)", keys),
             new(Keys, "Locked doors", lockedDoors),
@@ -139,11 +141,17 @@ public static class BalanceReport
         // always leaves one. When the loot pool has nothing of the tier asked for or above, nothing comes - the report
         // leaves that rarer case out and counts the piece.
         var equipmentFromChests = chests.Sum(chest => chest.Tier == ItemTier.Common ? (double)balance.Chests.EquipmentChance.Of(chest.Tier) : 1.0);
+        var (throws, equipmentFromWell) = level.Well is null ? (0.0, 0.0) : ThrowsAtWell(balance.Well);
         figures.AddRange(
         [
             new(Equipment, "From chests (expected)", equipmentFromChests),
             new(Equipment, "From Gorm", gorms),
-            new(Equipment, "Total (expected)", equipmentFromChests + gorms),
+            new(Equipment, "From Sirius' Relief (expected)", equipmentFromWell),
+            new(Equipment, "Total (expected)", equipmentFromChests + gorms + equipmentFromWell),
+
+            new(Well, "Wells", level.Well is null ? 0 : 1),
+            new(Well, "Throws (expected)", throws),
+            new(Well, "Silver spent (expected)", throws * balance.Well.Price),
 
             new(Healing, "Blood vials from enemies (expected)", vialsFromEnemies),
             new(Healing, "Health healed (expected)", healing),
@@ -155,6 +163,24 @@ public static class BalanceReport
         ]);
         return figures;
     }
+
+    // Issue #438: throws until the first hit or the last throw, and the chance of a piece - for a player with the silver.
+    private static (double Throws, double Pieces) ThrowsAtWell(WellBalance well)
+    {
+        var throws = 0.0;
+        var stillEmpty = 1.0;
+        for (var i = 0; i < well.MaxThrows; i++)
+        {
+            throws += stillEmpty;
+            stillEmpty *= 1 - (double)well.HitChance;
+        }
+
+        return (throws, 1 - stillEmpty);
+    }
+
+    // Issue #1443: every breakable prop holds silver with the props' chance.
+    private static double SilverInProps(Level level, PropsBalance props) =>
+        level.Props.Count(prop => prop.Kind.Breaks) * (double)props.SilverChance * ((props.SilverMin + props.SilverMax) / 2.0);
 
     /// <summary>Average, smallest and largest value of every figure over all <paramref name="levels"/>, in the order they were measured.</summary>
     public static IReadOnlyList<FigureSummary> Summarize(IEnumerable<IReadOnlyList<Figure>> levels)
