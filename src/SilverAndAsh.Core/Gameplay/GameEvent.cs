@@ -175,6 +175,12 @@ public sealed record WeaponDropped(
 public sealed record AttackDeflected(int TargetId, int PlayerId, WeaponKind Weapon, Vector3 Point, Vector3 Normal) : GameEvent;
 
 /// <summary>
+/// A hit that landed on a guarded front (the crypt warden's armour, issue #1802): most of its damage was warded off. Comes after
+/// the hit itself; where it struck and which way that place faces. The picture throws sparks there, it makes no sound of its own.
+/// </summary>
+public sealed record HitGuarded(int TargetId, int PlayerId, WeaponKind Weapon, Vector3 Point, Vector3 Normal) : GameEvent;
+
+/// <summary>
 /// A shot of the ranged weapon <paramref name="Weapon"/> hit a wall, a column, the floor, the ceiling or a prop at
 /// <paramref name="Point"/>; <paramref name="Normal"/> points out of the surface. The weapon is there for its own sound
 /// and mark (issue #203: a stake sticks in the stone where a bullet leaves a hole).
@@ -502,7 +508,7 @@ public sealed record CrossbowSkeletonStepped(int SkeletonId, bool Running) : Gam
 /// <summary>Crossbow skeleton <paramref name="SkeletonId"/> turns round to run from players who are too near (issue #1559). For its sound.</summary>
 public sealed record CrossbowSkeletonTurnedToFlee(int SkeletonId) : GameEvent;
 
-/// <summary>Crypt warden <paramref name="WardenId"/> took <paramref name="Damage"/> (issue #335); <paramref name="Critical"/> only through a damage rule that makes body hits critical (boons, issue #1551) - it has no weak spot.</summary>
+/// <summary>Crypt warden <paramref name="WardenId"/> took <paramref name="Damage"/> (issue #335); <paramref name="Critical"/>: into the open wound on its back (issue #1802), or through a damage rule that makes body hits critical (boons, issue #1551).</summary>
 public sealed record CryptWardenHit(int WardenId, int Damage, bool Critical = false) : GameEvent
 {
     /// <summary>How it was dealt (issue #771): a burn pulse is no reason to flash, flinch or cry out.</summary>

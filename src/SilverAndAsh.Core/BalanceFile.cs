@@ -65,6 +65,7 @@ public static class BalanceFile
         "items.huntersEyeCritDamage", "items.leech.share",
         "ghoul.knockbackFactor", "bat.knockbackFactor", "variants.ghoul.knockbackFactor",   // 0 = stands firm (issue #1023)
         "cryptWarden.summonMax", "cryptWarden.summonFirstHitDelay",   // 0 = it calls nobody, its ghouls strike at once (issue #1567)
+        "cryptWarden.woundBlowMargin",   // 0 = a blow must be aimed at the wound itself (issue #1802)
         "cryptWarden.knockbackFactor", "weight.heavyKnockbackMax", "counter.knockback",   // 0 = no push; a counter still breaks the attack off (issue #1087)
         "impact.wallDamage", "impact.enemyDamage", "impact.minPathLeft", "impact.shove",   // 0 = no damage, any path counts, not moved (issue #1035)
         "gorm.chargeTurnRate", "gorm.chargeMinDistance", "gorm.chargeDamage", "gorm.chargeKnockback", "gorm.chargeClubReach", "gorm.chargeCooldown", "gorm.chargeRepeatWindUp",   // 0 = runs straight, at any distance, ... (issue #1231)

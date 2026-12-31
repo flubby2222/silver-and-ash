@@ -1,4 +1,7 @@
-"""Gruftwaechter (Crypt Warden) fuer das Spiel: assets/models/warden_r6.glb und warden_r6.png (Issues #1445, #1455).
+"""Gruftwaechter (Crypt Warden): die Teile und das Bild assets/models/warden_r6.png (Issues #1445, #1455).
+
+Seit Issue #1802 steht im Spiel warden_r7.glb (warden_r7.py): dieselben Teile und dieselbe Textur, im Ruecken eine offene Wunde. Das
+Modell ohne Wunde liegt im Archiv (design/archiv/modelle/gruftwaechter-vor-1802/); dorthin schreibt es dieses Skript.
 
 Die Ueberholung O1 des Probestuecks zu Issue #1445 (design/proben/grafik/gruftwaechter-1445, am 23.12.2026 angenommen);
 Teile, Drehpunkte, Stab, Laterne und Hoehe wie beim Vorgaenger "R6" aus Issue #1325, daher der Dateiname. Jede Insel des
@@ -546,6 +549,7 @@ def verdeckung(L, objs):
 def main():
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     aus = os.path.abspath(args[0] if args else os.path.join(WURZEL, "assets", "models"))
+    archiv = os.path.abspath(args[0] if args else os.path.join(WURZEL, "design", "archiv", "modelle", "gruftwaechter-vor-1802"))
     os.makedirs(aus, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sammlung = bpy.data.collections.new("Waechter")
@@ -561,7 +565,7 @@ def main():
     for o in objs:
         o.data.materials.append(mat)
     schoss_innen_weiten(next(o for o in objs if o.name == "tabard"))
-    psx.export_glb(objs, os.path.join(aus, "warden_r6.glb"))
+    psx.export_glb(objs, os.path.join(archiv, "warden_r6.glb"))
     print("SUMME", sum(len(o.data.polygons) for o in objs), {o.name: len(o.data.polygons) for o in objs})
 
 

@@ -41,6 +41,13 @@ public interface ITarget
     HitZone ZoneAlong(Vector3 point, Vector3 direction, float clear) => ZoneAt(point);
 
     /// <summary>
+    /// The zone of a melee blow of a player who looks from <paramref name="eye"/> along <paramref name="direction"/> (length 1).
+    /// Such a blow sweeps over the whole body and has no headshot; only a weak spot meant for it counts (the crypt warden's
+    /// wound, issue #1802).
+    /// </summary>
+    HitZone ZoneOfBlow(Vector3 eye, Vector3 direction) => HitZone.Body;
+
+    /// <summary>
     /// Takes <paramref name="damage"/> and reports what happened into <paramref name="events"/>. Returns the damage its hit
     /// event reports (issue #510: what Leech takes its share of) - 0 if it ignored the hit.
     /// </summary>

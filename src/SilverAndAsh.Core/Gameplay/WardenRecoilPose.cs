@@ -1,13 +1,21 @@
 using System.Numerics;
 
-namespace SilverAndAsh.Core.Presentation;
+namespace SilverAndAsh.Core.Gameplay;
+
+/// <summary>Where the parts of a crypt warden are <c>ticks</c> after his death (<see cref="Presentation.CryptWardenDeathTable"/>).</summary>
+public interface IWardenFall
+{
+    /// <summary>Writes the frames of the parts, as <see cref="CryptWardenSwing.Pose(float, IReadOnlyList{Vector3}, Span{Matrix4x4})"/> gives them.</summary>
+    void Frames(float ticks, Span<Matrix4x4> frames);
+}
 
 /// <summary>
 /// The crypt warden's answer to a blow (issue #1686), braced on his staff: the blow throws the trunk a little away, the
 /// knees give, the weight arrives after it (he sinks as the chest comes back), the free arm and the cloth trail, the head
 /// turns heavily to where it came from. The foot of the staff stays where it stands, so the lantern on top sways; his feet
 /// do not move. Added on top of the frames of <see cref="CryptWardenSwing"/>, so it also works over the recovery of his
-/// own blow. Picture only; its time comes from <see cref="HitRecoilProfile.Warden"/>.
+/// own blow. Its time comes from <see cref="HitRecoilProfile.Warden"/>. It lies in the rule part because the wound on his back
+/// goes with it (issue #1802, <see cref="WardenWound"/>); it moves neither his body nor his steps.
 /// </summary>
 public static class WardenRecoilPose
 {
@@ -28,8 +36,8 @@ public static class WardenRecoilPose
     /// <summary>
     /// Lays <paramref name="recoil"/> over <paramref name="frames"/>; without a running reaction they stay as they are.
     /// </summary>
-    /// <param name="recoil">From <see cref="CryptWardenReactions.RecoilOf"/>.</param>
-    /// <param name="rest">The pivots of the parts in the order of <see cref="CryptWardenLook.Parts"/>: the lengths of the limbs.</param>
+    /// <param name="recoil">From <see cref="WardenBearing.RecoilOf"/>.</param>
+    /// <param name="rest">The pivots of the parts in the order of <see cref="Presentation.CryptWardenLook.Parts"/>: the lengths of the limbs.</param>
     /// <param name="frames">The frames of the pose under it (corner relative to its pivot -> figure space).</param>
     public static void Apply(in WardenRecoil recoil, IReadOnlyList<Vector3> rest, Span<Matrix4x4> frames)
     {
@@ -93,23 +101,23 @@ public static class WardenRecoilPose
 
     /// <summary>
     /// His fall blends out of the pose he died in. Out of a reaction that way can swing an end of the staff through the
-    /// floor: hand, staff and lantern are lifted by as much. Call after <see cref="CryptWardenDeathLook.Pose"/>.
+    /// floor: hand, staff and lantern are lifted by as much. Call after <see cref="Presentation.CryptWardenDeathLook.Pose"/>.
     /// </summary>
-    public static void KeepStaffUp(in WardenRecoil recoil, CryptWardenDeathTable table, float ticks, Span<Matrix4x4> frames)
+    public static void KeepStaffUp(in WardenRecoil recoil, IWardenFall fall, float ticks, Span<Matrix4x4> frames)
     {
-        ArgumentNullException.ThrowIfNull(table);
+        ArgumentNullException.ThrowIfNull(fall);
         if (!recoil.Frame.Active)
         {
             return;
         }
 
-        Span<Matrix4x4> fall = stackalloc Matrix4x4[frames.Length];
-        table.Frames(ticks, fall);
+        Span<Matrix4x4> fallen = stackalloc Matrix4x4[frames.Length];
+        fall.Frames(ticks, fallen);
         var lift = 0f;
         foreach (var end in (ReadOnlySpan<Vector3>)[StaffFoot, StaffTop])
         {
             // Where the fall itself lays the staff a little into the floor, it may.
-            var floor = MathF.Min(0f, Vector3.Transform(end, fall[Pole]).Y);
+            var floor = MathF.Min(0f, Vector3.Transform(end, fallen[Pole]).Y);
             lift = MathF.Max(lift, floor - Vector3.Transform(end, frames[Pole]).Y);
         }
 

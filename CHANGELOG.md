@@ -7,6 +7,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Der Schwachpunkt des Gruftwächters ist zu sehen (#1802, vorläufig):** Am Rücken trägt er eine offene, violett glühende Wunde, in der ein abgebrochener Pfahl steckt. Treffer hinein sind kritisch wie Kopftreffer. Trifft man ihn von vorn, sprühen Funken von der Rüstung.
 - **Vierter Teleporter (#1825):** Liegt eine große Gruppe von Kampfräumen weit von allen Teleportern, bekommt die Ebene dort einen vierten, auf der Karte „Far Hall“.
 - **Der starke Ghul springt dich ab und zu an (#1581):** Er kauert sich hin, rasselt und schnellt auf die Stelle, an der du beim Absprung stehst. Lauf zur Seite, oder hol ihn mit einem geladenen Hieb aus der Luft.
 - **Übergänge am Teleporter (#1808):** Wer auf einen Teleporter tritt, sieht, wie sich der Gang im Spiegel von der Mitte her öffnet und beim Verlassen wieder schließt; die Flammen wachsen und fallen mit. Beim Reisen zieht eine Spiegelscheibe durchs Bild, dahinter erscheint das Ziel.

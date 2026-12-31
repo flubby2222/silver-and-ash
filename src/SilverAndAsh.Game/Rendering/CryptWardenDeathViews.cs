@@ -81,6 +81,9 @@ internal sealed partial class ModelCryptWardenView
             model.DrawPart(i, _frames[i] * place, alternate: PictureOf(glow));
         }
 
+        // The wound falls apart with the body it is in, its ember goes out (issue #1802).
+        shader.SetDissolve(body);
+        DrawWound(_frames[TorsoIndex] * place, reactions.WoundLightOf(warden));
         shader.SetDissolve(0f);
         if (reaction.Flash > 0f)
         {
