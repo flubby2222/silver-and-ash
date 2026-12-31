@@ -418,7 +418,10 @@ public class PropBreakingTests
     [Fact]
     public void Silver_is_the_same_for_the_same_seed_in_whatever_order_they_break()
     {
-        var balance = Balance.Default with { Props = Balance.Default.Props with { SilverChance = 0.5f, SilverMin = 1, SilverMax = 9 } };
+        var balance = Balance.Default with
+        {
+            Props = Balance.Default.Props with { SilverChances = SilverChanceOfEveryKind(0.5f), SilverMin = 1, SilverMax = 9 },
+        };
 
         var forward = SilverOfEach(balance, seed: 7, backwards: false);
         var backward = SilverOfEach(balance, seed: 7, backwards: true);
@@ -434,13 +437,17 @@ public class PropBreakingTests
     {
         var finds = Enumerable.Range(1, 40).Sum(seed => SilverOfEach(Balance.Default, seed, backwards: false).Count(amount => amount > 0));
 
-        Assert.InRange(finds, 1, 40 * 6 / 4);      // about one in ten
+        var expected = 40 * 6 * Balance.Default.Props.SilverChances.Urn;
+        Assert.InRange(finds, expected / 2f, expected * 1.5f);      // about one in four (issue #1814)
     }
 
     [Fact]
     public void The_silver_lies_where_the_prop_stood()
     {
-        var balance = Balance.Default with { Props = Balance.Default.Props with { SilverChance = 1f, SilverMin = 2, SilverMax = 2 } };
+        var balance = Balance.Default with
+        {
+            Props = Balance.Default.Props with { SilverChances = SilverChanceOfEveryKind(1f), SilverMin = 2, SilverMax = 2 },
+        };
         var urn = new Prop(PropLibrary.Urn, Start.X, Start.Y + 1.2f);
         var world = WorldWith(balance, urn);
 

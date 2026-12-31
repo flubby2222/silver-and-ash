@@ -1,11 +1,39 @@
+using SilverAndAsh.Core.World;
+using static SilverAndAsh.Core.Tests.TestKit;
+
 namespace SilverAndAsh.Core.Tests;
 
 /// <summary>The limits of the props' values in the balancing file (issue #1443): how often they hold silver, how much, and how often a small place is taken.</summary>
 public class PropsBalanceTests
 {
+    // Every kind that breaks, by its name in props.silverChances, with each of these chances.
+    private static TheoryData<string, float> EveryKindWith(float first, float second)
+    {
+        var data = new TheoryData<string, float>();
+        foreach (var key in PropLibrary.Kinds.Where(kind => kind.Breaks).Select(SilverKey))
+        {
+            data.Add(key, first);
+            data.Add(key, second);
+        }
+
+        return data;
+    }
+
+    public static TheoryData<string, float> EveryKindBeyondItsLimits => EveryKindWith(-0.01f, 1.01f);
+
+    public static TheoryData<string, float> EveryKindAtItsLimits => EveryKindWith(0f, 1f);
+
     [Theory]
-    [InlineData("""{ "props": { "silverChance": -0.01 } }""", "props.silverChance")]
-    [InlineData("""{ "props": { "silverChance": 1.01 } }""", "props.silverChance")]
+    [MemberData(nameof(EveryKindBeyondItsLimits))]
+    public void A_chance_of_silver_just_beyond_its_limit_falls_back_to_its_standard(string kind, float chance)
+    {
+        var result = BalanceFile.Parse(FormattableString.Invariant($$"""{ "props": { "silverChances": { "{{kind}}": {{chance}} } } }"""));
+
+        Assert.Equal(Balance.Default, result.Balance);
+        Assert.StartsWith($"'props.silverChances.{kind}' = ", Assert.Single(result.Warnings), StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("""{ "props": { "smallChance": -0.01 } }""", "props.smallChance")]
     [InlineData("""{ "props": { "smallChance": 1.01 } }""", "props.smallChance")]
     [InlineData("""{ "props": { "silverMin": -1 } }""", "props.silverMin")]
@@ -20,14 +48,14 @@ public class PropsBalanceTests
     }
 
     [Theory]
-    [InlineData(0f)]
-    [InlineData(1f)]
-    public void Props_may_hold_silver_never_or_always(float chance)
+    [MemberData(nameof(EveryKindAtItsLimits))]
+    public void Props_may_hold_silver_never_or_always(string kind, float chance)
     {
-        var result = BalanceFile.Parse($$"""{ "props": { "silverChance": {{chance}} } }""");
+        var result = BalanceFile.Parse(FormattableString.Invariant($$"""{ "props": { "silverChances": { "{{kind}}": {{chance}} } } }"""));
 
         Assert.Empty(result.Warnings);
-        Assert.Equal(chance, result.Balance.Props.SilverChance);
+        var chances = result.Balance.Props.SilverChances;
+        Assert.Equal(chance, chances.Of(PropLibrary.Kinds.Single(prop => prop.Breaks && SilverKey(prop) == kind)));
     }
 
     [Theory]
