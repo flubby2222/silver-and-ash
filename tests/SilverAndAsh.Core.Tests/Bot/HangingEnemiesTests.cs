@@ -242,7 +242,9 @@ public class HangingEnemiesTests
             hall.Play, hall.Report, new HangingEnemies.Place(1, "test"), "hall", hall.Room, new HangingEnemies.Seen(),
             tick =>
             {
-                Play.PlaceEnemyAt(front, hall.At(4f));
+                // The one in front moves a tick later: of two spells of the same length the earlier one is kept, and it
+                // is the spell of the one behind the test is about.
+                Play.PlaceEnemyAt(front, tick <= pressed ? hall.At(4f) : hall.At(-6f, -4f));
                 Play.PlaceEnemyAt(back, tick < pressed ? post : hall.At(-6f, 4f));
                 return PlayerInput.None;
             });
