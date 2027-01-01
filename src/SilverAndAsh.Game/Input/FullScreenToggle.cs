@@ -20,11 +20,20 @@ internal static class FullScreenToggle
     private static int _windowWidth;
     private static int _windowHeight;
 
+    // Null: the switch works on the window. Else the window is left alone and this is what was switched to last.
+    private static bool? _remembered;
+
     /// <summary>True while an Alt key is held - Enter then belongs to the switch, not to a menu.</summary>
     public static bool AltHeld => Controls.IsKeyDown(KeyboardKey.LeftAlt) || Controls.IsKeyDown(KeyboardKey.RightAlt);
 
     /// <summary>True while the game shows borderless full screen, false in a window (the game uses no frameless window else).</summary>
-    public static bool IsFullScreen => Raylib.IsWindowState(ConfigFlags.UndecoratedWindow);
+    public static bool IsFullScreen => _remembered ?? Raylib.IsWindowState(ConfigFlags.UndecoratedWindow);
+
+    /// <summary>
+    /// For a hidden drive (issue #1866): from now on a switch is only remembered, for the settings - its window, which is
+    /// never shown, is not moved, resized or restyled, and keeps the size the script's mouse places count in.
+    /// </summary>
+    public static void LeaveWindowAlone() => _remembered = false;
 
     /// <summary>Switches to full screen or to the window (the settings menu, issue #349); true if that changed anything.</summary>
     public static bool Set(bool fullScreen)
@@ -52,6 +61,12 @@ internal static class FullScreenToggle
 
     private static void Toggle()
     {
+        if (_remembered is { } fullScreen)
+        {
+            _remembered = !fullScreen;
+            return;
+        }
+
         if (IsFullScreen)
         {
             // Back to the window's old size and place; it stays freely resizable.

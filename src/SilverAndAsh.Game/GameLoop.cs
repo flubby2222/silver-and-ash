@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Raylib_cs;
 using SilverAndAsh.Core;
 using SilverAndAsh.Core.Audio;
@@ -82,10 +83,18 @@ internal sealed class GameLoop
             session.StartFresh(session.GameWorld);
         }
 
-        // Game loop: runs once per drawn frame until the window is closed (X button) or "Quit" is chosen.
-        while (!Controls.WindowShouldClose() && !menus.Quit)
+        // Game loop: runs once per drawn frame until the window is closed (X button) or "Quit" is chosen - a hidden drive
+        // also when its script is over or its time is up.
+        var playing = Stopwatch.StartNew();
+        while (!Controls.WindowShouldClose() && !menus.Quit && !DriveEnds(playing.Elapsed))
         {
             Frame();
+            NoteDrive();
+        }
+
+        if (start.Drive is not null)
+        {
+            log?.Info($"Hidden drive over in frame {Controls.ScriptFrame}, tick {session.GameWorld.Ticks}.");
         }
 
         // Closed in the middle of a run (window or "Quit").
@@ -93,6 +102,33 @@ internal sealed class GameLoop
 
         // Closed in the middle of a drag: the dragged value is still written.
         menus.SaveOnExit();
+    }
+
+    // A hidden drive (issue #1866) ends by itself: nobody is there to close its window.
+    private bool DriveEnds(TimeSpan played)
+    {
+        if (start.Drive is null || HiddenDrive.End(Controls.ScriptOver, played) is not { } end)
+        {
+            return false;
+        }
+
+        if (end == DriveEnd.TimeUp)
+        {
+            log?.Error($"Hidden drive: time limit of {HiddenDrive.TimeLimit.TotalMinutes} minutes reached in frame {Controls.ScriptFrame}.");
+            Environment.ExitCode = HiddenDrive.TimeUpExitCode;
+        }
+
+        return true;
+    }
+
+    // What a hidden drive cannot show on a screen goes into its log: where the game stands, and at which tick.
+    private void NoteDrive()
+    {
+        var stand = HiddenDrive.Stand(menus.OnTitle, menus.MenuOpen, session.EndSummary is not null, menus.Page.ToString());
+        if (start.Drive?.Note(Controls.ScriptFrame, session.GameWorld.Ticks, stand) is { } line)
+        {
+            log?.Info(line);
+        }
     }
 
     // What the screen painter needs from the loop's own menu variables, as they are at this moment.

@@ -91,6 +91,12 @@ public sealed class InputScript
     /// <summary>The frame of the last step; -1 for a script without steps.</summary>
     public int LastFrame => Steps.Count == 0 ? -1 : Steps[^1].Frame;
 
+    /// <summary>
+    /// The first frame in which the script has nothing left to do: every step is played and every key and button it holds
+    /// is let go again, so the game has seen that too. 0 for a script without steps.
+    /// </summary>
+    public int EndFrame => Steps.Count == 0 ? 0 : Steps.Max(step => step.Frame + Lasts(step.Action));
+
     /// <summary>The words a script line can start with after its frame, for messages.</summary>
     public static string KnownWords => string.Join(", ", Words.Keys);
 
@@ -158,6 +164,14 @@ public sealed class InputScript
 
         return new InputScript(name, steps);
     }
+
+    // How many frames a step is at work: a key or button as long as it is held, anything else its one frame.
+    private static int Lasts(ScriptAction action) => action switch
+    {
+        KeyAction key => key.Hold,
+        ClickAction click => click.Hold,
+        _ => 1,
+    };
 
     // Everything after '#' is a comment; the rest is split at blanks.
     private static List<string> SplitLine(string raw)
