@@ -47,6 +47,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Armbrust-Skelett: jeder Knochen beweglich (#1537):** Das Modell hat statt fünf starrer Teile 27 Knoten mit Drehpunkt (Schädel, Kiefer, Arme, Beine, Armbrust, Sehne und mehr), damit es laufen, spannen und zerfallen kann. Ruhe und Ankündigung sind jetzt zwei Haltungen desselben Modells; `crossbow_skeleton_announce.glb` entfällt. Im Musterraum sieht es aus wie vorher.
 
 ### Behoben
+- **Wurfmesser stecken im Gegner (#1875):** Ein Messer, das trifft, steckt jetzt sichtbar in der Figur und bewegt sich mit ihr, statt neben ihr in der Luft zu hängen.
 - **Pause hält alles an (#1851):** Im Pausenmenü stehen Bild und Klang der Welt still, auch eine Truhe mitten in der Enthüllung, und gehen nach „Resume“ genau dort weiter.
 - **Beute unter einer herabgefallenen Kiste (#1856):** Kommt eine Kiste dort herunter, wo Silber, Blutfläschchen, Munition oder eine Waffe liegt, liegt die Beute jetzt oben auf ihr statt unerreichbar darunter.
 - **Jägerstiefel und Holster als Beute (#1792):** Die Zehenkappe flimmert beim Drehen nicht mehr, der Absatz sitzt an der Sohle, und am Holster klafft kein Spalt mehr.
