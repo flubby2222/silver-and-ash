@@ -66,6 +66,40 @@ public class RaisedStandTests
         Assert.Equal(struck, events.Any(e => e is GhoulStruck { Hit: true }));
     }
 
+    [Theory]
+    [InlineData(0f, true)]
+    [InlineData(1.5f, true)]
+    [InlineData(1.5f, false)]
+    public void The_reach_counts_from_the_floor_of_the_ghoul_wherever_that_lies(float floor, bool withinReach)
+    {
+        // The same chair on a floor that lies higher up: the chair, not the height of the whole hall, decides.
+        var hall = Hall();
+        var level = hall.WithCells(
+            from x in Enumerable.Range(0, hall.Width)
+            from z in Enumerable.Range(0, hall.Depth)
+            where !hall[x, z].IsSolid
+            select (x, z, hall[x, z] with { FloorHeight = floor }));
+        var chair = PropLibrary.Chair.Body.Height;
+        var balance = WithReach(withinReach ? chair + 0.01f : chair - 0.01f);
+        var feet = level.PlayerStartPosition with { Y = floor + chair };
+        var seat = new BoxBody(new Vector3(feet.X - 0.3f, floor, feet.Z - 0.3f), new Vector3(feet.X + 0.3f, feet.Y, feet.Z + 0.3f));
+        var player = new Player(level, new Random(0), boxes: () => [seat], balance: balance);
+        player.TeleportTo(feet);
+        var ghoul = new Ghoul(1, new Vector3(feet.X, floor, feet.Z + 1.2f), -Vector3.UnitZ, balance);
+        ghoul.TakeDamage(1, []);
+        var events = new List<GameEvent>();
+
+        for (var tick = 0; tick < 5 * Second; tick++)
+        {
+            player.Tick(PlayerInput.None);
+            ghoul.Act(level, [player], [], events);
+        }
+
+        Assert.Equal(feet.Y, player.Position.Y, 0.02f);
+        Assert.Equal(floor, ghoul.Position.Y, 0.02f);
+        Assert.Equal(withinReach, events.Any(e => e is GhoulStruck { Hit: true }));
+    }
+
     [Fact]
     public void A_ghoul_on_a_ledge_does_not_reach_down_to_a_player_far_below()
     {
