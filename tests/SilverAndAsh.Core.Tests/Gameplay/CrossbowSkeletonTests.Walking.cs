@@ -226,6 +226,26 @@ public partial class CrossbowSkeletonTests
         stage.Until(CrossbowSkeletonState.Announcing, 60);
     }
 
+    // Not the height of the floor but something else is in its way, as a row of chests: there it waits for somebody too far away.
+    [Fact]
+    public void Behind_what_only_the_map_of_its_ways_closes_it_waits_until_somebody_is_near_enough()
+    {
+        var level = Hall();
+        var at = level.CellCenter(10, 13);
+        var stage = new Stage(level, at, at - (Vector3.UnitZ * (Values.ApproachRange + 2f)))
+        {
+            Paths = level.WithCells(Enumerable.Range(0, 20).Select(x => (x, 11, Cell.Wall))),
+        };
+        for (var tick = 0; tick < 300; tick++)
+        {
+            stage.Tick();
+            Assert.Equal((CrossbowSkeletonState.Ready, at), (stage.Skeleton.State, stage.Skeleton.Position));
+        }
+
+        stage.Players[0].PlaceAt(at - (Vector3.UnitZ * (Values.StandRange - 0.5f)));
+        stage.Until(CrossbowSkeletonState.Announcing, 60);
+    }
+
     // Online co-op: past the corner of a block its bolt does not get to the player, and where it would step aside a dead one lies.
     [Fact]
     public void It_steps_aside_past_the_body_of_a_dead_player_and_not_against_it()

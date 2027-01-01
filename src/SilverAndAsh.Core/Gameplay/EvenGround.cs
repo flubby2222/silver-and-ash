@@ -21,7 +21,6 @@ internal static class EvenGround
     /// </summary>
     public static Level Around(Level ways, Vector3 from, float stepHeight)
     {
-        ArgumentNullException.ThrowIfNull(ways);
         var start = Level.ToGrid(from.X, from.Z);
         var height = ways[start.X, start.Z].FloorHeight;
         var ground = new HashSet<(int X, int Z)>();

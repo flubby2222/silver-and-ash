@@ -124,6 +124,7 @@ public class CrossbowSkeletonPodiumTests
     [InlineData(-5f, 9f, true, 3)]
     [InlineData(-13f, 5f, false, 0)]
     [InlineData(-13f, 5f, false, 3)]
+    [InlineData(-13f, 7.1f, false, 0)] // the middle of the next cell but one is only just farther away than it sees
     public void From_where_it_cannot_shoot_it_goes_to_a_place_on_its_podium(float from, float to, bool pillar, int side)
     {
         var (world, skeleton) = Hall(
@@ -231,5 +232,72 @@ public class CrossbowSkeletonPodiumTests
 
         ShootsAndHits(Run(world, PlayerInput.None, 15 * Second));
         Assert.Equal(0f, skeleton.Position.Y, 0.001f);
+    }
+
+    // The steps lead off the back of its podium. To the place beside it the way over the edge would be much shorter.
+    [Fact]
+    public void To_a_place_past_its_steps_it_takes_no_short_cut_over_the_edge()
+    {
+        var (world, skeleton) = Hall(
+            (ahead, beside) => ahead == -3f && beside is > -8f and < 4f
+                ? Cell.Wall
+                : Floor(ahead > 4f ? 1f : (ahead, beside) switch
+                {
+                    (-7f or -5f, > -4f and < 4f) => 1f,
+                    (-9f, 3f) => 0.7f,
+                    (-11f, 3f) => 0.35f,
+                    _ => 0f,
+                }),
+            At(0, -5f, 1f, 1f));
+        NoticedAndThen(world, skeleton, At(0, -5f, 10f), At(0, 5f, 1f, 1f));
+        var (events, last) = (new List<GameEvent>(), skeleton.Position);
+        for (var tick = 0; tick < 25 * Second; tick++)
+        {
+            world.Tick(PlayerInput.None);
+            events.AddRange(world.Events);
+            Assert.True(last.Y - skeleton.Position.Y <= BodySizes.Player.StepHeight, $"Tick {tick}: it fell from {last} to {skeleton.Position}.");
+            last = skeleton.Position;
+        }
+
+        ShootsAndHits(events);
+        Assert.True(skeleton.Position.Y < 0.9f, $"It shot from its podium at {skeleton.Position} - the test would prove nothing.");
+    }
+
+    // The player is on the floor, where it may go. The nearest place to shoot from is down there, but there is one on its podium, too.
+    [Fact]
+    public void A_place_on_its_podium_comes_before_a_nearer_one_below()
+    {
+        var (world, skeleton) = Hall(
+            (ahead, beside) => ahead == -3f && beside == -1f
+                ? Cell.Wall
+                : Floor(ahead is -7f or -5f && beside is > -2f and < 4f ? 1f : 0f),
+            At(0, -5.5f, -1.9f, 1f));
+        world.Player.PlaceAt(At(0, 4f, -3f));
+        var start = skeleton.Position;
+
+        ShootsAndHits(RunUpThere(world, skeleton, 15 * Second, stands: false));
+        Assert.True(FlatDistance(start, skeleton.Position) > 2f, "It did not have to go - the test would prove nothing.");
+    }
+
+    // Down from his podium there is a way to him again. That counts at once, also while he goes on jumping: it comes nearer first.
+    [Fact]
+    public void To_a_player_who_has_come_down_it_walks_up_even_while_he_jumps()
+    {
+        var (world, skeleton) = Hall((_, beside) => Floor(beside > 4f ? 1f : 0f), At(0, -9f, 1f));
+        world.Player.PlaceAt(At(0, 4f, 5f, 1f));
+        Assert.True(RunUntil(world, PlayerInput.None, 10 * Second, w => w.Events.Any(e => e is CrossbowSkeletonShot)), "It did not shoot.");
+        Assert.Equal(At(0, -9f, 1f), skeleton.Position);
+
+        world.Player.PlaceAt(At(0, 5f, 1f));
+        Assert.True(RunUntil(world, PlayerInput.None, 5 * Second, _ => skeleton.Position.Z > At(0, -8.5f, 1f).Z), "It does not walk up.");
+        for (var tick = 0; tick < 10 * Second; tick++)
+        {
+            world.Tick(PlayerInput.None with { Jump = true });
+            Assert.False(
+                world.Events.Any(e => e is CrossbowSkeletonWindUp) && FlatDistance(world.Player.Position, skeleton.Position) > Values.StandRange + 0.5f,
+                $"Tick {tick}: it spans already at {skeleton.Position}.");
+        }
+
+        Assert.True(FlatDistance(world.Player.Position, skeleton.Position) < Values.StandRange + 0.5f, $"It is still at {skeleton.Position}.");
     }
 }
