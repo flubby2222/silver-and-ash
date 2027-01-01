@@ -47,16 +47,17 @@ public class LevelRunTests
     [Fact]
     public void TheSameSeed_GivesTheSameRun() => AssertSame(Shortest.Value, Play(RunOrder.Shortest).Run);
 
-    // Three minutes of a run through every room are enough to tell two apart. On the standard level: the small one is
-    // climbed before they are over.
+    // Three minutes of a run through every room are enough to tell two apart. The small level with a Gorm who does not
+    // fall in that time: every room, the chests, the locks and the well come first, then his fight up to the limit.
     [Fact]
     public void TheSameSeed_GivesTheSameRunThroughAllRooms()
     {
         const int minutes = 60 * 60 * 3;
-        var first = Play(RunOrder.All, seed: 2, tickLimit: minutes, balance: Balance.Default).Run;
+        var lasting = Small with { Gorm = Small.Gorm with { MaxHealth = 100_000 } };
+        var first = Play(RunOrder.All, seed: 2, tickLimit: minutes, balance: lasting).Run;
 
         Assert.Equal(minutes, first.Numbers.Ticks);
-        AssertSame(first, Play(RunOrder.All, seed: 2, tickLimit: minutes, balance: Balance.Default).Run);
+        AssertSame(first, Play(RunOrder.All, seed: 2, tickLimit: minutes, balance: lasting).Run);
     }
 
     // The small level of this seed has a secret room behind a cracked wall (only a charged blow breaks it, and the bot
