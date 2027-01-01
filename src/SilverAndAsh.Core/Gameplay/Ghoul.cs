@@ -32,6 +32,7 @@ public sealed partial class Ghoul : IEnemy
 {
     private readonly GhoulBalance _ghoul;
     private readonly GraveChillBalance _chill;
+    private readonly RaisedStandBalance _raisedStand;
     private readonly int _corpseTicks;
     private readonly int _windUpTicks;
     private readonly int _counterTicks;
@@ -74,6 +75,7 @@ public sealed partial class Ghoul : IEnemy
         balance ??= Balance.Default;
         _ghoul = balance.Ghoul;
         _chill = balance.StatusEffects.GraveChill;
+        _raisedStand = balance.RaisedStand;
         _experience = balance.Experience.Ghoul;
         _corpseTicks = SimulationClock.SecondsToTicks(_ghoul.CorpseTime);
         _windUpTicks = SimulationClock.SecondsToTicks(_ghoul.WindUpTime);
@@ -516,9 +518,15 @@ public sealed partial class Ghoul : IEnemy
     private bool Strikes(Level level, Player player) =>
         InHitReach(player) && InFront(player) && EnemySteering.BlowReaches(level, Eye, player);
 
-    private bool IsWithin(Player player, float reach) =>
-        EnemySteering.FlatDistance(Position, player.Position) <= reach
-        && MathF.Abs(player.Position.Y - Position.Y) < BodySizes.Ghoul.Height * _body;
+    // Up to its own height above it - or standing on something not too high for it (issue #1780: a chair was a safe place).
+    private bool IsWithin(Player player, float reach)
+    {
+        var height = BodySizes.Ghoul.Height * _body;
+        var above = player.Position.Y - Position.Y;
+        return EnemySteering.FlatDistance(Position, player.Position) <= reach
+            && above > -height
+            && (above < height || RaisedStand.IsStruck(player, Position.Y, height, _raisedStand));
+    }
 
     private bool InFront(Player player)
     {

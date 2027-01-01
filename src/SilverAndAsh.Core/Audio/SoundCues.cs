@@ -805,6 +805,7 @@ public static class SoundBoard
             [PropLibrary.Bucket] = SoundKind.PropBreakSmallWood,
             [PropLibrary.Urn] = SoundKind.PropBreakClay,
             [PropLibrary.Pumpkin] = SoundKind.PropBreakSoft,
+            [PropLibrary.Pew] = SoundKind.PropBreakLargeWood,   // as the table, the nearest piece (issue #1531)
         }.ToImmutableDictionary();
 
     /// <summary>The sound of a break by material (issue #1535), for the pieces without an entry in <see cref="PropBreakKinds"/>.</summary>
@@ -826,6 +827,7 @@ public static class SoundBoard
             [PropMaterial.Chain] = SoundKind.PropHitStone,
             [PropMaterial.Iron] = SoundKind.PropHitIron,
             [PropMaterial.Straw] = SoundKind.PropBreakStraw,   // provisional (issue #1475): the straw bed does not break yet
+            [PropMaterial.Cloth] = SoundKind.PropBreakStraw,   // the nearest (issue #1531); nothing strikes the flat rug
         }.ToImmutableDictionary();
 
     // A piece's own entry first (wood has a large and a small sound), else what it is made of.

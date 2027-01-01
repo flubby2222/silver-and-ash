@@ -41,6 +41,7 @@ public sealed partial class Player
         _skills = balance.Skills;
         _consecratedFireRate = balance.ConsecratedAmmo.FireRateMultiplier;
         Position = level.PlayerStartPosition;
+        LastStoodAt = Position.Y;
         PreviousPosition = Position;
 
         Health = _player.MaxHealth;
@@ -104,7 +105,8 @@ public sealed partial class Player
 
     /// <summary>
     /// Puts the player at rest with their feet on <paramref name="feet"/> - only for building photo scenes (issue #224),
-    /// which is why it is internal: no game rule moves a player like this.
+    /// which is why it is internal: no game rule moves a player like this. <see cref="LastStoodAt"/> follows in the next tick
+    /// on the ground: a room that pushes a player in does not touch down for them.
     /// </summary>
     internal void PlaceAt(Vector3 feet)
     {
@@ -139,6 +141,7 @@ public sealed partial class Player
     internal void TeleportTo(Vector3 feet)
     {
         PlaceAt(feet);
+        LastStoodAt = feet.Y;
         _pullTicksLeft = 0;
         _dashTicksLeft = 0;
         _dodgeTicksLeft = 0;
@@ -178,6 +181,13 @@ public sealed partial class Player
 
     /// <summary>True while the feet are on the ground. Jumping is only possible from here.</summary>
     public bool IsGrounded { get; private set; } = true;
+
+    /// <summary>
+    /// Height of the surface - floor, step or prop - this player stands on; in the air the one they jumped or fell off.
+    /// So an enemy can tell somebody standing on a chair from somebody jumping as high (<see cref="RaisedStand"/>, issue #1780).
+    /// A prop whose edge lifts the feet while the player still flies upwards does not count: nobody stands there yet.
+    /// </summary>
+    internal float LastStoodAt { get; private set; }
 
     /// <summary>
     /// True while the speed bonus of a perfect jump is active: from a perfectly timed jump
@@ -999,6 +1009,8 @@ public sealed partial class Player
         var gravity = IsDashing ? 0f : _player.Gravity;
         (Position, Velocity, var grounded) = MoveUpOrDown(gravity, boxes);
         IsGrounded = grounded;
+        // Flying upwards past the edge of a prop also counts as grounded (the step lifts the feet), but nobody stands there yet.
+        LastStoodAt = grounded && Velocity.Y <= 0f ? Position.Y : LastStoodAt;
         _ticksInAir = grounded ? 0 : _ticksInAir + 1;
 
         // A dash up or down ends where ceiling or floor stop it - but not at the foot of a step or on stairs (issue #1420).

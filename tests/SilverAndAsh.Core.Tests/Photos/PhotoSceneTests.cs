@@ -123,8 +123,8 @@ public class PhotoSceneTests
             "wall-tile-fan-stack-2m", "wall-tile-fan-stack-9m", "wall-tile-tomb-low-2m", "wall-tile-tomb-low-9m", "wall-tile-collapse-low-2m", "wall-tile-collapse-low-9m",
             "wall-tiles-6m", "wall-tiles-8m", "wall-tiles-corridor", "wall-tiles-level",
             "start-room", "room-combat", "room-corridor", "room-treasure", "room-secret", "room-boss",
-            "ghoul-4m", "ghoul-10m", "bat-4m", "bat-10m", "ghoul-windup", "gorm", "hud-weapons", "inventory", "inventory-items", "inventory-items-many", "inventory-items-scrolled","inventory-card-weapon", "inventory-card-item", "map", "map-skillpoint", "map-doors", "map-travel", "map-travel-sealed",
-            "model-probe-4m", "model-probe-10m", "chests-4m", "chests-3m", "chest-unlatching", "chest-reveal-common", "chest-reveal-rare", "chest-reveal-epic", "chest-reveal-vampiric", "chest-reveal-flashing", "chest-first-find-flashing", "chest-first-find-black", "chest-first-find-splinters", "chest-first-find-done", "chest-first-find-weapon-splinters", "chest-first-find-axe-splinters", "showroom-hunter-walk", "showroom-hunter-turn", "pistol-recoil", "pistol-recoil-consecrated", "blade-charged", "blade-swing-half", "blade-swing-full", "club-rest", "club-swing-half", "club-charged", "club-swing-full", "club-charged-release", "showroom-club", "hud-rifle",
+            "ghoul-4m", "ghoul-10m", "bat-4m", "bat-10m", "ghoul-windup", "gorm", "hud-weapons", "inventory", "inventory-items", "inventory-items-many", "inventory-items-scrolled","inventory-card-weapon", "inventory-card-item", "inventory-card-whip", "map", "map-skillpoint", "map-doors", "map-travel", "map-travel-sealed",
+            "model-probe-4m", "model-probe-10m", "chests-4m", "chests-3m", "chest-unlatching", "chest-reveal-common", "chest-reveal-rare", "chest-reveal-epic", "chest-reveal-vampiric", "chest-reveal-legendary", "chest-reveal-flashing", "chest-first-find-flashing", "chest-first-find-black", "chest-first-find-splinters", "chest-first-find-done", "chest-first-find-weapon-splinters", "chest-first-find-axe-splinters", "showroom-hunter-walk", "showroom-hunter-turn", "pistol-recoil", "pistol-recoil-consecrated", "blade-charged", "blade-swing-half", "blade-swing-full", "club-rest", "club-swing-half", "club-charged", "club-swing-full", "club-charged-release", "showroom-club", "hud-rifle",
             "bat-screech", "bat-dive", "gorm-swing-windup", "gorm-swing", "gorm-throw-windup", "gorm-phase2", "gorm-roar-deflect", "gorm-roar-axe", "hud-reload", "hud-texts",
             "hud-calm", "hud-calm-life-235", "hud-items", "hud-boss", "hud-boss-life-235", "hud-skillpoint", "hud-skillpoints", "hud-pickup",
             "hud-reload-start", "hud-reload-mid", "hud-hit", "hud-lowlife", "hud-skillpoint-glow", "hud-blunderbuss", "hud-melee",
@@ -149,7 +149,7 @@ public class PhotoSceneTests
             "teleporter-locked-3m", "teleporter-unlocked-3m", "teleporter-locked-10m", "teleporter-unlocked-10m",
             "stairs-hole", "stairs-in-hole", // issue #1813
             "teleporter-in-use", "teleporter-hint", "menu-travel", "menu-travel-sealed", "menu-travel-seed14", "menu-travel-seed23", "room-antechamber",
-            "equipment-rifle", "equipment-swap", "equipment-common", "equipment-rare", "equipment-epic", "equipment-vampiric", "equipment-axe", "equipment-blade", "equipment-crossbow", "menu-levelup-equipment", "equipment-taken-epic", "equipment-taken-vampiric",
+            "equipment-rifle", "equipment-swap", "equipment-common", "equipment-rare", "equipment-epic", "equipment-legendary", "equipment-vampiric", "equipment-axe", "equipment-blade", "equipment-crossbow", "menu-levelup-equipment", "equipment-taken-epic", "equipment-taken-vampiric",
             "effect-card-marked", "effect-card-flame", "effect-card-chill", "effect-card-stun", "effect-card-leech", "effect-inventory", "effect-hud", "effect-hud-2", "effect-taken", "effect-room", // issue #1580
             "menu-title", "menu-pause", "menu-settings", "menu-settings-gif", "menu-quit", "menu-sample", "menu-end", "menu-levelup", "menu-levelup-late",
             "ghoul-shotbody-front", "ghoul-shotbody-side",
@@ -218,6 +218,9 @@ public class PhotoSceneTests
             "dungeon-2m-chained-wall", "dungeon-2m-ball-and-chain", "dungeon-2m-straw-bed", "dungeon-2m-iron-cage", "dungeon-2m-hanging-chain",
             "dungeon-2m-grille-door", "dungeon-9m-chained-wall", "dungeon-9m-ball-and-chain", "dungeon-9m-straw-bed", "dungeon-9m-iron-cage",
             "dungeon-9m-hanging-chain", "dungeon-9m-grille-door", // issue #1475
+            "paket4-2m-pew", "paket4-2m-pew-damaged", "paket4-2m-pew-broken", "paket4-2m-grave-cross", "paket4-2m-rug",
+            "paket4-5m-pew", "paket4-5m-pew-damaged", "paket4-5m-pew-broken", "paket4-5m-grave-cross", "paket4-5m-rug",
+            "paket4-9m-pew", "paket4-9m-pew-damaged", "paket4-9m-pew-broken", "paket4-9m-grave-cross", "paket4-9m-rug", // issue #1531
             "height-35", "height-45", "height-60", "height-80", "height-stairs-80", // issue #1405
             "earth-room", "earth-room-around", "earth-room-corner", "earth-room-corner-around", "earth-room-yoke", "earth-room-gap",
             "earth-room-10m", "earth-room-back", "earth-room-wall", "earth-room-breach-a", "earth-room-breach-b", "earth-room-breach-c",
@@ -1588,6 +1591,26 @@ public class PhotoSceneTests
         var target = Assert.IsType<ItemDrop>(world.InteractionTarget(world.Player));
         Assert.Equal(tier, target.Piece.Tier);
         Assert.True(target.OfferFor(world.Player).IsPossible);
+    }
+
+    // Issue #1799: Legendary has no item, so its scene shows its weapon.
+    [Fact]
+    public void The_legendary_scene_looks_at_the_whip_within_reach()
+    {
+        var world = Built("equipment-legendary").World;
+
+        var target = Assert.IsType<WeaponDrop>(world.InteractionTarget(world.Player));
+        Assert.Equal(WeaponKind.Whip, target.Kind);
+        Assert.Equal(ItemTier.Legendary, target.Piece.Tier);
+        Assert.True(target.OfferFor(world.Player).IsPossible);
+    }
+
+    [Fact]
+    public void The_legendary_reveal_scene_brings_up_the_whip()
+    {
+        var drop = Assert.Single(Built("chest-reveal-legendary").World.EquipmentDrops);
+
+        Assert.Equal(Equipment.Of(WeaponKind.Whip), drop.Piece);
     }
 
     // Issue #832: the prompt shows only within reach - each scene ends looking at a piece of its tier on the floor,

@@ -22,13 +22,12 @@ internal static class LootShimmerScenes
     // Ticks before a picture: the pieces lie still and are somewhere in their pulse (each at its own place by its id).
     private const int Settled = 30;
 
-    // One item of every tier with equipment (Legendary has none yet, issue #1305), the weakest first, and the throwing
-    // knives (Vampiric) with their own shape.
+    // One item of every tier that has an item, the weakest first. Legendary has none: the row shows its whip instead.
     private static readonly ItemKind[] ItemOfEachTier = [ItemKind.HuntersBoots, ItemKind.SilverRosary, ItemKind.BladeParry, ItemKind.Leech];
 
     public static PhotoScene[] All() =>
     [
-        new("loot-shimmer-3m", "Loot of every tier with equipment 3 m away, an item of each (boxes) and the throwing knives: each floats without a plate, lights up, glows on the floor and throws sparks in the colour of its tier (issue #825).",
+        new("loot-shimmer-3m", "Loot of every tier with equipment 3 m away: an item of each tier that has one, the whip (Legendary) and the throwing knives: each floats without a plate, lights up, glows on the floor and throws sparks in the colour of its tier (issue #825).",
             studio => new PhotoSetup(TierRow(studio, 3f)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
         new("loot-shimmer-8m", "The same loot of every tier with equipment 8 m away: can each piece and its tier still be told? (issue #825)",
             studio => new PhotoSetup(TierRow(studio, 8f)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
@@ -44,7 +43,7 @@ internal static class LootShimmerScenes
             studio => new PhotoSetup(Hall(studio, 2f, 0.35f, [new ExhibitWeapon(WeaponKind.Blunderbuss, default)], [], (_, _) => null)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
         new("loot-shimmer-long-3m", "The rifle and the blunderbuss lying side by side 3 m away, with the throwing knives: can the two long weapons be told apart from each other and from the knives? (issue #892)",
             studio => new PhotoSetup(Hall(studio, 3f, 0.3f, LongRow(), [], (_, _) => null)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
-        new("loot-shimmer-melee-3m", "The club, the hunting axe and the whip lying as loot side by side 3 m away: each as its own model, lit up in the colour of its tier (Common, Epic, Epic) with its glow on the floor (issue #999).",
+        new("loot-shimmer-melee-3m", "The club, the hunting axe and the whip lying as loot side by side 3 m away: each as its own model, lit up in the colour of its tier (Common, Epic, Legendary) with its glow on the floor (issue #999).",
             studio => new PhotoSetup(MeleeRow(studio, 3f)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
         new("loot-shimmer-melee-5m", "The same three melee weapons as loot 5 m away: can each be told from the others and from a plain bar? (issue #999)",
             studio => new PhotoSetup(MeleeRow(studio, 5f)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
@@ -105,9 +104,24 @@ internal static class LootShimmerScenes
     // above the hands.
     private const float NearClipLook = -0.5f;
 
-    private static GameWorld TierRow(PhotoStudio studio, float metres, float lookHeight = 0.3f) =>
-        Hall(studio, metres, lookHeight, [new ExhibitWeapon(WeaponKind.ThrowingKnives, new Vector3(1.8f, 0f, 0f))],
-            Row(ItemOfEachTier, 0.9f, -0.45f), (_, _) => null);
+    // Six pieces 0.9 m apart, the weakest first: the whip takes the place of Legendary between the items, the throwing
+    // knives (Vampiric, with their own shape) end the row.
+    private static GameWorld TierRow(PhotoStudio studio, float metres, float lookHeight = 0.3f)
+    {
+        List<ExhibitItem> items =
+        [
+            new(ItemOfEachTier[0], new Vector3(-2.25f, 0f, 0f)),
+            new(ItemOfEachTier[1], new Vector3(-1.35f, 0f, 0f)),
+            new(ItemOfEachTier[2], new Vector3(-0.45f, 0f, 0f)),
+            new(ItemOfEachTier[3], new Vector3(1.35f, 0f, 0f)),
+        ];
+        List<ExhibitWeapon> weapons =
+        [
+            new(WeaponKind.Whip, new Vector3(0.45f, 0f, 0f)),
+            new(WeaponKind.ThrowingKnives, new Vector3(2.25f, 0f, 0f)),
+        ];
+        return Hall(studio, metres, lookHeight, weapons, items, (_, _) => null);
+    }
 
     private static List<ExhibitWeapon> LongRow() =>
     [

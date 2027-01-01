@@ -28,6 +28,7 @@ internal sealed partial class PropBreak
     private const string Table = "tisch";
     private const string Chair = "stuhl";
     private const string Crate = "kiste";
+    private const string Pew = "betbank";
 
     private static readonly Color[] Wood = [new(113, 94, 65, 255), new(134, 118, 90, 255), new(157, 143, 114, 255)];
     private static readonly Color[] Clay = [new(112, 89, 66, 255), new(132, 113, 91, 255), new(155, 138, 115, 255)];
@@ -39,6 +40,7 @@ internal sealed partial class PropBreak
     private readonly string? _crate;
     private readonly IReadOnlyDictionary<string, Shape> _intact;
     private readonly IReadOnlyDictionary<string, Shape> _broken;
+    private readonly IReadOnlyDictionary<string, Shape>? _damaged;
     private readonly Vector3 _foot;
     private readonly List<Still> _still = [];
     private readonly List<Morph> _morphs = [];
@@ -57,8 +59,12 @@ internal sealed partial class PropBreak
     /// <param name="intact">The parts of the whole model by name, in the model's space.</param>
     /// <param name="broken">Those of the broken one.</param>
     /// <param name="foot">The middle of the prop's foot in that space.</param>
-    public PropBreak(string model, string? node, IReadOnlyDictionary<string, Shape> intact, IReadOnlyDictionary<string, Shape> broken, Vector3 foot)
+    /// <param name="damaged">Those of the damaged one, which stands after a blow it survived, or null without one.</param>
+    public PropBreak(
+        string model, string? node, IReadOnlyDictionary<string, Shape> intact, IReadOnlyDictionary<string, Shape> broken, Vector3 foot,
+        IReadOnlyDictionary<string, Shape>? damaged = null)
     {
+        _damaged = damaged;
         _crate = node;
         _prop = node is null ? model : Crate;
         (_intact, _broken, _foot) = (intact, broken, foot);
@@ -207,8 +213,9 @@ internal sealed partial class PropBreak
         Flash(flash, 0f);
     }
 
-    // The prop as it stood before the last blow: whole, or with the harm the blows before have left.
-    private void DrawWhole(Matrix4x4 world)
+    // The prop as it stood before the last blow: whole, or with the harm the blows before have left. A piece with a damaged
+    // model (issue #1531) shows that one once its first blow has arrived.
+    private void DrawWhole(Matrix4x4 world, bool arrived = true)
     {
         if (_crate is not null)
         {
@@ -220,7 +227,8 @@ internal sealed partial class PropBreak
         }
         else
         {
-            foreach (var shape in _intact.Values)
+            var parts = _damaged is not null && _blows.Count > 0 && arrived ? _damaged : _intact;
+            foreach (var shape in parts.Values)
             {
                 DrawShape(shape, world);
             }
@@ -289,6 +297,7 @@ internal sealed partial class PropBreak
         [Table] = (prop, direction, melee) => prop.BuildTable(direction, melee),
         [Chair] = (prop, direction, melee) => prop.BuildChair(direction, melee),
         [Crate] = (prop, direction, melee) => prop.BuildCrate(direction, melee),
+        [Pew] = (prop, direction, _) => prop.BuildPew(direction),
     };
 
     private static Vector3 Radial(float degrees) => new(MathF.Sin(degrees * MathF.PI / 180f), 0f, MathF.Cos(degrees * MathF.PI / 180f));

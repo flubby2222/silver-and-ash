@@ -34,8 +34,7 @@ public class ChestRevealSoundTests
     };
 
     /// <summary>
-    /// The tiers a real chest can hold today: Legendary has no piece yet (issue #1305), so its sound is ready in the pack but no
-    /// chest can reveal it; it joins these tests by itself with the first Legendary piece.
+    /// The tiers a real chest can hold: those with a piece - all five since the whip is Legendary (issue #1799).
     /// </summary>
     public static TheoryData<ItemTier, SoundKind, string> RevealsOfPieces
     {
