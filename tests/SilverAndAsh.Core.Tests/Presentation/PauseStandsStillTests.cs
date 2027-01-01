@@ -156,14 +156,14 @@ public class PauseStandsStillTests
         {
             if (live == 200)
             {
-                menuOpen = FocusPause.MenuOpen(menuOpen, focused: false);
+                menuOpen = FocusPause.MenuOpen(menuOpen, windowFocused: false);
                 Assert.True(menuOpen);
                 for (var i = 0; i < 100; i++)
                 {
                     loop.Run(menuOpen, frame: 0.1f);   // in the background the frames are long
                 }
 
-                menuOpen = FocusPause.MenuOpen(menuOpen, focused: true);
+                menuOpen = FocusPause.MenuOpen(menuOpen, windowFocused: true);
                 Assert.True(menuOpen);   // stays open until it is closed
                 menuOpen = false;
             }
@@ -251,8 +251,10 @@ public class PauseStandsStillTests
 
         for (var toggle = 0; toggle < 20; toggle++)
         {
+            sounds[click].Playing = true;             // the click of the last "Continue" still rings
             Frames(held, sounds, menuOpen: true);
-            sounds[click].Playing = true;             // "Continue" clicks in the menu
+            Assert.True(sounds[click].Heard);
+            sounds[click].Playing = true;             // a button of the pause menu clicks
             Frames(held, sounds, menuOpen: true, count: 3);
 
             Assert.True(sounds[click].Heard);
