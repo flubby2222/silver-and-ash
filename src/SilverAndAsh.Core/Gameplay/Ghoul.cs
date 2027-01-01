@@ -91,7 +91,7 @@ public sealed partial class Ghoul : IEnemy
         _steering = new EnemySteering(
             BodySizes.Ghoul.Radius * _body, BodySizes.Ghoul.Height * _body, balance.Player.Gravity,
             SimulationClock.SecondsToTicks(_ghoul.RepathTime));
-        _surrounding = new Surrounding(balance.Surround, _attackReach, SimulationClock.SecondsToTicks(_ghoul.RepathTime));
+        _surrounding = new Surrounding(balance.Surround, _attackReach, SimulationClock.SecondsToTicks(Surrounding.StraightTime));
         MaxHealth = _variant is null ? _ghoul.MaxHealth : EnemyVariants.Scaled(_ghoul.MaxHealth, _variant.HealthFactor);
         _attackDamage = _variant is null ? _ghoul.AttackDamage : EnemyVariants.Scaled(_ghoul.AttackDamage, _variant.DamageFactor);
         KeyChance = _variant?.KeyChance ?? balance.Keys.EnemyChance;
@@ -553,16 +553,28 @@ public sealed partial class Ghoul : IEnemy
         }
 
         var heading = _steering.PastSolids(level, Position, point);
-        if (Leap is null && ComesIntoReach(ways, level, Position, target))   // one that leaps comes in its own way, past its target
+        if (Leap is null)   // one that leaps comes in its own way, past its target
         {
-            var place = _surrounding.Next(Position, target, _surrounding.Push(this, target, others), aside =>
-                IsFreeWay(ways, level, Position, aside) && ComesIntoReach(ways, level, aside, target));
-            heading = place == target.Position ? heading : place;   // straight on it goes its usual way
+            heading = TurnedAside(ways, level, target, others) ?? heading;
         }
 
         _awaitsTurn = false;
         FaceTowards(heading);
         Move(level, Facing * (_ghoul.Speed * GraveChill.Pace(Status, _chill)), obstacles);
+    }
+
+    // Where it heads for to come from another side than the others (issue #1816); null: it goes its usual way.
+    private Vector3? TurnedAside(Level ways, Level level, Player target, IEnumerable<IEnemy> others)
+    {
+        if (!ComesIntoReach(ways, level, Position, target))
+        {
+            _surrounding.KeepStraight();
+            return null;
+        }
+
+        var place = _surrounding.Next(Position, target, _surrounding.Push(this, target, others), aside =>
+            _steering.IsFreeWay(ways, level, Position, aside) && ComesIntoReach(ways, level, aside, target));
+        return place == target.Position ? null : place;
     }
 
     // Straight on until it can strike. Not up to the target itself: by a wall a ghoul, wider than a player, has no room there.
@@ -571,11 +583,8 @@ public sealed partial class Ghoul : IEnemy
         var back = (from - target.Position) with { Y = 0f };
         var distance = back.Length();
         var place = distance <= _attackReach ? from : target.Position + (back * (_attackReach / distance));
-        return IsFreeWay(ways, level, from, place);
+        return _steering.IsFreeWay(ways, level, from, place);
     }
-
-    private bool IsFreeWay(Level ways, Level level, Vector3 from, Vector3 to) =>
-        _steering.CanGoStraight(ways, from, to) && _steering.PastSolids(level, from, to) == to;
 
     /// <summary>Another attack is on its way to the target (issue #1403): it stays in reach, looks at the target and prowls round it.</summary>
     private void AwaitTurn(Level level, Player target, IReadOnlyList<CylinderBody> obstacles)

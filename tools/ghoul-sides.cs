@@ -2,7 +2,7 @@
 // A developer tool, not part of the game: it ticks real worlds of SilverAndAsh.Core.
 //
 //   dotnet run -c Release tools/ghoul-sides.cs -- [--balance assets/balance.json] [--seeds 10] [--seconds 15] [--ghouls 3,4,5]
-//                                                 [--from 2] [--near 8] [--budget 10] [--places hall,rooms] [--rule off,on]
+//                                                 [--from 2] [--near 8] [--budget 10] [--places hall,rooms,furnished] [--rule off,on]
 //                                                 [--only "niches stands"] [--each]
 //
 // --only counts only the rows whose place and player contain that text, --each writes a row for every seed.
@@ -17,6 +17,9 @@
 //   circles    runs along a circle 6 m wide (in the hall only)
 //   turning    runs another way every half second
 //
+// "furnished" (only if --places names it) is another small hall with props at random for every seed and five ghouls far from the
+// player, who strafes, kites or turns: there the ways are narrow.
+//
 // In a room nobody backs into the doorway again: in the game it is shut during a fight, here it is an open niche, and whoever
 // stands in it has everybody in a row before them whatever the ghouls do.
 //
@@ -30,6 +33,7 @@
 //   hits/s     hits the player takes in a second
 //   turns      how often one that walks turns by more than 120 degrees from one tick to the next, for each ghoul and minute
 //   way        degrees its way bends in a second while it walks: a tremble shows here
+//   trembles   how often one with nobody within 1.6 m turns like that three times or more within a second, in all runs together
 //   stuck      ghouls that have not drawn back once in the last 6 s of the run although the player stands
 #:project ../src/SilverAndAsh.Core/SilverAndAsh.Core.csproj
 #:property PublishAot=false
@@ -75,8 +79,8 @@ var places = (Option("--places") ?? "hall,rooms").Split(',');
 
 Console.WriteLine($"{seeds} seeds of {seconds} s each, counted from {from} s on within {near} m");
 Console.WriteLine();
-Console.WriteLine("| place | player | rule | ghouls | sides | empty | in a row | blow | hits/s | turns | way | stuck |");
-Console.WriteLine("|---|---|---|---|---|---|---|---|---|---|---|---|");
+Console.WriteLine("| place | player | rule | ghouls | sides | empty | in a row | blow | hits/s | turns | way | trembles | stuck |");
+Console.WriteLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|");
 if (places.Contains("hall"))
 {
     foreach (var count in (Option("--ghouls") ?? "3,4,5").Split(',').Select(int.Parse))
@@ -105,6 +109,17 @@ if (places.Contains("rooms"))
     }
 }
 
+if (places.Contains("furnished"))
+{
+    foreach (var how in new[] { "strafes", "kites", "turning" })
+    {
+        foreach (var (rule, balance) in rules)
+        {
+            Row("furnished", how, rule, Enumerable.Range(1, seeds).Select(seed => (Furnished(seed, balance), new Random(seed))));
+        }
+    }
+}
+
 void Row(string place, string how, string rule, IEnumerable<(GameWorld, Random)> worlds)
 {
     if (!$"{place} {how}".Contains(Option("--only") ?? ""))
@@ -116,7 +131,7 @@ void Row(string place, string how, string rule, IEnumerable<(GameWorld, Random)>
     var seed = 0;
     foreach (var (world, random) in worlds)
     {
-        Watch(world, random, how, place.StartsWith("hall") ? 0 : 3 * Second / 2, all);
+        Watch(world, random, place, how, place.StartsWith("hall") || place == "furnished" ? 0 : 3 * Second / 2, all);
         seed++;
         if (args.Contains("--each"))
         {
@@ -144,12 +159,39 @@ static GameWorld Hall(int count, int seed, Balance balance)
         LevelParser.Parse(map).WithEnemies([.. bunch[..count].Select(each => (Middle + each.Item1 + shift, Middle + each.Item2))], []), seed, balance);
 }
 
-void Watch(GameWorld world, Random random, string how, int walksIn, Sides all)
+// Six to twelve cells wide, with a prop on every 8th to 33rd cell; the ghouls come from the free cells farthest from the player.
+static GameWorld Furnished(int seed, Balance balance)
+{
+    const string Props = "bpctseuk";
+    var random = new Random(seed);
+    var size = 6 + random.Next(7);
+    var share = 0.03 + (random.NextDouble() * 0.09);
+    var rows = Enumerable.Range(0, size + 2)
+        .Select(z => Enumerable.Range(0, size + 2)
+            .Select(x => x == 0 || z == 0 || x > size || z > size ? '#' : random.NextDouble() < share ? Props[random.Next(Props.Length)] : '.').ToArray())
+        .ToArray();
+    var (playerX, playerZ) = (1 + random.Next(size), 1 + random.Next(size));
+    rows[playerZ][playerX] = 'P';
+    var far = Enumerable.Range(0, (size + 2) * (size + 2)).Select(i => (X: i % (size + 2), Z: i / (size + 2)))
+        .Where(cell => rows[cell.Z][cell.X] == '.')
+        .OrderByDescending(cell => Math.Abs(cell.X - playerX) + Math.Abs(cell.Z - playerZ)).Take(5).ToList();
+    var world = new GameWorld(LevelParser.Parse(string.Join('\n', rows.Select(row => new string(row)))).WithEnemies(far, []), seed, balance);
+    foreach (var ghoul in world.Ghouls)
+    {
+        ghoul.TakeDamage(1, []);   // awake, also those who do not see the player yet
+    }
+
+    return world;
+}
+
+void Watch(GameWorld world, Random random, string place, string how, int walksIn, Sides all)
 {
     var (noticed, first) = (-1, -1);
     var middle = world.Player.Position;   // in a room the doorway
     var way = Vector3.UnitX;
     var (before, headings, drewBack) = (new Dictionary<int, Vector3>(), new Dictionary<int, Vector3>(), new Dictionary<int, int>());
+    var turnedAt = new Dictionary<int, List<int>>();
+    noticed = place == "furnished" ? 0 : noticed;
     for (var tick = 0; noticed < 0 ? tick < 20 * Second : tick < noticed + (seconds * Second); tick++)
     {
         var ghouls = world.Ghouls.Where(each => each.IsHittable).ToList();
@@ -188,6 +230,11 @@ void Watch(GameWorld world, Random random, string how, int walksIn, Sides all)
                 all.Walked++;
                 all.Bent += bend;
                 all.Turned += bend > 120f ? 1 : 0;
+                if (bend > 120f && world.Ghouls.All(each => each == ghoul || Vector3.Distance(each.Position, ghoul.Position) > 1.6f))
+                {
+                    turnedAt.TryAdd(ghoul.Id, []);
+                    turnedAt[ghoul.Id].Add(tick);
+                }
             }
 
             headings[ghoul.Id] = heading;
@@ -196,6 +243,16 @@ void Watch(GameWorld world, Random random, string how, int walksIn, Sides all)
         if (tick - noticed >= from * Second && tick % (Second / 4) == 0)
         {
             all.Count(ghouls.Select(each => (each.Position - world.Player.Position) with { Y = 0f }).Where(each => each.Length() <= near).ToList());
+        }
+    }
+
+    foreach (var ticks in turnedAt.Values)
+    {
+        for (var i = 0; i < ticks.Count;)
+        {
+            var together = ticks.Skip(i).TakeWhile(each => each < ticks[i] + Second).Count();
+            all.Trembles += together >= 3 ? 1 : 0;
+            i += together;
         }
     }
 
@@ -293,6 +350,8 @@ internal sealed class Sides
 
     public int Turned { get; set; }
 
+    public int Trembles { get; set; }
+
     public int Stuck { get; set; }
 
     public List<float> FirstBlows { get; } = [];
@@ -314,8 +373,8 @@ internal sealed class Sides
     }
 
     public string Text() => _samples == 0
-        ? "- | - | - | - | - | - | - | - | -"
-        : $"{_ghouls / _samples:0.0} | {_groups / _samples:0.00} | {_empty / _samples:0} | {100 * _behind / _samples:0} % | {FirstBlows.Average():0.0} | {Hits * 60.0 / Ticks:0.00} | {Turned * 3600.0 / Math.Max(1, Walked):0.0} | {Bent * 60 / Math.Max(1, Walked):0} | {Stuck}";
+        ? "- | - | - | - | - | - | - | - | - | -"
+        : $"{_ghouls / _samples:0.0} | {_groups / _samples:0.00} | {_empty / _samples:0} | {100 * _behind / _samples:0} % | {FirstBlows.Average():0.0} | {Hits * 60.0 / Ticks:0.00} | {Turned * 3600.0 / Math.Max(1, Walked):0.0} | {Bent * 60 / Math.Max(1, Walked):0} | {Trembles} | {Stuck}";
 
     private static bool IsBehind(Vector3 one, Vector3 other)
     {

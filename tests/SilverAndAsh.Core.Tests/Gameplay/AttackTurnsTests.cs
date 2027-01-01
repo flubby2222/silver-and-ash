@@ -247,7 +247,7 @@ public class AttackTurnsTests
             }
         }
 
-        Assert.True(waited > 5 * Second, $"only {waited} ticks of waiting");
+        Assert.True(waited > 15 * Second, $"only {waited} ticks of waiting");
         Assert.True(stood < waited / 4, $"stood still in {stood} of {waited} ticks");
     }
 

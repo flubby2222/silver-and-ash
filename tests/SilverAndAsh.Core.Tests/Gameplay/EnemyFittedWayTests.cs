@@ -70,6 +70,19 @@ public class EnemyFittedWayTests
     }
 
     [Fact]
+    public void Whether_a_straight_way_is_free_does_not_depend_on_the_way_it_follows()
+    {
+        // On the way that fits it goes past no solid any more (PastSolids): asked with that, the two props in between were gone (issue #1816).
+        var position = WalkUntilFitted();
+        var behindProps = new Vector3(7f, 0f, 5f);
+
+        Assert.True(_gorm.CanGoStraight(_level, position, behindProps));
+        Assert.Equal(behindProps, _gorm.PastSolids(_level, position, behindProps));
+        Assert.False(_gorm.IsFreeWay(_level, _level, position, behindProps));
+        Assert.True(_gorm.IsFreeWay(_level, _level, position, position));
+    }
+
+    [Fact]
     public void It_keeps_that_way_when_the_next_search_is_due()
     {
         var position = WalkUntilFitted();

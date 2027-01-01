@@ -244,6 +244,84 @@ public class SurroundingTests
         Assert.True(slow == 0, $"{slow} of {walked} ticks slower than {share} of free");
     }
 
+    // Found with a player who walks another way every half second. Before a ghoul went its usual way for a while past a corner
+    // or a prop, one that stood alone turned round 17, 15 and 3 times within a second here: aside where the way was free, and
+    // back where it was not one step further (pull request #1876).
+    [Theory]
+    [InlineData(291, "#.........#", "#.........#", "#.........#", "#.........#", "#.........#", "#.......k.#", "#..c...s..#", "#.....cs..#")]
+    [InlineData(163, "#.........#", "#.........#", "#.........#", "#....k....#", "#...k.b...#", "#....s....#", "#.s.c...c.#", "#...b...s.#")]
+    [InlineData(448, "#.........#", "#.........#", "#.........#", "#....#....#", "#.........#", "#.......#.#", "#......#.##", "#.#.....#.#")]
+    public void Nobody_turns_to_and_fro_by_a_corner_or_a_prop(int seed, params string[] rows)
+    {
+        var world = World(string.Join('\n', ["###########", .. rows, "#....P....#", "###########"]), On, (5, 1), (5, 2), (4, 1), (6, 1));
+        var random = new Random(seed);
+        var way = Vector2.Zero;
+        var last = new Dictionary<int, Vector3>();
+        var turns = world.Ghouls.ToDictionary(ghoul => ghoul.Id, _ => new List<int>());
+        for (var tick = 0; tick < 8 * Second; tick++)
+        {
+            if (tick % (Second / 2) == 0)
+            {
+                var (sin, cos) = MathF.SinCos(random.NextSingle() * MathF.Tau);
+                way = new Vector2(sin, cos);
+            }
+
+            var before = world.Ghouls.ToDictionary(ghoul => ghoul.Id, ghoul => ghoul.Position);
+            world.Tick(Walk(way));
+            foreach (var ghoul in world.Ghouls.Where(ghoul => ghoul.State == GhoulState.Chasing && FlatDistance(ghoul.Position, world.Player.Position) > 2f))
+            {
+                var step = (ghoul.Position - before[ghoul.Id]) with { Y = 0f };
+                if (step.Length() * Second < 0.3f)
+                {
+                    continue;
+                }
+
+                // In a crowd they push each other; here only one that has room all round counts.
+                var alone = world.Ghouls.All(other => other == ghoul || FlatDistance(other.Position, ghoul.Position) > 1.6f);
+                if (alone && last.TryGetValue(ghoul.Id, out var earlier) && Vector3.Dot(earlier, Vector3.Normalize(step)) < -0.5f)
+                {
+                    turns[ghoul.Id].Add(tick);
+                }
+
+                last[ghoul.Id] = Vector3.Normalize(step);
+            }
+        }
+
+        Assert.All(turns.Values, ticks => Assert.All(ticks, first => Assert.InRange(ticks.Count(tick => tick >= first && tick < first + Second), 1, 2)));
+    }
+
+    [Fact]
+    public void Nobody_turns_aside_to_where_a_wall_is_in_its_way()
+    {
+        // Two walls left and right of the straight way: beside it there is room, but no way on to the player from there.
+        string[] rows = ["###########", .. Enumerable.Repeat("#.........#", 7), "#...#.#...#", "#....P....#", "###########"];
+        var world = World(string.Join('\n', rows), On, (5, 1), (5, 2), (4, 1), (6, 1));
+        var steering = new EnemySteering(BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height, On.Player.Gravity, StraightTicks);
+        bool ComesIntoReach(Vector3 from) =>
+            steering.IsFreeWay(world.Level, world.Level, from, Vector3.Lerp(world.Player.Position, from, Reach / FlatDistance(from, world.Player.Position)));
+
+        var aside = 0;
+        for (var tick = 0; tick < 3 * Second; tick++)
+        {
+            var before = world.Ghouls.ToDictionary(ghoul => ghoul.Id, ghoul => ghoul.Position);
+            world.Tick(PlayerInput.None);
+            foreach (var ghoul in world.Ghouls.Where(ghoul => ghoul.State == GhoulState.Chasing))
+            {
+                var from = before[ghoul.Id];
+                if (FlatDistance(from, world.Player.Position) < 3f || !ComesIntoReach(from))
+                {
+                    continue;
+                }
+
+                var straight = Vector3.Normalize((world.Player.Position - from) with { Y = 0f });
+                aside += Vector3.Dot(straight, ghoul.Facing) < 0.99f ? 1 : 0;
+                Assert.True(ComesIntoReach(from + ghoul.Facing), $"tick {tick}: {ghoul.Id} goes from {from} towards {ghoul.Facing}");
+            }
+        }
+
+        Assert.True(aside > Second / 2, $"{aside} ticks aside: this test shows nothing");
+    }
+
     // ----- How far the others push one aside -----
 
     // The player stands in the middle; a ghoul at that angle (degrees, from +X to +Z) and distance has noticed it.
