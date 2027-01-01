@@ -59,9 +59,10 @@ namespace SilverAndAsh.Core;
 /// Null: the real keyboard and mouse.
 /// </param>
 /// <param name="Hidden">
-/// <c>--hidden</c>: take the photos, film the clips or run the bench with a window that is never shown, without sound and
-/// without the player's data folder (issue #1434, see <see cref="DataFolder"/>) - for test runs on a computer somebody is
-/// working at. Only with <c>--photo</c>, <c>--clip</c> or <c>--bench</c>, and only in the debug version.
+/// <c>--hidden</c>: take the photos, film the clips, run the bench or play an input script with a window that is never
+/// shown, without sound and without the player's data folder (issue #1434, see <see cref="DataFolder"/>) - for test runs on a
+/// computer somebody is working at. Only with <c>--photo</c>, <c>--clip</c>, <c>--bench</c> or <c>--input-script</c> (issue
+/// #1866, then with <c>--out</c> as the folder of the drive, see <see cref="HiddenDrive"/>), and only in the debug version.
 /// </param>
 /// <param name="ClipTimes">
 /// <c>--clip-times</c>: while filming the clips also write down how long every picture took and name the longest one
@@ -225,12 +226,14 @@ public sealed partial record LaunchOptions(
     /// <summary>The combinations that do not go together, checked in this order once every option is read.</summary>
     private static readonly Conflict[] Conflicts =
     [
-        new(state => state.PhotoFolder is not null && state.Photo is null && state.Clip is null,
-            "'--out' only goes with '--photo' or '--clip'."),
-        new(state => state.Hidden && state.Photo is null && state.Clip is null && state.Bench is null,
-            "'--hidden' only goes with '--photo', '--clip' or '--bench'."),
+        new(state => state.PhotoFolder is not null && state.Photo is null && state.Clip is null && !IsHiddenDrive(state),
+            "'--out' only goes with '--photo', '--clip' or '--hidden --input-script'."),
+        new(state => state.Hidden && state.Photo is null && state.Clip is null && state.Bench is null && state.InputScriptPath is null,
+            "'--hidden' only goes with '--photo', '--clip', '--bench' or '--input-script'."),
         new(state => state.Hidden && state.PhotoFolder is null && (TakesPictures(state.Photo) || TakesPictures(state.Clip)),
             "'--hidden' needs '--out <folder>' - without it the pictures would go into the player's data folder."),
+        new(state => IsHiddenDrive(state) && state.PhotoFolder is null,
+            "'--hidden' with '--input-script' needs '--out <folder>' - the drive keeps its settings, logs and progress there."),
         new(state => state.Clip is not null && (state.Photo is not null || state.Bench is not null),
             "'--clip' cannot be combined with '--photo' or '--bench' - one after the other."),
         new(state => state.Bench is not null && state.Photo is not null,
@@ -244,6 +247,9 @@ public sealed partial record LaunchOptions(
         new(state => state.ClipTimes && !(state.Hidden && TakesPictures(state.Clip)),
             "'--clip-times' only goes with '--clip <scene>' and '--hidden' - a window on screen would wait for the monitor."),
     ];
+
+    /// <summary>True for a drive with an input script in a hidden window (see <see cref="HiddenDrive"/>).</summary>
+    private static bool IsHiddenDrive(ParseState state) => state.Hidden && state.InputScriptPath is not null;
 
     /// <summary>True if this value of <c>--photo</c> or <c>--clip</c> saves pictures: given, and not only the list.</summary>
     private static bool TakesPictures(string? scene) => scene is not (null or ListPhotos);
