@@ -813,6 +813,7 @@ public static class SoundBoard
             [PropLibrary.Chair] = SoundKind.PropBreakSmallWood,
             [PropLibrary.Bucket] = SoundKind.PropBreakSmallWood,
             [PropLibrary.Urn] = SoundKind.PropBreakClay,
+            [PropLibrary.Jug] = SoundKind.PropBreakClay,   // as the urn, the same clay (issue #1867)
             [PropLibrary.Pumpkin] = SoundKind.PropBreakSoft,
             [PropLibrary.Pew] = SoundKind.PropBreakLargeWood,   // as the table, the nearest piece (issue #1531)
         }.ToImmutableDictionary();

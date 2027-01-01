@@ -9,8 +9,9 @@ using static SilverAndAsh.Core.Tests.TestKit;
 namespace SilverAndAsh.Core.Tests.World;
 
 /// <summary>
-/// Issue #1855: the barrels, buckets and the urn of Gorm's hall break and give silver like the same props anywhere else.
-/// They are set by the room's fittings, where the pictures of them stood before, and move nothing in the other rooms.
+/// Issues #1855 and #1867: the barrels, buckets, the urn and the jug of Gorm's hall break and give silver like the same
+/// props anywhere else. They are set by the room's fittings, where the pictures of them stood before, and move nothing in
+/// the other rooms.
 /// </summary>
 public class HallPropTests
 {
@@ -39,17 +40,68 @@ public class HallPropTests
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
-    public void The_hall_has_two_barrels_two_buckets_and_an_urn_to_break_and_its_jug_stays_a_picture(int hall)
+    public void The_hall_has_two_barrels_two_buckets_an_urn_and_the_jug_to_break(int hall)
     {
         var built = Built(hall, Full);
         var world = new GameWorld(built.Level, balance: Full);
 
+        // Issue #1867: the jug was a picture of the room and now breaks like the others.
         Assert.Equal(
-            ["barrel", "barrel", "bucket", "bucket", "urn"],
+            ["barrel", "barrel", "bucket", "bucket", "jug", "urn"],
             world.Props.Select(piece => piece.Prop.Kind.Name).Order());
         Assert.All(world.Props, piece => Assert.True(piece.Prop.Kind.Breaks && piece.Silver > 0 && piece.Prop.Foot == 0f));
-        Assert.Contains(built.Fittings.Models, model => model.Model == "tonkrug");
-        Assert.DoesNotContain(built.Fittings.Models, model => model.Model is "prop_fass" or "prop_eimer" or "prop_urne");
+        // Only the props draw them: no picture of one stands beside it.
+        Assert.DoesNotContain(
+            built.Fittings.Models, model => model.Model is "prop_fass" or "prop_eimer" or "prop_urne" or "prop_tonkrug" or "tonkrug");
+    }
+
+    // Where the picture of the jug stood before (issue #1867): by the west wall, turned by 60 degrees. The preview puts a
+    // ring of wall round the hall, so its places are those of the fittings file plus that.
+    [Fact]
+    public void The_jug_stands_where_its_picture_stood()
+    {
+        var jug = Assert.Single(Built(0, Full).Level.Props, prop => prop.Kind == PropLibrary.Jug);
+
+        var ring = RoomPreview.Ring * Level.CellSize;
+        Assert.Equal(new Vector2(2.32f + ring, 20.35f + ring), jug.Centre);
+        Assert.Equal((0f, new PropPose(60f)), (jug.Foot, jug.Pose));
+    }
+
+    // Issue #1867: the picture of the jug held nobody back; the jug that breaks does, as the urn and the barrels.
+    [Fact]
+    public void A_player_walking_at_the_jug_is_held_back_and_it_stays_whole()
+    {
+        var built = Built(0, Full);
+        var jug = Assert.Single(built.Level.Props, prop => prop.Kind == PropLibrary.Jug);
+        var world = new GameWorld(built.Level, built.Seed, Full);
+        world.Player.PlaceAt(new Vector3(jug.Centre.X + 2f, 0f, jug.Centre.Y));
+        PhotoStudio.Face(world.Player, new Vector3(jug.Centre.X, world.Player.EyePosition.Y, jug.Centre.Y));
+
+        var events = Run(world, PlayerInput.None with { Move = new Vector2(0f, 1f) }, Second);
+
+        var held = jug.Centre.X + jug.Kind.Body.HalfSize.X + BodySizes.Player.Radius;
+        Assert.InRange(world.Player.Position.X, held - 0.02f, held + 0.02f);
+        Assert.Empty(events.OfType<PropBroken>());
+        Assert.Contains(jug, world.Level.Props);
+    }
+
+    // Named last in the fittings: the barrels, buckets and the urn hold what they held before the jug broke too.
+    [Fact]
+    public void The_jug_moves_no_silver_of_the_other_pieces_of_the_hall()
+    {
+        var jugless = Templates.Select(template => template == Hall ? WithoutProps(template, PropLibrary.Jug) : template).ToList();
+        var (with, without) = (new LevelZero(Templates), new LevelZero(jugless));
+        var silver = 0;
+        for (var seed = 1; seed <= 40; seed++)
+        {
+            var (mine, theirs) = (with.NewRun(seed, Full).Props, without.NewRun(seed, Full).Props);
+
+            Assert.Equal(PropLibrary.Jug, mine[^1].Prop.Kind);
+            Assert.Equal(theirs.Select(piece => (piece.Prop, piece.Silver)), mine.Take(mine.Count - 1).Select(piece => (piece.Prop, piece.Silver)));
+            silver += theirs.Sum(piece => piece.Silver);
+        }
+
+        Assert.True(silver > 0, "No silver without the jug - the test would prove nothing.");
     }
 
     [Theory]
@@ -58,7 +110,8 @@ public class HallPropTests
     {
         var built = Built(hall, Full);
         var pieces = built.Level.Props.Count;
-        Assert.Equal(5, pieces);
+        // Issue #1867: the jug is the sixth.
+        Assert.Equal(6, pieces);
 
         for (var id = 0; id < pieces; id++)
         {
@@ -78,7 +131,8 @@ public class HallPropTests
             var (a, b) = (with.Build(seed, Full), without.Build(seed, Full));
             var (mine, theirs) = (with.NewRun(seed, Full).Props, without.NewRun(seed, Full).Props);
 
-            Assert.Equal(theirs.Count + 5, mine.Count);
+            // Issue #1867: six pieces of the hall now.
+            Assert.Equal(theirs.Count + 6, mine.Count);
             Assert.Equal(theirs.Select(piece => (piece.Prop, piece.Silver)), mine.Take(theirs.Count).Select(piece => (piece.Prop, piece.Silver)));
             Assert.Equal(b.Level.Lights(), a.Level.Lights());
             Assert.Equal(b.Chests, a.Chests);
@@ -182,11 +236,12 @@ public class HallPropTests
         Assert.Equal(new PropPose(20f, IsMirrored: true), aside.Pose);
     }
 
-    private static RoomTemplate WithoutProps(RoomTemplate template)
+    // The template without the breakable pieces of its fittings, or only without those of one kind.
+    private static RoomTemplate WithoutProps(RoomTemplate template, PropKind? only = null)
     {
         var fittings = template.Fittings!;
         var groups = fittings.Groups
-            .Select(group => group with { Pieces = [.. group.Pieces.Where(piece => piece is not FittedProp)] })
+            .Select(group => group with { Pieces = [.. group.Pieces.Where(piece => piece is not FittedProp prop || (only is not null && prop.Kind != only))] })
             .Where(group => group.Pieces.Count > 0).ToList();
         return template.WithFittings(fittings with { Groups = groups });
     }

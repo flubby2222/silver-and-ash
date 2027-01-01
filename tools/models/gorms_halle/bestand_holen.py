@@ -18,6 +18,8 @@ QUELLEN = [
     ("47275b24", "assets/models/prop_kerzenstaender.glb"),
     ("47275b24", "assets/models/prop_urne.glb"),
 ]
+# Im Spiel anders benannt: Der Tonkrug zerbricht seit #1867 und heisst wie alle Props prop_*.
+UMBENANNT = {"tonkrug.glb": "prop_tonkrug.glb"}
 ZIEL = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tmp", "gorms_halle"))
 
 
@@ -37,6 +39,7 @@ def ohne_anker(roh):
 os.makedirs(ZIEL, exist_ok=True)
 for commit, pfad in QUELLEN:
     roh = subprocess.run(["git", "show", "%s:%s" % (commit, pfad)], check=True, stdout=subprocess.PIPE).stdout
-    with open(os.path.join(ZIEL, os.path.basename(pfad)), "wb") as f:
+    name = os.path.basename(pfad)
+    with open(os.path.join(ZIEL, UMBENANNT.get(name, name)), "wb") as f:
         f.write(ohne_anker(roh))
     print(commit, pfad)
