@@ -251,6 +251,35 @@ dotnet run --project src/SilverAndAsh.Game -- --clip list
 - Gezeichnet wird wie beim Foto das ganze Fenster mit HUD (1280 × 720), mit demselben Code wie im Spiel.
 - Wie `--photo` nur in der Debug-Version; nicht mit `--photo` oder `--bench` kombinierbar.
 
+### Bildzeiten je Clip (`--clip-times`)
+
+Ein Ruckler beim ersten Auftreten eines Effekts ist im Film nicht zu sehen: Jedes Bild kommt gleich lang. `--clip-times` schreibt deshalb zu jedem Bild die Zeit mit (Issue #1860). Der Schalter geht nur zusammen mit `--clip <szene>` und `--hidden` (ein sichtbares Fenster wartet auf den Bildschirm):
+
+```
+dotnet run --project src/SilverAndAsh.Game -- --clip blade-charge --hidden --clip-times --out tmp\clips\zeiten-1
+```
+
+- Neben den Bildern liegt `<szene>\frame-times.csv`: oben die Hinweise als `#`-Zeilen, dann `picture,tick,draw_ms,update_ms`. `picture` ist die Nummer in `frame-0000.png`.
+- Auf Konsole und Log stehen je Clip die Zahlen wie bei `--bench` (Mittel, Median, 99. Perzentil) über `draw_ms`, das **längste Bild mit Nummer und Tick** und die längste `update_ms`. Ist Bild 0 das längste, steht darunter auch das längste danach: Bild 0 lädt zugleich, was die Szene zum ersten Mal braucht. Ebenso beim ersten `update_ms` (vor `frame-0001`), in dem Code zum ersten Mal läuft.
+- **Enthalten** (`draw_ms`): Welt und Bildschirm mit HUD zeichnen, auf die Grafikkarte warten (`glFinish`) und das Bild abschließen. `update_ms`: die Ticks seit dem Bild davor mit ihren Ereignissen und Ansichten.
+- **Nicht enthalten:** das Zurücklesen und Speichern des PNG, Ton (kein Audiogerät), die Aufnahme der letzten Sekunden (dafür `--bench`). Zwischen zwei Bildern wird nicht gezeichnet; was nur dort erschiene, misst der Lauf nicht.
+- Die Zahlen stammen aus dem Debug-Build mit verborgenem Fenster ohne VSync. Sie taugen zum Vergleich auf demselben Rechner, nicht als Bildzeit des Spiels. Einzelne Ausreißer entstehen auch durch Speicherbereinigung und Last auf dem Rechner: Ein Ruckler zählt erst, wenn er **in einem zweiten Lauf an derselben Nummer** wiederkommt. Bei `--clip all` trifft das erste Laden nur den ersten Clip, der etwas braucht; wer das erste Auftreten messen will, filmt die Szene allein.
+- Ohne den Schalter ist die Ausgabe unverändert. Eine `frame-times.csv` eines früheren Laufs wird wie die alten Bilder gelöscht.
+
+### Zwei Aufnahmen vergleichen (`clip-vergleich.py`)
+
+Vorher/Nachher Bild für Bild, etwa `main` gegen den Branch eines PR: dieselbe Szene je Stand in einen eigenen Ordner filmen, dann
+
+```
+python -X utf8 tools/clip-vergleich.py tmp\clips\vorher\blade-quick tmp\clips\nachher\blade-quick
+```
+
+- Angegeben werden die **Szenen-Ordner** mit `frame-0000.png` …; verglichen werden Rot, Grün und Blau jedes Pixels.
+- Ergebnis: `GLEICH`, `VERSCHOBEN um k Bild(er)` (dieselben Bilder, früher oder später) oder `VERSCHIEDEN`, dazu Zahl der abweichenden Bilder, das erste und das größte. Exit-Code `0` gleich, `1` abweichend oder verschoben, `2` nicht vergleichbar.
+- Bei Abweichungen liegen in `<nachher>-vergleich` (oder `--out <ordner>`) `vergleich.csv` (je Bild die Zahl veränderter Pixel und ihr Rahmen) und `blatt.png`: das erste abweichende Bild und die größten Unterschiede, je Zeile vorher | nachher | Unterschied (magenta, gelb gerahmt), darüber Bildnummer und Zahl der Pixel. `--zeilen` und `--breite` stellen das Blatt ein.
+- Eine Aufnahme, in der die Bildgröße wechselt, wird benannt.
+- Braucht nur Python und ffmpeg. Prüfung des Werkzeugs: `python -X utf8 tools/clip-vergleich.tests.py`.
+
 **Clip zusammensetzen** (braucht [ffmpeg](https://ffmpeg.org/) im PATH, z. B. per `winget install Gyan.FFmpeg`; fehlt es, sagt das Skript das):
 
 ```
