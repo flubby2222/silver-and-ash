@@ -1,9 +1,9 @@
 """Beurteilungsbilder Props Paket 4 (#1516). Kein Spielbild: Blender-Nachbau (psx) von Licht, Nebel und 15-Bit-Punktmuster.
 
 Aufruf: blender --background --python-exit-code 1 --python bilder.py [-- --nur abnahme,groessen,kneif,neun,ansichten,
-                                                     spiel,bestand,texturen,varianten,abdeckung]
-Braucht die Modelle in modell/ (props.py). TEMP/TMP auf einen freien Ordner setzen. Hauptbilder: abnahme.png,
-groessen.png, neun_meter.png, kneiftest.png; der Rest in blaetter/.
+                                                     spiel,bestand,texturen,varianten,abdeckung --modell ORDNER]
+Braucht die Modelle in modell/ (props.py) oder im Ordner hinter --modell; auf main liegen nur die drei eingebauten.
+TEMP/TMP auf einen freien Ordner setzen. Hauptbilder: abnahme.png, groessen.png, neun_meter.png, kneiftest.png; der Rest in blaetter/.
 Raum: tools/models/probe_raum.py mit den Katakomben-Texturen des Spiels (assets/textures).
 """
 import json
@@ -47,10 +47,10 @@ def zahlen():
         return {z["name"]: z for z in json.load(f)}
 
 
-def stueck(name, x=0.0, z=0.0, gier=0.0, y=0.0, ordner=MODELL, hoehe=HOCH):
+def stueck(name, x=0.0, z=0.0, gier=0.0, y=0.0, ordner=None, hoehe=HOCH):
     if name == "kronleuchter" and y == 0.0:
         y = hoehe
-    return R.laden(os.path.join(ordner, name + ".glb"), x, z, gier, y)
+    return R.laden(os.path.join(ordner or MODELL, name + ".glb"), x, z, gier, y)
 
 
 def zimmer(stellung=STELLUNG):
@@ -155,7 +155,7 @@ NAH = {"kamin": (3.9, 1.6), "karren": (3.4, 0.6), "kronleuchter": (3.6, 2.9), "t
        "regal": (3.4, 1.2), "betbank": (2.8, 0.55), "buecherstapel": (1.8, 0.3), "grabkreuz": (2.6, 0.8)}
 
 
-def nah(name, groesse=(424, 312), ordner=MODELL, dist=None, ziel_y=None):
+def nah(name, groesse=(424, 312), ordner=None, dist=None, ziel_y=None):
     """Ein Stueck unter Spielbedingungen (Augen 1,6 m), fuer Nahblatt und Kneif-Test."""
     R.leer()
     d, ty = NAH[name]
@@ -194,9 +194,9 @@ def ansichten():
         unten = z[name]["unten"]
         mitte = (0.0, unten + h / 2, t / 2 if name == "kamin" else 0.0)
 
-        def blick(az, hoch, ordner=MODELL):
+        def blick(az, hoch, ordner=None):
             R.leer()
-            R.laden(os.path.join(ordner, name + ".glb"))
+            R.laden(os.path.join(ordner or MODELL, name + ".glb"))
             a, e = math.radians(az), math.radians(hoch)
             ort = (mitte[0] + math.sin(a) * math.cos(e) * d, mitte[1] + math.sin(e) * d,
                    mitte[2] + math.cos(a) * math.cos(e) * d)
@@ -286,7 +286,10 @@ def varianten():
 
 
 def main():
+    global MODELL
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if "--modell" in argv:
+        MODELL = os.path.abspath(argv[argv.index("--modell") + 1])
     nur = argv[argv.index("--nur") + 1].split(",") if "--nur" in argv else None
     os.makedirs(TMP, exist_ok=True)
     R.einrichten(TMP)

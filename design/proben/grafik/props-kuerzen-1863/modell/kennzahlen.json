@@ -1,0 +1,242 @@
+[
+ {
+  "atlas": [
+   256,
+   256
+  ],
+  "ppm": 45.72029586748553,
+  "name": "kamin",
+  "masse": [
+   2.28,
+   3.46,
+   0.78
+  ],
+  "unten": 0.0,
+  "dreiecke": 398,
+  "knoten": {
+   "body": 398
+  },
+  "farben": 31,
+  "anker": {
+   "anchor_fire": [
+    0.0,
+    0.46,
+    0.28
+   ]
+  }
+ },
+ {
+  "atlas": [
+   256,
+   256
+  ],
+  "ppm": 64.0,
+  "name": "karren",
+  "masse": [
+   1.36,
+   1.58,
+   2.61
+  ],
+  "unten": -0.0,
+  "dreiecke": 396,
+  "knoten": {
+   "body": 396
+  },
+  "farben": 23
+ },
+ {
+  "atlas": [
+   256,
+   256
+  ],
+  "ppm": 64.0,
+  "name": "karren_angeschlagen",
+  "masse": [
+   1.35,
+   1.0,
+   2.61
+  ],
+  "unten": 0.0,
+  "dreiecke": 394,
+  "knoten": {
+   "body": 394
+  },
+  "farben": 23
+ },
+ {
+  "atlas": [
+   256,
+   256
+  ],
+  "ppm": 64.0,
+  "name": "karren_zerbrochen",
+  "masse": [
+   1.36,
+   1.05,
+   2.55
+  ],
+  "unten": -0.0,
+  "dreiecke": 524,
+  "knoten": {
+   "body": 524
+  },
+  "farben": 21
+ },
+ {
+  "atlas": [
+   256,
+   128
+  ],
+  "ppm": 64.0,
+  "name": "kronleuchter",
+  "masse": [
+   1.5,
+   1.62,
+   1.5
+  ],
+  "unten": -1.62,
+  "dreiecke": 398,
+  "knoten": {
+   "chain": 96,
+   "crown": 302
+  },
+  "farben": 16,
+  "anker": {
+   "anchor_flame_0": [
+    0.665,
+    -1.09,
+    0.276
+   ],
+   "anchor_flame_1": [
+    0.276,
+    -1.03,
+    0.665
+   ],
+   "anchor_flame_2": [
+    -0.276,
+    -1.06,
+    0.665
+   ],
+   "anchor_flame_3": [
+    -0.665,
+    -1.09,
+    0.276
+   ],
+   "anchor_flame_4": [
+    -0.665,
+    -1.03,
+    -0.276
+   ],
+   "anchor_flame_5": [
+    -0.276,
+    -1.06,
+    -0.665
+   ],
+   "anchor_flame_6": [
+    0.276,
+    -1.09,
+    -0.665
+   ],
+   "anchor_flame_7": [
+    0.665,
+    -1.03,
+    -0.276
+   ]
+  }
+ },
+ {
+  "atlas": [
+   256,
+   256
+  ],
+  "ppm": 60.14,
+  "name": "regal",
+  "masse": [
+   1.54,
+   2.45,
+   0.47
+  ],
+  "unten": 0.0,
+  "dreiecke": 394,
+  "knoten": {
+   "body": 394
+  },
+  "farben": 32
+ },
+ {
+  "atlas": [
+   256,
+   256
+  ],
+  "ppm": 58.3358,
+  "name": "regal_angeschlagen",
+  "masse": [
+   1.51,
+   2.45,
+   0.47
+  ],
+  "unten": 0.0,
+  "dreiecke": 398,
+  "knoten": {
+   "body": 398
+  },
+  "farben": 32
+ },
+ {
+  "atlas": [
+   256,
+   256
+  ],
+  "ppm": 64.0,
+  "name": "regal_zerbrochen",
+  "masse": [
+   1.54,
+   1.12,
+   0.47
+  ],
+  "unten": 0.0,
+  "dreiecke": 386,
+  "knoten": {
+   "body": 386
+  },
+  "farben": 32
+ },
+ {
+  "atlas": [
+   256,
+   128
+  ],
+  "ppm": 64.0,
+  "name": "buecherstapel",
+  "masse": [
+   0.92,
+   0.89,
+   0.58
+  ],
+  "unten": -0.0,
+  "dreiecke": 392,
+  "knoten": {
+   "body": 392
+  },
+  "farben": 27
+ },
+ {
+  "atlas": [
+   256,
+   128
+  ],
+  "ppm": 64.0,
+  "name": "buecherstapel_zerbrochen",
+  "masse": [
+   0.88,
+   0.51,
+   0.58
+  ],
+  "unten": 0.0,
+  "dreiecke": 322,
+  "knoten": {
+   "body": 322
+  },
+  "farben": 27
+ }
+]
