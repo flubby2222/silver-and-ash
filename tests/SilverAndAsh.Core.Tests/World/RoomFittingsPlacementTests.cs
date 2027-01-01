@@ -233,6 +233,17 @@ public class RoomFittingsPlacementTests
             Assert.Equal(model.Position.Y + body.Bottom, solid.Shape.Foot, Near);
             Assert.Equal(model.Position.Y + body.Top, solid.Shape.Foot + solid.Shape.Kind.Body.Height, Near);
         }
+
+        // The pieces to break (issue #1855) are props: in the way where the plan sets them, however the room lies.
+        var set = Template(Hall).Fittings!.Groups.SelectMany(group => group.Pieces).OfType<FittedProp>().ToList();
+        Assert.Equal(set.Count, hall.Level.Props.Count);
+        foreach (var (piece, prop) in set.Zip(hall.Level.Props))
+        {
+            var planned = Lying(piece.Position, hall.Rooms[0], mirrored, turns);
+            Assert.Equal(piece.Kind, prop.Kind);
+            Assert.InRange(Vector2.Distance(new Vector2(planned.X, planned.Z), prop.Centre), 0f, InPlace);
+            Assert.Equal(piece.Position.Y, prop.Foot, Near);
+        }
     }
 
     [Fact]
@@ -267,7 +278,11 @@ public class RoomFittingsPlacementTests
         foreach (var level in Levels.Value)
         {
             var hall = level.Rooms.Single(room => room.TemplateName == Hall);
-            var solids = level.Level.Solids.OfType<FittingSolid>().Select(solid => solid.Shape.Ground).ToList();
+            var inHall = hall.FloorCells.ToHashSet();
+            // The barrels, buckets and the urn are props since issue #1855: as much in the way as a solid of the fittings.
+            var props = level.Level.Props.Where(prop => inHall.Contains(Level.ToGrid(prop.Centre.X, prop.Centre.Y))).ToList();
+            Assert.Equal(5, props.Count);
+            var solids = level.Level.Solids.OfType<FittingSolid>().Select(solid => solid.Shape.Ground).Concat(props.Select(prop => prop.Ground)).ToList();
             Assert.NotEmpty(solids);
             (int X, int Z)[] doors = [.. level.Doors.Where(door => door.Joins(hall.Index)).SelectMany(door => door.Cells)];
             var free = BossRoomColumns.KeptClear(hall).Concat(doors)
@@ -587,6 +602,30 @@ public class RoomFittingsPlacementTests
         Assert.Equal([WallNicheFilling.Skulls, WallNicheFilling.Skulls, WallNicheFilling.Skulls], level.Fittings.Niches.Select(niche => niche.Filling));
         var pillars = ((Vector3[])[new(12f, 0f, 2f), new(9f, 0f, 14f)]).Select(place => Lying(place, level.Rooms[0], mirrored, turns)).ToList();
         Assert.Equal(pillars, level.Fittings.Pillars.Select(pillar => pillar.Position));
+    }
+
+    [Theory]
+    [MemberData(nameof(Ways))]
+    public void No_prop_to_break_is_set_at_any_of_several_doors(bool mirrored, int turns)
+    {
+        // The same two doors as above. A barrel goes although its middle is beside the doorway: it reaches in with 16 cm.
+        var level = LaidWithTwoDoors(
+            """
+            breakable urn    8    0 3  0
+            breakable bucket 5    0 13 0
+            breakable barrel 10.2 0 3  0
+
+            breakable barrel 12   0 3  0
+            breakable bucket 9    0 13 0
+            """,
+            mirrored,
+            turns);
+
+        Assert.Equal(["barrel", "bucket"], level.Level.Props.Select(prop => prop.Kind.Name));
+        var stays = ((Vector3[])[new(12f, 0f, 3f), new(9f, 0f, 13f)]).Select(place => Lying(place, level.Rooms[0], mirrored, turns));
+        Assert.All(
+            stays.Zip(level.Level.Props),
+            pair => Assert.InRange(Vector2.Distance(new Vector2(pair.First.X, pair.First.Z), pair.Second.Centre), 0f, InPlace));
     }
 
     // Six by six cells, the doorway of the preview is the first slot in the north wall: 6 to 8 m along it. The preview lays

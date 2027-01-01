@@ -71,7 +71,7 @@ Beim Bau der Welt wird für jeden zerbrechlichen Prop gewürfelt, ob Silber dari
 
 Im Testraum (`--level props`) stehen dieselben Props wie im Spiel und geben Silber nach denselben Regeln.
 
-Kommt eine herabfallende Kiste dort herunter, wo Silber liegt (etwa die obere gerade nach unten, weil ringsum kein Platz ist), liegt das Silber oben auf ihr und ist mit einem Sprung zu holen; zerbricht auch sie, fällt es auf den Boden (Issue #1856).
+Kommt eine herabfallende Kiste dort herunter, wo Beute liegt (Silber, Schlüssel, Blutfläschchen, geweihte Munition, Waffen oder Gegenstände), liegt die Beute oben auf ihr; zerbricht auch sie, fällt die Beute auf den Boden (Issue #1856). Was man durch Berühren aufnimmt, holt man mit einem Sprung, Waffen und Gegenstände wie immer mit F.
 
 ## Ausrüstung und Beute-Vorrat (ist so, soweit gelesen)
 
