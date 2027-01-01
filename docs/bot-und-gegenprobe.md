@@ -35,9 +35,9 @@ Aufbau: `<modus> [--seeds VON..BIS] [--repo ORDNER]`. Ohne `--seeds` laufen die 
 | `prints` | Je Seed eine Zeile mit einem Fingerabdruck der Räume, wie der Generator sie legt (`rooms`: ohne Gegner, Kisten und Brunnen), eine mit dem der fertigen Ebene (`level`) und einer mit dem ihrer Beute (`loot`: das Spiel des Beute-Berichts, alle Kisten geöffnet, alle Räume geräumt, danach jedes liegende Stück mit Nummer, Art, Menge und Ort). Gedacht für Umbauten ohne Verhaltensänderung (#484): auf `main` und auf dem Branch mit denselben Seeds laufen lassen und die Ausgaben vergleichen (`fc`); jede abweichende Zeile nennt den Seed. Prüft selbst nichts, findet also keinen Fehler. | wenige Sekunden; 1 000 Seeds etwa 85 s |
 | `furnished` | Je Seed eine Halle mit zufälligen Props, darin jeder Gegner (Ghul, Fledermaus, Gruftwächter, Armbrust-Skelett, Gorm) für sich, ein stehender Spieler: Keiner darf trotz vorhandenem Weg ausbleiben oder dauernd wenden (#1509, siehe [Hallen mit Props](#hallen-mit-props-furnished)). | wenige Sekunden; 3 000 Seeds mit `--parallel 2` etwa 100 s |
 | `hunt` | Jagd um einen festen Körper: der Teleporter einer erzeugten Ebene, der Spieler stehend und erst weglaufend; kein Gegner darf ausbleiben, der ohne Teleporter ankommt (#1509, siehe [Jagd um den Teleporter](#jagd-um-den-teleporter-hunt)). | etwa 5 s; 200 Seeds mit `--parallel 2` etwa 25 s (stark belasteter Rechner: über 2 min) |
-| `run` | Ganze Ebenen vom Start bis zur Treppe: Schlüssel, Schlösser, Silber, Brunnen, Truhen, Beute je Stufe, Erfahrung, Dauer (#1859, siehe [Ganze Ebenen](#ganze-ebenen-run)). | DAUER |
+| `run` | Ganze Ebenen vom Start bis zur Treppe: Schlüssel, Schlösser, Silber, Brunnen, Truhen, Beute je Stufe, Erfahrung, Dauer (#1859, siehe [Ganze Ebenen](#ganze-ebenen-run)). | 30 Seeds mit `--parallel 2` auf einem ausgelasteten Rechner: alle Räume etwa 9 min, kürzester Weg etwa 4 min |
 | `fight` | Ein **sterblicher** Spieler mit einer echten Waffe kämpft sich vom Start bis zu Gorm (#803, siehe [Kampf-Bot](#kampf-bot-fight)). Nicht in `all`. Mit `--weapon blade\|pistol\|axe\|whip\|crossbow\|all` (Standard `all`). Mit `--room` kämpft er stattdessen [einzelne Räume in drei Arten](#räume-vergleichen-fight---room). | etwa 4 min für Seeds 1..6 und alle fünf Waffen (30 Läufe), auf einem ausgelasteten Rechner mehr |
-| `all` | alle zwölf nacheinander, in der Reihenfolge der Tabelle (auch `stuck`, aber nicht `fight`) | etwa 8 min |
+| `all` | alle zwölf nacheinander, in der Reihenfolge der Tabelle (auch `stuck`, aber nicht `fight`) | etwa 11 min (davon `run` etwa 3 min) |
 
 Nebenbei prüft der Bot nach **jedem Tick**, dass weder ein Spieler noch ein Gegner (Ghul, Fledermaus, Gorm) in einer geschlossenen Tür oder im Stein eines Bossportals steckt und kein Spieler in einer festen Zelle. Für den Stein prüft er bei jedem Körper die Achse und 24 Punkte 5 mm innerhalb seines Rands (für jeden Körper gleich, auch für Gorm), in Höhen von den Füßen bis zum Kopf (`BossPortal.Contains`); ein Körper, der den Stein nur berührt, ist kein Befund. Der Abstand der Höhen folgt aus `BossPortalShape.Blocks`: vier Fünftel des dünnsten Blocks (heute die Deckplatte, 0,15 m, also 0,12 m). `slam` und `bat` prüfen zu Beginn selbst, dass für keine ihrer Körperhöhen ein Block zwischen zwei Messhöhen durchrutscht („the stone check misses the block …“, #647) – bekommt das Portal einen dünneren Block, rücken die Höhen von selbst enger. Auch eine tote Fledermaus zählt, solange sie noch fällt oder liegt.
 
@@ -161,7 +161,7 @@ dotnet run --project tools/SilverAndAsh.BotRun -c Release -- run --seeds 1..20 -
 - Er kennt die ganze Karte und alles, was in ihr liegt: Er sucht nichts.
 - Er geht zu Fuß, Teleporter benutzt er nicht. Die Dauer ist deshalb eher lang.
 - Er wartet nicht, liest nichts, vergleicht keine Gegenstände: Er nimmt jeden Gegenstand, behält seine Waffen und wählt immer den ersten Segen.
-- Er zerschlägt jeden zerbrechlichen Prop, auch leere.
+- Er zerschlägt jeden zerbrechlichen Prop, den ein Schlag erreicht, auch leere. Was niemandem im Weg steht (eine hängende Kette), lässt die Klinge durch; das bleibt stehen.
 - Einen Schlüssel gibt er am ersten Schloss aus, zu dem er kommt.
 - Sein Silber wirft er in den Brunnen (*Sirius' Relief*), wenn er in dessen Raum ist, und vor Gorm, wenn sonst nichts mehr offen ist.
 - Er dasht nie in der Luft und kann die Keule nicht führen (wie der Kampf-Bot).
@@ -184,6 +184,8 @@ Die Dauer ist damit keine Spielzeit eines Menschen, sondern ein Vergleichswert z
 | `damage taken`, `health left` | Schaden im Lauf; Leben am Ende nur mit `--mortal` |
 
 Gleicher Seed, gleiche Werte, gleiches Ergebnis; `--parallel` ändert nichts daran (`LevelRunTests`).
+
+**Neben dem Balance-Report lesen:** Dessen Zeile *Silver / Total* zählt nur, was Gegner fallen lassen. `silver found` enthält dazu das Silber aus Props (dort eine eigene Zeile) und Gorms Haufen (`gorm.silverMin` bis `silverMax`, dort gar nicht). Gorms Silber kommt erst am Ende, vor ihm ist es nicht auszugeben. Seine *Experience* ist die ohne Mehrfach- und Combo-Bonus. Er rechnet außerdem ab Seed 0, `run` üblicherweise ab 1.
 
 ### Kampf-Bot (`fight`)
 
