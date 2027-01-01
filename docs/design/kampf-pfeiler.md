@@ -27,6 +27,7 @@ Ein Treffer ist zu sehen, zu hören und am Gegner abzulesen.
 Keine Waffe ist allein die beste Lösung. Nahkampf und Fernkampf öffnen einander Gelegenheiten.
 
 - Die **Combo** belohnt den Wechsel (Entscheidung vom 2026-12-24, Issue #1593): Abwechselnde Treffer beider Hände geben mehr EP je Kill. Sie gibt keinen Extraschaden, damit sie Können belohnt und die Gegner nicht zu leicht macht.
+  - **Nachtrag 2027-01-01 (#1797), ersetzt die zwei Sätze davor:** Nach dem Ausprobieren beider Fassungen gibt die Combo mehr Schaden statt mehr EP, ab 3, 6 und 10 Treffern je 10, 20 und 30 %. Wortlaut: „Die damage combo ist es. Der schaden sollte mict jeder stufe direkt, auch innerhalb der combo, verteilt werden.“
 - Starke, aufgeladene Schläge dürfen die Combo nicht bestrafen: Beim Aufladen steht ihre Zeit still.
 - Beispiel: Ein aufgeladener Hieb lässt den Gegner taumeln, der Schuss nutzt das Fenster.
 - Waffen werden nach ihrer Rolle im Zusammenspiel ausbalanciert, nicht nur nach Schaden pro Sekunde.

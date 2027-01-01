@@ -70,7 +70,10 @@ public class WorldTickTraceTests
     // Changed on purpose in #1028: a shot that passes an enemy within shotWidths.*.enemies hits it in the body. With every
     // width at 0 the trace gives the checksum from before (9EAB31A7...), byte for byte, see
     // Without_the_width_of_shots_the_trace_is_the_one_from_before_it.
-    private const string HallChecksum = "4D2B380E26EC6AAF4AB155CC3B311567548D7841C82134F545346D3BDB687500";
+    // Changed on purpose in #1797 (seen once #1028 was merged in): the combo's tiers begin at 3, 6 and 10 hits instead of
+    // 5, 10 and 15 and give damage as shipped. With the tiers at 5, 10 and 15 and experience for them the trace gives the
+    // checksum from before (4D2B380E...), byte for byte, see With_the_combo_from_before_the_trace_is_the_one_from_before_it.
+    private const string HallChecksum = "03842CB0B231E977B495FC2696D50689B18B405FDE3455B22AB2311D01211678";
 
     private const int Seed = 505;
 
@@ -105,6 +108,20 @@ public class WorldTickTraceTests
         var trace = HallTrace(505, 3000, cannotDie: true, Lines) + HallTrace(505, 600, cannotDie: false, Lines);
 
         Assert.True(Checksum(trace) == "9EAB31A78439F010AAD4DE19D94AFE79CFCDB55A3E259BC6D70BF4CA98A923BC", $"checksum {Checksum(trace)}");
+    }
+
+    [Fact]
+    public void With_the_combo_from_before_the_trace_is_the_one_from_before_it()
+    {
+        // The proof named above (#1797): only the combo's earlier tiers and its damage changed the trace, nothing beside
+        // them. The tiers at 5, 10 and 15 hits and experience for them is what the combo was before.
+        var former = Balance.Default with
+        {
+            Combo = Balance.Default.Combo with { FirstTierHits = 5, SecondTierHits = 10, ThirdTierHits = 15, BonusIsDamage = false },
+        };
+        var trace = HallTrace(505, 3000, cannotDie: true, former) + HallTrace(505, 600, cannotDie: false, former);
+
+        Assert.True(Checksum(trace) == "4D2B380E26EC6AAF4AB155CC3B311567548D7841C82134F545346D3BDB687500", $"checksum {Checksum(trace)}");
     }
 
     [Fact]

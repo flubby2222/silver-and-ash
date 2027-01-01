@@ -9,7 +9,8 @@ namespace SilverAndAsh.Core.Tests.Bot;
 public class KillLogTests
 {
     private static readonly ExperienceBalance Experience = Balance.Default.Experience;
-    private static readonly ComboBalance Combo = Balance.Default.Combo;
+    // The experience the combo gives where it is switched to that (issue #1797: as shipped it gives damage).
+    private static readonly ComboBalance Combo = Balance.Default.Combo with { BonusIsDamage = false };
 
     [Fact]
     public void Every_bonus_is_counted_for_the_kills_of_its_attack_only()
@@ -45,8 +46,10 @@ public class KillLogTests
     {
         var zero = new LevelZero(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")));
 
-        var both = new FightMode { Balance = Balance.Default, BothHands = true }.Fight(zero, 1, WeaponKind.SilverBlade, new Report());
-        var one = new FightMode { Balance = Balance.Default }.Fight(zero, 1, WeaponKind.SilverBlade, new Report());
+        var balance = Balance.Default with { Combo = Combo };
+
+        var both = new FightMode { Balance = balance, BothHands = true }.Fight(zero, 1, WeaponKind.SilverBlade, new Report());
+        var one = new FightMode { Balance = balance }.Fight(zero, 1, WeaponKind.SilverBlade, new Report());
 
         Assert.NotNull(both.Experience);
         Assert.True(both.Experience.LongestCombo >= Combo.FirstTierHits, both.Line());
@@ -54,5 +57,17 @@ public class KillLogTests
         Assert.Contains("longest combo", both.Line());
         Assert.Null(one.Experience);
         Assert.DoesNotContain("combo", one.Line());
+    }
+
+    [Fact]
+    public void As_shipped_the_bot_reaches_the_first_tier_and_gets_no_experience_for_it()
+    {
+        var zero = new LevelZero(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")));
+
+        var both = new FightMode { Balance = Balance.Default, BothHands = true }.Fight(zero, 1, WeaponKind.SilverBlade, new Report());
+
+        Assert.NotNull(both.Experience);
+        Assert.True(both.Experience.LongestCombo >= Balance.Default.Combo.FirstTierHits, both.Line());
+        Assert.Equal(0, both.Experience.Combo);
     }
 }
