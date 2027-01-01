@@ -447,11 +447,12 @@ internal sealed class EnemySteering
         _followsFittedWay || _goesRound ? point : RoundSolids(level, position, point);
 
     /// <summary>
-    /// True if nothing is in the straight way from <paramref name="from"/> to <paramref name="to"/>, no wall, column or prop.
-    /// Unlike <see cref="PastSolids"/> it gives the same answer whatever way it follows just now (issue #1816).
+    /// True if nothing is in the straight way from <paramref name="from"/> to <paramref name="to"/>, no wall, column or prop,
+    /// also where there is no room to go round one. Unlike <see cref="PastSolids"/> it gives the same answer whatever way it
+    /// follows just now (issue #1816).
     /// </summary>
     public bool IsFreeWay(Level ways, Level level, Vector3 from, Vector3 to) =>
-        CanGoStraight(ways, from, to) && RoundSolids(level, from, to) == to;
+        CanGoStraight(ways, from, to) && RoundSolids(level, from, to) == to && FittedWay.IsFree(GroundOf(ways, level), from, to);
 
     private Vector3 RoundSolids(Level level, Vector3 position, Vector3 point) =>
         ColumnDetour.Around(level, position, BoxDetour.Around(level, position, point, _radius, _height, _stepHeight), _radius);

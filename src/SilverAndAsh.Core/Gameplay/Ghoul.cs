@@ -573,7 +573,7 @@ public sealed partial class Ghoul : IEnemy
         }
 
         var place = _surrounding.Next(Position, target, _surrounding.Push(this, target, others), aside =>
-            _steering.IsFreeWay(ways, level, Position, aside) && ComesIntoReach(ways, level, aside, target));
+            ComesIntoReach(ways, level, aside, target));
         return place == target.Position ? null : place;
     }
 

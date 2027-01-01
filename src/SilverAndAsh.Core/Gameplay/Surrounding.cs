@@ -67,7 +67,7 @@ internal sealed class Surrounding(SurroundBalance values, float reach, int ticks
 
     /// <summary>
     /// The point to head for from <paramref name="position"/> instead of straight for <paramref name="target"/>; that one's
-    /// place itself if it goes straight. <paramref name="isFree"/> says whether it can go to a place and from there on to the target.
+    /// place itself if it goes straight. <paramref name="isFree"/> says whether it can go on to the target from a place beside it.
     /// </summary>
     public Vector3 Next(Vector3 position, Player target, float push, Func<Vector3, bool> isFree)
     {

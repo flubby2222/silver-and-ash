@@ -245,15 +245,18 @@ public class SurroundingTests
     }
 
     // Found with a player who walks another way every half second. Before a ghoul went its usual way for a while past a corner
-    // or a prop, one that stood alone turned round 17, 15 and 3 times within a second here: aside where the way was free, and
-    // back where it was not one step further (pull request #1876).
+    // or a prop, one that stood alone turned round 18, 16, 4 and 3 times within a second in the first four: aside where the way
+    // was free, and back where it was not one step further (pull request #1876). In the last one it does if it looks for a
+    // place beside its way while something is in that way itself.
     [Theory]
     [InlineData(291, "#.........#", "#.........#", "#.........#", "#.........#", "#.........#", "#.......k.#", "#..c...s..#", "#.....cs..#")]
     [InlineData(163, "#.........#", "#.........#", "#.........#", "#....k....#", "#...k.b...#", "#....s....#", "#.s.c...c.#", "#...b...s.#")]
     [InlineData(448, "#.........#", "#.........#", "#.........#", "#....#....#", "#.........#", "#.......#.#", "#......#.##", "#.#.....#.#")]
+    [InlineData(224, "#.........#", "#.........#", "#.........#", "#.........#", "#...#..#..#", "##........#", "#.........#", "##......###")]
+    [InlineData(1933, "#........#", "#........#", "#........#", "#.......##", "##...##..#", "#.#..#...#", "#........#", "#........#")]
     public void Nobody_turns_to_and_fro_by_a_corner_or_a_prop(int seed, params string[] rows)
     {
-        var world = World(string.Join('\n', ["###########", .. rows, "#....P....#", "###########"]), On, (5, 1), (5, 2), (4, 1), (6, 1));
+        var world = World(string.Join('\n', [new string('#', rows[0].Length), .. rows, "#....P...".PadRight(rows[0].Length - 1, '.') + "#", new string('#', rows[0].Length)]), On, (5, 1), (5, 2), (4, 1), (6, 1));
         var random = new Random(seed);
         var way = Vector2.Zero;
         var last = new Dictionary<int, Vector3>();
@@ -293,8 +296,8 @@ public class SurroundingTests
     [Fact]
     public void Nobody_turns_aside_to_where_a_wall_is_in_its_way()
     {
-        // Two walls left and right of the straight way: beside it there is room, but no way on to the player from there.
-        string[] rows = ["###########", .. Enumerable.Repeat("#.........#", 7), "#...#.#...#", "#....P....#", "###########"];
+        // Two walls left and right of the player: beside the straight way there is room, but no way on to the player from there.
+        string[] rows = ["###########", "#.........#", "#.........#", "#.........#", "#...#.....#", "###.......#", "#.........#", "#.........#", "#...#.#...#", "#....P....#", "###########"];
         var world = World(string.Join('\n', rows), On, (5, 1), (5, 2), (4, 1), (6, 1));
         var steering = new EnemySteering(BodySizes.Ghoul.Radius, BodySizes.Ghoul.Height, On.Player.Gravity, StraightTicks);
         bool ComesIntoReach(Vector3 from) =>
