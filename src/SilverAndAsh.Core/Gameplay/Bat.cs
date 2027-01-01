@@ -98,6 +98,8 @@ public sealed class Bat : IEnemy
     private List<Vector3> _placesLeft = [];
     private Vector3 _placesFor;
 
+    private readonly BatBoxes _boxes = new();
+
     /// <summary>
     /// Creates a bat whose body starts at <paramref name="position"/> (the bottom of its body, in the air).
     /// <paramref name="random"/> is the world's random generator (online co-op rule 3: no chance of its own); from it
@@ -587,10 +589,11 @@ public sealed class Bat : IEnemy
 
     /// <summary>
     /// Behind the mirrors of a teleporter its target may stay out of reach for good: they do not stop its circle, and
-    /// where the room is narrow it turns round at the walls before it comes to an open side (issue #1694). Once no dive
-    /// would have reached its target for as long as it circles one way at most (<see cref="BatBalance.TurnRoundMax"/>) and
-    /// mirrors are to blame, it stops circling and flies to a place a dive gets through from - and to another one if it
-    /// does not get there in that time. When a dive would bite, or no place is left, it circles again for at least that
+    /// where the room is narrow it turns round at the walls before it comes to an open side (issue #1694). Behind a pillar it
+    /// may turn round again and again before it comes out on either side (issue #1732). Once no dive would have reached its
+    /// target for as long as it circles one way at most (<see cref="BatBalance.TurnRoundMax"/>) and mirrors or such a box are
+    /// to blame, it stops circling and flies to a place a dive gets through from - and to another one if it does not get there
+    /// in that time. When a dive would bite, or no place is left, it circles again for at least that
     /// long: so it never changes its mind from tick to tick, and never waits anywhere for good. Only seeing the target is
     /// not enough: a glimpse past the edge of a mirror again and again would bring nothing but spit that ends in the mirror.
     /// </summary>
@@ -607,7 +610,7 @@ public sealed class Bat : IEnemy
         _placeTicksLeft--;
         if (!SeeksWayIn)
         {
-            if (_noWayInTicks >= _turnRoundMaxTicks && (dive == BatDiveEnd.AtAMirror || MirrorsHide(level, target)))
+            if (_noWayInTicks >= _turnRoundMaxTicks && (dive == BatDiveEnd.AtAMirror || IsHiddenForGood(level, target)))
             {
                 LookForPlaces(level, target);
             }
@@ -654,8 +657,9 @@ public sealed class Bat : IEnemy
         _divePlace = null;
     }
 
-    // True if mirrors (a solid with open sides) are in the line from its body to the target's eyes.
-    private bool MirrorsHide(Level level, Player target)
+    // True if something its circle may leave it behind for good is in the line from its body to the target's eyes: mirrors
+    // (a solid with open sides) or a box as high as it flies (issue #1732).
+    private bool IsHiddenForGood(Level level, Player target)
     {
         var steps = Math.Max(1, (int)MathF.Ceiling(Vector3.Distance(Centre, target.EyePosition) / LineOfSight.StepLength));
         for (var step = 1; step <= steps; step++)
@@ -664,7 +668,7 @@ public sealed class Bat : IEnemy
             var solids = level.SolidsAt(point.X, point.Z);
             for (var i = 0; i < solids.Count; i++)
             {
-                if (solids[i].Openings.Count > 0 && solids[i].HidesAt(point))
+                if ((solids[i].Openings.Count > 0 || BatBoxes.IsInTheWay(solids[i], Position.Y)) && solids[i].HidesAt(point))
                 {
                     return true;
                 }
@@ -676,9 +680,9 @@ public sealed class Bat : IEnemy
 
     /// <summary>
     /// One tick of circling: flies round the target at its own <see cref="CircleRadius"/>, rising and sinking a
-    /// little. If a wall is between them, it first finds its way round. It turns round now and then - and whenever it
-    /// is pressed against a wall. While mirrors keep it from the target for good it flies to a place to dive from instead
-    /// (<see cref="LookForTheTarget"/>).
+    /// little, past the boxes in its way (<see cref="BatBoxes"/>). If a wall is between them, it first finds its way round. It
+    /// turns round now and then - and whenever it is pressed against a wall. While mirrors or a box keep it from the target for
+    /// good it flies to a place to dive from instead (<see cref="LookForTheTarget"/>).
     /// </summary>
     private void Circle(Level level, Player target, Level paths)
     {
@@ -697,7 +701,7 @@ public sealed class Bat : IEnemy
         else if (_steering.CanCircle(level, Position, target.Position))
         {
             _steering.ForgetWay();
-            velocity = RoundTheTarget(target);
+            velocity = _boxes.VelocityAlong(new BatCircle(target.Position, CircleRadius, _circleDirection, _bat.CircleSpeed), level, Position);
         }
         else
         {
@@ -734,16 +738,6 @@ public sealed class Bat : IEnemy
 
     /// <summary>A random time until it turns round next, between <see cref="BatBalance.TurnRoundMin"/> and <see cref="BatBalance.TurnRoundMax"/>.</summary>
     private int NextTurnTicks() => _random.Next(_turnRoundMinTicks, _turnRoundMaxTicks + 1);
-
-    /// <summary>The velocity along the circle, plus a pull back onto it when too close or too far.</summary>
-    private Vector3 RoundTheTarget(Player target)
-    {
-        var offset = (Position - target.Position) with { Y = 0f };
-        var distance = offset.Length();
-        var outward = distance > 0.01f ? offset / distance : Vector3.UnitX;
-        var along = new Vector3(-outward.Z, 0f, outward.X) * _circleDirection;
-        return along * _bat.CircleSpeed + outward * ((CircleRadius - distance) * 2f);
-    }
 
     /// <summary>The velocity towards the next point of the way round the walls (searched again now and then).</summary>
     private Vector3 AlongPath(Level level, Player target, Level paths) =>
