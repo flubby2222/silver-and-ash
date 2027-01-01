@@ -36,7 +36,7 @@ public class LootPoolTests
     [Fact]
     public void Every_tier_holds_at_least_one_item()
     {
-        // Issue #1305: Legendary starts empty (EmptyTierTests); every other tier holds an item.
+        // Issues #1305, #1799: Legendary's only piece is a weapon, the whip (EmptyTierTests); every other tier holds an item.
         foreach (var tier in Enum.GetValues<ItemTier>().Where(tier => tier != ItemTier.Legendary))
         {
             Assert.Contains(Equipment.All, piece => piece.Tier == tier && !piece.IsWeapon);
@@ -157,12 +157,12 @@ public class LootPoolTests
     [Fact]
     public void Only_if_the_chests_own_tier_is_used_up_too_the_draw_rises_further()
     {
-        // Rare and Epic are used up: a Rare chest rolling higher (Epic, empty) goes back to Rare (empty), then
-        // up to Vampiric - the only tier with anything left.
+        // Rare, Epic and Legendary (the whip, issue #1799) are used up: a Rare chest rolling higher (Epic, empty) goes back
+        // to Rare (empty), then up over the empty tiers to Vampiric - the only tier with anything left.
         var always = Values with { HigherTierChance = 1f };
         for (var seed = 0; seed < 50; seed++)
         {
-            var pool = new LootPool(seed, always, Equipment.All.Where(piece => piece.Tier is ItemTier.Rare or ItemTier.Epic));
+            var pool = new LootPool(seed, always, Equipment.All.Where(piece => piece.Tier is ItemTier.Rare or ItemTier.Epic or ItemTier.Legendary));
 
             Assert.Equal(ItemTier.Vampiric, pool.Draw(ItemTier.Rare)!.Tier);
         }

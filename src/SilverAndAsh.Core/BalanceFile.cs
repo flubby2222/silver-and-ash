@@ -70,6 +70,7 @@ public static class BalanceFile
         "impact.wallDamage", "impact.enemyDamage", "impact.minPathLeft", "impact.shove",   // 0 = no damage, any path counts, not moved (issue #1035)
         "gorm.chargeTurnRate", "gorm.chargeMinDistance", "gorm.chargeDamage", "gorm.chargeKnockback", "gorm.chargeClubReach", "gorm.chargeCooldown", "gorm.chargeRepeatWindUp",   // 0 = runs straight, at any distance, ... (issue #1231)
         "ghoulLeap.chance", "ghoulLeap.damage",   // 0 = never leaps, a leap without damage (issue #1581)
+        "raisedStand.reach",   // 0 = only whoever stands on the enemy's own floor is in its reach (issue #1780)
         "attackTurns.gap", "attackTurns.behindDelay", "attackTurns.waitPace", "attackTurns.keepPlaceTime",   // 0 = attacks land together, from behind as often, waiting enemies stand and lose their place with their reach (issue #1403)
         "hitShake.dealt.light.radians", "hitShake.dealt.light.seconds", "hitShake.dealt.heavy.radians", "hitShake.dealt.heavy.seconds",   // 0 = no shake (issue #1021)
         "hitShake.taken.light.radians", "hitShake.taken.light.seconds", "hitShake.taken.heavy.radians", "hitShake.taken.heavy.seconds",

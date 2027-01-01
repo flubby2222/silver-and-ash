@@ -43,7 +43,7 @@ public sealed record Balance
     };
 
     /// <summary>
-    /// The whip (Epic, decision record 0008, issue #202): reaches more than twice as far as the blade in a narrow cone,
+    /// The whip (Legendary since issue #1799, decision record 0008, issue #202): reaches more than twice as far as the blade in a narrow cone,
     /// medium damage - less up close, more at the end of its reach (issue #1044) - and every hit pulls a ghoul or bat in until it stands <see cref="MeleeBalance.PullTo"/> in front
     /// of the one who swung it. Provisional values for the next balancing round.
     /// </summary>
@@ -245,6 +245,9 @@ public sealed record Balance
     /// <summary>The attacks of several enemies on one player: how far apart they land (issue #1403).</summary>
     public AttackTurnsBalance AttackTurns { get; init; } = new();
 
+    /// <summary>Players standing on props or ledges: how high up an enemy on the floor still hits them (issue #1780).</summary>
+    public RaisedStandBalance RaisedStand { get; init; } = new();
+
     /// <summary>What the weight class of an enemy does to a push (issue #1087).</summary>
     public WeightBalance Weight { get; init; } = new();
 
@@ -395,6 +398,19 @@ public sealed record CounterBalance
 
     /// <summary>Seconds the flight takes.</summary>
     public float KnockbackTime { get; init; } = 0.25f;
+}
+
+/// <summary>
+/// Whoever stands is hit, whoever jumps gets away (issue #1780, provisional until the playtest): standing on a prop or a
+/// ledge protects nobody from an attack that passes under a jump (<see cref="Gameplay.RaisedStand"/>).
+/// </summary>
+public sealed record RaisedStandBalance
+{
+    /// <summary>
+    /// A surface at most this high above the enemy's floor, in metres, does not put a player out of its reach. Above the
+    /// highest prop one can jump on (the chair, 1.18), below a cage. 0 = only the enemy's own floor counts.
+    /// </summary>
+    public float Reach { get; init; } = 1.5f;
 }
 
 /// <summary>
@@ -594,10 +610,7 @@ public sealed record WeaponHitChanceBalance
     /// <summary>Chance for an Epic weapon.</summary>
     public float Epic { get; init; } = 0.2f;
 
-    /// <summary>
-    /// Chance for a Legendary weapon (issue #1305): between Epic and Vampiric. There is no Legendary weapon yet - the
-    /// balancing round that fills the tier sets it (provisional).
-    /// </summary>
+    /// <summary>Chance for a Legendary weapon (issues #1305, #1799): halfway between Epic and Vampiric.</summary>
     public float Legendary { get; init; } = 0.225f;
 
     /// <summary>Chance for a Vampiric weapon.</summary>
@@ -1056,7 +1069,7 @@ public sealed record ItemTierValues
     /// <summary>The value for Epic.</summary>
     public float Epic { get; init; }
 
-    /// <summary>The value for Legendary (no piece of the game has it yet, issue #1305).</summary>
+    /// <summary>The value for Legendary.</summary>
     public float Legendary { get; init; }
 
     /// <summary>The value for Vampiric.</summary>
@@ -1901,7 +1914,10 @@ public sealed record GormBalance
     /// <summary>... this far (metres) ...</summary>
     public float ShockwaveRadius { get; init; } = 12f;
 
-    /// <summary>... and this high (metres): whoever is higher in the air stays unhurt.</summary>
+    /// <summary>
+    /// ... and this high (metres): whoever has jumped higher stays unhurt - from the floor or from a prop they stood on
+    /// (<see cref="RaisedStandBalance.Reach"/>, issue #1780).
+    /// </summary>
     public float ShockwaveHeight { get; init; } = 0.4f;
 
     /// <summary>A hammer blow that hits nobody gets the club stuck for this long (seconds) ...</summary>
@@ -2171,7 +2187,10 @@ public sealed record CryptWardenBalance
     /// <summary>The health every other living enemy in the ring gets back, never above its maximum.</summary>
     public int RingHeal { get; init; } = 60;
 
-    /// <summary>A player higher than this above its floor (jumping) passes over the ring, in metres.</summary>
+    /// <summary>
+    /// A player who has jumped higher than this passes over the ring, in metres - from its floor or from a prop they stood on
+    /// (<see cref="RaisedStandBalance.Reach"/>, issue #1780).
+    /// </summary>
     public float RingHeight { get; init; } = 0.6f;
 
     /// <summary>Seconds from one ring to the next.</summary>

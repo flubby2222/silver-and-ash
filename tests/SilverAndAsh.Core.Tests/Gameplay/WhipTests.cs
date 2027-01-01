@@ -104,11 +104,21 @@ public class WhipTests
     // ---- The weapon ------------------------------------------------------------------------------------------------
 
     [Fact]
-    public void The_whip_is_a_royal_melee_weapon_with_its_own_values()
+    public void The_whip_is_a_legendary_melee_weapon_with_its_own_values()
     {
-        Assert.Equal(new WeaponInfo("Whip", WeaponHand.Melee, ItemTier.Epic), Weapons.Info(WeaponKind.Whip));
+        Assert.Equal(new WeaponInfo("Whip", WeaponHand.Melee, ItemTier.Legendary), Weapons.Info(WeaponKind.Whip));
         Assert.Same(Balance.Default.Whip, Balance.Default.Melee(WeaponKind.Whip));
         Assert.Equal(Weapon.Whip, Weapons.ForDamage(WeaponKind.Whip));
+    }
+
+    [Fact]
+    public void The_whip_s_effect_takes_hold_more_often_than_an_Epic_one_and_less_often_than_a_Vampiric_one()
+    {
+        var chances = Balance.Default.StatusEffects.WeaponHitChance;
+
+        var whip = chances.Of(Weapons.Info(WeaponKind.Whip).Tier);
+
+        Assert.True(whip > chances.Epic && whip < chances.Vampiric, $"The whip's chance is {whip}.");
     }
 
     [Fact]
