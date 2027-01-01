@@ -310,4 +310,18 @@ public class CrossbowSkeletonLedgeTests
         Assert.Equal(2.41f, foothold.X, 0.0001f);
         Assert.Equal(1.99f, foothold.Z, 0.0001f);
     }
+
+    // As above, but that cell is exactly one step higher: the body can step onto it and need not keep clear of it.
+    [Fact]
+    public void The_foothold_does_not_keep_clear_of_a_cell_one_step_higher()
+    {
+        var level = LevelParser.Parse("P..\n...\n...").WithCells(
+            [(1, 0, new Cell(false, 1f, 5f)), (0, 0, new Cell(false, 1f + BodySizes.Player.StepHeight, 5f))]);
+
+        var foothold = Foothold.Of(
+            level, level, new Vector3(2.35f, 1f, 2.25f), BodySizes.CrossbowSkeleton.Radius, BodySizes.CrossbowSkeleton.Height, BodySizes.Player.StepHeight);
+
+        Assert.Equal(2.35f, foothold.X, 0.0001f);
+        Assert.Equal(1.99f, foothold.Z, 0.0001f);
+    }
 }
