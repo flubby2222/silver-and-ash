@@ -690,9 +690,11 @@ public sealed class CrossbowSkeleton : IEnemy
 
     private Level WaysIn(Level level) => _paths is { } paths && !paths.CellAt(Position).IsSolid ? paths : level;
 
-    // Where its ways begin: at a high edge its middle may hang over the floor below (issue #1772).
+    // Where its ways begin: at a high edge its middle may hang over the floor below (issue #1772). Never
+    // in a cell closed on that map, such as a chest's: no way begins there.
     private Vector3 FootholdIn(Level level) => Foothold.Of(
-        level, Position, BodySizes.CrossbowSkeleton.Radius, BodySizes.CrossbowSkeleton.Height, BodySizes.Player.StepHeight);
+        level, WaysIn(level), Position, BodySizes.CrossbowSkeleton.Radius, BodySizes.CrossbowSkeleton.Height,
+        BodySizes.Player.StepHeight);
 
     private void Halt()
     {

@@ -45,7 +45,12 @@ public class CrossbowSkeletonLedgeTests
     /// A hall with a ledge of <paramref name="height"/>; the player below it has just pulled the skeleton to its edge with the
     /// whip. <paramref name="walls"/> are middles of cells that are stone.
     /// </summary>
-    private static (GameWorld World, CrossbowSkeleton Skeleton) PulledToTheEdge(float height, int side, params Vector3[] walls)
+    private static (GameWorld World, CrossbowSkeleton Skeleton) PulledToTheEdge(float height, int side, params Vector3[] walls) =>
+        PulledToTheEdge(height, side, 1f, 1f, level => new GameWorld(level, 0, Balance.Default) { PlayersCannotDie = true }, walls);
+
+    // So far along the edge the skeleton starts and the player stands; what else is in the hall comes with the world.
+    private static (GameWorld World, CrossbowSkeleton Skeleton) PulledToTheEdge(
+        float height, int side, float along, float playerAlong, Func<Level, GameWorld> worldOf, params Vector3[] walls)
     {
         var stone = walls.Select(wall => Level.ToGrid(wall.X, wall.Z)).ToHashSet();
         var level = LevelParser.Parse(string.Join('\n', Enumerable.Range(0, Cells).Select(z => (z == 0 ? "P" : ".") + new string('.', Cells - 1))))
@@ -55,11 +60,11 @@ public class CrossbowSkeletonLedgeTests
                 let onto = Vector3.Dot(new Vector3((x + 0.5f) * Level.CellSize, 0f, (z + 0.5f) * Level.CellSize) - At(side, 0f, 0f, 0f), Sides[side])
                 select (x, z, stone.Contains((x, z)) ? Cell.Wall : new Cell(false, onto > 0f ? height : 0f, 5f)));
 
-        var start = At(side, 1.5f, 1f, height);
-        var world = new GameWorld(level.WithEnemies([], [], skeletonCells: [Level.ToGrid(start.X, start.Z)]), 0, Balance.Default) { PlayersCannotDie = true };
+        var start = At(side, 1.5f, along, height);
+        var world = worldOf(level.WithEnemies([], [], skeletonCells: [Level.ToGrid(start.X, start.Z)]));
         var skeleton = Assert.Single(world.CrossbowSkeletons);
         skeleton.PlaceAt(start);
-        world.Player.PlaceAt(At(side, -3.8f, 1f, 0f));
+        world.Player.PlaceAt(At(side, -3.8f, playerAlong, 0f));
         world.Player.EquipMelee(WeaponKind.Whip);
         PhotoStudio.Face(world.Player, start + new Vector3(0f, 1f, 0f));
 
@@ -141,6 +146,52 @@ public class CrossbowSkeletonLedgeTests
         Assert.Equal(1f, skeleton.Position.Y, 0.001f);
     }
 
+    // On the map of ways the cell of a chest, a well, a teleporter or a prop is a wall. The skeleton has its
+    // footing in that cell, and no way can begin there; it still gets to a player far off.
+    [Theory]
+    [MemberData(nameof(ThingsAndSides))]
+    public void Beside_a_thing_on_the_edge_it_still_walks_and_shoots(string thing, float height, int side)
+    {
+        var (x, z) = Level.ToGrid(At(side, 1f, 1f, 0f).X, At(side, 1f, 1f, 0f).Z);
+        var (world, skeleton) = PulledToTheEdge(height, side, -0.6f, 1.5f, level => WorldWith(thing, level, x, z));
+        world.Player.PlaceAt(At(side, -13f, 0.2f, 0f));
+        var from = skeleton.Position;
+        var foothold = from + (Sides[side] * 0.5f);
+        Assert.Equal((x, z), Level.ToGrid(foothold.X, foothold.Z));
+        Assert.True(FlatDistance(world.Player.Position, from) > Values.ApproachRange);
+
+        var events = Run(world, PlayerInput.None, 20 * Second);
+
+        Assert.True(FlatDistance(from, skeleton.Position) > 2f, $"It is still at {skeleton.Position}, {skeleton.State}.");
+        Assert.True(events.Count(e => e is CrossbowSkeletonShot) >= 2, $"It shot {events.Count(e => e is CrossbowSkeletonShot)} times.");
+        Assert.Contains(events, e => e is ProjectileHitPlayer);
+    }
+
+    public static TheoryData<string, float, int> ThingsAndSides()
+    {
+        var all = new TheoryData<string, float, int>();
+        foreach (var thing in (string[])["chest", "well", "teleporter", "prop"])
+        {
+            for (var side = 0; side < Sides.Length; side++)
+            {
+                all.Add(thing, 0.5f, side);
+                all.Add(thing, 1f, side);
+            }
+        }
+
+        return all;
+    }
+
+    private static GameWorld WorldWith(string thing, Level level, int x, int z) => thing switch
+    {
+        "chest" => new GameWorld(level, 0, Balance.Default, chests: [new ChestPlan(x, z, 0, ItemTier.Common, false, false)]) { PlayersCannotDie = true },
+        "well" => new GameWorld(level, 0, Balance.Default, well: new WellPlan(x, z, 0)) { PlayersCannotDie = true },
+        "teleporter" => new GameWorld(level, 0, Balance.Default, teleporters: [new TeleporterPlan(x, z, 0, TeleporterSite.Start)]) { PlayersCannotDie = true },
+        _ => new GameWorld( // a stand of iron: the whip would break a barrel
+            level.WithProps([new Prop(PropLibrary.CandleStand, level.CellCenter(x, z).X, level.CellCenter(x, z).Z, level[x, z].FloorHeight)]),
+            0, Balance.Default) { PlayersCannotDie = true },
+    };
+
     // Its middle is 0.2 m from the cell in the north and 0.3 m from the one in the west. Heights are over the floor of all others.
     [Theory]
     [InlineData(0f, 1f, 1f, 2.3f, 1.99f)] // both as high: the nearer one
@@ -158,9 +209,27 @@ public class CrossbowSkeletonLedgeTests
             select (cellX, cellZ, Of((cellX, cellZ) == (1, 0) ? north : (cellX, cellZ) == (0, 1) ? west : 0f)));
         var at = new Vector3(2.3f, low + MathF.Max(north, west), 2.2f);
 
-        var foothold = Foothold.Of(level, at, BodySizes.CrossbowSkeleton.Radius, BodySizes.CrossbowSkeleton.Height, BodySizes.Player.StepHeight);
+        var foothold = Foothold.Of(level, level, at, BodySizes.CrossbowSkeleton.Radius, BodySizes.CrossbowSkeleton.Height, BodySizes.Player.StepHeight);
 
         Assert.Equal(at.Y, foothold.Y);
+        Assert.Equal(x, foothold.X, 0.0001f);
+        Assert.Equal(z, foothold.Z, 0.0001f);
+    }
+
+    // As above, with both floors as high and one or both of their cells closed on the map of ways.
+    [Theory]
+    [InlineData(true, false, 1.99f, 2.2f)]
+    [InlineData(false, true, 2.3f, 1.99f)]
+    [InlineData(true, true, 2.3f, 2.2f)] // nowhere a way could begin: where it is
+    public void A_cell_closed_on_the_map_of_ways_is_no_foothold(bool northIsClosed, bool westIsClosed, float x, float z)
+    {
+        var level = LevelParser.Parse("P..\n...\n...").WithCells([(1, 0, new Cell(false, 1f, 5f)), (0, 1, new Cell(false, 1f, 5f))]);
+        (int X, int Z, bool IsClosed)[] cells = [(1, 0, northIsClosed), (0, 1, westIsClosed)];
+        var ways = level.WithCells(cells.Where(cell => cell.IsClosed).Select(cell => (cell.X, cell.Z, Cell.Wall)));
+
+        var foothold = Foothold.Of(
+            level, ways, new Vector3(2.3f, 1f, 2.2f), BodySizes.CrossbowSkeleton.Radius, BodySizes.CrossbowSkeleton.Height, BodySizes.Player.StepHeight);
+
         Assert.Equal(x, foothold.X, 0.0001f);
         Assert.Equal(z, foothold.Z, 0.0001f);
     }
