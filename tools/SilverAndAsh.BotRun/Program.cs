@@ -16,6 +16,7 @@ using SilverAndAsh.Core.World;
 //   dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --room all --seeds 1..5     -> each fight room three ways (issue #1404)
 //   dotnet run --project tools/SilverAndAsh.BotRun -c Release -- furnished --seeds 1..1000 --parallel 2 -> halls with props (issue #1509)
 //   dotnet run --project tools/SilverAndAsh.BotRun -c Release -- hunt --seeds 1..50 --parallel 2   -> a hunt round a teleporter (issue #1509)
+//   dotnet run --project tools/SilverAndAsh.BotRun -c Release -- run --seeds 1..20 --parallel 2    -> whole levels: keys, silver, loot, time (issue #1859)
 //   dotnet run --project tools/SilverAndAsh.BotRun -c Release -- all                                -> everything but "fight"
 // Exit code: 0 = no findings, 1 = findings, 2 = wrong arguments or the tool itself failed, 3 = assets/balance.json gave
 // a warning (nothing was played, issue #688).
@@ -25,8 +26,9 @@ var stuck = new HangingEnemies();
 var fight = new FightMode();
 var furnished = new FurnishedMode();
 var hunt = new HuntMode();
-var modes = BotModes.Create(stuck, fight, furnished, hunt);
-var usage = $"Usage: <{string.Join('|', modes.Select(m => m.Name))}|all> [--seeds FROM..TO] [--weapon NAMES (fight only)] [--both-hands (fight only)] [--repo FOLDER]\n" + FightOptions.Usage + "\n" + FurnishedOptions.Usage + "\n" + HuntOptions.Usage;
+var run = new RunMode();
+var modes = BotModes.Create(stuck, fight, furnished, hunt, run);
+var usage = $"Usage: <{string.Join('|', modes.Select(m => m.Name))}|all> [--seeds FROM..TO] [--weapon NAMES (fight only)] [--both-hands (fight only)] [--repo FOLDER]\n" + FightOptions.Usage + "\n" + FurnishedOptions.Usage + "\n" + HuntOptions.Usage + "\n" + RunOptions.Usage;
 
 if (args.Length == 0 || args[0] is "--help" or "-h")
 {
@@ -61,6 +63,14 @@ for (var i = 1; i < args.Length; i++)
             break;
         case "--repo" when i + 1 < args.Length:
             repo = args[++i];
+            break;
+        case var name when RunOptions.Claims(mode, name):
+            if (RunOptions.Read(run, args, ref i) is { } unfit)
+            {
+                Console.Error.WriteLine(unfit);
+                return 2;
+            }
+
             break;
         case "--weapon" when i + 1 < args.Length:
             if (!FightWeapons.TryParse(args[i + 1], out var weapons))
@@ -127,6 +137,7 @@ if (ShippedBalance(repo) is not { } balance)
 
 Play.Use(balance);
 fight.Balance = balance;
+run.Balance = balance;
 if (fight.Rooms.Load(Path.Combine(repo, "assets", "rooms")) is { } noRoom)
 {
     Console.Error.WriteLine(noRoom);
