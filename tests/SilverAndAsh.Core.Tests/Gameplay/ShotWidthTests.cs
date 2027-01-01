@@ -150,6 +150,33 @@ public class ShotWidthTests
 
     [Theory]
     [MemberData(nameof(Guns))]
+    public void An_enemy_a_shot_passes_keeps_it_from_the_barrel_behind_him(WeaponKind gun)
+    {
+        // Only enemies on the line go before someone it passes: a barrel on the line, 1.5 m behind the dummy, stays whole.
+        const float line = DummyX + BodySizes.Dummy.Radius + 0.04f;
+        var barrel = new Prop(PropLibrary.Barrel, line, DummyZ + 1.5f);
+        List<GameEvent> ShootAtTheBarrel(float enemies)
+        {
+            var world = new GameWorld(Hall((DummyCell.X, DummyCell.Z, 'D')).WithProps([barrel]), 1, Width(gun, enemies));
+            world.Player.PlaceAt(new Vector3(line, 0f, 7f));
+            PhotoStudio.Face(world.Player, new Vector3(line, 0.6f, barrel.Centre.Y));
+            return Shoot(world, gun);
+        }
+
+        // Without a width the shot goes past the dummy and breaks the barrel.
+        var exact = ShootAtTheBarrel(0f);
+        Assert.Empty(exact.OfType<DummyHit>());
+        Assert.Equal(barrel, Assert.Single(exact.OfType<PropBroken>()).Prop);
+
+        var wide = ShootAtTheBarrel(0.05f);
+        Assert.False(Assert.Single(wide.OfType<DummyHit>()).Critical);
+
+        // A weapon that goes on through enemies breaks it as well.
+        Assert.Equal(Balance.Default.Ranged(gun).Pierce > 0 ? 1 : 0, wide.OfType<PropBroken>().Count());
+    }
+
+    [Theory]
+    [MemberData(nameof(Guns))]
     public void Nobody_behind_the_eyes_is_hit_by_a_shot_forwards(WeaponKind gun)
     {
         // Over the head, where no player's own body keeps it away: nearest to the eyes, and farther from every place before them.
