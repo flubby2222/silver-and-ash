@@ -98,6 +98,8 @@ public sealed class Bat : IEnemy
     private List<Vector3> _placesLeft = [];
     private Vector3 _placesFor;
 
+    private readonly BatBoxes _boxes = new();
+
     /// <summary>
     /// Creates a bat whose body starts at <paramref name="position"/> (the bottom of its body, in the air).
     /// <paramref name="random"/> is the world's random generator (online co-op rule 3: no chance of its own); from it
@@ -666,7 +668,7 @@ public sealed class Bat : IEnemy
             var solids = level.SolidsAt(point.X, point.Z);
             for (var i = 0; i < solids.Count; i++)
             {
-                if ((solids[i].Openings.Count > 0 || BatCircle.IsInTheWay(solids[i], Position.Y)) && solids[i].HidesAt(point))
+                if ((solids[i].Openings.Count > 0 || BatBoxes.IsInTheWay(solids[i], Position.Y)) && solids[i].HidesAt(point))
                 {
                     return true;
                 }
@@ -678,7 +680,7 @@ public sealed class Bat : IEnemy
 
     /// <summary>
     /// One tick of circling: flies round the target at its own <see cref="CircleRadius"/>, rising and sinking a
-    /// little, past the boxes in its way (<see cref="BatCircle"/>). If a wall is between them, it first finds its way round. It
+    /// little, past the boxes in its way (<see cref="BatBoxes"/>). If a wall is between them, it first finds its way round. It
     /// turns round now and then - and whenever it is pressed against a wall. While mirrors or a box keep it from the target for
     /// good it flies to a place to dive from instead (<see cref="LookForTheTarget"/>).
     /// </summary>
@@ -699,7 +701,7 @@ public sealed class Bat : IEnemy
         else if (_steering.CanCircle(level, Position, target.Position))
         {
             _steering.ForgetWay();
-            velocity = new BatCircle(target.Position, CircleRadius, _circleDirection, _bat.CircleSpeed).VelocityPastBoxes(level, Position);
+            velocity = _boxes.VelocityAlong(new BatCircle(target.Position, CircleRadius, _circleDirection, _bat.CircleSpeed), level, Position);
         }
         else
         {

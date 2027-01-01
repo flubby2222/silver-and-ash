@@ -47,15 +47,42 @@ public class BatTallBoxesTests
         select new Vector3(prop.Centre.X + x * reach, 0f, prop.Centre.Y + z * reach);
 
     [Theory]
-    [InlineData(1)]
+    [InlineData(0)]
     [InlineData(2)]
     public void It_finds_a_player_standing_beside_any_pillar(int seed) => AssertFindsEverywhere(seed, PlayerInput.None);
 
     // They walk straight on until a wall or a pillar stops them, so the bat comes after them through the whole hall.
+    [Fact]
+    public void It_finds_a_player_who_walks_on() => AssertFindsEverywhere(2, new PlayerInput(new Vector2(0f, 1f), Vector2.Zero, false));
+
+    // Pressed against something it turns round before its time. Pillars on all four sides of its circle do not do that to it.
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
-    public void It_finds_a_player_who_walks_on(int seed) => AssertFindsEverywhere(seed, new PlayerInput(new Vector2(0f, 1f), Vector2.Zero, false));
+    [InlineData(3)]
+    public void Pillars_on_its_circle_do_not_make_it_turn_round(int seed)
+    {
+        var level = Open.WithProps([new(Pillar, 5f, 12f), new(Pillar, 15f, 12f), new(Pillar, 10f, 7f), new(Pillar, 10f, 17f)]);
+        var world = World(level, seed, new Vector3(10f, 0f, 12f), new Vector3(13f, 2.2f, 9f));
+        var bat = world.Bats[0];
+        var circled = 0;
+        var turns = new List<int>();
+
+        for (var tick = 0; tick < 60 * Second; tick++)
+        {
+            var (circling, direction) = (bat.State == BatState.Circling, bat.CircleDirection);
+            world.Tick(PlayerInput.None);
+            circled += circling ? 1 : 0;
+            if (bat.CircleDirection != direction)
+            {
+                turns.Add(circled);
+                circled = 0;
+            }
+        }
+
+        Assert.True(turns.Count > 8, $"It turned round {turns.Count} times.");
+        Assert.All(turns.Skip(1), ticks => Assert.True(ticks >= SimulationClock.SecondsToTicks(Balance.Default.Bat.TurnRoundMin), $"It turned round after {ticks} ticks."));
+    }
 
     // It hangs still, so its circle never gets it out from behind the pillar: then it looks for a place to dive from, as
     // behind the mirrors of a teleporter - once it has waited as long as it circles one way at most.
@@ -103,41 +130,85 @@ public class BatTallBoxesTests
         Assert.True((flight[^1].Z - 12f) * direction > 1f, $"It ends at {flight[^1]}, still before the pillar.");
     }
 
-    // The circle leads through the wall behind the corbel; the bat slides along the wall, and the place it heads for does too.
+    // The circle leads through the wall behind the corbel, so the bat is pulled at the wall. Looking anew in every tick, it
+    // trembled in front of the corbel; heading for a place in the wall, it pressed against the wall and turned round.
     [Theory]
-    [InlineData(1f)]
-    [InlineData(-1f)]
-    public void Along_a_wall_it_gets_past_a_corbel_without_turning_back(float direction)
+    [InlineData(1f, 14.5f, 13f, 5f)]
+    [InlineData(-1f, 14.5f, 11f, 5f)]
+    [InlineData(1f, 13f, 13f, 6f)]
+    [InlineData(-1f, 13f, 11f, 6f)]
+    public void Along_a_wall_it_gets_past_a_corbel(float direction, float middleX, float middleZ, float radius)
     {
         var level = Open.WithProps([new Prop(Corbel, 17.775f, 12f, 2.25f, 1)]);
-        var circle = new BatCircle(new Vector3(13.2f, 0f, 12f), 5f, direction, 3f);
+        var circle = new BatCircle(new Vector3(middleX, 0f, middleZ), radius, direction, 3f);
 
-        var flight = Fly(level, circle, new Vector3(17.6f, 2.2f, 12f - direction * 2f), 2 * Second);
+        var flight = Fly(level, circle, new Vector3(17.6f, 2.2f, 12f - direction), 2 * Second);
 
-        AssertFlowing(flight);
-        Assert.True((flight[^1].Z - 12f) * direction > 1f, $"It ends at {flight[^1]}, still before the corbel.");
+        AssertGetsPast(flight, place => (place.Z - 12f) * direction);
     }
 
     // The same along the walls of the other axis.
     [Theory]
-    [InlineData(1f)]
-    [InlineData(-1f)]
-    public void Along_the_other_wall_it_gets_past_a_corbel_too(float direction)
+    [InlineData(1f, 9f, 5.5f, 5f)]
+    [InlineData(-1f, 11f, 5.5f, 5f)]
+    [InlineData(1f, 9f, 7f, 6f)]
+    [InlineData(-1f, 11f, 7f, 6f)]
+    public void Along_the_other_wall_it_gets_past_a_corbel_too(float direction, float middleX, float middleZ, float radius)
     {
         var level = Open.WithProps([new Prop(Corbel, 10f, 2.225f, 2.25f)]);
-        var circle = new BatCircle(new Vector3(10f, 0f, 6.8f), 5f, direction, 3f);
+        var circle = new BatCircle(new Vector3(middleX, 0f, middleZ), radius, direction, 3f);
 
-        var flight = Fly(level, circle, new Vector3(10f - direction * 2f, 2.2f, 2.4f), 2 * Second);
+        var flight = Fly(level, circle, new Vector3(10f - direction, 2.2f, 2.4f), 2 * Second);
 
-        AssertFlowing(flight);
-        Assert.True((flight[^1].X - 10f) * direction > 1f, $"It ends at {flight[^1]}, still before the corbel.");
+        AssertGetsPast(flight, place => (place.X - 10f) * direction);
+    }
+
+    // It keeps the place behind the pillar it heads for - until its circle is another one.
+    [Theory]
+    [InlineData(1f, 0.4f, true)]
+    [InlineData(1f, 0.6f, false)]
+    [InlineData(-1f, 0f, false)]
+    public void It_keeps_its_place_behind_a_pillar_until_its_circle_changes(float direction, float walked, bool keeps)
+    {
+        var level = Open.WithProps([new Prop(Pillar, 15f, 12f)]);
+        var boxes = new BatBoxes();
+        var circle = new BatCircle(new Vector3(10f, 0f, 12f), 5f, 1f, 3f);
+        var place = new Vector3(14.9f, 2.2f, 10.5f);
+        boxes.VelocityAlong(circle, level, place);
+
+        // From further back the pillar is not close ahead: whoever looks anew there sees nothing in its way.
+        var back = new Vector3(14.5f, 2.2f, 8.5f);
+        var now = circle with { Direction = direction, Middle = circle.Middle + new Vector3(-walked, 0f, 0f) };
+        Assert.Equal(now.VelocityAt(back), new BatBoxes().VelocityAlong(now, level, back));
+
+        Assert.Equal(!keeps, now.VelocityAt(back) == boxes.VelocityAlong(now, level, back));
+    }
+
+    [Fact]
+    public void Once_behind_the_pillar_it_keeps_to_its_circle_again()
+    {
+        var level = Open.WithProps([new Prop(Pillar, 15f, 12f)]);
+        var boxes = new BatBoxes();
+        var circle = new BatCircle(new Vector3(10f, 0f, 12f), 5f, 1f, 3f);
+        var place = new Vector3(14.9f, 2.2f, 10.5f);
+        var passed = 0;
+
+        for (var tick = 0; tick < 3 * Second; tick++)
+        {
+            var velocity = boxes.VelocityAlong(circle, level, place);
+            passed = place.Z > 12f && velocity == circle.VelocityAt(place) ? passed + 1 : 0;
+            (place, _) = CharacterCollision.Move(
+                level, place, velocity, BodySizes.Bat.Radius, SimulationClock.SecondsPerTick, BodySizes.Bat.Height, BodySizes.Bat.StepHeight);
+        }
+
+        Assert.True(passed > Second, $"Only the last {passed} ticks were on its circle.");
     }
 
     // Bit by bit as before: rooms without such boxes fly as they always did.
     [Theory]
     [InlineData(0f, 1.9f, 11.5f)]
     [InlineData(3.3f, 0.5f, 11.5f)]
-    [InlineData(0f, 3f, 16f)]
+    [InlineData(0f, 3f, 12.4f)]
     [InlineData(0f, 3f, 7f)]
     public void Without_a_box_close_ahead_it_keeps_to_its_circle(float foot, float height, float z)
     {
@@ -145,7 +216,18 @@ public class BatTallBoxesTests
         var circle = new BatCircle(new Vector3(10f, 0f, 12f), 5f, 1f, 3f);
         var place = new Vector3(14.9f, 2.2f, 10f);
 
-        Assert.Equal(circle.VelocityAt(place), circle.VelocityPastBoxes(level, place));
+        Assert.Equal(circle.VelocityAt(place), new BatBoxes().VelocityAlong(circle, level, place));
+    }
+
+    // Columns are no boxes: it slides along them, as before.
+    [Fact]
+    public void A_column_on_its_circle_changes_nothing()
+    {
+        var level = Open.WithColumns([new Column(15f, 12f)]);
+        var circle = new BatCircle(new Vector3(10f, 0f, 12f), 5f, 1f, 3f);
+        var place = new Vector3(14.9f, 2.2f, 10.8f);
+
+        Assert.Equal(circle.VelocityAt(place), new BatBoxes().VelocityAlong(circle, level, place));
     }
 
     // Wall to wall: there is no place behind it, so it meets it like a wall and turns round there.
@@ -156,7 +238,7 @@ public class BatTallBoxesTests
         var circle = new BatCircle(new Vector3(10f, 0f, 9f), 5f, 1f, 3f);
         var place = new Vector3(14.5f, 2.2f, 12.1f);
 
-        Assert.Equal(circle.VelocityAt(place), circle.VelocityPastBoxes(level, place));
+        Assert.Equal(circle.VelocityAt(place), new BatBoxes().VelocityAlong(circle, level, place));
     }
 
     [Fact]
@@ -166,24 +248,25 @@ public class BatTallBoxesTests
         var circle = new BatCircle(new Vector3(10f, 0f, 12f), 5f, 1f, 3f);
         var place = new Vector3(14.9f, 2.2f, 10.5f);
 
-        var velocity = circle.VelocityPastBoxes(level, place);
+        var velocity = new BatBoxes().VelocityAlong(circle, level, place);
 
         Assert.NotEqual(circle.VelocityAt(place), velocity);
         Assert.Equal(circle.VelocityAt(place).Length(), velocity.Length(), 3);
     }
 
-    // Every bat asks every tick, so it may not make an object (issue #661).
+    // Every bat asks every tick, so it may not make an object (issue #661) - neither looking anew nor on its way.
     [Fact]
     public void Looking_for_the_way_past_a_pillar_makes_no_object()
     {
         var circle = new BatCircle(new Vector3(10f, 0f, 10f), 4f, 1f, 3f);
         var place = new Vector3(13.9f, 2.2f, 8.6f);
-        Assert.NotEqual(circle.VelocityAt(place), circle.VelocityPastBoxes(Vault, place));
+        var boxes = new BatBoxes();
+        Assert.NotEqual(circle.VelocityAt(place), boxes.VelocityAlong(circle, Vault, place));
 
         var before = GC.GetAllocatedBytesForCurrentThread();
         for (var i = 0; i < 20; i++)
         {
-            circle.VelocityPastBoxes(Vault, place);
+            boxes.VelocityAlong(circle with { Direction = i / 2 % 2 == 0 ? 1f : -1f }, Vault, place);
         }
 
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
@@ -244,11 +327,12 @@ public class BatTallBoxesTests
     // The places tick by tick as the bat moves along the circle, always at the same height.
     private static List<Vector3> Fly(Level level, BatCircle circle, Vector3 from, int ticks)
     {
+        var boxes = new BatBoxes();
         var flight = new List<Vector3> { from };
         for (var tick = 0; tick < ticks; tick++)
         {
             var (place, _) = CharacterCollision.Move(
-                level, flight[^1], circle.VelocityPastBoxes(level, flight[^1]),
+                level, flight[^1], boxes.VelocityAlong(circle, level, flight[^1]),
                 BodySizes.Bat.Radius, SimulationClock.SecondsPerTick, BodySizes.Bat.Height, BodySizes.Bat.StepHeight);
             flight.Add(place);
         }
@@ -264,6 +348,22 @@ public class BatTallBoxesTests
             Assert.True(step.Length() > 0.01f, $"Tick {tick}: it stands at {flight[tick]}.");
             Assert.True(Vector3.Dot(before, step) > 0f, $"Tick {tick}: it turns back at {flight[tick]}.");
         }
+    }
+
+    // Past the corbel, hardly ever turning back on the way, and never pressed for so long that it would turn round.
+    private static void AssertGetsPast(List<Vector3> flight, Func<Vector3, float> ahead)
+    {
+        var (turns, pressed) = (0, 0);
+        for (var tick = 2; tick < flight.Count && ahead(flight[tick]) < 0.8f; tick++)
+        {
+            var (before, step) = (flight[tick - 1] - flight[tick - 2], flight[tick] - flight[tick - 1]);
+            turns += Vector3.Dot(before, step) < 0f ? 1 : 0;
+            pressed = step.Length() < 0.025f ? pressed + 1 : 0;
+            Assert.True(pressed < SimulationClock.SecondsToTicks(0.25f), $"Tick {tick}: it is pressed against stone at {flight[tick]}.");
+        }
+
+        Assert.True(turns <= 2, $"It turned back {turns} times.");
+        Assert.True(flight.Any(place => ahead(place) >= 0.8f), $"It ends at {flight[^1]}, still before the corbel.");
     }
 
     private static bool Overlaps(Level level, Vector3 place) =>
