@@ -1222,10 +1222,12 @@ public class ImpactTests
     [Fact]
     public void A_death_by_the_wall_pays_experience_with_the_bonus_of_the_combo()
     {
+        // The experience of the combo, where it is switched to that (issue #1797: as shipped it gives damage).
+        var experienceCombo = Calm.Combo with { BonusIsDamage = false };
         foreach (var withCombo in new[] { false, true })
         {
             var blow = BlowOfTheChargedClub();
-            var frail = Calm with { Ghoul = Calm.Ghoul with { MaxHealth = blow + 1 } };
+            var frail = Calm with { Combo = experienceCombo, Ghoul = Calm.Ghoul with { MaxHealth = blow + 1 } };
             var world = World(Hall(wallRow: 11), balance: frail);
             var ghoul = world.Ghouls[0];
             var bonus = 0f;
@@ -1250,6 +1252,31 @@ public class ImpactTests
             Assert.Equal(withCombo ? 1 : 0, events.Count(e => e is ComboKill));
             Assert.DoesNotContain(events, e => e is MultiKill);
         }
+    }
+
+    [Fact]
+    public void An_impact_takes_no_damage_from_the_combo()
+    {
+        // Issue #1797, variant B: the blow has the bonus of its tier, what the wall does to the enemy then has not.
+        var plain = BlowOfTheChargedClub();
+        var damage = Calm with { Combo = Calm.Combo with { BonusIsDamage = true } };
+        var world = World(Hall(wallRow: 11), balance: damage);
+        var ghoul = world.Ghouls[0];
+
+        var events = Swing(world, () =>
+        {
+            Put(world, ghoul, 1.5f);
+            for (var hit = 0; hit < damage.Combo.ThirdTierHits; hit++)
+            {
+                var last = damage.Combo.ThirdTierHits - 1 - hit;
+                world.Player.Combo.Count(last % 2 == 0 ? WeaponHand.Ranged : WeaponHand.Melee, []);
+            }
+        });
+
+        Assert.Equal(3, world.Player.Combo.Tier);
+        var blow = (int)MathF.Round(plain * (1f + damage.Combo.ThirdTierDamage), MidpointRounding.AwayFromZero);
+        Assert.True(blow > plain);
+        Assert.Equal([blow, Values.WallDamage], DamageTo(events, ghoul));
     }
 
     [Fact]

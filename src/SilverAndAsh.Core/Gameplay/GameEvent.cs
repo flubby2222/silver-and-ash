@@ -419,10 +419,11 @@ public sealed record ComboCounted(int PlayerId, int Hits, WeaponHand NextHand) :
 
 /// <summary>
 /// The combo of player <paramref name="PlayerId"/> has reached <paramref name="Tier"/> (1 to 3, issue #1593): from now on
-/// every kill gives <paramref name="Bonus"/> more experience (0.25 = +25 %). Comes right after its
-/// <see cref="ComboCounted"/>.
+/// every kill gives <paramref name="Bonus"/> more experience (0.25 = +25 %), or, in the other variant (issue #1797), every
+/// hit does <paramref name="Damage"/> more damage (0.1 = +10 %; the hit that reached the tier too). One of the two is 0.
+/// Comes right after its <see cref="ComboCounted"/>.
 /// </summary>
-public sealed record ComboTierReached(int PlayerId, int Tier, float Bonus) : GameEvent;
+public sealed record ComboTierReached(int PlayerId, int Tier, float Bonus, float Damage = 0f) : GameEvent;
 
 /// <summary>
 /// The combo of player <paramref name="PlayerId"/> ended with <paramref name="Hits"/> hits (issue #1593), for
