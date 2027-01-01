@@ -92,8 +92,8 @@ public partial class CrossbowSkeletonPodiumTests
         Assert.Equal(1f, world.Player.Position.Y);
     }
 
-    // It is on its way to a place on its podium when a door (or a chest) closes the way. From then on it goes by the new map:
-    // not through what is closed now, and not over the edge instead.
+    // It is on its way to a place on its podium when its way is closed, only on the map of its ways as by a chest. From then
+    // on it goes by the new map: not through the closed cell, and not over the edge instead.
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -108,17 +108,18 @@ public partial class CrossbowSkeletonPodiumTests
         var closed = level.WithEnemies([], []).WithCells(closesAll ? [(x, z, Cell.Wall), (x, z - 1, Cell.Wall)] : [(x, z, Cell.Wall)]);
         skeleton.TakeDamage(1, events); // now it knows of him
 
-        var start = skeleton.Position;
+        var (start, paths) = (skeleton.Position, level);
         for (var tick = 0; tick < 20 * Second; tick++)
         {
             var isClosed = FlatDistance(start, skeleton.Position) > 1.5f;
-            level = isClosed ? closed : level;
-            skeleton.Act(level, world.Players, [world.Player.Body], events);
+            paths = isClosed ? closed : paths;
+            skeleton.Act(level, world.Players, [world.Player.Body], events, paths);
             skeleton.Tick(events);
             Assert.True(skeleton.Position.Y == 1f, $"Tick {tick}: it left its podium at {skeleton.Position}.");
+            Assert.False(paths.CellAt(skeleton.Position).IsSolid, $"Tick {tick}: it went into the closed cell at {skeleton.Position}.");
         }
 
-        Assert.Same(closed, level);
+        Assert.Same(closed, paths);
         Assert.Equal(!closesAll, events.Any(e => e is CrossbowSkeletonShot));
     }
 }
