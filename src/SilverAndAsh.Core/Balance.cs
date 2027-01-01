@@ -1166,6 +1166,13 @@ public sealed record DifficultyBalance
     /// <summary>Most crossbow skeletons in one room: bolts from more sides than this are hard to read (provisional).</summary>
     public int MaxCrossbowSkeletonsPerRoom { get; init; } = 1;
 
+    /// <summary>
+    /// Most elite enemies in one room (issue #1812; provisional): stronger ghouls, crossbow skeletons and the crypt
+    /// warden together. Skeletons and warden are set with the level; what is above the limit is an ordinary ghoul
+    /// (<see cref="Gameplay.EnemyVariants"/>).
+    /// </summary>
+    public int MaxElitesPerRoom { get; init; } = 2;
+
     /// <summary>Weight of ghouls near the start (the weights of all kinds count in proportion).</summary>
     public float GhoulWeightNear { get; init; } = 0.85f;
 
