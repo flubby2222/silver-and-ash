@@ -1,5 +1,6 @@
 using System.Numerics;
 using SilverAndAsh.Core.Physics;
+using SilverAndAsh.Core.World;
 
 namespace SilverAndAsh.Core.Gameplay;
 
@@ -19,16 +20,21 @@ public sealed partial class GameWorld
     public Projectile Fire(Vector3 origin, Vector3 direction)
     {
         var bolt = Balance.BloodBolt;
-        return Fire(origin, direction, bolt.Speed, bolt.Damage, bolt.Radius, bolt.LifeTime);
+        return Fire(origin, direction, bolt.Speed, bolt.Damage, bolt.Radius, bolt.LifeTime, bolt.WorldRadius);
     }
 
     /// <summary>
     /// Fires a projectile from <paramref name="origin"/> in <paramref name="direction"/> - for enemies (and tests).
-    /// It hits only players, never other enemies or dummies.
+    /// It hits only players, never other enemies or dummies: within <paramref name="radius"/>, while stone stops it within
+    /// <paramref name="worldRadius"/> (issue #1028).
     /// </summary>
-    public Projectile Fire(Vector3 origin, Vector3 direction, float speed, int damage, float radius, float lifeSeconds)
+    public Projectile Fire(
+        Vector3 origin, Vector3 direction, float speed, int damage, float radius, float lifeSeconds, float worldRadius = 0f)
     {
-        var projectile = new Projectile(_nextProjectileId++, origin, Vector3.Normalize(direction) * speed, damage, radius, lifeSeconds);
+        var projectile = new Projectile(_nextProjectileId++, origin, Vector3.Normalize(direction) * speed, damage, radius, lifeSeconds)
+        {
+            WorldRadius = worldRadius,
+        };
         _projectiles.Add(projectile);
         _events.Add(new ProjectileFired(projectile.Id, origin));
         return projectile;
@@ -45,6 +51,7 @@ public sealed partial class GameWorld
         {
             projectile.PreviousPosition = projectile.Position;
             var travel = projectile.Velocity * SimulationClock.SecondsPerTick;
+            var direction = Vector3.Normalize(projectile.Velocity);
             var steps = Math.Max(1, (int)MathF.Ceiling(travel.Length() / SubStep));
             var lastFree = projectile.Position;
 
@@ -52,7 +59,7 @@ public sealed partial class GameWorld
             {
                 var point = projectile.PreviousPosition + travel * ((float)step / steps);
 
-                var victim = Players.FirstOrDefault(player => !player.IsDead && Touches(point, projectile.Radius, player.Body));
+                var victim = Players.FirstOrDefault(player => !player.IsDead && Touches(Level, lastFree, point, projectile.Radius, player.Body));
                 if (victim is not null)
                 {
                     victim.TakeDamage(projectile.Damage, _events);
@@ -60,7 +67,7 @@ public sealed partial class GameWorld
                     projectile.Position = point;
                     projectile.IsGone = true;
                 }
-                else if (LineOfSight.IsInsideGeometry(Level, point))
+                else if (WideShot.IsInStone(Level, point, direction, projectile.WorldRadius))
                 {
                     _events.Add(new ProjectileImpact(projectile.Id, lastFree));
                     projectile.Position = lastFree;
@@ -98,7 +105,7 @@ public sealed partial class GameWorld
         var kills = new AttackKills();   // one throw is one attack, however far apart its knives land (issue #1015)
         for (var knife = 0; knife < values.Pellets; knife++)
         {
-            _knives.Throw(thrower, shot.Weapon, shot.Origin, Spread(forward, values.Spread), flight, values.Range, kills);
+            _knives.Throw(thrower, shot.Weapon, shot.Origin, Spread(forward, values.Spread), flight, values.Range, kills, Balance.ShotWidths.Of(shot.Weapon));
         }
     }
 
@@ -148,13 +155,18 @@ public sealed partial class GameWorld
         return true;
     }
 
-    /// <summary>Does a ball at <paramref name="centre"/> touch the upright cylinder <paramref name="body"/>?</summary>
-    private static bool Touches(Vector3 centre, float radius, CylinderBody body)
+    /// <summary>
+    /// Does a ball at <paramref name="centre"/> touch the upright cylinder <paramref name="body"/>? Not through stone: whoever
+    /// stands behind a grille or round a corner is not reached by its rim (issue #1028). Seen from <paramref name="free"/>, where
+    /// its middle was last outside the stone: one that goes into the floor at someone's feet still touches them.
+    /// </summary>
+    private static bool Touches(Level level, Vector3 free, Vector3 centre, float radius, CylinderBody body)
     {
         var flat = new Vector2(centre.X - body.Position.X, centre.Z - body.Position.Z).Length();
         return flat <= body.Radius + radius
             && centre.Y + radius >= body.Position.Y
-            && centre.Y - radius <= body.Position.Y + body.Height;
+            && centre.Y - radius <= body.Position.Y + body.Height
+            && WideShot.IsOpenClose(level, free, WideShot.NearestPoint(body, centre));
     }
 
     /// <summary>
@@ -225,6 +237,7 @@ public sealed partial class GameWorld
 
     /// <summary>
     /// One bullet (or pellet) along <paramref name="direction"/>: hits up to 1 + pierce targets before the first wall.
+    /// Places left over go to targets it only just misses (<see cref="StrikeGrazed"/>).
     /// Every target it really struck goes into <paramref name="struck"/>, with the damage it dealt, a prop it ends in into
     /// <paramref name="props"/>.
     /// </summary>
@@ -233,7 +246,8 @@ public sealed partial class GameWorld
         List<(PropPiece Piece, Vector3 Spot, Vector3 Direction)> props, AttackKills kills)
     {
         var weapon = Weapons.ForDamage(kind);
-        var wall = Raycast.AgainstLevel(Level, origin, direction, values.Range);
+        var width = Balance.ShotWidths.Of(kind);
+        var wall = WideShot.AgainstLevel(Level, origin, direction, values.Range, width.World);
         var reach = wall?.Distance ?? values.Range;
 
         // Every target on the ray before the wall, nearest first; the shot takes the first one and pierces on. Only a hit
@@ -241,11 +255,12 @@ public sealed partial class GameWorld
         // stop a stake that would pierce on).
         var places = 1 + values.Pierce;
         var counted = 0;
-        foreach (var (target, distance) in Targets.Where(candidate => candidate.IsHittable)
+        var met = Targets.Where(candidate => candidate.IsHittable)
             .Select(candidate => (Target: candidate, Distance: NearestShotBody(origin, direction, candidate)))
             .Where(hit => hit.Distance is { } distance && distance <= reach)
             .OrderBy(hit => hit.Distance)
-            .ToList())
+            .ToList();
+        foreach (var (target, distance) in met)
         {
             if (target.Deflects)   // it stops the shot: no piercing, no mark in the wall (issue #1584)
             {
@@ -266,6 +281,12 @@ public sealed partial class GameWorld
             }
         }
 
+        if (counted < places && width.Enemies > 0f)
+        {
+            counted += StrikeGrazed(
+                origin, direction, reach, width.Enemies, places - counted, met.Select(hit => hit.Target).ToHashSet(), values, kind, attacker, struck, kills);
+        }
+
         // Not stopped by enough targets: the bullet ends in the wall.
         if (counted < places && wall is { } impact)
         {
@@ -278,5 +299,39 @@ public sealed partial class GameWorld
 
             _events.Add(new BulletImpact(impact.Point, impact.Normal, kind) { Direction = direction, Flown = impact.Distance, PropId = piece?.Id });
         }
+    }
+
+    /// <summary>
+    /// The targets a bullet passes within <paramref name="radius"/> metres without meeting them (issue #1028), nearest first
+    /// and <paramref name="places"/> at most; returns how many it struck. Only after everything on its line (<paramref name="met"/>):
+    /// an exact shot hits what it always did. Always a hit in the body, never in the head or a weak spot, and only where an
+    /// exact shot could have hit: not what stands behind a wall or column. One that deflects is not touched.
+    /// </summary>
+    private int StrikeGrazed(
+        Vector3 origin, Vector3 direction, float reach, float radius, int places, HashSet<ITarget> met, RangedBalance values, WeaponKind kind,
+        Player attacker, StruckTargets struck, AttackKills kills)
+    {
+        var weapon = Weapons.ForDamage(kind);
+        var counted = 0;
+        foreach (var (target, graze) in Targets.Where(candidate => candidate.IsHittable && !candidate.Deflects && !met.Contains(candidate))
+            .Select(candidate => (Target: candidate, Graze: ThrownKnives.Passing(Level, candidate, origin, origin, direction, reach, radius)))
+            .Where(hit => hit.Graze is { Distance: > 0f })   // at 0 it is beside or behind the eyes
+            .OrderBy(hit => hit.Graze!.Value.Distance)
+            .ToList())
+        {
+            if (!Damage(target, new Hit(weapon, HitZone.Body, values.Damage), attacker, kills, out var dealt))
+            {
+                continue;
+            }
+
+            SayGuarded(target, attacker, kind, graze!.Value.Point, direction);
+            struck.Add(target, dealt);
+            if (++counted == places)
+            {
+                break;
+            }
+        }
+
+        return counted;
     }
 }

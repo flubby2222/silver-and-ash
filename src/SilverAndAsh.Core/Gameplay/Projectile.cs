@@ -39,8 +39,11 @@ public sealed class Projectile
     /// <summary>Damage to a player it hits.</summary>
     public int Damage { get; }
 
-    /// <summary>Radius of the ball in metres.</summary>
+    /// <summary>Radius of the ball in metres: a player this close to its middle is hit.</summary>
     public float Radius { get; }
+
+    /// <summary>Its radius for the stone of the level (issue #1028): smaller, so it does not catch on a corner; 0 = only its middle.</summary>
+    public float WorldRadius { get; internal init; }
 
     /// <summary>Ticks until it disappears by itself.</summary>
     public int TicksLeft { get; internal set; }

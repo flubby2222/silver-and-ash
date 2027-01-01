@@ -67,7 +67,10 @@ public class WorldTickTraceTests
     // Changed on purpose in #1595: a sixth boon (Boon.Stagger) is in the pool, so a level up offers other boons and the bot
     // picks among six. With that boon left out of the offers and of the bot's picks seed 502 gives the checksum from before
     // (6F7D77DD...), byte for byte. With it no bat dies with seed 502; 505 is the next seed that reaches every phase again.
-    private const string HallChecksum = "9EAB31A78439F010AAD4DE19D94AFE79CFCDB55A3E259BC6D70BF4CA98A923BC";
+    // Changed on purpose in #1028: a shot that passes an enemy within shotWidths.*.enemies hits it in the body. With every
+    // width at 0 the trace gives the checksum from before (9EAB31A7...), byte for byte, see
+    // Without_the_width_of_shots_the_trace_is_the_one_from_before_it.
+    private const string HallChecksum = "4D2B380E26EC6AAF4AB155CC3B311567548D7841C82134F545346D3BDB687500";
 
     private const int Seed = 505;
 
@@ -87,6 +90,21 @@ public class WorldTickTraceTests
         var trace = HallTrace(499, 3000, cannotDie: true, noTurns) + HallTrace(499, 600, cannotDie: false, noTurns);
 
         Assert.True(Checksum(trace) == "ED25922676BDD1991C0469223D3AD20F5E555568CFCE7946E9685B2033E67286", $"checksum {Checksum(trace)}");
+    }
+
+    // Every shot a line without width, as before #1028.
+    private static Balance Lines => Balance.Default with
+    {
+        ShotWidths = new ShotWidthsBalance { Pistol = new(), Rifle = new(), Blunderbuss = new(), StakeCrossbow = new(), ThrowingKnives = new() },
+    };
+
+    [Fact]
+    public void Without_the_width_of_shots_the_trace_is_the_one_from_before_it()
+    {
+        // The proof named above (#1028): only shots that pass someone closely changed the trace, nothing beside them.
+        var trace = HallTrace(505, 3000, cannotDie: true, Lines) + HallTrace(505, 600, cannotDie: false, Lines);
+
+        Assert.True(Checksum(trace) == "9EAB31A78439F010AAD4DE19D94AFE79CFCDB55A3E259BC6D70BF4CA98A923BC", $"checksum {Checksum(trace)}");
     }
 
     [Fact]
