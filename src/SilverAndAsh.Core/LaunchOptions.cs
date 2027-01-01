@@ -63,12 +63,17 @@ namespace SilverAndAsh.Core;
 /// without the player's data folder (issue #1434, see <see cref="DataFolder"/>) - for test runs on a computer somebody is
 /// working at. Only with <c>--photo</c>, <c>--clip</c> or <c>--bench</c>, and only in the debug version.
 /// </param>
+/// <param name="ClipTimes">
+/// <c>--clip-times</c>: while filming the clips also write down how long every picture took and name the longest one
+/// (issue #1860, see <see cref="Diagnostics.ClipFrameTimes"/>). Only with <c>--clip</c> and <c>--hidden</c> - a window on
+/// screen waits for the monitor - and only in the debug version.
+/// </param>
 public sealed partial record LaunchOptions(
     string LevelName, int? Seed = null, IReadOnlyList<Gameplay.Equipment>? Give = null, string? Photo = null, string? PhotoFolder = null,
     int? Look = null, string? Bench = null, string? Clip = null, bool Showroom = false, WindowSize? Window = null,
     RoomOptions? Room = null, bool Course = false,
     IReadOnlyDictionary<Gameplay.WeaponKind, Gameplay.StatusKind>? GiveEffects = null,
-    float? Speed = null, string? InputScriptPath = null, bool Hidden = false)
+    float? Speed = null, string? InputScriptPath = null, bool Hidden = false, bool ClipTimes = false)
 {
     /// <summary>Slowest game speed <c>--speed</c> accepts.</summary>
     public const float SlowestSpeed = 0.5f;
@@ -136,7 +141,7 @@ public sealed partial record LaunchOptions(
 
         var options = new LaunchOptions(state.LevelName, state.Seed, state.Give, state.Photo, state.PhotoFolder, state.Look, state.Bench,
             state.Clip, state.Showroom, state.Window, room, course, state.GiveEffects.Count > 0 ? state.GiveEffects : null, state.Speed,
-            state.InputScriptPath, state.Hidden);
+            state.InputScriptPath, state.Hidden, state.ClipTimes);
         RoomOptions.Check(options);
         CourseOptions.Check(options);
         return options;
@@ -173,6 +178,8 @@ public sealed partial record LaunchOptions(
 
         public bool Hidden { get; set; }
 
+        public bool ClipTimes { get; set; }
+
         public bool LevelOrSeed { get; set; }
     }
 
@@ -196,6 +203,7 @@ public sealed partial record LaunchOptions(
         new("--photo", "--photo <scene>", 1, ReadPhoto),
         new("--bench", "--bench <scene>", 1, ReadBench),
         new("--clip", "--clip <scene>", 1, ReadClip),
+        new("--clip-times", "--clip-times", 0, ReadClipTimes),
         new("--out", "--out <folder>", 1, ReadOut),
         new("--hidden", "--hidden", 0, ReadHidden),
         new("--look", "--look <1-4>", 1, ReadLook),
@@ -233,6 +241,8 @@ public sealed partial record LaunchOptions(
             "'--input-script' plays keys and mouse in the running game; '--photo', '--bench' and '--clip' take none."),
         new(state => state.Look is not null && state.Photo == ComparePhotos,
             $"'--photo {ComparePhotos}' takes every picture variant; leave out '--look'."),
+        new(state => state.ClipTimes && !(state.Hidden && TakesPictures(state.Clip)),
+            "'--clip-times' only goes with '--clip <scene>' and '--hidden' - a window on screen would wait for the monitor."),
     ];
 
     /// <summary>True if this value of <c>--photo</c> or <c>--clip</c> saves pictures: given, and not only the list.</summary>
@@ -355,6 +365,8 @@ public sealed partial record LaunchOptions(
     private static void ReadShowroom(ParseState state, string? unused) => state.Showroom = true;
 
     private static void ReadHidden(ParseState state, string? unused) => state.Hidden = true;
+
+    private static void ReadClipTimes(ParseState state, string? unused) => state.ClipTimes = true;
 
     private static void ReadWindow(ParseState state, string? text) => state.Window = ParseWindowSize(text);
 
