@@ -27,6 +27,8 @@ Prop-Reihen aus #1399, Ranke, Akzent Rost).
 | `blaetter/variante_grabkreuz.png` | Kreuz gegen Stele ohne Kreuz (Regel 37) |
 | `blaetter/texturen.png` | die acht Atlanten |
 
+Die hier genannten Bilder liegen auf dem Branch `chore/props-paket4-1516`; nach `main` kommt davon nur `abnahme.png`.
+
 ## Kurzauftrag
 
 | Stück | Was | Wo | Wer | Alter | Stimmung, dazu |

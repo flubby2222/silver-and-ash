@@ -11,7 +11,7 @@ namespace SilverAndAsh.Core.Photos;
 /// The props of paket 1 (issue #1443): each whole and in pieces, all side by side from 10 m and in pairs from 2 m, and the
 /// table with the harm of one and two hits. The hits are those of the blade, through the normal rules; the scenes run long
 /// enough for every piece to have come to rest. Then the pieces of the dungeon cell (issue #1475), each from 2 m and from 9 m,
-/// and those of Paket 4 (issue #1531), each from 2 m and from 5 m.
+/// and those of Paket 4 (issue #1531), each from 2 m, from 5 m and from 9 m.
 /// </summary>
 internal static class PropScenes
 {
@@ -69,7 +69,7 @@ internal static class PropScenes
             studio => Row(studio, "t", 2, hits: 2)),
         .. new[] { 2, 9 }.SelectMany(metres => Dungeon.Select(piece => new PhotoScene(
             $"dungeon-{metres}m-{piece.Name}", $"From {metres} m: {piece.What} (issue #1475).", studio => Piece(studio, piece.Symbol, metres, piece.Aim)))),
-        .. new[] { 2, 5 }.SelectMany(metres => Paket4.Select(piece => new PhotoScene(
+        .. new[] { 2, 5, 9 }.SelectMany(metres => Paket4.Select(piece => new PhotoScene(
             $"paket4-{metres}m-{piece.Name}", $"From {metres} m: {piece.What} (issue #1531).",
             studio => Piece(studio, piece.Symbol, metres, piece.Aim, piece.Hits)))),
     ];

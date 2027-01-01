@@ -59,7 +59,7 @@ Beim Bau der Welt wird für jeden zerbrechlichen Prop gewürfelt, ob Silber dari
 | Eimer | ja | Behälter, zerbricht (`balance:props.silverChances.bucket`) |
 | Urne | ja | Behälter, zerbricht (`balance:props.silverChances.urn`) |
 | Kürbis | ja | zählt als Behälter, zerbricht (`balance:props.silverChances.pumpkin`) |
-| Tisch, Stuhl | ja, seltener | Möbel, zerbrechen (`balance:props.silverChances.table`, `.chair`) |
+| Tisch, Stuhl, Betbank | ja, seltener | Möbel, zerbrechen (`balance:props.silverChances.table`, `.chair`, `.pew`) |
 | Strohbett | nein | zerbricht noch nicht (Bruchmodell fehlt, #1533) |
 | Kerzenständer, Wand mit Ketten, Kerkerkette mit Kugel, Eisenkäfig, Hängekette, Gittertür | nein | Eisen oder Stein, zerbricht nie |
 | Särge (Krypta-Schatzraum, Bossraum) | nein | feste Ausstattung des Raums, kein Prop, zerbricht nie |
@@ -68,7 +68,7 @@ Beim Bau der Welt wird für jeden zerbrechlichen Prop gewürfelt, ob Silber dari
 | Truhen-Nischen (die Buchten der Schatzräume) | nein | Mauerwerk; die Truhe darin gibt Ausrüstung |
 | Truhen | nein | geben Ausrüstung, kein Silber (vorläufig, Issue #1814) |
 
-Im Testraum (`--level props`) stehen dieselben Props wie im Spiel und geben Silber nach denselben Regeln.
+Im Testraum (`--level props`) stehen auch Props, die noch in keinem Raum eines Laufs stehen (darunter die Betbank); was dort zerbricht, gibt Silber nach denselben Regeln.
 
 ## Ausrüstung und Beute-Vorrat (ist so, soweit gelesen)
 
