@@ -167,6 +167,70 @@ public class CrossbowSkeletonLedgeTests
         Assert.Contains(events, e => e is ProjectileHitPlayer);
     }
 
+    // Its footing is in an open cell, but nearer to the closed one beside it than its body is wide: no way could begin there.
+    [Theory]
+    [MemberData(nameof(WallOrChest))]
+    public void Right_beside_a_closed_cell_on_the_edge_it_still_shoots(string thing, float height, int side)
+    {
+        var beside = At(side, 1f, -1f, 0f);
+        var (x, z) = Level.ToGrid(beside.X, beside.Z);
+        var (_, skeleton, events) = thing == "wall"
+            ? After15Seconds(PulledToTheEdge(height, side, 1.2f, -1.3f, level => new GameWorld(level, 0, Balance.Default) { PlayersCannotDie = true }, beside))
+            : After15Seconds(PulledToTheEdge(height, side, 1.2f, -1.3f, level => WorldWith(thing, level, x, z)));
+
+        Assert.True(events.Any(e => e is ProjectileHitPlayer), $"It never hit: it is at {skeleton.Position}, {skeleton.State}.");
+
+        (GameWorld, CrossbowSkeleton, List<GameEvent>) After15Seconds((GameWorld World, CrossbowSkeleton Skeleton) pulled)
+        {
+            var along = Vector3.Dot(pulled.Skeleton.Position - At(side, 0f, 0f, 0f), new Vector3(Sides[side].Z, 0f, Sides[side].X));
+            Assert.InRange(along, 0.01f, BodySizes.CrossbowSkeleton.Radius - 0.01f);
+            return (pulled.World, pulled.Skeleton, [.. Run(pulled.World, PlayerInput.None, 15 * Second)]);
+        }
+    }
+
+    public static TheoryData<string, float, int> WallOrChest()
+    {
+        var all = new TheoryData<string, float, int>();
+        foreach (var thing in (string[])["wall", "chest"])
+        {
+            foreach (var height in (float[])[0.5f, 0.75f, 1f])
+            {
+                for (var side = 0; side < Sides.Length; side++)
+                {
+                    all.Add(thing, height, side);
+                }
+            }
+        }
+
+        return all;
+    }
+
+    // A step it can climb is no high edge: it flees from where its middle is, straight along the step - not as if it stood further in.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void On_the_edge_of_a_low_step_it_flees_straight_away(int side)
+    {
+        const float Step = 0.25f;
+        var level = LevelParser.Parse(string.Join('\n', Enumerable.Range(0, Cells).Select(z => (z == 0 ? "P" : ".") + new string('.', Cells - 1))))
+            .WithCells(
+                from x in Enumerable.Range(0, Cells)
+                from z in Enumerable.Range(0, Cells)
+                let onto = Vector3.Dot(new Vector3((x + 0.5f) * Level.CellSize, 0f, (z + 0.5f) * Level.CellSize) - At(side, 0f, 0f, 0f), Sides[side])
+                select (x, z, new Cell(false, onto > 0f ? Step : 0f, 5f)));
+        var start = At(side, -0.3f, 0f, Step);
+        var world = new GameWorld(level.WithEnemies([], [], skeletonCells: [Level.ToGrid(start.X, start.Z)]), 0, Balance.Default) { PlayersCannotDie = true };
+        var skeleton = Assert.Single(world.CrossbowSkeletons);
+        skeleton.PlaceAt(start);
+        world.Player.PlaceAt(At(side, -0.3f, 4f, Step));
+
+        Assert.True(RunUntil(world, PlayerInput.None, 5 * Second, _ => FlatDistance(start, skeleton.Position) > 2f), $"It is still at {skeleton.Position}, {skeleton.State}.");
+
+        Assert.Equal(-0.3f, Vector3.Dot(skeleton.Position - At(side, 0f, 0f, 0f), Sides[side]), 0.02f);
+    }
+
     public static TheoryData<string, float, int> ThingsAndSides()
     {
         var all = new TheoryData<string, float, int>();
@@ -197,7 +261,7 @@ public class CrossbowSkeletonLedgeTests
     [InlineData(0f, 1f, 1f, 2.3f, 1.99f)] // both as high: the nearer one
     [InlineData(-1f, 1f, 1f, 2.3f, 1.99f)] // at the edge of a pit
     [InlineData(0f, 0.7f, 1f, 1.99f, 2.2f)] // it stands on the higher one
-    [InlineData(0f, -1f, 1f, 1.99f, 2.2f)] // a wall is no footing
+    [InlineData(0f, -1f, 1f, 1.99f, 2.41f)] // a wall is no footing, and the body has to fit beside it
     [InlineData(0f, 0.4f, 0.4f, 2.3f, 2.2f)] // no higher than a step: where it is
     [InlineData(0f, 0f, 0f, 2.3f, 2.2f)]
     public void The_foothold_is_the_nearest_point_over_the_floor_it_stands_on(float low, float north, float west, float x, float z)
@@ -216,10 +280,10 @@ public class CrossbowSkeletonLedgeTests
         Assert.Equal(z, foothold.Z, 0.0001f);
     }
 
-    // As above, with both floors as high and one or both of their cells closed on the map of ways.
+    // As above, with both floors as high and one or both of their cells closed on the map of ways: the body fits beside that cell.
     [Theory]
-    [InlineData(true, false, 1.99f, 2.2f)]
-    [InlineData(false, true, 2.3f, 1.99f)]
+    [InlineData(true, false, 1.99f, 2.41f)]
+    [InlineData(false, true, 2.41f, 1.99f)]
     [InlineData(true, true, 2.3f, 2.2f)] // nowhere a way could begin: where it is
     public void A_cell_closed_on_the_map_of_ways_is_no_foothold(bool northIsClosed, bool westIsClosed, float x, float z)
     {
@@ -232,5 +296,18 @@ public class CrossbowSkeletonLedgeTests
 
         Assert.Equal(x, foothold.X, 0.0001f);
         Assert.Equal(z, foothold.Z, 0.0001f);
+    }
+
+    // The cell in the north-west is so high that no way leads onto it: the body has to fit beside it as beside a wall.
+    [Fact]
+    public void The_foothold_keeps_clear_of_a_cell_too_high_to_step_on()
+    {
+        var level = LevelParser.Parse("P..\n...\n...").WithCells([(1, 0, new Cell(false, 1f, 5f)), (0, 0, new Cell(false, 2f, 5f))]);
+
+        var foothold = Foothold.Of(
+            level, level, new Vector3(2.35f, 1f, 2.25f), BodySizes.CrossbowSkeleton.Radius, BodySizes.CrossbowSkeleton.Height, BodySizes.Player.StepHeight);
+
+        Assert.Equal(2.41f, foothold.X, 0.0001f);
+        Assert.Equal(1.99f, foothold.Z, 0.0001f);
     }
 }

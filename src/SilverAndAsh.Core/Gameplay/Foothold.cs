@@ -16,9 +16,10 @@ internal static class Foothold
 
     /// <summary>
     /// The nearest point to <paramref name="position"/> that lies over the floor the body stands on, in a cell that
-    /// <paramref name="ways"/>, the map its way is searched in, leaves open - or the position itself, if there is none or
-    /// its middle does not hang over a floor lower than <paramref name="stepHeight"/>. Along X and along Z the point is at
-    /// most <paramref name="radius"/> and <see cref="Inside"/> away, so at a corner a little more than the radius.
+    /// <paramref name="ways"/>, the map its way is searched in, leaves open, and where the body fits beside the closed cells
+    /// next to it - or the position itself, if there is none or its middle does not hang over a floor lower than
+    /// <paramref name="stepHeight"/>. It can be a little more than <paramref name="radius"/> away, beside a closed cell up to
+    /// about twice that along X and along Z.
     /// </summary>
     public static Vector3 Of(Level level, Level ways, Vector3 position, float radius, float height, float stepHeight)
     {
@@ -37,9 +38,14 @@ internal static class Foothold
         {
             for (var x = minX; x <= maxX; x++)
             {
-                var place = position with { X = Into(x, position.X), Z = Into(z, position.Z) };
+                if (ways[x, z].IsSolid || level[x, z].FloorHeight != floor)
+                {
+                    continue;
+                }
+
+                var place = PlaceIn(x, z, ways, position, radius, floor + stepHeight);
                 var away = EnemySteering.FlatDistance(place, position);
-                if (!ways[x, z].IsSolid && level[x, z].FloorHeight == floor && away < nearest)
+                if (away < nearest)
                 {
                     (foothold, nearest) = (place, away);
                 }
@@ -49,7 +55,43 @@ internal static class Foothold
         return foothold;
     }
 
-    // The nearest coordinate inside that column or row of cells.
-    private static float Into(int cell, float at) =>
-        Math.Clamp(at, (cell * Level.CellSize) + Inside, ((cell + 1) * Level.CellSize) - Inside);
+    // The nearest point in that cell where the body fits: just inside it, or its radius away from the cells beside it along
+    // one or both axes. With both it always fits.
+    private static Vector3 PlaceIn(int x, int z, Level ways, Vector3 position, float radius, float highest)
+    {
+        var clear = radius + Inside;
+        var best = position with { X = Into(x, position.X, clear), Z = Into(z, position.Z, clear) };
+        ReadOnlySpan<(float X, float Z)> nearer = [(Inside, Inside), (clear, Inside), (Inside, clear)];
+        foreach (var (fromX, fromZ) in nearer)
+        {
+            var place = position with { X = Into(x, position.X, fromX), Z = Into(z, position.Z, fromZ) };
+            if (EnemySteering.FlatDistance(place, position) < EnemySteering.FlatDistance(best, position) && Fits(ways, place, radius, highest))
+            {
+                best = place;
+            }
+        }
+
+        return best;
+    }
+
+    // The search for ways looks at the corners of the square around the body (Pathfinder.CanWalkStraight): with one of them in a
+    // closed cell or one too high to step on, no straight way begins there.
+    private static bool Fits(Level ways, Vector3 place, float radius, float highest)
+    {
+        ReadOnlySpan<Vector3> corners = [new(radius, 0f, radius), new(radius, 0f, -radius), new(-radius, 0f, radius), new(-radius, 0f, -radius)];
+        foreach (var corner in corners)
+        {
+            var cell = ways.CellAt(place + corner);
+            if (cell.IsSolid || cell.FloorHeight > highest)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // The nearest coordinate inside that column or row of cells, so far from its edges.
+    private static float Into(int cell, float at, float inside) =>
+        Math.Clamp(at, (cell * Level.CellSize) + inside, ((cell + 1) * Level.CellSize) - inside);
 }
