@@ -684,6 +684,14 @@
     "waitSideTime": 2,                  // s at least it keeps to one side meanwhile before it turns round; without room on either side it stands
     "keepPlaceTime": 1                  // s an enemy that waits keeps its place before the others and the time it waited after it lost its reach; 0 = it loses them at once, and with a walking player the bats take nearly every turn
   },
+  "surround": {                         // several ghouls after one player come from different sides, not in a row (issue #1816; provisional)
+    "angle": 90,                        // degrees round the player two of them want between them, less if there are many; 0 = all come straight on
+    "aside": 60,                        // at most so many degrees off the straight way
+    "straight": 2,                      // the last so many metres to the player everyone comes straight on
+    "patience": 2,                      // s near the player (4 m) without getting into reach, then straight on as well; 0 = at once
+    "within": 14,                       // metres from the player; farther away they come straight on
+    "lead": 0.5                         // seconds ahead of a running player whoever goes aside aims; 0 = at where the player is
+  },
   "weight": {                           // what the weight class of an enemy does to every push (issue #1087; provisional)
     "heavyKnockbackMax": 0.25           // a heavy enemy (variant ghoul, crypt warden) takes at most this share of a push, whatever its knockbackFactor; 0 = stands firm
   },

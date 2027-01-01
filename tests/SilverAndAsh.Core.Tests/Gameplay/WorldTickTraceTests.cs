@@ -67,9 +67,13 @@ public class WorldTickTraceTests
     // Changed on purpose in #1595: a sixth boon (Boon.Stagger) is in the pool, so a level up offers other boons and the bot
     // picks among six. With that boon left out of the offers and of the bot's picks seed 502 gives the checksum from before
     // (6F7D77DD...), byte for byte. With it no bat dies with seed 502; 505 is the next seed that reaches every phase again.
-    private const string HallChecksum = "9EAB31A78439F010AAD4DE19D94AFE79CFCDB55A3E259BC6D70BF4CA98A923BC";
+    // Changed on purpose in #1816: ghouls after one player part and come from different sides (surround in balance.json). With
+    // surround.angle at 0 seed 505 gives the checksum from before (9EAB31A7...), byte for byte, see
+    // Without_the_ghouls_spreading_round_a_player_the_trace_is_the_one_from_before_it. With them parting no ghoul dies with
+    // seed 505 any more; 509 is the next seed that reaches every phase again.
+    private const string HallChecksum = "D813D62A87466CC240DC56113AB6A7E66CF4D21655E9B1C8E5B972E640975E36";
 
-    private const int Seed = 505;
+    private const int Seed = 509;
 
     [Fact]
     public void A_bot_run_in_a_hall_full_of_enemies_gives_the_same_trace_as_before()
@@ -83,10 +87,22 @@ public class WorldTickTraceTests
     public void Without_the_turns_of_attacks_the_trace_is_the_one_from_before_them()
     {
         // The proof named above (#1403): only the rule itself changed the trace, nothing beside it.
-        var noTurns = Balance.Default with { AttackTurns = Balance.Default.AttackTurns with { Gap = 0f, BehindDelay = 0f } };
+        // Since #1816 the ghouls spread round a player as well, which came later: here they do not.
+        var noTurns = NoSurround with { AttackTurns = Balance.Default.AttackTurns with { Gap = 0f, BehindDelay = 0f } };
         var trace = HallTrace(499, 3000, cannotDie: true, noTurns) + HallTrace(499, 600, cannotDie: false, noTurns);
 
         Assert.True(Checksum(trace) == "ED25922676BDD1991C0469223D3AD20F5E555568CFCE7946E9685B2033E67286", $"checksum {Checksum(trace)}");
+    }
+
+    private static readonly Balance NoSurround = Balance.Default with { Surround = Balance.Default.Surround with { Angle = 0f } };
+
+    [Fact]
+    public void Without_the_ghouls_spreading_round_a_player_the_trace_is_the_one_from_before_it()
+    {
+        // The proof named above (#1816): with surround.angle at 0 every ghoul goes its old way, byte for byte.
+        var trace = HallTrace(505, 3000, cannotDie: true, NoSurround) + HallTrace(505, 600, cannotDie: false, NoSurround);
+
+        Assert.True(Checksum(trace) == "9EAB31A78439F010AAD4DE19D94AFE79CFCDB55A3E259BC6D70BF4CA98A923BC", $"checksum {Checksum(trace)}");
     }
 
     [Fact]

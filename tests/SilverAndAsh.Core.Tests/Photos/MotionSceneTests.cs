@@ -132,6 +132,7 @@ public class MotionSceneTests
             "ghoul-leap-run", "ghoul-leap-run-side", "ghoul-leap-away", "ghoul-leap-away-side", "ghoul-leap-late-stagger", "ghoul-leap-late-stagger-side",
             "ghoul-leap-stagger", "ghoul-leap-stagger-side", "ghoul-leap-wall", "ghoul-leap-wall-side", // issue #1581
             "ghouls-wait-open", "ghouls-wait-corner", // issue #1403
+            "ghouls-surround-walk", "ghouls-surround-above", // issue #1816
             "feedback-kills", // issue #1015
             "feedback-combo-bright", "feedback-combo-dark", // issue #1017
             "effect-card-marked-moves", "effect-card-flame-moves", "effect-card-chill-moves", "effect-card-stun-moves", "effect-card-leech-moves",

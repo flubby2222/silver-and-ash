@@ -245,6 +245,9 @@ public sealed record Balance
     /// <summary>The attacks of several enemies on one player: how far apart they land (issue #1403).</summary>
     public AttackTurnsBalance AttackTurns { get; init; } = new();
 
+    /// <summary>How the ghouls after one player spread round them (issue #1816).</summary>
+    public SurroundBalance Surround { get; init; } = new();
+
     /// <summary>What the weight class of an enemy does to a push (issue #1087).</summary>
     public WeightBalance Weight { get; init; } = new();
 
@@ -431,6 +434,37 @@ public sealed record AttackTurnsBalance
     /// reach the player from anywhere, take nearly every free time. 0 = it loses both at once.
     /// </summary>
     public float KeepPlaceTime { get; init; } = 1f;
+}
+
+/// <summary>
+/// The ways of several ghouls to one player (issue #1816), provisional until the playtest: they come from different sides
+/// instead of one behind the other (<see cref="Gameplay.Surrounding"/>).
+/// </summary>
+public sealed record SurroundBalance
+{
+    /// <summary>
+    /// So many degrees apart, seen from the player, any two of them want to be; with many it is the share each has of the whole
+    /// circle. 0 = all come straight on.
+    /// </summary>
+    public float Angle { get; init; } = 90f;
+
+    /// <summary>At most so many degrees off the straight way one goes, under 90, so that it always comes nearer.</summary>
+    public float Aside { get; init; } = 60f;
+
+    /// <summary>
+    /// The last so many metres to the player it comes straight, more than its reach: beside somebody who walks it would else
+    /// keep pace with them and never strike.
+    /// </summary>
+    public float Straight { get; init; } = 2f;
+
+    /// <summary>After so many seconds within 4 m of the player without getting into reach it comes straight as well. 0 = at once.</summary>
+    public float Patience { get; init; } = 2f;
+
+    /// <summary>In metres round the player: farther away they come straight on, and they count for nobody.</summary>
+    public float Within { get; init; } = 14f;
+
+    /// <summary>So many seconds ahead of a walking player one that goes aside aims, so that it comes from the side and not behind them. 0 = at the place they are.</summary>
+    public float Lead { get; init; } = 0.5f;
 }
 
 /// <summary>The impacts of an enemy that a blow hurls back (issue #1035), provisional until the playtest.</summary>

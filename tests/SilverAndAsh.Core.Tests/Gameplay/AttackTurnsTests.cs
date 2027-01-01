@@ -230,12 +230,13 @@ public class AttackTurnsTests
     public void One_that_waits_prowls_round_the_player_and_stays_in_reach()
     {
         // Three have room all round the player; more of them stand whenever there is none (ProwlingTests).
+        // Half a minute, for how often they meet depends on where they arrived (issue #1816).
         var world = Hall("GGG");
         RunTicks(world, PlayerInput.None, 4 * Second);
 
         var waited = 0;
         var stood = 0;
-        for (var i = 0; i < 10 * Second; i++)
+        for (var i = 0; i < 30 * Second; i++)
         {
             world.Tick(PlayerInput.None);
             foreach (var ghoul in world.Ghouls.Where(each => each.State == GhoulState.Chasing))
@@ -419,8 +420,9 @@ public class AttackTurnsTests
     [Fact]
     public void A_dead_enemy_gives_its_turn_back_at_once()
     {
-        // The first to arrive winds up; another one comes into reach meanwhile and has to wait.
-        var world = Hall("GGG");
+        // The first to arrive winds up; another one comes into reach meanwhile and has to wait. They come straight on: one that
+        // went round the player (issue #1816) would be out of their view and hold back longer, whoever gives a turn back.
+        var world = Hall("GGG", Lasting with { Surround = Lasting.Surround with { Angle = 0f } });
         Assert.True(RunUntil(world, PlayerInput.None, 10 * Second, w => w.Events.Any(e => e is GhoulWindUp)));
         var striker = world.Ghouls.Single(each => each.State == GhoulState.WindingUp);
         Assert.True(RunUntil(world, PlayerInput.None, Gap, w => Waiting(w).Any()));

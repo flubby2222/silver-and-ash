@@ -38,6 +38,7 @@ public sealed partial class Ghoul : IEnemy
     private readonly int _recoverTicks;
     private readonly float _attackCosine;
     private readonly EnemySteering _steering;
+    private readonly Surrounding _surrounding;
     private readonly int _experience;
     private readonly VariantBalance? _variant;
     private readonly int _attackDamage;
@@ -87,6 +88,7 @@ public sealed partial class Ghoul : IEnemy
         _steering = new EnemySteering(
             BodySizes.Ghoul.Radius * _body, BodySizes.Ghoul.Height * _body, balance.Player.Gravity,
             SimulationClock.SecondsToTicks(_ghoul.RepathTime));
+        _surrounding = new Surrounding(balance.Surround, _attackReach, SimulationClock.SecondsToTicks(_ghoul.RepathTime));
         MaxHealth = _variant is null ? _ghoul.MaxHealth : EnemyVariants.Scaled(_ghoul.MaxHealth, _variant.HealthFactor);
         _attackDamage = _variant is null ? _ghoul.AttackDamage : EnemyVariants.Scaled(_ghoul.AttackDamage, _variant.DamageFactor);
         KeyChance = _variant?.KeyChance ?? balance.Keys.EnemyChance;
@@ -396,9 +398,14 @@ public sealed partial class Ghoul : IEnemy
                     break;
                 }
 
+                if (InReach(target))
+                {
+                    _surrounding.Arrive();
+                }
+
                 if (!InReach(target) || _steering.MustGoRoundTo(level, Position, Eye, target))
                 {
-                    Crawl(level, target, obstacles);
+                    Crawl(level, target, obstacles, others);
                     LeapIfItMay(level, target, obstacles, others, events);
                 }
                 else if (HoldsBack)
@@ -526,16 +533,25 @@ public sealed partial class Ghoul : IEnemy
     /// One tick of crawling towards the target: straight at them if nothing is in the way, otherwise along the
     /// smoothed path from the grid search - searched again now and then, or when the target changed its cell.
     /// </summary>
-    private void Crawl(Level level, Player target, IReadOnlyList<CylinderBody> obstacles)
+    private void Crawl(Level level, Player target, IReadOnlyList<CylinderBody> obstacles, IEnumerable<IEnemy> others)
     {
-        var next = _steering.NextPoint(WaysIn(level), level, Position, target.Position);
+        var ways = WaysIn(level);
+        var next = _steering.NextPoint(ways, level, Position, target.Position);
         if (next is not { } point || EnemySteering.FlatDistance(Position, point) < 0.001f)
         {
             Stand(level, obstacles);
             return;
         }
 
-        FaceTowards(_steering.PastSolids(level, Position, point));
+        var heading = _steering.PastSolids(level, Position, point);
+        if (heading == target.Position && Leap is null)   // one that leaps comes in its own way, past its target
+        {
+            heading = _surrounding.Next(Position, target, _surrounding.Push(this, target, others), place =>
+                _steering.CanGoStraight(ways, Position, place) && _steering.PastSolids(level, Position, place) == place
+                && _steering.CanGoStraight(ways, place, target.Position) && _steering.PastSolids(level, place, target.Position) == target.Position);
+        }
+
+        FaceTowards(heading);
         Move(level, Facing * (_ghoul.Speed * GraveChill.Pace(Status, _chill)), obstacles);
     }
 
@@ -544,7 +560,7 @@ public sealed partial class Ghoul : IEnemy
     {
         FaceTowards(target.Position);
         var speed = _ghoul.Speed * _turns!.WaitPace * GraveChill.Pace(Status, _chill);
-        var round = new ProwlRound(target.Position, _attackReach, speed, _turns.WaitSideTicks);
+        var round = new ProwlRound(target.Position, _attackReach, speed, _turns.WaitSideTicks, _surrounding.Side);
         Move(level, _steering.Prowl(WaysIn(level), level, Position, Eye, Velocity, target, round, obstacles, Id), obstacles);
     }
 
