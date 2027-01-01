@@ -245,6 +245,9 @@ public sealed record Balance
     /// <summary>The attacks of several enemies on one player: how far apart they land (issue #1403).</summary>
     public AttackTurnsBalance AttackTurns { get; init; } = new();
 
+    /// <summary>Players standing on props or ledges: how high up an enemy on the floor still hits them (issue #1780).</summary>
+    public RaisedStandBalance RaisedStand { get; init; } = new();
+
     /// <summary>What the weight class of an enemy does to a push (issue #1087).</summary>
     public WeightBalance Weight { get; init; } = new();
 
@@ -395,6 +398,19 @@ public sealed record CounterBalance
 
     /// <summary>Seconds the flight takes.</summary>
     public float KnockbackTime { get; init; } = 0.25f;
+}
+
+/// <summary>
+/// Whoever stands is hit, whoever jumps gets away (issue #1780, provisional until the playtest): standing on a prop or a
+/// ledge protects nobody from an attack that passes under a jump (<see cref="Gameplay.RaisedStand"/>).
+/// </summary>
+public sealed record RaisedStandBalance
+{
+    /// <summary>
+    /// A surface at most this high above the enemy's floor, in metres, does not put a player out of its reach. Above the
+    /// highest prop one can jump on (the chair, 1.18), below a cage. 0 = only the enemy's own floor counts.
+    /// </summary>
+    public float Reach { get; init; } = 1.5f;
 }
 
 /// <summary>

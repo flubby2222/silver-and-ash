@@ -684,6 +684,11 @@
     "waitSideTime": 2,                  // s at least it keeps to one side meanwhile before it turns round; without room on either side it stands
     "keepPlaceTime": 1                  // s an enemy that waits keeps its place before the others and the time it waited after it lost its reach; 0 = it loses them at once, and with a walking player the bats take nearly every turn
   },
+
+  "raisedStand": {                      // whoever stands is hit, whoever jumps gets away: a player on a prop or a ledge (issue #1780; provisional)
+    "reach": 1.5                        // m above the enemy's floor at most that a surface does not protect from a ghoul's blow; 0 = only its own floor counts
+  },
+
   "weight": {                           // what the weight class of an enemy does to every push (issue #1087; provisional)
     "heavyKnockbackMax": 0.25           // a heavy enemy (variant ghoul, crypt warden) takes at most this share of a push, whatever its knockbackFactor; 0 = stands firm
   },

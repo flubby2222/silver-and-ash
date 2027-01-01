@@ -41,6 +41,7 @@ public sealed partial class Player
         _skills = balance.Skills;
         _consecratedFireRate = balance.ConsecratedAmmo.FireRateMultiplier;
         Position = level.PlayerStartPosition;
+        LastStoodAt = Position.Y;
         PreviousPosition = Position;
 
         Health = _player.MaxHealth;
@@ -139,6 +140,7 @@ public sealed partial class Player
     internal void TeleportTo(Vector3 feet)
     {
         PlaceAt(feet);
+        LastStoodAt = feet.Y;
         _pullTicksLeft = 0;
         _dashTicksLeft = 0;
         _dodgeTicksLeft = 0;
@@ -178,6 +180,12 @@ public sealed partial class Player
 
     /// <summary>True while the feet are on the ground. Jumping is only possible from here.</summary>
     public bool IsGrounded { get; private set; } = true;
+
+    /// <summary>
+    /// Height of the surface - floor, step or prop - this player stands on; in the air the one they jumped or fell off.
+    /// So an enemy can tell somebody standing on a chair from somebody jumping as high (<see cref="RaisedStand"/>, issue #1780).
+    /// </summary>
+    internal float LastStoodAt { get; private set; }
 
     /// <summary>
     /// True while the speed bonus of a perfect jump is active: from a perfectly timed jump
@@ -999,6 +1007,7 @@ public sealed partial class Player
         var gravity = IsDashing ? 0f : _player.Gravity;
         (Position, Velocity, var grounded) = MoveUpOrDown(gravity, boxes);
         IsGrounded = grounded;
+        LastStoodAt = grounded ? Position.Y : LastStoodAt;
         _ticksInAir = grounded ? 0 : _ticksInAir + 1;
 
         // A dash up or down ends where ceiling or floor stop it - but not at the foot of a step or on stairs (issue #1420).
