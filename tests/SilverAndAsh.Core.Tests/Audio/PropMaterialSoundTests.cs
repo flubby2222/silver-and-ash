@@ -23,6 +23,7 @@ public class PropMaterialSoundTests
     [InlineData(PropMaterial.Stone, SoundKind.PropHitStone)]
     [InlineData(PropMaterial.Chain, SoundKind.PropHitStone)]
     [InlineData(PropMaterial.Iron, SoundKind.PropHitIron)]
+    [InlineData(PropMaterial.Cloth, SoundKind.PropBreakStraw)]   // the nearest there is (issue #1531)
     public void What_never_breaks_sounds_by_its_material_when_struck(PropMaterial material, SoundKind expected)
     {
         var prop = new Prop(Lasting(material), Start.X, Start.Y);

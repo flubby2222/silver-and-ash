@@ -32,6 +32,7 @@ public static class RoomFittingsParser
         ["prop"] = (reading, words) => ReadModel(reading, words, FittedModelKind.Prop),
         ["masonry"] = ReadMasonry,
         ["flame"] = (reading, words) => ReadModel(reading, words, FittedModelKind.Flame),
+        ["breakable"] = ReadBreakable,
         ["light"] = ReadLight,
         ["moss"] = (reading, words) => ReadRound(reading, words, SurfaceLayerKind.Moss),
         ["earth"] = (reading, words) => ReadRound(reading, words, SurfaceLayerKind.Earth),
@@ -209,6 +210,17 @@ public static class RoomFittingsParser
 
         reading.Groups.Add(new FittingGroup(pieces, reading.GroupAtGate));
         reading.Group = null;
+    }
+
+    // A prop of the room (issue #1855). Only a round one that breaks: its body stays the one of its kind however it is turned.
+    private static void ReadBreakable(Reading reading, Words words)
+    {
+        var name = words.Text("prop");
+        var allowed = PropLibrary.Kinds.Where(kind => kind.Breaks && kind.Node is null && kind.Body.IsRound).ToList();
+        var kind = allowed.Find(kind => kind.Name == name)
+            ?? throw words.Problem($"There is no round prop '{name}' that breaks. Allowed: {string.Join(", ", allowed.Select(kind => kind.Name))}.");
+        var position = reading.Place(words);
+        reading.Add(new FittedProp(kind, position, words.Number("degrees")));
     }
 
     private static void ReadBody(Reading reading, Words words)

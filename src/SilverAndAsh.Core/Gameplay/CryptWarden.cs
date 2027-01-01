@@ -48,6 +48,7 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
 {
     private readonly CryptWardenBalance _values;
     private readonly GraveChillBalance _chill;
+    private readonly RaisedStandBalance _raisedStand;
     private readonly int _corpseTicks;
     private readonly int _windUpTicks;
     private readonly int _counterTicks;
@@ -75,6 +76,7 @@ public sealed partial class CryptWarden : IEnemy, IGuarded
         _values = balance.CryptWarden;
         Knockback = new Knockback(_values.KnockbackFactor);
         _chill = balance.StatusEffects.GraveChill;
+        _raisedStand = balance.RaisedStand;
         _experience = balance.Experience.CryptWarden;
         _corpseTicks = SimulationClock.SecondsToTicks(_values.CorpseTime);
         _windUpTicks = SimulationClock.SecondsToTicks(_values.WindUpTime);

@@ -42,8 +42,9 @@ public class PropTests
     }
 
     // Rule of issue #1475 (call of the human, 2026-12-27): the ball of the dungeon chain and the hanging chain cannot be
-    // broken and let bodies and blows through, only shots end at them. These two by name, every other prop stops a player.
-    private static readonly string[] OneGetsPast = ["ball and chain", "hanging chain"];
+    // broken and let bodies and blows through, only shots end at them. Issue #1531: the rug lies flat and stops nothing at
+    // all. These by name, every other prop stops a player.
+    private static readonly string[] OneGetsPast = ["ball and chain", "hanging chain", "rug"];
 
     public static TheoryData<string, int> WhatStandsInTheWay
     {
@@ -61,7 +62,7 @@ public class PropTests
     }
 
     [Fact]
-    public void Only_the_iron_ball_and_the_hanging_chain_let_a_player_past()
+    public void Only_the_iron_ball_the_hanging_chain_and_the_rug_let_a_player_past()
     {
         var past = PropLibrary.Kinds.Where(kind =>
         {
@@ -128,6 +129,14 @@ public class PropTests
         var level = Empty.WithProps([prop]);
         var middle = prop.Top / 2f;
         var (ground, half) = (prop.Ground, (prop.Ground.Max - prop.Ground.Min) / 2f);
+        if (name == "rug")
+        {
+            // Issue #1531: the rug stops nothing. Down through it a ray ends on the floor, along it none ends at all.
+            Assert.Equal(3.4f, Raycast.AgainstLevel(level, new Vector3(5.05f, 3.4f, 5.05f), -Vector3.UnitY, 6f)!.Value.Distance, 0.001f);
+            Assert.Null(Raycast.AgainstLevel(level, new Vector3(5f, middle, 2f), Vector3.UnitZ, 6f));
+            Assert.True(LineOfSight.IsClearForShots(level, new Vector3(5f, middle, 2f), new Vector3(5f, middle, 8f)));
+            return;
+        }
 
         foreach (var (from, normal, distance) in new[]
         {

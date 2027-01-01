@@ -31,6 +31,13 @@ public class PropModelTests
         var whole = Read(model, broken: false);
 
         Assert.Equal(expected, whole.Keys.Order());
+        if (PropModels.HasDamaged(model))
+        {
+            var damaged = ReadFile(PropModels.DamagedFileName(model));
+            Assert.Equal(expected, damaged.Keys.Order());
+            Assert.All(expected, name => Assert.Equal(whole[name].Pivot, damaged[name].Pivot));
+        }
+
         if (!PropModels.HasBroken(model))
         {
             return;
@@ -63,7 +70,8 @@ public class PropModelTests
             weapon => Assert.Equal(PropImpact.Swings(weapon), PropImpact.DelayTicks(weapon, balance) > PropImpact.ShotTicks));
     }
 
-    private static Dictionary<string, GlbPart> Read(string model, bool broken) =>
-        GlbScene.Read(File.ReadAllBytes(RepositoryFiles.Find("assets/models/" + PropModels.FileName(model, broken))))
-            .ToDictionary(part => part.Name);
+    private static Dictionary<string, GlbPart> Read(string model, bool broken) => ReadFile(PropModels.FileName(model, broken));
+
+    private static Dictionary<string, GlbPart> ReadFile(string file) =>
+        GlbScene.Read(File.ReadAllBytes(RepositoryFiles.Find("assets/models/" + file))).ToDictionary(part => part.Name);
 }

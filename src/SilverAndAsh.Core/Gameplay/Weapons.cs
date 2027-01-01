@@ -3,7 +3,7 @@ namespace SilverAndAsh.Core.Gameplay;
 /// <summary>
 /// The tier (rarity) of an item or weapon (decision records 0006 and 0008, five tiers since issue #1305): each has a
 /// colour of its own, so loot can be read at a glance - green, blue, purple, orange and blood red. A tier may have no
-/// equipment yet (Legendary until the balancing round fills it); a draw then passes over it (<see cref="ItemTiers"/>).
+/// equipment; a draw then passes over it (<see cref="ItemTiers"/>).
 /// </summary>
 public enum ItemTier
 {
@@ -16,7 +16,7 @@ public enum ItemTier
     /// <summary>Purple.</summary>
     Epic,
 
-    /// <summary>Orange - new with issue #1305, still without equipment.</summary>
+    /// <summary>Orange - new with issue #1305; the whip is its first piece (issue #1799).</summary>
     Legendary,
 
     /// <summary>Blood red, pulsing - the highest tier.</summary>
@@ -27,19 +27,23 @@ public enum ItemTier
 public static class ItemTiers
 {
     /// <summary>
-    /// The tiers that hold at least one weapon or item of the game, from the lowest up. A tier outside this list is empty
-    /// (Legendary until the balancing round): no draw ever stops at it.
+    /// The tiers that hold at least one weapon or item of the game, from the lowest up. A tier outside this list is empty:
+    /// no draw ever stops at it. Since issue #1799 every tier is in it.
     /// </summary>
     public static IReadOnlyList<ItemTier> Filled { get; } =
         [.. Enum.GetValues<ItemTier>().Where(tier => Equipment.All.Any(piece => piece.Tier == tier))];
 
     /// <summary>
     /// The lowest tier above <paramref name="tier"/> that holds equipment in the game - an empty tier in between is passed
-    /// over (Epic goes up to Vampiric while Legendary is empty). Null above the highest filled tier.
+    /// over. Null above the highest filled tier.
     /// </summary>
-    public static ItemTier? NextFilledAbove(ItemTier tier)
+    public static ItemTier? NextFilledAbove(ItemTier tier) => NextFilledAbove(tier, Filled);
+
+    // The same over any list of filled tiers, so a test can hand it one with a gap: the game itself has none since
+    // issue #1799.
+    internal static ItemTier? NextFilledAbove(ItemTier tier, IReadOnlyList<ItemTier> filledTiers)
     {
-        foreach (var filled in Filled)
+        foreach (var filled in filledTiers)
         {
             if (filled > tier)
             {
@@ -74,7 +78,7 @@ public enum WeaponKind
     HuntersAxe,
 
     /// <summary>
-    /// The whip (Epic, issue #202): long reach, medium damage, and it pulls ghouls and bats in towards the one who
+    /// The whip (Legendary since issue #1799, built with issue #202): long reach, medium damage, and it pulls ghouls and bats in towards the one who
     /// swings it (Gorm stands firm).
     /// </summary>
     Whip,
@@ -110,7 +114,7 @@ public static class Weapons
         WeaponKind.Rifle => new("Rifle", WeaponHand.Ranged, ItemTier.Rare),
         WeaponKind.Blunderbuss => new("Blunderbuss", WeaponHand.Ranged, ItemTier.Rare),
         WeaponKind.HuntersAxe => new("Hunting Axe", WeaponHand.Melee, ItemTier.Epic),
-        WeaponKind.Whip => new("Whip", WeaponHand.Melee, ItemTier.Epic),
+        WeaponKind.Whip => new("Whip", WeaponHand.Melee, ItemTier.Legendary),
         WeaponKind.StakeCrossbow => new("Crossbow", WeaponHand.Ranged, ItemTier.Vampiric),
         WeaponKind.ThrowingKnives => new("Knives", WeaponHand.Ranged, ItemTier.Vampiric),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown weapon."),

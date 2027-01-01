@@ -122,10 +122,10 @@ internal sealed class RunEvents
 
             // The lit part of the boss's bar (issue #1711): after the held blows, which say what the bar shows.
             hud?.Tick(session.GameWorld, session.Player);
-        }
 
-        // Once per tick, like the events: the edge effects count in ticks (issue #370).
-        session.ScreenEffects.Tick(session.Player);
+            // Once per tick, like the events: the edge effects count in ticks (issue #370) and stand with the world (#1851).
+            session.ScreenEffects.Tick(session.Player);
+        }
 
         // And the ways of what flies, for the trails (issue #831): after the events, which name their corners.
         if (worldWentOn)

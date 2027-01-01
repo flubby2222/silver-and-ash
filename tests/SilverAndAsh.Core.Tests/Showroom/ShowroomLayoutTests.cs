@@ -201,9 +201,11 @@ public class ShowroomLayoutTests
     public void Equipment_of_every_filled_tier_lies_in_the_showroom_and_can_be_taken()
     {
         // Issue #317: an item of each tier besides the weapons (Common and Rare only so far), all taken with F.
-        // Issue #1305: every tier that has equipment - Legendary has none yet, so it cannot lie in the showroom.
+        // Issues #1305, #1799: an item of each tier that has one (Legendary's only piece is a weapon), and below, pieces of
+        // every tier with equipment lie there.
         var pieces = ShowroomPieces.All;
-        Assert.Equal(ItemTiers.Filled.Order(), pieces.OfType<ItemPiece>().Select(piece => Items.Info(piece.Item).Tier).Order());
+        var tiersWithAnItem = Enum.GetValues<ItemKind>().Select(kind => Items.Info(kind).Tier).Distinct().Order();
+        Assert.Equal(tiersWithAnItem, pieces.OfType<ItemPiece>().Select(piece => Items.Info(piece.Item).Tier).Order());
         Assert.Equal(pieces.OfType<ItemPiece>().Count(), Layout.Exhibits.Items.Count);
 
         var world = Layout.NewWorld();

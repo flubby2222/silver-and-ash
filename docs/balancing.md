@@ -128,6 +128,10 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Zwischenschritt – 01.01.2027 (#1855, die Behälter in Gorms Halle zerbrechen)
+
+Kein Wert geändert. Die zwei Fässer, zwei Eimer und die Urne in Gorms Halle zerbrechen jetzt und geben Silber nach `props.silverChances` ihrer Art: fünf Behälter je Ebene, im Mittel 5 × 0,25 × 2 = **2,5 Silber je Ebene** zusätzlich (min 0, max 15). Die Züge der Halle kommen hinter allen anderen: Bei gleichem Seed ändert sich anderswo nichts. Gemessen über 1000 Seeds (`tools/SilverAndAsh.BalanceReport`): Silber in Props je Ebene 50,2 statt 47,7 (min bis max 41 bis 61).
+
 ### Zwischenschritt – 31.12.2026 (#1814, Silber aus allen Behältern, vorläufig)
 
 **Anlass:** Issue #1814 aus dem Spieltest: Alle Behälter sollen eine Chance auf Silber haben.
@@ -1048,7 +1052,7 @@ Peitschenwerte und die Regel „kein Körper ganz hinter der Blickebene“ geän
 | `chests.secret` | – | Schloss 0,62; offen Rare 0,6 / Epic 0,4; verschlossen 0,2 / 0,56 / Vampiric 0,24 | am besten, nie Common |
 | `chests.equipmentChance` | je Art 0,3 / 0,5 / 0,8 / 1 | je Stufe 0,3 / 0,5 / 0,8 / 1 / 1 | gleiche Werte, jetzt nach Stufe des Inhalts |
 
-Die Anteile sind so gewählt, dass die Mischung je Ort etwa der alten aus den vier Arten entspricht (Kisten je Stufe je Lauf vorher → nachher: Common 2,26 → 2,30, Rare 1,15 → 1,16, Epic 1,22 → 1,19, Vampiric 0,32 → 0,29). Legendary hat Anteil 0, solange die Stufe leer ist.
+Die Anteile sind so gewählt, dass die Mischung je Ort etwa der alten aus den vier Arten entspricht (Kisten je Stufe je Lauf vorher → nachher: Common 2,26 → 2,30, Rare 1,15 → 1,16, Epic 1,22 → 1,19, Vampiric 0,32 → 0,29). Legendary hat Anteil 0, weil die Stufe damals leer war (seit #1799 liegt dort die Peitsche; der Anteil ist weiter 0).
 
 **Loot-Report, Seeds 1..1000** (`dotnet run -c Release --project tools/SilverAndAsh.LootReport -- --seeds 1..1000`):
 
@@ -1064,7 +1068,7 @@ Die Anteile sind so gewählt, dass die Mischung je Ort etwa der alten aus den vi
 
 Stufen der gefundenen Stücke, verschlossen gegen unverschlossen: Kampfraum offen 91 / 192 / 49 / 0 (Common / Rare / Epic / Vampiric), verschlossen 6 / 112 / 57 / 6; Schatzraum offen 74 / 296 / 213 / 0, verschlossen 7 / 147 / 401 / 182; Geheimraum offen 0 / 215 / 173 / 0, verschlossen 0 / 99 / 330 / 183; Gorm 0 / 0 / 801 / 210.
 
-**Was wegfällt:** Die Abstufung im Kampfraum nach Nähe zum Bossraum (`combatShareNear`/`combatShareFar` der Arten) und der Unterschied zwischen Schatzräumen hinter verschlossener und offener Tür (`treasureShare`/`lockedTreasureShare`). Beides entscheidet jetzt das Schloss der Kiste selbst. Eine unverschlossene Kiste mit Epic-Inhalt kann nicht mehr eine Stufe höher steigen (Legendary ist leer, Vampiric ihr verwehrt).
+**Was wegfällt:** Die Abstufung im Kampfraum nach Nähe zum Bossraum (`combatShareNear`/`combatShareFar` der Arten) und der Unterschied zwischen Schatzräumen hinter verschlossener und offener Tür (`treasureShare`/`lockedTreasureShare`). Beides entscheidet jetzt das Schloss der Kiste selbst. Eine unverschlossene Kiste mit Epic-Inhalt kann nicht mehr eine Stufe höher steigen (Stand damals: Legendary leer, Vampiric ihr verwehrt; seit #1799 steigt sie zur Peitsche).
 
 ### Zwischenschritt – 20.12.2026 (#1304, Beute von Gegnern statt aus Kisten, vorläufig)
 
@@ -2078,7 +2082,7 @@ Zweiter Angriff des Gruftwächters: Er stößt den Stab auf den Boden und lässt
 | `ringWindUpTime` | 1,8 | Ankündigung in Sekunden, immer gleich lang (Schlag: 1) |
 | `ringDamage` | 25 | Schaden je Spieler im Umkreis, der in Sicht und nicht in der Luft ist |
 | `ringHeal` | 60 | Heilung je anderem lebenden Gegner im Umkreis, nie über sein Maximum |
-| `ringHeight` | 0,6 | wer höher über dem Wächterboden ist (Sprung), wird nicht getroffen |
+| `ringHeight` | 0,6 | wer höher gesprungen ist, wird nicht getroffen; gemessen ab der Fläche, auf der er zuletzt stand (`raisedStand.reach`, #1780) |
 | `ringInterval` | 9 | Pause bis zum nächsten Ring in Sekunden |
 | `ringIntervalHurtAllies` | 5 | dieselbe Pause, solange ein verletzter Verbündeter im Umkreis steht |
 
@@ -2450,3 +2454,66 @@ Die Aufladung (`counter.minCharge`) und alles Übrige bleiben. Der Blitz ist jet
 - **Blind im Takt wird leichter.** Ohne auf den Blitz zu achten, halb geladen: in gleichmäßigem Takt 24 → **44 %** der Treffer (0,35 s: 32 %), in ungleichmäßigem 23 → **31 %** (26 %); voll geladen ohne Blick 19 → 31 % (22 %). In gleichmäßigem Takt fallen einzelne Paarungen fast ganz ins Fenster (Ghul mit Jagdaxt 19 → 95 %, mit Peitsche 24 → 90 %, starker Ghul mit Peitsche 29 → 90 %; vorher galt das schon für den starken Ghul mit der Keule, 95 %). Für den Spieltest im Auge behalten; die Stellschraube wäre `counter.window` 0,35 s.
 - **Abstand der Angriffe:** `attackTurns.gap` (0,45 s) ist weiter länger als das Fenster, aber nur noch um 3 Ticks.
 
+## Die Peitsche wird Legendary (#1799, vorläufig)
+
+**Anlass:** Spieltest 0.15.0: „Peitsche sollte Legendary sein“. Die Stufe Legendary war bis dahin leer; die Peitsche ist ihr erstes und einziges Stück. Schaden, Reichweite und Tempo bleiben, ebenso alle Anteile der Stufen in Truhen, Brunnen und Bossbeute.
+
+**Trefferchance des Statuseffekts:** `statusEffects.weaponHitChance.legendary` = **0,225** stand als Platzhalter schon in der Datei und wird jetzt zum ersten Mal benutzt. Er liegt in der Mitte zwischen Epic (0,20) und Vampiric (0,25) und bleibt; ein Test hält fest, dass er zwischen beiden liegt. Für die Peitsche heißt das (`tools/stun-uptime.cs`, 2 m Abstand) einen Ghul zu **39,8 %** der Zeit betäubt, mit 0,20 waren es 37,2 %, mit 0,25 wären es 43 %.
+
+**Gemessen** mit `tools/loot-tiers.cs` (1000 Läufe einer Ebene, Seeds 1 bis 1000), jeder Seed einmal ohne und einmal mit Sirius’ Relief. Je Zelle: Stücke je Lauf im Mittel, dahinter der Anteil der Läufe mit mindestens einem.
+
+| Stufe | ohne Brunnen, vorher | ohne Brunnen, jetzt | mit Brunnen, vorher | mit Brunnen, jetzt |
+|---|---|---|---|---|
+| Epic | 1,96 (94,4 %) | 1,88 (94,5 %) | 2,06 (94,9 %) | 1,94 (94,8 %) |
+| Legendary | 0 (0 %) | **0,15 (14,9 %)** | 0 (0 %) | **0,19 (18,8 %)** |
+| Vampiric | 0,58 (47,9 %) | **0,51 (43,0 %)** | 0,61 (50,0 %) | **0,54 (45,3 %)** |
+
+Common und Rare ändern sich um weniger als 0,01 Stück.
+
+**In wie vielen Läufen die Peitsche zu haben ist, nach Quelle:**
+
+| Quelle | ohne Brunnen, vorher | ohne Brunnen, jetzt | mit Brunnen, vorher | mit Brunnen, jetzt |
+|---|---|---|---|---|
+| Schatzkammer, offene Truhe | 6,6 % | 2,4 % | 6,5 % | 2,5 % |
+| Schatzkammer, verschlossene Truhe | 11,1 % | 4,5 % | 11,0 % | 4,9 % |
+| Geheimraum, offene Truhe | 2,3 % | 1,4 % | 2,3 % | 1,4 % |
+| Geheimraum, verschlossene Truhe | 4,2 % | 3,3 % | 4,1 % | 3,2 % |
+| Gorm | 4,6 % | 3,3 % | 6,2 % | 4,2 % |
+| Sirius’ Relief | – | – | 1,7 % | 2,6 % |
+| **zusammen** | **28,8 %** | **14,9 %** | **31,8 %** | **18,8 %** |
+
+- **Wie oft:** Die Peitsche ist in jedem fünften bis siebten Lauf zu haben, halb so oft wie vorher. Sie ist weder fast nie noch ständig dabei.
+- **Woher:** Aus Truhen kommt sie nur noch als Aufstieg um eine Stufe (10 %) oder als geschuldete Waffe, wenn es keine Epic-Waffe mehr gibt; Gorm gibt sie nur im zweiten Fall, der Brunnen mit 2 von 35 Anteilen.
+- **Vampiric wird seltener:** Der Aufstieg aus Epic übersprang die leere Stufe und führte zu Vampiric; jetzt führt er zur Peitsche. Ist sie schon gezogen, bleibt es bei Epic (Regel aus #1305). Ein Aufstieg, der dann zu Vampiric weitergeht, änderte fast nichts (Vampiric ohne Brunnen 0,511 statt 0,508) und wurde nicht eingebaut.
+- **Legendary ist seltener als Vampiric** (15 % gegen 43 % der Läufe): Es gibt nur ein Stück, und keine Truhe hat einen eigenen Anteil dafür.
+
+Stellschraube, nicht geändert: Soll Legendary häufiger sein, bekommen die verschlossenen Truhen in `chests.*.locked` einen Anteil `legendary` (etwa 0,10, abgezogen von `epic`). Für mehr als ein Legendary je Lauf braucht es weitere Stücke.
+
+## Auf einem Prop stehen schützt nicht mehr (#1780, vorläufig)
+
+**Anlass:** Auf Kistenstapel, Stuhl oder Kerzenständer traf der Hieb eines gewöhnlichen Ghuls nie: Er reicht 1 m hoch, gemessen ab seinem eigenen Boden. Gorms Hammerwelle (0,4 m) und der Lichtring des Gruftwächters (0,6 m) liefen schon unter einem Eimer oder einer Urne durch.
+
+**Regel:** Wer steht, wird getroffen, wer springt, weicht aus. Die Höhe eines Angriffs zählt zusätzlich ab der Fläche, auf der ein Spieler steht oder die er zuletzt verlassen hat, solange sie höchstens `raisedStand.reach` über dem Boden des Gegners liegt.
+
+| Wert | vorher | jetzt |
+|---|---|---|
+| `raisedStand.reach` | – (entspricht 0) | **1,5 m** |
+
+1,5 m liegt über dem höchsten Prop, auf das man springen kann (Stuhl, 1,18 m), und unter dem Käfig (2,48 m, nicht erreichbar).
+
+**Gemessen** (ein Gegner, der Spieler steht 40 s still, zwei Startplätze, echte Werte und Ticks; Treffer je Lauf):
+
+| Platz | Ghul | starker Ghul | Gruftwächter (Hieb und Ring) | Gorm (davon Wellen) |
+|---|---|---|---|---|
+| Boden | 35 / 35, gleich | 35 / 35, gleich | 14 / 14, gleich | 14 (6) / 14 (6), gleich |
+| Eimer 0,45 m | 36 / 32, gleich | 36 / 31, gleich | 14 / 11, gleich | 14 (6) / 5 (0) → **14 (6) / 13 (6)** |
+| Fass 0,96 m | 36 / 32, gleich | 36 / 31, gleich | 11 / 8 → **14 / 11** | 14 (6) / 5 (0) → **14 (6) / 13 (6)** |
+| Kerzenständer 1,06 m | 0 / 0 → **36 / 32** | 36 / 31, gleich | 11 / 8 → **14 / 11** | wie beim Fass |
+| Stuhl 1,18 m | 0 / 0 → **36 / 32** | 36 / 31, gleich | 11 / 8 → **14 / 11** | wie beim Fass |
+
+- **Der Sprung vom Boden bleibt gleich gut.** Der Hieb des gewöhnlichen Ghuls geht vorbei, wenn man 12 bis 34 Ticks vorher abspringt (0,38 s breit), mit und ohne Regel. Auch wer vom Boden auf oder über ein Prop springt, weicht so oft aus wie vorher: Streift man im Steigen dessen Kante, gilt das nicht als Stehen; erst wer oben aufkommt, steht.
+- **Der Sprung vom Prop ist jetzt so gut wie der vom Boden,** nicht mehr besser. Dem gewöhnlichen Ghul entgeht man mit denselben 12 bis 34 Ticks. Dem starken Ghul (1,3 m hoch) entgeht man durch Springen vom Boden nie, vorher wie jetzt. Vom Prop ging es vorher (Absprung ab 9 Ticks vor dem Hieb vom Eimer, ab 3 vom Fass, ab 1 vom Stuhl), jetzt nicht mehr. Das ist so entschieden (vorläufig).
+- **Ohne Props ändert sich nichts:** Kein Raum hat heute Podeste oder Gruben, also ist die Standfläche dort immer der Boden. Ausnahme sind die festen Körper in Gorms Halle (Sarg, Fass, Schutt): Auch auf ihnen ist man vor der Welle nicht mehr sicher. Die Bots springen nie auf Props; ihre Ausgaben sind bytegleich mit `main` (`fight` Seeds 1..6, `fight --room all --seeds 1..3 --reaction 0.25`, `hunt` 1..200, `boss` 1..6, `furnished` 1..3000 und mit Dichte 0,25 1..1000).
+- **Niedrige Decke:** Unter 3,5 bis 4 m stößt man beim Sprung von einem hohen Prop an und weicht dem Ghul nicht mehr aus. Betroffen ist nur das Geheimversteck (4 m, Urne und Kerzenständer); die Räume sind 6 m hoch, in den Gängen stehen keine Props.
+
+Stellschraube: `raisedStand.reach` 0 schaltet die Regel ab; 1,1 ließe Kistenstapel und Stuhl wieder sicher sein.

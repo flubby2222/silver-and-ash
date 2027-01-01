@@ -195,6 +195,30 @@ public sealed record FittedModel(string Model, Vector3 Position, float Degrees, 
 /// <param name="IsRound">True for a cylinder.</param>
 public sealed record FittedBody(Vector2 Min, Vector2 Max, float Bottom, float Top, bool IsRound);
 
+/// <summary>
+/// A prop the room always has at this place (issue #1855): unlike a model it breaks and holds silver like any of its kind,
+/// and its body is the one of its kind (<see cref="PropKind.Body"/>, a round one).
+/// </summary>
+/// <param name="Kind">Its line in the table.</param>
+/// <param name="Position">The middle of its foot, in metres.</param>
+/// <param name="Degrees">Turned about the upright axis: 0 looks along +Z, 90 along +X.</param>
+public sealed record FittedProp(PropKind Kind, Vector3 Position, float Degrees) : Fitting
+{
+    /// <summary>True in a mirrored room, as a <see cref="FittedModel"/> is.</summary>
+    public bool IsMirrored { get; init; }
+
+    /// <summary>The prop as it stands in the level, drawn as it was set.</summary>
+    internal Prop ToProp() =>
+        new(Kind, Position.X, Position.Z, Position.Y, (int)MathF.Round(Degrees / 90f) & 3) { Pose = new PropPose(Degrees, IsMirrored) };
+
+    internal override Fitting Moved(FittingMove move) => this with
+    {
+        Position = move.Point(Position),
+        Degrees = move.Degrees(Degrees),
+        IsMirrored = IsMirrored != move.Mirrors,
+    };
+}
+
 /// <summary>A light (issue #1409).</summary>
 public sealed record FittedLight(RoomLightKind Kind, Vector3 Position) : Fitting
 {

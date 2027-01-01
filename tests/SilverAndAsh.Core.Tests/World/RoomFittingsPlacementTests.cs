@@ -54,6 +54,7 @@ public class RoomFittingsPlacementTests
         Assert.Equal(plan.OfType<FittedLayer>().Count(), placed.Level.Layers().Count);
         Assert.Equal(plan.OfType<FittedLight>().Count() + plan.OfType<FittedNiche>().Count(niche => niche.IsLit), placed.Level.Lights().Count);
         Assert.Equal(plan.OfType<FittedModel>().Count(model => model.Body is not null), placed.Level.Solids.OfType<FittingSolid>().Count());
+        Assert.Equal(plan.OfType<FittedProp>().Count(), placed.Level.Props.Count);
     }
 
     [Theory]
@@ -232,6 +233,17 @@ public class RoomFittingsPlacementTests
             Assert.Equal(model.Position.Y + body.Bottom, solid.Shape.Foot, Near);
             Assert.Equal(model.Position.Y + body.Top, solid.Shape.Foot + solid.Shape.Kind.Body.Height, Near);
         }
+
+        // The pieces to break (issue #1855) are props: in the way where the plan sets them, however the room lies.
+        var set = Template(Hall).Fittings!.Groups.SelectMany(group => group.Pieces).OfType<FittedProp>().ToList();
+        Assert.Equal(set.Count, hall.Level.Props.Count);
+        foreach (var (piece, prop) in set.Zip(hall.Level.Props))
+        {
+            var planned = Lying(piece.Position, hall.Rooms[0], mirrored, turns);
+            Assert.Equal(piece.Kind, prop.Kind);
+            Assert.InRange(Vector2.Distance(new Vector2(planned.X, planned.Z), prop.Centre), 0f, InPlace);
+            Assert.Equal(piece.Position.Y, prop.Foot, Near);
+        }
     }
 
     [Fact]
@@ -266,7 +278,11 @@ public class RoomFittingsPlacementTests
         foreach (var level in Levels.Value)
         {
             var hall = level.Rooms.Single(room => room.TemplateName == Hall);
-            var solids = level.Level.Solids.OfType<FittingSolid>().Select(solid => solid.Shape.Ground).ToList();
+            var inHall = hall.FloorCells.ToHashSet();
+            // The barrels, buckets and the urn are props since issue #1855: as much in the way as a solid of the fittings.
+            var props = level.Level.Props.Where(prop => inHall.Contains(Level.ToGrid(prop.Centre.X, prop.Centre.Y))).ToList();
+            Assert.Equal(5, props.Count);
+            var solids = level.Level.Solids.OfType<FittingSolid>().Select(solid => solid.Shape.Ground).Concat(props.Select(prop => prop.Ground)).ToList();
             Assert.NotEmpty(solids);
             (int X, int Z)[] doors = [.. level.Doors.Where(door => door.Joins(hall.Index)).SelectMany(door => door.Cells)];
             var free = BossRoomColumns.KeptClear(hall).Concat(doors)
@@ -299,7 +315,10 @@ public class RoomFittingsPlacementTests
             Assert.Equal(plain.Level.Columns, fitted.Level.Columns);
             Assert.Equal(plain.Level.BossPositions, fitted.Level.BossPositions);
             Assert.Equal(plain.Level.GhoulPositions, fitted.Level.GhoulPositions);
-            Assert.Equal(plain.Level.Props, fitted.Level.Props);
+            // The hall sets five props of its own (issue #1855): behind all others, and in the hall only.
+            Assert.Equal(plain.Level.Props, fitted.Level.Props.Take(plain.Level.Props.Count));
+            Assert.Equal(plain.Level.Props.Count + 5, fitted.Level.Props.Count);
+            Assert.All(fitted.Level.Props.Skip(plain.Level.Props.Count), prop => Assert.Contains(Level.ToGrid(prop.Centre.X, prop.Centre.Y), inHall));
             Assert.Equal(plain.Level.Lights(), fitted.Level.Lights().Take(plain.Level.Lights().Count));
             Assert.Equal(plain.Level.WallCutouts, fitted.Level.WallCutouts.Where(hole => !inHall.Contains((hole.X, hole.Z))));
 
@@ -465,6 +484,19 @@ public class RoomFittingsPlacementTests
                 $"{model.Model} at {model.Position} of the plan does not lie as the hall does.");
         }
 
+        // The same for the props it sets (issue #1855), read from how they are drawn: place, front and right hand.
+        foreach (var piece in plan.SelectMany(group => group.Pieces).OfType<FittedProp>())
+        {
+            var (sin, cos) = MathF.SinCos(piece.Degrees * MathF.PI / 180f);
+            var points = (Vector3[])[Vector3.Zero, Vector3.UnitZ, Vector3.UnitX];
+            Vector3[] planned =
+                [piece.Position, piece.Position + new Vector3(sin, 0f, cos), piece.Position + new Vector3(cos, 0f, -sin)];
+            Assert.True(
+                level.Level.Props.Any(prop => prop.Kind == piece.Kind && points.Zip(planned).All(point =>
+                    Vector3.Distance(Vector3.Transform(point.First, Drawn(prop)), Lying(point.Second, room, mirrored, turns)) < InPlace)),
+                $"{piece.Kind.Name} at {piece.Position} of the plan does not lie as the hall does.");
+        }
+
         var rubble = models.Single(model => model.Model == Rubble);
         var body = rubble.Body!;
         Assert.NotEqual(-body.Min.X, body.Max.X, 0.5f); // Else a mirrored one would lie as the other does.
@@ -495,12 +527,12 @@ public class RoomFittingsPlacementTests
     public void A_barrel_of_the_hall_is_round_to_whoever_walks_against_it()
     {
         const float Gap = 0.02f;
-        var barrels = HallLying(false, 0).Level.Solids.OfType<FittingSolid>().Where(solid => solid.Shape.Kind.Name == "prop_fass").ToList();
+        var barrels = HallLying(false, 0).Level.Props.Where(prop => prop.Kind == PropLibrary.Barrel).ToList();
 
         Assert.Equal(2, barrels.Count);
         Assert.All(barrels, barrel =>
         {
-            var radius = (barrel.Shape.Ground.Max.X - barrel.Shape.Ground.Min.X) / 2f;
+            var radius = (barrel.Ground.Max.X - barrel.Ground.Min.X) / 2f;
             foreach (var way in (Vector3[])[Vector3.UnitX, Vector3.UnitZ, Vector3.Normalize(new(1f, 0f, 1f)), Vector3.Normalize(new(-1f, 0f, 1f))])
             {
                 // As near from its corners as from its sides: a box would be in the way further out there.
@@ -509,7 +541,7 @@ public class RoomFittingsPlacementTests
             }
 
             bool IsInTheWay(Vector3 way, float distance) => barrel.Overlaps(
-                new Vector3(barrel.Shape.Centre.X, 0f, barrel.Shape.Centre.Y) + (way * distance), BodySizes.Player.Radius, BodySizes.Player.Height, 0f);
+                new Vector3(barrel.Centre.X, 0f, barrel.Centre.Y) + (way * distance), BodySizes.Player.Radius, BodySizes.Player.Height, 0f);
         });
     }
 
@@ -570,6 +602,30 @@ public class RoomFittingsPlacementTests
         Assert.Equal([WallNicheFilling.Skulls, WallNicheFilling.Skulls, WallNicheFilling.Skulls], level.Fittings.Niches.Select(niche => niche.Filling));
         var pillars = ((Vector3[])[new(12f, 0f, 2f), new(9f, 0f, 14f)]).Select(place => Lying(place, level.Rooms[0], mirrored, turns)).ToList();
         Assert.Equal(pillars, level.Fittings.Pillars.Select(pillar => pillar.Position));
+    }
+
+    [Theory]
+    [MemberData(nameof(Ways))]
+    public void No_prop_to_break_is_set_at_any_of_several_doors(bool mirrored, int turns)
+    {
+        // The same two doors as above. A barrel goes although its middle is beside the doorway: it reaches in with 16 cm.
+        var level = LaidWithTwoDoors(
+            """
+            breakable urn    8    0 3  0
+            breakable bucket 5    0 13 0
+            breakable barrel 10.2 0 3  0
+
+            breakable barrel 12   0 3  0
+            breakable bucket 9    0 13 0
+            """,
+            mirrored,
+            turns);
+
+        Assert.Equal(["barrel", "bucket"], level.Level.Props.Select(prop => prop.Kind.Name));
+        var stays = ((Vector3[])[new(12f, 0f, 3f), new(9f, 0f, 13f)]).Select(place => Lying(place, level.Rooms[0], mirrored, turns));
+        Assert.All(
+            stays.Zip(level.Level.Props),
+            pair => Assert.InRange(Vector2.Distance(new Vector2(pair.First.X, pair.First.Z), pair.Second.Centre), 0f, InPlace));
     }
 
     // Six by six cells, the doorway of the preview is the first slot in the north wall: 6 to 8 m along it. The preview lays
@@ -799,6 +855,12 @@ public class RoomFittingsPlacementTests
 
         return point + (new Vector3(room.X, 0f, room.Z) * Level.CellSize);
     }
+
+    // From the space of a prop's model to the level, by its pose: as the game draws it (PropView).
+    private static Matrix4x4 Drawn(Prop prop) =>
+        (prop.Pose.IsMirrored ? Matrix4x4.CreateScale(-1f, 1f, 1f) : Matrix4x4.Identity)
+        * Matrix4x4.CreateRotationY(prop.Pose.Degrees * MathF.PI / 180f)
+        * Matrix4x4.CreateTranslation(prop.Centre.X, prop.Foot, prop.Centre.Y);
 
     // Where a point of a model lies on the plan: at 0 degrees its front looks along +Z, at 90 along +X.
     private static Vector3 OnPlan(FittedModel model, Vector3 point)
