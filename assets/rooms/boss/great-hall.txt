@@ -1,3 +1,6 @@
+layout: symmetric
+concept: breaking-cover
+idea: Six columns are the only cover, and the boss smashes them one after the other.
 #######+########
 #..............#
 #..............#

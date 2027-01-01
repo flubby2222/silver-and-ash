@@ -64,6 +64,18 @@ public sealed class RoomTemplate
     /// </summary>
     public float CeilingHeight { get; }
 
+    /// <summary>How the room is laid out (<c>layout: nodes</c>, issue #1011); <see cref="RoomLayout.None"/> if the file names none.</summary>
+    public RoomLayout Layout { get; private init; }
+
+    /// <summary>
+    /// The short name of what makes the fight in this room special (<c>concept: breach</c>, issue #1011), or null for a
+    /// room without one. Two combat rooms of the same concept never follow each other (<see cref="LevelGenerator"/>).
+    /// </summary>
+    public string? Concept { get; private init; }
+
+    /// <summary>The <see cref="Concept"/> in one sentence (<c>idea: ...</c>), or null for a room without one.</summary>
+    public string? Idea { get; private init; }
+
     /// <summary>Places on the outer wall where a door may go.</summary>
     public IReadOnlyList<DoorSlot> DoorSlots { get; }
 
@@ -99,6 +111,16 @@ public sealed class RoomTemplate
         fitted._fittings = new Lazy<RoomFittings>(fittings);
         return fitted;
     }
+
+    /// <summary>This template with another layout and concept; <paramref name="idea"/> is the concept in one sentence (both null: none).</summary>
+    public RoomTemplate WithConcept(RoomLayout layout, string? concept, string? idea) => new(
+        Name, Kind, _cells, CeilingHeight, DoorSlots, GhoulSlots, BatSlots, ChestSlots, PlayerStart, BossSlots, PropSlots)
+    {
+        Layout = layout,
+        Concept = concept,
+        Idea = idea,
+        _fittings = _fittings,
+    };
 
     /// <summary>The ceiling height of rooms of <paramref name="kind"/> whose file names none.</summary>
     public static float CeilingFor(RoomKind kind) =>
@@ -195,6 +217,11 @@ public sealed class RoomTemplate
             {
                 var (newX, newZ) = move(slot.X, slot.Z);
                 return slot with { X = newX, Z = newZ };
-            }).ToList());
+            }).ToList())
+        {
+            Layout = Layout,
+            Concept = Concept,
+            Idea = Idea,
+        };
     }
 }

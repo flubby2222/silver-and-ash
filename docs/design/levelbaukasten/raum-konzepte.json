@@ -1,0 +1,39 @@
+{
+  "title": "Alle Raumvorlagen: Layout-Art und Konzept",
+  "lines": [
+    "Das Konzept sagt, was den Kampf in einem Raum besonders macht. Zwei Kampfräume, die direkt oder über einen Gang verbunden sind, haben nie dasselbe Konzept.",
+    "Grundrisse von oben, ein Kästchen ist 2 × 2 m. Das Spiel dreht und spiegelt die Räume und öffnet nur einen Teil der möglichen Türen. Gegner stehen jedes Mal woanders."
+  ],
+  "blocks": [
+    {
+      "head": "Kampfräume",
+      "rooms": [
+        { "file": "combat/pillars.txt", "title": "Pfeilerhalle", "concept": "Vier Blöcke", "text": "Vier Blöcke teilen die Halle in Gassen. Deckung ist immer nah, freies Schussfeld gibt es nur entlang einer Gasse.", "now": "6 m", "proposal": "6 m" },
+        { "file": "combat/niches.txt", "title": "Nischenhalle", "concept": "Durchbruch", "text": "Zwei Hälften, dazwischen ein einziger Durchlass von 2 m: ihn halten oder hindurchbrechen.", "now": "6 m", "proposal": "6 m" },
+        { "file": "combat/t-crossing.txt", "title": "T-Kreuzung", "concept": "Kreuzung", "text": "Drei Arme treffen sich in einer offenen Mitte. Wer dort steht, sieht in alle Arme und wird aus allen angegriffen.", "now": "6 m", "proposal": "6 m" },
+        { "file": "combat/l-hall.txt", "title": "Winkelhalle", "concept": "Um die Ecken", "text": "Der Raum knickt zweimal ab. Wer an einem Ende hereinkommt, sieht die Gegner am anderen erst hinter der Ecke. Layout-Art am wenigsten eindeutig.", "now": "6 m", "proposal": "6 m" }
+      ]
+    },
+    {
+      "head": "Bossraum, Vorraum, Start und Gänge",
+      "rooms": [
+        { "file": "boss/great-hall.txt", "title": "Gorms Halle", "concept": "Zerbrechende Deckung", "text": "Sechs Säulen (das Spiel setzt sie, hier nicht gezeichnet) sind die einzige Deckung. Gorm zerschlägt sie nach und nach.", "now": "6 m", "proposal": "6 m" },
+        { "title": "Vorraum zum Boss", "rows": ["##+###", "#....#", "#....#", "+....#", "#....#", "#....#", "######"], "text": "Ruhiger Raum vor dem Bosstor. So hoch wie das Tor.", "now": "6 m", "proposal": "6 m" },
+        { "file": "start/crypt-gate.txt", "title": "Startraum", "text": "Kein Kampf.", "now": "6 m", "proposal": "4,5 m" },
+        { "file": "corridor/straight.txt", "title": "Gerader Gang", "text": "Zählt nicht als Raum dazwischen.", "now": "3,5 m", "proposal": "3,5 m" },
+        { "file": "corridor/bend.txt", "title": "Gang mit Knick", "text": "Zählt nicht als Raum dazwischen.", "now": "3,5 m", "proposal": "3,5 m" },
+        { "file": "corridor/zigzag.txt", "title": "Zickzack-Gang", "text": "Zählt nicht als Raum dazwischen.", "now": "3,5 m", "proposal": "3,5 m" }
+      ]
+    },
+    {
+      "head": "Schatzräume und Geheimräume",
+      "rooms": [
+        { "file": "treasure/alcoves.txt", "title": "Schatzraum mit Nischen", "text": "Kein Kampf.", "now": "6 m", "proposal": "4,5 m" },
+        { "file": "treasure/crypt.txt", "title": "Schatzraum Gruft", "text": "Kein Kampf. Mit 4,5 m passt später auch das hohe Wandgrab (3,94 m) hinein.", "now": "6 m", "proposal": "4,5 m" },
+        { "file": "treasure/vault.txt", "title": "Schatzkammer", "text": "Kein Kampf.", "now": "6 m", "proposal": "3,5 m" },
+        { "file": "secret/nook.txt", "title": "Geheimraum in der Erde", "text": "Kein Kampf.", "now": "4 m", "proposal": "4 m" },
+        { "file": "secret/shrine.txt", "title": "Geheimer Schrein", "text": "Kein Kampf.", "now": "6 m", "proposal": "4 m" }
+      ]
+    }
+  ]
+}

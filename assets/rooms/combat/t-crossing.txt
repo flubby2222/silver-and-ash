@@ -1,3 +1,6 @@
+layout: symmetric
+concept: crossroads
+idea: Three arms meet in one open middle: whoever stands there sees into every arm and can be attacked from all of them.
 ################
 #.....kuuk.....#
 +..............+

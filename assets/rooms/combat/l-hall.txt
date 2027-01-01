@@ -1,3 +1,6 @@
+layout: field
+concept: blind-corners
+idea: The room bends twice: whoever enters at one end sees the enemies at the other only after the corner.
 ###+###
 #c....#
 #b....#

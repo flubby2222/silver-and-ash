@@ -69,8 +69,8 @@ Drei Leitsätze für alle Räume, aus einem vom Menschen genannten Video zum Lev
 
 | Thema | Gibt es heute | Kommt mit |
 | --- | --- | --- |
-| Vorlagen | 14 Textdateien, davon 4 Kampfräume; der Generator wählt per Seed, dreht und spiegelt | mehr Räume (#1408, #215) |
-| Konzept und Layout-Art | keine Daten; dieselbe Vorlage kann zweimal nacheinander kommen | #1011 |
+| Vorlagen | 14 Textdateien, davon 4 Kampfräume ([Übersicht als Bild](levelbaukasten/raum-konzepte.png)); der Generator wählt per Seed, dreht und spiegelt | mehr Räume (#1408, #215) |
+| Konzept und Layout-Art | Zeilen `layout`, `concept` und `idea` in jeder Vorlage ([level-format.md](../level-format.md#raum-vorlagen)); dasselbe Konzept kommt nie zweimal nacheinander (#1011) | |
 | Gegner | alle in einer Welle, auf zufälligen freien Zellen; mindestens 4 m von Türen, 3 m von Spielern, 2,5 m voneinander | von Hand gesetzte Punkte (#1012) |
 | Gegnerarten | Ghule und Fledermäuse (höchstens 3 je Raum); der Gruftwächter (Elite, nicht „normal“) nur kurz vor dem Boss | |
 | Nahkampf | keine feste Zahl von Angreifern; ihre Treffer landen nacheinander, aus dem Rücken seltener (`attackTurns` in `assets/balance.json`, #1403) | |
@@ -154,6 +154,44 @@ Jede Frage mit **Ja** zu beantworten; ein **Nein** ist ein Fehler. Kampfräume b
 | 13 | Schlägt im Bot-Vergleich die Kombo jede Waffe allein? | Kombo lohnt nicht | Grilling |
 
 ## Die heutigen Raumvorlagen
+
+![Alle Raumvorlagen mit Layout-Art und Konzept](levelbaukasten/raum-konzepte.png)
+
+Das Bild zeichnet `tools/raum-konzepte-blatt.ps1` aus den Vorlagen und den deutschen Texten in `levelbaukasten/raum-konzepte.json`; nach jeder neuen oder geänderten Vorlage neu zeichnen.
+
+### Konzepte (Issue #1011, vorläufige Zuordnung)
+
+Gemessen ist im Grundriss ohne Props, von Feldmitte zu Feldmitte: wie viel Prozent des Bodens man von einem Feld im Schnitt sieht, und von welchem Türplatz man am wenigsten sieht.
+
+| Vorlage | Layout-Art | Konzept | Sicht im Schnitt | schlechteste Tür | Was den Raum trägt |
+| --- | --- | --- | --- | --- | --- |
+| `combat/pillars` | symmetrisch | `four-blocks` | 53 % | 57 % | vier freistehende Blöcke, kein Engpass |
+| `combat/niches` | Knoten | `breach` | 40 % | 27 % | ein einziger Durchlass von 2 m zwischen den Hälften |
+| `combat/t-crossing` | symmetrisch | `crossroads` | 69 % | 30 % | eine offene Mitte, von der man 92 % des Bodens sieht; ein Block am Fuß |
+| `combat/l-hall` | Feld (am wenigsten eindeutig) | `blind-corners` | 69 % | 24 % | zwei Knicke hintereinander, kein freistehender Block |
+| `boss/great-hall` | symmetrisch | `breaking-cover` | 100 % ohne Säulen | 100 % | sechs Säulen, die Gorm zerschlägt |
+
+Am nächsten verwandt sind `crossroads` und `blind-corners`: gleich viel Sicht im Schnitt, in beiden ein Feld mit Blick über 92 %. Getrennt sind sie, weil die T-Kreuzung um ihre Mitte geht und einen Umlauf hat, die Winkelhalle dagegen ein Weg um zwei Ecken ist.
+
+@@ZAHLEN@@
+
+### Vorgeschlagene Deckenhöhen
+
+Noch nicht eingebaut: Sichtbares braucht erst die Abnahme des Menschen. Grundlage sind die Ziel-Werte oben (Kampfräume 6 m, Nebenräume 3,5 bis 4,5 m).
+
+| Vorlage | heute | Vorschlag | Warum |
+| --- | --- | --- | --- |
+| alle vier Kampfräume | 6 m | 6 m | Ziel-Wert; keiner hat zwei Ebenen |
+| `boss/great-hall` | 6 m | 6 m | Säulen und Gewölbe sind dafür gebaut, Gorms Keule reicht fast heran |
+| Vorraum (fest eingebaut) | 6 m | 6 m | das Bosstor ist 6 m hoch |
+| `start/crypt-gate` | 6 m | 4,5 m | größter Nebenraum; der Teleporter ist 2,85 m hoch |
+| `treasure/alcoves`, `treasure/crypt` | 6 m | 4,5 m | je 140 m² Boden; der hohe Steinsarg (3,94 m, #1841) braucht mindestens 4 m |
+| `treasure/vault` | 6 m | 3,5 m | nur 60 m² Boden, soll eng wirken |
+| `secret/shrine` | 6 m | 4 m | klein, wie der andere Geheimraum |
+| `secret/nook` | 4 m | 4 m | schon heute so, der Erdraum ist dafür gebaut |
+| alle Gänge | 3,5 m | 3,5 m | so hoch wie die Türen |
+
+### Prüfliste, Stand vor #1011
 
 **Unsere Einschätzung aus den Textrastern, nicht im Spiel nachgeprüft.** Die Nummern sind die verletzten Fragen aus 1 bis 9.
 

@@ -18,7 +18,8 @@ namespace SilverAndAsh.Core.World;
 /// and secret rooms; no longer used for spawning), 'C' places for a chest (only in combat,
 /// treasure and secret rooms; treasure and secret rooms need at least one), 'P' the player start (only in the start room).
 /// Training dummies ('D') are not allowed in rooms. The ceiling height comes from the kind of room, unless the file
-/// names its own above the first row: <c>ceiling: 4.5</c> (metres, issue #1405).
+/// names its own above the first row: <c>ceiling: 4.5</c> (metres, issue #1405). There, too, stand what the room is built
+/// around (issue #1011): <c>layout: nodes</c>, <c>concept: breach</c> and <c>idea:</c> with the concept in one sentence.
 /// Full description: docs/level-format.md.
 /// </summary>
 public static class RoomTemplateParser
@@ -105,7 +106,7 @@ public static class RoomTemplateParser
 
         return new RoomTemplate(
             name, kind, scan.Cells, scan.Ceiling, doorSlots, scan.GhoulSlots, scan.BatSlots, scan.ChestSlots, scan.PlayerStart,
-            scan.BossSlots, scan.PropSlots);
+            scan.BossSlots, scan.PropSlots).WithConcept(settings.Layout, settings.Concept, settings.Idea);
     }
 
     // The settings above the first row, one per line; blank lines around them are not rows.
@@ -122,7 +123,7 @@ public static class RoomTemplateParser
             if (!SettingReaders.TryGetValue(key, out var readSetting))
             {
                 throw new LevelFormatException(
-                    name, number, $"Unknown setting '{key}'. Allowed: {string.Join(", ", SettingReaders.Keys.Select(known => $"'{known}'"))}.");
+                    name, number, $"Unknown setting '{key}'. Allowed: {string.Join(", ", SettingReaders.Keys.Order(StringComparer.Ordinal).Select(known => $"'{known}'"))}.");
             }
 
             if (!named.Add(key))
@@ -139,6 +140,7 @@ public static class RoomTemplateParser
             settings.Lines = NextWrittenLine(lines, settings.Lines) ?? lines.Count;
         }
 
+        CheckConceptIsWhole(settings, named, name);
         return settings;
     }
 
@@ -161,7 +163,66 @@ public static class RoomTemplateParser
         new Dictionary<string, Action<RoomSettings, string, RoomKind, Func<string, LevelFormatException>>>(StringComparer.Ordinal)
         {
             ["ceiling"] = ReadCeiling,
+            ["layout"] = ReadLayout,
+            ["concept"] = ReadConcept,
+            ["idea"] = ReadIdea,
         }.ToImmutableDictionary(StringComparer.Ordinal);
+
+    private const string NoConcept = "none";
+
+    // Rooms with a fight have a layout and a concept; the others may only say that they have none (issue #1011).
+    private static bool MayHaveConcept(RoomKind kind) => kind is RoomKind.Combat or RoomKind.Boss;
+
+    private static void ReadLayout(RoomSettings settings, string value, RoomKind kind, Func<string, LevelFormatException> error)
+    {
+        var layouts = Enum.GetValues<RoomLayout>().ToDictionary(layout => layout.ToString().ToLowerInvariant(), StringComparer.Ordinal);
+        if (!layouts.TryGetValue(value, out var layout))
+        {
+            throw error($"'{value}' is no layout. Allowed: {string.Join(", ", layouts.Keys.Select(known => $"'{known}'"))}.");
+        }
+
+        if (layout != RoomLayout.None && !MayHaveConcept(kind))
+        {
+            throw error($"A {kind.ToString().ToLowerInvariant()} room has no fight: its layout is '{NoConcept}'.");
+        }
+
+        settings.Layout = layout;
+    }
+
+    // A short name, so two rooms with the same concept are written the same way.
+    private static void ReadConcept(RoomSettings settings, string value, RoomKind kind, Func<string, LevelFormatException> error)
+    {
+        if (value.Length == 0 || !value.All(sign => char.IsAsciiLetterLower(sign) || sign == '-'))
+        {
+            throw error($"'{value}' is no name of a concept; write small letters and '-', e.g. 'concept: four-blocks', or '{NoConcept}'.");
+        }
+
+        if (value != NoConcept && !MayHaveConcept(kind))
+        {
+            throw error($"A {kind.ToString().ToLowerInvariant()} room has no fight: its concept is '{NoConcept}'.");
+        }
+
+        settings.Concept = value == NoConcept ? null : value;
+    }
+
+    private static void ReadIdea(RoomSettings settings, string value, RoomKind kind, Func<string, LevelFormatException> error) =>
+        settings.Idea = value.Length > 0 ? value : throw error("The idea is empty; say in one sentence what makes the room special.");
+
+    // Layout, concept and idea only make sense together: all three or none of them.
+    private static void CheckConceptIsWhole(RoomSettings settings, HashSet<string> named, string name)
+    {
+        if (named.Contains("layout") != named.Contains("concept"))
+        {
+            throw new LevelFormatException(name, 0, "'layout' and 'concept' belong together: name both or neither.");
+        }
+
+        var hasConcept = settings.Concept is not null;
+        if (hasConcept != (settings.Layout != RoomLayout.None) || hasConcept != (settings.Idea is not null))
+        {
+            throw new LevelFormatException(
+                name, 0, $"A room has a layout, a concept and an idea, or 'layout: {NoConcept}' and 'concept: {NoConcept}' without an idea.");
+        }
+    }
 
     // The ceiling height in metres, written with a point.
     private static void ReadCeiling(RoomSettings settings, string value, RoomKind kind, Func<string, LevelFormatException> error)
@@ -474,6 +535,12 @@ public static class RoomTemplateParser
     private sealed class RoomSettings
     {
         public float Ceiling { get; set; }
+
+        public RoomLayout Layout { get; set; }
+
+        public string? Concept { get; set; }
+
+        public string? Idea { get; set; }
 
         public int Lines { get; set; }
     }

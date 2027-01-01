@@ -177,6 +177,19 @@ ceiling: 4.5
 - Falsche Angaben nennen Datei und Zeile, z. B. `combat/hall.txt, line 1: A ceiling of 9 m is not allowed in a combat room: between 3.5 m and 8 m.` Abgelehnt werden auch ein unlesbarer Wert, eine zweite `ceiling`-Zeile, eine unbekannte Einstellung und eine Einstellung unterhalb der ersten Rasterzeile.
 - Zum Ansehen gibt es Testräume unter `tests/rooms/` (nicht Teil des Spiels), etwa `--room tests/rooms/combat/height-80.txt`, und die Fotos `height-35`, `height-45`, `height-60`, `height-80` und `height-stairs-80` ([foto-skript.md](foto-skript.md)).
 
+**Layout-Art und Konzept (Issue #1011):** Ebenfalls über der ersten Rasterzeile, in beliebiger Reihenfolge, steht, worum sich der Raum dreht:
+
+```
+layout: nodes
+concept: breach
+idea: Two halves meet in a single gap 2 m wide: hold it, or break through it.
+```
+
+- `layout` ist `symmetric`, `concentric`, `nodes`, `field` oder `none` (die vier Arten erklärt [levelbaukasten.md](design/levelbaukasten.md#die-vier-layout-arten)).
+- `concept` ist ein kurzer Name aus Kleinbuchstaben und `-`, `idea` sagt dasselbe in einem Satz. Verglichen wird nur der Name: Zwei Kampfräume mit demselben `concept` stehen nie nacheinander.
+- Kampf- und Bossräume nennen alle drei. Start-, Schatz- und Geheimräume und Gänge haben `layout: none` und `concept: none`, ohne `idea`; etwas anderes lehnt der Parser dort ab.
+- Der Parser nimmt auch eine Vorlage ohne diese Zeilen an (Testräume); für sie gilt die Regel nicht. Dass jede Vorlage des Spiels sie hat, prüft `RoomConceptTests`.
+
 Den **Vorraum** (`RoomKind.Antechamber`, Issue #565) gibt es nicht als Ordner: Seine Form ist fest eingebaut ([`Antechamber.cs`](../src/SilverAndAsh.Core/World/Antechamber.cs)), ein Ordner `antechamber` wird abgelehnt.
 
 Zusätzlich zu den Zeichen oben gibt es:
@@ -276,6 +289,7 @@ Der [`LevelGenerator`](../src/SilverAndAsh.Core/World/LevelGenerator.cs) setzt a
 Regeln, die immer gelten (und über viele Seeds getestet werden):
 
 - Räume **überlappen nicht**. Sie dürfen sich eine Wand teilen, aber Boden berührt nie Boden eines anderen Raums – auch nicht über Eck.
+- Zwei **Kampfräume**, die direkt oder über einen Gang verbunden sind, haben nie dasselbe **Konzept** (Issue #1011). Gewürfelt wird wie ohne die Regel; nur ein Wurf, der sie verletzt, wird unter den übrigen passenden Räumen wiederholt. Eine Schleife, die zwei gleiche Konzepte verbinden würde, entsteht nicht.
 - Räume sind **nur über Türen** verbunden; jede Tür verbindet **genau zwei Räume**.
 - **Alles ist erreichbar.**
 - Ein **Gang** führt immer von einem Raum zu einem anderen, nie ins Leere und nie direkt in einen weiteren Gang.

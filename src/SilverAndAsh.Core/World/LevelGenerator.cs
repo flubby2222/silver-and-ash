@@ -13,6 +13,9 @@ namespace SilverAndAsh.Core.World;
 /// <see cref="LayoutBalance.TreasureDoorLockedChance"/> (issue #1009) - so nothing important ever lies behind a lock.
 /// Before them the secret rooms (<see cref="LayoutBalance.SecretRooms"/>): each sits directly at a combat room, behind
 /// a <see cref="DoorKind.Cracked"/> wall.
+/// <para>Two combat rooms joined directly or through a corridor never have the same <see cref="RoomTemplate.Concept"/>
+/// (issue #1011). A room is drawn as if there were no such rule, and only a draw that breaks it is drawn again among the
+/// rooms that keep it; so a level in which no concept follows itself is the same with and without the rule.</para>
 /// <para>Same seed and same templates = same level. If a try gets stuck (no room fits anywhere), the generator
 /// starts again with the next random numbers of the same seed.</para>
 /// </summary>
@@ -322,8 +325,9 @@ public static class LevelGenerator
         }
 
         // What can be joined with its entrance on the door cell (x, z): how to place it at a free slot there, or null if
-        // nothing fits. 'corridor' is about to be placed in front of it (null if it joins directly).
-        private delegate Action<OpenSlot>? JoinAt(int x, int z, RoomSide side, Placement? corridor);
+        // nothing fits. 'from' is the room the way comes from; 'corridor' is about to be placed between the two (null if
+        // it joins directly).
+        private delegate Action<OpenSlot>? JoinAt(int from, int x, int z, RoomSide side, Placement? corridor);
 
         // Issue #580: the one walk over the slots that the boss room and the treasure rooms share. For each slot in order
         // it tries the direct way and the way through a corridor - the corridor first if 'corridorFirst' says so (one
@@ -359,7 +363,7 @@ public static class LevelGenerator
         {
             if (!useCorridor)
             {
-                if (joinAt(slot.X, slot.Z, slot.Side, corridor: null) is not { } place)
+                if (joinAt(slot.Room, slot.X, slot.Z, slot.Side, corridor: null) is not { } place)
                 {
                     return false;
                 }
@@ -379,7 +383,7 @@ public static class LevelGenerator
             {
                 foreach (var exit in corridor.Slots.Where(exit => (exit.X, exit.Z) != (slot.X, slot.Z)))
                 {
-                    if (joinAt(exit.X, exit.Z, exit.Side, corridor) is { } place)
+                    if (joinAt(slot.Room, exit.X, exit.Z, exit.Side, corridor) is { } place)
                     {
                         var corridorIndex = Place(corridor, slot);
                         place(new OpenSlot(corridorIndex, exit.X, exit.Z, exit.Side));
@@ -392,15 +396,36 @@ public static class LevelGenerator
         }
 
         // An antechamber with its entrance on (x, z) and a boss room behind it (see AntechamberAndBosses).
-        private Action<OpenSlot>? AntechamberAndBossAt(int x, int z, RoomSide side, Placement? corridor) =>
+        private Action<OpenSlot>? AntechamberAndBossAt(int from, int x, int z, RoomSide side, Placement? corridor) =>
             AntechamberAndBosses(x, z, side, corridor) is { } fit ? entrance => PlaceAntechamberAndBoss(fit, entrance) : null;
 
-        // A room of 'kind' (one of those that fit, chosen at random once it is placed).
-        private JoinAt RoomOf(RoomKind kind) => (x, z, side, _) =>
+        // A room of 'kind' (one of those that fit and do not repeat the concept of the room before, chosen at random once
+        // it is placed).
+        private JoinAt RoomOf(RoomKind kind) => (from, x, z, side, _) =>
         {
             var rooms = Fitting(kind, x, z, side);
-            return rooms.Count == 0 ? null : at => { Place(rooms[random.Next(rooms.Count)], at); };
+            bool IsNew(Placement room) => !RepeatsConcept(room, from);
+            return rooms.Any(IsNew) ? at => { Place(Draw(rooms, IsNew), at); } : null;
         };
+
+        // Issue #1011: true if both rooms have the same concept, so they may not follow each other. Only rooms with a fight
+        // have one (RoomTemplateParser), and the boss room never touches a combat room: the antechamber lies between them.
+        private bool RepeatsConcept(Placement room, int other) =>
+            room.Variant.Template.Concept is { } concept && concept == _rooms[other].Variant.Template.Concept;
+
+        // One of 'choices' at random, and if that one is not allowed one of those that are (there must be one). The second
+        // number is drawn only then: see the class comment.
+        private T Draw<T>(List<T> choices, Func<T, bool> isAllowed)
+        {
+            var choice = choices[random.Next(choices.Count)];
+            if (isAllowed(choice))
+            {
+                return choice;
+            }
+
+            var allowed = choices.Where(isAllowed).ToList();
+            return allowed[random.Next(allowed.Count)];
+        }
 
         // The first antechamber (in the fixed order of its variants - no random number) that fits with its entrance on
         // the door cell (x, z) and leaves room for a boss room at its other door slot, with every boss room that fits
@@ -576,12 +601,17 @@ public static class LevelGenerator
                     .Where(room => LoopSlots(room, (slot.X, slot.Z)).Any(other => other.Room != slot.Room))
                     .Select(room => (Room: room, Slot: slot)))
                 .ToList();
-            if (closingLoops.Count == 0)
+
+            // New to the room it is entered from and to one it closes the loop with; to any further one the wall stays (Place).
+            bool IsNew((Placement Room, OpenSlot Slot) way) => !RepeatsConcept(way.Room, way.Slot.Room)
+                && LoopSlots(way.Room, (way.Slot.X, way.Slot.Z))
+                    .Any(other => other.Room != way.Slot.Room && !RepeatsConcept(way.Room, other.Room));
+            if (!closingLoops.Any(IsNew))
             {
                 return false;
             }
 
-            var (placement, entrance) = closingLoops[random.Next(closingLoops.Count)];
+            var (placement, entrance) = Draw(closingLoops, IsNew);
             Place(placement, entrance);
             return true;
         }
@@ -617,12 +647,14 @@ public static class LevelGenerator
                 }
             }
 
-            if (options.Count == 0)
+            bool IsNew((Placement Room, OpenSlot Entrance, Placement Corridor, OpenSlot Start) way) =>
+                !RepeatsConcept(way.Room, way.Entrance.Room) && !RepeatsConcept(way.Room, way.Start.Room);
+            if (!options.Any(IsNew))
             {
                 return false;
             }
 
-            var (chosenRoom, chosenEntrance, chosenCorridor, chosenStart) = options[random.Next(options.Count)];
+            var (chosenRoom, chosenEntrance, chosenCorridor, chosenStart) = Draw(options, IsNew);
             var roomIndex = Place(chosenRoom, chosenEntrance);
             var corridorIndex = Place(chosenCorridor, chosenStart);
             var roomEnd = _open.First(open => open.Room == roomIndex
@@ -679,7 +711,8 @@ public static class LevelGenerator
                     {
                         var other = _open.FirstOrDefault(open =>
                             open.X == exit.X && open.Z == exit.Z && open.Side == Opposite(exit.Side)
-                            && open.Room != slot.Room && !AreLinked(open.Room, slot.Room));
+                            && open.Room != slot.Room && !AreLinked(open.Room, slot.Room)
+                            && !RepeatsConcept(_rooms[open.Room], slot.Room));
                         if (other is not null)
                         {
                             var corridorIndex = Place(corridor, slot);
@@ -774,7 +807,7 @@ public static class LevelGenerator
                 }
 
                 var loop = loopSlots.FirstOrDefault(open => (open.X, open.Z) == (door.X, door.Z));
-                if (loop is not null && _loops < layout.MaxLoops && !AreLinked(loop.Room, index))
+                if (loop is not null && _loops < layout.MaxLoops && !AreLinked(loop.Room, index) && !RepeatsConcept(placement, loop.Room))
                 {
                     AddDoor(loop, index);
                     _loops++;
