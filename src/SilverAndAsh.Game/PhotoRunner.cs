@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Raylib_cs;
 using SilverAndAsh.Core;
 using SilverAndAsh.Core.Diagnostics;
@@ -378,28 +380,73 @@ internal sealed class PhotoRunner
                 File.Delete(old);
             }
 
+            // Times of an earlier take do not belong to these pictures either.
+            File.Delete(Path.Combine(clipFolder, ClipFrameTimes.FileName));
+            var times = photos.ClipTimes ? new ClipFrameTimes() : null;
+
             // The views take the world as it is, without time passing: the first picture comes before any tick, and
             // fresh views would still show the boxes instead of the weapons in hand.
             updateViews(0f);
             Raylib.SetMousePosition(0, 0);
             var frames = 0;
+            var pictureEnd = 0L;
             var taken = setup.Film(
                 clip.FrameEvery,
-                frame: _ =>
+                frame: tick =>
                 {
-                    worldPainter.Draw(alpha: 1f, SimulationClock.SecondsPerTick, look);
-                    Raylib.BeginDrawing();
-                    screenPainter.DrawScreen(Screen(menuOpen: false, MenuPage.Main), SimulationClock.SecondsPerTick, frozen: false, debugInfo: false);
-                    Rlgl.DrawRenderBatchActive();
-                    var screen = Raylib.LoadImageFromScreen();
-                    Raylib.ExportImage(screen, Path.Combine(clipFolder, $"frame-{frames++:0000}.png"));
-                    Raylib.UnloadImage(screen);
-                    Raylib.EndDrawing();
+                    // Between two pictures run the ticks, their events and the views.
+                    var update = frames == 0 ? 0 : Stopwatch.GetElapsedTime(pictureEnd).TotalMilliseconds;
+                    var draw = FilmPicture(Path.Combine(clipFolder, $"frame-{frames++:0000}.png"), timed: times is not null);
+                    times?.Add(tick, draw, update);
+                    pictureEnd = Stopwatch.GetTimestamp();
                 },
                 afterTick: AfterTick);
             var fps = clip.FramesPerSecond.ToString("0", CultureInfo.InvariantCulture);
             log?.Info($"Clip '{clip.Name}': {taken.Count} pictures over {taken[^1]} ticks, {fps} per second: {clipFolder}");
             Console.WriteLine($"{clip.Name}: {clipFolder} ({taken.Count} pictures, {fps} fps)");
+            if (times is not null)
+            {
+                SaveTimes(clip, clipFolder, times);
+            }
+        }
+    }
+
+    // One picture of a clip: the whole window drawn, saved and shown. Returns the milliseconds the drawing took; reading
+    // the picture back and saving it are not counted. Timed, it waits for the graphics card first, so that the work of this
+    // picture is counted here and not hidden in the reading back.
+    private double FilmPicture(string path, bool timed)
+    {
+        var start = Stopwatch.GetTimestamp();
+        worldPainter.Draw(alpha: 1f, SimulationClock.SecondsPerTick, look);
+        Raylib.BeginDrawing();
+        screenPainter.DrawScreen(Screen(menuOpen: false, MenuPage.Main), SimulationClock.SecondsPerTick, frozen: false, debugInfo: false);
+        Rlgl.DrawRenderBatchActive();
+        if (timed)
+        {
+            WaitForGraphicsCard();
+        }
+
+        var drawn = Stopwatch.GetElapsedTime(start);
+        var screen = Raylib.LoadImageFromScreen();
+        Raylib.ExportImage(screen, path);
+        Raylib.UnloadImage(screen);
+        start = Stopwatch.GetTimestamp();
+        Raylib.EndDrawing();
+        return (drawn + Stopwatch.GetElapsedTime(start)).TotalMilliseconds;
+    }
+
+    // OpenGL 1.1, exported by opengl32.dll itself: returns once everything drawn so far is done. Raylib has no call for it.
+    [DllImport("opengl32.dll", EntryPoint = "glFinish")]
+    private static extern void WaitForGraphicsCard();
+
+    private void SaveTimes(MotionScene clip, string clipFolder, ClipFrameTimes times)
+    {
+        var path = Path.Combine(clipFolder, ClipFrameTimes.FileName);
+        File.WriteAllText(path, times.Csv());
+        foreach (var line in times.Summary().Append($"times: {path}").Concat(ClipFrameTimes.Notes))
+        {
+            log?.Info($"Clip '{clip.Name}' {line}");
+            Console.WriteLine($"{clip.Name}: {line}");
         }
     }
 
