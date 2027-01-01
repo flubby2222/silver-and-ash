@@ -413,6 +413,39 @@ public class SurroundingTests
         Assert.True(aside > 0.3f);
     }
 
+    [Theory]
+    [InlineData(20f)]
+    [InlineData(-40f)]
+    public void When_it_arrives_it_has_gone_round_nearly_as_far_as_it_was_pushed(float degrees)
+    {
+        // The push gets smaller as it goes round, as in the game; the last metres, which are straight, cost a little of it.
+        var player = NewPlayer();
+        var surrounding = new Surrounding(Values, Reach, StraightTicks);
+        var position = player.Position + new Vector3(8f, 0f, 0f);
+        float Round() => MathF.Atan2(position.Z - player.Position.Z, position.X - player.Position.X) / Rad;
+        for (var tick = 0; tick < 6 * Second && FlatDistance(position, player.Position) > Reach; tick++)
+        {
+            var place = surrounding.Next(position, player, (degrees - Round()) * Rad, _ => true);
+            position += Vector3.Normalize(place - position) * (5f * SimulationClock.SecondsPerTick);
+        }
+
+        Assert.InRange(Round() / degrees, 0.75f, 1.05f);
+    }
+
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(-1f)]
+    public void Near_by_it_stays_on_the_side_it_goes_to_even_if_the_push_has_just_turned(float side)
+    {
+        var player = NewPlayer();
+        var surrounding = new Surrounding(Values, Reach, StraightTicks);
+
+        Assert.True(side * Aside(surrounding, player, 6f, side * 1.5f, Second / 2) > 0.3f);
+        Aside(surrounding, player, 3f, side * -1.5f, 1);
+
+        Assert.Equal(side, surrounding.Side);
+    }
+
     // For so many ticks it asks for its next step from the same place, `distance` metres away: how far beside the straight way it ends.
     private static float Aside(Surrounding surrounding, Player player, float distance, float push, int ticks)
     {
