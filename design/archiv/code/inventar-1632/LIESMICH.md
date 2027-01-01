@@ -3,18 +3,18 @@
 **Woher:** `src/SilverAndAsh.Core/Presentation/RetiredEquipmentPage.cs` und sechs Tests aus `MenuLayoutTests` und
 `InventoryItemsTests` (Auszüge, Wortlaut unverändert).
 
-**Stand:** Noch nicht verschoben. Der Mensch hat am 25.12. zugestimmt („Bitte nichts löschen. nur archivieren“), der Hook
-gegen das Entfernen von Tests hält die sechs aber in den aktiven Dateien zurück. Sie laufen dort weiter, und
-`RetiredEquipmentPage.cs` bleibt in `src/`, weil sie sie brauchen. Hier liegen bisher nur die Abschriften; nichts davon
-wird kompiliert.
+**Stand:** Verschoben mit #1651 nach Zustimmung des Menschen vom 25.12. („ja weg.“, „Bitte nichts löschen. nur
+archivieren“). `RetiredEquipmentPage.cs` liegt hier ganz und unverändert (Stand `e1ae2c9f3`); nichts davon wird kompiliert.
+`MenuLayoutTests-Auszug.cs` gilt weiter wörtlich. `InventoryItemsTests-Auszug-2027.cs` ist der letzte Wortlaut der drei
+Tests; `InventoryItemsTests-Auszug.cs` ist die ältere Fassung mit anderer Signatur.
 
 **Warum sie weg sollen:** Seit dem Inventar „Schrein“ (#1632) zeichnet das Spiel weder die Waffenkästen noch die Textliste
 der Gegenstände; die sechs Tests haben an der neuen Seite kein Gegenstück.
 
 **Abgeschrieben aus Commit:** `2358da19` (Zweig `feat/inventar-schrein-1632`).
 
-**Beim Verschieben zu beachten:** Ein aktiver Test (`No_text_of_a_weapon_box_touches_the_tile_or_leaves_the_box`) nutzt
-`MenuLayout.TileGap` aus der alten Seite; die Konstante (2) muss dann nach `ShrineLayout.cs`.
+**Beim Wiederverwenden zu beachten:** `MenuLayout.TileGap` steht seither in `ShrineLayout.cs`, weil ein aktiver Test es
+nutzt; beim Zurückholen der alten Seite dort eines der beiden streichen.
 
 ## InventoryCards.cs und GearCards.PerShot
 
