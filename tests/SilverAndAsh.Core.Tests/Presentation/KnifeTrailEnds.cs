@@ -58,7 +58,8 @@ internal static class KnifeTrailEnds
         // Where each knife sat in the last picture.
         private readonly Dictionary<int, Vector3> _seats = [];
 
-        // The knife in flight after the last tick: how it was drawn, and for how many ticks it has flown.
+        // The knife in flight after the last tick: its number, how it was drawn, and for how many ticks it has flown.
+        private int? _id;
         private TrailHead? _head;
         private TrailHead? _plainHead;
         private int _flown;
@@ -97,7 +98,7 @@ internal static class KnifeTrailEnds
                 }
 
                 // Another knife on its way, or this one just off a wall: no telling which trail is which, or no way to go straight on.
-                var clear = !_turned && _knives.Trails.Count == 1;
+                var clear = !_turned && _id == hit.Hit.KnifeId && _knives.Trails.Count == 1;
                 if (hit.Killed == deadly && _flown >= FewestTicks && clear)
                 {
                     return Ended(hit.Hit);
@@ -108,7 +109,7 @@ internal static class KnifeTrailEnds
                     return null;
                 }
 
-                (_hit, _flown) = (null, 0);
+                _hit = null;
             }
 
             return null;
@@ -140,13 +141,11 @@ internal static class KnifeTrailEnds
 
             if (_world.FlyingKnives.Count > 0 && _hit is null)
             {
-                _head = _knives.Trails.Head(_world.FlyingKnives[0].Id, 1f);
-                _plainHead = _plain.Trails.Head(_world.FlyingKnives[0].Id, 1f);
-                _flown++;
-            }
-            else if (_hit is null)
-            {
-                _flown = 0;
+                var id = _world.FlyingKnives[0].Id;
+                _flown = _id == id ? _flown + 1 : 1;
+                _id = id;
+                _head = _knives.Trails.Head(id, 1f);
+                _plainHead = _plain.Trails.Head(id, 1f);
             }
         }
 
