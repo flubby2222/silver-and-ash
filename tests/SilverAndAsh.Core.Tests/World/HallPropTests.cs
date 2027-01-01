@@ -237,6 +237,29 @@ public class HallPropTests
         Assert.Equal(3, piles);
     }
 
+    // Issue #1867: the two films of the jug show it break, by the weapon their name says, and the player walk over its silver.
+    [Theory]
+    [InlineData("hall-jug-blow", false)]
+    [InlineData("hall-jug-shot", true)]
+    public void The_film_of_the_jug_breaks_it_and_walks_over_its_silver(string name, bool shot)
+    {
+        var scene = MotionScenes.Find(name)!;
+        var setup = scene.Build(new PhotoStudio(Templates, Balance.Default));
+        var world = setup.World;
+        var weapon = shot ? (WeaponKind?)world.Player.Ranged.Kind : world.Player.Melee;
+        var broken = new List<(string, WeaponKind?)>();
+        var piles = 0;
+
+        setup.Film(scene.FrameEvery, _ => { }, afterTick: () =>
+        {
+            broken.AddRange(world.Events.OfType<PropBroken>().Select(each => (each.Prop.Kind.Name, each.Weapon)));
+            piles += world.Events.OfType<SilverTaken>().Count();
+        });
+
+        Assert.Equal([("jug", weapon)], broken);
+        Assert.Equal(1, piles);
+    }
+
     [Fact]
     public void A_fitting_to_break_is_read_with_its_place_and_turn()
     {

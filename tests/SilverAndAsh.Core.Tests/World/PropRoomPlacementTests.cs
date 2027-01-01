@@ -45,7 +45,12 @@ public class PropRoomPlacementTests
     [Fact]
     public void Every_accepted_prop_stands_in_some_room()
     {
-        var used = Templates.SelectMany(template => template.PropSlots).Select(slot => slot.Symbol).ToHashSet();
+        // Issue #1867, "Stand" of 2027-01-01: a piece the fittings of a room set down to break stands in a room too, as the
+        // jug does in Gorm's hall. Read from the fittings files beside the templates.
+        var fitted = Templates
+            .SelectMany(template => template.Fittings?.Groups.SelectMany(group => group.Pieces).OfType<FittedProp>() ?? [])
+            .Select(piece => PropLibrary.Sets.Single(set => set.Parts is [var part] && part.Kind == piece.Kind).Symbol);
+        var used = Templates.SelectMany(template => template.PropSlots).Select(slot => slot.Symbol).Concat(fitted).ToHashSet();
 
         // Issue #1475, "Stand" of 2026-12-27: only the six new pieces from #1473 wait for a room of their own. The list holds
         // in both directions - each of them stands in the test room, and as soon as one stands in a room template this is red
