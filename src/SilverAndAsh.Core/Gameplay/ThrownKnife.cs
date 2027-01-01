@@ -352,7 +352,7 @@ internal sealed class ThrownKnives
                 return (inTarget, null);
             }
 
-            if (deflector is null && StrikePassed(knife, level, free, endsThere: stone is not null || stretch >= knife.RangeLeft, targets, strike) is { } grazed)
+            if (deflector is null && StrikePassed(knife, level, free, endsThere: stone is not null, targets, strike) is { } grazed)
             {
                 return (grazed, null);
             }
@@ -433,7 +433,7 @@ internal sealed class ThrownKnives
             return null;
         }
 
-        // Looks a little further than it flies: whom it comes nearer to still is the next tick's business.
+        // Looks a little further than it flies, as far as its range goes: whom it comes nearer to still is the next tick's business.
         var origin = knife.Position;
         var look = endsThere ? free : MathF.Min(knife.RangeLeft, free + PassingLook);
         var passed = Passed(knife, level, targets, origin, knife.Direction, free, look, Standing);

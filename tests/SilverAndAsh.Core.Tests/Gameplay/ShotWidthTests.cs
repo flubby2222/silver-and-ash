@@ -28,6 +28,10 @@ public class ShotWidthTests
     public static TheoryData<WeaponKind> Guns =>
         [WeaponKind.Pistol, WeaponKind.Rifle, WeaponKind.Blunderbuss, WeaponKind.StakeCrossbow, WeaponKind.ThrowingKnives];
 
+    /// <summary>All but the pistol: a starting weapon carries no effect (<see cref="WeaponEffects.CanCarry"/>).</summary>
+    public static TheoryData<WeaponKind> GunsWithEffects =>
+        [WeaponKind.Rifle, WeaponKind.Blunderbuss, WeaponKind.StakeCrossbow, WeaponKind.ThrowingKnives];
+
     private static Level Hall(params (int X, int Z, char What)[] things) =>
         LevelParser.Parse(string.Join('\n', Enumerable.Range(0, Cells).Select(z => string.Concat(Enumerable.Range(0, Cells).Select(
             x => things.Where(thing => (thing.X, thing.Z) == (x, z)).Select(thing => thing.What).FirstOrDefault(z == 0 && x == 0 ? 'P' : '.'))))));
@@ -173,6 +177,50 @@ public class ShotWidthTests
 
         // A weapon that goes on through enemies breaks it as well.
         Assert.Equal(Balance.Default.Ranged(gun).Pierce > 0 ? 1 : 0, wide.OfType<PropBroken>().Count());
+    }
+
+    [Fact]
+    public void Someone_who_ignores_a_shot_that_passes_him_does_not_stop_it()
+    {
+        // In the showroom a hit does nothing: the bullet of a pistol, good for one target, goes on into the wall.
+        var world = new GameWorld(Hall((DummyCell.X, DummyCell.Z, 'D')), 1, Width(WeaponKind.Pistol, 0.1f))
+        {
+            Showroom = new ShowroomExhibits(null, [], [], [], []),
+        };
+        world.Player.PlaceAt(new Vector3(DummyX + BodySizes.Dummy.Radius + 0.05f, 0f, 3f));
+        Assert.NotNull(WideShot.Past(world.Player.EyePosition, world.Player.View.Forward, 30f, world.Dummies[0].Body, 0.1f));
+
+        var events = Shoot(world, WeaponKind.Pistol);
+
+        Assert.Empty(events.OfType<TargetHitBy>());
+        Assert.InRange(Assert.Single(events.OfType<BulletImpact>()).Point.Z, 21.9f, 22.1f);
+    }
+
+    [Theory]
+    [MemberData(nameof(Guns))]
+    public void A_shot_just_beside_an_enemy_sets_off_the_effect_of_its_weapon(WeaponKind gun)
+    {
+        var balance = Width(gun, 0.1f);
+        var world = new GameWorld(Hall((DummyCell.X, DummyCell.Z, 'G')), 1, balance with
+        {
+            Ghoul = balance.Ghoul with { Speed = 0f, MaxHealth = 100_000 },
+            StatusEffects = balance.StatusEffects with
+            {
+                WeaponHitChance = new WeaponHitChanceBalance { Common = 1f, Rare = 1f, Epic = 1f, Vampiric = 1f },
+            },
+        });
+        world.WeaponEffects.Give(gun, StatusKind.Marked);
+        var ghoul = world.Ghouls[0];
+        world.Player.PlaceAt(new Vector3(DummyX, 0f, 7f));
+        Run(world, PlayerInput.None, 5);
+        var trunk = ((ITarget)ghoul).ShotBodies[0];
+        PhotoStudio.Face(world.Player, trunk.Position + new Vector3(trunk.Radius + 0.06f, 0.4f, 0f));
+        Assert.Null(ThrownKnives.DistanceTo(ghoul, world.Player.EyePosition, world.Player.View.Forward));
+
+        var events = Shoot(world, gun);
+
+        Assert.Single(events.OfType<GhoulHit>());
+        Assert.Equal(ghoul.Id, Assert.Single(events.OfType<StatusApplied>()).TargetId);
     }
 
     [Theory]
@@ -432,6 +480,30 @@ public class ShotWidthTests
 
     // ---- The ball of an enemy's shot and what stands between -----------------------------------------------------------
 
+    // The balls of today: the player stands behind the stone (x = 10 to 12 m, z = 8 to 10 m), close to its corner, and the ball
+    // flies into the stone just round that corner.
+    [Theory]
+    [InlineData(ProjectileKind.BloodBolt, true, 0)]
+    [InlineData(ProjectileKind.BloodBolt, false, 1)]
+    [InlineData(ProjectileKind.CrossbowBolt, true, 0)]
+    [InlineData(ProjectileKind.CrossbowBolt, false, 1)]
+    public void A_ball_does_not_reach_a_player_round_a_corner(ProjectileKind kind, bool stone, int hits)
+    {
+        var world = new GameWorld(stone ? Hall((5, 4, '#')) : Hall(), 1, Tough);
+        var (spit, bolt) = (Balance.Default.BloodBolt, Balance.Default.CrossbowSkeleton);
+        var (radius, speed) = kind == ProjectileKind.BloodBolt ? (spit.Radius, spit.Speed) : (bolt.BoltRadius, bolt.BoltSpeed);
+
+        // Together the two reach 2 cm less far than both radii, so only a ball already at the corner touches him.
+        var feet = new Vector3(11.86f, 0f, 8f - BodySizes.Player.Radius - 0.01f);
+        world.Player.PlaceAt(feet);
+        world.Fire(new Vector3(15.02f, 1.2f, feet.Z + BodySizes.Player.Radius + radius - 0.02f), -Vector3.UnitX, speed, 5, radius, lifeSeconds: 5f);
+
+        var events = Run(world, PlayerInput.None, SimulationClock.TicksPerSecond);
+
+        Assert.Equal(hits, events.OfType<ProjectileHitPlayer>().Count());
+        Assert.Equal(1 - hits, events.OfType<ProjectileImpact>().Count());
+    }
+
     // A ball much wider than today's, so that it would reach through the 0.3 m of a grille door.
     [Theory]
     [InlineData(true, 0)]
@@ -493,9 +565,13 @@ public class ShotWidthTests
 
         public bool Deflects => deflects;
 
-        public CylinderBody Body => body;
+        /// <summary>How far it has walked from where it was put.</summary>
+        public Vector3 Walked { get; set; }
 
-        public IReadOnlyList<CylinderBody> ShotBodies { get; } = second is { } other ? [body, other] : [body];
+        public CylinderBody Body => body with { Position = body.Position + Walked };
+
+        public IReadOnlyList<CylinderBody> ShotBodies =>
+            second is { } other ? [Body, other with { Position = other.Position + Walked }] : [Body];
 
         public HitZone ZoneAt(Vector3 point) => HitZone.Head;
 
@@ -597,6 +673,117 @@ public class ShotWidthTests
 
         Assert.Empty(struck);
         Assert.Empty(knives.Stuck);
+    }
+
+    [Fact]
+    public void Someone_on_the_line_behind_the_wall_does_not_keep_a_knife_from_whom_it_passes()
+    {
+        // The wall at z = 22 m: one stands beside the line before it, one on the line behind it.
+        var beside = new Post(0, new CylinderBody(new Vector3(Hand.X + 0.35f, 0f, 21.5f), 0.3f, 1.8f));
+        var behind = new Post(1, new CylinderBody(new Vector3(Hand.X, 0f, 23f), 0.3f, 1.8f));
+
+        Assert.Equal([(beside, HitZone.Body)], OneTickFrom(Hand with { Z = 21.2f }, 40f, true, beside, behind).Struck);
+
+        // On the line before the wall he keeps it.
+        var before = new Post(2, new CylinderBody(new Vector3(Hand.X, 0f, 21.95f), 0.1f, 1.8f));
+        Assert.Empty(OneTickFrom(Hand with { Z = 21.2f }, 40f, true, beside, before).Struck);
+    }
+
+    [Fact]
+    public void A_knife_that_meets_stone_beside_someone_strikes_him_and_not_the_stone()
+    {
+        // The stone (x = 10 to 12 m, z = 8 to 10 m) stops it 10 cm before the place where it would be nearest to him.
+        var level = Hall((5, 4, '#'));
+        var hand = new Vector3(11.95f, 1.2f, 7.8f);
+        var post = new Post(0, new CylinderBody(new Vector3(12.33f, 0f, 8.1f), 0.3f, 1.8f));
+        var knives = new ThrownKnives();
+        knives.Throw(
+            new Player(level, new Random(0)), WeaponKind.ThrowingKnives, hand, Vector3.UnitZ, Balance.Default.KnifeFlight with { Ricochets = 0 }, 40f,
+            width: new ShotWidthBalance { Enemies = 0.1f });
+
+        knives.Move(level, [post], (_, _, _) => true, []);
+
+        Assert.Equal(post.Id, Assert.Single(knives.Stuck).TargetId);
+    }
+
+    // ---- Whom a knife in flight will strike, foreseen for its drawing --------------------------------------------------
+
+    [Theory]
+    [InlineData(0f, 1.25f)]        // stays away from the line: the knife will stick in the one it passes
+    [InlineData(-0.3f, 2.8f)]      // on the line in the tick in which the knife passes him: it will fly on, as far as is looked
+    public void The_flight_foresees_who_will_stand_on_the_line_by_then(float pace, float metres)
+    {
+        var level = Hall();
+        var passed = new Post(0, Beside(1.25f));
+        var crosses = new Post(1, new CylinderBody(Hand with { X = Hand.X + 0.9f, Y = 0f, Z = Hand.Z + 6f }, 0.25f, 1.8f));
+        var knife = new ThrownKnives().Throw(
+            new Player(level, new Random(0)), WeaponKind.ThrowingKnives, Hand, Vector3.UnitZ, Balance.Default.KnifeFlight, 40f,
+            width: new ShotWidthBalance { Enemies = 0.1f });
+
+        var foreseen = ThrownKnives.FreeAhead(
+            level, [passed, crosses], Hand, Vector3.UnitZ, 2.8f, Step, target => target == crosses ? new Vector3(pace, 0f, 0f) : Vector3.Zero, knife);
+
+        Assert.Equal(metres, foreseen, 0.02f);
+    }
+
+    // What is foreseen when the knife leaves the hand, and where it then really sticks in the first of `posts`, both in metres
+    // from the hand. That one goes `pace` metres every tick, before the knife does.
+    private static (float Foreseen, float Real) Fly(Level level, float most, Vector3 pace, params Post[] posts)
+    {
+        var knives = new ThrownKnives();
+        var knife = knives.Throw(
+            new Player(level, new Random(0)), WeaponKind.ThrowingKnives, Hand, Vector3.UnitZ, Balance.Default.KnifeFlight, 40f,
+            width: new ShotWidthBalance { Enemies = 0.1f });
+        var foreseen = ThrownKnives.FreeAhead(level, posts, Hand, Vector3.UnitZ, most, Step, target => target == posts[0] ? pace : Vector3.Zero, knife);
+        for (var tick = 0; tick < Flight && knives.Stuck.Count == 0; tick++)
+        {
+            posts[0].Walked += pace;
+            knives.Move(level, posts, (_, _, _) => true, []);
+        }
+
+        var stuck = Assert.Single(knives.Stuck);
+        Assert.Equal(posts[0].Id, stuck.TargetId);
+        return (foreseen, stuck.Point.Z - Hand.Z);
+    }
+
+    [Theory]
+    [InlineData(0.45f)]   // in the first tick, nearest just before its end
+    [InlineData(1.25f)]   // in the last tick it looks ahead
+    public void The_flight_foresees_where_a_knife_sticks_in_someone_it_passes(float ahead)
+    {
+        var (foreseen, real) = Fly(Hall(), 2.8f * Step, Vector3.Zero, new Post(0, Beside(ahead)));
+
+        Assert.Equal(ahead, real, 0.02f);
+        Assert.Equal(real, foreseen, 0.02f);
+    }
+
+    [Fact]
+    public void The_flight_foresees_it_with_someone_on_the_line_behind_the_wall_too()
+    {
+        // The stone from z = 6 to 8 m is 3 m ahead of the hand, who stands on the line behind it 6 m.
+        var level = Hall((5, 3, '#'));
+        var behind = new Post(1, new CylinderBody(Hand with { Y = 0f, Z = Hand.Z + 6f }, 0.3f, 1.8f));
+
+        var (foreseen, real) = Fly(level, 8f, Vector3.Zero, new Post(0, Beside(2.2f)), behind);
+
+        Assert.Equal(2.2f, real, 0.02f);
+        Assert.Equal(real, foreseen, 0.02f);
+    }
+
+    [Fact]
+    public void The_flight_foresees_someone_who_comes_out_from_behind_a_corner()
+    {
+        // At the pace of a ghoul along the far side of the stone (x = 12 to 14 m, z = 6 to 8 m); the knife is there in its eleventh tick.
+        const float Ahead = 5.4f;
+        var level = Hall((6, 3, '#'));
+        var pace = new Vector3(-Balance.Default.Ghoul.Speed * SimulationClock.SecondsPerTick, 0f, 0f);
+        var comes = new Post(0, Beside(Ahead)) { Walked = pace * -11f };
+        Assert.False(WideShot.IsOpen(level, Hand, WideShot.NearestPoint(comes.Body, Hand)));
+
+        var (foreseen, real) = Fly(level, 8f, pace, comes);
+
+        Assert.Equal(Ahead, real, 0.02f);
+        Assert.Equal(real, foreseen, 0.02f);
     }
 
     // After a ricochet it comes from the stone: whom it passes then is seen from there, not from the hand.
