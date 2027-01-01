@@ -25,8 +25,8 @@
   Nur mit -Klein: Testdateien, Glob-Muster relativ zu tests/SilverAndAsh.Core.Tests ("Gameplay/CryptWarden*.cs"
   oder ein blosser Dateiname), mehrere mit Komma.
 .PARAMETER NachfahrFilter
-  Testfilter der Nachfahr-Liste (Standard: die Testklassen, die einen Typ der mutierten Dateien oder einen
-  direkten Aufrufer davon nennen; bei mehr als 200 nur die, die den Typ nennen).
+  Testfilter der Nachfahr-Liste (Standard: die Testklassen, die einen Typ der mutierten Dateien nennen oder nach
+  ihm oder einem direkten Aufrufer heissen).
 .PARAMETER Mutate
   Teillauf: ein oder mehrere Glob-Muster fuer Core-Dateien, z. B. "**/Physics/**"
   oder "**/Door.cs". Mehrere mit Komma. Ohne Angabe: ganz Core.
@@ -264,8 +264,8 @@ try {
         }
         if ($NachfahrFilter) { $breit = [pscustomobject]@{ Filter = $NachfahrFilter; Beschreibung = '-NachfahrFilter' } }
         else {
-            $weit = @(Find-StrykerErwaehnungen $alleTests (Get-StrykerAufrufer $coreDir (Get-MutierteTypen)))
-            $breit = Get-StrykerNachfahrFilter $erwaehnt $weit
+            $aufrufer = @(Get-StrykerAufrufer $coreDir (Get-MutierteTypen))
+            $breit = Get-StrykerNachfahrFilter $erwaehnt $alleTests $aufrufer
         }
         $nach = New-StrykerNachfahrListe $json $breit.Filter
         if ($nach.Proben -gt 0) {

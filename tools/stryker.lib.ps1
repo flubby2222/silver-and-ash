@@ -511,16 +511,17 @@ function Get-StrykerTestKlassen([object[]]$Dateien) {
     return @($Dateien | ForEach-Object { $_.Tests } | ForEach-Object { $_ -replace '\.[^.]*$', '' } | Sort-Object -Unique)
 }
 
-# The broader filter for running mutants again on the big project: the test classes that name a mutated type or a
-# direct caller of it. With more than 200 of them a probe would take about as long as the whole suite, so then only
-# those that name the type itself. All tests if there is none or the expression gets too long for a command line.
-function Get-StrykerNachfahrFilter([object[]]$Direkt, [object[]]$MitAufrufern) {
-    $klassen = @(Get-StrykerTestKlassen $MitAufrufern)
-    $woher = 'Testklassen, die einen mutierten Typ oder einen direkten Aufrufer nennen'
-    if ($klassen.Count -eq 0 -or $klassen.Count -gt 200) {
-        $klassen = @(Get-StrykerTestKlassen $Direkt)
-        $woher = 'Testklassen, die einen mutierten Typ nennen (mit den Aufrufern waeren es zu viele)'
-    }
+# The broader filter for running mutants again on the big project: the test classes that name a mutated type, plus
+# those named after a mutated type or one of its direct callers (GhoulLeapTests for a file Ghoul calls). Every class
+# that merely mentions a caller would be most of the suite, and each probe would take many minutes. All tests if there
+# is none or the expression gets too long for a command line.
+function Get-StrykerNachfahrFilter([object[]]$Direkt, [object[]]$AlleDateien, [string[]]$Aufrufer) {
+    $benannt = @(Get-StrykerTestKlassen $AlleDateien | Where-Object {
+            $kurz = ($_ -split '\.')[-1]
+            @($Aufrufer | Where-Object { $kurz.StartsWith($_, [StringComparison]::Ordinal) }).Count -gt 0
+        })
+    $klassen = @(@(Get-StrykerTestKlassen $Direkt) + $benannt | Sort-Object -Unique)
+    $woher = 'Testklassen, die einen mutierten Typ nennen oder nach ihm oder einem direkten Aufrufer heissen'
     $filter = ($klassen | ForEach-Object { "FullyQualifiedName~$_." }) -join '|'
     if (-not $filter -or $filter.Length -gt 20000) {
         return [pscustomobject]@{ Filter = 'FullyQualifiedName~SilverAndAsh.Core.Tests.'; Beschreibung = 'alle Tests' }

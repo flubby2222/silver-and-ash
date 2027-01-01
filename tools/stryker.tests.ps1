@@ -299,13 +299,11 @@ try {
     Check 'klein: nothing compiled by default, the name of the big project' ($klein.SelectSingleNode('//EnableDefaultCompileItems').InnerText -eq 'false' -and $klein.SelectSingleNode('//AssemblyName').InnerText -eq 'Big.Tests')
 
     $direkt = @(Find-StrykerErwaehnungen $alle @('Door'))
-    $weit = @(Find-StrykerErwaehnungen $alle @('Door', 'Wheel'))
-    Check 'follow-up filter: also the classes that name a caller' ((Get-StrykerNachfahrFilter $direkt $weit).Filter -ceq 'FullyQualifiedName~N.Gameplay.DoorTests.|FullyQualifiedName~N.Other.NestedNameTests.')
-    $viele = @([pscustomobject]@{ Tests = @(1..201 | ForEach-Object { "N.C$_.Test" }) })
-    Check 'follow-up filter: too many classes with the callers falls back to the type itself' ((Get-StrykerNachfahrFilter $direkt $viele).Filter -ceq 'FullyQualifiedName~N.Gameplay.DoorTests.')
-    Check 'follow-up filter: none gives all tests' ((Get-StrykerNachfahrFilter @() @()).Filter -ceq 'FullyQualifiedName~SilverAndAsh.Core.Tests.')
+    Check 'follow-up filter: also the classes named after a caller' ((Get-StrykerNachfahrFilter $direkt $alle @('Door', 'NestedName')).Filter -ceq 'FullyQualifiedName~N.Gameplay.DoorTests.|FullyQualifiedName~N.Other.NestedNameTests.')
+    Check 'follow-up filter: a class that only mentions a caller stays out' ((Get-StrykerNachfahrFilter $direkt $alle @('Door', 'Wheel')).Filter -ceq 'FullyQualifiedName~N.Gameplay.DoorTests.')
+    Check 'follow-up filter: none gives all tests' ((Get-StrykerNachfahrFilter @() @() @()).Filter -ceq 'FullyQualifiedName~SilverAndAsh.Core.Tests.')
     $lang = @([pscustomobject]@{ Tests = @(1..300 | ForEach-Object { "N.SomewhatLongClassNameNumberOfTheVeryLongKindWithManyMoreWords$_.Test" }) })
-    Check 'follow-up filter: too long for a command line gives all tests' ((Get-StrykerNachfahrFilter $lang @()).Filter -ceq 'FullyQualifiedName~SilverAndAsh.Core.Tests.')
+    Check 'follow-up filter: too long for a command line gives all tests' ((Get-StrykerNachfahrFilter $lang @() @()).Filter -ceq 'FullyQualifiedName~SilverAndAsh.Core.Tests.')
 
     $core = Join-Path $baum 'Core'
     New-Item -ItemType Directory -Path $core -Force | Out-Null

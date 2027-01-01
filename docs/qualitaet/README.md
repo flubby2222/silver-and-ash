@@ -255,7 +255,7 @@ Danach schreibt das Skript alle Überlebenden, Zeitüberschreitungen und Mutante
 tools/gegenprobe.sh --list tmp/nachfahren-1a2b3c4d.tsv
 ```
 
-Jede Probe baut die Änderung in den echten Code und lässt auf dem **großen** Testprojekt die Testklassen laufen, die einen Typ der mutierten Dateien **oder einen direkten Aufrufer** davon nennen (bei mehr als 200 Klassen nur die, die den Typ selbst nennen; eigener Filter: `-NachfahrFilter`; wird er länger als 20 000 Zeichen, laufen alle Tests). Wie viele Klassen es sind, steht über dem Aufruf; mit vielen dauert eine Probe Minuten. Wie `gegenprobe.sh` sagt: `caught` = getötet, `SURVIVED` = überlebt, `aborted` mit `TIMED OUT` = ein Test hängt (Endlosschleife). Jede Probe hat `--timeout 300` (je Test), weil in dem breiten Filter lange Seed-Reihen liegen. Mutanten, aus denen keine eindeutige Probe wird, nennt das Skript zum Nachfahren von Hand.
+Jede Probe baut die Änderung in den echten Code und lässt auf dem **großen** Testprojekt die Testklassen laufen, die einen Typ der mutierten Dateien nennen, dazu die, die **nach ihm oder einem direkten Aufrufer heißen** (`Ghoul` ruft `LeapRoom` auf, also auch `GhoulLeapTests`; eigener Filter: `-NachfahrFilter`; wird er länger als 20 000 Zeichen, laufen alle Tests). Wie viele Klassen es sind, steht über dem Aufruf. Wie `gegenprobe.sh` sagt: `caught` = getötet, `SURVIVED` = überlebt, `aborted` mit `TIMED OUT` = ein Test hängt (Endlosschleife). Jede Probe hat `--timeout 300` (je Test), weil in dem breiten Filter lange Seed-Reihen liegen. Mutanten, aus denen keine eindeutige Probe wird, nennt das Skript zum Nachfahren von Hand.
 
 ## Bericht lesen
 
