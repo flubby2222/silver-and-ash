@@ -67,11 +67,14 @@ public class WorldTickTraceTests
     // Changed on purpose in #1595: a sixth boon (Boon.Stagger) is in the pool, so a level up offers other boons and the bot
     // picks among six. With that boon left out of the offers and of the bot's picks seed 502 gives the checksum from before
     // (6F7D77DD...), byte for byte. With it no bat dies with seed 502; 505 is the next seed that reaches every phase again.
+    // Changed on purpose in #1028: a shot that passes an enemy within shotWidths.*.enemies hits it in the body. With every
+    // width at 0 the trace gives the checksum from before (9EAB31A7...), byte for byte, see
+    // Without_the_width_of_shots_the_trace_is_the_one_from_before_it.
     // Changed on purpose in #1816: ghouls after one player part and come from different sides (surround in balance.json). With
-    // surround.angle and attackTurns.waitSlack at 0 seed 505 gives the checksum from before (9EAB31A7...), byte for byte, see
+    // surround.angle and attackTurns.waitSlack at 0 seed 505 gives the checksum from before (4D2B380E...), byte for byte, see
     // Without_the_ghouls_spreading_round_a_player_the_trace_is_the_one_from_before_it. With them parting no ghoul dies with
     // seed 505 any more; 509 is the next seed that reaches every phase again.
-    private const string HallChecksum = "DE5004CEA991C18D89407D7742864BBC9E7978C44E14B34FC3E32518D128630C";
+    private const string HallChecksum = "459386B238A51FC8FD0205AC75B0C46B8D96D4A9A38F688C4011B2EC7ECA5F98";
 
     private const int Seed = 509;
 
@@ -105,6 +108,21 @@ public class WorldTickTraceTests
     {
         // The proof named above (#1816): with surround.angle and attackTurns.waitSlack at 0 every ghoul goes its old way, byte for byte.
         var trace = HallTrace(505, 3000, cannotDie: true, NoSurround) + HallTrace(505, 600, cannotDie: false, NoSurround);
+
+        Assert.True(Checksum(trace) == "4D2B380E26EC6AAF4AB155CC3B311567548D7841C82134F545346D3BDB687500", $"checksum {Checksum(trace)}");
+    }
+
+    // Every shot a line without width, as before #1028. The ghouls that spread (#1816) came later: here they do not.
+    private static Balance Lines => NoSurround with
+    {
+        ShotWidths = new ShotWidthsBalance { Pistol = new(), Rifle = new(), Blunderbuss = new(), StakeCrossbow = new(), ThrowingKnives = new() },
+    };
+
+    [Fact]
+    public void Without_the_width_of_shots_the_trace_is_the_one_from_before_it()
+    {
+        // The proof named above (#1028): only shots that pass someone closely changed the trace, nothing beside them.
+        var trace = HallTrace(505, 3000, cannotDie: true, Lines) + HallTrace(505, 600, cannotDie: false, Lines);
 
         Assert.True(Checksum(trace) == "9EAB31A78439F010AAD4DE19D94AFE79CFCDB55A3E259BC6D70BF4CA98A923BC", $"checksum {Checksum(trace)}");
     }

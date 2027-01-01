@@ -310,9 +310,10 @@ internal sealed class SoundPlayer : IDisposable
     }
 
     /// <summary>
-    /// Once per drawn frame: while <paramref name="held"/> (the world stands still - menu, lost focus), the sounds of
-    /// <paramref name="files"/> that play are held where they are, and go on from there when the world does (issue #776:
-    /// a charge sound whose thump must fall on the full charge). A file that stopped meanwhile stays silent
+    /// Once per drawn frame: while <paramref name="held"/> (the world stands still - menu, lost focus, end screen), the
+    /// sounds of <paramref name="files"/> that play are held where they are, and go on from there when the world does
+    /// (issue #776: a charge sound whose thump must fall on the full charge; issue #1851: every sound of the world in the
+    /// pause menu). A file that stopped meanwhile stays silent
     /// (<see cref="HeldSounds"/>). Stop on a paused sound does not work in raylib: <see cref="Play"/> resumes a held
     /// sound before it stops it.
     /// </summary>
@@ -329,6 +330,21 @@ internal sealed class SoundPlayer : IDisposable
         foreach (var voice in step.Resume.SelectMany(Voices))
         {
             Raylib.ResumeSound(voice);
+        }
+    }
+
+    /// <summary>The run is left from the pause menu (issue #1851): the held sounds end unheard instead of going on.</summary>
+    public void DropHeld()
+    {
+        foreach (var file in _held.Drop())
+        {
+            var voice = 0;
+            foreach (var sound in Voices(file))
+            {
+                _fades.Forget(file, voice++);
+                Raylib.ResumeSound(sound);   // a stop does not reach a paused sound
+                Raylib.StopSound(sound);
+            }
         }
     }
 

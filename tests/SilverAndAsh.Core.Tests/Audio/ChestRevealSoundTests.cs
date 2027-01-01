@@ -51,7 +51,7 @@ public class ChestRevealSoundTests
     }
 
     // Same corridor as in ChestOpeningFlowTests: the player in row 0, a dead ghoul in row 1, the chest in row 3.
-    private static GameWorld World(bool locked, ItemTier tier)
+    internal static GameWorld World(bool locked, ItemTier tier)
     {
         var balance = Balance.Default with
         {
@@ -285,7 +285,8 @@ public class ChestRevealSoundTests
             heard.AddRange(cues.For(world, SoundPack.Default, SoundListener.Of(world.Player)));
         }
 
-        // The game holds the files of PlayingChargeFiles while the world stands still (RunTicks: sounds.Hold).
+        // On the end screen the game holds the files of PlayingChargeFiles (GameLoop.UpdateSound: sounds.Hold); the pause
+        // menu holds every sound of the world, this one among them (issue #1851).
         Assert.Contains("kiste-enthuellung-2-rare.wav", cues.PlayingChargeFiles);
 
         var stops = cues.StopCharges();

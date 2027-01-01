@@ -16,7 +16,6 @@ gate 7 0 8 0
 stairs 16 12
 
 # What stands in the way. Small things and slabs do not.
-body prop_fass        round 0.36                   0 0.96
 body sarg             box -0.94 -0.33 0.94 0.33    0 0.4
 body truemmer_wand    box -0.96 0 0.99 0.68        0 0.41
 body truemmer_ecke    box 0 0 1.51 1.25            0 0.73
@@ -124,14 +123,14 @@ niche deepwithshelf candles 3 1 north lit
 flame flammen_nische 7 1 1.7 0
 soot 7 2.05 2 north 1.5 1.1
 end
-prop prop_fass 2.45 0 2.45 20
-prop prop_fass 2.42 0 3.25 -50
-prop prop_eimer 3.15 0 2.4 30
+breakable barrel 2.45 0 2.45 20
+breakable barrel 2.42 0 3.25 -50
+breakable bucket 3.15 0 2.4 30
 prop prop_stuhl_broken 5.1 0 2.4 25
 group gate
 niche deepwithshelf none 10 1 north
 tile tomblow 11 1 north
-prop prop_urne 22 0 2.3 -20
+breakable urn 22 0 2.3 -20
 end
 niche deepwithshelf skulls 12 1 north
 
@@ -147,7 +146,7 @@ prop prop_kerzenstaender 14.3 0 29.55 180
 flame flammen_staender 14.3 0 29.55 180
 light candelabrum 14.4 1.15 29.2
 end
-prop prop_eimer 13.72 0 29.66 200
+breakable bucket 13.72 0 29.66 200
 niche deepwithshelf skulls 4 14 south
 group
 hole 10 14 south 0 2.25

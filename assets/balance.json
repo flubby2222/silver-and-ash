@@ -170,6 +170,14 @@
     "ricochets": 2                      // times a knife glances off stone before the next stone keeps it (0 = never); a target always stops it
   },
 
+  "shotWidths": {                       // m: how wide a shot is - "enemies": it hits one its line passes this close; "world": it ends in stone that close (0 = a line; never above "enemies") (#1028, provisional)
+    "pistol": { "enemies": 0.02, "world": 0 },           // what an exact line hits stays as it is; a shot that only passes that close is never a head or weak spot hit
+    "rifle": { "enemies": 0.02, "world": 0 },
+    "blunderbuss": { "enemies": 0, "world": 0 },         // none: its cone is wide enough, more would be more damage
+    "stakeCrossbow": { "enemies": 0.05, "world": 0 },
+    "throwingKnives": { "enemies": 0.05, "world": 0 }
+  },
+
   "combo": {                            // hits with both hands in turn: more experience per kill, never more damage (issue #1593, provisional)
     "extraTime": 1,                     // s for the next hit on top of the cooldowns of both weapons in the hands (and of a reload)
     "firstTierHits": 5,                 // from the 5th hit on ...
@@ -262,7 +270,8 @@
     "pauseTime": 1.15,                  // s of waiting before it spans again: one shot about every 3 s
     "boltSpeed": 12,                    // m/s
     "boltDamage": 20,
-    "boltRadius": 0.1,                  // m
+    "boltRadius": 0.1,                  // m, for players ...
+    "boltWorldRadius": 0,               // ... and for the stone: 0 = only its middle, it does not catch on corners (#1028)
     "boltLifeTime": 4,                  // s until a bolt that hit nothing disappears
     "repathTime": 0.5,                  // s between path searches
     "knockbackFactor": 1                // heavy: weight.heavyKnockbackMax cuts its push; only a counter pushes it, the whip always pulls it in (#334, #1087)
@@ -629,7 +638,8 @@
   "bloodBolt": {
     "speed": 12,                        // m/s
     "damage": 20,
-    "radius": 0.15,                     // m
+    "radius": 0.15,                     // m, for players ...
+    "worldRadius": 0,                   // ... and for the stone: 0 = only its middle, it does not catch on corners (#1028)
     "lifeTime": 5                       // s until it disappears
   },
   "statusEffects": {                    // effects that enemies carry for a while (issue #504)

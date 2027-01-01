@@ -76,6 +76,9 @@ public static class BalanceFile
         "hitShake.dealt.light.radians", "hitShake.dealt.light.seconds", "hitShake.dealt.heavy.radians", "hitShake.dealt.heavy.seconds",   // 0 = no shake (issue #1021)
         "hitShake.taken.light.radians", "hitShake.taken.light.seconds", "hitShake.taken.heavy.radians", "hitShake.taken.heavy.seconds",
         "tremble.light.ticks", "tremble.light.ghoul", "tremble.light.gorm", "tremble.heavy.ticks", "tremble.heavy.ghoul", "tremble.heavy.gorm",   // 0 = no tremble (issue #1529)
+        "shotWidths.pistol.enemies", "shotWidths.pistol.world", "shotWidths.rifle.enemies", "shotWidths.rifle.world",   // 0 = a line without width (issue #1028)
+        "shotWidths.blunderbuss.enemies", "shotWidths.blunderbuss.world", "shotWidths.stakeCrossbow.enemies", "shotWidths.stakeCrossbow.world",
+        "shotWidths.throwingKnives.enemies", "shotWidths.throwingKnives.world", "bloodBolt.worldRadius", "crossbowSkeleton.boltWorldRadius",
         "coat.airDrag", "coat.crossStiffness", "coat.pointMargin", "coat.cornerMargin",   // no air, loose neighbours, no gap (issue #1135)
     };
 
@@ -109,6 +112,11 @@ public static class BalanceFile
     {
         ["player.airControl"] = 1,
         ["player.jumpHeight"] = Cell.DefaultCeilingHeight - BodySizes.Player.Height,
+        ["shotWidths.pistol.enemies"] = 0.25,   // less than a player's radius: nothing beside their eyes is in the way of a shot (issue #1028)
+        ["shotWidths.rifle.enemies"] = 0.25,
+        ["shotWidths.blunderbuss.enemies"] = 0.25,
+        ["shotWidths.stakeCrossbow.enemies"] = 0.25,
+        ["shotWidths.throwingKnives.enemies"] = 0.25,
         ["blade.angle"] = 180,
         ["club.angle"] = 180,
         ["huntersAxe.angle"] = 180,
@@ -272,6 +280,13 @@ public static class BalanceFile
         ("combo", "secondTierHits", "thirdTierHits"),
         ("combo", "firstTierBonus", "secondTierBonus"),
         ("combo", "secondTierBonus", "thirdTierBonus"),
+        ("shotWidths.pistol", "world", "enemies"),   // a shot is never wider for the stone than for an enemy (issue #1028)
+        ("shotWidths.rifle", "world", "enemies"),
+        ("shotWidths.blunderbuss", "world", "enemies"),
+        ("shotWidths.stakeCrossbow", "world", "enemies"),
+        ("shotWidths.throwingKnives", "world", "enemies"),
+        ("bloodBolt", "worldRadius", "radius"),
+        ("crossbowSkeleton", "boltWorldRadius", "boltRadius"),
         ("ghoulLeap", "minDistance", "maxDistance"),
         ("ghoulLeap", "minFlight", "maxFlight"),
         ("bat", "circleRadiusMin", "circleRadiusMax"),

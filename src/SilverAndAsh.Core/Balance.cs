@@ -129,6 +129,9 @@ public sealed record Balance
     /// <summary>How a thrown knife flies and how many stay stuck (issue #204).</summary>
     public ThrownBalance KnifeFlight { get; init; } = new();
 
+    /// <summary>How wide the shots of the players' weapons are, for enemies and for the level (issue #1028).</summary>
+    public ShotWidthsBalance ShotWidths { get; init; } = new();
+
     /// <summary>The values of ranged weapon <paramref name="kind"/>.</summary>
     public RangedBalance Ranged(Gameplay.WeaponKind kind) => kind switch
     {
@@ -2319,6 +2322,9 @@ public sealed record CrossbowSkeletonBalance
     /// <summary>Radius of the bolt in metres.</summary>
     public float BoltRadius { get; init; } = 0.1f;
 
+    /// <summary>... and its radius for the stone of the level (issue #1028): 0 = only its middle, so it does not catch on corners.</summary>
+    public float BoltWorldRadius { get; init; }
+
     /// <summary>Seconds until a bolt that hit nothing disappears.</summary>
     public float BoltLifeTime { get; init; } = 4f;
 
@@ -2436,6 +2442,9 @@ public sealed record BloodBoltBalance
 
     /// <summary>Radius of the ball in metres.</summary>
     public float Radius { get; init; } = 0.15f;
+
+    /// <summary>... and its radius for the stone of the level (issue #1028): 0 = only its middle, so it does not catch on corners.</summary>
+    public float WorldRadius { get; init; }
 
     /// <summary>Seconds until it disappears if it hits nothing.</summary>
     public float LifeTime { get; init; } = 5f;

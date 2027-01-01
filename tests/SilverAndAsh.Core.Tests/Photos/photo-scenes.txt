@@ -549,3 +549,6 @@ candles-wall-lit | ticks 1 menu None ----- | A candle stand right at a wall, see
 candles-wall-dark | ticks 1 menu None ----- | The other side of that wall: no light comes through (issue #1446).
 candles-wall-empty | ticks 1 menu None ----- | The same without the stand, to compare the dark side with (issue #1446).
 candles-crowd | ticks 1 menu None ----- | Twelve candle stands in one room (issue #1446).
+hall-props-corner | ticks 1 menu None ----- | The two barrels and the bucket in the corner beside the gate of Gorm's hall (issue #1855).
+hall-props-urn | ticks 1 menu None ----- | The urn beside the gate of Gorm's hall (issue #1855).
+hall-props-bucket | ticks 1 menu None ----- | The bucket at the end wall of Gorm's hall (issue #1855).
