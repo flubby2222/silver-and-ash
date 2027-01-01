@@ -111,14 +111,16 @@ internal static class GormFight
             play.Tick(input);
             play.Events.Clear();
             entered |= world.Events.OfType<RoomSealed>().Any();
+            var dealt = world.Events.OfType<GormHit>().Sum(hit => hit.Damage);
             if (!entered)
             {
+                // A shot from the doorway hurts him before the room seals: its damage counts, its time does not.
+                phases[0] += new GormPhase(0, 0, dealt, 0, 0, 0, 0);
                 continue;
             }
 
             var index = world.Gorm is { IsInPhase2: true } ? 1 : 0;
             var taken = world.Events.OfType<PlayerHit>().Sum(hit => hit.Damage);
-            var dealt = world.Events.OfType<GormHit>().Sum(hit => hit.Damage);
             var tier = player.Combo.Tier;
             maxTier = Math.Max(maxTier, tier);
             phases[index] += new GormPhase(
