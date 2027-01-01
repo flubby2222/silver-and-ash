@@ -176,7 +176,7 @@ public class BatTallBoxesTests
         Assert.Equal(new Vector3(velocityX, 0f, velocityZ), circle.VelocityAt(new Vector3(x, 2.2f, z)));
     }
 
-    // The box fills the cell beside the one the bat flies in, so only the edge of its body reaches over: once on every side.
+    // The box stands in the cell beside the one the bat flies in and in no other, so only the edge of its body reaches over: once on every side.
     [Theory]
     [InlineData(8.8f, 13f, 13.383f, 11f)]
     [InlineData(21.2f, 13f, 16.617f, 15f)]
@@ -184,7 +184,7 @@ public class BatTallBoxesTests
     [InlineData(15f, 19.2f, 13f, 14.617f)]
     public void It_sees_a_box_in_the_cell_beside_it(float middleX, float middleZ, float x, float z)
     {
-        var level = Open.WithProps([new Prop(Stone(PropBody.Box(2f, 2f, 3f)), 15f, 13f)]);
+        var level = Open.WithProps([new Prop(Stone(PropBody.Box(1.9f, 1.9f, 3f)), 15f, 13f)]);
         var circle = new BatCircle(new Vector3(middleX, 0f, middleZ), 5f, 1f, 3f);
         var place = new Vector3(x, 2.2f, z);
 
