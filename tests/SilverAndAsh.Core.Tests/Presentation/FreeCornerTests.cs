@@ -173,6 +173,14 @@ public class FreeCornerTests
 
                 Assert.False(box.Overlaps(window), $"{windowWidth}x{windowHeight}: {text} {box} in {window}");
             }
+
+            // The combo's damage stands to the right of the crosshair instead (issue #1797).
+            var combo = EventNotices.ComboDamageTextFor(1f);
+            var comboLine = HudTextLines.Of(HudText.ComboNotice, windowHeight);
+            var beside = new HudRect(
+                HudTextLines.ComboNoticeLeft(windowWidth, windowHeight), comboLine.Top,
+                Font.Width(combo, comboLine.FontSize / 10), comboLine.FontSize);
+            Assert.False(beside.Overlaps(window), $"{windowWidth}x{windowHeight}: {combo} {beside} in {window}");
         }
     }
 
