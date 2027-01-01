@@ -197,7 +197,7 @@ public class ShotWidthTests
     }
 
     [Theory]
-    [MemberData(nameof(Guns))]
+    [MemberData(nameof(GunsWithEffects))]
     public void A_shot_just_beside_an_enemy_sets_off_the_effect_of_its_weapon(WeaponKind gun)
     {
         var balance = Width(gun, 0.1f);
