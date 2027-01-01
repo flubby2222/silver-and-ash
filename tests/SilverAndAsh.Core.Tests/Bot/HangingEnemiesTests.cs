@@ -228,6 +228,32 @@ public class HangingEnemiesTests
         Assert.InRange(longest.Pressed, pressed - 5, pressed);
     }
 
+    // The count starts anew with the still spell: a ghoul that moved on after waiting carries nothing of it over.
+    [Fact]
+    public void TheTicksPressedBeforeItMovedOn_DoNotCountIntoTheNextSpell()
+    {
+        const int pressed = 100;
+        var hall = HallWith(ghouls: 2);
+        var (front, back) = (hall.World.Ghouls[0], hall.World.Ghouls[1]);
+        var post = hall.At(4f + front.Body.Radius + back.Body.Radius - 0.02f);
+        var mode = new HangingEnemies();
+
+        mode.Stand(
+            hall.Play, hall.Report, new HangingEnemies.Place(1, "test"), "hall", hall.Room, new HangingEnemies.Seen(),
+            tick =>
+            {
+                Play.PlaceEnemyAt(front, hall.At(4f));
+                Play.PlaceEnemyAt(back, tick < pressed ? post : hall.At(-6f, 4f));
+                return PlayerInput.None;
+            });
+
+        var longest = mode.Longest("ghoul");
+        Assert.NotNull(longest);
+        Assert.Equal(back.Id, longest.EnemyId);
+        Assert.True(longest.Ticks > pressed, $"the spell after the move is too short to tell: {longest.Ticks} ticks");
+        Assert.Equal(0, longest.Pressed);
+    }
+
     [Theory]
     [InlineData(2f, null, true)] // nearer to the player
     [InlineData(4f, null, false)] // farther and has not attacked
