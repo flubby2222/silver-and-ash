@@ -6,8 +6,9 @@ namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
 /// A knife in flight (issue #204): thrown by a player, it flies in a straight line at its speed until it meets a target
-/// or a wall, a column, the floor or the ceiling - or until it has flown its weapon's range. It has no width: it hits
-/// what its line crosses. Off stone it glances a few times before it sticks (issue #822): <see cref="Ricochets"/>.
+/// or a wall, a column, the floor or the ceiling - or until it has flown its weapon's range. It hits what its line
+/// crosses, and what it passes as close as its <see cref="ShotWidthBalance"/> says (issue #1028). Off stone it glances a
+/// few times before it sticks (issue #822): <see cref="Ricochets"/>.
 /// </summary>
 public sealed class ThrownKnife
 {
@@ -21,6 +22,7 @@ public sealed class ThrownKnife
         Position = position;
         PreviousPosition = position;
         Direction = direction;
+        LegStart = position;
         Flight = flight;
         RangeLeft = range;
         Range = range;
@@ -62,6 +64,12 @@ public sealed class ThrownKnife
     internal Player Thrower { get; }
 
     internal ThrownBalance Flight { get; }
+
+    /// <summary>How wide it is for enemies and for the level (issue #1028).</summary>
+    internal ShotWidthBalance Width { get; init; } = new();
+
+    /// <summary>Where the straight line it flies on began: the hand, or the place it last glanced off.</summary>
+    internal Vector3 LegStart { get; set; }
 
     /// <summary>What the throw it came from has killed so far - shared by all knives of that throw (issue #1015).</summary>
     internal AttackKills Kills { get; }
@@ -142,6 +150,9 @@ internal sealed class ThrownKnives
     // How far behind the point a knife meets a target the zone may lie (metres): more than through the widest body.
     private const float ZoneDepth = 3f;
 
+    // How much further than its stretch of a tick a knife looks for the place where it is nearest to a target (metres).
+    private const float PassingLook = 0.1f;
+
     private readonly List<ThrownKnife> _flying = [];
     private readonly List<StuckKnife> _stuck = [];
     private int _nextId;
@@ -156,11 +167,16 @@ internal sealed class ThrownKnives
     /// <paramref name="thrower"/> throws a knife of <paramref name="weapon"/> from <paramref name="origin"/> in
     /// <paramref name="direction"/>; it flies as <paramref name="flight"/> says, <paramref name="range"/> metres at most.
     /// Its deaths count in <paramref name="kills"/>, the tally its throw shares (issue #1015); without one it has its own.
+    /// It is as wide as <paramref name="width"/> says (issue #1028); without it, a line.
     /// </summary>
     public ThrownKnife Throw(
-        Player thrower, WeaponKind weapon, Vector3 origin, Vector3 direction, ThrownBalance flight, float range, AttackKills? kills = null)
+        Player thrower, WeaponKind weapon, Vector3 origin, Vector3 direction, ThrownBalance flight, float range, AttackKills? kills = null,
+        ShotWidthBalance? width = null)
     {
-        var knife = new ThrownKnife(_nextId++, thrower, weapon, origin, Vector3.Normalize(direction), flight, range, kills ?? new AttackKills());
+        var knife = new ThrownKnife(_nextId++, thrower, weapon, origin, Vector3.Normalize(direction), flight, range, kills ?? new AttackKills())
+        {
+            Width = width ?? new ShotWidthBalance(),
+        };
         _flying.Add(knife);
         return knife;
     }
@@ -295,12 +311,17 @@ internal sealed class ThrownKnives
         while (true)
         {
             var origin = knife.Position;
-            var stone = Raycast.AgainstLevel(level, origin, knife.Direction, stretch);
+            var stone = WideShot.AgainstLevel(level, origin, knife.Direction, stretch, knife.Width.World);
             var free = stone?.Distance ?? stretch;
             var deflector = bounced ? null : FirstDeflector(knife, free, targets);
             if (StrikeFirst(knife, level, deflector?.Hit.Distance ?? free, targets, strike) is { } inTarget)
             {
                 return (inTarget, null);
+            }
+
+            if (deflector is null && StrikePassed(knife, level, free, endsThere: stone is not null || stretch >= knife.RangeLeft, targets, strike) is { } grazed)
+            {
+                return (grazed, null);
             }
 
             if (deflector is { } off)
@@ -368,6 +389,72 @@ internal sealed class ThrownKnives
         return null;
     }
 
+    // A target the knife passes on the next `free` metres without meeting it, as close as its width says (issue #1028): it is
+    // returned as it sticks in its side. Only when it is nearest to it, and only if nobody stands on its line further on: an
+    // exact throw hits what it always did. Always a hit in the body. Null if there is none.
+    private static StuckKnife? StrikePassed(
+        ThrownKnife knife, Level level, float free, bool endsThere, IReadOnlyList<ITarget> targets, Func<ThrownKnife, ITarget, HitZone, bool> strike)
+    {
+        if (knife.Width.Enemies <= 0f)
+        {
+            return null;
+        }
+
+        // Looks a little further than it flies: whom it comes nearer to still is the next tick's business.
+        var origin = knife.Position;
+        var look = endsThere ? free : MathF.Min(knife.RangeLeft, free + PassingLook);
+        var passed = targets.Where(candidate => candidate.IsHittable && !candidate.Deflects)
+            .Select(candidate => (Target: candidate, Graze: Passing(level, candidate, knife.LegStart, origin, knife.Direction, look, knife.Width.Enemies)))
+            .Where(hit => hit.Graze is { } graze && graze.Distance <= free && (graze.Distance > 0f || origin != knife.LegStart))   // not behind the hand
+            .OrderBy(hit => hit.Graze!.Value.Distance)
+            .ToList();
+        if (passed.Count == 0 || MeetsSomeone(knife, level, targets))
+        {
+            return null;
+        }
+
+        foreach (var (target, graze) in passed)
+        {
+            knife.Position = graze!.Value.Point;
+            if (strike(knife, target, HitZone.Body))
+            {
+                return new StuckKnife(knife.Id, knife.Weapon, target, knife.Position, knife.Direction);
+            }
+        }
+
+        knife.Position = origin;
+        return null;
+    }
+
+    // Whether the line of the knife, as far as it may still fly and before the first stone, goes through a target.
+    private static bool MeetsSomeone(ThrownKnife knife, Level level, IReadOnlyList<ITarget> targets)
+    {
+        var line = WideShot.AgainstLevel(level, knife.Position, knife.Direction, knife.RangeLeft, knife.Width.World)?.Distance ?? knife.RangeLeft;
+        return targets.Any(target => target.IsHittable && DistanceTo(target, knife.Position, knife.Direction) <= line);
+    }
+
+    /// <summary>
+    /// Where a shot from <paramref name="origin"/> in <paramref name="direction"/> (length 1) passes the nearest shot body of
+    /// <paramref name="target"/> within <paramref name="reach"/> metres, if no more than <paramref name="radius"/> metres
+    /// from it and an exact shot from <paramref name="start"/>, where its straight line began, could have hit it there (issue #1028).
+    /// </summary>
+    internal static Graze? Passing(
+        Level level, ITarget target, Vector3 start, Vector3 origin, Vector3 direction, float reach, float radius)
+    {
+        Graze? nearest = null;
+        foreach (var body in target.ShotBodies)
+        {
+            if (WideShot.Past(origin, direction, reach, body, radius) is { } graze
+                && (nearest is null || graze.Distance < nearest.Value.Distance)
+                && WideShot.IsOpen(level, start, graze.Point))
+            {
+                nearest = graze;
+            }
+        }
+
+        return nearest;
+    }
+
     // Where a knife that counts as a hit in a boss's head (the last of its shot bodies) goes into that head: at `point`
     // if it is in it already, else further along its line, through the round body. Null if the line does not reach it.
     private static Vector3? InBossHead(ITarget target, Vector3 point, Vector3 direction, float clear)
@@ -422,6 +509,7 @@ internal sealed class ThrownKnives
     {
         knife.Direction = Vector3.Normalize(Vector3.Reflect(knife.Direction, stone.Normal));
         knife.Ricochets++;
+        knife.LegStart = stone.Point;
         return new KnifeRicocheted(knife.Id, knife.ThrowerId, knife.Weapon, stone.Point, stone.Normal, knife.Direction, knife.Ricochets) { Place = stone.Point };
     }
 

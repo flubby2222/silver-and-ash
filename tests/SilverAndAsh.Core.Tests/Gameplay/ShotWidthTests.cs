@@ -1,0 +1,468 @@
+using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Photos;
+using SilverAndAsh.Core.Physics;
+using SilverAndAsh.Core.World;
+using static SilverAndAsh.Core.Tests.TestKit;
+
+namespace SilverAndAsh.Core.Tests.Gameplay;
+
+/// <summary>
+/// The two radii of a shot (issue #1028): one for enemies, one for the level. Every shot is a player's own, fired by a tick of
+/// the world along the view; the player stands so that the line passes what the test is about by a known gap.
+/// </summary>
+public class ShotWidthTests
+{
+    // Eleven cells of 2 m square; the dummy stands in the middle of its cell.
+    private const int Cells = 11;
+
+    // Long enough for a knife across the hall.
+    private const int Flight = 60;
+
+    private const float DummyX = 11f;
+    private const float DummyZ = 13f;
+
+    private static readonly (int X, int Z) DummyCell = (5, 6);
+
+    public static TheoryData<WeaponKind> Guns =>
+        [WeaponKind.Pistol, WeaponKind.Rifle, WeaponKind.Blunderbuss, WeaponKind.StakeCrossbow, WeaponKind.ThrowingKnives];
+
+    private static Level Hall(params (int X, int Z, char What)[] things) =>
+        LevelParser.Parse(string.Join('\n', Enumerable.Range(0, Cells).Select(z => string.Concat(Enumerable.Range(0, Cells).Select(
+            x => things.Where(thing => (thing.X, thing.Z) == (x, z)).Select(thing => thing.What).FirstOrDefault(z == 0 && x == 0 ? 'P' : '.'))))));
+
+    // Only the shots of `gun` have a width, all others none: each weapon has to read its own. One straight pellet, one stone.
+    private static Balance Width(WeaponKind gun, float enemies, float world = 0f)
+    {
+        var width = new ShotWidthBalance { Enemies = enemies, World = world };
+        ShotWidthBalance For(WeaponKind kind) => kind == gun ? width : new ShotWidthBalance();
+        return Tough with
+        {
+            Dummy = Balance.Default.Dummy with { MaxHealth = 100_000 },
+            Blunderbuss = Balance.Default.Blunderbuss with { Range = 40f, Pellets = 1, Spread = 0f },
+            KnifeFlight = Balance.Default.KnifeFlight with { Ricochets = 0 },
+            ShotWidths = new ShotWidthsBalance
+            {
+                Pistol = For(WeaponKind.Pistol),
+                Rifle = For(WeaponKind.Rifle),
+                Blunderbuss = For(WeaponKind.Blunderbuss),
+                StakeCrossbow = For(WeaponKind.StakeCrossbow),
+                ThrowingKnives = For(WeaponKind.ThrowingKnives),
+            },
+        };
+    }
+
+    private static List<GameEvent> Shoot(GameWorld world, WeaponKind gun)
+    {
+        world.Player.Equip(0, gun);
+        return [.. Run(world, PlayerInput.None with { Shoot = true }, 1), .. Run(world, PlayerInput.None, Flight)];
+    }
+
+    // From (x, z) straight along +Z, the way a player looks at the start.
+    private static List<GameEvent> ShootAlong(Level level, Balance balance, WeaponKind gun, float x, float z = 3f)
+    {
+        var world = new GameWorld(level, 1, balance);
+        world.Player.PlaceAt(new Vector3(x, 0f, z));
+        Assert.Equal(1f, world.Player.View.Forward.Z, 0.0001f);
+        return Shoot(world, gun);
+    }
+
+    // ---- Close beside an enemy -------------------------------------------------------------------------------------------
+
+    [Theory]
+    [MemberData(nameof(Guns))]
+    public void A_shot_just_beside_an_enemy_hits_within_its_radius_and_misses_outside(WeaponKind gun)
+    {
+        var level = Hall((DummyCell.X, DummyCell.Z, 'D'));
+        const float side = DummyX + BodySizes.Dummy.Radius;
+
+        Assert.Single(ShootAlong(level, Width(gun, 0.1f), gun, side + 0.08f).OfType<DummyHit>());
+        Assert.Empty(ShootAlong(level, Width(gun, 0.1f), gun, side + 0.12f).OfType<DummyHit>());
+        Assert.Empty(ShootAlong(level, Width(gun, 0f), gun, side + 0.01f).OfType<DummyHit>());
+        Assert.Single(ShootAlong(level, Width(gun, 0f), gun, side - 0.01f).OfType<DummyHit>());
+    }
+
+    [Theory]
+    [MemberData(nameof(Guns))]
+    public void A_shot_just_beside_the_head_is_a_hit_in_the_body(WeaponKind gun)
+    {
+        // The eyes of a player are as high as the head of a dummy.
+        var level = Hall((DummyCell.X, DummyCell.Z, 'D'));
+
+        var head = Assert.Single(ShootAlong(level, Width(gun, 0.1f), gun, DummyX).OfType<DummyHit>());
+        var beside = Assert.Single(ShootAlong(level, Width(gun, 0.1f), gun, DummyX + BodySizes.Dummy.Radius + 0.05f).OfType<DummyHit>());
+
+        Assert.True(head.Critical);
+        Assert.False(beside.Critical);
+        Assert.Equal(Width(gun, 0.1f).Ranged(gun).Damage, beside.Damage);
+    }
+
+    [Theory]
+    [MemberData(nameof(Guns))]
+    public void Whoever_stands_on_the_line_is_hit_before_someone_it_only_passes(WeaponKind gun)
+    {
+        // The line passes the near dummy by a few centimetres and goes through the far one.
+        var world = new GameWorld(Hall((5, 4, 'D'), (6, 8, 'D')), 1, Width(gun, 0.1f));
+        world.Player.PlaceAt(new Vector3(8.86f, 0f, 3f));
+        var (near, far) = (world.Dummies[0], world.Dummies[1]);
+        PhotoStudio.Face(world.Player, far.Position + new Vector3(0f, 1.2f, 0f));
+        var (eye, forward) = (world.Player.EyePosition, world.Player.View.Forward);
+        Assert.Null(Raycast.AgainstCylinder(eye, forward, near.Body));
+        Assert.NotNull(WideShot.Past(eye, forward, 30f, near.Body, 0.1f));
+
+        var hits = Shoot(world, gun).OfType<DummyHit>().Select(hit => hit.DummyId).ToList();
+
+        // A weapon that goes on through enemies has a place left for the other one.
+        Assert.Equal(world.Balance.Ranged(gun).Pierce > 0 ? [far.Id, near.Id] : [far.Id], hits);
+    }
+
+    [Theory]
+    [InlineData(WeaponKind.Pistol, 1)]
+    [InlineData(WeaponKind.Rifle, 2)]
+    [InlineData(WeaponKind.StakeCrossbow, 3)]
+    public void A_shot_that_passes_a_row_takes_as_many_as_it_goes_through_nearest_first(WeaponKind gun, int most)
+    {
+        var world = new GameWorld(Hall((5, 7, 'D'), (5, 4, 'D'), (5, 9, 'D')), 1, Width(gun, 0.1f));
+        world.Player.PlaceAt(new Vector3(DummyX + BodySizes.Dummy.Radius + 0.05f, 0f, 3f));
+
+        var events = Shoot(world, gun);
+
+        var nearestFirst = world.Dummies.OrderBy(dummy => dummy.Position.Z).Take(most).Select(dummy => dummy.Id);
+        Assert.Equal(nearestFirst, events.OfType<DummyHit>().Select(hit => hit.DummyId));
+        Assert.Equal(most == 3 ? 1 : 0, events.OfType<BulletImpact>().Count());   // stopped by an enemy it leaves no mark in the wall
+    }
+
+    [Theory]
+    [MemberData(nameof(Guns))]
+    public void Nobody_beside_or_behind_the_eyes_is_hit_by_a_shot_forwards(WeaponKind gun)
+    {
+        var level = Hall().WithEnemies([], [(5, 5)]);
+        var world = new GameWorld(level, 1, Width(gun, 0.25f));
+        world.Player.PlaceAt(new Vector3(DummyX, 0f, 11f));
+        var bat = world.Bats[0];
+        bat.PlaceAt(world.Player.EyePosition - new Vector3(0f, 0.1f, bat.Body.Radius + 0.1f));
+
+        Assert.NotNull(ThrownKnives.Passing(level, bat, world.Player.EyePosition, world.Player.EyePosition, world.Player.View.Forward, 10f, 0.25f));
+        Assert.Empty(Shoot(world, gun).OfType<BatHit>());
+    }
+
+    // ---- An exact shot stays as it is ------------------------------------------------------------------------------------
+
+    public static TheoryData<string> Enemies => ["ghoul", "strong ghoul", "skeleton", "warden from behind", "warden from the front", "bat", "gorm"];
+
+    /// <summary>
+    /// Shots side by side across each enemy, from well beside it to well beside it, at four heights: whatever a line without
+    /// width hits, the widest shot the file allows hits in the same way - heads, and the wound of the crypt warden, as ever.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Enemies))]
+    public void What_an_exact_shot_hits_is_the_same_with_the_widest_shot(string enemy)
+    {
+        var (exactHits, wideOnly, criticals) = (0, 0, 0);
+        foreach (var height in new[] { 0.3f, 0.6f, 0.75f, 0.9f })
+        {
+            for (var step = -24; step <= 24; step++)
+            {
+                var exact = ShootAcross(enemy, Width(WeaponKind.Pistol, 0f), height, step * 0.05f);
+                var wide = ShootAcross(enemy, Width(WeaponKind.Pistol, 0.25f), height, step * 0.05f);
+                if (exact.Count > 0)
+                {
+                    exactHits++;
+                    criticals += exact.Count(hit => hit.Critical);
+                    Assert.Equal(exact, wide);
+                }
+                else if (wide.Count > 0)
+                {
+                    wideOnly++;
+                    Assert.False(Assert.Single(wide).Critical);
+                }
+            }
+        }
+
+        Assert.True(exactHits > 5 && wideOnly > 2, $"{exactHits} exact hits, {wideOnly} only wide ones: the test proves little.");
+        Assert.Equal(enemy is not ("bat" or "warden from the front"), criticals > 0);
+    }
+
+    // One pistol shot at the point `height` (share of its height) up on `enemy` and `aside` metres beside its middle.
+    private static List<(int Damage, bool Critical)> ShootAcross(string enemy, Balance balance, float height, float aside)
+    {
+        if (enemy == "strong ghoul")
+        {
+            balance = balance with { Variants = balance.Variants with { Ghoul = balance.Variants.Ghoul with { Chance = 1f, MaxChance = 1f, MinDistance = 0 } } };
+        }
+
+        var (world, target, facing) = enemy == "gorm" ? GormWorld(balance) : EnemyWorld(enemy, balance);
+        var behind = enemy == "warden from behind";
+        var feet = target.Body.Position with { Y = 0f };
+        world.Player.PlaceAt(feet + (facing * (behind ? -4f : 4f)));
+        var across = new Vector3(facing.Z, 0f, -facing.X);
+        PhotoStudio.Face(world.Player, target.Body.Position + new Vector3(0f, target.Body.Height * height, 0f) + (across * aside));
+        world.Player.Equip(0, WeaponKind.Pistol);
+        return Run(world, PlayerInput.None with { Shoot = true }, 1).Select(Hit).OfType<(int, bool)>().ToList();
+    }
+
+    private static (int Damage, bool Critical)? Hit(GameEvent e) => e switch
+    {
+        GhoulHit hit => (hit.Damage, hit.Critical),
+        BatHit hit => (hit.Damage, false),
+        CrossbowSkeletonHit hit => (hit.Damage, hit.Critical),
+        CryptWardenHit hit => (hit.Damage, hit.Critical),
+        GormHit hit => (hit.Damage, hit.Critical),
+        _ => null,
+    };
+
+    private static (GameWorld World, ITarget Target, Vector3 Facing) EnemyWorld(string enemy, Balance balance)
+    {
+        (int, int)[] here = [(5, 5)];
+        var level = enemy switch
+        {
+            "bat" => Hall().WithEnemies([], here),
+            "skeleton" => Hall().WithEnemies([], [], skeletonCells: here),
+            "ghoul" or "strong ghoul" => Hall().WithEnemies(here, []),
+            _ => Hall().WithEnemies([], [], wardenCells: here),
+        };
+        var world = new GameWorld(level, 1, balance);
+        world.Tick(PlayerInput.None);
+        return enemy switch
+        {
+            "bat" => (world, world.Bats[0], Vector3.UnitZ),
+            "skeleton" => (world, world.CrossbowSkeletons[0], world.CrossbowSkeletons[0].Facing),
+            "ghoul" or "strong ghoul" => (world, world.Ghouls[0], world.Ghouls[0].Facing),
+            _ => (world, world.CryptWardens[0], world.CryptWardens[0].Facing),
+        };
+    }
+
+    private static (GameWorld World, ITarget Target, Vector3 Facing) GormWorld(Balance balance)
+    {
+        var world = GormHallWorld(balance: balance);
+        EnterGormHall(world);
+        return (world, world.Gorm!, world.Gorm!.Facing);
+    }
+
+    // ---- Cover -----------------------------------------------------------------------------------------------------------
+
+    // The line passes the column by 2 cm; behind it, out of sight, the dummy would be within the radius.
+    [Theory]
+    [MemberData(nameof(Guns))]
+    public void An_enemy_hidden_behind_a_column_is_not_hit(WeaponKind gun)
+    {
+        var open = Hall((DummyCell.X, DummyCell.Z, 'D'));
+        var column = Column.AtCell(5, 4);
+        var covered = open.WithColumns([column]);
+        var x = column.X + Column.Radius + 0.02f;
+
+        Assert.Single(ShootAlong(open, Width(gun, 0.3f), gun, x).OfType<DummyHit>());
+        var events = ShootAlong(covered, Width(gun, 0.3f), gun, x);
+
+        Assert.Empty(events.OfType<DummyHit>());
+        Assert.InRange(Assert.Single(events.OfType<BulletImpact>()).Point.Z, 21.9f, 22.1f);   // on to the far wall
+    }
+
+    // Wider than the file allows, so that it would reach round a whole block of stone.
+    [Theory]
+    [MemberData(nameof(Guns))]
+    public void An_enemy_hidden_behind_a_wall_is_not_hit(WeaponKind gun)
+    {
+        var open = Hall((DummyCell.X, DummyCell.Z, 'D'));
+        var covered = Hall((DummyCell.X, DummyCell.Z, 'D'), (5, 5, '#'));
+        const float x = 12f + 0.02f;
+
+        Assert.Single(ShootAlong(open, Width(gun, 1f), gun, x).OfType<DummyHit>());
+        Assert.Empty(ShootAlong(covered, Width(gun, 1f), gun, x).OfType<DummyHit>());
+    }
+
+    // The wall stops the line 20 cm before the dummy behind it.
+    [Theory]
+    [MemberData(nameof(Guns))]
+    public void A_shot_into_the_wall_does_not_reach_through_it(WeaponKind gun)
+    {
+        var level = Hall((DummyCell.X, DummyCell.Z, 'D'), (5, 5, '#'));
+
+        Assert.Empty(ShootAlong(level, Width(gun, 3f), gun, DummyX).OfType<DummyHit>());
+    }
+
+    // ---- Past a corner ---------------------------------------------------------------------------------------------------
+
+    [Theory]
+    [MemberData(nameof(Guns))]
+    public void A_narrow_shot_gets_past_a_corner_that_stops_a_wide_one(WeaponKind gun)
+    {
+        // The stone reaches to x = 12 m and from z = 8 to 10 m.
+        var level = Hall((5, 4, '#'));
+        const float x = 12f + 0.03f;
+
+        var narrow = Assert.Single(ShootAlong(level, Width(gun, 0.1f, world: 0.02f), gun, x).OfType<BulletImpact>());
+        var wide = Assert.Single(ShootAlong(level, Width(gun, 0.1f, world: 0.1f), gun, x).OfType<BulletImpact>());
+
+        Assert.InRange(narrow.Point.Z, 21.9f, 22.1f);
+        Assert.InRange(wide.Point.Z, 7.9f, 8.1f);
+        Assert.True(wide.Point.X < 12f, $"The mark hangs in the air at {wide.Point}.");
+        Assert.Equal(-Vector3.UnitZ, wide.Normal);
+    }
+
+    [Theory]
+    [InlineData(0f, true)]
+    [InlineData(0.02f, true)]
+    [InlineData(0.1f, false)]
+    public void The_spit_of_a_bat_gets_past_a_corner_if_it_is_narrow_enough_for_the_stone(float worldRadius, bool arrives)
+    {
+        var balance = Tough with { BloodBolt = Balance.Default.BloodBolt with { WorldRadius = worldRadius } };
+        var world = new GameWorld(Hall((5, 4, '#')), 1, balance);
+        world.Player.PlaceAt(new Vector3(12.03f, 0f, 3f));
+        var bolt = world.Fire(new Vector3(12.03f, 1.2f, 15f), -Vector3.UnitZ);
+        Assert.Equal(worldRadius, bolt.WorldRadius);
+
+        var events = Run(world, PlayerInput.None, 2 * SimulationClock.TicksPerSecond);
+
+        Assert.Equal(arrives ? 1 : 0, events.OfType<ProjectileHitPlayer>().Count());
+        Assert.Equal(arrives ? [] : [10f], events.OfType<ProjectileImpact>().Select(impact => MathF.Round(impact.Point.Z, 1)));
+    }
+
+    [Fact]
+    public void The_bolt_of_a_crossbow_skeleton_takes_its_radius_for_the_stone_from_the_file()
+    {
+        var balance = Tough with { CrossbowSkeleton = Balance.Default.CrossbowSkeleton with { BoltWorldRadius = 0.07f } };
+        var world = new GameWorld(Hall().WithEnemies([], [], skeletonCells: [(5, 8)]), 1, balance);
+        world.Player.PlaceAt(new Vector3(11f, 0f, 5f));
+
+        Assert.True(RunUntil(world, PlayerInput.None, 20 * SimulationClock.TicksPerSecond, w => w.Projectiles.Count > 0), "It never shot.");
+
+        Assert.Equal(0.07f, world.Projectiles[0].WorldRadius);
+        Assert.Equal(balance.CrossbowSkeleton.BoltRadius, world.Projectiles[0].Radius);
+    }
+
+    // ---- The ball of an enemy's shot and what stands between -----------------------------------------------------------
+
+    // A ball much wider than today's, so that it would reach through the 0.3 m of a grille door.
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, 1)]
+    public void A_ball_does_not_reach_a_player_through_a_grille(bool shut, int hits)
+    {
+        var rows = Enumerable.Range(0, 12).Select(z => z == 0 ? "P..........." : z == 5 && shut ? "#####g######" : "............");
+        var world = new GameWorld(LevelParser.Parse(string.Join('\n', rows)), 1, Tough);
+        world.Player.PlaceAt(new Vector3(11f, 0f, 11.15f + BodySizes.Player.Radius + 0.01f));
+        world.Fire(new Vector3(11f, 1.2f, 6f), Vector3.UnitZ, 12f, 5, radius: 0.6f, lifeSeconds: 5f);
+
+        var events = Run(world, PlayerInput.None, SimulationClock.TicksPerSecond);
+
+        Assert.Equal(hits, events.OfType<ProjectileHitPlayer>().Count());
+    }
+
+    // ---- Knives in flight ------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void A_knife_that_passes_an_enemy_sticks_in_its_side_where_it_was_nearest()
+    {
+        var level = Hall((DummyCell.X, DummyCell.Z, 'D'));
+        var world = new GameWorld(level, 1, Width(WeaponKind.ThrowingKnives, 0.1f));
+        world.Player.PlaceAt(new Vector3(DummyX + BodySizes.Dummy.Radius + 0.05f, 0f, 3f));
+
+        var events = Shoot(world, WeaponKind.ThrowingKnives);
+
+        var stuck = Assert.Single(events.OfType<KnifeStuck>());
+        Assert.Equal(world.Dummies[0].Id, stuck.TargetId);
+        Assert.Equal(DummyX + BodySizes.Dummy.Radius, stuck.Point.X, 0.005f);
+        Assert.Equal(DummyZ, stuck.Point.Z, 0.05f);
+        Assert.Equal(stuck.Point, Assert.Single(world.StuckKnives).Point);
+        Assert.Empty(events.OfType<BulletImpact>());
+    }
+
+    /// <summary>A target of one body that says whether it lets knives bounce off.</summary>
+    private sealed class Post(int id, CylinderBody body, bool deflects = false) : ITarget
+    {
+        public int Id { get; } = id;
+
+        public bool IsHittable => true;
+
+        public bool Deflects => deflects;
+
+        public CylinderBody Body => body;
+
+        public HitZone ZoneAt(Vector3 point) => HitZone.Head;
+
+        public int TakeDamage(int damage, ICollection<GameEvent> events, bool critical = false, DamageKind kind = DamageKind.Strike) => damage;
+    }
+
+    private static readonly float Step = Balance.Default.KnifeFlight.Speed * SimulationClock.SecondsPerTick;
+
+    // A knife thrown straight along +Z past `posts`, moved one tick; what it struck, and the knives.
+    private static (List<(ITarget Target, HitZone Zone)> Struck, ThrownKnives Knives) OneTick(float range, bool counts, params Post[] posts)
+    {
+        var level = Hall();
+        var thrower = new Player(level, new Random(0));
+        var knives = new ThrownKnives();
+        var struck = new List<(ITarget, HitZone)>();
+        knives.Throw(
+            thrower, WeaponKind.ThrowingKnives, Hand, Vector3.UnitZ, Balance.Default.KnifeFlight, range, width: new ShotWidthBalance { Enemies = 0.1f });
+        knives.Move(
+            level, posts, (_, target, zone) =>
+            {
+                struck.Add((target, zone));
+                return counts;
+            },
+            []);
+        return (struck, knives);
+    }
+
+    private static readonly Vector3 Hand = new(11f, 1.2f, 3f);
+
+    private static CylinderBody Beside(float ahead) => new(new Vector3(Hand.X + 0.35f, 0f, Hand.Z + ahead), 0.3f, 1.8f);
+
+    [Fact]
+    public void A_knife_strikes_what_it_passes_in_the_tick_it_is_nearest_to_it_and_not_before()
+    {
+        var early = new Post(0, Beside(Step - 0.02f));
+        Assert.Equal([(early, HitZone.Body)], OneTick(40f, true, early).Struck);
+
+        // Within the radius in this tick already, but nearer in the next one.
+        var late = new Post(0, Beside(Step + 0.03f));
+        Assert.Empty(OneTick(40f, true, late).Struck);
+
+        // ... unless its flight ends before.
+        Assert.Equal([(late, HitZone.Body)], OneTick(Step, true, late).Struck);
+    }
+
+    [Fact]
+    public void A_knife_whose_hit_does_not_count_flies_on_along_its_line()
+    {
+        var (struck, knives) = OneTick(40f, counts: false, new Post(0, Beside(0.3f)));
+
+        Assert.Single(struck);
+        Assert.Empty(knives.Stuck);
+        Assert.Equal(Hand + new Vector3(0f, 0f, Step), Assert.Single(knives.Flying).Position);
+    }
+
+    [Fact]
+    public void A_knife_passes_one_that_deflects_and_strikes_the_nearer_of_two_others()
+    {
+        var far = new Post(0, Beside(0.4f));
+        var near = new Post(1, Beside(0.2f));
+
+        Assert.Equal([(near, HitZone.Body)], OneTick(40f, true, new Post(2, Beside(0.1f), deflects: true), far, near).Struck);
+    }
+
+    // After a ricochet it comes from the stone: whom it passes then is seen from there, not from the hand.
+    [Fact]
+    public void A_knife_that_has_glanced_off_strikes_whom_it_passes_on_its_new_way()
+    {
+        var balance = Width(WeaponKind.ThrowingKnives, 0.1f) with { KnifeFlight = Balance.Default.KnifeFlight with { Ricochets = 1 } };
+
+        // A wall across the hall with a way round at its end: the hand does not see the dummy behind the block.
+        var level = Hall((2, 5, 'D'), (3, 4, '#'), (4, 4, '#'), (5, 4, '#'));
+        var world = new GameWorld(level, 1, balance);
+        var dummy = world.Dummies[0];
+
+        // Mirrored at the wall x = 0: the line to the mirror image of a point close beside the dummy.
+        var beside = dummy.Position + new Vector3(0f, 1.2f, -BodySizes.Dummy.Radius - 0.05f);
+        world.Player.PlaceAt(new Vector3(9f, 0f, 2f));
+        PhotoStudio.Face(world.Player, beside with { X = -beside.X });
+
+        var events = Shoot(world, WeaponKind.ThrowingKnives);
+
+        Assert.Single(events.OfType<KnifeRicocheted>());
+        Assert.Equal(dummy.Id, Assert.Single(events.OfType<KnifeStuck>()).TargetId);
+        Assert.Single(events.OfType<DummyHit>());
+    }
+}
