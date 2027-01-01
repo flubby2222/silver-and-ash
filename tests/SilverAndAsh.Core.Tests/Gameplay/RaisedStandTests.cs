@@ -20,6 +20,13 @@ public class RaisedStandTests
     /// <summary>The rule switched off: only the height above the ghoul counts, as before.</summary>
     private static readonly Balance Before = WithReach(0f);
 
+    /// <summary>Every ghoul is the strong one, as high as a jump; it only strikes and never leaps itself.</summary>
+    private static readonly Balance Strong = Steady with
+    {
+        Variants = Steady.Variants with { Ghoul = Steady.Variants.Ghoul with { MinDistance = 0, Chance = 1f, ChancePerStep = 0f, MaxChance = 1f } },
+        GhoulLeap = Steady.GhoulLeap with { Chance = 0f },
+    };
+
     private static Balance WithReach(float metres) => Steady with { RaisedStand = new RaisedStandBalance { Reach = metres } };
 
     public static TheoryData<string> HighProps => new(PropLibrary.CandleStand.Name, PropLibrary.Chair.Name);
@@ -139,6 +146,19 @@ public class RaisedStandTests
 
         Assert.NotEmpty(onTheProp);
         Assert.Equal(TakeOffs(null, Steady), onTheProp);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("bucket")]
+    [InlineData("chair")]
+    public void No_jump_dodges_the_strong_ghoul_neither_on_the_floor_nor_off_a_prop(string? name)
+    {
+        // It is as high as a jump (1.3 m). Off a prop a jump did get away before; now it is the same as on the floor.
+        var kind = name is null ? null : Kind(name);
+
+        Assert.True(Ready(kind, Strong).Ghouls[0].IsVariant, "The ghoul must be the strong one - else the test proves nothing.");
+        Assert.Empty(TakeOffs(kind, Strong));
     }
 
     // ---- Falling ----------------------------------------------------------------------------------------------------
@@ -271,6 +291,27 @@ public class RaisedStandTests
     }
 
     [Fact]
+    public void A_surface_exactly_at_the_reach_still_counts_and_feet_exactly_as_high_as_the_blow_are_out_of_it()
+    {
+        const float Strike = 0.4f;
+        var values = new RaisedStandBalance { Reach = 1.5f };
+        var player = new Player(Hall(), new Random(0), balance: Steady);
+
+        player.TeleportTo(player.Position with { Y = values.Reach });
+        Assert.True(RaisedStand.IsStruck(player, 0f, Strike, values));
+        player.TeleportTo(player.Position with { Y = MathF.BitIncrement(values.Reach) });
+        Assert.False(RaisedStand.IsStruck(player, 0f, Strike, values));
+
+        // In the air above the floor: PlaceAt moves the feet and leaves the surface they left where it is.
+        player.TeleportTo(player.Position with { Y = 0f });
+        player.PlaceAt(player.Position with { Y = Strike });
+        Assert.Equal(0f, player.LastStoodAt);
+        Assert.False(RaisedStand.IsStruck(player, 0f, Strike, values));
+        player.PlaceAt(player.Position with { Y = MathF.BitDecrement(Strike) });
+        Assert.True(RaisedStand.IsStruck(player, 0f, Strike, values));
+    }
+
+    [Fact]
     public void The_reach_may_be_0_but_not_below()
     {
         Assert.Equal(0f, BalanceFile.Parse("""{ "raisedStand": { "reach": 0 } }""").Balance.RaisedStand.Reach);
@@ -292,10 +333,13 @@ public class RaisedStandTests
     private static bool Struck(GameWorld world) => world.Events.Any(e => e is GhoulStruck);
 
     private static List<int> TakeOffs(PropKind? kind, Balance balance) => TakeOffsThatDodge(
-        () => kind is null ? Woken(new GameWorld(WithAGhoul(Hall()), balance: balance)) : OnTheProp(kind, balance).World,
+        () => Ready(kind, balance),
         Struck,
         world => world.Events.Any(e => e is GhoulStruck { Hit: true }),
         after: 0);
+
+    private static GameWorld Ready(PropKind? kind, Balance balance) =>
+        kind is null ? Woken(new GameWorld(WithAGhoul(Hall()), balance: balance)) : OnTheProp(kind, balance).World;
 
     // The player has jumped onto the prop, and the ghoul at the far end of the hall wakes up now.
     private static (GameWorld World, Prop Prop) OnTheProp(PropKind kind, Balance balance)

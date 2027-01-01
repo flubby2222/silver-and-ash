@@ -173,6 +173,31 @@ public class RaisedStandWaveTests
         Assert.Equal(TakeOffsThatDodge(() => OnThePodium(Before(Hammering)), WaveHits, WaveHits), with);
     }
 
+    [Theory]
+    [InlineData(0.25f, true)]
+    [InlineData(1f, false)]
+    public void On_a_chair_on_a_podium_the_reach_counts_from_the_floor_of_gorm(float podium, bool hit)
+    {
+        // The chair alone is within reach of the wave; on the high podium it stands too high above the floor Gorm hammers on.
+        var level = HallOfGorm('.');
+        var flat = InFrontOfTheStart(PropLibrary.Chair);
+        var chair = new Prop(PropLibrary.Chair, flat.Centre.X, flat.Centre.Y, podium);
+        var raised = level.WithCells(
+            from x in Enumerable.Range(0, level.Width)
+            from z in Enumerable.Range(0, 5)
+            where !level[x, z].IsSolid
+            select (x, z, level[x, z] with { FloorHeight = podium }));
+        var world = new GameWorld(raised.WithProps([chair]), 1, Hammering);
+        Climb(world, chair);
+
+        var events = Run(world, PlayerInput.None, 30 * Second);
+
+        Assert.True(StandsOn(world.Player, chair), "The player must still stand up there - else the test proves nothing.");
+        Assert.Equal(0f, world.Gorm!.Position.Y, 2);
+        Assert.Contains(events, e => hit ? e is ShockwaveHit : e is ClubStuck);
+        Assert.Equal(hit, events.Any(e => e is ShockwaveHit));
+    }
+
     [Fact]
     public void Whoever_falls_off_a_podium_is_hit_and_whoever_jumps_off_it_is_not()
     {
