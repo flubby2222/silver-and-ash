@@ -56,7 +56,7 @@ Als `tmp\pause.txt` speichern, dann:
 dotnet run --project src/SilverAndAsh.Game -- --seed 7 --input-script tmp\pause.txt --hidden --out tmp\fahrt-pause
 ```
 
-Das Protokoll liegt unter `tmp\fahrt-pause\logs\`. Zwischen den Zeilen `pause menu` und der folgenden Zeile `run` liegen 180 Bilder, aber (bis auf den Tick des Weiterspielens) kein Tick: Die Welt hat gestanden.
+Das Protokoll liegt unter `tmp\fahrt-pause\logs\`. Zwischen den Zeilen `pause menu` und der folgenden Zeile `run` liegen 180 Bilder, aber nur die ein bis zwei Ticks des Weiterspielens: Die Welt hat gestanden.
 
 ## tools/spiel-fahren.ps1
 
