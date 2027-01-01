@@ -1910,7 +1910,10 @@ public sealed record GormBalance
     /// <summary>... this far (metres) ...</summary>
     public float ShockwaveRadius { get; init; } = 12f;
 
-    /// <summary>... and this high (metres): whoever is higher in the air stays unhurt.</summary>
+    /// <summary>
+    /// ... and this high (metres): whoever has jumped higher stays unhurt - from the floor or from a prop they stood on
+    /// (<see cref="RaisedStandBalance.Reach"/>, issue #1780).
+    /// </summary>
     public float ShockwaveHeight { get; init; } = 0.4f;
 
     /// <summary>A hammer blow that hits nobody gets the club stuck for this long (seconds) ...</summary>
@@ -2180,7 +2183,10 @@ public sealed record CryptWardenBalance
     /// <summary>The health every other living enemy in the ring gets back, never above its maximum.</summary>
     public int RingHeal { get; init; } = 60;
 
-    /// <summary>A player higher than this above its floor (jumping) passes over the ring, in metres.</summary>
+    /// <summary>
+    /// A player who has jumped higher than this passes over the ring, in metres - from its floor or from a prop they stood on
+    /// (<see cref="RaisedStandBalance.Reach"/>, issue #1780).
+    /// </summary>
     public float RingHeight { get; init; } = 0.6f;
 
     /// <summary>Seconds from one ring to the next.</summary>

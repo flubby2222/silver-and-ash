@@ -87,11 +87,16 @@ public sealed partial class CryptWarden
         _stateTicksLeft = _recoverTicks;
     }
 
-    // Every living player in the ring, on the floor (not above RingHeight) and seen by the warden. How many it hurt.
+    // Less than RingHeight above its floor - or standing on a prop, or not high enough above it (issue #1780).
+    private bool RingStrikes(Player player) =>
+        player.Position.Y - Position.Y < _values.RingHeight
+        || RaisedStand.IsStruck(player, Position.Y, _values.RingHeight, _raisedStand);
+
+    // Every living player in the ring, not high enough in the air (RingStrikes) and seen by the warden. How many it hurt.
     private int HurtPlayersInRing(Level level, IReadOnlyList<Player> players, ICollection<GameEvent> events)
     {
         var hurt = 0;
-        foreach (var player in players.Where(player => !player.IsDead && IsInRing(player.Position) && player.Position.Y - Position.Y < _values.RingHeight && CanSee(level, player)))
+        foreach (var player in players.Where(player => !player.IsDead && IsInRing(player.Position) && RingStrikes(player) && CanSee(level, player)))
         {
             player.TakeDamage(_values.RingDamage, events);
             hurt++;

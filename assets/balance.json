@@ -233,7 +233,7 @@
     "ringWindUpTime": 1.8,              // s of warning before the ring goes out - longer than the blow's
     "ringDamage": 25,                   // what the ring does to every player in it who is not in the air
     "ringHeal": 60,                     // health every other living enemy in the ring gets back (never above its maximum)
-    "ringHeight": 0.6,                  // m above its floor: a player higher up (jumping) is above the ring and not hit
+    "ringHeight": 0.6,                  // m: a player who jumped higher is above the ring and not hit - from its floor or from what they stood on (raisedStand.reach)
     "ringInterval": 9,                  // s from one ring to the next (counted from the ring)
     "ringIntervalHurtAllies": 5,        // the same, as long as another enemy in the ring is hurt
     "summonWindUpTime": 2,              // s of warning before the ghouls it calls (#1567) rise out of the floor (provisional)
@@ -287,7 +287,7 @@
     "hammerDamage": 40,
     "shockwaveSpeed": 8,                // m/s along the floor ...
     "shockwaveRadius": 12,              // ... up to this far ...
-    "shockwaveHeight": 0.4,             // ... this high: higher in the air is safe
+    "shockwaveHeight": 0.4,             // ... this high: whoever jumped higher is safe - from the floor or from what they stood on (raisedStand.reach)
     "stuckTime": 2,                     // s the club sticks after a blow that hit nobody ...
     "stuckDamageMultiplier": 2,         // ... meanwhile he takes double damage
     "swingWindUp": 0.6,                 // s: the chain is spun up -> DODGE (ducked)
@@ -686,7 +686,7 @@
   },
 
   "raisedStand": {                      // whoever stands is hit, whoever jumps gets away: a player on a prop or a ledge (issue #1780; provisional)
-    "reach": 1.5                        // m above the enemy's floor at most that a surface does not protect from a ghoul's blow; 0 = only its own floor counts
+    "reach": 1.5                        // m above the enemy's floor at most that a surface does not protect: from a ghoul's blow, Gorm's shock waves and the warden's light ring; 0 = only its own floor counts
   },
 
   "weight": {                           // what the weight class of an enemy does to every push (issue #1087; provisional)

@@ -39,8 +39,7 @@ public sealed partial class Gorm
             }
 
             _reachedByCrashWave.Add(player.Id);
-            var aboveFloor = player.Position.Y - level.CellAt(player.Position).FloorHeight;
-            if (aboveFloor < _gorm.ShockwaveHeight && !IsCovered(level, origin, player.Position))
+            if (WaveStrikes(level, player) && !IsCovered(level, origin, player.Position))
             {
                 player.TakeDamage(_gorm.HammerDamage, events);
                 events.Add(new ShockwaveHit(player.Id));
