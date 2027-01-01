@@ -20,9 +20,9 @@ public class PropLibraryTests
     };
 
     // Paket 1 is measured on its accepted models; those of the dungeon cell (issue #1475) and of Paket 4 (issue #1531) were
-    // moved onto the middle of their body for the game, so they are measured there.
+    // moved onto the middle of their body for the game, so they are measured there. So is the jug of Paket 5 (issue #1867).
     private static readonly string[] MeasuredInTheGame =
-        ["wand_ketten", "kerkerkette", "strohbett", "eisenkaefig", "haengekette", "gittertuer", "betbank", "grabkreuz", "teppich"];
+        ["wand_ketten", "kerkerkette", "strohbett", "eisenkaefig", "haengekette", "gittertuer", "betbank", "grabkreuz", "teppich", "tonkrug"];
 
     public static TheoryData<string> Names => [.. PropLibrary.Kinds.Select(kind => kind.Name)];
 

@@ -552,3 +552,4 @@ candles-crowd | ticks 1 menu None ----- | Twelve candle stands in one room (issu
 hall-props-corner | ticks 1 menu None ----- | The two barrels and the bucket in the corner beside the gate of Gorm's hall (issue #1855).
 hall-props-urn | ticks 1 menu None ----- | The urn beside the gate of Gorm's hall (issue #1855).
 hall-props-bucket | ticks 1 menu None ----- | The bucket at the end wall of Gorm's hall (issue #1855).
+hall-props-jug | ticks 1 menu None ----- | The jug by the west wall of Gorm's hall (issue #1867).

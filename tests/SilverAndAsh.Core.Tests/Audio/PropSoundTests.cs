@@ -23,6 +23,7 @@ public class PropSoundTests
         { "chair", SoundKind.PropBreakSmallWood },
         { "bucket", SoundKind.PropBreakSmallWood },
         { "urn", SoundKind.PropBreakClay },
+        { "jug", SoundKind.PropBreakClay },
         { "pumpkin", SoundKind.PropBreakSoft },
     };
 

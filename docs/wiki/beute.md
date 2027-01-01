@@ -58,13 +58,14 @@ Beim Bau der Welt wird für jeden zerbrechlichen Prop gewürfelt, ob Silber dari
 | Kisten des Stapels (groß, mittel, klein, jede für sich) | ja | Behälter, zerbrechen (`balance:props.silverChances.largeCrate`, `.mediumCrate`, `.smallCrate`) |
 | Eimer | ja | Behälter, zerbricht (`balance:props.silverChances.bucket`) |
 | Urne | ja | Behälter, zerbricht (`balance:props.silverChances.urn`) |
+| Tonkrug | ja | Behälter, zerbricht (`balance:props.silverChances.jug`) |
 | Kürbis | ja | zählt als Behälter, zerbricht (`balance:props.silverChances.pumpkin`) |
 | Tisch, Stuhl, Betbank | ja, seltener | Möbel, zerbrechen (`balance:props.silverChances.table`, `.chair`, `.pew`) |
 | Strohbett | nein | zerbricht noch nicht (Bruchmodell fehlt, #1533) |
 | Kerzenständer, Wand mit Ketten, Kerkerkette mit Kugel, Eisenkäfig, Hängekette, Gittertür | nein | Eisen oder Stein, zerbricht nie |
-| Fässer, Eimer und Urne in Gorms Halle | ja | Behälter wie überall (`breakable`-Zeilen in [great-hall.fittings](../../assets/rooms/boss/great-hall.fittings), Issue #1855) |
+| Fässer, Eimer, Urne und Tonkrug in Gorms Halle | ja | Behälter wie überall (`breakable`-Zeilen in [great-hall.fittings](../../assets/rooms/boss/great-hall.fittings), Issues #1855, #1867) |
 | Särge (Krypta-Schatzraum, Bossraum) | nein | feste Ausstattung des Raums, kein Prop, zerbricht nie |
-| Tonkrug, zerbrochener Stuhl, Kerzen, Gebeine und Kugelkette im Bossraum | nein | feste Ausstattung des Raums, kein Prop: zerbricht nie (der Tonkrug hat noch kein angenommenes Bruchmodell) |
+| Zerbrochener Stuhl, Kerzen, Gebeine und Kugelkette im Bossraum | nein | feste Ausstattung des Raums, kein Prop: zerbricht nie |
 | Regale (Wandnischen mit Bord: Flaschen, Kerzen, Schädel) | nein | Teil der Wand, ohne Trefferkörper |
 | Truhen-Nischen (die Buchten der Schatzräume) | nein | Mauerwerk; die Truhe darin gibt Ausrüstung |
 | Truhen | nein | geben Ausrüstung, kein Silber (vorläufig, Issue #1814) |

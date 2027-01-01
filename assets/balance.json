@@ -530,7 +530,8 @@
       "chair": 1,
       "bucket": 1,
       "urn": 1,
-      "pew": 2                          // shows its damaged model after the first hit (#1531)
+      "pew": 2,                         // shows its damaged model after the first hit (#1531)
+      "jug": 1                          // the jug of Gorm's hall (#1867)
     },
     "dashDamage": 1,                    // hits a player's dash into a prop counts as, once per dash (0 = off; #1737)
     // How often a broken prop had silver inside, kind by kind (0 = never, 1 = always; #1814): containers more often than
@@ -545,7 +546,8 @@
       "chair": 0.1,
       "bucket": 0.25,
       "urn": 0.25,
-      "pew": 0.1                        // furniture
+      "pew": 0.1,                       // furniture
+      "jug": 0.25                       // a container, like the urn (#1867)
     },
     "silverMin": 1,                     // a prop with silver holds 1 to 3 (provisional)
     "silverMax": 3,
