@@ -163,6 +163,26 @@ public class BatTallBoxesTests
         AssertGetsPast(flight, place => (place.X - 10f) * direction);
     }
 
+    // The place behind the first pillar lies beside the next one. It looks anew when it gets there - and not just because the way
+    // there is straight, for then it would see the box again in the next tick.
+    [Theory]
+    [InlineData(1f, 16f, 1.9f, 17f, 10f, 4.5f)]
+    [InlineData(-1f, 16f, 1.9f, 17f, 14f, 4.5f)]
+    [InlineData(1f, 16.6f, 1.5f, 13.5f, 11f, 4f)]
+    [InlineData(-1f, 16.6f, 1.5f, 13.5f, 13f, 4f)]
+    public void Between_two_pillars_it_does_not_tremble(
+        float direction, float secondX, float further, float middleX, float middleZ, float radius)
+    {
+        var level = Open.WithProps([new Prop(Pillar, 16.6f, 12f), new Prop(Pillar, secondX, 12f + direction * further)]);
+        var circle = new BatCircle(new Vector3(middleX, 0f, middleZ), radius, direction, 3f);
+
+        var flight = Fly(level, circle, new Vector3(17.6f, 2.2f, 12f - direction), 2 * Second);
+
+        var turns = Enumerable.Range(2, flight.Count - 2)
+            .Count(tick => Vector3.Dot(flight[tick - 1] - flight[tick - 2], flight[tick] - flight[tick - 1]) < 0f);
+        Assert.True(turns <= 3, $"It turned back {turns} times.");
+    }
+
     // It keeps the place behind the pillar it heads for - until its circle is another one.
     [Theory]
     [InlineData(1f, 0.4f, true)]
