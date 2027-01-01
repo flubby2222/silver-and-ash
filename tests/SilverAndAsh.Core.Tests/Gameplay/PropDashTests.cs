@@ -17,8 +17,8 @@ public class PropDashTests
     private static readonly PropKind[][] Groups =
     [
         // The hanging chain and the iron ball let a body through, so a dash may well end in them (issue #1475); the flat rug
-        // lets everything through and cannot be climbed onto (issue #1531).
-        .. PropLibrary.Kinds.Where(kind => kind.Name is not ("hanging chain" or "ball and chain" or "rug")).Select(kind => new[] { kind }),
+        // lets everything through and cannot be climbed onto (issue #1531); the candle group is like the ball (issue #1544).
+        .. PropLibrary.Kinds.Where(kind => kind.Name is not ("hanging chain" or "ball and chain" or "rug" or "candle group")).Select(kind => new[] { kind }),
         [PropLibrary.Table, PropLibrary.Chair],
         [PropLibrary.Bucket, PropLibrary.Barrel],
     ];

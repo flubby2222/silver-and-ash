@@ -91,6 +91,7 @@ public class PropLibraryTests
     [InlineData("straw bed", true, true, true)]
     [InlineData("grave cross", true, true, true)]   // issue #1531
     [InlineData("rug", false, false, false)]
+    [InlineData("candle group", false, true, true)]  // issue #1544: like the ball
     public void What_the_pieces_of_the_dungeon_cell_stop(string name, bool way, bool shots, bool sight)
     {
         var kind = Kind(name);

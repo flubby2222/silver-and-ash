@@ -43,8 +43,9 @@ public class PropTests
 
     // Rule of issue #1475 (call of the human, 2026-12-27): the ball of the dungeon chain and the hanging chain cannot be
     // broken and let bodies and blows through, only shots end at them. Issue #1531: the rug lies flat and stops nothing at
-    // all. These by name, every other prop stops a player.
-    private static readonly string[] OneGetsPast = ["ball and chain", "hanging chain", "rug"];
+    // all. Issue #1544, the same call for a second small piece that cannot be broken: the candle group is like the ball.
+    // These by name, every other prop stops a player.
+    private static readonly string[] OneGetsPast = ["ball and chain", "hanging chain", "rug", "candle group"];
 
     public static TheoryData<string, int> WhatStandsInTheWay
     {
@@ -62,7 +63,7 @@ public class PropTests
     }
 
     [Fact]
-    public void Only_the_iron_ball_the_hanging_chain_and_the_rug_let_a_player_past()
+    public void Only_the_iron_ball_the_hanging_chain_the_rug_and_the_candle_group_let_a_player_past()
     {
         var past = PropLibrary.Kinds.Where(kind =>
         {

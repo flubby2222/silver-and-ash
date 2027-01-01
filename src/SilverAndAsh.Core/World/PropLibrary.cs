@@ -142,13 +142,13 @@ public static class PropLibrary
 
     /// <summary>
     /// The candles standing together on the floor; they burn, as in Gorm's hall (issue #1855), and their light hangs where
-    /// it does there. As a prop it is in the way like the candle stand, a centimetre above a step: one does not walk up into
-    /// the flames.
+    /// it does there. Small and not to be broken, they are like the iron ball of a shackle (issue #1544): players, enemies and
+    /// blows pass through; a shot ends at them. In the hall they are only a picture.
     /// </summary>
     public static PropKind CandleGroup { get; } =
         new("candle group", "kerzengruppe", PropBody.Round(0.32f, 0.41f), PropAlignment.Corner, PropMaterial.Iron)
         {
-            Breaks = false,
+            BlocksWay = false, Breaks = false,
             Light = new PropLight(RoomLightKind.Candelabrum, new Vector3(0f, 0.55f, 0.18f), "flammen_gruppe"),
         };
 
