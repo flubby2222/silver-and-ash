@@ -22,3 +22,12 @@ hält: „B ist es.“ (2026-12-23, Einbau #1459).
 **Beim Wiederverwenden zu beachten:** Die Modelle dazu liegen unter `design/archiv/modelle/wurfmesser-vor-1459/`. Der alte Ärmel
 `old_pistol_hand.glb` ist weiter im Spiel (Armbrust, Gewehr, Donnerbüchse). Flug und Steckenbleiben (`Flying`, `Stuck`) sind
 unverändert im aktiven Code.
+
+## Die vier letzten Tests zum Fächer (archiviert mit #1651, Stand `e1ae2c9f3`)
+
+- `ThrowingKnivesPoseTests-Auszug.cs`: die vier Tests samt ihren Hilfsgliedern (`HandKnife`, `Cuff`, `Lid`,
+  `KnifeAgainstKnife`, `IsLid`, `BehindLid`, `CutPoints`).
+- `ThrowingKnivesPose-Auszug.cs`: der Rechenteil dazu (`SleeveFile`, `FanRestDegrees`, `FanClosedDegrees`, `InSleeve`).
+
+Zustimmung des Menschen am 27.12. („2. Ja“). `HandFile` und `throwing_knife_hand.glb` bleiben vorerst aktiv: Der Test
+`Both_files_have_the_one_part_and_the_blade_of_the_pose` und die Waffenpalette (`WeaponPaletteTests`) nennen die Datei noch.
