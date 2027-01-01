@@ -421,6 +421,23 @@ public class ShotWidthTests
         Assert.Equal(hits, events.OfType<ProjectileHitPlayer>().Count());
     }
 
+    [Fact]
+    public void A_ball_that_goes_into_the_floor_at_the_feet_of_a_player_still_hits()
+    {
+        // One step a tick, so the only point that touches the player lies 1 cm under the floor; the one before is free of both.
+        const float Speed = 2.9f;
+        var world = new GameWorld(Hall(), 1, Tough);
+        world.Player.PlaceAt(new Vector3(11f, 0f, 11f));
+        var way = Vector3.Normalize(new Vector3(0f, -1f, 1f));
+        var step = way * Speed * SimulationClock.SecondsPerTick;
+        var touch = new Vector3(11f, -0.01f, 11f - BodySizes.Player.Radius - 0.14f);
+        world.Fire(touch - (step * 10f), way, Speed, 5, radius: 0.15f, lifeSeconds: 5f);
+
+        var events = Run(world, PlayerInput.None, SimulationClock.TicksPerSecond);
+
+        Assert.InRange(Assert.Single(events.OfType<ProjectileHitPlayer>()).Point.Y, -0.02f, 0f);
+    }
+
     // ---- Knives in flight ------------------------------------------------------------------------------------------------
 
     [Fact]
@@ -441,7 +458,7 @@ public class ShotWidthTests
     }
 
     /// <summary>A target of one body that says whether it lets knives bounce off.</summary>
-    private sealed class Post(int id, CylinderBody body, bool deflects = false) : ITarget
+    private sealed class Post(int id, CylinderBody body, bool deflects = false, CylinderBody? second = null) : ITarget
     {
         public int Id { get; } = id;
 
@@ -450,6 +467,8 @@ public class ShotWidthTests
         public bool Deflects => deflects;
 
         public CylinderBody Body => body;
+
+        public IReadOnlyList<CylinderBody> ShotBodies { get; } = second is { } other ? [body, other] : [body];
 
         public HitZone ZoneAt(Vector3 point) => HitZone.Head;
 
@@ -524,6 +543,22 @@ public class ShotWidthTests
         var near = new Post(1, Beside(0.2f));
 
         Assert.Equal([(near, HitZone.Body)], OneTick(40f, true, new Post(2, Beside(0.1f), deflects: true), far, near).Struck);
+    }
+
+    [Fact]
+    public void A_knife_sticks_in_the_first_of_several_bodies_it_passes()
+    {
+        var (struck, knives) = OneTick(40f, true, new Post(0, Beside(0.2f), second: Beside(0.4f)));
+
+        Assert.Single(struck);
+        Assert.Equal(Hand.Z + 0.2f, Assert.Single(knives.Stuck).Point.Z, 0.02f);
+    }
+
+    [Fact]
+    public void A_knife_does_not_strike_someone_beside_the_hand_who_is_already_behind_it()
+    {
+        Assert.Empty(OneTick(40f, true, new Post(0, Beside(-0.1f))).Struck);
+        Assert.Single(OneTick(40f, true, new Post(0, Beside(0.1f))).Struck);
     }
 
     [Fact]

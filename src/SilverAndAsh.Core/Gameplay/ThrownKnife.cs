@@ -246,10 +246,13 @@ internal sealed class ThrownKnives
     /// the stone of <paramref name="level"/> or one of <paramref name="targets"/> that can be hit -, or
     /// <paramref name="most"/> if nothing does before that. A target is taken to go on as
     /// <paramref name="movedPerTick"/> says (metres per tick): one that walks into the line is met where it will be,
-    /// not where it is now (issue #842). Changes nothing: for drawing the knife (issue #831), not for the flight itself.
+    /// not where it is now (issue #842). With <paramref name="knife"/>, the one that flies there, someone it only passes
+    /// stops it too, as close as its width says (issue #1028).
+    /// Changes nothing: for drawing the knife (issue #831), not for the flight itself.
     /// </summary>
     internal static float FreeAhead(
-        Level level, IEnumerable<ITarget> targets, Vector3 origin, Vector3 direction, float most, float perTick, Func<ITarget, Vector3> movedPerTick)
+        Level level, IReadOnlyList<ITarget> targets, Vector3 origin, Vector3 direction, float most, float perTick, Func<ITarget, Vector3> movedPerTick,
+        ThrownKnife? knife = null)
     {
         var free = Raycast.AgainstLevel(level, origin, direction, most)?.Distance ?? most;
         foreach (var target in targets.Where(candidate => candidate.IsHittable))
@@ -260,7 +263,37 @@ internal sealed class ThrownKnives
             }
         }
 
-        return free;
+        return knife is null ? free : MathF.Min(free, PassesAhead(knife, level, targets, origin, direction, free, perTick, movedPerTick) ?? free);
+    }
+
+    // Where on the next `most` metres of its line a knife will strike someone it only passes (StrikePassed), if every target
+    // goes on as `movedPerTick` says: tick by tick, as it will look for them. Null if nobody.
+    private static float? PassesAhead(
+        ThrownKnife knife, Level level, IReadOnlyList<ITarget> targets, Vector3 origin, Vector3 direction, float most, float perTick,
+        Func<ITarget, Vector3> movedPerTick)
+    {
+        if (knife.Width.Enemies <= 0f || perTick <= 0f)
+        {
+            return null;
+        }
+
+        var line = WideShot.AgainstLevel(level, origin, direction, knife.RangeLeft, knife.Width.World)?.Distance ?? knife.RangeLeft;
+        var ticks = (int)MathF.Ceiling(MathF.Min(most, line) / perTick);
+        for (var tick = 1; tick <= ticks; tick++)
+        {
+            var ahead = tick;
+            var flown = (tick - 1) * perTick;
+            var from = origin + (direction * flown);
+            var passed = Passed(knife, level, targets, from, direction, perTick, MathF.Min(line - flown, perTick + PassingLook), Moved);
+            if (passed.Count > 0 && !MeetsSomeone(targets, from, direction, line - flown, Moved))
+            {
+                return flown + passed[0].Graze.Distance;
+            }
+
+            Vector3 Moved(ITarget target) => movedPerTick(target) * ahead;
+        }
+
+        return null;
     }
 
     // Where on the next `most` metres of its line a knife meets `target` if that goes on `moved` metres every tick -
@@ -403,19 +436,21 @@ internal sealed class ThrownKnives
         // Looks a little further than it flies: whom it comes nearer to still is the next tick's business.
         var origin = knife.Position;
         var look = endsThere ? free : MathF.Min(knife.RangeLeft, free + PassingLook);
-        var passed = targets.Where(candidate => candidate.IsHittable && !candidate.Deflects)
-            .Select(candidate => (Target: candidate, Graze: Passing(level, candidate, knife.LegStart, origin, knife.Direction, look, knife.Width.Enemies)))
-            .Where(hit => hit.Graze is { } graze && graze.Distance <= free && (graze.Distance > 0f || origin != knife.LegStart))   // not behind the hand
-            .OrderBy(hit => hit.Graze!.Value.Distance)
-            .ToList();
-        if (passed.Count == 0 || MeetsSomeone(knife, level, targets))
+        var passed = Passed(knife, level, targets, origin, knife.Direction, free, look, Standing);
+        if (passed.Count == 0)
+        {
+            return null;
+        }
+
+        var line = WideShot.AgainstLevel(level, origin, knife.Direction, knife.RangeLeft, knife.Width.World)?.Distance ?? knife.RangeLeft;
+        if (MeetsSomeone(targets, origin, knife.Direction, line, Standing))
         {
             return null;
         }
 
         foreach (var (target, graze) in passed)
         {
-            knife.Position = graze!.Value.Point;
+            knife.Position = graze.Point;
             if (strike(knife, target, HitZone.Body))
             {
                 return new StuckKnife(knife.Id, knife.Weapon, target, knife.Position, knife.Direction);
@@ -426,29 +461,42 @@ internal sealed class ThrownKnives
         return null;
     }
 
-    // Whether the line of the knife, as far as it may still fly and before the first stone, goes through a target.
-    private static bool MeetsSomeone(ThrownKnife knife, Level level, IReadOnlyList<ITarget> targets)
-    {
-        var line = WideShot.AgainstLevel(level, knife.Position, knife.Direction, knife.RangeLeft, knife.Width.World)?.Distance ?? knife.RangeLeft;
-        return targets.Any(target => target.IsHittable && DistanceTo(target, knife.Position, knife.Direction) <= line);
-    }
+    // Everyone `knife` is nearest to on the next `free` metres from `origin` when it looks `look` metres ahead, nearest first.
+    // `moved` is how far each will have gone by then.
+    private static List<(ITarget Target, Graze Graze)> Passed(
+        ThrownKnife knife, Level level, IReadOnlyList<ITarget> targets, Vector3 origin, Vector3 direction, float free, float look,
+        Func<ITarget, Vector3> moved) =>
+        targets.Where(candidate => candidate.IsHittable && !candidate.Deflects)
+            .Select(candidate => (Target: candidate, Graze: Passing(
+                level, candidate, knife.LegStart, origin, direction, look, knife.Width.Enemies, moved(candidate))))
+            .Where(hit => hit.Graze is { } graze && graze.Distance <= free && (graze.Distance > 0f || origin != knife.LegStart))   // not behind the hand
+            .Select(hit => (hit.Target, hit.Graze!.Value))
+            .OrderBy(hit => hit.Value.Distance)
+            .ToList();
+
+    // Whether the next `line` metres from `origin` go through a target.
+    private static bool MeetsSomeone(IReadOnlyList<ITarget> targets, Vector3 origin, Vector3 direction, float line, Func<ITarget, Vector3> moved) =>
+        targets.Any(target => target.IsHittable && DistanceTo(target, origin - moved(target), direction) <= line);
+
+    private static Vector3 Standing(ITarget target) => Vector3.Zero;
 
     /// <summary>
     /// Where a shot from <paramref name="origin"/> in <paramref name="direction"/> (length 1) passes the nearest shot body of
     /// <paramref name="target"/> within <paramref name="reach"/> metres, if no more than <paramref name="radius"/> metres
     /// from it and an exact shot from <paramref name="start"/>, where its straight line began, could have hit it there (issue #1028).
+    /// The target stands <paramref name="moved"/> from where it is now.
     /// </summary>
     internal static Graze? Passing(
-        Level level, ITarget target, Vector3 start, Vector3 origin, Vector3 direction, float reach, float radius)
+        Level level, ITarget target, Vector3 start, Vector3 origin, Vector3 direction, float reach, float radius, Vector3 moved = default)
     {
         Graze? nearest = null;
         foreach (var body in target.ShotBodies)
         {
-            if (WideShot.Past(origin, direction, reach, body, radius) is { } graze
+            if (WideShot.Past(origin - moved, direction, reach, body, radius) is { } graze
                 && (nearest is null || graze.Distance < nearest.Value.Distance)
-                && WideShot.IsOpen(level, start, graze.Point))
+                && WideShot.IsOpen(level, start, graze.Point + moved))
             {
-                nearest = graze;
+                nearest = graze with { Point = graze.Point + moved };
             }
         }
 

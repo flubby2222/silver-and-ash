@@ -59,7 +59,7 @@ public sealed partial class GameWorld
             {
                 var point = projectile.PreviousPosition + travel * ((float)step / steps);
 
-                var victim = Players.FirstOrDefault(player => !player.IsDead && Touches(Level, point, projectile.Radius, player.Body));
+                var victim = Players.FirstOrDefault(player => !player.IsDead && Touches(Level, lastFree, point, projectile.Radius, player.Body));
                 if (victim is not null)
                 {
                     victim.TakeDamage(projectile.Damage, _events);
@@ -157,15 +157,16 @@ public sealed partial class GameWorld
 
     /// <summary>
     /// Does a ball at <paramref name="centre"/> touch the upright cylinder <paramref name="body"/>? Not through stone: whoever
-    /// stands behind a grille or round a corner is not reached by its rim (issue #1028).
+    /// stands behind a grille or round a corner is not reached by its rim (issue #1028). Seen from <paramref name="free"/>, where
+    /// its middle was last outside the stone: one that goes into the floor at someone's feet still touches them.
     /// </summary>
-    private static bool Touches(Level level, Vector3 centre, float radius, CylinderBody body)
+    private static bool Touches(Level level, Vector3 free, Vector3 centre, float radius, CylinderBody body)
     {
         var flat = new Vector2(centre.X - body.Position.X, centre.Z - body.Position.Z).Length();
         return flat <= body.Radius + radius
             && centre.Y + radius >= body.Position.Y
             && centre.Y - radius <= body.Position.Y + body.Height
-            && WideShot.IsOpenClose(level, centre, WideShot.NearestPoint(body, centre));
+            && WideShot.IsOpenClose(level, free, WideShot.NearestPoint(body, centre));
     }
 
     /// <summary>
