@@ -3,7 +3,7 @@
 //
 //   dotnet run tools/leap-announcements.cs -- [--balance assets/balance.json] [--seeds 40] [--seconds 25] [--chance 1] [--cooldown 1]
 //
-// Every ghoul is a stronger one and nobody dies. With --chance and --cooldown they leap more often than in the game, so that there is something
+// Every ghoul is a stronger one (the limit of elites per room is lifted for that, issue #1812) and nobody dies. With --chance and --cooldown they leap more often than in the game, so that there is something
 // to count; the values as shipped are "--chance 0.25 --cooldown 8". The hall has no walls nearby and one ghoul, the rooms are the combat rooms of
 // assets/rooms with the ghouls they come with; there the player comes in through the doorway and first strays about
 // for a second. The player looks at the ghoul that leaps, or else at the nearest one, and
@@ -47,6 +47,8 @@ var balance = shipped with
     Bat = shipped.Bat with { MaxHealth = Immortal / 100 },
     Variants = shipped.Variants with { Ghoul = shipped.Variants.Ghoul with { MinDistance = 0, Chance = 1f, MaxChance = 1f } },
     GhoulLeap = shipped.GhoulLeap with { Chance = chance, Cooldown = cooldown },
+    // The rooms come with a plan, so the limit of elites per room would make most of their ghouls ordinary ones.
+    Difficulty = shipped.Difficulty with { MaxElitesPerRoom = 1000 },
 };
 var rooms = RoomTemplateParser.LoadAll(Path.Combine("assets", "rooms")).Where(room => room.Kind == RoomKind.Combat).ToList();
 
