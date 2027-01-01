@@ -43,7 +43,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Armbrust-Skelett: jeder Knochen beweglich (#1537):** Das Modell hat statt fünf starrer Teile 27 Knoten mit Drehpunkt (Schädel, Kiefer, Arme, Beine, Armbrust, Sehne und mehr), damit es laufen, spannen und zerfallen kann. Ruhe und Ankündigung sind jetzt zwei Haltungen desselben Modells; `crossbow_skeleton_announce.glb` entfällt. Im Musterraum sieht es aus wie vorher.
 
 ### Behoben
-- **Silber unter einer herabgefallenen Kiste (#1856):** Kommt eine Kiste dort herunter, wo Silber liegt, liegt es jetzt oben auf ihr und ist mit einem Sprung zu holen.
+- **Beute unter einer herabgefallenen Kiste (#1856):** Kommt eine Kiste dort herunter, wo Silber, Blutfläschchen, Munition oder eine Waffe liegt, liegt die Beute jetzt oben auf ihr statt unerreichbar darunter.
 - **Jägerstiefel und Holster als Beute (#1792):** Die Zehenkappe flimmert beim Drehen nicht mehr, der Absatz sitzt an der Sohle, und am Holster klafft kein Spalt mehr.
 - **Der Unterkiefer der Ghule hängt nicht mehr in der Luft (#1826):** Reißt ein Ghul das Maul auf, verbinden Wangen und Rachen den Kiefer mit dem Schädel. Das gilt auch für den großen Ghul.
 - **Der mittlere Teleporter steht auf halbem Weg (#1809, vorläufig):** „Midway Hall“ liegt jetzt in einem Kampfraum auf dem kürzesten Weg vom Start zum Bosstor statt meist am Ende eines toten Arms. Derselbe Seed bringt sonst dieselben Räume, Gegner, Truhen und Brunnen; nur vereinzelt sehen die Wände in den zwei betroffenen Räumen anders aus.
