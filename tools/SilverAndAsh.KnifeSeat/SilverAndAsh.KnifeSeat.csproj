@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../tests/SilverAndAsh.Core.Tests/Presentation/EnemiesAsDrawn.cs" />
+    <Compile Include="../../tests/SilverAndAsh.Core.Tests/Presentation/KnifeThrows.cs" />
     <ProjectReference Include="../../src/SilverAndAsh.Core/SilverAndAsh.Core.csproj" />
   </ItemGroup>
 </Project>

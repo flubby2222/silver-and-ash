@@ -73,6 +73,43 @@ internal sealed class EnemiesAsDrawn
     /// <summary>How far the enemy <paramref name="id"/> trembles (<see cref="EnemyTremble.OffsetOf"/>).</summary>
     public Vector3 OffsetOf(int id) => _tremble.OffsetOf(id);
 
+    /// <summary>The triangles of the figure <paramref name="id"/> where it was last drawn - straight from its model, not out of the <see cref="FigureSkin"/>.</summary>
+    public IEnumerable<(Vector3 A, Vector3 B, Vector3 C)> TrianglesOf(int id)
+    {
+        var frames = Figures.Of(id).Frames.ToArray();
+        var model = _world.Ghouls.FirstOrDefault(ghoul => ghoul.Id == id) is { } ghoul ? ghoul.IsVariant ? _strongGhoul : _ghoul
+            : _world.Bats.Any(bat => bat.Id == id) ? _bat
+            : _world.CrossbowSkeletons.Any(skeleton => skeleton.Id == id) ? _skeleton
+            : _world.CryptWardens.Any(warden => warden.Id == id) ? _warden
+            : _world.Gorm?.Id == id ? _gormModel : null;
+        var parts = model?.Parts ?? [BoxesAsParts()];
+        for (var part = 0; part < parts.Count; part++)
+        {
+            var (corners, triangles) = parts[part];
+            for (var i = 0; i < triangles.Count; i += 3)
+            {
+                yield return (Vector3.Transform(corners[triangles[i]], frames[part]), Vector3.Transform(corners[triangles[i + 1]], frames[part]), Vector3.Transform(corners[triangles[i + 2]], frames[part]));
+            }
+        }
+
+        static (IReadOnlyList<Vector3>, IReadOnlyList<ushort>) BoxesAsParts()
+        {
+            var (corners, triangles) = (new List<Vector3>(), new List<ushort>());
+            foreach (var (size, centre) in DummyBoxes)
+            {
+                foreach (var outward in new[] { Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ, -Vector3.UnitX, -Vector3.UnitY, -Vector3.UnitZ })
+                {
+                    var (right, up) = (new Vector3(outward.Y, outward.Z, outward.X), new Vector3(outward.Z, outward.X, outward.Y));
+                    var first = (ushort)corners.Count;
+                    corners.AddRange(new[] { -right - up, right - up, right + up, up - right }.Select(side => centre + ((outward + side) * size / 2f)));
+                    triangles.AddRange([first, (ushort)(first + 1), (ushort)(first + 2), first, (ushort)(first + 2), (ushort)(first + 3)]);
+                }
+            }
+
+            return (corners, triangles);
+        }
+    }
+
     /// <summary>After a tick of the world: its events, before anything is drawn.</summary>
     public void Tick()
     {
@@ -273,7 +310,7 @@ internal sealed class EnemiesAsDrawn
 
     private static Matrix4x4 Placed(Vector3 position, Vector3 facing) => Matrix4x4.CreateRotationY(YawOf(facing)) * Matrix4x4.CreateTranslation(position);
 
-    private sealed record Model(Rig Rig, Vector3[] Pivots, FigureSkin Skin)
+    private sealed record Model(Rig Rig, Vector3[] Pivots, FigureSkin Skin, IReadOnlyList<(IReadOnlyList<Vector3> Corners, IReadOnlyList<ushort> Triangles)> Parts)
     {
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Model> Read = new();
 
@@ -283,9 +320,10 @@ internal sealed class EnemiesAsDrawn
             var meshes = GlbMeshes.Read(file);
             var nodes = GlbScene.Read(file);
             Vector3[] pivots = [.. parts.Select(part => nodes.First(node => node.Name == part.Name).Pivot)];
-            return new Model(new Rig(parts, pivots), pivots, new FigureSkin(parts.Select((part, index) => (
+            var surfaces = parts.Select((part, index) => (
                 (IReadOnlyList<Vector3>)[.. meshes[part.Name].Corners.Select(corner => corner - pivots[index])],
-                (IReadOnlyList<ushort>)(solid?.Invoke(index) ?? true ? [.. meshes[part.Name].Triangles.Select(corner => (ushort)corner)] : []))).ToList()));
+                (IReadOnlyList<ushort>)(solid?.Invoke(index) ?? true ? [.. meshes[part.Name].Triangles.Select(corner => (ushort)corner)] : []))).ToList();
+            return new Model(new Rig(parts, pivots), pivots, new FigureSkin(surfaces), surfaces);
         });
     }
 }

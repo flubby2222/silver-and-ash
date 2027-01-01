@@ -10,14 +10,11 @@
 // bend over the last metres (FlightTrails.BendMetres) and, in brackets, without it.
 using System.Globalization;
 using System.Numerics;
-using SilverAndAsh.Core;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
-using SilverAndAsh.Core.Photos;
 using SilverAndAsh.Core.Physics;
 using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Core.Tests.Presentation;
-using SilverAndAsh.Core.World;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 var hitsWanted = int.Parse(Option("--hits") ?? "150");
@@ -32,11 +29,10 @@ const int FlightTicks = 60;
 const int LaterTicks = 30;
 const float HandleLength = 0.146f;
 
-string[] enemies = ["ghoul", "strong-ghoul", "bat", "skeleton", "warden", "gorm", "dummy"];
 Console.WriteLine($"Up to {hitsWanted} hits per enemy and state, error {error * 180f / MathF.PI:0.0} degrees, seed {seed}; centimetres, before -> now\n");
 Console.WriteLine("| Enemy | State | Hit | Knives | Gap, median | Gap, largest | Gap later, largest | Handle seen | Shift, median / largest | Step, largest |");
 Console.WriteLine("|---|---|---|---|---|---|---|---|---|---|");
-foreach (var enemy in enemies.Where(enemy => only is null || enemy == only))
+foreach (var enemy in KnifeThrows.Enemies.Where(enemy => only is null || enemy == only))
 {
     foreach (var awake in enemy == "dummy" ? [false] : new[] { false, true })
     {
@@ -81,13 +77,11 @@ List<Hit> Throw(string enemy, bool awake)
     var hits = new List<Hit>();
     for (var shot = 0; shot < hitsWanted * 4 && hits.Count < hitsWanted; shot++)
     {
-        var world = World(enemy, awake, distances[shot % distances.Count], seed + shot);
+        var world = KnifeThrows.World(enemy, awake, distances[shot % distances.Count], seed + shot);
         var drawn = new EnemiesAsDrawn(world, file => Path.Combine(models, file));
         var knives = new KnivesAsDrawn(drawn.Figures);
         var straight = new KnivesAsDrawn(drawn.Figures, bends: false);
-        world.Give(world.Player, GiveOptions.Find("throwingknives"));
-        var slot = Enumerable.Range(0, world.Player.RangedSlots.Count).First(index => world.Player.RangedSlots[index]?.Kind == WeaponKind.ThrowingKnives);
-        var off = new Vector2(Normal(random), Normal(random)) * error;
+        var slot = KnifeThrows.Take(world);
         var wait = DrawTicks + random.Next(120);
         for (var tick = 0; tick < wait; tick++)
         {
@@ -95,17 +89,11 @@ List<Hit> Throw(string enemy, bool awake)
             drawn.Figures.Finish();
         }
 
-        if (world.Targets.FirstOrDefault(target => target.IsHittable) is not { } target)
+        if (!KnifeThrows.Aim(world, random, error))
         {
             continue;
         }
 
-        var bodies = target.ShotBodies;
-        var body = bodies[random.Next(bodies.Count)];
-        var to = body.Position + new Vector3(0f, body.Height * random.NextSingle(), 0f) - world.Player.EyePosition;
-        var (yaw, pitch) = (MathF.Atan2(to.X, to.Z) + off.X, MathF.Atan2(to.Y, new Vector2(to.X, to.Z).Length()) + off.Y);
-        PhotoStudio.Face(
-            world.Player, world.Player.EyePosition + new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch)));
         if (One(world, drawn, knives, straight) is { } hit)
         {
             hits.Add(hit);
@@ -194,46 +182,6 @@ static bool HandleSeen(DrawnFigure figure, Matrix4x4 pose, Vector3 eye) =>
     new[] { 0.3f, 0.65f, 1f }.Count(share => figure.Skin!.Crossed(figure.Frames, eye, At(pose, -HandleLength * share)) is null) >= 2;
 
 static float Across(Vector3 way, Vector3 direction) => (way - (direction * Vector3.Dot(way, direction))).Length();
-
-static float Normal(Random random) =>
-    MathF.Sqrt(-2f * MathF.Log(1f - random.NextSingle())) * MathF.Cos(MathF.Tau * random.NextSingle());
-
-static GameWorld World(string enemy, bool awake, int distance, int seed)
-{
-    var balance = Balance.Default;
-    var slow = awake ? 1f : 0f;
-    var strong = enemy == "strong-ghoul" ? 1f : 0f;
-    balance = balance with
-    {
-        Player = balance.Player with { MaxHealth = 1_000_000 },
-        Ghoul = balance.Ghoul with { Speed = balance.Ghoul.Speed * slow, MaxHealth = 1_000_000 },
-        GhoulLeap = awake ? balance.GhoulLeap : balance.GhoulLeap with { MinDistance = 1000f, MaxDistance = 1000f },
-        Variants = balance.Variants with { Ghoul = balance.Variants.Ghoul with { MinDistance = 0, Chance = strong, ChancePerStep = 0f, MaxChance = strong } },
-        Dummy = balance.Dummy with { MaxHealth = 1_000_000 },
-        Bat = balance.Bat with
-        {
-            CircleSpeed = awake ? balance.Bat.CircleSpeed : 0.001f, FlySpeed = awake ? balance.Bat.FlySpeed : 0.001f, SightRange = awake ? balance.Bat.SightRange : 0f,
-            MaxHealth = 1_000_000,
-        },
-        CrossbowSkeleton = balance.CrossbowSkeleton with { WalkSpeed = balance.CrossbowSkeleton.WalkSpeed * slow, EvadeSpeed = balance.CrossbowSkeleton.EvadeSpeed * slow, MaxHealth = 1_000_000 },
-        CryptWarden = balance.CryptWarden with { Speed = balance.CryptWarden.Speed * slow, MaxHealth = 1_000_000 },
-        Gorm = balance.Gorm with { Speed = balance.Gorm.Speed * slow, MaxHealth = 1_000_000 },
-    };
-
-    // A hall 7 cells wide, the player in the third row; the enemy `distance` metres before them by whole cells of 2 m.
-    var row = 2 + (distance / 2);
-    char? symbol = enemy switch { "ghoul" or "strong-ghoul" => 'G', "bat" => 'B', "gorm" => 'T', "dummy" => 'D', _ => null };
-    var level = LevelParser.Parse(string.Join('\n', Enumerable.Range(0, row + 6).Select(z => string.Concat(Enumerable.Range(0, 7).Select(
-        x => (x, z) == (3, 2) ? 'P' : (x, z) == (3, row) && symbol is { } there ? there : '.')))));
-    (int, int)[] cell = [(3, row)];
-    level = enemy switch
-    {
-        "skeleton" => level.WithEnemies([], [], skeletonCells: cell),
-        "warden" => level.WithEnemies([], [], wardenCells: cell),
-        _ => level,
-    };
-    return new GameWorld(level, seed, balance);
-}
 
 internal readonly record struct Stuck(float Gap, float Later, bool Handle);
 

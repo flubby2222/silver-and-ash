@@ -13,10 +13,13 @@ public readonly record struct KnifeSeat(int Part, Vector3 Point, Vector3 Inward)
     public const float Ahead = 2f;
 
     /// <summary>... and at most so far before it, where the drawn figure reaches out of that body (an arm, a crossbow).</summary>
-    public const float Before = 0.5f;
+    public const float Before = 1f;
 
     /// <summary>The blade goes into the skin at most so far from straight (degrees): a knife that only grazed is seen to stick, not to lie on it.</summary>
     public const float MostSlantDegrees = 50f;
+
+    // The seat on the way a knife is drawn on may be so much farther beside its line in the rules than the one on that line (metres).
+    private const float Astray = 0.1f;
 
     // From the point where the blade goes in to the end of the handle, and how far behind that the thrower's view of it is kept clear (metres).
     private const float Outside = 0.24f;
@@ -43,10 +46,27 @@ public readonly record struct KnifeSeat(int Part, Vector3 Point, Vector3 Inward)
     }
 
     /// <summary>
+    /// The seat of a knife that came to <paramref name="figure"/> as <paramref name="hit"/> says: straight ahead on the way it is
+    /// drawn on, so it does not turn aside at the last moment - or on its line in the rules, if that way leads too far off it.
+    /// </summary>
+    public static KnifeSeat? Find(DrawnFigure figure, KnifeHit hit)
+    {
+        var onLine = Find(figure, hit.Point, hit.Direction, hit.Flown);
+        if (onLine is not { } plain || hit.Drawn == hit.Point)
+        {
+            return onLine;
+        }
+
+        return Find(figure, hit.Drawn, hit.Heading, hit.Flown) is { } drawn && Aside(drawn) <= Aside(plain) + Astray ? drawn : onLine;
+
+        float Aside(KnifeSeat seat) => Vector3.Cross(seat.Point - hit.Point, hit.Direction).Length();
+    }
+
+    /// <summary>
     /// The knife <paramref name="id"/>, which flew along <paramref name="direction"/>, in this seat of <paramref name="figure"/>,
     /// from its file into the world. Its handle hangs as in stone (<see cref="ThrowingKnivesPose.Stuck"/>), but the blade goes
-    /// through the very point of the skin; where another part of the figure would hide the handle it hangs to the other side
-    /// or not at all.
+    /// through the very point of the skin; where another part of the figure would hide the handle it hangs to the other side,
+    /// not at all, or stands straight out of the skin.
     /// </summary>
     public Matrix4x4 PoseIn(DrawnFigure figure, Vector3 direction, int id)
     {
@@ -54,9 +74,15 @@ public readonly record struct KnifeSeat(int Part, Vector3 Point, Vector3 Inward)
         var into = Steepened(Hanging(direction, id), Inward);
         if (!IsSeen(figure, into, direction))
         {
-            var otherSide = Steepened(Hanging(direction, id + 1), Inward);
-            var straight = Steepened(direction, Inward);
-            into = IsSeen(figure, otherSide, direction) ? otherSide : IsSeen(figure, straight, direction) ? straight : into;
+            ReadOnlySpan<Vector3> others = [Steepened(Hanging(direction, id + 1), Inward), Steepened(direction, Inward), Inward];
+            foreach (var other in others)
+            {
+                if (IsSeen(figure, other, direction))
+                {
+                    into = other;
+                    break;
+                }
+            }
         }
 
         return ThrowingKnivesPose.Flying(Point + (into * ThrowingKnivesPose.ThrownStuckDepth), into, 0f);
@@ -88,10 +114,11 @@ public readonly record struct KnifeSeat(int Part, Vector3 Point, Vector3 Inward)
 }
 
 /// <summary>
-/// How a knife came to the figure it hit, in the picture: it was drawn towards <paramref name="Point"/> along
-/// <paramref name="Direction"/> (length 1), after <paramref name="Flown"/> metres.
+/// How a knife came to the figure it hit: in the rules on its line at <paramref name="Point"/>, flying along
+/// <paramref name="Direction"/>, after <paramref name="Flown"/> metres; in the picture towards <paramref name="Drawn"/>, along
+/// <paramref name="Heading"/> (both directions of length 1).
 /// </summary>
-public readonly record struct KnifeHit(Vector3 Point, Vector3 Direction, float Flown);
+public readonly record struct KnifeHit(Vector3 Point, Vector3 Direction, float Flown, Vector3 Drawn, Vector3 Heading);
 
 /// <summary>A knife as it is drawn in a figure: from its file into the world (<paramref name="Pose"/>) and where it goes into the skin.</summary>
 public readonly record struct SeatedKnife(Matrix4x4 Pose, Vector3 Point);
@@ -122,8 +149,7 @@ public sealed class StuckKnifeSeats(DrawnFigures figures)
 
         if (!_seats.TryGetValue(knife.Id, out var seat))
         {
-            var came = hit ?? new KnifeHit(knife.Point, knife.Direction, KnifeSeat.Before);
-            if (KnifeSeat.Find(figure, came.Point, came.Direction, came.Flown) is not { } found
+            if ((hit is { } came ? KnifeSeat.Find(figure, came) : KnifeSeat.Find(figure, knife.Point, knife.Direction)) is not { } found
                 || !Matrix4x4.Invert(figure.Frames[found.Part], out var intoPart))
             {
                 return null;

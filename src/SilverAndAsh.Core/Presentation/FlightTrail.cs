@@ -362,7 +362,7 @@ public sealed class FlightTrails(TrailLook look, Func<GameEvent, TrailTurn?> tur
             {
                 var before = way.Points.Count > 1 ? way.Points[^2] : way.Last;
                 var onLine = before + (direction * Vector3.Dot(way.Last - before, direction));   // one that grazed somebody was put on their body (issue #1028)
-                return Towards(onLine + way.Aside, before + way.BesideAt(way.PreviousLead), direction, way.Length);
+                return Hit(onLine, direction, way.Length, way.Aside, before + way.BesideAt(way.PreviousLead));
             }
         }
 
@@ -386,8 +386,8 @@ public sealed class FlightTrails(TrailLook look, Func<GameEvent, TrailTurn?> tur
                 && figures.InTheLastPicture(met.Id) is { } figure)
             {
                 var point = hit - (MovedInThisTick(met) * steps);
-                var (goal, heading, flown) = Towards(hit + before, knife.Position + way.BesideAt(way.Length), knife.Direction, way.Length + free);
-                if (KnifeSeat.Find(figure, goal + point - hit, heading, flown) is { } seat)
+                var at = knife.Position + way.BesideAt(way.Length) + point - hit;
+                if (KnifeSeat.Find(figure, Hit(point, knife.Direction, way.Length + free, before, at)) is { } seat)
                 {
                     way.Aside = seat.Point - point;
                     return (free, way.Aside);
@@ -398,9 +398,12 @@ public sealed class FlightTrails(TrailLook look, Func<GameEvent, TrailTurn?> tur
         return (perTick, Vector3.Zero);
     }
 
-    // A knife drawn at `at` goes to `goal`; when it is as good as there, along `direction` as in the rules.
-    private static KnifeHit Towards(Vector3 goal, Vector3 at, Vector3 direction, float flown) =>
-        new(goal, Vector3.Dot(goal - at, direction) > 0.2f ? Vector3.Normalize(goal - at) : direction, flown);
+    // A knife that hits at `point` in the rules and is drawn at `at`, on the way to `aside` of that point; when it is as good as there, along `direction` as in the rules.
+    private static KnifeHit Hit(Vector3 point, Vector3 direction, float flown, Vector3 aside, Vector3 at)
+    {
+        var ahead = point + aside - at;
+        return new KnifeHit(point, direction, flown, point + aside, Vector3.Dot(ahead, direction) > 0.2f ? Vector3.Normalize(ahead) : direction);
+    }
 
     // The target that will have `point` in one of its bodies, or no more than `within` metres outside, when it has moved on `steps` ticks.
     private ITarget? MetAt(List<ITarget> targets, Vector3 point, float steps, float within)
