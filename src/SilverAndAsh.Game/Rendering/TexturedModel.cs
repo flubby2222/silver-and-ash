@@ -203,6 +203,13 @@ internal sealed class TexturedModel : IDisposable
         DrawPart(index, frame, _parts[index].Positions, tint, TextureFor(index, alternate), uvOffset, unlit ? 1f : 0f);
 
     /// <summary>
+    /// Draws one part; <paramref name="mirrored"/>: the frame mirrors, so the corners of each triangle are taken the other
+    /// way round (a prop of a mirrored hall, issue #1855).
+    /// </summary>
+    public void DrawMirrorablePart(int index, Matrix4x4 frame, bool mirrored) =>
+        DrawPart(index, frame, _parts[index].Positions, 1f, TextureFor(index, null), default, 0f, mirrored);
+
+    /// <summary>
     /// Draws one part with <paramref name="texture"/> in place of its own, every side lifted by <paramref name="selfLit"/>
     /// (0..1) from its shading to full brightness (issue #1808: a mirror on its way to shining).
     /// </summary>
@@ -257,7 +264,8 @@ internal sealed class TexturedModel : IDisposable
 
     private Texture2D TextureFor(int index, int? alternate) => alternate is { } chosen ? _alternates[chosen] : _parts[index].Texture;
 
-    private void DrawPart(int index, Matrix4x4 frame, ReadOnlySpan<Vector3> positions, float tint, Texture2D texture, Vector2 uvOffset, float selfLit)
+    private void DrawPart(
+        int index, Matrix4x4 frame, ReadOnlySpan<Vector3> positions, float tint, Texture2D texture, Vector2 uvOffset, float selfLit, bool mirrored = false)
     {
         if (Hidden)
         {
@@ -280,8 +288,10 @@ internal sealed class TexturedModel : IDisposable
         Rlgl.CheckRenderBatchLimit(part.Indices.Length);
         Rlgl.SetTexture(texture.Id);
         Rlgl.Begin(DrawMode.Triangles);
-        foreach (var corner in part.Indices)
+        for (var i = 0; i < part.Indices.Length; i++)
         {
+            // A mirrored triangle runs the other way round and would show its back.
+            var corner = part.Indices[mirrored ? i - (i % 3) + 2 - (i % 3) : i];
             var color = _cornerColors[corner];
             var uv = part.TexCoords[corner] + uvOffset;
             var world = _worldCorners[corner];

@@ -28,6 +28,9 @@ public enum PropMaterial
 
     /// <summary>Iron chains (issue #1535): iron that sounds like stone when struck - the human's call.</summary>
     Chain,
+
+    /// <summary>Woven cloth (issue #1531): the old rug.</summary>
+    Cloth,
 }
 
 /// <summary>Where in its zone a prop belongs (docs/design/levelbaukasten.md).</summary>
@@ -103,6 +106,12 @@ public sealed record PropKind(string Name, string Model, PropBody Body, PropAlig
 
     /// <summary>True if it hangs from the ceiling instead of standing on the floor (issue #1475). Then it never falls.</summary>
     public bool Hangs { get; init; }
+
+    /// <summary>
+    /// True if it lies flat on the floor (the rug, issue #1531): only the cell of its middle has to be open, its edge may
+    /// run under a wall beside it.
+    /// </summary>
+    public bool LiesFlat { get; init; }
 
     /// <summary>True if it can be broken (issue #1443): wood, clay, plants and straw; stone, iron and chains never.</summary>
     public bool Breaks { get; init; } = true;

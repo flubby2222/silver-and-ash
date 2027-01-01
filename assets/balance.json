@@ -92,7 +92,7 @@
     "pullTo": 0
   },
 
-  "whip": {                             // the whip (Epic, #202): long reach, medium damage, pulls ghouls and bats in (not Gorm) - provisional, balancing round
+  "whip": {                             // the whip (Legendary since #1799, built with #202): long reach, medium damage, pulls ghouls and bats in (not Gorm) - provisional, balancing round
     "cooldown": 0.7,
     "damage": 45,                       // between the blade (40) and the club (50)
     "nearDamage": 0.7,                  // share of the damage on a target right in front (#1044) ...
@@ -168,6 +168,14 @@
     "speed": 30,                        // m/s, straight ahead: a moving target must be led
     "stuckMax": 24,                     // knives that stay stuck in walls and bodies; with one more the oldest is gone
     "ricochets": 2                      // times a knife glances off stone before the next stone keeps it (0 = never); a target always stops it
+  },
+
+  "shotWidths": {                       // m: how wide a shot is - "enemies": it hits one its line passes this close; "world": it ends in stone that close (0 = a line; never above "enemies") (#1028, provisional)
+    "pistol": { "enemies": 0.02, "world": 0 },           // what an exact line hits stays as it is; a shot that only passes that close is never a head or weak spot hit
+    "rifle": { "enemies": 0.02, "world": 0 },
+    "blunderbuss": { "enemies": 0, "world": 0 },         // none: its cone is wide enough, more would be more damage
+    "stakeCrossbow": { "enemies": 0.05, "world": 0 },
+    "throwingKnives": { "enemies": 0.05, "world": 0 }
   },
 
   "combo": {                            // hits with both hands in turn: more experience per kill, never more damage (issue #1593, provisional)
@@ -262,7 +270,8 @@
     "pauseTime": 1.15,                  // s of waiting before it spans again: one shot about every 3 s
     "boltSpeed": 12,                    // m/s
     "boltDamage": 20,
-    "boltRadius": 0.1,                  // m
+    "boltRadius": 0.1,                  // m, for players ...
+    "boltWorldRadius": 0,               // ... and for the stone: 0 = only its middle, it does not catch on corners (#1028)
     "boltLifeTime": 4,                  // s until a bolt that hit nothing disappears
     "repathTime": 0.5,                  // s between path searches
     "knockbackFactor": 1                // heavy: weight.heavyKnockbackMax cuts its push; only a counter pushes it, the whip always pulls it in (#334, #1087)
@@ -456,7 +465,7 @@
     "goodChestsMax": 3,                 // most chests above Common in a level; each gives equipment, so this keeps the corridor of loot.piecesPerLevel (#975; provisional)
     "treasure": {                       // the weaker chances of the two
       "lockedChance": 0.44,
-      "open":   { "common": 0.45, "rare": 0.38, "epic": 0.17, "legendary": 0, "vampiric": 0 },   // Vampiric only from locked chests (#1306); Legendary is still empty
+      "open":   { "common": 0.45, "rare": 0.38, "epic": 0.17, "legendary": 0, "vampiric": 0 },   // Vampiric only from locked chests (#1306); Legendary only as the bonus tier above epic (#1799)
       "locked": { "common": 0.06, "rare": 0.26, "epic": 0.51, "legendary": 0, "vampiric": 0.17 }
     },
     "secret": {                         // the best chances
@@ -520,7 +529,8 @@
       "table": 3,                       // shows its damage after the first and second hit
       "chair": 1,
       "bucket": 1,
-      "urn": 1
+      "urn": 1,
+      "pew": 2                          // shows its damaged model after the first hit (#1531)
     },
     "dashDamage": 1,                    // hits a player's dash into a prop counts as, once per dash (0 = off; #1737)
     // How often a broken prop had silver inside, kind by kind (0 = never, 1 = always; #1814): containers more often than
@@ -534,7 +544,8 @@
       "table": 0.1,                     // furniture, not a container
       "chair": 0.1,
       "bucket": 0.25,
-      "urn": 0.25
+      "urn": 0.25,
+      "pew": 0.1                        // furniture
     },
     "silverMin": 1,                     // a prop with silver holds 1 to 3 (provisional)
     "silverMax": 3,
@@ -627,7 +638,8 @@
   "bloodBolt": {
     "speed": 12,                        // m/s
     "damage": 20,
-    "radius": 0.15,                     // m
+    "radius": 0.15,                     // m, for players ...
+    "worldRadius": 0,                   // ... and for the stone: 0 = only its middle, it does not catch on corners (#1028)
     "lifeTime": 5                       // s until it disappears
   },
   "statusEffects": {                    // effects that enemies carry for a while (issue #504)
@@ -657,7 +669,7 @@
       "common": 0.1,
       "rare": 0.15,
       "epic": 0.2,
-      "legendary": 0.225,               // no Legendary weapon yet (issue #1305) - provisional, balancing round
+      "legendary": 0.225,               // the whip; halfway between epic and vampiric, see docs/balancing.md (#1799)
       "vampiric": 0.25
     }
   },

@@ -33,6 +33,8 @@ internal sealed class PropView : IDisposable
 
     private readonly Dictionary<(string Model, bool Broken), TexturedModel> _models;
     private readonly Dictionary<(string Model, bool Broken), Dictionary<string, Shape>> _shapes = [];
+    private readonly Dictionary<string, TexturedModel> _damaged;
+    private readonly Dictionary<string, Dictionary<string, Shape>> _damagedShapes = [];
     private readonly Dictionary<int, Shown> _shown = [];
     private readonly Dictionary<string, (TexturedModel Model, ModelFlames Flames)> _flames;
     private readonly PropLights _lights = new();
@@ -40,7 +42,8 @@ internal sealed class PropView : IDisposable
 
     private PropView(
         Dictionary<(string Model, bool Broken), TexturedModel> models,
-        Dictionary<string, (TexturedModel Model, ModelFlames Flames)> flames) => (_models, _flames) = (models, flames);
+        Dictionary<string, TexturedModel> damaged,
+        Dictionary<string, (TexturedModel Model, ModelFlames Flames)> flames) => (_models, _damaged, _flames) = (models, damaged, flames);
 
     // What this view remembers of one piece.
     private sealed class Shown
@@ -73,6 +76,16 @@ internal sealed class PropView : IDisposable
             }
         }
 
+        var damaged = new Dictionary<string, TexturedModel>();
+        foreach (var name in PropModels.Models.Where(PropModels.HasDamaged))
+        {
+            var path = Path.Combine(directory, PropModels.DamagedFileName(name));
+            if (TexturedModel.TryLoad(path, PropModels.Parts(name), log) is { } model)
+            {
+                damaged[name] = model;
+            }
+        }
+
         var flames = new Dictionary<string, (TexturedModel Model, ModelFlames Flames)>();
         foreach (var name in PropLibrary.Kinds.Select(kind => kind.Light?.FlameModel).OfType<string>().Distinct())
         {
@@ -82,7 +95,7 @@ internal sealed class PropView : IDisposable
             }
         }
 
-        return new PropView(models, flames);
+        return new PropView(models, damaged, flames);
     }
 
     /// <summary>The level by whose lights <paramref name="world"/> is drawn (<see cref="PropLights.Seen"/>).</summary>
@@ -150,7 +163,7 @@ internal sealed class PropView : IDisposable
 
     public void Dispose()
     {
-        foreach (var model in _models.Values.Concat(_flames.Values.Select(flames => flames.Model)))
+        foreach (var model in _models.Values.Concat(_damaged.Values).Concat(_flames.Values.Select(flames => flames.Model)))
         {
             model.Dispose();
         }
@@ -200,7 +213,7 @@ internal sealed class PropView : IDisposable
 
         var visual = piece.HitTick + PropImpact.DelayTicks(weapon, world.Balance);
         var melee = PropImpact.Swings(weapon);
-        var placed = piece.Prop.Turns * MathF.PI / 2f;
+        var placed = Yaw(piece.Prop);
         for (var hit = shown.Hits; hit < piece.Hits && hit < piece.HitsToBreak - 1; hit++)
         {
             var mark = piece.Marks[hit] - new Vector3(piece.Prop.Centre.X, FloorUnder(world, piece.Prop), piece.Prop.Centre.Y);
@@ -232,9 +245,12 @@ internal sealed class PropView : IDisposable
         {
             { Body.IsRound: true } => facing,
             { Node: not null } => MathF.Round(facing / quarter) * quarter,
-            _ => piece.Prop.Turns * quarter,
+            _ => Yaw(piece.Prop),
         };
     }
+
+    // How a prop stands before anything happens to it: by its quarter turns, or as its room set it (issue #1855).
+    private static float Yaw(Prop prop) => float.DegreesToRadians(prop.Pose.Degrees);
 
     private PropBreak BreakFor(GameWorld world, Prop prop, Dictionary<string, Shape> whole, Dictionary<string, Shape> pieces)
     {
@@ -248,7 +264,8 @@ internal sealed class PropView : IDisposable
             ? new Dictionary<string, Shape> { [node] = parts[node].Moved(shift) }
             : parts.ToDictionary(part => part.Key, part => part.Value.Moved(shift));
 
-        return new PropBreak(kind.Model, kind.Node, Own(whole), Own(pieces), new Vector3(pivot.X, above, pivot.Z));
+        var damaged = DamagedShapes(kind.Model) is { } harmed ? Own(harmed) : null;
+        return new PropBreak(kind.Model, kind.Node, Own(whole), Own(pieces), new Vector3(pivot.X, above, pivot.Z), damaged);
     }
 
     // The parts of a model as triangles that can be cut, or null without the model.
@@ -264,11 +281,25 @@ internal sealed class PropView : IDisposable
             return null;
         }
 
-        var shapes = loaded.Rig.Names.Select((name, index) => (Name: name, Shape: Shape.Of(loaded, index)))
-            .ToDictionary(part => part.Name, part => part.Shape);
+        var shapes = PartsOf(loaded);
         _shapes[(model, broken)] = shapes;
         return shapes;
     }
+
+    // The same of the damaged file, or null for a model without one.
+    private Dictionary<string, Shape>? DamagedShapes(string model)
+    {
+        if (!_damagedShapes.TryGetValue(model, out var shapes) && _damaged.TryGetValue(model, out var loaded))
+        {
+            _damagedShapes[model] = shapes = PartsOf(loaded);
+        }
+
+        return shapes;
+    }
+
+    private static Dictionary<string, Shape> PartsOf(TexturedModel loaded) => loaded.Rig.Names
+        .Select((name, index) => (Name: name, Shape: Shape.Of(loaded, index)))
+        .ToDictionary(part => part.Name, part => part.Shape);
 
     // Where the node of a crate has its own middle in the model of the stack; zero for a prop that is a whole file.
     private Vector3 NodePivot(PropKind kind, bool broken) =>
@@ -296,7 +327,7 @@ internal sealed class PropView : IDisposable
         var prop = piece.Prop;
         var floor = FloorUnder(world, prop);
         var pivot = NodePivot(prop.Kind, broken: false);
-        var placed = Frame(pivot, prop.Turns * MathF.PI / 2f, prop, floor);
+        var placed = Frame(pivot, Yaw(prop), prop, floor);
         var now = world.Ticks;
         if (now < shown.BreakTick)
         {
@@ -354,7 +385,7 @@ internal sealed class PropView : IDisposable
             var u = Math.Clamp((world.Ticks - shown.FallStart) / (float)Math.Max(1L, fall.LandTick - shown.FallStart), 0f, 1f);
             var at = Vector2.Lerp(fall.From.Centre, fall.To.Centre, u);
             var foot = float.Lerp(fall.From.Foot, fall.To.Foot, u * u) + (FallLift * 4f * u * (1f - u));
-            var moving = new Prop(prop.Kind, at.X, at.Y, foot, prop.Turns);
+            var moving = new Prop(prop.Kind, at.X, at.Y, foot, prop.Turns) { Pose = prop.Pose };
             var away = fall.To.Centre - fall.From.Centre;
             var tilt = Matrix4x4.Identity;
             if (away.LengthSquared() > 1e-6f)
@@ -389,13 +420,14 @@ internal sealed class PropView : IDisposable
         }
 
         var pivot = NodePivot(prop.Kind, broken: false);
-        var frame = Matrix4x4.CreateTranslation(-pivot) * Matrix4x4.CreateRotationY(prop.Turns * MathF.PI / 2f)
-            * Matrix4x4.CreateTranslation(prop.Centre.X, height, prop.Centre.Y) * after;
+        var mirrored = prop.Pose.IsMirrored;
+        var frame = Matrix4x4.CreateTranslation(-pivot) * (mirrored ? Matrix4x4.CreateScale(-1f, 1f, 1f) : Matrix4x4.Identity)
+            * Matrix4x4.CreateRotationY(Yaw(prop)) * Matrix4x4.CreateTranslation(prop.Centre.X, height, prop.Centre.Y) * after;
         for (var i = 0; i < model.Rig.Count; i++)
         {
             if (prop.Kind.Node is null || model.Rig.Names[i] == prop.Kind.Node)
             {
-                model.DrawPart(i, Matrix4x4.CreateTranslation(model.Rig.Pivots[i]) * frame);
+                model.DrawMirrorablePart(i, Matrix4x4.CreateTranslation(model.Rig.Pivots[i]) * frame, mirrored);
             }
         }
     }

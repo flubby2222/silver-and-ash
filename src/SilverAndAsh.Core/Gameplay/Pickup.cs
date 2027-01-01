@@ -49,6 +49,14 @@ public sealed class Pickup
     /// <summary>Its body, for touching players.</summary>
     public CylinderBody Body => new(Position, BodySizes.Pickup.Radius, BodySizes.Pickup.Height);
 
+    /// <summary>Lays it at world height <paramref name="height"/>, at once: on top of what has come down on it (issue #1856).</summary>
+    internal void LiftTo(float height)
+    {
+        Position = Position with { Y = height };
+        PreviousPosition = Position;
+        _velocity = Vector3.Zero;
+    }
+
     /// <summary>One tick of falling (with <paramref name="gravity"/>) until it lies on the floor.</summary>
     public void Fall(World.Level level, float gravity)
     {

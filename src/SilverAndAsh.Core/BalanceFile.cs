@@ -52,7 +52,7 @@ public static class BalanceFile
         "pistol.damage", "pistol.pierce", "rifle.damage", "rifle.pierce", "pistol.spread", "rifle.spread", "blunderbuss.damage", "blunderbuss.pierce", "blunderbuss.spread", "stakeCrossbow.damage", "stakeCrossbow.pierce", "stakeCrossbow.spread", "throwingKnives.damage", "throwingKnives.pierce", "throwingKnives.spread", "knifeFlight.ricochets", "ghoul.attackDamage", "bat.biteDamage", "bat.spitAimBelowEyes", "bloodBolt.damage",
         "drops.ghoulChance", "drops.batChance", "drops.crossbowSkeletonChance", "experience.crossbowSkeleton", "crossbowSkeleton.boltDamage", "crossbowSkeleton.knockbackFactor", "difficulty.crossbowSkeletonFromShare", "difficulty.crossbowSkeletonWeight", "difficulty.maxCrossbowSkeletonsPerRoom", "difficulty.maxElitesPerRoom", "drops.cryptWardenVialsMin", "drops.cryptWardenVialsMax", "silver.cryptWardenMin", "silver.cryptWardenMax", "experience.cryptWarden", "difficulty.cryptWardenRoomsBeforeBoss", "difficulty.cryptWardensPerLevelMax", "drops.consecratedAmmoShare", "bloodVial.heal",
         "keys.roomChance", "keys.enemyChance", "keys.cryptWardenChance", "keys.crossbowSkeletonChance", "keys.maxAboveLocks", "variants.ghoul.minDistance", "variants.ghoul.chance", "variants.ghoul.chancePerStep", "variants.ghoul.maxChance", "variants.ghoul.keyChance", "loot.higherTierChance", "loot.itemShare", "loot.piecesPerLevelMin", "loot.guaranteedWeapons", "loot.guaranteedItems", "chests.treasureChestsMin", "chests.treasureChestsMax", "chests.goodChestsMax",
-        "chests.treasure.lockedChance", "chests.treasure.open.common", "chests.treasure.open.rare", "chests.treasure.open.epic", "chests.treasure.open.legendary", "chests.treasure.open.vampiric", "chests.treasure.locked.common", "chests.treasure.locked.rare", "chests.treasure.locked.epic", "chests.treasure.locked.legendary", "chests.treasure.locked.vampiric", "chests.secret.lockedChance", "chests.secret.open.common", "chests.secret.open.rare", "chests.secret.open.epic", "chests.secret.open.legendary", "chests.secret.open.vampiric", "chests.secret.locked.common", "chests.secret.locked.rare", "chests.secret.locked.epic", "chests.secret.locked.legendary", "chests.secret.locked.vampiric", "chests.equipmentChance.common", "chests.equipmentChance.rare", "chests.equipmentChance.epic", "chests.equipmentChance.legendary", "chests.equipmentChance.vampiric", "props.silverChances.barrel", "props.silverChances.pumpkin", "props.silverChances.largeCrate", "props.silverChances.mediumCrate", "props.silverChances.smallCrate", "props.silverChances.table", "props.silverChances.chair", "props.silverChances.bucket", "props.silverChances.urn", "props.silverMin", "props.dashDamage", "props.silverMax", "props.smallChance", "silver.ghoulChance", "silver.batChance", "silver.ghoulMin", "silver.ghoulMax", "silver.batMin", "silver.batMax", "silver.collectDelay",
+        "chests.treasure.lockedChance", "chests.treasure.open.common", "chests.treasure.open.rare", "chests.treasure.open.epic", "chests.treasure.open.legendary", "chests.treasure.open.vampiric", "chests.treasure.locked.common", "chests.treasure.locked.rare", "chests.treasure.locked.epic", "chests.treasure.locked.legendary", "chests.treasure.locked.vampiric", "chests.secret.lockedChance", "chests.secret.open.common", "chests.secret.open.rare", "chests.secret.open.epic", "chests.secret.open.legendary", "chests.secret.open.vampiric", "chests.secret.locked.common", "chests.secret.locked.rare", "chests.secret.locked.epic", "chests.secret.locked.legendary", "chests.secret.locked.vampiric", "chests.equipmentChance.common", "chests.equipmentChance.rare", "chests.equipmentChance.epic", "chests.equipmentChance.legendary", "chests.equipmentChance.vampiric", "props.silverChances.barrel", "props.silverChances.pumpkin", "props.silverChances.largeCrate", "props.silverChances.mediumCrate", "props.silverChances.smallCrate", "props.silverChances.table", "props.silverChances.chair", "props.silverChances.bucket", "props.silverChances.urn", "props.silverChances.pew", "props.silverMin", "props.dashDamage", "props.silverMax", "props.smallChance", "silver.ghoulChance", "silver.batChance", "silver.ghoulMin", "silver.ghoulMax", "silver.batMin", "silver.batMax", "silver.collectDelay",
         "experience.ghoul", "experience.bat", "experience.doubleKillBonus", "experience.tripleKillBonus", "experience.multiKillBonus", "combo.extraTime", "combo.firstTierBonus", "combo.secondTierBonus", "combo.thirdTierBonus", "well.levelChance", "well.hitChance", "well.shares.common", "well.shares.rare", "well.shares.epic", "well.shares.legendary", "well.shares.vampiric", "well.waterVolume",
         "boons.staminaRegen", "boons.health", "boons.damage", "boons.experience", "boons.critDamage", "boons.stagger",
         "layout.corridorChance", "layout.maxLoops", "gorm.pauseTime", "gorm.stoneCount", "gorm.stoneDamage", "gorm.equipmentVampiricChance", "gorm.extraSilver", "layout.treasureRooms", "layout.treasureDoorLockedChance", "layout.secretRooms",
@@ -75,6 +75,9 @@ public static class BalanceFile
         "hitShake.dealt.light.radians", "hitShake.dealt.light.seconds", "hitShake.dealt.heavy.radians", "hitShake.dealt.heavy.seconds",   // 0 = no shake (issue #1021)
         "hitShake.taken.light.radians", "hitShake.taken.light.seconds", "hitShake.taken.heavy.radians", "hitShake.taken.heavy.seconds",
         "tremble.light.ticks", "tremble.light.ghoul", "tremble.light.gorm", "tremble.heavy.ticks", "tremble.heavy.ghoul", "tremble.heavy.gorm",   // 0 = no tremble (issue #1529)
+        "shotWidths.pistol.enemies", "shotWidths.pistol.world", "shotWidths.rifle.enemies", "shotWidths.rifle.world",   // 0 = a line without width (issue #1028)
+        "shotWidths.blunderbuss.enemies", "shotWidths.blunderbuss.world", "shotWidths.stakeCrossbow.enemies", "shotWidths.stakeCrossbow.world",
+        "shotWidths.throwingKnives.enemies", "shotWidths.throwingKnives.world", "bloodBolt.worldRadius", "crossbowSkeleton.boltWorldRadius",
         "coat.airDrag", "coat.crossStiffness", "coat.pointMargin", "coat.cornerMargin",   // no air, loose neighbours, no gap (issue #1135)
     };
 
@@ -108,6 +111,11 @@ public static class BalanceFile
     {
         ["player.airControl"] = 1,
         ["player.jumpHeight"] = Cell.DefaultCeilingHeight - BodySizes.Player.Height,
+        ["shotWidths.pistol.enemies"] = 0.25,   // less than a player's radius: nothing beside their eyes is in the way of a shot (issue #1028)
+        ["shotWidths.rifle.enemies"] = 0.25,
+        ["shotWidths.blunderbuss.enemies"] = 0.25,
+        ["shotWidths.stakeCrossbow.enemies"] = 0.25,
+        ["shotWidths.throwingKnives.enemies"] = 0.25,
         ["blade.angle"] = 180,
         ["club.angle"] = 180,
         ["huntersAxe.angle"] = 180,
@@ -139,6 +147,7 @@ public static class BalanceFile
         ["props.silverChances.chair"] = 1,
         ["props.silverChances.bucket"] = 1,
         ["props.silverChances.urn"] = 1,
+        ["props.silverChances.pew"] = 1,
         ["props.smallChance"] = 1,
         ["keys.roomChance"] = 1,
         ["keys.enemyChance"] = 1,
@@ -266,6 +275,13 @@ public static class BalanceFile
         ("combo", "secondTierHits", "thirdTierHits"),
         ("combo", "firstTierBonus", "secondTierBonus"),
         ("combo", "secondTierBonus", "thirdTierBonus"),
+        ("shotWidths.pistol", "world", "enemies"),   // a shot is never wider for the stone than for an enemy (issue #1028)
+        ("shotWidths.rifle", "world", "enemies"),
+        ("shotWidths.blunderbuss", "world", "enemies"),
+        ("shotWidths.stakeCrossbow", "world", "enemies"),
+        ("shotWidths.throwingKnives", "world", "enemies"),
+        ("bloodBolt", "worldRadius", "radius"),
+        ("crossbowSkeleton", "boltWorldRadius", "boltRadius"),
         ("ghoulLeap", "minDistance", "maxDistance"),
         ("ghoulLeap", "minFlight", "maxFlight"),
         ("bat", "circleRadiusMin", "circleRadiusMax"),

@@ -16,12 +16,13 @@ public class PropLibraryTests
         ["chained wall"] = ["chain"],       // hangs in front of the wall and lies on the floor
         ["ball and chain"] = ["chain"],     // lies on the floor
         ["straw bed"] = ["straw", "blanket"],   // both hang out over the frame
+        ["grave cross"] = ["mound"],        // a hand high, in front of the cross (issue #1531)
     };
 
-    // Paket 1 is measured on its accepted models; those of the dungeon cell (issue #1475) were moved onto the middle of
-    // their body for the game, so they are measured there.
+    // Paket 1 is measured on its accepted models; those of the dungeon cell (issue #1475) and of Paket 4 (issue #1531) were
+    // moved onto the middle of their body for the game, so they are measured there.
     private static readonly string[] MeasuredInTheGame =
-        ["wand_ketten", "kerkerkette", "strohbett", "eisenkaefig", "haengekette", "gittertuer"];
+        ["wand_ketten", "kerkerkette", "strohbett", "eisenkaefig", "haengekette", "gittertuer", "betbank", "grabkreuz", "teppich"];
 
     public static TheoryData<string> Names => [.. PropLibrary.Kinds.Select(kind => kind.Name)];
 
@@ -85,6 +86,8 @@ public class PropLibraryTests
     [InlineData("ball and chain", false, true, true)]
     [InlineData("chained wall", true, true, true)]
     [InlineData("straw bed", true, true, true)]
+    [InlineData("grave cross", true, true, true)]   // issue #1531
+    [InlineData("rug", false, false, false)]
     public void What_the_pieces_of_the_dungeon_cell_stop(string name, bool way, bool shots, bool sight)
     {
         var kind = Kind(name);
