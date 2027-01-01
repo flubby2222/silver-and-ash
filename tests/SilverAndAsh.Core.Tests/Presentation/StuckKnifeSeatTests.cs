@@ -113,6 +113,72 @@ public class StuckKnifeSeatTests
     }
 
     [Fact]
+    public void AKnifeHasArrivedWithTheEndOfTheTickItHitInHoweverThePicturesFall()
+    {
+        // One picture per tick, always two fifths into it: none of them ever shows the very end of a tick.
+        const float Alpha = 0.4f;
+        var world = KnifeThrows.World("dummy", false, 10, 1);
+        var (figures, dummy) = (new DrawnFigures(), world.Dummies.Single());
+        var knives = new KnivesAsDrawn(figures);
+        var slot = KnifeThrows.Take(world);
+        var ticksStuck = 0;
+        for (var tick = 0; tick < 200 && ticksStuck < 4; tick++)
+        {
+            Assert.True(tick != 90 || KnifeThrows.Aim(world, new Random(1), 0f));
+            world.Tick(PlayerInput.None with { SelectSlot = tick == 0 ? slot : null, Shoot = tick == 90 });
+            knives.Tick(world);
+            figures.Of(dummy.Id).Show(Box, [Matrix4x4.CreateTranslation(dummy.Position)]);
+            foreach (var knife in world.FlyingKnives)
+            {
+                knives.Flying(knife, Alpha);
+            }
+
+            foreach (var held in world.StuckKnives)
+            {
+                var (drawn, seat) = (knives.Stuck(held, Alpha)!.Value.Translation, knives.Seat(held)!.Value.Pose.Translation);
+                ticksStuck++;
+                Assert.True(ticksStuck == 1 ? Vector3.Distance(drawn, seat) > 0.01f : drawn == seat, $"{Vector3.Distance(drawn, seat) * 100f:0.0} cm before its seat, {ticksStuck} ticks after the hit");
+            }
+
+            knives.Shown();
+            figures.Finish();
+        }
+
+        Assert.Equal(4, ticksStuck);
+    }
+
+    [Fact]
+    public void AHandleThatWouldHangInAnotherPartOfTheFigureHangsElsewhere()
+    {
+        var (figures, way) = (new DrawnFigures(), -Vector3.UnitZ);
+        var seat = new KnifeSeat(0, new Vector3(0f, 1f, 0.2f), way);
+        figures.Of(7).Show(Box, [Matrix4x4.Identity]);
+        var free = Handle(seat.PoseIn(figures.Of(7), way, 0));
+
+        // The same figure, with a hand of 4 cm just where the handle hangs.
+        var withHand = FigureSkin.OfBoxes([(new Vector3(0.4f, 2f, 0.4f), new Vector3(0f, 1f, 0f)), (new Vector3(0.04f), (free.From + free.To) / 2f)]);
+        figures.Of(7).Show(withHand, [Matrix4x4.Identity]);
+        var frames = figures.Of(7).Frames;
+        Assert.NotNull(withHand.Crossed(frames, free.From, free.To));
+        var other = Handle(seat.PoseIn(figures.Of(7), way, 0));
+        Assert.Null(withHand.Crossed(frames, other.From, other.To));
+
+        static (Vector3 From, Vector3 To) Handle(Matrix4x4 pose) =>
+            (Vector3.Transform(new Vector3(0f, 0f, -0.02f), pose), Vector3.Transform(new Vector3(0f, 0f, -0.17f), pose));
+    }
+
+    [Theory]
+    [InlineData(0.05f, 0.05f)]   // drawn a little beside its line: where it was seen to go
+    [InlineData(2f, 0f)]         // drawn towards a limb far from its line: on the line of the rules after all
+    public void AKnifeSitsOnTheWayItWasDrawnOnUnlessThatLeadsFarOffItsLine(float drawnAt, float sitsAt)
+    {
+        var figures = new DrawnFigures();
+        figures.Of(7).Show(FigureSkin.OfBoxes([(new Vector3(0.4f, 2f, 0.4f), new Vector3(0f, 1f, 0f)), (new Vector3(0.4f, 2f, 0.4f), new Vector3(2f, 1f, 0f))]), [Matrix4x4.Identity]);
+        var hit = new KnifeHit(new Vector3(0f, 1f, 0.3f), -Vector3.UnitZ, 1f, new Vector3(drawnAt, 1f, 0.3f), -Vector3.UnitZ);
+        Assert.Equal(sitsAt, KnifeSeat.Find(figures.Of(7), hit)!.Value.Point.X, 4);
+    }
+
+    [Fact]
     public void AKnifeGoesWithThePartItHit()
     {
         var figures = new DrawnFigures();
