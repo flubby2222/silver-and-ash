@@ -93,6 +93,7 @@ public sealed partial class Gorm : IEnemy
 
     private readonly GormBalance _gorm;
     private readonly StatusEffectsBalance _effects;
+    private readonly RaisedStandBalance _raisedStand;
     private readonly EnemySteering _steering;
     private readonly Random _random;
     private Level? _paths;
@@ -147,6 +148,7 @@ public sealed partial class Gorm : IEnemy
         balance ??= Balance.Default;
         _gorm = balance.Gorm;
         _effects = balance.StatusEffects;
+        _raisedStand = balance.RaisedStand;
         _steering = new EnemySteering(
             BodySizes.Gorm.Radius, BodySizes.Gorm.Height, balance.Player.Gravity,
             SimulationClock.SecondsToTicks(_gorm.RepathTime), near: _gorm.StopDistance);
@@ -802,8 +804,7 @@ public sealed partial class Gorm : IEnemy
                 continue;
             }
 
-            var aboveFloor = player.Position.Y - level.CellAt(player.Position).FloorHeight;
-            if (aboveFloor < _gorm.ShockwaveHeight)
+            if (WaveStrikes(level, player))
             {
                 player.TakeDamage(_gorm.HammerDamage, events);
                 events.Add(new ShockwaveHit(player.Id));
@@ -827,6 +828,12 @@ public sealed partial class Gorm : IEnemy
         Begin(GormState.Stuck, _gorm.StuckTime);
         events.Add(new ClubStuck(Id));
     }
+
+    // Whoever is less than ShockwaveHeight above the floor is in the wave - and whoever stands on a prop that is not too high
+    // for it, or has not jumped high enough off it (issue #1780: a bucket was a safe place). The crash wave strikes alike.
+    private bool WaveStrikes(Level level, Player player) =>
+        player.Position.Y - level.CellAt(player.Position).FloorHeight < _gorm.ShockwaveHeight
+        || RaisedStand.IsStruck(player, Position.Y, _gorm.ShockwaveHeight, _raisedStand);
 
     // Issue #590: every standing column that this tick's part of the attack reaches (`reaches`) and that no other
     // column covers takes one blow - once per attack. `source` is where the attack comes from, at the height it strikes.
