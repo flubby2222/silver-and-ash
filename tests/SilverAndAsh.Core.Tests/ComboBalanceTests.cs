@@ -33,7 +33,8 @@ public class ComboBalanceTests
     [Fact]
     public void The_file_switches_between_the_two_variants()
     {
-        // Issue #1797: without a new build. As shipped the combo gives damage.
+        // Issue #1797: without a new build. As shipped the combo gives damage (the user's choice of 2027-01-01, rule at the
+        // top of the issue: "combo.bonusIsDamage is true as shipped").
         Assert.True(Balance.Default.Combo.BonusIsDamage);
 
         var result = BalanceFile.Parse("""{ "combo": { "bonusIsDamage": false } }""");

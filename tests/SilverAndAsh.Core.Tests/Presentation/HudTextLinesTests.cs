@@ -57,9 +57,10 @@ public class HudTextLinesTests
         }
     }
 
-    // Issue #1797: the damage of the combo stands beside the crosshair, from the centre row down. It starts past the
-    // crosshair's arms, ends above the reload hint and meets neither a multi-kill, also while that one pops up larger,
-    // nor a level up - and it has one place only, so a level up does not move it.
+    // Issue #1797: the damage of the combo hangs from the centre row down, right of the crosshair - past its arms, and
+    // clear of the reload hint, of a multi-kill also while that one pops up larger, and of a level up. It has no place of
+    // its own for a level up, so it does not jump then. Where it lies against the enemies' life bars: ComboNoticePlaceTests.
+    // The rule at the top of the issue: "the line lies on no life bar; tests that pin its old place follow the new one".
     [Theory]
     [MemberData(nameof(ScreenHeights))]
     public void The_combo_damage_stands_beside_the_crosshair_clear_of_the_other_messages(int screenHeight)
