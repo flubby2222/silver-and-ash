@@ -41,7 +41,7 @@ public class PropBreakingTests
 
     private static readonly Vector2 Start = new(9f, 9f);
 
-    public static TheoryData<string> OneHitKinds => new("barrel", "pumpkin", "large crate", "medium crate", "small crate", "chair", "bucket", "urn");
+    public static TheoryData<string> OneHitKinds => new("barrel", "pumpkin", "large crate", "medium crate", "small crate", "chair", "bucket", "urn", "jug");
 
     [Fact]
     public void Every_kind_that_breaks_has_its_number_of_hits()

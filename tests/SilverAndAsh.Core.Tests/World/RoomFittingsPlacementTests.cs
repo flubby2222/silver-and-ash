@@ -279,9 +279,10 @@ public class RoomFittingsPlacementTests
         {
             var hall = level.Rooms.Single(room => room.TemplateName == Hall);
             var inHall = hall.FloorCells.ToHashSet();
-            // The barrels, buckets and the urn are props since issue #1855: as much in the way as a solid of the fittings.
+            // The barrels, buckets and the urn are props since issue #1855, the jug since issue #1867: none may stand at any of
+            // these places, as no solid of the fittings may.
             var props = level.Level.Props.Where(prop => inHall.Contains(Level.ToGrid(prop.Centre.X, prop.Centre.Y))).ToList();
-            Assert.Equal(5, props.Count);
+            Assert.Equal(6, props.Count);
             var solids = level.Level.Solids.OfType<FittingSolid>().Select(solid => solid.Shape.Ground).Concat(props.Select(prop => prop.Ground)).ToList();
             Assert.NotEmpty(solids);
             (int X, int Z)[] doors = [.. level.Doors.Where(door => door.Joins(hall.Index)).SelectMany(door => door.Cells)];
@@ -315,9 +316,9 @@ public class RoomFittingsPlacementTests
             Assert.Equal(plain.Level.Columns, fitted.Level.Columns);
             Assert.Equal(plain.Level.BossPositions, fitted.Level.BossPositions);
             Assert.Equal(plain.Level.GhoulPositions, fitted.Level.GhoulPositions);
-            // The hall sets five props of its own (issue #1855): behind all others, and in the hall only.
+            // The hall sets six props of its own (issues #1855, #1867): behind all others, and in the hall only.
             Assert.Equal(plain.Level.Props, fitted.Level.Props.Take(plain.Level.Props.Count));
-            Assert.Equal(plain.Level.Props.Count + 5, fitted.Level.Props.Count);
+            Assert.Equal(plain.Level.Props.Count + 6, fitted.Level.Props.Count);
             Assert.All(fitted.Level.Props.Skip(plain.Level.Props.Count), prop => Assert.Contains(Level.ToGrid(prop.Centre.X, prop.Centre.Y), inHall));
             Assert.Equal(plain.Level.Lights(), fitted.Level.Lights().Take(plain.Level.Lights().Count));
             Assert.Equal(plain.Level.WallCutouts, fitted.Level.WallCutouts.Where(hole => !inHall.Contains((hole.X, hole.Z))));

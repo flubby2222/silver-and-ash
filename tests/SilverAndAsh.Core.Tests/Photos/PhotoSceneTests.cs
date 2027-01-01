@@ -230,6 +230,7 @@ public class PhotoSceneTests
             "menu-settings-middle", "menu-settings-end", // issue #1030: a row below the first, and the last one
             "menu-settings-audio", // issue #1805: the settings have pages
             "hall-props-corner", "hall-props-urn", "hall-props-bucket", // issue #1855
+            "hall-props-jug", // issue #1867
         ];
 
         Assert.Equal(wanted.Order(), PhotoScenes.All.Select(scene => scene.Name).Order());
