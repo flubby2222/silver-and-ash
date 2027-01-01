@@ -70,7 +70,7 @@ public static class BalanceFile
         "impact.wallDamage", "impact.enemyDamage", "impact.minPathLeft", "impact.shove",   // 0 = no damage, any path counts, not moved (issue #1035)
         "gorm.chargeTurnRate", "gorm.chargeMinDistance", "gorm.chargeDamage", "gorm.chargeKnockback", "gorm.chargeClubReach", "gorm.chargeCooldown", "gorm.chargeRepeatWindUp",   // 0 = runs straight, at any distance, ... (issue #1231)
         "ghoulLeap.chance", "ghoulLeap.damage",   // 0 = never leaps, a leap without damage (issue #1581)
-        "attackTurns.gap", "attackTurns.behindDelay", "attackTurns.waitPace", "attackTurns.keepPlaceTime",   // 0 = attacks land together, from behind as often, waiting enemies stand and lose their place with their reach (issue #1403)
+        "attackTurns.gap", "attackTurns.behindDelay", "attackTurns.waitPace", "attackTurns.waitSlack", "attackTurns.keepPlaceTime",   // 0 = attacks land together, from behind as often, waiting enemies stand and lose their place with their reach (issue #1403)
         "surround.angle", "surround.lead", "surround.patience",   // 0 = every ghoul comes straight on, aims at where the player is, comes straight from 4 m on (issue #1816)
         "hitShake.dealt.light.radians", "hitShake.dealt.light.seconds", "hitShake.dealt.heavy.radians", "hitShake.dealt.heavy.seconds",   // 0 = no shake (issue #1021)
         "hitShake.taken.light.radians", "hitShake.taken.light.seconds", "hitShake.taken.heavy.radians", "hitShake.taken.heavy.seconds",
@@ -203,6 +203,7 @@ public static class BalanceFile
         ["attackTurns.behindDelay"] = 5,
         ["attackTurns.waitPace"] = 1,
         ["attackTurns.waitSideTime"] = 30,
+        ["attackTurns.waitSlack"] = 0.5f,   // so its blow still hits from there (issue #1816)
         ["attackTurns.keepPlaceTime"] = 5,
         ["surround.angle"] = 180,            // two can be no farther apart (issue #1816)
         ["surround.aside"] = 80,             // at 90 they would go round for good and never get nearer

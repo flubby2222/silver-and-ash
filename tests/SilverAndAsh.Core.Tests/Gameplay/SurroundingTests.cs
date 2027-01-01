@@ -24,9 +24,11 @@ public class SurroundingTests
     // ----- In the world -----
 
     // All of them are awake from the start, also those who do not see the player yet.
-    private static GameWorld World(string map, Balance balance, params (int, int)[] ghouls)
+    private static GameWorld World(string map, Balance balance, params (int, int)[] ghouls) => World(LevelParser.Parse(map), balance, ghouls);
+
+    private static GameWorld World(Level level, Balance balance, params (int, int)[] ghouls)
     {
-        var world = new GameWorld(LevelParser.Parse(map).WithEnemies(ghouls, []), 1, balance);
+        var world = new GameWorld(level.WithEnemies(ghouls, []), 1, balance);
         foreach (var ghoul in world.Ghouls)
         {
             ghoul.TakeDamage(1, []);
@@ -34,6 +36,8 @@ public class SurroundingTests
 
         return world;
     }
+
+    private static PlayerInput Walk(Vector2 way) => PlayerInput.None with { Move = way, PlainPace = true };
 
     private static string Open(int width, int depth, int z) =>
         string.Join('\n', Enumerable.Range(0, depth).Select(row => row == z ? new string('.', width / 2) + 'P' + new string('.', width - 1 - (width / 2)) : new string('.', width)));
@@ -87,6 +91,88 @@ public class SurroundingTests
         Assert.True(on < off - 60f, $"{off:0} degrees without a ghoul before, {on:0} now");
     }
 
+    [Fact]
+    public void Round_a_player_with_the_back_to_a_wall_they_part_too()
+    {
+        // A player is thinner than a ghoul: pressed against the wall it stands where no ghoul could.
+        float Gap(Balance balance)
+        {
+            var world = World(Open(21, 12, 11), balance, (10, 4), (10, 3), (10, 2), (10, 1));
+            PhotoStudio.Face(world.Player, world.Player.EyePosition - Vector3.UnitZ);
+            Assert.True(RunUntil(world, Walk(new Vector2(0f, -1f)), 10 * Second, now => now.Ghouls.All(ghoul => FlatDistance(ghoul.Position, now.Player.Position) < 4f)));
+            Assert.Equal((12 * Level.CellSize) - BodySizes.Player.Radius, world.Player.Position.Z, 0.01f);
+            return WidestGap(world);
+        }
+
+        var (off, on) = (Gap(Off), Gap(On));
+        Assert.True(off > 300f, $"without the rule {off:0} degrees: this test shows nothing");
+        Assert.True(on < off - 60f, $"{off:0} degrees without a ghoul before, {on:0} now");
+    }
+
+    [Fact]
+    public void Round_a_player_in_a_corner_nobody_trembles()
+    {
+        // Four or five ghouls come from different places after a player who stands pressed into a corner.
+        (int, int)[] places = [(8, 8), (4, 8), (8, 4), (6, 6), (2, 8)];
+        var counts = new List<int>();
+        for (var run = 0; run < 20; run++)
+        {
+            var world = World(string.Join('\n', ["###########", "#P........#", .. Enumerable.Repeat("#.........#", 8), "###########"]), On,
+                [.. places.Take(4 + (run % 2)).Select((place, i) => (1 + ((place.Item1 + (run * (i + 1))) % 9), 3 + ((place.Item2 + (run / 2)) % 7)))]);
+            PhotoStudio.Face(world.Player, world.Player.EyePosition + new Vector3(1f, 0f, 1f));
+            var last = new Dictionary<int, Vector3>();
+            var turned = 0;
+            for (var tick = 0; tick < 15 * Second; tick++)
+            {
+                var before = world.Ghouls.ToDictionary(ghoul => ghoul.Id, ghoul => ghoul.Position);
+                world.Tick(tick % (5 * Second) < 2 * Second ? Walk(new Vector2(0f, -1f)) : PlayerInput.None);
+                foreach (var ghoul in world.Ghouls.Where(ghoul => ghoul.State == GhoulState.Chasing))
+                {
+                    var step = (ghoul.Position - before[ghoul.Id]) with { Y = 0f };
+                    if (step.Length() < 0.005f)
+                    {
+                        continue;
+                    }
+
+                    var way = Vector3.Normalize(step);
+                    turned += last.TryGetValue(ghoul.Id, out var old) && Vector3.Dot(old, way) < -0.5f ? 1 : 0;
+                    last[ghoul.Id] = way;
+                }
+            }
+
+            counts.Add(turned);
+        }
+
+        Assert.True(counts.Max() < 60, $"turned round {string.Join(", ", counts)} times");
+    }
+
+    [Fact]
+    public void Who_waits_in_reach_does_not_walk_in_again_for_a_small_push()
+    {
+        // The fastest of those that waited in the tick before, in metres a second, after the player went so much farther away from it.
+        float Speed(float slack, float farther)
+        {
+            var world = World(Open(21, 21, 10), On with { AttackTurns = On.AttackTurns with { WaitSlack = slack } }, (10, 14), (11, 14));
+            Ghoul? waits = null;
+            Assert.True(RunUntil(world, PlayerInput.None, 20 * Second, now =>
+                (waits = now.Ghouls.FirstOrDefault(ghoul => ghoul.State == GhoulState.Chasing && FlatDistance(ghoul.Position, now.Player.Position) is < Reach and > Reach - 0.3f
+                    && now.Ghouls.Any(other => other.State == GhoulState.WindingUp))) is not null));
+            world.Tick(PlayerInput.None);
+            var away = Vector3.Normalize((world.Player.Position - waits!.Position) with { Y = 0f });
+            world.Player.PlaceAt(waits.Position + (away * (Reach + farther)));
+            var before = waits.Position;
+            world.Tick(PlayerInput.None);
+            Assert.Equal(GhoulState.Chasing, waits.State);
+            return FlatDistance(waits.Position, before) * Second;
+        }
+
+        var slack = Balance.Default.AttackTurns.WaitSlack;
+        var pace = Balance.Default.Ghoul.Speed * Balance.Default.AttackTurns.WaitPace;
+        Assert.True(Speed(0f, slack / 2f) > pace * 2f, "without the slack it walks as well: this test shows nothing");
+        Assert.True(Speed(slack, slack / 2f) < pace * 1.01f);
+        Assert.True(Speed(slack, slack * 1.5f) > pace * 2f);
+    }
+
     [Theory]
     [InlineData("passage one cell wide")]
     [InlineData("columns")]
@@ -122,6 +208,40 @@ public class SurroundingTests
         Assert.Equal(ghouls.Length, off.Count);
         Assert.Equal(ghouls.Length, on.Count);
         Assert.All(on.Zip(off), pair => Assert.True(pair.First - pair.Second <= Second, $"arrived {pair.First - pair.Second} ticks later"));
+    }
+
+    [Theory]
+    [InlineData("walls", 0.95f)]
+    [InlineData("columns", 0.95f)]
+    [InlineData("crates", 0.7f)]   // these it may graze
+    public void Nobody_runs_against_what_stands_beside_its_way(string place, float share)
+    {
+        // Whoever pushes against a wall, a column or a crate only slides along it: it is slower than one that walks freely.
+        float[] rows = [.. Enumerable.Range(0, 8).Select(i => 2f + (i * 3f))];
+        var field = LevelParser.Parse(Open(5, 15, 13));
+        var level = place switch
+        {
+            "walls" => LevelParser.Parse(string.Join('\n', ["#####", .. Enumerable.Repeat("##.##", 12), "##P##", "#####"])),
+            "columns" => field.WithColumns([.. rows.SelectMany(z => new[] { new Column(3.6f, z), new Column(6.4f, z) })]),
+            _ => field.WithProps([.. Enumerable.Range(0, 32).Select(i => 1f + (i * 0.7f)).SelectMany(z => new[] { new Prop(PropLibrary.LargeCrate, 4f, z), new Prop(PropLibrary.LargeCrate, 6f, z) })]),
+        };
+        var world = World(level, On, (2, 1), (2, 3), (2, 5));
+        var free = Balance.Default.Ghoul.Speed * SimulationClock.SecondsPerTick;
+        var slow = 0;
+        var walked = 0;
+        for (var tick = 0; tick < 4 * Second; tick++)
+        {
+            var before = world.Ghouls.ToDictionary(ghoul => ghoul.Id, ghoul => ghoul.Position);
+            world.Tick(PlayerInput.None);
+            foreach (var ghoul in world.Ghouls.Where(ghoul => tick > Second / 2 && ghoul.State == GhoulState.Chasing && FlatDistance(ghoul.Position, world.Player.Position) > 5f))
+            {
+                walked++;
+                slow += FlatDistance(ghoul.Position, before[ghoul.Id]) < share * free ? 1 : 0;
+            }
+        }
+
+        Assert.True(walked > 2 * Second, $"{walked} ticks on the way: this test shows nothing");
+        Assert.True(slow == 0, $"{slow} of {walked} ticks slower than {share} of free");
     }
 
     // ----- How far the others push one aside -----
@@ -173,10 +293,11 @@ public class SurroundingTests
     [Fact]
     public void Many_want_no_more_room_than_there_is_all_round()
     {
-        // Eight: 45 degrees for each.
-        float[] places = [45f, 90f, 135f, 180f, 225f, 270f, 315f];
+        // Eight: 45 degrees for each. All the others at one side of it, the nearest a little nearer or farther than that.
+        static float Crowd(float nearest) => Push(player => [.. Enumerable.Range(0, 7).Select(i => At(i + 10, player, nearest + (i * 10f)))]);
 
-        Assert.Equal(0f, Push(player => [.. places.Select((place, i) => At(i + 10, player, place))]), 0.1f);
+        Assert.Equal(0f, Crowd(46f), 0.1f);
+        Assert.Equal(-2.5f, Crowd(40f), 0.1f);
     }
 
     [Fact]
@@ -250,14 +371,21 @@ public class SurroundingTests
         var surrounding = new Surrounding(Values, Reach, StraightTicks);
         var position = player.Position + new Vector3(6f, 0f, 0f);
 
-        Vector3 Next(bool free) => surrounding.Next(position, player, 1.5f, _ => free);
+        var asked = 0;
+        Vector3 Next(bool free) => surrounding.Next(position, player, 1.5f, _ =>
+        {
+            asked++;
+            return free;
+        });
         for (var tick = 0; tick < 10; tick++)
         {
             Next(true);
         }
 
         Assert.NotEqual(player.Position, Next(true));
+        asked = 0;
         Assert.Equal(player.Position, Next(false));
+        Assert.Equal(2, asked);   // as wanted and half as far, no more
         for (var tick = 1; tick < StraightTicks; tick++)
         {
             Assert.Equal(player.Position, Next(true));
@@ -359,7 +487,10 @@ public class SurroundingTests
     [Fact]
     public void Who_goes_aside_leads_a_player_that_runs()
     {
-        static Vector3 Place(float lead)
+        // How far its aim is turned towards where the player runs, in radians.
+        static float Turned(float push, float distance) => Place(0.5f, push, distance) - Place(0f, push, distance);
+
+        static float Place(float lead, float push, float distance)
         {
             var player = NewPlayer();
             var surrounding = new Surrounding(Values with { Lead = lead }, Reach, StraightTicks);
@@ -367,13 +498,16 @@ public class SurroundingTests
             for (var tick = 0; tick < Second; tick++)
             {
                 player.Tick(new PlayerInput { Move = new Vector2(0f, 1f) });   // along +Z
-                place = surrounding.Next(player.Position + new Vector3(8f, 0f, 0f), player, 1.5f, _ => true) - player.Position;
+                place = surrounding.Next(player.Position + new Vector3(distance, 0f, 0f), player, push, _ => true) - player.Position;
             }
 
             Assert.True(player.Velocity.Z > 4f);
-            return place;
+            return MathF.Atan2(place.Z, distance - place.X);
         }
 
-        Assert.True(Place(0.5f).Z > Place(0f).Z + 0.05f, $"{Place(0.5f)} instead of {Place(0f)}");
+        // Wholly aside it aims half a second ahead (6 m/s), with little push at less of that, and near by at less as well.
+        Assert.Equal(MathF.Atan2(3f, 8f), Turned(10f, 8f), 0.03f);
+        Assert.InRange(Turned(0.5f, 8f), 0.05f, MathF.Atan2(3f, 8f) / 2f);
+        Assert.Equal(MathF.Atan2(3f * 2.5f / 4f, 2.5f), Turned(10f, 2.5f), 0.06f);
     }
 }

@@ -3,8 +3,11 @@
 //
 //   dotnet run -c Release tools/ghoul-sides.cs -- [--balance assets/balance.json] [--seeds 10] [--seconds 15] [--ghouls 3,4,5]
 //                                                 [--from 2] [--near 8] [--budget 10] [--places hall,rooms] [--rule off,on]
+//                                                 [--only "niches stands"] [--each]
 //
-// "off" sets surround.angle to 0, "on" takes it from the file. In the hall, without walls nearby, the ghouls come as a
+// --only counts only the rows whose place and player contain that text, --each writes a row for every seed.
+//
+// "off" sets surround.angle and attackTurns.waitSlack to 0, "on" takes it from the file. In the hall, without walls nearby, the ghouls come as a
 // bunch from one side, 8 to 10 m away; the rooms are the combat rooms of assets/rooms with ghouls only, as many as --budget
 // buys, where the player comes in through the doorway, walks on for a second and a half and then
 //
@@ -13,6 +16,9 @@
 //   kites      runs away from the nearest ghoul for 1.5 s, then stands for a second, as somebody who strikes in between
 //   circles    runs along a circle 6 m wide (in the hall only)
 //   turning    runs another way every half second
+//
+// In a room nobody backs into the doorway again: in the game it is shut during a fight, here it is an open niche, and whoever
+// stands in it has everybody in a row before them whatever the ghouls do.
 //
 // Nobody dies, and the player looks at the nearest ghoul. Counted four times a second, from --from seconds after the first one
 // noticed the player on, if at least three are within --near metres:
@@ -61,7 +67,7 @@ var on = shipped with
 var rules = new List<(string Name, Balance Balance)>();
 foreach (var rule in (Option("--rule") ?? "off,on").Split(','))
 {
-    rules.Add((rule, rule == "off" ? on with { Surround = on.Surround with { Angle = 0f } } : on));
+    rules.Add((rule, rule == "off" ? on with { Surround = on.Surround with { Angle = 0f }, AttackTurns = on.AttackTurns with { WaitSlack = 0f } } : on));
 }
 
 var rooms = RoomTemplateParser.LoadAll(Path.Combine("assets", "rooms")).Where(room => room.Kind == RoomKind.Combat).ToList();
@@ -101,10 +107,27 @@ if (places.Contains("rooms"))
 
 void Row(string place, string how, string rule, IEnumerable<(GameWorld, Random)> worlds)
 {
+    if (!$"{place} {how}".Contains(Option("--only") ?? ""))
+    {
+        return;
+    }
+
     var all = new Sides();
+    var seed = 0;
     foreach (var (world, random) in worlds)
     {
         Watch(world, random, how, place.StartsWith("hall") ? 0 : 3 * Second / 2, all);
+        seed++;
+        if (args.Contains("--each"))
+        {
+            Console.WriteLine($"| {place} seed {seed} | {how} | {rule} | {all.Text()} |");
+            all = new Sides();
+        }
+    }
+
+    if (args.Contains("--each"))
+    {
+        return;
     }
 
     Console.WriteLine($"| {place} | {how} | {rule} | {all.Text()} |");
@@ -124,7 +147,7 @@ static GameWorld Hall(int count, int seed, Balance balance)
 void Watch(GameWorld world, Random random, string how, int walksIn, Sides all)
 {
     var (noticed, first) = (-1, -1);
-    var middle = world.Player.Position;
+    var middle = world.Player.Position;   // in a room the doorway
     var way = Vector3.UnitX;
     var (before, headings, drewBack) = (new Dictionary<int, Vector3>(), new Dictionary<int, Vector3>(), new Dictionary<int, int>());
     for (var tick = 0; noticed < 0 ? tick < 20 * Second : tick < noticed + (seconds * Second); tick++)
@@ -135,7 +158,7 @@ void Watch(GameWorld world, Random random, string how, int walksIn, Sides all)
             before[ghoul.Id] = ghoul.Position;
         }
 
-        world.Tick(Play(world, ghouls, random, noticed < 0 ? -1 : tick - noticed - walksIn, how, middle, ref way));
+        world.Tick(Play(world, ghouls, random, noticed < 0 ? -1 : tick - noticed - walksIn, how, middle, walksIn > 0, ref way));
         noticed = noticed < 0 && world.Events.Any(each => each is GhoulNoticed) ? tick : noticed;
         if (noticed < 0)
         {
@@ -183,7 +206,7 @@ void Watch(GameWorld world, Random random, string how, int walksIn, Sides all)
     }
 }
 
-static PlayerInput Play(GameWorld world, List<Ghoul> ghouls, Random random, int tick, string how, Vector3 middle, ref Vector3 way)
+static PlayerInput Play(GameWorld world, List<Ghoul> ghouls, Random random, int tick, string how, Vector3 middle, bool inRoom, ref Vector3 way)
 {
     if (tick < 0 || ghouls.Count == 0)
     {
@@ -206,7 +229,13 @@ static PlayerInput Play(GameWorld world, List<Ghoul> ghouls, Random random, int 
         case "strafes":
             return PlayerInput.None with { Move = new Vector2(tick / 45 % 2 == 0 ? 1f : -1f, 0f), PlainPace = true };
         case "kites":
-            return PlayerInput.None with { Move = tick % 150 < 90 ? -Vector2.UnitY : Vector2.Zero, PlainPace = true };
+            if (tick % 150 >= 90)
+            {
+                return PlayerInput.None;
+            }
+
+            way = -world.Player.View.FlatForward;
+            break;
         case "circles":
             // Along the circle, and back to it if it has left it. Its way in the world is turned into the view.
             var centre = middle + new Vector3(6f, 0f, 0f);
@@ -224,6 +253,13 @@ static PlayerInput Play(GameWorld world, List<Ghoul> ghouls, Random random, int 
             break;
         default:
             return PlayerInput.None;
+    }
+
+    var door = (middle - player) with { Y = 0f };
+    if (inRoom && door.Length() < 3.5f && Vector3.Dot(way, door) > 0f)
+    {
+        var beside = Vector3.Normalize(new Vector3(-door.Z, 0f, door.X));
+        way = Vector3.Dot(way, beside) >= 0f ? beside : -beside;
     }
 
     var ahead = world.Player.View.FlatForward;

@@ -48,6 +48,7 @@ public sealed partial class Ghoul : IEnemy
 
     private int _corpseTicksLeft;
     private int _stateTicksLeft;
+    private bool _awaitsTurn;     // in reach, until it walks after its target again
     private int _ticksOut;        // since it is out of the floor
     private int _firstBlowTicks;  // no blow of it lands sooner after that (0: whenever it likes)
     private bool _alerted;
@@ -502,8 +503,8 @@ public sealed partial class Ghoul : IEnemy
 
     private Vector3 Eye => Position + new Vector3(0f, BodySizes.Ghoul.EyeHeight * _body, 0f);
 
-    /// <summary>Close enough to start a blow.</summary>
-    private bool InReach(Player player) => IsWithin(player, _attackReach);
+    /// <summary>Close enough to start a blow. Once it waits there for its turn, a push of the others does not take it out of reach.</summary>
+    private bool InReach(Player player) => IsWithin(player, _attackReach + (_awaitsTurn && _turns is { } turns ? turns.WaitSlack : 0f));
 
     /// <summary>Close enough to be hit by the blow - a bit farther than where it starts.</summary>
     private bool InHitReach(Player player) => IsWithin(player, _hitReach);
@@ -544,20 +545,34 @@ public sealed partial class Ghoul : IEnemy
         }
 
         var heading = _steering.PastSolids(level, Position, point);
-        if (heading == target.Position && Leap is null)   // one that leaps comes in its own way, past its target
+        if (Leap is null && ComesIntoReach(ways, level, Position, target))   // one that leaps comes in its own way, past its target
         {
-            heading = _surrounding.Next(Position, target, _surrounding.Push(this, target, others), place =>
-                _steering.CanGoStraight(ways, Position, place) && _steering.PastSolids(level, Position, place) == place
-                && _steering.CanGoStraight(ways, place, target.Position) && _steering.PastSolids(level, place, target.Position) == target.Position);
+            var place = _surrounding.Next(Position, target, _surrounding.Push(this, target, others), aside =>
+                IsFreeWay(ways, level, Position, aside) && ComesIntoReach(ways, level, aside, target));
+            heading = place == target.Position ? heading : place;   // straight on it goes its usual way
         }
 
+        _awaitsTurn = false;
         FaceTowards(heading);
         Move(level, Facing * (_ghoul.Speed * GraveChill.Pace(Status, _chill)), obstacles);
     }
 
+    // Straight on until it can strike. Not up to the target itself: by a wall a ghoul, wider than a player, has no room there.
+    private bool ComesIntoReach(Level ways, Level level, Vector3 from, Player target)
+    {
+        var back = (from - target.Position) with { Y = 0f };
+        var distance = back.Length();
+        var place = distance <= _attackReach ? from : target.Position + (back * (_attackReach / distance));
+        return IsFreeWay(ways, level, from, place);
+    }
+
+    private bool IsFreeWay(Level ways, Level level, Vector3 from, Vector3 to) =>
+        _steering.CanGoStraight(ways, from, to) && _steering.PastSolids(level, from, to) == to;
+
     /// <summary>Another attack is on its way to the target (issue #1403): it stays in reach, looks at the target and prowls round it.</summary>
     private void AwaitTurn(Level level, Player target, IReadOnlyList<CylinderBody> obstacles)
     {
+        _awaitsTurn = true;
         FaceTowards(target.Position);
         var speed = _ghoul.Speed * _turns!.WaitPace * GraveChill.Pace(Status, _chill);
         var round = new ProwlRound(target.Position, _attackReach, speed, _turns.WaitSideTicks, _surrounding.Side);

@@ -429,6 +429,13 @@ public sealed record AttackTurnsBalance
     public float WaitSideTime { get; init; } = 2f;
 
     /// <summary>
+    /// Metres a ghoul that waits for its turn may be pushed out of its reach by the others without walking in again (issue
+    /// #1816): at the edge of a crowd it would else step to and fro. Less than what its blow reaches farther than it starts.
+    /// 0: it walks in again at once.
+    /// </summary>
+    public float WaitSlack { get; init; } = 0.15f;
+
+    /// <summary>
     /// For so many seconds an enemy that waits keeps its place before the others, and the time it waited, after it lost its
     /// reach. Without that a walking player is in reach of those on the floor for too short a time each time: the bats, which
     /// reach the player from anywhere, take nearly every free time. 0 = it loses both at once.

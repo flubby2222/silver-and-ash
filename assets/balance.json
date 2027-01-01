@@ -682,6 +682,7 @@
     "behindDelay": 0.6,                 // s an enemy out of that view holds back longer before each attack: a ghoul then strikes every 1.7 s instead of every 1.1 s; 0 = no longer than the others
     "waitPace": 0.3,                    // share of its speed at which an enemy on the floor goes round the player while it waits; 0 = it stands
     "waitSideTime": 2,                  // s at least it keeps to one side meanwhile before it turns round; without room on either side it stands
+    "waitSlack": 0.15,                  // metres a ghoul that waits may be pushed out of its reach without walking in again (issue #1816): else it steps to and fro at the edge of a crowd; 0 = it does
     "keepPlaceTime": 1                  // s an enemy that waits keeps its place before the others and the time it waited after it lost its reach; 0 = it loses them at once, and with a walking player the bats take nearly every turn
   },
   "surround": {                         // several ghouls after one player come from different sides, not in a row (issue #1816; provisional)

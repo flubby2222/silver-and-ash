@@ -15,7 +15,8 @@ internal sealed class Surrounding(SurroundBalance values, float reach, int ticks
     // It turns aside no faster than that (radians a tick): the others move, and its way must not tremble with them.
     private const float TurnPerTick = 240f * Rad / SimulationClock.TicksPerSecond;
 
-    private const float Near = 4f;   // metres; from there on it keeps to one side, and its patience runs out
+    private const float Beside = 3f;   // metres; from there on it keeps to one side
+    private const float Near = 4f;   // metres; from there on its patience runs out
 
     private readonly int _patienceTicks = SimulationClock.SecondsToTicks(values.Patience);
     private readonly List<float> _apart = [];   // radians to each of the others, only within one Push
@@ -83,12 +84,13 @@ internal sealed class Surrounding(SurroundBalance values, float reach, int ticks
             return target.Position;
         }
 
-        var aim = target.Position + (_walk * (values.Lead * MathF.Min(1f, MathF.Abs(_aside) / (values.Aside * Rad)) * MathF.Min(1f, distance / 4f)));
-        var (straight, step) = (EnemySteering.FacingTowards(position, aim, Vector3.UnitX), MathF.Min(1f, distance));
+        // The farther aside it goes, the more it leads; less again near by.
+        var lead = values.Lead * MathF.Abs(_aside) / (values.Aside * Rad) * MathF.Min(1f, distance / Near);
+        var straight = EnemySteering.FacingTowards(position, target.Position + (_walk * lead), Vector3.UnitX);
         for (var i = 0; i < 2; i++)
         {
             var (sin, cos) = MathF.SinCos(-_aside);
-            var place = position + (new Vector3((straight.X * cos) - (straight.Z * sin), 0f, (straight.X * sin) + (straight.Z * cos)) * step);
+            var place = position + new Vector3((straight.X * cos) - (straight.Z * sin), 0f, (straight.X * sin) + (straight.Z * cos));
             if (isFree(place))
             {
                 return place;
@@ -105,7 +107,7 @@ internal sealed class Surrounding(SurroundBalance values, float reach, int ticks
     // Near by the others go round the target themselves while they wait: it must not swing to and fro with them.
     private float KeepToOneSide(float aside, float distance)
     {
-        if (distance > Near)
+        if (distance > Beside)
         {
             _side = 0;
             return aside;

@@ -68,10 +68,10 @@ public class WorldTickTraceTests
     // picks among six. With that boon left out of the offers and of the bot's picks seed 502 gives the checksum from before
     // (6F7D77DD...), byte for byte. With it no bat dies with seed 502; 505 is the next seed that reaches every phase again.
     // Changed on purpose in #1816: ghouls after one player part and come from different sides (surround in balance.json). With
-    // surround.angle at 0 seed 505 gives the checksum from before (9EAB31A7...), byte for byte, see
+    // surround.angle and attackTurns.waitSlack at 0 seed 505 gives the checksum from before (9EAB31A7...), byte for byte, see
     // Without_the_ghouls_spreading_round_a_player_the_trace_is_the_one_from_before_it. With them parting no ghoul dies with
     // seed 505 any more; 509 is the next seed that reaches every phase again.
-    private const string HallChecksum = "D813D62A87466CC240DC56113AB6A7E66CF4D21655E9B1C8E5B972E640975E36";
+    private const string HallChecksum = "DE5004CEA991C18D89407D7742864BBC9E7978C44E14B34FC3E32518D128630C";
 
     private const int Seed = 509;
 
@@ -88,18 +88,22 @@ public class WorldTickTraceTests
     {
         // The proof named above (#1403): only the rule itself changed the trace, nothing beside it.
         // Since #1816 the ghouls spread round a player as well, which came later: here they do not.
-        var noTurns = NoSurround with { AttackTurns = Balance.Default.AttackTurns with { Gap = 0f, BehindDelay = 0f } };
+        var noTurns = NoSurround with { AttackTurns = NoSurround.AttackTurns with { Gap = 0f, BehindDelay = 0f } };
         var trace = HallTrace(499, 3000, cannotDie: true, noTurns) + HallTrace(499, 600, cannotDie: false, noTurns);
 
         Assert.True(Checksum(trace) == "ED25922676BDD1991C0469223D3AD20F5E555568CFCE7946E9685B2033E67286", $"checksum {Checksum(trace)}");
     }
 
-    private static readonly Balance NoSurround = Balance.Default with { Surround = Balance.Default.Surround with { Angle = 0f } };
+    private static readonly Balance NoSurround = Balance.Default with
+    {
+        Surround = Balance.Default.Surround with { Angle = 0f },
+        AttackTurns = Balance.Default.AttackTurns with { WaitSlack = 0f },
+    };
 
     [Fact]
     public void Without_the_ghouls_spreading_round_a_player_the_trace_is_the_one_from_before_it()
     {
-        // The proof named above (#1816): with surround.angle at 0 every ghoul goes its old way, byte for byte.
+        // The proof named above (#1816): with surround.angle and attackTurns.waitSlack at 0 every ghoul goes its old way, byte for byte.
         var trace = HallTrace(505, 3000, cannotDie: true, NoSurround) + HallTrace(505, 600, cannotDie: false, NoSurround);
 
         Assert.True(Checksum(trace) == "9EAB31A78439F010AAD4DE19D94AFE79CFCDB55A3E259BC6D70BF4CA98A923BC", $"checksum {Checksum(trace)}");
