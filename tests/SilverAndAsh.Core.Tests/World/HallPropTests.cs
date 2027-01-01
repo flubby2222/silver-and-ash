@@ -3,6 +3,7 @@ using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.Photos;
 using SilverAndAsh.Core.Physics;
+using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Core.World;
 using static SilverAndAsh.Core.Tests.TestKit;
 
@@ -55,15 +56,16 @@ public class HallPropTests
             built.Fittings.Models, model => model.Model is "prop_fass" or "prop_eimer" or "prop_urne" or "prop_tonkrug" or "tonkrug");
     }
 
-    // Where the picture of the jug stood before (issue #1867): by the west wall, turned by 60 degrees. The preview puts a
-    // ring of wall round the hall, so its places are those of the fittings file plus that.
+    // By the west wall, turned as its picture was, but 1.1 m further along than that stood: there it was below the console of
+    // a fire bowl, and a player on it got under the console ducked only (issue #1758). The acceptance criterion of issue #1867
+    // names this place. The preview puts a ring of wall round the hall, so its places are those of the fittings file plus that.
     [Fact]
-    public void The_jug_stands_where_its_picture_stood()
+    public void The_jug_stands_by_the_west_wall_clear_of_the_bowl()
     {
         var jug = Assert.Single(Built(0, Full).Level.Props, prop => prop.Kind == PropLibrary.Jug);
 
         var ring = RoomPreview.Ring * Level.CellSize;
-        Assert.Equal(new Vector2(2.32f + ring, 20.35f + ring), jug.Centre);
+        Assert.Equal(new Vector2(2.32f + ring, 21.45f + ring), jug.Centre);
         Assert.Equal((0f, new PropPose(60f)), (jug.Foot, jug.Pose));
     }
 
@@ -83,6 +85,44 @@ public class HallPropTests
         Assert.InRange(world.Player.Position.X, held - 0.02f, held + 0.02f);
         Assert.Empty(events.OfType<PropBroken>());
         Assert.Contains(jug, world.Level.Props);
+    }
+
+    // The broken jug is wider than the room behind it: turned to one who stands beside it, its shards would be in the wall,
+    // so they are turned straight out from it - in every way the hall can lie.
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(false, 1)]
+    [InlineData(false, 2)]
+    [InlineData(false, 3)]
+    [InlineData(true, 0)]
+    [InlineData(true, 1)]
+    [InlineData(true, 2)]
+    [InlineData(true, 3)]
+    public void The_shards_of_the_jug_lie_before_the_wall(bool mirrored, int turns)
+    {
+        var template = (mirrored ? Hall.Mirrored() : Hall).Rotated(turns);
+        var level = new RoomPreview(template, withEnemies: false).Build(1, Full).Level;
+        var jug = Assert.Single(level.Props, prop => prop.Kind == PropLibrary.Jug);
+        var corners = GlbMeshes.Read(File.ReadAllBytes(RepositoryFiles.Find("assets/models/prop_tonkrug_broken.glb")))
+            .Values.SelectMany(mesh => mesh.Corners).ToList();
+        bool InTheWall(float turn) => corners.Select(corner => Vector3.Transform(corner, Matrix4x4.CreateRotationY(turn)))
+            .Any(corner => level.CellAt(new Vector3(jug.Centre.X + corner.X, 0f, jug.Centre.Y + corner.Z)).IsSolid);
+
+        Assert.True(corners.Max(corner => new Vector2(corner.X, corner.Z).Length()) <= PropRemains.Reaches[PropLibrary.Jug]);
+        Assert.False(InTheWall(Assert.NotNull(PropRemains.TurnFromWall(level, jug))));
+        Assert.Contains(Enumerable.Range(0, 36), step => InTheWall(step * MathF.Tau / 36f));
+    }
+
+    // Only the jug by its wall: the other pieces of the hall, and a jug out in the room, turn to the one who broke them.
+    [Fact]
+    public void Nothing_else_in_the_hall_turns_its_remains_from_a_wall()
+    {
+        var level = Built(0, Full).Level;
+        var jug = Assert.Single(level.Props, prop => prop.Kind == PropLibrary.Jug);
+        var inTheRoom = new Prop(PropLibrary.Jug, jug.Centre.X + 6f, jug.Centre.Y, 0f, 0);
+
+        Assert.All(level.Props.Where(prop => prop != jug), prop => Assert.Null(PropRemains.TurnFromWall(level, prop)));
+        Assert.Null(PropRemains.TurnFromWall(level, inTheRoom));
     }
 
     // Named last in the fittings: the barrels, buckets and the urn hold what they held before the jug broke too.

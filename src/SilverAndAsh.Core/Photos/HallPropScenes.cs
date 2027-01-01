@@ -26,9 +26,9 @@ internal static class HallPropScenes
     private static readonly Vector3 CornerBucket = new Vector3(3.15f, 0.25f, 2.4f) + Ring;
 
     // The jug by the west wall, between the graves (issue #1867), and the spots a player breaks it from: out in the hall.
-    private static readonly Vector3 Jug = new Vector3(2.32f, 0.25f, 20.35f) + Ring;
-    private static readonly Vector3 BesideTheJug = new Vector3(3.6f, 0f, 21.2f) + Ring;
-    private static readonly Vector3 ShootsTheJug = new Vector3(5.1f, 0f, 21.6f) + Ring;
+    private static readonly Vector3 Jug = new Vector3(2.32f, 0.25f, 21.45f) + Ring;
+    private static readonly Vector3 BesideTheJug = new Vector3(3.6f, 0f, 22.3f) + Ring;
+    private static readonly Vector3 ShootsTheJug = new Vector3(5.1f, 0f, 22.7f) + Ring;
 
     public static PhotoScene[] All() =>
     [
