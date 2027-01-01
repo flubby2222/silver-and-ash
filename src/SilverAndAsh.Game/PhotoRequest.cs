@@ -12,6 +12,9 @@ internal sealed record PhotoRequest(
     /// <summary>The motion scenes to film (--clip, issue #286), after the photo scenes; usually there are only these.</summary>
     public IReadOnlyList<MotionScene> Clips { get; init; } = [];
 
+    /// <summary><c>--clip-times</c> (issue #1860): also write down how long every picture of a clip took.</summary>
+    public bool ClipTimes { get; init; }
+
     /// <summary>
     /// Smoke test (--smoke, issue #329): draw every scene once in a hidden window, save nothing, and end with an exit code
     /// that says whether a scene threw or a picture was a single colour (see <see cref="SmokeCheck"/>).

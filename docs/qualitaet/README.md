@@ -173,9 +173,9 @@ Die Abdeckung oben zeigt nur, was ein Test **durchläuft**. Mutation Testing pr�
 
 ## Was es ist
 
-Stryker.NET verändert den Quelltext von `SilverAndAsh.Core` an vielen Stellen in kleinen Schritten (*Mutanten*: `<` zu `<=`, `+` zu `-`, `&&` zu `||`, eine Anweisung weglassen, ein Rückgabewert negiert) und lässt für jeden Mutanten die Tests laufen. Wird ein Test rot, gilt der Mutant als **getötet** (gut). Bleiben alle Tests grün, hat er **überlebt**: Diese Änderung merkt kein Test. Weitere Zustände: *NoCoverage* (kein Test läuft über die Stelle), *Timeout* (die Änderung erzeugt eine Endlosschleife; zählt als getötet), *CompileError* (zählt nicht).
+Stryker.NET verändert den Quelltext von `SilverAndAsh.Core` an vielen Stellen in kleinen Schritten (*Mutanten*: `<` zu `<=`, `+` zu `-`, `&&` zu `||`, eine Anweisung weglassen, ein Rückgabewert negiert) und lässt für jeden Mutanten die Tests laufen. Wird ein Test rot, gilt der Mutant als **getötet** (gut). Bleiben alle Tests grün, hat er **überlebt**: Diese Änderung merkt kein Test. Weitere Zustände: *NoCoverage* (kein Test läuft über die Stelle), *Timeout* (der Lauf kam an die Zeitgrenze, etwa durch eine Endlosschleife; Stryker zählt ihn als getötet, das Skript nicht), *CompileError* (zählt nicht).
 
-**Mutation Score** = getötete ÷ (getötete + überlebte + ohne Abdeckung) in Prozent. Die Schwellen in `tools/stryker/stryker-config.json` (80 gut, 60 knapp) färben nur den Bericht; sie brechen nie einen Lauf ab (`break: 0`).
+**Mutation Score** = getötete ÷ (getötete + Zeitüberschreitungen + überlebte + ohne Abdeckung) in Prozent (so die Tabelle von `tools/stryker.ps1`; Stryker selbst rechnet Zeitüberschreitungen oben mit). Die Schwellen in `tools/stryker/stryker-config.json` (80 gut, 60 knapp) färben nur den Bericht; sie brechen nie einen Lauf ab (`break: 0`).
 
 ## Aufruf
 
@@ -220,12 +220,49 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/stryker.ps1 -Geaendert
 
 Ein Aufruf baut Core und die Core-Tests (Debug), lässt die Tests einmal ungemutiert laufen und dann je Mutant nur die Tests, die über die Stelle laufen.
 
+## Kleines Testprojekt (`-Klein`, Issue #1836)
+
+Stryker startet je Mutant einen eigenen Testprozess. Im großen Testprojekt braucht er rund 45 s, bevor der erste Test läuft, auch wenn der Filter nur Millisekunden-Tests übrig lässt. Viele Mutanten zählten dadurch als Zeitüberschreitung (PR #1822: 158 von 334). Mit `-Klein` baut das Skript unter `tmp/` ein Testprojekt nur aus den passenden Testdateien und lässt Stryker darauf laufen; je Mutant sind es dann Sekunden. **Für Teilläufe der Normalfall.**
+
+```powershell
+# Testdateien wählt das Skript: alle, die einen Typ der mutierten Dateien nennen
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/stryker.ps1 -Klein -Mutate "LeapRoom.cs"
+
+# Nur die Testdateien, deren Tests der Filter nennt (der Filter gilt auch im Lauf)
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/stryker.ps1 -Klein -Mutate "LeapRoom.cs" -TestFilter "FullyQualifiedName~.LeapRoomTests."
+
+# Testdateien selbst nennen (relativ zu tests/SilverAndAsh.Core.Tests, mehrere mit Komma), zusammen mit -Geaendert
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/stryker.ps1 -Klein -Geaendert -TestDateien "Gameplay/CryptWarden*.cs,Presentation/CryptWardenSwing*.cs"
+
+# Nur ansehen, welche Dateien hinein kämen
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/stryker.ps1 -Klein -Mutate "LeapRoom.cs" -Trocken
+```
+
+- **Auswahl:** `-TestDateien`, sonst die Dateien mit Tests, die `-TestFilter` nennt, sonst alle Testdateien, die einen Typ der mutierten Dateien nennen. Dazu kommen von selbst die Hilfsklassen (jede Datei, die einen dort genannten Typ der oberen Ebene erklärt, bei `partial` alle Teile). Pakete, Verweise und eingebundene Quellen stehen so wie im großen Testprojekt.
+- **Baut das kleine Projekt nicht,** bricht das Skript vor Stryker ab; die fehlende Datei mit `-TestDateien` dazunehmen.
+- **Große Typen** (`Player`, `GameWorld`) nennt fast jede Testdatei; dort mit `-TestDateien` oder `-TestFilter` eingrenzen, das Skript weist darauf hin.
+- **Fehlt ein Test?** Am Ende steht je mutierter Datei, **wie viele Tests** aus wie vielen Klassen darüber liefen (aus der Abdeckung des Berichts), und welche Testdateien des großen Projekts einen Typ dieser Dateien nennen, aber nicht im kleinen sind. Ein Test, der den Typ nie nennt und ihn nur mittelbar benutzt, fällt so nicht auf; dafür ist die Nachfahr-Liste da.
+
+## Fortschritt, Zeitüberschreitungen, Nachfahren
+
+Während des Laufs steht etwa alle 20 s eine Zeile wie `Fortschritt: 23/60 Mutanten (getoetet 18, ueberlebt 3, Zeitgrenze 2) nach 4,5 Minuten`; dazwischen schreibt Stryker je Mutant ein Zeichen (`.` getötet, `S` überlebt, `T` Zeitgrenze). Die Zahlen gelten mit und ohne `-Klein`.
+
+**Zeitüberschreitungen zählen nicht als getötet:** Die Spalte „Score ohne Zeitgrenze“ der Tabelle am Ende rechnet sie nicht mit (die Konsolentabelle von Stryker selbst tut es weiter).
+
+Danach schreibt das Skript alle Überlebenden, Zeitüberschreitungen und Mutanten ohne Abdeckung als Liste nach `tmp/nachfahren-<id>.tsv` und nennt den Aufruf (Git Bash, Arbeitsordner committet):
+
+```bash
+tools/gegenprobe.sh --list tmp/nachfahren-1a2b3c4d.tsv
+```
+
+Jede Probe baut die Änderung in den echten Code und lässt auf dem **großen** Testprojekt die Testklassen laufen, die einen Typ der mutierten Dateien nennen, dazu die, die **nach ihm oder einem direkten Aufrufer heißen** (`Ghoul` ruft `LeapRoom` auf, also auch `GhoulLeapTests`; eigener Filter: `-NachfahrFilter`; wird er länger als 20 000 Zeichen, laufen alle Tests). Wie viele Klassen es sind, steht über dem Aufruf. Wie `gegenprobe.sh` sagt: `caught` = getötet, `SURVIVED` = überlebt, `aborted` mit `TIMED OUT` = ein Test hängt (Endlosschleife). Jede Probe hat `--timeout 300` (je Test), weil in dem breiten Filter lange Seed-Reihen liegen. Mutanten, aus denen keine eindeutige Probe wird, nennt das Skript zum Nachfahren von Hand.
+
 ## Bericht lesen
 
 Der Bericht liegt in `StrykerOutput/reports/` (jeder Lauf überschreibt den vorigen; per `.gitignore` aus dem Repository ausgenommen): `mutation-report.html` (im Browser öffnen; Dateibaum mit Score je Datei, ein Klick auf eine Datei zeigt den Quelltext mit Markierungen) und `mutation-report.json` (maschinenlesbar). Die Konsole zeigt dieselben Zahlen als Tabelle.
 
 - **Survived** zuerst lesen: Jeder überlebende Mutant nennt Datei, Zeile, den Originalausdruck und die Änderung. Frage: Würde ein Spieler den Unterschied bemerken? Dann fehlt ein Test oder er prüft zu schwach. Ändert sich nichts Beobachtbares (*gleichwertiger* Mutant, etwa `<` zu `<=` bei einem Wert, der nie genau die Grenze trifft), ist es kein Fehler.
-- **Timeout** (Spalte „Zeitgrenze“) heißt nicht „getötet“: Kein Test wurde rot, der Lauf hat nur zu lange gedauert. Stryker rechnet ihn trotzdem zum Score, und unter Last überleben viele davon (#661, #1709, #1746). Das Skript listet deshalb nach der Tabelle jede Zeitüberschreitung mit Datei, Zeile, Mutator und dem Text vorher/nachher und nennt den Score ohne sie. Jede ohne offensichtliche Endlosschleife mit `tools/gegenprobe.sh` nachfahren (#1765).
+- **Timeout** (Spalte „Zeitgrenze“) heißt nicht „getötet“: Kein Test wurde rot, der Lauf hat nur zu lange gedauert. Stryker rechnet ihn trotzdem zu seinem Score, die Tabelle des Skripts nicht (#1836), und unter Last überleben viele davon (#661, #1709, #1746). Das Skript listet deshalb nach der Tabelle jede Zeitüberschreitung mit Datei, Zeile, Mutator und dem Text vorher/nachher. Sie stehen auch in der Nachfahr-Liste (#1765).
 - **NoCoverage** deckt sich mit der Abdeckung aus dem CRAP-Bericht: nie durchlaufen.
 - Ein niedriger Score in einer Datei mit hoher Abdeckung ist der eigentliche Fund: durchlaufen, aber nicht geprüft.
 
@@ -235,7 +272,7 @@ Aus den auffälligsten überlebenden Mutanten macht die Leitung Test-Issues (ges
 
 Jeder Aufruf hat einen **festen Vorlauf**: Stryker lässt die ganze Suite (rund 6000 Tests) einmal ungemutiert laufen und ein zweites Mal, um zu merken, welcher Test welche Stelle berührt. Das dauerte am 2026-11-30 auf einem stark ausgelasteten Rechner je etwa 9 bis 15 Minuten, ohne dass ein einziger Mutant getestet war. Danach läuft je Mutant nur, was über seine Stelle läuft.
 
-Für Teilläufe deshalb `-TestFilter` setzen (Syntax von `dotnet test --filter`), etwa `-TestFilter "FullyQualifiedName~SilverAndAsh.Core.Tests.Physics"`: Der Vorlauf schrumpft auf einige Minuten (gemessen 4 bis 6). Der Preis: Mutanten, die nur ein Test außerhalb des Filters bemerken würde, überleben scheinbar; der Score eines gefilterten Teillaufs ist eine untere Schranke.
+Für Teilläufe deshalb `-Klein` (oben) oder `-TestFilter` setzen (Syntax von `dotnet test --filter`), etwa `-TestFilter "FullyQualifiedName~SilverAndAsh.Core.Tests.Physics"`: Der Vorlauf schrumpft auf einige Minuten (gemessen 4 bis 6). Der Preis: Mutanten, die nur ein Test außerhalb des Filters bemerken würde, überleben scheinbar; der Score eines gefilterten Teillaufs ist eine untere Schranke.
 
 Aus den Messungen folgt: Ein ganzer Lauf über Core (16 959 Mutanten angelegt, davon 915 mit Übersetzungsfehler, bleiben rund 16 000 testbare) wurde **nicht** gestartet. Hochrechnung aus dem Teillauf unten (etwa 4 bis 5 Sekunden je Mutant bei ausgelastetem Rechner, zuzüglich Vorlauf): etwa **17 bis 20 Stunden**, als Untergrenze **zehn Stunden oder mehr** (ein ruhiger Rechner und die Beschränkung auf Tests je Datei verkürzen das). Deshalb nach Ordnern getrennt laufen lassen (je Meilenstein-Ende ein bis zwei Ordner, im Wechsel) oder über Nacht.
 
@@ -261,7 +298,7 @@ Die Messung vom 2026-12-11 lief nur mit 6 Tests und überschätzte die Lücken. 
 
 ## Netzwerk
 
-Stryker.NET läuft lokal. Das Skript benutzt nur die Berichtsarten `progress`, `cleartext`, `json` und `html`; **nie** `dashboard`, `RealTimeDashboard` oder `baseline`, und es gibt keinen API-Schlüssel. Von sich aus prüft das Werkzeug auf eine neuere Version; laut [Konfigurationsseite](https://stryker-mutator.io/docs/stryker-net/configuration/) (Abschnitt `skip-version-check`) lässt sich das mit dem Schalter `--skip-version-check` abschalten (nur auf der Kommandozeile, nicht in der Einstellungsdatei), und das Skript übergibt ihn immer. Die Konfigurationsseite nennt keine Telemetrie. Der HTML-Bericht enthält eine Adresse `http://localhost:<Port>/` (Server-Sent Events für die Live-Anzeige); das ist der eigene Rechner, kein Fremdserver. Außerhalb von Stryker: `dotnet tool restore` holt das Werkzeug einmalig von nuget.org, und der Build kann wie jeder andere die NuGet-Quelle abfragen.
+Stryker.NET läuft lokal. Das Skript benutzt nur die Berichtsarten `dots`, `cleartext`, `json` und `html`; **nie** `dashboard`, `RealTimeDashboard` oder `baseline`, und es gibt keinen API-Schlüssel. Von sich aus prüft das Werkzeug auf eine neuere Version; laut [Konfigurationsseite](https://stryker-mutator.io/docs/stryker-net/configuration/) (Abschnitt `skip-version-check`) lässt sich das mit dem Schalter `--skip-version-check` abschalten (nur auf der Kommandozeile, nicht in der Einstellungsdatei), und das Skript übergibt ihn immer. Die Konfigurationsseite nennt keine Telemetrie. Der HTML-Bericht enthält eine Adresse `http://localhost:<Port>/` (Server-Sent Events für die Live-Anzeige); das ist der eigene Rechner, kein Fremdserver. Außerhalb von Stryker: `dotnet tool restore` holt das Werkzeug einmalig von nuget.org, und der Build kann wie jeder andere die NuGet-Quelle abfragen.
 
 ## Werkzeug
 
