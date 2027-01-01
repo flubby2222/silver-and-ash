@@ -36,7 +36,7 @@ public class HiddenOptionTests
     [InlineData("--hidden", "--showroom")]
     [InlineData("--hidden", "--level", "level0", "--window", "854x480")]
     public void Hidden_alone_or_with_a_real_start_is_an_error(params string[] args) =>
-        Assert.Equal("'--hidden' only goes with '--photo', '--clip' or '--bench'.", MessageOf(args));
+        Assert.Equal("'--hidden' only goes with '--photo', '--clip', '--bench' or '--input-script'.", MessageOf(args));
 
     [Theory]
     [InlineData("--photo", "all", "--hidden")]
