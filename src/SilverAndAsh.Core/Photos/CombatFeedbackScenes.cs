@@ -45,24 +45,24 @@ internal static class CombatFeedbackScenes
     ];
 
     /// <summary>
-    /// The ticks of the hits of the combo clips, the hands in turn and a shot first: a ghoul falls to the 6th, the 12th and
-    /// the 18th, so every tier (from the 5th, 10th and 15th on) has a kill of its own. The 19th is a shot at a group.
+    /// The ticks of the hits of the combo clips, the hands in turn and a shot first: a ghoul falls to the 4th, the 8th and
+    /// the 12th, so every tier (from the 3rd, 6th and 10th on) has a kill of its own. The 13th is a shot at a group.
     /// </summary>
     public static readonly int[] ComboHits =
-        [.. Enumerable.Range(0, 18).Select(hit => 60 + (hit * 30) + (hit / 6 * 40)), 720];
+        [.. Enumerable.Range(0, 12).Select(hit => 60 + (hit * 30) + (hit / 4 * 40)), 540];
 
     /// <summary>
     /// The ticks between which the blow at the group is charged - a little longer than it needs, so the time of the combo
     /// is seen to stand and to run on.
     /// </summary>
-    public static readonly (int Press, int Release) ComboCharge = (750, 835);
+    public static readonly (int Press, int Release) ComboCharge = (570, 655);
 
     /// <summary>The ticks of the last two shots: the second is the same hand again and breaks the combo; then the time runs out.</summary>
-    public static readonly (int Counts, int Breaks) ComboLastShots = (905, 970);
+    public static readonly (int Counts, int Breaks) ComboLastShots = (725, 790);
 
     // The turns of the combo clips: the tick each starts at. They take TurnTicks.
     private static readonly int[] ComboTurns =
-        [ComboHits[5] + 25, ComboHits[11] + 25, ComboHits[17] + 25, ComboCharge.Release + 25];
+        [ComboHits[3] + 25, ComboHits[7] + 25, ComboHits[11] + 25, ComboCharge.Release + 25];
 
     // Where the three single ghouls, the group and the last ghoul stand, in degrees from the first look (to the right).
     private static readonly float[] ComboYaws = [0f, -70f, -140f, -235f, -310f];
@@ -134,7 +134,7 @@ internal static class CombatFeedbackScenes
             Pistol = studio.Balance.Pistol with { Damage = damage, MagazineSize = 40 },
             Experience = studio.Balance.Experience with { LevelCosts = [new(0, 1_000_000)] },
         };
-        var world = GhoulsAround(balance, 6 * damage,
+        var world = GhoulsAround(balance, 4 * damage,
         [
             (ComboYaws[0], [0f]),
             (ComboYaws[1], [0f]),
@@ -146,7 +146,7 @@ internal static class CombatFeedbackScenes
         // The group is hurt already: a shot and one charged blow end it. No warden here: it would heal them.
         foreach (var ghoul in world.Ghouls.Skip(LoneGhouls).Take(GroupGhouls))
         {
-            ghoul.TakeDamage((9 * damage) / 2, []);
+            ghoul.TakeDamage((5 * damage) / 2, []);
         }
 
         var player = world.Player;

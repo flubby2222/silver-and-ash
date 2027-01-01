@@ -10,8 +10,9 @@ namespace SilverAndAsh.Core.Tests.Gameplay;
 
 /// <summary>
 /// Issue #1593: the time of a combo, its tiers and what its kills give. Played tick by tick with
-/// <see cref="Balance.Default"/>; the crypt wardens only stand there and hold out as long as a test needs. What a combo
-/// counts and what ends it: <see cref="ComboTests"/>.
+/// <see cref="Balance.Default"/>, the combo switched to experience (<see cref="ComboBalance.BonusIsDamage"/> off; as
+/// shipped it gives damage, <see cref="ComboDamageTests"/>); the crypt wardens only stand there and hold out as long as a
+/// test needs. What a combo counts and what ends it: <see cref="ComboTests"/>.
 /// </summary>
 public class HandComboTests
 {
@@ -22,9 +23,10 @@ public class HandComboTests
     private static readonly ComboBalance Combo = Balance.Default.Combo;
     private static readonly int Warden = Balance.Default.Experience.CryptWarden;
 
-    // The wardens stand still and hurt nobody.
+    // The wardens stand still and hurt nobody; the combo gives experience (issue #1797).
     private static readonly Balance Still = Balance.Default with
     {
+        Combo = Balance.Default.Combo with { BonusIsDamage = false },
         CryptWarden = Balance.Default.CryptWarden with { MaxHealth = 1_000_000, SightRange = 0.1f, Speed = 0.001f, HitReach = 0.01f, RingTriggerRange = 0.01f },
     };
 

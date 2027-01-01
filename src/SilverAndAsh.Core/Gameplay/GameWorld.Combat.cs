@@ -170,7 +170,20 @@ public sealed partial class GameWorld
             attacker.Combo.Count(struckWith, _events);
         }
 
-        kills.SetComboBonus(attacker.Combo.Bonus);
+        kills.SetComboBonus(attacker.Combo.Bonus, attacker.Combo.DamageBonus);
+    }
+
+    // What the combo puts on the damage of this hit (issue #1797). The damage is dealt before the attack counts
+    // (CountForCombo), so it is asked what the combo will stand at then: the hit that reaches a tier has its bonus. All
+    // later hits of the attack do the same. Nothing for passive damage, and nothing on what is no enemy (a dummy).
+    private static float ComboDamageFor(WeaponHand? hand, ITarget target, Player attacker, AttackKills kills)
+    {
+        if (hand is not { } strikes || target is not IEnemy || attacker.IsDead)
+        {
+            return 0f;
+        }
+
+        return kills.HasComboBonus ? kills.ComboDamage : attacker.Combo.DamageOfHit(strikes);
     }
 
     // Told once after the attack has struck, so a swing through three enemies says "three", not "two, three" (issue
@@ -424,6 +437,7 @@ public sealed partial class GameWorld
         }
 
         var guard = GuardAgainst(target, hit.Weapon, attacker);
+        var hand = HandCombo.HandOf(hit.Weapon);
         var result = DamageRules.Calculate(hit with
         {
             // Whom the guard faces does not get at the weak spot behind it (issue #1802).
@@ -432,6 +446,7 @@ public sealed partial class GameWorld
             TargetStatus = (target as IEnemy)?.Status,
             CritDamage = attacker.CritDamage,
             TargetGuard = guard,
+            ComboDamage = ComboDamageFor(hand, target, attacker, kills),
         });
         var wasAlive = target.IsHittable;
         var eventsBefore = _events.Count;
@@ -447,7 +462,7 @@ public sealed partial class GameWorld
             (target as CryptWarden)?.Wound.Struck(hit.Weapon, hit.Charge, attacker, counters);
         }
 
-        Settle(target, HandCombo.HandOf(hit.Weapon), attacker, kills, wasAlive, counted, dealt);
+        Settle(target, hand, attacker, kills, wasAlive, counted, dealt);
         return counted;
     }
 
