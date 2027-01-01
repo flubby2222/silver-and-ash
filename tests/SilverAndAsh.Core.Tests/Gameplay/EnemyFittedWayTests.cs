@@ -85,21 +85,27 @@ public class EnemyFittedWayTests
     [Fact]
     public void A_straight_way_is_free_only_if_nothing_at_all_is_in_it()
     {
-        // Three questions, and in this hall each of them alone says no somewhere: its usual way leaves the straight line there
-        // for a wall, goes round a prop, or there is no room to go round one. It never heads for the player straight then.
+        // Three questions, and each of them alone says no somewhere: its usual way leaves the straight line for the corner of a
+        // wall, it goes round a prop, or there is no room to go round one. Asked is one that follows a way that fits.
+        WalkUntilFitted();
+        var another = new EnemySteering(Radius, BodySizes.Gorm.Height, Balance.Default.Player.Gravity, RepathTicks);
+        var corner = LevelParser.Parse("#########\n#.......#\n#.......#\n#.......#\n#...#...#\n#.......#\n#.......#\n#......P#\n#########");
         var (walls, round, noRoom, free) = (0, 0, 0, 0);
-        for (var (x, z) = (2.5f, 2.5f); z < 15.5f; (x, z) = x < 15.5f ? (x + 0.25f, z) : (2.5f, z + 0.25f))
+        foreach (var level in new[] { _level, corner })
         {
-            var to = new Vector3(x, 0f, z);
-            var straight = _gorm.CanGoStraight(_level, Start, to);
-            var past = _gorm.PastSolids(_level, Start, to) == to;
-            var fits = FittedWay.IsFree(new(_level, _level, Radius, BodySizes.Gorm.Height, BodySizes.Player.StepHeight), Start, to);
-            walls += !straight && past && fits ? 1 : 0;
-            round += straight && !past && fits ? 1 : 0;
-            noRoom += straight && past && !fits ? 1 : 0;
-            free += straight && past && fits ? 1 : 0;
+            for (var (x, z) = (2.5f, 2.5f); z < 15.5f; (x, z) = x < 15.5f ? (x + 0.25f, z) : (2.5f, z + 0.25f))
+            {
+                var to = new Vector3(x, 0f, z);
+                var straight = another.CanGoStraight(level, Start, to);
+                var past = another.PastSolids(level, Start, to) == to;
+                var fits = FittedWay.IsFree(new(level, level, Radius, BodySizes.Gorm.Height, BodySizes.Player.StepHeight), Start, to);
+                walls += !straight && past && fits ? 1 : 0;
+                round += straight && !past && fits ? 1 : 0;
+                noRoom += straight && past && !fits ? 1 : 0;
+                free += straight && past && fits ? 1 : 0;
 
-            Assert.Equal(straight && past && fits, _gorm.IsFreeWay(_level, _level, Start, to));
+                Assert.Equal(straight && past && fits, _gorm.IsFreeWay(level, level, Start, to));
+            }
         }
 
         Assert.True(walls > 0 && round > 0 && noRoom > 0 && free > 0, $"{walls} walls, {round} round, {noRoom} without room, {free} free");
