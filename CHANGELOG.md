@@ -7,6 +7,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Behälter in Gorms Halle zerbrechen (#1855):** Die zwei Fässer, die zwei Eimer und die Urne in Gorms Halle zerbrechen wie überall und geben manchmal Silber.
 - **Silber in den Brunnen (#438):** „Sirius' Relief“ nimmt je Wurf 25 Silber und gibt mit 35 % ein Ausrüstungsstück, höchstens drei Würfe je Brunnen. Man sieht den Wurf: Münzen, Ringe, bei einem Treffer reißen die Wasserspeier ab, ein Licht klettert bis zur Stufe des Stücks, dann steigt es aus dem Wasser an den Rand, wo man es mit F nimmt. Ist er verbraucht, läuft das Becken leer. Ohne Silber steht dort „Not enough silver“.
 - **Der Schwachpunkt des Gruftwächters ist zu sehen (#1802, vorläufig):** Am Rücken trägt er eine offene, violett glühende Wunde, in der ein abgebrochener Pfahl steckt. Treffer hinein sind kritisch wie Kopftreffer. Trifft man ihn von vorn, sprühen Funken von der Rüstung.
 - **Vierter Teleporter (#1825):** Liegt eine große Gruppe von Kampfräumen weit von allen Teleportern, bekommt die Ebene dort einen vierten, auf der Karte „Far Hall“.
@@ -42,6 +43,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Armbrust-Skelett: jeder Knochen beweglich (#1537):** Das Modell hat statt fünf starrer Teile 27 Knoten mit Drehpunkt (Schädel, Kiefer, Arme, Beine, Armbrust, Sehne und mehr), damit es laufen, spannen und zerfallen kann. Ruhe und Ankündigung sind jetzt zwei Haltungen desselben Modells; `crossbow_skeleton_announce.glb` entfällt. Im Musterraum sieht es aus wie vorher.
 
 ### Behoben
+- **Silber unter einer herabgefallenen Kiste (#1856):** Kommt eine Kiste dort herunter, wo Silber liegt, liegt es jetzt oben auf ihr und ist mit einem Sprung zu holen.
 - **Jägerstiefel und Holster als Beute (#1792):** Die Zehenkappe flimmert beim Drehen nicht mehr, der Absatz sitzt an der Sohle, und am Holster klafft kein Spalt mehr.
 - **Der Unterkiefer der Ghule hängt nicht mehr in der Luft (#1826):** Reißt ein Ghul das Maul auf, verbinden Wangen und Rachen den Kiefer mit dem Schädel. Das gilt auch für den großen Ghul.
 - **Der mittlere Teleporter steht auf halbem Weg (#1809, vorläufig):** „Midway Hall“ liegt jetzt in einem Kampfraum auf dem kürzesten Weg vom Start zum Bosstor statt meist am Ende eines toten Arms. Derselbe Seed bringt sonst dieselben Räume, Gegner, Truhen und Brunnen; nur vereinzelt sehen die Wände in den zwei betroffenen Räumen anders aus.
