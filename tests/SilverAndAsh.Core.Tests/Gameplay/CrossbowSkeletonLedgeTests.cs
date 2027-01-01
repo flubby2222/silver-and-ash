@@ -1,0 +1,163 @@
+using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Photos;
+using SilverAndAsh.Core.World;
+using static SilverAndAsh.Core.Tests.TestKit;
+
+namespace SilverAndAsh.Core.Tests.Gameplay;
+
+/// <summary>
+/// The crossbow skeleton at the edge of a high floor (issue #1772): the whip pulls it until its circle only just touches that
+/// floor and its middle hangs over the cell below. It still runs, walks and shoots from there. Every test pulls it there in the
+/// real world, tick by tick.
+/// </summary>
+public class CrossbowSkeletonLedgeTests
+{
+    private const int Cells = 14;
+    private const int Second = SimulationClock.TicksPerSecond;
+    private const float Middle = Cells * Level.CellSize / 2f;
+
+    private static readonly CrossbowSkeletonBalance Values = Balance.Default.CrossbowSkeleton;
+
+    // The ledge takes the half of the hall on that side.
+    private static readonly Vector3[] Sides = [Vector3.UnitZ, -Vector3.UnitZ, Vector3.UnitX, -Vector3.UnitX];
+
+    public static TheoryData<float, int> HeightsAndSides()
+    {
+        var all = new TheoryData<float, int>();
+        foreach (var height in (float[])[0.5f, 0.75f, 1f])
+        {
+            for (var side = 0; side < Sides.Length; side++)
+            {
+                all.Add(height, side);
+            }
+        }
+
+        return all;
+    }
+
+    /// <summary>A point of the hall: so far onto the ledge from its edge (negative: in front of it), so far along the edge from the middle.</summary>
+    private static Vector3 At(int side, float onto, float along, float y) =>
+        new Vector3(Middle, y, Middle) + (Sides[side] * onto) + (new Vector3(Sides[side].Z, 0f, Sides[side].X) * along);
+
+    /// <summary>
+    /// A hall with a ledge of <paramref name="height"/>; the player below it has just pulled the skeleton to its edge with the
+    /// whip. <paramref name="walls"/> are middles of cells that are stone.
+    /// </summary>
+    private static (GameWorld World, CrossbowSkeleton Skeleton) PulledToTheEdge(float height, int side, params Vector3[] walls)
+    {
+        var stone = walls.Select(wall => Level.ToGrid(wall.X, wall.Z)).ToHashSet();
+        var level = LevelParser.Parse(string.Join('\n', Enumerable.Range(0, Cells).Select(z => (z == 0 ? "P" : ".") + new string('.', Cells - 1))))
+            .WithCells(
+                from x in Enumerable.Range(0, Cells)
+                from z in Enumerable.Range(0, Cells)
+                let onto = Vector3.Dot(new Vector3((x + 0.5f) * Level.CellSize, 0f, (z + 0.5f) * Level.CellSize) - At(side, 0f, 0f, 0f), Sides[side])
+                select (x, z, stone.Contains((x, z)) ? Cell.Wall : new Cell(false, onto > 0f ? height : 0f, 5f)));
+
+        var start = At(side, 1.5f, 1f, height);
+        var world = new GameWorld(level.WithEnemies([], [], skeletonCells: [Level.ToGrid(start.X, start.Z)]), 0, Balance.Default) { PlayersCannotDie = true };
+        var skeleton = Assert.Single(world.CrossbowSkeletons);
+        skeleton.PlaceAt(start);
+        world.Player.PlaceAt(At(side, -3.8f, 1f, 0f));
+        world.Player.EquipMelee(WeaponKind.Whip);
+        PhotoStudio.Face(world.Player, start + new Vector3(0f, 1f, 0f));
+
+        world.Tick(PlayerInput.None with { Melee = true });
+        Assert.True(RunUntil(world, PlayerInput.None, Second, w => w.Events.Any(e => e is MeleePulled)), "The whip did not pull it.");
+        RunTicks(world, PlayerInput.None, Second, () => !skeleton.Knockback.IsActive);
+
+        Assert.Equal(height, skeleton.Position.Y, 0.001f);
+        Assert.Equal(0f, level.CellAt(skeleton.Position).FloorHeight);
+        return (world, skeleton);
+    }
+
+    [Theory]
+    [MemberData(nameof(HeightsAndSides))]
+    public void Pulled_to_the_edge_it_runs_back_over_the_ledge_and_shoots(float height, int side)
+    {
+        var (world, skeleton) = PulledToTheEdge(height, side);
+        var from = skeleton.Position;
+
+        var events = Run(world, PlayerInput.None, 15 * Second);
+
+        Assert.True(FlatDistance(from, skeleton.Position) > 2f, $"It is still at {skeleton.Position}, {skeleton.State}.");
+        Assert.Equal(height, skeleton.Position.Y, 0.001f);
+        Assert.True(events.Count(e => e is CrossbowSkeletonShot) >= 2, $"It shot {events.Count(e => e is CrossbowSkeletonShot)} times.");
+        Assert.Contains(events, e => e is ProjectileHitPlayer);
+    }
+
+    // It looks for its way from the ledge: from the cell under its middle none would lead up there again.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void From_the_edge_it_walks_up_to_a_player_far_back_on_the_ledge(int side)
+    {
+        var (world, skeleton) = PulledToTheEdge(1f, side);
+        world.Player.PlaceAt(At(side, 12.5f, 1f, 1f));
+        Assert.True(FlatDistance(world.Player.Position, skeleton.Position) > Values.ApproachRange);
+
+        var events = Run(world, PlayerInput.None, 10 * Second);
+
+        Assert.True(
+            FlatDistance(world.Player.Position, skeleton.Position) < Values.ApproachRange, $"It is still at {skeleton.Position}, {skeleton.State}.");
+        Assert.Contains(events, e => e is ProjectileHitPlayer);
+    }
+
+    // A pillar stands in the way of its bolt, and below there is no place nearby to shoot from: it steps aside on the ledge.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void Past_a_pillar_it_steps_aside_on_the_ledge(int side)
+    {
+        var (world, skeleton) = PulledToTheEdge(1f, side, At(side, -3f, -3f, 0f));
+        world.Player.PlaceAt(At(side, -2.5f, -5.5f, 0f));
+        var eye = skeleton.Position + new Vector3(0f, BodySizes.CrossbowSkeleton.EyeHeight, 0f);
+        Assert.True(Core.Physics.LineOfSight.IsClear(world.Level, eye, world.Player.EyePosition), "It does not see him.");
+        Assert.False(CrossbowBoltLine.IsFree(world.Level, skeleton.Position, world.Player, Values.BoltRadius), "Nothing is in the way of its bolt.");
+
+        var events = Run(world, PlayerInput.None, 10 * Second);
+
+        Assert.Contains(events, e => e is ProjectileHitPlayer);
+        Assert.Equal(1f, skeleton.Position.Y, 0.001f);
+    }
+
+    // The place it can shoot from lies round a corner of the ledge: the way there begins on the ledge, too.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public void To_a_place_round_a_corner_it_walks_over_the_ledge(int side)
+    {
+        var (world, skeleton) = PulledToTheEdge(1f, side, At(side, -3f, -1f, 0f), At(side, 1f, 3f, 0f), At(side, 3f, 1f, 0f));
+        world.Player.PlaceAt(At(side, -6f, -0.5f, 0f));
+
+        var events = Run(world, PlayerInput.None, 15 * Second);
+
+        Assert.Contains(events, e => e is ProjectileHitPlayer);
+        Assert.Equal(1f, skeleton.Position.Y, 0.001f);
+    }
+
+    // Its middle is 0.2 m from the cell in the north and 0.3 m from the one in the west, all others are at 0.
+    [Theory]
+    [InlineData(1f, 1f, 2.3f, 1.99f)] // both as high: the nearer one
+    [InlineData(0.7f, 1f, 1.99f, 2.2f)] // it stands on the higher one
+    [InlineData(-1f, 1f, 1.99f, 2.2f)] // a wall is no footing
+    [InlineData(0.4f, 0.4f, 2.3f, 2.2f)] // no higher than a step: where it is
+    [InlineData(0f, 0f, 2.3f, 2.2f)]
+    public void The_foothold_is_the_nearest_point_over_the_floor_it_stands_on(float north, float west, float x, float z)
+    {
+        static Cell Of(float height) => new(height < 0f, MathF.Abs(height), 5f);
+        var level = LevelParser.Parse("P..\n...\n...").WithCells([(1, 0, Of(north)), (0, 1, Of(west))]);
+        var at = new Vector3(2.3f, MathF.Max(north, west), 2.2f);
+
+        var foothold = Foothold.Of(level, at, BodySizes.CrossbowSkeleton.Radius, BodySizes.CrossbowSkeleton.Height, BodySizes.Player.StepHeight);
+
+        Assert.Equal(at.Y, foothold.Y);
+        Assert.Equal(x, foothold.X, 0.0001f);
+        Assert.Equal(z, foothold.Z, 0.0001f);
+    }
+}

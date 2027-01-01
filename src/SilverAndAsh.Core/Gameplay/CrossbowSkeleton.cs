@@ -456,7 +456,7 @@ public sealed class CrossbowSkeleton : IEnemy
         _walksUp = !sees || distance > (_walksUp ? _values.StandRange : _values.ApproachRange);
         if (_walksUp)
         {
-            var next = _steering.NextPoint(WaysIn(level), level, Position, target.Position);
+            var next = _steering.NextPoint(WaysIn(level), level, FootholdIn(level), target.Position);
             if (next is { } point && EnemySteering.FlatDistance(Position, point) > 0.001f)
             {
                 var way = _steering.PastSolids(level, Position, point) - Position;
@@ -510,7 +510,7 @@ public sealed class CrossbowSkeleton : IEnemy
         // The search keeps away from the living players itself. A dead player's body is in the way as any other (online co-op).
         var others = obstacles.Where(body => players.All(player => player.IsDead || player.Position != body.Position)).ToList();
         _place = ShootingPlace.Find(
-            new ShootingPlace.Search(level, WaysIn(level), players, target, others, _values), Position);
+            new ShootingPlace.Search(level, WaysIn(level), players, target, others, _values), FootholdIn(level));
         _searchLeft = SimulationClock.SecondsToTicks(_values.RepathTime);
         _placeTicks = 0;
         _lookedFrom = Position;
@@ -545,7 +545,7 @@ public sealed class CrossbowSkeleton : IEnemy
             return new Goal(null);
         }
 
-        var next = place.IsStraight ? place.Point : _steering.NextPoint(WaysIn(level), level, Position, place.Point) ?? place.Point;
+        var next = place.IsStraight ? place.Point : _steering.NextPoint(WaysIn(level), level, FootholdIn(level), place.Point) ?? place.Point;
         return new Goal((place.IsStraight ? next : _steering.PastSolids(level, Position, next)) - Position, _values.WalkSpeed);
     }
 
@@ -667,7 +667,7 @@ public sealed class CrossbowSkeleton : IEnemy
         // Whoever it runs from is no obstacle: the way keeps away from them anyway. A dead player's body is one (online co-op).
         var others = obstacles.Where(body => !threats.Contains(body.Position)).ToList();
         return EscapeRoute.Find(
-            WaysIn(level), Position, BodySizes.CrossbowSkeleton.Radius, BodySizes.Player.StepHeight, threats, others, _way);
+            WaysIn(level), FootholdIn(level), BodySizes.CrossbowSkeleton.Radius, BodySizes.Player.StepHeight, threats, others, _way);
     }
 
     // Online co-op: every living player it sees counts, the nearest first.
@@ -689,6 +689,10 @@ public sealed class CrossbowSkeleton : IEnemy
             level, Position, Position + new Vector3(0f, BodySizes.CrossbowSkeleton.EyeHeight, 0f), player, range, SightMeasure.AlongTheFloor);
 
     private Level WaysIn(Level level) => _paths is { } paths && !paths.CellAt(Position).IsSolid ? paths : level;
+
+    // Where its ways begin: at a high edge its middle may hang over the floor below (issue #1772).
+    private Vector3 FootholdIn(Level level) => Foothold.Of(
+        level, Position, BodySizes.CrossbowSkeleton.Radius, BodySizes.CrossbowSkeleton.Height, BodySizes.Player.StepHeight);
 
     private void Halt()
     {
