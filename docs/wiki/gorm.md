@@ -18,7 +18,7 @@ Gorm weiß immer, wo die Spieler sind; er hat keine Sichtweite und zielt auf den
 
 ### Hammer
 
-Ausholen `balance:gorm.hammerWindUp`, dann läuft eine Druckwelle vom Einschlagpunkt nach außen (`shockwaveSpeed`, bis `shockwaveRadius`). Jeder lebende Spieler, den sie erreicht, wird einmal getroffen (`balance:gorm.hammerDamage`), es sei denn, er ist höher als `balance:gorm.shockwaveHeight` über dem Boden (Sprung) oder hinter einer stehenden Säule. Trifft sie niemanden, steckt die Keule fest (`Stuck`, `balance:gorm.stuckTime`): Alle Treffer auf ihn zählen dann mit `balance:gorm.stuckDamageMultiplier`. Hat sie jemanden getroffen, folgt die normale Pause. Die Welle beschädigt Säulen, der Kettenschwung auch ([Level und Räume](level.md)).
+Ausholen `balance:gorm.hammerWindUp`, dann läuft eine Druckwelle vom Einschlagpunkt nach außen (`shockwaveSpeed`, bis `shockwaveRadius`). Jeder lebende Spieler, den sie erreicht, wird einmal getroffen (`balance:gorm.hammerDamage`), es sei denn, er ist höher als `balance:gorm.shockwaveHeight` gesprungen oder steht hinter einer stehenden Säule. Auf einem Fass, Sarg oder Eimer stehen schützt nicht: Der Sprung zählt ab der Fläche, auf der er zuletzt stand, bis `balance:raisedStand.reach` über Gorms Boden (#1780, vorläufig, [RaisedStand.cs](../../src/SilverAndAsh.Core/Gameplay/RaisedStand.cs)). Trifft sie niemanden, steckt die Keule fest (`Stuck`, `balance:gorm.stuckTime`): Alle Treffer auf ihn zählen dann mit `balance:gorm.stuckDamageMultiplier`. Hat sie jemanden getroffen, folgt die normale Pause. Die Welle beschädigt Säulen, der Kettenschwung auch ([Level und Räume](level.md)).
 
 ### Kettenschwung
 
