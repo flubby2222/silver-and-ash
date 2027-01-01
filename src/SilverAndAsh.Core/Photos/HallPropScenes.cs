@@ -37,8 +37,8 @@ internal static class HallPropScenes
 
     public static MotionScene[] Clips() =>
     [
-        new("hall-props-break", "A blow of the blade breaks the barrels of Gorm's hall, a shot of the pistol the bucket beside them; " +
-            "the silver lies, and the player walks over it (issue #1855).", Break),
+        new("hall-props-break", "A shot of the pistol breaks the bucket in a corner of Gorm's hall, then one blow of the blade both " +
+            "barrels beside it; the silver lies, and the player walks over it (issue #1855).", Break),
     ];
 
     private static PhotoSetup Looking(PhotoStudio studio, Vector3 stands, Vector3 at)
@@ -49,13 +49,14 @@ internal static class HallPropScenes
         return new PhotoSetup(world);
     }
 
-    // Look, strike the barrels, shoot the bucket, look at the silver on the floor, walk to it. The blade reaches both
-    // barrels at once: they stand close.
+    // Look, shoot the bucket, strike the barrels, look at the silver on the floor, walk to it. The shot comes first: the
+    // blade reaches all three at once, they stand close.
     private static PhotoSetup Break(PhotoStudio studio)
     {
-        const int Blow = 45;
-        const int TurnsToBucket = 80;
-        const int Shot = 100;
+        const int TurnsToBucket = 20;
+        const int Shot = 45;
+        const int TurnsToBarrels = 75;
+        const int Blow = 95;
         const int TurnsToSilver = 130;
         const int Walks = 175;
         const int TurnTicks = 12;
@@ -63,17 +64,18 @@ internal static class HallPropScenes
         var world = studio.PreviewWithSilver(Hall, SeedsToTry, NearBarrel, CornerBarrel, CornerBucket);
         var player = world.Player;
         player.PlaceAt(new Vector3(3.9f, 0f, 4.3f) + Ring);
-        PhotoStudio.Face(player, NearBarrel);
         // Straight from where the player stands past all three piles, into the corner.
         var ahead = new Vector3(2.16f, 0f, 1.98f) + Ring;
         var piles = new Vector3(3.0f, 0f, 2.6f) + Ring;
+        PhotoStudio.Face(player, piles);
         return new PhotoSetup(world)
         {
             Ticks = 250,
             Input = tick =>
             {
-                Turn(tick, TurnsToBucket, NearBarrel, CornerBucket);
-                Turn(tick, TurnsToSilver, CornerBucket, piles);
+                Turn(tick, TurnsToBucket, piles, CornerBucket);
+                Turn(tick, TurnsToBarrels, CornerBucket, NearBarrel);
+                Turn(tick, TurnsToSilver, NearBarrel, piles);
                 Turn(tick, Walks, piles, ahead);
                 if (tick > Walks + TurnTicks)
                 {

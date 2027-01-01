@@ -123,6 +123,27 @@ public class HallPropTests
     }
 
     [Fact]
+    public void The_film_breaks_the_bucket_by_a_shot_and_then_both_barrels_by_a_blow()
+    {
+        var scene = MotionScenes.Find("hall-props-break")!;
+        var setup = scene.Build(new PhotoStudio(Templates, Balance.Default));
+        var world = setup.World;
+        var (blade, pistol) = ((WeaponKind?)world.Player.Melee, (WeaponKind?)world.Player.Ranged.Kind);
+        var broken = new List<(string, WeaponKind?)>();
+        var piles = 0;
+
+        setup.Film(scene.FrameEvery, _ => { }, afterTick: () =>
+        {
+            broken.AddRange(world.Events.OfType<PropBroken>().Select(each => (each.Prop.Kind.Name, each.Weapon)));
+            piles += world.Events.OfType<SilverTaken>().Count();
+        });
+
+        Assert.Equal([("bucket", pistol), ("barrel", blade), ("barrel", blade)], broken);
+        // The player walks over all three piles.
+        Assert.Equal(3, piles);
+    }
+
+    [Fact]
     public void A_fitting_to_break_is_read_with_its_place_and_turn()
     {
         var fittings = RoomFittingsParser.Parse("breakable urn 3 0 5 -20", "boss/test.fittings", Hall, _ => false);

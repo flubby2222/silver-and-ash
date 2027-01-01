@@ -114,6 +114,21 @@ public class PropSilverUnderCrateTests
     }
 
     [Fact]
+    public void What_lies_beside_a_crate_that_came_down_stays_on_the_floor()
+    {
+        // A find on every side of the place the upper crate comes down at, a hand's breadth off it, and the silver of the
+        // broken crate farther along.
+        Vector3[] beside = [Side - (0.4f * Vector3.UnitX), Side + (0.4f * Vector3.UnitX), Side - (0.4f * Vector3.UnitZ), Side + (0.4f * Vector3.UnitZ)];
+        var world = OpenRoom(new GroundFinds(
+            [], [.. beside.Select(place => new ExhibitConsumable(ConsumableKind.ConsecratedAmmo, place))], [], []));
+
+        BreakTheLower(world);
+
+        Assert.Equal(beside, world.Pickups.Select(pickup => pickup.Position));
+        Assert.Equal(0f, Assert.Single(world.SilverPiles).Position.Y);
+    }
+
+    [Fact]
     public void A_piece_that_hovers_is_not_lifted()
     {
         var world = OpenRoom(new GroundFinds([], [], [new ExhibitWeapon(WeaponKind.Rifle, Side)], []));
