@@ -201,7 +201,6 @@ internal static class CombatFeedbackScenes
         var pitch = MathF.Atan2((world.Ghouls[0].Body.Height * AimShare) + player.Position.Y - player.EyePosition.Y, KillDistance);
         return new PhotoSetup(world)
         {
-            ShowsEnemyBars = true,   // the damage of every hit is seen to follow the tier
             Ticks = ThreadHits[^1].Tick + 220,
             Input = tick =>
             {

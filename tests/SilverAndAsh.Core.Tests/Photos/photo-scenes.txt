@@ -340,7 +340,7 @@ equipment-swap | ticks 1 menu None ----- | The rifle within reach with every ran
 equipment-common | ticks 1 menu None ----- | Hunter's Boots (Common) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
 equipment-rare | ticks 1 menu None ----- | Silver Rosary (Rare) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
 equipment-epic | ticks 1 menu None ----- | Hunter's Eye (Epic) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
-equipment-legendary | ticks 1 menu None ----- | Red Thread (Legendary) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
+equipment-legendary | ticks 1 menu None ----- | Whip (Legendary) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
 equipment-vampiric | ticks 1 menu None ----- | Leech (Vampiric) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
 equipment-axe | ticks 1 menu None ----- | HuntersAxe lying in the showroom, 0.8 m away: its card on the left with the card picture of the weapon in the window (issue #1345).
 equipment-blade | ticks 1 menu None ----- | SilverBlade lying in the showroom, 0.8 m away: its card on the left with the card picture of the weapon in the window (issue #1345).

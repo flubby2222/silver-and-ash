@@ -207,6 +207,7 @@ public class PhotoSceneTests
             "loot-shimmer-3m", "loot-shimmer-8m", "loot-shimmer-weapons-3m", "loot-shimmer-knives-2m", "loot-shimmer-blade-2m", "loot-shimmer-rifle-2m", "loot-shimmer-blunderbuss-2m", "loot-shimmer-long-3m", "loot-shimmer-melee-3m", "loot-shimmer-melee-5m", "loot-shimmer-pistol-crossbow-3m", "loot-shimmer-pistol-crossbow-5m", "loot-shimmer-all-weapons-3m", "loot-shimmer-pair-3m",
             "loot-shimmer-frost-4m", "loot-shimmer-step-4m", "loot-shimmer-30",
             "loot-items-3m", "loot-prompt-common", "loot-prompt-rare", "loot-prompt-epic", "loot-prompt-vampiric",
+            "loot-prompt-legendary", // issue #1830
             "weapon-pictures-hud", "weapon-pictures-hud-melee", "weapon-pictures-hud-long", "weapon-pictures-inventory",
             "texture-wall-d", "texture-floor-d", "texture-floor-e", "texture-ceiling-d", "texture-ceiling-e", "texture-ceiling-f",
             "rest-world", "rest-blade-pistol", "rest-club", "rest-axe", "rest-whip", "rest-rifle", "rest-blunderbuss", "rest-crossbow", "rest-knives", // issue #1067
@@ -1595,7 +1596,7 @@ public class PhotoSceneTests
         Assert.True(target.OfferFor(world.Player).IsPossible);
     }
 
-    // Issue #1799: Legendary has no item, so its scene shows its weapon.
+    // Issue #1799: the scene of Legendary shows the whip; the Red Thread (issue #1830) has loot-prompt-legendary.
     [Fact]
     public void The_legendary_scene_looks_at_the_whip_within_reach()
     {
@@ -1621,6 +1622,7 @@ public class PhotoSceneTests
     [InlineData("loot-prompt-common", ItemTier.Common)]
     [InlineData("loot-prompt-rare", ItemTier.Rare)]
     [InlineData("loot-prompt-epic", ItemTier.Epic)]
+    [InlineData("loot-prompt-legendary", ItemTier.Legendary)]
     [InlineData("loot-prompt-vampiric", ItemTier.Vampiric)]
     public void Each_loot_prompt_scene_ends_looking_at_a_piece_of_its_tier_within_reach(string name, ItemTier tier)
     {

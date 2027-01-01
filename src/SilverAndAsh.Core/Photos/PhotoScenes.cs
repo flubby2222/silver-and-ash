@@ -721,7 +721,7 @@ public static class PhotoScenes
             studio => new PhotoSetup(Equipped(AllWeapons(studio.StartRun())))),
         new("hud-calm-life-235", "Like hud-calm, but with the highest health at 235 (issue #972): the life bar is longer, its ticks still stand at every 25 points.",
             studio => new PhotoSetup(Equipped(AllWeapons(studio.StartRun(235))))),
-        new("hud-items", "The HUD with the club in hand and the six items drawn last (issue #381): boots, rosary, holster, parry, leech, ashen heart.",
+        new("hud-items", "The HUD with the club in hand and the seven items drawn last (issue #381): boots, rosary, holster, parry, leech, ashen heart, red thread.",
             studio => new PhotoSetup(NewItems(AllWeapons(studio.StartRun())))),
         new("hud-boss", "The HUD in the boss fight (issue #369): Gorm's name and bar at the top, a quarter of his health gone.",
             studio => new PhotoSetup(Equipped(QuarterOfGorm(studio.BeforeGorm(10f))))
@@ -1430,13 +1430,14 @@ public static class PhotoScenes
             studio => new PhotoSetup(BeforeEquipment(studio, piece => piece is WeaponPiece shown && shown.Weapon == entry.Weapon))));
 
     // One piece of each tier lying in the showroom, 0.8 m away: its glow and "[F] Take ..." in its colour (issue #317).
-    // An item of the tier; a tier without one shows its weapon. Only tiers that hold
+    // An item of the tier; a tier without one - or named in ShownByTheirWeapon - shows its weapon. Only tiers that hold
     // equipment - an empty one has nothing to show.
     private static IEnumerable<PhotoScene> EquipmentTierScenes()
     {
         foreach (var tier in ItemTiers.Filled)
         {
-            var shown = ShowroomPieces.All.Where(piece => TierOf(piece) == tier).OrderBy(piece => piece is ItemPiece ? 0 : 1).First();
+            var shown = ShowroomPieces.All.Where(piece => TierOf(piece) == tier)
+                .OrderBy(piece => piece is ItemPiece == ShownByTheirWeapon.Contains(tier) ? 1 : 0).First();
             var name = shown is ItemPiece item ? Items.Info(item.Item).Name : Weapons.Info(((WeaponPiece)shown).Weapon).Name;
             yield return new(
                 $"equipment-{tier.ToString().ToLowerInvariant()}",
@@ -1444,6 +1445,9 @@ public static class PhotoScenes
                 studio => new PhotoSetup(BeforeEquipment(studio, piece => piece == shown)));
         }
     }
+
+    // Legendary stays the floor photo of the whip (issue #1799); the Red Thread (issue #1830) has loot-prompt-legendary.
+    private static readonly ItemTier[] ShownByTheirWeapon = [ItemTier.Legendary];
 
     // The tier of a piece of equipment in the showroom; null for every other exhibit.
     private static ItemTier? TierOf(ShowroomPiece piece) => piece switch
@@ -1891,10 +1895,10 @@ public static class PhotoScenes
         return world;
     }
 
-    // The six items whose pictures came last (issue #381) - as many as fit beside the life frame at 854 x 480.
+    // The six items whose pictures came last (issue #381) and the Red Thread (issue #1830); more than fit show as "+N".
     private static GameWorld NewItems(GameWorld world)
     {
-        ItemKind[] items = [ItemKind.HuntersBoots, ItemKind.SilverRosary, ItemKind.QuickdrawHolster, ItemKind.BladeParry, ItemKind.Leech, ItemKind.AshenHeart];
+        ItemKind[] items = [ItemKind.HuntersBoots, ItemKind.SilverRosary, ItemKind.QuickdrawHolster, ItemKind.BladeParry, ItemKind.Leech, ItemKind.AshenHeart, ItemKind.RedThread];
         foreach (var item in items)
         {
             world.Player.Take(item);

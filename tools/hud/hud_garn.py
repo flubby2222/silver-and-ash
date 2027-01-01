@@ -116,7 +116,7 @@ def append(name, w, h, shadow):
 
 def main():
     append("hud_parts_x2", 44, 46, 2)
-    append("hud_parts", 16, 17, 1)
+    append("hud_parts", 17, 17, 1)
 
 
 if __name__ == "__main__":
