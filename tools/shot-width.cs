@@ -3,9 +3,9 @@
 //
 //   dotnet run tools/shot-width.cs -- [--balance assets/balance.json] [--shots 400] [--error 1.5] [--distances 6,12] [--seed 1]
 //
-// The player aims at the middle of the trunk or of the head (the wound, for a crypt warden seen from behind) and is off by a
-// normally distributed angle: --error is its standard deviation in degrees, sideways and up. Before and after take the same
-// errors, shot by shot. The enemy is awake but stands still and does no harm; the one seen from behind has not noticed anyone.
+// The player aims at the middle of the trunk or of the head and is off by a normally distributed angle: --error is its
+// standard deviation in degrees, sideways and up. Before and after take the same errors, shot by shot. The enemy is awake but
+// stands still and does no harm. The crypt warden shows his armour; his wound is held by ShotWidthTests.
 #:project ../src/SilverAndAsh.Core/SilverAndAsh.Core.csproj
 #:property PublishAot=false
 
@@ -40,10 +40,10 @@ var before = after with
     ShotWidths = new ShotWidthsBalance { Pistol = none, Rifle = none, Blunderbuss = none, StakeCrossbow = none, ThrowingKnives = none },
 };
 WeaponKind[] guns = [WeaponKind.Pistol, WeaponKind.Rifle, WeaponKind.Blunderbuss, WeaponKind.StakeCrossbow, WeaponKind.ThrowingKnives];
-string[] enemies = ["Ghoul", "Crossbow Skeleton", "Crypt Warden", "Crypt Warden, behind"];
+string[] enemies = ["Ghoul", "Crossbow Skeleton", "Crypt Warden"];
 
 Console.WriteLine($"{shots} shots per cell, error {Option("--error") ?? "1.5"} degrees, seed {seed}: lines without width -> radii of {file}\n");
-Console.WriteLine("| Weapon | Enemy | Distance | Aim | Shots that hit | of them critical | Damage per shot |");
+Console.WriteLine("| Weapon | Enemy | Distance | Aim | Shots that hit | Critical shots | Damage per shot |");
 Console.WriteLine("|---|---|---|---|---|---|---|");
 foreach (var gun in guns)
 {
@@ -54,10 +54,9 @@ foreach (var gun in guns)
             foreach (var head in enemy == "Crypt Warden" ? [false] : new[] { false, true })
             {
                 var (old, now) = (Measure(before, gun, enemy, distance, head), Measure(after, gun, enemy, distance, head));
-                var aim = !head ? "trunk" : enemy.StartsWith("Crypt", StringComparison.Ordinal) ? "wound" : "head";
                 Console.WriteLine(
-                    $"| {gun} | {enemy} | {distance} m | {aim} | {Percent(old.Hits, shots)} -> {Percent(now.Hits, shots)} "
-                    + $"| {Percent(old.Critical, old.Hits)} -> {Percent(now.Critical, now.Hits)} "
+                    $"| {gun} | {enemy} | {distance} m | {(head ? "head" : "trunk")} | {Percent(old.Hits)} -> {Percent(now.Hits)} "
+                    + $"| {Percent(old.Critical)} -> {Percent(now.Critical)} "
                     + $"| {old.Damage / (double)shots:0.0} -> {now.Damage / (double)shots:0.0} |");
             }
         }
@@ -72,7 +71,7 @@ string? Option(string name)
     return at >= 0 && at + 1 < args.Length ? args[at + 1] : null;
 }
 
-static string Percent(int part, int of) => of == 0 ? "-" : $"{100.0 * part / of:0.0} %";
+string Percent(int part) => $"{100.0 * part / shots:0.0} %";
 
 static Balance Calm(Balance balance) => balance with
 {
@@ -85,11 +84,6 @@ static Balance Calm(Balance balance) => balance with
 
 (int Hits, int Critical, int Damage) Measure(Balance balance, WeaponKind gun, string enemy, int distance, bool head)
 {
-    if (enemy.EndsWith("behind", StringComparison.Ordinal))
-    {
-        balance = balance with { CryptWarden = balance.CryptWarden with { SightRange = 0.01f } };
-    }
-
     // Three cells wide, the player in the middle of its short side; the enemy gets to `distance` by whole cells of 2 m.
     var cells = distance / 2;
     var level = LevelParser.Parse(string.Join('\n', Enumerable.Range(0, cells + 4).Select(z => z == 0 ? ".P." : "...")));
@@ -117,8 +111,8 @@ static Balance Calm(Balance balance) => balance with
         }
 
         var target = world.Targets.Single(target => target is not TrainingDummy);
-        var body = target.ShotBodies[head && target.ShotBodies.Count > 1 ? 1 : 0];
-        var to = (head && target is CryptWarden warden ? warden.WoundMiddle : body.Position + new Vector3(0f, body.Height / 2f, 0f)) - player.EyePosition;
+        var body = target.ShotBodies[head ? 1 : 0];
+        var to = body.Position + new Vector3(0f, body.Height / 2f, 0f) - player.EyePosition;
         var yaw = MathF.Atan2(to.X, to.Z) + off.X;
         var pitch = MathF.Atan2(to.Y, new Vector2(to.X, to.Z).Length()) + off.Y;
         PhotoStudio.Face(player, player.EyePosition + new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch)));
