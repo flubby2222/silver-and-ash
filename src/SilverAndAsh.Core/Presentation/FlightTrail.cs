@@ -644,7 +644,10 @@ public sealed class FlightTrails(TrailLook look, Func<GameEvent, TrailTurn?> tur
                 return;   // back on its line already; the corners behind it are still those of its trail
             }
 
-            _bend.RemoveAll(corner => corner.At >= PreviousLead);
+            while (_bend.Count > 0 && _bend[^1].At >= PreviousLead)
+            {
+                _bend.RemoveAt(_bend.Count - 1);   // they lie in order; a predicate would be new memory in every picture
+            }
             _bend.Add((PreviousLead, beside));
             _bend.Add((end, aside));
             FindBends();

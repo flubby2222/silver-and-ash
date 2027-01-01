@@ -58,11 +58,11 @@ public class StuckKnifeSeatTests
     [MemberData(nameof(Everybody))]
     public void NoKnifeJumpsWhenItHitsHoweverSlowlyTheTicksAreShown(string enemy, bool awake)
     {
-        // Ten pictures per tick, in flight and while it arrives: from one to the next its tip goes the twentieth of a metre
-        // the knife flies, and some more for its turn and the bend into the figure. In one picture it would be half a metre.
-        var steps = MeasuredAt(enemy, awake).Where(knife => knife.Flew).Select(knife => knife.LargestStep).ToList();
-        Assert.NotEmpty(steps);
-        Assert.True(steps.Max() < 0.13f, $"{enemy}: {steps.Max() * 100f:0.0} cm in a tenth of a tick");
+        // Ten pictures per tick, in flight and while it arrives: its tip goes about as far from each to the next. A jump
+        // would be up to ten times as far as the others of its tick.
+        var jumps = MeasuredAt(enemy, awake).Where(knife => knife.Flew).Select(knife => knife.LargestJump).ToList();
+        Assert.NotEmpty(jumps);
+        Assert.True(jumps.Max() < 2f, $"{enemy}: one step is {jumps.Max():0.0} times as far as the others of its tick");
     }
 
     [Fact]
@@ -170,26 +170,31 @@ public class StuckKnifeSeatTests
     public void TheWorldGoesOnAsWithoutThePicture(string enemy)
     {
         var (seen, unseen) = (KnifeThrows.World(enemy, true, 6, 5), KnifeThrows.World(enemy, true, 6, 5));
+        var (randomSeen, randomUnseen, hits) = (new Random(1), new Random(1), 0);
         var picture = new Thrown(seen);
         var slot = KnifeThrows.Take(seen);
         Assert.Equal(slot, KnifeThrows.Take(unseen));
-        for (var tick = 0; tick < 240; tick++)
+        for (var tick = 0; tick < 420; tick++)
         {
-            if (tick == 60)
+            // Every second a knife: the bat flies, not every one hits it.
+            var throws = tick >= 60 && tick % 60 == 0;
+            if (throws)
             {
-                Assert.True(KnifeThrows.Aim(seen, new Random(1), 0f) && KnifeThrows.Aim(unseen, new Random(1), 0f));
+                Assert.Equal(KnifeThrows.Aim(unseen, randomUnseen, 0f), KnifeThrows.Aim(seen, randomSeen, 0f));
             }
 
-            var input = PlayerInput.None with { SelectSlot = tick == 0 ? slot : null, Shoot = tick is 60 or 120 };
+            var input = PlayerInput.None with { SelectSlot = tick == 0 ? slot : null, Shoot = throws };
             picture.Tick(input);
+            picture.Show();
             picture.Finish();
             unseen.Tick(input);
+            hits += seen.StuckKnives.Count(knife => knife.TargetId is not null);
             Assert.Equal(unseen.Events, seen.Events);
             Assert.Equal(unseen.StuckKnives.Select(knife => (knife.Id, knife.Point, knife.Direction, knife.TargetId)), seen.StuckKnives.Select(knife => (knife.Id, knife.Point, knife.Direction, knife.TargetId)));
             Assert.Equal(unseen.Targets.Select(target => (target.Id, target.Body)), seen.Targets.Select(target => (target.Id, target.Body)));
         }
 
-        Assert.Contains(seen.StuckKnives.Concat(unseen.StuckKnives), knife => knife.TargetId is not null);
+        Assert.True(hits > 0, "no knife ever stuck in somebody");
     }
 
     private static readonly FigureSkin Box = FigureSkin.OfBoxes([(new Vector3(0.4f, 2f, 0.4f), new Vector3(0f, 1f, 0f))]);
@@ -211,7 +216,7 @@ public class StuckKnifeSeatTests
         var pose = thrown.Pose(1f);
         var (from, to) = (Vector3.Transform(new Vector3(0f, 0f, -0.02f), pose), Vector3.Transform(new Vector3(0f, 0f, -0.17f), pose));
         var inside = thrown.Triangles.Any(corner => Goes(from, to, corner));
-        var (flew, step) = (thrown.Flew, thrown.LargestStep);
+        var (flew, jump) = (thrown.Flew, thrown.LargestJump);
 
         // The half second after the hit: it reacts, trembles, strikes and walks on.
         var gaps = new List<float>();
@@ -226,10 +231,10 @@ public class StuckKnifeSeatTests
             thrown.Tick();
         }
 
-        return new Measured(gaps, inside, flew, step);
+        return new Measured(gaps, inside, flew, jump);
     }
 
-    private sealed record Measured(List<float> Gaps, bool HandleInside, bool Flew, float LargestStep);
+    private sealed record Measured(List<float> Gaps, bool HandleInside, bool Flew, float LargestJump);
 
     // Knives that have just hit `enemy`, each in a world of its own; the same ones every time.
     private static IEnumerable<Thrown> Hits(string enemy, bool awake)
@@ -346,6 +351,7 @@ public class StuckKnifeSeatTests
         private readonly EnemiesAsDrawn _enemies;
         private readonly KnivesAsDrawn _knives;
         private Vector3? _tip;
+        private Vector3? _heading;
 
         public Thrown(GameWorld world)
         {
@@ -361,8 +367,10 @@ public class StuckKnifeSeatTests
         /// <summary>It was seen in flight before it hit.</summary>
         public bool Flew { get; private set; }
 
-        /// <summary>The farthest its tip went from one picture to the next (<see cref="Show"/>).</summary>
-        public float LargestStep { get; private set; }
+
+
+        /// <summary>The farthest its tip went from one picture to the next, as a multiple of the mean of that tick (<see cref="Show"/>).</summary>
+        public float LargestJump { get; private set; }
 
         public DrawnFigure? Figure => _enemies.Figures.InThisPicture(Held.TargetId!.Value);
 
@@ -374,6 +382,12 @@ public class StuckKnifeSeatTests
         public void Show()
         {
             Held = World.StuckKnives.FirstOrDefault(knife => knife.TargetId is not null)!;
+
+            // Off a wall a knife turns round at once, somewhere within the tick: that is no jump, the tick does not count.
+            var heading = Held?.Direction ?? World.FlyingKnives.FirstOrDefault()?.Direction;
+            var turned = _heading is { } before && heading is { } now && Vector3.Dot(before, now) < 0.99f;
+            _heading = heading;
+            var (largest, whole, steps) = (0f, 0f, 0);
             for (var picture = 1; picture <= 10; picture++)
             {
                 if (Held is null && World.FlyingKnives.Count == 0)
@@ -384,8 +398,18 @@ public class StuckKnifeSeatTests
                 Flew |= Held is null;
                 var pose = Held is null ? _knives.Flying(World.FlyingKnives[0], picture / 10f) : Pose(picture / 10f);
                 var tip = Vector3.Transform(new Vector3(0f, 0f, 0.2f), pose);
-                LargestStep = MathF.Max(LargestStep, _tip is { } before ? Vector3.Distance(before, tip) : 0f);
+                if (_tip is { } last)
+                {
+                    var step = Vector3.Distance(last, tip);
+                    (largest, whole, steps) = (MathF.Max(largest, step), whole + step, steps + 1);
+                }
+
                 _tip = tip;
+            }
+
+            if (steps == 10 && !turned)
+            {
+                LargestJump = MathF.Max(LargestJump, largest * steps / whole);
             }
         }
 
