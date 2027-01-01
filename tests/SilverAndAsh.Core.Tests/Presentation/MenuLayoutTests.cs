@@ -817,7 +817,7 @@ public class MenuLayoutTests
         var boxes = page.Hands.Concat(page.Items).Append(page.Window).ToArray();
 
         Assert.Equal(1 + Player.RangedSlotCount, page.Hands.Count);
-        Assert.Equal(Enum.GetValues<ItemKind>().Length, page.Items.Count);
+        Assert.Equal(Math.Min(Enum.GetValues<ItemKind>().Length, 8), page.Items.Count);   // #1632 rule 4: eight niches, the rest scrolls
         Assert.All(boxes, box => Assert.True(panel.Encloses(box), $"box {box} leaves the panel"));
         Assert.All(page.Frame.Texts.Where(text => !MenuLayout.TabLabels.Contains(text.Text)),
             text => Assert.True(panel.Encloses(Layout.Bounds(text)), $"'{text.Text}' leaves the panel"));

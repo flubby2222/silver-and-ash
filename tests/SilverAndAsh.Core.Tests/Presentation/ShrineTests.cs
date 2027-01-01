@@ -101,7 +101,7 @@ public class ShrineTests
         var board = page.Frame.Panels.Single().Rect;
         var places = page.Hands.Concat(page.Items).Append(page.Window).ToList();
 
-        Assert.Equal(Enum.GetValues<ItemKind>().Length, page.Items.Count);
+        Assert.Equal(Math.Min(Enum.GetValues<ItemKind>().Length, 8), page.Items.Count);   // #1632 rule 4: eight niches
         Assert.True(canvas.Bounds.Encloses(board));
         Assert.All(places, place => Assert.True(board.Encloses(place), $"{place} leaves the board {board}"));
         for (var i = 0; i < places.Count; i++)
