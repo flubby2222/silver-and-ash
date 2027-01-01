@@ -33,12 +33,12 @@ public class ComboBalanceTests
     [Fact]
     public void The_file_switches_between_the_two_variants()
     {
-        // Issue #1797: without a new build. As shipped the combo gives experience.
-        Assert.False(Balance.Default.Combo.BonusIsDamage);
+        // Issue #1797: without a new build. As shipped the combo gives damage.
+        Assert.True(Balance.Default.Combo.BonusIsDamage);
 
-        var result = BalanceFile.Parse("""{ "combo": { "bonusIsDamage": true } }""");
+        var result = BalanceFile.Parse("""{ "combo": { "bonusIsDamage": false } }""");
 
-        Assert.Equal(Balance.Default.Combo with { BonusIsDamage = true }, result.Balance.Combo);
+        Assert.Equal(Balance.Default.Combo with { BonusIsDamage = false }, result.Balance.Combo);
         Assert.DoesNotContain(result.Warnings, warning => warning.Contains("combo."));
     }
 

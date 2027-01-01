@@ -9,8 +9,8 @@ using static SilverAndAsh.Core.Tests.TestKit;
 namespace SilverAndAsh.Core.Tests.Gameplay;
 
 /// <summary>
-/// Issue #1797, variant B of the combo: more damage instead of more experience. Played tick by tick with the values of
-/// <see cref="Balance.Default"/> and only <see cref="ComboBalance.BonusIsDamage"/> switched on; the enemies stand still and
+/// Issue #1797: the combo gives more damage instead of more experience (<see cref="ComboBalance.BonusIsDamage"/>, on as
+/// shipped; "variant a" is the switch set to experience). Played tick by tick; the enemies stand still and
 /// hold out as long as a test needs. They are crypt wardens, as tall as a player, so a level aim hits them all, one behind
 /// the other; only the test of the head shot takes a ghoul. What a combo counts and what ends it:
 /// <see cref="HandComboTests"/>.
@@ -24,6 +24,7 @@ public class ComboDamageTests
     private const int Base = 100;
 
     private static readonly ComboBalance Combo = Balance.Default.Combo with { BonusIsDamage = true };
+    private static readonly ComboBalance ExperienceCombo = Balance.Default.Combo with { BonusIsDamage = false };
     private static readonly int Warden = Balance.Default.Experience.CryptWarden;
 
     private static readonly Balance VariantB = Balance.Default with
@@ -83,8 +84,8 @@ public class ComboDamageTests
     [Fact]
     public void In_variant_a_a_combo_changes_no_damage()
     {
-        var world = AtWardens(1, VariantB with { Combo = Balance.Default.Combo });
-        for (var hit = 1; hit <= Balance.Default.Combo.ThirdTierHits; hit++)
+        var world = AtWardens(1, VariantB with { Combo = ExperienceCombo });
+        for (var hit = 1; hit <= ExperienceCombo.ThirdTierHits; hit++)
         {
             var events = HitWith(world, hit % 2 == 0 ? WeaponHand.Ranged : WeaponHand.Melee);
 
@@ -291,10 +292,10 @@ public class ComboDamageTests
     [Fact]
     public void In_variant_a_the_tier_alone_says_nothing()
     {
-        var world = AtWardens(1, VariantB with { Combo = Balance.Default.Combo });
+        var world = AtWardens(1, VariantB with { Combo = ExperienceCombo });
         var notices = new EventNotices(world.Player.Id);
 
-        var last = Alternate(world, Balance.Default.Combo.FirstTierHits);
+        var last = Alternate(world, ExperienceCombo.FirstTierHits);
         last.ForEach(notices.OnEvent);
 
         Assert.Single(last.OfType<ComboTierReached>());

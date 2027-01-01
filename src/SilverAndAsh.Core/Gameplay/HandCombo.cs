@@ -4,10 +4,10 @@ namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
 /// The combo of one player (issue #1593): every hit on an enemy with the other hand - melee after ranged or ranged after
-/// melee - counts one up, across all enemies. The more hits, the higher the bonus: more experience for each kill
-/// (<see cref="Bonus"/>) or, in the other variant of the balancing file (issue #1797), more damage with each hit
-/// (<see cref="DamageBonus"/>). The same hand twice ends it at once, and that hit is the first of the next combo;
-/// so does the time running out. Misses and hits the player takes change nothing.
+/// melee - counts one up, across all enemies. The more hits, the higher the bonus: more damage with each hit
+/// (<see cref="DamageBonus"/>, issue #1797), from the hit that reaches a tier on - or, switched over in the balancing
+/// file, more experience for each kill instead (<see cref="Bonus"/>). The same hand twice ends it at once, and that hit is
+/// the first of the next combo; so does the time running out. Misses and hits the player takes change nothing.
 /// <para>
 /// The time to the next hit is set by every hit that counts: the cooldowns of both weapons in the hands plus
 /// <see cref="ComboBalance.ExtraTime"/>, plus what a reload under way still needs. A reload that starts later adds its
@@ -52,10 +52,10 @@ public sealed class HandCombo
     /// <summary>The tier the hits have reached (<see cref="ComboRules.Tier"/>): 0 = none yet, 3 = the highest.</summary>
     public int Tier => ComboRules.Tier(Hits, _values);
 
-    /// <summary>The share of experience every kill gives on top at this tier (0.25 = +25 %); 0 in variant B.</summary>
+    /// <summary>The share of experience every kill gives on top at this tier (0.25 = +25 %); 0 while the combo gives damage.</summary>
     public float Bonus => ComboRules.Bonus(Tier, _values);
 
-    /// <summary>The share of damage a hit does on top at this tier (0.1 = +10 %); 0 in variant A.</summary>
+    /// <summary>The share of damage a hit does on top at this tier (0.1 = +10 %); 0 while the combo gives experience.</summary>
     public float DamageBonus => ComboRules.Damage(Tier, _values);
 
     /// <summary>The hand whose hit would count next, or null while no combo runs.</summary>

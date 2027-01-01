@@ -1222,10 +1222,12 @@ public class ImpactTests
     [Fact]
     public void A_death_by_the_wall_pays_experience_with_the_bonus_of_the_combo()
     {
+        // The experience of the combo, where it is switched to that (issue #1797: as shipped it gives damage).
+        var experienceCombo = Calm.Combo with { BonusIsDamage = false };
         foreach (var withCombo in new[] { false, true })
         {
             var blow = BlowOfTheChargedClub();
-            var frail = Calm with { Ghoul = Calm.Ghoul with { MaxHealth = blow + 1 } };
+            var frail = Calm with { Combo = experienceCombo, Ghoul = Calm.Ghoul with { MaxHealth = blow + 1 } };
             var world = World(Hall(wallRow: 11), balance: frail);
             var ghoul = world.Ghouls[0];
             var bonus = 0f;

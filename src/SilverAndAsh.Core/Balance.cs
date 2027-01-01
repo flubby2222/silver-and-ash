@@ -314,8 +314,8 @@ public sealed record ItemsBalance
 
 /// <summary>
 /// The combo of both hands (issue #1593, provisional until the playtest): every hit with the other hand counts one up,
-/// and from a tier on it gives a bonus (<see cref="Gameplay.HandCombo"/>). Two variants to try out (issue #1797):
-/// more experience for every kill, or more damage with every hit (<see cref="BonusIsDamage"/>).
+/// and from a tier on every hit does more damage (<see cref="Gameplay.HandCombo"/>, issue #1797). The balancing file can
+/// switch the tiers to more experience for every kill instead (<see cref="BonusIsDamage"/>).
 /// </summary>
 public sealed record ComboBalance
 {
@@ -325,10 +325,10 @@ public sealed record ComboBalance
     public float ExtraTime { get; init; } = 1f;
 
     /// <summary>
-    /// What the tiers give: false = more experience for every kill (variant A, the <c>...TierBonus</c> values), true =
-    /// more damage with every hit of both hands (variant B, the <c>...TierDamage</c> values) and no experience for it.
+    /// What the tiers give: true (the rule) = more damage with every hit of both hands (the <c>...TierDamage</c> values)
+    /// and no experience for it, false = more experience for every kill (the <c>...TierBonus</c> values) and no damage.
     /// </summary>
-    public bool BonusIsDamage { get; init; }
+    public bool BonusIsDamage { get; init; } = true;
 
     /// <summary>From how many hits on the first tier counts.</summary>
     public int FirstTierHits { get; init; } = 3;

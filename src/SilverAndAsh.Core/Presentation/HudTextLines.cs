@@ -20,8 +20,8 @@ public enum HudText
     LevelUpNotice,
 
     /// <summary>
-    /// "Combo damage +10%" (issue #1797), smaller than the kill's message. This is its line while a level up shows: over
-    /// it. Where it stands otherwise says <see cref="HudTextLines.ComboNoticeAt"/>.
+    /// "Combo damage +10%" (issue #1797), smaller than the kill's message: beside the crosshair, to its right
+    /// (<see cref="HudTextLines.ComboNoticeLeft"/>), not centred as the others.
     /// </summary>
     ComboNotice,
 }
@@ -65,6 +65,12 @@ public static class HudTextLines
     /// <summary>How many steps the multi-kill's line is enlarged when it appears (<see cref="KillNoticeAt"/>).</summary>
     public const int KillPopSteps = 2;
 
+    /// <summary>
+    /// The combo's damage starts this share of the screen height right of the screen centre: past the arc of the combo and
+    /// past half of the widest life bar over an enemy's head, both of which grow with the window (issue #1797).
+    /// </summary>
+    public const float ComboAsideShare = 7f / 60f;
+
     /// <summary>The smallest screen height the lines are laid out for: the game's picture height (ADR 0010).</summary>
     public const int SmallestScreenHeight = 480;
 
@@ -77,14 +83,18 @@ public static class HudTextLines
         var killTop = killBottom - killSize;
         var levelSize = killSize + 10;
         var levelTop = killTop - Gap - levelSize;
-        var comboSize = ComboSize(screenHeight);
+
+        // The combo's damage hangs from the centre row down (issue #1797): a life bar of an enemy the crosshair is on
+        // stands over the enemy's head and so over that row, at every distance. It ends above the reload hint, in steps of
+        // the pixel font and never larger than one step under the multi-kill's line.
+        var comboSize = Math.Min((NoticeScale(screenHeight) - 1) * 10, (centreTop - (screenHeight / 2) - 4) / 10 * 10);
         return text switch
         {
             HudText.ReloadHint => new HudTextLine(centreTop, CentreFontSize),
             HudText.InteractionPrompt => new HudTextLine(centreTop + CentreFontSize + Gap, CentreFontSize),
             HudText.KillNotice => new HudTextLine(killTop, killSize),
             HudText.LevelUpNotice => new HudTextLine(levelTop, levelSize),
-            HudText.ComboNotice => new HudTextLine(levelTop - Gap - comboSize, comboSize),
+            HudText.ComboNotice => new HudTextLine(screenHeight / 2, comboSize),
             _ => throw new ArgumentOutOfRangeException(nameof(text), text, "Unknown HUD text."),
         };
     }
@@ -97,23 +107,11 @@ public static class HudTextLines
         Math.Max(3, (int)MathF.Round(screenHeight / 200f, MidpointRounding.AwayFromZero));
 
     /// <summary>
-    /// The line of the combo's damage (issue #1797): right over the multi-kill's line, so the two never meet, and high
-    /// enough for the life bars of the ghouls and the crypt warden a player fights a few metres away - on the multi-kill's
-    /// line it would lie on the warden's bar. While a level up shows there (<paramref name="levelUp"/>), over that one.
+    /// Where the line of the combo's damage (<see cref="HudText.ComboNotice"/>) starts on a screen
+    /// <paramref name="screenWidth"/> x <paramref name="screenHeight"/> pixels (issue #1797).
     /// </summary>
-    public static HudTextLine ComboNoticeAt(bool levelUp, int screenHeight)
-    {
-        if (levelUp)
-        {
-            return Of(HudText.ComboNotice, screenHeight);
-        }
-
-        var size = ComboSize(screenHeight);
-        return new HudTextLine(Of(HudText.KillNotice, screenHeight).Top - Gap - size, size);
-    }
-
-    // One step of the pixel font smaller than the multi-kill's line at rest.
-    private static int ComboSize(int screenHeight) => (NoticeScale(screenHeight) - 1) * 10;
+    public static int ComboNoticeLeft(int screenWidth, int screenHeight) =>
+        (screenWidth / 2) + (int)MathF.Round(screenHeight * ComboAsideShare);
 
     /// <summary>
     /// The multi-kill's line <paramref name="popStep"/> steps enlarged (0: at rest): the message appears large and settles

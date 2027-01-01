@@ -2175,7 +2175,7 @@ Zwei Ghule mit einem Hieb: 75 statt 60 EP, drei: 135 statt 90, fünf: 263 statt 
 
 ## Combo beider Hände (#1593, vorläufig)
 
-Jeder Treffer mit der anderen Hand zählt eins hoch, dieselbe Hand zweimal bricht ab. Ab einer Stufe gibt jeder Kill mehr Erfahrung. Die ganze Regel: [Wiki, Waffen](wiki/waffen.md#kombo-beider-hände-ist-so). Werte unter `combo`, Stufen vom Menschen festgelegt (24.12.2026). *Die Tabelle und die Messung dieses Abschnitts sind der Stand vor #1797; die Stufen von heute und die zweite Fassung stehen unter [Combo: früher belohnen](#combo-früher-belohnen-zwei-fassungen-1797-vorläufig).*
+Jeder Treffer mit der anderen Hand zählt eins hoch, dieselbe Hand zweimal bricht ab. Ab einer Stufe gibt jeder Kill mehr Erfahrung. Die ganze Regel: [Wiki, Waffen](wiki/waffen.md#kombo-beider-hände-ist-so). Werte unter `combo`, Stufen vom Menschen festgelegt (24.12.2026). *Die Tabelle und die Messung dieses Abschnitts sind der Stand vor #1797; die Regel von heute (mehr Schaden statt Erfahrung, neue Stufen) steht unter [Combo: früher belohnen](#combo-früher-belohnen-mehr-schaden-1797).*
 
 | Wert | Standard | Bedeutung |
 |---|---|---|
@@ -2450,9 +2450,11 @@ Die Aufladung (`counter.minCharge`) und alles Übrige bleiben. Der Blitz ist jet
 - **Blind im Takt wird leichter.** Ohne auf den Blitz zu achten, halb geladen: in gleichmäßigem Takt 24 → **44 %** der Treffer (0,35 s: 32 %), in ungleichmäßigem 23 → **31 %** (26 %); voll geladen ohne Blick 19 → 31 % (22 %). In gleichmäßigem Takt fallen einzelne Paarungen fast ganz ins Fenster (Ghul mit Jagdaxt 19 → 95 %, mit Peitsche 24 → 90 %, starker Ghul mit Peitsche 29 → 90 %; vorher galt das schon für den starken Ghul mit der Keule, 95 %). Für den Spieltest im Auge behalten; die Stellschraube wäre `counter.window` 0,35 s.
 - **Abstand der Angriffe:** `attackTurns.gap` (0,45 s) ist weiter länger als das Fenster, aber nur noch um 3 Ticks.
 
-## Combo: früher belohnen, zwei Fassungen (#1797, vorläufig)
+## Combo: früher belohnen, mehr Schaden (#1797)
 
-Nach dem Spieltest („der Aufbau braucht etwas lange“) greifen die Stufen ab 3, 6 und 10 Treffern statt ab 5, 10 und 15. Dazu gibt es zwei Fassungen zum Ausprobieren, umschaltbar in `assets/balance.json` (`combo.bonusIsDamage`, ohne neuen Build; ab Werk A):
+Nach dem Spieltest („der Aufbau braucht etwas lange“) greifen die Stufen ab 3, 6 und 10 Treffern statt ab 5, 10 und 15. Dazu standen zwei Fassungen zum Ausprobieren.
+
+**Urteil vom 2027-01-01:** „Die damage combo ist es. Der schaden sollte mict jeder stufe direkt, auch innerhalb der combo, verteilt werden.“ Fassung B (Schaden) ist damit die Regel und ab Werk eingestellt. Fassung A (Erfahrung) bleibt als Schalter (`combo.bonusIsDamage: false` in `assets/balance.json`, ohne neuen Build).
 
 | Stufe | Treffer | Fassung A: Erfahrung | Fassung B: Schaden |
 |---|---|---|---|
@@ -2461,6 +2463,8 @@ Nach dem Spieltest („der Aufbau braucht etwas lange“) greifen die Stufen ab 
 | 3 | ab 10 | +75 % | +30 % |
 
 In B gilt der Zuschlag für Treffer mit Nah- und Fernwaffe an Gegnern und wird mit Krit, Boons und „Markiert“ multipliziert. Der Treffer, der eine Stufe erreicht, hat sie schon. Reinigende Flamme, Aufprall und Puppen bekommen nichts; einen Combo-Erfahrungsbonus gibt es nicht, Mehrfach-Kills bleiben.
+
+**Treffer für Treffer** (`ComboHitSeriesTests`, echte Ticks, Klinge und Pistole im Wechsel): mit der Klinge begonnen 40, 35, 44, 39, 44, 42, 48, 42, 48, 46, 52; mit der Pistole begonnen 35, 40, 39, 44, 39, 48, 42, 48, 42, 52, 46. Der 3., 6. und 10. Treffer hat seinen Zuschlag also selbst. Ausnahme durch Rundung: Gegen den Schild des Gruftwächters (10 % von vorn) bleiben Klinge (4) und Pistole (4) in Stufe 1 ohne sichtbaren Zuschlag.
 
 **Zeit bis zum Kill** (`dotnet run tools/combo-killtime.cs`): Der Gegner steht still in Reichweite, ohne zu schaden. „Frei“ benutzt jede Hand, sobald sie bereit ist, und bricht dabei die Combo ab und zu; „im Wechsel“ wartet immer auf die Hand, die zählt. A ändert keinen Schaden, die Spalten A sind also zugleich der Stand vorher. „B, Stufe 3“ heißt: jeder Treffer schon mit +30 %, wie bei einer laufenden Combo. Sekunden:
 

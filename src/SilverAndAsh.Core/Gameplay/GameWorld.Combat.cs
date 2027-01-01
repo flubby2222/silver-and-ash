@@ -173,7 +173,7 @@ public sealed partial class GameWorld
         kills.SetComboBonus(attacker.Combo.Bonus, attacker.Combo.DamageBonus);
     }
 
-    // What the combo puts on the damage of this hit (issue #1797, variant B). The damage is dealt before the attack counts
+    // What the combo puts on the damage of this hit (issue #1797). The damage is dealt before the attack counts
     // (CountForCombo), so it is asked what the combo will stand at then: the hit that reaches a tier has its bonus. All
     // later hits of the attack do the same. Nothing for passive damage, and nothing on what is no enemy (a dummy).
     private static float ComboDamageFor(WeaponHand? hand, ITarget target, Player attacker, AttackKills kills)

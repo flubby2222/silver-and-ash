@@ -345,8 +345,9 @@ internal sealed class HudView : IDisposable
 
         if (notices.Combo is { } combo)
         {
-            var line = HudTextLines.ComboNoticeAt(notices.LevelUp is not null, height);
-            DrawCentred(line, combo, PaleGold, 2);
+            // Beside the crosshair, where no life bar of the enemy in front lies (issue #1797).
+            var left = HudTextLines.ComboNoticeLeft(Raylib.GetScreenWidth(), height);
+            DrawFrom(left, HudTextLines.Of(HudText.ComboNotice, height), combo, PaleGold, 2);
         }
     }
 
@@ -370,10 +371,13 @@ internal sealed class HudView : IDisposable
     /// </summary>
     private static void DrawHint(HudTextLine line, string text) => DrawCentred(line, text, HintColor, 1);
 
-    // Centred on the screen with a dark outline of outlinePx pixels, so it reads against any wall.
-    private static void DrawCentred(HudTextLine line, string text, Color color, int outlinePx)
+    // Centred on the screen.
+    private static void DrawCentred(HudTextLine line, string text, Color color, int outlinePx) =>
+        DrawFrom((Raylib.GetScreenWidth() / 2) - (PixelText.Measure(text, line.FontSize) / 2), line, text, color, outlinePx);
+
+    // From `left` on, with a dark outline of outlinePx pixels, so it reads against any wall.
+    private static void DrawFrom(int left, HudTextLine line, string text, Color color, int outlinePx)
     {
-        var left = (Raylib.GetScreenWidth() / 2) - (PixelText.Measure(text, line.FontSize) / 2);
         foreach (var (dx, dy) in new[] { (-1, 0), (1, 0), (0, -1), (0, 1), (1, 1) })
         {
             PixelText.Draw(text, left + (dx * outlinePx), line.Top + (dy * outlinePx), line.FontSize, HintOutline);

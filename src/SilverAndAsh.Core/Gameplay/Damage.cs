@@ -168,7 +168,7 @@ public sealed record ComboDamageBonus : IDamageRule
 /// <item>Times the charge of a melee blow.</item>
 /// <item>Times what its distance makes of a melee blow.</item>
 /// <item>Times 1 + all chosen Damage boons (added up first, not compounded).</item>
-/// <item>Times 1 + the damage share of the combo (variant B only).</item>
+/// <item>Times 1 + the damage share of the combo (0 where the combo is switched to experience).</item>
 /// <item>Times 1 + the Marked bonus on a marked target.</item>
 /// <item>Times the critical damage of the attacker on a head hit: base value + all Crit boons + Hunter's Eye, added up
 /// into one factor (<see cref="Player.CritDamage"/>) - applied once.</item>
