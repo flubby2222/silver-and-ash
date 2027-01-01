@@ -287,6 +287,7 @@ public static class MotionScenes
         .. GhoulCrowdScenes.Clips(),
         .. CandleScenes.Clips(),
         .. TeleporterScenes.Clips(),
+        .. HallPropScenes.Clips(),
         .. WellScenes.Clips(),
     ];
 

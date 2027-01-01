@@ -128,6 +128,10 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Zwischenschritt – 01.01.2027 (#1855, die Behälter in Gorms Halle zerbrechen)
+
+Kein Wert geändert. Die zwei Fässer, zwei Eimer und die Urne in Gorms Halle zerbrechen jetzt und geben Silber nach `props.silverChances` ihrer Art: fünf Behälter je Ebene, im Mittel 5 × 0,25 × 2 = **2,5 Silber je Ebene** zusätzlich (min 0, max 15). Die Züge der Halle kommen hinter allen anderen: Bei gleichem Seed ändert sich anderswo nichts. Gemessen über 1000 Seeds (`tools/SilverAndAsh.BalanceReport`): Silber in Props je Ebene 50,2 statt 47,7 (min bis max 41 bis 61).
+
 ### Zwischenschritt – 31.12.2026 (#1814, Silber aus allen Behältern, vorläufig)
 
 **Anlass:** Issue #1814 aus dem Spieltest: Alle Behälter sollen eine Chance auf Silber haben.

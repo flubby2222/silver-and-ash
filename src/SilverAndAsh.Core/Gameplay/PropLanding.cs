@@ -41,7 +41,11 @@ public static class PropLanding
         foreach (var way in new[] { left, -left, ahead, -ahead })
         {
             var centre = from.Centre + (way * distance);
-            var landed = new Prop(from.Kind, centre.X, centre.Y, floor, (from.Turns + 1) % 4);
+            // Turned a quarter as it comes down, the picture with it.
+            var landed = new Prop(from.Kind, centre.X, centre.Y, floor, (from.Turns + 1) % 4)
+            {
+                Pose = from.Pose with { Degrees = from.Pose.Degrees + 90f },
+            };
             if (IsFree(level, from, landed, bodies, taken, closed))
             {
                 return landed;
@@ -63,7 +67,7 @@ public static class PropLanding
             .Select(other => other.Top)
             .Append(level.CellCenter(x, z).Y)
             .Max();
-        return new Prop(from.Kind, from.Centre.X, from.Centre.Y, height, from.Turns);
+        return new Prop(from.Kind, from.Centre.X, from.Centre.Y, height, from.Turns) { Pose = from.Pose };
     }
 
     /// <summary>

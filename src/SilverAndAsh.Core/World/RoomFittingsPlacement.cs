@@ -80,6 +80,8 @@ public static class RoomFittingsPlacement
             Level = level
                 .WithWallCutouts([.. level.WallCutouts, .. placed.Holes])
                 .WithSolids([.. level.Solids, .. models.Select(FittingSolid.Of).OfType<FittingSolid>()])
+                // Behind all others (issue #1855): the silver of the props is rolled in the order of the level.
+                .WithProps([.. level.Props, .. placed.Breakables.Select(prop => prop.ToProp())])
                 .WithLights([.. level.Lights(), .. lights])
                 .WithLayers([.. level.Layers(), .. placed.Layers])
                 .WithStairsPlace(placed.Stairs),
@@ -149,6 +151,7 @@ public static class RoomFittingsPlacement
         FittedNiche niche => IsWall(level, niche.X, niche.Z, niche.Side) && NicheFits(level, niche),
         FittedPillar pillar => doors.All(door => Distance(Ground(door), pillar.Position) >= WallPillarShape.Width / 2f),
         FittedModel model => model.Position.Y >= DoorHeight || doors.All(door => IsClear(level, door, model)),
+        FittedProp prop => doors.All(door => IsClear(level, door, prop.ToProp())),
         FittedLight light => light.Position.Y >= DoorHeight || doors.All(door => !Holds(ground: InFront(level, door), light.Position)),
         FittedLayer { Layer: { Side: not null } layer } => doors.All(door => Distance(Ground(door), layer.Position) > AtWall),
         _ => true,
@@ -181,6 +184,9 @@ public static class RoomFittingsPlacement
             ? solid.Shape.Foot >= DoorHeight || !Overlap(inFront, solid.Shape.Ground)
             : model.Kind == FittedModelKind.Stone || !Holds(inFront, model.Position);
     }
+
+    private static bool IsClear(Level level, (int X, int Z) door, Prop prop) =>
+        Distance(Ground(door), new Vector3(prop.Centre.X, prop.Foot, prop.Centre.Y)) > AtWall && !Overlap(InFront(level, door), prop.Ground);
 
     private static GroundBox Ground((int X, int Z) cell)
     {
@@ -226,6 +232,8 @@ public static class RoomFittingsPlacement
 
         public List<FittedModel> Models { get; } = [];
 
+        public List<FittedProp> Breakables { get; } = [];
+
         public List<WallCutout> Holes { get; } = [];
 
         public List<FittedLight> Lights { get; } = [];
@@ -235,7 +243,7 @@ public static class RoomFittingsPlacement
         public Vector2? Stairs { get; set; }
 
         public bool HasAny => Stairs is not null ||
-            Tiles.Count + Niches.Count + Pillars.Count + Models.Count + Holes.Count + Lights.Count + Layers.Count > 0;
+            Tiles.Count + Niches.Count + Pillars.Count + Models.Count + Breakables.Count + Holes.Count + Lights.Count + Layers.Count > 0;
 
         public void Add(Level level, TextureVariant wall, CellSet room, Fitting piece)
         {
@@ -255,6 +263,9 @@ public static class RoomFittingsPlacement
                     break;
                 case FittedModel model:
                     Models.Add(model);
+                    break;
+                case FittedProp prop:
+                    Breakables.Add(prop);
                     break;
                 case FittedLight light:
                     Lights.Add(light);

@@ -15,7 +15,7 @@ namespace SilverAndAsh.Core.Gameplay;
 public sealed class RoomPreview
 {
     // Cells of wall around the template, so the doorway never lies on the edge of the level.
-    private const int Ring = 1;
+    internal const int Ring = 1;
 
     // How far ahead of the eyes the start view looks, in metres (only the direction counts).
     private const float LookAhead = 10f;
@@ -131,10 +131,13 @@ public sealed class RoomPreview
     /// <see cref="RunLog.AppendRun"/> leaves it out of the run log. Nothing else changes - the player can still die, and
     /// no sign of the test course shows.
     /// </summary>
-    public GameWorld NewWorld(int seed, Balance balance)
+    public GameWorld NewWorld(int seed, Balance balance) => NewWorld(seed, balance, withRooms: true);
+
+    // Without the rooms no room counts as cleared, so silver lies where it falls, as during a fight (issue #1855).
+    internal GameWorld NewWorld(int seed, Balance balance, bool withRooms)
     {
         var generated = Build(seed, balance);
-        var world = new GameWorld(generated.Level, seed, balance, generated.Doors, generated.Rooms, generated.Chests)
+        var world = new GameWorld(generated.Level, seed, balance, generated.Doors, withRooms ? generated.Rooms : null, generated.Chests)
         {
             IsTestWorld = true,
             Fittings = generated.Fittings,
