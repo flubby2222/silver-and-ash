@@ -132,6 +132,41 @@ Ergebnis hier eintragen, neueste Runde oben.
 
 Kein Wert geändert. Die zwei Fässer, zwei Eimer und die Urne in Gorms Halle zerbrechen jetzt und geben Silber nach `props.silverChances` ihrer Art: fünf Behälter je Ebene, im Mittel 5 × 0,25 × 2 = **2,5 Silber je Ebene** zusätzlich (min 0, max 15). Die Züge der Halle kommen hinter allen anderen: Bei gleichem Seed ändert sich anderswo nichts. Gemessen über 1000 Seeds (`tools/SilverAndAsh.BalanceReport`): Silber in Props je Ebene 50,2 statt 47,7 (min bis max 41 bis 61).
 
+### Zwischenschritt – 01.01.2027 (#1028, zwei Radien je Geschoss, vorläufig)
+
+**Anlass:** Issue #1028: Schüsse eines Spielers sollen gegen Gegner großzügig sein, aber nicht an Ecken hängen bleiben. Jedes Geschoss hat jetzt zwei Radien, einen gegen Gegner und einen gegen die Umgebung (Regel: [Waffen](wiki/waffen.md), „Zwei Radien“).
+
+| Wert (m) | vorher | neu | Bedeutung |
+|---|---|---|---|
+| `shotWidths.pistol.enemies`, `.rifle.enemies` | 0, fest im Code | 0,02 | so knapp darf die Linie an einem Gegner vorbeigehen |
+| `shotWidths.stakeCrossbow.enemies`, `.throwingKnives.enemies` | 0, fest im Code | 0,05 | Pflock und Messer sind dicker als eine Kugel |
+| `shotWidths.blunderbuss.enemies` | 0, fest im Code | 0 | ihr Kegel ist schon großzügig, mehr wäre mehr Schaden |
+| `shotWidths.*.world` | 0, fest im Code | 0 | endet erst, wenn die Mitte den Stein trifft |
+| `bloodBolt.worldRadius`, `crossbowSkeleton.boltWorldRadius` | 0, fest im Code | 0 | wie bisher, jetzt einstellbar; gegen Spieler bleiben 0,15 und 0,1 |
+
+**Was sich nicht ändert:** Was eine genaue Linie trifft, trifft sie weiter in derselben Zone, und ein Streifschuss zählt nie als Kopf oder Wunde. Die Zahl der Kopftreffer und der Treffer in die Wunde des Gruftwächters bleibt also gleich. Hinter Wand, Säule und Gittertür ist weiter niemand zu treffen. `enemies` darf höchstens 0,25 sein, `world` nie größer als `enemies`.
+
+**Trefferquote** (`dotnet run tools/shot-width.cs`, 400 Schüsse je Zeile, Zielfehler 1,5° Standardabweichung, stehende Gegner, Seed 1; Mittel aus Ghul und Armbrust-Skelett auf 6 und 12 m, „vorher“ mit allen Radien 0):
+
+| Waffe | Ziel | Treffer vorher | nachher | Kopftreffer | Schaden je Schuss |
+|---|---|---|---|---|---|
+| Pistole | Rumpf | 79,7 % | 82,4 % | 2,3 %, gleich | 28,3 → 29,2 |
+| Pistole | Kopf | 48,6 % | 54,4 % | 24,1 %, gleich | 21,3 → 23,4 |
+| Gewehr | Rumpf | 79,7 % | 82,4 % | 2,3 %, gleich | 64,7 → 66,8 |
+| Gewehr | Kopf | 48,6 % | 54,4 % | 24,1 %, gleich | 48,5 → 53,1 |
+| Donnerbüchse | Rumpf | 64,0 % | 64,0 % | 10,7 %, gleich | 15,8, gleich |
+| Donnerbüchse | Kopf | 63,5 % | 63,5 % | 8,5 %, gleich | 13,8, gleich |
+| Armbrust | Rumpf | 79,7 % | 85,2 % | 2,3 %, gleich | 145,5 → 155,4 |
+| Armbrust | Kopf | 48,6 % | 62,3 % | 24,1 %, gleich | 109,1 → 133,8 |
+| Wurfmesser | Rumpf | 81,7 % | 87,0 % | 2,3 %, gleich | 74,5 → 79,4 |
+| Wurfmesser | Kopf | 55,4 % | 67,7 % | 24,4 %, gleich | 60,8 → 71,9 |
+
+Am stärksten wirkt es, wo jemand auf den kleinen Kopf zielt und knapp danebenliegt: Aus einem Fehlschuss wird ein Körpertreffer.
+
+**Grenze für größere Werte:** Die Tests zu #433 verlangen, dass ein Pistolenschuss 3 cm neben Kopf oder Schulter des Ghuls vorbeigeht. Mehr als 0,02 für die Pistole braucht also eine bewusste neue Regel.
+
+**Report und Bot-Läufe:** Der Balance-Report (500 Ebenen, `--compare` gegen `main`) ist vorher und nachher gleich; Trefferquoten rechnet er nicht ein. Der Kampf-Bot (`fight`, Seeds 1–6, Pistole, Gewehr und Armbrust, gegen `main`) gewinnt vorher und nachher 18 von 18 Läufen. 15 Läufe sind Zeile für Zeile gleich, darunter alle mit der Pistole; drei laufen nach einem Streifschuss anders weiter (Gewehr Seed 2 und 6, Armbrust Seed 6). Mittlere Laufzeit: Pistole 6:27, gleich; Gewehr 6:19 → 6:18; Armbrust 6:25 → 6:29. Der Bot zielt genau und verfehlt kaum, deshalb zeigt er die Trefferquote nicht. Messer und Donnerbüchse kennt er nicht.
+
 ### Zwischenschritt – 31.12.2026 (#1814, Silber aus allen Behältern, vorläufig)
 
 **Anlass:** Issue #1814 aus dem Spieltest: Alle Behälter sollen eine Chance auf Silber haben.
