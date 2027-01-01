@@ -12,6 +12,20 @@
   Repository (Stryker legt dort je Lauf rund 33 MB an, Issue #1442). Das Skript entfernt ihn am
   Ende, auch nach einem Fehler oder Strg+C; der Bericht in StrykerOutput/ bleibt. Wird der
   Prozess hart beendet, bleibt der Ordner unter tmp/ liegen, nie in %TEMP%.
+  Waehrend des Laufs kommt etwa alle 20 s eine Zeile "Fortschritt: 23/60 Mutanten ...". Am Ende stehen die
+  Tabelle (Zeitueberschreitungen zaehlen nicht als getoetet), die Zahl der Tests, die zu jeder Datei liefen, und
+  ein Aufruf von tools/gegenprobe.sh, der Ueberlebende, Zeitueberschreitungen und Mutanten ohne Abdeckung mit
+  breiterem Filter auf dem grossen Testprojekt nachfaehrt (Liste unter tmp/).
+.PARAMETER Klein
+  Stryker laeuft auf einem kleinen Testprojekt, das das Skript unter tmp/ baut (Issue #1836): nur die passenden
+  Testdateien samt ihren Hilfsklassen. Je Mutant dauert es Sekunden statt rund 45 s. Welche Dateien hinein
+  kommen: die mit -TestDateien genannten, sonst die mit Tests, die -TestFilter nennt, sonst die, die einen Typ
+  der mutierten Dateien nennen. Braucht -Mutate, -Zeilen oder -Geaendert.
+.PARAMETER TestDateien
+  Nur mit -Klein: Testdateien, Glob-Muster relativ zu tests/SilverAndAsh.Core.Tests ("Gameplay/CryptWarden*.cs"
+  oder ein blosser Dateiname), mehrere mit Komma.
+.PARAMETER NachfahrFilter
+  Testfilter der Nachfahr-Liste (Standard: alle Testklassen, die einen Typ der mutierten Dateien nennen).
 .PARAMETER Mutate
   Teillauf: ein oder mehrere Glob-Muster fuer Core-Dateien, z. B. "**/Physics/**"
   oder "**/Door.cs". Mehrere mit Komma. Ohne Angabe: ganz Core.
@@ -42,7 +56,10 @@ param(
     [int]$Concurrency = 0,
     [string]$TestFilter = '',
     [string]$OhneLangsame = '',
-    [double]$LangsamAb = 1
+    [double]$LangsamAb = 1,
+    [switch]$Klein,
+    [string[]]$TestDateien = @(),
+    [string]$NachfahrFilter = ''
 )
 $ErrorActionPreference = 'Stop'
 
@@ -60,6 +77,10 @@ $patterns = @($Mutate | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 foreach ($p in $patterns) { Assert-SafeValue '-Mutate' $p }
 if ($TestFilter) { Assert-SafeValue '-TestFilter' $TestFilter }
 if ($Concurrency -lt 0) { throw '-Concurrency darf nicht negativ sein.' }
+if ($NachfahrFilter) { Assert-SafeValue '-NachfahrFilter' $NachfahrFilter }
+$testMuster = @($TestDateien | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
+foreach ($p in $testMuster) { Assert-SafeValue '-TestDateien' $p }
+if ($testMuster.Count -gt 0 -and -not $Klein) { throw '-TestDateien gibt es nur mit -Klein.' }
 
 if ($LangsamAb -le 0) { throw '-LangsamAb muss groesser als 0 sein.' }
 $ausschluss = @()
@@ -115,6 +136,46 @@ if (($Zeilen.Count -gt 0 -or $Geaendert) -and $patterns.Count -eq 0) {
     throw 'Aus -Zeilen/-Geaendert ist kein Muster entstanden; ein Lauf ohne -m wuerde ganz Core mutieren. Abbruch.'
 }
 
+# The mutated files and their types: they choose the tests of the small project and of the follow-up.
+$testDir = Join-Path $repo 'tests/SilverAndAsh.Core.Tests'
+function Get-MutierteTypen {
+    $raus = @($patterns | Where-Object { $_.StartsWith('!') } | ForEach-Object { Find-StrykerDateien $_ $coreDir })
+    $dateien = if ($patterns.Count -eq 0) { @() } else {
+        @($patterns | Where-Object { -not $_.StartsWith('!') } | ForEach-Object { Find-StrykerDateien $_ $coreDir } |
+            Where-Object { $raus -notcontains $_ } | Select-Object -Unique)
+    }
+    return @($dateien | ForEach-Object { Get-StrykerTypen (Remove-StrykerKommentare ([IO.File]::ReadAllText($_))) -NurOben } | Select-Object -Unique)
+}
+
+if ($Klein) {
+    if ($patterns.Count -eq 0) { throw '-Klein braucht -Mutate, -Zeilen oder -Geaendert (sonst waere es ganz Core).' }
+    $alleTests = @(Get-StrykerTestDateien $testDir)
+    $erwaehnt = @(Find-StrykerErwaehnungen $alleTests (Get-MutierteTypen))
+    $gewaehlt = $null
+    $woher = 'Testdateien, die einen Typ der mutierten Dateien nennen'
+    if ($testMuster.Count -gt 0) {
+        $woher = '-TestDateien'
+        $pfade = @()
+        foreach ($m in $testMuster) {
+            $treffer = @(Find-StrykerDateien (Resolve-StrykerMuster $m) $testDir)
+            if ($treffer.Count -eq 0) { throw "-TestDateien: Das Muster '$m' trifft keine Datei unter $testDir." }
+            $pfade += $treffer
+        }
+        $gewaehlt = @($alleTests | Where-Object { $pfade -contains $_.Pfad })
+    }
+    elseif ($TestFilter) {
+        $nachFilter = Find-StrykerFilterDateien $alleTests $TestFilter
+        if ($null -ne $nachFilter) { $gewaehlt = @($nachFilter); $woher = '-TestFilter' }
+    }
+    if ($null -eq $gewaehlt) { $gewaehlt = $erwaehnt }
+    if (@($gewaehlt | Where-Object { $_.Tests.Count -gt 0 }).Count -eq 0) { throw "-Klein: Keine Testdatei gefunden ($woher). Mit -TestDateien oder -TestFilter angeben." }
+    $kleineDateien = @(Add-StrykerHilfsklassen $alleTests $gewaehlt)
+    $mitTests = @($kleineDateien | Where-Object { $_.Tests.Count -gt 0 }).Count
+    Write-Host ("-Klein: {0} Testdateien gewaehlt ({1}), mit Hilfsklassen {2} Dateien im Projekt, davon {3} mit Tests (grosses Projekt: {4})." -f
+        @($gewaehlt).Count, $woher, $kleineDateien.Count, $mitTests, @($alleTests | Where-Object { $_.Tests.Count -gt 0 }).Count)
+    if ($mitTests -gt 100) { Write-Host '-Klein: viele Testdateien, der Lauf wird kaum schneller. Mit -TestDateien oder -TestFilter eingrenzen.' }
+}
+
 $config = Join-Path $repo 'tools/stryker/stryker-config.json'
 $out = Join-Path $repo 'StrykerOutput'
 $strykerArgs = @('stryker', '-f', $config, '--skip-version-check', '-O', $out)
@@ -124,7 +185,11 @@ foreach ($m in $patterns) {
 if ($filter) { $strykerArgs += @('--test-case-filter', $filter) }
 if ($Concurrency -gt 0) { $strykerArgs += @('-c', "$Concurrency") }
 
-if ($Trocken) { Write-Host ('dotnet ' + ($strykerArgs -join ' ')); exit 0 }
+if ($Trocken) {
+    if ($Klein) { $kleineDateien | ForEach-Object { Write-Host "  $($_.Relativ)" } }
+    Write-Host ('dotnet ' + ($strykerArgs -join ' '))
+    exit 0
+}
 
 # Nie ein Dashboard-Schluessel aus der Umgebung (gilt nur fuer diesen Prozess).
 Remove-Item Env:STRYKER_DASHBOARD_API_KEY -ErrorAction SilentlyContinue
@@ -154,13 +219,26 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "dotnet tool restore ist fehlgeschlagen (Exit-Code $LASTEXITCODE), Meldung siehe oben." }
 
     # Stryker laeuft im Testprojekt und findet Core ueber dessen Projektreferenz.
-    Set-Location (Join-Path $repo 'tests/SilverAndAsh.Core.Tests')
+    if ($Klein) {
+        $kleinDir = Join-Path $runTemp 'klein'
+        New-Item -ItemType Directory -Path $kleinDir -Force | Out-Null
+        $utf8 = New-Object Text.UTF8Encoding($false)
+        $projekt = New-StrykerKleinesProjekt (Join-Path $testDir 'SilverAndAsh.Core.Tests.csproj') $kleineDateien
+        [IO.File]::WriteAllText((Join-Path $kleinDir 'Klein.csproj'), $projekt, $utf8)
+        [IO.File]::WriteAllText((Join-Path $kleinDir 'stryker-config.json'), (New-StrykerKleineEinstellung $config 'Klein.csproj'), $utf8)
+        $strykerArgs[2] = Join-Path $kleinDir 'stryker-config.json'
+        Set-Location $kleinDir
+        # Build once first: a missing helper shows here as a plain compile error.
+        Write-Host '-Klein: baue das kleine Testprojekt ...'
+        dotnet build Klein.csproj -c Debug -v:q -nologo
+        if ($LASTEXITCODE -ne 0) { throw '-Klein: Das kleine Testprojekt baut nicht (Meldung oben). Die fehlende Datei mit -TestDateien dazunehmen.' }
+    }
+    else { Set-Location $testDir }
     # Den Bericht des vorigen Laufs wegraeumen: Was danach da liegt, stammt von diesem Lauf.
     $json = Join-Path $out 'reports/mutation-report.json'
     if (Test-Path -LiteralPath $json) { Remove-Item -LiteralPath $json -Force }
     $sw = [Diagnostics.Stopwatch]::StartNew()
-    & dotnet @strykerArgs
-    $code = $LASTEXITCODE
+    $code = Invoke-StrykerMitFortschritt $strykerArgs
     $sw.Stop()
     Write-Host ('Dauer: {0:N1} Minuten' -f $sw.Elapsed.TotalMinutes)
     if ($code -ne 0) {
@@ -176,9 +254,25 @@ try {
         # zaehlt ganz Core, nicht die Datei (Issue #1140).
         Format-StrykerBericht $json | ForEach-Object { Write-Host $_ }
         Format-StrykerZeitueberschreitungen $json | ForEach-Object { Write-Host $_ }
+        Write-Host ''
+        Format-StrykerTestzahlen $json | ForEach-Object { Write-Host $_ }
+        if (-not $Klein) { $alleTests = @(Get-StrykerTestDateien $testDir); $erwaehnt = @(Find-StrykerErwaehnungen $alleTests (Get-MutierteTypen)) }
+        else { Format-StrykerAusgelassen $erwaehnt $kleineDateien | ForEach-Object { Write-Host $_ } }
         if ($ausschluss.Count -gt 0) {
             Write-Host "Langsame Tests waren ausgeschlossen: Was hier ueberlebt oder ohne Abdeckung ist, kann ein solcher Test bemerken."
-            Write-Host 'Diese Mutanten mit breiterem Testfilter ueber tools/gegenprobe.sh nachfahren.'
+        }
+        $breit = if ($NachfahrFilter) { $NachfahrFilter } else { Get-StrykerNachfahrFilter $erwaehnt }
+        $nach = New-StrykerNachfahrListe $json $breit
+        if ($nach.Proben -gt 0) {
+            $liste = 'tmp/nachfahren-' + (Split-Path -Leaf $runTemp).Substring('stryker-'.Length) + '.tsv'
+            [IO.File]::WriteAllText((Join-Path $repo $liste), (($nach.Zeilen -join "`n") + "`n"), (New-Object Text.UTF8Encoding($false)))
+            Write-Host ''
+            Write-Host "Nachfahren: $($nach.Proben) Mutanten (ueberlebt, Zeitgrenze, ohne Abdeckung) mit breiterem Filter auf dem grossen Testprojekt."
+            Write-Host 'Git Bash, Arbeitsordner committet; Exit 0 = alle getoetet, 1 = einer ueberlebt, 2 = eine Probe ohne Ergebnis (Endlosschleife: TIMED OUT):'
+            Write-Host "  tools/gegenprobe.sh --list $liste"
+        }
+        if ($nach.VonHand.Count -gt 0) {
+            Write-Host "Ohne fertige Probe, von Hand nachfahren: $($nach.VonHand -join '; ')"
         }
     }
 }
