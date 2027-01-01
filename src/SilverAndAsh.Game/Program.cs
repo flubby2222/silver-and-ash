@@ -195,6 +195,7 @@ using (log)
                     [], folder, RoomTemplateParser.LoadAll(Path.Combine(AppContext.BaseDirectory, "assets", "rooms")), Compare: false)
                 {
                     Clips = clips,
+                    ClipTimes = options.ClipTimes,
                 };
                 log?.Info($"Clip mode: {clips.Count} motion scenes into '{folder}'.");
             }
