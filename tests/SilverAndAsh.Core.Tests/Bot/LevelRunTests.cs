@@ -6,20 +6,31 @@ using SilverAndAsh.Core.World;
 namespace SilverAndAsh.Core.Tests.Bot;
 
 // Issue #1859: mode "run" plays whole levels, from the start to the stairs. Real rooms (assets/rooms), real worlds, tick
-// by tick through the player's input, with Balance.Default.
+// by tick through the player's input.
 public class LevelRunTests
 {
+    private const int Seed = 4;
+
     private static readonly LevelZero Zero = new(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")));
 
-    // Whole runs take a while: the tests that only read one share it.
+    // A run of the standard level takes half a minute and CI minutes cost money. The tests play a small one: Balance.Default
+    // with three combat rooms, little on them and a Gorm who falls soon - the same rooms, rules and bot.
+    private static readonly Balance Small = Balance.Default with
+    {
+        Layout = Balance.Default.Layout with { CombatRoomsMin = 3, CombatRoomsMax = 3 },
+        Difficulty = Balance.Default.Difficulty with { BudgetNear = 4, BudgetFar = 6 },
+        Gorm = Balance.Default.Gorm with { MaxHealth = 500 },
+    };
+
+    // The tests that only read a run share it.
     private static readonly Lazy<LevelOutcome> AllRooms = new(() => Play(RunOrder.All).Run);
     private static readonly Lazy<LevelOutcome> Shortest = new(() => Play(RunOrder.Shortest).Run);
 
     private static (LevelOutcome Run, Report Report) Play(
-        RunOrder order, int seed = 1, int choreTicks = RunBot.ChoreTicks, int tickLimit = 60 * 60 * 30)
+        RunOrder order, int seed = Seed, int choreTicks = RunBot.ChoreTicks, int tickLimit = 60 * 60 * 30, Balance? balance = null)
     {
         var report = new Report(holdLines: true);
-        var settings = new RunSettings(Balance.Default) { Order = order, ChoreTicks = choreTicks, TickLimit = tickLimit };
+        var settings = new RunSettings(balance ?? Small) { Order = order, ChoreTicks = choreTicks, TickLimit = tickLimit };
         var run = LevelRun.Play(Zero, seed, settings, report);
         Assert.Equal(0, report.Findings);
         return (run, report);
@@ -36,19 +47,20 @@ public class LevelRunTests
     [Fact]
     public void TheSameSeed_GivesTheSameRun() => AssertSame(Shortest.Value, Play(RunOrder.Shortest).Run);
 
-    // Three minutes of a run through every room are enough to tell two apart.
+    // Three minutes of a run through every room are enough to tell two apart. On the standard level: the small one is
+    // climbed before they are over.
     [Fact]
     public void TheSameSeed_GivesTheSameRunThroughAllRooms()
     {
         const int minutes = 60 * 60 * 3;
-        var first = Play(RunOrder.All, seed: 2, tickLimit: minutes).Run;
+        var first = Play(RunOrder.All, seed: 2, tickLimit: minutes, balance: Balance.Default).Run;
 
         Assert.Equal(minutes, first.Numbers.Ticks);
-        AssertSame(first, Play(RunOrder.All, seed: 2, tickLimit: minutes).Run);
+        AssertSame(first, Play(RunOrder.All, seed: 2, tickLimit: minutes, balance: Balance.Default).Run);
     }
 
-    // Seed 1 has a secret room behind a cracked wall (only a charged blow breaks it, and the bot comes back out through
-    // it), a locked lock and a key for it.
+    // The small level of this seed has a secret room behind a cracked wall (only a charged blow breaks it, and the bot
+    // comes back out through it), locks and keys for them, a key to spare, and a well.
     [Fact]
     public void AllRooms_EntersEveryRoom_TakesEverything_AndClimbsTheStairs()
     {
@@ -75,6 +87,16 @@ public class LevelRunTests
         Assert.All(shortest.Unreached, line => Assert.Contains("cell ", line));
     }
 
+    // The standard level with all its values, on the shortest way only: through every room a run takes too long for a test.
+    [Fact]
+    public void TheStandardLevel_IsClimbedOnTheShortestWay()
+    {
+        var run = Play(RunOrder.Shortest, seed: 1, balance: Balance.Default).Run;
+
+        Assert.Equal(FightEnd.Won, run.End);
+        Assert.NotEmpty(run.Unreached);
+    }
+
     // What came in and went out adds up: keys against the locks opened, silver against the throws into the well.
     [Fact]
     public void KeysAndSilver_AddUp()
@@ -97,7 +119,7 @@ public class LevelRunTests
     {
         var (run, report) = Play(RunOrder.All, choreTicks: 1);
 
-        Assert.Contains(report.Held, line => line.Contains("HANG seed 1:") && line.Contains("cell ") && line.Contains("gave up"));
+        Assert.Contains(report.Held, line => line.Contains($"HANG seed {Seed}:") && line.Contains("cell ") && line.Contains("gave up"));
         Assert.True(report.Counted("hangs") > 0);
         Assert.Contains(run.Unreached, line => line.Contains("cell ") && line.Contains("gave up"));
     }
