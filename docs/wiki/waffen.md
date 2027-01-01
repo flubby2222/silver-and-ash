@@ -13,7 +13,7 @@ Der Spieler trägt eine Nahkampfwaffe (linke Maustaste) und bis zu drei Fernkamp
 | Silver Blade | Nahkampf | Common | Startwaffe; Schlüssel `balance:blade.*` |
 | Club | Nahkampf | Common | Rückstoß-Werte `balance:club.knockback`, `balance:club.chargedKnockback` |
 | Hunting Axe | Nahkampf | Epic | Werte `balance:huntersAxe.*` |
-| Whip | Nahkampf | Epic | zieht Ghule und Fledermäuse heran (`balance:whip.pullTo`) |
+| Whip | Nahkampf | Legendary | zieht Ghule und Fledermäuse heran (`balance:whip.pullTo`) |
 | Pistol | Fernkampf | Common | Startwaffe |
 | Rifle | Fernkampf | Rare | Durchschlag `balance:rifle.pierce` |
 | Blunderbuss | Fernkampf | Rare | `balance:blunderbuss.pellets` Kugeln im Kegel `balance:blunderbuss.spread` |

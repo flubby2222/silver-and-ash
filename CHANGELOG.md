@@ -23,6 +23,9 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ### Geändert
 - **Combo früher belohnt, zwei Fassungen zum Testen (#1797, vorläufig):** Die Stufen greifen ab 3, 6 und 10 Treffern statt ab 5, 10 und 15. In `assets/balance.json` (`combo.bonusIsDamage`) lässt sich statt der Erfahrung mehr Schaden wählen: 10, 20 und 30 %, auch mit kritischen Treffern.
+- **Die Peitsche ist Legendary (#1799):** Sie leuchtet orange statt lila und ist seltener: Sie ist in etwa jedem fünften bis siebten Lauf zu haben. Schaden, Reichweite und Tempo bleiben.
+- **Auf Props ist man nicht mehr sicher (#1780, vorläufig):** Wer auf einer Kiste, einem Stuhl oder einem Fass steht, wird von Ghulen, von Gorms Schockwelle und vom Lichtring des Gruftwächters getroffen. Wer rechtzeitig springt, weicht aus.
+- **Höchstens zwei Elite-Gegner je Raum (#1812, vorläufig):** Starke Ghule, Armbrust-Skelette und Gruftwächter zählen zusammen; was darüber liegt, ist ein gewöhnlicher Ghul.
 - **Mehr Silber aus Behältern (#1814, vorläufig):** Fässer, Kisten, Eimer, Urnen und Kürbisse haben jetzt in jedem vierten Fall Silber in sich (vorher in jedem zehnten), Tische und Stühle wie bisher in jedem zehnten. Truhen geben weiter keins.
 - **Die Truhe holt Atem (#1801):** Vor jedem Schlag der Enthüllung zieht die Truhe das Licht in sich hinein, mit einem Kegel aus Pixelstrahlen und zwei kreisenden Spuren. Der Klang der Enthüllung ist neu gemischt: Vor jedem Schlag schwillt ein Balgzug an.
 - **Weniger Schlüssel (#1811, vorläufig):** Eine Ebene gibt höchstens einen Schlüssel mehr her, als sie Schlösser hat. Die gesicherten Schlüssel der Schatzkammern kommen immer.

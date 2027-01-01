@@ -286,10 +286,10 @@ public class ChestBreathTests
     [InlineData(ItemTier.Common)]
     [InlineData(ItemTier.Rare)]
     [InlineData(ItemTier.Epic)]
+    [InlineData(ItemTier.Legendary)]
     [InlineData(ItemTier.Vampiric)]
     public void A_chest_of_the_game_breathes_before_each_of_its_strikes(ItemTier tier)
     {
-        // Legendary has no piece yet (issue #1305); the other tests walk its ticks like those of the others.
         var world = WorldWithChest(tier);
         var breathing = new List<int>();
         var ticks = new List<int>();

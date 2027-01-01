@@ -8,8 +8,8 @@ namespace SilverAndAsh.Core.Gameplay;
 /// A draw asks for a least tier (the tier of a chest's contents) and always gives at least that - and never more than a
 /// highest tier, if one is given (an unlocked chest never gives Vampiric, issue #1306). With a small chance it tries one
 /// tier higher first - a bonus, never a new floor: if that tier is used up, the draw goes back to the least tier. A tier
-/// without any equipment in the game (Legendary for now, issue #1305) does not count: the bonus goes on to the next tier
-/// up that has some (<see cref="ItemTiers.NextFilledAbove"/>). It is
+/// without any equipment in the game does not count: the bonus goes on to the next tier up that has some
+/// (<see cref="ItemTiers.NextFilledAbove"/>). It is
 /// an item or a weapon by their shares (<see cref="LootBalance"/>). If that kind is used up in a tier, the other kind
 /// of the same tier is taken; if the whole least tier is used up, the next higher one; only if everything from the
 /// least tier up is used up, there is nothing - the caller then gives extra silver instead. A chest asks for more

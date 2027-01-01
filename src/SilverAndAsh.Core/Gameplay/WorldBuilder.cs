@@ -77,11 +77,12 @@ internal static class WorldBuilder
     /// <summary>
     /// The dummies, ghouls, bats and Gorm of <paramref name="level"/> at their start cells. Bats and Gorm draw from
     /// <paramref name="random"/> (the world's generator); which ghouls are the stronger variant rolls with a generator of
-    /// its own from <paramref name="seed"/> (issue #336), so no other roll moves; the same for when those leap (issue #1581).
+    /// its own from <paramref name="seed"/> (issue #336), at most as many as a room's limit allows
+    /// (<see cref="EnemyVariants.RollGhouls"/>), so no other roll moves; the same for when those leap (issue #1581).
     /// </summary>
     internal static Cast Figures(Level level, int seed, Balance balance, IReadOnlyList<PlacedRoom> rooms, Random random)
     {
-        var variantRandom = SeedStreams.Start(SeedStream.Variants, seed);
+        var strong = EnemyVariants.RollGhouls(level, rooms, balance, SeedStreams.Start(SeedStream.Variants, seed));
         var leapRandom = SeedStreams.Start(SeedStream.Leaps, seed);
         var dummies = level.DummyPositions.Select((position, index) => new TrainingDummy(index, position, balance)).ToList();
 
@@ -90,7 +91,7 @@ internal static class WorldBuilder
         var ghouls = level.GhoulPositions
             .Select((position, index) =>
             {
-                var variant = EnemyVariants.Roll(balance.Variants.Ghoul, EnemyVariants.DistanceOf(Level.ToGrid(position.X, position.Z), rooms), variantRandom);
+                var variant = strong[index];
                 var place = ClearOfMirrors(level, position, BodySizes.Ghoul.Radius * (variant ? balance.Variants.Ghoul.BodyFactor : 1f));
                 return new Ghoul(dummies.Count + index, place, GameWorld.FacingTowards(place, level.PlayerStartPosition), balance, variant, leapRandom.Next());
             })

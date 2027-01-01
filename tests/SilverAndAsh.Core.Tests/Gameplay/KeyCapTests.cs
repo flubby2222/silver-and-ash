@@ -443,6 +443,8 @@ public class KeyCapTests
             {
                 Ghoul = Balance.Default.Variants.Ghoul with { MinDistance = 0, Chance = 0.5f, MaxChance = 0.5f, ChancePerStep = 0f, KeyChance = 0.9f },
             },
+            // Nor a limit of elites in a room (issue #1812): it would take some of the ghouls' chances.
+            Difficulty = Balance.Default.Difficulty with { MaxElitesPerRoom = 1000 },
         };
         var seed = SeedWith((_, sure) => sure >= 2, balance);
         var (_, sure) = Count(seed, balance);
