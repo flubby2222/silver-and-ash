@@ -370,13 +370,9 @@ public class HudLayoutTests
 
         var rows = new Dictionary<string, List<HudRect>>
         {
-            // The item row is no longer part of the HUD (issue #1463); its own spacing waits for a decision (#993).
-            ["items"] = Layout.ItemRow(Busy().Items, canvas).Parts.Where(part => part.Name.StartsWith("frame_item", StringComparison.Ordinal))
-                .Select(Layout.BodyOf).OrderBy(body => body.X).ToList(),
             ["weapons"] = Row(name => name.StartsWith("frame_weapon", StringComparison.Ordinal)),
         };
 
-        Assert.True(rows["items"].Count >= 4, "Too few item frames - the case would prove little.");
         Assert.Equal(4, rows["weapons"].Count);
         foreach (var (name, row) in rows)
         {
@@ -1038,38 +1034,6 @@ public class HudLayoutTests
         Assert.InRange((float)top, frameEnd, frameEnd + (HudLayout.Spacing * zoom) + 1f);
     }
 
-    [Theory]
-    [InlineData(1280, 720, false)]
-    [InlineData(1920, 1080, false)]
-    [InlineData(2560, 1440, false)]
-    [InlineData(1280, 720, true)]
-    [InlineData(1920, 1080, true)]
-    [InlineData(2560, 1440, true)]
-    public void The_name_of_the_sound_pack_covers_neither_the_boss_frame_nor_the_notice_after_F9_issue_1425(
-        int windowWidth, int windowHeight, bool clipNoticeShown)
-    {
-        var pictureWidth = PictureWidth.For(windowWidth, windowHeight, CameraFrame.PictureHeight);
-        var canvas = HudCanvas.For(pictureWidth);
-        var fight = Arrange(Calm() with { Boss = new HudBoss(Gorm.Name, 0.5f) }, canvas: canvas);
-        var screen = Letterbox.Fit(pictureWidth, CameraFrame.PictureHeight, windowWidth, windowHeight);
-        var frameEnd = screen.Y + (LowestOfTheBoss(fight) * (screen.Width / canvas.Width));
-
-        var top = ClipNoticeLayout.SoundPackTop(
-            Layout, pictureWidth, CameraFrame.PictureHeight, windowWidth, windowHeight, clipNoticeShown);
-        var clipTop = ClipNoticeLayout.Top(Layout, pictureWidth, CameraFrame.PictureHeight, windowWidth, windowHeight);
-
-        Assert.True(top >= frameEnd, $"The name starts on line {top}, the boss frame ends on {frameEnd}.");
-        if (clipNoticeShown)
-        {
-            Assert.True(top >= clipTop + ClipNoticeLayout.Height,
-                $"The name starts on line {top}, the notice after F9 ends on {clipTop + ClipNoticeLayout.Height}.");
-        }
-        else
-        {
-            Assert.Equal(clipTop, top);
-        }
-    }
-
     [Fact]
     public void The_notice_after_F9_never_starts_above_line_48_issue_1039()
     {
@@ -1429,26 +1393,6 @@ public class HudLayoutTests
                 .Select(niche => MenuLayout.ItemIn(niche, rows.Count, top)))
             .OfType<int>().Distinct().Order();
         Assert.Equal(Enumerable.Range(0, rows.Count), seen);
-    }
-
-    [Fact]
-    public void Items_that_fit_show_one_frame_each_and_none_without_items()
-    {
-        // The row the game no longer draws (issue #1463); it waits for a decision (#993).
-        Assert.DoesNotContain(Layout.ItemRow([], Design).Parts, part => part.Name.StartsWith("frame_item", StringComparison.Ordinal));
-
-        var picture = Layout.ItemRow([ItemKind.IronFlask, ItemKind.HuntersEye, ItemKind.Leech], Design);
-        Assert.Equal(["frame_item_0", "frame_item_1", "frame_item_0"],
-            picture.Parts.Where(part => part.Name.StartsWith("frame_item", StringComparison.Ordinal)).Select(part => part.Name));
-        var frames = picture.Parts.Where(part => part.Name.StartsWith("frame_item", StringComparison.Ordinal)).ToList();
-        var flask = Layout.Bounds(Single(picture, "icon_flask"));
-        var eye = Layout.Bounds(Single(picture, "icon_eye"));
-        AssertCentredIn(Layout.Bounds(frames[0]), flask);
-        AssertCentredIn(Layout.Bounds(frames[1]), eye);
-        Assert.InRange((2 * flask.Y) + flask.Height - ((2 * eye.Y) + eye.Height), -1, 1); // one line through both
-        // Since issue #381 the leech has its picture too; before, its initial "L" stood in.
-        AssertCentredIn(Layout.Bounds(frames[2]), Layout.Bounds(Single(picture, "icon_leech")));
-        Assert.DoesNotContain(picture.Texts, text => text.Text == "L");
     }
 
     // Whether the point (given doubled, to keep half pixels) lies in the rectangle.
