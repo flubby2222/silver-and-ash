@@ -2473,7 +2473,7 @@ Die Aufladung (`counter.minCharge`) und alles Übrige bleiben. Der Blitz ist jet
 | Stuhl 1,18 m | 0 / 0 → **36 / 32** | 36 / 31, gleich | 11 / 8 → **14 / 11** | wie beim Fass |
 
 - **Der Sprung bleibt gleich gut.** Der Hieb des gewöhnlichen Ghuls geht vorbei, wenn man 12 bis 34 Ticks vorher abspringt (0,38 s breit), mit und ohne Regel, vom Boden wie vom Prop. Dem starken Ghul entgeht man durch Springen nie, auch vorher nicht.
-- **Ohne Props ändert sich nichts:** Kein Raum hat heute Podeste oder Gruben, also ist die Standfläche dort immer der Boden. Ausnahme sind die festen Körper in Gorms Halle (Sarg, Fass, Schutt): Auch auf ihnen ist man vor der Welle nicht mehr sicher.
+- **Ohne Props ändert sich nichts:** Kein Raum hat heute Podeste oder Gruben, also ist die Standfläche dort immer der Boden. Ausnahme sind die festen Körper in Gorms Halle (Sarg, Fass, Schutt): Auch auf ihnen ist man vor der Welle nicht mehr sicher. Die Bots springen nie auf Props; ihre Ausgaben sind bytegleich mit `main` (`fight` Seeds 1..6, `fight --room all --seeds 1..3 --reaction 0.25`, `hunt` 1..200, `boss` 1..6, `furnished` 1..3000 und mit Dichte 0,25 1..1000).
 - **Niedrige Decke:** Unter 3,5 bis 4 m stößt man beim Sprung von einem hohen Prop an und weicht dem Ghul nicht mehr aus. Betroffen ist nur das Geheimversteck (4 m, Urne und Kerzenständer); die Räume sind 6 m hoch, in den Gängen stehen keine Props.
 
 Stellschraube: `raisedStand.reach` 0 schaltet die Regel ab; 1,1 ließe Kistenstapel und Stuhl wieder sicher sein.
