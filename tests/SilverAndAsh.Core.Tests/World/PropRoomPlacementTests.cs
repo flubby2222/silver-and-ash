@@ -66,6 +66,9 @@ public class PropRoomPlacementTests
 
             // Issue #1531: Props Paket 4 waits for the new rooms.
             ('v', "pew"), ('y', "grave cross"), ('m', "rug"),
+
+            // Issue #1544: so does what came of Props Paket 5 after the jug.
+            ('l', "candle group"), ('q', "rubble heap"),
         ];
         var testRoom = File.ReadAllText(RepositoryFiles.Find("assets/levels/props.txt"));
         Assert.All(waitForTheirOwnRoom, waits => Assert.Contains(waits.Symbol, testRoom));

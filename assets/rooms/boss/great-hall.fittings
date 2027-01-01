@@ -76,7 +76,7 @@ hole 1 6 west 0 1.9375
 model graeber_unten 2 0 13 90
 end
 group
-prop kerzengruppe 2.42 0 12.1 90
+prop prop_kerzengruppe 2.42 0 12.1 90
 flame flammen_gruppe 2.42 0 12.1 90
 light candelabrum 2.6 0.55 12.1
 soot 2 0.45 12.1 west 1.1 0.8

@@ -18,8 +18,8 @@ QUELLEN = [
     ("47275b24", "assets/models/prop_kerzenstaender.glb"),
     ("47275b24", "assets/models/prop_urne.glb"),
 ]
-# Im Spiel anders benannt: Der Tonkrug zerbricht seit #1867 und heisst wie alle Props prop_*.
-UMBENANNT = {"tonkrug.glb": "prop_tonkrug.glb"}
+# Im Spiel anders benannt: Tonkrug (#1867) und Kerzengruppe (#1544) sind Props und heissen wie alle prop_*.
+UMBENANNT = {"kerzengruppe.glb": "prop_kerzengruppe.glb", "tonkrug.glb": "prop_tonkrug.glb"}
 ZIEL = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "tmp", "gorms_halle"))
 
 

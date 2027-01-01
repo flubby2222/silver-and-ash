@@ -186,6 +186,10 @@ public class EnvironmentPaletteTests
         string[] ofPaket4 = ["prop_betbank", "prop_betbank_damaged", "prop_betbank_broken", "prop_grabkreuz", "prop_teppich"];
         palette = ofPaket4.Contains(name) ? "design/proben/grafik/props-paket4-1516/palette.json" : palette;
 
+        // Issue #1544: and for the two pieces of Paket 5 that came after the jug (#1521, "Props nach deiner empfehlung.").
+        string[] ofPaket5 = ["prop_schutthaufen", "prop_kerzengruppe"];
+        palette = ofPaket5.Contains(name) ? "design/proben/grafik/props-paket5-1521/palette.json" : palette;
+
         // The same two groups of rows as the main palette.
         var allowed = MainPaletteColors(RepositoryFiles.Find(palette));
         var foreign = ForeignColors(RepositoryFiles.Find($"assets/models/{name}.png"), allowed);

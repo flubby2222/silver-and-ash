@@ -221,6 +221,7 @@ public class PhotoSceneTests
             "paket4-2m-pew", "paket4-2m-pew-damaged", "paket4-2m-pew-broken", "paket4-2m-grave-cross", "paket4-2m-rug",
             "paket4-5m-pew", "paket4-5m-pew-damaged", "paket4-5m-pew-broken", "paket4-5m-grave-cross", "paket4-5m-rug",
             "paket4-9m-pew", "paket4-9m-pew-damaged", "paket4-9m-pew-broken", "paket4-9m-grave-cross", "paket4-9m-rug", // issue #1531
+            "paket5-2m-candle-group", "paket5-2m-rubble-heap", "paket5-9m-candle-group", "paket5-9m-rubble-heap", // issue #1544
             "height-35", "height-45", "height-60", "height-80", "height-stairs-80", // issue #1405
             "earth-room", "earth-room-around", "earth-room-corner", "earth-room-corner-around", "earth-room-yoke", "earth-room-gap",
             "earth-room-10m", "earth-room-back", "earth-room-wall", "earth-room-breach-a", "earth-room-breach-b", "earth-room-breach-c",

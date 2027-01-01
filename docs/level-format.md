@@ -43,6 +43,8 @@ Großbuchstaben sind Figuren, **Kleinbuchstaben sind Props** (Issue #1007). Die 
 | `y` | Grabkreuz mit Sockel (Trefferkörper ohne den Hügel davor) | 1,18 × 0,38 m, 1,73 m | frei | nein |
 | `m` | Alter Teppich, flach: hält nichts auf | 2,77 × 1,64 m, 0,03 m | frei | nein |
 | `j` | Tonkrug (bisher nur in Gorms Halle, dort als `breakable`) | rund, Ø 0,42 m, 0,49 m | Ecke | ja |
+| `l` | Kerzengruppe, brennt (bisher nur in Gorms Halle, dort als feste Ausstattung ohne Trefferkörper) | rund, Ø 0,64 m, 0,41 m | Ecke | nein |
+| `q` | Schutthaufen (Trefferkörper ohne den Auslauf davor) | 1,69 × 0,96 m, 0,95 m | Ecke | nein |
 
 - **Wand:** Der Prop dreht den Rücken zur ersten Wand neben seiner Zelle (Reihenfolge Norden, Westen, Süden, Osten; Norden ist die Zeile darüber) und steht direkt davor. **Ecke:** Er rückt zusätzlich an die zweite Wand. **Frei:** Er steht in der Mitte. Ohne Wand steht jeder Prop in der Mitte; in einem Gang von einer Zelle Breite rückt auch ein freier an die Wand, damit man vorbeikommt. **Quer im Durchgang:** Er steht in der Mitte und hat die Wände des Durchgangs links und rechts. **Hängend:** Er hängt in der Mitte der Zelle von der Decke und fällt nie.
 - **Trefferkörper:** ein stehender Zylinder oder Quader je Prop, etwas gröber als das Modell. Er hält Körper, Schüsse und Sicht auf; beim Tisch bleibt frei, was auf der Platte liegt. Über niedrige Props schießt man hinweg und springt darauf.

@@ -31,6 +31,8 @@ public static class PropModels
         Of("grabkreuz", "body", "mound") with { Breaks = false },
         Of("teppich", "body") with { Breaks = false },
         Of("tonkrug", "body"),
+        Of("kerzengruppe", "candles", "holder", "wax") with { Breaks = false },
+        Of("schutthaufen", "crumbs", "rubble") with { Breaks = false },
     ];
 
     /// <summary>Every model of a prop, by name.</summary>

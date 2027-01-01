@@ -62,7 +62,7 @@ Beim Bau der Welt wird für jeden zerbrechlichen Prop gewürfelt, ob Silber dari
 | Kürbis | ja | zählt als Behälter, zerbricht (`balance:props.silverChances.pumpkin`) |
 | Tisch, Stuhl, Betbank | ja, seltener | Möbel, zerbrechen (`balance:props.silverChances.table`, `.chair`, `.pew`) |
 | Strohbett | nein | zerbricht noch nicht (Bruchmodell fehlt, #1533) |
-| Kerzenständer, Wand mit Ketten, Kerkerkette mit Kugel, Eisenkäfig, Hängekette, Gittertür | nein | Eisen oder Stein, zerbricht nie |
+| Kerzenständer, Kerzengruppe, Wand mit Ketten, Kerkerkette mit Kugel, Eisenkäfig, Hängekette, Gittertür, Schutthaufen | nein | Eisen oder Stein, zerbricht nie |
 | Fässer, Eimer, Urne und Tonkrug in Gorms Halle | ja | Behälter wie überall (`breakable`-Zeilen in [great-hall.fittings](../../assets/rooms/boss/great-hall.fittings), Issues #1855, #1867) |
 | Särge (Krypta-Schatzraum, Bossraum) | nein | feste Ausstattung des Raums, kein Prop, zerbricht nie |
 | Zerbrochener Stuhl, Kerzen, Gebeine und Kugelkette im Bossraum | nein | feste Ausstattung des Raums, kein Prop: zerbricht nie |

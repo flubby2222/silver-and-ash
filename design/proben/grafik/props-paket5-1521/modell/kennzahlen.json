@@ -1,0 +1,276 @@
+[
+ {
+  "atlas": [
+   256,
+   256
+  ],
+  "ppm": 58.3358,
+  "name": "fassstapel",
+  "masse": [
+   1.42,
+   1.25,
+   1.02
+  ],
+  "unten": 0.0,
+  "dreiecke": 992,
+  "knoten": {
+   "barrel_left": 320,
+   "barrel_right": 320,
+   "barrel_top": 320,
+   "chocks": 32
+  },
+  "farben": 15
+ },
+ {
+  "atlas": [
+   256,
+   256
+  ],
+  "ppm": 64.0,
+  "name": "statue_kopflos",
+  "masse": [
+   1.27,
+   2.0,
+   0.96
+  ],
+  "unten": 0.0,
+  "dreiecke": 536,
+  "knoten": {
+   "plinth": 36,
+   "figure": 366,
+   "head_fallen": 134
+  },
+  "farben": 15
+ },
+ {
+  "atlas": [
+   128,
+   64
+  ],
+  "ppm": 64.0,
+  "name": "kerzengruppe",
+  "masse": [
+   0.62,
+   0.4,
+   0.5
+  ],
+  "unten": -0.001,
+  "dreiecke": 398,
+  "knoten": {
+   "wax": 64,
+   "holder": 68,
+   "candles": 266
+  },
+  "farben": 11,
+  "anker": {
+   "anchor_flame_0": [
+    -0.031,
+    0.405,
+    -0.035
+   ],
+   "anchor_flame_1": [
+    0.078,
+    0.3,
+    -0.058
+   ],
+   "anchor_flame_2": [
+    -0.124,
+    0.22,
+    0.046
+   ],
+   "anchor_flame_3": [
+    0.048,
+    0.15,
+    0.072
+   ],
+   "anchor_flame_4": [
+    0.221,
+    0.237,
+    0.084
+   ],
+   "anchor_flame_5": [
+    -0.259,
+    0.117,
+    -0.069
+   ]
+  }
+ },
+ {
+  "atlas": [
+   128,
+   128
+  ],
+  "ppm": 64.0,
+  "name": "kerzenstaender_gross",
+  "masse": [
+   0.81,
+   1.89,
+   0.81
+  ],
+  "unten": 0.003,
+  "dreiecke": 796,
+  "knoten": {
+   "stand": 568,
+   "candles": 228
+  },
+  "farben": 16,
+  "anker": {
+   "anchor_flame_0": [
+    0.004,
+    1.715,
+    0.36
+   ],
+   "anchor_flame_1": [
+    -0.339,
+    1.655,
+    0.109
+   ],
+   "anchor_flame_2": [
+    -0.211,
+    1.775,
+    -0.295
+   ],
+   "anchor_flame_3": [
+    0.21,
+    1.625,
+    -0.295
+   ],
+   "anchor_flame_4": [
+    0.339,
+    1.735,
+    0.11
+   ],
+   "anchor_flame_5": [
+    -0.004,
+    1.895,
+    0.001
+   ]
+  }
+ },
+ {
+  "atlas": [
+   128,
+   64
+  ],
+  "ppm": 64.0,
+  "name": "tonkrug",
+  "masse": [
+   0.42,
+   0.49,
+   0.36
+  ],
+  "unten": 0.0,
+  "dreiecke": 250,
+  "knoten": {
+   "body": 250
+  },
+  "farben": 14
+ },
+ {
+  "atlas": [
+   256,
+   128
+  ],
+  "ppm": 64.0,
+  "name": "schutthaufen",
+  "masse": [
+   1.67,
+   0.95,
+   1.19
+  ],
+  "unten": -0.0,
+  "dreiecke": 358,
+  "knoten": {
+   "rubble": 358
+  },
+  "farben": 23
+ },
+ {
+  "atlas": [
+   128,
+   128
+  ],
+  "ppm": 64.0,
+  "name": "spinnweben",
+  "masse": [
+   1.15,
+   1.31,
+   1.2
+  ],
+  "unten": -1.304,
+  "dreiecke": 592,
+  "knoten": {
+   "web": 592
+  },
+  "farben": 14
+ },
+ {
+  "atlas": [
+   128,
+   128
+  ],
+  "ppm": 64.0,
+  "name": "laterne",
+  "masse": [
+   0.32,
+   1.32,
+   0.32
+  ],
+  "unten": -1.316,
+  "dreiecke": 590,
+  "knoten": {
+   "chain": 216,
+   "lantern": 312,
+   "candle": 62
+  },
+  "farben": 15,
+  "anker": {
+   "anchor_flame_0": [
+    0.001,
+    -0.988,
+    -0.004
+   ]
+  }
+ },
+ {
+  "atlas": [
+   256,
+   128
+  ],
+  "ppm": 64.0,
+  "name": "fassstapel_zerbrochen",
+  "masse": [
+   1.42,
+   0.58,
+   1.02
+  ],
+  "unten": -0.0,
+  "dreiecke": 1804,
+  "knoten": {
+   "barrel_left": 520,
+   "barrel_right": 708,
+   "barrel_top": 544,
+   "chocks": 32
+  },
+  "farben": 16
+ },
+ {
+  "atlas": [
+   128,
+   64
+  ],
+  "ppm": 64.0,
+  "name": "tonkrug_zerbrochen",
+  "masse": [
+   0.39,
+   0.29,
+   0.36
+  ],
+  "unten": 0.0,
+  "dreiecke": 588,
+  "knoten": {
+   "body": 588
+  },
+  "farben": 14
+ }
+]

@@ -17,12 +17,15 @@ public class PropLibraryTests
         ["ball and chain"] = ["chain"],     // lies on the floor
         ["straw bed"] = ["straw", "blanket"],   // both hang out over the frame
         ["grave cross"] = ["mound"],        // a hand high, in front of the cross (issue #1531)
+        ["rubble heap"] = ["crumbs"],       // rolled out in front of it: a ghoul gets past in a corridor (issue #1544)
     };
 
     // Paket 1 is measured on its accepted models; those of the dungeon cell (issue #1475) and of Paket 4 (issue #1531) were
-    // moved onto the middle of their body for the game, so they are measured there. So is the jug of Paket 5 (issue #1867).
+    // moved onto the middle of their body for the game, so they are measured there. So are the pieces of Paket 5 (issues
+    // #1867 and #1544).
     private static readonly string[] MeasuredInTheGame =
-        ["wand_ketten", "kerkerkette", "strohbett", "eisenkaefig", "haengekette", "gittertuer", "betbank", "grabkreuz", "teppich", "tonkrug"];
+        ["wand_ketten", "kerkerkette", "strohbett", "eisenkaefig", "haengekette", "gittertuer", "betbank", "grabkreuz", "teppich", "tonkrug",
+            "kerzengruppe", "schutthaufen"];
 
     public static TheoryData<string> Names => [.. PropLibrary.Kinds.Select(kind => kind.Name)];
 

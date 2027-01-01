@@ -28,7 +28,8 @@ public sealed record PropSet(char Symbol, PropAlignment Alignment, IReadOnlyList
 /// All props there are (issue #1007): the table <see cref="Kinds"/> and the symbols that place them in a level written by
 /// hand (<see cref="Sets"/>). A new prop is a new line in both; walking, shots, sight and way-finding know it through
 /// <see cref="Prop"/> without a change. The measures are those of the accepted models (issue #1399,
-/// design/proben/grafik/props-paket1-1399/modell; the dungeon cell, issue #1475, and Paket 4, issue #1531: assets/models).
+/// design/proben/grafik/props-paket1-1399/modell; the dungeon cell, issue #1475, Paket 4, issue #1531, and Paket 5, issues
+/// #1867 and #1544: assets/models).
 /// </summary>
 public static class PropLibrary
 {
@@ -137,12 +138,33 @@ public static class PropLibrary
             BlocksWay = false, BlocksShots = false, BlocksSight = false, Breaks = false,
         };
 
+    // Issue #1544: what is left of Props Paket 5 within the guide value; measured in assets/models.
+
+    /// <summary>
+    /// The candles standing together on the floor; they burn, as in Gorm's hall (issue #1855), and their light hangs where
+    /// it does there. As a prop it is in the way like the candle stand, a centimetre above a step: one does not walk up into
+    /// the flames.
+    /// </summary>
+    public static PropKind CandleGroup { get; } =
+        new("candle group", "kerzengruppe", PropBody.Round(0.32f, 0.41f), PropAlignment.Corner, PropMaterial.Iron)
+        {
+            Breaks = false,
+            Light = new PropLight(RoomLightKind.Candelabrum, new Vector3(0f, 0.55f, 0.18f), "flammen_gruppe"),
+        };
+
+    /// <summary>
+    /// The heap of fallen stones, waist high. The stones that have rolled out in front of it are in nobody's way, else a ghoul
+    /// would find no way past it in a corridor, as at the blanket of the straw bed.
+    /// </summary>
+    public static PropKind RubbleHeap { get; } =
+        new("rubble heap", "schutthaufen", PropBody.Box(1.69f, 0.96f, 0.95f), PropAlignment.Corner, PropMaterial.Stone) { Breaks = false };
+
     /// <summary>The table of all kinds of props.</summary>
     public static IReadOnlyList<PropKind> Kinds { get; } =
     [
         Barrel, Pumpkin, LargeCrate, MediumCrate, SmallCrate, Table, Chair, Bucket, Urn, CandleStand,
         ChainedWall, BallAndChain, StrawBed, IronCage, HangingChain, GrilleDoor,
-        Pew, GraveCross, Rug, Jug,
+        Pew, GraveCross, Rug, Jug, CandleGroup, RubbleHeap,
     ];
 
     /// <summary>What the symbols of the level format stand for. The stack's crates stand where they do in its model.</summary>
@@ -169,6 +191,8 @@ public static class PropLibrary
         new('y', GraveCross),
         new('m', Rug),
         new('j', Jug) { ChangesPerRun = true },
+        new('l', CandleGroup),
+        new('q', RubbleHeap),
     ];
 
     /// <summary>What <paramref name="symbol"/> places, or null if it stands for no prop.</summary>

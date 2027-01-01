@@ -11,7 +11,8 @@ namespace SilverAndAsh.Core.Photos;
 /// The props of paket 1 (issue #1443): each whole and in pieces, all side by side from 10 m and in pairs from 2 m, and the
 /// table with the harm of one and two hits. The hits are those of the blade, through the normal rules; the scenes run long
 /// enough for every piece to have come to rest. Then the pieces of the dungeon cell (issue #1475), each from 2 m and from 9 m,
-/// and those of Paket 4 (issue #1531), each from 2 m, from 5 m and from 9 m.
+/// those of Paket 4 (issue #1531), each from 2 m, from 5 m and from 9 m, and those of Paket 5 (issue #1544), from 2 m and
+/// from 9 m.
 /// </summary>
 internal static class PropScenes
 {
@@ -52,6 +53,13 @@ internal static class PropScenes
         ("rug", 'm', 0, 0.1f, "the old rug"),
     ];
 
+    // What came of Paket 5 after the jug (issue #1544), and the height at which one looks at it from 2 m.
+    private static readonly (string Name, char Symbol, float Aim, string What)[] Paket5 =
+    [
+        ("candle-group", 'l', 0.3f, "the candles on the floor"),
+        ("rubble-heap", 'q', 0.5f, "the heap of rubble"),
+    ];
+
     public static PhotoScene[] All() =>
     [
         new("props-10m", "Every prop of paket 1, whole, from 10 m (issue #1443).", studio => Row(studio, All10m, 10, hits: 0)),
@@ -72,6 +80,8 @@ internal static class PropScenes
         .. new[] { 2, 5, 9 }.SelectMany(metres => Paket4.Select(piece => new PhotoScene(
             $"paket4-{metres}m-{piece.Name}", $"From {metres} m: {piece.What} (issue #1531).",
             studio => Piece(studio, piece.Symbol, metres, piece.Aim, piece.Hits)))),
+        .. new[] { 2, 9 }.SelectMany(metres => Paket5.Select(piece => new PhotoScene(
+            $"paket5-{metres}m-{piece.Name}", $"From {metres} m: {piece.What} (issue #1544).", studio => Piece(studio, piece.Symbol, metres, piece.Aim)))),
     ];
 
     public static MotionScene[] Clips() =>
