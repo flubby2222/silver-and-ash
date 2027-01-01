@@ -7,6 +7,8 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- **Betbank, Grabkreuz und Teppich (#1531):** Drei neue Stücke stehen bereit. Die Betbank zerbricht mit dem zweiten Treffer, Kreuz und Teppich bleiben. Noch stehen sie nur im Testraum, in keinem Lauf.
+- **Behälter in Gorms Halle zerbrechen (#1855):** Die zwei Fässer, die zwei Eimer und die Urne in Gorms Halle zerbrechen wie überall und geben manchmal Silber.
 - **Silber in den Brunnen (#438):** „Sirius' Relief“ nimmt je Wurf 25 Silber und gibt mit 35 % ein Ausrüstungsstück, höchstens drei Würfe je Brunnen. Man sieht den Wurf: Münzen, Ringe, bei einem Treffer reißen die Wasserspeier ab, ein Licht klettert bis zur Stufe des Stücks, dann steigt es aus dem Wasser an den Rand, wo man es mit F nimmt. Ist er verbraucht, läuft das Becken leer. Ohne Silber steht dort „Not enough silver“.
 - **Der Schwachpunkt des Gruftwächters ist zu sehen (#1802, vorläufig):** Am Rücken trägt er eine offene, violett glühende Wunde, in der ein abgebrochener Pfahl steckt. Treffer hinein sind kritisch wie Kopftreffer. Trifft man ihn von vorn, sprühen Funken von der Rüstung.
 - **Vierter Teleporter (#1825):** Liegt eine große Gruppe von Kampfräumen weit von allen Teleportern, bekommt die Ebene dort einen vierten, auf der Karte „Far Hall“.
@@ -25,6 +27,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Combo früher belohnt, zwei Fassungen zum Testen (#1797, vorläufig):** Die Stufen greifen ab 3, 6 und 10 Treffern statt ab 5, 10 und 15. In `assets/balance.json` (`combo.bonusIsDamage`) lässt sich statt der Erfahrung mehr Schaden wählen: 10, 20 und 30 %, auch mit kritischen Treffern.
 - **Die Peitsche ist Legendary (#1799):** Sie leuchtet orange statt lila und ist seltener: Sie ist in etwa jedem fünften bis siebten Lauf zu haben. Schaden, Reichweite und Tempo bleiben.
 - **Auf Props ist man nicht mehr sicher (#1780, vorläufig):** Wer auf einer Kiste, einem Stuhl oder einem Fass steht, wird von Ghulen, von Gorms Schockwelle und vom Lichtring des Gruftwächters getroffen. Wer rechtzeitig springt, weicht aus.
+- **Knappe Schüsse zählen (#1028):** Pistole, Gewehr, Armbrust und Wurfmesser treffen einen Gegner auch dann, wenn sie ihn ganz knapp verfehlen. Solche Streifschüsse sind immer Körpertreffer, und hinter Wand oder Säule trifft weiterhin nichts. Umgekehrt treffen Blutgeschosse und die Bolzen der Skelette einen Spieler nicht mehr um eine Ecke herum.
 - **Höchstens zwei Elite-Gegner je Raum (#1812, vorläufig):** Starke Ghule, Armbrust-Skelette und Gruftwächter zählen zusammen; was darüber liegt, ist ein gewöhnlicher Ghul.
 - **Mehr Silber aus Behältern (#1814, vorläufig):** Fässer, Kisten, Eimer, Urnen und Kürbisse haben jetzt in jedem vierten Fall Silber in sich (vorher in jedem zehnten), Tische und Stühle wie bisher in jedem zehnten. Truhen geben weiter keins.
 - **Die Truhe holt Atem (#1801):** Vor jedem Schlag der Enthüllung zieht die Truhe das Licht in sich hinein, mit einem Kegel aus Pixelstrahlen und zwei kreisenden Spuren. Der Klang der Enthüllung ist neu gemischt: Vor jedem Schlag schwillt ein Balgzug an.
@@ -45,6 +48,8 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 - **Armbrust-Skelett: jeder Knochen beweglich (#1537):** Das Modell hat statt fünf starrer Teile 27 Knoten mit Drehpunkt (Schädel, Kiefer, Arme, Beine, Armbrust, Sehne und mehr), damit es laufen, spannen und zerfallen kann. Ruhe und Ankündigung sind jetzt zwei Haltungen desselben Modells; `crossbow_skeleton_announce.glb` entfällt. Im Musterraum sieht es aus wie vorher.
 
 ### Behoben
+- **Pause hält alles an (#1851):** Im Pausenmenü stehen Bild und Klang der Welt still, auch eine Truhe mitten in der Enthüllung, und gehen nach „Resume“ genau dort weiter.
+- **Beute unter einer herabgefallenen Kiste (#1856):** Kommt eine Kiste dort herunter, wo Silber, Blutfläschchen, Munition oder eine Waffe liegt, liegt die Beute jetzt oben auf ihr statt unerreichbar darunter.
 - **Jägerstiefel und Holster als Beute (#1792):** Die Zehenkappe flimmert beim Drehen nicht mehr, der Absatz sitzt an der Sohle, und am Holster klafft kein Spalt mehr.
 - **Der Unterkiefer der Ghule hängt nicht mehr in der Luft (#1826):** Reißt ein Ghul das Maul auf, verbinden Wangen und Rachen den Kiefer mit dem Schädel. Das gilt auch für den großen Ghul.
 - **Der mittlere Teleporter steht auf halbem Weg (#1809, vorläufig):** „Midway Hall“ liegt jetzt in einem Kampfraum auf dem kürzesten Weg vom Start zum Bosstor statt meist am Ende eines toten Arms. Derselbe Seed bringt sonst dieselben Räume, Gegner, Truhen und Brunnen; nur vereinzelt sehen die Wände in den zwei betroffenen Räumen anders aus.

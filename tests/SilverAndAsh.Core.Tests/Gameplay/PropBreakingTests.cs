@@ -51,7 +51,8 @@ public class PropBreakingTests
         foreach (var kind in PropLibrary.Kinds.Where(kind => kind.Breaks))
         {
             Assert.True(hits.Has(kind), $"No hits to break for the {kind.Name}.");
-            Assert.Equal(kind == PropLibrary.Table ? 3 : 1, hits.Of(kind));
+            // Issue #1531: the pew shows its damaged model after the first hit and breaks with the second.
+            Assert.Equal(kind == PropLibrary.Table ? 3 : kind == PropLibrary.Pew ? 2 : 1, hits.Of(kind));
         }
     }
 

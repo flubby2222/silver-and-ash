@@ -189,4 +189,13 @@ internal sealed partial class PropBreak
         Away(direction, melee, new Vector3(0f, 0.55f, 0f), first: 470);
     }
 
+    // The pew (issue #1531): its broken model at once, as accepted, with splinters and dust along its length.
+    private void BuildPew(Vector3 direction)
+    {
+        _still.AddRange(_broken.Values.Select(shape => new Still(shape)));
+        for (var i = -1; i <= 1; i++)
+        {
+            _bits.AddRange(BlowBits(direction, new Vector3(0.6f * i, 0.6f, 0f), 900 + (40 * i)));
+        }
+    }
 }

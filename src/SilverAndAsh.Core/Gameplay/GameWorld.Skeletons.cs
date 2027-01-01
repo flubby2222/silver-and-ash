@@ -28,7 +28,7 @@ public sealed partial class GameWorld
         var bolt = Balance.CrossbowSkeleton;
         foreach (var shot in _events.Skip(from).OfType<CrossbowSkeletonShot>().ToList())
         {
-            Fire(shot.Origin, shot.Direction, bolt.BoltSpeed, bolt.BoltDamage, bolt.BoltRadius, bolt.BoltLifeTime).Kind = ProjectileKind.CrossbowBolt;
+            Fire(shot.Origin, shot.Direction, bolt.BoltSpeed, bolt.BoltDamage, bolt.BoltRadius, bolt.BoltLifeTime, bolt.BoltWorldRadius).Kind = ProjectileKind.CrossbowBolt;
         }
     }
 

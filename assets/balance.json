@@ -170,6 +170,14 @@
     "ricochets": 2                      // times a knife glances off stone before the next stone keeps it (0 = never); a target always stops it
   },
 
+  "shotWidths": {                       // m: how wide a shot is - "enemies": it hits one its line passes this close; "world": it ends in stone that close (0 = a line; never above "enemies") (#1028, provisional)
+    "pistol": { "enemies": 0.02, "world": 0 },           // what an exact line hits stays as it is; a shot that only passes that close is never a head or weak spot hit
+    "rifle": { "enemies": 0.02, "world": 0 },
+    "blunderbuss": { "enemies": 0, "world": 0 },         // none: its cone is wide enough, more would be more damage
+    "stakeCrossbow": { "enemies": 0.05, "world": 0 },
+    "throwingKnives": { "enemies": 0.05, "world": 0 }
+  },
+
   "combo": {                            // hits with both hands in turn: a bonus from three tiers on (issue #1593, provisional; #1797)
     "extraTime": 1,                     // s for the next hit on top of the cooldowns of both weapons in the hands (and of a reload)
     "bonusIsDamage": true,              // the tiers give more damage (#1797); false gives more experience per kill instead
@@ -266,7 +274,8 @@
     "pauseTime": 1.15,                  // s of waiting before it spans again: one shot about every 3 s
     "boltSpeed": 12,                    // m/s
     "boltDamage": 20,
-    "boltRadius": 0.1,                  // m
+    "boltRadius": 0.1,                  // m, for players ...
+    "boltWorldRadius": 0,               // ... and for the stone: 0 = only its middle, it does not catch on corners (#1028)
     "boltLifeTime": 4,                  // s until a bolt that hit nothing disappears
     "repathTime": 0.5,                  // s between path searches
     "knockbackFactor": 1                // heavy: weight.heavyKnockbackMax cuts its push; only a counter pushes it, the whip always pulls it in (#334, #1087)
@@ -524,7 +533,8 @@
       "table": 3,                       // shows its damage after the first and second hit
       "chair": 1,
       "bucket": 1,
-      "urn": 1
+      "urn": 1,
+      "pew": 2                          // shows its damaged model after the first hit (#1531)
     },
     "dashDamage": 1,                    // hits a player's dash into a prop counts as, once per dash (0 = off; #1737)
     // How often a broken prop had silver inside, kind by kind (0 = never, 1 = always; #1814): containers more often than
@@ -538,7 +548,8 @@
       "table": 0.1,                     // furniture, not a container
       "chair": 0.1,
       "bucket": 0.25,
-      "urn": 0.25
+      "urn": 0.25,
+      "pew": 0.1                        // furniture
     },
     "silverMin": 1,                     // a prop with silver holds 1 to 3 (provisional)
     "silverMax": 3,
@@ -631,7 +642,8 @@
   "bloodBolt": {
     "speed": 12,                        // m/s
     "damage": 20,
-    "radius": 0.15,                     // m
+    "radius": 0.15,                     // m, for players ...
+    "worldRadius": 0,                   // ... and for the stone: 0 = only its middle, it does not catch on corners (#1028)
     "lifeTime": 5                       // s until it disappears
   },
   "statusEffects": {                    // effects that enemies carry for a while (issue #504)

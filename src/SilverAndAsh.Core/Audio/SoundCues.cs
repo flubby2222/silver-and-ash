@@ -588,6 +588,15 @@ public static class SoundBoard
     /// </summary>
     public static ImmutableArray<string> GameFiles => SoundPack.Default.Files;
 
+    /// <summary>The short sounds of the menus: heard while the world is paused.</summary>
+    public static ImmutableArray<string> MenuFiles { get; } = [.. SoundPack.Default.Variants(SoundKind.MenuClick)];
+
+    /// <summary>
+    /// Every other short sound the game loads - the sounds of the world, all held where they are while the pause menu is open
+    /// (issue #1851) and going on from there afterwards. A new sound of the world is held without a line here.
+    /// </summary>
+    public static ImmutableArray<string> WorldFiles { get; } = [.. GameFiles.Except(MenuFiles, StringComparer.Ordinal)];
+
     /// <summary>The file of <paramref name="track"/>, or null for no music.</summary>
     public static string? MusicFile(MusicTrack track) => track switch
     {
@@ -805,6 +814,7 @@ public static class SoundBoard
             [PropLibrary.Bucket] = SoundKind.PropBreakSmallWood,
             [PropLibrary.Urn] = SoundKind.PropBreakClay,
             [PropLibrary.Pumpkin] = SoundKind.PropBreakSoft,
+            [PropLibrary.Pew] = SoundKind.PropBreakLargeWood,   // as the table, the nearest piece (issue #1531)
         }.ToImmutableDictionary();
 
     /// <summary>The sound of a break by material (issue #1535), for the pieces without an entry in <see cref="PropBreakKinds"/>.</summary>
@@ -826,6 +836,7 @@ public static class SoundBoard
             [PropMaterial.Chain] = SoundKind.PropHitStone,
             [PropMaterial.Iron] = SoundKind.PropHitIron,
             [PropMaterial.Straw] = SoundKind.PropBreakStraw,   // provisional (issue #1475): the straw bed does not break yet
+            [PropMaterial.Cloth] = SoundKind.PropBreakStraw,   // the nearest (issue #1531); nothing strikes the flat rug
         }.ToImmutableDictionary();
 
     // A piece's own entry first (wood has a large and a small sound), else what it is made of.

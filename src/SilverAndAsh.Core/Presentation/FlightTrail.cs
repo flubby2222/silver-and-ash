@@ -309,7 +309,7 @@ public sealed class FlightTrails(TrailLook look, Func<GameEvent, TrailTurn?> tur
         var now = targets.ToList();
         Step(
             knives.Select(knife => (knife.Id, knife.PreviousPosition, knife.Position)),
-            (from, direction, perTick) => ThrownKnives.FreeAhead(level, now, from, direction, Look.Converge, perTick, MovedInThisTick));
+            (from, direction, perTick) => ThrownKnives.FreeAhead(level, now, from, direction, Look.Converge, perTick, MovedInThisTick, knives.FirstOrDefault(knife => knife.Position == from)));
         _stood.Clear();
         foreach (var target in now)
         {

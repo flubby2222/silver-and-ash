@@ -6,7 +6,10 @@ namespace SilverAndAsh.Core.Presentation;
 /// </summary>
 public static class PropModels
 {
-    private sealed record Entry(string Model, bool Breaks, IReadOnlyList<RigPart> Parts);
+    private sealed record Entry(string Model, bool Breaks, IReadOnlyList<RigPart> Parts)
+    {
+        public bool Damaged { get; init; }
+    }
 
     private static readonly IReadOnlyList<Entry> Entries =
     [
@@ -24,6 +27,9 @@ public static class PropModels
         Of("eisenkaefig", "body") with { Breaks = false },
         Of("haengekette", "body", "mount") with { Breaks = false },
         Of("gittertuer", "body") with { Breaks = false },
+        Of("betbank", "body") with { Damaged = true },
+        Of("grabkreuz", "body", "mound") with { Breaks = false },
+        Of("teppich", "body") with { Breaks = false },
     ];
 
     /// <summary>Every model of a prop, by name.</summary>
@@ -32,11 +38,17 @@ public static class PropModels
     /// <summary>True if <paramref name="model"/> has a broken file beside the whole one.</summary>
     public static bool HasBroken(string model) => Find(model).Breaks;
 
-    /// <summary>The parts of <paramref name="model"/>, the same in the whole and in the broken file.</summary>
+    /// <summary>True if <paramref name="model"/> has a damaged file too: what stands after a hit it survived (issue #1531).</summary>
+    public static bool HasDamaged(string model) => Find(model).Damaged;
+
+    /// <summary>The parts of <paramref name="model"/>, the same in the whole, the damaged and the broken file.</summary>
     public static IReadOnlyList<RigPart> Parts(string model) => Find(model).Parts;
 
     /// <summary>The file of <paramref name="model"/> in assets/models, whole or broken.</summary>
     public static string FileName(string model, bool broken) => $"prop_{model}{(broken ? "_broken" : string.Empty)}.glb";
+
+    /// <summary>The damaged file of <paramref name="model"/> in assets/models (<see cref="HasDamaged"/>).</summary>
+    public static string DamagedFileName(string model) => $"prop_{model}_damaged.glb";
 
     private static Entry Find(string model) => Entries.FirstOrDefault(entry => entry.Model == model)
         ?? throw new ArgumentException($"There is no prop model '{model}'.", nameof(model));

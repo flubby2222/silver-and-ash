@@ -46,6 +46,28 @@ public sealed class PhotoStudio
     public GameWorld Preview(string template) =>
         new RoomPreview(_templates.Single(room => room.Name == template), withEnemies: false).NewWorld(Seed, Balance);
 
+    /// <summary>
+    /// The preview of <paramref name="template"/> as <see cref="Preview"/>, from the first seed in which the prop nearest to
+    /// each of <paramref name="places"/> holds silver (issue #1855). It knows no rooms: silver lies where it falls until a
+    /// player walks over it, as during a fight.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">If none of the first <paramref name="seeds"/> seeds gives that.</exception>
+    public GameWorld PreviewWithSilver(string template, int seeds, params Vector3[] places)
+    {
+        var preview = new RoomPreview(_templates.Single(room => room.Name == template), withEnemies: false);
+        for (var seed = Seed; seed < Seed + seeds; seed++)
+        {
+            var world = preview.NewWorld(seed, Balance, withRooms: false);
+            if (places.All(place => world.Props.Count > 0
+                && world.Props.MinBy(piece => Vector2.DistanceSquared(piece.Prop.Centre, new Vector2(place.X, place.Z)))!.Silver > 0))
+            {
+                return world;
+            }
+        }
+
+        throw new InvalidOperationException($"No silver at {string.Join(" and ", places)} of {template} within {seeds} seeds.");
+    }
+
     /// <summary>A run of level 0 as it begins: start room, level name, standard weapons.</summary>
     public GameWorld StartRun() => _levelZero.NewRun(Seed, Balance);
 

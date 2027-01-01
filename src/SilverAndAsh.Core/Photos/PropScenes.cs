@@ -10,7 +10,8 @@ namespace SilverAndAsh.Core.Photos;
 /// <summary>
 /// The props of paket 1 (issue #1443): each whole and in pieces, all side by side from 10 m and in pairs from 2 m, and the
 /// table with the harm of one and two hits. The hits are those of the blade, through the normal rules; the scenes run long
-/// enough for every piece to have come to rest. Then the pieces of the dungeon cell (issue #1475), each from 2 m and from 9 m.
+/// enough for every piece to have come to rest. Then the pieces of the dungeon cell (issue #1475), each from 2 m and from 9 m,
+/// and those of Paket 4 (issue #1531), each from 2 m, from 5 m and from 9 m.
 /// </summary>
 internal static class PropScenes
 {
@@ -41,6 +42,16 @@ internal static class PropScenes
         ("grille-door", 'g', 1.6f, "the grille door in its passage"),
     ];
 
+    // The pieces of Paket 4 (issue #1531): how often the blade has hit them, and the height at which one looks from 2 m.
+    private static readonly (string Name, char Symbol, int Hits, float Aim, string What)[] Paket4 =
+    [
+        ("pew", 'v', 0, 0.6f, "the pew"),
+        ("pew-damaged", 'v', 1, 0.6f, "the pew after one blow"),
+        ("pew-broken", 'v', 2, 0.4f, "the pew in pieces"),
+        ("grave-cross", 'y', 0, 0.8f, "the cross on its grave"),
+        ("rug", 'm', 0, 0.1f, "the old rug"),
+    ];
+
     public static PhotoScene[] All() =>
     [
         new("props-10m", "Every prop of paket 1, whole, from 10 m (issue #1443).", studio => Row(studio, All10m, 10, hits: 0)),
@@ -58,6 +69,9 @@ internal static class PropScenes
             studio => Row(studio, "t", 2, hits: 2)),
         .. new[] { 2, 9 }.SelectMany(metres => Dungeon.Select(piece => new PhotoScene(
             $"dungeon-{metres}m-{piece.Name}", $"From {metres} m: {piece.What} (issue #1475).", studio => Piece(studio, piece.Symbol, metres, piece.Aim)))),
+        .. new[] { 2, 5, 9 }.SelectMany(metres => Paket4.Select(piece => new PhotoScene(
+            $"paket4-{metres}m-{piece.Name}", $"From {metres} m: {piece.What} (issue #1531).",
+            studio => Piece(studio, piece.Symbol, metres, piece.Aim, piece.Hits)))),
     ];
 
     public static MotionScene[] Clips() =>
@@ -166,7 +180,7 @@ internal static class PropScenes
 
     // A bare hall with one piece at its north end - at the wall, before it or in a passage through it -, facing the player
     // `metres` before its front.
-    private static PhotoSetup Piece(PhotoStudio studio, char symbol, int metres, float aim)
+    private static PhotoSetup Piece(PhotoStudio studio, char symbol, int metres, float aim, int hits = 0)
     {
         const int Depth = 9;
         const int Middle = 3;
@@ -189,7 +203,14 @@ internal static class PropScenes
         var middle = world.Level.CellCenter(Middle, row);
         world.Player.TeleportTo(new Vector3(middle.X, 0f, world.Level.Props.Max(prop => prop.Ground.Max.Y) + metres));
         PhotoStudio.Face(world.Player, new Vector3(middle.X, metres > 4 ? 1f : aim, middle.Z));
-        return new PhotoSetup(world) { Ticks = 1, ShowsOnlyTheWorld = true };
+
+        // The blows of the blade from where the player stands, through the normal rules.
+        foreach (var piece in world.Props.ToList())
+        {
+            world.HitAtOnce(piece, hits, -Vector3.UnitZ);
+        }
+
+        return new PhotoSetup(world) { Ticks = hits > 0 ? SettleTicks : 1, ShowsOnlyTheWorld = true };
     }
 
     // A bare hall with the props side by side `metres` in front of the player, each of them hit `hits` times.
