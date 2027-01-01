@@ -137,7 +137,7 @@ try {
     $rep | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $fake -Encoding UTF8
     $lines = @(Format-StrykerBericht $fake)
     Check 'report: header plus one row (file with only compile errors is left out)' ($lines.Count -eq 2)
-    Check 'report: counts and score of the row' ($lines[1] -match '^Gameplay/Player\.cs \| 2 \| 1 \| 1 \| 1 \| 1 \| 60[,.]0 %$')
+    Check 'report: counts of the row; the score does not count the time limit as killed (issue #1836)' ($lines[1] -match '^Gameplay/Player\.cs \| 2 \| 1 \| 1 \| 1 \| 1 \| 40[,.]0 %$')
 }
 finally { Remove-Item -LiteralPath $fake -Force }
 
@@ -211,6 +211,148 @@ try {
 }
 finally { Remove-Item -LiteralPath $trx -Force -ErrorAction SilentlyContinue }
 
+# --- The small test project (issue #1836): which test files go in.
+$baum = Join-Path ([IO.Path]::GetTempPath()) ('stryker-klein-' + [guid]::NewGuid().ToString('N'))
+foreach ($d in 'Gameplay', 'Other', 'obj') { New-Item -ItemType Directory -Path (Join-Path $baum $d) -Force | Out-Null }
+function Write-Testdatei([string]$rel, [string]$inhalt) { [IO.File]::WriteAllText((Join-Path $baum $rel), $inhalt) }
+Write-Testdatei 'Gameplay/DoorTests.cs' @'
+namespace N.Gameplay;
+
+public sealed partial class DoorTests
+{
+    // UnusedKit is only named in a comment.
+    private sealed record Nested(int X);
+
+    [Fact]
+    public void Door_opens() => Kit.Open(new Door(), "http://x");
+
+    [Theory]
+    [InlineData(1)]
+    public async Task Door_closes(int n) => await Task.Yield();
+}
+'@
+Write-Testdatei 'Gameplay/DoorTests.More.cs' @'
+namespace N.Gameplay;
+
+public sealed partial class DoorTests
+{
+    [Fact]
+    public void Door_stays() { }
+}
+'@
+Write-Testdatei 'Kit.cs' 'namespace N; internal static class Kit { public static void Open(object a, string b) => Deep.Go(); }'
+Write-Testdatei 'Deep.cs' 'namespace N; internal static class Deep { public static void Go() { } }'
+Write-Testdatei 'UnusedKit.cs' 'namespace N; internal static class UnusedKit { }'
+Write-Testdatei 'Global.cs' 'global using System.Numerics;'
+Write-Testdatei 'Other/NestedNameTests.cs' @'
+namespace N.Other;
+
+public sealed class NestedNameTests
+{
+    [Fact]
+    public void Wheel_turns() { var x = new Nested(1); var w = new Wheel(); }
+}
+'@
+Write-Testdatei 'Other/LampTests.cs' "namespace N.Other;`n`npublic sealed class LampTests`n{`n    [Fact]`n    public void Lamp_burns() => new Lamp().Burn($`"{UnusedKit.ToString()}`");`n}`n"
+Write-Testdatei 'obj/Gen.cs' 'namespace N; class Gen { [Fact] public void Door() { } }'
+try {
+    $alle = @(Get-StrykerTestDateien $baum)
+    Check 'klein: obj is left out' (@($alle | Where-Object { $_.Relativ -like 'obj/*' }).Count -eq 0 -and $alle.Count -eq 8)
+    $tuer = $alle | Where-Object { $_.Relativ -eq 'Gameplay/DoorTests.cs' }
+    Check 'klein: test names with namespace and class, theories and async too' (($tuer.Tests -join '|') -ceq 'N.Gameplay.DoorTests.Door_opens|N.Gameplay.DoorTests.Door_closes')
+    Check 'klein: a nested type is not a type of its own' (($tuer.Typen -join '|') -ceq 'DoorTests')
+    Check 'klein: comments are removed, strings stay' ((Remove-StrykerKommentare "a(`"//x`"); // y`n/* z */b($`"{K.V}`");") -ceq "a(`"//x`"); `nb($`"{K.V}`");")
+
+    $rein = @(Add-StrykerHilfsklassen $alle @($tuer)) | ForEach-Object { $_.Relativ }
+    Check 'klein: helpers of helpers, all parts of a partial class and files that act unnamed come along' (($rein -join '|') -ceq 'Deep.cs|Gameplay/DoorTests.cs|Gameplay/DoorTests.More.cs|Global.cs|Kit.cs')
+    $lampe = $alle | Where-Object { $_.Relativ -eq 'Other/LampTests.cs' }
+    Check 'klein: a type named inside an interpolated string counts' (@(Add-StrykerHilfsklassen $alle @($lampe) | Where-Object { $_.Relativ -eq 'UnusedKit.cs' }).Count -eq 1)
+
+    $nennt = @(Find-StrykerErwaehnungen $alle @('Door', 'Wheel') | ForEach-Object { $_.Relativ })
+    Check 'klein: mentions are whole words, in test files only' (($nennt -join '|') -ceq 'Gameplay/DoorTests.cs|Other/NestedNameTests.cs')
+    $nachFilter = Find-StrykerFilterDateien $alle 'FullyQualifiedName~.DoorTests.|FullyQualifiedName=N.Other.LampTests.Lamp_burns'
+    Check 'klein: the filter chooses files by its names' ((@($nachFilter | ForEach-Object { $_.Relativ }) -join '|') -ceq 'Gameplay/DoorTests.cs|Gameplay/DoorTests.More.cs|Other/LampTests.cs')
+    $wort = Find-StrykerFilterDateien $alle 'wheel'
+    Check 'klein: a bare word in the filter is a name' ($wort.Count -eq 1 -and $wort[0].Relativ -eq 'Other/NestedNameTests.cs')
+    Check 'klein: a filter that only excludes chooses nothing itself' ($null -eq (Find-StrykerFilterDateien $alle 'FullyQualifiedName!~Lamp'))
+    $nichts = Find-StrykerFilterDateien $alle 'FullyQualifiedName~Nothing'
+    Check 'klein: a filter without a hit chooses no file' ($null -ne $nichts -and $nichts.Count -eq 0)
+
+    $csproj = Join-Path $baum 'Big.Tests.csproj'
+    [IO.File]::WriteAllText($csproj, @'
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="xunit" Version="2.9.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\src\Mixer\*.cs" Link="Mixer\%(Filename)%(Extension)" />
+    <ProjectReference Include="..\src\Core.csproj" />
+  </ItemGroup>
+</Project>
+'@)
+    $klein = [xml](New-StrykerKleinesProjekt $csproj @($tuer))
+    $eltern = Split-Path -Parent ((Resolve-Path -LiteralPath $baum).Path)
+    $compile = @($klein.SelectNodes('//Compile') | ForEach-Object { $_.Include })
+    Check 'klein: same packages, references and linked sources, with absolute paths' ($klein.SelectSingleNode('//PackageReference').Version -eq '2.9.3' -and
+        $klein.SelectSingleNode('//ProjectReference').Include -eq (Join-Path $eltern 'src\Core.csproj') -and $compile[0] -eq (Join-Path $eltern 'src\Mixer\*.cs'))
+    Check 'klein: only the chosen test files, linked under their place' ($compile.Count -eq 2 -and $compile[1] -eq $tuer.Pfad -and $klein.SelectNodes('//Compile')[1].Link -eq 'Gameplay/DoorTests.cs')
+    Check 'klein: nothing compiled by default, the name of the big project' ($klein.SelectSingleNode('//EnableDefaultCompileItems').InnerText -eq 'false' -and $klein.SelectSingleNode('//AssemblyName').InnerText -eq 'Big.Tests')
+
+    Check 'follow-up filter: the classes that name the type' ((Get-StrykerNachfahrFilter @(Find-StrykerErwaehnungen $alle @('Door', 'Wheel'))) -ceq 'FullyQualifiedName~N.Gameplay.DoorTests.|FullyQualifiedName~N.Other.NestedNameTests.')
+    Check 'follow-up filter: none gives all tests' ((Get-StrykerNachfahrFilter @()) -ceq 'FullyQualifiedName~SilverAndAsh.Core.Tests.')
+    $viele = @([pscustomobject]@{ Tests = @(1..300 | ForEach-Object { "N.SomewhatLongClassNameNumber$_.Test" }) })
+    Check 'follow-up filter: too long gives all tests' ((Get-StrykerNachfahrFilter $viele) -ceq 'FullyQualifiedName~SilverAndAsh.Core.Tests.')
+
+    $aus = @(Format-StrykerAusgelassen @(Find-StrykerErwaehnungen $alle @('Door', 'Wheel')) @($tuer))
+    Check 'klein: names the test files left out' ($aus.Count -eq 2 -and $aus[0] -match ': 1 Testdatei' -and $aus[1] -eq '  Other/NestedNameTests.cs')
+    Check 'klein: says so when none is left out' (@(Format-StrykerAusgelassen @($tuer) @($tuer))[0] -match 'keine Testdatei')
+}
+finally { Remove-Item -LiteralPath $baum -Recurse -Force }
+
+# --- Test counts and the list to run again, from a fake report.
+$fake = Join-Path ([IO.Path]::GetTempPath()) ('stryker-report-' + [guid]::NewGuid().ToString('N') + '.json')
+$quelle = "class P`r`n{`r`n    Strike(a, b);`r`n    return x != y;`r`n    Go(`t1);`r`n}`r`n"
+$mk = { param($st, $neu, $z, $s1, $s2, $tests)
+    [pscustomobject]@{ status = $st; mutatorName = 'Statement mutation'; replacement = $neu; coveredBy = @($tests)
+        location = [pscustomobject]@{ start = [pscustomobject]@{ line = $z; column = $s1 }; end = [pscustomobject]@{ line = $z; column = $s2 } } } }
+$rep = [pscustomobject]@{
+    testFiles = [pscustomobject]@{ 'T.cs' = [pscustomobject]@{ tests = @(
+        [pscustomobject]@{ id = 'a'; name = 'N.A.One' }, [pscustomobject]@{ id = 'b'; name = 'N.A.Two(x: 1.5)' },
+        [pscustomobject]@{ id = 'c'; name = 'N.B.Three' }, [pscustomobject]@{ id = 'd'; name = 'N.C.Four' }) } }
+    files = [pscustomobject]@{
+        'D:\x\src\SilverAndAsh.Core\Gameplay\P.cs' = [pscustomobject]@{ source = $quelle; mutants = @(
+            (& $mk 'Survived' ';' 3 5 18 @('a', 'b')), (& $mk 'Timeout' 'x == y' 4 12 18 @('b', 'c')), (& $mk 'Killed' 'gone' 3 5 18 @('a')),
+            (& $mk 'NoCoverage' '' 3 12 18 @()), (& $mk 'Survived' '2' 5 9 10 @()), (& $mk 'CompileError' 'x' 3 5 18 @())) }
+        'D:\x\src\SilverAndAsh.Core\Q.cs' = [pscustomobject]@{ source = 'x'; mutants = @((& $mk 'NoCoverage' ';' 1 1 2 @())) }
+    } }
+try {
+    $rep | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $fake -Encoding UTF8
+    $lines = @(Format-StrykerTestzahlen $fake)
+    Check 'counts: all tests of the run' ($lines[0] -match '^Tests im Lauf: 4 ')
+    Check 'counts: tests and classes that went over each mutated file' ($lines -contains '  Gameplay/P.cs: 3 Tests aus 2 Klassen')
+    Check 'counts: a file without a test is a warning' ($lines -contains '  Q.cs: 0 Tests aus 0 Klassen' -and @($lines | Where-Object { $_ -match 'WARNUNG' }).Count -eq 1)
+
+    $l = New-StrykerNachfahrListe $fake 'FullyQualifiedName~N.A.|FullyQualifiedName~N.B.'
+    $proben = @($l.Zeilen | Where-Object { $_ -notlike '#*' })
+    Check 'follow-up: survivors, time limits and uncovered, not killed or compile errors' ($l.Proben -eq 4 -and $proben.Count -eq 4 -and -not ($l.Zeilen -match 'gone'))
+    $felder = $proben[0] -split "`t"
+    Check 'follow-up: the fields gegenprobe.sh reads from a list' ($felder.Count -eq 5 -and $felder[0] -ceq 'src/SilverAndAsh.Core/Gameplay/P.cs' -and $felder[1] -ceq 'Strike(a, b);' -and
+        $felder[2] -ceq ';' -and $felder[3] -ceq 'FullyQualifiedName~N.A.|FullyQualifiedName~N.B.' -and $felder[4] -ceq '--name Survived:P.cs:3:5')
+    Check 'follow-up: a mutant that cannot go into a list is named' ($l.VonHand.Count -eq 1 -and $l.VonHand[0] -ceq 'Gameplay/P.cs:5 Survived Statement mutation')
+}
+finally { Remove-Item -LiteralPath $fake -Force }
+
+# --- Progress from the output of the "dots" reporter.
+$stand = New-StrykerFortschritt
+Add-StrykerAusgabe $stand "[10:00:00 INF] Stryker. Starting T.S`n"
+Check 'progress: nothing before the number of mutants is known' ((Format-StrykerFortschritt $stand ([TimeSpan]::Zero)) -eq '')
+Add-StrykerAusgabe $stand "[10:01:00 INF] 12 total mutants will be tested`r`n..S"
+Check 'progress: counts the unfinished line of dots' ((Format-StrykerFortschritt $stand ([TimeSpan]::FromSeconds(90))) -match '^Fortschritt: 3/12 Mutanten \(getoetet 2, ueberlebt 1, Zeitgrenze 0\) nach 1[,.]5 Minuten$')
+Add-StrykerAusgabe $stand "T.[10:02:00 WRN] Something`r`nSurvived: 3`r`n"
+Check 'progress: a log line behind the dots keeps them; words are not counted' ((Format-StrykerFortschritt $stand ([TimeSpan]::Zero)) -match '5/12 .*getoetet 3, ueberlebt 1, Zeitgrenze 1')
+Add-StrykerAusgabe $stand "$([char]27)[31mS$([char]27)[0m"
+Check 'progress: colour codes do not hide a mutant' ((Format-StrykerFortschritt $stand ([TimeSpan]::Zero)) -match '6/12 .*ueberlebt 2')
+
 # --- The script against a throwaway repository: -Geaendert with uncommitted changes, and the
 # --- table after a failed run. A fake "dotnet" stands in for Stryker.
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('stryker-repo-' + [guid]::NewGuid().ToString('N'))
@@ -258,7 +400,7 @@ try {
 
     # Fake dotnet: "tool restore" works; the Stryker call behaves as FAKE_MODE says.
     $fake = Join-Path $tmp 'fake'
-    [IO.File]::WriteAllText((Join-Path $fake 'dotnet.cmd'), "@echo off`r`nif /i `"%1`"==`"tool`" exit /b %FAKE_RESTORE%0`r`npowershell -NoProfile -ExecutionPolicy Bypass -File `"%~dp0fake-stryker.ps1`"`r`nexit /b %errorlevel%`r`n")
+    [IO.File]::WriteAllText((Join-Path $fake 'dotnet.cmd'), "@echo off`r`nif /i `"%1`"==`"tool`" exit /b %FAKE_RESTORE%0`r`nif /i `"%~1`"==`"build`" exit /b %FAKE_BUILD%0`r`npowershell -NoProfile -ExecutionPolicy Bypass -File `"%~dp0fake-stryker.ps1`"`r`nexit /b %errorlevel%`r`n")
     Write-Lf (Join-Path $fake 'fake-stryker.ps1') @'
 # Like Stryker: something in the temp folder, among it a link that leads outside.
 if ($env:FAKE_SEEN) {
@@ -267,8 +409,16 @@ if ($env:FAKE_SEEN) {
     [IO.File]::WriteAllText((Join-Path $env:TEMP '.vstest\x\big.bin'), 'x')
     & $env:ComSpec /c mklink /J (Join-Path $env:TEMP 'raus') $env:FAKE_OUTSIDE | Out-Null
 }
+if ($env:FAKE_PROJECT -and (Test-Path 'Klein.csproj')) {
+    Copy-Item 'Klein.csproj' $env:FAKE_PROJECT -Force
+    Copy-Item 'stryker-config.json' "$env:FAKE_PROJECT.config" -Force
+}
 if ($env:FAKE_MODE -eq 'fail') { Write-Host 'fake stryker: no tests match'; exit 1 }
-if ($env:FAKE_MODE -eq 'ok') {
+if ($env:FAKE_MODE -eq 'punkte') {
+    Write-Host '[10:00:00 INF] 4 total mutants will be tested'
+    [Console]::Out.Write('..ST')
+}
+if ($env:FAKE_MODE -eq 'ok' -or $env:FAKE_MODE -eq 'punkte') {
     $m = [pscustomobject]@{ status = 'Killed' }
     $rep = [pscustomobject]@{ files = [pscustomobject]@{ 'D:\x\src\SilverAndAsh.Core\Fresh.cs' = [pscustomobject]@{ mutants = @($m) } } }
     $rep | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $env:FAKE_OUT 'reports/mutation-report.json') -Encoding UTF8
@@ -326,6 +476,49 @@ exit 0
     $t = Invoke-TmpScript @('-Mutate', 'Thing.cs', '-Trocken')
     Check 'temp: -Trocken creates nothing' (@(Get-ChildItem -LiteralPath $tempBase -Directory).Count -eq 1)
 
+    # --- A run on the small project (issue #1836).
+    $env:FAKE_SEEN = $null
+    $env:FAKE_MODE = 'punkte'
+    $t = Invoke-TmpScript @('-Mutate', 'Thing.cs')
+    Check 'tmp repo: progress counts the dots of the run' ($t.Code -eq 0 -and $t.Text -match 'Fortschritt: 4/4 Mutanten \(getoetet 2, ueberlebt 1, Zeitgrenze 1\)')
+
+    $testOrdner = Join-Path $tmp 'tests/SilverAndAsh.Core.Tests'
+    Write-Lf (Join-Path $testOrdner 'SilverAndAsh.Core.Tests.csproj') '<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><ProjectReference Include="..\..\src\SilverAndAsh.Core\SilverAndAsh.Core.csproj" /></ItemGroup></Project>'
+    Write-Lf (Join-Path $testOrdner 'ThingTests.cs') "namespace N;`npublic class ThingTests { [Fact] public void Thing_works() => new Thing(); }"
+    Write-Lf (Join-Path $testOrdner 'OtherTests.cs') "namespace N;`npublic class OtherTests { [Fact] public void Other_works() { } }"
+    New-Item -ItemType Directory -Path (Join-Path $tmp 'tools/stryker') -Force | Out-Null
+    Copy-Item (Join-Path $PSScriptRoot 'stryker/stryker-config.json') (Join-Path $tmp 'tools/stryker/stryker-config.json')
+    Write-Lf $thing "class Thing { }`n"
+
+    $t = Invoke-TmpScript @('-Klein', '-Mutate', 'Thing.cs', '-Trocken')
+    Check 'tmp repo: -Klein takes the tests that name the type' ($t.Code -eq 0 -and $t.Text -match '  ThingTests\.cs' -and $t.Text -notmatch '  OtherTests\.cs')
+    $t = Invoke-TmpScript @('-Klein', '-Mutate', 'Thing.cs', '-TestFilter', 'FullyQualifiedName~OtherTests', '-Trocken')
+    Check 'tmp repo: -Klein with a filter takes the files of the filter' ($t.Code -eq 0 -and $t.Text -match '  OtherTests\.cs' -and $t.Text -notmatch '  ThingTests\.cs')
+    $t = Invoke-TmpScript @('-Klein', '-Mutate', 'Thing.cs', '-TestDateien', 'OtherTests.cs', '-Trocken')
+    Check 'tmp repo: -TestDateien chooses the files' ($t.Code -eq 0 -and $t.Text -match '  OtherTests\.cs' -and $t.Text -notmatch '  ThingTests\.cs')
+    $t = Invoke-TmpScript @('-Klein', '-Mutate', 'Thing.cs', '-TestDateien', 'Nope.cs')
+    Check 'tmp repo: -TestDateien without a hit aborts' ($t.Code -ne 0 -and $t.Text -match 'trifft keine Datei' -and $t.Text -notmatch 'Dauer:')
+    $t = Invoke-TmpScript @('-Klein')
+    Check 'tmp repo: -Klein without files to mutate aborts' ($t.Code -ne 0 -and $t.Text -match '-Klein braucht' -and $t.Text -notmatch 'Dauer:')
+    $t = Invoke-TmpScript @('-Mutate', 'Thing.cs', '-TestDateien', 'OtherTests.cs')
+    Check 'tmp repo: -TestDateien without -Klein aborts' ($t.Code -ne 0 -and $t.Text -notmatch 'Dauer:')
+
+    $env:FAKE_MODE = 'ok'
+    $env:FAKE_PROJECT = Join-Path $fake 'projekt.xml'
+    $t = Invoke-TmpScript @('-Klein', '-Mutate', 'Thing.cs')
+    $projekt = if (Test-Path -LiteralPath $env:FAKE_PROJECT) { Get-Content -LiteralPath $env:FAKE_PROJECT -Raw } else { '' }
+    Check 'tmp repo: Stryker runs on the small project with its own settings' ($t.Code -eq 0 -and $projekt -match 'ThingTests\.cs' -and $projekt -notmatch 'OtherTests' -and
+        (Get-Content -LiteralPath "$env:FAKE_PROJECT.config" -Raw) -match 'Klein\.csproj')
+    Check 'tmp repo: the small project is gone afterwards' (@(Get-ChildItem -LiteralPath $tempBase -Recurse -File -Filter 'Klein.csproj').Count -eq 0)
+    Check 'tmp repo: the run says how many tests went over the file' ($t.Text -match 'Tests im Lauf:')
+
+    $env:FAKE_BUILD = '1'
+    $t = Invoke-TmpScript @('-Klein', '-Mutate', 'Thing.cs')
+    Check 'tmp repo: a small project that does not build stops before Stryker' ($t.Code -ne 0 -and $t.Text -match 'baut nicht' -and $t.Text -notmatch 'Dauer:')
+    $env:FAKE_BUILD = $null
+    $env:FAKE_PROJECT = $null
+    $env:FAKE_SEEN = Join-Path $fake 'seen.txt'
+
     # Called inside a session (not with -File) the script gives TEMP and TMP back.
     $before = "$env:TEMP|$env:TMP|$env:UseSharedCompilation|$env:MSBUILDDISABLENODEREUSE"
     & (Join-Path $tmp 'tools/stryker.ps1') -Mutate 'Thing.cs' *> $null
@@ -333,7 +526,7 @@ exit 0
 }
 finally {
     $env:PATH = $oldPath
-    Remove-Item Env:FAKE_MODE, Env:FAKE_OUT, Env:FAKE_SEEN, Env:FAKE_OUTSIDE, Env:FAKE_RESTORE, Env:SILVERANDASH_SEQUENTIAL_RUNS -ErrorAction SilentlyContinue
+    Remove-Item Env:FAKE_MODE, Env:FAKE_OUT, Env:FAKE_SEEN, Env:FAKE_OUTSIDE, Env:FAKE_RESTORE, Env:FAKE_BUILD, Env:FAKE_PROJECT, Env:SILVERANDASH_SEQUENTIAL_RUNS -ErrorAction SilentlyContinue
     # rmdir /s removes junctions without following them.
     if (Test-Path -LiteralPath $tmp) { & $env:ComSpec /c rmdir /s /q $tmp }
 }
