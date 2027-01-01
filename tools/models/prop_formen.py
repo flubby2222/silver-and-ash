@@ -384,3 +384,77 @@ def dreikantzug(n, punkte, breite, tiefe, aussen, tag, feld, spitz=False, daten=
     n.flaeche(k, ringe[0], tag, f + "u", [(0, 0), (breite / 2, tiefe), (breite, 0)], daten)
     if not spitz:
         n.flaeche(k, ringe[-1][::-1], tag, f + "o", [(breite, 0), (breite / 2, tiefe), (0, 0)], daten)
+
+
+# ====================================================================================================== Schlanke Koerper
+# Ab #1863 (Paket 4 gekuerzt): jeder Koerper bleibt rundum geschlossen (Art Bible, Regel 21).
+
+def tetrastab(n, a, b, breite, tiefe, aussen, tag, feld, daten=0):
+    """Stab aus 4 Dreiecken: die Stirnkanten an beiden Enden liegen ueber Kreuz. Von vorn (Richtung `aussen`) und von der
+    Seite ist er auf ganzer Laenge gleich breit, nur schraeg gesehen wird er schmaler. Fuer Speichen, Rungen, Streben."""
+    k = n.neu()
+    a, b = Vector(a), Vector(b)
+    t = (b - a).normalized()
+    q = t.cross(Vector(aussen)).normalized()
+    g = q.cross(t).normalized()
+    dq, dg, L = q * breite / 2, g * tiefe / 2, (b - a).length
+    A1, A2, B1, B2 = a + dq + dg, a - dq - dg, b + dq - dg, b - dq + dg
+    ua1, ua2, ub1, ub2 = (0, breite), (0, 0), (L, breite), (L, 0)
+    for name, teile in (("v", ((A1, B2, B1, ua1, ub2, ub1), (A1, A2, B2, ua1, ua2, ub2))),
+                        ("h", ((A2, B1, B2, ua2, ub1, ub2), (A2, A1, B1, ua2, ua1, ub1)))):
+        for p0, p1, p2, u0, u1, u2 in teile:
+            n.flaeche(k, [p0, p1, p2], tag, feld + name, [u0, u1, u2], daten)
+
+
+def ringform(n, ringe, seg, m, tag, feld, start=90.0, winkel=None, tief=1.0, daten=0, unten_flach=None, oben_flach=None,
+             spitze=None, kopf=True):
+    """Drehform mit ebenen Deckeln: ringe [(r, y)] von unten nach oben, seg - 2 Dreiecke je Deckel. winkel: eigene Ecken in
+    Grad statt seg gleicher (90 = vorn), etwa (0, 60, 120, 180) fuer ein Stueck, das nur von vorn zu sehen ist.
+    tief: Faktor auf die Tiefe hinter der Mitte. spitze: y der Spitze ueber (oder unter) dem letzten Ring."""
+    w = winkel or [start + 360.0 * i / seg for i in range(seg)]
+
+    def punkt(r, y, g):
+        s = math.sin(math.radians(g))
+        return (r * math.cos(math.radians(g)), y, r * s * (tief if s < 0 else 1.0))
+    loft(n, [[punkt(r, y, g) for g in w] for r, y in ringe], tag, feld, m=m, daten=daten, oben=kopf,
+         unten_flach=unten_flach, oben_flach=oben_flach, spitze=None if spitze is None else (0.0, spitze, 0.0))
+
+
+def doppelspitze(n, r, y_unten, y, y_oben, seg, m, tag, feld, start=90.0, daten=0):
+    """Ring mit Spitze oben und unten (Knauf, Knoten): 2 Dreiecke je Ecke."""
+    k = n.neu()
+    f = neu(feld)
+    ring = [Vector((r * math.cos(math.radians(start + 360 * i / seg)), y, r * math.sin(math.radians(start + 360 * i / seg))))
+            for i in range(seg)]
+    b = 2 * r * math.sin(math.pi / seg)
+    hu, ho = math.hypot(r, y - y_unten), math.hypot(r, y_oben - y)
+    for i in range(seg):
+        j = (i + 1) % seg
+        n.flaeche(k, [m @ ring[i], m @ ring[j], m @ Vector((0, y_unten, 0))], tag, f,
+                  [(i * b, hu), (i * b + b, hu), (i * b + b / 2, 0)], daten)
+        n.flaeche(k, [m @ ring[i], m @ ring[j], m @ Vector((0, y_oben, 0))], tag, f,
+                  [(i * b, hu), (i * b + b, hu), (i * b + b / 2, hu + ho)], daten)
+
+
+def trog(n, x0, x1, z0, z1, y0, oben, wand, boden, tag_wand, tag_boden, feld, rand, unter, daten=0):
+    """Offener Kasten (Ladeflaeche mit Borden, Kiste ohne Deckel) als ein Koerper: 28 Dreiecke.
+    oben: Hoehe der Oberkante hinten und vorn; wand, boden: Dicken; rand, unter: Farben von Oberkante und Unterseite."""
+    k, f = n.neu(), neu(feld)
+    hi, vo = oben
+
+    def ecken(d, y):
+        return [Vector((x, (hi if z == z0 else vo) if y is None else y, z + (d if z == z0 else -d)))
+                for x, z in ((x0 + d, z0), (x1 - d, z0), (x1 - d, z1), (x0 + d, z1))]
+    au, ao, io, iu = ecken(0.0, y0), ecken(0.0, None), ecken(wand, None), ecken(wand, y0 + boden)
+    n.flaeche(k, au, tag_wand, flach(*unter), None, daten)
+    n.flaeche(k, iu, tag_boden, f + "b", [(p.x, p.z) for p in iu], daten)
+    for i in range(4):
+        j = (i + 1) % 4
+
+        def uv(p):
+            return ((p.x if i % 2 == 0 else p.z), p.y)
+        n.flaeche(k, [au[i], au[j], ao[j], ao[i]], tag_wand, "%sa%d" % (f, i), [uv(p) for p in (au[i], au[j], ao[j], ao[i])],
+                  daten + i)
+        n.flaeche(k, [iu[i], iu[j], io[j], io[i]], tag_wand, "%si%d" % (f, i), [uv(p) for p in (iu[i], iu[j], io[j], io[i])],
+                  daten + i)
+        n.flaeche(k, [ao[i], ao[j], io[j], io[i]], tag_wand, flach(*rand), None, daten)

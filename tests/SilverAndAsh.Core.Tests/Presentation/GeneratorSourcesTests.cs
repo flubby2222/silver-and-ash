@@ -44,6 +44,7 @@ public class GeneratorSourcesTests
         ["kartenbild_blatt.py"] = "sheet of pictures for judging",
         ["nachtextur_blatt.py"] = "sheet of pictures for judging",
         ["pillar_kit.py"] = "library; the generators that use it note the sources",
+        ["probe_raum.py"] = "room for judging pictures of design samples",
         ["psx.py"] = "library",
         ["silhouetten.py"] = "sheet of pictures for judging",
         ["teleporter.py"] = "reads its own renders",

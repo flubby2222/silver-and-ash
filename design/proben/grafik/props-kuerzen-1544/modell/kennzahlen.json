@@ -1,0 +1,166 @@
+[
+ {
+  "atlas": [
+   256,
+   256
+  ],
+  "ppm": 64.0,
+  "name": "fassstapel",
+  "masse": [
+   1.43,
+   1.25,
+   1.02
+  ],
+  "unten": -0.0,
+  "dreiecke": 380,
+  "knoten": {
+   "barrel_left": 116,
+   "barrel_right": 116,
+   "barrel_top": 116,
+   "chocks": 32
+  },
+  "farben": 16
+ },
+ {
+  "atlas": [
+   128,
+   128
+  ],
+  "ppm": 64.0,
+  "name": "fassstapel_zerbrochen",
+  "masse": [
+   1.43,
+   0.66,
+   1.02
+  ],
+  "unten": 0.0,
+  "dreiecke": 596,
+  "knoten": {
+   "barrel_left": 338,
+   "barrel_right": 132,
+   "barrel_top": 110,
+   "chocks": 16
+  },
+  "farben": 16
+ },
+ {
+  "atlas": [
+   256,
+   128
+  ],
+  "ppm": 62.08,
+  "name": "statue_kopflos",
+  "masse": [
+   1.27,
+   2.0,
+   0.97
+  ],
+  "unten": 0.0,
+  "dreiecke": 400,
+  "knoten": {
+   "plinth": 36,
+   "figure": 258,
+   "head_fallen": 106
+  },
+  "farben": 15
+ },
+ {
+  "atlas": [
+   128,
+   64
+  ],
+  "ppm": 64.0,
+  "name": "laterne",
+  "masse": [
+   0.32,
+   1.31,
+   0.32
+  ],
+  "unten": -1.316,
+  "dreiecke": 386,
+  "knoten": {
+   "chain": 164,
+   "lantern": 192,
+   "candle": 30
+  },
+  "farben": 15,
+  "anker": {
+   "anchor_flame_0": [
+    0.001,
+    -0.988,
+    -0.004
+   ]
+  }
+ },
+ {
+  "atlas": [
+   64,
+   64
+  ],
+  "ppm": 64.0,
+  "name": "spinnweben",
+  "masse": [
+   1.26,
+   1.31,
+   1.26
+  ],
+  "unten": -1.32,
+  "dreiecke": 396,
+  "knoten": {
+   "web": 396
+  },
+  "farben": 3
+ },
+ {
+  "atlas": [
+   128,
+   128
+  ],
+  "ppm": 64.0,
+  "name": "kerzenstaender_gross",
+  "masse": [
+   0.82,
+   1.9,
+   0.81
+  ],
+  "unten": -0.001,
+  "dreiecke": 400,
+  "knoten": {
+   "stand": 288,
+   "candles": 112
+  },
+  "farben": 16,
+  "anker": {
+   "anchor_flame_0": [
+    0.004,
+    1.715,
+    0.36
+   ],
+   "anchor_flame_1": [
+    -0.339,
+    1.655,
+    0.109
+   ],
+   "anchor_flame_2": [
+    -0.211,
+    1.775,
+    -0.295
+   ],
+   "anchor_flame_3": [
+    0.21,
+    1.625,
+    -0.295
+   ],
+   "anchor_flame_4": [
+    0.339,
+    1.735,
+    0.11
+   ],
+   "anchor_flame_5": [
+    -0.004,
+    1.895,
+    0.001
+   ]
+  }
+ }
+]
