@@ -1,6 +1,6 @@
 # Eingabe-Skript: Spielfahrten ohne Tastatur und Maus
 
-Mit `--input-script <datei>` spielt das Spiel Tasten und Mausklicks aus einer Textdatei ab (Issue #1194). Die Eingaben gehen denselben Weg wie echte Tasten: Menüs, Pause, F5, Einstellungen und Beenden laufen durch den normalen Code. Solange ein Skript läuft, gilt das Fenster als fokussiert (die Pause bei Fokusverlust greift nicht), es fängt die Maus nicht ein und öffnet sich, ohne den Vordergrund zu nehmen, soweit Raylib das erlaubt. Der Mensch kann nebenbei am Rechner arbeiten.
+Mit `--input-script <datei>` spielt das Spiel Tasten und Mausklicks aus einer Textdatei ab (Issue #1194). Die Eingaben gehen denselben Weg wie echte Tasten: Menüs, Pause, F5, Einstellungen und Beenden laufen durch den normalen Code. Solange ein Skript läuft, gilt das Fenster als fokussiert (die Pause bei Fokusverlust greift nicht), es fängt die Maus nicht ein und öffnet sich, ohne den Vordergrund zu nehmen, soweit Raylib das erlaubt. Der Mensch kann nebenbei am Rechner arbeiten. Ganz ohne Fenster: [versteckt fahren](#versteckt-fahren---hidden).
 
 Der Schalter gibt es **nur in der Debug-Fassung** (`dotnet run`, wie `--give`); die Release-Fassung bricht mit der Meldung ab, er gehe nur dort. Für Spieler ändert sich nichts.
 
@@ -23,7 +23,40 @@ Ein Skript mit Fehler (falsche Zeile, falscher Tastenname, fehlende Datei) stopp
 
 ## Fertige Fahrten
 
-Unter `tools/fahrten/`: `titel-spiel-pause-ende.txt`, `einstellungen-speichern.txt`, `balancing-neu-laden-f5.txt`, `zurueck-zum-titel-neuer-lauf.txt`. Jede endet mit `close` als Netz, falls ein Menü nicht greift. Jede eigene Fahrt braucht ein `close` am Ende: ohne es (auch bei einem leeren Skript) bleibt das Fenster offen, bis das Zeitlimit des Werkzeugs es beendet oder jemand es schließt. Sie sind nach den Menüs im Quelltext geschrieben; ob die Wartezeiten auf einem langsamen Rechner reichen, zeigt erst ein Lauf im Fenster.
+Unter `tools/fahrten/`: `titel-spiel-pause-ende.txt`, `einstellungen-speichern.txt`, `balancing-neu-laden-f5.txt`, `zurueck-zum-titel-neuer-lauf.txt`. Jede endet mit `close` als Netz, falls ein Menü nicht greift. Jede eigene Fahrt im sichtbaren Fenster braucht ein `close` am Ende: ohne es (auch bei einem leeren Skript) bleibt das Fenster offen, bis das Zeitlimit des Werkzeugs es beendet oder jemand es schließt. Sie sind nach den Menüs im Quelltext geschrieben; ob die Wartezeiten auf einem langsamen Rechner reichen, zeigt erst ein Lauf im Fenster.
+
+## Versteckt fahren (`--hidden`)
+
+Für Prüfer, die Menüs, Pause oder einen Neustart sehen wollen, während jemand am Rechner arbeitet (Issue #1866): `--input-script` zusammen mit `--hidden` und `--out <ordner>`. Nur in der Debug-Fassung; die Release-Fassung bricht ab.
+
+- **Nichts zu sehen und zu hören:** Das Fenster wird nie gezeigt, ein Tongerät wird gar nicht erst geöffnet, Maus und Tastatur werden weder gelesen noch gefangen. „Vollbild“ (Einstellungen, Alt+Enter) merkt sich die Fahrt nur: Das Fenster behält seine Größe, die Mausorte des Skripts gelten weiter.
+- **Eigener Ordner:** `--out` ist Pflicht. Dort liegen `settings.json`, `runs.log`, `discovered.json`, `recordings\` und unter `logs\` das Protokoll. `%LOCALAPPDATA%\SilverAndAsh` wird weder gelesen noch geschrieben, ein Ordner darin wird abgelehnt. Ein neuer oder leerer Ordner beginnt mit den Standard-Einstellungen; derselbe Ordner noch einmal zeigt, was die Fahrt davor gespeichert hat. Je gleichzeitiger Fahrt ein eigener Ordner.
+- **Tempo:** höchstens 60 Bilder je Sekunde, auch ohne Bildschirm. Auf einem ausgelasteten Rechner sind es weniger; dann vergehen je Bild mehr Ticks, und eine gehaltene Taste wirkt weiter (siehe oben: nicht tick-genau).
+- **Ende von selbst:** Ist das Skript zu Ende (letzte Zeile gespielt, jede gehaltene Taste losgelassen), endet das Spiel; ein `close` ist nicht nötig. Nach spätestens 10 Minuten endet es in jedem Fall, hängt es, nach weiteren 30 Sekunden.
+- **Rückgabewert:** 0 = Skript zu Ende, `close` oder „Quit“; 1 = falsche Startschalter, fehlerhaftes Skript (sofort, mit Zeile in Konsole und Log) oder Absturz; 2 = Zeitgrenze. Das Spiel ist ein Fensterprogramm: `dotnet run` und Git Bash warten auf sein Ende, PowerShell nur mit `Start-Process -Wait -PassThru`.
+- **Was passiert ist,** steht im Log: Jeder Wechsel des Bildschirms ist eine Zeile `Drive: frame <Bild>, tick <Tick>: <wo>.` mit `title screen`, `run`, `pause menu`, `end screen` und der offenen Seite (`page Settings`, `page ConfirmQuit`). Steht die Welt, bleibt der Tick stehen.
+
+`tools/spiel-fahren.ps1` braucht es dafür nicht: Es gibt nichts zu sichern. Solange eine versteckte Fahrt läuft, startet das Werkzeug keine eigene (Exit 6).
+
+### Beispiel: Pause
+
+```text
+# Titel "Start", etwas laufen, Pause oeffnen, 3 Sekunden warten, schliessen, weiterlaufen
+120 key Enter
++240 key W hold=60
++120 key Escape      # Pause auf
++180 key Escape      # Pause zu
++60 key W hold=60
++120 close
+```
+
+Als `tmp\pause.txt` speichern, dann:
+
+```powershell
+dotnet run --project src/SilverAndAsh.Game -- --seed 7 --input-script tmp\pause.txt --hidden --out tmp\fahrt-pause
+```
+
+Das Protokoll liegt unter `tmp\fahrt-pause\logs\`. Zwischen den Zeilen `pause menu` und der folgenden Zeile `run` liegen 180 Bilder, aber (bis auf den Tick des Weiterspielens) kein Tick: Die Welt hat gestanden.
 
 ## tools/spiel-fahren.ps1
 

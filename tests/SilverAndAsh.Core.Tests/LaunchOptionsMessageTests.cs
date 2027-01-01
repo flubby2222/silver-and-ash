@@ -56,7 +56,7 @@ public class LaunchOptionsMessageTests
     [Fact]
     public void Combination_errors_have_their_wording()
     {
-        Assert.Equal("'--out' only goes with '--photo' or '--clip'.", MessageOf("--out", "x"));
+        Assert.Equal("'--out' only goes with '--photo', '--clip' or '--hidden --input-script'.", MessageOf("--out", "x"));
         Assert.Equal("'--clip' cannot be combined with '--photo' or '--bench' - one after the other.", MessageOf("--clip", "all", "--photo", "all"));
         Assert.Equal("'--bench' and '--photo' cannot be combined - measure and take pictures one after the other.",
             MessageOf("--bench", "room-combat", "--photo", "all"));

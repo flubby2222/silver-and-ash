@@ -57,6 +57,7 @@ using (log)
     WindowSize? window = null;
     var speed = 1f;
     PhotoRequest? photos = null;
+    HiddenDrive? drive = null;
     var startOnTitle = true;
     try
     {
@@ -125,6 +126,15 @@ using (log)
             var inputScript = InputScript.Load(scriptPath);
             Controls.UseScript(new InputScriptPlayer(inputScript));
             log?.Info($"Input script '{scriptPath}': {inputScript.Steps.Count} steps, the last in frame {inputScript.LastFrame}.");
+        }
+
+        // Test option: --hidden with --input-script (issue #1866) - the drive above with a window that is never shown,
+        // without sound, its files in the folder of --out.
+        drive = HiddenDrive.For(options, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+        if (drive is not null)
+        {
+            Directory.CreateDirectory(drive.Folder);
+            log?.Info($"Hidden drive: nothing on screen, no sound; settings, logs and progress in '{drive.Folder}'.");
         }
 
         // Test option: --look 3 draws the world in one of the picture variants of issue #234 (decision record 0010).
@@ -246,10 +256,17 @@ using (log)
 
     if (newWorld is not null && nextWorld is not null)
     {
+        // Nobody sees a hidden drive (issue #1866): should its frames stop coming, this ends it all the same.
+        using var watchdog = drive is null ? null : HiddenDrive.Watchdog(() =>
+        {
+            log?.Error("Hidden drive: time limit reached and the game does not react - ended by the watchdog.");
+            Environment.Exit(HiddenDrive.TimeUpExitCode);
+        });
+
         try
         {
             // Shown in the corner without the commit id ("0.1.0+abc123..." -> "0.1.0").
-            RunGame(newWorld, nextWorld, seed, displayVersion: version.Split('+')[0], log, photos, LookVariants.Get(look), window, startOnTitle, speed);
+            RunGame(newWorld, nextWorld, seed, displayVersion: version.Split('+')[0], log, photos, LookVariants.Get(look), window, startOnTitle, speed, drive);
             log?.Info("Game ended normally.");
         }
         catch (Exception exception)
@@ -267,10 +284,10 @@ using (log)
 // startOnTitle: false starts the run at once, without the title screen (--room, issue #534).
 static void RunGame(
     Func<int, Balance, GameWorld> newWorld, Func<GameWorld, GameWorld> nextWorld, int? seed, string displayVersion, FileLog? log,
-    PhotoRequest? photos, LookVariant look, WindowSize? window, bool startOnTitle, float speed)
+    PhotoRequest? photos, LookVariant look, WindowSize? window, bool startOnTitle, float speed, HiddenDrive? drive)
 {
     // The window and everything built before the loop (issue #1160, step 8); closed again when the game ends.
-    using var start = GameStart.Open(newWorld, seed, displayVersion, log, photos, look, window, startOnTitle, speed);
+    using var start = GameStart.Open(newWorld, seed, displayVersion, log, photos, look, window, startOnTitle, speed, drive);
     if (start is null)
     {
         return;

@@ -32,6 +32,9 @@ internal sealed class GameStart : IDisposable
     private RunAssets? assets;
     private SoundPlayer? sounds;
 
+    /// <summary>The hidden drive this start plays (issue #1866); null for every other start.</summary>
+    public HiddenDrive? Drive { get; private init; }
+
     private GameStart()
     {
     }
@@ -70,7 +73,7 @@ internal sealed class GameStart : IDisposable
     /// </summary>
     public static GameStart? Open(
         Func<int, Balance, GameWorld> newWorld, int? seed, string displayVersion, FileLog? log,
-        PhotoRequest? photos, LookVariant look, WindowSize? window, bool startOnTitle, float speed)
+        PhotoRequest? photos, LookVariant look, WindowSize? window, bool startOnTitle, float speed, HiddenDrive? drive)
     {
         // No MSAA (edge smoothing): the hard pixel edges of the low resolution are wanted. The bench (--bench) draws as
         // fast as it can: no VSync, and no frame rate limit is set anywhere.
@@ -87,6 +90,8 @@ internal sealed class GameStart : IDisposable
             { Smoke: true } => ConfigFlags.HiddenWindow,
             { Hidden: true } => ConfigFlags.HiddenWindow | ConfigFlags.ResizableWindow,
             { Bench: true } => ConfigFlags.ResizableWindow,
+            // A hidden drive (issue #1866): never shown, and without VSync - it sets its own pace below.
+            _ when drive is not null => ConfigFlags.HiddenWindow | ConfigFlags.UnfocusedWindow | ConfigFlags.ResizableWindow,
             // A window for an input script (issue #1194) opens without asking for the focus where the system lets it.
             _ => ConfigFlags.VSyncHint | ConfigFlags.ResizableWindow | (Controls.Scripted ? ConfigFlags.UnfocusedWindow : 0),
         });
@@ -100,13 +105,19 @@ internal sealed class GameStart : IDisposable
             return null;
         }
 
+        if (drive is not null)
+        {
+            Raylib.SetTargetFPS(HiddenDrive.FramesPerSecond);
+            FullScreenToggle.LeaveWindowAlone();
+        }
+
         BringWindowOnScreen(log);
         WeaponDepthPass.SetWorldClipPlanes();
 
         // Esc must not close the game - it opens the Esc menu.
         Raylib.SetExitKey(KeyboardKey.Null);
 
-        var start = new GameStart { newWorld = newWorld, seed = seed, log = log };
+        var start = new GameStart { newWorld = newWorld, seed = seed, log = log, Drive = drive };
         try
         {
             start.Load(displayVersion, photos, look, window, startOnTitle, speed);
@@ -146,7 +157,8 @@ internal sealed class GameStart : IDisposable
         // The player's own settings (sensitivity, volumes, full screen; issue #349), kept locally:
         // %LOCALAPPDATA%\SilverAndAsh\settings.json. Photos, the bench and --window keep the window as it is.
         // A hidden run (--hidden, issue #1434) keeps its files elsewhere: the settings, runs.log and recordings below.
-        var dataFolder = DataFolder.For(
+        // A hidden drive (issue #1866) writes settings and progress, into the folder --out names.
+        var dataFolder = Drive?.Folder ?? DataFolder.For(
             photos?.Hidden == true, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Path.GetTempPath());
         var settingsPath = Path.Combine(dataFolder, "settings.json");
         var settings = SettingsFile.Load(settingsPath);
@@ -209,7 +221,8 @@ internal sealed class GameStart : IDisposable
     /// </summary>
     public void OpenSound()
     {
-        sounds = SoundPlayer.Open(Path.Combine(AppContext.BaseDirectory, "assets", "audio"), log);
+        // A hidden drive (issue #1866) is not to be heard: no device at all.
+        sounds = Drive is null ? SoundPlayer.Open(Path.Combine(AppContext.BaseDirectory, "assets", "audio"), log) : SoundPlayer.Silent(log);
         sounds.UseBalance(Balance.Music);
 
         // The menus click and take the volumes of the settings from now on (issue #291, issue #349).

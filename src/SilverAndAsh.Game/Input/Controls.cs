@@ -42,6 +42,9 @@ internal static class Controls
     /// <summary>True once the script has played its last step; false without a script.</summary>
     public static bool ScriptFinished => script?.Finished ?? false;
 
+    /// <summary>True once the script has also let go of everything it held (<see cref="InputScriptPlayer.Over"/>); false without one.</summary>
+    public static bool ScriptOver => script?.Over ?? false;
+
     /// <summary>The frame the script is in, counted from 0; -1 without one.</summary>
     public static int ScriptFrame => script?.Frame ?? -1;
 

@@ -42,6 +42,9 @@ public sealed class InputScriptPlayer
     /// <summary>True once every step has been played (also for a script without steps, from the first frame on).</summary>
     public bool Finished => Frame >= 0 && Frame >= script.LastFrame;
 
+    /// <summary>True once <see cref="InputScript.EndFrame"/> has begun: nothing is left to play or to let go.</summary>
+    public bool Over => Frame >= 0 && Frame >= script.EndFrame;
+
     /// <summary>Moves on to the next frame and plays the steps that stand in it.</summary>
     public void BeginFrame()
     {
