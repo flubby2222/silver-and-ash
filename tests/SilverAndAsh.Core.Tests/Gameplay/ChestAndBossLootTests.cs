@@ -415,6 +415,35 @@ public class ChestAndBossLootTests
     }
 
     /// <summary>
+    /// Issue #1799: only an owed weapon is searched for in the tiers above. With a weapon already dropped (from a chest)
+    /// and every Epic item gone, a Gorm who rolls Epic gives the other kind of Epic - not a Vampiric item.
+    /// </summary>
+    [Fact]
+    public void Gorm_owing_no_weapon_stays_in_his_rolled_tier_once_its_items_are_gone()
+    {
+        var alwaysEpic = NoGuarantee with { Gorm = NoGuarantee.Gorm with { EquipmentVampiricChance = 0f } };
+        var chest = new ChestPlan(4, 3, 0, ItemTier.Common, false, RisesWhenCleared: false, ChestFront.MinusZ);
+        for (var seed = 0; seed < 20; seed++)
+        {
+            var world = new GameWorld(
+                LevelParser.Parse("#########\n#...P...#\n#.......#\n#.......#\n#.......#\n#.......#\n#.......#\n#...T...#\n#########"),
+                seed, alwaysEpic, chests: [chest]);
+            world.FillChest(world.Chests[0], Equipment.Of(WeaponKind.Rifle));
+            world.Chests[0].Open(world.Player.Position);
+            Run(world, PlayerInput.None, Chest.TotalOpeningTicks(false) + 1);
+            Assert.True(Assert.Single(world.EquipmentDrops).Piece.IsWeapon);
+            foreach (var piece in world.LootPool.Left.Where(piece => piece.Tier == ItemTier.Epic && !piece.IsWeapon).ToList())
+            {
+                world.LootPool.Take(piece);
+            }
+
+            var dropped = Assert.Single(KillGorm(world).OfType<EquipmentDropped>()).Piece;
+
+            Assert.Equal(Equipment.Of(WeaponKind.HuntersAxe), dropped);
+        }
+    }
+
+    /// <summary>
     /// Issue #1530 (decision of the lead, replaces the rule of #833): he falls onto his face, so his piece lies beside
     /// where his feet stood, beyond his standing body and to his right - the silver to his left, the vial behind.
     /// </summary>

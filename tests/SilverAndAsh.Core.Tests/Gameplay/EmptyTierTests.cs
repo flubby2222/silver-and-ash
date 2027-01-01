@@ -61,7 +61,7 @@ public class EmptyTierTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void A_locked_chest_of_Epic_rolling_one_tier_higher_gets_the_whip(bool locked)
+    public void A_chest_of_Epic_locked_or_not_rolling_one_tier_higher_gets_the_whip(bool locked)
     {
         // Issue #1799: Legendary is the next tier above Epic, for a locked and for an unlocked chest (#1306: only Vampiric
         // needs the lock). The whip is all of it, so it comes up whether the roll wanted a weapon or an item.
@@ -87,6 +87,19 @@ public class EmptyTierTests
             var pool = WithoutTheWhip(seed, AlwaysHigher);
 
             Assert.Equal(ItemTier.Epic, pool.Draw(chest.Tier, highestTier: chest.HighestTier)?.Tier);
+        }
+    }
+
+    [Fact]
+    public void An_unlocked_chest_s_roll_one_tier_higher_never_climbs_to_Vampiric()
+    {
+        // Issue #1306: the bonus stops at the chest's highest tier too. From Legendary the next tier up is Vampiric, which
+        // an unlocked chest never gives - the draw stays with the whip.
+        for (var seed = 0; seed < 50; seed++)
+        {
+            var pool = new LootPool(seed, AlwaysHigher);
+
+            Assert.Equal(Whip, pool.Draw(ItemTier.Legendary, highestTier: ChestPlan.HighestTierFor(locked: false)));
         }
     }
 

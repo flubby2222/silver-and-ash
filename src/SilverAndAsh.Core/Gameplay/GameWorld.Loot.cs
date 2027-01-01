@@ -79,8 +79,8 @@ public sealed partial class GameWorld
     }
 
     /// <summary>
-    /// Once Gorm is dead: a big silver pile, a blood vial and a piece of equipment (Epic or Vampiric, decision record
-    /// 0008) where he fell (decision record 0007).
+    /// Once Gorm is dead: a big silver pile, a blood vial and a piece of equipment where he fell (decision record 0007).
+    /// He rolls Epic or Vampiric (decision record 0008); a weapon he owes may come from a tier above (issue #1799).
     /// </summary>
     private void DropGormsLoot()
     {
@@ -100,7 +100,8 @@ public sealed partial class GameWorld
         var tier = LootPool.Roll(Balance.Gorm.EquipmentVampiricChance) ? ItemTier.Vampiric : ItemTier.Epic;
         // Issue #974: the kind is not rolled - a weapon if none has dropped in this run yet, else an item; the plan may name
         // it (issue #1042). A weapon he owes comes from the next tier up if the rolled one has none left (issue #1799: the
-        // hunting axe is the only Epic weapon, and Sirius' Relief may have given it); only with no weapon anywhere, an item.
+        // hunting axe is the only Epic weapon, and Sirius' Relief may have given it); with no weapon from the rolled tier
+        // up he gives an item.
         var item = _lootGuarantee.GormItem ?? _weaponDropped;
         DropEquipment(LootPool.Draw(tier, mayRise: false, item: item, exact: _lootGuarantee.GormItem is not null || !item), Balance.Gorm.ExtraSilver, places.Equipment);
         if (_lootGuarantee.GormSecondItem is { } second)

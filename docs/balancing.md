@@ -1048,7 +1048,7 @@ Peitschenwerte und die Regel „kein Körper ganz hinter der Blickebene“ geän
 | `chests.secret` | – | Schloss 0,62; offen Rare 0,6 / Epic 0,4; verschlossen 0,2 / 0,56 / Vampiric 0,24 | am besten, nie Common |
 | `chests.equipmentChance` | je Art 0,3 / 0,5 / 0,8 / 1 | je Stufe 0,3 / 0,5 / 0,8 / 1 / 1 | gleiche Werte, jetzt nach Stufe des Inhalts |
 
-Die Anteile sind so gewählt, dass die Mischung je Ort etwa der alten aus den vier Arten entspricht (Kisten je Stufe je Lauf vorher → nachher: Common 2,26 → 2,30, Rare 1,15 → 1,16, Epic 1,22 → 1,19, Vampiric 0,32 → 0,29). Legendary hat Anteil 0, solange die Stufe leer ist.
+Die Anteile sind so gewählt, dass die Mischung je Ort etwa der alten aus den vier Arten entspricht (Kisten je Stufe je Lauf vorher → nachher: Common 2,26 → 2,30, Rare 1,15 → 1,16, Epic 1,22 → 1,19, Vampiric 0,32 → 0,29). Legendary hat Anteil 0, weil die Stufe damals leer war (seit #1799 liegt dort die Peitsche; der Anteil ist weiter 0).
 
 **Loot-Report, Seeds 1..1000** (`dotnet run -c Release --project tools/SilverAndAsh.LootReport -- --seeds 1..1000`):
 
@@ -1064,7 +1064,7 @@ Die Anteile sind so gewählt, dass die Mischung je Ort etwa der alten aus den vi
 
 Stufen der gefundenen Stücke, verschlossen gegen unverschlossen: Kampfraum offen 91 / 192 / 49 / 0 (Common / Rare / Epic / Vampiric), verschlossen 6 / 112 / 57 / 6; Schatzraum offen 74 / 296 / 213 / 0, verschlossen 7 / 147 / 401 / 182; Geheimraum offen 0 / 215 / 173 / 0, verschlossen 0 / 99 / 330 / 183; Gorm 0 / 0 / 801 / 210.
 
-**Was wegfällt:** Die Abstufung im Kampfraum nach Nähe zum Bossraum (`combatShareNear`/`combatShareFar` der Arten) und der Unterschied zwischen Schatzräumen hinter verschlossener und offener Tür (`treasureShare`/`lockedTreasureShare`). Beides entscheidet jetzt das Schloss der Kiste selbst. Eine unverschlossene Kiste mit Epic-Inhalt kann nicht mehr eine Stufe höher steigen (Legendary ist leer, Vampiric ihr verwehrt).
+**Was wegfällt:** Die Abstufung im Kampfraum nach Nähe zum Bossraum (`combatShareNear`/`combatShareFar` der Arten) und der Unterschied zwischen Schatzräumen hinter verschlossener und offener Tür (`treasureShare`/`lockedTreasureShare`). Beides entscheidet jetzt das Schloss der Kiste selbst. Eine unverschlossene Kiste mit Epic-Inhalt kann nicht mehr eine Stufe höher steigen (Stand damals: Legendary leer, Vampiric ihr verwehrt; seit #1799 steigt sie zur Peitsche).
 
 ### Zwischenschritt – 20.12.2026 (#1304, Beute von Gegnern statt aus Kisten, vorläufig)
 
