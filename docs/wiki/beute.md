@@ -28,7 +28,7 @@ Beute liegt als Modell am Boden, schwebt, dreht sich und leuchtet; Waffen zeigen
 
 - Ein Kill gibt dem Töter Erfahrung (`balance:experience.ghoul`, `.bat`, `.crossbowSkeleton`, `.cryptWarden`), vervielfacht mit `1 + Anzahl * balance:boons.experience` (Anzahl = gewählte Erfahrungs-Boni, nicht verzinst) ([Player.ExperienceMultiplier](../../src/SilverAndAsh.Core/Gameplay/Player.cs)), gerundet.
 - Mehrfach-Kill (#1015): Tötet ein Angriff (ein Hieb, ein Peitschenschlag oder ein Schuss mit allen Kugeln und Messern) mehrere Gegner, gibt es für alle zusammen mehr Erfahrung: zwei `balance:experience.doubleKillBonus`, drei oder vier `balance:experience.tripleKillBonus`, ab fünf `balance:experience.multiKillBonus` ([AttackKills.cs](../../src/SilverAndAsh.Core/Gameplay/AttackKills.cs)). Jeder Tod zahlt sofort, was der gewachsenen Gruppe noch zusteht. Die Reinigende Flamme zählt nicht mit; wer beim Tod seiner Opfer selbst tot ist, bekommt nichts.
-- Combo (#1593): Treffer mit beiden Händen im Wechsel geben je Kill mehr Erfahrung, in drei Stufen ([Waffen](waffen.md#kombo-beider-hände-ist-so)). Combo und Mehrfach-Kill werden nicht addiert, der höhere Bonus gilt; sind beide gleich, meldet das Spiel den Mehrfach-Kill.
+- Combo (#1593): Sie gibt mehr Schaden und keine Erfahrung (#1797). Nur wenn der Schalter auf Erfahrung steht, geben Treffer mit beiden Händen im Wechsel je Kill mehr davon, in drei Stufen ([Waffen](waffen.md#kombo-beider-hände-ist-so)); Combo und Mehrfach-Kill werden dann nicht addiert, der höhere Bonus gilt; sind beide gleich, meldet das Spiel den Mehrfach-Kill.
 - Stufenaufstieg: Der Überschuss bleibt erhalten; mehrere Stufen auf einmal sind möglich. Die Kosten je Stufe stehen in `balance:experience.levelCosts` (je Eintrag gilt ab seiner Stufe, bis der nächste beginnt).
 - Jeder Aufstieg legt ein Angebot von `balance:boons.offered` verschiedenen Boni an; im Spiel öffnet man es mit X (siehe [Bedienung](bedienung.md)); die Welt läuft währenddessen weiter ([GameWorld.Tick](../../src/SilverAndAsh.Core/Gameplay/GameWorld.cs), Kommentar vor `ChooseBoon` in [GameWorld.Tick.cs](../../src/SilverAndAsh.Core/Gameplay/GameWorld.Tick.cs)).
 - Die sechs Boni (`Boon`): Ausdauer-Auffüllung (`balance:boons.staminaRegen`), Leben (`balance:boons.health`, sofort geheilt, nicht über `balance:boons.healthCap`), Schaden (`balance:boons.damage`, gezählt am Angreifer bei jedem Treffer über `DamageRules`, additiv je Wahl), Erfahrung (`balance:boons.experience`), Krit-Schaden (`balance:boons.critDamage` je Wahl auf den Grundwert `balance:player.critDamage`, wirkt nur auf Kopftreffer; im Spiel „Precision“) und Taumel-Chance (`balance:boons.stagger` je Wahl auf die Chance eines Nahkampftreffers, höchstens 100 %; im Spiel „Impact“, siehe [Trefferzustände](trefferzustaende.md)). Die Zahl bezieht sich auf den Grundwert, nicht verzinst (Kommentar in balance.json: 3 x 5 % = 15 %).
@@ -58,13 +58,14 @@ Beim Bau der Welt wird für jeden zerbrechlichen Prop gewürfelt, ob Silber dari
 | Kisten des Stapels (groß, mittel, klein, jede für sich) | ja | Behälter, zerbrechen (`balance:props.silverChances.largeCrate`, `.mediumCrate`, `.smallCrate`) |
 | Eimer | ja | Behälter, zerbricht (`balance:props.silverChances.bucket`) |
 | Urne | ja | Behälter, zerbricht (`balance:props.silverChances.urn`) |
+| Tonkrug | ja | Behälter, zerbricht (`balance:props.silverChances.jug`) |
 | Kürbis | ja | zählt als Behälter, zerbricht (`balance:props.silverChances.pumpkin`) |
 | Tisch, Stuhl, Betbank | ja, seltener | Möbel, zerbrechen (`balance:props.silverChances.table`, `.chair`, `.pew`) |
 | Strohbett | nein | zerbricht noch nicht (Bruchmodell fehlt, #1533) |
 | Kerzenständer, Wand mit Ketten, Kerkerkette mit Kugel, Eisenkäfig, Hängekette, Gittertür | nein | Eisen oder Stein, zerbricht nie |
-| Fässer, Eimer und Urne in Gorms Halle | ja | Behälter wie überall (`breakable`-Zeilen in [great-hall.fittings](../../assets/rooms/boss/great-hall.fittings), Issue #1855) |
+| Fässer, Eimer, Urne und Tonkrug in Gorms Halle | ja | Behälter wie überall (`breakable`-Zeilen in [great-hall.fittings](../../assets/rooms/boss/great-hall.fittings), Issues #1855, #1867) |
 | Särge (Krypta-Schatzraum, Bossraum) | nein | feste Ausstattung des Raums, kein Prop, zerbricht nie |
-| Tonkrug, zerbrochener Stuhl, Kerzen, Gebeine und Kugelkette im Bossraum | nein | feste Ausstattung des Raums, kein Prop: zerbricht nie (der Tonkrug hat noch kein angenommenes Bruchmodell) |
+| Zerbrochener Stuhl, Kerzen, Gebeine und Kugelkette im Bossraum | nein | feste Ausstattung des Raums, kein Prop: zerbricht nie |
 | Regale (Wandnischen mit Bord: Flaschen, Kerzen, Schädel) | nein | Teil der Wand, ohne Trefferkörper |
 | Truhen-Nischen (die Buchten der Schatzräume) | nein | Mauerwerk; die Truhe darin gibt Ausrüstung |
 | Truhen | nein | geben Ausrüstung, kein Silber (vorläufig, Issue #1814) |

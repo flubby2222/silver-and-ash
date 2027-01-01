@@ -6,7 +6,7 @@ Gelesen wurden [Gorm.cs](../../src/SilverAndAsh.Core/Gameplay/Gorm.cs), [Gorm.Ch
 
 ## Seine Halle (ist so, Issue #1585)
 
-Die Halle ist fest ausgestattet ([Level](level.md)). Im Weg stehen Särge, große Trümmer und die Konsolen der Feuerschalen (`body`-Zeilen in [great-hall.fittings](../../assets/rooms/boss/great-hall.fittings)) sowie zwei Fässer, zwei Eimer und eine Urne (`breakable`-Zeilen), alle an den Wänden. Die Fässer, Eimer und die Urne zerschlägt ein Spieler wie überall, sie können [Silber](beute.md#silber-aus-behältern-und-möbeln-ist-so) enthalten (Issue #1855). Die übrige Ausstattung zerbricht nicht, und Gorm zerbricht nichts davon, auch nicht im Sturmangriff. Kleines Zeug und Bodenplatten halten niemanden auf. Säulen, Wege und Kampfregeln sind dieselben wie vorher. Unter den Konsolen sind 1,85 m Platz: Ein Spieler steht dort aufrecht und findet keinen Schutz (Issue #1758).
+Die Halle ist fest ausgestattet ([Level](level.md)). Im Weg stehen Särge, große Trümmer und die Konsolen der Feuerschalen (`body`-Zeilen in [great-hall.fittings](../../assets/rooms/boss/great-hall.fittings)) sowie zwei Fässer, zwei Eimer, eine Urne und ein Tonkrug (`breakable`-Zeilen), alle an den Wänden. Die Fässer, Eimer, die Urne und den Krug zerschlägt ein Spieler wie überall, sie können [Silber](beute.md#silber-aus-behältern-und-möbeln-ist-so) enthalten (Issues #1855, #1867). Die übrige Ausstattung zerbricht nicht, und Gorm zerbricht nichts davon, auch nicht im Sturmangriff. Kleines Zeug und Bodenplatten halten niemanden auf. Säulen, Wege und Kampfregeln sind dieselben wie vorher. Unter den Konsolen sind 1,85 m Platz: Ein Spieler steht dort aufrecht und findet keinen Schutz (Issue #1758).
 
 ## Verhalten im Überblick (ist so)
 

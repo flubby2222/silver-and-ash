@@ -23,6 +23,7 @@ internal static partial class TestKit
         Chair = chance,
         Bucket = chance,
         Urn = chance,
+        Jug = chance,
         Pew = chance,
     };
 }

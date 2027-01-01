@@ -25,13 +25,20 @@ internal sealed class AttackKills
     /// <summary>The share on top from the combo of its player (0.25 = +25 %); 0 before the attack hit an enemy.</summary>
     public float ComboBonus { get; private set; }
 
+    /// <summary>The share of damage on top from the combo (issue #1797, 0.1 = +10 %), the same for every hit of the attack.</summary>
+    public float ComboDamage { get; private set; }
+
     /// <summary>True once the attack has hit an enemy and got its bonus from the combo: it counts only once.</summary>
     public bool HasComboBonus { get; private set; }
 
-    /// <summary>The attack hit its first enemy: every death it causes gives at least <paramref name="bonus"/> on top.</summary>
-    public void SetComboBonus(float bonus)
+    /// <summary>
+    /// The attack hit its first enemy: every death it causes gives at least <paramref name="bonus"/> experience on top,
+    /// and every further hit of it does <paramref name="damage"/> more damage.
+    /// </summary>
+    public void SetComboBonus(float bonus, float damage)
     {
         ComboBonus = bonus;
+        ComboDamage = damage;
         HasComboBonus = true;
     }
 
