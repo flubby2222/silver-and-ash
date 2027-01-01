@@ -24,8 +24,9 @@ public class FightTableScriptTests
             .. FightMode.BossLines(WeaponKind.SilverBlade, [Fought]),
         ]);
 
-        Assert.Equal("| SilverBlade | 1/1 | 100 | 40 | - |", table[^1]);
-        Assert.Equal(4, table.Length);
+        // The table of the runs comes first, unchanged; the one about Gorm follows it (issue #708).
+        Assert.Equal("| SilverBlade | 1/1 | 100 | 40 | - |", table[3]);
+        Assert.Equal(7, table.Length);
     }
 
     [Fact]
@@ -44,6 +45,47 @@ public class FightTableScriptTests
             ["| Gorm | melee | 0.00 | 1 | 1 | 0 | 100.0 | 5 |", "| combat | melee | 0.00 | 1 | 1 | 0 | 10.0 | 7 |"],
             table[^2..]);
         Assert.Equal(5, table.Length);
+    }
+
+    // Issue #708: a run that hangs or runs out of ticks counts, and is not "lost to" the last damage it took.
+    [Fact]
+    public void RunsThatHangOrRunOutOfTicks_CountAsRuns()
+    {
+        var lost = new FightResult(1, WeaponKind.Pistol, FightEnd.Died, 6000, 4, 2, 12, "room 3 (Combat)", "bat", 100, 300);
+        FightResult[] runs =
+        [
+            lost,
+            lost with { Seed = 2, End = FightEnd.Stuck, Ticks = 12000, DamageTaken = 40 },
+            lost with { Seed = 3, End = FightEnd.TickLimit, Ticks = 18000, DamageTaken = 10 },
+        ];
+
+        var table = Read([.. runs.Select(run => run.Line())]);
+
+        Assert.Equal("| Pistol | 0/3 | 200 | 50 | bat, stuck, tick limit |", table[^1]);
+    }
+
+    [Fact]
+    public void TheLinesAboutGorm_GiveATableOfTheirOwn()
+    {
+        var run = new FightResult(1, WeaponKind.SilverBlade, FightEnd.Won, 6000, 4, 6, 12, "Gorm", "ghoul", 40, 900);
+        var lines = FightMode.BossLines(WeaponKind.SilverBlade, [Fought]).ToList();
+
+        var table = Read([run.Line(), .. lines]);
+
+        var header = lines[0]["GORM SilverBlade ".Length..];
+        var values = lines[1]["GORM SilverBlade ".Length..];
+        Assert.Equal($"| weapon {header}", table[^3]);
+        Assert.Equal($"| SilverBlade {values}", table[^1]);
+    }
+
+    [Fact]
+    public void TheLineAboutTheWardensRooms_GivesATableOfItsOwn()
+    {
+        var run = new FightResult(1, WeaponKind.SilverBlade, FightEnd.Won, 6000, 4, 6, 12, "Gorm", "ghoul", 40, 900);
+
+        var table = Read([run.Line(), FightMode.WardenLine(WeaponKind.SilverBlade, new WardenRooms())]);
+
+        Assert.Equal("| SilverBlade | 0 | 0 | 0 | 0.0 | 0.0 | 0/0/0 | 0 | 0 | 0/0 | - |", table[^1]);
     }
 
     private static string[] Read(string[] lines)

@@ -279,6 +279,8 @@ dotnet run --project tools/SilverAndAsh.BotRun -c Release -- fight --room all --
 | `passes of phase 2` | begonnene Durchläufe der 16-s-Schleife von Phase 2 |
 | `changes off the bar` | Abschnittswechsel, die nicht auf einem Takt lagen, von allen (alle Kämpfe) |
 
+**Tabellen aus der Ausgabe (`tools/fight-table.py`):** Aus ganzen Läufen macht das Skript je Waffe eine Zeile mit Siegen, Zeit, Schaden und „lost to“, aus dem Räume-Vergleich zwei Tabellen. Seit #708 zählt jeder Lauf mit: Ein Lauf, der als `STUCK (no progress)` oder `TICK LIMIT` endet, steht in „lost to“ als `stuck` oder `tick limit` (vorher ließ das Skript ihn weg, und die Zahl der Läufe stimmte nicht). Dazu kommen aus den `GORM`-Zeilen eine Tabelle über die Kämpfe gegen Gorm und aus den `WARDEN ROOMS`-Zeilen eine über die Räume des Gruftwächters. Eine `GORM`- oder `WARDEN`-Zeile, die es nicht lesen kann, beendet das Skript mit einem Fehler.
+
 **Beim Lesen:** Zeit und Schaden verschiedener Arten nur vergleichen, wenn alle drei den Raum gleich oft geräumt haben. Wenige Seeds streuen stark; für eine Werte-Entscheidung mehr Seeds nehmen. Die Zahlen sagen, was *dieser* Bot schafft (siehe unten). **Nicht dabei:** Der Gruftwächter kommt nur in Ebenen mit Boss-Raum vor, in einem einzelnen Kampfraum also nie; Gaben und Stufenaufstiege aus früheren Räumen fehlen.
 
 #### Reaktionszeit (`--reaction`)
@@ -305,6 +307,8 @@ Sekunden, die eine Drohung auf dem Bildschirm stehen muss, bevor der Bot ihr aus
 4. Kommt nichts frei und will die Grundregel ausweichen, geht der Ausweichschritt in die Richtung des Rückzugs. Ohne Richtung drückt er ihn nie nach vorn zum Gegner.
 
 Ein Weg in einen Gegner hinein zählt nicht als frei. Höhen (Bolzen, Haken, Fledermaus, Lichtring) zählen ab dem Boden, auch während er in der Luft ist.
+
+**Lichtring auf Stufen und Props (#708):** Der Bot rechnet nach derselben Regel wie das Spiel seit #1780 – wer steht, wird getroffen, wer springt, weicht aus. Die Ringhöhe zählt ab dem Boden des Gruftwächters und ab dem, worauf der Bot steht oder wovon er abgesprungen ist (Stufe, Prop). Sicher ist das Stehen nur, wenn diese Fläche mehr als `raisedStand.reach` über dem Gruftwächter liegt. Vorher hielt er schon eine Stufe von Ringhöhe für sicher und blieb stehen. **Grenze:** Gorms Wellen rechnet er weiter ab dem Boden der Zelle, ohne Sprünge von Props oder Stufen.
 
 **Gorms Sturm:** Solange Gorm warnt, dreht er sich mit dem Ziel und läuft erst dann dorthin, wo es beim Start steht. Der Bot rechnet so: Während der Warnung geht er weg von ihm, den Ausweichschritt zur Seite bezahlt er frühestens 0,15 s vor dem Start. Von ganz nah (unter etwa 2,5 m beim Start) reicht auch der Schritt nicht.
 
@@ -339,6 +343,7 @@ Seit #1514 sieht der Bot auch den **Gruftwächter** als Gegner (vorher griff er 
 | Schlüssel (Lage, Id) | `FightMemory.KnowsKey` | Nur mit freier Sichtlinie oder einmal gesehen. Core kennt kein `KnownKeys` wie `KnownBloodVials`; der Bot merkt sie sich selbst. |
 | Blutflaschen | `GameWorld.KnownBloodVials` | Ja: die Karte zeigt sie, sobald der Raum entdeckt ist. |
 | Eigenes Leben, Ausdauer, Munition, Nachladen, Schlüssel, Gabenangebot, Stufe, am Boden | `Player` | Ja, Anzeige am Bildschirm. |
+| Worauf er zuletzt stand (#708) | `Player.LastStoodAt` | Ja, es ist sein eigener Stand. |
 | Raum: Zellen, Art, „geräumt“ | `RoomState` | Ja: Grundriss und Karte; dass ein Kampfraum nicht geräumt ist, zeigen die verschlossenen Türen und Gitter. **Wo** der Gegner darin steht, liest der Bot nicht. |
 | Türen (offen, Art, kann man bedienen, Lage, Räume dahinter), Treppe | `GameWorld.Doors`, `Stairs` | Ja, sichtbar. Der Weg über die Türen zum Bossraum ist die dokumentierte Route (unverändert). |
 | Raster der Zellen für freie Wege | `Pathfinder` | Grundriss ja; **Grenze:** der Wegfinder kennt auch Zellen jenseits der Sicht (eine Vereinfachung, die den Bot eher stärker macht). |
@@ -408,7 +413,9 @@ Der Modus `stuck` (Issue #591, geschärft in #670) sucht Gegner, die einen Spiel
 stuck: ghoul: 2653 watched, longest still without an attack 185 ticks (ghoul 39, seed 6, room 15 in the middle), hangs from 192 ticks (7 short)
 ```
 
-Gleich lange Stillstände nennen den ersten, also den kleinsten Seed des Laufs. Ticks, in denen ein Ghul im obigen Sinn hinter einem Gegner wartet, zählen hier nicht mit; ein Ghul, der sich erst kurz vor dem Ende seines Stillstands vom Nachbarn löst, aber schon. So einer war beim Stand von #699 der Ghul von Seed 11: Mit der Schwelle auf 182, 144 oder 96 Ticks herabgesetzt stand er beim Erreichen gedrückt und wurde kein Befund (#699). Ausgewertet wird in `LongestStillSpells` (`src/SilverAndAsh.Core/Diagnostics/`), getestet in `LongestStillSpellsTests`.
+Hat der Gegner in diesem Stillstand gedrückt hinter einem anderen gewartet, steht hinter der Zahl, wie viele der Ticks das waren (#708): `185 ticks, 120 of them pressed against another enemy`.
+
+Gleich lange Stillstände nennen den ersten, also den kleinsten Seed des Laufs. Gedrückte Ticks zählen in die Länge eines Stillstands mit und werden getrennt ausgewiesen; nur **solange** ein Ghul im obigen Sinn hinter einem Gegner wartet, wird sein Stillstand nicht als längster festgehalten. Ein Ghul, der sich erst kurz vor dem Ende seines Stillstands vom Nachbarn löst, steht also mit der ganzen Länge da. So einer war beim Stand von #699 der Ghul von Seed 11: Mit der Schwelle auf 182, 144 oder 96 Ticks herabgesetzt stand er beim Erreichen gedrückt und wurde kein Befund (#699). Ausgewertet wird in `LongestStillSpells` (`src/SilverAndAsh.Core/Diagnostics/`), getestet in `LongestStillSpellsTests`.
 
 **Die Ghul-Schwelle ist knapp:** In den Seeds 1..40 liegt der längste Stillstand eines Ghuls unter der Schwelle bei 185 Ticks, 7 unter den 192. Eine Änderung an Ghul oder Level kann daraus einen Befund machen; dann zuerst den genannten Seed nachspielen und den Ort ansehen, nicht `Margin` erhöhen.
 
