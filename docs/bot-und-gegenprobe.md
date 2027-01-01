@@ -601,3 +601,92 @@ Belegte Proben für `slam` (#629), jeweils `slam --seeds 1`:
 | In `PushOutOf`, Zweig der Gegner: `enemy.PlaceAt(PushedInto(…, enemy.Body.Radius));` → `enemy.PlaceAt(PushedInto(…, enemy.Body.Radius) + new Vector3(0.6f, 0f, 0.6f));` | Exit `1`, „in the stone of the boss portal“: Gorm 7, Ghul 13, Fledermaus 15; dazu Ghule und Fledermäuse in der sperrenden Tür |
 
 Überlebt die Probe, zuerst das Raster prüfen: Ein Fehler, der nur an einer schmalen Stelle auftritt (etwa am Rand eines Bogens, #629), fängt der Bot nur, wenn sein Raster bis dorthin reicht. `slam` geht deshalb quer zum Durchgang alle 5 cm und nimmt die erste freie Tiefe, statt feste Punkte abzulaufen. Dass das Raster fein genug bleibt, sichern die Untergrenzen (siehe *Übersprungene Plätze*).
+
+## Alt gegen neu vergleichen (`tools/core_vergleich.py`)
+
+Die Frage „Verhält sich das Spiel ohne die neue Funktion genauso wie vorher?“ beantwortet ein Aufruf aus dem eigenen Arbeitsordner (Issue #1496):
+
+```
+git fetch origin
+python tools/core_vergleich.py
+```
+
+Er vergleicht `origin/main` (*alt*) mit dem **Arbeitsstand** (*neu*: alles, was gerade auf der Platte liegt, auch Nicht-Committetes). Beide Stände werden als Kopie unter `tmp/vergleich/` gebaut, also ohne zweiten Worktree, ohne die `bin`-Ordner des Repositorys anzufassen und ohne etwas nach `C:` zu schreiben (`TEMP` zeigt während des Laufs in den Arbeitsordner).
+
+**Das Werkzeug holt selbst nichts:** `origin/main` ist der Stand vom letzten `git fetch`, auch von dem einer anderen Sitzung im selben Repository. Hat er Commits, die der Arbeitsstand nicht hat, sagt das Werkzeug das gleich zu Beginn; dann ist `--alt merge-base` richtig.
+
+Auf einem Rechner mit vielen Sitzungen gehört der Aufruf wie jeder schwere Lauf in die Warteschlange: `python -X utf8 <Pfad>/schwerlauf.py -- python -X utf8 tools/core_vergleich.py …`.
+
+**Ergebnis:**
+
+```
+gleich: 837 Laeufe (Modus x Seed: fight 1, prints 200, boss 6, death 6, furnished 600, hunt 24)
+```
+
+```
+UNTERSCHIED in 1 von 22 Auftraegen; verglichen: 837 Laeufe (...)
+  fight seed 1, Zeile 1 (3 Zeilen verschieden):
+    alt: seed 1 Pistol: LOST after ...
+    neu: seed 1 Pistol: WON after ...
+Einzelheiten: ...\tmp\vergleich\bericht.txt
+```
+
+| Exit-Code | Bedeutung |
+|---|---|
+| `0` | gleich |
+| `1` | Unterschied, mit den abweichenden Zeilen |
+| `2` | keine Aussage: nicht baubar, Bot endet mit einem anderen Code als 0 oder 1 oder ohne `SUMMARY`, Ausnahme aus dem Spiel in einem Lauf, Zeitgrenze, Abbruch, falscher Aufruf |
+
+Die Einzelheiten stehen in `tmp/vergleich/bericht.txt` (höchstens 200 KB, je Aufruf neu). Fängt der Bot eine Ausnahme aus dem Spiel („`… threw …Exception`“), ist das nie „gleich“, auch wenn beide Stände dieselbe werfen: Der Rest des Szenarios ist dann nicht gespielt worden.
+
+**Abbruch:** Der Arbeitsordner wird am Ende entfernt, auch nach einem Fehler oder Strg+C. Der Vergleich läuft in einem eigenen Prozess unter einem Aufpasser. Wird der Vergleich hart beendet (Task-Manager, `taskkill`, `Stop-Process`), meldet der Aufpasser `2` statt des Codes, den der Beender setzt (oft `1`). Wird der Aufpasser selbst hart beendet, enden alle Prozesse darunter mit, aber seinen Exit-Code bestimmt dann allein der Beender; es fehlt die Zeile `gleich:` oder `UNTERSCHIED`. In beiden Fällen bleibt der Arbeitsordner liegen, und der nächste Aufruf entfernt ihn. Gelöscht wird nur, was das Werkzeug an seiner Sperrdatei `lauf-*.lock` als eigenen Ordner erkennt.
+
+| Option | Wirkung |
+|---|---|
+| `--alt <commit>` | Vergleichsstand, Standard `origin/main`. `--alt merge-base` nimmt den gemeinsamen Stand mit `origin/main`: richtig, wenn `main` seit dem Abzweigen weitergegangen ist (das Werkzeug weist darauf hin). |
+| `--neu <commit>` | Statt des Arbeitsstands ein Commit, ohne Checkout. Einen PR prüfen: `git fetch origin pull/<nr>/head`, dann `--neu FETCH_HEAD --alt merge-base`. |
+| `--modi a,b` / `--modi alle` | Bot-Modi. Standard: `fight,prints,boss,death,furnished,hunt`, `fight` dabei nur mit Seed 1. `alle` nimmt jeden Modus des Bots, auch `fight`. |
+| `--seeds 1..20` | Seeds für alle gewählten Modi; sonst hat jeder Modus seine eigenen (Tabelle unten). |
+| `--waffe whip` | Nur diese Waffe im Modus `fight`. |
+| `-- <Schalter>` | Was hinter `--` steht, bekommt der Bot beider Stände, z. B. `--modi furnished -- --walk 12` oder `--modi fight -- --room all`. Der Bot lehnt Schalter ab, die nicht zum Modus passen (Exit-Code `2`). |
+| `--setze name=wert` | Ändert einen Wert der `balance.json` **nur in der Kopie des neuen Stands**, z. B. `--setze player.dashDistance=4` (mehrfach möglich). So fragt man „gleich wie vorher, wenn der neue Wert auf 0 steht?“, ohne eine Datei anzufassen. |
+| `--bot alt` / `--bot neu` | Beide Stände mit demselben Bot spielen. Standard: jeder mit seinem eigenen; ändert der PR den Bot, weist das Werkzeug darauf hin. |
+| `--prozesse 2` | Läufe nebeneinander (Standard 2). Gebaut wird immer mit `-m:2`. |
+| `--zeitlimit 900` | Sekunden je Lauf. |
+| `--repo <ordner>` | Der Arbeitsstand eines anderen Ordners. Die Arbeitsdateien bleiben trotzdem unter `tmp/` des Ordners, aus dem der Aufruf kommt. |
+
+**Was „gleich“ heißt:** Auf den gefahrenen Wegen gab es keinen Unterschied, nicht mehr. Der Bot spielt jede Ebene immer gleich; was er nie erreicht, ist damit nicht belegt. Trifft kein Modus die geänderte Stelle, braucht es eigene Fragen.
+
+### Laufzeit je Modus
+
+Gemessen am 01.01.2027 mit `--modi alle` bei 100 % CPU-Last (gleiche Stände, `--prozesse 2`), Wandzeit je Modus (etwa die Summe der Prozesszeiten beider Stände, geteilt durch 2). Auf einem freien Rechner deutlich weniger (nicht gemessen).
+
+| Modus | Seeds | Sekunden | im Standard |
+|---|---|---|---|
+| `fight` | 1..6 | 1461 | nur Seed 1 |
+| `prints` | 1..200 | 84 | ja |
+| `boss` | 1..6 | 12 | ja |
+| `death` | 1..6 | 41 | ja |
+| `furnished` | 1..600 | 45 | ja |
+| `hunt` | 1..24 | 79 | ja |
+| `run` | 1..2 | 80 | |
+| `knives` | 1..6 | 183 | |
+| `arena` | 1..6 | 190 | |
+| `slam` | 1..6 | 140 | |
+| `bat` | 1..6 | 40 | |
+| `stuck` | 1..6 | 265 | |
+| `seeds` | 1..200 | 23 | |
+
+Der Standard-Aufruf (`fight` Seed 1, `prints`, `boss`, `death`, `furnished`, `hunt`) brauchte unter derselben Last 463 s Laufen. Dazu kommt das Bauen beider Stände (69 s). `--modi alle` brauchte 44 Minuten Laufen. Wer etwas an Wurfmessern, Arenatüren, Bosstür, Fledermaus oder hängenden Gegnern ändert, nennt den passenden Modus in `--modi`.
+
+### Eigene Fragen an beide `Core.dll` (`--frage`)
+
+Für Fragen, die der Bot nicht stellt (Lauf, Strahl, Sicht, Wegfindung …), schreibt man ein kleines C#-Programm. Das Werkzeug baut es zweimal, gegen die alte und die neue `Core.dll`, lässt beide laufen und vergleicht die Ausgabe Zeile für Zeile:
+
+```
+python tools/core_vergleich.py --frage tools/core_vergleich_beispiel.cs -- 1 50
+```
+
+Was hinter `--` steht, bekommt das Programm als Argumente. Vorlage mit den Regeln (Arbeitsverzeichnis ist der jeweilige Stand, keine Zeiten ausgeben, bei Millionen Fragen Prüfsummen je Seed): `tools/core_vergleich_beispiel.cs`. `--frage` nimmt auch einen Ordner mit mehreren `.cs`-Dateien. Das Programm darf auch lesen, was `Core` für sich behält (`internal`). Eigene Programme liegen unter `tmp/`; was wiederkehrt, kommt nach `tools/`. Fragt das Programm etwas, das es nur in einem der beiden Stände gibt, scheitert dessen Bau (Exit-Code `2`).
+
+**Prüfung des Werkzeugs:** `python tools/core_vergleich.tests.py` (läuft nicht in der CI; wer das Werkzeug oder die Bot-Modi ändert, führt sie selbst aus).
