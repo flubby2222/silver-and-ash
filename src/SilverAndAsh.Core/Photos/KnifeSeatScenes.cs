@@ -30,8 +30,9 @@ internal static class KnifeSeatScenes
     // The bat is small and its wings are wide: nearer to its middle.
     private static readonly Vector2[] BatAims = [new(0f, 0.5f), new(0.8f, 0.5f), new(-1.1f, 0.6f)];
 
-    // A deadly hit: the ghoul falls to the second knife, the bat to the first.
+    // A deadly hit: the ghoul falls to one knife in its weak spot, or to the second of two; the bat to the first.
     private static readonly Vector2[] DeadlyAims = [new(0f, 0.62f), new(0.95f, 0.5f)];
+    private static readonly Vector2[] DeadlyWeakSpotAims = [new(0f, 0.62f)];
     private static readonly Vector2[] DeadlyBatAims = [new(0.8f, 0.5f)];
 
     public static MotionScene[] Clips() =>
@@ -45,10 +46,10 @@ internal static class KnifeSeatScenes
         View("ghoul", "a ghoul that runs at the player", 10),
         View("bat", "a flying bat", 6),
         View("warden", "a crypt warden that walks at the player", 8),
-        Deadly("ghoul", "a ghoul, which falls to the second", near: true),
-        Deadly("bat", "a bat, which falls to the first", near: true),
-        Deadly("ghoul", "a ghoul, which falls to the second", near: false),
-        Deadly("bat", "a bat, which falls to the first", near: false),
+        Deadly("ghoul", "a ghoul, which falls to one in its weak spot", 6, DeadlyWeakSpotAims, near: true),
+        Deadly("bat", "a bat, which falls to the first", 6, DeadlyBatAims, near: true),
+        Deadly("ghoul", "a ghoul, which falls to the second", 12, DeadlyAims, near: false),
+        Deadly("bat", "a bat, which falls to the first", 6, DeadlyBatAims, near: false),
     ];
 
     private static MotionScene Near(string enemy, string words) =>
@@ -61,9 +62,9 @@ internal static class KnifeSeatScenes
             studio => Thrown(World(studio, enemy, metres, moves: true), near: false),
             FrameEvery: 1);
 
-    private static MotionScene Deadly(string enemy, string words, bool near) =>
+    private static MotionScene Deadly(string enemy, string words, int metres, Vector2[] aims, bool near) =>
         new($"knives-in-{enemy}-deadly-{(near ? "near" : "view")}", $"Throwing knives at {words}, seen {(near ? "from beside it" : "out of the player's eyes")}: the trail of the deadly one goes straight on into the figure (issue #1875).",
-            studio => Thrown(World(studio, enemy, !near && enemy == "ghoul" ? 12 : 6, moves: !near, mortal: true), near, enemy == "bat" ? DeadlyBatAims : DeadlyAims),
+            studio => Thrown(World(studio, enemy, metres, moves: !near, mortal: true), near, aims),
             FrameEvery: 1);
 
     private static PhotoSetup Thrown(GameWorld world, bool near, Vector2[]? only = null)
