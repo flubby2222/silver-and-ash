@@ -141,18 +141,22 @@ public class CrossbowSkeletonLedgeTests
         Assert.Equal(1f, skeleton.Position.Y, 0.001f);
     }
 
-    // Its middle is 0.2 m from the cell in the north and 0.3 m from the one in the west, all others are at 0.
+    // Its middle is 0.2 m from the cell in the north and 0.3 m from the one in the west. Heights are over the floor of all others.
     [Theory]
-    [InlineData(1f, 1f, 2.3f, 1.99f)] // both as high: the nearer one
-    [InlineData(0.7f, 1f, 1.99f, 2.2f)] // it stands on the higher one
-    [InlineData(-1f, 1f, 1.99f, 2.2f)] // a wall is no footing
-    [InlineData(0.4f, 0.4f, 2.3f, 2.2f)] // no higher than a step: where it is
-    [InlineData(0f, 0f, 2.3f, 2.2f)]
-    public void The_foothold_is_the_nearest_point_over_the_floor_it_stands_on(float north, float west, float x, float z)
+    [InlineData(0f, 1f, 1f, 2.3f, 1.99f)] // both as high: the nearer one
+    [InlineData(-1f, 1f, 1f, 2.3f, 1.99f)] // at the edge of a pit
+    [InlineData(0f, 0.7f, 1f, 1.99f, 2.2f)] // it stands on the higher one
+    [InlineData(0f, -1f, 1f, 1.99f, 2.2f)] // a wall is no footing
+    [InlineData(0f, 0.4f, 0.4f, 2.3f, 2.2f)] // no higher than a step: where it is
+    [InlineData(0f, 0f, 0f, 2.3f, 2.2f)]
+    public void The_foothold_is_the_nearest_point_over_the_floor_it_stands_on(float low, float north, float west, float x, float z)
     {
-        static Cell Of(float height) => new(height < 0f, MathF.Abs(height), 5f);
-        var level = LevelParser.Parse("P..\n...\n...").WithCells([(1, 0, Of(north)), (0, 1, Of(west))]);
-        var at = new Vector3(2.3f, MathF.Max(north, west), 2.2f);
+        Cell Of(float height) => new(height < 0f, low + MathF.Abs(height), 5f);
+        var level = LevelParser.Parse("P..\n...\n...").WithCells(
+            from cellX in Enumerable.Range(0, 3)
+            from cellZ in Enumerable.Range(0, 3)
+            select (cellX, cellZ, Of((cellX, cellZ) == (1, 0) ? north : (cellX, cellZ) == (0, 1) ? west : 0f)));
+        var at = new Vector3(2.3f, low + MathF.Max(north, west), 2.2f);
 
         var foothold = Foothold.Of(level, at, BodySizes.CrossbowSkeleton.Radius, BodySizes.CrossbowSkeleton.Height, BodySizes.Player.StepHeight);
 
