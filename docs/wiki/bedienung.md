@@ -82,9 +82,9 @@ Aufruf: `dotnet run --project src/SilverAndAsh.Game -- <Optionen>`. Ein unbekann
 | `--input-script <datei>` | spielt Tasten und Mausklicks aus einer Textdatei, ohne Tastatur und Maus ([Eingabe-Skript](../eingabe-skript.md)) |
 | `--showroom`, `--look <1-4>` | Schauraum (`--look` nur damit) |
 | `--course` | Prüfstrecke ([pruefstrecke.md](../pruefstrecke.md)) |
-| `--photo`, `--clip`, `--bench`, `--out` | Bildschirmfotos, Clips, Messläufe ([foto-skript.md](../foto-skript.md)); `--out` nur mit `--photo` oder `--clip` |
+| `--photo`, `--clip`, `--bench`, `--out` | Bildschirmfotos, Clips, Messläufe ([foto-skript.md](../foto-skript.md)); `--out` nur mit `--photo`, `--clip` oder `--hidden --input-script` |
 | `--clip-times` | schreibt zu jedem Bild eines Clips die Zeit mit und nennt das längste; nur mit `--clip` und `--hidden` ([foto-skript.md](../foto-skript.md)) |
-| `--hidden` | verborgen: kein Fenster, kein Ton, der Datenordner des Spielers bleibt unberührt; nur mit `--photo`, `--clip` oder `--bench`, bei `--photo` und `--clip` nur mit `--out` ([foto-skript.md](../foto-skript.md)) |
+| `--hidden` | verborgen: kein Fenster, kein Ton, der Datenordner des Spielers bleibt unberührt; nur mit `--photo`, `--clip`, `--bench` oder `--input-script`; bei `--photo`, `--clip` und `--input-script` nur mit `--out` ([foto-skript.md](../foto-skript.md), [eingabe-skript.md](../eingabe-skript.md)) |
 | `--smoke` | Rauchtest, nur allein |
 
 Einschränkungen: In der Release-Version brechen `--smoke`, `--showroom`, `--course`, `--bench`, `--photo`, `--clip`, `--clip-times`, `--hidden`, `--look`, `--window`, `--speed`, `--give` und `--input-script` mit der Meldung ab, sie gingen nur in der Debug-Version (`dotnet run`); die Release-Version startet dann nicht. Die genauen Wertebereiche und Kombinationsverbote jeder Option sind nur für die oben genannten gelesen; der Rest: ungeprüft.

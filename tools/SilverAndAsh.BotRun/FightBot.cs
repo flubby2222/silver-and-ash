@@ -97,15 +97,7 @@ internal sealed partial class FightBot
     }
 
     /// <summary>The input of the next tick.</summary>
-    public PlayerInput Next()
-    {
-        var player = _world.Player;
-        UpdateRoom();
-        _memory.Look(player, _room);
-        _threats.Watch(player, _memory.Seen);
-        var input = Evade(player, Choose(player));
-        return player.PendingBoons > 0 ? input with { ChooseBoon = player.CurrentOffer[0] } : input;
-    }
+    public PlayerInput Next() => Next(_ => null);
 
     private PlayerInput Choose(Player player)
     {
@@ -375,7 +367,12 @@ internal sealed partial class FightBot
             return PlayerInput.None;
         }
 
-        var (door, next) = hop;
+        return Through(player, hop.Door, hop.Next);
+    }
+
+    // Through a door of the room the bot stands in, into the room behind it: walks up to it, opens it with F.
+    private PlayerInput Through(Player player, Door door, RoomState next)
+    {
         if (door.IsOpen)
         {
             return EntryPoint(door, next) is { } entry ? WalkTo(entry) : PlayerInput.None;
@@ -403,8 +400,9 @@ internal sealed partial class FightBot
         return Play.Interact;
     }
 
-    // The middle of the cell in front of a door (any side) that can be walked to from here. Found once per door.
-    private Vector3? NearSide(Door door)
+    // The middle of the cell in front of a door (any side, but none of the room behind) that can be walked to from here.
+    // Found once per door.
+    private Vector3? NearSide(Door door, RoomState? behind = null)
     {
         if (_nearSides.TryGetValue(door.Id, out var known))
         {
@@ -415,7 +413,8 @@ internal sealed partial class FightBot
         var from = Play.Cell(_world.Player.Position);
         var found = door.Cells
             .SelectMany(cell => new[] { (cell.X + 1, cell.Z), (cell.X - 1, cell.Z), (cell.X, cell.Z + 1), (cell.X, cell.Z - 1) })
-            .Where(cell => level.IsInside(cell.Item1, cell.Item2) && !door.Cells.Contains(cell))
+            .Where(cell => level.IsInside(cell.Item1, cell.Item2) && !door.Cells.Contains(cell)
+                && behind?.Cells.Contains(cell) != true)
             .Select(cell => level.CellCenter(cell.Item1, cell.Item2))
             .OrderBy(point => Play.Distance(point, _world.Player.Position))
             .Where(point => Pathfinder.FindPath(level, from, Play.Cell(point)) is not null)

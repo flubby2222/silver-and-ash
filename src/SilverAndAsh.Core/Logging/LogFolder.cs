@@ -23,12 +23,15 @@ public static class LogFolder
     public static string ToolFolder(string tempFolder) => Path.Combine(tempFolder, "SilverAndAsh-tools", "logs");
 
     /// <summary>
-    /// The log folder for a start with <paramref name="args"/>: <see cref="ToolFolder"/> of <paramref name="tempFolder"/> for a
-    /// tool run, otherwise <see cref="RoundFolder"/> of <paramref name="localAppData"/>. Looked at before the arguments are
-    /// parsed, because the log must exist before a wrong argument can be reported in it.
+    /// The log folder for a start with <paramref name="args"/>: <c>logs</c> in the folder of a hidden drive (issue #1866),
+    /// else <see cref="ToolFolder"/> of <paramref name="tempFolder"/> for a tool run, otherwise <see cref="RoundFolder"/> of
+    /// <paramref name="localAppData"/>. Looked at before the arguments are parsed, because the log must exist before a wrong
+    /// argument can be reported in it.
     /// </summary>
     public static string For(IReadOnlyList<string> args, string localAppData, string tempFolder) =>
-        IsToolRun(args) ? ToolFolder(tempFolder) : RoundFolder(localAppData);
+        HiddenDrive.FolderIn(args, localAppData) is { } drive ? Path.Combine(drive, "logs")
+        : IsToolRun(args) ? ToolFolder(tempFolder)
+        : RoundFolder(localAppData);
 
     /// <summary>True if one of <paramref name="args"/> is an option of a tool run.</summary>
     public static bool IsToolRun(IReadOnlyList<string> args) =>

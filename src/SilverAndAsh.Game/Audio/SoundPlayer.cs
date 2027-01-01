@@ -79,6 +79,16 @@ internal sealed class SoundPlayer : IDisposable
     public bool IsMuted => FocusPause.Silent(_mutedByKey, _windowFocused);
 
     /// <summary>
+    /// A player that is never heard and opens no sound device - for a hidden drive (issue #1866). The game plays its
+    /// sounds as always; they go nowhere, as on a machine without a sound device.
+    /// </summary>
+    public static SoundPlayer Silent(FileLog? log)
+    {
+        log?.Info("No sound device is opened.");
+        return new SoundPlayer(false, [], [], null, log);
+    }
+
+    /// <summary>
     /// Opens the sound device and loads the short sounds and the music from <paramref name="directory"/> (not the old
     /// ambience, which the catacomb music replaces).
     /// Call after the window is open.

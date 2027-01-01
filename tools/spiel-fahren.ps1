@@ -32,7 +32,8 @@
 .PARAMETER VorArgumente
   Argumente vor --input-script, mit | getrennt (nur fuer Tests mit einem Ersatzprogramm).
 .PARAMETER Versteckt
-  Startet das Programm ohne sichtbares Fenster (nur fuer Ersatzprogramme in Tests; das Spiel braucht sein Fenster).
+  Startet das Programm ohne sichtbares Fenster (nur fuer Ersatzprogramme in Tests; das Spiel selbst faehrt mit
+  --hidden --out versteckt und braucht dieses Werkzeug dann nicht, siehe docs/eingabe-skript.md).
 .PARAMETER Weitere
   Weitere Startschalter fuers Spiel, z. B. --seed 7. Mit -File mit | trennen: -Weitere '--seed|7'. Beim Vergleich (-ExeAlt) kommt
   --seed 7 dazu, ausser die Schalter nennen --seed oder --showroom. Auch mit --level bleibt --seed 7 noetig, die Welt wuerfelt mit dem Seed.
