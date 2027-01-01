@@ -176,6 +176,25 @@ public class LevelRunTableTests
         Assert.Equal(here, Play.Cell(fromHere!.Value));
     }
 
+    // Seed 121: from off the corner of this secret wall the blade went past it, for as long as the bot tried.
+    [Fact]
+    public void ASecretWall_FallsWhenStruckFromOffItsCorner()
+    {
+        var world = Zero.NewRun(121, Values with { Player = Values.Player with { MaxHealth = 1_000_000 } });
+        var wall = world.Doors.Single(door => door.Kind == DoorKind.Cracked && door.Cells.Contains((50, 55)));
+        var play = new Play(world, new Report(holdLines: true), "wall");
+        var bot = new RunBot(play, new FightBot(play, WeaponKind.SilverBlade, Values), Values, RunOrder.All);
+        var secret = world.Rooms[wall.RoomB];
+        play.PlaceAt(new Vector3(102.8f, world.Level.CellCenter(51, 56).Y, 112.4f));
+
+        for (var tick = 0; tick < 60 * 10 && !wall.IsOpen && !wall.IsCrumbling; tick++)
+        {
+            play.Tick(bot.StrikeWall(world.Player, wall, secret));
+        }
+
+        Assert.True(wall.IsOpen || wall.IsCrumbling, $"the wall still stands, the player at {world.Player.Position}");
+    }
+
     [Fact]
     public void WalkingToAndFro_RunsOutOfTime_AndGettingOnDoesNot()
     {

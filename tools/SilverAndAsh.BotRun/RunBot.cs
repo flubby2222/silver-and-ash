@@ -483,12 +483,14 @@ internal sealed class RunBot
         return _fight.Toward(SideOf(player, (ChoreKind.Prop, piece.Id), (low + high) / 2f, (high - low) / 2f, null));
     }
 
-    // A secret wall: walk up to it and strike it.
-    private PlayerInput StrikeWall(Player player, Door wall, RoomState next)
+    // A secret wall: walk up to it and strike it. From beside a corner of it the blade goes past: then the cell before it
+    // first, as from farther away.
+    internal PlayerInput StrikeWall(Player player, Door wall, RoomState next)
     {
         var middle = (wall.BoxMin + wall.BoxMax) / 2f;
         var away = Outside(player.Position, wall.BoxMin, wall.BoxMax);
-        if (away > 1.2f && _fight.CellBefore(wall, next) is { } before && Play.Distance(player.Position, before) > 0.4f)
+        if ((away > 1.2f || IsAtACorner(player.Position, wall.BoxMin, wall.BoxMax))
+            && _fight.CellBefore(wall, next) is { } before && Play.Distance(player.Position, before) > 0.4f)
         {
             return _fight.Toward(before);
         }
@@ -507,6 +509,10 @@ internal sealed class RunBot
     // How far (flat) a spot lies outside a box.
     private static float Outside(Vector3 at, Vector3 low, Vector3 high) => new Vector2(
         at.X - Math.Clamp(at.X, low.X, high.X), at.Z - Math.Clamp(at.Z, low.Z, high.Z)).Length();
+
+    // True where a spot lies outside a box both ways (flat): off its corner, not in front of one of its sides.
+    private static bool IsAtACorner(Vector3 at, Vector3 low, Vector3 high) =>
+        (at.X < low.X || at.X > high.X) && (at.Z < low.Z || at.Z > high.Z);
 
     // A spot beside a thing to use or strike it from: its front first, then the side nearest to the bot - and the next
     // one every few seconds while the chore is not done.
