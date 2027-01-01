@@ -150,13 +150,14 @@ public class ShotWidthTests
 
     [Theory]
     [MemberData(nameof(Guns))]
-    public void Nobody_beside_or_behind_the_eyes_is_hit_by_a_shot_forwards(WeaponKind gun)
+    public void Nobody_behind_the_eyes_is_hit_by_a_shot_forwards(WeaponKind gun)
     {
+        // Over the head, where no player's own body keeps it away: nearest to the eyes, and farther from every place before them.
         var level = Hall().WithEnemies([], [(5, 5)]);
         var world = new GameWorld(level, 1, Width(gun, 0.25f));
         world.Player.PlaceAt(new Vector3(DummyX, 0f, 11f));
         var bat = world.Bats[0];
-        bat.PlaceAt(world.Player.EyePosition - new Vector3(0f, 0.1f, bat.Body.Radius + 0.1f));
+        bat.PlaceAt(world.Player.EyePosition + new Vector3(0f, 0.2f, -bat.Body.Radius - 0.05f));
 
         Assert.NotNull(ThrownKnives.Passing(level, bat, world.Player.EyePosition, world.Player.EyePosition, world.Player.View.Forward, 10f, 0.25f));
         Assert.Empty(Shoot(world, gun).OfType<BatHit>());
@@ -458,14 +459,17 @@ public class ShotWidthTests
     private static readonly float Step = Balance.Default.KnifeFlight.Speed * SimulationClock.SecondsPerTick;
 
     // A knife thrown straight along +Z past `posts`, moved one tick; what it struck, and the knives.
-    private static (List<(ITarget Target, HitZone Zone)> Struck, ThrownKnives Knives) OneTick(float range, bool counts, params Post[] posts)
+    private static (List<(ITarget Target, HitZone Zone)> Struck, ThrownKnives Knives) OneTick(float range, bool counts, params Post[] posts) =>
+        OneTickFrom(Hand, range, counts, posts);
+
+    private static (List<(ITarget Target, HitZone Zone)> Struck, ThrownKnives Knives) OneTickFrom(Vector3 hand, float range, bool counts, params Post[] posts)
     {
         var level = Hall();
         var thrower = new Player(level, new Random(0));
         var knives = new ThrownKnives();
         var struck = new List<(ITarget, HitZone)>();
         knives.Throw(
-            thrower, WeaponKind.ThrowingKnives, Hand, Vector3.UnitZ, Balance.Default.KnifeFlight, range, width: new ShotWidthBalance { Enemies = 0.1f });
+            thrower, WeaponKind.ThrowingKnives, hand, Vector3.UnitZ, Balance.Default.KnifeFlight, range, width: new ShotWidthBalance { Enemies = 0.1f });
         knives.Move(
             level, posts, (_, target, zone) =>
             {
@@ -492,6 +496,15 @@ public class ShotWidthTests
 
         // ... unless its flight ends before.
         Assert.Equal([(late, HitZone.Body)], OneTick(Step, true, late).Struck);
+    }
+
+    [Fact]
+    public void A_knife_that_meets_the_wall_before_it_is_nearest_to_someone_strikes_them_there()
+    {
+        // The wall at z = 22 m is 0.3 m ahead of the hand, the middle of the post 3 cm further.
+        var post = new Post(0, new CylinderBody(new Vector3(Hand.X + 0.35f, 0f, 22.03f), 0.3f, 1.8f));
+
+        Assert.Equal([(post, HitZone.Body)], OneTickFrom(Hand with { Z = 21.7f }, 40f, true, post).Struck);
     }
 
     [Fact]
@@ -536,8 +549,12 @@ public class ShotWidthTests
         var dummy = world.Dummies[0];
 
         // Mirrored at the wall x = 0: the line to the mirror image of a point close beside the dummy.
-        var beside = dummy.Position + new Vector3(0f, 1.2f, -BodySizes.Dummy.Radius - 0.05f);
         world.Player.PlaceAt(new Vector3(9f, 0f, 2f));
+        var way = Vector3.Normalize(dummy.Position - (world.Player.Position with { X = -world.Player.Position.X }));
+        var aside = new Vector3(way.Z, 0f, -way.X);
+        var beside = dummy.Position + new Vector3(0f, 1.2f, 0f) + (aside * (BodySizes.Dummy.Radius + 0.05f));
+        Assert.Null(Raycast.AgainstCylinder(beside - (way * 3f), way, dummy.Body));
+        Assert.False(WideShot.IsOpen(level, world.Player.EyePosition, beside));
         PhotoStudio.Face(world.Player, beside with { X = -beside.X });
 
         var events = Shoot(world, WeaponKind.ThrowingKnives);
