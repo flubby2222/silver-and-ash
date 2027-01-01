@@ -51,6 +51,9 @@ public sealed partial class MenuLayout
     /// <summary>The height of the board of the equipment page, ending above the HUD's weapon row.</summary>
     public const int ShrineHeight = 380;
 
+    /// <summary>The air a text keeps to the picture of a weapon, in pixels.</summary>
+    public const int TileGap = 2;
+
     // How far the frame of the board and its rivets reach into its rectangle.
     private const int BoardFrameReach = 7;
 
