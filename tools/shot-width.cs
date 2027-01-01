@@ -118,8 +118,10 @@ static Balance Calm(Balance balance) => balance with
 
         var target = world.Targets.Single(target => target is not TrainingDummy);
         var body = target.ShotBodies[head && target.ShotBodies.Count > 1 ? 1 : 0];
-        PhotoStudio.Face(player, head && target is CryptWarden warden ? warden.WoundMiddle : body.Position + new Vector3(0f, body.Height / 2f, 0f));
-        player.Look(PlayerInput.None with { Look = off / ControlSettings.MouseSensitivity });
+        var to = (head && target is CryptWarden warden ? warden.WoundMiddle : body.Position + new Vector3(0f, body.Height / 2f, 0f)) - player.EyePosition;
+        var yaw = MathF.Atan2(to.X, to.Z) + off.X;
+        var pitch = MathF.Atan2(to.Y, new Vector2(to.X, to.Z).Length()) + off.Y;
+        PhotoStudio.Face(player, player.EyePosition + new Vector3(MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), MathF.Cos(yaw) * MathF.Cos(pitch)));
 
         var (struck, hard) = (false, false);
         var fired = false;

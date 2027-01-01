@@ -147,6 +147,61 @@ public class ShotWidthTests
         Assert.Empty(Shoot(world, gun).OfType<BatHit>());
     }
 
+    [Theory]
+    [MemberData(nameof(Guns))]
+    public void A_shot_passes_an_enemy_that_lies_on_the_ground(WeaponKind gun)
+    {
+        var world = new GameWorld(Hall((DummyCell.X, DummyCell.Z, 'D')), 1, Width(gun, 0.1f));
+        world.Player.PlaceAt(new Vector3(DummyX + BodySizes.Dummy.Radius + 0.05f, 0f, 3f));
+        world.Dummies[0].TakeDamage(1_000_000, new List<GameEvent>());
+        Assert.True(world.Dummies[0].IsDown);
+
+        var events = Shoot(world, gun);
+
+        Assert.InRange(Assert.Single(events.OfType<BulletImpact>()).Point.Z, 21.9f, 22.1f);
+    }
+
+    [Theory]
+    [MemberData(nameof(Guns))]
+    public void A_shot_just_beside_the_armour_of_a_crypt_warden_is_guarded_too(WeaponKind gun)
+    {
+        var balance = Width(gun, 0.1f);
+        var (world, warden, facing) = EnemyWorld("warden from the front", balance with { CryptWarden = balance.CryptWarden with { Speed = 0f } });
+        world.Player.PlaceAt(warden.Body.Position + (facing * 4f));
+        var chest = warden.Body.Position + new Vector3(0f, 1.2f, 0f);
+        PhotoStudio.Face(world.Player, chest + (new Vector3(facing.Z, 0f, -facing.X) * (warden.Body.Radius + 0.06f)));
+        Assert.Null(Raycast.AgainstCylinder(world.Player.EyePosition, world.Player.View.Forward, warden.Body));
+
+        var events = Shoot(world, gun);
+
+        Assert.Single(events.OfType<CryptWardenHit>());
+        var guarded = Assert.Single(events.OfType<HitGuarded>());
+        Assert.Equal(warden.Body.Radius, Vector2.Distance(new Vector2(guarded.Point.X, guarded.Point.Z), new Vector2(chest.X, chest.Z)), 0.02f);
+    }
+
+    [Theory]
+    [MemberData(nameof(Guns))]
+    public void A_shot_just_beside_the_roaring_gorm_does_not_touch_him(WeaponKind gun)
+    {
+        foreach (var roars in new[] { false, true })
+        {
+            var (world, gorm, facing) = GormWorld(Width(gun, 0.1f));
+            world.Player.PlaceAt(gorm.Body.Position + (facing * 4f));
+            PhotoStudio.Face(world.Player, gorm.Body.Position + new Vector3(0f, 1.2f, 0f) + (new Vector3(facing.Z, 0f, -facing.X) * (gorm.Body.Radius + 0.08f)));
+            if (roars)
+            {
+                world.Gorm!.BeginPhase2(new List<GameEvent>());
+            }
+
+            Assert.Equal(roars, gorm.Deflects);
+            world.Player.Equip(0, gun);
+            var events = Run(world, PlayerInput.None with { Shoot = true }, 12);
+
+            Assert.Equal(roars ? 0 : 1, events.OfType<GormHit>().Count());
+            Assert.Empty(events.OfType<AttackDeflected>());
+        }
+    }
+
     // ---- An exact shot stays as it is ------------------------------------------------------------------------------------
 
     public static TheoryData<string> Enemies => ["ghoul", "strong ghoul", "skeleton", "warden from behind", "warden from the front", "bat", "gorm"];
@@ -441,6 +496,17 @@ public class ShotWidthTests
         var near = new Post(1, Beside(0.2f));
 
         Assert.Equal([(near, HitZone.Body)], OneTick(40f, true, new Post(2, Beside(0.1f), deflects: true), far, near).Struck);
+    }
+
+    [Fact]
+    public void A_knife_that_bounces_off_someone_does_not_strike_whom_it_would_have_passed_behind()
+    {
+        var shield = new Post(0, new CylinderBody(new Vector3(Hand.X, 0f, Hand.Z + 0.35f), 0.2f, 1.8f), deflects: true);
+
+        var (struck, knives) = OneTick(40f, true, shield, new Post(1, Beside(0.4f)));
+
+        Assert.Empty(struck);
+        Assert.Empty(knives.Stuck);
     }
 
     // After a ricochet it comes from the stone: whom it passes then is seen from there, not from the hand.
