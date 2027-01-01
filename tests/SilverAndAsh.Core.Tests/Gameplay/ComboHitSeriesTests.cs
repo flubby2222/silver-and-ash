@@ -1,5 +1,7 @@
+using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Photos;
 using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Core.World;
 using Xunit.Abstractions;
@@ -37,9 +39,31 @@ public class ComboHitSeriesTests(ITestOutputHelper output)
 
     [Theory]
     [MemberData(nameof(Pairs))]
-    public void Every_hit_does_and_shows_the_damage_of_its_own_tier(WeaponKind ranged, WeaponHand first)
+    public void Every_hit_does_and_shows_the_damage_of_its_own_tier(WeaponKind ranged, WeaponHand first) =>
+        Series(new Game(ranged), ranged, first);
+
+    // Issue #1028: a shot that only just misses still hits, in the body. It counts for the combo and has its damage like
+    // any other, also the one that reaches a tier. The blunderbuss has no width and so no such hit.
+    [Theory]
+    [InlineData(WeaponKind.Pistol, WeaponHand.Melee)]
+    [InlineData(WeaponKind.Pistol, WeaponHand.Ranged)]
+    [InlineData(WeaponKind.Rifle, WeaponHand.Melee)]
+    [InlineData(WeaponKind.Rifle, WeaponHand.Ranged)]
+    [InlineData(WeaponKind.StakeCrossbow, WeaponHand.Melee)]
+    [InlineData(WeaponKind.StakeCrossbow, WeaponHand.Ranged)]
+    [InlineData(WeaponKind.ThrowingKnives, WeaponHand.Melee)]
+    [InlineData(WeaponKind.ThrowingKnives, WeaponHand.Ranged)]
+    public void A_shot_that_only_grazes_counts_and_has_the_damage_of_its_tier(WeaponKind ranged, WeaponHand first)
     {
-        var game = new Game(ranged);
+        // The proof that it is a graze: a shot without width, aimed the same way, misses.
+        var exact = new Game(ranged, grazes: true, width: false);
+        Assert.Empty(exact.Hit(WeaponHand.Ranged).Dealt);
+
+        Series(new Game(ranged, grazes: true), ranged, first);
+    }
+
+    private void Series(Game game, WeaponKind ranged, WeaponHand first)
+    {
         var series = new List<string>();
         for (var hit = 1; hit <= Hits; hit++)
         {
@@ -94,8 +118,11 @@ public class ComboHitSeriesTests(ITestOutputHelper output)
         private readonly HeldBlows _blows;
         private readonly HeldImpacts _impacts;
         private readonly DamageNumbers _numbers = new();
+        private readonly Vector3? _beside;
 
-        public Game(WeaponKind ranged)
+        // With `grazes` the shots are aimed just past the warden, by half the width of the weapon; `width` off takes that
+        // width away.
+        public Game(WeaponKind ranged, bool grazes = false, bool width = true)
         {
             var balance = Balance.Default with
             {
@@ -104,12 +131,32 @@ public class ComboHitSeriesTests(ITestOutputHelper output)
                     MaxHealth = 1_000_000, SightRange = 0.1f, Speed = 0.001f, HitReach = 0.01f, RingTriggerRange = 0.01f,
                     KnockbackFactor = 0f, FrontDamageFactor = 1f,
                 },
+                ShotWidths = width ? Balance.Default.ShotWidths : new ShotWidthsBalance
+                {
+                    Pistol = new(), Rifle = new(), Blunderbuss = new(), StakeCrossbow = new(), ThrowingKnives = new(),
+                },
             };
             _world = new GameWorld(LevelParser.Parse("P\n.").WithEnemies([], [], null, [(0, 1)]), 0, balance);
             Player.Equip(0, ranged);
             _hitStop = new HitStop(Player.Id, HitStopSettings.Default);
             _blows = new HeldBlows(Player.Id);
             _impacts = new HeldImpacts(_hitStop);
+            if (grazes)
+            {
+                _beside = Beside(_world.CryptWardens[0], Balance.Default.ShotWidths.Of(ranged).Enemies / 2f);
+            }
+        }
+
+        // Level with the eyes, so far to the side that a straight line passes the widest body of the warden there at `gap`.
+        private Vector3 Beside(IEnemy warden, float gap)
+        {
+            var eye = Player.EyePosition;
+            var body = warden.ShotBodies.Where(shot => shot.Position.Y <= eye.Y && shot.Position.Y + shot.Height >= eye.Y)
+                .MaxBy(shot => shot.Radius);
+            var to = new Vector3(body.Position.X - eye.X, 0f, body.Position.Z - eye.Z);
+            var pass = body.Radius + gap;
+            var aside = to.Length() * pass / MathF.Sqrt(to.LengthSquared() - (pass * pass));
+            return new Vector3(body.Position.X, eye.Y, body.Position.Z) + (Vector3.Normalize(Vector3.Cross(Vector3.UnitY, to)) * aside);
         }
 
         public Player Player => _world.Player;
@@ -138,6 +185,12 @@ public class ComboHitSeriesTests(ITestOutputHelper output)
             var before = warden.Health;
             var dealt = new List<int>();
             var shown = 0;
+
+            if (_beside is { } beside)
+            {
+                // The blade is swung at the warden, the shot goes just past it.
+                PhotoStudio.Face(Player, hand == WeaponHand.Ranged ? beside : warden.Body.Position with { Y = Player.EyePosition.Y });
+            }
 
             // Press, then let go: the blade strikes on letting go.
             Tick(hand == WeaponHand.Melee ? Melee : Shoot, dealt, out var appeared);
