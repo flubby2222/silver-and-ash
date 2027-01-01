@@ -493,13 +493,39 @@ function Format-StrykerAusgelassen([object[]]$Erwaehnt, [object[]]$Gewaehlt) {
     return $lines
 }
 
-# The broader filter for running mutants again on the big project: every test class that names one of the types;
-# all tests if there is none or the expression gets too long for a command line.
-function Get-StrykerNachfahrFilter([object[]]$Erwaehnt) {
-    $klassen = @($Erwaehnt | ForEach-Object { $_.Tests } | ForEach-Object { $_ -replace '\.[^.]*$', '' } | Sort-Object -Unique)
+# The types of the mutated files plus those of the Core files that name one of them (their direct callers): a test
+# of a caller can catch a mutant although it never names the mutated type.
+function Get-StrykerAufrufer([string]$CoreOrdner, [string[]]$Typen) {
+    if (-not $Typen) { return @() }
+    $regel = New-Object Text.RegularExpressions.Regex ('\b(?:' + (($Typen | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')\b')
+    $alle = @($Typen)
+    foreach ($f in Get-ChildItem -LiteralPath $CoreOrdner -Recurse -File -Filter '*.cs') {
+        if ($f.FullName -match '[\\/](obj|bin)[\\/]') { continue }
+        $code = Remove-StrykerKommentare ([IO.File]::ReadAllText($f.FullName))
+        if ($regel.IsMatch($code)) { $alle += @(Get-StrykerTypen $code -NurOben) }
+    }
+    return @($alle | Select-Object -Unique)
+}
+
+function Get-StrykerTestKlassen([object[]]$Dateien) {
+    return @($Dateien | ForEach-Object { $_.Tests } | ForEach-Object { $_ -replace '\.[^.]*$', '' } | Sort-Object -Unique)
+}
+
+# The broader filter for running mutants again on the big project: the test classes that name a mutated type or a
+# direct caller of it. With more than 200 of them a probe would take about as long as the whole suite, so then only
+# those that name the type itself. All tests if there is none or the expression gets too long for a command line.
+function Get-StrykerNachfahrFilter([object[]]$Direkt, [object[]]$MitAufrufern) {
+    $klassen = @(Get-StrykerTestKlassen $MitAufrufern)
+    $woher = 'Testklassen, die einen mutierten Typ oder einen direkten Aufrufer nennen'
+    if ($klassen.Count -eq 0 -or $klassen.Count -gt 200) {
+        $klassen = @(Get-StrykerTestKlassen $Direkt)
+        $woher = 'Testklassen, die einen mutierten Typ nennen (mit den Aufrufern waeren es zu viele)'
+    }
     $filter = ($klassen | ForEach-Object { "FullyQualifiedName~$_." }) -join '|'
-    if (-not $filter -or $filter.Length -gt 6000) { return 'FullyQualifiedName~SilverAndAsh.Core.Tests.' }
-    return $filter
+    if (-not $filter -or $filter.Length -gt 20000) {
+        return [pscustomobject]@{ Filter = 'FullyQualifiedName~SilverAndAsh.Core.Tests.'; Beschreibung = 'alle Tests' }
+    }
+    return [pscustomobject]@{ Filter = $filter; Beschreibung = "$($klassen.Count) $woher" }
 }
 
 # A list file for "tools/gegenprobe.sh --list": every survivor, time limit and uncovered mutant of the report.
@@ -520,7 +546,8 @@ function New-StrykerNachfahrListe([string]$JsonPfad, [string]$Filter) {
             if ($quelle) { $p = Get-StrykerGegenprobeTeile $quelle $m.location ([string]$m.replacement) }
             if (-not $p -or "$($p.Suchen)$($p.Ersetzen)".Contains("`t")) { $vonHand += $stelle; continue }
             $felder = @("src/SilverAndAsh.Core/$name", $p.Suchen, $p.Ersetzen, $Filter)
-            $optionen = "--name $($m.status):$([IO.Path]::GetFileName($name)):$($m.location.start.line):$($m.location.start.column)"
+            # The broad filter holds long seed series: the default limit of 120 s per test would abort them under load.
+            $optionen = "--timeout 300 --name $($m.status):$([IO.Path]::GetFileName($name)):$($m.location.start.line):$($m.location.start.column)"
             if ($p.Regex) { $optionen = "--regex $optionen" }
             $zeilenDatei += "# $stelle"
             $zeilenDatei += (($felder + $optionen) -join "`t")

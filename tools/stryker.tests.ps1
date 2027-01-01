@@ -298,10 +298,21 @@ try {
     Check 'klein: only the chosen test files, linked under their place' ($compile.Count -eq 2 -and $compile[1] -eq $tuer.Pfad -and $klein.SelectNodes('//Compile')[1].Link -eq 'Gameplay/DoorTests.cs')
     Check 'klein: nothing compiled by default, the name of the big project' ($klein.SelectSingleNode('//EnableDefaultCompileItems').InnerText -eq 'false' -and $klein.SelectSingleNode('//AssemblyName').InnerText -eq 'Big.Tests')
 
-    Check 'follow-up filter: the classes that name the type' ((Get-StrykerNachfahrFilter @(Find-StrykerErwaehnungen $alle @('Door', 'Wheel'))) -ceq 'FullyQualifiedName~N.Gameplay.DoorTests.|FullyQualifiedName~N.Other.NestedNameTests.')
-    Check 'follow-up filter: none gives all tests' ((Get-StrykerNachfahrFilter @()) -ceq 'FullyQualifiedName~SilverAndAsh.Core.Tests.')
-    $viele = @([pscustomobject]@{ Tests = @(1..300 | ForEach-Object { "N.SomewhatLongClassNameNumber$_.Test" }) })
-    Check 'follow-up filter: too long gives all tests' ((Get-StrykerNachfahrFilter $viele) -ceq 'FullyQualifiedName~SilverAndAsh.Core.Tests.')
+    $direkt = @(Find-StrykerErwaehnungen $alle @('Door'))
+    $weit = @(Find-StrykerErwaehnungen $alle @('Door', 'Wheel'))
+    Check 'follow-up filter: also the classes that name a caller' ((Get-StrykerNachfahrFilter $direkt $weit).Filter -ceq 'FullyQualifiedName~N.Gameplay.DoorTests.|FullyQualifiedName~N.Other.NestedNameTests.')
+    $viele = @([pscustomobject]@{ Tests = @(1..201 | ForEach-Object { "N.C$_.Test" }) })
+    Check 'follow-up filter: too many classes with the callers falls back to the type itself' ((Get-StrykerNachfahrFilter $direkt $viele).Filter -ceq 'FullyQualifiedName~N.Gameplay.DoorTests.')
+    Check 'follow-up filter: none gives all tests' ((Get-StrykerNachfahrFilter @() @()).Filter -ceq 'FullyQualifiedName~SilverAndAsh.Core.Tests.')
+    $lang = @([pscustomobject]@{ Tests = @(1..300 | ForEach-Object { "N.SomewhatLongClassNameNumberOfTheVeryLongKindWithManyMoreWords$_.Test" }) })
+    Check 'follow-up filter: too long for a command line gives all tests' ((Get-StrykerNachfahrFilter $lang @()).Filter -ceq 'FullyQualifiedName~SilverAndAsh.Core.Tests.')
+
+    $core = Join-Path $baum 'Core'
+    New-Item -ItemType Directory -Path $core -Force | Out-Null
+    [IO.File]::WriteAllText((Join-Path $core 'Leap.cs'), "namespace C;`npublic static class Leap { }`n")
+    [IO.File]::WriteAllText((Join-Path $core 'Ghoul.cs'), "namespace C;`npublic class Ghoul { void A() => Leap.Go(); }`n")
+    [IO.File]::WriteAllText((Join-Path $core 'Bat.cs'), "namespace C;`npublic class Bat { /* like Leap */ }`n")
+    Check 'follow-up filter: callers are the types of the files that name the type, comments apart' ((@(Get-StrykerAufrufer $core @('Leap')) -join '|') -ceq 'Leap|Ghoul')
 
     $aus = @(Format-StrykerAusgelassen @(Find-StrykerErwaehnungen $alle @('Door', 'Wheel')) @($tuer))
     Check 'klein: names the test files left out' ($aus.Count -eq 2 -and $aus[0] -match ': 1 Testdatei' -and $aus[1] -eq '  Other/NestedNameTests.cs')
@@ -337,7 +348,7 @@ try {
     Check 'follow-up: survivors, time limits and uncovered, not killed or compile errors' ($l.Proben -eq 4 -and $proben.Count -eq 4 -and -not ($l.Zeilen -match 'gone'))
     $felder = $proben[0] -split "`t"
     Check 'follow-up: the fields gegenprobe.sh reads from a list' ($felder.Count -eq 5 -and $felder[0] -ceq 'src/SilverAndAsh.Core/Gameplay/P.cs' -and $felder[1] -ceq 'Strike(a, b);' -and
-        $felder[2] -ceq ';' -and $felder[3] -ceq 'FullyQualifiedName~N.A.|FullyQualifiedName~N.B.' -and $felder[4] -ceq '--name Survived:P.cs:3:5')
+        $felder[2] -ceq ';' -and $felder[3] -ceq 'FullyQualifiedName~N.A.|FullyQualifiedName~N.B.' -and $felder[4] -ceq '--timeout 300 --name Survived:P.cs:3:5')
     Check 'follow-up: a mutant that cannot go into a list is named' ($l.VonHand.Count -eq 1 -and $l.VonHand[0] -ceq 'Gameplay/P.cs:5 Survived Statement mutation')
 }
 finally { Remove-Item -LiteralPath $fake -Force }
