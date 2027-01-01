@@ -49,7 +49,7 @@ Jeder Körper ist weiter rundum geschlossen (Art Bible, Regel 21).
 
 ## Bilder
 
-In `bilder/`: je Stück und Zustand ein Blatt (links abgenommen, rechts gekürzt, aus 2 m und 5 m), `ansicht_*.png` mit den
+In `blaetter/`: je Stück und Zustand ein Blatt (links abgenommen, rechts gekürzt, aus 2 m und 5 m), `ansicht_*.png` mit den
 Blickwinkeln, `uebersicht.png`, `bestand.png` (neben Stücken aus dem Spiel) und `texturen.png`.
 
 ## Offen für den Einbau
