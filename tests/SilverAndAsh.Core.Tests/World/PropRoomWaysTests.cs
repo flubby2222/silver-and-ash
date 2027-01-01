@@ -88,7 +88,9 @@ public class PropRoomWaysTests
             var data = new TheoryData<string, char, string>();
             foreach (var (room, (_, fitsGorm)) in Rooms)
             {
-                foreach (var set in PropLibrary.Sets.Where(set => fitsGorm || !TooDeepForABend.Contains(set.Symbol)))
+                var isCorner = Corners.Contains(room);
+                foreach (var set in PropLibrary.Sets.Where(set => (fitsGorm || !TooDeepForABend.Contains(set.Symbol))
+                    && !(isCorner && TooWideForACorner.Contains(set.Symbol))))
                 {
                     foreach (var enemy in (string[])["ghoul", "bat", "warden", .. fitsGorm ? ["Gorm"] : (string[])[]])
                     {
@@ -105,6 +107,12 @@ public class PropRoomWaysTests
     // is one cell wide. They stand in all other rooms above.
     private const string TooDeepForABend = "rig";
 
+    // Issue #1531: the pew and the grave cross stand free in the middle of their cell and reach so far out that a warden does
+    // not get round them where a room one cell wide turns. In a straight stretch and everywhere else they stand above.
+    private const string TooWideForACorner = "vy";
+
+    private static readonly string[] Corners = ["bend, before it", "bend, behind it"];
+
     [Fact]
     public void Only_pieces_a_warden_does_not_fit_past_are_left_out_of_the_narrow_rooms()
     {
@@ -114,6 +122,20 @@ public class PropRoomWaysTests
             var leavesTooLittle = set.Parts.Count == 1
                 && (set.Alignment == PropAlignment.Passage || Level.CellSize - depth < 2f * BodySizes.CryptWarden.Radius);
             Assert.Equal(TooDeepForABend.Contains(set.Symbol), leavesTooLittle);
+        }
+    }
+
+    [Fact]
+    public void Only_free_pieces_a_warden_does_not_get_round_are_left_out_of_the_corners()
+    {
+        // A free piece stands in the middle of its cell. At a corner the warden has to pass between it and the inner corner
+        // of the walls.
+        foreach (var set in PropLibrary.Sets.Where(set => set.Alignment == PropAlignment.Free && !TooDeepForABend.Contains(set.Symbol)))
+        {
+            var kind = set.Parts[0].Kind;
+            var gap = Vector2.Max(Vector2.Zero, new Vector2(Level.CellSize / 2f) - kind.Body.HalfSize).Length();
+
+            Assert.Equal(TooWideForACorner.Contains(set.Symbol), kind.BlocksWay && gap < 2f * BodySizes.CryptWarden.Radius);
         }
     }
 

@@ -65,6 +65,8 @@ public class EnvironmentPaletteTests
     [
         .. PropModels.Models.SelectMany(model => (PropModels.HasBroken(model) ? new[] { false, true } : [false])
             .Select(broken => Path.GetFileNameWithoutExtension(PropModels.FileName(model, broken)))),
+        .. PropModels.Models.Where(PropModels.HasDamaged)
+            .Select(model => Path.GetFileNameWithoutExtension(PropModels.DamagedFileName(model))),
     ];
 
     /// <summary>
@@ -179,6 +181,10 @@ public class EnvironmentPaletteTests
         // checked against that one, and only against it; every other prop as before.
         string[] ofTheDungeonCell = ["prop_wand_ketten", "prop_kerkerkette", "prop_strohbett", "prop_eisenkaefig", "prop_haengekette", "prop_gittertuer"];
         var palette = ofTheDungeonCell.Contains(name) ? "design/proben/grafik/props-paket3-1473/palette.json" : PropPalettePath;
+
+        // Issue #1531: the same for Paket 4 (issue #1516, "Prop Paket 4 ist abgenommen."), with its palette: these only.
+        string[] ofPaket4 = ["prop_betbank", "prop_betbank_damaged", "prop_betbank_broken", "prop_grabkreuz", "prop_teppich"];
+        palette = ofPaket4.Contains(name) ? "design/proben/grafik/props-paket4-1516/palette.json" : palette;
 
         // The same two groups of rows as the main palette.
         var allowed = MainPaletteColors(RepositoryFiles.Find(palette));

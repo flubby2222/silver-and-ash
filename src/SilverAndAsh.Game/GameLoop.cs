@@ -35,6 +35,8 @@ internal sealed class GameLoop
     private readonly SoundPlayer sounds;
     private readonly RunTicks ticks;
     private readonly ClipRecording clips;
+    // In the pause menu the last picture of the world stays on the screen (issue #1851).
+    private readonly StandingPicture standingPicture = new();
     private bool scriptEndLogged;
 #if DEBUG
     private float reloadedNoticeSeconds;
@@ -116,7 +118,6 @@ internal sealed class GameLoop
         }
         // Time of the pictures moves with the game speed (--speed); sound and menus keep real time.
         var gameFrameSeconds = Raylib.GetFrameTime() * speed;
-        session.Seconds += gameFrameSeconds;
         menus.EndSettingsDragOffPage();
 
         // Alt + Enter: window or borderless full screen (issue #350); the settings follow.
@@ -151,7 +152,19 @@ internal sealed class GameLoop
         }
 
         sounds.SetWindowFocus(Controls.IsWindowFocused());   // silent in the background (issue #1807)
-        sounds.Fade(Raylib.GetFrameTime());   // sounds broken off fade out (issue #1559)
+        sounds.Fade(menus.MenuOpen ? 0f : Raylib.GetFrameTime());   // sounds broken off fade out (issue #1559), not while paused
+
+        // The sounds of the world stand with it (issues #776, #1851): in the pause menu every one of them, on the end screen
+        // a charge sound. They go on in the same frame as the music and the loops below, which follow the same menu. Left for
+        // the title from the pause, they end there.
+        if (menus.OnTitle)
+        {
+            sounds.DropHeld();
+        }
+        else
+        {
+            sounds.Hold(menus.MenuOpen ? SoundBoard.WorldFiles : session.SoundCues.PlayingChargeFiles, menus.MenuOpen || session.EndSummary is not null);
+        }
 
         // The music (issue #271): the title theme on the title screen, the catacomb music in a run (held in the Esc
         // menu), none on the end screen - as it stood after the latest frame.
@@ -188,6 +201,10 @@ internal sealed class GameLoop
 
         menus.UpdateEscMenu(wasMenuOpen);
 
+        // In the pause menu the time of the pictures stands with the world (issue #1851).
+        var pictureSeconds = StandingPicture.Seconds(menus.MenuOpen, gameFrameSeconds);
+        session.Seconds += pictureSeconds;
+
         menus.UpdateEndScreen(nextWorld);
 
         frame.Collect(escClosedOverlay);
@@ -212,11 +229,15 @@ internal sealed class GameLoop
         session.HitStopStrength = menus.Settings.HitStop;   // the setting of the player (issue #1030)
         session.ShowDamageNumbers = menus.Settings.DamageNumbers;   // issue #343
         session.EnemyHealthBars = menus.Settings.EnemyHealthBars;   // the setting of the player (issues #1279, #1315)
-        events.UpdateViews(gameFrameSeconds);
 
         // 3. Rendering: draw the current state, blended between the last two ticks (no stutter
-        //    on monitors faster than 60 Hz). No game rules in here.
-        worldPainter.Draw(accumulator.Alpha, gameFrameSeconds, look);
+        //    on monitors faster than 60 Hz). No game rules in here. In the pause menu neither the views move on nor is the
+        //    world drawn again: its last picture stays as it is (issue #1851).
+        if (standingPicture.Draws(menus.MenuOpen, session.GameWorld, Raylib.GetScreenWidth(), Raylib.GetScreenHeight(), menus.Settings))
+        {
+            events.UpdateViews(pictureSeconds);
+            worldPainter.Draw(accumulator.Alpha, pictureSeconds, look);
+        }
 
         // 3b. ... which is scaled up onto the screen, the HUD on top.
         Raylib.BeginDrawing();
@@ -226,7 +247,7 @@ internal sealed class GameLoop
         ClipFrameOrder.Draw(
             menus.Settings.ClipWithoutHud,
             screenPainter.DrawPicture,
-            drawHud: () => screenPainter.DrawHud(Screen(), gameFrameSeconds, frame.Frozen, debugInfo: true),
+            drawHud: () => screenPainter.DrawHud(Screen(), pictureSeconds, frame.Frozen, debugInfo: true),
             takePicture: () => clips.Record(menus.Settings, session.GameWorld, playing: !frame.Frozen, Raylib.GetFrameTime()));
         screenPainter.DrawClipNotice(Screen(), clips.Saving);
         Raylib.EndDrawing();

@@ -43,7 +43,7 @@ public sealed record Balance
     };
 
     /// <summary>
-    /// The whip (Epic, decision record 0008, issue #202): reaches more than twice as far as the blade in a narrow cone,
+    /// The whip (Legendary since issue #1799, decision record 0008, issue #202): reaches more than twice as far as the blade in a narrow cone,
     /// medium damage - less up close, more at the end of its reach (issue #1044) - and every hit pulls a ghoul or bat in until it stands <see cref="MeleeBalance.PullTo"/> in front
     /// of the one who swung it. Provisional values for the next balancing round.
     /// </summary>
@@ -613,10 +613,7 @@ public sealed record WeaponHitChanceBalance
     /// <summary>Chance for an Epic weapon.</summary>
     public float Epic { get; init; } = 0.2f;
 
-    /// <summary>
-    /// Chance for a Legendary weapon (issue #1305): between Epic and Vampiric. There is no Legendary weapon yet - the
-    /// balancing round that fills the tier sets it (provisional).
-    /// </summary>
+    /// <summary>Chance for a Legendary weapon (issues #1305, #1799): halfway between Epic and Vampiric.</summary>
     public float Legendary { get; init; } = 0.225f;
 
     /// <summary>Chance for a Vampiric weapon.</summary>
@@ -1075,7 +1072,7 @@ public sealed record ItemTierValues
     /// <summary>The value for Epic.</summary>
     public float Epic { get; init; }
 
-    /// <summary>The value for Legendary (no piece of the game has it yet, issue #1305).</summary>
+    /// <summary>The value for Legendary.</summary>
     public float Legendary { get; init; }
 
     /// <summary>The value for Vampiric.</summary>
@@ -1345,6 +1342,7 @@ public sealed record PropHitsBalance
         [World.PropLibrary.Chair.Name] = hits => hits.Chair,
         [World.PropLibrary.Bucket.Name] = hits => hits.Bucket,
         [World.PropLibrary.Urn.Name] = hits => hits.Urn,
+        [World.PropLibrary.Pew.Name] = hits => hits.Pew,
     }.ToFrozenDictionary();
 
     public int Barrel { get; init; } = 1;
@@ -1366,6 +1364,9 @@ public sealed record PropHitsBalance
 
     public int Urn { get; init; } = 1;
 
+    /// <summary>The pew shows its damaged model after the first hit (issue #1531).</summary>
+    public int Pew { get; init; } = 2;
+
     /// <summary>True if <paramref name="kind"/> has a value of its own.</summary>
     public bool Has(World.PropKind kind)
     {
@@ -1383,7 +1384,7 @@ public sealed record PropHitsBalance
 
 /// <summary>
 /// How often a broken prop had silver inside (0 to 1, issue #1814), one value for every kind that breaks: a container
-/// (barrel, crate, bucket, urn, pumpkin) more often than furniture (table, chair). Provisional.
+/// (barrel, crate, bucket, urn, pumpkin) more often than furniture (table, chair, pew). Provisional.
 /// </summary>
 public sealed record PropSilverBalance
 {
@@ -1399,6 +1400,7 @@ public sealed record PropSilverBalance
         [World.PropLibrary.Chair.Name] = chances => chances.Chair,
         [World.PropLibrary.Bucket.Name] = chances => chances.Bucket,
         [World.PropLibrary.Urn.Name] = chances => chances.Urn,
+        [World.PropLibrary.Pew.Name] = chances => chances.Pew,
     }.ToFrozenDictionary();
 
     public float Barrel { get; init; } = 0.25f;
@@ -1418,6 +1420,8 @@ public sealed record PropSilverBalance
     public float Bucket { get; init; } = 0.25f;
 
     public float Urn { get; init; } = 0.25f;
+
+    public float Pew { get; init; } = 0.1f;
 
     /// <summary>True if <paramref name="kind"/> has a value of its own.</summary>
     public bool Has(World.PropKind kind)

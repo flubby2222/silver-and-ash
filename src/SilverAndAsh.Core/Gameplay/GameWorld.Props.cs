@@ -263,5 +263,31 @@ public sealed partial class GameWorld
         piece.Prop = at;
         piece.Fall = null;
         PlaceProp(at);
+        LiftLootOnto(at);
     }
+
+    // What lies where a prop has come down would be hidden in it (issue #1856) - silver, keys, consumables, weapons and
+    // items alike: it comes to lie on top, where a player sees it and gets it. It falls again once the prop is gone.
+    // What flies to a player or hovers over its chest does not lie, and stays where it is.
+    private void LiftLootOnto(Prop prop)
+    {
+        foreach (var loot in _loot.Where(loot => !loot.IsFlying && Buries(prop, loot.Position)))
+        {
+            loot.LiftTo(prop.Top);
+        }
+
+        foreach (var pickup in _pickups.Where(pickup => Buries(prop, pickup.Position)))
+        {
+            pickup.LiftTo(prop.Top);
+        }
+
+        foreach (var drop in _equipmentDrops.Where(drop => !drop.Hovers && Buries(prop, drop.Position)))
+        {
+            drop.LiftTo(prop.Top);
+        }
+    }
+
+    private static bool Buries(Prop prop, Vector3 place) =>
+        place.Y >= prop.Foot - IntoSurface && place.Y < prop.Top
+        && place.X > prop.Ground.Min.X && place.X < prop.Ground.Max.X && place.Z > prop.Ground.Min.Y && place.Z < prop.Ground.Max.Y;
 }

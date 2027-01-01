@@ -58,6 +58,9 @@ public class PropRoomPlacementTests
             ('i', "iron cage"),
             ('h', "hanging chain"),
             ('g', "grille door"),
+
+            // Issue #1531: Props Paket 4 waits for the new rooms.
+            ('v', "pew"), ('y', "grave cross"), ('m', "rug"),
         ];
         var testRoom = File.ReadAllText(RepositoryFiles.Find("assets/levels/props.txt"));
         Assert.All(waitForTheirOwnRoom, waits => Assert.Contains(waits.Symbol, testRoom));

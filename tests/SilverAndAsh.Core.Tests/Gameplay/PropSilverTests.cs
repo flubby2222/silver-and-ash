@@ -16,8 +16,9 @@ public class PropSilverTests
     private const int Second = SimulationClock.TicksPerSecond;
 
     // A hall wide enough for one prop of every kind side by side, the player in front of them.
+    // 17 cells wide since issue #1531: one of every kind that breaks stands side by side in it.
     private static readonly string Hall = string.Join("\n",
-        Enumerable.Range(0, 9).Select(z => z is 0 or 8 ? new string('#', 15) : z == 2 ? "#......P......#" : "#.............#"));
+        Enumerable.Range(0, 9).Select(z => z is 0 or 8 ? new string('#', 17) : z == 2 ? "#......P........#" : "#...............#"));
 
     private static readonly LevelZero Catacombs = new(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")));
 
@@ -27,7 +28,7 @@ public class PropSilverTests
         PropLibrary.Bucket, PropLibrary.Urn,
     ];
 
-    private static readonly PropKind[] Furniture = [PropLibrary.Table, PropLibrary.Chair];
+    private static readonly PropKind[] Furniture = [PropLibrary.Table, PropLibrary.Chair, PropLibrary.Pew];
 
     public static TheoryData<string> BreakableKinds => new(PropLibrary.Kinds.Where(kind => kind.Breaks).Select(kind => kind.Name));
 
@@ -92,7 +93,7 @@ public class PropSilverTests
     public void In_the_generated_levels_each_kind_holds_silver_as_often_as_its_chance_says()
     {
         var chances = Balance.Default.Props.SilverChances;
-        var seen = new Dictionary<string, (int All, int WithSilver)>();
+        var seen = new Dictionary<string, (int All, int WithSilver, double Expected)>();
         for (var seed = 1; seed <= 200; seed++)
         {
             var built = Catacombs.Build(seed, Balance.Default);
@@ -100,16 +101,17 @@ public class PropSilverTests
             foreach (var piece in world.Props.Where(piece => piece.Prop.Kind.Breaks))
             {
                 var group = Furniture.Contains(piece.Prop.Kind) ? "furniture" : "containers";
-                var (all, with) = seen.GetValueOrDefault(group);
-                seen[group] = (all + 1, with + (piece.Silver > 0 ? 1 : 0));
+                var (all, with, expected) = seen.GetValueOrDefault(group);
+                seen[group] = (all + 1, with + (piece.Silver > 0 ? 1 : 0), expected + chances.Of(piece.Prop.Kind));
             }
         }
 
-        foreach (var (group, kind) in new[] { ("containers", PropLibrary.Barrel), ("furniture", PropLibrary.Table) })
+        // Each prop counts with the chance of its own kind: a kind set apart from the others moves what is expected with it.
+        foreach (var group in new[] { "containers", "furniture" })
         {
-            var (all, with) = seen[group];
+            var (all, with, expected) = seen[group];
             Assert.True(all > 500, $"Only {all} {group}: too few to tell.");
-            Assert.InRange((double)with / all, chances.Of(kind) - 0.04, chances.Of(kind) + 0.04);
+            Assert.InRange((double)with / all, (expected / all) - 0.04, (expected / all) + 0.04);
         }
     }
 
@@ -207,6 +209,7 @@ public class PropSilverTests
             "chair" => none with { Chair = 1f },
             "bucket" => none with { Bucket = 1f },
             "urn" => none with { Urn = 1f },
+            "pew" => none with { Pew = 1f },
             _ => throw new ArgumentOutOfRangeException(nameof(name), name, "A new kind that breaks needs a line here."),
         };
     }

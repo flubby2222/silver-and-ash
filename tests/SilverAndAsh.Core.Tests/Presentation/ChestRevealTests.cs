@@ -69,7 +69,7 @@ public class ChestRevealTests
         var all = Equipment.All;
         foreach (var tier in Tiers)
         {
-            // Legendary has no equipment yet: a piece of another tier stands in for the index.
+            // The index of the first piece of the tier.
             var pieceIndex = Math.Max(0, all.ToList().FindIndex(piece => piece.Tier == tier));
             var end = ChestReveal.FlashEnd(tier);
             Assert.Equal(-1, ChestReveal.FlashedPiece(tier, end, all.Count, pieceIndex, 3));

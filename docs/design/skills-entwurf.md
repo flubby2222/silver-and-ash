@@ -104,9 +104,9 @@ Die ersten Startwerte waren etwa die Hälfte des ersten Vorschlags (5 %, 1 s, 4 
 
 | Seltenheit | Common | Rare | Epic | Legendary | Vampiric |
 |---|---|---|---|---|---|
-| Chance je Treffer | 10 % | 15 % | 20 % | 22,5 % (vorläufig) | 25 % |
+| Chance je Treffer | 10 % | 15 % | 20 % | 22,5 % | 25 % |
 
-- Waffen gibt es heute in Common, Rare und Epic (`Weapons.Info`); Legendary hat noch keine Ausrüstung, Vampiric gilt für spätere Waffen. Bis Issue #1305 hießen die Stufen Worn, Forged, Royal und Vampiric.
+- Waffen gibt es in allen fünf Stufen (`Weapons.Info`); Legendary ist die Peitsche (Issue #1799). Bis Issue #1305 hießen die Stufen Worn, Forged, Royal und Vampiric.
 - **Blunderbuss:** eine Auslösung je Schuss und Gegner, nicht je Kugel (sonst neunfache Chance).
 - **Zufall** aus einem eigenen Generator, gestartet aus dem Seed der Welt (wie `LootPool`, `_lootRandom`, `_shotRandom` in `GameWorld`): gleicher Seed, gleiche Würfe; keine anderen Würfe verschieben sich.
 - Inventar und Fundmeldung zeigen den Effekt (z. B. „Club – Grave Chill“).
