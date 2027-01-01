@@ -39,7 +39,9 @@ public enum CrossbowSkeletonState
 /// is <see cref="CrossbowSkeletonBalance.EvadeEndRange"/> away; meanwhile it does not attack, and spanning starts afresh
 /// afterwards. It only begins to span if its bolt would get to the player (<see cref="CrossbowBoltLine"/>); if something is in
 /// the way of the bolt, it goes to a place where nothing is (<see cref="ShootingPlace"/>). It also waits until its bolt would
-/// not arrive together with the attack of another enemy (<see cref="AttackTurns"/>, issue #1403). A hit does not disturb its
+/// not arrive together with the attack of another enemy (<see cref="AttackTurns"/>, issue #1403). If a player is on ground too
+/// high for it to get to, it shoots from as far away as it sees and stays on its own podium (<see cref="CutOff"/>,
+/// <see cref="EvenGround"/>, issue #1871). A hit does not disturb its
 /// spanning (provisional); only a counter in the last moment before the shot (<see cref="CounterWindow"/>, issue #1087) and a stun break it off. It leaves only consumables behind.
 /// </summary>
 public sealed class CrossbowSkeleton : IEnemy
@@ -72,6 +74,7 @@ public sealed class CrossbowSkeleton : IEnemy
     private readonly EnemySteering _steering;
     private readonly int _experience;
     private readonly EscapeMemory _escape = new();
+    private readonly CutOff _cutOff;
 
     private int _corpseTicksLeft;
     private int _pauseLeft;
@@ -84,6 +87,7 @@ public sealed class CrossbowSkeleton : IEnemy
     private Vector3 _aimsAlong;
     private Vector3? _way;
     private ShootingPlace? _place;
+    private Level? _placeGround;
     private int _placeTicks;
     private Vector3 _lookedFrom;
     private int _searchLeft;
@@ -115,6 +119,7 @@ public sealed class CrossbowSkeleton : IEnemy
         _steering = new EnemySteering(
             BodySizes.CrossbowSkeleton.Radius, BodySizes.CrossbowSkeleton.Height, balance.Player.Gravity,
             SimulationClock.SecondsToTicks(_values.RepathTime), goesRound: false);
+        _cutOff = new CutOff(BodySizes.Player.StepHeight, SimulationClock.SecondsToTicks(_values.RepathTime));
         Knockback = new Knockback(_values.KnockbackFactor);
         MaxHealth = _values.MaxHealth;
         Health = MaxHealth;
@@ -454,13 +459,18 @@ public sealed class CrossbowSkeleton : IEnemy
         var distance = EnemySteering.FlatDistance(Position, target.Position);
         var sees = CanSee(level, target, _values.SightRange);
         _walksUp = !sees || distance > (_walksUp ? _values.StandRange : _values.ApproachRange);
-        if (_walksUp)
+        if (_walksUp && WalkUp(level, target) is { } closer)
         {
-            var next = _steering.NextPoint(WaysIn(level), level, FootholdIn(level), target.Position);
-            if (next is { } point && EnemySteering.FlatDistance(Position, point) > 0.001f)
+            return closer;
+        }
+
+        if (_walksUp && _cutOff.IsSo)
+        {
+            // No way leads up to him (issue #1871): it shoots from where it is, or from where it sees him.
+            _walksUp = false;
+            if (!sees)
             {
-                var way = _steering.PastSolids(level, Position, point) - Position;
-                return new Goal(way, _values.WalkSpeed);
+                LookForAPlace(level, players, target, obstacles);
             }
         }
 
@@ -486,6 +496,31 @@ public sealed class CrossbowSkeleton : IEnemy
         return new Goal(look);
     }
 
+    // Nearer to the target, or null if no way leads there.
+    private Goal? WalkUp(Level level, Player target)
+    {
+        if (_cutOff.StillHolds(target))
+        {
+            return null;
+        }
+
+        var (from, to) = (FootholdIn(level), FootholdOf(level, target));
+        if (_steering.NextPoint(WaysIn(level), level, from, to) is not { } next)
+        {
+            if (StateTicks % CrossbowSkeletonGait.LooksEvery == 0)
+            {
+                _cutOff.Ask(level, from, target, to);
+            }
+
+            return null;
+        }
+
+        _cutOff.Forget();
+        return EnemySteering.FlatDistance(Position, next) > 0.001f
+            ? new Goal(_steering.PastSolids(level, Position, next) - Position, _values.WalkSpeed)
+            : null;
+    }
+
     // Whether nothing else lands on the target at the same time as its bolt would (issue #1403). If not, it stands there with
     // the crossbow lowered, keeps its eyes on the target and asks again.
     private bool MayBegin(Level level, Player target) =>
@@ -499,7 +534,8 @@ public sealed class CrossbowSkeleton : IEnemy
         return ticksToShot + BoltFlight.Ticks(origin, CrossbowBoltLine.Goal(target), _values.BoltRadius, _values.BoltSpeed) - 1;
     }
 
-    // It sees the player, but its bolt would not get to him. It searches only every so often: he may be walking about.
+    // It sees the player, but its bolt would not get to him, or it cannot get to where it sees him. It searches only every so
+    // often: he may be walking about. It stays on its own podium; only if it could walk up to him it may also go down from it.
     private void LookForAPlace(Level level, IReadOnlyList<Player> players, Player target, IReadOnlyList<CylinderBody> obstacles)
     {
         if (_searchLeft > 0)
@@ -509,8 +545,18 @@ public sealed class CrossbowSkeleton : IEnemy
 
         // The search keeps away from the living players itself. A dead player's body is in the way as any other (online co-op).
         var others = obstacles.Where(body => players.All(player => player.IsDead || player.Position != body.Position)).ToList();
-        _place = ShootingPlace.Find(
-            new ShootingPlace.Search(level, WaysIn(level), players, target, others, _values), FootholdIn(level));
+        var (from, ways) = (FootholdIn(level), WaysIn(level));
+        var ground = EvenGround.Around(ways, from, BodySizes.Player.StepHeight);
+        _placeGround = ReferenceEquals(ground, ways) ? null : ground;
+        _cutOff.Ask(level, from, target, FootholdOf(level, target));
+        var search = new ShootingPlace.Search(level, ground, players, target, others, _values);
+        _place = ShootingPlace.Find(_cutOff.IsSo ? search with { Range = _values.SightRange - ShootingPlace.Spare } : search, from);
+        if (_place is null && _placeGround is not null && !_cutOff.IsSo)
+        {
+            _placeGround = null;
+            _place = ShootingPlace.Find(search with { Ways = ways }, from);
+        }
+
         _searchLeft = SimulationClock.SecondsToTicks(_values.RepathTime);
         _placeTicks = 0;
         _lookedFrom = Position;
@@ -545,7 +591,7 @@ public sealed class CrossbowSkeleton : IEnemy
             return new Goal(null);
         }
 
-        var next = place.IsStraight ? place.Point : _steering.NextPoint(WaysIn(level), level, FootholdIn(level), place.Point) ?? place.Point;
+        var next = place.IsStraight ? place.Point : _steering.NextPoint(_placeGround ?? WaysIn(level), level, FootholdIn(level), place.Point) ?? place.Point;
         return new Goal((place.IsStraight ? next : _steering.PastSolids(level, Position, next)) - Position, _values.WalkSpeed);
     }
 
@@ -695,6 +741,10 @@ public sealed class CrossbowSkeleton : IEnemy
     private Vector3 FootholdIn(Level level) => Foothold.Of(
         level, WaysIn(level), Position, BodySizes.CrossbowSkeleton.Radius, BodySizes.CrossbowSkeleton.Height,
         BodySizes.Player.StepHeight);
+
+    // The same for a player at the edge of another podium: a way to the floor below him does not lead to him.
+    private Vector3 FootholdOf(Level level, Player target) => Foothold.Of(
+        level, WaysIn(level), target.Position, target.Body.Radius, target.Body.Height, BodySizes.Player.StepHeight);
 
     private void Halt()
     {

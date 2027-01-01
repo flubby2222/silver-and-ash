@@ -199,9 +199,10 @@ public partial class CrossbowSkeletonTests
         }
     }
 
-    // It would have to come nearer first, but there is no way: it waits, and shoots once he is near enough.
+    // It would come nearer first, but there is no way: it shoots from where it stands (issue #1871; until then it waited there
+    // for good, and a player was safe from it). It does not take a step towards the pit.
     [Fact]
-    public void Over_a_pit_it_does_not_shoot_at_somebody_too_far_away()
+    public void Over_a_pit_it_shoots_from_where_it_stands_at_somebody_it_would_walk_up_to()
     {
         var level = Hall().WithCells(Enumerable.Range(0, 20).Select(x => (x, 11, new Cell(false, -2f, 3.5f))));
         var at = level.CellCenter(10, 13);
@@ -209,7 +210,16 @@ public partial class CrossbowSkeletonTests
         for (var tick = 0; tick < 300; tick++)
         {
             stage.Tick();
-            Assert.Equal((CrossbowSkeletonState.Ready, at), (stage.Skeleton.State, stage.Skeleton.Position));
+            Assert.Equal(at, stage.Skeleton.Position);
+        }
+
+        Assert.Contains(stage.Events, e => e is CrossbowSkeletonShot);
+
+        // Nearer, it goes on as ever: half of its pause is over when he gets there.
+        stage.Until(CrossbowSkeletonState.Ready);
+        for (var tick = 0; tick < SimulationClock.SecondsToTicks(Values.PauseTime / 2f); tick++)
+        {
+            stage.Tick();
         }
 
         stage.Players[0].PlaceAt(at - (Vector3.UnitZ * (Values.StandRange - 0.5f)));
