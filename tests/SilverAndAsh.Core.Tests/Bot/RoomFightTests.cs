@@ -48,9 +48,11 @@ public class RoomFightTests
     [Fact]
     public void OnlyTheWayWithBothHands_BuildsACombo()
     {
-        var melee = Fight(FightWay.Melee);
-        var ranged = Fight(FightWay.Ranged);
-        var both = Fight(FightWay.Both);
+        // With the combo switched to experience, so the experience of its kills can be seen (issue #1797).
+        var experience = Balance.Default with { Combo = Balance.Default.Combo with { BonusIsDamage = false } };
+        var melee = Fight(FightWay.Melee, balance: experience);
+        var ranged = Fight(FightWay.Ranged, balance: experience);
+        var both = Fight(FightWay.Both, balance: experience);
 
         Assert.Equal(1, melee.Kills.LongestCombo);
         Assert.Equal(1, ranged.Kills.LongestCombo);
@@ -58,6 +60,11 @@ public class RoomFightTests
         Assert.True(both.Kills.LongestCombo >= Balance.Default.Combo.FirstTierHits, $"longest combo {both.Kills.LongestCombo}");
         Assert.True(both.HighestTier >= 1);
         Assert.True(both.Kills.Combo > 0);
+
+        // As shipped the combo gives damage: the tiers are reached all the same, without experience for them.
+        var shipped = Fight(FightWay.Both);
+        Assert.True(shipped.HighestTier >= 1);
+        Assert.Equal(0, shipped.Kills.Combo);
     }
 
     // The ranged weapon asked for is the one in the other hand, not the pistol every player starts with.

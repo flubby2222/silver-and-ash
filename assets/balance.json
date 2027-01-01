@@ -178,14 +178,18 @@
     "throwingKnives": { "enemies": 0.05, "world": 0 }
   },
 
-  "combo": {                            // hits with both hands in turn: more experience per kill, never more damage (issue #1593, provisional)
+  "combo": {                            // hits with both hands in turn: a bonus from three tiers on (issue #1593, provisional; #1797)
     "extraTime": 1,                     // s for the next hit on top of the cooldowns of both weapons in the hands (and of a reload)
-    "firstTierHits": 5,                 // from the 5th hit on ...
-    "firstTierBonus": 0.25,             // ... every kill gives 25 % more experience ...
-    "secondTierHits": 10,
-    "secondTierBonus": 0.5,             // ... from the 10th 50 % ...
-    "thirdTierHits": 15,
-    "thirdTierBonus": 0.75              // ... from the 15th 75 %. With a multi-kill only the higher bonus counts
+    "bonusIsDamage": true,              // the tiers give more damage (#1797); false gives more experience per kill instead
+    "firstTierHits": 3,                 // from the 3rd hit on ...
+    "firstTierBonus": 0.25,             // ... (only with bonusIsDamage false: every kill gives 25 % more experience) ...
+    "firstTierDamage": 0.1,             // ... every hit does 10 % more damage, the one that reaches the tier too ...
+    "secondTierHits": 6,
+    "secondTierBonus": 0.5,             // ... (experience: from the 6th 50 %) ...
+    "secondTierDamage": 0.2,            // ... from the 6th 20 % damage ...
+    "thirdTierHits": 10,
+    "thirdTierBonus": 0.75,             // ... (experience: from the 10th 75 %; with a multi-kill only the higher one counts) ...
+    "thirdTierDamage": 0.3              // ... from the 10th 30 % damage, multiplied with a critical hit
   },
 
   "dummy": {
@@ -530,7 +534,8 @@
       "chair": 1,
       "bucket": 1,
       "urn": 1,
-      "pew": 2                          // shows its damaged model after the first hit (#1531)
+      "pew": 2,                         // shows its damaged model after the first hit (#1531)
+      "jug": 1                          // the jug of Gorm's hall (#1867)
     },
     "dashDamage": 1,                    // hits a player's dash into a prop counts as, once per dash (0 = off; #1737)
     // How often a broken prop had silver inside, kind by kind (0 = never, 1 = always; #1814): containers more often than
@@ -545,7 +550,8 @@
       "chair": 0.1,
       "bucket": 0.25,
       "urn": 0.25,
-      "pew": 0.1                        // furniture
+      "pew": 0.1,                       // furniture
+      "jug": 0.25                       // a container, like the urn (#1867)
     },
     "silverMin": 1,                     // a prop with silver holds 1 to 3 (provisional)
     "silverMax": 3,

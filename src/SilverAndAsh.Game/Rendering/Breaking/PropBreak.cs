@@ -23,6 +23,7 @@ internal sealed partial class PropBreak
 
     private const string Barrel = "fass";
     private const string Urn = "urne";
+    private const string Jug = "tonkrug";
     private const string Pumpkin = "kuerbis";
     private const string Bucket = "eimer";
     private const string Table = "tisch";
@@ -71,15 +72,15 @@ internal sealed partial class PropBreak
     }
 
     // Ticks the whole prop holds under the blow before it parts: heavier things hold longer.
-    private int Burst => _prop switch { Barrel => 2, Urn => 1, Bucket => 2, Chair => 3, _ => 4 };
+    private int Burst => _prop switch { Barrel => 2, Urn or Jug => 1, Bucket => 2, Chair => 3, _ => 4 };
 
     // The first three props are accepted as they are; the others show fresh wood where they were cut open.
-    private bool FreshInside => _prop is not (Barrel or Urn or Pumpkin);
+    private bool FreshInside => _prop is not (Barrel or Urn or Jug or Pumpkin);
 
     // The colour of fresh broken wood, clay and rind.
     private Color Break => _prop switch
     {
-        Urn => ClayDust[2],
+        Urn or Jug => ClayDust[2],
         Pumpkin => Pulp[2],
         _ => Wood[2],
     };
@@ -205,7 +206,7 @@ internal sealed partial class PropBreak
 
             // A single crate tips about its own foot, not about the middle of the stack.
             struck = Matrix4x4.CreateTranslation(-_foot) * struck * Matrix4x4.CreateTranslation(_foot);
-            flash = _prop == Urn ? ClayDust[2] : Wood[2];
+            flash = _prop is Urn or Jug ? ClayDust[2] : Wood[2];
         }
 
         Flash(flash, age == 0 ? 0.55f : 0.3f);
@@ -292,6 +293,7 @@ internal sealed partial class PropBreak
     {
         [Barrel] = (prop, direction, melee) => prop.BuildBarrel(direction, melee),
         [Urn] = (prop, direction, melee) => prop.BuildUrn(direction, melee),
+        [Jug] = (prop, direction, melee) => prop.BuildJug(direction, melee),
         [Pumpkin] = (prop, direction, melee) => prop.BuildPumpkin(direction, melee),
         [Bucket] = (prop, direction, melee) => prop.BuildBucket(direction, melee),
         [Table] = (prop, direction, melee) => prop.BuildTable(direction, melee),

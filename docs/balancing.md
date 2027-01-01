@@ -142,7 +142,7 @@ Ergebnis hier eintragen, neueste Runde oben.
 | `surround.lead` | 0,5 s | so weit zielt ein Ausweichender vor einen laufenden Spieler |
 | `attackTurns.waitSlack` | 0,15 m | so weit dürfen die anderen einen wartenden Ghul aus der Schlagweite schieben, ohne dass er neu anläuft (gegen das Zucken am Rand der Gruppe) |
 
-Kein vorhandener Wert ist geändert. „Vorher“ ist `main` cda62a79 oder derselbe Code mit `surround.angle` und `attackTurns.waitSlack` 0; dann ist die Welt Byte für Byte die alte (`WorldTickTraceTests`).
+Kein vorhandener Wert ist geändert. „Vorher“ ist `main` cda62a79 oder derselbe Code mit `surround.angle` und `attackTurns.waitSlack` 0; dann ist die Welt Byte für Byte die alte (`WorldTickTraceTests`). Gemessen vor dem Einmischen der Schadens-Combo (#1797).
 
 **Von wie vielen Seiten** (`dotnet run -c Release tools/ghoul-sides.cs -- --seeds 24`, 15 s je Seed). Seiten: Gruppen mit mindestens 45° Abstand, vom Spieler aus gesehen; in Reihe: Anteil der Ghule, die hinter einem anderen stehen.
 
@@ -168,6 +168,10 @@ In offener Fläche ist der Unterschied groß, in den Kampfräumen mit laufendem 
 **Versetzte Angriffe** (`tools/attack-spacing.cs`, 5 Seeds): In reinen Ghul-Gruppen bleibt der kleinste Abstand zwischen zwei Treffern 0,45 s, keiner liegt darunter. Treffer je Sekunde bei GG 1,8 → 1,6, GGG 1,9 → 1,8, GGGGG 2,2 → 2,2. Nur mit Fledermäusen sinkt der kleinste Abstand in GGBB von 0,42 auf 0,33 s (Anteil unter 0,45 s: 2 → 3 %) und in GGGBBW von 0,42 auf 0,40 s. Beim gehenden Spieler (`--walk --seeds 10`) bleibt es ebenfalls bei 0,45 s; derselbe Ghul wartet dort zu zweit und zu dritt höchstens 5,5 statt 2,3 und 2,1 s auf seinen nächsten Angriff. Der Sprung des starken Ghuls (`tools/leap-announcements.cs`) bleibt gleich bis auf die Räume: Dort wird er öfter zu Ende geführt (72 → 74 % und 74 → 76 % der Ansagen).
 
 **Schwierigkeit** (`fight --room all --depth 1`, vier Kampfräume, je drei Waffenwege, 40 Seeds, Mittel über alle): mit 0,25 s Reaktion Schaden 18,1 → 17,3 und Tode 1 → 0 von 480, mit 0,4 s Reaktion Schaden 37,0 → 38,2 und Tode 8 → 17 von 480 (davon 7 in `combat/t-crossing` mit beiden Waffen). Wer schnell ausweicht, merkt davon kaum etwas; wer langsam reagiert, stirbt öfter. Ein Spieler, der gar nichts tut, verliert in der Film-Szene (fünf Ghule strikt hintereinander) in 8 s rund doppelt so viel Leben, weil vorher nur die vorderen an ihn herankamen.
+
+### Zwischenschritt – 01.01.2027 (#1867, der Tonkrug in Gorms Halle zerbricht)
+
+Neue Werte: `props.silverChances.jug` 0,25 und `props.hitsToBreak.jug` 1, wie bei den anderen Behältern. Sechs statt fünf Behälter in der Halle: im Mittel 6 × 0,25 × 2 = **3,0 Silber je Ebene** aus der Halle statt 2,5 (min 0, max 18). Der Krug ist die letzte Zeile der Ausstattung: Bei gleichem Seed ändert sich sonst nichts. Gemessen über 1000 Seeds (`tools/SilverAndAsh.BalanceReport`): Silber in Props je Ebene 50,7 statt 50,2 (min bis max 41 bis 62).
 
 ### Zwischenschritt – 01.01.2027 (#1855, die Behälter in Gorms Halle zerbrechen)
 
@@ -2255,7 +2259,7 @@ Zwei Ghule mit einem Hieb: 75 statt 60 EP, drei: 135 statt 90, fünf: 263 statt 
 
 ## Combo beider Hände (#1593, vorläufig)
 
-Jeder Treffer mit der anderen Hand zählt eins hoch, dieselbe Hand zweimal bricht ab. Ab einer Stufe gibt jeder Kill mehr Erfahrung. Die ganze Regel: [Wiki, Waffen](wiki/waffen.md#kombo-beider-hände-ist-so). Werte unter `combo`, Stufen vom Menschen festgelegt (24.12.2026).
+Jeder Treffer mit der anderen Hand zählt eins hoch, dieselbe Hand zweimal bricht ab. Ab einer Stufe gibt jeder Kill mehr Erfahrung. Die ganze Regel: [Wiki, Waffen](wiki/waffen.md#kombo-beider-hände-ist-so). Werte unter `combo`, Stufen vom Menschen festgelegt (24.12.2026). *Die Tabelle und die Messung dieses Abschnitts sind der Stand vor #1797; die Regel von heute (mehr Schaden statt Erfahrung, neue Stufen) steht unter [Combo: früher belohnen](#combo-früher-belohnen-mehr-schaden-1797).*
 
 | Wert | Standard | Bedeutung |
 |---|---|---|
@@ -2529,6 +2533,69 @@ Die Aufladung (`counter.minCharge`) und alles Übrige bleiben. Der Blitz ist jet
 - **Nichts wird schwerer:** Das Fenster wächst nur nach vorn. Wer so spät loslässt wie bisher, trifft im selben Tick und bekommt dasselbe Ergebnis. Zeigt `counter-duel` für die voll geladene Jagdaxt gegen den Gruftwächter eine längere Kampfdauer (74 → 108 s), liegt das am Werkzeug: Es lässt den Blitz aus, wenn die Axt noch nicht voll geladen ist.
 - **Blind im Takt wird leichter.** Ohne auf den Blitz zu achten, halb geladen: in gleichmäßigem Takt 24 → **44 %** der Treffer (0,35 s: 32 %), in ungleichmäßigem 23 → **31 %** (26 %); voll geladen ohne Blick 19 → 31 % (22 %). In gleichmäßigem Takt fallen einzelne Paarungen fast ganz ins Fenster (Ghul mit Jagdaxt 19 → 95 %, mit Peitsche 24 → 90 %, starker Ghul mit Peitsche 29 → 90 %; vorher galt das schon für den starken Ghul mit der Keule, 95 %). Für den Spieltest im Auge behalten; die Stellschraube wäre `counter.window` 0,35 s.
 - **Abstand der Angriffe:** `attackTurns.gap` (0,45 s) ist weiter länger als das Fenster, aber nur noch um 3 Ticks.
+
+## Combo: früher belohnen, mehr Schaden (#1797)
+
+Nach dem Spieltest („der Aufbau braucht etwas lange“) greifen die Stufen ab 3, 6 und 10 Treffern statt ab 5, 10 und 15. Dazu standen zwei Fassungen zum Ausprobieren.
+
+**Urteil vom 2027-01-01:** „Die damage combo ist es. Der schaden sollte mict jeder stufe direkt, auch innerhalb der combo, verteilt werden.“ Fassung B (Schaden) ist damit die Regel und ab Werk eingestellt. Fassung A (Erfahrung) bleibt als Schalter (`combo.bonusIsDamage: false` in `assets/balance.json`, ohne neuen Build).
+
+| Stufe | Treffer | Fassung A: Erfahrung | Fassung B: Schaden |
+|---|---|---|---|
+| 1 | ab 3 | +25 % | +10 % |
+| 2 | ab 6 | +50 % | +20 % |
+| 3 | ab 10 | +75 % | +30 % |
+
+In B gilt der Zuschlag für Treffer mit Nah- und Fernwaffe an Gegnern und wird mit Krit, Boons und „Markiert“ multipliziert. Der Treffer, der eine Stufe erreicht, hat sie schon. Reinigende Flamme, Aufprall und Puppen bekommen nichts; einen Combo-Erfahrungsbonus gibt es nicht, Mehrfach-Kills bleiben.
+
+**Treffer für Treffer** (`ComboHitSeriesTests`, echte Ticks, Klinge und Pistole im Wechsel): mit der Klinge begonnen 40, 35, 44, 39, 44, 42, 48, 42, 48, 46, 52; mit der Pistole begonnen 35, 40, 39, 44, 39, 48, 42, 48, 42, 52, 46. Der 3., 6. und 10. Treffer hat seinen Zuschlag also selbst. Das gilt auch für Geschosse mit Flugzeit (der Zuschlag steht beim Einschlag fest), für jede Kugel der Donnerbüchse (je Kugel gerundet) und für Streifschüsse (#1028) von Pistole, Gewehr, Pflock und Messer. Ausnahme durch Rundung: Gegen den Schild des Gruftwächters (10 % von vorn) bleiben Klinge (4) und Pistole (4) in Stufe 1 ohne sichtbaren Zuschlag.
+
+**Zeit bis zum Kill** (`dotnet run tools/combo-killtime.cs`): Der Gegner steht still in Reichweite, ohne zu schaden. „Frei“ benutzt jede Hand, sobald sie bereit ist, und bricht dabei die Combo ab und zu; „im Wechsel“ wartet immer auf die Hand, die zählt. A ändert keinen Schaden, die Spalten A sind also zugleich der Stand vorher. „B, Stufe 3“ heißt: jeder Treffer schon mit +30 %, wie bei einer laufenden Combo. Sekunden:
+
+| Gegner | Nah + Fern | frei: A | frei: B | frei: B, Stufe 3 | im Wechsel: A | im Wechsel: B | im Wechsel: B, Stufe 3 |
+|---|---|---|---|---|---|---|---|
+| Starker Ghul | Klinge + Pistole | 1,48 | 1,48 | 1,33 | 1,57 | 1,57 | 1,52 |
+| Starker Ghul | Axt + Gewehr | 1,45 | 1,45 | 0,87 | 1,48 | 1,48 | 0,87 |
+| Starker Ghul | Keule + Pflockarmbrust | 0,63 | 0,63 | 0,03 | 0,63 | 0,63 | 0,05 |
+| Starker Ghul | Peitsche + Donnerbüchse | 1,85 | 1,85 | 1,50 | 1,88 | 1,88 | 1,88 |
+| Armbrust-Skelett | Klinge + Pistole | 1,33 | 1,33 | 0,90 | 1,52 | 0,90 | 0,90 |
+| Armbrust-Skelett | Axt + Gewehr | 0,87 | 0,87 | 0,03 | 0,87 | 0,87 | 0,05 |
+| Armbrust-Skelett | Keule + Pflockarmbrust | 0,03 | 0,03 | 0,02 | 0,05 | 0,05 | 0,05 |
+| Armbrust-Skelett | Peitsche + Donnerbüchse | 1,85 | 1,85 | 1,50 | 1,88 | 1,88 | 1,88 |
+| Gruftwächter | Klinge + Pistole | 28,2 | 28,2 | 22,2 | 41,6 | 33,4 | 32,7 |
+| Gruftwächter | Axt + Gewehr | 27,4 | 25,9 | 21,7 | 41,1 | 31,7 | 31,7 |
+| Gruftwächter | Keule + Pflockarmbrust | 27,3 | 27,0 | 20,4 | 51,6 | 39,5 | 39,5 |
+| Gruftwächter | Peitsche + Donnerbüchse | 38,2 | 38,2 | 23,9 | 55,1 | 33,1 | 31,2 |
+| Gorm | Klinge + Pistole | 82,8 | 79,4 | 63,8 | 123,1 | 95,0 | 92,7 |
+| Gorm | Axt + Gewehr | 76,6 | 74,2 | 59,0 | 113,7 | 90,3 | 90,3 |
+| Gorm | Keule + Pflockarmbrust | 76,8 | 75,9 | 60,0 | 142,6 | 112,3 | 109,3 |
+| Gorm | Peitsche + Donnerbüchse | 100,9 | 99,0 | 77,0 | 137,6 | 104,6 | 104,6 |
+
+Ghul und Fledermaus fallen in allen Fassungen mit den ersten Treffern (höchstens 0,47 s).
+
+Zu lesen: Wer im Wechsel spielt, braucht mit B gegen Wächter und Gorm rund 20 bis 40 % weniger Zeit als mit A. Wer frei mit beiden Händen spielt, merkt von B fast nichts, weil die Combo dabei selten eine Stufe hält. Und streng abzuwechseln ist auch mit B langsamer als frei zu spielen, weil man auf die langsamere Waffe wartet: B belohnt den Wechsel also erst, wo er ohnehin passt.
+
+**Erfahrung je Ebene** (Kampf-Bot, `fight --seeds 1..4 --weapon blade,axe,whip --both-hands`, zwölf Kämpfe bis Gorm, alle gewonnen, Mittelwerte). Der Bot wechselt streng ab und weicht fast jedem Treffer aus; die Werte sind also der beste Fall der Combo:
+
+| | Erfahrung der Kills | Mehrfach-Kill | Combo | zusammen | Combo-Anteil | erreichte Spieler-Stufe | Kills ohne Stufe / 1 / 2 / 3 |
+|---|---|---|---|---|---|---|---|
+| vorher (5, 10, 15) | 1056 | 12 | 276 | 1344 | +26 % | 4,3 | 134 / 147 / 115 / 33 |
+| Fassung A (3, 6, 10) | 1041 | 14 | 468 | 1522 | +45 % | 5,1 | 52 / 98 / 117 / 156 |
+| Fassung B (3, 6, 10) | 1049 | 10 | 0 | 1059 | 0 % | 3,3 | 43 / 93 / 143 / 147 |
+
+Gegen den Stand vorher bringt A dem Bot rund 13 % mehr Erfahrung je Ebene (bei perfektem Wechsel), B rund 21 % weniger, weil der Combo-Bonus wegfällt. Der Balance-Report (500 Ebenen, ohne Combo und Mehrfach-Kills) rechnet unverändert mit 2585 Erfahrung je Ebene.
+
+Gemessen auf dem Stand von `main` vor #1798 (leichterer Konter).
+
+**Höchster Schaden eines Treffers** (Kopf, voll aufgeladen, Peitsche am Ende, markiertes Ziel, Jägerauge, 10 Boons, alle auf Krit-Schaden), ohne Combo → mit Stufe 3 in B:
+
+| Waffe | Schaden | Waffe | Schaden |
+|---|---|---|---|
+| Silberklinge | 450 → 585 | Pistole | 197 → 256 |
+| Keule | 563 → 731 | Gewehr | 450 → 585 |
+| Jägeraxt | 900 → 1170 | Pflockarmbrust | 1013 → 1316 |
+| Peitsche | 633 → 823 | Wurfmesser | 506 → 658 |
+| Donnerbüchse, alle 9 Kugeln | 612 → 792 | | |
 
 ## Die Peitsche wird Legendary (#1799, vorläufig)
 

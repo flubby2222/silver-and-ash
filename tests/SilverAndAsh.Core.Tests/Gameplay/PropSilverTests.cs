@@ -25,7 +25,7 @@ public class PropSilverTests
     private static readonly PropKind[] Containers =
     [
         PropLibrary.Barrel, PropLibrary.Pumpkin, PropLibrary.LargeCrate, PropLibrary.MediumCrate, PropLibrary.SmallCrate,
-        PropLibrary.Bucket, PropLibrary.Urn,
+        PropLibrary.Bucket, PropLibrary.Urn, PropLibrary.Jug,
     ];
 
     private static readonly PropKind[] Furniture = [PropLibrary.Table, PropLibrary.Chair, PropLibrary.Pew];
@@ -209,6 +209,7 @@ public class PropSilverTests
             "chair" => none with { Chair = 1f },
             "bucket" => none with { Bucket = 1f },
             "urn" => none with { Urn = 1f },
+            "jug" => none with { Jug = 1f },
             "pew" => none with { Pew = 1f },
             _ => throw new ArgumentOutOfRangeException(nameof(name), name, "A new kind that breaks needs a line here."),
         };

@@ -30,6 +30,7 @@ public static class PropModels
         Of("betbank", "body") with { Damaged = true },
         Of("grabkreuz", "body", "mound") with { Breaks = false },
         Of("teppich", "body") with { Breaks = false },
+        Of("tonkrug", "body"),
     ];
 
     /// <summary>Every model of a prop, by name.</summary>

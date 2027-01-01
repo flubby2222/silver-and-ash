@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace SilverAndAsh.Game.Rendering.Breaking;
 
-// Barrel, urn, pumpkin and bucket: they turn their open side to whoever broke them.
+// Barrel, urn, jug, pumpkin and bucket: they turn their open side to whoever broke them.
 internal sealed partial class PropBreak
 {
     // Wood: the front staves break in two and are flung out, two broken lengths topple forward, the hoops spring off.
@@ -110,6 +110,71 @@ internal sealed partial class PropBreak
         Crumbs(direction, melee, 14, new Vector3(0f, 0.32f, 0.15f), Clay, 0.016f, 0.03f, ticks: 48);
         Dust(direction, 30, new Vector3(0f, 0.28f, 0.1f), ClayDust, 0.038f);
     }
+
+    // Where the bowl of the broken jug lies beside the middle of the whole one (KRUG_GROSS in tools/models/prop_tonkrug.py).
+    private static readonly Vector3 JugBowl = new(-0.15f, 0f, 0.104f);
+
+    // Clay like the urn: the bowl slides apart where the jug stood, the shards and the neck with its handle are thrown
+    // off the wall of the jug, the rest bursts away; a little dust (issue #1867).
+    private void BuildJug(Vector3 direction, bool melee)
+    {
+        var seed = 300;
+        foreach (var piece in _broken["body"].Components())
+        {
+            var centre = piece.Centre;
+            var fromBowl = new Vector2(centre.X - JugBowl.X, centre.Z - JugBowl.Z).Length();
+            if (fromBowl < JugBowlReach)
+            {
+                // The standing rest and its floor: from the wall of the whole jug to where they stay.
+                Add(piece, centre - JugBowl, Quaternion.Identity, delay: 0, ticks: 9, arc: 0f, turns: 0, seed++, bulge: 0f);
+            }
+            else if (piece.Triangles == JugNeck)
+            {
+                AddFlat(piece, new Vector3(0f, 0.43f, 0f), delay: 1, ticks: 24, arc: 0.22f, seed++);
+            }
+            else if (piece.Triangles == JugHandle)
+            {
+                AddAligned(piece, new Vector3(-0.17f, 0.36f, 0f), Vector3.UnitY, Vector3.UnitZ, delay: 1, ticks: 26, arc: 0.18f, turns: 1, seed++);
+            }
+            else
+            {
+                AddUpright(piece, AngleOf(centre), radius: 0.17f, height: 0.22f, delay: 0, ticks: 15 + (seed % 3 * 3), arc: 0.1f, turns: 1, seed++);
+            }
+        }
+
+        var intact = _intact["body"].Components();
+        var whole = intact[0];
+        var index = 320;
+        foreach (var part in intact.Skip(1))
+        {
+            Scatter(part, direction, melee, index++, speed: 2.6f, lift: 1.6f, spin: 12f, bounce: 0.3f, vanish: 30, spread: 8);
+        }
+
+        for (var sector = 0; sector < 8; sector++)
+        {
+            var from = (sector * 45f) - 180f;
+            var piece = Sector(whole, from, 45f).Clip(p => p.Y - 0.08f);
+            var split = Between(index, 1, 0.18f, 0.32f);
+            var slant = Radial(from + 112f);
+            foreach (var part in new[]
+            {
+                piece.Clip(p => split + (Vector3.Dot(p, slant) * 0.8f) - p.Y),
+                piece.Clip(p => p.Y - split - (Vector3.Dot(p, slant) * 0.8f)),
+            }.Where(part => part.Triangles > 0))
+            {
+                Scatter(part, direction, melee, index++, speed: 3.0f, lift: 1.3f, spin: 15f, bounce: 0.3f, vanish: 28, spread: 12);
+            }
+        }
+
+        Crumbs(direction, melee, 12, new Vector3(0f, 0.25f, 0.12f), Clay, 0.016f, 0.028f, ticks: 44);
+        Dust(direction, 22, new Vector3(0f, 0.22f, 0.08f), ClayDust, 0.034f);
+    }
+
+    // The pieces of the broken jug, as prop_tonkrug.py builds them: within this of the bowl's middle they belong to the
+    // standing rest, and the neck and the handle are known by their triangles.
+    private const float JugBowlReach = 0.2f;
+    private const int JugNeck = 160;
+    private const int JugHandle = 46;
 
     // Soft: it gives in, the rind falls open in petals, pulp and seeds splat flat.
     private void BuildPumpkin(Vector3 direction, bool melee)

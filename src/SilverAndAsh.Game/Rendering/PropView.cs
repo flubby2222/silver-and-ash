@@ -223,7 +223,7 @@ internal sealed class PropView : IDisposable
         shown.Hits = piece.Hits;
         if (piece.Condition == PropCondition.Broken)
         {
-            shown.BreakYaw = BreakYaw(piece);
+            shown.BreakYaw = BreakYaw(world.Level, piece);
             shown.BreakTick = PropImpact.GoneFromTick(world, piece) ?? visual;
             shown.Break.Strike(IntoModel(Way(piece.HitDirection, melee), shown.BreakYaw), melee);
         }
@@ -236,12 +236,12 @@ internal sealed class PropView : IDisposable
     private static Vector3 IntoModel(Vector3 world, float yaw) => Vector3.Transform(world, Matrix4x4.CreateRotationY(-yaw));
 
     // Round props turn their broken side to the one who broke them, a crate as far as its square foot allows (quarter
-    // turns); furniture stays as it was placed.
-    private static float BreakYaw(PropPiece piece)
+    // turns); furniture stays as it was placed. Pieces too wide for the room to a wall are turned out from it.
+    private static float BreakYaw(Level level, PropPiece piece)
     {
         var facing = MathF.Atan2(-piece.HitDirection.X, -piece.HitDirection.Z);
         var quarter = MathF.PI / 2f;
-        return piece.Prop.Kind switch
+        return PropRemains.TurnFromWall(level, piece.Prop) ?? piece.Prop.Kind switch
         {
             { Body.IsRound: true } => facing,
             { Node: not null } => MathF.Round(facing / quarter) * quarter,
