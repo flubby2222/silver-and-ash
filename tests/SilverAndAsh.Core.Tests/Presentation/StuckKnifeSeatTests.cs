@@ -136,9 +136,10 @@ public class StuckKnifeSeatTests
         Assert.Equal(then, seats.Of(held));
 
         // Gone from the world it is forgotten: a knife with that number gets a seat of its own.
+        // The other part now stands where the one it was in stood, and that one is far away.
         seats.Keep([]);
-        figures.Of(7).Show(skin, [moved, Matrix4x4.Identity]);
-        Assert.NotEqual(then, seats.Of(held));
+        figures.Of(7).Show(skin, [Matrix4x4.CreateTranslation(2f, 0f, 0f), Matrix4x4.CreateTranslation(0f, 0f, 10f)]);
+        Assert.True(Vector3.Distance(first.Point, seats.Of(held)!.Value.Point) < 1e-4f);
     }
 
     [Fact]
