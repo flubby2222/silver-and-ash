@@ -133,6 +133,21 @@ public class ShotWidthTests
         Assert.Equal(most == 3 ? 1 : 0, events.OfType<BulletImpact>().Count());   // stopped by an enemy it leaves no mark in the wall
     }
 
+    [Fact]
+    public void Whom_a_shot_goes_through_and_whom_it_passes_share_its_places()
+    {
+        // A rifle bullet takes two: the bat on its line and the nearer one of the dummies beside it.
+        var level = Hall((5, 4, 'D'), (5, 9, 'D')).WithEnemies([], [(5, 7)]);
+        var world = new GameWorld(level, 1, Width(WeaponKind.Rifle, 0.1f));
+        world.Player.PlaceAt(new Vector3(DummyX + BodySizes.Dummy.Radius + 0.05f, 0f, 3f));
+        world.Bats[0].PlaceAt(world.Player.EyePosition + new Vector3(0f, -0.2f, 12f));
+
+        var events = Shoot(world, WeaponKind.Rifle);
+
+        Assert.Single(events.OfType<BatHit>());
+        Assert.Equal(world.Dummies.MinBy(dummy => dummy.Position.Z)!.Id, Assert.Single(events.OfType<DummyHit>()).DummyId);
+    }
+
     [Theory]
     [MemberData(nameof(Guns))]
     public void Nobody_beside_or_behind_the_eyes_is_hit_by_a_shot_forwards(WeaponKind gun)
