@@ -372,5 +372,8 @@ internal sealed class KnivesAsDrawn(DrawnFigures figures, bool bends = true)
         return _arrivals.Stuck(held.Id, seated.Pose, alpha);
     }
 
+    /// <summary>At the end of a picture.</summary>
+    public void Shown() => _trails.Shown();
+
     public SeatedKnife? Seat(StuckKnife held) => _seats.Of(held, _trails.HitOf(held.Id, held.Direction));
 }

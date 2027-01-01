@@ -16,28 +16,30 @@ internal static class KnifeThrows
 
     /// <summary>
     /// A hall 7 cells wide with <paramref name="enemy"/> about <paramref name="distance"/> metres before the player, who dies as
-    /// little as the enemy does. Not <paramref name="awake"/>: it stays where it is (but strikes all the same).
+    /// little as the enemy does. Not <paramref name="awake"/>: it stays where it is (but strikes all the same). A
+    /// <paramref name="mortal"/> enemy has the health it has in the game.
     /// </summary>
-    public static GameWorld World(string enemy, bool awake, int distance, int seed)
+    public static GameWorld World(string enemy, bool awake, int distance, int seed, bool mortal = false)
     {
         var balance = Balance.Default;
         var slow = awake ? 1f : 0f;
         var strong = enemy == "strong-ghoul" ? 1f : 0f;
+        int Health(int inTheGame) => mortal ? inTheGame : 1_000_000;
         balance = balance with
         {
             Player = balance.Player with { MaxHealth = 1_000_000 },
-            Ghoul = balance.Ghoul with { Speed = balance.Ghoul.Speed * slow, MaxHealth = 1_000_000 },
+            Ghoul = balance.Ghoul with { Speed = balance.Ghoul.Speed * slow, MaxHealth = Health(balance.Ghoul.MaxHealth) },
             GhoulLeap = awake ? balance.GhoulLeap : balance.GhoulLeap with { MinDistance = 1000f, MaxDistance = 1000f },
             Variants = balance.Variants with { Ghoul = balance.Variants.Ghoul with { MinDistance = 0, Chance = strong, ChancePerStep = 0f, MaxChance = strong } },
-            Dummy = balance.Dummy with { MaxHealth = 1_000_000 },
+            Dummy = balance.Dummy with { MaxHealth = Health(balance.Dummy.MaxHealth) },
             Bat = balance.Bat with
             {
                 CircleSpeed = awake ? balance.Bat.CircleSpeed : 0.001f, FlySpeed = awake ? balance.Bat.FlySpeed : 0.001f, SightRange = awake ? balance.Bat.SightRange : 0f,
-                MaxHealth = 1_000_000,
+                MaxHealth = Health(balance.Bat.MaxHealth),
             },
-            CrossbowSkeleton = balance.CrossbowSkeleton with { WalkSpeed = balance.CrossbowSkeleton.WalkSpeed * slow, EvadeSpeed = balance.CrossbowSkeleton.EvadeSpeed * slow, MaxHealth = 1_000_000 },
-            CryptWarden = balance.CryptWarden with { Speed = balance.CryptWarden.Speed * slow, MaxHealth = 1_000_000 },
-            Gorm = balance.Gorm with { Speed = balance.Gorm.Speed * slow, MaxHealth = 1_000_000 },
+            CrossbowSkeleton = balance.CrossbowSkeleton with { WalkSpeed = balance.CrossbowSkeleton.WalkSpeed * slow, EvadeSpeed = balance.CrossbowSkeleton.EvadeSpeed * slow, MaxHealth = Health(balance.CrossbowSkeleton.MaxHealth) },
+            CryptWarden = balance.CryptWarden with { Speed = balance.CryptWarden.Speed * slow, MaxHealth = Health(balance.CryptWarden.MaxHealth) },
+            Gorm = balance.Gorm with { Speed = balance.Gorm.Speed * slow, MaxHealth = Health(balance.Gorm.MaxHealth) },
         };
 
         // The player in the third row, the enemy whole cells of 2 m before them.

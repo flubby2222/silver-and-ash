@@ -8,6 +8,10 @@
 // value in the 30 ticks after the hit, while the enemy reacts and moves. "Handle" is how many handles the thrower can see.
 // "Shift" is how far beside its real line the knife ends, "step" the largest part of it that falls into one tick - with the
 // bend over the last metres (FlightTrails.BendMetres) and, in brackets, without it.
+//
+// With --trails it counts something else: the knee at the end of the trail, which is how far that end is beside the way the knife
+// was last drawn on in flight. For hits the enemy survives and for deadly ones (with the health of the game), one and two
+// ticks per picture; "plain" is a knife that stays on its line to the end, as before issue #1875. Here --distances does not count.
 using System.Globalization;
 using System.Numerics;
 using SilverAndAsh.Core.Gameplay;
@@ -23,6 +27,12 @@ var distances = (Option("--distances") ?? "6,10").Split(',').Select(int.Parse).T
 var seed = int.Parse(Option("--seed") ?? "1");
 var models = Option("--models") ?? Path.Combine("assets", "models");
 var only = Option("--enemy");
+
+if (args.Contains("--trails"))
+{
+    Trails();
+    return;
+}
 
 const int DrawTicks = 90;
 const int FlightTicks = 60;
@@ -59,6 +69,31 @@ foreach (var enemy in KnifeThrows.Enemies.Where(enemy => only is null || enemy =
 
 return;
 
+void Trails()
+{
+    Console.WriteLine($"Up to {hitsWanted} hits per row, error {error * 180f / MathF.PI:0.0} degrees, seed {seed}; centimetres\n");
+    Console.WriteLine("| Enemy | State | Hit | Ticks per picture | Knives | Knee, median | Knee, 90 % | Knee, largest | Plain, 90 % | Plain, largest | Trail to seat, largest |");
+    Console.WriteLine("|---|---|---|---|---|---|---|---|---|---|---|");
+    foreach (var (enemy, awake, deadly, ticks) in
+        from enemy in KnifeThrows.Enemies
+        where only is null || enemy == only
+        from awake in enemy == "dummy" ? [false] : new[] { false, true }
+        from deadly in new[] { true, false }
+        from ticks in new[] { 1, 2 }
+        select (enemy, awake, deadly, ticks))
+    {
+        var ends = KnifeTrailEnds.Of(enemy, awake, deadly, ticks, hitsWanted, seed, error, file => Path.Combine(models, file)).ToList();
+        var row = $"| {enemy} | {(awake ? "awake" : "at rest")} | {(deadly ? "deadly" : "survived")} | {ticks} | {ends.Count} |";
+        Console.WriteLine(ends.Count == 0
+            ? row + " | | | | | |"
+            : row + $" {At(0.5f, end => end.Knee)} | {At(0.9f, end => end.Knee)} | {At(1f, end => end.Knee)} | {At(0.9f, end => end.PlainKnee)} | {At(1f, end => end.PlainKnee)} "
+                + (deadly ? "| |" : $"| {At(1f, end => end.Seat is { } seat ? Vector3.Distance(seat, end.End) : float.NaN)} |"));
+
+        string At(float share, Func<KnifeTrailEnds.Ending, float> value) =>
+            $"{100f * ends.Select(value).Order().ElementAt(Math.Min((int)(ends.Count * share), ends.Count - 1)):0.0}";
+    }
+}
+
 string? Option(string name)
 {
     var at = Array.IndexOf(args, name);
@@ -86,7 +121,7 @@ List<Hit> Throw(string enemy, bool awake)
         for (var tick = 0; tick < wait; tick++)
         {
             Tick(world, drawn, knives, straight, PlayerInput.None with { SelectSlot = tick == 0 ? slot : null });
-            drawn.Figures.Finish();
+            Finish(drawn, knives, straight);
         }
 
         if (!KnifeThrows.Aim(world, random, error))
@@ -118,7 +153,7 @@ Hit? One(GameWorld world, EnemiesAsDrawn drawn, KnivesAsDrawn knives, KnivesAsDr
 
         if (world.StuckKnives.FirstOrDefault(knife => knife.TargetId is not null) is not { } held)
         {
-            drawn.Figures.Finish();
+            Finish(drawn, knives, straight);
             continue;
         }
 
@@ -139,7 +174,7 @@ Hit? One(GameWorld world, EnemiesAsDrawn drawn, KnivesAsDrawn knives, KnivesAsDr
         var (laterNow, laterBefore) = (now.Gap, before.Gap);
         for (var later = 0; later < LaterTicks; later++)
         {
-            drawn.Figures.Finish();
+            Finish(drawn, knives, straight);
             Tick(world, drawn, knives, straight, PlayerInput.None);
             if (!world.StuckKnives.Contains(held) || knives.Stuck(held) is not { } pose)
             {
@@ -164,6 +199,14 @@ static void Tick(GameWorld world, EnemiesAsDrawn drawn, KnivesAsDrawn knives, Kn
     knives.Tick(world);
     straight.Tick(world);
     drawn.Draw();
+}
+
+// The end of a picture.
+static void Finish(EnemiesAsDrawn drawn, KnivesAsDrawn knives, KnivesAsDrawn straight)
+{
+    knives.Shown();
+    straight.Shown();
+    drawn.Figures.Finish();
 }
 
 // Where the knife was drawn before: on the round body, moved by the tremble alone.

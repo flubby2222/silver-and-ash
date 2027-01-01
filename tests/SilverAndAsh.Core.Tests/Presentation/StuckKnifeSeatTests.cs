@@ -368,8 +368,6 @@ public class StuckKnifeSeatTests
         /// <summary>It was seen in flight before it hit.</summary>
         public bool Flew { get; private set; }
 
-
-
         /// <summary>The farthest its tip went from one picture to the next, as a multiple of the mean of that tick (<see cref="Show"/>).</summary>
         public float LargestJump { get; private set; }
 
@@ -422,6 +420,10 @@ public class StuckKnifeSeatTests
             _enemies.Draw();
         }
 
-        public void Finish() => _enemies.Figures.Finish();
+        public void Finish()
+        {
+            _knives.Shown();
+            _enemies.Figures.Finish();
+        }
     }
 }

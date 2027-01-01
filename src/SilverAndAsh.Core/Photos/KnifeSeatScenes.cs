@@ -9,14 +9,15 @@ namespace SilverAndAsh.Core.Photos;
 /// <summary>
 /// The clips of throwing knives in the enemies (issue #1875): three knives one after the other - into the middle of the body,
 /// into its edge and just past it, as a bad aim does - at an enemy they do not fell. From beside the enemy, which stays where
-/// it is, and out of the player's eyes at some that move as in the game.
+/// it is, and out of the player's eyes at some that move as in the game. Four more clips show the deadly hit: a ghoul and a bat
+/// with the health of the game.
 /// </summary>
 internal static class KnifeSeatScenes
 {
     private const int Width = 9;
     private const int Row = 2;
 
-    // Health of both, so nobody falls during the clip.
+    // Health of both, so nobody falls during the clip - but for the enemies of the clips of deadly hits.
     private const int Tough = 1_000_000;
 
     // Ticks of stillness before the first throw, and after the last one.
@@ -29,6 +30,10 @@ internal static class KnifeSeatScenes
     // The bat is small and its wings are wide: nearer to its middle.
     private static readonly Vector2[] BatAims = [new(0f, 0.5f), new(0.8f, 0.5f), new(-1.1f, 0.6f)];
 
+    // A deadly hit: the ghoul falls to the second knife, the bat to the first.
+    private static readonly Vector2[] DeadlyAims = [new(0f, 0.62f), new(0.95f, 0.5f)];
+    private static readonly Vector2[] DeadlyBatAims = [new(0.8f, 0.5f)];
+
     public static MotionScene[] Clips() =>
     [
         Near("ghoul", "a ghoul"),
@@ -40,6 +45,10 @@ internal static class KnifeSeatScenes
         View("ghoul", "a ghoul that runs at the player", 10),
         View("bat", "a flying bat", 6),
         View("warden", "a crypt warden that walks at the player", 8),
+        Deadly("ghoul", "a ghoul, which falls to the second", near: true),
+        Deadly("bat", "a bat, which falls to the first", near: true),
+        Deadly("ghoul", "a ghoul, which falls to the second", near: false),
+        Deadly("bat", "a bat, which falls to the first", near: false),
     ];
 
     private static MotionScene Near(string enemy, string words) =>
@@ -52,8 +61,14 @@ internal static class KnifeSeatScenes
             studio => Thrown(World(studio, enemy, metres, moves: true), near: false),
             FrameEvery: 1);
 
-    private static PhotoSetup Thrown(GameWorld world, bool near)
+    private static MotionScene Deadly(string enemy, string words, bool near) =>
+        new($"knives-in-{enemy}-deadly-{(near ? "near" : "view")}", $"Throwing knives at {words}, seen {(near ? "from beside it" : "out of the player's eyes")}: the trail of the deadly one goes straight on into the figure (issue #1875).",
+            studio => Thrown(World(studio, enemy, !near && enemy == "ghoul" ? 12 : 6, moves: !near, mortal: true), near, enemy == "bat" ? DeadlyBatAims : DeadlyAims),
+            FrameEvery: 1);
+
+    private static PhotoSetup Thrown(GameWorld world, bool near, Vector2[]? only = null)
     {
+        var aims = only ?? (world.Bats.Count > 0 ? BatAims : Aims);
         var every = SimulationClock.SecondsToTicks(world.Balance.ThrowingKnives.Cooldown) + 2;
         var target = world.Targets.Single();
         var body = target.Body;
@@ -62,13 +77,12 @@ internal static class KnifeSeatScenes
         var (last, thrown) = (body.Position, 0);
         return new PhotoSetup(world)
         {
-            Ticks = Rest + ((Aims.Length - 1) * every) + Afterwards,
+            Ticks = Rest + ((aims.Length - 1) * every) + Afterwards,
             Input = tick =>
             {
                 // The view stays on the enemy, and before a throw on the place the knife is to go to, where that will be then.
                 var (now, moved) = (target.Body, target.Body.Position - last);
                 last = now.Position;
-                var aims = world.Bats.Count > 0 ? BatAims : Aims;
                 var aim = aims[Math.Min(thrown, aims.Length - 1)];
                 var towards = Vector3.Normalize((now.Position - world.Player.Position) with { Y = 0f });
                 var flight = Vector3.Distance(now.Position, world.Player.Position) / (world.Balance.KnifeFlight.Speed * SimulationClock.SecondsPerTick);
@@ -83,17 +97,18 @@ internal static class KnifeSeatScenes
         };
     }
 
-    // The bare hall, the enemy `metres` in front of the player: it strikes and shoots as ever, but only one that `moves` leaves its place.
-    private static GameWorld World(PhotoStudio studio, string enemy, int metres, bool moves)
+    // The bare hall, the enemy `metres` in front of the player: it strikes and shoots as ever, but only one that `moves` leaves
+    // its place, and a ghoul or bat that is `mortal` has the health of the game.
+    private static GameWorld World(PhotoStudio studio, string enemy, int metres, bool moves, bool mortal = false)
     {
         var own = enemy == "strong-ghoul" ? studio.WithStrongGhouls() : studio.Balance;
         var pace = moves ? 1f : 0.001f;
         own = own with
         {
             Player = own.Player with { MaxHealth = Tough },
-            Ghoul = own.Ghoul with { MaxHealth = Tough, Speed = own.Ghoul.Speed * pace },
+            Ghoul = own.Ghoul with { MaxHealth = mortal ? own.Ghoul.MaxHealth : Tough, Speed = own.Ghoul.Speed * pace },
             GhoulLeap = own.GhoulLeap with { MinDistance = 1000f, MaxDistance = 1000f },
-            Bat = own.Bat with { MaxHealth = Tough, FlySpeed = own.Bat.FlySpeed * pace, CircleSpeed = own.Bat.CircleSpeed * pace },
+            Bat = own.Bat with { MaxHealth = mortal ? own.Bat.MaxHealth : Tough, FlySpeed = own.Bat.FlySpeed * pace, CircleSpeed = own.Bat.CircleSpeed * pace },
             CrossbowSkeleton = own.CrossbowSkeleton with { MaxHealth = Tough, WalkSpeed = own.CrossbowSkeleton.WalkSpeed * pace },
             CryptWarden = own.CryptWarden with { MaxHealth = Tough, Speed = own.CryptWarden.Speed * pace },
             Gorm = own.Gorm with { MaxHealth = Tough, Speed = own.Gorm.Speed * pace },

@@ -116,6 +116,7 @@ public class MotionSceneTests
             "knives-broken-off-reload", // issue #1751
             "knives-in-ghoul-near", "knives-in-strong-ghoul-near", "knives-in-bat-near", "knives-in-skeleton-near", "knives-in-warden-near", "knives-in-gorm-near",
             "knives-in-ghoul-view", "knives-in-bat-view", "knives-in-warden-view", // issue #1875
+            "knives-in-ghoul-deadly-near", "knives-in-bat-deadly-near", "knives-in-ghoul-deadly-view", "knives-in-bat-deadly-view",
             "ghoul-burn-2s", "gorm-burn-2s", // issue #889
             "ghoul-marked-3s", "ghoul-leech-1s", // issue #890
             "bat-spit-5m", "bat-spit-8m", // issue #1482

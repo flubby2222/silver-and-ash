@@ -98,6 +98,7 @@ internal sealed class ThrownKnifeView
             }
         }
 
+        _trails.Shown();
         Figures.Finish();
     }
 
