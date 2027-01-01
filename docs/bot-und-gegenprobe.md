@@ -35,8 +35,9 @@ Aufbau: `<modus> [--seeds VON..BIS] [--repo ORDNER]`. Ohne `--seeds` laufen die 
 | `prints` | Je Seed eine Zeile mit einem Fingerabdruck der Räume, wie der Generator sie legt (`rooms`: ohne Gegner, Kisten und Brunnen), eine mit dem der fertigen Ebene (`level`) und einer mit dem ihrer Beute (`loot`: das Spiel des Beute-Berichts, alle Kisten geöffnet, alle Räume geräumt, danach jedes liegende Stück mit Nummer, Art, Menge und Ort). Gedacht für Umbauten ohne Verhaltensänderung (#484): auf `main` und auf dem Branch mit denselben Seeds laufen lassen und die Ausgaben vergleichen (`fc`); jede abweichende Zeile nennt den Seed. Prüft selbst nichts, findet also keinen Fehler. | wenige Sekunden; 1 000 Seeds etwa 85 s |
 | `furnished` | Je Seed eine Halle mit zufälligen Props, darin jeder Gegner (Ghul, Fledermaus, Gruftwächter, Armbrust-Skelett, Gorm) für sich, ein stehender Spieler: Keiner darf trotz vorhandenem Weg ausbleiben oder dauernd wenden (#1509, siehe [Hallen mit Props](#hallen-mit-props-furnished)). | wenige Sekunden; 3 000 Seeds mit `--parallel 2` etwa 100 s |
 | `hunt` | Jagd um einen festen Körper: der Teleporter einer erzeugten Ebene, der Spieler stehend und erst weglaufend; kein Gegner darf ausbleiben, der ohne Teleporter ankommt (#1509, siehe [Jagd um den Teleporter](#jagd-um-den-teleporter-hunt)). | etwa 5 s; 200 Seeds mit `--parallel 2` etwa 25 s (stark belasteter Rechner: über 2 min) |
+| `run` | Ganze Ebenen vom Start bis zur Treppe: Schlüssel, Schlösser, Silber, Brunnen, Truhen, Beute je Stufe, Erfahrung, Dauer (#1859, siehe [Ganze Ebenen](#ganze-ebenen-run)). | DAUER |
 | `fight` | Ein **sterblicher** Spieler mit einer echten Waffe kämpft sich vom Start bis zu Gorm (#803, siehe [Kampf-Bot](#kampf-bot-fight)). Nicht in `all`. Mit `--weapon blade\|pistol\|axe\|whip\|crossbow\|all` (Standard `all`). Mit `--room` kämpft er stattdessen [einzelne Räume in drei Arten](#räume-vergleichen-fight---room). | etwa 4 min für Seeds 1..6 und alle fünf Waffen (30 Läufe), auf einem ausgelasteten Rechner mehr |
-| `all` | alle elf nacheinander, in der Reihenfolge der Tabelle (auch `stuck`, aber nicht `fight`) | etwa 8 min |
+| `all` | alle zwölf nacheinander, in der Reihenfolge der Tabelle (auch `stuck`, aber nicht `fight`) | etwa 8 min |
 
 Nebenbei prüft der Bot nach **jedem Tick**, dass weder ein Spieler noch ein Gegner (Ghul, Fledermaus, Gorm) in einer geschlossenen Tür oder im Stein eines Bossportals steckt und kein Spieler in einer festen Zelle. Für den Stein prüft er bei jedem Körper die Achse und 24 Punkte 5 mm innerhalb seines Rands (für jeden Körper gleich, auch für Gorm), in Höhen von den Füßen bis zum Kopf (`BossPortal.Contains`); ein Körper, der den Stein nur berührt, ist kein Befund. Der Abstand der Höhen folgt aus `BossPortalShape.Blocks`: vier Fünftel des dünnsten Blocks (heute die Deckplatte, 0,15 m, also 0,12 m). `slam` und `bat` prüfen zu Beginn selbst, dass für keine ihrer Körperhöhen ein Block zwischen zwei Messhöhen durchrutscht („the stone check misses the block …“, #647) – bekommt das Portal einen dünneren Block, rücken die Höhen von selbst enger. Auch eine tote Fledermaus zählt, solange sie noch fällt oder liegt.
 
@@ -136,6 +137,53 @@ dotnet run --project tools/SilverAndAsh.BotRun -c Release -- hunt --seeds 1..200
 | `--parallel N` | Ebenen nebeneinander (1 bis 32), Ausgabe gleich | `1` |
 
 **Gegenprobe (#1509):** `ColumnDetour.cs` und `EnemySteering.cs` auf den Stand vor der Teleporter-Korrektur (#1611) gesetzt: 410 statt 13 Befunde in 200 Ebenen (Stand 47e9afb8; mit der Korrektur aus #1655 sind es 9, alle Fledermaus). Diese Zahlen stammen aus der Zeit vor #1775, mit geradeaus laufendem Spieler.
+
+### Ganze Ebenen (`run`)
+
+Für Balancing-Runden (Issue #1859): Der Bot spielt je Seed eine ganze Ebene 0 und sagt, was ein Lauf hergibt.
+
+```
+dotnet run --project tools/SilverAndAsh.BotRun -c Release -- run --seeds 1..20 --order all --parallel 2
+```
+
+| Option | Bedeutung |
+|---|---|
+| `--order all` (Standard) | Jeder Raum, auch Neben-, Schatz- und Geheimräume; Gorm zuletzt. |
+| `--order shortest` | Nur die Räume auf dem kürzesten Weg vom Start zu Gorm (ohne verschlossene Türen und Geheimwände, wenn es so einen Weg gibt). |
+| `--weapon NAME` | Nur diese Waffe. Ohne die Option kämpft der Bot mit Silberklinge und Pistole und wechselt für die Combo die Hand. |
+| `--mortal` | Der Spieler kann sterben. Ohne die Option nicht: So läuft jeder Seed zu Ende, und die Spalte *damage taken* sagt, was ein echter Spieler aushalten müsste. |
+| `--parallel N` | So viele Läufe nebeneinander (1 bis 32). |
+
+**Wie er spielt.** Gekämpft und ausgewichen wird wie im [Kampf-Bot](#kampf-bot-fight), und alles geschieht über echte Ticks und die Eingabe eines Spielers: Beute sammelt er durch Darüberlaufen, Truhen, Türen, Gegenstände, Brunnen und Treppe bedient er mit F, Behälter und Geheimwände schlägt er mit der Klinge. Dazwischen sucht er sich das nächste Vorhaben: erst das im selben Raum, sonst das hinter den wenigsten Türen.
+
+**Wo er abkürzt** (steht auch in der ersten Zeile der Ausgabe):
+
+- Er kennt die ganze Karte und alles, was in ihr liegt: Er sucht nichts.
+- Er geht zu Fuß, Teleporter benutzt er nicht. Die Dauer ist deshalb eher lang.
+- Er wartet nicht, liest nichts, vergleicht keine Gegenstände: Er nimmt jeden Gegenstand, behält seine Waffen und wählt immer den ersten Segen.
+- Er zerschlägt jeden zerbrechlichen Prop, auch leere.
+- Einen Schlüssel gibt er am ersten Schloss aus, zu dem er kommt.
+- Sein Silber wirft er in den Brunnen (*Sirius' Relief*), wenn er in dessen Raum ist, und vor Gorm, wenn sonst nichts mehr offen ist.
+- Er dasht nie in der Luft und kann die Keule nicht führen (wie der Kampf-Bot).
+
+Die Dauer ist damit keine Spielzeit eines Menschen, sondern ein Vergleichswert zwischen zwei Ständen.
+
+**Hänger** werden gemeldet, nie still übersprungen: `NOTE [run] HANG seed N: …` mit Raum und Zelle. Ein Vorhaben gibt der Bot nach 20 s auf, alle Vorhaben eines Raums nach 5 min darin; ein Lauf endet als `stuck`, wenn sich 45 s nichts tut, er 10 s nichts mehr findet, wohin er kann, oder ein Raum voller Gegner nach 5 min nicht geräumt ist, und als `tick limit` nach 30 min. Hänger sind keine Befunde (Zähler `run: hangs`); Befunde sind wie überall Fehler des Spiels.
+
+**Ausgabe.** Je liegen gebliebenem Stapel und je ungeöffneter Truhe eine Zeile mit Seed, Raum, Zelle und Grund (`UNREACHED seed 3: silver 12 | room 4 (Treasure) cell 20,31 | room not on the way`). Volle Blutphiolen, die bei vollem Leben liegen bleiben, und Waffen zählen nicht dazu. Am Ende eine Tabelle in Markdown, je Seed eine Zeile und eine Zeile mit dem Mittel:
+
+| Spalte | Bedeutung |
+|---|---|
+| `rooms` | betretene / vorhandene Räume |
+| `keys found/used/left` | aufgesammelte, an Schlössern verbrauchte und übrige Schlüssel |
+| `locks opened/all` | geöffnete / vorhandene verschlossene Türen und Truhen |
+| `silver found/spent/left/lying` | aufgesammelt, in den Brunnen geworfen, in der Tasche, liegen geblieben (ungeschlagene Behälter zählen nicht) |
+| `found C/R/E/V` | Ausrüstung, die im Lauf erschien, je Stufe (Common, Rare, Epic, Vampiric); Waffen, die beim Tauschen wieder fallen, zählen nicht |
+| `items taken`, `props broken`, `vials` | genommene Gegenstände, zerschlagene Props, getrunkene Blutphiolen |
+| `experience`, `level` | gesamte Erfahrung und Stufe am Ende |
+| `damage taken`, `health left` | Schaden im Lauf; Leben am Ende nur mit `--mortal` |
+
+Gleicher Seed, gleiche Werte, gleiches Ergebnis; `--parallel` ändert nichts daran (`LevelRunTests`).
 
 ### Kampf-Bot (`fight`)
 

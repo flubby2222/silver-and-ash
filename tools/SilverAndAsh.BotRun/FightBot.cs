@@ -97,15 +97,7 @@ internal sealed partial class FightBot
     }
 
     /// <summary>The input of the next tick.</summary>
-    public PlayerInput Next()
-    {
-        var player = _world.Player;
-        UpdateRoom();
-        _memory.Look(player, _room);
-        _threats.Watch(player, _memory.Seen);
-        var input = Evade(player, Choose(player));
-        return player.PendingBoons > 0 ? input with { ChooseBoon = player.CurrentOffer[0] } : input;
-    }
+    public PlayerInput Next() => Next(_ => null);
 
     private PlayerInput Choose(Player player)
     {
@@ -375,7 +367,12 @@ internal sealed partial class FightBot
             return PlayerInput.None;
         }
 
-        var (door, next) = hop;
+        return Through(player, hop.Door, hop.Next);
+    }
+
+    // Through a door of the room the bot stands in, into the room behind it: walks up to it, opens it with F.
+    private PlayerInput Through(Player player, Door door, RoomState next)
+    {
         if (door.IsOpen)
         {
             return EntryPoint(door, next) is { } entry ? WalkTo(entry) : PlayerInput.None;
