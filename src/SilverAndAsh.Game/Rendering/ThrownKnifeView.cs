@@ -14,8 +14,12 @@ namespace SilverAndAsh.Game.Rendering;
 /// A knife in flight is drawn on its way (<see cref="FlightTrails"/>, issue #831): out of the hand, over every point it
 /// glanced off in a tick - never across the corner - and with a pale trail behind it.
 /// </para>
+/// <para>
+/// A knife in an enemy sits in the figure as it is drawn (<see cref="Figures"/>, issue #1875), not on the round body of
+/// the rules, and goes with the limb it hit; on its last metres it bends there.
+/// </para>
 /// </summary>
-internal sealed class ThrownKnifeView(TexturedModel? knife)
+internal sealed class ThrownKnifeView
 {
     private static readonly Color Blade = new(206, 210, 222, 255);
     private static readonly Vector3 BoxSize = new(0.004f, 0.02f, ThrowingKnivesPose.BladeLength * ThrowingKnivesPose.FileScale);
@@ -24,7 +28,19 @@ internal sealed class ThrownKnifeView(TexturedModel? knife)
     private readonly Matrix4x4[] _frame = new Matrix4x4[1];
     private readonly FlightTrails _trails = new(FlightTrail.Knife, FlightTrail.OfKnife);
     private readonly StuckKnifePlaces _places = new();
+    private readonly StuckKnifeSeats _seats;
+    private readonly KnifeArrivals _arrivals = new();
     private readonly KnivesFromHand _fromHand = new();
+    private readonly TexturedModel? _knife;
+
+    public ThrownKnifeView(TexturedModel? knife)
+    {
+        _knife = knife;
+        _seats = new StuckKnifeSeats(Figures);
+    }
+
+    /// <summary>The figures knives can stick in: their views show here where they have drawn them, in every picture before <see cref="Draw"/>.</summary>
+    public DrawnFigures Figures { get; } = new();
 
     /// <summary>Call for every event of a tick.</summary>
     public void OnEvent(GameEvent gameEvent)
@@ -39,8 +55,10 @@ internal sealed class ThrownKnifeView(TexturedModel? knife)
     /// <summary>Once per tick in which <paramref name="world"/> went on, after its events: its knives in flight now.</summary>
     public void Tick(GameWorld world)
     {
-        _trails.Step(world.FlyingKnives, world.Level, world.Targets);
+        _trails.Step(world.FlyingKnives, world.Level, world.Targets, Figures);
         _places.Keep(world.StuckKnives);
+        _seats.Keep(world.StuckKnives);
+        _arrivals.Tick(world.FlyingKnives, world.StuckKnives);
         _fromHand.Keep(world.FlyingKnives);
     }
 
@@ -48,7 +66,8 @@ internal sealed class ThrownKnifeView(TexturedModel? knife)
     public void DrawTrails(LevelShader shader, float alpha) => FlightTrailView.Draw(shader, _trails, alpha);
 
     /// <summary>Draws every knife. <paramref name="alpha"/> blends between the last two ticks. Call between BeginFigures and EndFigures,
-    /// after the figures: a knife in a trembling enemy moves with it (<paramref name="offsetOf"/>, issue #1529). A knife just
+    /// after the figures: a knife in one of them sits in what was drawn (<see cref="Figures"/>); in an enemy without a model it stays
+    /// on its round body and moves with its tremble (<paramref name="offsetOf"/>, issue #1529). A knife just
     /// thrown begins in the hand: <paramref name="inHand"/> gives the knife there for a player
     /// (<see cref="IWeaponView.KnifeInHand"/>), <paramref name="eye"/> is the camera's position.</summary>
     public void Draw(IReadOnlyList<ThrownKnife> flying, IReadOnlyList<StuckKnife> stuck, float alpha, Func<int, Vector3> offsetOf, Func<int, Matrix4x4?> inHand, Vector3 eye)
@@ -58,28 +77,39 @@ internal sealed class ThrownKnifeView(TexturedModel? knife)
             // Between two ticks: the point on its way where it is drawn, and the range it had left there (it turns with
             // the way). A knife that has not moved yet is still in the hand.
             var head = _trails.Head(thrown.Id, alpha) ?? new TrailHead(thrown.Position, thrown.Direction, 0f, 1f);
-            DrawKnife(_fromHand.Place(thrown, head, inHand(thrown.ThrowerId), eye));
+            var pose = _fromHand.Place(thrown, head, inHand(thrown.ThrowerId), eye);
+            _arrivals.Flying(thrown.Id, pose, alpha);
+            DrawKnife(pose);
         }
 
         foreach (var held in stuck)
         {
+            if (_seats.Of(held, _trails.HitOf(held.Id, held.Direction)) is { } seated)
+            {
+                _trails.EndAt(held.Id, seated.Point);
+                DrawKnife(_arrivals.Stuck(held.Id, seated.Pose, alpha));
+                continue;
+            }
+
             // In stone where its mark is, not where Core has it; not at all once that has moved away (issue #1613).
             if (_places.PointOf(held) is { } point)
             {
                 DrawKnife(ThrowingKnivesPose.Stuck(TrembleOverlays.Shift(held, point, offsetOf), held.Direction, held.Id));
             }
         }
+
+        Figures.Finish();
     }
 
     private void DrawKnife(Matrix4x4 pose)
     {
-        if (knife is null)
+        if (_knife is null)
         {
             ShadedBox.Draw(Matrix4x4.CreateTranslation(0f, 0f, BoxSize.Z / 2f) * pose, BoxSize, Blade);
             return;
         }
 
-        knife.Rig.Pose(_turn, pose, _frame);
-        knife.DrawPart(0, _frame[0]);
+        _knife.Rig.Pose(_turn, pose, _frame);
+        _knife.DrawPart(0, _frame[0]);
     }
 }

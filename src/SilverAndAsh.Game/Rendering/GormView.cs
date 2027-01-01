@@ -30,9 +30,9 @@ internal interface IGormView
 
     /// <summary>
     /// Draws Gorm, advancing his animations by <paramref name="frameSeconds"/>, shaken by <paramref name="tremble"/> when hit
-    /// (issue #1529). Between BeginFigures and EndFigures.
+    /// (issue #1529). He notes in <paramref name="shown"/> where his parts are (issue #1875). Between BeginFigures and EndFigures.
     /// </summary>
-    void Draw(Gorm gorm, float frameSeconds, EnemyTremble tremble);
+    void Draw(Gorm gorm, float frameSeconds, EnemyTremble tremble, DrawnFigure? shown = null);
 
     /// <summary>
     /// What lies on the floor and in the air around him (warning circle, stones - and with the boxes the sweeping chain
@@ -123,7 +123,7 @@ internal sealed class PlaceholderGormView : IGormView
         }
     }
 
-    public void Draw(Gorm gorm, float frameSeconds, EnemyTremble tremble)
+    public void Draw(Gorm gorm, float frameSeconds, EnemyTremble tremble, DrawnFigure? shown = null)
     {
         ArgumentNullException.ThrowIfNull(gorm);
         ArgumentNullException.ThrowIfNull(tremble);
