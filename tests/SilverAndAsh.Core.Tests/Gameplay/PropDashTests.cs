@@ -16,8 +16,9 @@ public class PropDashTests
 {
     private static readonly PropKind[][] Groups =
     [
-        // The hanging chain and the iron ball let a body through, so a dash may well end in them (issue #1475).
-        .. PropLibrary.Kinds.Where(kind => kind.Name is not ("hanging chain" or "ball and chain")).Select(kind => new[] { kind }),
+        // The hanging chain and the iron ball let a body through, so a dash may well end in them (issue #1475); the flat rug
+        // lets everything through and cannot be climbed onto (issue #1531).
+        .. PropLibrary.Kinds.Where(kind => kind.Name is not ("hanging chain" or "ball and chain" or "rug")).Select(kind => new[] { kind }),
         [PropLibrary.Table, PropLibrary.Chair],
         [PropLibrary.Bucket, PropLibrary.Barrel],
     ];
@@ -71,7 +72,8 @@ public class PropDashTests
         Assert.True(climbed > 0, "No dash came onto a prop - the test would prove nothing.");
     }
 
-    private static readonly string[] TooHighToGetOnto = ["chained wall", "iron cage", "grille door"];
+    // The grave cross (issue #1531) is 1.73 m high, above what a jump and a dash reach.
+    private static readonly string[] TooHighToGetOnto = ["chained wall", "iron cage", "grille door", "grave cross"];
 
     // Jumps, dashes at the props (on the floor: dodges) and then stands for a second. What went wrong, or null.
     private static string? Run(Level level, Vector3 start, float degreesUp, int ticksInAir, out bool onTop)

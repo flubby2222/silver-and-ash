@@ -344,10 +344,12 @@ public sealed class Level
         }
     }
 
-    // Every cell under the prop is open, and its foot is not below the floor of one (a hair is rounding).
+    // Every cell under the prop is open, and its foot is not below the floor of one (a hair is rounding). Of one that lies
+    // flat only the cell of its middle is asked.
     private bool StandsInTheOpen(Prop prop) =>
         IsInside(prop.Centre.X, prop.Centre.Y) && float.IsFinite(prop.Foot)
-        && PropWays.CellsUnder(prop).All(cell => !this[cell.X, cell.Z].IsSolid && this[cell.X, cell.Z].FloorHeight <= prop.Foot + 0.001f);
+        && (prop.Kind.LiesFlat ? [ToGrid(prop.Centre.X, prop.Centre.Y)] : PropWays.CellsUnder(prop))
+            .All(cell => !this[cell.X, cell.Z].IsSolid && this[cell.X, cell.Z].FloorHeight <= prop.Foot + 0.001f);
 
     private bool IsOnOpenCell(float worldX, float worldZ) =>
         IsInside(worldX, worldZ) && !CellAt(new Vector3(worldX, 0f, worldZ)).IsSolid;
