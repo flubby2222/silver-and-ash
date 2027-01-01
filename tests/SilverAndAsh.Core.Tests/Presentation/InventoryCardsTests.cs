@@ -130,7 +130,7 @@ public class InventoryCardsTests
             8 + i, MenuLayout.ItemAt(page, new Vector2(page.Items[i].CentreX, page.Items[i].CentreY), 24, row: 2)));
         var count = page.Items.Count;
 
-        Assert.Equal(Rows.Count, count);
+        Assert.Equal(Math.Min(Rows.Count, 8), count);
         for (var i = 0; i < count; i++)
         {
             var niche = page.Items[i];

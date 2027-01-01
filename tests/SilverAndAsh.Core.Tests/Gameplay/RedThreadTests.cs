@@ -190,8 +190,9 @@ public class RedThreadTests
     [Fact]
     public void After_a_fall_a_dodge_and_a_weapon_switch_leave_the_combo_alone()
     {
+        // A second gun in the next place to switch to; the combo is fought with the pistol.
         var world = AtWardens(1, withThread: true);
-        world.Player.SwapIntoHand(WeaponKind.Rifle, null, world.Player.Position);
+        world.Player.Equip(1, WeaponKind.Rifle);
         Alternate(world, Third);
         HitWith(world, WeaponHand.Ranged);
         var left = world.Player.Combo.TicksLeft;

@@ -1430,14 +1430,14 @@ public static class PhotoScenes
             studio => new PhotoSetup(BeforeEquipment(studio, piece => piece is WeaponPiece shown && shown.Weapon == entry.Weapon))));
 
     // One piece of each tier lying in the showroom, 0.8 m away: its glow and "[F] Take ..." in its colour (issue #317).
-    // An item of the tier; a tier without one - or named in ShownByTheirWeapon - shows its weapon. Only tiers that hold
+    // An item of the tier; a tier without one - or one ShownByItsWeapon - shows its weapon. Only tiers that hold
     // equipment - an empty one has nothing to show.
     private static IEnumerable<PhotoScene> EquipmentTierScenes()
     {
         foreach (var tier in ItemTiers.Filled)
         {
             var shown = ShowroomPieces.All.Where(piece => TierOf(piece) == tier)
-                .OrderBy(piece => piece is ItemPiece == ShownByTheirWeapon.Contains(tier) ? 1 : 0).First();
+                .OrderBy(piece => piece is ItemPiece == ShownByItsWeapon(tier) ? 1 : 0).First();
             var name = shown is ItemPiece item ? Items.Info(item.Item).Name : Weapons.Info(((WeaponPiece)shown).Weapon).Name;
             yield return new(
                 $"equipment-{tier.ToString().ToLowerInvariant()}",
@@ -1447,7 +1447,8 @@ public static class PhotoScenes
     }
 
     // Legendary stays the floor photo of the whip (issue #1799); the Red Thread (issue #1830) has loot-prompt-legendary.
-    private static readonly ItemTier[] ShownByTheirWeapon = [ItemTier.Legendary];
+    // A method and not a field: a static field down here would still be empty when the list of scenes is built.
+    private static bool ShownByItsWeapon(ItemTier tier) => tier is ItemTier.Legendary;
 
     // The tier of a piece of equipment in the showroom; null for every other exhibit.
     private static ItemTier? TierOf(ShowroomPiece piece) => piece switch
