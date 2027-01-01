@@ -57,13 +57,14 @@ internal sealed record Chore(
 /// <summary>
 /// The player of mode "run" (issue #1859): the fight bot (<see cref="FightBot"/>) fights, and between the fights this one
 /// picks the chores of the level - keys, silver, vials, items, chests, breakable props, Sirius' Relief, the rooms, Gorm and
-/// the stairs - the nearest first, and walks to them through the doors. It acts only through <see cref="PlayerInput"/>.
+/// the stairs - the nearest first, and walks to them through the doors. It acts through <see cref="PlayerInput"/>, except
+/// for the view: that it turns straight to its target, as the fight bot does (<see cref="PhotoStudio.Face"/>).
 /// It knows the whole map and everything lying in it, unlike a player; it takes no weapon, uses no teleporter and never
 /// dashes in the air.
 /// </summary>
 internal sealed class RunBot
 {
-    /// <summary>A chore not done after this many ticks of working on it, without coming into another room, is given up.</summary>
+    /// <summary>A chore worked on for this many ticks without getting on (<see cref="ChoreEffort"/>) is given up.</summary>
     public const int ChoreTicks = 60 * 20;
 
     // How often the chores are looked through again for a nearer one than the one at hand.
@@ -93,8 +94,8 @@ internal sealed class RunBot
     private Chore? _chore;
     private ((ChoreKind Kind, int Id) Key, int Tried, long At, List<Vector3> Spots)? _sides;
     private long _plannedAt = long.MinValue / 2;
+    private readonly ChoreEffort _effort = new();
     private int _spent;
-    private int _spentRoom = -1;
     private int _followed;
     private int _followedRoom = -1;
 
@@ -170,18 +171,12 @@ internal sealed class RunBot
 
     private void Spend(Chore chore)
     {
-        var room = _fight.Room.Index;
-        if (room != _spentRoom)
-        {
-            _spentRoom = room;
-            _spent = 0;
-        }
-
-        if (++_spent > _choreTicks)
+        var doors = _ways.TryGetValue(RoomOrHere(chore), out var way) ? way.Doors : int.MaxValue;
+        _spent = _effort.Spend(chore.Key, doors, Achieved.In(_world));
+        if (_spent > _choreTicks)
         {
             GiveUp(chore, $"gave up after {_choreTicks / 60} s");
             _plannedAt = long.MinValue / 2;
-            _spent = 0;
         }
     }
 
@@ -215,11 +210,6 @@ internal sealed class RunBot
         var keep = held is not null && best is not null && _ways.TryGetValue(RoomOrHere(held), out var way)
             && (held.Stage, way.Doors).CompareTo((best.Stage, _ways[RoomOrHere(best)].Doors)) <= 0;
         var next = keep ? held : best;
-        if (next?.Key != _chore?.Key)
-        {
-            _spent = 0;
-        }
-
         IsOutOfChores = next is null;
         return _chore = next;
     }
@@ -253,7 +243,7 @@ internal sealed class RunBot
         }
 
         var next = Play.OtherRoom(_world, door, _fight.Room);
-        return door.Kind == DoorKind.Cracked && !door.IsOpen ? StrikeWall(player, door) : _fight.Pass(door, next);
+        return door.Kind == DoorKind.Cracked && !door.IsOpen ? StrikeWall(player, door, next) : _fight.Pass(door, next);
     }
 
     /// <summary>A way from the room of the bot: how many doors, and the first of them.</summary>
@@ -494,11 +484,11 @@ internal sealed class RunBot
     }
 
     // A secret wall: walk up to it and strike it.
-    private PlayerInput StrikeWall(Player player, Door wall)
+    private PlayerInput StrikeWall(Player player, Door wall, RoomState next)
     {
         var middle = (wall.BoxMin + wall.BoxMax) / 2f;
         var away = Outside(player.Position, wall.BoxMin, wall.BoxMax);
-        if (away > 1.2f && _fight.CellBefore(wall) is { } before && Play.Distance(player.Position, before) > 0.4f)
+        if (away > 1.2f && _fight.CellBefore(wall, next) is { } before && Play.Distance(player.Position, before) > 0.4f)
         {
             return _fight.Toward(before);
         }

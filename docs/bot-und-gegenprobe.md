@@ -154,7 +154,7 @@ dotnet run --project tools/SilverAndAsh.BotRun -c Release -- run --seeds 1..20 -
 | `--mortal` | Der Spieler kann sterben. Ohne die Option nicht: So läuft jeder Seed zu Ende, und die Spalte *damage taken* sagt, was ein echter Spieler aushalten müsste. |
 | `--parallel N` | So viele Läufe nebeneinander (1 bis 32). |
 
-**Wie er spielt.** Gekämpft und ausgewichen wird wie im [Kampf-Bot](#kampf-bot-fight), und alles geschieht über echte Ticks und die Eingabe eines Spielers: Beute sammelt er durch Darüberlaufen, Truhen, Türen, Gegenstände, Brunnen und Treppe bedient er mit F, Behälter und Geheimwände schlägt er mit der Klinge. Dazwischen sucht er sich das nächste Vorhaben: erst das im selben Raum, sonst das hinter den wenigsten Türen.
+**Wie er spielt.** Gekämpft und ausgewichen wird wie im [Kampf-Bot](#kampf-bot-fight), und alles geschieht über echte Ticks und die Eingabe eines Spielers (bis auf den Blick, siehe unten): Beute sammelt er durch Darüberlaufen, Truhen, Türen, Gegenstände, Brunnen und Treppe bedient er mit F, Behälter und Geheimwände schlägt er mit der Klinge. Dazwischen sucht er sich das nächste Vorhaben: erst das im selben Raum, sonst das hinter den wenigsten Türen.
 
 **Wo er abkürzt** (steht auch in der ersten Zeile der Ausgabe):
 
@@ -165,12 +165,14 @@ dotnet run --project tools/SilverAndAsh.BotRun -c Release -- run --seeds 1..20 -
 - Einen Schlüssel gibt er am ersten Schloss aus, zu dem er kommt.
 - Sein Silber wirft er in den Brunnen (*Sirius' Relief*), wenn er in dessen Raum ist, und vor Gorm, wenn sonst nichts mehr offen ist.
 - Er dasht nie in der Luft und kann die Keule nicht führen (wie der Kampf-Bot).
+- Den Blick dreht er nicht über die Eingabe: Er sieht sein Ziel sofort an (wie der Kampf-Bot). Zielen und Umdrehen kosten ihn keine Zeit.
+- Ohne `--mortal` hat er 1 000 000 Leben und damit mehr als `boons.healthCap`: Der Segen *Health* wird ihm nie angeboten. Die anderen Segen kommen dafür öfter, auch *Experience*; die Erfahrung liegt rund 0,7 % höher.
 
 Die Dauer ist damit keine Spielzeit eines Menschen, sondern ein Vergleichswert zwischen zwei Ständen.
 
-**Hänger** werden gemeldet, nie still übersprungen: `NOTE [run] HANG seed N: …` mit Raum und Zelle. Ein Vorhaben gibt der Bot nach 20 s auf, alle Vorhaben eines Raums nach 5 min darin; ein Lauf endet als `stuck`, wenn sich 45 s nichts tut, er 10 s nichts mehr findet, wohin er kann, oder ein Raum voller Gegner nach 5 min nicht geräumt ist, und als `tick limit` nach 30 min. Hänger sind keine Befunde (Zähler `run: hangs`); Befunde sind wie überall Fehler des Spiels.
+**Hänger** werden gemeldet, nie still übersprungen: `NOTE [run] HANG seed N: …` mit Raum und Zelle. Ein Vorhaben gibt der Bot auf, wenn er 20 s daran arbeitet, ohne dass in der Ebene etwas geschieht oder er ihm um eine Tür näher kommt (Pendeln zwischen zwei Räumen zählt also weiter), alle Vorhaben eines Raums nach 5 min darin; ein Lauf endet als `stuck`, wenn sich 45 s nichts tut, er 10 s nichts mehr findet, wohin er kann, oder ein Raum voller Gegner nach 5 min nicht geräumt ist, und als `tick limit` nach 30 min. Hänger sind keine Befunde (Zähler `run: hangs`); Befunde sind wie überall Fehler des Spiels.
 
-**Ausgabe.** Je liegen gebliebenem Stapel und je ungeöffneter Truhe eine Zeile mit Seed, Raum, Zelle und Grund (`UNREACHED seed 3: silver 12 | room 4 (Treasure) cell 20,31 | room not on the way`). Volle Blutphiolen, die bei vollem Leben liegen bleiben, und Waffen zählen nicht dazu. Am Ende eine Tabelle in Markdown, je Seed eine Zeile und eine Zeile mit dem Mittel:
+**Ausgabe.** Je liegen gebliebenem Stapel und je ungeöffneter Truhe eine Zeile mit Seed, Raum, Zelle und Grund (`UNREACHED seed 3: silver 12 | room 4 (Treasure) cell 20,31 | room not on the way`). Volle Blutphiolen, die bei vollem Leben liegen bleiben, und Waffen zählen nicht dazu. Am Ende eine Tabelle in Markdown, je Seed eine Zeile und eine Zeile mit dem Mittel. **Das Mittel rechnet nur über gewonnene Läufe:** Ein Lauf, der mit Tod, als `stuck` oder an der Tick-Grenze endet, steht in seiner Zeile, geht aber in kein Mittel ein. Unter der Tabelle steht, wie viele Läufe zählen und wie viele warum fehlen (`The mean counts only the 2 won run(s) of 5. Left out: 1 died, 1 stuck, 1 tick limit.`); ist keiner gewonnen, gibt es keine Mittelzeile, sondern `No mean: …`.
 
 | Spalte | Bedeutung |
 |---|---|
@@ -178,12 +180,12 @@ Die Dauer ist damit keine Spielzeit eines Menschen, sondern ein Vergleichswert z
 | `keys found/used/left` | aufgesammelte, an Schlössern verbrauchte und übrige Schlüssel |
 | `locks opened/all` | geöffnete / vorhandene verschlossene Türen und Truhen |
 | `silver found/spent/left/lying` | aufgesammelt, in den Brunnen geworfen, in der Tasche, liegen geblieben (ungeschlagene Behälter zählen nicht) |
-| `found C/R/E/V` | Ausrüstung, die im Lauf erschien, je Stufe (Common, Rare, Epic, Vampiric); Waffen, die beim Tauschen wieder fallen, zählen nicht |
+| `found C/R/E/L/V` | Ausrüstung, die im Lauf erschien, je Stufe aus `ItemTier` (Common, Rare, Epic, Legendary, Vampiric; eine neue Stufe bekommt ihre Spalte von selbst); Waffen, die beim Tauschen wieder fallen, zählen nicht |
 | `items taken`, `props broken`, `vials` | genommene Gegenstände, zerschlagene Props, getrunkene Blutphiolen |
 | `experience`, `level` | gesamte Erfahrung und Stufe am Ende |
 | `damage taken`, `health left` | Schaden im Lauf; Leben am Ende nur mit `--mortal` |
 
-Gleicher Seed, gleiche Werte, gleiches Ergebnis; `--parallel` ändert nichts daran (`LevelRunTests`).
+Gleicher Seed, gleiche Werte, gleiches Ergebnis; `--parallel` ändert nichts daran (`LevelRunTests`). Was die Tabelle zählt und mittelt, prüft `LevelRunTableTests`.
 
 **Neben dem Balance-Report lesen:** Dessen Zeile *Silver / Total* zählt nur, was Gegner fallen lassen. `silver found` enthält dazu das Silber aus Props (dort eine eigene Zeile) und Gorms Haufen (`gorm.silverMin` bis `silverMax`, dort gar nicht). Gorms Silber kommt erst am Ende, vor ihm ist es nicht auszugeben. Seine *Experience* ist die ohne Mehrfach- und Combo-Bonus. Er rechnet außerdem ab Seed 0, `run` üblicherweise ab 1.
 

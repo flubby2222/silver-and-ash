@@ -110,7 +110,7 @@ public class LevelRunTests
         Assert.True(numbers.SilverFound > 0);
         Assert.Equal(numbers.SilverFound - numbers.SilverSpent, numbers.SilverLeft);
         Assert.True(numbers.Experience > 0);
-        Assert.True(numbers.Common + numbers.Rare + numbers.Epic + numbers.Vampiric > 0);
+        Assert.True(numbers.Found.Sum > 0);
     }
 
     // A chore the bot does not get done in time is given up out loud: with the seed and the place, and the run says why
@@ -123,6 +123,37 @@ public class LevelRunTests
         Assert.Contains(report.Held, line => line.Contains($"HANG seed {Seed}:") && line.Contains("cell ") && line.Contains("gave up"));
         Assert.True(report.Counted("hangs") > 0);
         Assert.Contains(run.Unreached, line => line.Contains("cell ") && line.Contains("gave up"));
+    }
+
+    // --parallel plays the seeds side by side and changes nothing: the same table, and what each run reports is taken over
+    // in the order of the seeds. A third of a minute of game time is enough to tell the runs apart; both end at that limit.
+    [Fact]
+    public void Parallel_ChangesNeitherTheTableNorWhatTheRunsReport()
+    {
+        var one = PlayAndPrint(parallel: 1);
+        var two = PlayAndPrint(parallel: 2);
+
+        Assert.Equal(one.Output, two.Output);
+        Assert.Equal(one.Report.Held, two.Report.Held);
+        Assert.Collection(
+            one.Report.Held,
+            line => Assert.Contains("HANG seed 2: run: tick limit", line),
+            line => Assert.Contains("HANG seed 3: run: tick limit", line));
+        Assert.Equal(2, one.Report.Counted("runs tick limit"));
+        Assert.Contains("| 2 | tick limit |", one.Output);
+        Assert.Contains("| 3 | tick limit |", one.Output);
+        Assert.Contains("No mean: none of the 2 run(s) was won. Left out: 2 tick limit.", one.Output);
+    }
+
+    private static (string Output, Report Report) PlayAndPrint(int parallel)
+    {
+        var mode = new RunMode { Balance = Small, Order = RunOrder.Shortest, Parallel = parallel, TickLimit = 60 * 20 };
+        var report = new Report(holdLines: true);
+        mode.Run(Zero, 2, report);
+        mode.Run(Zero, 3, report);
+        var output = new StringWriter();
+        mode.PlayAndPrint(report, output);
+        return (output.ToString(), report);
     }
 
     [Fact]

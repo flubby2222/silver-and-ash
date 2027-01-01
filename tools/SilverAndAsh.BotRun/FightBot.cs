@@ -400,8 +400,9 @@ internal sealed partial class FightBot
         return Play.Interact;
     }
 
-    // The middle of the cell in front of a door (any side) that can be walked to from here. Found once per door.
-    private Vector3? NearSide(Door door)
+    // The middle of the cell in front of a door (any side, but none of the room behind) that can be walked to from here.
+    // Found once per door.
+    private Vector3? NearSide(Door door, RoomState? behind = null)
     {
         if (_nearSides.TryGetValue(door.Id, out var known))
         {
@@ -412,7 +413,8 @@ internal sealed partial class FightBot
         var from = Play.Cell(_world.Player.Position);
         var found = door.Cells
             .SelectMany(cell => new[] { (cell.X + 1, cell.Z), (cell.X - 1, cell.Z), (cell.X, cell.Z + 1), (cell.X, cell.Z - 1) })
-            .Where(cell => level.IsInside(cell.Item1, cell.Item2) && !door.Cells.Contains(cell))
+            .Where(cell => level.IsInside(cell.Item1, cell.Item2) && !door.Cells.Contains(cell)
+                && behind?.Cells.Contains(cell) != true)
             .Select(cell => level.CellCenter(cell.Item1, cell.Item2))
             .OrderBy(point => Play.Distance(point, _world.Player.Position))
             .Where(point => Pathfinder.FindPath(level, from, Play.Cell(point)) is not null)

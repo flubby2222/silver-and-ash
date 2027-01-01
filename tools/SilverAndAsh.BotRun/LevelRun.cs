@@ -55,10 +55,7 @@ internal sealed record RunNumbers
     public double WellThrows { get; init; }
     public double ChestsOpened { get; init; }
     public double Chests { get; init; }
-    public double Common { get; init; }
-    public double Rare { get; init; }
-    public double Epic { get; init; }
-    public double Vampiric { get; init; }
+    public TierCounts Found { get; init; } = TierCounts.None;
     public double ItemsTaken { get; init; }
     public double PropsBroken { get; init; }
     public double VialsTaken { get; init; }
@@ -76,8 +73,34 @@ internal sealed record RunNumbers
             number.SetValue(mean, runs.Count == 0 ? 0 : runs.Average(run => (double)number.GetValue(run)!));
         }
 
-        return mean;
+        return mean with { Found = new TierCounts(tier => runs.Count == 0 ? 0 : runs.Average(run => run.Found.Of(tier))) };
     }
+}
+
+/// <summary>
+/// Equipment per tier of <see cref="ItemTier"/>, in the order of the enum: a new tier has its place and its column by
+/// itself. Compares by value, as <see cref="RunNumbers"/> does.
+/// </summary>
+internal sealed class TierCounts(Func<ItemTier, double> of) : IEquatable<TierCounts>
+{
+    private static readonly ItemTier[] Order = Enum.GetValues<ItemTier>();
+    private readonly double[] _counts = [.. Order.Select(of)];
+
+    public static IReadOnlyList<ItemTier> Tiers => Order;
+
+    public static TierCounts None { get; } = new(_ => 0);
+
+    public double Of(ItemTier tier) => _counts[Array.IndexOf(Order, tier)];
+
+    public double Sum => _counts.Sum();
+
+    public bool Equals(TierCounts? other) => other is not null && _counts.SequenceEqual(other._counts);
+
+    public override bool Equals(object? obj) => Equals(obj as TierCounts);
+
+    public override int GetHashCode() => _counts.Aggregate(0, HashCode.Combine);
+
+    public override string ToString() => string.Join("/", _counts);
 }
 
 /// <summary>Counts what the events of a run tell: keys, silver, chests, equipment, vials, props.</summary>
@@ -96,6 +119,9 @@ internal sealed class RunTally
     public int VialsTaken { get; private set; }
 
     public int Of(ItemTier tier) => _tiers.GetValueOrDefault(tier);
+
+    /// <summary>One more piece of <paramref name="tier"/> has appeared.</summary>
+    public void AddFound(ItemTier tier) => _tiers[tier] = Of(tier) + 1;
 
     public void Add(IEnumerable<GameEvent> events)
     {
@@ -116,7 +142,7 @@ internal sealed class RunTally
             case SilverTaken taken: SilverFound += taken.Amount; break;
             case WellOfSiriusUsed: WellThrows++; break;
             case ChestOpened: ChestsOpened++; break;
-            case EquipmentDropped dropped: _tiers[dropped.Piece.Tier] = Of(dropped.Piece.Tier) + 1; break;
+            case EquipmentDropped dropped: AddFound(dropped.Piece.Tier); break;
             case EquipmentTaken: ItemsTaken++; break;
             case PropBroken: PropsBroken++; break;
             case PickupTaken { Kind: ConsumableKind.BloodVial }: VialsTaken++; break;
@@ -216,19 +242,13 @@ internal static class LevelRun
         return ticks == limit;
     }
 
-    // What a run that gets on changes: where the player is, the enemies' health, and everything it can do in the level.
-    // A chore given up is a change too: the next one gets its own time.
-    private static (int, int, int, int, int, int, int, int, int, int, int) Snapshot(GameWorld world, RunBot bot)
-    {
-        var (x, z) = BotRun.Play.Cell(world.Player.Position);
-        var health = world.Ghouls.Sum(each => each.Health) + world.Bats.Sum(each => each.Health) + world.CryptWardens.Sum(each => each.Health)
-            + world.CrossbowSkeletons.Sum(each => each.Health) + (world.Gorm?.Health ?? 0);
-        return (x, z, health, world.Rooms.Count(room => room.IsCleared), world.Doors.Count(door => door.IsOpen),
-            world.Chests.Count(chest => chest.IsOpen), world.Props.Count(piece => piece.IsStanding), world.Loot.Count,
-            world.EquipmentDrops.Count, world.Player.Silver, bot.GivenUp.Count);
-    }
+    // What a run that gets on changes: where the player is and everything achieved in the level. A chore given up is a
+    // change too: the next one gets its own time.
+    private static ((int X, int Z) Cell, Achieved Done, int GivenUp) Snapshot(GameWorld world, RunBot bot) =>
+        (BotRun.Play.Cell(world.Player.Position), Achieved.In(world), bot.GivenUp.Count);
 
-    private static RunNumbers Numbers(GameWorld world, RunTally tally, Balance balance)
+    /// <summary>The numbers of a run as the world and the tally of its events have them.</summary>
+    public static RunNumbers Numbers(GameWorld world, RunTally tally, Balance balance)
     {
         var player = world.Player;
         var spent = tally.WellThrows * (world.Well?.Price ?? 0);
@@ -249,10 +269,7 @@ internal static class LevelRun
             WellThrows = tally.WellThrows,
             ChestsOpened = tally.ChestsOpened,
             Chests = world.Chests.Count,
-            Common = tally.Of(ItemTier.Common),
-            Rare = tally.Of(ItemTier.Rare),
-            Epic = tally.Of(ItemTier.Epic),
-            Vampiric = tally.Of(ItemTier.Vampiric),
+            Found = new TierCounts(tier => tally.Of(tier)),
             ItemsTaken = tally.ItemsTaken,
             PropsBroken = tally.PropsBroken,
             VialsTaken = tally.VialsTaken,
@@ -272,7 +289,7 @@ internal static class LevelRun
     }
 
     // Everything still lying there or shut: silver, keys, vials, ammunition, items and chests - each with why.
-    private static List<string> Leftovers(GameWorld world, RunBot bot)
+    public static List<string> Leftovers(GameWorld world, RunBot bot)
     {
         string Why(ChoreKind kind, int id, System.Numerics.Vector3 spot, string otherwise)
         {

@@ -53,13 +53,27 @@ internal sealed partial class FightBot
             _entries.Remove(door.Id);
         }
 
-        if (!door.IsOpen && _nearSides.TryGetValue(door.Id, out var near) && near is { } before
-            && Pathfinder.FindPath(_world.Level, Play.Cell(_world.Player.Position), Play.Cell(before)) is null)
+        if (!door.IsOpen && (!_nearSides.TryGetValue(door.Id, out var near) || IsStale(near, next)))
         {
             _nearSides.Remove(door.Id);
+            NearSide(door, behind: next);
         }
     }
 
-    /// <summary>The middle of the cell before <paramref name="door"/> that can be walked to, or null.</summary>
-    public Vector3? CellBefore(Door door) => NearSide(door);
+    // The cell before a closed door has to be on the bot's side of it. A cell of the room behind it may be reachable the
+    // long way round: walking there leads out of the room, where the way is planned anew and leads back - to and fro
+    // for ever (seed 106).
+    private bool IsStale(Vector3? near, RoomState next) => near is { } before
+        && (next.Cells.Contains(Play.Cell(before))
+            || Pathfinder.FindPath(_world.Level, Play.Cell(_world.Player.Position), Play.Cell(before)) is null);
+
+    /// <summary>
+    /// The middle of the cell before <paramref name="door"/>, on this side of it (<paramref name="next"/> is the room
+    /// behind it), that can be walked to, or null.
+    /// </summary>
+    public Vector3? CellBefore(Door door, RoomState next)
+    {
+        Forget(door, next);
+        return NearSide(door);
+    }
 }
