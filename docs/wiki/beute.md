@@ -71,6 +71,8 @@ Beim Bau der Welt wird für jeden zerbrechlichen Prop gewürfelt, ob Silber dari
 
 Im Testraum (`--level props`) stehen dieselben Props wie im Spiel und geben Silber nach denselben Regeln.
 
+Kommt eine herabfallende Kiste dort herunter, wo Silber liegt (etwa die obere gerade nach unten, weil ringsum kein Platz ist), liegt das Silber oben auf ihr und ist mit einem Sprung zu holen; zerbricht auch sie, fällt es auf den Boden (Issue #1856).
+
 ## Ausrüstung und Beute-Vorrat (ist so, soweit gelesen)
 
 Jede Waffe und jeder Gegenstand liegt genau einmal im Vorrat eines Laufs; eine Ziehung nimmt das Stück heraus ([balance.json](../../assets/balance.json), Kommentar bei `balance:loot`; Code: `LootPool.Draw`, nicht selbst gelesen). Eine Ziehung liefert mindestens die verlangte Güte (nur eine Truhe, deren Stufe samt allem darüber leer ist, bekommt ein Stück von darunter, Issue #1568); mit `balance:loot.higherTierChance` eine höhere; `balance:loot.itemShare` der Ziehungen sind Gegenstände. Ein Level hat `balance:loot.piecesPerLevelMin` bis `.piecesPerLevelMax` Stücke in Truhen und bei Gorm zusammen, mindestens `balance:loot.guaranteedWeapons` Waffen und `balance:loot.guaranteedItems` Gegenstände aus Truhen außerhalb geheimer Räume. Das ist Beschreibung aus balance.json und aus `OpenChest`, `DropGormsLoot`; der Plan selbst ([LootPlan.cs](../../src/SilverAndAsh.Core/Gameplay/LootPlan.cs)) wurde nicht gelesen.

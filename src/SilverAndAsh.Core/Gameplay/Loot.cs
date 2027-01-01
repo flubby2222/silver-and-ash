@@ -68,6 +68,14 @@ public sealed class Loot
         Position = way.Length() <= distance ? target : Position + (Vector3.Normalize(way) * distance);
     }
 
+    /// <summary>Lays it at world height <paramref name="height"/>, at once: on top of what has come down on it (issue #1856).</summary>
+    internal void LiftTo(float height)
+    {
+        Position = Position with { Y = height };
+        PreviousPosition = Position;
+        _velocity = Vector3.Zero;
+    }
+
     /// <summary>One tick of falling (with <paramref name="gravity"/>) until it lies on the floor.</summary>
     public void Fall(World.Level level, float gravity)
     {
