@@ -1326,6 +1326,7 @@ public sealed record PropHitsBalance
         [World.PropLibrary.Chair.Name] = hits => hits.Chair,
         [World.PropLibrary.Bucket.Name] = hits => hits.Bucket,
         [World.PropLibrary.Urn.Name] = hits => hits.Urn,
+        [World.PropLibrary.Pew.Name] = hits => hits.Pew,
     }.ToFrozenDictionary();
 
     public int Barrel { get; init; } = 1;
@@ -1347,6 +1348,9 @@ public sealed record PropHitsBalance
 
     public int Urn { get; init; } = 1;
 
+    /// <summary>The pew shows its damaged model after the first hit (issue #1531).</summary>
+    public int Pew { get; init; } = 2;
+
     /// <summary>True if <paramref name="kind"/> has a value of its own.</summary>
     public bool Has(World.PropKind kind)
     {
@@ -1364,7 +1368,7 @@ public sealed record PropHitsBalance
 
 /// <summary>
 /// How often a broken prop had silver inside (0 to 1, issue #1814), one value for every kind that breaks: a container
-/// (barrel, crate, bucket, urn, pumpkin) more often than furniture (table, chair). Provisional.
+/// (barrel, crate, bucket, urn, pumpkin) more often than furniture (table, chair, pew). Provisional.
 /// </summary>
 public sealed record PropSilverBalance
 {
@@ -1380,6 +1384,7 @@ public sealed record PropSilverBalance
         [World.PropLibrary.Chair.Name] = chances => chances.Chair,
         [World.PropLibrary.Bucket.Name] = chances => chances.Bucket,
         [World.PropLibrary.Urn.Name] = chances => chances.Urn,
+        [World.PropLibrary.Pew.Name] = chances => chances.Pew,
     }.ToFrozenDictionary();
 
     public float Barrel { get; init; } = 0.25f;
@@ -1399,6 +1404,8 @@ public sealed record PropSilverBalance
     public float Bucket { get; init; } = 0.25f;
 
     public float Urn { get; init; } = 0.25f;
+
+    public float Pew { get; init; } = 0.1f;
 
     /// <summary>True if <paramref name="kind"/> has a value of its own.</summary>
     public bool Has(World.PropKind kind)

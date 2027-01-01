@@ -218,6 +218,8 @@ public class PhotoSceneTests
             "dungeon-2m-chained-wall", "dungeon-2m-ball-and-chain", "dungeon-2m-straw-bed", "dungeon-2m-iron-cage", "dungeon-2m-hanging-chain",
             "dungeon-2m-grille-door", "dungeon-9m-chained-wall", "dungeon-9m-ball-and-chain", "dungeon-9m-straw-bed", "dungeon-9m-iron-cage",
             "dungeon-9m-hanging-chain", "dungeon-9m-grille-door", // issue #1475
+            "paket4-2m-pew", "paket4-2m-pew-damaged", "paket4-2m-pew-broken", "paket4-2m-grave-cross", "paket4-2m-rug",
+            "paket4-5m-pew", "paket4-5m-pew-damaged", "paket4-5m-pew-broken", "paket4-5m-grave-cross", "paket4-5m-rug", // issue #1531
             "height-35", "height-45", "height-60", "height-80", "height-stairs-80", // issue #1405
             "earth-room", "earth-room-around", "earth-room-corner", "earth-room-corner-around", "earth-room-yoke", "earth-room-gap",
             "earth-room-10m", "earth-room-back", "earth-room-wall", "earth-room-breach-a", "earth-room-breach-b", "earth-room-breach-c",

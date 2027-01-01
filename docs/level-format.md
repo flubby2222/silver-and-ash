@@ -39,9 +39,14 @@ Großbuchstaben sind Figuren, **Kleinbuchstaben sind Props** (Issue #1007). Die 
 | `i` | Eisenkäfig | rund, Ø 1,08 m, 2,48 m | frei | nein |
 | `h` | Hängekette mit Haken | rund, Ø 0,17 m, 2,15 m | hängt von der Decke | nein |
 | `g` | Gittertür, fest verschlossen (Trefferkörper von Wand zu Wand, das Türblatt ist 1,84 m breit) | 2 × 0,3 m, 3,2 m | quer im Durchgang | nein |
+| `v` | Betbank mit Rückenlehne, Kniebrett und Gesangbuch, nach zwei Treffern zerbrochen, nach dem ersten angeschlagen | 1,88 × 0,82 m, 1,3 m | frei | ja |
+| `y` | Grabkreuz mit Sockel (Trefferkörper ohne den Hügel davor) | 1,18 × 0,38 m, 1,73 m | frei | nein |
+| `m` | Alter Teppich, flach: hält nichts auf | 2,77 × 1,64 m, 0,03 m | frei | nein |
 
 - **Wand:** Der Prop dreht den Rücken zur ersten Wand neben seiner Zelle (Reihenfolge Norden, Westen, Süden, Osten; Norden ist die Zeile darüber) und steht direkt davor. **Ecke:** Er rückt zusätzlich an die zweite Wand. **Frei:** Er steht in der Mitte. Ohne Wand steht jeder Prop in der Mitte; in einem Gang von einer Zelle Breite rückt auch ein freier an die Wand, damit man vorbeikommt. **Quer im Durchgang:** Er steht in der Mitte und hat die Wände des Durchgangs links und rechts. **Hängend:** Er hängt in der Mitte der Zelle von der Decke und fällt nie.
 - **Trefferkörper:** ein stehender Zylinder oder Quader je Prop, etwas gröber als das Modell. Er hält Körper, Schüsse und Sicht auf; beim Tisch bleibt frei, was auf der Platte liegt. Über niedrige Props schießt man hinweg und springt darauf.
+- **Teppich** (`m`): Er ist breiter als eine Zelle und ragt links und rechts je 0,39 m in die Nachbarzelle. Nur seine eigene Zelle muss frei sein; an einer Wand läuft der Rand darunter. Auf seinen Zellen startet kein Gegner und liegt keine Beute, wie auf anderen Props auch.
+- **Betbank und Grabkreuz** (`v`, `y`): frei stehend, an der Biegung eines eine Zelle breiten Gangs kommt ein Gruftwächter nicht daran vorbei. Dort gehören sie nicht hin.
 - **Gitter** (`i`, `g`) sind ein einziger Trefferkörper, Stäbe und Lücken zusammen: Man sieht hindurch, aber kein Schuss und kein Hieb kommt durch, auch keiner eines Gegners. Durch die **Hängekette** und die **Kugel der Kerkerkette** (`f`) laufen und schlagen Spieler und Gegner hindurch, nur Schüsse und Würfe enden an ihnen.
 - **Die Gittertür lässt sich nicht öffnen.** Sie darf nie der einzige Weg sein; ein Gegner dahinter bleibt am Gitter stehen. Über ihr bleiben bis zur Decke eines normalen Durchgangs (3,5 m) 30 cm offen, wie man es am Modell sieht: Ein steil nach oben geworfenes Messer kommt dort hindurch.
 - **Nicht in Gänge oder Knicke von einer Zelle Breite** gehören Strohbett, Eisenkäfig und Gittertür: Ein Gruftwächter (1 m breit) kommt dort nicht an ihnen vorbei.

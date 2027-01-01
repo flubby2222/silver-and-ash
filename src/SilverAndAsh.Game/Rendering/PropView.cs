@@ -33,6 +33,8 @@ internal sealed class PropView : IDisposable
 
     private readonly Dictionary<(string Model, bool Broken), TexturedModel> _models;
     private readonly Dictionary<(string Model, bool Broken), Dictionary<string, Shape>> _shapes = [];
+    private readonly Dictionary<string, TexturedModel> _damaged;
+    private readonly Dictionary<string, Dictionary<string, Shape>> _damagedShapes = [];
     private readonly Dictionary<int, Shown> _shown = [];
     private readonly Dictionary<string, (TexturedModel Model, ModelFlames Flames)> _flames;
     private readonly PropLights _lights = new();
@@ -40,7 +42,8 @@ internal sealed class PropView : IDisposable
 
     private PropView(
         Dictionary<(string Model, bool Broken), TexturedModel> models,
-        Dictionary<string, (TexturedModel Model, ModelFlames Flames)> flames) => (_models, _flames) = (models, flames);
+        Dictionary<string, TexturedModel> damaged,
+        Dictionary<string, (TexturedModel Model, ModelFlames Flames)> flames) => (_models, _damaged, _flames) = (models, damaged, flames);
 
     // What this view remembers of one piece.
     private sealed class Shown
@@ -73,6 +76,16 @@ internal sealed class PropView : IDisposable
             }
         }
 
+        var damaged = new Dictionary<string, TexturedModel>();
+        foreach (var name in PropModels.Models.Where(PropModels.HasDamaged))
+        {
+            var path = Path.Combine(directory, PropModels.DamagedFileName(name));
+            if (TexturedModel.TryLoad(path, PropModels.Parts(name), log) is { } model)
+            {
+                damaged[name] = model;
+            }
+        }
+
         var flames = new Dictionary<string, (TexturedModel Model, ModelFlames Flames)>();
         foreach (var name in PropLibrary.Kinds.Select(kind => kind.Light?.FlameModel).OfType<string>().Distinct())
         {
@@ -82,7 +95,7 @@ internal sealed class PropView : IDisposable
             }
         }
 
-        return new PropView(models, flames);
+        return new PropView(models, damaged, flames);
     }
 
     /// <summary>The level by whose lights <paramref name="world"/> is drawn (<see cref="PropLights.Seen"/>).</summary>
@@ -150,7 +163,7 @@ internal sealed class PropView : IDisposable
 
     public void Dispose()
     {
-        foreach (var model in _models.Values.Concat(_flames.Values.Select(flames => flames.Model)))
+        foreach (var model in _models.Values.Concat(_damaged.Values).Concat(_flames.Values.Select(flames => flames.Model)))
         {
             model.Dispose();
         }
@@ -248,7 +261,8 @@ internal sealed class PropView : IDisposable
             ? new Dictionary<string, Shape> { [node] = parts[node].Moved(shift) }
             : parts.ToDictionary(part => part.Key, part => part.Value.Moved(shift));
 
-        return new PropBreak(kind.Model, kind.Node, Own(whole), Own(pieces), new Vector3(pivot.X, above, pivot.Z));
+        var damaged = DamagedShapes(kind.Model) is { } harmed ? Own(harmed) : null;
+        return new PropBreak(kind.Model, kind.Node, Own(whole), Own(pieces), new Vector3(pivot.X, above, pivot.Z), damaged);
     }
 
     // The parts of a model as triangles that can be cut, or null without the model.
@@ -264,11 +278,25 @@ internal sealed class PropView : IDisposable
             return null;
         }
 
-        var shapes = loaded.Rig.Names.Select((name, index) => (Name: name, Shape: Shape.Of(loaded, index)))
-            .ToDictionary(part => part.Name, part => part.Shape);
+        var shapes = PartsOf(loaded);
         _shapes[(model, broken)] = shapes;
         return shapes;
     }
+
+    // The same of the damaged file, or null for a model without one.
+    private Dictionary<string, Shape>? DamagedShapes(string model)
+    {
+        if (!_damagedShapes.TryGetValue(model, out var shapes) && _damaged.TryGetValue(model, out var loaded))
+        {
+            _damagedShapes[model] = shapes = PartsOf(loaded);
+        }
+
+        return shapes;
+    }
+
+    private static Dictionary<string, Shape> PartsOf(TexturedModel loaded) => loaded.Rig.Names
+        .Select((name, index) => (Name: name, Shape: Shape.Of(loaded, index)))
+        .ToDictionary(part => part.Name, part => part.Shape);
 
     // Where the node of a crate has its own middle in the model of the stack; zero for a prop that is a whole file.
     private Vector3 NodePivot(PropKind kind, bool broken) =>

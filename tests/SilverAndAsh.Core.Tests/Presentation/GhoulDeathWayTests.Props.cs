@@ -52,7 +52,8 @@ public partial class GhoulDeathWayTests
     public void Beside_every_prop_of_the_library_a_ghoul_lies_outside_of_it()
     {
         var body = DyingGhoul.Of(strong: false);
-        Assert.All(PropLibrary.Kinds, kind =>
+        // Not the rug (issue #1531): it is flatter than what is allowed to lie in a prop, so nothing is left of it to ask.
+        Assert.All(PropLibrary.Kinds.Where(kind => kind.Name != "rug"), kind =>
         {
             // Without its outermost centimetres: what lies in there lies too deep.
             const float Most = PropMost / 1000f;
