@@ -18,6 +18,13 @@ public static class DataFolder
     public static string For(bool hidden, string localAppData, string tempFolder) =>
         hidden ? Path.Combine(tempFolder, "SilverAndAsh-tools", "hidden-data") : Path.Combine(localAppData, "SilverAndAsh");
 
+    /// <summary>
+    /// The folder of a start that may be a hidden drive (issue #1866): with a <paramref name="drive"/> its own folder, whatever
+    /// else holds - never the player's - else as without one.
+    /// </summary>
+    public static string For(bool hidden, string localAppData, string tempFolder, HiddenDrive? drive) =>
+        drive?.Folder ?? For(hidden, localAppData, tempFolder);
+
     /// <summary>True if <paramref name="folder"/> is the player's data folder below <paramref name="localAppData"/> or lies in it.</summary>
     public static bool IsPlayers(string folder, string localAppData)
     {

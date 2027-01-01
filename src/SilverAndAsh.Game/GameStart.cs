@@ -158,8 +158,8 @@ internal sealed class GameStart : IDisposable
         // %LOCALAPPDATA%\SilverAndAsh\settings.json. Photos, the bench and --window keep the window as it is.
         // A hidden run (--hidden, issue #1434) keeps its files elsewhere: the settings, runs.log and recordings below.
         // A hidden drive (issue #1866) writes settings and progress, into the folder --out names.
-        var dataFolder = Drive?.Folder ?? DataFolder.For(
-            photos?.Hidden == true, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Path.GetTempPath());
+        var dataFolder = DataFolder.For(
+            photos?.Hidden == true, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Path.GetTempPath(), Drive);
         var settingsPath = Path.Combine(dataFolder, "settings.json");
         var settings = SettingsFile.Load(settingsPath);
         if (photos is null && window is null && FullScreenToggle.Set(settings.FullScreen))

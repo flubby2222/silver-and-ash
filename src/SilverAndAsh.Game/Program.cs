@@ -266,7 +266,7 @@ using (log)
         try
         {
             // Shown in the corner without the commit id ("0.1.0+abc123..." -> "0.1.0").
-            RunGame(newWorld, nextWorld, seed, displayVersion: version.Split('+')[0], log, photos, LookVariants.Get(look), window, startOnTitle, speed, drive);
+            RunGame(newWorld, nextWorld, seed, displayVersion: version.Split('+')[0], log, photos, LookVariants.Get(look), window, startOnTitle, speed, drive, watchdog);
             log?.Info("Game ended normally.");
         }
         catch (Exception exception)
@@ -284,7 +284,7 @@ using (log)
 // startOnTitle: false starts the run at once, without the title screen (--room, issue #534).
 static void RunGame(
     Func<int, Balance, GameWorld> newWorld, Func<GameWorld, GameWorld> nextWorld, int? seed, string displayVersion, FileLog? log,
-    PhotoRequest? photos, LookVariant look, WindowSize? window, bool startOnTitle, float speed, HiddenDrive? drive)
+    PhotoRequest? photos, LookVariant look, WindowSize? window, bool startOnTitle, float speed, HiddenDrive? drive, Timer? watchdog)
 {
     // The window and everything built before the loop (issue #1160, step 8); closed again when the game ends.
     using var start = GameStart.Open(newWorld, seed, displayVersion, log, photos, look, window, startOnTitle, speed, drive);
@@ -312,6 +312,12 @@ static void RunGame(
 
     // Sound and the ticks of the frame - only here, after photo and bench mode.
     start.OpenSound();
+
+    // The time of a hidden drive is the time of play (issue #1866): its watchdog counts from here, not from before loading.
+    if (watchdog is not null)
+    {
+        HiddenDrive.CountAnew(watchdog);
+    }
 
     // The loop of the run (issue #1160, step 9): until the window is closed or "Quit" is chosen.
     new GameLoop(start, nextWorld, log, displayVersion, look, speed).Run();

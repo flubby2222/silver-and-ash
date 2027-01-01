@@ -68,7 +68,7 @@ public sealed class HiddenDrive
     {
         ArgumentNullException.ThrowIfNull(args);
         var list = args.ToList();
-        var at = list.IndexOf("--out") + 1;
+        var at = list.LastIndexOf("--out") + 1; // a repeated --out: the last one wins, as in LaunchOptions.Parse
         if (!list.Contains("--hidden") || !list.Contains("--input-script") || at == 0 || at == list.Count
             || string.IsNullOrWhiteSpace(list[at]))
         {
@@ -115,11 +115,24 @@ public sealed class HiddenDrive
 
     /// <summary>
     /// A clock of its own that calls <paramref name="end"/> once, <paramref name="after"/> from now: for a drive whose
-    /// frames no longer come, which the loop cannot end. Without <paramref name="after"/>: the limit and its grace.
+    /// frames no longer come, which the loop cannot end. Without <paramref name="after"/>: the limit and its grace. It runs
+    /// during loading too, so a start that hangs ends as well; <see cref="CountAnew"/> when the loading is over.
     /// </summary>
     public static Timer Watchdog(Action end, TimeSpan? after = null)
     {
         ArgumentNullException.ThrowIfNull(end);
-        return new Timer(_ => end(), null, after ?? TimeLimit + WatchdogGrace, Timeout.InfiniteTimeSpan);
+        var watchdog = new Timer(_ => end(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        CountAnew(watchdog, after);
+        return watchdog;
+    }
+
+    /// <summary>
+    /// Lets <paramref name="watchdog"/> count from now: the loading is over, and its time, like <see cref="TimeLimit"/>,
+    /// is the time of play - so a slow start does not bring it in before the orderly end of the loop.
+    /// </summary>
+    public static void CountAnew(Timer watchdog, TimeSpan? after = null)
+    {
+        ArgumentNullException.ThrowIfNull(watchdog);
+        watchdog.Change(after ?? TimeLimit + WatchdogGrace, Timeout.InfiniteTimeSpan);
     }
 }

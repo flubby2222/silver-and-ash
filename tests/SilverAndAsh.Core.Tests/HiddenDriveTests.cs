@@ -218,6 +218,55 @@ public class HiddenDriveTests
             "Toggle must return for a window left alone before it touches the window.");
     }
 
+    // Without this a drive would change the player's settings, runs.log and discoveries - and nobody would see it.
+    [Fact]
+    public void A_drive_keeps_its_data_in_its_own_folder_and_never_in_the_players()
+    {
+        var drive = HiddenDrive.For(LaunchOptions.Parse(Drive("x")), Base);
+
+        Assert.Equal(Path.GetFullPath("x"), DataFolder.For(hidden: false, Base, "temp", drive));
+        Assert.Equal(Path.GetFullPath("x"), DataFolder.For(hidden: true, Base, "temp", drive));
+        Assert.Equal(Path.Combine(Base, "SilverAndAsh"), DataFolder.For(hidden: false, Base, "temp", drive: null));
+        Assert.Equal(DataFolder.For(hidden: true, Base, "temp"), DataFolder.For(hidden: true, Base, "temp", drive: null));
+    }
+
+    [Fact]
+    public void The_start_takes_its_data_folder_from_the_drive()
+    {
+        var start = Read("src/SilverAndAsh.Game/GameStart.cs");
+
+        Assert.Matches(@"new GameStart \{[^}]*Drive = drive \}", start);
+        Assert.Matches(@"var dataFolder = DataFolder\.For\([^;]*Path\.GetTempPath\(\), Drive\);", start);
+    }
+
+    [Fact]
+    public void A_repeated_out_puts_log_and_data_into_the_same_folder()
+    {
+        string[] args = ["--input-script", "a.txt", "--hidden", "--out", "first", "--out", "last"];
+        var drive = HiddenDrive.For(LaunchOptions.Parse(args), Base)!;
+
+        Assert.Equal(Path.GetFullPath("last"), drive.Folder);
+        Assert.Equal(Path.Combine(drive.Folder, "logs"), LogFolder.For(args, Base, "temp"));
+    }
+
+    [Fact]
+    public void The_watchdog_counts_anew_when_the_loading_is_over()
+    {
+        using var called = new ManualResetEventSlim();
+        using var watchdog = HiddenDrive.Watchdog(called.Set, TimeSpan.FromHours(1));
+
+        HiddenDrive.CountAnew(watchdog, TimeSpan.FromMilliseconds(10));
+
+        Assert.True(called.Wait(TimeSpan.FromSeconds(30)), "The watchdog did not take its new time.");
+
+        var program = Read("src/SilverAndAsh.Game/Program.cs");
+        Assert.Matches(@"RunGame\(newWorld[^;]*drive, watchdog\);", program);
+        var loaded = program.IndexOf("start.OpenSound();", StringComparison.Ordinal);
+        var anew = program.IndexOf("HiddenDrive.CountAnew(watchdog);", StringComparison.Ordinal);
+        var loop = program.IndexOf("new GameLoop(", StringComparison.Ordinal);
+        Assert.True(loaded > 0 && anew > loaded && loop > anew, "The count starts anew when loading is over, before the loop.");
+    }
+
     [Fact]
     public void Only_the_debug_build_makes_a_drive_and_the_loop_ends_it_by_itself()
     {
