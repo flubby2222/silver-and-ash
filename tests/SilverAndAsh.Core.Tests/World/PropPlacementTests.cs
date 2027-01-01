@@ -19,7 +19,9 @@ public class PropPlacementTests
             Assert.Equal(
                 set.Parts.Select(part => part.Kind.Hangs ? Cell.Floor.CeilingHeight - part.Kind.Body.Height : part.Up),
                 level.Props.Select(prop => prop.Foot));
-            Assert.All(level.Props, prop => Assert.Equal([(2, 2)], PropWays.CellsUnder(prop)));
+            // Issue #1531: the rug alone is wider than a cell; it lies flat and reaches into the cells beside its own.
+            Assert.All(level.Props, prop => Assert.Equal(
+                prop.Kind.Name == "rug" ? [(1, 2), (2, 2), (3, 2)] : [(2, 2)], PropWays.CellsUnder(prop)));
             Assert.Equal(Cell.Floor, level[2, 2]);
         });
     }

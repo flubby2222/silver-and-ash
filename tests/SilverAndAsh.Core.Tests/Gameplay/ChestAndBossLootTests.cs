@@ -277,13 +277,16 @@ public class ChestAndBossLootTests
     [InlineData(ItemTier.Rare, ItemTier.Common)]
     [InlineData(ItemTier.Epic, ItemTier.Rare)]
     [InlineData(ItemTier.Vampiric, ItemTier.Epic)]
+    [InlineData(ItemTier.Vampiric, ItemTier.Legendary)]
+    [InlineData(ItemTier.Legendary, ItemTier.Epic)]
     public void A_chest_whose_tier_is_used_up_holds_a_piece_from_the_highest_tier_below(ItemTier tier, ItemTier below)
     {
-        // Issue #1568: no chest is empty while the pool gives something - here everything from the chest's tier up is gone.
+        // Issue #1568: no chest is empty while the pool gives something - here everything above `below` is gone: the chest's
+        // tier and, between them, a tier that is empty by now (issue #1799: Legendary once the whip is drawn).
         for (var seed = 0; seed < 20; seed++)
         {
             var world = ChestWorld(seed, tier, AlwaysEquipment(tier));
-            foreach (var piece in world.LootPool.Left.Where(piece => piece.Tier >= tier).ToList())
+            foreach (var piece in world.LootPool.Left.Where(piece => piece.Tier > below).ToList())
             {
                 world.LootPool.Take(piece);
             }
@@ -377,6 +380,67 @@ public class ChestAndBossLootTests
         }
 
         Assert.InRange(vampiric / (double)Worlds, vampiricChance - Tolerance(vampiricChance), vampiricChance + Tolerance(vampiricChance));
+    }
+
+    /// <summary>
+    /// Issues #974 and #1799: the hunting axe is the only Epic weapon. If it is gone (Sirius' Relief may have given it)
+    /// while no weapon has dropped, a Gorm who rolls Epic still answers with a weapon - the whip, one tier up. With no
+    /// weapon left anywhere he gives an item rather than silver.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Gorm_owing_a_weapon_takes_it_from_the_next_tier_once_the_axe_is_gone(bool everyWeaponGone)
+    {
+        var alwaysEpic = NoGuarantee with { Gorm = NoGuarantee.Gorm with { EquipmentVampiricChance = 0f } };
+        for (var seed = 0; seed < 20; seed++)
+        {
+            var world = BossWorld(seed, alwaysEpic);
+            foreach (var piece in world.LootPool.Left.Where(piece => everyWeaponGone ? piece.IsWeapon : piece == Equipment.Of(WeaponKind.HuntersAxe)).ToList())
+            {
+                world.LootPool.Take(piece);
+            }
+
+            var dropped = Assert.Single(KillGorm(world).OfType<EquipmentDropped>()).Piece;
+
+            if (everyWeaponGone)
+            {
+                Assert.Equal((ItemTier.Epic, false), (dropped.Tier, dropped.IsWeapon));
+            }
+            else
+            {
+                Assert.Equal(Equipment.Of(WeaponKind.Whip), dropped);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Issue #1799: only an owed weapon is searched for in the tiers above. With a weapon already dropped (from a chest)
+    /// and every Epic item gone, a Gorm who rolls Epic gives the other kind of Epic - not a Vampiric item.
+    /// </summary>
+    [Fact]
+    public void Gorm_owing_no_weapon_stays_in_his_rolled_tier_once_its_items_are_gone()
+    {
+        var alwaysEpic = NoGuarantee with { Gorm = NoGuarantee.Gorm with { EquipmentVampiricChance = 0f } };
+        var chest = new ChestPlan(4, 3, 0, ItemTier.Common, false, RisesWhenCleared: false, ChestFront.MinusZ);
+        for (var seed = 0; seed < 20; seed++)
+        {
+            var world = new GameWorld(
+                LevelParser.Parse("#########\n#...P...#\n#.......#\n#.......#\n#.......#\n#.......#\n#.......#\n#...T...#\n#########"),
+                seed, alwaysEpic, chests: [chest]);
+            world.FillChest(world.Chests[0], Equipment.Of(WeaponKind.Rifle));
+            world.Chests[0].Open(world.Player.Position);
+            Run(world, PlayerInput.None, Chest.TotalOpeningTicks(false) + 1);
+            Assert.True(Assert.Single(world.EquipmentDrops).Piece.IsWeapon);
+            foreach (var piece in world.LootPool.Left.Where(piece => piece.Tier == ItemTier.Epic && !piece.IsWeapon).ToList())
+            {
+                world.LootPool.Take(piece);
+            }
+
+            var dropped = Assert.Single(KillGorm(world).OfType<EquipmentDropped>()).Piece;
+
+            Assert.Equal(Equipment.Of(WeaponKind.HuntersAxe), dropped);
+        }
     }
 
     /// <summary>

@@ -28,7 +28,7 @@ public sealed record PropSet(char Symbol, PropAlignment Alignment, IReadOnlyList
 /// All props there are (issue #1007): the table <see cref="Kinds"/> and the symbols that place them in a level written by
 /// hand (<see cref="Sets"/>). A new prop is a new line in both; walking, shots, sight and way-finding know it through
 /// <see cref="Prop"/> without a change. The measures are those of the accepted models (issue #1399,
-/// design/proben/grafik/props-paket1-1399/modell; the dungeon cell: issue #1475, assets/models).
+/// design/proben/grafik/props-paket1-1399/modell; the dungeon cell, issue #1475, and Paket 4, issue #1531: assets/models).
 /// </summary>
 public static class PropLibrary
 {
@@ -114,11 +114,32 @@ public static class PropLibrary
     public static PropKind GrilleDoor { get; } =
         new("grille door", "gittertuer", PropBody.Box(Level.CellSize, 0.3f, 3.2f), PropAlignment.Passage, PropMaterial.Iron) { BlocksSight = false, Breaks = false };
 
+    // Issue #1531: the pieces of Props Paket 4 within the guide value; measured in assets/models.
+
+    /// <summary>
+    /// The church pew with its kneeling board and hymn book, as high as the knobs at its ends. Furniture: it shows its damage after
+    /// the first hit and breaks with the second.
+    /// </summary>
+    public static PropKind Pew { get; } = new("pew", "betbank", PropBody.Box(1.88f, 0.82f, 1.3f), PropAlignment.Free, PropMaterial.Wood);
+
+    /// <summary>The cross on a grave, with its socket; the low mound in front of it is in nobody's way.</summary>
+    public static PropKind GraveCross { get; } =
+        new("grave cross", "grabkreuz", PropBody.Box(1.18f, 0.38f, 1.73f), PropAlignment.Free, PropMaterial.Stone) { Breaks = false };
+
+    /// <summary>The old rug: it lies flat and stops nothing. Wider than a cell, so it wants floor on both sides.</summary>
+    public static PropKind Rug { get; } =
+        new("rug", "teppich", PropBody.Box(2.77f, 1.64f, 0.03f), PropAlignment.Free, PropMaterial.Cloth)
+        {
+            Zone = new Vector2(2f * Level.CellSize, Level.CellSize), LiesFlat = true,
+            BlocksWay = false, BlocksShots = false, BlocksSight = false, Breaks = false,
+        };
+
     /// <summary>The table of all kinds of props.</summary>
     public static IReadOnlyList<PropKind> Kinds { get; } =
     [
         Barrel, Pumpkin, LargeCrate, MediumCrate, SmallCrate, Table, Chair, Bucket, Urn, CandleStand,
         ChainedWall, BallAndChain, StrawBed, IronCage, HangingChain, GrilleDoor,
+        Pew, GraveCross, Rug,
     ];
 
     /// <summary>What the symbols of the level format stand for. The stack's crates stand where they do in its model.</summary>
@@ -141,6 +162,9 @@ public static class PropLibrary
         new('i', IronCage),
         new('h', HangingChain),
         new('g', GrilleDoor),
+        new('v', Pew),
+        new('y', GraveCross),
+        new('m', Rug),
     ];
 
     /// <summary>What <paramref name="symbol"/> places, or null if it stands for no prop.</summary>

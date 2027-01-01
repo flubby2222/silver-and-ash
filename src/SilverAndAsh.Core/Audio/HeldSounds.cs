@@ -42,6 +42,17 @@ public sealed class HeldSounds
     /// paused sound.
     /// </summary>
     public bool Stop(string file) => _held.Remove(file);
+
+    /// <summary>
+    /// Their run is left from the pause menu (issue #1851): the held files are to be stopped, not resumed - the player takes
+    /// them out of their pause and stops them. None are held afterwards.
+    /// </summary>
+    public IReadOnlyList<string> Drop()
+    {
+        var dropped = _held.ToList();
+        _held.Clear();
+        return dropped;
+    }
 }
 
 /// <summary>What to do with the held sounds in one frame (<see cref="HeldSounds.Frame"/>): files to pause, files to resume.</summary>

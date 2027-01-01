@@ -46,7 +46,8 @@ internal sealed class RunTicks
     {
         // 2. Simulation: as many fixed ticks as fit into the real time of the last frame.
         //    A chosen bonus is kept until a tick has taken it - not every frame has a tick.
-        var ticks = accumulator.Advance(Raylib.GetFrameTime());
+        //    In the pause menu the ticks still run, with the pause as their input, but the picture stands (issue #1851).
+        var ticks = accumulator.Advance(Raylib.GetFrameTime(), pictureStands: menus.MenuOpen);
         sounds.Play(session.OldCharges);
         session.OldCharges = [];
         for (var i = 0; i < ticks; i++)
@@ -59,10 +60,6 @@ internal sealed class RunTicks
             sounds.Play(session.SoundCues.For(session.GameWorld, session.HeldBlows, SoundPack.Default, SoundListener.Of(session.Player)));
             PlayUnlock();
         }
-
-        // While the world stands still, a charge sound stands still with it, so its thump still falls on the full
-        // charge (issue #776).
-        sounds.Hold(session.SoundCues.PlayingChargeFiles, frame.Frozen);
 
         // Dead long enough, or won a moment ago: the end screen with the numbers of the run, which also go into the
         // logs. The world hands its summary out only once, so going back to the title (which clears the end screen)

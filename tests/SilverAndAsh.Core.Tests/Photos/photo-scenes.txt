@@ -11,6 +11,7 @@ chest-unlatching | ticks 1 menu None ----- | The locked chest (left) 22 ticks af
 chest-reveal-common | ticks 1 menu None ----- | A chest 2.4 m away at the last strike of a Common piece (issue #1339): the green rays, the piece coming up out of the glowing plane.
 chest-reveal-rare | ticks 1 menu None ----- | A chest 2.4 m away at the second strike of a Rare piece: the blue rays, the piece coming up (issue #1339).
 chest-reveal-epic | ticks 1 menu None ----- | A chest 2.4 m away at the third strike of an Epic piece: the purple rays, the piece coming up (issue #1339).
+chest-reveal-legendary | ticks 1 menu None ----- | A chest 2.4 m away at the last strike of the whip, the one Legendary piece: the rays in the colour of its tier, the whip coming up (issue #1799).
 chest-reveal-vampiric | ticks 1 menu None ----- | A chest 2.4 m away at the fifth strike of a Vampiric piece: the red rays, ten of them, the piece coming up (issue #1339).
 chest-reveal-flashing | ticks 1 menu None ----- | A chest 2.4 m away early in the reveal of an Epic piece: the models of the possible pieces flash one after another above the open chest (issue #1339).
 chest-first-find-flashing | ticks 1 menu None ----- | A chest 2.4 m away early in the reveal of an Epic piece found for the first time: the models that flash above the open chest are black (issue #1312).
@@ -216,6 +217,7 @@ inventory-items-many | ticks 1 menu None ---I- | The equipment page with fourtee
 inventory-items-scrolled | ticks 1 menu None ---I- | Like inventory-items-many, turned to the end, the pointer on the last item (issue #1632).
 inventory-card-weapon | ticks 1 menu None ---I- | The equipment page with the pointer on the rifle on key 2: it stands in the window with its values (issue #1632).
 inventory-card-item | ticks 1 menu None ---I- | The equipment page with the pointer on the second item niche: the item stands in the window (issue #1632).
+inventory-card-whip | ticks 1 menu None ---I- | The equipment page with the pointer on the whip in the melee place: its name and values in the colour of its tier (issue #1799).
 map | ticks 1 menu None ---I- | The map page of the menu (Tab) early in a run: values and five chosen boons on the right, the map left of them (issues #347, #348, #1261).
 map-skillpoint | ticks 1 menu None ---I- | The map page of the menu (Tab) while a boon waits: the yellow "[X] to level up" clear of the menu page (issues #387, #1261).
 map-doors | ticks 1 menu None ---I- | The map page with the whole level discovered: wooden doors, the iron door and the locked iron door each with its own sign (issue #1488).
@@ -338,6 +340,7 @@ equipment-swap | ticks 1 menu None ----- | The rifle within reach with every ran
 equipment-common | ticks 1 menu None ----- | Hunter's Boots (Common) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
 equipment-rare | ticks 1 menu None ----- | Silver Rosary (Rare) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
 equipment-epic | ticks 1 menu None ----- | Hunter's Eye (Epic) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
+equipment-legendary | ticks 1 menu None ----- | Whip (Legendary) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
 equipment-vampiric | ticks 1 menu None ----- | Leech (Vampiric) lying in the showroom, 0.8 m away: its glow in the colour of its tier and "[F] Take ..." in bone white (issues #317, #832).
 equipment-axe | ticks 1 menu None ----- | HuntersAxe lying in the showroom, 0.8 m away: its card on the left with the card picture of the weapon in the window (issue #1345).
 equipment-blade | ticks 1 menu None ----- | SilverBlade lying in the showroom, 0.8 m away: its card on the left with the card picture of the weapon in the window (issue #1345).
@@ -371,7 +374,7 @@ whip-swing-hit | ticks 16 menu None ---I- | A quick whip swing at 0.4 of its way
 whip-swing-back | ticks 22 menu None ---I- | A quick whip swing at 0.56 of its way: the lash dropping before it is drawn back into its coil (issues #786 and #1379).
 whip-charging | ticks 40 menu None ---I- | The whip held charging for two thirds of a second: its loop swinging and curling tighter (issues #786 and #983).
 whip-charged-release | ticks 600 menu None ---IS | A fully charged whip swing let go, at 0.4 of its way (issue #786).
-showroom-whip | ticks 1 menu None ----- | The whip in hand before the Whip (Epic) lying in the showroom (issue #786).
+showroom-whip | ticks 1 menu None ----- | The whip in hand before the Whip (Legendary) lying in the showroom (issue #786).
 hud-whip | ticks 1 menu None ----- | Like hud-weapons, but the whip in hand: its icon, a small picture of the model with its loop (issue #786).
 course-1-whip | ticks 215 menu None ----- | Like course-1-arms-row, the whip in hand: its model in the light of the test course (issue #786).
 crossbow-loaded | ticks 1 menu None ----- | The stake crossbow in hand, loaded: the bow bent back, the string drawn, the stake in the groove (issue #793).
@@ -395,7 +398,7 @@ knives-stone-8m | ticks 195 menu None ---I- | Three throwing knives in the wall,
 knives-reload-down | ticks 219 menu None ---I- | The throwing knives in the reload, a fifth of the way: the empty hand is down out of the picture (issue #1459).
 knives-reload-up | ticks 291 menu None ---I- | The throwing knives in the reload, four fifths of the way: the hand is back with three knives (issue #1459).
 hud-knives | ticks 1 menu None ----- | Like hud-weapons, but the throwing knives in hand: their icon, a small picture of the knife (issue #821).
-loot-shimmer-3m | ticks 30 menu None --O-- | Loot of every tier with equipment 3 m away, an item of each (boxes) and the throwing knives: each floats without a plate, lights up, glows on the floor and throws sparks in the colour of its tier (issue #825).
+loot-shimmer-3m | ticks 30 menu None --O-- | Loot of every tier with equipment 3 m away: an item of each tier that has one, the whip (Legendary) and the throwing knives: each floats without a plate, lights up, glows on the floor and throws sparks in the colour of its tier (issue #825).
 loot-shimmer-8m | ticks 30 menu None --O-- | The same loot of every tier with equipment 8 m away: can each piece and its tier still be told? (issue #825)
 loot-shimmer-weapons-3m | ticks 30 menu None --O-- | Weapons lying as loot 3 m away - club, rifle and hunting axe as their models (issues #892, #999), the crossbow as its model, and the throwing knives as three knives, tips together (issue #825).
 loot-shimmer-knives-2m | ticks 30 menu None --O-- | The throwing knives lying as loot, seen from 2 m: three knives, tips together at the bottom, leaning apart (form a2 of the trial piece, issue #825).
@@ -403,7 +406,7 @@ loot-shimmer-blade-2m | ticks 30 menu None --O-- | The silver blade lying as loo
 loot-shimmer-rifle-2m | ticks 30 menu None --O-- | The rifle lying as loot, seen from 2 m: its own model (the shaft grip of the trial piece), 0.75 m long, muzzle lifted, floating clear of the floor and lighting up in the colour of its tier (issue #892).
 loot-shimmer-blunderbuss-2m | ticks 30 menu None --O-- | The blunderbuss lying as loot, seen from 2 m: its own model (the bell mouth and stock neck of the trial piece), 0.55 m long, muzzle lifted, floating clear of the floor and lighting up in the colour of its tier (issue #892).
 loot-shimmer-long-3m | ticks 30 menu None --O-- | The rifle and the blunderbuss lying side by side 3 m away, with the throwing knives: can the two long weapons be told apart from each other and from the knives? (issue #892)
-loot-shimmer-melee-3m | ticks 30 menu None --O-- | The club, the hunting axe and the whip lying as loot side by side 3 m away: each as its own model, lit up in the colour of its tier (Common, Epic, Epic) with its glow on the floor (issue #999).
+loot-shimmer-melee-3m | ticks 30 menu None --O-- | The club, the hunting axe and the whip lying as loot side by side 3 m away: each as its own model, lit up in the colour of its tier (Common, Epic, Legendary) with its glow on the floor (issue #999).
 loot-shimmer-melee-5m | ticks 30 menu None --O-- | The same three melee weapons as loot 5 m away: can each be told from the others and from a plain bar? (issue #999)
 loot-shimmer-pistol-crossbow-3m | ticks 30 menu None --O-- | The pistol, the blunderbuss and the stake crossbow lying as loot side by side 3 m away: can the pistol be told from the blunderbuss and the crossbow from a plain bar? (issue #999)
 loot-shimmer-pistol-crossbow-5m | ticks 30 menu None --O-- | The same three pieces as loot 5 m away (issue #999).
@@ -525,6 +528,21 @@ dungeon-9m-straw-bed | ticks 1 menu None --O-- | From 9 m: the straw bed (issue 
 dungeon-9m-iron-cage | ticks 1 menu None --O-- | From 9 m: the iron cage (issue #1475).
 dungeon-9m-hanging-chain | ticks 1 menu None --O-- | From 9 m: the chain from the ceiling (issue #1475).
 dungeon-9m-grille-door | ticks 1 menu None --O-- | From 9 m: the grille door in its passage (issue #1475).
+paket4-2m-pew | ticks 1 menu None --O-- | From 2 m: the pew (issue #1531).
+paket4-2m-pew-damaged | ticks 120 menu None --O-- | From 2 m: the pew after one blow (issue #1531).
+paket4-2m-pew-broken | ticks 120 menu None --O-- | From 2 m: the pew in pieces (issue #1531).
+paket4-2m-grave-cross | ticks 1 menu None --O-- | From 2 m: the cross on its grave (issue #1531).
+paket4-2m-rug | ticks 1 menu None --O-- | From 2 m: the old rug (issue #1531).
+paket4-5m-pew | ticks 1 menu None --O-- | From 5 m: the pew (issue #1531).
+paket4-5m-pew-damaged | ticks 120 menu None --O-- | From 5 m: the pew after one blow (issue #1531).
+paket4-5m-pew-broken | ticks 120 menu None --O-- | From 5 m: the pew in pieces (issue #1531).
+paket4-5m-grave-cross | ticks 1 menu None --O-- | From 5 m: the cross on its grave (issue #1531).
+paket4-5m-rug | ticks 1 menu None --O-- | From 5 m: the old rug (issue #1531).
+paket4-9m-pew | ticks 1 menu None --O-- | From 9 m: the pew (issue #1531).
+paket4-9m-pew-damaged | ticks 120 menu None --O-- | From 9 m: the pew after one blow (issue #1531).
+paket4-9m-pew-broken | ticks 120 menu None --O-- | From 9 m: the pew in pieces (issue #1531).
+paket4-9m-grave-cross | ticks 1 menu None --O-- | From 9 m: the cross on its grave (issue #1531).
+paket4-9m-rug | ticks 1 menu None --O-- | From 9 m: the old rug (issue #1531).
 candles-3m | ticks 1 menu None ----- | The candle stand of the T-crossing from 3 m (issue #1446).
 candles-1m | ticks 1 menu None ----- | The candle stand of the T-crossing from 1.2 m, the weapon in hand beside the flames (issue #1446).
 candles-wall-lit | ticks 1 menu None ----- | A candle stand right at a wall, seen from its side (issue #1446).

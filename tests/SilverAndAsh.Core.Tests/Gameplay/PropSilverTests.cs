@@ -16,8 +16,9 @@ public class PropSilverTests
     private const int Second = SimulationClock.TicksPerSecond;
 
     // A hall wide enough for one prop of every kind side by side, the player in front of them.
+    // 17 cells wide since issue #1531: one of every kind that breaks stands side by side in it.
     private static readonly string Hall = string.Join("\n",
-        Enumerable.Range(0, 9).Select(z => z is 0 or 8 ? new string('#', 15) : z == 2 ? "#......P......#" : "#.............#"));
+        Enumerable.Range(0, 9).Select(z => z is 0 or 8 ? new string('#', 17) : z == 2 ? "#......P........#" : "#...............#"));
 
     private static readonly LevelZero Catacombs = new(RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms")));
 
@@ -27,7 +28,7 @@ public class PropSilverTests
         PropLibrary.Bucket, PropLibrary.Urn,
     ];
 
-    private static readonly PropKind[] Furniture = [PropLibrary.Table, PropLibrary.Chair];
+    private static readonly PropKind[] Furniture = [PropLibrary.Table, PropLibrary.Chair, PropLibrary.Pew];
 
     public static TheoryData<string> BreakableKinds => new(PropLibrary.Kinds.Where(kind => kind.Breaks).Select(kind => kind.Name));
 
@@ -208,6 +209,7 @@ public class PropSilverTests
             "chair" => none with { Chair = 1f },
             "bucket" => none with { Bucket = 1f },
             "urn" => none with { Urn = 1f },
+            "pew" => none with { Pew = 1f },
             _ => throw new ArgumentOutOfRangeException(nameof(name), name, "A new kind that breaks needs a line here."),
         };
     }
