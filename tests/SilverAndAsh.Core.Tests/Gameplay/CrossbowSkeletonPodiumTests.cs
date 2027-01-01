@@ -166,16 +166,24 @@ public class CrossbowSkeletonPodiumTests
                 : Floor(ahead > 4f ? 1f : ahead > -4f || ahead < -6f ? 0f : beside switch { < 4f => 1f, < 6f => 0.7f, < 8f => 0.35f, _ => 0f }),
             At(0, -5f, 1f, 1f));
         NoticedAndThen(world, skeleton, At(0, -5f, 11f), At(0, 7f, 1f, 1f));
-        var (events, last) = (new List<GameEvent>(), skeleton.Position);
-        for (var tick = 0; tick < 20 * Second; tick++)
+
+        ShootsAndHits(RunOverNoEdge(world, skeleton, 20 * Second));
+    }
+
+    /// <summary>Runs the world; from one tick to the next the floor under the middle of the skeleton must not be more than a step lower.</summary>
+    private static List<GameEvent> RunOverNoEdge(GameWorld world, CrossbowSkeleton skeleton, int ticks)
+    {
+        var (events, last) = (new List<GameEvent>(), world.Level.CellAt(skeleton.Position).FloorHeight);
+        for (var tick = 0; tick < ticks; tick++)
         {
             world.Tick(PlayerInput.None);
             events.AddRange(world.Events);
-            Assert.True(last.Y - skeleton.Position.Y <= BodySizes.Player.StepHeight, $"Tick {tick}: it fell from {last} to {skeleton.Position}.");
-            last = skeleton.Position;
+            var floor = world.Level.CellAt(skeleton.Position).FloorHeight;
+            Assert.True(last - floor <= BodySizes.Player.StepHeight, $"Tick {tick}: it went over an edge from {last} to {floor} at {skeleton.Position}.");
+            last = floor;
         }
 
-        ShootsAndHits(events);
+        return events;
     }
 
     // In the air, and with only the edge of the podium under his feet, he is above the floor that it could get to.
@@ -191,6 +199,29 @@ public class CrossbowSkeletonPodiumTests
 
         ShootsAndHits(events);
         Assert.True(world.Player.Position.Y > 0.999f, $"He fell down to {world.Player.Position}.");
+    }
+
+    // Between two podiums he is above the floor it could get to, but he need not come down there: until he lands it does not set off.
+    [Fact]
+    public void While_he_is_in_the_air_between_podiums_it_does_not_set_off()
+    {
+        var (world, skeleton) = Hall((ahead, _) => Floor(MathF.Abs(ahead) > 4f ? 1f : 0f), At(0, -11f, 1f, 1f));
+        world.Player.PlaceAt(At(0, 4.5f, 1f, 1f));
+        Assert.True(RunUntil(world, PlayerInput.None, 10 * Second, w => w.Events.Any(e => e is CrossbowSkeletonShot)), "It did not shoot.");
+        Assert.True(RunUntil(world, PlayerInput.None, 2 * Second, _ => skeleton.State == CrossbowSkeletonState.Ready), "It is not ready again.");
+        RunTicks(world, PlayerInput.None, 10);
+        var at = skeleton.Position;
+
+        world.Player.PlaceAt(At(0, 3f, 1f, 4f));
+        world.Tick(PlayerInput.None);
+        var inTheAir = 0;
+        for (; !world.Player.IsGrounded && inTheAir < 2 * Second; inTheAir++)
+        {
+            Assert.Equal(at, skeleton.Position);
+            world.Tick(PlayerInput.None);
+        }
+
+        Assert.InRange(inTheAir, Second / 2, Second);
     }
 
     // Him it can get to: it walks down to him as ever.
@@ -250,16 +281,8 @@ public class CrossbowSkeletonPodiumTests
                 }),
             At(0, -5f, 1f, 1f));
         NoticedAndThen(world, skeleton, At(0, -5f, 10f), At(0, 5f, 1f, 1f));
-        var (events, last) = (new List<GameEvent>(), skeleton.Position);
-        for (var tick = 0; tick < 25 * Second; tick++)
-        {
-            world.Tick(PlayerInput.None);
-            events.AddRange(world.Events);
-            Assert.True(last.Y - skeleton.Position.Y <= BodySizes.Player.StepHeight, $"Tick {tick}: it fell from {last} to {skeleton.Position}.");
-            last = skeleton.Position;
-        }
 
-        ShootsAndHits(events);
+        ShootsAndHits(RunOverNoEdge(world, skeleton, 25 * Second));
         Assert.True(skeleton.Position.Y < 0.9f, $"It shot from its podium at {skeleton.Position} - the test would prove nothing.");
     }
 
@@ -292,7 +315,10 @@ public class CrossbowSkeletonPodiumTests
         Assert.True(RunUntil(world, PlayerInput.None, 5 * Second, _ => skeleton.Position.Z > At(0, -8.5f, 1f).Z), "It does not walk up.");
         for (var tick = 0; tick < 10 * Second; tick++)
         {
-            world.Tick(PlayerInput.None with { Jump = true });
+            world.Tick(PlayerInput.None with { Jump = tick % 2 == 0 }); // pressed anew, so he jumps again as soon as he lands
+            Assert.True(
+                tick < 3 * Second || FlatDistance(world.Player.Position, skeleton.Position) < Values.StandRange + 0.5f,
+                $"Tick {tick}: it is only at {skeleton.Position}.");
             Assert.False(
                 world.Events.Any(e => e is CrossbowSkeletonWindUp) && FlatDistance(world.Player.Position, skeleton.Position) > Values.StandRange + 0.5f,
                 $"Tick {tick}: it spans already at {skeleton.Position}.");
