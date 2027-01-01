@@ -32,11 +32,11 @@ public class WeaponEffectTextTests
     private static GameWorld World(Balance? balance = null) => new(LevelParser.Parse("P"), 1, balance ?? Balance.Default);
 
     // Another chance in every tier, so a card that reads the wrong one is caught.
-    private static Balance Chances(float common, float rare, float epic, float vampiric) => Balance.Default with
+    private static Balance Chances(float common, float rare, float epic, float vampiric, float legendary = 0.37f) => Balance.Default with
     {
         StatusEffects = Balance.Default.StatusEffects with
         {
-            WeaponHitChance = new WeaponHitChanceBalance { Common = common, Rare = rare, Epic = epic, Vampiric = vampiric },
+            WeaponHitChance = new WeaponHitChanceBalance { Common = common, Rare = rare, Epic = epic, Legendary = legendary, Vampiric = vampiric },
         },
     };
 
@@ -49,6 +49,7 @@ public class WeaponEffectTextTests
             [ItemTier.Common] = "11%",
             [ItemTier.Rare] = "22%",
             [ItemTier.Epic] = "33%",
+            [ItemTier.Legendary] = "37%",
             [ItemTier.Vampiric] = "44%",
         };
 

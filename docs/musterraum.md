@@ -43,7 +43,7 @@ Der Rundgang ist eine Schleife aus **drei Abschnitten**, einer je Wandvariante *
 
 **Ausrüstung nimmst du mit F** (Issue #317): Waffen und Gegenstände nimmst du wie im Spiel mit F, nicht beim Darüberlaufen. Danach zeigt links eine Karte Name und Wirkung.
 
-**Stufenfarben:** Alle Stufen mit Ausrüstung zeigen die Gegenstände: Hunter's Boots (*Common*), Silver Rosary (*Rare*), Hunter's Eye (*Epic*) und Leech (*Vampiric*). *Legendary* hat noch keine Ausrüstung und fehlt deshalb (Issue #1305). Sie sind Platzhalter: ein Würfel in der Stufenfarbe, noch ohne eigenes Modell und ohne Wirkung.
+**Stufenfarben:** Vier Stufen zeigen die Gegenstände: Hunter's Boots (*Common*), Silver Rosary (*Rare*), Hunter's Eye (*Epic*) und Leech (*Vampiric*). *Legendary* hat keinen Gegenstand; dafür liegt bei den Waffen die Peitsche (Issue #1799). Sie sind Platzhalter: ein Würfel in der Stufenfarbe, noch ohne eigenes Modell und ohne Wirkung.
 
 ## Ein Stück ergänzen
 

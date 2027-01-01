@@ -77,6 +77,10 @@ public static class PhotoScenes
     private static PhotoSetup FirstFind(PhotoStudio studio, int tick, int ticks, Equipment? piece = null) =>
         new(studio.ChestRevealing(piece?.Tier ?? ItemTier.Epic, tick, piece)) { FirstFind = true, Ticks = ticks };
 
+    // A chest at the last strike of `piece`: as many strikes as its tier has (issue #1799).
+    private static GameWorld LastStrikeOf(PhotoStudio studio, Equipment piece) =>
+        studio.ChestRevealing(piece.Tier, ChestReveal.StrikeTick(ChestRevealTiming.StrikeCount(piece.Tier)) + 30, piece);
+
     // The rooms of level 0: the start room and one room of every kind.
     private static PhotoScene[] RoomScenes() =>
     [
@@ -111,6 +115,8 @@ public static class PhotoScenes
             studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Rare, ChestReveal.StrikeTick(2) + 30))),
         new("chest-reveal-epic", "A chest 2.4 m away at the third strike of an Epic piece: the purple rays, the piece coming up (issue #1339).",
             studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Epic, ChestReveal.StrikeTick(3) + 30))),
+        new("chest-reveal-legendary", "A chest 2.4 m away at the last strike of the whip, the one Legendary piece: the rays in the colour of its tier, the whip coming up (issue #1799).",
+            studio => new PhotoSetup(LastStrikeOf(studio, Equipment.Of(WeaponKind.Whip)))),
         new("chest-reveal-vampiric", "A chest 2.4 m away at the fifth strike of a Vampiric piece: the red rays, ten of them, the piece coming up (issue #1339).",
             studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Vampiric, ChestReveal.StrikeTick(5) + 30))),
         new("chest-reveal-flashing", "A chest 2.4 m away early in the reveal of an Epic piece: the models of the possible pieces flash one after another above the open chest (issue #1339).",
@@ -810,6 +816,12 @@ public static class PhotoScenes
                 InventoryItemPointed = 1,
                 Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
             }),
+        new("inventory-card-whip", "The equipment page with the pointer on the whip in the melee place: its name and values in the colour of its tier (issue #1799).",
+            studio => new PhotoSetup(AllWeaponsWithTheWhip(studio.StartRun()))
+            {
+                InventoryPointed = new InventorySpot(InventoryPlace.Melee, 0),
+                Input = tick => PlayerInput.None with { PressMenu = tick == 0 ? MenuKey.Equipment : null },
+            }),
         new("map", "The map page of the menu (Tab) early in a run: values and five chosen boons on the right, the map left of them (issues #347, #348, #1261).",
             studio => new PhotoSetup(WithBoons(studio.StartRun()))
             {
@@ -1416,19 +1428,29 @@ public static class PhotoScenes
             $"{entry.Weapon} lying in the showroom, 0.8 m away: its card on the left with the card picture of the weapon in the window (issue #1345).",
             studio => new PhotoSetup(BeforeEquipment(studio, piece => piece is WeaponPiece shown && shown.Weapon == entry.Weapon))));
 
-    // One item of each tier lying in the showroom, 0.8 m away: its glow and "[F] Take ..." in its colour (issue #317).
-    // Only tiers that hold equipment - an empty one (Legendary for now, issue #1305) has nothing to show.
+    // One piece of each tier lying in the showroom, 0.8 m away: its glow and "[F] Take ..." in its colour (issue #317).
+    // An item of the tier; a tier without one (Legendary: the whip, issue #1799) shows its weapon. Only tiers that hold
+    // equipment - an empty one has nothing to show.
     private static IEnumerable<PhotoScene> EquipmentTierScenes()
     {
         foreach (var tier in ItemTiers.Filled)
         {
-            var item = ShowroomPieces.All.OfType<ItemPiece>().First(piece => Items.Info(piece.Item).Tier == tier).Item;
+            var shown = ShowroomPieces.All.Where(piece => TierOf(piece) == tier).OrderBy(piece => piece is ItemPiece ? 0 : 1).First();
+            var name = shown is ItemPiece item ? Items.Info(item.Item).Name : Weapons.Info(((WeaponPiece)shown).Weapon).Name;
             yield return new(
                 $"equipment-{tier.ToString().ToLowerInvariant()}",
-                $"{Items.Info(item).Name} ({tier}) lying in the showroom, 0.8 m away: its glow in the colour of its tier and \"[F] Take ...\" in bone white (issues #317, #832).",
-                studio => new PhotoSetup(BeforeEquipment(studio, piece => piece is ItemPiece shown && shown.Item == item)));
+                $"{name} ({tier}) lying in the showroom, 0.8 m away: its glow in the colour of its tier and \"[F] Take ...\" in bone white (issues #317, #832).",
+                studio => new PhotoSetup(BeforeEquipment(studio, piece => piece == shown)));
         }
     }
+
+    // The tier of a piece of equipment in the showroom; null for every other exhibit.
+    private static ItemTier? TierOf(ShowroomPiece piece) => piece switch
+    {
+        ItemPiece item => Items.Info(item.Item).Tier,
+        WeaponPiece weapon => Weapons.Info(weapon.Weapon).Tier,
+        _ => null,
+    };
 
     // The showroom with a player 0.8 m south of the first piece that is `isPiece`, looking at it - close enough for F
     // (issue #317).
@@ -1956,6 +1978,12 @@ public static class PhotoScenes
         world.Player.EquipMelee(WeaponKind.Club);
         world.Player.Equip(1, WeaponKind.Rifle);
         world.Player.Equip(2, WeaponKind.Blunderbuss);
+        return world;
+    }
+
+    private static GameWorld AllWeaponsWithTheWhip(GameWorld world)
+    {
+        AllWeapons(world).Player.EquipMelee(WeaponKind.Whip);
         return world;
     }
 

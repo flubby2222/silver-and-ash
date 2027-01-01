@@ -120,7 +120,7 @@ Die Palette steht in [`assets/palette/hauptpalette.json`](../../assets/palette/h
 | Common | Grün | 96, 170, 104 |
 | Rare | Blau | 40, 82, 170 (Schrift: 173, 196, 238) |
 | Epic | Violett | 174, 119, 209 |
-| Legendary | Orange | 234, 128, 38 (noch ohne Ausrüstung) |
+| Legendary | Orange | 234, 128, 38 (die Peitsche, seit #1799) |
 | Vampiric | Blutrot | 175, 25, 35 bis 225, 58, 48 (pulsiert) |
 
 **Schrift in Stufenfarbe** (Urteil des Menschen vom 2026-12-25 zu #1556: Satz B übernommen, nur die blaue Schrift heller): Namen im Inventar, die Zeile „Ranged - Rare“ und die Stufenzeile der Karte schreiben Rare in 173, 196, 238, der hellsten Stufe der blauen Reihe (`TierLooks.BrightLettering`; Kontrast auf der dunklen Tafel 9,9 statt 2,4). Die Stufe darunter wäre bei Rot-Grün-Schwäche nicht vom Violett (Epic) zu unterscheiden. Rahmen, Beute und Schein behalten das tiefe Blau.
