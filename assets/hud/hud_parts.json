@@ -1,7 +1,7 @@
 {
  "image": "hud_parts.png",
  "width": 512,
- "height": 710,
+ "height": 728,
  "designWidth": 854,
  "designHeight": 480,
  "notes": [
@@ -1136,6 +1136,16 @@
    "layoutX": 199,
    "layoutY": 199,
    "source": "tools/hud/hud_minimap.py"
+  },
+  {
+   "name": "icon_redthread",
+   "x": 0,
+   "y": 711,
+   "w": 16,
+   "h": 17,
+   "layoutX": 20,
+   "layoutY": 454,
+   "source": "tools/hud/hud_garn.py"
   }
  ]
 }

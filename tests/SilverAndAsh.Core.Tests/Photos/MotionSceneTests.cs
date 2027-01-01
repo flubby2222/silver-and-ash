@@ -134,6 +134,7 @@ public class MotionSceneTests
             "ghouls-wait-open", "ghouls-wait-corner", // issue #1403
             "feedback-kills", // issue #1015
             "feedback-combo-bright", "feedback-combo-dark", // issue #1017
+            "feedback-combo-red-thread", "feedback-combo-no-thread", // issue #1830
             "effect-card-marked-moves", "effect-card-flame-moves", "effect-card-chill-moves", "effect-card-stun-moves", "effect-card-leech-moves",
             "effect-inventory-moves", "effect-hud-moves", "effect-hud-2-moves", // issue #1580
             "damage-numbers-body", "damage-numbers-head", "damage-numbers-crit", "damage-numbers-blunderbuss",

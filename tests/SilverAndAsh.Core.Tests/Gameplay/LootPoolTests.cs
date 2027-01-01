@@ -36,8 +36,8 @@ public class LootPoolTests
     [Fact]
     public void Every_tier_holds_at_least_one_item()
     {
-        // Issues #1305, #1799: Legendary's only piece is a weapon, the whip (EmptyTierTests); every other tier holds an item.
-        foreach (var tier in Enum.GetValues<ItemTier>().Where(tier => tier != ItemTier.Legendary))
+        // Issues #1305, #1830: every tier holds an item - Legendary since the Red Thread (before, only the whip was in it).
+        foreach (var tier in Enum.GetValues<ItemTier>())
         {
             Assert.Contains(Equipment.All, piece => piece.Tier == tier && !piece.IsWeapon);
         }

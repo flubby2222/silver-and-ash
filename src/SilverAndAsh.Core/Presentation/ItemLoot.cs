@@ -12,7 +12,8 @@ public readonly record struct ItemLie(string File, string Part, float TiltDegree
 
 /// <summary>
 /// The items that lie on the floor as their own model instead of a box (issue #1349), one table entry per
-/// <see cref="ItemKind"/>. The models are the eight of issue #1345 (<c>assets/models/item_*.glb</c>); they lie at the
+/// <see cref="ItemKind"/>. The models are the eight of issue #1345 and the spool of the Red Thread (issue #1830;
+/// <c>assets/models/item_*.glb</c>); they lie at the
 /// size they were built in - as the effect designer's trial sheet of issue #1345 shows them and the human accepted -
 /// centred on the upright through the piece's origin, their lowest point <see cref="Lowest"/> above the floor. Turning,
 /// bobbing, tier colour, glow on the floor and sparks are the same as for every piece of loot (<see cref="LootShimmer"/>,
@@ -37,6 +38,7 @@ public static class ItemLoot
         [ItemKind.HuntersEye] = new("item_hunters_eye.glb", "eye", 0f),
         [ItemKind.Leech] = new("item_leech.glb", "leech", 0f),
         [ItemKind.AshenHeart] = new("item_ashen_heart.glb", "heart", 0f),
+        [ItemKind.RedThread] = new("item_red_thread.glb", "spool", 0f),
     }.ToFrozenDictionary();
 
     /// <summary>The items that lie as their model.</summary>

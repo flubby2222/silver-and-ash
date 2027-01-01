@@ -22,7 +22,8 @@ internal static class LootShimmerScenes
     // Ticks before a picture: the pieces lie still and are somewhere in their pulse (each at its own place by its id).
     private const int Settled = 30;
 
-    // One item of every tier that has an item, the weakest first. Legendary has none: the row shows its whip instead.
+    // One item of every tier, the weakest first - but for Legendary: the row shows its whip there, and the Red Thread
+    // (issue #1830) has its own prompt scene.
     private static readonly ItemKind[] ItemOfEachTier = [ItemKind.HuntersBoots, ItemKind.SilverRosary, ItemKind.BladeParry, ItemKind.Leech];
 
     public static PhotoScene[] All() =>
@@ -61,9 +62,10 @@ internal static class LootShimmerScenes
             studio => new PhotoSetup(AtWallAndStep(studio)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
         new("loot-shimmer-30", "Thirty pieces of loot in one hall, 3 m to 8 m away - to measure the frame rate with --bench (issue #825).",
             studio => new PhotoSetup(Thirty(studio)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
-        new("loot-items-3m", "All eight items lying as their own model, two rows of four, the front row 3 m away: boots, flask, rosary and holster in front, shield, eye, leech and heart behind - Common, Rare, Epic, Vampiric and Legendary mixed, each in the colour of its tier with its glow on the floor and its sparks (issue #1349).",
+        new("loot-items-3m", "All nine items lying as their own model in two rows, the front row 3 m away: boots, flask, rosary, holster and shield in front, eye, leech, heart and red thread behind - Common, Rare, Epic, Legendary and Vampiric mixed, each in the colour of its tier with its glow on the floor and its sparks (issue #1349).",
             studio => new PhotoSetup(Hall(studio, 3f, 0.3f, [], AllItemsInTwoRows(), (_, _) => null)) { Ticks = Settled, ShowsOnlyTheWorld = true }),
         .. ItemOfEachTier.Select(Prompt),
+        Prompt(ItemKind.RedThread),
     ];
 
     /// <summary>
@@ -211,7 +213,15 @@ internal static class LootShimmerScenes
     private static List<ExhibitItem> AllItemsInTwoRows()
     {
         var kinds = Enum.GetValues<ItemKind>();
-        return [.. kinds.Select((kind, index) => new ExhibitItem(kind, new Vector3(((index % 4) - 1.5f) * 0.85f, 0f, (index / 4) * 1.1f)))];
+        var front = (kinds.Length + 1) / 2;
+        return
+        [
+            .. kinds.Select((kind, index) =>
+            {
+                var (row, column, count) = index < front ? (0, index, front) : (1, index - front, kinds.Length - front);
+                return new ExhibitItem(kind, new Vector3((column - ((count - 1) / 2f)) * 0.85f, 0f, row * 1.1f));
+            }),
+        ];
     }
 
     private static List<ExhibitItem> Row(IReadOnlyList<ItemKind> kinds, float apart, float shift = 0f) =>

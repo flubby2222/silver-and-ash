@@ -236,6 +236,7 @@ public sealed class HudLayout
         [ItemKind.HuntersEye] = "icon_eye",
         [ItemKind.Leech] = "icon_leech",
         [ItemKind.AshenHeart] = "icon_ashheart",
+        [ItemKind.RedThread] = "icon_redthread",
     }.ToFrozenDictionary();
 
     private readonly HudParts _parts;

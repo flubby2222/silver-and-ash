@@ -76,6 +76,29 @@ public class CombatFeedbackClipTests
         Assert.Equal([10, 10, 11, 11, 11, 12, 12, 12, 12, 13, 13, 13], lone);
     }
 
+    // Issue #1830: the same hits twice. With the Red Thread the same hand twice drops the combo from the second tier to the
+    // first and the second is reached again; without it the combo ends there and starts over with that hit.
+    [Theory]
+    [InlineData("feedback-combo-red-thread", true)]
+    [InlineData("feedback-combo-no-thread", false)]
+    public void The_Red_Thread_clips_differ_only_in_what_the_same_hand_twice_does(string name, bool thread)
+    {
+        var events = Film(name);
+        var same = CombatFeedbackScenes.ThreadHits[6].Tick;
+        int[] tiers = thread ? [1, 2, 2] : [1, 2, 1];
+        ComboEnd[] reasons = thread ? [ComboEnd.TimeUp] : [ComboEnd.SameHand, ComboEnd.TimeUp];
+
+        Assert.Equal(CombatFeedbackScenes.ThreadHits.Length, events.Count(step => step.Event is ComboCounted));
+        Assert.Equal(tiers, events.Select(step => step.Event).OfType<ComboTierReached>().Select(reached => reached.Tier));
+
+        var ends = events.Where(step => step.Event is ComboEnded).ToList();
+        Assert.Equal(reasons, ends.Select(step => ((ComboEnded)step.Event).Reason));
+        var lost = events.Where(step => step.Event is ComboTierLost).ToList();
+        Assert.Equal(thread ? 1 : 0, lost.Count);
+        Assert.Equal(same, thread ? lost[0].Tick : ends[0].Tick, 2.0);
+        Assert.DoesNotContain(events, step => step.Event is PlayerHit or LevelUp);
+    }
+
     // Every event of the clip with the tick it happened in.
     private static List<(int Tick, GameEvent Event)> Film(string name, Balance? balance = null)
     {

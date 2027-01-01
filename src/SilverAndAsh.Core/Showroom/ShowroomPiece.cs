@@ -97,6 +97,7 @@ public static class ShowroomPieces
         new ItemPiece("Hunter's Boots (Common)", ItemKind.HuntersBoots),
         new ItemPiece("Silver Rosary (Rare)", ItemKind.SilverRosary),
         new ItemPiece("Hunter's Eye (Epic)", ItemKind.HuntersEye),
+        new ItemPiece("Red Thread (Legendary)", ItemKind.RedThread),
         new ItemPiece("Leech (Vampiric)", ItemKind.Leech),
         new LootPiece("Silver", LootKind.Silver, 10),
         new ConsumablePiece("Blood vial", ConsumableKind.BloodVial),

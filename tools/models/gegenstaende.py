@@ -1,4 +1,5 @@
-"""Modelle der acht Gegenstaende (ItemKind) fuer das Bildfenster der Gegenstandskarte (Issue #1345, Teil 2).
+"""Modelle der Gegenstaende (ItemKind) fuer das Bildfenster der Gegenstandskarte (Issue #1345, Teil 2; die Garnspule
+"Red Thread" kam mit #1830).
 
 Probestueck ausserhalb des Spiels. Je Stueck ein .glb und eine 64 x 64 Textur (nur Farben der Hauptpalette, gebackene
 Schattierung wie in beute_modelle.py: Lichtkante oben/links, dunkler Fuss, dunkle Kante rechts) nach <Ordner>/modelle/.
@@ -6,6 +7,7 @@ Die Stuecke sind fuer die Seitenansicht (Blick auf die -x-Seite, +z nach rechts)
 gebaut, wie es kartenbild.py rendert; die Ansicht steht je Stueck in ANSICHT.
 
 Schub 1: HuntersBoots, IronFlask, SilverRosary, QuickdrawHolster. Schub 2: BladeParry, HuntersEye, Leech, AshenHeart.
+Dazu RedThread (#1830).
 
 Aufruf:  blender --background --python tools/models/gegenstaende.py -- <Ordner> [Name ...]
 Koordinaten: Spiel-Achsen (x seitlich, y oben, z vorn), Meter.
@@ -458,6 +460,66 @@ def build_heart():
     return [p]
 
 
+# --- 9. Red Thread: Garnspule mit rotem Faden, loses Ende und Nadel (Vorderansicht, x nach rechts; Issue #1830) -------
+
+THREAD = ramp("Blutrot", [1, 2, 3, 4, 5, 6])     # der Faden selbst; die Stufe zeigt das Spiel (Orange), nicht das Stueck
+SPOOL = ramp("Holz", [1, 2, 3, 4, 5])
+
+
+def wicklung(U, V_):
+    """Gewickelter Faden: schraege Lagen (je 2 Texel und mehr), oben heller, unter den Flanschen im Schatten (AO)."""
+    t = .42 + .22 * (V_ - .5) * 2
+    lage = (V_ * 7 + U * 2) % 1.0
+    t = t + np.where(lage < .32, -.24, 0.0) + np.where((lage >= .32) & (lage < .64), .16, 0.0)
+    t = t - .3 * ((V_ < .1) | (V_ > .9))
+    return THREAD[np.clip(np.floor(t * len(THREAD)), 0, len(THREAD) - 1).astype(int)]
+
+
+def thread_atlas():
+    rects = {"wound": (0, 0, 32, 32), "wood": (32, 0, 48, 16), "lid": (48, 0, 64, 16), "tail": (32, 16, 48, 32),
+             "hole": (48, 16, 64, 32), "needle": (0, 32, 16, 48)}
+    rund = lambda U, V_: np.hypot(U - .5, V_ - .5)
+    p = {"wound": wicklung,
+         "wood": painter(SPOOL, base=.52, top=.3, foot=.2, light=.22),
+         "lid": painter(SPOOL, base=.66, top=.12, foot=.0, light=.18, motif=(lambda U, V_: (rund(U, V_) > .24) & (rund(U, V_) < .34), 1)),
+         "tail": painter(THREAD, base=.62, top=.1, foot=.0, light=.2),
+         "hole": painter(DARKLEATHER, base=.15, top=.0, foot=.0, light=.0),
+         "needle": painter(SILVER, base=.75, top=.2, foot=.1, light=.25)}
+    return rects, make_atlas(rects, p)
+
+
+def schlauch(p, pts, r, rect):
+    """Faden als vierkantiger Schlauch durch die Punkte, an beiden Enden geschlossen."""
+    rings = []
+    for k, here in enumerate(pts):
+        along = (pts[min(k + 1, len(pts) - 1)] - pts[max(k - 1, 0)]).normalized()
+        side = along.cross(V(0, 0, 1)).normalized()
+        up = side.cross(along).normalized()
+        rings.append([here + side * (r * math.cos(math.pi / 4 + math.pi / 2 * i))
+                      + up * (r * math.sin(math.pi / 4 + math.pi / 2 * i)) for i in range(4)])
+    p.loft(rings, rect)
+
+
+def build_thread():
+    p = Part("spool", (0, 0, 0), rects_from_pixels(thread_atlas()[0], TEX))
+    phase = math.radians(22.5)
+    for y0, y1, y2 in ((0.0, .012, .032), (.198, .186, .166)):                        # zwei Flansche mit Fase
+        frustum(p, 0, y0, 0, .072, y1, .088, 8, "wood" if y0 < .1 else "lid", phase)
+        frustum(p, 0, y1, 0, .088, y2, .082, 8, "wood", phase)
+    rings = [circle(0, y, 0, r, 10, math.radians(18)) for y, r in
+             ((.026, .052), (.045, .067), (.072, .072), (.1, .069), (.128, .073), (.153, .067), (.172, .052))]
+    p.loft(rings, "wound")                                                            # der gewickelte Faden, leicht bauchig
+    frustum(p, 0, .196, 0, .024, .204, .022, 8, "hole", phase)                        # Bohrung der Spule
+    schlauch(p, [V(x, y, z) for x, y, z in (                                          # loses Ende: haengt und ringelt sich
+        (.045, .104, .045), (.084, .09, .042), (.104, .056, .036), (.102, .012, .034), (.084, -.018, .034),
+        (.058, -.026, .034), (.044, -.006, .034), (.06, .008, .034), (.082, -.008, .034), (.106, -.048, .034),
+        (.118, -.068, .034))], .007, "tail")
+    p.spike((-.104, .216, .05), (-.012, .086, .058), .0075, "needle")                 # Nadel, schraeg eingesteckt
+    p.box((-.114, .206, .043), (-.094, .228, .057), "needle")                         # Nadelkopf mit Oehr
+    p.box((-.108, .213, .0425), (-.1, .221, .0575), "hole")
+    return [p]
+
+
 BUILD = {
     "HuntersBoots": (build_boots, boots_atlas),
     "IronFlask": (build_flask, flask_atlas),
@@ -467,8 +529,9 @@ BUILD = {
     "HuntersEye": (build_eye, eye_atlas),
     "Leech": (build_leech, leech_atlas),
     "AshenHeart": (build_heart, heart_atlas),
+    "RedThread": (build_thread, thread_atlas),
 }
-ANSICHT = {"HuntersBoots": "seite", "IronFlask": "seite", "SilverRosary": "front", "QuickdrawHolster": "seite", "BladeParry": "front", "HuntersEye": "front", "Leech": "front", "AshenHeart": "front"}
+ANSICHT = {"HuntersBoots": "seite", "IronFlask": "seite", "SilverRosary": "front", "QuickdrawHolster": "seite", "BladeParry": "front", "HuntersEye": "front", "Leech": "front", "AshenHeart": "front", "RedThread": "front"}
 
 
 def datei(name):

@@ -60,6 +60,13 @@ internal static class CombatFeedbackScenes
     /// <summary>The ticks of the last two shots: the second is the same hand again and breaks the combo; then the time runs out.</summary>
     public static readonly (int Counts, int Breaks) ComboLastShots = (725, 790);
 
+    /// <summary>
+    /// The hits of the two clips of the Red Thread (issue #1830): a shot first and the hands in turn up to the second tier;
+    /// the 7th uses the hand of the 6th again, and the three after it take turns as before.
+    /// </summary>
+    public static readonly (int Tick, bool Shot)[] ThreadHits =
+        [(60, true), (90, false), (120, true), (150, false), (180, true), (210, false), (260, false), (300, true), (330, false), (360, true)];
+
     // The turns of the combo clips: the tick each starts at. They take TurnTicks.
     private static readonly int[] ComboTurns =
         [ComboHits[3] + 25, ComboHits[7] + 25, ComboHits[11] + 25, ComboCharge.Release + 25];
@@ -83,6 +90,8 @@ internal static class CombatFeedbackScenes
         new("feedback-kills", "Two, three and five ghouls killed with one swing each, turning right in between: the message over the crosshair, the last with a level up at the same time (issue #1015).", Kills),
         new("feedback-combo-bright", "A combo of both hands before a near wall: a kill on every tier, a charged blow, the same hand twice, the time running out (issue #1017).", studio => Combo(studio, RoomOf(5))),
         new("feedback-combo-dark", "The same combo in a wide hall that ends in the dark (issue #1017).", studio => Combo(studio, RoomOf(17))),
+        new("feedback-combo-red-thread", "A combo up to the second tier, then the same hand twice with the Red Thread: it drops one tier and goes on (issue #1830).", studio => SameHandTwice(studio, thread: true)),
+        new("feedback-combo-no-thread", "The same hits without the Red Thread: the same hand twice ends the combo (issue #1830).", studio => SameHandTwice(studio, thread: false)),
     ];
 
     // The enemies of the clips stand still and do not strike.
@@ -170,6 +179,37 @@ internal static class CombatFeedbackScenes
         };
 
         float PitchTo(int target) => MathF.Atan2(aim, target == ComboYaws.Length - 1 ? LastGhoulDistance : KillDistance);
+    }
+
+    // One ghoul that never falls, so only the hands and the times decide the combo.
+    private static PhotoSetup SameHandTwice(PhotoStudio studio, bool thread)
+    {
+        const int damage = 10;
+        var balance = studio.Balance with
+        {
+            Blade = studio.Balance.Blade with { Damage = damage },
+            Pistol = studio.Balance.Pistol with { Damage = damage, MagazineSize = 40 },
+        };
+        var world = GhoulsAround(balance, 100 * damage, [(0f, [0f])], KillDistance, room: RoomOf(5));
+        var player = world.Player;
+        if (thread)
+        {
+            player.Take(ItemKind.RedThread);
+        }
+
+        var ahead = player.View.YawRadians;
+        var pitch = MathF.Atan2((world.Ghouls[0].Body.Height * AimShare) + player.Position.Y - player.EyePosition.Y, KillDistance);
+        return new PhotoSetup(world)
+        {
+            ShowsEnemyBars = true,   // the damage of every hit is seen to follow the tier
+            Ticks = ThreadHits[^1].Tick + 220,
+            Input = tick =>
+            {
+                LookAlong(player, ahead, pitch);
+                var hit = Array.FindIndex(ThreadHits, entry => entry.Tick == tick);
+                return PlayerInput.None with { Shoot = hit >= 0 && ThreadHits[hit].Shot, Melee = hit >= 0 && !ThreadHits[hit].Shot };
+            },
+        };
     }
 
     // Between which of the targets the player looks and how far they have turned (0 to 1), starting and ending softly.

@@ -8,6 +8,8 @@ namespace SilverAndAsh.Core.Gameplay;
 /// (<see cref="DamageBonus"/>, issue #1797), from the hit that reaches a tier on - or, switched over in the balancing
 /// file, more experience for each kill instead (<see cref="Bonus"/>). The same hand twice ends it at once, and that hit is
 /// the first of the next combo; so does the time running out. Misses and hits the player takes change nothing.
+/// With the Red Thread (issue #1830) the same hand twice costs one tier instead, from the second tier on
+/// (<see cref="ItemEffects.ComboHitsKept"/>).
 /// <para>
 /// The time to the next hit is set by every hit that counts: the cooldowns of both weapons in the hands plus
 /// <see cref="ComboBalance.ExtraTime"/>, plus what a reload under way still needs. A reload that starts later adds its
@@ -81,21 +83,23 @@ public sealed class HandCombo
     /// at once this hit has counted, so the hit that reaches a tier has its bonus already.
     /// </summary>
     internal float DamageOfHit(WeaponHand hand) =>
-        ComboRules.Damage(ComboRules.Tier(Hits > 0 && hand != _lastHand ? Hits + 1 : 1, _values), _values);
+        ComboRules.Damage(ComboRules.Tier(Repeats(hand) ? HitsKept() ?? 1 : Hits + 1, _values), _values);
 
     /// <summary>
-    /// One attack with <paramref name="hand"/> hit an enemy: it counts up, or ends the combo and starts the next one.
-    /// Either way the time is set anew, with what a reload under way still needs.
+    /// One attack with <paramref name="hand"/> hit an enemy: it counts up, or ends the combo and starts the next one - or,
+    /// with the Red Thread, falls a tier and goes on. Either way the time is set anew, with what a reload under way still
+    /// needs.
     /// </summary>
     internal void Count(WeaponHand hand, ICollection<GameEvent> events)
     {
-        if (Hits > 0 && hand == _lastHand)
+        var kept = Repeats(hand) ? HitsKept() : null;
+        if (Repeats(hand) && kept is null)
         {
             End(ComboEnd.SameHand, events);
         }
 
         var tierBefore = Tier;
-        Hits++;
+        Hits = kept ?? Hits + 1;
         _lastHand = hand;
         _runningReloadTicks = _player.Ranged.Magazine.ReloadTicksLeft;
         _reloadGiven = _runningReloadTicks > 0;
@@ -108,6 +112,10 @@ public sealed class HandCombo
         if (Tier > tierBefore)
         {
             events.Add(new ComboTierReached(_player.Id, Tier, Bonus, DamageBonus));
+        }
+        else if (kept is not null)
+        {
+            events.Add(new ComboTierLost(_player.Id, Tier, Bonus, DamageBonus));
         }
     }
 
@@ -230,6 +238,12 @@ public sealed class HandCombo
         _runningReloadTicks = 0;
         _heldByCharge = false;
     }
+
+    // A hit with this hand would be the second in a row with it.
+    private bool Repeats(WeaponHand hand) => Hits > 0 && hand == _lastHand;
+
+    // What a second hit with the same hand leaves of the combo, or null: then it ends.
+    private int? HitsKept() => ItemEffects.ComboHitsKept(_player.Items, Tier, _values);
 
     // A blow is being charged further right now: not full yet, and the stamina still pays.
     private bool IsCharging => _player.MeleeCharge.IsPaying;

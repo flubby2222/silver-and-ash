@@ -47,8 +47,9 @@ public sealed class EventNotices(int playerId)
     public string? LevelUp => _levelUpTicksLeft > 0 ? LevelUpText : null;
 
     /// <summary>
-    /// The damage the combo gives from now on, to show now, or null (issue #1797). It comes with the tier, not with a kill,
-    /// stays as long as the bonus of a kill and goes when the combo ends.
+    /// The damage the combo gives from now on, to show now, or null (issue #1797). It comes with the tier, not with a kill
+    /// - reached, or fallen to with the Red Thread (issue #1830) -, stays as long as the bonus of a kill and goes when the
+    /// combo ends.
     /// </summary>
     public string? Combo => _comboTicksLeft > 0 ? _combo : null;
 
@@ -67,8 +68,10 @@ public sealed class EventNotices(int playerId)
                 _levelUpTicksLeft = _levelUpShown;
                 break;
             case ComboTierReached reached when reached.PlayerId == playerId && reached.Damage > 0f:
-                _combo = ComboDamageTextFor(reached.Damage);
-                _comboTicksLeft = _killShown;
+                ShowCombo(ComboDamageTextFor(reached.Damage));
+                break;
+            case ComboTierLost lost when lost.PlayerId == playerId && lost.Damage > 0f:
+                ShowCombo(ComboFallTextFor(lost.Damage));
                 break;
             case ComboEnded ended when ended.PlayerId == playerId:
                 _comboTicksLeft = 0;
@@ -95,6 +98,18 @@ public sealed class EventNotices(int playerId)
 
     /// <summary>The message for a tier that makes every hit do <paramref name="damage"/> more, e.g. "Combo damage +10%".</summary>
     public static string ComboDamageTextFor(float damage) => $"Combo damage +{Percent(damage)}%";
+
+    /// <summary>
+    /// The message for a combo the Red Thread kept, now at a tier that makes every hit do <paramref name="damage"/> more,
+    /// e.g. "Combo damage drops to +10%".
+    /// </summary>
+    public static string ComboFallTextFor(float damage) => $"Combo damage drops to +{Percent(damage)}%";
+
+    private void ShowCombo(string text)
+    {
+        _combo = text;
+        _comboTicksLeft = _killShown;
+    }
 
     private void ShowKill(string text)
     {

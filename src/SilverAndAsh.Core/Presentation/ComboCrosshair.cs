@@ -37,6 +37,7 @@ public sealed class ComboCrosshair(int playerId)
             case ComboTierReached reached when reached.PlayerId == playerId:
                 _flashTicksLeft = FlashTicks;
                 break;
+            case ComboTierLost lost when lost.PlayerId == playerId:
             case ComboEnded ended when ended.PlayerId == playerId:
                 _flashTicksLeft = 0;
                 break;

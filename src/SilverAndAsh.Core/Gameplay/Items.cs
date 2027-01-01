@@ -22,6 +22,7 @@ public enum ItemKind
     HuntersEye,
     Leech,
     AshenHeart,
+    RedThread,
 }
 
 /// <summary>What an item is: its name and the line telling its effect (both shown in the game), and its tier.</summary>
@@ -46,6 +47,7 @@ public static class Items
             [ItemKind.Leech] = values => $"{Percent(values.Leech.Share)} of the damage you deal heals you.",
             [ItemKind.AshenHeart] = values => string.Create(
                 CultureInfo.InvariantCulture, $"Once: instead of dying, go on with {values.AshenHeartHealth} health. Then it breaks."),
+            [ItemKind.RedThread] = _ => "The same hand twice: your combo drops a tier instead of ending.",
         }.ToFrozenDictionary();
 
     /// <summary>
@@ -68,6 +70,7 @@ public static class Items
         ItemKind.HuntersEye => ("Hunter's Eye", ItemTier.Epic),
         ItemKind.Leech => ("Leech", ItemTier.Vampiric),
         ItemKind.AshenHeart => ("Ashen Heart", ItemTier.Vampiric),
+        ItemKind.RedThread => ("Red Thread", ItemTier.Legendary),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown item."),
     };
 
@@ -82,6 +85,7 @@ public static class Items
     {
         ItemKind.HuntersBoots, ItemKind.IronFlask, ItemKind.SilverRosary, ItemKind.QuickdrawHolster,
         ItemKind.BladeParry, ItemKind.HuntersEye, ItemKind.Leech, ItemKind.AshenHeart,
+        ItemKind.RedThread,
     }.ToFrozenSet();
 
     /// <summary>True if the effect of <paramref name="kind"/> is in the game, false if it comes later.</summary>

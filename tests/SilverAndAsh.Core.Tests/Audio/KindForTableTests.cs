@@ -231,6 +231,7 @@ public class KindForTableTests
         EquipmentTaken item HuntersEye => EquipmentTaken
         EquipmentTaken item Leech => VampiricEquipmentTaken
         EquipmentTaken item AshenHeart => VampiricEquipmentTaken
+        EquipmentTaken item RedThread => EquipmentTaken
         TargetHitBy Blade => Blade
         TargetHitBy Blade hard => Blade
         TargetHitBy Pistol => -

@@ -58,6 +58,7 @@ public class WellRiseTests
     [InlineData("Hunter's Eye", 0, 0, 0, 1.00f)]
     [InlineData("Leech", 0, 0, 0, 1.00f)]
     [InlineData("Ashen Heart", 0, 1, 2, 1.00f)]
+    [InlineData("Red Thread", 0, 0, 0, 1.00f)]
     public void EveryPieceComesUpInItsShape(string name, int tipZ, int tipX, int turn, float scale)
     {
         var piece = Named(name);

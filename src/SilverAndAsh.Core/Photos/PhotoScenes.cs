@@ -116,7 +116,7 @@ public static class PhotoScenes
             studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Rare, ChestReveal.StrikeTick(2) + 30))),
         new("chest-reveal-epic", "A chest 2.4 m away at the third strike of an Epic piece: the purple rays, the piece coming up (issue #1339).",
             studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Epic, ChestReveal.StrikeTick(3) + 30))),
-        new("chest-reveal-legendary", "A chest 2.4 m away at the last strike of the whip, the one Legendary piece: the rays in the colour of its tier, the whip coming up (issue #1799).",
+        new("chest-reveal-legendary", "A chest 2.4 m away at the last strike of the whip (Legendary): the rays in the colour of its tier, the whip coming up (issue #1799).",
             studio => new PhotoSetup(LastStrikeOf(studio, Equipment.Of(WeaponKind.Whip)))),
         new("chest-reveal-vampiric", "A chest 2.4 m away at the fifth strike of a Vampiric piece: the red rays, ten of them, the piece coming up (issue #1339).",
             studio => new PhotoSetup(studio.ChestRevealing(ItemTier.Vampiric, ChestReveal.StrikeTick(5) + 30))),
@@ -1430,7 +1430,7 @@ public static class PhotoScenes
             studio => new PhotoSetup(BeforeEquipment(studio, piece => piece is WeaponPiece shown && shown.Weapon == entry.Weapon))));
 
     // One piece of each tier lying in the showroom, 0.8 m away: its glow and "[F] Take ..." in its colour (issue #317).
-    // An item of the tier; a tier without one (Legendary: the whip, issue #1799) shows its weapon. Only tiers that hold
+    // An item of the tier; a tier without one shows its weapon. Only tiers that hold
     // equipment - an empty one has nothing to show.
     private static IEnumerable<PhotoScene> EquipmentTierScenes()
     {

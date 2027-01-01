@@ -82,14 +82,14 @@ Jede Waffe und jeder Gegenstand liegt genau einmal im Vorrat eines Laufs; eine Z
 
 Jedes Ausrüstungsstück hat eine von fünf Stufen (`ItemTier` in [Weapons.cs](../../src/SilverAndAsh.Core/Gameplay/Weapons.cs)), von unten nach oben: Common (grün), Rare (blau), Epic (lila), Legendary (orange), Vampiric (rot, pulsierend). Die Farben stehen in [TierLooks.cs](../../src/SilverAndAsh.Core/Presentation/TierLooks.cs) und in der Hauptpalette (`STUFENFARBEN` in `tools/palette/hauptpalette.py`); sie färben Leuchten und Bodenschein am Boden, Karte, Inventar, Waffenbild im HUD, das Licht in der sich öffnenden Truhe und die Steine der Lebensbalken. Vor Issue #1305 hießen die Stufen Worn, Forged, Royal und Vampiric.
 
-- **Legendary und leere Stufen (seit Issue #1799):** Jede Stufe hat Ausrüstung; Legendary genau ein Stück, die Peitsche. Leer ist eine Stufe deshalb erst, wenn ein Lauf alle ihre Stücke gezogen hat (`ItemTiers.Filled` zählt nur, was es im Spiel gibt); eine Ziehung ab dieser Stufe geht dann zur nächsten darüber. Würfelt eine Ziehung eine Stufe höher (`balance:loot.higherTierChance`), gibt es aus Epic die Peitsche; ist sie schon weg, bleibt es bei Epic – der Bonus verfällt und springt nicht weiter zu Vampiric. In den Anteilen aller Truhen steht Legendary mit 0: Die Peitsche kommt über diese Bonusstufe, aus dem Brunnen und als garantierte Waffe, wenn in Epic keine Waffe mehr liegt ([Messung](../balancing.md)).
+- **Legendary und leere Stufen (seit Issue #1799):** Jede Stufe hat Ausrüstung; Legendary genau zwei Stücke, die Peitsche und den Red Thread (Issue #1830). Leer ist eine Stufe deshalb erst, wenn ein Lauf alle ihre Stücke gezogen hat (`ItemTiers.Filled` zählt nur, was es im Spiel gibt); eine Ziehung ab dieser Stufe geht dann zur nächsten darüber. Würfelt eine Ziehung eine Stufe höher (`balance:loot.higherTierChance`), gibt es aus Epic ein Legendary – nach der gewürfelten Art die Peitsche oder den Red Thread, ist diese Art weg, das andere Stück; sind beide weg, bleibt es bei Epic – der Bonus verfällt und springt nicht weiter zu Vampiric. In den Anteilen aller Truhen steht Legendary mit 0: Legendary kommt über diese Bonusstufe, aus dem Brunnen, als Gorms Stück und als garantiertes Stück, wenn in Epic von seiner Art nichts mehr liegt. Seit es das zweite Stück gibt, teilen sich beide diese Quellen: Ein Lauf bringt die Peitsche in 7,9 % statt 14,9 % (mit Brunnen 9,9 % statt 18,8 %), den Red Thread in 9,0 % (12,2 %), irgendein Legendary in 16,8 % statt 14,9 % (21,1 % statt 18,8 %). Gorm gibt die Peitsche weiterhin, wenn er eine Waffe schuldet und das Jagdbeil schon weg ist (Issue #1799; dazu braucht es den Brunnen, 0,4 % der Läufe). Die früheren 3,3 % ohne Brunnen kamen davon, dass er einen Gegenstand schuldete, in Epic nichts mehr lag und die Peitsche das einzige Legendary war; dann gibt er jetzt den Red Thread. Gemessen mit `tools/loot-tiers.cs --seeds 1000` auf dem Stand vor und nach dem Gegenstand; [die Messung zur Peitsche allein](../balancing.md) gilt für den Stand davor.
 - Die Trefferchance für Statuseffekte steht je Stufe in `balance:statusEffects.weaponHitChance` (`common`, `rare`, `epic`, `legendary`, `vampiric`); der Wert für Legendary (die Peitsche) liegt in der Mitte zwischen Epic und Vampiric ([Messung](../balancing.md)). Eine Balancing-Datei mit den alten Schlüsseln (`worn`, `forged`, `royal`) meldet „Unknown name“ und nimmt für diese Stufen den Standard.
 
 Wird eine Waffe gefunden, würfelt sie zugleich, ob sie einen Effekt trägt ([Statuseffekte](statuseffekte.md)).
 
 ### Gegenstände
 
-Acht Gegenstände ([Items.cs](../../src/SilverAndAsh.Core/Gameplay/Items.cs), Wirkungstexte im Code; Zahlen stehen in `balance:items`):
+Neun Gegenstände ([Items.cs](../../src/SilverAndAsh.Core/Gameplay/Items.cs), Wirkungstexte im Code; Zahlen stehen in `balance:items`):
 
 | Gegenstand | Güte | Wirkung (Quelle: Text in Items.cs und balance.json) |
 | --- | --- | --- |
@@ -99,6 +99,7 @@ Acht Gegenstände ([Items.cs](../../src/SilverAndAsh.Core/Gameplay/Items.cs), Wi
 | Quickdraw Holster | Rare | Nachladen kürzer, `balance:items.quickdrawHolsterReload` |
 | Parry Shield | Epic | Nahkampfschläge zerschlagen Blutgeschosse (kein Wert) |
 | Hunter's Eye | Epic | Mehr Krit-Schaden bei Kopftreffern, `balance:items.huntersEyeCritDamage` |
+| Red Thread | Legendary | dieselbe Hand zweimal: die Combo fällt um eine Stufe, statt zu enden ([Kombo](waffen.md#kombo-beider-hände-ist-so); Stufen aus `balance:combo`, #1830) |
 | Leech | Vampiric | Anteil des Schadens heilt, `balance:items.leech.share` |
 | Ashen Heart | Vampiric | einmal statt zu sterben mit `balance:items.ashenHeartHealth` weiter, dann zerbricht es und kommt zurück in den Vorrat (`PutBackBrokenHearts`) |
 
@@ -111,7 +112,7 @@ Am Brunnen ([Level](level.md)) wirft ein Spieler mit F Silber ein und bekommt mi
 - **Preis:** Jeder Wurf kostet `balance:well.price` Silber des Spielers, der wirft. Reicht es nicht, steht am Brunnen „Not enough silver“ und es passiert nichts.
 - **Glück:** Jeder Wurf trifft mit `balance:well.hitChance`, auch der letzte; eine Garantie gibt es nicht.
 - **Höchstens `balance:well.maxThrows` Würfe je Brunnen.** Nach einem Treffer oder dem letzten Wurf ist er trocken. Der Zähler gehört dem Brunnen, alle Spieler teilen ihn.
-- **Stufe:** nach den Anteilen `balance:well.shares`, gewürfelt je Wurf. Hat die Stufe kein Stück mehr im Vorrat (etwa Legendary, wenn die Peitsche schon gezogen ist), gilt die nächstniedrigere; gibt es darunter keines, die niedrigste darüber. Waffe oder Gegenstand nach `balance:loot.itemShare`.
+- **Stufe:** nach den Anteilen `balance:well.shares`, gewürfelt je Wurf. Hat die Stufe kein Stück mehr im Vorrat (etwa Legendary, wenn Peitsche und Red Thread schon gezogen sind), gilt die nächstniedrigere; gibt es darunter keines, die niedrigste darüber. Waffe oder Gegenstand nach `balance:loot.itemShare`.
 - **Vorrat:** Das Stück kommt aus dem Beute-Vorrat des Laufs, zusätzlich zu den Stücken der Truhen und Gorms. Deren Beute bleibt bei gleichem Seed dieselbe, außer sie hätten genau das Stück aus dem Brunnen gegeben. Als erste Waffe des Laufs (Gorms Regel, #974) zählt es nicht. Ist der Vorrat leer, nimmt der Brunnen kein Silber („Sirius' Relief has nothing left to give“).
 - **Zufall:** Der Brunnen hat einen eigenen Zufallsstrom (`SeedStream.WellGifts`); ein Wurf verschiebt sonst nichts.
 - **Ein Wurf dauert** (Zeiten in Ticks ab dem Wurf, [WellThrowTiming.cs](../../src/SilverAndAsh.Core/Gameplay/WellThrowTiming.cs)): Die Münzen schlagen nach 22 ins Wasser. Ob der Wurf trifft, steht schon im Tick des Wurfs fest.

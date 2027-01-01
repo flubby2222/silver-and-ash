@@ -92,4 +92,26 @@ public static class ItemEffects
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxHealth);
         return items.Contains(ItemKind.AshenHeart) ? Math.Min(values.AshenHeartHealth, maxHealth) : null;
     }
+
+    /// <summary>
+    /// Red Thread (issue #1830): the hits a combo at <paramref name="tier"/> goes on with after the same hand struck
+    /// twice - as many as the tier below begins with - or null: then the combo ends, as it does without the thread. It
+    /// ends from the first tier, and below it, because there is no tier to fall to.
+    /// </summary>
+    public static int? ComboHitsKept(IReadOnlyCollection<ItemKind> items, int tier, ComboBalance values)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(values);
+        if (!items.Contains(ItemKind.RedThread))
+        {
+            return null;
+        }
+
+        return tier switch
+        {
+            >= 3 => values.SecondTierHits,
+            2 => values.FirstTierHits,
+            _ => null,
+        };
+    }
 }

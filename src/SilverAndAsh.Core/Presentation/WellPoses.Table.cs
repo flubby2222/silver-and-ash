@@ -26,5 +26,6 @@ public static partial class WellPoses
             [Equipment.Of(ItemKind.HuntersEye)] = new(0, 0, 0),
             [Equipment.Of(ItemKind.Leech)] = new(0, 0, 0),
             [Equipment.Of(ItemKind.AshenHeart)] = new(0, 1, 2),
+            [Equipment.Of(ItemKind.RedThread)] = new(0, 0, 0),
         }.ToFrozenDictionary();
 }

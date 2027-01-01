@@ -99,12 +99,13 @@ public class InventoryItemsTests
     [InlineData(854, 480)]
     [InlineData(1280, 720)]
     [InlineData(1920, 1080)]
-    public void Every_item_of_the_game_is_in_view_at_once_on_a_wide_window(int width, int height)
+    public void Eight_items_at_most_are_in_view_at_once_on_a_wide_window(int width, int height)
     {
         var page = Layout.Equipment(MenuCanvas.For(width, height));
         var panel = page.Frame.Panels.Single().Rect;
 
-        Assert.Equal(Enum.GetValues<ItemKind>().Length, page.Items.Count);
+        // Issue #1830, changed rule 1 (the verdict in #1632, rule 4): at most eight niches, the wheel reaches the rest.
+        Assert.Equal(Math.Min(Enum.GetValues<ItemKind>().Length, 8), page.Items.Count);
         Assert.All(page.Items, niche => Assert.True(panel.Encloses(niche), $"{niche} is out of view"));
         Assert.DoesNotContain(page.Frame.Texts, text => text.Text.StartsWith("Wheel:", StringComparison.Ordinal));
         Assert.DoesNotContain(page.Frame.Texts, text => text.Text == "No items yet");
@@ -120,7 +121,8 @@ public class InventoryItemsTests
         var niches = page.Items;
         var others = page.Frame.Texts.Select(Layout.Bounds).ToList();
 
-        Assert.Equal(EveryItem.Count, niches.Count);
+        // Issue #1830, changed rule 1: at most eight niches, however many kinds are carried.
+        Assert.Equal(Math.Min(EveryItem.Count, 8), niches.Count);
         Assert.All(niches, niche =>
         {
             Assert.True(panel.Encloses(niche), $"{niche} leaves the panel {panel}");
@@ -132,6 +134,33 @@ public class InventoryItemsTests
         {
             Assert.All(niches.Skip(i + 1), other => Assert.False(niches[i].Overlaps(other), $"niche {i} overlaps another"));
         }
+    }
+
+    [Theory]
+    [MemberData(nameof(Windows))]
+    public void The_wheel_reaches_every_kind_of_item(int width, int height)
+    {
+        // Issue #1830, changed rule 1: more kinds than niches, so the wheel turns to the rest.
+        var page = Layout.Equipment(MenuCanvas.For(width, height));
+        var rows = InventoryItems.Rows(Enum.GetValues<ItemKind>());
+        var seen = new List<ItemKind>();
+        var first = 0;
+
+        for (var step = 0; step <= rows.Count; step++)
+        {
+            foreach (var niche in page.Items)
+            {
+                var centre = new System.Numerics.Vector2(niche.CentreX, niche.CentreY);
+                if (MenuLayout.ItemAt(page, centre, rows.Count, first) is { } index)
+                {
+                    seen.Add(rows[index].Kind);
+                }
+            }
+
+            first = MenuLayout.ScrollItems(first, 1, rows.Count);
+        }
+
+        Assert.Equal(Enum.GetValues<ItemKind>().Order(), seen.Distinct().Order());
     }
 
     [Theory]
@@ -188,7 +217,7 @@ public class InventoryItemsTests
         Assert.Equal(page.ItemCapacity, page.Items.Count);
         Assert.Equal(2, page.FirstItem);
         Assert.Equal(EveryItem[2].Label, page.Items[0].Name.Text);
-        Assert.Contains(page.Frame.Texts, text => text.Text == $"Wheel: 3-{2 + page.ItemCapacity} of 8");
+        Assert.Contains(page.Frame.Texts, text => text.Text == $"Wheel: 3-{2 + page.ItemCapacity} of {EveryItem.Count}");
     }
 
     [Fact]

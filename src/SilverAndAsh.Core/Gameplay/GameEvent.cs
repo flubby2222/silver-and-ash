@@ -426,6 +426,14 @@ public sealed record ComboCounted(int PlayerId, int Hits, WeaponHand NextHand) :
 public sealed record ComboTierReached(int PlayerId, int Tier, float Bonus, float Damage = 0f) : GameEvent;
 
 /// <summary>
+/// Player <paramref name="PlayerId"/> struck twice with the same hand, and the Red Thread kept the combo (issue #1830): it
+/// fell to <paramref name="Tier"/> (1 or 2) and goes on. <paramref name="Bonus"/> and <paramref name="Damage"/> are what
+/// that tier gives, as in <see cref="ComboTierReached"/>. Comes right after its <see cref="ComboCounted"/>; no
+/// <see cref="ComboEnded"/> comes with it.
+/// </summary>
+public sealed record ComboTierLost(int PlayerId, int Tier, float Bonus, float Damage = 0f) : GameEvent;
+
+/// <summary>
 /// The combo of player <paramref name="PlayerId"/> ended with <paramref name="Hits"/> hits (issue #1593), for
 /// <paramref name="Reason"/>. A single hit no other followed ends like this, too.
 /// </summary>

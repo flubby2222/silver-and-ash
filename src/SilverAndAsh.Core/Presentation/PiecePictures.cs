@@ -17,6 +17,7 @@ public enum PicturePiece
     AshenHeart,
     Coin,
     Key,
+    RedThread,
 }
 
 /// <summary>
@@ -56,6 +57,7 @@ public static class PiecePictures
         [PicturePiece.HuntersEye] = Item(ItemKind.HuntersEye, 1.1f, swings: true),
         [PicturePiece.Leech] = Item(ItemKind.Leech, 2.1f, swings: true),
         [PicturePiece.AshenHeart] = Item(ItemKind.AshenHeart, 1.6f),
+        [PicturePiece.RedThread] = Item(ItemKind.RedThread, 1.4f, swings: true),
         [PicturePiece.Coin] = Pickup(PickupPiece.Silver, 1f, swings: true),
         [PicturePiece.Key] = Pickup(PickupPiece.Key, 1f, swings: true, tiltDegrees: 30f),
     }.ToFrozenDictionary();
@@ -76,6 +78,7 @@ public static class PiecePictures
         ItemKind.HuntersEye => PicturePiece.HuntersEye,
         ItemKind.Leech => PicturePiece.Leech,
         ItemKind.AshenHeart => PicturePiece.AshenHeart,
+        ItemKind.RedThread => PicturePiece.RedThread,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
 

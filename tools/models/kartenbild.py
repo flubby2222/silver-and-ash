@@ -65,6 +65,7 @@ TABELLE = [
     dict(name="HuntersEye", modell="item_hunters_eye", ansicht="front"),
     dict(name="Leech", modell="item_leech", ansicht="front", hell=.5, spreizen=None, reihen=["Stein", "Blutrot", "Haut/Knochen"]),
     dict(name="AshenHeart", modell="item_ashen_heart", ansicht="front", hell=.5, spreizen=None, reihen=["Stein", "Blutrot", "Messing/Gold"], drehung=35),
+    dict(name="RedThread", modell="item_red_thread", ansicht="front", hell=.5, spreizen=None, reihen=["Blutrot", "Holz", "Eisen"]),
 ]
 INK = (16, 11, 20)
 WAFFENPALETTE = os.path.join(REPO, "assets", "palette", "waffenpalette.json")
