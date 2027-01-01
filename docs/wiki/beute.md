@@ -59,7 +59,7 @@ Beim Bau der Welt wird für jeden zerbrechlichen Prop gewürfelt, ob Silber dari
 | Eimer | ja | Behälter, zerbricht (`balance:props.silverChances.bucket`) |
 | Urne | ja | Behälter, zerbricht (`balance:props.silverChances.urn`) |
 | Kürbis | ja | zählt als Behälter, zerbricht (`balance:props.silverChances.pumpkin`) |
-| Tisch, Stuhl | ja, seltener | Möbel, zerbrechen (`balance:props.silverChances.table`, `.chair`) |
+| Tisch, Stuhl, Betbank | ja, seltener | Möbel, zerbrechen (`balance:props.silverChances.table`, `.chair`, `.pew`) |
 | Strohbett | nein | zerbricht noch nicht (Bruchmodell fehlt, #1533) |
 | Kerzenständer, Wand mit Ketten, Kerkerkette mit Kugel, Eisenkäfig, Hängekette, Gittertür | nein | Eisen oder Stein, zerbricht nie |
 | Särge (Krypta-Schatzraum, Bossraum) | nein | feste Ausstattung des Raums, kein Prop, zerbricht nie |
@@ -68,7 +68,7 @@ Beim Bau der Welt wird für jeden zerbrechlichen Prop gewürfelt, ob Silber dari
 | Truhen-Nischen (die Buchten der Schatzräume) | nein | Mauerwerk; die Truhe darin gibt Ausrüstung |
 | Truhen | nein | geben Ausrüstung, kein Silber (vorläufig, Issue #1814) |
 
-Im Testraum (`--level props`) stehen dieselben Props wie im Spiel und geben Silber nach denselben Regeln.
+Im Testraum (`--level props`) stehen auch Props, die noch in keinem Raum eines Laufs stehen (darunter die Betbank); was dort zerbricht, gibt Silber nach denselben Regeln.
 
 ## Ausrüstung und Beute-Vorrat (ist so, soweit gelesen)
 
@@ -78,8 +78,8 @@ Jede Waffe und jeder Gegenstand liegt genau einmal im Vorrat eines Laufs; eine Z
 
 Jedes Ausrüstungsstück hat eine von fünf Stufen (`ItemTier` in [Weapons.cs](../../src/SilverAndAsh.Core/Gameplay/Weapons.cs)), von unten nach oben: Common (grün), Rare (blau), Epic (lila), Legendary (orange), Vampiric (rot, pulsierend). Die Farben stehen in [TierLooks.cs](../../src/SilverAndAsh.Core/Presentation/TierLooks.cs) und in der Hauptpalette (`STUFENFARBEN` in `tools/palette/hauptpalette.py`); sie färben Leuchten und Bodenschein am Boden, Karte, Inventar, Waffenbild im HUD, das Licht in der sich öffnenden Truhe und die Steine der Lebensbalken. Vor Issue #1305 hießen die Stufen Worn, Forged, Royal und Vampiric.
 
-- **Leere Stufe:** Legendary hat noch keine Ausrüstung (`ItemTiers.Filled` zählt nur Stufen mit Stücken). Würfelt eine Ziehung eine höhere Stufe (`balance:loot.higherTierChance`), nimmt sie die nächste gefüllte Stufe darüber (`ItemTiers.NextFilledAbove`): aus Epic wird dann Vampiric. Verlangt jemand Legendary selbst, steigt die Ziehung ebenfalls zur nächsten Stufe mit Stücken.
-- Die Trefferchance für Statuseffekte steht je Stufe in `balance:statusEffects.weaponHitChance` (`common`, `rare`, `epic`, `legendary`, `vampiric`); der Wert für Legendary ist vorläufig. Eine Balancing-Datei mit den alten Schlüsseln (`worn`, `forged`, `royal`) meldet „Unknown name“ und nimmt für diese Stufen den Standard.
+- **Legendary und leere Stufen (seit Issue #1799):** Jede Stufe hat Ausrüstung; Legendary genau ein Stück, die Peitsche. Leer ist eine Stufe deshalb erst, wenn ein Lauf alle ihre Stücke gezogen hat (`ItemTiers.Filled` zählt nur, was es im Spiel gibt); eine Ziehung ab dieser Stufe geht dann zur nächsten darüber. Würfelt eine Ziehung eine Stufe höher (`balance:loot.higherTierChance`), gibt es aus Epic die Peitsche; ist sie schon weg, bleibt es bei Epic – der Bonus verfällt und springt nicht weiter zu Vampiric. In den Anteilen aller Truhen steht Legendary mit 0: Die Peitsche kommt über diese Bonusstufe, aus dem Brunnen und als garantierte Waffe, wenn in Epic keine Waffe mehr liegt ([Messung](../balancing.md)).
+- Die Trefferchance für Statuseffekte steht je Stufe in `balance:statusEffects.weaponHitChance` (`common`, `rare`, `epic`, `legendary`, `vampiric`); der Wert für Legendary (die Peitsche) liegt in der Mitte zwischen Epic und Vampiric ([Messung](../balancing.md)). Eine Balancing-Datei mit den alten Schlüsseln (`worn`, `forged`, `royal`) meldet „Unknown name“ und nimmt für diese Stufen den Standard.
 
 Wird eine Waffe gefunden, würfelt sie zugleich, ob sie einen Effekt trägt ([Statuseffekte](statuseffekte.md)).
 
@@ -107,7 +107,7 @@ Am Brunnen ([Level](level.md)) wirft ein Spieler mit F Silber ein und bekommt mi
 - **Preis:** Jeder Wurf kostet `balance:well.price` Silber des Spielers, der wirft. Reicht es nicht, steht am Brunnen „Not enough silver“ und es passiert nichts.
 - **Glück:** Jeder Wurf trifft mit `balance:well.hitChance`, auch der letzte; eine Garantie gibt es nicht.
 - **Höchstens `balance:well.maxThrows` Würfe je Brunnen.** Nach einem Treffer oder dem letzten Wurf ist er trocken. Der Zähler gehört dem Brunnen, alle Spieler teilen ihn.
-- **Stufe:** nach den Anteilen `balance:well.shares`, gewürfelt je Wurf. Hat die Stufe kein Stück mehr im Vorrat (Legendary ist heute leer), gilt die nächstniedrigere; gibt es darunter keines, die niedrigste darüber. Waffe oder Gegenstand nach `balance:loot.itemShare`.
+- **Stufe:** nach den Anteilen `balance:well.shares`, gewürfelt je Wurf. Hat die Stufe kein Stück mehr im Vorrat (etwa Legendary, wenn die Peitsche schon gezogen ist), gilt die nächstniedrigere; gibt es darunter keines, die niedrigste darüber. Waffe oder Gegenstand nach `balance:loot.itemShare`.
 - **Vorrat:** Das Stück kommt aus dem Beute-Vorrat des Laufs, zusätzlich zu den Stücken der Truhen und Gorms. Deren Beute bleibt bei gleichem Seed dieselbe, außer sie hätten genau das Stück aus dem Brunnen gegeben. Als erste Waffe des Laufs (Gorms Regel, #974) zählt es nicht. Ist der Vorrat leer, nimmt der Brunnen kein Silber („Sirius' Relief has nothing left to give“).
 - **Zufall:** Der Brunnen hat einen eigenen Zufallsstrom (`SeedStream.WellGifts`); ein Wurf verschiebt sonst nichts.
 - **Ein Wurf dauert** (Zeiten in Ticks ab dem Wurf, [WellThrowTiming.cs](../../src/SilverAndAsh.Core/Gameplay/WellThrowTiming.cs)): Die Münzen schlagen nach 22 ins Wasser. Ob der Wurf trifft, steht schon im Tick des Wurfs fest.

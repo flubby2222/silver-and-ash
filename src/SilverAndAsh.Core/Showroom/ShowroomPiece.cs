@@ -91,7 +91,7 @@ public static class ShowroomPieces
         new WeaponPiece("Rifle (Rare)", WeaponKind.Rifle),
         new WeaponPiece("Blunderbuss (Rare)", WeaponKind.Blunderbuss),
         new WeaponPiece("Hunting Axe (Epic)", WeaponKind.HuntersAxe),
-        new WeaponPiece("Whip (Epic)", WeaponKind.Whip),
+        new WeaponPiece("Whip (Legendary)", WeaponKind.Whip),
         new WeaponPiece("Crossbow (Vampiric)", WeaponKind.StakeCrossbow),
         new WeaponPiece("Knives (Vampiric)", WeaponKind.ThrowingKnives),
         new ItemPiece("Hunter's Boots (Common)", ItemKind.HuntersBoots),

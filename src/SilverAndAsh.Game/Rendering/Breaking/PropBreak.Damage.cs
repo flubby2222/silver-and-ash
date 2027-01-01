@@ -144,7 +144,7 @@ internal sealed partial class PropBreak
         }
         else
         {
-            DrawWhole(frame);
+            DrawWhole(frame, arrived: ticks >= _blows[0].Tick);
         }
         if (flash)
         {
