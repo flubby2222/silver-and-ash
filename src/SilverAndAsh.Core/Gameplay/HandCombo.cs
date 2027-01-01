@@ -4,9 +4,10 @@ namespace SilverAndAsh.Core.Gameplay;
 
 /// <summary>
 /// The combo of one player (issue #1593): every hit on an enemy with the other hand - melee after ranged or ranged after
-/// melee - counts one up, across all enemies. The more hits, the more experience each kill gives (<see cref="Bonus"/>);
-/// a combo never changes any damage. The same hand twice ends it at once, and that hit is the first of the next combo;
-/// so does the time running out. Misses and hits the player takes change nothing.
+/// melee - counts one up, across all enemies. The more hits, the higher the bonus: more damage with each hit
+/// (<see cref="DamageBonus"/>, issue #1797), from the hit that reaches a tier on - or, switched over in the balancing
+/// file, more experience for each kill instead (<see cref="Bonus"/>). The same hand twice ends it at once, and that hit is
+/// the first of the next combo; so does the time running out. Misses and hits the player takes change nothing.
 /// <para>
 /// The time to the next hit is set by every hit that counts: the cooldowns of both weapons in the hands plus
 /// <see cref="ComboBalance.ExtraTime"/>, plus what a reload under way still needs. A reload that starts later adds its
@@ -51,8 +52,11 @@ public sealed class HandCombo
     /// <summary>The tier the hits have reached (<see cref="ComboRules.Tier"/>): 0 = none yet, 3 = the highest.</summary>
     public int Tier => ComboRules.Tier(Hits, _values);
 
-    /// <summary>The share of experience every kill gives on top at this tier (0.25 = +25 %).</summary>
+    /// <summary>The share of experience every kill gives on top at this tier (0.25 = +25 %); 0 while the combo gives damage.</summary>
     public float Bonus => ComboRules.Bonus(Tier, _values);
+
+    /// <summary>The share of damage a hit does on top at this tier (0.1 = +10 %); 0 while the combo gives experience.</summary>
+    public float DamageBonus => ComboRules.Damage(Tier, _values);
 
     /// <summary>The hand whose hit would count next, or null while no combo runs.</summary>
     public WeaponHand? NextHand => Hits == 0 ? null : Other(_lastHand);
@@ -71,6 +75,13 @@ public sealed class HandCombo
 
     /// <summary>The hand <paramref name="weapon"/> strikes with, or null for passive damage, which is no hit at all.</summary>
     internal static WeaponHand? HandOf(Weapon weapon) => Hands.TryGetValue(weapon, out var hand) ? hand : null;
+
+    /// <summary>
+    /// The share of damage a hit with <paramref name="hand"/> does on top (issue #1797): that of the tier the combo stands
+    /// at once this hit has counted, so the hit that reaches a tier has its bonus already.
+    /// </summary>
+    internal float DamageOfHit(WeaponHand hand) =>
+        ComboRules.Damage(ComboRules.Tier(Hits > 0 && hand != _lastHand ? Hits + 1 : 1, _values), _values);
 
     /// <summary>
     /// One attack with <paramref name="hand"/> hit an enemy: it counts up, or ends the combo and starts the next one.
@@ -96,7 +107,7 @@ public sealed class HandCombo
         events.Add(new ComboCounted(_player.Id, Hits, Other(hand)));
         if (Tier > tierBefore)
         {
-            events.Add(new ComboTierReached(_player.Id, Tier, Bonus));
+            events.Add(new ComboTierReached(_player.Id, Tier, Bonus, DamageBonus));
         }
     }
 
@@ -248,7 +259,7 @@ public enum ComboEnd
     Died,
 }
 
-/// <summary>The tiers of a combo (issue #1593): from how many hits on a kill gives how much more experience.</summary>
+/// <summary>The tiers of a combo (issue #1593): from how many hits on it gives how much - experience or damage.</summary>
 public static class ComboRules
 {
     /// <summary>The tier <paramref name="hits"/> hits reach: 0 below the first one, 3 at most.</summary>
@@ -261,16 +272,35 @@ public static class ComboRules
             : 0;
     }
 
-    /// <summary>The share of experience on top at <paramref name="tier"/> (0.25 = +25 %; 0 below the first tier).</summary>
+    /// <summary>
+    /// The share of experience on top at <paramref name="tier"/> (0.25 = +25 %; 0 below the first tier, and always 0 where
+    /// the combo gives damage instead).
+    /// </summary>
     public static float Bonus(int tier, ComboBalance values)
     {
         ArgumentNullException.ThrowIfNull(values);
-        return tier switch
-        {
-            <= 0 => 0f,
-            1 => values.FirstTierBonus,
-            2 => values.SecondTierBonus,
-            _ => values.ThirdTierBonus,
-        };
+        return values.BonusIsDamage
+            ? 0f
+            : OfTier(tier, values.FirstTierBonus, values.SecondTierBonus, values.ThirdTierBonus);
     }
+
+    /// <summary>
+    /// The share of damage on top at <paramref name="tier"/> (0.1 = +10 %; 0 below the first tier, and always 0 where the
+    /// combo gives experience).
+    /// </summary>
+    public static float Damage(int tier, ComboBalance values)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        return values.BonusIsDamage
+            ? OfTier(tier, values.FirstTierDamage, values.SecondTierDamage, values.ThirdTierDamage)
+            : 0f;
+    }
+
+    private static float OfTier(int tier, float first, float second, float third) => tier switch
+    {
+        <= 0 => 0f,
+        1 => first,
+        2 => second,
+        _ => third,
+    };
 }

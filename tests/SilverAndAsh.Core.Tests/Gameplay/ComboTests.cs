@@ -8,9 +8,10 @@ namespace SilverAndAsh.Core.Tests.Gameplay;
 
 /// <summary>
 /// Issue #1593 (it replaces the rule of #1016): the combo of both hands - every hit on an enemy with the other hand counts
-/// one up, the same hand again starts anew, and no hit does more damage for it. The tests play it tick by tick with
-/// <see cref="Balance.Default"/>; only what is hit stands still and has health for the whole row of hits. The time, the
-/// tiers and the experience: <see cref="HandComboTests"/>.
+/// one up, the same hand again starts anew, and switched to experience (<see cref="ComboBalance.BonusIsDamage"/> off) no
+/// hit does more damage for it. The tests play it tick by tick with <see cref="Balance.Default"/> and that switch off; what
+/// is hit stands still and has health for the whole row of hits. The time, the tiers and the experience:
+/// <see cref="HandComboTests"/>; the damage the combo gives as shipped (issue #1797): <see cref="ComboDamageTests"/>.
 /// </summary>
 public class ComboTests
 {
@@ -19,6 +20,7 @@ public class ComboTests
 
     private static readonly Balance Sturdy = Balance.Default with
     {
+        Combo = Balance.Default.Combo with { BonusIsDamage = false },
         Dummy = Balance.Default.Dummy with { MaxHealth = 100_000 },
         Ghoul = Balance.Default.Ghoul with { MaxHealth = 100_000, SightRange = 0.1f, Speed = 0.001f, HitReach = 0.01f },
     };

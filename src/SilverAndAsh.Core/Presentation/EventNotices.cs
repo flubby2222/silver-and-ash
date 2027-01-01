@@ -5,8 +5,9 @@ namespace SilverAndAsh.Core.Presentation;
 
 /// <summary>
 /// The messages over the crosshair about what has just happened to one player (issues #1015, #1017): the bonus a kill
-/// brought - that of a multi-kill or that of the combo, whichever counted - and a level up, each on a line of its own (<see cref="HudTextLines"/>), because one kill can bring both. A new message of a
-/// kind replaces the old one at once. What a player can do - reload, open, take - stays under the crosshair. Counted in
+/// brought - that of a multi-kill or that of the combo, whichever counted -, a level up, and, where the combo gives more
+/// damage (issue #1797), the tier it has just reached: each on a line of its own (<see cref="HudTextLines"/>), because one
+/// attack can bring all of them. A new message of a kind replaces the old one at once. What a player can do - reload, open, take - stays under the crosshair. Counted in
 /// ticks, so it stands still with the world; the game only draws the texts.
 /// </summary>
 /// <param name="playerId">The player whose screen this is; the events of other players are ignored.</param>
@@ -29,6 +30,8 @@ public sealed class EventNotices(int playerId)
     private string? _kill;
     private int _killTicksLeft;
     private int _levelUpTicksLeft;
+    private string? _combo;
+    private int _comboTicksLeft;
 
     /// <summary>The bonus of a kill to show now, or null.</summary>
     public string? Kill => _killTicksLeft > 0 ? _kill : null;
@@ -42,6 +45,12 @@ public sealed class EventNotices(int playerId)
 
     /// <summary>The level up to show now, or null.</summary>
     public string? LevelUp => _levelUpTicksLeft > 0 ? LevelUpText : null;
+
+    /// <summary>
+    /// The damage the combo gives from now on, to show now, or null (issue #1797). It comes with the tier, not with a kill,
+    /// stays as long as the bonus of a kill and goes when the combo ends.
+    /// </summary>
+    public string? Combo => _comboTicksLeft > 0 ? _combo : null;
 
     /// <summary>Takes up <paramref name="gameEvent"/> if it is news of this player.</summary>
     public void OnEvent(GameEvent gameEvent)
@@ -57,6 +66,13 @@ public sealed class EventNotices(int playerId)
             case LevelUp up when up.PlayerId == playerId:
                 _levelUpTicksLeft = _levelUpShown;
                 break;
+            case ComboTierReached reached when reached.PlayerId == playerId && reached.Damage > 0f:
+                _combo = ComboDamageTextFor(reached.Damage);
+                _comboTicksLeft = _killShown;
+                break;
+            case ComboEnded ended when ended.PlayerId == playerId:
+                _comboTicksLeft = 0;
+                break;
         }
     }
 
@@ -65,6 +81,7 @@ public sealed class EventNotices(int playerId)
     {
         _killTicksLeft = Math.Max(0, _killTicksLeft - 1);
         _levelUpTicksLeft = Math.Max(0, _levelUpTicksLeft - 1);
+        _comboTicksLeft = Math.Max(0, _comboTicksLeft - 1);
     }
 
     /// <summary>
@@ -75,6 +92,9 @@ public sealed class EventNotices(int playerId)
 
     /// <summary>The message for a kill the combo gives <paramref name="bonus"/> more experience for, e.g. "Combo XP +25%".</summary>
     public static string ComboTextFor(float bonus) => $"Combo XP +{Percent(bonus)}%";
+
+    /// <summary>The message for a tier that makes every hit do <paramref name="damage"/> more, e.g. "Combo damage +10%".</summary>
+    public static string ComboDamageTextFor(float damage) => $"Combo damage +{Percent(damage)}%";
 
     private void ShowKill(string text)
     {

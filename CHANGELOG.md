@@ -25,6 +25,7 @@ Neue Einträge kommen zuerst unter **Unveröffentlicht**. Beim Release wird dara
 
 ### Geändert
 - **Tonkrug in Gorms Halle zerbricht (#1867):** Der Krug an der Westwand zerbricht durch Hieb, Schuss, Wurfmesser und Dash und gibt manchmal Silber. Er steht dafür gut einen Meter weiter an derselben Wand.
+- **Die Combo bringt mehr Schaden (#1797):** Ab dem 3., 6. und 10. Treffer im Wechsel macht jeder Treffer 10, 20 und 30 % mehr Schaden, auch mit kritischen Treffern. Vorher gab es ab 5, 10 und 15 Treffern mehr Erfahrung je Kill. Die Meldung dazu steht rechts neben dem Fadenkreuz.
 - **Die Peitsche ist Legendary (#1799):** Sie leuchtet orange statt lila und ist seltener: Sie ist in etwa jedem fünften bis siebten Lauf zu haben. Schaden, Reichweite und Tempo bleiben.
 - **Auf Props ist man nicht mehr sicher (#1780, vorläufig):** Wer auf einer Kiste, einem Stuhl oder einem Fass steht, wird von Ghulen, von Gorms Schockwelle und vom Lichtring des Gruftwächters getroffen. Wer rechtzeitig springt, weicht aus.
 - **Knappe Schüsse zählen (#1028):** Pistole, Gewehr, Armbrust und Wurfmesser treffen einen Gegner auch dann, wenn sie ihn ganz knapp verfehlen. Solche Streifschüsse sind immer Körpertreffer, und hinter Wand oder Säule trifft weiterhin nichts. Umgekehrt treffen Blutgeschosse und die Bolzen der Skelette einen Spieler nicht mehr um eine Ecke herum.
