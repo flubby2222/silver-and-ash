@@ -37,7 +37,8 @@ Aufbau: `<modus> [--seeds VON..BIS] [--repo ORDNER]`. Ohne `--seeds` laufen die 
 | `hunt` | Jagd um einen festen Körper: der Teleporter einer erzeugten Ebene, der Spieler stehend und erst weglaufend; kein Gegner darf ausbleiben, der ohne Teleporter ankommt (#1509, siehe [Jagd um den Teleporter](#jagd-um-den-teleporter-hunt)). | etwa 5 s; 200 Seeds mit `--parallel 2` etwa 25 s (stark belasteter Rechner: über 2 min) |
 | `run` | Ganze Ebenen vom Start bis zur Treppe: Schlüssel, Schlösser, Silber, Brunnen, Truhen, Beute je Stufe, Erfahrung, Dauer (#1859, siehe [Ganze Ebenen](#ganze-ebenen-run)). | 30 Seeds mit `--parallel 2` auf einem ausgelasteten Rechner: alle Räume etwa 9 min, kürzester Weg etwa 4 min |
 | `fight` | Ein **sterblicher** Spieler mit einer echten Waffe kämpft sich vom Start bis zu Gorm (#803, siehe [Kampf-Bot](#kampf-bot-fight)). Nicht in `all`. Mit `--weapon blade\|pistol\|axe\|whip\|crossbow\|all` (Standard `all`). Mit `--room` kämpft er stattdessen [einzelne Räume in drei Arten](#räume-vergleichen-fight---room). | etwa 4 min für Seeds 1..6 und alle fünf Waffen (30 Läufe), auf einem ausgelasteten Rechner mehr |
-| `all` | alle zwölf nacheinander, in der Reihenfolge der Tabelle (auch `stuck`, aber nicht `fight`) | etwa 11 min (davon `run` etwa 3 min) |
+| `gorm` | Ein Spieler stellt sich vor Gorm und zieht die Combo durch, verglichen mit dem Bot, der sich bewegt (#1877, siehe [Vor Gorm stehen](#vor-gorm-stehen-gorm)). Eine Messung, keine Prüfung. Nicht in `all`. | 20 Seeds mit `--parallel 2` etwa 10 min (2 400 Kämpfe) |
+| `all` | alle zwölf nacheinander, in der Reihenfolge der Tabelle (auch `stuck`, aber nicht `fight` und `gorm`) | etwa 11 min (davon `run` etwa 3 min) |
 
 Nebenbei prüft der Bot nach **jedem Tick**, dass weder ein Spieler noch ein Gegner (Ghul, Fledermaus, Gorm) in einer geschlossenen Tür oder im Stein eines Bossportals steckt und kein Spieler in einer festen Zelle. Für den Stein prüft er bei jedem Körper die Achse und 24 Punkte 5 mm innerhalb seines Rands (für jeden Körper gleich, auch für Gorm), in Höhen von den Füßen bis zum Kopf (`BossPortal.Contains`); ein Körper, der den Stein nur berührt, ist kein Befund. Der Abstand der Höhen folgt aus `BossPortalShape.Blocks`: vier Fünftel des dünnsten Blocks (heute die Deckplatte, 0,15 m, also 0,12 m). `slam` und `bat` prüfen zu Beginn selbst, dass für keine ihrer Körperhöhen ein Block zwischen zwei Messhöhen durchrutscht („the stone check misses the block …“, #647) – bekommt das Portal einen dünneren Block, rücken die Höhen von selbst enger. Auch eine tote Fledermaus zählt, solange sie noch fällt oder liegt.
 
@@ -188,6 +189,28 @@ Die Dauer ist damit keine Spielzeit eines Menschen, sondern ein Vergleichswert z
 Gleicher Seed, gleiche Werte, gleiches Ergebnis; `--parallel` ändert nichts daran (`LevelRunTests`). Was die Tabelle zählt und mittelt, prüft `LevelRunTableTests`.
 
 **Neben dem Balance-Report lesen:** Dessen Zeile *Silver / Total* zählt nur, was Gegner fallen lassen. `silver found` enthält dazu das Silber aus Props (dort eine eigene Zeile) und Gorms Haufen (`gorm.silverMin` bis `silverMax`, dort gar nicht). Gorms Silber kommt erst am Ende, vor ihm ist es nicht auszugeben. Seine *Experience* ist die ohne Mehrfach- und Combo-Bonus. Er rechnet außerdem ab Seed 0, `run` üblicherweise ab 1.
+
+### Vor Gorm stehen (`gorm`)
+
+Der Modus `gorm` (Issue #1877) misst, ob man sich im Bossraum (`boss/great-hall`) vor Gorm stellen und die Schadens-Combo durchziehen kann. Je Spielweise, Waffenpaar, Reaktionszeit und Seed gibt es zwei Kämpfe: einen mit dem sterblichen Spieler aus `balance.json` (wer gewinnt?) und einen mit unsterblichem (wie sieht der ganze Kampf aus?).
+
+```
+dotnet run --project tools/SilverAndAsh.BotRun -c Release -- gorm --seeds 1..20 --parallel 2
+dotnet run --project tools/SilverAndAsh.BotRun -c Release -- gorm --seeds 1 --ways stand --sets blade+pistol --reaction 0 --trace
+```
+
+| `--ways` | Spielweise |
+|---|---|
+| `stand` | Geht an Gorm heran (1,1 m vor seinem Körper), bleibt stehen, schlägt und schießt abwechselnd, weicht nie aus. |
+| `inplace` | Wie `stand`, springt aber über die Welle des Hammers und weicht der Kette mit dem Ausweichschritt **auf der Stelle** aus (der Schritt geht gegen Gorm, dessen Körper ihn aufhält). Gegen Ansturm und fallende Steine tut er nichts. |
+| `step` | Wie `inplace`, macht aber einen Schritt aus dem Kreis eines fallenden Steins und schlägt weiter. |
+| `late` | Wie `inplace`, liest den Hammer aber erst an der rollenden Welle, so wie `bot` – zum Vergleich der beiden bei gleicher Reaktionszeit. |
+| `bot` | Der Bot von `fight --room boss/great-hall` mit beiden Händen (umkreist, geht zurück, weicht aus). |
+| `strict` | Derselbe Bot, der die Combo nicht abreißen lässt: kein Schlag, solange die Fernkampf-Hand dran ist. |
+
+Optionen: `--sets blade+pistol,axe+pistol,whip+pistol,blade+crossbow` (Standard: diese vier), `--reaction 0,0.25,0.4` (Standard; `stand` hat keine), `--trace` schreibt für den ersten Kampf (unsterblich) jeden Tick mit Tastendruck oder Ereignis und sonst jede Sekunde eine Zeile – damit prüft man, dass der Bot wirklich vor Gorm steht und die Hände wechselt. Bei `inplace` und `step` läuft die Reaktionszeit beim Hammer ab dem erhobenen Kolben, bei `late`, `bot` und `strict` erst ab der rollenden Welle; bei 0,4 s sind die beiden Gruppen deshalb nicht vergleichbar.
+
+**Grenzen:** Der Bot kennt Zeiten und Reichweiten genau und drückt ohne Streuung; er zielt auf die Körpermitte (keine Kopftreffer), lädt keine Schläge auf, hat nur die Startausrüstung und steht im Vorschau-Raum, nicht am Ende eines Laufs.
 
 ### Kampf-Bot (`fight`)
 
