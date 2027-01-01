@@ -4,6 +4,14 @@ using SilverAndAsh.Core.Physics;
 namespace SilverAndAsh.Core.World;
 
 /// <summary>
+/// How the model of a <see cref="Prop"/> stands: turned about the upright axis (0 looks along +Z, 90 along +X), after
+/// being mirrored across its own X in a mirrored room.
+/// </summary>
+/// <param name="Degrees">The turn, in degrees.</param>
+/// <param name="IsMirrored">Mirrored first.</param>
+public readonly record struct PropPose(float Degrees, bool IsMirrored = false);
+
+/// <summary>
 /// A prop standing in a level (issue #1007): a <see cref="PropKind"/> with its place. Like a column it is one of the
 /// <see cref="Level.Solids"/>, but it has a top: one shoots and looks over a low one, jumps onto it and stands there. What
 /// it stops is said by its kind alone. It never changes; a broken one is left out of the next copy of the level.
@@ -27,6 +35,7 @@ public sealed record Prop : ILevelSolid
         ArgumentOutOfRangeException.ThrowIfNegative(turns);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(turns, 3);
         (Kind, Centre, Foot, Turns) = (kind, new Vector2(x, z), foot, turns);
+        Pose = new PropPose(turns * 90f);
         _half = Vector2.Abs(Turn(kind.Body.HalfSize, turns));
     }
 
@@ -44,6 +53,12 @@ public sealed record Prop : ILevelSolid
 
     /// <summary>Its quarter turns around the upright axis: 0 faces +Z, 1 +X, 2 -Z, 3 -X.</summary>
     public int Turns { get; }
+
+    /// <summary>
+    /// How its model is drawn: by its <see cref="Turns"/>, unless a room with fixed fittings set it freely (issue #1855).
+    /// The body does not follow, so only a round prop can stand another way.
+    /// </summary>
+    public PropPose Pose { get; init; }
 
     /// <summary>The rectangle its body fills on the ground plane (around the circle of a round one).</summary>
     public GroundBox Ground => new(Centre - _half, Centre + _half);

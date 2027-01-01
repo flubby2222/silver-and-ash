@@ -143,6 +143,7 @@ public class MotionSceneTests
             "dungeon-ball-and-chain-past", "dungeon-ball-through-and-shot", "dungeon-straw-bed-struck", // issue #1475
             "teleporter-way", "teleporter-first-find", "teleporter-travel", "teleporter-travel-mirrors", "teleporter-travel-again", // issue #1808
             "well-miss", "well-miss-third", "well-common", "well-vampiric", "well-poor-press", "well-first-find", // issue #438
+            "hall-props-break", // issue #1855
         ];
 
         Assert.Equal(wanted.Order(), MotionScenes.All.Select(scene => scene.Name).Order());

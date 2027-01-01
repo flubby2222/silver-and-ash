@@ -1,0 +1,238 @@
+using System.Numerics;
+using SilverAndAsh.Core.Gameplay;
+using SilverAndAsh.Core.Input;
+using SilverAndAsh.Core.Photos;
+using SilverAndAsh.Core.Physics;
+using SilverAndAsh.Core.World;
+using static SilverAndAsh.Core.Tests.TestKit;
+
+namespace SilverAndAsh.Core.Tests.World;
+
+/// <summary>
+/// Issue #1855: the barrels, buckets and the urn of Gorm's hall break and give silver like the same props anywhere else.
+/// They are set by the room's fittings, where the pictures of them stood before, and move nothing in the other rooms.
+/// </summary>
+public class HallPropTests
+{
+    private const int Second = SimulationClock.TicksPerSecond;
+
+    private static readonly IReadOnlyList<RoomTemplate> Templates = RoomTemplateParser.LoadAll(RepositoryFiles.Find("assets/rooms"));
+
+    private static readonly RoomTemplate Hall =
+        Templates.Single(template => template.Kind == RoomKind.Boss && template.Fittings is not null);
+
+    // Every prop holds silver, amounts far apart so that one piece is told from another.
+    private static readonly Balance Full = Balance.Default with
+    {
+        Props = Balance.Default.Props with { SilverChances = SilverChanceOfEveryKind(1f), SilverMin = 1, SilverMax = 1000 },
+    };
+
+    public static TheoryData<int, string> Attacks => new()
+    {
+        { 0, "blow" }, { 0, "shot" }, { 0, "knife" }, { 0, "dash" }, { 1, "blow" }, { 1, "shot" }, { 1, "knife" }, { 1, "dash" },
+    };
+
+    // As it is drawn, and mirrored and turned.
+    private static GeneratedLevel Built(int hall, Balance balance, bool withEnemies = false) =>
+        new RoomPreview(hall == 0 ? Hall : Hall.Mirrored().Rotated(1), withEnemies).Build(1, balance);
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void The_hall_has_two_barrels_two_buckets_and_an_urn_to_break_and_its_jug_stays_a_picture(int hall)
+    {
+        var built = Built(hall, Full);
+        var world = new GameWorld(built.Level, balance: Full);
+
+        Assert.Equal(
+            ["barrel", "barrel", "bucket", "bucket", "urn"],
+            world.Props.Select(piece => piece.Prop.Kind.Name).Order());
+        Assert.All(world.Props, piece => Assert.True(piece.Prop.Kind.Breaks && piece.Silver > 0 && piece.Prop.Foot == 0f));
+        Assert.Contains(built.Fittings.Models, model => model.Model == "tonkrug");
+        Assert.DoesNotContain(built.Fittings.Models, model => model.Model is "prop_fass" or "prop_eimer" or "prop_urne");
+    }
+
+    [Theory]
+    [MemberData(nameof(Attacks))]
+    public void Every_piece_of_the_hall_breaks_and_drops_its_silver(int hall, string attack)
+    {
+        var built = Built(hall, Full);
+        var pieces = built.Level.Props.Count;
+        Assert.Equal(5, pieces);
+
+        for (var id = 0; id < pieces; id++)
+        {
+            Assert.True(BreaksFromSomewhere(built, id, attack), $"No {attack} breaks piece {id} ({built.Level.Props[id].Kind.Name}).");
+        }
+    }
+
+    [Fact]
+    public void The_props_of_the_hall_move_no_silver_no_chest_and_no_light_anywhere_else()
+    {
+        // The same levels once without the breakable pieces of the hall: everything else must be exactly as with them.
+        var bare = Templates.Select(template => template == Hall ? WithoutProps(template) : template).ToList();
+        var (with, without) = (new LevelZero(Templates), new LevelZero(bare));
+        var silver = 0;
+        for (var seed = 1; seed <= 40; seed++)
+        {
+            var (a, b) = (with.Build(seed, Full), without.Build(seed, Full));
+            var (mine, theirs) = (with.NewRun(seed, Full).Props, without.NewRun(seed, Full).Props);
+
+            Assert.Equal(theirs.Count + 5, mine.Count);
+            Assert.Equal(theirs.Select(piece => (piece.Prop, piece.Silver)), mine.Take(theirs.Count).Select(piece => (piece.Prop, piece.Silver)));
+            Assert.Equal(b.Level.Lights(), a.Level.Lights());
+            Assert.Equal(b.Chests, a.Chests);
+            Assert.Equal(b.Teleporters, a.Teleporters);
+            Assert.Equal(b.Well, a.Well);
+            silver += theirs.Sum(piece => piece.Silver);
+        }
+
+        Assert.True(silver > 0, "No silver outside the hall - the test would prove nothing.");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void Silver_broken_out_in_the_sealed_hall_flies_to_a_player_after_the_win(int hall)
+    {
+        var built = Built(hall, Full, withEnemies: true);
+        var world = new GameWorld(built.Level, built.Seed, Full, built.Doors, built.Rooms);
+
+        // A player inside the hall, at the piece farthest from the first one: the doors shut behind them.
+        var first = built.Level.Props[0].Centre;
+        var far = built.Level.Props.OrderBy(prop => Vector2.Distance(prop.Centre, first)).Last().Centre;
+        var gorm = built.Level.BossPositions.Single();
+        var inwards = Vector3.Normalize(new Vector3(gorm.X - far.X, 0f, gorm.Z - far.Y));
+        world.Player.PlaceAt(new Vector3(far.X, 0f, far.Y) + (2f * inwards));
+        RunTicks(world, PlayerInput.None, 1);
+        var room = world.Rooms.Single(each => each.Kind == RoomKind.Boss);
+        Assert.True(room.IsSealed, "The hall is not sealed - the test would prove nothing.");
+
+        var piece = world.Props[0];
+        world.HitAtOnce(piece, piece.HitsToBreak, Vector3.UnitZ);
+        var pile = Assert.Single(world.Events.OfType<SilverDropped>());
+        Assert.Equal(piece.Silver, pile.Amount);
+        Assert.True(FlatDistance(world.Player.Position, pile.Position) > 6f, "The player stands by the silver - no flight to see.");
+
+        var before = Run(world, PlayerInput.None, Second);
+        Assert.DoesNotContain(before.OfType<SilverTaken>(), taken => taken.PileId == pile.PileId);
+
+        world.Gorm!.TakeDamage(world.Gorm.Health, []);
+        var after = Run(world, PlayerInput.None, 20 * Second);
+        Assert.Contains(after.OfType<SilverTaken>(), taken => taken.PileId == pile.PileId && taken.Amount == pile.Amount);
+    }
+
+    [Fact]
+    public void A_fitting_to_break_is_read_with_its_place_and_turn()
+    {
+        var fittings = RoomFittingsParser.Parse("breakable urn 3 0 5 -20", "boss/test.fittings", Hall, _ => false);
+
+        var piece = Assert.Single(Assert.Single(fittings.Groups).Pieces);
+
+        Assert.Equal(new FittedProp(PropLibrary.Urn, new Vector3(3f, 0f, 5f), -20f), piece);
+    }
+
+    [Theory]
+    [InlineData("breakable table 3 0 5 0")]
+    [InlineData("breakable candle 3 0 5 0")]
+    [InlineData("breakable vase 3 0 5 0")]
+    [InlineData("breakable urn 3 0 5")]
+    [InlineData("breakable urn 3 0 5 0 7")]
+    public void A_fitting_that_cannot_break_or_is_not_round_is_refused_with_its_line(string line)
+    {
+        var problem = Assert.Throws<LevelFormatException>(
+            () => RoomFittingsParser.Parse($"# comment\n{line}", "boss/test.fittings", Hall, _ => false));
+
+        Assert.Contains("boss/test.fittings", problem.Message);
+        Assert.Contains("line 2", problem.Message);
+    }
+
+    [Fact]
+    public void A_prop_set_freely_keeps_its_picture_as_it_drops_and_turns_it_as_it_falls_aside()
+    {
+        var level = LevelParser.Parse("#####\n#...#\n#...#\n#...#\n#.P.#\n#####");
+        var urn = new Prop(PropLibrary.Urn, 5f, 5f, 1f, 3) { Pose = new PropPose(-70f, IsMirrored: true) };
+
+        var down = PropLanding.StraightDown(level, urn, []);
+        var aside = PropLanding.Of(level, urn, Vector3.UnitZ, 0.8f, [], [], new HashSet<(int X, int Z)>());
+
+        Assert.Equal((0f, urn.Pose), (down.Foot, down.Pose));
+        Assert.NotEqual(urn.Centre, aside.Centre);
+        Assert.Equal(new PropPose(20f, IsMirrored: true), aside.Pose);
+    }
+
+    private static RoomTemplate WithoutProps(RoomTemplate template)
+    {
+        var fittings = template.Fittings!;
+        var groups = fittings.Groups
+            .Select(group => group with { Pieces = [.. group.Pieces.Where(piece => piece is not FittedProp)] })
+            .Where(group => group.Pieces.Count > 0).ToList();
+        return template.WithFittings(fittings with { Groups = groups });
+    }
+
+    // Whether there is a spot from which a player breaks this piece with the attack, tick by tick, and then gets the event
+    // with the weapon used and the silver of the piece at its foot.
+    private static bool BreaksFromSomewhere(GeneratedLevel built, int id, string attack)
+    {
+        var prop = built.Level.Props[id];
+        var target = new Vector3(prop.Centre.X, prop.Foot + (prop.Kind.Body.Height / 2f), prop.Centre.Y);
+        foreach (var distance in (float[])[1.3f, 1.8f, 2.4f])
+        {
+            for (var step = 0; step < 16; step++)
+            {
+                var turn = step * MathF.Tau / 16f;
+                var spot = new Vector3(prop.Centre.X + (MathF.Sin(turn) * distance), 0f, prop.Centre.Y + (MathF.Cos(turn) * distance));
+                if (built.Level.CellAt(spot).IsSolid || CharacterCollision.Overlaps(built.Level, spot, BodySizes.Player.Radius))
+                {
+                    continue;
+                }
+
+                var world = new GameWorld(built.Level, built.Seed, Full);
+                var events = Attack(world, spot, target, attack);
+                var broken = events.OfType<PropBroken>().FirstOrDefault(each => each.PropId == id);
+                if (broken is null)
+                {
+                    continue;
+                }
+
+                WeaponKind? used = attack switch { "blow" => world.Player.Melee, "dash" => null, _ => world.Player.Ranged.Kind };
+                Assert.Equal(used, broken.Weapon);
+                var foot = new Vector3(prop.Centre.X, prop.Foot, prop.Centre.Y);
+                var pile = Assert.Single(events.OfType<SilverDropped>(), dropped => Vector3.Distance(dropped.Position, foot) < 0.01f);
+                Assert.Equal(world.Props[id].Silver, pile.Amount);
+                Assert.DoesNotContain(prop, world.Level.Props);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static List<GameEvent> Attack(GameWorld world, Vector3 spot, Vector3 target, string attack)
+    {
+        if (attack == "knife")
+        {
+            world.Player.Equip(0, WeaponKind.ThrowingKnives);
+        }
+
+        world.Player.PlaceAt(spot);
+        var events = Run(world, PlayerInput.None, Second / 2);
+        // A dash goes where the player looks: level for it, at the piece for everything else.
+        PhotoStudio.Face(world.Player, attack == "dash" ? target with { Y = world.Player.EyePosition.Y } : target);
+        if (attack == "dash")
+        {
+            var forward = PlayerInput.None with { Move = new Vector2(0f, 1f) };
+            events.AddRange(Run(world, forward with { Jump = true }, 1));
+            events.AddRange(Run(world, forward, 1));
+            events.AddRange(Run(world, forward with { Dash = true }, 1));
+            events.AddRange(Run(world, forward, SimulationClock.SecondsToTicks(world.Balance.Player.DashDuration)));
+        }
+        else
+        {
+            events.AddRange(Run(world, attack == "blow" ? PlayerInput.None with { Melee = true } : PlayerInput.None with { Shoot = true }, 1));
+        }
+
+        events.AddRange(Run(world, PlayerInput.None, Second));
+        return events;
+    }
+}

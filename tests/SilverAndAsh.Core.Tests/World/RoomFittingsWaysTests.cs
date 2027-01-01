@@ -37,8 +37,13 @@ public class RoomFittingsWaysTests
     [Fact]
     public void Coffins_barrels_rubble_and_consoles_are_solid_and_small_things_are_not()
     {
-        string[] solid = ["sarg", "prop_fass", "truemmer_wand", "truemmer_ecke", "schalen_konsole"];
+        // The barrels are no models since issue #1855 but props that break: round and in the way all the same.
+        string[] solid = ["sarg", "truemmer_wand", "truemmer_ecke", "schalen_konsole"];
         var models = Halls.Value[0].Fittings.Models;
+        var barrels = Halls.Value[0].Level.Props.Where(prop => prop.Kind == PropLibrary.Barrel).ToList();
+
+        Assert.Equal(2, barrels.Count);
+        Assert.All(barrels, barrel => Assert.True(barrel.Kind.BlocksWay));
 
         Assert.Equal(solid.Order(), models.Where(model => model.Body is not null).Select(model => model.Model).Distinct().Order());
         Assert.All(models, model => Assert.Equal(solid.Contains(model.Model), model.Body is not null));
@@ -246,7 +251,7 @@ public class RoomFittingsWaysTests
         var generated = Halls.Value[hall];
         var level = generated.Level;
         var cells = generated.Rooms.Single(room => room.Kind == RoomKind.Boss).FloorCells.ToHashSet();
-        var solids = level.Solids.OfType<FittingSolid>().Select(solid => solid.Shape).ToList();
+        var solids = level.Solids.OfType<FittingSolid>().Select(solid => solid.Shape).Concat(level.Props).ToList();
         var atAPiece = 0;
         for (var x = 1f; x < level.Width * Level.CellSize; x++)
         {
@@ -285,7 +290,7 @@ public class RoomFittingsWaysTests
     {
         var reach = BodySizes.Player.Radius + Beside;
         var spots = new List<Vector3>();
-        foreach (var ground in level.Solids.OfType<FittingSolid>().Select(solid => solid.Shape.Ground))
+        foreach (var ground in level.Solids.OfType<FittingSolid>().Select(solid => solid.Shape).Concat(level.Props).Select(solid => solid.Ground))
         {
             var middle = (ground.Min + ground.Max) / 2f;
             foreach (var x in (float[])[ground.Min.X - reach, middle.X, ground.Max.X + reach])

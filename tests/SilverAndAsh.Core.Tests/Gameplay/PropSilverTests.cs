@@ -92,7 +92,7 @@ public class PropSilverTests
     public void In_the_generated_levels_each_kind_holds_silver_as_often_as_its_chance_says()
     {
         var chances = Balance.Default.Props.SilverChances;
-        var seen = new Dictionary<string, (int All, int WithSilver)>();
+        var seen = new Dictionary<string, (int All, int WithSilver, double Expected)>();
         for (var seed = 1; seed <= 200; seed++)
         {
             var built = Catacombs.Build(seed, Balance.Default);
@@ -100,16 +100,17 @@ public class PropSilverTests
             foreach (var piece in world.Props.Where(piece => piece.Prop.Kind.Breaks))
             {
                 var group = Furniture.Contains(piece.Prop.Kind) ? "furniture" : "containers";
-                var (all, with) = seen.GetValueOrDefault(group);
-                seen[group] = (all + 1, with + (piece.Silver > 0 ? 1 : 0));
+                var (all, with, expected) = seen.GetValueOrDefault(group);
+                seen[group] = (all + 1, with + (piece.Silver > 0 ? 1 : 0), expected + chances.Of(piece.Prop.Kind));
             }
         }
 
-        foreach (var (group, kind) in new[] { ("containers", PropLibrary.Barrel), ("furniture", PropLibrary.Table) })
+        // Each prop counts with the chance of its own kind: a kind set apart from the others moves what is expected with it.
+        foreach (var group in new[] { "containers", "furniture" })
         {
-            var (all, with) = seen[group];
+            var (all, with, expected) = seen[group];
             Assert.True(all > 500, $"Only {all} {group}: too few to tell.");
-            Assert.InRange((double)with / all, chances.Of(kind) - 0.04, chances.Of(kind) + 0.04);
+            Assert.InRange((double)with / all, (expected / all) - 0.04, (expected / all) + 0.04);
         }
     }
 
