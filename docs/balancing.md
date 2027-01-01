@@ -128,6 +128,10 @@ Musterraum, Prüfstrecke und seit #754 auch die Raum-Vorschau (`--room`) schreib
 
 Ergebnis hier eintragen, neueste Runde oben.
 
+### Zwischenschritt – 01.01.2027 (#1867, der Tonkrug in Gorms Halle zerbricht)
+
+Neue Werte: `props.silverChances.jug` 0,25 und `props.hitsToBreak.jug` 1, wie bei den anderen Behältern. Sechs statt fünf Behälter in der Halle: im Mittel 6 × 0,25 × 2 = **3,0 Silber je Ebene** aus der Halle statt 2,5 (min 0, max 18). Der Krug ist die letzte Zeile der Ausstattung: Bei gleichem Seed ändert sich sonst nichts. Gemessen über 1000 Seeds (`tools/SilverAndAsh.BalanceReport`): Silber in Props je Ebene 50,7 statt 50,2 (min bis max 41 bis 62).
+
 ### Zwischenschritt – 01.01.2027 (#1855, die Behälter in Gorms Halle zerbrechen)
 
 Kein Wert geändert. Die zwei Fässer, zwei Eimer und die Urne in Gorms Halle zerbrechen jetzt und geben Silber nach `props.silverChances` ihrer Art: fünf Behälter je Ebene, im Mittel 5 × 0,25 × 2 = **2,5 Silber je Ebene** zusätzlich (min 0, max 15). Die Züge der Halle kommen hinter allen anderen: Bei gleichem Seed ändert sich anderswo nichts. Gemessen über 1000 Seeds (`tools/SilverAndAsh.BalanceReport`): Silber in Props je Ebene 50,2 statt 47,7 (min bis max 41 bis 61).

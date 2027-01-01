@@ -144,6 +144,7 @@ public class MotionSceneTests
             "teleporter-way", "teleporter-first-find", "teleporter-travel", "teleporter-travel-mirrors", "teleporter-travel-again", // issue #1808
             "well-miss", "well-miss-third", "well-common", "well-vampiric", "well-poor-press", "well-first-find", // issue #438
             "hall-props-break", // issue #1855
+            "hall-jug-blow", "hall-jug-shot", // issue #1867
         ];
 
         Assert.Equal(wanted.Order(), MotionScenes.All.Select(scene => scene.Name).Order());

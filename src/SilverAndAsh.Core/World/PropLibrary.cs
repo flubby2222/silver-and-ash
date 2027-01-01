@@ -62,6 +62,9 @@ public static class PropLibrary
     /// <summary>The urn, with its lid.</summary>
     public static PropKind Urn { get; } = new("urn", "urne", PropBody.Round(0.2f, 0.65f), PropAlignment.Corner, PropMaterial.Clay);
 
+    /// <summary>The clay jug with its handle and spout, of Gorm's hall (issue #1867).</summary>
+    public static PropKind Jug { get; } = new("jug", "tonkrug", PropBody.Round(0.21f, 0.49f), PropAlignment.Corner, PropMaterial.Clay);
+
     /// <summary>The candle stand, with its candles; they burn (issue #1446).</summary>
     public static PropKind CandleStand { get; } =
         new("candle stand", "kerzenstaender", PropBody.Round(0.24f, 1.06f), PropAlignment.Corner, PropMaterial.Iron)
@@ -139,7 +142,7 @@ public static class PropLibrary
     [
         Barrel, Pumpkin, LargeCrate, MediumCrate, SmallCrate, Table, Chair, Bucket, Urn, CandleStand,
         ChainedWall, BallAndChain, StrawBed, IronCage, HangingChain, GrilleDoor,
-        Pew, GraveCross, Rug,
+        Pew, GraveCross, Rug, Jug,
     ];
 
     /// <summary>What the symbols of the level format stand for. The stack's crates stand where they do in its model.</summary>
@@ -165,6 +168,7 @@ public static class PropLibrary
         new('v', Pew),
         new('y', GraveCross),
         new('m', Rug),
+        new('j', Jug) { ChangesPerRun = true },
     ];
 
     /// <summary>What <paramref name="symbol"/> places, or null if it stands for no prop.</summary>

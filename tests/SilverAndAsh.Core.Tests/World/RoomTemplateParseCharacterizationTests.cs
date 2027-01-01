@@ -125,8 +125,9 @@ public class RoomTemplateParseCharacterizationTests
         Assert.Equal("name", noName.ParamName);
     }
 
-    // Issue #1443: the small letters place the props and are allowed in templates now; issue #1531: 'v', 'y' and 'm' too.
-    private const string Allowed = "'#', ' ', '.', '+', 'P', '1', '2', '3', '_', 'G', 'B', 'C', 'T', 'b', 'p', 'c', 't', 's', 'e', 'u', 'k', 'w', 'f', 'r', 'i', 'h', 'g', 'v', 'y', 'm'";
+    // Issue #1443: the small letters place the props and are allowed in templates now; issue #1531: 'v', 'y' and 'm' too;
+    // issue #1867: 'j', the jug.
+    private const string Allowed = "'#', ' ', '.', '+', 'P', '1', '2', '3', '_', 'G', 'B', 'C', 'T', 'b', 'p', 'c', 't', 's', 'e', 'u', 'k', 'w', 'f', 'r', 'i', 'h', 'g', 'v', 'y', 'm', 'j'";
 
     public static TheoryData<string, RoomKind, string, string> Failing()
     {

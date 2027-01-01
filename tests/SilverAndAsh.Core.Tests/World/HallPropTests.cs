@@ -3,14 +3,16 @@ using SilverAndAsh.Core.Gameplay;
 using SilverAndAsh.Core.Input;
 using SilverAndAsh.Core.Photos;
 using SilverAndAsh.Core.Physics;
+using SilverAndAsh.Core.Presentation;
 using SilverAndAsh.Core.World;
 using static SilverAndAsh.Core.Tests.TestKit;
 
 namespace SilverAndAsh.Core.Tests.World;
 
 /// <summary>
-/// Issue #1855: the barrels, buckets and the urn of Gorm's hall break and give silver like the same props anywhere else.
-/// They are set by the room's fittings, where the pictures of them stood before, and move nothing in the other rooms.
+/// Issues #1855 and #1867: the barrels, buckets, the urn and the jug of Gorm's hall break and give silver like the same
+/// props anywhere else. They are set by the room's fittings, where the pictures of them stood before, and move nothing in
+/// the other rooms.
 /// </summary>
 public class HallPropTests
 {
@@ -39,17 +41,107 @@ public class HallPropTests
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
-    public void The_hall_has_two_barrels_two_buckets_and_an_urn_to_break_and_its_jug_stays_a_picture(int hall)
+    public void The_hall_has_two_barrels_two_buckets_an_urn_and_the_jug_to_break(int hall)
     {
         var built = Built(hall, Full);
         var world = new GameWorld(built.Level, balance: Full);
 
+        // Issue #1867: the jug was a picture of the room and now breaks like the others.
         Assert.Equal(
-            ["barrel", "barrel", "bucket", "bucket", "urn"],
+            ["barrel", "barrel", "bucket", "bucket", "jug", "urn"],
             world.Props.Select(piece => piece.Prop.Kind.Name).Order());
         Assert.All(world.Props, piece => Assert.True(piece.Prop.Kind.Breaks && piece.Silver > 0 && piece.Prop.Foot == 0f));
-        Assert.Contains(built.Fittings.Models, model => model.Model == "tonkrug");
-        Assert.DoesNotContain(built.Fittings.Models, model => model.Model is "prop_fass" or "prop_eimer" or "prop_urne");
+        // Only the props draw them: no picture of one stands beside it.
+        Assert.DoesNotContain(
+            built.Fittings.Models, model => model.Model is "prop_fass" or "prop_eimer" or "prop_urne" or "prop_tonkrug" or "tonkrug");
+    }
+
+    // By the west wall, turned as its picture was, but 1.1 m further along than that stood: there it was below the console of
+    // a fire bowl, and a player on it got under the console ducked only (issue #1758). The acceptance criterion of issue #1867
+    // names this place. The preview puts a ring of wall round the hall, so its places are those of the fittings file plus that.
+    [Fact]
+    public void The_jug_stands_by_the_west_wall_clear_of_the_bowl()
+    {
+        var jug = Assert.Single(Built(0, Full).Level.Props, prop => prop.Kind == PropLibrary.Jug);
+
+        var ring = RoomPreview.Ring * Level.CellSize;
+        Assert.Equal(new Vector2(2.32f + ring, 21.45f + ring), jug.Centre);
+        Assert.Equal((0f, new PropPose(60f)), (jug.Foot, jug.Pose));
+    }
+
+    // Issue #1867: the picture of the jug held nobody back; the jug that breaks does, as the urn and the barrels.
+    [Fact]
+    public void A_player_walking_at_the_jug_is_held_back_and_it_stays_whole()
+    {
+        var built = Built(0, Full);
+        var jug = Assert.Single(built.Level.Props, prop => prop.Kind == PropLibrary.Jug);
+        var world = new GameWorld(built.Level, built.Seed, Full);
+        world.Player.PlaceAt(new Vector3(jug.Centre.X + 2f, 0f, jug.Centre.Y));
+        PhotoStudio.Face(world.Player, new Vector3(jug.Centre.X, world.Player.EyePosition.Y, jug.Centre.Y));
+
+        var events = Run(world, PlayerInput.None with { Move = new Vector2(0f, 1f) }, Second);
+
+        var held = jug.Centre.X + jug.Kind.Body.HalfSize.X + BodySizes.Player.Radius;
+        Assert.InRange(world.Player.Position.X, held - 0.02f, held + 0.02f);
+        Assert.Empty(events.OfType<PropBroken>());
+        Assert.Contains(jug, world.Level.Props);
+    }
+
+    // The broken jug is wider than the room behind it: turned to one who stands beside it, its shards would be in the wall,
+    // so they are turned straight out from it - in every way the hall can lie.
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(false, 1)]
+    [InlineData(false, 2)]
+    [InlineData(false, 3)]
+    [InlineData(true, 0)]
+    [InlineData(true, 1)]
+    [InlineData(true, 2)]
+    [InlineData(true, 3)]
+    public void The_shards_of_the_jug_lie_before_the_wall(bool mirrored, int turns)
+    {
+        var template = (mirrored ? Hall.Mirrored() : Hall).Rotated(turns);
+        var level = new RoomPreview(template, withEnemies: false).Build(1, Full).Level;
+        var jug = Assert.Single(level.Props, prop => prop.Kind == PropLibrary.Jug);
+        var corners = GlbMeshes.Read(File.ReadAllBytes(RepositoryFiles.Find("assets/models/prop_tonkrug_broken.glb")))
+            .Values.SelectMany(mesh => mesh.Corners).ToList();
+        bool InTheWall(float turn) => corners.Select(corner => Vector3.Transform(corner, Matrix4x4.CreateRotationY(turn)))
+            .Any(corner => level.CellAt(new Vector3(jug.Centre.X + corner.X, 0f, jug.Centre.Y + corner.Z)).IsSolid);
+
+        Assert.True(corners.Max(corner => new Vector2(corner.X, corner.Z).Length()) <= PropRemains.Reaches[PropLibrary.Jug]);
+        Assert.False(InTheWall(Assert.NotNull(PropRemains.TurnFromWall(level, jug))));
+        Assert.Contains(Enumerable.Range(0, 36), step => InTheWall(step * MathF.Tau / 36f));
+    }
+
+    // Only the jug by its wall: the other pieces of the hall, and a jug out in the room, turn to the one who broke them.
+    [Fact]
+    public void Nothing_else_in_the_hall_turns_its_remains_from_a_wall()
+    {
+        var level = Built(0, Full).Level;
+        var jug = Assert.Single(level.Props, prop => prop.Kind == PropLibrary.Jug);
+        var inTheRoom = new Prop(PropLibrary.Jug, jug.Centre.X + 6f, jug.Centre.Y, 0f, 0);
+
+        Assert.All(level.Props.Where(prop => prop != jug), prop => Assert.Null(PropRemains.TurnFromWall(level, prop)));
+        Assert.Null(PropRemains.TurnFromWall(level, inTheRoom));
+    }
+
+    // Named last in the fittings: the barrels, buckets and the urn hold what they held before the jug broke too.
+    [Fact]
+    public void The_jug_moves_no_silver_of_the_other_pieces_of_the_hall()
+    {
+        var jugless = Templates.Select(template => template == Hall ? WithoutProps(template, PropLibrary.Jug) : template).ToList();
+        var (with, without) = (new LevelZero(Templates), new LevelZero(jugless));
+        var silver = 0;
+        for (var seed = 1; seed <= 40; seed++)
+        {
+            var (mine, theirs) = (with.NewRun(seed, Full).Props, without.NewRun(seed, Full).Props);
+
+            Assert.Equal(PropLibrary.Jug, mine[^1].Prop.Kind);
+            Assert.Equal(theirs.Select(piece => (piece.Prop, piece.Silver)), mine.Take(mine.Count - 1).Select(piece => (piece.Prop, piece.Silver)));
+            silver += theirs.Sum(piece => piece.Silver);
+        }
+
+        Assert.True(silver > 0, "No silver without the jug - the test would prove nothing.");
     }
 
     [Theory]
@@ -58,7 +150,8 @@ public class HallPropTests
     {
         var built = Built(hall, Full);
         var pieces = built.Level.Props.Count;
-        Assert.Equal(5, pieces);
+        // Issue #1867: the jug is the sixth.
+        Assert.Equal(6, pieces);
 
         for (var id = 0; id < pieces; id++)
         {
@@ -78,7 +171,8 @@ public class HallPropTests
             var (a, b) = (with.Build(seed, Full), without.Build(seed, Full));
             var (mine, theirs) = (with.NewRun(seed, Full).Props, without.NewRun(seed, Full).Props);
 
-            Assert.Equal(theirs.Count + 5, mine.Count);
+            // Issue #1867: six pieces of the hall now.
+            Assert.Equal(theirs.Count + 6, mine.Count);
             Assert.Equal(theirs.Select(piece => (piece.Prop, piece.Silver)), mine.Take(theirs.Count).Select(piece => (piece.Prop, piece.Silver)));
             Assert.Equal(b.Level.Lights(), a.Level.Lights());
             Assert.Equal(b.Chests, a.Chests);
@@ -143,6 +237,29 @@ public class HallPropTests
         Assert.Equal(3, piles);
     }
 
+    // Issue #1867: the two films of the jug show it break, by the weapon their name says, and the player walk over its silver.
+    [Theory]
+    [InlineData("hall-jug-blow", false)]
+    [InlineData("hall-jug-shot", true)]
+    public void The_film_of_the_jug_breaks_it_and_walks_over_its_silver(string name, bool shot)
+    {
+        var scene = MotionScenes.Find(name)!;
+        var setup = scene.Build(new PhotoStudio(Templates, Balance.Default));
+        var world = setup.World;
+        var weapon = shot ? (WeaponKind?)world.Player.Ranged.Kind : world.Player.Melee;
+        var broken = new List<(string, WeaponKind?)>();
+        var piles = 0;
+
+        setup.Film(scene.FrameEvery, _ => { }, afterTick: () =>
+        {
+            broken.AddRange(world.Events.OfType<PropBroken>().Select(each => (each.Prop.Kind.Name, each.Weapon)));
+            piles += world.Events.OfType<SilverTaken>().Count();
+        });
+
+        Assert.Equal([("jug", weapon)], broken);
+        Assert.Equal(1, piles);
+    }
+
     [Fact]
     public void A_fitting_to_break_is_read_with_its_place_and_turn()
     {
@@ -182,11 +299,12 @@ public class HallPropTests
         Assert.Equal(new PropPose(20f, IsMirrored: true), aside.Pose);
     }
 
-    private static RoomTemplate WithoutProps(RoomTemplate template)
+    // The template without the breakable pieces of its fittings, or only without those of one kind.
+    private static RoomTemplate WithoutProps(RoomTemplate template, PropKind? only = null)
     {
         var fittings = template.Fittings!;
         var groups = fittings.Groups
-            .Select(group => group with { Pieces = [.. group.Pieces.Where(piece => piece is not FittedProp)] })
+            .Select(group => group with { Pieces = [.. group.Pieces.Where(piece => piece is not FittedProp prop || (only is not null && prop.Kind != only))] })
             .Where(group => group.Pieces.Count > 0).ToList();
         return template.WithFittings(fittings with { Groups = groups });
     }
