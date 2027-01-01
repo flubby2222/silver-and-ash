@@ -246,6 +246,86 @@ public partial class CrossbowSkeletonTests
         stage.Until(CrossbowSkeletonState.Announcing, 60);
     }
 
+    // He was out of reach on a podium, came down and near, and goes away again in whatever tick: now only the distance counts.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Somebody_who_was_on_a_podium_before_is_none_to_shoot_at_from_afar_on_the_floor(bool chests)
+    {
+        var level = HallWithAPodium(12);
+        for (var offset = 0; offset < 190; offset += 3)
+        {
+            var stage = new Stage(level, new Vector3(21f, 0f, 29f), new Vector3(26.5f, 1f, 15.5f)) { Paths = chests ? WithChestsAcross(level) : null };
+            Ticks(stage, 300);
+            Assert.Contains(stage.Events, e => e is CrossbowSkeletonShot);
+            stage.Players[0].PlaceAt(new Vector3(21f, 0f, 19f));
+            Ticks(stage, 200 + offset);
+
+            stage.Players[0].PlaceAt(new Vector3(21f, 0f, 15f));
+            NoWindUpFromReady(stage, 40, $"chests {chests}, offset {offset}");
+        }
+    }
+
+    // Online co-op: the one on the podium, whom no way leads to, dies. That says nothing about the other one behind the chests.
+    [Fact]
+    public void That_one_player_is_out_of_reach_does_not_count_for_the_next_one()
+    {
+        var level = HallWithAPodium(10);
+        for (var offset = 0; offset < 190; offset++)
+        {
+            var stage = new Stage(level, new Vector3(21f, 0f, 29f), new Vector3(23f, 1f, 15.5f), new Vector3(21f, 0f, 14.8f)) { Paths = WithChestsAcross(level) };
+            Ticks(stage, 300 + offset);
+            Assert.Contains(stage.Events, e => e is CrossbowSkeletonShot);
+
+            stage.Players[0].TakeDamage(100_000, []);
+            NoWindUpFromReady(stage, 40, $"offset {offset}");
+        }
+    }
+
+    // A chest on the only steps up is no matter of height: it waits as behind any chest. Without it, it goes up.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_chest_on_the_steps_to_a_podium_does_not_make_it_shoot_from_afar(bool chest)
+    {
+        // One step, as wide as a cell, leads up from the floor; the player stands behind it.
+        var level = Hall().WithCells(
+            from x in Enumerable.Range(0, 20)
+            from z in Enumerable.Range(0, 8)
+            select (x, z, new Cell(false, 0.7f, 3.5f))).WithCells([(10, 8, new Cell(false, 0.35f, 3.5f))]);
+        var at = new Vector3(21f, 0f, 29f);
+        var stage = new Stage(level, at, new Vector3(21f, 0.7f, 15f)) { Paths = chest ? level.WithCells([(10, 8, Cell.Wall)]) : null };
+        Ticks(stage, 300);
+
+        Assert.Equal(!chest, stage.Events.Any(e => e is CrossbowSkeletonShot));
+        Assert.Equal(!chest, stage.Skeleton.Position != at);
+    }
+
+    private static Level HallWithAPodium(int pastColumn) => Hall().WithCells(
+        from x in Enumerable.Range(pastColumn + 1, 19 - pastColumn)
+        from z in Enumerable.Range(0, 8)
+        select (x, z, new Cell(false, 1f, 3.5f)));
+
+    private static Level WithChestsAcross(Level level) => level.WithCells(Enumerable.Range(0, 20).Select(x => (x, 11, Cell.Wall)));
+
+    private static void Ticks(Stage stage, int ticks)
+    {
+        for (var tick = 0; tick < ticks; tick++)
+        {
+            stage.Tick();
+        }
+    }
+
+    private static void NoWindUpFromReady(Stage stage, int ticks, string when)
+    {
+        var (wasReady, from) = (stage.Skeleton.State == CrossbowSkeletonState.Ready, stage.Skeleton.Position);
+        for (var tick = 0; tick < ticks; tick++)
+        {
+            var spans = stage.Tick().Any(e => e is CrossbowSkeletonWindUp);
+            Assert.False(wasReady && spans && stage.Distance > Values.ApproachRange, $"{when}, tick {tick}: it spans {stage.Distance} m away, from {from}.");
+        }
+    }
+
     // Online co-op: past the corner of a block its bolt does not get to the player, and where it would step aside a dead one lies.
     [Fact]
     public void It_steps_aside_past_the_body_of_a_dead_player_and_not_against_it()

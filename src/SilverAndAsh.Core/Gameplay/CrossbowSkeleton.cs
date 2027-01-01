@@ -88,6 +88,7 @@ public sealed class CrossbowSkeleton : IEnemy
     private Vector3? _way;
     private ShootingPlace? _place;
     private Level? _placeGround;
+    private Level? _placeWays;
     private int _placeTicks;
     private Vector3 _lookedFrom;
     private int _searchLeft;
@@ -119,7 +120,7 @@ public sealed class CrossbowSkeleton : IEnemy
         _steering = new EnemySteering(
             BodySizes.CrossbowSkeleton.Radius, BodySizes.CrossbowSkeleton.Height, balance.Player.Gravity,
             SimulationClock.SecondsToTicks(_values.RepathTime), goesRound: false);
-        _cutOff = new CutOff(BodySizes.Player.StepHeight, SimulationClock.SecondsToTicks(_values.RepathTime));
+        _cutOff = new CutOff(BodySizes.Player.StepHeight);
         Knockback = new Knockback(_values.KnockbackFactor);
         MaxHealth = _values.MaxHealth;
         Health = MaxHealth;
@@ -464,7 +465,7 @@ public sealed class CrossbowSkeleton : IEnemy
             return closer;
         }
 
-        if (_walksUp && _cutOff.IsSo)
+        if (_walksUp && IsOutOfReach(level, target))
         {
             // No way leads up to him (issue #1871): it shoots from where it is, or from where it sees him.
             _walksUp = false;
@@ -499,27 +500,22 @@ public sealed class CrossbowSkeleton : IEnemy
     // Nearer to the target, or null if no way leads there.
     private Goal? WalkUp(Level level, Player target)
     {
-        if (_cutOff.StillHolds(target))
+        if (IsOutOfReach(level, target)
+            || _steering.NextPoint(WaysIn(level), level, FootholdIn(level), FootholdOf(level, target, target.Position)) is not { } next)
         {
             return null;
         }
 
-        var (from, to) = (FootholdIn(level), FootholdOf(level, target));
-        if (_steering.NextPoint(WaysIn(level), level, from, to) is not { } next)
-        {
-            if (StateTicks % CrossbowSkeletonGait.LooksEvery == 0)
-            {
-                _cutOff.Ask(level, from, target, to);
-            }
-
-            return null;
-        }
-
-        _cutOff.Forget();
         return EnemySteering.FlatDistance(Position, next) > 0.001f
             ? new Goal(_steering.PastSolids(level, Position, next) - Position, _values.WalkSpeed)
             : null;
     }
+
+    // Whether only the height of the floor keeps it from the target (issue #1871). In the air he counts as where he stood last: in
+    // a jump from one podium to the next there is a way to the floor below him, but he need not come down there. Until he has,
+    // it does not go there. Asked in the level itself: behind a chest it waits as ever, also if that stands on the only steps up.
+    private bool IsOutOfReach(Level level, Player target) =>
+        _cutOff.IsSo(level, FootholdIn(level), FootholdOf(level, target, target.IsGrounded ? target.Position : target.LastFooting));
 
     // Whether nothing else lands on the target at the same time as its bolt would (issue #1403). If not, it stands there with
     // the crossbow lowered, keeps its eyes on the target and asks again.
@@ -547,11 +543,11 @@ public sealed class CrossbowSkeleton : IEnemy
         var others = obstacles.Where(body => players.All(player => player.IsDead || player.Position != body.Position)).ToList();
         var (from, ways) = (FootholdIn(level), WaysIn(level));
         var ground = EvenGround.Around(ways, from, BodySizes.Player.StepHeight);
-        _placeGround = ReferenceEquals(ground, ways) ? null : ground;
-        _cutOff.Ask(level, from, target, FootholdOf(level, target));
+        (_placeWays, _placeGround) = (ways, ReferenceEquals(ground, ways) ? null : ground);
+        var outOfReach = IsOutOfReach(level, target);
         var search = new ShootingPlace.Search(level, ground, players, target, others, _values);
-        _place = ShootingPlace.Find(_cutOff.IsSo ? search with { Range = _values.SightRange - ShootingPlace.Spare } : search, from);
-        if (_place is null && _placeGround is not null && !_cutOff.IsSo)
+        _place = ShootingPlace.Find(outOfReach ? search with { Range = _values.SightRange - ShootingPlace.Spare } : search, from);
+        if (_place is null && _placeGround is not null && !outOfReach)
         {
             _placeGround = null;
             _place = ShootingPlace.Find(search with { Ways = ways }, from);
@@ -591,8 +587,32 @@ public sealed class CrossbowSkeleton : IEnemy
             return new Goal(null);
         }
 
-        var next = place.IsStraight ? place.Point : _steering.NextPoint(_placeGround ?? WaysIn(level), level, FootholdIn(level), place.Point) ?? place.Point;
-        return new Goal((place.IsStraight ? next : _steering.PastSolids(level, Position, next)) - Position, _values.WalkSpeed);
+        if (place.IsStraight)
+        {
+            return new Goal(place.Point - Position, _values.WalkSpeed);
+        }
+
+        var next = _steering.NextPoint(WaysToThePlace(level), level, FootholdIn(level), place.Point);
+        if (next is null && _placeGround is not null)
+        {
+            // Closed off meanwhile: straight on it might go over the edge.
+            _place = null;
+            return null;
+        }
+
+        return new Goal(_steering.PastSolids(level, Position, next ?? place.Point) - Position, _values.WalkSpeed);
+    }
+
+    // The map it goes to its place by. If a door closes meanwhile, its own podium is found anew on the new map.
+    private Level WaysToThePlace(Level level)
+    {
+        var ways = WaysIn(level);
+        if (_placeGround is not null && !ReferenceEquals(ways, _placeWays))
+        {
+            (_placeWays, _placeGround) = (ways, EvenGround.Around(ways, FootholdIn(level), BodySizes.Player.StepHeight));
+        }
+
+        return _placeGround ?? ways;
     }
 
     // It walks, but has hardly moved since the last look: other enemies stand in its way.
@@ -743,8 +763,8 @@ public sealed class CrossbowSkeleton : IEnemy
         BodySizes.Player.StepHeight);
 
     // The same for a player at the edge of another podium: a way to the floor below him does not lead to him.
-    private Vector3 FootholdOf(Level level, Player target) => Foothold.Of(
-        level, WaysIn(level), target.Position, target.Body.Radius, target.Body.Height, BodySizes.Player.StepHeight);
+    private Vector3 FootholdOf(Level level, Player target, Vector3 feet) => Foothold.Of(
+        level, WaysIn(level), feet, target.Body.Radius, target.Body.Height, BodySizes.Player.StepHeight);
 
     private void Halt()
     {

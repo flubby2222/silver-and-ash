@@ -8,7 +8,6 @@ namespace SilverAndAsh.Core.Tests.Gameplay;
 public class CutOffTests
 {
     private const float Step = BodySizes.Player.StepHeight;
-    private const int HoldTicks = 5;
 
     /// <summary>A row of cells with these floors (null: a wall); the player stands in the last one.</summary>
     private static GameWorld RowOf(params float?[] floors)
@@ -20,13 +19,6 @@ public class CutOffTests
         }
 
         return new GameWorld(new Level(cells, floors.Length - 1, 0), 0, Balance.Default);
-    }
-
-    private static CutOff Asked(GameWorld world)
-    {
-        var cutOff = new CutOff(Step, HoldTicks);
-        cutOff.Ask(world.Level, world.Level.CellCenter(0, 0), world.Player, world.Player.Position);
-        return cutOff;
     }
 
     public static TheoryData<float?[], bool> Rows() => new()
@@ -45,48 +37,63 @@ public class CutOffTests
     [MemberData(nameof(Rows))]
     public void Only_a_floor_too_high_cuts_it_off(float?[] floors, bool isCutOff)
     {
-        Assert.Equal(isCutOff, Asked(RowOf(floors)).IsSo);
+        var world = RowOf(floors);
+        Assert.Equal(isCutOff, new CutOff(Step).IsSo(world.Level, world.Level.CellCenter(0, 0), world.Player.Position));
     }
 
+    // No answer outlives what it was asked about: the cell of the player, or its own.
     [Fact]
-    public void The_answer_holds_for_a_while_for_the_same_player()
+    public void The_answer_holds_only_for_these_two_places()
     {
-        var world = RowOf(1f, 0f, 1f);
-        var cutOff = Asked(world);
+        var level = RowOf(1f, 0f, 0f, 1f).Level;
+        var (near, below, other) = (level.CellCenter(0, 0), level.CellCenter(2, 0), level.CellCenter(3, 0));
+        var cutOff = new CutOff(Step);
 
-        Assert.False(cutOff.StillHolds(RowOf(1f, 0f, 1f).Player));
-        Assert.Equal([true, true, true, true, false], Enumerable.Range(0, HoldTicks).Select(_ => cutOff.StillHolds(world.Player)));
-        Assert.True(cutOff.IsSo);
+        Assert.True(cutOff.IsSo(level, near, other));
+        Assert.True(cutOff.IsSo(level, near, other));
+        Assert.False(cutOff.IsSo(level, near, below));
+        Assert.True(cutOff.IsSo(level, near, other));
+        Assert.False(cutOff.IsSo(level, other, other));
+        Assert.True(cutOff.IsSo(level, below, other));
     }
 
+    // In a jump a player counts as where he stood last: for that place the answer is the same until he lands.
     [Fact]
     public void While_the_player_is_in_the_air_it_goes_on_holding()
     {
-        var world = RowOf(1f, 0f, 1f);
-        var cutOff = Asked(world);
+        var world = RowOf(1f, 0f, 0f, 1f, 1f);
+        world.Tick(PlayerInput.None);
+        var (near, from, cutOff) = (world.Level.CellCenter(0, 0), world.Player.Position, new CutOff(Step));
+        var aside = PlayerInput.None with { Move = new(world.Player.View.FlatRight.X < 0f ? 1f : -1f, 0f) };
+        Assert.Equal(from, world.Player.LastFooting);
+
         world.Tick(PlayerInput.None with { Jump = true });
         var inTheAir = 0;
         while (!world.Player.IsGrounded && inTheAir < 200)
         {
-            Assert.True(cutOff.StillHolds(world.Player));
-            world.Tick(PlayerInput.None);
+            Assert.Equal(from, world.Player.LastFooting);
+            Assert.True(cutOff.IsSo(world.Level, near, world.Player.LastFooting));
+            world.Tick(aside);
             inTheAir++;
         }
 
-        Assert.InRange(inTheAir, 2 * HoldTicks, 199);
-        Assert.False(cutOff.StillHolds(world.Player));
+        Assert.InRange(inTheAir, 20, 199);
+        Assert.NotEqual(from, world.Player.Position);
+        Assert.Equal(world.Player.Position, world.Player.LastFooting);
+        Assert.Equal(world.Player.Position.Y, world.Player.LastStoodAt);
     }
 
+    // The same two cells, but the floor between them is another one now.
     [Fact]
     public void It_does_not_hold_where_there_was_a_way_or_is_one_again()
     {
-        var reachable = RowOf(1f, 0f, 0f);
-        Assert.False(Asked(reachable).StillHolds(reachable.Player));
+        var (closed, open) = (RowOf(0f, 0f, 1f).Level, RowOf(0f, 0f, 0.4f).Level);
+        var (from, to) = (closed.CellCenter(0, 0), closed.CellCenter(2, 0));
+        var cutOff = new CutOff(Step);
 
-        var world = RowOf(1f, 0f, 1f);
-        var cutOff = Asked(world);
-        cutOff.Forget();
-        Assert.False(cutOff.IsSo);
-        Assert.False(cutOff.StillHolds(world.Player));
+        Assert.False(cutOff.IsSo(open, from, to));
+        Assert.True(cutOff.IsSo(closed, from, to));
+        Assert.False(cutOff.IsSo(open, from, to));
+        Assert.False(cutOff.IsSo(open, from, to));
     }
 }

@@ -10,7 +10,7 @@ namespace SilverAndAsh.Core.Tests.Gameplay;
 /// The crossbow skeleton and a player on ground too high for it to get to (issue #1871): it shoots as far as it sees, goes only
 /// to places on its own podium and otherwise waits. All in the real world, tick by tick.
 /// </summary>
-public class CrossbowSkeletonPodiumTests
+public partial class CrossbowSkeletonPodiumTests
 {
     private const int Cells = 20;
     private const int Second = SimulationClock.TicksPerSecond;
