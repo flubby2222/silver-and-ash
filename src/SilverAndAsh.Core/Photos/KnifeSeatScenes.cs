@@ -79,7 +79,6 @@ internal static class KnifeSeatScenes
                 thrown += throws ? 1 : 0;
                 return PlayerInput.None with { Shoot = throws };
             },
-            ShowsOnlyTheWorld = near,
             Onlooker = near ? (middle + new Vector3(away * 0.75f, 0.25f, -away * 0.75f), middle) : null,
         };
     }
